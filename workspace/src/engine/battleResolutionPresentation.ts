@@ -8457,6 +8457,30 @@ function lockedTurnPrintLead(segment: BattleResolutionSegment): BattleResolution
 }
 
 /**
+ * fpl2 (Scene ON; T2 s1415 d50, ROM lab fpl2-focuspunch-forced-leftovers-on): the foe's Focus Punch pre-pass opening a turn the player's locked action takes without a
+ * menu, right after an end-of-turn item heal (Leftovers `ItemHealHP_Ret`). With no press to absorb the handoff the engine's empty box starts on the ROM's `ItemHealHP_Ret+0x18`
+ * healthbarupdate row and the ROM's `FocusPunchSetUp+0x0` is 14 / 15 rows after it (`End2+0x5`, then the next turn's choose-action rows), so the SE 171 sat 10 / 11 early (lab -10, T2 -11;
+ * the same handoff after a MoveMissed print is exact, lab fpl2-focuspunch-forced-on). The pre-pass's `playanimation` has no menu SE to wait for here (fpo187's 2 rows), so the box
+ * runs the whole 13 + 3 - 2 rows longer: +11.
+ */
+export const FOCUS_PUNCH_PRE_PASS_FORCED_AFTER_ITEM_HEAL_ROWS = 11;
+export function forcedTurnPrePassAfterItemHeal(previous: BattleResolutionSegment | undefined, segment: BattleResolutionSegment): BattleResolutionSegment {
+  if ((segment.beforeRules.rulesContext.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0) return segment;
+  let lastLabel: string | undefined;
+  for (const event of previous?.events ?? []) lastLabel = event.provenance?.sourceLabel ?? lastLabel;
+  if (lastLabel === undefined || !lastLabel.startsWith("BattleScript_ItemHealHP")) return segment;
+  const first = segment.events[0];
+  const command = segment.commands[0];
+  if (first === undefined || command?.type !== "message" || command.eventSequence !== first.sequence) return segment;
+  if (first.provenance?.sourceLabel !== FOCUS_PUNCH_SETUP_SCRIPT || first.payload.kind !== "message" || first.payload.messageId !== "STRINGID_EMPTYSTRING3") return segment;
+  const widened = Object.freeze({
+    ...command,
+    timing: Object.freeze({ ...command.timing, minimumFrames: command.timing.minimumFrames + FOCUS_PUNCH_PRE_PASS_FORCED_AFTER_ITEM_HEAL_ROWS }),
+  });
+  return Object.freeze({ ...segment, commands: Object.freeze([widened, ...segment.commands.slice(1)]) });
+}
+
+/**
  * Groups the automatic follow-up after a multi-turn player action without
  * pretending its two reducer passes were one event list. After the charge
  * turn, HandleTurnActionSelectionState has auto-confirmed the player's locked
@@ -8487,7 +8511,8 @@ export function appendBattleResolutionActionContinuation(
     resolution.opponentTrainer === null ? transition.events : withSynthesizedAiSwitchRecallEvents(transition.events),
   );
   const lead = lockedTurnPrintLead(baseSegment);
-  const segment = lead === null ? baseSegment : Object.freeze({ ...baseSegment, commands: Object.freeze([lead, ...baseSegment.commands]) });
+  const leadSegment = lead === null ? baseSegment : Object.freeze({ ...baseSegment, commands: Object.freeze([lead, ...baseSegment.commands]) });
+  const segment = forcedTurnPrePassAfterItemHeal(resolution.segments.at(-1), leadSegment);
   return Object.freeze({
     ...resolution,
     segments: Object.freeze([...resolution.segments, segment]),
