@@ -8459,7 +8459,8 @@ function lockedTurnPrintLead(segment: BattleResolutionSegment): BattleResolution
 export const FOCUS_PUNCH_PRE_PASS_FORCED_AFTER_ITEM_HEAL_ROWS = 11;
 export function forcedTurnPrePassAfterItemHeal(previous: BattleResolutionSegment | undefined, segment: BattleResolutionSegment): BattleResolutionSegment {
   if ((segment.beforeRules.rulesContext.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0) return segment;
-  const lastLabel = previous?.events.findLast((event) => event.provenance?.sourceLabel !== undefined)?.provenance?.sourceLabel;
+  let lastLabel: string | undefined;
+  for (const event of previous?.events ?? []) lastLabel = event.provenance?.sourceLabel ?? lastLabel;
   if (lastLabel === undefined || !lastLabel.startsWith("BattleScript_ItemHealHP")) return segment;
   const first = segment.events[0];
   const command = segment.commands[0];

@@ -5848,7 +5848,7 @@ Base: fold-20261124d (`1af980e6d`). Commits: `a4475a832` (264 body lead), `04e84
 - Play change named: Scene ON Focus Punch strike body SEs play 2 rows later, and a Leftovers animation after an asleep turn starts 5 rows earlier (both ROM-faithful); no rule / RNG / event-order change.
 
 ### 4. What is left (measured, not landed)
-- s1415 d50 second Focus Punch pre-pass SE 171 is -11: the turn is a forced (menu-less) one; the ROM has ~11 extra rows (foe AI choose-move rows 705 -> 713, then `BattleScript_FocusPunchSetUp` at 718), the engine's message -> SE gap is 11 in both cases. Needs a forced-turn lead for the pre-pass message in the same place as the Struggle forced-handoff hold (`tests/enc276ForcedTurnNoMenu.test.ts`); one window, not landed.
+- s1415 d50 second Focus Punch pre-pass SE 171 is -11: the turn is a forced (menu-less) one; the ROM has ~11 extra rows (foe AI choose-move rows 705 -> 713, then `BattleScript_FocusPunchSetUp` at 718), the engine's message -> SE gap is 11 in both cases. Needs a forced-turn lead for the pre-pass message in the same place as the Struggle forced-handoff hold (`tests/enc276ForcedTurnNoMenu.test.ts`); one window, not landed. **LANDED by fpl2 (Scene ON, +11 rows on the pre-pass box after a Leftovers heal; see "fpl2").**
 - **LANDED by hic1 (the Yawn-sleep shape: `BattleScript_YawnMakesAsleep` SLP animation + Leftovers chain; see "hic1")** s1415 res1 / 11 / 15 / 18 and s2230 res2 item chains after the SLP animation did not move (their receipts before the item script differ from the lab's); the recipe above covers only the status-animation + MoveEnd shape. Re-probe those seeds' preceding events before widening it.
 - **LANDED by opr1 (see "opr1")** Scene OFF: the Leftovers print after the asleep turn is +8 in `fpr1-rest-leftovers-on.off` (print only, no SE, so T2 OFF cannot see it).
 - SE 90 -> item chain -3 / -4 (s310 d2, s1415 d47 / d48): mostly carried from fpf1's remaining -5; +-1 / +2 body windows after Rest / Yawn / Cross Chop are jitter / carried from the preceding command.
@@ -5880,7 +5880,7 @@ Base: fold-20261124d (`1af980e6d`). Commits: `a4475a832` (264 body lead), `04e84
 Fresh `rescoreAll.sh` (base `2064b6f3d`) + `t2k4/cmd.sh` + `attr.py` + `t2k10/classes.py on 12`: ON T2 exact 4108 / offset 1769 / 0 missing / 0 extra / mass 4103; class 02 (held-item / berry chain) 710 mass over 59 windows, class 05 (tick / status animation) 455. Class-2 windows grouped by the command before the item script:
 - **Yawn makes asleep (s1415 d11 / d15 / d18 / d1, s2230 d2)**: `BattleScript_YawnMakesAsleep` (`statusanimation; printstring FELLASLEEP; waitmessage LONG; updatestatusicon; waitstate; makevisible; end2`) then a Leftovers `ItemHealHP` chain. Item windows +6 (about 105 mass) plus the SLP SE 197 windows in class 05 (-8 .. -12, about 59 mass). **LANDED.**
 - stat-message then item (+1 jitter), message-message-item (-1 jitter), hit / hp / item (-1 / -2): carried from the preceding command; not a lead.
-- Not landed: s1415 d1 +19 (a second chain, status-icon 12 + berry; the ihl1 / gen:102 case), s8108 d44 (+1 after hit SE 14, previous -13), s648 d6 (Leech Seed + heal), s1415 d21 (-7 after Curse), s1415 d50 (forced-turn pre-pass, fpr1 item).
+- Not landed: s1415 d1 +19 (a second chain, status-icon 12 + berry; the ihl1 / gen:102 case), s8108 d44 (+1 after hit SE 14, previous -13), s648 d6 (Leech Seed + heal), s1415 d21 (-7 after Curse), s1415 d50 (forced-turn pre-pass, fpr1 item). (s1415 d50: **LANDED by fpl2**; s1415 d21 is a Curse-body message-spacing window, not Yawn: see "fpl2")
 
 ### 2. Landed (Scene ON only, `battleResolutionPresentation.ts`)
 - `YAWN_SLEEP_ANIMATION_LEAD_ROWS` = 8, `yawnSleepAnimationLeadRows`: the `BattleScript_YawnMakesAsleep` SLP status-animation command gets `seGateFrames` 8 (when the real IsBattleSEPlaying gate is 0), so the SE and the message after it shift together. ROM (probe s1415 d11, s2230 d2): `MoveEnd+0` -> `YawnMakesAsleep+0` is 8 rows, SLP SE at MoveEnd + 12 / 13; the engine's command started on the MoveEnd row (SE at +4).
@@ -5903,7 +5903,7 @@ Fresh `rescoreAll.sh` (base `2064b6f3d`) + `t2k4/cmd.sh` + `attr.py` + `t2k10/cl
 - Play change named: Scene ON, the end-turn Yawn sleep animation / message starts 8 rows later and a Leftovers animation after it 6 rows earlier (ROM-faithful); no rule / RNG / event-order change.
 
 ### 4. What is left (measured, not landed)
-- The Yawn SLP offset depends on the preceding command's tail: ROM MoveEnd -> SE is +12 after ButItFailed / hit messages but the engine's command begins 8 .. 12 rows early depending on the preceding print hold (Curse stat print vs ButItFailed); a single constant of 8 over-shoots the Curse shape (s2230 d2, s310 d3) by about 4 rows. A per-previous-command lead needs the hie5-style kernel term (exec counts do not explain it: T = 1 / 2 / 1 for the three shapes).
+- The Yawn SLP offset depends on the preceding command's tail: ROM MoveEnd -> SE is +12 after ButItFailed / hit messages but the engine's command begins 8 .. 12 rows early depending on the preceding print hold (Curse stat print vs ButItFailed); a single constant of 8 over-shoots the Curse shape (s2230 d2, s310 d3) by about 4 rows. A per-previous-command lead needs the hie5-style kernel term (exec counts do not explain it: T = 1 / 2 / 1 for the three shapes). **fpl2: does not reproduce on the merged tree (Yawn SE 197 exact after Curse in s2230 d2 / s310 d3 and in lab ycl1-yawn-after-curse-on); no rule landed (see "fpl2").**
 - The items listed under 1 "Not landed". Scene OFF: the Leftovers print after Yawn sleep is -2 (turn 2) / +5 (turn 3), the hie turn-1 +6 term; print only, T2 OFF cannot see it.
 
 ## dgt1 (2026-11-24): the player's Dig first-turn tail and s2230 d5 Bounce -- LANDED (two commits)
@@ -6143,3 +6143,35 @@ Landing checklist (not done: engine frozen): apply the patch; the nine test file
 - s3738 d61 (-1 -> -2, tick after a self-confusion hit) and d60 (the Safeguard wore-off tick, 0 -> -1; s499 d20, the same shape, is +1) are one window each and are not modelled.
 - Scene OFF takes the same -1 (labs OFF exact, T2 OFF -3); gating it to Scene ON would give up the 3 OFF mass for no reason.
 - Not a gameplay / RNG change (the hold is presentation timing); a census digest check was not run (measurement only).
+
+## fpl2 (2026-11-25, integration lane, Scene ON, OFF checked): the forced-turn Focus Punch pre-pass after a Leftovers heal LANDED; the hic1 Yawn-after-Curse overshoot does not reproduce (measured, no rule)
+
+Base `8233b6344` (supervisor T2 at `ffe35b64a`: ON 3,659 / exact 4,292, OFF 470 / 923). Presentation / sound timing only; code commit `c5d9cd040` (+ a typecheck follow-up, `findLast` -> loop, same behaviour). Evidence (git-ignored): `.integration/evidence/fpl2/`.
+
+### 1. fpr1 s1415 d50 forced-turn pre-pass: LANDED (`FOCUS_PUNCH_PRE_PASS_FORCED_AFTER_ITEM_HEAL_ROWS` = 11, `forcedTurnPrePassAfterItemHeal`)
+- The "forced turn" is the player's locked Bounce second turn (no menu) after a Leftovers end-of-turn heal, opened by the foe's `BattleScript_FocusPunchSetUp` pre-pass. Lab `fpl2-focuspunch-forced-on` (no heal, same locked turn) is exact (+0), so the term belongs to the item-heal tail, not to the locked turn: ROM `BattleScript_ItemHealHP_Ret+0x18` -> `FocusPunchSetUp+0x0` is 14 / 15 rows (T2 s1415 d50: -11 on SE 171) while the engine's empty-box command started on the `ItemHealHP_Ret+0x18` row. With no menu press the fpo187 menu-SE wait (2 rows) is absent: 13 + 3 - 2 = +11.
+- Rule (Scene ON only, `appendBattleResolutionActionContinuation`, previous segment's last source label starts with `BattleScript_ItemHealHP`, first event the `BattleScript_FocusPunchSetUp` empty box): the pre-pass message command's `minimumFrames` +11. Play change named (ROM-faithful): the foe's Focus Punch pre-pass in a menu-less locked turn after a Leftovers heal starts 11 rows later; no rule / RNG / event-order change.
+- Labs: new `fpl2-focuspunch-forced-leftovers-on` (damaged Leftovers holder, Defense Curl, Bounce locked second turn) turn-2 SE 171 -10 -> +1; `fpl2-focuspunch-forced-on` +0 -> +0. Whole-lab mass 1,541 -> 1,609: the turn-2 tail of this lab is a standing shape mismatch before the change (the engine's second-turn strike SEs and the heal 197 .. 241 rows late, 5 extra / 1 missing; ROM 193 / 141 / 13 at 2562 .. 2609 against the engine's Focus Punch set), and the 11 rows shift that unaligned tail along with the aligned row; it is not read as a regression of the rule (T2 windows below). The other Focus Punch labs (aud250-focuspunch-{opponent,player}-on, mechanic-focus-punch-* ON) identical before / after.
+- Pin: new `tests/fpl2ForcedPrePass.test.ts` (widening on `ItemHealHP_Ret` / `_End2` tails; Scene OFF, other tails, other first events untouched). No existing pin moved (`fpc180`, `fpp150`, `ont193`, `fps147`, `enc276`, `fpr1AsleepHeldItem`, `flow1`, `factorySceneOffLockedMovePresentation`, `lbrd`, `randomRoundSoak*`: 19 files / 207 tests green); `tests/helpers/iu120Rows.ts` has no Focus Punch / item-heal row mirror.
+
+### 2. hic1 Yawn SLP overshoot after Curse: NOT REPRODUCED (no rule)
+- New labs `ycl1-yawn-after-curse-{on,off}` (the player's Curse is the last action before the end-turn Yawn sleep; the foe's Yawn fails with `ButItFailed` first): ON SE 197 +0 (turn 2) / +2 (turn 3), the `YawnMakesAsleep+0x5` print -2; mass 2 (SE). ROM `MoveEnd+0x0` 1977 -> `YawnMakesAsleep+0x0` 1985 (8) -> SE 1989; the engine's command at 1978 with `seGateFrames` 8 lands the SE on 1989.
+- T2 windows named by hic1: s2230 d2 SE 197 886 / 886 and s310 d3 1025 / 1025 (exact on the current tree; spd2 / hpd4 timing since hic1 moved the Curse tail). The 8-row lead is therefore right for the Curse shape too.
+- s1415 d21 `gen:152 -7 behind body:CURSE` (measured -10 now) is not a Yawn window: it is the foe's Curse (Quagsire) followed by a Leftovers animation. The three Curse stat prints are spaced 90 / 105 rows in the ROM against 89 / 101 in the engine (the gap grows 4 rows per print and the item animation inherits it). Lab `ycl2-curse-quagsire-leftovers-on` (the same Quagsire Curse + Leftovers) spaces them 93 / 94 on both sides and the item animation is +3 (+2 carried from the Sonic Boom SE 13), so the T2 growth is not the Curse body; unexplained, carried (class 2, ~50 mass).
+
+### 3. Acceptance
+| | before | after |
+|---|---:|---:|
+| T2 ON mass / exact / offset | 3,659 / 4,292 / 1,585 | 3,571 / 4,297 / 1,580 |
+| T2 OFF mass / exact / offset | 470 / 923 / 210 | 470 / 923 / 210 |
+| missing / extra | 0 / 0 | 0 / 0 (both scenes) |
+| lab fpl2-focuspunch-forced-leftovers-on turn-2 SE 171 | -10 | +1 |
+- T2 ON families: move-animation 2,928 -> 2,873, cry 153 -> 142, controller 480 -> 458, stat 95 unchanged; s1415 alone 722 -> 634.
+- Census 0..199 (`lsd194Census.sh` shards 0 1, `rst197CensusDelta.py --digest`, base `8233b6344` vs the working tree): eventsDigest + error identical 200 / 200 in ON (63,530 commands, 0 changed) and OFF (62,235 commands, 0 changed), byte-identical shards 2 / 2. tree/ copies deleted.
+- `npm run typecheck`, `npm run test:gate`, `npm run build`: see the final report.
+
+### 4. What is left
+- fpl2-focuspunch-forced-leftovers-on turn-2 tail (strike / heal rows 200+ late, 5 extra / 1 missing SEs): a shape mismatch of the lab, not measured further.
+- The hit SE 13 / faint SE 16 of s1415 d50 carry about -3 beyond the pre-pass (class 4).
+- Generic locked-turn used-print after an item heal (a plain Tackle after the Bounce) is unmeasured (the control lab diverged on the airborne player).
+- s1415 d21 Curse stat-print spacing in the T2 (ROM 90 / 105 against 89 / 101); no lab reproduces it.
