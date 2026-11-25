@@ -40,4 +40,7 @@ describe("t13c: Frustration hit chain", () => {
     expect(bodyHitTailRuleApplies(216)).toBe(true);
     expect(soundFrames("aud242m-return-player-on", "on", [13, 238, 214, 131])).toEqual([[150, 13], [281, 238], [401, 214], [419, 131], [472, 13]]);
   }, 120000);
+  it("340 Bounce strike is shape A (labCompare chg2-bounce-opponent-on: hit SE 13 / faint SE 16 +0 on the ROM rows, SE 193 / 141 +1)", () => {
+    expect(bodyHitTailRuleApplies(340)).toBe(true);
+  });
 });
