@@ -151,3 +151,38 @@ sections above (and in "Seen, not fixed") are the original trace's.
 
 Gates: `NODE_OPTIONS=--max-old-space-size=8192 npx tsc -b` clean; the spd2 test 5 / 5; full `npm test` 1,975 files / 17,256 tests passed, 0 failed
 (44 files / 243 tests skipped).
+
+## spd3: the seed 28 story is generated, not stored (2026-11-25)
+
+Why: `swapSeed28` (fixed-frame presses in `tests/fixtures/spd2-spinda-traces.json`) desynced a third time on fold-20261125b (hih1 / ibx1 / upr1
+timing: "swap is null at frame 12722"); `makeSpinda.mjs` had lived only on the Mac. Fixed so the next timing fold cannot do it again.
+
+What changed (tests and tools only, no `src/`):
+
+- `tools/integration/spd3/makeSpinda.ts` is the driver, rebuilt from the description above: a `FactorySession` (Scene ON, gameplay seed
+  4238843518, presentation seed 3045276795, draft start: the fixture's old challenge, so battle 1's opponent is still SPINDA 2945348007)
+  played by the soak's `RandomPlayer(new Rng(28), ..., "winning-swap")`. One override: while a swap screen is up the script presses.
+  Swap 1: the policy's worst player row (`buildWinningSwapPlan`), SWITCH, the enemy SPINDA, YES. Swap 2: SPINDA's row, SUMMARY, the page, B,
+  then B on the popup (the popup's close); the run ends 18 frames later. The script presses only after a swap phase has been input-ready
+  for 40 frames, so nothing in it is a frame number. About 7 s for ~26k frames, deterministic.
+  `driveSpindaSwapSeed28(onFrame)` hands every frame's state to `onFrame(frame, state, marks)`; `marks` (`enemyAcceptReady`,
+  `playerOptionsReady`, `summaryReturnReady`, `popupClose`, `endFrame`) are the frames the phases became input-ready.
+- `tests/spd2RentalSwapSpindaSpots.test.ts` runs the driver once in `beforeAll` and finds every frame by phase:
+  `SWAP_CHECK_AFTER_READY` = 28 frames after the swap phase's first input-ready frame (enemy accept prompt; swap 2's popup before the
+  summary; the popup after the summary's return; the post-summary pic fades in over its first 14 frames and the script presses at 40, so
+  every offset 14..39 is a valid check; 28 is the middle), and `BODY_CHECK_AFTER_START` = 16 frames after the opponent's FAINT ATTACK
+  (moveId 185, attacker 1) `move-animation` command starts. A new "the story happens" test asserts the checks were reached and ordered.
+  `swapSeed28` is gone from the fixture (Kyle's and seed 10's draft traces stay; they have no battle in them). `ROM_SPOTS` and
+  `ROM_BODY_REGION_SHA256` are unchanged and still match: on this tree battle 1 did not move (the command starts at 3142, the body
+  check is 3158 as in spd2c), the swaps came at 12774 / 25862 / 26065 (marks), the run ends at 26123.
+- Robust to: any change that moves frames (battle, sound, message, menu timing) as long as the story keeps happening. Checked by
+  re-running with the script's press gap 6 -> 11 and hold 40 -> 33, which shifts every mark by 100-200 frames: 6 / 6.
+- Not robust to: a change that alters which battles happen (RNG consumption, opponent generation, the policy's own choices): the driver
+  then throws with a message naming what is missing (no SPINDA 2945348007 in swap 1's enemy party, "a third swap screen", marks missing,
+  or no popup close in 120,000 frames). Then change `SPINDA_SWAP_CHALLENGE` / the seed in the driver until battle 1's opponent is SPINDA
+  again and swap 2 comes; the ROM constants need no re-measuring unless the pictures themselves change.
+
+To re-make or inspect: `node --experimental-strip-types tools/integration/spd3/makeSpinda.ts out.json` prints the marks and writes the
+press trace (`{challenge, segments}`, the old fixture's format; `tools/frame-catcher` can run it against the ROM as in spd2b / spd2c).
+
+Gates: spd2 test 6 / 6; `npm run typecheck` clean; `npm run test:gate` 361 files / 2,851 tests passed; `npm run build` green.
