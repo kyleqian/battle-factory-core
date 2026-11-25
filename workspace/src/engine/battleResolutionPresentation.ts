@@ -2482,6 +2482,11 @@ function playanimationBeforePrint(events: readonly BattleKernelSemanticEvent[], 
  * A KO / "fainted!" message keeps 9 (s2 res6 / res12).
  */
 export const HELD_ITEM_AFTER_MESSAGE_LEAD_DELTA = 5;
+/**
+ * t13a (labs t13a-sbell-nve-on / t13a-sbell-neutral-on, T2 ON s2 d2 / s1914 d2 / s319 d4): the Scene ON analogue of the delta above. After a hit-effectiveness message
+ * the ROM's item chain (SE 152 x3, 228, 102, the item print) runs 4 rows earlier than the hp-preceded lead 9 gives (ROM SE 152 = MoveEnd row + 13, engine + 17; the neutral hit's hp-preceded chain is exact).
+ */
+export const HELD_ITEM_AFTER_MESSAGE_LEAD_DELTA_ON = 4;
 /** The message's script label -> the lead the item chain starts from there (a hit message continues the chain: 9; a miss message restarts it: 15). */
 const HELD_ITEM_LEAD_DELTA_MESSAGE_LEADS: Readonly<Record<string, number>> = {
   BattleScript_HitFromAtkAnimation: HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES,
@@ -7169,6 +7174,8 @@ export function projectBattleResolutionCommands(
         : baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES
           ? heldItemEffectAfterStatusIconLead(events, index, weatherPrevious) ?? heldItemEffectAfterEnd2PrintLead(events, index)
             ?? heldItemEffectAfterPrintLead(events, index) ?? heldItemEffectAfterAsleepLead(events, index) ?? heldItemEffectAfterYawnSleepLead(events, index) ?? baseLead
+        : baseLead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && itemHealAfterResultMessage(events, index, baseLead)
+          ? baseLead - HELD_ITEM_AFTER_MESSAGE_LEAD_DELTA_ON
         : baseLead;
       heldItemEffects.push({
         at: commands.length, battler: pendingHeldItemEffectBattler, sequence: event.sequence,

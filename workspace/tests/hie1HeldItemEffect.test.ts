@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { createInitialState, tick } from "../src/engine/core.ts";
 import { traceAdvances } from "../tools/compare/traceReplay.ts";
 import {
+  HELD_ITEM_AFTER_MESSAGE_LEAD_DELTA_ON,
   HELD_ITEM_EFFECT_COMMAND_FRAMES,
   HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES,
   HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES,
@@ -36,6 +37,7 @@ function commandsOf(id: string): readonly BattleResolutionPresentationCommand[] 
 describe("held-item effect presentation (hie1)", () => {
   it("pins the constants", () => {
     expect([HELD_ITEM_EFFECT_COMMAND_FRAMES, HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES, HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES]).toEqual([214, 15, 9]);
+    expect(HELD_ITEM_AFTER_MESSAGE_LEAD_DELTA_ON).toBe(4); // t13a: ROM lab t13a-sbell-nve-on
   });
 
   // Scene ON: the animation command (restart items 214 + 15, continuations 214 + 9; the cure berry's preceding 32-frame status
