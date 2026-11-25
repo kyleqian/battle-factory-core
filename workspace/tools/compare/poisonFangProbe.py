@@ -43,6 +43,15 @@ def main() -> None:
                 mon.update({"species": 52, "nature": 24, "moves": [44] * 4})
                 mon["evs"] = {"hp": 255, "attack": 255, "defense": 0,
                               "speed": 0, "spAttack": 0, "spDefense": 0}
+    elif MOVE_ID == 128:
+        parties = raw_request["overrides"]["parties"]
+        for side in ("player", "opponent"):
+            mon = parties[side][0]
+            if mon["species"] == 41:
+                # Real Level-50 Factory FRONTIER_MON_SHELLDER carrier: Relaxed, SpAtk/HP; all slots CLAMP so either AI side selects it.
+                mon.update({"species": 90, "nature": 7, "moves": [128] * 4})
+                mon["evs"] = {"hp": 255, "attack": 0, "defense": 0,
+                              "speed": 0, "spAttack": 255, "spDefense": 0}
     elif MOVE_ID == 158:
         parties = raw_request["overrides"]["parties"]
         for side in ("player", "opponent"):
@@ -90,6 +99,8 @@ def main() -> None:
         if MOVE_ID == 41 else
         ("gSharpTeethSpriteTemplate", "gBasicHitSplatSpriteTemplate")
         if MOVE_ID == 44 else
+        ("gClampJawSpriteTemplate", "gBasicHitSplatSpriteTemplate")
+        if MOVE_ID == 128 else
         ("gFangSpriteTemplate",) if MOVE_ID == 158 else
         ("gBreathPuffSpriteTemplate", "gAngerMarkSpriteTemplate") if MOVE_ID == 207 else
         ("gFangSpriteTemplate", "gPoisonBubbleSpriteTemplate"))

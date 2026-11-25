@@ -3608,6 +3608,18 @@
       "remaining": [
         "Substitute-doll defender / attacker cells, a later body with a non-zero idle rest (an opponent ONIX attacker after other bodies), shiny battlers and a lend the order host does not know (e.g. after a Struggle body: no plan entry) decline with named gates (docs/stg107-struggle.md s3.3)"
       ]
+    },
+    {
+      "move": "MOVE_CLAMP",
+      "id": 128,
+      "sourceFieldEvidence": "../tools/compare/fixtures/clamp-player-shellder-opponent-onix.json",
+      "liveEvidence": [
+        "scope: outside the historical 276 (outsideCatalogueLiveBodies; docs/aud251-s11-scoreboard-refresh.md clp1): src/animation/clamp.ts (AnimBite jaws on the horizontal axis, hitsplat from age 12, ShakeMon 3 x 5), battleScene.ts CLAMP branch (live field only), liveMoveAnimation.ts case 128 (28 rows, idle lead 10)",
+        "ROM: the Factory FRONTIER_MON_SHELLDER carrier (Relaxed, SpAtk / HP) against ONIX, both orientations, fresh direct-mGBA poisonFangProbe.py 128 twice (digests identical): tools/compare/fixtures/clamp-{player-shellder-opponent-onix,opponent-shellder-player-onix}.json, 28 of 28 rows 0 px through the production live renderer"
+      ],
+      "remaining": [
+        "a later body with a non-zero idle rest, Substitute-doll cells, shiny battlers, and species other than the SHELLDER / ONIX pair"
+      ]
     }
   ],
   "fallback": "Unadapted MOVE_ANIMATION requests retain a bounded presentation pause, with no generic visual substitution and no playable-exact credit.",
@@ -3647,6 +3659,16 @@
         "tests/stl109Struggle.test.ts"
       ],
       "note": "The ONE required body outside the historical 276 accepted catalogue moves: never counted in currentAcceptedFactoryMoves, the exact / faithful-random / faithful-timing / remaining identity, or the rental list (weight 0). Reported separately as required / accepted / live."
+    }
+  },
+  "outsideCatalogueLiveBodies": {
+    "MOVE_CLAMP": {
+      "id": 128,
+      "required": false,
+      "state": "live",
+      "outsideCatalogue": true,
+      "requiredBy": "none: a live body for the trapping first-hit class (docs/aud251-s11-scoreboard-refresh.md clp1); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
+      "note": "Live adapter outside the historical 276 accepted catalogue moves: in implementedAdapters / LIVE_MOVE_ANIMATION_IDS and implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
     }
   },
   "generalAnimations": {
@@ -3755,7 +3777,7 @@
     }
   },
   "newSnapshotReadiness": "animation-integration-merged-readiness.json",
-  "implementedCount": 237,
+  "implementedCount": 238,
   "playableExactCount": 0,
   "claimBoundary": "Implemented means the ordinary queue renders a current-field body and resumes. It does not grant whole-battle timing or arbitrary-history framebuffer exactness.",
   "faithfulRandomCount": 13,

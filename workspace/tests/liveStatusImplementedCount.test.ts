@@ -17,6 +17,9 @@ describe("animation-integration live status count", () => {
     // scoped-exact adapter, so it is in implementedAdapters / LIVE_MOVE_ANIMATION_IDS and in implementedCount, but never in the 276.
     expect(Object.values(status.additionalRequiredBodies as Record<string, { id: number }>).map(entry => entry.id)).toEqual([165]);
     expect(ids).toContain(165);
+    // clp1: Clamp 128 is a live adapter outside the 276 that is NOT a required body (outsideCatalogueLiveBodies); it is in implementedAdapters / implementedCount.
+    expect(Object.values(status.outsideCatalogueLiveBodies as Record<string, { id: number }>).map(entry => entry.id)).toEqual([128]);
+    expect(ids).toContain(128);
     expect(status.implementedCount).toBe(ids.length);
     expect([...ids].sort((a, b) => a - b)).toEqual([...LIVE_MOVE_ANIMATION_IDS].sort((a, b) => a - b));
   });
@@ -31,7 +34,7 @@ describe("animation-integration live status count", () => {
     // faithful timing (d4later, the strike's optional lag at 161); 238 - Focus Punch reclassified to faithful timing (fp100, the age-131
     // restore lag); 237 - Shadow Punch reclassified to faithful timing (shp116 / sp103, the age-90 restore lag); 236 - Smokescreen
     // reclassified to faithful timing (tmr136, the use-keyed optional lag before row 49).
-    expect(status.implementedCount - Object.keys(status.additionalRequiredBodies).length).toBe(236); // + Struggle 165 (stl109) = 237
+    expect(status.implementedCount - Object.keys(status.additionalRequiredBodies).length - Object.keys(status.outsideCatalogueLiveBodies).length).toBe(236); // + Struggle 165 (stl109) + Clamp 128 (clp1) = 238
     expect(status.playableExactCount).toBe(0);
     const faithful = status.faithfulRandomAdapters as { id: number; move: string; policy: string; provenance: string }[];
     expect(status.faithfulRandomCount).toBe(faithful.length);
@@ -60,8 +63,8 @@ describe("animation-integration live status count", () => {
     const timing = status.faithfulTimingAdapters as { id: number; move: string; policyVersion: string; d3: boolean; timingParameters: unknown[] }[];
     expect(status.faithfulTimingCount).toBe(timing.length);
     expect(timing.map((entry) => entry.id).sort((a, b) => a - b)).toEqual([...LIVE_FAITHFUL_TIMING_MOVE_ANIMATION_IDS].sort((a, b) => a - b));
-    const additional = new Set(Object.keys(status.additionalRequiredBodies));
-    expect(additional.size).toBe(1);
+    const additional = new Set([...Object.keys(status.additionalRequiredBodies), ...Object.keys(status.outsideCatalogueLiveBodies)]);
+    expect(additional.size).toBe(2);
     expect(accepted.has("MOVE_STRUGGLE")).toBe(false); // outside the catalogue: never one of the 276
     const buckets = {
       exact: (status.implementedAdapters as { move: string }[]).map((entry) => entry.move).filter((move) => !additional.has(move)),

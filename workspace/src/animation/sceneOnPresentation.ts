@@ -29,6 +29,7 @@ import {
   biteEffectAtAge,
   type BiteEffect,
 } from "./bite.ts";
+import { clampEffectAtAge, type ClampEffect } from "./clamp.ts";
 import {
   substituteAtAge,
   type SubstituteState,
@@ -2529,6 +2530,13 @@ export interface SceneOnBiteConfig {
   readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
 }
 
+export interface SceneOnClampConfig {
+  readonly move: "CLAMP";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+}
+
 export interface SceneOnHeadbuttConfig {
   readonly move: "HEADBUTT";
   readonly attacker: SceneOnPresentationBattler;
@@ -4454,6 +4462,7 @@ export type SceneOnMoveConfig =
   | SceneOnViceGripConfig
   | SceneOnGuillotineConfig
   | SceneOnBiteConfig
+  | SceneOnClampConfig
   | SceneOnHeadbuttConfig
   | SceneOnSubmissionConfig
   | SceneOnDrillPeckConfig
@@ -4644,6 +4653,7 @@ export interface SceneOnMovePresentationState<
     | SceneOnDreamEaterConfig
     | SceneOnPainSplitConfig
     | SceneOnBiteConfig
+    | SceneOnClampConfig
     = SceneOnMoveConfig,
 > {
   readonly age: number;
@@ -5184,6 +5194,12 @@ export interface SceneOnGuillotineView extends GuillotineState {
 }
 
 export interface SceneOnBiteView extends BiteEffect {
+  readonly age: number;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+}
+
+export interface SceneOnClampView extends ClampEffect {
   readonly age: number;
   readonly attacker: SceneOnPresentationBattler;
   readonly target: SceneOnPresentationBattler;
@@ -6690,6 +6706,7 @@ export function createSceneOnMovePresentation<
     | SceneOnHazeConfig
     | SceneOnRecycleConfig
     | SceneOnBiteConfig
+    | SceneOnClampConfig
     | SceneOnHeadbuttConfig | SceneOnSubmissionConfig | SceneOnDrillPeckConfig | SceneOnApproxScriptConfig
   | SceneOnBodySlamConfig | SceneOnSlamConfig
     | SceneOnSecretPowerConfig
@@ -8664,6 +8681,25 @@ export function sceneOnBiteView(
     attacker: state.config.attacker,
     target: state.config.target,
     ...biteEffectAtAge(
+      state.age,
+      state.config.target.geometry.side,
+      state.config.target.geometry.animationCenter,
+    ),
+  };
+}
+
+/** `age=0` is Clamp's first displayed jaw callback step. */
+export function sceneOnClampView(
+  state: SceneOnMovePresentationState<SceneOnClampConfig>,
+): SceneOnClampView {
+  if (state.config.move !== "CLAMP") {
+    throw new Error(`expected CLAMP presentation, got ${state.config.move}`);
+  }
+  return {
+    age: state.age,
+    attacker: state.config.attacker,
+    target: state.config.target,
+    ...clampEffectAtAge(
       state.age,
       state.config.target.geometry.side,
       state.config.target.geometry.animationCenter,

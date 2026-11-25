@@ -291,6 +291,8 @@ export const LIVE_MOVE_ANIMATION_IDS = Object.freeze([
   // reclassified to faithful timing (d4later, liveMoveTimingPolicy.ts 143, the strike's optional lag at 161); its exact fixtures stay valid in
   // scope; Hyper Voice reclassified to faithful timing (#151, liveMoveTimingPolicy.ts 304). Snore (prep28: a known lend after Sleep Powder + its sleep status animations; any unknown lend declines).
   123, 328, 173,
+  // clp1: Clamp 128 (the AnimBite jaws on the horizontal axis), the shape-A trapping first-hit body.
+  128,
   // prep29 R1 (docs/next-adapters-prep29.md B.1): Bonemerang, both hit bodies (hit 1 first body, hit 2 after hit 1 through the lent order).
   155,
   // prep29 R1 (B.3): Rapid Spin (any known lend; the entry scanline is the constant S0 banks).
@@ -1093,6 +1095,7 @@ export const LIVE_SUBSTITUTE_DOLL_DEFENDER_CELLS: ReadonlyMap<number, readonly (
   [34, ["player", "opponent"]], // Body Slam
   [53, ["player", "opponent"]], // Flamethrower
   [44, ["player", "opponent"]], // Bite
+  [128, ["player", "opponent"]], // Clamp
   [25, ["player", "opponent"]], // Mega Kick
   [98, ["opponent"]], // Quick Attack (player: unresolved residual inside the doll box)
   [38, ["opponent"]], // Double-Edge (player: unresolved history residual)
@@ -1290,6 +1293,7 @@ function liveMoveAnimationDurationOf(
     case 41: return 37; // Twineedle's two stingers through clearmonbg cleanup.
     case 42: return 93; // Pin Missile's complete source pointer body.
     case 43: return 70; // Leer source body through its last ShakeMon2 row.
+    case 128: return 28; // clp1: first jaw row through inactive cleanup; idle 10 + live 28 = the ROM's gAnimScriptActive length (37) + 1.
     case 44: return 31; // liv2: First sharp-teeth row through inactive cleanup; idle 10 + live 31 = the ROM's gAnimScriptActive length (40) + 1.
     // Full source-script body, including the target-monbg / palette cleanup.
     case 47: return request.attacker === 0 ? 245 : 248;
@@ -2179,6 +2183,7 @@ export function liveMoveAnimationPresentationProven(
     case 42: config = { move: "PIN_MISSILE", attacker, target, fieldProfile }; break;
     case 43: config = { move: "LEER", attacker, target, fieldProfile }; break;
     case 44: config = { move: "BITE", attacker, target, fieldProfile }; break;
+    case 128: config = { move: "CLAMP", attacker, target, fieldProfile }; break;
     case 47: config = { move: "SING", attacker, target, fieldProfile }; break;
     case 48: config = { move: "SUPERSONIC", attacker, target, fieldProfile }; break;
     case 49: config = { move: "SONIC_BOOM", attacker, target, fieldProfile }; break;

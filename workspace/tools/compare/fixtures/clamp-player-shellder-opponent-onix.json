@@ -1,0 +1,63 @@
+{
+  "schema": "scene-on-portable-evidence/v2",
+  "oracleProfile": "battle-scene-on",
+  "scenario": "tools/battle-lab/mechanic-poison-fang-player-zubat-opponent-onix.json",
+  "probe": "tools/compare/poisonFangProbe.py",
+  "probeMoveId": 128,
+  "pair": "Factory FRONTIER_MON_SHELLDER player-back -> ONIX opponent-front",
+  "orientation": "player-to-opponent",
+  "move": "CLAMP",
+  "denseWindow": {
+    "startFrame": 222,
+    "endFrame": 249
+  },
+  "targetSide": "opponent",
+  "targetCenter": {
+    "x": 176,
+    "y": 42
+  },
+  "attacker": {
+    "species": "SHELLDER",
+    "geometry": {
+      "side": "player",
+      "spriteCorner": {
+        "x": 40,
+        "y": 60
+      },
+      "animationCenter": {
+        "x": 72,
+        "y": 92
+      },
+      "battlePositionCenter": {
+        "x": 72,
+        "y": 80
+      }
+    }
+  },
+  "target": {
+    "species": "ONIX",
+    "geometry": {
+      "side": "opponent",
+      "spriteCorner": {
+        "x": 144,
+        "y": 10
+      },
+      "animationCenter": {
+        "x": 176,
+        "y": 42
+      },
+      "battlePositionCenter": {
+        "x": 176,
+        "y": 40
+      }
+    }
+  },
+  "fieldProfile": {
+    "playerHp": 128,
+    "playerMaxHp": 137,
+    "opponentHp": 110,
+    "opponentMaxHp": 110,
+    "playerGender": "male",
+    "opponentGender": "male"
+  }
+}
