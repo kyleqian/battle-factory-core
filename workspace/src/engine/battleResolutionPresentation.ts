@@ -3059,6 +3059,7 @@ function previousActionBodyIsPlaceholder(events: readonly BattleKernelSemanticEv
  * against the engine's 83), `MoveEnd` 562 -> the next turn's used print 585 (25 against 23)). The player's second-turn press lead (`twoTurnSecondPrintLead`) was cover for it;
  * the rows now sit where the ROM has them (a lead before the glyph, the hold after it) and the second turn drops the lead like the foe's (mmc1).
  */
+// t13b: the FOE's charge print after a modelled action takes the same 8-row lead (Scene ON; lab t13b-dig-foe-sand-on: weather SE 219 734, SE 13 1006; T2 s8108 d6 / d14 / d19 / d22); the hold below stays player-only.
 // nve1: 10 -> 8 with the opener's 2 rows moved back to the ROM (chg4-dig-lightscreen-on: glyph 476, strike-turn SE 141 808 / 1756, SE 13 846 / 1794 all exact).
 const CHARGE_TURN_PLAYER_AFTER_ACTION_LEAD_ROWS = 8;
 const CHARGE_TURN_PLAYER_AFTER_ACTION_HOLD_ROWS = 3;
@@ -3070,9 +3071,10 @@ function playerChargePrintAfterModelledAction(
   index: number,
   beforeRules: BattleScriptRulesContext,
   actionSnapshot: BattleScriptActionMessageSnapshot | null | undefined,
+  attacker = 0,
 ): boolean {
   const event = events[index]!;
-  if (actionSnapshot?.attacker !== 0 || !playerChargeTailMove(actionSnapshot.currentMove) || (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0) return false;
+  if (actionSnapshot?.attacker !== attacker || !playerChargeTailMove(actionSnapshot.currentMove) || (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0) return false;
   if (event.provenance?.sourceLabel !== CHARGE_TURN_SCRIPT || event.payload.kind !== "message" || event.payload.messageId === "STRINGID_EMPTYSTRING3") return false;
   for (let i = index - 1; i >= 0; i -= 1) {
     const candidate = events[i]!;
@@ -7032,7 +7034,7 @@ export function projectBattleResolutionCommands(
         advance: "automatic",
         ...(selfConfusionOff ? { leadFrames: SELF_CONFUSION_OFF_PRE_PRINT_ROWS } : {}),
         ...(event.provenance?.sourceLabel === FOCUS_PUNCH_LOST_FOCUS_SCRIPT ? { leadFrames: focusPunchLostFocusPrePrintRows(commands) } : {}),
-        ...(playerChargePrintAfterModelledAction(events, index, beforeRules, actionSnapshot) ? { leadFrames: CHARGE_TURN_PLAYER_AFTER_ACTION_LEAD_ROWS } : {}),
+        ...(playerChargePrintAfterModelledAction(events, index, beforeRules, actionSnapshot) || playerChargePrintAfterModelledAction(events, index, beforeRules, actionSnapshot, 1) ? { leadFrames: CHARGE_TURN_PLAYER_AFTER_ACTION_LEAD_ROWS } : {}),
         ...(twoTurnSecondPrintLead(events, index, event, beforeRules, actionSnapshot, events[index - 1]) ?? {}),
         ...(carryBeforeGlyph > 0 ? { leadFrames: (twoTurnSecondPrintLead(events, index, event, beforeRules, actionSnapshot, events[index - 1])?.leadFrames ?? 0) + carryBeforeGlyph } : {}),
         ...(endTurnChainLeadRows(events, index, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0) > 0
