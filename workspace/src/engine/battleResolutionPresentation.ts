@@ -550,6 +550,19 @@ function hitAllLoopEmptyBoxTiming(events: readonly BattleKernelSemanticEvent[], 
   }
   return Object.freeze({ minimumFrames: Math.max(1, to - from + 1 + extra), holdFrames: 0 });
 }
+/**
+ * eqh1 (labs eqh1-{res-pl,res-foe,se-pl}-{on,off}, T2 s6079 d6): the hit-all loop's result print (`resultmessage; waitmessage B_WAIT_TIME_LONG`) is followed by `printstring STRINGID_EMPTYSTRING3`.
+ * Like the crit -> result handoff (CRIT_TO_RESULT_MESSAGE_HANDOFF_ROWS) the ROM spends 2 rows between the end of the print's 64-row wait and the next print command's own row (the printstring's
+ * execution, then the controller pick-up): result glyph -> box 90 rows (ROM `+0x1a` ex1 339 -> `+0x20` ex1 429), the engine's print lasted L + 64 = 88; the used print after the box (17 rows) was already exact.
+ */
+export const HIT_ALL_RESULT_TO_BOX_HANDOFF_ROWS = 2;
+function hitAllResultMessageBeforeBox(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  const event = events[index];
+  const label = event?.provenance?.sourceLabel ?? "";
+  if (event === undefined || event.payload.kind !== "message" || event.provenance?.opcodeName !== "B_SCR_OP_RESULTMESSAGE" || !HIT_ALL_LOOP_SCRIPTS.has(label)) return false;
+  const next = events[index + 1];
+  return next?.payload.kind === "message" && next.payload.messageId === "STRINGID_EMPTYSTRING3" && next.provenance?.sourceLabel === label;
+}
 const CHARGE_TURN_EMPTY_BOX_ROW_TIMING = Object.freeze({ minimumFrames: 1, holdFrames: 0 });
 
 /** fpp150: the turn opens with BattleScript_FocusPunchSetUp (CheckFocusPunch_ClearVarsBeforeTurnStarts runs before action 1). */
@@ -596,11 +609,10 @@ function faintScriptPreCryFrames(
   const anchorEvent = events.find((event) => event.sequence === anchor.eventSequence);
   const anchorExecution = anchorEvent?.provenance?.instructionExecution;
   if (anchorExecution === undefined || cryExecution <= anchorExecution) return 0;
-  // cbf1: the hit-all loop's EMPTYSTRING3 box (printstring; waitmessage 1; tryfaintmon) opens the cry one row earlier than the generic print anchor when the hit printed nothing
-  // before it (labs cbf1-eqko-{on,off}, fsc1-eqko, liv2-earthquake: cry / SE 16 +1 -> 0) and one row later after a result message (issue129-kingsrock-eq-ko-off, issue129-shellbell-ko-*: -1 -> 0).
-  const hitAllKoBox = anchor.type === "message" && anchor.timing === HIT_ALL_LOOP_KO_BOX_TIMING
-    && HIT_ALL_LOOP_SCRIPTS.has(anchorEvent?.provenance?.sourceLabel ?? "");
-  const hitAllKoAdjust = !hitAllKoBox ? 0 : commands[anchorIndex - 1]?.type === "message" ? -1 : 1;
+  // cbf1 / eqh1: the hit-all loop's EMPTYSTRING3 box (printstring; waitmessage 1; tryfaintmon) opens the cry one row earlier than the generic print anchor, whether or not a result message came before it
+  // (labs cbf1-eqko-{on,off}, fsc1-eqko, liv2-earthquake, eqh1-ko-sef*, issue129-kingsrock-eq-ko-off: exact). cbf1's "one row later after a result message" was the 2 rows HIT_ALL_RESULT_TO_BOX_HANDOFF_ROWS now supplies.
+  const hitAllKoAdjust = anchor.type === "message" && anchor.timing === HIT_ALL_LOOP_KO_BOX_TIMING
+    && HIT_ALL_LOOP_SCRIPTS.has(anchorEvent?.provenance?.sourceLabel ?? "") ? 1 : 0;
   const after = (anchor.type === "message"
     ? cryExecution - anchorExecution - 1 - anchor.timing.holdFrames
     : cryExecution - anchorExecution - 1) - hitAllKoAdjust;
@@ -6929,7 +6941,7 @@ export function projectBattleResolutionCommands(
                   ?? (WAITMESSAGE_LONG_MESSAGE_IDS.has(payload.messageId) || payload.messageId === SUBSTITUTE_FADED_MESSAGE_ID
                   ? WAITMESSAGE_LONG_TIMING
                   : MESSAGE_TIMING);
-                const critHandoff = critMessageBeforeResultMessage(events, index) ? CRIT_TO_RESULT_MESSAGE_HANDOFF_ROWS : 0;
+                const critHandoff = critMessageBeforeResultMessage(events, index) ? CRIT_TO_RESULT_MESSAGE_HANDOFF_ROWS : hitAllResultMessageBeforeBox(events, index) ? HIT_ALL_RESULT_TO_BOX_HANDOFF_ROWS : 0;
                 const timing = focusPunchPrePassMessageTiming(events, index, base) ?? safeguardProtectedMessageTiming(events, index, base) ?? chargeTurnEmptyBoxTiming(events, index) ?? hitAllLoopEmptyBoxTiming(events, index)
                   ?? (critHandoff > 0 ? Object.freeze({ minimumFrames: base.minimumFrames, holdFrames: base.holdFrames + critHandoff }) : base);
                 const confuseTail = confuseResultMessageTailRows(events, index);

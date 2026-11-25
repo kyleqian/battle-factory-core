@@ -1,5 +1,5 @@
 // cbf1 (docs/aud251-s11-scoreboard-refresh.md "cbf1", t2k11 class 8): the hit-all loop's EMPTYSTRING3 box (`printstring; waitmessage 1; tryfaintmon`) before a KO opens the faint cry one row earlier
-// than the generic print anchor when the hit printed nothing, and one row later after a result message (BattleScript_DoHitAllWithUndergroundBonus, Earthquake / Magnitude).
+// than the generic print anchor (BattleScript_DoHitAllWithUndergroundBonus, Earthquake / Magnitude); eqh1 folded the result-message case into the same +1 (the result print's handoff to the box moved 2 rows later, tests/eqh1HitAllResultHandoff.test.ts).
 // ROM (labCompare): cbf1-eqko-on cry 377 / SE 16 443, cbf1-eqko-off 200 / 266 (foe Earthquake KOs a level-12 Rattata, neutral hit: engine was +1), issue129-kingsrock-eq-ko-off cry 82 at 369 / SE 16 435
 // (super effective result message first: engine was -1).
 import { readFileSync } from "node:fs";
