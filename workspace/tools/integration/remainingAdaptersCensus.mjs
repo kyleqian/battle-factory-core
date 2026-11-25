@@ -27,7 +27,7 @@ const nameOf = Object.fromEntries(moveRows.map((m) => [m.move, m.name]));
 const ORDER_BATCH = []; // all landed (live = 198); kept for the in-flight bucket, which is now empty
 const PREP6_READY = []; // all landed
 // stl109: additionalRequiredBodies (Struggle 165) are live adapters outside the 276; they never enter the identity below.
-const additionalBodies = new Set(Object.keys(live.additionalRequiredBodies ?? {}));
+const additionalBodies = new Set([...Object.keys(live.additionalRequiredBodies ?? {}), ...Object.keys(live.outsideCatalogueLiveBodies ?? {})]);
 const liveSet = new Set(live.implementedAdapters.map((x) => x.move).filter((m) => !additionalBodies.has(m)));
 // Faithful-random adapters (D3, docs/presentation-rng.md): a disjoint bucket, neither scoped-exact live nor remaining.
 const faithfulSet = new Set((live.faithfulRandomAdapters ?? []).map((x) => x.move));

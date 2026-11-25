@@ -549,6 +549,7 @@ import type magicCoatAssetData from "../animation/assets/magic-coat.json";
 import type protectAssetData from "../animation/assets/protect.json";
 import type hazeAssetData from "../animation/assets/haze.json";
 import type biteAssetData from "../animation/assets/bite.json";
+import type clampAssetData from "../animation/assets/clamp.json";
 import substituteAsset from "../animation/assets/substitute.json" with { type: "json" };
 import type twineedleAssetData from "../animation/assets/twineedle.json";
 import type poisonStingAssetData from "../animation/assets/poisonSting.json";
@@ -1017,6 +1018,7 @@ import {
   sceneOnViceGripView,
   sceneOnGuillotineView,
   sceneOnBiteView,
+  sceneOnClampView,
   sceneOnHeadbuttView,
   sceneOnSubmissionView,
   sceneOnDrillPeckView,
@@ -1308,6 +1310,7 @@ import {
   type SceneOnNightShadePresentationState,
   type SceneOnMirrorCoatPresentationState,
   type SceneOnBiteConfig,
+  type SceneOnClampConfig,
   type SceneOnHeadbuttConfig,
   type SceneOnSubmissionConfig,
   type SceneOnDrillPeckConfig,
@@ -1602,6 +1605,7 @@ const magicCoatAsset = /* @__PURE__ */ lazyAnimAsset<typeof magicCoatAssetData>(
 const protectAsset = /* @__PURE__ */ lazyAnimAsset<typeof protectAssetData>("protect");
 const hazeAsset = /* @__PURE__ */ lazyAnimAsset<typeof hazeAssetData>("haze");
 const biteAsset = /* @__PURE__ */ lazyAnimAsset<typeof biteAssetData>("bite");
+const clampAsset = /* @__PURE__ */ lazyAnimAsset<typeof clampAssetData>("clamp");
 const twineedleAsset = /* @__PURE__ */ lazyAnimAsset<typeof twineedleAssetData>("twineedle");
 const poisonStingAsset = /* @__PURE__ */ lazyAnimAsset<typeof poisonStingAssetData>("poisonSting");
 const spikeCannonAsset = /* @__PURE__ */ lazyAnimAsset<typeof spikeCannonAssetData>("spike-cannon");
@@ -2053,6 +2057,9 @@ const biteArt = biteAsset as {
   sharpTeeth: { tileset: Tileset; palette: RgbColor[] };
   meowthBack: { tileset: Tileset; palette: RgbColor[] };
   meowthFront: { tileset: Tileset; palette: RgbColor[] };
+};
+const clampArt = clampAsset as {
+  clamp: { tileset: Tileset; palette: RgbColor[] };
 };
 const twineedleArt = twineedleAsset as {
   needle: { tileset: Tileset; palette: RgbColor[] };
@@ -29767,6 +29774,71 @@ export function renderSceneOnMovePresentation(
       "PIN MISSILE!",
       99,
     );
+    }
+    return;
+  }
+
+  if (state.config.move === "CLAMP") {
+    const clampState = state as SceneOnMovePresentationState<SceneOnClampConfig>;
+    const view = sceneOnClampView(clampState);
+    const displayed = sceneOnClampView({ ...clampState, age: clampState.age - 1 });
+    if (!liveField) {
+      throw new Error("CLAMP renders only on the live field");
+    }
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    drawTileBg(
+      fb,
+      battleBg.static.tileset,
+      battleBg.static.tilemap,
+      battleBg.palette,
+    );
+    const targetBaseline = view.target.geometry.side === "opponent" && displayed.age < 12
+      ? sceneOnBattlerFrontIdleRest(view.target)
+      : { x2: 0, y2: 0 };
+    drawSpriteSheet(
+      fb,
+      targetArt.tileset,
+      targetArt.palette,
+      view.target.geometry.spriteCorner.x
+        + targetBaseline.x2 + displayed.targetOffset.x2,
+      view.target.geometry.spriteCorner.y
+        + targetBaseline.y2 + displayed.targetOffset.y2,
+    );
+    const nonObjTarget2 = fb.slice();
+    const attackerIdle = view.attacker.geometry.side === "opponent"
+      ? sceneOnBattlerFrontIdleRest(view.attacker) : { x2: 0, y2: 0 };
+    drawSpriteSheet(
+      fb,
+      attackerArt.tileset,
+      attackerArt.palette,
+      view.attacker.geometry.spriteCorner.x + attackerIdle.x2,
+      view.attacker.geometry.spriteCorner.y + attackerIdle.y2,
+    );
+    // BuildOamBuffer's sort puts the larger OAM y first (the hardware winner); equal y keeps the lower allocator slot first.
+    // The 32x32 hitsplat sits lower than the 64x64 jaws and wins; the two horizontally opposed jaws tie, so slot 3 beats slot 4.
+    if (view.alpha) {
+      const oamY = (sprite: (typeof displayed.sprites)[number]) => sprite.y + sprite.y2 - (sprite.kind === "clampJaw" ? 32 : 16);
+      for (const sprite of displayed.sprites.slice().sort(
+        (left, right) => oamY(left) - oamY(right) || right.oamSlot - left.oamSlot,
+      )) {
+        const art = sprite.kind === "clampJaw" ? clampArt.clamp : battleAnimHitsplat;
+        drawSpriteSheetAffineRotateBlendedOverFb(
+          fb,
+          nonObjTarget2,
+          art.tileset,
+          art.palette,
+          sprite.x + sprite.x2,
+          sprite.y + sprite.y2,
+          sprite.matrix.a,
+          sprite.matrix.b,
+          sprite.matrix.c,
+          sprite.matrix.d,
+          view.alpha.eva,
+          view.alpha.evb,
+          false,
+        );
+      }
     }
     return;
   }

@@ -1522,7 +1522,7 @@ export const LIVE_MOVE_IDLE_LEAD_ROWS: ReadonlyMap<number, number> = new Map([
   // hit1: Thunder Punch 10 (idle94's table measured it, but its template scenario had no body; the frame catcher's ROM runs show the 10
   // rows as the field before the body, the same picture as production's age-0 frame: docs/hit1-move-hit-timing.md).
   [9, 10],
-  [41, 10], [44, 10], [51, 7], [209, 9], [52, 4], [55, 10], [71, 10], [74, 1], [75, 13], [82, 7], [92, 7], [93, 5], [94, 5], [106, 1], [120, 4],
+  [41, 10], [44, 10], [128, 10], [51, 7], [209, 9], [52, 4], [55, 10], [71, 10], [74, 1], [75, 13], [82, 7], [92, 7], [93, 5], [94, 5], [106, 1], [120, 4],
   [53, 18], [124, 4], [136, 1], [146, 13], [153, 4], [158, 4], [184, 4], [188, 4], [204, 4], [207, 7], [225, 6], [232, 4], [247, 5], [248, 5],
   [269, 10], [282, 6], [294, 1], [299, 10], [305, 7], [325, 8], [334, 1], [337, 6], [339, 4], [342, 7], [343, 1], [347, 3],
 ]);
@@ -1584,7 +1584,8 @@ const NO_UNIVERSAL_ROWS = Object.freeze({ pre: 0, post: 0 });
 // rsl1: the damaging bodies (Flamethrower, Rock Slide, Faint Attack, Spark, Dynamic Punch) in the no-pre list: the ROM reaches attackanimation 3 frames
 // before gAnimScriptActive rises here too (labs: every first SE was 3 rows early with the pre rows dropped), so the SOUND clock keeps the pre rows even
 // where the pixel adapter does not present them (the 3 rows stay folded into the hit tail). The masked status / heal bodies measure exact without them.
-const LIVE_MOVE_SOUND_PRE_ROW_IDS: ReadonlySet<number> = new Set([53, 157, 185, 209, 223]);
+// clp1: Bind (20) joins: its first SE (SE_M_BIND) was 3 rows early with the pre rows dropped (trp1-bind ROM 65 / ENG 62); Wrap's identical script is exact with its pre rows.
+const LIVE_MOVE_SOUND_PRE_ROW_IDS: ReadonlySet<number> = new Set([53, 157, 185, 209, 223, 20]);
 
 /**
  * hit1 (docs/hit1-move-hit-timing.md, src/engine/animEndSeWait.ts): the rows Cmd_end's IsSEPlaying wait keeps a live body active after
