@@ -414,6 +414,32 @@ function focusPunchPrePassMessageTiming(
 }
 
 /**
+ * cbf1 (t2k11 recipe B): `BattleScript_SafeguardProtected` (`pause; printstring; waitmessage B_WAIT_TIME_LONG; end2`) has the Focus Punch
+ * print's shape: `end2` returns to RunTurnActionsFunctions instead of `BattleScript_MoveEnd`, so the next action's first glyph is
+ * 5 + u rows after the waitmessage (u = that action's USEDMOVE print's instructionExecution, fpc180). Labs cbf1-sg-{on,off}: the
+ * next action's used print was 11 rows early for Charm / Growl (u 6), 9 for Tackle (u 4). Only when the next print is the
+ * next action's USEDMOVE; a Safeguard print that ends the turn's actions is not measured.
+ */
+function safeguardProtectedMessageTiming(
+  events: readonly BattleKernelSemanticEvent[],
+  index: number,
+  base: BattleMessageTiming,
+): BattleMessageTiming | null {
+  const event = events[index]!;
+  if (event.payload.kind !== "message" || event.payload.messageId !== "STRINGID_PKMNUSEDSAFEGUARD"
+    || event.provenance?.sourceLabel !== "BattleScript_SafeguardProtected") return null;
+  let next: BattleKernelSemanticEvent | undefined;
+  for (let following = index + 1; following < events.length; following += 1) {
+    if (events[following]!.payload.kind === "message") { next = events[following]!; break; }
+  }
+  const used = next?.payload.kind === "message" && next.payload.messageId === "STRINGID_USEDMOVE"
+    ? next.provenance?.instructionExecution
+    : undefined;
+  if (used === undefined) return null;
+  return Object.freeze({ minimumFrames: base.minimumFrames, holdFrames: base.holdFrames + FOCUS_PUNCH_PRE_PASS_ACTION_LEAD_BASE_FRAMES + used });
+}
+
+/**
  * chg161 (ISSUES #167 (d), docs/chg161-charge-turn-print.md): a two-turn move's charge-turn empty box (BattleScriptFirstChargingTurn:
  * printstring STRINGID_EMPTYSTRING3, ppreduce, attackanimation, waitanimation, ... printfromtable). The ROM clears the box on one row
  * (rel 0) and the script reaches attackanimation on the next (rel 1 = off108's G + 2; gAnimScriptActive rises at rel 4), 6 / 6 dense
@@ -567,11 +593,17 @@ function faintScriptPreCryFrames(
   const anchor = commands[anchorIndex];
   if (anchor === undefined || (anchor.type !== "hp" && anchor.type !== "message")) return 0;
   if (anchor.type === "message" && anchor.advance !== "automatic") return 0;
-  const anchorExecution = events.find((event) => event.sequence === anchor.eventSequence)?.provenance?.instructionExecution;
+  const anchorEvent = events.find((event) => event.sequence === anchor.eventSequence);
+  const anchorExecution = anchorEvent?.provenance?.instructionExecution;
   if (anchorExecution === undefined || cryExecution <= anchorExecution) return 0;
-  const after = anchor.type === "message"
+  // cbf1: the hit-all loop's EMPTYSTRING3 box (printstring; waitmessage 1; tryfaintmon) opens the cry one row earlier than the generic print anchor when the hit printed nothing
+  // before it (labs cbf1-eqko-{on,off}, fsc1-eqko, liv2-earthquake: cry / SE 16 +1 -> 0) and one row later after a result message (issue129-kingsrock-eq-ko-off, issue129-shellbell-ko-*: -1 -> 0).
+  const hitAllKoBox = anchor.type === "message" && anchor.timing === HIT_ALL_LOOP_KO_BOX_TIMING
+    && HIT_ALL_LOOP_SCRIPTS.has(anchorEvent?.provenance?.sourceLabel ?? "");
+  const hitAllKoAdjust = !hitAllKoBox ? 0 : commands[anchorIndex - 1]?.type === "message" ? -1 : 1;
+  const after = (anchor.type === "message"
     ? cryExecution - anchorExecution - 1 - anchor.timing.holdFrames
-    : cryExecution - anchorExecution - 1;
+    : cryExecution - anchorExecution - 1) - hitAllKoAdjust;
   let shown = 0;
   for (let at = anchorIndex + 1; at < commands.length; at += 1) shown += commands[at]!.type === "sprite-visibility" ? 1 : 0;
   return Math.max(0, after - shown);
@@ -3280,6 +3312,11 @@ function allStatsUpAfterResultMessage(events: readonly BattleKernelSemanticEvent
   }
   return false;
 }
+/**
+ * chs1 (docs/aud251-s11-scoreboard-refresh.md chs1 section): a hit into its confusion secondary (Confusion / Psybeam / Water Pulse / Dynamic Punch). ROM (T2 s8108 d8, lab chs1-conf-short-on): the hp row E0 (exec), the bar's last row E0 + drain,
+ * `chosenstatus2animation` of BattleScript_MoveEffectConfusion executes at E0 + drain + 8, the status SE 3 rows later (+ IsBattleSEPlaying's wait, seg127). The hp command is bar + 1 + tail, so tail 7; no 28-row floor.
+ */
+const HP_CONFUSION_SECONDARY_TAIL_FRAMES = 7;
 /** The rows between this `datahpupdate` and the next event when that is a MoveEnd receipt (d), or null. */
 function hpMoveEndLeadRows(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
   const event = events[index]!;
@@ -3511,6 +3548,8 @@ interface HpLeadRows {
   readonly focusBand: boolean;
   /** rcl1: the next kernel event is AllStatsUp's `playstatchangeanimation` (straight after `datahpupdate`). */
   readonly allStatsUpNext: boolean;
+  /** chs1: the next kernel event is the hit's confusion secondary (`BattleScript_MoveEffectConfusion`'s status animation). */
+  readonly confusionSecondaryNext: boolean;
   /** hpb3: the rows from `datahpupdate` to a healing berry's `playanimation` after the MoveEnd rows, or null. */
   readonly itemAnimationRows: number | null;
   readonly itemAnimationSeGate: number;
@@ -3609,6 +3648,7 @@ function applyHpHitTails(
     if (!hit && !printHold && command.battler === 0) continue;
     const faint = hit && rest[0]?.type === "faint" && leads.faintNext;
     const statsChangeNext = hit && leads.allStatsUpNext && rest[0]?.type === "stats-change";
+    const confusionNext = hit && leads.confusionSecondaryNext && rest[0]?.type === "status-animation";
     const statNext = (hit && rest[0]?.type === "stat") || (hit && leads.focusBand);
     const itemAnimation = hit && leads.itemAnimationRows !== null && rest[0]?.type === "sprite-visibility" && rest[1]?.type === "sprite-visibility" && rest[2]?.type === "general-animation";
     if (hit && leads.sceneOff && leads.itemAnimationRows !== null && rest[0]?.type === "sprite-visibility" && rest[1]?.type === "sprite-visibility" && rest[2]?.type === "move-animation") {
@@ -3616,6 +3656,7 @@ function applyHpHitTails(
       continue;
     }
     const tailFrames = statsChangeNext ? (leads.sceneOff ? HP_STATS_CHANGE_TAIL_FRAMES_OFF : HP_STATS_CHANGE_TAIL_FRAMES)
+      : confusionNext ? HP_CONFUSION_SECONDARY_TAIL_FRAMES
       : statNext ? (leads.sceneOff ? HP_STAT_NEXT_TAIL_FRAMES_OFF : HP_STAT_NEXT_TAIL_FRAMES) : transition ? (leads.moveEndRows === null ? 0 : HP_DATAHPUPDATE_ROW_FRAMES)
       : endsTurn ? leads.moveEndRows ?? 0 : bars > 0 ? bars : endTurnPrint ? leads.moveEndRows! + HP_END_TURN_PRINT_LEAD_ROWS
       : itemAnimation ? leads.itemAnimationRows! + (leads.sceneOff ? 0 : leads.itemAnimationSeGate) : printHold ? leads.messageRows! : 0;
@@ -6889,7 +6930,7 @@ export function projectBattleResolutionCommands(
                   ? WAITMESSAGE_LONG_TIMING
                   : MESSAGE_TIMING);
                 const critHandoff = critMessageBeforeResultMessage(events, index) ? CRIT_TO_RESULT_MESSAGE_HANDOFF_ROWS : 0;
-                const timing = focusPunchPrePassMessageTiming(events, index, base) ?? chargeTurnEmptyBoxTiming(events, index) ?? hitAllLoopEmptyBoxTiming(events, index)
+                const timing = focusPunchPrePassMessageTiming(events, index, base) ?? safeguardProtectedMessageTiming(events, index, base) ?? chargeTurnEmptyBoxTiming(events, index) ?? hitAllLoopEmptyBoxTiming(events, index)
                   ?? (critHandoff > 0 ? Object.freeze({ minimumFrames: base.minimumFrames, holdFrames: base.holdFrames + critHandoff }) : base);
                 const confuseTail = confuseResultMessageTailRows(events, index);
                 if (confuseTail > 0) return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + confuseTail });
@@ -7228,7 +7269,7 @@ export function projectBattleResolutionCommands(
       const messageRows = drainRole === null ? hpMessageLeadRows(events, index) : null;
       const faintNext = drainRole === null && hpFaintNext(events, index);
       const hitEffectMessage = HP_HIT_EFFECT_OPCODES.has(events[index + 1]?.provenance?.opcodeName ?? "") || hitAllLoopEmptyBoxTiming(events, index + 1) !== null;
-      hpLeadRows.set(health.eventSequence, { tick: hpTickKind(event), wrapSecondary: events[index + 1]?.provenance?.programCounter === WRAP_SECONDARY_PC, moveEndRows, messageRows, faintNext, hitEffectMessage, barExecution: health.instructionExecution, recoil: event.provenance?.programCounter === RECOIL_PC, drain: event.provenance?.programCounter === DRAIN_PC, focusBand: focusBandNext(events, index), allStatsUpNext: events[index + 1]?.provenance?.programCounter === ALL_STATS_UP_ANIMATION_PC, itemAnimationRows: drainRole === null ? hpItemAnimationRows(events, index) : null, itemAnimationSeGate: drainRole === null ? hpItemAnimationSeGate(events, index) : 0, pendingSeSong: drainRole === null ? pendingBattleSeSong(events, index) : null, weatherIterationsAfter: hpTickKind(event) === "weather" ? Math.max(0, singlesBattlerCount - 1 - beforeRules.battlerByTurnOrder.indexOf(battler)) : 0, barRows: seedDrainInSegment ? battleHealthBarAnimationFrames({ maxHp: (battler === 0 ? currentField.player : currentField.opponent).maxHP, from: payload.from, to: payload.to }) + 1 : 0, sceneOff: (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 });
+      hpLeadRows.set(health.eventSequence, { tick: hpTickKind(event), wrapSecondary: events[index + 1]?.provenance?.programCounter === WRAP_SECONDARY_PC, moveEndRows, messageRows, faintNext, hitEffectMessage, barExecution: health.instructionExecution, recoil: event.provenance?.programCounter === RECOIL_PC, drain: event.provenance?.programCounter === DRAIN_PC, focusBand: focusBandNext(events, index), allStatsUpNext: events[index + 1]?.provenance?.programCounter === ALL_STATS_UP_ANIMATION_PC, confusionSecondaryNext: events[index + 1]?.payload.kind === "status-animation" && events[index + 1]!.provenance?.sourceLabel === MOVE_EFFECT_CONFUSION_SCRIPT, itemAnimationRows: drainRole === null ? hpItemAnimationRows(events, index) : null, itemAnimationSeGate: drainRole === null ? hpItemAnimationSeGate(events, index) : 0, pendingSeSong: drainRole === null ? pendingBattleSeSong(events, index) : null, weatherIterationsAfter: hpTickKind(event) === "weather" ? Math.max(0, singlesBattlerCount - 1 - beforeRules.battlerByTurnOrder.indexOf(battler)) : 0, barRows: seedDrainInSegment ? battleHealthBarAnimationFrames({ maxHp: (battler === 0 ? currentField.player : currentField.opponent).maxHP, from: payload.from, to: payload.to }) + 1 : 0, sceneOff: (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 });
       commands.push(Object.freeze({
         type: "hp",
         eventSequence: health.eventSequence,

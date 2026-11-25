@@ -305,6 +305,7 @@ tests/gbaPpu.test.ts
 tests/generatedResolutionHeldItemName.test.ts
 tests/interactiveRouting.test.ts
 tests/issue56ParticleStall.test.ts
+tests/iu120RowsMirror.test.ts
 tests/kabutoSendOut.test.ts
 tests/keyRepeat.test.ts
 tests/land82DollCells.test.ts
