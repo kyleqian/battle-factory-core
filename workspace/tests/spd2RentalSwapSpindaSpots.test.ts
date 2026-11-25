@@ -14,18 +14,29 @@
 // opponent SPINDA attacking) at ROM 3320 (region hash below, the sprite at rest). spd2b (2026-11-24): the seed 28 trace was re-made on
 // master's timing (the night run of 11-22/23 had desynced the fixed-frame original); its ROM frames above are the re-made trace's
 // catcher run (spd2's were 13123, 26591, 26835 and 3334: the same spot rows and the same region pixels).
+// spd3 (2026-11-25): the seed 28 story is no longer a stored press trace. tools/integration/spd3/makeSpinda.ts plays it at test time (the
+// soak's RandomPlayer, scripted on the swap screens), so a timing change anywhere moves the presses with it; the checks find their frames
+// by phase: SWAP_CHECK_AFTER_READY frames after each swap phase's first input-ready frame, BODY_CHECK_AFTER_START frames after the
+// FAINT ATTACK move-animation command starts. Those offsets are the old fixed frames' (spd2c: 12722, 25983, 26233, 3158) re-expressed.
 import { createHash } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import "../src/engine/monPicPixelsInstall.ts";
 import { frontPixels } from "../src/engine/monPicPixels.ts";
 import { spindaSpottedTileset } from "../src/engine/spindaSpots.ts";
 import { render } from "../src/engine/core.ts";
 import { FactorySession, type FactorySessionOptions } from "../src/factorySession.ts";
 import type { EngineState } from "../src/engine/core.ts";
+import { driveSpindaSwapSeed28 } from "../tools/integration/spd3/makeSpinda.ts";
 import tracesJson from "./fixtures/spd2-spinda-traces.json" with { type: "json" };
 
 type Trace = Readonly<{ challenge: FactorySessionOptions; segments: readonly (readonly [number, string])[] }>;
-const traces = tracesJson as unknown as Readonly<Record<"draftSeed10" | "swapSeed28" | "kyle1124Draft", Trace>>;
+const traces = tracesJson as unknown as Readonly<Record<"draftSeed10" | "kyle1124Draft", Trace>>;
+
+/** Frames after a swap phase's first input-ready frame at which its picture is checked (settled: the post-summary pic fades in over the first 14, the driver presses at 40). */
+const SWAP_CHECK_AFTER_READY = 28;
+/** Frames after the opponent SPINDA's FAINT ATTACK move-animation command starts: the body's sprite at rest (spd2c: command 3142 -> 3158). */
+const BODY_CHECK_AFTER_START = 16;
+const FAINT_ATTACK_MOVE_ID = 185;
 
 const KYLE = 1984593932;
 const SEED10 = 3753806507;
@@ -132,44 +143,86 @@ describe("spd2: SPINDA's spots on the rental and swap screens, as on the ROM", (
     expect(seen).toEqual(["300", "520", "790", "828", "829", "950"]);
   });
 
-  it("seed 28's swaps: the enemy's and the player's SPINDA, then the redraw after its summary with the OT id's spots", () => {
-    replay(traces.swapSeed28, [12722, 25983, 26233], (frame, state) => {
-      const swap = state.factorySwap!;
-      const fb = render(state);
-      if (frame === 12722) {
-        // Swap_CreateMonSprite on the enemy screen (gEnemyParty[cursorPos])
-        expect(swap.controller.phase).toBe("acceptPrompt");
-        expect(swap.controller.enemyParty[swap.controller.cursor as 0]).toMatchObject({ species: "SPINDA", personality: SEED28 });
-        expect(spotRows(fb, 88, 32)).toEqual(ROM_SPOTS[SEED28]);
-      } else if (frame === 25983) {
-        // Swap_CreateMonSprite on the player screen, before the summary
-        expect(swap.controller.phase).toBe("playerOptions");
-        expect(swap.returnedFromSummary).toBe(false);
-        expect(swap.controller.playerParty[swap.controller.cursor as 0]).toMatchObject({ species: "SPINDA", personality: SEED28 });
-        expect(spotRows(fb, 88, 32)).toEqual(ROM_SPOTS[SEED28]);
-      } else {
-        // Swap_ShowSummaryMonSprite: the same mon, its spots now from the OT id (the non-BUGFIX argument swap)
-        expect(swap.controller.phase).toBe("playerOptions");
-        expect(swap.returnedFromSummary).toBe(true);
-        expect(swap.controller.playerParty[swap.controller.cursor as 0]).toMatchObject({ species: "SPINDA", personality: SEED28 });
-        expect(spotRows(fb, 88, 32)).toEqual(ROM_SPOTS[PLAYER_TRAINER_ID]);
-        expect(ROM_SPOTS[PLAYER_TRAINER_ID]).not.toEqual(ROM_SPOTS[SEED28]);
-      }
-    });
-  });
+  describe("seed 28's story, played at test time (tools/integration/spd3/makeSpinda.ts)", () => {
+    type SwapSeen = Readonly<{
+      frame: number;
+      phase: string;
+      returnedFromSummary: boolean;
+      mon: unknown;
+      rows: Record<number, bigint>;
+    }>;
+    const seen: { enemy?: SwapSeen; playerBefore?: SwapSeen; playerAfter?: SwapSeen; bodyRows?: Record<number, bigint>; bodyHash?: string } = {};
+    let marks: Readonly<Record<string, number>> = {};
+    let bodyStart: number | null = null;
 
-  it("seed 28's battle 1: a Scene ON move body (its FAINT ATTACK) draws the opponent SPINDA with its spots, frame for frame as the ROM", () => {
-    replay(traces.swapSeed28, [3158], (_frame, state) => {
-      const fb = render(state);
-      expect(spotRows(fb, 144, 16)).toEqual(ROM_SPOTS[SEED28]);
-      const rgb = Buffer.alloc(80 * 72 * 3);
-      for (let y = 0; y < 72; y += 1) {
-        for (let x = 0; x < 80; x += 1) {
-          const o = (y * 240 + 136 + x) * 4;
-          rgb.set([fb[o]!, fb[o + 1]!, fb[o + 2]!], (y * 80 + x) * 3);
+    const swapSeen = (frame: number, state: EngineState, party: "enemyParty" | "playerParty"): SwapSeen => {
+      const swap = state.factorySwap!;
+      const c = swap.controller;
+      return {
+        frame,
+        phase: c.phase,
+        returnedFromSummary: swap.returnedFromSummary,
+        mon: c[party][c.cursor as 0],
+        rows: spotRows(render(state), 88, 32),
+      };
+    };
+
+    beforeAll(() => {
+      const run = driveSpindaSwapSeed28((frame, state, live) => {
+        if (state.factorySwap !== null) {
+          if (live.enemyAcceptReady !== undefined && frame === live.enemyAcceptReady + SWAP_CHECK_AFTER_READY) seen.enemy = swapSeen(frame, state, "enemyParty");
+          if (live.playerOptionsReady !== undefined && frame === live.playerOptionsReady + SWAP_CHECK_AFTER_READY) seen.playerBefore = swapSeen(frame, state, "playerParty");
+          if (live.summaryReturnReady !== undefined && frame === live.summaryReturnReady + SWAP_CHECK_AFTER_READY) seen.playerAfter = swapSeen(frame, state, "playerParty");
+          return;
         }
-      }
-      expect(createHash("sha256").update(rgb).digest("hex")).toBe(ROM_BODY_REGION_SHA256);
+        const command = state.factoryRoundBattleOrchestrator?.battleResolutionPresentation?.segments[
+          state.factoryRoundBattleOrchestrator.battleResolutionPresentation.segmentIndex
+        ]?.commands[state.factoryRoundBattleOrchestrator.battleResolutionPresentation.commandIndex] as
+          | { type: string; animation?: { moveId: number; attacker: number } }
+          | undefined;
+        if (bodyStart === null && command?.type === "move-animation" && command.animation?.moveId === FAINT_ATTACK_MOVE_ID && command.animation.attacker === 1) {
+          bodyStart = frame;
+        }
+        if (bodyStart !== null && seen.bodyHash === undefined && frame === bodyStart + BODY_CHECK_AFTER_START) {
+          const fb = render(state);
+          seen.bodyRows = spotRows(fb, 144, 16);
+          const rgb = Buffer.alloc(80 * 72 * 3);
+          for (let y = 0; y < 72; y += 1) {
+            for (let x = 0; x < 80; x += 1) {
+              const o = (y * 240 + 136 + x) * 4;
+              rgb.set([fb[o]!, fb[o + 1]!, fb[o + 2]!], (y * 80 + x) * 3);
+            }
+          }
+          seen.bodyHash = createHash("sha256").update(rgb).digest("hex");
+        }
+      });
+      marks = run.marks;
+    }, 180_000);
+
+    it("the story happens: battle 1's FAINT ATTACK, swap 1, swap 2's summary and popup close (the marks the checks hang on)", () => {
+      expect(bodyStart).not.toBeNull();
+      expect(Object.keys(seen).sort()).toEqual(["bodyHash", "bodyRows", "enemy", "playerAfter", "playerBefore"]);
+      expect(marks.enemyAcceptReady).toBeLessThan(marks.playerOptionsReady!);
+      expect(marks.playerOptionsReady).toBeLessThan(marks.summaryReturnReady!);
+      expect(marks.summaryReturnReady).toBeLessThan(marks.popupClose!);
+    });
+
+    it("seed 28's swaps: the enemy's and the player's SPINDA, then the redraw after its summary with the OT id's spots", () => {
+      // Swap_CreateMonSprite on the enemy screen (gEnemyParty[cursorPos])
+      expect(seen.enemy).toMatchObject({ phase: "acceptPrompt", mon: { species: "SPINDA", personality: SEED28 } });
+      expect(seen.enemy!.rows).toEqual(ROM_SPOTS[SEED28]);
+      // Swap_CreateMonSprite on the player screen, before the summary
+      expect(seen.playerBefore).toMatchObject({ phase: "playerOptions", returnedFromSummary: false, mon: { species: "SPINDA", personality: SEED28 } });
+      expect(seen.playerBefore!.rows).toEqual(ROM_SPOTS[SEED28]);
+      // Swap_ShowSummaryMonSprite: the same mon, its spots now from the OT id (the non-BUGFIX argument swap)
+      expect(seen.playerAfter).toMatchObject({ phase: "playerOptions", returnedFromSummary: true, mon: { species: "SPINDA", personality: SEED28 } });
+      expect(seen.playerAfter!.rows).toEqual(ROM_SPOTS[PLAYER_TRAINER_ID]);
+      expect(ROM_SPOTS[PLAYER_TRAINER_ID]).not.toEqual(ROM_SPOTS[SEED28]);
+    });
+
+    it("seed 28's battle 1: a Scene ON move body (its FAINT ATTACK) draws the opponent SPINDA with its spots, frame for frame as the ROM", () => {
+      expect(seen.bodyRows).toEqual(ROM_SPOTS[SEED28]);
+      expect(seen.bodyHash).toBe(ROM_BODY_REGION_SHA256);
     });
   });
 });
