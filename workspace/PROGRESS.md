@@ -5,6 +5,15 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-11-25/26 — CAX31 daily run (supervisor, Opus 5.5, 2026-11-25 13:30 -> 2026-11-26 05:30 UTC): IN PROGRESS (mid-run checkpoint 18:05 UTC)
+
+- **State:** master `41444a351` verified (typecheck 0; tonight's 25 test files incl. all `randomRoundSoak*` 195 / 195; census 0..199 vs `8233b6344` eventsDigest identical 200 / 200 both scenes, 0 type-sequence changes). Run start: master `8233b6344` (the Mac's 11-24 delivery, already merged); oracles fresh; luck day 10: no design left to run.
+- **Gameplay coverage (item 0d):** run-start ROM replay on `8233b6344` **44 / 44** (1,457 states) + **127 / 127** stages, Open line **7 / 7** (132 states) + opl3 **7 / 7** (`docs/replay-ledger.md`).
+- **Sound (S11, T2 25 ON + 24 OFF):** **ON 3,659 -> 3,097 (exact 4,292 -> 4,432), OFF 470 -> 377 (exact 923 -> 949)**, 0 missing / 0 extra (`.integration/validation/sv-20261125/m2/t2`). Steps (sections of `docs/aud251-s11-scoreboard-refresh.md`): lnd1 (dgt1 mechanism 2 wake-up charger lead 13; tkc1 recipe C tick hold -1 except after a send-in), fpl2 (forced-turn Focus Punch pre-pass after a Leftovers heal +11 ON; hic1 Yawn-after-Curse overshoot does not reproduce), rcl1 (AllStatsUp hp tail 8 / 9 + the effectiveness-SE wait on short bars: labs exact), cbf1 (action after a SafeguardProtected print 5 + u later; hit-all KO faint cry -1 / +1 after a result message), nve1 (AllStatsUp after a not-very / super-effective print: exec = glyph + 92; Dig charge-turn opener -10 -> -8), chs1 (hit-secondary confusion hp tail 7 ON); ranking t2k12.
+- **Cleanup:** cln18 (`tests/iu120RowsMirror.test.ts`, always in `test:gate`: the test-side timing mirror vs production, names the table to update; `docs/cln18-iu120-mirror.md`).
+- **Lapse:** the fpl2 / rcl1 worktrees were removed before their ignored evidence was copied (commits, labs, docs and worker logs kept).
+- **Next:** in flight hih1 (held-item heal start per predecessor, end2 family), fpi1 (Focus Punch lost-focus -> item, Frustration); then t2k12's remaining items; wind-down gates on the final engine.
+
 ## 2026-11-25 — CAX31 daily run (supervisor, Opus 5.5, 2026-11-24 13:30 -> 2026-11-25 05:30 UTC): wind-down: sound timing ON -41 % / OFF -21 % (T2 6,186 -> 3,659 / 597 -> 470), every measured recipe from last night landed, the website's multi-hit sound clock, Cleanup 7 closed
 
 - **State:** master clean, no push. **No DEFERRED items.** Final engine `ffe35b64a` (later commits: docs / tools only). **ENGINE_BUILD `eb-d1f97fe24ea79aa2`** (dist-lib of `ffe35b64a`; tell the website).
