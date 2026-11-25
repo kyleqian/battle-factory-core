@@ -6661,7 +6661,7 @@ Recipe sections LANDED by hpf3: none of the t2k10 / t2k11 / t2k12 recipes; the h
 - **Labs before -> after** (`labCompare.sh --match-damage`, ROM captures reused): `etp1-curse-on` mass 30 -> 18 (unmatched seed 193 -> 18), extra SE 1 -> 0; the other 31 lab lines (etp1 toxic / willowisp / hail / sandstorm / leechseed / ingrain / perish / wrap / firespin / whirlpool, etp3, gsp3, fkt1, and the Scene OFF curse / wrap / firespin / whirlpool / perish) are unchanged.
 - **T2** (`rescoreAll.sh` + `soundScoreboard.py`): ON 2,787 / 4,478 and OFF 354 / 950, 0 missing / 0 extra, identical before and after (the seeds hold no Curse / Nightmare tick).
 - **Census 0..199** (both scenes, `e008d3f4f` vs `134eab537`): eventsDigest identical 200 / 200; Scene ON sound rows change in 5 battles, Scene OFF none.
-- **Left** (class 05, ON 312 mass / 33 windows): sandstorm after Dig (s8108, 4 x -8), hail s2741, Sleep s1415, SE 140 s3738, the Curse tick print hold (about 2 rows; a lead entry made the lab worse, reverted), Fire Spin / Wrap / Whirlpool hit SE -> bar gap (animation lane). Details: `docs/hpd1-hp-hold.md` "hpf3-ticks".
+- **Left** (class 05, ON 312 mass / 33 windows): sandstorm after Dig (s8108, 4 x -8), hail s2741, Sleep s1415, SE 140 s3738, the Curse tick print hold (about 2 rows; a lead entry made the lab worse, reverted), Fire Spin / Wrap / Whirlpool hit SE -> bar gap (animation lane; **LANDED by wfb1**, below). Details: `docs/hpd1-hp-hold.md` "hpf3-ticks".
 
 ## t13b (2026-11-25, ts lane, Scene ON; ROM labs in both scenes): t2k13 Next 4 (the s8108 weather SE 219 -8 x4) LANDED; Next 5 / 6 / 7 measured, not landed
 
@@ -6680,3 +6680,35 @@ Recipe sections LANDED by t13b: t2k13 Next 4 (marked above).
 
 ### Tools
 Labs: `tools/battle-lab/t13b-dig-{foe,player}-sand-{on,off}.json`; pin: `tests/t13bFoeChargeWeather.test.ts`. Evidence under `.integration/evidence/t13b/` (git-ignored).
+
+## wfb1 (2026-11-25, integration lane, Scene ON + OFF): the trapping moves' first hit (hit SE -> bar -7 / -8) LANDED
+
+Recipe sections LANDED by wfb1: hpf3 "Left" item (the Fire Spin / Wrap / Whirlpool hit SE -> bar gap) here and in `docs/hpd1-hp-hold.md` hpf3-ticks "Left" (4).
+
+**Cause.** The hp bar was exact; the move body was the short term. The trapping moves (Bind 20, Wrap 35, Fire Spin 83, Whirlpool 250, Sand Tomb 328) had a live adapter but were leadless bodies, so the hit command started about 6 rows before the ROM's `BattleScript_HitFromAtkAnimation` exec (ROM Fire Spin: A 65..168, SE 13 at 171, hitanimation exec 172, bar at 207), and the hit SE and every later row were early by the same rows. They have the shape-A body (lead 5 in front, window = live + idle - 1, gap 4, hit tail `6 - pre - post`) like Wrap's sibling bodies.
+
+**Landed (presentation / sound timing only; no rule / damage / RNG / event-order change).**
+1. `de97fc449` `WFB1_SHAPE_A_MOVE_IDS` = {20, 35, 83, 250, 328} join `BODY_LEAD_RULE` "shape-a" (`battleResolutionPresentation.ts`). Two named window terms in `LSE4_WINDOW_SHORT_ROWS`: Sand Tomb 328 +1 (adapter window 123, ROM row one later), Bind 20 -3 (adapter window 45 vs the ROM's A 41; Wrap 38 vs 37 and Fire Spin / Whirlpool are exact without a term). `tests/helpers/iu120Rows.ts` mirrors both (`SHAPE_A_RULE_IDS`, `SHAPE_A_WINDOW_SHORT_ROWS`).
+2. `6d67fe1ed` `WRAP_SECONDARY_TAIL_FRAMES` 7 -> 8: once the hit starts on its ROM row, `BattleScript_MoveEffectWrap`'s print is E + 8 after the bar (every row after the hit was -1: ON mass 5..8 per trp1 lab, OFF mass 1). Pin `tests/hpf5HpHold.test.ts` T2 now `tailFrames: 8` (wrap / bind / firespin, both scenes). The end-of-turn trap tick (`BattleScript_WrapTurnDmg` + B_ANIM_TURN_TRAP, hpf5 T1) is unchanged; its labs were not worse.
+
+**Labs before -> after** (`labCompare.sh --match-damage`, ROM captures reused; mass, player / opp where the lab has both):
+
+| lab (Scene ON) | before | after |
+|---|---|---|
+| `etp1-firespin-on` | 80 | 0 |
+| `etp1-whirlpool-on` | 80 | 0 |
+| `trp1-firespin` | 67 / 36 | 0 / 0 |
+| `trp1-whirlpool` | 67 / 36 | 0 / 0 |
+| `trp1-sandtomb` | 99 / 52 | 0 / 0 |
+| `trp1-wrap` | 94 / 50 | 1 / 0 |
+| `trp1-bind` | 128 / 67 | 6 / 3 |
+| `trp1-clamp` (Clamp 128 has no live adapter, left leadless) | 781 / 100 | 776 / 95 |
+| `etp1-wrap-on` (damage -31 vs -30, NOSEED, miss-turn desync: not timing evidence) | 153 | 29 |
+
+Scene OFF control (ROM OFF captured at base, `lab-{base,c2}-off`): the 12 `trp1-*-off` / `etp1-{firespin,whirlpool}-off` labs mass 1 -> 0 (all rows exact; only the secondary tail applies in OFF, commit 2), `etp1-wrap-off` 1140 -> 1141 (the same NOSEED desync). Dense compare (`labCompare.py table --span 160:225 --rows`, `trp1-firespin-player-on`): hit command 176 = ROM `HitFromAtkAnimation+0x5` exec 176, hp command 211 = ROM 211, hit SE 175 / 175.
+
+**T2** (`rescoreAll.sh` ON + OFF, `soundScoreboard.py`): ON 2,628 mass / 4,490 exact, OFF 354 / 950, 0 missing / 0 extra, identical before and after (the engine replays are byte-identical: no T2 seed has a trapping first hit). **Census 0..199** (`f9a11082b` vs `6d67fe1ed`): eventsDigest + errors identical 200 / 200 in both scenes; commands changed in 20 (ON) / 13 (OFF) battles (the timing rules), type sequence 0 changes.
+
+**Left.** (1) Bind body SE is -3 at base and after (ROM 65, engine 62; Wrap's is exact): a separate sound clock in `moveAnimSounds.ts` (not touched here), Bind `trp1` mass 6 / 3 is this. (2) Clamp 128: no live adapter (generic 32-row body), mass about 780; a Factory set does not use it, and an adapter is a body-animation job. (3) `etp1-wrap-on` / `-off` and the hpf4m-wrap labs have a damage / hand-written-stage desync (NOSEED), so they are not evidence; `trp1-wrap-*` are the clean wrap labs. (4) Bind / Wrap second and later hits are the end-turn tick (unchanged).
+
+Tools: no new tool; evidence under `.integration/evidence/wfb1/` (git-ignored).
