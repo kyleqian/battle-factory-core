@@ -6653,3 +6653,13 @@ Existing ON sleep labs put the asleep head exactly where the engine does or +2: 
 
 ### Tools
 Labs: `tools/battle-lab/t13a-sbell-{nve,neutral}-on.json`; pin: `tests/hie1HeldItemEffect.test.ts` constant. Evidence under `.integration/evidence/t13a/` (git-ignored).
+
+## hpf3 (2026-11-25, side lane, Scene ON + OFF): the tick-bar family re-measured after hpf5; the Curse / Nightmare tick SE age LANDED
+
+Recipe sections LANDED by hpf3: none of the t2k10 / t2k11 / t2k12 recipes; the hpf4m tick / weather / wrap / Substitute proposals were already LANDED by hpf5 (hpf3 re-verified them on the labs: every tick lab is SE-exact in both scenes). hpf3's own landing is the class-05 row "Curse / Nightmare end-of-turn status animation": `statusAnimationScriptAge` returns 0 for `BattleScript_CurseTurnDmg` / `BattleScript_NightmareTurnDmg` (same shape as `DoStatusTurnDmg`), commit `134eab537`, pin `tests/hpf3CurseTickSe.test.ts`.
+
+- **Labs before -> after** (`labCompare.sh --match-damage`, ROM captures reused): `etp1-curse-on` mass 30 -> 18 (unmatched seed 193 -> 18), extra SE 1 -> 0; the other 31 lab lines (etp1 toxic / willowisp / hail / sandstorm / leechseed / ingrain / perish / wrap / firespin / whirlpool, etp3, gsp3, fkt1, and the Scene OFF curse / wrap / firespin / whirlpool / perish) are unchanged.
+- **T2** (`rescoreAll.sh` + `soundScoreboard.py`): ON 2,787 / 4,478 and OFF 354 / 950, 0 missing / 0 extra, identical before and after (the seeds hold no Curse / Nightmare tick).
+- **Census 0..199** (both scenes, `e008d3f4f` vs `134eab537`): eventsDigest identical 200 / 200; Scene ON sound rows change in 5 battles, Scene OFF none.
+- **Left** (class 05, ON 312 mass / 33 windows): sandstorm after Dig (s8108, 4 x -8), hail s2741, Sleep s1415, SE 140 s3738, the Curse tick print hold (about 2 rows; a lead entry made the lab worse, reverted), Fire Spin / Wrap / Whirlpool hit SE -> bar gap (animation lane). Details: `docs/hpd1-hp-hold.md` "hpf3-ticks".
+
