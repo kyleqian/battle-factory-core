@@ -135,7 +135,13 @@ type Anchor = { k: number; animation: string; side: "player" | "opponent"; path:
  * the two (without the status-animation ones) are identical in both scenes, so ON - OFF is the status-animation frames alone.
  */
 function anchors(seed: number): { anchors: Anchor[]; unanchored: number; offAnimations: number } {
-  const on = battleSegments(seed, "on").flatMap((s) => s.commands.map((c: any) => ({ c, events: s.events })));
+  // chs1: the hit's hp command before a confusion secondary has no 28-row floor (bar + 1 + tail 7, ROM lab chs1-conf-short-on) and Scene OFF's hp keeps the floor;
+  // this test is about the status-SE gate alone, so read that hp at the floor on both sides.
+  const on = battleSegments(seed, "on").flatMap((s) => s.commands.map((c: any, i: number) => ({
+    c: c.type === "hp" && c.timing?.tailFrames === 7 && c.timing.minimumFrames === 0 && s.commands[i + 1]?.type === "status-animation"
+      ? { ...c, timing: { minimumFrames: 28 } } : c,
+    events: s.events,
+  })));
   // hse2 item 2: the Scene OFF confusion print before the used print holds 64 + 3 + 4 (ROM print -> used print 94 vs ON 90, hpf4m-confuse-off,
   // tests/hse2OffStatusHeads.test.ts); this test is about the status-SE gate alone, so read that print at the ON hold (cfx1: 64 + 1).
   // pmk1: the Scene OFF "is in love" head (64 + 3 + 3) is read at the ON head hold 64 + 1 as well.
