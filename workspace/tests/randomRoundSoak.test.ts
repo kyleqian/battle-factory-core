@@ -1122,7 +1122,9 @@ describe("Milestone M-B step 2: effectiveness-aware winning policy", () => {
       // +42 instead of +61, as on the ROM; the exploring policy's next press after its first summary close (A at 22668), a LEFT the popup
       // ignores, lands at 22727 instead of 22730), measured on the trial merge: frames only, 40651 -> 40615 (decision notes identical
       // without frames); same battle 2 / depth 1 / turn 24 / roundLost. A trajectory pin, not a ROM frame.
-      frames: 40615,
+      // lnd1 (tkc1 recipe C: the end-of-turn poison / burn tick print holds one row less, ROM lab gsp3-toxic-player-on tick print 810 -> status-animation SE 904): frames only,
+      // 40615 -> 40590 (-25 over the game's ticks); same battle 2 / depth 1 / turn 24 / roundLost. A trajectory pin, not a ROM frame.
+      frames: 40590,
       outcome: "OK",
       endState: "roundLost",
       maxBattleDepth: 1,

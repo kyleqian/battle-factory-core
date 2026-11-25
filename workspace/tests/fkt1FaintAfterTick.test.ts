@@ -42,7 +42,8 @@ describe("fkt1: Scene ON faint SE after an end-turn tick", () => {
   it.each([
     ["fkt1-kols-on", 920, 939],
     // tnl1: the Toxic status animation / print / icon rows are the ROM's (print 369, next print 484 exact): +4 over the old 883 / 902 (ROM 907 / 926: the lab's later -20 is the missing mv33 body, not this rule)
-    ["fkt1-kotoxic-on", 887, 906],
+    // lnd1 (tkc1 recipe C: the poison tick print holds one row less, ROM gsp3-toxic-player-on print 810 -> tick SE 904): 887 / 906 -> 886 / 905; SE 16 -> box stays 19. ROM 907 / 926 (the lab's -21 is the missing mv33 body, as above, now one row wider)
+    ["fkt1-kotoxic-on", 886, 905],
     ["fkt1-kosand-on", 1123, 1142],
   ])("%s: SE 16 %i, faint box %i (SE 16 -> box 19 = ROM)", (name, se16, print) => {
     const rows = faintRows(name);
