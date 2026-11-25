@@ -1,7 +1,7 @@
 // dgt1 (docs/aud251-s11-scoreboard-refresh.md "dgt1"; ttb1 / mmc1 "Left": the player's Dig first-turn tail, T2 s3738 d47): the PLAYER's first charging turn after a modelled action
 // (Light Screen) opens its dug-hole glyph 10 rows later with 3 more hold rows, and the second turn drops the press lead like the foe's (mmc1), so the second turn's SEs sit on the
-// ROM rows. ROM (labCompare, Scene ON): chg4-dig-lightscreen-on SE 141 808 / 1756, SE 13 846 / 1794 (engine same), the charge SE 175 292 .. 428 (engine 290 .. 426, the lab's
-// standing 2-row opener offset); mass 44 -> 20. stm1-sd-dig-on 50 -> 24.
+// ROM rows. ROM (labCompare, Scene ON): chg4-dig-lightscreen-on SE 141 808 / 1756, SE 13 846 / 1794 (engine same), the charge SE 175 292 .. 428 (nve1: the opener -8 and the player lead 8 put the engine on 292 .. 428 / 1240 .. 1376, was 290 .. 426;
+// the lab SUMMARY mass 20 -> 0). mass 44 -> 20 (dgt1). stm1-sd-dig-on 50 -> 24 (dgt1) -> 14 (nve1).
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import "../src/engine/monPicPixelsInstall.ts";
@@ -32,5 +32,6 @@ describe("dgt1: the player's Dig after another action (Scene ON)", () => {
   it("chg4-dig-lightscreen-on: the second turn's hit SEs are on the ROM rows", () => {
     expect(seFrames("chg4-dig-lightscreen-on", "on", 141)).toEqual([808, 1756]);
     expect(seFrames("chg4-dig-lightscreen-on", "on", 13).filter(f => f > 800)).toEqual([846, 1794]);
+    expect(seFrames("chg4-dig-lightscreen-on", "on", 175)).toEqual([292, 326, 360, 394, 428, 1240, 1274, 1308, 1342, 1376]);
   }, 120000);
 });

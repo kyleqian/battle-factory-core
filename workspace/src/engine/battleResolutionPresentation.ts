@@ -1716,8 +1716,9 @@ const ACTION_TRANSITION_NEXT_PRINTS: ReadonlySet<string> = new Set(["STRINGID_US
  * action in the same turn is a transition print too. Its empty box (BattleScriptFirstChargingTurn's STRINGID_EMPTYSTRING3, u = its execution) is placed as the used print:
  * Scene OFF opens it on the ROM's `printstring` row + 1 (MoveEnd 197 -> EffectSemi 204 -> box 215: +18 over the old 0). Scene ON's box opens 8 rows before the
  * printstring row (the box is the 8-row release wait, turn start: box 30 for printstring 37 / 38) and the ON chain already carries 2 of the rows: -10.
+ * nve1: -8. ROM SE 175 292 / 1240 (chg4-dig-lightscreen-on) and 215 (ttb1-kc-dig-slowfoe-on, Dig after Karate Chop) sat 2 / 3 rows after the engine's with -10.
  */
-const CHARGE_TURN_OPENER_SCENE_ON_ROWS = -10;
+const CHARGE_TURN_OPENER_SCENE_ON_ROWS = -8;
 function isChargeTurnOpener(event: BattleKernelSemanticEvent): boolean {
   return event.payload.kind === "message" && event.payload.messageId === "STRINGID_EMPTYSTRING3" && event.provenance?.sourceLabel === CHARGE_TURN_SCRIPT;
 }
@@ -2910,7 +2911,8 @@ function previousActionBodyIsPlaceholder(events: readonly BattleKernelSemanticEv
  * against the engine's 83), `MoveEnd` 562 -> the next turn's used print 585 (25 against 23)). The player's second-turn press lead (`twoTurnSecondPrintLead`) was cover for it;
  * the rows now sit where the ROM has them (a lead before the glyph, the hold after it) and the second turn drops the lead like the foe's (mmc1).
  */
-const CHARGE_TURN_PLAYER_AFTER_ACTION_LEAD_ROWS = 10;
+// nve1: 10 -> 8 with the opener's 2 rows moved back to the ROM (chg4-dig-lightscreen-on: glyph 476, strike-turn SE 141 808 / 1756, SE 13 846 / 1794 all exact).
+const CHARGE_TURN_PLAYER_AFTER_ACTION_LEAD_ROWS = 8;
 const CHARGE_TURN_PLAYER_AFTER_ACTION_HOLD_ROWS = 3;
 function playerChargeTailMove(moveId: number | undefined): boolean {
   return moveId !== undefined && TWO_TURN_MOVES.has(moveId) && moveId !== MOVE_SOLAR_BEAM && !bodyGapPrintRuleApplies(moveId);

@@ -6218,9 +6218,9 @@ Presentation/sound timing only: census 0..199 both scenes eventsDigest + error i
 - Superpower / Overheat / Draco Meteor-style self-drops share no measured row and stay on the legacy path.
 - LANDED by nve1 (below): the "not very effective" print shape (+3 SE age after the message; s310 d7, s1415 d5, s499 res3). The unrelated D4-sized windows in s7295 are separate and not touched.
 
-## nve1 (2026-11-25, worker on master): AllStatsUp after a not-very-effective / super-effective result print LANDED (class 1); Dig second-turn -2 (class 2) see below
+## nve1 (2026-11-25, worker on master): AllStatsUp after a not-very-effective / super-effective result print LANDED (class 1); Dig second-turn -2 (class 2) LANDED, see "Class 2" below
 
-Commits: item 1 (src `battleResolutionPresentation.ts`, the three labs, pins).
+Commits: item 1 `00b85b01c` (src `battleResolutionPresentation.ts`, the three labs, pins); item 2 the next commit (Dig charge-turn opener).
 
 ### 1. What the "not very effective" windows are (ROM rows)
 The +3 rows (s310 d7, s1415 d5, s499 res3; ON -119 mass, OFF -17 mass in the T2) are Ancient Power / Silver Wind (`BattleScript_AllStatsUpAtk`) hits whose result message is STRINGID_NOTVERYEFFECTIVE (or SUPEREFFECTIVE) from `BattleScript_HitFromAtkAnimation`. The ROM executes the `playstatchangeanimation` at first glyph + 92 in both scenes (stat SE 239 at exec + 4; first stat print = SE + 76). The engine's message -> stats-change command gap put the exec 4 rows early on the OFF convention and 3 on the ON convention. The rcl1 neutral-hit rule (hp tail + gate 46 + bar + print hold) does not run there (no hp -> command gap of that shape after a result print).
@@ -6239,4 +6239,13 @@ Labs (new, `tools/battle-lab/`): `nve1-ap-player-nve-on`, `nve1-ap-foe-nve-on` (
 ### 4. What is left
 - The super-effective result print is +2 rows late in `nve1-ap-player-super-on` (the not-very-effective prints are exact): a separate class, not measured further.
 - A SE-print lab outside Ancient Power / Silver Wind (other `seteffectwithchance` stat moves) was not built.
+
+### 5. Class 2: the Dig "second turn" -2 (t2k10 class 06, s8108 d6 / d11 / d14 / d19 / d22 / d25) LANDED by nve1
+The -2 windows are not the strike turn: they are the five SE 175 rows of the Dig CHARGE turn (`BattleScriptFirstChargingTurn+0x6`) of a Dig that follows another action in the same turn (`classes.py`: body DIG, prev Light Screen / Dig / Sandstorm / stat 239; 5 rows, mass 10 each). The labs outside s8108 show the same rows: `chg4-dig-lightscreen-on` (Dig after the foe's Light Screen) SE 175 ROM 292 .. 428 / 1240 .. 1376 against ENG -2 on both instances, and `ttb1-kc-dig-slowfoe-on` (Dig after Karate Chop) ROM 215 .. 351 against -3. The strike-turn SEs (SE 141 / 13) were exact in both.
+- `CHARGE_TURN_OPENER_SCENE_ON_ROWS` -10 -> -8 (the ON chain's own 2 rows were counted twice): the charge SEs move +2.
+- That alone put the downstream +2 late (chg4 SE 141 810 / 1758 against ROM 808 / 1756, pinned by `tests/dgt1PlayerDigTail.test.ts`), so `CHARGE_TURN_PLAYER_AFTER_ACTION_LEAD_ROWS` 10 -> 8 (dgt1's lead had absorbed the 2 early rows; the ROM rows 476 glyph / 808 / 846 stay exact).
+- Labs (labCompare.sh, Scene ON): chg4-dig-lightscreen-on SUMMARY mass 20 -> 0 (15/15 exact), PRINTS 0; ttb1-kc-dig-slowfoe-on SUMMARY 15 -> 5 (SE 175 -3 -> -1); stm1-sd-dig-on SUMMARY 24 -> 14.
+- T2 (rescoreAll.sh, 0 missing / 0 extra): ON mass 3,318 -> 3,222 (exact 4,389 -> 4,419); OFF unchanged 402 / 938 (the rule is Scene ON). The opener -8 alone gives 3,212 (exact 4,422) but breaks the chg4 lab's strike turn by +2 and the dgt1 pin; the lead 8 costs 10 T2 mass in contexts the labs do not cover.
+- Census 0..199 both scenes: eventsDigest + error identical 200/200 (ON 21 battles change commands, OFF none). Tests: `tests/chg4ChargeTurnOpener.test.ts` ON Dig pause 8 -> 10 (ROM chg4 lab SE 175 292), `tests/dgt1PlayerDigTail.test.ts` gains the SE 175 rows 292 .. 428 / 1240 .. 1376; the other 22 Dig / charge / two-turn files, `randomRoundSoak`, `lbrd`, typecheck, `npm run test:gate` (360 files, 2839 tests) and `npm run build` green.
+- Left: ttb1 SE 175 is still -1 (Dig after a damaging move, not a status move); the lead 8 against T2's strike turns after Dig / Sandstorm / a stat SE (+10 mass) is unresolved; Solar Beam / Fly / Bounce openers share the -8 but have no lab after another action.
 
