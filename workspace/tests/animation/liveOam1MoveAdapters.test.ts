@@ -124,16 +124,16 @@ describe("oam1 production hardware-OAM provider: MOVE_WILL_O_WISP", () => {
 });
 
 describe("oam1 production hardware-OAM provider: MOVE_PURSUIT", () => {
-  it("registers the normal body (103 rows, activation shadow row) and declines the switch-interception body", () => {
+  it("registers the normal body and the psw1 switch-interception body (103 rows, activation shadow row)", () => {
     // d4w (prep41): reclassified to faithful timing (lag at 82, 103 rows = the policy's event phase).
     expect(LIVE_MOVE_ANIMATION_IDS).not.toContain(228);
     expect(LIVE_FAITHFUL_TIMING_MOVE_ANIMATION_IDS).toContain(228);
     expect(LIVE_MOVE_OPPONENT_SHADOW_ROW[228]).toBe(0);
     for (const a of [0, 1] as const) expect(liveMoveAnimationDuration(request(228, a))).toBe(103);
-    expect(liveMoveAnimationDuration(request(228, 1, { turn: 1 }))).toBeNull();
+    expect(liveMoveAnimationDuration(request(228, 1, { turn: 1 }))).toBe(103);
     const field = displayed("SNEASEL", "GOLBAT");
     expect(liveMoveAnimationPresentation(request(228, 0, { power: 40 }), field, 47, undefined, undefined, firstBodyOrder())?.config.move).toBe("PURSUIT");
-    expect(liveMoveAnimationPresentation(request(228, 0, { power: 40, turn: 1 }), field, 47, undefined, undefined, firstBodyOrder())).toBeNull();
+    expect(liveMoveAnimationPresentation(request(228, 0, { power: 40, turn: 1 }), field, 47, undefined, undefined, firstBodyOrder())?.config.move).toBe("PURSUIT");
     expect(liveMoveAnimationPresentation(request(228, 0, { power: 40 }), field, 47)).toBeNull();
     // d4w (prep41 s1.4): the first-body gate is lifted; any known lend engages (later bodies proved dense, tools/integration/fixtures/d4w-live).
     const later = prepareLiveMoveSpriteOrder(knownEntrySpriteOrderState("ordinary-factory"), request(228, 0)).input!;

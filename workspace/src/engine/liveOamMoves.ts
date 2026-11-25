@@ -183,6 +183,8 @@ export interface LivePursuitArgs {
   readonly activationOrder: readonly number[];
   /** gAnimMovePower (AnimTask_ShakeTargetBasedOnMovePowerOrDmg amplitude). */
   readonly movePower: number;
+  /** Move_PURSUIT's choosetwoturnanim branch (psw1): "switchout" = PursuitOnSwitchout (gBattleScripting.animTurn 1), hit splat animation 1. */
+  readonly branch?: "normal" | "switchout";
   /** Seam-provided: sortGbaSpriteOrder and pursuit.ts pursuitTargetOffsetAtAge (the reducer's own shake). */
   readonly sort: LiveSpriteOrderSort;
   readonly targetOffsetAt: (age: number, movePower: number) => Point;
@@ -221,11 +223,12 @@ export function livePursuitInputs(args: LivePursuitArgs): LivePursuitInputs | nu
   const targetSide: Side = attackerSide === "player" ? "opponent" : "player";
   const attackerObject = battlerObject(attackerSide, attacker), targetObject = battlerObject(targetSide, target);
   const impactCenter = target.picOffsetPoint;
-  const key = JSON.stringify([attackerSide, impactCenter, attackerObject.attr, targetObject.attr, args.activationOrder]);
+  const branch = args.branch ?? "normal";
+  const key = JSON.stringify([attackerSide, impactCenter, attackerObject.attr, targetObject.attr, args.activationOrder, branch]);
   let built = pursuitCache.get(key);
   if (!built) {
     built = livePursuitHardwareOamRows({ attacker: attackerObject, target: targetObject, scene: KNOWN_ENTRY_SCENE, impactCenter,
-      impactSlot: 3, impactMatrixNum: 0, impactTileBase: 305, impactPaletteSlot: 7, impactScale: 372, activationOrder: args.activationOrder,
+      impactSlot: 3, impactMatrixNum: 0, impactTileBase: 305, impactPaletteSlot: 7, impactScale: branch === "switchout" ? 303 : 372, activationOrder: args.activationOrder,
       sort: args.sort });
     if (pursuitCache.size > 16) pursuitCache.clear();
     pursuitCache.set(key, built);
@@ -262,7 +265,7 @@ export function livePursuitInputs(args: LivePursuitArgs): LivePursuitInputs | nu
     animationInputsAt: (age: number) => {
       const row = Math.min(age, rows.oam.length - 1), palette = paletteAt(age);
       return {
-        branch: "normal",
+        branch,
         attackerSpriteSlot: attackerObject.slot, targetSpriteSlot: targetObject.slot,
         attackerAttr2: attackerObject.attr[2], targetAttr2: targetObject.attr[2],
         targetInitialOffset: { x: 0, y: 0 },
