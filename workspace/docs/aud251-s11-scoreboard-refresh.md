@@ -6004,7 +6004,7 @@ Matches the supervisor's figures exactly.
 | 7 | 01b send-in / recall / party summary (SE 15 / 114) | 116 / 38 (82) | 100 / 31 (66) | 71 of 116 / 63 of 100 | after a faint 72 / 74 | party-summary 75 / 19 win ON (-1 x5, -2 x4 clean of 12), OFF 40 / 16; s6568 d104 -16 (OFF, harness pulse) | send-in rows | **snr1 party summary after a faint = measured negative, do not retry**; s6568 is a harness artifact |
 | 8 | 01a faint chain (SE 16, cry@faint) | 92 / 12 (34) | 78 / 16 (28) | 32 of 92 / 42 of 78 | after hit SE 72 / 54 | cry@faint +1 clean x7 of 12 (OFF), x3 of 7 (ON); s3738 d62 -8 (22 / 18), s7295 d1 -2 / -1 (20) | cry-at-faint delay | possible own rule (cry@faint +1, one lab missing); fcl1 landed the lead-body part |
 | 9 | 07b status-application body (B4) | 102 / 27 (84) | 0 | 93 of 102 / – | after a move body 70 | CONFUSE_RAY 24 / 3 win (+1 x3 of 3), SLEEP_POWDER 14, BRICK_BREAK 12, THUNDER_WAVE 10 | B4 body rows | **cre1 Confuse Ray 269 / 270 phase (the uniform +1) applies**; D4-sized |
-| 10 | 08 stat SE 239 / 245 | 74 / 23 (58) | 87 / 30 (82) | 40 of 74 / 29 of 87 | after a hit SE 27, move body 26 (ON); hit SE 44, segment start 33 (OFF) | s7295 d0 / d1 stat -8 / -9 x2 (cross-scene, recipe A), s5569 d7 -11 (OFF, recipe B) | hp -> stat tail (`HP_STAT_NEXT_TAIL_FRAMES`) | **recipes A and B below** |
+| 10 | 08 stat SE 239 / 245 | 74 / 23 (58) | 87 / 30 (82) | 40 of 74 / 29 of 87 | after a hit SE 27, move body 26 (ON); hit SE 44, segment start 33 (OFF) | s7295 d0 / d1 stat -8 / -9 x2 (cross-scene, recipe A), s5569 d7 -11 (OFF, recipe B) | hp -> stat tail (`HP_STAT_NEXT_TAIL_FRAMES`) | **recipes A (LANDED by rcl1) and B below** |
 | 11 | 09 SE 90 / hp command | 14 / 14 | 3 / 2 | all <=2 | – | – | – | noise |
 | 12 | 10 other bgm | 2 / 2 | 2 / 2 | – | – | – | – | noise |
 
@@ -6039,7 +6039,7 @@ Not chased: the <=2 clean windows of classes 1, 2 (carried part), 3 and 4 (D4 / 
 - `tools/integration/t2k11/repeats.py`: windows grouped by (class, cause, previous command, command type, step) with the seed count, to tell a rule from one seed's loop.
 - Reused: `tools/integration/t2k10/{classes.py,scratchT2.sh,seeddiff.py}`.
 
-## rca1 (t2k11 recipe A: AllStatsUp hp -> stat SE early; measurement only, nothing landed)
+## rca1 (t2k11 recipe A: AllStatsUp hp -> stat SE early; LANDED by rcl1 -- see the rcl1 section at the end)
 
 Engine frozen at ffe35b64a; the scratch edit below was measured and reverted (`git diff ffe35b64a -- src tests` empty).
 
@@ -6143,3 +6143,26 @@ Landing checklist (not done: engine frozen): apply the patch; the nine test file
 - s3738 d61 (-1 -> -2, tick after a self-confusion hit) and d60 (the Safeguard wore-off tick, 0 -> -1; s499 d20, the same shape, is +1) are one window each and are not modelled.
 - Scene OFF takes the same -1 (labs OFF exact, T2 OFF -3); gating it to Scene ON would give up the 3 OFF mass for no reason.
 - Not a gameplay / RNG change (the hold is presentation timing); a census digest check was not run (measurement only).
+
+## rcl1 (2026-11-25, side lane): t2k11 recipe A (AllStatsUp hp -> stat SE early) LANDED, one rule fits both the labs and T2
+
+Commits: `7ea69a0f9` (src, `battleResolutionPresentation.ts`), then the pin `tests/rcl1AllStatsUpTiming.test.ts`.
+
+### 1. Why the labs (want tail 11/12) and T2 (tail 8 ON / 9 OFF) disagreed (ROM rows)
+Both are the same script (`BattleScript_AllStatsUpHit` -> `BattleScript_AllStatsUpAtk`: ONE `playstatchangeanimation`, then per stat statbuffchange / printfromtable / waitmessage). In both, the playstatchangeanimation executes 9 rows after the hp bar's last row E, and the stat SE plays at exec + 4. The difference is `IsBattleSEPlaying` (battle_gfx_sfx_util.c): the controller's HandleBattleAnimation waits while the effectiveness SE (13 = 73 rows) is still playing. In T2 the hp bar is long (99 rows), the SE is long over: wait 0, stat SE at E + 13. In the labs the bar is short (24 rows): the SE still plays 4 rows, wait 4, stat SE at E + 17. From the effectivenesssound row to the animation request's exec row is 45 + the bar's rows = 46 + |from - to|, in both scenes. So the lab/T2 gap of 3-4 frames is the SE wait, not a different tail.
+
+### 2. What landed (AllStatsUp only; keyed on the `playstatchangeanimation` program counter of BattleScript_AllStatsUpAtk, so Superpower / Overheat / other self-stat moves are untouched)
+- hp command tail 8 (ON) / 9 (OFF) before the stats-change command (`HP_STATS_CHANGE_TAIL_FRAMES[_OFF]`, `applyHpHitTails`).
+- seg127 gate for that stats-change request: `ALL_STATS_UP_SE_FIXED_ROWS` 46 + drain (`sgs134RequestSeGate`), which reproduces the wait only when the bar is short.
+- first stat print hold +2 (ON) / +1 (OFF) (`ALL_STATS_UP_PRINT_EXTRA_HOLD_ROWS` + `HP_STATS_CHANGE_EXEC_TAIL_FRAMES` 9 - tail), the start offset of the stats-change command relative to the exec row.
+Presentation/sound timing only: census 0..199 both scenes eventsDigest + error identical 200/200 (only s58 Silver Wind and s63 Ancient Power change commands).
+
+### 3. Acceptance
+- Labs (rca1-ap-player-s1-on, rca1-ap-foe-s9-on, both scenes, labCompare.sh): before ON SUMMARY mass 8 / PRINTS 60 and 50, OFF SUMMARY 19 / PRINTS 60 -> after all four runs exact (SUMMARY mass 0, PRINTS mass 0).
+- T2 (rescoreAll.sh, 0 missing / 0 extra both scenes): ON mass 3,659 -> 3,573 (exact 4,292 -> 4,301); OFF mass 470 -> 422 (exact 923 -> 928). Only s7295 moves.
+- Tests: 63 focused files (every AllStatsUp / stats-change / Silver Wind / Ancient Power / tests/lbrd / randomRoundSoak) green with no re-pin; new pin `tests/rcl1AllStatsUpTiming.test.ts` (ON tail 8 / hold 3, OFF tail 9 / hold 2); typecheck, `npm run test:gate` (360 files), `npm run build` green.
+
+### 4. What is left
+- The engine's lab damage differs by 1 from the ROM (RNG seed override), so the engine gate is 3 vs the ROM's 4; the SE is still exact because the gated SE time is bar-independent. The gate slope was validated on two labs only (bar 24 rows), not a third short-bar lab.
+- Superpower / Overheat / Draco Meteor-style self-drops share no measured row and stay on the legacy path.
+- The "not very effective" print shape (+3 SE age after the message; s310 d7, s1415 d5, s499 res3) and the unrelated D4-sized windows in s7295 are separate and not touched.
