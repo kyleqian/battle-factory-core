@@ -3270,6 +3270,17 @@ function moveAnimationScriptTailTiming(
   return { scriptTailRows: nextExecution - attackExecution + 1 + 1 + (bodyLeadRuleApplies(moveId) ? 0 : lead) - (chargeTurn ? CHARGE_TURN_PRINT_ROWS : 0) };
 }
 
+/**
+ * ctp1 (fix74, labs sdt1-foedig-on / sdt1-foefly-on, Scene ON): the player's Light Screen at a semi-invulnerable foe ends its body 2 rows sooner on the ROM
+ * (the age-68 / 69 lag frames drop), so the "Light Screen raised" print and everything after it is 2 rows early; the controls (foe visible, the foe's own
+ * Light Screen) stay 0.
+ */
+const HIDDEN_FOE_LIGHT_SCREEN_SHORT_ROWS = 2;
+function hiddenFoeLightScreenTail(tail: { scriptTailRows?: number }, moveId: number, attacker: 0 | 1, foeHidden: boolean): { scriptTailRows?: number } {
+  if (moveId !== 113 || attacker !== 0 || !foeHidden || tail.scriptTailRows === undefined) return tail;
+  return { scriptTailRows: tail.scriptTailRows - HIDDEN_FOE_LIGHT_SCREEN_SHORT_ROWS };
+}
+
 /** ont193: the rows presented since the used print's release (only silent-RAM `stat` commands are accepted), else null. */
 function commandsPresentedSinceUsedPrint(
   events: readonly BattleKernelSemanticEvent[],
@@ -7306,7 +7317,7 @@ export function projectBattleResolutionCommands(
           // the readiness registry. No substitute effect receives exact credit.
           timing: Object.freeze({
             minimumFrames: SCENE_OFF_MOVE_PAUSE_FRAMES, ...moveAnimationSeGateTiming(events, index), ...moveAnimationScriptLeadTiming(events, index, presentedSinceUsedAtAttack, animation.moveId),
-            ...moveAnimationScriptTailTiming(events, index, usedMoveInstructionExecution, presentedSinceUsedAtAttack, animation.moveId),
+            ...hiddenFoeLightScreenTail(moveAnimationScriptTailTiming(events, index, usedMoveInstructionExecution, presentedSinceUsedAtAttack, animation.moveId), animation.moveId, battler, hitTargetSpriteInvisible(events, index, beforeRules, afterRules, 1)),
             ...bdt1BodySoundLead(events, index, animation.moveId),
           }),
         }));

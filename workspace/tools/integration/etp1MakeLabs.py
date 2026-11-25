@@ -106,6 +106,8 @@ S = {
     "plainsandimm": (19, 50, [201, 69], 0, 227, 20, [69], 0, [0, 1]),
     # sdt1 (the T2 s8108 shape): the Sandshrew (immune) player casts Sandstorm, then Light Screen; the foe, slower, has four Dig slots (charge, strike, charge, strike), so no AI choice is needed
     "foedig": (27, 50, [201, 113], 0, 19, 12, [91], 0, [0, 1, 1, 1]),
+    "foefly": (27, 50, [201, 113], 0, 19, 12, [19], 0, [0, 1, 1, 1]),
+    "foebounce": (27, 50, [201, 113], 0, 19, 12, [340], 0, [0, 1, 1, 1]),
     "foeplain": (27, 50, [201, 113], 0, 19, 12, [69], 0, [0, 1, 1, 1]),
     # sdt1 (T2 s2741 d9): the foe is KOed on turn 2 and replaced, then the weather ticks (hail 10-SE animation / sandstorm)
     "hailko": (19, 50, [258, 69], 0, 19, 12, [69], 0, [0, 1]),
@@ -120,7 +122,7 @@ S = {
 }
 CTP1 = {"cursest", "foecurse", "nmare2", "nmare4", "nmare6"}
 LAB_SEED = {"nmare2": 2, "nmare4": 4, "nmare6": 6}
-SDT1 = {"digsand", "plainsand", "digsandimm", "plainsandimm", "foedig", "foeplain", "hailko", "sandko"}
+SDT1 = {"foefly", "foebounce", "digsand", "plainsand", "digsandimm", "plainsandimm", "foedig", "foeplain", "hailko", "sandko"}
 KOTURN = {"foesendls2", "hailko", "sandko"}
 ETP3 = {"reflectsun5", "reflectsunls5", "reflectrain5", "reflectsand5", "reflectsandls5", "reflecttox5", "reflectwisp5", "safeguardtox5", "safeguardwisp5", "sandstormu3", "lightscreen6", "reflect6", "lightscreenls6", "reflectls6", "recoverls4", "sunls3", "haills3", "sandls3", "foesendls2", "sandls3p", "sandls3f", "sandls3b", "sandls3fc", "haills3p", "haills3f", "haills3b", "slackoffls2", "morningsunls2", "synthesisls2", "moonlightls2", "softboiledls2", "milkdrinkls2"}
 FKT1 = {"kols", "kotoxic", "kosand", "kosandfirst"}
