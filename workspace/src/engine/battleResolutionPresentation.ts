@@ -2290,6 +2290,38 @@ function heldItemEffectAfterPrintLead(events: readonly BattleKernelSemanticEvent
   return HELD_ITEM_EFFECT_AFTER_PRINT_LEAD_FRAMES + moveEndExecution - printExecution - waitFrames - 2;
 }
 /**
+ * hih1 (T2 ON s1415 d1, ROM probe t2k12 pd/p/on/1415-d1): an end-turn item script that restarts right after `BattleScript_BerryCure*Ret`'s `updatestatusicon` (the engine's
+ * `status-icon` command, 12 rows) reaches `BattleScript_ItemHealHP_Ret+0x7` 8 rows after the icon's row (ROM `BerryCureSlpRet+0xf` 1379 -> `BerryCureSlpEnd2+0x5` 1382 ->
+ * `ItemHealHP_End2+0x0` 1385 -> `_Ret+0x0` 1386 -> `_Ret+0x7` 1387), 4 rows before the icon command ends: the 15-row restart lead put every SE of the chain +19 late.
+ * The command's lead is the 8 rows less the icon command's own rows (-4). Scene ON only (the caller).
+ */
+export const HELD_ITEM_EFFECT_AFTER_BERRY_CURE_ICON_ROWS = 8;
+function heldItemEffectAfterStatusIconLead(
+  events: readonly BattleKernelSemanticEvent[], index: number, previous: BattleResolutionPresentationCommand | undefined,
+): number | null {
+  const label = index > 0 ? events[index - 1]!.provenance?.sourceLabel : undefined;
+  if (previous?.type !== "status-icon" || label === undefined || !label.startsWith("BattleScript_BerryCure") || !label.endsWith("Ret")) return null;
+  return HELD_ITEM_EFFECT_AFTER_BERRY_CURE_ICON_ROWS - previous.timing.minimumFrames;
+}
+/**
+ * hih1 (T2 ON s648 d6, ROM probe t2k12 pg/p/on/648-d6): an item script that restarts after an end-turn print whose script runs `printstring`, `waitmessage` and then only
+ * instructions that never wait (`tryfaintmon`) up to `end2` (`BattleScript_LeechSeedTurnPrintAndUpdateHp`) reaches `ItemHealHP_Ret+0x7` 7 rows after the wait ends: `end2`
+ * returns to the end-turn loop (ROM `+0x12 ex0` 757 + the 64-row wait = 821 -> `ItemHealHP_End2+0x0` 826 -> `_Ret+0x0` 827 -> `_Ret+0x7` 828); the engine's command starts 2 rows
+ * after the wait (823), so the lead is 5, not 15 (every SE of the chain +10). A script that reaches MoveEnd first (hie5, `heldItemEffectAfterPrintLead`) is not this shape.
+ * Scene ON only (the caller).
+ */
+export const HELD_ITEM_EFFECT_AFTER_END2_PRINT_LEAD_FRAMES = 5;
+function heldItemEffectAfterEnd2PrintLead(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
+  const print = index > 0 ? events[index - 1]! : null;
+  if (print === null || print.payload.kind !== "message" || print.provenance === undefined) return null;
+  const instructions = BATTLE_SCRIPT_PROGRAM.instructions;
+  const wait = instructions[print.provenance.programCounter + 1];
+  if (wait?.opcodeName !== "B_SCR_OP_WAITMESSAGE") return null;
+  let at = print.provenance.programCounter + 2;
+  while (instructions[at]?.opcodeName === "B_SCR_OP_TRYFAINTMON") at += 1;
+  return instructions[at]?.opcodeName === "B_SCR_OP_END2" ? HELD_ITEM_EFFECT_AFTER_END2_PRINT_LEAD_FRAMES : null;
+}
+/**
  * hic1 (lab hic1-yawn-leftovers-on; T2 ON s1415 d1 / d11 / d15 / d18, s2230 d2, s310 d3): the end-turn `BattleScript_YawnMakesAsleep` (`statusanimation; printstring;
  * waitmessage LONG; updatestatusicon; waitstate; makevisible; end2`) is entered 8 rows after `BattleScript_MoveEnd`'s row (ROM MoveEnd+0x0 874 -> Yawn+0x0 882, SLP SE 886 =
  * MoveEnd + 12; the engine's SLP command started on the MoveEnd row, SE at +4): the animation (and the print after it) starts that much later. Scene ON only (Scene OFF has no
@@ -7035,7 +7067,10 @@ export function projectBattleResolutionCommands(
         ? HELD_ITEM_EFFECT_IDLE_CONTROLLER_EARLY_ROWS.get(weatherPrevious.animation) : undefined;
       const lead = commands.length === playerSendInEnd ? HELD_ITEM_EFFECT_AFTER_SEND_IN_LEAD_FRAMES
         : idleWeatherEarlyRows !== undefined && baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES ? baseLead - idleWeatherEarlyRows
-        : baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES ? heldItemEffectAfterPrintLead(events, index) ?? heldItemEffectAfterAsleepLead(events, index) ?? heldItemEffectAfterYawnSleepLead(events, index) ?? baseLead : baseLead;
+        : baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES
+          ? heldItemEffectAfterStatusIconLead(events, index, weatherPrevious) ?? heldItemEffectAfterEnd2PrintLead(events, index)
+            ?? heldItemEffectAfterPrintLead(events, index) ?? heldItemEffectAfterAsleepLead(events, index) ?? heldItemEffectAfterYawnSleepLead(events, index) ?? baseLead
+        : baseLead;
       heldItemEffects.push({
         at: commands.length, battler: pendingHeldItemEffectBattler, sequence: event.sequence,
         frames: HELD_ITEM_EFFECT_COMMAND_FRAMES + lead,
