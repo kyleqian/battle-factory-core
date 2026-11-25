@@ -10,10 +10,17 @@
 #   --reuse-rom: skip the ROM probes (engine-only re-run) when a capture of the same lab file + ROM build + probe scripts + --frames exists: DIR's own, else the newest in an earlier run
 #     (.integration/evidence/labcmp/*/, the main checkout's labcmp when run from a worktree, and every --rom-from DIR: a run dir or a dir of run dirs). The reused files are copied into DIR and the source is printed.
 #   The PRINTS / SUMMARY lines are in each DIR/<lab>.<scene>.table.txt and summary.txt; the console shows them once, in the closing "-- summary" block (not again under each table).
+#   DAMAGE line (pcf1; per lab, after PRINTS, in DIR/damage.txt and the closing "-- damage" block, not in summary.txt): the ROM's per-hit hp deltas vs the engine's. "DAMAGE ... DIFFERS hit K" means the engine rolled different damage, so every later print / SE row is
+#     shifted by the hp bar length difference (not timing evidence). --match-damage: for such a lab, search ENGINE_RNG_SEED 0..M (--max-seed M, default 63; engine-only, early-exit per seed) for the first seed whose hp changes equal the ROM's,
+#     re-run the engine with it and print the table for it (hand-written APP_STAGES labs ignore the seed: reported as NOSEED). An ENGINE_RNG_SEED already in the environment is used as the starting engine run.
 #   --no-prints: hide the print first-glyph rows and the PRINTS line (default: shown; ROM sTextPrinters[0] vs the engine's message commands).
+if [ -z "${BASH_VERSION:-}" ]; then  # `sh labCompare.sh` (dash): pipefail / arrays / ${BASH_SOURCE} need bash
+  command -v bash >/dev/null 2>&1 && exec bash "$0" "$@"
+  echo "labCompare: needs bash; run it as tools/integration/labCompare.sh or 'bash tools/integration/labCompare.sh'" >&2; exit 2
+fi
 set -uo pipefail
 cd "$(dirname "$0")/../.."
-SCENE=auto OUT="" SPAN="" KINDS=se IGNORE=5 FRAMES="" ROWS="" REUSE="" NOPRINTS="" ROMFROM=() LABS=()
+SCENE=auto OUT="" SPAN="" KINDS=se IGNORE=5 FRAMES="" ROWS="" REUSE="" NOPRINTS="" MATCHDMG="" MAXSEED=63 ROMFROM=() LABS=()
 while [ $# -gt 0 ]; do
   case "$1" in
     --scene) SCENE=$2; shift 2 ;;
@@ -25,8 +32,10 @@ while [ $# -gt 0 ]; do
     --rows) ROWS=1; shift ;;
     --reuse-rom) REUSE=1; shift ;;
     --no-prints) NOPRINTS=1; shift ;;
+    --match-damage) MATCHDMG=1; shift ;;
+    --max-seed) MAXSEED=$2; shift 2 ;;
     --rom-from) ROMFROM+=("$2"); shift 2 ;;
-    -h|--help) sed -n '2,17p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,21p' "$0"; exit 0 ;;
     -*) echo "labCompare: unknown option $1" >&2; exit 2 ;;
     *) LABS+=("$1"); shift ;;
   esac
@@ -38,7 +47,7 @@ mkdir -p "$OUT" || exit 2
 MAIN_LABCMP=""
 COMMON=$(git rev-parse --git-common-dir 2>/dev/null) && [ -d "$COMMON/../workspace/.integration/evidence/labcmp" ] && MAIN_LABCMP="$(cd "$COMMON/.." && pwd)/workspace/.integration/evidence/labcmp"
 echo "labCompare: run dir $OUT"
-: > "$OUT/summary.txt"
+: > "$OUT/summary.txt"; : > "$OUT/damage.txt"
 FAIL=0
 for L in "${LABS[@]}"; do
   [ -f "$L" ] || L="tools/battle-lab/${L%.json}.json"
@@ -68,13 +77,30 @@ for L in "${LABS[@]}"; do
       wait $P2 || { echo "labCompare: ROM sound probe failed: $K (see $F.se.json.log)" >&2; FAIL=1; continue; }
       echo "$FP" > "$F.fp"
     fi
-    rm -f "$F.eng.json"
-    node --experimental-strip-types --no-warnings tools/integration/b4mEngine.ts "$N" "$F.eng.json" --scene "$S" 2>&1 | grep -m3 Error
-    [ -s "$F.eng.json" ] || { echo "labCompare: engine run failed: $K" >&2; FAIL=1; continue; }
-    python3 tools/integration/labCompare.py table "$OUT" "$K" --kinds "$KINDS" --ignore-ids "$IGNORE" ${SPAN:+--span "$SPAN"} ${ROWS:+--rows} ${NOPRINTS:+--no-prints} | tee "$F.table.txt" | grep -v '^\(PRINTS\|SUMMARY\)' | cut -c1-300
+    engine_table() {  # $1 = ENGINE_RNG_SEED ("" = the environment's / the lab's own)
+      rm -f "$F.eng.json"
+      local seed=${1:-${ENGINE_RNG_SEED-}}
+      env ${seed:+ENGINE_RNG_SEED=$seed} node --experimental-strip-types --no-warnings tools/integration/b4mEngine.ts "$N" "$F.eng.json" --scene "$S" 2>&1 | grep -m3 Error
+      [ -s "$F.eng.json" ] || return 1
+      python3 tools/integration/labCompare.py table "$OUT" "$K" --kinds "$KINDS" --ignore-ids "$IGNORE" ${SPAN:+--span "$SPAN"} ${ROWS:+--rows} ${NOPRINTS:+--no-prints} > "$F.table.txt"
+    }
+    engine_table "" || { echo "labCompare: engine run failed: $K" >&2; FAIL=1; continue; }
+    if [ -n "$MATCHDMG" ] && grep -q "^DAMAGE .*: DIFFERS" "$F.table.txt"; then
+      python3 tools/integration/labCompare.py rom-hps "$F.rom.json" > "$F.romhps.json"
+      SEEK=$(node --experimental-strip-types --no-warnings tools/integration/b4mEngine.ts "$N" - --scene "$S" --seek-damage "$F.romhps.json" --seeds "$MAXSEED" 2>&1 | grep -m1 '^\(SEED\|NOSEED\)')
+      case "$SEEK" in
+        "SEED "*) SEED=${SEEK#SEED }
+          engine_table "$SEED" || { echo "labCompare: engine re-run with ENGINE_RNG_SEED=$SEED failed: $K" >&2; FAIL=1; continue; }
+          echo "DAMAGE $K: --match-damage: ENGINE_RNG_SEED=$SEED reproduces the ROM's hp changes; this table is the engine run with that seed (an engine-only workaround of the ROM lab's own seed)" >> "$F.table.txt" ;;
+        *) echo "DAMAGE $K: --match-damage: ${SEEK:-seed search failed (no output from b4mEngine.ts --seek-damage)}" >> "$F.table.txt" ;;
+      esac
+    fi
+    grep -v '^\(PRINTS\|SUMMARY\|DAMAGE\)' "$F.table.txt" | cut -c1-300
     grep '^\(PRINTS\|SUMMARY\)' "$F.table.txt" >> "$OUT/summary.txt"
+    grep '^DAMAGE' "$F.table.txt" >> "$OUT/damage.txt"
   done
 done
 echo "-- summary ($OUT/summary.txt)"
 cat "$OUT/summary.txt"
+[ -s "$OUT/damage.txt" ] && { echo "-- damage ($OUT/damage.txt)"; cut -c1-400 "$OUT/damage.txt"; }
 exit $FAIL

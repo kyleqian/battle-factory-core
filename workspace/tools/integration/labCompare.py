@@ -3,6 +3,7 @@
 
   labCompare.py fingerprint LAB.json            print "<lab sha>:<ROM sha>:<probe scripts sha>" (a cached ROM capture is reused only when this is unchanged)
   labCompare.py find-rom KEY FINGERPRINT ROOT... print the newest dir under the ROOTs (a run dir, or a dir of run dirs) that holds KEY.{rom,se}.json and a KEY.fp equal to FINGERPRINT
+  labCompare.py rom-hps KEY.rom.json            print the ROM's hp changes as [[battler, delta], ...] (b4mEngine.ts --seek-damage reads it)
   labCompare.py table DIR KEY [--span A:B] [--kinds se,cry] [--ignore-ids 5] [--rows] [--no-prints]
       DIR holds KEY.rom.json (hcr3mProbe.py: per-frame script rows), KEY.se.json (soundEventProbe.py lab: ROM sounds) and KEY.eng.json (b4mEngine.ts: commands, sounds).
       The ROM and engine sounds are aligned as ordered (kind, id) lists with difflib (soundScoreboard.py's rule); every matched row prints ENG - ROM (frames of the lab's own clock),
@@ -10,6 +11,8 @@
       Last line: SUMMARY (exact = offset 0, offset = matched but ENG - ROM != 0, missing = ROM only, extra = ENG only, mass = sum |ENG - ROM| over matched rows).
       --ignore-ids drops those SE ids from both sides (default 5 = the menu select, input-driven, as soundScoreboard.py; "" keeps everything).
       --span A:B limits the printed rows and the tally to rows whose ROM frame (ENG frame for engine-only rows) is in A..B; --rows adds the merged script / command timeline.
+      DAMAGE line (pcf1; after PRINTS, not in SUMMARY): the per-hit hp deltas of ROM (hcr3mProbe hp0 / hp1 changes) and engine (b4mEngine hps) compared in order; the first difference is named
+      (hit K, ROM / ENG delta) because a different damage roll makes every later print / SE row offset by the hp bar length difference. Same / count-differs lines are printed too.
       Print rows (kind "print", also tallied on a PRINTS line, not in SUMMARY; --no-prints hides both): the first glyph of every battle message. ROM = the frame sTextPrinters[0] (hcr3mProbe.py tp) goes
       inactive -> active, + 1 (the printstring row; the first glyph is drawn the next frame, hcr1b); ENG = the start frame of a `message` command + its `leadFrames` (pso1: the rows before its first glyph). Ordered minimum-|ENG - ROM| alignment, a skip costs 120."""
 import bisect
@@ -85,6 +88,38 @@ def align_prints(rom, eng, skip=120):
     return pairs[::-1]
 
 
+def rom_hp_changes(rom):
+    """[(frame, battler, delta)]: every change of the two active mons' hp in the ROM rows (hcr3mProbe hp0 / hp1), in order. A change from 0 is a faint replacement coming in, not damage."""
+    out, prev = [], None
+    for f, _ptr, _ex, _anim, _main, _c0, h0, h1, *_ in rom["rows"]:
+        if prev is not None:
+            for b, (was, now) in enumerate(zip(prev, (h0, h1))):
+                if now != was and was != 0:
+                    out.append((f, b, now - was))
+        prev = (h0, h1)
+    return out
+
+
+def eng_hp_changes(eng):
+    return [(f, b, to - fr) for f, b, fr, to in eng.get("hps", []) if to != fr]
+
+
+def damage_line(key, rom, eng):
+    """pcf1: compare the per-hit hp deltas of ROM and engine; None when the engine json predates hps. A differing roll shifts every later print / SE row by the hp bar length difference."""
+    if "hps" not in eng:
+        return None
+    r, e = rom_hp_changes(rom), eng_hp_changes(eng)
+    who = lambda b: "player" if b == 0 else "foe"
+    for k, (a, b) in enumerate(zip(r, e), 1):
+        if a[1:] != b[1:]:
+            what = f"{who(a[1])} {a[2]:+d} vs {who(b[1])} {b[2]:+d}" if a[1] != b[1] else f"{who(a[1])} ROM {a[2]:+d} / ENG {b[2]:+d}"
+            return (f"DAMAGE {key}: DIFFERS hit {k} (ROM frame {a[0]}, ENG frame {b[0]}): {what}; rows after it are not timing evidence (the hp bar length shifts every later print / SE row); "
+                    f"try ENGINE_RNG_SEED=<k> (labCompare.sh --match-damage searches one)")
+    if len(r) != len(e):
+        return f"DAMAGE {key}: hp changes ROM {len(r)} / ENG {len(e)}, the first {min(len(r), len(e))} equal (a different number of hits: an accuracy / crit / order difference, not a damage roll)"
+    return f"DAMAGE {key}: same ({len(r)} hp changes, every delta equal)"
+
+
 def load_rom_script(rom):
     names = rom["names"]
     label = lambda p: names.get(hex(p), hex(p))
@@ -100,6 +135,9 @@ def load_rom_script(rom):
 def main():
     if len(sys.argv) >= 3 and sys.argv[1] == "fingerprint":
         print(fingerprint(sys.argv[2]))
+        return
+    if len(sys.argv) >= 3 and sys.argv[1] == "rom-hps":
+        print(json.dumps([[b, d] for _f, b, d in rom_hp_changes(json.load(open(sys.argv[2])))]))
         return
     if len(sys.argv) >= 5 and sys.argv[1] == "find-rom":
         hit = find_rom(sys.argv[2], sys.argv[3], sys.argv[4:])
@@ -216,6 +254,9 @@ def main():
     span = "" if "--span" not in rest else f" span {lo}:{hi}"
     if prints_line is not None:
         print(prints_line)
+    dmg = damage_line(key, rom, eng)
+    if dmg is not None:
+        print(dmg)
     print(f"SUMMARY {key}: exact {tally['exact']} / offset {tally['offset']} / missing {tally['missing']} / extra {tally['extra']}, mass {mass} (ROM {len(rom_snd)} / ENG {len(eng_snd)} {','.join(sorted(kinds))}{span})")
 
 
