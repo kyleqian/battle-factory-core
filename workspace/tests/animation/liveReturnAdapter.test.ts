@@ -137,7 +137,7 @@ describe("return-live: MOVE_RETURN strongest branch", () => {
       expect(frustrations.length).toBeGreaterThan(0);
       expect(frustrations.every(r => r.friendship === 0)).toBe(true);
       const bodies = on.animations.filter(a => a.moveId === 218 && a.attacker === 0);
-      expect(bodies.map(b => b.ages.length)).toEqual([229 + iu120Extra(218)]);
+      expect(bodies.map(b => b.ages.length)).toEqual([iu120Ages(218, 229).length]);
       expect(bodies[0]!.ages).toEqual(iu120Ages(218, 229));
       expect(bodies[0]!.adapterActive.every(Boolean)).toBe(true);
       expect(on.state.battleCommandPresentation?.lifecycle.phase).toBe("action-menu");

@@ -2,6 +2,10 @@
 # usage: probe.sh [--force] SEED SCENE DECISION [SPAN]  -> $T2K4_DIR/p/SCENE/ (ROM probe + engine cmdtrace + hcr3mCmp window); run from workspace/
 # Inputs: $T2K4_DIR/t2/SEED-SCENE.{drive,snd,frozen,setup}.json (override the dir with T2K4_T2_DIR). SPAN default -40:700 (frames from the commit; use -40:1600 for late windows).
 # An existing $T2K4_DIR/p/SCENE/SEED-on.rom.json is a capture from a possibly different decision: without --force this stops (exit 2) and says so; --force re-captures it.
+if [ -z "${BASH_VERSION:-}" ]; then  # `sh probe.sh` (dash): the ERR trap is bash-only ("trap: ERR: bad trap")
+  command -v bash >/dev/null 2>&1 && exec bash "$0" "$@"
+  echo "probe.sh: needs bash; run it as tools/integration/t2k4/probe.sh or 'bash tools/integration/t2k4/probe.sh'" >&2; exit 2
+fi
 set -e
 trap 'echo "probe.sh: stopped at line $LINENO (exit $?): $BASH_COMMAND" >&2' ERR
 FORCE=; [ "$1" = --force ] && { FORCE=--force; shift; }
