@@ -6,6 +6,8 @@
 import sys
 from pathlib import Path
 
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).resolve().parents[1]))  # noqa: E402
+from venvPython import ensure_modules; ensure_modules("PIL")  # noqa: E402 (pcf1: re-run under vendor/mgba-venv when PIL is missing)
 from PIL import Image, ImageDraw
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))

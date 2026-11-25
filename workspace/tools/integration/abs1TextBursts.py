@@ -6,6 +6,8 @@ A burst is a run of frames whose text-box rows differ from the previous captured
 split where more than --gap unchanged frames follow. Prints oracle and app bursts side by side.
 """
 import sys, glob, re, os
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).resolve().parents[1]))  # noqa: E402
+from venvPython import ensure_modules; ensure_modules("PIL")  # noqa: E402 (pcf1: re-run under vendor/mgba-venv when PIL is missing)
 from PIL import Image, ImageChops
 
 def load(rundir, prefix, y0, y1):

@@ -25,6 +25,8 @@ import difflib, json, math, mmap, sys, zlib
 from collections import Counter, defaultdict
 from pathlib import Path
 
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).resolve().parents[1]))  # noqa: E402
+from venvPython import ensure_modules; ensure_modules("numpy", "PIL")  # noqa: E402 (pcf1: re-run under vendor/mgba-venv when PIL is missing)
 import numpy as np
 from PIL import Image, ImageDraw
 

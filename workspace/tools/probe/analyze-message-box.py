@@ -12,6 +12,8 @@ docs/battle-message-hold-cadence-ground-truth.md §4 for the interpretation of
 a full dense sweep.
 """
 import json, sys
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).resolve().parents[1]))  # noqa: E402
+from venvPython import ensure_modules; ensure_modules("PIL")  # noqa: E402 (pcf1: re-run under vendor/mgba-venv when PIL is missing)
 from PIL import Image
 
 BOX = (2, 125, 238, 160)

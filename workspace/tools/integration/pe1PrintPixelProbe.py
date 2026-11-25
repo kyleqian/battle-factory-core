@@ -7,8 +7,11 @@ Frame k = the k-th advance of the lab trace (same clock as hcr3mProbe.py / labCo
 [frame, script ptr, sTextPrinters[0].active, .state, gDisplayedStringBattle[0..3], inkPixels, boxHash]
 inkPixels = pixels of the battle text box (x 0..239, y 112..159) that are not the box fill colour (the most common colour of that region on the first window frame);
 the frame inkPixels first goes above 0 after being 0 is the first glyph pixel on screen."""
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).resolve().parents[1]))  # noqa: E402
+from venvPython import ensure_modules; ensure_modules("PIL")  # noqa: E402 (pcf1: re-run under vendor/mgba-venv when PIL is missing)
 import hashlib
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -67,6 +70,8 @@ def main():
             i = bisect.bisect_right(addrs, p) - 1
             named[p] = f"{names[i]}+{p - addrs[i]:#x}" if i >= 0 else hex(p)
     out.write_text(json.dumps({"fill": list(fill) if fill else None, "rows": rows, "names": {str(k): v for k, v in named.items()}}, separators=(",", ":")))
+    if png_dir:  # PIL + libmgba die with SIGBUS in the interpreter's final GC (probe "failed; exit 135" with the output already written): leave without it
+        sys.stdout.flush(); sys.stderr.flush(); os._exit(0)
 
 
 if __name__ == "__main__":

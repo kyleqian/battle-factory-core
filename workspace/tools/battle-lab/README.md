@@ -133,6 +133,11 @@ pic7-player-faint-send-in-{on,off}, playerfaint-slot2-sunnyday and etk1-leech-ho
 The two print rows left `missing` per replacement (`BattleScript_FaintedMonSendOutNew+0xb` "Go! X!" at ROM 845, `BattleScript_FaintedMonEnd+0x0`) are not message commands in the engine: the Go! glyphs are drawn by the party send-out
 (`partySendOutGoTextVisibleChars`), so a faint-replacement lab always shows `PRINTS ... missing 2`; read the SE 15 row (fsi1's rule: ROM rel 133 + Go! glyphs) instead. playerfaint-slot2-sunnyday in OFF reads 2 / 2 SEs and ends after the faint message in both ROM and engine (cause not investigated: the lab is an ON-timed script; not the seam).
 
+**Damage-dependent labs (pcf1).** The closing `-- damage` block (and `DIR/damage.txt`, `DAMAGE` line per lab in the `.table.txt`) compares the ROM's per-hit hp deltas with the engine's: `DAMAGE <lab>: DIFFERS hit K (ROM frame F, ENG frame G): foe ROM -67 / ENG -71`
+means a different damage roll, the hp bar length differs and every later print / SE row is shifted by it: those rows are not timing evidence. `--match-damage [--max-seed M]` (M default 63; engine-only, ~16 s for 285 seeds, with `--reuse-rom` no ROM re-probe) searches
+ENGINE_RNG_SEED 0..M for the first seed whose hp changes equal the ROM's and prints the table of the engine run with it (`NOSEED` = none in range / hand-written APP_STAGES lab); by hand: `ENGINE_RNG_SEED=k tools/integration/labCompare.sh ...`.
+`sh labCompare.sh` re-execs under bash. Details and proofs: docs/pcf1-tool-papercuts.md.
+
 Lab design tips (each cost a re-run before):
 - **No stale files.** `run-mgba-probe.py` refuses an existing output path, so a re-probe needs a fresh name; `labCompare.sh` always writes a fresh run dir and, with an existing `--out`,
   deletes its own outputs first. A ROM capture is reused only with `--reuse-rom`, and only while the fingerprint matches (`DIR/<lab>.<scene>.fp` = lab file sha : ROM build sha : `hcr3mProbe.py` + `soundEventProbe.py` sha : `--frames`).

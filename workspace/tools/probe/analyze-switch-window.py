@@ -7,6 +7,8 @@ opponent-sprite area), plus the semantic snapshot. Long zero-change runs are
 holds; bursts are typing/animations/transitions.
 """
 import json, sys
+import sys as _sys, pathlib as _pl; _sys.path.insert(0, str(_pl.Path(__file__).resolve().parents[1]))  # noqa: E402
+from venvPython import ensure_modules; ensure_modules("PIL")  # noqa: E402 (pcf1: re-run under vendor/mgba-venv when PIL is missing)
 from PIL import Image
 
 def region(crop):
