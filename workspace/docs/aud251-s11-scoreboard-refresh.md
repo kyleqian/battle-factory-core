@@ -6524,3 +6524,108 @@ Base `065c0bb19`, Scene OFF oracle (:8014); ROM labs in both scenes. Evidence (g
 **Tests.** New `tests/upr1UproarTiming.test.ts` (pins `bodyLeadFrames` 8 on the 253 body; the hp before the "caused an UPROAR!" message `{0, 7}` in both scenes; ROM rows: labs upr1-uproar-*, chs1-uproar-on, T2 s3738 d62). `tests/helpers/iu120Rows.ts`: `[253, shapeA(253)]` and `SHAPE_A_LEADS` 253 -> 8; re-pin read from Received of `tests/animation/livePrep8MoveAdapters.test.ts` ("completes ordinary UPROAR": 84 expected rows with the default shape-A lead 5, 87 received = 73 + lead 8 + tail 6, the lead the kernel reports and the labs' hit row 136 matches). Green: the 221 test files importing `battleResolutionPresentation` / `iu120Rows` plus `randomRoundSoak*`, `lbrd`, `iu120RowsMirror` (run in 45-file chunks, 2 workers); no other test pins move 253 timing (grep of tests/ for 253 / Uproar: only fixtures and the animation checkpoints, unchanged). `npm run typecheck`, `npm run test:gate` (361 files / 2,851 tests) and `npm run build` green. The supervisor's full `npm test` was not run here (per the step rules).
 
 **Left.** (1) The turn-boundary +3 / +4 on the continuation turn's first glyph (needs a second continuation-turn window with a ROM-equal RNG; the exploud lab's later turns need the engine's RNG to follow the ROM past turn 1). (2) s3738 d62's faint chain rows (steps -8 / -3 / +9). Neither is an Uproar rule.
+
+## t2k13 — re-rank of the S11 sound-timing mass at master `e3063e499`, ranked "Next" list (measurement only; no src/ or tests/ change)
+
+Base: `e3063e499` (HEAD `1725de377` only adds spd3's test change; `git diff e3063e499 -- src` is empty). Landed since t2k12: lnd1, fpl2, rcl1, cbf1, nve1, chs1, hih1, upr1, eqh1. Tools: `tools/integration/t2k11/{detail,permove,repeats}.py` + `tools/integration/t2k12/bigwin.py` on `tools/integration/t2k10/classes.py` and `tools/integration/t2k4/` (`cmd.sh`, `attr.py`, `probe.sh`); new `tools/integration/t2k13/labpass.sh`. Evidence (git-ignored): `.integration/evidence/t2k13/` (`t2/` rescore, `c/` cmdtrace, `attr-{on,off}.json`, `classes.txt`, `detail-*`, `permove-*`, `repeats-*`, `bigwin.txt`, `p/on/{8108-d44,2-d2,2230-d5,830-d10}.cmp.txt`, `lab2/` lab pass).
+
+### 1. T2 on this tree (`rescoreAll.sh`, split by scene, ~3 min each)
+
+| Scene | mass | exact rows | missing / extra |
+|---|---:|---:|---:|
+| ON | 2,787 | 4,478 | 0 / 0 |
+| OFF | 354 | 950 | 0 / 0 |
+
+Equals the supervisor's figures. Since t2k12 (3,437 / 419): ON -650, OFF -65.
+
+### 2. Class table (`classes.py`; "clean" = window starts from a zero previous offset; "<=2" = mass in windows with |step| <= 2, D4 / VBlank phase, **not rules**)
+
+| # | class | ON mass / win (clean) | OFF mass / win (clean) | <=2 share ON / OFF |
+|---|---|---:|---:|---|
+| 1 | 07a move body first row | 1,167 / 187 (920) | 0 | 685 (59%) / – |
+| 2 | 03 hit SE 12 / 13 / 14 | 321 / 119 (166) | 169 / 59 (153) | 283 (88%) / 76 (45%) |
+| 3 | 02 held-item / berry chain | 410 / 48 (155) | 0 | 325 (79%) / – |
+| 4 | 05 end-of-turn tick / status animation | 312 / 33 (219) | 0 | 92 (29%) / – |
+| 5 | 01b send-in / recall / party summary | 99 / 35 (86) | 100 / 27 (70) | 74 (75%) / 63 (63%) |
+| 6 | 04 Focus Punch setup / item rows | 181 / 19 (83) | 0 | 29 (16%) / – |
+| 7 | 07b status-application body | 102 / 27 (84) | 0 | 93 (91%) / – |
+| 8 | 06 two-turn charge / second turn | 83 / 16 (37) | 0 | 67 (81%) / – |
+| 9 | 08 stat SE 239 / 245 | 49 / 18 (33) | 41 / 23 (41) | 40 (82%) / 24 (59%) |
+| 10 | 01a faint chain | 46 / 6 (28) | 38 / 8 (14) | 4 (9%) / 16 (42%) |
+| 11 | 09 SE 90 / hp, 10 bgm | 17 / 16 (13) | 6 / 4 (6) | 17 / 3 |
+| | **total** | **2,787 (1,824 clean)** | **354 (284 clean)** | **1,709 (61%) / 182 (51%)** |
+
+Since t2k12: class 1 1,440 -> 1,167, class 2 615 -> 410 (hih1), class 3 342 -> 312, class 6 (two-turn) 177 -> 83 (nve1 / lnd1), class 9/10 faint + stat down to 46 / 49 ON. Class 03 OFF 186 -> 169. More than half of what is left is D4-sized (61% ON / 51% OFF).
+
+### 3. Class 1 per move (`permove.py`; ON 1,167 / 187 windows; label = the move whose body starts the window, so "BITE" / "SURF" rows can really be the item chain behind them)
+
+| move | mass / win | clean-step mode | note |
+|---|---:|---|---|
+| ICE_BEAM | 108 / 6 | +2 x2 of 6, s6079 d0 -4 (56) | t2k10 recipe 2, measured negative |
+| FOCUS_PUNCH (class 4) | 102 / 10 | +2 / +3 / +5 | fpi1 / pe1 negative, excluded |
+| DOUBLE_EDGE | 88 / 14 | +1 x10 of 11 | D4; s5063 loop (9 windows) |
+| YAWN | 68 / 8 | -1 x2 of 3 | s2230 d1 -7 (40) after a Bounce; s310 d2 -4 |
+| DOUBLE_TEAM | 60 / 3 | -1 x2 of 3 | s1415 d47 -3 (30), Focus Punch forced turn |
+| SURF | 56 / 7 | -2 x2 of 6 | s1914 d2 +3 (27), s319 d4 +4 (20): the item chain, **Next 2** |
+| THUNDERBOLT | 54 / 5 | +1 x2 of 3 | s1914 d4 +7 / -4 |
+| DIG (class 6) | 51 / 5 | -2 x2 | nve1's -2 landed, residual is carried |
+| ANCIENT_POWER | 45 / 12 | +1 x3 of 9 | s2230 d5 -6 (16) |
+| BLIZZARD | 40 / 2 | +2 | s97 d10 +6 behind a Solar Beam hit |
+| STRUGGLE / GIGA_DRAIN / CONFUSION / BITE / FIRE_BLAST | 34 / 30 / 29 / 28 / 27 | single windows | GIGA_DRAIN s830 d10 -6 is the asleep head (**Next 3**); BITE s2 d2 +4 is the item chain (**Next 2**); CONFUSION s8108 d44 -13 is **Next 1** (was 101 before chs1) |
+
+Gone since t2k12: CHARM 44 (cbf1), AGILITY 66 (nve1), SANDSTORM / RAIN_DANCE -11 (hih1). Everything below 25 is one window each.
+
+### 4. Next (ranked; at most 6; every |step| below is > 2; expected delta = mass of the named windows plus their carried tail, estimated, not a scratch edit)
+
+Excluded (tonight's measured negatives, no new evidence found): the Focus Punch after-setup lab-vs-T2 pre-pass clock (fpi1 / pe1: s1415 d40 / d42 / d45 body +3 / +5, and the forced-turn item windows s1415 d47 / s310 d2 `gen:152` -3 behind an SE 90 hit, which sit inside it), super-effective +2 (sef1), OFF hit-SE D4 (sef1), Yawn-after-Curse (fpl2: s1415 d21 -7), the Ice Beam -4 (t2k10 recipe 2).
+
+1. **Move body after a Triple Kick end print is 13 rows early** (class 1 + carried class 2 / 3, ON; scene-free untested for OFF: no OFF window).
+   - Windows: s8108 d44 (97: `body:CONFUSION` -13 / 2 rows 26, then the hit SE 14 and the `gen:152` chain carry -13 / -12). It was t2k12 Next 1's second window; chs1's hp tail fixed d8 only.
+   - ROM rows (probe `p/on/8108-d44.cmp.txt`, **confirmed**): `BattleScript_TripleKickEnd+0x0` 392, `BattleScript_EffectConfuseHit+0x0` 400, `HitFromAtkString+0x1` ex1 406, SE 184 (SE_M_SUPERSONIC) **508**, SE 14 585, `BerryStatRaiseEnd2` SE 152 799 / 831 / 863, SE 228 895. Engine: the Triple Kick end message command 394, the Confusion `move-animation` (bodyLead 5) at 417, SE 184 **495**, SE 14 572, SE 152 787 / 819 / 851, SE 228 883. The Triple Kick strikes themselves (SE 123 / 13) and its hp rows are exact. The engine's body SE is 78 after its command and the ROM's 102 after the script's ex1, so the engine assumes its command sits 24 rows after ex1 and here it is 11: the lead from the Triple Kick `TripleKickPrintStrings` / `TripleKickEnd` message (min 0) to the next action's body is 13 short.
+   - Suspected site: the multi-hit end print -> next action transition (`bodyLead` 5 after a message-only predecessor, `battleResolutionPresentation.ts`; msc1 / mhm1 shape-A multi-hit tail).
+   - Lab: none (mhm1 labs end at the multi-hit; none follows it with another action). Expected ON about -90 to -97 (one seed, one window; the generic form needs a Triple Kick -> status / damage lab pair before landing).
+2. **Held-item heal first SE after a not-very-effective result print is +3 / +4 late** (class 2, ON).
+   - Windows: s2 d2 (28: labelled `body:BITE` +4 / 7 rows), s1914 d2 (27: `body:SURF` +3 / 9 rows), s319 d4 (20: `body:SURF` +4 / 5 rows), all `prevc=ctl-hit:12@move-animation` (SE 12 = not very effective) with `ecmd=general-animation`. Total 75.
+   - ROM rows (probe `p/on/2-d2.cmp.txt`, **confirmed on s2 d2 only**): hit SE 12 83, hp 119, `HitFromAtkAnimation+0xf` message 135 -> 160, `BattleScript_MoveEnd+0x0` 226, `ItemHealHP_Ret+0x0` 230, `+0x7` ex1 231, SE 152 (SE_M_TAKE_DOWN) **239**, 271, 303, SE 228 335, SE 102 407. Engine: `general-animation` HELD_ITEM_EFFECT (min 223) at 226 = the MoveEnd row, SE 152 **243** (+4, +4, +4, +4, +4): SE = exec + 8 in the ROM, command + 17 in the engine. The Bite body itself (SE 161 50, SE 12 83) is exact, so the +4 is the item command's lead after this predecessor, not the body.
+   - Suspected site: `HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES` / `HELD_ITEM_EFFECT_COMMAND_FRAMES` (214) path in `battleResolutionPresentation.ts` after a result-print predecessor (hih1 landed the status-icon and end2-print predecessors, not this one); the ROM's `MoveEnd` -> `ItemHealHP_Ret+0x7` is 5 rows, then the SE at +8.
+   - Lab: none found for Leftovers after a not-very-effective hit (hih1 labs: chesto / leech / cheri). Expected ON about -70 (the three windows; s1914 d2 and s319 d4 are not probed, check their previous command first).
+3. **ON asleep head: the SLP animation / SE 197 is up to 6 rows early** (classes 1 + 4, ON; the open question in ohr2 "an ON asleep-head probe").
+   - Windows: s830 d10 (30: `body:GIGA_DRAIN` -6 / 5 rows), s6 d2 (SE 197 -6), s1415 d15 -3 (30), d18 -3 (12), d11 -4 (24, after a Rest), s6 d1 -3, s830 d9 -3, s2230 d4 -3, s8612 d23 -3. Head SE 197 in the 94 T2 ON SE 197 rows sits at rel 99..105 in the ROM and rel 99 / 100 in the engine, so the steps run 0 / -1 / -2 / -3 / -6.
+   - ROM rows (probe `p/on/830-d10.cmp.txt`, **confirmed**): `EffectAbsorb+0x0` 6, `MoveUsedIsAsleep+0x3` ex1 **8** (print), `MoveUsedIsAsleep+0x8` ex1 **99** (SLP animation), SE 197 (SE_M_SNORE) **102**, ex0 196. Engine: `status` 0 / message at **1**, `status-animation` SLP (min 97) at **93**, SE 197 **96**, next command 190: the print starts 7 rows early, the print -> animation distance is the ROM's (92 vs 91), the animation -> SE 3 is the ROM's.
+   - Suspected site: the asleep head start (`PRE_MOVE_STATUS_ANIMATION_LEAD_ROWS` 3, sta3, kept at 3 for the asleep head by chp1; ohr2 fixed the Scene OFF side to ROM row 6 + u only). The 0 .. -6 spread says the ROM head lands 99 .. 105 depending on the segment's phase, so only the -6 pair (s830 d10, s6 d2) is a candidate rule; the -3 windows are phase (|step| 3 is on the edge of D4 size).
+   - Lab: none (sleep length is random; `attack-canceler-asleep-off` is OFF only). Expected ON about -45 for the -6 pair and the chains after it; -100 if the -3 windows fit the same fix (probably not).
+4. **s8108 weather SE 219 -8 x4** (class 4, ON: 51 mass over 7 windows, 32 clean).
+   - Windows: s8108 d6, d14, d19, d22 `gen:219` -8 / 5 rows, `prevc` a move body (`repeats.py`: one seed, 4 windows, the same step).
+   - ROM rows: **not probed in this run**. Suspected: the Sandstorm / hail damage tick animation start after a move body (`statusAnimationScriptAge` / tick table, `moveAnimSounds.ts` ~255); the earlier s8108 d3 Sandstorm was a -11 head (hih1).
+   - Lab: etp1 / etp3 weather labs exist (`etp1-sandstorm*`, `etp3-sandls3`, mass 0 in the t2k11 pins), so a rule that breaks them is wrong. Expected ON about -50.
+5. **s6079 d6 `gen:189` -7 / 3 rows** (class 4, ON 36 / OFF 2): the end-of-turn tick behind a hit SE 13; eqh1 moved the seed's other rows and left this one. ROM rows: not probed (fpi1 found the Frustration -3 in this decision was an Earthquake print gap and landed nothing). Lab: none. Expected ON about -21.
+6. **s2230 cluster d1 / d3 / d4 / d5 / d20 / d21** (190 ON): Yawn after a Bounce -7 (40), Ancient Power -6 (16) / `gen:152` -3 behind it (35), d20 50 and d21 30 with no >= 3 window of their own (pure carry). lnd1 landed the wake-up charger term, what remains is carried drift from d1. ROM rows: probe `p/on/2230-d5.cmp.txt` covers only the Bounce second-turn part (SE 193 exact; the held-item chain behind the missed Bounce -1); the Ancient Power window is past the span (needs `-40:1800`). Lab: none (`chg2-bounce-*` are RNG-desynced, section 6). Expected ON about -60 if d1's -7 is fixed and the rest follows; may not collapse.
+
+Not ranked: s6079 d0 Ice Beam -4 (56 + OFF 12, negative), s1914 d4 Thunderbolt +7 / -4 (34), s97 d10 Blizzard +6 (41), s3738 d30 `gen:140` -10 (20), s2741 d9 `gen:242` (22, carried), s2 d6 / d12 party summary -4 (12 each, snr1 negative), s7682 d107 OFF -13 (22, one seed), s6568 d104 -16 OFF (harness pulse).
+
+### 5. Not rules and not chased (D4 / VBlank-phase sized, |step| <= 2)
+
+1,709 ON / 182 OFF (section 2). Largest: `gen:152` +1 x16 of 29 clean (item first SE, 110), class 03 `ctl-hit:13@move-animation` +1 x13 (115) and `ctl-hit:13@hit-animation` -1 x13 (73), DOUBLE_EDGE +1 x10 (59), Confuse Ray +1 x3 (24), party summary -1 / -2 (OFF 40, ON 75), cry@faint +1. One-seed loops (`repeats.py`): s5063 Double-Edge / Amnesia / Curse / Struggle (segment start, 9 windows each), s1415 Cross Chop x8, s3738 Metal Claw x6, s7682 hit SE x8 OFF.
+
+### 6. What the T2 corpus cannot see (lab-only residuals)
+
+Cheap pass: `tools/integration/t2k13/labpass.sh` (engine-only `labCompare.sh --reuse-rom` over the labs that already have a ROM capture in the ptc2 / cbf1 / etp1 / sep1 / fcl1 / nve1 / dgt1 / hsw1 evidence dirs: 273 labs, the first 140 alphabetically, `aud*` .. `etp3-*`, finished in the 8-minute cap; the rest was not run, and the full 2,895-lab set is not cheap). Per-lab SE mass, ON unless noted:
+
+| mass | lab | cause | status |
+|---:|---|---|---|
+| 5,114 / 1,455 / 314 | `chg2-bounce-player-on`, `bcm1-bounce-leftovers-plr-on`, `chg2-bounce-opponent-on` | Bounce accuracy / paralysis roll differs from the ROM (missing 5 / extra 2): RNG artifact | dgt1 section: no rule needed |
+| 2 x 1,002 | `etk1-leech-hold-on`, `etk1-leech-spam-on` | **Growl stat-down SE 245 is -27** (`BattleScript_StatDownPrintString`, `stats-change` @1321 vs ROM 1353), carried as -29 onto the Leech Seed drain and the faint; 27 rows exact before it | sdb1: Growl is a cry-wait body, lab-only, not landed. T2 never matches a Growl row. **The largest real lab family** (about 2,000 with the duplicate) |
+| 2,360 / 910 | `etp3-morningsunls2-on`, `etp3-slackoffls2-on` | **no engine body adapter for Morning Sun (mv234) / Slack Off (mv303)**: 5 / 2 SE missing and the Leech Seed drain after them -91 | Factory sets do not carry the moves; add only if a Factory set needs them |
+| 336 / 20 | `chg2-skyattack-player-on` / `-opponent-on` | Sky Attack charge turn | dgt1 / mmc1 lab-start charge glyph; no T2 segment |
+| 284 / 136 | `eqk1-mag-p-on` / `-f-on` | Magnitude (random power) | eqk1 section |
+| 114 x 2 | `bht1-status-pfirst-on` / `-ofirst-on` | `DAMAGE ... DIFFERS hit 1` (ROM -42 / ENG -45): not timing evidence | damage roll |
+| 87, 79, 64, 48, 41 | `chg3-solarbeam-tackle-player-on`, `cbf1-sg-on`, `aud262-magnitude-*`, `cbf1-ctl-on` | chg3 solar-beam-then-hit; cbf1-sg is the Safeguard lab (2 missing); Magnitude; cbf1-ctl (1 missing) | each owned by its landed section |
+| <= 50 | 20 labs (`etp3-reflect / lightscreen / recover ls*`, `chg2-razorwind`, `ekd1`, `aud242j`, `chg4-dig-lightscreen-off`, ...) | 4 .. 50 each | the standing -1 / -2 lab offsets |
+
+Everything else in the 140 (all `aud*`, most `bht1-*`, `cbf1-*` bar two, `chg1-*`, `chg3-*`, `dgt1-*`, `ekd1-*`, `etp1-*`) is at or near mass 0. So T2 sees nearly nothing of the Growl family; if a Factory set can lead with a stat-down move, a Growl body fix (sdb1 has the rows) is the one lab-only item worth scheduling, with a Growl lab as its own check.
+
+### 7. Tools / check
+
+- `tools/integration/t2k13/labpass.sh OUTDIR [N]`: the lab pass above (engine only, ROM captures reused).
+- Reused as in t2k12 (`bigwin.py` run from `tools/integration/t2k12/`, `T2K4_DIR=.integration/evidence/t2k13`).
+- Scratch edits: none. `git diff e3063e499 -- src tests` is empty apart from spd3's own `tests/spd2RentalSwapSpindaSpots.test.ts` change (base HEAD `1725de377`, not mine).
