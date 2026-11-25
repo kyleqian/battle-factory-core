@@ -250,7 +250,7 @@ const WEATHER_LABELS: Readonly<Record<WeatherContinuesAnimation, string>> = {
  * animation after one of them, and every Sleep / Confusion animation, is at 0 too. Elsewhere the 7 stays (Refresh, a cure berry, Poison / Burn / Paralysis outside a B4 body: ROM minus ours 2 / 3 at 7).
  */
 export const STATUS_ANIMATION_SCRIPT_AGE = 7;
-const END_TURN_STATUS_DAMAGE_LABEL = "BattleScript_DoStatusTurnDmg";
+const END_TURN_STATUS_DAMAGE_LABELS: ReadonlySet<string> = new Set(["BattleScript_DoStatusTurnDmg", "BattleScript_CurseTurnDmg", "BattleScript_NightmareTurnDmg"]);
 export const STATUS_ANIMATION_AUDITED_BODY_SCRIPT_AGE = 0;
 function statusAnimationScriptAge(state: BattleResolutionPresentationState, name: BattleStatusAnimationName): number {
   // b4l: the status animation a c-lead B4 body (Thunder Wave, Sing, Will-O-Wisp, Confuse Ray ...) hands over to plays its first SE 3 rows after the command (ROM, the b4m labs), not 10:
@@ -261,7 +261,8 @@ function statusAnimationScriptAge(state: BattleResolutionPresentationState, name
   const launched = current !== undefined && "eventSequence" in current
     ? state.segments[state.segmentIndex]!.events.find((event) => event.sequence === current.eventSequence)
     : undefined;
-  if (launched?.provenance?.sourceLabel === END_TURN_STATUS_DAMAGE_LABEL) return STATUS_ANIMATION_AUDITED_BODY_SCRIPT_AGE;
+  // hpf3: the Curse / Nightmare tick (status2animation after its own print) is the same shape: ROM SE 121 = the A rise + 6 (the table row), lab etp1-curse-on (ENG was +7 / +6 at age 7).
+  if (launched?.provenance?.sourceLabel !== undefined && END_TURN_STATUS_DAMAGE_LABELS.has(launched.provenance.sourceLabel)) return STATUS_ANIMATION_AUDITED_BODY_SCRIPT_AGE;
   for (let c = state.commandIndex - 1; c >= 0; c -= 1) {
     const previous = own[c]!;
     if (previous.type === "status") continue;
