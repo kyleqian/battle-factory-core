@@ -6744,6 +6744,6 @@ Recipe sections LANDED by clp1: the wfb1 "Left" items (1) Bind body SE -3 and (2
 
 **Gates** (tested commit `9a1f224af`, repo tree `987a40787152af89c92aebb500eda6b7dcc6b262`; this section is the only later change): `npm run typecheck` clean; `tests/animation/live*` 76 files / 981 tests; `tests/randomRoundSoak*` + `tests/lbrd.test.ts` 10 files / 135 tests; `tests/dl4AnimAssets.test.ts` + `tests/fam1*` 7 files / 295 tests (run before the Bind change; the Bind change moves no asset read); `npm run test:gate` 361 files / 2,851 tests; `npm run build` ok.
 
-**Left.** The Clamp body is proven on a Shellder carrier against Onix; a Factory set does not use Clamp, so no species other than Shellder / Onix was probed (a carrier whose sprite is taller than the 64 px jaws is not measured).
+**Left.** The Clamp body is proven on a Shellder carrier against Onix; a Factory set does not use Clamp, so no other species pair was probed.
 
 Tools: `tools/compare/extractClampAssets.ts`, `tools/compare/poisonFangProbe.py` (move 128 carrier); evidence under `/tmp/clp1` (not kept).
