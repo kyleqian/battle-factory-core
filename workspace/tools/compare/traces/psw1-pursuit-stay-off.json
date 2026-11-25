@@ -1,0 +1,35 @@
+{
+ "appRoute": "generated-orchestrator",
+ "oracleProfile": "battle-scene-off",
+ "appStage": {
+  "id": "lab",
+  "frame": 0,
+  "opponentTrainerId": 110,
+  "rngSeed": 3
+ },
+ "oracleBattleLab": {
+  "scenario": "../../battle-lab/psw1-pursuit-stay-off.json"
+ },
+ "segments": [
+  {
+   "frames": 2,
+   "buttons": [
+    "A"
+   ]
+  },
+  {
+   "frames": 18,
+   "buttons": []
+  },
+  {
+   "frames": 2,
+   "buttons": [
+    "A"
+   ]
+  },
+  {
+   "frames": 1500,
+   "buttons": []
+  }
+ ]
+}

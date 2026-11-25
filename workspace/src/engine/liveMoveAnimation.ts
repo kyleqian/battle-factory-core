@@ -1646,8 +1646,8 @@ function liveMoveAnimationDurationOf(
     // 104 in singles; the orb translation duration is |dx|): 214 / 213 rows (76..289 / 80..292).
     // Pursuit normal body (oam1): 103 rows (73..175 / 77..179), PURSUIT_FIRST_INACTIVE_AGE 102 + 1 = faithful timing (prep41): 100 iterations +
     // fixed lags 60, 61 + the policy's optional lag at 82 (24 of 33; the other phase is 102 rows). The switch-interception
-    // body (request.turn & 1) declines (scene-off view): its allocator/healthbox scene follows a party-menu unit.
-    case 228: return (request.turn & 1) === 0 ? liveMoveTimingBodyRows(228) : null;
+    // body (request.turn & 1, psw1) shares the row count; only its impact scale differs (livePursuitInputs).
+    case 228: return liveMoveTimingBodyRows(228);
     // Fury Cutter (oam1): one body = 43 rows (78..120 / 82..124, first inactive age 42 + 1) for every counter.
     case 210: return FURY_CUTTER_ROWS;
     // Baton Pass (prep27 s0.1): 52 active rows + the cleanup row, constant across species, sides and body-start shifts.
@@ -4209,11 +4209,11 @@ export function liveMoveAnimationPresentationProven(
       break;
     }
     case 228: {
-      // oam1 (prep20 s1.2): normal body only (request.turn & 1 = 0), any known lend (prep41: the known-entry allocator IMPACT slot 3 /
+      // oam1 (prep20 s1.2) + psw1: normal or switch-interception body (request.turn & 1), any known lend (prep41: the known-entry allocator IMPACT slot 3 /
       // matrix 0 / tile 305 / palette slot 7 and the S0 BG state under the BG_DARK fade also hold after Tackle / Splash / Psychic / Growl /
       // Swords Dance / Surf bodies; the body length is the D4 policy's lag phase), non-shiny, zero idle rests. Hardware OAM + matrices from
       // the assembler; palette / BLDY / monbg / shake registers from the source schedule (liveOamMoves.ts livePursuitInputs).
-      if ((request.turn & 1) !== 0 || !spriteOrderInput?.known) return null;
+      if (!spriteOrderInput?.known) return null;
       if (liveBattlerIsShiny(field.player.personality) || liveBattlerIsShiny(field.opponent.personality)) return declined(declineSink, "other:shiny");
       const palettes = composeLiveArtPalettes(art);
       const activationOrder = spriteOrderWithOccupiedPrefix(
@@ -4221,7 +4221,7 @@ export function liveMoveAnimationPresentationProven(
       if (palettes === null || activationOrder === null) return null;
       const targetAnchors = liveBattlerAnchors(target.geometry.side, art, battlerX2Input);
       const inputs = livePursuitInputs({ attackerSide: attacker.geometry.side, attacker: attackerAnchors, target: targetAnchors,
-        palettes, activationOrder, movePower: request.power, sort: sortGbaSpriteOrder,
+        palettes, activationOrder, movePower: request.power, sort: sortGbaSpriteOrder, branch: (request.turn & 1) === 1 ? "switchout" : "normal",
         targetOffsetAt: (state, power) => pursuitTargetOffsetAtAge(state, power, { x: 0, y: 0 }) });
       if (inputs === null) return null;
       config = { move: "PURSUIT", attacker,

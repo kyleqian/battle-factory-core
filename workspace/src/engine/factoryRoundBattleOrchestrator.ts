@@ -110,6 +110,7 @@ import {
   appendBattleResolutionContinuation,
   createBattleResolutionPresentation,
   hasRetainedLockedActionReceipt,
+  nextResolutionFadeTick,
   type BattleResolutionPresentationCommand,
   type BattleResolutionLockedActionIdentity,
   type BattleResolutionPresentationState,
@@ -2363,7 +2364,7 @@ function withResolutionLifecycle(
     // the party-select send-out elapsed instead of 1:1 -- harmless, because
     // the fade projection is only ever active inside the voluntary-switch
     // recall/send-in windows, which never use that phase.
-    fadeTick: state.fadeTick + 1,
+    fadeTick: nextResolutionFadeTick(state, commandIndex, phaseElapsed),
   });
 }
 

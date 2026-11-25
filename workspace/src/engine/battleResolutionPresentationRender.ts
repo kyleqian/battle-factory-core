@@ -8,6 +8,7 @@ import type { PresentationRngHost } from "./presentationRngHost.ts";
 import { generalAnimationPresentationRngKey } from "./wordsOrderUnits.ts";
 import {
   resolveNoMovesLeftMessageLines,
+  pursuitInterceptionSpan, PURSUIT_INTERCEPT_RECALL_LEAD_ROWS,
   isWeatherContinuesAnimation, WEATHER_CONTINUES_BODY_ROWS, WEATHER_CONTINUES_LAUNCH_LEAD_ROWS, WEATHER_CONTINUES_MOVE_IDS,
   RAIN_CONTINUES_SCRIPT_START_ROWS,
   STA5_STATUS_BODY_TAIL_ROWS,
@@ -2617,14 +2618,18 @@ export function createBattleResolutionPresentationRenderView(
   // snd145: only the RECALL half stays on this voluntary-switch clock; the send-in half belongs to the current `switch-in`
   // command (`midBattleSwitchSendInFadeAt`, below), for every send-in.
   const recallTraceFrame = MID_BATTLE_SWITCH_FADE_BASE_TRACE + state.fadeTick;
-  let midBattleSwitchFade = state.sourceDecision.kind === "switch" && recallTraceFrame < 1187
+  // psw1: Pursuit's interception delays the recall past the RETURNMON print; no recall fade until the switch-out command.
+  const interceptionSpan = pursuitInterceptionSpan(state);
+  const recallPending = interceptionSpan !== null && (interceptionSpan.recalled > state.commandIndex
+    || (interceptionSpan.recalled === state.commandIndex && state.lifecycle.phaseElapsed < PURSUIT_INTERCEPT_RECALL_LEAD_ROWS));
+  let midBattleSwitchFade = state.sourceDecision.kind === "switch" && recallTraceFrame < 1187 && !recallPending
     ? midBattleSwitchFadeAt(recallTraceFrame)
     : null;
   // §10.2 residual 1b: the ball-open particle burst, keyed to the same
   // switch-only fade windows (recall 1089-1130, send-in 1187-1228) so a
   // non-switch resolution never leaks particles.
   let midBattleSwitchParticles: BattleResolutionPresentationRenderView["midBattleSwitchParticles"] =
-    state.sourceDecision.kind !== "switch" || recallTraceFrame >= MID_BATTLE_SWITCH_SEND_IN_PARTICLE_START_TRACE
+    state.sourceDecision.kind !== "switch" || recallTraceFrame >= MID_BATTLE_SWITCH_SEND_IN_PARTICLE_START_TRACE || recallPending
       ? null
       : Object.freeze({
           window: "recall" as const,
