@@ -3072,7 +3072,7 @@ function playerChargePrintAfterModelledAction(
   actionSnapshot: BattleScriptActionMessageSnapshot | null | undefined,
 ): boolean {
   const event = events[index]!;
-  if (actionSnapshot?.attacker !== 0 || !playerChargeTailMove(actionSnapshot.currentMove) || (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0) return false;
+  if (actionSnapshot === null || actionSnapshot === undefined || !playerChargeTailMove(actionSnapshot.currentMove) || (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0) return false;
   if (event.provenance?.sourceLabel !== CHARGE_TURN_SCRIPT || event.payload.kind !== "message" || event.payload.messageId === "STRINGID_EMPTYSTRING3") return false;
   for (let i = index - 1; i >= 0; i -= 1) {
     const candidate = events[i]!;
@@ -7084,7 +7084,7 @@ export function projectBattleResolutionCommands(
                   && (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0) {
                   return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + REST_HEAL_PRINT_TAIL_ROWS });
                 }
-                if (playerChargePrintAfterModelledAction(events, index, beforeRules, actionSnapshot)) {
+                if (actionSnapshot?.attacker === 0 && playerChargePrintAfterModelledAction(events, index, beforeRules, actionSnapshot)) {
                   return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + CHARGE_TURN_PLAYER_AFTER_ACTION_HOLD_ROWS });
                 }
                 if ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0) {
