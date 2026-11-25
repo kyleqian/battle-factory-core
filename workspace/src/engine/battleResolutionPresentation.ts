@@ -1739,10 +1739,13 @@ const SCENE_OFF_MOVEEND_NEXT_USED_GLYPH_ROWS = 1 + ACTION_TRANSITION_ROWS;
 const SCENE_OFF_SEMI_INVULNERABLE_HIDE_LEAD = 2;
 
 /**
+ * hih1: STRINGID_PKMNHEALEDCONFUSION (BattleScript_MoveUsedIsConfusedNoMore: `printstring; waitmessage B_WAIT_TIME_LONG; return`, no end2, so cbf1's end2 term does not apply)
+ * is the next action's first print after the MoveEnd receipts like the others (T2 ON s8108 d3: Sandstorm's used glyph after the previous action's receipts; the head print opened
+ * at engine 149 against the ROM's 158 and the used-print SE 219 was -11, now -1).
  * sta3 (docs/aud249-general-anim-sounds.md): the next action's first print after the MoveEnd receipts. STRINGID_PKMNISCONFUSED is
  * BattleScript_MoveUsedIsConfused's first instruction (attackcanceler jumps there: u = 2), ROM-measured as the same E + 1 + d + n + 6 + u.
  */
-const ACTION_TRANSITION_NEXT_PRINTS: ReadonlySet<string> = new Set(["STRINGID_USEDMOVE", "STRINGID_PKMNISCONFUSED", "STRINGID_PKMNFASTASLEEP", "STRINGID_PKMNINLOVE"]);
+export const ACTION_TRANSITION_NEXT_PRINTS: ReadonlySet<string> = new Set(["STRINGID_USEDMOVE", "STRINGID_PKMNISCONFUSED", "STRINGID_PKMNFASTASLEEP", "STRINGID_PKMNINLOVE", "STRINGID_PKMNHEALEDCONFUSION"]);
 /**
  * chg4 (ROM labs chg4-dig-lightscreen-{on,off}; docs/aud251-s11-scoreboard-refresh.md "chg4"): the first charging turn of Dig / Fly / Solar Beam ... that follows another
  * action in the same turn is a transition print too. Its empty box (BattleScriptFirstChargingTurn's STRINGID_EMPTYSTRING3, u = its execution) is placed as the used print:
@@ -2289,6 +2292,38 @@ function heldItemEffectAfterPrintLead(events: readonly BattleKernelSemanticEvent
   const waitFrames = WAIT_TIME_FRAMES[wait.operands[0]?.expression ?? ""];
   if (waitFrames === undefined) return null;
   return HELD_ITEM_EFFECT_AFTER_PRINT_LEAD_FRAMES + moveEndExecution - printExecution - waitFrames - 2;
+}
+/**
+ * hih1 (T2 ON s1415 d1, ROM probe t2k12 pd/p/on/1415-d1): an end-turn item script that restarts right after `BattleScript_BerryCure*Ret`'s `updatestatusicon` (the engine's
+ * `status-icon` command, 12 rows) reaches `BattleScript_ItemHealHP_Ret+0x7` 8 rows after the icon's row (ROM `BerryCureSlpRet+0xf` 1379 -> `BerryCureSlpEnd2+0x5` 1382 ->
+ * `ItemHealHP_End2+0x0` 1385 -> `_Ret+0x0` 1386 -> `_Ret+0x7` 1387), 4 rows before the icon command ends: the 15-row restart lead put every SE of the chain +19 late.
+ * The command's lead is the 8 rows less the icon command's own rows (-4). Scene ON only (the caller).
+ */
+export const HELD_ITEM_EFFECT_AFTER_BERRY_CURE_ICON_ROWS = 8;
+function heldItemEffectAfterStatusIconLead(
+  events: readonly BattleKernelSemanticEvent[], index: number, previous: BattleResolutionPresentationCommand | undefined,
+): number | null {
+  const label = index > 0 ? events[index - 1]!.provenance?.sourceLabel : undefined;
+  if (previous?.type !== "status-icon" || label === undefined || !label.startsWith("BattleScript_BerryCure") || !label.endsWith("Ret")) return null;
+  return HELD_ITEM_EFFECT_AFTER_BERRY_CURE_ICON_ROWS - previous.timing.minimumFrames;
+}
+/**
+ * hih1 (T2 ON s648 d6, ROM probe t2k12 pg/p/on/648-d6): an item script that restarts after an end-turn print whose script runs `printstring`, `waitmessage` and then only
+ * instructions that never wait (`tryfaintmon`) up to `end2` (`BattleScript_LeechSeedTurnPrintAndUpdateHp`) reaches `ItemHealHP_Ret+0x7` 7 rows after the wait ends: `end2`
+ * returns to the end-turn loop (ROM `+0x12 ex0` 757 + the 64-row wait = 821 -> `ItemHealHP_End2+0x0` 826 -> `_Ret+0x0` 827 -> `_Ret+0x7` 828); the engine's command starts 2 rows
+ * after the wait (823), so the lead is 5, not 15 (every SE of the chain +10). A script that reaches MoveEnd first (hie5, `heldItemEffectAfterPrintLead`) is not this shape.
+ * Scene ON only (the caller).
+ */
+export const HELD_ITEM_EFFECT_AFTER_END2_PRINT_LEAD_FRAMES = 5;
+function heldItemEffectAfterEnd2PrintLead(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
+  const print = index > 0 ? events[index - 1]! : null;
+  if (print === null || print.payload.kind !== "message" || print.provenance === undefined) return null;
+  const instructions = BATTLE_SCRIPT_PROGRAM.instructions;
+  const wait = instructions[print.provenance.programCounter + 1];
+  if (wait?.opcodeName !== "B_SCR_OP_WAITMESSAGE") return null;
+  let at = print.provenance.programCounter + 2;
+  while (instructions[at]?.opcodeName === "B_SCR_OP_TRYFAINTMON") at += 1;
+  return instructions[at]?.opcodeName === "B_SCR_OP_END2" ? HELD_ITEM_EFFECT_AFTER_END2_PRINT_LEAD_FRAMES : null;
 }
 /**
  * hic1 (lab hic1-yawn-leftovers-on; T2 ON s1415 d1 / d11 / d15 / d18, s2230 d2, s310 d3): the end-turn `BattleScript_YawnMakesAsleep` (`statusanimation; printstring;
@@ -2920,9 +2955,11 @@ const TWO_TURN_PLAYER_NO_PRESS_ROWS = 10;
  * (`BattleScript_MoveUsedIsConfusedNoMore`, a separate presented command with its own hold) carries that script's wait rows in its instruction
  * execution (3 -> 78), which the lead above would count again (lead 84 against the ROM's 35: used glyph row 285 = ROM 285 after the change, the
  * Levitate print and the weather tick -1). The rows past the confusion print's execution that the lead does not owe are measured at 46 (one window); mmc1: 57 once a miss / status print before it runs the 11-row confirm walk (s8108 d12).
+ * hih1: 68 once the confusion print itself opens on the action-transition rule (ACTION_TRANSITION_NEXT_PRINTS above; the 57 had absorbed that missing head transition): s8108 d12 keeps the ROM used glyph row 285
+ * (ROM re-probe .integration/evidence/hih1/p3: window back at the +6 it had before the change).
  */
 const CONFUSION_ENDED_SCRIPT = "BattleScript_MoveUsedIsConfusedNoMore";
-const TWO_TURN_AFTER_CONFUSION_PRINT_ROWS = 57;
+export const TWO_TURN_AFTER_CONFUSION_PRINT_ROWS = 68;
 function previousActionBodyIsPlaceholder(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
   let i = index - 1;
   while (i >= 0 && events[i]!.provenance?.sourceLabel === "BattleScript_MoveEnd") i -= 1;
@@ -3756,6 +3793,23 @@ function moveInflictedStatusIconTiming(events: readonly BattleKernelSemanticEven
   return events[iconIndex]!.provenance?.sourceLabel === "BattleScript_UpdateEffectStatusIconRet"
     && events[iconIndex - 1]?.payload.kind === "message" && isMoveInflictedStatusIconScript(events[iconIndex - 1])
     ? MOVE_INFLICTED_STATUS_ICON_TIMING : null;
+}
+/**
+ * hih1 (T2 ON s8612 d1, ROM probe t2k12 pe/p/on/8612-d1): a berry cure's `updatestatusicon; removeitem; return` (`BattleScript_BerryCureChosenStatusRet+0x11`, ROM row 666)
+ * returns into the first action's MoveEnd (+0x6, 668) and on into the next action's used print (`BattleScript_EffectRainDance+0x2`, exec 675) with no MoveEnd sprite-visibility
+ * receipt in front, so actionTransitionPauseFrames has nothing to count from (the engine's print started at 667, -9). The same rows as trn176's E + 1 + d + n + 6 + u with
+ * d = 1 (`return`), n = 0 and u = the print's execution (2): the icon holds 1 + 1 + ACTION_TRANSITION_ROWS + u rows (shb1's Shell Bell shape). Scene ON only (the caller).
+ */
+function berryCureNextUsedPrintIconTiming(events: readonly BattleKernelSemanticEvent[], iconIndex: number) {
+  const label = events[iconIndex]!.provenance?.sourceLabel;
+  let nextIndex = iconIndex + 1;
+  while (events[nextIndex]?.payload.kind === "set-battler-item") nextIndex += 1;
+  const next = events[nextIndex];
+  const icon = events[iconIndex]!.provenance?.instructionExecution;
+  const used = next?.provenance?.instructionExecution;
+  if (label === undefined || !label.startsWith("BattleScript_BerryCure") || !label.endsWith("Ret")) return null;
+  if (next === undefined || next.payload.kind !== "message" || next.payload.messageId !== "STRINGID_USEDMOVE" || used === undefined || icon === undefined || used >= icon) return null;
+  return Object.freeze({ minimumFrames: 1 + 1 + ACTION_TRANSITION_ROWS + used } as const);
 }
 function wakeUpIconTiming(events: readonly BattleKernelSemanticEvent[], iconIndex: number) {
   const frames = wakeUpStatusIconFrames(events, iconIndex);
@@ -7069,7 +7123,10 @@ export function projectBattleResolutionCommands(
         ? HELD_ITEM_EFFECT_IDLE_CONTROLLER_EARLY_ROWS.get(weatherPrevious.animation) : undefined;
       const lead = commands.length === playerSendInEnd ? HELD_ITEM_EFFECT_AFTER_SEND_IN_LEAD_FRAMES
         : idleWeatherEarlyRows !== undefined && baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES ? baseLead - idleWeatherEarlyRows
-        : baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES ? heldItemEffectAfterPrintLead(events, index) ?? heldItemEffectAfterAsleepLead(events, index) ?? heldItemEffectAfterYawnSleepLead(events, index) ?? baseLead : baseLead;
+        : baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES
+          ? heldItemEffectAfterStatusIconLead(events, index, weatherPrevious) ?? heldItemEffectAfterEnd2PrintLead(events, index)
+            ?? heldItemEffectAfterPrintLead(events, index) ?? heldItemEffectAfterAsleepLead(events, index) ?? heldItemEffectAfterYawnSleepLead(events, index) ?? baseLead
+        : baseLead;
       heldItemEffects.push({
         at: commands.length, battler: pendingHeldItemEffectBattler, sequence: event.sequence,
         frames: HELD_ITEM_EFFECT_COMMAND_FRAMES + lead,
@@ -7365,7 +7422,8 @@ export function projectBattleResolutionCommands(
         battler: singlesBattler(payload.battler, "status icon update"),
         status1: payload.status1,
         status2: payload.status2,
-        timing: wakeUpIconTiming(events, index) ?? moveInflictedStatusIconTiming(events, index) ?? STATUS_ICON_TIMING,
+        timing: wakeUpIconTiming(events, index) ?? moveInflictedStatusIconTiming(events, index)
+          ?? ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 ? berryCureNextUsedPrintIconTiming(events, index) : null) ?? STATUS_ICON_TIMING,
       }));
       continue;
     }
