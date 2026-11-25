@@ -6239,3 +6239,113 @@ Base `2b4b91ea5` (t2k11 numbers reproduce: ON 3,611 / 4,350 after lnd1, OFF 467 
 - The ON +1 / -1 is pinned in Scene ON only by the T2 windows (the result-message case has labs in OFF only; no ON lab with a super effective Earthquake KO); a lab for it is the obvious next check.
 - Not landed, not re-grouped after the landing: CRUSH_CLAW / PSYBEAM +5 (s6 d15, s165 d15, ON only, clean, one seed each), the carried windows behind UPROAR -8 / ANCIENT_POWER -2, s2741 d5 -3, s97 d19 -2 and s1415 d33 -1 (upstream chain). The remaining cry@faint steps of +-1 outside Earthquake look like D4 phase (OFF has a balanced -1 / +1); nothing was landed on them.
 - `ekd1-dig-eqko-on` ON keeps 8 mass: the Dig turn's own earlier residuals (-8 print, -5 Earthquake SE), not the cry.
+
+## t2k12 — re-rank of the S11 sound-timing mass at master `f4838442c`, ranked "Next" list (measurement only; no src/ or tests/ change)
+
+Base: `f4838442c` (lnd1, fpl2 and rcl1 landed; supervisor T2 ON 3,437 / exact 4,364, OFF 419 / 934). Tools: `tools/integration/t2k12/bigwin.py` plus `tools/integration/t2k11/{detail,permove,repeats}.py` on `tools/integration/t2k10/classes.py` and `tools/integration/t2k4/`. Evidence (git-ignored): `.integration/evidence/t2k12/` (`t2/` rescore, `c/` cmdtrace, `attr-{on,off}.json`, `classes.txt`, `detail-*`, `permove-*`, `repeats-*`, `bigwin.txt`, eight ROM probes `p*/p/on/*.cmp.txt`). Rescore run split by scene, ~4 min each.
+
+### 1. T2 on this tree
+
+| Scene | mass | exact rows | missing / extra | owned windows (offset / exact-start) |
+|---|---:|---:|---:|---:|
+| ON | 3,437 | 4,364 | 0 / 0 | 546 / 516 |
+| OFF | 419 | 934 | 0 / 0 | 133 / 483 |
+
+Matches the supervisor's figures exactly. Since t2k11 (3,659 / 470): ON -222, OFF -51.
+
+### 2. Ranking by mechanism class (`classes.py`)
+
+"clean" = window starts from a zero previous offset (the class's own term); the rest is carried. "<=2" = mass in windows with |step| <= 2, the D4 / VBlank-phase size (`docs/faithful-timing.md`): **not an engine rule**.
+
+| # | class | ON mass / win (clean) | OFF mass / win (clean) | <=2 share ON / OFF |
+|---|---|---:|---:|---|
+| 1 | 07a move body first row (per-move constant) | 1,440 / 191 (1,043) | 0 | 783 (54%) / – |
+| 2 | 02 held-item / berry chain (SE 152 / 228 / 102) | 615 / 52 (260) | 0 | 385 (63%) / – |
+| 3 | 05 end-of-turn tick / status animation (gen) | 342 / 33 (166) | 0 | 108 (32%) / – |
+| 4 | 03 hit SE 12 / 13 / 14 | 317 / 118 (154) | 186 / 60 (170) | 281 (89%) / 75 (40%) |
+| 5 | 04 Focus Punch setup / lost-focus / item rows | 181 / 19 (83) | 0 | 29 (16%) / – |
+| 6 | 06 two-turn charge / second-turn body | 177 / 22 (117) | 0 | 96 (54%) / – |
+| 7 | 01b send-in / recall / party summary | 116 / 36 (85) | 100 / 28 (66) | 71 (61%) / 63 (63%) |
+| 8 | 07b status-application body (B4) | 102 / 27 (84) | 0 | 93 (91%) / – |
+| 9 | 01a faint chain (SE 16, cry@faint) | 72 / 11 (34) | 58 / 13 (22) | 12 (17%) / 22 (38%) |
+| 10 | 08 stat SE 239 / 245 | 58 / 21 (42) | 69 / 28 (64) | 40 (69%) / 29 (42%) |
+| 11 | 09 SE 90 / hp command | 15 / 14 (11) | 4 / 2 (4) | 15 / 1 |
+| 12 | 10 other bgm | 2 / 2 (2) | 2 / 2 (2) | – |
+| | **total** | **3,437 / 2,081 clean** | **419 / 328 clean** | **1,915 (56%) / 192 (46%)** |
+
+About half of what is left is D4 / VBlank phase and is not a rule. Class 03 OFF is now 186 (was 200), class 05 ON fell from 446 to 342 (lnd1 tick SE +1), class 04 from 236 to 181 (fpl2), class 10 stat from 74 to 58 (rcl1).
+
+### 3. Class 1 (07a) per move (`permove.py`; windows grouped by the move whose body starts them)
+
+ON 1,440 over 191 windows; largest per move (mass / windows, mode of the clean steps):
+
+| move | mass / win | clean-step mode | note |
+|---|---:|---|---|
+| ICE_BEAM | 108 / 6 | +2 x2 of 6 (s6079 d0 -4, 56) | t2k10 recipe 2 measured negative |
+| CONFUSION | 101 / 5 | s8108 d8 -7 (72), d44 -13 (26) | **Next 1** |
+| DOUBLE_EDGE | 88 / 14 | +1 x10 of 11 | D4 phase; s5063 alone is a segment-start loop |
+| YAWN | 68 / 8 | -1 x2 of 3 | s2230 d1 -7 (40) after a Bounce, s310 d2 -4 |
+| AGILITY | 66 / 2 | 0 clean | carried, s499 d3 (nve1's chain, see section 5) |
+| DOUBLE_TEAM | 60 / 3 | -1 x2 of 3 | s1415 d47 -3 (30), forced Focus Punch turn |
+| SURF | 56 / 7 | -2 x2 of 6 | s1914 d2 +3 (27) after a hit |
+| THUNDERBOLT | 54 / 5 | +1 x2 of 3 | s1914 d4 +7 / -4 |
+| ANCIENT_POWER | 45 / 12 | +1 x3 of 9 | s2230 d5 -6 (16) |
+| CHARM | 44 / 1 | -11 (s5569 d7) | cbf1 (in flight) |
+| BLIZZARD | 40 / 2 | +2 | s97 d10 +6 behind a Solar Beam hit |
+| FRUSTRATION | 39 / 2 | -3 x1 of 2 | s6079 d6 (27), **Next 6** |
+| STRUGGLE / SPORE / GIGA_DRAIN / BITE / FIRE_BLAST | 34 / 34 / 30 / 28 / 27 | single windows | s6 d0 Spore -2 (D4), s830 d10 Giga Drain -6, s2 d2 Bite +4 |
+
+Everything below 25 is one window each. SANDSTORM (s8108 d3 -11) and RAIN_DANCE (s8612 d1 -11) are 29 / 28 and are **Next 3**.
+
+### 4. Next (ranked; at most 6; D4-sized windows are listed as not rules, section 6)
+
+Excluded because they are in flight tonight: the "It's not very effective" print shape +3 and the Dig second-turn -2 (nve1), Charm after `SafeguardProtected` and cry@faint +1 (cbf1). Expected delta = the mass of the named windows that should go exact plus the carried tail after them; they are estimates, not measured by a scratch edit.
+
+1. **Confusion hit-secondary status animation after a short hp bar** (class 1, ON, scene-free untested for OFF; step -6 / -7 / -13).
+   - Windows: s8108 d8 (80: `body:CONFUSION` -7 / 12 rows / 72) and s8108 d44 (97: `body:CONFUSION` -13 / 2 rows / 26 plus its chain), both after `ctl-hit:13`.
+   - ROM rows (probe `p/on/8108-d8.cmp.txt`): `BattleScript_HitFromAtkAnimation+0x8` (hp 163 -> 134, 29 rows) -> `+0xa` -> `BattleScript_MoveEffectConfusion+0x0` at 262 -> `+0x7` ex2 at 263 -> `SE 176` (SE_M_DIZZY_PUNCH) at 266, 280. Engine: `status-animation` command at 257, `SE 176` at 260, 274. All six SE rows are -6 (command -5), so the offset is one constant after this hp bar, not a drift.
+   - Suspected engine site: the `SEG127_FIXED_ROWS` hit-secondary term (44) in `src/engine/seg127StatusSeGate.ts` / `sgs134RequestSeGate` (`battleResolutionPresentation.ts` ~2598). The hit-effectiveness SE 13 (73 rows) is still playing when a 29-row bar ends, and the ROM's next controller request waits for it (`SE age at E = 43 + drain`, kno2); the engine's gate is 6 rows short here. rcl1 used the same gate for AllStatsUp.
+   - Lab: none for Confusion after a bar; probe above is the ROM evidence. Expected delta: ON about -100 (72 + 26 and the tail), 0 OFF (no OFF window).
+2. **Held-item heal command start after a status-icon / hp / print predecessor** (class 2, ON; steps +19, +8, -7, -3).
+   - Windows: s1415 d1 `gen:152` +19 / 5 rows (95), s648 d6 `gen:152` +8 / 5 rows (52), s1415 d21 `gen:152` -7 (50, behind `body:CURSE`, hic1), s2230 d3 -3 (35), s1415 d47 -3 (25).
+   - ROM rows (probes `pd/p/on/1415-d1`, `pg/p/on/648-d6`): after `BattleScript_BerryCureSlpRet+0xf` (status-icon command, 12 rows, ROM 1379) the script runs `BattleScript_ItemHealHP_End2+0x0` at 1385, `_Ret+0x0` at 1386, `_Ret+0x7` ex2 at 1387 and SE 152 (SE_M_TAKE_DOWN) at **1395** = exec + 8, then 1427, 1459, SE 228 at 1491, SE 102 at 1563. Engine: `general-animation` HELD_ITEM_EFFECT (min 229) at 1391, SE 152 at **1414** = cmd + 23: +19 on every SE row of the chain. s648 d6: ROM `_Ret+0x7` at 828 -> SE 152 at 836; engine cmd 823 -> SE 846 (+10, then +8 at the later rows). The same chain in the earlier exact part of s1415 d1 (ROM 1063 = ENG 1063) has min 224 and a hp / print predecessor, so the failing windows are the ones whose predecessor is a status-icon (12 rows) or an SE 90 command: the engine adds the full 15 / 9 lead after the predecessor's last row, the ROM overlaps part of it.
+   - Suspected engine site: `HELD_ITEM_EFFECT_AFTER_STATUS_EXTRA_FRAMES` (1), `HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES` (9) / `RESTART_LEAD` (15) and the `HELD_ITEM_EFFECT_COMMAND_FRAMES` (214) start in `battleResolutionPresentation.ts` (~190-250, ~2381): the command should start at the ROM's `ItemHealHP_Ret+0x7` exec row minus the animation lead, not after the status-icon command's full min.
+   - Lab: ihl1 owns the earlier part of this chain (hp-preceded item chains landed); no lab for berry-cure -> heal after a status-icon. Expected delta: ON about -200 (95 + 52 + 50 and carried tails). The +19 / +8 / -7 will not collapse to one constant, so land per predecessor shape.
+3. **Status-move "used" print / animation 8 rows early after a print-only head** (class 1, ON; -11 on the first row, SE -11).
+   - Windows: s8108 d3 `body:SANDSTORM` -11 / 1 row (29), s8612 d1 `body:RAIN_DANCE` -11 / 2 rows (28 = 18 + chain after a `THUNDER_WAVE` / `ParalysisIcon` print). s5569 d7 Charm (-11, 44 ON + 11 OFF) is the same shape; it is cbf1's and is only listed here so it is not fixed twice.
+   - ROM rows (`pc/p/on/8108-d3`, `pe/p/on/8612-d1`): `BattleScript_MoveUsedIsConfusedNoMore+0x0` at 157 (print), `BattleScript_EffectSandstorm+0x0` at 257 -> `+0x2` at 259, `BattleScript_MoveWeatherChange+0x0` at 286, SE 219 (SE_M_SANDSTORM) at 293. Engine: message at 251, `move-animation` (bodyLead 3) at 274, SE 219 at 282 (-11). The engine begins the status move's script 6 rows early after a print-only command and the animation command's own lead (`bodyLead` 3 / 5 / 9) does not make it up.
+   - Suspected engine site: the body lead after a message-only head (`bodyLead` / `AFTER_PRINT_LEAD` 9 in the status-move body path of `battleResolutionPresentation.ts`).
+   - Lab: none (cbf1's Safeguard -> Charm lab pair would cover the shape). Expected delta: ON about -57 now, -101 / -11 OFF once Charm is folded in.
+4. **s3738 d62 Uproar faint chain** (classes 9 + 1 + 7, both scenes; steps -8, -6, -3, +9).
+   - Windows: `body:UPROAR` -3 / 4 rows (12), `cry:@faint` -8 / 2 rows (22 ON, 18 OFF) after `ctl-hit:13`, `ctl-chain:15@switch-out` -6 (17 ON) / +9 (0 OFF carried). Decision total ON 51 + OFF 19 = 70.
+   - ROM rows (`pf/p/on/3738-d62`): `BattleScript_EffectUproar+0xf` at 10 -> 35, `BattleScript_UproarHit+0x0` 37, SE 241 (SE_M_UPROAR) 56 / 74 / 92 (engine 53 / 71 / 89, -3), SE 13 at 121 (engine 118, -3), `BattleScript_MoveEffectUproar+0x0` at 193, SE 16 (SE_FAINT) at 357 (engine 346 = -11).
+   - Suspected site: the faint-chain SE 16 / cry@faint start after the hit-effectiveness SE (not confirmed: the Uproar body is -3 on all three SE 241 rows, the faint chain is -11 at SE 16, so the faint term is its own). t2k11 listed s3738 d62 -8 (22 / 18) as open and it still is.
+   - Lab: none. Expected delta: ON about -50, OFF about -19 (the -8 faint cry is scene-free).
+5. **Focus Punch lost-focus -> item / setup body** (class 4 + 2 + 1, ON; steps +3 / +4 / +5, -3).
+   - Windows: s1415 d47 (69: `DOUBLE_TEAM` -3 / 10 rows 30, `FOCUS_PUNCH` +3, `ctl-hit:13` -3, `gen:152` -3 / 5 rows 25), s310 d2 (48: `YAWN` -4, `FOCUS_PUNCH` +4, `gen:152` -3 25), s1415 d45 (42), d40 (25: `FOCUS_PUNCH` +3 / 4 rows 20), d42 (25: +5 / 4 rows 20).
+   - ROM rows: not probed in this run (see the fpr1 / fpl2 sections for the Focus Punch rows). From `bigwin.txt`: the `gen:152` window follows a `ctl-chain:90@general-animation` command, the same SE 90 predecessor shape as s648 d6 in Next 2.
+   - Suspected site: not named (unprobed); the item windows probably share Next 2's predecessor rule, the +3 / +4 / +5 setup windows are fpl2's remaining term.
+   - Lab: fpr1 / fpl2 labs exist (forced-turn Focus Punch). Expected delta: ON about -100 (the +3 / +5 setup windows and the -3 item windows; the 5-row item windows move with Next 2).
+6. **s6079 d6 Frustration -3 / `gen:189` -7 and s6079 d0 Ice Beam -4** (class 1 + 3, ON, `ctl-hit:12` / `:13` predecessor; Frustration -3 / OFF 6 is also scene-free).
+   - Windows: s6079 d6 `body:FRUSTRATION` -3 / 9 rows (27) + `gen:189` -7 / 3 rows (27) (total 70, OFF 6), s6079 d0 `body:ICE_BEAM` -4 / 14 rows (56, OFF 12 as `ctl-hit:14` -4).
+   - ROM rows: not probed (`gen:189` is an end-of-turn tick in `classes.py`'s TICK set; its SE was not identified here); the Ice Beam -4 is t2k10 recipe 2, a measured negative, so only the Frustration part is new.
+   - Lab: none. Expected delta: ON about -55 (Frustration + `gen:189`), the Ice Beam part stays open.
+
+Not ranked: s2230 d1 Yawn -7 after a Bounce (40; dgt1 mechanism 2 territory), s1914 d4 Thunderbolt +7 / -4 (30), s97 d10 Blizzard +6 (14), s830 d10 Giga Drain -6 (30), s2230 d5 Ancient Power -6 (16): one window each.
+
+### 5. Cross-notes for the in-flight lanes
+
+- **nve1** (the "+3" print shape and the Dig -2): the real mass behind the +3 is larger than its own window. s499 d3 (63 ON / 9 OFF, `AGILITY` -2 / 12 rows carried, `stat:239` -3 / -4 after `ctl-hit:12`), s310 d7 (28 / 4) and s1415 d5 (28 / 4) are all a `stat:239` -3 ON / -4 OFF window after `ctl-hit:12`: 136 mass in all (119 ON + 17 OFF). A correct NVE print shape should show them going to 0 together; if they do not, the stat SE lead after a not-very-effective message is a second term.
+- **cbf1**: Charm after `SafeguardProtected` is the -11 shape of Next 3 (Sandstorm after ConfusedNoMore, Rain Dance after a paralysis print); a fix that lands the Charm recipe should be checked on s8108 d3 / s8612 d1 for free.
+- lnd1 / fpl2 / rcl1 are not re-proposed; their windows are no longer in the top of `bigwin.txt`.
+
+### 6. Not rules and not chased
+
+- The <=2 windows (1,915 ON / 192 OFF, section 2): D4 / VBlank phase. Largest single ones: `DOUBLE_EDGE` +1 x10 (88), class 4 hit SE -1 (class 03 `ctl-hit:13@hit-animation` -1 x13 of 20, 108) and `gen:152` +1 x16 of 31 clean (the held-item first SE, 120 of the class's `constgain`).
+- One-seed loops (`repeats.py`): s5063 Double-Edge segment-start, s1415 Cross Chop x8, s3738 Metal Claw x6, s7682 hit SE x7 OFF.
+- s6568 d104 -16 OFF (harness pulse, snr1).
+
+### 7. Tools
+
+- `tools/integration/t2k12/bigwin.py`: `T2K4_DIR=DIR python3 tools/integration/t2k12/bigwin.py [MINMASS]` lists every (seed, decision) by its ON + OFF owned-window mass with the windows of |step| >= 3 spelled out (cause, step, rows, mass, previous command), so a decision whose mass is spread across several windows (s3738 d62, s1415 d47) shows up as one line.
+- Reused: `tools/integration/t2k11/{detail,permove,repeats}.py`, `tools/integration/t2k10/classes.py`, `tools/integration/t2k4/probe.sh` (one ROM capture per seed per `T2K4_DIR`; a second decision of a seed needs a second `T2K4_DIR` or `--force`, and a longer span such as `-40:1700` for late windows).
