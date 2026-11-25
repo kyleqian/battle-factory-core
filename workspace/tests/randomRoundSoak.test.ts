@@ -466,6 +466,7 @@ describe("random round soak driver (green milestone pin)", () => {
       // frames 43_698 -> 43_712, renderCalls 3_060 -> 3_058; same battle 7, turn 3, end state, outcome.
       // mhs1 (Triple Kick / Bonemerang / Spike Cannon hit 1 shape A + the DoMultiHit / DoTripleKickAttack loop boxes at the ROM's 25 / 27 rows; the strong-route policy reads presentation state): frames 43_712 -> 43_655, renderCalls 3_058 -> 3_054; same battle 7, turn 3, end state, outcome. A trajectory pin, not a ROM frame.
       // kst1 (the Knock Off print tail removed, ITEM_KNOCKOFF_PRINT_TAIL_ROWS 4 -> 0: the next mover's used print is ROM-exact, labs out2-knockoffrev-on; the strong-route policy reads presentation state): frames 43_655 -> 43_695, renderCalls 3_054 -> 3_056; same battle 7, turn 3, end state, outcome. A trajectory pin, not a ROM frame.
+      // cbf1 (the hit-all loop's KO box opens the faint cry one row earlier / later, docs/aud251-s11-scoreboard-refresh.md "cbf1"; a trajectory pin, not a ROM frame): render calls only, 3_056 -> 3_057; frames 43_695, battle 7, turn 3, end state, diagnostics unchanged.
       frames: 43_695,
       battle: 7,
       turn: 3,
@@ -478,7 +479,7 @@ describe("random round soak driver (green milestone pin)", () => {
         terminalOutcome: "roundWon",
         terminalRecordMenuInputReadyReached: true,
         terminalRecordChoice: "no",
-        renderCalls: 3_056,
+        renderCalls: 3_057,
       },
     });
     expect(second).toEqual(first);
