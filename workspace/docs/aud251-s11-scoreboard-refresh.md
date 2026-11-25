@@ -6712,3 +6712,38 @@ Scene OFF control (ROM OFF captured at base, `lab-{base,c2}-off`): the 12 `trp1-
 **Left.** (1) Bind body SE is -3 at base and after (ROM 65, engine 62; Wrap's is exact): a separate sound clock in `moveAnimSounds.ts` (not touched here), Bind `trp1` mass 6 / 3 is this. (2) Clamp 128: no live adapter (generic 32-row body), mass about 780; a Factory set does not use it, and an adapter is a body-animation job. (3) `etp1-wrap-on` / `-off` and the hpf4m-wrap labs have a damage / hand-written-stage desync (NOSEED), so they are not evidence; `trp1-wrap-*` are the clean wrap labs. (4) Bind / Wrap second and later hits are the end-turn tick (unchanged).
 
 Tools: no new tool; evidence under `.integration/evidence/wfb1/` (git-ignored).
+
+## clp1 (2026-11-25, integration lane, Scene ON + OFF): live Clamp (128) body adapter and Bind's body SE LANDED
+
+Recipe sections LANDED by clp1: the wfb1 "Left" items (1) Bind body SE -3 and (2) Clamp 128 has no live adapter.
+
+**Clamp (128).** There was no live adapter (the generic 32-row body). Built from `Move_CLAMP` (`battle_anim_scripts.s`): two `gClampJawSpriteTemplate` jaws (`AnimBite`, affine rotations of +/-64 so they close horizontally from x -/+ 32; Bite's `step = age < 10 ? age + 1 : 19 - age`, `x2 = +/-(819 * step >> 8)`, ages 0..18), the basic hitsplat at ages 12..21, `AnimTask_ShakeMon` (3, 0, 5, 1) of the target from age 12, target blend {12, 8} ages 0..24. Body = 28 live rows after 10 idle lead rows (script active 37 + 1). Pieces: `src/animation/clamp.ts` (reducer), `tools/compare/extractClampAssets.ts` -> `src/animation/assets/clamp.json` (clamp.png + sharp_teeth.png palette), `sceneOnClampView` (`sceneOnPresentation.ts`), a `CLAMP` branch in `battleScene.ts`, registration in `liveMoveAnimation.ts` (id list, both orientations, duration 28, config) and `LIVE_MOVE_IDLE_LEAD_ROWS` `[128, 10]`, `src/assets/gen/anim-asset-moves.json` byMove 128 -> clamp. The ROM measure that fixed the paint order: the jaw OAM sort is the larger OAM y first, ties to the lower slot (hitsplat slot 5, y - 16, over slot 3 over slot 4); the jaw matrices are slot 3 `{0, -256, 256, 0}`, slot 4 `{0, 256, -256, 0}`.
+
+**Dense ROM proof** (`tools/compare/poisonFangProbe.py` 128, a Shellder carrier added for move 128; `verifyLiveAdapterFramebuffer`, two fresh mGBA runs each, digests identical): both fixtures `tools/compare/fixtures/clamp-{player-shellder-opponent-onix,opponent-shellder-player-onix}.json`, window frames 222..249 = 28 rows (the whole body, name window and exact frame count), 28 / 28 exact rows, 0 residual pixels, expected duration 28. Per-row source / live hashes: `tools/integration/fixtures/clp1-live-receipt.json`.
+
+**Shape-A class.** 128 joins `WFB1_SHAPE_A_MOVE_IDS` (lead 5, window = live + idle - 1, gap 4, hit tail `6 - pre - post`) and `SHAPE_A_RULE_IDS` in `tests/helpers/iu120Rows.ts`. No `LSE4_WINDOW_SHORT_ROWS` term was needed: the Clamp labs are exact without one.
+
+**Bind body SE (-3 -> 0).** Bind (20) is in the no-pre-row mask (`LIVE_MOVE_NO_PRE_ROW_SIDES` both sides), so its sound clock lost the 3 pre rows; Wrap's identical script (`BindWrap`: `playsewithpan SE_M_BIND` after the same `createvisualtask` + `goto`) keeps them and was exact. The rsl1 fix for that shape is `LIVE_MOVE_SOUND_PRE_ROW_IDS` (the sound clock keeps the pre rows where the pixel adapter does not present them); Bind (20) joins it. `moveAnimSounds.ts` and the sound table are unchanged (the `playsewithpan` rows were right; the Move_BIND and Move_WRAP rows of `anim-sound-timing.json` are the same variant). `battleSoundTable.ts --check`: battle-sounds.json is current.
+
+| lab | before (mass / exact rows) | after |
+|---|---|---|
+| `trp1-clamp-player-on` | 776 / 0 | 0 / 15 (all) |
+| `trp1-clamp-opp-on` | 95 / 5 | 0 / 12 (all) |
+| `trp1-clamp-{player,opp}-off` | 0 | 0 |
+| `trp1-bind-player-on` | 6 | 0 |
+| `trp1-bind-opp-on` | 3 | 0 |
+| `trp1-bind-{player,opp}-off` | 0 | 0 |
+
+(`labCompare.sh --match-damage`, DAMAGE "same" in every lab; the ROM captured once, the before arm is the engine at `d1d1109d5`.) PRINTS mass 0 in all.
+
+**T2** (`RESCORE_SCENES=off|on tools/audio/rescoreAll.sh`, `soundScoreboard.py`): Scene ON mass 2,628 -> 2,596, exact 4,490 -> 4,494 (the Bind seeds), 0 missing / 0 extra; Scene OFF 354 / 950 unchanged. **Census 0..199** (`lsd194Census.sh`, `LSD194_SHARDS="0 1"`, `d1d1109d5` vs `9a1f224af`): `rst197CensusDelta.py --digest` eventsDigest + error identical 200 / 200 in both scenes, type-sequence changes 0, no changed command in either scene. No gameplay / RNG change.
+
+**Registry.** Clamp is outside the 276-move animation catalogue and not in `ANIMATION_COVERAGE.json` `additionalRequiredBodies` (that ledger is not edited here). `docs/animation-integration-live-status.json` gets a `MOVE_CLAMP` entry in `implementedAdapters` (count 238) and a new `outsideCatalogueLiveBodies` key (required false); `tests/liveStatusImplementedCount.test.ts`, `factoryAnimationInventory.test.ts`, `fp100FocusPunchTiming.test.ts`, `shp116ShadowPunchTiming.test.ts` and `remainingAdaptersCensus.mjs` read it. 128 is not added to the sprite allocator net-zero list. `tests/land97IdleLeadRows.test.ts` / `tests/helpers/land97LeadAges.ts` gain `[128, 10]`.
+
+**Pins.** `tests/animation/clamp.test.ts` (reducer), `clampAssets.test.ts` (byte-for-byte regeneration), `liveClampAdapter.test.ts` (registration, duration 28, idle lead 10, shape-A rule, both fixtures rendered row by row to the receipted hashes), `tests/clp1BindSoundClock.test.ts` (SE_M_BIND on ROM frame 65 / 61 / Wrap 65; fails 62 / 58 without the fix).
+
+**Gates** (tested commit `9a1f224af`, repo tree `987a40787152af89c92aebb500eda6b7dcc6b262`; this section is the only later change): `npm run typecheck` clean; `tests/animation/live*` 76 files / 981 tests; `tests/randomRoundSoak*` + `tests/lbrd.test.ts` 10 files / 135 tests; `tests/dl4AnimAssets.test.ts` + `tests/fam1*` 7 files / 295 tests (run before the Bind change; the Bind change moves no asset read); `npm run test:gate` 361 files / 2,851 tests; `npm run build` ok.
+
+**Left.** The Clamp body is proven on a Shellder carrier against Onix; a Factory set does not use Clamp, so no species other than Shellder / Onix was probed (a carrier whose sprite is taller than the 64 px jaws is not measured).
+
+Tools: `tools/compare/extractClampAssets.ts`, `tools/compare/poisonFangProbe.py` (move 128 carrier); evidence under `/tmp/clp1` (not kept).
