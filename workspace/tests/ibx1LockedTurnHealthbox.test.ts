@@ -35,7 +35,7 @@ interface LockedTurnFrames {
   readonly framesBySegment: number[];
   readonly missingFlag: number[];
   readonly missingPixels: number[];
-  readonly lockedMoveAnimations: number;
+  lockedMoveAnimations: number;
   readonly sourceKinds: Set<string>;
 }
 
