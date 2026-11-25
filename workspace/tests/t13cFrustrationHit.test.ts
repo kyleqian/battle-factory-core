@@ -1,3 +1,4 @@
+// (see the Return case at the end: ROM rows of aud242m-return-player-on, 216 joins 218 in the shape-A class)
 // t13c (docs/aud251-s11-scoreboard-refresh.md "t13c", T2 s6079 d6): Frustration (218) is a shape-A body: its hit-animation command starts on the ROM's animation end (A + 1), so the hit SE and the
 // hp bar start (ROM `HitFromAtkAnimation+0x8` datahpupdate, 6 rows after the old start) and the faint chain behind it sit on the ROM rows.
 // ROM rows (labCompare aud242m-frustration-player-on, Scene ON): SE 171 75, SE 194 136 / 154, SE 139 x7 191 .. 226, SE 13 296, faint SE 16 456 (the engine had SE 13 297 / SE 16 457).
@@ -34,5 +35,9 @@ describe("t13c: Frustration hit chain", () => {
   });
   it("aud242m-frustration-player-on: hit SE 13 at 296, faint SE 16 at 456", () => {
     expect(soundFrames("aud242m-frustration-player-on", "on", [13, 16])).toEqual([[296, 13], [456, 16]]);
+  }, 120000);
+  it("216 Return (weak branch) is shape A too: aud242m-return-player-on hit SE 13 at 150, Quick Attack's SE 238 / 214 / 131 / 13 at 281 / 401 / 419 / 472", () => {
+    expect(bodyHitTailRuleApplies(216)).toBe(true);
+    expect(soundFrames("aud242m-return-player-on", "on", [13, 238, 214, 131])).toEqual([[150, 13], [281, 238], [401, 214], [419, 131], [472, 13]]);
   }, 120000);
 });
