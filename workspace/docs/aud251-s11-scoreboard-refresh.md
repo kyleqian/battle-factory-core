@@ -6237,7 +6237,7 @@ Labs (new, `tools/battle-lab/`): `nve1-ap-player-nve-on`, `nve1-ap-foe-nve-on` (
 - Tests: `tests/scf117StatsChangeFinish.test.ts` AllStatsUp identity now `firstMessage = minimumFrames + nextDelta + 2 + (holdFrames - 1)` (neutral rows have hold 1; after-result rows ON +2 / OFF +1; ROM: nve1 labs, BattleScript_AllStatsUpAtk+0x1b print = SE + 76 in both scenes). `tests/randomRoundSoak.test.ts` seed 1 "full" trajectory pin 59054 / battle 3 / depth 2 / turn 19 -> 42292 / battle 2 / depth 1 / turn 23 (a trajectory pin, not a ROM frame). New pin `tests/nve1AllStatsUpAfterResult.test.ts`. Typecheck, `npm run test:gate` (360 files, 2839 tests) and `npm run build` green.
 
 ### 4. What is left
-- The super-effective result print is +2 rows late in `nve1-ap-player-super-on` (the not-very-effective prints are exact): a separate class, not measured further.
+- The super-effective result print is +2 rows late in `nve1-ap-player-super-on` (the not-very-effective prints are exact): a separate class, not measured further. **Measured by sef1 (see "sef1" at the end): a lab artifact (damage roll), not a print rule; nothing to land.**
 - A SE-print lab outside Ancient Power / Silver Wind (other `seteffectwithchance` stat moves) was not built.
 
 ### 5. Class 2: the Dig "second turn" -2 (t2k10 class 06, s8108 d6 / d11 / d14 / d19 / d22 / d25) LANDED by nve1
@@ -6423,3 +6423,24 @@ Experiments (T2 ON s1415 + s310 subset, base exact 505 / mass 768; `t2-x1..x4`):
 - Next: lab `earthquake` hit-all after-print gap (ROM 91) vs engine 88, then re-score s6079 d6 (-27 ON expected plus the carried part).
 
 **Acceptance (this step):** no landing. Not run (no engine change): labs after / census / typecheck / build; `test:gate` result is in the final report.
+
+## sef1 (2026-11-25, worker on master): "It's super effective!" print +2 (measured: damage-roll artifact, nothing to land); Scene OFF hit-SE class 03 (measured: no cross-seed rule, nothing to land)
+
+No `src/` / `tests/` change. Base master `61b7ef123` (+ later doc commits). Evidence (git-ignored): `.integration/evidence/sef1/` (`t2-base`, `a/` attribution + classes / detail / permove, `lab-base`, `lab-base3`, `lab-seed2`, `lab-fp-*`).
+
+### 1. Super-effective result print (nve1's `nve1-ap-player-super-on`: ROM first glyph 305 ON / 208 OFF, engine 307 / 210)
+- The +2 is not the print. In the lab the engine's hit does 68 HP of damage and the ROM's 66 (hp command payload 115 -> 47 against the ROM HP trace 115 -> 49): the HP bar of a >= 48 max HP mon moves 1 HP per row, so the engine's `hp` command is 2 rows longer, and the print after it lands 2 rows later (`battleHealthBarAnimationFrames`, `hpMessageLeadRows`; no SE wait between the bar and the print: IsBattleSEPlaying is polled only by the MoveAnimation / StatusIcon / StatusAnimation / BattleAnimation controller handlers, so SE 14's length (`SEG127_EFFECTIVENESS_SE_ROWS`) does not reach the print).
+- Check: `ENGINE_RNG_SEED=2 tools/integration/labCompare.sh --scene both nve1-ap-player-super-on` gives the same damage (66) and the print is **exact in both scenes (ROM 305 ON / 208 OFF = engine 305 / 208)**, SE 14 at 197 / 100 exact. With `ENGINE_RNG_SEED=3` (nve1's) it is the +2 again (ON SUMMARY mass 2 / PRINTS 10, OFF 2 / 12; before == after, no source change). No seed in 0..160 gives damage 66 together with the stat-effect roll the lab needs (the ROM lab keeps its own seed), so the lab cannot be exact on counts and damage at once in the engine.
+- General check: in the T2 (fresh base rescore) the rows after a SE 14 hit are exact at the next row in 46 / 60 ON and 39 / 40 OFF windows (step 0). Not-very-effective (SE 12) prints are exact as nve1 found. No super-effective-specific rule exists; the lab's +2 is an engine / ROM damage-roll difference of one lab seed.
+
+### 2. Scene OFF hit SE class (t2k12 class 03: 60 windows, mass 186 on the fresh base)
+- Grouped by preceding command (t2k11 detail / permove on the fresh attribution): the clean windows are scattered D4-sized steps (-1 / -2, the VBlank-phase jitter, `docs/faithful-timing.md`) plus single big windows, each a driver / pre-pass phase or one seed: s7682 d107 -13 (the switch-in cry / Struggle chain A-press phase, harness), s7682 d28 -12 (hit SE 12 after Mirror Coat), s7682 d103 -7 (Struggle), s6079 d0 -4 (segment 0 start).
+- The only cluster is nine -3 `hit-animation` segment-start windows on Focus Punch strike / forced turns (s1415 d38 / 39 / 43 / 50 / 52 and d49, s310 d2 / d3, s2230 d20); s1415 supplies 6 of the 9, and its siblings d40 / d42 / d45 are +1 / +2 and s830 d10 is +3 (opposite sign), so it is not a constant.
+- Labs `mechanic-focus-punch-damaged-off` / `mechanic-focus-punch-undamaged-off` (OFF) show the same hit SE -3 (SE 13 273 / 276, SE 12 452 / 455) but the whole turn is -4 from the focus print (ENG 105 / ROM 109, plus an engine message at 68 the lab start has), the pre-pass print edge the fpp150 / fpi1 sections already pin to the ROM-receipt 108 / 109 (7 pins, "Why it is not landed"). The -3 SE is that carry, not a hit-SE term; a hit-SE term would be the fpi1 "Next (a)" sound-only shift, which is separately blocked on the rcp143 print edge.
+- Verdict: D4 plus one-seed / harness phases; **nothing landed**.
+
+### Acceptance
+Labs before -> after: unchanged (no engine change). T2 unchanged: ON exact 4,432 / mass 3,097, OFF exact 949 / mass 377, 0 missing / 0 extra both. Census / tests / build not re-run (no source change); `test:gate` result in the final report.
+
+### What is left
+Only the Focus Punch OFF pre-pass edge (fpi1 Next (a) / (b)): the print edge versus the labs' 4 rows; everything else in class 03 is D4 or single-seed.
