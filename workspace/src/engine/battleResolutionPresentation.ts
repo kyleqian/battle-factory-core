@@ -414,6 +414,32 @@ function focusPunchPrePassMessageTiming(
 }
 
 /**
+ * cbf1 (t2k11 recipe B): `BattleScript_SafeguardProtected` (`pause; printstring; waitmessage B_WAIT_TIME_LONG; end2`) has the Focus Punch
+ * print's shape: `end2` returns to RunTurnActionsFunctions instead of `BattleScript_MoveEnd`, so the next action's first glyph is
+ * 5 + u rows after the waitmessage (u = that action's USEDMOVE print's instructionExecution, fpc180). Labs cbf1-sg-{on,off}: the
+ * next action's used print was 11 rows early for Charm / Growl (u 6), 9 for Tackle (u 4). Only when the next print is the
+ * next action's USEDMOVE; a Safeguard print that ends the turn's actions is not measured.
+ */
+function safeguardProtectedMessageTiming(
+  events: readonly BattleKernelSemanticEvent[],
+  index: number,
+  base: BattleMessageTiming,
+): BattleMessageTiming | null {
+  const event = events[index]!;
+  if (event.payload.kind !== "message" || event.payload.messageId !== "STRINGID_PKMNUSEDSAFEGUARD"
+    || event.provenance?.sourceLabel !== "BattleScript_SafeguardProtected") return null;
+  let next: BattleKernelSemanticEvent | undefined;
+  for (let following = index + 1; following < events.length; following += 1) {
+    if (events[following]!.payload.kind === "message") { next = events[following]!; break; }
+  }
+  const used = next?.payload.kind === "message" && next.payload.messageId === "STRINGID_USEDMOVE"
+    ? next.provenance?.instructionExecution
+    : undefined;
+  if (used === undefined) return null;
+  return Object.freeze({ minimumFrames: base.minimumFrames, holdFrames: base.holdFrames + FOCUS_PUNCH_PRE_PASS_ACTION_LEAD_BASE_FRAMES + used });
+}
+
+/**
  * chg161 (ISSUES #167 (d), docs/chg161-charge-turn-print.md): a two-turn move's charge-turn empty box (BattleScriptFirstChargingTurn:
  * printstring STRINGID_EMPTYSTRING3, ppreduce, attackanimation, waitanimation, ... printfromtable). The ROM clears the box on one row
  * (rel 0) and the script reaches attackanimation on the next (rel 1 = off108's G + 2; gAnimScriptActive rises at rel 4), 6 / 6 dense
@@ -6834,7 +6860,7 @@ export function projectBattleResolutionCommands(
                   ? WAITMESSAGE_LONG_TIMING
                   : MESSAGE_TIMING);
                 const critHandoff = critMessageBeforeResultMessage(events, index) ? CRIT_TO_RESULT_MESSAGE_HANDOFF_ROWS : 0;
-                const timing = focusPunchPrePassMessageTiming(events, index, base) ?? chargeTurnEmptyBoxTiming(events, index) ?? hitAllLoopEmptyBoxTiming(events, index)
+                const timing = focusPunchPrePassMessageTiming(events, index, base) ?? safeguardProtectedMessageTiming(events, index, base) ?? chargeTurnEmptyBoxTiming(events, index) ?? hitAllLoopEmptyBoxTiming(events, index)
                   ?? (critHandoff > 0 ? Object.freeze({ minimumFrames: base.minimumFrames, holdFrames: base.holdFrames + critHandoff }) : base);
                 const confuseTail = confuseResultMessageTailRows(events, index);
                 if (confuseTail > 0) return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + confuseTail });
