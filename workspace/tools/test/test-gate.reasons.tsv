@@ -305,6 +305,7 @@ tests/gbaPpu.test.ts	breadth fill	37
 tests/generatedResolutionHeldItemName.test.ts	area: large src/engine/battleEndTurnOrchestration.ts	69
 tests/interactiveRouting.test.ts	breadth fill	168
 tests/issue56ParticleStall.test.ts	breadth fill	2
+tests/iu120RowsMirror.test.ts	iu120 helper mirror (cln18)	0
 tests/kabutoSendOut.test.ts	breadth fill	13
 tests/keyRepeat.test.ts	breadth fill	2
 tests/land82DollCells.test.ts	named: live animation adapters	5
@@ -334,7 +335,7 @@ tests/stagePlayerHitChainStatStages.test.ts	breadth fill	65
 tests/statsChangeReducer.test.ts	breadth fill	257
 tests/stq132StatusConditionReducer.test.ts	breadth fill	70
 tests/sum241PartyActionWindow.test.ts	breadth fill	444
-tests/summaryFrontAnimation.test.ts	breadth fill	186
+tests/summaryFrontAnimation.test.ts	area: large src/engine/summaryFrontAnimation.ts	186
 tests/summaryScreen.test.ts	breadth fill	17
 tests/summaryWindowTransfer.test.ts	breadth fill	3
 tests/testGateSelection.test.ts	gate self-check	0

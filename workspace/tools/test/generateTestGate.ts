@@ -108,6 +108,8 @@ const cheapestFirst = (a: (typeof candidates)[number], b: (typeof candidates)[nu
 
 for (const file of smoke) add(file, "test:smoke");
 add("tests/testGateSelection.test.ts", "gate self-check");
+// cln18: the fast mirror of tests/helpers/iu120Rows.ts against production (absent from the durations file by design: it must catch a stale helper copy in every worker's gate).
+add("tests/iu120RowsMirror.test.ts", "iu120 helper mirror (cln18)");
 
 const uncovered: string[] = [];
 for (const named of NAMED) {
