@@ -414,6 +414,29 @@ function focusPunchPrePassMessageTiming(
 }
 
 /**
+ * t13a (t2k13 Next 1; ROM labs mhs1-triplekick-pfirst-{on,off}, T2 ON s8108 d44): `BattleScript_TripleKickEnd` (`seteffectwithchance; tryfaintmon; moveendfrom
+ * MOVEEND_UPDATE_LAST_MOVES; end`) skips the MoveEnd sprite-visibility receipts, so the action-transition pause (actionTransitionPauseFrames) never sees this
+ * action's tail and the next action's USEDMOVE print opened right after the "Hit N time(s)!" print's wait. ROM: waitmessage end -> TripleKickEnd+0x0 on its
+ * first row, the end chain runs 8 rows (the `end` row is 4), then the next script's row 1 and its attackstring on row u: first glyph 9 + u rows after the wait
+ * (lab 414 -> 505 = 14 + 64 + 13 for u = 4; the multi-hit tail `BattleScript_MultiHitEnd` has its receipts and is already exact, ROM 95 / ENG 95).
+ */
+const TRIPLE_KICK_END_TO_NEXT_USED_ROWS = 9;
+function tripleKickEndMessageTiming(
+  events: readonly BattleKernelSemanticEvent[],
+  index: number,
+  base: BattleMessageTiming,
+): BattleMessageTiming | null {
+  const event = events[index]!;
+  if (event.payload.kind !== "message" || event.payload.messageId !== "STRINGID_HITXTIMES"
+    || event.provenance?.sourceLabel !== "BattleScript_TripleKickPrintStrings") return null;
+  const next = events[index + 1];
+  const used = next?.payload.kind === "message" && next.payload.messageId === "STRINGID_USEDMOVE"
+    ? next.provenance?.instructionExecution
+    : undefined;
+  if (used === undefined) return null;
+  return Object.freeze({ minimumFrames: base.minimumFrames, holdFrames: base.holdFrames + TRIPLE_KICK_END_TO_NEXT_USED_ROWS + used });
+}
+/**
  * cbf1 (t2k11 recipe B): `BattleScript_SafeguardProtected` (`pause; printstring; waitmessage B_WAIT_TIME_LONG; end2`) has the Focus Punch
  * print's shape: `end2` returns to RunTurnActionsFunctions instead of `BattleScript_MoveEnd`, so the next action's first glyph is
  * 5 + u rows after the waitmessage (u = that action's USEDMOVE print's instructionExecution, fpc180). Labs cbf1-sg-{on,off}: the
@@ -7004,7 +7027,7 @@ export function projectBattleResolutionCommands(
                   ? WAITMESSAGE_LONG_TIMING
                   : MESSAGE_TIMING);
                 const critHandoff = critMessageBeforeResultMessage(events, index) ? CRIT_TO_RESULT_MESSAGE_HANDOFF_ROWS : hitAllResultMessageBeforeBox(events, index) ? HIT_ALL_RESULT_TO_BOX_HANDOFF_ROWS : 0;
-                const timing = focusPunchPrePassMessageTiming(events, index, base) ?? safeguardProtectedMessageTiming(events, index, base) ?? chargeTurnEmptyBoxTiming(events, index) ?? hitAllLoopEmptyBoxTiming(events, index)
+                const timing = focusPunchPrePassMessageTiming(events, index, base) ?? safeguardProtectedMessageTiming(events, index, base) ?? tripleKickEndMessageTiming(events, index, base) ?? chargeTurnEmptyBoxTiming(events, index) ?? hitAllLoopEmptyBoxTiming(events, index)
                   ?? (critHandoff > 0 ? Object.freeze({ minimumFrames: base.minimumFrames, holdFrames: base.holdFrames + critHandoff }) : base);
                 const confuseTail = confuseResultMessageTailRows(events, index);
                 if (confuseTail > 0) return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + confuseTail });
