@@ -3936,6 +3936,13 @@ export const SWITCH_IN_WAITSTATE_HOLD_FRAMES = 11;
 export const OPPONENT_FAINT_REPLACEMENT_TURN_END_FRAMES = 11;
 export const OPPONENT_SEND_IN_NEXT_PRINT_FRAMES = 9;
 /**
+ * sdt1 (ROM labs sdt1-{hailko,sandko}-on, T2 s2741 d9): after the foe's faint replacement the damaging-weather line (BattleScript_DamagingWeatherContinues+0x5) is
+ * the swt1 chain's T+13 (Scene OFF) / T+14 (Scene ON) where the plain end-turn prints (poison / burn / rain) sit at T+12: the lab's whole weather tail (print, the 10 hail SEs / sandstorm SE,
+ * both damage prints and their hit SEs) was 1 (OFF) / 2 (ON) rows early after the 9-frame next-print hold.
+ */
+export const OPPONENT_SEND_IN_WEATHER_PRINT_EXTRA_ROWS_OFF = 1;
+export const OPPONENT_SEND_IN_WEATHER_PRINT_EXTRA_ROWS_ON = 2;
+/**
  * snd145 (ISSUES #146 remainder): in Scene ON the opponent's send-in tail is species-keyed (the healthbox slide waits for the front
  * animation, the next printstring for the controller end; src/engine/switchInTail.ts), so its controller span is the species' whole
  * duration minus the shared waitstate hold. The player side keeps the calibrated 91-frame span (its message is cry-bound, not
@@ -7880,7 +7887,12 @@ export function projectBattleResolutionCommands(
   commands.forEach((command, index) => {
     if (command.type === "switch-in" && command.battler === 1 && command.aiSwitch === true && command.entryScriptHoldFrames === undefined
       && index + 1 < commands.length && commands[index + 1]!.type !== "turn-end") {
-      commands[index] = Object.freeze({ ...command, settleHoldFrames: (command.settleHoldFrames ?? 0) + OPPONENT_SEND_IN_NEXT_PRINT_FRAMES });
+      const next = commands[index + 1]!;
+      const weatherPrint = next.type === "message"
+        && events.some((event) => event.sequence === next.eventSequence && event.provenance?.sourceLabel === "BattleScript_DamagingWeatherContinues");
+      const weatherExtra = !weatherPrint ? 0
+        : (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 ? OPPONENT_SEND_IN_WEATHER_PRINT_EXTRA_ROWS_OFF : OPPONENT_SEND_IN_WEATHER_PRINT_EXTRA_ROWS_ON;
+      commands[index] = Object.freeze({ ...command, settleHoldFrames: (command.settleHoldFrames ?? 0) + OPPONENT_SEND_IN_NEXT_PRINT_FRAMES + weatherExtra });
     }
   });
   if (!commands.some(

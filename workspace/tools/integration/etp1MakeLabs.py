@@ -107,8 +107,12 @@ S = {
     # sdt1 (the T2 s8108 shape): the Sandshrew (immune) player casts Sandstorm, then Light Screen; the foe, slower, has four Dig slots (charge, strike, charge, strike), so no AI choice is needed
     "foedig": (27, 50, [201, 113], 0, 19, 12, [91], 0, [0, 1, 1, 1]),
     "foeplain": (27, 50, [201, 113], 0, 19, 12, [69], 0, [0, 1, 1, 1]),
+    # sdt1 (T2 s2741 d9): the foe is KOed on turn 2 and replaced, then the weather ticks (hail 10-SE animation / sandstorm)
+    "hailko": (19, 50, [258, 69], 0, 19, 12, [69], 0, [0, 1]),
+    "sandko": (19, 50, [201, 69], 0, 19, 12, [69], 0, [0, 1]),
 }
-SDT1 = {"digsand", "plainsand", "digsandimm", "plainsandimm", "foedig", "foeplain"}
+SDT1 = {"digsand", "plainsand", "digsandimm", "plainsandimm", "foedig", "foeplain", "hailko", "sandko"}
+KOTURN = {"foesendls2", "hailko", "sandko"}
 ETP3 = {"reflectsun5", "reflectsunls5", "reflectrain5", "reflectsand5", "reflectsandls5", "reflecttox5", "reflectwisp5", "safeguardtox5", "safeguardwisp5", "sandstormu3", "lightscreen6", "reflect6", "lightscreenls6", "reflectls6", "recoverls4", "sunls3", "haills3", "sandls3", "foesendls2", "sandls3p", "sandls3f", "sandls3b", "sandls3fc", "haills3p", "haills3f", "haills3b", "slackoffls2", "morningsunls2", "synthesisls2", "moonlightls2", "softboiledls2", "milkdrinkls2"}
 FKT1 = {"kols", "kotoxic", "kosand", "kosandfirst"}
 want = sys.argv[1:] or list(S)
@@ -129,12 +133,12 @@ for name in want:
                 seg += [{"frames": 2, "buttons": ["A"]}, {"frames": 700, "buttons": []}, {"frames": 2, "buttons": ["A"]}, {"frames": 1100, "buttons": []}]
             else:
                 seg += [{"frames": 2, "buttons": ["A"]}, {"frames": 1100, "buttons": []}]
-        if name == "foesendls2" or name in FKT1:  # the KO turn: the faint box waits for A presses (swt1-foe-faint-poison's tail)
+        if name in KOTURN or name in FKT1:  # the KO turn: the faint box waits for A presses (swt1-foe-faint-poison's tail)
             seg[-1]["frames"] = (650 if scene == "on" else 900) if name in ("kosand", "kosandfirst") else 400
             for _ in range(6):
                 seg += [{"frames": 2, "buttons": ["A"]}, {"frames": 120, "buttons": []}]
             seg += [{"frames": 1200, "buttons": []}]
-        if name in SDT1:
+        if name in SDT1 and name not in KOTURN:
             seg[-1]["frames"] = 2400
         lab["trace"]["segments"] = seg
         json.dump(lab, open(LAB / f"{'sdt1' if name in SDT1 else 'fkt1' if name in FKT1 else 'etp3' if name in ETP3 else 'etp1'}-{name}-{scene}.json", "w"))
