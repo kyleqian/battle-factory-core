@@ -461,6 +461,8 @@ function midBattleSwitchInPalette(
 export const MID_BATTLE_SWITCH_BALL_MON_Y = 93;
 /** The MAGBY-calibrated forced-select ball clock's spawn (`switchInTail.ts` ballShift = B - 96): path-A elapsed 0 = release clock 96. */
 const FORCED_SEND_IN_PATH_A_BALL_SPAWN = 96;
+/** sba1: GetBattlerSpriteFinal_Y(.., TRUE) clamps the player's Y_PIC_OFFSET to DISPLAY_HEIGHT - MON_PIC_HEIGHT + 8 = 104 before the + 24: sprite y 96. */
+const PLAYER_MON_Y_CLAMP = 96;
 const BALL_ARC_BASE_X = 24;
 const BALL_ARC_BASE_Y = 68;
 const BALL_ARC_TARGET_X = 72;
@@ -468,6 +470,7 @@ const BALL_ARC_TICKS = 25;
 const BALL_ARC_AMPLITUDE = -30;
 
 export function playerSendOutBallArc(monY: number): readonly Readonly<{ x2: number; y2: number }>[] {
+  monY = Math.min(monY, PLAYER_MON_Y_CLAMP);
   const sin = (index: number, amplitude: number): number => (GBA_SINE_TABLE_256[index & 0xff]! * amplitude) >> 8;
   const dx = BALL_ARC_TARGET_X - BALL_ARC_BASE_X;
   const dy = monY + 32 - BALL_ARC_BASE_Y;
@@ -3046,10 +3049,8 @@ export function createBattleResolutionPresentationRenderView(
       // offs152: a Scene OFF long-nickname send-in repeats the slide's first frame (lag frame): later visuals run one frame late.
       const lagged = command.sendInLagElapsed !== undefined && state.lifecycle.phaseElapsed >= command.sendInLagElapsed ? 1 : 0;
       const sendInElapsed = state.lifecycle.phaseElapsed - visualDelay - lagged;
-      // pfb229: Scene ON keys the player ball arc and burst origin on the incoming mon's sprite y (Scene OFF keeps the fitted 93).
-      const sceneOn = segment.beforeRules !== null && segment.beforeRules !== undefined
-        && (segment.beforeRules.rulesContext.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0;
-      const playerMonY = command.battler === 0 && sceneOn ? createBattleCommandFieldArtView(field).player.origin.y + 32 : undefined;
+      // pfb229 / sba1: both scenes key the player ball arc and burst origin on the incoming mon's sprite y (pokeball.c's Y_PIC_OFFSET + 24).
+      const playerMonY = command.battler === 0 ? createBattleCommandFieldArtView(field).player.origin.y + 32 : undefined;
       midBattleSwitchIn = midBattleSwitchInAt(
         sendInElapsed,
         command.battler,
