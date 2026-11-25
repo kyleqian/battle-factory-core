@@ -6628,4 +6628,4 @@ Everything else in the 140 (all `aud*`, most `bht1-*`, `cbf1-*` bar two, `chg1-*
 
 - `tools/integration/t2k13/labpass.sh OUTDIR [N]`: the lab pass above (engine only, ROM captures reused).
 - Reused as in t2k12 (`bigwin.py` run from `tools/integration/t2k12/`, `T2K4_DIR=.integration/evidence/t2k13`).
-- Scratch edits: none. `git diff e3063e499 -- src tests` is empty apart from spd3's own `tests/spd2RentalSwapSpindaSpots.test.ts` change (base HEAD `1725de377`, not mine).
+- Scratch edits: none. `git diff e3063e499 -- src tests` is empty apart from spd3's own `tests/spd2RentalSwapSpindaSpots.test.ts` and `tests/fixtures/spd2-spinda-traces.json` change (base HEAD `1725de377`, not mine).
