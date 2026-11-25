@@ -3259,6 +3259,25 @@ const HP_STATS_CHANGE_TAIL_FRAMES_OFF = 9;
 const HP_STATS_CHANGE_EXEC_TAIL_FRAMES = 9;
 /** exec -> the first stat print's glyph (rows) minus what the command (start + 76 + the generic hold) and the `stat` command's 2 rows present when it starts on the exec row (T2 s7295 d0: 80 vs 79). */
 const ALL_STATS_UP_PRINT_EXTRA_HOLD_ROWS = 1;
+/**
+ * nve1 (docs/aud251-s11-scoreboard-refresh.md "nve1"): the same `playstatchangeanimation` after the hit's `resultmessage` print ("It's not very effective..." / "It's super effective!";
+ * `BattleScript_HitFromAtkAnimation` `resultmessage; waitmessage LONG`, then `seteffectwithchance`). ROM labs nve1-ap-{player,foe}-nve-on and T2 s310 d7 / s1415 d5 / s499 res3: the print's first glyph
+ * G -> the exec row is G + 92 in both scenes, the engine's message -> stats-change command gap lands the exec 4 rows early on the OFF convention (command start = exec) and 3 on the ON one
+ * (start = exec - 1), so the command starts (4 - exec lead) rows later; the first stat print keeps rcl1's hold (1 + the same exec lead).
+ */
+const ALL_STATS_UP_AFTER_RESULT_MESSAGE_EXEC_ROWS = 4;
+function allStatsUpAfterResultMessage(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  if (events[index]!.provenance?.programCounter !== ALL_STATS_UP_ANIMATION_PC) return false;
+  for (let back = index - 1; back >= 0; back -= 1) {
+    const payload = events[back]!.payload;
+    if (payload.kind === "message") {
+      return events[back]!.provenance?.sourceLabel === "BattleScript_HitFromAtkAnimation"
+        && (payload.messageId === "STRINGID_SUPEREFFECTIVE" || payload.messageId === "STRINGID_NOTVERYEFFECTIVE");
+    }
+    if (payload.kind === "hp-change" || payload.kind === "animation" || payload.kind === "status-animation") return false;
+  }
+  return false;
+}
 /** The rows between this `datahpupdate` and the next event when that is a MoveEnd receipt (d), or null. */
 function hpMoveEndLeadRows(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
   const event = events[index]!;
@@ -6704,7 +6723,7 @@ export function projectBattleResolutionCommands(
   // pic9: each battler's HP as the kernel's hp-change events stand (the switch-in line's hpthresholds reads the foe's).
   const liveHp: [number, number] = [field.player.hp, field.opponent.hp];
   const substituteFades: { at: number; battler: 0 | 1; sequence: number }[] = [];
-  const statsChanges: { at: number; battler: 0 | 1; sequence: number; argument: number; frames: number; seGate: number }[] = [];
+  const statsChanges: { at: number; battler: 0 | 1; sequence: number; argument: number; frames: number; seGate: number; extraHold: number }[] = [];
   let playerSendInEnd = -1;
   const heldItemEffects: { at: number; battler: 0 | 1; sequence: number; frames: number; afterStatus: boolean; berryCureSlp?: boolean; seGate?: number; trapMove?: number; animation: "HELD_ITEM_EFFECT" | "WISH_HEAL" | "FUTURE_SIGHT_HIT" | "FOCUS_BAND" | "ITEM_KNOCKOFF" | "INGRAIN_HEAL" | "TURN_TRAP" }[] = [];
 
@@ -6981,10 +7000,14 @@ export function projectBattleResolutionCommands(
     if (payload.kind === "animation" && payload.animationId === "STATS_CHANGE") {
       const params = statsChangeParams(Number(payload.arguments[0]));
       if (params !== null) {
-        const seGate = sgs134RequestSeGate(events, index);
+        const afterResult = allStatsUpAfterResultMessage(events, index);
+        const execLead = (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 ? HP_STATS_CHANGE_EXEC_TAIL_FRAMES - HP_STATS_CHANGE_TAIL_FRAMES : 0;
+        const resultLead = afterResult ? ALL_STATS_UP_AFTER_RESULT_MESSAGE_EXEC_ROWS - execLead : 0;
+        const seGate = sgs134RequestSeGate(events, index) + resultLead;
         statsChanges.push({
           at: commands.length, battler: singlesBattler(payload.battler ?? -1, "stats change"), sequence: event.sequence,
           argument: params.animArg, frames: seGate + statsChangeSpan(params).addedRows, seGate,
+          extraHold: afterResult ? ALL_STATS_UP_PRINT_EXTRA_HOLD_ROWS + execLead : 0,
         });
       }
       continue;
@@ -7616,6 +7639,7 @@ export function projectBattleResolutionCommands(
             type: "stats-change" as const, eventSequence: statsChange.sequence, battler: statsChange.battler,
             argument: statsChange.argument, timing: Object.freeze({
               minimumFrames: statsChange.frames, ...(statsChange.seGate > 0 ? { seGateFrames: statsChange.seGate } : {}),
+              ...(statsChange.extraHold > 0 ? { holdFrames: statsChange.extraHold } : {}),
             }),
           }));
         }
@@ -7628,7 +7652,7 @@ export function projectBattleResolutionCommands(
       const holdFrames = statsChangeNextReceiptHoldFrames(events, command.eventSequence, ordered.slice(index + 1));
       if (holdFrames > 0) {
         ordered[index] = Object.freeze({
-          ...command, timing: Object.freeze({ ...command.timing, holdFrames }),
+          ...command, timing: Object.freeze({ ...command.timing, holdFrames: holdFrames + (command.timing.holdFrames ?? 0) }),
         });
       }
     }

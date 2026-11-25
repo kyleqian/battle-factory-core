@@ -6216,4 +6216,27 @@ Presentation/sound timing only: census 0..199 both scenes eventsDigest + error i
 ### 4. What is left
 - The engine's lab damage differs by 1 from the ROM (RNG seed override), so the engine gate is 3 vs the ROM's 4; the SE is still exact because the gated SE time is bar-independent. The gate slope was validated on two labs only (bar 24 rows), not a third short-bar lab.
 - Superpower / Overheat / Draco Meteor-style self-drops share no measured row and stay on the legacy path.
-- The "not very effective" print shape (+3 SE age after the message; s310 d7, s1415 d5, s499 res3) and the unrelated D4-sized windows in s7295 are separate and not touched.
+- LANDED by nve1 (below): the "not very effective" print shape (+3 SE age after the message; s310 d7, s1415 d5, s499 res3). The unrelated D4-sized windows in s7295 are separate and not touched.
+
+## nve1 (2026-11-25, worker on master): AllStatsUp after a not-very-effective / super-effective result print LANDED (class 1); Dig second-turn -2 (class 2) see below
+
+Commits: item 1 (src `battleResolutionPresentation.ts`, the three labs, pins).
+
+### 1. What the "not very effective" windows are (ROM rows)
+The +3 rows (s310 d7, s1415 d5, s499 res3; ON -119 mass, OFF -17 mass in the T2) are Ancient Power / Silver Wind (`BattleScript_AllStatsUpAtk`) hits whose result message is STRINGID_NOTVERYEFFECTIVE (or SUPEREFFECTIVE) from `BattleScript_HitFromAtkAnimation`. The ROM executes the `playstatchangeanimation` at first glyph + 92 in both scenes (stat SE 239 at exec + 4; first stat print = SE + 76). The engine's message -> stats-change command gap put the exec 4 rows early on the OFF convention and 3 on the ON convention. The rcl1 neutral-hit rule (hp tail + gate 46 + bar + print hold) does not run there (no hp -> command gap of that shape after a result print).
+Labs (new, `tools/battle-lab/`): `nve1-ap-player-nve-on`, `nve1-ap-foe-nve-on` (Ancient Power into a resisting target, player / foe attacker, same attacker as the neutral rca1 labs), `nve1-ap-player-super-on` (Slugma target). ROM seed 1 fires the 10% effect in both; engine `ENGINE_RNG_SEED` 3 (player nve, super) / 12 (foe nve).
+
+### 2. What landed
+- `allStatsUpAfterResultMessage` (keyed on the AllStatsUp `playstatchangeanimation` program counter whose nearest preceding message is `BattleScript_HitFromAtkAnimation` STRINGID_NOTVERYEFFECTIVE / SUPEREFFECTIVE): the stats-change request's seGate gains `ALL_STATS_UP_AFTER_RESULT_MESSAGE_EXEC_ROWS` (4) - the scene's exec lead (OFF 4 / ON 3), and the command's `holdFrames` gains the rcl1 extra hold (+ the exec lead), so the stat SE and the first stat print follow the ROM rows. `statsChangeNextReceiptHoldFrames` keeps the command's own hold.
+- Neutral hits, Superpower / Overheat-class self-drops: unchanged (62 existing AP / Silver Wind labs bit-identical).
+
+### 3. Acceptance
+- Labs (labCompare.sh, both scenes): nve1-ap-player-nve-on ON SUMMARY mass 3 / PRINTS 25 -> 0 / 0, OFF 4 / 30 -> 0 / 0; nve1-ap-foe-nve-on ON 3 / 25 -> 0 / 0, OFF 0 / 0 after (before not recorded); nve1-ap-player-super-on ON SUMMARY 1 / PRINTS 14 -> 2 / 10, OFF 2 / 17 -> 2 / 12 (every row after the result print is now one constant +2: the super-effective result print itself lands 2 rows late, ROM 305 / 208 vs ENG 307 / 210 in both before and after; the stat SE -1 / -2 and stat prints -3 are gone).
+- T2 (rescoreAll.sh, 0 missing / 0 extra both scenes): ON mass 3,437 -> 3,318 (exact 4,364 -> 4,389); OFF mass 419 -> 402 (exact 934 -> 938). Only s310 / s499 / s1415 move.
+- Census 0..199 both scenes: eventsDigest + error identical 200/200 (4 battles change commands each scene), trees deleted.
+- Tests: `tests/scf117StatsChangeFinish.test.ts` AllStatsUp identity now `firstMessage = minimumFrames + nextDelta + 2 + (holdFrames - 1)` (neutral rows have hold 1; after-result rows ON +2 / OFF +1; ROM: nve1 labs, BattleScript_AllStatsUpAtk+0x1b print = SE + 76 in both scenes). `tests/randomRoundSoak.test.ts` seed 1 "full" trajectory pin 59054 / battle 3 / depth 2 / turn 19 -> 42292 / battle 2 / depth 1 / turn 23 (a trajectory pin, not a ROM frame). New pin `tests/nve1AllStatsUpAfterResult.test.ts`. Typecheck, `npm run test:gate` (360 files, 2839 tests) and `npm run build` green.
+
+### 4. What is left
+- The super-effective result print is +2 rows late in `nve1-ap-player-super-on` (the not-very-effective prints are exact): a separate class, not measured further.
+- A SE-print lab outside Ancient Power / Silver Wind (other `seteffectwithchance` stat moves) was not built.
+

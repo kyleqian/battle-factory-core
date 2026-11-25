@@ -1199,12 +1199,15 @@ describe("Milestone M-B step 2: effectiveness-aware winning policy", () => {
       // swi1 swap popup (see seed 0), measured on the trial merge: 57634 -> 57776; same battle 3 / depth 2 / turn 15 / roundLost.
       // srt1 (see seed 0; its first summary closes with A at 20047, the next press, LEFT, lands at 20106 instead of 20109), measured on the
       // trial merge: 57776 -> 57761; same battle 3 / depth 2 / turn 15 / roundLost.
-      frames: 59054, // Mac merge 2026-11-25 of the box's 11-23/24 runs (58901) with swi1 + srt1, measured on the merged tree; same battle 3 / depth 2 / turn 19 / roundLost
+      // nve1 (AllStatsUp after a not-very-effective / super-effective result print: ROM exec = first glyph + 92 in both scenes, labs nve1-ap-player-nve-on /
+      // nve1-ap-foe-nve-on / nve1-ap-player-super-on; the exploring presses land on new phases): 59054 / battle 3 / depth 2 / turn 19 -> 42292 / battle 2 / depth 1 / turn 23; still roundLost.
+      // A trajectory pin, not a ROM frame.
+      frames: 42292,
       outcome: "OK",
       endState: "roundLost",
-      maxBattleDepth: 2,
-      battle: 3,
-      turn: 19,
+      maxBattleDepth: 1,
+      battle: 2,
+      turn: 23,
     });
   });
 

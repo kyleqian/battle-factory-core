@@ -70,13 +70,18 @@ describe("scf117 rung 1: the print after a stats-change command shows its first 
       const allStatsUp = rows.filter((r) => label(r) === "BattleScript_AllStatsUpAtk" && r.nextType === "stat");
       expect(allStatsUp.length).toBeGreaterThan(0);
       for (const r of allStatsUp) {
-        expect(r.firstMessage).toBe(r.minimumFrames + r.nextDelta! + 2);
-        expect(r.nextStart).toBe(r.minimumFrames + r.nextDelta!);
+        // nve1: after an effectiveness result print (BattleScript_HitFromAtkAnimation NVE / SE -> AllStatsUp) the command carries
+        // holdFrames - 1 extra rows (ON 2 / OFF 1: ROM exec = first glyph + 92 in both scenes, nve1 labs ap-player-nve-on /
+        // ap-foe-nve-on / ap-player-super-on); the neutral-hit rows keep the plain write + 2 identity (holdFrames 1).
+        const extra = r.holdFrames - 1;
+        expect(r.firstMessage).toBe(r.minimumFrames + r.nextDelta! + 2 + extra);
+        expect(r.nextStart).toBe(r.minimumFrames + r.nextDelta! + extra);
       }
       // every presented command: the first print's glyph rel == A + nextInstruction + (delta(print) - delta(STATS_CHANGE) - 1) + 1
       for (const r of rows) {
         if (r.firstMessage === null || r.firstMessageDelta === null) continue;
-        expect(r.firstMessage).toBe(r.minimumFrames + 1 + r.firstMessageDelta);
+        const extra = label(r) === "BattleScript_AllStatsUpAtk" ? r.holdFrames - 1 : 0;
+        expect(r.firstMessage).toBe(r.minimumFrames + 1 + r.firstMessageDelta + extra);
       }
     }, 120000);
   }
