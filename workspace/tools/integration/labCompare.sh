@@ -3,7 +3,7 @@
 # For each battle lab: ROM probe (hcr3mProbe.py per-frame script rows / exec flags / gAnimScriptActive + soundEventProbe.py lab SEs) and engine (b4mEngine.ts presentation commands with timing + sounds),
 # written into a fresh per-run dir, then one table per lab (labCompare.py: sounds aligned as an ordered (kind, id) list, ENG - ROM per row, the ROM script label and the engine command around each row)
 # and one SUMMARY line per lab (exact / offset / missing / extra, mass).
-# Usage: tools/integration/labCompare.sh [--scene auto|on|off|both] [--out DIR] [--span A:B] [--kinds se,cry] [--ignore-ids 5] [--frames N] [--rows] [--no-prints] [--reuse-rom] [--rom-from DIR]... [--match-damage [--max-seed M]] LAB.json...
+# Usage: tools/integration/labCompare.sh [--scene auto|on|off|both] [--out DIR] [--span A:B] [--kinds se,cry] [--ignore-ids 5] [--frames N] [--rows] [--no-prints] [--reuse-rom] [--rom-from DIR]... [--match-damage [--max-seed M]] [--resume DIR] LAB.json...
 #   LAB: a path or a bare lab name in tools/battle-lab/ (the engine stage reads the lab from tools/battle-lab/<name>.json). --scene auto (default) = the lab's own profile; on / off / both run the lab file in that scene.
 #   --ignore-ids 5 (default) drops the menu select SE from both sides, as soundScoreboard.py; --ignore-ids '' keeps it.
 #   --out DIR: default .integration/evidence/labcmp/<timestamp>/; files are DIR/<lab>.<scene>.{rom,se,eng}.json (+ .table.txt, summary.txt). An existing file is replaced, never refused (run-mgba-probe.py refuses stale outputs).
@@ -13,6 +13,9 @@
 #   DAMAGE line (pcf1; per lab, after PRINTS, in DIR/damage.txt and the closing "-- damage" block, not in summary.txt): the ROM's per-hit hp deltas vs the engine's. "DAMAGE ... DIFFERS hit K" means the engine rolled different damage, so every later print / SE row is
 #     shifted by the hp bar length difference (not timing evidence). --match-damage: for such a lab, search ENGINE_RNG_SEED 0..M (--max-seed M, default 63; engine-only, early-exit per seed) for the first seed whose hp changes equal the ROM's,
 #     re-run the engine with it and print the table for it (hand-written APP_STAGES labs ignore the seed: reported as NOSEED). An ENGINE_RNG_SEED already in the environment is used as the starting engine run.
+#   summary.txt / damage.txt are appended lab by lab as each lab finishes (and each lab prints one "labCompare: K done: SUMMARY ..." line), so a caller's timeout that kills the run still leaves every finished lab's lines in DIR.
+#   --resume DIR: continue an interrupted pass in DIR (implies --out DIR, which must exist; summary.txt / damage.txt are kept, not truncated): a lab whose DIR/<lab>.<scene>.table.txt already has its SUMMARY line is skipped, so a long pass
+#     splits over several calls (same command + --resume DIR; the closing "-- summary" block then lists every lab done so far). A table without a SUMMARY line (killed mid-lab) is redone; add --reuse-rom to reuse its ROM capture.
 #   --no-prints: hide the print first-glyph rows and the PRINTS line (default: shown; ROM sTextPrinters[0] vs the engine's message commands).
 if [ -z "${BASH_VERSION:-}" ]; then  # `sh labCompare.sh` (dash): pipefail / arrays / ${BASH_SOURCE} need bash
   command -v bash >/dev/null 2>&1 && exec bash "$0" "$@"
@@ -20,11 +23,12 @@ if [ -z "${BASH_VERSION:-}" ]; then  # `sh labCompare.sh` (dash): pipefail / arr
 fi
 set -uo pipefail
 cd "$(dirname "$0")/../.."
-SCENE=auto OUT="" SPAN="" KINDS=se IGNORE=5 FRAMES="" ROWS="" REUSE="" NOPRINTS="" MATCHDMG="" MAXSEED=63 ROMFROM=() LABS=()
+SCENE=auto OUT="" RESUME="" SPAN="" KINDS=se IGNORE=5 FRAMES="" ROWS="" REUSE="" NOPRINTS="" MATCHDMG="" MAXSEED=63 ROMFROM=() LABS=()
 while [ $# -gt 0 ]; do
   case "$1" in
     --scene) SCENE=$2; shift 2 ;;
     --out) OUT=$2; shift 2 ;;
+    --resume) RESUME=$2; shift 2 ;;
     --span) SPAN=$2; shift 2 ;;
     --kinds) KINDS=$2; shift 2 ;;
     --ignore-ids) IGNORE=$2; shift 2 ;;
@@ -42,13 +46,22 @@ while [ $# -gt 0 ]; do
 done
 [ ${#LABS[@]} -gt 0 ] || { echo "labCompare: no lab given (see --help)" >&2; exit 2; }
 case "$SCENE" in auto|on|off|both) ;; *) echo "labCompare: --scene must be auto|on|off|both" >&2; exit 2 ;; esac
+if [ -n "$RESUME" ]; then
+  [ -z "$OUT" ] || [ "$OUT" = "$RESUME" ] || { echo "labCompare: --resume DIR and --out DIR2 disagree" >&2; exit 2; }
+  [ -d "$RESUME" ] || { echo "labCompare: --resume $RESUME: no such run dir" >&2; exit 2; }
+  OUT=${RESUME%/}
+fi
 [ -n "$OUT" ] || OUT=".integration/evidence/labcmp/$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$OUT" || exit 2
 MAIN_LABCMP=""
 COMMON=$(git rev-parse --git-common-dir 2>/dev/null) && [ -d "$COMMON/../workspace/.integration/evidence/labcmp" ] && MAIN_LABCMP="$(cd "$COMMON/.." && pwd)/workspace/.integration/evidence/labcmp"
-echo "labCompare: run dir $OUT"
-: > "$OUT/summary.txt"; : > "$OUT/damage.txt"
+echo "labCompare: run dir $OUT${RESUME:+ (resuming)}"
+if [ -z "$RESUME" ]; then : > "$OUT/summary.txt"; : > "$OUT/damage.txt"; else touch "$OUT/summary.txt" "$OUT/damage.txt"; fi
 FAIL=0
+sync_lines() {  # $1 table, $2 grep pattern, $3 file: append the table's matching lines the file lacks (a run killed between the table write and the appends)
+  local line
+  grep "$2" "$1" | while IFS= read -r line; do grep -qxF -- "$line" "$3" || printf '%s\n' "$line" >> "$3"; done
+}
 for L in "${LABS[@]}"; do
   [ -f "$L" ] || L="tools/battle-lab/${L%.json}.json"
   [ -f "$L" ] || { echo "labCompare: no such lab: $L" >&2; FAIL=1; continue; }
@@ -58,11 +71,19 @@ for L in "${LABS[@]}"; do
   elif [ "$SCENE" = both ]; then SCENES="on off"; else SCENES=$SCENE; fi
   for S in $SCENES; do
     K="$N.$S"; F="$OUT/$K"
+    if [ -n "$RESUME" ] && grep -q '^SUMMARY' "$F.table.txt" 2>/dev/null; then
+      sync_lines "$F.table.txt" '^\(PRINTS\|SUMMARY\)' "$OUT/summary.txt"; sync_lines "$F.table.txt" '^DAMAGE' "$OUT/damage.txt"
+      echo "labCompare: $K: skipped (--resume: $F.table.txt exists)"; continue
+    fi
     FP="$(python3 tools/integration/labCompare.py fingerprint "$L"):f$FRAMES"
     SRC=""
     if [ -n "$REUSE" ]; then
       if [ -s "$F.rom.json" ] && [ -s "$F.se.json" ] && [ "$(cat "$F.fp" 2>/dev/null)" = "$FP" ]; then SRC="$OUT"
       else SRC=$(python3 tools/integration/labCompare.py find-rom "$K" "$FP" ${ROMFROM[@]+"${ROMFROM[@]}"} "$(dirname "$OUT")" .integration/evidence/labcmp $MAIN_LABCMP); fi
+    fi
+    if [ -n "$REUSE" ] && [ -z "$SRC" ]; then
+      LOOKED="$OUT"; for R in ${ROMFROM[@]+"${ROMFROM[@]}"} "$(dirname "$OUT")" .integration/evidence/labcmp $MAIN_LABCMP; do LOOKED="$LOOKED, $R$([ -d "$R" ] || echo ' (not a dir)')"; done
+      echo "labCompare: $K: --reuse-rom found no ROM capture with this lab file / ROM build / probe scripts / --frames; looked in: $LOOKED${MAIN_LABCMP:-, (the main checkout has no labcmp dir)}; probing the ROM instead. Fix: --rom-from DIR, DIR = a run dir or a dir of run dirs holding $K.{rom,se,fp} (e.g. another checkout's .integration/evidence/labcmp)" >&2
     fi
     if [ -n "$SRC" ]; then
       if [ "$SRC" != "$OUT" ]; then cp "$SRC/$K.rom.json" "$SRC/$K.se.json" "$SRC/$K.fp" "$OUT/" || { echo "labCompare: cannot copy ROM files from $SRC" >&2; FAIL=1; continue; }; fi
@@ -98,6 +119,7 @@ for L in "${LABS[@]}"; do
     grep -v '^\(PRINTS\|SUMMARY\|DAMAGE\)' "$F.table.txt" | cut -c1-300
     grep '^\(PRINTS\|SUMMARY\)' "$F.table.txt" >> "$OUT/summary.txt"
     grep '^DAMAGE' "$F.table.txt" >> "$OUT/damage.txt"
+    echo "labCompare: $K done: $(grep -m1 '^SUMMARY' "$F.table.txt" | cut -c1-200)"
   done
 done
 echo "-- summary ($OUT/summary.txt)"

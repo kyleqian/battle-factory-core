@@ -2876,6 +2876,8 @@ const HIT1_SHAPE_A_MOVE_IDS: ReadonlySet<number> = new Set([9, 264]);
 const HSW1_SHAPE_A_MOVE_IDS: ReadonlySet<number> = new Set([2, 5, 11, 16, 88, 265, 302, 341, 342, 343, 101, 276, 295, 296, 318, 324, 209, 225, 218, 216, 340]);
 // mhs1: Triple Kick (167), Bonemerang (155), Spike Cannon (131): hit 1 of the DoMultiHit / DoTripleKickAttack loops is shape A (labs mhs1-*-pfirst-on, aud242r spikecannon-player ROM trace). mhl1 (mhm1): Twineedle (41), Pin Missile (42), Rock Blast (350) joined (labs mhm1-*-pfirst-on, trim 7). Fury Attack, Bullet Seed, Icicle Spear stay out.
 const MHS1_SHAPE_A_MOVE_IDS: ReadonlySet<number> = new Set([167, 155, 131, 42, 350, 41]);
+// wfb1: the trapping moves' first hit (Bind 20, Wrap 35, Fire Spin 83, Whirlpool 250, Sand Tomb 328; Clamp 128 has no live adapter and stays leadless).
+const WFB1_SHAPE_A_MOVE_IDS: ReadonlySet<number> = new Set([20, 35, 83, 250, 328]);
 /**
  * msc1: the shape-A multi-hit bodies (every hit) move their audible SEs with the presented lead: the table clock (calibrated on a 7-row lead) is shifted by `lead - 6`, so the SE is
  * emitted 1 tick after its stamped ROM row, as the hit / effectiveness SE is (`MHS1_BODY_SOUND_TICK_LEAD`, `USED_MOVE_SOUND_LEAD`). Before, the stamp alone carried the `lead - 7` and play heard
@@ -2891,7 +2893,7 @@ const LSE4_GAP_PRINT_MOVE_IDS: ReadonlySet<number> = new Set([278, 13]);
 /** lse4 "lead-only": a body with no visible print after it (the ROM's gap is the generic action transition, played by `actionTransitionPauseFrames`): Wish 273. */
 const LSE4_LEAD_ONLY_MOVE_IDS: ReadonlySet<number> = new Set([273]);
 /** lse4: rows the accepted adapter window is short of the ROM's `len + 1` (`s`): Absorb (script runs 2 rows past the window), Razor Wind (len = live, both turns), Luster Purge 295 and Signal Beam 324 (lpm1: one row short of A + 1). Added to the rows after the body. */
-export const LSE4_WINDOW_SHORT_ROWS: ReadonlyMap<number, number> = new Map([[71, 2], [13, 1], [295, 1], [324, 1]]);
+export const LSE4_WINDOW_SHORT_ROWS: ReadonlyMap<number, number> = new Map([[71, 2], [13, 1], [295, 1], [324, 1], [20, -3], [328, 1]]);
 /**
  * b4l "c-lead" (docs/aud251-s11-scoreboard-refresh.md b4m / b4l): the B4 status / hit bodies whose kernel lead (the instruction rows from the used print's release to `attackanimation`,
  * ROM L = A0 - R - 3: 9 / 9 / 7 / 7 / 7 / 7 / 4 / 6 / 8 / 9 / 7) is presented in front of the body, with the lead-only class's tail plus a per-id window adjust: the rows after the body the
@@ -2924,7 +2926,7 @@ export function lse2BodySoundAgeShift(moveId: number, bodyLeadFrames: number | u
 export type BodyLeadRule = "lead-table" | "shape-a" | "status-tail" | "lse2" | "s-lead" | "gap-print" | "lead-only" | "c-lead";
 const BODY_LEAD_RULE: ReadonlyMap<number, BodyLeadRule> = new Map<number, BodyLeadRule>([
   ...HPD4_BODY_LEAD_MOVE_IDS.map((id): [number, BodyLeadRule] => [id, "lead-table"]),
-  ...[...HPD8_SHAPE_A_MOVE_IDS, ...LEAD2_SHAPE_A_MOVE_IDS, ...LEAD3_SHAPE_A_MOVE_IDS, ...LSE4_SHAPE_A_MOVE_IDS, ...HIT1_SHAPE_A_MOVE_IDS, ...HSW1_SHAPE_A_MOVE_IDS, ...MHS1_SHAPE_A_MOVE_IDS].map((id): [number, BodyLeadRule] => [id, "shape-a"]),
+  ...[...HPD8_SHAPE_A_MOVE_IDS, ...LEAD2_SHAPE_A_MOVE_IDS, ...LEAD3_SHAPE_A_MOVE_IDS, ...LSE4_SHAPE_A_MOVE_IDS, ...HIT1_SHAPE_A_MOVE_IDS, ...HSW1_SHAPE_A_MOVE_IDS, ...MHS1_SHAPE_A_MOVE_IDS, ...WFB1_SHAPE_A_MOVE_IDS].map((id): [number, BodyLeadRule] => [id, "shape-a"]),
   ...[...STA5_STATUS_BODY_TAIL_ROWS.keys()].map((id): [number, BodyLeadRule] => [id, "status-tail"]),
   ...[...LSE2_BODY_LEAD_MOVE_IDS].map((id): [number, BodyLeadRule] => [id, "lse2"]),
   ...[...LEAD4_S_LEAD_MOVE_IDS].map((id): [number, BodyLeadRule] => [id, "s-lead"]),
@@ -3626,10 +3628,10 @@ const WEATHER_HIT_SE_AFTER_COMMAND_ROWS = 2;
 const WEATHER_LOOP_UNDAMAGED_ITERATION_ROWS = 6;
 /** ldw2: after the last iteration `Increment` -> `ContinuesEnd` 3, -> LeechSeedTurnDrain+0x0 4, -> +0x7 1 (ROM etp3-haills3b-on 881 -> 884 -> 888 -> 889). */
 const WEATHER_LOOP_END_TO_DRAIN_EXEC_ROWS = 8;
-const WRAP_SECONDARY_TAIL_FRAMES = 7;
+const WRAP_SECONDARY_TAIL_FRAMES = 8;
 const TURN_DAMAGE_PC = datahpupdatePcAfter("BattleScript_DoTurnDmg");
 const WEATHER_DAMAGE_PC = datahpupdatePcAfter("BattleScript_DamagingWeatherLoop");
-/** hpf5 T2: `BattleScript_MoveEffectWrap`'s `printfromtable` is the wrap hit's secondary message (E + 7 after the hit's bar, E 7..16 by move). */
+/** hpf5 T2: `BattleScript_MoveEffectWrap`'s `printfromtable` is the wrap hit's secondary message (E + 8 after the hit's bar once the hit command starts on the ROM row (wfb1: the trp1 / etp1 labs), E 8..17 by move). */
 /**
  * hcr3: `BattleScript_DoRecoil` after the hit's effectiveness / crit print (aud252 seed 2230, Double-Edge, ROM): the print's `waitmessage` ends 7 script rows before the recoil bar
  * (`MoveEffectRecoil`, `DoRecoil`'s `orword`; the print's box stays up), and the bar's `healthbarupdate` -> the recoil print is E + 1 rows (E = bar + 1; messageRows - 1), with no 28-row floor.
@@ -3937,6 +3939,13 @@ export const SWITCH_IN_WAITSTATE_HOLD_FRAMES = 11;
  */
 export const OPPONENT_FAINT_REPLACEMENT_TURN_END_FRAMES = 11;
 export const OPPONENT_SEND_IN_NEXT_PRINT_FRAMES = 9;
+/**
+ * sdt1 (ROM labs sdt1-{hailko,sandko}-on, T2 s2741 d9): after the foe's faint replacement the damaging-weather line (BattleScript_DamagingWeatherContinues+0x5) is
+ * the swt1 chain's T+13 (Scene OFF) / T+14 (Scene ON) where the plain end-turn prints (poison / burn / rain) sit at T+12: the lab's whole weather tail (print, the 10 hail SEs / sandstorm SE,
+ * both damage prints and their hit SEs) was 1 (OFF) / 2 (ON) rows early after the 9-frame next-print hold.
+ */
+export const OPPONENT_SEND_IN_WEATHER_PRINT_EXTRA_ROWS_OFF = 1;
+export const OPPONENT_SEND_IN_WEATHER_PRINT_EXTRA_ROWS_ON = 2;
 /**
  * snd145 (ISSUES #146 remainder): in Scene ON the opponent's send-in tail is species-keyed (the healthbox slide waits for the front
  * animation, the next printstring for the controller end; src/engine/switchInTail.ts), so its controller span is the species' whole
@@ -7086,7 +7095,7 @@ export function projectBattleResolutionCommands(
                   && (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0) {
                   return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + REST_HEAL_PRINT_TAIL_ROWS });
                 }
-                if (playerChargePrintAfterModelledAction(events, index, beforeRules, actionSnapshot)) {
+                if (actionSnapshot?.attacker === 0 && playerChargePrintAfterModelledAction(events, index, beforeRules, actionSnapshot)) {
                   return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + CHARGE_TURN_PLAYER_AFTER_ACTION_HOLD_ROWS });
                 }
                 if ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0) {
@@ -7882,7 +7891,12 @@ export function projectBattleResolutionCommands(
   commands.forEach((command, index) => {
     if (command.type === "switch-in" && command.battler === 1 && command.aiSwitch === true && command.entryScriptHoldFrames === undefined
       && index + 1 < commands.length && commands[index + 1]!.type !== "turn-end") {
-      commands[index] = Object.freeze({ ...command, settleHoldFrames: (command.settleHoldFrames ?? 0) + OPPONENT_SEND_IN_NEXT_PRINT_FRAMES });
+      const next = commands[index + 1]!;
+      const weatherPrint = next.type === "message"
+        && events.some((event) => event.sequence === next.eventSequence && event.provenance?.sourceLabel === "BattleScript_DamagingWeatherContinues");
+      const weatherExtra = !weatherPrint ? 0
+        : (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 ? OPPONENT_SEND_IN_WEATHER_PRINT_EXTRA_ROWS_OFF : OPPONENT_SEND_IN_WEATHER_PRINT_EXTRA_ROWS_ON;
+      commands[index] = Object.freeze({ ...command, settleHoldFrames: (command.settleHoldFrames ?? 0) + OPPONENT_SEND_IN_NEXT_PRINT_FRAMES + weatherExtra });
     }
   });
   if (!commands.some(

@@ -15,6 +15,15 @@ ROOT=$1; shift
 # LSD194_SHARD_SEEDS=2 (default 100, must be divisible by LSD194_SPLIT) shrinks a shard for smoke runs: LSD194_SHARDS=0 LSD194_SHARD_SEEDS=2 covers seeds 0..1.
 # LSD194_SHARDS="0 1 2" runs only those 100-seed shards (default all ten); re-invoke with the same root to resume (LSD194_FINAL=1 on the last call removes the trees).
 SHARDS=${LSD194_SHARDS:-0 1 2 3 4 5 6 7 8 9}
+# The default (no LSD194_SHARDS) is ALL ten shards = seeds 0..999 (~10+ min per arm); the briefs want seeds 0..199, i.e. LSD194_SHARDS="0 1" (shard i = seeds i*100..i*100+99). The call prints one stderr line at start with the seed range and shard count.
+#   LSD194_SHARDS="0 1" sh tools/integration/lsd194Census.sh /tmp/cen HEAD:off     # seeds 0..199
+RANGE=""; NSH=0; LO=""; HI=""; W=${LSD194_SHARD_SEEDS:-100}
+for i in $SHARDS; do
+  NSH=$((NSH + 1))
+  if [ -n "$HI" ] && [ $((i * W)) = $((HI + 1)) ]; then HI=$(((i + 1) * W - 1)); else [ -z "$HI" ] || RANGE="$RANGE $LO..$HI"; LO=$((i * W)); HI=$(((i + 1) * W - 1)); fi
+done
+[ -z "$HI" ] || RANGE="$RANGE $LO..$HI"
+echo "lsd194Census: $NSH shard(s) of $W seeds, seeds$RANGE per arm$([ -n "${LSD194_SHARDS:-}" ] || echo " (the default: all ten shards; to restrict, set LSD194_SHARDS, e.g. LSD194_SHARDS=\"0 1\" for seeds 0..199)")" >&2
 mkdir -p "$ROOT"; ROOT=$(cd "$ROOT" && pwd); WS=$PWD
 # resolve <tree-ish>: WORKTREE becomes a tree object of the working tree (cached in $ROOT/worktree.tree); anything else is returned unchanged.
 resolve() {

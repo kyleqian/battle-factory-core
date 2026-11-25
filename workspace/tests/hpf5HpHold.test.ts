@@ -41,8 +41,8 @@ describe("hpf5 hp lengths", () => {
       const t = hpTimings("sandstorm", scene);
       expect(has(t, { minimumFrames: 0, tailFrames: 10 }) || has(t, { minimumFrames: 0, tailFrames: 4 })).toBe(true);
     });
-    it(`${scene}: the wrap-family hit holds 7 frames before its secondary message (T2)`, () => {
-      for (const name of ["wrap", "bind", "firespin"]) expect(has(hpTimings(name, scene), { minimumFrames: 0, tailFrames: 7 }), name).toBe(true);
+    it(`${scene}: the wrap-family hit holds 8 frames before its secondary message (T2; wfb1: ROM E + 8 once the hit starts on its row: trp1 / etp1 labs, ON and OFF mass 0)`, () => {
+      for (const name of ["wrap", "bind", "firespin"]) expect(has(hpTimings(name, scene), { minimumFrames: 0, tailFrames: 8 }), name).toBe(true);
     });
     it(`${scene}: the Substitute cost keeps tail 3 and drops the 28 floor (S1)`, () => {
       expect(has(hpTimings("substitute", scene), { minimumFrames: 0, tailFrames: 3 })).toBe(true);

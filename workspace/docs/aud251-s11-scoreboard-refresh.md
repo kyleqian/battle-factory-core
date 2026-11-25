@@ -6661,7 +6661,7 @@ Recipe sections LANDED by hpf3: none of the t2k10 / t2k11 / t2k12 recipes; the h
 - **Labs before -> after** (`labCompare.sh --match-damage`, ROM captures reused): `etp1-curse-on` mass 30 -> 18 (unmatched seed 193 -> 18), extra SE 1 -> 0; the other 31 lab lines (etp1 toxic / willowisp / hail / sandstorm / leechseed / ingrain / perish / wrap / firespin / whirlpool, etp3, gsp3, fkt1, and the Scene OFF curse / wrap / firespin / whirlpool / perish) are unchanged.
 - **T2** (`rescoreAll.sh` + `soundScoreboard.py`): ON 2,787 / 4,478 and OFF 354 / 950, 0 missing / 0 extra, identical before and after (the seeds hold no Curse / Nightmare tick).
 - **Census 0..199** (both scenes, `e008d3f4f` vs `134eab537`): eventsDigest identical 200 / 200; Scene ON sound rows change in 5 battles, Scene OFF none.
-- **Left** (class 05, ON 312 mass / 33 windows): sandstorm after Dig (s8108, 4 x -8), hail s2741, Sleep s1415, SE 140 s3738, the Curse tick print hold (about 2 rows; a lead entry made the lab worse, reverted), Fire Spin / Wrap / Whirlpool hit SE -> bar gap (animation lane). Details: `docs/hpd1-hp-hold.md` "hpf3-ticks".
+- **Left** (class 05, ON 312 mass / 33 windows): sandstorm after Dig (s8108, 4 x -8), hail s2741, Sleep s1415, SE 140 s3738, the Curse tick print hold (about 2 rows; a lead entry made the lab worse, reverted), Fire Spin / Wrap / Whirlpool hit SE -> bar gap (animation lane; **LANDED by wfb1**, below). Details: `docs/hpd1-hp-hold.md` "hpf3-ticks".
 
 ## t13b (2026-11-25, ts lane, Scene ON; ROM labs in both scenes): t2k13 Next 4 (the s8108 weather SE 219 -8 x4) LANDED; Next 5 / 6 / 7 measured, not landed
 
@@ -6706,3 +6706,52 @@ The strike has the shape-A signature too. T2 ON 2,570 -> 2,522 (s2230 315 -> 267
 - Bounce labs `wcl1-bounce-player-on` / `fpl2-focuspunch-forced-on` +1 each.
 
 Evidence under `.integration/evidence/t13c/` (git-ignored).
+
+## wfb1 (2026-11-25, integration lane, Scene ON + OFF): the trapping moves' first hit (hit SE -> bar -7 / -8) LANDED
+
+Recipe sections LANDED by wfb1: hpf3 "Left" item (the Fire Spin / Wrap / Whirlpool hit SE -> bar gap) here and in `docs/hpd1-hp-hold.md` hpf3-ticks "Left" (4).
+
+**Cause.** The hp bar was exact; the move body was the short term. The trapping moves (Bind 20, Wrap 35, Fire Spin 83, Whirlpool 250, Sand Tomb 328) had a live adapter but were leadless bodies, so the hit command started about 6 rows before the ROM's `BattleScript_HitFromAtkAnimation` exec (ROM Fire Spin: A 65..168, SE 13 at 171, hitanimation exec 172, bar at 207), and the hit SE and every later row were early by the same rows. They have the shape-A body (lead 5 in front, window = live + idle - 1, gap 4, hit tail `6 - pre - post`) like Wrap's sibling bodies.
+
+**Landed (presentation / sound timing only; no rule / damage / RNG / event-order change).**
+1. `de97fc449` `WFB1_SHAPE_A_MOVE_IDS` = {20, 35, 83, 250, 328} join `BODY_LEAD_RULE` "shape-a" (`battleResolutionPresentation.ts`). Two named window terms in `LSE4_WINDOW_SHORT_ROWS`: Sand Tomb 328 +1 (adapter window 123, ROM row one later), Bind 20 -3 (adapter window 45 vs the ROM's A 41; Wrap 38 vs 37 and Fire Spin / Whirlpool are exact without a term). `tests/helpers/iu120Rows.ts` mirrors both (`SHAPE_A_RULE_IDS`, `SHAPE_A_WINDOW_SHORT_ROWS`).
+2. `6d67fe1ed` `WRAP_SECONDARY_TAIL_FRAMES` 7 -> 8: once the hit starts on its ROM row, `BattleScript_MoveEffectWrap`'s print is E + 8 after the bar (every row after the hit was -1: ON mass 5..8 per trp1 lab, OFF mass 1). Pin `tests/hpf5HpHold.test.ts` T2 now `tailFrames: 8` (wrap / bind / firespin, both scenes). The end-of-turn trap tick (`BattleScript_WrapTurnDmg` + B_ANIM_TURN_TRAP, hpf5 T1) is unchanged; its labs were not worse.
+
+**Labs before -> after** (`labCompare.sh --match-damage`, ROM captures reused; mass, player / opp where the lab has both):
+
+| lab (Scene ON) | before | after |
+|---|---|---|
+| `etp1-firespin-on` | 80 | 0 |
+| `etp1-whirlpool-on` | 80 | 0 |
+| `trp1-firespin` | 67 / 36 | 0 / 0 |
+| `trp1-whirlpool` | 67 / 36 | 0 / 0 |
+| `trp1-sandtomb` | 99 / 52 | 0 / 0 |
+| `trp1-wrap` | 94 / 50 | 1 / 0 |
+| `trp1-bind` | 128 / 67 | 6 / 3 |
+| `trp1-clamp` (Clamp 128 has no live adapter, left leadless) | 781 / 100 | 776 / 95 |
+| `etp1-wrap-on` (damage -31 vs -30, NOSEED, miss-turn desync: not timing evidence) | 153 | 29 |
+
+Scene OFF control (ROM OFF captured at base, `lab-{base,c2}-off`): the 12 `trp1-*-off` / `etp1-{firespin,whirlpool}-off` labs mass 1 -> 0 (all rows exact; only the secondary tail applies in OFF, commit 2), `etp1-wrap-off` 1140 -> 1141 (the same NOSEED desync). Dense compare (`labCompare.py table --span 160:225 --rows`, `trp1-firespin-player-on`): hit command 176 = ROM `HitFromAtkAnimation+0x5` exec 176, hp command 211 = ROM 211, hit SE 175 / 175.
+
+**T2** (`rescoreAll.sh` ON + OFF, `soundScoreboard.py`): ON 2,628 mass / 4,490 exact, OFF 354 / 950, 0 missing / 0 extra, identical before and after (the engine replays are byte-identical: no T2 seed has a trapping first hit). **Census 0..199** (`f9a11082b` vs `6d67fe1ed`): eventsDigest + errors identical 200 / 200 in both scenes; commands changed in 20 (ON) / 13 (OFF) battles (the timing rules), type sequence 0 changes.
+
+**Left.** (1) Bind body SE is -3 at base and after (ROM 65, engine 62; Wrap's is exact): a separate sound clock in `moveAnimSounds.ts` (not touched here), Bind `trp1` mass 6 / 3 is this. (2) Clamp 128: no live adapter (generic 32-row body), mass about 780; a Factory set does not use it, and an adapter is a body-animation job. (3) `etp1-wrap-on` / `-off` and the hpf4m-wrap labs have a damage / hand-written-stage desync (NOSEED), so they are not evidence; `trp1-wrap-*` are the clean wrap labs. (4) Bind / Wrap second and later hits are the end-turn tick (unchanged).
+
+Tools: no new tool; evidence under `.integration/evidence/wfb1/` (git-ignored).
+
+
+## sdt1 (2026-11-25, side lane, Scene ON + OFF): the sandstorm tick after a foe Dig turn and the weather line after a foe faint replacement LANDED
+
+Recipe sections LANDED by sdt1: t2k13 "Next" (sandstorm tick after a Dig, s8108 d6 / d14 / d19 / d22) and hpf3 "Left" (class 05, sandstorm after Dig, 4 x -8) in `docs/hpd1-hp-hold.md`; the s2741 hail d9 window (hail after a foe KO + send-in) is also landed. Overlaps the t13b charge-turn item (4): the same foe-charge print rule.
+
+**Labs (new, `etp1MakeLabs.py`, no AI choice: `mechanicLab` `overrides.parties`, the opponent's four slots one harmless move).** `sdt1-{digsand,plainsand,digsandimm,plainsandimm,foedig,foeplain,hailko,sandko}-{on,off}`: the player Sandstorm turn 1 then Dig / a plain move (`digsand` / `plainsand`, the immune-foe pair `*imm`); the mirrored foe-Dig labs (`foedig` / `foeplain`: the player Sandstorms, the foe digs on turns 2-3); `hailko` / `sandko` (Seismic Toss KOs the foe on turn 2, the replacement is sent in, the weather ticks). Damage-dependent labs read with `--match-damage` (DAMAGE line `same` on every row).
+
+**Cause 1 (Dig, source).** The four T2 windows are the FOE digging second in the turn. The ROM's `BattleScriptFirstChargingTurn` runs `orword`, `seteffectprimary`, `copyarray` rows between the Dig animation's end and the `printfromtable` glyph ("dug a hole!"): the charge print sits 8 rows after the engine's. That lead existed only for the player's charge print after a modelled action (`CHARGE_TURN_PLAYER_AFTER_ACTION_LEAD_ROWS`); the foe's print had none, and the sandstorm tick SE inherits it (the `DamagingWeatherContinues` +0x12 SE, -8). The player-Dig labs (`digsand`, `plainsand`) were already exact: the player's Dig is the first mover there. Rule (`battleResolutionPresentation.ts`, `playerChargePrintAfterModelledAction`): the 8-row lead applies to either battler's charge print after a modelled action; the player-only +3 hold stays player-only (applying it to the foe made the tick +3).
+
+**Cause 2 (faint replacement, source).** `FaintedMonSendOutNew+0x10` -> `FaintedMonEnd` -> `BattleScript_DamagingWeatherContinues+0x5`: the damaging-weather line is T+13 (Scene OFF) / T+14 (Scene ON) after the `waitstate` release, where swt1's 9-frame next-print hold is calibrated to T+12 (poison / burn / rain; swt1 noted the +13 / +14 variants). Labs `sdt1-{hailko,sandko}-on`: the whole tail (weather print, the ten hail SE 242 or the sandstorm SE 219, both damage prints and hit SE 13) was -2 ON / -1 OFF, matching T2 s2741 d9 (ten SE 242 and ctl:13, all -2). Rule: `OPPONENT_SEND_IN_WEATHER_PRINT_EXTRA_ROWS_{OFF,ON}` (1 / 2) added to the `aiSwitch` send-in's next-print `settleHoldFrames` when the next command's message is `BattleScript_DamagingWeatherContinues`.
+
+- **Labs before -> after** (49 lines run before and after the Dig change; `labCompare.sh --match-damage`): `sdt1-foedig-on.on` mass 28 -> 12 (exact 16 -> 18, the rest is the strike turn: the Light Screen / used prints +2, the ROM's Dig hit SE 141 / 13 missing in the engine's miss (an RNG-divergent hit, run without `--match-damage`) and the weather tail after it +6, unchanged); every other line unchanged. After the second change: `sdt1-hailko-{on}` ON 24 -> 0 (46 / 46 SE exact), OFF 2 -> 0; `sdt1-sandko` ON 6 -> 0, OFF 2 -> 0; prints exact 12 / 12 in all four.
+- **T2** (`rescoreAll.sh` into `.integration/evidence/sdt1/t2-{base,after}`, 25 ON / 24 OFF seeds, 0 missing / 0 extra): ON exact / offset / mass 4,490 / 1,387 / 2,628 -> 4,505 / 1,372 / 2,574 (the Dig change -32 on its own: 2,628 -> 2,596; the weather change -22); OFF 950 / 183 / 354 -> 950 / 183 / 353.
+- **Census 0..199** (both scenes, `7f70dcbb3` vs `b969a0f37`): eventsDigest + error identical 200 / 200 in both scenes, 0 type-sequence changes; commands changed (timing only) in 14 battles ON, 7 OFF.
+- **Tests**: 271 files (every importer of `battleResolutionPresentation.ts`, `randomRoundSoak*`, `lbrd`) green; one re-pin, `tests/randomRoundSoak.test.ts` seed 21 `renderCalls` 3_057 -> 3_056 (a trajectory pin: frames 43_695 unchanged; the ROM row is `BattleScript_DamagingWeatherContinues+0x5` in the `sdt1-{hailko,sandko}` labs).
+- **Left**: the foedig strike turn keeps a +2 on the Light Screen / used prints (not read further; the hit differs by RNG in the batch run, so the +6 weather tail behind it is not a rule); the s2741 hail d12 window (+1 on ten SE 242 and ctl:13, carried from rows at ROM 10711 / 10815, i.e. before the weather) is not a loop term and is unmeasured by a lab; the player's own Dig charge print stays -8 on `digsand` but the next hold absorbs it (every SE after it exact). Not landed: Sleep s1415, SE 140 s3738, Curse tick print hold (unchanged from hpf3).
