@@ -3764,6 +3764,23 @@ function moveInflictedStatusIconTiming(events: readonly BattleKernelSemanticEven
     && events[iconIndex - 1]?.payload.kind === "message" && isMoveInflictedStatusIconScript(events[iconIndex - 1])
     ? MOVE_INFLICTED_STATUS_ICON_TIMING : null;
 }
+/**
+ * hih1 (T2 ON s8612 d1, ROM probe t2k12 pe/p/on/8612-d1): a berry cure's `updatestatusicon; removeitem; return` (`BattleScript_BerryCureChosenStatusRet+0x11`, ROM row 666)
+ * returns into the first action's MoveEnd (+0x6, 668) and on into the next action's used print (`BattleScript_EffectRainDance+0x2`, exec 675) with no MoveEnd sprite-visibility
+ * receipt in front, so actionTransitionPauseFrames has nothing to count from (the engine's print started at 667, -9). The same rows as trn176's E + 1 + d + n + 6 + u with
+ * d = 1 (`return`), n = 0 and u = the print's execution (2): the icon holds 1 + 1 + ACTION_TRANSITION_ROWS + u rows (shb1's Shell Bell shape). Scene ON only (the caller).
+ */
+function berryCureNextUsedPrintIconTiming(events: readonly BattleKernelSemanticEvent[], iconIndex: number) {
+  const label = events[iconIndex]!.provenance?.sourceLabel;
+  let nextIndex = iconIndex + 1;
+  while (events[nextIndex]?.payload.kind === "set-battler-item") nextIndex += 1;
+  const next = events[nextIndex];
+  const icon = events[iconIndex]!.provenance?.instructionExecution;
+  const used = next?.provenance?.instructionExecution;
+  if (label === undefined || !label.startsWith("BattleScript_BerryCure") || !label.endsWith("Ret")) return null;
+  if (next === undefined || next.payload.kind !== "message" || next.payload.messageId !== "STRINGID_USEDMOVE" || used === undefined || icon === undefined || used >= icon) return null;
+  return Object.freeze({ minimumFrames: 1 + 1 + ACTION_TRANSITION_ROWS + used } as const);
+}
 function wakeUpIconTiming(events: readonly BattleKernelSemanticEvent[], iconIndex: number) {
   const frames = wakeUpStatusIconFrames(events, iconIndex);
   return frames === null ? null : Object.freeze({ minimumFrames: frames });
@@ -7371,7 +7388,8 @@ export function projectBattleResolutionCommands(
         battler: singlesBattler(payload.battler, "status icon update"),
         status1: payload.status1,
         status2: payload.status2,
-        timing: wakeUpIconTiming(events, index) ?? moveInflictedStatusIconTiming(events, index) ?? STATUS_ICON_TIMING,
+        timing: wakeUpIconTiming(events, index) ?? moveInflictedStatusIconTiming(events, index)
+          ?? ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 ? berryCureNextUsedPrintIconTiming(events, index) : null) ?? STATUS_ICON_TIMING,
       }));
       continue;
     }
