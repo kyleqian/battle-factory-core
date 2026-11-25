@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { BattleMoveAnimationRequest } from "../src/engine/battleMoveAnimation.ts";
 import {
-  C_LEAD_WINDOW_ADJUST, STA5_STATUS_BODY_TAIL_ROWS, bodyCLeadRuleApplies, bodyGapPrintRuleApplies, bodyHitTailRuleApplies, bodyLeadOnlyRuleApplies,
+  C_LEAD_WINDOW_ADJUST, LSE4_WINDOW_SHORT_ROWS, STA5_STATUS_BODY_TAIL_ROWS, bodyCLeadRuleApplies, bodyGapPrintRuleApplies, bodyHitTailRuleApplies, bodyLeadOnlyRuleApplies,
   bodyLeadRuleApplies, bodyLse2RuleApplies, bodySLeadRuleApplies, bodyStatusTailRuleApplies,
 } from "../src/engine/battleResolutionPresentation.ts";
 import type { BattleResolutionDisplayedField } from "../src/engine/battleResolutionPresentation.ts";
@@ -12,7 +12,7 @@ import {
 import { LAND97_LEAD_ROWS } from "./helpers/land97LeadAges.ts";
 import {
   C_LEAD_RULE_IDS, HIT1_CMD_END_SE_WAIT_ROWS, IU120_BODY_RULES, IU120_NO_PRE_ROW_SIDES, IU120_POST_ROWS, IU120_POST_ROW_SIDES, IU120_PRE_ROWS,
-  IU120_UNMEASURED_IDS, LIVE_MOVE_LEADLESS_TAIL_ROWS as HELPER_LEADLESS_TAIL_ROWS, ONT193_SCRIPT_TAIL_FRAMES, S_LEAD_RULE_IDS, STA5_STATUS_TAIL_IDS,
+  IU120_UNMEASURED_IDS, LIVE_MOVE_LEADLESS_TAIL_ROWS as HELPER_LEADLESS_TAIL_ROWS, ONT193_SCRIPT_TAIL_FRAMES, SHAPE_A_WINDOW_SHORT_ROWS, S_LEAD_RULE_IDS, STA5_STATUS_TAIL_IDS,
 } from "./helpers/iu120Rows.ts";
 
 // cln18 (docs/cln18-iu120-mirror.md): tests/helpers/iu120Rows.ts (and land97LeadAges.ts) keep their own, test-side copies of the production timing
@@ -32,6 +32,7 @@ const setDiffs = (helper: ReadonlySet<number>, production: ReadonlySet<number>):
 // when the helper is brought in line, delete it here (the test fails on a stale exemption too).
 const EXEMPT: ReadonlyMap<string, ReadonlyMap<number, string>> = new Map([
   ["IU120_BODY_RULES (tail \"shape-a\")", new Map([[71, "Absorb is carried as the explicit rule { defaultLead 5, tail 5 } (shape-A 3 + 2 window-short rows)"]])],
+  ["SHAPE_A_WINDOW_SHORT_ROWS", new Map([[71, "Absorb: carried by its explicit tail-5 rule, see IU120_BODY_RULES"]])],
   ["C_LEAD_RULE_IDS", new Map([[186, "Sweet Kiss: production's window adjust 2 is cfs1's; the helper has no ROM-measured lead for it (no helper user)"]])],
   ["IU120_BODY_RULES / S_LEAD_RULE_IDS", new Map([[186, "Sweet Kiss: no helper rule, see C_LEAD_RULE_IDS"]])],
   ["IU120_BODY_RULES tails of the c-lead bodies", new Map([[186, "Sweet Kiss: no helper rule, see C_LEAD_RULE_IDS"]])],
@@ -93,6 +94,12 @@ describe("iu120Rows mirror: script tails and body rules", () => {
   it("LIVE_MOVE_LEADLESS_TAIL_ROWS", () => {
     const diffs = mapDiffs(HELPER_LEADLESS_TAIL_ROWS, LIVE_MOVE_LEADLESS_TAIL_ROWS);
     expect(diffs, stale("LIVE_MOVE_LEADLESS_TAIL_ROWS", "LIVE_MOVE_LEADLESS_TAIL_ROWS (incl. HIE5_RESTORE_HP_BODY_TAIL_ROWS)", diffs)).toEqual([]);
+  });
+
+  it("SHAPE_A_WINDOW_SHORT_ROWS: LSE4_WINDOW_SHORT_ROWS of the shape-a bodies", () => {
+    const production = new Map([...LSE4_WINDOW_SHORT_ROWS].filter(([id]) => bodyHitTailRuleApplies(id)));
+    const diffs = withoutExempt("SHAPE_A_WINDOW_SHORT_ROWS", mapDiffs(SHAPE_A_WINDOW_SHORT_ROWS, production));
+    expect(diffs, stale("SHAPE_A_WINDOW_SHORT_ROWS", "LSE4_WINDOW_SHORT_ROWS", diffs)).toEqual([]);
   });
 
   it("ONT193_SCRIPT_TAIL_FRAMES: every move with tail frames has a known trail in production (a post-row side or LIVE_MOVE_SCRIPT_TAIL_TRAIL_ROWS)", () => {
