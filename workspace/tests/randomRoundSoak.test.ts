@@ -1125,12 +1125,14 @@ describe("Milestone M-B step 2: effectiveness-aware winning policy", () => {
       // without frames); same battle 2 / depth 1 / turn 24 / roundLost. A trajectory pin, not a ROM frame.
       // lnd1 (tkc1 recipe C: the end-of-turn poison / burn tick print holds one row less, ROM lab gsp3-toxic-player-on tick print 810 -> status-animation SE 904): frames only,
       // 40615 -> 40590 (-25 over the game's ticks); same battle 2 / depth 1 / turn 24 / roundLost. A trajectory pin, not a ROM frame.
-      frames: 40590,
+      // hih1 (the ConfusedNoMore head opens on the action-transition rule, T2 ON s8108 d3 head ROM 158 / engine 149; TWO_TURN_AFTER_CONFUSION_PRINT_ROWS 57 -> 68, s8108 d12 ROM used glyph row 285):
+      // the exploring presses land on new phases, a new trajectory: 40590 / turn 24 -> 39428 / turn 22; same battle 2 / depth 1 / OK / roundLost. A trajectory pin, not a ROM frame.
+      frames: 39428,
       outcome: "OK",
       endState: "roundLost",
       maxBattleDepth: 1,
       battle: 2,
-      turn: 24,
+      turn: 22,
     });
     expect(runSeed(1, options)).toMatchObject({
       // msg175: 26878 -> 26810 (shorter used prints); trn178 (the Scene OFF action-transition pause): 26810 -> 27058; same battle / turn / end state.
@@ -1200,12 +1202,13 @@ describe("Milestone M-B step 2: effectiveness-aware winning policy", () => {
       // swi1 swap popup (see seed 0), measured on the trial merge: 57634 -> 57776; same battle 3 / depth 2 / turn 15 / roundLost.
       // srt1 (see seed 0; its first summary closes with A at 20047, the next press, LEFT, lands at 20106 instead of 20109), measured on the
       // trial merge: 57776 -> 57761; same battle 3 / depth 2 / turn 15 / roundLost.
-      frames: 59054, // Mac merge 2026-11-25 of the box's 11-23/24 runs (58901) with swi1 + srt1, measured on the merged tree; same battle 3 / depth 2 / turn 19 / roundLost
+      // hih1 (see seed 0: the ConfusedNoMore head's action-transition rule; the exploring presses land on new phases): a new trajectory, 59054 / battle 3 / depth 2 / turn 19 -> 73671 / battle 4 / depth 3 / turn 18; still OK / roundLost. A trajectory pin, not a ROM frame.
+      frames: 73671,
       outcome: "OK",
       endState: "roundLost",
-      maxBattleDepth: 2,
-      battle: 3,
-      turn: 19,
+      maxBattleDepth: 3,
+      battle: 4,
+      turn: 18,
     });
   });
 

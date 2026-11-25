@@ -1739,10 +1739,13 @@ const SCENE_OFF_MOVEEND_NEXT_USED_GLYPH_ROWS = 1 + ACTION_TRANSITION_ROWS;
 const SCENE_OFF_SEMI_INVULNERABLE_HIDE_LEAD = 2;
 
 /**
+ * hih1: STRINGID_PKMNHEALEDCONFUSION (BattleScript_MoveUsedIsConfusedNoMore: `printstring; waitmessage B_WAIT_TIME_LONG; return`, no end2, so cbf1's end2 term does not apply)
+ * is the next action's first print after the MoveEnd receipts like the others (T2 ON s8108 d3: Sandstorm's used glyph after the previous action's receipts; the head print opened
+ * at engine 149 against the ROM's 158 and the used-print SE 219 was -11, now -1).
  * sta3 (docs/aud249-general-anim-sounds.md): the next action's first print after the MoveEnd receipts. STRINGID_PKMNISCONFUSED is
  * BattleScript_MoveUsedIsConfused's first instruction (attackcanceler jumps there: u = 2), ROM-measured as the same E + 1 + d + n + 6 + u.
  */
-const ACTION_TRANSITION_NEXT_PRINTS: ReadonlySet<string> = new Set(["STRINGID_USEDMOVE", "STRINGID_PKMNISCONFUSED", "STRINGID_PKMNFASTASLEEP", "STRINGID_PKMNINLOVE"]);
+export const ACTION_TRANSITION_NEXT_PRINTS: ReadonlySet<string> = new Set(["STRINGID_USEDMOVE", "STRINGID_PKMNISCONFUSED", "STRINGID_PKMNFASTASLEEP", "STRINGID_PKMNINLOVE", "STRINGID_PKMNHEALEDCONFUSION"]);
 /**
  * chg4 (ROM labs chg4-dig-lightscreen-{on,off}; docs/aud251-s11-scoreboard-refresh.md "chg4"): the first charging turn of Dig / Fly / Solar Beam ... that follows another
  * action in the same turn is a transition print too. Its empty box (BattleScriptFirstChargingTurn's STRINGID_EMPTYSTRING3, u = its execution) is placed as the used print:
@@ -2951,9 +2954,11 @@ const TWO_TURN_PLAYER_NO_PRESS_ROWS = 10;
  * (`BattleScript_MoveUsedIsConfusedNoMore`, a separate presented command with its own hold) carries that script's wait rows in its instruction
  * execution (3 -> 78), which the lead above would count again (lead 84 against the ROM's 35: used glyph row 285 = ROM 285 after the change, the
  * Levitate print and the weather tick -1). The rows past the confusion print's execution that the lead does not owe are measured at 46 (one window); mmc1: 57 once a miss / status print before it runs the 11-row confirm walk (s8108 d12).
+ * hih1: 68 once the confusion print itself opens on the action-transition rule (ACTION_TRANSITION_NEXT_PRINTS above; the 57 had absorbed that missing head transition): s8108 d12 keeps the ROM used glyph row 285
+ * (ROM re-probe .integration/evidence/hih1/p3: window back at the +6 it had before the change).
  */
 const CONFUSION_ENDED_SCRIPT = "BattleScript_MoveUsedIsConfusedNoMore";
-const TWO_TURN_AFTER_CONFUSION_PRINT_ROWS = 57;
+export const TWO_TURN_AFTER_CONFUSION_PRINT_ROWS = 68;
 function previousActionBodyIsPlaceholder(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
   let i = index - 1;
   while (i >= 0 && events[i]!.provenance?.sourceLabel === "BattleScript_MoveEnd") i -= 1;
