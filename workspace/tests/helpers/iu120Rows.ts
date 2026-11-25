@@ -91,7 +91,7 @@ export interface Iu120BodyRule { readonly lead?: number; readonly defaultLead?: 
 // lead2 B1: Double Kick 24 (hit 1) 16, Icy Wind 196, Water Pulse 352, Facade 263, Mega Kick 25, Counter 68 (4), Comet Punch 4 / Doubleslap 3 (hit 1: 15), Mega Drain 72.
 const SHAPE_A_RULE_IDS: readonly number[] = [9, 2, 5, 11, 16, 88, 265, 302, 341, 342, 343, 101, 276, 295, 296, 318, 324, 24, 196, 352, 263, 25, 68, 4, 72, 3, 332, 94, 85, 38, 98, 34, 246, 202, 58, 57, 91, 165, 157, 61, 126, 345, 53, 76, 44, 188, 89, 185, 56, 59, 247, 317, 60, 242, 282, 8, 29, 21, 175, 232, 163, 189, 7, 154, 67, 210, 149, 32, 337, 315, 124, 51, 93, 52, 224, 290, 129, 231, 309, 306, 238, 211, 138, 161, 55, 348, 228, 314, 183, 87, 65, 62, 23, 323, 179, 172, 136, 75, 36, 326, 229, 152, 351, 327, 310, 299, 284, 190, 162, 158, 146, 122, 66, 330, 325, 257, 123, 27, 305, 304, 245, 167, 155, 131, 209, 225, 41, 42, 350, 19, 222, 264];
 // lead3 B2 (the trailing ids): the measured bodies Shadow Ball .. Fire Punch (lead 5), Fury Swipes 154 / Low Kick 67 / Fury Cutter 210 / Psywave 149 / Horn Drill 32 (leads below), then the predicted counter-5 A? bodies.
-export const SHAPE_A_LEADS: ReadonlyMap<number, number> = new Map([[89, 11], [24, 16], [4, 15], [3, 15], [68, 4], [154, 15], [67, 8], [210, 9], [149, 6], [32, 7], [41, 15], [42, 15], [350, 15]]);
+export const SHAPE_A_LEADS: ReadonlyMap<number, number> = new Map([[89, 11], [24, 16], [4, 15], [3, 15], [68, 4], [154, 15], [67, 8], [210, 9], [149, 6], [32, 7], [41, 15], [42, 15], [350, 15], [253, 8]]);
 const shapeA = (id: number): Iu120BodyRule => ({ lead: SHAPE_A_LEADS.get(id) ?? 5, defaultLead: id === 91 || id === 76 ? undefined : SHAPE_A_LEADS.get(id) ?? 5, tail: "shape-a" });
 // lead4 B3: the S status bodies (test-side copy of production's LEAD4_S_LEAD_MOVE_IDS): the script lead (passed by the caller) is presented before the body, and the script tail ONT193_SCRIPT_TAIL_FRAMES
 // holds (lead included) shrinks by it: the row total is unchanged, so `hpd4BodyRows` adds nothing for them.
@@ -112,9 +112,9 @@ export const IU120_BODY_RULES: ReadonlyMap<number, Iu120BodyRule> = new Map<numb
   [260, { tail: 4 }], [207, { tail: 5 }], [147, { tail: 0 }], [92, { tail: 7 }], [95, { defaultLead: 7, tail: 0 }],
   // lse2 lead-first status bodies (bwf1: Cosmic Power / Calm Mind tail 3 -> 4, the stat command starts on the ROM's A rise + 1)
   [73, { defaultLead: 36, tail: 0 }], [322, { defaultLead: 2, tail: 4 }], [347, { defaultLead: 2, tail: 4 }], [227, { defaultLead: 2, tail: 10 }],
-  // lse4 (production's gap-print / lead-only classes and LSE4_SHAPE_A_MOVE_IDS): Revenge 279 is shape A (lead 5, tail 3); Absorb 71 lead 5, tail 3 + 2 window-short rows; Recycle 278 lead 2, tail 2 (gap 3);
+  // lse4 (production's gap-print / lead-only classes and LSE4_SHAPE_A_MOVE_IDS): Revenge 279 is shape A (lead 5, tail 3); upr1 Uproar 253 is shape A too; Absorb 71 lead 5, tail 3 + 2 window-short rows; Recycle 278 lead 2, tail 2 (gap 3);
   // Razor Wind 13 unleash lead 5, tail 4 (its charge turn: lead 1, tail 4, the caller passes the lead); Wish 273 lead 2, no tail (its pause is a separate command).
-  [279, shapeA(279)], [71, { defaultLead: 5, tail: 5 }], [278, { defaultLead: 2, tail: 2 }], [13, { defaultLead: 5, tail: 4 }], [273, { defaultLead: 2, tail: 0 }],
+  [279, shapeA(279)], [253, shapeA(253)], [71, { defaultLead: 5, tail: 5 }], [278, { defaultLead: 2, tail: 2 }], [13, { defaultLead: 5, tail: 4 }], [273, { defaultLead: 2, tail: 0 }],
   // lse2 hit tail table wins over the shape-A formula (Blizzard: 2)
   [59, { ...shapeA(59), tail: 2 }],
   // b4l c-lead
