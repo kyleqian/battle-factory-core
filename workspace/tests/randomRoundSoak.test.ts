@@ -467,6 +467,7 @@ describe("random round soak driver (green milestone pin)", () => {
       // mhs1 (Triple Kick / Bonemerang / Spike Cannon hit 1 shape A + the DoMultiHit / DoTripleKickAttack loop boxes at the ROM's 25 / 27 rows; the strong-route policy reads presentation state): frames 43_712 -> 43_655, renderCalls 3_058 -> 3_054; same battle 7, turn 3, end state, outcome. A trajectory pin, not a ROM frame.
       // kst1 (the Knock Off print tail removed, ITEM_KNOCKOFF_PRINT_TAIL_ROWS 4 -> 0: the next mover's used print is ROM-exact, labs out2-knockoffrev-on; the strong-route policy reads presentation state): frames 43_655 -> 43_695, renderCalls 3_054 -> 3_056; same battle 7, turn 3, end state, outcome. A trajectory pin, not a ROM frame.
       // cbf1 (the hit-all loop's KO box opens the faint cry one row earlier / later, docs/aud251-s11-scoreboard-refresh.md "cbf1"; a trajectory pin, not a ROM frame): render calls only, 3_056 -> 3_057; frames 43_695, battle 7, turn 3, end state, diagnostics unchanged.
+      // sdt1 (the damaging-weather line after a foe faint replacement starts 1 / 2 rows later, ROM BattleScript_DamagingWeatherContinues+0x5 in labs sdt1-{hailko,sandko}-{on,off}; a trajectory pin, not a ROM frame): render calls only, 3_057 -> 3_056; frames 43_695, battle 7, turn 3, end state, diagnostics unchanged.
       frames: 43_695,
       battle: 7,
       turn: 3,
@@ -479,7 +480,7 @@ describe("random round soak driver (green milestone pin)", () => {
         terminalOutcome: "roundWon",
         terminalRecordMenuInputReadyReached: true,
         terminalRecordChoice: "no",
-        renderCalls: 3_057,
+        renderCalls: 3_056,
       },
     });
     expect(second).toEqual(first);
