@@ -3,7 +3,7 @@
 # For each battle lab: ROM probe (hcr3mProbe.py per-frame script rows / exec flags / gAnimScriptActive + soundEventProbe.py lab SEs) and engine (b4mEngine.ts presentation commands with timing + sounds),
 # written into a fresh per-run dir, then one table per lab (labCompare.py: sounds aligned as an ordered (kind, id) list, ENG - ROM per row, the ROM script label and the engine command around each row)
 # and one SUMMARY line per lab (exact / offset / missing / extra, mass).
-# Usage: tools/integration/labCompare.sh [--scene auto|on|off|both] [--out DIR] [--span A:B] [--kinds se,cry] [--ignore-ids 5] [--frames N] [--rows] [--no-prints] [--reuse-rom] [--rom-from DIR]... LAB.json...
+# Usage: tools/integration/labCompare.sh [--scene auto|on|off|both] [--out DIR] [--span A:B] [--kinds se,cry] [--ignore-ids 5] [--frames N] [--rows] [--no-prints] [--reuse-rom] [--rom-from DIR]... [--match-damage [--max-seed M]] LAB.json...
 #   LAB: a path or a bare lab name in tools/battle-lab/ (the engine stage reads the lab from tools/battle-lab/<name>.json). --scene auto (default) = the lab's own profile; on / off / both run the lab file in that scene.
 #   --ignore-ids 5 (default) drops the menu select SE from both sides, as soundScoreboard.py; --ignore-ids '' keeps it.
 #   --out DIR: default .integration/evidence/labcmp/<timestamp>/; files are DIR/<lab>.<scene>.{rom,se,eng}.json (+ .table.txt, summary.txt). An existing file is replaced, never refused (run-mgba-probe.py refuses stale outputs).
@@ -35,7 +35,7 @@ while [ $# -gt 0 ]; do
     --match-damage) MATCHDMG=1; shift ;;
     --max-seed) MAXSEED=$2; shift 2 ;;
     --rom-from) ROMFROM+=("$2"); shift 2 ;;
-    -h|--help) sed -n '2,21p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,16p' "$0"; exit 0 ;;
     -*) echo "labCompare: unknown option $1" >&2; exit 2 ;;
     *) LABS+=("$1"); shift ;;
   esac
