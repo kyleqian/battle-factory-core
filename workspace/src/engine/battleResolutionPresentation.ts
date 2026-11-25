@@ -3626,10 +3626,10 @@ const WEATHER_HIT_SE_AFTER_COMMAND_ROWS = 2;
 const WEATHER_LOOP_UNDAMAGED_ITERATION_ROWS = 6;
 /** ldw2: after the last iteration `Increment` -> `ContinuesEnd` 3, -> LeechSeedTurnDrain+0x0 4, -> +0x7 1 (ROM etp3-haills3b-on 881 -> 884 -> 888 -> 889). */
 const WEATHER_LOOP_END_TO_DRAIN_EXEC_ROWS = 8;
-const WRAP_SECONDARY_TAIL_FRAMES = 7;
+const WRAP_SECONDARY_TAIL_FRAMES = 8;
 const TURN_DAMAGE_PC = datahpupdatePcAfter("BattleScript_DoTurnDmg");
 const WEATHER_DAMAGE_PC = datahpupdatePcAfter("BattleScript_DamagingWeatherLoop");
-/** hpf5 T2: `BattleScript_MoveEffectWrap`'s `printfromtable` is the wrap hit's secondary message (E + 7 after the hit's bar, E 7..16 by move). */
+/** hpf5 T2: `BattleScript_MoveEffectWrap`'s `printfromtable` is the wrap hit's secondary message (E + 8 after the hit's bar once the hit command starts on the ROM row (wfb1: the trp1 / etp1 labs), E 8..17 by move). */
 /**
  * hcr3: `BattleScript_DoRecoil` after the hit's effectiveness / crit print (aud252 seed 2230, Double-Edge, ROM): the print's `waitmessage` ends 7 script rows before the recoil bar
  * (`MoveEffectRecoil`, `DoRecoil`'s `orword`; the print's box stays up), and the bar's `healthbarupdate` -> the recoil print is E + 1 rows (E = bar + 1; messageRows - 1), with no 28-row floor.
