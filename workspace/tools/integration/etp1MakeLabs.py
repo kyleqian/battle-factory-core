@@ -110,7 +110,16 @@ S = {
     # sdt1 (T2 s2741 d9): the foe is KOed on turn 2 and replaced, then the weather ticks (hail 10-SE animation / sandstorm)
     "hailko": (19, 50, [258, 69], 0, 19, 12, [69], 0, [0, 1]),
     "sandko": (19, 50, [201, 69], 0, 19, 12, [69], 0, [0, 1]),
+    # ctp1: the Curse / Nightmare end-turn tick without the Shadow Ball foe's hit-timing carry (etp1-curse): the foe's only move is Seismic Toss / Splash
+    "cursest": (92, 50, [174], 0, 19, 12, [69], 0, [0] * 3),
+    "foecurse": (19, 12, [69], 0, 92, 50, [174], 0, [0] * 3),
+    # ctp1: Spore (turn 1) then Nightmare (turns 2-3); the ROM lab's seed decides the sleep length (seeds 2 / 4 / 6 reach a Nightmare tick)
+    "nmare2": (19, 50, [147, 171], 0, 19, 12, [69], 0, [0, 1, 1]),
+    "nmare4": (19, 50, [147, 171], 0, 19, 12, [69], 0, [0, 1, 1]),
+    "nmare6": (19, 50, [147, 171], 0, 19, 12, [69], 0, [0, 1, 1]),
 }
+CTP1 = {"cursest", "foecurse", "nmare2", "nmare4", "nmare6"}
+LAB_SEED = {"nmare2": 2, "nmare4": 4, "nmare6": 6}
 SDT1 = {"digsand", "plainsand", "digsandimm", "plainsandimm", "foedig", "foeplain", "hailko", "sandko"}
 KOTURN = {"foesendls2", "hailko", "sandko"}
 ETP3 = {"reflectsun5", "reflectsunls5", "reflectrain5", "reflectsand5", "reflectsandls5", "reflecttox5", "reflectwisp5", "safeguardtox5", "safeguardwisp5", "sandstormu3", "lightscreen6", "reflect6", "lightscreenls6", "reflectls6", "recoverls4", "sunls3", "haills3", "sandls3", "foesendls2", "sandls3p", "sandls3f", "sandls3b", "sandls3fc", "haills3p", "haills3f", "haills3b", "slackoffls2", "morningsunls2", "synthesisls2", "moonlightls2", "softboiledls2", "milkdrinkls2"}
@@ -121,6 +130,8 @@ for name in want:
     for scene in ("on", "off"):
         lab = json.loads(json.dumps(base_on))
         lab["profile"] = f"battle-scene-{scene}"
+        if name in LAB_SEED:
+            lab["seed"] = LAB_SEED[name]
         lab["overrides"]["parties"] = {"player": [mon(us, ul, um, ui)] * 3, "opponent": [mon(ts, tl, tm, ti)] * 3}
         seg = []
         for slot in slots:
@@ -141,5 +152,5 @@ for name in want:
         if name in SDT1 and name not in KOTURN:
             seg[-1]["frames"] = 2400
         lab["trace"]["segments"] = seg
-        json.dump(lab, open(LAB / f"{'sdt1' if name in SDT1 else 'fkt1' if name in FKT1 else 'etp3' if name in ETP3 else 'etp1'}-{name}-{scene}.json", "w"))
-    print(("sdt1-" if name in SDT1 else "fkt1-" if name in FKT1 else "etp3-" if name in ETP3 else "etp1-") + name)
+        json.dump(lab, open(LAB / f"{'ctp1' if name in CTP1 else 'sdt1' if name in SDT1 else 'fkt1' if name in FKT1 else 'etp3' if name in ETP3 else 'etp1'}-{name}-{scene}.json", "w"))
+    print(("ctp1-" if name in CTP1 else "sdt1-" if name in SDT1 else "fkt1-" if name in FKT1 else "etp3-" if name in ETP3 else "etp1-") + name)
