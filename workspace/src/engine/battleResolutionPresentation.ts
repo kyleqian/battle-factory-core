@@ -1360,6 +1360,45 @@ const RETURN_MON_TIMING = Object.freeze({
   holdFrames: RETURN_MON_POST_PRINT_HOLD_FRAMES,
 } as const);
 /**
+ * psw1: Pursuit's interception starts with `pause B_WAIT_TIME_SHORT` (BattleScript_PursuitDmgOnSwitchOut), which Cmd_pause counts only
+ * after the RETURNMON print's controller work is done (gBattleControllerExecFlags == 0): the box shows the withdraw line 32 rows
+ * plus the pause's own start row beyond the normal hold, then the attackstring print (ROM labs psw1-pursuit-switch-{on,off}).
+ */
+const PURSUIT_INTERCEPT_PAUSE_ROWS = 33;
+/**
+ * psw1: script rows from the interception's hp tail to `returnatktoball`'s dispatch (the foe's moveend, the loop's exit,
+ * switchoutabilities). The recall visuals start 17 rows in (ROM 573) but the healthbox receipt keeps the uninterrupted switch's
+ * place: the command's own length counts one row fewer.
+ */
+export const PURSUIT_INTERCEPT_RECALL_LEAD_ROWS = 17;
+/**
+ * psw1: the player's recall fade (`fadeTick`, render's MID_BATTLE_SWITCH_FADE_BASE_TRACE clock) starts at the recall, which an
+ * interception delays past the Pursuit loop. The clock drops the pause rows the RETURNMON hold gained and stands still while the
+ * Pursuit commands run, so the fade begins with the switch-out command as in an uninterrupted switch.
+ */
+export function pursuitInterceptionSpan(state: BattleResolutionPresentationState): Readonly<{ returned: number; recalled: number }> | null {
+  if (state.sourceDecision.kind !== "switch" || state.segmentIndex !== 0) return null;
+  const commands = state.segments[0]?.commands ?? [];
+  const returned = commands.findIndex((command) => command.type === "message" && command.eventSequence === -2);
+  if (returned < 0) return null;
+  const recalled = commands.findIndex((command, index) => index > returned && command.type === "switch-out" && command.battler === 0);
+  if (recalled < 0 || !commands.slice(returned + 1, recalled).some((command) => command.type === "move-animation")) return null;
+  return Object.freeze({ returned, recalled });
+}
+export function nextResolutionFadeTick(state: BattleResolutionPresentationState, commandIndex: number, phaseElapsed: number): number {
+  const span = pursuitInterceptionSpan(state);
+  if (span === null || commandIndex <= span.returned) return state.fadeTick + 1;
+  if (commandIndex === span.recalled) return phaseElapsed < PURSUIT_INTERCEPT_RECALL_LEAD_ROWS ? state.fadeTick : state.fadeTick + 1;
+  if (commandIndex > span.recalled) return state.fadeTick + 1;
+  return state.commandIndex === span.returned ? state.fadeTick + 1 - PURSUIT_INTERCEPT_PAUSE_ROWS : state.fadeTick;
+}
+function returnMonPursuitPause(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  const next = events[index + 1];
+  return next?.provenance?.sourceLabel === "BattleScript_PursuitDmgOnSwitchOut"
+    || (next !== undefined && next.provenance?.dispatcher === SYNTHESIZED_SWITCH_DISPATCHER
+      && events[index + 2]?.provenance?.sourceLabel === "BattleScript_PursuitDmgOnSwitchOut");
+}
+/**
  * ISSUES #78 slice 4: "Go! X!" is also waitmessage-free; its visible hold
  * (1125-1139, 13 frames from the 1126 first glyph) is the party-summary hide
  * + switch-in dispatch (ground truth §4). The generic 24-frame
@@ -6988,7 +7027,9 @@ export function projectBattleResolutionCommands(
               : sourcePauseUsedMoveHoldFrames(events, index) ?? 0) + carryAfterGlyph,
           })
           : payload.messageId === "STRINGID_RETURNMON"
-            ? RETURN_MON_TIMING
+            ? returnMonPursuitPause(events, index)
+              ? Object.freeze({ minimumFrames: RETURN_MON_TIMING.minimumFrames, holdFrames: RETURN_MON_TIMING.holdFrames + PURSUIT_INTERCEPT_PAUSE_ROWS })
+              : RETURN_MON_TIMING
             : payload.messageId === "STRINGID_SWITCHINMON"
               ? switchInBattler === 0 && event.provenance?.sourceLabel === "BattleScript_DoSwitchOut"
                 ? voluntaryPlayerSwitchInMessageTiming(messageLinesNow)
@@ -7469,6 +7510,8 @@ export function projectBattleResolutionCommands(
       const removalGap = batonPassRemoval
         ? SCENE_OFF_BATON_PASS_RETURN_TO_BALL_PRINT_GAP_FRAMES
         : FORCED_RETURN_TO_BALL_SEND_IN_GAP_FRAMES;
+      const interceptedRecall = event.provenance?.opcodeName === "B_SCR_OP_RETURNATKTOBALL"
+        && events.slice(0, index).some((earlier) => earlier.provenance?.sourceLabel === "BattleScript_PursuitDmgOnSwitchOut");
       if (
         event.provenance?.opcodeName === "B_SCR_OP_RETURNATKTOBALL"
         || event.provenance?.opcodeName === "B_SCR_OP_RETURNTOBALL"
@@ -7481,7 +7524,9 @@ export function projectBattleResolutionCommands(
             ? SCENE_OFF_FORCED_SWITCH_OUT
             : forcedRemoval
               ? { timing: FORCED_SWITCH_OUT_TIMING, skipAnimation: true as const }
-              : { timing: SWITCH_OUT_TIMING }),
+              : interceptedRecall
+                ? { timing: Object.freeze({ minimumFrames: SWITCH_OUT_TIMING.minimumFrames + PURSUIT_INTERCEPT_RECALL_LEAD_ROWS - 1 }), leadFrames: PURSUIT_INTERCEPT_RECALL_LEAD_ROWS }
+                : { timing: SWITCH_OUT_TIMING }),
         }));
       }
       // lrc1: the loss tail's `returnopponentmon1toball` (VARIOUS_RETURN_OPPONENT_MON1, skipAnim FALSE) is the opponent's animated
@@ -7820,7 +7865,10 @@ export function projectBattleResolutionCommands(
     }));
   }
   const finalCommand = commands[commands.length - 1];
-  if (entryScriptEndsSegment === 0 && finalCommand?.type === "turn-end") {
+  if (finalCommand?.type === "turn-end" && commands[commands.length - 2]?.type === "switch-in"
+    && events.some((event) => event.provenance?.sourceLabel === "BattleScript_PursuitDmgOnSwitchOut")) {
+    commands[commands.length - 1] = Object.freeze({ ...finalCommand, timing: Object.freeze({ ...finalCommand.timing, minimumFrames: finalCommand.timing.minimumFrames - PURSUIT_INTERCEPT_TURN_END_TRIM_ROWS }) });
+  } else if (entryScriptEndsSegment === 0 && finalCommand?.type === "turn-end") {
     commands[commands.length - 1] = Object.freeze({ ...finalCommand, timing: Object.freeze({ ...finalCommand.timing, minimumFrames: finalCommand.timing.minimumFrames - ENTRY_SCRIPT_PLAYER_TURN_END_TRIM_FRAMES }) });
   }
   applyHpHitTails(commands, hpLeadRows);
@@ -8080,6 +8128,30 @@ function withSynthesizedSwitchRecallEvents(
   // the last FocusPunchSetUp event (the synthesized receipts keep their negative sequences; the sequence order check skips them).
   let recallAt = 0;
   while (events[recallAt]?.provenance?.sourceLabel === FOCUS_PUNCH_SETUP_SCRIPT) recallAt += 1;
+  // psw1: Pursuit's interception runs between the RETURNMON print and `returnatktoball` (BattleScript_ActionSwitch's
+  // jumpifnopursuitswitchdmg loop, battle_scripts_1.s:3093-3101), so the withdrawing mon is still on the field for the hit and the
+  // recall (`returnatktoball`) follows it, right before BattleScript_DoSwitchOut's summary draw.
+  const summaryAt = events.findIndex((event) => event.payload.kind === "draw-party-status-summary" && event.payload.battler === 0
+    && event.provenance?.sourceLabel === "BattleScript_DoSwitchOut");
+  const interception = summaryAt > recallAt
+    && events.slice(recallAt, summaryAt).some((event) => event.provenance?.sourceLabel === "BattleScript_PursuitDmgOnSwitchOut");
+  const returnToBall: BattleKernelSemanticEvent = Object.freeze({
+    sequence: -1,
+    payload: Object.freeze({
+      kind: "set-battler-sprite-visibility",
+      battler: 0 as const,
+      invisible: true,
+    }),
+    provenance: Object.freeze({
+      programCounter: -1,
+      opcodeId: -1,
+      opcodeName: "B_SCR_OP_RETURNATKTOBALL",
+      dispatcher: SYNTHESIZED_SWITCH_DISPATCHER,
+      sourceLabel: "BattleScript_ActionSwitch",
+      sourceStatementLine: -1,
+      instructionExecution: -1,
+    }),
+  });
   return Object.freeze([
     ...events.slice(0, recallAt),
     Object.freeze({
@@ -8101,24 +8173,9 @@ function withSynthesizedSwitchRecallEvents(
         instructionExecution: -1,
       }),
     }),
-    Object.freeze({
-      sequence: -1,
-      payload: Object.freeze({
-        kind: "set-battler-sprite-visibility",
-        battler: 0 as const,
-        invisible: true,
-      }),
-      provenance: Object.freeze({
-        programCounter: -1,
-        opcodeId: -1,
-        opcodeName: "B_SCR_OP_RETURNATKTOBALL",
-        dispatcher: SYNTHESIZED_SWITCH_DISPATCHER,
-        sourceLabel: "BattleScript_ActionSwitch",
-        sourceStatementLine: -1,
-        instructionExecution: -1,
-      }),
-    }),
-    ...events.slice(recallAt),
+    ...(interception ? [] : [returnToBall]),
+    ...events.slice(recallAt, interception ? summaryAt : undefined),
+    ...(interception ? [returnToBall, ...events.slice(summaryAt)] : []),
   ]);
 }
 
@@ -8804,6 +8861,8 @@ const ENTRY_SCRIPT_OPPONENT_RELEASE_EXTRA_FRAMES = 12;
 const ENTRY_SCRIPT_OPPONENT_TAIL_EXTRA_FRAMES = 8;
 /** pau5: a forced player replacement whose entry script ends the turn: the app's turn-end block was this many rows late (ROM probes, both scenes). */
 const ENTRY_SCRIPT_PLAYER_TURN_END_TRIM_FRAMES = 5;
+/** psw1: an intercepted switch ends the turn at its send-in (the foe's action was consumed): the box clear / prompt come 5 rows sooner (ROM dense, both scenes). */
+const PURSUIT_INTERCEPT_TURN_END_TRIM_ROWS = 5;
 const ENTRY_SCRIPT_TRAILING_ROWS: Readonly<Record<string, number>> = Object.freeze({
   BattleScript_IntimidateActivatesLoop: 4,
   BattleScript_TraceActivates: 0,

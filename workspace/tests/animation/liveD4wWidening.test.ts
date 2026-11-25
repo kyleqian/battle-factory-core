@@ -25,7 +25,7 @@ describe("d4w: Pursuit (228) optional lag at 82", () => {
     expect(p!.alternatives).toEqual([{ phase: "event", bodyRows: 103, measured: 24 }, { phase: "no-event", bodyRows: 102, measured: 9 }]);
     expect(liveMoveTimingBodyRows(228)).toBe(103);
     expect(liveMoveAnimationDuration(request(228))).toBe(103);
-    expect(liveMoveAnimationDuration(request(228, 1))).toBeNull();
+    expect(liveMoveAnimationDuration(request(228, 1))).toBe(103); // psw1: the switch-interception body (turn & 1) shares the row count
     expect(LIVE_FAITHFUL_TIMING_MOVE_ANIMATION_IDS).toContain(228);
     expect(LIVE_MOVE_ANIMATION_IDS).not.toContain(228);
   });
