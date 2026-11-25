@@ -6579,17 +6579,17 @@ Gone since t2k12: CHARM 44 (cbf1), AGILITY 66 (nve1), SANDSTORM / RAIN_DANCE -11
 
 Excluded (tonight's measured negatives, no new evidence found): the Focus Punch after-setup lab-vs-T2 pre-pass clock (fpi1 / pe1: s1415 d40 / d42 / d45 body +3 / +5, and the forced-turn item windows s1415 d47 / s310 d2 `gen:152` -3 behind an SE 90 hit, which sit inside it), super-effective +2 (sef1), OFF hit-SE D4 (sef1), Yawn-after-Curse (fpl2: s1415 d21 -7), the Ice Beam -4 (t2k10 recipe 2).
 
-1. **Move body after a Triple Kick end print is 13 rows early** (class 1 + carried class 2 / 3, ON; scene-free untested for OFF: no OFF window).
+1. **Move body after a Triple Kick end print is 13 rows early** (class 1 + carried class 2 / 3, ON; scene-free untested for OFF: no OFF window). **LANDED by t13a (`6c6c53906`)**.
    - Windows: s8108 d44 (97: `body:CONFUSION` -13 / 2 rows 26, then the hit SE 14 and the `gen:152` chain carry -13 / -12). It was t2k12 Next 1's second window; chs1's hp tail fixed d8 only.
    - ROM rows (probe `p/on/8108-d44.cmp.txt`, **confirmed**): `BattleScript_TripleKickEnd+0x0` 392, `BattleScript_EffectConfuseHit+0x0` 400, `HitFromAtkString+0x1` ex1 406, SE 184 (SE_M_SUPERSONIC) **508**, SE 14 585, `BerryStatRaiseEnd2` SE 152 799 / 831 / 863, SE 228 895. Engine: the Triple Kick end message command 394, the Confusion `move-animation` (bodyLead 5) at 417, SE 184 **495**, SE 14 572, SE 152 787 / 819 / 851, SE 228 883. The Triple Kick strikes themselves (SE 123 / 13) and its hp rows are exact. The engine's body SE is 78 after its command and the ROM's 102 after the script's ex1, so the engine assumes its command sits 24 rows after ex1 and here it is 11: the lead from the Triple Kick `TripleKickPrintStrings` / `TripleKickEnd` message (min 0) to the next action's body is 13 short.
    - Suspected site: the multi-hit end print -> next action transition (`bodyLead` 5 after a message-only predecessor, `battleResolutionPresentation.ts`; msc1 / mhm1 shape-A multi-hit tail).
    - Lab: none (mhm1 labs end at the multi-hit; none follows it with another action). Expected ON about -90 to -97 (one seed, one window; the generic form needs a Triple Kick -> status / damage lab pair before landing).
-2. **Held-item heal first SE after a not-very-effective result print is +3 / +4 late** (class 2, ON).
+2. **Held-item heal first SE after a not-very-effective result print is +3 / +4 late** (class 2, ON). **LANDED by t13a (`0c1e618c3`)**.
    - Windows: s2 d2 (28: labelled `body:BITE` +4 / 7 rows), s1914 d2 (27: `body:SURF` +3 / 9 rows), s319 d4 (20: `body:SURF` +4 / 5 rows), all `prevc=ctl-hit:12@move-animation` (SE 12 = not very effective) with `ecmd=general-animation`. Total 75.
    - ROM rows (probe `p/on/2-d2.cmp.txt`, **confirmed on s2 d2 only**): hit SE 12 83, hp 119, `HitFromAtkAnimation+0xf` message 135 -> 160, `BattleScript_MoveEnd+0x0` 226, `ItemHealHP_Ret+0x0` 230, `+0x7` ex1 231, SE 152 (SE_M_TAKE_DOWN) **239**, 271, 303, SE 228 335, SE 102 407. Engine: `general-animation` HELD_ITEM_EFFECT (min 223) at 226 = the MoveEnd row, SE 152 **243** (+4, +4, +4, +4, +4): SE = exec + 8 in the ROM, command + 17 in the engine. The Bite body itself (SE 161 50, SE 12 83) is exact, so the +4 is the item command's lead after this predecessor, not the body.
    - Suspected site: `HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES` / `HELD_ITEM_EFFECT_COMMAND_FRAMES` (214) path in `battleResolutionPresentation.ts` after a result-print predecessor (hih1 landed the status-icon and end2-print predecessors, not this one); the ROM's `MoveEnd` -> `ItemHealHP_Ret+0x7` is 5 rows, then the SE at +8.
    - Lab: none found for Leftovers after a not-very-effective hit (hih1 labs: chesto / leech / cheri). Expected ON about -70 (the three windows; s1914 d2 and s319 d4 are not probed, check their previous command first).
-3. **ON asleep head: the SLP animation / SE 197 is up to 6 rows early** (classes 1 + 4, ON; the open question in ohr2 "an ON asleep-head probe").
+3. **ON asleep head: the SLP animation / SE 197 is up to 6 rows early** (classes 1 + 4, ON; the open question in ohr2 "an ON asleep-head probe"). **Measured by t13a: no lab agrees, not landed (see "t13a").**
    - Windows: s830 d10 (30: `body:GIGA_DRAIN` -6 / 5 rows), s6 d2 (SE 197 -6), s1415 d15 -3 (30), d18 -3 (12), d11 -4 (24, after a Rest), s6 d1 -3, s830 d9 -3, s2230 d4 -3, s8612 d23 -3. Head SE 197 in the 94 T2 ON SE 197 rows sits at rel 99..105 in the ROM and rel 99 / 100 in the engine, so the steps run 0 / -1 / -2 / -3 / -6.
    - ROM rows (probe `p/on/830-d10.cmp.txt`, **confirmed**): `EffectAbsorb+0x0` 6, `MoveUsedIsAsleep+0x3` ex1 **8** (print), `MoveUsedIsAsleep+0x8` ex1 **99** (SLP animation), SE 197 (SE_M_SNORE) **102**, ex0 196. Engine: `status` 0 / message at **1**, `status-animation` SLP (min 97) at **93**, SE 197 **96**, next command 190: the print starts 7 rows early, the print -> animation distance is the ROM's (92 vs 91), the animation -> SE 3 is the ROM's.
    - Suspected site: the asleep head start (`PRE_MOVE_STATUS_ANIMATION_LEAD_ROWS` 3, sta3, kept at 3 for the asleep head by chp1; ohr2 fixed the Scene OFF side to ROM row 6 + u only). The 0 .. -6 spread says the ROM head lands 99 .. 105 depending on the segment's phase, so only the -6 pair (s830 d10, s6 d2) is a candidate rule; the -3 windows are phase (|step| 3 is on the edge of D4 size).
@@ -6629,3 +6629,27 @@ Everything else in the 140 (all `aud*`, most `bht1-*`, `cbf1-*` bar two, `chg1-*
 - `tools/integration/t2k13/labpass.sh OUTDIR [N]`: the lab pass above (engine only, ROM captures reused).
 - Reused as in t2k12 (`bigwin.py` run from `tools/integration/t2k12/`, `T2K4_DIR=.integration/evidence/t2k13`).
 - Scratch edits: none. `git diff e3063e499 -- src tests` is empty apart from spd3's own `tests/spd2RentalSwapSpindaSpots.test.ts` and `tests/fixtures/spd2-spinda-traces.json` change (base HEAD `1725de377`, not mine).
+
+## t13a — t2k13 Next 1 / 2 landed, Next 3 measured negative (S11 sound timing, ISSUES #219)
+
+Base `d8903b2e3`; commits `6c6c53906` (Triple Kick end) and `0c1e618c3` (ON item heal after a hit-effectiveness print). No battle-rule / damage / RNG / event-order change.
+
+| step | labs (exact / mass) | T2 ON mass | T2 OFF mass |
+|---|---|---|---|
+| base | | 2,787 | 354 |
+| 1 Triple Kick end print | `mhs1-triplekick-pfirst-on` print -> print 91 vs 78 (offset 33 -> 6) | 2,702 | 354 |
+| 2 ON item heal after a NVE print | `t13a-sbell-nve-on` 11 / 44 -> 22 / 0; `t13a-sbell-neutral-on` 21 / 0 unchanged | 2,628 | 354 |
+
+T2: 0 missing / 0 extra both scenes. Census 0..199 both scenes: eventsDigest + errors identical 200/200 (ON: 13 battles carry changed commands = the two rules; OFF: 0 changed). `typecheck`, `test:gate` (361 files / 2,851 tests), `build`, `randomRoundSoak*` (9 files) + `lbrd` (135 tests) green; no pin changed.
+
+### 1. Triple Kick end print (LANDED)
+`BattleScript_TripleKickEnd` skips the `MoveEnd` sprite-visibility receipts, so `actionTransitionPauseFrames` (trn176 / trn178: next used-print first glyph = E + 1 + d + n + 6 + u) never applied. `tripleKickEndMessageTiming` adds the source-named 9 + u rows to the "Hit N time(s)!" wait (ROM print -> next used print 91 vs 78). Scene OFF: the ROM OFF print -> print is also 91 and the rule adds the same +13, but the OFF lab run is desynced in the engine before and after (a pre-existing OFF hit-loop shape issue), so there is no clean OFF engine evidence; T2 OFF is unchanged (no OFF window).
+
+### 2. ON item heal after a hit-effectiveness print (LANDED)
+After a `BattleScript_HitFromAtkAnimation` result print the ROM's item chain (SE 152 x3, 228, 102, the item print) runs 4 rows earlier than the hp-preceded continue lead 9 (ROM SE 152 = `MoveEnd` row + 13, engine + 17; the neutral hit, hp-preceded, is exact). `HELD_ITEM_AFTER_MESSAGE_LEAD_DELTA_ON` = 4 (the Scene ON analogue of ihm1's OFF delta 5) applies to the continue lead only. Labs `t13a-sbell-nve-on` (Slash [adapted body] -> Golem NVE -> Shell Bell, seed 11 via `--match-damage`) and `t13a-sbell-neutral-on` (Slash -> Machamp, control). Tackle is not a usable lab move (no live body adapter). Existing item labs (hie1 x4, hie2, fnt2, etp1, bcm1, hic1, kse1, ycl2, fpl2, fpr1, ON) are identical before and after. Leftovers / Sitrus are not hit-preceded in these windows (Sitrus after a NVE hit was not labbed). The MoveMissed / ButItFailed restart-lead predecessors are not extended in ON (no ON evidence).
+
+### 3. ON asleep head (measured negative, not landed)
+Existing ON sleep labs put the asleep head exactly where the engine does or +2: `gsp3-sleeppowder-foe-on` SE 197 0 / +2 / +2 (print -2), `gsp3-sleeppowder-player-on` / `b4m-sleeppowder-player-on` 0 (print -2). No lab shows the -6 of s830 d10 / s6 d2; the ROM's head lands 99..105 after the head start, so the -6 pair is segment phase after a charge-turn `MoveEnd` (s830 d10: Solar Beam charge turn -> asleep), not a head constant. `PRE_MOVE_STATUS_ANIMATION_LEAD_ROWS` stays 3.
+
+### Tools
+Labs: `tools/battle-lab/t13a-sbell-{nve,neutral}-on.json`; pin: `tests/hie1HeldItemEffect.test.ts` constant. Evidence under `.integration/evidence/t13a/` (git-ignored).
