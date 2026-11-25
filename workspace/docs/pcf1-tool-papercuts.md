@@ -59,3 +59,64 @@ Before: `python3 tools/integration/abs1TextBursts.py RUNDIR` -> `ModuleNotFoundE
 Found on the way: `pe1PrintPixelProbe.py ... --png-dir DIR` under `run-mgba-probe.py` wrote its JSON and the PNGs and then died with SIGBUS in the interpreter's final garbage collection (PIL + libmgba loaded together), so the wrapper reported
 `probe failed; exit 135`. The script now `os._exit(0)`s after writing its output when `--png-dir` is used (`mGBA probe wrote valid JSON` now).
 `python3 -m unittest tools.test_frame_catcher` is unchanged: 6 errors under the system python3 (no numpy, same before this change), OK under the venv python.
+
+# pcf2: four more tool papercuts (no src/ or tests/ change)
+
+Proofs from this worktree, 2026-11-25 (labs `adp1-beat-up-player`, `adp1-rock-smash-player`, `adp1-withdraw-player`, ~25 s each with a fresh ROM probe).
+
+## 1. `sh tools/integration/t2k4/probe.sh` died with "bad trap"
+
+Before (dash is `/bin/sh`; the `ERR` trap is bash-only):
+```
+$ sh tools/integration/t2k4/probe.sh
+trap: ERR: bad trap
+```
+After: the script re-execs itself under bash when `BASH_VERSION` is unset (same pattern as labCompare.sh, pcf1 item 2; one line and exit 2 if there is no bash), so the usage text and every later message come out:
+```
+$ sh tools/integration/t2k4/probe.sh; echo exit=$?
+# usage: probe.sh [--force] SEED SCENE DECISION [SPAN]  -> $T2K4_DIR/p/SCENE/ (...)
+...
+exit=2
+```
+
+## 2. labCompare.sh: summary lost when the caller's timeout kills it; no way to split a pass
+
+Before: `summary.txt` was appended per lab, but the console showed nothing until the closing "-- summary" block, which a killed run never reaches, and a pass over many labs had to restart from lab 1.
+After: each finished lab prints one `labCompare: K done: SUMMARY ...` line (summary.txt / damage.txt lines are appended right then; existing line formats unchanged), and `--resume DIR` (implies `--out DIR`, which must exist) skips labs whose `DIR/<lab>.<scene>.table.txt` already has a SUMMARY line, keeps summary.txt / damage.txt, and the closing block lists every lab done so far:
+```
+$ timeout 45 tools/integration/labCompare.sh --out /tmp/pcf2-k adp1-beat-up-player adp1-rock-smash-player adp1-withdraw-player   # rc=124, killed during lab 2
+$ cat /tmp/pcf2-k/summary.txt
+PRINTS adp1-beat-up-player.on: exact 4 / offset 18 / missing 2 / extra 1, mass 744 (first glyph: ROM 24 / ENG 23)
+SUMMARY adp1-beat-up-player.on: exact 0 / offset 33 / missing 11 / extra 6, mass 10253 (ROM 44 / ENG 39 se)
+$ tools/integration/labCompare.sh --resume /tmp/pcf2-k adp1-beat-up-player adp1-rock-smash-player adp1-withdraw-player
+labCompare: run dir /tmp/pcf2-k (resuming)
+labCompare: adp1-beat-up-player.on: skipped (--resume: /tmp/pcf2-k/adp1-beat-up-player.on.table.txt exists)
+labCompare: adp1-rock-smash-player.on done: SUMMARY adp1-rock-smash-player.on: exact 8 / offset 9 / missing 4 / extra 1, mass 411 (ROM 21 / ENG 18 se)
+labCompare: adp1-withdraw-player.on done: SUMMARY adp1-withdraw-player.on: exact 0 / offset 12 / missing 4 / extra 0, mass 104 (ROM 16 / ENG 12 se)
+-- summary (/tmp/pcf2-k/summary.txt)      # all three labs, then the -- damage block
+```
+A table without a SUMMARY line (killed mid-lab) is redone (add `--reuse-rom` to reuse its ROM capture); a table that has one but whose lines are missing from summary.txt / damage.txt (killed between the table write and the appends) gets them re-appended on skip.
+Run the same command line again with `--resume DIR` after each timeout until every lab prints "skipped".
+
+## 3. lsd194Census.sh with no `LSD194_SHARDS` runs all 1000 seeds silently
+
+Before: no output about the range; the default is `0 1 2 ... 9` (seeds 0..999, 10+ min per arm) while briefs want 0..199. The default is unchanged. Now one stderr line at start, and the header documents `LSD194_SHARDS="0 1"` for 0..199:
+```
+$ sh tools/integration/lsd194Census.sh /tmp/cen HEAD:off
+lsd194Census: 10 shard(s) of 100 seeds, seeds 0..999 per arm (the default: all ten shards; to restrict, set LSD194_SHARDS, e.g. LSD194_SHARDS="0 1" for seeds 0..199)
+$ LSD194_SHARDS="0 1" sh tools/integration/lsd194Census.sh /tmp/cen HEAD:off
+lsd194Census: 2 shard(s) of 100 seeds, seeds 0..199 per arm
+$ LSD194_SHARDS="3 5 6" sh tools/integration/lsd194Census.sh ...        -> seeds 300..399 500..699 per arm
+```
+(Checked with an invalid tree-ish so the line shows without running the census; a real `LSD194_SHARDS=0 LSD194_SHARD_SEEDS=2 ... HEAD:off` smoke run printed `1 shard(s) of 2 seeds, seeds 0..1 per arm` and ran.)
+
+## 4. labCompare `--reuse-rom` from a worktree whose main checkout has no labcmp dir
+
+Before: with `--reuse-rom` and no capture anywhere, the script silently re-probed the ROM (no message about the cache at all).
+After: a miss says where it looked and what fixes it (stderr):
+```
+$ tools/integration/labCompare.sh --reuse-rom --out /tmp/pcf2-a adp1-beat-up-player adp1-rock-smash-player
+labCompare: adp1-beat-up-player.on: reusing ROM files /tmp/pcf2-before/adp1-beat-up-player.on.{rom,se}.json (...)       # (a hit prints as before)
+labCompare: adp1-rock-smash-player.on: --reuse-rom found no ROM capture with this lab file / ROM build / probe scripts / --frames; looked in: /tmp/pcf2-a, /tmp, .integration/evidence/labcmp (not a dir), (the main checkout has no labcmp dir); probing the ROM instead. Fix: --rom-from DIR, DIR = a run dir or a dir of run dirs holding adp1-rock-smash-player.on.{rom,se,fp} (e.g. another checkout's .integration/evidence/labcmp)
+```
+(The first run here, with `--out /tmp/pcf2-before`, had found nothing and printed nothing; the second reused it through the parent-dir search.)
