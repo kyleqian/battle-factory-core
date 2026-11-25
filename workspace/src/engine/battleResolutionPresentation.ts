@@ -2964,6 +2964,11 @@ const CHARGE_TURN_CHAIN_BASE_ROWS = 2;
  * rows after it: 28 - (25 - 8) = 11.
  */
 const CHARGE_TURN_AFTER_CONFUSION_SOUND_LEAD_ROWS = 11;
+/**
+ * dgt1 (Scene ON): the same detour after a wake-up / thaw (`BattleScript_MoveUsedWokeUp` returns to `FirstChargingTurn+0`; T2 s2230 d5, the only ROM window: SE 203 ROM 116 against
+ * engine 129 after the commit, every later row of the turn within 1). The clock runs 13 rows late there.
+ */
+const CHARGE_TURN_AFTER_WAKE_UP_SOUND_LEAD_ROWS = 13;
 function chargeTurnOpenerExecution(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
   for (let i = index - 1; i >= 0; i -= 1) {
     const candidate = events[i]!;
@@ -2990,7 +2995,8 @@ function chargeTurnSoundLead(events: readonly BattleKernelSemanticEvent[], index
       // A charger that woke up / thawed first (s2230 Bounce, E = 79) reaches the opener after a detour presented as its own commands: E is no longer the rows to the animation.
       const before = events[i - 1];
       if (before !== undefined && instructionExecutionOf(before) < instructionExecutionOf(candidate)) {
-        return before.provenance?.sourceLabel === CONFUSION_HEAD_SCRIPT ? { soundAgeLeadFrames: CHARGE_TURN_AFTER_CONFUSION_SOUND_LEAD_ROWS } : {};
+        if (before.provenance?.sourceLabel === CONFUSION_HEAD_SCRIPT) return { soundAgeLeadFrames: CHARGE_TURN_AFTER_CONFUSION_SOUND_LEAD_ROWS };
+        return before.provenance?.sourceLabel === WAKE_UP_SCRIPT ? { soundAgeLeadFrames: CHARGE_TURN_AFTER_WAKE_UP_SOUND_LEAD_ROWS } : {};
       }
       return { soundAgeLeadFrames: CHARGE_TURN_SOUND_LEAD_BASE_ROWS - instructionExecutionOf(candidate) };
     }
