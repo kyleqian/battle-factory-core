@@ -43,7 +43,7 @@ to the seed whose 85..100% roll gives the ROM's damage (switch 105 -> 61, stay 1
 - Frame 693 (both scenes): the first menu-bounce frame after the prompt (one frame; OFF 693 equals OFF 692 in the ROM). Same class as the stay control's prompt-entry frames (ON 624..625).
 - Idle bounce phase after the prompt: the engine's bounce starts 9 frames before the ROM's. The no-switch stay control shows the identical 9-frame offset, so it predates psw1 and is unrelated to Pursuit. Not touched.
 - Scene OFF 559..639 (max 160 px): the player send-in ball arc. Scene OFF keeps the fitted species-93 arc (`playerMonY` is only species-keyed in Scene ON, pfb229); BLASTOISE's ROM arc differs by a few pixels of ball shading. With the species-keyed arc enabled in OFF, 540..660 is 121 / 121 exact, so this is the cause. Not applied: it changes every Scene OFF player send-in and there is no OFF control for other species in this step (the brief keeps OFF unchanged except the recall order). A one-line follow-up (`command.battler === 0 ? ...` at the `playerMonY` line of `battleResolutionPresentationRender.ts`).
-- AI-side interception (the opponent switching while the player holds Pursuit): `withSynthesizedAiSwitchRecallEvents` does not recall around it; no withdraw line / recall order work or ROM capture done. Not claimed.
+- AI-side interception (the opponent switching while the player holds Pursuit): `withSynthesizedAiSwitchRecallEvents` does not recall around it; no withdraw line / recall order work or ROM capture done. **LANDED by psw2** (`docs/psw2-pursuit-ai-switchout.md`).
 - The sprite-order host history after the interception body is unproved beyond what the first body needs; later Pursuit bodies after it keep their existing approximate/decline rules.
 
 ## Gates

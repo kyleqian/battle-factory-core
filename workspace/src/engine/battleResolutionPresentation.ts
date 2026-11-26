@@ -1407,6 +1407,12 @@ const PURSUIT_INTERCEPT_PAUSE_ROWS = 33;
  */
 export const PURSUIT_INTERCEPT_RECALL_LEAD_ROWS = 17;
 /**
+ * psw2: rows from the interception's effectiveness print to the AI's `returnatktoball` visuals (BattleScript_DoSwitchOut+0x9, SE_BALL_OPEN:
+ * ROM 2497 ON / 1985 OFF, labs psw2-pursuit-ai-switch-{on,off}); the switch-out command is lead + 32 rows long (SE 114 at +0xc, the
+ * "sent out" print at +0x18 and the send-in SE at +0x1d then follow on their ROM rows).
+ */
+const PURSUIT_INTERCEPT_AI_RECALL_LEAD_ROWS = 12;
+/**
  * psw1: the player's recall fade (`fadeTick`, render's MID_BATTLE_SWITCH_FADE_BASE_TRACE clock) starts at the recall, which an
  * interception delays past the Pursuit loop. The clock drops the pause rows the RETURNMON hold gained and stands still while the
  * Pursuit commands run, so the fade begins with the switch-out command as in an uninterrupted switch.
@@ -7617,7 +7623,9 @@ export function projectBattleResolutionCommands(
             : forcedRemoval
               ? { timing: FORCED_SWITCH_OUT_TIMING, skipAnimation: true as const }
               : interceptedRecall
-                ? { timing: Object.freeze({ minimumFrames: SWITCH_OUT_TIMING.minimumFrames + PURSUIT_INTERCEPT_RECALL_LEAD_ROWS - 1 }), leadFrames: PURSUIT_INTERCEPT_RECALL_LEAD_ROWS }
+                ? battler === 1
+                  ? { timing: Object.freeze({ minimumFrames: SWITCH_OUT_TIMING.minimumFrames + PURSUIT_INTERCEPT_AI_RECALL_LEAD_ROWS }), leadFrames: PURSUIT_INTERCEPT_AI_RECALL_LEAD_ROWS }
+                  : { timing: Object.freeze({ minimumFrames: SWITCH_OUT_TIMING.minimumFrames + PURSUIT_INTERCEPT_RECALL_LEAD_ROWS - 1 }), leadFrames: PURSUIT_INTERCEPT_RECALL_LEAD_ROWS }
                 : { timing: SWITCH_OUT_TIMING }),
         }));
       }
@@ -7964,11 +7972,22 @@ export function projectBattleResolutionCommands(
   const finalCommand = commands[commands.length - 1];
   if (finalCommand?.type === "turn-end" && commands[commands.length - 2]?.type === "switch-in"
     && events.some((event) => event.provenance?.sourceLabel === "BattleScript_PursuitDmgOnSwitchOut")) {
-    commands[commands.length - 1] = Object.freeze({ ...finalCommand, timing: Object.freeze({ ...finalCommand.timing, minimumFrames: finalCommand.timing.minimumFrames - PURSUIT_INTERCEPT_TURN_END_TRIM_ROWS }) });
+    const aiSwitch = commands.some((command) => command.type === "switch-out" && command.battler === 1);
+    commands[commands.length - 1] = Object.freeze({ ...finalCommand, timing: Object.freeze({ ...finalCommand.timing, minimumFrames: finalCommand.timing.minimumFrames + (aiSwitch ? PURSUIT_INTERCEPT_AI_TURN_END_ROWS : -PURSUIT_INTERCEPT_TURN_END_TRIM_ROWS) }) });
   } else if (entryScriptEndsSegment === 0 && finalCommand?.type === "turn-end") {
     commands[commands.length - 1] = Object.freeze({ ...finalCommand, timing: Object.freeze({ ...finalCommand.timing, minimumFrames: finalCommand.timing.minimumFrames - ENTRY_SCRIPT_PLAYER_TURN_END_TRIM_FRAMES }) });
   }
   applyHpHitTails(commands, hpLeadRows);
+  if (commands.some((command) => command.type === "switch-out" && command.battler === 1)
+    && events.some((event) => event.provenance?.sourceLabel === "BattleScript_PursuitDmgOnSwitchOut")) {
+    const hpAt = commands.findIndex((command) => command.type === "hp" && command.battler === 1);
+    const hp = commands[hpAt];
+    const afterHp = commands[hpAt + 1];
+    if (hp?.type === "hp" && afterHp?.type === "message" && afterHp.timing.holdFrames !== undefined && "tailFrames" in hp.timing) {
+      commands[hpAt] = Object.freeze({ ...hp, timing: Object.freeze({ ...hp.timing, tailFrames: (hp.timing.tailFrames ?? 0) + PURSUIT_INTERCEPT_AI_HP_TAIL_ROWS }) });
+      commands[hpAt + 1] = Object.freeze({ ...afterHp, timing: Object.freeze({ ...afterHp.timing, holdFrames: afterHp.timing.holdFrames - PURSUIT_INTERCEPT_AI_HP_TAIL_ROWS }) });
+    }
+  }
   return Object.freeze(commands);
 }
 
@@ -8284,19 +8303,24 @@ function withSynthesizedSwitchRecallEvents(
  * ROM prints STRINGID_RETURNMON ("<TRAINER> withdrew <MON>!") and runs `returnatktoball` (`OpponentHandleReturnMonToBall` ->
  * `DoSwitchOutAnimation`, B_ANIM_SWITCH_OUT_OPPONENT_MON, the same 32-frame span as the player's) before that draw: both receipts are
  * synthesized ahead of the summary exactly as the player's are (negative sequences, their own dispatcher so the Focus Punch
- * pre-pass / menu-SE terms keyed on the player's voluntary switch do not move). A switch after a move body in the segment
- * (Pursuit's interception) is left as the kernel emits it.
+ * pre-pass / menu-SE terms keyed on the player's voluntary switch do not move). psw2: when the player's Pursuit intercepts the switch the
+ * withdraw line leads the interception body and the recall follows it (the player-side order, docs/psw1-pursuit-switchout.md).
  */
 function withSynthesizedAiSwitchRecallEvents(
   events: readonly BattleKernelSemanticEvent[],
 ): readonly BattleKernelSemanticEvent[] {
+  // psw2: the player's Pursuit intercepts the AI's switch (battle_scripts_1.s BattleScript_DoSwitchOut :3103, BattleScript_PursuitDmgOnSwitchOut :3123; the psw1 order with the roles reversed): the
+  // withdraw line comes first, the recall (`returnatktoball`) only after the interception's hp tail, right before BattleScript_DoSwitchOut's
+  // summary draw. Any other earlier move body or hidden battler-1 event is a different turn shape and keeps the kernel's order.
+  const isInterception = (event: BattleKernelSemanticEvent) => event.provenance?.sourceLabel === "BattleScript_PursuitDmgOnSwitchOut";
   const summaryAt = events.findIndex((event, index) =>
     event.payload.kind === "draw-party-status-summary" && event.payload.battler === 1
     && event.provenance?.sourceLabel === "BattleScript_DoSwitchOut"
-    && !events.slice(0, index).some(({ payload }) =>
-      (payload.kind === "animation" && payload.animationId === "MOVE_ANIMATION")
-      || (payload.kind === "set-battler-sprite-visibility" && payload.battler === 1 && payload.invisible)));
+    && !events.slice(0, index).some((earlier) =>
+      (earlier.payload.kind === "animation" && earlier.payload.animationId === "MOVE_ANIMATION" && !isInterception(earlier))
+      || (earlier.payload.kind === "set-battler-sprite-visibility" && earlier.payload.battler === 1 && earlier.payload.invisible)));
   if (summaryAt < 0) return events;
+  const interceptionAt = events.slice(0, summaryAt).findIndex(isInterception);
   const provenance = (opcodeName: string) => Object.freeze({
     programCounter: -1,
     opcodeId: -1,
@@ -8306,23 +8330,27 @@ function withSynthesizedAiSwitchRecallEvents(
     sourceStatementLine: -1,
     instructionExecution: -1,
   });
+  const returnedMessage: BattleKernelSemanticEvent = Object.freeze({
+    sequence: -4,
+    payload: Object.freeze({
+      kind: "message",
+      messageId: "STRINGID_RETURNMON",
+      substitutions: Object.freeze([]),
+      introBattler: 1 as const,
+    }),
+    provenance: provenance("B_SCR_OP_PRINTSTRING"),
+  });
+  const returnToBall: BattleKernelSemanticEvent = Object.freeze({
+    sequence: -3,
+    payload: Object.freeze({ kind: "set-battler-sprite-visibility", battler: 1 as const, invisible: true }),
+    provenance: provenance("B_SCR_OP_RETURNATKTOBALL"),
+  });
+  const messageAt = interceptionAt >= 0 ? interceptionAt : summaryAt;
   return Object.freeze([
-    ...events.slice(0, summaryAt),
-    Object.freeze({
-      sequence: -4,
-      payload: Object.freeze({
-        kind: "message",
-        messageId: "STRINGID_RETURNMON",
-        substitutions: Object.freeze([]),
-        introBattler: 1 as const,
-      }),
-      provenance: provenance("B_SCR_OP_PRINTSTRING"),
-    }),
-    Object.freeze({
-      sequence: -3,
-      payload: Object.freeze({ kind: "set-battler-sprite-visibility", battler: 1 as const, invisible: true }),
-      provenance: provenance("B_SCR_OP_RETURNATKTOBALL"),
-    }),
+    ...events.slice(0, messageAt),
+    returnedMessage,
+    ...events.slice(messageAt, summaryAt),
+    returnToBall,
     ...events.slice(summaryAt),
   ]);
 }
@@ -8974,6 +9002,17 @@ const ENTRY_SCRIPT_OPPONENT_TAIL_EXTRA_FRAMES = 8;
 const ENTRY_SCRIPT_PLAYER_TURN_END_TRIM_FRAMES = 5;
 /** psw1: an intercepted switch ends the turn at its send-in (the foe's action was consumed): the box clear / prompt come 5 rows sooner (ROM dense, both scenes). */
 const PURSUIT_INTERCEPT_TURN_END_TRIM_ROWS = 5;
+/**
+ * psw2: the player's Pursuit hit on the foe ends its hp bar 1 row later than the foe's own hit does: the effectiveness print's first glyph
+ * is ROM row +1 (Scene ON 2396 / OFF 1884, labs psw2-pursuit-ai-switch-{on,off}); its hold shortens by the same row so the recall
+ * (BattleScript_DoSwitchOut+0x9) keeps its row.
+ */
+const PURSUIT_INTERCEPT_AI_HP_TAIL_ROWS = 1;
+/**
+ * psw2: the turn ends at the AI's intercepted send-in (the player's Pursuit consumed the foe's action) and "What will X do?" opens 3 rows
+ * past the generic turn-end block (ROM 2247 OFF / 2795 ON), where the player's own intercepted switch ends 5 rows sooner.
+ */
+const PURSUIT_INTERCEPT_AI_TURN_END_ROWS = 3;
 const ENTRY_SCRIPT_TRAILING_ROWS: Readonly<Record<string, number>> = Object.freeze({
   BattleScript_IntimidateActivatesLoop: 4,
   BattleScript_TraceActivates: 0,
