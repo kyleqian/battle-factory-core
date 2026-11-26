@@ -8577,10 +8577,12 @@ function turnOpensWithAsleepPrint(state: BattleResolutionPresentationState): boo
  * rows 8 / 9 / 11). The walk's `before-turn` end puts the status command + print on row 7 for every u, so the print waits u - 1 rows.
  */
 function turnOpensWithAsleepPrintHold(state: BattleResolutionPresentationState): number {
-  if (!sceneOffOf(state) || !turnOpensWithAsleepPrint(state)) return 0;
+  if (!turnOpensWithAsleepPrint(state)) return 0;
   const first = state.segments[0]!.events.find((event) => event.payload.kind !== "set-battler-status-data");
   const u = first?.provenance?.instructionExecution;
-  return u === undefined || u < USED_MOVE_LEAD_MIN_U || u > USED_MOVE_LEAD_MAX_U ? 0 : u - 1;
+  if (u === undefined || u < USED_MOVE_LEAD_MIN_U || u > USED_MOVE_LEAD_MAX_U) return 0;
+  // sac2 (Scene ON, ROM labs sac2-asleep-*-on, no damage roll): the head's SE 197 / later rows are u - 2 early without a hold (u = 2 Rest / Rain Dance / Splash exact, 3 Double Team -1, 4 Swords Dance / Harden / Growl -2).
+  return sceneOffOf(state) ? u - 1 : u - USED_MOVE_LEAD_MIN_U;
 }
 function sceneOffOf(state: BattleResolutionPresentationState): boolean {
   return ((state.segments[0]?.beforeRules.rulesContext.hitMarker ?? 0) & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0;
