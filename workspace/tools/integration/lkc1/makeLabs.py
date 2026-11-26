@@ -2,6 +2,7 @@
 """lkc1: locked-move continuation labs (tools/battle-lab/lkc1-*-{on,off}.json): Ice Ball / Rollout / Outrage locked for several turns against a Dragon Rage foe.
 the locker is Rattata L100 (fast) or Shuckle L100 (slow), the other side uses Dragon Rage (fixed 40; the player mashes A every 30 frames when it is not the locker).
 a = player fast locker, c = player slow locker, d = foe fast locker, b = foe slow locker.
+mhwg / mhwg-ctl: the player (Rattata L100, fast) uses Fury Swipes (154) / Scratch (10), the foe (Shuckle L100) Water Gun (55): the next action after a multi-hit end (T2Y s2736 d1, WATER_GUN +18).
 usage: makeLabs.py [name ...]"""
 import json
 import sys
@@ -39,3 +40,15 @@ for mv, mid in MOVES.items():
             lab["trace"]["segments"] = seg
             json.dump(lab, open(LAB / f"{name}-{scene}.json", "w"))
         print(name)
+
+for name, first in (("lkc1-mhwg", 154), ("lkc1-mhwg-ctl", 10)):
+    if want and name not in want:
+        continue
+    pm, fm = mon(RAT[0], RAT[1], [first]), mon(SHU[0], SHU[1], [55])
+    for scene in ("on", "off"):
+        lab = json.loads(json.dumps(base_on))
+        lab["profile"] = f"battle-scene-{scene}"
+        lab["overrides"]["parties"] = {"player": [pm] * 3, "opponent": [fm] * 3}
+        lab["trace"]["segments"] = [{"frames": 2, "buttons": ["A"]}, {"frames": 18, "buttons": []}, {"frames": 2, "buttons": ["A"]}, {"frames": 1500, "buttons": []}]
+        json.dump(lab, open(LAB / f"{name}-{scene}.json", "w"))
+    print(name)
