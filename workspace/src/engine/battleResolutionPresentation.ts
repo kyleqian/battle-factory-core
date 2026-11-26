@@ -8411,7 +8411,8 @@ function usedMovePrintLeadU(state: BattleResolutionPresentationState, handoff: B
   const chargeBox = sceneOff && first.payload.messageId === "STRINGID_EMPTYSTRING3" && first.provenance?.sourceLabel === CHARGE_TURN_SCRIPT;
   // ecm1: Scene ON's ConfusedNoMore head waits the same u - 2 (the hold only: the sound leads and `usedMovePrintU` keep the plain turn's rule).
   const headLabel = first.provenance?.sourceLabel ?? "";
-  const head = sceneOff ? OFF_HEAD_PRINT_LABELS.has(headLabel) : forHold && (headLabel === CONFUSION_NO_MORE_HEAD_SCRIPT || headLabel === CONFUSION_HEAD_SCRIPT);
+  // sac1: the InLove head waits u - 2 too (ROM lab sac1-inlove-facade-on: Facade u = 5, print and SE 212 -3 without it; Seismic Toss u = 2 was exact).
+  const head = sceneOff ? OFF_HEAD_PRINT_LABELS.has(headLabel) : forHold && (headLabel === CONFUSION_NO_MORE_HEAD_SCRIPT || headLabel === CONFUSION_HEAD_SCRIPT || headLabel === IN_LOVE_HEAD_SCRIPT);
   if (first.payload.messageId !== "STRINGID_USEDMOVE" && !chargeBox && !head) return null;
   const u = first.provenance?.instructionExecution;
   return u === undefined || u < USED_MOVE_LEAD_MIN_U || u > USED_MOVE_LEAD_MAX_U ? null : u;
