@@ -289,6 +289,8 @@ export { LEECH_SEED_DRAIN_SCRIPT_AGE };
 export const CASTFORM_CHANGE_SCRIPT_AGE = 5;
 /** wsh1: command age -> script frame of General_WishHeal / General_FutureSightHit / General_FocusBand (calibrated on the T2 ROM rows, docs/wsh1-general-anim-commands.md). */
 export const WISH_HEAL_SCRIPT_AGE = 6;
+/** wsh3: behind a message tail (a hit / miss / failure print, only sprite-visibility between) the T2 command starts 4 .. 5 rows ahead of the ROM's script row (ROM SE = MoveEnd + 46 in all four s3738 windows), so the SE plays that much later; after an hp tail (labs, s3738 d6 / d30) it stays 0. */
+export const WISH_HEAL_MESSAGE_TAIL_LEAD = 5;
 /** hit2: the ROM's gAnimScriptActive rises 6 rows after the command (lab etp1-futuresight-on: rise 2865, command 2859; the first SE is script row 3, 2868), as Wish's 6. */
 export const FUTURE_SIGHT_HIT_SCRIPT_AGE = 6;
 export const FOCUS_BAND_SCRIPT_AGE = 0;
@@ -393,7 +395,11 @@ export function emitGeneralAnimSounds(after: BattleResolutionPresentationState |
       } else if (command.animation === "HELD_ITEM_EFFECT") {
         emitOpsAt(heldItemEffectOps(command.battler), { attackerSide: side, targetSide: other }, elapsed - (command.timing.minimumFrames - HELD_ITEM_EFFECT_COMMAND_FRAMES), true);
       } else if (command.animation === "WISH_HEAL") {
-        emitOpsAt(generalVariant("General_WishHeal", command.battler), { attackerSide: side, targetSide: other }, elapsed - WISH_HEAL_SCRIPT_AGE, true);
+        const own = after.segments[after.segmentIndex]!.commands;
+        let before = after.commandIndex - 1;
+        while (before >= 0 && own[before]!.type === "sprite-visibility") before -= 1;
+        const lead = before >= 0 && own[before]!.type === "message" ? WISH_HEAL_MESSAGE_TAIL_LEAD : 0;
+        emitOpsAt(generalVariant("General_WishHeal", command.battler), { attackerSide: side, targetSide: other }, elapsed - (WISH_HEAL_SCRIPT_AGE + lead), true);
       } else if (command.animation === "FUTURE_SIGHT_HIT") {
         emitOpsAt(generalVariant("General_FutureSightHit", command.battler), { attackerSide: side, targetSide: other }, elapsed - FUTURE_SIGHT_HIT_SCRIPT_AGE, true);
       } else if (command.animation === "FOCUS_BAND") {
