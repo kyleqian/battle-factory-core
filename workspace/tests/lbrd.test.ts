@@ -96,7 +96,9 @@ interface WonLobby {
 // loses (the six WIN_TWO-role cases fail; RETIRE and the loss keep 10). A scan of 0..5 in the WIN_TWO role (scratch copies of this file) found 0 passing all 15 (2 / 4 fail the two continuation cases, 1 / 3 / 5 fail 10).
 // ohs1 (Scene OFF pre-move ConfusedNoMore / InLove prints hold 64 + 5 / 64 + 6 before the used print: every OFF soak trajectory with such a print shifts frames): 10's challenge-2 loss case no longer plays out
 // (it never loses before the stop condition). A scan of 0..15 (minus 10) in the loss role (scratch copies of this file) found 0, 2 and 4 passing; the WIN_TWO and RETIRE roles still pass on 0 / 10, so only the loss role moves, to 0.
-const WIN_TWO_SEED = 0;
+// sse1 (Scene OFF Speed Boost / stat-berry tails after a hit, ROM labs sse1-sb-*-off / sse1-bry-liechi-*-off; docs "sse1"): 0's two Scene OFF continuation cases lose (Received "loss" / playOn never stops).
+// A scan of 1..17 in the WIN_TWO role (scratch copy of this file) found 2, 13, 14 and 17 passing all 15 cases (1 fails 10, 4 fails 2, 10 fails 6), so WIN_TWO_SEED = 2; RETIRE_SEED and WIN_THEN_LOSE_SEED keep 0.
+const WIN_TWO_SEED = 2;
 // prz2 (BattleScript_MoveUsedIsParalyzed head hold 64 + 1 Scene ON, PKMNISPARALYZED a transition print, ROM rows T2 ON s165 si41 / s3738 si93; docs/aud251-s11-scoreboard-refresh.md "prz2"): 10's retire case now loses
 // its continuation before the retire prompt (Received "loss"); a scan of 0..15 on a scratch copy of the retire case found 0, 2, 4, 13 and 14 passing it, so RETIRE_SEED = 0 (the other two roles keep 0).
 const RETIRE_SEED = 0;

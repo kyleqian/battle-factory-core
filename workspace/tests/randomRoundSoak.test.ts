@@ -1129,12 +1129,15 @@ describe("Milestone M-B step 2: effectiveness-aware winning policy", () => {
       // 40615 -> 40590 (-25 over the game's ticks); same battle 2 / depth 1 / turn 24 / roundLost. A trajectory pin, not a ROM frame.
       // hih1 (the ConfusedNoMore head opens on the action-transition rule, T2 ON s8108 d3 head ROM 158 / engine 149; TWO_TURN_AFTER_CONFUSION_PRINT_ROWS 57 -> 68, s8108 d12 ROM used glyph row 285):
       // the exploring presses land on new phases, a new trajectory: 40590 / turn 24 -> 39428 / turn 22; same battle 2 / depth 1 / OK / roundLost. A trajectory pin, not a ROM frame.
-      frames: 39428,
+      // lsd2 (a capped stat-up move's "won't go higher" print follows BattleScript_EffectStatUpAfterAtkCanceler's `pause B_WAIT_TIME_SHORT`: used print -> print +38 rows,
+      // ROM labs lsd2-dtcap-first-on / swords-dance-cap-wontincrease-off 2206 -> 2266; the exploring presses land on new phases): 39428 / turn 22 -> 41951 / turn 25; same battle 2 / depth 1 / OK / roundLost. A trajectory pin, not a ROM frame.
+      // + sse1 (Scene OFF Speed Boost / stat-berry tails after a hit, ROM labs sse1-*-off): re-pinned on the merged tree: 41951 -> 41955 (turn 25, battle 2 / depth 1 / OK / roundLost unchanged).
+      frames: 41955,
       outcome: "OK",
       endState: "roundLost",
       maxBattleDepth: 1,
       battle: 2,
-      turn: 22,
+      turn: 25,
     });
     expect(runSeed(1, options)).toMatchObject({
       // msg175: 26878 -> 26810 (shorter used prints); trn178 (the Scene OFF action-transition pause): 26810 -> 27058; same battle / turn / end state.
