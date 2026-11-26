@@ -7006,6 +7006,8 @@ The message-start lead and the animation age land together: B and C alone move t
 
 ### Recipe: `tools/integration/prz1/recipe.patch` (src only, 80 lines, `git apply` clean on `9d4c836d1`)
 
+**LANDED by prz2** (`d109585cd`; `git apply` clean on `c2cdbf4a3`, which already carried fpl3's Focus Punch change in the same files; the new constants were moved above the pmk1 comment).
+
 1. `ACTION_TRANSITION_NEXT_PRINTS` += `STRINGID_PKMNISPARALYZED` (both scenes).
 2. `PRE_MOVE_PARALYSIS_STATUS_ANIMATION_TIMING` (hold 64 + 1) for `BattleScript_MoveUsedIsParalyzed`, Scene ON only.
 3. `statusAnimationScriptAge`: `PRZ` joins SLP / CONFUSION / INFATUATION at age 0.
@@ -7023,7 +7025,7 @@ The new constants sit between the pmk1 doc comment and the in-love constants (co
 
 The t2k14 estimate was -90 .. -190 ON; this recipe takes the low end (-94). Labs (`labCompare.sh --scene auto --match-damage`, 13 candidate labs, before in `lab-base`, after in `lab-after`): only `chs1-prz-short-on` moves (PRINTS mass 13 -> 1, exact 1 -> 2; SE mass stays 0); the other 12 are identical (Thunder Wave / Stun Spore / Glare / Thunderbolt / Body Slam / Thunder / hcr2 / btn2-static 0 mass; `bht1-status-{pfirst,ofirst}-on` stay at the earlier 114, a damage-roll difference, not this path).
 
-### Tests the recipe moves (the other 32 targeted files in the PRZ / transition / hp-tail neighbourhood pass: 778 tests in 34 files, 2 fail)
+### Tests the recipe moves (**LANDED by prz2**: the PRZ exception below) (the other 32 targeted files in the PRZ / transition / hp-tail neighbourhood pass: 778 tests in 34 files, 2 fail)
 
 - `tests/sa125StatusAnimationCommand.test.ts` "each status-animation command sits at its receipt ...": unanchored 35 -> 41 (limit `< total / 5` = 35), anchored 181 -> 175.
 - `tests/sag130StatusSeGate.test.ts` "every gated class lands its following print on the ROM row": unanchored 18 -> 35, anchored 186 -> 169 (limit 33.8).
@@ -7179,3 +7181,21 @@ Base `0dbc8a7ac` (engine `5f8e02d71`); code + pins `f612dd1cb`. Presentation / s
 **Pins (re-pinned as fps1's patch had them; each names the origin).** `fpp150FocusPunchPrePassPresentation` (OFF handoff 1 -> 5 frames; glyphs 72 / 109 / 215 -> 76 / 113 / 219, ON 72 / 199 / 305 -> 76 / 203 / 309, `pass` true -> false), `fpc180FocusPunchLive` (OFF `[72, 109, 209, 246]` -> `[76, 113, 213, 250]`, ON 299 -> 303, `5 + u` cards +4, fallback hold `LEAD - 9`, fpr1 lead -2 -> 2) and `ont193SceneOnTails` (ON `[199, 424]` -> `[203, 428]`, `[199]` -> `[203]`, OFF `[109, 246]` -> `[113, 250]`): these compare turn-order-anchored rcp143 R4 / fpc177 rows, which are 4 rows earlier than the commit-relative labs and T2 windows (the open conflict named in the fps1 section stands: a ROM capture of the R4 focus arm with its A press frame would settle which origin the pins should keep; the three commit-relative sources and 140 T2 rows say the engine was 4 early). New pin `tests/fpl3UnheldPrePass.test.ts` (hold 4, ages 1 / 5, fallback 7 / 11, USEDMOVE lead untouched, body lead 2 / -2, lost-focus 13 / 3 and 17 / 7, the command flag).
 
 **Left.** The continuation (forced-turn) pre-pass is pinned by one lab pair and one T2 window (s1415 si101, unchanged at 15; the `-4` there is a fitted term of fpl2's `+11`, not a separate rule). The unheld lost-focus and fallback leads (17 / 7 / 11) have no ROM window of their own (no lab of a forced turn with a lost-focus strike or a non-USEDMOVE next print); they are the pre-fps1 values, kept by construction. s310 si5 strike print and SE 152 / 228 / 102 (-1), s1415 d49 SE 144 +2, d47 SE 135 +1: D4-sized.
+
+## prz2 (ts lane, main tree): prz1's paralysis recipe landed
+
+**Landed (`d109585cd`):** `tools/integration/prz1/recipe.patch` as measured (`ACTION_TRANSITION_NEXT_PRINTS` += `STRINGID_PKMNISPARALYZED` both scenes; `PRE_MOVE_PARALYSIS_STATUS_ANIMATION_TIMING` 64 + 1 for `BattleScript_MoveUsedIsParalyzed`, Scene ON; `statusAnimationScriptAge` PRZ at 0 (a one-line addition to the SLP / CONFUSION / INFATUATION list, fbs1 adds FRZ / BRN to the same line); `paralysisSecondaryNext` hp tail 7 before a neutral-hit PRZ, ON). Presentation / sound timing only; no rule, damage, RNG or event-order change.
+
+| | base `c2cdbf4a3` | prz2 |
+|---|---|---|
+| T2 ON mass / exact (25 seeds) | 2,340 / 4,519 | **2,246 / 4,527** (-94 / +8), 0 missing / 0 extra |
+| T2 OFF mass / exact (24 seeds) | 331 / 950 | 331 / 950 (unchanged), 0 / 0 |
+| labs, 13 prz1 candidates (`labCompare --scene auto --match-damage`) | `chs1-prz-short-on` PRINTS mass 13 (exact 1) | PRINTS mass 1 (exact 2); SE mass stays 0; the other 12 identical (`bht1-status-*` stay 114, a damage-roll difference) |
+| labs, five PRZ labs in Scene OFF (`--scene off`) | identical before / after | |
+| census 0..199 eventsDigest (`lsd194Census.sh`, `rst197CensusDelta.py --digest`) | | 200 / 200 identical ON and OFF; ON 14 battles' commands changed, OFF 0 command changes at equal type sequence |
+
+**Scene OFF note (not ROM-measured):** `STRINGID_PKMNISPARALYZED` as an action-transition print also applies in Scene OFF (the rule is scene-independent: `MoveUsedIsParalyzed` is reached through `attackcanceler` like the confusion / asleep / in-love heads), so in 34 of the 200 census battles per scene the OFF command list gains the transition `move-animation` pause before a paralysis head that follows another action (e.g. seed 2, after "used LIGHT SCREEN!"). T2 OFF sound and every OFF lab are unchanged, but no OFF lab or T2 OFF window has a full-paralysis head after another action, so that OFF row count is source-derived, not a ROM receipt. Left for a lab: one OFF lab with a first mover's action then a paralysed second mover (ROM seed scan).
+
+**Tests:** `tests/sa125StatusAnimationCommand.test.ts` and `tests/sag130StatusSeGate.test.ts` get a named PRZ exception (`prz2PreMoveParalysisOffHold`: the OFF "can't move" head print 64 + 3 is read at the ON 64 + 1, ROM rows T2 ON s165 si41 / si43, s3738 si93, s5569 si39; `prz2NeutralHitParalysisNext`: the ON hp before a neutral-hit PRZ, bar + 1 + tail 7, is read at the OFF 28-row floor, ROM rows T2 ON s2741 si5, s2230 si3 / si7 and lab `chs1-prz-short-on`), like cfa1 / chs1 for confusion: sa125 181 anchored / 35 unanchored (limit unchanged), sag130 184 / 20. `tests/lbrd.test.ts` RETIRE_SEED 10 -> 0 (10's retire case lost its continuation, Received "loss"; a scan of 0..15 found 0 / 2 / 4 / 13 / 14 passing it). `tests/helpers/iu120Rows.ts` has no PRZ row; the `tests/animation/live*` and `tests/fam1*` files (82) pass; `battleSoundTable.ts --check` current.
+
+**Left:** S3 Static (s2 si35, 7 mass): needs about +10 rows before the PRZ for the skipped `HitFromAtkAnimation+0xa` / MoveEnd / ApplySecondaryEffect rows; the engine has no event for them, so it is not built (new events would need the ability provenance; one T2 window). The D4-sized remainders (s2230 si3 +2 / si7 -1, s5569 si33, s8612 si29 / si37) and s2230 d1 Bounce +3 are untouched. Evidence: git-ignored `.integration/evidence/prz2/` (`lab-base`, `lab-after`, `labOFF-*`, `labP-*`, `t2-base`, `t2-after`, `cen`).
