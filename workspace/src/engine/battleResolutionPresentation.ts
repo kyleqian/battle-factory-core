@@ -260,6 +260,8 @@ function heldItemEffectAfterItemHealLead(events: readonly BattleKernelSemanticEv
 export const HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES = 9;
 /** hie7: the item animation directly after the player's faint-replacement send-in starts on the script's exec row (ROM s2230 d6, s5063 d45: exec -> SE 152 = 8). */
 export const HELD_ITEM_EFFECT_AFTER_SEND_IN_LEAD_FRAMES = 0;
+/** ark1 (ROM lab ark1-foesendleft-on, T2X s5321 d2, T2Y s9709 d10): the same end-turn item animation after the FOE's faint-replacement send-in launches 14 rows after the restart lead's row (SE 152 at exec + 8 as above, the engine's command opens on End2 +0). */
+export const HELD_ITEM_EFFECT_AFTER_FOE_SEND_IN_LEAD_FRAMES = 1;
 /**
  * wbh1 (docs/wbh1-battle-start-white-herb.md): the battle-start entry phase (factoryBattleStartEntry.ts) times a script's rows from the
  * kernel, so its held-item command starts on the `playanimation` row itself (BattleScript_WhiteHerbRet, ROM labs wbh1-*-on: the anim's
@@ -7317,6 +7319,7 @@ export function projectBattleResolutionCommands(
   const substituteFades: { at: number; battler: 0 | 1; sequence: number }[] = [];
   const statsChanges: { at: number; battler: 0 | 1; sequence: number; argument: number; frames: number; seGate: number; extraHold: number }[] = [];
   let playerSendInEnd = -1;
+  let foeSendInEnd = -1;
   const heldItemEffects: { at: number; battler: 0 | 1; sequence: number; frames: number; afterStatus: boolean; berryCureSlp?: boolean; seGate?: number; trapMove?: number; animation: "HELD_ITEM_EFFECT" | "WISH_HEAL" | "FUTURE_SIGHT_HIT" | "FOCUS_BAND" | "ITEM_KNOCKOFF" | "INGRAIN_HEAL" | "TURN_TRAP" }[] = [];
 
   for (let index = 0; index < events.length; index += 1) {
@@ -7633,6 +7636,7 @@ export function projectBattleResolutionCommands(
       const idleWeatherEarlyRows = (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 && weatherPrevious?.type === "general-animation"
         ? HELD_ITEM_EFFECT_IDLE_CONTROLLER_EARLY_ROWS.get(weatherPrevious.animation) : undefined;
       const lead = commands.length === playerSendInEnd ? HELD_ITEM_EFFECT_AFTER_SEND_IN_LEAD_FRAMES
+        : commands.length === foeSendInEnd && baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES ? HELD_ITEM_EFFECT_AFTER_FOE_SEND_IN_LEAD_FRAMES
         : idleWeatherEarlyRows !== undefined && baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES ? baseLead - idleWeatherEarlyRows
         : baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES
           ? heldItemEffectAfterStatusIconLead(events, index, weatherPrevious) ?? heldItemEffectAfterEnd2PrintLead(events, index)
@@ -8217,6 +8221,7 @@ export function projectBattleResolutionCommands(
         ...(sendIn.sendInLagElapsed === undefined ? {} : { sendInLagElapsed: sendIn.sendInLagElapsed + aiSwitchLead }),
       }));
       if (battler === 0 && sendInLabel === "BattleScript_FaintedMonSendOutNew") playerSendInEnd = commands.length;
+      if (battler === 1 && sendInLabel === "BattleScript_FaintedMonSendOutNew") foeSendInEnd = commands.length;
     }
   }
   if (pendingHealth.size !== 0) {

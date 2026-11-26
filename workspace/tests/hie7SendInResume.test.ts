@@ -6,7 +6,7 @@ import {
   BATTLE_RESOLUTION_NEXT_COMMAND_HANDOFF_FRAMES, LEECH_SEED_DRAIN_BODY_START_AGE, LEECH_SEED_DRAIN_SCRIPT_AGE, playerFaintReplacementSendOutTimingOfSegment,
 } from "../src/engine/battleResolutionPresentationRender";
 import { sceneOnPlayerForcedSwitchInDuration } from "../src/engine/switchInTail";
-import { HELD_ITEM_EFFECT_AFTER_SEND_IN_LEAD_FRAMES, HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES } from "../src/engine/battleResolutionPresentation";
+import { HELD_ITEM_EFFECT_AFTER_FOE_SEND_IN_LEAD_FRAMES, HELD_ITEM_EFFECT_AFTER_SEND_IN_LEAD_FRAMES, HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES } from "../src/engine/battleResolutionPresentation";
 import { LEECH_SEED_DRAIN_SCRIPT_AGE as MOVE_ANIM_SOUNDS_AGE } from "../src/engine/moveAnimSounds";
 
 const segmentWith = (rest: any[]): any => ({
@@ -51,6 +51,8 @@ describe("hie7: no controller-launch lag after the send-in", () => {
   it("the held-item restart lead is 0 after the send-in against 15 elsewhere; the drain age constant stays 7 globally", () => {
     expect(HELD_ITEM_EFFECT_AFTER_SEND_IN_LEAD_FRAMES).toBe(0);
     expect(HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES).toBe(15);
+    // ark1: the foe's faint-replacement send-in (ROM lab ark1-foesendleft-on: SE 152 and the heal print at exec + 8 / +14 rows after the restart lead's row)
+    expect(HELD_ITEM_EFFECT_AFTER_FOE_SEND_IN_LEAD_FRAMES).toBe(1);
     expect(LEECH_SEED_DRAIN_SCRIPT_AGE).toBe(7);
     expect(MOVE_ANIM_SOUNDS_AGE).toBe(7);
     expect(LEECH_SEED_DRAIN_BODY_START_AGE).toBe(21);
