@@ -2512,7 +2512,7 @@ function heldItemEffectAfterPrintLead(events: readonly BattleKernelSemanticEvent
   if (wait?.opcodeName !== "B_SCR_OP_WAITMESSAGE") return null;
   const waitFrames = WAIT_TIME_FRAMES[wait.operands[0]?.expression ?? ""];
   if (waitFrames === undefined) return null;
-  return HELD_ITEM_EFFECT_AFTER_PRINT_LEAD_FRAMES + moveEndExecution - printExecution - waitFrames - 2;
+  return HELD_ITEM_EFFECT_AFTER_PRINT_LEAD_FRAMES + moveEndExecution - printExecution - waitFrames - 2 - confuseResultMessageTailRows(events, print);
 }
 /**
  * hih1 (T2 ON s1415 d1, ROM probe t2k12 pd/p/on/1415-d1): an end-turn item script that restarts right after `BattleScript_BerryCure*Ret`'s `updatestatusicon` (the engine's

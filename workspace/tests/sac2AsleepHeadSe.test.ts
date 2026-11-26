@@ -11,7 +11,7 @@ type Engine = ReturnType<typeof createInitialState>;
 const appTracePath = "../tools/compare/appTrace.ts";
 const { labBackedStage } = (await import(/* @vite-ignore */ appTracePath)) as { labBackedStage: (file: string, state: Engine) => Engine };
 
-function firstSleepSeAfter(lab: string, after: number): number {
+function firstSeAfter(lab: string, id: number, after: number): number {
   const request = JSON.parse(readFileSync(new URL(`../tools/battle-lab/${lab}.json`, import.meta.url), "utf8")) as { trace: { segments: Array<{ frames: number }> } };
   let state: Engine = labBackedStage(`${lab}.json`, createInitialState({ appRoute: "generated-orchestrator", battleScene: "on" }));
   const total = request.trace.segments.reduce((n, s) => n + s.frames, 0);
@@ -19,9 +19,9 @@ function firstSleepSeAfter(lab: string, after: number): number {
     if (advance.frame > total) break;
     const result = collectSoundTick(state.frame + 1, () => tick(state, advance.buttons));
     state = result.result;
-    for (const event of result.events) if (event.kind === "se" && event.id === 197 && event.frame > after) return event.frame;
+    for (const event of result.events) if (event.kind === "se" && event.id === id && event.frame > after) return event.frame;
   }
-  throw new Error(`${lab}: no SE 197`);
+  throw new Error(`${lab}: no SE ${id}`);
 }
 
 describe("Scene ON asleep head SE 197 (sac2)", () => {
@@ -32,7 +32,16 @@ describe("Scene ON asleep head SE 197 (sac2)", () => {
   ];
   for (const [lab, rom] of pins) {
     it(`${lab}: the asleep head's SE 197 on ROM frame ${rom}`, { timeout: 120_000 }, () => {
-      expect(firstSleepSeAfter(lab, 1000)).toBe(rom);
+      expect(firstSeAfter(lab, 197, 1000)).toBe(rom);
     });
   }
+});
+
+// sac2 (b): the held-item heal after Confuse Ray. The engine's confusion print command already spends the 3 rows before MoveEnd (mtl1), so the item animation's lead does not count them again:
+// ROM sac2-heal-confuseray-foe-on status SE 176 713 -> Leftovers SE 152 922 (209 rows; the engine's own +1 on the confusion head is not this chain's), was 213 (+4).
+describe("Scene ON Leftovers heal after Confuse Ray (sac2)", () => {
+  it("SE 152 follows the confusion status SE 176 by the ROM's 209 rows", { timeout: 120_000 }, () => {
+    const lab = "sac2-heal-confuseray-foe-on";
+    expect(firstSeAfter(lab, 152, 800) - firstSeAfter(lab, 176, 700)).toBe(922 - 713);
+  });
 });
