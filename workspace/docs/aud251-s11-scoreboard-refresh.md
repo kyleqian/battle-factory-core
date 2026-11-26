@@ -6910,3 +6910,66 @@ Not classified (single windows): s830 d10 Giga Drain -6 (30, a head `status-anim
 - Scratch edits (reverted, never committed): `statusAnimationScriptAge()` PRZ added to the age-0 list (ON +19 mass), then FRZ + BRN added (ON -17, exact +2). `git diff 9d4c836d1 -- src tests` is empty at the end.
 - The exact ROM probes used a per-decision `T2K4_DIR` because `probe.sh` keeps one capture per seed per dir.
 - `npm test` was not run (the wind-down soak rule); see the final message for `npm run build` / `test:smoke`.
+
+## fps1: what separates the lab arm from the T2 arm at the Focus Punch pre-pass start (measurement only; engine frozen at `5f8e02d71`, src / tests at `9d4c836d1`)
+
+**Answer: nothing at the start. pe1's "the T2 base start is already on the ROM glyph" is wrong; the next print carries the offset.** pe1's `px/p/on/1415-d47.cmp.txt` was captured with h4 applied (fpi1's base cmp files and a fresh cmdtrace of the frozen engine both show the base start 4 rows early). Per decision window, relative to the decision commit (the A press, SE 5):
+
+| | ROM empty-box glyph | engine empty message | start |
+|---|---|---|---|
+| labs `aud250-focuspunch-{opponent,player}-on`, `fpl2-focuspunch-forced-on` (3 labs, ROM rows) | commit + 7 (lab: glyph 28 on a commit at 21) | commit + 3 | -4 |
+| T2 ON s1415 d40 / d42 / d43 / d45 / d47 / d48 / d49 / d50 / d52, s310 d2 / d3 (11 windows, ROM rows; `arms.py`) | commit + 7 | commit + 3 | -4 |
+
+So the pre-pass START is the same in every arm (engine 4 rows early). What differed is the NEXT print, which is why the labs look "-4 on the start" and T2 looks "on the glyph":
+
+- next print = USEDMOVE: the `5 + u` lead was fitted on the early start, so it carries the 4 and the used-move interval is exact once the start is fixed;
+- next print = not USEDMOVE (asleep / woke-up, s1415 d40 / d42 / d45): `FOCUS_PUNCH_PRE_PASS_ACTION_LEAD_FRAMES` 11 was fitted to absorb the 4 (it is 4 too long once the start is fixed);
+- lost-focus strike print (`FOCUS_PUNCH_LOST_FOCUS_AFTER_{MESSAGE,HP}_ROWS` 17 / 7): about +4 after the start is fixed.
+
+A uniform start fix therefore regresses the non-USEDMOVE and lost-focus windows unless those leads give the 4 back. fpi1's lab-only hold plus 127 was not needed: the hold is universal, and `[264, 1]` (fpi1) double counts, `[264, 2]` is the T2 fit.
+
+### Experiment table (scratch edits, all reverted; T2 ON s1415 + s310 mass, base 621)
+
+| patch | mass |
+|---|---|
+| h4 hold (4 frames at `stop-bounce-request` of a pre-pass handoff) + `FOCUS_PUNCH_SETUP_SCRIPT_AGE` 5 -> 1 | 739 |
+| + fallback lead 11 -> 7 | 653 |
+| + fallback lead 6 | 641 |
+| + fallback 7 + `[264, 1]` | 541 |
+| + fallback 7 + `[264, 2]` | 513 |
+| + lost-focus leads 17 -> 13, 7 -> 3 (**the recipe**) | **481** |
+
+### Recipe: `tools/integration/fps1/recipe.patch` (`git apply` from the repo root; src + tests; applies clean on `9d4c836d1`)
+
+Universal, not lab-shaped: (1) `FOCUS_PUNCH_PRE_PASS_HANDOFF_HOLD_FRAMES = 4` held at `stop-bounce-request` in `advanceBattleResolutionConfirmHandoff` when `focusPunchPrePass` (a 4-frame hold using the `usedMoveLeadHold` counter); (2) `FOCUS_PUNCH_SETUP_SCRIPT_AGE` 5 -> 1 (SE 171 stays +0, the command is 4 rows later); (3) `FOCUS_PUNCH_PRE_PASS_ACTION_LEAD_FRAMES` 11 -> 7; (4) `BODY_SOUND_LEAD_ROWS` `[264, -2]` -> `[264, 2]`; (5) lost-focus leads 17 -> 13 after a message, 7 -> 3 after an hp row.
+
+Measured (all against the frozen tree, same seeds; labs by `labCompare.sh --scene on --match-damage`, T2 by `tools/integration/fps1/t2sub.sh`):
+
+| | base | recipe |
+|---|---|---|
+| lab `aud250-focuspunch-opponent-on` | SUMMARY mass 12 (PRINTS 8) | 4 (PRINTS 0) |
+| lab `aud250-focuspunch-player-on` | 12 (PRINTS 8) | 4 (PRINTS 0) |
+| lab `fpl2-focuspunch-forced-on` | 23 (PRINTS 49) | 27 (PRINTS 41): the second pre-pass SE 171 / 193 / 123 / 141 / 13 turn -4 (see residuals) |
+| T2 ON, 25 seeds (`soundScoreboard.py`) | 2,500 (exact 4,509 / offset 1,368) | **2,360** (exact 4,514 / offset 1,363); only s1415 and s310 move |
+| T2 OFF, 24 seeds | 353 (exact 950 / offset 183) | **331** (exact 950 / offset 183) |
+
+T2 windows that moved (`winmass.py`): s310 si5 42 -> 8, s1415 si95 60 -> 18 (SE 135 -3 -> +1), si97 20 -> 0, si81 / si85 / si91 -16 each (SE 193 / 123 / 141 +5 -> +1), s1415 si79 / si87 -6 each, si99 -2; worse: **s1415 si101 15 -> 35 (+20)**, where a double pre-pass's second pre-pass now sits -4 early (fallback / lead terms give the 4 back to a start that no longer needs it) and si81 / si85 / si91 keep one +1 drift. No other seed changes.
+
+### Pins the recipe moves (seven assertions in nine tests; re-pinned in the patch, the three files then pass 21 / 21)
+
+- `tests/fpp150FocusPunchPrePassPresentation.test.ts` (R4 anchors are turn-order rows; the engine is now ROM + 4 in that frame): OFF handoff 1 -> 5 frames, OFF `[72, 109, 215]` ROM vs production 72 / 109 / 215 -> 76 / 113 / 219, `pass` true -> false; ON 72 / 199 / 305 -> 76 / 203 / 309 and the SETUP command start +4; the post-pre-pass residual vs the control arms 0 -> +4.
+- `tests/fpc180FocusPunchLive.test.ts`: two-users OFF `[72, 109, 209, 246]` -> `[76, 113, 213, 250]`, ON third glyph 299 -> 303; the `5 + u` cards `[72, 109, 215]` -> `[76, 113, 219]` (the tightening -> used span is unchanged); the fallback hold `withUsed + 2` -> `withUsed + LEAD - 9` (= -2 at 7); fpr1 `soundAgeLeadFrames` -2 -> 2.
+- `tests/ont193SceneOnTails.test.ts`: ON two-users `[199, 424]` -> `[203, 428]`, hit-scratch `[199]` -> `[203]`, OFF `fpc177-b1-two-users-off` `[109, 246]` -> `[113, 250]`; every Fight-menu first pre-pass card is now ROM + 4.
+
+**Open conflict to settle before adopting the recipe:** these pins compare against rcp143 / fpc177 ROM rows that are anchored on the turn-order row, with `STOP_BOUNCE_REQUEST_LAG` (3) fitted on the control arm's first glyph and the pre-pass arm assumed to bypass the 7-frame walk (1 handoff frame). Labs and T2 are commit-relative and say the engine is 4 early. The two disagree by exactly the hold, and the R4 receipt has no commit frame for its focus arms (its turn-order row is 68 vs 36 on the control arm; the cursor goes to slot 2, so the commit-to-turn-order gap per arm is unmeasured). The commit-relative evidence (3 labs, 11 T2 windows with ROM rows, and 140 T2 sound rows of mass) is stronger, but a ROM capture of the R4 focus arm with its A press frame would settle which origin the pins should keep.
+
+### Left
+
+- s1415 d50 / si101 (+20 above, second pre-pass of a double pre-pass, and the lab turn-1 pre-pass of `fpl2`: SE 171 -4 with `FOCUS_PUNCH_SETUP_SCRIPT_AGE` 1): a pre-pass not opened by the handoff hold wants age 5; gating the age on the handoff-opened pre-pass is the next small step (not tested).
+- s310 si5 strike print and SE 152 / 228 / 102 (-5 on base, -1 with the recipe), s1415 d49 SE 144 +2, d47 SE 135 +1: D4-sized, not chased.
+- The lab `fpl2` first pre-pass empty box is "extra" in the print table (the ROM records no print row for the empty box): not a timing difference.
+
+### Tools / check
+
+- `tools/integration/fps1/`: `cmd.sh` (cmdtrace replay of every T2 seed, ON or OFF), `windows.py` (every engine pre-pass window with its commit-relative frame and predecessors), `arms.py` / `armsRun.sh` (ROM vs engine glyph rows per window), `t2sub.sh` (re-score a T2 subset against the current engine), `winmass.py` (per-window mass diff of two scored dirs), `recipe.patch`.
+- Scratch edits were applied to src / tests and reverted; `git diff 9d4c836d1 -- src tests` is empty. `npm test` was not run (the step bans it; the generic "npm test / build green / PROGRESS.md updated" boilerplate conflicts with the step's own bans); the three pin files, the 43 Focus Punch / handoff test files (3 expected failures, re-pinned) and `labCompare` / T2 re-scores were the checks. Evidence is under the git-ignored `.integration/evidence/fps1/`.

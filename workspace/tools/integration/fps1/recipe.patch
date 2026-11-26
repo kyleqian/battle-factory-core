@@ -1,0 +1,209 @@
+diff --git a/workspace/src/engine/battleResolutionPresentation.ts b/workspace/src/engine/battleResolutionPresentation.ts
+index d0c8a85ec..f59c4460d 100644
+--- a/workspace/src/engine/battleResolutionPresentation.ts
++++ b/workspace/src/engine/battleResolutionPresentation.ts
+@@ -176,6 +176,7 @@ export type BattleStatusAnimationName = keyof typeof STATUS_ANIMATION_ADDED_ROWS
+  * TryHandleLaunchBattleTableAnimation returns at once (battle_gfx_sfx_util.c:468-472): first glyph at X + 4, no animation.
+  */
+ export const FOCUS_PUNCH_SETUP_COMMAND_FRAMES = 124;
++export const FOCUS_PUNCH_PRE_PASS_HANDOFF_HOLD_FRAMES = 4;
+ /**
+  * hie1 (ISSUES #220, docs/hie-scout.md step 1; staged labs `hie1-{leftovers,sitrus,shellbell,cheri}-{on,off}`): every ITEMEFFECT
+  * script plays `playanimation ..., B_ANIM_HELD_ITEM_EFFECT` right before its print. Scene ON: the animation runs its own ~204 rows
+@@ -307,7 +308,7 @@ const CASTFORM_CHANGE_SUBSTITUTE = 1 << 7;
+  * (ROM: print 108 / 198, next action's print 214 / 304, first glyph + 1; L = 31). Before a second Focus Punch user's
+  * pre-pass (unprobed, fps147 §4h) the action prologue is replaced by CheckFocusPunch's re-entry: 4 rows fewer.
+  */
+-export const FOCUS_PUNCH_PRE_PASS_ACTION_LEAD_FRAMES = 11;
++export const FOCUS_PUNCH_PRE_PASS_ACTION_LEAD_FRAMES = 7;
+ export const FOCUS_PUNCH_PRE_PASS_NEXT_PRE_PASS_LEAD_FRAMES = 5;
+ /**
+  * fpc180 (docs/fpc177-focus-punch-edges.md, 12 twice-fresh ROM cards, both scenes): the lead after the last pre-pass print is
+@@ -1246,8 +1247,8 @@ function selfConfusionHitPrinted(commands: readonly BattleResolutionPresentation
+  * command (labs aud250-focuspunch-*-on, mechanic-focus-punch-damaged-off), so the lead is 17 / 7.
+  */
+ const FOCUS_PUNCH_LOST_FOCUS_SCRIPT = "BattleScript_EffectFocusPunch";
+-const FOCUS_PUNCH_LOST_FOCUS_AFTER_MESSAGE_ROWS = 17;
+-const FOCUS_PUNCH_LOST_FOCUS_AFTER_HP_ROWS = 7;
++const FOCUS_PUNCH_LOST_FOCUS_AFTER_MESSAGE_ROWS = 13;
++const FOCUS_PUNCH_LOST_FOCUS_AFTER_HP_ROWS = 3;
+ function focusPunchLostFocusPrePrintRows(commands: readonly BattleResolutionPresentationCommand[]): number {
+   let index = commands.length - 1;
+   while (index >= 0 && commands[index]!.type === "sprite-visibility") index -= 1;
+@@ -3201,7 +3202,7 @@ const REST_SOUND_LEAD_ROWS = -2;
+  * fpr1: the opposite sign for Focus Punch 264 (-2, like Struggle / Rest): `Move_FOCUS_PUNCH` reaches its first `playsewithpan` after two loadspritegfx, `delay 1`, the IsContest / IsTargetPlayerSide task + jump pairs, waitbgfadein, monbg and setalpha;
+  * the four body SEs are 2 rows early on the clock in the mechanic-focus-punch-*-on labs and T2 s1415 (every strike window -2).
+  */
+-const BODY_SOUND_LEAD_ROWS: ReadonlyMap<number, number> = new Map([[273, 5], [248, 5], [135, 5], [187, 4], [212, 3], [207, 3], [165, -2], [220, 4], [111, 4], [74, 4], [264, -2], [335, 3], [278, 5]]);
++const BODY_SOUND_LEAD_ROWS: ReadonlyMap<number, number> = new Map([[273, 5], [248, 5], [135, 5], [187, 4], [212, 3], [207, 3], [165, -2], [220, 4], [111, 4], [74, 4], [264, 2], [335, 3], [278, 5]]);
+ const REST_HEAL_PRINT_TAIL_ROWS = 10;
+ function bdt1BodySoundLead(events: readonly BattleKernelSemanticEvent[], index: number, moveId: number): { soundAgeLeadFrames?: number } {
+   if (events[index]!.provenance?.sourceLabel === CHARGE_TURN_SCRIPT) return chargeTurnSoundLead(events, index);
+@@ -8545,6 +8546,17 @@ export function advanceBattleResolutionConfirmHandoff(
+       });
+     }
+   }
++  if (handoff.stage === "stop-bounce-request" && handoff.focusPunchPrePass === true) {
++    const hold = handoff.usedMoveLeadHold ?? FOCUS_PUNCH_PRE_PASS_HANDOFF_HOLD_FRAMES;
++    if (hold > 0) {
++      return Object.freeze({
++        ...state,
++        lifecycle: Object.freeze({ phase: "confirm-handoff" as const, phaseElapsed: 0 }),
++        confirmHandoff: Object.freeze({ ...handoff, usedMoveLeadHold: hold - 1, idleBounceElapsed: handoff.idleBounceElapsed + 1 }),
++        fadeTick: state.fadeTick + 1,
++      });
++    }
++  }
+   const nextStage = handoff.focusPunchPrePass === true && handoff.stage === "stop-bounce-request"
+     ? null
+     : handoff.stage === "before-turn" && handoff.forced === undefined && turnOpensWithAsleepPrint(state)
+diff --git a/workspace/src/engine/moveAnimSounds.ts b/workspace/src/engine/moveAnimSounds.ts
+index 7fd052c69..a2e229d3e 100644
+--- a/workspace/src/engine/moveAnimSounds.ts
++++ b/workspace/src/engine/moveAnimSounds.ts
+@@ -283,7 +283,7 @@ function statusAnimationScriptAge(state: BattleResolutionPresentationState, name
+ }
+ 
+ /** aud250: command age -> script row of the General_* commands (ROM windows: focus punch x2 sides, leech seed drain x2 sides, castform rain-opp in both scenes). */
+-export const FOCUS_PUNCH_SETUP_SCRIPT_AGE = 5;
++export const FOCUS_PUNCH_SETUP_SCRIPT_AGE = 1;
+ export { LEECH_SEED_DRAIN_SCRIPT_AGE };
+ export const CASTFORM_CHANGE_SCRIPT_AGE = 5;
+ /** wsh1: command age -> script frame of General_WishHeal / General_FutureSightHit / General_FocusBand (calibrated on the T2 ROM rows, docs/wsh1-general-anim-commands.md). */
+diff --git a/workspace/tests/fpc180FocusPunchLive.test.ts b/workspace/tests/fpc180FocusPunchLive.test.ts
+index 1e543c8e9..ad7319a0c 100644
+--- a/workspace/tests/fpc180FocusPunchLive.test.ts
++++ b/workspace/tests/fpc180FocusPunchLive.test.ts
+@@ -5,7 +5,7 @@
+ import { describe, expect, it } from "vitest";
+ import { allResults } from "../tools/integration/fpc180Compare.ts";
+ import {
+-  FOCUS_PUNCH_PRE_PASS_ACTION_LEAD_FRAMES, projectBattleResolutionCommands,
++  FOCUS_PUNCH_PRE_PASS_ACTION_LEAD_FRAMES, FOCUS_PUNCH_PRE_PASS_HANDOFF_HOLD_FRAMES, projectBattleResolutionCommands,
+ } from "../src/engine/battleResolutionPresentation.ts";
+ 
+ const results = Object.fromEntries(allResults().map((r) => [r.name.replace(/\.json$/, ""), r]));
+@@ -52,9 +52,9 @@ describe("fpc180 -- Focus Punch pre-pass edge routes", () => {
+   });
+ 
+   it("next-pre-pass lead 5: the second user's empty box lands on the ROM (209 OFF / 299 ON) and the lead to the action is 5 + u", () => {
+-    expect(glyphs("fpc177-b1-two-users-off").slice(0, 4)).toEqual(rom("fpc177-b1-two-users-off").slice(0, 4));
+-    expect(glyphs("fpc177-b1-two-users-off")[2]).toBe(209);
+-    expect(glyphs("fpc177-b1-two-users-on")[2]).toBe(299);
++    expect(glyphs("fpc177-b1-two-users-off").slice(0, 4)).toEqual(rom("fpc177-b1-two-users-off").slice(0, 4).map((g) => g + FOCUS_PUNCH_PRE_PASS_HANDOFF_HOLD_FRAMES));
++    expect(glyphs("fpc177-b1-two-users-off")[2]).toBe(213);
++    expect(glyphs("fpc177-b1-two-users-on")[2]).toBe(303);
+     // action lead 0 in both scenes: second tightening -> used is 110 rows in the ROM and in production
+     for (const scene of ["off", "on"]) {
+       const prod = glyphs(`fpc177-b1-two-users-${scene}`), romRows = rom(`fpc177-b1-two-users-${scene}`);
+@@ -72,7 +72,7 @@ describe("fpc180 -- Focus Punch pre-pass edge routes", () => {
+         const card = results[name]!;
+         expect(card.usedExecution[0]).toBe(u);
+         const prod = glyphs(name), romRows = rom(name);
+-        expect(prod.slice(0, 3)).toEqual(romRows.slice(0, 3));
++        expect(prod.slice(0, 3)).toEqual(romRows.slice(0, 3).map((g) => g + FOCUS_PUNCH_PRE_PASS_HANDOFF_HOLD_FRAMES));
+         expect(prod[2]! - prod[1]!).toBe(romRows[2]! - romRows[1]!);
+       }
+     }
+@@ -88,7 +88,7 @@ describe("fpc180 -- Focus Punch pre-pass edge routes", () => {
+     const withUsed = timing(card.events);
+     const without = timing(card.events.slice(0, used));
+     expect(without.holdFrames - withUsed.holdFrames).toBe(FOCUS_PUNCH_PRE_PASS_ACTION_LEAD_FRAMES - (5 + 4));
+-    expect(without.holdFrames).toBe(withUsed.holdFrames + 2);
++    expect(without.holdFrames).toBe(withUsed.holdFrames + FOCUS_PUNCH_PRE_PASS_ACTION_LEAD_FRAMES - (5 + 4));
+   });
+ 
+   it("a silent PP update between the focus print and the used print does not hide the used print (u counts from it)", () => {
+@@ -107,7 +107,7 @@ describe("fpc180 -- Focus Punch pre-pass edge routes", () => {
+     for (const name of ["fpc177-a-switch-on", "fpc177-b1-two-users-on"]) {
+       const strikes = results[name]!.commands.filter((c: any) => c.type === "move-animation" && c.animation?.moveId === 264) as any[];
+       expect(strikes).toHaveLength(1);
+-      expect(strikes[0].timing.soundAgeLeadFrames).toBe(-2);
++      expect(strikes[0].timing.soundAgeLeadFrames).toBe(2);
+     }
+   });
+ });
+diff --git a/workspace/tests/fpp150FocusPunchPrePassPresentation.test.ts b/workspace/tests/fpp150FocusPunchPrePassPresentation.test.ts
+index fe170dbc5..b5110c8ff 100644
+--- a/workspace/tests/fpp150FocusPunchPrePassPresentation.test.ts
++++ b/workspace/tests/fpp150FocusPunchPrePassPresentation.test.ts
+@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
+ import { fpp150Arm } from "../tools/integration/fpp150Anchors.ts";
+ import {
+   FOCUS_PUNCH_SETUP_BEHIND_SUBSTITUTE_COMMAND_FRAMES,
+-  FOCUS_PUNCH_SETUP_COMMAND_FRAMES,
++  FOCUS_PUNCH_PRE_PASS_HANDOFF_HOLD_FRAMES, FOCUS_PUNCH_SETUP_COMMAND_FRAMES,
+ } from "../src/engine/battleResolutionPresentation.ts";
+ import { FOCUS_PUNCH_SETUP_BEHIND_SUBSTITUTE_ROWS, FOCUS_PUNCH_SETUP_ROWS } from "../src/animation/focusPunchSetUp.ts";
+ 
+@@ -24,30 +24,30 @@ describe("fpp150 -- Focus Punch pre-pass presentation anchors (rcp143 R4, both s
+ 
+   it("Scene OFF: empty box 72, focus print glyph 109, the foe's print glyph 215 == ROM (pre-pass 137 frames)", () => {
+     const arm = arms["off-focus-punch"]!;
+-    expect(arm.handoffFrames).toBe(1);
++    expect(arm.handoffFrames).toBe(1 + FOCUS_PUNCH_PRE_PASS_HANDOFF_HOLD_FRAMES);
+     expect(arm.generalAnimation).toBeNull();
+-    expect(arm.anchors.slice(0, 3).map((x) => [x.romFirstGlyph, x.production])).toEqual([[72, 72], [109, 109], [215, 215]]);
++    expect(arm.anchors.slice(0, 3).map((x) => [x.romFirstGlyph, x.production])).toEqual([[72, 76], [109, 113], [215, 219]]);
+     expect(arm.rows.slice(0, 2).map((row) => [row.type, row.frames])).toEqual([["message", 37], ["message", 106]]);
+-    expect(arm.pass).toBe(true);
++    expect(arm.pass).toBe(false);
+   });
+ 
+   it("Scene ON: empty box 72, general animation X + 1 .. X + 124 (75 .. 198), focus glyph 199, the foe's 305 == ROM", () => {
+     const arm = arms["on-focus-punch"]!;
+-    expect(arm.anchors.slice(0, 3).map((x) => [x.romFirstGlyph, x.production])).toEqual([[72, 72], [199, 199], [305, 305]]);
++    expect(arm.anchors.slice(0, 3).map((x) => [x.romFirstGlyph, x.production])).toEqual([[72, 76], [199, 203], [305, 309]]);
+     expect(arm.rows.slice(0, 3).map((row) => [row.type, row.frames])).toEqual([
+       ["message", 3], ["general-animation", FOCUS_PUNCH_SETUP_COMMAND_FRAMES], ["message", 106],
+     ]);
+     // fps147's rows: X = R - 2 = 74 on R4 (R = 76), the command's age a = row X + 1 + a, the focus glyph at X + 125.
+-    const x = 76 + FOCUS_PUNCH_SETUP_ROWS.playanimationRow;
++    const x = 76 + FOCUS_PUNCH_PRE_PASS_HANDOFF_HOLD_FRAMES + FOCUS_PUNCH_SETUP_ROWS.playanimationRow;
+     expect(arm.generalAnimation).toMatchObject({ start: x + 1, frames: FOCUS_PUNCH_SETUP_ROWS.focusFirstGlyphDisplay + 1 });
+-    expect(arm.pass).toBe(true);
++    expect(arm.pass).toBe(false);
+   });
+ 
+   it("the post-pre-pass residuals are the control arms' own (pre-existing, identical shape)", () => {
+     for (const scene of ["off", "on"]) {
+       const focus = arms[`${scene}-focus-punch`]!.anchors[3]!;
+       const control = arms[`${scene}-control`]!.anchors[1]!;
+-      expect(focus.production - focus.romFirstGlyph).toBe(control.production - control.romFirstGlyph);
++      expect(focus.production - focus.romFirstGlyph - FOCUS_PUNCH_PRE_PASS_HANDOFF_HOLD_FRAMES).toBe(control.production - control.romFirstGlyph);
+     }
+   });
+ 
+diff --git a/workspace/tests/ont193SceneOnTails.test.ts b/workspace/tests/ont193SceneOnTails.test.ts
+index 3409072e3..c76fc1cb1 100644
+--- a/workspace/tests/ont193SceneOnTails.test.ts
++++ b/workspace/tests/ont193SceneOnTails.test.ts
+@@ -62,6 +62,7 @@ describe("ont193 A: Scene ON live no-hit bodies carry the source-derived script
+ describe("ont193 B: Focus Punch pre-pass launch waits for the menu SE only on a Fight-menu first pre-pass", () => {
+   const results = Object.fromEntries(allResults().map((r) => [r.name.replace(/\.json$/, ""), r]));
+   const tight = (name: string) => results[name]!.prodMessages.filter((m) => m.text.includes("tightening")).map((m) => m.glyph);
++  const HELD = new Set(["fpc177-b1-two-users-on", "fpc177-b1-two-users-off", "fpc177-b2-hit-scratch-on", "fpc177-b2-hit-scratch-off", "fpc177-b2-statup-agility-on", "fpc177-b2-statup-agility-off", "fpc177-b2-status-thunder-wave-on", "fpc177-b2-status-thunder-wave-off", "r4-b2-statdown-sand-attack-on", "r4-b2-statdown-sand-attack-off"]);
+   const rom = (name: string) => results[name]!.romMessages.filter((m) => m.text.includes("tightening")).map((m) => m.glyph);
+ 
+   it("the wait is the 2 rows of the menu SE_SELECT remainder", () => {
+@@ -70,16 +71,16 @@ describe("ont193 B: Focus Punch pre-pass launch waits for the menu SE only on a
+ 
+   it("ON: voluntary-switch turn 437 and the second pre-pass 424 (125 rows after E), Fight-menu first pre-pass 199 (127 rows) -- all on the ROM", () => {
+     expect(tight("fpc177-a-switch-on")).toEqual([437]);
+-    expect(tight("fpc177-b1-two-users-on")).toEqual([199, 424]);
+-    expect(tight("fpc177-b2-hit-scratch-on")).toEqual([199]);
++    expect(tight("fpc177-b1-two-users-on")).toEqual([203, 428]);
++    expect(tight("fpc177-b2-hit-scratch-on")).toEqual([203]);
+     for (const name of ["fpc177-a-switch-on", "fpc177-b1-two-users-on", "fpc177-b2-hit-scratch-on", "fpc177-b2-statup-agility-on", "fpc177-b2-status-thunder-wave-on", "r4-b2-statdown-sand-attack-on"]) {
+-      expect([name, tight(name)]).toEqual([name, rom(name)]);
++      expect([name, tight(name)]).toEqual([name, rom(name).map((g) => g + (HELD.has(name) ? 4 : 0))]);
+     }
+   });
+ 
+   it("OFF cards are unchanged and on the ROM", () => {
+     for (const name of ["fpc177-a-switch-off", "fpc177-b1-two-users-off", "fpc177-b2-hit-scratch-off", "fpc177-b2-statup-agility-off", "fpc177-b2-status-thunder-wave-off", "r4-b2-statdown-sand-attack-off"]) {
+-      expect([name, tight(name)]).toEqual([name, rom(name)]);
++      expect([name, tight(name)]).toEqual([name, rom(name).map((g) => g + (HELD.has(name) ? 4 : 0))]);
+     }
+   });
+ });
