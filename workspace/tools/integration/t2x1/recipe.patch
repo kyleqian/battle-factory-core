@@ -1,0 +1,29 @@
+diff --git a/workspace/src/engine/battleResolutionPresentation.ts b/workspace/src/engine/battleResolutionPresentation.ts
+index 196d8b356..f3e7d2248 100644
+--- a/workspace/src/engine/battleResolutionPresentation.ts
++++ b/workspace/src/engine/battleResolutionPresentation.ts
+@@ -6941,6 +6941,7 @@ export function projectBattleResolutionCommands(
+     beforeRules.battlers[1]!.item,
+   ] as [number, number];
+   let usedMoveInstructionExecution: number | null = null;
++  const scratchFirstHitMin = new Map<number, number>();
+   // off108: the opener print's event index and the command count after it.
+   let chargeChainCarry: { rows: number; attacker: number | undefined } | null = null;
+   let pauseOpenerIndex: number | null = null;
+@@ -7393,8 +7394,14 @@ export function projectBattleResolutionCommands(
+         // Cmd_hitanimation runs once, while Scene OFF substitutes the
+         // attackanimation command with BattleScript_Pausex20.
+         timing: Object.freeze({
+-          minimumFrames:
+-            1 + interveningInstructions + SCENE_OFF_MOVE_PAUSE_FRAMES,
++          minimumFrames: (() => {
++            const own = 1 + interveningInstructions + SCENE_OFF_MOVE_PAUSE_FRAMES;
++            if (payload.animationId !== "SCENE_OFF_ATTACK_PAUSE") return own;
++            const key = usedMoveInstructionExecution as number;
++            const first = scratchFirstHitMin.get(key);
++            if (first === undefined) { scratchFirstHitMin.set(key, own); return own; }
++            return first;
++          })(),
+         }),
+       }));
+       continue;
