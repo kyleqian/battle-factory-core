@@ -1346,6 +1346,17 @@ export const PRE_MOVE_CONFUSION_TO_USED_PRINT_ROWS = 6;
  */
 export const PRE_MOVE_IN_LOVE_TO_USED_PRINT_ROWS = 4;
 /**
+ * sac1 (ROM labs sac1-inlove-{facade,tackle}-on: the "is immobilized by love!" print of BattleScript_MoveUsedIsInLoveCantAttack came 3 rows early at both u = 5 and u = 3): after the
+ * INFATUATION animation (97) the ROM reaches the print 100 rows on (`return`, `jumpifbyte`, the CantAttack script's own rows), 3 more than the animation command holds.
+ */
+export const PRE_MOVE_IN_LOVE_TO_CANT_ATTACK_PRINT_ROWS = 3;
+/**
+ * sac1 (ROM lab sac1-confinlove-seismic-on, T2 s5321 d7 / d10 / d15 / d19 / d23): a confusion that does not hurt (`status2animation; jumpifbyte; return`) returns into the
+ * re-entered attackcanceler, whose next pre-move check is the InLove head: the head print starts `jumpifbyte`, `return`, `attackcanceler`, the head's first check and its own row after the animation command's end.
+ */
+export const PRE_MOVE_CONFUSION_TO_IN_LOVE_HEAD_PRINT_ROWS = 5;
+const IN_LOVE_CANT_ATTACK_SCRIPT = "BattleScript_MoveUsedIsInLoveCantAttack";
+/**
  * cre1 (ROM labs cfa1-conf-psychup-s1-on, cre1-conf-growl-s1-on, cre1-conf-swordsdance-s1-on: used print exact; the s2 / s3 +1 left is the Confuse Ray CPU phase): the script rows between the re-entered `attackcanceler` and the
  * `attackstring` whose print is the used print. PRE_MOVE_CONFUSION_TO_USED_PRINT_ROWS was fitted on a hit move (`HitFromAtkCanceler: attackcanceler; accuracycheck` -> gap 1);
  * BattleScript_EffectPsychUp (`attackcanceler; attackstring`, gap 0) reaches its print one row sooner (ROM last SE 176 -> print 32, Psychic's 33).
@@ -1363,14 +1374,14 @@ function preMoveConfusionToUsedPrintRows(events: readonly BattleKernelSemanticEv
   if (label === IN_LOVE_HEAD_SCRIPT) {
     for (let next = index + 1; next < events.length; next += 1) {
       const payload = events[next]!.payload;
-      if (payload.kind === "message") return payload.messageId === "STRINGID_USEDMOVE" ? PRE_MOVE_IN_LOVE_TO_USED_PRINT_ROWS : 0;
+      if (payload.kind === "message") return payload.messageId === "STRINGID_USEDMOVE" ? PRE_MOVE_IN_LOVE_TO_USED_PRINT_ROWS : events[next]!.provenance?.sourceLabel === IN_LOVE_CANT_ATTACK_SCRIPT ? PRE_MOVE_IN_LOVE_TO_CANT_ATTACK_PRINT_ROWS : 0;
     }
     return 0;
   }
   if (label !== CONFUSION_HEAD_SCRIPT) return 0;
   for (let next = index + 1; next < events.length; next += 1) {
     const payload = events[next]!.payload;
-    if (payload.kind === "message") return payload.messageId === "STRINGID_USEDMOVE" ? PRE_MOVE_CONFUSION_TO_USED_PRINT_ROWS + attackStringCancelerGapRows(events[next]!) - 1 : payload.messageId === SELF_CONFUSION_HIT_MESSAGE_ID ? PRE_MOVE_CONFUSION_TO_USED_PRINT_ROWS - 2 : 0;
+    if (payload.kind === "message") return payload.messageId === "STRINGID_USEDMOVE" ? PRE_MOVE_CONFUSION_TO_USED_PRINT_ROWS + attackStringCancelerGapRows(events[next]!) - 1 : payload.messageId === SELF_CONFUSION_HIT_MESSAGE_ID ? PRE_MOVE_CONFUSION_TO_USED_PRINT_ROWS - 2 : events[next]!.provenance?.sourceLabel === IN_LOVE_HEAD_SCRIPT ? PRE_MOVE_CONFUSION_TO_IN_LOVE_HEAD_PRINT_ROWS : 0;
   }
   return 0;
 }
@@ -1739,6 +1750,19 @@ function critMessageBeforeResultMessage(events: readonly BattleKernelSemanticEve
  * `waitmessage; goto` message tail has none (ROM EffectConfuse+0x36 ex0 -> MoveEnd+0x0 = 3 rows; the engine's command list reached MoveEnd 3 rows early). When the next event is another
  * action's message (T2 s8108 d0: the confused foe's head print) the engine's move-end gap before that action already spends these rows (ROM +0x36 -> first glyph 16 = the gap's 16), so only a tick / animation behind it gets them.
  */
+/**
+ * sac1 (ROM T2X s5321 d11 / d17 / d28, s3686 d13 / d16; Scene ON): BattleScript_MoveUsedIsConfusedNoMore's `waitmessage` ends, then `return`, the re-entered attackcanceler and the InLove
+ * head's first check run (3 script rows) before the head's print: the head message that follows the "is confused no more!" print starts 4 rows later than the plain wait.
+ */
+export const CONFUSED_NO_MORE_TO_IN_LOVE_HEAD_PRINT_ROWS = 4;
+function confusedNoMoreToInLoveHeadRows(events: readonly BattleKernelSemanticEvent[], index: number): number {
+  if (events[index]!.provenance?.sourceLabel !== CONFUSION_NO_MORE_HEAD_SCRIPT) return 0;
+  for (let next = index + 1; next < events.length; next += 1) {
+    if (events[next]!.payload.kind !== "message") continue;
+    return events[next]!.provenance?.sourceLabel === IN_LOVE_HEAD_SCRIPT ? CONFUSED_NO_MORE_TO_IN_LOVE_HEAD_PRINT_ROWS : 0;
+  }
+  return 0;
+}
 function confuseResultMessageTailRows(events: readonly BattleKernelSemanticEvent[], index: number): number {
   if (events[index]!.provenance?.sourceLabel !== MOVE_EFFECT_CONFUSION_SCRIPT) return 0;
   for (let back = index - 1; back >= 0; back -= 1) {
@@ -7226,6 +7250,8 @@ export function projectBattleResolutionCommands(
                   ?? (critHandoff > 0 ? Object.freeze({ minimumFrames: base.minimumFrames, holdFrames: base.holdFrames + critHandoff }) : base);
                 const confuseTail = confuseResultMessageTailRows(events, index);
                 if (confuseTail > 0) return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + confuseTail });
+                const noMoreToInLove = (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 ? confusedNoMoreToInLoveHeadRows(events, index) : 0;
+                if (noMoreToInLove > 0) return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + noMoreToInLove });
                 if (payload.messageId === "STRINGID_THEWALLSHATTERED") {
                   return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + BRICK_BREAK_WALL_PRINT_TAIL_ROWS });
                 }
@@ -8488,7 +8514,8 @@ function usedMovePrintLeadU(state: BattleResolutionPresentationState, handoff: B
   const chargeBox = sceneOff && first.payload.messageId === "STRINGID_EMPTYSTRING3" && first.provenance?.sourceLabel === CHARGE_TURN_SCRIPT;
   // ecm1: Scene ON's ConfusedNoMore head waits the same u - 2 (the hold only: the sound leads and `usedMovePrintU` keep the plain turn's rule).
   const headLabel = first.provenance?.sourceLabel ?? "";
-  const head = sceneOff ? OFF_HEAD_PRINT_LABELS.has(headLabel) : forHold && (headLabel === CONFUSION_NO_MORE_HEAD_SCRIPT || headLabel === CONFUSION_HEAD_SCRIPT);
+  // sac1: the InLove head waits u - 2 too (ROM lab sac1-inlove-facade-on: Facade u = 5, print and SE 212 -3 without it; Seismic Toss u = 2 was exact).
+  const head = sceneOff ? OFF_HEAD_PRINT_LABELS.has(headLabel) : forHold && (headLabel === CONFUSION_NO_MORE_HEAD_SCRIPT || headLabel === CONFUSION_HEAD_SCRIPT || headLabel === IN_LOVE_HEAD_SCRIPT);
   if (first.payload.messageId !== "STRINGID_USEDMOVE" && !chargeBox && !head) return null;
   const u = first.provenance?.instructionExecution;
   return u === undefined || u < USED_MOVE_LEAD_MIN_U || u > USED_MOVE_LEAD_MAX_U ? null : u;
