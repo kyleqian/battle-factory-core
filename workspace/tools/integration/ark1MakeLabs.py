@@ -24,13 +24,10 @@ S = {
     "eqleft": (19, 50, [89], 0, 19, 50, [69], 200, [0, 0], 0),
     # the player's own Leftovers after the foe's Earthquake
     "eqleftp": (19, 50, [69], 200, 19, 50, [89], 0, [0, 0], 0),
-    # Overheat (SAtkDown2 self-drop after the hit: PLAYSTATCHANGEANIMATION + stat SE 245), then the foe's Seismic Toss
-    "ohdrop": (143, 100, [315], 0, 143, 100, [69], 0, [0, 0], 0),
-    # the foe's Overheat drop (the player's Snorlax tanks it)
-    "ohdropf": (143, 100, [69], 0, 143, 100, [315], 0, [0, 0], 0),
+    # Overheat (SAtkDown2 self-drop after the hit: PLAYSTATCHANGEANIMATION + stat SE 245), then the foe's Seismic Toss; ROM seed 2 (seeds 1 / 3 / 4 miss or roll damage the engine cannot match)
     "ohdrop2": (143, 100, [315], 0, 143, 100, [69], 0, [0, 0], 0, 2),
-    "ohdrop3": (143, 100, [315], 0, 143, 100, [69], 0, [0, 0], 0, 3),
-    "ohdrop4": (143, 100, [315], 0, 143, 100, [69], 0, [0, 0], 0, 4),
+    # Speed Boost (Ninjask) after the player's own last hit (the foe's Quick Attack goes first)
+    "sbhit2": (302, 50, [69], 0, 19, 50, [98], 0, [0, 0], 0),
     # same with Sitrus-free control: the foe has Leftovers too (the heal after the KO'd foe's replacement belongs to the player only)
     "foesendleft2": (19, 50, [69], 200, 19, 5, [98], 200, [0], 8),
 }

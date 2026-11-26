@@ -2685,6 +2685,8 @@ function heldItemEffectAfterStatusIconLead(
  * Scene ON only (the caller).
  */
 export const HELD_ITEM_EFFECT_AFTER_END2_PRINT_LEAD_FRAMES = 5;
+// ark1 (T2X s4037 d33, after the Scene ON Speed Boost chain above): the stat berry that follows the Speed Boost print starts 12 rows earlier than the restart lead gives (ROM SE 152 650, engine 662).
+const HELD_ITEM_EFFECT_AFTER_SPEED_BOOST_PRINT_EARLY_ROWS = 12;
 function heldItemEffectAfterEnd2PrintLead(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
   const print = index > 0 ? events[index - 1]! : null;
   if (print === null || print.payload.kind !== "message" || print.provenance === undefined) return null;
@@ -2694,6 +2696,11 @@ function heldItemEffectAfterEnd2PrintLead(events: readonly BattleKernelSemanticE
   let at = print.provenance.programCounter + 2;
   while (instructions[at]?.opcodeName === "B_SCR_OP_TRYFAINTMON") at += 1;
   return instructions[at]?.opcodeName === "B_SCR_OP_END2" ? HELD_ITEM_EFFECT_AFTER_END2_PRINT_LEAD_FRAMES : null;
+}
+function heldItemEffectAfterSpeedBoostPrintLead(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
+  const print = index > 0 ? events[index - 1]! : null;
+  return print?.payload.kind === "message" && print.provenance?.sourceLabel === "BattleScript_SpeedBoostActivates"
+    ? HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES - HELD_ITEM_EFFECT_AFTER_SPEED_BOOST_PRINT_EARLY_ROWS : null;
 }
 /**
  * hic1 (lab hic1-yawn-leftovers-on; T2 ON s1415 d1 / d11 / d15 / d18, s2230 d2, s310 d3): the end-turn `BattleScript_YawnMakesAsleep` (`statusanimation; printstring;
@@ -3791,6 +3798,9 @@ const HP_CONFUSION_SECONDARY_TAIL_FRAMES = 7;
  */
 const HP_MOVEEND_SPEED_BOOST_TAIL_FRAMES_OFF = 16;
 const HP_MOVEEND_BERRY_STAT_RAISE_TAIL_FRAMES_OFF = 50;
+/** ark1 (Scene ON, lab ark1-sbhit2-on, T2X s4037 d29 / d31 / d33): the same chain, animation start = the `datahpupdate` row + 16 (ROM 517 -> 533), SE 239 + 4, print + 78 - 1. */
+const HP_MOVEEND_SPEED_BOOST_TAIL_FRAMES_ON = 13;
+const HP_MOVEEND_SPEED_BOOST_PRINT_HOLD_ROWS_ON = 3;
 const MOVEEND_STAT_RAISE_PRINT_EXTRA_HOLD_ROWS = 1;
 function hpMoveEndStatRaise(events: readonly BattleKernelSemanticEvent[], index: number): "speed-boost" | "berry" | null {
   if (BATTLE_SCRIPT_PROGRAM.instructions[events[index]!.provenance?.programCounter ?? -1]?.opcodeName !== "B_SCR_OP_DATAHPUPDATE") return null;
@@ -4148,13 +4158,13 @@ function applyHpHitTails(
       commands[index] = Object.freeze({ ...command, timing: Object.freeze({ minimumFrames: 0 }) });
       continue;
     }
-    const moveEndStatRaise = hit && leads.sceneOff && leads.moveEndStatRaise !== null && rest[0]?.type === "sprite-visibility" && rest[1]?.type === "sprite-visibility"
+    const moveEndStatRaise = hit && (leads.sceneOff || leads.moveEndStatRaise === "speed-boost") && leads.moveEndStatRaise !== null && rest[0]?.type === "sprite-visibility" && rest[1]?.type === "sprite-visibility"
       && (rest[2]?.type === "stats-change" || (rest[2]?.type === "stat" && rest[3]?.type === "stats-change")) ? leads.moveEndStatRaise : null;
     if (moveEndStatRaise !== null) {
       const statsChange = (rest[2]!.type === "stats-change" ? rest[2] : rest[3]) as Extract<BattleResolutionPresentationCommand, { type: "stats-change" }>;
       const at = commands.indexOf(statsChange);
-      commands[at] = Object.freeze({ ...statsChange, timing: Object.freeze({ ...statsChange.timing, holdFrames: (statsChange.timing.holdFrames ?? 0) + MOVEEND_STAT_RAISE_PRINT_EXTRA_HOLD_ROWS }) });
-      commands[index] = Object.freeze({ ...command, timing: Object.freeze({ minimumFrames: 0, tailFrames: moveEndStatRaise === "berry" ? HP_MOVEEND_BERRY_STAT_RAISE_TAIL_FRAMES_OFF : HP_MOVEEND_SPEED_BOOST_TAIL_FRAMES_OFF }) });
+      commands[at] = Object.freeze({ ...statsChange, timing: Object.freeze({ ...statsChange.timing, holdFrames: (statsChange.timing.holdFrames ?? 0) + (leads.sceneOff ? MOVEEND_STAT_RAISE_PRINT_EXTRA_HOLD_ROWS : HP_MOVEEND_SPEED_BOOST_PRINT_HOLD_ROWS_ON) }) });
+      commands[index] = Object.freeze({ ...command, timing: Object.freeze({ minimumFrames: 0, tailFrames: moveEndStatRaise === "berry" ? HP_MOVEEND_BERRY_STAT_RAISE_TAIL_FRAMES_OFF : leads.sceneOff ? HP_MOVEEND_SPEED_BOOST_TAIL_FRAMES_OFF : HP_MOVEEND_SPEED_BOOST_TAIL_FRAMES_ON }) });
       continue;
     }
     const tailFrames = statsChangeNext ? (leads.sceneOff ? HP_STATS_CHANGE_TAIL_FRAMES_OFF : HP_STATS_CHANGE_TAIL_FRAMES)
@@ -7648,7 +7658,7 @@ export function projectBattleResolutionCommands(
         : commands.length === foeSendInEnd && baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES ? HELD_ITEM_EFFECT_AFTER_FOE_SEND_IN_LEAD_FRAMES
         : idleWeatherEarlyRows !== undefined && baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES ? baseLead - idleWeatherEarlyRows
         : baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES
-          ? heldItemEffectAfterStatusIconLead(events, index, weatherPrevious) ?? heldItemEffectAfterEnd2PrintLead(events, index)
+          ? heldItemEffectAfterStatusIconLead(events, index, weatherPrevious) ?? heldItemEffectAfterSpeedBoostPrintLead(events, index) ?? heldItemEffectAfterEnd2PrintLead(events, index)
             ?? heldItemEffectAfterPrintLead(events, index) ?? heldItemEffectAfterAsleepLead(events, index) ?? heldItemEffectAfterYawnSleepLead(events, index) ?? heldItemEffectAfterItemHealLead(events, index) ?? baseLead
         : baseLead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && CONFUSION_CURE_BERRY_SCRIPTS.has(event.provenance?.sourceLabel ?? "") && heldItemEffectAfterPrintLead(events, index) !== null
           ? heldItemEffectAfterPrintLead(events, index)!
