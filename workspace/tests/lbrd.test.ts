@@ -100,6 +100,7 @@ interface WonLobby {
 // A scan of 1..17 in the WIN_TWO role (scratch copy of this file) found 2, 13, 14 and 17 passing all 15 cases (1 fails 10, 4 fails 2, 10 fails 6), so WIN_TWO_SEED = 2; RETIRE_SEED and WIN_THEN_LOSE_SEED keep 0.
 // fix1 (the merged tree of prz2 + sse1 + mho1 + lsd2; sse1's 2 stopped working after the fold): seed 2's two Scene OFF continuation cases lose (playOn never stops / Received "loss"). A scan of 0..17 in the WIN_TWO role
 // (scratch copies of this file) found 4, 13, 14 and 17 passing all 15 cases (0 and 2 fail those two, 16 fails 4, 10 fails 6, the rest 10); 13 also passed sse1's scan, so WIN_TWO_SEED = 13 (RETIRE_SEED and WIN_THEN_LOSE_SEED keep 0 / 2: both pass).
+// ofp1 (Scene OFF player Splash body pause, Speed Boost after a print-ended action; docs "ofp1"): 2's two Scene OFF continuation cases lose (Received "loss", no stop). WIN_TWO_SEED = 13 (one of sse1's scan's 2 / 13 / 14 / 17 passers) passes all 15.
 const WIN_TWO_SEED = 13;
 // prz2 (BattleScript_MoveUsedIsParalyzed head hold 64 + 1 Scene ON, PKMNISPARALYZED a transition print, ROM rows T2 ON s165 si41 / s3738 si93; docs/aud251-s11-scoreboard-refresh.md "prz2"): 10's retire case now loses
 // its continuation before the retire prompt (Received "loss"); a scan of 0..15 on a scratch copy of the retire case found 0, 2, 4, 13 and 14 passing it, so RETIRE_SEED = 0 (the other two roles keep 0).
