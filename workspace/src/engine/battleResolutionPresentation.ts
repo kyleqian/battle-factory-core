@@ -2220,7 +2220,7 @@ function sceneOffNoHitPauseFrames(
     if (next === undefined || next < execution) return null;
     execution = next;
     const payload = candidate.payload;
-    if (payload.kind === "set-battler-pp-data" || payload.kind === "play-se") continue;
+    if (payload.kind === "set-battler-pp-data" || payload.kind === "play-se" || payload.kind === "game-stat-increment") continue;
     if (payload.kind === "stat-stage-change") {
       if (payload.from !== payload.to) skipped += STAT_TIMING.minimumFrames;
       continue;

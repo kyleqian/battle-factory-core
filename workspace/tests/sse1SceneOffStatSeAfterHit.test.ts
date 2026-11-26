@@ -87,3 +87,16 @@ describe("Scene OFF full-paralysis head after another action (sse1 / prz2)", () 
     });
   }
 });
+
+// ofp1: a player-side Splash's `incrementgamestat GAME_STAT_USED_SPLASH` (BattleScript_EffectSplash, a kernel game-stat-increment receipt between the attack receipt and the print) no longer drops
+// the Scene OFF Pausex20 body command. ROM lab tools/battle-lab/ofp1-splash-player-off.json (tools/integration/ofp1/makeLabs.py): "used SPLASH!" first glyph 174 -> "But nothing happened!" first
+// glyph 232 = 58 rows (BattleScript_EffectSplash+0x2 -> +0xa); the engine had 19 (the print followed the used print directly, -39). The foe's Splash (no such receipt; ofp1-splash-opponent-off ROM 171 -> 233 = 62) was already exact.
+describe("Scene OFF player-side Splash body pause (ofp1)", () => {
+  for (const [lab, romGap] of [["ofp1-splash-player-off", 58], ["ofp1-splash-opponent-off", 62]] as const) {
+    it(`${lab}: used print -> "But nothing happened!" print is ROM ${romGap} +-1`, { timeout: 120_000 }, () => {
+      const starts = messageStarts(lab);
+      const gaps = starts.slice(1).map((frame, i) => frame - starts[i]!);
+      expect(gaps.some((gap) => Math.abs(gap - romGap) <= 1)).toBe(true);
+    });
+  }
+});
