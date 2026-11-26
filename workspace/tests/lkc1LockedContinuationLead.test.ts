@@ -11,9 +11,6 @@ import {
   createFactoryRoundBattleOrchestrator,
 } from "../src/engine/factoryRoundBattleOrchestrator";
 import { liveMoveRandom2PlanContextAt } from "../src/engine/battleResolutionPresentationRender";
-import { STATUS_ANIMATION_ADDED_ROWS } from "../src/engine/battleResolutionPresentation";
-import { seg127StatusSeGateFromEvents } from "../src/engine/seg127StatusSeGate";
-import { prepareRulesStatusAnimation } from "../src/engine/battleScriptRulesContext";
 import { createPresentationRngSession } from "../src/engine/presentationRngHost";
 import { tickLiveMovePresentationRngSession } from "../src/engine/liveMovePresentationRng";
 import { PARTY_LIST_INPUT_ELAPSED } from "../src/engine/partySelect";
