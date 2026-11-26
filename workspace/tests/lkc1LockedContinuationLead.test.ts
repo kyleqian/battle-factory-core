@@ -1,5 +1,5 @@
 // lkc1 (docs/aud251-s11-scoreboard-refresh.md "lkc1"): a FOE's locked multi-turn move on a continuation turn that is the turn's first action starts its used print
-// press + 6 + u + 1 rows (instructionExecution u = 2 / 3) after the player's confirm press in the ROM (labs lkc1-iceball-d / lkc1-rollout-d / lkc1-outrage-d, Scene ON: Ice Ball / Rollout u = 2, Outrage u = 3 -> 9 / 10 lead
+// 6 + instructionExecution (2 / 3) + 1 rows after the player's confirm press in the ROM (labs lkc1-iceball-d / lkc1-rollout-d / lkc1-outrage-d, Scene ON: Ice Ball / Rollout u = 2, Outrage u = 3 -> 9 / 10 lead
 // frames; the print / SE rows land on the ROM's, lab compare 0..+1). Scene OFF has no lead. Census seeds: 103 Ice Ball, 156 and 157 Rollout, 45 Petal Dance.
 import { censusDeal } from "../tools/integration/censusRound.ts";
 import { describe, expect, it } from "vitest";
