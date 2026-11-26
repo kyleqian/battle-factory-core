@@ -7036,3 +7036,40 @@ Cause: both anchor an ON span to the same OFF span by command `shape` (frames in
 ### Files
 
 `tools/integration/prz1/t2sub.sh` (re-score a T2 subset), `recipe.patch`. Evidence under the git-ignored `.integration/evidence/prz1/` (`base`, `e1`, `full-on`, `full-off`, `lab-base`, `lab-after`, `wip-*.patch`). No new labs were added: `chs1-prz-short-on` and the existing Thunder Wave / Stun Spore / Glare / Static labs already cover the paths.
+
+## fbs1: FRZ / BRN secondary-effect status animation first SE (t2k14 Next item 1): labs prove it; land the one-line recipe (measurement only; engine frozen at `5f8e02d71`, src / tests at `9d4c836d1`)
+
+**Answer: yes, the first SE of the secondary Freeze / Burn animation is at age 0, and the labs prove it once the lab has the T2 shape (an effectiveness message in front of the secondary). Recipe: `tools/integration/fbs1/recipe.patch`** (`git apply` from the repo root; one return line in `statusAnimationScriptAge()` + its two comments; applies clean on `9d4c836d1`). T2 ON 2,500 -> **2,483** (exact 4,509 -> 4,511, 0 / 0 missing / extra), OFF 353 / 950 **unchanged**. Moves no test (below).
+
+### Labs (new, `tools/battle-lab/fbs1-*` / `fbs1e-*`, 32 files; made by `tools/integration/fbs1/makeLabs.py`)
+
+A level-50 Dunsparce with Serene Grace (the 10 % chance doubles) uses Ice Beam / Blizzard / Flamethrower / Fire Blast once on a level-50 target; the other side is the target with Seismic Toss; one turn, 1,100 frames. Both sides attack (player / opponent), both scenes. The proc is a ROM RNG outcome: `romSeek.py` searches the lab `seed` (ROM oracle, ~2.4 s per seed; the player labs proc at seed 14, the opponent labs at seed 1; ON and OFF agree), `engineSeek.ts` the `ENGINE_RNG_SEED` whose engine run hits the target for the ROM's first-hit damage and procs the same status (`seeds.sh`; ON 89 player / 42 or 122 opponent; list in `engineSeeds.txt`), `run.sh` runs `labCompare.sh` per lab with that seed (`DAMAGE ... same` in every lab).
+
+- `fbs1-*`: target Chansey (Normal): **no effectiveness message** in front of the secondary.
+- `fbs1e-*`: target Vileplume (Grass / Poison): Ice and Fire are super effective, so the message and its hold sit in front of the secondary, as in T2 s97 d10 / s1028 d12.
+
+### Result (ENG - ROM of the first status SE; SUMMARY mass = labCompare, ON; every lab 0 missing / 0 extra)
+
+| lab set | base (age 7) | recipe (age 0) |
+|---|---|---|
+| `fbs1e` Ice Beam / Blizzard, 4 labs (FRZ SE 137, then 242) | SE **+7 / +6**; mass 13 / 14 / 13 / 13 | SE **0 / 0**; mass 1 / 0 / 1 / 1 (the one offset row is the second SE) |
+| `fbs1e` Flamethrower / Fire Blast, 4 labs (BRN SE 144) | SE **+7**; mass 7 / 7 / 7 / 7 | SE **0**; mass 0 / 0 / 0 / 0 |
+| `fbs1` Ice Beam / Blizzard, 4 labs | SE **+2 / +1**; mass 4 / 4 / 3 / 2 | SE -5 / -5 (-6 / -7); mass 10 / 10 / 11 / 14 |
+| `fbs1` Flamethrower / Fire Blast, 4 labs | SE **+2**; mass 7 / 7 / 7 / 7 | SE -5; mass 10 / 10 / 10 / 10 |
+
+Why the two shapes differ, and why the recipe is still right: the ROM plays the first SE on the `MoveEffectFreeze+0x2` / `MoveEffectBurn+0x2` script row plus the table row (Freeze 0, Burn 3: s97 d10 `+0x2 ex2` 879 = SE 137 879; fbs1e Burn `+0x2` 847 -> SE 144 850), i.e. age 0 of the engine's status-animation command. The engine's command starts on that row after an effectiveness message (fbs1e and both T2 windows: print / command offsets 0), so the old age 7 is +7 there and the edit makes it 0. In the `fbs1` (no-message) labs the engine's `status` command starts **5 rows early** (ROM: the hit's hp bar -> `MoveEffect+0x2` takes 44 rows for 36 hp of 325, engine 37; the print after the status is also -5 / -6 / -8, and the end-turn burn tick -5), so the old age 7 hid a carried -5 as +2: the edit exposes that carry (SE -5 = the following print's -5), it does not add error. Relative to the carry the SE is 0 after and +7 before in all 16 ON labs. That no-message start gap (hp -> secondary status with no effectiveness message in between: engine 5 rows early ON; OFF -7 on the print after a secondary burn, `fbs1-flamethrower-*-off`; `fbs1e` OFF print -2) is a separate hp-bar / status-start item, not in T2 (the two T2 windows both follow a message); not chased.
+
+**Scene OFF:** the ROM plays no status-animation SE at all (the `fbs1` / `fbs1e` OFF labs: ROM 2 SE = the two hits, ENG 2, mass 0; 16 labs), the engine has no `status-animation` command there (`status` + `status-icon` only), so `statusAnimationScriptAge()` never runs: the recipe cannot move OFF (T2 OFF 353 / 950 before and after, 24 seeds).
+
+### Primary-status controls (`controls.txt` / `controls.sh`, 25 labs, ROM captures reused): base vs recipe SUMMARY and PRINTS lines **identical in all 25**
+
+Will-O-Wisp (`etp1-willowisp{,3}-{on,off}`, `aud260-willowisp-{opponent,player}-on`, `gsp3-willowisp-{foe,player}-on`, `gsp3-willowisp-player-off`: mass 0, exact), Toxic / Poison (`etp1-toxic{,3}`, `etp1-poison`, `aud242e-toxic-player-on`, `gsp3-toxic-{foe,player}-on`, both scenes where present: mass 0), Thunder Wave (`etp1-twave-{on,off}`, `b4m-thunderwave-player-on`: the standing 1 missing / 4 extra Thunder Wave rows, unchanged), `hpf4m-{burn,poison,toxic}-on` (unchanged, standing large residuals of that lab family), `aud242b-flamethrower-{opponent,player}-on` (no proc, 3 / 3 exact). Will-O-Wisp's Burn stays at age 0 through the B4 body rule and the end-turn tick through `END_TURN_STATUS_DAMAGE_LABELS`; Poison / Paralysis are not in the list.
+
+### T2 and tests
+
+- T2 (`rescoreAll.sh` per scene, RESCORE_SCENES split): ON **2,500 -> 2,483**, exact 4,509 -> 4,511; the cells: SE 137 29 -> 22, SE 242 7 -> 0, SE 144 7 -> 4 (t2k14), no id worse; OFF 353 / 950 identical.
+- Tests: no test file moves. Run with the recipe applied: the 23 test files that mention `statusAnimationScriptAge` / `STATUS_ANIMATION_*` / `Status_Burn` / `Status_Freeze` / `"BRN"` / `"FRZ"` / `moveAnimSounds` (350 / 350), the aud242l / aud260 / aud242f / seg127 / aud245 sound tests plus the etp1 / gsp3 / Will-O-Wisp test files (29 files, 2,358 passed / 18 skipped), and without it, with the 32 new labs in place, the 9 test files that read `tools/battle-lab` by directory (134 / 134). No lab test pins the old +7.
+
+### Tools / check
+
+`tools/integration/fbs1/`: `makeLabs.py` (the labs), `romSeek.py LAB [max] [first]` (ROM seed that procs), `engineSeek.ts LAB DAMAGE FRZ|BRN [max]` + `seeds.sh seek.txt...` (engine seed), `engineSeeds.txt` (the 32 seeds), `run.sh OUTDIR SEEDS [filter]` (labCompare per lab with its seed), `controls.{sh,txt}`, `recipe.patch`. Evidence (git-ignored): `.integration/evidence/fbs1/` (`base/`, `edit/`, `ctl-base/`, `ctl-edit/`, `t2edit/`, seek files, summaries). The scratch edit was applied to `src/engine/moveAnimSounds.ts` and reverted; `git diff 9d4c836d1 -- src tests` is empty. `npm test` was not run (banned by the step; the targeted test files above were run instead); `npm run build` was not run either (no src change is committed).
