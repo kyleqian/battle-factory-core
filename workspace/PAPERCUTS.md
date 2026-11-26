@@ -8,6 +8,17 @@ report `PAPERCUT: <what>, ~<minutes lost>` in their final message.
 Delete an entry when its underlying friction is fixed; git preserves its
 history.
 
+## Worker / supervisor friction, 2026-11-26 run
+
+- **Supervisor measurements in the main tree while a ts worker edits it are invalid** (m1: T2X OFF 3,827 vs the workers' 6,197 on the same commit: mho1 was mid-edit). Score / test merged master only in a separate verify worktree (`.worktrees/verify1`). Hits: 1 (plus a 5-minute supervisor edit in the main tree during sac2: restored).
+- **Tests that launch tools as scripts have no import link to `src/`** (ais2 runs `soundCensusRomReplay.ts`; ais5 / hse2 / snd1 read lab files), so "importers + test:gate" misses them; only the full suite caught prz2's ais2 fixture and ofp1's Splash interplay. Keep a mid-run full suite after each big fold. Hits: 2.
+- **Trajectory pins (`randomRoundSoak` seed 0 / 1 / 21, the chain seed, `lbrd` WIN_TWO / RETIRE / WIN_THEN_LOSE) moved on 7 of tonight's folds** and conflict at every merge; each merge re-runs them on the merged tree. No lbrd seed-scan harness (fix1, ~7 min; sse1 / ofp1 likewise).
+- **No tree-ish argument for `rescoreAll.sh` / labCompare baselines**: workers swap the engine file by hand or `git apply -R` to measure a base (lsd2 ~2, mhc1 ~8 min).
+- **`labCompare` swallows stderr from the presentation module** (mhc1 ~10 min: debug writes via `process.getBuiltinModule("node:fs")`); per-window mass is not exposed by `rescoreAll` (etk1 ~15 min, throwaway `segmass.py`).
+- **Lab files committed with the wrong `seed`** (fbs1 player labs seed 1, ROM captures need 14; fold1 ~25 min) and **`tools/integration/rar1/labs.sh` uses a relative `.integration/evidence` path absent in worktrees** (~10 min).
+- **A lead map keyed by `sourceLabel` conflates Wrap and poison ticks** (both `DoTurnDmg`; etk1 ~20 min).
+- **Long chained foreground commands (fam1 + sound table + git add; 143-file vitest runs) auto-background at the tool limit** (fold1, prz2, sse1 ~10 min each): split focused runs under 10 minutes.
+
 ## Worker / supervisor friction, 2026-11-25 run
 
 Fixed this run (entries removed or not added): the iu120Rows test mirror going stale (cln18: `tests/iu120RowsMirror.test.ts` in `test:gate` names the table),
