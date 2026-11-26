@@ -3935,3 +3935,89 @@ Both apply only in Scene OFF (`HITMARKER_NO_ANIMATIONS`) after a hit; the ON pat
 3. Scene OFF player-side Splash (`BattleScript_...ButItFailed` path) print about -39 in the ROM labs (found while building these labs; the first lab design used Splash and was moved to Tackle).
 4. ON Speed Boost / berry rows (sse1 ON labs mass 49 / 51 / 91 / 97) are untouched; the ON Tackle body adapter gap shows as `missing` rows there.
 
+
+## t2y1 (integration lane, measurement only): second held-out corpus T2Y, 12 fresh seeds per scene, current engine scored; nothing landed
+
+Base `6e6280e91` (the merged master tip: engine with mho1 / lsd2 / sse1 / prz2; sac1 and ofp1 are unmerged and not in it). **No `src/` or `tests/` change** (`git diff -- src tests` empty; no test:gate / build needed). Evidence (git-ignored): `.integration/evidence/t2y1/` (`corpus/` the ROM captures with `on.seeds` / `off.seeds`, `t2y/` `t2x/` `t2/` the three rescores, `{t2y,t2x,t2}-scoreboard.{txt,json}`, `an/` `anx/` `ant/` the t2k4 chains, `classes.txt` `detail-*` `permove-*` `repeats-*` `bigwin.txt` `big3.txt` for T2Y, `x/` and `t2c/` the same tools for T2X and T2, `an/p/{on,off}/SEED-dN.cmp.txt` the probes). Tools: `tools/integration/t2y1/` (`drawSeeds.py`, `candidates.txt`, `runq.sh`, `on.seeds`, `off.seeds`, `d4share.py`).
+
+**Method.** Draw: `random.Random(20261127)` over 1..9999, skipping the T2 seeds, the T2X seeds, Brain seeds (`seed % 49` in {26, 33}) and duplicates (`drawSeeds.py 60` -> `candidates.txt`, draw order). Capture exactly as T2 / T2X: `runq.sh` runs the `romDriveSeed.sh` chain per seed (kept only if stop = outcome, all states matched, no divergence, frozen timeline = drive) and then the `aud248RunSeed.sh` sound pass. All 12 first candidates aligned in both scenes (no stall, no reject): `605 9709 4287 4954 8865 2411 2736 4650 6449 3887 4392 1418` (candidate 13, 2650, was captured by a racing runner and dropped from the lists). Score: `rescoreAll.sh` on T2Y, T2X and T2 with the same engine, then `soundScoreboard.py`.
+
+**(1) Totals, three corpora, same engine (exact / offset / missing / extra / mass).**
+
+| corpus | scene | exact | offset | missing | extra | mass | matched rows | mass / matched |
+|---|---|---|---|---|---|---|---|---|
+| T2 (25 / 24 seeds) | ON | 4,534 | 1,343 | 0 | 0 | 2,180 | 5,877 | 0.37 |
+| T2 | OFF | 951 | 182 | 0 | 0 | 317 | 1,133 | 0.28 |
+| T2X (12) | ON | 1,766 | 925 | 0 | 0 | 4,569 | 2,691 | 1.70 |
+| T2X | OFF | 373 | 133 | 0 | 0 | 893 | 506 | 1.76 |
+| T2Y (12) | ON | 1,861 | 713 | 0 | 0 | 2,576 | 2,574 | 1.00 |
+| T2Y | OFF | 381 | 81 | 0 | 0 | 278 | 462 | 0.60 |
+
+T2X was 6,308 (ON) / 6,197 (OFF) at t2x1; mho1 (OFF multi-hit), lsd2 and sse1 took it to 4,569 / 893. Does T2X look like T2? On event parity yes (no missing / extra anywhere in 3 corpora). On timing, not yet: T2X is 4.6x T2's mass per row (ON) and 6x (OFF), and T2Y sits between (2.7x ON, 2.1x OFF). T2X's largest single term is s5654's Spike Cannon item-heal chain (about 1,696 ON mass, the carried t2x1 item 2), so the held-out gap is real but narrower than t2x1 showed.
+
+**D4 share (|step| <= 2, the VBlank-phase size).**
+
+| corpus | scene | D4 share | D4 mass |
+|---|---|---|---|
+| T2 | ON | 77% | 1,683 |
+| T2 | OFF | 61% | 193 |
+| T2X | ON | 22% | 1,010 |
+| T2X | OFF | 15% | 134 |
+| T2Y | ON | 25% | 653 |
+| T2Y | OFF | 31% | 86 |
+
+T2 is a D4 corpus (its non-D4 classes were burned down by the fix lanes); both held-out corpora are 69-85% non-D4. D4 cannot be the next lever on held-out seeds.
+
+**(2) Class table (t2k10 classes; mass / windows / clean-start mass).**
+
+| class | T2Y ON | win | T2Y OFF | win | T2X ON | win | T2X OFF | win | T2 ON | T2 OFF |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 07a move body first row (per-move constant) | 819 | 83 | 0 | 0 | 2,732 | 135 | 0 | 0 | 898 | 0 |
+| 05 end-of-turn tick / status animation | 777 | 31 | 0 | 0 | 282 | 14 | 0 | 0 | 188 | 0 |
+| 02 held-item / berry chain | 535 | 30 | 0 | 0 | 460 | 20 | 0 | 0 | 345 | 0 |
+| 03 hit SE 12 / 13 / 14 | 166 | 30 | 35 | 12 | 211 | 60 | 449 | 42 | 271 | 152 |
+| 01b send-in / recall / party summary | 137 | 21 | 68 | 16 | 111 | 23 | 72 | 14 | 99 | 86 |
+| 01a faint chain | 60 | 6 | 65 | 9 | 20 | 5 | 35 | 6 | 46 | 38 |
+| 08 stat SE 239 / 245 | 42 | 18 | 96 | 6 | 169 | 24 | 219 | 20 | 42 | 35 |
+| 06 two-turn charge | 16 | 2 | 0 | 0 | 42 | 9 | 0 | 0 | 99 | 0 |
+| 09 SE 90 / hp command | 15 | 3 | 12 | 1 | 66 | 9 | 100 | 2 | 15 | 4 |
+| 07b status-application body | 3 | 2 | 0 | 0 | 460 | 17 | 0 | 0 | 102 | 0 |
+| 04 Focus Punch | 4 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 73 | 0 |
+| 10 other bgm | 2 | 3 | 2 | 2 | 16 | 2 | 18 | 3 | 2 | 2 |
+| TOTAL | 2,576 | | 278 | | 4,569 | | 893 | | 2,180 | 317 |
+
+What is new relative to T2: class 05 is 777 on T2Y against 188 on T2 (4x, and 40% of T2Y ON's non-D4 mass); class 02 is 535 against 345; class 07a's T2Y share is T2's, but T2X is 3x (per-move constants not seen in T2). Class 03 / 08 OFF carry the remaining OFF mass (T2Y 35 + 96, T2X 449 + 219).
+
+**|step| >= 3 windows by cause (T2Y, `bigwin.txt` / `big3.txt`; engine - ROM, negative = engine early).**
+
+ON (`bigwin.txt`, windows worth > 25 mass):
+- PSN / burn end-of-turn tick `gen:148` starts -8 .. -11, 6 rows each, after an item-heal hp chain (`gen:102`), a Wrap tick (`gen:165`) or a faint: s2736 d14 / d15 / d16 (84 / 66 / 54), s3887 d90 / d92 / d93 (24 / 54 / 54), s4287 d10 / d11 (108 / 54). About 618 mass in 18 windows.
+- Held-item `gen:152` (SE 152 trio) +5 .. +14, 5 rows each: s3887 d40-42, d82-90, s9709 d10 (+14, 65), d12 (+4 behind a `ctl-chain:90` +12), d11, d13. About 535 mass.
+- Wrap / turn-trap tick `gen:155` -9 .. -13 after a multi-hit end: s2411 d0 / d1 / d2 / d3 (33 and 39 mass in d0 and d1), about 120.
+- Per-move body constants: ICE_BALL -9 at segment start (s8865 d2 / d4 / d6 / d7, 135), FRUSTRATION -7 (s4287 d10, 135), WATER_GUN +18 (s2736 d1, 72), SLASH -7 (s4954 d0, 30), ICE_BEAM -3 (36), plus the T2X per-move constants in `x/permove-on.txt` (s5321 Confuse Ray -3, Seismic Toss / Rain Dance -5, Sing -3, Attract -3 / -7, Facade -3, Drill Peck -4; s3686 Protect -5, Hydro Pump -7; s6687 Taunt `gen:219` -19; s4774 Mirror Coat -7).
+- `ctl-chain:114@party-summary` -16 after a faint (s3887 d96, 51), `cry@faint` -11 / +7 (s4392 d8, 30, both scenes), s9709 d12 `ctl-chain:90@sprite-visibility` +12 (both scenes).
+
+OFF (all small, 278 total): stat 239 after a hit -45 (s4392 d10, s1418 d1; T2X s4037 d6 -45, d33 -38, s7289 d6 -50), `cry@faint` -11 / +7 (30), `ctl-chain:90` +12, party summary -6 after a party send-out (s4392 d9, s6449 d1; both scenes).
+
+**(3) Missing / extra.** None in T2Y, T2X or T2 (ON and OFF).
+
+**Probes (ROM `script` rows vs engine cmdtrace, `tools/integration/t2k4/probe.sh`; frames from the segment's commit).**
+- s4287 d11 (ON, class 05): ROM `ItemHealHP_Ret+0x1a` 846, `MoveEnd+0x6` 847, `PoisonTurnDmg+0x0` 853, `DoStatusTurnDmg` 948, SE 148 at 949. Engine: the item-heal print at 846 and SE 148 at 940 (-9). The engine's end-turn chain adds `END_TURN_PRINT_AFTER_PRINT_ROWS` only after a print; here the previous event is an item-heal hp, so that is the suspected missing term (not yet measured).
+- s3887 d86 (ON, class 02): ROM item command 881, `ItemHealHP_Ret+0x0` 889, SE 152 at 898; engine SE 152 at 904 (+6).
+- s2411 d1 (ON, class 05 `gen:155`): ROM `MultiHitEnd+0x0` 611, `WrapTurnDmg+0x0` 624, SE 155 at 628; the engine's turn-trap command starts at 612 and SE 155 at 615 (-13). After Rollout (s2736) the engine is within +1, so the lead is specific to the post-multi-hit path.
+- s8865 d2 (ON, ICE_BALL, move 301): the engine's move-animation command is at 26 where the ROM's `EffectRollout+0x2 ex0` is at 35; SE 137 at 45 against 54 and SE 198 at 75 against 84 (-9 constant, every ICE_BALL segment start).
+- s1418 d1 (OFF, class 08): ROM `HitFromAtkAnimation+0xf ex0` 326 (hit ends), `MoveEnd+0x0` 392, `BerryStatRaiseEnd2+0x0` 401, `BerryStatRaiseDoStatUp+0x0` 436, `StatUp+0x0` 438, SE 239 at 443; engine `stat` command 391, `stats-change` 393, SE 239 at 397 (-46). This is the berry-triggered `BerryStatRaiseEnd2` path (a stat berry after a hit); sse1's stat tails covered Speed Boost and not this path (inferred, not measured).
+- s4287 d10 (ON): the probe's PSN rows are only 2 early (SE 148 engine 171 against ROM 173), while the class table has `gen:148 -9` for that window; not reconciled.
+
+**(4) Next (ranked; new relative to T2 unless stated).**
+
+1. **ON PSN / burn tick after an item-heal / Wrap / faint hp chain: -8 .. -11 per tick row set** (s4287 d11, s2736 d14-16, s3887 d90-93; about 618 mass, 18 windows; T2 had 2). ROM rows above (`PoisonTurnDmg+0x0` 853 -> `DoStatusTurnDmg` 948 -> SE 949; engine SE 940). Site: `endTurnChainLeadRows` / `END_TURN_PRINT_AFTER_PRINT_ROWS` in `battleResolutionPresentation.ts` (~2060): it adds lead only when the previous event is an end-turn print. The same lead is needed when the previous event is an item-heal hp or a `WrapTurnDmg` hp, and the `END_TURN_STATUS_DAMAGE_LEAD_ROWS` (~1595) for `status-animation`. Expected delta: ON about -600 (T2Y 2,576 -> about 1,975), T2 effect unmeasured (its 2 windows of this shape must be rechecked).
+2. **ON held-item second chain: SE 152 trio +5 .. +14** (s3887 d40-42 / d82-90, s9709 d10 / d11 / d13; T2X s5321 d2 +14, s520 d3 +8; about 535 + 60 mass). ROM s3887 d86: command 881, `Ret+0x0` 889, SE 152 at 898, engine 904. Site: HELD_ITEM_EFFECT SE age in `moveAnimSounds.ts` (~411) or the lead behind an item-heal hp chain; same family as item 1 (the engine over-runs by +6 where item 1's under-runs by -9, so one hp-chain constant may not explain both). Expected delta: ON -400 .. -500.
+3. **ON Wrap / TURN_TRAP tick start after a multi-hit end: -9 .. -13** (s2411 d0-d3, about 120 mass). ROM `MultiHitEnd+0x0` 611 -> `WrapTurnDmg+0x0` 624 -> SE 155 at 628; engine SE 155 at 615. Site: trp1's TURN_TRAP command start (`battleResolutionPresentation.ts` ~3818, `TURN_TRAP_COMMAND_FRAMES` ~214); needs a post-multi-hit lead. Expected delta: ON about -100 .. -150.
+4. **ON per-move body constants** (ICE_BALL -9 at every segment start, FRUSTRATION -7, WATER_GUN +18, SLASH -7, ICE_BEAM -3; the T2X list above): site `moveAnimSounds.ts` per-move body lead tables (the T2 "07a" family, not new in kind but new in moves). ICE_BALL alone is about 135 mass in 4 windows. Expected delta: ON -135 for ICE_BALL; -800 .. -1,000 across the listed moves on T2X + T2Y.
+5. **OFF stat 239 / 245 after a stat berry hit: -45 .. -50** (T2Y s1418 d1, s4392 d10; T2X s4037 d6 / d33, s7289 d6; s520 d4 -8). ROM above: `BerryStatRaiseEnd2+0x0` 401 -> SE 443 against engine 397. sse1 landed the Speed Boost half only. Site: the stat SE age for the berry-raise script in `moveAnimSounds.ts` / the OFF stat presentation head. Expected delta: OFF about -200 .. -250 (T2Y -90, T2X -140).
+6. **Carry-over (t2x1 item 2, not new): s5654 Spike Cannon per-hit item-heal chain** (ON about 1,696 mass in T2X; OFF `ctl-hit:13` +42 / +41 per hit, still growing after mho1). Unchanged since mho1; the largest single seed.
+
+Small, unranked (each < 60): party summary -6 after a party send-out (s4392 d9, s6449 d1, both scenes), `cry@faint` -11 / +7 (s4392 d8, both scenes), s9709 d12 `ctl-chain:90@sprite-visibility` +12 (both scenes), s3887 d96 party summary -16 (ON), Struggle +/-1.
+
+**Scratch measurement.** None was made: items 1 and 2 share a hp-chain site and should be measured together by the lane that owns `endTurnChainLeadRows`.
