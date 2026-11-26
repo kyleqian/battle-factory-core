@@ -4126,7 +4126,7 @@ The t2y1 text said "-8 .. -11"; the exact value depends on what the chain before
 
 The OFF labs are built but not measured (the change is Scene ON only).
 
-**T2 / T2X / T2Y, ON** (`tools/audio/rescoreAll.sh`, `soundScoreboard.py`; evidence `.integration/evidence/etk1/{t2,t2x,t2y}-{base,after}`; 0 missing / 0 extra everywhere): T2Y 2,561 -> 2,099 (exact 1,865 -> 1,927, offset 709 -> 647; s2736 356 -> 224, s4287 429 -> 321, s3887 821 -> 821 net: d92 / d93 -54 + 55 exact, d85-d90 unchanged at -1 / +6 from item 2 below), T2X 3,750 -> 3,750, T2 1,965 -> 1,965. T2Y has no OFF seeds; T2 / T2X OFF are untouched (`sceneOn` guard).
+**T2 / T2X / T2Y, ON** (`tools/audio/rescoreAll.sh`, `soundScoreboard.py`; evidence `.integration/evidence/etk1/{t2,t2x,t2y}-{base,after}`; 0 missing / 0 extra everywhere): T2Y 2,561 -> 2,099 (exact 1,865 -> 1,927, offset 709 -> 647; s2736 356 -> 224, s4287 429 -> 321, s3887 821 -> 599: d92 / d93 exact, d85-d90 keep -1 / +6 from item 2 below), T2X 3,750 -> 3,750, T2 1,965 -> 1,965. T2Y has no OFF seeds; T2 / T2X OFF are untouched (`sceneOn` guard).
 
 **Census** 0..199, both scenes, HEAD~1 vs HEAD: eventsDigest + error identical 200 / 200 (ON and OFF); OFF commands identical (0 changed), ON 7 battles changed commands (the tick leads). **Checks:** `npm run typecheck` green; vitest (2 workers): lbrd, randomRoundSoak*, etp1, hie1 / hie3 / hie4, hih1, hpd1, hpf3 / hpf5, ptc2, lnd1, opr1, trp1, aud252EndTurnSounds, shellBell, battleEndTurnOrchestration, endTurnResume / FaintResume, battleCommandPresentation, battleResolutionAdapter, wsh1, ing1: 31 files green, no pin re-pinned. No move script, `moveAnimSounds.ts` or `iu120Rows.ts` table was touched.
 
