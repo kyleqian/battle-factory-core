@@ -2194,7 +2194,11 @@ function insertSpeedBoostAfterPrintPause(events: readonly BattleKernelSemanticEv
     const requestExecution = request.provenance.instructionExecution;
     if (moveEndExecution === undefined || requestExecution === undefined) continue;
     let presented = 0;
-    for (let back = index - 1; back >= 0 && commands[back]!.type === "sprite-visibility"; back -= 1) presented += commands[back]!.timing.minimumFrames;
+    for (let back = index - 1; back >= 0; back -= 1) {
+      const previous = commands[back]!;
+      if (previous.type !== "sprite-visibility") break;
+      presented += previous.timing?.minimumFrames ?? 0;
+    }
     const rows = requestExecution - moveEndExecution + SPEED_BOOST_AFTER_PRINT_DISPATCH_ROWS - presented;
     if (rows <= 0) continue;
     commands.splice(index, 0, Object.freeze({
