@@ -3934,7 +3934,7 @@ Both apply only in Scene OFF (`HITMARKER_NO_ANIMATIONS`) after a hit; the ON pat
 **Left.**
 1. **LANDED by ofp1.** OFF Speed Boost at the end of a turn whose last action was a full-paralysis head (labs `sse1-prz-*-s5-off`): ROM SE 239 / print 358 / 432 (player) and 354 / 428 (opponent), engine -7 / -8, a separate term (the head's tail before the end-of-turn script).
 2. T2X OFF stat windows still off: -45, -37 (and a -14 / -12 / -9 pair), not Speed Boost / berry hits; and the 563 outlier. Not diagnosed.
-3. **LANDED by ofp1.** Scene OFF player-side Splash (`BattleScript_...ButItFailed` path) print about -39 in the ROM labs (found while building these labs; the first lab design used Splash and was moved to Tackle).
+3. **LANDED by ofp1; red rows fixed forward by spl2.** Scene OFF player-side Splash (`BattleScript_...ButItFailed` path) print about -39 in the ROM labs (found while building these labs; the first lab design used Splash and was moved to Tackle).
 4. ON Speed Boost / berry rows (sse1 ON labs mass 49 / 51 / 91 / 97) are untouched; the ON Tackle body adapter gap shows as `missing` rows there.
 
 
@@ -4141,3 +4141,17 @@ OFF (all small, 278 total): stat 239 after a hit -45 (s4392 d10, s1418 d1; T2X s
 Small, unranked (each < 60): party summary -6 after a party send-out (s4392 d9, s6449 d1, both scenes), `cry@faint` -11 / +7 (s4392 d8, both scenes), s9709 d12 `ctl-chain:90@sprite-visibility` +12 (both scenes), s3887 d96 party summary -16 (ON), Struggle +/-1.
 
 **Scratch measurement.** None was made: items 1 and 2 share a hp-chain site and should be measured together by the lane that owns `endTurnChainLeadRows`.
+
+## spl2 (fix-forward, Scene OFF): ofp1's Splash pause turned six ROM-row tests red
+
+**What was red.** ofp1 (f644588a2) made `sceneOffNoHitPauseFrames` keep the player Splash's attackanimation -> `BattleScript_Pausex20` pause (+39 rows). Six tests failed on 6f3bb745e: `ais5SameTurnSwitch` (ais5-both-switch / sp1-52 / sp19-6 / sp75-40 `-off`), `hse2OffStatusHeads` (enc276-struggle-off), `snd1BattleMenuSounds` (snd1-struggle-off).
+
+**Finding: no ROM row was captured wrongly; ofp1's rule is right.** The ROM has the Splash pause in every lab. The old engine matched those rows only through two compensating errors.
+- **enc276 / snd1 (hand-written stage).** `enc276Stage` (`tools/compare/appTrace.ts`) defaulted `usedMessageHoldFrames` to `USED_MESSAGE_SPLASH_CONTROLLER_HOLD_FRAMES` = 39 (the legacy route-scoped SPLASH hold; production uses 0), which now counted the pause twice. Fix: Scene OFF enc276 stage `usedMessageHoldFrames: 0`.
+- **ais5-*-off (Perish Song count turn end).** The engine's turn that ends on `BattleScript_PerishSongCountGoesDown` was 39 early (no pause) and 3 rows late at the menu; with the pause fixed the lab's fixed A presses missed the menu and the trace skipped turns. ROM proof: the lab's A mash accepts the action-menu press on frame 586 (even-frame presses) / 587 (odd-frame presses; new lab `tools/battle-lab/spl2-perish-menu-odd-off.json` = ais5-sp1-52-off with one more idle frame), so the menu is ready on 586; the engine accepted on 590 / 589. Fix: `sceneOffPerishCountTurnEnd` takes 3 rows off the generic 8-row turn end for a Scene OFF turn whose last print is the Perish count and whose count chain follows Splash's print or the cast's "faint in three" print (the measured shapes). The paralysis / "But it failed!" / recoil / not-affected tails (seed 2741's ROM frames in `ais2AiSwitchFrames`, `psw2PursuitAiSwitchout`) keep the generic rows: a first, un-narrowed trim broke those two tests (186 render frames; psw2 stay control).
+
+**Numbers.** Labs (`labCompare.sh --scene off`, SE): ais5-* ROM 7 matched exact 0 / missing 5 / mass about 2160 -> exact 6 / missing 0 / mass 1 (ai-only 0 exact / missing 5 -> exact 4 / mass 1); enc276-struggle-off missing 1 -> exact 1; ofp1 / etk1 / snd1 labs unchanged. ofp1-splash-player-off print mass 0 kept (tests/sse1SceneOffStatSeAfterHit.test.ts). T2 / T2X / T2Y Scene OFF (RESCORE_SCENES=off, `.integration/evidence/spl2/`): T2 951 exact / 182 offset / 0 / 0 / mass 317 -> same; T2X 373 / 133 / 0 / 0 / 631 -> same; T2Y 381 / 81 / 0 / 0 / 278 -> same (Scene ON not re-run: both changes are gated on Scene OFF; the census ON arm is byte-identical). Census 0..199: eventsDigest + error identical 200/200 in both scenes; Scene OFF 2 battles changed commands (the Perish turn-end trim), ON 0.
+
+**Tests.** Every test importing the changed files (305 files, 2435 tests, incl. `randomRoundSoak*`, `lbrd`, `pso1PerishCountPrints`, `ais2AiSwitchFrames`, `psw2`, `sac2`, `sse1`) passes. New pins: `ais5SameTurnSwitch.test.ts` "Scene OFF menu after the Perish Song count print (spl2)" (ais5-sp1-52-off [586, 592], spl2-perish-menu-odd-off [587, 593]). `tests/helpers/iu120Rows.ts` has no Splash / Perish / turn-end rows.
+
+**What is left.** The Perish count tail rows after paralysis / "But it failed!" / recoil are unmeasured against a controlled ROM lab (seed 2741 is the only ROM evidence and already matches); a lab per tail would show whether the -3 belongs to them too. The ofp1-*-player-off SE mass (about 150 each) predates this step.
