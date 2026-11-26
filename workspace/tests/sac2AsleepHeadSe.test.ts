@@ -45,3 +45,13 @@ describe("Scene ON Leftovers heal after Confuse Ray (sac2)", () => {
     expect(firstSeAfter(lab, 152, 800) - firstSeAfter(lab, 176, 700)).toBe(922 - 713);
   });
 });
+
+// sac2 (b): a cure berry after Confuse Ray (T2X s3686 d5): the berry's animation script is reached at MoveEnd + 5, not Leftovers' + 11 (ROM labs sac2-berry-{persim,lum}-confuseray-foe-on: SE 176 713 -> SE 152 916 = 203 rows;
+// Lum's status command spends one row more in the engine, 204; was 209 / 210).
+describe("Scene ON cure berry after Confuse Ray (sac2)", () => {
+  for (const [lab, rows] of [["sac2-berry-persim-confuseray-foe-on", 916 - 713], ["sac2-berry-lum-confuseray-foe-on", 916 - 713 + 1]] as const) {
+    it(`${lab}: SE 152 follows the confusion status SE 176 by ${rows} rows`, { timeout: 120_000 }, () => {
+      expect(firstSeAfter(lab, 152, 800) - firstSeAfter(lab, 176, 700)).toBe(rows);
+    });
+  }
+});

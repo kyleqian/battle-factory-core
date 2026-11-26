@@ -35,3 +35,10 @@ for name, (mv, foe_gender) in HEAL_MOVES.items():
     d["overrides"]["parties"] = {"player": [heal_mon(50, 69, 0, "male" if foe_gender else None)] * 3, "opponent": [heal_mon(40, mv, 200, foe_gender)] * 3}
     d["trace"]["segments"] = [{"frames": 2, "buttons": ["A"]}, {"frames": 18, "buttons": []}, {"frames": 2, "buttons": ["A"]}, {"frames": 1500, "buttons": []}]
     (LAB / f"sac2-heal-{name}-foe-on.json").write_text(json.dumps(d) + "\n")
+
+# A cure berry on the player cures the confusion the foe's Confuse Ray just inflicted (T2X s3686 d5): the chosen-status berry chain after a status-move body.
+for berry, item in (("persim", 140), ("lum", 141)):
+    d = copy.deepcopy(heal_base)
+    d["overrides"]["parties"] = {"player": [heal_mon(50, 69, item)] * 3, "opponent": [heal_mon(40, 109, 0)] * 3}
+    d["trace"]["segments"] = [{"frames": 2, "buttons": ["A"]}, {"frames": 18, "buttons": []}, {"frames": 2, "buttons": ["A"]}, {"frames": 1500, "buttons": []}]
+    (LAB / f"sac2-berry-{berry}-confuseray-foe-on.json").write_text(json.dumps(d) + "\n")

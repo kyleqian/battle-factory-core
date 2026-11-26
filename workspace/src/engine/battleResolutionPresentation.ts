@@ -2500,6 +2500,16 @@ function heldItemEffectExecutionsAndLead(
  * Null when the event before the animation is not a print followed by MoveEnd receipts. Scene ON only (the caller).
  */
 export const HELD_ITEM_EFFECT_AFTER_PRINT_LEAD_FRAMES = 9;
+/**
+ * sac2 (ROM labs sac2-berry-{persim,lum}-confuseray-foe-on, T2X s3686 d5): a cure berry's `BattleScript_BerryCure*Ret` reaches its `playanimation` row at MoveEnd + 5 (ROM s3686 MoveEnd+0x0 4692 -> `BerryCureChosenStatusRet+0x7` 4697;
+ * lab 903 -> 908), where Leftovers' `ItemHealHP_End2` / `_Ret` chain is MoveEnd + 11 (914): the berry's whole chain (SE 152 x3, 228, 102, the item print) is 6 rows earlier.
+ */
+export const HELD_ITEM_EFFECT_BERRY_CURE_AFTER_PRINT_EARLY_ROWS = 6;
+const CONFUSION_CURE_BERRY_SCRIPTS: ReadonlySet<string> = new Set(["BattleScript_BerryCureConfusionRet", "BattleScript_BerryCureChosenStatusRet"]);
+function berryCureAfterConfusePrintRows(events: readonly BattleKernelSemanticEvent[], index: number, print: number): number {
+  return CONFUSION_CURE_BERRY_SCRIPTS.has(events[index]!.provenance?.sourceLabel ?? "") && events[print]!.provenance?.sourceLabel === MOVE_EFFECT_CONFUSION_SCRIPT
+    ? HELD_ITEM_EFFECT_BERRY_CURE_AFTER_PRINT_EARLY_ROWS : 0;
+}
 function heldItemEffectAfterPrintLead(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
   let print = index - 1;
   while (print >= 0 && events[print]!.provenance?.sourceLabel === "BattleScript_MoveEnd") print -= 1;
@@ -2512,7 +2522,7 @@ function heldItemEffectAfterPrintLead(events: readonly BattleKernelSemanticEvent
   if (wait?.opcodeName !== "B_SCR_OP_WAITMESSAGE") return null;
   const waitFrames = WAIT_TIME_FRAMES[wait.operands[0]?.expression ?? ""];
   if (waitFrames === undefined) return null;
-  return HELD_ITEM_EFFECT_AFTER_PRINT_LEAD_FRAMES + moveEndExecution - printExecution - waitFrames - 2 - confuseResultMessageTailRows(events, print);
+  return HELD_ITEM_EFFECT_AFTER_PRINT_LEAD_FRAMES + moveEndExecution - printExecution - waitFrames - 2 - confuseResultMessageTailRows(events, print) - berryCureAfterConfusePrintRows(events, index, print);
 }
 /**
  * hih1 (T2 ON s1415 d1, ROM probe t2k12 pd/p/on/1415-d1): an end-turn item script that restarts right after `BattleScript_BerryCure*Ret`'s `updatestatusicon` (the engine's
@@ -7428,6 +7438,8 @@ export function projectBattleResolutionCommands(
         : baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES
           ? heldItemEffectAfterStatusIconLead(events, index, weatherPrevious) ?? heldItemEffectAfterEnd2PrintLead(events, index)
             ?? heldItemEffectAfterPrintLead(events, index) ?? heldItemEffectAfterAsleepLead(events, index) ?? heldItemEffectAfterYawnSleepLead(events, index) ?? baseLead
+        : baseLead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && CONFUSION_CURE_BERRY_SCRIPTS.has(event.provenance?.sourceLabel ?? "") && heldItemEffectAfterPrintLead(events, index) !== null
+          ? heldItemEffectAfterPrintLead(events, index)!
         : baseLead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && itemHealAfterResultMessage(events, index, baseLead)
           ? baseLead - HELD_ITEM_AFTER_MESSAGE_LEAD_DELTA_ON
         : baseLead;
