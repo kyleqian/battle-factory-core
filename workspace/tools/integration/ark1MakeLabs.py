@@ -28,6 +28,8 @@ S = {
     "ohdrop2": (143, 100, [315], 0, 143, 100, [69], 0, [0, 0], 0, 2),
     # Speed Boost (Ninjask) after the player's own last hit (the foe's Quick Attack goes first)
     "sbhit2": (302, 50, [69], 0, 19, 50, [98], 0, [0, 0], 0),
+    # a small hit (the slower foe's Seismic Toss for 8 hp, bar < 27 rows) then the player's end-turn Leftovers: the hit's hp bar had a 28-row floor before the heal
+    "hitleft": (19, 50, [39], 200, 19, 8, [69], 0, [0, 0], 0),
     # same with Sitrus-free control: the foe has Leftovers too (the heal after the KO'd foe's replacement belongs to the player only)
     "foesendleft2": (19, 50, [69], 200, 19, 5, [98], 200, [0], 8),
 }

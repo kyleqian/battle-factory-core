@@ -3897,6 +3897,14 @@ function hpItemAnimationRows(events: readonly BattleKernelSemanticEvent[], index
   const execution = animation.provenance?.instructionExecution;
   return execution === undefined || execution - hpExecution - 1 <= HP_ITEM_ANIMATION_COMMAND_LEAD_ROWS ? null : execution - hpExecution - 1 - HP_ITEM_ANIMATION_COMMAND_LEAD_ROWS;
 }
+function hpItemRestartAfterHit(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  const event = events[index]!;
+  const hpExecution = event.provenance?.instructionExecution;
+  if (hpExecution === undefined || BATTLE_SCRIPT_PROGRAM.instructions[event.provenance?.programCounter ?? -1]?.opcodeName !== "B_SCR_OP_DATAHPUPDATE") return false;
+  const animation = events[index + 3];
+  return events[index + 1]?.provenance?.opcodeName === "B_SCR_OP_MOVEEND" && events[index + 2]?.provenance?.opcodeName === "B_SCR_OP_MOVEEND"
+    && animation?.payload.kind === "animation" && animation.provenance?.programCounter === ITEM_HEAL_RET_PC && (animation.provenance.instructionExecution ?? Infinity) <= hpExecution;
+}
 /**
  * shb1 (Scene ON only; T2 s97 d11 / d12 / d13): the Shell Bell's `playanimation` is HandleBattleAnimation's IsBattleSEPlaying wait like the other gated requests
  * (sgs134RequestSeGate): the hit's effectiveness SE (73 rows for SE 13) is still playing when the script row arrives if the bar was short. ROM: hit SE -> the item's
@@ -3904,6 +3912,8 @@ function hpItemAnimationRows(events: readonly BattleKernelSemanticEvent[], index
  * no wait; every lab: bars >= 40). Scene OFF has no animation script to wait: its `playanimation` row is bar + 13 with no gate (T2 OFF s97 d13, exec 146 = datahpupdate 135 + 11).
  */
 const HP_ITEM_ANIMATION_SE_FIXED_ROWS = 49;
+/** ark1 (Scene ON, lab ark1-hitleft-on bar 8, T2Y s9709 d12 bar 15; both: ROM item SE = hit SE 13 + 81): the end-turn item heal that restarts after the hit's MoveEnd rows is 5 rows further from the hit SE than the Shell Bell's same-script one. */
+const HP_ITEM_RESTART_SE_FIXED_ROWS = 54;
 /**
  * sep1: the battle SE a controller request would still wait on (HandleBattleAnimation / HandleMoveAnimation / HandleStatusAnimation poll IsBattleSEPlaying): the
  * song of the last `play-se` before events[index] when nothing between starts an animation script (Cmd_end drains its own SEs) or prints (a print's 64-row
@@ -3921,7 +3931,7 @@ function hpItemAnimationSeGate(events: readonly BattleKernelSemanticEvent[], ind
   const hp = events[index]!.payload;
   if (hp.kind !== "hp-change") return 0;
   const songId = pendingBattleSeSong(events, index);
-  return songId === null ? 0 : seg127StatusSeGateRows({ songId, seAgeRows: HP_ITEM_ANIMATION_SE_FIXED_ROWS + Math.abs(hp.from - hp.to) });
+  return songId === null ? 0 : seg127StatusSeGateRows({ songId, seAgeRows: (hpItemRestartAfterHit(events, index) ? HP_ITEM_RESTART_SE_FIXED_ROWS : HP_ITEM_ANIMATION_SE_FIXED_ROWS) + Math.abs(hp.from - hp.to) });
 }
 /**
  * sep1: the turn-end Leech Seed drain's `playanimation` is the same IsBattleSEPlaying wait (etp1-leechseed-on / -leechseedc-on, ROM): hit SE 13 at 597 / 604, the
@@ -4051,6 +4061,8 @@ interface HpLeadRows {
   /** hpb3: the rows from `datahpupdate` to a healing berry's `playanimation` after the MoveEnd rows, or null. */
   readonly itemAnimationRows: number | null;
   readonly itemAnimationSeGate: number;
+  /** ark1: the two MoveEnd rows are followed by the end-turn item heal script (`BattleScript_ItemHealHP_Ret`, a restarted script: its own execution count). */
+  readonly itemRestartAfterHit: boolean;
   /** sep1: the battle SE still playing when the hit's bar starts, and the bar's rows (battleHealthBarAnimationFrames + 1). */
   readonly pendingSeSong: number | null;
   readonly barRows: number;
@@ -4156,6 +4168,11 @@ function applyHpHitTails(
     const itemAnimation = hit && leads.itemAnimationRows !== null && rest[0]?.type === "sprite-visibility" && rest[1]?.type === "sprite-visibility" && rest[2]?.type === "general-animation";
     if (hit && leads.sceneOff && leads.itemAnimationRows !== null && rest[0]?.type === "sprite-visibility" && rest[1]?.type === "sprite-visibility" && rest[2]?.type === "move-animation") {
       commands[index] = Object.freeze({ ...command, timing: Object.freeze({ minimumFrames: 0 }) });
+      continue;
+    }
+    // ark1 (Scene ON, lab ark1-hitleft-on, T2Y s9709 d12): a hit's bar is floor-free before the end-turn item heal; the ROM bar is |hp change| + 1 rows (28-row floor was 12 rows late on a 15-hp bar).
+    if (hit && !leads.sceneOff && leads.itemRestartAfterHit && rest[0]?.type === "sprite-visibility" && rest[1]?.type === "sprite-visibility" && rest[2]?.type === "general-animation") {
+      commands[index] = Object.freeze({ ...command, timing: Object.freeze(leads.itemAnimationSeGate > 0 ? { minimumFrames: 0, tailFrames: leads.itemAnimationSeGate } : { minimumFrames: 0 }) });
       continue;
     }
     const moveEndStatRaise = hit && (leads.sceneOff || leads.moveEndStatRaise === "speed-boost") && leads.moveEndStatRaise !== null && rest[0]?.type === "sprite-visibility" && rest[1]?.type === "sprite-visibility"
@@ -7874,7 +7891,7 @@ export function projectBattleResolutionCommands(
       const messageRows = drainRole === null ? hpMessageLeadRows(events, index) : null;
       const faintNext = drainRole === null && hpFaintNext(events, index);
       const hitEffectMessage = HP_HIT_EFFECT_OPCODES.has(events[index + 1]?.provenance?.opcodeName ?? "") || hitAllLoopEmptyBoxTiming(events, index + 1) !== null;
-      hpLeadRows.set(health.eventSequence, { tick: hpTickKind(event), wrapSecondary: events[index + 1]?.provenance?.programCounter === WRAP_SECONDARY_PC, uproarSecondary: events[index + 1]?.provenance?.programCounter === UPROAR_SECONDARY_PC, moveEndRows, messageRows, faintNext, hitEffectMessage, barExecution: health.instructionExecution, recoil: event.provenance?.programCounter === RECOIL_PC, drain: event.provenance?.programCounter === DRAIN_PC, focusBand: focusBandNext(events, index), allStatsUpNext: events[index + 1]?.provenance?.programCounter === ALL_STATS_UP_ANIMATION_PC, moveEndStatRaise: hpMoveEndStatRaise(events, index), confusionSecondaryNext: events[index + 1]?.payload.kind === "status-animation" && events[index + 1]!.provenance?.sourceLabel === MOVE_EFFECT_CONFUSION_SCRIPT, paralysisSecondaryNext: events.slice(index + 1, index + 3).some((next) => next.payload.kind === "status-animation" && next.provenance?.sourceLabel === "BattleScript_MoveEffectParalysis"), itemAnimationRows: drainRole === null ? hpItemAnimationRows(events, index) : null, itemAnimationSeGate: drainRole === null ? hpItemAnimationSeGate(events, index) : 0, pendingSeSong: drainRole === null ? pendingBattleSeSong(events, index) : null, weatherIterationsAfter: hpTickKind(event) === "weather" ? Math.max(0, singlesBattlerCount - 1 - beforeRules.battlerByTurnOrder.indexOf(battler)) : 0, barRows: seedDrainInSegment ? battleHealthBarAnimationFrames({ maxHp: (battler === 0 ? currentField.player : currentField.opponent).maxHP, from: payload.from, to: payload.to }) + 1 : 0, sceneOff: (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 });
+      hpLeadRows.set(health.eventSequence, { tick: hpTickKind(event), wrapSecondary: events[index + 1]?.provenance?.programCounter === WRAP_SECONDARY_PC, uproarSecondary: events[index + 1]?.provenance?.programCounter === UPROAR_SECONDARY_PC, moveEndRows, messageRows, faintNext, hitEffectMessage, barExecution: health.instructionExecution, recoil: event.provenance?.programCounter === RECOIL_PC, drain: event.provenance?.programCounter === DRAIN_PC, focusBand: focusBandNext(events, index), allStatsUpNext: events[index + 1]?.provenance?.programCounter === ALL_STATS_UP_ANIMATION_PC, moveEndStatRaise: hpMoveEndStatRaise(events, index), confusionSecondaryNext: events[index + 1]?.payload.kind === "status-animation" && events[index + 1]!.provenance?.sourceLabel === MOVE_EFFECT_CONFUSION_SCRIPT, paralysisSecondaryNext: events.slice(index + 1, index + 3).some((next) => next.payload.kind === "status-animation" && next.provenance?.sourceLabel === "BattleScript_MoveEffectParalysis"), itemAnimationRows: drainRole === null ? hpItemAnimationRows(events, index) : null, itemAnimationSeGate: drainRole === null ? hpItemAnimationSeGate(events, index) : 0, itemRestartAfterHit: drainRole === null && hpItemRestartAfterHit(events, index), pendingSeSong: drainRole === null ? pendingBattleSeSong(events, index) : null, weatherIterationsAfter: hpTickKind(event) === "weather" ? Math.max(0, singlesBattlerCount - 1 - beforeRules.battlerByTurnOrder.indexOf(battler)) : 0, barRows: seedDrainInSegment ? battleHealthBarAnimationFrames({ maxHp: (battler === 0 ? currentField.player : currentField.opponent).maxHP, from: payload.from, to: payload.to }) + 1 : 0, sceneOff: (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 });
       commands.push(Object.freeze({
         type: "hp",
         eventSequence: health.eventSequence,
