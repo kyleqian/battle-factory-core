@@ -1307,6 +1307,12 @@ export const PRE_MOVE_CONFUSION_TO_USED_PRINT_ROWS = 6;
  */
 export const PRE_MOVE_IN_LOVE_TO_USED_PRINT_ROWS = 4;
 /**
+ * sac1 (ROM labs sac1-inlove-{facade,tackle}-on: the "is immobilized by love!" print of BattleScript_MoveUsedIsInLoveCantAttack came 3 rows early at both u = 5 and u = 3): after the
+ * INFATUATION animation (97) the ROM reaches the print 100 rows on (`return`, `jumpifbyte`, the CantAttack script's own rows), 3 more than the animation command holds.
+ */
+export const PRE_MOVE_IN_LOVE_TO_CANT_ATTACK_PRINT_ROWS = 3;
+const IN_LOVE_CANT_ATTACK_SCRIPT = "BattleScript_MoveUsedIsInLoveCantAttack";
+/**
  * cre1 (ROM labs cfa1-conf-psychup-s1-on, cre1-conf-growl-s1-on, cre1-conf-swordsdance-s1-on: used print exact; the s2 / s3 +1 left is the Confuse Ray CPU phase): the script rows between the re-entered `attackcanceler` and the
  * `attackstring` whose print is the used print. PRE_MOVE_CONFUSION_TO_USED_PRINT_ROWS was fitted on a hit move (`HitFromAtkCanceler: attackcanceler; accuracycheck` -> gap 1);
  * BattleScript_EffectPsychUp (`attackcanceler; attackstring`, gap 0) reaches its print one row sooner (ROM last SE 176 -> print 32, Psychic's 33).
@@ -1324,7 +1330,7 @@ function preMoveConfusionToUsedPrintRows(events: readonly BattleKernelSemanticEv
   if (label === IN_LOVE_HEAD_SCRIPT) {
     for (let next = index + 1; next < events.length; next += 1) {
       const payload = events[next]!.payload;
-      if (payload.kind === "message") return payload.messageId === "STRINGID_USEDMOVE" ? PRE_MOVE_IN_LOVE_TO_USED_PRINT_ROWS : 0;
+      if (payload.kind === "message") return payload.messageId === "STRINGID_USEDMOVE" ? PRE_MOVE_IN_LOVE_TO_USED_PRINT_ROWS : events[next]!.provenance?.sourceLabel === IN_LOVE_CANT_ATTACK_SCRIPT ? PRE_MOVE_IN_LOVE_TO_CANT_ATTACK_PRINT_ROWS : 0;
     }
     return 0;
   }
