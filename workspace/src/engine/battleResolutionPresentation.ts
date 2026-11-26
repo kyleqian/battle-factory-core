@@ -1544,6 +1544,19 @@ const END_TURN_STATUS_DAMAGE_LEAD_ROWS: Readonly<Record<string, number>> = Objec
   BattleScript_PoisonTurnDmg: 2,
   BattleScript_BurnTurnDmg: 3,
 });
+/**
+ * ctp1 (ROM labs ctp1-cursest-on, etp1-curse-on, both scenes; `labCompare.sh --match-damage`): BattleScript_CurseTurnDmg / NightmareTurnDmg
+ * (`printstring; waitmessage LONG; status2animation; goto DoTurnDmg`) reach the status2animation 2 rows sooner than the pre-move cadence's 3:
+ * print -> `status2animation` row 102 on the ROM (the engine's 104, the tick SE +2 on every tick at a no-carry foe). Scene OFF skips the
+ * animation and its `DoTurnDmg` healthbar exec is print + 105 (poison 96 with lead 2): one row more than Scene ON's lead, so +1.
+ */
+const END_TURN_STATUS2_DAMAGE_LEAD_ROWS: Readonly<Record<string, number>> = Object.freeze({
+  BattleScript_CurseTurnDmg: 2,
+  BattleScript_NightmareTurnDmg: 2,
+});
+const END_TURN_STATUS2_SCENE_OFF_EXTRA_ROWS = 1;
+/** The `goto BattleScript_DoTurnDmg` after the status2animation is one more row before the healthbar exec (ROM DoTurnDmg+0xb ex2 980 = A 902 + 78; poison's fall-through 73). */
+const END_TURN_STATUS2_GOTO_ROWS = 1;
 const MOVE_INFLICTED_STATUS_SCENE_OFF_TIMING = Object.freeze({
   minimumFrames: 0,
   holdFrames: WAITMESSAGE_LONG_HOLD_FRAMES + MOVE_INFLICTED_STATUS_SCENE_OFF_LEAD_ROWS,
@@ -1618,6 +1631,10 @@ function messageTimingFromSourceProvenance(
   ) {
     const tickLead = END_TURN_STATUS_DAMAGE_LEAD_ROWS[event.provenance?.sourceLabel ?? ""];
     if (tickLead !== undefined) return Object.freeze({ minimumFrames: 0, holdFrames: WAITMESSAGE_LONG_HOLD_FRAMES + tickLead - (keepTickLead ? 0 : 1) });
+    const status2TickLead = END_TURN_STATUS2_DAMAGE_LEAD_ROWS[event.provenance?.sourceLabel ?? ""];
+    if (status2TickLead !== undefined) {
+      return Object.freeze({ minimumFrames: 0, holdFrames: WAITMESSAGE_LONG_HOLD_FRAMES + status2TickLead + (sceneOff ? END_TURN_STATUS2_SCENE_OFF_EXTRA_ROWS : 0) - (keepTickLead ? 0 : 1) });
+    }
     const launch = BATTLE_SCRIPT_PROGRAM.instructions[programCounter + 2]?.opcodeName;
     if (launch === "B_SCR_OP_STATUS2ANIMATION" || launch === "B_SCR_OP_STATUSANIMATION") {
       if (!sceneOff && event.provenance?.sourceLabel === IN_LOVE_HEAD_SCRIPT) return PRE_MOVE_IN_LOVE_STATUS_ANIMATION_TIMING;
@@ -3251,6 +3268,17 @@ function moveAnimationScriptTailTiming(
   if (lead < 0) return {};
   // lse4: a charge turn's print rows (measured against the ROM glyph row, 3 rows) belong to the message, not to the body tail.
   return { scriptTailRows: nextExecution - attackExecution + 1 + 1 + (bodyLeadRuleApplies(moveId) ? 0 : lead) - (chargeTurn ? CHARGE_TURN_PRINT_ROWS : 0) };
+}
+
+/**
+ * ctp1 (fix74, labs sdt1-foedig-on / sdt1-foefly-on, Scene ON): the player's Light Screen at a semi-invulnerable foe ends its body 2 rows sooner on the ROM
+ * (the age-68 / 69 lag frames drop), so the "Light Screen raised" print and everything after it is 2 rows early; the controls (foe visible, the foe's own
+ * Light Screen) stay 0.
+ */
+const HIDDEN_FOE_LIGHT_SCREEN_SHORT_ROWS = 2;
+function hiddenFoeLightScreenTail(tail: { scriptTailRows?: number }, moveId: number, attacker: 0 | 1, foeHidden: boolean): { scriptTailRows?: number } {
+  if (moveId !== 113 || attacker !== 0 || !foeHidden || tail.scriptTailRows === undefined) return tail;
+  return { scriptTailRows: tail.scriptTailRows - HIDDEN_FOE_LIGHT_SCREEN_SHORT_ROWS };
 }
 
 /** ont193: the rows presented since the used print's release (only silent-RAM `stat` commands are accepted), else null. */
@@ -7289,7 +7317,7 @@ export function projectBattleResolutionCommands(
           // the readiness registry. No substitute effect receives exact credit.
           timing: Object.freeze({
             minimumFrames: SCENE_OFF_MOVE_PAUSE_FRAMES, ...moveAnimationSeGateTiming(events, index), ...moveAnimationScriptLeadTiming(events, index, presentedSinceUsedAtAttack, animation.moveId),
-            ...moveAnimationScriptTailTiming(events, index, usedMoveInstructionExecution, presentedSinceUsedAtAttack, animation.moveId),
+            ...hiddenFoeLightScreenTail(moveAnimationScriptTailTiming(events, index, usedMoveInstructionExecution, presentedSinceUsedAtAttack, animation.moveId), animation.moveId, battler, hitTargetSpriteInvisible(events, index, beforeRules, afterRules, 1)),
             ...bdt1BodySoundLead(events, index, animation.moveId),
           }),
         }));
@@ -7504,7 +7532,8 @@ export function projectBattleResolutionCommands(
           animation,
           timing: Object.freeze({
             minimumFrames: seGate + STATUS_ANIMATION_ADDED_ROWS[animation] + preMoveConfusionToUsedPrintRows(events, index)
-              + (isMoveInflictedStatusIconScript(event) || event.provenance?.sourceLabel === MOVE_EFFECT_CONFUSION_SCRIPT ? MOVE_INFLICTED_STATUS_ANIMATION_PRINT_EXTRA_ROWS : 0),
+              + (isMoveInflictedStatusIconScript(event) || event.provenance?.sourceLabel === MOVE_EFFECT_CONFUSION_SCRIPT ? MOVE_INFLICTED_STATUS_ANIMATION_PRINT_EXTRA_ROWS : 0)
+              + (END_TURN_STATUS2_DAMAGE_LEAD_ROWS[event.provenance?.sourceLabel ?? ""] !== undefined ? END_TURN_STATUS2_GOTO_ROWS : 0),
             ...(seGate > 0 ? { seGateFrames: seGate } : {}),
           }),
         }));
