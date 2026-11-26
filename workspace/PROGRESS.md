@@ -5,6 +5,17 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-11-26/27 — CAX31 daily run (supervisor, Opus 5.5, 2026-11-26 13:30 -> 2026-11-27 05:30 UTC): MID-RUN CHECKPOINT (20:10 UTC)
+
+- **State:** master `8c1c39440` (+ a supervisor checkpoint commit); typecheck 0. **Not green:** the 20:00 full suite on `6f3bb745e` had 6 Scene OFF failures (ais5 x4, hse2 / snd1 Struggle labs), bisected to ofp1's Splash rule (`f644588a2`): its ROM lab and the six failing labs (also player Splash) disagree. Worker spl2 is resolving it (fallback: revert that one line). No DEFERRED items.
+- **Run start:** master `0dbc8a7ac` (no Mac delivery); oracles current; luck day 11 nothing to run; replay **44 / 44** (1,825 states) + stages **127 / 127** + Open line **7 / 7** + opl3 **7 / 7** (`docs/replay-ledger.md`).
+- **Sound (S11):** T2 ON **2,500 -> 1,965**, OFF **353 -> 317**. New held-out corpora (measurement steps t2x1 / t2y1, 12 + 12 seeds each, 0 missing / 0 extra): T2X ON **6,308 -> 1,863**, OFF **6,197 -> 631**; T2Y (new at 19:10) ON 2,576 -> 2,561, OFF 278. Steps: fpl3 (fps1 recipe, handoff-opened pre-pass only), fold1 (fbs1 / wsh3 / sbr1 / rar1 ON-only), prz2 (prz1 recipe), mho1 (Scene OFF multi-hit per-hit pause: OFF multi-hit moves were too long, +62 / +166 frames per hit), lsd2 (capped stat-up "won't go higher" pause, both scenes), sse1 (OFF Speed Boost / stat-berry tails), ofp1 (OFF Speed Boost after a print-ended action; Splash rule under review), sac1 / sac2 (Scene ON InLove / Confused / asleep heads, Confuse Ray item chain), mhc1 (Shell Bell chain in a multi-hit loop), fix1 (test-side: ais2 fixture window, lbrd seed).
+- **Presentation:** psw2: the AI's switch-out under the player's Pursuit plays in ROM order (switch-on 35 -> 673 / 751 frames exact).
+- **Cleanup:** cln19 (the 80 aud251 sections of 11-17..22 archived to `docs/archive/`), merged branch `fold-b` deleted.
+- **Running:** spl2 (ts), oxr1 (side: Scene OFF T2X remainder), etk1 (integration: Scene ON end-of-turn ticks after chains, T2Y item 1). Supervisor ledger: `.integration/briefs/supervisor-notes.txt`.
+
+---
+
 ## 2026-11-26 — CAX31 daily run (supervisor, Opus 5.5, 2026-11-25 13:30 -> 2026-11-26 05:30 UTC): wind-down: sound timing ON -32 % / OFF -25 % (T2 3,659 -> 2,500 / 470 -> 353), the Pursuit switch-out body, Clamp live, Scene OFF send-in ball per species, two user reports closed
 
 - **State:** master clean, no push. **No DEFERRED items.** Final engine `5f8e02d71` (later commits: tests / docs only). **ENGINE_BUILD `eb-1fc6f2b9e202c7e4`** (dist-lib of tree `9d4c836d1`; tell the website).
