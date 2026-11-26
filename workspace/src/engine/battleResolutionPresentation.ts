@@ -4059,6 +4059,7 @@ const SCENE_OFF_FORCED_SWITCH_OUT = Object.freeze({
 export const LOSS_RECALL_LEAD_FRAMES = 24;
 export const LOSS_RECALL_EXPLOSION_LEAD_FRAMES = 22;
 export const LOSS_RECALL_ITEM_CHAIN_LEAD_FRAMES = 20;
+export const LOSS_RECALL_ITEM_HEAL_LEAD_FRAMES = 17;
 export const LOSS_RECALL_TRAINER_SLIDE_GAP_FRAMES = 13;
 export const LOSS_TRAINER_SLIDE_PRINT_GAP_FRAMES = 3;
 export const LOSS_TAIL_SCRIPT_LABEL = "BattleScript_LocalBattleLostPrintTrainersWinText";
@@ -4069,6 +4070,7 @@ const lossRecallSwitchOutAt = (leadFrames: number) => Object.freeze({
 const LOSS_RECALL_SWITCH_OUT = lossRecallSwitchOutAt(LOSS_RECALL_LEAD_FRAMES);
 const LOSS_RECALL_EXPLOSION_SWITCH_OUT = lossRecallSwitchOutAt(LOSS_RECALL_EXPLOSION_LEAD_FRAMES);
 const LOSS_RECALL_ITEM_CHAIN_SWITCH_OUT = lossRecallSwitchOutAt(LOSS_RECALL_ITEM_CHAIN_LEAD_FRAMES);
+const LOSS_RECALL_ITEM_HEAL_SWITCH_OUT = lossRecallSwitchOutAt(LOSS_RECALL_ITEM_HEAL_LEAD_FRAMES);
 /**
  * lrm1: which loss recall lead applies. The last faint came from the player's own Explosion / Self-Destruct (`FaintAttacker` after
  * `tryexplosion`: 22), or a held-item chain (`general-animation`) runs between the faint and the recall (aud252: that chain has its own
@@ -4079,6 +4081,7 @@ function lossRecallSwitchOut(events: readonly BattleKernelSemanticEvent[], index
   while (faint >= 0 && events[faint]!.payload.kind !== "faint-animation") faint -= 1;
   if (faint < 0) return LOSS_RECALL_SWITCH_OUT;
   if (events.slice(faint + 1, index).some((event) => event.payload.kind === "animation")) return LOSS_RECALL_ITEM_CHAIN_SWITCH_OUT;
+  if (events.slice(faint + 1, index).some((event) => event.provenance?.sourceLabel === "BattleScript_ItemHealHP_Ret")) return LOSS_RECALL_ITEM_HEAL_SWITCH_OUT;
   return events[faint]!.provenance?.sourceLabel === "BattleScript_FaintAttacker"
     && events.slice(0, faint).some((event) => event.provenance?.opcodeName === "B_SCR_OP_TRYEXPLOSION")
     ? LOSS_RECALL_EXPLOSION_SWITCH_OUT
