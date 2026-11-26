@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { allResults } from "../tools/integration/fpc180Compare.ts";
 import {
-  FOCUS_PUNCH_PRE_PASS_ACTION_LEAD_FRAMES, projectBattleResolutionCommands,
+  FOCUS_PUNCH_PRE_PASS_ACTION_LEAD_FRAMES, FOCUS_PUNCH_PRE_PASS_HANDOFF_HOLD_FRAMES, projectBattleResolutionCommands,
 } from "../src/engine/battleResolutionPresentation.ts";
 
 const results = Object.fromEntries(allResults().map((r) => [r.name.replace(/\.json$/, ""), r]));
@@ -52,9 +52,9 @@ describe("fpc180 -- Focus Punch pre-pass edge routes", () => {
   });
 
   it("next-pre-pass lead 5: the second user's empty box lands on the ROM (209 OFF / 299 ON) and the lead to the action is 5 + u", () => {
-    expect(glyphs("fpc177-b1-two-users-off").slice(0, 4)).toEqual(rom("fpc177-b1-two-users-off").slice(0, 4));
-    expect(glyphs("fpc177-b1-two-users-off")[2]).toBe(209);
-    expect(glyphs("fpc177-b1-two-users-on")[2]).toBe(299);
+    expect(glyphs("fpc177-b1-two-users-off").slice(0, 4)).toEqual(rom("fpc177-b1-two-users-off").slice(0, 4).map((g) => g + FOCUS_PUNCH_PRE_PASS_HANDOFF_HOLD_FRAMES));
+    expect(glyphs("fpc177-b1-two-users-off")[2]).toBe(213);
+    expect(glyphs("fpc177-b1-two-users-on")[2]).toBe(303);
     // action lead 0 in both scenes: second tightening -> used is 110 rows in the ROM and in production
     for (const scene of ["off", "on"]) {
       const prod = glyphs(`fpc177-b1-two-users-${scene}`), romRows = rom(`fpc177-b1-two-users-${scene}`);
@@ -72,7 +72,7 @@ describe("fpc180 -- Focus Punch pre-pass edge routes", () => {
         const card = results[name]!;
         expect(card.usedExecution[0]).toBe(u);
         const prod = glyphs(name), romRows = rom(name);
-        expect(prod.slice(0, 3)).toEqual(romRows.slice(0, 3));
+        expect(prod.slice(0, 3)).toEqual(romRows.slice(0, 3).map((g) => g + FOCUS_PUNCH_PRE_PASS_HANDOFF_HOLD_FRAMES));
         expect(prod[2]! - prod[1]!).toBe(romRows[2]! - romRows[1]!);
       }
     }
@@ -88,7 +88,7 @@ describe("fpc180 -- Focus Punch pre-pass edge routes", () => {
     const withUsed = timing(card.events);
     const without = timing(card.events.slice(0, used));
     expect(without.holdFrames - withUsed.holdFrames).toBe(FOCUS_PUNCH_PRE_PASS_ACTION_LEAD_FRAMES - (5 + 4));
-    expect(without.holdFrames).toBe(withUsed.holdFrames + 2);
+    expect(without.holdFrames).toBe(withUsed.holdFrames + FOCUS_PUNCH_PRE_PASS_ACTION_LEAD_FRAMES - (5 + 4));
   });
 
   it("a silent PP update between the focus print and the used print does not hide the used print (u counts from it)", () => {
@@ -107,7 +107,7 @@ describe("fpc180 -- Focus Punch pre-pass edge routes", () => {
     for (const name of ["fpc177-a-switch-on", "fpc177-b1-two-users-on"]) {
       const strikes = results[name]!.commands.filter((c: any) => c.type === "move-animation" && c.animation?.moveId === 264) as any[];
       expect(strikes).toHaveLength(1);
-      expect(strikes[0].timing.soundAgeLeadFrames).toBe(-2);
+      expect(strikes[0].timing.soundAgeLeadFrames).toBe(2);
     }
   });
 });

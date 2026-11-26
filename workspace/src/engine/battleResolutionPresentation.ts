@@ -176,6 +176,7 @@ export type BattleStatusAnimationName = keyof typeof STATUS_ANIMATION_ADDED_ROWS
  * TryHandleLaunchBattleTableAnimation returns at once (battle_gfx_sfx_util.c:468-472): first glyph at X + 4, no animation.
  */
 export const FOCUS_PUNCH_SETUP_COMMAND_FRAMES = 124;
+export const FOCUS_PUNCH_PRE_PASS_HANDOFF_HOLD_FRAMES = 4;
 /**
  * hie1 (ISSUES #220, docs/hie-scout.md step 1; staged labs `hie1-{leftovers,sitrus,shellbell,cheri}-{on,off}`): every ITEMEFFECT
  * script plays `playanimation ..., B_ANIM_HELD_ITEM_EFFECT` right before its print. Scene ON: the animation runs its own ~204 rows
@@ -307,7 +308,15 @@ const CASTFORM_CHANGE_SUBSTITUTE = 1 << 7;
  * (ROM: print 108 / 198, next action's print 214 / 304, first glyph + 1; L = 31). Before a second Focus Punch user's
  * pre-pass (unprobed, fps147 §4h) the action prologue is replaced by CheckFocusPunch's re-entry: 4 rows fewer.
  */
-export const FOCUS_PUNCH_PRE_PASS_ACTION_LEAD_FRAMES = 11;
+export const FOCUS_PUNCH_PRE_PASS_ACTION_LEAD_FRAMES = 7;
+/**
+ * fpl3: the handoff hold moves a handoff-opened pre-pass (and every row after it in that segment) 4 rows later, and the leads fitted behind it
+ * (fallback action lead, lost-focus print, Focus Punch body SE) give those 4 back. A pre-pass in an appended continuation segment (fpl2's
+ * forced turn: the player's locked action takes no menu, so no handoff and no hold) keeps the unheld clock: the leads are 4 rows longer.
+ */
+function unheldPrePassRows(handoffHeld: boolean): number {
+  return handoffHeld ? 0 : FOCUS_PUNCH_PRE_PASS_HANDOFF_HOLD_FRAMES;
+}
 export const FOCUS_PUNCH_PRE_PASS_NEXT_PRE_PASS_LEAD_FRAMES = 5;
 /**
  * fpc180 (docs/fpc177-focus-punch-edges.md, 12 twice-fresh ROM cards, both scenes): the lead after the last pre-pass print is
@@ -378,6 +387,7 @@ function focusPunchPrePassMessageTiming(
   events: readonly BattleKernelSemanticEvent[],
   index: number,
   base: BattleMessageTiming,
+  handoffHeld: boolean,
 ): BattleMessageTiming | null {
   const event = events[index]!;
   if (event.provenance?.sourceLabel !== FOCUS_PUNCH_SETUP_SCRIPT || event.payload.kind !== "message") return null;
@@ -406,7 +416,7 @@ function focusPunchPrePassMessageTiming(
       const used = next?.payload.kind === "message" && next.payload.messageId === "STRINGID_USEDMOVE"
         ? next.provenance?.instructionExecution
         : undefined;
-      lead = used === undefined ? FOCUS_PUNCH_PRE_PASS_ACTION_LEAD_FRAMES : FOCUS_PUNCH_PRE_PASS_ACTION_LEAD_BASE_FRAMES + used;
+      lead = used === undefined ? FOCUS_PUNCH_PRE_PASS_ACTION_LEAD_FRAMES + unheldPrePassRows(handoffHeld) : FOCUS_PUNCH_PRE_PASS_ACTION_LEAD_BASE_FRAMES + used;
     }
     return Object.freeze({ minimumFrames: base.minimumFrames, holdFrames: base.holdFrames + lead });
   }
@@ -930,6 +940,8 @@ export type BattleResolutionPresentationCommand =
       eventSequence: number;
       battler: 0 | 1;
       animation: "FOCUS_PUNCH_SETUP" | "HELD_ITEM_EFFECT" | "LEECH_SEED_DRAIN" | "CASTFORM_CHANGE" | "WISH_HEAL" | "FUTURE_SIGHT_HIT" | "FOCUS_BAND" | "ITEM_KNOCKOFF" | "INGRAIN_HEAL" | "TURN_TRAP" | WeatherContinuesAnimation;
+      /** fpl3: a FOCUS_PUNCH_SETUP in an appended continuation segment (no handoff, so no pre-pass hold): its SE script age stays FOCUS_PUNCH_SETUP_UNHELD_SCRIPT_AGE. */
+      unheldPrePass?: true;
       /** trp1: a TURN_TRAP's wrapped move (the animation event's argument; General_TurnTrap's branch follows it, turnTrapBranchOf). */
       trapMove?: number;
       /** cff230: a CASTFORM_CHANGE's target form (the event's argument & ~CASTFORM_SUBSTITUTE; 0 = normal). */
@@ -1246,12 +1258,12 @@ function selfConfusionHitPrinted(commands: readonly BattleResolutionPresentation
  * command (labs aud250-focuspunch-*-on, mechanic-focus-punch-damaged-off), so the lead is 17 / 7.
  */
 const FOCUS_PUNCH_LOST_FOCUS_SCRIPT = "BattleScript_EffectFocusPunch";
-const FOCUS_PUNCH_LOST_FOCUS_AFTER_MESSAGE_ROWS = 17;
-const FOCUS_PUNCH_LOST_FOCUS_AFTER_HP_ROWS = 7;
-function focusPunchLostFocusPrePrintRows(commands: readonly BattleResolutionPresentationCommand[]): number {
+const FOCUS_PUNCH_LOST_FOCUS_AFTER_MESSAGE_ROWS = 13;
+const FOCUS_PUNCH_LOST_FOCUS_AFTER_HP_ROWS = 3;
+export function focusPunchLostFocusPrePrintRows(commands: readonly BattleResolutionPresentationCommand[], handoffHeld: boolean): number {
   let index = commands.length - 1;
   while (index >= 0 && commands[index]!.type === "sprite-visibility") index -= 1;
-  return commands[index]?.type === "hp" ? FOCUS_PUNCH_LOST_FOCUS_AFTER_HP_ROWS : FOCUS_PUNCH_LOST_FOCUS_AFTER_MESSAGE_ROWS;
+  return (commands[index]?.type === "hp" ? FOCUS_PUNCH_LOST_FOCUS_AFTER_HP_ROWS : FOCUS_PUNCH_LOST_FOCUS_AFTER_MESSAGE_ROWS) + unheldPrePassRows(handoffHeld);
 }
 const SELF_CONFUSION_OFF_HIT_MESSAGE_TIMING = Object.freeze({ minimumFrames: 0, holdFrames: WAITMESSAGE_LONG_HOLD_FRAMES + 2 } as const);
 /**
@@ -3191,6 +3203,7 @@ function chargeTurnSoundLead(events: readonly BattleKernelSemanticEvent[], index
  * (A0 - R - 3), so the clock runs 2 rows late (soundAgeLeadFrames -2).
  */
 const MOVE_REST = 156;
+const MOVE_FOCUS_PUNCH = 264;
 const REST_SOUND_LEAD_ROWS = -2;
 /**
  * pmc1: the opposite case, bodies whose script lead L is shorter than the clock's 7 (soundAgeLeadFrames = 7 - L; every SE of the body late by the same rows in the ROM labs and T2):
@@ -3201,12 +3214,13 @@ const REST_SOUND_LEAD_ROWS = -2;
  * fpr1: the opposite sign for Focus Punch 264 (-2, like Struggle / Rest): `Move_FOCUS_PUNCH` reaches its first `playsewithpan` after two loadspritegfx, `delay 1`, the IsContest / IsTargetPlayerSide task + jump pairs, waitbgfadein, monbg and setalpha;
  * the four body SEs are 2 rows early on the clock in the mechanic-focus-punch-*-on labs and T2 s1415 (every strike window -2).
  */
-const BODY_SOUND_LEAD_ROWS: ReadonlyMap<number, number> = new Map([[273, 5], [248, 5], [135, 5], [187, 4], [212, 3], [207, 3], [165, -2], [220, 4], [111, 4], [74, 4], [264, -2], [335, 3], [278, 5]]);
+const BODY_SOUND_LEAD_ROWS: ReadonlyMap<number, number> = new Map([[273, 5], [248, 5], [135, 5], [187, 4], [212, 3], [207, 3], [165, -2], [220, 4], [111, 4], [74, 4], [264, 2], [335, 3], [278, 5]]);
 const REST_HEAL_PRINT_TAIL_ROWS = 10;
-function bdt1BodySoundLead(events: readonly BattleKernelSemanticEvent[], index: number, moveId: number): { soundAgeLeadFrames?: number } {
+function bdt1BodySoundLead(events: readonly BattleKernelSemanticEvent[], index: number, moveId: number, handoffHeld: boolean): { soundAgeLeadFrames?: number } {
   if (events[index]!.provenance?.sourceLabel === CHARGE_TURN_SCRIPT) return chargeTurnSoundLead(events, index);
   const lead = moveId === MOVE_REST ? REST_SOUND_LEAD_ROWS : BODY_SOUND_LEAD_ROWS.get(moveId);
-  return lead === undefined ? {} : { soundAgeLeadFrames: lead };
+  if (lead === undefined) return {};
+  return { soundAgeLeadFrames: moveId === MOVE_FOCUS_PUNCH ? lead - unheldPrePassRows(handoffHeld) : lead };
 }
 const SCRIPT_TAIL_BETWEEN_OPCODES: ReadonlySet<string> = new Set(["B_SCR_OP_WAITANIMATION", "B_SCR_OP_SETBYTE", "B_SCR_OP_SETGRAPHICALSTATCHANGEVALUES"]);
 // lse4: the first-charging-turn script (orword HITMARKER_CHARGING, setbyte, seteffectprimary, copyarray) between the animation and its print.
@@ -6893,6 +6907,7 @@ export function projectBattleResolutionCommands(
   afterField: BattleResolutionDisplayedField | null,
   opponentTrainer: BattleResolutionOpponentTrainer | null = null,
   usedMessageHoldFrames = 0,
+  prePassHandoffHeld = true,
 ): readonly BattleResolutionPresentationCommand[] {
   const commands: BattleResolutionPresentationCommand[] = [];
   const pendingHealth = new Map<0 | 1, { eventSequence: number; healthValue: number; instructionExecution: number | undefined }>();
@@ -7070,7 +7085,7 @@ export function projectBattleResolutionCommands(
         lines: messageLinesNow,
         advance: "automatic",
         ...(selfConfusionOff ? { leadFrames: SELF_CONFUSION_OFF_PRE_PRINT_ROWS } : {}),
-        ...(event.provenance?.sourceLabel === FOCUS_PUNCH_LOST_FOCUS_SCRIPT ? { leadFrames: focusPunchLostFocusPrePrintRows(commands) } : {}),
+        ...(event.provenance?.sourceLabel === FOCUS_PUNCH_LOST_FOCUS_SCRIPT ? { leadFrames: focusPunchLostFocusPrePrintRows(commands, prePassHandoffHeld) } : {}),
         ...(playerChargePrintAfterModelledAction(events, index, beforeRules, actionSnapshot) || playerChargePrintAfterModelledAction(events, index, beforeRules, actionSnapshot, 1) ? { leadFrames: CHARGE_TURN_PLAYER_AFTER_ACTION_LEAD_ROWS } : {}),
         ...(twoTurnSecondPrintLead(events, index, event, beforeRules, actionSnapshot, events[index - 1]) ?? {}),
         ...(carryBeforeGlyph > 0 ? { leadFrames: (twoTurnSecondPrintLead(events, index, event, beforeRules, actionSnapshot, events[index - 1])?.leadFrames ?? 0) + carryBeforeGlyph } : {}),
@@ -7112,7 +7127,7 @@ export function projectBattleResolutionCommands(
                   ? WAITMESSAGE_LONG_TIMING
                   : MESSAGE_TIMING);
                 const critHandoff = critMessageBeforeResultMessage(events, index) ? CRIT_TO_RESULT_MESSAGE_HANDOFF_ROWS : hitAllResultMessageBeforeBox(events, index) ? HIT_ALL_RESULT_TO_BOX_HANDOFF_ROWS : 0;
-                const timing = focusPunchPrePassMessageTiming(events, index, base) ?? safeguardProtectedMessageTiming(events, index, base) ?? tripleKickEndMessageTiming(events, index, base) ?? chargeTurnEmptyBoxTiming(events, index) ?? hitAllLoopEmptyBoxTiming(events, index)
+                const timing = focusPunchPrePassMessageTiming(events, index, base, prePassHandoffHeld) ?? safeguardProtectedMessageTiming(events, index, base) ?? tripleKickEndMessageTiming(events, index, base) ?? chargeTurnEmptyBoxTiming(events, index) ?? hitAllLoopEmptyBoxTiming(events, index)
                   ?? (critHandoff > 0 ? Object.freeze({ minimumFrames: base.minimumFrames, holdFrames: base.holdFrames + critHandoff }) : base);
                 const confuseTail = confuseResultMessageTailRows(events, index);
                 if (confuseTail > 0) return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + confuseTail });
@@ -7188,6 +7203,7 @@ export function projectBattleResolutionCommands(
         eventSequence: event.sequence,
         battler,
         animation: "FOCUS_PUNCH_SETUP",
+        ...(prePassHandoffHeld ? {} : { unheldPrePass: true as const }),
         timing: Object.freeze({
           minimumFrames: behindSubstitute ? FOCUS_PUNCH_SETUP_BEHIND_SUBSTITUTE_COMMAND_FRAMES : FOCUS_PUNCH_SETUP_COMMAND_FRAMES,
         }),
@@ -7318,7 +7334,7 @@ export function projectBattleResolutionCommands(
           timing: Object.freeze({
             minimumFrames: SCENE_OFF_MOVE_PAUSE_FRAMES, ...moveAnimationSeGateTiming(events, index), ...moveAnimationScriptLeadTiming(events, index, presentedSinceUsedAtAttack, animation.moveId),
             ...hiddenFoeLightScreenTail(moveAnimationScriptTailTiming(events, index, usedMoveInstructionExecution, presentedSinceUsedAtAttack, animation.moveId), animation.moveId, battler, hitTargetSpriteInvisible(events, index, beforeRules, afterRules, 1)),
-            ...bdt1BodySoundLead(events, index, animation.moveId),
+            ...bdt1BodySoundLead(events, index, animation.moveId, prePassHandoffHeld),
           }),
         }));
         continue;
@@ -7962,6 +7978,7 @@ function projectResolutionSegmentCommands(
   opponentTrainer: BattleResolutionOpponentTrainer | null,
   usedMessageHoldFrames: number,
   requestId: number,
+  prePassHandoffHeld = true,
 ): readonly BattleResolutionPresentationCommand[] {
   try {
     return projectBattleResolutionCommands(
@@ -7972,6 +7989,7 @@ function projectResolutionSegmentCommands(
       fieldAfter(transition),
       opponentTrainer,
       usedMessageHoldFrames,
+      prePassHandoffHeld,
     );
   } catch (error) {
     let contained: readonly BattleResolutionPresentationCommand[];
@@ -8545,6 +8563,17 @@ export function advanceBattleResolutionConfirmHandoff(
       });
     }
   }
+  if (handoff.stage === "stop-bounce-request" && handoff.focusPunchPrePass === true) {
+    const hold = handoff.usedMoveLeadHold ?? FOCUS_PUNCH_PRE_PASS_HANDOFF_HOLD_FRAMES;
+    if (hold > 0) {
+      return Object.freeze({
+        ...state,
+        lifecycle: Object.freeze({ phase: "confirm-handoff" as const, phaseElapsed: 0 }),
+        confirmHandoff: Object.freeze({ ...handoff, usedMoveLeadHold: hold - 1, idleBounceElapsed: handoff.idleBounceElapsed + 1 }),
+        fadeTick: state.fadeTick + 1,
+      });
+    }
+  }
   const nextStage = handoff.focusPunchPrePass === true && handoff.stage === "stop-bounce-request"
     ? null
     : handoff.stage === "before-turn" && handoff.forced === undefined && turnOpensWithAsleepPrint(state)
@@ -8692,6 +8721,7 @@ function appendResolutionSegment(
       resolution.opponentTrainer,
       0,
       resolution.resolutionId.requestId,
+      false,
     ),
   });
 }

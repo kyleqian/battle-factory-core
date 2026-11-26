@@ -283,7 +283,9 @@ function statusAnimationScriptAge(state: BattleResolutionPresentationState, name
 }
 
 /** aud250: command age -> script row of the General_* commands (ROM windows: focus punch x2 sides, leech seed drain x2 sides, castform rain-opp in both scenes). */
-export const FOCUS_PUNCH_SETUP_SCRIPT_AGE = 5;
+export const FOCUS_PUNCH_SETUP_SCRIPT_AGE = 1;
+/** fpl3: a pre-pass in a continuation segment (fpl2's forced turn) has no handoff hold: the command starts 4 rows earlier than a held one, so the SE script age is 4 higher. */
+export const FOCUS_PUNCH_SETUP_UNHELD_SCRIPT_AGE = 5;
 export { LEECH_SEED_DRAIN_SCRIPT_AGE };
 export const CASTFORM_CHANGE_SCRIPT_AGE = 5;
 /** wsh1: command age -> script frame of General_WishHeal / General_FutureSightHit / General_FocusBand (calibrated on the T2 ROM rows, docs/wsh1-general-anim-commands.md). */
@@ -388,7 +390,7 @@ export function emitGeneralAnimSounds(after: BattleResolutionPresentationState |
       emitOpsAt(generalVariant("General_CastformChange", command.battler), { attackerSide: side, targetSide: other }, elapsed - (command.castformLeadExtra ?? 0) - CASTFORM_CHANGE_SCRIPT_AGE, true);
     } else if ((after.segments[after.segmentIndex]!.beforeRules.rulesContext.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0) {
       if (command.animation === "FOCUS_PUNCH_SETUP" && command.timing.minimumFrames !== FOCUS_PUNCH_SETUP_BEHIND_SUBSTITUTE_COMMAND_FRAMES) {
-        emitOpsAt(generalVariant("General_FocusPunchSetUp", command.battler), { attackerSide: side, targetSide: other }, elapsed - FOCUS_PUNCH_SETUP_SCRIPT_AGE, true);
+        emitOpsAt(generalVariant("General_FocusPunchSetUp", command.battler), { attackerSide: side, targetSide: other }, elapsed - (command.unheldPrePass === true ? FOCUS_PUNCH_SETUP_UNHELD_SCRIPT_AGE : FOCUS_PUNCH_SETUP_SCRIPT_AGE), true);
       } else if (command.animation === "HELD_ITEM_EFFECT") {
         emitOpsAt(heldItemEffectOps(command.battler), { attackerSide: side, targetSide: other }, elapsed - (command.timing.minimumFrames - HELD_ITEM_EFFECT_COMMAND_FRAMES), true);
       } else if (command.animation === "WISH_HEAL") {

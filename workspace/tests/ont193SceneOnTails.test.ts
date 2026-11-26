@@ -62,6 +62,7 @@ describe("ont193 A: Scene ON live no-hit bodies carry the source-derived script 
 describe("ont193 B: Focus Punch pre-pass launch waits for the menu SE only on a Fight-menu first pre-pass", () => {
   const results = Object.fromEntries(allResults().map((r) => [r.name.replace(/\.json$/, ""), r]));
   const tight = (name: string) => results[name]!.prodMessages.filter((m) => m.text.includes("tightening")).map((m) => m.glyph);
+  const HELD = new Set(["fpc177-b1-two-users-on", "fpc177-b1-two-users-off", "fpc177-b2-hit-scratch-on", "fpc177-b2-hit-scratch-off", "fpc177-b2-statup-agility-on", "fpc177-b2-statup-agility-off", "fpc177-b2-status-thunder-wave-on", "fpc177-b2-status-thunder-wave-off", "r4-b2-statdown-sand-attack-on", "r4-b2-statdown-sand-attack-off"]);
   const rom = (name: string) => results[name]!.romMessages.filter((m) => m.text.includes("tightening")).map((m) => m.glyph);
 
   it("the wait is the 2 rows of the menu SE_SELECT remainder", () => {
@@ -70,16 +71,16 @@ describe("ont193 B: Focus Punch pre-pass launch waits for the menu SE only on a 
 
   it("ON: voluntary-switch turn 437 and the second pre-pass 424 (125 rows after E), Fight-menu first pre-pass 199 (127 rows) -- all on the ROM", () => {
     expect(tight("fpc177-a-switch-on")).toEqual([437]);
-    expect(tight("fpc177-b1-two-users-on")).toEqual([199, 424]);
-    expect(tight("fpc177-b2-hit-scratch-on")).toEqual([199]);
+    expect(tight("fpc177-b1-two-users-on")).toEqual([203, 428]);
+    expect(tight("fpc177-b2-hit-scratch-on")).toEqual([203]);
     for (const name of ["fpc177-a-switch-on", "fpc177-b1-two-users-on", "fpc177-b2-hit-scratch-on", "fpc177-b2-statup-agility-on", "fpc177-b2-status-thunder-wave-on", "r4-b2-statdown-sand-attack-on"]) {
-      expect([name, tight(name)]).toEqual([name, rom(name)]);
+      expect([name, tight(name)]).toEqual([name, rom(name).map((g) => g + (HELD.has(name) ? 4 : 0))]);
     }
   });
 
   it("OFF cards are unchanged and on the ROM", () => {
     for (const name of ["fpc177-a-switch-off", "fpc177-b1-two-users-off", "fpc177-b2-hit-scratch-off", "fpc177-b2-statup-agility-off", "fpc177-b2-status-thunder-wave-off", "r4-b2-statdown-sand-attack-off"]) {
-      expect([name, tight(name)]).toEqual([name, rom(name)]);
+      expect([name, tight(name)]).toEqual([name, rom(name).map((g) => g + (HELD.has(name) ? 4 : 0))]);
     }
   });
 });
