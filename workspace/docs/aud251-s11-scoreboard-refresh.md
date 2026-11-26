@@ -3933,7 +3933,7 @@ Both apply only in Scene OFF (`HITMARKER_NO_ANIMATIONS`) after a hit; the ON pat
 
 **Left.**
 1. **LANDED by ofp1.** OFF Speed Boost at the end of a turn whose last action was a full-paralysis head (labs `sse1-prz-*-s5-off`): ROM SE 239 / print 358 / 432 (player) and 354 / 428 (opponent), engine -7 / -8, a separate term (the head's tail before the end-of-turn script).
-2. T2X OFF stat windows still off: -45, -37 (and a -14 / -12 / -9 pair), not Speed Boost / berry hits; and the 563 outlier. Not diagnosed.
+2. **PARTLY LANDED by oxr1 (stat berry after a print-ended hit / after Speed Boost's print, hit -> Overheat self drop; the DIG second-turn and -14 / -12 / -9 windows stay, see "oxr1")** T2X OFF stat windows still off: -45, -37 (and a -14 / -12 / -9 pair), not Speed Boost / berry hits; and the 563 outlier. Not diagnosed.
 3. **LANDED by ofp1.** Scene OFF player-side Splash (`BattleScript_...ButItFailed` path) print about -39 in the ROM labs (found while building these labs; the first lab design used Splash and was moved to Tackle).
 4. ON Speed Boost / berry rows (sse1 ON labs mass 49 / 51 / 91 / 97) are untouched; the ON Tackle body adapter gap shows as `missing` rows there.
 
@@ -4038,4 +4038,33 @@ Presentation / sound timing only; no rule, damage, RNG or event-order change (ce
 
 **Tests.** All 202 files that mention multi-hit / Shell Bell / held-item-heal (`hie*`, `shellBell*`, `sbr1`, `opr1`, `fpr1`, `hih1`, `battleScriptMultiHitFamily`, ...), `battleResolutionPresentation`, `lbrd`, `randomRoundSoak*` and `bbk1` pass; **no pin moved**. `tests/helpers/iu120Rows.ts` has no multi-hit / item-heal table; no move animation script / `moveAnimSounds.ts` touched.
 
-**Left.** (1) OFF: s5654 188 and lab s1 OFF mass 60: the OFF chain has no HELD_ITEM_EFFECT animation event (box, two visibility receipts, then the `ItemHealHP_Ret` message), so the ON box helper does not apply; the heal print is +18 late (hit 1) and -14 / -32 early on hit 2 and the last print +46 / Speed Boost +42, which come from `heldItemEffectOffHoldFrames` (executions + lead) and mho1's restart, not fitted. (2) The ON residual is the Tackle adapter (-20 per lab) and chain 2's +2. (3) Pin Missile (trim 7) and a user at +-0 hp (no heal) were not labbed.
+**Left.** (1) **LANDED by oxr1 (the OFF multi-hit Shell Bell chain; see "oxr1" at the end)** OFF: s5654 188 and lab s1 OFF mass 60: the OFF chain has no HELD_ITEM_EFFECT animation event (box, two visibility receipts, then the `ItemHealHP_Ret` message), so the ON box helper does not apply; the heal print is +18 late (hit 1) and -14 / -32 early on hit 2 and the last print +46 / Speed Boost +42, which come from `heldItemEffectOffHoldFrames` (executions + lead) and mho1's restart, not fitted. (2) The ON residual is the Tackle adapter (-20 per lab) and chain 2's +2. (3) Pin Missile (trim 7) and a user at +-0 hp (no heal) were not labbed.
+
+## oxr1 (side lane, Scene OFF): Shell Bell loop chain, stat berry after a print, Overheat self drop (T2X OFF 631 -> 326; ISSUES #219)
+
+Presentation / sound timing only, Scene OFF only (`HITMARKER_NO_ANIMATIONS`); no rule, damage or RNG change, census eventsDigest identical. Source: `src/engine/battleResolutionPresentation.ts`. The named ROM-faithful change: the OFF multi-hit + Shell Bell heal chain now runs on the kernel's ROM rows, and the OFF stat berry / Overheat stat-drop animations start on the ROM rows (a draw-nothing `move-animation` hold or an hp tail from the kernel's `instructionExecution` gaps; ON untouched).
+
+**What landed (one commit per mechanism).**
+1. `a09535b20` Shell Bell heal chain inside a multi-hit loop (mhc1 Left 1: `multiHitLoopOffNestedHealPrint` / `multiHitLoopOffNestedBox`, the heal hp tail `loopFinalHealHpTiming`, the last hit's hp tail to HITXTIMES). Labs `mhc1-sc-*-off` (`--match-damage`): player s1 mass 60 -> 4, opponent s1 61 -> 4, opponent s4 116 -> 4. T2X OFF 631 -> 410 (with the commit below).
+2. `39215d52a` a stat berry (`BattleScript_BerryStatRaiseEnd2`: Pausex20, then `BattleScript_StatUp`) after a print-ended hit: `insertSpeedBoostAfterPrintPause` now also holds the stats-change command to the berry's animation row (12 rows after the MoveEnd dispatch). Labs `oxr1-bry-se-{player,opponent}-off` (Liechi Magikarp hit by a Thunder Shock): mass 45 -> 0 each.
+3. `c196e5f42` the same berry after Speed Boost's print (`afterSpeedBoostPrint`, 1 row after the print). Labs `oxr1-bry-sb-*-off` (Ninjask + Liechi vs Seismic Toss): mass 38 -> 2 each. T2X OFF 410 -> 374.
+4. `b19cdb2ee` a hit falling straight into its own two-stage stat drop (`hitSelfStatChangeHpTiming`, `BattleScript_SAtkDown2` and the other `...Down2` labels only: rcl1's AllStatsUp is excluded, it regressed T2 seed 7295). hp tail = animation execution - hp execution + 1 over the 28-row floor. Labs `oxr1-ovh-*-off` (Overheat on Chansey): mass 19 -> 3 each. T2X OFF 374 -> 326.
+5. `329f84e45` a typecheck fix (optional chaining on the berry request's provenance).
+Labs: `tools/integration/oxr1/makeLabs.py` writes `tools/battle-lab/oxr1-{bry-se,bry-sb,ovh}-{player,opponent}-{on,off}.json`. Tests: `tests/oxr1OffStatBerryAfterPrint.test.ts` (6: ROM SE gaps +-1 / +-2) and `tests/oxr1OffShellBellLoop.test.ts` (mhc1-sc-player-s1-off, seed 41, hit SEs `[[96,12],[321,13],[581,13]]`).
+
+**T2 / T2X (`rescoreAll.sh` + `soundScoreboard.py`, 0 missing / 0 extra).**
+| | before | after |
+|---|---|---|
+| T2 OFF (24 seeds) | 951 / 182, mass 317 | 951 / 182, mass 317 (unchanged) |
+| T2X OFF (12 seeds) | 373 / 133, mass 631 | **381 / 125, mass 326** |
+| T2 ON (25 seeds) | not re-run at the base | 4,589 / 1,288, mass 1,965 (other lanes moved the base since mhc1's 2,180; ON is proven unchanged by the census below) |
+| T2X ON (12 seeds) | not re-run at the base | 1,937 / 754, mass 1,888 (same note) |
+
+**Census 0..199** (`lsd194Census.sh` `ef1c8a68c` vs `WORKTREE`, `rst197CensusDelta.py --digest`): ON eventsDigest + error identical 200 / 200, 0 command changes, byte-identical 2/2; OFF eventsDigest identical 200 / 200, 8 battles with changed commands (9 type-sequence changes: the inserted berry hold `move-animation`).
+
+**Tests / checks.** `tests/randomRoundSoak*.test.ts`, `tests/lbrd.test.ts`, `tests/oxr1*.test.ts`, `tests/animation/live*` (88 files, 1,123 tests) and the 17 files that import the presentation file and mention berry / Speed Boost / Overheat / Shell Bell / multi-hit (232 tests) pass; no pin moved; no residual pin of the touched constants in tests/ (grep). `tests/helpers/iu120Rows.ts` holds none of these tables. `npm run typecheck`, `npm run test:gate` (361 files, 2,851 tests), `npm run build` green. No move animation script or `moveAnimSounds.ts` was touched.
+
+**Left (T2X OFF 326, from the `t2k11 detail.py off` re-rank).**
+- class 03 hit SE (175): Dig's second-turn hit (s1328 d16 -5 and d4 -7; s4037 d20 / d30 +6 / +7 after a stat row, the opposite sign suggests the OFF Dig hit's `move-animation` length: ROM Pausex20 at +761, HitFromAtkAnimation+0x1 at +794, SE +796; the engine's move-animation (min 42) starts at 748 and the hit-animation at 790); s5321 d28 Surf -5; s7778 d4 +5; s3686 d3 Surf -4. Needs an OFF Dig lab.
+- 01b (72): s520 d6 switch-out +11, s7778 d4 party summary -10. 01a (35): faint cries s520 d6 +6, s4827 d23 +5. 08 (25): small +-1 / 2 windows. bgm (17): s1328 d16 -11.
+- the OFF Speed Boost after a multi-hit loop's last HITXTIMES print is -4 (mhc1 lab).
