@@ -230,6 +230,25 @@ export const ITEM_KNOCKOFF_SE_FIXED_ROWS = 44;
 export function itemKnockoffCommandFrames(battler: 0 | 1, seGate: number): number {
   return seGate + (battler === 0 ? ITEM_KNOCKOFF_ANIMATION_ROWS_PLAYER_TARGET : ITEM_KNOCKOFF_ANIMATION_ROWS_OPPONENT_TARGET) + ITEM_KNOCKOFF_SCRIPT_TAIL_ROWS;
 }
+/**
+ * etk2 (ROM lab etk1b-wraptox-on, T2Y s2411 d0-d3): the controller launch of BattleScript_WrapTurnDmg's `playanimation` (+0x7).
+ * (1) After a hit with no print in between (a plain Wrap hit, turn 2 of the lab: effectivenesssound row 1423, datahpupdate +0x8 1459,
+ * MoveEnd +0x0 1473, exec 1483, launch 1496 = SE row + 73) the controller's IsBattleSEPlaying wait (sgs134RequestSeGate) holds the launch until the
+ * SE's 73 rows are over: the SE row to the exec row is 54 + the bar's |from - to| (hp 93 -> 87: 60).
+ * (2) After a print (the Wrap-apply print, turn 1: print +0x5 605, MoveEnd +0x0 706, exec 716 = MoveEnd + 10, launch the same row) the exec row
+ * is MoveEnd + 10 (+0x0 -> +0x6 -> +0x9 -> End2 -> WrapTurnDmg +0x0 -> +0x7 in every lab), while the engine's command opens right at the MoveEnd receipts' end.
+ */
+export const TURN_TRAP_SE_FIXED_ROWS = 54;
+export const TURN_TRAP_AFTER_PRINT_LEAD_ROWS = 10;
+function turnTrapAfterPrintLeadRows(events: readonly BattleKernelSemanticEvent[], index: number): number {
+  for (let back = index - 1; back >= 0; back -= 1) {
+    const previous = events[back]!;
+    if (previous.payload.kind === "set-battler-sprite-visibility" && previous.provenance?.opcodeName === "B_SCR_OP_MOVEEND") continue;
+    if (previous.payload.kind === "status-icon-update") continue;
+    return previous.payload.kind === "message" ? TURN_TRAP_AFTER_PRINT_LEAD_ROWS : 0;
+  }
+  return 0;
+}
 export const HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES = 15;
 export const HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES = 9;
 /** hie7: the item animation directly after the player's faint-replacement send-in starts on the script's exec row (ROM s2230 d6, s5063 d45: exec -> SE 152 = 8). */
@@ -3004,6 +3023,8 @@ function sgs134RequestSeGate(events: readonly BattleKernelSemanticEvent[], index
     else if (sceneOff && events[index]!.provenance?.sourceLabel === "BattleScript_SpeedBoostActivates" && previous?.kind === "set-battler-sprite-visibility") fixedRows = SPEED_BOOST_SE_FIXED_ROWS_OFF;
   } else if (request.animationId === "ITEM_KNOCKOFF") {
     fixedRows = ITEM_KNOCKOFF_SE_FIXED_ROWS;
+  } else if (request.animationId === "TURN_TRAP") {
+    fixedRows = TURN_TRAP_SE_FIXED_ROWS;
   } else if (request.animationId === "MOVE_ANIMATION") {
     if (emptyBetween && moveId !== null && String(request.arguments[0]) === moveId && !(nextId ?? "").startsWith("STRINGID_PKMN")) {
       fixedRows = 62;
@@ -7567,9 +7588,11 @@ export function projectBattleResolutionCommands(
       // trp1: Scene ON only (the kernel emits the receipt past Cmd_playanimation's HITMARKER_NO_ANIMATIONS / semi-invulnerable branches;
       // Scene OFF's Pausex20 is the WSH1_OFF_HOLD_LEAD hold on the print). Behind a Substitute the ROM skips it (the insert below).
       const trapMove = Number(payload.arguments[0] ?? 0);
+      const trapLaunchRows = sgs134RequestSeGate(events, index) + turnTrapAfterPrintLeadRows(events, index);
       heldItemEffects.push({
         at: commands.length, battler: singlesBattler(payload.battler ?? -1, "turn trap animation"), sequence: event.sequence,
-        frames: TURN_TRAP_COMMAND_FRAMES[turnTrapBranchOf(trapMove)], afterStatus: false, animation: "TURN_TRAP", trapMove,
+        frames: trapLaunchRows + TURN_TRAP_COMMAND_FRAMES[turnTrapBranchOf(trapMove)], afterStatus: false, animation: "TURN_TRAP", trapMove,
+        ...(trapLaunchRows > 0 ? { seGate: trapLaunchRows } : {}),
       });
       continue;
     }
