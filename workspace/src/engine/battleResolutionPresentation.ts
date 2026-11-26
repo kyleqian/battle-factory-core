@@ -2135,12 +2135,15 @@ const END_TURN_TICK_AFTER_ITEM_HEAL_ROWS = 9;
 const END_TURN_TICK_AFTER_SECOND_ITEM_HEAL_ROWS = 3;
 const END_TURN_TICK_AFTER_TICK_ROWS = 10;
 const END_TURN_TICK_AFTER_WRAP_ROWS = 11;
+/** etk2 (T2Y s2736 d16, ROM SE 148 x6 at 1164..1234 against the engine's 1155..1225): the next battler's tick right after the end-turn faint's `ATTACKERFAINTED` print (FaintAttacker -> the end-turn state machine) opens 9 rows later than the engine's print end. */
+const END_TURN_TICK_AFTER_FAINT_PRINT_ROWS = 9;
 function endTurnTickAfterHpLeadRows(events: readonly BattleKernelSemanticEvent[], index: number): number {
   const label = events[index]!.provenance?.sourceLabel;
   if (label !== "BattleScript_PoisonTurnDmg" && label !== "BattleScript_BurnTurnDmg") return 0;
   for (let back = index - 1; back >= 0; back -= 1) {
     const previous = events[back]!;
     if (previous.payload.kind === "set-battler-sprite-visibility" && previous.provenance?.opcodeName === "B_SCR_OP_MOVEEND") continue;
+    if (previous.payload.kind === "message" && previous.payload.messageId === "STRINGID_ATTACKERFAINTED" && previous.provenance?.sourceLabel === "BattleScript_FaintAttacker") return END_TURN_TICK_AFTER_FAINT_PRINT_ROWS;
     if (previous.payload.kind !== "hp-change") return 0;
     const hpLabel = previous.provenance?.sourceLabel;
     if (hpLabel === "BattleScript_ItemHealHP_Ret") {
