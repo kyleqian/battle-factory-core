@@ -250,6 +250,13 @@ function turnTrapAfterPrintLeadRows(events: readonly BattleKernelSemanticEvent[]
   return 0;
 }
 export const HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES = 15;
+/** etk2 (T2Y s3887 d84-d90, ROM SE 152 trio against the engine's, 7 windows x 5 rows): the second held-item heal of an end turn (its animation directly follows the first heal's `ItemHealHP_Ret` hp bar) launches 6 rows before the restart lead. */
+export const HELD_ITEM_EFFECT_AFTER_ITEM_HEAL_LEAD_ROWS = 6;
+function heldItemEffectAfterItemHealLead(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
+  const previous = events[index - 1];
+  return previous?.payload.kind === "hp-change" && previous.provenance?.sourceLabel === "BattleScript_ItemHealHP_Ret"
+    ? HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES - HELD_ITEM_EFFECT_AFTER_ITEM_HEAL_LEAD_ROWS : null;
+}
 export const HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES = 9;
 /** hie7: the item animation directly after the player's faint-replacement send-in starts on the script's exec row (ROM s2230 d6, s5063 d45: exec -> SE 152 = 8). */
 export const HELD_ITEM_EFFECT_AFTER_SEND_IN_LEAD_FRAMES = 0;
@@ -2132,7 +2139,6 @@ function perishCountChainLeadRows(events: readonly BattleKernelSemanticEvent[], 
  * after the previous tick's `DoTurnDmg` bar 10 (faintpsn exact), after `WrapTurnDmg`'s bar (the same `DoTurnDmg` hp, told apart by the Wrap print in front of it) 11 (wraptox: -11 with the Wrap print itself -10).
  */
 const END_TURN_TICK_AFTER_ITEM_HEAL_ROWS = 9;
-const END_TURN_TICK_AFTER_SECOND_ITEM_HEAL_ROWS = 3;
 const END_TURN_TICK_AFTER_TICK_ROWS = 10;
 const END_TURN_TICK_AFTER_WRAP_ROWS = 11;
 /** etk2 (T2Y s2736 d16, ROM SE 148 x6 at 1164..1234 against the engine's 1155..1225): the next battler's tick right after the end-turn faint's `ATTACKERFAINTED` print (FaintAttacker -> the end-turn state machine) opens 9 rows later than the engine's print end. */
@@ -2147,8 +2153,7 @@ function endTurnTickAfterHpLeadRows(events: readonly BattleKernelSemanticEvent[]
     if (previous.payload.kind !== "hp-change") return 0;
     const hpLabel = previous.provenance?.sourceLabel;
     if (hpLabel === "BattleScript_ItemHealHP_Ret") {
-      const earlierHeal = events.slice(Math.max(0, back - 24), back).some((event) => event.payload.kind === "hp-change" && event.provenance?.sourceLabel === "BattleScript_ItemHealHP_Ret");
-      return earlierHeal ? END_TURN_TICK_AFTER_SECOND_ITEM_HEAL_ROWS : END_TURN_TICK_AFTER_ITEM_HEAL_ROWS;
+      return END_TURN_TICK_AFTER_ITEM_HEAL_ROWS;
     }
     if (hpLabel !== "BattleScript_DoTurnDmg") return 0;
     let front = back - 1;
@@ -7553,7 +7558,7 @@ export function projectBattleResolutionCommands(
         : idleWeatherEarlyRows !== undefined && baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES ? baseLead - idleWeatherEarlyRows
         : baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES
           ? heldItemEffectAfterStatusIconLead(events, index, weatherPrevious) ?? heldItemEffectAfterEnd2PrintLead(events, index)
-            ?? heldItemEffectAfterPrintLead(events, index) ?? heldItemEffectAfterAsleepLead(events, index) ?? heldItemEffectAfterYawnSleepLead(events, index) ?? baseLead
+            ?? heldItemEffectAfterPrintLead(events, index) ?? heldItemEffectAfterAsleepLead(events, index) ?? heldItemEffectAfterYawnSleepLead(events, index) ?? heldItemEffectAfterItemHealLead(events, index) ?? baseLead
         : baseLead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && CONFUSION_CURE_BERRY_SCRIPTS.has(event.provenance?.sourceLabel ?? "") && heldItemEffectAfterPrintLead(events, index) !== null
           ? heldItemEffectAfterPrintLead(events, index)!
         : baseLead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && itemHealAfterResultMessage(events, index, baseLead)
