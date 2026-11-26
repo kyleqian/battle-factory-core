@@ -4133,7 +4133,7 @@ OFF (all small, 278 total): stat 239 after a hit -45 (s4392 d10, s1418 d1; T2X s
 
 **(4) Next (ranked; new relative to T2 unless stated).**
 
-1. **ON PSN / burn tick after an item-heal / Wrap / faint hp chain: -8 .. -11 per tick row set** (s4287 d11, s2736 d14-16, s3887 d90-93; about 618 mass, 18 windows; T2 had 2). ROM rows above (`PoisonTurnDmg+0x0` 853 -> `DoStatusTurnDmg` 948 -> SE 949; engine SE 940). Site: `endTurnChainLeadRows` / `END_TURN_PRINT_AFTER_PRINT_ROWS` in `battleResolutionPresentation.ts` (~2060): it adds lead only when the previous event is an end-turn print. The same lead is needed when the previous event is an item-heal hp or a `WrapTurnDmg` hp, and the `END_TURN_STATUS_DAMAGE_LEAD_ROWS` (~1595) for `status-animation`. Expected delta: ON about -600 (T2Y 2,576 -> about 1,975), T2 effect unmeasured (its 2 windows of this shape must be rechecked).
+1. **[PARTIALLY LANDED by etk1: ticks after an item heal / a Wrap tick / a tick; the faint-message case is left, see the etk1 section]** **ON PSN / burn tick after an item-heal / Wrap / faint hp chain: -8 .. -11 per tick row set** (s4287 d11, s2736 d14-16, s3887 d90-93; about 618 mass, 18 windows; T2 had 2). ROM rows above (`PoisonTurnDmg+0x0` 853 -> `DoStatusTurnDmg` 948 -> SE 949; engine SE 940). Site: `endTurnChainLeadRows` / `END_TURN_PRINT_AFTER_PRINT_ROWS` in `battleResolutionPresentation.ts` (~2060): it adds lead only when the previous event is an end-turn print. The same lead is needed when the previous event is an item-heal hp or a `WrapTurnDmg` hp, and the `END_TURN_STATUS_DAMAGE_LEAD_ROWS` (~1595) for `status-animation`. Expected delta: ON about -600 (T2Y 2,576 -> about 1,975), T2 effect unmeasured (its 2 windows of this shape must be rechecked).
 2. **ON held-item second chain: SE 152 trio +5 .. +14** (s3887 d40-42 / d82-90, s9709 d10 / d11 / d13; T2X s5321 d2 +14, s520 d3 +8; about 535 + 60 mass). ROM s3887 d86: command 881, `Ret+0x0` 889, SE 152 at 898, engine 904. Site: HELD_ITEM_EFFECT SE age in `moveAnimSounds.ts` (~411) or the lead behind an item-heal hp chain; same family as item 1 (the engine over-runs by +6 where item 1's under-runs by -9, so one hp-chain constant may not explain both). Expected delta: ON -400 .. -500.
 3. **ON Wrap / TURN_TRAP tick start after a multi-hit end: -9 .. -13** (s2411 d0-d3, about 120 mass). ROM `MultiHitEnd+0x0` 611 -> `WrapTurnDmg+0x0` 624 -> SE 155 at 628; engine SE 155 at 615. Site: trp1's TURN_TRAP command start (`battleResolutionPresentation.ts` ~3818, `TURN_TRAP_COMMAND_FRAMES` ~214); needs a post-multi-hit lead. Expected delta: ON about -100 .. -150.
 4. **ON per-move body constants** (ICE_BALL -9 at every segment start, FRUSTRATION -7, WATER_GUN +18, SLASH -7, ICE_BEAM -3; the T2X list above): site `moveAnimSounds.ts` per-move body lead tables (the T2 "07a" family, not new in kind but new in moves). ICE_BALL alone is about 135 mass in 4 windows. Expected delta: ON -135 for ICE_BALL; -800 .. -1,000 across the listed moves on T2X + T2Y.
@@ -4187,3 +4187,35 @@ Labs: `tools/integration/oxr1/makeLabs.py` writes `tools/battle-lab/oxr1-{bry-se
 - class 03 hit SE (175): Dig's second-turn hit (s1328 d16 -5 and d4 -7; s4037 d20 / d30 +6 / +7 after a stat row, the opposite sign suggests the OFF Dig hit's `move-animation` length: ROM Pausex20 at +761, HitFromAtkAnimation+0x1 at +794, SE +796; the engine's move-animation (min 42) starts at 748 and the hit-animation at 790); s5321 d28 Surf -5; s7778 d4 +5; s3686 d3 Surf -4. Needs an OFF Dig lab.
 - 01b (72): s520 d6 switch-out +11, s7778 d4 party summary -10. 01a (35): faint cries s520 d6 +6, s4827 d23 +5. 08 (25): small +-1 / 2 windows. bgm (17): s1328 d16 -11.
 - the OFF Speed Boost after a multi-hit loop's last HITXTIMES print is -4 (mhc1 lab).
+## etk1 (integration lane, Scene ON first, OFF unchanged by construction): t2y1 Next item 1 PARTIALLY LANDED: the poison / burn tick's print after an hp bar gets its own ROM lead; item 3 not attempted
+
+**What landed** (`src/engine/battleResolutionPresentation.ts`, `endTurnTickAfterHpLeadRows`, called from `endTurnChainLeadRows`, Scene ON only): the first glyph of the end-turn `BattleScript_PoisonTurnDmg` / `BurnTurnDmg` print starts later than the engine's hp tail when the previous presented event is an hp bar of the same end turn. ROM rows after the hp bar's `datahpupdate` (`+0x1a`) to the tick's print are the same 7 rows in every shape; the engine's hp command end drifts against them by a small inherited term, so the leads (rows of lead on the message command, measured over the lab and T2Y windows) are:
+
+| previous hp bar | lead | exact in |
+|---|---|---|
+| item heal (`ItemHealHP_Ret`, the heal's battler is not the one already healed this end turn) | 9 | etk1b-lefttox-on, T2Y s3887 d92 / d93, s4287 d10 (tick part) / d11 |
+| item heal that is the second heal of the same end turn (b0 then b1, then the tick) | 3 | T2Y s3887 d85 tick (-3 -> 0) |
+| previous tick's `DoTurnDmg` | 10 | etk1b-faintpsn-on (mass 120 -> 0), T2Y s2736 d15 |
+| `WrapTurnDmg`'s `DoTurnDmg` (told apart by the Wrap print in front of the hp) | 11 | etk1b-wraptox-on PSN rows (-11 / -14 -> -10 / -13 = the Wrap print's own term) |
+
+The t2y1 text said "-8 .. -11"; the exact value depends on what the chain before it already lags, so the table is rows after the engine's hp command end, not a shift of the chain. s4287 d10's tail was settled from ROM rows first: the probe's -2 is the move-effect poison SE (`BattleScript_MoveEffectPoison`), the end-turn tick is -18 = -9 inherited from the item-heal chain + -9 own (now -9 + 0).
+
+**ROM labs** (`tools/integration/etk1bMakeLabs.py` writes `tools/battle-lab/etk1b-*-{on,off}.json` from `wtl1-rain-player-on.json`; Seismic Toss / Dragon Rage so damage is fixed; `ENGINE_RNG_SEED` per lab), labCompare mass before -> after (ON):
+
+| lab | seed | before | after |
+|---|---|---|---|
+| etk1b-lefttox-on (poisoned mon, berry heal, then the tick) | 0 | 70 | 16 (all -1 on the heal chain's own rows; tick rows exact relative to it) |
+| etk1b-faintpsn-on (tick, faint, next tick) | 2 | 120 | 0 |
+| etk1b-wraptox-on (Wrap + Toxic ticks) | 31 | 1014 | 948 (PSN rows -10 / -13 are the Wrap print's inherited term) |
+| etk1b-sitrustox-on, etk1b-wrapmulti-on | - | unusable: sitrustox ROM / ENG diverge (20 extra SE), wrapmulti Double Kick damage `NOSEED` in 0..600 | |
+
+The OFF labs are built but not measured (the change is Scene ON only).
+
+**T2 / T2X / T2Y, ON** (`tools/audio/rescoreAll.sh`, `soundScoreboard.py`; evidence `.integration/evidence/etk1/{t2,t2x,t2y}-{base,after}`; 0 missing / 0 extra everywhere): T2Y 2,561 -> 2,099 (exact 1,865 -> 1,927, offset 709 -> 647; s2736 356 -> 224, s4287 429 -> 321, s3887 821 -> 599: d92 / d93 exact, d85-d90 keep -1 / +6 from item 2 below), T2X 3,750 -> 3,750, T2 1,965 -> 1,965. T2Y has no OFF seeds; T2 / T2X OFF are untouched (`sceneOn` guard).
+
+**Census** 0..199, both scenes, HEAD~1 vs HEAD: eventsDigest + error identical 200 / 200 (ON and OFF); OFF commands identical (0 changed), ON 7 battles changed commands (the tick leads). **Checks:** `npm run typecheck` green; vitest (2 workers): lbrd, randomRoundSoak*, etp1, hie1 / hie3 / hie4, hih1, hpd1, hpf3 / hpf5, ptc2, lnd1, opr1, trp1, aud252EndTurnSounds, shellBell, battleEndTurnOrchestration, endTurnResume / FaintResume, battleCommandPresentation, battleResolutionAdapter, wsh1, ing1: 31 files green, no pin re-pinned. No move script, `moveAnimSounds.ts` or `iu120Rows.ts` table was touched.
+
+**Left**
+1. **Tick after a faint message** (T2Y s2736 d16, ~7 .. 9): the previous event is a message, not an hp bar; not covered. s2736 d14 keeps -3 (21 mass), s4287 d10 keeps its -9 item-heal chain term (201).
+2. **ON held-item second chain: the foe-side `HELD_ITEM_EFFECT` command is 229 rows against the player side's 224 and the ROM's 214 + start** (T2Y s3887 d85-d90: SE 152 trio +6 after the second heal; this is t2y1 Next item 2, unchanged).
+3. **t2y1 Next item 3 (Wrap tick after a multi-hit end) not attempted.** New finding from etk1b-wraptox-on: the Wrap tick's `TURN_TRAP` SE is -10 in the turn the foe's Wrap was applied (ROM SE 155 at 719, engine 709, after the Wrap print and its sprite-visibility) and -13 in the turn of an already-wrapped Wrap hit (ROM 1499, engine 1486), the same shape as the s2411 -9 .. -13: the `general-animation TURN_TRAP` command (`heldItemEffects`, ~7495) has no lead, unlike a message. Expected: a lead on the TURN_TRAP command of 10 after a Wrap-apply print and 13 after a plain hit; check the trp1 labs (exact today, tick one turn after the application) stay exact.

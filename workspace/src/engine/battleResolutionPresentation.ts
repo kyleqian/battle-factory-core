@@ -2140,6 +2140,35 @@ function perishCountChainLeadRows(events: readonly BattleKernelSemanticEvent[], 
   return 0;
 }
 
+/**
+ * etk1 (ROM labs etk1b-{lefttox,faintpsn,wraptox}-on, T2Y s4287 d10 / d11, s3887 d92, s2736 d14): the poison / burn tick's print after an hp bar of the same end turn starts later than the engine's hp tail.
+ * Rows more, measured on top of whatever the earlier chain already lags: after an item heal (`BattleScript_ItemHealHP_Ret` -> End2 / MoveEnd -> the end-turn state machine) 9 (lefttox: print 2945 vs 2935 + 2 inherited -1),
+ * after the previous tick's `DoTurnDmg` bar 10 (faintpsn exact), after `WrapTurnDmg`'s bar (the same `DoTurnDmg` hp, told apart by the Wrap print in front of it) 11 (wraptox: -11 with the Wrap print itself -10).
+ */
+const END_TURN_TICK_AFTER_ITEM_HEAL_ROWS = 9;
+const END_TURN_TICK_AFTER_SECOND_ITEM_HEAL_ROWS = 3;
+const END_TURN_TICK_AFTER_TICK_ROWS = 10;
+const END_TURN_TICK_AFTER_WRAP_ROWS = 11;
+function endTurnTickAfterHpLeadRows(events: readonly BattleKernelSemanticEvent[], index: number): number {
+  const label = events[index]!.provenance?.sourceLabel;
+  if (label !== "BattleScript_PoisonTurnDmg" && label !== "BattleScript_BurnTurnDmg") return 0;
+  for (let back = index - 1; back >= 0; back -= 1) {
+    const previous = events[back]!;
+    if (previous.payload.kind === "set-battler-sprite-visibility" && previous.provenance?.opcodeName === "B_SCR_OP_MOVEEND") continue;
+    if (previous.payload.kind !== "hp-change") return 0;
+    const hpLabel = previous.provenance?.sourceLabel;
+    if (hpLabel === "BattleScript_ItemHealHP_Ret") {
+      const earlierHeal = events.slice(Math.max(0, back - 24), back).some((event) => event.payload.kind === "hp-change" && event.provenance?.sourceLabel === "BattleScript_ItemHealHP_Ret");
+      return earlierHeal ? END_TURN_TICK_AFTER_SECOND_ITEM_HEAL_ROWS : END_TURN_TICK_AFTER_ITEM_HEAL_ROWS;
+    }
+    if (hpLabel !== "BattleScript_DoTurnDmg") return 0;
+    let front = back - 1;
+    while (front >= 0 && events[front]!.provenance?.sourceLabel === "BattleScript_DoTurnDmg") front -= 1;
+    return front >= 0 && events[front]!.provenance?.sourceLabel === "BattleScript_WrapTurnDmg" ? END_TURN_TICK_AFTER_WRAP_ROWS : END_TURN_TICK_AFTER_TICK_ROWS;
+  }
+  return 0;
+}
+
 function endTurnChainLeadRows(events: readonly BattleKernelSemanticEvent[], index: number, sceneOn: boolean): number {
   const event = events[index]!;
   const executed = event.provenance?.instructionExecution;
@@ -2154,6 +2183,8 @@ function endTurnChainLeadRows(events: readonly BattleKernelSemanticEvent[], inde
   }
   if (END_TURN_PRINT_SCRIPTS.has(label ?? "") && label !== DAMAGING_WEATHER_LOOP_SCRIPT && endTurnPrintFollowsDraggedOut(events, index)) return DRAGGED_OUT_END_TURN_PRINT_ROWS;
   if (END_TURN_PRINT_AFTER_PRINT_LABELS.has(label ?? "") && endTurnPrintFollowsEndTurnPrint(events, index)) return END_TURN_PRINT_AFTER_PRINT_ROWS;
+  const tickAfterHp = sceneOn ? endTurnTickAfterHpLeadRows(events, index) : 0;
+  if (tickAfterHp > 0) return tickAfterHp;
   if (label !== DAMAGING_WEATHER_LOOP_SCRIPT) return 0;
   for (let back = index - 1; back >= 0; back -= 1) {
     const previous = events[back]!;
