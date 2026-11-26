@@ -580,14 +580,37 @@ function multiHitLoopSceneOff(events: readonly BattleKernelSemanticEvent[], inde
   return false;
 }
 /** mhs1: a DoMultiHit / DoTripleKickAttack box is followed by the loop's next attackanimation (not the PrintStrings tail) when another hit of the same script comes before any message. */
+const MULTI_HIT_LOOP_NESTED_ITEM_HEAL = "BattleScript_ItemHealHP_Ret";
 function multiHitLoopContinues(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
   const label = events[index]?.provenance?.sourceLabel;
   for (let i = index + 1; i < events.length; i += 1) {
     const next = events[i]!;
+    if (next.provenance?.sourceLabel === MULTI_HIT_LOOP_NESTED_ITEM_HEAL) continue;
     if (next.payload.kind === "message") return false;
     if (next.payload.kind === "animation") return next.provenance?.sourceLabel === label;
   }
   return false;
+}
+/**
+ * mhc1 (ROM labs mhc1-sc-player-s*-on, T2X s5654 d23 / d24): a Shell Bell heal between two hits (MoveEnd's `BattleScript_ItemHealHP_Ret`, `playanimation B_ANIM_HELD_ITEM_EFFECT`) follows the loop's
+ * `printstring STRINGID_EMPTYSTRING3` after `from` + 7 rows (ROM `DoMultiHit+0x2b` 437 -> `ItemHealHP_Ret+0x7` 445) and its animation starts 13 rows after that row (458; ROM SE 152 at +8 more), not on it
+ * (hie1: 0); the engine's HELD_ITEM_EFFECT command leads its animation by 9, so it starts MULTI_HIT_LOOP_ITEM_HEAL_START_ROWS later than the row. The box lasts to that command, less the MoveEnd
+ * sprite-visibility receipts that already present one row each. The 24-row text minimum (and the 5 rows the continuing box got) put every SE of the chain +26 / +19 late (hit 1 / hit 2).
+ */
+const MULTI_HIT_LOOP_ITEM_HEAL_START_ROWS = 4;
+const MULTI_HIT_LOOP_NESTED_LEAD_ROWS = 5;
+function multiHitLoopNestedItemHeal(events: readonly BattleKernelSemanticEvent[], index: number): BattleMessageTiming | null {
+  const from = events[index]!.provenance?.instructionExecution;
+  let visibility = 0;
+  for (let i = index + 1; i < events.length; i += 1) {
+    const next = events[i]!;
+    if (next.payload.kind === "set-battler-sprite-visibility") { visibility += 1; continue; }
+    const to = next.provenance?.instructionExecution;
+    if (next.payload.kind !== "animation" || next.payload.animationId !== "HELD_ITEM_EFFECT" || next.provenance?.sourceLabel !== MULTI_HIT_LOOP_NESTED_ITEM_HEAL
+      || from === undefined || to === undefined || to <= from) return null;
+    return Object.freeze({ minimumFrames: Math.max(1, to - from + 1 - visibility + MULTI_HIT_LOOP_ITEM_HEAL_START_ROWS), holdFrames: 0 });
+  }
+  return null;
 }
 /**
  * fsc1 c2: the hit-all loop's `printstring STRINGID_EMPTYSTRING3; waitmessage 1` clears the box on one row and the script runs on, so the box
@@ -598,6 +621,10 @@ function hitAllLoopEmptyBoxTiming(events: readonly BattleKernelSemanticEvent[], 
   const event = events[index];
   const label = event?.provenance?.sourceLabel ?? "";
   const loopBox = MULTI_HIT_LOOP_BOX_EXTRA_ROWS.has(label);
+  if (loopBox && event?.payload.kind === "message" && event.payload.messageId === "STRINGID_EMPTYSTRING3" && !multiHitLoopSceneOff(events, index)) {
+    const nested = multiHitLoopNestedItemHeal(events, index);
+    if (nested !== null) return nested;
+  }
   const continues = loopBox && multiHitLoopContinues(events, index);
   const shapeA = loopBox && event?.payload.kind === "message" && event.payload.messageId === "STRINGID_EMPTYSTRING3" && multiHitLoopShapeA(events, index)
     && (continues || multiHitLoopAfterBox(events, index));
@@ -3132,10 +3159,14 @@ function multiHitLoopHitLead(events: readonly BattleKernelSemanticEvent[], index
   const baseTrim = label === undefined ? undefined : MULTI_HIT_LOOP_LEAD_TRIM_ROWS.get(label);
   const trim = baseTrim !== undefined && label === "BattleScript_DoMultiHit" && MULTI_HIT_LOOP_LEAD_TRIM_7_MOVE_IDS.has(moveId) ? 7 : baseTrim;
   if (trim === undefined || !MHS1_SHAPE_A_MOVE_IDS.has(moveId)) return 0;
+  let nestedEnd: number | null = null;
   for (let i = index - 1; i >= 0; i -= 1) {
     const payload = events[i]!.payload;
+    if (events[i]!.provenance?.sourceLabel === MULTI_HIT_LOOP_NESTED_ITEM_HEAL) { nestedEnd ??= instructionExecutionOf(events[i]!); continue; }
     if (payload.kind !== "message") continue;
     if (payload.messageId !== "STRINGID_EMPTYSTRING3" || events[i]!.provenance?.sourceLabel !== label) return 0;
+    // mhc1: after a Shell Bell heal the rows count from the chain's last receipt (its controller waits are not rows), 5 rows more than the plain loop (ROM labs mhc1-sc-{player,opponent}-s*-on: hit 2+ SEs step 0).
+    if (nestedEnd !== null) return Math.max(0, instructionExecutionOf(events[index]!) - (nestedEnd + 1) - trim + MULTI_HIT_LOOP_NESTED_LEAD_ROWS);
     return Math.max(0, instructionExecutionOf(events[index]!) - (instructionExecutionOf(events[i]!) + 1) - trim);
   }
   return 0;
