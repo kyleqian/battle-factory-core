@@ -9126,20 +9126,33 @@ function sceneOnPlainHitContinuation(events: readonly BattleKernelSemanticEvent[
 }
 
 /**
+ * oxr2 (Scene OFF; labs oxr2-{dig,fly,bounce}-sand-player-off, T2X s1328 d4 / d16, T2 s3738): when the FOE acts first in a locked turn, the ROM's action script starts later than a
+ * locked-first turn's (+3 rows: lead = u; +7 after a weather-damage end of turn: dig5 598 -> 624 vs dig6 596 -> 615), so the foe's first print (u = 2 / 3) came 6 rows early.
+ */
+const LOCKED_TURN_FOE_FIRST_EXTRA_ROWS = 3;
+const LOCKED_TURN_FOE_FIRST_AFTER_WEATHER_EXTRA_ROWS = 7;
+function endsInWeatherDamage(previous: BattleResolutionSegment | undefined): boolean {
+  let lastLabel: string | undefined;
+  for (const event of previous?.events ?? []) lastLabel = event.provenance?.sourceLabel ?? lastLabel;
+  return lastLabel === "BattleScript_DamagingWeatherLoop" || lastLabel === "BattleScript_DamagingWeatherContinues";
+}
+/**
  * chg1: the player's locked action (no command menu) unleashing in Scene OFF: the app's turn start stands for a first print on row
  * `TURN_START_PRINT_BASE_U` (as a wake-up print's), so a first print on a later row u waits u - 3 frames more (ROM probes, Dig / Fly / ...).
  */
-function lockedTurnPrintLead(segment: BattleResolutionSegment): BattleResolutionPresentationCommand | null {
+function lockedTurnPrintLead(segment: BattleResolutionSegment, previous?: BattleResolutionSegment): BattleResolutionPresentationCommand | null {
   if ((segment.beforeRules.rulesContext.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0) return null;
   const first = segment.events[0];
   if (first === undefined || first.payload.kind !== "message" || first.payload.messageId !== "STRINGID_USEDMOVE") return null;
   const u = first.provenance?.instructionExecution;
-  if (u === undefined || u <= TURN_START_PRINT_BASE_U || u > USED_MOVE_LEAD_MAX_U) return null;
+  const foeFirst = first.payload.actionSnapshot?.attacker !== 1 ? 0
+    : endsInWeatherDamage(previous) ? LOCKED_TURN_FOE_FIRST_AFTER_WEATHER_EXTRA_ROWS : LOCKED_TURN_FOE_FIRST_EXTRA_ROWS;
+  if (u === undefined || u > USED_MOVE_LEAD_MAX_U || (foeFirst === 0 && u <= TURN_START_PRINT_BASE_U)) return null;
   return Object.freeze({
     type: "move-animation" as const,
     eventSequence: first.sequence,
     battler: 0 as const,
-    timing: Object.freeze({ minimumFrames: u - TURN_START_PRINT_BASE_U }),
+    timing: Object.freeze({ minimumFrames: u - TURN_START_PRINT_BASE_U + foeFirst }),
   });
 }
 
@@ -9197,7 +9210,7 @@ export function appendBattleResolutionActionContinuation(
     fieldBoundary,
     resolution.opponentTrainer === null ? transition.events : withSynthesizedAiSwitchRecallEvents(transition.events),
   );
-  const lead = lockedTurnPrintLead(baseSegment);
+  const lead = lockedTurnPrintLead(baseSegment, resolution.segments.at(-1));
   const leadSegment = lead === null ? baseSegment : Object.freeze({ ...baseSegment, commands: Object.freeze([lead, ...baseSegment.commands]) });
   const segment = forcedTurnPrePassAfterItemHeal(resolution.segments.at(-1), leadSegment);
   return Object.freeze({
