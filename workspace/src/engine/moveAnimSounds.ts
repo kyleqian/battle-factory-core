@@ -247,7 +247,7 @@ const WEATHER_LABELS: Readonly<Record<WeatherContinuesAnimation, string>> = {
  * Status-animation command age (rows since the launch, after the IsBattleSEPlaying gate) of the script's first command. sta5: 0 = the ROM's
  * `gAnimScriptActive` rise row (the first SE is that row plus the table row's own frame), measured where the move body in front of it
  * carries its script lead + tail (the STA5 bodies: Flatter / Swagger / Spore / Toxic). The B4 "C" bodies' lead is landed (b4l), so a status
- * animation after one of them, and every Sleep / Confusion animation, is at 0 too. Elsewhere the 7 stays (Refresh, a cure berry, Poison / Burn / Paralysis outside a B4 body: ROM minus ours 2 / 3 at 7).
+ * animation after one of them, and every Sleep / Confusion animation, is at 0 too. Elsewhere the 7 stays (Refresh, a cure berry, Poison / Paralysis outside a B4 body: ROM minus ours 2 / 3 at 7).
  */
 export const STATUS_ANIMATION_SCRIPT_AGE = 7;
 const END_TURN_STATUS_DAMAGE_LABELS: ReadonlySet<string> = new Set(["BattleScript_DoStatusTurnDmg", "BattleScript_CurseTurnDmg", "BattleScript_NightmareTurnDmg"]);
@@ -278,8 +278,9 @@ function statusAnimationScriptAge(state: BattleResolutionPresentationState, name
     }
   }
   // b4l: Sleep and Confusion play their first SE 3 rows after the command wherever they start (T2 ROM rows, 25 Scene ON seeds: SE 197 mass 639 -> 347, 176 1,524 -> 840, 212 516 -> 138; no id worse);
-  // Poison / Burn / Paralysis outside a B4 body keep the 10 (the same change moved them away from the ROM: SE 148 +216, 119 +43, 144 +24).
-  return name === "SLP" || name === "CONFUSION" || name === "INFATUATION" ? STATUS_ANIMATION_AUDITED_BODY_SCRIPT_AGE : STATUS_ANIMATION_SCRIPT_AGE;
+  // fbs1: so do the secondary-effect Freeze / Burn (ROM SE = the MoveEffectFreeze / Burn +0x2 script row + the table row; labs fbs1e-*: base +7, here 0; T2 ON 2,500 -> 2,483);
+  // Poison / Paralysis outside a B4 body keep the 10 (the same change moved them away from the ROM: SE 148 +216, 119 +43).
+  return name === "SLP" || name === "CONFUSION" || name === "INFATUATION" || name === "FRZ" || name === "BRN" ? STATUS_ANIMATION_AUDITED_BODY_SCRIPT_AGE : STATUS_ANIMATION_SCRIPT_AGE;
 }
 
 /** aud250: command age -> script row of the General_* commands (ROM windows: focus punch x2 sides, leech seed drain x2 sides, castform rain-opp in both scenes). */
@@ -290,6 +291,8 @@ export { LEECH_SEED_DRAIN_SCRIPT_AGE };
 export const CASTFORM_CHANGE_SCRIPT_AGE = 5;
 /** wsh1: command age -> script frame of General_WishHeal / General_FutureSightHit / General_FocusBand (calibrated on the T2 ROM rows, docs/wsh1-general-anim-commands.md). */
 export const WISH_HEAL_SCRIPT_AGE = 6;
+/** wsh3: behind a message tail (a hit / miss / failure print, only sprite-visibility between) the T2 command starts 4 .. 5 rows ahead of the ROM's script row (ROM SE = MoveEnd + 46 in all four s3738 windows), so the SE plays that much later; after an hp tail (labs, s3738 d6 / d30) it stays 0. */
+export const WISH_HEAL_MESSAGE_TAIL_LEAD = 5;
 /** hit2: the ROM's gAnimScriptActive rises 6 rows after the command (lab etp1-futuresight-on: rise 2865, command 2859; the first SE is script row 3, 2868), as Wish's 6. */
 export const FUTURE_SIGHT_HIT_SCRIPT_AGE = 6;
 export const FOCUS_BAND_SCRIPT_AGE = 0;
@@ -394,7 +397,11 @@ export function emitGeneralAnimSounds(after: BattleResolutionPresentationState |
       } else if (command.animation === "HELD_ITEM_EFFECT") {
         emitOpsAt(heldItemEffectOps(command.battler), { attackerSide: side, targetSide: other }, elapsed - (command.timing.minimumFrames - HELD_ITEM_EFFECT_COMMAND_FRAMES), true);
       } else if (command.animation === "WISH_HEAL") {
-        emitOpsAt(generalVariant("General_WishHeal", command.battler), { attackerSide: side, targetSide: other }, elapsed - WISH_HEAL_SCRIPT_AGE, true);
+        const own = after.segments[after.segmentIndex]!.commands;
+        let before = after.commandIndex - 1;
+        while (before >= 0 && own[before]!.type === "sprite-visibility") before -= 1;
+        const lead = before >= 0 && own[before]!.type === "message" ? WISH_HEAL_MESSAGE_TAIL_LEAD : 0;
+        emitOpsAt(generalVariant("General_WishHeal", command.battler), { attackerSide: side, targetSide: other }, elapsed - (WISH_HEAL_SCRIPT_AGE + lead), true);
       } else if (command.animation === "FUTURE_SIGHT_HIT") {
         emitOpsAt(generalVariant("General_FutureSightHit", command.battler), { attackerSide: side, targetSide: other }, elapsed - FUTURE_SIGHT_HIT_SCRIPT_AGE, true);
       } else if (command.animation === "FOCUS_BAND") {

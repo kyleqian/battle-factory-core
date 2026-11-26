@@ -7041,7 +7041,7 @@ Cause: both anchor an ON span to the same OFF span by command `shape` (frames in
 
 `tools/integration/prz1/t2sub.sh` (re-score a T2 subset), `recipe.patch`. Evidence under the git-ignored `.integration/evidence/prz1/` (`base`, `e1`, `full-on`, `full-off`, `lab-base`, `lab-after`, `wip-*.patch`). No new labs were added: `chs1-prz-short-on` and the existing Thunder Wave / Stun Spore / Glare / Static labs already cover the paths.
 
-## fbs1: FRZ / BRN secondary-effect status animation first SE (t2k14 Next item 1): labs prove it; land the one-line recipe (measurement only; engine frozen at `5f8e02d71`, src / tests at `9d4c836d1`)
+## fbs1: **[LANDED by fold1]** FRZ / BRN secondary-effect status animation first SE (t2k14 Next item 1): labs prove it; land the one-line recipe (measurement only; engine frozen at `5f8e02d71`, src / tests at `9d4c836d1`)
 
 **Answer: yes, the first SE of the secondary Freeze / Burn animation is at age 0, and the labs prove it once the lab has the T2 shape (an effectiveness message in front of the secondary). Recipe: `tools/integration/fbs1/recipe.patch`** (`git apply` from the repo root; one return line in `statusAnimationScriptAge()` + its two comments; applies clean on `9d4c836d1`). T2 ON 2,500 -> **2,483** (exact 4,509 -> 4,511, 0 / 0 missing / extra), OFF 353 / 950 **unchanged**. Moves no test (below).
 
@@ -7078,7 +7078,7 @@ Will-O-Wisp (`etp1-willowisp{,3}-{on,off}`, `aud260-willowisp-{opponent,player}-
 
 `tools/integration/fbs1/`: `makeLabs.py` (the labs), `romSeek.py LAB [max] [first]` (ROM seed that procs), `engineSeek.ts LAB DAMAGE FRZ|BRN [max]` + `seeds.sh seek.txt...` (engine seed), `engineSeeds.txt` (the 32 seeds), `run.sh OUTDIR SEEDS [filter]` (labCompare per lab with its seed), `controls.{sh,txt}`, `recipe.patch`. Evidence (git-ignored): `.integration/evidence/fbs1/` (`base/`, `edit/`, `ctl-base/`, `ctl-edit/`, `t2edit/`, seek files, summaries). The scratch edit was applied to `src/engine/moveAnimSounds.ts` and reverted; `git diff 9d4c836d1 -- src tests` is empty. `npm test` was not run (banned by the step; the targeted test files above were run instead); `npm run build` was not run either (no src change is committed).
 
-## wsh3: Wish Comes True heal SE (t2k14 Next item 3): a lead behind a message tail, measured; the hp-tail windows are a different, unsolved term (measurement only; engine frozen at `5f8e02d71`, src / tests at `9d4c836d1`)
+## wsh3: **[LANDED by fold1]** Wish Comes True heal SE (t2k14 Next item 3): a lead behind a message tail, measured; the hp-tail windows are a different, unsolved term (measurement only; engine frozen at `5f8e02d71`, src / tests at `9d4c836d1`)
 
 **Answer: the -4 / -5 windows (s3738 d4 / d12 / d22 / d26) are all behind a message tail; a lead of 5 on the Wish SE in that shape alone takes them to 0 / +1 and moves no lab. Recipe: `tools/integration/wsh3/recipe.patch`** (`git apply` from the repo root; one constant + a 4-line predecessor test in the `WISH_HEAL` branch of `emitGeneralAnimSounds`, `moveAnimSounds.ts`; checked to apply on `9d4c836d1`). T2 ON **2,500 -> 2,468** (exact 4,509 -> 4,513, 0 / 0 missing / extra; the whole delta is `move-animation SE` 2,002 -> 1,970), OFF 353 / 950 **unchanged** (Wish heal is a Scene ON `general-animation` only). The t2k14 estimate was about -50: the hp-tail window (d30, -10, mass 20) is not covered (below), so the ceiling of this recipe is -32 of the 56.
 
@@ -7110,7 +7110,7 @@ Both are `hp` (b1, `minimumFrames` 28) -> sprite-visibility pair -> Wish, yet d3
 
 `tools/integration/wsh3/`: `recipe.patch`, `wishPred.py CMDTRACE.json` (the predecessor listing above). The T2 subset run is `tools/integration/prz1/t2sub.sh OUTDIR on 3738` (9 s). Evidence (git-ignored): `.integration/evidence/wsh3/` (`base/`, `wl4/`, `wl5/` subset runs, `t2/` ON and `t2off/` OFF full rescores with the recipe, `lab-after/`, `p/on/3738-d6.cmp.txt`). The scratch edit was applied to `src/engine/moveAnimSounds.ts` and reverted; `git diff 9d4c836d1 -- src tests` is empty. `npm run build` was not run (no src change is committed).
 
-## sbr1: Scene OFF loss recall after a Shell Bell KO (t2k14 Next item 5): recipe, T2 OFF 353 -> 339 (measurement only; engine frozen at `5f8e02d71`, src / tests at `9d4c836d1`)
+## sbr1: **[LANDED by fold1]** Scene OFF loss recall after a Shell Bell KO (t2k14 Next item 5): recipe, T2 OFF 353 -> 339 (measurement only; engine frozen at `5f8e02d71`, src / tests at `9d4c836d1`)
 
 Cause (not a hp-hold shape difference, and the lab is not evidence for the recall): `fnt2-shellbell-ko-off` is exact only because it **ends at the faint SE** (3 SE: two hits and the faint, no recall; the lab has no loss tail), so it never exercised the recall lead. In both T2 windows (OFF s1914 d13, s2230 d23) the opponent's Shell Bell holder KOs the player's last mon, and the engine picks the recall's lead in `lossRecallSwitchOut` (`battleResolutionPresentation.ts` ~4079) from the events between the last `faint-animation` and the `switch-out`. The aud252 item-chain rule (lead 20) looks for an `animation` event (the ON `playanimation` of the Shell Bell heal). **Scene OFF has no such event**: the events there are `faint-animation, set-battler-status-data, message (FaintTarget), 2x set-battler-sprite-visibility (MoveEnd), message, health-bar-update, hp-change (all BattleScript_ItemHealHP_Ret), sprite-visibility (LocalBattleLostPrintTrainersWinText)`, so the chain test is false and the plain target-faint lead 24 applies (the debug print of exactly those event lists for both seeds). The OFF heal path is message + hp only, with the animation skipped, so its script rows between `ItemHealHP_Ret+0x1a` and `GiveExp` are not 20 + a printed animation but about 17 from the command to the dispatch.
 
@@ -7132,7 +7132,7 @@ Tests it would move: none. With the recipe applied, green: 11 files that mention
 
 Tools: `tools/integration/sbr1/{t2sub.sh,labs.sh,recipe.patch}`. Evidence (git-ignored): `.integration/evidence/sbr1/` (`t2base/`, `t2after/`, `base/`, `after/`, `dbg/`, `lab-base*`, `lab-after/`). Apply with `git apply tools/integration/sbr1/recipe.patch` from the repo root. The scratch edit is reverted: `git diff 9d4c836d1 -- src tests` is empty.
 
-## rar1: rain-continues SE after a Roar (t2k14 Next item 4): the "dragged out!" press lands one pulse early; recipe, T2 ON 2,500 -> 2,483 (measurement only; engine frozen at `5f8e02d71`, src / tests at `9d4c836d1`)
+## rar1: **[LANDED by fold1 (Scene ON only)]** rain-continues SE after a Roar (t2k14 Next item 4): the "dragged out!" press lands one pulse early; recipe, T2 ON 2,500 -> 2,483 (measurement only; engine frozen at `5f8e02d71`, src / tests at `9d4c836d1`)
 
 **Cause (not the weather command, not the switch-in send-in tail).** In s2 d11 the ROM's `BattleScript_RainContinuesOrEnds+0x0` -> SE 127 is 94 rows in every window (swt1 s2 d10 843 -> 937, s8612 d4 1245 -> 1339, t2k14b s2 d11 638 -> 732) and the engine's `general-animation` command -> SE is the same 5 rows; what moved is the engine's rain message: it starts at 610 against the ROM's 638 -> 28 rows early (8 .. 11 in the exact windows). Walking back: the send-in chain is exact (engine SE 15 431 / ROM 432, SE 90 580 / 581, the "dragged out!" message command at 583 = ROM `TrainerBattleForceOut+0xb` 583), but the **press that dismisses "Blastoise was dragged out!" (SE 5) is the engine's 608 against the ROM's 625: exactly one harness press period (the frozen trace is A + 16 idle = 17 rows)**. The ROM's printer accepts a press only from print row + glyph count (btn2: `GATE_ACCEPT_LEAD_ROWS`, "dragged out 319 = 292 + 27" in the roar lab); the message here has 26 glyphs, so the ROM accepts from 583 + 26 = 609 and misses the 608 pulse; the engine's `typedRows - 1` accepts at 583 + 25 = 608 and takes it. In the lab the engine's message command starts one row after the ROM script row (so the same formula is exact there); in this T2 window it starts on it. The rain message (engine 610 -> 627), the rain command (710 -> 727) and the SE 127 (715 -> 732) all follow the press 17 rows later: ROM 732 = engine 732.
 
@@ -7179,3 +7179,34 @@ Base `0dbc8a7ac` (engine `5f8e02d71`); code + pins `f612dd1cb`. Presentation / s
 **Pins (re-pinned as fps1's patch had them; each names the origin).** `fpp150FocusPunchPrePassPresentation` (OFF handoff 1 -> 5 frames; glyphs 72 / 109 / 215 -> 76 / 113 / 219, ON 72 / 199 / 305 -> 76 / 203 / 309, `pass` true -> false), `fpc180FocusPunchLive` (OFF `[72, 109, 209, 246]` -> `[76, 113, 213, 250]`, ON 299 -> 303, `5 + u` cards +4, fallback hold `LEAD - 9`, fpr1 lead -2 -> 2) and `ont193SceneOnTails` (ON `[199, 424]` -> `[203, 428]`, `[199]` -> `[203]`, OFF `[109, 246]` -> `[113, 250]`): these compare turn-order-anchored rcp143 R4 / fpc177 rows, which are 4 rows earlier than the commit-relative labs and T2 windows (the open conflict named in the fps1 section stands: a ROM capture of the R4 focus arm with its A press frame would settle which origin the pins should keep; the three commit-relative sources and 140 T2 rows say the engine was 4 early). New pin `tests/fpl3UnheldPrePass.test.ts` (hold 4, ages 1 / 5, fallback 7 / 11, USEDMOVE lead untouched, body lead 2 / -2, lost-focus 13 / 3 and 17 / 7, the command flag).
 
 **Left.** The continuation (forced-turn) pre-pass is pinned by one lab pair and one T2 window (s1415 si101, unchanged at 15; the `-4` there is a fitted term of fpl2's `+11`, not a separate rule). The unheld lost-focus and fallback leads (17 / 7 / 11) have no ROM window of their own (no lab of a forced turn with a lost-focus strike or a non-USEDMOVE next print); they are the pre-fps1 values, kept by construction. s310 si5 strike print and SE 152 / 228 / 102 (-1), s1415 d49 SE 144 +2, d47 SE 135 +1: D4-sized.
+
+## fold1: land fbs1 / wsh3 / sbr1 / rar1 (side lane; one commit each, tip `4544326da`)
+
+### What landed
+
+| Commit | Recipe | Change | Pins moved |
+|---|---|---|---|
+| `ccbdf6059` | fbs1 | `FRZ` / `BRN` in the age-0 list of `statusAnimationScriptAge` (ROM `MoveEffectFreeze` / `MoveEffectBurn` +0x2 row) | none; the 12 `fbs1-*-player-*.json` labs' top-level `seed` 1 -> 14 so they reproduce the ROM captures |
+| `dd2eb62f5` | wsh3 | `WISH_HEAL_MESSAGE_TAIL_LEAD = 5`: Wish heal SE plays 5 rows later behind a message tail (ROM SE = MoveEnd + 46 in all four s3738 windows) | none |
+| `73340e2b6` | sbr1 | `LOSS_RECALL_ITEM_HEAL_LEAD_FRAMES = 17` (ROM `LostPrintTrainersWinText+0x11` SE 15) after an ItemHealHP event; new lab `sbr1-loss-shellbell-ko-off` + `tests/sbr1LossShellBellRecall.test.ts` pin frame 5907 | none (new pin) |
+| `4544326da` | rar1 | `leadFrames: 1` on the "was dragged out!" print, **Scene ON only** (adaptation, see below) | `tests/randomRoundSoak.test.ts` `runSeed(19)` -> `runSeed(4)` (seeds 4 / 14 / 16 / 46 / 47 carry 14) |
+
+### Labs and T2, before -> after
+
+- fbs1: ON labs mass down to 0 / 1 in the fbs1e set; 25 primary-status controls identical; the no-message labs measure +6 mass each (the documented separate -5 hp -> status start gap, not chased). T2 ON 2,500 -> 2,483.
+- wsh3: 6 labs identical to the recorded numbers. T2 ON 2,483 -> 2,451.
+- sbr1: new lab SE 15 +7 -> 0 (mass 11 -> 4). T2 OFF 353 -> 339.
+- rar1: second window = 12 new labs `rar1-roar{,b}-{onix,pikachu,butterfree}-{on,off}` (dragged-in names of 4 / 7 / 10 letters, press grids a / b one row apart; `tools/integration/rar1/makeLabs.py`, `phase.json`). The recipe as written takes ON from -2 (grid b) to +0 in all six ON labs, but **regresses OFF to +2 on grid a** (base OFF is exact on both grids). Landed as an ON-only lead (`sceneOnMoveAnimationSeen`): all 12 labs +0 on both grids. T2 ON 2,451 -> 2,434 (exact 4,516 / offset 1,361). T2 OFF unchanged (the lead cannot fire in OFF).
+
+T2 ON chain: 2,500 base -> 2,483 (fbs1) -> 2,451 (wsh3) -> 2,434 (rar1). T2 OFF: 353 base -> 339 (sbr1).
+
+### Checks on the tip
+
+- Census seeds 0..199, both scenes, vs `0dbc8a7ac`: eventsDigest + error identical 200 / 200 on ON and OFF (21 / 8 battles carry a changed command timing field, no type-sequence change).
+- `npm run typecheck`, `npm run test:gate` (361 files / 2,851 tests), `npm run build` green; `battleSoundTable.ts --check` current; `tests/fam1*` 6 files / 286 pass; `tests/animation/live*` 76 files / 981 pass; randomRoundSoak, lbrd, msg2, etp1 and the forced-switch / prompt-gate files pass.
+
+### Left
+
+- The -5 hp -> status start gap in the no-message fbs1 labs.
+- wsh3: the hp-tail windows (d30 -10, d6 0).
+- rar1: ON accepts the press 1 row early in the labs but starts the message on the ROM row in T2 (the engine's accept formula is 1 row early in both scenes; OFF is already exact). Whether the ON message start in labs and the accept formula have a common source is unmeasured.

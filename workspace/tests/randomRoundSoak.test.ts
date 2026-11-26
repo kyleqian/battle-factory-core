@@ -1823,7 +1823,9 @@ describe("ISSUES #104 (driver): continuous-play outcome semantics retuned -- OK 
     // seeds 0, 10, 13, 17, 40, 47 and 49 chain two round wins (carry 14), so the lowest (0) is pinned.
     // chg4 (the first charging turn after another action is an action-transition print, ROM labs chg4-dig-lightscreen-{on,off}; the soak's press phases move): seed 0 now carries 7;
     // re-scanned seeds 0..49 under the same options (--seeds 0:50): seeds 19, 37 and 46 chain two round wins (carry 14), so the lowest (19) is pinned.
-    const result = runSeed(19, {
+    // rar1 (the "dragged out!" print's first glyph one row later, so the ROM's next press pulse takes it; the soak's press phases move): seed 19 now carries 7;
+    // re-scanned seeds 0..49 under the same options (--seeds 0:50 --parallel 4): seeds 4, 14, 16, 46 and 47 chain two round wins (carry 14), so the lowest (4) is pinned.
+    const result = runSeed(4, {
       policy: "winning",
       maxRounds: 3,
       renderEvery: 0,
