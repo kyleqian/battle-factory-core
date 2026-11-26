@@ -52,3 +52,30 @@ describe("Scene OFF stat berry after a print-ended hit (oxr1)", () => {
     });
   }
 });
+
+// Speed Boost's print, then the Liechi Berry (BattleScript_BerryStatRaiseEnd2 -> StatUp, 33-row Pausex20 first): tools/integration/oxr1/makeLabs.py bry-sb. ROM SE 239 rows (Speed Boost, berry): player 342 / 562, opponent 340 / 564.
+// The lab stage's engine damage roll is ENGINE_RNG_SEED-dependent, so the pin is the gap between the two SE 239 rows (ROM 220 / 224), +-1 for each row's D4 phase.
+function stat239Frames(lab: string): number[] {
+  const request = JSON.parse(readFileSync(new URL(`../tools/battle-lab/${lab}.json`, import.meta.url), "utf8")) as { trace: { segments: Array<{ frames: number }> } };
+  let state: Engine = createInitialState({ appRoute: "generated-orchestrator", battleScene: "off" });
+  state = labBackedStage(`${lab}.json`, state);
+  const total = request.trace.segments.reduce((n, s) => n + s.frames, 0);
+  const frames: number[] = [];
+  for (const advance of traceAdvances(request.trace.segments as never)) {
+    if (advance.frame > total) break;
+    const result = collectSoundTick(state.frame + 1, () => tick(state, advance.buttons));
+    state = result.result;
+    for (const event of result.events) if (event.kind === "se" && event.id === 239) frames.push(event.frame);
+  }
+  return frames;
+}
+
+describe("Scene OFF stat berry after Speed Boost's print (oxr1)", () => {
+  for (const [lab, romGap] of [["oxr1-bry-sb-player-off", 220], ["oxr1-bry-sb-opponent-off", 224]] as const) {
+    it(`${lab}: the berry's SE 239 is ${romGap} rows after Speed Boost's, +-2`, { timeout: 120_000 }, () => {
+      const frames = stat239Frames(lab);
+      expect(frames).toHaveLength(2);
+      expect(Math.abs(frames[1]! - frames[0]! - romGap)).toBeLessThanOrEqual(2);
+    });
+  }
+});

@@ -2303,6 +2303,7 @@ function actionTransitionPauseFrames(
  */
 const SPEED_BOOST_AFTER_PRINT_DISPATCH_ROWS = 7;
 const BERRY_AFTER_PRINT_DISPATCH_ROWS = 12;
+const BERRY_AFTER_SPEED_BOOST_PRINT_ROWS = 1;
 const BERRY_STAT_RAISE_LABELS: ReadonlySet<string> = new Set(["BattleScript_BerryStatRaiseEnd2", "BattleScript_BerryStatRaiseDoStatUp", "BattleScript_StatUp"]);
 function insertSpeedBoostAfterPrintPause(events: readonly BattleKernelSemanticEvent[], commands: BattleResolutionPresentationCommand[]): void {
   for (let index = commands.length - 1; index >= 1; index -= 1) {
@@ -2318,8 +2319,9 @@ function insertSpeedBoostAfterPrintPause(events: readonly BattleKernelSemanticEv
       while (first - 1 >= 0 && BERRY_STAT_RAISE_LABELS.has(events[first - 1]!.provenance?.sourceLabel ?? "")) first -= 1;
       if (first === at || events[first]!.provenance?.sourceLabel !== "BattleScript_BerryStatRaiseEnd2") continue;
     }
-    while (first - 1 >= 0 && events[first - 1]!.payload.kind === "set-battler-sprite-visibility" && events[first - 1]!.provenance?.opcodeName === "B_SCR_OP_MOVEEND") first -= 1;
-    if (berry && events[first]!.provenance?.opcodeName !== "B_SCR_OP_MOVEEND") continue;
+    const afterSpeedBoostPrint = berry && events[first - 1]?.payload.kind === "message" && events[first - 1]!.provenance?.sourceLabel === "BattleScript_SpeedBoostActivates";
+    while (!afterSpeedBoostPrint && first - 1 >= 0 && events[first - 1]!.payload.kind === "set-battler-sprite-visibility" && events[first - 1]!.provenance?.opcodeName === "B_SCR_OP_MOVEEND") first -= 1;
+    if (berry && !afterSpeedBoostPrint && events[first]!.provenance?.opcodeName !== "B_SCR_OP_MOVEEND") continue;
     const beforeMoveEnd = events[first - 1];
     if (first === at || beforeMoveEnd?.payload.kind !== "message") continue;
     const moveEndExecution = berry ? 0 : events[first]!.provenance?.instructionExecution;
@@ -2331,7 +2333,7 @@ function insertSpeedBoostAfterPrintPause(events: readonly BattleKernelSemanticEv
       if (previous.type !== "sprite-visibility" && !(berry && previous.type === "stat")) break;
       presented += previous.timing?.minimumFrames ?? 0;
     }
-    const rows = requestExecution - moveEndExecution + (berry ? BERRY_AFTER_PRINT_DISPATCH_ROWS : SPEED_BOOST_AFTER_PRINT_DISPATCH_ROWS) - presented;
+    const rows = requestExecution - moveEndExecution + (afterSpeedBoostPrint ? BERRY_AFTER_SPEED_BOOST_PRINT_ROWS : berry ? BERRY_AFTER_PRINT_DISPATCH_ROWS : SPEED_BOOST_AFTER_PRINT_DISPATCH_ROWS) - presented;
     if (rows <= 0) continue;
     commands.splice(index, 0, Object.freeze({
       type: "move-animation" as const,

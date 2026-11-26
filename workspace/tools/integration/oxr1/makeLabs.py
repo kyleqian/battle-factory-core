@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
-"""oxr1: write the Scene OFF / ON labs tools/battle-lab/oxr1-bry-se-<side>-<scene>.json for a stat berry after a PRINT-ended hit (sse1's bry-* labs end the hit on `datahpupdate`):
+"""oxr1: write the Scene OFF / ON labs tools/battle-lab/oxr1-<case>-<side>-<scene>.json:
+  bry-se: a stat berry after a PRINT-ended hit (sse1's bry-* labs end the hit on `datahpupdate`):
 a Liechi Berry (168) holder (level 30 Magikarp) is hit by a level-41 Chansey's Thunder Shock (84, super effective on Water: the effectiveness message ends the hit), down to <= 1/4 HP, so BattleScript_BerryStatRaiseEnd2 runs after MoveEnd.
+  bry-sb: a level-22 Ninjask (Speed Boost) holding a Liechi Berry is hit by a level-50 Chansey's Seismic Toss (50) down to <= 1/4 HP: Speed Boost's print, then BattleScript_BerryStatRaiseEnd2.
 `side` = the side of the berry holder. usage: makeLabs.py"""
 import json
 from pathlib import Path
@@ -15,15 +17,19 @@ def mon(species, moves, level=50, item=0):
     return {"species": species, "level": level, "nature": 0, "ivs": IV, "evs": EV, "moves": [moves] * 4, "ppUps": [0] * 4, "item": item, "abilitySlot": 0}
 
 
-holder, other = mon(129, 33, 30, 168), mon(113, 84, 41)
-for side in ("player", "opponent"):
-    for scene in ("on", "off"):
-        lab = dict(base)
-        lab["profile"] = f"battle-scene-{scene}"
-        lab["seed"] = 1
-        h, o = [holder] * 3, [other] * 3
-        lab["overrides"] = {"parties": {"player": h if side == "player" else o, "opponent": o if side == "player" else h}}
-        lab["trace"] = {"segments": [{"frames": 2, "buttons": ["A"]}, {"frames": 18, "buttons": []}, {"frames": 2, "buttons": ["A"]}, {"frames": 1100, "buttons": []}]}
-        name = f"oxr1-bry-se-{side}-{scene}"
-        (LAB / f"{name}.json").write_text(json.dumps(lab) + "\n")
-        print(name)
+CASES = {
+    "bry-se": (mon(129, 33, 30, 168), mon(113, 84, 41)),
+    "bry-sb": (mon(302, 33, 22, 168), mon(113, 69)),
+}
+for case, (holder, other) in CASES.items():
+    for side in ("player", "opponent"):
+        for scene in ("on", "off"):
+            lab = dict(base)
+            lab["profile"] = f"battle-scene-{scene}"
+            lab["seed"] = 1
+            h, o = [holder] * 3, [other] * 3
+            lab["overrides"] = {"parties": {"player": h if side == "player" else o, "opponent": o if side == "player" else h}}
+            lab["trace"] = {"segments": [{"frames": 2, "buttons": ["A"]}, {"frames": 18, "buttons": []}, {"frames": 2, "buttons": ["A"]}, {"frames": 1100, "buttons": []}]}
+            name = f"oxr1-{case}-{side}-{scene}"
+            (LAB / f"{name}.json").write_text(json.dumps(lab) + "\n")
+            print(name)
