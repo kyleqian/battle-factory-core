@@ -468,7 +468,8 @@ describe("random round soak driver (green milestone pin)", () => {
       // kst1 (the Knock Off print tail removed, ITEM_KNOCKOFF_PRINT_TAIL_ROWS 4 -> 0: the next mover's used print is ROM-exact, labs out2-knockoffrev-on; the strong-route policy reads presentation state): frames 43_655 -> 43_695, renderCalls 3_054 -> 3_056; same battle 7, turn 3, end state, outcome. A trajectory pin, not a ROM frame.
       // cbf1 (the hit-all loop's KO box opens the faint cry one row earlier / later, docs/aud251-s11-scoreboard-refresh.md "cbf1"; a trajectory pin, not a ROM frame): render calls only, 3_056 -> 3_057; frames 43_695, battle 7, turn 3, end state, diagnostics unchanged.
       // sdt1 (the damaging-weather line after a foe faint replacement starts 1 / 2 rows later, ROM BattleScript_DamagingWeatherContinues+0x5 in labs sdt1-{hailko,sandko}-{on,off}; a trajectory pin, not a ROM frame): render calls only, 3_057 -> 3_056; frames 43_695, battle 7, turn 3, end state, diagnostics unchanged.
-      frames: 43_695,
+      // mho1 (Scene OFF multi-hit loops: per-hit pause at the ROM loop's constant spacing, the closing box to the PrintStrings print, labs mho1-*; the OFF play gets shorter; a trajectory pin, not a ROM frame): frames 43_695 -> 43_282, renderCalls 3_056 -> 3_029; same battle 7, turn 3, end state, diagnostics.
+      frames: 43_282,
       battle: 7,
       turn: 3,
       diagnostics: {
@@ -480,7 +481,7 @@ describe("random round soak driver (green milestone pin)", () => {
         terminalOutcome: "roundWon",
         terminalRecordMenuInputReadyReached: true,
         terminalRecordChoice: "no",
-        renderCalls: 3_056,
+        renderCalls: 3_029,
       },
     });
     expect(second).toEqual(first);
@@ -1207,7 +1208,8 @@ describe("Milestone M-B step 2: effectiveness-aware winning policy", () => {
       // nve1-ap-foe-nve-on / nve1-ap-player-super-on; the exploring presses land on new phases): 59054 / battle 3 / depth 2 / turn 19 -> 42292 / battle 2 / depth 1 / turn 23; still roundLost.
       // A trajectory pin, not a ROM frame.
       // fold-20261125b (nve1 + hih1 together, measured on the merged tree: hih1 alone gave 73671 / battle 4 / depth 3 / turn 18): 42292 -> 42299; same battle 2 / depth 1 / turn 23 / roundLost.
-      frames: 42299,
+      // mho1 (Scene OFF multi-hit loops, as the seed-21 pin above; a trajectory pin, not a ROM frame): 42299 -> 41705; same battle 2 / depth 1 / turn 23 / roundLost.
+      frames: 41705,
       outcome: "OK",
       endState: "roundLost",
       maxBattleDepth: 1,
@@ -1825,7 +1827,9 @@ describe("ISSUES #104 (driver): continuous-play outcome semantics retuned -- OK 
     // re-scanned seeds 0..49 under the same options (--seeds 0:50): seeds 19, 37 and 46 chain two round wins (carry 14), so the lowest (19) is pinned.
     // rar1 (the "dragged out!" print's first glyph one row later, so the ROM's next press pulse takes it; the soak's press phases move): seed 19 now carries 7;
     // re-scanned seeds 0..49 under the same options (--seeds 0:50 --parallel 4): seeds 4, 14, 16, 46 and 47 chain two round wins (carry 14), so the lowest (4) is pinned.
-    const result = runSeed(4, {
+    // mho1 (Scene OFF multi-hit loops hit at the ROM's constant per-hit spacing and the closing box ends at the PrintStrings print; the soak's press phases move): seed 4 now carries 7;
+    // re-scanned seeds 0..29 under the same options (--seeds 0:30 --parallel 2): seeds 0, 13, 14, 16 and 19 chain two round wins (carry 14), so the lowest (0) is pinned.
+    const result = runSeed(0, {
       policy: "winning",
       maxRounds: 3,
       renderEvery: 0,

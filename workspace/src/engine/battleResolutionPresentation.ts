@@ -534,12 +534,48 @@ function multiHitLoopShapeA(events: readonly BattleKernelSemanticEvent[], index:
   const moveId = multiHitLoopMoveId(events, index);
   return moveId !== null && MHS1_SHAPE_A_MOVE_IDS.has(moveId);
 }
+/** mho1: the loop's last `printstring STRINGID_EMPTYSTRING3` before this hit's attackanimation (other scripts' messages between, e.g. a berry heal after a hit, are skipped); null for hit 1 (the USEDMOVE print comes first). */
+function multiHitLoopPreviousBox(events: readonly BattleKernelSemanticEvent[], index: number): BattleKernelSemanticEvent | null {
+  const label = events[index]?.provenance?.sourceLabel;
+  for (let i = index - 1; i >= 0; i -= 1) {
+    if (events[i]!.payload.kind !== "message") continue;
+    if (events[i]!.provenance?.sourceLabel === label && (events[i]!.payload as { messageId?: string }).messageId === "STRINGID_EMPTYSTRING3") return events[i]!;
+    if ((events[i]!.payload as { messageId?: string }).messageId === "STRINGID_USEDMOVE") return null;
+  }
+  return null;
+}
+function presentedFramesSinceMessage(commands: readonly { type: string; eventSequence?: number; timing?: { minimumFrames?: number; holdFrames?: number } }[], sequence: number): number {
+  let frames = 0;
+  for (let i = commands.length - 1; i >= 0; i -= 1) {
+    const command = commands[i]!;
+    frames += (command.timing?.minimumFrames ?? 0) + (command.timing?.holdFrames ?? 0);
+    if (command.type === "message" && command.eventSequence === sequence) return frames;
+  }
+  return 0;
+}
+/** mho1: the last receipt of a script other than the loop's own between the loop box and this hit's attackanimation (null when the loop ran straight on). */
+function multiHitLoopNestedEnd(events: readonly BattleKernelSemanticEvent[], index: number, box: BattleKernelSemanticEvent): BattleKernelSemanticEvent | null {
+  const label = events[index]?.provenance?.sourceLabel;
+  for (let i = index - 1; i >= 0 && events[i] !== box; i -= 1) {
+    const sourceLabel = events[i]!.provenance?.sourceLabel;
+    if (sourceLabel !== undefined && sourceLabel !== label) return events[i]!;
+  }
+  return null;
+}
 /** The previous message of the same loop script is its own EMPTYSTRING3 box: this box closes hit 2+ (a one-hit loop's box keeps the 24-row text minimum: T2 s8108's Triple Kick that ended after kick 1). */
 function multiHitLoopAfterBox(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
   const label = events[index]?.provenance?.sourceLabel;
   for (let i = index - 1; i >= 0; i -= 1) {
     if (events[i]!.payload.kind !== "message") continue;
     return events[i]!.provenance?.sourceLabel === label && (events[i]!.payload as { messageId?: string }).messageId === "STRINGID_EMPTYSTRING3";
+  }
+  return false;
+}
+/** mho1: the loop's hits ran in Scene OFF (the nearest attackanimation before the box is the pause that replaces it). */
+function multiHitLoopSceneOff(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  for (let i = index - 1; i >= 0; i -= 1) {
+    const payload = events[i]!.payload;
+    if (payload.kind === "animation" && (payload.animationId === "SCENE_OFF_ATTACK_PAUSE" || payload.animationId === "MOVE_ANIMATION")) return payload.animationId === "SCENE_OFF_ATTACK_PAUSE";
   }
   return false;
 }
@@ -566,7 +602,10 @@ function hitAllLoopEmptyBoxTiming(events: readonly BattleKernelSemanticEvent[], 
   const shapeA = loopBox && event?.payload.kind === "message" && event.payload.messageId === "STRINGID_EMPTYSTRING3" && multiHitLoopShapeA(events, index)
     && (continues || multiHitLoopAfterBox(events, index));
   const extra = !continues ? 0 : shapeA ? 0 : MULTI_HIT_LOOP_BOX_EXTRA_ROWS.get(label)!;
-  if (loopBox && !continues && !shapeA) return null;
+  // mho1: in Scene OFF the closing box of any completed loop also lasts to the PrintStrings print (ROM: the loop's `printstring` falls straight into `resultmessage` / HITXTIMES; the 24-row text minimum was +24 late).
+  const offFinal = loopBox && !continues && !shapeA && event?.payload.kind === "message" && event.payload.messageId === "STRINGID_EMPTYSTRING3"
+    && multiHitLoopAfterBox(events, index) && multiHitLoopSceneOff(events, index);
+  if (loopBox && !continues && !shapeA && !offFinal) return null;
   if (event === undefined || (!HIT_ALL_LOOP_SCRIPTS.has(label) && !loopBox) || event.payload.kind !== "message"
     || event.payload.messageId !== "STRINGID_EMPTYSTRING3") return null;
   const from = event.provenance?.instructionExecution;
@@ -575,11 +614,11 @@ function hitAllLoopEmptyBoxTiming(events: readonly BattleKernelSemanticEvent[], 
   if (from === undefined || to === undefined || to <= from) return null;
   // A KO: the faint chain's own lead (faintScriptPreCryFrames) already presents the rows from the box to `playfaintcry`.
   if (next!.payload.kind === "play-faint-cry") return HIT_ALL_LOOP_KO_BOX_TIMING;
-  if (shapeA && !continues) {
+  if ((shapeA || offFinal) && !continues) {
     const print = events.slice(index + 1).find((e) => e.payload.kind === "message");
     const printExecution = print?.provenance?.instructionExecution;
     if (print?.provenance?.sourceLabel !== label.replace("DoTripleKickAttack", "TripleKickPrintStrings").replace("DoMultiHit", "MultiHitPrintStrings") || printExecution === undefined || printExecution <= from) return null;
-    return Object.freeze({ minimumFrames: printExecution - from + 1, holdFrames: 0 });
+    return Object.freeze({ minimumFrames: printExecution - from + (offFinal ? -1 : 1), holdFrames: 0 });
   }
   return Object.freeze({ minimumFrames: Math.max(1, to - from + 1 + extra), holdFrames: 0 });
 }
@@ -7402,9 +7441,17 @@ export function projectBattleResolutionCommands(
       // body spans only the animation instruction to the hit (ROM labs eqk1-{expl,sd}-{p,f}-off: attackanimation -> hitanimation 43 rows, was 48).
       const explosionFamily = payload.animationId === "SCENE_OFF_ATTACK_PAUSE" && (lastUsedCurrentMove === 120 || lastUsedCurrentMove === 153);
       const wallShatteredPrint = brickBreakWallShatteredPrint(events, index);
+      // mho1: a hit 2+ of a DoMultiHit / DoTripleKickAttack loop counts from the previous iteration's `printstring STRINGID_EMPTYSTRING3` (the loop point
+      // BattleScript_MultiHitLoop / TripleKickLoop restarts after it), not from the move's USEDMOVE print: the ROM's hit spacing is constant per hit.
+      const loopBox = payload.animationId === "SCENE_OFF_ATTACK_PAUSE" && MULTI_HIT_LOOP_BOX_EXTRA_ROWS.has(event.provenance?.sourceLabel ?? "") ? multiHitLoopPreviousBox(events, index) : null;
+      // A script the loop called in between (the item-heal chain after a hit) has controller waits that are not instruction rows, so the pause counts from that chain's last receipt;
+      // a plain loop counts from the box, less the frames its box and sprite commands already present (ROM: the same rows, one frame each).
+      const loopNested = loopBox === null ? null : multiHitLoopNestedEnd(events, index, loopBox);
+      const intervalStart = loopNested !== null ? instructionExecutionOf(loopNested) : loopBox === null ? usedMoveInstructionExecution : instructionExecutionOf(loopBox);
+      const loopPresentedFrames = loopBox === null || loopNested !== null ? 0 : presentedFramesSinceMessage(commands, loopBox.sequence);
       const interveningInstructions = explosionFamily
         ? hitExecution - instructionExecutionOf(event) - executedPauseCallbacks + EXPLOSION_OFF_BODY_ROWS
-        : (wallShatteredPrint === null ? hitExecution : instructionExecutionOf(wallShatteredPrint) + BRICK_BREAK_WALL_PRINT_BODY_ROWS) - usedMoveInstructionExecution - executedPauseCallbacks;
+        : (wallShatteredPrint === null ? hitExecution : instructionExecutionOf(wallShatteredPrint) + BRICK_BREAK_WALL_PRINT_BODY_ROWS) - intervalStart - executedPauseCallbacks - loopPresentedFrames;
       if (interveningInstructions <= 0) {
         throw new Error("battle resolution move/hit provenance is not ordered");
       }
