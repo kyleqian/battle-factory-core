@@ -7084,6 +7084,9 @@ export function projectBattleResolutionCommands(
           ? { faintBattler: lastFaintBattler! }
           : {}),
         noCursor: TERMINAL_SEAM_QUOTE_MESSAGE_IDS.has(payload.messageId),
+        // rar1: Scene ON accepts its press 1 row later (print + glyph count, as the ROM; labs rar1-roar[b]-{onix,pikachu,butterfree}-on: base -2 on the odd press grid, 0 after; T2 s2 d11 -17);
+        // Scene OFF is exact at the old row (the same labs -off: +2 with the lead), so it keeps it.
+        ...(payload.messageId === "STRINGID_PKMNWASDRAGGEDOUT" && sceneOnMoveAnimationSeen ? { leadFrames: 1 } : {}),
         // msg175 (docs/msg175-used-message-duration.md): the attackstring print runs one glyph per row, first glyph -> final
         // glyph G in exactly its printable length L (line breaks cost no row; 67 / 67 ROM uses, both scenes), and the next
         // presented event starts on G + 1. So the typing term is L itself, never the 24-frame `MESSAGE_TIMING` floor: the
