@@ -2325,7 +2325,7 @@ function insertSpeedBoostAfterPrintPause(events: readonly BattleKernelSemanticEv
     const beforeMoveEnd = events[first - 1];
     if (first === at || beforeMoveEnd?.payload.kind !== "message") continue;
     const moveEndExecution = berry ? 0 : events[first]!.provenance?.instructionExecution;
-    const requestExecution = request.provenance.instructionExecution;
+    const requestExecution = request.provenance?.instructionExecution;
     if (moveEndExecution === undefined || requestExecution === undefined) continue;
     let presented = 0;
     for (let back = index - 1; back >= 0; back -= 1) {
