@@ -2286,6 +2286,7 @@ const NO_EFFECT_ATTACKANIMATION_HOLD_PCS: ReadonlySet<number> = new Set(
  * within the three straight-line instructions before it.
  */
 const STAT_DOWN_PRINT_LABEL = "BattleScript_StatDownPrintString";
+const STAT_UP_PRINT_LABEL = "BattleScript_StatUpPrintString";
 function sourcePauseUsedMoveHoldFrames(
   events: readonly BattleKernelSemanticEvent[],
   usedIndex: number,
@@ -2304,7 +2305,8 @@ function sourcePauseUsedMoveHoldFrames(
     // chg2 (s3738 Aerial Ace -39 / -79): a stat change that cannot happen (BattleScript_EffectStatDown: `pause B_WAIT_TIME_SHORT; goto BattleScript_StatDownPrintString`) reaches
     // its print through a goto, which the straight-line look-back below stops at; a print at that label with no animation receipt before it is the pause path (ROM: used print
     // -> "won't go lower" print 61 rows, the pause's 32 + 6 dispatch steps after the 23-row print).
-    if (candidate.provenance?.sourceLabel === STAT_DOWN_PRINT_LABEL) return next - used + 1;
+    // lsd2: BattleScript_EffectStatUpAfterAtkCanceler's wont-increase branch is the same `pause B_WAIT_TIME_SHORT; goto BattleScript_StatUpPrintString`.
+    if (candidate.provenance?.sourceLabel === STAT_DOWN_PRINT_LABEL || candidate.provenance?.sourceLabel === STAT_UP_PRINT_LABEL) return next - used + 1;
     for (let back = 1; back <= 3 && programCounter - back >= 0; back += 1) {
       const instruction = BATTLE_SCRIPT_PROGRAM.instructions[programCounter - back];
       if (
