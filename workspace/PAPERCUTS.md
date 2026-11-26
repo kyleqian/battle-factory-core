@@ -8,13 +8,23 @@ report `PAPERCUT: <what>, ~<minutes lost>` in their final message.
 Delete an entry when its underlying friction is fixed; git preserves its
 history.
 
+## Worker / supervisor friction, 2026-11-25 run
+
+Fixed this run (entries removed or not added): the iu120Rows test mirror going stale (cln18: `tests/iu120RowsMirror.test.ts` in `test:gate` names the table),
+damage-dependent labs read as timing errors (pcf1: labCompare `DAMAGE` line + `--match-damage`; it cost sef1 / upr1 / eqh1 / psw1 ~15 min each before),
+`labCompare.sh` / `t2k4/probe.sh` under `sh`, `rescoreAll.sh` without `*.seeds`, PIL scripts under the system python3, `--reuse-rom` misses, labCompare passes
+that do not fit one 10-minute call (`--resume DIR`), the census's silent seed range (pcf1 / pcf2, `docs/pcf1-tool-papercuts.md`).
+
+- **The Factory AI may not use a staged foe move (hpf3: Sandstorm in every slot was not picked, and the ROM probe stopped at the turn-2 menu), so foe-side shapes are staged with the player acting instead** (hpf3 ~25 min; sdt1 staged the player). Hits: 1.
+- **Two workers fixed the same rule in parallel** (t13b ts / sdt1 side: the foe charge-print lead; the merge kept one). Briefs to neighbouring lanes now name each
+  other's exact targets. Hits: 1, ~20 min of duplicate work.
+- **A worker's background `npm test` outlives its turn plan** (t2k12 started the full suite against the brief; the launcher ended it). Hits: 1.
+- **`git worktree remove` deletes a worker's ignored `.integration/evidence`**: copy it out first (`cp -r <wt>/workspace/.integration/evidence/. .integration/evidence/`). Hits: 1 (fpl2 / rcl1 evidence lost).
+- **`pgrep -f <script> <sha>` matches the supervisor's own shell command** (the soak stop): stop jobs by PID file or by `/proc/<pid>/cwd` under the job's worktree. Hits: 1.
+- **The T2 and lab clocks differ at the Focus Punch pre-pass start** (pe1 ~40 min): a lab-calibrated constant can be right in labs and wrong in T2; check both before landing.
+
 ## Worker / supervisor friction, 2026-11-24 run
 
-- **Test-side mirrors of production timing tables go stale on almost every body-length change** (`tests/helpers/iu120Rows.ts` copies `LIVE_MOVE_LEADLESS_TAIL_ROWS`,
-  the shape-A id sets, `S_LEAD_RULE_IDS`, `C_LEAD_RULE_IDS`, ...): workers ran the importer set of the engine file, which does not include the `tests/animation/live*`
-  adapter-duration tests that read the helper. Hits: 5 in one run (Psych Up 244 / fpl1, Roar 18 / Whirlwind 46 / snr1, Fly 19 / mmc1, Mean Look 212 / Block 335 / mlb1;
-  Pain Split 220 pre-empted by the supervisor), each found by the supervisor's merge check or full suite, ~10-20 min each. Fix idea: have the helper import the
-  production tables (export them) or add a test that compares the two; until then briefs say "grep tests/helpers/iu120Rows.ts for every table you touch".
 - **`git apply -p2 <patch>` run from `workspace/` passes `--check` and applies nothing** (ssl1, ihl1: ~3 / ~10 min). Apply from the repo root or by hand.
 - **`tools/audio/rescoreAll.sh` (~3.5-5 min per scene) and focused test batches over ~100 files exceed the foreground limit and get auto-backgrounded** (mhl1, sdb1,
   snr1, mtl1, mlb1: ~5-10 min each). Briefs should give the timeout (600000 ms) and say to split by scene.
