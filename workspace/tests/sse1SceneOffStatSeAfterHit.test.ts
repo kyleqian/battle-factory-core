@@ -100,3 +100,30 @@ describe("Scene OFF player-side Splash body pause (ofp1)", () => {
     });
   }
 });
+
+// ofp1 item (b): Scene OFF Speed Boost (SE 239) at the end of a turn whose last action ended in a print. ROM rows of sse1-prz-{player,opponent}-s5-off (no hit, so absolute rows; soundEventProbe lab --profile off): 358 / 354.
+// The engine was -7 / -8. The ofp1-sb-{splash,harden,butfail}-* labs (ROM -9 before, +-1 after) depend on the hit's bar, so they are lab-run evidence only (docs ofp1 section).
+function seRows(lab: string): { se239: number } {
+  const request = JSON.parse(readFileSync(new URL(`../tools/battle-lab/${lab}.json`, import.meta.url), "utf8")) as { trace: { segments: Array<{ frames: number }> } };
+  let state: Engine = createInitialState({ appRoute: "generated-orchestrator", battleScene: "off" });
+  state = APP_STAGES[lab] !== undefined ? APP_STAGES[lab]!(state) : labBackedStage(`${lab}.json`, state);
+  const total = request.trace.segments.reduce((n, s) => n + s.frames, 0);
+  for (const advance of traceAdvances(request.trace.segments as never)) {
+    if (advance.frame > total) break;
+    const result = collectSoundTick(state.frame + 1, () => tick(state, advance.buttons));
+    state = result.result;
+    for (const event of result.events) {
+      if (event.kind !== "se") continue;
+      if (event.id === 239 && event.frame > 25) return { se239: event.frame };
+    }
+  }
+  throw new Error(`${lab}: no Speed Boost SE`);
+}
+
+describe("Scene OFF Speed Boost after a print-ended action (ofp1)", () => {
+  for (const [lab, romAbsolute] of [["sse1-prz-player-s5-off", 358], ["sse1-prz-opponent-s5-off", 354]] as const) {
+    it(`${lab}: SE 239 at ROM row ${romAbsolute} +-2`, { timeout: 120_000 }, () => {
+      expect(Math.abs(seRows(lab).se239 - romAbsolute)).toBeLessThanOrEqual(2);
+    });
+  }
+});

@@ -2172,6 +2172,39 @@ function actionTransitionPauseFrames(
   return frames > 0 ? { frames, rowsToReceipt: e1 - anchorExecution - 1 - presented } : null;
 }
 
+/**
+ * ofp1 (Scene OFF; labs ofp1-sb-{splash,harden,butfail}-{player,opponent}-off, sse1-prz-{player,opponent}-s5-off): Speed Boost at the end of a turn whose last action ended in a print (a failed / no-effect /
+ * stat-up / full-paralysis head print, not a hit's `datahpupdate`, which sse1's hp tail owns). ROM: the stat animation starts at the first MoveEnd row + the kernel's executions from that MoveEnd receipt to the
+ * STATS_CHANGE `playanimation` + 7 (the action's `end`, the turn-end dispatch before BattleScript_SpeedBoostActivates; 6 fits the head labs exactly and the print labs -2, 7 splits it +1 / -1): 9 / 10 rows after MoveEnd+0 for 3 / 4 executions. The engine started the stats-change command
+ * right after its MoveEnd sprite-visibility rows (1 row each), -9 in the labs (-7 / -8 after the paralysis head, whose two MoveEnd receipts present two rows); the missing rows are a draw-nothing hold before it.
+ */
+const SPEED_BOOST_AFTER_PRINT_DISPATCH_ROWS = 7;
+function insertSpeedBoostAfterPrintPause(events: readonly BattleKernelSemanticEvent[], commands: BattleResolutionPresentationCommand[]): void {
+  for (let index = commands.length - 1; index >= 1; index -= 1) {
+    const command = commands[index]!;
+    if (command.type !== "stats-change") continue;
+    const at = events.findIndex((event) => event.sequence === command.eventSequence);
+    const request = events[at];
+    if (request?.provenance?.sourceLabel !== "BattleScript_SpeedBoostActivates" || request.payload.kind !== "animation") continue;
+    let first = at;
+    while (first - 1 >= 0 && events[first - 1]!.payload.kind === "set-battler-sprite-visibility" && events[first - 1]!.provenance?.opcodeName === "B_SCR_OP_MOVEEND") first -= 1;
+    const beforeMoveEnd = events[first - 1];
+    if (first === at || beforeMoveEnd?.payload.kind !== "message") continue;
+    const moveEndExecution = events[first]!.provenance?.instructionExecution;
+    const requestExecution = request.provenance.instructionExecution;
+    if (moveEndExecution === undefined || requestExecution === undefined) continue;
+    let presented = 0;
+    for (let back = index - 1; back >= 0 && commands[back]!.type === "sprite-visibility"; back -= 1) presented += commands[back]!.timing.minimumFrames;
+    const rows = requestExecution - moveEndExecution + SPEED_BOOST_AFTER_PRINT_DISPATCH_ROWS - presented;
+    if (rows <= 0) continue;
+    commands.splice(index, 0, Object.freeze({
+      type: "move-animation" as const,
+      eventSequence: command.eventSequence,
+      battler: command.battler,
+      timing: Object.freeze({ minimumFrames: rows }),
+    }));
+  }
+}
 function sceneOffNoHitPauseFrames(
   events: readonly BattleKernelSemanticEvent[],
   attackIndex: number,
@@ -7968,6 +8001,7 @@ export function projectBattleResolutionCommands(
     }
     commands.splice(0, commands.length, ...ordered);
   }
+  if ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0) insertSpeedBoostAfterPrintPause(events, commands);
   for (let index = 1; index < commands.length - 1; index += 1) {
     const command = commands[index]!;
     if (command.type !== "stat") continue;
