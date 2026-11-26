@@ -1960,7 +1960,7 @@ function turnTrapBodyEffect(
   if (LIVE_TURN_TRAP_BODY_ROWS[moveId] === undefined) return null;
   const other = command.battler === 0 ? 1 : 0;
   if (fieldBattler(field, other).substituteDoll === true) return null;
-  const age = state.lifecycle.phaseElapsed - TURN_TRAP_BODY_START_AGE;
+  const age = state.lifecycle.phaseElapsed - (command.timing.seGateFrames ?? 0) - TURN_TRAP_BODY_START_AGE;
   if (age < 0 || age >= LIVE_TURN_TRAP_BODY_ROWS[moveId]!) return null;
   const request: BattleMoveAnimationRequest = Object.freeze({
     moveId, attacker: other, target: command.battler, turn: 0, power: 0, damage: 0, friendship: 0, multihit: 0, turnTrapBody: true,
@@ -2940,7 +2940,8 @@ export function createBattleResolutionPresentationRenderView(
     } else if (command.type === "general-animation" && command.animation === "TURN_TRAP") {
       // trp1: the branch's move body, else the general-animation view (battleScene.ts: Status_BindWrap / Status_Clamp, or the field as it is).
       effect = turnTrapBodyEffect(command, state, field) ?? Object.freeze({
-        type: "general-animation", battler: command.battler, animation: command.animation, age: state.lifecycle.phaseElapsed - 1,
+        type: "general-animation", battler: command.battler, animation: command.animation,
+        age: state.lifecycle.phaseElapsed - (command.timing.seGateFrames ?? 0) - 1,
         ...(command.trapMove === undefined ? {} : { trapMove: command.trapMove }),
         ...(state.liveMoveBattlerX2Input === undefined ? {} : { battlerX2Input: state.liveMoveBattlerX2Input }),
       });
