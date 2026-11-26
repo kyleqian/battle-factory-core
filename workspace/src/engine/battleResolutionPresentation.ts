@@ -1711,6 +1711,19 @@ function critMessageBeforeResultMessage(events: readonly BattleKernelSemanticEve
  * `waitmessage; goto` message tail has none (ROM EffectConfuse+0x36 ex0 -> MoveEnd+0x0 = 3 rows; the engine's command list reached MoveEnd 3 rows early). When the next event is another
  * action's message (T2 s8108 d0: the confused foe's head print) the engine's move-end gap before that action already spends these rows (ROM +0x36 -> first glyph 16 = the gap's 16), so only a tick / animation behind it gets them.
  */
+/**
+ * sac1 (ROM T2X s5321 d11 / d17 / d28, s3686 d13 / d16; Scene ON): BattleScript_MoveUsedIsConfusedNoMore's `waitmessage` ends, then `return`, the re-entered attackcanceler and the InLove
+ * head's first check run (3 script rows) before the head's print: the head message that follows the "is confused no more!" print starts 4 rows later than the plain wait.
+ */
+export const CONFUSED_NO_MORE_TO_IN_LOVE_HEAD_PRINT_ROWS = 4;
+function confusedNoMoreToInLoveHeadRows(events: readonly BattleKernelSemanticEvent[], index: number): number {
+  if (events[index]!.provenance?.sourceLabel !== CONFUSION_NO_MORE_HEAD_SCRIPT) return 0;
+  for (let next = index + 1; next < events.length; next += 1) {
+    if (events[next]!.payload.kind !== "message") continue;
+    return events[next]!.provenance?.sourceLabel === IN_LOVE_HEAD_SCRIPT ? CONFUSED_NO_MORE_TO_IN_LOVE_HEAD_PRINT_ROWS : 0;
+  }
+  return 0;
+}
 function confuseResultMessageTailRows(events: readonly BattleKernelSemanticEvent[], index: number): number {
   if (events[index]!.provenance?.sourceLabel !== MOVE_EFFECT_CONFUSION_SCRIPT) return 0;
   for (let back = index - 1; back >= 0; back -= 1) {
@@ -7168,6 +7181,8 @@ export function projectBattleResolutionCommands(
                   ?? (critHandoff > 0 ? Object.freeze({ minimumFrames: base.minimumFrames, holdFrames: base.holdFrames + critHandoff }) : base);
                 const confuseTail = confuseResultMessageTailRows(events, index);
                 if (confuseTail > 0) return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + confuseTail });
+                const noMoreToInLove = (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 ? confusedNoMoreToInLoveHeadRows(events, index) : 0;
+                if (noMoreToInLove > 0) return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + noMoreToInLove });
                 if (payload.messageId === "STRINGID_THEWALLSHATTERED") {
                   return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + BRICK_BREAK_WALL_PRINT_TAIL_ROWS });
                 }

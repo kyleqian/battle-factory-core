@@ -34,3 +34,5 @@ for name, move in (("facade", 263), ("tackle", 33)):
 # Infatuated then confused: turn 1 Attract (slot 0), later turns Confuse Ray (slot 1); the faster Jolteon opens with the Confused head -> InLove head chain.
 for name, move in (("seismic", 69), ("tackle", 33)):
     lab(f"sac1-confinlove-{name}-on", [mon(143, [213, 109, 33, 33])] + filler(), [mon(135, [move] * 4, gender="female")] + filler(), 6, 900, slots=[0, 1, 1, 1, 1, 1])
+# The same entry run long enough for the confusion to wear off while the infatuation stays: ConfusedNoMore head -> InLove head.
+lab("sac1-nomorelove-seismic-on", [mon(143, [213, 109, 33, 33])] + filler(), [mon(135, [69] * 4, gender="female")] + filler(), 12, 900, slots=[0] + [1] * 11)
