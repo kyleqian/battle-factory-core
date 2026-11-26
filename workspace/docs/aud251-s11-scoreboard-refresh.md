@@ -6973,3 +6973,66 @@ T2 windows that moved (`winmass.py`): s310 si5 42 -> 8, s1415 si95 60 -> 18 (SE 
 
 - `tools/integration/fps1/`: `cmd.sh` (cmdtrace replay of every T2 seed, ON or OFF), `windows.py` (every engine pre-pass window with its commit-relative frame and predecessors), `arms.py` / `armsRun.sh` (ROM vs engine glyph rows per window), `t2sub.sh` (re-score a T2 subset against the current engine), `winmass.py` (per-window mass diff of two scored dirs), `recipe.patch`.
 - Scratch edits were applied to src / tests and reverted; `git diff 9d4c836d1 -- src tests` is empty. `npm test` was not run (the step bans it; the generic "npm test / build green / PROGRESS.md updated" boilerplate conflicts with the step's own bans); the three pin files, the 43 Focus Punch / handoff test files (3 expected failures, re-pinned) and `labCompare` / T2 re-scores were the checks. Evidence is under the git-ignored `.integration/evidence/fps1/`.
+
+## prz1 (side lane, measurement only): T2 PRZ status-animation windows by path
+
+Engine frozen at `5f8e02d71`, src / tests at `9d4c836d1`. Scene OFF oracle `:8014`. Base: T2 ON 2,500 mass / 4,509 exact, OFF 353 / 950. Every edit below was scratch and reverted (`git diff 9d4c836d1 -- src tests` is empty). `npm test` was not run (the step bans it); the checks were targeted vitest files, `npm run build`, `npm run test:smoke`, `labCompare`, and T2 rescores.
+
+### Paths (13 windows late in 7 / early in 6, plus the other PRZ windows on the 9 seeds)
+
+| path | ROM shape | T2 windows | engine before |
+|---|---|---|---|
+| head: `BattleScript_MoveUsedIsParalyzed` | ROM SE = status-animation exec + 3; print -> animation about 104-105 rows | s165 si41, s165 si43, s3738 si93, s5569 si39 (early) | head hold lacked the paralysis transition, lead 0, age 7: SE 5-8 late or early |
+| S1: move-inflicted `MoveEffectParalysis` after a hit with a result message (e.g. super effective) | the message wait already spaces the PRZ | s165 si9, s830 si9, s1914 si9 | already exact in the print; the SE carried the age 7 |
+| S2: neutral hit, no result message | PRZ exec about 7 rows after the hp wait end | s2741 si5 (-11), s2230 si3 / si7, `chs1-prz-short-on` lab | the command started about 7 rows early, the SE was exact only by cancellation |
+| S3: Static / Effect Spore ability (`HitFromAtkAnimation+0xa` -> MoveEnd -> ApplySecondaryEffect -> `MoveEffectParalysis`) | about 10 rows the engine skips | s2 si35 (-3 / -2 / -2) | not changed (residual) |
+| Thunder Wave / Stun Spore / Glare | status move: the PRZ is the move's own effect | labs `b4m-thunderwave`, `b4m-stunspore`, `aud260-glare` already 0 mass | unchanged |
+
+### Experiments (9 ON seeds 2 165 830 1914 2230 2741 3738 5569 8612, `t2sub.sh`)
+
+| edit | subset ON mass |
+|---|---|
+| base | 987 |
+| B: `STRINGID_PKMNISPARALYZED` into `ACTION_TRANSITION_NEXT_PRINTS` | 1,005 (alone it is worse: the message lands right, the SE does not) |
+| C: B + ON head hold lead 1 (`PRE_MOVE_PARALYSIS_STATUS_ANIMATION_LEAD_ROWS`) | 977 |
+| D: C + PRZ status-animation age 0 (`statusAnimationScriptAge`) | 914 |
+| E: D + hp tail 7 before a neutral-hit PRZ secondary (`paralysisSecondaryNext`, like `HP_CONFUSION_SECONDARY_TAIL_FRAMES`) | 893 |
+
+The message-start lead and the animation age land together: B and C alone move toward the ROM only on the message, D / E move the SE.
+
+### Recipe: `tools/integration/prz1/recipe.patch` (src only, 80 lines, `git apply` clean on `9d4c836d1`)
+
+1. `ACTION_TRANSITION_NEXT_PRINTS` += `STRINGID_PKMNISPARALYZED` (both scenes).
+2. `PRE_MOVE_PARALYSIS_STATUS_ANIMATION_TIMING` (hold 64 + 1) for `BattleScript_MoveUsedIsParalyzed`, Scene ON only.
+3. `statusAnimationScriptAge`: `PRZ` joins SLP / CONFUSION / INFATUATION at age 0.
+4. `HpLeadRows.paralysisSecondaryNext` and `paralysisNext` in `applyHpHitTails`: tail 7, ON only, when the next command (after an optional `status`) is the PRZ `status-animation`.
+
+The new constants sit between the pmk1 doc comment and the in-love constants (cosmetic; move them when applying).
+
+### Results
+
+| | base | recipe |
+|---|---|---|
+| T2 ON (25 seeds) mass / exact | 2,500 / 4,509 | 2,406 / 4,517 (-94 mass, +8 exact) |
+| T2 OFF (24 seeds) mass / exact | 353 / 950 | 353 / 950 (unchanged) |
+| PRZ SE 119 windows on the 9 seeds | 25 offsets | 17, every one within 3 rows of the ROM |
+
+The t2k14 estimate was -90 .. -190 ON; this recipe takes the low end (-94). Labs (`labCompare.sh --scene auto --match-damage`, 13 candidate labs, before in `lab-base`, after in `lab-after`): only `chs1-prz-short-on` moves (PRINTS mass 13 -> 1, exact 1 -> 2; SE mass stays 0); the other 12 are identical (Thunder Wave / Stun Spore / Glare / Thunderbolt / Body Slam / Thunder / hcr2 / btn2-static 0 mass; `bht1-status-{pfirst,ofirst}-on` stay at the earlier 114, a damage-roll difference, not this path).
+
+### Tests the recipe moves (the other 32 targeted files in the PRZ / transition / hp-tail neighbourhood pass: 778 tests in 34 files, 2 fail)
+
+- `tests/sa125StatusAnimationCommand.test.ts` "each status-animation command sits at its receipt ...": unanchored 35 -> 41 (limit `< total / 5` = 35), anchored 181 -> 175.
+- `tests/sag130StatusSeGate.test.ts` "every gated class lands its following print on the ROM row": unanchored 18 -> 35, anchored 186 -> 169 (limit 33.8).
+
+Cause: both anchor an ON span to the same OFF span by command `shape` (frames included). The recipe adds ON-only frames on purpose (hold lead 1 on the PRZ head, tail 7 on the hp before a neutral-hit PRZ), so those spans no longer match. Loosening the ratio (`/ 4`) is not enough: the classes `PRZ|STRINGID_PKMNISPARALYZED|player` and `hit-secondary|PRZ|player` then fail their coverage asserts because every window of them is unanchored. The fix when the recipe lands is a PRZ analogue of `cfa1PreMoveConfusionRows` / `tnl1MoveInflictedRows` in both tests (subtract the ON-only rows before matching shapes).
+
+### Residuals
+
+- S3 Static (s2 si35, 7 mass): needs about +10 rows before the PRZ; the ROM skips `HitFromAtkAnimation+0xa` / MoveEnd / ApplySecondaryEffect, the engine has no event for them. Not tried: one window, and a new hp tail would need the ability provenance.
+- s2230 si3 +2 / si7 -1, s5569 si33 five SE at -1, s8612 si29 / si37 +1 each: D4-sized remainders.
+- s2230 d1 Bounce +3 (S4) is untouched.
+- Item-chain `gen:152` carry (s1914 si9, s2230 si3) remains the bigger part of those windows.
+
+### Files
+
+`tools/integration/prz1/t2sub.sh` (re-score a T2 subset), `recipe.patch`. Evidence under the git-ignored `.integration/evidence/prz1/` (`base`, `e1`, `full-on`, `full-off`, `lab-base`, `lab-after`, `wip-*.patch`). No new labs were added: `chs1-prz-short-on` and the existing Thunder Wave / Stun Spore / Glare / Static labs already cover the paths.
