@@ -1,0 +1,124 @@
+// lkc1 (docs/aud251-s11-scoreboard-refresh.md "lkc1"): a FOE's locked multi-turn move on a continuation turn that is the turn's first action starts its used print
+// press + 6 + u + 1 rows (instructionExecution u = 2 / 3) after the player's confirm press in the ROM (labs lkc1-iceball-d / lkc1-rollout-d / lkc1-outrage-d, Scene ON: Ice Ball / Rollout u = 2, Outrage u = 3 -> 9 / 10 lead
+// frames; the print / SE rows land on the ROM's, lab compare 0..+1). Scene OFF has no lead. Census seeds: 103 Ice Ball, 156 and 157 Rollout, 45 Petal Dance.
+import { censusDeal } from "../tools/integration/censusRound.ts";
+import { describe, expect, it } from "vitest";
+import {
+  advanceFactoryRoundBattleCommand,
+  advanceFactoryRoundBattleResolution,
+  advanceFactoryRoundBattleStartIntro,
+  beginFactoryRoundBattleStartIntro,
+  createFactoryRoundBattleOrchestrator,
+} from "../src/engine/factoryRoundBattleOrchestrator";
+import { liveMoveRandom2PlanContextAt } from "../src/engine/battleResolutionPresentationRender";
+import { STATUS_ANIMATION_ADDED_ROWS } from "../src/engine/battleResolutionPresentation";
+import { seg127StatusSeGateFromEvents } from "../src/engine/seg127StatusSeGate";
+import { prepareRulesStatusAnimation } from "../src/engine/battleScriptRulesContext";
+import { createPresentationRngSession } from "../src/engine/presentationRngHost";
+import { tickLiveMovePresentationRngSession } from "../src/engine/liveMovePresentationRng";
+import { PARTY_LIST_INPUT_ELAPSED } from "../src/engine/partySelect";
+import type { GbaButton } from "../src/input";
+import { NO_MOVES_MESSAGE_HOLD_AT } from "../src/engine/battleCommandPresentation";
+const FRAME_BUDGET = 200000;
+
+type Seg = { events: any[]; commands: any[]; rules: string };
+const cache = new Map<string, Seg[]>();
+/** One ordinary census battle (liveShareCensus.ts playBattle: battle i = seed i, streak i * 11 % 49): its segments in order. */
+function battleSegments(seed: number, scene: "on" | "off"): Seg[] {
+  const key = `${seed}-${scene}`;
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const out: Seg[] = [];
+  let state = beginFactoryRoundBattleStartIntro(createFactoryRoundBattleOrchestrator({
+    id: `live-share-census-${seed}-${(seed * 11) % 49}`, battleScene: scene,
+    factoryWinStreak: (seed * 11) % 49, playerTrainerId: 416049562,
+    battleTowerLevel50WinStreak: 0, facilityState: { rentsCount: 0 },
+    ...censusDeal({ seed, factoryWinStreak: (seed * 11) % 49 }),
+  }));
+  let rng = createPresentationRngSession();
+  let frame = 0, ended = false;
+  const seen = new Set<unknown>();
+  const slotUses = [0, 0, 0, 0];
+  const owned = () => Boolean(state.battleStartIntro || state.battleResolutionPresentation || state.battleCommandPresentation);
+  const step = (buttons: readonly GbaButton[] = []) => {
+    if (++frame > FRAME_BUDGET) throw new Error("frame budget");
+    if (state.battleStartIntro) state = advanceFactoryRoundBattleStartIntro(state, new Set(buttons));
+    else if (state.battleResolutionPresentation) state = advanceFactoryRoundBattleResolution(state, new Set(buttons));
+    else if (state.battleCommandPresentation) state = advanceFactoryRoundBattleCommand(state, new Set(buttons));
+    rng = tickLiveMovePresentationRngSession(rng, state, liveMoveRandom2PlanContextAt);
+    const r = state.battleResolutionPresentation as any;
+    if (r) for (const s of r.segments) if (!seen.has(s)) { seen.add(s); out.push({ events: s.events, commands: s.commands,
+      rules: JSON.stringify(s.afterRules, (k, v) => (k === "hitMarker" ? v & ~0x80 : v)) }); }
+    if (!owned()) ended = true;
+  };
+  const phase = () => state.battleCommandPresentation?.lifecycle.phase;
+  const pulse = (button: GbaButton) => { step(); if (!ended) step([button]); if (!ended) step(); };
+  const forcedSelector = () => {
+    const selector = state.battleForcedPartySelect;
+    return selector && selector.sendOutElapsed === null && selector.elapsed >= PARTY_LIST_INPUT_ELAPSED ? selector : null;
+  };
+  const until = (predicate: () => boolean) => {
+    while (!ended && !predicate()) {
+      const selector = forcedSelector();
+      if (selector) {
+        pulse(selector.message !== null ? "A" : (!selector.submenuOpen && (typeof selector.cursor === "number" ? !selector.party[selector.cursor]!.legal : (selector.cursor as string) !== "magby")) ? "DOWN" : "A");
+        continue;
+      }
+      step((state.battleStartIntro && frame % 16 === 0)
+        || (state.battleResolutionPresentation?.lifecycle.phase === "awaiting-message-dismiss" && frame % 2 === 0) ? ["A"] : []);
+    }
+  };
+  until(() => phase() === "action-menu");
+  while (!ended) {
+    const forcedSlot = state.battleCommandPresentation?.forcedMove?.decision.moveSlot ?? null;
+    pulse("A");
+    if (forcedSlot !== null) {
+      slotUses[forcedSlot]!++;
+      if (phase() === "no-moves-message") {
+        until(() => (state.battleCommandPresentation?.lifecycle.phaseElapsed ?? NO_MOVES_MESSAGE_HOLD_AT) >= NO_MOVES_MESSAGE_HOLD_AT);
+        pulse("A");
+      }
+      until(() => !state.battleCommandPresentation);
+      until(() => phase() === "action-menu");
+      continue;
+    }
+    until(() => phase() === "fight-menu");
+    if (ended) break;
+    const menu = state.battleCommandPresentation!;
+    const legal = ([0, 1, 2, 3] as const).filter((s) => menu.legalMoveBySlot[s] !== null);
+    const slot = legal.length === 0 ? 0 : legal.reduce((best, s) => (slotUses[s]! < slotUses[best]! ? s : best), legal[0]!);
+    slotUses[slot]!++;
+    for (let i = 0; i < 4; i++) {
+      const cursor = state.battleCommandPresentation!.fightCursor;
+      if (cursor === slot) break;
+      pulse((cursor & 1) !== (slot & 1) ? ((slot & 1) ? "RIGHT" : "LEFT") : ((slot & 2) ? "DOWN" : "UP"));
+    }
+    pulse("A");
+    until(() => !state.battleCommandPresentation);
+    until(() => phase() === "action-menu");
+  }
+  cache.set(key, out);
+  return out;
+}
+
+const CASES: ReadonlyArray<{ seed: number; text: string; lead: number }> = [
+  { seed: 103, text: "Foe SEALEO used\nICE BALL!", lead: 9 },
+  { seed: 156, text: "Foe VOLTORB used\nROLLOUT!", lead: 9 },
+  { seed: 157, text: "Foe WAILMER used\nROLLOUT!", lead: 9 },
+  { seed: 45, text: "Foe IVYSAUR used\nPETAL DANCE!", lead: 10 },
+];
+const usedPrints = (seed: number, scene: "on" | "off", text: string) =>
+  battleSegments(seed, scene).flatMap((s) => s.commands).filter((c) => c.type === "message" && c.lines.join("\n") === text);
+
+describe("lkc1: the foe's locked continuation used print", () => {
+  for (const { seed, text, lead } of CASES) {
+    it(`seed ${seed} ${text.replace("\n", " ")}: Scene ON carries ${lead} lead rows on the continuation prints, Scene OFF none`, () => {
+      const on = usedPrints(seed, "on", text);
+      const off = usedPrints(seed, "off", text);
+      expect(on.length).toBe(off.length);
+      expect(off.every((c) => c.leadFrames === undefined)).toBe(true);
+      const leads = on.map((c) => c.leadFrames);
+      expect(leads.some((l) => l === lead)).toBe(true);
+    });
+  }
+});

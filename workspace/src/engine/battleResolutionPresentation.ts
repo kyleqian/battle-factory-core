@@ -3353,6 +3353,29 @@ function playerChargePrintAfterModelledAction(
   }
   return false;
 }
+/**
+ * lkc1 (Scene ON): a FOE's locked multi-turn move (Rollout, Ice Ball; Thrash, Petal Dance, Outrage) on a continuation turn has no menu of its own, and when it is the turn's first action the
+ * ROM runs the effect script from the player's confirm press (press + 6 rows to `attackcanceler`, then the used print at `printstring` after u = 3 executions for EffectRollout, 4 for
+ * EffectRampage's `accuracycheck`): the same 6 + u as the two-turn moves' second turn. The engine's print started at the press, so every row of the turn was 9 (Rollout / Ice Ball) or 10
+ * (Rampage) early (ROM labs lkc1-iceball-d / lkc1-rollout-d / lkc1-outrage-d: print 691 -> 700, SE 137 +9; T2Y s8865 d2 / d4 / d6 / d7, Ice Ball -9 at every continuation start). After another
+ * action's MoveEnd the transition already carries the row (lkc1-*-b: +2 exact) and the player's own locked turn has no press (a different term, lkc1-*-a / -c).
+ */
+const LOCKED_CONTINUATION_EXTRA_ROWS = 1;
+const LOCKED_CONTINUATION_MOVES: ReadonlySet<number> = new Set([37, 80, 200, 205, 301]);
+const LOCKED_CONTINUATION_PRINT_LABELS: ReadonlySet<string> = new Set(["BattleScript_EffectRollout", "BattleScript_EffectRampage"]);
+function lockedContinuationPrintLead(
+  event: BattleKernelSemanticEvent,
+  beforeRules: BattleScriptRulesContext,
+  actionSnapshot: BattleScriptActionMessageSnapshot | null | undefined,
+  previous?: BattleKernelSemanticEvent,
+): { leadFrames: number } | null {
+  const currentMove = actionSnapshot?.currentMove;
+  if (currentMove === undefined || !LOCKED_CONTINUATION_MOVES.has(currentMove) || actionSnapshot!.attacker !== 1 || (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0) return null;
+  if (event.payload.kind !== "message" || event.payload.messageId !== "STRINGID_USEDMOVE" || !LOCKED_CONTINUATION_PRINT_LABELS.has(event.provenance?.sourceLabel ?? "")) return null;
+  if ((beforeRules.battlers[1]!.status2 & BATTLE_SCRIPT_STATUS2_MASKS.STATUS2_MULTIPLETURNS) === 0) return null;
+  if (previous?.provenance?.sourceLabel === "BattleScript_MoveEnd" || event.provenance?.instructionExecution === undefined) return null;
+  return { leadFrames: TWO_TURN_SECOND_PRINT_PRESS_ROWS + event.provenance.instructionExecution + LOCKED_CONTINUATION_EXTRA_ROWS };
+}
 function twoTurnSecondPrintLead(
   events: readonly BattleKernelSemanticEvent[],
   index: number,
@@ -3361,6 +3384,8 @@ function twoTurnSecondPrintLead(
   actionSnapshot: BattleScriptActionMessageSnapshot | null | undefined,
   previous?: BattleKernelSemanticEvent,
 ): { leadFrames: number } | null {
+  const lockedLead = lockedContinuationPrintLead(event, beforeRules, actionSnapshot, previous);
+  if (lockedLead !== null) return lockedLead;
   const currentMove = actionSnapshot?.currentMove;
   if (currentMove === undefined || !TWO_TURN_MOVES.has(currentMove) || (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0) return null;
   if (event.payload.kind !== "message" || event.payload.messageId !== "STRINGID_USEDMOVE"
