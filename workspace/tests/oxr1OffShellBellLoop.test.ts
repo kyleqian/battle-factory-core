@@ -22,7 +22,7 @@ function hitSounds(name: string, seed: number, ids: readonly number[] = [12, 13]
     if (advance.frame > total) break;
     const result = collectSoundTick(state.frame + 1, () => tick(state, advance.buttons));
     state = result.result;
-    for (const e of result.events) if (e.kind === "se" && ids.includes(e.id)) out.push([e.frame, e.id]);
+    for (const e of result.events) if (e.kind === "se" && e.id !== null && ids.includes(e.id)) out.push([e.frame, e.id]);
   }
   return out;
 }
