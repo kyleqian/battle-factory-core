@@ -4356,6 +4356,24 @@ function sceneOffMissTurnEnd(
   const payload = events.find((event) => event.sequence === printed.eventSequence)?.payload;
   return payload?.kind === "message" && payload.messageId === "STRINGID_ATTACKMISSED";
 }
+/**
+ * spl2 (ROM labs ais5-*-off and spl2-perish-menu-odd-off, Scene OFF): a turn that ends on the Perish Song count print (BattleScript_PerishSongCountGoesDown:
+ * printstring, waitmessage, end2) opens its action menu 3 rows before the generic 8-row turn end does. The lab's A mash accepts the action-menu press on
+ * frame 586 (presses on even frames) / 587 (odd frames) after the last count print's first glyph 477 (sp1-52: engine 590 / 589 before), so the menu is ready on 586.
+ */
+const SCENE_OFF_PERISH_COUNT_TURN_END_TRIM_ROWS = 3;
+function sceneOffPerishCountTurnEnd(
+  commands: readonly BattleResolutionPresentationCommand[],
+  events: readonly BattleKernelSemanticEvent[],
+  beforeRules: BattleScriptRulesContext,
+): boolean {
+  if ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0) return false;
+  let index = commands.length - 1;
+  while (index >= 0 && commands[index]!.type === "sprite-visibility") index -= 1;
+  const printed = commands[index];
+  if (printed?.type !== "message") return false;
+  return events.find((event) => event.sequence === printed.eventSequence)?.provenance?.sourceLabel === "BattleScript_PerishSongCountGoesDown";
+}
 export function turnEndTimingAfterRelease(
   commands: readonly BattleResolutionPresentationCommand[], events: readonly BattleKernelSemanticEvent[],
 ): BattleTurnEndTiming {
@@ -8164,7 +8182,9 @@ export function projectBattleResolutionCommands(
       : turnEndTimingAfterRelease(commands, events);
     commands.push(Object.freeze({
       type: "turn-end",
-      timing: sceneOffMissTurnEnd(commands, events, beforeRules) ? Object.freeze({ minimumFrames: baseTurnEnd.minimumFrames + SCENE_OFF_MISS_TURN_END_ROWS }) : baseTurnEnd,
+      timing: sceneOffMissTurnEnd(commands, events, beforeRules) ? Object.freeze({ minimumFrames: baseTurnEnd.minimumFrames + SCENE_OFF_MISS_TURN_END_ROWS })
+        : sceneOffPerishCountTurnEnd(commands, events, beforeRules) ? Object.freeze({ minimumFrames: baseTurnEnd.minimumFrames - SCENE_OFF_PERISH_COUNT_TURN_END_TRIM_ROWS })
+        : baseTurnEnd,
     }));
   }
   const finalCommand = commands[commands.length - 1];

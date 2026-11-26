@@ -1329,6 +1329,8 @@ function enc276Stage(state: EngineState, id: string, scene: "on" | "off", oppone
     player: rattataAtLevel(50, 150),
     trainer: rattataAtLevel(40, opponentMoveId),
     sceneOffNoAnimations: scene === "off",
+    // spl2: Scene OFF's Splash / Taunt Pausex20 (attackanimation) is now a presented command (ofp1), so the legacy SPLASH controller hold on the staged turn's used prints would count it twice.
+    ...(scene === "off" ? { usedMessageHoldFrames: 0 } : {}),
     // Struggle: the turn-2 used-move hold is not SPLASH's; Scene ON's Struggle body starts 8 frames after the app's own (a generic body-start residual, not the forced-turn handoff).
     ...(opponentMoveId === 269 ? { laterTurnsUsedMessageHoldFrames: scene === "on" ? 8 : 0 } : {}),
   }), bounceAge);
