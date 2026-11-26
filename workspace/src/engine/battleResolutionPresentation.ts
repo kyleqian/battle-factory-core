@@ -1311,6 +1311,11 @@ export const PRE_MOVE_IN_LOVE_TO_USED_PRINT_ROWS = 4;
  * INFATUATION animation (97) the ROM reaches the print 100 rows on (`return`, `jumpifbyte`, the CantAttack script's own rows), 3 more than the animation command holds.
  */
 export const PRE_MOVE_IN_LOVE_TO_CANT_ATTACK_PRINT_ROWS = 3;
+/**
+ * sac1 (ROM lab sac1-confinlove-seismic-on, T2 s5321 d7 / d10 / d15 / d19 / d23): a confusion that does not hurt (`status2animation; jumpifbyte; return`) returns into the
+ * re-entered attackcanceler, whose next pre-move check is the InLove head: the head print starts `jumpifbyte`, `return`, `attackcanceler`, the head's first check and its own row after the animation command's end.
+ */
+export const PRE_MOVE_CONFUSION_TO_IN_LOVE_HEAD_PRINT_ROWS = 5;
 const IN_LOVE_CANT_ATTACK_SCRIPT = "BattleScript_MoveUsedIsInLoveCantAttack";
 /**
  * cre1 (ROM labs cfa1-conf-psychup-s1-on, cre1-conf-growl-s1-on, cre1-conf-swordsdance-s1-on: used print exact; the s2 / s3 +1 left is the Confuse Ray CPU phase): the script rows between the re-entered `attackcanceler` and the
@@ -1337,7 +1342,7 @@ function preMoveConfusionToUsedPrintRows(events: readonly BattleKernelSemanticEv
   if (label !== CONFUSION_HEAD_SCRIPT) return 0;
   for (let next = index + 1; next < events.length; next += 1) {
     const payload = events[next]!.payload;
-    if (payload.kind === "message") return payload.messageId === "STRINGID_USEDMOVE" ? PRE_MOVE_CONFUSION_TO_USED_PRINT_ROWS + attackStringCancelerGapRows(events[next]!) - 1 : payload.messageId === SELF_CONFUSION_HIT_MESSAGE_ID ? PRE_MOVE_CONFUSION_TO_USED_PRINT_ROWS - 2 : 0;
+    if (payload.kind === "message") return payload.messageId === "STRINGID_USEDMOVE" ? PRE_MOVE_CONFUSION_TO_USED_PRINT_ROWS + attackStringCancelerGapRows(events[next]!) - 1 : payload.messageId === SELF_CONFUSION_HIT_MESSAGE_ID ? PRE_MOVE_CONFUSION_TO_USED_PRINT_ROWS - 2 : events[next]!.provenance?.sourceLabel === IN_LOVE_HEAD_SCRIPT ? PRE_MOVE_CONFUSION_TO_IN_LOVE_HEAD_PRINT_ROWS : 0;
   }
   return 0;
 }

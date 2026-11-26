@@ -14,10 +14,11 @@ def mon(species, moves, level=50, gender="male"):
             "abilitySlot": 0, "friendship": 70, "gender": gender, "shiny": False}
 
 
-def lab(name, player, opponent, turns, wait):
+def lab(name, player, opponent, turns, wait, slots=None):
     segs = []
-    for _ in range(turns):
-        segs += [{"frames": 2, "buttons": ["A"]}, {"frames": 18, "buttons": []}, {"frames": 2, "buttons": ["A"]}, {"frames": wait, "buttons": []}]
+    for t in range(turns):
+        pick = [{"frames": 2, "buttons": ["RIGHT"]}, {"frames": 18, "buttons": []}] if slots is not None and slots[t] == 1 else []
+        segs += [{"frames": 2, "buttons": ["A"]}, {"frames": 18, "buttons": []}] + pick + [{"frames": 2, "buttons": ["A"]}, {"frames": wait, "buttons": []}]
     d = {"schemaVersion": 1, "mode": "mechanicLab", "profile": "battle-scene-on", "level": 50, "challengeNum": 2, "battleNum": 2, "trainerId": 110,
          "playerSetIds": [274, 354, 338], "opponentSetIds": [349, 339, 327], "seed": 1,
          "overrides": {"parties": {"player": player, "opponent": opponent}}, "trace": {"segments": segs}}
@@ -30,3 +31,6 @@ for name, move in (("facade", 263), ("bite", 44), ("tackle", 33), ("seismic", 69
 # The same entries with the faster mon put to sleep (Spore): "is fast asleep!" / wake-up heads before Facade (u 5) / Tackle (u 3).
 for name, move in (("facade", 263), ("tackle", 33)):
     lab(f"sac1-asleep-{name}-on", [mon(143, [147] * 4)] + filler(), [mon(135, [move] * 4, gender="female")] + filler(), 5, 900)
+# Infatuated then confused: turn 1 Attract (slot 0), later turns Confuse Ray (slot 1); the faster Jolteon opens with the Confused head -> InLove head chain.
+for name, move in (("seismic", 69), ("tackle", 33)):
+    lab(f"sac1-confinlove-{name}-on", [mon(143, [213, 109, 33, 33])] + filler(), [mon(135, [move] * 4, gender="female")] + filler(), 6, 900, slots=[0, 1, 1, 1, 1, 1])
