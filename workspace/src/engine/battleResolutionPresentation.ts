@@ -671,6 +671,20 @@ function multiHitLoopOffNestedBox(events: readonly BattleKernelSemanticEvent[], 
  * lasts one frame per interpreter execution to the next presented receipt (+1 for waitmessage 1's controller row), like the Focus Punch pre-pass box,
  * not the 24-frame text minimum. Null when the next event carries no execution count.
  */
+const MULTI_HIT_FINAL_BOX_PLAIN_BODY_ROWS = 5;
+/**
+ * mhe1 (ROM lab mhe1-dk-c-on): `BattleScript_MultiHitPrintStrings`' `resultmessage; waitmessage B_WAIT_TIME_LONG` is followed by `jumpifmovehadnoeffect; copyarray; setbyte; printstring HITXTIMES`: the
+ * HITXTIMES print starts 4 rows after the result print's wait (ROM print exec 638 -> 727 = 21 text + 1 + 64 + 3 script rows; the engine's print was 4 short). Scene OFF: the chain after the HITXTIMES print (ROM lab mhe1-dk-c-off: Leftovers heal print 750) was already exact, so the HITXTIMES hold gives the 4 rows back.
+ */
+const MULTI_HIT_RESULT_TO_HITS_PRINT_ROWS = 4;
+function multiHitResultBeforeHitsPrint(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  const event = events[index];
+  const next = events[index + 1];
+  return event?.payload.kind === "message" && event.provenance?.opcodeName === "B_SCR_OP_RESULTMESSAGE" && event.provenance.sourceLabel === "BattleScript_MultiHitPrintStrings"
+    && next?.payload.kind === "message" && next.payload.messageId === "STRINGID_HITXTIMES" && next.provenance?.sourceLabel === event.provenance.sourceLabel;
+}
+/** mhe1 (ROM probe T2X s7778 d9, Comet Punch x5): every hit after the 2nd repeats every 107 rows in the ROM (`DoMultiHit+0x1b` 156 / 263 / 370 / 477); the engine's later hits ran 100 (hit 1 -> 2: 109). */
+const MULTI_HIT_LATER_HIT_BOX_ROWS = 7;
 function hitAllLoopEmptyBoxTiming(events: readonly BattleKernelSemanticEvent[], index: number): BattleMessageTiming | null {
   const event = events[index];
   const label = event?.provenance?.sourceLabel ?? "";
@@ -687,11 +701,14 @@ function hitAllLoopEmptyBoxTiming(events: readonly BattleKernelSemanticEvent[], 
   const continues = loopBox && multiHitLoopContinues(events, index);
   const shapeA = loopBox && event?.payload.kind === "message" && event.payload.messageId === "STRINGID_EMPTYSTRING3" && multiHitLoopShapeA(events, index)
     && (continues || multiHitLoopAfterBox(events, index));
-  const extra = !continues ? 0 : shapeA ? 0 : MULTI_HIT_LOOP_BOX_EXTRA_ROWS.get(label)!;
+  const extra = !continues ? 0 : shapeA ? 0 : MULTI_HIT_LOOP_BOX_EXTRA_ROWS.get(label)! + (multiHitLoopAfterBox(events, index) ? MULTI_HIT_LATER_HIT_BOX_ROWS : 0);
   // mho1: in Scene OFF the closing box of any completed loop also lasts to the PrintStrings print (ROM: the loop's `printstring` falls straight into `resultmessage` / HITXTIMES; the 24-row text minimum was +24 late).
   const offFinal = loopBox && !continues && !shapeA && event?.payload.kind === "message" && event.payload.messageId === "STRINGID_EMPTYSTRING3"
     && multiHitLoopSceneOff(events, index) && multiHitLoopAfterBox(events, index, true);
-  if (loopBox && !continues && !shapeA && !offFinal) return null;
+  // mhe1 (ROM labs mhe1-dk-{a,b}-on, T2Y s2736 d1 Fury Swipes): a completed non-shape-A loop's closing box in Scene ON lasts to the PrintStrings print too (box exec 361 -> HITXTIMES exec 376, 15 rows); the 24-row minimum put the HITXTIMES print and every row after it ~18 late. A plain (non-shape-A) body's hit-animation command starts 6-7 rows before the ROM's `DoMultiHit+0x1f` row (SE 13 plays inside it), so the hp-bar -> box gap runs that much short: MULTI_HIT_FINAL_BOX_PLAIN_BODY_ROWS.
+  const onFinal = loopBox && !continues && !shapeA && !offFinal && event?.payload.kind === "message" && event.payload.messageId === "STRINGID_EMPTYSTRING3"
+    && !multiHitLoopSceneOff(events, index) && multiHitLoopAfterBox(events, index, true);
+  if (loopBox && !continues && !shapeA && !offFinal && !onFinal) return null;
   if (event === undefined || (!HIT_ALL_LOOP_SCRIPTS.has(label) && !loopBox) || event.payload.kind !== "message"
     || event.payload.messageId !== "STRINGID_EMPTYSTRING3") return null;
   const from = event.provenance?.instructionExecution;
@@ -700,11 +717,11 @@ function hitAllLoopEmptyBoxTiming(events: readonly BattleKernelSemanticEvent[], 
   if (from === undefined || to === undefined || to <= from) return null;
   // A KO: the faint chain's own lead (faintScriptPreCryFrames) already presents the rows from the box to `playfaintcry`.
   if (next!.payload.kind === "play-faint-cry") return HIT_ALL_LOOP_KO_BOX_TIMING;
-  if ((shapeA || offFinal) && !continues) {
+  if ((shapeA || offFinal || onFinal) && !continues) {
     const print = events.slice(index + 1).find((e) => e.payload.kind === "message");
     const printExecution = print?.provenance?.instructionExecution;
     if (print?.provenance?.sourceLabel !== label.replace("DoTripleKickAttack", "TripleKickPrintStrings").replace("DoMultiHit", "MultiHitPrintStrings") || printExecution === undefined || printExecution <= from) return null;
-    return Object.freeze({ minimumFrames: printExecution - from + (offFinal ? -1 : 1), holdFrames: 0 });
+    return Object.freeze({ minimumFrames: printExecution - from + (offFinal ? -1 : 1) + (onFinal ? MULTI_HIT_FINAL_BOX_PLAIN_BODY_ROWS : 0), holdFrames: 0 });
   }
   return Object.freeze({ minimumFrames: Math.max(1, to - from + 1 + extra), holdFrames: 0 });
 }
@@ -7518,7 +7535,7 @@ export function projectBattleResolutionCommands(
                   ?? (WAITMESSAGE_LONG_MESSAGE_IDS.has(payload.messageId) || payload.messageId === SUBSTITUTE_FADED_MESSAGE_ID
                   ? WAITMESSAGE_LONG_TIMING
                   : MESSAGE_TIMING);
-                const critHandoff = critMessageBeforeResultMessage(events, index) ? CRIT_TO_RESULT_MESSAGE_HANDOFF_ROWS : hitAllResultMessageBeforeBox(events, index) ? HIT_ALL_RESULT_TO_BOX_HANDOFF_ROWS : 0;
+                const critHandoff = critMessageBeforeResultMessage(events, index) ? CRIT_TO_RESULT_MESSAGE_HANDOFF_ROWS : hitAllResultMessageBeforeBox(events, index) ? HIT_ALL_RESULT_TO_BOX_HANDOFF_ROWS : multiHitResultBeforeHitsPrint(events, index) ? MULTI_HIT_RESULT_TO_HITS_PRINT_ROWS : 0;
                 const timing = focusPunchPrePassMessageTiming(events, index, base, prePassHandoffHeld) ?? safeguardProtectedMessageTiming(events, index, base) ?? tripleKickEndMessageTiming(events, index, base) ?? chargeTurnEmptyBoxTiming(events, index) ?? hitAllLoopEmptyBoxTiming(events, index)
                   ?? (critHandoff > 0 ? Object.freeze({ minimumFrames: base.minimumFrames, holdFrames: base.holdFrames + critHandoff }) : base);
                 const confuseTail = confuseResultMessageTailRows(events, index);
@@ -7538,6 +7555,9 @@ export function projectBattleResolutionCommands(
                 if ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0) {
                   const weatherPause = weatherContinuesOffPauseRows(event);
                   if (weatherPause > 0) return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + weatherPause });
+                }
+                if (payload.messageId === "STRINGID_HITXTIMES" && multiHitResultBeforeHitsPrint(events, index - 1) && multiHitLoopSceneOff(events, index)) {
+                  return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: Math.max(0, timing.holdFrames - MULTI_HIT_RESULT_TO_HITS_PRINT_ROWS) });
                 }
                 return timing;
               })(),
