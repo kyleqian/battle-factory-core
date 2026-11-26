@@ -410,9 +410,10 @@ export function emitGeneralAnimSounds(after: BattleResolutionPresentationState |
         emitOpsAt(generalVariant("General_IngrainHeal", command.battler), { attackerSide: side, targetSide: side }, elapsed - INGRAIN_HEAL_SCRIPT_AGE, true);
       } else if (command.animation === "TURN_TRAP") {
         const branch = turnTrapBranchOf(command.trapMove ?? 0);
-        emitOpsAt(generalVariant(TURN_TRAP_SCRIPT_LABEL[branch], command.battler), { attackerSide: side, targetSide: side }, elapsed - TURN_TRAP_SCRIPT_AGE, true);
+        const launch = TURN_TRAP_SCRIPT_AGE + (command.timing.seGateFrames ?? 0);
+        emitOpsAt(generalVariant(TURN_TRAP_SCRIPT_LABEL[branch], command.battler), { attackerSide: side, targetSide: side }, elapsed - launch, true);
         const stop = TURN_TRAP_STOP[branch];
-        if (stop !== undefined && elapsed === stop.age + TURN_TRAP_SCRIPT_AGE) emitSound({ kind: "stop", id: stop.id, pan: null, player: stop.player });
+        if (stop !== undefined && elapsed === stop.age + launch) emitSound({ kind: "stop", id: stop.id, pan: null, player: stop.player });
       } else if (command.animation === "LEECH_SEED_DRAIN" && command.animated === true) {
         // command.battler is the seeded (drained) battler = the animation's target; the seeder is the attacker.
         emitOpsAt(generalVariant("General_LeechSeedDrain", command.battler === 0 ? 1 : 0), { attackerSide: other, targetSide: side }, elapsed - leechSeedDrainLaunchLag(command), true);
