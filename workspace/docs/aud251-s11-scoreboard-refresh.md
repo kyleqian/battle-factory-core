@@ -6810,3 +6810,103 @@ Recipe sections LANDED by ctp1: hpf3-ticks "Left" (2) in `docs/hpd1-hp-hold.md` 
 **T2** (`rescoreAll.sh` ON + OFF into `.integration/evidence/ctp1/t2-{base,after}`, base measured on `7e6e99788` src): `soundScoreboard.py` TOTAL exact / offset / mass ON 4,509 / 1,368 / 2,500 and OFF 950 / 183 / 353, identical before and after, 0 missing / 0 extra in both (25 ON / 24 OFF seeds): no T2 seed has a Curse tick or a hidden-foe Light Screen. **Census 0..199** (`7e6e99788` vs `5a6c27798`): eventsDigest + errors identical 200 / 200 in both scenes, 0 type-sequence changes; commands changed (timing only) in 6 battles ON, 5 OFF.
 **Tests**: every importer of `battleResolutionPresentation.ts` (273 files), `randomRoundSoak*`, `lbrd`, and `tests/animation/live*` (75 files / 977 tests) green; one re-pin (`hpf3CurseTickSe`, 1074 -> 1072, ROM row `BattleScript_CurseTurnDmg` status animation SE 121, above) and the new files above. `iu120Rows.ts` mirrors the live pre / post tables, none touched.
 Tools: no new tool; evidence under `.integration/evidence/ctp1/` (git-ignored).
+
+## t2k14: T2 sound-timing re-rank at the frozen final engine (measurement only, nothing landed)
+
+Base: `9d4c836d1` (engine `5f8e02d71`; `git diff 9d4c836d1 -- src tests` is empty). Same method and tools as t2k11 / t2k13: `tools/integration/t2k11/{detail,permove,repeats}.py` + `t2k12/bigwin.py` on `t2k10/classes.py` and `t2k4/`, plus `tools/integration/t2k14/big3.py` (every owned window with |step| >= 3, ranked by own + tail, then grouped by (scene, cause, step)) and `tools/integration/t2k14/labpass.sh` (the t2k13 lab pass with `LABEVID=` for the ROM-capture dir). Evidence: `.integration/evidence/t2k14/` (rescore `t2/`, `attr-{on,off}.json`, `classes.txt`, `detail-*`, `permove-*`, `repeats-*`, `bigwin.txt`, `big3.txt`, probes `p/on/*.cmp.txt`, scratch runs `s-prz/` and `s-frzbrn/`, `lab-wish/`, `lab-sb/`, `labpass/`) and `t2k14{b,w4,w12,w22,w26,s97,s1028,off1914,off2230}/p/*` (second decisions of seeds already captured in `p/`).
+
+### 1. T2 on this tree
+
+Reproduces the supervisor's numbers exactly (`rescoreAll.sh`, RESCORE_SCENES split): **ON 2,500 mass / 4,509 exact, OFF 353 / 950, 0 / 0 missing / extra.**
+
+### 2. Class table (`classes.py`; mass / owned windows (incl. exact-start) / windows starting from a zero offset; "<= 2" = D4 / VBlank-phase sized windows, mass)
+
+| class | ON mass | win | clean | ON <= 2 | OFF mass | win | clean | OFF <= 2 |
+|---|---|---|---|---|---|---|---|---|
+| 07a move body first row (per-move constant) | 1,037 | 185 | 833 | 701 | 0 | 0 | 0 | 0 |
+| 03 hit SE 12 / 13 / 14 | 283 | 119 | 170 | 245 | 168 | 59 | 152 | 75 |
+| 02 held-item / berry chain (SE 152 / 228 / 102) | 365 | 48 | 155 | 280 | 0 | 0 | 0 | 0 |
+| 05 end-of-turn tick / status animation (gen) | 237 | 27 | 144 | 70 | 0 | 0 | 0 | 0 |
+| 01b send-in / recall / party summary | 99 | 35 | 86 | 74 | 100 | 27 | 70 | 63 |
+| 04 Focus Punch setup / lost-focus / item rows | 181 | 19 | 83 | 29 | 0 | 0 | 0 | 0 |
+| 07b status-application body (B4) | 102 | 27 | 84 | 93 | 0 | 0 | 0 | 0 |
+| 06 two-turn charge / second-turn body | 91 | 16 | 35 | 65 | 0 | 0 | 0 | 0 |
+| 01a faint chain (SE 16, cry@faint) | 46 | 6 | 28 | 4 | 38 | 8 | 14 | 16 |
+| 08 stat SE 239 / 245 | 42 | 18 | 33 | 33 | 41 | 23 | 41 | 24 |
+| 09 SE 90 / hp command | 15 | 14 | 11 | 15 | 4 | 2 | 4 | 1 |
+| 10 other bgm | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 |
+| **total** | **2,500** | 516 + 518 exact | | **1,611 (64%)** | **353** | 121 + 485 exact | | **181 (51%)** |
+
+ON: 422 of the 516 non-exact windows are |step| <= 2, and they carry 1,611 of 2,500 mass; the |step| >= 3 windows carry 889. OFF: 94 of 121 windows, 181 of 353; |step| >= 3 carry 172. The rest is a handful of 5 .. 17-row windows (Next below).
+
+### 3. Class 1 per move (`permove.py`; top of the ON list; label = the move whose body starts the window, so rows can really be the item chain behind it)
+
+| move / row | ON mass / windows | clean steps | owner / note |
+|---|---|---|---|
+| gen:152 (item chain), class 2 | 365 / 48 | -1 x11, +1 x16, -2 x2 | D4; the -3 / -7 windows are Focus Punch / Curse contexts (excluded, below) |
+| ctl-hit:13@move-animation | 113 / 33 | +1 x14, -1 x7 | D4; ON hit SE +1 is the sef1 negative |
+| ICE_BEAM body | 108 / 6 | +2 x2, -2 .. -4 | s6079 d0 -4 (56) is the excluded Ice Beam -4 |
+| FOCUS_PUNCH setup / body (class 4) | 102 / 10 | +2 .. +5 | excluded (fpi1 / pe1) |
+| ctl-hit:13@hit-animation | 102 / 51 | -1 x14, -3 x5 | D4 + Focus Punch carry (s1415 d45 / d50 -3) |
+| DOUBLE_EDGE body | 88 / 14 | +1 x10 | D4 |
+| gen:197 (asleep head SE 197) | 77 / 5 | -4, -3 | t13a item 3 (measured negative) |
+| ctl-chain:114@party-summary | 75 / 18 | -1 x6, -2 x4, -4 x2 | snr1 (party summary), D4-sized |
+| DOUBLE_TEAM body | 60 / 3 | -1, -3 | s1415 d47 -3 (30) is behind the Focus Punch item chain |
+| gen:140 (Wish heal SE) | 56 / 6 | -5 x2, -4 x2, -10 | **new, Next item 3** |
+| THUNDERBOLT body + PRZ animation | 54 / 5 | +1 x2, +7 | **Next item 2** |
+| YAWN body | 52 / 8 | -1 x2, -4 | s2230 d1 -7 (24) is the Bounce pair, Next item 6; the Yawn-after-Curse -4 is fpl2 (excluded) |
+| cry@faint | 46 / 6 | +5 x2, -4 | mixed signs, not a rule |
+| BLIZZARD body + FRZ animation | 40 / 2 | +2 | **Next item 1** (s97 d10) |
+
+OFF (353): ctl-hit:13@move-animation 63 / 23 (-1 x14), ctl-hit:13@hit-animation 47 / 17, party summary 40 / 14, cry@faint 38 / 8 (-1 x3), `ctl-chain:15@switch-out` 34 / 7 (**+8 / +9 x2, Next item 5**; the -16 is s6568 d104), stat 239 30 / 15, switch-in 26 / 6, ctl-hit:14 24 / 5.
+
+### 4. Next (ranked, at most 6)
+
+Expected deltas are T2 mass; "measured" means a scratch edit was run through `rescoreAll`/`attr.py` and reverted. Nothing below is landed.
+
+1. **FRZ / BRN secondary-effect status animation plays its first SE 3 rows after its command, not 10 (age 7 -> 0 outside a B4 body)** (class 5 / 6, ON; both exist in OFF too, not measured).
+   - Windows: ON s97 d10 (Blizzard freeze: SE 137 +7, then SE 242 +7 behind it, mass 36 -> 22), s1028 d12 (Flamethrower burn: SE 144 +5, mass 7 -> 4).
+   - ROM rows (probes `t2k14s97/p/on/97-d10.cmp.txt`, `t2k14s1028/p/on/1028-d12.cmp.txt`): `MoveEffectFreeze+0x2` ex2 879 -> SE 137 at 879 (engine command 879, SE 886); `MoveEffectBurn+0x2` ex1 451 -> SE 144 at 454 (engine command 449, SE 459).
+   - Suspected site: `statusAnimationScriptAge()` final `return` in `src/engine/moveAnimSounds.ts` (the `name === "SLP" || "CONFUSION" || "INFATUATION"` list; the 7 comment says "Poison / Burn / Paralysis outside a B4 body: ROM minus ours 2 / 3 at 7").
+   - **Measured:** adding `FRZ` and `BRN` to that list: ON mass 2,500 -> 2,483, exact 4,509 -> 4,511, exactly three attribution cells move (SE 137 29 -> 22, SE 242 7 -> 0, SE 144 7 -> 4), no id worse. The gsp3 end-of-turn burn tick (s1028 BurnTurnDmg) already sits at age 0 and is not this window.
+   - Lab: no lab proves it (aud242b-flamethrower-*, aud242f-blizzard-*, aud242f-icebeam-* exist but a freeze / burn proc is random; not run). Run those plus etp1-willowisp* before landing. Expected ON -17 (measured), OFF unmeasured.
+2. **PRZ status animation (paralysis head and secondary) plays 5 .. 10 rows late in 7 windows but early in 6: a two-term problem, a blanket age change is a measured net negative** (classes 5 / 7 / 2, ON).
+   - Windows (late, engine SE 119 after ROM): s1914 d4 (+7, cmd 497, SE 507 vs ROM 500), s830 d4, s165 d4, s5569 d19, s2230 d1. Early: s2741 d2, s3738 d46, s2 d17 / d18, s165 d20 / d21, s2230 d3 (items follow: the `gen:152` -3 / -7 behind them are this chain).
+   - ROM rows: `BattleScript_MoveEffectParalysis+0x2` ex1 497 -> SE 119 at 500 (secondary effect, engine +10); head: `BattleScript_MoveUsedIsParalyzed+0x3` 434 .. 472 then `+0x8` 537 (s2741 d2; the engine's message command starts at 415 against the ROM 433, so the head sign is the message-start lead, not the animation age). Probes `p/on/{1914-d4,830-d4,165-d4,5569-d19,2230-d1,2-d17,2741-d2,3738-d46}.cmp.txt`, `t2k14b/p/on/2-d11.cmp.txt`.
+   - Suspected site: the same `statusAnimationScriptAge()` return for PRZ (the late windows) plus the `message` command start lead in front of a `MoveUsedIsParalyzed` head (the early windows). **Measured:** PRZ at age 0 alone: ON +19 (worse). Both terms have to land together; the sign is not a function of the previous command (message-preceded windows occur on both sides, so is `status`-preceded).
+   - Lab: no clean ON paralysis-head lab (bht1-status-* have a damage roll mismatch). Expected ON about -90 to -190 only if both terms land; a probe of the head message start in 2 more seeds is the next step.
+3. **Wish Comes True heal SE (140, then 179) is 4 .. 5 rows early after an action, 10 after an hp tail** (class 5, ON).
+   - Windows: s3738 d4 (-5), d12, d22, d26 (-4 / -5 each), d30 (-10, mass 20); 56 mass in `gen:140` plus the `gen:179` row behind it.
+   - ROM rows (probes `p/on/3738-d4.cmp.txt`, `t2k14w{4,12,22,26}/`, `t2k14b/p/on/3738-d30.cmp.txt`): `BattleScript_MoveEnd+0x0` 651 -> `WishComesTrue+0x0` 660 -> `+0xd` ex2 662 -> SE 140 at 697 (MoveEnd + 46); the engine's `general-animation` WISH_HEAL command is at 651 and its SE at 692 (cmd + 41). SE 179 follows ROM 772 vs engine 767 (the same -5).
+   - Suspected site: `WISH_HEAL_SCRIPT_AGE = 6` (`moveAnimSounds.ts`), which is calibrated on lab-only `wsh1` rows; the T2 command start sits 5 rows ahead of the lab's.
+   - Lab: yes, and they are within -1 (`lab-wish/`), so a lab-safe form is a lead term that applies only behind an action tail (the T2 shape), not a global age change. Expected ON about -50.
+4. **Rain-continues weather SE after a forced switch (Roar) is 17 rows early** (class 5, ON; 1 window).
+   - Windows: s2 d11 (-16 / -17, mass 17; `prevc=ctl-chain:90@switch-in`), s2 d12 (-6).
+   - ROM rows (`t2k14b/p/on/2-d11.cmp.txt`): `BattleScript_EffectRoar+0x2` 240 .. 262, SE 15 432, `BattleScript_RainContinuesOrEnds+0x0` 638 -> `+0x5` ex1 639 .. 663 -> SE 127 at 732; the engine `general-animation` RAIN_CONTINUES command is at 710 and SE 715: the command starts 72 rows after the ROM script row, then the SE is only cmd + 5.
+   - Suspected site: the end-of-turn weather command's start behind the forced switch-in (a post-switch-in settle lead), then `General_Rain`'s own age. Lab: etp1 / etp3 weather labs (mass 0) must stay; no Roar-then-rain lab. Expected ON about -23.
+5. **OFF recall after a Shell Bell KO: `switch-out` SE 15 is +8 / +9 late** (class 1b, OFF; 15 mass).
+   - Windows: OFF s1914 d13 (+9, 8) and s2230 d23 (+8, 7), both `prevc=ctl-chain:16@faint`.
+   - ROM rows (`t2k14off1914/p/off/1914-d13.cmp.txt`, `t2k14off2230/p/off/2230-d23.cmp.txt`): faint SE 16, then `BattleScript_ItemHealHP_Ret+0x0 .. +0x1a` (Shell Bell heal after the KO), `MoveEnd+0x6`, `BattleScript_GiveExp+0x0` 845 (engine `switch-out` command also 845), `HandleFaintedMon` 851, `FaintedMonEnd` 853, SE 15 at 863 (GiveExp + 18); the engine plays SE 15 at 871 = command + 26 (`lead=24`, LOSS_RECALL_LEAD_FRAMES). s2230: GiveExp 623, ROM SE 642 (+19), engine 649 (+26).
+   - Suspected site: `LOSS_RECALL_LEAD_FRAMES = 24` versus `LOSS_RECALL_ITEM_CHAIN_LEAD_FRAMES = 20` in `battleResolutionPresentation.ts` (~4059): the item chain lead is not chosen here (cmdtrace shows `lead=24`), and 20 would still leave +3 / +4, so these windows need a lead of about 17.
+   - Lab: `fnt2-shellbell-ko-off` is exact (3 / 3, mass 0; `lab-sb/`), so the lab's command starts 4 rows earlier than T2's: a different hp-hold shape, not a missing rule; `issue129-shellbell-ko-heal-off` has a damage roll difference. Expected OFF about -15 (ON has no window of this shape: its s2230 d23 is -1 behind a Double-Edge).
+6. **s2230 d1 Bounce second turn +9 / Yawn after it -7** (classes 6 / 7, ON; 34 own, about 40 in the tail).
+   - Windows: s2230 d1 `body:BOUNCE` +9 (prev +1, mass 10) then `body:YAWN` -7 (prev +10, mass 24); the PRZ animation in front of it (item 2) starts the chain.
+   - ROM rows: not probed beyond `p/on/2230-d1.cmp.txt` (the PRZ SE); the Bounce second turn / Yawn pair is the t2k13 item 6 remainder. Suspected site: Bounce's second-turn body age. Lab: `chg2-bounce-*` labs are RNG-desynced (below), so no usable lab. Expected ON about -34, after item 2.
+
+### 5. D4 / VBlank-phase sized (|step| <= 2): not rules
+
+ON 1,611 of 2,500 mass and OFF 181 of 353 sit in windows with |step| <= 2 (class table above). They are per-move constants and carried drift of 1 .. 2 rows: ON 07a 701 of 1,037 (the per-move first-row constants, mode +1 / -1 / +2), ON 03 245 of 283 (hit SE +1 / -1), ON 02 280 of 365 (`gen:152` +1 / -1 / -2), ON 07b 93 of 102, ON 06 65 of 91, party summary -1 / -2 (ON 74 / 99, OFF 63 / 100), OFF stat 239 24 of 41 and OFF 03 75 of 168. Not rules; the measured no-ops (sef1 super-effective +2, OFF hit-SE D4) stand.
+
+Also not new (excluded or measured negative, listed so the supervisor does not re-queue them): Focus Punch s1415 d40 / d42 / d45 / d47 / d48 and s310 d2 .. d6 (fpi1 / pe1; 181 ON in class 4), asleep head SE 197 s1415 d11 / d15 / d18 (t13a item 3; 66), Ice Beam s6079 d0 -4 (56) and s830 d5 / s2230 d20 +2 (D4), Yawn after Curse (fpl2), cry@faint +5 / -4 (mixed signs: s6 d15 +5, s165 d15 +5, s97 d19 -4, s2741 d5 -3: no constant), party summary (snr1).
+Not classified (single windows): s830 d10 Giga Drain -6 (30, a head `status-animation` after the segment start: a probable twin of Next item 2), s3738 d61 -2 (12), s8108 d12 +6 (12, `gen:219`).
+
+### 6. What the T2 corpus cannot see (lab-only residuals)
+
+`labpass.sh` (t2k13's, `LABEVID` = the main checkout's evidence for the ROM captures; 140 labs, engine only, finished inside the cap) returns the same list as t2k13 section 6, unchanged: chg2-bounce-player-on 5,112 / bcm1-bounce-leftovers-plr-on 1,455 / chg2-bounce-opponent-on 314 (Bounce roll RNG artifact), `etk1-leech-{hold,spam}-on` 2 x 1,002 (Growl SE 245 -27, carried onto the drain: lab-only, sdb1), `etp3-morningsunls2-on` 2,360 / `etp3-slackoffls2-on` 910 (no engine adapter for Morning Sun / Slack Off), chg2-skyattack 336 / 20, eqk1-mag 284 / 136 and aud262-magnitude 64 / 48 (random power), bht1-status-* 114 x 2 (damage roll), chg3-solarbeam-tackle 87, cbf1-sg 79, cbf1-ctl 41; the rest is at or under 50 (the standing -1 / -2 lab offsets). No large new family: the Growl body (sdb1 rows) remains the one lab-only item worth scheduling if a Factory set can lead with a stat-down move. The Wish lab family (`lab-wish/`) and the Shell Bell KO labs (`lab-sb/`: fnt2 exact, issue129 damage differs) are within -1 and agree with Next items 3 and 5 only as "the lab-side shape is already right".
+
+### 7. Tools / check
+
+- `tools/integration/t2k14/big3.py` (needs `T2K4_DIR`), `labpass.sh OUTDIR [N]` (`LABEVID=` the evidence dir holding the earlier ROM captures).
+- Scratch edits (reverted, never committed): `statusAnimationScriptAge()` PRZ added to the age-0 list (ON +19 mass), then FRZ + BRN added (ON -17, exact +2). `git diff 9d4c836d1 -- src tests` is empty at the end.
+- The exact ROM probes used a per-decision `T2K4_DIR` because `probe.sh` keeps one capture per seed per dir.
+- `npm test` was not run (the wind-down soak rule); see the final message for `npm run build` / `test:smoke`.
