@@ -2302,27 +2302,36 @@ function actionTransitionPauseFrames(
  * right after its MoveEnd sprite-visibility rows (1 row each), -9 in the labs (-7 / -8 after the paralysis head, whose two MoveEnd receipts present two rows); the missing rows are a draw-nothing hold before it.
  */
 const SPEED_BOOST_AFTER_PRINT_DISPATCH_ROWS = 7;
+const BERRY_AFTER_PRINT_DISPATCH_ROWS = 12;
+const BERRY_STAT_RAISE_LABELS: ReadonlySet<string> = new Set(["BattleScript_BerryStatRaiseEnd2", "BattleScript_BerryStatRaiseDoStatUp", "BattleScript_StatUp"]);
 function insertSpeedBoostAfterPrintPause(events: readonly BattleKernelSemanticEvent[], commands: BattleResolutionPresentationCommand[]): void {
   for (let index = commands.length - 1; index >= 1; index -= 1) {
     const command = commands[index]!;
     if (command.type !== "stats-change") continue;
     const at = events.findIndex((event) => event.sequence === command.eventSequence);
     const request = events[at];
-    if (request?.provenance?.sourceLabel !== "BattleScript_SpeedBoostActivates" || request.payload.kind !== "animation") continue;
+    const requestLabel = request?.provenance?.sourceLabel;
+    const berry = requestLabel === "BattleScript_StatUp";
+    if (request === undefined || (requestLabel !== "BattleScript_SpeedBoostActivates" && !berry) || request.payload.kind !== "animation") continue;
     let first = at;
+    if (berry) {
+      while (first - 1 >= 0 && BERRY_STAT_RAISE_LABELS.has(events[first - 1]!.provenance?.sourceLabel ?? "")) first -= 1;
+      if (first === at || events[first]!.provenance?.sourceLabel !== "BattleScript_BerryStatRaiseEnd2") continue;
+    }
     while (first - 1 >= 0 && events[first - 1]!.payload.kind === "set-battler-sprite-visibility" && events[first - 1]!.provenance?.opcodeName === "B_SCR_OP_MOVEEND") first -= 1;
+    if (berry && events[first]!.provenance?.opcodeName !== "B_SCR_OP_MOVEEND") continue;
     const beforeMoveEnd = events[first - 1];
     if (first === at || beforeMoveEnd?.payload.kind !== "message") continue;
-    const moveEndExecution = events[first]!.provenance?.instructionExecution;
+    const moveEndExecution = berry ? 0 : events[first]!.provenance?.instructionExecution;
     const requestExecution = request.provenance.instructionExecution;
     if (moveEndExecution === undefined || requestExecution === undefined) continue;
     let presented = 0;
     for (let back = index - 1; back >= 0; back -= 1) {
       const previous = commands[back]!;
-      if (previous.type !== "sprite-visibility") break;
+      if (previous.type !== "sprite-visibility" && !(berry && previous.type === "stat")) break;
       presented += previous.timing?.minimumFrames ?? 0;
     }
-    const rows = requestExecution - moveEndExecution + SPEED_BOOST_AFTER_PRINT_DISPATCH_ROWS - presented;
+    const rows = requestExecution - moveEndExecution + (berry ? BERRY_AFTER_PRINT_DISPATCH_ROWS : SPEED_BOOST_AFTER_PRINT_DISPATCH_ROWS) - presented;
     if (rows <= 0) continue;
     commands.splice(index, 0, Object.freeze({
       type: "move-animation" as const,
