@@ -1132,7 +1132,8 @@ describe("Milestone M-B step 2: effectiveness-aware winning policy", () => {
       // lsd2 (a capped stat-up move's "won't go higher" print follows BattleScript_EffectStatUpAfterAtkCanceler's `pause B_WAIT_TIME_SHORT`: used print -> print +38 rows,
       // ROM labs lsd2-dtcap-first-on / swords-dance-cap-wontincrease-off 2206 -> 2266; the exploring presses land on new phases): 39428 / turn 22 -> 41951 / turn 25; same battle 2 / depth 1 / OK / roundLost. A trajectory pin, not a ROM frame.
       // + sse1 (Scene OFF Speed Boost / stat-berry tails after a hit, ROM labs sse1-*-off): re-pinned on the merged tree: 41951 -> 41955 (turn 25, battle 2 / depth 1 / OK / roundLost unchanged).
-      frames: 41955,
+      // + ofp1 (Scene OFF Speed Boost after a print-ended action: a pause before its stats-change; player Splash body pause): 41955 -> 41841 (turn 25, battle 2 / depth 1 / OK / roundLost unchanged; a trajectory pin, not a ROM frame).
+      frames: 41841,
       outcome: "OK",
       endState: "roundLost",
       maxBattleDepth: 1,
