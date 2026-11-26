@@ -3910,8 +3910,44 @@ Both apply only in Scene OFF (`HITMARKER_NO_ANIMATIONS`) after a hit; the ON pat
 **Tests.** `tests/sse1SceneOffStatSeAfterHit.test.ts` (6 stat-gap pins: ROM gap from the last hit's SE 13 to SE 239 + the engine's bar delta, +-1; 2 paralysis-head pins). `tests/randomRoundSoak.test.ts` seed 0 "full": frames 39,428 -> 39,432 (a trajectory pin, not a ROM frame). `tests/lbrd.test.ts` `WIN_TWO_SEED` 0 -> 2 (0's two Scene OFF continuation cases lost, Received "loss" / playOn never stops; a scan of 1..17 found 2, 13, 14, 17 passing all 15). `tests/helpers/iu120Rows.ts` has no Speed Boost / berry row.
 
 **Left.**
-1. OFF Speed Boost at the end of a turn whose last action was a full-paralysis head (labs `sse1-prz-*-s5-off`): ROM SE 239 / print 358 / 432 (player) and 354 / 428 (opponent), engine -7 / -8, a separate term (the head's tail before the end-of-turn script).
+1. **LANDED by ofp1.** OFF Speed Boost at the end of a turn whose last action was a full-paralysis head (labs `sse1-prz-*-s5-off`): ROM SE 239 / print 358 / 432 (player) and 354 / 428 (opponent), engine -7 / -8, a separate term (the head's tail before the end-of-turn script).
 2. T2X OFF stat windows still off: -45, -37 (and a -14 / -12 / -9 pair), not Speed Boost / berry hits; and the 563 outlier. Not diagnosed.
-3. Scene OFF player-side Splash (`BattleScript_...ButItFailed` path) print about -39 in the ROM labs (found while building these labs; the first lab design used Splash and was moved to Tackle).
+3. **LANDED by ofp1.** Scene OFF player-side Splash (`BattleScript_...ButItFailed` path) print about -39 in the ROM labs (found while building these labs; the first lab design used Splash and was moved to Tackle).
 4. ON Speed Boost / berry rows (sse1 ON labs mass 49 / 51 / 91 / 97) are untouched; the ON Tackle body adapter gap shows as `missing` rows there.
 
+## ofp1 (side lane): Scene OFF player-side Splash print (-39) and Speed Boost after a print-ended action
+
+Presentation / sound timing only; no rule, damage, RNG or event-order change. Engine base: master db72320bd + fold-20261126b. Labs: `tools/integration/ofp1/makeLabs.py` (`ofp1-<case>-{player,opponent}-{on,off}`: one side uses the status move, the other Tackle) and `makeSbLabs.py` (`ofp1-sb-{splash,harden,butfail}-{player,opponent}-off`: a Speed Boost Ninjask's Tackle first, then a Chansey's non-damaging move); `labCompare.sh --scene off --match-damage`.
+
+**(a) The rule Splash exposes: a kernel receipt between the attack receipt and the print.** `BattleScript_EffectSplash` is `attackanimation; waitanimation; incrementgamestat GAME_STAT_USED_SPLASH; printstring BUTNOTHINGHAPPENED` (`battle_scripts_1.s:1172-1181`); Scene OFF's `Cmd_attackanimation` substitutes `BattleScript_Pausex20` (32-row pause). The engine's `sceneOffNoHitPauseFrames` (the move-animation command that presents that pause, off108) walks the kernel events after the attack receipt and gives up at any receipt it does not know; the player's `incrementgamestat` emits a `game-stat-increment` receipt (the foe's does not: GAME_STAT only counts the player), so the player-side body command was dropped and the "But nothing happened!" print followed the used print directly (ROM used print -> print 58 rows, engine 19: -39 on every later row). Fix: `game-stat-increment` is skipped like `set-battler-pp-data` (its execution row still counts). No other script has an `incrementgamestat` after an `attackanimation` (grep: Struggle's is on the hit path).
+
+| lab (Scene OFF, `--match-damage`) | before | after |
+|---|---|---|
+| ofp1-splash-player-off (player Splash after the foe's Tackle) | PRINTS mass 39 (second print -39) | PRINTS mass 0 |
+| ofp1-splash-opponent-off | PRINTS mass 6 | unchanged by construction (no receipt) |
+| control, player side, same path: teleport / protect / rest / encore / disable / transform | PRINTS mass 0 / 0 / 0 / 0 / 3 / 5 (D4 size) | not touched |
+
+So the -39 is Splash-only; the other status-only moves (a failed Teleport / Encore / Disable, Protect, Rest, Transform) are within D4 noise. Splash is in Factory play only through Metronome (the same script). ON: not touched (`SCENE_OFF_ATTACK_PAUSE` exists only in Scene OFF); `ofp1-splash-*-on` labs exist for the next ON adapter step.
+
+**(b) Speed Boost after a print-ended action, Scene OFF.** The term is not specific to the paralysis head: the same early start shows after Splash / Harden / "But it failed" (labs `ofp1-sb-*`, -9 each side). ROM (`BattleScript_SpeedBoostActivates` after the last action's `MoveEnd+0x0`): animation start = MoveEnd row + the kernel's executions from that MoveEnd receipt to the STATS_CHANGE `playanimation` + 6 (9 rows for 3 executions after a one-receipt MoveEnd, 10 for 4 after the head's two); the engine started the stats-change command straight after the MoveEnd sprite-visibility rows. New `insertSpeedBoostAfterPrintPause` (Scene OFF only, a MoveEnd chain that follows a MESSAGE receipt, not sse1's `datahpupdate` path) inserts a draw-nothing `move-animation` hold of `execDelta + 7 - presentedSpriteRows` before the stats-change command. The constant is 7, not the 6 that fits the head labs exactly (+0 / +0, print labs -2): 7 splits it +1 / -1.
+
+| lab (Scene OFF) | SE 239 before | after |
+|---|---|---|
+| sse1-prz-player-s5-off / opponent | -7 / -8 | +1 / +1 (mass 7 -> 1; at 6 rows 0 / 0) |
+| ofp1-sb-splash / harden / butfail, player and opponent | -9 each (SUMMARY mass 9) | -1 each (mass 1) |
+| sse1-sb-hit-player / sb-atk-opponent / bry-liechi-player (the hit path, control) | 0 / +1 / 0 | 0 / +1 / 0 |
+
+**Acceptance.** T2 / T2X (`rescoreAll.sh`, base = HEAD~2 `battleResolutionPresentation.ts`, evidence `.integration/evidence/ofp1/{t2,t2x}-{base,after}-{on,off}`), mass / exact, 0 missing / 0 extra everywhere:
+
+| corpus | base | after |
+|---|---|---|
+| T2 OFF (24 seeds) | 951 exact / 182 offset, mass 317 | identical |
+| T2X OFF (12 seeds) | 365 / 141, mass 5,948 (stat-change SE mass 727) | 365 / 141, mass **5,922** (stat-change 696; p10 of the stat-change offsets -8 -> -1) |
+| T2 ON | (sse1: 4,534 / 1,343, mass 2,180) | identical |
+| T2X ON | 1,766 / 925, mass 4,569 | identical |
+
+**Census 0..199** (`lsd194Census.sh` HEAD vs HEAD~2 per scene, `rst197CensusDelta.py --digest`): eventsDigest + error identical 200 / 200 in both scenes. ON byte-identical shards, 0 type-sequence changes. OFF: 3 battles (seeds 9, 82, 157; Speed Boost after a Quick Attack / Feather Dance / Sand-Attack / Screech / Mega Kick / Water Pulse / Harden / Amnesia print) gain the new `move-animation` pause command before the stats-change (a presentation command, no event change); the other 197 are identical. `tree/` copies deleted.
+
+**Tests.** `tests/sse1SceneOffStatSeAfterHit.test.ts` +4 pins (Splash used print -> "But nothing happened!" ROM 58 player / 62 opponent, +-1; Speed Boost SE 239 at ROM rows 358 / 354, +-2). Pins moved: `tests/randomRoundSoak.test.ts` seed 0 "full" frames 41,955 -> 41,841 (a trajectory pin, not a ROM frame; turn 25 / battle 2 / OK / roundLost unchanged); `tests/lbrd.test.ts` `WIN_TWO_SEED` 2 -> 13 (2's two Scene OFF continuation cases lost, Received "loss"; 13 is one of sse1's 2 / 13 / 14 / 17 passers and passes all 15). Other soak files, the presentation / sgs134 / sc106 / off148 / msg175 / lsd194 tests, the Encore / Protect receipts pass. `tests/helpers/iu120Rows.ts` has no Splash / Speed Boost row (grep empty); no move animation script / `moveAnimSounds.ts` touched (battleSoundTable --check, fam1 not needed).
+
+**Left.** (1) The ON Splash body has no live adapter (ON labs `ofp1-splash-*-on` ready; ON T2 unaffected). (2) The +-1 / -1 residual of Speed Boost after a print is the head's print-end offset (+1 first glyph) vs the plain print's (the two groups differ by 2 rows in the ROM's MoveEnd -> print-end relation); not split further. (3) Speed Boost after a print-ended action with an intervening `hp`-less hit-all or berry script, and the Scene OFF stat berry after a non-hit (`BattleScript_BerryStatRaiseEnd2`), are unmeasured. (4) T2X OFF stat windows -45 / -37 and the 563 outlier (sse1 left 2) are untouched.
