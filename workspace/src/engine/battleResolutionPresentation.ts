@@ -3687,6 +3687,7 @@ function loopFinalHealHpTiming(events: readonly BattleKernelSemanticEvent[], hpC
 /**
  * oxr1 (Scene OFF, T2X s520 d0 / d4 OVERHEAT; ROM rows from the probe): a hit's `datahpupdate` falls straight into `BattleScript_SAtkDown2`'s `playstatchangeanimation` (the move's own two-stage drop, no
  * MoveEnd between; not rcl1's AllStatsUp, whose rows the old path already fits): ROM bar end 164, `datahpupdate` row 165, SAtkDown2+0 170, the animation row 172 = the kernel's execution gap (7) + 1 after the bar. The 28-row floor stays; the engine started the stats-change at the bar's end (-8).
+ * ark1: Scene ON is the same (lab ark1-ohdrop2-on SE 245 -7 -> +1, T2X s520 d0 / d4).
  */
 function hitSelfStatChangeHpTiming(events: readonly BattleKernelSemanticEvent[], hpChangeIndex: number): BattleHpTiming | null {
   const hp = events[hpChangeIndex]!;
@@ -7874,7 +7875,7 @@ export function projectBattleResolutionCommands(
         timing: health.healthValue === INSTANT_HP_BAR_DROP ? instantHpDropTiming(events, health.eventSequence)
           : drainRole === "seeded" ? LEECH_SEED_DRAIN_SEEDED_HP_TIMING
           : drainRole === "receiver" ? LEECH_SEED_DRAIN_RECEIVER_HP_TIMING : knockoffHpTiming(events, index, beforeRules)
-            ?? ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 ? loopFinalHealHpTiming(events, index) ?? hitSelfStatChangeHpTiming(events, index) : null) ?? hpPrintTailTiming(event, events, index),
+            ?? ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 ? loopFinalHealHpTiming(events, index) : null) ?? hitSelfStatChangeHpTiming(events, index) ?? hpPrintTailTiming(event, events, index),
       }));
       if (payload.to === 0) zeroHpBattlers.add(battler);
       continue;

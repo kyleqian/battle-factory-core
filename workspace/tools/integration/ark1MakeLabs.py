@@ -24,17 +24,27 @@ S = {
     "eqleft": (19, 50, [89], 0, 19, 50, [69], 200, [0, 0], 0),
     # the player's own Leftovers after the foe's Earthquake
     "eqleftp": (19, 50, [69], 200, 19, 50, [89], 0, [0, 0], 0),
+    # Overheat (SAtkDown2 self-drop after the hit: PLAYSTATCHANGEANIMATION + stat SE 245), then the foe's Seismic Toss
+    "ohdrop": (143, 100, [315], 0, 143, 100, [69], 0, [0, 0], 0),
+    # the foe's Overheat drop (the player's Snorlax tanks it)
+    "ohdropf": (143, 100, [69], 0, 143, 100, [315], 0, [0, 0], 0),
+    "ohdrop2": (143, 100, [315], 0, 143, 100, [69], 0, [0, 0], 0, 2),
+    "ohdrop3": (143, 100, [315], 0, 143, 100, [69], 0, [0, 0], 0, 3),
+    "ohdrop4": (143, 100, [315], 0, 143, 100, [69], 0, [0, 0], 0, 4),
     # same with Sitrus-free control: the foe has Leftovers too (the heal after the KO'd foe's replacement belongs to the player only)
     "foesendleft2": (19, 50, [69], 200, 19, 5, [98], 200, [0], 8),
 }
 want = sys.argv[1:] or list(S)
 for name in want:
-    us, ul, um, ui, ts, tl, tm, ti, slots, tail = S[name]
+    us, ul, um, ui, ts, tl, tm, ti, slots, tail, *rest = S[name]
+    seed = rest[0] if rest else None
     for scene in ("on", "off"):
         lab = json.loads(json.dumps(base_on))
         lab["profile"] = f"battle-scene-{scene}"
         lab["overrides"]["parties"] = {"player": [mon(us, ul, um, ui)] * 3, "opponent": [mon(ts, tl, tm, ti)] * 3}
         seg = []
+        if seed is not None:
+            lab["seed"] = seed
         for slot in slots:
             if slot and seg:
                 seg[-1]["frames"] += 600
