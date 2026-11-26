@@ -563,10 +563,11 @@ function multiHitLoopNestedEnd(events: readonly BattleKernelSemanticEvent[], ind
   return null;
 }
 /** The previous message of the same loop script is its own EMPTYSTRING3 box: this box closes hit 2+ (a one-hit loop's box keeps the 24-row text minimum: T2 s8108's Triple Kick that ended after kick 1). */
-function multiHitLoopAfterBox(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+function multiHitLoopAfterBox(events: readonly BattleKernelSemanticEvent[], index: number, skipNestedHeal = false): boolean {
   const label = events[index]?.provenance?.sourceLabel;
   for (let i = index - 1; i >= 0; i -= 1) {
     if (events[i]!.payload.kind !== "message") continue;
+    if (skipNestedHeal && events[i]!.provenance?.sourceLabel === MULTI_HIT_LOOP_NESTED_ITEM_HEAL) continue;
     return events[i]!.provenance?.sourceLabel === label && (events[i]!.payload as { messageId?: string }).messageId === "STRINGID_EMPTYSTRING3";
   }
   return false;
@@ -613,6 +614,33 @@ function multiHitLoopNestedItemHeal(events: readonly BattleKernelSemanticEvent[]
   return null;
 }
 /**
+ * oxr1 (Scene OFF, ROM labs mhc1-sc-{player,opponent}-s*-off, T2X s5654 d23 / d24): the loop's box followed by the nested Shell Bell chain (`BattleScript_ItemHealHP_Ret`) has no HELD_ITEM_EFFECT animation event in
+ * Scene OFF (the `playanimation` is the 32-row Pausex20), so the chain is box print row -> MoveEnd sprite-visibility receipts -> pause -> the heal print, 42 rows in the ROM (373 -> 415) = the kernel's
+ * executions (+1). The heal print event after the box (receipts between skipped) or null.
+ */
+function multiHitLoopOffNestedHealPrint(events: readonly BattleKernelSemanticEvent[], boxIndex: number): { print: BattleKernelSemanticEvent; visibility: number; firstExecution: number } | null {
+  let visibility = 0;
+  let firstExecution: number | null = null;
+  for (let i = boxIndex + 1; i < events.length; i += 1) {
+    const next = events[i]!;
+    firstExecution ??= next.provenance?.instructionExecution ?? null;
+    if (next.payload.kind === "set-battler-sprite-visibility") { visibility += 1; continue; }
+    if (next.payload.kind !== "message" || next.provenance?.sourceLabel !== MULTI_HIT_LOOP_NESTED_ITEM_HEAL || firstExecution === null) return null;
+    return { print: next, visibility, firstExecution };
+  }
+  return null;
+}
+/** oxr1: the loop box (Scene OFF) that the heal print at `printIndex` follows (MoveEnd visibility receipts between), else null. */
+function multiHitLoopOffNestedBox(events: readonly BattleKernelSemanticEvent[], printIndex: number): BattleKernelSemanticEvent | null {
+  if (events[printIndex]?.provenance?.sourceLabel !== MULTI_HIT_LOOP_NESTED_ITEM_HEAL) return null;
+  let i = printIndex - 1;
+  while (i >= 0 && events[i]!.payload.kind === "set-battler-sprite-visibility") i -= 1;
+  const box = events[i];
+  if (box === undefined || box.payload.kind !== "message" || box.payload.messageId !== "STRINGID_EMPTYSTRING3" || !MULTI_HIT_LOOP_BOX_EXTRA_ROWS.has(box.provenance?.sourceLabel ?? "")
+    || !multiHitLoopSceneOff(events, i)) return null;
+  return box;
+}
+/**
  * fsc1 c2: the hit-all loop's `printstring STRINGID_EMPTYSTRING3; waitmessage 1` clears the box on one row and the script runs on, so the box
  * lasts one frame per interpreter execution to the next presented receipt (+1 for waitmessage 1's controller row), like the Focus Punch pre-pass box,
  * not the 24-frame text minimum. Null when the next event carries no execution count.
@@ -625,13 +653,18 @@ function hitAllLoopEmptyBoxTiming(events: readonly BattleKernelSemanticEvent[], 
     const nested = multiHitLoopNestedItemHeal(events, index);
     if (nested !== null) return nested;
   }
+  if (loopBox && event?.payload.kind === "message" && event.payload.messageId === "STRINGID_EMPTYSTRING3" && multiHitLoopSceneOff(events, index)) {
+    const offNested = multiHitLoopOffNestedHealPrint(events, index);
+    const boxExecution = event.provenance?.instructionExecution;
+    if (offNested !== null && boxExecution !== undefined && offNested.firstExecution > boxExecution) return Object.freeze({ minimumFrames: offNested.firstExecution - boxExecution + 1, holdFrames: 0 });
+  }
   const continues = loopBox && multiHitLoopContinues(events, index);
   const shapeA = loopBox && event?.payload.kind === "message" && event.payload.messageId === "STRINGID_EMPTYSTRING3" && multiHitLoopShapeA(events, index)
     && (continues || multiHitLoopAfterBox(events, index));
   const extra = !continues ? 0 : shapeA ? 0 : MULTI_HIT_LOOP_BOX_EXTRA_ROWS.get(label)!;
   // mho1: in Scene OFF the closing box of any completed loop also lasts to the PrintStrings print (ROM: the loop's `printstring` falls straight into `resultmessage` / HITXTIMES; the 24-row text minimum was +24 late).
   const offFinal = loopBox && !continues && !shapeA && event?.payload.kind === "message" && event.payload.messageId === "STRINGID_EMPTYSTRING3"
-    && multiHitLoopAfterBox(events, index) && multiHitLoopSceneOff(events, index);
+    && multiHitLoopSceneOff(events, index) && multiHitLoopAfterBox(events, index, true);
   if (loopBox && !continues && !shapeA && !offFinal) return null;
   if (event === undefined || (!HIT_ALL_LOOP_SCRIPTS.has(label) && !loopBox) || event.payload.kind !== "message"
     || event.payload.messageId !== "STRINGID_EMPTYSTRING3") return null;
@@ -2269,27 +2302,38 @@ function actionTransitionPauseFrames(
  * right after its MoveEnd sprite-visibility rows (1 row each), -9 in the labs (-7 / -8 after the paralysis head, whose two MoveEnd receipts present two rows); the missing rows are a draw-nothing hold before it.
  */
 const SPEED_BOOST_AFTER_PRINT_DISPATCH_ROWS = 7;
+const BERRY_AFTER_PRINT_DISPATCH_ROWS = 12;
+const BERRY_AFTER_SPEED_BOOST_PRINT_ROWS = 1;
+const BERRY_STAT_RAISE_LABELS: ReadonlySet<string> = new Set(["BattleScript_BerryStatRaiseEnd2", "BattleScript_BerryStatRaiseDoStatUp", "BattleScript_StatUp"]);
 function insertSpeedBoostAfterPrintPause(events: readonly BattleKernelSemanticEvent[], commands: BattleResolutionPresentationCommand[]): void {
   for (let index = commands.length - 1; index >= 1; index -= 1) {
     const command = commands[index]!;
     if (command.type !== "stats-change") continue;
     const at = events.findIndex((event) => event.sequence === command.eventSequence);
     const request = events[at];
-    if (request?.provenance?.sourceLabel !== "BattleScript_SpeedBoostActivates" || request.payload.kind !== "animation") continue;
+    const requestLabel = request?.provenance?.sourceLabel;
+    const berry = requestLabel === "BattleScript_StatUp";
+    if (request === undefined || (requestLabel !== "BattleScript_SpeedBoostActivates" && !berry) || request.payload.kind !== "animation") continue;
     let first = at;
-    while (first - 1 >= 0 && events[first - 1]!.payload.kind === "set-battler-sprite-visibility" && events[first - 1]!.provenance?.opcodeName === "B_SCR_OP_MOVEEND") first -= 1;
+    if (berry) {
+      while (first - 1 >= 0 && BERRY_STAT_RAISE_LABELS.has(events[first - 1]!.provenance?.sourceLabel ?? "")) first -= 1;
+      if (first === at || events[first]!.provenance?.sourceLabel !== "BattleScript_BerryStatRaiseEnd2") continue;
+    }
+    const afterSpeedBoostPrint = berry && events[first - 1]?.payload.kind === "message" && events[first - 1]!.provenance?.sourceLabel === "BattleScript_SpeedBoostActivates";
+    while (!afterSpeedBoostPrint && first - 1 >= 0 && events[first - 1]!.payload.kind === "set-battler-sprite-visibility" && events[first - 1]!.provenance?.opcodeName === "B_SCR_OP_MOVEEND") first -= 1;
+    if (berry && !afterSpeedBoostPrint && events[first]!.provenance?.opcodeName !== "B_SCR_OP_MOVEEND") continue;
     const beforeMoveEnd = events[first - 1];
     if (first === at || beforeMoveEnd?.payload.kind !== "message") continue;
-    const moveEndExecution = events[first]!.provenance?.instructionExecution;
-    const requestExecution = request.provenance.instructionExecution;
+    const moveEndExecution = berry ? 0 : events[first]!.provenance?.instructionExecution;
+    const requestExecution = request.provenance?.instructionExecution;
     if (moveEndExecution === undefined || requestExecution === undefined) continue;
     let presented = 0;
     for (let back = index - 1; back >= 0; back -= 1) {
       const previous = commands[back]!;
-      if (previous.type !== "sprite-visibility") break;
+      if (previous.type !== "sprite-visibility" && !(berry && previous.type === "stat")) break;
       presented += previous.timing?.minimumFrames ?? 0;
     }
-    const rows = requestExecution - moveEndExecution + SPEED_BOOST_AFTER_PRINT_DISPATCH_ROWS - presented;
+    const rows = requestExecution - moveEndExecution + (afterSpeedBoostPrint ? BERRY_AFTER_SPEED_BOOST_PRINT_ROWS : berry ? BERRY_AFTER_PRINT_DISPATCH_ROWS : SPEED_BOOST_AFTER_PRINT_DISPATCH_ROWS) - presented;
     if (rows <= 0) continue;
     commands.splice(index, 0, Object.freeze({
       type: "move-animation" as const,
@@ -3556,6 +3600,32 @@ function shellBellNextUsedPrint(events: readonly BattleKernelSemanticEvent[], hp
     shellBellNextUsedTimings.set(tail, timing);
   }
   return timing;
+}
+/**
+ * oxr1 (Scene OFF, labs mhc1-sc-*-s1-off, T2X s5654 d23 / d24): the nested Shell Bell heal of the loop's LAST hit falls through `ItemHealHP_Ret`'s return into `BattleScript_MultiHitPrintStrings`: ROM
+ * heal print 677 -> HITXTIMES print 802 (125 rows), the heal's hp command (bar + 1 + 3) left it 11 short; the chain's `datahpupdate` execution to the print's is 10 rows (+1 for the print's own row).
+ */
+function loopFinalHealHpTiming(events: readonly BattleKernelSemanticEvent[], hpChangeIndex: number): BattleHpTiming | null {
+  const heal = events[hpChangeIndex]!;
+  const next = events[hpChangeIndex + 1];
+  const healExecution = heal.provenance?.instructionExecution;
+  const printExecution = next?.provenance?.instructionExecution;
+  if (heal.provenance?.sourceLabel !== MULTI_HIT_LOOP_NESTED_ITEM_HEAL || next === undefined || next.payload.kind !== "message" || healExecution === undefined || printExecution === undefined
+    || printExecution <= healExecution || !(next.provenance?.sourceLabel ?? "").endsWith("PrintStrings") || !(next.provenance?.sourceLabel ?? "").startsWith("BattleScript_MultiHit")) return null;
+  return Object.freeze({ minimumFrames: 0, tailFrames: SHELL_BELL_HP_TIMING.tailFrames + printExecution - healExecution + 1 } as const);
+}
+/**
+ * oxr1 (Scene OFF, T2X s520 d0 / d4 OVERHEAT; ROM rows from the probe): a hit's `datahpupdate` falls straight into `BattleScript_SAtkDown2`'s `playstatchangeanimation` (the move's own two-stage drop, no
+ * MoveEnd between; not rcl1's AllStatsUp, whose rows the old path already fits): ROM bar end 164, `datahpupdate` row 165, SAtkDown2+0 170, the animation row 172 = the kernel's execution gap (7) + 1 after the bar. The 28-row floor stays; the engine started the stats-change at the bar's end (-8).
+ */
+function hitSelfStatChangeHpTiming(events: readonly BattleKernelSemanticEvent[], hpChangeIndex: number): BattleHpTiming | null {
+  const hp = events[hpChangeIndex]!;
+  const next = events[hpChangeIndex + 1];
+  const hpExecution = hp.provenance?.instructionExecution;
+  const animationExecution = next?.provenance?.instructionExecution;
+  if (hp.provenance?.sourceLabel !== "BattleScript_HitFromAtkAnimation" || next?.payload.kind !== "animation" || next.provenance?.opcodeName !== "B_SCR_OP_PLAYSTATCHANGEANIMATION" || !(next.provenance.sourceLabel ?? "").endsWith("Down2")
+    || hpExecution === undefined || animationExecution === undefined || animationExecution <= hpExecution) return null;
+  return Object.freeze({ minimumFrames: HP_TIMING.minimumFrames, tailFrames: animationExecution - hpExecution + 1 } as const);
 }
 /** hie4: the heal's script (its `playanimation` event on Scene ON, else its print) runs in the same script run as the event before it (its execution count did not restart). */
 function healContinuesMoveScript(events: readonly BattleKernelSemanticEvent[], hpChangeIndex: number): boolean {
@@ -7247,7 +7317,15 @@ export function projectBattleResolutionCommands(
         pendingHeldItemEffectBattler === null
         && (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0
       ) {
-        const heldItemHold = heldItemEffectOffHoldFrames(events, index, commands[commands.length - 1]?.type === "status");
+        let heldItemHold = heldItemEffectOffHoldFrames(events, index, commands[commands.length - 1]?.type === "status");
+        const loopHealBox = heldItemHold === null ? null : multiHitLoopOffNestedBox(events, index);
+        if (loopHealBox !== null) {
+          const boxExecution = loopHealBox.provenance?.instructionExecution;
+          const printExecution = event.provenance?.instructionExecution;
+          if (boxExecution !== undefined && printExecution !== undefined && printExecution > boxExecution) {
+            heldItemHold = Math.max(1, printExecution - boxExecution + 1 - presentedFramesSinceMessage(commands, loopHealBox.sequence));
+          }
+        }
         if (heldItemHold !== null) {
           commands.push(Object.freeze({
             type: "move-animation",
@@ -7721,7 +7799,8 @@ export function projectBattleResolutionCommands(
         healthValue: health.healthValue,
         timing: health.healthValue === INSTANT_HP_BAR_DROP ? instantHpDropTiming(events, health.eventSequence)
           : drainRole === "seeded" ? LEECH_SEED_DRAIN_SEEDED_HP_TIMING
-          : drainRole === "receiver" ? LEECH_SEED_DRAIN_RECEIVER_HP_TIMING : knockoffHpTiming(events, index, beforeRules) ?? hpPrintTailTiming(event, events, index),
+          : drainRole === "receiver" ? LEECH_SEED_DRAIN_RECEIVER_HP_TIMING : knockoffHpTiming(events, index, beforeRules)
+            ?? ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 ? loopFinalHealHpTiming(events, index) ?? hitSelfStatChangeHpTiming(events, index) : null) ?? hpPrintTailTiming(event, events, index),
       }));
       if (payload.to === 0) zeroHpBattlers.add(battler);
       continue;
