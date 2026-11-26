@@ -23,7 +23,7 @@ function seRows(labName: string, seed: number, ids: readonly number[]): Array<[n
     state = result.result;
     events.push(...result.events);
   }
-  return events.filter((e) => ids.includes(e.id)).map((e) => [e.id, e.frame]);
+  return events.filter((e) => e.id !== null && ids.includes(e.id)).map((e) => [e.id!, e.frame]);
 }
 
 describe("ctp1: player Light Screen at a hidden foe", () => {
