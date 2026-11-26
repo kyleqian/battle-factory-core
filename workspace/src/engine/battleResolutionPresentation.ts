@@ -3604,6 +3604,19 @@ function loopFinalHealHpTiming(events: readonly BattleKernelSemanticEvent[], hpC
     || printExecution <= healExecution || !(next.provenance?.sourceLabel ?? "").endsWith("PrintStrings") || !(next.provenance?.sourceLabel ?? "").startsWith("BattleScript_MultiHit")) return null;
   return Object.freeze({ minimumFrames: 0, tailFrames: SHELL_BELL_HP_TIMING.tailFrames + printExecution - healExecution + 1 } as const);
 }
+/**
+ * oxr1 (Scene OFF, T2X s520 d0 / d4 OVERHEAT; ROM rows from the probe): a hit's `datahpupdate` falls straight into `BattleScript_SAtkDown2`'s `playstatchangeanimation` (the move's own two-stage drop, no
+ * MoveEnd between; not rcl1's AllStatsUp, whose rows the old path already fits): ROM bar end 164, `datahpupdate` row 165, SAtkDown2+0 170, the animation row 172 = the kernel's execution gap (7) + 1 after the bar. The 28-row floor stays; the engine started the stats-change at the bar's end (-8).
+ */
+function hitSelfStatChangeHpTiming(events: readonly BattleKernelSemanticEvent[], hpChangeIndex: number): BattleHpTiming | null {
+  const hp = events[hpChangeIndex]!;
+  const next = events[hpChangeIndex + 1];
+  const hpExecution = hp.provenance?.instructionExecution;
+  const animationExecution = next?.provenance?.instructionExecution;
+  if (hp.provenance?.sourceLabel !== "BattleScript_HitFromAtkAnimation" || next?.payload.kind !== "animation" || next.provenance?.opcodeName !== "B_SCR_OP_PLAYSTATCHANGEANIMATION" || !(next.provenance.sourceLabel ?? "").endsWith("Down2")
+    || hpExecution === undefined || animationExecution === undefined || animationExecution <= hpExecution) return null;
+  return Object.freeze({ minimumFrames: HP_TIMING.minimumFrames, tailFrames: animationExecution - hpExecution + 1 } as const);
+}
 /** hie4: the heal's script (its `playanimation` event on Scene ON, else its print) runs in the same script run as the event before it (its execution count did not restart). */
 function healContinuesMoveScript(events: readonly BattleKernelSemanticEvent[], hpChangeIndex: number): boolean {
   for (let i = hpChangeIndex - 1; i > 0; i -= 1) {
@@ -7745,7 +7758,7 @@ export function projectBattleResolutionCommands(
         timing: health.healthValue === INSTANT_HP_BAR_DROP ? instantHpDropTiming(events, health.eventSequence)
           : drainRole === "seeded" ? LEECH_SEED_DRAIN_SEEDED_HP_TIMING
           : drainRole === "receiver" ? LEECH_SEED_DRAIN_RECEIVER_HP_TIMING : knockoffHpTiming(events, index, beforeRules)
-            ?? ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 ? loopFinalHealHpTiming(events, index) : null) ?? hpPrintTailTiming(event, events, index),
+            ?? ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 ? loopFinalHealHpTiming(events, index) ?? hitSelfStatChangeHpTiming(events, index) : null) ?? hpPrintTailTiming(event, events, index),
       }));
       if (payload.to === 0) zeroHpBattlers.add(battler);
       continue;

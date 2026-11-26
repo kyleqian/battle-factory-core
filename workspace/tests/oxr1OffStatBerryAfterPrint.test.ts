@@ -16,7 +16,7 @@ const { APP_STAGES, labBackedStage } = (await import(/* @vite-ignore */ appTrace
 
 type HpResolution = { segments: ReadonlyArray<{ commands: ReadonlyArray<{ type: string; from?: number; to?: number }> }>; segmentIndex: number; commandIndex: number };
 
-function gapAfterLastHit(lab: string): { gap: number; bar: number } {
+function gapAfterLastHit(lab: string, statSe = 239): { gap: number; bar: number } {
   const request = JSON.parse(readFileSync(new URL(`../tools/battle-lab/${lab}.json`, import.meta.url), "utf8")) as { trace: { segments: Array<{ frames: number }> } };
   let state: Engine = createInitialState({ appRoute: "generated-orchestrator", battleScene: "off" });
   state = APP_STAGES[lab] !== undefined ? APP_STAGES[lab]!(state) : labBackedStage(`${lab}.json`, state);
@@ -33,7 +33,7 @@ function gapAfterLastHit(lab: string): { gap: number; bar: number } {
     for (const event of result.events) {
       if (event.kind !== "se") continue;
       if (event.id === 13 || event.id === 14) lastHit = event.frame;
-      if (event.id === 239 && event.frame > 25 && lastHit > 0) return { gap: event.frame - lastHit, bar };
+      if (event.id === statSe && event.frame > 25 && lastHit > 0) return { gap: event.frame - lastHit, bar };
     }
   }
   throw new Error(`${lab}: no stat SE after a hit`);
@@ -76,6 +76,17 @@ describe("Scene OFF stat berry after Speed Boost's print (oxr1)", () => {
       const frames = stat239Frames(lab);
       expect(frames).toHaveLength(2);
       expect(Math.abs(frames[1]! - frames[0]! - romGap)).toBeLessThanOrEqual(2);
+    });
+  }
+});
+
+// A hit that falls straight into its own stat drop (Overheat's BattleScript_SAtkDown2, no MoveEnd between), ROM labs oxr1-ovh-*: SE 245 is 77 rows after the hit's SE 13 (the 8-point bar is under the 28-row floor, so the gap does not depend on the engine's damage roll while its bar stays under 27 rows).
+describe("Scene OFF hit -> SAtkDown2 (oxr1)", () => {
+  for (const lab of ["oxr1-ovh-player-off", "oxr1-ovh-opponent-off"]) {
+    it(`${lab}: SE 245 is 77 rows after the hit's SE 13, +-1`, { timeout: 120_000 }, () => {
+      const { gap, bar } = gapAfterLastHit(lab, 245);
+      expect(bar).toBeLessThan(27);
+      expect(Math.abs(gap - 77)).toBeLessThanOrEqual(1);
     });
   }
 });
