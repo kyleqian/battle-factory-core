@@ -2641,9 +2641,16 @@ function berryCureAfterConfusePrintRows(events: readonly BattleKernelSemanticEve
   return CONFUSION_CURE_BERRY_SCRIPTS.has(events[index]!.provenance?.sourceLabel ?? "") && events[print]!.provenance?.sourceLabel === MOVE_EFFECT_CONFUSION_SCRIPT
     ? HELD_ITEM_EFFECT_BERRY_CURE_AFTER_PRINT_EARLY_ROWS : 0;
 }
+// ark1 (labs ark1-eqleft-on, T2Y s3887 d40-42 / s9709 d11): a hit-all loop ends on printstring EMPTYSTRING3 + waitmessage 1 then its own MoveEnd; the item heal that follows starts 3 rows earlier than the named-wait formula gives.
+const HELD_ITEM_AFTER_EMPTY_BOX_ROWS = 3;
 function heldItemEffectAfterPrintLead(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
   let print = index - 1;
   while (print >= 0 && events[print]!.provenance?.sourceLabel === "BattleScript_MoveEnd") print -= 1;
+  const ownMoveEnd = print >= 0 && print === index - 1 && events[print]!.provenance?.opcodeName === "B_SCR_OP_MOVEEND" ? events[print]!.provenance!.sourceLabel : undefined;
+  if (ownMoveEnd !== undefined) {
+    while (print >= 0 && events[print]!.provenance?.sourceLabel === ownMoveEnd && events[print]!.provenance?.opcodeName === "B_SCR_OP_MOVEEND") print -= 1;
+    if (print >= 0 && events[print]!.provenance?.sourceLabel !== ownMoveEnd) return null;
+  }
   if (print < 0 || print === index - 1 || events[print]!.payload.kind !== "message") return null;
   const programCounter = events[print]!.provenance?.programCounter;
   const printExecution = events[print]!.provenance?.instructionExecution;
@@ -2651,7 +2658,8 @@ function heldItemEffectAfterPrintLead(events: readonly BattleKernelSemanticEvent
   if (programCounter === undefined || printExecution === undefined || moveEndExecution === undefined) return null;
   const wait = BATTLE_SCRIPT_PROGRAM.instructions[programCounter + 1];
   if (wait?.opcodeName !== "B_SCR_OP_WAITMESSAGE") return null;
-  const waitFrames = WAIT_TIME_FRAMES[wait.operands[0]?.expression ?? ""];
+  const waitOperand = wait.operands[0]?.expression ?? "";
+  const waitFrames = WAIT_TIME_FRAMES[waitOperand] ?? (/^\d+$/.test(waitOperand) ? Number(waitOperand) + HELD_ITEM_AFTER_EMPTY_BOX_ROWS : undefined);
   if (waitFrames === undefined) return null;
   return HELD_ITEM_EFFECT_AFTER_PRINT_LEAD_FRAMES + moveEndExecution - printExecution - waitFrames - 2 - confuseResultMessageTailRows(events, print) - berryCureAfterConfusePrintRows(events, index, print);
 }
@@ -7646,7 +7654,7 @@ export function projectBattleResolutionCommands(
         : baseLead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && itemHealAfterResultMessage(events, index, baseLead)
           ? baseLead - HELD_ITEM_AFTER_MESSAGE_LEAD_DELTA_ON
         : baseLead;
-      heldItemEffects.push({
+            heldItemEffects.push({
         at: commands.length, battler: pendingHeldItemEffectBattler, sequence: event.sequence,
         frames: HELD_ITEM_EFFECT_COMMAND_FRAMES + lead,
         afterStatus: events[index - 1]?.payload.kind === "set-battler-status-data" && commands[commands.length - 1]?.type === "status",

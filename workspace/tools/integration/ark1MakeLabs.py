@@ -20,6 +20,10 @@ def mon(species, level, moves, item=0):
 S = {
     # the (slower, level 3) foe's Quick Attack chips the player first, the player's Seismic Toss KOs it, the replacement is sent in, then the player's Leftovers heals
     "foesendleft": (19, 50, [69], 200, 19, 3, [98], 0, [0], 8),
+    # Earthquake (hit-all: print EMPTYSTRING3 + waitmessage 1, moveendto) hits the foe, then its Leftovers heals
+    "eqleft": (19, 50, [89], 0, 19, 50, [69], 200, [0, 0], 0),
+    # the player's own Leftovers after the foe's Earthquake
+    "eqleftp": (19, 50, [69], 200, 19, 50, [89], 0, [0, 0], 0),
     # same with Sitrus-free control: the foe has Leftovers too (the heal after the KO'd foe's replacement belongs to the player only)
     "foesendleft2": (19, 50, [69], 200, 19, 5, [98], 200, [0], 8),
 }
