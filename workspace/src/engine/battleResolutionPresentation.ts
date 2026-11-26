@@ -2303,6 +2303,8 @@ function actionTransitionPauseFrames(
  */
 const SPEED_BOOST_AFTER_PRINT_DISPATCH_ROWS = 7;
 const BERRY_AFTER_PRINT_DISPATCH_ROWS = 12;
+/** oxr2 (labs mhc1-sc-{player-s1,player-s2,opponent-s1,opponent-s4}-off): Speed Boost after a multi-hit loop's last `BattleScript_MultiHitPrintStrings` print starts 4 rows later than after a head print (SE ROM +4 over the engine in all four). */
+const SPEED_BOOST_AFTER_MULTIHIT_PRINT_EXTRA_ROWS = 4;
 const BERRY_AFTER_SPEED_BOOST_PRINT_ROWS = 1;
 const BERRY_STAT_RAISE_LABELS: ReadonlySet<string> = new Set(["BattleScript_BerryStatRaiseEnd2", "BattleScript_BerryStatRaiseDoStatUp", "BattleScript_StatUp"]);
 function insertSpeedBoostAfterPrintPause(events: readonly BattleKernelSemanticEvent[], commands: BattleResolutionPresentationCommand[]): void {
@@ -2333,7 +2335,7 @@ function insertSpeedBoostAfterPrintPause(events: readonly BattleKernelSemanticEv
       if (previous.type !== "sprite-visibility" && !(berry && previous.type === "stat")) break;
       presented += previous.timing?.minimumFrames ?? 0;
     }
-    const rows = requestExecution - moveEndExecution + (afterSpeedBoostPrint ? BERRY_AFTER_SPEED_BOOST_PRINT_ROWS : berry ? BERRY_AFTER_PRINT_DISPATCH_ROWS : SPEED_BOOST_AFTER_PRINT_DISPATCH_ROWS) - presented;
+    const rows = requestExecution - moveEndExecution + (afterSpeedBoostPrint ? BERRY_AFTER_SPEED_BOOST_PRINT_ROWS : berry ? BERRY_AFTER_PRINT_DISPATCH_ROWS : SPEED_BOOST_AFTER_PRINT_DISPATCH_ROWS + (beforeMoveEnd.provenance?.sourceLabel === "BattleScript_MultiHitPrintStrings" ? SPEED_BOOST_AFTER_MULTIHIT_PRINT_EXTRA_ROWS : 0)) - presented;
     if (rows <= 0) continue;
     commands.splice(index, 0, Object.freeze({
       type: "move-animation" as const,
