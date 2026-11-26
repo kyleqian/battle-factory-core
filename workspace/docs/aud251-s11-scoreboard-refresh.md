@@ -2224,7 +2224,7 @@ Base `8a26355b3`; commit `043f34932`. Presentation / sound timing only (no rule,
 | Opponent party summary after a faint (lead 23 + AI-choice cost, hold 100) | both (~50 mass each) | Not a rule: the fch1 CPU-cost model (`aiReplacementChoiceExtraFrames = round(0.16 * moveReads - 0.3)`) is the only variable, and identical work features (logged `faintReplacementChoiceWork`) give a needed extra of 0..4 frames. No feature separates them, so no refit; left as measured jitter. |
 | Single-row switch-out SE 15 after a faint (+-1..+-9) | both | Not examined to a rule (varies by sign, e.g. s3738 d62 ON -6, s1914 d13 OFF +9, s2230 d23 OFF +8; the carries come from the preceding faint / HP chain). |
 | OFF switch-in rows after the party summary (-1..-3) | OFF | Not examined (small, mixed sign). |
-| s2 d6 / d12 ON party summary -4 without a preceding faint SE | ON | Not examined. |
+| s2 d6 / d12 ON party summary -4 without a preceding faint SE | ON | LANDED by frc1: Shell Bell heal chain after a KO falling into GiveExp (hp tail +4, ON). |
 | s6568 d104 | OFF | Left alone (harness press pulse, Mac-owned tool). |
 
 **Drag labs** (`labCompare.sh --reuse-rom --kinds se,cry`, SE mass ROM vs engine, before -> after): etp1-whirlwind-on 19 -> 7, etp1-roar-on 16 -> 4, cry1-roar-pidgey-opp-on 16 -> 8, cry1-roar-pidgey-player-on 12 -> 4, cry1-roar-jynx-player-on 16 -> 4 (0 missing / 0 extra). The remaining -1 is a uniform body offset (the whole SE run is -1, tail exact).
@@ -2245,7 +2245,7 @@ s648 d12 (-3 at the tick), s648 d10 (-3), s165 d17 (status-animation 148, -6; no
 
 ### 3. What is left
 
-Party-summary-after-faint (~50 mass per scene, needs a better AI-choice CPU-cost model, not a constant), switch-out SE 15 after a faint, OFF switch-in rows, ON s2 d6 / d12, the class 3 message tail above (LANDED by mtl1; s165 d17 status 148 -6 probed by mtl1: Mean Look body term).
+Party-summary-after-faint (~50 mass per scene, needs a better AI-choice CPU-cost model, not a constant), switch-out SE 15 after a faint, OFF switch-in rows, ON s2 d6 / d12 (LANDED by frc1), the class 3 message tail above (LANDED by mtl1; s165 d17 status 148 -6 probed by mtl1: Mean Look body term).
 
 ## cre1 (2026-11-24, side lane, Scene ON first, OFF checked): cfx1's lab leftovers - the used print after a confusion head is a script-structure term (LANDED); the uniform +1 is the ROM's Confuse Ray CPU phase, not a term
 
@@ -3169,7 +3169,7 @@ Excluded (tonight's measured negatives, no new evidence found): the Focus Punch 
 5. **s6079 d6 `gen:189` -7 / 3 rows** (**LANDED by t13c**) (class 4, ON 36 / OFF 2): the end-of-turn tick behind a hit SE 13; eqh1 moved the seed's other rows and left this one. ROM rows: not probed (fpi1 found the Frustration -3 in this decision was an Earthquake print gap and landed nothing). Lab: none. Expected ON about -21.
 6. **s2230 cluster d1 / d3 / d4 / d5 / d20 / d21** (190 ON): Yawn after a Bounce -7 (40), Ancient Power -6 (16) / `gen:152` -3 behind it (35), d20 50 and d21 30 with no >= 3 window of their own (pure carry). lnd1 landed the wake-up charger term, what remains is carried drift from d1. ROM rows: probe `p/on/2230-d5.cmp.txt` covers only the Bounce second-turn part (SE 193 exact; the held-item chain behind the missed Bounce -1); the Ancient Power window is past the span (needs `-40:1800`). Lab: none (`chg2-bounce-*` are RNG-desynced, section 6). Expected ON about -60 if d1's -7 is fixed and the rest follows; may not collapse.
 
-Not ranked: s6079 d0 Ice Beam -4 (56 + OFF 12, negative), s1914 d4 Thunderbolt +7 / -4 (34), s97 d10 Blizzard +6 (41), s3738 d30 `gen:140` -10 (20), s2741 d9 `gen:242` (22, carried), s2 d6 / d12 party summary -4 (12 each, snr1 negative), s7682 d107 OFF -13 (22, one seed), s6568 d104 -16 OFF (harness pulse).
+Not ranked: s6079 d0 Ice Beam -4 (56 + OFF 12, negative), s1914 d4 Thunderbolt +7 / -4 (34), s97 d10 Blizzard +6 (41), s3738 d30 `gen:140` -10 (20), s2741 d9 `gen:242` (22, carried), s2 d6 / d12 party summary -4 (12 each, snr1 negative; LANDED by frc1), s7682 d107 OFF -13 (22, one seed), s6568 d104 -16 OFF (harness pulse).
 
 ### 5. Not rules and not chased (D4 / VBlank-phase sized, |step| <= 2)
 
@@ -4305,3 +4305,20 @@ T2Y 2,099 -> 1,988 (s2411 208 -> 100: 155 rows from -13 / -11 / -9 to -1 / -3 / 
 1. NVE / multi-hit-end / stat-down / paralysis print terms (-1 .. -3, +1) on the Wrap rows of etk1b-wraptox-on (mass 811, mostly the late turn-2 rows after an NVE print) and the s2736 d14 +4 above.
 2. s3887 d40-42 and T2X s5321 d2 / s520 d3 (the older "second chain" rows of t2y1 item 2) were not re-measured after the second-heal lead; s4287 d10 keeps its item-heal chain term.
 3. A ROM lab with two end-turn item heals (both sides holding Sitrus / Leftovers) would pin item 3 beyond the T2Y rows.
+
+## frc1 (side lane: 01a / 01b re-rank, Scene ON Shell Bell KO -> send-in)
+
+**Re-rank** (t2k10 `classes.py` windows over T2 + T2X + T2Y, both scenes; fbp1 one-row dismissPress gap windows excluded). Almost all 01a / 01b mass is D4-sized (party summary -1 / -2): left alone. The |step| >= 3 windows are small and mixed-sign: faint cry +-4 / 5 with no side or move correlation (the hit-to-cry gap is exact in ~95% of KOs), plus single windows. The one shared shape with a mechanism: Scene ON-only party summary (SE 114) 3-5 rows early after a KO followed by a Shell Bell heal chain (OFF exact in all six windows): T2 s2 d6 / d12, T2X s4774 d5 / d13, s4827 d1, T2Y s4287 d13.
+
+**Landed (LANDED by frc1): ON Shell Bell heal after a KO that falls into GiveExp / send-in, hp tail +4 rows.** ROM chain: `FaintTarget` -> `MoveEnd` -> `BattleScript_ItemHealHP_Ret` (item SE 152 / 152 / 152 / 228 / 102, print, hp heal) -> `MoveEnd+0x6` -> `GiveExp` -> `HandleFaintedMon` -> `FaintedMonSendOutNew` (SE 114 = GiveExp + 19). The engine's hp command starts at ROM `+0x18` ex1 - 2 in ON (same as the non-KO hie1-shellbell labs); OFF's KO chain already starts ~4 rows later (calibrated), so only ON's summary came 4 rows before GiveExp. `SHELL_BELL_KO_SEND_IN_ON_HP_TIMING` (`src/engine/battleResolutionPresentation.ts`, `shellBellKoSendInHpTiming`) gives the heal's hp command `tailFrames` 3 + 4 when the next event is `draw-party-status-summary`; the summary lead keeps its `afterShellBellHeal` -6 for both timings.
+
+Labs (`tools/battle-lab/frc1-shellbell-ko-sendin-{on,off}.json`, player Shell Bell holder, Rattata L5 first foe; `labCompare.sh`): ON mass 12 -> 0 (exact 12 -> 15 of 15), OFF 0 -> 0. The other 20 related labs (fnt2-shellbell-ko, hie1-shellbell / leftovers, etp1-shellbell, ihm1-sbell, issue129-shellbell, mechanic-shell-bell, shb1-holder-first, t13a-sbell, sbr1-loss-shellbell-ko) have identical SUMMARY lines before / after.
+
+**T2 / T2X / T2Y** (`rescoreAll.sh`, `soundScoreboard.py`; `.integration/evidence/frc1/{t2,t2x,t2y}-{base,after}`; 0 missing / 0 extra), mass / exact: ON T2 1,965 -> 1,937 (4,589 -> 4,595 exact); T2X 1,863 -> 1,833 (1,937 -> 1,940); T2Y 1,514 -> 1,508 (1,988 unchanged). OFF unchanged in all three (T2 952 / 181 / 314; T2X 383 / 123 / 312; T2Y 382 / 80 / 188).
+
+**Census** 0..199, both scenes: eventsDigest + error identical 200 / 200; OFF 0 changed battles, ON 16 battles with changed commands (timing only, no type-sequence change). Tests: importer files, `randomRoundSoak*`, `lbrd`, `test:gate` green; no pins moved.
+
+**Left**
+1. T2Y s3887 d96 ON -17 (party summary after an end-turn poison faint, OFF exact); s4392 d8 / d9 (cry -11, summary -6, both scenes); s2411 d18 Grudge -4 (both scenes).
+2. Faint cry +-4 / 5 jitter (mixed sign, no rule found).
+3. The foe-holder shape (opponent Shell Bell KOs the player) has no lab and no corpus window.
