@@ -4184,7 +4184,7 @@ Labs: `tools/integration/oxr1/makeLabs.py` writes `tools/battle-lab/oxr1-{bry-se
 **Tests / checks.** `tests/randomRoundSoak*.test.ts`, `tests/lbrd.test.ts`, `tests/oxr1*.test.ts`, `tests/animation/live*` (88 files, 1,123 tests) and the 17 files that import the presentation file and mention berry / Speed Boost / Overheat / Shell Bell / multi-hit (232 tests) pass; no pin moved; no residual pin of the touched constants in tests/ (grep). `tests/helpers/iu120Rows.ts` holds none of these tables. `npm run typecheck`, `npm run test:gate` (361 files, 2,851 tests), `npm run build` green. No move animation script or `moveAnimSounds.ts` was touched.
 
 **Left (T2X OFF 326, from the `t2k11 detail.py off` re-rank).**
-- class 03 hit SE (175): Dig's second-turn hit (s1328 d16 -5 and d4 -7; s4037 d20 / d30 +6 / +7 after a stat row, the opposite sign suggests the OFF Dig hit's `move-animation` length: ROM Pausex20 at +761, HitFromAtkAnimation+0x1 at +794, SE +796; the engine's move-animation (min 42) starts at 748 and the hit-animation at 790); s5321 d28 Surf -5; s7778 d4 +5; s3686 d3 Surf -4. Needs an OFF Dig lab.
+- class 03 hit SE (175): Dig's second-turn hit (s1328 d16 -5 and d4 -7; s4037 d20 / d30 +6 / +7 after a stat row, the opposite sign suggests the OFF Dig hit's `move-animation` length: ROM Pausex20 at +761, HitFromAtkAnimation+0x1 at +794, SE +796; the engine's move-animation (min 42) starts at 748 and the hit-animation at 790); s5321 d28 Surf -5; s7778 d4 +5; s3686 d3 Surf -4. Needs an OFF Dig lab. **s1328 d4 / d16 (the foe-first locked turn) LANDED by oxr2; s4037 d20 / d30 not.**
 - 01b (72): s520 d6 switch-out +11, s7778 d4 party summary -10. 01a (35): faint cries s520 d6 +6, s4827 d23 +5. 08 (25): small +-1 / 2 windows. bgm (17): s1328 d16 -11.
 - the OFF Speed Boost after a multi-hit loop's last HITXTIMES print is -4 (mhc1 lab).
 ## etk1 (integration lane, Scene ON first, OFF unchanged by construction): t2y1 Next item 1 PARTIALLY LANDED: the poison / burn tick's print after an hp bar gets its own ROM lead; item 3 not attempted
@@ -4250,3 +4250,32 @@ The expected -800 .. -1,000 was not available: ICE_BALL was 135 of it (T2Y -150 
 2. **Outrage / Thrash / Petal Dance body rows after the print** about 9 short: mv200 has no body adapter, so the body SE rows are missing (ROM `lkc1-outrage-d`).
 3. **Rollout cumulative drift** (rol1: the post-hit hold grows with the HP drain; the model's `hp` command is flat).
 4. **WATER_GUN / SLASH / FRUSTRATION / ICE_BEAM** as listed above; the transition pause after a multi-hit end (ROM 12 rows from `MultiHitEnd+0x0` to `EffectHit+0x0`, engine about 17 more).
+- the OFF Speed Boost after a multi-hit loop's last HITXTIMES print is -4 (mhc1 lab). **LANDED by oxr2 (see "oxr2" at the end).**
+
+## oxr2 (side lane, Scene OFF): foe-first locked turn print, Speed Boost after a multi-hit loop (T2X OFF 326 -> 312; ISSUES #219)
+
+Presentation / sound timing only, Scene OFF only (`HITMARKER_NO_ANIMATIONS`); no rule, damage or RNG change. Source: `src/engine/battleResolutionPresentation.ts`. Named ROM-faithful change: none in play (no press gate / menu frame moved).
+
+**Re-rank (t2k tools, OFF, base `98a4ca246`).** T2X OFF 326: class 03 hit SE 175 (Dig second-turn hit: s1328 d4 -7 / d16 -5, s4037 d20 / d30 +6 / +7), 01b (s520 d6 +11, s7778 d4 -10, s4037 d22 +3), 01a (s520 d6 +6, s4827 d23 +5), Surf (s5321 d28 -5, s3686 d3 -4). T2Y OFF (188) was re-ranked too; its |step| >= 3 windows are the same classes, none a new mechanism.
+
+**What landed (one commit per mechanism).**
+1. `8f2950f4a` the player's locked second turn (Dig / Fly / Bounce, no menu) when the FOE acts first (its failed Sandstorm / Fake Out / Follow Me ...): `lockedTurnPrintLead` gave no lead for a foe first print with u <= 3 (`TURN_START_PRINT_BASE_U`), so the print came 6 rows early. ROM: the script start is 26 rows after the turn-end marker when the foe acts first after a weather-damage end of turn, 19 when the locked Dig acts first (`hcr3mProbe.py` rows, dig5 598 -> 624 vs dig6 596 -> 615): lead = u + 3 - 3 = u in general (`LOCKED_TURN_FOE_FIRST_EXTRA_ROWS` 3) and u + 4 after a turn that ended in `BattleScript_DamagingWeatherLoop` / `...Continues` (`LOCKED_TURN_FOE_FIRST_AFTER_WEATHER_EXTRA_ROWS` 7). The weather condition is empirical (Sandstorm u 2 and Fake Out u 3 after a weather chain: 7; Follow Me u 2 and Flash miss u 6 without one: 3; T2 s3738 res35 / res47 rejected a flat 7).
+2. `af89fc781` Speed Boost after a multi-hit loop's last `BattleScript_MultiHitPrintStrings` print: `insertSpeedBoostAfterPrintPause` + 4 rows (`SPEED_BOOST_AFTER_MULTIHIT_PRINT_EXTRA_ROWS`). Labs `mhc1-sc-{player-s1,player-s2,opponent-s1,opponent-s4}-off` (`--match-damage`): SE 239 and the Speed Boost print -4 -> 0, mass 4 -> 0 each.
+Labs: `tools/integration/oxr2/makeLabs.py` writes `tools/battle-lab/oxr2-{dig-sand,dig-sandslow,fly-sand,bounce-sand}-{player,opponent}-{on,off}.json` (a Golem Dig / Pidgeot Fly / Bounce vs a Chansey Sandstorm; dig-sandslow has the Dig user acting first). OFF results (`--match-damage`): `oxr2-dig-sand-player-off` SE mass 12 -> 0 (print mass 30 -> 0), `oxr2-dig-sandslow-player-off` 0 -> 0, `oxr2-{fly,bounce}-sand-player-off` 0 (the Fly / Bounce second turn already matched), all four opponent-side OFF labs 0; chg1-* labs unchanged. Test: `tests/oxr1OffShellBellLoop.test.ts` gained the Speed Boost SE 239 at 898 (mhc1-sc-player-s1-off, seed 41).
+
+**T2 / T2X / T2Y OFF (`rescoreAll.sh` + `soundScoreboard.py`, 0 missing / 0 extra).**
+| | before (exact / offset, mass) | after |
+|---|---|---|
+| T2 OFF (24 seeds) | 951 / 182, 317 | 952 / 181, 314 (mechanism 1; mechanism 2 no window) |
+| T2X OFF (12 seeds) | 381 / 125, 326 | 383 / 123, 312 |
+| T2Y OFF (12 seeds) | 382 / 80, 188 | 382 / 80, 188 (unchanged) |
+ON was not re-scored (OFF-only code path; the census proves it).
+
+**Census 0..199** (`lsd194Census.sh`, `rst197CensusDelta.py --digest`): mechanism 1 vs `98a4ca246`: ON eventsDigest identical 200 / 200, byte-identical 2/2; OFF identical 200 / 200 with 13 battles whose commands changed (the inserted lead `move-animation`). Mechanism 2 vs `8f2950f4a`: ON and OFF identical 200 / 200, 0 command changes.
+
+**Tests / checks.** `tests/randomRoundSoak*.test.ts` (9 files), `tests/lbrd.test.ts`, the 16 files that import the presentation file and mention locked turns / Dig / Fly / Bounce, and the 13 that mention Speed Boost / multi-hit pass; no pin moved; no residual pin of the touched constants in tests/ (grep `LOCKED_TURN|lockedTurnPrintLead|SPEED_BOOST`). `tests/helpers/iu120Rows.ts` holds none of these. `npm run typecheck`, `npm run test:gate`, `npm run build`: see the final report. No move animation script or `moveAnimSounds.ts` was touched.
+
+**Left (T2X OFF 312).**
+- s4037 d20 / d30 Dig second-turn hit +5 / +6 (stat SE before it is +1): the 263 vs 257 frames between the stat SE and the hit sit in the end-of-turn print + turn lead after a player stat row; an OFF lab with the same shape was not found (a Ninjask Speed Boost vs Chansey Splash showed no Speed Boost print in the ROM, so the s4037 stat row is another ability / item). Undiagnosed.
+- 01b (s520 d6 switch-out +11, s7778 d4 party summary -10, s4037 d22 +3), 01a (faint cries s520 d6 +6, s4827 d23 +5), Surf (s5321 d28 -5, s3686 d3 -4), bgm s1328 d16 -11.
+- the foe-first +7 vs +3 split rests on four ROM windows (two labs, T2 s3738, T2X s1328); a weather-free Sandstorm-first lab (e.g. Rain Dance first) would pin it.
