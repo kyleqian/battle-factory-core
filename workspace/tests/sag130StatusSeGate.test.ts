@@ -127,6 +127,14 @@ const ANCHOR_TYPES = new Set(["status", "message", "hp", "stat", "status-icon"])
 type Anchor = { k: number; animation: string; side: "player" | "opponent"; path: string; gateFlag: boolean; gate: number;
   gatePath: string | null; length: number; on: number; off: number; orderOk: boolean };
 
+// prz2 (prz1 recipe, docs/aud251-s11-scoreboard-refresh.md "prz1"; ROM rows T2 ON s165 si41 / si43, s3738 si93, s5569 si39 for the head, s2741 si5, s2230 si3 / si7 and lab chs1-prz-short-on for the hp tail): two Scene ON-only
+// frames the status-SE gate does not care about: BattleScript_MoveUsedIsParalyzed's head print holds 64 + 1 (OFF 64 + 3), and the hp of a neutral hit before BattleScript_MoveEffectParalysis has no 28-row floor but bar + 1 + tail 7
+// (as chs1's confusion secondary), the ROM's PRZ exec 7 rows after the hp wait. Each is read at the other scene's value here, as cfa1 / chs1 do for confusion.
+const prz2NeutralHitParalysisNext = (commands: any[], i: number): boolean =>
+  commands[i + 1]?.type === "status-animation" ? commands[i + 1].animation === "PRZ" : commands[i + 1]?.type === "status" && commands[i + 2]?.type === "status-animation" && commands[i + 2].animation === "PRZ";
+const prz2PreMoveParalysisOffHold = (c: any, events: any[]): any =>
+  c.type === "message" && c.timing?.holdFrames === 67 && events.find((e: any) => e.sequence === c.eventSequence)?.payload.messageId === "STRINGID_PKMNISPARALYZED"
+    ? { ...c, timing: { ...c.timing, holdFrames: 65 } } : undefined;
 /**
  * Per Scene ON status-animation command of a battle: the path (the print right before it on the after-print paths, else
  * "inflicted"), its order, and the frames from the nearest preceding anchor command (status / message / hp / stat / status-icon,
@@ -138,7 +146,7 @@ function anchors(seed: number): { anchors: Anchor[]; unanchored: number; offAnim
   // chs1: the hit's hp command before a confusion secondary has no 28-row floor (bar + 1 + tail 7, ROM lab chs1-conf-short-on) and Scene OFF's hp keeps the floor;
   // this test is about the status-SE gate alone, so read that hp at the floor on both sides.
   const on = battleSegments(seed, "on").flatMap((s) => s.commands.map((c: any, i: number) => ({
-    c: c.type === "hp" && c.timing?.tailFrames === 7 && c.timing.minimumFrames === 0 && s.commands[i + 1]?.type === "status-animation"
+    c: c.type === "hp" && c.timing?.tailFrames === 7 && c.timing.minimumFrames === 0 && (s.commands[i + 1]?.type === "status-animation" || prz2NeutralHitParalysisNext(s.commands, i))
       ? { ...c, timing: { minimumFrames: 28 } } : c,
     events: s.events,
   })));
@@ -146,11 +154,12 @@ function anchors(seed: number): { anchors: Anchor[]; unanchored: number; offAnim
   // tests/hse2OffStatusHeads.test.ts); this test is about the status-SE gate alone, so read that print at the ON hold (cfx1: 64 + 1).
   // pmk1: the Scene OFF "is in love" head (64 + 3 + 3) is read at the ON head hold 64 + 1 as well.
   // cre1: the OFF used print also holds the used move's attackcanceler -> attackstring gap (71 + gap - 1 = 70 / 71 / 72), read at 65 too.
-  const confusionOffHold = (c: any, events: any[]) => c.type === "message" && (c.timing?.holdFrames === 71 || c.timing?.holdFrames === 67 || c.timing?.holdFrames === 70 || c.timing?.holdFrames === 72)
+  // prz2: the Scene OFF paralysis head print (64 + 3) is read at the ON hold 64 + 1 as well (prz2PreMoveParalysisOffHold).
+  const confusionOffHold = (c: any, events: any[]) => prz2PreMoveParalysisOffHold(c, events) ?? (c.type === "message" && (c.timing?.holdFrames === 71 || c.timing?.holdFrames === 67 || c.timing?.holdFrames === 70 || c.timing?.holdFrames === 72)
     && events.find((e: any) => e.sequence === c.eventSequence)?.payload.messageId === "STRINGID_PKMNISCONFUSED"
     ? { ...c, timing: { ...c.timing, holdFrames: 65 } }
     : c.type === "message" && (c.timing?.holdFrames === 70 || c.timing?.holdFrames === 67) && events.find((e: any) => e.sequence === c.eventSequence)?.payload.messageId === "STRINGID_PKMNINLOVE"
-      ? { ...c, timing: { ...c.timing, holdFrames: 65 } } : c;
+      ? { ...c, timing: { ...c.timing, holdFrames: 65 } } : c);
   // opr1: Scene OFF's Yawn-sleep print waits 11 rows (a move-animation hold before the print, ROM MoveEnd + 12); that is not a status-animation gate, so drop it here.
   const opr1YawnOffPause = (c: any, events: any[]) => c.type === "move-animation" && c.timing?.minimumFrames === 11
     && events.find((e: any) => e.sequence === c.eventSequence)?.provenance?.sourceLabel === "BattleScript_YawnMakesAsleep";
