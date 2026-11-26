@@ -4360,6 +4360,8 @@ function sceneOffMissTurnEnd(
  * spl2 (ROM labs ais5-*-off and spl2-perish-menu-odd-off, Scene OFF): a turn that ends on the Perish Song count print (BattleScript_PerishSongCountGoesDown:
  * printstring, waitmessage, end2) opens its action menu 3 rows before the generic 8-row turn end does. The lab's A mash accepts the action-menu press on
  * frame 586 (presses on even frames) / 587 (odd frames) after the last count print's first glyph 477 (sp1-52: engine 590 / 589 before), so the menu is ready on 586.
+ * Measured only after Splash's print or the cast's "faint in three" print; the paralysis / "But it failed!" / recoil / not-affected tails (seed 2741's ROM
+ * frames, psw2) keep the generic row count.
  */
 const SCENE_OFF_PERISH_COUNT_TURN_END_TRIM_ROWS = 3;
 function sceneOffPerishCountTurnEnd(
@@ -4372,7 +4374,17 @@ function sceneOffPerishCountTurnEnd(
   while (index >= 0 && commands[index]!.type === "sprite-visibility") index -= 1;
   const printed = commands[index];
   if (printed?.type !== "message") return false;
-  return events.find((event) => event.sequence === printed.eventSequence)?.provenance?.sourceLabel === "BattleScript_PerishSongCountGoesDown";
+  const last = events.findIndex((event) => event.sequence === printed.eventSequence);
+  if (events[last]?.provenance?.sourceLabel !== "BattleScript_PerishSongCountGoesDown") return false;
+  let first = last;
+  while (first > 0 && events[first - 1]!.provenance?.sourceLabel === "BattleScript_PerishSongCountGoesDown") first -= 1;
+  for (let back = first - 1; back >= 0; back -= 1) {
+    const previous = events[back]!;
+    if (previous.payload.kind === "set-battler-sprite-visibility" && previous.provenance?.opcodeName === "B_SCR_OP_MOVEEND") continue;
+    if (previous.payload.kind !== "message") return false;
+    return previous.provenance?.sourceLabel === "BattleScript_EffectSplash" || previous.payload.messageId === "STRINGID_FAINTINTHREE";
+  }
+  return false;
 }
 export function turnEndTimingAfterRelease(
   commands: readonly BattleResolutionPresentationCommand[], events: readonly BattleKernelSemanticEvent[],
