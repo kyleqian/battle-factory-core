@@ -1095,7 +1095,6 @@ export const LIVE_SUBSTITUTE_DOLL_DEFENDER_CELLS: ReadonlyMap<number, readonly (
   [34, ["player", "opponent"]], // Body Slam
   [53, ["player", "opponent"]], // Flamethrower
   [44, ["player", "opponent"]], // Bite
-  [128, ["player", "opponent"]], // Clamp
   [25, ["player", "opponent"]], // Mega Kick
   [98, ["opponent"]], // Quick Attack (player: unresolved residual inside the doll box)
   [38, ["opponent"]], // Double-Edge (player: unresolved history residual)

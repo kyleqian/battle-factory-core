@@ -2,11 +2,11 @@
  "schema": "issue142-shadow-rows/v1",
  "generated": "tools/integration/issue142ShadowRows.ts",
  "summary": {
-  "rows": 236,
+  "rows": 238,
   "needsFix": 128,
   "wronglyDrawn": 6,
   "alreadyCorrect": 40,
-  "notInWindow": 68,
+  "notInWindow": 70,
   "unresolved": 0,
   "needsFixIds": [
    5,
@@ -9788,6 +9788,64 @@
     ],
     "bodyContainsWindowStart": true,
     "otherCandidates": []
+   }
+  },
+  {
+   "id": 128,
+   "move": "CLAMP",
+   "orientation": "player",
+   "duration": 28,
+   "activationFrame": 212,
+   "windowStart": 222,
+   "ageOffset": 0,
+   "shadowRow": -10,
+   "inWindow": false,
+   "offsetWindowStartMinusActivation": 10,
+   "drawnRows": [],
+   "partialRows": [],
+   "currentlyDrawn": null,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/clamp-player-shellder-opponent-onix.json",
+    "activation": "clp1 (docs/aud251-s11-scoreboard-refresh.md \"clp1\"): idle lead 10 before the dense window 222..249 (ROM gAnimScriptActive 37 + 1 = idle 10 + live 28), the Bite shape",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "supervisor 2026-11-26: Clamp joins the absent ids (window starts after activation, as Bite)"
+   }
+  },
+  {
+   "id": 128,
+   "move": "CLAMP",
+   "orientation": "opponent",
+   "duration": 28,
+   "activationFrame": 212,
+   "windowStart": 222,
+   "ageOffset": 0,
+   "shadowRow": -10,
+   "inWindow": false,
+   "offsetWindowStartMinusActivation": 10,
+   "drawnRows": [],
+   "partialRows": [],
+   "currentlyDrawn": null,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/clamp-opponent-shellder-player-onix.json",
+    "activation": "clp1 (docs/aud251-s11-scoreboard-refresh.md \"clp1\"): idle lead 10 before the dense window 222..249 (ROM gAnimScriptActive 37 + 1 = idle 10 + live 28), the Bite shape",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "supervisor 2026-11-26: Clamp joins the absent ids (window starts after activation, as Bite)"
    }
   }
  ]
