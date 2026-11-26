@@ -7073,3 +7073,35 @@ Will-O-Wisp (`etp1-willowisp{,3}-{on,off}`, `aud260-willowisp-{opponent,player}-
 ### Tools / check
 
 `tools/integration/fbs1/`: `makeLabs.py` (the labs), `romSeek.py LAB [max] [first]` (ROM seed that procs), `engineSeek.ts LAB DAMAGE FRZ|BRN [max]` + `seeds.sh seek.txt...` (engine seed), `engineSeeds.txt` (the 32 seeds), `run.sh OUTDIR SEEDS [filter]` (labCompare per lab with its seed), `controls.{sh,txt}`, `recipe.patch`. Evidence (git-ignored): `.integration/evidence/fbs1/` (`base/`, `edit/`, `ctl-base/`, `ctl-edit/`, `t2edit/`, seek files, summaries). The scratch edit was applied to `src/engine/moveAnimSounds.ts` and reverted; `git diff 9d4c836d1 -- src tests` is empty. `npm test` was not run (banned by the step; the targeted test files above were run instead); `npm run build` was not run either (no src change is committed).
+
+## wsh3: Wish Comes True heal SE (t2k14 Next item 3): a lead behind a message tail, measured; the hp-tail windows are a different, unsolved term (measurement only; engine frozen at `5f8e02d71`, src / tests at `9d4c836d1`)
+
+**Answer: the -4 / -5 windows (s3738 d4 / d12 / d22 / d26) are all behind a message tail; a lead of 5 on the Wish SE in that shape alone takes them to 0 / +1 and moves no lab. Recipe: `tools/integration/wsh3/recipe.patch`** (`git apply` from the repo root; one constant + a 4-line predecessor test in the `WISH_HEAL` branch of `emitGeneralAnimSounds`, `moveAnimSounds.ts`; checked to apply on `9d4c836d1`). T2 ON **2,500 -> 2,468** (exact 4,509 -> 4,513, 0 / 0 missing / extra; the whole delta is `move-animation SE` 2,002 -> 1,970), OFF 353 / 950 **unchanged** (Wish heal is a Scene ON `general-animation` only). The t2k14 estimate was about -50: the hp-tail window (d30, -10, mass 20) is not covered (below), so the ceiling of this recipe is -32 of the 56.
+
+### What precedes the Wish heal (engine commands before the `WISH_HEAL` command, `wishPred.py` on the t2k14 cmdtrace; ROM rows from the probes)
+
+| window | engine predecessor (sprite-visibility pair skipped) | engine cmd - ROM `MoveEnd` | ROM `WishComesTrue+0x0` - `MoveEnd` | ENG - ROM SE 140 / 179 (step) | mass |
+|---|---|---|---|---|---|
+| s3738 d4 | `message` (after the hit's hp) | 0 | 9 | -5 | 10 |
+| s3738 d12 | `message` (Follow Me, then a move that missed) | +1 | 9 | -4 | 8 |
+| s3738 d22 | `message` (after the hit's hp) | 0 | 9 | -5 | 10 |
+| s3738 d26 | `message` (Wish's failure print) | 0 | 8 | -4 | 8 |
+| s3738 d30 | `hp` (b1, 65 > 37, min 28) | -5 | 9 | **-10** | 20 |
+| s3738 d6 | `hp` (b1, 131 > 122, min 28) | +14 | 9 | **0** | 0 |
+
+ROM side: `MoveEnd+0x0` -> `WishComesTrue+0x0` is 8 .. 9 rows, `+0xd` (playanimation) 2 rows later, and **SE 140 is `WishComesTrue+0x0` + 37 in every window except d6** (d4 660 -> 697, d12 503 -> 540, d22 580 -> 617, d26 442 -> 479, d30 542 -> 579; SE 179 is +75 behind it). The engine plays SE 140 at its command + 41 (`WISH_HEAL_SCRIPT_AGE` 6 + script row 35). The labs put the ROM SE at command + 42 (`wsh2-wish-opp-on`: command 1623, ROM SE 1665, ENG 1664), i.e. the lab's command sits at `MoveEnd` + 4 / `WishComesTrue` - 5. Behind a message tail the T2 engine command sits at `MoveEnd` + 0 / + 1 (`WishComesTrue` - 8 .. -9), 4 .. 5 rows earlier than in the labs: the offset is the command's start, not the age, so a lead keyed on the predecessor is the lab-safe shape (the labs are hp-tail ones).
+
+### Recipe and result
+
+`WISH_HEAL_MESSAGE_TAIL_LEAD = 5`; in the `WISH_HEAL` branch, walk back over `sprite-visibility` commands in the same segment and, if the command before them is a `message`, play the SE at age `WISH_HEAL_SCRIPT_AGE + 5` instead of 6. Scratch-measured per lead (s3738 only, `prz1/t2sub.sh`, ON): base mass 169, lead 4 -> 137, lead 5 -> 137 (the four windows are -5 / -4 / -5 / -4, so 4 and 5 leave the same 4 mass: 5 is picked for the two hit-then-message windows; d12 / d26 end at +1). Full ON rescore with lead 5: **2,468**.
+
+- Labs touched: none. The six Wish labs (`aud242k-wish-player-on`, `etp1-wish-on`, `wsh1-wish-on`, `wsh1b-wish{dig,sub}-on`, `wsh2-wish-opp-on`; `labCompare.sh --scene auto --match-damage --reuse-rom --rom-from .integration/evidence/t2k14/lab-wish`) have identical SUMMARY lines before and after (mass 4 / 6 / 6 / 24 / 7 / 6; the SE 140 / 179 rows stay -1; `DAMAGE same` in all six). Their engine predecessor is an `hp` command, so the branch never fires.
+- Tests it would move: none. With the recipe applied, the 19 test files that mention `WISH_HEAL` / `WishHeal` / `wsh1` / `aud242k-wish` / `emitGeneralAnimSounds` / `moveAnimSounds` (1,961 passed / 18 skipped) and 26 aud242 / aud249 / aud250 / aud26x / etp / hit2 / fcm test files (285 / 285) pass. `npm test` was not run (banned by the step).
+
+### Not solved: the hp-tail windows (d30 -10, d6 0)
+
+Both are `hp` (b1, `minimumFrames` 28) -> sprite-visibility pair -> Wish, yet d30 is -10 and d6 is 0 (and the labs, also hp-tail, are -1), so **no rule on the previous command separates them**; a lead of 10 behind an hp tail fixes d30 (-20 mass) and breaks d6 (+20): net 0, not landed. What differs is the hp bar's ROM duration, which the engine's fixed 28 rows does not follow: `HitFromAtkAnimation+0x8` ex2 -> ex0 is 29 rows for 28 hp (d30), 10 rows for 9 hp (d6, ROM `+0xa` 525 against the engine's command start 543), so the engine's Wish command is 9 rows ahead of the ROM's `MoveEnd` in d30 (-5, with `WishComesTrue` - 14) and 14 rows behind it in d6 (+14). In d6 the ROM's SE is also 9 rows later after the playanimation row (`+0xd` ex2 542 -> SE 586 = +44 against 35 in the other five windows; unexplained, the script rows between are the same). That makes d6's 0 a coincidence of two opposite errors (late hp tail +18, later ROM SE -9 ... net 0 against the aligned hit SE), so a Wish-only fix there would be wrong; the real term is the hp bar duration after a b1 hit (every later row in those windows carries it), which is a separate item. Probe: `wsh3/p/on/3738-d6.cmp.txt` (new; the other five are the t2k14 probes).
+
+### Tools / check
+
+`tools/integration/wsh3/`: `recipe.patch`, `wishPred.py CMDTRACE.json` (the predecessor listing above). The T2 subset run is `tools/integration/prz1/t2sub.sh OUTDIR on 3738` (9 s). Evidence (git-ignored): `.integration/evidence/wsh3/` (`base/`, `wl4/`, `wl5/` subset runs, `t2/` ON and `t2off/` OFF full rescores with the recipe, `lab-after/`, `p/on/3738-d6.cmp.txt`). The scratch edit was applied to `src/engine/moveAnimSounds.ts` and reverted; `git diff 9d4c836d1 -- src tests` is empty. `npm run build` was not run (no src change is committed).
