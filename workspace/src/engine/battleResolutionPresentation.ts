@@ -3756,6 +3756,19 @@ const ITEM_HEAL_HP_TIMING = Object.freeze({ minimumFrames: 0 } as const);
  * (hie1-shellbell-{off,on}: ROM text run 82 vs the end2 path's 79).
  */
 const SHELL_BELL_HP_TIMING = Object.freeze({ minimumFrames: 0, tailFrames: 3 } as const);
+/**
+ * frc1 (Scene ON; labs frc1-shellbell-ko-sendin-*, T2 s2 d6 / d12, T2X s4774 d5 / d13, s4827 d1, T2Y s4287 d13): the holder's Shell Bell heal after a KO falls from `ItemHealHP_Ret` through `MoveEnd` into
+ * `BattleScript_GiveExp` and the foe's `FaintedMonSendOutNew` (the draw-party-status-summary event right after the heal's hp-change). The ROM's hp row is `ItemHealHP_Ret+0x18` ex1 + 2 rows of the bar
+ * (the heal's own length) and GiveExp 5 rows after its last execution; the engine's hp command starts 2 rows before that ex1 row (the same -2 as the non-KO heal), so the summary command, which leads 19 from
+ * the GiveExp row (ROM GiveExp -> SE 114 = 19, both scenes), came 4 rows early (ROM GiveExp 682 vs summary command 678). Scene OFF's chain fits (its message path runs 4 rows later) and is untouched.
+ */
+const SHELL_BELL_KO_SEND_IN_ON_EXTRA_ROWS = 4;
+const SHELL_BELL_KO_SEND_IN_ON_HP_TIMING = Object.freeze({ minimumFrames: 0, tailFrames: SHELL_BELL_HP_TIMING.tailFrames + SHELL_BELL_KO_SEND_IN_ON_EXTRA_ROWS } as const);
+function shellBellKoSendInHpTiming(events: readonly BattleKernelSemanticEvent[], hpChangeIndex: number): BattleHpTiming | null {
+  const heal = events[hpChangeIndex]!;
+  return heal.provenance?.sourceLabel === "BattleScript_ItemHealHP_Ret" && events[hpChangeIndex + 1]?.payload.kind === "draw-party-status-summary"
+    ? SHELL_BELL_KO_SEND_IN_ON_HP_TIMING : null;
+}
 /** hie4: ... and the blank box run before the prompt is 1 row longer than the end2 path's (ROM 7 vs 6, both scenes): turn-end 9 after a Shell Bell heal. */
 const SHELL_BELL_TURN_END_TIMING = Object.freeze({ minimumFrames: 9 } as const);
 /**
@@ -7909,7 +7922,7 @@ export function projectBattleResolutionCommands(
         timing: health.healthValue === INSTANT_HP_BAR_DROP ? instantHpDropTiming(events, health.eventSequence)
           : drainRole === "seeded" ? LEECH_SEED_DRAIN_SEEDED_HP_TIMING
           : drainRole === "receiver" ? LEECH_SEED_DRAIN_RECEIVER_HP_TIMING : knockoffHpTiming(events, index, beforeRules)
-            ?? ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 ? loopFinalHealHpTiming(events, index) ?? hitSelfStatChangeHpTiming(events, index) : null) ?? hpPrintTailTiming(event, events, index),
+            ?? ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 ? loopFinalHealHpTiming(events, index) ?? hitSelfStatChangeHpTiming(events, index) : shellBellKoSendInHpTiming(events, index)) ?? hpPrintTailTiming(event, events, index),
       }));
       if (payload.to === 0) zeroHpBattlers.add(battler);
       continue;
@@ -8163,7 +8176,7 @@ export function projectBattleResolutionCommands(
             : opponentPartySummaryDrawTiming(lastFaintBattler === 1, event.provenance?.sourceLabel === "BattleScript_DoSwitchOut", (() => {
               const work = lastFaintBattler === 1 ? faintReplacementChoiceWork(beforeRules, currentField, events, index) : null;
               return work === null ? 0 : aiReplacementChoiceExtraFrames(work);
-            })(), commands[commands.length - 1]?.type === "hp" && commands[commands.length - 1]!.timing === SHELL_BELL_HP_TIMING, lastFaintBattler === 1 ? weatherKoTailRows(events, index, afterRules) : 0)
+            })(), commands[commands.length - 1]?.type === "hp" && (commands[commands.length - 1]!.timing === SHELL_BELL_HP_TIMING || commands[commands.length - 1]!.timing === SHELL_BELL_KO_SEND_IN_ON_HP_TIMING), lastFaintBattler === 1 ? weatherKoTailRows(events, index, afterRules) : 0)
           : undefined,
       }));
       continue;
