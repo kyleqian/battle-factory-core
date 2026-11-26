@@ -2776,6 +2776,7 @@ const ALL_STATS_UP_ANIMATION_PC = (() => {
 })();
 /** rcl1: effectivenesssound row -> the stat-animation request's first poll = 45 + the bar's rows (|from - to| + 1) = 46 + |from - to|: lab 23 HP / 24-row bar 69 rows, T2 s7295 d0 98 HP / 99 rows 144 rows; both scenes. */
 const ALL_STATS_UP_SE_FIXED_ROWS = 46;
+const SPEED_BOOST_SE_FIXED_ROWS_OFF = 55;
 /**
  * sgs134 (docs/sgs134-se-gate-other-requests.md): the controller's IsBattleSEPlaying rows before the OTHER gated requests, seg127's rule
  * clamp(seRows[songId] - (fixedRows + HP-bar rows), 0, 29) over the segment's kernel events with the ROM-measured fixed rows
@@ -2787,7 +2788,7 @@ const ALL_STATS_UP_SE_FIXED_ROWS = 46;
  * closed (0) by any print but the multi-hit loop's EMPTYSTRING3 (waitmessage 1) and by any animation script in between (its Cmd_end
  * drains the SE); HIT_ANIMATION is a sprite blink. kno3: B_ANIM_ITEM_KNOCKOFF waits the same way (43 fixed rows, kno2). Every other request (Speed Boost, held items, ...) presents 0.
  */
-function sgs134RequestSeGate(events: readonly BattleKernelSemanticEvent[], index: number): number {
+function sgs134RequestSeGate(events: readonly BattleKernelSemanticEvent[], index: number, sceneOff = false): number {
   const payloads = events.map((e) => e.payload);
   const request = payloads[index]!;
   if (request.kind !== "animation") return 0;
@@ -2829,6 +2830,8 @@ function sgs134RequestSeGate(events: readonly BattleKernelSemanticEvent[], index
       && (nextId === "STRINGID_DEFENDERSSTATFELL" || nextId === "STRINGID_ATTACKERSSTATROSE")) fixedRows = 44;
     // rcl1: AllStatsUp's own `playstatchangeanimation` straight after the hit's `datahpupdate` (no stat change in front of it): 46 + the bar's |from - to| (rca1-ap-*-on, both scenes: SE row to the exec row 69 for a 23-HP bar).
     else if (previous?.kind === "hp-change" && events[index]!.provenance?.programCounter === ALL_STATS_UP_ANIMATION_PC) fixedRows = ALL_STATS_UP_SE_FIXED_ROWS;
+    // sse1: Speed Boost's `playanimation` after the last hit's MoveEnd rows, Scene OFF (labs sse1-sb-hit-*: SE 13 -> the script's exec row 55 + the bar's rows).
+    else if (sceneOff && events[index]!.provenance?.sourceLabel === "BattleScript_SpeedBoostActivates" && previous?.kind === "set-battler-sprite-visibility") fixedRows = SPEED_BOOST_SE_FIXED_ROWS_OFF;
   } else if (request.animationId === "ITEM_KNOCKOFF") {
     fixedRows = ITEM_KNOCKOFF_SE_FIXED_ROWS;
   } else if (request.animationId === "MOVE_ANIMATION") {
@@ -3495,6 +3498,22 @@ function allStatsUpAfterResultMessage(events: readonly BattleKernelSemanticEvent
  * `chosenstatus2animation` of BattleScript_MoveEffectConfusion executes at E0 + drain + 8, the status SE 3 rows later (+ IsBattleSEPlaying's wait, seg127). The hp command is bar + 1 + tail, so tail 7; no 28-row floor.
  */
 const HP_CONFUSION_SECONDARY_TAIL_FRAMES = 7;
+/**
+ * sse1 (Scene OFF; T2X s4037 d6 / d20 / d29 / d33, s7289 d6; labs sse1-sb-* / sse1-bry-*): a hit's `datahpupdate`, the two MoveEnd rows, then a stat raise that is the turn's next script: Speed Boost's
+ * `BattleScript_SpeedBoostActivates` (end of turn right after the last hit) or a stat berry's `BattleScript_BerryStatRaiseEnd2` (Scene OFF: its held-item `playanimation` is a 33-row Pausex20, then
+ * `statbuffchange` -> `BattleScript_StatUp`). ROM: the stat animation (the stats-change command's start) is the `datahpupdate` row + 17 (Speed Boost) / + 54 (berry) in every window and lab (bars 8 .. 64);
+ * the engine's hp command (28-row floor) + the MoveEnd sprite rows (+ the berry's `stat` row) put it ~16 / ~50 rows earlier, by the bar length less the floor. The tail replaces the floor and the
+ * stats-change command's first print lands one row later (the ROM's print is the animation start + 78 rows, the command's 76 + hold 1 = 77, as rcl1's AllStatsUp).
+ */
+const HP_MOVEEND_SPEED_BOOST_TAIL_FRAMES_OFF = 16;
+const HP_MOVEEND_BERRY_STAT_RAISE_TAIL_FRAMES_OFF = 50;
+const MOVEEND_STAT_RAISE_PRINT_EXTRA_HOLD_ROWS = 1;
+function hpMoveEndStatRaise(events: readonly BattleKernelSemanticEvent[], index: number): "speed-boost" | "berry" | null {
+  if (BATTLE_SCRIPT_PROGRAM.instructions[events[index]!.provenance?.programCounter ?? -1]?.opcodeName !== "B_SCR_OP_DATAHPUPDATE") return null;
+  if (events[index + 1]?.provenance?.opcodeName !== "B_SCR_OP_MOVEEND" || events[index + 2]?.provenance?.opcodeName !== "B_SCR_OP_MOVEEND") return null;
+  const label = events[index + 3]?.provenance?.sourceLabel;
+  return label === "BattleScript_SpeedBoostActivates" ? "speed-boost" : label === "BattleScript_BerryStatRaiseEnd2" ? "berry" : null;
+}
 /** The rows between this `datahpupdate` and the next event when that is a MoveEnd receipt (d), or null. */
 function hpMoveEndLeadRows(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
   const event = events[index]!;
@@ -3730,6 +3749,8 @@ interface HpLeadRows {
   readonly focusBand: boolean;
   /** rcl1: the next kernel event is AllStatsUp's `playstatchangeanimation` (straight after `datahpupdate`). */
   readonly allStatsUpNext: boolean;
+  /** sse1: a Speed Boost / stat berry raise follows the hit's two MoveEnd rows. */
+  readonly moveEndStatRaise: "speed-boost" | "berry" | null;
   /** chs1: the next kernel event is the hit's confusion secondary (`BattleScript_MoveEffectConfusion`'s status animation). */
   readonly confusionSecondaryNext: boolean;
   readonly paralysisSecondaryNext: boolean;
@@ -3841,6 +3862,15 @@ function applyHpHitTails(
     const itemAnimation = hit && leads.itemAnimationRows !== null && rest[0]?.type === "sprite-visibility" && rest[1]?.type === "sprite-visibility" && rest[2]?.type === "general-animation";
     if (hit && leads.sceneOff && leads.itemAnimationRows !== null && rest[0]?.type === "sprite-visibility" && rest[1]?.type === "sprite-visibility" && rest[2]?.type === "move-animation") {
       commands[index] = Object.freeze({ ...command, timing: Object.freeze({ minimumFrames: 0 }) });
+      continue;
+    }
+    const moveEndStatRaise = hit && leads.sceneOff && leads.moveEndStatRaise !== null && rest[0]?.type === "sprite-visibility" && rest[1]?.type === "sprite-visibility"
+      && (rest[2]?.type === "stats-change" || (rest[2]?.type === "stat" && rest[3]?.type === "stats-change")) ? leads.moveEndStatRaise : null;
+    if (moveEndStatRaise !== null) {
+      const statsChange = (rest[2]!.type === "stats-change" ? rest[2] : rest[3]) as Extract<BattleResolutionPresentationCommand, { type: "stats-change" }>;
+      const at = commands.indexOf(statsChange);
+      commands[at] = Object.freeze({ ...statsChange, timing: Object.freeze({ ...statsChange.timing, holdFrames: (statsChange.timing.holdFrames ?? 0) + MOVEEND_STAT_RAISE_PRINT_EXTRA_HOLD_ROWS }) });
+      commands[index] = Object.freeze({ ...command, timing: Object.freeze({ minimumFrames: 0, tailFrames: moveEndStatRaise === "berry" ? HP_MOVEEND_BERRY_STAT_RAISE_TAIL_FRAMES_OFF : HP_MOVEEND_SPEED_BOOST_TAIL_FRAMES_OFF }) });
       continue;
     }
     const tailFrames = statsChangeNext ? (leads.sceneOff ? HP_STATS_CHANGE_TAIL_FRAMES_OFF : HP_STATS_CHANGE_TAIL_FRAMES)
@@ -7268,7 +7298,7 @@ export function projectBattleResolutionCommands(
         const afterResult = allStatsUpAfterResultMessage(events, index);
         const execLead = (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 ? HP_STATS_CHANGE_EXEC_TAIL_FRAMES - HP_STATS_CHANGE_TAIL_FRAMES : 0;
         const resultLead = afterResult ? ALL_STATS_UP_AFTER_RESULT_MESSAGE_EXEC_ROWS - execLead : 0;
-        const seGate = sgs134RequestSeGate(events, index) + resultLead;
+        const seGate = sgs134RequestSeGate(events, index, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0) + resultLead;
         statsChanges.push({
           at: commands.length, battler: singlesBattler(payload.battler ?? -1, "stats change"), sequence: event.sequence,
           argument: params.animArg, frames: seGate + statsChangeSpan(params).addedRows, seGate,
@@ -7496,7 +7526,7 @@ export function projectBattleResolutionCommands(
       const messageRows = drainRole === null ? hpMessageLeadRows(events, index) : null;
       const faintNext = drainRole === null && hpFaintNext(events, index);
       const hitEffectMessage = HP_HIT_EFFECT_OPCODES.has(events[index + 1]?.provenance?.opcodeName ?? "") || hitAllLoopEmptyBoxTiming(events, index + 1) !== null;
-      hpLeadRows.set(health.eventSequence, { tick: hpTickKind(event), wrapSecondary: events[index + 1]?.provenance?.programCounter === WRAP_SECONDARY_PC, uproarSecondary: events[index + 1]?.provenance?.programCounter === UPROAR_SECONDARY_PC, moveEndRows, messageRows, faintNext, hitEffectMessage, barExecution: health.instructionExecution, recoil: event.provenance?.programCounter === RECOIL_PC, drain: event.provenance?.programCounter === DRAIN_PC, focusBand: focusBandNext(events, index), allStatsUpNext: events[index + 1]?.provenance?.programCounter === ALL_STATS_UP_ANIMATION_PC, confusionSecondaryNext: events[index + 1]?.payload.kind === "status-animation" && events[index + 1]!.provenance?.sourceLabel === MOVE_EFFECT_CONFUSION_SCRIPT, paralysisSecondaryNext: events.slice(index + 1, index + 3).some((next) => next.payload.kind === "status-animation" && next.provenance?.sourceLabel === "BattleScript_MoveEffectParalysis"), itemAnimationRows: drainRole === null ? hpItemAnimationRows(events, index) : null, itemAnimationSeGate: drainRole === null ? hpItemAnimationSeGate(events, index) : 0, pendingSeSong: drainRole === null ? pendingBattleSeSong(events, index) : null, weatherIterationsAfter: hpTickKind(event) === "weather" ? Math.max(0, singlesBattlerCount - 1 - beforeRules.battlerByTurnOrder.indexOf(battler)) : 0, barRows: seedDrainInSegment ? battleHealthBarAnimationFrames({ maxHp: (battler === 0 ? currentField.player : currentField.opponent).maxHP, from: payload.from, to: payload.to }) + 1 : 0, sceneOff: (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 });
+      hpLeadRows.set(health.eventSequence, { tick: hpTickKind(event), wrapSecondary: events[index + 1]?.provenance?.programCounter === WRAP_SECONDARY_PC, uproarSecondary: events[index + 1]?.provenance?.programCounter === UPROAR_SECONDARY_PC, moveEndRows, messageRows, faintNext, hitEffectMessage, barExecution: health.instructionExecution, recoil: event.provenance?.programCounter === RECOIL_PC, drain: event.provenance?.programCounter === DRAIN_PC, focusBand: focusBandNext(events, index), allStatsUpNext: events[index + 1]?.provenance?.programCounter === ALL_STATS_UP_ANIMATION_PC, moveEndStatRaise: hpMoveEndStatRaise(events, index), confusionSecondaryNext: events[index + 1]?.payload.kind === "status-animation" && events[index + 1]!.provenance?.sourceLabel === MOVE_EFFECT_CONFUSION_SCRIPT, paralysisSecondaryNext: events.slice(index + 1, index + 3).some((next) => next.payload.kind === "status-animation" && next.provenance?.sourceLabel === "BattleScript_MoveEffectParalysis"), itemAnimationRows: drainRole === null ? hpItemAnimationRows(events, index) : null, itemAnimationSeGate: drainRole === null ? hpItemAnimationSeGate(events, index) : 0, pendingSeSong: drainRole === null ? pendingBattleSeSong(events, index) : null, weatherIterationsAfter: hpTickKind(event) === "weather" ? Math.max(0, singlesBattlerCount - 1 - beforeRules.battlerByTurnOrder.indexOf(battler)) : 0, barRows: seedDrainInSegment ? battleHealthBarAnimationFrames({ maxHp: (battler === 0 ? currentField.player : currentField.opponent).maxHP, from: payload.from, to: payload.to }) + 1 : 0, sceneOff: (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 });
       commands.push(Object.freeze({
         type: "hp",
         eventSequence: health.eventSequence,

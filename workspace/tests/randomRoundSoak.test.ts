@@ -1128,7 +1128,9 @@ describe("Milestone M-B step 2: effectiveness-aware winning policy", () => {
       // 40615 -> 40590 (-25 over the game's ticks); same battle 2 / depth 1 / turn 24 / roundLost. A trajectory pin, not a ROM frame.
       // hih1 (the ConfusedNoMore head opens on the action-transition rule, T2 ON s8108 d3 head ROM 158 / engine 149; TWO_TURN_AFTER_CONFUSION_PRINT_ROWS 57 -> 68, s8108 d12 ROM used glyph row 285):
       // the exploring presses land on new phases, a new trajectory: 40590 / turn 24 -> 39428 / turn 22; same battle 2 / depth 1 / OK / roundLost. A trajectory pin, not a ROM frame.
-      frames: 39428,
+      // sse1 (Scene OFF Speed Boost / stat-berry tails after a hit, ROM labs sse1-sb-{hit,atk}-*-off and sse1-bry-liechi-*-off: hp tail 16 / 50, the stats-change hold +1): frames only,
+      // 39428 -> 39432; same battle 2 / depth 1 / turn 22 / OK / roundLost. A trajectory pin, not a ROM frame.
+      frames: 39432,
       outcome: "OK",
       endState: "roundLost",
       maxBattleDepth: 1,
