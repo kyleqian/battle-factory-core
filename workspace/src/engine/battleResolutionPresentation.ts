@@ -552,7 +552,9 @@ const MULTI_HIT_LOOP_BOX_EXTRA_ROWS: ReadonlyMap<string, number> = new Map([["Ba
  */
 const MULTI_HIT_LOOP_LEAD_TRIM_ROWS: ReadonlyMap<string, number> = new Map([["BattleScript_DoMultiHit", 5], ["BattleScript_DoTripleKickAttack", 8]]);
 /** mhl1 (mhm1): Twineedle 41 / Pin Missile 42 / Rock Blast 350 hits 2+ fit trim 7 on the DoMultiHit loop (labs mhm1-*: per-hit step +0..+-1; trim 5 drifts +2 per hit); Bonemerang 155 keeps 5. */
-const MULTI_HIT_LOOP_LEAD_TRIM_7_MOVE_IDS: ReadonlySet<number> = new Set([41, 42, 350]);
+const MULTI_HIT_LOOP_LEAD_TRIM_7_MOVE_IDS: ReadonlySet<number> = new Set([41, 42, 350, 131]);
+/** rzw1: Spike Cannon 131 fits trim 7 on the plain loop (labs atr1-heal-spikecannon-foe-on, mhs1-spikecannon-pfirst-on: hit 2 SEs +2 -> 0) but keeps 5 after a Shell Bell chain (mhc1-sc-* hit 2+ steps were fit with 5). */
+const MULTI_HIT_LOOP_NESTED_TRIM_5_MOVE_IDS: ReadonlySet<number> = new Set([131]);
 function multiHitLoopMoveId(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
   for (let i = index - 1; i >= 0; i -= 1) {
     const payload = events[i]!.payload;
@@ -3323,7 +3325,7 @@ function multiHitLoopHitLead(events: readonly BattleKernelSemanticEvent[], index
     if (payload.kind !== "message") continue;
     if (payload.messageId !== "STRINGID_EMPTYSTRING3" || events[i]!.provenance?.sourceLabel !== label) return 0;
     // mhc1: after a Shell Bell heal the rows count from the chain's last receipt (its controller waits are not rows), 5 rows more than the plain loop (ROM labs mhc1-sc-{player,opponent}-s*-on: hit 2+ SEs step 0).
-    if (nestedEnd !== null) return Math.max(0, instructionExecutionOf(events[index]!) - (nestedEnd + 1) - trim + MULTI_HIT_LOOP_NESTED_LEAD_ROWS);
+    if (nestedEnd !== null) return Math.max(0, instructionExecutionOf(events[index]!) - (nestedEnd + 1) - (MULTI_HIT_LOOP_NESTED_TRIM_5_MOVE_IDS.has(moveId) ? baseTrim! : trim) + MULTI_HIT_LOOP_NESTED_LEAD_ROWS);
     return Math.max(0, instructionExecutionOf(events[index]!) - (instructionExecutionOf(events[i]!) + 1) - trim);
   }
   return 0;
