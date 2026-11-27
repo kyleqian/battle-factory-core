@@ -23,8 +23,17 @@ S = {
     "sandother": (19, 50, [44, 201], 0, 95, 50, [111], LEFTOVERS, [0, 1, 0, 0]),
     # the player's Rattata holds Leftovers: the sand hits it, then its own heal (the foe's Defense Curl hurts nobody)
     "sandself": (19, 50, [201], LEFTOVERS, 95, 50, [111], 0, [0, 0, 0]),
-    # Truant Slakoth holds Leftovers: the foe's Dragon Rage chips it, turn 1 Tackle, turn 2 loafing around, then the end-turn heal after the print
-    "truant": (287, 50, [82], LEFTOVERS, 19, 50, [82], 0, [0, 0, 0]),
+    # Truant Slakoth (364; lfh1 used 287, which is not Slakoth) holds Leftovers: the foe's Dragon Rage chips it, turn 1 Dragon Rage (the lead's truantCounter is 0), turn 2 loafing around, then the end-turn heal after the print
+    "truant": (364, 50, [82], LEFTOVERS, 19, 50, [82], 0, [0, 0, 0]),
+    # trt1: the faster Slaking (366) holds Leftovers: it acts first, loafs first on turn 2, the foe's Dragon Rage lands after the print
+    "truantfast": (366, 50, [82], LEFTOVERS, 19, 50, [82], 0, [0, 0, 0]),
+    # trt1: the foe is the Truant Slakoth with Leftovers (slower than the player's Rattata)
+    "truantfoe": (19, 50, [82], 0, 364, 50, [82], LEFTOVERS, [0, 0, 0]),
+    # trt1: s5281 d45 / d49 / d57 / d63 shape: the faster mon's Dream Eater fails ("It wasn't affected"), then the slower Truant Slakoth (Leftovers) loafs on turn 2 and the end-turn heal follows the print
+    "truantde": (19, 50, [82, 138], 0, 364, 50, [82], LEFTOVERS, [0, 1, 1]),
+    "truantdeself": (364, 50, [82], LEFTOVERS, 19, 50, [138], 0, [0, 0, 0]),
+    # trt1: the foe is the faster Slaking with Leftovers (acts first, loafs first on turn 2)
+    "truantfoefast": (19, 50, [82], 0, 366, 50, [82], LEFTOVERS, [0, 0, 0]),
     # confusion: the faster player's Rattata confuses the foe (Confuse Ray, then Dragon Rage), the foe's Leftovers heals after its own last-acting self-hit
     "confself": (19, 50, [109, 82], 0, 95, 50, [82], LEFTOVERS, [0, 1, 1, 1]),
 }
