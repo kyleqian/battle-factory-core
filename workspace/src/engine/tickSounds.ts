@@ -3,7 +3,7 @@ import { setSoundTickLead, soundCollecting } from "../audio/soundEvents.ts";
 import { emitBattleEndSounds, emitForfeitEndSounds } from "./battleEndSounds.ts";
 import { emitBattleHitSounds, emitDoubleTeamStatsChangeSound } from "./battleHitSounds.ts";
 import { emitBattleStartIntroSounds, emitMidBattleSwitchSounds, emitPartySendOutSounds } from "./battleStartSounds.ts";
-import { usedMoveAnimSoundLeadOf, usedMoveBodySoundLeadOf } from "./battleResolutionPresentation.ts";
+import { statsChangeSoundLeadOf, usedMoveAnimSoundLeadOf, usedMoveBodySoundLeadOf } from "./battleResolutionPresentation.ts";
 import { playerFaintReplacementSendOutTimingOfSegment } from "./battleResolutionPresentationRender.ts";
 import { ENTRY_STATS_CHANGE_SE_AGE, emitGeneralAnimSounds, emitMoveAnimSounds, emitStatsChangeSounds } from "./moveAnimSounds.ts";
 import { factoryBattleStartEntryFrame } from "./factoryBattleStartEntry.ts";
@@ -61,7 +61,7 @@ export function emitTickSounds(state: TickSoundState, next: TickSoundState): voi
     }
     setSoundTickLead(presentationAfter ? usedMoveBodySoundLeadOf(presentationAfter) : 0);
     if (presentationAfter) emitMoveAnimSounds(presentationAfter, orchestratorAfter.round.rules.currentOpponent.frontierBrain !== undefined);
-    setSoundTickLead(presentationAfter ? usedMoveAnimSoundLeadOf(presentationAfter) : 0);
+    setSoundTickLead(presentationAfter ? statsChangeSoundLeadOf(presentationAfter) : 0);
     if (presentationAfter) emitStatsChangeSounds(presentationAfter);
     setSoundTickLead(presentationAfter ? usedMoveAnimSoundLeadOf(presentationAfter) : 0);
     if (presentationAfter) emitDoubleTeamStatsChangeSound(presentationAfter);

@@ -9088,6 +9088,19 @@ export function usedMoveAnimSoundLeadOf(state: BattleResolutionPresentationState
   const u = laterActionPrintU(state);
   return u === null ? state.usedMoveAnimSoundLead ?? 0 : Math.min(u - USED_MOVE_LEAD_MIN_U, USED_MOVE_ANIM_SOUND_LEAD_SCENE_ON);
 }
+/**
+ * atr1: the stats-change command right after an S-lead body starts on the ROM's gAnimScriptActive edge + 1 (statsChangeSourceAge), and StatsChangeAnimation_Step2's SE is edge + 4
+ * whatever the used print's kernel u was: the SE tick lead there is the Scene ON cap, not min(u - 2, cap) (Dragon Dance as a later action, u = 2: lead 0 put SE 239 at edge + 6, ROM lab atr1-heal-dragondance-foe-on 583 / 585).
+ */
+export function statsChangeSoundLeadOf(state: BattleResolutionPresentationState): number {
+  const lead = usedMoveAnimSoundLeadOf(state);
+  if (sceneOffOf(state)) return lead;
+  const commands = state.segments[state.segmentIndex]?.commands ?? [];
+  const previous = commands[state.commandIndex - 1];
+  if (commands[state.commandIndex]?.type !== "stats-change" || previous?.type !== "move-animation" || previous.animation === undefined
+    || (previous.timing.bodyLeadFrames ?? 0) <= 0 || !bodySLeadRuleApplies(previous.animation.moveId)) return lead;
+  return Math.max(lead, USED_MOVE_ANIM_SOUND_LEAD_SCENE_ON);
+}
 export function usedMoveBodySoundLeadOf(state: BattleResolutionPresentationState): number {
   // mvs1 x hcr1b (merge of the box's 2026-11-20 run with the Mac's 11-21 fixes): Scene OFF plays move-body SEs only for Transform and Substitute
   // (Cmd_attackanimation's HITMARKER_NO_ANIMATIONS exception), on mvs1's script clock (`moveAnimationScriptStartRow`), whose + 4 was fitted to the ROM's SE log
