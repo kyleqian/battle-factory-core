@@ -8978,7 +8978,7 @@ function usedMovePrintLeadU(state: BattleResolutionPresentationState, handoff: B
  */
 function turnOpensWithAsleepPrint(state: BattleResolutionPresentationState): boolean {
   if (state.sourceDecision?.kind !== "use-move") return false;
-  const events = state.segments[0]?.events;
+  const events = state.segments[state.segmentIndex]?.events;
   if (events === undefined) return false;
   const first = events.find((event) => event.payload.kind !== "set-battler-status-data");
   return first?.payload.kind === "message" && first.payload.messageId === "STRINGID_PKMNFASTASLEEP";
@@ -8990,7 +8990,7 @@ function turnOpensWithAsleepPrint(state: BattleResolutionPresentationState): boo
  */
 function turnOpensWithAsleepPrintHold(state: BattleResolutionPresentationState): number {
   if (!turnOpensWithAsleepPrint(state)) return 0;
-  const first = state.segments[0]!.events.find((event) => event.payload.kind !== "set-battler-status-data");
+  const first = state.segments[state.segmentIndex]!.events.find((event) => event.payload.kind !== "set-battler-status-data");
   const u = first?.provenance?.instructionExecution;
   if (u === undefined || u < USED_MOVE_LEAD_MIN_U || u > USED_MOVE_LEAD_MAX_U) return 0;
   // sac2 (Scene ON, ROM labs sac2-asleep-*-on, no damage roll): the head's SE 197 / later rows are u - 2 early without a hold (u = 2 Rest / Rain Dance / Splash exact, 3 Double Team -1, 4 Swords Dance / Harden / Growl -2).
@@ -9371,13 +9371,20 @@ export function appendBattleResolutionContinuation(
   });
 }
 
+function isAsleepPrintEvent(event: BattleKernelSemanticEvent | undefined): boolean {
+  return event?.payload.kind === "message" && event.payload.messageId === "STRINGID_PKMNFASTASLEEP";
+}
 /**
  * bbk1 item 3 (chg4's narrowed rule), widened by mmc1: a Scene ON continuation after the opponent's locked action whose first print is the other battler's
  * own used print (not the locked battler's unleash) runs the confirm walk as OFF's does: ROM Ice Beam printstring at commit + 12 (s830 d1). mmc1: a miss
  * ("But it missed!", `BattleScript_PrintMoveMissed`) or a status move (Sand-Attack, Follow Me) starts on the same row, 11 rows after the press (s3738 d47, ttb1 Dig / Fly labs).
+ * s13a: the same when the other battler's turn opens with its asleep / woke-up head (attackcanceler status row, then "is fast asleep!" / "woke up!"): the
+ * ROM gives the continuation turn the same commit + 9 first-command start (T2W s1397 d10 / d17 / d24 Dig strike turns, lab s13a-sleepdig).
  */
 function sceneOnPlainHitContinuation(events: readonly BattleKernelSemanticEvent[], lockedAction: BattleResolutionLockedActionIdentity): boolean {
   const first = events[0];
+  if (first !== undefined && first.payload.kind === "set-battler-status-data" && first.payload.battler !== lockedAction.battler && first.provenance?.opcodeName === "B_SCR_OP_ATTACKCANCELER"
+    && (wakeUpPrintExecution(events, 0) !== null || isAsleepPrintEvent(events.find((event) => event.payload.kind !== "set-battler-status-data")))) return true;
   if (first === undefined || first.payload.kind !== "message" || first.payload.messageId !== "STRINGID_USEDMOVE") return false;
   const attacker = first.payload.actionSnapshot?.attacker;
   return attacker !== undefined && attacker !== lockedAction.battler;
