@@ -21,7 +21,7 @@ function seFrames(name: string, ids: readonly number[]): Record<number, number[]
     if (advance.frame > total) break;
     const result = collectSoundTick(state.frame + 1, () => tick(state, advance.buttons));
     state = result.result;
-    for (const e of result.events) if (e.kind === "se" && ids.includes(e.id)) out[e.id]!.push(e.frame);
+    for (const e of result.events) if (e.kind === "se" && e.id !== null && ids.includes(e.id)) out[e.id]!.push(e.frame);
   }
   return out;
 }
