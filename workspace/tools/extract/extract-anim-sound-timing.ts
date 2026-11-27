@@ -210,6 +210,10 @@ const SCARY_FACE_SAME_STEP_LAG = 2;
 // RunAnimScriptCommand loop). Each such step overruns VBlank: the ROM's per-frame AnimateSprites log of aud242e-overheat-player-on has no call at wall frames 128 / 136 / 144, the frames after the
 // batches created at 127 / 135 / 143 (the batch spacing is 8 wall frames for delay 5 = 7 iterations), and the four SE_M_FIRE_PUNCH rows after the wait land 3 frames after the iteration count (ROM 170 / 178 / 188 / 198).
 const OVERHEAT_FLAME_STEP_LAG = 1;
+// rzw1: Move_DRAGON_DANCE creates its six orbs in one script step of six `create_dragon_dance_orb_sprite` (battle_anim_dragon.c, one CreateSpriteAndAnimate each). The ROM's per-frame AnimateSprites / RunTasks /
+// BuildOamBuffer log of atr1-heal-dragondance-foe-on has no call at body age 20 (the creation frame: 104k instructions, the 6th CreateSpriteAndAnimate spills into the next frame), so the two
+// `playsewithpan SE_M_TELEPORT` rows after the orbs' two `delay 30` land 1 frame after the iteration count (ROM 487 / 519, ENG 486 / 518); the first SE (before the step) stays exact.
+const DRAGON_DANCE_ORB_STEP_LAG = 1;
 // atr1: AnimTask_HeartsBackground (battle_anim_effects_2.c:3246, only Move_ATTRACT) decompresses the Attract BG image, tilemap and palette inside the creating step. The ROM's per-frame AnimateSprites log of
 // sac2-heal-attract-foe-on has no call at body wall frames 157 / 158 / 159, and the `waitplaysewithpan SE_M_ATTRACT2, 0, 15` task created one command earlier (same iteration, so already placed) plays SE 227
 // 3 frames after its iteration count (ROM 606 / ENG 603). The lag is registered after the step so it also moves the task events created in that same step.
@@ -1639,6 +1643,7 @@ function walk(bodyLabel: string, turn: number, attackerSide: number, pic: PicCon
   // Wall-clock frames the ROM spends in a VBlank-overrun lag (no main-loop iteration): ops at iteration > `after` play `frames` later.
   const lags: Array<{ after: number; frames: number }> = [];  // `after`: first affected iteration - 1 (fractional .5 = from the same iteration)
   const overheatLagSteps = new Set<number>();
+  const dragonDanceOrbLagSteps = new Set<number>();
   const waitSeTasks: Array<{ created: number; event: SoundOp }> = [];
   const shiftAt = (iteration: number): number => lags.reduce((n, l) => (iteration > l.after ? n + l.frames : n), 0);
   picUsed = false;
@@ -1678,6 +1683,7 @@ function walk(bodyLabel: string, turn: number, attackerSide: number, pic: PicCon
         lags.push({ after: frame, frames: HEARTS_BACKGROUND_LOAD_LAG });
       }
       if (op === "create_overheat_flame_sprite" && frame !== null && !overheatLagSteps.has(frame)) { overheatLagSteps.add(frame); lags.push({ after: frame, frames: OVERHEAT_FLAME_STEP_LAG }); }
+      if (op === "create_dragon_dance_orb_sprite" && frame !== null && !dragonDanceOrbLagSteps.has(frame)) { dragonDanceOrbLagSteps.add(frame); lags.push({ after: frame, frames: DRAGON_DANCE_ORB_STEP_LAG }); }
       if (op === "createvisualtask" && args[0] === "AnimTask_ScaryFace" && frame !== null) {
         lags.push({ after: frame - 0.5, frames: SCARY_FACE_SAME_STEP_LAG });
         lags.push({ after: frame, frames: SCARY_FACE_LOAD_LAG - SCARY_FACE_SAME_STEP_LAG });
