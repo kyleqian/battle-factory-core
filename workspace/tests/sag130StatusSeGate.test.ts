@@ -16,7 +16,7 @@ import {
   createFactoryRoundBattleOrchestrator,
 } from "../src/engine/factoryRoundBattleOrchestrator";
 import { liveMoveRandom2PlanContextAt } from "../src/engine/battleResolutionPresentationRender";
-import { STATUS_ANIMATION_ADDED_ROWS } from "../src/engine/battleResolutionPresentation";
+import { HP_SETEFFECTWITHCHANCE_BURN_FREEZE_TAIL_FRAMES, STATUS_ANIMATION_ADDED_ROWS } from "../src/engine/battleResolutionPresentation";
 import { seg127StatusSeGateFromEvents } from "../src/engine/seg127StatusSeGate";
 import { createPresentationRngSession } from "../src/engine/presentationRngHost";
 import { tickLiveMovePresentationRngSession } from "../src/engine/liveMovePresentationRng";
@@ -132,6 +132,10 @@ type Anchor = { k: number; animation: string; side: "player" | "opponent"; path:
 // (as chs1's confusion secondary), the ROM's PRZ exec 7 rows after the hp wait. Each is read at the other scene's value here, as cfa1 / chs1 do for confusion.
 const prz2NeutralHitParalysisNext = (commands: any[], i: number): boolean =>
   commands[i + 1]?.type === "status-animation" ? commands[i + 1].animation === "PRZ" : commands[i + 1]?.type === "status" && commands[i + 2]?.type === "status-animation" && commands[i + 2].animation === "PRZ";
+// trb1 (ROM labs rcp2tri-{burn,freeze,paralysis}-*, fbs1-{flamethrower,fireblast,icebeam,blizzard}-*, T2Z s3815 d14): the hp of a neutral hit before a `status` + BRN / FRZ / PRZ status-animation pair (BattleScript_MoveEffectBurn / Freeze / Paralysis through
+// seteffectwithchance) is bar + 1 + tail 5 (the five critmessage .. seteffectwithchance rows; the `status` command covers the other two of the ROM's 7), floor-free; read at the OFF floor here like prz2's tail 7.
+const trb1NeutralHitStatusPairNext = (commands: any[], i: number): boolean =>
+  commands[i + 1]?.type === "status" && commands[i + 2]?.type === "status-animation" && ["BRN", "FRZ", "PRZ"].includes(commands[i + 2].animation);
 const prz2PreMoveParalysisOffHold = (c: any, events: any[]): any =>
   c.type === "message" && c.timing?.holdFrames === 67 && events.find((e: any) => e.sequence === c.eventSequence)?.payload.messageId === "STRINGID_PKMNISPARALYZED"
     ? { ...c, timing: { ...c.timing, holdFrames: 65 } } : undefined;
@@ -146,7 +150,7 @@ function anchors(seed: number): { anchors: Anchor[]; unanchored: number; offAnim
   // chs1: the hit's hp command before a confusion secondary has no 28-row floor (bar + 1 + tail 7, ROM lab chs1-conf-short-on) and Scene OFF's hp keeps the floor;
   // this test is about the status-SE gate alone, so read that hp at the floor on both sides.
   const on = battleSegments(seed, "on").flatMap((s) => s.commands.map((c: any, i: number) => ({
-    c: c.type === "hp" && c.timing?.tailFrames === 7 && c.timing.minimumFrames === 0 && (s.commands[i + 1]?.type === "status-animation" || prz2NeutralHitParalysisNext(s.commands, i))
+    c: c.type === "hp" && c.timing.minimumFrames === 0 && ((c.timing?.tailFrames === 7 && (s.commands[i + 1]?.type === "status-animation" || prz2NeutralHitParalysisNext(s.commands, i))) || (c.timing?.tailFrames === 5 && trb1NeutralHitStatusPairNext(s.commands, i)))
       ? { ...c, timing: { minimumFrames: 28 } } : c,
     events: s.events,
   })));
@@ -273,6 +277,23 @@ describe("sag130: the IsBattleSEPlaying gate in production (census routes, Scene
       "thrash-fatigue|CONFUSION|opponent", "yawn|SLP|player", "hit-secondary|BRN|player", "hit-secondary|PSN|opponent", // seg268: restored
       "contact-ability|PRZ|player", "hit-secondary|BRN|opponent", // seg268: new carriers (yawn|SLP|opponent stays a named gap)
     ]) expect(covered.has(k), k).toBe(true);
+  }, 600_000);
+
+  // trb1: ROM labs rcp2tri-{burn,freeze,paralysis}-{player,opponent}-on and fbs1-{flamethrower,fireblast,icebeam,blizzard}-*-on (hp bar end -> BattleScript_MoveEffect{Burn,Freeze,Paralysis}+0x2 launch, 7 rows = 5 + the `status` command's 2).
+  it("a neutral hit's bar before a status + BRN / FRZ / PRZ pair has tail 5 (the seteffectwithchance rows), floor-free", () => {
+    expect(HP_SETEFFECTWITHCHANCE_BURN_FREEZE_TAIL_FRAMES).toBe(5);
+    const seen = new Set<string>();
+    for (const seed of SEEDS) {
+      for (const s of battleSegments(seed, "on")) {
+        s.commands.forEach((c: any, i: number) => {
+          const next = s.commands[i + 2];
+          if (c.type !== "hp" || s.commands[i - 1]?.type !== "hit-animation" || s.commands[i + 1]?.type !== "status" || next?.type !== "status-animation" || !["BRN", "FRZ", "PRZ"].includes(next.animation)) return;
+          expect(c.timing, `seed ${seed} ${next.animation}`).toMatchObject({ minimumFrames: 0, tailFrames: HP_SETEFFECTWITHCHANCE_BURN_FREEZE_TAIL_FRAMES });
+          seen.add(next.animation);
+        });
+      }
+    }
+    expect([...seen].sort()).toEqual(expect.arrayContaining(["BRN"]));
   }, 600_000);
 
   it("the ROM's gated receipts are exactly gate + the table's rows (controllerRows = gate + active rows + 1)", () => {
