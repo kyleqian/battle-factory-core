@@ -4531,3 +4531,102 @@ Recipe sections LANDED by trb1: rcp2 item 2 and t2z1 Next item 4 (Tri Attack bur
 **Goal 2: Scene ON first-turn charging print (chg2-bounce-player-on ROM 113 / 1135 vs ENG 105 / 1127): measured, NOT landed, and it is not a player-side lead.** Baseline (`.integration/evidence/trb1/chg-base`, `labCompare.sh --match-damage`): the same first-turn print (`BattleScriptFirstChargingTurn+0x26`) is early on BOTH sides and by a per-move amount: Bounce -8 (player and opponent), Dive -7 / -7, Solar Beam -7 / -7, Fly -5 / -5, Sky Attack -2 / -2, Razor Wind 0 / 0. The following print inherits it (`PrintMoveMissed` / `EffectLevelDamage`, same delta). A side lead would not vary by move; this is the move's charge-animation body length (per-move body constants, out of scope for trb1), so no change was made and no recipe patch was left. The foe-side `twoTurnSecondPrintLead` is not involved (it acts on the second turn). Next step if picked up: read each charge move's animation script length in the ROM against the engine's charge animation rows and set one body constant per move (Bounce 8, Dive / Solar Beam 7, Fly 5, Sky Attack 2).
 
 **Left.** Blizzard second SE -1 / -2 (fbs1-blizzard-opponent still mass 4), Static s2 si35, the per-move charge body constants above, and the player's second-turn miss lead (rcp1 "Still open (a)", not attempted).
+
+## t2w1 (ts lane, main tree, measurement only): fourth held-out corpus T2W, 12 fresh seeds per scene, master `c2f20eed7` scored; nothing landed
+
+Base `c2f20eed7` (T2Z has been tuned on by rcp1 / rcp2, so a fresh held-out corpus). **No `src/` or `tests/` change** (`git diff -- src tests` empty from this step; no test:gate / build / census / labs-for-landing were run). Evidence (git-ignored): `.integration/evidence/t2w1/` (`corpus/` the ROM captures with `on.seeds` / `off.seeds`; `spare/` the one extra ON capture, seed 7441; `t2w t2z t2y t2x t2` the five rescores, `<d>-{on,off}-scoreboard.{txt,json}`; `an/` (T2W) and `an-t2z an-t2y an-t2x an-t2` the t2k4 chains, `classes*.txt`, `detail-*`, `permove-*`, `repeats-*`, `bigwin.txt`, `big3.txt`; `an/p/on/` the probes; `labs-lk/` four ROM labs; `head/` a rescore at HEAD `ba3675716`). Tools (committed): `tools/integration/t2w1/` (`drawSeeds.py`, `candidates.txt`, `runq.sh`, `on.seeds`, `off.seeds`, `score.sh NAME on|off` = rescoreAll + per-scene symlink dir + soundScoreboard, `an.sh NAME SEEDS_DIR` = the t2k4 chain for one corpus, `d4share.py`). Re-score any later engine with `tools/audio/rescoreAll.sh OUT .integration/evidence/t2w1/corpus` unchanged.
+
+**Method.** Draw: `random.Random(20261201)` over 1..9999, skipping Brain seeds (`seed % 49` in {26, 33}), every T2 / T2X / T2Y / T2Z seed and duplicates (`drawSeeds.py 60` -> `candidates.txt`, draw order). Capture exactly as t2z1 (`runq.sh` = `romDriveSeed.sh` chain, kept only if stop = outcome, every engine state matched, no divergence, frozen timeline = drive; then the `aud248RunSeed.sh` sound pass): the 12 first candidates aligned in both scenes with no reject and no stall: **`2324 4083 2440 3828 3165 2705 1108 1397 3762 2299 5281 627`** (ON and OFF alike; a thirteenth ON capture, 7441, came from a second parallel queue and is set aside in `spare/`; nothing was rejected). Score: `score.sh` (rescoreAll with `RESCORE_SCENES` split) on all five corpora with the same engine, the t2k4 chain per corpus, t2k10 / t2k11 / t2k12 / t2k14, `d4share.py`, `t2k4/probe.sh` for the ROM rows. The engine for every number below is `c2f20eed7`'s `src/` (the only `src/` change after it, trb1's `6031e61bf` merged at 14:58, came after every rescore; the HEAD rescore is a separate line at the end of (1)).
+
+**(1) Totals, five corpora, same engine (exact / offset / missing / extra / mass).**
+
+| corpus | scene | exact | offset | missing | extra | mass | matched rows | mass / matched |
+|---|---|---|---|---|---|---|---|---|
+| T2 (25 / 24 seeds) | ON | 4,595 | 1,282 | 0 | 0 | 1,937 | 5,877 | 0.33 |
+| T2 | OFF | 952 | 181 | 0 | 0 | 314 | 1,133 | 0.28 |
+| T2X (12) | ON | 1,955 | 736 | 0 | 0 | 1,493 | 2,691 | 0.55 |
+| T2X | OFF | 383 | 123 | 0 | 0 | 312 | 506 | 0.62 |
+| T2Y (12) | ON | 1,997 | 577 | 0 | 0 | 1,168 | 2,574 | 0.45 |
+| T2Y | OFF | 382 | 80 | 0 | 0 | 188 | 462 | 0.41 |
+| T2Z (12) | ON | 2,082 | 936 | 0 | 0 | 2,051 | 3,018 | 0.68 |
+| T2Z | OFF | 454 | 98 | 0 | 0 | 257 | 552 | 0.47 |
+| **T2W (12)** | **ON** | **2,705** | **1,487** | **0** | **0** | **12,370** | **4,192** | **2.95** |
+| **T2W** | **OFF** | **497** | **132** | **0** | **0** | **418** | **629** | **0.66** |
+| T2W without s2440 | ON | 2,501 | 1,121 | 0 | 0 | 3,908 | 3,622 | 1.08 |
+| T2W without s2440 | OFF | 422 | 115 | 0 | 0 | 231 | 537 | 0.43 |
+
+T2 / T2X / T2Y / T2Z are identical to the end-of-run engine numbers (T2Z ON 2,051 = 3,061 - 768 rcp1 - 242 rcp2). Does T2W look like T2? On event parity yes: 0 missing / 0 extra in every corpus, both scenes. On timing it is the worst corpus yet in ON, but **one seed is 68% of it: s2440 carries 8,462 of the 12,370 ON mass (OFF 187 of 418)**. Without s2440 T2W ON is 1.08 per matched row (T2Z 0.68, T2Y 0.45, T2X 0.55, T2 0.33): still the worst of the four held-out corpora per row, and OFF 0.43 is in the T2Z / T2Y band. Other seeds' ON mass: s5281 1,020, s1397 917, s3762 621, s4083 589, s2299 242.
+
+At HEAD `ba3675716` (trb1's secondary-effect start landed; scored after all of the above, `head/`): T2W ON 12,370 -> **12,182** (exact 2,757 / offset 1,435), T2Z ON 2,051 -> 1,915 (exact 2,117 / offset 901).
+
+**D4 share (|step| <= 2, the VBlank-phase size; `d4share.py`; mass / windows).**
+
+| corpus | scene | D4 mass / windows | 3-5 | > 5 | D4 share |
+|---|---|---|---|---|---|
+| T2 | ON | 1,539 / 417 | 274 / 34 | 124 / 11 | 79% |
+| T2 | OFF | 193 / 104 | 76 / 12 | 45 / 4 | 61% |
+| T2X | ON | 813 / 207 | 333 / 41 | 347 / 19 | 54% |
+| T2X | OFF | 115 / 58 | 113 / 13 | 84 / 7 | 37% |
+| T2Y | ON | 633 / 161 | 196 / 25 | 339 / 11 | 54% |
+| T2Y | OFF | 87 / 35 | 10 / 3 | 91 / 7 | 46% |
+| T2Z | ON | 1,031 / 234 | 553 / 46 | 467 / 19 | 50% |
+| T2Z | OFF | 123 / 45 | 49 / 11 | 85 / 8 | 48% |
+| T2W | ON | 1,512 / 292 | 638 / 38 | 10,220 / 99 | 12% |
+| T2W | OFF | 131 / 61 | 50 / 10 | 237 / 13 | 31% |
+
+T2W's D4 mass (1,512 ON) is the same size as T2's: the corpus is not worse at the VBlank-phase level, the whole excess is |step| > 5 (10,220 ON, of which s2440's -39 .. -43 rows are 8,000+). D4 is not a lever here either.
+
+**(2) Class table (t2k10 classes; ON mass / windows, "clean" = windows that start with no carried offset; the other corpora re-run on the same engine).**
+
+| class | T2W ON | win | clean | T2W OFF | T2W ON without s2440 | T2Z ON | T2Y ON | T2X ON | T2 ON |
+|---|---|---|---|---|---|---|---|---|---|
+| 07a move body first row (per-move constant) | 9,036 | 155 | 8,095 | 0 | 1,490 | 988 | 654 | 677 | 844 |
+| 02 held-item / berry chain (SE 152 / 228 / 102) | 1,284 | 40 | 939 | 0 | 1,284 | 120 | 50 | 105 | 275 |
+| 07b status-application body | 835 | 31 | 755 | 0 | 177 | 28 | 3 | 90 | 77 |
+| 03 hit SE 12 / 13 / 14 | 644 | 104 | 95 | 264 | 408 | 181 | 100 | 103 | 259 |
+| 06 two-turn charge / second-turn body | 315 | 28 | 213 | 0 | 315 | 34 | 16 | 42 | 81 |
+| 05 end-of-turn tick / status animation | 77 | 17 | 47 | 0 | 77 | 354 | 93 | 274 | 148 |
+| 01b send-in / recall / party summary | 62 | 18 | 18 | 36 | 56 | 176 | 136 | 83 | 75 |
+| 01a faint chain | 52 | 8 | 32 | 33 | 52 | 97 | 60 | 20 | 46 |
+| 08 stat SE 239 / 245 | 33 | 18 | 25 | 47 | 33 | 42 | 48 | 71 | 42 |
+| 09 SE 90 / hp command | 15 | 8 | 5 | 4 | 15 | 28 | 2 | 28 | 15 |
+| 10 other bgm (ON 17; OFF `bgm:@move-animation` 34) | 17 | 2 | 0 | 34 | 17 | 0 | 2 | 0 | 2 |
+| 04 Focus Punch | 0 | 0 | 0 | 0 | 0 | 3 | 4 | 0 | 73 |
+| TOTAL | 12,370 | | | 418 | 3,908 | 2,051 | 1,168 | 1,493 | 1,937 |
+
+New relative to T2Z: class 05 (the tick / status class that was 354 in T2Z) is 77 here, and the Leftovers class 02 is 1,284 (T2Z 120; every earlier corpus <= 275). OFF is dominated by 03 (264, s2440's Struggle hit SE -18 / -10: 148) and 08 (47).
+
+**|step| >= 3 windows by cause (`bigwin.txt` / `big3.txt`; engine - ROM, negative = engine early; mass in rows).**
+
+ON:
+- **s2440 foe Jynx's psychic / Struggle moves: about 8,300.** `body:DREAM_EATER` -43 over 11 rows at 12 windows (d19 .. d35, 5,676 own; each window also carries a +38 hit SE tail of 5 .. 70), `body:LOVELY_KISS` -43 over 2 rows at 7 windows (658), `body:STRUGGLE` -39 / -41 at 5 windows (3 x 331, 2 x 210; 993 + 420), then Struggle -18 over 6-8 rows at 4 windows (548) and -9 over 6 rows at 4 windows (216). Same seed, same turn shapes repeated (a Lovely Kiss then Dream Eater loop, then a Struggle loop), so not independent windows. The ROM labs of the same moves are exact (below): not a per-move constant.
+- **Leftovers heal SE 152 -11 .. -13 (3 seeds, 40 windows, class 02 1,284 total, 789 in the -11 .. -13 clean-start windows):** s5281 d45 / 49 / 53 / 57 / 59 / 61 / 63 / 65 / 67 (-11 / -12, 55 .. 72 each), s1397 d6 / 7 / 8 / 44 / 45 (-12 / -13, 60 .. 75), s4083 d6 / 11 / 14 / 15 / 16 (-4 .. -6, 40 .. 70). Earlier corpora have this class at -1 / -2 (T2 mass 275 at steps down to -7).
+- **s3762 d24 Brick Break then Shadow Ball: SE 168 -54 (434)**; s1397 Shadow Ball -9 (d17 / d29, 90), Psychic -9 (d24 / d32, 58), Calm Mind -9 (d10 / d14 / d22, 195): all in one seed.
+- **Single windows:** s5281 d37 Charm +20 (171), s627 d0 Flamethrower -5 over 24 rows (120), s3762 d1 / d5 Sludge Bomb +7 (84), s2324 d14 Psych Up -4 over 16 rows (64), s2324 d3 Skill Swap +4 / Struggle -11 (59), s1397 d19 Dig +17 (34), s5281 d2 Earthquake -30 (30), s1397 d54 Memento +7 (29).
+- **D4-size repeats (3+ seeds, no rule):** Confuse Ray +1 (7 windows, 129), `ctl-hit:13` -1 (18 windows, 44), Dig -1 / -2 (27 windows, 303 total: the class 06 mass), party summary -1.
+
+OFF (418 total, s2440 187): s2440 Struggle hit SE 13 -18 (d65 / d67 / d69 / d71, 141) and -10 (d57 .. d63, 40), `bgm@move-animation` -15 after the faint (d71, 33); s3165 d1 Bite hit SE -19 (19); s627 d0 Rock Slide hit SE 14 -7 (21); s2299 hit SE -7 / -4 (15).
+
+**(3) Missing / extra.** None in T2W, T2Z, T2Y, T2X or T2 (ON and OFF): every ROM sound row has an engine row and vice versa.
+
+**Probes (ROM `script` rows vs engine cmdtrace, `tools/integration/t2k4/probe.sh`; frames from the segment's commit; `an/p/on/`).**
+- **s2440 d19 (foe Jynx's Dream Eater, ON).** ROM `EffectDreamEater+0x0` 6, `DreamEaterWorked+0x0` 9, `+0x8 ex2` 11 .. 37 (the used print), `+0xe ex2` 43; SE 189 (PSYBEAM) at **95**, SE 204 at 133, SE 193 x 8 from 163, SE 179 at 258, hit SE 13 at 394, `+0xe ex0` 392. Engine: message command 12, move-animation command 37 (bodyLead 5, min 32), SE 189 at **52**, SE 204 at 90, SE 193 from 120, SE 179 at 215 (every body SE -43), hit SE 13 at 389 (**-5**). So the animation's sounds sit 43 early but its end is 5 early: the sound row ages inside the animation are short, not the used print or the end. ROM first SE is 52 after `+0xe ex2`; the engine's is 15 after its move-animation command.
+- **s2440 d18 (Lovely Kiss, ON).** ROM `EffectSleep+0x0` 6, `+0x2 ex2` 8 .. 34, `+0x36 ex2` 42, SE 200 at **91**, SE 226 (ATTRACT) at **181**, `EffectSleep+0x36 ex0` 277, SE 197 at 284. Engine: move-animation command 34, SE 200 at **48**, SE 226 at **138**, status command 275 / status-animation 277, SE 197 at 280 (so -43, -43, then the end -2, SE 197 -4: the same early-sound pattern, same end).
+- **s2440 d65 (Struggle, ON).** ROM `NoMovesLeft+0x3` ex1 -1 .. 36 (the "no moves left" print), `EffectRecoil+0x0` 43, `HitFromAtkString+0x1 ex2` 51 .. 74, `HitFromAtkAnimation+0x1 ex2` 80, SE 162 (HEADBUTT) at **132** / 144 / 157 / 170, SE 141 at 198, hit SE 13 at 276. Engine: used print 52, move-animation command 74, SE 162 at **93** / 105 / 118 / 131, SE 141 at 159, hit SE 13 at 272. First SE is 52 after `HitFromAtkAnimation+0x1` in the ROM against 19 after the engine command: the same 33 .. 43 gap as the Dream Eater / Lovely Kiss rows, on a third move (hit SE 13 is only -4).
+- **Labs, same moves, ROM seed from `--match-damage` (`labs-lk/`, `labCompare.sh --scene on`):** `mechanic-lovely-kiss-opponent-jynx-player-onix` and `mechanic-lovely-kiss-player-jynx-opponent-onix`: exact 4 / 4, mass 0. `mechanic-dream-eater-player-wigglytuff-opponent-onix` (engine seed 1): SE 189 ROM 1318 / ENG 1319 (+1), SE 193 +1, hit SE 13 +0 (mass 67 is the prints and the missing final row). `mechanic-dream-eater-opponent-wigglytuff-player-onix`: SE 189 / 193 +1 (the damage differs, mass 125 is its tail). So in isolation the engine's first-SE age is right (a foe Jynx Lovely Kiss is exact against Onix); only in s2440 (trainer 175, player sets 591 / 595 / 654, foe sets 599 / 572 / 569; the foe lead Jynx and the player Blissey are from the sound-row context, the exact move lists are not re-checked here) does the ROM place them 43 later. The cause is state-dependent and not isolated.
+- **s5281 d63 (Truant loafing around -> Leftovers heal, ON).** ROM `MoveUsedLoafingAroundMsg+0x5 ex2` 175 .. 205, `ItemHealHP_End2+0x0` 278, `Ret+0x7 ex1` 280, SE 152 at 288 / 320 / 352 (10 after End2). Engine: general-animation HELD_ITEM_EFFECT command at 259 (19 before End2), SE 152 at 276 / 308 / 340 (-12).
+- **s1397 d6 (heal after a hit on the OTHER battler, ON).** ROM hit SE and `hp` of b0 (132 -> 124 at engine 1111); `ItemHealHP_End2+0x0` 1138, `Ret+0x7 ex2` 1140, SE 152 at **1159** (21 after End2), 1191, 1223. Engine: HELD_ITEM_EFFECT command 1124 (14 before End2), SE 152 at 1147 / 1179 / 1211 (-12); the engine's gap hp command -> heal command is 13, the ROM's 27. **Same seed, d5 (no hit just before): ROM End2 648, SE 152 at 658 (10 after); engine command 638, SE 656 (-2).** So the ROM's SE age after `End2` is 21 when the end-turn heal follows a hit's hp bar and 10 otherwise; the engine's command lead (10 / 14 / 19 early) and SE age (17 / 23 / 18 after the command) do not follow that.
+- **s3762 d24 (foe Brick Break, then Shadow Ball, ON).** ROM `BrickBreakAnim+0x0` 40, `Pausex20` 41 .. 74, `BrickBreakDoHit+0x0` 76 .. 118, `MoveEnd` 185, `EffectSpecialDefenseDownHit` 193, `HitFromAtkAnimation+0x1 ex2` 237, SE 168 x 5 from **299** (62 after), SE 159 at 340, hit SE 13 at 396. Engine: Brick Break move-animation command 129, second message 147, Shadow Ball move-animation command 178 (-59), SE 168 from **245**, SE 159 at 286, hit SE 13 at 341 (-55). The engine's Brick Break chain ends 59 early (Shadow Ball command 178 vs ROM `HitFromAtkAnimation` 237); its first SE is 67 after the command against 62 in the ROM, so SE 168 is -54 and hit SE 13 -55.
+
+**(4) Next (ranked; shared mechanisms first).**
+
+1. **ON Leftovers heal after an action: SE 152 -11 .. -13** (3 seeds: s5281 9 windows, s1397 5, s4083 5 at -4 .. -6; class 02 1,284 own, 789 in the clean -11 .. -13 windows, no earlier corpus has this size). ROM: SE 152 sits 21 rows after `ItemHealHP_End2+0x0` when the heal follows a hit's hp bar (s1397 d6) and 10 after it otherwise (s1397 d5, s5281 d63); the engine's HELD_ITEM_EFFECT command is 10 / 14 / 19 rows early with SE age 17 / 23 / 18, so the net is -2 / -12 / -12. Suspected site: the held-item lead for a heal that follows a hit / a print (`battleResolutionPresentation.ts` item-heal lead and `moveAnimSounds.ts` HELD_ITEM_EFFECT age ~411; ark1 / etk2 / frc1 each landed one of these cases, Shell Bell and the second heal of an end turn, not the Leftovers-after-a-hit case). Which row is short (the command lead after the hp bar, or the SE age) is not isolated. Expected delta: ON -600 .. -900 plus the carried tails. Confirm with one Leftovers lab (foe hit, then the holder heals; and the same without the hit).
+2. **ON foe animation sounds 33 .. 43 rows early in s2440 (Dream Eater -43, Lovely Kiss -43, Struggle -39 / -41; 8,300 of T2W's 12,370).** One seed, three moves, same early-sound / on-time-end pattern in the ROM rows above, labs of the same moves exact: before any rule, measure what differs from the labs (player Blissey, the foe Jynx's party state, Dream Eater on a sleeping target, the loop's repeated turn shape; try a lab with the seed's real sets: `playerSetIds` [591, 595, 654] / `opponentSetIds` [599, 572, 569], trainer 175, in `corpus/2440-on.req.json`). No per-move constant should be fitted from this seed (the exact labs would regress). If it turns out to be one cause, the expected delta is ON -7,500 .. -8,300 and OFF about -150 (Struggle hit SE -18 / -10, d57 .. d71). If it is not reproducible from a lab, this is one seed's state and should be re-ranked after the next held-out corpus.
+3. **ON Brick Break -> second move chain 59 early** (s3762 d24: 434 own; Brick Break windows elsewhere are only -1 / -2, 48 total). ROM rows above (`BrickBreakAnim` 40, `Pausex20` 41 .. 74, `DoHit` 76 .. 118, `MoveEnd` 185 -> `HitFromAtkAnimation` 237); engine's Shadow Ball command is at 178. Suspected site: the Brick Break script's screen-break (`BattleScript_BrickBreakAnim` / `Pausex20`) row counts in `battleResolutionPresentation.ts` / the live Brick Break adapter. One window: confirm with a Brick Break lab first.
+4. **ON s1397 first rows -9** (Shadow Ball d17 / d29, Psychic d24 / d32, Calm Mind d10 / d14 / d22: 343 own over 7 windows, one seed, three moves): same shape as item 2 (state-dependent, not per move); check with item 2's lab work.
+5. **ON per-move bodies, single windows:** Charm +20 (s5281 d37, 171), Flamethrower -5 over 24 rows (s627 d0, 120), Sludge Bomb +7 (s3762 d1 / d5, 84), Psych Up -4 (s2324 d14, 64), Skill Swap +4 (59), Dig +17 (s1397 d19, 34) and Dig -1 .. -10 (class 06, 303 over 27 windows: s1397 6 x -1, s2299 -4 / -10), Earthquake -30 (s5281 d2). Site: `moveAnimSounds.ts` per-move lead tables (T2's 07a family). Expected delta: ON -400 .. -600 if all are fitted; Dig is the only one with several windows (3 seeds), probe it first.
+6. **OFF** (T2W 418 / 231 without s2440): s2440 Struggle hit SE -18 / -10 (181), Bite hit SE -19 (s3165 d1), Rock Slide hit SE 14 -7 (s627 d0), `bgm@move-animation` -15 after a faint (s2440 d71, 33). Nothing shared outside s2440; leave until item 2 says whether the Struggle rows are one cause in both scenes.
+
+Small, unranked: Confuse Ray +1 (7 windows, 3 seeds, 129; the D4 size), `ctl-hit:13` -1 (18 windows), party summary -1 (6 windows), stat SE 239 +2 (6 windows).
+
+**Scratch measurement.** None: no `recipe.patch` was left. The worker (150 minutes, measurement only) built the corpus and the ranking; the one cause worth most of the mass (item 2) is not isolated yet, and item 1 needs a lab before an edit.
