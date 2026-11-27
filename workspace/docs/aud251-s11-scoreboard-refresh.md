@@ -4366,3 +4366,92 @@ Totals (`tools/audio/rescoreAll.sh`, `RESCORE_SCENES=on`, 0 missing / 0 extra): 
 Tried and dropped: a lead-only helper for the hit -> MoveEnd -> item shape (T2 regressed to 2,115 / 2,215), the hp floor removal without the SE gate (lab mass 80 -> 110), the SE gate with fixed rows 44 (wrong direction, lab mass 100; 54 gives 0).
 
 **Left (T2X / T2Y ON, `big3.py` |step| >= 3, lkc1-owned windows excluded).** (1) T2Y party-summary `ctl-chain:114`: -16 (s3887 d96), -6 (s6449 d1, s4392 d9, s9709 d4), -3 (s4287 d13). (2) T2Y `gen:165` s2736 and `stat:239` +3 after Dragon Dance. (3) T2X Comet Punch s7778 d9 -5, `gen:180` +5 (s4827), Mirror Coat -7 (s4774), `gen:219` -19 (s6687 d7), `gen:152` s5654 d24 -8, Poison Fang +7, d20 / d30 -6 after Dig. (4) `ark1-ohdrop2`'s later turns diverge from the ROM (only its first SE / print rows are meaningful). (5) The `ark1-hitleft` lab covers Scene ON only; the ON Tackle body adapter is still missing (the first Speed Boost lab with Tackle was unusable). s9709 d12 `ctl-chain:90` is fixed by `77b7d08a2`.
+
+## t2z1 (integration lane, measurement only): third held-out corpus T2Z, 12 fresh seeds per scene, current engine scored; nothing landed
+
+Base `31798491a` (master tip after etk1 / etk2 / mhe1 / frc1). **No `src/` or `tests/` change** (`git diff -- src tests` empty; no test:gate / build / census / labs were run because nothing in the engine moved). The brief's "T2X" corpus name means T2Z here (T2X already exists; T2Z is the new one). Evidence (git-ignored): `.integration/evidence/t2z1/` (`corpus/` the ROM captures with `on.seeds` / `off.seeds`, `t2z/` `t2y/` `t2x/` `t2/` the four rescores, `<d>-{on,off}-scoreboard.{txt,json}`, `an*/` the t2k4 chains, `classes*.txt`, `detail-*`, `permove-*`, `repeats-*`, `bigwin*.txt`, `big3*.txt` (unsuffixed = T2Z, `-t2y` `-t2x` `-t2` = the others), `an/p/on/SEED-dN.cmp.txt` the probes). Tools: `tools/integration/t2z1/` (`drawSeeds.py`, `candidates.txt`, `runq.sh`, `on.seeds`, `off.seeds`, `d4share.py`). The supervisor can re-score any later engine with `tools/audio/rescoreAll.sh OUT .integration/evidence/t2z1/corpus` unchanged.
+
+**Method.** Draw: `random.Random(20261128)` over 1..9999, skipping Brain seeds (`seed % 49` in {26, 33}), the T2, T2X and T2Y seeds and duplicates (`drawSeeds.py 60` -> `candidates.txt`, draw order). Capture exactly as T2 / T2X / T2Y: `runq.sh` runs the `romDriveSeed.sh` chain per seed (kept only if stop = outcome, all states matched, no divergence, frozen timeline = drive) and then the `aud248RunSeed.sh` sound pass (500-frame tail). All 12 first candidates aligned in both scenes (no stall, no reject): `235 932 1564 1571 1877 3815 5877 5897 6395 6454 7552 8986`. Score: `rescoreAll.sh` on T2Z, T2Y, T2X and T2 with the same engine (per-scene symlink dirs for `soundScoreboard.py`), then the t2k4 chain (`cmd.sh`, `attr.py`) and the t2k10 / t2k11 / t2k12 / t2k14 tools, `d4share.py`, and `t2k4/probe.sh` for the ROM rows below.
+
+**(1) Totals, four corpora, same engine (exact / offset / missing / extra / mass).**
+
+| corpus | scene | exact | offset | missing | extra | mass | matched rows | mass / matched |
+|---|---|---|---|---|---|---|---|---|
+| T2 (25 / 24 seeds) | ON | 4,595 | 1,282 | 0 | 0 | 1,937 | 5,877 | 0.33 |
+| T2 | OFF | 952 | 181 | 0 | 0 | 314 | 1,133 | 0.28 |
+| T2X (12) | ON | 1,945 | 746 | 0 | 0 | 1,765 | 2,691 | 0.66 |
+| T2X | OFF | 383 | 123 | 0 | 0 | 312 | 506 | 0.62 |
+| T2Y (12) | ON | 1,992 | 582 | 0 | 0 | 1,385 | 2,574 | 0.54 |
+| T2Y | OFF | 382 | 80 | 0 | 0 | 188 | 462 | 0.41 |
+| **T2Z (12)** | **ON** | **2,036** | **982** | **0** | **0** | **3,541** | **3,018** | **1.17** |
+| **T2Z** | **OFF** | **454** | **98** | **0** | **0** | **257** | **552** | **0.47** |
+
+Does T2Z look like T2? On event parity yes (no missing / extra in any corpus, ON or OFF). On timing it is worse than every earlier corpus in ON: 3.5x T2's mass per matched row (1.17 vs 0.33), 1.8x T2X and 2.2x T2Y, which the fix lanes had pulled to 0.66 / 0.54. OFF is 1.7x T2 (0.47 vs 0.28) and in T2X / T2Y's band. T2Z ON is concentrated: three seeds carry about 56% of the mass (s6395 about 890, s1564 about 560, s1571 about 530; `bigwin.txt`), and the mass in them is mostly offsets carried through an end-of-turn Leech Seed drain, so each upstream cause below is multiplied.
+
+**D4 share (|step| <= 2, the VBlank-phase size; `d4share.py`).**
+
+| corpus | scene | D4 share | D4 mass |
+|---|---|---|---|
+| T2 | ON | 79% | 1,539 |
+| T2 | OFF | 61% | 193 |
+| T2X | ON | 48% | 839 |
+| T2X | OFF | 37% | 115 |
+| T2Y | ON | 44% | 607 |
+| T2Y | OFF | 46% | 87 |
+| T2Z | ON | 56% | 1,969 |
+| T2Z | OFF | 48% | 123 |
+
+T2Z's D4 mass is the biggest of any held-out corpus (1,969 ON), but only because it has the most windows (232 windows of |step| <= 2); its non-D4 mass (1,572 ON: 580 at |step| 3-5, 992 above 5) is also the biggest. D4 is not the next lever on T2Z either.
+
+**(2) Class table (t2k10 classes; mass / windows; "clean" = windows that start with no carried offset).**
+
+| class | T2Z ON | win | clean | T2Z OFF | win | T2Y ON | T2X ON | T2 ON |
+|---|---|---|---|---|---|---|---|---|
+| 05 end-of-turn tick / status animation | 1,264 | 36 | 216 | 0 | 0 | 93 | 274 | 148 |
+| 07a move body first row (per-move constant) | 1,136 | 111 | 877 | 0 | 0 | 654 | 736 | 844 |
+| 02 held-item / berry chain | 530 | 21 | 310 | 0 | 0 | 265 | 235 | 275 |
+| 01b send-in / recall / party summary | 183 | 25 | 60 | 51 | 15 | 131 | 78 | 75 |
+| 03 hit SE 12 / 13 / 14 | 163 | 64 | 50 | 79 | 27 | 100 | 127 | 259 |
+| 01a faint chain | 124 | 7 | 22 | 69 | 7 | 60 | 20 | 46 |
+| 08 stat SE 239 / 245 | 48 | 12 | 42 | 42 | 11 | 42 | 135 | 42 |
+| 06 two-turn charge | 34 | 11 | 22 | 0 | 0 | 16 | 42 | 81 |
+| 07b status-application body | 28 | 3 | 13 | 0 | 0 | 3 | 90 | 77 |
+| 09 SE 90 / hp command | 28 | 13 | 14 | 16 | 3 | 15 | 28 | 15 |
+| 04 Focus Punch | 3 | 1 | 3 | 0 | 0 | 4 | 0 | 73 |
+| TOTAL | 3,541 | | | 257 | | 1,385 | 1,765 | 1,937 |
+
+What is new relative to T2: class 05 is 36% of T2Z ON (T2 8%). Only 216 of its 1,264 is clean-start: the rest is the Leech Seed drain (`gen:180`, 10 rows per tick) carrying an offset from a hit / heal / miss before it (s6395 d13 / d17 / d20 -18 x 170 each, s1571 d10 / d22 +8 and d14 / d18 +5, s1564 d17 -22 at the Thrash confusion, `gen:176`). Class 07a is 1,136 against T2's 844 over about half the matched rows, 77% of it clean-start (per-move constants), but with new moves (below). Class 01a is 124 ON / 69 OFF (T2 46 / 38): faint cries and the party summary after a Leech Seed / Fly faint. OFF is dominated by 03 (79), 01a (69), 01b (51) and 08 (42).
+
+**|step| >= 3 windows by cause (T2Z, `bigwin.txt` / `big3.txt`; engine - ROM, negative = engine early; mass in rows).**
+
+ON:
+- **Second-turn Fly miss, then carried (s6395 d13 / d17 / d20 / d21): about 890 mass.** The turn's Fly second turn is a miss (`SemiInvulnerableMiss`); every following row is -17 / -18: item heal SE 152 -18 (d13, d17: 90 own + 170 drain tail each), Light Screen first row -18 (d20: 108 own + 170 tail), faint cry -10 and party summary -8 (d21).
+- **Rampage-end confusion (s1564 d17): 268.** Petal Dance's hit row -3, then `gen:176` (SE 176 x 6) -22 with a 115 tail; the following berry-cure confusion item chain rides on it.
+- **Held-item heal after a damaging hit (s1571 d10 +8, d14 +5, d18 +5, d22 +7; about 400 own, plus the drain tail).** The ROM item chain is later than the engine's by 5-8 rows; the carried drain (`gen:180` 90 / 60 / 60 / 90 tails) is on top.
+- **Per-move body constants:** TRI_ATTACK -5 over 22 rows (s3815 d14, 110), SCARY_FACE -4 over 30 rows (s1564 d2, 120), SLUDGE_BOMB -3 over 19 rows (s5877 d1, 57), CROSS_CHOP -7 over 10 rows (s5897 d2, 50), OVERHEAT SE 147 -3 over 4 rows at 7 windows (s235 d2 / d4 / d10, s7552 d8 / d28 / d36; about 93 plus the following hit +3 and stat 245 -4 .. -7: s235 d4 110, d10 86, d2 55), SHADOW_BALL -3 (s3815 d1 53, d6 45), SCREECH -7 (s1564 d1, 33), ENDEAVOR -3, CRUNCH -10 (s6454 d16, 27), DOUBLE_EDGE -6, EARTHQUAKE -5 right after DIG and its hit +6 (s1571 d22; foe-side -4 s3815 d17), Dig +15 (s1571 d26).
+- **Faint / party summary:** `ctl-chain:114@party-summary` -14 (s1877 d1, 72), -8 (s6395 d21), -6 (s235 d5), `cry@faint` -18 (s235 d4), -10 (s6395 d21), switch-out -17 (s1571 d28), `ctl-chain:90@hp` +7 (s1571 d19), `ctl-chain:114` +4 (s1564 d2).
+- **Poison / burn tick:** `gen:148` -9 (s1564 d11, after an item heal hp: etk1 / etk2 land that, this one is still -9, 48) and -7 (s1564 d9, after a Sludge hit, 36); Leech Seed drain `gen:180` -4 (s5877 d4, 40).
+
+OFF (all small, 257 total): `cry@faint` +10 / +7 (s1571 d22, s6395 d21), party summary -8 / -6 (s6395 d21, s235 d5), `ctl-chain:15@switch-out` +8 (s235 d10), stat 245 after a hit -3 .. -5 (s235 d2 / d4: Overheat's self drop), hit SE 14 -7 (s5897 d2, Cross Chop), `ctl-chain:90@hp` +7 (s1571 d19).
+
+**(3) Missing / extra.** None in T2Z, T2Y, T2X or T2 (ON and OFF): every ROM sound row has an engine row and vice versa. There is no event-parity gap to report.
+
+**Probes (ROM `script` rows vs engine cmdtrace, `tools/integration/t2k4/probe.sh`; frames from the segment's commit; `an/p/on/`).**
+- **s6395 d13 / d20 (Fly second-turn miss, ON).** ROM: `EffectSemiInvulnerable+0x0` 6, `SecondTurnSemiInvulnerable` 7, `SemiInvulnerableTryHit` 13, `SemiInvulnerableMiss` 14, `PrintMoveMissed+0x0` 16 / `+0x1 ex2` 17 .. 35, `MoveMissedPause+0x0` 36, `MoveMissed+0x0` 68, `+0x2 ex2` 70 .. 95, `MoveEnd+0x0` 160. Engine: the message command 1.1 at 53, the miss animation at 141, its last message at 153. The next move's rows are 18 early: d20 Light Screen `EffectLightScreen+0x2 ex1` 170 ROM, engine move-animation 179 against ROM 197 (-18), SE 207 vs 225; d13 `ItemHealHP_End2+0x0` 368 ROM, engine SE 152 360 vs ROM 378 (-18), SE 228 456 vs 474, SE 102 528 vs 546. The Fly charge turn itself is exact (s6395 d21: `FirstTurnFly` 9, SE 158 at 25 both sides), so the lead is in the miss chain's tail. Leech Seed's turn-end `PrintAndUpdateHp+0x23` rows before it are 26-29 before commit in both.
+- **s1564 d17 (Petal Dance end, `BattleScript_ThrashConfuses`, ON).** ROM `ThrashConfuses+0x0` 729, `+0x7 ex2` 730, SE 176 at 733, 747, 761, 775, 789, 803 (SE_M_DIZZY_PUNCH), `+0x7 ex0` 830, `+0xa` 831 .. 872, then the berry cure `BerryCureConfusionEnd2+0x0` 939, `Ret+0x7 ex2` 941, SE 152 at 949. Engine: status-animation CONFUSION command at 705, SE 176 at 708 .. 778 (-25 on the first), message at 805, held-item command at 909.
+- **s1571 d10 (Earthquake, then Shell-Bell-type item heal, ON).** ROM `MoveEnd+0x0` 379, `EffectEarthquake+0x0` 386, `+0x2 ex1` 388 .. 412; `ItemHealHP_End2+0x0` 799, `Ret+0x0` 800, `Ret+0x7 ex1` 801, SE 152 at 809 / 841 / 873. Engine: HELD_ITEM_EFFECT general-animation command at 794 (min 229), SE 152 at 817 / 849 / 881 (+8). The command starts 5 rows before `End2` and the SE age after it is 8 rows too long; d14 / d18 (+5) are the same chain after a different hit.
+- **s5897 d2 (Cross Chop, ON).** ROM `HitFromAtkAnimation+0x1 ex2` 553, SE 140 (MEGA_KICK) at 565, SE 136 (RAZOR_WIND) at 607; engine SE 140 at 560, SE 136 at 602 (-5 each; the `bigwin` step on the first row is -7).
+- **s6395 d21 (Leech Seed faint, ON).** ROM `FaintAttacker+0x0` 644, SE 16 at 711, `LeechSeedTurnPrintAndUpdateHp+0x1c` 764, `GiveExp` 768, SE 114 (party summary) at 785, `FaintedMonSendOutNew+0x0` 784, ball open SE 15 at 940. Engine: faint command 632, SE 16 at 701 (-10), party-summary command 744 with SE 114 at 767 (-18), SE 15 at 922 (-18).
+
+**(4) Next (ranked; classes T2 does not contain, except where noted).**
+
+1. **ON Fly second-turn miss chain ends 17-18 rows early** (s6395 d13 / d17 / d20 / d21; about 890 mass including drain tails; T2 / T2X / T2Y have no Fly miss on the locked second turn). ROM rows above: `SemiInvulnerableMiss` 14 -> `PrintMoveMissed` 16 -> `MoveMissedPause` 36 -> `MoveMissed` 68 -> `MoveEnd` 160; engine's chain ends at 153 and the next print / animation is -18. Suspected site: the Scene ON missed-move chain in `src/engine/battleResolutionPresentation.ts` (the off108 `sourcePauseUsedMoveHoldFrames` pause and the MoveMissed message row counts, near `NO_EFFECT_ATTACKANIMATION_HOLD_LABELS`) for the `SemiInvulnerableMiss` path; which row count is short (the pause at 36 -> 68 or the MoveMissed message at 70 -> 95) is not isolated, only the 18-row total (suspicion, not measured). Expected delta: ON about -700 .. -850 (one seed, four windows; the Light Screen first row and the item SEs both follow).
+2. **ON held-item heal after a damaging hit: +5 .. +8 per chain** (s1571 d10 +8, d22 +7, d14 / d18 +5; about 400 own + the carried drain tails, about 600 in total). ROM: `ItemHealHP_End2+0x0` 799 -> `Ret+0x0` 800 -> SE 152 at 809, engine command 794 and SE 152 at 817. Site: HELD_ITEM_EFFECT SE age (`moveAnimSounds.ts` ~411) and the lead for a heal that follows a hit move (etk2 landed the second heal of an end turn; this is the first heal after a hit, so a different lead). Expected delta: ON -350 .. -550.
+3. **ON rampage-end confusion `BattleScript_ThrashConfuses`: -22 .. -25** (s1564 d17: Petal Dance / Thrash; 268 mass + the berry-cure confusion item chain). ROM `ThrashConfuses+0x0` 729 -> SE 176 at 733; engine command 705 and SE 176 at 708. Site: the CONFUSION status-animation command lead after a rampage's last hit in `battleResolutionPresentation.ts` (no ROM-row lead for `BattleScript_ThrashConfuses` today; lkc1 only did the used-print lead for locked continuations). Expected delta: ON -250 .. -300. One window, so confirm with a Thrash lab first.
+4. **ON secondary-effect status animation after a hit (Tri Attack burn / paralysis / freeze, `BattleScript_MoveEffectBurn`): -5 over 22 rows** (s3815 d14, 110 mass; the ROM `MoveEffectBurn` rows were not probed, the engine rows are only from the class table; s5897 d2's Poison Hit tail SEs, by contrast, are exact). Site: per-move lead for TRI_ATTACK in `moveAnimSounds.ts`. Expected delta: ON -110.
+5. **ON per-move body constants** (class 07a, mostly new moves): OVERHEAT SE 147 -3 (7 windows, 93, plus the hit +3 and OFF / ON stat 245 -3 .. -7: s235 d2 / d4 / d10, about 230 across), SCARY_FACE -4 (120), CROSS_CHOP -5 / -7 (62 ON + 21 OFF), SLUDGE_BOMB -3 (57), SHADOW_BALL -3 (98, also T2X s520 d4), SCREECH -7 (33), CRUNCH -10 (27), DOUBLE_EDGE -6 (18), EARTHQUAKE -5 / +6 after DIG (about 15), Dig +15 (12). Site: `moveAnimSounds.ts` per-move body lead tables (T2's 07a family: new moves, not a new kind). Expected delta: ON -500 .. -700 if the table rows are fitted from the ROM; OFF about -40 (Overheat stat 245, Cross Chop hit SE 14).
+6. **Faint -> party summary / switch-out ON -8 .. -18, `cry@faint` ON -10 / -18 and OFF +7 / +10** (s1877 d1 -14, s6395 d21 -8 / -18, s1571 d28 -17, s235 d4 -18 / d5 -6; about 250 ON, about 60 OFF). ROM: `FaintAttacker+0x0` 644 -> SE 16 at 711 -> `GiveExp` 768 -> SE 114 at 785, engine SE 16 at 701 and SE 114 at 767. This is the t2y1 "small" party summary lead (s3887 d96 -16) on a larger sample: the summary after a faint through Leech Seed / end-of-turn faint is 16-18 early, the cry is mixed-sign. Site: the party-summary lead after a faint in `battleResolutionPresentation.ts`. Expected delta: ON -150 .. -250.
+
+Small, unranked: `gen:148` -9 after an item heal (s1564 d11, 48) and -7 after a Sludge hit (s1564 d9, 36), `gen:180` -4 (s5877 d4, 40), `ctl-chain:90@hp` +7 (s1571 d19, both scenes), OFF switch-out +8 (s235 d10), s235 d0 THUNDER_WAVE -8 / +11, MOONLIGHT +4 (s1564 d21 / d29).
+
+**Scratch measurement.** None: items 1 and 2 share a lead site in the Scene ON item / missed-move chain and the probes above are the evidence; no `recipe.patch` was left. The worker had 150 minutes, measurement only, and chose the corpus + ranked ROM rows over a speculative edit.
