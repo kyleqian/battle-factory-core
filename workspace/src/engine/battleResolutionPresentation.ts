@@ -3554,7 +3554,8 @@ function chargeTurnBoxLeadRows(
     if (playerChargePrintAfterModelledAction(events, i, beforeRules, snapshot) || playerChargePrintAfterModelledAction(events, i, beforeRules, snapshot, 1)) return 0;
     break;
   }
-  return chargeTurnChainRows(events, index + 1, moveId);
+  const opener = moveId === undefined || !TWO_TURN_MOVES.has(moveId) ? null : chargeTurnOpenerExecution(events, index + 1);
+  return opener === null ? 0 : Math.max(0, opener - CHARGE_TURN_CHAIN_BASE_ROWS);
 }
 /** chb2: the body command starts `rows` later than it did before the pause, so its sound clock runs that much further ahead of the presented rows. */
 function chargeBoxLeadSoundLead(lead: { soundAgeLeadFrames?: number }, rows: number): { soundAgeLeadFrames?: number } {
@@ -3670,7 +3671,8 @@ function moveAnimationScriptTailTiming(
  * Light Screen) stay 0.
  */
 const HIDDEN_FOE_LIGHT_SCREEN_SHORT_ROWS = 2;
-function hiddenFoeLightScreenTail(tail: { scriptTailRows?: number }, moveId: number, attacker: 0 | 1, foeHidden: boolean): { scriptTailRows?: number } {
+function hiddenFoeLightScreenTail(tail: { scriptTailRows?: number }, moveId: number, attacker: 0 | 1, foeHidden: boolean, gapPrintBoxLeadRows = 0): { scriptTailRows?: number } {
+  if (gapPrintBoxLeadRows > 0 && tail.scriptTailRows !== undefined) return { scriptTailRows: tail.scriptTailRows - gapPrintBoxLeadRows };
   if (moveId !== 113 || attacker !== 0 || !foeHidden || tail.scriptTailRows === undefined) return tail;
   return { scriptTailRows: tail.scriptTailRows - HIDDEN_FOE_LIGHT_SCREEN_SHORT_ROWS };
 }
@@ -7926,7 +7928,7 @@ export function projectBattleResolutionCommands(
           // the readiness registry. No substitute effect receives exact credit.
           timing: Object.freeze({
             minimumFrames: SCENE_OFF_MOVE_PAUSE_FRAMES, ...moveAnimationSeGateTiming(events, index), ...moveAnimationScriptLeadTiming(events, index, presentedSinceUsedAtAttack, animation.moveId),
-            ...hiddenFoeLightScreenTail(moveAnimationScriptTailTiming(events, index, usedMoveInstructionExecution, presentedSinceUsedAtAttack, animation.moveId), animation.moveId, battler, hitTargetSpriteInvisible(events, index, beforeRules, afterRules, 1)),
+            ...hiddenFoeLightScreenTail(moveAnimationScriptTailTiming(events, index, usedMoveInstructionExecution, presentedSinceUsedAtAttack, animation.moveId), animation.moveId, battler, hitTargetSpriteInvisible(events, index, beforeRules, afterRules, 1), chargeBoxLeadRows),
             ...chargeBoxLeadSoundLead(bdt1BodySoundLead(events, index, animation.moveId, prePassHandoffHeld), chargeBoxLeadRows),
             ...(chargeBoxLeadRows > 0 ? { chargeBodyPostTrim: true as const } : {}),
           }),

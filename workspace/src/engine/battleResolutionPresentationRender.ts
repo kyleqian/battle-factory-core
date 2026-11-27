@@ -1700,7 +1700,7 @@ export function liveMoveHitTailRows(command: Extract<BattleResolutionPresentatio
   const gapPrint = bodyGapPrintRuleApplies(request.moveId);
   if (!(bodyHitTailRuleApplies(request.moveId) || gapPrint) || liveSubstituteSwapApplies(request, field) === true) return 0;
   const rows = liveMoveUniversalRows(request, field);
-  const windowShort = LSE4_WINDOW_SHORT_ROWS.get(request.moveId) ?? 0;
+  const windowShort = command.timing.chargeBodyPostTrim === true ? 0 : LSE4_WINDOW_SHORT_ROWS.get(request.moveId) ?? 0;
   // lse4: T = 2 + gap - pre - post + s; the gap of a print is Delta + 1 (`scriptTailRows` = Delta + 2), any other next command is shape A (gap 4).
   const scriptTailRows = command.timing.scriptTailRows ?? 0;
   const aroundBody = gapPrint && scriptTailRows > 0 ? scriptTailRows + 1 : HPD8_SHAPE_A_ROWS_AROUND_BODY;
