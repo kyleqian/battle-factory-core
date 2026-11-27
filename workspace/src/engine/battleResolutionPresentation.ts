@@ -2590,7 +2590,8 @@ function sourcePauseUsedMoveHoldFrames(
         || candidate.payload.messageId === "STRINGID_PKMNMAKESGROUNDMISS"
         || candidate.payload.messageId === "STRINGID_AVOIDEDDAMAGE")
     ) {
-      for (let back = 1; back <= 12 && programCounter - back >= 0; back += 1) {
+      // bbk1: BattleScript_BrickBreakDoHit's resultmessage is 13 instructions after its attackanimation (s3762 d24: a Brick Break on a Ghost, labs bbk1-bb-ghost-*).
+      for (let back = 1; back <= 13 && programCounter - back >= 0; back += 1) {
         const opcode = BATTLE_SCRIPT_PROGRAM.instructions[programCounter - back]?.opcodeName;
         if (opcode === "B_SCR_OP_ATTACKANIMATION") return next - used + 1;
         if (opcode === undefined || opcode === "B_SCR_OP_GOTO" || opcode === "B_SCR_OP_END" || opcode === "B_SCR_OP_RETURN") break;

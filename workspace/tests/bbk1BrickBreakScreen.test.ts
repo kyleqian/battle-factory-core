@@ -25,4 +25,14 @@ describe("bbk1: Brick Break through a screen", () => {
     const rows = shape(trn176Production("PRIMEAPE", MOVE.BRICK_BREAK, "ONIX", MOVE.LIGHT_SCREEN, false, "on").rows);
     expect(rows.slice(5, 9)).toEqual([["message", 25], ["move-animation", 208], ["message", 86], ["hit-animation", 35]]);
   });
+
+  it("Scene ON on a Ghost (no effect): `attackanimation` took the Pausex20 branch, so the used print holds 78 rows to the not-affected print (ROM used print 31 -> print 108, labs bbk1-bb-ghost-{plr,foe}-first; resultmessage is 13 instructions after attackanimation)", () => {
+    const rows = shape(trn176Production("PRIMEAPE", MOVE.BRICK_BREAK, "GENGAR", MOVE.TACKLE, true, "on").rows);
+    expect(rows.slice(0, 2)).toEqual([["message", 78], ["message", 92]]);
+  });
+
+  it("Scene OFF on a Ghost keeps the 25-row used print and the 53-row body (labs bbk1-bb-ghost-*, OFF mass 0)", () => {
+    const rows = shape(trn176Production("PRIMEAPE", MOVE.BRICK_BREAK, "GENGAR", MOVE.TACKLE, true, "off").rows);
+    expect(rows.slice(0, 3)).toEqual([["message", 25], ["move-animation", 53], ["message", 92]]);
+  });
 });
