@@ -127,6 +127,8 @@ export type BattleMessageTiming =
  */
 export type BattleMoveAnimationTiming = Readonly<{
   minimumFrames: number; seGateFrames?: number; scriptLeadFrames?: number; bodyLeadFrames?: number; scriptTailRows?: number;
+  /** chb2: a first charging turn whose E - 2 rows are presented before the box; the body's post rows are part of those rows (the glyph stays on the ROM row with the box), so they are not presented again. */
+  chargeBodyPostTrim?: true;
   /** bdt1: rows the body's sound clock (liveMoveSourceAge) runs ahead of its presented rows; sound only, never the command's duration. */
   soundAgeLeadFrames?: number;
 }>;
@@ -3514,6 +3516,38 @@ function chargeTurnChainRows(events: readonly BattleKernelSemanticEvent[], index
   if (moveId === undefined || !TWO_TURN_MOVES.has(moveId) || bodyGapPrintRuleApplies(moveId)) return 0;
   const opener = chargeTurnOpenerExecution(events, index);
   return opener === null ? 0 : Math.max(0, opener - CHARGE_TURN_CHAIN_BASE_ROWS);
+}
+/**
+ * chb2 (Scene ON; labs chg2-{bounce,dive,solarbeam,fly,skyattack}-{player,opponent}-on, bdt1-dig-*-on, ISSUES #219): a first charging turn that is the turn's first action presents the E - 2 rows
+ * the ROM spends between the effect script's start and the opener's print (EMPTYSTRING3: the box clears E - 2 rows after the engine's box, ppreduce / attackanimation / waitanimation / the
+ * glyph keep their box-relative rows, chg161) as a plain pause BEFORE the box (chb1 had them after the body: glyph exact, box E - 2 early). The rows after another modelled action are the
+ * print's `leadFrames` (CHARGE_TURN_PLAYER_AFTER_ACTION_LEAD_ROWS), so they are not added again.
+ */
+function chargeTurnBoxLeadRows(
+  events: readonly BattleKernelSemanticEvent[],
+  index: number,
+  beforeRules: BattleScriptRulesContext,
+): number {
+  const box = events[index]!;
+  if (box.provenance?.sourceLabel !== CHARGE_TURN_SCRIPT || (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0) return 0;
+  let moveId: number | undefined;
+  for (let i = index + 1; i < events.length; i += 1) {
+    const candidate = events[i]!;
+    if (candidate.provenance?.sourceLabel !== CHARGE_TURN_SCRIPT) break;
+    if (candidate.payload.kind === "animation" && candidate.payload.animationId === "MOVE_ANIMATION" && moveId === undefined) {
+      moveId = battleMoveAnimationRequest(singlesBattler(candidate.payload.battler ?? -1, "charge turn"), candidate.payload.target, candidate.payload.arguments).moveId;
+      continue;
+    }
+    if (candidate.payload.kind !== "message" || candidate.payload.messageId === "STRINGID_EMPTYSTRING3") continue;
+    const snapshot = candidate.payload.actionSnapshot ?? null;
+    if (playerChargePrintAfterModelledAction(events, i, beforeRules, snapshot) || playerChargePrintAfterModelledAction(events, i, beforeRules, snapshot, 1)) return 0;
+    break;
+  }
+  return chargeTurnChainRows(events, index + 1, moveId);
+}
+/** chb2: the body command starts `rows` later than it did before the pause, so its sound clock runs that much further ahead of the presented rows. */
+function chargeBoxLeadSoundLead(lead: { soundAgeLeadFrames?: number }, rows: number): { soundAgeLeadFrames?: number } {
+  return rows > 0 && lead.soundAgeLeadFrames !== undefined ? { soundAgeLeadFrames: lead.soundAgeLeadFrames + rows } : lead;
 }
 function chargeTurnSoundLead(events: readonly BattleKernelSemanticEvent[], index: number): { soundAgeLeadFrames?: number } {
   if (events[index]!.provenance?.sourceLabel !== CHARGE_TURN_SCRIPT) return {};
@@ -7438,6 +7472,8 @@ export function projectBattleResolutionCommands(
   let usedMoveInstructionExecution: number | null = null;
   // off108: the opener print's event index and the command count after it.
   let chargeChainCarry: { rows: number; attacker: number | undefined } | null = null;
+  let chargeTailPresented = false;
+  let chargeBoxLeadRows = 0;
   let pauseOpenerIndex: number | null = null;
   let pauseOpenerCommands = 0;
   let pauseOpenerFrames = 0;
@@ -7560,7 +7596,22 @@ export function projectBattleResolutionCommands(
       }
       if (event.provenance?.sourceLabel === CHARGE_TURN_SCRIPT && (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0) {
         const rows = chargeTurnChainRows(events, index, actionSnapshot?.currentMove);
-        if (rows > 0) chargeChainCarry = { rows, attacker: actionSnapshot?.attacker };
+        if (rows > 0 && !chargeTailPresented) chargeChainCarry = { rows, attacker: actionSnapshot?.attacker };
+        chargeTailPresented = false;
+      }
+      if (payload.messageId === "STRINGID_EMPTYSTRING3" && event.provenance?.sourceLabel === CHARGE_TURN_SCRIPT) {
+        const leadRows = chargeTurnBoxLeadRows(events, index, beforeRules);
+        if (leadRows > 0) {
+          chargeTailPresented = true;
+          chargeBoxLeadRows = leadRows;
+          commands.push(Object.freeze({
+            type: "move-animation",
+            actionTransition: true as const,
+            eventSequence: event.sequence,
+            battler: lastMoveAttacker ?? 0,
+            timing: Object.freeze({ minimumFrames: leadRows }),
+          }));
+        }
       }
       const carriedRows = payload.messageId === "STRINGID_USEDMOVE" ? chargeChainCarry : null;
       if (carriedRows !== null) chargeChainCarry = null;
@@ -7851,9 +7902,11 @@ export function projectBattleResolutionCommands(
           timing: Object.freeze({
             minimumFrames: SCENE_OFF_MOVE_PAUSE_FRAMES, ...moveAnimationSeGateTiming(events, index), ...moveAnimationScriptLeadTiming(events, index, presentedSinceUsedAtAttack, animation.moveId),
             ...hiddenFoeLightScreenTail(moveAnimationScriptTailTiming(events, index, usedMoveInstructionExecution, presentedSinceUsedAtAttack, animation.moveId), animation.moveId, battler, hitTargetSpriteInvisible(events, index, beforeRules, afterRules, 1)),
-            ...bdt1BodySoundLead(events, index, animation.moveId, prePassHandoffHeld),
+            ...chargeBoxLeadSoundLead(bdt1BodySoundLead(events, index, animation.moveId, prePassHandoffHeld), chargeBoxLeadRows),
+            ...(chargeBoxLeadRows > 0 ? { chargeBodyPostTrim: true as const } : {}),
           }),
         }));
+        chargeBoxLeadRows = 0;
         continue;
       }
       const hit = nextHitAnimation(events, index);
