@@ -228,7 +228,9 @@ const cfa1PreMoveConfusionRows = (a: { animation: string; path: string; length: 
 // cfx1: so does BattleScript_MoveEffectConfusion's chosenstatus2animation on every path but the pre-move head (labs aud242f-swagger-player-on / aud242b-flatter-player-on / cfa1-conf-psychic-s2-on: SE 176 -> print 99 rows, the engine's 97).
 const tnl1MoveInflictedRows = (a: { animation: string; path: string; length: number; gate: number }): number =>
   ((a.path === "inflicted" && (a.animation === "PSN" || a.animation === "BRN" || a.animation === "PRZ")) || (a.animation === "CONFUSION" && a.path !== "STRINGID_PKMNISCONFUSED"))
-  && a.length - a.gate - ROWS[a.animation]! === 2 ? 2 : 0;
+  && a.length - a.gate - ROWS[a.animation]! === 2 ? 2
+    // rcp2: BattleScript_ThrashConfuses (rampage end) = the MoveEnd / end-turn rows before its SE (8, THRASH_CONFUSES_SE_LEAD_ROWS) + the 2 print rows (labs rcp2t-{thrash,petaldance,outrage}-*-on).
+    : a.animation === "CONFUSION" && a.path === "inflicted" && a.length - a.gate - ROWS[a.animation]! === 10 ? 10 : 0;
 describe("sa125: the ROM receipts (sta123 rom-r1.json, 18 scenarios both sides)", () => {
   const all = Object.entries(ROM).flatMap(([stem, s]) => s.on.statusAnimations.map((a) => ({ stem, side: s.attackerSide, ...a })));
 
