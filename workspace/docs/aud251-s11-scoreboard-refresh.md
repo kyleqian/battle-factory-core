@@ -4455,3 +4455,39 @@ OFF (all small, 257 total): `cry@faint` +10 / +7 (s1571 d22, s6395 d21), party s
 Small, unranked: `gen:148` -9 after an item heal (s1564 d11, 48) and -7 after a Sludge hit (s1564 d9, 36), `gen:180` -4 (s5877 d4, 40), `ctl-chain:90@hp` +7 (s1571 d19, both scenes), OFF switch-out +8 (s235 d10), s235 d0 THUNDER_WAVE -8 / +11, MOONLIGHT +4 (s1564 d21 / d29).
 
 **Scratch measurement.** None: items 1 and 2 share a lead site in the Scene ON item / missed-move chain and the probes above are the evidence; no `recipe.patch` was left. The worker had 150 minutes, measurement only, and chose the corpus + ranked ROM rows over a speculative edit.
+
+## rcp1 (measurement only: ON Fly second-turn miss lead, ark1 recheck of the item heal)
+
+Base `c4f059e27`. **No `src/` or `tests/` change is committed** (`git diff -- src tests` empty); the edit below was applied as a scratch edit, measured and reverted, and is left as a ready recipe. Evidence (git-ignored): `.integration/evidence/rcp1/` (`t2{,x,y,z}-{base,after,after2}` ON rescores with `-on-scoreboard.{txt,json}`, `t2*-off-after` OFF, `lab-base` ROM captures, `labs-{base,after,after2}[.txt]`, `lab-fm-after2`, `an/`). Tools (committed): `tools/integration/rcp1/` (`makeLabs.py` writes the labs from `ark1-eqleft-on.json`, `romSeek.py` scans ROM lab seeds, `labPass.sh OUT [ROMFROM]` runs the 48 related labs in `relatedLabs.txt` (rcp1 4, oxr2 sand 16, ttb1 2, bdt1 2, chg2 12, cfs1 4, t13b 4, chg4 2, bht1 2), `score.sh DIR on|off`, `seeds.json`, `recipe-flymiss.patch`, `recipe-flymiss-test.patch`).
+
+**Item 1: Scene ON Fly second-turn miss tail (T2Z s6395 d13 / d17 / d20 / d21).** Root cause: `twoTurnSecondPrintLead` (`src/engine/battleResolutionPresentation.ts`) gives the second-turn used print a press lead (`TWO_TURN_SECOND_PRINT_PRESS_ROWS` 6 + kernel `instructionExecution`) only for `BattleScript_HitFromAtkString` / `HitFromAccCheck`. A second turn that MISSES (`SemiInvulnerableMiss` -> `PrintMoveMissed` -> `MoveMissedPause` -> `MoveMissed`) prints its "X used Fly!" through `BattleScript_PrintMoveMissed` and got no lead, so the used print and everything after it (item heal SE 152, Light Screen, drain tails) were 17-18 rows early. The miss print starts one row later than the hit path's (+1, `TWO_TURN_MISS_PRINT_EXTRA_ROWS`, same +1 as lkc1's `LOCKED_CONTINUATION_EXTRA_ROWS`).
+
+Edit (`tools/integration/rcp1/recipe-flymiss.patch`, 3 lines): `BattleScript_PrintMoveMissed` is added to the label gate, returns null unless `actionSnapshot!.attacker === 1` (foe), and adds `TWO_TURN_MISS_PRINT_EXTRA_ROWS = 1` (now exported) to `leadFrames`. **Foe only on purpose:** the all-attackers variant also moves the PLAYER's second-turn miss, which regresses T2 s1415 by +45 (a Bounce miss after the foe's Focus Punch pre-pass gets +9 rows too many) while improving the lab `chg2-bounce-player-on` 115 -> 79 (its print -10 -> -1). So the player side is mixed (lab right, corpus wrong after a pre-pass) and is left unlanded.
+
+**Labs** (`labCompare.sh --match-damage`, ON :8012 then OFF :8014; ROM seed 38 for flymiss / flymissls): new `tools/battle-lab/rcp1-flymissls-{on,off}.json` (Venusaur [Light Screen, Leech Seed] vs Xatu [Fly], slots [0,1]: the Light Screen row after the miss) and `rcp1-flymiss-{on,off}.json` (Venusaur [Leech Seed, Light Screen]; slots [0,1]); `rcp1-flymissp-{on,off}.json` (player Xatu [Fly] vs a level-70 Venusaur [Sand-Attack], ROM seed 1) did NOT isolate the player side (the prints that differ there are the foe's Sand-Attack, base == after).
+
+| lab (ON) | before | after |
+|---|---|---|
+| `rcp1-flymissls-on` | exact 2 / offset 21, mass 378 | exact 23 / 23, mass 0 |
+| `rcp1-flymiss-on` (`match-damage` finds no seed here: the engine hits where the ROM misses; `ENGINE_RNG_SEED=3` by hand) | exact 1 / offset 1 / extra 3, mass 158 | exact 2 / 2, mass 0 |
+| `rcp1-flymiss{,ls}-off` | 0 | 0 |
+| 48 related labs (`labPass.sh`) | | only `rcp1-flymissls-on` changed |
+
+**Corpora** (`tools/audio/rescoreAll.sh`, 0 missing / 0 extra everywhere; exact / offset / mass):
+
+| corpus | ON before | ON after | OFF before -> after |
+|---|---|---|---|
+| T2Z | 2,066 / 952 / 3,061 | 2,082 / 936 / **2,293** (-768; only s6395, move-animation SE 898 -> 130) | 257 -> 257 |
+| T2Y | 1,997 / 577 / 1,168 | identical | 188 -> 188 |
+| T2X | 1,955 / 736 / 1,493 | identical | 312 -> 312 |
+| T2 | 4,595 / 1,282 / 1,937 | identical | 314 -> 314 |
+
+**Census** 0..199, both scenes (`lsd194Census.sh` HEAD vs WORKTREE, `rst197CensusDelta.py --digest`): eventsDigest + error identical 200 / 200 (ON and OFF), 0 changed commands (no census battle has a foe second-turn miss), byte-identical shards 2/2; the tree copies were deleted.
+
+**Tests** (vitest, 2 workers, edit applied): `battleResolutionPresentation`, `battleScriptSemiInvulnerableOpcode`, `cfs1*`, `chg4ChargeTurnOpener`, `chg1SceneOffTwoTurn`, `chg161ChargeTurnPrint`, `flySemiInvisibleSceneOffPresentation`, `turn15FlyResolutionAdapter`, `spriteOrderFly63`, `factoryAiSemiInvulnerableTieDraw`, `battleScriptAttackCancelerRecharge`, `iu120RowsMirror`, `iu120UniversalRows`, `lbrd`, `lkc1LockedContinuationLead`, `t13bFoeChargeWeather`, `ttb1SolarBeamSecondTurn`, `turn8BindPresentationStaging`, `tests/animation/live*` (76 files), `randomRoundSoak*` (9 files): **all pass, no pin moves**; `tests/helpers/iu120Rows.ts` is untouched (no timing table, no move script). The one new pin is `tests/rcp1FlyMissLead.test.ts` (`recipe-flymiss-test.patch`: `TWO_TURN_MISS_PRINT_EXTRA_ROWS` 1; the labs above are the ROM evidence). `npm test` / `test:gate` / `build` were not run (no `src` change committed).
+
+**Landing instructions** (from the repository root, the directory that contains `workspace/`): `git apply workspace/tools/integration/rcp1/recipe-flymiss.patch workspace/tools/integration/rcp1/recipe-flymiss-test.patch` (both checked with `git apply --check` on `c4f059e27`). Then `npm run typecheck`, `npm run test:gate`, `npm run build`, re-score the four corpora (expect T2Z ON 2,293, the other three unchanged) and re-run the two labs (`tools/integration/labCompare.sh --match-damage rcp1-flymissls-on`, and `ENGINE_RNG_SEED=3 tools/integration/labCompare.sh rcp1-flymiss-on`; ROM captures are re-taken with the oracle if the ROM dirs are gone).
+
+**Item 2: held-item heal after a damaging hit (s1571 d10 / d14 / d18 / d22): already landed by ark1.** Re-measured on the base: s1571's four windows are now about 10 / 5 / 5 mass (was +8 / +5 / +5 / +7, about 600 with tails); nothing is left to land. The t2z1 Next item 2 is done.
+
+**Still open (measured here, not landed).** (a) The PLAYER's second-turn miss lead: lab right (`chg2-bounce-player-on`, lead 6 - 10 + u + 1), corpus wrong after a foe pre-pass (T2 s1415 +9): needs the pre-pass term found before it can be landed, T2Z has no player-side Fly miss to measure it on. (b) The first-turn charging print is -8 in `chg2-bounce-player-on` (ROM 113 / 1135 against the engine's 105 / 1127), unrelated to this edit. (c) After the edit T2Z s6395 move-animation SE still has 130 mass.
