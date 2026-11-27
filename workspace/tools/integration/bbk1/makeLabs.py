@@ -27,3 +27,7 @@ lab('bbk1-bb-ghost-foe-second', mon(MISDREAVUS, SB), mon(MACHAMP, BB))
 # Brick Break on a Normal-damage target, then Shadow Ball (no wall)
 lab('bbk1-bb-hit-plr-first', mon(MACHAMP, BB, 100), mon(VAPOREON, SB))
 lab('bbk1-bb-hit-foe-first', mon(VAPOREON, SB), mon(MACHAMP, BB, 100))
+# s2440 d57: a failed Attract (genderless Voltorb) then the other side's Struggle (move 165 on a level-50 Rattata); first-mover set by the level
+VOLTORB, RATTATA, ATTRACT, STRUGGLE = 100, 19, 213, 165
+lab('bbk1-att-st-foe-first', mon(RATTATA, STRUGGLE), mon(VOLTORB, ATTRACT, 100))
+lab('bbk1-att-st-plr-first', mon(VOLTORB, ATTRACT, 100), mon(RATTATA, STRUGGLE))

@@ -4,6 +4,7 @@ import {
   NO_MOVES_DISMISS_HOLD_FRAMES,
   NO_MOVES_MESSAGE_FIRST_GLYPH_AT,
   NO_MOVES_MESSAGE_HOLD_AT,
+  NO_MOVES_OTHER_FIRST_ACTION_HOLD_FRAMES,
   advanceBattleCommandPresentation,
   createBattleCommandPresentation,
   type BattleCommandPresentationState,
@@ -12,7 +13,7 @@ import { createBattleCommandPresentationRenderView } from "../src/engine/battleC
 import type { BattleCommandRequest } from "../src/engine/battleDecisionBoundary.ts";
 import { battleScriptForcedMoveSelection } from "../src/engine/battleScriptActionAdmission.ts";
 import type { BattleScriptRulesContext } from "../src/engine/battleScriptRulesContext.ts";
-import { resolveNoMovesLeftMessageLines } from "../src/engine/battleResolutionPresentation.ts";
+import { resolveNoMovesLeftMessageLines, struggleOpensResolution } from "../src/engine/battleResolutionPresentation.ts";
 import { createFactoryFullTurnBattleState } from "../src/engine/factoryBattleScriptFullTurnDecision.ts";
 
 // enc276 (docs/enc276-forced-turn-no-menu.md): on a forced turn FIGHT confirms the forced action with no move menu.
@@ -137,5 +138,13 @@ describe("enc276: a forced turn goes from FIGHT straight into the turn", () => {
       return trace;
     };
     expect(run(a)).toEqual(run(b));
+  });
+
+  // bbk1: ROM s2440 d57 / d59 / d61 / d63 (T2W, Scene ON and OFF): the other side's Attract runs first, its used print 9 rows after the box's wait ends.
+  it("the dismiss hold carries the Struggle's own pre-print rows only when a Struggle runs first", () => {
+    const used = (currentMove: number) => ({ payload: { kind: "message", messageId: "STRINGID_USEDMOVE", actionSnapshot: { attacker: 1, currentMove, currentMovePosition: 0 } } }) as never;
+    expect(struggleOpensResolution([used(165)])).toBe(true);
+    expect(struggleOpensResolution([used(213), used(165)])).toBe(false);
+    expect(NO_MOVES_OTHER_FIRST_ACTION_HOLD_FRAMES).toBeLessThan(NO_MOVES_DISMISS_HOLD_FRAMES);
   });
 });

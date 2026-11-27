@@ -376,6 +376,8 @@ export const NO_MOVES_MESSAGE_HOLD_AT = 29;
 export const NO_MOVES_DISMISS_HOLD_FRAMES = 9;
 /** hse2: Scene OFF reaches the used-move print 17 frames after the dismissing press in the ROM drive (T2 s7682 / s6568 / s2230), one before the 18 the shared hold gave. */
 export const NO_MOVES_DISMISS_HOLD_OFF_FRAMES = NO_MOVES_DISMISS_HOLD_FRAMES - 1;
+/** bbk1: the hold when the other side's action runs first (ROM s2440 d57: box wait ends -> Attract used print 9 rows; both scenes). */
+export const NO_MOVES_OTHER_FIRST_ACTION_HOLD_FRAMES = 2;
 /** The idle sprite bounce stops this many frames into the dismiss hold (ROM: press + 7, well before the used-move message). */
 export const NO_MOVES_BOUNCE_STOP_AFTER = 6;
 

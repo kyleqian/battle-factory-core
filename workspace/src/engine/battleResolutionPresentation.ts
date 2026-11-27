@@ -9,6 +9,7 @@ import {
   NO_MOVES_BOUNCE_STOP_AFTER,
   NO_MOVES_DISMISS_HOLD_FRAMES,
   NO_MOVES_DISMISS_HOLD_OFF_FRAMES,
+  NO_MOVES_OTHER_FIRST_ACTION_HOLD_FRAMES,
   battleCommandFieldBattlerFromPartyMember,
   createBattleCommandDisplayedField,
   type BattleCommandFieldBattler,
@@ -8751,7 +8752,8 @@ export function createBattleResolutionPresentation(
             : input.confirmHandoff!.forced === "struggle"
               ? {
                 forced: (() => {
-                  const holdTotal = (input.beforeRules.rulesContext.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 ? NO_MOVES_DISMISS_HOLD_OFF_FRAMES : NO_MOVES_DISMISS_HOLD_FRAMES;
+                  const holdTotal = struggleOpensResolution(events) ? (input.beforeRules.rulesContext.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 ? NO_MOVES_DISMISS_HOLD_OFF_FRAMES : NO_MOVES_DISMISS_HOLD_FRAMES
+                    : NO_MOVES_OTHER_FIRST_ACTION_HOLD_FRAMES;
                   return Object.freeze({ kind: "struggle" as const, holdRemaining: holdTotal, holdTotal, waitCursorAge: input.confirmHandoff!.forcedWaitCursorAge ?? 0 });
                 })(),
               }
@@ -8766,6 +8768,19 @@ export function createBattleResolutionPresentation(
   });
 }
 
+/**
+ * bbk1 (T2W s2440 d57 / d59 / d61 / d63, both scenes): the dismissed no-moves box's hold (NO_MOVES_DISMISS_HOLD_FRAMES) was measured with the Struggle as the
+ * turn's first action, so it carries Struggle's own `BattleScript_EffectRecoil` -> `HitFromAtkString+0x1` rows (ROM 43 -> 51 after the box). When the other side
+ * acts first (`BattleScript_EffectAttract+0x0` is 7 rows after the box's last wait row, its used print 2 more) the Struggle's rows come after that action instead.
+ * Either side's Struggle carries those rows (the first used print's current move).
+ */
+const MOVE_STRUGGLE_ID = 165;
+export function struggleOpensResolution(events: readonly BattleKernelSemanticEvent[]): boolean {
+  for (const event of events) {
+    if (event.payload.kind === "message" && event.payload.messageId === "STRINGID_USEDMOVE") return event.payload.actionSnapshot === undefined || event.payload.actionSnapshot.currentMove === MOVE_STRUGGLE_ID;
+  }
+  return true;
+}
 /**
  * pic9: Cmd_hpthresholds2 (battle_script_commands.c:6286-6306), the hpScale of STRINGID_RETURNMON's player branch
  * (battle_message.c:2081-2090: 0 "that's enough!", 1 "come back!", 2 "OK!", 3 "good!"). `hpSwitchout` is a u8 local, so the stored
