@@ -1,0 +1,8 @@
+rcg1 Goal 2 (T2W Next item 3, s3762 d24 Brick Break then Shadow Ball, Scene ON): PROBED ONLY, no engine change, no labs made.
+probe: SPAN=-40:1600 T2K4_DIR=.integration/evidence/rcg1 T2K4_T2_DIR=.integration/evidence/rcg1/after/t2w tools/integration/t2k4/probe.sh 3762 on 24
+ROM (rows from the commit, mv280 = Brick Break): EffectBrickBreak 6, BrickBreakAnim 40, Pausex20 41, waitanimation 74, BrickBreakDoHit 76 (waitstate ex1 85..118), MoveEnd 185,
+  next action: EffectSpecialDefenseDownHit 193 (Shadow Ball), HitFromAtkString 198 (print 199..231), HitFromAtkAnimation 236, SE 168 x5 at 299..322, SE 159 340, SE 13 396, hp 460.
+ENG: Brick Break move-animation 129 (min 16), sprite-visibility 145/146, message 147, Shadow Ball move-animation 178, SE 168 x5 at 245..268 (-54), SE 159 286 (-54), SE 13 341 (-55), hp 377.
+So the Shadow Ball action's move-animation starts at ENG 178 against ROM ~232 (HitFromCritCalc/AtkAnimation): ~54 rows between Brick Break's DoHit (ROM 118) and the next action's animation
+  are absent in the engine. Candidate source terms to check with a lab (Brick Break with / without a screen to break, both sides, both scenes): the ROM 118 -> 185 span after
+  BrickBreakDoHit (hitanimation / waitstate / healthbar / resultmessage rows, MoveEnd 185) and the 193 -> 232 Shadow Ball attackstring print (199..231). Not attributed.
