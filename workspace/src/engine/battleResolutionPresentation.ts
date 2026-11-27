@@ -9314,6 +9314,15 @@ function sceneOnPlainHitContinuation(events: readonly BattleKernelSemanticEvent[
  */
 const LOCKED_TURN_FOE_FIRST_EXTRA_ROWS = 3;
 const LOCKED_TURN_FOE_FIRST_AFTER_WEATHER_EXTRA_ROWS = 7;
+/**
+ * plk1 (Scene OFF; ROM labs lkc1-{iceball,rollout,outrage}-c-off, T2Z s1564): the player's Rollout / Ice Ball / rampage continuation (no press) with the foe acting first:
+ * BattleTurnPassed -> the foe's first script row is 13 rows against 12 with the locker first (HandleTurnActionSelectionState 9 / 8 rows), so the foe-first extra is +1, not oxr2's +3
+ * (Dragon Rage u = 3 printed 2 rows late every turn: 349 vs 351, 676 vs 680; T2Z s1564 res2 +4 / +2 -> +1; T2 s3738 d47's Dig charge-tail window keeps +3).
+ */
+const LOCKED_TURN_FOE_FIRST_LOCKED_CONTINUATION_EXTRA_ROWS = 1;
+function segmentRunsLockedContinuation(segment: BattleResolutionSegment): boolean {
+  return segment.events.some((event) => LOCKED_CONTINUATION_PRINT_LABELS.has(event.provenance?.sourceLabel ?? ""));
+}
 function endsInWeatherDamage(previous: BattleResolutionSegment | undefined): boolean {
   let lastLabel: string | undefined;
   for (const event of previous?.events ?? []) lastLabel = event.provenance?.sourceLabel ?? lastLabel;
@@ -9329,7 +9338,8 @@ function lockedTurnPrintLead(segment: BattleResolutionSegment, previous?: Battle
   if (first === undefined || first.payload.kind !== "message" || first.payload.messageId !== "STRINGID_USEDMOVE") return null;
   const u = first.provenance?.instructionExecution;
   const foeFirst = first.payload.actionSnapshot?.attacker !== 1 ? 0
-    : endsInWeatherDamage(previous) ? LOCKED_TURN_FOE_FIRST_AFTER_WEATHER_EXTRA_ROWS : LOCKED_TURN_FOE_FIRST_EXTRA_ROWS;
+    : endsInWeatherDamage(previous) ? LOCKED_TURN_FOE_FIRST_AFTER_WEATHER_EXTRA_ROWS
+    : segmentRunsLockedContinuation(segment) ? LOCKED_TURN_FOE_FIRST_LOCKED_CONTINUATION_EXTRA_ROWS : LOCKED_TURN_FOE_FIRST_EXTRA_ROWS;
   if (u === undefined || u > USED_MOVE_LEAD_MAX_U || (foeFirst === 0 && u <= TURN_START_PRINT_BASE_U)) return null;
   return Object.freeze({
     type: "move-animation" as const,

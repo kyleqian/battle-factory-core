@@ -119,3 +119,21 @@ describe("lkc1: the foe's locked continuation used print", () => {
     });
   }
 });
+
+// plk1: Scene OFF's lockedTurnPrintLead with the foe acting first in the player's Rollout / Ice Ball / rampage continuation: extra +1 (ROM BattleTurnPassed -> foe's first script row 13 vs 12), not oxr2's +3.
+const OFF_FOE_FIRST = (seed: number) => battleSegments(seed, "off").flatMap((s) => {
+  const first = s.events[0];
+  const lead = s.commands[0];
+  const locked = s.events.some((e) => e.provenance?.sourceLabel === "BattleScript_EffectRollout" || e.provenance?.sourceLabel === "BattleScript_EffectRampage");
+  return locked && first?.payload.kind === "message" && first.payload.actionSnapshot?.attacker === 1 && lead?.type === "move-animation" && lead.eventSequence === first.sequence
+    ? [{ u: first.provenance.instructionExecution as number, frames: lead.timing.minimumFrames as number }] : [];
+});
+describe("plk1: the player's locked continuation with the foe first, Scene OFF", () => {
+  for (const seed of [156, 19, 50]) {
+    it(`seed ${seed}: every foe-first lead is u - 3 + 1 rows`, () => {
+      const leads = OFF_FOE_FIRST(seed);
+      expect(leads.length).toBeGreaterThan(0);
+      for (const { u, frames } of leads) expect(frames).toBe(u - 3 + 1);
+    });
+  }
+});
