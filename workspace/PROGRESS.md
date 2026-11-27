@@ -5,6 +5,13 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-11-27 — rcg1 (worker, ts lane, main tree): a Struggle second action's action-transition pause survives the recoiler's game-stat-increment; T2W ON 5,231 -> 4,716, OFF 418 -> 262
+
+- **State:** commit `2d5eed261` on master, not pushed. Census 0..199 both scenes eventsDigest identical; T2 / T2X / T2Y / T2Z unchanged; 46 labs unchanged except `rcg1-st-st-foe-first` (ON 106 -> 12, OFF 16 -> 2). Typecheck, test:gate, build green.
+- **Did:** `actionTransitionPauseFrames` skips the no-draw `incrementgamestat GAME_STAT_USED_STRUGGLE` event (EffectRecoil). Doc: `docs/aud251-s11-scoreboard-refresh.md` "rcg1".
+- **Next:** s3762 d24 Brick Break then Shadow Ball (not started); the ~-4..-6 recoil-print early end in s2440's subbed case; lfh1 / chb1 helpers.
+- **Notes:** evidence `.integration/evidence/rcg1/`.
+
 ## 2026-11-27 — jyx1 (worker, ts lane, main tree): Scene ON animation sounds of a subbed attacker now follow the SUBSTITUTE_TO_MON swap-in; T2W ON 12,182 -> 5,231
 
 - **State:** commit `633e87024` on master (`ca0406fe6` base), not pushed. Census 0..199 both scenes eventsDigest identical; T2 / T2X / T2Y / T2Z ON and T2W OFF unchanged; 14 labs unchanged except the new `jyx1-jynx-doll-player-on` (602 -> 43). Evidence `.integration/evidence/jyx1/`.
