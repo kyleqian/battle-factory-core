@@ -1,0 +1,15 @@
+diff --git a/workspace/src/engine/partySelect.ts b/workspace/src/engine/partySelect.ts
+index 6d60f1192..499b0e7bf 100644
+--- a/workspace/src/engine/partySelect.ts
++++ b/workspace/src/engine/partySelect.ts
+@@ -508,8 +508,8 @@ export function partySendOutPhase(elapsed: number, timing: PartySendOutTiming =
+   return "blankMessage";
+ }
+ 
+-/** The list is usable only after its press-relative fade-in has settled. */
+-export const PARTY_LIST_INPUT_ELAPSED = PARTY_ENTRY_SETTLED_START;
++/** The list is usable only after its dismiss-relative fade-in has settled, plus the ROM's two-frame party-menu task latency (fsm1: first A SE 5 at the A-edge +82 in tools/battle-lab/fsm1-{g0,g1,e}plyrls-on.json). */
++export const PARTY_LIST_INPUT_ELAPSED = PARTY_ENTRY_SETTLED_START + 2;
+ 
+ // RAM-derived from `dump-party-icon-bounce.py`, documented in
+ // docs/party-menu-notes.md.  The normal full-HP icon animation has a
