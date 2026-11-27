@@ -14,7 +14,7 @@ import {
 } from "../../src/engine/liveMoveAnimation.ts";
 import speciesStats from "../../src/data/gen/species-stats.json" with { type: "json" };
 import { generatedCommandAnimationReplay } from "../../tools/integration/generatedCommandAnimationReplay.ts";
-import { iu120Ages } from "../helpers/iu120Rows.ts";
+import { CHB1_CHARGE_TAIL_ROWS, iu120Ages } from "../helpers/iu120Rows.ts";
 
 const field = {
   player: { species: 340, speciesSymbol: "CAMERUPT", name: "CAMERUPT", level: 50,
@@ -159,7 +159,7 @@ const routes: ReadonlyArray<{ move: string; id: number; seed: number; slots: (0 
   // Solar Beam charge turn then strike turn (animTurn 0 then 1) in one ordinary route.
   { move: "SOLAR_BEAM", id: 76, seed: 73, slots: [0], streak: 14,
     // liv2: the unleash is shape A: lead 5, 39 idle rows + the 199-row body (238 = the ROM window + 1), tail 3.
-    bodies: [{ turn: 0, ages: 108 }, { turn: 1, ages: 199 + 39, lead: 5 }] },
+    bodies: [{ turn: 0, ages: 108 + CHB1_CHARGE_TAIL_ROWS.get(76)! }, { turn: 1, ages: 199 + 39, lead: 5 }] },
   // Present damage roll, then a heal roll once the target is damaged.
   { move: "PRESENT", id: 217, seed: 3303, slots: [0, 0], streak: 0,
     bodies: [{ damageSign: "positive", ages: 201 }, { damageSign: "nonpositive", ages: 252 }] },

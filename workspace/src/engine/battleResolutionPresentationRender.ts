@@ -1693,6 +1693,9 @@ const HPD8_SHAPE_A_ROWS_AROUND_BODY = 6;
 export function liveMoveHitTailRows(command: Extract<BattleResolutionPresentationCommand, { type: "move-animation" }>, field: BattleResolutionDisplayedField): number {
   const request = command.animation;
   if (request === undefined) return 0;
+  if (command.timing.chargeTailRows !== undefined && liveSubstituteSwapApplies(request, field) !== true) {
+    return Math.max(0, command.timing.chargeTailRows - liveMoveUniversalRows(request, field).post);
+  }
   if ((command.timing.bodyLeadFrames ?? 0) === 0) return liveSubstituteSwapApplies(request, field) === true ? 0 : LIVE_MOVE_LEADLESS_TAIL_ROWS.get(request.moveId) ?? 0;
   const table = HIE5_RESTORE_HP_BODY_TAIL_ROWS.get(request.moveId) ?? HPD4_BODY_TAIL_ROWS.get(request.moveId) ?? STA5_STATUS_BODY_TAIL_ROWS.get(request.moveId) ?? LSE2_BODY_TAIL_ROWS.get(request.moveId);
   if (table !== undefined) return table;

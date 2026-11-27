@@ -123,6 +123,9 @@ export const IU120_BODY_RULES: ReadonlyMap<number, Iu120BodyRule> = new Map<numb
   [48, cLead(6, 28)],
 ]);
 export const HPD4_BODY_LEAD_ROWS: ReadonlyMap<number, number> = new Map([...IU120_BODY_RULES].filter(([, r]) => r.lead !== undefined).map(([id, r]): [number, number] => [id, r.lead!]));
+// chb1: a first charging turn's rows between the body and its print (BattleScriptFirstChargingTurn's opener executes E instructions, the engine presents E - 2 of them
+// after the body; Sky Attack's is net of its 2 post rows): Dig / Bounce E 10, Dive / Solar Beam E 9, Fly E 7, Sky Attack E 6. Razor Wind (gap-print class) has none.
+export const CHB1_CHARGE_TAIL_ROWS: ReadonlyMap<number, number> = new Map([[91, 8], [340, 8], [291, 7], [76, 7], [19, 5], [143, 2]]);
 // liv2 / mxp1: Self-Destruct and Explosion have no body lead (their hp command carries it) but a 9-row hit tail after the live window; the age holds the last body row there.
 export const LIVE_MOVE_LEADLESS_TAIL_ROWS: ReadonlyMap<number, number> = new Map([[120, 9], [153, 9], [187, 3], [105, 6], [135, 5], [208, 6], [236, 4], [235, 7], [18, 6], [46, 6], [220, 6], [212, 7], [335, 7]]);
 // sta5: ids whose age holds the last body row through the tail (test-side copy of production's STA5 status-tail class).

@@ -126,6 +126,8 @@ export type BattleMessageTiming =
  */
 export type BattleMoveAnimationTiming = Readonly<{
   minimumFrames: number; seGateFrames?: number; scriptLeadFrames?: number; bodyLeadFrames?: number; scriptTailRows?: number;
+  /** chb1: a first charging turn's rows between the body and its print the engine did not present (opener execution E - 2); the render subtracts the body's post rows. */
+  chargeTailRows?: number;
   /** bdt1: rows the body's sound clock (liveMoveSourceAge) runs ahead of its presented rows; sound only, never the command's duration. */
   soundAgeLeadFrames?: number;
 }>;
@@ -3512,6 +3514,31 @@ function chargeTurnChainRows(events: readonly BattleKernelSemanticEvent[], index
   if (moveId === undefined || !TWO_TURN_MOVES.has(moveId) || bodyGapPrintRuleApplies(moveId)) return 0;
   const opener = chargeTurnOpenerExecution(events, index);
   return opener === null ? 0 : Math.max(0, opener - CHARGE_TURN_CHAIN_BASE_ROWS);
+}
+/**
+ * chb1 (Scene ON; labs chg2-{bounce,dive,solarbeam,fly,skyattack}-{player,opponent}-on, ISSUES #219): a first charging turn that is the turn's first action presents its body (pre + live)
+ * but not the E - 2 rows the ROM spends between the effect script's start and the charge print beyond it (the ROM's print glyph is always `gAnimScriptActive`'s fall + 8; A rises E - 6 rows after the
+ * command start, and the 3 pre rows are the engine's share of those). The print was early by E - 2 less the body's own post rows: Bounce -8, Dive / Solar Beam -7, Fly -5, Sky Attack -2. The rows
+ * after another modelled action are the print's `leadFrames` (CHARGE_TURN_PLAYER_AFTER_ACTION_LEAD_ROWS), so they are not added again.
+ */
+function chargeTurnBodyTailTiming(
+  events: readonly BattleKernelSemanticEvent[],
+  index: number,
+  moveId: number,
+  beforeRules: BattleScriptRulesContext,
+): { chargeTailRows?: number } {
+  if (events[index]!.provenance?.sourceLabel !== CHARGE_TURN_SCRIPT || (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0) return {};
+  const rows = chargeTurnChainRows(events, index, moveId);
+  if (rows <= 0) return {};
+  for (let i = index + 1; i < events.length; i += 1) {
+    const candidate = events[i]!;
+    if (candidate.provenance?.sourceLabel !== CHARGE_TURN_SCRIPT) break;
+    if (candidate.payload.kind !== "message" || candidate.payload.messageId === "STRINGID_EMPTYSTRING3") continue;
+    const snapshot = candidate.payload.actionSnapshot ?? null;
+    if (playerChargePrintAfterModelledAction(events, i, beforeRules, snapshot) || playerChargePrintAfterModelledAction(events, i, beforeRules, snapshot, 1)) return {};
+    break;
+  }
+  return { chargeTailRows: rows };
 }
 function chargeTurnSoundLead(events: readonly BattleKernelSemanticEvent[], index: number): { soundAgeLeadFrames?: number } {
   if (events[index]!.provenance?.sourceLabel !== CHARGE_TURN_SCRIPT) return {};
@@ -7436,6 +7463,7 @@ export function projectBattleResolutionCommands(
   let usedMoveInstructionExecution: number | null = null;
   // off108: the opener print's event index and the command count after it.
   let chargeChainCarry: { rows: number; attacker: number | undefined } | null = null;
+  let chargeTailPresented = false;
   let pauseOpenerIndex: number | null = null;
   let pauseOpenerCommands = 0;
   let pauseOpenerFrames = 0;
@@ -7558,7 +7586,8 @@ export function projectBattleResolutionCommands(
       }
       if (event.provenance?.sourceLabel === CHARGE_TURN_SCRIPT && (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0) {
         const rows = chargeTurnChainRows(events, index, actionSnapshot?.currentMove);
-        if (rows > 0) chargeChainCarry = { rows, attacker: actionSnapshot?.attacker };
+        if (rows > 0 && !chargeTailPresented) chargeChainCarry = { rows, attacker: actionSnapshot?.attacker };
+        chargeTailPresented = false;
       }
       const carriedRows = payload.messageId === "STRINGID_USEDMOVE" ? chargeChainCarry : null;
       if (carriedRows !== null) chargeChainCarry = null;
@@ -7839,6 +7868,8 @@ export function projectBattleResolutionCommands(
         sceneOnMoveTarget = animation.target === battler ? null : animation.target;
         sceneOnMoveAnimationSeen = true;
         const presentedSinceUsedAtAttack = commandsPresentedSinceUsedPrint(events, pauseOpenerIndex, commands.slice(pauseOpenerCommands), field);
+        const chargeTail = chargeTurnBodyTailTiming(events, index, animation.moveId, beforeRules);
+        if (chargeTail.chargeTailRows !== undefined) chargeTailPresented = true;
         commands.push(Object.freeze({
           type: "move-animation",
           eventSequence: event.sequence,
@@ -7850,6 +7881,7 @@ export function projectBattleResolutionCommands(
             minimumFrames: SCENE_OFF_MOVE_PAUSE_FRAMES, ...moveAnimationSeGateTiming(events, index), ...moveAnimationScriptLeadTiming(events, index, presentedSinceUsedAtAttack, animation.moveId),
             ...hiddenFoeLightScreenTail(moveAnimationScriptTailTiming(events, index, usedMoveInstructionExecution, presentedSinceUsedAtAttack, animation.moveId), animation.moveId, battler, hitTargetSpriteInvisible(events, index, beforeRules, afterRules, 1)),
             ...bdt1BodySoundLead(events, index, animation.moveId, prePassHandoffHeld),
+            ...chargeTail,
           }),
         }));
         continue;
