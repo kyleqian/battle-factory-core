@@ -7,9 +7,9 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ## 2026-11-27 — eqk1 (worker, ts lane, main tree): Earthquake -5 after a Dig charge: a later action's body after an unprinted charge turn gets the 7 - L body sound clock; lab fsc1-dig-eq 5 -> 0, T2Y / T2Z / T2 ON -5 / -10 / -5
 
-- **State:** commit `511f35ba7` on master (base `4f0a7fa3e`), not pushed. Census 0..199 both scenes eventsDigest identical; 273 importer tests, typecheck green.
+- **State:** commits `511f35ba7` (Dig charge) + `64badd656` (wake-up / in-love head) on master (base `4f0a7fa3e`), not pushed; ON mass T2 1875 -> 1854, T2X 1461 -> 1451, T2Y 1156 -> 1133, T2Z 1743 -> 1701. Census 0..199 both scenes eventsDigest identical; 273 importer tests, typecheck green.
 - **Did:** `laterActionAfterUnprintedBody` in `battleResolutionPresentation.ts`. Doc: `docs/aud251-s11-scoreboard-refresh.md` "eqk1".
-- **Next:** the -4 head shape (needs a head-specific gate + lab), Razor Wind pre-box pause (chb3 gate).
+- **Next:** the other -4 heads (T2Z / T2W, not wake-up / in-love; needs a probe), Razor Wind pre-box pause (chb3 gate).
 
 ## 2026-11-27 — ohs1 (worker, ts lane, main tree): Overheat's four SE 147 rows were -3 because each flame creation step overruns VBlank; lab mass 14 -> 2, T2X ON 1485 -> 1461, T2Z ON 1795 -> 1743
 
