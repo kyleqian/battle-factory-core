@@ -16,7 +16,7 @@ describe("abs-invariant production rows (22 source-confirmed)", () => {
   it("seed 54 slots 3,3,3: the opponent's Heal Bell (planned) precedes two more Heal Bells; both are lent, adapter active every age, ON/OFF parity", () => {
     const route = scanRoute(54, [3, 3, 3]);
     const healBells = route.bodies.filter(body => body.moveId === 215);
-    expect(healBells.map(body => [body.index, body.side, body.known])).toEqual([[9, "opponent", true], [11, "opponent", true], [13, "opponent", true]]);
+    expect(healBells.map(body => [body.index, body.side, body.known])).toEqual([[10, "opponent", true], [12, "opponent", true], [14, "opponent", true]]); // plk1: +1 = the Scene ON foe-first locked-continuation lead (an animation-less move-animation pause, move 0) before the 4th body
     expect(route.bodies.filter(body => body.mismatch)).toEqual([]);
     expect(route.consumers.filter(c => c.moveId === 215).every(c => c.activeEveryAge)).toBe(true);
     const full = postKoRoute(54, [3, 3, 3]);
