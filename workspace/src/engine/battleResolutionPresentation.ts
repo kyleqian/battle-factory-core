@@ -3872,7 +3872,7 @@ export const HP_SETEFFECTWITHCHANCE_BURN_FREEZE_TAIL_FRAMES = 5;
  * ldl1: Poison Point (BattleScript_ApplySecondaryEffect -> MoveEffectPoison) runs from the hp row's `HitFromAtkAnimation+0xa` through `MoveEnd+0x0` (6 rows later) and `ApplySecondaryEffect+0x0` (2) to `MoveEffectPoison+0x0` (2):
  * 10 rows (ROM window T2Y s4287 d10: 162 -> 172), 5 more than the seteffectwithchance chain's 5 (T2Z s5897 d2: 334 -> 339).
  */
-export const HP_CONTACT_ABILITY_POISON_TAIL_FRAMES = HP_SETEFFECTWITHCHANCE_BURN_FREEZE_TAIL_FRAMES + 5;
+export const HP_APPLY_SECONDARY_EFFECT_POISON_TAIL_FRAMES = HP_SETEFFECTWITHCHANCE_BURN_FREEZE_TAIL_FRAMES + 5;
 /**
  * rcp2 (ROM labs rcp2t-{thrash,petaldance,outrage}-{s,f,m}-{player,opponent}-on, T2Z s1564 d17): the rampage-end `BattleScript_ThrashConfuses` after the turn's last hit.
  * From the bar's last row the ROM runs MoveEnd +7, ThrashConfuses +9 more, the status animation launch +1 and its SE +3 = 20 rows (the engine's two sprite rows + command gave 5):
@@ -4305,7 +4305,7 @@ function applyHpHitTails(
       continue;
     }
     const tailFrames = statsChangeNext ? (leads.sceneOff ? HP_STATS_CHANGE_TAIL_FRAMES_OFF : HP_STATS_CHANGE_TAIL_FRAMES)
-      : burnFreezeNext ? (leads.poisonContactAbilityNext ? HP_CONTACT_ABILITY_POISON_TAIL_FRAMES : HP_SETEFFECTWITHCHANCE_BURN_FREEZE_TAIL_FRAMES)
+      : burnFreezeNext ? (leads.poisonContactAbilityNext ? HP_APPLY_SECONDARY_EFFECT_POISON_TAIL_FRAMES : HP_SETEFFECTWITHCHANCE_BURN_FREEZE_TAIL_FRAMES)
       : confusionNext || paralysisNext ? HP_CONFUSION_SECONDARY_TAIL_FRAMES
       : thrashConfuses ? (leads.moveEndRows ?? 0) + (thrashConfusesOwnHit ? THRASH_CONFUSES_OWN_HIT_EXTRA_ROWS : 0)
       : statNext ? (leads.sceneOff ? HP_STAT_NEXT_TAIL_FRAMES_OFF : HP_STAT_NEXT_TAIL_FRAMES) : transition ? (leads.moveEndRows === null ? 0 : HP_DATAHPUPDATE_ROW_FRAMES)
