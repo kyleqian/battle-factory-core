@@ -3362,6 +3362,7 @@ const TWO_TURN_MOVES: ReadonlySet<number> = new Set([13, 19, 76, 91, 130, 143, 2
 const MOVE_SOLAR_BEAM = 76;
 const TWO_TURN_SECOND_PRINT_PRESS_ROWS = 6;
 const TWO_TURN_PLAYER_NO_PRESS_ROWS = 10;
+export const TWO_TURN_MISS_PRINT_EXTRA_ROWS = 1;
 /**
  * ftp1 (s8108 d12 gen:219 +48 once cfs1's Levitate hold landed): a second-turn used print right after the "snapped out of its confusion" print
  * (`BattleScript_MoveUsedIsConfusedNoMore`, a separate presented command with its own hold) carries that script's wait rows in its instruction
@@ -3454,14 +3455,17 @@ function twoTurnSecondPrintLead(
   const currentMove = actionSnapshot?.currentMove;
   if (currentMove === undefined || !TWO_TURN_MOVES.has(currentMove) || (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0) return null;
   if (event.payload.kind !== "message" || event.payload.messageId !== "STRINGID_USEDMOVE"
-    || (event.provenance?.sourceLabel !== "BattleScript_HitFromAtkString" && event.provenance?.sourceLabel !== "BattleScript_HitFromAccCheck")) return null;
+    || (event.provenance?.sourceLabel !== "BattleScript_HitFromAtkString" && event.provenance?.sourceLabel !== "BattleScript_HitFromAccCheck" && event.provenance?.sourceLabel !== "BattleScript_PrintMoveMissed")) return null;
   if ((beforeRules.battlers[actionSnapshot!.attacker]!.status2 & BATTLE_SCRIPT_STATUS2_MASKS.STATUS2_MULTIPLETURNS) === 0) return null;
+  // rcp1 (T2Z s6395 d13 / d17 / d20, labs rcp1-flymiss{,ls}-on): the FOE's locked second turn that misses (SemiInvulnerableMiss -> PrintMoveMissed) prints its used string at press + 6 + u + 1 like the hit path;
+  // the player's miss after a Focus Punch pre-pass (T2 s1415) is not measured (+9 worse), so it keeps no lead.
+  if (event.provenance?.sourceLabel === "BattleScript_PrintMoveMissed" && actionSnapshot!.attacker !== 1) return null;
   const exec = event.provenance.instructionExecution;
   // ttb1 / mmc1: the press lead is a locked continuation's (mmc1: for the foe's Dig / Fly / Bounce too, once the miss / status continuation runs the confirm walk; dgt1: for the player's too, its charge tail now carrying the rows); after another action's MoveEnd the transition already carries the print's ROM row (bht1: residual 0 after KC / Slash / super effective / asleep). A placeholder previous body (Tackle / Growl, no adapter) is 21 .. 27 rows short and keeps the lead as cover.
   if ((currentMove === MOVE_SOLAR_BEAM || actionSnapshot!.attacker === 1 || playerChargeTailMove(currentMove)) && previous?.provenance?.sourceLabel === "BattleScript_MoveEnd" && !previousActionBodyIsPlaceholder(events, index)) return null;
   const afterConfusionPrint = previous?.payload.kind === "message" && previous.provenance?.sourceLabel === CONFUSION_ENDED_SCRIPT && previous.provenance.instructionExecution !== undefined
     ? previous.provenance.instructionExecution + TWO_TURN_AFTER_CONFUSION_PRINT_ROWS : 0;
-  return { leadFrames: TWO_TURN_SECOND_PRINT_PRESS_ROWS - (actionSnapshot!.attacker === 0 ? TWO_TURN_PLAYER_NO_PRESS_ROWS : 0) + exec - afterConfusionPrint };
+  return { leadFrames: TWO_TURN_SECOND_PRINT_PRESS_ROWS - (actionSnapshot!.attacker === 0 ? TWO_TURN_PLAYER_NO_PRESS_ROWS : 0) + exec - afterConfusionPrint + (event.provenance.sourceLabel === "BattleScript_PrintMoveMissed" ? TWO_TURN_MISS_PRINT_EXTRA_ROWS : 0) };
 }
 /**
  * chg2 (Scene ON; generalizes bdt1's Dig value): a charge-turn body (BattleScriptFirstChargingTurn) plays its sounds on the ROM's own script rows, but the
