@@ -2301,6 +2301,8 @@ function actionTransitionPauseFrames(
     }
     // sbm1: Solar Beam in sun runs SolarBeamOnFirstTurn's `ppreduce` (no draw) before its used print.
     if (next < e1 && event.payload.kind === "set-battler-pp-data" && used === null) continue;
+    // rcg1: Struggle's `BattleScript_EffectRecoil` runs `incrementgamestat GAME_STAT_USED_STRUGGLE` (no draw) before its used print.
+    if (next < e1 && event.payload.kind === "game-stat-increment" && used === null) continue;
     const endTurnWeather = event.payload.kind === "message" && END_TURN_PRINT_SCRIPTS.has(event.provenance?.sourceLabel ?? "");
     if (
       next >= e1 || event.payload.kind !== "message"
