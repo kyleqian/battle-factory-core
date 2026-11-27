@@ -127,8 +127,6 @@ export type BattleMessageTiming =
  */
 export type BattleMoveAnimationTiming = Readonly<{
   minimumFrames: number; seGateFrames?: number; scriptLeadFrames?: number; bodyLeadFrames?: number; scriptTailRows?: number;
-  /** chb2: a first charging turn whose E - 2 rows are presented before the box; the body's post rows are part of those rows (the glyph stays on the ROM row with the box), so they are not presented again. */
-  chargeBodyPostTrim?: true;
   /** bdt1: rows the body's sound clock (liveMoveSourceAge) runs ahead of its presented rows; sound only, never the command's duration. */
   soundAgeLeadFrames?: number;
 }>;
@@ -2035,7 +2033,7 @@ const SCENE_OFF_SEMI_INVULNERABLE_HIDE_LEAD = 2;
  * sta3 (docs/aud249-general-anim-sounds.md): the next action's first print after the MoveEnd receipts. STRINGID_PKMNISCONFUSED is
  * BattleScript_MoveUsedIsConfused's first instruction (attackcanceler jumps there: u = 2), ROM-measured as the same E + 1 + d + n + 6 + u.
  */
-export const ACTION_TRANSITION_NEXT_PRINTS: ReadonlySet<string> = new Set(["STRINGID_USEDMOVE", "STRINGID_PKMNISCONFUSED", "STRINGID_PKMNFASTASLEEP", "STRINGID_PKMNINLOVE", "STRINGID_PKMNHEALEDCONFUSION", "STRINGID_PKMNISPARALYZED"]);
+export const ACTION_TRANSITION_NEXT_PRINTS: ReadonlySet<string> = new Set(["STRINGID_USEDMOVE", "STRINGID_PKMNISCONFUSED", "STRINGID_PKMNFASTASLEEP", "STRINGID_PKMNINLOVE", "STRINGID_PKMNHEALEDCONFUSION", "STRINGID_PKMNISPARALYZED", "STRINGID_PKMNLOAFING"]);
 /**
  * chg4 (ROM labs chg4-dig-lightscreen-{on,off}; docs/aud251-s11-scoreboard-refresh.md "chg4"): the first charging turn of Dig / Fly / Solar Beam ... that follows another
  * action in the same turn is a transition print too. Its empty box (BattleScriptFirstChargingTurn's STRINGID_EMPTYSTRING3, u = its execution) is placed as the used print:
@@ -3516,38 +3514,6 @@ function chargeTurnChainRows(events: readonly BattleKernelSemanticEvent[], index
   if (moveId === undefined || !TWO_TURN_MOVES.has(moveId) || bodyGapPrintRuleApplies(moveId)) return 0;
   const opener = chargeTurnOpenerExecution(events, index);
   return opener === null ? 0 : Math.max(0, opener - CHARGE_TURN_CHAIN_BASE_ROWS);
-}
-/**
- * chb2 (Scene ON; labs chg2-{bounce,dive,solarbeam,fly,skyattack}-{player,opponent}-on, bdt1-dig-*-on, ISSUES #219): a first charging turn that is the turn's first action presents the E - 2 rows
- * the ROM spends between the effect script's start and the opener's print (EMPTYSTRING3: the box clears E - 2 rows after the engine's box, ppreduce / attackanimation / waitanimation / the
- * glyph keep their box-relative rows, chg161) as a plain pause BEFORE the box (chb1 had them after the body: glyph exact, box E - 2 early). The rows after another modelled action are the
- * print's `leadFrames` (CHARGE_TURN_PLAYER_AFTER_ACTION_LEAD_ROWS), so they are not added again.
- */
-function chargeTurnBoxLeadRows(
-  events: readonly BattleKernelSemanticEvent[],
-  index: number,
-  beforeRules: BattleScriptRulesContext,
-): number {
-  const box = events[index]!;
-  if (box.provenance?.sourceLabel !== CHARGE_TURN_SCRIPT || (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0) return 0;
-  let moveId: number | undefined;
-  for (let i = index + 1; i < events.length; i += 1) {
-    const candidate = events[i]!;
-    if (candidate.provenance?.sourceLabel !== CHARGE_TURN_SCRIPT) break;
-    if (candidate.payload.kind === "animation" && candidate.payload.animationId === "MOVE_ANIMATION" && moveId === undefined) {
-      moveId = battleMoveAnimationRequest(singlesBattler(candidate.payload.battler ?? -1, "charge turn"), candidate.payload.target, candidate.payload.arguments).moveId;
-      continue;
-    }
-    if (candidate.payload.kind !== "message" || candidate.payload.messageId === "STRINGID_EMPTYSTRING3") continue;
-    const snapshot = candidate.payload.actionSnapshot ?? null;
-    if (playerChargePrintAfterModelledAction(events, i, beforeRules, snapshot) || playerChargePrintAfterModelledAction(events, i, beforeRules, snapshot, 1)) return 0;
-    break;
-  }
-  return chargeTurnChainRows(events, index + 1, moveId);
-}
-/** chb2: the body command starts `rows` later than it did before the pause, so its sound clock runs that much further ahead of the presented rows. */
-function chargeBoxLeadSoundLead(lead: { soundAgeLeadFrames?: number }, rows: number): { soundAgeLeadFrames?: number } {
-  return rows > 0 && lead.soundAgeLeadFrames !== undefined ? { soundAgeLeadFrames: lead.soundAgeLeadFrames + rows } : lead;
 }
 function chargeTurnSoundLead(events: readonly BattleKernelSemanticEvent[], index: number): { soundAgeLeadFrames?: number } {
   if (events[index]!.provenance?.sourceLabel !== CHARGE_TURN_SCRIPT) return {};
@@ -7472,8 +7438,6 @@ export function projectBattleResolutionCommands(
   let usedMoveInstructionExecution: number | null = null;
   // off108: the opener print's event index and the command count after it.
   let chargeChainCarry: { rows: number; attacker: number | undefined } | null = null;
-  let chargeTailPresented = false;
-  let chargeBoxLeadRows = 0;
   let pauseOpenerIndex: number | null = null;
   let pauseOpenerCommands = 0;
   let pauseOpenerFrames = 0;
@@ -7596,21 +7560,7 @@ export function projectBattleResolutionCommands(
       }
       if (event.provenance?.sourceLabel === CHARGE_TURN_SCRIPT && (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0) {
         const rows = chargeTurnChainRows(events, index, actionSnapshot?.currentMove);
-        if (rows > 0 && !chargeTailPresented) chargeChainCarry = { rows, attacker: actionSnapshot?.attacker };
-        chargeTailPresented = false;
-      }
-      if (payload.messageId === "STRINGID_EMPTYSTRING3" && event.provenance?.sourceLabel === CHARGE_TURN_SCRIPT) {
-        const leadRows = chargeTurnBoxLeadRows(events, index, beforeRules);
-        if (leadRows > 0) {
-          chargeTailPresented = true;
-          chargeBoxLeadRows = leadRows;
-          commands.push(Object.freeze({
-            type: "move-animation",
-            eventSequence: event.sequence,
-            battler: lastMoveAttacker ?? 0,
-            timing: Object.freeze({ minimumFrames: leadRows }),
-          }));
-        }
+        if (rows > 0) chargeChainCarry = { rows, attacker: actionSnapshot?.attacker };
       }
       const carriedRows = payload.messageId === "STRINGID_USEDMOVE" ? chargeChainCarry : null;
       if (carriedRows !== null) chargeChainCarry = null;
@@ -7901,11 +7851,9 @@ export function projectBattleResolutionCommands(
           timing: Object.freeze({
             minimumFrames: SCENE_OFF_MOVE_PAUSE_FRAMES, ...moveAnimationSeGateTiming(events, index), ...moveAnimationScriptLeadTiming(events, index, presentedSinceUsedAtAttack, animation.moveId),
             ...hiddenFoeLightScreenTail(moveAnimationScriptTailTiming(events, index, usedMoveInstructionExecution, presentedSinceUsedAtAttack, animation.moveId), animation.moveId, battler, hitTargetSpriteInvisible(events, index, beforeRules, afterRules, 1)),
-            ...chargeBoxLeadSoundLead(bdt1BodySoundLead(events, index, animation.moveId, prePassHandoffHeld), chargeBoxLeadRows),
-            ...(chargeBoxLeadRows > 0 ? { chargeBodyPostTrim: true as const } : {}),
+            ...bdt1BodySoundLead(events, index, animation.moveId, prePassHandoffHeld),
           }),
         }));
-        chargeBoxLeadRows = 0;
         continue;
       }
       const hit = nextHitAnimation(events, index);
@@ -8996,7 +8944,7 @@ function usedMovePrintLeadU(state: BattleResolutionPresentationState, handoff: B
  */
 function turnOpensWithAsleepPrint(state: BattleResolutionPresentationState): boolean {
   if (state.sourceDecision?.kind !== "use-move") return false;
-  const events = state.segments[0]?.events;
+  const events = state.segments[state.segmentIndex]?.events;
   if (events === undefined) return false;
   const first = events.find((event) => event.payload.kind !== "set-battler-status-data");
   return first?.payload.kind === "message" && first.payload.messageId === "STRINGID_PKMNFASTASLEEP";
@@ -9008,7 +8956,7 @@ function turnOpensWithAsleepPrint(state: BattleResolutionPresentationState): boo
  */
 function turnOpensWithAsleepPrintHold(state: BattleResolutionPresentationState): number {
   if (!turnOpensWithAsleepPrint(state)) return 0;
-  const first = state.segments[0]!.events.find((event) => event.payload.kind !== "set-battler-status-data");
+  const first = state.segments[state.segmentIndex]!.events.find((event) => event.payload.kind !== "set-battler-status-data");
   const u = first?.provenance?.instructionExecution;
   if (u === undefined || u < USED_MOVE_LEAD_MIN_U || u > USED_MOVE_LEAD_MAX_U) return 0;
   // sac2 (Scene ON, ROM labs sac2-asleep-*-on, no damage roll): the head's SE 197 / later rows are u - 2 early without a hold (u = 2 Rest / Rain Dance / Splash exact, 3 Double Team -1, 4 Swords Dance / Harden / Growl -2).
@@ -9389,13 +9337,20 @@ export function appendBattleResolutionContinuation(
   });
 }
 
+function isAsleepPrintEvent(event: BattleKernelSemanticEvent | undefined): boolean {
+  return event?.payload.kind === "message" && event.payload.messageId === "STRINGID_PKMNFASTASLEEP";
+}
 /**
  * bbk1 item 3 (chg4's narrowed rule), widened by mmc1: a Scene ON continuation after the opponent's locked action whose first print is the other battler's
  * own used print (not the locked battler's unleash) runs the confirm walk as OFF's does: ROM Ice Beam printstring at commit + 12 (s830 d1). mmc1: a miss
  * ("But it missed!", `BattleScript_PrintMoveMissed`) or a status move (Sand-Attack, Follow Me) starts on the same row, 11 rows after the press (s3738 d47, ttb1 Dig / Fly labs).
+ * s13a: the same when the other battler's turn opens with its asleep / woke-up head (attackcanceler status row, then "is fast asleep!" / "woke up!"): the
+ * ROM gives the continuation turn the same commit + 9 first-command start (T2W s1397 d10 / d17 / d24 Dig strike turns, lab s13a-sleepdig).
  */
 function sceneOnPlainHitContinuation(events: readonly BattleKernelSemanticEvent[], lockedAction: BattleResolutionLockedActionIdentity): boolean {
   const first = events[0];
+  if (first !== undefined && first.payload.kind === "set-battler-status-data" && first.payload.battler !== lockedAction.battler && first.provenance?.opcodeName === "B_SCR_OP_ATTACKCANCELER"
+    && (wakeUpPrintExecution(events, 0) !== null || isAsleepPrintEvent(events.find((event) => event.payload.kind !== "set-battler-status-data")))) return true;
   if (first === undefined || first.payload.kind !== "message" || first.payload.messageId !== "STRINGID_USEDMOVE") return false;
   const attacker = first.payload.actionSnapshot?.attacker;
   return attacker !== undefined && attacker !== lockedAction.battler;

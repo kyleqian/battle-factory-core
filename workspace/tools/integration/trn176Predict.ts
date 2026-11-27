@@ -141,7 +141,7 @@ export function transitionInputs(a: any[], b: any[]): Transition | { reason: str
 /** The production rows of the transition: the anchor command's end and the next action's "used" start. */
 function productionGap(rows: Row[], usedTexts: [string, string], chargeOpener: boolean) {
   const second = rows.find((row) => row.type === "message" && row.text.startsWith(usedTexts[1] + " used"));
-  const first = chargeOpener ? rows.find((row) => row.type === "message" && row.text === "") : rows.find((row) => row.type === "message" && row.text.startsWith(usedTexts[0] + " used"));
+  const first = chargeOpener ? rows[0] : rows.find((row) => row.type === "message" && row.text.startsWith(usedTexts[0] + " used"));
   if (!second || !first) return null;
   let anchor: Row | null = null;
   for (const row of rows) if (row.start >= first.start && row.start < second.start && (row.type === "message" || row.type === "hp" || row.type === "status-icon") && row !== first) anchor = row;
