@@ -5,6 +5,14 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-11-27 — jyx1 (worker, ts lane, main tree): Scene ON animation sounds of a subbed attacker now follow the SUBSTITUTE_TO_MON swap-in; T2W ON 12,182 -> 5,231
+
+- **State:** commit `633e87024` on master (`ca0406fe6` base), not pushed. Census 0..199 both scenes eventsDigest identical; T2 / T2X / T2Y / T2Z ON and T2W OFF unchanged; 14 labs unchanged except the new `jyx1-jynx-doll-player-on` (602 -> 43). Evidence `.integration/evidence/jyx1/`.
+- **Did:** `liveMoveSourceAge` returns `swapInRows` (substituteSwapScriptRows + 1 when the attacker is subbed) and `emitMoveAnimSounds` shifts its script-SE clock by it (s2440's foe Jynx Dream Eater / Lovely Kiss / Struggle were 39-43 rows early). Play change: those SEs sound later, as in the ROM. Doc: `docs/aud251-s11-scoreboard-refresh.md` "jyx1" (t2w1 Next item 2 marked LANDED).
+- **Next:** the s2440 Struggle second-action start (ON -22 / -17 / -9, OFF -18 / -10: the 18-row ROM gap after a recoil / failed-print tail), then t2w1 Next item 1 (Leftovers heal lead).
+
+---
+
 ## 2026-11-27 — CAX31 daily run (supervisor, Opus 5.5, 2026-11-26 13:30 -> 2026-11-27 05:30 UTC): wind-down: three held-out sound corpora; sound timing T2 ON -23 % / OFF -11 %, held-out T2X ON -76 % / OFF -95 %; the AI-side Pursuit interception
 
 - **State:** master clean, no push. **No DEFERRED items.** Final engine `bfc7f8fe0` (later commits: tests / docs only). **ENGINE_BUILD `eb-7a6de414f203d620`** (dist-lib of tree `5d019cb6d`; tell the website).
