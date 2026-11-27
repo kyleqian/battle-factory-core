@@ -877,6 +877,8 @@ export type BattleResolutionPresentationCommand =
       animation?: BattleMoveAnimationRequest;
       /** trn181: the Scene ON action-transition pause (draw-nothing; leaves hides and live hosts untouched). */
       actionTransition?: true;
+      /** pau1: a Scene ON draw-nothing timing pause that is not an unmodelled body (only the orchestrator's live host invalidation reads it; no render, hide or sound effect). */
+      timingPause?: true;
       /** trp1: Scene OFF's BattleScript_Pausex20 for B_ANIM_TURN_TRAP before "X is hurt by Y!" (draw-nothing, as every OFF hold). */
       turnTrapHold?: true;
       eventSequence: number;
@@ -9446,6 +9448,7 @@ function lockedTurnPrintLead(segment: BattleResolutionSegment, previous?: Battle
   if (u - TURN_START_PRINT_BASE_U + foeFirst <= 0) return null;
   return Object.freeze({
     type: "move-animation" as const,
+    ...(sceneOff ? {} : { timingPause: true as const }),
     eventSequence: first.sequence,
     battler: 0 as const,
     timing: Object.freeze({ minimumFrames: u - TURN_START_PRINT_BASE_U + foeFirst }),
