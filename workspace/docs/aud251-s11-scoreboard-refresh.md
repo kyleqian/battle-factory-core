@@ -1396,3 +1396,24 @@ Damage is equal in every lab (`--match-damage`); logical outcomes and RNG are un
 ### Verification (docs / tools / labs only)
 
 Tested base `6d856dc67`; the step adds `docs/aud251-s11-scoreboard-refresh.md`, `tools/integration/t2k15/*.py` and `tools/battle-lab/t2k15-*.json` only. `git diff -- src tests` is empty; no ledger or handoff file edited; test:gate, build and the census were not run (no production module, asset, dependency or configuration changed, per `ANIMATION_VERIFICATION.md` "Evidence, test, or tooling only").
+
+## pau1 (side lane): Scene ON timing pauses no longer drop the live palette / allocator hosts
+
+Base `1f26e7b12`; production `src/engine/battleResolutionPresentation.ts` (`lockedTurnPrintLead`, one flag line + the type), `src/engine/factoryRoundBattleOrchestrator.ts` (~2997, the invalidation check); pin `tests/pau1TimingPauseMark.test.ts`.
+
+**What `actionTransition` does (why a new flag).** It is read in three more places than the orchestrator: `applyLiveSemiInvulnerableCommand` (battleResolutionPresentationRender.ts ~2389: a marked pause leaves the Fly / Dig hide untouched, an unmarked one clears it), the `ordinaryRest` opponent idle-rest gate (~3182: a marked pause counts as an ordinary row), and the census / replay listings (`rank1mCensus`, `lsd194Census` column, `generatedCommandAnimationReplay` skips marked commands). Marking a pause `actionTransition` would therefore also change the hide and the idle rest. pau1 adds a narrow `timingPause?: true` that ONLY the orchestrator's invalidation check reads (no render, hide, sound or census effect).
+
+**Site list (every animation-less `move-animation` emitter in `src/engine`).**
+- MARKED `timingPause` (Scene ON only): `lockedTurnPrintLead` (the foe-first locked-continuation lead, plk1; the only unmarked Scene ON pause).
+- Already marked `actionTransition` (left): the pre-print / action-transition pauses (`anchorlessPrePrintPauseFrames` ~7590, `pause()` in the sprite-visibility path ~8223), chb2's pre-box charge pause (~7609, marked by chb3), the dragged-out entry lead (~9695).
+- Left unmarked, Scene OFF only (guarded by `HITMARKER_NO_ANIMATIONS` / `SCENE_OFF_ATTACK_PAUSE` / `insertSpeedBoostAfterPrintPause` at ~8496, which runs only when the marker is set): the dispatch-rows pause (~2423), held-item hold (~7569, incl. `turnTrapHold`), Yawn lead (~7581), `sceneOffNoHitPauseFrames` (~7923), the Scene OFF attack-string substitution (~7966), the Future Sight hold (~7986). Scene OFF has no live move body, so an unmarked OFF pause has no live host to drop; marking them would only add flags to OFF commands.
+- Real unmodelled bodies (animation-less, unmarked, Scene ON): none found; the test's allowlist (`REAL_UNMODELLED_BODIES`) is empty. (Focus Punch / two-turn / item leads are `message` / `stat` / `sprite-visibility` commands or the marked ones above, not bare `move-animation`.)
+
+**Test.** `tests/pau1TimingPauseMark.test.ts`: 23 generated Scene ON battles (seeds 0, 2..8, 13, 23, 24, 25, 31, 64, 69, 94, 98, 111, 115, 135, 150, 155, 156; slots 0..3, forced switches answered) with locked Rollout continuations (205; seeds 2 / 150 hold the foe-first lead), charge turns (Dig 91), Brick Break (280): every animation-less `move-animation` carries `actionTransition` or `timingPause` (red without the new flag line: seed 2 event 55 unmarked); the retained palette host stays known across the seed-2 pause. A route reaching Struggle (165) was not found in 160 generated seeds (the generated routes never exhaust PP); Struggle is an animated body (never a bare pause) and `tests/enc276*` / `tests/factoryBattleScriptNoPpStruggleFullTurn.test.ts` own its rules.
+
+**Presentation neutrality (nothing changed).**
+- `npm run compare:differential -- rol1-rollout5-on hpd5-iceball5-on ibx1-rollout-switch-on ibx1-iceball-switch-on --base 1f26e7b12`: 3001 + 3001 + 232 + 232 captures byte-identical.
+- Frame-hash replay (every presenting frame, `renderBattleResolutionLiveView`, head vs base): seeds 2 (4390 frames, 2 pause frames) and 150 (4 pause frames) identical; seeds 8 / 13 / 17 / 24 / 64 / 94 / 98 / 111 / 115 / 156 (Rollout / Brick Break, 28k frames) identical. So no pixel changed in any battle checked: where the pause occurred, no live adapter's palette / allocator history was needed later (so there is no before / after frame region to show; the invalidation was a latent drop, not yet a visible one).
+- Census 0..199 Scene ON (`lsd194Census.ts`, head vs base): eventsDigest + error identical 200 / 200, every command row (timing, flags) identical, sound / soundDigest / soundAnim / soundCmd identical 200 / 200.
+- Corpora (`rescoreAll.sh`, `RESCORE_SCENES=on`): T2 ON (25 seeds) TOTAL 4611 / 1266 / 0 / 0 / 1875 and T2W ON (12 seeds) 2887 / 1305 / 0 / 0 / 2717, both byte-identical (`*-on.cmp.json`, `*-on.engine.json`) to base.
+- No timing table or timing field touched.
