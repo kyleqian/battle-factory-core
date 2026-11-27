@@ -3937,7 +3937,7 @@ Both apply only in Scene OFF (`HITMARKER_NO_ANIMATIONS`) after a hit; the ON pat
 3. **LANDED by ofp1; red rows fixed forward by spl2.** Scene OFF player-side Splash (`BattleScript_...ButItFailed` path) print about -39 in the ROM labs (found while building these labs; the first lab design used Splash and was moved to Tackle).
 2. **PARTLY LANDED by oxr1 (stat berry after a print-ended hit / after Speed Boost's print, hit -> Overheat self drop; the DIG second-turn and -14 / -12 / -9 windows stay, see "oxr1")** T2X OFF stat windows still off: -45, -37 (and a -14 / -12 / -9 pair), not Speed Boost / berry hits; and the 563 outlier. Not diagnosed.
 3. **LANDED by ofp1.** Scene OFF player-side Splash (`BattleScript_...ButItFailed` path) print about -39 in the ROM labs (found while building these labs; the first lab design used Splash and was moved to Tackle).
-4. ON Speed Boost / berry rows (sse1 ON labs mass 49 / 51 / 91 / 97) are untouched; the ON Tackle body adapter gap shows as `missing` rows there.
+4. **[PARTLY LANDED by ark1: the ON Speed Boost chain after a hit and the stat berry after its print, lab `ark1-sbhit2-on`; see "ark1"]** ON Speed Boost / berry rows (sse1 ON labs mass 49 / 51 / 91 / 97) are untouched; the ON Tackle body adapter gap shows as `missing` rows there.
 
 
 ## fix1 (ts lane, main tree): the two red tests of the 2026-11-26 folds
@@ -4305,7 +4305,7 @@ T2Y 2,099 -> 1,988 (s2411 208 -> 100: 155 rows from -13 / -11 / -9 to -1 / -3 / 
 
 **Left**
 1. NVE / multi-hit-end / stat-down / paralysis print terms (-1 .. -3, +1) on the Wrap rows of etk1b-wraptox-on (mass 811, mostly the late turn-2 rows after an NVE print) and the s2736 d14 +4 above.
-2. s3887 d40-42 and T2X s5321 d2 / s520 d3 (the older "second chain" rows of t2y1 item 2) were not re-measured after the second-heal lead; s4287 d10 keeps its item-heal chain term.
+2. **[LANDED by ark1: s3887 d40-42 = the hit-all (Earthquake) loop's empty-box lead, `cac1d9cb9`; s5321 / s520 stay not re-measured; see "ark1"]** s3887 d40-42 and T2X s5321 d2 / s520 d3 (the older "second chain" rows of t2y1 item 2) were not re-measured after the second-heal lead; s4287 d10 keeps its item-heal chain term.
 3. A ROM lab with two end-turn item heals (both sides holding Sitrus / Leftovers) would pin item 3 beyond the T2Y rows.
 
 ## mhe1 (ts lane, main tree, Scene ON first, OFF checked): lkc1 "Left" item 4 / etk1 / t2y1 item 3 "after a multi-hit move ENDS" term LANDED (T2Y ON mass 1,514 -> 1,391, T2X ON 1,863 -> 1,795, T2 and T2X OFF unchanged)
@@ -4349,3 +4349,20 @@ Labs (`tools/battle-lab/frc1-shellbell-ko-sendin-{on,off}.json`, player Shell Be
 1. T2Y s3887 d96 ON -17 (party summary after an end-turn poison faint, OFF exact); s4392 d8 / d9 (cry -11, summary -6, both scenes); s2411 d18 Grudge -4 (both scenes).
 2. Faint cry +-4 / 5 jitter (mixed sign, no rule found).
 3. The foe-holder shape (opponent Shell Bell KOs the player) has no lab and no corpus window.
+## ark1 (integration lane, Scene ON only): re-rank of the T2X / T2Y ON remainder; five shared presentation causes LANDED, each with a ROM lab
+
+Presentation timing only (`src/engine/battleResolutionPresentation.ts`); no rule, damage, RNG or event-order change. Recipe items tagged LANDED by ark1: etk2 "Left" 2 (s3887 d40-42 only) and sse1 Next 4 (partly); the ON Overheat self drop that oxr1 left is the `a4d383ff6` row below. Labs `tools/battle-lab/ark1-*-{on,off}.json` (built by `tools/integration/ark1MakeLabs.py`); `labCompare.sh --match-damage` for the damage-dependent ones; `ark1-ohdrop2` needs its ROM seed 2 (its first SE / print rows are the evidence, the later turns miss differently).
+
+| commit | mechanism (shared, not a per-move constant) | ROM lab, before -> after | T2X | T2Y | T2 |
+|---|---|---|---|---|---|
+| `7c1cdca51` | end-turn held-item animation after the FOE's faint-replacement send-in: lead 15 -> 1 (`HELD_ITEM_EFFECT_AFTER_FOE_SEND_IN_LEAD_FRAMES`) | `ark1-foesendleft{,2}-on` mass 70 -> 0 | 1,863 -> 1,803 | 1,664 -> 1,604 | 1,965 |
+| `cac1d9cb9` | item heal after a hit-all loop's `printstring EMPTYSTRING3; waitmessage 1` box: starts 8 rows earlier (lead 15 -> 7; numeric `waitmessage N` + 3 rows, own-MoveEnd skip only) | `ark1-eqleft-on` 15 -> 0, `ark1-eqleftp-on` -> 5 (residual +/-1 prints) | 1,803 | 1,604 -> 1,524 | 1,965 |
+| `a4d383ff6` | ON hit falling into its own `SAtkDown2` self drop (Overheat) starts 8 rows later, as Scene OFF already did (`hitSelfStatChangeHpTiming` in both scenes) | `ark1-ohdrop2-on` SE 245 -7 -> +1, print -9 -> -1 | 1,803 -> 1,663 | 1,524 | 1,965 |
+| `9c5203572` | ON Speed Boost after a hit: chain 13 rows after the hp row, print hold +3, and the stat berry after Speed Boost's print 12 rows earlier (`HP_MOVEEND_SPEED_BOOST_TAIL_FRAMES_ON`, `HELD_ITEM_EFFECT_AFTER_SPEED_BOOST_PRINT_EARLY_ROWS`) | `ark1-sbhit2-on` mass 26 -> 0 (SE 18 / prints 6 exact) | 1,663 -> 1,591 | 1,524 | 1,965 |
+| `77b7d08a2` | ON hit -> two MoveEnd rows -> end-turn item heal (`BattleScript_ItemHealHP_Ret` restarted): the hit's bar is floor-free (no 28-row `HP_TIMING` floor) and waits only the hit SE (`HP_ITEM_RESTART_SE_FIXED_ROWS` 54, the other item shape's `HP_ITEM_ANIMATION_SE_FIXED_ROWS` is 49) | `ark1-hitleft-on` mass 80 -> 0 (slower L8 foe's Seismic Toss, then the player's Leftovers; ROM seed matched) | 1,591 | 1,524 -> 1,447 | 1,965 |
+
+Totals (`tools/audio/rescoreAll.sh`, `RESCORE_SCENES=on`, 0 missing / 0 extra): T2X ON 1,863 -> 1,591, T2Y ON 1,664 -> 1,447, T2 ON 1,965 -> 1,965. Census 0..199, both scenes, `9cb3aaac5` vs `77b7d08a2`: eventsDigest + error identical 200 / 200 (ON 45 battles change command timing, OFF 0). Checks: `npm run typecheck`, `npm run test:gate` (361 files / 2,851 tests), `npm run build` green; vitest (2 workers) hie1-3 / hie7 / hih1 / hic1 / opr1 / hpb3 / sa125 / fpr1 / tnl1 / randomRoundSoak* / lbrd / iu120RowsMirror / iu120UniversalRows green. Pins moved: `tests/hie7SendInResume.test.ts` (foe send-in lead 15 -> 1; ROM `ark1-foesendleft-on`, restart lead 1 matches the heal SE rows).
+
+Tried and dropped: a lead-only helper for the hit -> MoveEnd -> item shape (T2 regressed to 2,115 / 2,215), the hp floor removal without the SE gate (lab mass 80 -> 110), the SE gate with fixed rows 44 (wrong direction, lab mass 100; 54 gives 0).
+
+**Left (T2X / T2Y ON, `big3.py` |step| >= 3, lkc1-owned windows excluded).** (1) T2Y party-summary `ctl-chain:114`: -16 (s3887 d96), -6 (s6449 d1, s4392 d9, s9709 d4), -3 (s4287 d13). (2) T2Y `gen:165` s2736 and `stat:239` +3 after Dragon Dance. (3) T2X Comet Punch s7778 d9 -5, `gen:180` +5 (s4827), Mirror Coat -7 (s4774), `gen:219` -19 (s6687 d7), `gen:152` s5654 d24 -8, Poison Fang +7, d20 / d30 -6 after Dig. (4) `ark1-ohdrop2`'s later turns diverge from the ROM (only its first SE / print rows are meaningful). (5) The `ark1-hitleft` lab covers Scene ON only; the ON Tackle body adapter is still missing (the first Speed Boost lab with Tackle was unusable). s9709 d12 `ctl-chain:90` is fixed by `77b7d08a2`.
