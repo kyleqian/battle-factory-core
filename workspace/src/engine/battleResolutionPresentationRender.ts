@@ -2050,7 +2050,7 @@ export function battleResolutionCommandDuration(
       // hit1: + Cmd_end's IsSEPlaying rows after the body (liveMoveEndSeWaitRows), before the post rows.
       return seGate + (command.timing.scriptLeadFrames ?? 0) + presentedBodyLead(command, field) + rows.pre
         + liveMoveIdleLeadRows(command.animation!, field) + live + liveMoveEndSeWaitRows(command.animation!, field, bodyClass, moveUse)
-        + rows.post + liveMoveScriptTailFrames(command.timing, command.animation!, field) + liveMoveHitTailRows(command, field);
+        + (command.timing.chargeBodyPostTrim === true ? 0 : rows.post) + liveMoveScriptTailFrames(command.timing, command.animation!, field) + liveMoveHitTailRows(command, field);
     }
     case "hit-animation":
       return command.timing.minimumFrames;

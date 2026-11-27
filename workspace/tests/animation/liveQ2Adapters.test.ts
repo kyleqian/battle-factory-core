@@ -217,7 +217,7 @@ describe("live Q2 ordinary routes", () => {
     const bodies = on.animations.filter((a) => a.moveId === id && a.attacker === 0);
     // Sky Attack: the charge body and the strike body of the same route (the strike is keyed 10143 in the order host).
     expect(bodies).toHaveLength(id === 143 ? 2 : 1);
-    expect(bodies[0]!.ages).toEqual(iu120Ages(id, ages));
+    expect(bodies[0]!.ages).toEqual(iu120Ages(id, ages - (seed === 244 ? 2 : 0))); // chb2: 244 charges as the first action: its E - 2 rows are the pause before the box and the body's 2 post rows are part of them (chg2-skyattack-*-on: box 34 / glyph 194 exact); 376's charge follows Thunder Wave (unchanged)
     expect(bodies[0]!.adapterActive.every(Boolean)).toBe(true);
     if (id === 143) {
       expect(bodies[1]!.ages).toEqual(iu120Ages(143, 180));

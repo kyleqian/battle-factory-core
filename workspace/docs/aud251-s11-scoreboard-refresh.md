@@ -1133,7 +1133,7 @@ Evidence `.integration/evidence/rcg1/`; labs `tools/battle-lab/rcg1-*.json` (15,
 
 PAPERCUT: `labCompare.sh --match-damage` finds no seed for the both-Struggle labs (`rcg1-st-st-*`, NOSEED at 0..63), so their rows compare with unmatched damage rolls.
 
-## chb1: Scene ON first charging turn, the opener's E - 2 rows before the print (ISSUES #219 side lane) [SUPERSEDED in placement by chb2: the rows now sit BEFORE the empty box, see the chb2 section at the end; the glyph results below stand]
+## chb1: Scene ON first charging turn, the opener's E - 2 rows before the print (ISSUES #219 side lane) [SUPERSEDED in placement by chb2: the rows now sit BEFORE the empty box, see the chb2 section at the end; the glyph results below stand] [LANDED by chb3 (re-landed with chb2)]
 
 **Landed (commit 5441b1edf, `battleResolutionPresentation.ts` + `battleResolutionPresentationRender.ts`, Scene ON only).** One source-derived term replaces the per-move early residuals of the trb1 Goal 2 paragraph (Bounce -8, Dive -7, Solar Beam -7, Fly -5, Sky Attack -2 and the Dig -8 of the bdt1 labs). `BattleScriptFirstChargingTurn` runs `printstring STRINGID_EMPTYSTRING3` (the opener), `ppreduce`, `attackanimation`, `waitanimation`, then `printfromtable` (+0x26, the glyph). The ROM's `gAnimScriptActive` falls and the glyph follows E - 2 instruction rows later (probe rows, Solar Beam lab: A falls at 148, glyph at 155), where E is the kernel instruction count of the opener in the charge script (Bounce / Dig 10, Dive / Solar Beam 9, Fly 7, Sky Attack / Razor Wind 6). The engine presented none of those rows (chg2's `soundAgeLeadFrames = 16 - E` fixes only the sound clock; chg3's `chargeChainCarry` re-added E - 2 rows AFTER the glyph, which hid the early print from the later rows). New `BattleMoveAnimationTiming.chargeTailRows` (= E - 2, from `chargeTurnChainRows`) is presented after the charge body (minus the body's post rows: Sky Attack nets 2) by `liveMoveHitTailRows`, and when it is presented the chain carry is dropped (the two were the same rows). Not applied: Scene OFF (NO_ANIMATIONS), a charge after a modelled action (Case 2, `playerChargePrintAfterModelledAction`: glyph already exact), a substitute swap, Razor Wind (the gap-print class already carries its rows).
 
@@ -1159,7 +1159,7 @@ So the 07a Scary Face / Sludge Bomb / Shadow Ball / Cross Chop deltas of t2z1 Ne
 
 **Left.** Skull Bash first-turn print (engine presents the stat command first), the Overheat `waitforvisualfinish` +3 (LANDED by ohs1), Sky Attack's remaining print residual (prints mass 13 -> 11 / 16 -> 12: the opener's 2 post rows), a charge after a modelled action on the opponent side if a lab shows it, the player's second-turn miss lead (rcp1 "Still open (a)", not attempted), and regenerating T2X / T2Y bases. `PAPERCUT:` the trb1 evidence dir (`.integration/evidence/trb1`) is not in worktrees, so the before numbers were regenerated here (about 10 minutes).
 
-## chb2: Scene ON first charging turn, the E - 2 rows move BEFORE the empty box (ISSUES #219 side lane)
+## chb2: Scene ON first charging turn, the E - 2 rows move BEFORE the empty box (ISSUES #219 side lane) [REVERTED on fold-c (sprite-order host failures), RE-LANDED by chb3 with the `actionTransition` mark]
 
 **What was wrong.** chb1 put the opener's E - 2 instruction rows between the engine's charge-turn empty box (`printstring EMPTYSTRING3` at `BattleScriptFirstChargingTurn`) and the charge glyph. The glyph became exact but the box became E - 2 rows early against the ROM (`chg161ChargeTurnPrint` [0,4,0] -> [8,4,7], `trn181ActionTransitionOn` Solar Beam 0 -> 7). ROM rows (`labCompare.sh --rows`, `.integration/evidence/chb2/rows1`, `rows2`): the ROM box clear is the first `BattleScriptFirstChargingTurn+0x4` ex1 (player) / ex2 (opponent) row + 1, i.e. the ROM glyph minus the chg161 box -> glyph value (Solar 119, Dig 206); the E - 2 rows sit between the script start and that box, not after it.
 
@@ -1295,3 +1295,126 @@ Presentation / sound timing only (`tools/extract/extract-anim-sound-timing.ts` -
 **Left.** (1) Razor Wind box -4 (chb3). (2) The +1 / -1 after the hit in the Overheat labs (SE 245 +1, the next print and faint SE 16 -1). (3) T2Z / T2X residual Overheat-window mass that is not the flame SEs (stat 245 after the self drop, the hit).
 
 PAPERCUT: PROGRESS.md's bbk1 T2W baselines (ON 3,558 / OFF 238) do not match the measured base (2733 / 228) after the parallel side-lane merges; a baseline snapshot per master commit in `.integration/evidence/` would have saved ~10 minutes of re-basing.
+
+## chb3 (side lane, Scene ON): chb1 + chb2 re-landed; the live sprite-order host failures were the pause's missing `actionTransition` mark
+
+Recipe sections LANDED by chb3: chb1 and chb2 (cherry-picked `5441b1edf`, `9e1454b0c` onto fold-c `6d856dc67`, no conflicts, plus one fix). Presentation timing only; no rule / damage / RNG / event-order change.
+
+**Cause of the revert.** chb2's pre-box pause is a `move-animation` command with no `animation` field. The orchestrator's per-command seam (`factoryRoundBattleOrchestrator.ts`, the final `else if` after the `command.animation` / drain / turn-trap branches) treats every `move-animation` command that is not marked `actionTransition` as an unmodelled body: it calls `invalidateLiveMovePaletteHost` and `invalidateLiveSpriteAllocatorHost`. The pause shares the box message's `eventSequence`, so that invalidation landed in the middle of a Fly / Bounce / Dig charge turn: the allocator host lost `allocatorKnown`, and every later body of the battle lost `orderKnown` / `allocatorKnown` (`land75HiddenBattler` seeds 533 / 713; `liveSpriteOrderHost` "a body after an unknown one" and "later" 73 -> 74). The order host itself (`liveSpriteOrderHost.ts`, `spriteOrderEventTransform.ts`) was never wrong: it only advances on events, and the pause adds none. `applyLiveSemiInvulnerableCommand` and the render's `ordinaryRest` already skip `actionTransition` pauses, which is the property wanted here (draw-nothing, hides and live hosts untouched).
+
+**Fix (one line, `battleResolutionPresentation.ts` `projectBattleResolutionCommands`):** the chb2 pause command carries `actionTransition: true` (it only exists in Scene ON: `chargeTurnBoxLeadRows` returns 0 under `HITMARKER_NO_ANIMATIONS`). The command's duration, sound clock (`soundAgeLeadFrames + rows`) and `chargeBodyPostTrim` are unchanged from chb2.
+
+**Labs (Scene ON, `labCompare.sh --rows --match-damage`, ENG - ROM; before = fold-c base `6d856dc67`, after = HEAD):** glyph row -8 -> 0 (bdt1-dig-{player,opponent}, chg2-bounce-{player,opponent}), -7 -> 0 (chg2-dive-*, chg2-solarbeam-*), -5 -> 0 (chg2-fly-*), -2 -> 0 (chg2-skyattack-*); the engine's empty box now opens on the ROM row (38 Dig / Bounce, 37 Dive / Solar Beam, 35 Fly, 34 Sky Attack; the ROM probe prints no box row, so the table shows it as the "extra" print at exactly those rows, as chb2). Razor Wind untouched (glyph +0, box 30 vs ROM 34, left). SE mass before -> after: Sky Attack opponent 20 -> 12, Sky Attack player 18 -> 10; all 12 other labs identical (Dig 1 / 2, Bounce 2 / 115, Dive 4 / 4, Fly 2 / 2, Solar 4 / 4, Razor Wind 8 / 8). Evidence `.integration/evidence/chb3/labs-{base,after}`.
+
+**Corpora (ON only; OFF commands are gated out, census-checked), soundScoreboard, 0 missing / 0 extra everywhere:** T2 4611 exact / mass 1875 -> 1875, T2X 1954 / 1485 -> 1485, T2Y 1999 / 1156 -> 1156, T2Z 2147 / 1795 -> 1795 (all identical), T2W exact 2861 -> 2863, mass 3325 -> 3309 (better). Evidence `.integration/evidence/chb3/{t2,t2x,t2y,t2z,t2w}-{base,after}`. **Census 0..199 (`lsd194Census.sh` + `rst197CensusDelta.py --digest`, base `6d856dc67` vs HEAD):** ON eventsDigest + error identical 200 / 200 (47 battles' command type sequences changed by the inserted pause command, as chb2), OFF identical 200 / 200 and byte-identical shards 2 / 2; the `tree/` copies deleted.
+
+**Tests.** No test re-pinned in chb3. `land75HiddenBattler` + `liveSpriteOrderHost` pass unmodified (25 / 25), all 18 `spriteOrder*.test.ts` files plus `chg161ChargeTurnPrint` [0, 4, 0], `trn181ActionTransitionOn` Solar Beam 0, `iu120RowsMirror`, `liveQ2Adapters` (seed 244), `liveDigAdapter`, `liveFlyBounce`, `liveSelectorsMoveAdapters`: 25 files / 194 tests pass. `vitest related` on the two presentation files: shard 1/3 reached 184 of its ~202 files with no failure before the 10-minute call cap (machine load ~13); shards 2/3, 3/3 and the 1/6 re-split did not finish within a call, see Left.
+
+**Left.** Razor Wind box -4; the substitute-swap exclusion chb1 had (a pause may be presented there); Skull Bash, the Overheat +3 and the other chb1 "Left" items; the `vitest related` importer set was not completed (load); chg2-bounce-player SE mass 115 (a later turn's Bounce rows, not the charge turn).
+
+## t2k15 (integration lane, measurement only; no `src/` or `tests/` change): the five-corpus re-rank on today's engine, one Leech Seed lab for the top item
+
+Base `6d856dc67` (fold-c). Scene ON service :8012 selected, OFF :8014 for controls; no oracle was started or stopped. Rescored with `tools/integration/t2w1/an.sh` (a sed copy writing to `.integration/evidence/t2k15`; the corpora `t2`, `t2x`, `t2y`, `t2z`, `t2w` and their ROM rows are the existing evidence, not recaptured). Everything below is ISSUES #219 / S11 sound timing; D4 (|step| <= 2, the VBlank phase) is the approved "faithful timing" class of `docs/faithful-timing.md` and is reported but not proposed as a lever.
+
+### Totals (exact / offset / missing / extra / mass)
+
+| Corpus | ON exact | ON offset | ON mass | OFF exact | OFF offset | OFF mass |
+|---|---:|---:|---:|---:|---:|---:|
+| T2 | 4611 | 1266 | 1875 | 955 | 178 | 305 |
+| T2X | 1954 | 737 | 1485 | 383 | 123 | 312 |
+| T2Y | 1999 | 575 | 1156 | 382 | 80 | 188 |
+| T2Z | 2147 | 871 | 1795 | 459 | 93 | 239 |
+| T2W | 2861 | 1331 | 3325 | 503 | 126 | 252 |
+| **All five** | **13,572** | **4,780** | **9,636** | **2,682** | **600** | **1,296** |
+
+Missing and extra rows are 0 in all ten scoreboards. ON mass by |step| band (own window mass): D4 (<= 2) **5,688 (59%)**, 3-5 1,650, > 5 2,298; per corpus D4 share 80 / 55 / 54 / 56 / 52% (T2 .. T2W). OFF: D4 622 of 1,296 (48%), 37-63% per corpus. The real remainder is the **271 ON windows with |step| >= 3: 3,948 own + 1,040 chained tail = 4,988 mass (52% of ON)**, and 81 OFF windows, 674 + 158 = 832 (64% of OFF; OFF is dominated by the faint / send-in / hit-SE families listed below).
+
+### t2k10 class table, own window mass / windows (ON; OFF in the second block)
+
+| Class | T2 | T2X | T2Y | T2Z | T2W | all |
+|---|---:|---:|---:|---:|---:|---:|
+| 07a move body first row (per-move constant) | 816/148 | 669/102 | 642/73 | 732/106 | 1756/138 | 4615/567 |
+| 03 hit SE 12 / 13 / 14 | 253/119 | 103/60 | 100/30 | 181/64 | 690/104 | 1327/377 |
+| 05 end-of-turn tick / status animation (gen) | 148/25 | 274/13 | 93/19 | 354/35 | 50/17 | 919/109 |
+| 02 held-item / berry chain | 275/48 | 105/14 | 50/19 | 120/18 | 160/25 | 710/124 |
+| 01b send-in / recall / party summary | 75/32 | 83/21 | 136/20 | 176/24 | 62/18 | 532/115 |
+| 07b status-application body | 71/16 | 90/10 | 3/2 | 28/3 | 261/31 | 453/62 |
+| 06 two-turn charge / second turn body | 59/16 | 42/9 | 16/2 | 34/11 | 245/28 | 396/66 |
+| 01a faint chain (SE 16, cry@faint) | 46/6 | 20/5 | 60/6 | 97/7 | 52/8 | 275/32 |
+| 08 stat SE 239 / 245 | 42/18 | 71/24 | 48/18 | 42/12 | 33/18 | 236/90 |
+| 09 SE 90 / hp command | 15/14 | 28/8 | 2/2 | 28/13 | 15/8 | 88/45 |
+| 04 Focus Punch rows | 73/15 | 0/0 | 4/1 | 3/1 | 0/0 | 80/17 |
+| 10 other bgm | 2/2 | 0/1 | 2/3 | 0/1 | 1/1 | 5/8 |
+
+OFF (own mass / windows, all five): 03 hit SE 550/168; 01b 313/83; 01a 240/38; 08 stat SE 132/75; 09 37/9; 10 other 24/10. Class 07a is the biggest ON class; chb1 Goal 2 showed the Scary Face / Sludge Bomb / Shadow Ball / Cross Chop deltas inside it are start offsets inherited from the previous action, not body lengths.
+
+### |step| >= 3 windows by cause (ON; own + chained tail; windows per corpus)
+
+| Cause | windows | mass + tail | corpora (windows) | modal steps |
+|---|---:|---:|---|---|
+| body:SHADOW_BALL | 4 | 548 | T2X 1, T2Z 2, T2W 1 | -3 x3, -54 (T2W s3762 d24) |
+| ctl-hit:13@move-animation | 15 | 293 | T2X 2, T2Y 1, T2Z 2, T2W 10 | -3 x7, +3 x4, +-5 |
+| cry:@faint | 16 | 271 | T2 5, T2Y 5, T2Z 2, T2W 4 | +5 x5, -4 x3, -5 x2 |
+| body:DIG | 11 | 259 | T2X 4, T2Y 1, T2Z 1, T2W 5 | -3 .. -7 |
+| ctl-chain:114@party-summary | 10 | 241 | T2X 1, T2Y 4, T2Z 4, T2W 1 | -6 x4, -8 x2, -14, -16 |
+| body:STRUGGLE | 6 | 236 | T2W 6 | +7 x4, -11 |
+| body:FRUSTRATION | 1 | 189 | T2Y 1 | -7 (s4287 d10) |
+| body:CHARM | 1 | 171 | T2W 1 | +20 (s5281 d37) |
+| body:EARTHQUAKE | 19 | 160 | T2 5, T2X 1, T2Y 1, T2Z 7, T2W 5 | -4 x8, -5 x7 |
+| gen:152 (held item) | 13 | 156 | T2 5, T2X 4, T2Z 2, T2W 2 | +3 x5, -3 x3 |
+| gen:180 (Leech Seed drain) | 3 | 150 | T2X 2, T2Z 1 | +5 x2, -4 (the +1 windows are step 1, below) |
+| body:SLUDGE_BOMB | 4 | 150 | T2Z 1, T2W 3 | -3 x2, +7 x2 |
+| ctl-hit:13@hit-animation | 15 | 149 | T2 5, T2Y 1, T2Z 3, T2W 6 | +5 x7, -3, -6 |
+| gen:148 (PSN / burn tick) | 3 | 132 | T2X 1, T2Z 2 | -9 x2, -7 |
+| body:OVERHEAT | 9 | 117 | T2X 2, T2Z 7 | -3 x9 |
+| stat:239@stats-change | 12 | 107 | T2X 5, T2Y 7 | +3 x8, -6, -8 |
+| body:ATTRACT | 11 | 59 | T2 1, T2X 6, T2Z 2, T2W 2 | -3 x11 |
+
+OFF |step| >= 3 (81 windows, 832 mass + tail): cry@faint 13 / 185 (all five corpora), hit 13@move-animation 14 / 162 (T2, T2X, T2Y, T2W), hit 14@move-animation 6 / 122, party-summary 5 / 76, stat 245 9 / 64, switch-out 5 / 45, the rest below 40 each.
+
+### ROM probe rows taken this step (`tools/integration/t2k4/probe.sh`, Scene ON, in `.integration/evidence/t2k15/an-<corpus>/p/on/`)
+
+- **T2Z s1571 d10 (Leech Seed after the victim's Leftovers)**: drain SE 180 and the 142 chain +1, print +1; the lab below reproduces it.
+- **T2Y s1418 d10 (Earthquake on a Dig target)**: ROM `BattleScript_EffectEarthquake+0x2` ex0 at 349, SE 234 at ROM 365, engine 360 (-5).
+- **T2Z s5897 d2 (Sludge Bomb poison secondary, then Cross Chop)**: Sludge Bomb's PSN SE 148 is +2 (D4); the next action's SEs are ROM 565 / 607 / 645 against engine 560 / 602 / 640 (-5, score window -7 with the previous +2).
+- **T2Y s4287 d10 (Frustration after a poison secondary)**: Frustration SE 171 ROM 412 / engine 403; engine message 362 against ROM `EffectReturn+0x0` 365 and print ex1 370.
+- **T2W s4083 d10 (Confuse Ray)**: +1 on the status animation rows only, phase-like: demoted (see "negative" below).
+- Not re-probed (cited from their own sections): Shadow Ball -54 (T2W s3762 d24, rcg1 Goal 2, no source-named term), Charm +20 (T2W s5281 d37, t2w1 item 5), the Struggle +7 windows (rcg1 / t2w1), the Dig windows (t2w1 / s13a, class 06).
+
+### Ranked "Next" list (prefer shared; per-corpus windows are ON, mass is own + tail)
+
+1. **Leech Seed drain starts one row late after the victim's end-turn Leftovers heal (+1 on the whole drain chain).** gen:180 +1 windows: 22, mass 180 + tail 14 = **194** (T2 s648 d7 one window, T2Z s1571 d8 .. d18 twenty-one windows: two corpora, but one seed carries 21 of 22, so count it as one mechanism with a sixteen-row repeat, not a per-seed bug). ROM rows (lab, below): `BattleScript_LeechSeedTurnDrain+0x7` SE 180 ROM 2024 / ENG 2025, then SE 142 at ROM 2042, 2048, ... 2084 (six apart) and 179 at 2137, all +1, and the `BattleScript_LeechSeedTurnPrintAndUpdateHp+0x12` print ROM 2232 / ENG 2233. The control without the item is exact on every drain row (45 `LeechSeedTurnDrain` rows, 0 offset). Suspected site: the launch lag of the drain command when it follows a held-item chain, `leechSeedDrainLaunchLag` (`battleResolutionPresentationRender.ts:1926`, default `LEECH_SEED_DRAIN_SCRIPT_AGE + LEECH_SEED_DRAIN_AFTER_PRINT_EXTRA_AGE` = 9) and the `launchLagFrames: ... LEGACY_LAG + 2` sites at `battleResolutionPresentation.ts:4199 / 4234`: the drain after a `HELD_ITEM_EFFECT` command wants 10. Expected delta: **about -194 ON mass (T2Z -11%)**, OFF unchanged (Scene OFF draws no drain animation). Price check (`ctx.py`): the context (ON, gen:180, general-animation, after a gen command) has 22 rows at +1 and 3 exact first rows, so the constant must be conditioned on the previous command being the item heal, not on gen:180 alone, or 3 exact chains would go to -1.
+2. **PSN secondary: the status start and the next action start 3 - 9 rows early after a poison secondary (Sludge Bomb / Poison Sting family).** 5 windows (own **259**, 4 corpora): T2X s6687 d10 (-7, with `gen:148` -9 chained at d12), T2Y s4287 d10 Frustration -7 (189), T2Z s5897 d2 Cross Chop -7, T2W s3762 d1 / d5 -7. ROM rows: s5897 d2 Cross Chop SE 565 / 607 / 645 against 560 / 602 / 640; s4287 d10 ROM `EffectReturn+0x0` 365 against engine message 362, Frustration SE 171 ROM 412 / ENG 403. Suspected site: the same `seteffectwithchance` gap trb1 landed for BRN / FRZ / PRZ (`HP_SETEFFECTWITHCHANCE_BURN_FREEZE_TAIL_FRAMES = 5`, `battleResolutionPresentation.ts`): the `burnFreezeNext` test (`battleResolutionPresentation.ts:4261`) accepts only BRN / FRZ / PRZ status animations, so a PSN / TOX status animation after the hit gets the generic tail; if the poison secondary has the same `seteffectwithchance` run, the print and the next action are early by that gap (hypothesis, not yet checked against a lab). Two shapes (the status start and the following action), so the first step is a lab pair: a Sludge Bomb / Poison Sting foe on a Scene ON lab (`overrides.parties`, player 252 Speed EVs) with the second action a plain damaging move, then the lab with no second action. Expected delta: up to -259 ON, less if part of it is the tick tail already counted under `gen:148`.
+3. **Earthquake -4 / -5 (19 windows, all five corpora; 160 mass + tail).** The -5 shape (7 windows: T2 s648 d0, T2X s4827 d1, T2Y s1418 d10, T2Z s1571 d22 / d27 / s7552 d39, T2W s627 d9) is Earthquake against a target that is underground from Dig (ROM SE 234 at +16 from `EffectEarthquake+0x2` ex0 349 in s1418 d10, engine 5 early); -4 (8 windows: T2 s1415 d17 / d29 / d33, T2Z s3815 d17, s6454 d1 / d5, s7552 d37, T2W s2324 d17) has no probe yet. Suspected site: not located; the `body:EARTHQUAKE` row is produced by the shared move-body path in `moveAnimSounds.ts`, and whether it has a semi-invulnerable-target branch was not read. Needs one lab with Dig on the foe (`overrides.parties`) before any change; expected -100 own, up to -160 with tails. Shared in five corpora, which is why it is third despite the smaller mass. (The Dig windows of class 06 are a separate family, T2W-heavy, and are covered by the s13a / t2w1 sections.)
+4. **Overheat -3 on the four post-wait SEs (9 windows, T2X 2, T2Z 7; 117) and Attract -3 (11 windows, 4 corpora, 59).** Overheat's four SE 147 rows -3 after a `waitforvisualfinish` are the s13a "Left" item 1 / chb1 "Left" item that nobody has started (`aud242e-overheat-player-on` is the existing lab); Attract's -3 is the in-love head row (sac1 / sac2 territory). Both are per-move constants priced at 9 and 11 windows: cheap but small (about -176 together at best).
+5. **Held-item gen:152 +3 / -3 (13 windows, 4 corpora, 156) and stat 239 +3 (8 windows, T2X / T2Y, 107).** Left after sac2 (the Confuse Ray / Attract item chains landed); no new probe this step, so no suspected site named.
+
+### Already measured negative, landed, or out of scope (not re-proposed)
+
+- rcp1 "Still open": (a) the player's second-turn Fly / Bounce miss lead after a foe pre-pass (T2 s1415 +9), (b) the first-turn charging print -8 in `chg2-bounce-player-on`, (c) T2Z s6395 move-animation SE 130 mass.
+- plk1 "Not landed": the locked continuation when the player moves first (+1 per turn, a structural peek-the-receipt change) and the Outrage / Thrash / Petal Dance body rows (mv200 has no body adapter). rcg1 "Left": the recoil print 4 - 6 rows early in s2440's subbed case and the Brick Break -> Shadow Ball ~54-row gap (T2W s3762 d24; probed only, `tools/integration/rcg1/recipe-brickbreak-s3762-d24.txt`, no source-named term). lfh1 "Left": the Truant group (landed by trt1) and s4083 d14 / d16 (-5 / -6, a different term from `lfh1-confself`). s13a "Left": Overheat (kept above as item 4: not started) and the Rest-turn print terms. trt1 "Left": the remaining ~425 mass in T2W s5281 and the loaf print following the hit SE 13 +2 of Dragon Rage-sized hits.
+- chb1 Goal 2: Scary Face / Sludge Bomb / Shadow Ball / Cross Chop are clean-start exact (their window offsets are inherited start offsets).
+- **fsm1: faint -> party summary (SE 114, 10 windows, 241), switch-out and `cry@faint` (16 windows, 271; OFF 185).** Measured negative: the labs are exact, the corpus windows are one-pulse (17-row) press-phase flips from upstream carry, and `soundCensusRomReplay.ts` (do-not-edit) owns the mapping. The one term fsm1 left open is the -2 .. -12 carry before a faint in s6395 d21 (item heal -> Leech Seed drain print); item 1's drain-after-heal row is a different shape (+1) but is the same family to re-check once it lands.
+- Demoted by this step's data: **Confuse Ray +1** (234, 20 windows, 17 at +1: status-animation first rows only, phase-like; the move-body rows are mostly exact, so a body constant regresses them), **Struggle +-1** (464, a single seed carries most, sign flips between windows), **Shadow Ball -1** (20 of 24 windows are D4; the -3 x3 and -54 windows are the chb1 / rcg1 start-offset cases), the Struggle second-action start (landed by rcg1; the remaining T2W +7 windows are s2440 only).
+- Price warning: `permove`'s "constgain" ignores the exact rows. `tools/integration/t2k15/ctx.py` prices per (scene, cause, ecmd, previous-command kind) against the step-0 first rows; use it before proposing any per-move constant.
+
+### The lab (item 1)
+
+Recipe: `python3 tools/integration/t2k15/makeLabs.py` writes `tools/battle-lab/t2k15-{seedself,seedfoe,seednone}-{on,off}.json` from `wtl1-rain-player-on.json` (`overrides.parties`: Normal-type level 50 mons, Leech Seed and Harden, Leftovers on the victim, 252 Speed EVs on the player so the same-species speed tie does not flip the order); then `tools/integration/labCompare.sh --match-damage --rows --out .integration/evidence/t2k15/lab t2k15-seedself-on t2k15-seedfoe-on t2k15-seednone-on t2k15-seedself-off`.
+
+| Lab | Scene | exact / offset / mass | Rows |
+|---|---|---|---|
+| t2k15-seedself-on (player seeded, holds Leftovers) | ON | 30 / 12 / 14 (42 rows; prints 10 / 1) | the drain chain +1 (SE 180 ROM 2024 / ENG 2025, 142 x8 ROM 2042 .. 2084, 179 at 2137, print 2232 / 2233); Harden SE 120 -2 twice (D4) |
+| t2k15-seedfoe-on (foe seeded, holds Leftovers) | ON | 30 / 12 / 14 (prints 10 / 1) | the same chain +1 (SE 180 ROM 2036 / ENG 2037, 142 ... 2054 .. 2078) |
+| t2k15-seednone-on (control, no Leftovers) | ON | 47 / 3 / 6 (50 rows; prints 15 / 0) | 45 `LeechSeedTurnDrain` rows, all exact; only the three Harden SE 120 -2 (D4) |
+| t2k15-seedself-off | OFF | 3 / 0 / 0 (SE); prints 13 / 4, mass 26 | damage: same (5 hp changes, every delta equal); the print mass is the known OFF first-glyph family, unrelated |
+
+Damage is equal in every lab (`--match-damage`); logical outcomes and RNG are untouched by construction (no `src/` change). Lab rows, ROM / engine JSON and tables are in `.integration/evidence/t2k15/lab/`.
+
+### Tools and evidence (`tools/integration/t2k15/`)
+
+`dump.py` (windows with chained tail), `shared.py DIR [MINCORPORA] [TOP]` (the shared-mechanism tables used above), `dumprows.py` (all matched rows), `price.py DIR [TOP]` (per-cause constant against the exact rows), `ctx.py [--min N] [--share P] ROOT NAME...` (per scene / cause / command / previous-kind step distribution, pooled across corpora), `makeLabs.py` (the labs). Evidence under `.integration/evidence/t2k15/` (gitignored): `an-<corpus>/`, `win-<corpus>.json`, `rows-<corpus>.json`, `shared.txt`, `price.txt`, `lab/`, and the probe rows in `an-<corpus>/p/on/`.
+
+### Verification (docs / tools / labs only)
+
+Tested base `6d856dc67`; the step adds `docs/aud251-s11-scoreboard-refresh.md`, `tools/integration/t2k15/*.py` and `tools/battle-lab/t2k15-*.json` only. `git diff -- src tests` is empty; no ledger or handoff file edited; test:gate, build and the census were not run (no production module, asset, dependency or configuration changed, per `ANIMATION_VERIFICATION.md` "Evidence, test, or tooling only").
