@@ -2994,7 +2994,7 @@ export function prepareResolutionPalette(
     // take the lend before the command's own animation receipt, as the trapping move's body would (its plan applies after).
     spriteOrderInput = retainedSprites?.commandKey === commandKey
       ? resolution.liveMoveSpriteOrderInput : lendLiveSpriteOrder(orderHost, command.trapMove);
-  } else if (command !== undefined && !(command.type === "move-animation" && command.actionTransition)
+  } else if (command !== undefined && !(command.type === "move-animation" && (command.actionTransition || command.timingPause))
     && (command.type === "move-animation"
     || command.type === "switch-out" || command.type === "switch-in"
     || command.type === "party-summary" || command.type === "trainer-slide"

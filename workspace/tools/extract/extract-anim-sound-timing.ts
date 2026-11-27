@@ -210,6 +210,10 @@ const SCARY_FACE_SAME_STEP_LAG = 2;
 // RunAnimScriptCommand loop). Each such step overruns VBlank: the ROM's per-frame AnimateSprites log of aud242e-overheat-player-on has no call at wall frames 128 / 136 / 144, the frames after the
 // batches created at 127 / 135 / 143 (the batch spacing is 8 wall frames for delay 5 = 7 iterations), and the four SE_M_FIRE_PUNCH rows after the wait land 3 frames after the iteration count (ROM 170 / 178 / 188 / 198).
 const OVERHEAT_FLAME_STEP_LAG = 1;
+// atr1: AnimTask_HeartsBackground (battle_anim_effects_2.c:3246, only Move_ATTRACT) decompresses the Attract BG image, tilemap and palette inside the creating step. The ROM's per-frame AnimateSprites log of
+// sac2-heal-attract-foe-on has no call at body wall frames 157 / 158 / 159, and the `waitplaysewithpan SE_M_ATTRACT2, 0, 15` task created one command earlier (same iteration, so already placed) plays SE 227
+// 3 frames after its iteration count (ROM 606 / ENG 603). The lag is registered after the step so it also moves the task events created in that same step.
+const HEARTS_BACKGROUND_LOAD_LAG = 3;
 // ---- Instant visual tasks (aud242d). Cmd_createvisualtask runs `taskFunc(taskId)` BEFORE `gAnimVisualTaskCount++` (battle_anim.c:437-439), and an
 // entry function whose every path is straight-line code ending in `DestroyAnimVisualTask(taskId)` (-> `gAnimVisualTaskCount--`, battle_anim.c:274-277)
 // nets to 0 in the creating step: a following waitforvisualfinish never waits for it (lifetime -1, like the PlaySE1/2WithPanning tasks). Sprites a task
@@ -1635,6 +1639,7 @@ function walk(bodyLabel: string, turn: number, attackerSide: number, pic: PicCon
   // Wall-clock frames the ROM spends in a VBlank-overrun lag (no main-loop iteration): ops at iteration > `after` play `frames` later.
   const lags: Array<{ after: number; frames: number }> = [];  // `after`: first affected iteration - 1 (fractional .5 = from the same iteration)
   const overheatLagSteps = new Set<number>();
+  const waitSeTasks: Array<{ created: number; event: SoundOp }> = [];
   const shiftAt = (iteration: number): number => lags.reduce((n, l) => (iteration > l.after ? n + l.frames : n), 0);
   picUsed = false;
   elevationUsed = false;
@@ -1668,6 +1673,10 @@ function walk(bodyLabel: string, turn: number, attackerSide: number, pic: PicCon
       // VBlank overrun (METALLIC_SHINE_LOAD_LAG; Metal Claw and Steel Wing, aud242d), like BG_LOAD_LAG.
       if ((op === "metallic_shine" || (op === "createvisualtask" && args[0] === "AnimTask_MetallicShine")) && frame !== null) lags.push({ after: frame, frames: METALLIC_SHINE_LOAD_LAG });
       if (op === "createsprite" && args[0] === "gThunderboltOrbSpriteTemplate" && frame !== null) lags.push({ after: frame - 0.5, frames: 1 });
+      if (op === "createvisualtask" && args[0] === "AnimTask_HeartsBackground" && frame !== null) {
+        for (const w of waitSeTasks) if (w.created === frame) w.event.frame += HEARTS_BACKGROUND_LOAD_LAG;
+        lags.push({ after: frame, frames: HEARTS_BACKGROUND_LOAD_LAG });
+      }
       if (op === "create_overheat_flame_sprite" && frame !== null && !overheatLagSteps.has(frame)) { overheatLagSteps.add(frame); lags.push({ after: frame, frames: OVERHEAT_FLAME_STEP_LAG }); }
       if (op === "createvisualtask" && args[0] === "AnimTask_ScaryFace" && frame !== null) {
         lags.push({ after: frame - 0.5, frames: SCARY_FACE_SAME_STEP_LAG });
@@ -1814,7 +1823,7 @@ function walk(bodyLabel: string, turn: number, attackerSide: number, pic: PicCon
           if (bound === null) seUnknown = true; else seEnd = Math.max(seEnd, last + bound.frames);
         }
         const base = { op, frame: at + shiftAt(at), id: value(args[0]!), pan: op === "playse" ? null : value(args[1]!), line };
-        if (op === "waitplaysewithpan") events.push({ ...base, wait: value(args[2]!) });
+        if (op === "waitplaysewithpan") { const event = { ...base, wait: value(args[2]!) }; events.push(event); waitSeTasks.push({ created: frame, event }); }
         else if (op === "loopsewithpan") events.push({ ...base, wait: value(args[2]!), times: value(args[3]!) });
         else events.push(base);
         break;

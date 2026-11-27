@@ -135,7 +135,7 @@ const prz2NeutralHitParalysisNext = (commands: any[], i: number): boolean =>
 // trb1 (ROM labs rcp2tri-{burn,freeze,paralysis}-*, fbs1-{flamethrower,fireblast,icebeam,blizzard}-*, T2Z s3815 d14): the hp of a neutral hit before a `status` + BRN / FRZ / PRZ status-animation pair (BattleScript_MoveEffectBurn / Freeze / Paralysis through
 // seteffectwithchance) is bar + 1 + tail 5 (the five critmessage .. seteffectwithchance rows; the `status` command covers the other two of the ROM's 7), floor-free; read at the OFF floor here like prz2's tail 7.
 const trb1NeutralHitStatusPairNext = (commands: any[], i: number): boolean =>
-  commands[i + 1]?.type === "status" && commands[i + 2]?.type === "status-animation" && ["BRN", "FRZ", "PRZ"].includes(commands[i + 2].animation);
+  commands[i + 1]?.type === "status" && commands[i + 2]?.type === "status-animation" && ["BRN", "FRZ", "PRZ", "PSN"].includes(commands[i + 2].animation);
 const prz2PreMoveParalysisOffHold = (c: any, events: any[]): any =>
   c.type === "message" && c.timing?.holdFrames === 67 && events.find((e: any) => e.sequence === c.eventSequence)?.payload.messageId === "STRINGID_PKMNISPARALYZED"
     ? { ...c, timing: { ...c.timing, holdFrames: 65 } } : undefined;
@@ -150,7 +150,7 @@ function anchors(seed: number): { anchors: Anchor[]; unanchored: number; offAnim
   // chs1: the hit's hp command before a confusion secondary has no 28-row floor (bar + 1 + tail 7, ROM lab chs1-conf-short-on) and Scene OFF's hp keeps the floor;
   // this test is about the status-SE gate alone, so read that hp at the floor on both sides.
   const on = battleSegments(seed, "on").flatMap((s) => s.commands.map((c: any, i: number) => ({
-    c: c.type === "hp" && c.timing.minimumFrames === 0 && ((c.timing?.tailFrames === 7 && (s.commands[i + 1]?.type === "status-animation" || prz2NeutralHitParalysisNext(s.commands, i))) || (c.timing?.tailFrames === 5 && trb1NeutralHitStatusPairNext(s.commands, i)))
+    c: c.type === "hp" && c.timing.minimumFrames === 0 && ((c.timing?.tailFrames === 7 && (s.commands[i + 1]?.type === "status-animation" || prz2NeutralHitParalysisNext(s.commands, i))) || ((c.timing?.tailFrames === 5 || c.timing?.tailFrames === 10) && trb1NeutralHitStatusPairNext(s.commands, i)))
       ? { ...c, timing: { minimumFrames: 28 } } : c,
     events: s.events,
   })));
