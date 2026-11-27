@@ -9,7 +9,7 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 - **State:** commit `2d5eed261` on master, not pushed. Census 0..199 both scenes eventsDigest identical; T2 / T2X / T2Y / T2Z unchanged; 46 labs unchanged except `rcg1-st-st-foe-first` (ON 106 -> 12, OFF 16 -> 2). Typecheck, test:gate, build green.
 - **Did:** `actionTransitionPauseFrames` skips the no-draw `incrementgamestat GAME_STAT_USED_STRUGGLE` event (EffectRecoil). Doc: `docs/aud251-s11-scoreboard-refresh.md` "rcg1".
-- **Next:** s3762 d24 Brick Break then Shadow Ball (not started); the ~-4..-6 recoil-print early end in s2440's subbed case; lfh1 / chb1 helpers.
+- **Next:** s3762 d24 Brick Break then Shadow Ball (probed, recipe note in tools/integration/rcg1); the ~-4..-6 recoil-print early end in s2440's subbed case; lfh1 / chb1 helpers.
 - **Notes:** evidence `.integration/evidence/rcg1/`.
 
 ## 2026-11-27 — jyx1 (worker, ts lane, main tree): Scene ON animation sounds of a subbed attacker now follow the SUBSTITUTE_TO_MON swap-in; T2W ON 12,182 -> 5,231
