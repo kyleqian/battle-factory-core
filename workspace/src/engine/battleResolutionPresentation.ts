@@ -4005,6 +4005,15 @@ function pendingBattleSeSong(events: readonly BattleKernelSemanticEvent[], index
   }
   return null;
 }
+/**
+ * lfh1 (Scene ON, labs lfh1-sandself / sandother / confself, T2W s1397 d6 / d7 / d8, s4083 d6): the end-turn Leftovers heal (`BattleScript_ItemHealHP_End2`) after an end-turn hit
+ * (sandstorm tick, confusion self-hit) waits on the hit's effectiveness SE like the other gated requests: first item SE = hit SE 13 + 81 (73 gate + 8), not End2 + 10 (14 rows early).
+ * The engine's hp command -> item SE age is 53 + the bar (+ the self-confusion tail extra).
+ */
+const END_TURN_ITEM_HEAL_SE_AGE_ROWS = 53;
+function endTurnItemHealSeGate(songId: number | null, command: Extract<BattleResolutionPresentationCommand, { type: "hp" }>, extraRows: number): number {
+  return songId === null ? 0 : seg127StatusSeGateRows({ songId, seAgeRows: END_TURN_ITEM_HEAL_SE_AGE_ROWS + Math.abs(command.from - command.to) + extraRows });
+}
 function hpItemAnimationSeGate(events: readonly BattleKernelSemanticEvent[], index: number): number {
   const hp = events[index]!.payload;
   if (hp.kind !== "hp-change") return 0;
@@ -4174,7 +4183,9 @@ function applyHpHitTails(
       continue;
     }
     if (leads.tick === "weather") {
-      const tailFrames = rest[0]?.type === "message" ? WEATHER_TICK_MESSAGE_TAIL_FRAMES : WEATHER_TICK_LAST_TAIL_FRAMES;
+      const itemHealNext = !leads.sceneOff && rest[0]?.type === "general-animation" && rest[0].animation === "HELD_ITEM_EFFECT";
+      const tailFrames = (rest[0]?.type === "message" ? WEATHER_TICK_MESSAGE_TAIL_FRAMES : WEATHER_TICK_LAST_TAIL_FRAMES)
+        + (itemHealNext ? endTurnItemHealSeGate(leads.pendingSeSong, command, 0) : 0);
       commands[index] = Object.freeze({ ...command, timing: Object.freeze({ minimumFrames: 0, tailFrames }) });
       const weatherDrain = rest[0];
       const weatherHit = commands[index - 1];
@@ -4276,7 +4287,9 @@ function applyHpHitTails(
       : endsTurn ? leads.moveEndRows ?? 0 : bars > 0 ? bars : endTurnPrint ? leads.moveEndRows! + HP_END_TURN_PRINT_LEAD_ROWS
       : itemAnimation ? leads.itemAnimationRows! + (leads.sceneOff ? 0 : leads.itemAnimationSeGate) : printHold ? leads.messageRows! : 0;
     const selfConfusionHit = hit && previous.timing.selfConfusion === true;
-    const heldTailFrames = tailFrames + (selfConfusionHit ? SELF_CONFUSION_HP_TAIL_EXTRA_ROWS : 0);
+    const selfConfusionItemHeal = selfConfusionHit && !leads.sceneOff && rest[0]?.type === "sprite-visibility" && rest[1]?.type === "general-animation" && rest[1].animation === "HELD_ITEM_EFFECT";
+    const heldTailFrames = tailFrames + (selfConfusionHit ? SELF_CONFUSION_HP_TAIL_EXTRA_ROWS : 0)
+      + (selfConfusionItemHeal ? endTurnItemHealSeGate(leads.pendingSeSong, command, 1) : 0);
     if (statsChangeNext) {
       const statsChange = rest[0] as Extract<BattleResolutionPresentationCommand, { type: "stats-change" }>;
       const at = commands.indexOf(statsChange);
