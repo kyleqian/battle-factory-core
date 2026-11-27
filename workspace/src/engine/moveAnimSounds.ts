@@ -263,6 +263,8 @@ function statusAnimationScriptAge(state: BattleResolutionPresentationState, name
     : undefined;
   // hpf3: the Curse / Nightmare tick (status2animation after its own print) is the same shape: ROM SE 121 = the A rise + 6 (the table row), lab etp1-curse-on (ENG was +7 / +6 at age 7).
   if (launched?.provenance?.sourceLabel !== undefined && END_TURN_STATUS_DAMAGE_LABELS.has(launched.provenance.sourceLabel)) return STATUS_ANIMATION_AUDITED_BODY_SCRIPT_AGE;
+  // ldl1: the secondary-effect Poison / Toxic (BattleScript_MoveEffectPoison / Toxic) is the Burn / Paralysis shape (same seteffectwithchance chain, statusanimation +0x2 script row): age 0, with the 5-row hp tail in front of it.
+  if (launched?.provenance?.sourceLabel !== undefined && (launched.provenance.sourceLabel === "BattleScript_MoveEffectPoison" || launched.provenance.sourceLabel === "BattleScript_MoveEffectToxic")) return STATUS_ANIMATION_AUDITED_BODY_SCRIPT_AGE;
   for (let c = state.commandIndex - 1; c >= 0; c -= 1) {
     const previous = own[c]!;
     if (previous.type === "status") continue;
