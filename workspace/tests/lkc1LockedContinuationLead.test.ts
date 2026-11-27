@@ -119,3 +119,27 @@ describe("lkc1: the foe's locked continuation used print", () => {
     });
   }
 });
+
+// plk1: lockedTurnPrintLead with the foe acting first in the player's Rollout / Ice Ball / rampage continuation (both scenes): extra +1 (ROM BattleTurnPassed -> foe's first script row 13 vs 12), not oxr2's +3;
+// a lead of 0 rows (u = 2) is no command at all (T2Z s1564 ON 386 -> 266, OFF 19 -> 1).
+const FOE_FIRST = (seed: number, scene: "on" | "off") => battleSegments(seed, scene).flatMap((s) => {
+  const first = s.events[0];
+  const lead = s.commands[0];
+  const locked = s.events.some((e) => e.provenance?.sourceLabel === "BattleScript_EffectRollout" || e.provenance?.sourceLabel === "BattleScript_EffectRampage");
+  return locked && first?.payload.kind === "message" && first.payload.actionSnapshot?.attacker === 1 && lead?.type === "move-animation" && lead.eventSequence === first.sequence
+    ? [{ u: first.provenance.instructionExecution as number, frames: lead.timing.minimumFrames as number }] : [];
+});
+describe("plk1: the player's locked continuation with the foe first", () => {
+  for (const scene of ["off", "on"] as const) {
+    for (const seed of [156, 19, 50]) {
+      it(`Scene ${scene} seed ${seed}: every foe-first lead is u - 3 + 1 rows`, () => {
+        const leads = FOE_FIRST(seed, scene);
+        for (const { u, frames } of leads) expect(frames).toBe(u - 3 + 1);
+        for (const s of battleSegments(seed, scene)) expect(s.commands[0]?.type === "move-animation" && s.commands[0].timing.minimumFrames <= 0).toBe(false);
+      });
+    }
+  }
+  it("Scene OFF seed 156 has at least one foe-first lead", () => {
+    expect(FOE_FIRST(156, "off").length + FOE_FIRST(19, "off").length + FOE_FIRST(50, "off").length).toBeGreaterThan(0);
+  });
+});
