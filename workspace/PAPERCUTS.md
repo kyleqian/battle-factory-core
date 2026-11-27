@@ -8,6 +8,14 @@ report `PAPERCUT: <what>, ~<minutes lost>` in their final message.
 Delete an entry when its underlying friction is fixed; git preserves its
 history.
 
+## Worker / supervisor friction, 2026-11-27 run
+
+- **A worker whose context was compacted misjudged its own cap** (fsm1 stopped at 23 of 130 minutes believing the cap was close; ~100 worker-minutes lost). Briefs now say: re-check `date -u` after a compaction.
+- **`tools/integration/rcp1/score.sh` `cd`s to the repo root before using `DIR`**: a relative `DIR` fails and drops stray link / scoreboard files at the root (trb1). Pass an absolute path.
+- **`t2z1/runq.sh` leaves a stale `lock-*` dir after a timeout kill** (the next run stalls until it is removed by hand), and two instances sharing one target overshoot the seed count (t2w1: a 13th ON seed).
+- **`soundScoreboard.py` needs per-scene symlink dirs** (every scorer builds them; `tools/integration/t2w1/score.sh` now does); **`t2k4/probe.sh` keeps one rom.json per seed** (`--force` to re-capture); **the `bigwin` d-number does not match the probe's segment for end-of-turn heals** (t2w1 used `hcr3mCmp.py --span -40:1600`).
+- **`labCompare` windows end at the faint print unless the lab scripts A presses** (fsm1).
+
 ## Worker / supervisor friction, 2026-11-26 run
 
 - **Supervisor measurements in the main tree while a ts worker edits it are invalid** (m1: T2X OFF 3,827 vs the workers' 6,197 on the same commit: mho1 was mid-edit). Score / test merged master only in a separate verify worktree (`.worktrees/verify1`). Hits: 1 (plus a 5-minute supervisor edit in the main tree during sac2: restored).
