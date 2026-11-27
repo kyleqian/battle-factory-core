@@ -7604,6 +7604,7 @@ export function projectBattleResolutionCommands(
           chargeBoxLeadRows = leadRows;
           commands.push(Object.freeze({
             type: "move-animation",
+            actionTransition: true as const,
             eventSequence: event.sequence,
             battler: lastMoveAttacker ?? 0,
             timing: Object.freeze({ minimumFrames: leadRows }),
