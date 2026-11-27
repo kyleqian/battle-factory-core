@@ -1,3 +1,4 @@
+LANDED by bbk1 (commit 91dd85a0e: the NO_EFFECT Pausex20 path of a Brick Break on a Ghost; see docs/aud251-s11-scoreboard-refresh.md "bbk1").
 rcg1 Goal 2 (T2W Next item 3, s3762 d24 Brick Break then Shadow Ball, Scene ON): PROBED ONLY, no engine change, no labs made.
 probe: SPAN=-40:1600 T2K4_DIR=.integration/evidence/rcg1 T2K4_T2_DIR=.integration/evidence/rcg1/after/t2w tools/integration/t2k4/probe.sh 3762 on 24
 ROM (rows from the commit, mv280 = Brick Break): EffectBrickBreak 6, BrickBreakAnim 40, Pausex20 41, waitanimation 74, BrickBreakDoHit 76 (waitstate ex1 85..118), MoveEnd 185,
