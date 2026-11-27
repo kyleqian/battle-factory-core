@@ -1482,3 +1482,104 @@ Presentation / sound timing only: no battle-rule, damage, RNG or event-order cha
 Left, in order: (i) Spike Cannon: the second multi-hit action starts 2 rows late and its heal chain 6 (same predecessor as the DoMultiHit +2 plus 4 more: probe the `waitanimation` / multi-hit loop release against the ROM rows above); (ii) Curse: the heal chain +1 after `BattleScript_CurseTrySpeed` (the stat-raise SE 171 is exact, so the extra row is between the last raise and `ItemHealHP`); (iii) Dragon Dance SE 203 2nd / 3rd -1: candidate a one-frame VBlank overrun at the 6-orb `create_dragon_dance_orb_sprite` step, not probed (no `AnimateSprites` gap measured yet); (iv) Ancient Power needs a lab with matching damage (another level / seed) first.
 
 **Acceptance (ON; Scene OFF unchanged).** Corpus mass, base -> final (0 missing / 0 extra everywhere): T2 1875 -> 1858, T2X 1461 -> 1435, T2Y 1156 -> 1142, T2Z 1743 -> 1735, T2W 2717 -> 2695. Scene OFF, base -> final: T2 305 -> 305, T2X 312 -> 312, T2Y 188 -> 188, T2Z 239 -> 239, T2W 228 -> 228 (identical). Census 0..199 both scenes: eventsDigest + error identical 200 / 200 (ON and OFF; 0 changed commands). Tests: the files importing the changed modules (aud242*MoveAnimSounds, aud248, aud251OutcomeTail, aud252, audioProbeFixtures, audioSinkNeutral, mlb1, rol1, snd3, wbh1, tl204, sc106, gaf140, sgs134, pau4 / pau5, scf117, stc1, nve1, olnd113, chg1, off148, battleTurnPortability, msg2, lbrd, randomRoundSoak*) pass with no re-pin; no test pinned SE 239 583 / 585 or SE 227 172; `tests/helpers/iu120Rows.ts` untouched (no table changed).
+
+## t2v1 (integration lane, measurement only): fifth held-out corpus T2V, 12 fresh seeds per scene, master `4f0a7fa3e` scored on all six corpora; nothing landed
+
+Base `4f0a7fa3e` (tree `2b435d1c6`), the ohs1 merge. T2W has been tuned on all day (jyx1 / lfh1 / rcg1 / s13a / trt1 / bbk1 / ldl1), so T2V is the next fresh held-out corpus. **No `src/` or `tests/` change** (`git diff -- src tests` empty; no test:gate / build / census / lab was run: nothing in the engine moved). Evidence (git-ignored): the corpus is in the MAIN checkout, `workspace/.integration/evidence/t2v1/corpus/` (ROM captures + `on.seeds` / `off.seeds`, `rejected/` empty), so the next run finds it; the rescores, `<c>-{on,off}-scoreboard.{txt,json}`, `an-<c>/` (t2k4 chains), `classes-<c>.txt`, `detail-/permove-/repeats-<c>-{on,off}.txt`, `bigwin-<c>.txt`, `big3-<c>.txt` and the probes (`an-t2v/p/{on,off}/`) are in this worktree's `.integration/evidence/t2v1/`. Tools (committed): `tools/integration/t2v1/` (`drawSeeds.py`, `candidates.txt`, `runq.sh` (writes the main-checkout corpus by absolute path), `on.seeds`, `off.seeds`, `score.sh NAME on|off` for NAME in t2 / t2x / t2y / t2z / t2w / t2v, `an.sh NAME SEEDS_DIR`, `d4share.py`). Re-score any later engine with `tools/audio/rescoreAll.sh OUT /srv/pokebench/pokeemerald-factory-core/workspace/.integration/evidence/t2v1/corpus`.
+
+**Method.** Draw: `random.Random(20261202)` over 1..9999, skipping Brain seeds (`seed % 49` in {26, 33}), every T2 / T2X / T2Y / T2Z / T2W seed (T2W incl. its spare 7441) and duplicates (`drawSeeds.py 60` -> `candidates.txt`, draw order). Capture exactly as t2w1 / t2z1 (`runq.sh`: `romDriveSeed.sh` chain kept only if stop = outcome, all states matched, no divergence, frozen timeline = drive; then the `aud248RunSeed.sh` sound pass, 500-frame tail). The 12 first candidates aligned in both scenes, no reject, no stall: **`2746 9995 5090 192 2174 8296 3878 8955 3871 140 4941 7770`** (ON and OFF alike). Score: `score.sh` (rescoreAll with `RESCORE_SCENES` split) on all six corpora with the same engine, `an.sh` per corpus (t2k4 `cmd.sh` + `attr.py`), t2k10 `classes.py`, t2k11 `detail.py` / `permove.py` / `repeats.py`, t2k12 `bigwin.py`, t2k14 `big3.py`, `d4share.py`, `t2k4/probe.sh` for the ROM rows. Capture cost: about 3.7 min per ON seed, 1.3 min per OFF seed (two parallel queues, about 45 min for the corpus); a six-corpus rescore about 25 min.
+
+**(1) Totals, six corpora, same engine `4f0a7fa3e` (exact / offset / missing / extra / mass).**
+
+| corpus | scene | exact | offset | missing | extra | mass | matched rows | mass / matched |
+|---|---|---|---|---|---|---|---|---|
+| T2 (25 / 24 seeds) | ON | 4,611 | 1,266 | 0 | 0 | 1,875 | 5,877 | 0.32 |
+| T2 | OFF | 955 | 178 | 0 | 0 | 305 | 1,133 | 0.27 |
+| T2X (12) | ON | 1,962 | 729 | 0 | 0 | 1,461 | 2,691 | 0.54 |
+| T2X | OFF | 383 | 123 | 0 | 0 | 312 | 506 | 0.62 |
+| T2Y (12) | ON | 1,999 | 575 | 0 | 0 | 1,156 | 2,574 | 0.45 |
+| T2Y | OFF | 382 | 80 | 0 | 0 | 188 | 462 | 0.41 |
+| T2Z (12) | ON | 2,159 | 859 | 0 | 0 | 1,743 | 3,018 | 0.58 |
+| T2Z | OFF | 459 | 93 | 0 | 0 | 239 | 552 | 0.43 |
+| T2W (12) | ON | 2,887 | 1,305 | 0 | 0 | 2,717 | 4,192 | 0.65 |
+| T2W | OFF | 507 | 122 | 0 | 0 | 228 | 629 | 0.36 |
+| **T2V (12)** | **ON** | **1,824** | **977** | **3** | **0** | **5,085** | **2,801** | **1.82** |
+| **T2V** | **OFF** | **416** | **126** | **0** | **0** | **1,875** | **542** | **3.46** |
+
+(T2W ON 12,370 in t2w1 is now 2,717 after the day's landings; T2 ON 1,937 -> 1,875, T2Z ON 3,541 -> 1,743. The T2V OFF mass 1,875 equals the T2 ON mass by coincidence; the files are different.)
+
+Does T2V look like T2? Not on timing. T2V ON is 5,085 (1.82 / matched row, the worst held-out corpus once T2W's s2440 is excluded) and T2V OFF 1,875 is 6x any earlier OFF corpus. It is concentrated: ON seeds s4941 1,022, s2746 895, s192 832 (54% together), s7770 615, s3878 596; OFF s192 1,035 (55%), s3878 258, s4941 234, s7770 132. Without s192 the OFF mass is 840. Event parity: **first non-zero missing since T2: 3 ROM-only SE 125 rows (s4941 d11 ON, 135 / 157 / 173 rows after Covet's hit SE 13, mv 343, rf 3757 / 3779 / 3795; the engine has no row there; not probed to a script row, see Next 6)**; no extra, no OFF gap.
+
+**D4 share (|step| <= 2, `d4share.py`; mass).**
+
+| corpus | ON | OFF |
+|---|---|---|
+| T2 | 80% (1,497) | 63% (193) |
+| T2X | 56% (815) | 37% (115) |
+| T2Y | 54% (629) | 46% (87) |
+| T2Z | 59% (1,026) | 44% (105) |
+| T2W | 60% (1,642) | 54% (122) |
+| **T2V** | **27% (1,351)** | **10% (183)** |
+
+T2V's D4 mass is in the usual band (1,351 ON, 183 OFF); the rest is |step| >= 3: ON 1,346 at 3-5 and 2,388 above 5, OFF 589 and 1,103. Today's D4 share on the old corpora is 54-60% (T2W 60%): D4 is still not the lever, and T2V's non-D4 mass is a few large windows, not a spread.
+
+**(2) Class table (t2k10; ON mass, T2V ON also windows / clean-start; OFF = the OFF mass).**
+
+| class | T2V ON | win | clean | T2V OFF | T2W ON | T2Z ON | T2Y ON | T2X ON | T2 ON |
+|---|---|---|---|---|---|---|---|---|---|
+| 07a move body first row | 3,661 | 157 | 921 | 0 | 1,270 | 681 | 642 | 645 | 816 |
+| 05 end-of-turn tick / status animation | 362 | 21 | 140 | 0 | 34 | 354 | 93 | 274 | 148 |
+| 01b send-in / recall / party summary | 343 | 16 | 200 | 413 | 62 | 176 | 136 | 83 | 75 |
+| 03 hit SE 12 / 13 / 14 | 175 | 77 | 47 | 1,211 | 584 | 180 | 100 | 103 | 253 |
+| 02 held-item / berry chain | 160 | 8 | 45 | 0 | 160 | 120 | 50 | 105 | 275 |
+| 01a faint chain | 130 | 4 | 10 | 140 | 52 | 97 | 60 | 20 | 46 |
+| 06 two-turn charge / second turn | 84 | 18 | 66 | 0 | 245 | 34 | 16 | 42 | 59 |
+| 07b status-application body | 81 | 7 | 46 | 0 | 261 | 28 | 3 | 90 | 71 |
+| 10 other bgm | 38 | 6 | 21 | 19 | 1 | 0 | 2 | 0 | 2 |
+| 08 stat SE 239 / 245 | 34 | 12 | 12 | 83 | 33 | 42 | 48 | 71 | 42 |
+| 09 SE 90 / hp command | 17 | 5 | 2 | 8 | 15 | 28 | 2 | 28 | 15 |
+| TOTAL | 5,085 | | | 1,875 | 2,717 | 1,743 | 1,156 | 1,461 | 1,875 |
+
+T2V ON class 07a is 72% of the mass but 3 windows are 1,720 of its 3,661 (ROLLOUT -16 x 33 rows 561, ROCK_SLIDE +20 x 26 rows 546, FIRE_SPIN / ROLLOUT / ICE_BALL +3 .. -4 x 24 / 11 rows 336 / 242); clean-start is only 921, so most of it is carried offset. T2V OFF is class 03 (1,211) and 01b (413): all of it is s192 d13 and s3878 d3 (below).
+
+**|step| >= 3 windows by cause (T2V; `bigwin-t2v.txt` / `big3-t2v.txt`; engine - ROM, negative = engine early; mass in rows).**
+
+ON:
+- **s192 d13, 743 ON + about 1,035 OFF (Ice Ball vs Ancient Power, the end-turn Wish heal and a Sandstorm tick; one decision).** ON: `gen:140` (WISH_HEAL) -10 over 2 rows then every later row is carried: `gen:242` -4 x 11 rows 154, ICE_BALL +5 / -4 / +3 (40 + 242 + 38), party summary -9 (17) after a faint, with a 723-row tail behind the first window. OFF: the same chain is -17 .. -20 and later -41 (below).
+- **s4941 d12, 986 ON + 234 OFF (Rollout lock across a faint and two more foe actions; one decision of five turns).** ROLLOUT -16 over 33 rows (561 + 352 tail), ROLLOUT +3 x 24 (72), FIRE_SPIN +3 x 24 (336), PETAL_DANCE -3. OFF: ctl-hit -8 / -9 / -8 windows (about 220).
+- **s2746 d23, 568: ROCK_SLIDE +20 over 26 rows (546)**; the same seed has `cry@faint` +20 (d9, ON 42 / OFF 40) and SPIKES / LIGHT_SCREEN / DOUBLE_EDGE +22 x 1 row (d20 / d21 / d22, 22 each, `status-animation` after a hit SE 12), plus GIGA_DRAIN +6 x 11 (66), HYPNOSIS -5 x 5 (30).
+- **s3878 d3, 438 ON + 244 OFF: foe AI switch (`ctl-chain:15@switch-out` -40 x 4 rows 160 + 278 tail in both scenes).** Then ATTRACT -3 / -41 (44), `cry@faint` +9 (70). s3878 d10: DOUBLE_EDGE +3 x 9 (27), HYDRO_PUMP +8 x 6 (66, after a faint).
+- **s7770 d59, 311 ON (Baton Pass -> send-in -> Body Slam).** BATON_PASS +4, SE 15 switch-in -11 (14 + 293 tail), BODY_SLAM -13 x 9 rows (180), OFF `ctl-hit:13@move-animation` -21, `stat:239` -43 (67). Also EARTHQUAKE +9 x 5 rows twice (d54 / d57, 45 each, after a hit SE 13), SOLAR_BEAM +17 x 1 row twice (d22 / d34, 17 + 18 tail; second turn after Rest), BODY_SLAM -5 / +6.
+- **s140 d7, 238 ON: HEADBUTT -3 x 6, SLUDGE_BOMB -7 x 22 rows (220).**
+- **s5090: `gen:148` poison/burn tick status animation -6 x 6 rows, three times (d2 / d3 / d4, 36 + 36 + 42, all `prev=gen:127`), TOXIC -3 x 14 (42), `gen:152` -4 / +7 (item chain, 10 each).**
+- Small: FLATTER +3 / +4 / -3 (s2174 d7 / d18 / d19, about 40 each), SANDSTORM +5 x 6 (30), MIRROR_COAT -7 x 5 (s3878 d6, 30), REST -21 (20), DOUBLE_KICK -10 (10), bgm -16 (s2174 d51), SPARK -3 x 3 (twice), THUNDER_PUNCH -6, CHARM +5 x 5 (s4941 d2, 25), party summary -7 x 3 (s9995 d1, 21; also OFF -7).
+
+OFF (1,875 total): s192 d13 1,035 (ctl-hit -20 x 1, -41 x 3 rows, +3 x 6 rows 414, -4 x 2 rows; party summary -8 x 3 rows 204 after the faint; the first two carry a 961 / 762 tail), s3878 d3 the same -40 switch-out (160 + 84 tail), s4941 d12 about 220, s7770 d59 `ctl-hit` -21 / `stat:239` -43 / switch-in -3, s2746 d9 `cry@faint` +20 (40) and d23 `ctl-hit` +20, s192 d12 hit-animation -47 x 1 (47), s140 d7 hit SE 14 -12 (36), s9995 `cry@faint` -7 / party summary -7.
+
+**(3) Missing / extra.** T2V ON: 3 missing (s4941 d11, SE 125 x 3, above); no extra. T2V OFF and the five older corpora: none.
+
+**Probes (ROM `script` rows vs engine cmdtrace, `tools/integration/t2k4/probe.sh`; frames from the segment's commit; `an-t2v/p/{on,off}/`).**
+- **s192 d13 ON (Wish heal).** ROM: `BattleScript_MoveEnd+0x0` 512, `WishComesTrue+0x0` 521, `+0xd ex2` 523, SE 140 (MEGA_KICK, the Wish heal) at 558, SE 179 at 633. Engine: general-animation WISH_HEAL command 507 (min 201), SE 140 at 548 (-10), SE 179 at 623 (-10). The Ice Ball / Ancient Power turn before it is exact (SE 137 / 198 / 13 / 132 / 228 / 133 equal rows), so the Wish heal is the first mismatch; the later Ice Ball rows (second Ice Ball turn) are the 723-row tail. T2 s3738 d30 has the same window (`gen:140` -10, 20 mass, clean-step -10 in `permove-t2-on.txt`): two corpora.
+- **s192 d13 OFF (Wish heal and Sandstorm).** ROM `WishComesTrue+0x10 ex1` 347, `+0x1e ex2` 443, `+0x23 ex1` 525, `DamagingWeatherContinues+0x5 ex1` 622, `DamagingWeatherLoop+0x22 ex2` 722, SE 13 (the weather tick) at 819. Engine: hp command (Wish heal) 426 (-17), message 506 (-19), message 603 (-19), message 690 (-32), hit-animation 797 (-22), SE 13 at 799 (-20). The OFF Wish chain is 17-20 early and its Sandstorm tick follows it; the second turn's rows (`EffectWish+0x2` 1047, `SandStormHailEnds+0x5` 1117) repeat it.
+- **s4941 d12 ON (foe's locked Petal Dance continuation, then the player's Rollout).** ROM: foe Petal Dance hit `MoveEnd+0x0` 2333, then **17 rows with no script row**, `EffectRollout+0x0` 2350, `+0x2 ex1` 2352 .. ex0 2375, `RolloutHit` 2377; engine: sprite-visibility 2334 / 2335, message 2336 (-14 vs `EffectRollout+0x0`), move-animation 2358 (-19 vs `RolloutHit`), hit-animation 2526 (-17), hp 2561, faint 2675, SE 16 at 2749 vs ROM 2766 (-17). The other actions in the decision have 8-row gaps (Thief `MoveEnd` 817 -> `EffectRollout` 825; Rollout `MoveEnd` 1906 -> `EffectRampage` 1914) and are exact. Earlier in the same decision the Rollout SE 162 (x10) / SE 175 (x12) / SE 141 rows are +3 and the 12 SE 175 rows are 2 apart in the ROM (3 apart on the engine's first turn, `3 .. 3`): a per-move constant on top.
+- **s2746 d23 ON (after the Dream Eater drain, a wake-up, Rock Slide).** ROM `DreamEaterWorked+0x3b ex2` 481, `MoveUsedWokeUp+0xe ex1` 590, `+0x13` 675, `MoveUsedIsConfusedNoMore+0x3 ex1` 679, `HitFromAtkString+0x1 ex1` 783, SE 131 x 20 from 825, SE 13 at 958. Engine: message 503 (+22 vs `DreamEaterWorked+0x3b`), move-animation 595, message 612 / 701, 805 (+22 vs `HitFromAtkString`), SE 131 at 846 (+21), SE 13 at 979 (+21). d9 has the same first step: `DreamEaterWorked+0x3b ex2` 513 vs engine message 535 (+22), then the `cry@faint` +20. So the +20 .. +22 in s2746 d9 / d20-22 / d23 starts at the message that follows Dream Eater's HP restore (engine cmd 0.5 `hp b1` 147>147 at 507 / 475, ROM `+0x2b ex2` 509 / 477), the Dream Eater move's second message.
+- **s3878 d3 (foe AI switch, both scenes).** ROM `BattleScript_ActionSwitch+0x5 ex2` 8, `DoSwitchOut+0x9 ex2` 49, SE 15 (ball) at 91, `DoSwitchOut+0xc ex2` 122 with SE 114, `+0x11` 218, SE 15 at 278 (the send-in). Engine: message 9, switch-out command 49 with SE 15 at 51 (-40), SE 114 at 82 (-40), party summary 218, switch-in SE 15 at 238 (-40). The command start is exact; the ROM's recall wait before SE 15 is 42 rows, the engine's 2.
+- **s4941 d11 (the missing rows).** The probe window ended before the SE 125 rows (late-window cut); ROM rows for the SE not captured.
+
+**(4) Shared mechanisms (two or more corpora).** (a) **Wish heal**: `gen:140` -10 (T2 s3738 d30, T2V s192 d13 ON) and the OFF chain -17 .. -20 (T2V only). (b) **Dream Eater**: T2W s2440 d19 .. d35 (7 listed windows, `ctl-hit:13@move-animation` -3 after DREAM_EATER, 30 .. 98 each, about 365) and T2V s2746 d9 / d20-22 / d23 (+20 .. +22, about 700 including the Rock Slide chain): the same move, different sign (T2W's hit after it is -3; T2V's message after the drain is +22), so there is a Dream Eater tail to fit in both. (c) **Foe-recall / switch-out SE 15**: -17 (T2Z s1571 d28 ON), -16 (T2 s6568 d104 OFF), -40 (T2V s3878 d3 both scenes), +8 / +11 (T2Z OFF, T2X OFF): the engine's recall-to-ball-open wait is wrong in a signed, context-dependent way. (d) `gen:148` poison / burn tick: -6 x 3 (T2V s5090), -7 / -9 (T2Z s1564), -1 (T2Y): small, repeated. Rollout / Ice Ball (T2V s4941, s192; two seeds, one corpus) and Rock Slide (T2W s3762 -7 x 27 rows carried from Sludge Bomb, so net 0; T2V s2746 +20, a Dream Eater carry) are not shared constants.
+
+**(5) Next (ranked; shared mechanisms first).**
+
+1. **Wish heal (end-of-turn WISH_HEAL), ON -10 and OFF -17 .. -20** (T2V s192 d13 ON 743 / OFF about 1,035; T2 s3738 d30 ON 20). Probe rows above: ROM `WishComesTrue+0xd ex2` 523 -> SE 140 at 558 -> SE 179 at 633; engine command 507 -> SE 140 548 -> SE 179 623. OFF: ROM `WishComesTrue+0x1e` 443 -> `+0x23` 525 -> weather print 622 -> tick SE 13 at 819, engine hp 426 / message 506 / 603 / hit 799. Suspected sites: the general-animation WISH_HEAL command lead and SE age in `src/engine/moveAnimSounds.ts` (`gen:140` is the engine's tag), and the Wish end-turn message / hp-bar chain in `battleResolutionPresentation.ts` (the OFF chain is 17-20 early before the Sandstorm tick, so the OFF row counts of the Wish messages, not only the SE age). Expected delta: ON -750 (the window plus the 723 tail, which is the Ice Ball turn that follows it), OFF -900 .. -1,000 (T2V OFF 1,875 -> about 900); T2 ON -20.
+2. **Dream Eater's second message / drain chain: +22 in s2746** (d9 `DreamEaterWorked+0x3b ex2` 513 vs engine message 535; d23 481 vs 503; then Rock Slide +20 x 26 rows 546, `cry@faint` +20 x 2, three +22 status-animation windows d20 / d21 / d22, GIGA_DRAIN +6; about 700 ON + 80 OFF) and T2W's -3 hit after Dream Eater (s2440, 7 windows about 365). Site: the Dream Eater `hp` + message rows (the ROM `+0x2b` / `+0x3b` pair: the HP-restore bar at 509 / 477 and the "dream eaten" message at 513 / 481) in `battleResolutionPresentation.ts`, and the per-move DREAM_EATER lead in `moveAnimSounds.ts`. Expected delta: ON about -650, T2W ON -150 .. -300 (sign to be fitted: the hit after it is -3 in T2W, so fit the T2V message first and re-measure T2W's hit).
+3. **Foe AI switch (`BattleScript_ActionSwitch` / `DoSwitchOut`): the recall ball-open SE 15 is 40 early in both scenes** (T2V s3878 d3 ON 438 / OFF 244; T2Z s1571 d28 -17, T2 s6568 d104 OFF -16). ROM: `DoSwitchOut+0x9 ex2` 49 -> SE 15 at 91 (+42), `DoSwitchOut+0xc` 122 -> SE 114; engine SE 15 at 51 (+2). Site: the `switch-out` command's SE 15 age in the voluntary-switch path (a switch at the segment start, not after a faint) in `battleResolutionPresentation.ts` / `moveAnimSounds.ts`. Expected delta: ON -400, OFF -240.
+4. **A locked Rampage continuation by the foe, then the player's action: the ROM gap is 17 rows, the engine's 3** (T2V s4941 d12 ROLLOUT -16 x 33 rows, 561 + 352 tail ON, about 220 OFF; ROM `MoveEnd+0x0` 2333 -> `EffectRollout+0x0` 2350, engine message 2336). Only the continuation of a Petal Dance (foe first, hit 2 of 3, the lock not yet ending) showed it; the next action after Thief / Rollout (8 rows) is exact. Site: the action gap after a locked rampage continuation in `battleResolutionPresentation.ts` (plk1 / lkc1 landed the locked-continuation print lead; this is the gap after it). Expected delta: ON -900 .. -1,100 (the window, the 352 tail and the FIRE_SPIN / ROLLOUT +3 windows behind it), OFF -200. One seed: confirm with a Petal Dance + Rollout lab.
+5. **Rollout / Ice Ball body constants**: SE 162 x 10 / SE 175 x 12 / SE 141 / hit SE 13 are +3 across the rolled turns (s4941 d12), ICE_BALL +2 x 3 clean windows (`permove-t2v-on.txt`, constant gain 20) and ROLLOUT +3 (72); the ROM's SE 175 spacing is 2 on the continuation turn (3 on the first). Small (about 100); fit after item 4.
+6. **ROM-only SE 125 x 3 after Covet's hit (s4941 d11, the only missing rows in six corpora).** The ROM plays SE 125 at 135 / 157 / 173 rows after the hit SE 13 (frame gaps 22 and 16); the engine has no row. Not probed (late-window cut at -40:900; rerun `probe.sh --force 4941 on 11 -40:2000`): ask whether Covet's `BattleScript_EffectHit` item-steal row or the foe's following action carries SE 125 before touching `moveAnimSounds.ts` (a missing row, event-parity, not timing).
+7. **Per-move constants (T2V only, single seeds)**: BODY_SLAM -13 x 9 rows after a switch-in (s7770 d59, 180) and -5 / +6 / +3, SLUDGE_BOMB -7 x 22 rows (s140 d7, 220; T2Z -3, T2W +7: signed per seed, so not a constant), EARTHQUAKE +9 x 5 rows twice (s7770 d54 / d57, 90; T2 / T2X / T2Z have -4 / -5, so mixed sign), SOLAR_BEAM second turn +17 after Rest (s7770, 35), FLATTER +3 / +4 (3 clean windows), CHARM +5 (T2W s5281 d37 has +20 x 9 rows, 171: two corpora, different size), `gen:148` -6 x 6 rows x 3 (s5090, 114; T2Z -7 / -9). Site: `moveAnimSounds.ts` per-move body lead tables.
+
+**Not a lead:** D4 / VBlank phase (T2V D4 mass 1,351 ON, 183 OFF, the usual size).
+
+**Scratch measurement.** None; no `recipe.patch`. Probe artifacts are in `.integration/evidence/t2v1/an-t2v/p/`.
+
+**Verification.** Measurement / tooling-only step (`ANIMATION_VERIFICATION.md` "Evidence, test, or tooling only" with no production module changed): `git diff -- src tests` empty, no ledger or handoff file edited (PROGRESS.md / ISSUES.md / ROADMAP.md / PAPERCUTS.md / `docs/cax31-session-handoff.md` untouched), no test:gate / build / census run. The numbers are rescores of the committed engine at `4f0a7fa3e` (tree `2b435d1c6`); the capture is ROM-only and independent of the engine.
