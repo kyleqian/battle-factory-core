@@ -9051,6 +9051,20 @@ function laterActionPrintU(state: BattleResolutionPresentationState): number | n
   }
   return null;
 }
+function laterActionAfterUnprintedBody(state: BattleResolutionPresentationState): boolean {
+  const segment = state.segments[0];
+  const command = segment?.commands[state.commandIndex];
+  if (segment === undefined || command === undefined || !("eventSequence" in command)) return false;
+  const at = segment.events.findIndex((event) => event.sequence === command.eventSequence);
+  let ownUsed = -1;
+  for (let i = at - 1; i >= 0 && ownUsed < 0; i -= 1) {
+    const payload = segment.events[i]!.payload;
+    if (payload.kind === "message" && payload.messageId === "STRINGID_USEDMOVE") ownUsed = i;
+  }
+  const before = segment.events.slice(0, Math.max(ownUsed, 0));
+  return ownUsed > 0 && before.some((event) => event.payload.kind === "message" && SEMI_INVULNERABLE_CHARGE_MESSAGES.has(event.payload.messageId))
+    && !before.some((event) => event.payload.kind === "message" && event.payload.messageId === "STRINGID_USEDMOVE");
+}
 function actionSoundLeadBase(state: BattleResolutionPresentationState): number {
   const u = laterActionPrintU(state);
   return u === null ? Math.min((state.usedMovePrintU ?? 0) - USED_MOVE_LEAD_MIN_U, USED_MOVE_ANIM_SOUND_LEAD_SCENE_ON) : Math.min(u - USED_MOVE_LEAD_MIN_U, USED_MOVE_ANIM_SOUND_LEAD_SCENE_ON);
@@ -9067,10 +9081,12 @@ export function usedMoveBodySoundLeadOf(state: BattleResolutionPresentationState
   // METRONOME -> SUBSTITUTE (SE_M_ATTRACT on command row 8; the lead stamped it on row 7). The stat-change / Double Team / hit / general leads stay.
   if (sceneOffOf(state)) return 0;
   const u = state.usedMovePrintU;
-  if (u === undefined) return state.usedMoveAnimSoundLead ?? 0;
-  const base = actionSoundLeadBase(state);
   const commands = state.segments[state.segmentIndex]?.commands ?? [];
   const command = commands[state.commandIndex];
+  // eqk1: a turn whose first action has no used print (a charge turn, a locked strike: `usedMovePrintU` unset) still runs a later action's body on the ROM-calibrated
+  // body clock (ROM lab fsc1-dig-eq-on: the player's Earthquake after the foe's Dig charge, body lead 12, SE 234 ROM 383 / engine 378 without it; T2X s4827 d1 after the Dig strike).
+  if (u === undefined && !(state.segmentIndex === 0 && command?.type === "move-animation" && laterActionAfterUnprintedBody(state))) return state.usedMoveAnimSoundLead ?? 0;
+  const base = u === undefined ? state.usedMoveAnimSoundLead ?? 0 : actionSoundLeadBase(state);
   if (command?.type !== "move-animation" || command.animation === undefined) return base;
   const lead = command.timing.bodyLeadFrames ?? 0;
   // b4l: a c-lead body presents its lead for real, so the sound clock follows it (`lse2BodySoundAgeShift`, L - 7) and the 7 - L tick lead is dropped.
