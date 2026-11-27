@@ -4042,6 +4042,13 @@ const LEECH_SEED_DRAIN_LEGACY_LAG = 7;
  * the Sun / foe-send-in labs against the 238 of a command that starts 9 rows before its exec, etp3-recoverls4).
  */
 const LEECH_SEED_DRAIN_IDLE_CONTROLLER_EARLY_ROWS = 9;
+/**
+ * ldl1 (ROM labs t2k15-seedself-on / -seedfoe-on, T2Z s1571 d8 .. d18, T2 s648 d7): the end-turn drain right after the victim's Leftovers heal starts its script one row sooner than
+ * after a print + two MoveEnd rows. `BattleScript_ItemHealHP_End2` is `call ItemHealHP_Ret; end2` and Ret ends with `datahpupdate; return`: the ROM goes datahpupdate +0x18 (1984, bar) ->
+ * `return` (1991) -> End2+0x5 `end2` (1993) -> LeechSeedTurnDrain+0x0 (1996) -> +0x7 `playanimation` (1997) = the bar's row + 13, with no MoveEnd sprite-visibility rows in between,
+ * 1 row less than the engine's hp command + LEGACY_LAG + 2 (SE 180 ROM 2024 / ENG 2025, SE 142 x8, 179 and the print all +1 before this).
+ */
+const LEECH_SEED_DRAIN_AFTER_ITEM_HEAL_EARLY_ROWS = 1;
 const DAMAGING_WEATHER_CONTINUES: ReadonlySet<string> = new Set(["SANDSTORM_CONTINUES", "HAIL_CONTINUES"]);
 /**
  * kse1: a held item's animation right after a Rain / Sun tick (the non-damaging weathers; T2 ON s2 d10 +10, kse1-rainleftovers-on +9 on every SE and the print): the weather
@@ -7974,6 +7981,8 @@ export function projectBattleResolutionCommands(
           ? WEATHER_LOOP_UNDAMAGED_ITERATION_ROWS * (singlesBattlerCount - 1) + WEATHER_LOOP_END_TO_DRAIN_EXEC_ROWS : 0;
         const afterChainedEndTurnPrint = !afterIdleController && leechDrainAnimated && drainPrevious?.type === "message"
           && drainPrevious.leadFrames === END_TURN_PRINT_AFTER_PRINT_ROWS;
+        const afterItemHeal = !afterIdleController && leechDrainAnimated && drainPrevious?.type === "hp"
+          && events.find((candidate) => candidate.sequence === drainPrevious.eventSequence)?.provenance?.sourceLabel === MULTI_HIT_LOOP_NESTED_ITEM_HEAL;
         const drainMinimumFrames = LEECH_SEED_DRAIN_PRE_ROWS + health.instructionExecution!
           + (leechDrainAnimated ? LEECH_SEED_DRAIN_ANIMATION_ROWS - 1 : 0);
         commands.push(Object.freeze({
@@ -7987,7 +7996,9 @@ export function projectBattleResolutionCommands(
             ? { minimumFrames: drainMinimumFrames - LEECH_SEED_DRAIN_IDLE_CONTROLLER_EARLY_ROWS + idleLoopRows, launchLagFrames: idleLoopRows }
             : afterChainedEndTurnPrint
               ? { minimumFrames: drainMinimumFrames - END_TURN_PRINT_AFTER_PRINT_ROWS, launchLagFrames: LEECH_SEED_DRAIN_LEGACY_LAG + 2 - END_TURN_PRINT_AFTER_PRINT_ROWS }
-              : { minimumFrames: drainMinimumFrames }),
+              : afterItemHeal
+                ? { minimumFrames: drainMinimumFrames - LEECH_SEED_DRAIN_AFTER_ITEM_HEAL_EARLY_ROWS, launchLagFrames: LEECH_SEED_DRAIN_LEGACY_LAG + 2 - LEECH_SEED_DRAIN_AFTER_ITEM_HEAL_EARLY_ROWS }
+                : { minimumFrames: drainMinimumFrames }),
         }));
       }
       leechDrainAnimated = false;
