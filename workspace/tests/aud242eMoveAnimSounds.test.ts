@@ -76,8 +76,8 @@ interface Spec {
 // Per-move offsets (ISSUES #198: ROM script start vs the live adapter's body clock; shape, ids, pans and relative frames are exact). ROM minus ours:
 // Toxic +3, Rock Tomb / Sludge / Poison Fang / Water Pulse / Double-Edge / Rolling Kick +2, Water Gun 0, Absorb / Mega Drain / Giga Drain -1 (the absorb moves
 // start their body 1 frame before ours). Named extras on single rows:
-//  - Overheat's four SE_M_FIRE_PUNCH rows (id 147, after the eight-flame creation step and the flame wait) land 3 later in the ROM than the model; the creation
-//    step makes eight sprites and the ROM loses wall frames there (VBlank overrun; Thunderbolt's nine-sprite step shows +1, same class). Undiagnosed beyond that.
+//  - Overheat's four SE_M_FIRE_PUNCH rows (id 147, after the flame creation steps and the flame wait) are exact since ohs1: each of the three flame creation
+//    steps (8 / 8 / 6 sprites) overruns VBlank (the ROM's AnimateSprites log has no call at wall frames 128 / 136 / 144), OVERHEAT_FLAME_STEP_LAG in the extractor.
 //  - Poison Tail's SE_M_TOXIC rows after its clearmonbg are +2 like the first rows (aud242i: Task_ClearMonBg's ResetBattleAnimBg overruns 2 frames, modelled as a lag; they were +4 before).
 //  - Counter is used second: the ROM's opponent move body (SE214 / SE131) is not emitted, and our Counter body starts 2 frames after the ROM's (hpf3: 16 while the opponent's hit on the player kept the
 //    28-row floor; the hit -> next action's ATTACKSTRING is now the ROM's, ROM bar rise + 32 = 360 = ours); the pre-body rows (SE238, SE214, SE131) keep the ROM's frame.
@@ -87,7 +87,7 @@ interface Spec {
 const SPECS: Record<string, Spec> = {
   "toxic-player": { delta: 0, romOnlyFrom: 280 },
   "rocktomb-player": { delta: 0 },
-  "overheat-player": { delta: 0, extra: { "167:147:63": 3, "175:147:63": 3, "185:147:63": 3, "195:147:63": 3 } },
+  "overheat-player": { delta: 0 },
   "counter-player": { delta: 0 },
   "gigadrain-player": { delta: 0 },
   "thunderbolt-player": { delta: 0, extra: { "171:215:63": 1, "238:119:63": 1, "257:119:63": 1 } },

@@ -206,6 +206,10 @@ const SCARY_FACE_LOAD_LAG = 6;
 // script loop continues into the next command): the Glare window plays its SE_M_LEER, created right after the task, 2 wall frames after the pre-lag count. The other 4 reach only later iterations (measured,
 // the same decomposition as METALLIC_SHINE_LOAD_LAG's "2 localised + 2 not").
 const SCARY_FACE_SAME_STEP_LAG = 2;
+// ohs1: Move_OVERHEAT creates its flames as three script steps of eight / eight / six `create_overheat_flame_sprite` (battle_anim_dragon.c:425-441, one CreateSpriteAndAnimate each in the same
+// RunAnimScriptCommand loop). Each such step overruns VBlank: the ROM's per-frame AnimateSprites log of aud242e-overheat-player-on has no call at wall frames 128 / 136 / 144, the frames after the
+// batches created at 127 / 135 / 143 (the batch spacing is 8 wall frames for delay 5 = 7 iterations), and the four SE_M_FIRE_PUNCH rows after the wait land 3 frames after the iteration count (ROM 170 / 178 / 188 / 198).
+const OVERHEAT_FLAME_STEP_LAG = 1;
 // ---- Instant visual tasks (aud242d). Cmd_createvisualtask runs `taskFunc(taskId)` BEFORE `gAnimVisualTaskCount++` (battle_anim.c:437-439), and an
 // entry function whose every path is straight-line code ending in `DestroyAnimVisualTask(taskId)` (-> `gAnimVisualTaskCount--`, battle_anim.c:274-277)
 // nets to 0 in the creating step: a following waitforvisualfinish never waits for it (lifetime -1, like the PlaySE1/2WithPanning tasks). Sprites a task
@@ -1630,6 +1634,7 @@ function walk(bodyLabel: string, turn: number, attackerSide: number, pic: PicCon
   const TIMED = new Set(["delay", "loadspritegfx", "monbg", "fadetobg", "fadetobgfromset", "restorebg", "changebg", "waitbgfadeout", "waitbgfadein", "waitsound", "playsewithpan", "playse", "waitplaysewithpan", "loopsewithpan", "panse", "panse_adjustnone", "panse_adjustall", "setpan", "createsoundtask"]);
   // Wall-clock frames the ROM spends in a VBlank-overrun lag (no main-loop iteration): ops at iteration > `after` play `frames` later.
   const lags: Array<{ after: number; frames: number }> = [];  // `after`: first affected iteration - 1 (fractional .5 = from the same iteration)
+  const overheatLagSteps = new Set<number>();
   const shiftAt = (iteration: number): number => lags.reduce((n, l) => (iteration > l.after ? n + l.frames : n), 0);
   picUsed = false;
   elevationUsed = false;
@@ -1663,6 +1668,7 @@ function walk(bodyLabel: string, turn: number, attackerSide: number, pic: PicCon
       // VBlank overrun (METALLIC_SHINE_LOAD_LAG; Metal Claw and Steel Wing, aud242d), like BG_LOAD_LAG.
       if ((op === "metallic_shine" || (op === "createvisualtask" && args[0] === "AnimTask_MetallicShine")) && frame !== null) lags.push({ after: frame, frames: METALLIC_SHINE_LOAD_LAG });
       if (op === "createsprite" && args[0] === "gThunderboltOrbSpriteTemplate" && frame !== null) lags.push({ after: frame - 0.5, frames: 1 });
+      if (op === "create_overheat_flame_sprite" && frame !== null && !overheatLagSteps.has(frame)) { overheatLagSteps.add(frame); lags.push({ after: frame, frames: OVERHEAT_FLAME_STEP_LAG }); }
       if (op === "createvisualtask" && args[0] === "AnimTask_ScaryFace" && frame !== null) {
         lags.push({ after: frame - 0.5, frames: SCARY_FACE_SAME_STEP_LAG });
         lags.push({ after: frame, frames: SCARY_FACE_LOAD_LAG - SCARY_FACE_SAME_STEP_LAG });
