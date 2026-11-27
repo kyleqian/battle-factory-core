@@ -4532,7 +4532,7 @@ Recipe sections LANDED by trb1: rcp2 item 2 and t2z1 Next item 4 (Tri Attack bur
 
 **Left.** Blizzard second SE -1 / -2 (fbs1-blizzard-opponent still mass 4), Static s2 si35, the per-move charge body constants above, and the player's second-turn miss lead (rcp1 "Still open (a)", not attempted).
 
-## chb1: Scene ON first charging turn, the opener's E - 2 rows before the print (ISSUES #219 side lane)
+## chb1: Scene ON first charging turn, the opener's E - 2 rows before the print (ISSUES #219 side lane) [SUPERSEDED in placement by chb2: the rows now sit BEFORE the empty box, see the chb2 section at the end; the glyph results below stand]
 
 **Landed (commit 5441b1edf, `battleResolutionPresentation.ts` + `battleResolutionPresentationRender.ts`, Scene ON only).** One source-derived term replaces the per-move early residuals of the trb1 Goal 2 paragraph (Bounce -8, Dive -7, Solar Beam -7, Fly -5, Sky Attack -2 and the Dig -8 of the bdt1 labs). `BattleScriptFirstChargingTurn` runs `printstring STRINGID_EMPTYSTRING3` (the opener), `ppreduce`, `attackanimation`, `waitanimation`, then `printfromtable` (+0x26, the glyph). The ROM's `gAnimScriptActive` falls and the glyph follows E - 2 instruction rows later (probe rows, Solar Beam lab: A falls at 148, glyph at 155), where E is the kernel instruction count of the opener in the charge script (Bounce / Dig 10, Dive / Solar Beam 9, Fly 7, Sky Attack / Razor Wind 6). The engine presented none of those rows (chg2's `soundAgeLeadFrames = 16 - E` fixes only the sound clock; chg3's `chargeChainCarry` re-added E - 2 rows AFTER the glyph, which hid the early print from the later rows). New `BattleMoveAnimationTiming.chargeTailRows` (= E - 2, from `chargeTurnChainRows`) is presented after the charge body (minus the body's post rows: Sky Attack nets 2) by `liveMoveHitTailRows`, and when it is presented the chain carry is dropped (the two were the same rows). Not applied: Scene OFF (NO_ANIMATIONS), a charge after a modelled action (Case 2, `playerChargePrintAfterModelledAction`: glyph already exact), a substitute swap, Razor Wind (the gap-print class already carries its rows).
 
@@ -4557,3 +4557,28 @@ Recipe sections LANDED by trb1: rcp2 item 2 and t2z1 Next item 4 (Tri Attack bur
 So the 07a Scary Face / Sludge Bomb / Shadow Ball / Cross Chop deltas of t2z1 Next 5 are start offsets inherited from the previous action, not body lengths; only Overheat's four post-wait SEs are a real in-body term (-3), and I found no source-named reason to land it as a table row.
 
 **Left.** Skull Bash first-turn print (engine presents the stat command first), the Overheat `waitforvisualfinish` +3, Sky Attack's remaining print residual (prints mass 13 -> 11 / 16 -> 12: the opener's 2 post rows), a charge after a modelled action on the opponent side if a lab shows it, the player's second-turn miss lead (rcp1 "Still open (a)", not attempted), and regenerating T2X / T2Y bases. `PAPERCUT:` the trb1 evidence dir (`.integration/evidence/trb1`) is not in worktrees, so the before numbers were regenerated here (about 10 minutes).
+
+## chb2: Scene ON first charging turn, the E - 2 rows move BEFORE the empty box (ISSUES #219 side lane)
+
+**What was wrong.** chb1 put the opener's E - 2 instruction rows between the engine's charge-turn empty box (`printstring EMPTYSTRING3` at `BattleScriptFirstChargingTurn`) and the charge glyph. The glyph became exact but the box became E - 2 rows early against the ROM (`chg161ChargeTurnPrint` [0,4,0] -> [8,4,7], `trn181ActionTransitionOn` Solar Beam 0 -> 7). ROM rows (`labCompare.sh --rows`, `.integration/evidence/chb2/rows1`, `rows2`): the ROM box clear is the first `BattleScriptFirstChargingTurn+0x4` ex1 (player) / ex2 (opponent) row + 1, i.e. the ROM glyph minus the chg161 box -> glyph value (Solar 119, Dig 206); the E - 2 rows sit between the script start and that box, not after it.
+
+**What landed (presentation timing only).** `projectBattleResolutionCommands` presents the E - 2 rows as a no-visual `move-animation` pause command (`timing.minimumFrames = rows`, battler = last move attacker) BEFORE the box. The charge animation body keeps `soundAgeLeadFrames + rows` (the sound clock still starts at the script start) and a new `chargeBodyPostTrim` timing field; the render side then skips `rows.post` on that body (the post rows were the opener's own, now inside the pause), which fixed Sky Attack's glyph +2. chb1's `chargeTailRows` / `chargeTurnBodyTailTiming` after-body tail is removed; `chargeTailPresented` still dedupes the carry rows. `tools/integration/trn176Predict.ts` `productionGap` anchors the chargeOpener `first` on the box message row. No rule / damage / RNG / event order change.
+
+**Box and glyph, ENG - ROM (Scene ON, `--rows --match-damage`; all 0 after, player and opponent):**
+
+| move | box ROM row | glyph ROM row | box / glyph before (chb1) | after |
+| --- | --- | --- | --- | --- |
+| Dig (bdt1 labs) | 38 | 244 | box -8 / glyph 0 | 0 / 0 |
+| Bounce | 38 | 113 | box -8 / 0 | 0 / 0 |
+| Dive | 37 | 167 (player), 163 (opponent) | box -7 / 0 | 0 / 0 |
+| Solar Beam | 37 | 156 | box -7 / 0 | 0 / 0 |
+| Fly | 35 | 89 | box -5 / 0 | 0 / 0 |
+| Sky Attack | 34 | 194 | box -2 / 0 | 0 / 0 |
+
+Razor Wind: box -4 (ENG 30, ROM 34), glyph exact; untouched (the gap-print class, the chg161 +4 residual), left. Bounce player print mass reads 479 vs chb1's 471: a pairing artifact of the empty-box "extra" print now being exact (the box matches), not a new miss.
+
+**Tests.** The chb1 re-pins are reverted to their ROM-exact originals: `chg161ChargeTurnPrint` [0,4,0] (box -> glyph rows, ROM glyph - box), `trn181ActionTransitionOn` Solar Beam 0 (box 37 / glyph 156), `liveDigAdapter`, `liveFlyBounce`, `liveSelectorsMoveAdapters`, `iu120Rows` (the body command no longer carries the tail). `liveQ2Adapters` seed 244 Sky Attack body `ages - 2` (post rows trimmed: chg2-skyattack-*-on box 34 / glyph 194 exact, 376 unchanged). Verified: the 17-file set (chb1 re-pins, `randomRoundSoak*`, `lbrd`, `iu120RowsMirror`) 212 / 212; `vitest related` shard 1/3 of the importer set 202 files / 1740 tests; `npm run test:gate` 361 files / 2851 tests; `npm run typecheck` and `npm run build` clean.
+
+**Corpora (rescoreAll, ON), before -> after:** T2 1,921 -> 1,921, T2Z 1,915 -> 1,915 (0 missing / 0 extra), T2W 12,166 -> 12,166; no corpus is worse. **Census 0..199 (`lsd194Census.sh` + `rst197CensusDelta.py --digest`):** ON eventsDigest + error identical 200 / 200 (47 battles' command type sequences changed by the inserted pause command), OFF identical 200 / 200 and byte-identical shards 2 / 2.
+
+**Left.** Razor Wind box -4; the render-side substitute-swap exclusion chb1 had cannot be reproduced at projection time, so a pause may now be presented in that case; Skull Bash, the Overheat +3 and the other chb1 "Left" items; T2X / T2Y bases not regenerated; the remaining two thirds of the `vitest related` importer set (shards 2/3 and 3/3) were not run (machine load; the gate and the 17-file set cover the changed shape).
