@@ -472,7 +472,7 @@ and Ice Beam into the +2 idle-lead class (delta 1 -> 2); the aud242c test specs 
 |---|---|---|---|
 | Toxic | +3 | 14 | window cut at ROM 280 (the opponent's body) |
 | Rock Tomb | +2 | 5 | proves the platform shake `shakes * (delay + 1) - 2` (the scout's "one call earlier" is not supported) |
-| Overheat | +2 | 2 + 4 | the four SE147 flame rows carry a named +3 (below) |
+| Overheat | +2 | 2 + 4 | the four SE147 flame rows carried a named +3 until ohs1 (exact since) |
 | Counter | -16 | 5 | Counter is used second; the ROM's opponent body (SE214 / SE131) is ROM-only; the relative SE122 -> SE123 gap of 21 proves the elliptical (loops 1, exact 14) |
 | Giga Drain / Mega Drain / Absorb | -1 | 10 / 10 / 11 | absorb moves start 1 frame before ours |
 | Thunderbolt | +2 | 4 | SE215 (ROM 172) carries a named +1; SE119 (239, 258) ROM-only |
@@ -493,8 +493,7 @@ The largest remaining blockers are the hyper beam orb (52), Hydro Pump orb (44),
 
 ### 9.4 Residuals (named, not hidden)
 
-- **Overheat flame**: the four SE147 rows land 3 frames later in the ROM than modelled (ROM 170, 178, 188, 198 vs ours 165, 173, 183, 193 plus the +2). The creation step makes eight flame
-  sprites; a VBlank-overrun (like `BG_LOAD_LAG`) is the hypothesis (Thunderbolt's nine-sprite step shows +1), but the flame lifetime itself was not independently proven. Named `extra` +3.
+- **Overheat flame (LANDED by ohs1, docs/aud251-s11-scoreboard-refresh.md "ohs1")**: the four SE147 rows were 3 frames earlier than the ROM; the cause is a VBlank overrun in each of the three `create_overheat_flame_sprite` script steps (ROM `AnimateSprites` has no call at wall frames 128 / 136 / 144), modelled as `OVERHEAT_FLAME_STEP_LAG` in the extractor. The rows are exact and the `extra` +3 is gone.
 - **Poison Tail**: the first SE120 / SE123 / first SE148 are +2, the later SE148 x 5 and the second SE120 are +4. Undiagnosed; named `extra` +2 on those rows. Order and count are exact.
 - **Thunderbolt** SE215: ROM 172 against 171 from the delay arithmetic (aud242d note); the same one-frame lag appears after a nine-sprite creation step. SE119 x 2 (239, 258) stay behind `ElectricityEffect` waits (ROM-only).
 - **Counter**: the opponent's body before ours (SE214 at ROM 221, SE131 at 239) is ROM-only; our body starts 16 frames after the ROM's (turn-order offset of the live adapter, ISSUES #198 class).

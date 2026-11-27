@@ -5,6 +5,13 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-11-27 — ohs1 (worker, ts lane, main tree): Overheat's four SE 147 rows were -3 because each flame creation step overruns VBlank; lab mass 14 -> 2, T2X ON 1485 -> 1461, T2Z ON 1795 -> 1743
+
+- **State:** commit `1d552d832` on master (base `75cda97b8`), not pushed. Census 0..199 both scenes eventsDigest identical; T2 / T2Y / T2W unchanged, 0 missing / 0 extra everywhere.
+- **Did:** `OVERHEAT_FLAME_STEP_LAG` in `extract-anim-sound-timing.ts` (variant 358 only), `tests/aud242eMoveAnimSounds.test.ts` Overheat delta 0. Doc: `docs/aud251-s11-scoreboard-refresh.md` "ohs1".
+- **Next:** Razor Wind Scene ON box -4 (the E - 2 pre-box pause, chb3 owns it; not landed here); the +1 / -1 after the Overheat hit.
+- **Notes:** evidence `.integration/evidence/ohs1/`; measured T2W base is ON 2733 / OFF 228, not bbk1's 3,558 / 238.
+
 ## 2026-11-27 — bbk1 (worker, ts lane, main tree): a no-effect Brick Break's used print holds to the not-affected print; the no-moves box's hold drops to 2 when the other side acts first; T2W ON 4,150 -> 3,558, OFF 262 -> 238
 
 - **State:** commits `91dd85a0e` (Goal 1) and `b8f53f634` (Goal 2) on master, not pushed. Census 0..199 both scenes eventsDigest identical; T2 / T2X / T2Y / T2Z unchanged, 0 missing / 0 extra everywhere. Typecheck, test:gate (2851), build green.
@@ -20,11 +27,3 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 - **Did:** `actionTransitionPauseFrames` skips the no-draw `incrementgamestat GAME_STAT_USED_STRUGGLE` event (EffectRecoil). Doc: `docs/aud251-s11-scoreboard-refresh.md` "rcg1".
 - **Next:** s3762 d24 Brick Break then Shadow Ball (probed, recipe note in tools/integration/rcg1); the ~-4..-6 recoil-print early end in s2440's subbed case; lfh1 / chb1 helpers.
 - **Notes:** evidence `.integration/evidence/rcg1/`.
-
-## 2026-11-27 — jyx1 (worker, ts lane, main tree): Scene ON animation sounds of a subbed attacker now follow the SUBSTITUTE_TO_MON swap-in; T2W ON 12,182 -> 5,231
-
-- **State:** commit `633e87024` on master (`ca0406fe6` base), not pushed. Census 0..199 both scenes eventsDigest identical; T2 / T2X / T2Y / T2Z ON and T2W OFF unchanged; 14 labs unchanged except the new `jyx1-jynx-doll-player-on` (602 -> 43). Evidence `.integration/evidence/jyx1/`.
-- **Did:** `liveMoveSourceAge` returns `swapInRows` (substituteSwapScriptRows + 1 when the attacker is subbed) and `emitMoveAnimSounds` shifts its script-SE clock by it (s2440's foe Jynx Dream Eater / Lovely Kiss / Struggle were 39-43 rows early). Play change: those SEs sound later, as in the ROM. Doc: `docs/aud251-s11-scoreboard-refresh.md` "jyx1" (t2w1 Next item 2 marked LANDED).
-- **Next:** the s2440 Struggle second-action start (ON -22 / -17 / -9, OFF -18 / -10: the 18-row ROM gap after a recoil / failed-print tail), then t2w1 Next item 1 (Leftovers heal lead).
-
----
