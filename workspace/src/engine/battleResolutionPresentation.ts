@@ -9062,8 +9062,9 @@ function laterActionAfterUnprintedBody(state: BattleResolutionPresentationState)
     if (payload.kind === "message" && payload.messageId === "STRINGID_USEDMOVE") ownUsed = i;
   }
   const before = segment.events.slice(0, Math.max(ownUsed, 0));
-  return ownUsed > 0 && before.some((event) => event.payload.kind === "message" && SEMI_INVULNERABLE_CHARGE_MESSAGES.has(event.payload.messageId))
-    && !before.some((event) => event.payload.kind === "message" && event.payload.messageId === "STRINGID_USEDMOVE");
+  const messageIds = before.flatMap((event) => (event.payload.kind === "message" ? [event.payload.messageId] : []));
+  return ownUsed > 0 && messageIds.some((id) => SEMI_INVULNERABLE_CHARGE_MESSAGES.has(id) || id === "STRINGID_PKMNWOKEUP" || id === "STRINGID_PKMNINLOVE")
+    && !messageIds.some((id) => id === "STRINGID_USEDMOVE" || id === "STRINGID_ITHURTCONFUSION");
 }
 function actionSoundLeadBase(state: BattleResolutionPresentationState): number {
   const u = laterActionPrintU(state);
