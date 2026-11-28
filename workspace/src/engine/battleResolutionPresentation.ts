@@ -2970,6 +2970,21 @@ function heldItemEffectMessageToMoveEndRows(events: readonly BattleKernelSemanti
 }
 export const HELD_ITEM_AFTER_EFFECT_MESSAGE_LEAD_ROWS = 1;
 const HELD_ITEM_AFTER_EFFECT_MESSAGE_SCRIPTS: ReadonlySet<string> = new Set(["BattleScript_DoRecoil", "BattleScript_AbsorbUpdateHp", "BattleScript_BrickBreakDoHit"]);
+/**
+ * shb1 (ROM labs t2k16-mirror-on vs t2k16-mirrornone-on, T2X s4774 d4 / d12, T2V s3878 d6): the item chain after Mirror Coat's hit starts HELD_ITEM_AFTER_MIRROR_COAT_LEAD_ROWS rows
+ * later than the plain hit's hp-preceded lead 9 gives. The same `BattleScript_HitFromAtkAnimation` tail runs, but the ROM's healthbarupdate row
+ * (`HitFromAtkAnimation+0x5`) opens 6 rows after the engine's hp command (ROM 412 -> bar end `+0x8` 490 -> MoveEnd 497 -> SE 152 510; engine hp 441 -> 485 -> 504); the
+ * control without the item (mirrornone) has no scored row after the hit. Scene ON only (the caller).
+ */
+export const HELD_ITEM_AFTER_MIRROR_COAT_LEAD_ROWS = 6;
+function itemHealAfterMirrorCoatHit(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  for (let back = index - 1; back >= 0; back -= 1) {
+    const label = events[back]!.provenance?.sourceLabel;
+    if (label === "BattleScript_MoveEnd" || label === "BattleScript_HitFromAtkAnimation") continue;
+    return label === "BattleScript_EffectMirrorCoat";
+  }
+  return false;
+}
 function heldItemEffectOffHoldFrames(
   events: readonly BattleKernelSemanticEvent[],
   messageIndex: number,
@@ -8092,6 +8107,7 @@ export function projectBattleResolutionCommands(
             ?? heldItemEffectAfterPrintLead(events, index) ?? heldItemEffectAfterAsleepLead(events, index) ?? heldItemEffectAfterYawnSleepLead(events, index) ?? heldItemEffectAfterItemHealLead(events, index) ?? baseLead
         : baseLead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && CONFUSION_CURE_BERRY_SCRIPTS.has(event.provenance?.sourceLabel ?? "") && heldItemEffectAfterPrintLead(events, index) !== null
           ? heldItemEffectAfterPrintLead(events, index)!
+        : baseLead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && itemHealAfterMirrorCoatHit(events, index) ? baseLead + HELD_ITEM_AFTER_MIRROR_COAT_LEAD_ROWS
         : baseLead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && itemHealAfterResultMessage(events, index, baseLead)
           ? baseLead - HELD_ITEM_AFTER_MESSAGE_LEAD_DELTA_ON
         : baseLead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && heldItemEffectMessageToMoveEndRows(events, index) !== null
