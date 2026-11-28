@@ -5,7 +5,7 @@ Names dre1-{side}{eff}{hp}{kind}-{scene}:
   eff  n / s / r = the message after the hit: none (target Rattata L50) / "It's super effective!" (Koffing L50, Poison) / "It's not very effective..." (Abra L50, Psychic).
   hp   f / d = the Dream Eater user is at full hp / damaged when the heal bar runs (the target Tackles on turn 1 instead of Splashing).
   kind l / k = the target survives (L50) / is fainted (L12).
-  sub: dre1-p{eff}{hp}l-sub-{scene}: [Spore, Substitute, Dream Eater x2] = the user is behind a Substitute at the Dream Eater turn (turn 3).
+  sub: dre1-p{eff}{hp}l-sub-{scene}: [Substitute, Spore, Dream Eater x2] = the user is behind a Substitute (hp 3/4, so the heal bar is not empty) at the Dream Eater turn (turn 3).
 Turn order is made by speed only (Snorlax is slower than Koffing / Abra / Rattata; the target acts first on turn 1, so a Tackle damages the user before Spore)."""
 import json, copy
 BASE = json.load(open("tools/battle-lab/aud242g-dreameater-sleep-player-on.json"))
@@ -22,15 +22,13 @@ def turn(slot, wait):
     pick = [seg(2, "A")] if slot == 0 else [seg(2, "RIGHT" if slot == 1 else "DOWN"), seg(10), seg(2, "A")]
     return [seg(2, "A"), seg(18)] + (pick if slot else [seg(2, "A")]) + [seg(wait)]
 def trace_p(sub):
-    t = turn(0, 1000)
-    if sub: t += turn(1, 1000)
-    return t + turn(1 if not sub else 2, 1800)
+    return turn(0, 1000) + turn(1, 1000) + turn(2, 1800) if sub else turn(0, 1000) + turn(1, 1800)
 def trace_o(sub): return turn(0, 1000) + turn(0, 1000) + turn(0, 1800)
 def lab(side, eff, hp, kind, scene, sub=False):
     d = copy.deepcopy(BASE); d["profile"] = "battle-scene-" + scene
     lvl = 12 if kind == "k" else 50
     tmove = TACKLE if hp == "d" else SPLASH
-    user_moves = [SPORE, SUBST, DREAM, DREAM] if sub else [SPORE, DREAM, DREAM, DREAM]
+    user_moves = [SUBST, SPORE, DREAM, DREAM] if sub else [SPORE, DREAM, DREAM, DREAM]
     user = [mon(SNORLAX, 50, user_moves)] + [mon(RATTATA, 50, [2])] * 2
     tgt = [mon(TARGET[eff], lvl, [tmove])] + [mon(RATTATA, 50, [SEISMIC])] * 2
     d["overrides"] = {"parties": {"player": user, "opponent": tgt} if side == "p" else {"player": tgt, "opponent": user}}
