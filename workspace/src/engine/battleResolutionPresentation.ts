@@ -1563,8 +1563,10 @@ export const WAITMESSAGE_LONG_TIMING = Object.freeze({
  * party-summary, and getswitched (the full 82-frame window).
  */
 export const RETURN_MON_POST_PRINT_HOLD_FRAMES = 9;
+/** The Pursuit-intercepted recall keeps its psw1 / psw2 lab-measured 24-row floor; the plain print types L-1 rows (swr1). */
+const PURSUIT_RETURN_MON_MINIMUM_FRAMES = 24;
 const RETURN_MON_TIMING = Object.freeze({
-  minimumFrames: 24,
+  minimumFrames: 0,
   holdFrames: RETURN_MON_POST_PRINT_HOLD_FRAMES,
 } as const);
 /**
@@ -7826,7 +7828,7 @@ export function projectBattleResolutionCommands(
           })
           : payload.messageId === "STRINGID_RETURNMON"
             ? returnMonPursuitPause(events, index)
-              ? Object.freeze({ minimumFrames: RETURN_MON_TIMING.minimumFrames, holdFrames: RETURN_MON_TIMING.holdFrames + PURSUIT_INTERCEPT_PAUSE_ROWS })
+              ? Object.freeze({ minimumFrames: PURSUIT_RETURN_MON_MINIMUM_FRAMES, holdFrames: RETURN_MON_TIMING.holdFrames + PURSUIT_INTERCEPT_PAUSE_ROWS })
               : RETURN_MON_TIMING
             : payload.messageId === "STRINGID_SWITCHINMON"
               ? switchInBattler === 0 && event.provenance?.sourceLabel === "BattleScript_DoSwitchOut"

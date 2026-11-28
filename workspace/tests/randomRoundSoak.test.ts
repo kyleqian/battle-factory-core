@@ -746,7 +746,8 @@ describe("random round soak driver (green milestone pin)", () => {
     // Baton Pass. Re-scanned full-policy seeds 0..39 (tools/soak/batonPassSearch.ts --seeds 0:40 --parallel 2, same options): candidates 5, 14, 25. Seed 5 is the lowest (Baton Pass commits 3, first commit 76136,
     // halt 76176 on LEDIAN in battleIndex 0, three Lobby new challenges). Pin 12 -> 5.
     // mhs1 (multi-hit rows; the exploring presses land on new phases): seed 5 no longer commits Baton Pass. Re-scanned full-policy seeds 0..39 (tools/soak/batonPassSearch.ts --seeds 0:40 --parallel 2): candidates 14, 16, 19, 29. Seed 14 is the lowest. Pin 5 -> 14.
-    const result = runSeed(14, {
+    // swr1 (STRINGID_RETURNMON's 24-row minimum removed, the print types its L-1 rows then holds 9, ROM labs swr1-rs2 / swr1-rs3 / asr1-sub-ai-switch: the exploring presses land on new phases): seed 14 no longer commits Baton Pass. Re-scanned full-policy seeds 0..39 (tools/soak/batonPassSearch.ts --seeds 0:40 --parallel 2): candidates 16, 34, 37. Seed 16 is the lowest (Baton Pass commits 1, first commit 77794, halt 77833 on AIPOM in battleIndex 0, two Lobby new challenges). Pin 14 -> 16.
+    const result = runSeed(16, {
       maxFrames: 80_000,
       renderEvery: 0,
       coverage: observer as never,
@@ -1213,7 +1214,8 @@ describe("Milestone M-B step 2: effectiveness-aware winning policy", () => {
       // A trajectory pin, not a ROM frame.
       // fold-20261125b (nve1 + hih1 together, measured on the merged tree: hih1 alone gave 73671 / battle 4 / depth 3 / turn 18): 42292 -> 42299; same battle 2 / depth 1 / turn 23 / roundLost.
       // mho1 (Scene OFF multi-hit loops, as the seed-21 pin above; a trajectory pin, not a ROM frame): 42299 -> 41705; same battle 2 / depth 1 / turn 23 / roundLost.
-      frames: 41705,
+      // swr1 (the player's STRINGID_RETURNMON types L-1 rows with no 24-row minimum, ROM labs swr1-rs2 / swr1-rs3): frames only, 41705 -> 41704 (one row off a short recall text); same battle 2 / depth 1 / turn 23 / roundLost.
+      frames: 41704,
       outcome: "OK",
       endState: "roundLost",
       maxBattleDepth: 1,
