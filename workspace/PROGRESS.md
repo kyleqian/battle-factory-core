@@ -5,6 +5,10 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-11-28 — ofb2 (ts worker): Scene ON stat-berry raise after a weather tick / Shell Bell heal (`cfb288e48`), Wish heal turn weather tick (`29f5b23d0`)
+State: both committed; swp / swf ON labs mass 0, wsh4-s{20,50}-off mass 0; T2V ON 2,398 -> 2,347, OFF 1,017 -> 994, other corpora +-3. Did: ON SE 239 age -3, held-item script lead, print +1; WishComesTrue -> tick +5.
+Next: (c) T2V s7770 d59 Shell Bell hp row (not started); sbp / sbf ON labs inherit Dragon Rage +2. Notes: docs/aud251-s11-scoreboard-refresh.md "ofb2".
+
 ## 2026-11-28 — ofb1 (ts worker): Scene OFF stat-berry raise after a weather tick / Shell Bell heal, Wish cast turn tick (`71f3d29d3` / `3052a3132` / `65884809a`)
 - **State:** green (typecheck, test:gate 361 files, build, lbrd + soak); census 0..199 eventsDigest identical both scenes (OFF: 3 battles carry a changed / inserted command: seeds 26, 41, 148); ON corpora identical.
 - **Did:** BerryStatRaiseEnd2 Pausex20 after a weather tick (+44 / +6 per later battler) and a Shell Bell heal (+43, print hold +1); Wish cast Pausex20 before the Sandstorm tick (+47). 12 ofb1 labs + wsh4-s20/s50 cast turn exact. OFF: T2V 1107 -> 1017, T2U 352 -> 302, others unchanged.

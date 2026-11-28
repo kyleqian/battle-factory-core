@@ -1293,3 +1293,16 @@ Base = fold-b `e594d3b8b` + eqk2 `24762477c`. Items (0) and (1) were worked from
 Left:
 - The berry tick's lead on the ROM-driven corpora still leaves about -1 on the six SE 148 rows (inherited from the item-heal print).
 - The five other foe-AI orders of `pmc2-psb` (seeds 3, 5, 6, 9, 12) show 5 missing / 5 extra rows in ROM vs engine (a different action order than the lab's seed predicts): unattributed.
+
+## ofb2 (ts worker, base `24ae2c5ab`)
+
+**Landed** (two commits, one mechanism each; presentation / sound timing only, census 0..199 both scenes eventsDigest identical):
+- **(a) Scene ON stat-raise berry after a weather tick / Shell Bell heal** (`cfb288e48`). Term: BerryStatRaiseEnd2's stats-change command (SE 239) was 3 rows late (nominal 47 rows after the held-item SE 152 vs the ROM's 44, `STATS_CHANGE_AFTER_BERRY_AGE_SHIFT = 3`), its tick lead was the action's used-print lead instead of the held-item animation's script lead (`statsChangeSoundLeadOf`), and the print after the raise was 1 row early (`BERRY_STAT_RAISE_PRINT_HOLD_ROWS_ON = 1`, `hpBerryStatRaiseNext` now skips ON's leading BerryStatRaiseEnd2 `playanimation`). Labs: new ON variants `tools/battle-lab/ofb1-s{w,b}{p,f}-{liechi,salac,petaya}-on.json` (genLabs.py: the ON swp / swf foe is a Seismic Toss user, because Dragon Rage's own hit SE 13 is +2 on the ROM and Splash has no live body adapter in ON). swp / swf x 3 berries SE mass **25 / 1,101 (Liechi) -> 0**, print exact (ROM SE 239 rows 1507 / 3075, print 1581 / 3149). sbp / sbf (Shell Bell heal, Dragon Rage user): berry SE, SE 239 and print now agree with each other (all +3, the inherited Dragon Rage +2 / +3), so they are exact relative to the hit and are not exact in absolute rows. OFF ofb1 labs unchanged (12 / 12 exact). Pin: `tests/ofb2SceneOnBerryRaise.test.ts`.
+- **(b) Scene OFF Wish HEAL turn's weather tick** (`29f5b23d0`). Term: `BattleScript_WishComesTrue` ends `printstring REGAINEDHEALTH; waitmessage 64; end2` like the other end-turn prints, so the next end-turn print starts `END_TURN_PRINT_AFTER_PRINT_ROWS = 5` after the hold; WISH_SCRIPT was left out of `END_TURN_PRINT_PREVIOUS_SCRIPTS` by wsh4. wsh4-s20-off / s50-off SE mass **10 / 10 -> 0** (heal print 3865 -> tick print 3957 -> SE 13 4155 / 4312). wsh4-s20-on / s50-on mass 18 / 18 -> 15 / 3 (the remaining ON rows are the Sonic Boom hit's own +2). Pin: `tests/ofb2WishHealWeatherTick.test.ts` (labs damage-match on rngSeed 0).
+
+**Corpora (soundScoreboard TOTAL mass, ON / OFF, base -> after; all seeds aligned, 0 missing / 0 extra everywhere)**: T2 1,773 / 298 -> 1,772 / 298; T2X 1,285 / 308 -> 1,282 / 308; T2Y 904 / 177 -> 902 / 177; T2Z 1,367 / 218 -> 1,368 / 218; T2W 2,401 / 220 -> 2,402 / 220; T2V 2,397 / 1,017 -> **2,347 / 994**; held-out T2U 1,512 / 302 -> 1,511 / 302 (not fitted). The +1 rows on T2Z / T2W are within D4 noise (item (a) after-run, before (b)).
+
+**Left:**
+- (c) T2V s7770 d59 (the 26-row-early Shell Bell hp row): not started (time cap spent on (a) / (b) and their acceptance); no recipe patch.
+- sbp / sbf ON labs inherit Dragon Rage's +2: rebuild them with a non-Dragon-Rage fixed-damage user once one has a live ON body adapter, so their absolute rows can be pinned.
+
