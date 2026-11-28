@@ -1614,3 +1614,5 @@ Base `691c55510`; commits `e646495e5` (Razor Wind), `03517c2a6` (Dragon Dance), 
 **Left.** Spike Cannon after hit 2: the "Hit N times" print +2 and the Shell Bell heal chain +4 (ROM 768 / 869 / 1075 vs ENG 770 / 873 / 1079; the print follows the hit-animation / hp bar of the last hit, probe that box next); Curse heal chain +1; Skull Bash / the other chb1 "Left" items.
 
 **Numbers (ON mass, base -> after; 0 missing / 0 extra everywhere).** T2 1827 -> 1827, T2X 1397 -> 1397, T2Y 918 -> 904, T2Z 1467 -> 1467, T2W 2594 -> 2594; OFF identical (305 / 312 / 188 / 239 / 228). Census seeds 0..199 both scenes: eventsDigest + error identical 200 / 200, 0 changed commands. Typecheck, `test:gate` (2851), `build` green.
+
+**Supervisor note (2026-11-28 00:05): the Spike Cannon trim (`8ac5e1f57`) is REVERTED** — it is a lab-fitted trim (7 on the plain DoMultiHit loop, 5 after a Shell Bell chain), not a source-named term, and no corpus moved with it. Kept as `tools/integration/rzw1/recipe-spikecannon-trim.patch` (apply from the repository root) until the ROM term behind the +2 is named.
