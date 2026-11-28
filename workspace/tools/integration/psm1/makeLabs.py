@@ -41,3 +41,10 @@ for scene in ("on", "off"):
     put(f"bothko-player-{scene}", lab(prof, [mon(19, 50, 153), mon(19, 50, 33), mon(19, 50, 33)], [mon(19, 5, 33), mon(19, 50, 33), mon(19, 50, 33)], trace()))
     # foe Explosion KOs a level-5 player lead: both faint
     put(f"bothko-foe-{scene}", lab(prof, [mon(19, 5, 33), mon(19, 50, 33), mon(19, 50, 33)], [mon(19, 50, 153), mon(19, 50, 33), mon(19, 50, 33)], trace()))
+
+# item 6: the target faints to a contact hit and Rough Skin hurts the attacker before the summary (T2U s5084 d0)
+for scene in ("on", "off"):
+    prof = f"battle-scene-{scene}"
+    sharp = mon(331, 5, 33)
+    put(f"roughskin-foe-{scene}", lab(prof, [mon(19, 50, 10)] * 3, [sharp, mon(19, 50, 33), mon(19, 50, 33)], {"segments": [
+        {"frames": 2, "buttons": ["A"]}, {"frames": 18, "buttons": []}, {"frames": 2, "buttons": ["A"]}, {"frames": 360, "buttons": []}, {"frames": 2, "buttons": ["A"]}, {"frames": 900, "buttons": []}]}))
