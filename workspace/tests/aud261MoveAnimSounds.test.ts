@@ -345,7 +345,8 @@ describe("Spider Web (aud261)", () => {
       const romRows = rom.events.filter((e) => e.kind === "se" && !e.noop && [129, 130].includes(e.id as number));
       expect(romRows.length).toBe(7);
       expect(romRows[6]!.frame - romRows[0]!.frame).toBe(82);
-      expect(expectConstantOffset(rom, [129, 130], 7)).toBe(-3);
+      // psm1: SOUND_EXTRA_LAG_ROWS 169 = -3 moves the 7 rows onto the ROM's (was -3; lab psm1-spiderweb-foe-on: SE 129 ROM 260 / 269 / .. / 309, SE 130 ROM 342, BattleScript_EffectMeanLook+0x1f).
+      expect(expectConstantOffset(rom, [129, 130], 7)).toBe(0);
     });
   }
 });

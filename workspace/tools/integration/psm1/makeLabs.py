@@ -48,3 +48,11 @@ for scene in ("on", "off"):
     sharp = mon(331, 5, 33)
     put(f"roughskin-foe-{scene}", lab(prof, [mon(19, 50, 10)] * 3, [sharp, mon(19, 50, 33), mon(19, 50, 33)], {"segments": [
         {"frames": 2, "buttons": ["A"]}, {"frames": 18, "buttons": []}, {"frames": 2, "buttons": ["A"]}, {"frames": 360, "buttons": []}, {"frames": 2, "buttons": ["A"]}, {"frames": 900, "buttons": []}]}))
+
+# item 5: Mean Look (212) / Spider Web (169) body timing, both sides
+for scene in ("on", "off"):
+    prof = f"battle-scene-{scene}"
+    tr = {"segments": [{"frames": 2, "buttons": ["A"]}, {"frames": 18, "buttons": []}, {"frames": 2, "buttons": ["A"]}, {"frames": 700, "buttons": []}]}
+    for name, mv in (("meanlook", 212), ("spiderweb", 169)):
+        put(f"{name}-player-{scene}", lab(prof, [mon(19, 50, mv)] * 3, [mon(19, 50, 33)] * 3, tr))
+        put(f"{name}-foe-{scene}", lab(prof, [mon(19, 50, 10)] * 3, [mon(19, 50, mv)] * 3, tr))
