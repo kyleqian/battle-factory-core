@@ -1484,3 +1484,29 @@ Corpora (mass, ON / OFF; 0 missing / 0 extra everywhere; aligned seeds unchanged
 **Item 2 (failed Leech Seed, T2U s2058 d2): no term found.** With the seed failing on an already-seeded target (`fmh1-{fo,pl}-seed-on`, Chansey seeder vs Snorlax, Ember filler) the failed print, the end-turn drain (SE 180 / 142 x9 / 179) and the drain print are ROM-exact on both sides (ON 39/39 and 42/42, mass 0 except the drain print +2 on the foe side). So the -10 on `gen:180` in s2058 comes from the s2058 predecessor (Confuse Ray + a cure berry, per lsw1), not from a failed Leech Seed. The OFF labs have 3 SEs and the OFF print table misaligns past turn 1 (Scene OFF probe papercut); only the SE rows are usable there (pl-seed-off 3/3 exact, fo-seed-off 2/3). A next lab: Confuse Ray, a cure berry, then the seed drain.
 
 **Left:** (a) the foe-side Overheat SE print shape (`fmh1-fo-*`): the ROM shows two extra prints (`MoveEnd+0x9`, `HitFromAtkAnimation+0xb`, a crit the match-damage seed does not reproduce) so the foe SE offset is unmeasured; (b) the post-White-Herb next-move print is about -12 after a non-KO herb at MoveEnd (known "post-White-Herb move print -10"), not chased; (c) item 3, the eqk2 windows (T2Z s3815 d17, s6454 d1 / d5): not started, no probe rows on disk; (d) the Scene OFF ItemHealHP_Ret print +5 / WhiteHerbRet +4 after the faint on `fmh1-pl-lefko-off`; (e) a pin test for the new constants was attempted (Overheat into a Bug/Grass target in the nve1 harness) but that scenario produced no stats-change command, so it relies on the labs.
+
+## pin1: the fmh1 SAtkDown2 pin and Dream Eater's crit-message gap (dre1 "Left")
+
+Base: fold-e 3c69e04e9. Two commits, presentation timing only (no rule / damage / RNG / event-order change); both scenes.
+
+**(0) fmh1 pin.** `tests/fmh1SAtkDown2AfterResult.test.ts` replays `fmh1-pl-{noheal,lefko}-on` through `labBackedStage` at ENGINE_RNG_SEED 3 (the `--match-damage` seed in the fmh1 `damage.txt`, not the lab's seed 1) and pins the BattleScript_SAtkDown2 `stats-change` command after the super-effective print: `seGateFrames` 2, `holdFrames` 4. With `SATK_DOWN2_AFTER_RESULT_{SE,PRINT}_ROWS` set to 0 both labs fail (the gate / hold are absent).
+
+**(1) Dream Eater crit print.** Term: `BattleScript_DreamEaterWorked` runs the hit chain's `critmessage; waitmessage LONG; resultmessage; waitmessage LONG`, but the 2-row `CRIT_TO_RESULT_MESSAGE_HANDOFF_ROWS` only applied when the message's source label was `BattleScript_HitFromAtkAnimation`. After the crit print's wait the ROM spends one row on `resultmessage` and one on the next `waitmessage` before whatever follows: the SE print (crit -> SE first glyph 81 rows, the engine 79) or, with no effectiveness print (a neutral crit), the heal `healthbarupdate` (crit first glyph -> heal bar 84, the engine 83). `dreamEaterCritMessage()` gives the Dream Eater crit print the same 2 rows (crit hold 66 before an SE print, 70 where it also carries dre1's 4-row heal lead). Pinned in `tests/dre1DreamEaterHealLead.test.ts` (labs dre1-p{s,n}fl-{on,off}, ENGINE_RNG_SEED 2).
+
+Labs (ENG - ROM, `--match-damage` seed 2, first-glyph rows; the chain into the Dream Eater print is already -1 from the upstream MoveUsedIsAsleep print, so -1 is the floor):
+
+| lab | DE print +0x3b | faint SE 16 / print | PRINTS mass |
+|---|---|---|---|
+| dre1-psfl-on | -3 -> -1 | -2 -> 0 / -3 -> -1 | 293 -> 287 |
+| dre1-pnfl-on | -3 -> -1 | -2 -> 0 / -3 -> -1 | 289 -> 285 |
+| dre1-psfl-off | -2 -> -1 | (OFF has 2 SEs, exact) | 10 -> 4 |
+| dre1-pnfl-off | -2 -> -1 | | 7 -> 3 |
+| psdl / pndl / psfl-sub (no crit), psdl-off | unchanged | | unchanged |
+
+ON SUMMARY (SE rows) psfl / pnfl: exact 1 -> 2, offset 25 -> 24, mass 1118 -> 1116 (the rest is Splash's missing body adapter, as dre1).
+
+Corpora (`rescoreAll.sh` base tree = HEAD~1 snapshot in `.integration/pin1-basetree`, after = HEAD; `.integration/evidence/pin1/<corpus>-{base,after}`; every corpus aligned, 0 missing / 0 extra): T2 / T2X / T2Y / T2Z / T2W / T2V and the held-out T2U are **byte-identical** base -> after in both scenes (no corpus seed has a critical-hit Dream Eater). TOTAL exact / offset / mass, ON: T2 4653 / 1224 / 1772, T2X 2006 / 685 / 1282, T2Y 2060 / 514 / 861, T2Z 2355 / 663 / 1265, T2W 2932 / 1260 / 2402, T2V 1897 / 907 / 2305, T2U 1398 / 438 / 956; OFF: T2 956 / 177 / 298, T2X 385 / 121 / 308, T2Y 385 / 77 / 143, T2Z 468 / 84 / 179, T2W 511 / 118 / 220, T2V 433 / 109 / 973, T2U 347 / 76 / 244. Aligned seeds 25 / 12 x6 ON, 24 / 12 x6 OFF.
+
+Census 0..199 (`lsd194Census.sh` HEAD vs HEAD~1): eventsDigest + error identical 200/200 in both scenes, type-sequence changes 0, 1 battle per scene with changed commands (the crit hold).
+
+**Left:** (a) `dre1-psfk-on` (a crit Dream Eater that faints the target): the engine has the heal bar before the SE print (the ROM prints crit, SE, heal bar, "dream was eaten"), so its rows are not comparable until that event order is looked at (the engine's Dream Eater print is missing there); (b) the first message after the Dream Eater hp bar starts 1 row short of the hp chain (psdl, pnfl, psfl: -2 against SE 14 at -1), partly recovered by the dre1 lead on the heal bar, not chased; (c) the upstream MoveUsedIsAsleep+0x3 print is -2 in all dre1 labs; (d) no corpus seed contains a crit Dream Eater, so the gain is lab-only.
