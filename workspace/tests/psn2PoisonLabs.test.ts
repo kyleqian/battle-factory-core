@@ -59,9 +59,9 @@ describe("psn2: Scene ON poison-secondary terms on matched ROM labs", () => {
     expect(poisonSe("point-eff", PE)).toBe(296);
     expect(seRows("point-eff", PE)[0]).toBe("565:238");
   });
-  it("(c) Pecha / Lum cure after the poison print: BerryCure*+0x7 SE 152 at 599 / 631 / 663, then 228 at 695 and 102 at 767", () => {
-    for (const lab of ["pecha", "lum"]) {
-      expect(seRows(lab, 24).slice(1, 6)).toEqual(["599:152", "631:152", "663:152", "695:228", "767:102"]);
+  it("(c) Pecha / Lum cure after the poison print: BerryCure*+0x7 SE 152 at 599 / 631 / 663, then 228 at 695 and 102 at 767; psn4: the next action's SE 238 at ROM 990 (pecha) / 1000 (lum)", () => {
+    for (const [lab, next] of [["pecha", "990:238"], ["lum", "1000:238"]] as const) {
+      expect(seRows(lab, 24).slice(1, 7)).toEqual(["599:152", "631:152", "663:152", "695:228", "767:102", next]);
     }
   });
   it("Scene OFF (no PSN animation): the print chain is ROM-long, the next action's SE 13 at ROM 460 (sludge-neutral), 462 (sludge-se, SE 14 hit), 405 (fang-neutral), 360 (point), 438 (point-eff)", () => {

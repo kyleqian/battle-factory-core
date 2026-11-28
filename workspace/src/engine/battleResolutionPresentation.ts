@@ -2710,6 +2710,11 @@ export const HELD_ITEM_EFFECT_BERRY_CURE_AFTER_PRINT_EARLY_ROWS = 6;
  * psn2 (ROM labs psn2-{lum,pecha,fang-pecha}-*, Scene ON): both shapes, Lum's `BerryCureChosenStatusRet` and Pecha's own `BerryCurePsnRet`, reach `+0x7` at MoveEnd + 5 (586 -> 590 -> 591); Pecha was +4 without this.
  */
 export const HELD_ITEM_EFFECT_BERRY_CURE_AFTER_POISON_PRINT_EARLY_ROWS = 4;
+/**
+ * psn4 (ROM labs psn2-{lum,pecha,fang-pecha}-on): after the cure berry that follows a secondary Poison's print (the chain above starts 4 rows earlier, its SEs and print exact)
+ * the next action's used print / first SE sit 2 rows later than the generic cure -> used-print rows (lum: print 805 -> icon 917 -> used print 930 / SE 238 at 1000, the engine 928 / 998).
+ */
+export const BERRY_CURE_AFTER_POISON_PRINT_NEXT_ACTION_ROWS = 2;
 function poisonSecondaryPrintBefore(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
   for (let back = index - 1; back >= 0 && back >= index - 8; back -= 1) {
     const label = events[back]!.provenance?.sourceLabel;
@@ -4579,7 +4584,10 @@ function berryCureNextUsedPrintIconTiming(events: readonly BattleKernelSemanticE
   const used = next?.provenance?.instructionExecution;
   if (label === undefined || !label.startsWith("BattleScript_BerryCure") || !label.endsWith("Ret")) return null;
   if (next === undefined || next.payload.kind !== "message" || next.payload.messageId !== "STRINGID_USEDMOVE" || used === undefined || icon === undefined || used >= icon) return null;
-  return Object.freeze({ minimumFrames: 1 + 1 + ACTION_TRANSITION_ROWS + used } as const);
+  let curePrint = iconIndex - 1;
+  while (curePrint >= 0 && events[curePrint]!.payload.kind !== "message") curePrint -= 1;
+  const afterPoisonPrint = curePrint >= 0 && POISON_PRINT_CURE_BERRY_SCRIPTS.has(label) && poisonSecondaryPrintBefore(events, curePrint);
+  return Object.freeze({ minimumFrames: 1 + 1 + ACTION_TRANSITION_ROWS + used + (afterPoisonPrint ? BERRY_CURE_AFTER_POISON_PRINT_NEXT_ACTION_ROWS : 0) } as const);
 }
 function wakeUpIconTiming(events: readonly BattleKernelSemanticEvent[], iconIndex: number) {
   const frames = wakeUpStatusIconFrames(events, iconIndex);
