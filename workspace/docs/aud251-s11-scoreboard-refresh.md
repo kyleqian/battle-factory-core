@@ -1246,3 +1246,50 @@ Scene ON: all seven corpora identical to base. Census 0..199 (`lsd194Census.sh`,
 - The ON swp / swf Liechi labs are not exact (mass 25 / 1101); the ON stat-berry chain was not part of this step.
 - T2V s7770 d59 keeps a separate 26-row early Shell Bell hp row (a different window).
 - The s20 lab's damage differs from the ROM at hit 8 (engine RNG), so rows after it there are not timing evidence.
+
+## btp1 (S11 sound timing, ISSUES #219): Baton Pass (move 226), Scene ON
+
+Two commits, both Scene ON only, both presentation timing (no rule, damage, RNG or event-order change). Labs are ROM probes through `tools/integration/labCompare.sh` (foe labs with `--match-damage`).
+
+1. `a6e97d01f` body SE: `BODY_SOUND_LEAD_ROWS` gains 226 = +4. The ROM `attackanimation` SE 224 lands at command start +10, the engine at +14; the command window already ended on the ROM row, so only the SE clock moved.
+2. `feea63e51` foe replacement send-in: after the body, the ROM prints `BattleScript_EffectBatonPass+0x30` (SWITCHINMON) at E + 14, runs the 36-row text, then `switchinanim` plays SE 15 at exec + 18. The engine printed at E + 9 and played SE 15 at command + 17. `BATON_PASS_SCENE_ON_RETURN_TO_BALL_PRINT_GAP_FRAMES` = 10 (was 5, foe only, battler 1 Scene ON) and `BATON_PASS_SWITCH_IN_PRINT_HOLD_FRAMES` = 2 on the foe Baton Pass message. `tests/snd3SweepSounds.test.ts` foe command-order pin re-pinned (`sprite-visibility:5` -> `:10`, `message:13`) naming the ROM labs `s10a-baton-opponent-*` / `prep27-baton-opponent-ninjask-*`. The doc's earlier "-12" was relative to the +4 body; the absolute send-in error was -7/-8.
+
+**Labs (ON), before -> after.** Player-carrier labs mass 4 -> 0. Foe labs (mechanic-opp, s10a-opp x2, prep27-opp x4): exact 0 / off 3 / missing 1 / mass 43 -> exact 2 / off 1 / missing 1 / mass 25; SE 224, the +0x30 print and SE 15 are +0 in all seven. The remaining rows are the post-pass Tackle (SE 13 offset, mv33 "no live body adapter", DAMAGE differs ROM -5 vs ENG -15, no `--match-damage` seed in 0..63), not timing evidence. prep27-repl-sableye 11 -> 0; snd3-batonpass-player 28 -> 24; snd3-batonpass-opp 134 -> 95 (lab artifact: the engine resolves trainerId 110 as "LADY ZOE sent out RATTATA!", the ROM text is 36 rows); species-audit-pgolem 59 -> 56.
+
+**Corpora (mass, ON; all 0 missing / 0 extra; aligned-seed counts unchanged).**
+
+| corpus | base | after |
+|---|---|---|
+| T2X | 1351 (2001/690) | 1327 (2003/688) |
+| T2W | 2415 (2930/1262) | 2401 (2932/1260) |
+| T2V | 2520 (1873/931) | 2397 (1876/928) |
+| T2U (held-out, check only) | 1548 (1354/482) | 1512 (1358/478) |
+| T2, T2Y, T2Z | unchanged | unchanged |
+
+OFF unchanged on all seven. Per-window: T2U s733 res5 224 +4 -> +0 / SE 15 -8 -> -1; s733 res13 and T2V s7770 res59 +4/-7 -> +0/+0; T2X s4774 res11 +3/-8 -> -1/-1; T2W s5281 res41 +2/+0 -> -2/+0. The expected ON gain was ~-400, realised -197: T2V s7770 res59's trailing BODY_SLAM rows carry -13 after the Baton window (not a Baton term).
+
+**Census 0..199.** OFF eventsDigest and commands identical 200/200 vs base 276e6cb7c; ON eventsDigest/errors identical 200/200, 8 battles with changed command timing (the Baton Pass foe battles), no type-sequence change.
+
+**Left.** Residuals T2W -2 / T2X -1 (unattributed); player-side Baton Pass replacement is party-menu driven and not in the presentation chain (snd3-player SE 15 +4 is trace-driven); the T2V BODY_SLAM -13 carry; foe-lab post-pass Tackle damage mismatch; t2u1 Next item 3 (second party summary after a `party-sendout` cry) not started.
+
+## pmc2 (the per-move constants seen in 2+ corpora; ISSUES #219, Scene ON first, OFF checked)
+
+Base = fold-b `e594d3b8b` + eqk2 `24762477c`. Items (0) and (1) were worked from the eqk2 "Left" list and t2v1 "(5) Next" item 7.
+
+**Landed: the poison tick after a Sitrus Berry heal (`gen:148`, T2X s6687 d12 / T2Z s1564 d11, -8 on SE 148 x6 in both tuning corpora).** The tick's print follows `BattleScript_ItemHealHP_RemoveItem` (the berry's script at MoveEnd), not the Leftovers / Shell Bell `_Ret` that etk1 measured, so `endTurnTickAfterHpLeadRows` returned 0 for it: its hp-change label is `..._RemoveItem` and a `set-battler-item` (REMOVEITEM) event sits between the hp bar and the tick. Now the walk skips that event and a `_RemoveItem` heal gives 9 rows (`END_TURN_TICK_AFTER_BERRY_HEAL_ROWS`, the same 9 as `_Ret`).
+- ROM labs (`tools/integration/pmc2/makeLabs.py`; the PLAYER holds the Sitrus, since a foe-side `item` override is not honoured; the foe has Toxic / Seismic Toss and its AI order is seed-dependent): `pmc2-psb-s{1,7,11}-on` (ENGINE_RNG_SEED 23 / 5 / 5 from `--match-damage`), SE mass 54 -> 0 each (exact 46 -> 52 of 52 rows, 0 missing / 0 extra). The print is ROM 2251 vs ENG 2242 before, exact after. The other seeds (3, 5, 6, 9, 12) had a different foe-AI order (5 missing / 5 extra, unrelated) and were dropped.
+- Tier-1: `tests/pmc2BerryTickLead.test.ts` (the three labs; each case fails with the new line removed).
+- Corpora, Scene ON, mass before -> after (exact / offset / missing / extra unchanged, 0 / 0; aligned seeds unchanged, 25 / 12 / 12 / 12 / 12 / 12): T2X 1351 -> 1309, T2Z 1409 -> 1367, T2 1773 -> 1773, T2Y 904 -> 904, T2W 2415 -> 2415, T2V (check only) 2520 -> 2520. The -42 in T2X / T2Z is the six SE 148 rows of s6687 d12 and s1564 d11 (-8 -> about -1; the exact count stays because the remaining rows carry an inherited -1).
+- Scene OFF: not rescored (`endTurnChainLeadRows` takes `tickAfterHp` only for Scene ON; census OFF identical).
+- Census 0..199, both scenes: eventsDigest + error identical 200 / 200; ON: 4 battles change presentation commands (the berry ticks), type sequences unchanged; OFF: byte-identical.
+
+**Not landed / measured.**
+- Dragon Rage: its own hit SE 13 is +2 on the ROM (second Dragon Rage turn of a lab, engine 1395 vs ROM 1393, every row after carries it). Not a constant of this item (not in two tuning corpora's `gen:` lists); not fitted.
+- Tackle (mv33) has no live body adapter ("ENG has no live body adapter for mv33"), so it cannot be a lab vehicle for the tick.
+- CHARM (T2V +5 in 3 windows, T2W s5281 d37 +20 x 9) and `gen:148` -6 (T2V s5090 x3) / -7, -9 (T2Z): CHARM is not a clean multi-corpus constant today (the T2W +20 is a tail of one window, the T2V +5 is held-out), `gen:148` -6 in T2V s5090 is a different shape (not the Sitrus tick). No ROM lab built for either; no change.
+- eqk2 "Left" windows (T2Z s3815 d17, s6454 d1 / d5): not probed to a lab in this step.
+- FLATTER +3 / +4: not started.
+
+Left:
+- The berry tick's lead on the ROM-driven corpora still leaves about -1 on the six SE 148 rows (inherited from the item-heal print).
+- The five other foe-AI orders of `pmc2-psb` (seeds 3, 5, 6, 9, 12) show 5 missing / 5 extra rows in ROM vs engine (a different action order than the lab's seed predicts): unattributed.

@@ -85,8 +85,9 @@ describe("snd3 bug 5: Baton Pass's returntoball plays no SE_BALL_OPEN (Scene ON)
     const order = (rows: readonly (Row | SoundEvent)[]) => rows.filter((e) => e.kind === "se" && (e.id === SE_BALL_OPEN || e.id === SE_M_BATON_PASS)).map((e) => e.id);
     expect(order(played(rom.events))).toEqual([SE_M_BATON_PASS, SE_BALL_OPEN]);
     expect(order(ours)).toEqual([SE_M_BATON_PASS, SE_BALL_OPEN]);
-    // the Baton Pass body, the 4-row hold with no recall animation, the recall receipt 5 rows before the SWITCHINMON print, the send-in
-    expect([...commands.values()].slice(1, 6)).toEqual(["move-animation:32", "switch-out:4:skip", "sprite-visibility:5", "message:13", "switch-in:138"]);
+    // the Baton Pass body, the 4-row hold with no recall animation, the recall receipt 10 rows before the SWITCHINMON print (btp1: the foe's print is E + 14 after the body's
+    // last row in the ROM labs s10a-baton-opponent-* / prep27-baton-opponent-ninjask-*, BattleScript_EffectBatonPass+0x30; was 5 = E + 9), the send-in
+    expect([...commands.values()].slice(1, 6)).toEqual(["move-animation:32", "switch-out:4:skip", "sprite-visibility:10", "message:13", "switch-in:138"]);
   });
 
   it("the player's Baton Pass (after the party menu): one ball sound, the send-in's, on both sides", () => {

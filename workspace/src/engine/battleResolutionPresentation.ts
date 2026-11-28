@@ -831,7 +831,7 @@ export type BattleFaintTiming =
     }>;
 export type BattleSwitchInTiming = Readonly<{ minimumFrames: number }>;
 export type BattleSpriteVisibilityTiming = Readonly<{
-  minimumFrames: 1 | typeof FORCED_RETURN_TO_BALL_SEND_IN_GAP_FRAMES | typeof SCENE_OFF_BATON_PASS_RETURN_TO_BALL_PRINT_GAP_FRAMES
+  minimumFrames: 1 | typeof FORCED_RETURN_TO_BALL_SEND_IN_GAP_FRAMES | typeof SCENE_OFF_BATON_PASS_RETURN_TO_BALL_PRINT_GAP_FRAMES | typeof BATON_PASS_SCENE_ON_RETURN_TO_BALL_PRINT_GAP_FRAMES
     | typeof LOSS_RECALL_TRAINER_SLIDE_GAP_FRAMES;
 }>;
 /** `blankTailFrames`: the last rows of the turn-end draw the cleared box (the release tail's box clear, msw2). */
@@ -2218,6 +2218,8 @@ function perishCountChainLeadRows(events: readonly BattleKernelSemanticEvent[], 
  * after the previous tick's `DoTurnDmg` bar 10 (faintpsn exact), after `WrapTurnDmg`'s bar (the same `DoTurnDmg` hp, told apart by the Wrap print in front of it) 11 (wraptox: -11 with the Wrap print itself -10).
  */
 const END_TURN_TICK_AFTER_ITEM_HEAL_ROWS = 9;
+/** pmc2 (ROM labs pmc2-psb-s{1,7,11}-on, a Sitrus Berry at MoveEnd, T2X s6687 d12 / T2Z s1564 d11 SE 148 -8): the berry's own script (`ItemHealHP_RemoveItem`, label-split from the Leftovers / Shell Bell `_Ret`) leaves the same 9 rows before the tick print (ROM 2251 vs ENG 2242). */
+const END_TURN_TICK_AFTER_BERRY_HEAL_ROWS = 9;
 const END_TURN_TICK_AFTER_TICK_ROWS = 10;
 const END_TURN_TICK_AFTER_WRAP_ROWS = 11;
 /** etk2 (T2Y s2736 d16, ROM SE 148 x6 at 1164..1234 against the engine's 1155..1225): the next battler's tick right after the end-turn faint's `ATTACKERFAINTED` print (FaintAttacker -> the end-turn state machine) opens 9 rows later than the engine's print end. */
@@ -2228,12 +2230,14 @@ function endTurnTickAfterHpLeadRows(events: readonly BattleKernelSemanticEvent[]
   for (let back = index - 1; back >= 0; back -= 1) {
     const previous = events[back]!;
     if (previous.payload.kind === "set-battler-sprite-visibility" && previous.provenance?.opcodeName === "B_SCR_OP_MOVEEND") continue;
+    if (previous.payload.kind === "set-battler-item" && previous.provenance?.sourceLabel === "BattleScript_ItemHealHP_RemoveItem") continue;
     if (previous.payload.kind === "message" && previous.payload.messageId === "STRINGID_ATTACKERFAINTED" && previous.provenance?.sourceLabel === "BattleScript_FaintAttacker") return END_TURN_TICK_AFTER_FAINT_PRINT_ROWS;
     if (previous.payload.kind !== "hp-change") return 0;
     const hpLabel = previous.provenance?.sourceLabel;
     if (hpLabel === "BattleScript_ItemHealHP_Ret") {
       return END_TURN_TICK_AFTER_ITEM_HEAL_ROWS;
     }
+    if (hpLabel === "BattleScript_ItemHealHP_RemoveItem") return END_TURN_TICK_AFTER_BERRY_HEAL_ROWS;
     if (hpLabel !== "BattleScript_DoTurnDmg") return 0;
     let front = back - 1;
     while (front >= 0 && events[front]!.provenance?.sourceLabel === "BattleScript_DoTurnDmg") front -= 1;
@@ -3662,8 +3666,9 @@ const REST_SOUND_LEAD_ROWS = -2;
  * every body SE +4 in the ROM labs (aud242o-rollout5, hpd1-{sonicboom,dragonrage,a-toss90}, hpf1-{pc-dragonrage,pa-sonicboom}, out2-knockoffrev, hcr2-defensecurl-foe, aud242f-growth-player; later offsets there equal the stat SE's own).
  * fpr1: the opposite sign for Focus Punch 264 (-2, like Struggle / Rest): `Move_FOCUS_PUNCH` reaches its first `playsewithpan` after two loadspritegfx, `delay 1`, the IsContest / IsTargetPlayerSide task + jump pairs, waitbgfadein, monbg and setalpha;
  * the four body SEs are 2 rows early on the clock in the mechanic-focus-punch-*-on labs and T2 s1415 (every strike window -2).
+ * btp1: Baton Pass 226 +4 (SE_M_BATON_PASS: attackstring -> ppreduce -> jumpifcantswitch -> attackanimation is a 3-instruction lead; every Baton Pass lab, either side: body SE ROM +0, was +4; T2U / T2V / T2X: 7 windows exactly +4).
  */
-const BODY_SOUND_LEAD_ROWS: ReadonlyMap<number, number> = new Map([[273, 5], [248, 5], [135, 5], [187, 4], [212, 3], [207, 3], [165, -2], [220, 4], [111, 4], [74, 4], [264, 2], [335, 3], [278, 5]]);
+const BODY_SOUND_LEAD_ROWS: ReadonlyMap<number, number> = new Map([[273, 5], [248, 5], [135, 5], [187, 4], [212, 3], [207, 3], [165, -2], [220, 4], [111, 4], [74, 4], [264, 2], [335, 3], [278, 5], [226, 4]]);
 const REST_HEAL_PRINT_TAIL_ROWS = 10;
 function bdt1BodySoundLead(events: readonly BattleKernelSemanticEvent[], index: number, moveId: number, handoffHeld: boolean): { soundAgeLeadFrames?: number } {
   if (events[index]!.provenance?.sourceLabel === CHARGE_TURN_SCRIPT) return chargeTurnSoundLead(events, index);
@@ -4744,6 +4749,15 @@ const FORCED_SWITCH_OUT_TIMING = Object.freeze({ minimumFrames: FORCED_RETURN_TO
  * STRINGID_SWITCHINMON first (getswitchedmondata, switchindataupdate's 2-row wait, hpthresholds): first glyph G+50 = removal + 5.
  */
 export const SCENE_OFF_BATON_PASS_RETURN_TO_BALL_PRINT_GAP_FRAMES = 5;
+/**
+ * btp1 (Scene ON, ISSUES #219): after the Baton Pass body the foe's `openpartyscreen` / `switchoutabilities` / `returntoball` rows run before the print:
+ * ROM labs s10a-baton-opponent-* / prep27-baton-opponent-ninjask-* / mechanic-baton-pass-opponent-aipom-player-onix: body end E (gAnimScriptActive's first inactive row),
+ * `BattleScript_EffectBatonPass+0x30` first glyph E + 14 (the switch-out hold 4 + this gap 10), the print's 36 rows, `switchinanim` exec on the row after, SE 15 at exec + 18
+ * (engine: print E + 9, text 35, SE 15 at command + 17: SE 15 -7 in every lab, -8 in T2U s733 d5). BATON_PASS_SWITCH_IN_PRINT_HOLD_FRAMES: the print's rows to the exec
+ * (text 36 vs 35) and the exec -> SE 15 row (18 vs 17).
+ */
+export const BATON_PASS_SCENE_ON_RETURN_TO_BALL_PRINT_GAP_FRAMES = 10;
+export const BATON_PASS_SWITCH_IN_PRINT_HOLD_FRAMES = 2;
 const SCENE_OFF_FORCED_SWITCH_OUT = Object.freeze({
   timing: FORCED_SWITCH_OUT_TIMING, skipAnimation: true as const, targetAtRest: true as const,
 });
@@ -7877,7 +7891,9 @@ export function projectBattleResolutionCommands(
             : payload.messageId === "STRINGID_SWITCHINMON"
               ? switchInBattler === 0 && event.provenance?.sourceLabel === "BattleScript_DoSwitchOut"
                 ? voluntaryPlayerSwitchInMessageTiming(messageLinesNow)
-                : SWITCH_IN_MESSAGE_TIMING
+                : switchInBattler === 1 && event.provenance?.sourceLabel === "BattleScript_EffectBatonPass" && (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0
+                  ? Object.freeze({ minimumFrames: SWITCH_IN_MESSAGE_TIMING.minimumFrames, holdFrames: SWITCH_IN_MESSAGE_TIMING.holdFrames + BATON_PASS_SWITCH_IN_PRINT_HOLD_FRAMES })
+                  : SWITCH_IN_MESSAGE_TIMING
               : (() => {
                 const base = selfConfusionOff
                   ? SELF_CONFUSION_OFF_HIT_MESSAGE_TIMING
@@ -8390,7 +8406,7 @@ export function projectBattleResolutionCommands(
       if (forcedRemoval) sceneOnMoveTarget = null;
       if (forcedRemoval && returnToBallOperand(event) === "BS_TARGET") forcedDraggedOut.add(battler);
       const removalGap = batonPassRemoval
-        ? SCENE_OFF_BATON_PASS_RETURN_TO_BALL_PRINT_GAP_FRAMES
+        ? sceneOffRemoval || battler !== 1 ? SCENE_OFF_BATON_PASS_RETURN_TO_BALL_PRINT_GAP_FRAMES : BATON_PASS_SCENE_ON_RETURN_TO_BALL_PRINT_GAP_FRAMES
         : FORCED_RETURN_TO_BALL_SEND_IN_GAP_FRAMES;
       const interceptedRecall = event.provenance?.opcodeName === "B_SCR_OP_RETURNATKTOBALL"
         && events.slice(0, index).some((earlier) => earlier.provenance?.sourceLabel === "BattleScript_PursuitDmgOnSwitchOut");
