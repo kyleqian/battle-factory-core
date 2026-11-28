@@ -5,6 +5,11 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-11-28 — psn4 (ts worker): psn2 "Left" items landed (`1a83ece57` / `115b31c5f` / `707f227aa` / `d2d5b49ac`)
+- **State:** green (typecheck, test:gate 361 files, build); census 0..199 eventsDigest identical both scenes. All 8 psn2 ON labs ROM-exact; OFF berry labs exact; T2X ON 1,397 -> 1,355, T2Z ON 1,467 -> 1,449, T2V OFF 1,119 -> 1,107, others identical.
+- **Did:** Poison Point after an effectiveness message +5 (ON, sag130 exception), cure berry -> next action +2 (ON) / OFF cure print -3 + icon hold 13, Poison Fang body 104 -> 106. Details: `docs/aud251-s11-scoreboard-refresh.md` "psn4".
+- **Next:** other OFF cure-berry shapes are unmeasured; T2V ON remainder.
+
 ## 2026-11-28 — rec1 (ts worker): asr1 / wsh4 / dre1 recipes landed (`85f452687` / `5067932d4` / `3de3793e2`)
 - **State:** green (typecheck, test:gate 361 files, build); census 0..199 eventsDigest identical both scenes. Final: T2 ON 1,827 -> 1,809, T2W ON 2,594 -> 2,423, T2V ON 4,871 -> 3,275 / OFF 1,839 -> 1,280, T2X / T2Y / T2Z and all OFF identical.
 - **Did:** pins `asr1SubstituteAiSwitch`, `wsh4WishAfterHit`, `dre1DreamEaterHealLead`; wsh1-wish-on 201 -> 200; wsh4's `END_TURN_PRINT_PREVIOUS_SCRIPTS` entry dropped (no lab). Details: `docs/aud251-s11-scoreboard-refresh.md` "rec1".
