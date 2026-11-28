@@ -71,6 +71,8 @@ describe("opponent mid-battle party-status summary (obr251)", () => {
     expect(OPPONENT_SUMMARY_FAINT_LEAD_FRAMES).toBe(23);
     expect(opponentPartySummaryDrawTiming(true)).toEqual({ minimumFrames: 123, leadFrames: 23 });
     expect(opponentPartySummaryDrawTiming(false)).toEqual({ minimumFrames: 100, leadFrames: 0 });
+    // psm1: the foe's summary after the player's replacement of a double faint (ROM psm1-bothko-* labs: SE 114 7 rows after the command's first row, both scenes)
+    expect(opponentPartySummaryDrawTiming(false, false, 0, false, 0, true)).toEqual({ minimumFrames: 107, leadFrames: 7 });
     expect(OPP_BAR_X2.length).toBe(20);
     expect(OPPONENT_SUMMARY_FADE_FRAMES).toBe(16);
   });
