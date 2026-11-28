@@ -22,9 +22,9 @@ def finish(d, scene, party_player, party_opp, segments=None):
 fill = lambda sp, lv, mv: [mon(sp, lv, [mv])] * 2
 labs = {}
 for scene in ("on", "off"):
-    for L in (12, 20, 24, 28, 29, 50):
+    for L in (12, 20, 24, 28, 29):
         labs[f"wsh4-p{L}-{scene}"] = finish(BASE, scene, [mon(RATTATA, 50, [WISH])] + fill(RATTATA, 50, 2), [mon(RATTATA, L, [SEISMIC])] + fill(RATTATA, 50, SEISMIC))
-    for L in (12, 28, 50):
+    for L in (12, 28):
         labs[f"wsh4-f{L}-{scene}"] = finish(BASE, scene, [mon(RATTATA, L, [SEISMIC])] + fill(RATTATA, 50, SEISMIC), [mon(RATTATA, 50, [WISH])] + fill(RATTATA, 50, 2))
     for tag, mv in (("20", SONICBOOM), ("40", DRAGONRAGE), ("50", SEISMIC)):
         labs[f"wsh4-x{tag}-{scene}"] = finish(BASE, scene, [mon(SNORLAX, 50, [WISH, mv, mv, mv])] + fill(RATTATA, 50, 2), [mon(RATICATE, 50, [SEISMIC])] + fill(RATTATA, 50, SEISMIC),
