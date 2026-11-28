@@ -2043,6 +2043,12 @@ const ACTION_TRANSITION_ROWS = 6;
  * Wish's single (attacker) receipt.
  */
 const SCENE_OFF_MOVEEND_NEXT_USED_GLYPH_ROWS = 1 + ACTION_TRANSITION_ROWS;
+/**
+ * ofb1 (Scene OFF; ROM labs wsh4-s{20,50}-off, T2V s192 d13): the Wish cast turn's `attackanimation` takes Pausex20 (33 rows, EffectWish+0x9 -> MoveEnd rows 2197 .. 2200) before the end-turn Sandstorm tick
+ * (DamagingWeatherContinues+0x5, ROM 2142 print -> tick print 2207); the engine ran the tick 47 rows early. Same pause as msg175's next-"used" case, the tick's print instruction (exec 1) one row
+ * nearer the receipt: rows = receipt - opener executions + 6 + the print's execution.
+ */
+const WISH_CAST_NEXT_WEATHER_TICK_ROWS = 6;
 /** chg1: frames after the rows-to-receipt count at which a Scene OFF semi-invulnerable hide is drawn (fitted on the Dig lab, see the doc). */
 const SCENE_OFF_SEMI_INVULNERABLE_HIDE_LEAD = 2;
 
@@ -2533,9 +2539,11 @@ function sceneOffNoHitPauseFrames(
     if (payload.kind === "set-battler-sprite-visibility" && candidate.provenance?.opcodeName === "B_SCR_OP_MOVEEND" && !held) {
       const following = events[index + 1];
       const used = following?.provenance?.instructionExecution;
-      if (following === undefined || used === undefined || used >= next || following.payload.kind !== "message"
-        || following.payload.messageId !== "STRINGID_USEDMOVE") return null;
-      const frames = next - opener + SCENE_OFF_MOVEEND_NEXT_USED_GLYPH_ROWS + used - 1 - 1 - presented - skipped;
+      if (following === undefined || used === undefined || used >= next || following.payload.kind !== "message") return null;
+      const weatherTick = following.provenance?.sourceLabel === "BattleScript_DamagingWeatherContinues";
+      if (!weatherTick && following.payload.messageId !== "STRINGID_USEDMOVE") return null;
+      const frames = weatherTick ? next - opener + WISH_CAST_NEXT_WEATHER_TICK_ROWS + used - presented - skipped
+        : next - opener + SCENE_OFF_MOVEEND_NEXT_USED_GLYPH_ROWS + used - 1 - 1 - presented - skipped;
       return frames > 0 ? frames : null;
     }
     const lead = payload.kind === "message" || payload.kind === "set-battler-status-data"

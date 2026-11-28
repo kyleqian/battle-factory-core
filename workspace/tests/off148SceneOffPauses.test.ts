@@ -240,8 +240,17 @@ describe("off148: Scene OFF no-hit pause remainder", () => {
   });
 
   // offs152: Roar / Whirlwind / Baton Pass's `returntoball` receipt is now measured (tests/offs152SceneOffForcedSwitch.test.ts).
-  it("unmeasured next receipts keep no pause: sprite-visibility next (Wish), a held print before the attack (Magnitude, a Magic Coat bounce)", () => {
-    for (const [seed, move, attacker, heldPrint] of [[41, 273, 0, false], [286, 222, 1, true], [682, 184, 1, true]] as const) {
+  // ofb1: a Wish cast followed by the end-turn Sandstorm tick takes EffectWish+0x9's Pausex20 + the MoveEnd rows: ROM wsh4-s20-off cast print 2142 -> tick print 2207 (47 rows after the receipt's command).
+  it("Wish followed by the Sandstorm tick: the 47-row pause (wsh4-s20-off ROM 2142 -> 2207)", () => {
+    const bodies = noHitBodies(battleUses(41, "off"), 273, 0);
+    expect(bodies.length).toBeGreaterThan(0);
+    const paused = bodies.filter((use) => pauseOf(use) !== undefined);
+    expect(paused.length).toBeGreaterThan(0);
+    for (const use of paused) expect(pauseOf(use).timing).toEqual({ minimumFrames: 47 });
+  });
+
+  it("unmeasured next receipts keep no pause: a held print before the attack (Magnitude, a Magic Coat bounce)", () => {
+    for (const [seed, move, attacker, heldPrint] of [[286, 222, 1, true], [682, 184, 1, true]] as const) {
       const bodies = noHitBodies(battleUses(seed, "off"), move, attacker)
         .filter((u) => !heldPrint || u.follow.some((r) => r[1] === "message" && r[0] < u.attack![0]));
       expect(bodies.length).toBeGreaterThan(0);

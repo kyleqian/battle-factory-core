@@ -12,7 +12,7 @@ type Engine = ReturnType<typeof createInitialState>;
 const appTracePath = "../tools/compare/appTrace.ts";
 const { labBackedStage } = (await import(/* @vite-ignore */ appTracePath)) as { labBackedStage: (file: string, state: Engine, rngSeed?: number, scene?: "on" | "off", romTrainer?: boolean) => Engine };
 
-function se239(lab: string): number[] {
+function seFrames(lab: string, id: number): number[] {
   const request = JSON.parse(readFileSync(new URL(`../tools/battle-lab/${lab}.json`, import.meta.url), "utf8")) as { trace: { segments: Array<{ frames: number }> } };
   let state: Engine = labBackedStage(`${lab}.json`, createInitialState({ appRoute: "generated-orchestrator", battleScene: "off" }), undefined, "off", true);
   const total = request.trace.segments.reduce((n, s) => n + s.frames, 0);
@@ -21,10 +21,12 @@ function se239(lab: string): number[] {
     if (advance.frame > total) break;
     const result = collectSoundTick(state.frame + 1, () => tick(state, advance.buttons));
     state = result.result;
-    for (const e of result.events) if (e.kind === "se" && e.id === 239) frames.push(e.frame);
+    for (const e of result.events) if (e.kind === "se" && e.id === id) frames.push(e.frame);
   }
   return frames;
 }
+
+const se239 = (lab: string): number[] => seFrames(lab, 239);
 
 describe("Scene OFF stat berry after a weather tick / Shell Bell heal (ofb1)", () => {
   for (const berry of ["liechi", "salac", "petaya"]) {
@@ -32,5 +34,16 @@ describe("Scene OFF stat berry after a weather tick / Shell Bell heal (ofb1)", (
     it(`ofb1-swf-${berry}-off: SE 239 on the ROM row 2325`, { timeout: 180_000 }, () => expect(se239(`ofb1-swf-${berry}-off`)).toEqual([2325]));
     it(`ofb1-sbf-${berry}-off: SE 239 on the ROM row 546 after the Shell Bell heal`, { timeout: 180_000 }, () => expect(se239(`ofb1-sbf-${berry}-off`)).toEqual([546]));
     it(`ofb1-sbp-${berry}-off: SE 239 on the ROM row 550 after the Shell Bell heal`, { timeout: 180_000 }, () => expect(se239(`ofb1-sbp-${berry}-off`)).toEqual([550]));
+  }
+});
+
+// ofb1: the Wish cast turn's Pausex20 (EffectWish+0x9 attackanimation -> MoveEnd rows) delays the end-turn Sandstorm tick: ROM wsh4-s{20,50}-off, cast print 2142, tick print 2207 (the engine ran it 47 rows early); its hit SE 13 rows 2405 / 2562.
+describe("Scene OFF Wish cast turn then the weather tick (ofb1)", () => {
+  for (const lab of ["wsh4-s20-off", "wsh4-s50-off"]) {
+    it(`${lab}: the cast turn's tick SE 13 on the ROM rows 2405 / 2562`, { timeout: 180_000 }, () => {
+      const frames = seFrames(lab, 13);
+      expect(frames).toContain(2405);
+      expect(frames).toContain(2562);
+    });
   }
 });
