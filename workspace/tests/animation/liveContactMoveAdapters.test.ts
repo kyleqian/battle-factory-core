@@ -37,7 +37,7 @@ const cases = [
   { id: 158, move: "HYPER_FANG", duration: 107, effectAge: 40 },
   { id: 163, move: "SLASH", duration: 46, effectAge: 15 },
   { id: 242, move: "CRUNCH", duration: 142, effectAge: 65 },
-  { id: 305, move: "POISON_FANG", duration: 104, effectAge: 20 },
+  { id: 305, move: "POISON_FANG", duration: 106, effectAge: 20 },
   { id: 306, move: "CRUSH_CLAW", duration: 69, effectAge: 35 },
   { id: 337, move: "DRAGON_CLAW", duration: 137, effectAge: 55 },
 ] as const;

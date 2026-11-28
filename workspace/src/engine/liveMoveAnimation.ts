@@ -1406,7 +1406,7 @@ function liveMoveAnimationDurationOf(
     case 257: return 168; // Heat Wave source body through cleanup.
     case 281: return YAWN_CLEANUP_AGE + 1;
     case 287: return REFRESH_FRAME_COUNT;
-    case 305: return 104; // Poison Fang body through blend/monbg cleanup.
+    case 305: return 106; // Poison Fang body through blend/monbg cleanup (psn4: +2 rows, ROM SE 13 at 183 vs 181 in the fang-neutral-on lab).
     case 306: return 69; // Crush Claw body through inactive cleanup.
     case 320: return GRASS_WHISTLE_WINDOW_FRAMES;
     // The opponent-front script drops its final wave one source row earlier.
