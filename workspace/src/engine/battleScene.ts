@@ -13,6 +13,7 @@ import { ingrainHealAtCommandAge } from "../animation/ingrainHeal.ts";
 import { turnTrapBindWrapAtAge } from "../animation/turnTrapBindWrap.ts";
 import { turnTrapBranchOf } from "./turnTrapBranch.ts";
 import { itemKnockoffAtAge } from "../animation/itemKnockoff.ts";
+import { itemStealAtAge } from "../animation/itemSteal.ts";
 import { focusBandRowAtAge } from "../animation/focusBand.ts";
 import { futureSightHitRowAtAge } from "../animation/futureSightHit.ts";
 import { psychicBgPaletteRowAtAge as psychicBgRingPaletteAtCount } from "../animation/psychicBackground.ts";
@@ -8156,6 +8157,8 @@ export type GeneralAnimationRenderView = Readonly<{
   }>;
   /** kno3: General_ItemKnockoff's ITEM_BAG sprite (src/animation/itemKnockoff.ts), drawn over the battlers. */
   itemKnockoff?: NonNullable<ReturnType<typeof itemKnockoffAtAge>>;
+  /** ibg1: the bag sits behind the player's battler (an opponent's item steal). */
+  itemKnockoffBehindPlayer?: true;
   /** ing1: General_IngrainHeal's displayed state (src/animation/ingrainHeal.ts): the green BG blend, absorption orbs and blue stars. */
   ingrainHeal?: NonNullable<ReturnType<typeof ingrainHealAtCommandAge>>;
   /** trp1: General_TurnTrap's Status_BindWrap tendrils (src/animation/turnTrapBindWrap.ts), drawn over the battlers. */
@@ -8191,7 +8194,7 @@ export function generalAnimationRenderView(view: BattleResolutionPresentationRen
   if (effect?.type === "general-animation" && effect.animation === "WISH_HEAL") return wishHealRenderView(view, effect);
   if (effect?.type === "general-animation" && effect.animation === "INGRAIN_HEAL") return ingrainHealRenderView(view, effect);
   if (effect?.type === "general-animation" && effect.animation === "TURN_TRAP") return turnTrapRenderView(view, effect);
-  if (effect?.type === "general-animation" && effect.animation === "ITEM_KNOCKOFF") return itemKnockoffRenderView(view, effect);
+  if (effect?.type === "general-animation" && (effect.animation === "ITEM_KNOCKOFF" || effect.animation === "ITEM_STEAL")) return itemKnockoffRenderView(view, effect);
   if (effect?.type === "general-animation" && effect.animation === "FUTURE_SIGHT_HIT") return futureSightHitRenderView(view, effect);
   if (effect?.type !== "general-animation" || effect.animation !== "FOCUS_PUNCH_SETUP") return null;
   if (effect.age < 0) return null;
@@ -8412,7 +8415,8 @@ function turnTrapRenderView(
 }
 
 /**
- * kno3: B_ANIM_ITEM_KNOCKOFF's General_ItemKnockoff over the field as it is, either target side: the ITEM_BAG sprite flies from the target's
+ * kno3 / ibg1: B_ANIM_ITEM_KNOCKOFF's General_ItemKnockoff (and B_ANIM_ITEM_STEAL's General_ItemSteal, itemSteal.ts: the bag flies from the victim to the
+ * thief) over the field as it is, either target side: the ITEM_BAG sprite flies from the target's
  * GetBattlerSpriteCoord to the screen edge behind it. The opponent stands at its tracked front idle rest and an elevated opponent's shadow
  * hides while the script runs.
  */
@@ -8429,11 +8433,14 @@ function itemKnockoffRenderView(
     origin: Object.freeze({ x: view.fieldArt.opponent.origin.x + rest.x2, y: view.fieldArt.opponent.origin.y + rest.y2 }),
   });
   const fieldArt = opponent === view.fieldArt.opponent ? view.fieldArt : Object.freeze({ ...view.fieldArt, opponent });
-  const bag = itemKnockoffAtAge(effect.age, side, liveBattlerAnchors(side, view.fieldArt).picOffsetPoint);
+  const bag = effect.animation === "ITEM_STEAL"
+    ? itemStealAtAge(effect.age, side, side === "player" ? "opponent" : "player")
+    : itemKnockoffAtAge(effect.age, side, liveBattlerAnchors(side, view.fieldArt).picOffsetPoint);
   return Object.freeze({
     view: Object.freeze({ ...view, fieldArt, postBodyShadowHidden: view.postBodyShadowHidden || (side === "opponent" && effect.age >= 0) }),
     sprites: Object.freeze([]),
     ...(bag === null ? {} : { itemKnockoff: bag }),
+    ...(bag !== null && effect.animation === "ITEM_STEAL" && side === "player" ? { itemKnockoffBehindPlayer: true as const } : {}),
   });
 }
 
@@ -56103,6 +56110,15 @@ export function renderBattleResolutionSceneOffView(
       }
     }
   }
+  const drawItemBag = (): void => {
+    const bag = generalAnimation!.itemKnockoff!;
+    drawSpriteSheetAffineRotate(
+      fb, covetArt.itemBag.tileset, covetArt.itemBag.palette, bag.x, bag.y + bag.y2,
+      bag.matrix.a, bag.matrix.b, bag.matrix.c, bag.matrix.d, undefined, false,
+    );
+  };
+  // ibg1: a steal by the opponent draws the bag at its thief's subpriority + 2, behind the player's battler.
+  if (generalAnimation?.itemKnockoff && generalAnimation.itemKnockoffBehindPlayer) drawItemBag();
   if (view.visibility.player.sprite) {
     if (
       faint?.battler === 0
@@ -56188,13 +56204,7 @@ export function renderBattleResolutionSceneOffView(
       drawSpriteSheet(fb, subTileset(moonlightArt.blueStar.tileset, star.frame * 4, 4), moonlightArt.blueStar.palette, star.x - 16, star.y - 16);
     }
   }
-  if (generalAnimation?.itemKnockoff) {
-    const bag = generalAnimation.itemKnockoff;
-    drawSpriteSheetAffineRotate(
-      fb, covetArt.itemBag.tileset, covetArt.itemBag.palette, bag.x, bag.y + bag.y2,
-      bag.matrix.a, bag.matrix.b, bag.matrix.c, bag.matrix.d, undefined, false,
-    );
-  }
+  if (generalAnimation?.itemKnockoff && !generalAnimation.itemKnockoffBehindPlayer) drawItemBag();
   if (fade?.bgCopy) drawSubstituteFadeBgCopy(fb, fade.bgCopy);
   if (view.visibility.opponent.healthbox) {
     drawSendOutHealthbox(

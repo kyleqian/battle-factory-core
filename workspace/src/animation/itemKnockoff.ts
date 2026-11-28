@@ -19,14 +19,14 @@ export const ITEM_KNOCKOFF_PATH_ROWS = 40;
 /** GetBattlerSpriteCoord(target, BATTLER_COORD_Y) (sBattlerCoords, singles); the path ends at that + 10. */
 export const ITEM_KNOCKOFF_BATTLER_COORD_Y: Readonly<Record<ItemKnockoffSide, number>> = Object.freeze({ player: 80, opponent: 40 });
 
-function matrixForAngle(angle: number): ItemKnockoffBag["matrix"] {
+export function matrixForAngle(angle: number): ItemKnockoffBag["matrix"] {
   const a = GBA_SINE_TABLE_256[(angle + 64) & 0xff]!;
   const b = GBA_SINE_TABLE_256[angle & 0xff]!;
   return { a, b, c: -b, d: a };
 }
 
 /** The falling-bag affine anim's rotation on the sprite's `row`th row after its create row (row 1 = the first callback). */
-function angleAtRow(row: number): number {
+export function angleAtRow(row: number): number {
   if (row >= 1 && row <= 9) return 8 + (row - 1) * 4;
   if (row >= 10 && row <= 29) return 36 - (row - 10) * 4;
   if (row >= 30 && row <= 39) return -36 + (row - 30) * 4;
