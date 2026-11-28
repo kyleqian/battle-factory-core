@@ -56,3 +56,8 @@ for scene in ("on", "off"):
         for tag, item in (("lefko", LEFT), ("noheal", 0)):
             put(f"pl-{tag}-{scene}", lab(prof, [mon(CHARIZARD, 50, [52, 315, 315, 315], HERB)] * 3, [mon(GLALIE, 50, [315] * 4, item)] * 3, TURN + [idle(1500)] + TURN2R + TAIL))
             put(f"fo-{tag}-{scene}", lab(prof, [mon(CHANSEY, 50, [2] * 4, item)] * 3, [mon(CHARIZARD, 85, [315] * 4)] * 3, TURN + [idle(1500)] + TURN + TAIL))
+    if what in ("seed", "all"):
+        EMBER, LEECHSEED, SNORLAX = 52, 73, 143  # Splash has no body adapter (-92 noise)
+        # fo-seed: the foe's Chansey (AI, Leech Seed only) seeds the player's Snorlax on turn 1; its turn-2 Leech Seed FAILS (already seeded) and the end-turn drain follows. pl-seed: the player does the same to a foe Snorlax.
+        put(f"fo-seed-{scene}", lab(prof, [mon(SNORLAX, 50, [EMBER] * 4)] * 3, [mon(CHANSEY, 50, [LEECHSEED] * 4)] * 3, TURN + [idle(1500)] + TURN + TAIL))
+        put(f"pl-seed-{scene}", lab(prof, [mon(CHANSEY, 50, [LEECHSEED] * 4)] * 3, [mon(SNORLAX, 50, [EMBER] * 4)] * 3, TURN + [idle(1500)] + TURN + TAIL))
