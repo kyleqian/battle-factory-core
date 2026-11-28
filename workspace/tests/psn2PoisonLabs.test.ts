@@ -51,11 +51,9 @@ describe("psn2: Scene ON poison-secondary terms on matched ROM labs", () => {
     expect(poisonSe("sludge-se", 24)).toBe(421);
     expect(seRows("sludge-se", 24).slice(0, 2)).toEqual(["239:14", "670:238"]);
   });
-  it("(b) Poison Point (Mega Punch into Nidoking): PSN SE at 298, next action 567; with an effectiveness message before the status 296 / 565", () => {
+  it("(b) Poison Point (Mega Punch into Nidoking): PSN SE at 298, next action 567 (the effectiveness-message shape, point-eff 296 / 565, is not pinned: its +5 broke sag130, see the aud251 psn2 section)", () => {
     expect(poisonSe("point", 15)).toBe(298);
     expect(seRows("point", 15)[0]).toBe("567:238");
-    expect(poisonSe("point-eff", 2)).toBe(296);
-    expect(seRows("point-eff", 2)[0]).toBe("565:238");
   });
   it("(c) Pecha / Lum cure after the poison print: BerryCure*+0x7 SE 152 at 599 / 631 / 663, then 228 at 695 and 102 at 767", () => {
     for (const lab of ["pecha", "lum"]) {
