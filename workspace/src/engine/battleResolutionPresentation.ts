@@ -9224,6 +9224,8 @@ function laterActionPrintU(state: BattleResolutionPresentationState): number | n
   }
   return null;
 }
+// eqk2: the Earthquake-class body (L 11 / 12) is the only one whose later-action clock after an unprinted head is ROM-measured; L 5 / 8 bodies stay on the turn lead.
+const LONG_BODY_LEAD_MIN_L = 10;
 const UNPRINTED_BODY_HEAD_MESSAGES: ReadonlySet<string> = new Set(["STRINGID_PKMNWOKEUP", "STRINGID_PKMNINLOVE", "STRINGID_PKMNISCONFUSED", "STRINGID_PKMNFASTASLEEP"]);
 function laterActionAfterUnprintedBody(state: BattleResolutionPresentationState): boolean {
   const segment = state.segments[0];
@@ -9237,8 +9239,9 @@ function laterActionAfterUnprintedBody(state: BattleResolutionPresentationState)
   }
   const before = segment.events.slice(0, Math.max(ownUsed, 0));
   const messageIds = before.flatMap((event) => (event.payload.kind === "message" ? [event.payload.messageId] : []));
+  const longBody = command.type === "move-animation" && (command.timing.bodyLeadFrames ?? 0) >= LONG_BODY_LEAD_MIN_L;
   return ownUsed > 0 && messageIds.some((id) => SEMI_INVULNERABLE_CHARGE_MESSAGES.has(id) || UNPRINTED_BODY_HEAD_MESSAGES.has(id))
-    && !messageIds.some((id) => id === "STRINGID_USEDMOVE" || id === "STRINGID_ITHURTCONFUSION");
+    && !messageIds.some((id) => id === "STRINGID_USEDMOVE" || (id === "STRINGID_ITHURTCONFUSION" && !longBody));
 }
 function actionSoundLeadBase(state: BattleResolutionPresentationState): number {
   const u = laterActionPrintU(state);
