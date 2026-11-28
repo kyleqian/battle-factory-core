@@ -3957,8 +3957,22 @@ const ALL_STATS_UP_PRINT_EXTRA_HOLD_ROWS = 1;
  * (start = exec - 1), so the command starts (4 - exec lead) rows later; the first stat print keeps rcl1's hold (1 + the same exec lead).
  */
 const ALL_STATS_UP_AFTER_RESULT_MESSAGE_EXEC_ROWS = 4;
+/**
+ * fmh1 (docs/aud251-s11-scoreboard-refresh.md "fmh1"): Overheat / Superpower's `BattleScript_SAtkDown2` after the hit's super-effective / not-very-effective print. ROM labs fmh1-pl-{noheal,lefko}-on
+ * (A press at the "It's super effective!" print's first glyph G): exec G + 96 against the engine's G + 94, the SE 245 2 rows early and the following stat print's first glyph 4 rows early (the engine's
+ * ends of the `stat` command and print hold were exact on the neutral labs). The command starts 2 rows later and the print holds 2 rows more after it.
+ */
+const SATK_DOWN2_AFTER_RESULT_SE_ROWS = 2;
+const SATK_DOWN2_AFTER_RESULT_PRINT_ROWS = 4;
+function satkDown2AfterResultMessage(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  if (events[index]!.provenance?.sourceLabel !== "BattleScript_SAtkDown2") return false;
+  return precededByResultMessage(events, index);
+}
 function allStatsUpAfterResultMessage(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
   if (events[index]!.provenance?.programCounter !== ALL_STATS_UP_ANIMATION_PC) return false;
+  return precededByResultMessage(events, index);
+}
+function precededByResultMessage(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
   for (let back = index - 1; back >= 0; back -= 1) {
     const payload = events[back]!.payload;
     if (payload.kind === "message") {
@@ -8038,12 +8052,13 @@ export function projectBattleResolutionCommands(
       if (params !== null) {
         const afterResult = allStatsUpAfterResultMessage(events, index);
         const execLead = (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 ? HP_STATS_CHANGE_EXEC_TAIL_FRAMES - HP_STATS_CHANGE_TAIL_FRAMES : 0;
-        const resultLead = afterResult ? ALL_STATS_UP_AFTER_RESULT_MESSAGE_EXEC_ROWS - execLead : 0;
+        const satkDown2 = satkDown2AfterResultMessage(events, index);
+        const resultLead = afterResult ? ALL_STATS_UP_AFTER_RESULT_MESSAGE_EXEC_ROWS - execLead : satkDown2 ? SATK_DOWN2_AFTER_RESULT_SE_ROWS : 0;
         const seGate = sgs134RequestSeGate(events, index, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0) + resultLead;
         statsChanges.push({
           at: commands.length, battler: singlesBattler(payload.battler ?? -1, "stats change"), sequence: event.sequence,
           argument: params.animArg, frames: seGate + statsChangeSpan(params).addedRows, seGate,
-          extraHold: afterResult ? ALL_STATS_UP_PRINT_EXTRA_HOLD_ROWS + execLead : 0,
+          extraHold: afterResult ? ALL_STATS_UP_PRINT_EXTRA_HOLD_ROWS + execLead : satkDown2 ? SATK_DOWN2_AFTER_RESULT_PRINT_ROWS - SATK_DOWN2_AFTER_RESULT_SE_ROWS : 0,
         });
       }
       continue;
