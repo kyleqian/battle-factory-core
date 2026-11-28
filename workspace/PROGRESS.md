@@ -5,6 +5,10 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-11-28 — dig1 (ts worker): Shadow Punch hit SE +5 -> 0 (`bafcfa2e7`); Heal Bell tail recipe not landed
+State: landed; labs sp-{player,foe} mass 64 / 48 -> 14 / 12, T2Y 861 -> 839, T2W 2402 -> 2362, others and T2U equal, census 0..199 digest identical. Did: static trail trim 5 / 4 rows on the presented Shadow Punch command only.
+Next: Heal Bell tail strike +4 / charge +3 (tools/integration/dig1/recipe-healbell-tail.patch); Fake Out failure shape. Notes: docs/aud251-s11-scoreboard-refresh.md "dig1".
+
 ## 2026-11-28 — ofb2 (ts worker): Scene ON stat-berry raise after a weather tick / Shell Bell heal (`cfb288e48`), Wish heal turn weather tick (`29f5b23d0`)
 State: both committed; swp / swf ON labs mass 0, wsh4-s{20,50}-off mass 0; T2V ON 2,398 -> 2,347, OFF 1,017 -> 994, other corpora +-3. Did: ON SE 239 age -3, held-item script lead, print +1; WishComesTrue -> tick +5.
 Next: (c) T2V s7770 d59 Shell Bell hp row (not started); sbp / sbf ON labs inherit Dragon Rage +2. Notes: docs/aud251-s11-scoreboard-refresh.md "ofb2".
