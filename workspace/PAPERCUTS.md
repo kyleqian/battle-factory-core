@@ -15,6 +15,10 @@ history.
 - **`t2z1/runq.sh` leaves a stale `lock-*` dir after a timeout kill** (the next run stalls until it is removed by hand), and two instances sharing one target overshoot the seed count (t2w1: a 13th ON seed).
 - **`soundScoreboard.py` needs per-scene symlink dirs** (every scorer builds them; `tools/integration/t2w1/score.sh` now does); **`t2k4/probe.sh` keeps one rom.json per seed** (`--force` to re-capture); **the `bigwin` d-number does not match the probe's segment for end-of-turn heals** (t2w1 used `hcr3mCmp.py --span -40:1600`).
 - **`labCompare` windows end at the faint print unless the lab scripts A presses** (fsm1).
+- **A fresh worker worktree has no `.integration/`**: `rescoreAll.sh` falls back to the main checkout's corpora, but `t2k4/probe.sh` needs `T2K4_T2_DIR`, earlier steps' probe evidence is not findable, and `--reuse-rom` fails (asr1, rzw1, wsh4, atr1; ~5-10 min each). `probe.sh` also has no engine-only mode (asr1).
+- **Corpus baselines are re-derived by hand per step** (no per-commit baseline snapshot; bbk1's PROGRESS baselines were stale for ohs1 / rzw1, ~10 min each), and a seed that fails in `rescoreAll.sh` silently drops out of TOTAL (bbk1): check the aligned-seed count.
+- **`vitest related` on `battleResolutionPresentation.ts` selects ~600 files** and no shard fits one 10-minute call under load (chb3 ~25 min); long foreground calls auto-background at the tool limit (pau1, psn2).
+- **Labs: same-species speed ties reorder turns, the mechanicLab does not run Sand Stream, Tackle / Pound / Scratch / Strength have no live body** (wsh4, t2k15, psn2).
 
 ## Worker / supervisor friction, 2026-11-26 run
 
