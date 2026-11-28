@@ -1043,7 +1043,7 @@ Scene OFF corpora were not rescored (gate is unreachable in OFF: `sceneOffOf` re
 
 Left:
 - T2Z s3815 d17 and s6454 d1 / d5: no seed mass change after the three gates, so their head shape is none of the above (not probed to a lab in this step). They stay unlanded; probe rows for the other windows are in `.integration/evidence/eqk2/an-*/p/on/`.
-- The remaining -1 on every landed lab (conf / slp / dig) is the first-row print / SE alignment, not the body clock.
+- Every landed lab keeps a -1 on the Earthquake SE (and a -1 on one print); not attributed in this step.
 - Shape d (a wake-up whose failed move printed an earlier USEDMOVE without a body) was not built as a lab and is not gated.
 
 PAPERCUT: `labCompare.sh` run in the foreground with 8 labs x 4 code states exceeded the 600 s tool limit and was moved to the background; a polling `until pgrep -f labCompare.sh` loop then matched itself and never ended, ~15 minutes lost.
