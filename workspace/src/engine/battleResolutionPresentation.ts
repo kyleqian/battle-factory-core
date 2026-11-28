@@ -2283,9 +2283,9 @@ const ACTION_TRANSITION_WAIT_ROWS: Readonly<Record<string, number>> = Object.fre
  */
 const IN_SEGMENT_TURN_BOUNDARY_ROWS = 9;
 function inSegmentTurnBoundary(events: readonly BattleKernelSemanticEvent[], receiptIndex: number, usedEvent: BattleKernelSemanticEvent): boolean {
-  if (usedEvent.payload.kind !== "message") return false;
+  if (usedEvent.payload.kind !== "message" || usedEvent.payload.messageId !== "STRINGID_USEDMOVE" || !LOCKED_CONTINUATION_PRINT_LABELS.has(usedEvent.provenance?.sourceLabel ?? "")) return false;
   const attacker = usedEvent.payload.actionSnapshot?.attacker;
-  if (attacker === undefined) return false;
+  if (attacker === undefined || !LOCKED_CONTINUATION_MOVES.has(usedEvent.payload.actionSnapshot?.currentMove ?? -1)) return false;
   const heads: number[] = [];
   let waiting = true;
   for (let index = 0; index < receiptIndex; index += 1) {
