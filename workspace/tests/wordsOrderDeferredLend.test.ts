@@ -424,8 +424,8 @@ describe("words46: ordinary rain route (generated rentals, production seams)", (
     expect(rainFrames.length).toBeGreaterThan(100);
     expect(new Set(rainFrames.map((f) => `${f.moveId}/${f.attacker}`))).toEqual(new Set(["291/1"]));
     // dive70: the opponent's Dive setup (115 rows) and, since the attack body adapter, its attack body (93 rows), both through the marker
-    // iu120: each body holds age 0 over its P pre rows (tests/helpers/iu120Rows.ts).
-    expect(rainFrames.map((f) => f.age)).toEqual([...iu120EffectAges(291, 115, "opponent"), ...iu120EffectAges(291, 93, "opponent")]);
+    // iu120: each body holds age 0 over its P pre rows (tests/helpers/iu120Rows.ts). The setup has no shape-A lead; the strike body does (lsw1-dive-squirtle-on).
+    expect(rainFrames.map((f) => f.age)).toEqual([...iu120EffectAges(291, 115, "opponent", 0), ...iu120EffectAges(291, 93, "opponent")]);
     // a different presentation seed: different words, the same logic
     expect(B.run.boundaries).toEqual(A.run.boundaries);
     expect(B.run.state.facilityState).toEqual(A.run.state.facilityState);
