@@ -1,6 +1,7 @@
 // ofb1 (docs/aud251-s11-scoreboard-refresh.md "ofb1"): Scene OFF stat-raise berry taken to its pinch HP by the Sandstorm tick. BattleScript_BerryStatRaiseEnd2 waits a Pausex20 (33 rows)
 // after the loop's ContinuesEnd: ROM labs tools/integration/ofb1/genLabs.py (labCompare.sh --scene off): SE 239 at 807 (player carrier, tick row 756 -> StatUp+0x7 803) / 2325 (foe carrier).
-// Before the edit the raise was 44 rows early (763 / 2281).
+// Before the edit the raise was 44 rows early (763 / 2281). Shell Bell heal then the berry (ofb1-sb{p,f}-*): the heal's `datahpupdate` row 497 -> StatUp+0x7 542 (SE 546 foe carrier / 550 player carrier;
+// the engine's raise was 43 rows early) and the print 620, one row after the command's hold as sse1's.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { collectSoundTick } from "../src/audio/soundEvents.ts";
@@ -25,9 +26,11 @@ function se239(lab: string): number[] {
   return frames;
 }
 
-describe("Scene OFF stat berry after a weather tick (ofb1)", () => {
+describe("Scene OFF stat berry after a weather tick / Shell Bell heal (ofb1)", () => {
   for (const berry of ["liechi", "salac", "petaya"]) {
     it(`ofb1-swp-${berry}-off: SE 239 on the ROM row 807`, { timeout: 180_000 }, () => expect(se239(`ofb1-swp-${berry}-off`)).toEqual([807]));
     it(`ofb1-swf-${berry}-off: SE 239 on the ROM row 2325`, { timeout: 180_000 }, () => expect(se239(`ofb1-swf-${berry}-off`)).toEqual([2325]));
+    it(`ofb1-sbf-${berry}-off: SE 239 on the ROM row 546 after the Shell Bell heal`, { timeout: 180_000 }, () => expect(se239(`ofb1-sbf-${berry}-off`)).toEqual([546]));
+    it(`ofb1-sbp-${berry}-off: SE 239 on the ROM row 550 after the Shell Bell heal`, { timeout: 180_000 }, () => expect(se239(`ofb1-sbp-${berry}-off`)).toEqual([550]));
   }
 });
