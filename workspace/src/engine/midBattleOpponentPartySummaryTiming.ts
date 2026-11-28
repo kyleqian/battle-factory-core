@@ -33,11 +33,17 @@ export function weatherTailFrames(battlersAfterFaintedInTurnOrder: number): numb
   return OPPONENT_SUMMARY_WEATHER_TAIL_BASE_FRAMES + OPPONENT_SUMMARY_WEATHER_TAIL_ITERATION_FRAMES * battlersAfterFaintedInTurnOrder;
 }
 
+/**
+ * psm1 (labs psm1-bothko-{player,foe}-{on,off}, ROM `FaintedMonTryChoose+0x6` ex2 -> `FaintedMonSendOutNew+0x2` SE 114 7 rows after the command's first row, both scenes; T2U s5959 d1, T2V s9995 d1, T2Y s4392 d9 / s6449 d1, T2Z s235 d5):
+ * the foe's summary after the player's replacement of a double faint. The segment starts at the player's send-in, so it holds no faint of its own and the script's HandleFaintedMon -> TryChoose rows run inside this command.
+ */
+export const OPPONENT_SUMMARY_AFTER_PLAYER_REPLACEMENT_LEAD_FRAMES = 7;
+
 export type OpponentPartySummaryTiming = Readonly<{ minimumFrames: number; leadFrames: number }>;
 
 /** The opponent draw command's duration: the optional script lead, then the controller hold to the next print's first glyph. */
-export function opponentPartySummaryDrawTiming(afterFaint: boolean, voluntarySwitch = false, choiceExtraFrames = 0, afterShellBellHeal = false, weatherTailRows = 0): OpponentPartySummaryTiming {
-  const leadFrames = afterFaint ? OPPONENT_SUMMARY_FAINT_LEAD_FRAMES + choiceExtraFrames + weatherTailRows - (afterShellBellHeal ? OPPONENT_SUMMARY_SHELL_BELL_LEAD_FRAMES : 0) : 0;
+export function opponentPartySummaryDrawTiming(afterFaint: boolean, voluntarySwitch = false, choiceExtraFrames = 0, afterShellBellHeal = false, weatherTailRows = 0, afterPlayerReplacement = false): OpponentPartySummaryTiming {
+  const leadFrames = afterPlayerReplacement ? OPPONENT_SUMMARY_AFTER_PLAYER_REPLACEMENT_LEAD_FRAMES : afterFaint ? OPPONENT_SUMMARY_FAINT_LEAD_FRAMES + choiceExtraFrames + weatherTailRows - (afterShellBellHeal ? OPPONENT_SUMMARY_SHELL_BELL_LEAD_FRAMES : 0) : 0;
   const switchOrder = voluntarySwitch ? OPPONENT_SUMMARY_SWITCH_ORDER_FRAMES : 0;
   return Object.freeze({ minimumFrames: leadFrames + OPPONENT_SUMMARY_HOLD_FRAMES + switchOrder, leadFrames });
 }

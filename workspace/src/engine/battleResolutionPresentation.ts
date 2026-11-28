@@ -8493,6 +8493,7 @@ export function projectBattleResolutionCommands(
       || payload.kind === "hide-party-status-summary"
     ) {
       const battler = singlesBattler(payload.battler, "party summary");
+      const afterPlayerReplacement = battler === 1 && lastFaintBattler !== 1 && event.provenance?.sourceLabel === "BattleScript_FaintedMonSendOutNew";
       commands.push(Object.freeze({
         type: "party-summary",
         eventSequence: event.sequence,
@@ -8505,7 +8506,7 @@ export function projectBattleResolutionCommands(
             : opponentPartySummaryDrawTiming(lastFaintBattler === 1, event.provenance?.sourceLabel === "BattleScript_DoSwitchOut", (() => {
               const work = lastFaintBattler === 1 ? faintReplacementChoiceWork(beforeRules, currentField, events, index) : null;
               return work === null ? 0 : aiReplacementChoiceExtraFrames(work);
-            })(), commands[commands.length - 1]?.type === "hp" && (commands[commands.length - 1]!.timing === SHELL_BELL_HP_TIMING || commands[commands.length - 1]!.timing === SHELL_BELL_KO_SEND_IN_ON_HP_TIMING), lastFaintBattler === 1 ? weatherKoTailRows(events, index, afterRules) : 0)
+            })(), commands[commands.length - 1]?.type === "hp" && (commands[commands.length - 1]!.timing === SHELL_BELL_HP_TIMING || commands[commands.length - 1]!.timing === SHELL_BELL_KO_SEND_IN_ON_HP_TIMING), lastFaintBattler === 1 ? weatherKoTailRows(events, index, afterRules) : 0, afterPlayerReplacement)
           : undefined,
       }));
       continue;
