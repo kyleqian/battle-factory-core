@@ -3290,7 +3290,7 @@ const HIT1_SHAPE_A_MOVE_IDS: ReadonlySet<number> = new Set([9, 264]);
 // the one-hit bodies whose live window is the ROM's gAnimScriptActive length + 6 (labs hsw1-*-pfirst-on, bht1-*: window - A = 6) and whose hit SE was +1 / hp start -6
 // = the shape-A signature (lead 5 in front + hit tail 1 close it exactly).
 // Then Night Shade (101), Superpower (276), Luster Purge (295), Mist Ball (296), Silver Wind (318), Signal Beam (324): hp start -7..-9 -> 0 / -1 (Luster Purge, Signal Beam were -1: their body is 1 row short of A + 1, now carried as 1 short row in LSE4_WINDOW_SHORT_ROWS: lpm1 / mhl1). bwf2: Spark (209) / Dragon Breath (225) joined once their bodies were fixed to the ROM length (windows 117 / 87).
-const HSW1_SHAPE_A_MOVE_IDS: ReadonlySet<number> = new Set([2, 5, 11, 16, 88, 265, 302, 341, 342, 343, 101, 276, 295, 296, 318, 324, 209, 225, 218, 216, 340]);
+const HSW1_SHAPE_A_MOVE_IDS: ReadonlySet<number> = new Set([2, 5, 11, 16, 88, 265, 302, 341, 342, 343, 101, 276, 295, 296, 318, 324, 209, 225, 218, 216, 340, 291]);
 // mhs1: Triple Kick (167), Bonemerang (155), Spike Cannon (131): hit 1 of the DoMultiHit / DoTripleKickAttack loops is shape A (labs mhs1-*-pfirst-on, aud242r spikecannon-player ROM trace). mhl1 (mhm1): Twineedle (41), Pin Missile (42), Rock Blast (350) joined (labs mhm1-*-pfirst-on, trim 7). Fury Attack, Bullet Seed, Icicle Spear stay out.
 const MHS1_SHAPE_A_MOVE_IDS: ReadonlySet<number> = new Set([167, 155, 131, 42, 350, 41]);
 // wfb1: the trapping moves' first hit (Bind 20, Wrap 35, Fire Spin 83, Whirlpool 250, Sand Tomb 328, Clamp 128 (clp1: its live adapter's window is the ROM's len + 1, no window term)).
@@ -4303,6 +4303,13 @@ const WEATHER_DAMAGE_PC = datahpupdatePcAfter("BattleScript_DamagingWeatherLoop"
 const RECOIL_PC = datahpupdatePcAfter("BattleScript_DoRecoil");
 const HP_RECOIL_LEAD_ROWS = 7;
 /**
+ * psm1 (ROM labs psm1-roughskin-foe-on / -off, T2U s5084 d0 held out): `BattleScript_RoughSkinActivates`'s `healthbarupdate; datahpupdate` (the passive-hp recoil, no 28-row floor): the hp
+ * command starts 7 rows before the bar (MoveEnd -> RoughSkinActivates+0xb, ROM 383 -> 390), the bar is E rows (390 -> 397) and the "is hurt by" print's first glyph follows E + 3 rows
+ * (printstring +0x10, 399 -> 400): E + 10 from the command start where the generic 28-row floor made it 11 rows late.
+ */
+const ROUGH_SKIN_PC = datahpupdatePcAfter("BattleScript_RoughSkinActivates");
+const HP_ROUGH_SKIN_TAIL_ROWS = 10;
+/**
  * fnt2 (ROM lab fnt2-absorb-se, both KO seeds 830 s2 / s6, 1415 s53): the drain's heal bar (`BattleScript_AbsorbUpdateHp`'s `healthbarupdate; datahpupdate`) after the hit's
  * effectiveness / crit print. The print's `waitmessage` ends and the script runs `resultmessage` 's tail `negativedamage; orword; jumpifability; setbyte; goto` + the
  * `healthbarupdate` row before the bar: 6 rows the print's box stays up (the recoil's 7 above, same shape). A neutral hit has no print and the target bar's `bars` tail already holds them.
@@ -4341,6 +4348,7 @@ interface HpLeadRows {
   readonly barExecution: number | undefined;
   /** The `datahpupdate` of `BattleScript_DoRecoil` (a recoil bar). */
   readonly recoil: boolean;
+  readonly roughSkin: boolean;
   /** The `datahpupdate` of `BattleScript_AbsorbUpdateHp` (a drain's heal bar). */
   readonly drain: boolean; readonly dreamEater: boolean;
   /** The next kernel event is `BattleScript_FocusBandActivates` (hpb3). */
@@ -4441,6 +4449,10 @@ function applyHpHitTails(
       continue;
     }
     const recoilPrevious = commands[index - 1];
+    if (leads.roughSkin && rest[0]?.type === "message") {
+      commands[index] = Object.freeze({ ...command, timing: Object.freeze({ minimumFrames: 0, tailFrames: HP_ROUGH_SKIN_TAIL_ROWS }) });
+      continue;
+    }
     if (leads.recoil && leads.messageRows !== null && rest[0]?.type === "message" && recoilPrevious?.type === "message") {
       commands[index - 1] = Object.freeze({ ...recoilPrevious, timing: Object.freeze({ ...recoilPrevious.timing, holdFrames: recoilPrevious.timing.holdFrames + HP_RECOIL_LEAD_ROWS }) });
       commands[index] = Object.freeze({ ...command, timing: Object.freeze({ minimumFrames: 0, tailFrames: leads.messageRows - 1 }) });
@@ -8295,7 +8307,7 @@ export function projectBattleResolutionCommands(
       const messageRows = drainRole === null ? hpMessageLeadRows(events, index) : null;
       const faintNext = drainRole === null && hpFaintNext(events, index);
       const hitEffectMessage = HP_HIT_EFFECT_OPCODES.has(events[index + 1]?.provenance?.opcodeName ?? "") || hitAllLoopEmptyBoxTiming(events, index + 1) !== null;
-      hpLeadRows.set(health.eventSequence, { tick: hpTickKind(event), wrapSecondary: events[index + 1]?.provenance?.programCounter === WRAP_SECONDARY_PC, uproarSecondary: events[index + 1]?.provenance?.programCounter === UPROAR_SECONDARY_PC, moveEndRows, messageRows, faintNext, hitEffectMessage, barExecution: health.instructionExecution, recoil: event.provenance?.programCounter === RECOIL_PC, drain: event.provenance?.programCounter === DRAIN_PC || event.provenance?.programCounter === DREAM_EATER_HEAL_PC, dreamEater: event.provenance?.programCounter === DREAM_EATER_HEAL_PC, focusBand: focusBandNext(events, index), allStatsUpNext: events[index + 1]?.provenance?.programCounter === ALL_STATS_UP_ANIMATION_PC, moveEndStatRaise: hpMoveEndStatRaise(events, index), berryStatRaiseNext: hpBerryStatRaiseNext(events, index), weatherTickBefore: hpTickKind(event) === "weather" && events.slice(0, index).some((earlier) => hpTickKind(earlier) === "weather" && earlier.payload.kind === "hp-change" && earlier.payload.battler !== battler), confusionSecondaryNext: events[index + 1]?.payload.kind === "status-animation" && events[index + 1]!.provenance?.sourceLabel === MOVE_EFFECT_CONFUSION_SCRIPT, thrashConfusesNext: events.slice(index + 1, index + 8).some((next) => next.payload.kind === "status-animation" && next.provenance?.sourceLabel === THRASH_CONFUSES_SCRIPT), paralysisSecondaryNext: events.slice(index + 1, index + 3).some((next) => next.payload.kind === "status-animation" && next.provenance?.sourceLabel === "BattleScript_MoveEffectParalysis"), poisonContactAbilityNext: events.slice(index + 1, index + 6).some((next) => next.payload.kind === "message" && next.payload.messageId === "STRINGID_PKMNPOISONEDBY"), poisonSecondaryNext: events.slice(index + 1, index + 4).some((next) => (next.payload.kind === "status-animation" || next.payload.kind === "message") && (next.provenance?.sourceLabel === "BattleScript_MoveEffectPoison" || next.provenance?.sourceLabel === "BattleScript_MoveEffectToxic")), burnFreezeSecondaryNext: events.slice(index + 1, index + 3).some((next) => next.payload.kind === "status-animation" && (next.provenance?.sourceLabel === "BattleScript_MoveEffectBurn" || next.provenance?.sourceLabel === "BattleScript_MoveEffectFreeze")), itemAnimationRows: drainRole === null ? hpItemAnimationRows(events, index) : null, wishHealNext: hitWishHealFollows(events, index), itemAnimationSeGate: drainRole === null ? hpItemAnimationSeGate(events, index) : 0, itemRestartAfterHit: drainRole === null && hpItemRestartAfterHit(events, index), pendingSeSong: drainRole === null ? pendingBattleSeSong(events, index) : null, weatherIterationsAfter: hpTickKind(event) === "weather" ? Math.max(0, singlesBattlerCount - 1 - beforeRules.battlerByTurnOrder.indexOf(battler)) : 0, barRows: seedDrainInSegment ? battleHealthBarAnimationFrames({ maxHp: (battler === 0 ? currentField.player : currentField.opponent).maxHP, from: payload.from, to: payload.to }) + 1 : 0, sceneOff: (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 });
+      hpLeadRows.set(health.eventSequence, { tick: hpTickKind(event), wrapSecondary: events[index + 1]?.provenance?.programCounter === WRAP_SECONDARY_PC, uproarSecondary: events[index + 1]?.provenance?.programCounter === UPROAR_SECONDARY_PC, moveEndRows, messageRows, faintNext, hitEffectMessage, barExecution: health.instructionExecution, recoil: event.provenance?.programCounter === RECOIL_PC, roughSkin: event.provenance?.programCounter === ROUGH_SKIN_PC, drain: event.provenance?.programCounter === DRAIN_PC || event.provenance?.programCounter === DREAM_EATER_HEAL_PC, dreamEater: event.provenance?.programCounter === DREAM_EATER_HEAL_PC, focusBand: focusBandNext(events, index), allStatsUpNext: events[index + 1]?.provenance?.programCounter === ALL_STATS_UP_ANIMATION_PC, moveEndStatRaise: hpMoveEndStatRaise(events, index), berryStatRaiseNext: hpBerryStatRaiseNext(events, index), weatherTickBefore: hpTickKind(event) === "weather" && events.slice(0, index).some((earlier) => hpTickKind(earlier) === "weather" && earlier.payload.kind === "hp-change" && earlier.payload.battler !== battler), confusionSecondaryNext: events[index + 1]?.payload.kind === "status-animation" && events[index + 1]!.provenance?.sourceLabel === MOVE_EFFECT_CONFUSION_SCRIPT, thrashConfusesNext: events.slice(index + 1, index + 8).some((next) => next.payload.kind === "status-animation" && next.provenance?.sourceLabel === THRASH_CONFUSES_SCRIPT), paralysisSecondaryNext: events.slice(index + 1, index + 3).some((next) => next.payload.kind === "status-animation" && next.provenance?.sourceLabel === "BattleScript_MoveEffectParalysis"), poisonContactAbilityNext: events.slice(index + 1, index + 6).some((next) => next.payload.kind === "message" && next.payload.messageId === "STRINGID_PKMNPOISONEDBY"), poisonSecondaryNext: events.slice(index + 1, index + 4).some((next) => (next.payload.kind === "status-animation" || next.payload.kind === "message") && (next.provenance?.sourceLabel === "BattleScript_MoveEffectPoison" || next.provenance?.sourceLabel === "BattleScript_MoveEffectToxic")), burnFreezeSecondaryNext: events.slice(index + 1, index + 3).some((next) => next.payload.kind === "status-animation" && (next.provenance?.sourceLabel === "BattleScript_MoveEffectBurn" || next.provenance?.sourceLabel === "BattleScript_MoveEffectFreeze")), itemAnimationRows: drainRole === null ? hpItemAnimationRows(events, index) : null, wishHealNext: hitWishHealFollows(events, index), itemAnimationSeGate: drainRole === null ? hpItemAnimationSeGate(events, index) : 0, itemRestartAfterHit: drainRole === null && hpItemRestartAfterHit(events, index), pendingSeSong: drainRole === null ? pendingBattleSeSong(events, index) : null, weatherIterationsAfter: hpTickKind(event) === "weather" ? Math.max(0, singlesBattlerCount - 1 - beforeRules.battlerByTurnOrder.indexOf(battler)) : 0, barRows: seedDrainInSegment ? battleHealthBarAnimationFrames({ maxHp: (battler === 0 ? currentField.player : currentField.opponent).maxHP, from: payload.from, to: payload.to }) + 1 : 0, sceneOff: (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 });
       commands.push(Object.freeze({
         type: "hp",
         eventSequence: health.eventSequence,
@@ -8552,6 +8564,7 @@ export function projectBattleResolutionCommands(
       || payload.kind === "hide-party-status-summary"
     ) {
       const battler = singlesBattler(payload.battler, "party summary");
+      const afterPlayerReplacement = battler === 1 && lastFaintBattler !== 1 && event.provenance?.sourceLabel === "BattleScript_FaintedMonSendOutNew";
       commands.push(Object.freeze({
         type: "party-summary",
         eventSequence: event.sequence,
@@ -8564,7 +8577,7 @@ export function projectBattleResolutionCommands(
             : opponentPartySummaryDrawTiming(lastFaintBattler === 1, event.provenance?.sourceLabel === "BattleScript_DoSwitchOut", (() => {
               const work = lastFaintBattler === 1 ? faintReplacementChoiceWork(beforeRules, currentField, events, index) : null;
               return work === null ? 0 : aiReplacementChoiceExtraFrames(work);
-            })(), commands[commands.length - 1]?.type === "hp" && (commands[commands.length - 1]!.timing === SHELL_BELL_HP_TIMING || commands[commands.length - 1]!.timing === SHELL_BELL_KO_SEND_IN_ON_HP_TIMING), lastFaintBattler === 1 ? weatherKoTailRows(events, index, afterRules) : 0)
+            })(), commands[commands.length - 1]?.type === "hp" && (commands[commands.length - 1]!.timing === SHELL_BELL_HP_TIMING || commands[commands.length - 1]!.timing === SHELL_BELL_KO_SEND_IN_ON_HP_TIMING), lastFaintBattler === 1 ? weatherKoTailRows(events, index, afterRules) : 0, afterPlayerReplacement)
           : undefined,
       }));
       continue;
