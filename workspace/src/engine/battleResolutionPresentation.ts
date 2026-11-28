@@ -230,6 +230,19 @@ export const ITEM_KNOCKOFF_SCRIPT_TAIL_ROWS = 3;
 export const ITEM_KNOCKOFF_OFF_HOLD_FRAMES = 35;
 /** The rows from the hit's effectivenesssound to the knocked-off controller launch's first poll, less the HP bar's rows (kno2: SE age at E = 43 + drain, +1 for the first poll; seg127 drain = |from - to|). */
 export const ITEM_KNOCKOFF_SE_FIXED_ROWS = 44;
+/**
+ * cvt1 (ROM labs cvt1-{covet,thief}-*, T2V s4941 d11): BattleScript_ItemSteal's `playanimation BS_TARGET, B_ANIM_ITEM_STEAL` (General_ItemSteal: one ITEM_BAG
+ * sprite, AnimItemSteal's 60 path rows + AnimItemSteal_Step2's 51 + 3 load + 3 tail = 117 rows from the sprite's first row). The script starts after the hit's datahpupdate (the bar's tail rows, knockoffHpTailRows: no 28-row floor), waits the same IsBattleSEPlaying gate as the knock-off (sgs134RequestSeGate, 44 fixed rows),
+ * rises one row after the instruction, and the steal print follows 3 rows after the animation. SE_M_BUBBLE2 (125) plays at animation rows 28 / 50 (target pan) and 66 (attacker pan).
+ */
+export const ITEM_STEAL_ANIMATION_ROWS = 117;
+export const ITEM_STEAL_SCRIPT_TAIL_ROWS = 3;
+export const ITEM_STEAL_SE_ROWS: readonly number[] = Object.freeze([28, 50, 66]);
+/** The Scene OFF twin: `Cmd_playanimation` takes BattleScript_Pausex20 (the hp tail carries the script rows up to it; cvt1-*-off). */
+export const ITEM_STEAL_OFF_HOLD_FRAMES = 37;
+export function itemStealCommandFrames(seGate: number): number {
+  return 1 + seGate + ITEM_STEAL_ANIMATION_ROWS + ITEM_STEAL_SCRIPT_TAIL_ROWS;
+}
 export function itemKnockoffCommandFrames(battler: 0 | 1, seGate: number): number {
   return seGate + (battler === 0 ? ITEM_KNOCKOFF_ANIMATION_ROWS_PLAYER_TARGET : ITEM_KNOCKOFF_ANIMATION_ROWS_OPPONENT_TARGET) + ITEM_KNOCKOFF_SCRIPT_TAIL_ROWS;
 }
@@ -1088,7 +1101,7 @@ export type BattleResolutionPresentationCommand =
       type: "general-animation";
       eventSequence: number;
       battler: 0 | 1;
-      animation: "FOCUS_PUNCH_SETUP" | "HELD_ITEM_EFFECT" | "LEECH_SEED_DRAIN" | "CASTFORM_CHANGE" | "WISH_HEAL" | "FUTURE_SIGHT_HIT" | "FOCUS_BAND" | "ITEM_KNOCKOFF" | "INGRAIN_HEAL" | "TURN_TRAP" | WeatherContinuesAnimation;
+      animation: "FOCUS_PUNCH_SETUP" | "HELD_ITEM_EFFECT" | "LEECH_SEED_DRAIN" | "CASTFORM_CHANGE" | "WISH_HEAL" | "FUTURE_SIGHT_HIT" | "FOCUS_BAND" | "ITEM_KNOCKOFF" | "ITEM_STEAL" | "INGRAIN_HEAL" | "TURN_TRAP" | WeatherContinuesAnimation;
       /** fpl3: a FOCUS_PUNCH_SETUP in an appended continuation segment (no handoff, so no pre-pass hold): its SE script age stays FOCUS_PUNCH_SETUP_UNHELD_SCRIPT_AGE. */
       unheldPrePass?: true;
       /** trp1: a TURN_TRAP's wrapped move (the animation event's argument; General_TurnTrap's branch follows it, turnTrapBranchOf). */
@@ -2887,8 +2900,9 @@ function heldItemEffectOffHoldFrames(
   const instruction = BATTLE_SCRIPT_PROGRAM.instructions[programCounter - 1];
   if (
     instruction?.opcodeName !== "B_SCR_OP_PLAYANIMATION"
-    || !instruction.operands.some((operand) => operand.expression === "B_ANIM_HELD_ITEM_EFFECT" || operand.expression === "B_ANIM_ITEM_KNOCKOFF" || operand.expression in WSH1_OFF_HOLD_LEAD)
+    || !instruction.operands.some((operand) => operand.expression === "B_ANIM_HELD_ITEM_EFFECT" || operand.expression === "B_ANIM_ITEM_KNOCKOFF" || operand.expression === "B_ANIM_ITEM_STEAL" || operand.expression in WSH1_OFF_HOLD_LEAD)
   ) return null;
+  if (instruction.operands.some((operand) => operand.expression === "B_ANIM_ITEM_STEAL")) return ITEM_STEAL_OFF_HOLD_FRAMES;
   if (instruction.operands.some((operand) => operand.expression === "B_ANIM_ITEM_KNOCKOFF")) return ITEM_KNOCKOFF_OFF_HOLD_FRAMES;
   const { executions, lead } = heldItemEffectExecutionsAndLead(events, messageIndex);
   const leadFrames = instruction.operands.map((operand) => WSH1_OFF_HOLD_LEAD[operand.expression]).find((value) => value !== undefined)
@@ -3126,7 +3140,7 @@ function sgs134RequestSeGate(events: readonly BattleKernelSemanticEvent[], index
     else if (previous?.kind === "hp-change" && events[index]!.provenance?.programCounter === ALL_STATS_UP_ANIMATION_PC) fixedRows = ALL_STATS_UP_SE_FIXED_ROWS;
     // sse1: Speed Boost's `playanimation` after the last hit's MoveEnd rows, Scene OFF (labs sse1-sb-hit-*: SE 13 -> the script's exec row 55 + the bar's rows).
     else if (sceneOff && events[index]!.provenance?.sourceLabel === "BattleScript_SpeedBoostActivates" && previous?.kind === "set-battler-sprite-visibility") fixedRows = SPEED_BOOST_SE_FIXED_ROWS_OFF;
-  } else if (request.animationId === "ITEM_KNOCKOFF") {
+  } else if (request.animationId === "ITEM_KNOCKOFF" || request.animationId === "ITEM_STEAL") {
     fixedRows = ITEM_KNOCKOFF_SE_FIXED_ROWS;
   } else if (request.animationId === "TURN_TRAP") {
     fixedRows = TURN_TRAP_SE_FIXED_ROWS;
@@ -3970,6 +3984,21 @@ function knockoffHpTailRows(events: readonly BattleKernelSemanticEvent[], index:
   }
   const execution = next?.provenance?.instructionExecution;
   if (next === undefined || execution === undefined) return null;
+  if (next.payload.kind === "set-battler-item") {
+    // cvt1: the hit's MOVE_EFFECT_STEAL_ITEM item moves (two events) sit between the bar and BattleScript_ItemSteal's request / print.
+    let steal: BattleKernelSemanticEvent | undefined;
+    for (let following = events.indexOf(next); following < events.length && steal === undefined; following += 1) {
+      if (events[following]!.payload.kind !== "set-battler-item") steal = events[following]!;
+    }
+    const stealExecution = steal?.provenance?.instructionExecution;
+    if (steal === undefined || stealExecution === undefined) return null;
+    if (sceneOff && steal.payload.kind === "message" && steal.payload.messageId === "STRINGID_PKMNSTOLEITEM") {
+      const rows = stealExecution - hpExecution - ITEM_KNOCKOFF_OFF_PAUSE_EXECUTIONS;
+      return rows > 0 ? rows - 1 : null;
+    }
+    if (!sceneOff && steal.payload.kind === "animation" && steal.payload.animationId === "ITEM_STEAL" && stealExecution > hpExecution) return stealExecution - hpExecution - 1 + ITEM_STEAL_MOVEEND_BLOCKED_ROWS;
+    return null;
+  }
   if (sceneOff) {
     const programCounter = next.provenance?.programCounter;
     if (next.payload.kind !== "message" || next.payload.messageId !== "STRINGID_PKMNKNOCKEDOFF" || programCounter === undefined
@@ -3983,6 +4012,8 @@ function knockoffHpTailRows(events: readonly BattleKernelSemanticEvent[], index:
 /** `BattleScript_Pausex20`'s executions (`pause B_WAIT_TIME_SHORT` = 32 blocked rows + the instruction and the `return`). */
 const ITEM_KNOCKOFF_OFF_PAUSE_EXECUTIONS = 34;
 const ITEM_KNOCKOFF_MOVEEND_BLOCKED_ROWS = 2;
+/** cvt1: the steal animation command's own rise row is counted in ITEM_STEAL_COMMAND_FRAMES, so one blocked row less than the knock-off's. */
+const ITEM_STEAL_MOVEEND_BLOCKED_ROWS = 1;
 function knockoffHpTiming(events: readonly BattleKernelSemanticEvent[], index: number, beforeRules: BattleScriptRulesContext): BattleHpTiming | null {
   const tailFrames = knockoffHpTailRows(events, index, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0);
   return tailFrames === null ? null : Object.freeze({ minimumFrames: 0, tailFrames } as const);
@@ -7522,7 +7553,7 @@ export function projectBattleResolutionCommands(
   const statsChanges: { at: number; battler: 0 | 1; sequence: number; argument: number; frames: number; seGate: number; extraHold: number }[] = [];
   let playerSendInEnd = -1;
   let foeSendInEnd = -1;
-  const heldItemEffects: { at: number; battler: 0 | 1; sequence: number; frames: number; afterStatus: boolean; berryCureSlp?: boolean; seGate?: number; trapMove?: number; animation: "HELD_ITEM_EFFECT" | "WISH_HEAL" | "FUTURE_SIGHT_HIT" | "FOCUS_BAND" | "ITEM_KNOCKOFF" | "INGRAIN_HEAL" | "TURN_TRAP" }[] = [];
+  const heldItemEffects: { at: number; battler: 0 | 1; sequence: number; frames: number; afterStatus: boolean; berryCureSlp?: boolean; seGate?: number; trapMove?: number; animation: "HELD_ITEM_EFFECT" | "WISH_HEAL" | "FUTURE_SIGHT_HIT" | "FOCUS_BAND" | "ITEM_KNOCKOFF" | "ITEM_STEAL" | "INGRAIN_HEAL" | "TURN_TRAP" }[] = [];
 
   for (let index = 0; index < events.length; index += 1) {
     const event = events[index]!;
@@ -7872,6 +7903,14 @@ export function projectBattleResolutionCommands(
         afterStatus: events[index - 1]?.payload.kind === "set-battler-status-data" && commands[commands.length - 1]?.type === "status",
         animation: "HELD_ITEM_EFFECT",
         ...(event.provenance?.sourceLabel === BERRY_CURE_SLP_SCRIPT ? { berryCureSlp: true } : {}),
+      });
+      continue;
+    }
+    if (payload.kind === "animation" && payload.animationId === "ITEM_STEAL") {
+      const seGate = sgs134RequestSeGate(events, index);
+      heldItemEffects.push({
+        at: commands.length, battler: singlesBattler(payload.battler ?? -1, "item steal animation"), sequence: event.sequence,
+        frames: itemStealCommandFrames(seGate), afterStatus: false, animation: "ITEM_STEAL", ...(seGate > 0 ? { seGate } : {}),
       });
       continue;
     }

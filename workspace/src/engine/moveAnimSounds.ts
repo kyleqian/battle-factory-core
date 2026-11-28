@@ -2,7 +2,7 @@
 // animation, at the frame the decoded script command executes. Write-only presentation (src/audio/soundEvents.ts): reads the resolution
 // presentation, never changes it. Data: src/data/gen/anim-sound-timing.json (tools/extract/extract-anim-sound-timing.ts). docs/aud242-move-anim-sounds.md.
 import { TURN_TRAP_SCRIPT_LABEL, turnTrapBranchOf, type TurnTrapBranch } from "./turnTrapBranch.ts";
-import { animSoundPan2, emitSound, type AnimPanContext } from "../audio/soundEvents.ts";
+import { animSoundPan, animSoundPan2, emitSound, type AnimPanContext } from "../audio/soundEvents.ts";
 import { moveAnimOpRows, timing, variantOf, type OpRow, type TimedOp, type VariantInputs } from "./animSoundOps.ts";
 export { moveAnimOpRows, variantOf, type OpRow, type TimedOp, type VariantInputs };
 import { scheduleAfter, CRY_MODE_ECHO_END, CRY_MODE_ECHO_START, CRY_MODE_HIGH_PITCH, CRY_MODE_ROAR_1, CRY_MODE_ROAR_2, playAnimTaskCry, scheduleAnimTaskBgmRestore, stopAnimTaskCry } from "./screenSounds.ts";
@@ -11,7 +11,7 @@ import { factoryBattleBgm } from "./battleStartSounds.ts";
 import { BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS } from "./battleScriptSourceConstants.ts";
 import type { BattleResolutionPresentationState } from "./battleResolutionPresentation.ts";
 import { LEECH_SEED_DRAIN_SCRIPT_AGE, leechSeedDrainLaunchLag, liveMoveSourceAge, moveAnimationScriptStartRow, statsChangeSourceAge } from "./battleResolutionPresentationRender.ts";
-import { bodyCLeadRuleApplies, bodyStatusTailRuleApplies, FOCUS_PUNCH_SETUP_BEHIND_SUBSTITUTE_COMMAND_FRAMES, HELD_ITEM_EFFECT_COMMAND_FRAMES, RAIN_CONTINUES_SCRIPT_START_ROWS, WEATHER_CONTINUES_LAUNCH_LEAD_ROWS, isWeatherContinuesAnimation, type BattleStatusAnimationName, type WeatherContinuesAnimation } from "./battleResolutionPresentation.ts";
+import { ITEM_STEAL_SE_ROWS, bodyCLeadRuleApplies, bodyStatusTailRuleApplies, FOCUS_PUNCH_SETUP_BEHIND_SUBSTITUTE_COMMAND_FRAMES, HELD_ITEM_EFFECT_COMMAND_FRAMES, RAIN_CONTINUES_SCRIPT_START_ROWS, WEATHER_CONTINUES_LAUNCH_LEAD_ROWS, isWeatherContinuesAnimation, type BattleStatusAnimationName, type WeatherContinuesAnimation } from "./battleResolutionPresentation.ts";
 
 /** Body age of the script's first command (script frame 0). */
 const FIRST_COMMAND_AGE = 1;
@@ -29,6 +29,7 @@ export const ENTRY_STATS_CHANGE_SE_AGE = 3;
 export const SE_M_STAT_INCREASE = 239;
 export const SE_M_STAT_DECREASE = 245;
 const SOUND_PAN_ATTACKER_VALUE = -64;
+const SOUND_PAN_TARGET_VALUE = 63;
 
 /**
  * General_StatsChange's SE (both scenes): SE_M_STAT_INCREASE / DECREASE with BattleAnimAdjustPanning2(SOUND_PAN_ATTACKER) for the animated battler.
@@ -398,6 +399,14 @@ export function emitGeneralAnimSounds(after: BattleResolutionPresentationState |
         emitOpsAt(generalVariant("General_FocusPunchSetUp", command.battler), { attackerSide: side, targetSide: other }, elapsed - (command.unheldPrePass === true ? FOCUS_PUNCH_SETUP_UNHELD_SCRIPT_AGE : FOCUS_PUNCH_SETUP_SCRIPT_AGE), true);
       } else if (command.animation === "HELD_ITEM_EFFECT") {
         emitOpsAt(heldItemEffectOps(command.battler), { attackerSide: side, targetSide: other }, elapsed - (command.timing.minimumFrames - HELD_ITEM_EFFECT_COMMAND_FRAMES), true);
+      } else if (command.animation === "ITEM_STEAL") {
+        // cvt1: AnimItemSteal's SE_M_BUBBLE2 (125) at each Sin wrap of the 2 bounces (target pan) and at the path's end (attacker pan); command.battler is the victim.
+        const gate = command.timing.seGateFrames ?? 0;
+        const rise = elapsed - gate - 1;
+        const context = { attackerSide: other, targetSide: side } as const;
+        ITEM_STEAL_SE_ROWS.forEach((row, index) => {
+          if (rise === row) emitSound({ kind: "se", id: 125, pan: animSoundPan(index < 2 ? SOUND_PAN_TARGET_VALUE : SOUND_PAN_ATTACKER_VALUE, context) });
+        });
       } else if (command.animation === "WISH_HEAL") {
         const own = after.segments[after.segmentIndex]!.commands;
         let before = after.commandIndex - 1;
