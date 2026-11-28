@@ -5,6 +5,11 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-11-28 — swr1 (ts worker): the player's recall print has no 24-row minimum (`17ddf15f6`)
+- **State:** green (typecheck, test:gate 361 files, build); census 0..199 eventsDigest identical both scenes; corpora unchanged (lab-only gain).
+- **Did:** `RETURN_MON_TIMING.minimumFrames` 24 -> 0 (Pursuit recall keeps it); labs swr1-rs2/rs3 exact. (a) foe AI switch windows are the fsm1 replay press flip, unlandable. Details: `docs/aud251-s11-scoreboard-refresh.md` "swr1".
+- **Next:** player-side Substitute switch-out lab (42 rows); the replay press-phase fix.
+
 ## 2026-11-28 — psn4 (ts worker): psn2 "Left" items landed (`1a83ece57` / `115b31c5f` / `707f227aa` / `d2d5b49ac`)
 - **State:** green (typecheck, test:gate 361 files, build); census 0..199 eventsDigest identical both scenes. All 8 psn2 ON labs ROM-exact; OFF berry labs exact; T2X ON 1,397 -> 1,355, T2Z ON 1,467 -> 1,449, T2V OFF 1,119 -> 1,107, others identical.
 - **Did:** Poison Point after an effectiveness message +5 (ON, sag130 exception), cure berry -> next action +2 (ON) / OFF cure print -3 + icon hold 13, Poison Fang body 104 -> 106. Details: `docs/aud251-s11-scoreboard-refresh.md` "psn4".
