@@ -14,7 +14,7 @@ import {
   STA5_STATUS_BODY_TAIL_ROWS,
   lse2BodySoundAgeShift,
   bodyHitTailRuleApplies, bodyGapPrintRuleApplies, LSE4_WINDOW_SHORT_ROWS, C_LEAD_WINDOW_ADJUST, bodyCLeadRuleApplies, bodyLeadTailCompositionApplies, bodyStatusTailRuleApplies, bodyLse2RuleApplies, bodySLeadRuleApplies,
-  bodyLeadRuleApplies,
+  bodyLeadRuleApplies, isBerryRaiseStatsChange,
 } from "./battleResolutionPresentation.ts";
 import { animScriptSeStopRow, cmdEndSeWaitRows } from "./animEndSeWait.ts";
 import { variantOf } from "./animSoundOps.ts";
@@ -1848,6 +1848,9 @@ const STATS_CHANGE_AFTER_S_LEAD_BODY_AGE_SHIFT = 2;
 // sta5: after a Flatter / Swagger body (lead + tail landed) and its 2-row `stat` command the `stats-change` command starts 2 rows (the not yet landed
 // pre-print rows) before the ROM's `playanimation`, whose SE is exec + 4: the generic age (calibrated on the old, earlier start) is shifted by 1.
 const STATS_CHANGE_AFTER_STAT_BODY_AGE_SHIFT = 1;
+// ofb2 (ROM labs ofb1-sw{p,f}-*-on, ofb1-sb{p,f}-*-on): a stat berry's raise (BattleScript_BerryStatRaiseEnd2's `stat` row after the held-item animation) plays SE 239 on `playanimation` exec + 4,
+// 3 rows before the generic age 7.
+const STATS_CHANGE_AFTER_BERRY_AGE_SHIFT = 3;
 // stc1 (ROM labs stc1-* / hcr1b-*-off, 61 of 105 OFF T2 stat rows at +3, 13 at +2): Scene OFF's StatsChangeAnimation SE is playanimation's exec + 4. After the
 // OFF body (Pausex20 .. playanimation) the command starts on exec + 1 (SE = command age 3); a secondary effect's (BattleScript_StatDown / StatUp) starts on exec (age 4).
 const STATS_CHANGE_SCENE_OFF_AFTER_BODY_AGE_SHIFT = 3;
@@ -1873,7 +1876,7 @@ export function statsChangeSourceAge(
   const afterBodyLead = previous?.type === "move-animation" && (previous.timing.bodyLeadFrames ?? 0) > 0
     ? (previous.animation !== undefined && bodySLeadRuleApplies(previous.animation.moveId) ? STATS_CHANGE_AFTER_S_LEAD_BODY_AGE_SHIFT
       : previous.animation !== undefined && bodyLse2RuleApplies(previous.animation.moveId) ? STATS_CHANGE_AFTER_LSE2_BODY_AGE_SHIFT : STATS_CHANGE_AFTER_BODY_AGE_SHIFT)
-    : afterStatBody ? STATS_CHANGE_AFTER_STAT_BODY_AGE_SHIFT : 0;
+    : afterStatBody ? STATS_CHANGE_AFTER_STAT_BODY_AGE_SHIFT : isBerryRaiseStatsChange(state.segments[state.segmentIndex]!.commands, state.commandIndex) ? STATS_CHANGE_AFTER_BERRY_AGE_SHIFT : 0;
   const rules = state.segments[state.segmentIndex]!.beforeRules;
   const sceneOff = sceneOffShift && rules !== null && rules !== undefined && (rules.rulesContext.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0;
   const offShift = !sceneOff ? 0 : previous?.type === "move-animation" ? STATS_CHANGE_SCENE_OFF_AFTER_BODY_AGE_SHIFT : STATS_CHANGE_SCENE_OFF_SECONDARY_AGE_SHIFT;

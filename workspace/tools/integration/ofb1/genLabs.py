@@ -22,11 +22,14 @@ def finish(scene, player, opp, segments):
     return d
 fill = lambda lv, mv: [mon(RATTATA, lv, [mv])] * 2
 labs = {}
-for scene in ("off",):
+for scene in ("off", "on"):
     for name, item in BERRIES.items():
-        labs[f"ofb1-swp-{name}-{scene}"] = finish(scene, [mon(RATTATA, 25, [SANDSTORM], item)] + fill(25, SANDSTORM), [mon(RATTATA, 50, [DRAGONRAGE])] + fill(50, DRAGONRAGE),
+        # Scene ON (ofb2): Dragon Rage's own hit SE 13 is +2 on the ROM (pmc2), so the ON swp foe is a L40 Seismic Toss (40 damage); the ON swf foe has no Splash body adapter, so it plays Growl.
+        foe_swp = [mon(RATTATA, 40, [SEISMIC])] + fill(40, SEISMIC) if scene == "on" else [mon(RATTATA, 50, [DRAGONRAGE])] + fill(50, DRAGONRAGE)
+        foe_swf_move = SEISMIC if scene == "on" else SPLASH
+        labs[f"ofb1-swp-{name}-{scene}"] = finish(scene, [mon(RATTATA, 25, [SANDSTORM], item)] + fill(25, SANDSTORM), foe_swp,
             [seg(2, "A"), seg(18), seg(2, "A"), seg(1900)])
-        labs[f"ofb1-swf-{name}-{scene}"] = finish(scene, [mon(RATTATA, 38, [SANDSTORM, SEISMIC, SEISMIC, SEISMIC])] + fill(38, SEISMIC), [mon(RATTATA, 25, [SPLASH], item)] + fill(25, SPLASH),
+        labs[f"ofb1-swf-{name}-{scene}"] = finish(scene, [mon(RATTATA, 38, [SANDSTORM, SEISMIC, SEISMIC, SEISMIC])] + fill(38, SEISMIC), [mon(RATTATA, 25, [foe_swf_move], item)] + fill(25, foe_swf_move),
             [seg(2, "A"), seg(18), seg(2, "A"), seg(1500), seg(2, "A"), seg(18), seg(2, "RIGHT"), seg(10), seg(2, "A"), seg(1900)])
         # Shell Bell attacker (L15, hurt first by the faster L20 foe) whose Dragon Rage 40 takes the L20 carrier (48 hp, pinch 12) to 8: the Shell Bell heal (5) is the hp row before the berry.
         labs[f"ofb1-sbf-{name}-{scene}"] = finish(scene, [mon(RATTATA, 15, [DRAGONRAGE], SHELL_BELL)] + fill(15, DRAGONRAGE), [mon(RATTATA, 20, [SEISMIC], item)] + fill(20, SEISMIC),

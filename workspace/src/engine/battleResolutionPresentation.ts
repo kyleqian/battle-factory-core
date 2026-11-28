@@ -4026,7 +4026,9 @@ function hpMoveEndStatRaise(events: readonly BattleKernelSemanticEvent[], index:
 /** ofb1: a stat berry's `BerryStatRaiseEnd2` raise right after a weather tick's bar, or after an item heal's bar (Shell Bell: the MoveEnd rows are not events). */
 function hpBerryStatRaiseNext(events: readonly BattleKernelSemanticEvent[], index: number): "weather" | "item-heal" | null {
   const isBerry = (event: BattleKernelSemanticEvent | undefined): boolean => event?.payload.kind === "stat-stage-change" && event.provenance?.sourceLabel === "BattleScript_BerryStatRaiseEnd2";
-  if (!isBerry(events[index + 1])) return null;
+  // Scene ON also emits the held-item `playanimation` of BerryStatRaiseEnd2 between the bar and the raise.
+  const heldItemAnimation = events[index + 1]?.payload.kind === "animation" && events[index + 1]!.provenance?.sourceLabel === "BattleScript_BerryStatRaiseEnd2";
+  if (!isBerry(events[index + (heldItemAnimation ? 2 : 1)])) return null;
   return hpTickKind(events[index]!) === "weather" ? "weather" : events[index]!.provenance?.sourceLabel === MULTI_HIT_LOOP_NESTED_ITEM_HEAL ? "item-heal" : null;
 }
 /** The rows between this `datahpupdate` and the next event when that is a MoveEnd receipt (d), or null. */
@@ -4286,6 +4288,8 @@ const WEATHER_LOOP_END_TO_DRAIN_EXEC_ROWS = 8;
 const BERRY_STAT_RAISE_AFTER_WEATHER_TICK_ROWS = 44;
 const BERRY_STAT_RAISE_AFTER_ITEM_HEAL_ROWS = 43;
 const BERRY_STAT_RAISE_PRINT_HOLD_ROWS = 1;
+/** ofb2 (Scene ON): the print after a berry raise on the ROM row is one row later than the command's hold (labs ofb1-sw{p,f}-*-on: ROM SE 239 -> print 74, engine 73). */
+const BERRY_STAT_RAISE_PRINT_HOLD_ROWS_ON = 1;
 const WRAP_SECONDARY_TAIL_FRAMES = 8;
 const TURN_DAMAGE_PC = datahpupdatePcAfter("BattleScript_DoTurnDmg");
 const WEATHER_DAMAGE_PC = datahpupdatePcAfter("BattleScript_DamagingWeatherLoop");
@@ -4370,9 +4374,16 @@ interface HpLeadRows {
 }
 /** ofb1: Scene OFF's stat berry raise after a bar waits the ROM's Pausex20 (see BERRY_STAT_RAISE_AFTER_WEATHER_TICK_ROWS): the `stat` command starts later and the print holds one row more. */
 function delayBerryStatRaise(commands: BattleResolutionPresentationCommand[], rest: readonly BattleResolutionPresentationCommand[], leads: HpLeadRows): void {
+  if (!leads.sceneOff) {
+    const raise = rest.findIndex((command) => command.type === "stats-change");
+    const onStatsChange = rest[raise];
+    if (leads.berryStatRaiseNext === null || onStatsChange?.type !== "stats-change" || rest[raise - 1]?.type !== "stat") return;
+    commands[commands.indexOf(onStatsChange)] = Object.freeze({ ...onStatsChange, timing: Object.freeze({ ...onStatsChange.timing, holdFrames: (onStatsChange.timing.holdFrames ?? 0) + BERRY_STAT_RAISE_PRINT_HOLD_ROWS_ON }) });
+    return;
+  }
   const berryStat = rest[0];
   const berryStatsChange = rest[1];
-  if (!leads.sceneOff || leads.berryStatRaiseNext === null || berryStat?.type !== "stat" || berryStatsChange?.type !== "stats-change") return;
+  if (leads.berryStatRaiseNext === null || berryStat?.type !== "stat" || berryStatsChange?.type !== "stats-change") return;
   const rows = leads.berryStatRaiseNext === "item-heal" ? BERRY_STAT_RAISE_AFTER_ITEM_HEAL_ROWS
     : BERRY_STAT_RAISE_AFTER_WEATHER_TICK_ROWS + (leads.weatherTickBefore ? 0 : WEATHER_LOOP_UNDAMAGED_ITERATION_ROWS * leads.weatherIterationsAfter);
   commands[commands.indexOf(berryStat)] = Object.freeze({ ...berryStat, timing: Object.freeze({ ...berryStat.timing, minimumFrames: berryStat.timing.minimumFrames + rows }) });
@@ -9327,6 +9338,11 @@ export function usedMoveAnimSoundLeadOf(state: BattleResolutionPresentationState
   const u = laterActionPrintU(state);
   return u === null ? state.usedMoveAnimSoundLead ?? 0 : Math.min(u - USED_MOVE_LEAD_MIN_U, USED_MOVE_ANIM_SOUND_LEAD_SCENE_ON);
 }
+/** ofb2: the stats-change command of a stat berry's raise (`BattleScript_BerryStatRaiseEnd2`: held-item animation, `stat`, stats-change). */
+export function isBerryRaiseStatsChange(commands: readonly BattleResolutionPresentationCommand[], index: number): boolean {
+  const beforeStat = commands[index - 2];
+  return commands[index - 1]?.type === "stat" && beforeStat?.type === "general-animation" && beforeStat.animation === "HELD_ITEM_EFFECT";
+}
 /**
  * atr1: the stats-change command right after an S-lead body starts on the ROM's gAnimScriptActive edge + 1 (statsChangeSourceAge), and StatsChangeAnimation_Step2's SE is edge + 4
  * whatever the used print's kernel u was: the SE tick lead there is the Scene ON cap, not min(u - 2, cap) (Dragon Dance as a later action, u = 2: lead 0 put SE 239 at edge + 6, ROM lab atr1-heal-dragondance-foe-on 583 / 585).
@@ -9336,6 +9352,8 @@ export function statsChangeSoundLeadOf(state: BattleResolutionPresentationState)
   if (sceneOffOf(state)) return lead;
   const commands = state.segments[state.segmentIndex]?.commands ?? [];
   const previous = commands[state.commandIndex - 1];
+  // ofb2: a berry raise's stats-change follows the held-item animation (the `stat` row between): the held-item animation's own lead, not the action's used-print lead.
+  if (commands[state.commandIndex]?.type === "stats-change" && isBerryRaiseStatsChange(commands, state.commandIndex)) return state.usedMoveScriptSoundLead ?? 0;
   if (commands[state.commandIndex]?.type !== "stats-change" || previous?.type !== "move-animation" || previous.animation === undefined
     || (previous.timing.bodyLeadFrames ?? 0) <= 0 || !bodySLeadRuleApplies(previous.animation.moveId)) return lead;
   return Math.max(lead, USED_MOVE_ANIM_SOUND_LEAD_SCENE_ON);
