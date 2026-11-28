@@ -2210,6 +2210,8 @@ function perishCountChainLeadRows(events: readonly BattleKernelSemanticEvent[], 
  * after the previous tick's `DoTurnDmg` bar 10 (faintpsn exact), after `WrapTurnDmg`'s bar (the same `DoTurnDmg` hp, told apart by the Wrap print in front of it) 11 (wraptox: -11 with the Wrap print itself -10).
  */
 const END_TURN_TICK_AFTER_ITEM_HEAL_ROWS = 9;
+/** pmc2 (ROM labs pmc2-psb-s{1,7,11}-on, a Sitrus Berry at MoveEnd, T2X s6687 d12 / T2Z s1564 d11 SE 148 -8): the berry's own script (`ItemHealHP_RemoveItem`, label-split from the Leftovers / Shell Bell `_Ret`) leaves the same 9 rows before the tick print (ROM 2251 vs ENG 2242). */
+const END_TURN_TICK_AFTER_BERRY_HEAL_ROWS = 9;
 const END_TURN_TICK_AFTER_TICK_ROWS = 10;
 const END_TURN_TICK_AFTER_WRAP_ROWS = 11;
 /** etk2 (T2Y s2736 d16, ROM SE 148 x6 at 1164..1234 against the engine's 1155..1225): the next battler's tick right after the end-turn faint's `ATTACKERFAINTED` print (FaintAttacker -> the end-turn state machine) opens 9 rows later than the engine's print end. */
@@ -2220,12 +2222,14 @@ function endTurnTickAfterHpLeadRows(events: readonly BattleKernelSemanticEvent[]
   for (let back = index - 1; back >= 0; back -= 1) {
     const previous = events[back]!;
     if (previous.payload.kind === "set-battler-sprite-visibility" && previous.provenance?.opcodeName === "B_SCR_OP_MOVEEND") continue;
+    if (previous.payload.kind === "set-battler-item" && previous.provenance?.sourceLabel === "BattleScript_ItemHealHP_RemoveItem") continue;
     if (previous.payload.kind === "message" && previous.payload.messageId === "STRINGID_ATTACKERFAINTED" && previous.provenance?.sourceLabel === "BattleScript_FaintAttacker") return END_TURN_TICK_AFTER_FAINT_PRINT_ROWS;
     if (previous.payload.kind !== "hp-change") return 0;
     const hpLabel = previous.provenance?.sourceLabel;
     if (hpLabel === "BattleScript_ItemHealHP_Ret") {
       return END_TURN_TICK_AFTER_ITEM_HEAL_ROWS;
     }
+    if (hpLabel === "BattleScript_ItemHealHP_RemoveItem") return END_TURN_TICK_AFTER_BERRY_HEAL_ROWS;
     if (hpLabel !== "BattleScript_DoTurnDmg") return 0;
     let front = back - 1;
     while (front >= 0 && events[front]!.provenance?.sourceLabel === "BattleScript_DoTurnDmg") front -= 1;
