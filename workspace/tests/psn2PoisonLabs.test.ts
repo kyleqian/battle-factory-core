@@ -71,4 +71,9 @@ describe("psn2: Scene ON poison-secondary terms on matched ROM labs", () => {
     expect(seRows("point", 15, "off")).toEqual(["360:13"]);
     expect(seRows("point-eff", 2, "off")).toEqual(["438:13"]);
   });
+  it("psn4 Scene OFF cure berry after the poison print: the next action's SE 13 at ROM 613 (lum), 603 (pecha), 548 (fang-pecha)", () => {
+    expect(seRows("lum", 24, "off")).toEqual(["613:13"]);
+    expect(seRows("pecha", 24, "off")).toEqual(["603:13"]);
+    expect(seRows("fang-pecha", 13, "off")).toEqual(["548:13"]);
+  });
 });

@@ -2715,6 +2715,11 @@ export const HELD_ITEM_EFFECT_BERRY_CURE_AFTER_POISON_PRINT_EARLY_ROWS = 4;
  * the next action's used print / first SE sit 2 rows later than the generic cure -> used-print rows (lum: print 805 -> icon 917 -> used print 930 / SE 238 at 1000, the engine 928 / 998).
  */
 export const BERRY_CURE_AFTER_POISON_PRINT_NEXT_ACTION_ROWS = 2;
+/**
+ * psn4 (ROM labs psn2-{lum,pecha,fang-pecha}-off, Scene OFF): the same cure berry's `playanimation` Pausex20 ends 3 rows before the executions formula's (cure print ROM 417 vs the engine 420) and
+ * its `updatestatusicon` -> next used print holds the Scene ON rows (13 = 1 + 1 + ACTION_TRANSITION_ROWS + u 3 + 2; ROM icon 531 -> print 542, the engine 1 row -> 533).
+ */
+export const BERRY_CURE_AFTER_POISON_PRINT_OFF_PAUSE_EARLY_ROWS = 3;
 function poisonSecondaryPrintBefore(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
   for (let back = index - 1; back >= 0 && back >= index - 8; back -= 1) {
     const label = events[back]!.provenance?.sourceLabel;
@@ -4575,7 +4580,7 @@ function moveInflictedStatusIconTiming(events: readonly BattleKernelSemanticEven
  * receipt in front, so actionTransitionPauseFrames has nothing to count from (the engine's print started at 667, -9). The same rows as trn176's E + 1 + d + n + 6 + u with
  * d = 1 (`return`), n = 0 and u = the print's execution (2): the icon holds 1 + 1 + ACTION_TRANSITION_ROWS + u rows (shb1's Shell Bell shape). Scene ON only (the caller).
  */
-function berryCureNextUsedPrintIconTiming(events: readonly BattleKernelSemanticEvent[], iconIndex: number) {
+function berryCureNextUsedPrintIconTiming(events: readonly BattleKernelSemanticEvent[], iconIndex: number, sceneOff = false) {
   const label = events[iconIndex]!.provenance?.sourceLabel;
   let nextIndex = iconIndex + 1;
   while (events[nextIndex]?.payload.kind === "set-battler-item") nextIndex += 1;
@@ -4587,6 +4592,7 @@ function berryCureNextUsedPrintIconTiming(events: readonly BattleKernelSemanticE
   let curePrint = iconIndex - 1;
   while (curePrint >= 0 && events[curePrint]!.payload.kind !== "message") curePrint -= 1;
   const afterPoisonPrint = curePrint >= 0 && POISON_PRINT_CURE_BERRY_SCRIPTS.has(label) && poisonSecondaryPrintBefore(events, curePrint);
+  if (sceneOff && !afterPoisonPrint) return null;
   return Object.freeze({ minimumFrames: 1 + 1 + ACTION_TRANSITION_ROWS + used + (afterPoisonPrint ? BERRY_CURE_AFTER_POISON_PRINT_NEXT_ACTION_ROWS : 0) } as const);
 }
 function wakeUpIconTiming(events: readonly BattleKernelSemanticEvent[], iconIndex: number) {
@@ -7713,6 +7719,9 @@ export function projectBattleResolutionCommands(
             heldItemHold = Math.max(1, printExecution - boxExecution + 1 - presentedFramesSinceMessage(commands, loopHealBox.sequence));
           }
         }
+        if (heldItemHold !== null && POISON_PRINT_CURE_BERRY_SCRIPTS.has(event.provenance?.sourceLabel ?? "") && poisonSecondaryPrintBefore(events, index)) {
+          heldItemHold = Math.max(1, heldItemHold - BERRY_CURE_AFTER_POISON_PRINT_OFF_PAUSE_EARLY_ROWS);
+        }
         if (heldItemHold !== null) {
           commands.push(Object.freeze({
             type: "move-animation",
@@ -8311,7 +8320,7 @@ export function projectBattleResolutionCommands(
         status1: payload.status1,
         status2: payload.status2,
         timing: wakeUpIconTiming(events, index) ?? moveInflictedStatusIconTiming(events, index)
-          ?? ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 ? berryCureNextUsedPrintIconTiming(events, index) : null) ?? STATUS_ICON_TIMING,
+          ?? berryCureNextUsedPrintIconTiming(events, index, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0) ?? STATUS_ICON_TIMING,
       }));
       continue;
     }
