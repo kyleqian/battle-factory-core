@@ -9226,6 +9226,9 @@ function laterActionPrintU(state: BattleResolutionPresentationState): number | n
   }
   return null;
 }
+// eqk2: the Earthquake-class body (L 11 / 12) is the only one whose later-action clock after an unprinted head is ROM-measured; L 5 / 8 bodies stay on the turn lead.
+const LONG_BODY_LEAD_MIN_L = 10;
+const UNPRINTED_BODY_HEAD_MESSAGES: ReadonlySet<string> = new Set(["STRINGID_PKMNWOKEUP", "STRINGID_PKMNINLOVE", "STRINGID_PKMNISCONFUSED", "STRINGID_PKMNFASTASLEEP"]);
 function laterActionAfterUnprintedBody(state: BattleResolutionPresentationState): boolean {
   const segment = state.segments[0];
   const command = segment?.commands[state.commandIndex];
@@ -9238,8 +9241,23 @@ function laterActionAfterUnprintedBody(state: BattleResolutionPresentationState)
   }
   const before = segment.events.slice(0, Math.max(ownUsed, 0));
   const messageIds = before.flatMap((event) => (event.payload.kind === "message" ? [event.payload.messageId] : []));
-  return ownUsed > 0 && messageIds.some((id) => SEMI_INVULNERABLE_CHARGE_MESSAGES.has(id) || id === "STRINGID_PKMNWOKEUP" || id === "STRINGID_PKMNINLOVE")
-    && !messageIds.some((id) => id === "STRINGID_USEDMOVE" || id === "STRINGID_ITHURTCONFUSION");
+  const longBody = command.type === "move-animation" && (command.timing.bodyLeadFrames ?? 0) >= LONG_BODY_LEAD_MIN_L;
+  return ownUsed > 0 && messageIds.some((id) => SEMI_INVULNERABLE_CHARGE_MESSAGES.has(id) || UNPRINTED_BODY_HEAD_MESSAGES.has(id))
+    && !messageIds.some((id) => id === "STRINGID_USEDMOVE" || (id === "STRINGID_ITHURTCONFUSION" && !longBody));
+}
+const SEMI_INVULNERABLE_STRIKE_MOVE_IDS: ReadonlySet<number> = new Set([19, 91, 291, 340]);
+/** eqk2: a continuation segment's later action after the semi-invulnerable strike that opens it (the strike's own print is the head, no body clock ran for it). */
+function laterActionAfterSemiInvulnerableStrike(state: BattleResolutionPresentationState): boolean {
+  const segment = state.segments[state.segmentIndex];
+  const command = segment?.commands[state.commandIndex];
+  if (state.segmentIndex === 0 || segment === undefined || command === undefined || !("eventSequence" in command)) return false;
+  // ROM labs eqk2-dig-*: only the long Earthquake-class body (L 11 / 12) runs the 7 - L clock here; L 5 / 8 bodies after the strike (T2 s2230 / s3738 / s1415, T2X s4037) stay on the turn lead.
+  if (command.type !== "move-animation" || (command.timing.bodyLeadFrames ?? 0) < LONG_BODY_LEAD_MIN_L) return false;
+  const at = segment.events.findIndex((event) => event.sequence === command.eventSequence);
+  const used = segment.events.flatMap((event, i) => (i < at && event.payload.kind === "message" && event.payload.messageId === "STRINGID_USEDMOVE" ? [event] : []));
+  if (used.length !== 2) return false;
+  const strike = (used[0]!.payload as { actionSnapshot?: { currentMove?: number } }).actionSnapshot?.currentMove;
+  return strike !== undefined && SEMI_INVULNERABLE_STRIKE_MOVE_IDS.has(strike);
 }
 function actionSoundLeadBase(state: BattleResolutionPresentationState): number {
   const u = laterActionPrintU(state);
@@ -9274,7 +9292,7 @@ export function usedMoveBodySoundLeadOf(state: BattleResolutionPresentationState
   const command = commands[state.commandIndex];
   // eqk1: a turn whose first action has no used print (a charge turn, a locked strike: `usedMovePrintU` unset) still runs a later action's body on the ROM-calibrated
   // body clock (ROM lab fsc1-dig-eq-on: the player's Earthquake after the foe's Dig charge, body lead 12, SE 234 ROM 383 / engine 378 without it; T2X s4827 d1 after the Dig strike).
-  if (u === undefined && !(state.segmentIndex === 0 && command?.type === "move-animation" && laterActionAfterUnprintedBody(state))) return state.usedMoveAnimSoundLead ?? 0;
+  if (u === undefined && !(command?.type === "move-animation" && (state.segmentIndex === 0 ? laterActionAfterUnprintedBody(state) : laterActionAfterSemiInvulnerableStrike(state)))) return state.usedMoveAnimSoundLead ?? 0;
   const base = u === undefined ? state.usedMoveAnimSoundLead ?? 0 : actionSoundLeadBase(state);
   if (command?.type !== "move-animation" || command.animation === undefined) return base;
   const lead = command.timing.bodyLeadFrames ?? 0;
