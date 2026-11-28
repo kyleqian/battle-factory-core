@@ -9224,6 +9224,7 @@ function laterActionPrintU(state: BattleResolutionPresentationState): number | n
   }
   return null;
 }
+const UNPRINTED_BODY_HEAD_MESSAGES: ReadonlySet<string> = new Set(["STRINGID_PKMNWOKEUP", "STRINGID_PKMNINLOVE", "STRINGID_PKMNISCONFUSED", "STRINGID_PKMNFASTASLEEP"]);
 function laterActionAfterUnprintedBody(state: BattleResolutionPresentationState): boolean {
   const segment = state.segments[0];
   const command = segment?.commands[state.commandIndex];
@@ -9236,7 +9237,7 @@ function laterActionAfterUnprintedBody(state: BattleResolutionPresentationState)
   }
   const before = segment.events.slice(0, Math.max(ownUsed, 0));
   const messageIds = before.flatMap((event) => (event.payload.kind === "message" ? [event.payload.messageId] : []));
-  return ownUsed > 0 && messageIds.some((id) => SEMI_INVULNERABLE_CHARGE_MESSAGES.has(id) || id === "STRINGID_PKMNWOKEUP" || id === "STRINGID_PKMNINLOVE")
+  return ownUsed > 0 && messageIds.some((id) => SEMI_INVULNERABLE_CHARGE_MESSAGES.has(id) || UNPRINTED_BODY_HEAD_MESSAGES.has(id))
     && !messageIds.some((id) => id === "STRINGID_USEDMOVE" || id === "STRINGID_ITHURTCONFUSION");
 }
 function actionSoundLeadBase(state: BattleResolutionPresentationState): number {
