@@ -1328,3 +1328,109 @@ Tested code: commit 1836e9f88 (tree 7672238a1; base fold-c f19fe8aa4). Gate `npm
 - eqk2 "Left" windows (T2Z s3815 d17, s6454 d1 / d5): no probe rows on disk for them (only s7552 in `eqk2/an-t2z/p/on/`); not started.
 
 Left: T2U s2058 d2 (failed Leech Seed + drain), T2U s5069 d10 head (Sitrus heal then Overheat, -17 faint message), the post-White-Herb move print -10, the three eqk2 windows. Dive's own residual on `lsw1-dive-squirtle-on` is -3 / +4 jitter between the two Dive turns.
+
+## t2k16 (integration lane, measurement only; no `src/` or `tests/` change): the six-corpus re-rank on today's engine, T2U totals only, two Shell Bell labs
+
+Base `272bab0bf` (fold-d). Scene ON service :8012; OFF :8014 for controls; no oracle was started or stopped. The six tuning corpora (T2, T2X, T2Y, T2Z, T2W, T2V) were rescored with `tools/integration/t2k16/run.sh NAME STAGE` (a per-NAME sed copy of `t2u1/score.sh` / `an.sh` writing to `.integration/evidence/t2k16`), then the t2k10 `classes.py`, t2k11 `detail.py`, t2k12 `bigwin.py`, t2k14 `big3.py`, `t2u1/d4share.py` and the new `permoveAgg.py` / `rows.py` / `firstrow.py` (below). T2U (`.integration/evidence/t2u1/corpus`) was scored for TOTALS ONLY: its windows were not ranked or probed.
+
+### Totals (exact / offset / mass; missing and extra are 0 in all 14 scoreboards)
+
+| Corpus | ON exact | ON offset | ON mass | OFF exact | OFF offset | OFF mass |
+|---|---:|---:|---:|---:|---:|---:|
+| T2 | 4653 | 1224 | 1773 | 956 | 177 | 298 |
+| T2X | 2003 | 688 | 1285 | 385 | 121 | 308 |
+| T2Y | 2059 | 515 | 863 | 385 | 77 | 143 |
+| T2Z | 2342 | 676 | 1352 | 464 | 88 | 199 |
+| T2W | 2932 | 1260 | 2401 | 511 | 118 | 220 |
+| T2V | 1886 | 918 | 2355 | 432 | 110 | 996 |
+| **Six tuning corpora** | **15,875** | **5,281** | **10,029** | **3,133** | **691** | **2,164** |
+| T2U (held-out, totals only) | 1389 | 447 | 1067 | 345 | 78 | 254 |
+
+Against t2k15 (the same five corpora, ON mass): T2 1875 -> 1773, T2X 1485 -> 1285, T2Y 1156 -> 863, T2Z 1795 -> 1352, T2W 3325 -> 2401, 9,636 -> 7,674 (T2V, 2,355, was not in t2k15). D4 (|step| <= 2, the approved faithful-timing VBlank-phase class) share of ON mass: T2 80%, T2X 61%, T2Y 66%, T2Z 63%, T2W 67%, T2V 43%; OFF 65 / 36 / 54 / 46 / 52 / 8%. OFF T2V is 996 mostly because of ONE decision (s192 d13, below).
+
+### t2k10 class table, ON own window mass / windows (six corpora)
+
+| Class | T2 | T2X | T2Y | T2Z | T2W | T2V | all |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 07a move body first row (per-move constant) | 767/135 | 597/83 | 404/58 | 562/84 | 986/121 | 1515/141 | 4831/622 |
+| 03 hit SE 12 / 13 / 14 | 255/119 | 94/57 | 100/30 | 117/55 | 584/104 | 133/78 | 1283/443 |
+| 02 held-item / berry chain (SE 152 / 228 / 102) | 275/46 | 91/11 | 50/19 | 171/18 | 155/22 | 145/8 | 887/124 |
+| 05 end-of-turn tick / status animation (gen) | 118/21 | 170/10 | 86/16 | 112/12 | 33/14 | 243/20 | 762/93 |
+| 07b status-application body (B4) | 71/15 | 90/9 | 3/2 | 28/3 | 261/29 | 85/7 | 538/65 |
+| 01b send-in / recall / party summary | 75/32 | 67/20 | 102/20 | 161/23 | 48/18 | 46/14 | 499/127 |
+| 06 two-turn charge / second turn body | 59/16 | 42/9 | 16/2 | 34/11 | 245/28 | 94/19 | 490/85 |
+| 01a faint chain (SE 16, cry@faint) | 46/6 | 20/5 | 60/6 | 95/7 | 52/8 | 32/4 | 305/36 |
+| 08 stat SE 239 / 245 | 25/12 | 86/23 | 34/11 | 43/14 | 21/13 | 22/10 | 231/83 |
+| 09 SE 90 / hp command | 15/14 | 28/8 | 2/2 | 26/13 | 15/8 | 17/5 | 103/50 |
+| 04 Focus Punch setup / lost-focus / item rows | 65/15 | 0/0 | 4/1 | 3/1 | 0/0 | 0/0 | 72/17 |
+| 10 other bgm | 2/2 | 0/1 | 2/3 | 0/1 | 1/1 | 23/6 | 28/14 |
+
+The class sums add to the 10,029 ON mass. OFF own mass / windows (six corpora): 03 hit SE 1239/192 (719 + 710 + 422 + 312 of it is T2V s192 d13), 01b 441/96, 01a 262/42, 08 stat SE 148/86, 09 45/11, other bgm 29/15. Classes 07a / 02 / 05 / 07b / 06 / 04 have 0 OFF mass (no body / item / tick animation rows in Scene OFF). Class 07a is still the biggest class but is not one constant: per-move deltas have mixed signs across corpora (already established by t2k15 / chb1), so the shared-mechanism cut below is by CAUSE and ecmd, not by class.
+
+### |step| >= 3 windows by cause (ON: 239 windows, own 3,784 + chained tail 1,139; per corpus windows / own / tail: T2V 65 / 1352 / 426, T2W 48 / 783 / 153, T2X 36 / 504 / 277, T2Z 29 / 506 / 233, T2 37 / 347 / 29, T2Y 24 / 292 / 21)
+
+| Cause | windows | own + tail | corpora (windows) | modal steps |
+|---|---:|---:|---|---|
+| cry:@faint | 19 | 226 + 73 | T2 5, T2V 3, T2W 4, T2Y 5, T2Z 2 | +5 x6, -4 x3, -5 x3 |
+| ctl-hit:13@move-animation | 11 | 227 + 46 | T2W 10 (7 = one seed, s2440, after Dream Eater: -3), T2Y 1 | -3 x7, +5 x2 (after Shadow Punch: T2W s2299 d0 + T2Y s2411 d10), -5 x2 (after Struggle) |
+| body:DIG | 12 | 179 + 93 | T2V 1, T2W 5, T2X 4, T2Y 1, T2Z 1 | +4 x2, -3 x2, -4 x2, -6 (mixed sign) |
+| gen:152 (Shell Bell / herb chain) | 12 | 205 + 59 | T2 4, T2V 4, T2W 2, T2X 1, T2Z 1 | -3 x3 (prev+2 single rows, D4 carry), +3 x3, +4 x2, -7 |
+| body:BODY_SLAM | 6 | 165 + 84 | T2V 4, T2W 1, T2Z 1 | one +3 (Shell Bell), -13 (T2V s7770 d59, first move after a Baton Pass switch-in), others single |
+| ctl-chain:114@party-summary | 9 | 183 + 0 | T2V 2, T2W 1, T2X 1, T2Y 2, T2Z 3 | -8 x2, -3 x2, -16, -6 |
+| body:DOUBLE_EDGE | 5 | 108 + 66 | T2V 2, T2X 1, T2Z 2 | +3 x4 (recoil then Shell Bell), -6 |
+| body:ROLLOUT | 1 | 171 + 0 | T2V 1 | +3 (T2V s4941 d12: the Rollout 10-row SE 162 run; single seed) |
+| gen:180 (Leech Seed drain) | 3 | 150 + 0 | T2X 2, T2Z 1 | +5 x2, -4 |
+| body:EARTHQUAKE | 7 | 137 + 1 | T2 1, T2V 2, T2W 3, T2Z 1 | +5 x2, +9 x2 (single-seed opposite-sign constant; already out of scope) |
+| body:SOLAR_BEAM | 5 | 62 + 71 | T2 2, T2V 3 | -3 x2, +17 x2 |
+| gen:148 (PSN / burn tick) | 3 | 114 + 19 | T2V 3 | -6 x3 (pmc2 area) |
+| gen:219 | 5 | 65 + 52 | T2 2, T2X 3 | mixed |
+| body:SHADOW_BALL | 3 | 36 + 78 | T2X 1, T2Z 2 | -3 x3 |
+| ctl-hit:13@hit-animation | 7 | 107 + 0 | T2 3, T2W 4 | -6 x3, +3 x2, -3 x2 |
+| body:GIGA_DRAIN | 4 | 107 + 0 | T2V 2, T2X 2 | +3 x2 (Shell Bell), +6, +5 |
+| stat:239@stats-change | 5 | 37 + 58 | T2X 5 | -6 x3, -8, +3 |
+| body:MIRROR_COAT | 3 | 85 + 0 | T2V 1, T2X 2 | -7 x3 (Shell Bell after Mirror Coat) |
+
+(The rest of the 239 windows are single windows below 70 mass. The full lists are `.integration/evidence/t2k16/windows-{on,off}.txt` (one line per window: corpus, seed, decision, cause, step, own, tail, class, previous command, engine command); `bigwin-` / `big3-<corpus>.txt` hold them per corpus.) OFF: 90 windows of |step| >= 3, 3,709 own + tail, of which T2V s192 d13 alone has five windows (-5, -41, -6, -4, +3; own 715, cumulative offset -4 -> -55; the window + tail sums overlap, so the true mass is bounded by T2V's 996 OFF mass); the rest are ctl-hit / cry@faint / party-summary windows of 20 to 50 mass with no shared sign.
+
+### The ranked Next list (shared mechanisms first; each item is one window kind seen in 2+ corpora)
+
+The common finding of the big-window pass: **the Shell Bell `BattleScript_ItemHealHP_Ret` held-item chain (SE 152 x3, 228, 102; class 07a / 02 rows, `ecmd=general-animation`) is +3 after a script segment that ends in an effect MESSAGE, and -7 after Mirror Coat**. The first-row step of every such run, pooled over the six corpora (`firstrow.py`): 56 chain runs after a hit with `general-animation` as the engine command, 34 exact, +3 x5, -7 x3, +9 x2; the other previous-command kind +3 x3, +6 x1. The 34 exact runs show the engine's lead already matches the plain-hit case, so these look like two NEW terms, not a retune (the exact runs were not split by preceding command kind).
+
+1. **Shell Bell chain after an effect message: engine +3 late.** 11 windows, ALL SIX corpora (T2 1, T2X 3, T2Y 1, T2Z 1, T2W 1, T2V 4; own 219 + tail 74): T2V s2746 d5, s5090 d7, s7770 d55, s3878 d10; T2X s4774 d6 / d14 (Giga Drain), s4827 d4 (Double-Edge); T2Z s6395 d0 (Double-Edge); T2W s3828 d6 (Brick Break); T2Y s4287 d15 (Dragon Breath); T2 s1914 d4 (Thunderbolt paralysis message). ROM rows: the preceding segment ends in `BattleScript_DoRecoil+0x10` (recoil message) / the drain message / `MoveEffectParalysis` print, then `BattleScript_ItemHealHP_Ret+0x7` starts the anim and SE 152 plays at lab ROM 509 / ENG 512 (below); probes `.integration/evidence/t2k16/an-t2x/p/on/4827-d4.cmp.txt`, `an-t2/p/on/1914-d4.cmp.txt`, `an-t2w/p/on/3828-d6.cmp.txt`. Suspected engine site: `src/engine/battleResolutionPresentation.ts` `HELD_ITEM_LEAD_DELTA_MESSAGE_LEADS` / `itemHealAfterResultMessage` (~:2938 / :2955, used at ~:8071): it already trims the lead after an effect message in the cases it knows; extend the recognised "previous command is an effect message" set to the recoil (`DoRecoil`), drain, paralysis and Brick Break messages (the chain then lands 3 rows earlier). Expected delta: ON own -219 and most of the 74 tail rows (about -220 to -290 of 10,029, 2 - 3%), ~55 rows offset -> exact; OFF 0 in the sound scoreboard (Scene OFF has no item SE chain; the lab OFF row shows a +4 print lead after the chain that the sound scoreboard does not score).
+2. **Shell Bell chain after Mirror Coat: engine -6/-7 early.** 3 windows, 2 corpora (T2X s4774 d4 / d12, T2V s3878 d6; own 85; steps -7 x3). Engine command 0.13 `general-animation` HELD_ITEM_EFFECT starts at engine 487, ROM `MoveEnd+0x0` is at 497 and the anim at 502 (`HitFromAtkAnimation+0x8` 490): the engine ends the Mirror Coat hit-animation wait ~5 rows before ROM, so the lead after Mirror Coat needs a separate +6 / +7 term (not a change to the shared lead). Expected delta: ON -85 (about -0.8%), 15 rows offset -> exact; OFF 0. The lab matches the damage exactly and gives -6; the corpus -7 windows carry prev+1 / +2, so the constant is -6 / -7 with the D4 phase deciding.
+3. **gen:180 Leech Seed drain +5 after the victim's own Leftovers heal** (T2X 2, T2Z 1; own 150, +5 x2 / -4). Lab rows already exist from t2k15 (`tools/battle-lab/t2k15-seed{self,foe,none}-{on,off}.json`); the t2k15 note named the ROM rows (gen:180 +1 after the gen:102 item chain), so this is a ready recipe, not a new measurement. Expected delta ON -150. Not re-measured here (no lab, no probe).
+4. **body:DIG** (12 windows, 5 corpora, own 179 + tail 93; +4 x2, -3 x2, -4 x2, -6): mixed signs, so it is probably two shapes (charge turn vs second-turn strike) under one name (not checked); needs a lab pair (Dig charge turn, Dig strike turn, mechanicLab `overrides.parties`) before any constant. Expected delta: up to -179 ON once split. NOT built here: only two labs were asked for.
+5. **ctl-hit:13@move-animation after Shadow Punch +5** (T2W s2299 d0 40 mass, T2Y s2411 d10 12 mass): two corpora, own 52. A Shadow Punch (never misses) hit-SE first row; a small lab (Shadow Punch vs a bulky foe) would give the constant. Expected delta ON -52.
+6. **T2V s192 d13, OFF only** (a Wish-turn chain, my reading from the cause names, not probed here: five windows, own 715 of T2V's 996 OFF mass; ONE seed). Not shared, so ranked below the shared items; the biggest single OFF lever (T2V OFF 996 -> ~280 if the chain resolves). Needs a ROM probe of that decision and a Wish lab (OFF first).
+
+Per-corpus window counts for items 1 / 2 / 5 above are in the lines; `permoveAgg.py` pools the permove "constgain" blocks by (cause, ecmd, previous-kind) across corpora and prints the per-corpus mode, which is what the ranking used. All the first-row tables prefer the WINDOW's cause over the class, because the same ItemHealHP_Ret chain appears under 07a (as the move body that precedes it), 02 and 05 (gen:219).
+
+### Already negative / out of scope (not re-proposed)
+
+- fsm1 press-phase flips: faint -> party summary (`ctl-chain:114@party-summary`, 9 windows here, the -8 x2 / -3 x2 / -16 windows), cry@faint (`cry:@faint`, 19 windows, +5 x6 / -4 / -5), and the replay press-pulse flip swr1 found. These are VBlank / press-phase effects, not a row constant.
+- CHARM / gen:148 (pmc2): `gen:148` -6 x3 in T2V.
+- White Herb / gen:152 (lsw1): the herb windows inside `gen:152` (-3 x3 single rows are D4 carry; +4 x2, -7 are herb / Sitrus chains already measured within +-2 by lsw1).
+- single-seed opposite-sign constants: SLUDGE_BOMB, EARTHQUAKE +9 x2 (T2V / T2W), Struggle -5 x2 (T2W s2440), Dream Eater -3 x7 (T2W s2440, one seed).
+- the lab-fitted Spike Cannon trim (rzw1).
+
+### ROM labs (Scene ON first; `labCompare.sh --match-damage --rows`; `.integration/evidence/t2k16/lab/`, `.../lab2/`)
+
+Lab generator `tools/integration/t2k16/makeLabs.py` (the t2k15 template; base `wtl1-rain-player-on.json`, `overrides.parties`, player Speed 252 EVs; slots [0,0,0]): `tools/battle-lab/t2k16-recoil-{on,off}.json` (player Tauros Lv50 [Double-Edge] + Shell Bell, foe Snorlax Lv50 [Harden]), `tools/battle-lab/t2k16-mirror-{on,off}.json` (player Snorlax Lv50 [Dragon Claw], foe Snorlax Lv50 [Mirror Coat] + Shell Bell; the player hits first so the foe is below max HP and the bell heals) and `t2k16-mirrornone-{on,off}.json` (the same without the item, the control).
+
+| Lab | scene | damage | SUMMARY (exact / offset / missing / extra, mass) | what the rows say |
+|---|---|---|---|---|
+| recoil | ON | `ENGINE_RNG_SEED=101` (`--max-seed 600` needed; 0..63 found none) | 10 / 16 / 0 / 0, 44 | chain SE 152 x3 / 228 / 102: ROM 509 / 541 / 573 / 605 / 677, ENG 512 / 544 / 576 / 608 / 680: **+3 on all five rows**, the same step in all three turns; the following ItemHealHP print (ROM 715 / ENG 718) and the stat-up print / SE 120 / 239 inherit +3 |
+| recoil | OFF | seed 214 | 3 / 3 / 0 / 0, 12 | no item SEs in Scene OFF; the print row after the chain (`ItemHealHP_Ret+0xa`) is ENG +4 (ROM 426 / ENG 430) and the next three print / SE 239 rows inherit +4 (an OFF print lead, not in the sound scoreboard) |
+| mirror | ON | seed 6 | 12 / 21 / 0 / 0, 96 | chain ROM 510 / 542 / 574 / 606 / 678, ENG 504 / 536 / 568 / 600 / 672: **-6 on all five rows** in all three turns; the item-heal print is ENG -6 as well (ROM 716 / ENG 710); the Mirror Coat print itself is -1 (`EffectMirrorCoat+0xe` ROM 288 / ENG 287), so the early end is inside the hit-animation wait |
+| mirror | OFF | seed 6 | 6 / 0 / 0 / 0, 0 | no item SEs; exact |
+| mirrornone | ON | seed 6 | 12 / 6 / 0 / 0, 6 | the same Mirror Coat without the bell: only 6 mass (D4), so the -6 is the item chain, not Mirror Coat |
+
+Not recorded: a Shell Bell plain-hit control (`t2k16-hitbell`: the ROM and the engine roll different Tackle damage for seeds 0..600, so no matching seed and its rows are not timing evidence; the lab files were removed). The plain-hit chain is already exact in the corpora (34 of 56 chain runs). Next steps' input: with the +3 / -6 pair, `HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES` / `RESTART_LEAD_FRAMES` / after-message delta in `battleResolutionPresentation.ts` stay as they are and the change to fit is a recoil-message term of -3 plus a Mirror Coat term of +6; re-run the two labs (`labCompare.sh --match-damage --max-seed 600 t2k16-recoil-on t2k16-mirror-on`) and the six corpora after it.
+
+### Tools
+
+`tools/integration/t2k16/`: `run.sh NAME STAGE` (score-on | score-off | an | tables for one corpus; per-NAME copies of `t2u1/score.sh` / `an.sh` so parallel runs do not race), `permoveAgg.py DIR SCENE [MINCORPORA] [TOP]` (pool the permove constgain / windows across corpora by cause, with the per-corpus mode), `rows.py CORPUS SCENE SEED DECISION` (the matched step rows of one decision's segment: the decision-to-row dump `bigwin` / `big3` lack), `firstrow.py SCENE SID ROOT CORPUS...` (the step distribution of the first row of each run of an SE id, keyed by move / ecmd / previous kind), `makeLabs.py` (the labs). Evidence is `.integration/evidence/t2k16/` (git-ignored; scoreboards, `an-<corpus>/`, class / detail / bigwin / big3 / permove files, the ROM probes under `an-t2x/p/on/{4827-d4,4774-d12}.cmp.txt`, `an-t2/p/on/1914-d4.cmp.txt`, `an-t2w/p/on/3828-d6.cmp.txt`, the lab dirs).
+
+### Verification
+
+Docs / tools / labs only: `git diff -- src tests` empty, no ledger edit, no test:gate / build / census run. Tested identity: base `272bab0bf` plus the t2k16 commits on `worker/integration-20261128-213736`; `git diff 272bab0bf -- src tests` is empty (src / tests trees identical to the base).
