@@ -1,0 +1,24 @@
+diff --git a/workspace/src/engine/battleResolutionPresentation.ts b/workspace/src/engine/battleResolutionPresentation.ts
+index 90642e21f..83bd5d65e 100644
+--- a/workspace/src/engine/battleResolutionPresentation.ts
++++ b/workspace/src/engine/battleResolutionPresentation.ts
+@@ -1585,6 +1585,7 @@ export const PURSUIT_INTERCEPT_RECALL_LEAD_ROWS = 17;
+  * "sent out" print at +0x18 and the send-in SE at +0x1d then follow on their ROM rows).
+  */
+ const PURSUIT_INTERCEPT_AI_RECALL_LEAD_ROWS = 12;
++const ASR1_SUBSTITUTE_TO_MON_ROWS = 40;
+ /**
+  * psw1: the player's recall fade (`fadeTick`, render's MID_BATTLE_SWITCH_FADE_BASE_TRACE clock) starts at the recall, which an
+  * interception delays past the Pursuit loop. The clock drops the pause rows the RETURNMON hold gained and stands still while the
+@@ -8284,7 +8285,10 @@ export function projectBattleResolutionCommands(
+                 ? battler === 1
+                   ? { timing: Object.freeze({ minimumFrames: SWITCH_OUT_TIMING.minimumFrames + PURSUIT_INTERCEPT_AI_RECALL_LEAD_ROWS }), leadFrames: PURSUIT_INTERCEPT_AI_RECALL_LEAD_ROWS }
+                   : { timing: Object.freeze({ minimumFrames: SWITCH_OUT_TIMING.minimumFrames + PURSUIT_INTERCEPT_RECALL_LEAD_ROWS - 1 }), leadFrames: PURSUIT_INTERCEPT_RECALL_LEAD_ROWS }
+-                : { timing: SWITCH_OUT_TIMING }),
++                : battler === 1 && event.provenance?.dispatcher === SYNTHESIZED_AI_SWITCH_DISPATCHER
++                    && (beforeRules.battlers[1]!.status2 & FOCUS_PUNCH_STATUS2_SUBSTITUTE) !== 0
++                  ? { timing: Object.freeze({ minimumFrames: SWITCH_OUT_TIMING.minimumFrames + ASR1_SUBSTITUTE_TO_MON_ROWS }), leadFrames: ASR1_SUBSTITUTE_TO_MON_ROWS }
++                  : { timing: SWITCH_OUT_TIMING }),
+         }));
+       }
+       // lrc1: the loss tail's `returnopponentmon1toball` (VARIOUS_RETURN_OPPONENT_MON1, skipAnim FALSE) is the opponent's animated
