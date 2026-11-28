@@ -1862,6 +1862,15 @@ function messageTimingFromSourceProvenance(
  * crs1-{slash,chop}-*: 6 windows, 81 each), the engine's crit message lasted L + 64 = 79.
  */
 export const CRIT_TO_RESULT_MESSAGE_HANDOFF_ROWS = 2;
+/**
+ * pin1 (ROM labs dre1-p{n,s}fl-on, matched damage): `BattleScript_DreamEaterWorked` runs the same `critmessage; waitmessage; resultmessage; waitmessage` as a hit, so the crit print's
+ * wait ends one row on the `resultmessage` command and one on the next wait row before whatever follows: the result print (crit -> SE 81 rows, engine 79) or, with no
+ * effectiveness print, the heal `healthbarupdate` (crit first glyph -> heal bar 84 rows, engine 83): +2 rows after the crit print either way.
+ */
+function dreamEaterCritMessage(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  const event = events[index]!;
+  return event.payload.kind === "message" && event.payload.messageId === "STRINGID_CRITICALHIT" && event.provenance?.sourceLabel === "BattleScript_DreamEaterWorked";
+}
 function critMessageBeforeResultMessage(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
   const event = events[index]!;
   if (event.payload.kind !== "message" || event.payload.messageId !== "STRINGID_CRITICALHIT" || event.provenance?.sourceLabel !== "BattleScript_HitFromAtkAnimation") return false;
@@ -7943,7 +7952,7 @@ export function projectBattleResolutionCommands(
                   ?? (WAITMESSAGE_LONG_MESSAGE_IDS.has(payload.messageId) || payload.messageId === SUBSTITUTE_FADED_MESSAGE_ID
                   ? WAITMESSAGE_LONG_TIMING
                   : MESSAGE_TIMING);
-                const critHandoff = critMessageBeforeResultMessage(events, index) ? CRIT_TO_RESULT_MESSAGE_HANDOFF_ROWS : hitAllResultMessageBeforeBox(events, index) ? HIT_ALL_RESULT_TO_BOX_HANDOFF_ROWS : multiHitResultBeforeHitsPrint(events, index) ? MULTI_HIT_RESULT_TO_HITS_PRINT_ROWS : 0;
+                const critHandoff = critMessageBeforeResultMessage(events, index) || dreamEaterCritMessage(events, index) ? CRIT_TO_RESULT_MESSAGE_HANDOFF_ROWS : hitAllResultMessageBeforeBox(events, index) ? HIT_ALL_RESULT_TO_BOX_HANDOFF_ROWS : multiHitResultBeforeHitsPrint(events, index) ? MULTI_HIT_RESULT_TO_HITS_PRINT_ROWS : 0;
                 const timing = focusPunchPrePassMessageTiming(events, index, base, prePassHandoffHeld) ?? safeguardProtectedMessageTiming(events, index, base) ?? tripleKickEndMessageTiming(events, index, base) ?? chargeTurnEmptyBoxTiming(events, index) ?? hitAllLoopEmptyBoxTiming(events, index)
                   ?? (critHandoff > 0 ? Object.freeze({ minimumFrames: base.minimumFrames, holdFrames: base.holdFrames + critHandoff }) : base);
                 const confuseTail = confuseResultMessageTailRows(events, index);
