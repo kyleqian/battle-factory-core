@@ -145,7 +145,8 @@ describe("live prep11 move adapters", () => {
     const bodies = on.animations.filter(a => a.moveId === r.id && a.attacker === 0);
     // Petal Dance locks in for several turns: every body is complete (one input, 2-3 bodies).
     expect(bodies.length).toBeGreaterThan(0);
-    expect(bodies.map(b => b.ages.length)).toEqual(bodies.map(() => DURATION[r.id]! + iu120Extra(r.id) + ont193ScriptTail(r.id) + hpd4BodyRows(r.id)));
+    // rmp1: a rampage's kernel lead is 8 rows on the first turn and 7 on a locked continuation turn (the route's odd bodies; labs rmp1-pdp-dr / pdc1-pd-dr: hit start on the ROM row).
+    expect(bodies.map(b => b.ages.length)).toEqual(bodies.map((_, i) => DURATION[r.id]! + iu120Extra(r.id) + ont193ScriptTail(r.id) + hpd4BodyRows(r.id, r.id === 80 && i % 2 === 1 ? 7 : undefined)));
     for (const body of bodies) {
       expect(body.ages).toEqual(Array.from({ length: body.ages.length }, (_, age) => age));
       expect(body.adapterActive.every(Boolean)).toBe(true);

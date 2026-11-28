@@ -1042,3 +1042,25 @@ Base `97e60db6c`; commits `1a83ece57` (a), `115b31c5f` (b ON), `707f227aa` (c), 
 
 PAPERCUT: `tools/integration/psn2/seekPsnEng.sh` cannot find engine seeds for the OFF berry labs (its OFF check requires no `ENG -- missing` row, which never holds there); the search ran past 10 min and the harness backgrounded it, so seeds had to be found with a hand loop.
 PAPERCUT: `pkill -f <script>` from the harness shell matches the shell's own command line and kills the session; use the `pgrep` pid list.
+
+## rmp1: rampage bodies join the shape-A lead class (S11, ISSUES #219)
+
+Base `593ef4436` (pdc1). Commit `9cfa8ca35`. Evidence (git-ignored): `.integration/evidence/rmp1/` (`lab-rcp-{base,x1,x2,x3}` rcp2t ON labs, `<corpus>-after` rescores, `cen/` census). Labs: `tools/battle-lab/rmp1-{pdp-dr,pdp-dr-slow,thp-dr,oup-dr,pdp-ro}-{on,off}.json` (player-side rampage then foe Dragon Rage / Rollout; `tools/integration/rmp1/makeLabs.py`, adapted from pdc1's).
+
+**Cause (the pdc1 "Left" item 1).** The ROM runs `confuseifrepeatingattackends`, `goto`, `jumpifstatus2` (3 script rows) before `attackanimation` on a rampage; the engine's Thrash / Petal Dance / Outrage bodies were leadless, so the hit SE anchor (hit start + scene lag) hid part of it and the hit-animation / hp bar started 7 .. 11 rows before the ROM's on the foe side and the player side alike. Not a hit-tail constant: the missing term is the body lead.
+
+**Landed (presentation only; census eventsDigest identical).** Moves 37 / 80 / 200 join `BODY_LEAD_RULE` "shape-a" (`RMP1_SHAPE_A_MOVE_IDS`): the kernel instruction-count lead (8 rows on the first turn, 7 on a locked continuation turn) plus the `6 - pre - post` hit tail. First hit SE 139 / 123 / 141 / 13, hit-animation and bar start are exact on every lab, foe and player, both turns (pdc1-{pd-ro,pd-dr,th-ro,ou-ro} and rmp1-*; the controls dr-ro, pdfirst-dr, pd-dr and the ordinary hit are unchanged). `THRASH_CONFUSES_OWN_HIT_EXTRA_ROWS` 7 -> -2: its 7 compensated the missing lead; after it SE 176 residual is 0 after the bar's own excess on all three `rcp2t-{thrash,outrage,petaldance}-m-player-on` (damage mismatch: `--match-damage` gives NOSEED on these, so later rows carry the cumulative bar excess).
+
+**Numbers.**
+- rcp2t ON labs (24, SUMMARY mass base -> after; the foe-side `*-opponent` labs misalign by damage / confusion rows and are not comparable): player side thrash-m 431 -> 32, outrage-m 300 -> 63, petaldance-m 374 -> 53, thrash-q 357 -> 33, outrage-q 337 -> 61, petaldance-q 382 -> 54, thrash-f / outrage-f / petaldance-f 346 / 280 / 332 -> 0, thrash-s / petaldance-s 331 / 318 -> 15 / 14, outrage-s 280 -> 0; foe side `*-q-opponent` 142 / 756 / 311 -> 112 / 733 / 285, `*-s-opponent` 1935 / 600 / 430 -> 503 / 478 / 37.
+- Corpora (base = pdc1's `<corpus>-after`, the HEAD src: its last src commit 6571b903e precedes the pdc1 rescores' end; after = `rmp1/<corpus>-after`), ON exact / offset / mass, 0 missing / 0 extra everywhere, aligned seeds 25 / 24 (T2) and 12 / 12 (T2X, T2Y, T2Z, T2W, T2V): T2 4635 / 1242 / 1827 identical, T2X 1980 / 711 / 1397 identical, T2Y 2057 / 517 / 904 identical, **T2Z 2322 / 696 / 1467 -> 2333 / 685 / 1431**, T2W 2920 / 1272 / 2594 identical, **T2V (held out, check only) 1861 / 943 / 4601 -> 1862 / 942 / 4129**. Every OFF scoreboard identical (T2V OFF 1678).
+- Census 0..199: eventsDigest identical 200 / 200 in both scenes; Scene ON 12 battles change commands (presentation), Scene OFF 0.
+
+**Checks.** 110 importer / iu120Rows / soak / lbrd / pau1 / lkc1 / sa125 / sag130 test files green; two pins re-pinned after reading Received: `liveRandom2R1MoveAdapters` Thrash (first-turn body 117 rows = lead 8, locked continuation 116 = lead 7) and `livePrep11MoveAdapters` Petal Dance (258 / 257), both the ROM hit-start rows above; `tests/rmp1RampageLeadClass.test.ts` pins the class; `iu120Rows.ts` mirror (SHAPE_A ids + leads 8). `npm run typecheck` 0, `npm run test:gate` 361 files / 2,851 tests green, `npm run build` green (full `npm test` not run, lane rule). No animation script / `moveAnimSounds.ts` touched.
+
+**Left (not landed).**
+1. t2v1 "(5) Next" item 5, Rollout / Ice Ball body constants: no lab-supported residual found. pdfirst-ro / pdc1-dr-ro show the Rollout body exact on the first and continuation turns (SE 175 spacing 3 and 2 both +0); the `lkc1-{rollout,iceball}-*` labs did not damage-match (NOSEED, ROM 138 / ENG 32 se), so they cannot fit a constant. The T2V +3 is likely a lead issue; it needs damage-matched Rollout / Ice Ball labs on both sides.
+2. The foe-side rcp2t `*-opponent` labs are not damage-matched, so the confusion-turn (SE 176 +4 on `thrash-q-opponent`) residual is unverified against a matched capture.
+3. Scene OFF rmp1 labs were not run against the ROM (OFF scoreboards and census OFF are identical, so no OFF change is expected).
+
+PAPERCUT: `labCompare.sh --reuse-rom` found no capture for the `rcp2t-*` and `lkc1-*` labs (no earlier run kept them), so a 24-lab rerun is a ~13 min ROM probe; `--rom-from` a previous run dir is the way to compare two engine states.
