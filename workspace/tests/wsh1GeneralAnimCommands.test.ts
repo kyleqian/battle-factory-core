@@ -81,7 +81,8 @@ describe("wsh1 general-animation commands (Scene ON)", () => {
   });
 
   for (const [id, animation, frames] of [
-    ["wsh1-wish-on", "WISH_HEAL", 201],
+    // wsh4: this lab's Wish heal follows a hit on the Wisher, so its command is one row shorter (200): the print lands on the ROM row (BattleScript_WishComesTrue+0x10, ROM labs wsh4-*-on).
+    ["wsh1-wish-on", "WISH_HEAL", 200],
     ["wsh1-fs-on", "FUTURE_SIGHT_HIT", 172],
     ["wsh1-fb-on", "FOCUS_BAND", 129],
   ] as const) {
