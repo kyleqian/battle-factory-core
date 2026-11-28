@@ -1,0 +1,41 @@
+diff --git a/workspace/src/engine/battleResolutionPresentation.ts b/workspace/src/engine/battleResolutionPresentation.ts
+index 19c73fdc7..443022545 100644
+--- a/workspace/src/engine/battleResolutionPresentation.ts
++++ b/workspace/src/engine/battleResolutionPresentation.ts
+@@ -3917,10 +3917,10 @@ export const HP_SETEFFECTWITHCHANCE_BURN_FREEZE_TAIL_FRAMES = 5;
+  * and the status (lab psn2-point-eff-on, Cross Chop, not very effective: message end 289 -> `MoveEnd+0x0` 291 -> `ApplySecondaryEffect+0x0` 293 -> `MoveEffectPoison+0x0` 295 -> SE 296) the same 5 extra rows ride on the `status` command after the message.
+  */
+ /**
+- * psn2 (ROM labs psn2-{sludge-neutral,sludge-se,fang-neutral,point-eff}-off, Scene OFF): the secondary Poison's `status` -> print is 2 rows longer than the engine's 2 (BattleScript_MoveEffectPoison+0x0 280 -> +0x7 print 283 on psn2-sludge-neutral-off),
+- * on top of the same 5-row seteffectwithchance tail (HitFromAtkAnimation+0xf -> MoveEffectPoison+0x0) the Scene ON chain has; before, the print was 7 rows early.
++ * psn2 (ROM labs psn2-{sludge-neutral,sludge-se,fang-neutral,point-eff}-off, Scene OFF): the secondary Poison's chain is 2 rows longer ahead of its `status` command than the Scene ON one (BattleScript_MoveEffectPoison+0x0 280 -> +0x7 print 283 on psn2-sludge-neutral-off),
++ * on top of the same 5-row seteffectwithchance tail (HitFromAtkAnimation+0xf -> MoveEffectPoison+0x0); before, the print was 7 rows early. Kept off the status command itself (sa125 / sag130: ON - OFF is the animation's controller rows).
+  */
+-const SCENE_OFF_POISON_STATUS_EXTRA_ROWS = 2;
++const SCENE_OFF_POISON_LEAD_EXTRA_ROWS = 2;
+ export const HP_APPLY_SECONDARY_EFFECT_POISON_TAIL_FRAMES = HP_SETEFFECTWITHCHANCE_BURN_FREEZE_TAIL_FRAMES + 5;
+ /**
+  * rcp2 (ROM labs rcp2t-{thrash,petaldance,outrage}-{s,f,m}-{player,opponent}-on, T2Z s1564 d17): the rampage-end `BattleScript_ThrashConfuses` after the turn's last hit.
+@@ -4355,7 +4355,7 @@ function applyHpHitTails(
+       continue;
+     }
+     const tailFrames = statsChangeNext ? (leads.sceneOff ? HP_STATS_CHANGE_TAIL_FRAMES_OFF : HP_STATS_CHANGE_TAIL_FRAMES)
+-      : burnFreezeNext || poisonOffNext ? (leads.poisonContactAbilityNext ? HP_APPLY_SECONDARY_EFFECT_POISON_TAIL_FRAMES : HP_SETEFFECTWITHCHANCE_BURN_FREEZE_TAIL_FRAMES)
++      : burnFreezeNext || poisonOffNext ? (leads.poisonContactAbilityNext ? HP_APPLY_SECONDARY_EFFECT_POISON_TAIL_FRAMES : HP_SETEFFECTWITHCHANCE_BURN_FREEZE_TAIL_FRAMES) + (poisonOffNext ? SCENE_OFF_POISON_LEAD_EXTRA_ROWS : 0)
+       : confusionNext || paralysisNext ? HP_CONFUSION_SECONDARY_TAIL_FRAMES
+       : thrashConfuses ? (leads.moveEndRows ?? 0) + (thrashConfusesOwnHit ? THRASH_CONFUSES_OWN_HIT_EXTRA_ROWS : 0)
+       : statNext ? (leads.sceneOff ? HP_STAT_NEXT_TAIL_FRAMES_OFF : HP_STAT_NEXT_TAIL_FRAMES) : transition ? (leads.moveEndRows === null ? 0 : HP_DATAHPUPDATE_ROW_FRAMES)
+@@ -4375,11 +4375,8 @@ function applyHpHitTails(
+     }
+     if (hit && (leads.poisonContactAbilityNext || (leads.sceneOff && leads.poisonSecondaryNext)) && next?.type === "message" && rest[1]?.type === "status" && (leads.sceneOff ? rest[2]?.type === "message" : rest[2]?.type === "status-animation" && rest[2].animation === "PSN")) {
+       const at = commands.indexOf(rest[1]);
+-      commands[at] = Object.freeze({ ...rest[1], timing: Object.freeze({ ...rest[1].timing, minimumFrames: rest[1].timing.minimumFrames + (leads.poisonContactAbilityNext ? HP_APPLY_SECONDARY_EFFECT_POISON_TAIL_FRAMES - HP_SETEFFECTWITHCHANCE_BURN_FREEZE_TAIL_FRAMES : 0) + (leads.sceneOff ? SCENE_OFF_POISON_STATUS_EXTRA_ROWS : 0) }) });
+-    }
+-    if (poisonOffNext) {
+-      const at = commands.indexOf(rest[0]!);
+-      commands[at] = Object.freeze({ ...rest[0]!, timing: Object.freeze({ ...rest[0]!.timing, minimumFrames: rest[0]!.timing.minimumFrames + SCENE_OFF_POISON_STATUS_EXTRA_ROWS }) });
++      commands[at] = Object.freeze({ ...rest[1], timing: Object.freeze({ ...rest[1].timing, minimumFrames: rest[1].timing.minimumFrames + (leads.poisonContactAbilityNext ? HP_APPLY_SECONDARY_EFFECT_POISON_TAIL_FRAMES - HP_SETEFFECTWITHCHANCE_BURN_FREEZE_TAIL_FRAMES : 0) }) });
++      if (leads.sceneOff) commands[index + 1] = Object.freeze({ ...next, timing: Object.freeze({ ...next.timing, holdFrames: (next.timing.holdFrames ?? 0) + SCENE_OFF_POISON_LEAD_EXTRA_ROWS }) });
+     }
+     if (faint) commands[index] = Object.freeze({ ...command, timing: Object.freeze({ minimumFrames: 0 }) });
+     else if (heldTailFrames > 0) commands[index] = Object.freeze({ ...command, timing: Object.freeze({ minimumFrames: 0, tailFrames: heldTailFrames }) });
