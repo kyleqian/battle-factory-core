@@ -1241,3 +1241,25 @@ OFF unchanged on all seven. Per-window: T2U s733 res5 224 +4 -> +0 / SE 15 -8 ->
 **Census 0..199.** OFF eventsDigest and commands identical 200/200 vs base 276e6cb7c; ON eventsDigest/errors identical 200/200, 8 battles with changed command timing (the Baton Pass foe battles), no type-sequence change.
 
 **Left.** Residuals T2W -2 / T2X -1 (unattributed); player-side Baton Pass replacement is party-menu driven and not in the presentation chain (snd3-player SE 15 +4 is trace-driven); the T2V BODY_SLAM -13 carry; foe-lab post-pass Tackle damage mismatch; t2u1 Next item 3 (second party summary after a `party-sendout` cry) not started.
+
+## pmc2 (the per-move constants seen in 2+ corpora; ISSUES #219, Scene ON first, OFF checked)
+
+Base = fold-b `e594d3b8b` + eqk2 `24762477c`. Items (0) and (1) were worked from the eqk2 "Left" list and t2v1 "(5) Next" item 7.
+
+**Landed: the poison tick after a Sitrus Berry heal (`gen:148`, T2X s6687 d12 / T2Z s1564 d11, -8 on SE 148 x6 in both tuning corpora).** The tick's print follows `BattleScript_ItemHealHP_RemoveItem` (the berry's script at MoveEnd), not the Leftovers / Shell Bell `_Ret` that etk1 measured, so `endTurnTickAfterHpLeadRows` returned 0 for it: its hp-change label is `..._RemoveItem` and a `set-battler-item` (REMOVEITEM) event sits between the hp bar and the tick. Now the walk skips that event and a `_RemoveItem` heal gives 9 rows (`END_TURN_TICK_AFTER_BERRY_HEAL_ROWS`, the same 9 as `_Ret`).
+- ROM labs (`tools/integration/pmc2/makeLabs.py`; the PLAYER holds the Sitrus, since a foe-side `item` override is not honoured; the foe has Toxic / Seismic Toss and its AI order is seed-dependent): `pmc2-psb-s{1,7,11}-on` (ENGINE_RNG_SEED 23 / 5 / 5 from `--match-damage`), SE mass 54 -> 0 each (exact 46 -> 52 of 52 rows, 0 missing / 0 extra). The print is ROM 2251 vs ENG 2242 before, exact after. The other seeds (3, 5, 6, 9, 12) had a different foe-AI order (5 missing / 5 extra, unrelated) and were dropped.
+- Tier-1: `tests/pmc2BerryTickLead.test.ts` (the three labs; each case fails with the new line removed).
+- Corpora, Scene ON, mass before -> after (exact / offset / missing / extra unchanged, 0 / 0; aligned seeds unchanged, 25 / 12 / 12 / 12 / 12 / 12): T2X 1351 -> 1309, T2Z 1409 -> 1367, T2 1773 -> 1773, T2Y 904 -> 904, T2W 2415 -> 2415, T2V (check only) 2520 -> 2520. The -42 in T2X / T2Z is the six SE 148 rows of s6687 d12 and s1564 d11 (-8 -> about -1; the exact count stays because the remaining rows carry an inherited -1).
+- Scene OFF: not rescored (`endTurnChainLeadRows` takes `tickAfterHp` only for Scene ON; census OFF identical).
+- Census 0..199, both scenes: eventsDigest + error identical 200 / 200; ON: 4 battles change presentation commands (the berry ticks), type sequences unchanged; OFF: byte-identical.
+
+**Not landed / measured.**
+- Dragon Rage: its own hit SE 13 is +2 on the ROM (second Dragon Rage turn of a lab, engine 1395 vs ROM 1393, every row after carries it). Not a constant of this item (not in two tuning corpora's `gen:` lists); not fitted.
+- Tackle (mv33) has no live body adapter ("ENG has no live body adapter for mv33"), so it cannot be a lab vehicle for the tick.
+- CHARM (T2V +5 in 3 windows, T2W s5281 d37 +20 x 9) and `gen:148` -6 (T2V s5090 x3) / -7, -9 (T2Z): CHARM is not a clean multi-corpus constant today (the T2W +20 is a tail of one window, the T2V +5 is held-out), `gen:148` -6 in T2V s5090 is a different shape (not the Sitrus tick). No ROM lab built for either; no change.
+- eqk2 "Left" windows (T2Z s3815 d17, s6454 d1 / d5): not probed to a lab in this step.
+- FLATTER +3 / +4: not started.
+
+Left:
+- The berry tick's lead on the ROM-driven corpora still leaves about -1 on the six SE 148 rows (inherited from the item-heal print).
+- The five other foe-AI orders of `pmc2-psb` (seeds 3, 5, 6, 9, 12) show 5 missing / 5 extra rows in ROM vs engine (a different action order than the lab's seed predicts): unattributed.

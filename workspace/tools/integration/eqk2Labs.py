@@ -19,8 +19,12 @@ def build(shape, seed):
     lab["seed"] = seed
     if shape == "conf":
         plr, foe = mon(213, 50, [109, 89, 109, 109]), mon(19, 100, [89] * 4)
+    elif shape == "confsb":  # conf with a short (L 5) Thunderbolt (L 5) body as the player's move 2: the confusion self-hit head must stay excluded (tests/eqk2BodyClockHeads.test.ts)
+        plr, foe = mon(213, 50, [109, 85, 109, 109]), mon(19, 100, [89] * 4)
     elif shape == "slp":
         plr, foe = mon(213, 50, [147, 89, 147, 147]), mon(19, 100, [89] * 4)
+    elif shape == "digsb":  # dig with a short (L 5) Thunderbolt as the player's move 2: the post-strike gate must stay closed (tests/eqk2BodyClockHeads.test.ts)
+        plr, foe = mon(213, 50, [33, 85, 33, 33]), mon(19, 100, [91] * 4)
     elif shape == "dig":
         plr, foe = mon(213, 50, [33, 89, 33, 33]), mon(19, 100, [91] * 4)
     lab["overrides"]["parties"]["player"][0] = plr
