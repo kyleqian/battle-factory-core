@@ -1644,3 +1644,28 @@ Base `691c55510`; commits `e646495e5` (Razor Wind), `03517c2a6` (Dragon Dance), 
 **Left.**
 - The visual: the ROM draws an ITEM_BAG sprite (AnimItemSteal: 60 path rows from the target's pic to the attacker, two bounces, then a 51-row Step2 tail), ours draws nothing during the 121 rows (the mon sprites idle; the sounds, timing and print are the ROM's). Model it on `src/animation/itemKnockoff.ts` + the `battleScene.ts` knock-off render view; sprite-order plan entry (`spriteOrderProductionPlans.ts`) not measured.
 - Thief's body adapter (and Tackle's) and the 6-HP bar's ON spacing (-7 rows).
+
+## ibg1 (integration lane, `src/` + `tests/`): Scene ON draws General_ItemSteal's ITEM_BAG sprite (the cvt1 "Left" visual), ROM framebuffer exact on both Covet labs
+
+**Marker.** cvt1's "Left" item 1 (the visual) is **LANDED by ibg1** (commit `fc9ea61dd`, base `9760ae84a`). The Thief body adapter and the 6-HP bar's -7 ON rows stay open.
+
+**What changed.** Presentation only (no command, event, timing, sound, RNG or gameplay code touched).
+- `src/animation/itemSteal.ts` (new): `itemStealAtAge(age, victim, thief)`. AnimItemSteal creates the bag at the victim's `sBattlerCoords` x and y - 5 (`InitSpritePosToAnimTarget`, args 0 / -5; singles player (72, 80), opponent (176, 40)) and runs `AnimItemSteal_Step3` for 60 callbacks (`moveAlongLinearPath` to the thief's x / y + 10, `y2 = Sin(data0 + 128, 30 - 8 * wraps)`, `data0 += 6`; the path never reaches its end point: the last position is elapsed 59 / 60), then `AnimItemSteal_Step2` holds it 51 rows (destroyed on its 51st call; the gFallingBagAffineAnimCmds2 shake starts on callback 71). The wobble `gFallingBagAffineAnimCmds1` (rows 1..39) reuses the knock-off's `angleAtRow` / `matrixForAngle` (now exported from `itemKnockoff.ts`).
+- `battleResolutionPresentationRender.ts`: the `ITEM_STEAL` general-animation command gets an effect with age = phaseElapsed - seGate - `ITEM_STEAL_BAG_CREATE_ROWS` (8; the sprite's create row; the ROM frame on that row shows no bag, so the first drawn row is age 1).
+- `battleScene.ts`: `itemKnockoffRenderView` also serves `ITEM_STEAL` (victim = `command.battler`, thief = the other side); the bag is drawn over everything except the **player's battler when the opponent is the thief** (the ROM draws it behind the player's mon there: the bag's subpriority is its thief's + 2; frames 323..325 of the opponent lab differed until this).
+- Scene OFF draws nothing: the command is only a general-animation in Scene ON (`ITEM_STEAL_OFF_HOLD_FRAMES` hold unchanged).
+
+**Frame evidence** (`npm run compare -- tools/compare/traces/ibg1-covet-{player,opponent}-on.json --summary`, ROM = Scene ON :8012 running `tools/battle-lab/cvt1-covet-{player,opponent}-on.json`, engine ENGINE_RNG_SEED 21, captures 300..439 = the whole steal window incl. the frames before the bag and after its destruction):
+
+| lab | base (no visual) | with ibg1 |
+| --- | --- | --- |
+| covet-player-on (bag 319..428) | 30 / 140 exact, 110 differ (319..428) | **140 / 140 exact** |
+| covet-opponent-on (bag 323..432) | the same 110-frame run | **140 / 140 exact** |
+
+Fit history (one free parameter, the create row C): C = 7 -> 58 / 140, C = 8 -> 139 / 140 (only the create row 318, bag drawn where the ROM shows none), age >= 1 draw -> 140 / 140 (player); the opponent lab then differed on 323..325 only (draw order), fixed by the behind-player layer -> 140 / 140. Both labs were fitted on the player-thief lab first and the opponent lab confirmed the geometry unfitted (the same C). The bag's first / last drawn rows are 319 / 428 (player thief; command rise 310) and 323 / 432 (opponent thief), i.e. 110 drawn rows = ages 1..110; sounds (339 / 361 / 377 and 343 / 365 / 381) and the print row (431 / 435) are cvt1's and unchanged.
+
+**Caveat (not claimed).** The Step2 shake (gFallingBagAffineAnimCmds2, +-2 units of 1/256 turn) never changes a pixel on a 32x32 sprite in these frames (ROM frames 392..428 are identical), so its sign / phase are modelled from the source but not independently pinned by the framebuffer; a shake at its maximum would show only on a larger offset. The shadow of an elevated opponent victim / thief during the script was not probed (Chansey is not elevated; the knock-off's shadow-hide is reused for an opponent victim only). Thief and a Covet whose victim is behind a substitute doll (no animation in the ROM: the view is skipped for `substituteDoll`) were not compared; Thief's body adapter is still missing, so its lab sits 107 rows early.
+
+**Pins.** `tests/animation/itemSteal.test.ts`: model rows (create row hidden, start / end positions, Sin bounce zero rows 22 / 44, rest at y2 0, destroyed after age 110) and 24 sampled ROM frames by sha256 of the RGBA (player lab 318 / 319 / 320 / 330 / 345 / 360 / 375 / 389 / 392 / 428 / 429; opponent lab 322..326 / 349 / 364 / 393 / 396 / 432 / 433), rendered through `renderAppTrace` from the committed traces `tools/compare/traces/ibg1-covet-{player,opponent}-on.json` (appStage `lab`, rngSeed 21). Regenerate / re-check the whole window with the `npm run compare` command above.
+
+**Checks.** `tests/animation/animationBoundaryRatchet.test.ts`, `randomRoundSoak*` (9 files), `lbrd`, `cvt1ItemSteal`, `kno3ItemKnockoff`, `tests/animation/itemKnockoff`: 138 / 138 (+ 22) green; `npm run typecheck` 0; `npm run test:gate` 361 files / 2851 tests green (unchanged: no command / row / timing file touched, so the census 0..199 eventsDigest and the command rows are unchanged by construction; not re-run); `npm run build` green.
