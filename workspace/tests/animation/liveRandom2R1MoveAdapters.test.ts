@@ -197,7 +197,8 @@ describe("faithful-random live adapters: surrogate ordinary routes", () => {
     expect(new Set(bodies.map((body) => body.key)).size).toBe(bodies.length);
     for (const [index, body] of bodies.entries()) {
       // lead2 B1: Double Kick's hit 1 carries the lead + hit tail, hit 2 (odd index) none.
-      expect(body.ages).toEqual(iu120EffectAges(move.id, duration, "player", move.id === 24 && index % 2 === 1 ? 0 : undefined));
+      // rmp1: Thrash's kernel lead is 8 rows on the first turn (the ROM's confuseifrepeatingattackends / goto / jumpifstatus2 rows before attackanimation) and 7 on a locked continuation turn, the route's odd bodies (labs rmp1-pdp-dr / lkc1: hit start on the ROM row).
+      expect(body.ages).toEqual(iu120EffectAges(move.id, duration, "player", move.id === 24 && index % 2 === 1 ? 0 : move.id === 37 && index % 2 === 1 ? 7 : undefined));
       expect(body.active.every(Boolean)).toBe(true);
       expect(body.provenance).toBe("surrogate");
       expect(body.words).toHaveLength(LIVE_MOVE_RANDOM2_PLANS[move.id]!.reduce((n, step) => n + step.count, 0));

@@ -3281,6 +3281,7 @@ const HSW1_SHAPE_A_MOVE_IDS: ReadonlySet<number> = new Set([2, 5, 11, 16, 88, 26
 const MHS1_SHAPE_A_MOVE_IDS: ReadonlySet<number> = new Set([167, 155, 131, 42, 350, 41]);
 // wfb1: the trapping moves' first hit (Bind 20, Wrap 35, Fire Spin 83, Whirlpool 250, Sand Tomb 328, Clamp 128 (clp1: its live adapter's window is the ROM's len + 1, no window term)).
 const WFB1_SHAPE_A_MOVE_IDS: ReadonlySet<number> = new Set([20, 35, 83, 250, 328, 128]);
+const RMP1_SHAPE_A_MOVE_IDS: ReadonlySet<number> = new Set([37, 80, 200]);
 /**
  * msc1: the shape-A multi-hit bodies (every hit) move their audible SEs with the presented lead: the table clock (calibrated on a 7-row lead) is shifted by `lead - 6`, so the SE is
  * emitted 1 tick after its stamped ROM row, as the hit / effectiveness SE is (`MHS1_BODY_SOUND_TICK_LEAD`, `USED_MOVE_SOUND_LEAD`). Before, the stamp alone carried the `lead - 7` and play heard
@@ -3329,7 +3330,7 @@ export function lse2BodySoundAgeShift(moveId: number, bodyLeadFrames: number | u
 export type BodyLeadRule = "lead-table" | "shape-a" | "status-tail" | "lse2" | "s-lead" | "gap-print" | "lead-only" | "c-lead";
 const BODY_LEAD_RULE: ReadonlyMap<number, BodyLeadRule> = new Map<number, BodyLeadRule>([
   ...HPD4_BODY_LEAD_MOVE_IDS.map((id): [number, BodyLeadRule] => [id, "lead-table"]),
-  ...[...HPD8_SHAPE_A_MOVE_IDS, ...LEAD2_SHAPE_A_MOVE_IDS, ...LEAD3_SHAPE_A_MOVE_IDS, ...LSE4_SHAPE_A_MOVE_IDS, ...HIT1_SHAPE_A_MOVE_IDS, ...HSW1_SHAPE_A_MOVE_IDS, ...MHS1_SHAPE_A_MOVE_IDS, ...WFB1_SHAPE_A_MOVE_IDS].map((id): [number, BodyLeadRule] => [id, "shape-a"]),
+  ...[...HPD8_SHAPE_A_MOVE_IDS, ...LEAD2_SHAPE_A_MOVE_IDS, ...LEAD3_SHAPE_A_MOVE_IDS, ...LSE4_SHAPE_A_MOVE_IDS, ...HIT1_SHAPE_A_MOVE_IDS, ...HSW1_SHAPE_A_MOVE_IDS, ...MHS1_SHAPE_A_MOVE_IDS, ...WFB1_SHAPE_A_MOVE_IDS, ...RMP1_SHAPE_A_MOVE_IDS].map((id): [number, BodyLeadRule] => [id, "shape-a"]),
   ...[...STA5_STATUS_BODY_TAIL_ROWS.keys()].map((id): [number, BodyLeadRule] => [id, "status-tail"]),
   ...[...LSE2_BODY_LEAD_MOVE_IDS].map((id): [number, BodyLeadRule] => [id, "lse2"]),
   ...[...LEAD4_S_LEAD_MOVE_IDS].map((id): [number, BodyLeadRule] => [id, "s-lead"]),
@@ -3983,12 +3984,13 @@ const SCENE_OFF_POISON_STATUS_EXTRA_ROWS = 2;
  * rcp2 (ROM labs rcp2t-{thrash,petaldance,outrage}-{s,f,m}-{player,opponent}-on, T2Z s1564 d17): the rampage-end `BattleScript_ThrashConfuses` after the turn's last hit.
  * From the bar's last row the ROM runs MoveEnd +7, ThrashConfuses +9 more, the status animation launch +1 and its SE +3 = 20 rows (the engine's two sprite rows + command gave 5):
  * the hp tail is the MoveEnd rows, the status animation's SE gate the remaining 8 (and its print 2 rows later than the animation's 100). When the thrasher's own hit is the last one
- * (the hp victim is not the confused mon; lab rcp2t-thrash-m-player-on, damage-matched) the ROM's hit SE -> bar end is 7 rows longer than the engine's (the hit animation's 35 is a typed constant), added to the hp tail.
+ * (the hp victim is not the confused mon; labs rcp2t-{thrash,petaldance,outrage}-m-player-on) the hp tail is 2 rows shorter than the MoveEnd rows: rmp1 put the rampage's hit start on the ROM row
+ * (shape-A lead, the 7-row compensation rcp2 carried here is gone), and what is left of that hit's SE -> bar end is -2 (SE 176 residual 0 after the bar's own excess on all three m-player labs).
  */
 const THRASH_CONFUSES_SCRIPT = "BattleScript_ThrashConfuses";
 const THRASH_CONFUSES_SE_LEAD_ROWS = 8;
 const THRASH_CONFUSES_PRINT_EXTRA_ROWS = 2;
-const THRASH_CONFUSES_OWN_HIT_EXTRA_ROWS = 7;
+const THRASH_CONFUSES_OWN_HIT_EXTRA_ROWS = -2;
 /**
  * sse1 (Scene OFF; T2X s4037 d6 / d20 / d29 / d33, s7289 d6; labs sse1-sb-* / sse1-bry-*): a hit's `datahpupdate`, the two MoveEnd rows, then a stat raise that is the turn's next script: Speed Boost's
  * `BattleScript_SpeedBoostActivates` (end of turn right after the last hit) or a stat berry's `BattleScript_BerryStatRaiseEnd2` (Scene OFF: its held-item `playanimation` is a 33-row Pausex20, then
@@ -9226,6 +9228,9 @@ function laterActionPrintU(state: BattleResolutionPresentationState): number | n
   }
   return null;
 }
+// eqk2: the Earthquake-class body (L 11 / 12) is the only one whose later-action clock after an unprinted head is ROM-measured; L 5 / 8 bodies stay on the turn lead.
+const LONG_BODY_LEAD_MIN_L = 10;
+const UNPRINTED_BODY_HEAD_MESSAGES: ReadonlySet<string> = new Set(["STRINGID_PKMNWOKEUP", "STRINGID_PKMNINLOVE", "STRINGID_PKMNISCONFUSED", "STRINGID_PKMNFASTASLEEP"]);
 function laterActionAfterUnprintedBody(state: BattleResolutionPresentationState): boolean {
   const segment = state.segments[0];
   const command = segment?.commands[state.commandIndex];
@@ -9238,8 +9243,23 @@ function laterActionAfterUnprintedBody(state: BattleResolutionPresentationState)
   }
   const before = segment.events.slice(0, Math.max(ownUsed, 0));
   const messageIds = before.flatMap((event) => (event.payload.kind === "message" ? [event.payload.messageId] : []));
-  return ownUsed > 0 && messageIds.some((id) => SEMI_INVULNERABLE_CHARGE_MESSAGES.has(id) || id === "STRINGID_PKMNWOKEUP" || id === "STRINGID_PKMNINLOVE")
-    && !messageIds.some((id) => id === "STRINGID_USEDMOVE" || id === "STRINGID_ITHURTCONFUSION");
+  const longBody = command.type === "move-animation" && (command.timing.bodyLeadFrames ?? 0) >= LONG_BODY_LEAD_MIN_L;
+  return ownUsed > 0 && messageIds.some((id) => SEMI_INVULNERABLE_CHARGE_MESSAGES.has(id) || UNPRINTED_BODY_HEAD_MESSAGES.has(id))
+    && !messageIds.some((id) => id === "STRINGID_USEDMOVE" || (id === "STRINGID_ITHURTCONFUSION" && !longBody));
+}
+const SEMI_INVULNERABLE_STRIKE_MOVE_IDS: ReadonlySet<number> = new Set([19, 91, 291, 340]);
+/** eqk2: a continuation segment's later action after the semi-invulnerable strike that opens it (the strike's own print is the head, no body clock ran for it). */
+function laterActionAfterSemiInvulnerableStrike(state: BattleResolutionPresentationState): boolean {
+  const segment = state.segments[state.segmentIndex];
+  const command = segment?.commands[state.commandIndex];
+  if (state.segmentIndex === 0 || segment === undefined || command === undefined || !("eventSequence" in command)) return false;
+  // ROM labs eqk2-dig-*: only the long Earthquake-class body (L 11 / 12) runs the 7 - L clock here; L 5 / 8 bodies after the strike (T2 s2230 / s3738 / s1415, T2X s4037) stay on the turn lead.
+  if (command.type !== "move-animation" || (command.timing.bodyLeadFrames ?? 0) < LONG_BODY_LEAD_MIN_L) return false;
+  const at = segment.events.findIndex((event) => event.sequence === command.eventSequence);
+  const used = segment.events.flatMap((event, i) => (i < at && event.payload.kind === "message" && event.payload.messageId === "STRINGID_USEDMOVE" ? [event] : []));
+  if (used.length !== 2) return false;
+  const strike = (used[0]!.payload as { actionSnapshot?: { currentMove?: number } }).actionSnapshot?.currentMove;
+  return strike !== undefined && SEMI_INVULNERABLE_STRIKE_MOVE_IDS.has(strike);
 }
 function actionSoundLeadBase(state: BattleResolutionPresentationState): number {
   const u = laterActionPrintU(state);
@@ -9274,7 +9294,7 @@ export function usedMoveBodySoundLeadOf(state: BattleResolutionPresentationState
   const command = commands[state.commandIndex];
   // eqk1: a turn whose first action has no used print (a charge turn, a locked strike: `usedMovePrintU` unset) still runs a later action's body on the ROM-calibrated
   // body clock (ROM lab fsc1-dig-eq-on: the player's Earthquake after the foe's Dig charge, body lead 12, SE 234 ROM 383 / engine 378 without it; T2X s4827 d1 after the Dig strike).
-  if (u === undefined && !(state.segmentIndex === 0 && command?.type === "move-animation" && laterActionAfterUnprintedBody(state))) return state.usedMoveAnimSoundLead ?? 0;
+  if (u === undefined && !(command?.type === "move-animation" && (state.segmentIndex === 0 ? laterActionAfterUnprintedBody(state) : laterActionAfterSemiInvulnerableStrike(state)))) return state.usedMoveAnimSoundLead ?? 0;
   const base = u === undefined ? state.usedMoveAnimSoundLead ?? 0 : actionSoundLeadBase(state);
   if (command?.type !== "move-animation" || command.animation === undefined) return base;
   const lead = command.timing.bodyLeadFrames ?? 0;

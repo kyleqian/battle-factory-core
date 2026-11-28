@@ -1060,3 +1060,159 @@ Base `f127d1973`; commit `17ddf15f6`. Labs: `tools/integration/swr1/makeLabs.py`
 3. The ON recall's remaining lab mass (rs3 ON 17) is the post-recall send-in rows, not the recall print.
 
 PAPERCUT: `pkill -f vitest...` from the harness shell matches the shell's own command line and kills the session (and a pattern like that can hit sibling workers' runs); use the pid list from `pgrep`.
+
+## rmp1: rampage bodies join the shape-A lead class (S11, ISSUES #219)
+
+Base `593ef4436` (pdc1). Commit `9cfa8ca35`. Evidence (git-ignored): `.integration/evidence/rmp1/` (`lab-rcp-{base,x1,x2,x3}` rcp2t ON labs, `<corpus>-after` rescores, `cen/` census). Labs: `tools/battle-lab/rmp1-{pdp-dr,pdp-dr-slow,thp-dr,oup-dr,pdp-ro}-{on,off}.json` (player-side rampage then foe Dragon Rage / Rollout; `tools/integration/rmp1/makeLabs.py`, adapted from pdc1's).
+
+**Cause (the pdc1 "Left" item 1).** The ROM runs `confuseifrepeatingattackends`, `goto`, `jumpifstatus2` (3 script rows) before `attackanimation` on a rampage; the engine's Thrash / Petal Dance / Outrage bodies were leadless, so the hit SE anchor (hit start + scene lag) hid part of it and the hit-animation / hp bar started 7 .. 11 rows before the ROM's on the foe side and the player side alike. Not a hit-tail constant: the missing term is the body lead.
+
+**Landed (presentation only; census eventsDigest identical).** Moves 37 / 80 / 200 join `BODY_LEAD_RULE` "shape-a" (`RMP1_SHAPE_A_MOVE_IDS`): the kernel instruction-count lead (8 rows on the first turn, 7 on a locked continuation turn) plus the `6 - pre - post` hit tail. First hit SE 139 / 123 / 141 / 13, hit-animation and bar start are exact on every lab, foe and player, both turns (pdc1-{pd-ro,pd-dr,th-ro,ou-ro} and rmp1-*; the controls dr-ro, pdfirst-dr, pd-dr and the ordinary hit are unchanged). `THRASH_CONFUSES_OWN_HIT_EXTRA_ROWS` 7 -> -2: its 7 compensated the missing lead; after it SE 176 residual is 0 after the bar's own excess on all three `rcp2t-{thrash,outrage,petaldance}-m-player-on` (damage mismatch: `--match-damage` gives NOSEED on these, so later rows carry the cumulative bar excess).
+
+**Numbers.**
+- rcp2t ON labs (24, SUMMARY mass base -> after; the foe-side `*-opponent` labs misalign by damage / confusion rows and are not comparable): player side thrash-m 431 -> 32, outrage-m 300 -> 63, petaldance-m 374 -> 53, thrash-q 357 -> 33, outrage-q 337 -> 61, petaldance-q 382 -> 54, thrash-f / outrage-f / petaldance-f 346 / 280 / 332 -> 0, thrash-s / petaldance-s 331 / 318 -> 15 / 14, outrage-s 280 -> 0; foe side `*-q-opponent` 142 / 756 / 311 -> 112 / 733 / 285, `*-s-opponent` 1935 / 600 / 430 -> 503 / 478 / 37.
+- Corpora (base = pdc1's `<corpus>-after`, the HEAD src: its last src commit 6571b903e precedes the pdc1 rescores' end; after = `rmp1/<corpus>-after`), ON exact / offset / mass, 0 missing / 0 extra everywhere, aligned seeds 25 / 24 (T2) and 12 / 12 (T2X, T2Y, T2Z, T2W, T2V): T2 4635 / 1242 / 1827 identical, T2X 1980 / 711 / 1397 identical, T2Y 2057 / 517 / 904 identical, **T2Z 2322 / 696 / 1467 -> 2333 / 685 / 1431**, T2W 2920 / 1272 / 2594 identical, **T2V (held out, check only) 1861 / 943 / 4601 -> 1862 / 942 / 4129**. Every OFF scoreboard identical (T2V OFF 1678).
+- Census 0..199: eventsDigest identical 200 / 200 in both scenes; Scene ON 12 battles change commands (presentation), Scene OFF 0.
+
+**Checks.** 110 importer / iu120Rows / soak / lbrd / pau1 / lkc1 / sa125 / sag130 test files green; two pins re-pinned after reading Received: `liveRandom2R1MoveAdapters` Thrash (first-turn body 117 rows = lead 8, locked continuation 116 = lead 7) and `livePrep11MoveAdapters` Petal Dance (258 / 257), both the ROM hit-start rows above; `tests/rmp1RampageLeadClass.test.ts` pins the class; `iu120Rows.ts` mirror (SHAPE_A ids + leads 8). `npm run typecheck` 0, `npm run test:gate` 361 files / 2,851 tests green, `npm run build` green (full `npm test` not run, lane rule). No animation script / `moveAnimSounds.ts` touched.
+
+**Left (not landed).**
+1. t2v1 "(5) Next" item 5, Rollout / Ice Ball body constants: no lab-supported residual found. pdfirst-ro / pdc1-dr-ro show the Rollout body exact on the first and continuation turns (SE 175 spacing 3 and 2 both +0); the `lkc1-{rollout,iceball}-*` labs did not damage-match (NOSEED, ROM 138 / ENG 32 se), so they cannot fit a constant. The T2V +3 is likely a lead issue; it needs damage-matched Rollout / Ice Ball labs on both sides.
+2. The foe-side rcp2t `*-opponent` labs are not damage-matched, so the confusion-turn (SE 176 +4 on `thrash-q-opponent`) residual is unverified against a matched capture.
+3. Scene OFF rmp1 labs were not run against the ROM (OFF scoreboards and census OFF are identical, so no OFF change is expected).
+
+PAPERCUT: `labCompare.sh --reuse-rom` found no capture for the `rcp2t-*` and `lkc1-*` labs (no earlier run kept them), so a 24-lab rerun is a ~13 min ROM probe; `--rom-from` a previous run dir is the way to compare two engine states.
+
+## eqk2 (Earthquake -5 / -4 windows left by eqk1; ISSUES #219, Scene ON)
+
+Tested code: commit d5646a6d1, tree 252ba99e3 (three eqk2 commits on worker/integration-20261128-161440, base d2d5b49ac). Gate: `npm run typecheck`, `npm run build`, `npm run test:gate` (361 files / 2851 tests) green; 23 importer files that name Earthquake / sleep / confusion / semi-invulnerable pins + eqk1HitAllTail + lbrd + mvs1CalledMoveSounds (304 tests) and all `randomRoundSoak*` (120 tests) green with no re-pin. No move script / moveAnimSounds / iu120Rows table touched (no `battleSoundTable --check`, no mirror run needed). Census seeds 0..199, both scenes: eventsDigest + error identical 200/200 (ON 63790 commands, OFF 62418; arms in `.integration/evidence/eqk2/census/`).
+
+What landed (all in `usedMoveBodySoundLeadOf`, the eqk1 `laterActionAfterUnprintedBody` gate; Scene OFF returns 0 before it, so OFF is untouched by construction and by the census):
+1. Head shapes confused-pass (`STRINGID_PKMNISCONFUSED`) and asleep (`STRINGID_PKMNFASTASLEEP`) join the wake-up / in-love / charge heads (45ab65559). Labs `eqk2-slp-s1/s3/s4` mass 5 -> 1 each, `eqk2-conf-s11` 6 -> 2.
+2. Confusion self-hit head (`STRINGID_ITHURTCONFUSION`) is no longer excluded when the later body is long (L >= 10, Earthquake 11 / 12) (5665c3bc6). Labs `eqk2-conf-s1/s8` 5 -> 1. Short bodies stay excluded: opening it for L 5 Shadow Ball regressed T2W s3762 +12 (the eqk1 Struggle / Truant / confusion-hit regression class).
+3. A long body (L >= 10) after a Dig / Fly / Dive / Bounce strike that opens a continuation segment (segmentIndex >= 1) takes the clock (d5646a6d1). Labs `eqk2-dig-s1/s2` 6 -> 2. Gate must be L >= 10: with it open to every body, L 5 / 8 followers regressed T2 s2230 / s3738 / s1415 and T2X s4037 (+4 .. +8 each).
+Labs are `tools/integration/eqk2Labs.py` (`python3 tools/integration/eqk2Labs.py conf,slp,dig <seed-lo> <seed-hi>`); all use `--match-damage`. Conf seeds 2-7, 9, 10, 12 and slp s2 were dropped: their ROM damage is not reproducible by any engine seed 0..63 (not timing evidence).
+
+Corpora, Scene ON, mass before -> after (exact / missing / extra unchanged; 0 missing / 0 extra; aligned seeds unchanged, 25 / 12 / 12 / 12 / 12 / 12): T2 1809 -> 1773 (exact 4635 -> 4653), T2X 1355 -> 1351, T2Y 904 -> 904, T2Z 1449 -> 1445, T2W 2423 -> 2415 (exact 2929 -> 2930), T2V (check) 3005 -> 2992 (s7770 +2, inside D4 noise). Windows moved: T2X s4827 d1 (-5 -> -1), T2W s627 d9 (21 -> 17 mass), T2W s2324 d17, T2Z s7552 d37 / d39 (-4 each). T2 s499 / s648 / s830 / s1415 / s7295 also improve (shape 1). The corpora were scored per intermediate gate (v1 = commit 1, v4, v5 = HEAD); the per-seed diff lists are in `.integration/evidence/eqk2/sb-*.txt`.
+
+Scene OFF corpora were not rescored (gate is unreachable in OFF: `sceneOffOf` returns 0 first; census OFF identical).
+
+Left:
+- T2Z s3815 d17 and s6454 d1 / d5: no seed mass change after the three gates, so their head shape is none of the above (not probed to a lab in this step). They stay unlanded; probe rows for the other windows are in `.integration/evidence/eqk2/an-*/p/on/`.
+- Every landed lab keeps a -1 on the Earthquake SE (and a -1 on one print); not attributed in this step.
+- Shape d (a wake-up whose failed move printed an earlier USEDMOVE without a body) was not built as a lab and is not gated.
+
+PAPERCUT: `labCompare.sh` run in the foreground with 8 labs x 4 code states exceeded the 600 s tool limit and was moved to the background; a polling `until pgrep -f labCompare.sh` loop then matched itself and never ended, ~15 minutes lost.
+PAPERCUT: `--match-damage` finds no ENGINE_RNG_SEED for most multi-hit confusion labs (damage rolls of three Lv100 Earthquakes), so about half of each lab seed range is unusable, ~10 minutes lost.
+
+## t2u1 (side lane, measurement only): sixth held-out corpus T2U, 12 fresh seeds per scene, fold-b `2a0455542` scored on all seven corpora; nothing landed
+
+Base `2a0455542` (fold-b: master + rmp1, not yet on master). T2V (t2v1) is being tuned on, so T2U is the next fresh held-out corpus. **No `src/` or `tests/` change** (`git diff 2a0455542 -- src tests` empty; no test:gate / build / census / lab was run: nothing in the engine moves, so none was needed). Evidence (git-ignored): the corpus is in the MAIN checkout, `workspace/.integration/evidence/t2u1/corpus/` (ROM captures, `on.seeds` / `off.seeds`, `rejected/` empty), so the next run finds it; rescores, `<c>-{on,off}-scoreboard.{txt,json}`, `an-<c>/` (t2k4 chains), `classes-<c>.txt`, `detail-/permove-/repeats-<c>-{on,off}.txt`, `bigwin-<c>.txt`, `big3-<c>.txt` and the probes (`an-t2u/p/{on,off}/`, `an-t2v/p/off/`) are in this worktree's `.integration/evidence/t2u1/`. Tools (committed): `tools/integration/t2u1/` = the t2v1 scripts renamed (`drawSeeds.py`, `candidates.txt`, `runq.sh`, `on.seeds`, `off.seeds`, `score.sh NAME on|off` for NAME in t2 / t2x / t2y / t2z / t2w / t2v / t2u, `an.sh NAME SEEDS_DIR`, `d4share.py`) plus `cross.py EVIDENCE_DIR [MIN_CORPORA]` (the |step| >= 3 windows of every `big3-<c>.txt` grouped by (scene, cause) across corpora: the "shared mechanism" list below). Re-score any later engine with `tools/audio/rescoreAll.sh OUT /srv/pokebench/pokeemerald-factory-core/workspace/.integration/evidence/t2u1/corpus`.
+
+**Method.** Draw: `random.Random(20261203)` over 1..9999, skipping Brain seeds (`seed % 49` in {26, 33}), every T2 / T2X / T2Y / T2Z / T2W (incl. spare 7441) / T2V seed and duplicates (`drawSeeds.py 60` -> `candidates.txt`, draw order: 2058 733 2865 5084 4441 5069 1403 8905 5959 2142 1532 8788 ...). Capture exactly as t2v1 (`runq.sh`: `romDriveSeed.sh` chain kept only if stop = outcome, all states matched, no divergence, frozen timeline = drive; then the `aud248RunSeed.sh` sound pass, 500-frame tail). The 12 first candidates aligned in both scenes, no reject, no stall: **`2058 733 2865 5084 4441 5069 1403 8905 5959 2142 1532 8788`** (ON and OFF alike). Capture cost this time: about 1-3.5 min per ON seed and 1-2 min per OFF seed (one ON and one OFF queue in parallel, 25 min for the corpus); a seven-corpus rescore about 14 min (two parallel streams), the seven t2k4 chains about 9 min. Score: `score.sh` (rescoreAll with `RESCORE_SCENES` split) on all seven corpora with the same engine, `an.sh` per corpus, t2k10 `classes.py`, t2k11 `detail.py` / `permove.py` / `repeats.py`, t2k12 `bigwin.py`, t2k14 `big3.py`, `d4share.py`, `cross.py`, `t2k4/probe.sh` for the ROM rows.
+
+**(1) Totals, seven corpora, same engine `2a0455542` (exact / offset / missing / extra / mass).**
+
+| corpus | scene | exact | offset | missing | extra | mass | matched rows | mass / matched |
+|---|---|---|---|---|---|---|---|---|
+| T2 (25 / 24 seeds) | ON | 4,635 | 1,242 | 0 | 0 | 1,809 | 5,877 | 0.31 |
+| T2 | OFF | 956 | 177 | 0 | 0 | 298 | 1,133 | 0.26 |
+| T2X (12) | ON | 2,001 | 690 | 0 | 0 | 1,355 | 2,691 | 0.50 |
+| T2X | OFF | 385 | 121 | 0 | 0 | 308 | 506 | 0.61 |
+| T2Y (12) | ON | 2,057 | 517 | 0 | 0 | 904 | 2,574 | 0.35 |
+| T2Y | OFF | 383 | 79 | 0 | 0 | 177 | 462 | 0.38 |
+| T2Z (12) | ON | 2,342 | 676 | 0 | 0 | 1,413 | 3,018 | 0.47 |
+| T2Z | OFF | 462 | 90 | 0 | 0 | 218 | 552 | 0.39 |
+| T2W (12) | ON | 2,929 | 1,263 | 0 | 0 | 2,423 | 4,192 | 0.58 |
+| T2W | OFF | 511 | 118 | 0 | 0 | 220 | 629 | 0.35 |
+| T2V (12) | ON | 1,871 | 933 | 0 | 0 | 2,533 | 2,804 | 0.90 |
+| T2V | OFF | 430 | 112 | 0 | 0 | 1,107 | 542 | 2.04 |
+| **T2U (12)** | **ON** | **1,354** | **482** | **0** | **0** | **1,548** | **1,836** | **0.84** |
+| **T2U** | **OFF** | **341** | **82** | **0** | **0** | **352** | **423** | **0.83** |
+
+(Against t2v1's table: T2V ON 5,085 -> 2,533 and OFF 1,875 -> 1,107 (asr1 / wsh4 / dre1 / cvt1 / pdc1 / rmp1 landed; the 3 missing SE 125 rows are gone), T2W ON 2,717 -> 2,423, T2Z ON 1,743 -> 1,413, T2Y ON 1,156 -> 904, T2X ON 1,461 -> 1,355, T2 ON 1,875 -> 1,809. Missing / extra are 0 in all fourteen scored cells.)
+
+T2U is the first fresh corpus in the band of the tuned ones: ON 1,548 (0.84 / matched row, a little worse than T2W / T2X, much better than T2V on the day of t2v1), OFF 352 (0.83, worse than the tuned OFF corpora 0.26 - 0.61 but half of it is two windows). Concentration (decisions with >= 25 mass, `bigwin-t2u.txt`): ON s2058 368 (Leech Seed d1 / d2, Rock Blast d9), s8905 229 (one decision, d19), s733 123, s5069 116, s2865 100, s8788 71; OFF s1532 73, s8905 50, s5084 33, s5069 29. No event-parity gap.
+
+**D4 share (|step| <= 2, `d4share.py`; mass).**
+
+| corpus | ON | OFF |
+|---|---|---|
+| T2 | 82% (1,477) | 65% (193) |
+| T2X | 57% (771) | 36% (111) |
+| T2Y | 65% (588) | 49% (87) |
+| T2Z | 59% (836) | 48% (105) |
+| T2W | 67% (1,614) | 52% (114) |
+| T2V | 41% (1,048) | 8% (91) |
+| **T2U** | **39% (599)** | **16% (57)** |
+
+T2U: ON |step| 3-5 202 and above 5 747, OFF 64 and 231; the D4 part (599 ON, 57 OFF) is the usual size, the rest is a handful of large windows (s2058 d1 -9 x 21 rows, s8905 d19 -12 x 23 rows, s5069 d10, OFF s8905 d11 -50), not a spread. D4 is still not the lever.
+
+**(2) Class table (t2k10; own window mass; T2U ON / OFF windows and clean-start in `classes-t2u.txt`).**
+
+| class | T2U ON | T2V ON | T2W ON | T2Z ON | T2Y ON | T2X ON | T2 ON | T2U OFF | T2V OFF |
+|---|---|---|---|---|---|---|---|---|---|
+| 07a move body first row | 921 | 1,618 | 994 | 566 | 404 | 609 | 795 | 0 | 0 |
+| 01b send-in / recall / party summary | 146 | 81 | 62 | 176 | 136 | 83 | 75 | 101 | 202 |
+| 05 end-of-turn tick / status animation | 138 | 243 | 33 | 160 | 93 | 218 | 118 | 0 | 0 |
+| 03 hit SE 12 / 13 / 14 | 134 | 133 | 584 | 117 | 100 | 94 | 255 | 104 | 787 |
+| 02 held-item / berry chain | 80 | 180 | 155 | 165 | 50 | 85 | 275 | 0 | 0 |
+| 01a faint chain | 64 | 32 | 52 | 95 | 60 | 20 | 46 | 89 | 22 |
+| 06 two-turn charge / second turn | 39 | 92 | 245 | 34 | 16 | 42 | 59 | 0 | 0 |
+| 07b status-application body | 10 | 85 | 261 | 28 | 3 | 90 | 71 | 0 | 0 |
+| 08 stat SE 239 / 245 | 8 | 29 | 21 | 43 | 34 | 86 | 25 | 53 | 83 |
+| 09 SE 90 / hp command | 5 | 17 | 15 | 26 | 2 | 28 | 15 | 2 | 8 |
+| 04 Focus Punch / 10 other bgm | 0 | 0 | 1 | 3 | 4 | 0 | 73 | 3 | 1 |
+| TOTAL | 1,548 | 2,533 | 2,423 | 1,413 | 904 | 1,355 | 1,809 | 352 | 1,107 |
+
+T2U ON class 07a is 60% of the mass (921) but three windows are 565 of it (Leech Seed -9 x 21 rows 231, Spider Web +3 then Rock Slide -12 x 23 rows 228 incl. the +3 window's tail, Overheat -10 x 5 rows 106 with its tail); clean-start 314 of 921. Class 05 is one window (s2058 d2 `gen:180` -10 x 10 rows, 100 of 138). OFF has no class-07a / 05 mass: its 352 is class 01 (190), 03 (104), 08 (53; one window, s8905 d11 `stat:239` -50). T2V OFF 787 of its 1,107 is still class 03: s192 d13's Wish chain (`ctl-hit` -41 x 3 rows, -5 / +3 windows; the OFF half of t2v1 Next 1 that wsh4 did not move).
+
+**|step| >= 3 windows by cause (T2U; `bigwin-t2u.txt` / `big3-t2u.txt`; engine - ROM, negative = engine early; mass in rows; probes below).**
+
+ON:
+- **s2058 d1, 233: Leech Seed (foe, after a hit) -9 x 21 rows** (`body:LEECH_SEED`, SE 169 x3 / SE 167 x9, ROM-vs-engine -11 each, prev -2). **s2058 d2, 100: the end-turn Leech Seed drain `gen:180` -10 x 10 rows** (SE 180 / SE 142 x 7 / SE 179, prev=Confuse Ray + a cure berry, which are exact). Same seed, two different Leech Seed mechanisms, both about 10 early.
+- **s8905 d19, 228 + 207 tail: Mean Look / "SPIDER_WEB" (move 169, player) SE 129 x 6 / SE 130 +3 x 7 rows, then the foe's Rock Slide -12 relative (-9 absolute) x 23 rows** (SE 131 x 20 at spacing 4 are 9 rows early; SE 14 and the Sandstorm tick SE 219 later in the decision stay -9).
+- **s5069 d10, 116: Overheat's White Herb restore after the target's faint -10 x 5 rows** (`gen:152` HELD_ITEM_EFFECT, SE 152 x 3 / SE 228, the first rows of the same Overheat are exact; faint SE 16 is -4); OFF `party-summary` +10 (18) and `stat:245` -3.
+- **s2058 d9, 35: Rock Blast -3 x 9 rows** (one corpus; T2 / T2Z Rock Blast has no window). s2865 d8 SKILL_SWAP +4 / BIND -10 (48), s2865 d11 DIG -5 (25), s2865 d2 `gen:148` -3 x 6 (18), s8788 d0 CROSS_CHOP -12 x 3 after Overheat (27), s1532 d2 FLAMETHROWER +4 (26), s2142 d4 THUNDERBOLT +4 x 5 (20), s733 d24 `gen:152` +4 x 5 (20).
+- **s733 d5 / d13, Baton Pass: BATON_PASS +4 x 1 row, then the replacement's SE 15 switch-in -12 / -11 x 2 rows (20 + 18 with tails).** Shared (below).
+- **s5084 d0, 33 ON + 33 OFF: party summary +11 x 3 rows after a faint** (Rough Skin recoil between the faint and the exp / party summary). **s5959 d1, 23 ON + 21 OFF: party summary -7 after a `party-sendout` cry.** Shared (below).
+- **s1532 d12 (double faint): `cry@faint` -6 / +5 ON (37), -6 / -15 OFF (54)**: signed, within the shared `cry@faint` spread.
+
+OFF (352): s1532 d12 cry@faint 54, **s8905 d11 `stat:239` -50 x 1 row (a stat-raise berry after a Sandstorm tick)**, s5084 d0 party summary +11 (33), s5959 d1 party summary -7 (21), s8905 d11 / d14 / d16 hit SE 13 +4 (16 total), s5069 d10 party summary +10 (18) and `stat:245` -3, s2058 d9 hit SE 14 -3, s1532 d2 `ctl-hit:12` -19 (19), s4441 d2 `ctl-hit:13` -14.
+
+**(3) Missing / extra.** None in any of the 14 cells.
+
+**Probes (ROM `script` rows vs engine cmdtrace, `tools/integration/t2k4/probe.sh`; frames from the segment's commit; `an-t2u/p/{on,off}/`, T2V OFF in `an-t2v/p/off/`).**
+- **s733 d5 ON (Baton Pass).** ROM `EffectBatonPass+0x2 ex2` 170, SE 224 (SE_M_BATON_PASS) at 208, `+0x30 ex2` 270, SE 15 (the replacement's ball open) at 326. Engine: move-animation command 198 (ROM `+0x2 ex0` 198: same instant), SE 224 at 212 (**+4**), switch-in command 301, SE 15 at 318 (**-8** absolute, i.e. -12 against the +4). So the body SE is 4 late and the recall-to-send-in wait is 12 short.
+- **s5084 d0 ON (Rough Skin after a faint).** ROM `RoughSkinActivates+0x10 ex0` 462 -> `MoveEnd+0x6` 528 -> `GiveExp` 533 -> `HandleFaintedMon` 539 -> `FaintedMonSendOutNew+0x2 ex2` 550 with SE 114 (ball tray) at 550. Engine: party-summary command at 537 (lead 24, min 124), SE 114 at 561 (**+11**), later SE 15 at 711 vs ROM 700 (+11). The summary's 24-row lead is the plain faint chain's; with a Rough Skin recoil in front the ROM's gap from the recoil's last row to SE 114 is 13 rows shorter.
+- **s5959 d1 ON (second party summary after a send-in).** ROM `FaintedMonTryChoose+0x6 ex2` 231, SE 114 at 239 (+8); engine: party-summary command at 232 with `lead=0`, SE 114 at 232 (**-7**), SE 15 (the next send-in) at 385 vs ROM 393 (-8). The first summary of the same decision (SE 15 at 146 exact) is right.
+- **s2058 d1 ON (Leech Seed after a hit).** ROM `EffectLeechSeed+0x0` 770, `+0x2 ex2` 772, SE 169 x3 at 845 / 855 / 865, SE 167 x9 from 879. Engine: message 762 (= ROM `MoveEnd+0x0`), move-animation command 791 (`bodyLead=36`, the lse2 Leech Seed lead), SE 169 at 834 / 844 / 854 and SE 167 from 868 (**-11 each**).
+- **s2058 d2 ON (end-turn Leech Seed drain).** ROM `MoveEnd+0x0` 1058, `LeechSeedTurnDrain+0x0` 1067, SE 180 at 1095, SE 142 x 7 from 1113, SE 179 at 1208. Engine: general-animation LEECH_SEED_DRAIN command 1049 (**9 before** the ROM's `MoveEnd`), SE 180 at 1085 (**-10**), SE 142 from 1103, SE 179 at 1198 (-10). The Confuse Ray (SE 196 x 13, SE 130, SE 176 x 6) and the Persim-type cure berry (SE 152 x 3, SE 228, SE 102) before it are exact on every row.
+- **s8905 d19 ON (Mean Look, then the foe's Rock Slide).** ROM: Mean Look SE 129 x 6 at 78 / 87 / .. / 127 and SE 130 at 160; engine 81 / 90 / .. / 130 and 163 (**+3** each). `MoveEnd+0x0` 345, `EffectFlinchHit+0x0` 353, `HitFromAtkString+0x1 ex2` 359, SE 131 x 20 from 403 at spacing 4; engine move-animation command 379 (`bodyLead=5`), SE 131 from 394 (**-9** absolute), SE 14 at 527 vs 536 (-9), Sandstorm SE 219 at 831 vs 840 (-9). The engine's body SE age from the script's animation command (35) is 9 less than the ROM's (44).
+- **s5069 d10 ON (Overheat, faint, White Herb).** ROM Overheat SE 171 / 145 / 147 x 4 / 14 exact; `SAtkDown2+0xa ex1` 433, SE 245 437 (engine 435); faint SE 16 at 693 (engine 689); `FaintTarget+0xc ex0` 747, `MoveEnd+0x0` 748, `WhiteHerbRet+0x0` 752, SE 152 at 764 / 796 / 828, SE 228 at 860. Engine: HELD_ITEM_EFFECT command 730 (22 before `WhiteHerbRet+0x0`), SE 152 at 750 / 782 / 814 (**-14**), SE 228 at 846 (-14).
+- **s8905 d11 OFF (a stat-raise berry after a Sandstorm tick).** ROM: tick hp 662, `DamagingWeatherContinuesEnd+0x0` 673, **`BerryStatRaiseEnd2+0x0` 677, `Pausex20` 678 .. 711**, `BerryStatRaiseDoStatUp+0x0` 712, `StatUp+0x7 ex1` 715, SE 239 at 719. Engine: hp 649, stat command 663 (6 > 7), stats-change 665, SE 239 at 669 (**-50**): the engine has no 33-row `Pausex20` between the tick and the berry's raise.
+- **T2V s7770 d59 OFF (same shape, `an-t2v/p/off/7770-d59.cmp.txt`).** ROM: Sitrus-type heal hp 548, `MoveEnd+0x6` 549, `BerryStatRaiseEnd2+0x0` 555, `Pausex20` 556 .. 589, `StatUp+0x7 ex2` 593, SE 239 at 597; engine: hp 516, stat 524, stats-change 526, SE 239 at 530 (**-67**, the t2v1 `stat:239` -43 window plus the carry). The ROM's stat-raise berry waits a `Pausex20` after the preceding HP row; the engine plays it 6 - 14 rows after the bar.
+
+**(4) Shared mechanisms (two or more corpora; `cross.py .integration/evidence/t2u1 2`; tails inflate the totals, so mass is own).**
+- (a) **Baton Pass**: body SE **+4** in seven windows (T2U s733 d5 / d13, T2V s7770 d59, T2X s4774 d11 / s4037 d21 / s7778 d10: always exactly +4) and the replacement's switch-in SE 15 **-9 .. -12** after it in six windows (T2U x2, T2V, T2W s5281 d41, T2X s4774; own 74, with a 293 / 307 tail in T2V s7770 d59 behind the first window: the following BODY_SLAM -13 x 9 rows, 180, is that carry).
+- (b) **Party summary (`ctl-chain:114@party-summary`) after a `cry@party-sendout`**: -7 / -6 in ten windows, both scenes (T2U s5959 d1 -7, T2V s9995 d1 -7, T2Y s4392 d9 -6 and s6449 d1 -6, T2Z s235 d5 -6; each ON and OFF): the second summary's SE 114 comes with `lead=0` and the ROM has 6 - 8 rows. And after a faint (`prevc=16@faint`) the summary is signed: +11 (T2U s5084, Rough Skin), +10 / +8 (T2U / T2V OFF), -6 .. -16 (T2V s192, T2X s7778, T2Y s3887, T2Z s1877 / s6395), not one constant.
+- (c) **Scene OFF stat-raise berry after an HP row**: `stat:239` -50 (T2U s8905 d11) and -43 / -67 (T2V s7770 d59); the other five OFF `stat:239` windows are -9 .. +5 (T2 / T2Z / T2W) and are not this shape.
+- (d) **Spider Web / Mean Look body +3 x 7 rows** (T2U s8905 d19, T2V s3871 d1; own 21 each; clean).
+- (e) **`cry@faint`** (22 ON / 17 OFF windows in six / seven corpora, steps -18 .. +10, mode +5 x 7 ON): signed, mostly D4-sized, not a constant. **Dig body** (14 windows, six corpora, -10 .. +17) and **`gen:152` held-item chain** (13 windows, six corpora, -8 .. +7) are signed and not a constant either. **`gen:148` poison / burn tick** -9 / -6 x 3 / -3 (T2U s2865 d2, T2V s5090, T2X, T2Z; 228 own with tails) is the t2v1 item 7 shape and is still small and repeated.
+
+**(5) Next (ranked; shared mechanisms first; expected deltas are ON unless stated).**
+
+1. **Baton Pass: the body SE +4 and the replacement's send-in SE 15 -12 (seven + six windows, T2U / T2V / T2W / T2X).** Probe rows above (s733 d5: ROM SE 224 at 208, engine 212; ROM SE 15 at 326, engine 318). Both are constants over seven decisions, so a rule, not phase. Suspected sites: (i) the Baton Pass body's SE age: move 226 is in none of the lead tables in `src/engine/battleResolutionPresentation.ts` (`LEAD3_*` :3241-3243, `LEAD4_S_LEAD_MOVE_IDS` :3254, `LSE2_BODY_LEAD_MOVE_IDS` :3248) and appears only as `[226, 3]` in `LIVE_MOVE_POST_ROW_SIDES` (`battleResolutionPresentationRender.ts:1568`), so it takes a default body clock 4 rows late (animation: `src/animation/batonPass.ts`); (ii) the send-in wait after the forced `returntoball BS_ATTACKER` removal: `batonPassRemoval` / `FORCED_RETURN_TO_BALL_SEND_IN_GAP_FRAMES` (6) / `SCENE_OFF_BATON_PASS_RETURN_TO_BALL_PRINT_GAP_FRAMES` (5) at `battleResolutionPresentation.ts:4692 / 4702 / 8338-8352` (the Scene ON path is 12 rows short once item (i) is fixed). Expected delta: ON -400 (T2V -300: the window plus the BODY_SLAM -13 carry, T2U -70, T2X -35, T2W -14), no OFF. Confirm with a Scene ON Baton Pass lab (`overrides.parties`) before landing.
+2. **Scene OFF: the end-turn stat-raise berry has no `Pausex20` (`BerryStatRaiseEnd2`): `stat:239` -50 / -67 after an HP row** (T2U s8905 d11, T2V s7770 d59; Scene ON is exact on the same decisions: s8905 d11 ON mass 1). ROM: HP row -> `BerryStatRaiseEnd2+0x0` +~6 -> `Pausex20` 33 rows -> `DoStatUp` -> SE 239 at +7. Suspected site: the Scene OFF presentation of a held-item stat raise in `battleResolutionPresentation.ts` (the `stat` + `stats-change` pair that follows the `hp` command, `min=76`): add the berry's pause before the raise. Expected delta: OFF -120 .. -135 (T2U 50 -> 0, T2V 67 -> 0 incl. carry), no ON.
+3. **Party summary after a `party-sendout` cry: lead 0 where the ROM has 6 - 8 rows** (ten windows, five seeds, T2U / T2V / T2Y / T2Z, both scenes; s5959 d1 above). Suspected site: the `party-summary` command's `leadFrames` for the second summary of a segment (after the first `party-sendout` / `switch-in` pair) in `battleResolutionPresentation.ts` (the summary built after `FaintedMonTryChoose`; it carries `lead=24` after a faint and `lead=0` here). Expected delta: ON -110 and OFF -100 (own + tails over the five seeds). The signed after-faint summary windows are not part of this item.
+4. **Scene ON: Leech Seed body after a hit and the end-turn drain after a Leech Seed move, both about 10 early (T2U s2058 d1 233, d2 100; one seed).** d1: SE 169 / SE 167 -11 from the lse2 lead (`LSE2_BODY_LEAD_MOVE_IDS`, Leech Seed lead 36, sound clock calibrated on lead 7: `lse2BodySoundAgeShift`) in a segment that starts from a hit SE 12; d2: the LEECH_SEED_DRAIN general-animation command starts 9 before the ROM's `MoveEnd`: `LEECH_SEED_DRAIN_IDLE_CONTROLLER_EARLY_ROWS` (9, `battleResolutionPresentation.ts:4195`, applied at :4400-4405) is meant for an idle controller, and here the drain follows a Leech Seed *move* turn (the previous action was Confuse Ray + a berry). Confirm on one lab each (the foe's Leech Seed after a hit; Leech Seed move then the same-turn drain) before changing either. Expected delta: -330 (one seed, so lower priority than 1 - 3 although the largest window).
+5. **Mean Look body +3 (shared, T2U + T2V) and the foe's Rock Slide after it -9 (T2U s8905 d19, 435).** Mean Look: the body SE age (move 169 = `SPIDER_WEB` in the scoreboard's tag, SE 129 x 6 / SE 130) 3 rows late: the same per-move clock as item 1 (i). Rock Slide: the engine's body SE age after the script's animation command is 35, the ROM's 44 (`EffectFlinchHit` shape, 20 SE 131 at spacing 4); T2Z has Rock Slide -1, T2W s3762 -7 (carried), T2V s2746 +20 (carried): one clean window, so a ROM lab with a foe Rock Slide after a status move is needed before any rule. Expected delta: -45 for Mean Look, -400 for Rock Slide if the lab confirms.
+6. **Rough Skin after a faint: the party summary lead is 13 rows too long (s5084 d0, +11, both scenes, 66).** Site: the summary's lead (24 after a plain faint) when a recoil / ability damage chain sits between the faint and `GiveExp`. Expected delta: ON -33 + OFF -33; one seed.
+7. **White Herb after a rampage-less Overheat that kills the target: the HELD_ITEM_EFFECT command starts 22 rows before `WhiteHerbRet+0x0` and its SE 152 chain is 14 early (s5069 d10, 116).** Class 02 (`gen:152`) has 13 signed windows in six corpora, so this is probably the item-chain age after a *faint* in the same action; confirm that the 13 windows share that shape before touching `battleResolutionPresentation.ts` / `moveAnimSounds.ts`. Expected delta: -116 (one seed).
+8. **Left on T2V: the OFF s192 d13 Wish chain (OFF 719 of the corpus's 1,107; `ctl-hit:13@move-animation` -41 x 3 rows, 135 + tail)** is the OFF half of t2v1 Next 1 that wsh4 did not move; re-probe with `an-t2v` before the next OFF landing. Small per-move windows not re-proposed: BODY_SLAM -13 (T2V s7770 d59, a carry of item 1), SKILL_SWAP +4 (T2U s2865 d8, T2W s2324 d3: two corpora, 24 own, with a BIND -10 / STRUGGLE -11 after it), THUNDERBOLT / FLAMETHROWER +4 x 5 rows after a repeat of the same move (T2U s2142 d4, s1532 d2; T2 / T2W THUNDERBOLT -6 / +3 / +9: mixed).
+
+**Already measured negative, landed, or out of scope (not re-proposed).** D4 / VBlank phase (T2U D4 mass 599 ON, 57 OFF, the usual size); the T2V items the day's landings took (asr1 / wsh4 / dre1 / cvt1 / pdc1 / rmp1); Dream Eater, Wish heal ON, Rollout lock gap (their sections); the `cry@faint` spread, Dig, `gen:152` and `gen:148` signed windows (listed under (4) e).
+
+**Scratch measurement.** None; no `recipe.patch`. Probe artifacts are in `.integration/evidence/t2u1/an-t2u/p/`.
+
+**Verification.** Measurement / tooling-only step (`ANIMATION_VERIFICATION.md` "Evidence, test, or tooling only" with no production module changed): `git diff 2a0455542 -- src tests` empty; no ledger or handoff file edited (PROGRESS.md / ISSUES.md / ROADMAP.md / PAPERCUTS.md / `docs/cax31-session-handoff.md` untouched); no test:gate / build / census / npm test run (the step excludes them: nothing in the engine moved). The numbers are rescores of the committed engine at `2a0455542`; the capture is ROM-only and independent of the engine.
