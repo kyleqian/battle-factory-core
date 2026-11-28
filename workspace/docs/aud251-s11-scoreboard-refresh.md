@@ -1216,3 +1216,33 @@ OFF (352): s1532 d12 cry@faint 54, **s8905 d11 `stat:239` -50 x 1 row (a stat-ra
 **Scratch measurement.** None; no `recipe.patch`. Probe artifacts are in `.integration/evidence/t2u1/an-t2u/p/`.
 
 **Verification.** Measurement / tooling-only step (`ANIMATION_VERIFICATION.md` "Evidence, test, or tooling only" with no production module changed): `git diff 2a0455542 -- src tests` empty; no ledger or handoff file edited (PROGRESS.md / ISSUES.md / ROADMAP.md / PAPERCUTS.md / `docs/cax31-session-handoff.md` untouched); no test:gate / build / census / npm test run (the step excludes them: nothing in the engine moved). The numbers are rescores of the committed engine at `2a0455542`; the capture is ROM-only and independent of the engine.
+
+## ofb1 (ts worker, Scene OFF; S11 sound timing, ISSUES #219)
+
+Base `0b159fae3`. Three commits, presentation / sound timing only (no rule / RNG / event-order change; the census eventsDigest is identical in both scenes).
+
+**Landed.**
+- `71f3d29d3` (a): `BattleScript_BerryStatRaiseEnd2` waits a 33-row `Pausex20` after a weather tick's bar. `stat` +44 rows (+6 per battler after the holder in the weather loop that has no tick of its own, `weatherTickBefore` replaces the stale `battlerByTurnOrder`) and the print holds +1. ROM labs `ofb1-sw{p,f}-{liechi,salac,petaya}-off`: tick row 756 -> `StatUp+0x7` 803, SE 239 on 807 / 2325.
+- `3052a3132` (a): the same Pausex20 after a Shell Bell heal's `datahpupdate` (ROM 497 -> `StatUp+0x7` 542, SE 546 / 550): `stat` +43, print hold +1. Labs `ofb1-sb{p,f}-{liechi,salac,petaya}-off`.
+- `65884809a` (b): the Wish CAST turn's `attackanimation` takes Pausex20 (`EffectWish+0x9`, then MoveEnd +0x0 / +0x6 / +0x9) before the end-turn Sandstorm tick: ROM cast print 2142 -> tick print 2207. `sceneOffNoHitPauseFrames` returned null for a MoveEnd receipt followed by a weather tick (msg175 only knew the next "used" print); it now returns receipt - opener + 6 + the tick print's execution = 47 rows. Labs `wsh4-s20-off` / `wsh4-s50-off`: the cast-turn tick is exact (prints mass 155 -> 14 / 15, was 47 rows early); the 12 wsh4 OFF labs are otherwise unchanged. `tests/off148SceneOffPauses.test.ts` pin "Wish: no pause" moved to the 47-row pause (seed 41, ROM wsh4-s20-off 2142 -> 2207).
+
+**Numbers (Scene OFF mass, base -> after; exact / 0 missing / 0 extra everywhere, aligned seeds as base).**
+
+| corpus | base | after |
+|---|---|---|
+| T2 | 298 | 298 |
+| T2X | 308 | 308 |
+| T2Y | 177 | 177 |
+| T2Z | 218 | 218 |
+| T2W | 220 | 220 |
+| T2V | 1,107 | 1,017 (berry -43, Wish cast -47) |
+| T2U (held out, check only) | 352 | 302 (berry -50) |
+
+Scene ON: all seven corpora identical to base. Census 0..199 (`lsd194Census.sh`, base `0b159fae3` vs HEAD): eventsDigest + error identical 200 / 200 ON and OFF; ON 0 changed commands; OFF seed 26 (berry after the Shell Bell heal: `stat` 2 -> 45, print hold +1) and seeds 41 / 148 (the Wish pause command inserted).
+
+**Left.**
+- The Wish HEAL turn's weather tick is still -4 (s20) / -5 (s50) in OFF: not touched (a different chain, `WishComesTrue` -> tick).
+- Ganlon / Apicot cannot be labbed: the end-turn reducer barriers `HOLD_EFFECT_DEFENSE_UP` / `SP_DEFENSE_UP` (zero Factory L50 carriers). Their `BerryStatRaiseEnd2` script is the same as Liechi / Salac / Petaya's.
+- The ON swp / swf Liechi labs are not exact (mass 25 / 1101); the ON stat-berry chain was not part of this step.
+- T2V s7770 d59 keeps a separate 26-row early Shell Bell hp row (a different window).
+- The s20 lab's damage differs from the ROM at hit 8 (engine RNG), so rows after it there are not timing evidence.
