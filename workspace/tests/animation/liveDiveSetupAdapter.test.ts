@@ -174,8 +174,8 @@ describe("S10A Dive (291) setup body: faithful timing with D3", () => {
     const dives = a.bodies.filter((body) => body.moveId === 291 && body.attacker === 0);
     expect(dives.length).toBeGreaterThanOrEqual(2);
     const setup = dives.find((d) => (d.turn & 1) === 0)!, attack = dives.find((d) => (d.turn & 1) === 1)!;
-    // The route's attacker is CLAMPERL (Y_PIC_OFFSET y 101): the ball rule gives 119 rows, as measured (species audit 11 clamperlA, 0 px).
-    expect(setup.ages).toEqual(iu120EffectAges(291, 119));
+    // The route's attacker is CLAMPERL (Y_PIC_OFFSET y 101): the ball rule gives 119 rows, as measured (species audit 11 clamperlA, 0 px). The charge turn has no shape-A lead (the strike turn does: lsw1-dive-squirtle-on, aud242o-dive-player-on).
+    expect(setup.ages).toEqual(iu120EffectAges(291, 119, "player", 0));
     expect(setup.active.every(Boolean)).toBe(true);
     expect(setup.provenance).toBe("surrogate");
     expect(setup.words).toHaveLength(20);
