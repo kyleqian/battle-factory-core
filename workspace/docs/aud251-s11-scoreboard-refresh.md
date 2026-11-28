@@ -1026,3 +1026,25 @@ Base `a2fb749fe`. Evidence (git-ignored): `.integration/evidence/pdc1/{labs-base
 PAPERCUT: `labCompare.sh` pairs the engine's used print with a ROM-only `BattleScript_MoveEnd+0x9` printer row when the ROM has two prints there, so its print deltas (-10 / +22) read as timing errors; read script rows from `rom.json` instead.
 PAPERCUT: Scene OFF lab tables for rampage labs align the first SE 13 as an `extra`, shifting every later SE 13 pair by 146 .. 577 rows, so the OFF SUMMARY mass of such labs (pd-ro / ou-ro OFF, 2.5k) is not comparable before / after.
 PAPERCUT: `tools/audio/soundScoreboard.py` already splits ON / OFF from one `rescoreAll.sh` dir, but the briefs (and older sections) describe a separate dir per scene; one dir with both scenes is enough.
+
+## eqk2 (Earthquake -5 / -4 windows left by eqk1; ISSUES #219, Scene ON)
+
+Tested code: commit d5646a6d1, tree 252ba99e3 (three eqk2 commits on worker/integration-20261128-161440, base d2d5b49ac). Gate: `npm run typecheck`, `npm run build`, `npm run test:gate` (361 files / 2851 tests) green; 23 importer files that name Earthquake / sleep / confusion / semi-invulnerable pins + eqk1HitAllTail + lbrd + mvs1CalledMoveSounds (304 tests) and all `randomRoundSoak*` (120 tests) green with no re-pin. No move script / moveAnimSounds / iu120Rows table touched (no `battleSoundTable --check`, no mirror run needed). Census seeds 0..199, both scenes: eventsDigest + error identical 200/200 (ON 63790 commands, OFF 62418; arms in `.integration/evidence/eqk2/census/`).
+
+What landed (all in `usedMoveBodySoundLeadOf`, the eqk1 `laterActionAfterUnprintedBody` gate; Scene OFF returns 0 before it, so OFF is untouched by construction and by the census):
+1. Head shapes confused-pass (`STRINGID_PKMNISCONFUSED`) and asleep (`STRINGID_PKMNFASTASLEEP`) join the wake-up / in-love / charge heads (45ab65559). Labs `eqk2-slp-s1/s3/s4` mass 5 -> 1 each, `eqk2-conf-s11` 6 -> 2.
+2. Confusion self-hit head (`STRINGID_ITHURTCONFUSION`) is no longer excluded when the later body is long (L >= 10, Earthquake 11 / 12) (5665c3bc6). Labs `eqk2-conf-s1/s8` 5 -> 1. Short bodies stay excluded: opening it for L 5 Shadow Ball regressed T2W s3762 +12 (the eqk1 Struggle / Truant / confusion-hit regression class).
+3. A long body (L >= 10) after a Dig / Fly / Dive / Bounce strike that opens a continuation segment (segmentIndex >= 1) takes the clock (d5646a6d1). Labs `eqk2-dig-s1/s2` 6 -> 2. Gate must be L >= 10: with it open to every body, L 5 / 8 followers regressed T2 s2230 / s3738 / s1415 and T2X s4037 (+4 .. +8 each).
+Labs are `tools/integration/eqk2Labs.py` (`python3 tools/integration/eqk2Labs.py conf,slp,dig <seed-lo> <seed-hi>`); all use `--match-damage`. Conf seeds 2-7, 9, 10, 12 and slp s2 were dropped: their ROM damage is not reproducible by any engine seed 0..63 (not timing evidence).
+
+Corpora, Scene ON, mass before -> after (exact / missing / extra unchanged; 0 missing / 0 extra; aligned seeds unchanged, 25 / 12 / 12 / 12 / 12 / 12): T2 1809 -> 1773 (exact 4635 -> 4653), T2X 1355 -> 1351, T2Y 904 -> 904, T2Z 1449 -> 1445, T2W 2423 -> 2415 (exact 2929 -> 2930), T2V (check) 3005 -> 2992 (s7770 +2, inside D4 noise). Windows moved: T2X s4827 d1 (-5 -> -1), T2W s627 d9 (21 -> 17 mass), T2W s2324 d17, T2Z s7552 d37 / d39 (-4 each). T2 s499 / s648 / s830 / s1415 / s7295 also improve (shape 1). The corpora were scored per intermediate gate (v1 = commit 1, v4, v5 = HEAD); the per-seed diff lists are in `.integration/evidence/eqk2/sb-*.txt`.
+
+Scene OFF corpora were not rescored (gate is unreachable in OFF: `sceneOffOf` returns 0 first; census OFF identical).
+
+Left:
+- T2Z s3815 d17 and s6454 d1 / d5: no seed mass change after the three gates, so their head shape is none of the above (not probed to a lab in this step). They stay unlanded; probe rows for the other windows are in `.integration/evidence/eqk2/an-*/p/on/`.
+- The remaining -1 on every landed lab (conf / slp / dig) is the first-row print / SE alignment, not the body clock.
+- Shape d (a wake-up whose failed move printed an earlier USEDMOVE without a body) was not built as a lab and is not gated.
+
+PAPERCUT: `labCompare.sh` run in the foreground with 8 labs x 4 code states exceeded the 600 s tool limit and was moved to the background; a polling `until pgrep -f labCompare.sh` loop then matched itself and never ended, ~15 minutes lost.
+PAPERCUT: `--match-damage` finds no ENGINE_RNG_SEED for most multi-hit confusion labs (damage rolls of three Lv100 Earthquakes), so about half of each lab seed range is unusable, ~10 minutes lost.
