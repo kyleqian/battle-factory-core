@@ -45,6 +45,7 @@ function poisonSe(lab: string, seed: number): number | undefined {
   return undefined;
 }
 
+const PE = 2;
 describe("psn2: Scene ON poison-secondary terms on matched ROM labs", () => {
   it("(a) seteffectwithchance Poison (Sludge Bomb, neutral / super effective): PSN SE age 0 at 419 / 421, next action 668 / 670", () => {
     expect(poisonSe("sludge-neutral", 24)).toBe(419);
@@ -52,9 +53,11 @@ describe("psn2: Scene ON poison-secondary terms on matched ROM labs", () => {
     expect(poisonSe("sludge-se", 24)).toBe(421);
     expect(seRows("sludge-se", 24).slice(0, 2)).toEqual(["239:14", "670:238"]);
   });
-  it("(b) Poison Point (Mega Punch into Nidoking): PSN SE at 298, next action 567 (the effectiveness-message shape, point-eff 296 / 565, is not pinned: its +5 broke sag130, see the aud251 psn2 section)", () => {
+  it("(b) Poison Point (Mega Punch into Nidoking): PSN SE at 298, next action 567 ; with an effectiveness message between hp and status (Cross Chop, not very effective; psn4: the status carries the +5) SE 148 at 296, next 565", () => {
     expect(poisonSe("point", 15)).toBe(298);
     expect(seRows("point", 15)[0]).toBe("567:238");
+    expect(poisonSe("point-eff", PE)).toBe(296);
+    expect(seRows("point-eff", PE)[0]).toBe("565:238");
   });
   it("(c) Pecha / Lum cure after the poison print: BerryCure*+0x7 SE 152 at 599 / 631 / 663, then 228 at 695 and 102 at 767", () => {
     for (const lab of ["pecha", "lum"]) {

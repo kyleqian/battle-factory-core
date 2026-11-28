@@ -3958,6 +3958,7 @@ export const HP_SETEFFECTWITHCHANCE_BURN_FREEZE_TAIL_FRAMES = 5;
 /**
  * ldl1: Poison Point (BattleScript_ApplySecondaryEffect -> MoveEffectPoison) runs from the hp row's `HitFromAtkAnimation+0xa` through `MoveEnd+0x0` (6 rows later) and `ApplySecondaryEffect+0x0` (2) to `MoveEffectPoison+0x0` (2):
  * 10 rows (ROM window T2Y s4287 d10: 162 -> 172), 5 more than the seteffectwithchance chain's 5 (T2Z s5897 d2: 334 -> 339).
+ * psn4 (ROM lab psn2-point-eff-on, Cross Chop, not very effective: message end 289 -> `MoveEnd+0x0` 291 -> `ApplySecondaryEffect+0x0` 293 -> `MoveEffectPoison+0x0` 295 -> SE 148 at 296): with an effectiveness / crit message between the hp row and the status the same 5 extra rows ride on the `status` command after the message.
  */
 export const HP_APPLY_SECONDARY_EFFECT_POISON_TAIL_FRAMES = HP_SETEFFECTWITHCHANCE_BURN_FREEZE_TAIL_FRAMES + 5;
 /**
@@ -4471,6 +4472,10 @@ function applyHpHitTails(
       const status = rest[0] as Extract<BattleResolutionPresentationCommand, { type: "status" }>;
       const at = commands.indexOf(status);
       commands[at] = Object.freeze({ ...status, timing: Object.freeze({ ...status.timing, minimumFrames: status.timing.minimumFrames + SCENE_OFF_POISON_STATUS_EXTRA_ROWS }) });
+    }
+    if (hit && !leads.sceneOff && leads.poisonContactAbilityNext && next?.type === "message" && rest[1]?.type === "status" && rest[2]?.type === "status-animation" && rest[2].animation === "PSN") {
+      const at = commands.indexOf(rest[1]);
+      commands[at] = Object.freeze({ ...rest[1], timing: Object.freeze({ ...rest[1].timing, minimumFrames: rest[1].timing.minimumFrames + HP_APPLY_SECONDARY_EFFECT_POISON_TAIL_FRAMES - HP_SETEFFECTWITHCHANCE_BURN_FREEZE_TAIL_FRAMES }) });
     }
     if (faint) commands[index] = Object.freeze({ ...command, timing: Object.freeze({ minimumFrames: 0 }) });
     else if (heldTailFrames > 0) commands[index] = Object.freeze({ ...command, timing: Object.freeze({ minimumFrames: 0, tailFrames: heldTailFrames }) });

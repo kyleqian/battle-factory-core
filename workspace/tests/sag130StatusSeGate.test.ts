@@ -149,11 +149,17 @@ const prz2PreMoveParalysisOffHold = (c: any, events: any[]): any =>
 function anchors(seed: number): { anchors: Anchor[]; unanchored: number; offAnimations: number } {
   // chs1: the hit's hp command before a confusion secondary has no 28-row floor (bar + 1 + tail 7, ROM lab chs1-conf-short-on) and Scene OFF's hp keeps the floor;
   // this test is about the status-SE gate alone, so read that hp at the floor on both sides.
-  const on = battleSegments(seed, "on").flatMap((s) => s.commands.map((c: any, i: number) => ({
+  // psn4: Poison Point after an effectiveness / crit message (hp, message, status, PSN animation) carries the 5 ApplySecondaryEffect rows on the ON `status` command
+  // (ROM lab psn2-point-eff-on: message end 289 -> MoveEnd+0x0 291 -> ApplySecondaryEffect+0x0 293 -> MoveEffectPoison+0x0 295 -> SE 148 at 296, ON status 7 rows, not 2).
+  // OFF has no such rows in this identity (its 5 ride the psn3 exception below), so this test reads that ON command at its 2 controller rows: a named Poison Point after-effectiveness ON exception.
+  const psn4PointEffOn = (c: any, i: number, commands: any[], events: any[]) => c.type === "status" && c.timing?.minimumFrames === 7 && commands[i - 1]?.type === "message" && commands[i - 2]?.type === "hp"
+    && commands[i + 1]?.type === "status-animation" && commands[i + 1].animation === "PSN" && ((events.find((e: any) => e.sequence === c.eventSequence)?.payload.status1 ?? 0) & 0x8) !== 0
+    ? { ...c, timing: { ...c.timing, minimumFrames: 2 } } : c;
+  const on = battleSegments(seed, "on").flatMap((s) => s.commands.map((c0: any, i: number) => { const c = psn4PointEffOn(c0, i, s.commands, s.events); return {
     c: c.type === "hp" && c.timing.minimumFrames === 0 && ((c.timing?.tailFrames === 7 && (s.commands[i + 1]?.type === "status-animation" || prz2NeutralHitParalysisNext(s.commands, i))) || ((c.timing?.tailFrames === 5 || c.timing?.tailFrames === 10) && trb1NeutralHitStatusPairNext(s.commands, i)))
       ? { ...c, timing: { minimumFrames: 28 } } : c,
     events: s.events,
-  })));
+  }; }));
   // hse2 item 2: the Scene OFF confusion print before the used print holds 64 + 3 + 4 (ROM print -> used print 94 vs ON 90, hpf4m-confuse-off,
   // tests/hse2OffStatusHeads.test.ts); this test is about the status-SE gate alone, so read that print at the ON hold (cfx1: 64 + 1).
   // pmk1: the Scene OFF "is in love" head (64 + 3 + 3) is read at the ON head hold 64 + 1 as well.
@@ -168,7 +174,7 @@ function anchors(seed: number): { anchors: Anchor[]; unanchored: number; offAnim
   const opr1YawnOffPause = (c: any, events: any[]) => c.type === "move-animation" && c.timing?.minimumFrames === 11
     && events.find((e: any) => e.sequence === c.eventSequence)?.provenance?.sourceLabel === "BattleScript_YawnMakesAsleep";
   // psn3: the Scene OFF secondary Poison / Toxic `status` command is ROM-long since psn3 (psn2 labs psn2-{sludge-neutral,sludge-se,fang-neutral,point,point-eff}-off: +0x0 -> +0x7 print 280 -> 283, i.e. 2 rows more; after an effectiveness
-  // message with Poison Point also the 5 ApplySecondaryEffect rows, psn2-point-eff-off next SE 13 at ROM 438). That is not part of the ON - OFF controller-row identity (ON still has the 2-row status; the ON point-eff +5 is psn2's open item),
+  // message with Poison Point also the 5 ApplySecondaryEffect rows, psn2-point-eff-off next SE 13 at ROM 438). That is not part of the ON - OFF controller-row identity (ON has the 2-row status; the ON point-eff +5 is read at 2 rows by psn4PointEffOn above),
   // so this test reads that OFF command at its old 2 rows: a named PSN / TOX OFF exception like the BRN / FRZ / PRZ ones.
   const isPoisonStatus = (c: any, events: any[]) => c.type === "status" && ((events.find((e: any) => e.sequence === c.eventSequence)?.payload.status1 ?? 0) & 0x8) !== 0; // STATUS1_POISON (Toxic is 0x88)
   const psn3OffPoison = (c: any, events: any[], commands: any[], i: number) => isPoisonStatus(c, events) && c.timing?.minimumFrames > 2
