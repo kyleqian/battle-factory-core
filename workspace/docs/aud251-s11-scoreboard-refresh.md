@@ -1198,3 +1198,28 @@ OFF (352): s1532 d12 cry@faint 54, **s8905 d11 `stat:239` -50 x 1 row (a stat-ra
 **Scratch measurement.** None; no `recipe.patch`. Probe artifacts are in `.integration/evidence/t2u1/an-t2u/p/`.
 
 **Verification.** Measurement / tooling-only step (`ANIMATION_VERIFICATION.md` "Evidence, test, or tooling only" with no production module changed): `git diff 2a0455542 -- src tests` empty; no ledger or handoff file edited (PROGRESS.md / ISSUES.md / ROADMAP.md / PAPERCUTS.md / `docs/cax31-session-handoff.md` untouched); no test:gate / build / census / npm test run (the step excludes them: nothing in the engine moved). The numbers are rescores of the committed engine at `2a0455542`; the capture is ROM-only and independent of the engine.
+
+## btp1 (S11 sound timing, ISSUES #219): Baton Pass (move 226), Scene ON
+
+Two commits, both Scene ON only, both presentation timing (no rule, damage, RNG or event-order change). Labs are ROM probes through `tools/integration/labCompare.sh` (foe labs with `--match-damage`).
+
+1. `a6e97d01f` body SE: `BODY_SOUND_LEAD_ROWS` gains 226 = +4. The ROM `attackanimation` SE 224 lands at command start +10, the engine at +14; the command window already ended on the ROM row, so only the SE clock moved.
+2. `feea63e51` foe replacement send-in: after the body, the ROM prints `BattleScript_EffectBatonPass+0x30` (SWITCHINMON) at E + 14, runs the 36-row text, then `switchinanim` plays SE 15 at exec + 18. The engine printed at E + 9 and played SE 15 at command + 17. `BATON_PASS_SCENE_ON_RETURN_TO_BALL_PRINT_GAP_FRAMES` = 10 (was 5, foe only, battler 1 Scene ON) and `BATON_PASS_SWITCH_IN_PRINT_HOLD_FRAMES` = 2 on the foe Baton Pass message. `tests/snd3SweepSounds.test.ts` foe command-order pin re-pinned (`sprite-visibility:5` -> `:10`, `message:13`) naming the ROM labs `s10a-baton-opponent-*` / `prep27-baton-opponent-ninjask-*`. The doc's earlier "-12" was relative to the +4 body; the absolute send-in error was -7/-8.
+
+**Labs (ON), before -> after.** Player-carrier labs mass 4 -> 0. Foe labs (mechanic-opp, s10a-opp x2, prep27-opp x4): exact 0 / off 3 / missing 1 / mass 43 -> exact 2 / off 1 / missing 1 / mass 25; SE 224, the +0x30 print and SE 15 are +0 in all seven. The remaining rows are the post-pass Tackle (SE 13 offset, mv33 "no live body adapter", DAMAGE differs ROM -5 vs ENG -15, no `--match-damage` seed in 0..63), not timing evidence. prep27-repl-sableye 11 -> 0; snd3-batonpass-player 28 -> 24; snd3-batonpass-opp 134 -> 95 (lab artifact: the engine resolves trainerId 110 as "LADY ZOE sent out RATTATA!", the ROM text is 36 rows); species-audit-pgolem 59 -> 56.
+
+**Corpora (mass, ON; all 0 missing / 0 extra; aligned-seed counts unchanged).**
+
+| corpus | base | after |
+|---|---|---|
+| T2X | 1351 (2001/690) | 1327 (2003/688) |
+| T2W | 2415 (2930/1262) | 2401 (2932/1260) |
+| T2V | 2520 (1873/931) | 2397 (1876/928) |
+| T2U (held-out, check only) | 1548 (1354/482) | 1512 (1358/478) |
+| T2, T2Y, T2Z | unchanged | unchanged |
+
+OFF unchanged on all seven. Per-window: T2U s733 res5 224 +4 -> +0 / SE 15 -8 -> -1; s733 res13 and T2V s7770 res59 +4/-7 -> +0/+0; T2X s4774 res11 +3/-8 -> -1/-1; T2W s5281 res41 +2/+0 -> -2/+0. The expected ON gain was ~-400, realised -197: T2V s7770 res59's trailing BODY_SLAM rows carry -13 after the Baton window (not a Baton term).
+
+**Census 0..199.** OFF eventsDigest and commands identical 200/200 vs base 276e6cb7c; ON eventsDigest/errors identical 200/200, 8 battles with changed command timing (the Baton Pass foe battles), no type-sequence change.
+
+**Left.** Residuals T2W -2 / T2X -1 (unattributed); player-side Baton Pass replacement is party-menu driven and not in the presentation chain (snd3-player SE 15 +4 is trace-driven); the T2V BODY_SLAM -13 carry; foe-lab post-pass Tackle damage mismatch; t2u1 Next item 3 (second party summary after a `party-sendout` cry) not started.
