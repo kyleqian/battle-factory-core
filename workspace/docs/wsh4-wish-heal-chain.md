@@ -1,4 +1,4 @@
-# wsh4 (S11 sound timing; measurement only, engine frozen): the Wish heal chain after a hit
+# wsh4 (LANDED by rec1, `5067932d4`; the `END_TURN_PRINT_PREVIOUS_SCRIPTS` entry was dropped) (S11 sound timing; measurement only, engine frozen): the Wish heal chain after a hit
 
 No `src/` or `tests/` change is committed. The edit is the ready recipe `tools/integration/wsh4/recipe.patch`
 (applies from the repo root on `06ab647f8`: `git apply workspace/tools/integration/wsh4/recipe.patch`).

@@ -5,6 +5,13 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-11-28 — rec1 (ts worker): asr1 / wsh4 / dre1 recipes landed (`85f452687` / `5067932d4` / `3de3793e2`)
+- **State:** green (typecheck, test:gate 361 files, build); census 0..199 eventsDigest identical both scenes. Final: T2 ON 1,827 -> 1,809, T2W ON 2,594 -> 2,423, T2V ON 4,871 -> 3,275 / OFF 1,839 -> 1,280, T2X / T2Y / T2Z and all OFF identical.
+- **Did:** pins `asr1SubstituteAiSwitch`, `wsh4WishAfterHit`, `dre1DreamEaterHealLead`; wsh1-wish-on 201 -> 200; wsh4's `END_TURN_PRINT_PREVIOUS_SCRIPTS` entry dropped (no lab). Details: `docs/aud251-s11-scoreboard-refresh.md` "rec1".
+- **Next:** handoff item 0 (T2V ranked list remainder); Wish OFF cast-turn weather tick; the 2-3 row crit-message gap before Dream Eater.
+
+---
+
 ## 2026-11-28 — CAX31 daily run (supervisor, Opus 5.5, 2026-11-27 13:30 -> 2026-11-28 05:30 UTC): wind-down: sound timing on all five scored corpora down (held-out T2Z ON -52 %, T2W ON -79 %); the item-steal (Covet / Thief) sound and bag animation; a sixth held-out corpus T2V for the next run
 
 - **State:** master clean, no push. **No DEFERRED items.** Final engine `d3e4c6688` (later commits: tests / docs only). **ENGINE_BUILD `eb-0f421ae05a97e81c`** (dist-lib of tree `499d10aef`; tell the website).

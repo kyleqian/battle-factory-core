@@ -1,4 +1,4 @@
-# dre1: Dream Eater heal-bar lead (measurement only, engine frozen)
+# dre1 (LANDED by rec1, `3de3793e2`, ported by hand onto wsh4): Dream Eater heal-bar lead (measurement only, engine frozen)
 
 Item: docs/aud251-s11-scoreboard-refresh.md "t2v1" Next 2. The Dream Eater (move 138) second message ("... dream was eaten!", `STRINGID_PKMNDREAMEATEN`) after the drain hp bar is +22 rows late in Scene ON (T2V s2746 d9 / d23); T2W s2440 has the same move at -3.
 No src/ or tests/ change is committed. The edit below is a ready recipe (`tools/integration/dre1/recipe.patch`, apply from the repo root with `git apply workspace/tools/integration/dre1/recipe.patch`).
