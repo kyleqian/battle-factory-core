@@ -1463,3 +1463,24 @@ Not recorded: a Shell Bell plain-hit control (`t2k16-hitbell`: the ROM and the e
 ### Verification
 
 Docs / tools / labs only: `git diff -- src tests` empty, no ledger edit, no test:gate / build / census run. Tested identity: base `272bab0bf` plus the t2k16 commits on `worker/integration-20261128-213736`; `git diff 272bab0bf -- src tests` is empty (src / tests trees identical to the base).
+
+## fmh1: Overheat's SAtkDown2 after a super-effective print (T2U s5069 d10 faint-box window)
+
+ISSUES #219. Labs (`tools/integration/fmh1/makeLabs.py`, `tools/battle-lab/fmh1-*`): `pl-{lefko,noheal}` (player Charizard Ember, then Overheat KOs a Glalie with a White Herb), `fo-{lefko,noheal}` (foe Charizard Overheat into a bulky Chansey), the pulse set `pl-lefko-p{0,4,8,12}` / `pl-noheal-p0` (a 1-frame A pulse every 17 frames after the turn-2 command, the romDecisionDriver cadence), and `{fo,pl}-seed` (failed Leech Seed + drain). All both scenes.
+
+**Term: not the ItemHealHP rows.** The no-heal control reproduces the window: with the pulse tail the ROM-vs-engine faint box press is -17 and the White Herb SE -12..-15 with no heal at all (`fmh1-pl-noheal-p0`: SE5 -17; `fmh1-pl-lefko-p12`: -17 / -15). The cause is a 4-row drift entering the faint box that the 17-frame pulse turns into one whole pulse (the engine accepts at G+1-2, the ROM's pulse one row later is rejected and the next lands 17 on). The drift is `BattleScript_SAtkDown2` after "It's super effective!" (the nve1 shape for a stat DROP): SE 245 -2 (ROM exec+4), the following stat print's first glyph -4 (the `stat` end was already exact). ItemHealHP / Leftovers rows on the pl labs were ROM-exact once this landed.
+
+**Landed (bb7e4757b, `battleResolutionPresentation.ts`):** a SAtkDown2 STATS_CHANGE preceded by the hit's SUPEREFFECTIVE / NOTVERYEFFECTIVE `HitFromAtkAnimation` print gets `SATK_DOWN2_AFTER_RESULT_SE_ROWS = 2` (SE gate) and +2 more print hold (`..._PRINT_ROWS = 4` in total) via the same builder as nve1. Neutral Overheat is untouched (existing labs ark1-ohdrop2 / aud242e / lsw1-herb-nonko / prep14 / prep16 within +-2 before and after). No pin moved.
+
+| | before | after |
+|---|---|---|
+| fmh1-pl-noheal-on | exact 23 / offset 3, mass 8 | exact 26 / 0 / mass 0 |
+| fmh1-pl-lefko-on | exact 23 / offset 8, mass 28 | exact 31 / 0 / mass 0 |
+| fmh1-pl-lefko-p12-on, pl-noheal-p0-on | -17 faint press | exact 32/32, 27/27 |
+| OFF (pl-lefko-off) SAtkDown2 SE / print | about -3 / -4 | -1 / 0 |
+
+Corpora (mass, ON / OFF; 0 missing / 0 extra everywhere; aligned seeds unchanged 25/24, 12/12 x5): T2 1773 / 298 -> same; T2X 1285 / 308 -> same; T2Y 863 / 143 -> same; **T2Z 1352 / 199 -> 1264 / 179**; T2W 2401 / 220 -> same; T2V 2355 / 996 -> same; held-out **T2U 1067 / 254 -> 957 / 244** (exact 1389 -> 1397 ON). Census 0..199, both scenes: eventsDigest + error identical 200/200 (10 battles per scene changed commands, as intended). Tests: 207 files importing the presentation + randomRoundSoak* + lbrd + iu120RowsMirror + pau1 all green (1934), `test:gate` 361 files green, typecheck and build green. `iu120Rows.ts` does not mirror this table; no move animation script was touched.
+
+**Item 2 (failed Leech Seed, T2U s2058 d2): no term found.** With the seed failing on an already-seeded target (`fmh1-{fo,pl}-seed-on`, Chansey seeder vs Snorlax, Ember filler) the failed print, the end-turn drain (SE 180 / 142 x9 / 179) and the drain print are ROM-exact on both sides (ON 39/39 and 42/42, mass 0 except the drain print +2 on the foe side). So the -10 on `gen:180` in s2058 comes from the s2058 predecessor (Confuse Ray + a cure berry, per lsw1), not from a failed Leech Seed. The OFF labs have 3 SEs and the OFF print table misaligns past turn 1 (Scene OFF probe papercut); only the SE rows are usable there (pl-seed-off 3/3 exact, fo-seed-off 2/3). A next lab: Confuse Ray, a cure berry, then the seed drain.
+
+**Left:** (a) the foe-side Overheat SE print shape (`fmh1-fo-*`): the ROM shows two extra prints (`MoveEnd+0x9`, `HitFromAtkAnimation+0xb`, a crit the match-damage seed does not reproduce) so the foe SE offset is unmeasured; (b) the post-White-Herb next-move print is about -12 after a non-KO herb at MoveEnd (known "post-White-Herb move print -10"), not chased; (c) item 3, the eqk2 windows (T2Z s3815 d17, s6454 d1 / d5): not started, no probe rows on disk; (d) the Scene OFF ItemHealHP_Ret print +5 / WhiteHerbRet +4 after the faint on `fmh1-pl-lefko-off`; (e) a pin test for the new constants was attempted (Overheat into a Bug/Grass target in the nve1 harness) but that scenario produced no stats-change command, so it relies on the labs.
