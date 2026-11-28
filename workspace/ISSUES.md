@@ -90,6 +90,10 @@ Hydro Pump / Cosmic Power / Calm Mind / Encore / Hypnosis / Blizzard, ROM hp com
 - **2026-11-23/24 run** (`docs/aud251-s11-scoreboard-refresh.md` "ldw1" .. "bwf2", rankings "t2k8" / "t2k9"): T2 ON 8,684 -> 6,186, OFF 719 -> 597 (0 / 0). Open, ranked in t2k9 / the handoff
   "Next work": the battle-end loss recall SE 15 -4, OFF hit-SE rows, the Toxic next-action gap, Rest -> Chesto +6, Rock Slide after Belly Drum -6, Dig after Dig / confusion, Supersonic tail,
   Twineedle / Pin Missile / Rock Blast, Luster Purge / Signal Beam 1 row; the T2 OFF s6568 d104 -20 is the replay tool's press mapping (fbp1, Mac-owned file).
+- **2026-11-27/28 run** (`docs/aud251-s11-scoreboard-refresh.md` "trb1" .. "psn3", rankings "t2w1" / "t2k15" / "t2v1"): five scored corpora, final ON / OFF mass T2 1,827 / 298, T2X 1,397 / 308,
+  T2Y 904 / 177, T2Z 1,467 / 218, T2W 2,594 / 220 (0 / 0); held-out T2V 4,871 / 1,839, its 3 missing Covet SE 125 rows closed by cvt1 (item steal presented, ibg1 bag 140 / 140 frames). Open, ranked in the
+  handoff "Next work": T2V's list (Wish heal chain, Dream Eater second message +22, foe AI switch recall SE 15 -40 both scenes, foe Petal Dance continuation gap), Scene ON Poison Point after an
+  effectiveness message +5, berry cure next action -2, Poison Fang body -2, the Earthquake windows eqk1 did not move, Spike Cannon hit 2 +2, Thief / Tackle body adapters, the player's second-turn miss lead.
 - **Bodies measured, not landed (lse3, docs/hpd1-hp-hold.md "lse3"):** Absorb +10, Mega Drain +8, Counter +5, Revenge +8, Recycle +4, Razor Wind charge / unleash +8 / +9 (+ ~5 turn-end rows of a
   locked continuation), Pound / Scratch / Tackle (+13 / +12 / +21; phy1m: outsideFactory, reachable only through Metronome; every Factory body is live in play, but 63.6 % of body commands have no audited lead, +6 .. +14 rows: `docs/phy1m-nonlive-bodies.md`), Wish (+14: the generic action-transition rows that `actionTransitionPauseFrames` drops in Scene ON
   when the anchor is the used print). hpf3 re-pinned Absorb / Revenge / Recycle / Razor Wind windows that these bodies now dominate.
