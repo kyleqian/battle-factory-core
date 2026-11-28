@@ -2676,7 +2676,10 @@ export const HELD_ITEM_EFFECT_AFTER_PRINT_LEAD_FRAMES = 9;
  * lab 903 -> 908), where Leftovers' `ItemHealHP_End2` / `_Ret` chain is MoveEnd + 11 (914): the berry's whole chain (SE 152 x3, 228, 102, the item print) is 6 rows earlier.
  */
 export const HELD_ITEM_EFFECT_BERRY_CURE_AFTER_PRINT_EARLY_ROWS = 6;
-/** ldl1: the secondary Poison's chain is ROM-long now (5-row hp tail, age-0 animation), so a cure berry after its print (T2W s3165 d10: Take Down 152 x3 / 228 / 102 were +4 at the old lead) starts 4 rows earlier. */
+/**
+ * ldl1: the secondary Poison's chain is ROM-long now (5-row hp tail, age-0 animation), so a cure berry after its print (T2W s3165 d10: Take Down 152 x3 / 228 / 102 were +4 at the old lead) starts 4 rows earlier.
+ * psn2 (ROM labs psn2-{lum,pecha,fang-pecha}-*, Scene ON): both shapes, Lum's `BerryCureChosenStatusRet` and Pecha's own `BerryCurePsnRet`, reach `+0x7` at MoveEnd + 5 (586 -> 590 -> 591); Pecha was +4 without this.
+ */
 export const HELD_ITEM_EFFECT_BERRY_CURE_AFTER_POISON_PRINT_EARLY_ROWS = 4;
 function poisonSecondaryPrintBefore(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
   for (let back = index - 1; back >= 0 && back >= index - 8; back -= 1) {
@@ -2686,6 +2689,7 @@ function poisonSecondaryPrintBefore(events: readonly BattleKernelSemanticEvent[]
   return false;
 }
 const CONFUSION_CURE_BERRY_SCRIPTS: ReadonlySet<string> = new Set(["BattleScript_BerryCureConfusionRet", "BattleScript_BerryCureChosenStatusRet"]);
+const POISON_PRINT_CURE_BERRY_SCRIPTS: ReadonlySet<string> = new Set(["BattleScript_BerryCurePsnRet", "BattleScript_BerryCureChosenStatusRet"]);
 function berryCureAfterConfusePrintRows(events: readonly BattleKernelSemanticEvent[], index: number, print: number): number {
   return CONFUSION_CURE_BERRY_SCRIPTS.has(events[index]!.provenance?.sourceLabel ?? "") && events[print]!.provenance?.sourceLabel === MOVE_EFFECT_CONFUSION_SCRIPT
     ? HELD_ITEM_EFFECT_BERRY_CURE_AFTER_PRINT_EARLY_ROWS : 0;
@@ -7899,7 +7903,7 @@ export function projectBattleResolutionCommands(
         : baseLead;
             heldItemEffects.push({
         at: commands.length, battler: pendingHeldItemEffectBattler, sequence: event.sequence,
-        frames: HELD_ITEM_EFFECT_COMMAND_FRAMES + lead - (CONFUSION_CURE_BERRY_SCRIPTS.has(event.provenance?.sourceLabel ?? "") && poisonSecondaryPrintBefore(events, index) ? HELD_ITEM_EFFECT_BERRY_CURE_AFTER_POISON_PRINT_EARLY_ROWS : 0),
+        frames: HELD_ITEM_EFFECT_COMMAND_FRAMES + lead - (POISON_PRINT_CURE_BERRY_SCRIPTS.has(event.provenance?.sourceLabel ?? "") && poisonSecondaryPrintBefore(events, index) ? HELD_ITEM_EFFECT_BERRY_CURE_AFTER_POISON_PRINT_EARLY_ROWS : 0),
         afterStatus: events[index - 1]?.payload.kind === "set-battler-status-data" && commands[commands.length - 1]?.type === "status",
         animation: "HELD_ITEM_EFFECT",
         ...(event.provenance?.sourceLabel === BERRY_CURE_SLP_SCRIPT ? { berryCureSlp: true } : {}),
