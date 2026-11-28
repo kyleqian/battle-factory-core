@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import type { BattleMoveAnimationRequest } from "../src/engine/battleMoveAnimation.ts";
 import type { BattleResolutionDisplayedField } from "../src/engine/battleResolutionPresentation.ts";
 import {
-  battleResolutionCommandDuration, liveMoveIdleLeadRows, liveMoveUniversalRows,
+  battleResolutionCommandDuration, liveMoveIdleLeadRows, liveMoveStaticTrailTrimRows, liveMoveUniversalRows,
 } from "../src/engine/battleResolutionPresentationRender.ts";
 import { liveMoveAnimationDuration } from "../src/engine/liveMoveAnimation.ts";
 import { LIVE_SUBSTITUTE_SWAP_BODY_IDS, liveSubstituteSwapApplies } from "../src/engine/liveSubstituteSwap.ts";
@@ -107,7 +107,10 @@ describe("iu120 composition", () => {
         expect(d, `move ${id}`).not.toBeNull();
         expect(liveMoveIdleLeadRows(req(id, attacker), plain)).toBe(n);
         expect(battleResolutionCommandDuration(command(req(id, attacker)), plain), `move ${id}`)
-          .toBe(iu120Pre(id, sideOf(attacker)) + n + d + hit1SeWaitRows(id, sideOf(attacker)) + iu120Post(id, sideOf(attacker)));
+          .toBe(iu120Pre(id, sideOf(attacker)) + n + d + hit1SeWaitRows(id, sideOf(attacker)) + iu120Post(id, sideOf(attacker))
+            // dig1: Shadow Punch (325) presents 5 / 4 rows less (ROM labs dig1-{player,foe}-shadowpunch-on, dig1-sp-{player,foe}-on: hit SE 13 ROM 178 / 182 = ENG).
+            - (id === 325 ? (attacker === 0 ? 5 : 4) : 0));
+        expect(liveMoveStaticTrailTrimRows(req(id, attacker), plain)).toBe(id === 325 ? (attacker === 0 ? 5 : 4) : 0);
       }
       expect(battleResolutionCommandDuration(command(req(339, attacker)), plain)).toBe(113);
       expect(battleResolutionCommandDuration(command(req(44, attacker)), plain)).toBe(44);

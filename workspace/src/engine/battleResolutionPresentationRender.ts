@@ -1693,6 +1693,13 @@ const HIE5_RESTORE_HP_BODY_TAIL_ROWS: ReadonlyMap<number, number> = new Map([[10
 export const LIVE_MOVE_LEADLESS_TAIL_ROWS: ReadonlyMap<number, number> = new Map([[120, 9], [153, 9], [187, 3], [18, 6], [46, 6], [220, 6], [212, 7], [335, 7], [169, 9], ...HIE5_RESTORE_HP_BODY_TAIL_ROWS]);
 // hpd8: the shape-A bodies' tail is whatever the 3 pre + 3 post rows of the ROM span (lead + 3 + len + 4) leave over: 6 - pre - post (T 1 / 3 / 6 in hpd7).
 const HPD8_SHAPE_A_ROWS_AROUND_BODY = 6;
+// dig1: Shadow Punch's live window (107 player / 106 opponent, sp103) ends on static inactive-display rows the ROM's script has already left for the hit
+// (ROM labs dig1-{player,foe}-shadowpunch-on, dig1-sp-{player,foe}-on: A end 175 -> hitanimation 179; hit SE 13, hit command and HP bar were +5 / +4 late).
+const LIVE_MOVE_STATIC_TRAIL_TRIM_ROWS: ReadonlyMap<number, readonly [player: number, opponent: number]> = new Map([[325, [5, 4]]]);
+export function liveMoveStaticTrailTrimRows(request: BattleMoveAnimationRequest, field: BattleResolutionDisplayedField): number {
+  const trim = LIVE_MOVE_STATIC_TRAIL_TRIM_ROWS.get(request.moveId);
+  return trim === undefined || liveSubstituteSwapApplies(request, field) === true ? 0 : trim[request.attacker === 0 ? 0 : 1];
+}
 export function liveMoveHitTailRows(command: Extract<BattleResolutionPresentationCommand, { type: "move-animation" }>, field: BattleResolutionDisplayedField): number {
   const request = command.animation;
   if (request === undefined) return 0;
@@ -2056,7 +2063,8 @@ export function battleResolutionCommandDuration(
       // hit1: + Cmd_end's IsSEPlaying rows after the body (liveMoveEndSeWaitRows), before the post rows.
       return seGate + (command.timing.scriptLeadFrames ?? 0) + presentedBodyLead(command, field) + rows.pre
         + liveMoveIdleLeadRows(command.animation!, field) + live + liveMoveEndSeWaitRows(command.animation!, field, bodyClass, moveUse)
-        + (command.timing.chargeBodyPostTrim === true ? 0 : rows.post) + liveMoveScriptTailFrames(command.timing, command.animation!, field) + liveMoveHitTailRows(command, field);
+        + (command.timing.chargeBodyPostTrim === true ? 0 : rows.post) + liveMoveScriptTailFrames(command.timing, command.animation!, field) + liveMoveHitTailRows(command, field)
+        - liveMoveStaticTrailTrimRows(command.animation!, field);
     }
     case "hit-animation":
       return command.timing.minimumFrames;
