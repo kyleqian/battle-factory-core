@@ -53,7 +53,7 @@ function ourEvents(rom: Fixture): SoundEvent[] {
 }
 
 const SPECS: Array<{ name: string; ids: number[]; delta: number; rows: number; extra?: Record<string, number>; turnDeltas?: number[] }> = [
-  { name: "petaldance-player", ids: [202, 141], delta: 2, rows: 2 },
+  { name: "petaldance-player", ids: [202, 141], delta: 0, rows: 2 }, // rmp1 (2026-11-28): the rampage body joined the shape-A lead class, so both SEs sit on the ROM rows (was ours + 2)
   // chg2: the charge turn's sound clock follows the opener's kernel execution (E = 10 -> 7 rows of R -> A0 on Dive, ROM SE frames 51 / 109): ours now sits on the ROM (-7 -> 0).
   { name: "dive-player", ids: [162, 233], delta: 0, rows: 2 },
   { name: "rollout-player", ids: [162, 175, 141], delta: 0, rows: 21 },
