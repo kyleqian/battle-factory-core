@@ -2276,6 +2276,31 @@ const ASLEEP_ANCHOR_SCENE_OFF_ROWS = -3;
 const ACTION_TRANSITION_WAIT_ROWS: Readonly<Record<string, number>> = Object.freeze({ B_WAIT_TIME_LONG: WAITMESSAGE_LONG_HOLD_FRAMES });
 
 /**
+ * pdc1 (ROM labs pdc1-{pd-ro,pdfirst-ro,th-ro,ou-ro}-{on,off}, T2V s4941 d12): a turn where neither side has a menu (a locked Rollout / Ice Ball / rampage on both sides) stays in ONE resolution segment, so
+ * the next turn's first action reaches the transition above with no turn-end command in front. The ROM's MoveEnd -> next turn's first script row is 17 rows after a Petal Dance hit (21 after Rollout)
+ * against 8 for the same battlers' second action, and the engine's in-turn chain was 9 rows short at each boundary. The boundary is read off the segment's action order: the next action's battler is the
+ * previous action's (it acted twice in a row) or the segment's first action's after two actions (battler order P F P / F P F).
+ */
+const IN_SEGMENT_TURN_BOUNDARY_ROWS = 9;
+function inSegmentTurnBoundary(events: readonly BattleKernelSemanticEvent[], receiptIndex: number, usedEvent: BattleKernelSemanticEvent): boolean {
+  if (usedEvent.payload.kind !== "message") return false;
+  const attacker = usedEvent.payload.actionSnapshot?.attacker;
+  if (attacker === undefined) return false;
+  const heads: number[] = [];
+  let waiting = true;
+  for (let index = 0; index < receiptIndex; index += 1) {
+    const event = events[index]!;
+    if (event.payload.kind === "set-battler-sprite-visibility" && event.provenance?.opcodeName === "B_SCR_OP_MOVEEND") {
+      waiting = true;
+    } else if (waiting && event.payload.kind === "message" && event.payload.actionSnapshot !== undefined && event.payload.actionSnapshot !== null) {
+      heads.push(event.payload.actionSnapshot.attacker);
+      waiting = false;
+    }
+  }
+  if (heads.length === 0) return false;
+  return heads[heads.length - 1] === attacker || (heads.length >= 2 && heads[0] === attacker);
+}
+/**
  * trn178 / trn181 (ISSUES #167 (a'), docs/trn178-action-transition-live.md, docs/trn181-action-transition-on.md; rule:
  * docs/trn176-action-transition.md; one rule for both scene modes): the draw-nothing pause
  * before an action's FIRST MoveEnd sprite-visibility receipt when only MoveEnd receipts follow and then the next action's
@@ -2298,6 +2323,7 @@ function actionTransitionPauseFrames(
   if (e1 === undefined) return null;
   let execution = e1;
   let used: number | null = null;
+  let usedEvent: BattleKernelSemanticEvent | null = null;
   let statusFramesAfter = 0;
   let usedIsPreMove = false;
   let inLoveRows = 0;
@@ -2330,6 +2356,7 @@ function actionTransitionPauseFrames(
     if (endTurnWeather) endTurnRows = END_TURN_WEATHER_PRINT_EXTRA_ROWS;
     if (sceneOn && isChargeTurnOpener(event)) endTurnRows = CHARGE_TURN_OPENER_SCENE_ON_ROWS;
     used = next;
+    usedEvent = event;
     usedIsPreMove = !endTurnWeather && event.payload.messageId !== "STRINGID_USEDMOVE";
     if (event.payload.messageId === IN_LOVE_TRANSITION_PRINT) inLoveRows = sceneOn ? IN_LOVE_TRANSITION_SCENE_ON_ROWS : IN_LOVE_TRANSITION_ROWS;
     break;
@@ -2388,7 +2415,8 @@ function actionTransitionPauseFrames(
   }
   // sta3 (aud242g dreameater, ROM): before a pre-move print the status icon's second controller row (production presents one frame) is one more row.
   const iconSecondRow = anchor.payload.kind === "status-icon-update" && usedIsPreMove ? 1 : 0;
-  const frames = e1 - anchorExecution - 1 + ACTION_TRANSITION_ROWS + used - presented - statusFramesAfter + iconSecondRow + inLoveRows + endTurnRows + anchorRows;
+  const boundaryRows = usedEvent !== null && inSegmentTurnBoundary(events, receiptIndex, usedEvent) ? IN_SEGMENT_TURN_BOUNDARY_ROWS : 0;
+  const frames = e1 - anchorExecution - 1 + ACTION_TRANSITION_ROWS + used - presented - statusFramesAfter + iconSecondRow + inLoveRows + endTurnRows + anchorRows + boundaryRows;
   return frames > 0 ? { frames, rowsToReceipt: e1 - anchorExecution - 1 - presented } : null;
 }
 
