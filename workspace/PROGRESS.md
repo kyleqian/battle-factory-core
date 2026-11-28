@@ -5,6 +5,12 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-11-28 — psn3 (worker, ts lane, main tree): psn2's Scene OFF secondary Poison / Toxic recipe landed (OFF print was 7 rows early)
+
+- **State:** commit `62d7f0460` on master (base `68a77752e`), not pushed. OFF mass T2 305 -> 298, T2X 312 -> 308, T2Y 188 -> 177, T2Z 239 -> 218, T2W 228 -> 220; psn2 OFF labs all ROM-exact; ON identical; census 0..199 digests identical; gate, typecheck, build green.
+- **Did:** `poisonOffNext` + `SCENE_OFF_POISON_STATUS_EXTRA_ROWS` in `battleResolutionPresentation.ts`; named PSN / TOX OFF exception in sa125 / sag130. Doc: aud251 "psn3".
+- **Next:** Scene ON point-eff +5 (re-pin sag130 ON), after-berry-cure +2, Poison Fang body.
+
 ## 2026-11-28 — rzw1 (worker, ts lane, main tree): Razor Wind's first charging turn gets the E - 2 pre-box pause (box 30 -> 34), Dragon Dance's orb step overruns VBlank (SE 203 +1), Spike Cannon hit 2 trim 7
 
 - **State:** commits `e646495e5` / `03517c2a6` / `8ac5e1f57` on master (base `691c55510`), not pushed. ON mass T2Y 918 -> 904, T2 / T2X / T2Z / T2W and OFF unchanged; census 0..199 both scenes identical; gate (2851), typecheck, build green.
