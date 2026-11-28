@@ -157,7 +157,15 @@ function anchors(seed: number): { anchors: Anchor[]; unanchored: number; offAnim
       || ((c.timing?.holdFrames === 70 || c.timing?.holdFrames === 67) && events.find((e: any) => e.sequence === c.eventSequence)?.payload.messageId === "STRINGID_PKMNINLOVE"))
     ? { ...c, timing: { ...c.timing, holdFrames: events.find((e: any) => e.sequence === c.eventSequence)?.payload.messageId === "STRINGID_PKMNINLOVE" ? 65
       : events.find((e: any) => e.sequence === c.eventSequence)?.payload.messageId === "STRINGID_PKMNISCONFUSED" ? 65 : 67 } } : c);
-  const off = battleSegments(seed, "off").flatMap((s) => s.commands.map((c: any) => ({ c: confusionOffHold(c, s.events), events: s.events })));
+  // psn3: the Scene OFF secondary Poison / Toxic `status` command is ROM-long (psn2 labs psn2-{sludge-neutral,sludge-se,fang-neutral,point,point-eff}-off: +0x0 -> +0x7 print 280 -> 283, 2 more rows; after an effectiveness message with
+  // Poison Point +5 more, psn2-point-eff-off next SE 13 at ROM 438) and its hp row is bar + 1 + tail 5 / 10 without the 28-row floor. ON - OFF here is the animation's controller rows alone, so this test reads that OFF
+  // command at 2 rows and the hp at the floor like the ON hp above: a named PSN / TOX OFF exception like the BRN / FRZ / PRZ ones.
+  const isPoisonStatus = (c: any, events: any[]) => c.type === "status" && ((events.find((e: any) => e.sequence === c.eventSequence)?.payload.status1 ?? 0) & 0x8) !== 0; // STATUS1_POISON (Toxic is 0x88)
+  const psn3OffPoison = (c: any, events: any[], commands: any[], i: number) => isPoisonStatus(c, events) && c.timing?.minimumFrames > 2
+    ? { ...c, timing: { ...c.timing, minimumFrames: 2 } }
+    : c.type === "hp" && c.timing?.minimumFrames === 0 && (c.timing.tailFrames === 5 || c.timing.tailFrames === 10) && commands[i + 1] !== undefined && isPoisonStatus(commands[i + 1], events)
+      ? { ...c, timing: { minimumFrames: 28 } } : c;
+  const off = battleSegments(seed, "off").flatMap((s) => s.commands.map((c: any, i: number, all: any[]) => ({ c: psn3OffPoison(confusionOffHold(c, s.events), s.events, all, i), events: s.events })));
   const messages = (l: typeof on) => l.filter((x) => x.c.type === "message").map((x) => x.c.messageId);
   expect(messages(on), `seed ${seed}: identical prints in both scenes`).toEqual(messages(off));
   const ordinal = (l: typeof on, i: number) => l.slice(0, i).filter((x) => x.c.type === l[i]!.c.type).length;
@@ -329,7 +337,10 @@ describe("sa125: production routes (census seeds, Scene ON vs OFF, same gameplay
     const wakeUps: string[] = [];
     for (const seed of SEEDS) {
       const on = battleSegments(seed, "on").flatMap((s) => s.commands.map((c: any, i: number) => ({ c, next: s.commands[i + 1], events: s.events })));
-      const off = battleSegments(seed, "off").flatMap((s) => s.commands);
+      // psn3: the Scene OFF secondary Poison / Toxic `status` command is ROM-long (psn2 labs psn2-{sludge-neutral,sludge-se,fang-neutral,point,point-eff}-off: +0x0 -> +0x7 print 280 -> 283, 2 more rows; after an effectiveness message with
+      // Poison Point +5 more, psn2-point-eff-off next SE 13 at ROM 438). The ON command keeps the 2 rows (ON adds the animation's controller rows; the ON point-eff +5 is psn2's open item): a named PSN / TOX OFF exception, read at 2.
+      const off = battleSegments(seed, "off").flatMap((s) => s.commands.map((c: any) => (c.type === "status" && c.timing.minimumFrames > 2
+        && ((s.events.find((e: any) => e.sequence === c.eventSequence)?.payload.status1 ?? 0) & 0x8) !== 0 ? { ...c, timing: { ...c.timing, minimumFrames: 2 } } : c)));
       const offStatus = off.filter((c: any) => c.type === "status");
       const onStatus = on.filter((x) => x.c.type === "status");
       expect(onStatus.length, `seed ${seed}`).toBe(offStatus.length);
