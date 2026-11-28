@@ -2176,7 +2176,9 @@ function endTurnPrintFollowsDraggedOut(events: readonly BattleKernelSemanticEven
  */
 const END_TURN_PRINT_AFTER_PRINT_ROWS = 5;
 const END_TURN_PRINT_AFTER_PRINT_LABELS: ReadonlySet<string> = new Set([...END_TURN_PRINT_SCRIPTS].filter((l) => l !== "BattleScript_DamagingWeatherLoop"));
-const END_TURN_PRINT_PREVIOUS_SCRIPTS: ReadonlySet<string> = new Set([...END_TURN_PRINT_SCRIPTS, "BattleScript_SafeguardEnds"]);
+// ofb2: BattleScript_WishComesTrue ends on `printstring REGAINEDHEALTH; waitmessage 64; end2` like the other end-turn prints, so the next end-turn print (the weather tick) also starts 5 rows after that hold:
+// ROM wsh4-s20-off / s50-off WishComesTrue+0x23 3865 -> DamagingWeatherContinues+0x5 3957 (engine 3952, -5), the same -5 relative to the cast in wsh4-s{20,50}-on.
+const END_TURN_PRINT_PREVIOUS_SCRIPTS: ReadonlySet<string> = new Set([...END_TURN_PRINT_SCRIPTS, "BattleScript_SafeguardEnds", WISH_SCRIPT]);
 function endTurnPrintFollowsEndTurnPrint(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
   const previous = events[index - 1];
   return previous?.payload.kind === "message" && previous.provenance?.sourceLabel !== undefined
