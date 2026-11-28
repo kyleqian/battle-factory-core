@@ -143,3 +143,18 @@ describe("plk1: the player's locked continuation with the foe first", () => {
     expect(FOE_FIRST(156, "off").length + FOE_FIRST(19, "off").length + FOE_FIRST(50, "off").length).toBeGreaterThan(0);
   });
 });
+
+// pdc1 (docs/aud251-s11-scoreboard-refresh.md "pdc1"; ROM labs pdc1-{pd-ro,pdfirst-ro,th-ro,ou-ro}-{on,off}, T2V s4941 d12): a turn where neither side has a menu stays in one resolution segment, and the next turn's
+// first (locked Rollout / rampage continuation) action follows the previous MoveEnd by the ROM's 17 rows against 8 in turn: the action-transition pause carries 9 more rows. Census seed 32: Pupitar's Dig strike, then
+// Sunflora's Petal Dance continuation of the next turn (pause 12 -> 21 rows, the in-turn pause of the same shape stays).
+const transitionPauses = (seed: number, scene: "on" | "off", text: string) => {
+  const commands = battleSegments(seed, scene).flatMap((s) => s.commands);
+  return commands.flatMap((c, i) => c.type === "message" && c.lines.join("\n") === text && commands[i - 3]?.type === "move-animation" && commands[i - 2]?.type === "sprite-visibility"
+    ? [commands[i - 3].timing.minimumFrames as number] : []);
+};
+describe("pdc1: the in-segment turn boundary before a locked continuation", () => {
+  it("seed 32 Scene ON: the Petal Dance continuation after the Dig strike turn waits 9 rows more than an in-turn transition", () => {
+    const pauses = transitionPauses(32, "on", "Foe SUNFLORA used\nPETAL DANCE!");
+    expect(pauses).toContain(21);
+  });
+});
