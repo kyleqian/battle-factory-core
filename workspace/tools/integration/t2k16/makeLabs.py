@@ -17,6 +17,7 @@ def mon(species, level, moves, item=0, fast=False):
 
 
 SHELL_BELL, TACKLE, DOUBLE_EDGE, HARDEN, MIRROR_COAT, DRAGON_CLAW = 219, 33, 38, 106, 243, 337
+STRENGTH, GIGA_DRAIN = 70, 202
 TAUROS, SNORLAX = 128, 143
 # name: (player species, level, moves, item, foe species, level, moves, item, slot per turn)
 S = {
@@ -26,14 +27,17 @@ S = {
     "mirror": (SNORLAX, 50, [DRAGON_CLAW], 0, SNORLAX, 50, [MIRROR_COAT], SHELL_BELL, [0, 0, 0]),
     # control: the same without the item
     "mirrornone": (SNORLAX, 50, [DRAGON_CLAW], 0, SNORLAX, 50, [MIRROR_COAT], 0, [0, 0, 0]),
+    # shb1: the foe (faster) hits first with Strength, so the player's Giga Drain + Shell Bell has hp to heal (drain message, then the bell chain); the player is not fast
+    "drain": (SNORLAX, 50, [GIGA_DRAIN], SHELL_BELL, TAUROS, 50, [DOUBLE_EDGE], 0, [0], False),
 }
 want = sys.argv[1:] or list(S)
 for name in want:
-    us, ul, um, ui, ts, tl, tm, ti, slots = S[name]
+    us, ul, um, ui, ts, tl, tm, ti, slots, *fast = S[name]
+    pfast = fast[0] if fast else True
     for scene in ("on", "off"):
         lab = json.loads(json.dumps(base_on))
         lab["profile"] = f"battle-scene-{scene}"
-        lab["overrides"]["parties"] = {"player": [mon(us, ul, um, ui, True)] * 3, "opponent": [mon(ts, tl, tm, ti)] * 3}
+        lab["overrides"]["parties"] = {"player": [mon(us, ul, um, ui, pfast)] * 3, "opponent": [mon(ts, tl, tm, ti)] * 3}
         seg = []
         for slot in slots:
             seg += [{"frames": 2, "buttons": ["A"]}, {"frames": 18, "buttons": []}]

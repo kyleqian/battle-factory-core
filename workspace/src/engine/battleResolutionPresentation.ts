@@ -2949,6 +2949,44 @@ function itemHealAfterResultMessage(events: readonly BattleKernelSemanticEvent[]
   if (before < 0 || before === messageIndex - 1 || events[before]!.payload.kind !== "message") return false;
   return HELD_ITEM_LEAD_DELTA_MESSAGE_LEADS[events[before]!.provenance?.sourceLabel ?? ""] === lead;
 }
+/**
+ * shb1 (ROM labs t2k16-recoil-on, t2k16-drain-on; t2k16 Next 1, 11 windows in all six tuning corpora): a Shell Bell chain that continues the move script after an
+ * effect message (recoil, drain, Brick Break: `printstring`, `waitmessage`, T more script rows, MoveEnd) reaches its animation
+ * (`ItemHealHP_Ret+0x7`) a fixed number of rows after MoveEnd, so the controller lead is the T script rows between the wait and MoveEnd, +1 (Scene ON,
+ * HELD_ITEM_AFTER_EFFECT_MESSAGE_LEAD_ROWS) or +0 (Scene OFF's print): the hit-effectiveness message (T = 4) is the fitted case above (ON lead 5, OFF 4); recoil is T = 5
+ * (ON 6, OFF 5; ROM SE 152 = MoveEnd + 13 as after the hit message). Only the listed scripts (recoil, drain, Brick Break: T = 5 in every corpus window); BattleScript_PresentHealTarget (T = 3) keeps the lead 9 (exact in T2 s319 / s5063 / s6079 / s8612), a hit / miss message its own delta above.
+ */
+function heldItemEffectMessageToMoveEndRows(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
+  let print = index - 1;
+  while (print >= 0 && events[print]!.provenance?.sourceLabel === "BattleScript_MoveEnd") print -= 1;
+  if (print < 0 || print === index - 1 || events[print]!.payload.kind !== "message") return null;
+  if (!HELD_ITEM_AFTER_EFFECT_MESSAGE_SCRIPTS.has(events[print]!.provenance?.sourceLabel ?? "")) return null;
+  const programCounter = events[print]!.provenance?.programCounter;
+  const printExecution = events[print]!.provenance?.instructionExecution;
+  const moveEndExecution = events[print + 1]!.provenance?.instructionExecution;
+  if (programCounter === undefined || printExecution === undefined || moveEndExecution === undefined) return null;
+  const wait = BATTLE_SCRIPT_PROGRAM.instructions[programCounter + 1];
+  if (wait?.opcodeName !== "B_SCR_OP_WAITMESSAGE") return null;
+  const waitFrames = WAIT_TIME_FRAMES[wait.operands[0]?.expression ?? ""];
+  return waitFrames === undefined ? null : moveEndExecution - printExecution - waitFrames;
+}
+export const HELD_ITEM_AFTER_EFFECT_MESSAGE_LEAD_ROWS = 1;
+const HELD_ITEM_AFTER_EFFECT_MESSAGE_SCRIPTS: ReadonlySet<string> = new Set(["BattleScript_DoRecoil", "BattleScript_AbsorbUpdateHp", "BattleScript_BrickBreakDoHit"]);
+/**
+ * shb1 (ROM labs t2k16-mirror-on vs t2k16-mirrornone-on, T2X s4774 d4 / d12, T2V s3878 d6): the item chain after Mirror Coat's hit starts HELD_ITEM_AFTER_MIRROR_COAT_LEAD_ROWS rows
+ * later than the plain hit's hp-preceded lead 9 gives. The same `BattleScript_HitFromAtkAnimation` tail runs, but the ROM's healthbarupdate row
+ * (`HitFromAtkAnimation+0x5`) opens 6 rows after the engine's hp command (ROM 412 -> bar end `+0x8` 490 -> MoveEnd 497 -> SE 152 510; engine hp 441 -> 485 -> 504); the
+ * control without the item (mirrornone) has no scored row after the hit. Scene ON only (the caller).
+ */
+export const HELD_ITEM_AFTER_MIRROR_COAT_LEAD_ROWS = 6;
+function itemHealAfterMirrorCoatHit(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  for (let back = index - 1; back >= 0; back -= 1) {
+    const label = events[back]!.provenance?.sourceLabel;
+    if (label === "BattleScript_MoveEnd" || label === "BattleScript_HitFromAtkAnimation") continue;
+    return label === "BattleScript_EffectMirrorCoat";
+  }
+  return false;
+}
 function heldItemEffectOffHoldFrames(
   events: readonly BattleKernelSemanticEvent[],
   messageIndex: number,
@@ -2966,7 +3004,8 @@ function heldItemEffectOffHoldFrames(
   const { executions, lead } = heldItemEffectExecutionsAndLead(events, messageIndex);
   const leadFrames = instruction.operands.map((operand) => WSH1_OFF_HOLD_LEAD[operand.expression]).find((value) => value !== undefined)
     ?? (lead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES ? heldItemEffectAfterAsleepOffLead(events, messageIndex) : null) ?? lead;
-  return (executionsPresented ? 0 : executions) + leadFrames - (itemHealAfterResultMessage(events, messageIndex, lead) ? HELD_ITEM_AFTER_MESSAGE_LEAD_DELTA : 0);
+  const effectMessageRows = lead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES ? heldItemEffectMessageToMoveEndRows(events, messageIndex) : null;
+  return (executionsPresented ? 0 : executions) + (effectMessageRows ?? leadFrames) - (itemHealAfterResultMessage(events, messageIndex, lead) ? HELD_ITEM_AFTER_MESSAGE_LEAD_DELTA : 0);
 }
 /**
  * off121 (docs/off121-status-command.md): in Scene OFF `Cmd_statusanimation` is skipped (HITMARKER_NO_ANIMATIONS,
@@ -8096,8 +8135,11 @@ export function projectBattleResolutionCommands(
             ?? heldItemEffectAfterPrintLead(events, index) ?? heldItemEffectAfterAsleepLead(events, index) ?? heldItemEffectAfterYawnSleepLead(events, index) ?? heldItemEffectAfterItemHealLead(events, index) ?? baseLead
         : baseLead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && CONFUSION_CURE_BERRY_SCRIPTS.has(event.provenance?.sourceLabel ?? "") && heldItemEffectAfterPrintLead(events, index) !== null
           ? heldItemEffectAfterPrintLead(events, index)!
+        : baseLead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && itemHealAfterMirrorCoatHit(events, index) ? baseLead + HELD_ITEM_AFTER_MIRROR_COAT_LEAD_ROWS
         : baseLead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && itemHealAfterResultMessage(events, index, baseLead)
           ? baseLead - HELD_ITEM_AFTER_MESSAGE_LEAD_DELTA_ON
+        : baseLead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && heldItemEffectMessageToMoveEndRows(events, index) !== null
+          ? heldItemEffectMessageToMoveEndRows(events, index)! + HELD_ITEM_AFTER_EFFECT_MESSAGE_LEAD_ROWS
         : baseLead;
             heldItemEffects.push({
         at: commands.length, battler: pendingHeldItemEffectBattler, sequence: event.sequence,
