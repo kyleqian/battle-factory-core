@@ -58,7 +58,8 @@ describe("ordinary playable animation queue", () => {
       expect(animation).toMatchObject({ player: "WAILMER", opponent: "HAUNTER" });
       // shp116 (shadow105): HAUNTER is an ELEVATED opponent attacker; its Shadow Punch keeps its 8 idle lead rows, row 0 drawing the
       // enemy shadow the ROM's activation row still shows; shp116 (sp103 D4): the body is 105 + the age-90 restore lag row = 106.
-      expect(animation.ages).toEqual(expectedMove === 325 ? iu120Ages(325, 106, "opponent") : iu120Ages(expectedMove, 270, "opponent"));
+      // dig1 (2026-11-28): the presented Shadow Punch drops the 4 opponent static trail rows the ROM script has already left (liveMoveStaticTrailTrimRows; ROM labs dig1-sp-foe-on / dig1-foe-shadowpunch-on, hit SE 13 at ROM 182).
+      expect(animation.ages).toEqual(expectedMove === 325 ? iu120Ages(325, 106, "opponent").slice(0, -4) : iu120Ages(expectedMove, 270, "opponent"));
       expect(on.state.battleCommandPresentation?.lifecycle.phase).toBe("action-menu");
     }
   }, 60000);

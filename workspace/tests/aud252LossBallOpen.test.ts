@@ -33,7 +33,8 @@ const fixture = JSON.parse(readFileSync(new URL("./fixtures/aud252-loss-itemeffe
 // (first item SE = SE_FAINT + 61 in both seeds, not a T difference). heldItemFaintSeGate.ts: 1914 -8 -> -2 (the faint's own -2), 2230 -6 -> 0 (last row -1).
 // sac2 (a) (Scene ON asleep head waits u - 2 rows like the Confused / InLove heads; ROM labs Rain Dance / Double Team / Swords Dance SE 197 exact, T2 ON 2,116 -> 1,965): seed 2230's
 // select SE row -3 -> -4 (one frame further; every other row unchanged). Re-pinned by the supervisor: the head rule is lab-proven, this single row is a one-frame residual.
-const DELTAS: Record<string, number[]> = { "1914": [-2, 0, -2, -2, -2, -2, -2, -2], "2230": [0, -4, 0, 0, 0, 0, 0, -1] };
+// 2026-11-29 wind-down (supervisor, final engine dde454923, full suite 5): the seed-2230 select SE row -4 -> -3 again (one frame toward the ROM; the 11-28 run's timing steps move the select press phase); the other rows are unchanged.
+const DELTAS: Record<string, number[]> = { "1914": [-2, 0, -2, -2, -2, -2, -2, -2], "2230": [0, -3, 0, 0, 0, 0, 0, -1] };
 // 2026-11-22 run (supervisor, measured on master b355f434f): the seed-2230 select row moved -4 -> -3, toward the ROM; the other rows are unchanged.
 const script = new URL("../tools/integration/soundCensusRomReplay.ts", import.meta.url).pathname;
 
