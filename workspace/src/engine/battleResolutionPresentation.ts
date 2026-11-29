@@ -4294,6 +4294,18 @@ const LEECH_SEED_DRAIN_AFTER_ITEM_HEAL_EARLY_ROWS = 1;
 function endTurnWoreOffPrintCommand(events: readonly BattleKernelSemanticEvent[], command: Extract<BattleResolutionPresentationCommand, { type: "message" }>): boolean {
   return events.find((candidate) => candidate.sequence === command.eventSequence)?.provenance?.sourceLabel === "BattleScript_SideStatusWoreOff";
 }
+/**
+ * gdl1 (ROM labs gdl1-{plgd,fogd}{,5}-{on,off}, T2Z s5877 d4 / s6395): the end-turn drain right after a drain move's heal print (Absorb / Mega Drain / Giga Drain: `BattleScript_AbsorbUpdateHp`'s
+ * printfromtable + waitmessage, then `BattleScript_AbsorbTryFainting` = tryfaintmon x2 + `goto MoveEnd`) runs 2 rows later than the engine's two MoveEnd sprite-visibility rows + the launch lag:
+ * ROM AbsorbTryFainting+0 -> MoveEnd+0 is 3 rows and -> LeechSeedTurnDrain+0x7 is 13 in every turn of the four labs, the engine's command (2 rows after tryfaint) + 9 reached it in 11.
+ * SE 180 / 142 x8 / 179 and the "drained" print (both scenes) were all 2 early.
+ */
+const LEECH_SEED_DRAIN_AFTER_DRAIN_HEAL_LATE_ROWS = 2;
+function afterDrainHealPrint(events: readonly BattleKernelSemanticEvent[], commands: readonly BattleResolutionPresentationCommand[]): boolean {
+  const heal = commands[commands.length - 3];
+  return commands[commands.length - 1]?.type === "sprite-visibility" && commands[commands.length - 2]?.type === "sprite-visibility" && heal?.type === "message"
+    && events.find((candidate) => candidate.sequence === heal.eventSequence)?.provenance?.sourceLabel === "BattleScript_AbsorbUpdateHp";
+}
 const DAMAGING_WEATHER_CONTINUES: ReadonlySet<string> = new Set(["SANDSTORM_CONTINUES", "HAIL_CONTINUES"]);
 /**
  * kse1: a held item's animation right after a Rain / Sun tick (the non-damaging weathers; T2 ON s2 d10 +10, kse1-rainleftovers-on +9 on every SE and the print): the weather
@@ -8355,6 +8367,7 @@ export function projectBattleResolutionCommands(
           ? WEATHER_LOOP_UNDAMAGED_ITERATION_ROWS * (singlesBattlerCount - 1) + WEATHER_LOOP_END_TO_DRAIN_EXEC_ROWS : 0;
         const afterChainedEndTurnPrint = !afterIdleController && drainPrevious?.type === "message"
           && ((leechDrainAnimated && drainPrevious.leadFrames === END_TURN_PRINT_AFTER_PRINT_ROWS) || endTurnWoreOffPrintCommand(events, drainPrevious));
+        const afterDrainHeal = !afterIdleController && !afterChainedEndTurnPrint && afterDrainHealPrint(events, commands);
         const afterItemHeal = !afterIdleController && leechDrainAnimated && drainPrevious?.type === "hp"
           && events.find((candidate) => candidate.sequence === drainPrevious.eventSequence)?.provenance?.sourceLabel === MULTI_HIT_LOOP_NESTED_ITEM_HEAL;
         const drainMinimumFrames = LEECH_SEED_DRAIN_PRE_ROWS + health.instructionExecution!
@@ -8372,7 +8385,9 @@ export function projectBattleResolutionCommands(
               ? { minimumFrames: drainMinimumFrames - END_TURN_PRINT_AFTER_PRINT_ROWS, launchLagFrames: LEECH_SEED_DRAIN_LEGACY_LAG + 2 - END_TURN_PRINT_AFTER_PRINT_ROWS }
               : afterItemHeal
                 ? { minimumFrames: drainMinimumFrames - LEECH_SEED_DRAIN_AFTER_ITEM_HEAL_EARLY_ROWS, launchLagFrames: LEECH_SEED_DRAIN_LEGACY_LAG + 2 - LEECH_SEED_DRAIN_AFTER_ITEM_HEAL_EARLY_ROWS }
-                : { minimumFrames: drainMinimumFrames }),
+                : afterDrainHeal
+                  ? { minimumFrames: drainMinimumFrames + LEECH_SEED_DRAIN_AFTER_DRAIN_HEAL_LATE_ROWS, ...(leechDrainAnimated ? { launchLagFrames: LEECH_SEED_DRAIN_LEGACY_LAG + 2 + LEECH_SEED_DRAIN_AFTER_DRAIN_HEAL_LATE_ROWS } : {}) }
+                  : { minimumFrames: drainMinimumFrames }),
         }));
       }
       leechDrainAnimated = false;
