@@ -36,4 +36,13 @@ describe("eti2: the end-turn tick after a weather animation (Scene ON)", () => {
   it("eti2-sun-psn-pl-on: Sun's command ends 5 rows after its end2 row, so only 1 row is added", () => {
     expect(seFrames("eti2-sun-psn-pl-on", undefined, [148])[148]!.filter((f) => f > 1000)).toEqual([1118, 1132, 1146, 1160, 1174, 1188, 2358, 2372, 2386, 2400, 2414, 2428, 3842, 3856, 3870, 3884, 3898, 3912, 5326, 5340, 5354, 5368, 5382, 5396]);
   }, 180000);
+
+  it("eti2-cr-berry-seed-on: the foe's Leech Seed print after its Persim cure print opens 8 + u rows later (SE 169 / 167 -10 before)", () => {
+    expect(seFrames("eti2-cr-berry-seed-on", undefined, [169])[169]!.slice(0, 3)).toEqual([951, 961, 971]);
+  }, 180000);
+  it("eti2-cr-berry-drain-on: the foe's Harden print after the cure (+12) and the seeded foe's drain SE 180 / 179", () => {
+    const rows = seFrames("eti2-cr-berry-drain-on", 0, [180, 179]);
+    expect(rows[180]!.slice(0, 2)).toEqual([676, 2706]);
+    expect(rows[179]!.slice(0, 2)).toEqual([789, 2819]);
+  }, 180000);
 });

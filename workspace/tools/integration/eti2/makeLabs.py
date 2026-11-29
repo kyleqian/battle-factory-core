@@ -10,7 +10,8 @@ LAB = Path(__file__).parent.parent.parent / "battle-lab"
 base_on = json.load(open(LAB / "wtl1-rain-player-on.json"))
 IV = {k: 31 for k in ("hp", "attack", "defense", "speed", "spAttack", "spDefense")}
 EV = {k: 0 for k in IV}
-LEECH_SEED, TOXIC, HARDEN, WILL_O_WISP, RAIN_DANCE, SUNNY_DAY, TACKLE, CONFUSE_RAY, SCRATCH = 73, 92, 106, 261, 240, 241, 33, 109, 10
+FUTURE_SIGHT, LEECH_SEED, TOXIC, HARDEN, WILL_O_WISP, RAIN_DANCE, SUNNY_DAY, TACKLE, CONFUSE_RAY, SCRATCH = 248, 73, 92, 106, 261, 240, 241, 33, 109, 10
+PERSIM = 140
 
 
 def mon(species, level, moves, fast, item=0):
@@ -26,6 +27,14 @@ S = {
     "rain-brn-pl": ([RAIN_DANCE, HARDEN], [WILL_O_WISP], True, [0, 1, 1, 1], 0, 0),
     "rain-brn-fo": ([WILL_O_WISP, HARDEN], [RAIN_DANCE], True, [0, 1, 1, 1], 0, 0),
     # sun (SunlightContinues, a general animation of its own SE) then the tick
+    # Future Sight cast (turn 1) and landing (end of turn 3) next to a poison tick
+    "fs-psn-pl": ([FUTURE_SIGHT, HARDEN], [TOXIC], True, [0, 1, 1, 1], 0, 0),
+    "fs-psn-fo": ([TOXIC, HARDEN], [FUTURE_SIGHT], True, [0, 1, 1, 1], 0, 0),
+    # Confuse Ray + the foe's Persim Berry cure, then the Leech Seed drain (T2U s2058 d2): the foe seeds the player (A) / the player seeded the foe on turn 1 (B)
+    "cr-berry-seed": ([CONFUSE_RAY, HARDEN], [LEECH_SEED], True, [0, 1, 1, 1], 0, PERSIM),
+    "cr-berry-drain": ([LEECH_SEED, CONFUSE_RAY], [HARDEN], True, [0, 1, 1, 1], 0, PERSIM),
+    # the seeded foe's drain after a plain hit (no other end-turn row)
+    "hit-drain-pl": ([LEECH_SEED, TACKLE], [HARDEN], True, [0, 1, 1, 1], 0, 0),
     "sun-psn-pl": ([SUNNY_DAY, HARDEN], [TOXIC], True, [0, 1, 1, 1], 0, 0),
 }
 want = sys.argv[1:] or list(S)

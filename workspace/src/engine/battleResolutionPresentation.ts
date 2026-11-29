@@ -2314,6 +2314,22 @@ function endTurnTickAfterWeatherAnimationRows(events: readonly BattleKernelSeman
   return weather === null ? 0 : END_TURN_TICK_AFTER_WEATHER_ANIMATION_ROWS[weather] ?? 0;
 }
 
+/**
+ * eti2 (ROM labs eti2-cr-berry-{seed,drain}-{on,off}, T2U s2058 d2 / d1 head): the next action's used print after a confusion cure berry's print (`BattleScript_BerryCureConfusionRet+0xa`, no status icon, so the generic
+ * MoveEnd transition has no receipt to count from) opens 8 + u rows after the engine's 118-row print box (u = the used print's own execution: Leech Seed 2 -> +10, Harden 4 -> +12; ROM print 753 -> 881 / 2237 -> 2367).
+ */
+const BERRY_CURE_CONFUSION_NEXT_USED_PRINT_ROWS = 8;
+function usedPrintAfterConfusionCureBerryLeadRows(events: readonly BattleKernelSemanticEvent[], index: number): number {
+  const event = events[index]!;
+  const used = event.provenance?.instructionExecution;
+  if (event.payload.kind !== "message" || event.payload.messageId !== "STRINGID_USEDMOVE" || used === undefined) return 0;
+  for (let back = index - 1; back >= 0 && back >= index - 6; back -= 1) {
+    const previous = events[back]!;
+    if (previous.payload.kind !== "message") continue;
+    return previous.provenance?.sourceLabel === "BattleScript_BerryCureConfusionRet" ? BERRY_CURE_CONFUSION_NEXT_USED_PRINT_ROWS + used : 0;
+  }
+  return 0;
+}
 function endTurnChainLeadRows(events: readonly BattleKernelSemanticEvent[], index: number, sceneOn: boolean): number {
   const event = events[index]!;
   const executed = event.provenance?.instructionExecution;
@@ -2802,6 +2818,14 @@ export const BERRY_CURE_AFTER_POISON_PRINT_NEXT_ACTION_ROWS = 2;
  * its `updatestatusicon` -> next used print holds the Scene ON rows (13 = 1 + 1 + ACTION_TRANSITION_ROWS + u 3 + 2; ROM icon 531 -> print 542, the engine 1 row -> 533).
  */
 export const BERRY_CURE_AFTER_POISON_PRINT_OFF_PAUSE_EARLY_ROWS = 3;
+/** eti2 (ROM labs eti2-cr-berry-{seed,drain}-off): the Persim cure after Confuse Ray's print, Scene OFF: its Pausex20 ends 3 rows before the executions formula's (ROM print 235 / 1719, the engine 238 / 1722), as psn4's poison case. */
+const BERRY_CURE_AFTER_CONFUSION_PRINT_OFF_PAUSE_EARLY_ROWS = 3;
+function confusionPrintBefore(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  for (let back = index - 1; back >= 0 && back >= index - 8; back -= 1) {
+    if (events[back]!.payload.kind === "message") return events[back]!.provenance?.sourceLabel === MOVE_EFFECT_CONFUSION_SCRIPT;
+  }
+  return false;
+}
 function poisonSecondaryPrintBefore(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
   for (let back = index - 1; back >= 0 && back >= index - 8; back -= 1) {
     const label = events[back]!.provenance?.sourceLabel;
@@ -8000,6 +8024,9 @@ export function projectBattleResolutionCommands(
         if (heldItemHold !== null && POISON_PRINT_CURE_BERRY_SCRIPTS.has(event.provenance?.sourceLabel ?? "") && poisonSecondaryPrintBefore(events, index)) {
           heldItemHold = Math.max(1, heldItemHold - BERRY_CURE_AFTER_POISON_PRINT_OFF_PAUSE_EARLY_ROWS);
         }
+        if (heldItemHold !== null && event.provenance?.sourceLabel === "BattleScript_BerryCureConfusionRet" && confusionPrintBefore(events, index)) {
+          heldItemHold = Math.max(1, heldItemHold - BERRY_CURE_AFTER_CONFUSION_PRINT_OFF_PAUSE_EARLY_ROWS);
+        }
         if (heldItemHold !== null) {
           commands.push(Object.freeze({
             type: "move-animation",
@@ -8082,6 +8109,7 @@ export function projectBattleResolutionCommands(
         ...(carryBeforeGlyph > 0 ? { leadFrames: (twoTurnSecondPrintLead(events, index, event, beforeRules, actionSnapshot, events[index - 1])?.leadFrames ?? 0) + carryBeforeGlyph } : {}),
         ...(endTurnChainLeadRows(events, index, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0) > 0
           ? { leadFrames: endTurnChainLeadRows(events, index, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0) } : {}),
+        ...(usedPrintAfterConfusionCureBerryLeadRows(events, index) > 0 ? { leadFrames: usedPrintAfterConfusionCureBerryLeadRows(events, index) } : {}),
         ...(payload.messageId === "STRINGID_TARGETFAINTED"
           || payload.messageId === "STRINGID_ATTACKERFAINTED"
           ? { faintBattler: lastFaintBattler! }
