@@ -2075,6 +2075,7 @@ const ACTION_TRANSITION_ROWS = 6;
  * btn2 (t2k17 lead 2; ROM labs btn2-slam-{s10a-jolteon,s10a-onix,p27-repl-golem,p27-repl-sableye,p27-repl-shuckle,p27-player-golem}-{on,off}, T2V s7770 d59): after a Baton Pass replacement's `switchinanim; waitstate;
  * switchineffects; goto BattleScript_MoveEnd` the engine's MoveEnd receipt already sits on the ROM's `MoveEnd+0` row (E + 3, E the last blocking row), but the next action's first glyph is 14 rows after it
  * (next script on MoveEnd+0 + 7, attackstring +13, glyph +14: the same E + 1 + d + n + 6 + u as every action transition) and the engine printed it 13 rows early in every lab, both scenes, every replacement mon.
+ * Foe side only: the player's Baton Pass (party-menu pick; T2X s4037 d22 and s7778 d11 sit at +2 / +3 without the rule, +15 / +14 with it) is already aligned.
  * The anchor is the switch-in-animation's execution + 3 (the receipt row the switch-in command already ends on): pause = e1 - anchor - 1 + 6 + u = 13 for the kernel's e1 = ex + 5.
  */
 const BATON_PASS_SCRIPT_LABEL = "BattleScript_EffectBatonPass";
@@ -2520,7 +2521,7 @@ function actionTransitionPauseFrames(
       break;
     }
     // btn2: the Baton Pass replacement's `switchinanim` + `waitstate` straight into MoveEnd (no ability / hazard print between) is an anchor too.
-    if (kind === "switch-in-animation" && index === receiptIndex - 1 && event.provenance?.sourceLabel === BATON_PASS_SCRIPT_LABEL) {
+    if (kind === "switch-in-animation" && event.payload.battler % 2 === 1 && index === receiptIndex - 1 && event.provenance?.sourceLabel === BATON_PASS_SCRIPT_LABEL) {
       anchor = event;
       break;
     }
