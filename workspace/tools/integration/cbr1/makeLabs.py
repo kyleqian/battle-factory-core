@@ -4,7 +4,7 @@ A level-50 Serene Grace Dunsparce (252 Speed EVs, acts first) uses one status-ap
   bslam-cheri / bslam-lum   Body Slam (30% x2 paralysis) -> Chansey + Cheri / Lum        (the player attacks, the foe holds the berry)
   flame-rawst / flame-lum   Flamethrower (10% x2 burn) -> Chansey + Rawst / Lum
   tw-cheri / tw-lum         Thunder Wave (primary paralysis) -> Chansey + Cheri / Lum
-  tox-pecha / wow-rawst     Toxic -> Chansey + Pecha, Will-O-Wisp -> Chansey + Rawst (primary status moves)
+  tox-pecha / tox-lum / wow-rawst   Toxic -> Chansey + Pecha / Lum, Will-O-Wisp -> Chansey + Rawst (primary status moves)
   <kind>-f                  the same with the sides swapped (the foe attacks, the player's Chansey holds the berry)
 `seed` is the ROM lab seed; seekSeed.py searches one that lands the status. usage: makeLabs.py [seeds.json]  ({"<lab name>": seed}; default 1)"""
 import json
@@ -28,7 +28,7 @@ KINDS = {
     "bslam-cheri": (BSLAM, CHERI), "bslam-lum": (BSLAM, LUM),
     "flame-rawst": (FLAME, RAWST), "flame-lum": (FLAME, LUM),
     "tw-cheri": (TWAVE, CHERI), "tw-lum": (TWAVE, LUM),
-    "tox-pecha": (TOXIC, PECHA), "wow-rawst": (WOW, RAWST),
+    "tox-pecha": (TOXIC, PECHA), "wow-rawst": (WOW, RAWST), "tox-lum": (TOXIC, LUM),
 }
 seeds = json.load(open(sys.argv[1])) if len(sys.argv) > 1 else {}
 for kind, (move, berry) in KINDS.items():

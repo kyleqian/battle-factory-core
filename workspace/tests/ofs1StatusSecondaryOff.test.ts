@@ -47,6 +47,8 @@ describe("ofs1 (b): Scene OFF cure berry after Burn / Paralysis / Will-O-Wisp / 
     ["cbr1-wow-rawst-off", 1, [237, 355]],
     ["cbr1-tw-cheri-off", 0, [268, 386]],
     ["cbr1-tox-pecha-off", 1, [241, 356]],
+    ["cbr1-tox-lum-off", 1, [241, 366]],
+    ["ofs1-tox-lum-surf-off", 5, [241, 368]],
   ])("%s (seed %i): berry print and the next action's print on ROM rows %j", (lab, seed, rows) => {
     const starts = messageStarts(lab, seed);
     const berry = starts.indexOf(rows[0]!);

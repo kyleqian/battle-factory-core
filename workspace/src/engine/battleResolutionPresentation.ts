@@ -2785,13 +2785,31 @@ export const BERRY_CURE_AFTER_POISON_PRINT_NEXT_ACTION_ROWS = 2;
 export const BERRY_CURE_AFTER_POISON_PRINT_OFF_PAUSE_EARLY_ROWS = 3;
 /**
  * ofs1 (ROM labs cbr1-*-off, Scene OFF): the berry's `playanimation` Pausex20 ends 3 rows early after a secondary Poison / Burn / Paralysis / Will-O-Wisp (psn4; the interpreter's executions between the status icon and the berry's animation are 42 in OFF)
- * and one row early after Toxic (44 executions; ROM print +2 vs the constant 3): early rows = 3 - (executions - 42).
+ * and one row early after Toxic (44 executions; ROM print +2 vs the constant 3): early rows = 3 - (executions - 42), where the next action's used print follows the cure (the labs' shape);
+ * any other print after the cure (T2V s5090: Toxic + Lum, then the weather line, exact at 3) keeps psn4's 3 after Poison / Toxic and 0 after Burn / Paralysis until it has its own lab.
  */
 export const BERRY_CURE_OFF_SECONDARY_ICON_EXECUTIONS = 42;
+function berryCureNextIsUsedPrint(events: readonly BattleKernelSemanticEvent[], animationIndex: number): boolean {
+  let icon = animationIndex + 1;
+  while (events[icon] !== undefined && events[icon]!.payload.kind !== "status-icon-update") icon += 1;
+  let next = icon + 1;
+  while (events[next]?.payload.kind === "set-battler-item") next += 1;
+  const event = events[next];
+  return event !== undefined && event.payload.kind === "message" && event.payload.messageId === "STRINGID_USEDMOVE";
+}
 function berryCureOffPauseEarlyRows(events: readonly BattleKernelSemanticEvent[], animationIndex: number): number {
-  const executions = berryCureAfterStatusIconExecutions(events, animationIndex);
-  return executions === null ? BERRY_CURE_AFTER_POISON_PRINT_OFF_PAUSE_EARLY_ROWS
-    : Math.max(0, BERRY_CURE_AFTER_POISON_PRINT_OFF_PAUSE_EARLY_ROWS - (executions - BERRY_CURE_OFF_SECONDARY_ICON_EXECUTIONS));
+  const executions = berryCureNextIsUsedPrint(events, animationIndex) ? berryCureAfterStatusIconExecutions(events, animationIndex) : null;
+  if (executions === null) return poisonPrintBeforeBerry(events, animationIndex) ? BERRY_CURE_AFTER_POISON_PRINT_OFF_PAUSE_EARLY_ROWS : 0;
+  return Math.max(0, BERRY_CURE_AFTER_POISON_PRINT_OFF_PAUSE_EARLY_ROWS - (executions - BERRY_CURE_OFF_SECONDARY_ICON_EXECUTIONS));
+}
+function poisonPrintBeforeBerry(events: readonly BattleKernelSemanticEvent[], animationIndex: number): boolean {
+  for (let back = animationIndex - 1; back >= 0 && back >= animationIndex - 8; back -= 1) {
+    if (events[back]!.payload.kind === "message") {
+      const label = events[back]!.provenance?.sourceLabel;
+      return label === "BattleScript_MoveEffectPoison" || label === "BattleScript_MoveEffectToxic";
+    }
+  }
+  return false;
 }
 function poisonSecondaryPrintBefore(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
   for (let back = index - 1; back >= 0 && back >= index - 8; back -= 1) {
