@@ -1023,6 +1023,11 @@ export type BattleResolutionPresentationCommand =
        * (ball sound, ball effect, scale-down) runs on `phaseElapsed - leadFrames` (`switchOutRecallElapsed`). Absent = 0.
        */
       leadFrames?: number;
+      /**
+       * asr2: the lead rows are the recalled battler's B_ANIM_SUBSTITUTE_TO_MON swap (DoSwitchOutAnimation, behindSubstitute): the renderer
+       * draws liveSubstituteSwap.ts's swap rows (doll slides away, mon slides back) instead of the battler at rest. Presentation only.
+       */
+      substituteSwapLead?: true;
     }>
   | Readonly<{
       type: "sprite-visibility";
@@ -1609,6 +1614,9 @@ export function pursuitInterceptionSpan(state: BattleResolutionPresentationState
   return Object.freeze({ returned, recalled });
 }
 export function nextResolutionFadeTick(state: BattleResolutionPresentationState, commandIndex: number, phaseElapsed: number): number {
+  // asr2: the player's recall fade / ball effect starts at the ball return, after the lead rows of its Substitute swap.
+  const entered = state.segments[state.segmentIndex]?.commands[commandIndex];
+  if (entered?.type === "switch-out" && entered.battler === 0 && entered.substituteSwapLead === true && phaseElapsed < (entered.leadFrames ?? 0)) return state.fadeTick;
   const span = pursuitInterceptionSpan(state);
   if (span === null || commandIndex <= span.returned) return state.fadeTick + 1;
   if (commandIndex === span.recalled) return phaseElapsed < PURSUIT_INTERCEPT_RECALL_LEAD_ROWS ? state.fadeTick : state.fadeTick + 1;
@@ -8532,7 +8540,7 @@ export function projectBattleResolutionCommands(
                   : { timing: Object.freeze({ minimumFrames: SWITCH_OUT_TIMING.minimumFrames + PURSUIT_INTERCEPT_RECALL_LEAD_ROWS - 1 }), leadFrames: PURSUIT_INTERCEPT_RECALL_LEAD_ROWS }
                 : (battler === 0 || event.provenance?.dispatcher === SYNTHESIZED_AI_SWITCH_DISPATCHER)
                     && (beforeRules.battlers[battler]!.status2 & FOCUS_PUNCH_STATUS2_SUBSTITUTE) !== 0
-                  ? { timing: Object.freeze({ minimumFrames: SWITCH_OUT_TIMING.minimumFrames + ASR1_SUBSTITUTE_TO_MON_ROWS[battler] }), leadFrames: ASR1_SUBSTITUTE_TO_MON_ROWS[battler] }
+                  ? { timing: Object.freeze({ minimumFrames: SWITCH_OUT_TIMING.minimumFrames + ASR1_SUBSTITUTE_TO_MON_ROWS[battler] }), leadFrames: ASR1_SUBSTITUTE_TO_MON_ROWS[battler], substituteSwapLead: true as const }
                   : { timing: SWITCH_OUT_TIMING }),
         }));
       }
