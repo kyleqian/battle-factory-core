@@ -8,6 +8,16 @@ report `PAPERCUT: <what>, ~<minutes lost>` in their final message.
 Delete an entry when its underlying friction is fixed; git preserves its
 history.
 
+## Worker / supervisor friction, 2026-11-28 run
+
+- **`labCompare.sh --match-damage` defaults to `--max-seed 63`** and matches hp deltas only: the t2k16 recoil lab matched only at seed 101 (`--max-seed 600`), multi-hit / long Giga Drain / foe-lock labs return NOSEED or misalign when a turn misses (eqk2 ~10 min, gdl1, rsl2, t2k16). Hits: 4.
+- **labCompare pairs unmatched ROM / engine print rows as a bogus "offset"** (the ROM-only `BattleScript_MoveEnd+0x9` printer row; sty1's Damp -98; pdc1, btp1, sty1). Read `rom.json` script rows. Hits: 3.
+- **Corpus scorers hard-code paths / names and resolve them from the cwd** (`t2u1/score.sh`, `an.sh`: each corpus step copied them; t2t1 parameterized `score.sh`; sty1 still passed absolute paths from a worktree; two parallel `an` runs race on one temp name). Hits: 4.
+- **`t2k4/probe.sh` defaults to a `-40:700` span** (late windows need `-40:1600` .. `-40:2500`), names files `SEED-on.*` per scene dir (a second decision needs `--force`, which overwrites the first) and fails with a node error when run outside `workspace/` (t2t1, lsd3). Hits: 2.
+- **`pkill -f <pattern>` killed a worker's own shell again** and could hit sibling workers' vitest runs (swr1, psn4). Use a `pgrep` PID list. Hits: +2.
+- **Long foreground labCompare / rescore / vitest calls auto-background at the 600 s tool limit**, and a `pgrep -f labCompare.sh` wait loop then matches itself forever (eqk2 ~15 min, rec1 ~2 min, dig1, shb1, psm1). Hits: 5.
+- **A post-freeze "measurement only" worker committed its src edit to its branch** (sty1); the supervisor moved it into `recipe.patch`. Check `git diff BASE -- src tests` on every measurement branch before folding.
+
 ## Worker / supervisor friction, 2026-11-27 run
 
 - **A worker whose context was compacted misjudged its own cap** (fsm1 stopped at 23 of 130 minutes believing the cap was close; ~100 worker-minutes lost). Briefs now say: re-check `date -u` after a compaction.
