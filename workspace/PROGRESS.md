@@ -5,6 +5,11 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-11-29 — ofs1 (ts worker): Scene OFF status-print offsets (`e315b3b06`, `e9556fe85`, `2dca80feb`, `e0d0be27b`)
+- **State:** test:gate (361 files), build, typecheck green; census 0..199 eventsDigest identical; OFF mass T2 298 -> 290, T2X 294 -> 290, T2Z 179 -> 175, T2W 212 -> 161, T2U 232 -> 199, others identical, 0 missing / 0 extra.
+- **Did:** OFF Burn / Paralysis secondary print (shb2), OFF cure berry after a secondary status (cbr1, E-dependent pause), OFF in-love after Heal Bell (hbt1). Section "ofs1" in `docs/aud251-s11-scoreboard-refresh.md`.
+- **Next:** second-mover Toxic + Lum lab, end-turn print after the cure berry, in-love CantAttack -1 / used print +1.
+
 ## 2026-11-29 — shb2 (ts worker): Shell Bell chain after a paralysis secondary (`dd20feba4`)
 - **State:** typecheck, build, test:gate green; census 0..199 both scenes eventsDigest identical. ON mass T2 1,737 -> 1,718, T2Y 839 -> 827, T2V 2,182 -> 2,167, others and OFF identical; 0 missing / 0 extra.
 - **Did:** `MoveEffectParalysis` joins the shb1 effect-message whitelist (Shell Bell only; labs `shb2-*`, pin `tests/shb2ShellBellAfterParalysis.test.ts`). Section "shb2" in `docs/aud251-s11-scoreboard-refresh.md`.
