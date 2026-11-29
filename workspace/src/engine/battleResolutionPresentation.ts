@@ -4613,6 +4613,8 @@ const HP_RECOIL_LEAD_ROWS = 7;
  */
 const ROUGH_SKIN_PC = datahpupdatePcAfter("BattleScript_RoughSkinActivates");
 const HP_ROUGH_SKIN_TAIL_ROWS = 10;
+/** rsk1 (labs flc1-hb-rough-pl-s1-{on,off}): right after the hit's own bar (no effectiveness / crit print between) the hit's tail already ends on `RoughSkinActivates+0xb`, so the 7-row lead above is spent: the print follows the bar by E + 3 from the command start. */
+const ROUGH_SKIN_AFTER_HIT_BAR_LEAD_ROWS = 7;
 /**
  * fnt2 (ROM lab fnt2-absorb-se, both KO seeds 830 s2 / s6, 1415 s53): the drain's heal bar (`BattleScript_AbsorbUpdateHp`'s `healthbarupdate; datahpupdate`) after the hit's
  * effectiveness / crit print. The print's `waitmessage` ends and the script runs `resultmessage` 's tail `negativedamage; orword; jumpifability; setbyte; goto` + the
@@ -4767,7 +4769,8 @@ function applyHpHitTails(
     }
     const recoilPrevious = commands[index - 1];
     if (leads.roughSkin && rest[0]?.type === "message") {
-      commands[index] = Object.freeze({ ...command, timing: Object.freeze({ minimumFrames: 0, tailFrames: HP_ROUGH_SKIN_TAIL_ROWS }) });
+      const afterHitBar = recoilPrevious?.type === "hp";
+      commands[index] = Object.freeze({ ...command, timing: Object.freeze({ minimumFrames: 0, tailFrames: HP_ROUGH_SKIN_TAIL_ROWS - (afterHitBar ? ROUGH_SKIN_AFTER_HIT_BAR_LEAD_ROWS : 0) }) });
       continue;
     }
     if (leads.recoil && leads.messageRows !== null && rest[0]?.type === "message" && recoilPrevious?.type === "message") {
