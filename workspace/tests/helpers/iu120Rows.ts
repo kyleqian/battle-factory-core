@@ -128,7 +128,7 @@ export const LIVE_MOVE_LEADLESS_TAIL_ROWS: ReadonlyMap<number, number> = new Map
 // sta5: ids whose age holds the last body row through the tail (test-side copy of production's STA5 status-tail class).
 export const STA5_STATUS_TAIL_IDS: ReadonlySet<number> = new Set([260, 207, 147, 92, 95]);
 // lpm1 / mhl1 (test-side copy of production's LSE4_WINDOW_SHORT_ROWS for the shape-A ids): Luster Purge 295 / Signal Beam 324 are one row short of the ROM's A + 1 (hit SE 401 / 213, hp row 249). wfb1: Bind 20 (-3: the adapter window is 4 rows past the ROM A) and Sand Tomb 328 (+1) are the trapping moves' first hit terms.
-export const SHAPE_A_WINDOW_SHORT_ROWS: ReadonlyMap<number, number> = new Map([[295, 1], [324, 1], [20, -3], [328, 1]]);
+export const SHAPE_A_WINDOW_SHORT_ROWS: ReadonlyMap<number, number> = new Map([[295, 1], [324, 1], [20, -3], [328, 1], [247, 3]]);
 function hpd4BodyTail(id: number, side: Iu120Side, duration?: number): number {
   const tail = IU120_BODY_RULES.get(id)?.tail;
   if (tail === undefined) return 0;

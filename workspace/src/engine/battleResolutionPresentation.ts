@@ -3571,7 +3571,7 @@ const LSE4_GAP_PRINT_MOVE_IDS: ReadonlySet<number> = new Set([278, 13]);
 /** lse4 "lead-only": a body with no visible print after it (the ROM's gap is the generic action transition, played by `actionTransitionPauseFrames`): Wish 273. */
 const LSE4_LEAD_ONLY_MOVE_IDS: ReadonlySet<number> = new Set([273]);
 /** lse4: rows the accepted adapter window is short of the ROM's `len + 1` (`s`): Absorb (script runs 2 rows past the window), Razor Wind (len = live, both turns), Luster Purge 295 and Signal Beam 324 (lpm1: one row short of A + 1). Added to the rows after the body. */
-export const LSE4_WINDOW_SHORT_ROWS: ReadonlyMap<number, number> = new Map([[71, 2], [13, 1], [295, 1], [324, 1], [20, -3], [328, 1]]);
+export const LSE4_WINDOW_SHORT_ROWS: ReadonlyMap<number, number> = new Map([[71, 2], [13, 1], [295, 1], [324, 1], [20, -3], [328, 1], [247, 3]]);
 /**
  * b4l "c-lead" (docs/aud251-s11-scoreboard-refresh.md b4m / b4l): the B4 status / hit bodies whose kernel lead (the instruction rows from the used print's release to `attackanimation`,
  * ROM L = A0 - R - 3: 9 / 9 / 7 / 7 / 7 / 7 / 4 / 6 / 8 / 9 / 7) is presented in front of the body, with the lead-only class's tail plus a per-id window adjust: the rows after the body the
@@ -9554,6 +9554,8 @@ const USED_MOVE_SOUND_LEAD = 1;
 const USED_MOVE_ANIM_SOUND_LEAD_SCENE_ON = 2;
 const PLAIN_BODY_SOUND_LEAD_MIN_L = 4;
 const MOVE_BODY_SOUND_CLOCK_LEAD = 7;
+// pml1: Shadow Ball 247's body SEs (Move_SHADOW_BALL: fadetobg BG_GHOST, waitbgfadein, delay 15, then SE_M_MIST x5 and SE_M_SAND_ATTACK) are 1 row after the plain shape-A tick in the ROM labs and 28 of 29 corpus windows
+const SHAPE_A_BODY_SOUND_LATE_ROWS: ReadonlyMap<number, number> = new Map([[247, 1]]);
 /**
  * ohr1 (Scene OFF; ROM s499 d23 / s7295 / s830, the hse1m "pre-move head" windows): the pre-move head prints that attackcanceler jumps to
  * (MoveUsedIsConfused / ConfusedNoMore / InLove, kernel u = 2 .. 5) are `printstring` rows at commit + 6 + u like the used print, so
@@ -9722,7 +9724,7 @@ export function usedMoveBodySoundLeadOf(state: BattleResolutionPresentationState
   if (C_LEAD_WINDOW_ADJUST.has(command.animation.moveId)) return 0;
   if (lead >= PLAIN_BODY_SOUND_LEAD_MIN_L && MHS1_SHAPE_A_MOVE_IDS.has(command.animation.moveId)) return MHS1_BODY_SOUND_TICK_LEAD;
   if (lead < PLAIN_BODY_SOUND_LEAD_MIN_L || lse2BodySoundAgeShift(command.animation.moveId, lead) !== 0) return base;
-  return MOVE_BODY_SOUND_CLOCK_LEAD - lead;
+  return MOVE_BODY_SOUND_CLOCK_LEAD - lead - (SHAPE_A_BODY_SOUND_LATE_ROWS.get(command.animation.moveId) ?? 0);
 }
 function usedMovePrintLeadAdjust(state: BattleResolutionPresentationState, handoff: BattleResolutionConfirmHandoff): number {
   const u = usedMovePrintLeadU(state, handoff, true);
