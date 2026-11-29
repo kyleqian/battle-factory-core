@@ -3786,9 +3786,11 @@ function lockedContinuationPrintLead(
 ): { leadFrames: number } | null {
   const currentMove = actionSnapshot?.currentMove;
   if (currentMove === undefined || !LOCKED_CONTINUATION_MOVES.has(currentMove) || actionSnapshot!.attacker !== 1 || (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0) return null;
-  if (event.payload.kind !== "message" || event.payload.messageId !== "STRINGID_USEDMOVE" || !LOCKED_CONTINUATION_PRINT_LABELS.has(event.provenance?.sourceLabel ?? "")) return null;
+  const head = event.payload.kind === "message" && event.payload.messageId === "STRINGID_PKMNISCONFUSED" && event.provenance?.sourceLabel === CONFUSION_HEAD_SCRIPT;
+  if (!head && (event.payload.kind !== "message" || event.payload.messageId !== "STRINGID_USEDMOVE" || !LOCKED_CONTINUATION_PRINT_LABELS.has(event.provenance?.sourceLabel ?? ""))) return null;
   if ((beforeRules.battlers[1]!.status2 & BATTLE_SCRIPT_STATUS2_MASKS.STATUS2_MULTIPLETURNS) === 0) return null;
   if (previous?.provenance?.sourceLabel === "BattleScript_MoveEnd" || event.provenance?.instructionExecution === undefined) return null;
+  if (head) return { leadFrames: TWO_TURN_SECOND_PRINT_PRESS_ROWS + event.provenance.instructionExecution + LOCKED_CONTINUATION_EXTRA_ROWS };
   return { leadFrames: TWO_TURN_SECOND_PRINT_PRESS_ROWS + event.provenance.instructionExecution + LOCKED_CONTINUATION_EXTRA_ROWS };
 }
 function twoTurnSecondPrintLead(

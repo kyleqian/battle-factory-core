@@ -1238,3 +1238,23 @@ Labs (ON mass before -> after, PRINTS): fsl1-fo-pl-s1 13254 -> 7 (122 -> 10); fs
 - ROM-only `MoveEnd+0x9` prints with no engine row (every lab).
 - T2X s1328 d4 -3 / -4 (ROM `ButItFailed+0xa` at 970 vs engine 967) is not reproduced in labs, where the failure path is exact; the corpus window may carry another term (Dig charge history).
 - Future Sight miss labs (fsl1-fs-nop-*) keep SE offset 7 / mass 14 in Scene ON (unchanged by this step, not investigated) and the first-glyph gap ROM 21 / ENG 18 from the same ROM-only `MoveEnd+0x9` prints.
+
+## lhp1 (side lane): the Scene ON "low-HP loop" at T2T s8651 d4 is the foe's confused Rollout head; one lead rule, two hpb1 leads refuted
+
+Step from hpb1 "Left" (ISSUES #219), base fold-c `5c733e1df`. Scene ON :8012 first, OFF :8014 checked. T2T held out (scored, never fitted). Presentation timing only: no rule, damage, RNG or event-order change.
+
+**(a) Premise refuted, class fixed.** hpb1 read the whole-segment -9 / -10 of T2T s8651 res4 as a Scene ON "low-HP loop phase at commit" (SE 176). SE 176 is `SE_M_DIZZY_PUNCH`, the `ConfusionEffect` animation (`loopsewithpan`, 6 beeps 14 frames apart); the low-HP beep is SE 90 and is not in that segment. The segment is the foe's confused Rollout continuation (`MULTIPLETURNS` set, first action of the turn). The lkc1 rule (press + 6 rows to attackcanceler + instruction execution + `LOCKED_CONTINUATION_EXTRA_ROWS` 1) already led the "used move" print of such a continuation, but not the head print `STRINGID_PKMNISCONFUSED` (`BattleScript_MoveUsedIsConfused`), so the head and everything after it was 9 rows early. Fix (`lockedContinuationPrintLead` in `src/engine/battleResolutionPresentation.ts`): the confusion head of a locked continuation gets `6 + instructionExecution (2) + 1` = 9 lead rows, Scene ON only (Scene OFF returns null earlier on `NO_ANIMATIONS`). The first guess (10) was +1 on the head; 9 is exact.
+
+*Labs* (`tools/integration/lhp1/makeLabs.py`, `tools/battle-lab/lhp1-<kind>-s<seed>-{on,off}.json`; Rollout foe confused, `--match-damage`): lhp1-ro-s2 / s3 / s4 ON mass 126 -> 13. lhp1-ro-s1 has a damage mismatch (mass 1768, excluded). OFF labs unchanged and exact on the head.
+
+*Corpora* (`score.sh`, rows = exact / offset / missing / extra; 0 missing / 0 extra everywhere): only T2T ON moved: mass 790 -> 691 (exact 1836 -> 1842, offset 397 -> 391). The other six tuning corpora and all OFF cells are identical to base. T2T s8651 res4 is now -1 / -2 everywhere.
+
+*Census* 0..199 both scenes (`lsd194Census.sh` + `rst197CensusDelta.py --digest`): eventsDigest identical 200 / 200 ON and OFF; the only ON change is seed 157, two head `leadFrames` 0 -> 9.
+
+**(b) The two n4 Scene ON leads: refuted as an engine rule.** SE 90 -> next print -7 and faint SE -> print -7 both come from the Tackle body, which has no live body adapter (also Scratch mv10, Pound mv1: SE 13 -14 / -5 / -6 and a following -7 chain). The same -7 appears with no beep at all (`lhp1-bp5` / `bp6`). With Bite (mv44, live adapter) `lhp1-bite-n4p` / `n4f` ON are exact (SE 90 -> print 18 / 18, faint SE -> print exact, 7/7 and 3/3 beeps) and OFF is exact. No change.
+
+**(c) Faint SE 16 -> send-in SE 114: refuted as +8.** `lhp1-sd-kn4` / `kd4` (hpb1 kn4 / kd4 plus a second foe mon, Double Kick one-hit kill, A mash every 17 frames as the replay driver does): ROM 71 / ENG 69 ON (ROM 76 / ENG 74 OFF): a phase-independent -2, not +8. In T2T s8651 d4 after (a) the span is ROM 69 / ENG 68; the +8 was the carry of the -9 head. Across the corpora (`tools/integration/lhp1/spanRows.py`, ENG - ROM span of matched SE 16 -> SE 114 pairs, Scene ON) the span is 0 in about 65 % of pairs with a scatter of -2..+2 and a few larger outliers, so there is no constant to fix.
+
+**Left.** (1) `DoSelfConfusionDmg` print -1 after the head (pre-existing, also in the dr labs). (2) Missing Tackle / Scratch / Pound body adapters (mv33 / mv10 / mv1; SE 13 -14 / -5 / -6, then a -7 chain); this is the real gap behind (b). (3) Send-in -2 in the lab (SE 114 / print / SE 15, both scenes; party-summary command `{minimumFrames 125, leadFrames 25}` -> message min 13 -> switch-in): not a corpus-wide constant, so not fitted. (4) `lhp1-dk-s4` (non-kill Double Kick vs a Tackle foe) shows extra / missing Double Kick prints and SE 123 +7: not examined. (5) `lhp1-ro-s1` damage mismatch.
+
+**Tests.** `tests/lkc1LockedContinuationLead.test.ts` gains an lhp1 Tier-1 pin (seed 157 Scene ON: the confusion head carries 9 lead rows, Scene OFF none); it fails without the src change. Evidence: `.integration/evidence/lhp1/` (a* / b* ro labs, c* beep / bite labs, d* hd / dk / sd labs, e* OFF, base / after corpus scoring, census digests).
