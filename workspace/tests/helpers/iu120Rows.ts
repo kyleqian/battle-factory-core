@@ -118,7 +118,7 @@ export const IU120_BODY_RULES: ReadonlyMap<number, Iu120BodyRule> = new Map<numb
   // lse2 hit tail table wins over the shape-A formula (Blizzard: 2)
   [59, { ...shapeA(59), tail: 2 }],
   // b4l c-lead
-  [86, cLead(9, 0)], [78, cLead(9, 0)], [79, cLead(7, 0)], [47, cLead(7, 3)], [320, cLead(7, -2)], [109, cLead(6, 1)], [174, cLead(4, 4)], [142, cLead(7, 3)], [261, cLead(8, 2)], [137, cLead(9, 2)], [280, cLead(7, 3)],
+  [86, cLead(9, 0)], [78, cLead(9, 0)], [79, cLead(7, 0)], [47, cLead(7, 3)], [320, cLead(7, -2)], [109, cLead(6, 2)], [174, cLead(4, 4)], [142, cLead(7, 3)], [261, cLead(8, 2)], [137, cLead(9, 2)], [280, cLead(7, 3)],
   // ssl1: Supersonic 48 (lead 6, window adjust 28: ROM labs ttf1-supersonic-*, status exec 155 = print release 70 + 85)
   [48, cLead(6, 28)],
 ]);
