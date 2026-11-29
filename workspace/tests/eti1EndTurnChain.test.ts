@@ -1,5 +1,6 @@
 // eti1: the poison tick after a Leech Seed drain print starts END_TURN_PRINT_AFTER_PRINT_ROWS + 2 rows after the print (ROM labs eti1-dt-pf-on: BattleScript_LeechSeedTurnPrintAndUpdateHp ends printfromtable; waitmessage LONG;
-// tryfaintmon x2; end2 -- the tick print, its SE 148 x6 and hp row were 7 rows early). ROM SE rows; ENGINE_RNG_SEED 2 picks the engine damage rolls equal to the ROM lab's.
+// tryfaintmon x2; end2 -- the tick print, its SE 148 x6 and hp row were 7 rows early); and the drain after a poison tick waits for the tick's SE track (eti1-td-pf-on: the drain's SE 180 / 179 were 9 / 3 rows early after
+// the short bars). ROM SE rows; ENGINE_RNG_SEED 2 picks the engine damage rolls equal to the ROM lab's.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import "../src/engine/monPicPixelsInstall.ts";
@@ -33,5 +34,13 @@ describe("eti1: the poison tick after a Leech Seed drain print (Scene ON)", () =
     expect(ticks).toEqual([1225, 1239, 1253, 1267, 1281, 1295, 2467, 2481, 2495, 2509, 2523, 2537, 3957, 3971, 3985, 3999, 4013, 4027, 5442, 5456, 5470, 5484, 5498, 5512]);
     expect(frames[180]).toEqual([812, 2048, 3532, 5016]);
     expect(frames[179]).toEqual([925, 2161, 3645, 5129]);
+  }, 180000);
+});
+
+describe("eti1: the Leech Seed drain after a poison tick (Scene ON)", () => {
+  it("eti1-td-pf-on (seed 2, the faster player is poisoned, the foe's drain follows): SE 180 / 179 on the ROM rows", () => {
+    const frames = seFrames("eti1-td-pf-on", 2, [180, 179]);
+    expect(frames[180]).toEqual([999, 2231, 3718, 5208]);
+    expect(frames[179]).toEqual([1112, 2344, 3831, 5321]);
   }, 180000);
 });

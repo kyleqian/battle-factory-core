@@ -4382,6 +4382,12 @@ function hpFaintNext(events: readonly BattleKernelSemanticEvent[], index: number
  * (a following battler's damage message), the last battler's tick leaves through `cbf..cc8` 4 rows later than the status ticks before the turn end's 8.
  */
 const TICK_HP_TIMING = Object.freeze({ minimumFrames: 0 } as const);
+/**
+ * eti1 (ROM labs eti1-td-{pf,ff}-on: one battler's poison tick, then the other's Leech Seed drain; tick bars of 6 / 12 / 18 / 24 rows): the drain's animation starts at max(E, S + 26), E = the
+ * `LeechSeedTurnDrain+0x7` exec row (the engine's launch lag 9 from the command start) and S = the tick's last SE 148 row (its hp row - 1): `LaunchAnimation` waits on IsBattleSEPlaying (seg127).
+ * With D = the tick's hp command rows (bar frames + 1) the launch lag is max(9, 25 - D): ENG - ROM -9 / -3 / 0 / 0 before on D = 7 / 13 / 19 / 25.
+ */
+const LEECH_SEED_DRAIN_AFTER_TICK_ANIMATION_LAG_ROWS = 25;
 const TICK_FAINT_TAIL_FRAMES = 2;
 const WEATHER_TICK_MESSAGE_TAIL_FRAMES = 10;
 const WEATHER_TICK_LAST_TAIL_FRAMES = 4;
@@ -4533,6 +4539,18 @@ function applyHpHitTails(
     }
     if (leads.tick === "turn-damage") {
       commands[index] = Object.freeze({ ...command, timing: TICK_HP_TIMING });
+      const tickAnimation = commands[index - 1];
+      const tickDrain = rest[0];
+      if (tickAnimation?.type === "status-animation" && tickAnimation.animation === "PSN" && tickAnimation.battler === command.battler && leads.barRows > 0
+        && tickDrain?.type === "general-animation" && tickDrain.animation === "LEECH_SEED_DRAIN" && tickDrain.animated === true && tickDrain.afterPlayerSendIn !== true
+        && tickDrain.timing.launchLagFrames === undefined) {
+        const lag = Math.max(LEECH_SEED_DRAIN_LEGACY_LAG + 2, LEECH_SEED_DRAIN_AFTER_TICK_ANIMATION_LAG_ROWS - leads.barRows);
+        const at = commands.indexOf(tickDrain);
+        commands[at] = Object.freeze({ ...tickDrain, timing: Object.freeze({
+          minimumFrames: tickDrain.timing.minimumFrames - LEECH_SEED_DRAIN_LEGACY_LAG - 2 + lag,
+          launchLagFrames: lag,
+        }) });
+      }
       continue;
     }
     if (leads.tick === "weather") {
