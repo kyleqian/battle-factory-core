@@ -1774,3 +1774,23 @@ Six-corpus ON mass 9,403 -> 9,357 (-46), OFF 2,095 -> 2,087 (-8); T2U unchanged.
 - dig1-player-bell-on turn-4 Heal Bell after a Dig charge turn +1 (5 SE rows; the foe lab is exact): a charge-turn -> next-turn boundary term, player side only.
 - Scene OFF "is in love" / "fast asleep" / other pre-move prints after Heal Bell: no lab; the recipe leaves them at 0.
 - dig1's other windows (Fake Out failure -> strike, T2X s1328 d4 / d16; charge-after-hit) are untouched.
+
+## sty1 (side lane): Sturdy stops an OHKO move (`BattleScript_SturdyPreventsOHKO`), `printstring; pause B_WAIT_TIME_LONG`, both scenes; RECIPE ONLY (2 edits in `battleResolutionPresentation.ts`, `tools/integration/sty1/recipe.patch`; the worker committed them on its branch after the freeze, so the supervisor moved them into the recipe and did not merge src; needs typecheck + test:gate + full suite + a Tier-1 pin on landing)
+
+Step from t2t1 "Next" item 2 (T2T s3338 d9: ON 450 + OFF 225). T2T is held out: the shape was reproduced and fitted on ROM labs only.
+
+**Labs** (`tools/battle-lab/sty1-fis-{player,foe}-{on,off}.json`; level 50, Machop with Fissure x4 vs Geodude `abilitySlot` 1 = Sturdy with Brick Break x4; player-side and foe-side OHKO user; `labCompare.sh --match-damage --max-seed 600`, engine seeds 34 / 53). ROM: `EffectOHKO+0x2` print 30, `SturdyPreventsOHKO+0x6` print 88 (92 when the foe is the user), the pause ends at exec row 187, MoveEnd 188, `EffectBrickBreak+0x9` print 200 (Tackle follow-ups in the first draft: 201). Before the edit the engine's next action printed 76 rows early (ROM 201 vs ENG 125).
+
+**Source rows.** `BattleScript_SturdyPreventsOHKO` (`battle_scripts_1.s:4066`): `pause SHORT; printstring STRINGID_PKMNPROTECTEDBY; pause LONG; goto MoveEnd`. `Cmd_pause` only counts once the print's exec flags clear, so the pause holds like `waitmessage LONG` (print done + 64 + 1). The only other `printstring; pause LONG` in `battle_scripts_1.s` is `BattleScript_DampStopsExplosion` (:4072).
+
+**Recipe (committed, 2 lines).** (1) `messageTimingFromSourceProvenance`: a print followed by `B_SCR_OP_PAUSE B_WAIT_TIME_LONG` returns `WAITMESSAGE_LONG_TIMING` (the engine's default hold left 64 rows out of the 76). (2) `actionTransitionPauseFrames`: the anchor print's wait is also read from a following `B_SCR_OP_PAUSE` (`ACTION_TRANSITION_WAIT_ROWS`), so the next action's attack string gets the usual MoveEnd / action-transition rows (the other 12; without it the transition pause returned null).
+
+**Labs after the recipe:** all four exact (Scene ON: prints 30 / 88|92 / 200 and SE 122 / 122 / 123 / 13 at +0, 8 of 8 SE exact; Scene OFF: SE 13 +0, 2 of 2, prints exact) in both directions, damage matched.
+
+**Corpora** (`T2U1_OUT=.integration/evidence/sty1 tools/integration/t2u1/score.sh NAME on|off CORPUS`, the corpora live in the main checkout's `.integration/evidence/`; TOTAL = exact / offset / missing / extra / mass): T2, T2X, T2Y, T2Z, T2W, T2V (tuning) and T2U (check), ON and OFF: **identical to the base** (`sv-20261128/final-corpora`: T2 4663/1214/0/0/1737 ON, 956/177/0/0/298 OFF; T2X 1048 / 294; T2Y 839 / 143; T2Z 1250 / 179; T2W 2347 / 220; T2V 2182 / 961; T2U 929 / 232). **T2T (final check): ON 1510 -> 1060 (-450, exact 1788 -> 1794), OFF 420 -> 195 (-225, exact 434 -> 437), 0 missing / 0 extra**: exactly the predicted deltas; the tail ~10 rows the t2t1 note expected turned out to be the action-transition rows of edit (2).
+
+**Census** 0..199 both scenes (`lsd194Census.sh` 78c21c1cf vs HEAD, `rst197CensusDelta.py`): eventsDigest + error identical 200 / 200 (ON and OFF), type-sequence changes 0; 1 battle changed in each scene (seed 128, a Foe Steelix's Explosion into a Damp holder: one command +64 rows, the `DampStopsExplosion` print; commands 63790 ON / 62420 OFF, 199 identical).
+
+**Damp sibling** (labs `sty1-damp-{player,foe}-{on,off}.json`, Psyduck vs Machop Explosion): the same pause-sized change lands (the move-end receipts move 1149 -> 1213, ROM MoveEnd ~1215), but the lab's trace is not button-aligned for that long 2-page print (the ROM print waits for the lab's A press at ~1123), so the lab's PRINTS line keeps a -98 mispairing both before and after the edit; Damp is **not** claimed exact. A Damp lab needs its A presses re-timed (print ~245 + page wait).
+
+**Verification.** `npx vitest run` of the 6 test files that touch the changed functions (75 passed), `npm run test:smoke` (448 passed) and `npm run build` green; the full `npm test` / `test:gate` were not run (step brief excludes them). No test pins the new rows beyond the labs (labs are tooling; a vitest pin was not added in the cap).
