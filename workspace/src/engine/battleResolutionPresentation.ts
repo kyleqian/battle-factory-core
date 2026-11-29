@@ -2083,6 +2083,7 @@ const SCENE_OFF_MOVEEND_NEXT_USED_GLYPH_ROWS = 1 + ACTION_TRANSITION_ROWS;
  * ofb1 (Scene OFF; ROM labs wsh4-s{20,50}-off, T2V s192 d13): the Wish cast turn's `attackanimation` takes Pausex20 (33 rows, EffectWish+0x9 -> MoveEnd rows 2197 .. 2200) before the end-turn Sandstorm tick
  * (DamagingWeatherContinues+0x5, ROM 2142 print -> tick print 2207); the engine ran the tick 47 rows early. Same pause as msg175's next-"used" case, the tick's print instruction (exec 1) one row
  * nearer the receipt: rows = receipt - opener executions + 6 + the print's execution.
+ * tvo1 (T2V s192 d13, lab tvo1-sep-off): the turn the Sandstorm ends (`BattleScript_SandStormHailEnds`, the same printfromtable + waitmessage shape) takes the same pause (ROM 5672 -> 5737 = 65 rows).
  */
 const WISH_CAST_NEXT_WEATHER_TICK_ROWS = 6;
 /** chg1: frames after the rows-to-receipt count at which a Scene OFF semi-invulnerable hide is drawn (fitted on the Dig lab, see the doc). */
@@ -2652,7 +2653,8 @@ function sceneOffNoHitPauseFrames(
       const following = events[index + 1];
       const used = following?.provenance?.instructionExecution;
       if (following === undefined || used === undefined || used >= next || following.payload.kind !== "message") return null;
-      const weatherTick = following.provenance?.sourceLabel === "BattleScript_DamagingWeatherContinues";
+      const weatherTick = following.provenance?.sourceLabel === "BattleScript_DamagingWeatherContinues"
+        || following.provenance?.sourceLabel === "BattleScript_SandStormHailEnds";
       if (!weatherTick && following.payload.messageId !== "STRINGID_USEDMOVE") return null;
       const frames = weatherTick ? next - opener + WISH_CAST_NEXT_WEATHER_TICK_ROWS + used - presented - skipped
         : next - opener + SCENE_OFF_MOVEEND_NEXT_USED_GLYPH_ROWS + used - 1 - 1 - presented - skipped;
