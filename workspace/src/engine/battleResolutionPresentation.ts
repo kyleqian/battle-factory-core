@@ -2222,6 +2222,17 @@ function endTurnPrintFollowsEndTurnPrint(events: readonly BattleKernelSemanticEv
   return previous?.payload.kind === "message" && previous.provenance?.sourceLabel !== undefined
     && previous.provenance.sourceLabel !== DAMAGING_WEATHER_LOOP_SCRIPT && END_TURN_PRINT_PREVIOUS_SCRIPTS.has(previous.provenance.sourceLabel);
 }
+/**
+ * eti1 (ROM labs eti1-dt-{pf,ff}-{on,off}, both scenes: the foe's Leech Seed drain, then the next battler's poison tick): `BattleScript_LeechSeedTurnPrintAndUpdateHp` ends
+ * `printfromtable; waitmessage B_WAIT_TIME_LONG; tryfaintmon BS_ATTACKER; tryfaintmon BS_TARGET; end2`, so the tick's print starts END_TURN_PRINT_AFTER_PRINT_ROWS (end2, the end-turn
+ * state machine's return, the next state's script entry) + 2 (the two `tryfaintmon` rows, each one script row) after the print's wait. The tick's SE 148 and hp row move with it.
+ */
+const LEECH_SEED_TURN_PRINT_SCRIPT = "BattleScript_LeechSeedTurnPrintAndUpdateHp";
+const END_TURN_PRINT_AFTER_LEECH_SEED_PRINT_ROWS = END_TURN_PRINT_AFTER_PRINT_ROWS + 2;
+function endTurnPrintFollowsLeechSeedPrint(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  const previous = events[index - 1];
+  return previous?.payload.kind === "message" && previous.provenance?.sourceLabel === LEECH_SEED_TURN_PRINT_SCRIPT;
+}
 
 /**
  * pso1 (ROM labs etk1-perish-*, Scene OFF rows, hcr3mProbe): the rows from the previous script's release to the Perish Song count print's first
@@ -2300,6 +2311,7 @@ function endTurnChainLeadRows(events: readonly BattleKernelSemanticEvent[], inde
   }
   if (END_TURN_PRINT_SCRIPTS.has(label ?? "") && label !== DAMAGING_WEATHER_LOOP_SCRIPT && endTurnPrintFollowsDraggedOut(events, index)) return DRAGGED_OUT_END_TURN_PRINT_ROWS;
   if (END_TURN_PRINT_AFTER_PRINT_LABELS.has(label ?? "") && endTurnPrintFollowsEndTurnPrint(events, index)) return END_TURN_PRINT_AFTER_PRINT_ROWS;
+  if ((label === "BattleScript_PoisonTurnDmg" || label === "BattleScript_BurnTurnDmg") && endTurnPrintFollowsLeechSeedPrint(events, index)) return END_TURN_PRINT_AFTER_LEECH_SEED_PRINT_ROWS;
   const tickAfterHp = sceneOn ? endTurnTickAfterHpLeadRows(events, index) : 0;
   if (tickAfterHp > 0) return tickAfterHp;
   if (label !== DAMAGING_WEATHER_LOOP_SCRIPT) return 0;
@@ -2762,12 +2774,7 @@ export const HELD_ITEM_EFFECT_AFTER_PRINT_LEAD_FRAMES = 9;
  */
 export const HELD_ITEM_EFFECT_BERRY_CURE_AFTER_PRINT_EARLY_ROWS = 6;
 /**
- * ldl1: the secondary Poison's chain is ROM-long now (5-row hp tail, age-0 animation), so a cure berry after its print (T2W s3165 d10: Take Down 152 x3 / 228 / 102 were +4 at the old lead) starts 4 rows earlier.
- * psn2 (ROM labs psn2-{lum,pecha,fang-pecha}-*, Scene ON): both shapes, Lum's `BerryCureChosenStatusRet` and Pecha's own `BerryCurePsnRet`, reach `+0x7` at MoveEnd + 5 (586 -> 590 -> 591); Pecha was +4 without this.
- */
-export const HELD_ITEM_EFFECT_BERRY_CURE_AFTER_POISON_PRINT_EARLY_ROWS = 4;
-/**
- * psn4 (ROM labs psn2-{lum,pecha,fang-pecha}-on): after the cure berry that follows a secondary Poison's print (the chain above starts 4 rows earlier, its SEs and print exact)
+ * psn4 (ROM labs psn2-{lum,pecha,fang-pecha}-on, cbr1 labs cbr1-*-on: Burn / Paralysis / Poison / Toxic / Will-O-Wisp / Thunder Wave): after the cure berry that follows a status application (the chain starts early, its SEs and print exact)
  * the next action's used print / first SE sit 2 rows later than the generic cure -> used-print rows (lum: print 805 -> icon 917 -> used print 930 / SE 238 at 1000, the engine 928 / 998).
  */
 export const BERRY_CURE_AFTER_POISON_PRINT_NEXT_ACTION_ROWS = 2;
@@ -2785,6 +2792,40 @@ function poisonSecondaryPrintBefore(events: readonly BattleKernelSemanticEvent[]
 }
 const CONFUSION_CURE_BERRY_SCRIPTS: ReadonlySet<string> = new Set(["BattleScript_BerryCureConfusionRet", "BattleScript_BerryCureChosenStatusRet"]);
 const POISON_PRINT_CURE_BERRY_SCRIPTS: ReadonlySet<string> = new Set(["BattleScript_BerryCurePsnRet", "BattleScript_BerryCureChosenStatusRet"]);
+/**
+ * cbr1 (ROM labs cbr1-{flame-rawst,flame-lum,bslam-cheri,bslam-lum,tw-cheri,tw-lum,tox-pecha,wow-rawst}[-f]-on; T2T s6096 d7, T2U s2142 d4 / s1532 d2 / s733 d24): a cure berry that fires right after a status application
+ * (`BattleScript_UpdateEffectStatusIconRet`'s `updatestatusicon`) reaches its `playanimation` row (`BerryCure*Ret+0x7`) E + 2 rows after the icon's row, E = the interpreter's executions between the two:
+ * a secondary Burn / Paralysis / Poison or Will-O-Wisp E = 8 (10 rows), Thunder Wave / Toxic E = 10 (12 rows); the generic restart lead put every SE of the chain (152 x3, 228, 102) 12 - E rows late
+ * (+4 / +2; psn2's secondary Poison fitted the 4 as a constant, which left primary Toxic -2). Null when the berry is not that shape; Sleep (`MoveEffectSleep`, T2Z s5877 d2: Lum after Spore, E = 8 but the ROM chain is only 1 row early) keeps the generic lead until it has its own lab.
+ */
+export const BERRY_CURE_AFTER_STATUS_ICON_ROWS = 12;
+const STATUS_ICON_CURE_BERRY_SCRIPTS: ReadonlySet<string> = new Set([
+  "BattleScript_BerryCurePsnRet", "BattleScript_BerryCureBrnRet", "BattleScript_BerryCureParRet", "BattleScript_BerryCureFrzRet", "BattleScript_BerryCureChosenStatusRet",
+]);
+const STATUS_ICON_CURE_BERRY_MOVE_EFFECT_SCRIPTS: ReadonlySet<string> = new Set([
+  "BattleScript_MoveEffectBurn", "BattleScript_MoveEffectParalysis", "BattleScript_MoveEffectPoison", "BattleScript_MoveEffectToxic",
+]);
+function berryCureAfterStatusIconExecutions(events: readonly BattleKernelSemanticEvent[], animationIndex: number): number | null {
+  const animation = events[animationIndex];
+  const execution = animation?.provenance?.instructionExecution;
+  if (animation === undefined || execution === undefined || !STATUS_ICON_CURE_BERRY_SCRIPTS.has(animation.provenance?.sourceLabel ?? "")) return null;
+  for (let back = animationIndex - 1; back >= 0 && back >= animationIndex - 6; back -= 1) {
+    const event = events[back]!;
+    if (event.payload.kind === "message") return null;
+    if (event.payload.kind !== "status-icon-update") continue;
+    const icon = event.provenance?.instructionExecution;
+    if (event.provenance?.sourceLabel !== "BattleScript_UpdateEffectStatusIconRet" || icon === undefined || execution <= icon) return null;
+    for (let message = back - 1; message >= 0 && message >= back - 4; message -= 1) {
+      if (events[message]!.payload.kind === "message") return STATUS_ICON_CURE_BERRY_MOVE_EFFECT_SCRIPTS.has(events[message]!.provenance?.sourceLabel ?? "") ? execution - icon : null;
+    }
+    return null;
+  }
+  return null;
+}
+export function berryCureAfterStatusIconEarlyRows(events: readonly BattleKernelSemanticEvent[], animationIndex: number): number {
+  const executions = berryCureAfterStatusIconExecutions(events, animationIndex);
+  return executions === null ? 0 : Math.max(0, BERRY_CURE_AFTER_STATUS_ICON_ROWS - executions);
+}
 function berryCureAfterConfusePrintRows(events: readonly BattleKernelSemanticEvent[], index: number, print: number): number {
   return CONFUSION_CURE_BERRY_SCRIPTS.has(events[index]!.provenance?.sourceLabel ?? "") && events[print]!.provenance?.sourceLabel === MOVE_EFFECT_CONFUSION_SCRIPT
     ? HELD_ITEM_EFFECT_BERRY_CURE_AFTER_PRINT_EARLY_ROWS : 0;
@@ -4394,6 +4435,12 @@ function hpFaintNext(events: readonly BattleKernelSemanticEvent[], index: number
  * (a following battler's damage message), the last battler's tick leaves through `cbf..cc8` 4 rows later than the status ticks before the turn end's 8.
  */
 const TICK_HP_TIMING = Object.freeze({ minimumFrames: 0 } as const);
+/**
+ * eti1 (ROM labs eti1-td-{pf,ff}-on: one battler's poison tick, then the other's Leech Seed drain; tick bars of 6 / 12 / 18 / 24 rows): the drain's animation starts at max(E, S + 26), E = the
+ * `LeechSeedTurnDrain+0x7` exec row (the engine's launch lag 9 from the command start) and S = the tick's last SE 148 row (its hp row - 1): `LaunchAnimation` waits on IsBattleSEPlaying (seg127).
+ * With D = the tick's hp command rows (bar frames + 1) the launch lag is max(9, 25 - D): ENG - ROM -9 / -3 / 0 / 0 before on D = 7 / 13 / 19 / 25.
+ */
+const LEECH_SEED_DRAIN_AFTER_TICK_ANIMATION_LAG_ROWS = 25;
 const TICK_FAINT_TAIL_FRAMES = 2;
 const WEATHER_TICK_MESSAGE_TAIL_FRAMES = 10;
 const WEATHER_TICK_LAST_TAIL_FRAMES = 4;
@@ -4545,6 +4592,18 @@ function applyHpHitTails(
     }
     if (leads.tick === "turn-damage") {
       commands[index] = Object.freeze({ ...command, timing: TICK_HP_TIMING });
+      const tickAnimation = commands[index - 1];
+      const tickDrain = rest[0];
+      if (tickAnimation?.type === "status-animation" && tickAnimation.animation === "PSN" && tickAnimation.battler === command.battler && leads.barRows > 0
+        && tickDrain?.type === "general-animation" && tickDrain.animation === "LEECH_SEED_DRAIN" && tickDrain.animated === true && tickDrain.afterPlayerSendIn !== true
+        && tickDrain.timing.launchLagFrames === undefined) {
+        const lag = Math.max(LEECH_SEED_DRAIN_LEGACY_LAG + 2, LEECH_SEED_DRAIN_AFTER_TICK_ANIMATION_LAG_ROWS - leads.barRows);
+        const at = commands.indexOf(tickDrain);
+        commands[at] = Object.freeze({ ...tickDrain, timing: Object.freeze({
+          minimumFrames: tickDrain.timing.minimumFrames - LEECH_SEED_DRAIN_LEGACY_LAG - 2 + lag,
+          launchLagFrames: lag,
+        }) });
+      }
       continue;
     }
     if (leads.tick === "weather") {
@@ -4791,7 +4850,10 @@ function berryCureNextUsedPrintIconTiming(events: readonly BattleKernelSemanticE
   while (curePrint >= 0 && events[curePrint]!.payload.kind !== "message") curePrint -= 1;
   const afterPoisonPrint = curePrint >= 0 && POISON_PRINT_CURE_BERRY_SCRIPTS.has(label) && poisonSecondaryPrintBefore(events, curePrint);
   if (sceneOff && !afterPoisonPrint) return null;
-  return Object.freeze({ minimumFrames: 1 + 1 + ACTION_TRANSITION_ROWS + used + (afterPoisonPrint ? BERRY_CURE_AFTER_POISON_PRINT_NEXT_ACTION_ROWS : 0) } as const);
+  let animation = iconIndex - 1;
+  while (animation >= 0 && !(events[animation]!.payload.kind === "animation" && events[animation]!.provenance?.sourceLabel === label)) animation -= 1;
+  const nextActionRows = sceneOff ? (afterPoisonPrint ? BERRY_CURE_AFTER_POISON_PRINT_NEXT_ACTION_ROWS : 0) : (berryCureAfterStatusIconEarlyRows(events, animation) > 0 ? BERRY_CURE_AFTER_POISON_PRINT_NEXT_ACTION_ROWS : 0);
+  return Object.freeze({ minimumFrames: 1 + 1 + ACTION_TRANSITION_ROWS + used + nextActionRows } as const);
 }
 function wakeUpIconTiming(events: readonly BattleKernelSemanticEvent[], iconIndex: number) {
   const frames = wakeUpStatusIconFrames(events, iconIndex);
@@ -8212,7 +8274,7 @@ export function projectBattleResolutionCommands(
         : baseLead;
             heldItemEffects.push({
         at: commands.length, battler: pendingHeldItemEffectBattler, sequence: event.sequence,
-        frames: HELD_ITEM_EFFECT_COMMAND_FRAMES + lead - (POISON_PRINT_CURE_BERRY_SCRIPTS.has(event.provenance?.sourceLabel ?? "") && poisonSecondaryPrintBefore(events, index) ? HELD_ITEM_EFFECT_BERRY_CURE_AFTER_POISON_PRINT_EARLY_ROWS : 0),
+        frames: HELD_ITEM_EFFECT_COMMAND_FRAMES + lead - berryCureAfterStatusIconEarlyRows(events, index),
         afterStatus: events[index - 1]?.payload.kind === "set-battler-status-data" && commands[commands.length - 1]?.type === "status",
         animation: "HELD_ITEM_EFFECT",
         ...(event.provenance?.sourceLabel === BERRY_CURE_SLP_SCRIPT ? { berryCureSlp: true } : {}),

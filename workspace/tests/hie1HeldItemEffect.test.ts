@@ -41,8 +41,8 @@ describe("held-item effect presentation (hie1)", () => {
   });
 
   // Scene ON: the animation command (restart items 214 + 15, continuations 214 + 9; the cure berry's preceding 32-frame status
-  // command stands in for the first 32 and the ROM adds one more frame).
-  for (const [site, frames] of [["leftovers", 229], ["sitrus", 229], ["shellbell", 223], ["cheri", 192]] as const) {
+  // command stands in for the first 32 and the ROM adds one more frame; cbr1: the Thunder Wave cure berry starts 2 rows early, 192 -> 190).
+  for (const [site, frames] of [["leftovers", 229], ["sitrus", 229], ["shellbell", 223], ["cheri", 190]] as const) {
     it(`Scene ON ${site}: one HELD_ITEM_EFFECT general-animation of ${frames} frames before the print`, () => {
       const commands = commandsOf(`hie1-${site}-on`);
       const at = commands.findIndex((command) => command.type === "general-animation" && command.animation === "HELD_ITEM_EFFECT");

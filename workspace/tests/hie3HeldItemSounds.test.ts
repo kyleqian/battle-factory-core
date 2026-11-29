@@ -44,7 +44,7 @@ const SITES = [
   { name: "hie3-sitrus-opp-on", first: 754, drift: 0, commandStart: 731, pan: 63 },
   { name: "hie3-shellbell-on", first: 766, drift: 0, commandStart: 749, pan: -64 },
   { name: "hie3-leftovers-on", first: 772, drift: 1, commandStart: 748, pan: -64 },
-  { name: "hie3-cheri-on", first: 737, drift: -2, commandStart: 753, pan: -64 },
+  { name: "hie3-cheri-on", first: 737, drift: 0, commandStart: 753, pan: -64 },
 ] as const;
 const SPACING: ReadonlyArray<readonly [number, number]> = [[152, 0], [152, 32], [152, 64], [228, 96], [102, 168]];
 
@@ -60,9 +60,9 @@ describe("General_HeldItemEffect SEs (hie3, Scene ON)", () => {
     });
   }
 
-  it("the first SE is drift-free: 23 frames into a restart command (Sitrus, Leftovers, either side), 17 into a continuation (Shell Bell), 14 before a cure berry command", () => {
+  it("the first SE is drift-free: 23 frames into a restart command (Sitrus, Leftovers, either side), 17 into a continuation (Shell Bell), 16 before a cure berry command", () => {
     const starts = SITES.map((s) => s.first - s.drift - s.commandStart);
-    expect(starts).toEqual([23, 23, 17, 23, -14]);
+    expect(starts).toEqual([23, 23, 17, 23, -16]);
   });
 
   it("Scene OFF presents no General_HeldItemEffect SE (the ROM runs Pausex20)", () => {
