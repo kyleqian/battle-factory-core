@@ -23,7 +23,7 @@ def finish(d, scene, pp, po, segments):
 turn = lambda wait, *nav: [seg(2, "A"), seg(18)] + [x for b in nav for x in (seg(2, b), seg(10))] + [seg(2, "A"), seg(wait)]
 switch = lambda wait: [seg(2, "DOWN"), seg(38), seg(2, "A"), seg(118), seg(2, "RIGHT"), seg(38), seg(2, "A"), seg(38), seg(2, "A"), seg(wait)]
 labs = {}
-MOVES = {"": EARTHQUAKE, "-bs": 34, "-sb": 188}
+MOVES = {"": EARTHQUAKE, "-bs": 34, "-sb": 188, "-st": 69}
 for scene, (tag, EARTHQUAKE) in ((sc, t) for sc in ("on", "off") for t in MOVES.items()):
     pp = [mon(SNORLAX, 50, [PERISH, SPLASH, SPLASH, EARTHQUAKE]), mon(RATTATA, 50, [SPLASH]), mon(RATTATA, 50, [SPLASH])]
     po = [mon(CHANSEY, 50, [SPLASH]), mon(CHANSEY, 50, [SPLASH]), mon(CHANSEY, 50, [SPLASH])]

@@ -152,6 +152,9 @@ function confirmVoluntarySwitchThroughClose(
   return state;
 }
 
+// csw1: the foe's move that follows prints its used-move line u = 6 rows after script entry (Earthquake: 2), so the switch-in hold carries u - 2 = 4 more rows.
+const CSW1_USED_PRINT_EXTRA = 4;
+
 describe("ISSUES #78 voluntary-switch presentation seam", () => {
   it("presents the recall → return-to-ball → switch-in command sequence instead of an immediate action menu", () => {
     const state = confirmVoluntarySwitchThroughClose(1);
@@ -193,7 +196,7 @@ describe("ISSUES #78 voluntary-switch presentation seam", () => {
     const span = sceneOffPlayerForcedSwitchInDuration(336);
     expect(switchIn.timing).toEqual({ minimumFrames: span });
     expect(battleResolutionCommandDuration(switchIn, resolution.field))
-      .toBe(span + SWITCH_IN_WAITSTATE_HOLD_FRAMES);
+      .toBe(span + SWITCH_IN_WAITSTATE_HOLD_FRAMES + CSW1_USED_PRINT_EXTRA);
 
     // The switch-in command owns the field for the whole span with the
     // incoming mon already swapped in (mid-battle switch-in view active).
