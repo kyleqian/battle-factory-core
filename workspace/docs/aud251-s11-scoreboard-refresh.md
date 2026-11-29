@@ -1333,3 +1333,42 @@ Not leads (looked at, rejected): gen:219 after Dig (+3 / +4 / -19, single seed e
 ### Tools and verification
 
 New `tools/integration/t2k17/{run.sh,queue.sh,anq.sh,totals.py,rank.py}` (measurement runners only). `git diff 3f4e827cc -- src tests` is empty. Summaries and ranked lists are copied to the main checkout's `.integration/evidence/t2k17/`.
+
+## flc1
+
+Step from fsl1's Left list (`BattleScript_MoveUsedFlinched+0x3` after a Fake Out hit, engine 9 to 14 rows early, varying by lab; ISSUES #219 / S11 sound timing). Base fold-d 1b7ffaacf. Evidence `.integration/evidence/flc1/` (ignored by git; summaries copied into the main checkout's `.integration/evidence/flc1/`).
+
+**ROM chain** (fsl1-fo-pl-s1-on, rows from the lab start): Fake Out's A script 65 -> 150; effectiveness SE 13 at 153 (`HitFromAtkAnimation+0x3`); hit controller 154 = A end + 4; healthbarupdate 188, hp wait 189..227; `MoveEnd+0x0` 234; the flinched battler's action starts 242; `MoveUsedFlinched+0x0` printstring 245, `+0x3` waitmessage 246, first glyph 247. The flinched action is an ordinary next action: its first print opens on the action-transition rule (E + 1 + d + n + 6 + u, trn176 / trn178 / trn181).
+
+**Why it varied: two separate terms.**
+1. (all flinches, both scenes) `STRINGID_PKMNFLINCHED` was not in `ACTION_TRANSITION_NEXT_PRINTS`, so the flinch print got no transition pause: -3 after a plain hit (Scene ON and OFF), -5 after a Rough Skin tail, -13 after a not-very-effective hit (the effectiveness print lengthens the previous action's tail, and the transition rule carries `d`). Landed (338580853), 9 labs. The secondary-flinch moves are not in any corpus-visible lab before this (the engine's seed has to reproduce the ROM's 30% flinch roll as well as the damage: `b4mEngine.ts --seek-damage ... --want-flinch`, new).
+2. (Fake Out only, Scene ON) the Fake Out body was not a shape-A body: the window was the ROM's A length + 3 rows, so the hit controller, its hp bar and everything after ran 7 to 8 rows early with the effectiveness SE already exact (hit animation 146 vs ROM 154). Fake Out (252) joins the shape-A class (`FLC1_SHAPE_A_MOVE_IDS`; mirrored in `tests/helpers/iu120Rows.ts`; b0c0cddc7). Rule 1 alone leaves ON fsl1-fo-pl -8, rule 2 alone -3; together 0.
+
+**Labs** (`labCompare.sh --match-damage`; flinch first glyph, ENG - ROM, base -> after): fsl1-fo-pl-s1-on -11 -> 0 (247), fsl1-fo-fo-s1-on 0 (249), fsl1-fo-sand-s1-on 0 (245); OFF fsl1-fo-pl / fo / sand 0 (192 / 194 / 190). New labs `tools/integration/flc1/makeLabs.py` -> `tools/battle-lab/flc1-*` (Rattata Lv50, one turn; the lab seed decides the 30% flinch; seeds searched 1..8, those that flinch kept): Headbutt player-fast (s1 / s8) -3 -> 0 ON (229 / 234) and OFF (212 / 217); the foe's Headbutt (s4) -3 -> 0 (232 / 215); Headbutt vs Geodude (not very effective; s1 / s8) -13 -> 0 (271 / 272, OFF 254 / 255); Bite (s1 / s8) -3 -> 0 (179 / 181, OFF 169 / 171); Headbutt vs Sharpedo (Rough Skin; s1) -5 -> +7 ON / OFF: the flinch print follows the Rough Skin print by the ROM's 116 rows exactly, the +7 is the Rough Skin print itself (`RoughSkinActivates+0x10` ROM 225 / ENG 232, not part of this step). dig1-{player,foe}-fakeout flinch print ENG +3 in ON and OFF, but the ROM hit is -35 / engine -38 there and no engine seed in 0..63 reproduces it (the hp bar length shifts every later row): not timing evidence. A Shell Bell lab was dropped (the player is at full hp: no heal print).
+
+**Corpora** (`.integration/evidence/flc1/runall.sh`, `T2U1_OUT=DIR tools/integration/t2u1/score.sh`; TOTAL exact / offset / mass, 0 missing / 0 extra everywhere, aligned seeds 25 / 24 (T2) and 12 (others) identical to the base; base = 1b7ffaacf production file, after = HEAD):
+
+| corpus | ON base -> after | OFF base -> after |
+|---|---|---|
+| T2 | 4675 / 1202 / 1701 = | 959 / 174 / 290 = |
+| T2X | 2066 / 625 / 1030 -> 2067 / 624 / 1029 | 389 / 117 / 290 = |
+| T2Y | 2081 / 493 / 815 = | 385 / 77 / 143 = |
+| T2Z | 2371 / 647 / 1204 -> 2375 / 643 / 1200 | 470 / 82 / 175 -> 473 / 79 / 172 |
+| T2W | 2966 / 1226 / 2273 = | 518 / 111 / 161 = |
+| T2V | 1944 / 860 / 2021 -> 1945 / 859 / 2020 | 436 / 106 / 961 = |
+| T2U | 1441 / 395 / 755 = | 352 / 71 / 199 = |
+| T2T (held out) | 1836 / 397 / 790 -> 1841 / 392 / 785 | 437 / 67 / 125 = |
+
+No corpus is worse; four corpora improve (nothing moves by more than 5 rows, inside the +-2 per window D4 noise per seed; the flinch rows are few).
+
+**Census** 0..199, both scenes (`lsd194Census.sh` 1b7ffaacf vs HEAD, `rst197CensusDelta.py --digest`): eventsDigest + error identical 200 / 200 in ON and OFF (gameplay unchanged). The type sequence changes in 25 battles per scene: the new transition pause (`move-animation` with `actionTransition` in Scene ON, the `pause` command in OFF, the same path as every other transition print) before the flinch print, and the hp tail 15 -> 1 that goes with it. ON also changes one battle's timing only (seed 165, a Fake Out window 89 -> 97). tree/ copies deleted.
+
+**Soak.** `tests/randomRoundSoak.test.ts` seed 37 stopped committing Baton Pass (the exploring presses land on new phases): re-scanned full-policy seeds 0..159, none in 0..39, lowest candidate 48; pin 37 -> 48 (c50d3c497).
+
+**Verification.** `tests/flc1FlinchPrint.test.ts` (13 Tier-1 pins on ROM rows; ten fail without rule 1, the three Fake Out ON pins fail without rule 2): see the labs above. Related sets green: every test importing `battleResolutionPresentation.ts` / `iu120Rows` / `b4mEngine` plus every test mentioning flinch / Fake Out / dig1, `randomRoundSoak*`, `lbrd`, `tests/animation/live*`, ais2 / ais5 / hse2 / snd1 / aud252 / aud248 / sa125 / sag130, `iu120RowsMirror` (440 files, 2 workers); `npm run typecheck`, `npm run test:gate` (361 files / 2851 tests) and `npm run build` pass.
+
+**Left.**
+- The Rough Skin recoil print (`BattleScript_RoughSkinActivates+0x10`) is ENG +7 in Scene ON and OFF (flc1-hb-rough-pl-s1); everything after it inherits the offset.
+- The flinch after a hit with a held-item heal (Shell Bell), a crit, or a hit that triggers a contact status secondary is not measured (the lab needs a damaged holder or an RNG-dependent roll the lab seed cannot force).
+- The dig1 flinch rows need a lab where the engine's damage equals the ROM's (the Dig turn's -35 / -38) before they are timing evidence.
+- fsl1's other Left items are unchanged.

@@ -27,14 +27,17 @@ const hasAppStage = APP_STAGES[name] !== undefined && ownScene;
 // --seek-damage ROM_HPS.json --seeds K: pcf1, search ENGINE_RNG_SEED 0..K for the first seed whose hp changes (battler, delta) equal the ROM's (labCompare.py rom-hps); prints "SEED n" / "NOSEED"; no out file.
 const seekFile = flags.indexOf("--seek-damage") >= 0 ? flags[flags.indexOf("--seek-damage") + 1] : undefined;
 const romHps: [number, number][] | undefined = seekFile === undefined ? undefined : JSON.parse(readFileSync(seekFile, "utf8"));
+// --want-flinch: the seed search also requires the run to print a "flinched" message (flc1: the ROM lab's secondary-flinch roll is its own RNG, the engine's seed has to reproduce it too).
+const wantFlinch = flags.includes("--want-flinch");
 const seedMax = flags.indexOf("--seeds") >= 0 ? Number(flags[flags.indexOf("--seeds") + 1]) : 63;
 
-function run(seed: number | undefined): { cmds: unknown[][]; se: unknown[][]; sounds: unknown[][]; noBody: number[][]; hps: number[][]; hpMismatch: boolean } {
+function run(seed: number | undefined): { cmds: unknown[][]; se: unknown[][]; sounds: unknown[][]; noBody: number[][]; hps: number[][]; hpMismatch: boolean; flinched: boolean } {
   let state: any = createInitialState({ appRoute: "generated-orchestrator", battleScene: scene });
   state = hasAppStage ? APP_STAGES[name](state) : labBackedStage(`${name}.json`, state, seed, scene, true);
   const cmds: unknown[][] = []; const se: unknown[][] = []; const sounds: unknown[][] = []; const noBody: number[][] = []; const hps: number[][] = []; let last = "";
   let age0: number | null = null;
   let hpMismatch = false;
+  let flinched = false;
   for (const advance of traceAdvances(lab.trace.segments)) {
     if (advance.frame > frames) break;
     const result = collectSoundTick(state.frame + 1, () => tick(state, advance.buttons));
@@ -51,6 +54,7 @@ function run(seed: number | undefined): { cmds: unknown[][]; se: unknown[][]; so
       age0 = null;
       if (key !== "") cmds.push([state.frame, res.segmentIndex, res.commandIndex, cmd.type, cmd.battler ?? null, cmd.animation?.moveId ?? cmd.animation ?? null, cmd.type === "message" && cmd.leadFrames ? { ...cmd.timing, msgLead: cmd.leadFrames } : cmd.timing ?? null, null]);
       if (key !== "" && cmd.type === "move-animation" && cmd.animation !== undefined && liveMoveAnimationDurationCaseMissing(cmd.animation, currentCommandField(res))) noBody.push([state.frame, cmd.animation.moveId]);
+      if (key !== "" && cmd.type === "message" && cmd.lines.some((l: string) => /flinched/.test(l))) flinched = true;
       if (key !== "" && cmd.type === "hp") {
         hps.push([state.frame, cmd.battler, cmd.from, cmd.to]);
         if (romHps !== undefined && cmd.to !== cmd.from) {
@@ -65,7 +69,7 @@ function run(seed: number | undefined): { cmds: unknown[][]; se: unknown[][]; so
       if (a !== null && a.age >= 0) { age0 = state.frame; (cmds[cmds.length - 1] as unknown[])[7] = state.frame; }
     }
   }
-  return { cmds, se, sounds, noBody, hps, hpMismatch };
+  return { cmds, se, sounds, noBody, hps, hpMismatch, flinched };
 }
 
 if (romHps !== undefined) {
@@ -73,7 +77,7 @@ if (romHps !== undefined) {
   let found: number | undefined;
   for (let seed = 0; seed <= seedMax && found === undefined; seed += 1) {
     const r = run(seed);
-    if (!r.hpMismatch && r.hps.filter((h) => h[3] !== h[2]).length === romHps.length) found = seed;
+    if (!r.hpMismatch && r.hps.filter((h) => h[3] !== h[2]).length === romHps.length && (!wantFlinch || r.flinched)) found = seed;
   }
   console.log(found === undefined ? `NOSEED (no ENGINE_RNG_SEED in 0..${seedMax} reproduces the ROM's ${romHps.length} hp changes)` : `SEED ${found}`);
   process.exit(0);
