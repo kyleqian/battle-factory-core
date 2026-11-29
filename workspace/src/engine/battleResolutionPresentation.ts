@@ -2297,6 +2297,23 @@ function endTurnTickAfterHpLeadRows(events: readonly BattleKernelSemanticEvent[]
   return 0;
 }
 
+/**
+ * eti2 (ROM labs eti2-{rain-psn-pl,rain-psn-fo,rain-brn-pl,rain-brn-fo,sun-psn-pl}-on, T2V s5090 d2 / d3 / d4 `gen:148` -6 after SE 127): the end-turn poison / burn tick right after Rain's / Sun's
+ * `playanimation` (BattleScript_RainContinuesOrEndsEnd: `playanimation; end2`) opens its print END_TURN_TICK_AFTER_WEATHER_ANIMATION_ROWS later than the weather command ends. ROM: the animation's end A1,
+ * the playanimation / `end2` row A1 + 1, the end-turn state machine's hand-off (`PoisonTurnDmg+0x0` A1 + 4, the same 3 rows ptc2 names), the printstring A1 + 5, its first glyph A1 + 6. The rain
+ * command (rnc1) ends on that `end2` row, so the whole 6 is missing: -6 on the print, SE 148 x6 and the hp row, every turn, both PSN and BRN. The Sun command (launch structure fps147: 1 + 158 + 3)
+ * ends 5 rows after the `end2` row, so only 1 is missing (sun-psn-pl-on -1 on every tick row).
+ */
+const END_TURN_TICK_AFTER_WEATHER_ANIMATION_ROWS: Readonly<Record<string, number>> = Object.freeze({ RAIN_CONTINUES: 6, SUN_CONTINUES: 1 });
+function endTurnTickAfterWeatherAnimationRows(events: readonly BattleKernelSemanticEvent[], index: number): number {
+  const label = events[index]!.provenance?.sourceLabel;
+  if (label !== "BattleScript_PoisonTurnDmg" && label !== "BattleScript_BurnTurnDmg") return 0;
+  const previous = events[index - 1];
+  if (previous?.payload.kind !== "animation") return 0;
+  const weather = weatherContinuesAnimationOf(previous.payload);
+  return weather === null ? 0 : END_TURN_TICK_AFTER_WEATHER_ANIMATION_ROWS[weather] ?? 0;
+}
+
 function endTurnChainLeadRows(events: readonly BattleKernelSemanticEvent[], index: number, sceneOn: boolean): number {
   const event = events[index]!;
   const executed = event.provenance?.instructionExecution;
@@ -2312,6 +2329,8 @@ function endTurnChainLeadRows(events: readonly BattleKernelSemanticEvent[], inde
   if (END_TURN_PRINT_SCRIPTS.has(label ?? "") && label !== DAMAGING_WEATHER_LOOP_SCRIPT && endTurnPrintFollowsDraggedOut(events, index)) return DRAGGED_OUT_END_TURN_PRINT_ROWS;
   if (END_TURN_PRINT_AFTER_PRINT_LABELS.has(label ?? "") && endTurnPrintFollowsEndTurnPrint(events, index)) return END_TURN_PRINT_AFTER_PRINT_ROWS;
   if ((label === "BattleScript_PoisonTurnDmg" || label === "BattleScript_BurnTurnDmg") && endTurnPrintFollowsLeechSeedPrint(events, index)) return END_TURN_PRINT_AFTER_LEECH_SEED_PRINT_ROWS;
+  const tickAfterWeather = sceneOn ? endTurnTickAfterWeatherAnimationRows(events, index) : 0;
+  if (tickAfterWeather > 0) return tickAfterWeather;
   const tickAfterHp = sceneOn ? endTurnTickAfterHpLeadRows(events, index) : 0;
   if (tickAfterHp > 0) return tickAfterHp;
   if (label !== DAMAGING_WEATHER_LOOP_SCRIPT) return 0;
