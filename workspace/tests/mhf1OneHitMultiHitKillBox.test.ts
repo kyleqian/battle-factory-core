@@ -1,4 +1,4 @@
-// mhf1 (ISSUES #219; ROM labs mhf1-{dk1,bm1}-{p,f}-off, T2T s8651 d4): in Scene OFF a DoMultiHit loop that ends after hit 1 (the kill) closes its box at the PrintStrings print (-1) like hit 2+, not at the 24-row text minimum.
+// mhf1 (ISSUES #219; ROM labs mhf1-{dk1,bm1}-{p,f}-{on,off}, T2T s8651 d4): in both scenes a DoMultiHit loop that ends after hit 1 (the kill) closes its box at the PrintStrings print (-1) like hit 2+, not at the 24-row text minimum.
 import { describe, expect, it } from "vitest";
 import { hitAllLoopEmptyBoxTiming } from "../src/engine/battleResolutionPresentation";
 
@@ -12,11 +12,11 @@ const loop = (loopLabel: string, printLabel: string, pause: string): Row[] => [
 ];
 
 describe("mhf1: one-hit multi-hit kill closing box", () => {
-  it("lasts to the PrintStrings print less 1 row in Scene OFF", () => {
+  it("lasts to the PrintStrings print less 1 row in Scene OFF and ON", () => {
     expect(hitAllLoopEmptyBoxTiming(events(loop("BattleScript_DoMultiHit", "BattleScript_MultiHitPrintStrings", "SCENE_OFF_ATTACK_PAUSE")), 2)).toEqual({ minimumFrames: 10, holdFrames: 0 });
   });
-  it("keeps the generic box in Scene ON and for Triple Kick", () => {
-    expect(hitAllLoopEmptyBoxTiming(events(loop("BattleScript_DoMultiHit", "BattleScript_MultiHitPrintStrings", "MOVE_ANIMATION")), 2)).toBeNull();
+  it("applies in Scene ON too and keeps the generic box for Triple Kick", () => {
+    expect(hitAllLoopEmptyBoxTiming(events(loop("BattleScript_DoMultiHit", "BattleScript_MultiHitPrintStrings", "MOVE_ANIMATION")), 2)).toEqual({ minimumFrames: 10, holdFrames: 0 });
     expect(hitAllLoopEmptyBoxTiming(events(loop("BattleScript_DoTripleKickAttack", "BattleScript_TripleKickPrintStrings", "SCENE_OFF_ATTACK_PAUSE")), 2)).toBeNull();
   });
 });
