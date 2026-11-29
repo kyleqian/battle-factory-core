@@ -1566,3 +1566,46 @@ Six-corpus ON mass 9,575 -> 9,465 (-110: the two T2X windows, own 100 + chained 
 - T2Z s5877 d4 gen:180 **-4** (engine early): the drain follows a Giga Drain (mv 202) heal print (`AbsorbUpdateHp+0x14` message -> `AbsorbTryFainting` -> MoveEnd), ROM exec `LeechSeedTurnDrain+0x7` is command + 13 where the engine's launch lag is 9. One window, opposite sign, no lab: the next step is a Giga Drain / Mega Drain foe on a seeded player (drain-move heal message, then the end-turn drain). Do not widen the wore-off predicate to it.
 - Other drain predecessors (a Safeguard / Mist wore-off print, `BattleScript_SafeguardEnds`, Wish) have the same end-turn print shape but no lab or corpus window; the predicate names only the screen wore-off label.
 - Scene OFF `fmh1-fo-seed-off` still has a damage mismatch (not timing evidence).
+
+## gdl1: the end-turn Leech Seed drain after a Giga Drain heal print
+
+Measurement step (ts lane; engine frozen at `dde454923`, base `a1b09901e`). The recipe is NOT committed to `src/`; it is `tools/integration/gdl1/recipe.patch` (+ `recipe-test.patch`, a Tier-1 pin), applied from the repo root with `git apply`. Everything below was measured with the recipe applied on a scratch worktree copy (`scratch/gdl1`), then the scratch change was reverted: `git diff a1b09901e -- src tests` is empty on the delivered branch.
+
+**Labs** (`tools/integration/gdl1/makeLabs.py` from `wtl1-rain-player-on.json`; `tools/battle-lab/gdl1-{plgd,fogd}{,5}-{on,off}.json`). Both sides use Giga Drain (mv 202) against a Leech Seed target: `plgd` = the player drains, the foe seeded it earlier in the lab (Lv50, 2 turns, 9 hp changes); `fogd` = the foe drains a seeded player; the `5` variants are Lv5 with 3 turns (15 hp changes). Every lab matched an engine seed with `--match-damage` (`plgd` 89, `fogd` 1134, `fogd5` 1031; `plgd5` already matched without a seed). The first lab design (foe Harden, player at full HP) healed 0 (a zero-length bar) and was dropped; a 4-turn foe AI `[Leech Seed, Giga Drain]` made the engine foe diverge from the ROM on turn 3, so the foe labs stop at 2-3 turns.
+
+**Source term.** In every lab turn the ROM runs `BattleScript_AbsorbUpdateHp` (printfromtable + waitmessage) -> `BattleScript_AbsorbTryFainting` (tryfaintmon x2, `goto MoveEnd`) -> `BattleScript_MoveEnd` -> `BattleScript_LeechSeedTurnDrain`: AbsorbTryFainting+0 -> MoveEnd+0 is **3 rows**, -> LeechSeedTurnDrain+0x7 ex2 (the animation row; SE 180) is **13 rows**. The engine's seeded-drain command starts 2 rows after the tryfaint (the two 1-row MoveEnd `sprite-visibility` commands) and its launch lag is `LEECH_SEED_DRAIN_LEGACY_LAG + 2 = 9`, so the exec row came at +11: the drain was **2 rows early** in both scenes (SE 180, the 8 SE 142 hits, SE 179 and the "drained" print in ON; the print alone in OFF).
+
+**Recipe** (`recipe.patch`, `battleResolutionPresentation.ts`, +16 / -1): `afterDrainHealPrint` recognises "the two commands before the drain are `sprite-visibility`, the one before them is a `message` whose event is `BattleScript_AbsorbUpdateHp`" and the seeded-drain command then gets `minimumFrames + 2` (and `launchLagFrames` 9 + 2 when animated). It is checked after the idle-controller (ldw1) and wore-off (lsd3) predicates, so those keep their own rows. `recipe-test.patch` adds `tests/gdl1GigaDrainSeedDrain.test.ts` (ROM SE 180 / 179 rows of `gdl1-plgd-on` seed 89 and `gdl1-fogd-on` seed 1134; fails 2 / 2 without the recipe, passes with it).
+
+**Labs, before -> after** (`labCompare.sh --match-damage --max-seed 2000`; SUMMARY exact / offset / missing / extra, mass; PRINTS):
+
+| lab | ON SUMMARY before | ON after | OFF PRINTS before | OFF after |
+|---|---|---|---|---|
+| gdl1-plgd | 54 / 10 / 0 / 0, 20 | 64 / 0 / 0 / 0, 0 | 9 / 1, 2 | 10 / 0, 0 |
+| gdl1-fogd | 54 / 10 / 0 / 0, 20 | 64 / 0 / 0 / 0, 0 | 9 / 1, 2 | 10 / 0, 0 |
+| gdl1-plgd5 | 76 / 20 / 0 / 0, 40 | 96 / 0 / 0 / 0, 0 | 13 / 2, 4 | 15 / 0, 0 |
+| gdl1-fogd5 | 76 / 20 / 0 / 0, 40 | 96 / 0 / 0 / 0, 0 | 13 / 2, 4 | 15 / 0, 0 |
+
+(ON PRINTS go the same way, e.g. plgd 9 / 1 -> 10 / 0; OFF SUMMARY SE is 3 / 3 and 5 / 5 exact before and after: the OFF drain has no SE, only the "drained" print moved.) All eight labs are now exact in both scenes.
+
+**Corpora** (`tools/integration/t2u1/score.sh`, ON / OFF scored separately; exact / offset / mass; 0 missing / 0 extra everywhere; base = `.integration/validation/sv-20261128/final-corpora/`, not re-scored):
+
+| corpus (aligned seeds ON / OFF) | ON base | ON after | OFF base | OFF after |
+|---|---|---|---|---|
+| T2 (25 / 24) | 4,663 / 1,214 / 1,737 | same | 956 / 177 / 298 | same |
+| T2X (12 / 12) | 2,060 / 631 / 1,048 | same | 388 / 118 / 294 | same |
+| T2Y (12 / 12) | 2,064 / 510 / 839 | same | 385 / 77 / 143 | same |
+| T2Z (12 / 12) | 2,360 / 658 / 1,250 | **2,370 / 648 / 1,210** | 468 / 84 / 179 | same |
+| T2W (12 / 12) | 2,947 / 1,245 / 2,347 | same | 511 / 118 / 220 | same |
+| T2V (12 / 12) | 1,917 / 887 / 2,182 | same | 436 / 106 / 961 | same |
+| T2U (held out, check only; 12 / 12) | 1,407 / 429 / 929 | same | 350 / 73 / 232 | same |
+
+Six-corpus (T2 .. T2V) ON mass 9,403 -> 9,363 (-40; T2U unchanged). T2Z moves only: SE 180 (-4 -> -2 in s5877 d4, and one -2 -> 0 in s6395), SE 142 (8 rows -4 -> -2 in s5877, 8 rows -2 -> 0 in s6395), SE 179 (-4 -> -2 and -2 -> 0). Scene OFF is identical in every corpus (no SE on the OFF drain).
+
+**Census** 0..199, both scenes (`lsd194Census.sh` `HEAD:{on,off}` vs `WORKTREE:{on,off}`, `rst197CensusDelta.py --digest`): eventsDigest + error identical 200 / 200 in ON and OFF, type-sequence changes 0; commands 199 battles identical / 1 changed per scene (seed 92 "Foe VENUSAUR used GIGA DRAIN!": the drain command's timing, ON 218 -> 220 and OFF 44 -> 46 rows, the same +2). The `tree/` copies were deleted.
+
+**Verification.** `npm run typecheck` clean on the scratch copy; related tests only (no full `npm test`, per the lane rules): gdl1 / ldl1 / ldw1 / lsd194 / lsd198 / lsd199 / lsd3 / ptc2 / aud250 / etp3 / hie7 / sag130 / iu120* / lbrd / gate6ScreenExpiryOrderReceipt / liveSpriteOrderHost / sep1HitSeedDrainGate / spriteOrderEventTransform / gate6CoverageManifest, 21 files / 171 tests green.
+
+**Left.**
+- T2Z s5877 d4 gen:180 is still **-2** (engine 1202, ROM 1204; the SE 142 x8 and SE 179 follow at -2), so that window's -4 was this term (-2, fixed) plus a second, unrelated -2. The heal's hp / message chain starts about 2 rows early after a long preceding hit bar (113 -> 83, 31 rows). A resisted Giga Drain (Charizard foe, scratch lab `gdl1-plnv`, not delivered) did NOT reproduce it: -2 on 20 rows, same as the other labs. Next step: a lab with a long hit bar (a big hit by the seeded side the turn before) rather than a drain-move message variant.
+- The recipe keys on `BattleScript_AbsorbUpdateHp`'s print only; other drain-style heal prints (Dream Eater, Leech Life variants) and a Leech Seed drain after a drain move that faints the target are unlabbed.
