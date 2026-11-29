@@ -1333,3 +1333,28 @@ Not leads (looked at, rejected): gen:219 after Dig (+3 / +4 / -19, single seed e
 ### Tools and verification
 
 New `tools/integration/t2k17/{run.sh,queue.sh,anq.sh,totals.py,rank.py}` (measurement runners only). `git diff 3f4e827cc -- src tests` is empty. Summaries and ranked lists are copied to the main checkout's `.integration/evidence/t2k17/`.
+
+## pml1: t2k17 leads 3, 4 and 5 (S11, Scene ON first, OFF checked)
+
+Base fold-e f25b2981e (the t2k17 scoreboard). Presentation timing only; census seeds 0..199 `eventsDigest` + error identical 200/200 in both scenes (`.integration/evidence/pml1/cen`). Commits: 918fb109f / 156ac50ca (a, tried and reverted), 63686137f (b), 0f129e213 (c).
+
+**(a) Confuse Ray 109 (`C_LEAD_WINDOW_ADJUST`): not landed.** Labs `tools/battle-lab/pml1-cr-*` (7) said adjust 1, but the corpora say 2: the ROM body (Move_CONFUSE_RAY, `data/battle_anim_scripts.s`) is 268 or 269 rows after the first action by window, so adjust 2 is exact in most windows (888 of 1152 SE 176 rows exact). With adjust 1, T2W ON mass went 2273 -> 2343 and SE 176 114 -> 180 exact. Reverted (156ac50ca); the t2k17 permoveAgg gain for it (230) counted only non-exact windows, so it overstated the rule. Selection-bias lesson: score total mass / idDeltas, not permoveAgg.
+
+**(b) Shadow Ball 247 (Move_SHADOW_BALL: fadetobg BG_GHOST, waitbgfadein, delay 15, SE_M_MIST x5, SE_M_SAND_ATTACK).** `LSE4_WINDOW_SHORT_ROWS` 247: +3 (hit command / hit SE 13 and later ROM rows are 3 rows after the engine's shape-A window: A end -> hitanimation +4), and `SHAPE_A_BODY_SOUND_LATE_ROWS` 247: 1 (the body SEs 168 x5 / 159 are 1 row after the plain shape-A tick). Labs: lead3-shadowball-player-on 12 -> 0, pml1-sb-pfirst 24 -> 0, pplain 9 -> 0, ohit / phit 8 -> 1, t2first 11 (+1 on the later windows: the 268/269 ROM variation again, first mover versus later action on turn 1). `tests/hpf3CurseTickSe.test.ts` etp1-curse-on encoded the old -3 carry (1072 vs ROM 1075) and now expects 1075. Pin: `tests/pml1ShadowBall.test.ts` (fails without the rule).
+
+**(c) Skill Swap 285 (Move_SKILL_SWAP, SE_M_SKILL_SWAP x3).** Joins `LEAD4_S_LEAD_MOVE_IDS` (lead 3) with `LIVE_MOVE_SCRIPT_TAIL_TRAIL_ROWS` `[285, -1]` (S-lead alone dropped the tail: no trail, post 0); the default sound clock lead 7 is exact. Labs prep22 / prep33 / mechanic-skill-swap-* (6): mass 12 -> 0 ON, OFF unchanged; SE 217 x3 114 / 138 / 163 (was +4), print 271 exact. iu120 mirror: `S_LEAD_RULE_IDS` + 285, `ONT193_SCRIPT_TAIL_FRAMES` 285: 6 (3 lead + 4 tail - 1 trail). Pin: `tests/pml1SkillSwap.test.ts`.
+
+| Corpus ON mass | base | after | | OFF mass | base | after |
+|---|---|---|---|---|---|---|
+| T2 | 1701 | 1671 | | T2 | 290 | 290 |
+| T2U | 755 | 541 | | T2U | 199 | 199 |
+| T2V | 2021 | 1976 | | T2V | 301 (t2k17 961 is stale) | 301 |
+| T2W | 2273 | 2087 | | T2W | 161 | 161 |
+| T2X | 1030 | 936 | | T2X | 290 | 290 |
+| T2Y | 815 | 756 | | T2Y | 143 | 143 |
+| T2Z | 1204 | 1053 | | T2Z | 175 | 175 |
+| T2T (held out) | 691 | 640 | | T2T | 125 | 125 |
+
+0 missing / 0 extra everywhere. No window worse beyond +-2 rows.
+
+**Left.** The stat-down SE 245 sits at -64 in `pml1-sb-pstat` / `ostat` (mass 525; a Growl-predecessor lead, not Shadow Ball). The turn-1 first-mover versus later-action 1-row ROM variation (Confuse Ray, Shadow Ball t2first) has no constant. Evidence: `.integration/evidence/pml1/` (copied to the main checkout).
