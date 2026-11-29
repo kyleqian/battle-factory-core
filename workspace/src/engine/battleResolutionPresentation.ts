@@ -1587,7 +1587,13 @@ export const PURSUIT_INTERCEPT_RECALL_LEAD_ROWS = 17;
  * "sent out" print at +0x18 and the send-in SE at +0x1d then follow on their ROM rows).
  */
 const PURSUIT_INTERCEPT_AI_RECALL_LEAD_ROWS = 12;
-const ASR1_SUBSTITUTE_TO_MON_ROWS = 40;
+/**
+ * asr1 / asr2: the switch-out's ball return waits for B_ANIM_SUBSTITUTE_TO_MON when the recalled battler is behind its own Substitute
+ * (`DoSwitchOutAnimation`, `behindSubstitute`): the swap task's script rows, 40 opponent (battle_controller_opponent.c) / 42 player
+ * (battle_controller_player.c; liveSubstituteSwap.ts `substituteSwapScriptRows`). ROM labs asr2-psub-switch-{on,off}: the player's SE 15 lands 84
+ * rows after the print (control 42), the send-in SE 15 42 rows later than the control's.
+ */
+const ASR1_SUBSTITUTE_TO_MON_ROWS: Readonly<Record<0 | 1, number>> = Object.freeze({ 0: 42, 1: 40 });
 /**
  * psw1: the player's recall fade (`fadeTick`, render's MID_BATTLE_SWITCH_FADE_BASE_TRACE clock) starts at the recall, which an
  * interception delays past the Pursuit loop. The clock drops the pause rows the RETURNMON hold gained and stands still while the
@@ -8524,9 +8530,9 @@ export function projectBattleResolutionCommands(
                 ? battler === 1
                   ? { timing: Object.freeze({ minimumFrames: SWITCH_OUT_TIMING.minimumFrames + PURSUIT_INTERCEPT_AI_RECALL_LEAD_ROWS }), leadFrames: PURSUIT_INTERCEPT_AI_RECALL_LEAD_ROWS }
                   : { timing: Object.freeze({ minimumFrames: SWITCH_OUT_TIMING.minimumFrames + PURSUIT_INTERCEPT_RECALL_LEAD_ROWS - 1 }), leadFrames: PURSUIT_INTERCEPT_RECALL_LEAD_ROWS }
-                : battler === 1 && event.provenance?.dispatcher === SYNTHESIZED_AI_SWITCH_DISPATCHER
-                    && (beforeRules.battlers[1]!.status2 & FOCUS_PUNCH_STATUS2_SUBSTITUTE) !== 0
-                  ? { timing: Object.freeze({ minimumFrames: SWITCH_OUT_TIMING.minimumFrames + ASR1_SUBSTITUTE_TO_MON_ROWS }), leadFrames: ASR1_SUBSTITUTE_TO_MON_ROWS }
+                : (battler === 0 || event.provenance?.dispatcher === SYNTHESIZED_AI_SWITCH_DISPATCHER)
+                    && (beforeRules.battlers[battler]!.status2 & FOCUS_PUNCH_STATUS2_SUBSTITUTE) !== 0
+                  ? { timing: Object.freeze({ minimumFrames: SWITCH_OUT_TIMING.minimumFrames + ASR1_SUBSTITUTE_TO_MON_ROWS[battler] }), leadFrames: ASR1_SUBSTITUTE_TO_MON_ROWS[battler] }
                   : { timing: SWITCH_OUT_TIMING }),
         }));
       }
