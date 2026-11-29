@@ -336,3 +336,17 @@ function liveBattlerX2HistoryOfInput(input?: LiveMoveBattlerX2Input): LiveBattle
   const state = (side: Side) => (input?.zeroed.includes(side) ? "zeroed" as const : "idle" as const);
   return Object.freeze({ player: state("player"), opponent: state("opponent") });
 }
+
+/** asr2: display rows between a swap task row and the OAM that shows it (the composite's `age - 2`), measured on the switch-out lead (ROM labs asr2-psub-switch-on / asr1-sub-ai-switch-on). */
+export const SUBSTITUTE_SWAP_LEAD_DISPLAY_LATCH = 3;
+
+/**
+ * The switch-out lead's displayed swap row (`DoSwitchOutAnimation` launches B_ANIM_SUBSTITUTE_TO_MON before the ball return; the lead is its script rows):
+ * the doll slides away, one row swaps in the mon, the mon slides back. `elapsed` = rows since the switch-out command's start. Null = no swap row displayed yet (the doll at rest).
+ */
+export function substituteSwitchOutLeadRow(side: Side, elapsed: number): SubstituteSwapRow | null {
+  const row = elapsed - SUBSTITUTE_SWAP_LEAD_DISPLAY_LATCH;
+  if (row < 0) return null;
+  const rows = substituteSwapRows(side, true);
+  return rows[Math.min(row, rows.length - 1)]!;
+}
