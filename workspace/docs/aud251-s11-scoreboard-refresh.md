@@ -1201,3 +1201,40 @@ Step from mhf1 "Left" 1 (ISSUES #219), base fold-c `e474180ed`. Scene ON first, 
 **Left.** (1) The Scene ON low-HP loop phase at commit (T2T s8651 res4 -9, ROM first SE 176 commit + 100 vs ENG + 91). (2) The faint SE 16 -> send-in SE 114 span in T2T s8651 d4 (+8 rows; needs a lab that sends in a replacement after a Double Kick one-hit kill; the hpb1 f labs have no second foe). (3) n4 ON: SE 90 (low-HP beep) -> next print -7 and Tackle-kill faint SE -> print -7 (adapter-less mv33 labs). (4) Tackle body (mv33) has no live adapter (SE 139 missing in every hpb1 ON lab).
 
 **Tests.** New `tests/hpb1SmallKillBar.test.ts` (Tier 1 pin of the measurement: a 1 / 4 / 8 / 16-HP kill's hp command has `minimumFrames` 0 and lasts bar + 1 + tail rows; it fails 4/4 if the faint-chain floor is put back to 28). `npm run typecheck` green.
+
+## fsl1 (integration lane): Future Sight landing prints, the failing Fake Out (ISSUES #219), 1 engine rule + 1 lab-staging fix
+
+Step from eti2's and dig1's Left lists. Labs first (`tools/integration/fsl1/makeLabs.py` -> `tools/battle-lab/fsl1-*-{on,off}.json`, `labCompare.sh --max-seed 2000`, engine seed = the ROM lab seed unless noted); the corpora were only scored. T2T is held out (check only). Base fold-c 8b2507952.
+
+**Rule 1 (707239093): Future Sight's landing turn** (`DoFutureSightAttacks` -> `BattleScript_MonTookFutureAttack`, `BattleScript_FutureAttackMiss`), both scenes, two terms:
+- When the landing print follows a `BattleScript_DoTurnDmg` tick (poison / burn hp change) the print opens 10 rows later (`END_TURN_TICK_AFTER_TICK_ROWS`, `futureAttackLandingAfterTickLeadRows`; `MonTookFutureAttack+0x3` was -10).
+- A missed landing (`BattleScript_FutureAttackMiss`: pause SHORT 32 + 6 = 38 rows before the print, `futureAttackMissPauseFrames`; was -48 before, now exact).
+Labs (SUMMARY exact / offset, mass; PRINTS mass): eti2-fs-psn-pl-on 52 / 3, 6 -> 52 / 3, 6 with PRINTS 58 -> 0 (the 3 offsets are Harden's second SE 120 and the unnamed hbt1 term); eti2-fs-psn-pl-off SE exact 3 / 3, PRINTS 58 -> 0; the hit labs fsl1-fs-psn-pl-s3..s6-on 46 -> 6 (PRINTS 10 -> 0); fsl1-fs-psn-fo-s2..s4-on 6-7 / PRINTS 0; the miss labs fsl1-fs-nop-pl-s4 / -s10 on both scenes: PRINTS exact 18 / offset 0 / missing 3 / mass 0 (before: exact 17, missing 3-4, extra 0-1; the 3 missing are the ROM-only `MoveEnd+0x9` prints, see Left), SE mass 14 unchanged (ON; OFF exact 7 / 7). eti2-fs-psn-fo-{on,off} PRINTS 0.
+
+**Fix 2 (c00b9f896, 1b4bbb6eb): a lab-staged battle starts as a fresh battle for Fake Out** (a lab-staging fix, no production behaviour). The "missing SEs 229 / 205 and the wrong strike after the failing Fake Out" were an artifact: `labBackedStage` (`tools/compare/appTrace.ts`) built the engine's stage with `isFirstTurn` 0, so a Fake Out that the ROM lab lands on its first turn (SE 229 / 205 / 13, `HitFromAtkAnimation`) failed in the engine, and Harden on turn 1 was replaced by the failure text. `Cmd_jumpifnotfirstturn` is the only reader of the flag in a lab; production `factoryBattleStart.ts:186` already sets it. `labBackedStageOptions` now passes `firstTurn: true` only when any lab party carries Fake Out (252); the cln10 / cln11 hand-written-stage equality tests keep the other labs' state.
+Labs (ON mass before -> after, PRINTS): fsl1-fo-pl-s1 13254 -> 7 (122 -> 10); fsl1-fo-fo-s1 13254 -> 7 (122 -> 11); fsl1-fo-sand-s1 14720 -> 1 (289 -> 9); OFF fsl1-fo-pl-s1 and fsl1-fo-fo-s1 4416 -> 0; dig1-player-fakeout ON 640 -> 40; dig1-foe-fakeout ON 13474 -> 11.
+**The failing path itself needs no rule.** `EffectFakeOut` -> `jumpifnotfirstturn` -> `FailedFromAtkString` -> `FailedFromPPReduce` -> `ButItFailed` (pause SHORT, resultmessage, waitmessage LONG) plays no SE in the ROM; the lab turn-2+ failure (also after a sandstorm tick) is exact on both sides, ON and OFF. SE 229 / 205 / 13 belong to the successful turn-1 hit only, so no sound was added (`battleSoundTable.ts --check` / fam1 not needed; no new SE emitted).
+
+**Corpora** (`.integration/evidence/fsl1/scoreall.sh`, `T2U1_OUT=DIR tools/integration/t2u1/score.sh`; base 8b2507952 in a worktree scored once, after = HEAD; TOTAL exact / offset / mass, 0 missing / 0 extra everywhere, aligned seeds 25 / 24 (T2) and 12 (others) identical to the base). Byte-identical scoreboards in all 16 scene / corpus pairs (no Future Sight landing or Fake Out window is in a corpus):
+
+| corpus | ON base = after | OFF base = after |
+|---|---|---|
+| T2 | 4675 / 1202 / 1701 | 956 / 177 / 298 |
+| T2X | 2066 / 625 / 1030 | 388 / 118 / 294 |
+| T2Y | 2081 / 493 / 815 | 385 / 77 / 143 |
+| T2Z | 2371 / 647 / 1204 | 468 / 84 / 179 |
+| T2W | 2966 / 1226 / 2273 | 513 / 116 / 212 |
+| T2V | 1944 / 860 / 2021 | 436 / 106 / 961 |
+| T2U | 1441 / 395 / 755 | 350 / 73 / 232 |
+| T2T (held out) | 1836 / 397 / 790 | 437 / 67 / 125 |
+
+**Census** 0..199, both scenes (`lsd194Census.sh` 8b2507952 vs HEAD, `rst197CensusDelta.py --digest`): eventsDigest + error identical 200 / 200 in ON and OFF (gameplay unchanged). Command deltas, both scenes: one battle changes timings only and one battle (seed 197, a Future Sight miss in the foe's Confuse Ray turn) gains one command, the 38-row `move-animation` pause before the miss print (`futureAttackMissPauseFrames`; Scene ON carries `actionTransition` through the same `anchorlessPrePrintPauseFrames` path as the other pre-print pauses): so `rst197CensusDelta.py --digest` reports type-sequence changes 1 (exit 1) and byte-identical shards 1 / 2 in both scenes, by design; ON 198 battles identical / 1 changed (63164 commands), OFF 198 / 1 (61817). `tree/` and `src/` copies deleted, shards kept in `.integration/evidence/fsl1/cen/`, digest lines in `census-digest.txt`.
+
+**Verification.** `tests/fsl1FutureSightLanding.test.ts` (7 Tier-1 pins on ROM rows, each fails without its rule; the two Fake Out pins fail without the `firstTurn` line): eti2-fs-psn-pl-on seed 2 prints [3692, 3834], -off [3550, 3692]; fsl1-fs-psn-fo-s2-on prints [3655, 3793]; fsl1-fs-psn-pl-s3-on SE 189 [3805], 184 [3843, 3852], 13 [3967]; fsl1-fs-nop-pl-s4-on prints [3620, 3762] (the miss); fsl1-fo-pl-s1-on SE 229 [66], 205 [82] and prints [1503, 1560, 1652]; fsl1-fo-pl-s1-off first SE 13 at 98, no SE 229, prints 1503 / 1560. cln10LabBackedStage / cln11GenericLabStage stay green (35 tests with the fsl1 file). Related tests (414 files: every importer of the changed files, `randomRoundSoak*`, `lbrd`, every Future Sight / Fake Out / eti2 / dig1 test, the tool-as-script tests ais2 / ais5 / hse2 / snd1 / aud252 / aud248 / sa125 / sag130 / iu120RowsMirror, `tests/animation/live*`; 2 workers, 4 chunks, 4 logs `t0..t3.log`): 414 files green after the two cln files were fixed (the first `firstTurn: true` unconditioned run failed 17 tests in cln10 / cln11 by the hand-written-stage equality, hence the Fake Out gate; both files re-ran green on the gated code). `tests/helpers/iu120Rows.ts` mirrors no touched constant (a command lead and a pause only). `npm run typecheck` clean (after dropping a TS2352 cast in `labBackedStageOptions`, commit 544a2fa3d, behaviour unchanged); `npm run test:gate` 361 files / 2,851 tests green; `npm run build` green. Tested code: 544a2fa3d.
+
+**Left.**
+- The turn after a Dig charge turn: first print and strike offset engine -4 (dig1-player-fakeout), -2 (dig1-player-harden), 0 (dig1-foe-harden). Not constant, no source-named rule: not landed.
+- `BattleScript_MoveUsedFlinched+0x3` after a Fake Out hit: engine -9 to -14, varying with the shape (not a constant).
+- ROM-only `MoveEnd+0x9` prints with no engine row (every lab).
+- T2X s1328 d4 -3 / -4 (ROM `ButItFailed+0xa` at 970 vs engine 967) is not reproduced in labs, where the failure path is exact; the corpus window may carry another term (Dig charge history).
+- Future Sight miss labs (fsl1-fs-nop-*) keep SE offset 7 / mass 14 in Scene ON (unchanged by this step, not investigated) and the first-glyph gap ROM 21 / ENG 18 from the same ROM-only `MoveEnd+0x9` prints.

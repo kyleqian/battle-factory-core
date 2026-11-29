@@ -2891,6 +2891,8 @@ export function labBackedStageOptions(json: LabScenario, lab: string): { options
       forcedPartyLabParty: [player[0]!.partyMember, player[1]!.partyMember, player[2]!.partyMember],
       usedMessageHoldFrames: 0,
       sceneOffNoAnimations: scene === "off",
+      // Fake Out (252) is the only reader of isFirstTurn in a lab; the other labs keep the hand-written stages' state (cln10 / cln11 equality)
+      ...(Object.values(parties).some((side) => side.some((mon) => mon.moves.includes(252))) ? { firstTurn: true } : {}),
     },
   };
 }
