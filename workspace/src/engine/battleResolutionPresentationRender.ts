@@ -20,7 +20,7 @@ import { animScriptSeStopRow, cmdEndSeWaitRows } from "./animEndSeWait.ts";
 import { variantOf } from "./animSoundOps.ts";
 import type { LiveMoveSpriteAllocatorInput, LiveMoveSpriteOrderInput } from "./liveMoveSpriteAllocator.ts";
 import type { LiveMoveBattlerX2Input } from "./liveBattlerX2History.ts";
-import { liveSubstituteSwapApplies, substituteSwapScriptRows, substituteSwapTailFieldArt } from "./liveSubstituteSwap.ts";
+import { liveSubstituteSwapApplies, substituteSwapBodyField, substituteSwapScriptRows, substituteSwapTailFieldArt, SUBSTITUTE_SWAP_LEAD_DISPLAY_LATCH, substituteSwitchOutLeadRow } from "./liveSubstituteSwap.ts";
 import {
   liveBattlerAnchors, liveDiveSetupSplashBirth, liveMoveAnimationDuration, liveMoveOpponentShadowPostBodyHideRows,
   liveCastformFormDeclines, liveSemiInvulnerableHideBattler, liveSingBodyRows, LIVE_TURN_TRAP_BODY_ROWS,
@@ -3233,9 +3233,26 @@ export function createBattleResolutionPresentationRenderView(
   const opponentHit = effect?.type === "hit" && effect.battler === 1
     ? effect
     : null;
+  // asr2: the lead rows of a switch-out behind a Substitute are the swap special's rows (doll slides away, mon slides back), not the battler at rest.
+  const leadSwapRow = command?.type === "switch-out" && command.substituteSwapLead === true && !command.targetAtRest && !command.skipAnimation
+    && (state.lifecycle.phase === "presenting" || state.lifecycle.phase === "awaiting-message-dismiss")
+    && (switchOutRecallElapsed(command, state.lifecycle.phaseElapsed) < 0 ? fieldBattler(field, command.battler).substituteDoll === true
+      // the last swap rows are still displayed (OAM latch) while the ball return has started
+      : state.lifecycle.phaseElapsed < (command.leadFrames ?? 0) + SUBSTITUTE_SWAP_LEAD_DISPLAY_LATCH)
+    ? substituteSwitchOutLeadRow(command.battler === 0 ? "player" : "opponent", state.lifecycle.phaseElapsed) : null;
+  let presentedField = field, presentedArt = fieldArt;
+  if (leadSwapRow !== null && command?.type === "switch-out") {
+    const side = command.battler === 0 ? "player" : "opponent";
+    if (!leadSwapRow.doll) {
+      presentedField = substituteSwapBodyField(field, command.battler);
+      presentedArt = Object.freeze({ ...fieldArt, [side]: createBattleCommandFieldArtView(presentedField)[side] });
+    }
+    const moved = Object.freeze({ ...presentedArt[side], origin: Object.freeze({ x: presentedArt[side].origin.x + leadSwapRow.x2, y: presentedArt[side].origin.y }) });
+    presentedArt = Object.freeze({ ...presentedArt, [side]: moved });
+  }
   return Object.freeze({
-    field,
-    fieldArt,
+    field: presentedField,
+    fieldArt: presentedArt,
     healthboxes: Object.freeze({
       player: Object.freeze({
         ...healthboxParams(field.player, playerTarget, playerBarFill),
