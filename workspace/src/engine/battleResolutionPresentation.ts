@@ -5026,6 +5026,18 @@ export const SWITCH_IN_WAITSTATE_HOLD_FRAMES = 11;
 export const OPPONENT_FAINT_REPLACEMENT_TURN_END_FRAMES = 11;
 export const OPPONENT_SEND_IN_NEXT_PRINT_FRAMES = 9;
 /**
+ * csw1 (ROM labs csw1-aif{,-bs,-sb}-{on,off}; T2Z s5877 d1, T2W s2299 d1, T2T s5779 d1 / s8033 d1 first hits -3 / -4): the "used" print that follows an opponent send-in is the ROM `printstring` row u rows
+ * after the effect script's entry (u = the USEDMOVE print's `instructionExecution`: Earthquake 2, Body Slam / Sludge Bomb 6: `setmoveeffect; goto; goto; attackcanceler; accuracycheck; attackstring`),
+ * one frame per command like the commit -> used print rule (`usedMovePrintLeadU`); the swt1 constant above was fitted on u = 2.
+ */
+function switchInUsedPrintExtraRows(events: readonly BattleKernelSemanticEvent[], next: BattleResolutionPresentationCommand): number {
+  if (next.type !== "message") return 0;
+  const event = events.find((candidate) => candidate.sequence === next.eventSequence);
+  if (event?.payload.kind !== "message" || event.payload.messageId !== "STRINGID_USEDMOVE") return 0;
+  const u = event.provenance?.instructionExecution;
+  return u === undefined || u <= USED_MOVE_LEAD_MIN_U || u > USED_MOVE_LEAD_MAX_U ? 0 : u - USED_MOVE_LEAD_MIN_U;
+}
+/**
  * sdt1 (ROM labs sdt1-{hailko,sandko}-on, T2 s2741 d9): after the foe's faint replacement the damaging-weather line (BattleScript_DamagingWeatherContinues+0x5) is
  * the swt1 chain's T+13 (Scene OFF) / T+14 (Scene ON) where the plain end-turn prints (poison / burn / rain) sit at T+12: the lab's whole weather tail (print, the 10 hail SEs / sandstorm SE,
  * both damage prints and their hit SEs) was 1 (OFF) / 2 (ON) rows early after the 9-frame next-print hold.
@@ -9115,8 +9127,14 @@ export function projectBattleResolutionCommands(
         && events.some((event) => event.sequence === next.eventSequence && event.provenance?.sourceLabel === "BattleScript_DamagingWeatherContinues");
       const weatherExtra = !weatherPrint ? 0
         : (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 ? OPPONENT_SEND_IN_WEATHER_PRINT_EXTRA_ROWS_OFF : OPPONENT_SEND_IN_WEATHER_PRINT_EXTRA_ROWS_ON;
-      commands[index] = Object.freeze({ ...command, settleHoldFrames: (command.settleHoldFrames ?? 0) + OPPONENT_SEND_IN_NEXT_PRINT_FRAMES + weatherExtra });
+      commands[index] = Object.freeze({ ...command, settleHoldFrames: (command.settleHoldFrames ?? 0) + OPPONENT_SEND_IN_NEXT_PRINT_FRAMES + weatherExtra + switchInUsedPrintExtraRows(events, next) });
     }
+  });
+  commands.forEach((command, index) => {
+    if (command.type !== "switch-in" || command.battler !== 0 || command.entryScriptHoldFrames !== undefined || index + 1 >= commands.length) return;
+    if (events.find((event) => event.sequence === command.eventSequence)?.provenance?.sourceLabel !== "BattleScript_DoSwitchOut") return;
+    const extra = switchInUsedPrintExtraRows(events, commands[index + 1]!);
+    if (extra > 0) commands[index] = Object.freeze({ ...command, settleHoldFrames: (command.settleHoldFrames ?? 0) + extra });
   });
   if (!commands.some(
     (command) => command.type === "message" && command.advance === "button" && command.promptGate !== true,
