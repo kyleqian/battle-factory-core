@@ -28,9 +28,8 @@ function curseSeFrames(labName: string): number[] {
 
 describe("hpf3: Curse tick status-animation SE", () => {
   it("etp1-curse-on: the first end-of-turn SE_M_CURSE plays on the ROM's frame", () => {
-    // 354: the Curse move's own SE (ROM 354, exact). 1072: the first tick SE at the default seed (ROM 1075; ours 1073 at labCompare's --match-damage seed: the -2 is the Shadow Ball foe's
-    // hit carry, ROM SE 14 816 / ENG 814 and the print 869 / 867, not the tick: print -> SE is 108 on both). ctp1 moved it 1074 -> 1072 (the print -> status2animation hold 104 -> 102).
-    expect(curseSeFrames("etp1-curse-on").slice(0, 2)).toEqual([354, 1072]);
+    // 354: the Curse move's own SE (ROM 354, exact). 1075: the first tick SE (ROM 1075; it was 1072, the -3 being the Shadow Ball foe's hit carry, ROM SE 14 816 / ENG 814, until pml1 lengthened Shadow Ball's window by 3).
+    expect(curseSeFrames("etp1-curse-on").slice(0, 2)).toEqual([354, 1075]);
   });
   it("ctp1-cursest-on / ctp1-foecurse-on (Seismic Toss foe, no carry): every tick SE is the ROM's frame (ROM 908 / 1589 / 2711)", () => {
     expect(curseSeFrames("ctp1-cursest-on")).toEqual([354, 908, 1589, 2711]);
