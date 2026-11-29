@@ -1827,6 +1827,8 @@ function messageTimingFromSourceProvenance(
   if (programCounter === undefined || programCounter < 0) return null;
   if (event.provenance?.sourceLabel === WAKE_UP_SCRIPT || event.provenance?.sourceLabel === THAW_SCRIPT) return WAKE_UP_MESSAGE_TIMING;
   const following = BATTLE_SCRIPT_PROGRAM.instructions[programCounter + 1];
+  // sty1: `printstring; pause B_WAIT_TIME_LONG` (BattleScript_SturdyPreventsOHKO / DampStopsExplosion) -- Cmd_pause counts only once the print's exec flags clear, so the hold is the waitmessage's.
+  if (following?.opcodeName === "B_SCR_OP_PAUSE" && following.operands[0]?.expression === "B_WAIT_TIME_LONG") return WAITMESSAGE_LONG_TIMING;
   if (
     following?.opcodeName === "B_SCR_OP_WAITMESSAGE"
     && following.operands.length === 1
@@ -2434,7 +2436,7 @@ function actionTransitionPauseFrames(
       anchorExecution = e1;
     } else {
       const following = BATTLE_SCRIPT_PROGRAM.instructions[anchor.provenance!.programCounter + 1];
-      const wait = following?.opcodeName === "B_SCR_OP_WAITMESSAGE"
+      const wait = following?.opcodeName === "B_SCR_OP_WAITMESSAGE" || following?.opcodeName === "B_SCR_OP_PAUSE"
         ? ACTION_TRANSITION_WAIT_ROWS[following.operands[0]?.expression ?? ""]
         : undefined;
       if (wait === undefined) return null;
