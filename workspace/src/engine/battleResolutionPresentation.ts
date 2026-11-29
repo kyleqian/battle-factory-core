@@ -4282,7 +4282,7 @@ const LEECH_SEED_DRAIN_AFTER_ITEM_HEAL_EARLY_ROWS = 1;
  * lsd3 (ROM lab lsd3-wore-on, T2X s4827 d12 / d23): the drain right after `BattleScript_SideStatusWoreOff`'s print (the screen's turn-end message, first in the end-turn chain) is
  * END_TURN_PRINT_AFTER_PRINT_ROWS early like the chained one: ROM printstring (+0x3 ex1) -> LeechSeedTurnDrain+0x7 is 96 rows in both windows, the engine's command and every SE after it were 5 late.
  */
-function endTurnWoreOffPrintCommand(events: readonly BattleKernelSemanticEvent[], command: BattleResolutionPresentationCommand): boolean {
+function endTurnWoreOffPrintCommand(events: readonly BattleKernelSemanticEvent[], command: Extract<BattleResolutionPresentationCommand, { type: "message" }>): boolean {
   return events.find((candidate) => candidate.sequence === command.eventSequence)?.provenance?.sourceLabel === "BattleScript_SideStatusWoreOff";
 }
 const DAMAGING_WEATHER_CONTINUES: ReadonlySet<string> = new Set(["SANDSTORM_CONTINUES", "HAIL_CONTINUES"]);
