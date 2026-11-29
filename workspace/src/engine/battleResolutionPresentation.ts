@@ -2308,6 +2308,47 @@ function endTurnTickAfterHpLeadRows(events: readonly BattleKernelSemanticEvent[]
   return 0;
 }
 
+/**
+ * eti2 (ROM labs eti2-{rain-psn-pl,rain-psn-fo,rain-brn-pl,rain-brn-fo,sun-psn-pl}-on, T2V s5090 d2 / d3 / d4 `gen:148` -6 after SE 127): the end-turn poison / burn tick right after Rain's / Sun's
+ * `playanimation` (BattleScript_RainContinuesOrEndsEnd: `playanimation; end2`) opens its print END_TURN_TICK_AFTER_WEATHER_ANIMATION_ROWS later than the weather command ends. ROM: the animation's end A1,
+ * the playanimation / `end2` row A1 + 1, the end-turn state machine's hand-off (`PoisonTurnDmg+0x0` A1 + 4, the same 3 rows ptc2 names), the printstring A1 + 5, its first glyph A1 + 6. The rain
+ * command (rnc1) ends on that `end2` row, so the whole 6 is missing: -6 on the print, SE 148 x6 and the hp row, every turn, both PSN and BRN. The Sun command (launch structure fps147: 1 + 158 + 3)
+ * ends 5 rows after the `end2` row, so only 1 is missing (sun-psn-pl-on -1 on every tick row).
+ */
+const END_TURN_TICK_AFTER_WEATHER_ANIMATION_ROWS: Readonly<Record<string, number>> = Object.freeze({ RAIN_CONTINUES: 6, SUN_CONTINUES: 1 });
+function endTurnTickAfterWeatherAnimationRows(events: readonly BattleKernelSemanticEvent[], index: number): number {
+  const label = events[index]!.provenance?.sourceLabel;
+  if (label !== "BattleScript_PoisonTurnDmg" && label !== "BattleScript_BurnTurnDmg") return 0;
+  const previous = events[index - 1];
+  if (previous?.payload.kind !== "animation") return 0;
+  const weather = weatherContinuesAnimationOf(previous.payload);
+  return weather === null ? 0 : END_TURN_TICK_AFTER_WEATHER_ANIMATION_ROWS[weather] ?? 0;
+}
+
+/**
+ * eti2 (ROM labs eti2-cr-berry-{seed,drain}-{on,off}, T2U s2058 d2 / d1 head): the next action's used print after a confusion cure berry's print (`BattleScript_BerryCureConfusionRet+0xa`, no status icon, so the generic
+ * MoveEnd transition has no receipt to count from) opens 8 + u rows after the engine's 118-row print box (u = the used print's own execution: Leech Seed 2 -> +10, Harden 4 -> +12; ROM print 753 -> 881 / 2237 -> 2367).
+ */
+const BERRY_CURE_CONFUSION_NEXT_USED_PRINT_ROWS = 8;
+function usedPrintAfterConfusionCureBerryLeadRows(events: readonly BattleKernelSemanticEvent[], index: number): number {
+  const event = events[index]!;
+  const used = event.provenance?.instructionExecution;
+  if (event.payload.kind !== "message" || event.payload.messageId !== "STRINGID_USEDMOVE" || used === undefined) return 0;
+  for (let back = index - 1; back >= 0 && back >= index - 6; back -= 1) {
+    const previous = events[back]!;
+    if (previous.payload.kind !== "message") continue;
+    return previous.provenance?.sourceLabel === "BattleScript_BerryCureConfusionRet" ? BERRY_CURE_CONFUSION_NEXT_USED_PRINT_ROWS + used : 0;
+  }
+  return 0;
+}
+/**
+ * eti2 (ROM labs eti2-fs-psn-{pl,fo}-on, both action positions and the recast; T2U s2865 d2 `gen:148` -3 x 6): Future Sight's cast print (`BattleScript_EffectFutureSight+0xf`, STRINGID_PKMNFORESAWATTACK) opens
+ * 3 rows after the move animation's end, Scene ON only (ROM 180 / 635 / 4943, the engine 177 / 632 / 4940; Scene OFF's print is exact); every later row of the turn (the Toxic print and its SEs, the tick) carried the 3.
+ */
+const FUTURE_SIGHT_CAST_PRINT_LEAD_ROWS = 3;
+function futureSightCastPrintLeadRows(event: BattleKernelSemanticEvent, sceneOn: boolean): number {
+  return sceneOn && event.payload.kind === "message" && event.payload.messageId === "STRINGID_PKMNFORESAWATTACK" && event.provenance?.sourceLabel === "BattleScript_EffectFutureSight" ? FUTURE_SIGHT_CAST_PRINT_LEAD_ROWS : 0;
+}
 function endTurnChainLeadRows(events: readonly BattleKernelSemanticEvent[], index: number, sceneOn: boolean): number {
   const event = events[index]!;
   const executed = event.provenance?.instructionExecution;
@@ -2323,6 +2364,8 @@ function endTurnChainLeadRows(events: readonly BattleKernelSemanticEvent[], inde
   if (END_TURN_PRINT_SCRIPTS.has(label ?? "") && label !== DAMAGING_WEATHER_LOOP_SCRIPT && endTurnPrintFollowsDraggedOut(events, index)) return DRAGGED_OUT_END_TURN_PRINT_ROWS;
   if (END_TURN_PRINT_AFTER_PRINT_LABELS.has(label ?? "") && endTurnPrintFollowsEndTurnPrint(events, index)) return END_TURN_PRINT_AFTER_PRINT_ROWS;
   if ((label === "BattleScript_PoisonTurnDmg" || label === "BattleScript_BurnTurnDmg") && endTurnPrintFollowsLeechSeedPrint(events, index)) return END_TURN_PRINT_AFTER_LEECH_SEED_PRINT_ROWS;
+  const tickAfterWeather = sceneOn ? endTurnTickAfterWeatherAnimationRows(events, index) : 0;
+  if (tickAfterWeather > 0) return tickAfterWeather;
   const tickAfterHp = sceneOn ? endTurnTickAfterHpLeadRows(events, index) : 0;
   if (tickAfterHp > 0) return tickAfterHp;
   if (label !== DAMAGING_WEATHER_LOOP_SCRIPT) return 0;
@@ -2794,6 +2837,14 @@ export const BERRY_CURE_AFTER_POISON_PRINT_NEXT_ACTION_ROWS = 2;
  * its `updatestatusicon` -> next used print holds the Scene ON rows (13 = 1 + 1 + ACTION_TRANSITION_ROWS + u 3 + 2; ROM icon 531 -> print 542, the engine 1 row -> 533).
  */
 export const BERRY_CURE_AFTER_POISON_PRINT_OFF_PAUSE_EARLY_ROWS = 3;
+/** eti2 (ROM labs eti2-cr-berry-{seed,drain}-off): the Persim cure after Confuse Ray's print, Scene OFF: its Pausex20 ends 3 rows before the executions formula's (ROM print 235 / 1719, the engine 238 / 1722), as psn4's poison case. */
+const BERRY_CURE_AFTER_CONFUSION_PRINT_OFF_PAUSE_EARLY_ROWS = 3;
+function confusionPrintBefore(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  for (let back = index - 1; back >= 0 && back >= index - 8; back -= 1) {
+    if (events[back]!.payload.kind === "message") return events[back]!.provenance?.sourceLabel === MOVE_EFFECT_CONFUSION_SCRIPT;
+  }
+  return false;
+}
 function poisonSecondaryPrintBefore(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
   for (let back = index - 1; back >= 0 && back >= index - 8; back -= 1) {
     const label = events[back]!.provenance?.sourceLabel;
@@ -8002,6 +8053,9 @@ export function projectBattleResolutionCommands(
         if (heldItemHold !== null && POISON_PRINT_CURE_BERRY_SCRIPTS.has(event.provenance?.sourceLabel ?? "") && poisonSecondaryPrintBefore(events, index)) {
           heldItemHold = Math.max(1, heldItemHold - BERRY_CURE_AFTER_POISON_PRINT_OFF_PAUSE_EARLY_ROWS);
         }
+        if (heldItemHold !== null && event.provenance?.sourceLabel === "BattleScript_BerryCureConfusionRet" && confusionPrintBefore(events, index)) {
+          heldItemHold = Math.max(1, heldItemHold - BERRY_CURE_AFTER_CONFUSION_PRINT_OFF_PAUSE_EARLY_ROWS);
+        }
         if (heldItemHold !== null) {
           commands.push(Object.freeze({
             type: "move-animation",
@@ -8084,6 +8138,8 @@ export function projectBattleResolutionCommands(
         ...(carryBeforeGlyph > 0 ? { leadFrames: (twoTurnSecondPrintLead(events, index, event, beforeRules, actionSnapshot, events[index - 1])?.leadFrames ?? 0) + carryBeforeGlyph } : {}),
         ...(endTurnChainLeadRows(events, index, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0) > 0
           ? { leadFrames: endTurnChainLeadRows(events, index, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0) } : {}),
+        ...(usedPrintAfterConfusionCureBerryLeadRows(events, index) > 0 ? { leadFrames: usedPrintAfterConfusionCureBerryLeadRows(events, index) } : {}),
+        ...(futureSightCastPrintLeadRows(event, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0) > 0 ? { leadFrames: FUTURE_SIGHT_CAST_PRINT_LEAD_ROWS } : {}),
         ...(payload.messageId === "STRINGID_TARGETFAINTED"
           || payload.messageId === "STRINGID_ATTACKERFAINTED"
           ? { faintBattler: lastFaintBattler! }
