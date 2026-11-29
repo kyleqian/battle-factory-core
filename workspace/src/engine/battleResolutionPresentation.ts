@@ -2161,6 +2161,7 @@ function winTailHoldRows(events: readonly BattleKernelSemanticEvent[], receiptIn
  * the last action's MoveEnd. The ROM runs MoveEnd's remaining cases and HandleEndTurn / DoFieldEndTurnEffects before it: its printstring
  * executes 10 rows after MoveEnd's first row (stat fall 425 -> 435, hit 323 -> 333), 3 rows later than the next action's USEDMOVE chain (n + 6 + u).
  */
+const MON_TOOK_FUTURE_ATTACK_SCRIPT = "BattleScript_MonTookFutureAttack";
 const END_TURN_PRINT_SCRIPTS: ReadonlySet<string> = new Set([
   "BattleScript_RainContinuesOrEnds",
   "BattleScript_DamagingWeatherContinues",
@@ -2171,7 +2172,7 @@ const END_TURN_PRINT_SCRIPTS: ReadonlySet<string> = new Set([
   "BattleScript_PoisonTurnDmg",
   "BattleScript_BurnTurnDmg",
   "BattleScript_CurseTurnDmg",
-  "BattleScript_MonTookFutureAttack",
+  MON_TOOK_FUTURE_ATTACK_SCRIPT,
 ]);
 const END_TURN_WEATHER_PRINT_EXTRA_ROWS = 1;
 
@@ -2327,6 +2328,20 @@ function endTurnTickAfterWeatherAnimationRows(events: readonly BattleKernelSeman
 }
 
 /**
+ * fsl1 (ROM labs fsl1-fs-psn-pl-s{2..6}, eti2-fs-psn-{pl,fo}, both scenes): the delayed Future Sight / Doom Desire landing's print (`BattleScript_MonTookFutureAttack`, started by
+ * `DoFutureAttacks` after the end-turn ticks) right after a poison / burn tick's `DoTurnDmg` bar opens END_TURN_TICK_AFTER_TICK_ROWS later than the engine's tick command ends, as the next
+ * tick's print does (the end-turn state machine's hand-off); the hit's animation, SEs 189 / 184 / 13 and hp bar move with the print (-10 on every row).
+ */
+function futureAttackLandingAfterTickLeadRows(events: readonly BattleKernelSemanticEvent[], index: number): number {
+  if (events[index]!.provenance?.sourceLabel !== MON_TOOK_FUTURE_ATTACK_SCRIPT) return 0;
+  for (let back = index - 1; back >= 0; back -= 1) {
+    const previous = events[back]!;
+    if (previous.payload.kind === "set-battler-sprite-visibility" && previous.provenance?.opcodeName === "B_SCR_OP_MOVEEND") continue;
+    return previous.payload.kind === "hp-change" && previous.provenance?.sourceLabel === "BattleScript_DoTurnDmg" ? END_TURN_TICK_AFTER_TICK_ROWS : 0;
+  }
+  return 0;
+}
+/**
  * eti2 (ROM labs eti2-cr-berry-{seed,drain}-{on,off}, T2U s2058 d2 / d1 head): the next action's used print after a confusion cure berry's print (`BattleScript_BerryCureConfusionRet+0xa`, no status icon, so the generic
  * MoveEnd transition has no receipt to count from) opens 8 + u rows after the engine's 118-row print box (u = the used print's own execution: Leech Seed 2 -> +10, Harden 4 -> +12; ROM print 753 -> 881 / 2237 -> 2367).
  */
@@ -2355,6 +2370,8 @@ function endTurnChainLeadRows(events: readonly BattleKernelSemanticEvent[], inde
   const executed = event.provenance?.instructionExecution;
   if (event.payload.kind !== "message" || executed === undefined) return 0;
   const label = event.provenance?.sourceLabel;
+  const landingAfterTick = futureAttackLandingAfterTickLeadRows(events, index);
+  if (landingAfterTick > 0) return landingAfterTick;
   const perishLead = perishCountChainLeadRows(events, index);
   if (perishLead > 0) return perishLead;
   if (label === WISH_SCRIPT) {
@@ -2800,6 +2817,25 @@ export function anchorlessPrePrintPauseFrames(event: BattleKernelSemanticEvent):
   if (instruction?.opcodeName !== "B_SCR_OP_PAUSE") return null;
   const pause = WAIT_TIME_FRAMES[instruction.operands[0]?.expression ?? ""];
   return pause === undefined ? null : pause + (ANCHORLESS_PRE_PRINT_LEAD_FRAMES[provenance.sourceLabel] ?? 0);
+}
+/**
+ * fsl1 (ROM labs fsl1-fs-psn-pl-s2, fsl1-fs-nop-pl-s4 / s10, eti2-fs-psn-{pl,fo}, both scenes): a delayed Future Sight / Doom Desire that misses (`BattleScript_MonTookFutureAttack`: printstring, waitmessage
+ * B_WAIT_TIME_LONG, `accuracycheck BattleScript_FutureAttackMiss`) reaches `BattleScript_FutureAttackMiss`: `pause B_WAIT_TIME_SHORT; setbyte; orbyte; resultmessage` ("But it failed!"). The engine printed it
+ * straight after the first print's hold; the ROM's glyph is 38 rows later (took-attack print 3692 -> 3834 against the engine's 3682 -> 3786): the pause's 32 + 6 script rows (the accuracycheck's jump, the pause,
+ * setbyte, orbyte, resultmessage and the print's first glyph). Null for any other print.
+ */
+const FUTURE_ATTACK_MISS_SCRIPT = "BattleScript_FutureAttackMiss";
+const FUTURE_ATTACK_MISS_PAUSE_TAIL_ROWS = 6;
+export function futureAttackMissPauseFrames(event: BattleKernelSemanticEvent): number | null {
+  const provenance = event.provenance;
+  if (provenance === undefined || provenance.sourceLabel !== FUTURE_ATTACK_MISS_SCRIPT || provenance.opcodeName !== "B_SCR_OP_RESULTMESSAGE") return null;
+  for (let back = 1; back <= 3 && provenance.programCounter - back >= 0; back += 1) {
+    const instruction = BATTLE_SCRIPT_PROGRAM.instructions[provenance.programCounter - back];
+    if (instruction?.opcodeName !== "B_SCR_OP_PAUSE") continue;
+    const pause = WAIT_TIME_FRAMES[instruction.operands[0]?.expression ?? ""];
+    return pause === undefined ? null : pause + FUTURE_ATTACK_MISS_PAUSE_TAIL_ROWS;
+  }
+  return null;
 }
 /**
  * hie1: the executions the interpreter spent on the way to `events[index]` and the lead the controller adds. A restart (the event's
@@ -3752,9 +3788,11 @@ function lockedContinuationPrintLead(
 ): { leadFrames: number } | null {
   const currentMove = actionSnapshot?.currentMove;
   if (currentMove === undefined || !LOCKED_CONTINUATION_MOVES.has(currentMove) || actionSnapshot!.attacker !== 1 || (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0) return null;
-  if (event.payload.kind !== "message" || event.payload.messageId !== "STRINGID_USEDMOVE" || !LOCKED_CONTINUATION_PRINT_LABELS.has(event.provenance?.sourceLabel ?? "")) return null;
+  const head = event.payload.kind === "message" && event.payload.messageId === "STRINGID_PKMNISCONFUSED" && event.provenance?.sourceLabel === CONFUSION_HEAD_SCRIPT;
+  if (!head && (event.payload.kind !== "message" || event.payload.messageId !== "STRINGID_USEDMOVE" || !LOCKED_CONTINUATION_PRINT_LABELS.has(event.provenance?.sourceLabel ?? ""))) return null;
   if ((beforeRules.battlers[1]!.status2 & BATTLE_SCRIPT_STATUS2_MASKS.STATUS2_MULTIPLETURNS) === 0) return null;
   if (previous?.provenance?.sourceLabel === "BattleScript_MoveEnd" || event.provenance?.instructionExecution === undefined) return null;
+  if (head) return { leadFrames: TWO_TURN_SECOND_PRINT_PRESS_ROWS + event.provenance.instructionExecution + LOCKED_CONTINUATION_EXTRA_ROWS };
   return { leadFrames: TWO_TURN_SECOND_PRINT_PRESS_ROWS + event.provenance.instructionExecution + LOCKED_CONTINUATION_EXTRA_ROWS };
 }
 function twoTurnSecondPrintLead(
@@ -8109,7 +8147,7 @@ export function projectBattleResolutionCommands(
           timing: Object.freeze({ minimumFrames: yawnOffLead }),
         }));
       }
-      const prePrintPause = anchorlessPrePrintPauseFrames(event);
+      const prePrintPause = anchorlessPrePrintPauseFrames(event) ?? futureAttackMissPauseFrames(event);
       if (prePrintPause !== null) {
         commands.push(Object.freeze({
           type: "move-animation",
