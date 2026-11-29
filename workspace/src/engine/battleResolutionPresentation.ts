@@ -2071,6 +2071,14 @@ const SCENE_OFF_RETURN_TO_BALL_LEAD = -3; // 1 - FORCED_RETURN_TO_BALL_HOLD_FRAM
  * first `moveend`, n the MoveEnd sprite-visibility receipts, u the next USEDMOVE's instructionExecution).
  */
 const ACTION_TRANSITION_ROWS = 6;
+/**
+ * btn2 (t2k17 lead 2; ROM labs btn2-slam-{s10a-jolteon,s10a-onix,p27-repl-golem,p27-repl-sableye,p27-repl-shuckle,p27-player-golem}-{on,off}, T2V s7770 d59): after a Baton Pass replacement's `switchinanim; waitstate;
+ * switchineffects; goto BattleScript_MoveEnd` the engine's MoveEnd receipt already sits on the ROM's `MoveEnd+0` row (E + 3, E the last blocking row), but the next action's first glyph is 14 rows after it
+ * (next script on MoveEnd+0 + 7, attackstring +13, glyph +14: the same E + 1 + d + n + 6 + u as every action transition) and the engine printed it 13 rows early in every lab, both scenes, every replacement mon.
+ * The anchor is the switch-in-animation's execution + 3 (the receipt row the switch-in command already ends on): pause = e1 - anchor - 1 + 6 + u = 13 for the kernel's e1 = ex + 5.
+ */
+const BATON_PASS_SCRIPT_LABEL = "BattleScript_EffectBatonPass";
+const BATON_PASS_SWITCH_IN_ANCHOR_ROWS = 3;
 
 /**
  * msg175 (docs/msg175-used-message-duration.md, off148 §3 Wish): rows from the MoveEnd sprite-visibility receipt's execution to the
@@ -2511,6 +2519,11 @@ function actionTransitionPauseFrames(
       anchor = event;
       break;
     }
+    // btn2: the Baton Pass replacement's `switchinanim` + `waitstate` straight into MoveEnd (no ability / hazard print between) is an anchor too.
+    if (kind === "switch-in-animation" && index === receiptIndex - 1 && event.provenance?.sourceLabel === BATON_PASS_SCRIPT_LABEL) {
+      anchor = event;
+      break;
+    }
     if (kind === "status-animation") {
       anchor = event;
       break;
@@ -2527,6 +2540,7 @@ function actionTransitionPauseFrames(
   let anchorExecution = anchor.provenance!.instructionExecution;
   let anchorRows = 0;
   if (anchor.payload.kind === "animation" || anchor.payload.kind === "status-animation") anchorExecution += 1;
+  if (anchor.payload.kind === "switch-in-animation") anchorExecution += BATON_PASS_SWITCH_IN_ANCHOR_ROWS;
   if (anchor.payload.kind === "message") {
     if (anchor.payload.messageId === "STRINGID_USEDMOVE") return null;
     if (anchor.payload.messageId === "STRINGID_EMPTYSTRING3") {
