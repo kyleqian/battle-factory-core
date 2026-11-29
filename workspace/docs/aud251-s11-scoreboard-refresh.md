@@ -1531,3 +1531,38 @@ Corpora (`rescoreAll.sh` base tree = HEAD~1 snapshot in `.integration/pin1-baset
 Census 0..199 (`lsd194Census.sh` HEAD vs HEAD~1): eventsDigest + error identical 200/200 in both scenes, type-sequence changes 0, 1 battle per scene with changed commands (the crit hold).
 
 **Left:** (a) `dre1-psfk-on` (a crit Dream Eater that faints the target): the engine has the heal bar before the SE print (the ROM prints crit, SE, heal bar, "dream was eaten"), so its rows are not comparable until that event order is looked at (the engine's Dream Eater print is missing there); (b) the first message after the Dream Eater hp bar starts 1 row short of the hp chain (psdl, pnfl, psfl: -2 against SE 14 at -1), partly recovered by the dre1 lead on the heal bar, not chased; (c) the upstream MoveUsedIsAsleep+0x3 print is -2 in all dre1 labs; (d) no corpus seed contains a crit Dream Eater, so the gain is lab-only.
+
+## lsd3 (integration lane, `src/` + `tests/`): t2k16 Next item 3, the gen:180 Leech Seed drain after the screen wore-off print
+
+Base fold-e `9cee6a253`. Scene ON :8012 first, OFF :8014 for controls (nothing started or stopped). Presentation timing only (census eventsDigest identical); no battle-rule, damage, RNG or event-order change.
+
+**Finding: the t2k16 note named the wrong head shape.** The three windows do not share an item chain. T2X s4827 d12 and d23 (+5 each) both sit after `BattleScript_SideStatusWoreOff`'s print (Light Screen / Reflect wearing off, the first end-turn print after the action's MoveEnd rows): ROM `SideStatusWoreOff+0x3` printstring -> `LeechSeedTurnDrain+0x7` is 96 rows in both (d12 558 -> 654, d23 351 -> 447), and the engine's drain command started 4 rows before the script row instead of the usual 9, so SE 180 (ROM 681 / 474), the eight SE 142, SE 179 and the "drained" print were all +5. The previous-command kinds in the t2k16 list (`prev=start`, `stat:239@move-animation`) were the window-chain labels, not the drain's predecessor. The third window, T2Z s5877 d4 (-4), is a different shape (below). Probes: `.integration/evidence/lsd3/probe/p/on/4827-d{12,23}.cmp.txt`, `probez/p/on/5877-d4.cmp.txt`.
+
+**LANDED (commit `d285b9982`, typecheck fix `36e450450`): `endTurnWoreOffPrintCommand` (`battleResolutionPresentation.ts`, next to `LEECH_SEED_DRAIN_AFTER_ITEM_HEAL_EARLY_ROWS`).** A seeded drain whose previous command is the message of `BattleScript_SideStatusWoreOff` takes the existing `afterChainedEndTurnPrint` timing (`minimumFrames` and `launchLagFrames` minus `END_TURN_PRINT_AFTER_PRINT_ROWS` = 5; the same -5 the chained end-turn print before a drain already had, ptc1); the predicate is the wore-off script label, and it also applies to Scene OFF (the OFF drain's "drained" print was +5 in the same shape). No new constant.
+
+**Lab** (`tools/integration/lsd3/makeLabs.py` -> `tools/battle-lab/lsd3-wore-{on,off}.json`; player Rattata Lv50 [Light Screen, Harden] with 252 Speed EVs, foe Rattata [Leech Seed]; turn 1 Light Screen, wore off at the end of turn 5 where the seeded player drains; turns 1 - 4 drain after MoveEnd rows and are the in-lab control). `labCompare.sh --match-damage --rows`, exact / offset / missing / extra, mass (damage equal in both): `lsd3-wore-on` SE 60 / 14 / 0 / 0 mass 58 -> **70 / 4 / 0 / 0 mass 8** (the four are the known D4 Harden SE 120 -2), PRINTS 25 / 1 mass 5 -> 26 / 0 mass 0; `lsd3-wore-off` SE 4 / 0 (unchanged), PRINTS 25 / 1 mass 5 -> **26 / 0 mass 0**. Pinned by `tests/lsd3WoreOffSeedDrain.test.ts` (SE 180 / 179 on the ROM rows of all five turns: 590 / 1698 / 2832 / 3966 / **5197**, 703 / ... / **5310**).
+
+**Existing Leech Seed labs unchanged** (same exact / offset / mass as the ldl1 / fmh1 / etp1 sections): t2k15-seedself-on and -seedfoe-on 40 / 2 / 4 (prints 11 / 0), t2k15-seednone-on 47 / 3 / 6, t2k15-seedself-off SE 3 / 0, prints 13 / 4 mass 26 (same), fmh1-fo-seed-on 39 / 0, fmh1-pl-seed-on 42 / 0, fmh1-pl-seed-off SE 3 / 0, etp1-leechseed-on 25 / 0, etp1-leechseedc-on 26 / 0, etp1-leechseed-off 1 / 0 (fmh1-fo-seed-off: damage differs, NOSEED, as before). Tests run: ldl1 / ldw1 / lsd194 / lsd198 / lsd199 / ptc2 / gate6ScreenExpiry / aud250 / etp3 / hie7 / sag130 / iu120RowsMirror / randomRoundSoak* / lbrd (244 tests) green; nothing in `tests/helpers/iu120Rows.ts` or a move script was touched.
+
+**Corpora** (`tools/integration/lsd3/score.sh TAG NAME SCENE` = shb1's `score.sh` into `.integration/evidence/lsd3/`; ON / OFF scored separately; exact / offset / mass; 0 missing / 0 extra everywhere; exact + offset unchanged in every corpus, so no seed dropped out of the TOTAL):
+
+| corpus | ON base | ON after | OFF base | OFF after |
+|---|---|---|---|---|
+| T2 | 4,663 / 1,214 / 1,737 | same | 956 / 177 / 298 | same |
+| T2X | 2,038 / 653 / 1,158 | **2,060 / 631 / 1,048** | 386 / 120 / 304 | **388 / 118 / 294** |
+| T2Y | 2,060 / 514 / 861 | same | 385 / 77 / 143 | same |
+| T2Z | 2,360 / 658 / 1,250 | same | 468 / 84 / 179 | same |
+| T2W | 2,937 / 1,255 / 2,387 | same | 511 / 118 / 220 | same |
+| T2V | 1,917 / 887 / 2,182 | same | 436 / 106 / 961 | same |
+| T2U (held out, check only) | 1,407 / 429 / 929 | same | 350 / 73 / 232 | same |
+
+Six-corpus ON mass 9,575 -> 9,465 (-110: the two T2X windows, own 100 + chained tail); OFF 2,105 -> 2,095. T2X moved by the move-animation SE class (-100), cry (-5) and battle-controller SE (-5); no other corpus row moved, so the shape never fires outside T2X in these seven corpora.
+
+**Census** 0..199, both scenes (`lsd194Census.sh`, `rst197CensusDelta.py --digest`, base `9cee6a253` vs `d285b9982`): eventsDigest + error identical 200 / 200 in ON and OFF, no type-sequence change; two battles changed commands in each scene, both the drain command (218 -> 213, seeds 50 "SUNFLORA used LEECH SEED!" and 92 "WEEZING used FACADE!"). The `tree/` copies were deleted.
+
+**Verification.** `npm run typecheck` clean (after narrowing the predicate's command type); `npm run test:gate` 361 files / 2,851 tests green; `npm run build` green. Tested code commit `36e450450` (tree `601f702d1`) on `worker/integration-20261128-234500`.
+
+**Left.**
+- T2Z s5877 d4 gen:180 **-4** (engine early): the drain follows a Giga Drain (mv 202) heal print (`AbsorbUpdateHp+0x14` message -> `AbsorbTryFainting` -> MoveEnd), ROM exec `LeechSeedTurnDrain+0x7` is command + 13 where the engine's launch lag is 9. One window, opposite sign, no lab: the next step is a Giga Drain / Mega Drain foe on a seeded player (drain-move heal message, then the end-turn drain). Do not widen the wore-off predicate to it.
+- Other drain predecessors (a Safeguard / Mist wore-off print, `BattleScript_SafeguardEnds`, Wish) have the same end-turn print shape but no lab or corpus window; the predicate names only the screen wore-off label.
+- Scene OFF `fmh1-fo-seed-off` still has a damage mismatch (not timing evidence).

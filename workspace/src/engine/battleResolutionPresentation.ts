@@ -4287,6 +4287,13 @@ const LEECH_SEED_DRAIN_IDLE_CONTROLLER_EARLY_ROWS = 9;
  * 1 row less than the engine's hp command + LEGACY_LAG + 2 (SE 180 ROM 2024 / ENG 2025, SE 142 x8, 179 and the print all +1 before this).
  */
 const LEECH_SEED_DRAIN_AFTER_ITEM_HEAL_EARLY_ROWS = 1;
+/**
+ * lsd3 (ROM lab lsd3-wore-on, T2X s4827 d12 / d23): the drain right after `BattleScript_SideStatusWoreOff`'s print (the screen's turn-end message, first in the end-turn chain) is
+ * END_TURN_PRINT_AFTER_PRINT_ROWS early like the chained one: ROM printstring (+0x3 ex1) -> LeechSeedTurnDrain+0x7 is 96 rows in both windows, the engine's command and every SE after it were 5 late.
+ */
+function endTurnWoreOffPrintCommand(events: readonly BattleKernelSemanticEvent[], command: Extract<BattleResolutionPresentationCommand, { type: "message" }>): boolean {
+  return events.find((candidate) => candidate.sequence === command.eventSequence)?.provenance?.sourceLabel === "BattleScript_SideStatusWoreOff";
+}
 const DAMAGING_WEATHER_CONTINUES: ReadonlySet<string> = new Set(["SANDSTORM_CONTINUES", "HAIL_CONTINUES"]);
 /**
  * kse1: a held item's animation right after a Rain / Sun tick (the non-damaging weathers; T2 ON s2 d10 +10, kse1-rainleftovers-on +9 on every SE and the print): the weather
@@ -8346,8 +8353,8 @@ export function projectBattleResolutionCommands(
           || (drainPrevious?.type === "switch-in" && drainPrevious.battler === 1));
         const idleLoopRows = afterIdleController && drainPrevious?.type === "general-animation" && DAMAGING_WEATHER_CONTINUES.has(drainPrevious.animation)
           ? WEATHER_LOOP_UNDAMAGED_ITERATION_ROWS * (singlesBattlerCount - 1) + WEATHER_LOOP_END_TO_DRAIN_EXEC_ROWS : 0;
-        const afterChainedEndTurnPrint = !afterIdleController && leechDrainAnimated && drainPrevious?.type === "message"
-          && drainPrevious.leadFrames === END_TURN_PRINT_AFTER_PRINT_ROWS;
+        const afterChainedEndTurnPrint = !afterIdleController && drainPrevious?.type === "message"
+          && ((leechDrainAnimated && drainPrevious.leadFrames === END_TURN_PRINT_AFTER_PRINT_ROWS) || endTurnWoreOffPrintCommand(events, drainPrevious));
         const afterItemHeal = !afterIdleController && leechDrainAnimated && drainPrevious?.type === "hp"
           && events.find((candidate) => candidate.sequence === drainPrevious.eventSequence)?.provenance?.sourceLabel === MULTI_HIT_LOOP_NESTED_ITEM_HEAL;
         const drainMinimumFrames = LEECH_SEED_DRAIN_PRE_ROWS + health.instructionExecution!
