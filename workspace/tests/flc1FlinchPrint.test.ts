@@ -70,3 +70,20 @@ describe("flc1: the flinched action's print is an action-transition print (secon
     expect(run("fsl1-fo-fo-s1-off", 21, "off").prints.filter((f) => f > 100 && f < 400)).toContain(194);
   }, 240000);
 });
+
+// flc1 (b): Fake Out's Scene ON body (labs fsl1-fo-{pl,fo,sand}-s1-on: the A script runs 65 -> 150, effectiveness SE 13 at 153, hit controller 154 = A end + 4, hp bar 188) is a shape-A body:
+// its window was the ROM's A length + 3 rows, so the hit controller, the hp bar and the flinched action's print after it ran 7 rows early (hit animation 146, flinch print 244 / 236 with the rule above).
+describe("flc1: Fake Out's first-turn hit in Scene ON is a shape-A body (ROM rows)", () => {
+  const FAKE_OUT_ON: ReadonlyArray<readonly [string, number, number, number]> = [
+    ["fsl1-fo-pl-s1-on", 0, 153, 247], // player Fake Out, foe Harden
+    ["fsl1-fo-fo-s1-on", 21, 157, 249], // the foe's Fake Out (the player is slower)
+    ["fsl1-fo-sand-s1-on", 0, 153, 245], // the foe answers with Sandstorm
+  ];
+  for (const [lab, seed, se13, flinch] of FAKE_OUT_ON) {
+    it(`${lab}: hit SE 13 at ${se13}, flinch print ${flinch}`, () => {
+      const { se, prints } = run(lab, seed, "on");
+      expect(se[13]![0]).toBe(se13);
+      expect(prints.filter((f) => f > 100 && f < 400)).toContain(flinch);
+    }, 240000);
+  }
+});
