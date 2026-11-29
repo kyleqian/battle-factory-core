@@ -2080,6 +2080,19 @@ const CHARGE_TURN_OPENER_SCENE_ON_ROWS = -8;
 function isChargeTurnOpener(event: BattleKernelSemanticEvent): boolean {
   return event.payload.kind === "message" && event.payload.messageId === "STRINGID_EMPTYSTRING3" && event.provenance?.sourceLabel === CHARGE_TURN_SCRIPT;
 }
+/**
+ * hbt1 (ROM labs dig1-{player,foe}-{bell,bellctl}-{on,off}, hbt1-{tackle-{player,foe},asleep-foe}-{on,off}, T2W s2299 d17 / d21 / d25, T2Z s5877 d12): the action after a Heal Bell (anchor: the status icon update of
+ * `BattleScript_PartyHealEnd`) starts 4 rows later than the generic rule counts: a plain USEDMOVE print (Harden, Tackle, the Dig strike) and Scene OFF's Dig charge opener 4 rows; Scene ON's "is in love" and Dig
+ * charge opener, which already carry `iconSecondRow`, 3; Scene ON's "fast asleep" 1 (its sleep-counter status write is presented after the pause). Other next prints, and Scene OFF's pre-move prints, stay unmeasured: 0.
+ */
+const HEAL_BELL_TAIL_ROWS = 4;
+const HEAL_BELL_TAIL_ASLEEP_SCENE_ON_ROWS = 1;
+function healBellTailRows(nextPrint: string, sceneOn: boolean, iconSecondRow: number): number {
+  if (nextPrint === "STRINGID_USEDMOVE" || nextPrint === "STRINGID_EMPTYSTRING3") return HEAL_BELL_TAIL_ROWS - (sceneOn ? iconSecondRow : 0);
+  if (!sceneOn) return 0;
+  if (nextPrint === "STRINGID_PKMNINLOVE") return HEAL_BELL_TAIL_ROWS - iconSecondRow;
+  return nextPrint === "STRINGID_PKMNFASTASLEEP" ? HEAL_BELL_TAIL_ASLEEP_SCENE_ON_ROWS : 0;
+}
 /** gsp2: the wake-up print is a transition print (Scene ON; bbk1: Scene OFF too, ROM labs wkl1m-wakeup-{player,foe}-off MoveEnd -> print +15 the engine had no pause for). */
 const WAKE_UP_ACTION_TRANSITION_NEXT_PRINT = "STRINGID_PKMNWOKEUP";
 /**
@@ -2440,7 +2453,9 @@ function actionTransitionPauseFrames(
   // sta3 (aud242g dreameater, ROM): before a pre-move print the status icon's second controller row (production presents one frame) is one more row.
   const iconSecondRow = anchor.payload.kind === "status-icon-update" && usedIsPreMove ? 1 : 0;
   const boundaryRows = usedEvent !== null && inSegmentTurnBoundary(events, receiptIndex, usedEvent) ? IN_SEGMENT_TURN_BOUNDARY_ROWS : 0;
-  const frames = e1 - anchorExecution - 1 + ACTION_TRANSITION_ROWS + used - presented - statusFramesAfter + iconSecondRow + inLoveRows + endTurnRows + anchorRows + boundaryRows;
+  const healBellRows = anchor.provenance?.sourceLabel === "BattleScript_PartyHealEnd" && usedEvent !== null && usedEvent.payload.kind === "message"
+    ? healBellTailRows(usedEvent.payload.messageId, sceneOn, iconSecondRow) : 0;
+  const frames = e1 - anchorExecution - 1 + ACTION_TRANSITION_ROWS + used - presented - statusFramesAfter + iconSecondRow + inLoveRows + endTurnRows + anchorRows + boundaryRows + healBellRows;
   return frames > 0 ? { frames, rowsToReceipt: e1 - anchorExecution - 1 - presented } : null;
 }
 
