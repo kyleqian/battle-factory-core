@@ -703,7 +703,18 @@ function multiHitResultBeforeHitsPrint(events: readonly BattleKernelSemanticEven
 }
 /** mhe1 (ROM probe T2X s7778 d9, Comet Punch x5): every hit after the 2nd repeats every 107 rows in the ROM (`DoMultiHit+0x1b` 156 / 263 / 370 / 477); the engine's later hits ran 100 (hit 1 -> 2: 109). */
 const MULTI_HIT_LATER_HIT_BOX_ROWS = 7;
-function hitAllLoopEmptyBoxTiming(events: readonly BattleKernelSemanticEvent[], index: number): BattleMessageTiming | null {
+/** mhf1 (ROM labs mhf1-{dk1,bm1}-{p,f}-{on,off}, T2T s8651 d4): a `BattleScript_DoMultiHit` loop that ends after hit 1 (the kill) closes like a Scene OFF hit 2+ box in either scene: it lasts to the PrintStrings print - 1 (the 24-row text minimum was +5 .. +10 late). */
+const MULTI_HIT_ONE_HIT_LOOP_LABEL = "BattleScript_DoMultiHit";
+const MULTI_HIT_OWN_SCRIPT_LABELS: ReadonlySet<string> = new Set(["BattleScript_DoMultiHit", "BattleScript_MultiHitLoop", "BattleScript_MultiHitPrintStrings", "BattleScript_MultiHitEnd"]);
+/** The loop's own scripts (box, PrintStrings, MultiHitEnd) run straight into the faint chain: the one-hit loop's hit was the kill (T2X s7778's one-hit loops that end without a faint are not this shape). */
+function multiHitLoopEndsInFaint(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  for (let i = index + 1; i < events.length; i += 1) {
+    if (MULTI_HIT_OWN_SCRIPT_LABELS.has(events[i]!.provenance?.sourceLabel ?? "")) continue;
+    return events[i]!.payload.kind === "play-faint-cry";
+  }
+  return false;
+}
+export function hitAllLoopEmptyBoxTiming(events: readonly BattleKernelSemanticEvent[], index: number): BattleMessageTiming | null {
   const event = events[index];
   const label = event?.provenance?.sourceLabel ?? "";
   const loopBox = MULTI_HIT_LOOP_BOX_EXTRA_ROWS.has(label);
@@ -722,7 +733,7 @@ function hitAllLoopEmptyBoxTiming(events: readonly BattleKernelSemanticEvent[], 
   const extra = !continues ? 0 : shapeA ? 0 : MULTI_HIT_LOOP_BOX_EXTRA_ROWS.get(label)! + (multiHitLoopAfterBox(events, index) ? MULTI_HIT_LATER_HIT_BOX_ROWS : 0);
   // mho1: in Scene OFF the closing box of any completed loop also lasts to the PrintStrings print (ROM: the loop's `printstring` falls straight into `resultmessage` / HITXTIMES; the 24-row text minimum was +24 late).
   const offFinal = loopBox && !continues && !shapeA && event?.payload.kind === "message" && event.payload.messageId === "STRINGID_EMPTYSTRING3"
-    && multiHitLoopSceneOff(events, index) && multiHitLoopAfterBox(events, index, true);
+    && ((multiHitLoopSceneOff(events, index) && multiHitLoopAfterBox(events, index, true)) || (label === MULTI_HIT_ONE_HIT_LOOP_LABEL && !multiHitLoopAfterBox(events, index, true) && multiHitLoopEndsInFaint(events, index)));
   // mhe1 (ROM labs mhe1-dk-{a,b}-on, T2Y s2736 d1 Fury Swipes): a completed non-shape-A loop's closing box in Scene ON lasts to the PrintStrings print too (box exec 361 -> HITXTIMES exec 376, 15 rows); the 24-row minimum put the HITXTIMES print and every row after it ~18 late. A plain (non-shape-A) body's hit-animation command starts 6-7 rows before the ROM's `DoMultiHit+0x1f` row (SE 13 plays inside it), so the hp-bar -> box gap runs that much short: MULTI_HIT_FINAL_BOX_PLAIN_BODY_ROWS.
   const onFinal = loopBox && !continues && !shapeA && !offFinal && event?.payload.kind === "message" && event.payload.messageId === "STRINGID_EMPTYSTRING3"
     && !multiHitLoopSceneOff(events, index) && multiHitLoopAfterBox(events, index, true);
