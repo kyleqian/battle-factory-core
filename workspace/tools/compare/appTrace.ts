@@ -2891,6 +2891,7 @@ export function labBackedStageOptions(json: LabScenario, lab: string): { options
       forcedPartyLabParty: [player[0]!.partyMember, player[1]!.partyMember, player[2]!.partyMember],
       usedMessageHoldFrames: 0,
       sceneOffNoAnimations: scene === "off",
+      firstTurn: true,
     },
   };
 }

@@ -55,3 +55,19 @@ describe("fsl1: the Future Sight landing after a poison tick and a missed landin
     expect(run("fsl1-fs-nop-pl-s4-on", 1, "on").prints.filter((f) => f > 3600 && f < 3900)).toEqual([3620, 3762]);
   }, 240000);
 });
+
+// fsl1 (b): a ROM lab starts a fresh battle, so both staged battlers carry isFirstTurn 1 (labBackedStageOptions `firstTurn`): the first Fake Out hits (SE 229 / 205 / 13, flinch) and only the later ones fail.
+// Without it the lab engine failed the first Fake Out too ("But it failed!" on turn 1, no SE 229 / 205, the Harden after it one turn early).
+describe("fsl1: a lab's first Fake Out hits and the later ones fail (ROM lab fsl1-fo-pl-s1-on)", () => {
+  it("turn 1 hit: SE 229 / 205 at 66 / 82; turn 2 failure: used print 1503, 'But it failed!' 1560, Harden SE 120 at 1682", () => {
+    const { se, prints } = run("fsl1-fo-pl-s1-on", 1, "on");
+    expect([se[229], se[205]]).toEqual([[66], [82]]);
+    expect(prints.filter((f) => f > 1400 && f < 1700)).toEqual([1503, 1560, 1652]);
+    expect(se[120]!.filter((f) => f > 1600 && f < 1800)).toEqual([1682, 1710]);
+  }, 240000);
+  it("fsl1-fo-pl-s1-off (Scene OFF): turn 1 hit SE 13 at 98 and no SE 229 / 205; failure prints 1503 / 1560", () => {
+    const { se, prints } = run("fsl1-fo-pl-s1-off", 1, "off");
+    expect([se[13]![0], se[229]]).toEqual([98, undefined]);
+    expect(prints.filter((f) => f > 1400 && f < 1700).slice(0, 2)).toEqual([1503, 1560]);
+  }, 240000);
+});
