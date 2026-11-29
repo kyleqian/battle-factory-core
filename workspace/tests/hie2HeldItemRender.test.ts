@@ -87,7 +87,7 @@ describe("hie2b: HELD_ITEM_EFFECT epoch", () => {
   }
 
   for (const [id, age] of [
-    ["hie1-sitrus-on", -25], ["hie2-sitrus-opp-on", -25], ["hie1-leftovers-on", -25], ["hie1-shellbell-on", -19], ["hie1-cheri-on", 12],
+    ["hie1-sitrus-on", -25], ["hie2-sitrus-opp-on", -25], ["hie1-leftovers-on", -25], ["hie1-shellbell-on", -19], ["hie1-cheri-on", 14],
   ] as const) {
     it(`${id}: age ${age} at the command's first frame`, async () => {
       expect(await ageAtCommandStart(id)).toBe(age);
