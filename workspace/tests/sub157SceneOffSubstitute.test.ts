@@ -180,9 +180,8 @@ describe("sub157: Scene OFF Substitute / Transform keep the controller move anim
       expect(pauses(a).some((x: any) => x.actionTransition !== undefined)).toBe(false);
       // sta3: the pause into a sleeping battler's pre-move print (its `status` counter write precedes the print) exists in Scene ON only: the OFF status command is unmeasured (docs/aud249 sta3).
       if (pauses(a).length === 0 && pauses(b).length === 1) continue;
-      // pmk1: before an "is in love" head (BattleScript_MoveUsedIsInLove) Scene ON's pause is 2 rows longer than OFF's (ROM Scene ON glyph row; OFF keeps gsp3's -2, T2 OFF unchanged).
-      const inLoveRows = a.nextIsInLove ? 2 : 0;
-      expect(pauses(b).map((x: any) => x.timing)).toEqual(pauses(a).map((x: any) => ({ ...x.timing, minimumFrames: x.timing.minimumFrames + inLoveRows })));
+      // ofs1 (c): before an "is in love" head (BattleScript_MoveUsedIsInLove) the OFF pause no longer keeps gsp3's ON-fitted -2 (ROM lab hbt1-inlove-foe-off prints exact at 0), so the two scenes' pauses are equal.
+      expect(pauses(b).map((x: any) => x.timing)).toEqual(pauses(a).map((x: any) => x.timing));
     }
     const stripped = (u: any) => ({ ...u, commands: u.commands.filter((x: any, i: number, all: any[]) => !transitionPause(x, i, all)) });
     expect(off.map(stripped)).toEqual(on.map(stripped));
