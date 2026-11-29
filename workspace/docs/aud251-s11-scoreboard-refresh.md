@@ -1724,3 +1724,53 @@ OFF (420): **s3338 d9 `ctl-hit:12` -75 (225)**, **s8651 d4 `cry@faint` +16 x 5 r
 **Scratch measurement.** None; no `recipe.patch`. Probe artifacts are in `.integration/evidence/t2t1/an-t2t/p/` (and `an-t2u/p/on/2142-d4`, `an-t2z/p/on/5877-d4`, which was probed only to confirm the +4 / drain shapes).
 
 **Verification.** Measurement / tooling-only step ("Evidence, test, or tooling only" with no production module changed): `git diff a1b09901e -- src tests` empty; the committed files are `tools/integration/t2t1/` (new) and `tools/integration/t2u1/{score.sh,an.sh}` (an optional corpus argument and `T2U1_OUT`, default behaviour unchanged) plus this section; no ledger or handoff file edited (PROGRESS.md / ISSUES.md / ROADMAP.md / PAPERCUTS.md / `docs/cax31-session-handoff.md` untouched); no test:gate / build / census / `npm test` run (the step excludes them: nothing in the engine moved). The numbers are rescores of the committed engine; the capture is ROM-only.
+
+## hbt1 (integration lane, measurement only; Scene ON first, OFF checked): the Heal Bell tail -> next action (dig1 "Left", ISSUES #219)
+
+Base a1b09901e (engine `dde454923`, ENGINE_BUILD eb-5bb4335eb7e2891d). **The recipe is not landed: `git diff a1b09901e -- src tests` is empty.** Ready to apply from the repository root: `git apply workspace/tools/integration/hbt1/recipe.patch` (src, +17 / -1 in `battleResolutionPresentation.ts`) and `git apply workspace/tools/integration/hbt1/recipe-test.patch` (the Tier-1 pin `tests/hbt1HealBellTail.test.ts`, 4 tests: fails 3 / 3 labs groups on the base, green with the recipe). Both were `git apply --check`ed on the clean tree. Every number below was measured WITH the recipe applied on a scratch copy, which was then reverted.
+
+**Source term.** The ROM's rows after the Heal Bell animation are `BattleScript_EffectHealBell+0xc` (print) -> `CheckHealBellMon2Unaffected+0x0` -> `BattleScript_PartyHealEnd+0x0` / `+0x2` -> `BattleScript_MoveEnd+0x0` -> the next action's first row (lab dig1-foe-bellctl-on: icon row 400, MoveEnd 407, `EffectDefenseUp+0` 414, used print 419). The engine's anchor is the `status-icon-update` of `BattleScript_PartyHealEnd` (the engine's `actionTransitionPauseFrames` anchor, ex 76, next receipt ex 80); the generic trn176 count (13 pause frames) puts the next print 4 rows early for every next action: a plain move (Harden, Tackle, the Dig strike) -4 in both scenes. dig1's lab already showed the Dig strike -4, the charge turn -3 and a plain Harden -4, i.e. it is the Heal Bell tail and not Dig.
+
+**Recipe** (`actionTransitionPauseFrames`, new `healBellTailRows(nextPrint, sceneOn, iconSecondRow)`): for an anchor with `sourceLabel === "BattleScript_PartyHealEnd"` add rows to the pause by the next action's first print:
+- `STRINGID_USEDMOVE` (plain move, strike): +4 in both scenes; the Dig charge opener (`STRINGID_EMPTYSTRING3`): +4 Scene OFF, +3 Scene ON (`iconSecondRow` already adds the status icon's second row before a pre-move print, so the 4 are 4 - 1);
+- Scene ON `STRINGID_PKMNINLOVE`: +3 (the same composition; one corpus window, T2W s2299 d25: -3 -> 0, no lab);
+- Scene ON `STRINGID_PKMNFASTASLEEP`: +1 (lab hbt1-asleep-foe-on SE 197 -1 -> 0 in both asleep turns, and T2Z s5877 d12 -1 -> 0);
+- every other next print, and Scene OFF's pre-move prints: 0 (unmeasured). A first draft with a flat +4 for all prints put the asleep window at +3 and the in-love window at +1 (T2Z 1,250 -> 1,252), which is why the term is per print.
+
+**Labs** (`labCompare.sh --match-damage [--max-seed 600] --rows`, ON first, ROM captures reused between the base and recipe runs; SE mass = sum |ENG - ROM|). dig1's existing Heal Bell labs (`dig1-{player,foe}-{bell,bellctl}-{on,off}`, Heal Bell -> Dig / Harden, both sides, both scenes) plus new `tools/battle-lab/hbt1-*.json` from `tools/integration/hbt1/makeLabs.py` (`hbt1-tackle-{player,foe}-{on,off}`: Heal Bell -> Tackle, damage matched by seed 204 / 562; `hbt1-asleep-foe-{on,off}`: the player Tackles then Heal Bells, the foe Rests then is asleep):
+
+| lab | SE before -> after (mass) | note |
+|---|---|---|
+| dig1-player-bell-on | 69 -> 5 | residual: the turn-4 Heal Bell after a Dig charge turn +1 (5 SE, separate term) |
+| dig1-foe-bell-on | 38 -> **0** | exact (27 / 27) |
+| dig1-player-bellctl-on / dig1-foe-bellctl-on | 42 -> 6 / 42 -> 6 | Harden SE 120 +0; the residual is the second SE 120 -2 (the known unnamed Harden term, 3 rows per lab) |
+| dig1-player-bell-off | 24 -> **0** | damage differs on hit 2 (ROM -36 / ENG -40, NOSEED), so only the first SE 13 is clean timing evidence |
+| dig1-foe-bell-off / dig1-player-bellctl-off / dig1-foe-bellctl-off | 4 -> **0** / 12 -> **0** / 12 -> **0** | exact |
+| hbt1-tackle-player-on / -foe-on | 54 -> 42 / 54 -> 42, print mass 12 -> **0** | the residual is Tackle's own SE 139 missing (no body adapter) and SE 13 -14 behind it |
+| hbt1-tackle-player-off / -foe-off | 12 -> **0** / 12 -> **0** | exact; prints 12 -> 0 |
+| hbt1-asleep-foe-on | 37 -> 35 | SE 197 (sleep animation) +0 both turns; residual Tackle SE 139 / 13 and the Rest SE 197 -21 |
+| hbt1-asleep-foe-off | 0 -> 0 | one SE only |
+
+**Corpora** (`tools/integration/t2u1/score.sh NAME on|off`, ON and OFF scored separately; base = `.integration/validation/sv-20261128/final-corpora`; exact / offset / mass, 0 missing / 0 extra everywhere; evidence `.integration/evidence/hbt1b` (OFF and the first ON run) and `hbt1c` (final ON run), each seven corpora). Aligned seeds unchanged: T2 25 ON / 24 OFF, the others 12 / 12.
+
+| corpus | ON base | ON after | OFF base | OFF after |
+|---|---|---|---|---|
+| T2 | 4,663 / 1,214 / 1,737 | same | 956 / 177 / 298 | same |
+| T2X | 2,060 / 631 / 1,048 | same | 388 / 118 / 294 | same |
+| T2Y | 2,064 / 510 / 839 | same | 385 / 77 / 143 | same |
+| T2Z | 2,360 / 658 / 1,250 | **2,361 / 657 / 1,249** | 468 / 84 / 179 | same |
+| T2W | 2,947 / 1,245 / 2,347 | **2,959 / 1,233 / 2,302** | 511 / 118 / 220 | **513 / 116 / 212** |
+| T2V | 1,917 / 887 / 2,182 | same | 436 / 106 / 961 | same |
+| T2U (held out, check only) | 1,407 / 429 / 929 | same | 350 / 73 / 232 | same |
+
+Six-corpus ON mass 9,403 -> 9,357 (-46), OFF 2,095 -> 2,087 (-8); T2U unchanged. Only seeds T2W s2299 (ON, OFF) and T2Z s5877 (ON) move (`tools/integration/hbt1/rowDiff.py BASE AFTER SEED SCENE` lists the changed rows): T2W s2299 ON res17 SE 141 / 13 -4 -> 0, res21 the Dig strike and the Heal Bell SE 141 / 13 / 152 x3 / 228 / 102 -4 -> 0 (the dig1 d17 / d21 windows), res25 the Attract SE 212 x3 -3 -> 0; OFF res17 / res21 SE 13 -4 -> 0; T2Z s5877 res12 SE 197 -1 -> 0. No row got worse.
+
+**Census** 0..199 (`lsd194Census.sh` WORKTREE vs HEAD, `rst197CensusDelta.py --digest`): eventsDigest + error identical 200 / 200 in ON and OFF, 0 type-sequence changes. Changed commands: ON 5 battles (the histogram names seeds 54, 86, 144, 179; all the pause `move-animation` command right after a Heal Bell's status-icon command, 4 frames longer; seed 86 is the +1 asleep case), OFF 4 battles (the histogram names seeds 54, 144, 179; the same pause, 4 frames; the asleep term is Scene ON only, so the OFF arm was run on the +4 draft whose OFF code path is identical to the final recipe's).
+
+**Verification.** `npm run typecheck` clean with the recipe. Tests run with the recipe and the pin applied (140 files, 4,832 tests green, 2 vitest workers): `tests/hbt1HealBellTail.test.ts` plus every test file mentioning actionTransition / trn176 / trn178 / trn181 / dig1 / chg4 / iu120 / Heal Bell / sleep (the presentation timing pins, `iu120RowsMirror`, `playableAnimationIntegration`, `pau1TimingPauseMark`, `spriteOrderAbsInvRoutes`, ...). Not run (no src/tests change was committed): the full `npm test` / `npm run build`; the lander must run them.
+
+**Left.**
+- Harden's second SE 120 -2 (dig1-*-bellctl-on, every Harden in the labs, with or without a Heal Bell): the unnamed Harden term.
+- dig1-player-bell-on turn-4 Heal Bell after a Dig charge turn +1 (5 SE rows; the foe lab is exact): a charge-turn -> next-turn boundary term, player side only.
+- Scene OFF "is in love" / "fast asleep" / other pre-move prints after Heal Bell: no lab; the recipe leaves them at 0.
+- dig1's other windows (Fake Out failure -> strike, T2X s1328 d4 / d16; charge-after-hit) are untouched.
