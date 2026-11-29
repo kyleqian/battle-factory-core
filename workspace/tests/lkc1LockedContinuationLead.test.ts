@@ -158,3 +158,14 @@ describe("pdc1: the in-segment turn boundary before a locked continuation", () =
     expect(pauses).toContain(21);
   });
 });
+
+// lhp1 (docs/aud251-s11-scoreboard-refresh.md "lhp1"; ROM labs lhp1-ro-s{1..4}-on, T2T s8651 d4): a foe's confused Rollout continuation that is the turn's first action prints BattleScript_MoveUsedIsConfused's
+// head from the same press + 6 rows as the used print (EffectRollout+0 -> attackcanceler -> the head's `printstring`, u = 2): 6 + 2 + 1 = 9 lead rows, the whole segment -9 without them. Census seed 157 (Voltorb's Rollout).
+const confusedHeadLeads = (seed: number, scene: "on" | "off") => battleSegments(seed, scene).flatMap((s) => s.commands.filter((c, i) => c.type === "message" && i === 0
+  && s.events.some((e) => e.provenance?.sourceLabel === "BattleScript_MoveUsedIsConfused" && e.payload.actionSnapshot?.currentMove === 205 && e.payload.actionSnapshot?.attacker === 1)).map((c) => c.leadFrames));
+describe("lhp1: the foe's confused Rollout continuation head", () => {
+  it("seed 157 Scene ON: the confusion head carries 9 lead rows, Scene OFF none", () => {
+    expect(confusedHeadLeads(157, "on")).toContain(9);
+    expect(confusedHeadLeads(157, "off").every((l) => l === undefined)).toBe(true);
+  });
+});
