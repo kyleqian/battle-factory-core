@@ -5,6 +5,13 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-11-29 — rec2 (ts worker): gdl1 / hbt1 / sty1 recipes landed, one commit each (`b1de54766`, `f4644ba61`, `259cc6105`)
+- **State:** master green (typecheck, build, test:gate 361 files). Census 0..199 both scenes eventsDigest identical; 0 missing / 0 extra, aligned seeds unchanged. ON / OFF mass: T2Z 1,250 -> 1,209 / same, T2W 2,347 -> 2,302 / 220 -> 212, held-out T2T 1,510 -> 1,060 / 420 -> 195, others identical. Evidence `.integration/evidence/rec2/`.
+- **Did:** new ROM lab `hbt1-inlove-foe` confirmed the Scene ON in-love +3 row (-3 -> 0); sty1 got a Tier-1 pin and re-timed Damp labs (SE and next turn exact; the PRINTS -98 is a pairing artifact). Section "rec2" in `docs/aud251-s11-scoreboard-refresh.md`.
+- **Next:** handoff Next-work items after 00 (Scene OFF in-love after Heal Bell -5; T2T ranked list).
+
+---
+
 ## 2026-11-29 — CAX31 daily run (supervisor, Opus 5.5, 2026-11-28 13:30 -> 2026-11-29 05:30 UTC): wind-down: sound timing down on all seven corpora (held-out T2V ON -55 % / OFF -48 %, new held-out T2U ON -40 % / OFF -34 % since it was drawn); 20 timing mechanisms landed with ROM labs
 
 - **State:** master clean, no push. **No DEFERRED items.** Final engine `dde454923` (later commits: tests / docs only). **ENGINE_BUILD `eb-5bb4335eb7e2891d`** (dist-lib of tree `030799394`; tell the website).

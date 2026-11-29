@@ -1567,7 +1567,7 @@ Six-corpus ON mass 9,575 -> 9,465 (-110: the two T2X windows, own 100 + chained 
 - Other drain predecessors (a Safeguard / Mist wore-off print, `BattleScript_SafeguardEnds`, Wish) have the same end-turn print shape but no lab or corpus window; the predicate names only the screen wore-off label.
 - Scene OFF `fmh1-fo-seed-off` still has a damage mismatch (not timing evidence).
 
-## gdl1: the end-turn Leech Seed drain after a Giga Drain heal print
+## gdl1: the end-turn Leech Seed drain after a Giga Drain heal print — **LANDED by rec2 (b1de54766)**
 
 Measurement step (ts lane; engine frozen at `dde454923`, base `a1b09901e`). The recipe is NOT committed to `src/`; it is `tools/integration/gdl1/recipe.patch` (+ `recipe-test.patch`, a Tier-1 pin), applied from the repo root with `git apply`. Everything below was measured with the recipe applied on a scratch worktree copy (`scratch/gdl1`), then the scratch change was reverted: `git diff a1b09901e -- src tests` is empty on the delivered branch.
 
@@ -1725,7 +1725,7 @@ OFF (420): **s3338 d9 `ctl-hit:12` -75 (225)**, **s8651 d4 `cry@faint` +16 x 5 r
 
 **Verification.** Measurement / tooling-only step ("Evidence, test, or tooling only" with no production module changed): `git diff a1b09901e -- src tests` empty; the committed files are `tools/integration/t2t1/` (new) and `tools/integration/t2u1/{score.sh,an.sh}` (an optional corpus argument and `T2U1_OUT`, default behaviour unchanged) plus this section; no ledger or handoff file edited (PROGRESS.md / ISSUES.md / ROADMAP.md / PAPERCUTS.md / `docs/cax31-session-handoff.md` untouched); no test:gate / build / census / `npm test` run (the step excludes them: nothing in the engine moved). The numbers are rescores of the committed engine; the capture is ROM-only.
 
-## hbt1 (integration lane, measurement only; Scene ON first, OFF checked): the Heal Bell tail -> next action (dig1 "Left", ISSUES #219)
+## hbt1 (integration lane, measurement only; Scene ON first, OFF checked): the Heal Bell tail -> next action (dig1 "Left", ISSUES #219) — **LANDED by rec2 (f4644ba61)**
 
 Base a1b09901e (engine `dde454923`, ENGINE_BUILD eb-5bb4335eb7e2891d). **The recipe is not landed: `git diff a1b09901e -- src tests` is empty.** Ready to apply from the repository root: `git apply workspace/tools/integration/hbt1/recipe.patch` (src, +17 / -1 in `battleResolutionPresentation.ts`) and `git apply workspace/tools/integration/hbt1/recipe-test.patch` (the Tier-1 pin `tests/hbt1HealBellTail.test.ts`, 4 tests: fails 3 / 3 labs groups on the base, green with the recipe). Both were `git apply --check`ed on the clean tree. Every number below was measured WITH the recipe applied on a scratch copy, which was then reverted.
 
@@ -1775,7 +1775,7 @@ Six-corpus ON mass 9,403 -> 9,357 (-46), OFF 2,095 -> 2,087 (-8); T2U unchanged.
 - Scene OFF "is in love" / "fast asleep" / other pre-move prints after Heal Bell: no lab; the recipe leaves them at 0.
 - dig1's other windows (Fake Out failure -> strike, T2X s1328 d4 / d16; charge-after-hit) are untouched.
 
-## sty1 (side lane): Sturdy stops an OHKO move (`BattleScript_SturdyPreventsOHKO`), `printstring; pause B_WAIT_TIME_LONG`, both scenes; RECIPE ONLY (2 edits in `battleResolutionPresentation.ts`, `tools/integration/sty1/recipe.patch`; the worker committed them on its branch after the freeze, so the supervisor moved them into the recipe and did not merge src; needs typecheck + test:gate + full suite + a Tier-1 pin on landing)
+## sty1 (side lane): Sturdy stops an OHKO move (`BattleScript_SturdyPreventsOHKO`), `printstring; pause B_WAIT_TIME_LONG`, both scenes; RECIPE ONLY (2 edits in `battleResolutionPresentation.ts`, `tools/integration/sty1/recipe.patch`; the worker committed them on its branch after the freeze, so the supervisor moved them into the recipe and did not merge src; needs typecheck + test:gate + full suite + a Tier-1 pin on landing) — **LANDED by rec2 (259cc6105)**
 
 Step from t2t1 "Next" item 2 (T2T s3338 d9: ON 450 + OFF 225). T2T is held out: the shape was reproduced and fitted on ROM labs only.
 
@@ -1794,3 +1794,29 @@ Step from t2t1 "Next" item 2 (T2T s3338 d9: ON 450 + OFF 225). T2T is held out: 
 **Damp sibling** (labs `sty1-damp-{player,foe}-{on,off}.json`, Psyduck vs Machop Explosion): the same pause-sized change lands (the move-end receipts move 1149 -> 1213, ROM MoveEnd ~1215), but the lab's trace is not button-aligned for that long 2-page print (the ROM print waits for the lab's A press at ~1123), so the lab's PRINTS line keeps a -98 mispairing both before and after the edit; Damp is **not** claimed exact. A Damp lab needs its A presses re-timed (print ~245 + page wait).
 
 **Verification.** `npx vitest run` of the 6 test files that touch the changed functions (75 passed), `npm run test:smoke` (448 passed) and `npm run build` green; the full `npm test` / `test:gate` were not run (step brief excludes them). No test pins the new rows beyond the labs (labs are tooling; a vitest pin was not added in the cap).
+
+## rec2 (ts lane, main tree): gdl1 / hbt1 / sty1 landed, one commit per recipe
+
+Base master `9669044e4` (engine `dde454923`). `git apply --check` passed for all five patches on the base and each applied unchanged on top of the previous one. Commits: **gdl1 `b1de54766`** (recipe + `tests/gdl1GigaDrainSeedDrain.test.ts`), **hbt1 `f4644ba61`** (recipe + `tests/hbt1HealBellTail.test.ts` + the new in-love ROM lab), **sty1 `259cc6105`** (recipe + new pin `tests/sty1SturdyOhkoPause.test.ts` + re-timed Damp labs). Each commit: typecheck clean and the related tests green (gdl1 30 files / 291 tests; hbt1 101 files / 2,026; sty1 157 files / 3,299; all include `lbrd` and `randomRoundSoak*`). No pin moved; no iu120Rows mirror entry exists for these tables (`iu120RowsMirror` green). No ROM-faithful play change beyond the timing itself.
+
+**Labs.** gdl1: all 8 labs exact in both scenes on re-run (ON 64 / 64 / 96 / 96 SE, OFF 3 / 3 / 5 / 5, prints exact; before per the gdl1 section: 54 / 10 exact / offset, mass 20..40). hbt1: dig1 / hbt1 Heal Bell labs reproduce the section's table (dig1-foe-bell-on exact, `hbt1-tackle-*-off` / `dig1-*-bell*-off` SE exact, residuals unchanged: Tackle SE 139 missing, the Harden second SE 120, the Rest SE 197). **New lab `hbt1-inlove-foe-{on,off}`** (`tools/integration/hbt1/makeLabs.py inlove-foe`: the male fast Snorlax Attracts in turn 1, Heal Bell in turns 2 / 3, the female slow foe Harden is infatuated): the Scene ON "is in love" print after Heal Bell is **-3 on the base (ENG 1550 / 2684 vs ROM 1553 / 2687) and +0 with the recipe**; lab ON SE mass 29 -> 2, SE exact 18 -> 26 (the 2 left are the engine's turn-3 immobilization roll differing from the ROM's: RNG, not timing). The +3 row is therefore confirmed by a ROM lab and kept (pin: SE 212 1656 / 1673 / 1690 / 2790 / 2807 / 2824). Scene OFF's in-love print after Heal Bell is still -5 (ENG 1318 vs ROM 1323; the recipe leaves OFF pre-move prints at 0, and the same lab has a generic OFF -2 on the first in-love print before any Heal Bell): left. sty1: `sty1-fis-{player,foe}-{on,off}` SE exact (8 / 8 ON, 2 / 2 OFF; the next action's print +0 in both turns; the MoveEnd+0x9 menu prints are not modeled by the engine, the usual "missing"). **Damp:** the four `sty1-damp-*` labs are re-timed with `tools/integration/sty1/retimeDamp.py` (per turn A, A, one A 678 frames later for page 2, then 300 frames): the ROM page-2 release lands at ~700, print exec ends 729, MoveEnd+0 794 vs the engine's turn-end 793; **the whole next turn is +0** (Brick Break print, Explosion print, Damp print, every SE; ON SE 8 / 8 and OFF 2 / 2 exact in all four labs). Damp is therefore exact on the timeline and the SEs; the PRINTS line still shows one -98 per turn, which is a pairing artifact, not a timing error: the engine models page 2 as its own message (first glyph +5 after the press) while the ROM's page 2 has no new first glyph and its MoveEnd+0x9 row is the turn menu, which the engine does not model. Not claimed as "prints exact". The Tier-1 Damp pin is not discriminating (it also passes on the base, the A press re-syncs the next turn); the sty1 pin's two Fissure tests fail on the base.
+
+**Corpora** (final tree `259cc6105`, `T2U1_OUT=.integration/evidence/rec2/final tools/integration/t2u1/score.sh NAME on|off`; exact / offset / mass; 0 missing / 0 extra everywhere; aligned seeds T2 25 ON / 24 OFF, all others 12 / 12; base = the t2t1 table (1)):
+
+| corpus | ON base | ON after | OFF base | OFF after |
+|---|---|---|---|---|
+| T2 | 4,663 / 1,214 / 1,737 | same | 956 / 177 / 298 | same |
+| T2X | 2,060 / 631 / 1,048 | same | 388 / 118 / 294 | same |
+| T2Y | 2,064 / 510 / 839 | same | 385 / 77 / 143 | same |
+| T2Z | 2,360 / 658 / 1,250 | **2,371 / 647 / 1,209** | 468 / 84 / 179 | same |
+| T2W | 2,947 / 1,245 / 2,347 | **2,959 / 1,233 / 2,302** | 511 / 118 / 220 | **513 / 116 / 212** |
+| T2V | 1,917 / 887 / 2,182 | same | 436 / 106 / 961 | same |
+| T2U | 1,407 / 429 / 929 | same | 350 / 73 / 232 | same |
+| T2T (held out, check only) | 1,788 / 445 / 1,510 | **1,794 / 439 / 1,060** | 434 / 70 / 420 | **437 / 67 / 195** |
+
+T2Z -41 = gdl1 -40 and hbt1 -1; T2W -45 / -8 = hbt1; T2T -450 / -225 = sty1 (as predicted); six-corpus ON mass 9,403 -> 9,317, OFF 2,095 -> 2,087. The measured numbers of the three recipe sections reproduce exactly; no corpus is worse.
+
+**Census** 0..199, both scenes, `9669044e4` vs `259cc6105` (`lsd194Census.sh`, `rst197CensusDelta.py --digest`): eventsDigest + error identical 200 / 200 in ON and OFF, type-sequence changes 0; changed battles ON 7 / OFF 6 (the Heal Bell pause +4 / +1, seed 92 the Giga Drain drain +2, seed 128 the Damp print hold +64). The `tree/` copies were deleted. **Gate:** `npm run test:gate` 361 files / 2,851 tests green; `npm run typecheck` and `npm run build` clean; no full `npm test` (the lane rules forbid it; the supervisor's nightly owns it).
+
+**Left.** Scene OFF "is in love" after Heal Bell (-5 in `hbt1-inlove-foe-off`, plus a generic OFF -2 on the first in-love print); the engine's turn-3 infatuation roll vs the ROM's in that lab (RNG); `labCompare` print pairing for a multi-page print whose second page has no ROM first glyph (a Damp PRINTS line stays -98); gdl1's T2Z s5877 d4 second -2 (long hit bar before the heal) and the hbt1 "Left" list are unchanged.
+
