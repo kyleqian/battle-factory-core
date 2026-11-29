@@ -94,6 +94,9 @@ Hydro Pump / Cosmic Power / Calm Mind / Encore / Hypnosis / Blizzard, ROM hp com
   T2Y 904 / 177, T2Z 1,467 / 218, T2W 2,594 / 220 (0 / 0); held-out T2V 4,871 / 1,839, its 3 missing Covet SE 125 rows closed by cvt1 (item steal presented, ibg1 bag 140 / 140 frames). Open, ranked in the
   handoff "Next work": T2V's list (Wish heal chain, Dream Eater second message +22, foe AI switch recall SE 15 -40 both scenes, foe Petal Dance continuation gap), Scene ON Poison Point after an
   effectiveness message +5, berry cure next action -2, Poison Fang body -2, the Earthquake windows eqk1 did not move, Spike Cannon hit 2 +2, Thief / Tackle body adapters, the player's second-turn miss lead.
+- **2026-11-28/29 run** (`docs/aud251-s11-scoreboard-refresh.md` "rec1" .. "lsd3", rankings "t2u1" / "t2k16"): seven scored corpora, final ON / OFF mass T2 1,737 / 298, T2X 1,048 / 294,
+  T2Y 839 / 143, T2Z 1,250 / 179, T2W 2,347 / 220, T2V 2,182 / 961, held-out T2U 929 / 232 (0 / 0 everywhere). Open, ranked in the handoff "Next work": the Heal Bell tail (dig1 recipe), gen:180 after a
+  Giga Drain heal print, the Shell Bell after paralysis / Dragon Breath windows, T2V s7770 d59 Shell Bell hp row, the foe-side super-effective Overheat, eqk2's T2Z windows, the player Substitute switch-out.
 - **Bodies measured, not landed (lse3, docs/hpd1-hp-hold.md "lse3"):** Absorb +10, Mega Drain +8, Counter +5, Revenge +8, Recycle +4, Razor Wind charge / unleash +8 / +9 (+ ~5 turn-end rows of a
   locked continuation), Pound / Scratch / Tackle (+13 / +12 / +21; phy1m: outsideFactory, reachable only through Metronome; every Factory body is live in play, but 63.6 % of body commands have no audited lead, +6 .. +14 rows: `docs/phy1m-nonlive-bodies.md`), Wish (+14: the generic action-transition rows that `actionTransitionPauseFrames` drops in Scene ON
   when the anchor is the used print). hpf3 re-pinned Absorb / Revenge / Recycle / Razor Wind windows that these bodies now dominate.

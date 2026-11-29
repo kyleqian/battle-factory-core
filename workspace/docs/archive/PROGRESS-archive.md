@@ -1,3 +1,45 @@
+## 2026-11-28 — dig1 (ts worker): Shadow Punch hit SE +5 -> 0 (`bafcfa2e7`); Heal Bell tail recipe not landed
+State: landed; labs sp-{player,foe} mass 64 / 48 -> 14 / 12, T2Y 861 -> 839, T2W 2402 -> 2362, others and T2U equal, census 0..199 digest identical. Did: static trail trim 5 / 4 rows on the presented Shadow Punch command only.
+Next: Heal Bell tail strike +4 / charge +3 (tools/integration/dig1/recipe-healbell-tail.patch); Fake Out failure shape. Notes: docs/aud251-s11-scoreboard-refresh.md "dig1".
+
+## 2026-11-28 — ofb2 (ts worker): Scene ON stat-berry raise after a weather tick / Shell Bell heal (`cfb288e48`), Wish heal turn weather tick (`29f5b23d0`)
+State: both committed; swp / swf ON labs mass 0, wsh4-s{20,50}-off mass 0; T2V ON 2,398 -> 2,347, OFF 1,017 -> 994, other corpora +-3. Did: ON SE 239 age -3, held-item script lead, print +1; WishComesTrue -> tick +5.
+Next: (c) T2V s7770 d59 Shell Bell hp row (not started); sbp / sbf ON labs inherit Dragon Rage +2. Notes: docs/aud251-s11-scoreboard-refresh.md "ofb2".
+
+## 2026-11-28 — ofb1 (ts worker): Scene OFF stat-berry raise after a weather tick / Shell Bell heal, Wish cast turn tick (`71f3d29d3` / `3052a3132` / `65884809a`)
+- **State:** green (typecheck, test:gate 361 files, build, lbrd + soak); census 0..199 eventsDigest identical both scenes (OFF: 3 battles carry a changed / inserted command: seeds 26, 41, 148); ON corpora identical.
+- **Did:** BerryStatRaiseEnd2 Pausex20 after a weather tick (+44 / +6 per later battler) and a Shell Bell heal (+43, print hold +1); Wish cast Pausex20 before the Sandstorm tick (+47). 12 ofb1 labs + wsh4-s20/s50 cast turn exact. OFF: T2V 1107 -> 1017, T2U 352 -> 302, others unchanged.
+- **Next:** Wish HEAL-turn tick -4 / -5 (wsh4-s20/s50-off); Ganlon / Apicot unlabable (end-turn barrier); the ON stat-berry labs are not exact (outside this step). Details: `docs/aud251-s11-scoreboard-refresh.md` "ofb1".
+
+## 2026-11-28 — swr1 (ts worker): the player's recall print has no 24-row minimum (`17ddf15f6`)
+- **State:** green (typecheck, test:gate 361 files, build); census 0..199 eventsDigest identical both scenes; corpora unchanged (lab-only gain).
+- **Did:** `RETURN_MON_TIMING.minimumFrames` 24 -> 0 (Pursuit recall keeps it); labs swr1-rs2/rs3 exact. (a) foe AI switch windows are the fsm1 replay press flip, unlandable. Details: `docs/aud251-s11-scoreboard-refresh.md` "swr1".
+- **Next:** player-side Substitute switch-out lab (42 rows); the replay press-phase fix.
+
+## 2026-11-28 — psn4 (ts worker): psn2 "Left" items landed (`1a83ece57` / `115b31c5f` / `707f227aa` / `d2d5b49ac`)
+- **State:** green (typecheck, test:gate 361 files, build); census 0..199 eventsDigest identical both scenes. All 8 psn2 ON labs ROM-exact; OFF berry labs exact; T2X ON 1,397 -> 1,355, T2Z ON 1,467 -> 1,449, T2V OFF 1,119 -> 1,107, others identical.
+- **Did:** Poison Point after an effectiveness message +5 (ON, sag130 exception), cure berry -> next action +2 (ON) / OFF cure print -3 + icon hold 13, Poison Fang body 104 -> 106. Details: `docs/aud251-s11-scoreboard-refresh.md` "psn4".
+- **Next:** other OFF cure-berry shapes are unmeasured; T2V ON remainder.
+
+## 2026-11-28 — rec1 (ts worker): asr1 / wsh4 / dre1 recipes landed (`85f452687` / `5067932d4` / `3de3793e2`)
+- **State:** green (typecheck, test:gate 361 files, build); census 0..199 eventsDigest identical both scenes. Final: T2 ON 1,827 -> 1,809, T2W ON 2,594 -> 2,423, T2V ON 4,871 -> 3,275 / OFF 1,839 -> 1,280, T2X / T2Y / T2Z and all OFF identical.
+- **Did:** pins `asr1SubstituteAiSwitch`, `wsh4WishAfterHit`, `dre1DreamEaterHealLead`; wsh1-wish-on 201 -> 200; wsh4's `END_TURN_PRINT_PREVIOUS_SCRIPTS` entry dropped (no lab). Details: `docs/aud251-s11-scoreboard-refresh.md` "rec1".
+- **Next:** handoff item 0 (T2V ranked list remainder); Wish OFF cast-turn weather tick; the 2-3 row crit-message gap before Dream Eater.
+
+## 2026-11-27 — CAX31 daily run (supervisor, Opus 5.5, 2026-11-26 13:30 -> 2026-11-27 05:30 UTC): wind-down: three held-out sound corpora; sound timing T2 ON -23 % / OFF -11 %, held-out T2X ON -76 % / OFF -95 %; the AI-side Pursuit interception
+
+- **State:** master clean, no push. **No DEFERRED items.** Final engine `bfc7f8fe0` (later commits: tests / docs only). **ENGINE_BUILD `eb-7a6de414f203d620`** (dist-lib of tree `5d019cb6d`; tell the website).
+  Evidence `.integration/validation/sv-20261126/`; briefs + supervisor ledger `.integration/briefs/` (`supervisor-notes.txt`). Run start: master `0dbc8a7ac` (no Mac delivery); oracles current; luck day 11: no design left to run.
+- **Website (Mac):** no API change (`challenge-request` / `start`, `ready`, input unchanged); no new audio files. **Play changes (older recorded games replay on their own build only):** ~30 ROM-measured sound / print timing steps in both scenes (each shifts later presses). Visible: Scene OFF multi-hit moves are shorter (each later hit used to wait 62-166 frames too long), the "won't go higher!" print after a capped stat-up move waits the ROM's pause (both scenes), the Scene OFF player Splash body pause, the AI's switch-out under the player's Pursuit plays in ROM order (withdraw line, Pursuit hit, then the recall).
+- **Sound (S11):** new measurement steps t2x1 / t2y1 / t2z1 built three held-out corpora (12 + 12 fresh seeds each; `.integration/evidence/t2{x,y,z}1/corpus`). T2 had been fitted for ~10 nights; the held-out seeds were 3-40x worse per row and exposed real rule gaps. Final engine, 0 missing / 0 extra everywhere: **T2 ON 2,500 -> 1,937 (exact 4,509 -> 4,595), OFF 353 -> 314 (950 -> 952); T2X ON 6,308 -> 1,493, OFF 6,197 -> 312; T2Y ON 2,576 -> 1,168, OFF 278 -> 188; T2Z (scored at the end) ON 3,061, OFF 257.** 23 steps (sections of `docs/aud251-s11-scoreboard-refresh.md`): fpl3, fold1 (fbs1 / wsh3 / sbr1 / rar1), prz2, mho1, lsd2, sse1, ofp1, sac1, sac2, mhc1, oxr1, oxr2, etk1, etk2, lkc1, mhe1, frc1, ark1 (all with ROM labs), fix1 / spl2 (fix-forwards), t2x1 / t2y1 / t2z1 (measurement). Census eventsDigest identical on every fold and on the final engine vs `5f8e02d71` (0..199 both scenes; ON 105 / OFF 58 battles with timing-only command changes): no battle-rule change this run.
+- **Presentation (handoff 4b):** psw2: AI-side Pursuit interception (switch-on 35 -> 673 / 751 frames exact, OFF 10 -> 548 / 611; the player side psw1 unchanged).
+- **Gameplay coverage (item 0d):** run-start ROM replay on `0dbc8a7ac` **44 / 44** (1,825 states) + **127 / 127** stages, Open line **7 / 7** (186 states) + opl3 **7 / 7** (`docs/replay-ledger.md`). No wind-down replay (no rule change).
+- **Cleanup:** cln19 (the 80 aud251 sections of 11-17..22 archived), the handoff's older status blocks archived, merged branch `fold-b` deleted.
+- **Fix-forwards and judgments (reversible):** three tests outside `test:gate` broke and were caught only by the two mid-run full suites: ais2 seed 2741 (prz2 right; fixture window engine-derived, re-pinned with ROM turn lengths, fix1), ais5 / hse2 / snd1 (ofp1's Splash pause is real; enc276's legacy hold doubled it and the Scene OFF Perish count turn end was 3 rows late, spl2), aud252 seed 2230 (sac2's asleep head: one row one frame further, re-pinned, the head rule is lab-proven). rar1 landed ON-only (OFF +2 with it); frc1 / ark1 hp-timing chains unioned at the merge.
+- **Lapses:** one T2X OFF number taken in the main tree while mho1 edited it (invalid; corrected from the workers' runs); a 5-minute supervisor edit in the main tree during sac2 (restored before sac2 committed anything else).
+- **Gates (final engine `bfc7f8fe0`):** vanilla 0:20 OFF **20 / 20**, ON **20 / 20**; 0:60 default / winning / winning-swap **60 / 60** each; varied-RNG winning carry 0 / 14 / 28 + winning-swap carry 0 **100 / 100** each (0 crash / 0 hang). Full suite **17,484 passed / 1 failed** (2,075 files; 2 workers) -> aud248 Overheat residual 7 -> -1 (ark1's +8, toward the ROM) re-pinned test-side (`5d019cb6d`). Mid-run full suites: `6f3bb745e` 17,459 / 6 (ofp1 -> spl2), `b825c57a8` 17,479 / 1 (sac2 -> aud252 re-pin). typecheck / build / build:lib 0. `play:random --minutes 10 --scene both --lobby-new-challenge`: ON 27 battles / 11 swaps, OFF 71 / 29; **0 page / console / contained errors, 0 overlays**, 0 Lobby / stall / crash restarts.
+- **Next:** handoff "Next work" item 0: land rcp1's measured recipe (`tools/integration/rcp1/recipe-flymiss{,-test}.patch`: Scene ON foe Fly / Bounce second-turn miss, T2Z ON 3,061 -> 2,293, others identical), then measure and land rcp2's ThrashConfuses recipe (T2Z ON -242; T2 / T2X / T2Y ON identical; census digest-identical; typecheck + test:gate green with it), then t2z1's ranked items; score every step on T2 + T2X + T2Y + T2Z.
+
 ## 2026-11-28 — psn3 (worker, ts lane, main tree): psn2's Scene OFF secondary Poison / Toxic recipe landed (OFF print was 7 rows early)
 
 - **State:** commit `62d7f0460` on master (base `68a77752e`), not pushed. OFF mass T2 305 -> 298, T2X 312 -> 308, T2Y 188 -> 177, T2Z 239 -> 218, T2W 228 -> 220; psn2 OFF labs all ROM-exact; ON identical; census 0..199 digests identical; gate, typecheck, build green.
