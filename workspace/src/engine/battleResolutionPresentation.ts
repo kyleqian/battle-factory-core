@@ -2330,6 +2330,14 @@ function usedPrintAfterConfusionCureBerryLeadRows(events: readonly BattleKernelS
   }
   return 0;
 }
+/**
+ * eti2 (ROM labs eti2-fs-psn-{pl,fo}-on, both action positions and the recast; T2U s2865 d2 `gen:148` -3 x 6): Future Sight's cast print (`BattleScript_EffectFutureSight+0xf`, STRINGID_PKMNFORESAWATTACK) opens
+ * 3 rows after the move animation's end, Scene ON only (ROM 180 / 635 / 4943, the engine 177 / 632 / 4940; Scene OFF's print is exact); every later row of the turn (the Toxic print and its SEs, the tick) carried the 3.
+ */
+const FUTURE_SIGHT_CAST_PRINT_LEAD_ROWS = 3;
+function futureSightCastPrintLeadRows(event: BattleKernelSemanticEvent, sceneOn: boolean): number {
+  return sceneOn && event.payload.kind === "message" && event.payload.messageId === "STRINGID_PKMNFORESAWATTACK" && event.provenance?.sourceLabel === "BattleScript_EffectFutureSight" ? FUTURE_SIGHT_CAST_PRINT_LEAD_ROWS : 0;
+}
 function endTurnChainLeadRows(events: readonly BattleKernelSemanticEvent[], index: number, sceneOn: boolean): number {
   const event = events[index]!;
   const executed = event.provenance?.instructionExecution;
@@ -8110,6 +8118,7 @@ export function projectBattleResolutionCommands(
         ...(endTurnChainLeadRows(events, index, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0) > 0
           ? { leadFrames: endTurnChainLeadRows(events, index, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0) } : {}),
         ...(usedPrintAfterConfusionCureBerryLeadRows(events, index) > 0 ? { leadFrames: usedPrintAfterConfusionCureBerryLeadRows(events, index) } : {}),
+        ...(futureSightCastPrintLeadRows(event, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0) > 0 ? { leadFrames: FUTURE_SIGHT_CAST_PRINT_LEAD_ROWS } : {}),
         ...(payload.messageId === "STRINGID_TARGETFAINTED"
           || payload.messageId === "STRINGID_ATTACKERFAINTED"
           ? { faintBattler: lastFaintBattler! }

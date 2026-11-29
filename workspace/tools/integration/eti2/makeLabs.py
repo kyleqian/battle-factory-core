@@ -35,6 +35,11 @@ S = {
     "cr-berry-drain": ([LEECH_SEED, CONFUSE_RAY], [HARDEN], True, [0, 1, 1, 1], 0, PERSIM),
     # the seeded foe's drain after a plain hit (no other end-turn row)
     "hit-drain-pl": ([LEECH_SEED, TACKLE], [HARDEN], True, [0, 1, 1, 1], 0, 0),
+    # eti1's tick-then-drain (td) / drain-then-tick (dt) shapes with a burn (Will-O-Wisp) in place of the poison
+    "brn-td-pf": ([LEECH_SEED, HARDEN], [WILL_O_WISP], True, [0, 1, 1, 1], 0, 0),
+    "brn-td-ff": ([WILL_O_WISP, HARDEN], [LEECH_SEED], False, [0, 1, 1, 1], 0, 0),
+    "brn-dt-pf": ([WILL_O_WISP, HARDEN], [LEECH_SEED], True, [0, 1, 1, 1], 0, 0),
+    "brn-dt-ff": ([LEECH_SEED, HARDEN], [WILL_O_WISP], False, [0, 1, 1, 1], 0, 0),
     "sun-psn-pl": ([SUNNY_DAY, HARDEN], [TOXIC], True, [0, 1, 1, 1], 0, 0),
 }
 want = sys.argv[1:] or list(S)

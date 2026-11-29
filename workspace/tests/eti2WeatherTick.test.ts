@@ -45,4 +45,7 @@ describe("eti2: the end-turn tick after a weather animation (Scene ON)", () => {
     expect(rows[180]!.slice(0, 2)).toEqual([676, 2706]);
     expect(rows[179]!.slice(0, 2)).toEqual([789, 2819]);
   }, 180000);
+  it("eti2-fs-psn-pl-on: Future Sight's cast print opens 3 rows later (Toxic's SE 148 x6 and the end-turn tick follow it)", () => {
+    expect(seFrames("eti2-fs-psn-pl-on", 2, [148])[148]!.slice(0, 1).concat(seFrames("eti2-fs-psn-pl-on", 2, [148])[148]!.filter((f) => f > 800 && f < 900).slice(0, 2))).toEqual([323, 822, 836]);
+  }, 180000);
 });
