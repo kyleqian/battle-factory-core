@@ -17,3 +17,17 @@ for scene in ("on", "off"):
         d["trace"]["segments"] = [seg(2, "A"), seg(18), seg(2, "A"), seg(1100), seg(2, "DOWN"), seg(38), seg(2, "A"), seg(118), seg(2, "RIGHT"), seg(38), seg(2, "A"), seg(38), seg(2, "A"), seg(1300)]
         json.dump(d, open(path := f"tools/battle-lab/asr2-{tag}-switch-{scene}.json", "w"))
         print("wrote", path)
+
+# (c) Pursuit interception on a Substitute switch: the foe's Pursuit (a level-5 Magikarp: the doll survives both hits) intercepts the player's turn-2 switch.
+# asr2-psubpursuit-switch-{on,off}: player Golem Substitute turn 1, switches to slot 1 on turn 2 (measurement only, nothing landed from it).
+for scene in ("on", "off"):
+    for tag, mv in (("psubpursuit", 164),):
+        d = json.load(open(f"tools/battle-lab/asr2-psub-switch-{scene}.json"))
+        d["overrides"]["parties"]["player"] = [mon(76, [mv] * 4), mon(135, [150] * 4), mon(135, [150] * 4)]
+        foe = [mon(129, [228] * 4) for _ in range(3)]
+        for m in foe: m["level"] = 5
+        d["overrides"]["parties"]["opponent"] = foe
+        d["trace"]["segments"][3:4] = [seg(700), seg(2, "A"), seg(500)]
+        d["trace"]["segments"][-1:] = [seg(480), seg(2, "A"), seg(1300)]  # each "The SUBSTITUTE took damage" print (the turn-1 hit, the interception) waits for a button
+        json.dump(d, open(path := f"tools/battle-lab/asr2-{tag}-switch-{scene}.json", "w"))
+        print("wrote", path)
