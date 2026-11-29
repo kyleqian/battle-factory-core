@@ -2994,24 +2994,34 @@ function itemHealAfterResultMessage(events: readonly BattleKernelSemanticEvent[]
  * effect message (recoil, drain, Brick Break: `printstring`, `waitmessage`, T more script rows, MoveEnd) reaches its animation
  * (`ItemHealHP_Ret+0x7`) a fixed number of rows after MoveEnd, so the controller lead is the T script rows between the wait and MoveEnd, +1 (Scene ON,
  * HELD_ITEM_AFTER_EFFECT_MESSAGE_LEAD_ROWS) or +0 (Scene OFF's print): the hit-effectiveness message (T = 4) is the fitted case above (ON lead 5, OFF 4); recoil is T = 5
- * (ON 6, OFF 5; ROM SE 152 = MoveEnd + 13 as after the hit message). Only the listed scripts (recoil, drain, Brick Break: T = 5 in every corpus window); BattleScript_PresentHealTarget (T = 3) keeps the lead 9 (exact in T2 s319 / s5063 / s6079 / s8612), a hit / miss message its own delta above.
+ * (ON 6, OFF 5; ROM SE 152 = MoveEnd + 13 as after the hit message). shb2 (ROM labs shb2-{bslp,dbrp,bslf,dbrf}-s*, T2V s2746 d5 / s5090 d7, T2Y s4287 d15, T2 s1914 d4: the chain was 3 rows late):
+ * a paralysis secondary's `BattleScript_MoveEffectParalysis` (`printfromtable`, `waitmessage`, `goto UpdateEffectStatusIconRet`: `updatestatusicon`, `waitstate`, `return`) is the same shape,
+ * with the engine's status-icon command (MOVE_INFLICTED_STATUS_ICON_FRAMES rows) already holding the icon's script rows the kernel's count includes. Only the listed scripts (recoil, drain, Brick Break: T = 5 in every corpus window); BattleScript_PresentHealTarget (T = 3) keeps the lead 9 (exact in T2 s319 / s5063 / s6079 / s8612), a hit / miss message its own delta above.
  */
 function heldItemEffectMessageToMoveEndRows(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
   let print = index - 1;
-  while (print >= 0 && events[print]!.provenance?.sourceLabel === "BattleScript_MoveEnd") print -= 1;
+  while (print >= 0 && (events[print]!.provenance?.sourceLabel === "BattleScript_MoveEnd" || events[print]!.provenance?.sourceLabel === STATUS_ICON_RET_SCRIPT)) print -= 1;
   if (print < 0 || print === index - 1 || events[print]!.payload.kind !== "message") return null;
   if (!HELD_ITEM_AFTER_EFFECT_MESSAGE_SCRIPTS.has(events[print]!.provenance?.sourceLabel ?? "")) return null;
+  // shb2: only the Shell Bell's item script; Cheri Berry's cure after the same message keeps its own lead (hie1-cheri)
+  if (events[print]!.provenance?.sourceLabel === PARALYSIS_SCRIPT && events[index]!.provenance?.sourceLabel !== "BattleScript_ItemHealHP_Ret") return null;
+  let moveEnd = print + 1;
+  while (moveEnd < index && events[moveEnd]!.provenance?.sourceLabel !== "BattleScript_MoveEnd") moveEnd += 1;
   const programCounter = events[print]!.provenance?.programCounter;
   const printExecution = events[print]!.provenance?.instructionExecution;
-  const moveEndExecution = events[print + 1]!.provenance?.instructionExecution;
+  const moveEndExecution = events[moveEnd]!.provenance?.instructionExecution;
   if (programCounter === undefined || printExecution === undefined || moveEndExecution === undefined) return null;
   const wait = BATTLE_SCRIPT_PROGRAM.instructions[programCounter + 1];
   if (wait?.opcodeName !== "B_SCR_OP_WAITMESSAGE") return null;
   const waitFrames = WAIT_TIME_FRAMES[wait.operands[0]?.expression ?? ""];
-  return waitFrames === undefined ? null : moveEndExecution - printExecution - waitFrames;
+  if (waitFrames === undefined) return null;
+  const iconCommandRows = events.slice(print + 1, moveEnd).some((event) => event.payload.kind === "status-icon-update") ? MOVE_INFLICTED_STATUS_ICON_FRAMES : 0;
+  return moveEndExecution - printExecution - waitFrames - iconCommandRows;
 }
 export const HELD_ITEM_AFTER_EFFECT_MESSAGE_LEAD_ROWS = 1;
-const HELD_ITEM_AFTER_EFFECT_MESSAGE_SCRIPTS: ReadonlySet<string> = new Set(["BattleScript_DoRecoil", "BattleScript_AbsorbUpdateHp", "BattleScript_BrickBreakDoHit"]);
+const STATUS_ICON_RET_SCRIPT = "BattleScript_UpdateEffectStatusIconRet";
+const PARALYSIS_SCRIPT = "BattleScript_MoveEffectParalysis";
+const HELD_ITEM_AFTER_EFFECT_MESSAGE_SCRIPTS: ReadonlySet<string> = new Set(["BattleScript_DoRecoil", "BattleScript_AbsorbUpdateHp", "BattleScript_BrickBreakDoHit", "BattleScript_MoveEffectParalysis"]);
 /**
  * shb1 (ROM labs t2k16-mirror-on vs t2k16-mirrornone-on, T2X s4774 d4 / d12, T2V s3878 d6): the item chain after Mirror Coat's hit starts HELD_ITEM_AFTER_MIRROR_COAT_LEAD_ROWS rows
  * later than the plain hit's hp-preceded lead 9 gives. The same `BattleScript_HitFromAtkAnimation` tail runs, but the ROM's healthbarupdate row
