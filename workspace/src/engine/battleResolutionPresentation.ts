@@ -3579,7 +3579,7 @@ export const LSE4_WINDOW_SHORT_ROWS: ReadonlyMap<number, number> = new Map([[71,
  * Sleep Powder 79, Sing 47, Grasswhistle 320, Confuse Ray 109, Curse 174, Lovely Kiss 142, Will-O-Wisp 261, Glare 137, Brick Break 280, Sweet Kiss 186 (cfs1: window adjust 2,
  * labs mechanic-sweet-kiss-{player,opponent}-luvdisc-*: every Confusion SE -2 -> +0). ssl1: Supersonic 48 = adjust 28 + sound clock lead 4 (the rows from the last ring's SE to the ROM's status animation: ring life 30, Cmd_end's SE wait 9, ...; labs ttf1-supersonic-*-on; docs/aud251-s11-scoreboard-refresh.md ssm1).
  */
-export const C_LEAD_WINDOW_ADJUST: ReadonlyMap<number, number> = new Map([[47, 3], [142, 3], [280, 3], [186, 2], [261, 2], [137, 2], [109, 2], [174, 4], [320, -2], [86, 0], [78, 0], [79, 0], [48, 28]]);
+export const C_LEAD_WINDOW_ADJUST: ReadonlyMap<number, number> = new Map([[47, 3], [142, 3], [280, 3], [186, 2], [261, 2], [137, 2], [109, 1], [174, 4], [320, -2], [86, 0], [78, 0], [79, 0], [48, 28]]);
 /** The lead a c-lead body's sound table was fitted on when it is not the generic 7 (Confuse Ray's table was fitted on its own L = 6 lab, so its SEs already sit on the ROM frames). */
 const C_LEAD_SOUND_CLOCK_LEADS: ReadonlyMap<number, number> = new Map([[109, 6], [48, 4]]);
 /** The lead the S bodies' sound clock was calibrated on (the generic move-body clock, AGE_TO_SOUND_ROWS = 7). */
