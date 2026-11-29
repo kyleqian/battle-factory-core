@@ -5,6 +5,11 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-11-29 — shb2 (ts worker): Shell Bell chain after a paralysis secondary (`dd20feba4`)
+- **State:** typecheck, build, test:gate green; census 0..199 both scenes eventsDigest identical. ON mass T2 1,737 -> 1,718, T2Y 839 -> 827, T2V 2,182 -> 2,167, others and OFF identical; 0 missing / 0 extra.
+- **Did:** `MoveEffectParalysis` joins the shb1 effect-message whitelist (Shell Bell only; labs `shb2-*`, pin `tests/shb2ShellBellAfterParalysis.test.ts`). Section "shb2" in `docs/aud251-s11-scoreboard-refresh.md`.
+- **Next:** OFF hit -> paralysis message is -7 rows early (unmasked); part (b) (fixed-damage sbp / sbf labs, T2V s7770 d59) not done.
+
 ## 2026-11-29 — rec2 (ts worker): gdl1 / hbt1 / sty1 recipes landed, one commit each (`b1de54766`, `f4644ba61`, `259cc6105`)
 - **State:** master green (typecheck, build, test:gate 361 files). Census 0..199 both scenes eventsDigest identical; 0 missing / 0 extra, aligned seeds unchanged. ON / OFF mass: T2Z 1,250 -> 1,209 / same, T2W 2,347 -> 2,302 / 220 -> 212, held-out T2T 1,510 -> 1,060 / 420 -> 195, others identical. Evidence `.integration/evidence/rec2/`.
 - **Did:** new ROM lab `hbt1-inlove-foe` confirmed the Scene ON in-love +3 row (-3 -> 0); sty1 got a Tier-1 pin and re-timed Damp labs (SE and next turn exact; the PRINTS -98 is a pairing artifact). Section "rec2" in `docs/aud251-s11-scoreboard-refresh.md`.
