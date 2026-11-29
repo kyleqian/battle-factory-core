@@ -2096,7 +2096,7 @@ const SCENE_OFF_SEMI_INVULNERABLE_HIDE_LEAD = 2;
  * sta3 (docs/aud249-general-anim-sounds.md): the next action's first print after the MoveEnd receipts. STRINGID_PKMNISCONFUSED is
  * BattleScript_MoveUsedIsConfused's first instruction (attackcanceler jumps there: u = 2), ROM-measured as the same E + 1 + d + n + 6 + u.
  */
-export const ACTION_TRANSITION_NEXT_PRINTS: ReadonlySet<string> = new Set(["STRINGID_USEDMOVE", "STRINGID_PKMNISCONFUSED", "STRINGID_PKMNFASTASLEEP", "STRINGID_PKMNINLOVE", "STRINGID_PKMNHEALEDCONFUSION", "STRINGID_PKMNISPARALYZED", "STRINGID_PKMNLOAFING"]);
+export const ACTION_TRANSITION_NEXT_PRINTS: ReadonlySet<string> = new Set(["STRINGID_USEDMOVE", "STRINGID_PKMNISCONFUSED", "STRINGID_PKMNFASTASLEEP", "STRINGID_PKMNINLOVE", "STRINGID_PKMNHEALEDCONFUSION", "STRINGID_PKMNISPARALYZED", "STRINGID_PKMNLOAFING", "STRINGID_PKMNFLINCHED"]);
 /**
  * chg4 (ROM labs chg4-dig-lightscreen-{on,off}; docs/aud251-s11-scoreboard-refresh.md "chg4"): the first charging turn of Dig / Fly / Solar Beam ... that follows another
  * action in the same turn is a transition print too. Its empty box (BattleScriptFirstChargingTurn's STRINGID_EMPTYSTRING3, u = its execution) is placed as the used print:
@@ -3556,6 +3556,9 @@ const MHS1_SHAPE_A_MOVE_IDS: ReadonlySet<number> = new Set([167, 155, 131, 42, 3
 // wfb1: the trapping moves' first hit (Bind 20, Wrap 35, Fire Spin 83, Whirlpool 250, Sand Tomb 328, Clamp 128 (clp1: its live adapter's window is the ROM's len + 1, no window term)).
 const WFB1_SHAPE_A_MOVE_IDS: ReadonlySet<number> = new Set([20, 35, 83, 250, 328, 128]);
 const RMP1_SHAPE_A_MOVE_IDS: ReadonlySet<number> = new Set([37, 80, 200]);
+// flc1: Fake Out (252), the first-turn flinch hit (labs fsl1-fo-{pl,fo,sand}-s1-on: A 65 -> 150, effectiveness SE 153, hit controller 154 = A end + 4, hp 188). The window was the ROM's A length + 3 rows, so the hit controller,
+// its hp bar and everything after it (the flinched action's print) ran 7 rows early with the hit SE already exact.
+const FLC1_SHAPE_A_MOVE_IDS: ReadonlySet<number> = new Set([252]);
 /**
  * msc1: the shape-A multi-hit bodies (every hit) move their audible SEs with the presented lead: the table clock (calibrated on a 7-row lead) is shifted by `lead - 6`, so the SE is
  * emitted 1 tick after its stamped ROM row, as the hit / effectiveness SE is (`MHS1_BODY_SOUND_TICK_LEAD`, `USED_MOVE_SOUND_LEAD`). Before, the stamp alone carried the `lead - 7` and play heard
@@ -3604,7 +3607,7 @@ export function lse2BodySoundAgeShift(moveId: number, bodyLeadFrames: number | u
 export type BodyLeadRule = "lead-table" | "shape-a" | "status-tail" | "lse2" | "s-lead" | "gap-print" | "lead-only" | "c-lead";
 const BODY_LEAD_RULE: ReadonlyMap<number, BodyLeadRule> = new Map<number, BodyLeadRule>([
   ...HPD4_BODY_LEAD_MOVE_IDS.map((id): [number, BodyLeadRule] => [id, "lead-table"]),
-  ...[...HPD8_SHAPE_A_MOVE_IDS, ...LEAD2_SHAPE_A_MOVE_IDS, ...LEAD3_SHAPE_A_MOVE_IDS, ...LSE4_SHAPE_A_MOVE_IDS, ...HIT1_SHAPE_A_MOVE_IDS, ...HSW1_SHAPE_A_MOVE_IDS, ...MHS1_SHAPE_A_MOVE_IDS, ...WFB1_SHAPE_A_MOVE_IDS, ...RMP1_SHAPE_A_MOVE_IDS].map((id): [number, BodyLeadRule] => [id, "shape-a"]),
+  ...[...HPD8_SHAPE_A_MOVE_IDS, ...LEAD2_SHAPE_A_MOVE_IDS, ...LEAD3_SHAPE_A_MOVE_IDS, ...LSE4_SHAPE_A_MOVE_IDS, ...HIT1_SHAPE_A_MOVE_IDS, ...HSW1_SHAPE_A_MOVE_IDS, ...MHS1_SHAPE_A_MOVE_IDS, ...WFB1_SHAPE_A_MOVE_IDS, ...RMP1_SHAPE_A_MOVE_IDS, ...FLC1_SHAPE_A_MOVE_IDS].map((id): [number, BodyLeadRule] => [id, "shape-a"]),
   ...[...STA5_STATUS_BODY_TAIL_ROWS.keys()].map((id): [number, BodyLeadRule] => [id, "status-tail"]),
   ...[...LSE2_BODY_LEAD_MOVE_IDS].map((id): [number, BodyLeadRule] => [id, "lse2"]),
   ...[...LEAD4_S_LEAD_MOVE_IDS].map((id): [number, BodyLeadRule] => [id, "s-lead"]),
