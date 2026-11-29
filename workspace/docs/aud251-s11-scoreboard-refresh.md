@@ -1092,3 +1092,40 @@ Step from t2t1 (5) Next item 1: the end-turn animation chain starts 3-10 rows ea
 - T2U s2058 d2 (drain -10 after a Confuse Ray body + berry), T2Z s5877 d4 (drain -4 after a hit SE 12 with no other end-turn row), T2V s5090 (tick -6 x3 after gen:127), T2U s2865 d2 (tick -3 after Future Sight), T2T s2825 d20 (tick -4): other predecessors than the two shapes labbed here. No lab was built for them in this step (the drain-after-a-hit-only and Confuse Ray + Sitrus lab shapes are the next two), and none of their windows moved, so they are unexplained, not refuted.
 - The burn tick after a drain (Rule 2 covers it by label, no burn lab) and the burn tick before a drain (Rule 1 is PSN-only: BRN's SE rows differ).
 - Harden's second SE 120 -2.
+
+## eti2 (integration lane): the end-turn windows eti1 left (ISSUES #219), three source-named rules, 3 commits
+
+Step from eti1's Left list. Labs first (`tools/integration/eti2/makeLabs.py` -> `tools/battle-lab/eti2-*-{on,off}.json`, `labCompare.sh --match-damage --max-seed 2000`, engine seed 2 unless noted); the corpora were only scored. T2T is held out (check only).
+
+**Rule 1 (c2578c634): the poison / burn tick after Rain's / Sun's end-turn animation** (gen:127 / its Sun twin; T2V s5090 gen:148 -6 x3). The tick's print opens 6 rows (Rain) / 1 row (Sun) later than the engine launched it; one function before `endTurnChainLeadRows`. Labs eti2-{rain-psn-pl, rain-psn-fo, rain-brn-pl, rain-brn-fo, sun-psn-pl} Scene ON, SUMMARY exact / offset, mass: rain-psn 31 / 27, 150 -> 55 / 3, 6; rain-brn 30 / 7, 30 -> 34 / 3, 6; sun-psn 31 / 27, 30 -> 55 / 3, 6 (the 3 offsets are Harden's second SE 120 -2, the unnamed hbt1 term); PRINTS 24 / 24 exact. Scene OFF has no weather animation: unchanged.
+
+**Rule 2 (4aaa2827e): the next action's print after a Persim confusion-cure print** (`BattleScript_BerryCureConfusionRet`; T2U s2058 d1 head / d2). The cure print box lasts 118 engine rows against the ROM's hold 128 (Leech Seed print, u = 2) / 130 (Harden, u = 4), so the next used print gets `leadFrames` = 8 + u (`usedPrintAfterConfusionCureBerryLeadRows`, u = the used print's `provenance.instructionExecution`); the Leech Seed drain after it moves with the print. Scene OFF: the cure's Pausex20 hold is 3 rows shorter than the ROM when the previous print is the confusion script (`BERRY_CURE_AFTER_CONFUSION_PRINT_OFF_PAUSE_EARLY_ROWS`). Labs eti2-cr-berry-{seed,drain}: ON mass 214 / 162 -> 4 / 6, OFF drain 10 -> 1.
+
+**Rule 3 (0cb151ffe): Future Sight's cast print, Scene ON** (`BattleScript_EffectFutureSight`, STRINGID_PKMNFORESAWATTACK; T2U s2865 d2 tick -3). Opens 3 rows later (`FUTURE_SIGHT_CAST_PRINT_LEAD_ROWS`). Labs eti2-fs-psn-{pl,fo}-on: 26 / 29, 84 -> 55 / 0, 6 and 42 / 15, 42 -> 6. Scene OFF is already exact (the +3 applied to OFF made PRINTS mass 58 -> 70, so it is ON only).
+
+**Burn tick / drain (item c): no change.** eti2-brn-{td,dt}-{pf,ff}-{on,off} (BRN twins of the eti1 labs) are already exact on both sides of the ROM; eti1's PSN-only rule 1 is not extended because the ROM shows no wait there.
+
+**Corpora** (`.integration/evidence/eti2/scoreall.sh`, `T2U1_OUT=DIR tools/integration/t2u1/score.sh`; base = fold-b e42044945 scored once, after = HEAD 0cb151ffe; TOTAL exact / offset / missing / extra / mass; 0 missing / 0 extra everywhere; aligned seeds 25 / 24 (T2) and 12 (others) identical to the base). ON then OFF:
+
+| corpus | base ON | after ON | base OFF | after OFF |
+|---|---|---|---|---|
+| T2 | 4668 / 1209 / 1727 | 4668 / 1209 / **1720** | 956 / 177 / 298 | same |
+| T2X | 2060 / 631 / 1048 | 2066 / 625 / **1030** | 388 / 118 / 294 | same |
+| T2Y | 2064 / 510 / 839 | 2076 / 498 / **827** | 385 / 77 / 143 | same |
+| T2Z | 2371 / 647 / 1204 | same | 468 / 84 / 179 | same |
+| T2W | 2966 / 1226 / 2273 | same | 513 / 116 / 212 | same |
+| T2V | 1927 / 877 / 2140 | 1939 / 865 / **2036** | 436 / 106 / 961 | same |
+| T2U | 1425 / 411 / 873 | 1441 / 395 / **755** | 350 / 73 / 232 | 350 / 73 / 232 |
+| T2T (held out) | 1825 / 408 / 900 | 1836 / 397 / **782** | 437 / 67 / 195 | 437 / 67 / **192** |
+
+No corpus is worse in any cell; T2V s5090 ON (tick after gen:127) and T2U s2058 d2 / s2865 d2 moved to the ROM rows. T2Z and T2W ON are unchanged (no window of these shapes). T2U OFF identical; T2T OFF 195 -> 192 (the cure pause).
+
+**Census** 0..199, both scenes (`lsd194Census.sh` e42044945 vs HEAD, `rst197CensusDelta.py --digest`): eventsDigest + error identical 200 / 200 in ON and OFF, type-sequence changes 0; changed command timings: ON 12 battles / OFF 7 battles (63790 / 62420 commands); `tree/` and `src/` copies deleted, shards kept in `.integration/evidence/eti2/census/`.
+
+**Verification.** `tests/eti2WeatherTick.test.ts` (6 Tier-1 pins on ROM rows: rain-psn-pl SE 148, rain-brn-pl SE 144, sun-psn-pl, cr-berry-seed-on SE 169 [951, 961, 971], cr-berry-drain-on SE 180 / 179 [676, 2706] / [789, 2819], fs-psn-pl-on seed 2 SE 148 first 323, then 822, 836; each fails without its rule). Related tests (every Leech Seed / poison / burn / eti1 / ldw1 / lsd3 / gdl1 / ldl1 / psn* / Future Sight file: 23 files / 145 tests), `randomRoundSoak*` + `tests/animation/live*` (80 files / 1073 tests) green with 2 workers; `npm run typecheck` clean; `npm run test:gate` 361 files / 2,851 tests green; `npm run build` green. `tests/helpers/iu120Rows.ts` mirrors no touched constant (message `leadFrames` and an OFF pause only).
+
+**Left.**
+- T2Z s5877 d4 (drain after a hit, -2 left after gdl1): not reproduced. The lab eti2-hit-drain-pl used Tackle, which has no live body adapter (SE 139 missing, -21 after): a lab artifact, not evidence. Next: the same lab with a body-adapter move (e.g. Scratch / Pound-class bodies that have adapters).
+- Future Sight landing prints `MonTookFutureAttack+0x3` -10 and `FutureAttackMiss+0x10` -48 rows (ON and OFF): seen in the labs, no lab-fitted rule, not in any corpus window.
+- Harden's second SE 120 -2 (every Harden lab).
+- OFF Future Sight and the burn tick / drain labs are exact: nothing to do.
