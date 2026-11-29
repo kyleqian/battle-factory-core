@@ -1609,3 +1609,118 @@ Six-corpus (T2 .. T2V) ON mass 9,403 -> 9,363 (-40; T2U unchanged). T2Z moves on
 **Left.**
 - T2Z s5877 d4 gen:180 is still **-2** (engine 1202, ROM 1204; the SE 142 x8 and SE 179 follow at -2), so that window's -4 was this term (-2, fixed) plus a second, unrelated -2. The heal's hp / message chain starts about 2 rows early after a long preceding hit bar (113 -> 83, 31 rows). A resisted Giga Drain (Charizard foe, scratch lab `gdl1-plnv`, not delivered) did NOT reproduce it: -2 on 20 rows, same as the other labs. Next step: a lab with a long hit bar (a big hit by the seeded side the turn before) rather than a drain-move message variant.
 - The recipe keys on `BattleScript_AbsorbUpdateHp`'s print only; other drain-style heal prints (Dream Eater, Leech Life variants) and a Leech Seed drain after a drain move that faints the target are unlabbed.
+
+## t2t1 (side lane, measurement only): seventh held-out corpus T2T, 12 fresh seeds per scene, master `a1b09901e` scored on all eight corpora; nothing landed
+
+Base master `a1b09901e` (final engine `dde454923`; `git diff dde454923 a1b09901e -- src` is empty). T2U was partly exposed (three of its windows were used as leads on 2026-11-28), so T2T is the next fresh held-out corpus. **No `src/` or `tests/` change** (no test:gate / build / census / lab was run: nothing in the engine moves). Evidence (git-ignored): the corpus is in the MAIN checkout, `workspace/.integration/evidence/t2t1/corpus/` (ROM captures, `on.seeds` / `off.seeds`, `rejected/` empty), so the next run finds it; this worktree's `.integration/evidence/t2t1/` has the T2T rescore (`t2t/`, `t2t-{on,off}-scoreboard.{txt,json}`), the seven others as symlinks to `.integration/validation/sv-20261128/final-corpora/<c>` (same engine), `an-<c>/` (t2k4 chains for all eight), `classes-<c>.txt`, `detail-/permove-/repeats-<c>-{on,off}.txt`, `bigwin-<c>.txt`, `big3-<c>.txt` and the probes (`an-t2t/p/{on,off}/`, `an-t2u/p/on/2142-d4`, `an-t2z/p/on/5877-d4`).
+
+Tools (committed): `tools/integration/t2t1/` = `drawSeeds.py` (seed 20261204, T2U added to the skip set), `candidates.txt`, `runq.sh SCENE CUTOFF [TARGET]`, `on.seeds`, `off.seeds`. Scoring and the t2k4 chain reuse the t2u1 scripts, now parameterized: `T2U1_OUT=.integration/evidence/t2t1 tools/integration/t2u1/score.sh t2t on|off CORPUS_DIR` (the optional third argument overrides the corpus table; `T2U1_OUT` redirects the output dir) and `T2U1_OUT=... tools/integration/t2u1/an.sh NAME SEEDS_DIR`; `d4share.py` / `cross.py` are used as is. Re-score any later engine on T2T with `tools/audio/rescoreAll.sh OUT /srv/pokebench/pokeemerald-factory-core/workspace/.integration/evidence/t2t1/corpus`.
+
+**Method.** Draw: `random.Random(20261204)` over 1..9999, skipping Brain seeds (`seed % 49` in {26, 33}), every T2 / T2X / T2Y / T2Z / T2W (incl. spare 7441) / T2V / T2U seed and duplicates (`drawSeeds.py 60`; draw order 8033 129 5779 1358 3345 2825 1641 8651 9180 3338 6096 2882 9035 5496 ...). Capture exactly as t2u1 (`runq.sh`: `romDriveSeed.sh` chain kept only if stop = outcome, all states matched, no divergence, frozen timeline = drive; then the `aud248RunSeed.sh` sound pass). The 12 first candidates aligned in both scenes, no reject, no stall: **`8033 129 5779 1358 3345 2825 1641 8651 9180 3338 6096 2882`** (ON and OFF alike; ON 24 / 6 / 12 / 7 / .. decisions, seed 8033 24). Capture cost: 1.5 - 2.5 min per seed, one ON and one OFF queue in parallel (about 29 min for the corpus, in 330 s `runq` slices). Score: `score.sh` for T2T only (the other seven are the validation run's `final-corpora` numbers, same engine; re-running the T2U ON chain reproduced 1,836 / 929 and 423 / 232, so the pipeline is the same), then `an.sh` for all eight, t2k10 `classes.py`, t2k11 `detail.py` / `permove.py` / `repeats.py`, t2k12 `bigwin.py`, t2k14 `big3.py`, `d4share.py`, `cross.py`, `t2k4/probe.sh` for the ROM rows.
+
+**(1) Totals, eight corpora, one engine (`dde454923` = master `a1b09901e`; exact / offset / missing / extra / mass).**
+
+| corpus | scene | exact | offset | missing | extra | mass | matched rows | mass / matched |
+|---|---|---|---|---|---|---|---|---|
+| T2 (25 / 24 seeds) | ON | 4,663 | 1,214 | 0 | 0 | 1,737 | 5,877 | 0.30 |
+| T2 | OFF | 956 | 177 | 0 | 0 | 298 | 1,133 | 0.26 |
+| T2X (12) | ON | 2,060 | 631 | 0 | 0 | 1,048 | 2,691 | 0.39 |
+| T2X | OFF | 388 | 118 | 0 | 0 | 294 | 506 | 0.58 |
+| T2Y (12) | ON | 2,064 | 510 | 0 | 0 | 839 | 2,574 | 0.33 |
+| T2Y | OFF | 385 | 77 | 0 | 0 | 143 | 462 | 0.31 |
+| T2Z (12) | ON | 2,360 | 658 | 0 | 0 | 1,250 | 3,018 | 0.41 |
+| T2Z | OFF | 468 | 84 | 0 | 0 | 179 | 552 | 0.32 |
+| T2W (12) | ON | 2,947 | 1,245 | 0 | 0 | 2,347 | 4,192 | 0.56 |
+| T2W | OFF | 511 | 118 | 0 | 0 | 220 | 629 | 0.35 |
+| T2V (12) | ON | 1,917 | 887 | 0 | 0 | 2,182 | 2,804 | 0.78 |
+| T2V | OFF | 436 | 106 | 0 | 0 | 961 | 542 | 1.77 |
+| T2U (12) | ON | 1,407 | 429 | 0 | 0 | 929 | 1,836 | 0.51 |
+| T2U | OFF | 350 | 73 | 0 | 0 | 232 | 423 | 0.55 |
+| **T2T (12)** | **ON** | **1,788** | **445** | **0** | **0** | **1,510** | **2,233** | **0.68** |
+| **T2T** | **OFF** | **434** | **70** | **0** | **0** | **420** | **504** | **0.83** |
+
+Eight-corpus sums: ON mass 11,842 over 25,225 matched rows (0.47), OFF 2,747 over 4,751 (0.58). Missing / extra are 0 in all sixteen cells (no event-parity gap).
+
+T2T is the first fresh corpus since the T2U / T2V tuning: ON 1,510 (0.68 per matched row; the tuned corpora are 0.30 - 0.56, T2U 0.51 after its tuning, T2V 0.78), OFF 420 (0.83). **It is concentrated in two seeds**: ON s3338 450 (one decision, d9) and s8651 453 (five windows, d4 / d7 / d8 / d10 / d12) are 60% of the mass, the other ten seeds are 607; OFF s3338 225 + s8651 94 = 319 of 420. No other seed is above 60 ON / 30 OFF (`bigwin-t2t.txt`: s5779 d1 37, s9180 d13 37, s6096 d7 36, s9180 d19 35, s2882 d11 30, s8033 d1 29, s8033 d10 27).
+
+**D4 share (|step| <= 2, `d4share.py`; mass).**
+
+| corpus | ON | OFF |
+|---|---|---|
+| T2 | 80% (1,390) | 65% (193) |
+| T2X | 75% (785) | 38% (111) |
+| T2Y | 68% (573) | 54% (77) |
+| T2Z | 63% (793) | 46% (83) |
+| T2W | 69% (1,619) | 52% (114) |
+| T2V | 45% (983) | 8% (75) |
+| T2U | 63% (587) | 24% (56) |
+| **T2T** | **30% (447)** | **10% (43)** |
+
+T2T: ON |step| 3-5 181 and above 5 882, OFF 72 and 305. The D4 part (447 ON, 43 OFF) is smaller than in any earlier corpus: the engine's phase error is near its floor and the remaining mass is a few large windows (above 5: s3338 d9 450 and s8651's -9 / -10 / -15 windows). D4 is not the lever.
+
+**(2) Class table (t2k10; own window mass, ON for eight corpora, OFF for the three largest).**
+
+| class | T2T ON | T2U ON | T2V ON | T2W ON | T2Z ON | T2Y ON | T2X ON | T2 ON | T2T OFF | T2U OFF | T2V OFF |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 07a move body first row | 494 | 420 | 1,396 | 988 | 497 | 404 | 473 | 732 | 0 | 0 | 0 |
+| 07b status-application body | 466 | 10 | 85 | 246 | 28 | 3 | 90 | 71 | 0 | 0 | 0 |
+| 05 end-of-turn tick / status animation | 242 | 138 | 188 | 33 | 112 | 86 | 60 | 118 | 0 | 0 | 0 |
+| 03 hit SE 12 / 13 / 14 | 127 | 133 | 133 | 544 | 117 | 78 | 94 | 255 | 275 | 92 | 729 |
+| 01a faint chain | 58 | 56 | 32 | 52 | 61 | 60 | 20 | 46 | 101 | 81 | 22 |
+| 02 held-item / berry chain | 37 | 80 | 157 | 155 | 173 | 52 | 99 | 278 | 0 | 0 | 0 |
+| 01b send-in / recall / party summary | 34 | 40 | 46 | 48 | 161 | 102 | 67 | 75 | 22 | 53 | 181 |
+| 10 other bgm (all) | 22 | 3 | 23 | 1 | 0 | 2 | 0 | 2 | 5 | 3 | 5 |
+| 09 SE 90 / hp command | 17 | 5 | 17 | 15 | 26 | 2 | 28 | 15 | 5 | 2 | 8 |
+| 08 stat SE 239 / 245 | 10 | 5 | 11 | 20 | 38 | 30 | 75 | 21 | 12 | 1 | 16 |
+| 06 two-turn charge / second turn | 3 | 39 | 94 | 245 | 34 | 16 | 42 | 59 | 0 | 0 | 0 |
+| 04 Focus Punch | 0 | 0 | 0 | 0 | 3 | 4 | 0 | 65 | 0 | 0 | 0 |
+| TOTAL | 1,510 | 929 | 2,182 | 2,347 | 1,250 | 839 | 1,048 | 1,737 | 420 | 232 | 961 |
+
+(The T2U / T2V / ... columns are the final engine's, so they differ from the t2u1 table, which was fold-b.) T2T class 07b is one window (s3338 d9, 450 of 466) and 07a / 03 OFF's 225 of 275 is the same window's OFF half; class 05 has six windows (below). OFF has no 07a / 05 / 02 / 06 / 07b mass in T2T either: its 420 is class 03 (275: s3338 225), 01a (101: s8651 d4 cry@faint +16, 75), 01b 22, 08 12.
+
+**|step| >= 3 windows by cause (T2T; `bigwin-t2t.txt` / `big3-t2t.txt`; engine - ROM, negative = engine early; mass in rows; probes below).** The scoreboard's `body:<MOVE>` tag is the last named move: for a window that starts at a status / general-animation command it can be stale (s8651 d4 "ROLLOUT", d8 "ANCIENT_POWER").
+
+ON (1,510):
+- **s3338 d9, 450: the foe's Brick Break after the player's OHKO move is stopped by Sturdy, -75 x 6 rows** (`body:BRICK_BREAK`, SE 122 / SE 123 / SE 12, SE 16 faint; prev=start). OFF the same decision: `ctl-hit:12@move-animation` -75 x 3 rows, 225. Both scenes, one seed.
+- **s8651 d7, 119: Light Screen (foe) after a confusion-curing berry, -10 x 11 rows** (SE 207, then the rest of the decision). T2V s2746 d20 has a +3 x 1 Light Screen window: not shared. **s8651 d8, 90: the foe's Leech Seed (move 73) after a faint, a send-in and a poison tick, -15 / -16 x 6 rows** (SE 169 / SE 167). **s8651 d4, 102: pre-move confusion print of a Rollout-locked foe, -9 x 6 rows**, then OFF-shared `cry@faint` +16 / party summary -8 (below). **s8651 d12, 80: the end-turn Leech Seed drain `gen:180` after a Toxic tick, -8 x 10 rows**; **s8651 d10, 42: the poison tick `gen:148` after a Leech Seed drain's SE 179, -7 x 6 rows**; s2825 d20 the same shape -4 x 6 (18).
+- **s6096 d7, 36: the Lum / chosen-status cure berry after a burn, `gen:152` +4 x 9 rows.** Shared (below).
+- **s9180 d13, 36: Ingrain's end-turn heal (SE 142 x 8 / SE 179, tag `gen:142`) after an `hp` row, -5 x 9 rows** (one corpus; the drain-like SE chain is Ingrain's here).
+- **First move body after a `cry@switch-in`** s5779 d1 BODY_SLAM -3 x 3 (+24 tail), s8033 d1 SKY_UPPERCUT -3 x 7 (21), s1641 d1 EARTHQUAKE -5 x 1: three seeds, shared (below).
+- `cry@faint` -5 .. -7 x 2 rows (s129 d3, s2882 d11, s2882 d3, s6096 d12; 10 each), `bgm` -18 x 1 (s9180 d19), party summary +4 x 8 (s2882 d3), -8 x 3 (s8651 d4): inside the usual `cry@faint` / summary spread.
+
+OFF (420): **s3338 d9 `ctl-hit:12` -75 (225)**, **s8651 d4 `cry@faint` +16 x 5 rows (75; ON +16 x 2 = 12)**, s8651 d8 / s5779 d6 hit SE 13 -4 x 3 (12 each), s9180 d19 hit SE 13 +3 and `bgm` -4 (10), s2882 d11 `cry@faint` -4 (10), s129 d3 `cry@faint` -5 (10), s5779 / s8033 d1 hit SE 13 -4 x 1 after a switch-in cry (4 each).
+
+**(3) Missing / extra.** None in any of the 16 cells.
+
+**Probes (ROM `script` rows vs engine cmdtrace, `tools/integration/t2k4/probe.sh`; frames from the segment's commit; `an-t2t/p/{on,off}/`).**
+- **s3338 d9 ON / OFF (Sturdy stops an OHKO move, then the foe's Brick Break).** ROM (player's move 12): `EffectOHKO+0x2 ex1` 8, `SturdyPreventsOHKO+0x0` 36, `+0x6 ex1` 69 (the print starts), `+0x6 ex0` 106 (print done), **`MoveEnd+0x0` 171 (65 rows later)**, `EffectBrickBreak+0x0` 179, `BrickBreakAnim+0x0` 219, SE 122 at 247, SE 123 337, SE 12 at 377, faint SE 16 at 583. Engine: message 9 / 70, sprite-visibility 106 / 107, the foe's attack-string message 108, move-animation command 137 (`bodyLead=7`), SE 122 at 172 (**-75**), SE 123 262 (-75), SE 12 302 (-75), SE 16 508 (-75). The first rows (`BerryStatRaise` SE 5 x5, the print at 70 = ROM 69) are exact; the engine goes from the Sturdy print's end (106) to the next action's attack string in 2 rows where the ROM spends **65 rows** (the script's `printstring; pause B_WAIT_TIME_LONG; goto MoveEnd`, `battle_scripts_1.s:4066-4070`), plus about 10 rows more before the Brick Break animation (ROM `EffectBrickBreak+0x0` 179 -> anim 219 = 40, engine 108 -> 137 = 29). OFF the same (SE 12 -75, later SE 5 -85 .. -92: the carry grows through the decision's party-select SEs).
+- **s8651 d12 ON (Leech Seed drain after a Toxic tick).** ROM Toxic tick hp row, then `LeechSeedTurnDrain+0x7 ex1` at 1021, SE 180 at 1056, SE 142 chain, SE 179 at 1169; engine: poison `status-animation` 933, `hp` 1004, general-animation LEECH_SEED_DRAIN command **1012** (= ROM +0x7 - 9), SE 180 at 1048 (**-8**), SE 142, SE 179 at 1161 (-8). The 9 is the engine's `LEECH_SEED_DRAIN_LEGACY_LAG + 2` pre-roll; there the controller is idle (the poison tick's own script ended with its SE drained), like the weather / send-in drains ldw1 fixed.
+- **s8651 d8 ON (the foe's Leech Seed after a faint).** ROM `DoTurnDmgEnd+0x0` 1517, **`EffectLeechSeed+0x0` 1523**, `+0x2 ex2` 1525, `DoLeechSeed+0x0` 1590, SE 169 at 1598 / 1608 / 1618, SE 167 from 1632; engine: the new turn's first message at **1510 (13 early)**, move-animation command 1539 (`bodyLead=36`), SE 169 at 1582 (**-16**), SE 167 from 1616 (-16 / -15). The turn begins 13 rows early (ROM: poison tick `DoTurnDmg+0x0` 1476 -> `DoTurnDmgEnd` 1501 / 1506 / 1511 / 1517 -> move script 1523; engine turn-end command 1475, SE 5 x3 at 1491 / 1498 / 1501, message 1510), and the body's SE age is 3 rows shorter on top. The faint replacement's SE 15 before it is also early (1212 vs ROM 1234).
+- **s8651 d7 ON (Light Screen after a confusion-curing berry).** ROM `BerryCureConfusionRet+0xa` 852 -> 909, `MoveEnd+0x6` 975, `EffectLightScreen+0x0` 980, `+0x2 ex2` 982 -> 1014, `PrintReflectLightScreenSafeguardString+0x1 ex2` 1018, SE 207 at 1042; engine: berry chain exact (SE 152 x3, SE 228, SE 102 at 815), message 973, move-animation command 1004 (`bodyLead=3`), SE 207 at 1032 (**-10**).
+- **s8651 d4 ON (Rollout-locked, confused foe).** ROM: `MoveEnd+0x9` -8 / 0, `EffectRollout+0x0` 6, `MoveUsedIsConfused+0x0` 7, `+0x3 ex2` 8 (print), `+0x3 ex0` 32, **`+0xc ex2` 97** (status animation), SE 176 at 100 / 114 / .. / 170; engine: message at 0, status-animation command **88**, SE 176 at 91 (**-9**), SE 13 (self hit) 288 vs 298 (-10). The engine's print + wait is 9 rows shorter than `EffectRollout` -> `MoveUsedIsConfused` -> print -> `waitmessage LONG` (6 + 1 + 24 + 64 = 97). T2V (`body:ROLLOUT` +3, one window) is not the same size.
+- **s6096 d7 ON and T2U s2142 d4 ON (cure berry after a status-application move).** s6096: Flamethrower burn, `UpdateEffectStatusIconRet+0x2` 567, engine `status` command 570 (min 32), ROM `BerryCureChosenStatusRet+0x7 ex1` **576**, SE 152 at 584 / 616 / 648, SE 228 680, SE 102 752; engine SE 152 at 588 / 620 / 652, SE 228 684, SE 102 756 (**+4 each**). T2U s2142 d4 (Thunderbolt paralysis): `UpdateEffectStatusIconRet+0x2` 1004, engine `status` 1007, ROM `+0x7 ex1` 1013, SE 152 at 1021 / 1053 / 1085, engine 1025 / 1057 / 1089 (**+4 each**, the same offsets). The ROM's SE is exec + 8, the engine's is the `status` command + 18, and that command leads the exec row by 6.
+- **s9180 d13 ON (Ingrain heal after an `hp` row).** ROM SE 142 at 743 / 749 .., SE 179 at 838; engine general-animation INGRAIN_HEAL 705 (min 198), SE 142 at 739 (**-4**), SE 179 at 834 (-4).
+- **s8651 d4 OFF (faint after a Double Kick kill).** ROM SE 16 at 562, engine 577 (**+15**); the summary SE 114 at 638 vs 653 (+15), SE 15 794 vs 809 (+15). ON the same decision is SE 16 673 vs 667 (+6) and SE 114 -2: the Scene OFF faint chain after a *multi-hit* kill (`MultiHitPrintStrings` ran in front of `FaintTarget`) is 15 rows long.
+
+**(4) Shared mechanisms (two or more corpora; `cross.py .integration/evidence/t2t1 2` over the eight `big3-<c>.txt`; own mass, tails excluded).**
+- (a) **End-turn animation chain (class 05) starts 3 - 10 early after another end-turn row**: Leech Seed drain `gen:180` -8 (T2T s8651 d12, prev=`gen:148` tick), -10 (T2U s2058 d2, prev = Confuse Ray body + berry), -4 (T2Z s5877 d4, prev = a hit SE 12; not probed, listed by the shape): own 220 in three corpora; poison / burn tick `gen:148` -7 / -4 (T2T s8651 d10, s2825 d20, both prev = `gen:179`, the drain's last SE), -6 x 3 (T2V s5090, prev = `gen:127`), -3 (T2U s2865 d2, prev = Future Sight): own 192 in three corpora, four of the six windows 6 rows long. The probe (s8651 d12) shows the engine's drain command exactly 9 rows before its exec row, i.e. the non-idle pre-roll.
+- (b) **Cure berry after a status-application move (`gen:152` +4)**: T2T s6096 d7 (36), T2U s2142 d4 (20), s1532 d2 (26), s733 d24 (20): four windows, five seeds, two corpora, always +4 across the whole SE 152 / 228 / 102 chain (probed in T2T and T2U). `cross.py` shows `gen:152` with 13 windows in six corpora (+3 / +4 x 6, -3 x 3, -4 .. -8): this +4 subset is one shape.
+- (c) **First move body after a `cry@switch-in`**: -3 in four windows (T2T s5779 d1, s8033 d1; T2Z s5877 d1 SLUDGE_BOMB x 19 rows 57; T2W s2299 d1), -5 (T2T s1641), -4 (T2V s192), -13 (T2V s7770, the Baton Pass carry) and +3 (T2V s4941): not one constant; the -3 group's own is 90 (T2Z s5877 d1 is 57 of it).
+- (d) **Party summary after a faint (OFF, `ctl-chain:114@party-summary`)**: -11 .. +8 in seven windows over five corpora (T2T s8651 d4 -8, s5779 d6 +5, s2882 d3 +4), own 198: signed, not a constant. **`cry@faint`** (27 ON windows in seven corpora, 19 OFF windows in eight, -15 .. +16): signed, D4-sized, not a constant. **Dig / BODY_SLAM / EARTHQUAKE** windows (14 / 7 / 8) signed. **OFF `ctl-hit:13@move-animation`** (25 windows, six corpora, own 867, mostly the T2V Wish chain and hit SE 13 -4): T2T adds three small ones (s5779 d6 and s8651 d8 -4 x 3, s9180 d19 +3 x 3; 33 own).
+- (e) The Light Screen / Rollout / Leech Seed windows of s8651 and the Sturdy window of s3338 are one seed each.
+
+**(5) Next (ranked; expected deltas are ON unless stated).** The shared items first, then the largest single window; every item has a probe above and is a source-level lead, not a landed rule.
+
+1. **End-turn Leech Seed drain / poison tick pre-roll (shared (a); T2T s8651 d12 80, d10 42, s2825 d20 18; T2U s2058 d2 100, s2865 d2 18; T2V s5090 x3 133; T2Z s5877 d4 40).** Site: `battleResolutionPresentation.ts` ~8346-8375, `afterIdleController` (a `general-animation` weather-continues or a `switch-in` predecessor) chooses `drainMinimumFrames - LEECH_SEED_DRAIN_IDLE_CONTROLLER_EARLY_ROWS` (9, :4282, ldw1) and launch lag 0; the T2T / T2U drains follow a `gen:148` tick's `hp` row (a status-animation then hp), a Confuse Ray + berry, and a hit. Suspected: the predecessor test is too narrow, the end-turn status-damage tick (`DoTurnDmg`, whose `Cmd_end` also drained its SE) and a cure-berry script belong in it. The -6 / -7 / -4 `gen:148` windows after `gen:179` / `gen:127` want the same check at the tick's own lead (`END_TURN_STATUS_DAMAGE_LEAD_ROWS`, :1840). Confirm with two labs (Leech Seed drain after a Toxic tick; poison tick after a Leech Seed drain) before changing. Expected delta -250 .. -350 (T2T -140, T2U -120, T2V -130 if the tick part holds, T2Z -40).
+2. **Sturdy stops an OHKO move: the trailing `pause B_WAIT_TIME_LONG` (65 rows) is missing, both scenes (T2T s3338 d9: ON 450 + OFF 225 = 675; the largest window of the eight corpora).** Site: `messageTimingFromSourceProvenance` (`battleResolutionPresentation.ts:1818-1862`) derives a print's hold only from a following `B_SCR_OP_WAITMESSAGE B_WAIT_TIME_LONG`; `BattleScript_SturdyPreventsOHKO` (`battle_scripts_1.s:4066`) is `pause SHORT; printstring PKMNPROTECTEDBY; pause LONG; goto MoveEnd`, so the print gets the default timing. Sibling scripts with the same `printstring; pause LONG` tail (`BattleScript_DampStopsExplosion` :4072 and its neighbours) have no corpus window. Plus about 10 rows the ROM spends from the next action's `EffectBrickBreak` to its animation that the probe attributes to the foe's attack-string / animation lead (re-measure after the pause). One seed, but the shape is deterministic (Sturdy holder vs Fissure / Guillotine / Horn Drill); a ROM lab (`overrides.parties`, Sturdy defender, OHKO move) is cheap. Expected delta: ON -400 .. -450, OFF -225 (T2T OFF 420 -> about 195).
+3. **Cure berry after a status-application move: SE 152 chain +4 (shared (b); T2T 36, T2U 66).** Site: the `status` command that clears the status for a `BerryCureChosenStatusRet` berry after `UpdateEffectStatusIconRet` (`battleResolutionPresentation.ts:2729-2760`, sac2 / psn2 fitted the confusion and poison shapes that run after `MoveEnd`; this is the after-status-icon shape): ROM exec (`+0x7`) is 6 rows after the engine's `status` command and the SE is exec + 8, the engine's first SE is command + 18; the HELD_ITEM_EFFECT command's first row should be 4 earlier relative to the status command. Expected delta -100 (the windows are 5 - 9 rows long, 20 - 36 each).
+4. **Scene OFF faint chain after a multi-hit kill: SE 16 +15 (s8651 d4 OFF 75; ON +6 x 2 rows 12).** Site: the Scene OFF `faint` command's lead behind a `MultiHitPrintStrings` tail (`BattleScript_MultiHitPrintStrings` -> `FaintTarget`; the ON path is only +6). One seed, OFF only; confirm with a Double Kick / Fury Attack kill lab in OFF. Expected delta OFF -75.
+5. **Leech Seed move body after a faint and send-in: the turn starts 13 rows early (ROM `DoTurnDmgEnd` -> `EffectLeechSeed+0x0` 1523, engine message 1510) and the body's SE age is 3 short on top (s8651 d8, 90 own; T2U s2058 d1 -9 / -11 is the same body early, after a hit).** Two Leech Seed windows at -9 .. -16 in two corpora with different predecessors: the shape is not clean yet. Next measurement: a Scene ON lab of the foe's Leech Seed as the first action of a turn after a PSN tick and a faint replacement, and `LSE2_BODY_LEAD_MOVE_IDS` (`battleResolutionPresentation.ts:3248`) against T2U s2058 d1.
+6. **First move body after a `cry@switch-in`: -3 (shared (c); T2T s5779 d1, s8033 d1; T2Z s5877 d1; T2W s2299 d1; own 90).** Site: the body's first-row age after a `switch-in` cry command (the default `bodyLead` path in `battleResolutionPresentationRender.ts` for a move command whose previous command is a `cry`); only a rule if the -3 group is cleanly separable from -4 / -5 / +3 (not yet: 4 of 9 windows). Expected delta -90 if clean.
+7. **Small, one seed each, not proposed to land:** Light Screen -10 after a confusion berry (s8651 d7, 119: T2V's Light Screen is +3), Rollout-locked confusion print -9 (s8651 d4, 102: the 6 + 1 + 24 + 64 = 97 chain vs the engine's 88), Ingrain end-turn heal -4 / -5 x 9 (s9180 d13, 36), `bgm` -18 x 1 (s9180 d19).
+
+**Already measured negative, landed, or out of scope (not re-proposed).** D4 / VBlank phase (T2T D4 mass 447 ON, 43 OFF: below every earlier corpus; the T2T total is two seeds, 60% of ON mass); the t2k16 Next list's landings (lsd3 Leech Seed after a wore-off print, shb1, dig1, fmh1, pin1) which stay in their sections; the signed `cry@faint`, Dig, party-summary-after-faint and OFF hit-SE windows listed under (4) d.
+
+**Scratch measurement.** None; no `recipe.patch`. Probe artifacts are in `.integration/evidence/t2t1/an-t2t/p/` (and `an-t2u/p/on/2142-d4`, `an-t2z/p/on/5877-d4`, which was probed only to confirm the +4 / drain shapes).
+
+**Verification.** Measurement / tooling-only step ("Evidence, test, or tooling only" with no production module changed): `git diff a1b09901e -- src tests` empty; the committed files are `tools/integration/t2t1/` (new) and `tools/integration/t2u1/{score.sh,an.sh}` (an optional corpus argument and `T2U1_OUT`, default behaviour unchanged) plus this section; no ledger or handoff file edited (PROGRESS.md / ISSUES.md / ROADMAP.md / PAPERCUTS.md / `docs/cax31-session-handoff.md` untouched); no test:gate / build / census / `npm test` run (the step excludes them: nothing in the engine moved). The numbers are rescores of the committed engine; the capture is ROM-only.
