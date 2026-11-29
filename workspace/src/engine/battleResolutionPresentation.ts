@@ -2105,8 +2105,8 @@ const HEAL_BELL_TAIL_ROWS = 4;
 const HEAL_BELL_TAIL_ASLEEP_SCENE_ON_ROWS = 1;
 function healBellTailRows(nextPrint: string, sceneOn: boolean, iconSecondRow: number): number {
   if (nextPrint === "STRINGID_USEDMOVE" || nextPrint === "STRINGID_EMPTYSTRING3") return HEAL_BELL_TAIL_ROWS - (sceneOn ? iconSecondRow : 0);
-  if (!sceneOn) return 0;
   if (nextPrint === "STRINGID_PKMNINLOVE") return HEAL_BELL_TAIL_ROWS - iconSecondRow;
+  if (!sceneOn) return 0;
   return nextPrint === "STRINGID_PKMNFASTASLEEP" ? HEAL_BELL_TAIL_ASLEEP_SCENE_ON_ROWS : 0;
 }
 /** gsp2: the wake-up print is a transition print (Scene ON; bbk1: Scene OFF too, ROM labs wkl1m-wakeup-{player,foe}-off MoveEnd -> print +15 the engine had no pause for). */
@@ -2116,7 +2116,7 @@ const WAKE_UP_ACTION_TRANSITION_NEXT_PRINT = "STRINGID_PKMNWOKEUP";
  * print too, 2 rows earlier than the trn176 count: MoveEnd 583 -> print row 592 (ROM) against the rule's 594.
  */
 const IN_LOVE_TRANSITION_PRINT = "STRINGID_PKMNINLOVE";
-const IN_LOVE_TRANSITION_ROWS = -2;
+const IN_LOVE_TRANSITION_ROWS = 0;
 /** pmk1 (T2 s1415 second-mover heads, Scene ON only; Scene OFF keeps gsp3's -2): the ON print lands on the ROM's glyph row with 0. */
 const IN_LOVE_TRANSITION_SCENE_ON_ROWS = 0;
 

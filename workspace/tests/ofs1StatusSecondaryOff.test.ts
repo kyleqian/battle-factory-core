@@ -54,3 +54,13 @@ describe("ofs1 (b): Scene OFF cure berry after Burn / Paralysis / Will-O-Wisp / 
     expect(starts[berry + 1]).toBe(rows[1]);
   });
 });
+
+// ofs1 (c): Scene OFF "is in love" print (BattleScript_MoveUsedIsInLove+0x3) first glyph: 5 rows after the ROM's EffectDefenseUp row; no -2 on the first print (gsp3's ON-fitted constant, pmk1 zeroed it for ON)
+// and the Heal Bell tail (4 - the icon's second row) after the party heal. ROM lab hbt1-inlove-foe-off: 192 after the Attract turn, 1323 after the first Heal Bell.
+describe("ofs1 (c): Scene OFF is in love after Attract / Heal Bell", () => {
+  it("hbt1-inlove-foe-off: the in-love prints start on ROM rows 192 and 1323", () => {
+    const starts = messageStarts("hbt1-inlove-foe-off", 0);
+    expect(starts).toContain(192);
+    expect(starts).toContain(1323);
+  });
+});
