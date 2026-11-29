@@ -33,6 +33,8 @@ SHAPES = {
     "eq-ice-fo": ([mon(SNORLAX, [ICE], False)] * 3, [mon(DUGTRIO, [EQ], True)] * 3, TURN + [W(1300)]),
     "ice-eq-pl": ([mon(SNORLAX, [ICE], True)] * 3, [mon(DUGTRIO, [EQ], False)] * 3, TURN + [W(1300)]),
     "eq-ice-se-pl": ([mon(DUGTRIO, [EQ], True)] * 3, [mon(GOLEM, [ICE], False)] * 3, TURN + [W(1300)]),
+    "eq-ice-crit-pl": ([mon(DUGTRIO, [EQ], True, 198)] * 3, [mon(SNORLAX, [ICE], False)] * 3, TURN + [W(1300)]),
+    "eq-ice-crit-fo": ([mon(SNORLAX, [ICE], False)] * 3, [mon(DUGTRIO, [EQ], True, 198)] * 3, TURN + [W(1300)]),
     "eq-ice-se-crit-pl": ([mon(DUGTRIO, [EQ], True, 198)] * 3, [mon(GOLEM, [ICE], False)] * 3, TURN + [W(1300)]),
     "eq-ice-se-crit-fo": ([mon(GOLEM, [ICE], False)] * 3, [mon(DUGTRIO, [EQ], True, 198)] * 3, TURN + [W(1300)]),
     "eq-ice-se-fo": ([mon(GOLEM, [ICE], False)] * 3, [mon(DUGTRIO, [EQ], True)] * 3, TURN + [W(1300)]),

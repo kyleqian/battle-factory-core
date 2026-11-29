@@ -767,6 +767,20 @@ function hitAllResultMessageBeforeBox(events: readonly BattleKernelSemanticEvent
   const next = events[index + 1];
   return next?.payload.kind === "message" && next.payload.messageId === "STRINGID_EMPTYSTRING3" && next.provenance?.sourceLabel === label;
 }
+/**
+ * btn2 (t2k17 lead 7; ROM lab btn2-eq-ice-crit-pl-s15-on, engine seed 1988; T2 s6079 d0, T2Y s4287 d23): a hit-all loop's crit print with no effectiveness print runs
+ * `critmessage; waitmessage LONG; resultmessage; waitmessage; printstring STRINGID_EMPTYSTRING3; waitmessage 1`. After the crit print's 64-row wait the ROM spends one row on `resultmessage`,
+ * one on the `waitmessage` that has nothing to wait for and one on the `printstring` before the box's `waitmessage 1` (ROM `+0x16` ex0 473 -> wait ends 537 -> `+0x20` ex1 540): the engine's box began 3 rows
+ * early (HIT_ALL_RESULT_TO_BOX_HANDOFF_ROWS's two rows, plus the resultmessage row), 4 rows short of the ROM's `+0x20` ex1 + 1, and every later row of the action (Ice Beam's print and SEs) ran -4.
+ */
+export const HIT_ALL_CRIT_TO_BOX_HANDOFF_ROWS = 4;
+function hitAllCritMessageBeforeBox(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  const event = events[index];
+  const label = event?.provenance?.sourceLabel ?? "";
+  if (event === undefined || event.payload.kind !== "message" || event.payload.messageId !== "STRINGID_CRITICALHIT" || !HIT_ALL_LOOP_SCRIPTS.has(label)) return false;
+  const next = events[index + 1];
+  return next?.payload.kind === "message" && next.payload.messageId === "STRINGID_EMPTYSTRING3" && next.provenance?.sourceLabel === label;
+}
 const CHARGE_TURN_EMPTY_BOX_ROW_TIMING = Object.freeze({ minimumFrames: 1, holdFrames: 0 });
 
 /** fpp150: the turn opens with BattleScript_FocusPunchSetUp (CheckFocusPunch_ClearVarsBeforeTurnStarts runs before action 1). */
@@ -8269,7 +8283,7 @@ export function projectBattleResolutionCommands(
                   ?? (WAITMESSAGE_LONG_MESSAGE_IDS.has(payload.messageId) || payload.messageId === SUBSTITUTE_FADED_MESSAGE_ID
                   ? WAITMESSAGE_LONG_TIMING
                   : MESSAGE_TIMING);
-                const critHandoff = critMessageBeforeResultMessage(events, index) || dreamEaterCritMessage(events, index) ? CRIT_TO_RESULT_MESSAGE_HANDOFF_ROWS : hitAllResultMessageBeforeBox(events, index) ? HIT_ALL_RESULT_TO_BOX_HANDOFF_ROWS : multiHitResultBeforeHitsPrint(events, index) ? MULTI_HIT_RESULT_TO_HITS_PRINT_ROWS : 0;
+                const critHandoff = critMessageBeforeResultMessage(events, index) || dreamEaterCritMessage(events, index) ? CRIT_TO_RESULT_MESSAGE_HANDOFF_ROWS : hitAllResultMessageBeforeBox(events, index) ? HIT_ALL_RESULT_TO_BOX_HANDOFF_ROWS : hitAllCritMessageBeforeBox(events, index) ? HIT_ALL_CRIT_TO_BOX_HANDOFF_ROWS : multiHitResultBeforeHitsPrint(events, index) ? MULTI_HIT_RESULT_TO_HITS_PRINT_ROWS : 0;
                 const timing = focusPunchPrePassMessageTiming(events, index, base, prePassHandoffHeld) ?? safeguardProtectedMessageTiming(events, index, base) ?? tripleKickEndMessageTiming(events, index, base) ?? chargeTurnEmptyBoxTiming(events, index) ?? hitAllLoopEmptyBoxTiming(events, index)
                   ?? (critHandoff > 0 ? Object.freeze({ minimumFrames: base.minimumFrames, holdFrames: base.holdFrames + critHandoff }) : base);
                 const confuseTail = confuseResultMessageTailRows(events, index);
