@@ -1258,3 +1258,53 @@ Step from hpb1 "Left" (ISSUES #219), base fold-c `5c733e1df`. Scene ON :8012 fir
 **Left.** (1) `DoSelfConfusionDmg` print -1 after the head (pre-existing, also in the dr labs). (2) Missing Tackle / Scratch / Pound body adapters (mv33 / mv10 / mv1; SE 13 -14 / -5 / -6, then a -7 chain); this is the real gap behind (b). (3) Send-in -2 in the lab (SE 114 / print / SE 15, both scenes; party-summary command `{minimumFrames 125, leadFrames 25}` -> message min 13 -> switch-in): not a corpus-wide constant, so not fitted. (4) `lhp1-dk-s4` (non-kill Double Kick vs a Tackle foe) shows extra / missing Double Kick prints and SE 123 +7: not examined. (5) `lhp1-ro-s1` damage mismatch.
 
 **Tests.** `tests/lkc1LockedContinuationLead.test.ts` gains an lhp1 Tier-1 pin (seed 157 Scene ON: the confusion head carries 9 lead rows, Scene OFF none); it fails without the src change. Evidence: `.integration/evidence/lhp1/` (a* / b* ro labs, c* beep / bite labs, d* hd / dk / sd labs, e* OFF, base / after corpus scoring, census digests).
+
+## t2k17 (side lane, measurement only; no `src/` or `tests/` change): eight-corpus rescore on fold-d, seven-corpus re-rank, eight ROM-probed source leads
+
+Base `3f4e827cc` (fold-d). Both oracles were running (Scene ON :8012, OFF :8014); none was started or stopped. All 16 cells (eight corpora x two scenes) were scored with `tools/integration/t2k17/run.sh NAME score-on|score-off` (a copy of t2k16's runner with T2T added; T2T = t2t1/corpus). The an / tables chain (t2k4 `cmd.sh` + `attr.py`, t2k10 `classes.py`, t2k11 `detail.py` / `permove.py` / `repeats.py`, t2k12 `bigwin.py`, t2k14 `big3.py`, t2u1 `d4share.py` / `cross.py`, t2k16 `permoveAgg.py`) ran for the seven TUNING corpora only (T2, T2X, T2Y, T2Z, T2W, T2V, T2U). **T2T: totals only; none of its windows was ranked, probed or used as a lead.** Missing and extra are 0 in all 16 scoreboards.
+
+### Totals (exact / offset / mass; t2t1 table (1) = dde454923 alongside)
+
+| Corpus | Scene | exact | offset | mass | mass / matched | t2t1 exact / offset / mass | d mass |
+|---|---|---:|---:|---:|---:|---|---:|
+| T2 (25 / 24 seeds) | ON | 4,675 | 1,202 | 1,701 | 0.29 | 4,663 / 1,214 / 1,737 | -36 |
+| T2 | OFF | 959 | 174 | 290 | 0.26 | 956 / 177 / 298 | -8 |
+| T2X | ON | 2,066 | 625 | 1,030 | 0.38 | 2,060 / 631 / 1,048 | -18 |
+| T2X | OFF | 389 | 117 | 290 | 0.57 | 388 / 118 / 294 | -4 |
+| T2Y | ON | 2,081 | 493 | 815 | 0.32 | 2,064 / 510 / 839 | -24 |
+| T2Y | OFF | 385 | 77 | 143 | 0.31 | 385 / 77 / 143 | 0 |
+| T2Z | ON | 2,371 | 647 | 1,204 | 0.40 | 2,360 / 658 / 1,250 | -46 |
+| T2Z | OFF | 470 | 82 | 175 | 0.32 | 468 / 84 / 179 | -4 |
+| T2W | ON | 2,966 | 1,226 | 2,273 | 0.54 | 2,947 / 1,245 / 2,347 | -74 |
+| T2W | OFF | 518 | 111 | 161 | 0.26 | 511 / 118 / 220 | -59 |
+| T2V | ON | 1,944 | 860 | 2,021 | 0.72 | 1,917 / 887 / 2,182 | -161 |
+| T2V | OFF | 436 | 106 | 961 | 1.77 | 436 / 106 / 961 | 0 |
+| T2U | ON | 1,441 | 395 | 755 | 0.41 | 1,407 / 429 / 929 | -174 |
+| T2U | OFF | 352 | 71 | 199 | 0.47 | 350 / 73 / 232 | -33 |
+| T2T (totals only) | ON | 1,842 | 391 | 691 | 0.31 | 1,788 / 445 / 1,510 | -819 |
+| T2T (totals only) | OFF | 437 | 67 | 125 | 0.25 | 434 / 70 / 420 | -295 |
+| **Seven tuning corpora** | **ON** | **17,544** | **5,448** | **9,799** | 0.43 | | -533 |
+| **Seven tuning corpora** | **OFF** | **3,509** | **738** | **2,219** | 0.52 | | -108 |
+
+Every cell is better than or equal to t2t1's table (1): the base carries the lhp1 / fsl1 / aud251 landings since. T2V OFF is the one cell with a large residual (mass 961 on 542 matched rows), and it is a single window chain (below, lead 1). T2Z ON was re-run once after a transient runner syntax error (the runner was edited while the ON queue invoked it); the reported cell is the clean re-run.
+
+### Ranking method
+
+Pooled over the seven tuning corpora: `big3-<c>.txt` windows (own mass + tail), the t2u1 `cross.py` shared-class table, the t2k16 `permoveAgg.py` per-move table (a mechanism needs 2+ corpora, or one very large window). Excluded because already measured negative or out of scope: fsm1 press-phase flips; CHARM / gen:148 per-move constants; White Herb / gen:152 constants; Rollout / Ice Ball bodies (T2V s4941 d12 / s192 d13 body windows); D4 / VBlank-phase (|step| <= 2) windows; single-seed opposite-sign constants; the Tackle / Scratch / Pound labs without body adapters. Step = engine row - ROM row (negative = engine early). Evidence: `.integration/evidence/t2k17/{totals.md,cross.txt,rank-on-kind.txt,rank-on-top.txt,rank-off-top.txt,permoveAgg-on.txt}`; probes under `an-<c>/p/{on,off}/<seed>-d<dec>.cmp.txt` (`tools/integration/t2k4/probe.sh --force`, 12 probes).
+
+### Ranked source-level leads (ROM-probed; expected deltas are mass, from the measured windows, not a landed change)
+
+1. **Wish cast turn followed by the weather-ends print, Scene OFF (T2V s192 d13, ROM `BattleScript_SandStormHailEnds+0x5`).** The ofb1 rule gives the Wish cast turn's Pausex20 (6 rows, `WISH_CAST_NEXT_WEATHER_TICK_ROWS`) only when the next event is `BattleScript_DamagingWeatherContinues`. In the probe the continuing tick (ROM 621, engine 618) and its SE 13 (819 / 819) are exact, but the following end-of-turn `BattleScript_SandStormHailEnds` print sits at ROM 1116 against engine 1072 (the leading -41 window, OFF big3 mass 695 / 575 + 422 + 312 are the overlapping own / tail figures of the chain behind it, the bulk of the T2V OFF mass of 961). Site: `src/engine/battleResolutionPresentation.ts` ~2672 (`const weatherTick = following.provenance?.sourceLabel === "BattleScript_DamagingWeatherContinues"`): extend to `BattleScript_SandStormHailEnds` (and the hail twin) with the same lead, after a Wish-with-weather-end OFF lab pins the row count (the label is also in the :2166 END_TURN print list). Expected: OFF up to about -690 (T2V, one measured seed; the same class ctl-hit:13@move-animation OFF shows windows in T2, T2U, T2W, T2X, unmeasured).
+2. **Baton Pass switch-in, next action's first row (T2V s7770 d59, ON -189, OFF -54).** ROM `BattleScript_EffectBatonPass+0x33` ends at 311 (SE 15 ball-open 159); the engine's next USEDMOVE print is at 315 and Body Slam's SE 152 / 141 / 13 land at -13 (354 / 367, 391 / 404, 456 / 469), then the same -13 carries through the window (own 117, tail 72). Site: the Baton Pass switch-in message hold, `battleResolutionPresentation.ts` ~:8239 with `BATON_PASS_SWITCH_IN_PRINT_HOLD_FRAMES` (:5100, 2): the hold after the switch-in is 13 rows short of the ROM's next-action gap. Expected: ON about -189, OFF about -54 (one seed measured both scenes).
+3. **Confuse Ray (mv109) body +1, four corpora (T2, T2V, T2W, T2X; 22 windows, +1 in 18 of 20 clean windows; T2W 7/7).** permoveAgg gain 230 (mass 270). Probe T2W s4083 d18: ROM `EffectConfuse+0x0` 178 / `MoveUsedIsConfusedNoMore` 179, engine move-animation 169. Sites: `C_LEAD_SOUND_CLOCK_LEADS` ([109, 6]) and `C_LEAD_WINDOW_ADJUST` ([109, 2]), `~3580`; the sign (engine late) means one more row of lead; verify the direction against one ROM replay before landing. Expected ON about -150 to -230.
+4. **Shadow Ball (mv247), engine early by 1 (five corpora; 32 windows; -1 in 28 of 29 clean) plus -3 windows after a stat change (T2Z s3815 d1, T2X s520 d4).** permoveAgg gain 189. Site: `LEAD3_MEASURED_MOVE_IDS` (:3514, includes 247): shorten the measured lead by one row (and look at the stat-change-previous case separately). Expected ON about -150 to -300; the second half rides on the -3 windows.
+5. **Skill Swap (mv285) +4 (T2W s2324 d3, T2U s2865 d8).** Probe T2U s2865 d8: ROM `EffectSkillSwap+0x0` 6, SE 217 at 82, engine 86 (+4). The lead4 comment (~3529-3531) lists 285 as "held out (no presented tail)" and `LEAD4_S_LEAD_MOVE_IDS` does not carry it. Site: add 285 with a 4-row lead after a lab confirms the printed tail. Expected ON about -107 (own 24 + tail 83; T2W also shows Struggle -11 / -3 behind it, own 68).
+6. **Cure-berry chain after Toxic, then Solar Beam (T2V s5090 d9).** First held-item chain exact (SE 152 / 228 / 102 at 694-862); the second chain after the Toxic cure berry (`BerryCureChosenStatusRet+0x11` 1010) lands at -4 (SE 152 1025 / 1057 / 1089 vs ROM 1029 / 1061 / 1093; SE 228 1121 vs 1125; SE 102 1193 vs 1197) and Solar Beam SE 201 at -7 (1462 vs 1469), SE 13 at -7. Site: the post-heal tail / second held-item print (hie4, ~:4156). Expected ON about -60 for this seed; it is the same `gen:152` -4 / -8 family as T2X s5654 d24 (-8) and T2 s1415 d21 (-7, probe span ended before the window), which gives low confidence beyond this seed.
+7. **Ice Beam after Earthquake, -4 / -3 (T2 s6079 d0, T2Y s4287 d23).** ON about -92 across two corpora. Probed (T2 s6079 d0): no clean site found; the lead is the first body row after an Earthquake action transition (`ACTION_TRANSITION_ROWS`, :2073, `actionTransitionPauseFrames` :2450) and needs a lab (Earthquake -> Ice Beam, both scenes) before a rule.
+8. **Dig turn-2 hit, T2W s1397 d19 +17 (engine late; Mega Kick SE 141 495 vs ROM 478 with `bodyLead=5` already applied) and T2U s2058 d10 -3.** Dig is 273 ON own mass over six corpora, but steps range -10 .. +17, so it is not a constant. Rank 8 is therefore the single T2W window (about -17 to -80), reported as a lead for a body-specific lab, not a table entry.
+
+Not leads (looked at, rejected): gen:219 after Dig (+3 / +4 / -19, single seed each, opposite signs); `ctl-chain:114@party-summary` (SE 114 send-in, -3 .. -16, mixed over six corpora); `cry:@faint` (-5 / +5 split); Earthquake +9 (T2V s7770, two windows, one seed).
+
+### Tools and verification
+
+New `tools/integration/t2k17/{run.sh,queue.sh,anq.sh,totals.py,rank.py}` (measurement runners only). `git diff 3f4e827cc -- src tests` is empty. Summaries and ranked lists are copied to the main checkout's `.integration/evidence/t2k17/`.
