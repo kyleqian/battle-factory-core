@@ -748,7 +748,8 @@ describe("random round soak driver (green milestone pin)", () => {
     // mhs1 (multi-hit rows; the exploring presses land on new phases): seed 5 no longer commits Baton Pass. Re-scanned full-policy seeds 0..39 (tools/soak/batonPassSearch.ts --seeds 0:40 --parallel 2): candidates 14, 16, 19, 29. Seed 14 is the lowest. Pin 5 -> 14.
     // swr1 (STRINGID_RETURNMON's 24-row minimum removed, the print types its L-1 rows then holds 9, ROM labs swr1-rs2 / swr1-rs3 / asr1-sub-ai-switch: the exploring presses land on new phases): seed 14 no longer commits Baton Pass. Re-scanned full-policy seeds 0..39 (tools/soak/batonPassSearch.ts --seeds 0:40 --parallel 2): candidates 16, 34, 37. Seed 16 is the lowest (Baton Pass commits 1, first commit 77794, halt 77833 on AIPOM in battleIndex 0, two Lobby new challenges). Pin 14 -> 16.
     // psm1 (Rough Skin recoil hp has no 28-row floor, the foe's summary after a player replacement starts 7 rows in, Spider Web's body clock / tail; the exploring presses land on new phases): seed 16 no longer commits Baton Pass. Re-scanned full-policy seeds 0..39 (tools/soak/batonPassSearch.ts --seeds 0:40 --parallel 2): candidates 34, 37. Seed 34 is the lowest (Baton Pass commits 1, first commit 73543, halt 73582 on AIPOM in battleIndex 0, four Lobby new challenges). Pin 16 -> 34.
-    const result = runSeed(34, {
+    // ofs1 (the Scene OFF Burn / Paralysis secondary print takes the ROM's 9 rows after the hp bar; the exploring presses land on new phases): seed 34 no longer commits Baton Pass. Re-scanned full-policy seeds 0..39 (tools/soak/batonPassSearch.ts --seeds 0:40 --parallel 2): candidate 37 only (Baton Pass commits 1, first commit 71559, halt 71598 on AIPOM in battleIndex 0, three Lobby new challenges). Pin 34 -> 37.
+    const result = runSeed(37, {
       maxFrames: 80_000,
       renderEvery: 0,
       coverage: observer as never,
