@@ -8,6 +8,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
+function messageStarts(lab: string, seed: number): number[] {
+  const out = join(mkdtempSync(join(tmpdir(), "ofs1-")), "eng.json");
+  execFileSync("node", ["--experimental-strip-types", "--no-warnings", "tools/integration/b4mEngine.ts", lab, out, "--scene", "off"], {
+    env: { ...process.env, ENGINE_RNG_SEED: String(seed) }, stdio: "pipe",
+  });
+  return (JSON.parse(readFileSync(out, "utf8")) as { cmds: unknown[][] }).cmds.filter((cmd) => cmd[3] === "message").map((cmd) => cmd[0] as number);
+}
+
 function statusMessageStart(lab: string, seed: number): number {
   const out = join(mkdtempSync(join(tmpdir(), "ofs1-")), "eng.json");
   execFileSync("node", ["--experimental-strip-types", "--no-warnings", "tools/integration/b4mEngine.ts", lab, out, "--scene", "off"], {
@@ -27,5 +35,22 @@ describe("ofs1 (a): Scene OFF hit -> Burn / Paralysis secondary print", () => {
     ["cbr1-flame-rawst-off", 13, 176],
   ])("%s (seed %i): the status message first glyph is ROM row %i", (lab, seed, row) => {
     expect(statusMessageStart(lab, seed)).toBe(row);
+  });
+});
+
+// ofs1 (b): the cure berry after a status application. ROM `playanimation` Pausex20 ends 3 rows early (Toxic 1), the `updatestatusicon` holds 13 rows before the next action's print (psn4's Poison shape, now Burn / Paralysis / Will-O-Wisp too).
+describe("ofs1 (b): Scene OFF cure berry after Burn / Paralysis / Will-O-Wisp / Toxic", () => {
+  it.each([
+    ["cbr1-flame-rawst-off", 13, [309, 427]],
+    ["cbr1-flame-lum-off", 13, [309, 432]],
+    ["cbr1-bslam-cheri-off", 24, [498, 616]],
+    ["cbr1-wow-rawst-off", 1, [237, 355]],
+    ["cbr1-tw-cheri-off", 0, [268, 386]],
+    ["cbr1-tox-pecha-off", 1, [241, 356]],
+  ])("%s (seed %i): berry print and the next action's print on ROM rows %j", (lab, seed, rows) => {
+    const starts = messageStarts(lab, seed);
+    const berry = starts.indexOf(rows[0]!);
+    expect(berry).toBeGreaterThanOrEqual(0);
+    expect(starts[berry + 1]).toBe(rows[1]);
   });
 });

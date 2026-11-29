@@ -54,8 +54,8 @@ describe("held-item effect presentation (hie1)", () => {
   }
 
   // Scene OFF: Pausex20 as a presented hold (executions from the previous receipt + the lead; the cure berry's status command
-  // already holds the executions, so only the lead remains).
-  for (const [site, frames] of [["leftovers", 51], ["sitrus", 50], ["shellbell", 45], ["cheri", 9]] as const) {
+  // already holds the executions, so only the lead remains; ofs1: the Thunder Wave cure berry's pause ends 1 row early in OFF, 9 -> 8, ROM lab cbr1-tw-cheri-off print 268).
+  for (const [site, frames] of [["leftovers", 51], ["sitrus", 50], ["shellbell", 45], ["cheri", 8]] as const) {
     it(`Scene OFF ${site}: a ${frames}-frame hold before the print and no animation command`, () => {
       const commands = commandsOf(`hie1-${site}-off`);
       const print = commands.findIndex((command, index) => command.type === "message" && index > 0 && /BERRY|SHELL BELL|LEFTOVERS/.test(command.lines.join(" ")));

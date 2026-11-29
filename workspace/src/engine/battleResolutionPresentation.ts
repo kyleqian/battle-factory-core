@@ -2783,15 +2783,27 @@ export const BERRY_CURE_AFTER_POISON_PRINT_NEXT_ACTION_ROWS = 2;
  * its `updatestatusicon` -> next used print holds the Scene ON rows (13 = 1 + 1 + ACTION_TRANSITION_ROWS + u 3 + 2; ROM icon 531 -> print 542, the engine 1 row -> 533).
  */
 export const BERRY_CURE_AFTER_POISON_PRINT_OFF_PAUSE_EARLY_ROWS = 3;
+/**
+ * ofs1 (ROM labs cbr1-*-off, Scene OFF): the berry's `playanimation` Pausex20 ends 3 rows early after a secondary Poison / Burn / Paralysis / Will-O-Wisp (psn4; the interpreter's executions between the status icon and the berry's animation are 42 in OFF)
+ * and one row early after Toxic (44 executions; ROM print +2 vs the constant 3): early rows = 3 - (executions - 42).
+ */
+export const BERRY_CURE_OFF_SECONDARY_ICON_EXECUTIONS = 42;
+function berryCureOffPauseEarlyRows(events: readonly BattleKernelSemanticEvent[], animationIndex: number): number {
+  const executions = berryCureAfterStatusIconExecutions(events, animationIndex);
+  return executions === null ? BERRY_CURE_AFTER_POISON_PRINT_OFF_PAUSE_EARLY_ROWS
+    : Math.max(0, BERRY_CURE_AFTER_POISON_PRINT_OFF_PAUSE_EARLY_ROWS - (executions - BERRY_CURE_OFF_SECONDARY_ICON_EXECUTIONS));
+}
 function poisonSecondaryPrintBefore(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
   for (let back = index - 1; back >= 0 && back >= index - 8; back -= 1) {
     const label = events[back]!.provenance?.sourceLabel;
-    if (events[back]!.payload.kind === "message") return label === "BattleScript_MoveEffectPoison" || label === "BattleScript_MoveEffectToxic";
+    if (events[back]!.payload.kind === "message") return label !== undefined && STATUS_ICON_CURE_BERRY_MOVE_EFFECT_SCRIPTS.has(label);
   }
   return false;
 }
 const CONFUSION_CURE_BERRY_SCRIPTS: ReadonlySet<string> = new Set(["BattleScript_BerryCureConfusionRet", "BattleScript_BerryCureChosenStatusRet"]);
-const POISON_PRINT_CURE_BERRY_SCRIPTS: ReadonlySet<string> = new Set(["BattleScript_BerryCurePsnRet", "BattleScript_BerryCureChosenStatusRet"]);
+const POISON_PRINT_CURE_BERRY_SCRIPTS: ReadonlySet<string> = new Set([
+  "BattleScript_BerryCurePsnRet", "BattleScript_BerryCureBrnRet", "BattleScript_BerryCureParRet", "BattleScript_BerryCureChosenStatusRet",
+]);
 /**
  * cbr1 (ROM labs cbr1-{flame-rawst,flame-lum,bslam-cheri,bslam-lum,tw-cheri,tw-lum,tox-pecha,wow-rawst}[-f]-on; T2T s6096 d7, T2U s2142 d4 / s1532 d2 / s733 d24): a cure berry that fires right after a status application
  * (`BattleScript_UpdateEffectStatusIconRet`'s `updatestatusicon`) reaches its `playanimation` row (`BerryCure*Ret+0x7`) E + 2 rows after the icon's row, E = the interpreter's executions between the two:
@@ -7990,7 +8002,7 @@ export function projectBattleResolutionCommands(
           }
         }
         if (heldItemHold !== null && POISON_PRINT_CURE_BERRY_SCRIPTS.has(event.provenance?.sourceLabel ?? "") && poisonSecondaryPrintBefore(events, index)) {
-          heldItemHold = Math.max(1, heldItemHold - BERRY_CURE_AFTER_POISON_PRINT_OFF_PAUSE_EARLY_ROWS);
+          heldItemHold = Math.max(1, heldItemHold - berryCureOffPauseEarlyRows(events, index));
         }
         if (heldItemHold !== null) {
           commands.push(Object.freeze({
