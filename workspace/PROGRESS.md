@@ -5,6 +5,11 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-11-29 — tvo1 (ts worker): T2V Scene OFF 961 -> 301 (`ad316bae0`)
+- **State:** typecheck, test:gate (361 files / 2,851 tests), build green; census 0..199 eventsDigest identical both scenes; all other OFF corpora, all ON corpora and held-out T2T identical, 0 missing / 0 extra. `randomRoundSoak` seed 3 Baton Pass fails at the base too.
+- **Did:** the OFF Wish cast turn's Pausex20 also precedes the Sandstorm-ends print (one s192 d13 window was ~695 of 961); tvo1 labs + pin; section "tvo1" with the ranked list.
+- **Next:** s4941 d12 switch-in hit -8 x2 (73), s7770 d59 Shell Bell -21 (48).
+
 ## 2026-11-29 — ofs1 (ts worker): Scene OFF status-print offsets (`e315b3b06`, `e9556fe85`, `2dca80feb`, `e0d0be27b`)
 - **State:** test:gate (361 files), build, typecheck green; census 0..199 eventsDigest identical; OFF mass T2 298 -> 290, T2X 294 -> 290, T2Z 179 -> 175, T2W 212 -> 161, T2U 232 -> 199, others identical, 0 missing / 0 extra.
 - **Did:** OFF Burn / Paralysis secondary print (shb2), OFF cure berry after a secondary status (cbr1, E-dependent pause), OFF in-love after Heal Bell (hbt1). Section "ofs1" in `docs/aud251-s11-scoreboard-refresh.md`.
