@@ -2208,6 +2208,17 @@ function endTurnPrintFollowsEndTurnPrint(events: readonly BattleKernelSemanticEv
   return previous?.payload.kind === "message" && previous.provenance?.sourceLabel !== undefined
     && previous.provenance.sourceLabel !== DAMAGING_WEATHER_LOOP_SCRIPT && END_TURN_PRINT_PREVIOUS_SCRIPTS.has(previous.provenance.sourceLabel);
 }
+/**
+ * eti1 (ROM labs eti1-dt-{pf,ff}-{on,off}, both scenes: the foe's Leech Seed drain, then the next battler's poison tick): `BattleScript_LeechSeedTurnPrintAndUpdateHp` ends
+ * `printfromtable; waitmessage B_WAIT_TIME_LONG; tryfaintmon BS_ATTACKER; tryfaintmon BS_TARGET; end2`, so the tick's print starts END_TURN_PRINT_AFTER_PRINT_ROWS (end2, the end-turn
+ * state machine's return, the next state's script entry) + 2 (the two `tryfaintmon` rows, each one script row) after the print's wait. The tick's SE 148 and hp row move with it.
+ */
+const LEECH_SEED_TURN_PRINT_SCRIPT = "BattleScript_LeechSeedTurnPrintAndUpdateHp";
+const END_TURN_PRINT_AFTER_LEECH_SEED_PRINT_ROWS = END_TURN_PRINT_AFTER_PRINT_ROWS + 2;
+function endTurnPrintFollowsLeechSeedPrint(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  const previous = events[index - 1];
+  return previous?.payload.kind === "message" && previous.provenance?.sourceLabel === LEECH_SEED_TURN_PRINT_SCRIPT;
+}
 
 /**
  * pso1 (ROM labs etk1-perish-*, Scene OFF rows, hcr3mProbe): the rows from the previous script's release to the Perish Song count print's first
@@ -2286,6 +2297,7 @@ function endTurnChainLeadRows(events: readonly BattleKernelSemanticEvent[], inde
   }
   if (END_TURN_PRINT_SCRIPTS.has(label ?? "") && label !== DAMAGING_WEATHER_LOOP_SCRIPT && endTurnPrintFollowsDraggedOut(events, index)) return DRAGGED_OUT_END_TURN_PRINT_ROWS;
   if (END_TURN_PRINT_AFTER_PRINT_LABELS.has(label ?? "") && endTurnPrintFollowsEndTurnPrint(events, index)) return END_TURN_PRINT_AFTER_PRINT_ROWS;
+  if ((label === "BattleScript_PoisonTurnDmg" || label === "BattleScript_BurnTurnDmg") && endTurnPrintFollowsLeechSeedPrint(events, index)) return END_TURN_PRINT_AFTER_LEECH_SEED_PRINT_ROWS;
   const tickAfterHp = sceneOn ? endTurnTickAfterHpLeadRows(events, index) : 0;
   if (tickAfterHp > 0) return tickAfterHp;
   if (label !== DAMAGING_WEATHER_LOOP_SCRIPT) return 0;
