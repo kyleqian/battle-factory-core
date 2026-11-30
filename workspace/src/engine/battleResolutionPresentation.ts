@@ -3035,12 +3035,18 @@ function heldItemEffectAfterPrintLead(events: readonly BattleKernelSemanticEvent
  * The command's lead is the 8 rows less the icon command's own rows (-4). Scene ON only (the caller).
  */
 export const HELD_ITEM_EFFECT_AFTER_BERRY_CURE_ICON_ROWS = 8;
+/** tsb1 (lab tsb1-lpt-s8-on, T2V s5090 d9): a cure berry called from a move's MoveEnd returns into MoveEnd (+0x6, +0x9 x5) before End2, so the next item heal's `_Ret+0x7` is 12 rows after the icon row (ROM BerryCureChosenStatusRet+0xf 2458 -> ItemHealHP_Ret+0x7 2470), not the end-turn path's 8. */
+export const HELD_ITEM_EFFECT_AFTER_MOVE_END_BERRY_CURE_ICON_ROWS = 12;
 function heldItemEffectAfterStatusIconLead(
   events: readonly BattleKernelSemanticEvent[], index: number, previous: BattleResolutionPresentationCommand | undefined,
 ): number | null {
   const label = index > 0 ? events[index - 1]!.provenance?.sourceLabel : undefined;
   if (previous?.type !== "status-icon" || label === undefined || !label.startsWith("BattleScript_BerryCure") || !label.endsWith("Ret")) return null;
-  return HELD_ITEM_EFFECT_AFTER_BERRY_CURE_ICON_ROWS - previous.timing.minimumFrames;
+  let cure = index - 1;
+  while (cure >= 0 && events[cure]!.provenance?.sourceLabel === label) cure -= 1;
+  const rows = cure >= 0 && events[cure]!.provenance?.sourceLabel === "BattleScript_MoveEnd"
+    ? HELD_ITEM_EFFECT_AFTER_MOVE_END_BERRY_CURE_ICON_ROWS : HELD_ITEM_EFFECT_AFTER_BERRY_CURE_ICON_ROWS;
+  return rows - previous.timing.minimumFrames;
 }
 /**
  * hih1 (T2 ON s648 d6, ROM probe t2k12 pg/p/on/648-d6): an item script that restarts after an end-turn print whose script runs `printstring`, `waitmessage` and then only
