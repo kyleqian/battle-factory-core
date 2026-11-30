@@ -998,3 +998,23 @@ Base `8532a2018` (cln23 fold). Evidence: `.integration/evidence/psb1/` (git-igno
 
 PAPERCUT: `labCompare.sh --scene both` runs every lab in both scenes (the ON lab in OFF too), doubling the ROM probes for a lab pair that only has meaning in its own scene; `--scene auto` should be the documented default for lab pairs.
 PAPERCUT: the asr1 foe-switch OFF traces were recorded on ON timing and miss the AI's switch window in OFF (OFF is faster), so deriving an OFF lab from an ON lab needs a re-measured trace, which makeLabs.py had to carry by hand.
+
+## rsx1 (ts lane; Scene ON :8012 first, OFF :8014 checked): t2k18 leads 2 (Recover / Milk Drink body SEs) and 4 (Explosion / Self-Destruct attacker faint cry) landed, lead 3 (Shadow Ball hit SE 13) rejected
+
+Base `0aaba6326`. Commits: `f85a572ad` (a), `83f2ee3b9` (c). Evidence: `.integration/evidence/rsx1/` (git-ignored); per-corpus scorer `tools/integration/rsx1/run.sh NAME on|off`.
+
+**(a) Recover / Milk Drink body SEs (Scene ON, `usedMoveBodySoundLeadOf`).** Labs `aud242k-recover-player-on`, `etp3-recoverls4-on`, `aud261-milkdrink-player-on`, `aud261-milkdrink-opponent-on` (SE 140 / 142 and the end SE 179 were -2 rows late against the ROM's `BattleScript_EffectRestoreHp` rows; both pins in `tests/aud242kMoveAnimSounds.test.ts` / `tests/aud261MoveAnimSounds.test.ts` re-pinned -2 -> 0 after reading the ROM rows). Rule: `HEAL_BODY_SOUND_EXTRA_LEAD` = +2 ticks of body lead for moves 105 and 208 on the generic body clock. Softboiled (135, `aud242r-softboiled-player-on`) is already exact and keeps the generic clock. Moonlight / Synthesis / Morning Sun / Slack Off: no lab run (Moonlight and Synthesis are Factory moves but not the same shape, no ROM row shows the offset; Morning Sun and Slack Off are in no Factory set). Pin: `tests/rsx1HealBodySounds.test.ts`.
+
+**(b) Shadow Ball hit SE 13 +1: not landed.** `aud242b-shadowball-player-on` and `lead3-shadowball-player-on` are already exact at engine seed 122 (mass 0) and `pml1-sb-phit-on` shows mass 2: the lab rows do not carry the t2k18 sign. Landing `[247, 3]`-style +1 in `LSE4_WINDOW_SHORT_ROWS` scored (ON, after (a)): T2 1,557 -> 1,557, T2X 817 -> 811, T2W 2,017 -> 2,011, but T2Z 915 -> 929 (+14, beyond D4 noise); reverted.
+
+**(c) Explosion / Self-Destruct attacker faint cry.** New labs `rsx1-{sd,ex}-{player,foe}-on` (both scenes; a Snorlax target is KO'd, the attacker faints too; A taps every 40 frames after 420 idle frames). ROM: FaintTarget printstring exec 126 (button advance) -> `ExplosionLoop+0x23..+0x31`, `FaintAttacker+0x0`, `playfaintcry` exec 134, i.e. 7 rows after the print row; the engine's `faintScriptPreCryFrames` returned 0 because the anchor message advances on a button. Rule: for a `BattleScript_FaintAttacker` cry whose anchor is the `BattleScript_FaintTarget` `STRINGID_TARGETFAINTED` print, count `cry - print - 1` rows (7), plus `ATTACKER_FAINT_AFTER_TARGET_FAINT_SCENE_OFF_ROWS` = 2 in Scene OFF (measured, same in all four labs; source of the 2 not found). Labs before -> after (labCompare cry/SE mass): ON 10 -> 0, OFF 14 -> 0 for all four labs; damage identical. Pin: `tests/rsx1AttackerFaintCry.test.ts` (fails without the change: cry 448 vs 453 / 528 vs 533).
+
+**Numbers** (ON / OFF mass, base `0aaba6326` -> final; seeds aligned, 25/24 T2, 12 others): T2 1,565 / 233 -> 1,557 / 233; T2X 817 / 262 -> 817 / 262; T2Y 746 / 138 -> 736 / 124; T2Z 931 / 165 -> 905 / 151; T2W 2,017 / 158 -> 2,017 / 158; T2V 1,696 / 257 -> 1,670 / 243; T2U 533 / 183 -> 499 / 169; T2T 589 / 114 -> 573 / 114. No corpus worse. Held-out T2S (check only, windows not read): 1,760 / 271 -> 1,750 / 271. Census 0..199 both scenes vs `81d098cff`: eventsDigest + error identical 200/200 (ON and OFF; command timings changed only). Importer tests (178 files incl. randomRoundSoak* and lbrd): all pass.
+
+**Left.**
+- The attacker's own "fainted!" print in Scene ON is still -2 (ROM 616 / ENG 614 on `rsx1-ex-*-on`, 536 / 534 on `rsx1-sd-*-on`); it is a print first-glyph offset, not a sound, and was not touched.
+- Lead 3's source-level cause is not found (the lab rows are exact); Moonlight / Synthesis body SEs are unlabbed.
+- The Scene OFF +2 of (c) is a measured constant without a named source row.
+
+PAPERCUT: `labCompare.sh` ROM probe ends silently in a print wait for lab traces without A taps (~15 min lost before the labs got periodic A presses).
+PAPERCUT: `labCompare.sh` hides the engine's stderr; debugging an engine rule needs `node --experimental-strip-types tools/bundle/../integration/b4mEngine.ts LAB OUT --scene off` run by hand.

@@ -5,6 +5,10 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-11-30 — rsx1 (ts worker, main tree): (a) Recover / Milk Drink body SEs `f85a572ad`, (c) Explosion / Self-Destruct attacker faint cry `83f2ee3b9`; (b) Shadow Ball rejected
+- **State:** master, no push; census 0..199 both scenes eventsDigest identical vs `81d098cff`; mass ON / OFF T2 1,557 / 233, T2Y 736 / 124, T2Z 905 / 151, T2V 1,670 / 243, T2U 499 / 169, T2T 573 / 114 (T2X, T2W unchanged), held-out T2S 1,750 / 271.
+- **Did / Next:** section "rsx1" of `docs/aud251-s11-scoreboard-refresh.md`; Left: ON attacker "fainted!" print -2, Moonlight / Synthesis unlabbed.
+
 ## 2026-11-30 — rec3 (ts worker, main tree): btp3 / rdg1 / tsb1 landed (`926729725` / `df2013e7a` / `757414762`), one commit per recipe
 - **State:** master clean, no push; engine now `757414762`. Census 0..199 both scenes eventsDigest identical vs `81d098cff`; typecheck / test:gate (361 files / 2,851) / build green.
 - **Did:** ON / OFF mass T2 1,575 / 241, T2X 915 / 272, T2Y 744 / 143, T2Z 999 / 168, T2W 2,017 / 159, T2V 1,742 / 263, T2U 537 / 187, T2T 587 / 117, held-out T2S 1,798 / 277 (all down but T2W OFF +2: 7-row controller-wait variant). Section "rec3" of `docs/aud251-s11-scoreboard-refresh.md`.
