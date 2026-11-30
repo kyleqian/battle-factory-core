@@ -1182,3 +1182,66 @@ Base fold-d `347e40be0`. Evidence (git-ignored): `.integration/evidence/rhp1/` (
 PAPERCUT: `labCompare.sh --reuse-rom --rom-from DIR` made the base-vs-after loop engine-only (swap the two src files with `git checkout <base> -- file`, re-run, `git checkout HEAD -- file`); a documented "compare against a base tree-ish" flag would replace that hand swap.
 PAPERCUT: `score.sh` totals are SE-only, so a print-timing change shows no corpus movement; there is no corpus-level print scoreboard to prove "no print got worse" beyond labs.
 PAPERCUT: a foreground `/tmp` script that loops several `score.sh` calls crosses the 600 s limit and is silently moved to the background mid-swap of source files; a per-call cap in `score.sh` (or a documented 5-run limit) would avoid it.
+
+## t2k19 (side lane, measurement only; no `src/` or `tests/` change): nine-corpus rescore on fold-e f0667c8c0, eight-tuning-corpus re-rank, ROM-probed source leads
+
+Base fold-e `f0667c8c0`. Both oracles were running (Scene ON :8012, OFF :8014); none was started or stopped. All 18 cells (nine corpora x two scenes) were scored with `tools/integration/t2k19/run.sh` (a copy of the t2k18 runners, two ROM jobs at a time under `nice -n 10`). Evidence is under `.integration/evidence/t2k19/` (git-ignored). T2S is in the totals only; its windows were never read or used as leads. Missing and extra are 0 in all 18 cells.
+
+### Totals (exact / offset / missing / extra / mass; seeds aligned; t2k18 and 81d098cff mass alongside)
+
+| corpus (seeds) | scene | exact | offset | missing | extra | mass | matched | mass/matched | 81d098cff mass | t2k18 mass | d mass vs t2k18 |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| T2 (25 / 24) | ON | 4,752 | 1,125 | 0 | 0 | 1,531 | 5,877 | 0.26 | 1,590 | 1,565 | -34 |
+| T2 (25 / 24) | OFF | 976 | 157 | 0 | 0 | 233 | 1,133 | 0.21 | 250 | 233 | +0 |
+| T2X (12) | ON | 2,142 | 549 | 0 | 0 | 817 | 2,691 | 0.30 | 935 | 817 | +0 |
+| T2X (12) | OFF | 397 | 109 | 0 | 0 | 262 | 506 | 0.52 | 290 | 262 | +0 |
+| T2Y (12) | ON | 2,106 | 468 | 0 | 0 | 736 | 2,574 | 0.29 | 744 | 746 | -10 |
+| T2Y (12) | OFF | 392 | 70 | 0 | 0 | 124 | 462 | 0.27 | 143 | 138 | -14 |
+| T2Z (12) | ON | 2,458 | 560 | 0 | 0 | 905 | 3,018 | 0.30 | 1,007 | 931 | -26 |
+| T2Z (12) | OFF | 478 | 74 | 0 | 0 | 151 | 552 | 0.27 | 168 | 165 | -14 |
+| T2W (12) | ON | 3,228 | 964 | 0 | 0 | 1,355 | 4,192 | 0.32 | 2,017 | 2,017 | -662 |
+| T2W (12) | OFF | 520 | 109 | 0 | 0 | 158 | 629 | 0.25 | 157 | 158 | +0 |
+| T2V (12) | ON | 2,046 | 758 | 0 | 0 | 1,420 | 2,804 | 0.51 | 1,792 | 1,696 | -276 |
+| T2V (12) | OFF | 447 | 95 | 0 | 0 | 243 | 542 | 0.45 | 275 | 257 | -14 |
+| T2U (12) | ON | 1,537 | 299 | 0 | 0 | 515 | 1,836 | 0.28 | 541 | 533 | -18 |
+| T2U (12) | OFF | 358 | 65 | 0 | 0 | 169 | 423 | 0.40 | 199 | 183 | -14 |
+| T2T (12) | ON | 1,883 | 350 | 0 | 0 | 573 | 2,233 | 0.26 | 587 | 589 | -16 |
+| T2T (12) | OFF | 442 | 62 | 0 | 0 | 114 | 504 | 0.23 | 117 | 114 | +0 |
+| T2S (12) | ON | 2,174 | 796 | 0 | 0 | 1,750 | 2,970 | 0.59 | 1,815 | 1,760 | -10 |
+| T2S (12) | OFF | 412 | 117 | 0 | 0 | 271 | 529 | 0.51 | 285 | 271 | +0 |
+| **8 tuning corpora (no T2S)** | ON | 20,152 | 5,073 | 0 | 0 | 7,852 | 25,225 | 0.31 | 9,213 | 8,894 | -1042 |
+| **8 tuning corpora (no T2S)** | OFF | 4,010 | 741 | 0 | 0 | 1,454 | 4,751 | 0.31 | 1,599 | 1,510 | -56 |
+
+The big t2k18 windows are gone (T2W ON 2,017 -> 1,355, T2V ON 1,696 -> 1,420). OFF is nearly flat (8 tuning corpora 1,510 -> 1,454). What is left is a tail of small constants (2-6 rows) on repeated mechanisms plus a few single-seed windows.
+
+### Ranking method
+
+Windows were classified with the t2k10 chain (`classes.py`, `detail.py`, `permove.py`, `repeats.py`, `bigwin.py`, `big3.py`, `permoveAgg.py`, `cross.py`) over the eight tuning corpora only (T2T tunable, T2S not). New `tools/integration/t2k19/wins.py DIR SCENE CAUSE-SUBSTR [MV-SUBSTR]` lists the windows of one cause (corpus, seed, decision, step, prev, rows, mass, move). Excluded as the task listed: fsm1 press-phase flips, CHARM / gen:148, White Herb / gen:152, Rollout / Ice Ball bodies, Confuse Ray's window, D4 / VBlank phase (|step| <= 2 signatures), single-seed opposite-sign constants, Tackle / Scratch / Pound labs without body adapters, the Dig-after-Rest window, Growl per-species cry rounding, the sws1 / ofr1 items, and the rsx1 (b) / eqd1 / rst1 lead 8 negatives. Rows are sorted by measured window mass, not by count (the pml1 lesson: a per-move constant trades windows when signs are mixed). Each top item was probed with `t2k4/probe.sh` (ROM rows against engine cmdtrace, long SPAN where the default -40:700 cut the window) and, where a lab exists, `labCompare.sh` reproduced the sign.
+
+### Ranked leads (expected delta = removed window mass if the whole group lands exactly)
+
+1. **Double-Edge recoil double KO, both scenes.** The target's `FaintTarget` SE 16 after the attacker's `FaintAttacker` is 5 rows early (ON -5 x3: T2W s4083 d35, T2T s129 d3, T2T s2882 d11; OFF -5 / -5 / -4). Probe T2T s129 d3: attacker faint exact (ON 952/952, OFF 571/571); target SE 16 ON 1067 vs ROM 1072, OFF 675 vs 680; engine faint cmd 1000 vs ROM `FaintTarget+0x0` 1005, with `RecoilEnd` between the two. Site: `faintScriptPreCryFrames` (`src/engine/battleResolutionPresentation.ts:811`): add 5 pre-cry rows for a target faint that follows a `FaintAttacker` in the same action (the inverse of rsx1's `attackerFaintAfterTargetFaint`). Expected ON -30, OFF -29. Lab: Double-Edge labs exist (`aud242b/e-doubleedge-player-on`, `hcr1b/hcr2-doubleedge-*`) but none is a double KO; one must be built.
+2. **Confusion self-hit KO faint cry, ON only.** SE 16 +4 / +5 in six windows (T2 s6 d15 +5, T2 s165 d15 +5, T2Y s9709 d4 +5 (462/457), T2W s3762 d28 +5 (453/448), T2W s5281 d29 +4, T2V s2746 d16 +4). ROM `BattleScript_FaintAttacker+0x0` to SE 16 is a constant 67; the engine faint cmd is 7 rows early with lead 70. OFF is exact (T2 s165 OFF 306/307). The one exception is T2U s1403 d6 -3 (735/738), so check that sign before landing. Site: `faintScriptPreCryFrames` (:811) / the `FAINT_SCRIPT_LEAD_FRAMES` use at :9004 for the Scene ON self-confusion hit anchor (selfConfusion timing :139, :2009, `selfConfusionHitPrinted` :1453). Expected ON about -55 (mass ~56, 4 corpora). Lab: stc1 / fpl1 / ssm1 labs cover the hit; a self-hit KO lab is not known.
+3. **Flatter (mv260), ON.** SE 223 +3, first SE 229 +3, second SE 229 exact (so a whole-body lead cannot fix it). Windows: T2V s2174 d6 / d7 / d13 +3, d18 / d19 +4; T2T s8651 d3 / d7 +3. Mass 64-78, 2 corpora. Reproduced exactly on lab `aud242b-flatter-player-on` (ROM 64 / 122 / 132 vs ENG 67 / 125 / 132; `aud242p-flatter-player-on` is the same shape). Site: the per-SE frames of move 260 in `src/data/gen/anim-sound-timing.json` (move rows) and the status body tail `STA5_STATUS_BODY_TAIL_ROWS` (:3621). Expected ON about -50.
+4. **Steel Wing (mv211) second SE 120 -2, ON.** 19 windows, 6 corpora, mass ~38. Reproduced on `aud242b-steelwing-player-on` (ROM 102 vs ENG 100). Site: the Steel Wing / MetallicShine sound path (`src/engine/liveMoveAnimation.ts` ~:4775, `src/animation/steelWing.ts`, the move-211 row of `anim-sound-timing.json`). Expected ON about -30 to -38.
+5. **Intimidate send-in stat-down SE.** ON +4 (T2 s1914 d11, s8108 d30; T2X s4037 d1; T2Z s8986 d12; T2T s3345 d4; T2W s2324 d13 +6), OFF +3 x3 with one contrary T2 -4. The engine `stat` row is exact, the `stats-change` cmd +3, the SE +4 ON / +3 OFF; ROM stat to SE is 4 rows, the engine 7. Reproduced on `pau5-switch-intimidate-on` (SE 245 ROM 531 / ENG 535); `pau5-{faint,opp}-intimidate-{on,off}` are the sibling shapes. Site: the Intimidate loop stat rows (~:6292) and `ENTRY_SCRIPT_TRAILING_ROWS` (:10452). Expected ON about -26, OFF about -9 (mind the contrary OFF -4).
+6. **T2T s8651 d8 post-faint poison tick (ON, single seed, own mass 90).** The poison SE 148 chain is ~15 rows early (ENG 784 vs ROM 799) and the next action carries -21 / -22 (SE 15 1212 vs 1234, SE 148 1384 vs 1405). Site: the post-faint tail (`LIVE_MOVE_SCRIPT_TAIL_TRAIL_ROWS`, `battleResolutionPresentationRender.ts` ~:1579). Expected ON about -90; lab shape unknown.
+7. **T2Z s1564 d1 Endeavor + Screech (ON, single seed).** Endeavor body SEs -3 and hit SE 13 -4; Screech SE 181 -7 (221 vs 232), SE 245 -11. About -80. No Endeavor lab is known.
+8. **T2V s2746 d0 Giga Drain first SE 180 +6 (ON, mass 66, single).** The other SEs are exact; the other Giga Drain windows are mixed (+2 x4, +5, -1 / -2), so a move-wide constant trades. Site: the body lead (`usedMoveBodySoundLeadOf` :9873, `MOVE_BODY_SOUND_CLOCK_LEAD` = 7 :9717, `SHAPE_A_BODY_SOUND_LATE_ROWS` :9719) or the move-202 first-SE frame. Labs: `aud242e-gigadrain-player-on`, `fcl1-gigadrain-*`. Expected -66 with a trade risk.
+
+### Rejected / not leads
+
+- OFF hit SE 13 after a Baton Pass / switch-in cry -8 (T2V s7770 d59 Body Slam; s192 d13 Ice Ball -4; s4941 d12 Fire Spin and Rollout are excluded): single seeds.
+- OFF Dig hit SE 14 +1 x4-5 and switch-in cry SE 15 -1 x25 (rows 2, mass 2 each): D4-like phase noise.
+- T2W s5281 d2 Earthquake -30: single seed.
+- Surf, Shadow Ball / Faint Attack hit SE 13 +1 (rsx1 (b) negative), Struggle, Double Team, party summary after a faint (fsm1), gen:152, Rollout / Ice Ball / Fire Spin, Confuse Ray: excluded or measured negative.
+
+### Tools and verification
+
+- New `tools/integration/t2k19/`: `run.sh`, `queue.sh`, `anq.sh`, `totals.py` (adds the t2k18 mass and delta columns), `rank.py`, `permv.py` (copies of t2k18 with the step name changed), and `wins.py` (window lister for one cause over the eight tuning corpora; covers only the tuning corpora).
+- `git diff f0667c8c0 -- src tests` is empty. No `test:gate` / build / census was run (measurement only).
+
+PAPERCUT: every measurement step copies `tools/integration/t2kNN/` and `sed`s the step name; a `STEP=` parameter on one shared runner would remove the copy-paste (and the hard-coded previous-step mass dictionary in `totals.py`).
+PAPERCUT: `t2k4/probe.sh` defaults to SPAN -40:700 and cuts late windows ("late window cut off; rerun with SPAN -40:1600/2500"); the default should follow the decision's last row.
+PAPERCUT: the t2k10 window dict uses key `d` while neighbouring tools print `dec`; `wins.py` first printed `dNone` until the key was fixed.
+PAPERCUT: a fresh worktree has no `.integration/`; the runners fail on the first write instead of creating it.
