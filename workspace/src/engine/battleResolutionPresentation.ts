@@ -3020,6 +3020,25 @@ function berryCureAfterStatusIconExecutions(events: readonly BattleKernelSemanti
   }
   return null;
 }
+const SLEEP_BERRY_CURE_SCRIPTS: ReadonlySet<string> = new Set(["BattleScript_BerryCureSlpRet", "BattleScript_BerryCureChosenStatusRet"]);
+/** hyp1: the interpreter's executions from a primary sleep move's status icon (`MoveEffectSleep` + `UpdateEffectStatusIconRet`) to a Chesto / Lum cure berry's animation, null when the berry is not that shape. */
+function berryCureAfterSleepIconExecutions(events: readonly BattleKernelSemanticEvent[], animationIndex: number): number | null {
+  const animation = events[animationIndex];
+  const execution = animation?.provenance?.instructionExecution;
+  if (animation === undefined || execution === undefined || !SLEEP_BERRY_CURE_SCRIPTS.has(animation.provenance?.sourceLabel ?? "")) return null;
+  for (let back = animationIndex - 1; back >= 0 && back >= animationIndex - 6; back -= 1) {
+    const event = events[back]!;
+    if (event.payload.kind === "message") return null;
+    if (event.payload.kind !== "status-icon-update") continue;
+    const icon = event.provenance?.instructionExecution;
+    if (event.provenance?.sourceLabel !== "BattleScript_UpdateEffectStatusIconRet" || icon === undefined || execution <= icon) return null;
+    for (let message = back - 1; message >= 0 && message >= back - 4; message -= 1) {
+      if (events[message]!.payload.kind === "message") return events[message]!.provenance?.sourceLabel === "BattleScript_MoveEffectSleep" ? execution - icon : null;
+    }
+    return null;
+  }
+  return null;
+}
 export function berryCureAfterStatusIconEarlyRows(events: readonly BattleKernelSemanticEvent[], animationIndex: number): number {
   const executions = berryCureAfterStatusIconExecutions(events, animationIndex);
   return executions === null ? 0 : Math.max(0, BERRY_CURE_AFTER_STATUS_ICON_ROWS - executions);
@@ -3292,6 +3311,20 @@ function itemHealAfterRecoilMessage(events: readonly BattleKernelSemanticEvent[]
   let before = itemIndex - 1;
   while (before >= 0 && events[before]!.provenance?.sourceLabel === "BattleScript_MoveEnd") before -= 1;
   return before >= 0 && before !== itemIndex - 1 && events[before]!.payload.kind === "message" && events[before]!.provenance?.sourceLabel === "BattleScript_DoRecoil";
+}
+/**
+ * hyp1 (ROM labs hyp1-eqsb-on / hyp1-eqsb-f-on, a Shell Bell holder's Earthquake; T2V s7770 d54): the bell's `ItemHealHP_Ret` runs nested in the hit-all loop
+ * (`DoHitAllWithUndergroundBonus+0x20`), not from MoveEnd. Its animation opens at the script's own `+0x7` row (the engine's command start is exact, 759 / 759) and the first
+ * SE 152 follows by 8 rows, so the continue lead 9 is 9 rows too long (ROM SE 152 / 228 / 102 and the print 767 .. 973, engine 776 .. 982: +9 on both sides). Scene ON only (the caller): the OFF print starts 10 rows late there but its bar and the turn end are exact, so the hold is left alone.
+ */
+export const HELD_ITEM_AFTER_HIT_ALL_LEAD_DELTA = 9;
+function itemHealAfterHitAllLoop(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  for (let back = index - 1; back >= 0; back -= 1) {
+    const label = events[back]!.provenance?.sourceLabel;
+    if (label === "BattleScript_ItemHealHP_Ret" || label === "BattleScript_MoveEnd") continue;
+    return HIT_ALL_LOOP_SCRIPTS.has(label ?? "");
+  }
+  return false;
 }
 function heldItemEffectOffHoldFrames(
   events: readonly BattleKernelSemanticEvent[],
@@ -3813,7 +3846,7 @@ export const TWO_TURN_MISS_PRINT_EXTRA_ROWS = 1;
  */
 const CONFUSION_ENDED_SCRIPT = "BattleScript_MoveUsedIsConfusedNoMore";
 export const TWO_TURN_AFTER_CONFUSION_PRINT_ROWS = 68;
-function previousActionBodyIsPlaceholder(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+function previousActionBodyIsPlaceholder(events: readonly BattleKernelSemanticEvent[], index: number, restIsModelled = false): boolean {
   let i = index - 1;
   while (i >= 0 && events[i]!.provenance?.sourceLabel === "BattleScript_MoveEnd") i -= 1;
   for (; i >= 0; i -= 1) {
@@ -3821,7 +3854,8 @@ function previousActionBodyIsPlaceholder(events: readonly BattleKernelSemanticEv
     if (e.provenance?.sourceLabel === "BattleScript_MoveEnd") return false;
     const payload = e.payload;
     if (payload.kind === "animation" && payload.animationId === "MOVE_ANIMATION") {
-      return !bodyLeadRuleApplies(battleMoveAnimationRequest(singlesBattler(payload.battler ?? -1, "two-turn previous body"), payload.target, payload.arguments).moveId);
+      const previousMove = battleMoveAnimationRequest(singlesBattler(payload.battler ?? -1, "two-turn previous body"), payload.target, payload.arguments).moveId;
+      return !(restIsModelled && previousMove === MOVE_REST) && !bodyLeadRuleApplies(previousMove);
     }
   }
   return false;
@@ -3904,7 +3938,7 @@ function twoTurnSecondPrintLead(
   if (event.provenance?.sourceLabel === "BattleScript_PrintMoveMissed" && actionSnapshot!.attacker !== 1) return null;
   const exec = event.provenance.instructionExecution;
   // ttb1 / mmc1: the press lead is a locked continuation's (mmc1: for the foe's Dig / Fly / Bounce too, once the miss / status continuation runs the confirm walk; dgt1: for the player's too, its charge tail now carrying the rows); after another action's MoveEnd the transition already carries the print's ROM row (bht1: residual 0 after KC / Slash / super effective / asleep). A placeholder previous body (Tackle / Growl, no adapter) is 21 .. 27 rows short and keeps the lead as cover.
-  if ((currentMove === MOVE_SOLAR_BEAM || actionSnapshot!.attacker === 1 || playerChargeTailMove(currentMove)) && previous?.provenance?.sourceLabel === "BattleScript_MoveEnd" && !previousActionBodyIsPlaceholder(events, index)) return null;
+  if ((currentMove === MOVE_SOLAR_BEAM || actionSnapshot!.attacker === 1 || playerChargeTailMove(currentMove)) && previous?.provenance?.sourceLabel === "BattleScript_MoveEnd" && !previousActionBodyIsPlaceholder(events, index, true)) return null;
   const afterConfusionPrint = previous?.payload.kind === "message" && previous.provenance?.sourceLabel === CONFUSION_ENDED_SCRIPT && previous.provenance.instructionExecution !== undefined
     ? previous.provenance.instructionExecution + TWO_TURN_AFTER_CONFUSION_PRINT_ROWS : 0;
   return { leadFrames: TWO_TURN_SECOND_PRINT_PRESS_ROWS - (actionSnapshot!.attacker === 0 ? TWO_TURN_PLAYER_NO_PRESS_ROWS : 0) + exec - afterConfusionPrint + (event.provenance.sourceLabel === "BattleScript_PrintMoveMissed" ? TWO_TURN_MISS_PRINT_EXTRA_ROWS : 0) };
@@ -8528,6 +8562,7 @@ export function projectBattleResolutionCommands(
         : baseLead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && CONFUSION_CURE_BERRY_SCRIPTS.has(event.provenance?.sourceLabel ?? "") && heldItemEffectAfterPrintLead(events, index) !== null
           ? heldItemEffectAfterPrintLead(events, index)!
         : baseLead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && itemHealAfterMirrorCoatHit(events, index) ? baseLead + HELD_ITEM_AFTER_MIRROR_COAT_LEAD_ROWS
+        : baseLead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && itemHealAfterHitAllLoop(events, index) ? baseLead - HELD_ITEM_AFTER_HIT_ALL_LEAD_DELTA
         : baseLead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && itemHealAfterResultMessage(events, index, baseLead)
           ? baseLead - HELD_ITEM_AFTER_MESSAGE_LEAD_DELTA_ON
         : baseLead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && heldItemEffectMessageToMoveEndRows(events, index) !== null
@@ -8819,7 +8854,7 @@ export function projectBattleResolutionCommands(
         before: beforeRules.battlers[battler]!.status1,
         after: payload.status1,
         timing: sceneOffStatus !== null ? Object.freeze({ minimumFrames: sceneOffStatus })
-          : events[index + 1]?.payload.kind === "animation" && events[index + 1]!.provenance?.sourceLabel === BERRY_CURE_SLP_SCRIPT
+          : events[index + 1]?.payload.kind === "animation" && events[index + 1]!.provenance?.sourceLabel === BERRY_CURE_SLP_SCRIPT && berryCureAfterSleepIconExecutions(events, index + 1) === null
             ? Object.freeze({ minimumFrames: BERRY_CURE_SLP_STATUS_FRAMES }) : STATUS_TIMING,
       }));
       continue;
