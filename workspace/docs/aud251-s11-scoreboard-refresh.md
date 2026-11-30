@@ -865,7 +865,7 @@ Base `8532a2018` (cln23 fold). Evidence: `.integration/evidence/psb1/` (git-igno
 - The player lab's remaining -1 / -2 rows and the crit print -5 (message-start offset) are the pre-existing family, not attributed here.
 - The foe lab's engine does not crit where the ROM does (the ROM's RNG stream differs; the crit line is not in the foe's lab rows): a foe lab at a crit seed would pin the foe's two-print path, not done.
 - The foe OFF lab's tail (Perish Song / faint) shows the engine and the ROM rolling different damage (hp bar length); not timing evidence.
-- Both sides' Substitute swap behind a Pursuit that kills the doll's owner is not separately labbed (a broken doll before the switch goes through the asr2 "doll broken by the hit" path, not this one).
+- Not labbed: a Pursuit hit that breaks the doll on the switching battler (the Substitute is gone in `beforeRules`, so the no-Substitute rows apply; unmeasured against the ROM), and a Pursuit that KOs the recalled battler.
 
 PAPERCUT: `labCompare.sh --scene both` runs every lab in both scenes (the ON lab in OFF too), doubling the ROM probes for a lab pair that only has meaning in its own scene; `--scene auto` should be the documented default for lab pairs.
 PAPERCUT: the asr1 foe-switch OFF traces were recorded on ON timing and miss the AI's switch window in OFF (OFF is faster), so deriving an OFF lab from an ON lab needs a re-measured trace, which makeLabs.py had to carry by hand.
