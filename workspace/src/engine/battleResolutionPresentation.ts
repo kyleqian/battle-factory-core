@@ -9766,7 +9766,9 @@ function laterActionPrintU(state: BattleResolutionPresentationState): number | n
 }
 // eqk2: the Earthquake-class body (L 11 / 12) is the only one whose later-action clock after an unprinted head is ROM-measured; L 5 / 8 bodies stay on the turn lead.
 const LONG_BODY_LEAD_MIN_L = 10;
-const UNPRINTED_BODY_HEAD_MESSAGES: ReadonlySet<string> = new Set(["STRINGID_PKMNWOKEUP", "STRINGID_PKMNINLOVE", "STRINGID_PKMNISCONFUSED", "STRINGID_PKMNFASTASLEEP"]);
+// lfo1: gFirstTurnOfTwoStringIds' non-semi-invulnerable rows (Razor Wind / Solar Beam / Skull Bash / Sky Attack): the charge turn's BattleScriptFirstChargingTurn prints no used message either, so a later action's body keeps the calibrated 7 - L clock (ROM labs lfo1-tx-sb-s1-on / lfo1-tx-ff-s1-on: Toxic after a Solar Beam charge, SE 148 3 rows early without it).
+const UNPRINTED_BODY_HEAD_MESSAGES: ReadonlySet<string> = new Set(["STRINGID_PKMNWOKEUP", "STRINGID_PKMNINLOVE", "STRINGID_PKMNISCONFUSED", "STRINGID_PKMNFASTASLEEP",
+  "STRINGID_PKMNWHIPPEDWHIRLWIND", "STRINGID_PKMNTOOKSUNLIGHT", "STRINGID_PKMNLOWEREDHEAD", "STRINGID_PKMNISGLOWING"]);
 function laterActionAfterUnprintedBody(state: BattleResolutionPresentationState): boolean {
   const segment = state.segments[0];
   const command = segment?.commands[state.commandIndex];
