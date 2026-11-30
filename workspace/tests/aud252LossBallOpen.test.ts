@@ -34,7 +34,11 @@ const fixture = JSON.parse(readFileSync(new URL("./fixtures/aud252-loss-itemeffe
 // sac2 (a) (Scene ON asleep head waits u - 2 rows like the Confused / InLove heads; ROM labs Rain Dance / Double Team / Swords Dance SE 197 exact, T2 ON 2,116 -> 1,965): seed 2230's
 // select SE row -3 -> -4 (one frame further; every other row unchanged). Re-pinned by the supervisor: the head rule is lab-proven, this single row is a one-frame residual.
 // 2026-11-29 wind-down (supervisor, final engine dde454923, full suite 5): the seed-2230 select SE row -4 -> -3 again (one frame toward the ROM; the 11-28 run's timing steps move the select press phase); the other rows are unchanged.
-const DELTAS: Record<string, number[]> = { "1914": [-2, 0, -2, -2, -2, -2, -2, -2], "2230": [0, -3, 0, 0, 0, 0, 0, -1] };
+// fix2 (2026-11-30): sdn1's Scene ON secondary stat-drop print hold (STAT_DOWN_SECONDARY_PRINT_HOLD_ROWS = 2, ROM SE -> print 74 on 14 labs) delays every row after seed 1914's Icy Wind
+// speed drop by 2 (bisected: the test passes with the constant at 0, fails at 2): faint / item effect SEs / SE_BALL_OPEN -2 -> 0 (the ROM rows 999 / 1060 .. 1228 / 1410, exact), and the select SE 0 -> +2.
+// The select row is the accepted A of the loss message: its spacing from the faint SE is 36 rows in the engine against the ROM's 34 both before (-2 -> 0) and after (0 -> +2), a press-phase residual
+// that the faint's earlier -2 had been cancelling, not a new error. The hold is ROM-lab proven (docs/aud251-s11-scoreboard-refresh.md "sdn1" / "sdn2"), so the pin follows it: 7 of 8 rows exact.
+const DELTAS: Record<string, number[]> = { "1914": [0, 2, 0, 0, 0, 0, 0, 0], "2230": [0, -3, 0, 0, 0, 0, 0, -1] };
 // 2026-11-22 run (supervisor, measured on master b355f434f): the seed-2230 select row moved -4 -> -3, toward the ROM; the other rows are unchanged.
 const script = new URL("../tools/integration/soundCensusRomReplay.ts", import.meta.url).pathname;
 

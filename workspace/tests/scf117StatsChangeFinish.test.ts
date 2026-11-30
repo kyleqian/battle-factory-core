@@ -34,6 +34,12 @@ const PSCA_PATHS: [string, string][] = [
   ["BattleScript_TickleDoMoveAnim", "tickle-opp-golbat-snorlax"],
   ["BattleScript_EffectMemento", "memento-ply-primeape-onix"],
 ];
+// fix2: a hit's secondary stat drop (BattleScript_StatDown: playanimation; printfromtable, no statbuffchange) is anchored on its SE, not on the
+// rise A. ROM (sdn1 / sdn2, 14 labs both scenes, e.g. sdn2-iw-phit-s1-on: exec + gAnimScriptActive rise A 931, SE 245 at A + 4 = 935, print glyph 1009 =
+// A + 78 = stat101's nextRel 77 + 1): SE -> glyph is 74 rows in Scene ON and OFF. The engine's stats-change command has its SE at command age 5 (ON) /
+// 4 (OFF), so its glyph is age 5 + 74 / 4 + 74 = rel (age 0 = rel 1) 80 / 79, i.e. nextRel + 1 + 2 / + 1 (STAT_DOWN_SECONDARY_PRINT_HOLD_ROWS). The scf117
+// "age 0 = rel 1" reading is a dt60 status-move convention; for this command it would put the engine's SE 2 / 1 rows after the ROM's.
+const STAT_DOWN_SECONDARY_EXTRA = { on: 2, off: 1 } as const;
 // census battles (scf117Align.ts seeds 0..199) holding each path
 const SEEDS = [0, 1, 2, 7, 10, 19, 27, 86];
 
@@ -48,8 +54,8 @@ describe("scf117 rung 1: the print after a stats-change command shows its first 
         expect(hits.length, `${path} ${frames}`).toBeGreaterThan(0);
         for (const r of hits) {
           expect(r.nextDelta).toBe(1);
-          expect(r.firstMessage).toBe(script.nextRel + 1);
-          expect(r.holdFrames).toBe(1);
+          expect(r.firstMessage).toBe(script.nextRel + 1 + (path === "BattleScript_StatDown" ? STAT_DOWN_SECONDARY_EXTRA[scene] : 0));
+          expect(r.holdFrames).toBe(1 + (path === "BattleScript_StatDown" ? STAT_DOWN_SECONDARY_EXTRA[scene] : 0));
         }
         covered.add(path);
       }
@@ -80,7 +86,7 @@ describe("scf117 rung 1: the print after a stats-change command shows its first 
       // every presented command: the first print's glyph rel == A + nextInstruction + (delta(print) - delta(STATS_CHANGE) - 1) + 1
       for (const r of rows) {
         if (r.firstMessage === null || r.firstMessageDelta === null) continue;
-        const extra = label(r) === "BattleScript_AllStatsUpAtk" ? r.holdFrames - 1 : 0;
+        const extra = label(r) === "BattleScript_AllStatsUpAtk" || label(r) === "BattleScript_StatDown" ? r.holdFrames - 1 : 0;
         expect(r.firstMessage).toBe(r.minimumFrames + 1 + r.firstMessageDelta + extra);
       }
     }, 120000);

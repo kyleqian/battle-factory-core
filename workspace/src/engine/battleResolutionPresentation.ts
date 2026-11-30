@@ -3282,6 +3282,17 @@ function itemHealAfterMirrorCoatHit(events: readonly BattleKernelSemanticEvent[]
   }
   return false;
 }
+/**
+ * lfo1 (Scene OFF, ROM labs lfo1-fo-s{1,3}-off and tsb1-lpt-s8-off; the end-turn Leftovers print was +4 after a recoil move in all four windows): the end-turn Leftovers chain after the recoil print
+ * (`BattleScript_DoRecoil`, `waitmessage`, `RecoilEnd`, `HitFromAtkAnimation+0x13`, MoveEnd) runs `MoveEnd+0x0` 554 -> `ItemHealHP_End2+0x0` 563 -> `_Ret+0x0` 564 -> `Pausex20` 565..597 -> `_Ret+0x7` 598 -> `_Ret+0xa` print 599,
+ * 48 rows after the recoil box's wait ends (551); the 15-row restart lead put the print 4 rows after it. Scene OFF only (the caller).
+ */
+export const HELD_ITEM_EFFECT_AFTER_RECOIL_OFF_LEAD_FRAMES = 11;
+function itemHealAfterRecoilMessage(events: readonly BattleKernelSemanticEvent[], itemIndex: number): boolean {
+  let before = itemIndex - 1;
+  while (before >= 0 && events[before]!.provenance?.sourceLabel === "BattleScript_MoveEnd") before -= 1;
+  return before >= 0 && before !== itemIndex - 1 && events[before]!.payload.kind === "message" && events[before]!.provenance?.sourceLabel === "BattleScript_DoRecoil";
+}
 function heldItemEffectOffHoldFrames(
   events: readonly BattleKernelSemanticEvent[],
   messageIndex: number,
@@ -3298,7 +3309,8 @@ function heldItemEffectOffHoldFrames(
   if (instruction.operands.some((operand) => operand.expression === "B_ANIM_ITEM_KNOCKOFF")) return ITEM_KNOCKOFF_OFF_HOLD_FRAMES;
   const { executions, lead } = heldItemEffectExecutionsAndLead(events, messageIndex);
   const leadFrames = instruction.operands.map((operand) => WSH1_OFF_HOLD_LEAD[operand.expression]).find((value) => value !== undefined)
-    ?? (lead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES ? heldItemEffectAfterAsleepOffLead(events, messageIndex) : null) ?? lead;
+    ?? (lead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES ? heldItemEffectAfterAsleepOffLead(events, messageIndex) : null)
+    ?? (lead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES && itemHealAfterRecoilMessage(events, messageIndex) ? HELD_ITEM_EFFECT_AFTER_RECOIL_OFF_LEAD_FRAMES : null) ?? lead;
   const effectMessageRows = lead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES ? heldItemEffectMessageToMoveEndRows(events, messageIndex) : null;
   return (executionsPresented ? 0 : executions) + (effectMessageRows ?? leadFrames) - (itemHealAfterResultMessage(events, messageIndex, lead) ? HELD_ITEM_AFTER_MESSAGE_LEAD_DELTA : 0);
 }
@@ -4204,6 +4216,10 @@ function loopFinalHealHpTiming(events: readonly BattleKernelSemanticEvent[], hpC
     || printExecution <= healExecution || !(next.provenance?.sourceLabel ?? "").endsWith("PrintStrings") || !(next.provenance?.sourceLabel ?? "").startsWith("BattleScript_MultiHit")) return null;
   return Object.freeze({ minimumFrames: 0, tailFrames: SHELL_BELL_HP_TIMING.tailFrames + printExecution - healExecution + 1 } as const);
 }
+/** The move effect's own attacker self-drop scripts, which open with `setbyte; playstatchangeanimation` (Overheat / Psycho Boost `BattleScript_SAtkDown2`, Superpower `BattleScript_AtkDefDown`). */
+function isAttackerSelfDropScript(label: string | undefined): boolean {
+  return label === "BattleScript_SAtkDown2" || label === "BattleScript_AtkDefDown";
+}
 /**
  * oxr1 (Scene OFF, T2X s520 d0 / d4 OVERHEAT; ROM rows from the probe): a hit's `datahpupdate` falls straight into `BattleScript_SAtkDown2`'s `playstatchangeanimation` (the move's own two-stage drop, no
  * MoveEnd between; not rcl1's AllStatsUp, whose rows the old path already fits): ROM bar end 164, `datahpupdate` row 165, SAtkDown2+0 170, the animation row 172 = the kernel's execution gap (7) + 1 after the bar. The 28-row floor stays; the engine started the stats-change at the bar's end (-8).
@@ -4214,7 +4230,7 @@ function hitSelfStatChangeHpTiming(events: readonly BattleKernelSemanticEvent[],
   const next = events[hpChangeIndex + 1];
   const hpExecution = hp.provenance?.instructionExecution;
   const animationExecution = next?.provenance?.instructionExecution;
-  if (hp.provenance?.sourceLabel !== "BattleScript_HitFromAtkAnimation" || next?.payload.kind !== "animation" || next.provenance?.opcodeName !== "B_SCR_OP_PLAYSTATCHANGEANIMATION" || !(next.provenance.sourceLabel ?? "").endsWith("Down2")
+  if (hp.provenance?.sourceLabel !== "BattleScript_HitFromAtkAnimation" || next?.payload.kind !== "animation" || next.provenance?.opcodeName !== "B_SCR_OP_PLAYSTATCHANGEANIMATION" || !isAttackerSelfDropScript(next.provenance.sourceLabel)
     || hpExecution === undefined || animationExecution === undefined || animationExecution <= hpExecution) return null;
   return Object.freeze({ minimumFrames: HP_TIMING.minimumFrames, tailFrames: animationExecution - hpExecution + 1 } as const);
 }
@@ -4313,7 +4329,7 @@ const SATK_DOWN2_AFTER_RESULT_PRINT_ROWS = 4;
 const STAT_DOWN_SECONDARY_PRINT_HOLD_ROWS = 2;
 const STAT_DOWN_SECONDARY_PRINT_HOLD_ROWS_OFF = 1;
 function satkDown2AfterResultMessage(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
-  if (events[index]!.provenance?.sourceLabel !== "BattleScript_SAtkDown2") return false;
+  if (!isAttackerSelfDropScript(events[index]!.provenance?.sourceLabel)) return false;
   return precededByResultMessage(events, index);
 }
 function allStatsUpAfterResultMessage(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
@@ -9763,7 +9779,9 @@ function laterActionPrintU(state: BattleResolutionPresentationState): number | n
 }
 // eqk2: the Earthquake-class body (L 11 / 12) is the only one whose later-action clock after an unprinted head is ROM-measured; L 5 / 8 bodies stay on the turn lead.
 const LONG_BODY_LEAD_MIN_L = 10;
-const UNPRINTED_BODY_HEAD_MESSAGES: ReadonlySet<string> = new Set(["STRINGID_PKMNWOKEUP", "STRINGID_PKMNINLOVE", "STRINGID_PKMNISCONFUSED", "STRINGID_PKMNFASTASLEEP"]);
+// lfo1: gFirstTurnOfTwoStringIds' non-semi-invulnerable rows (Razor Wind / Solar Beam / Skull Bash / Sky Attack): the charge turn's BattleScriptFirstChargingTurn prints no used message either, so a later action's body keeps the calibrated 7 - L clock (ROM labs lfo1-tx-sb-s1-on / lfo1-tx-ff-s1-on: Toxic after a Solar Beam charge, SE 148 3 rows early without it).
+const UNPRINTED_BODY_HEAD_MESSAGES: ReadonlySet<string> = new Set(["STRINGID_PKMNWOKEUP", "STRINGID_PKMNINLOVE", "STRINGID_PKMNISCONFUSED", "STRINGID_PKMNFASTASLEEP",
+  "STRINGID_PKMNWHIPPEDWHIRLWIND", "STRINGID_PKMNTOOKSUNLIGHT", "STRINGID_PKMNLOWEREDHEAD", "STRINGID_PKMNISGLOWING"]);
 function laterActionAfterUnprintedBody(state: BattleResolutionPresentationState): boolean {
   const segment = state.segments[0];
   const command = segment?.commands[state.commandIndex];

@@ -95,8 +95,12 @@ describe("snd3 bug 5: Baton Pass's returntoball plays no SE_BALL_OPEN (Scene ON)
     const ours = played(replay(rom.trace!.appStage.id, "on", rom.trace!.segments, rom.frames));
     const balls = (rows: readonly (Row | SoundEvent)[]) => rows.filter((e) => e.kind === "se" && e.id === SE_BALL_OPEN).map((e) => e.frame);
     expect(balls(played(rom.events))).toEqual([550]);
-    // ours 4 frames later: our party-menu return to the SWITCHINMON print is 3 rows longer (pre-existing, docs/snd3-sweep-sounds.md)
-    expect(balls(ours)).toEqual([554]);
+    // fix2: ours 1 row later (551). Before btp3 (rec3, BATON_PASS_PARTY_SEND_OUT_SOUND_LEAD_FRAMES = 3) it was 4 later (554): our party-menu return to the
+    // SWITCHINMON print is 3 rows longer than the ROM's (pre-existing, docs/snd3-sweep-sounds.md; the later move's SE 238 in this window is still +4 for the
+    // same reason), and btp3 moved only the sound clock by 3. ROM row 550 here (this fixture), 549 exact in btp3's btn2-bp-pl-slam-s1 lab (same lead): a
+    // 1-row spread between two ROM captures of the same send-in, not a regression; the ball is the ROM's row +1, the cry follows it (ROM 566, ours 567).
+    expect(balls(ours)).toEqual([551]);
+    expect(played(ours).find((e) => e.kind === "cry")!.frame - played(rom.events).find((e) => e.kind === "cry")!.frame).toBe(1);
   });
 });
 
