@@ -3020,8 +3020,9 @@ function berryCureAfterStatusIconExecutions(events: readonly BattleKernelSemanti
   }
   return null;
 }
-/** ofr1 (ROM labs hyp1-{spw,hyp}-chesto[-f]-off, Scene OFF): the Chesto cure after a primary sleep move prints 2 rows before the generic hold's (ROM glyph 232 / 236 / 236, the engine 234 / 238 / 238; the chain after it keeps the same +2). */
+/** ofr1 (ROM labs hyp1-{spw,hyp}-{chesto,lum}[-f]-off, Scene OFF): the Chesto / Lum cure after a primary sleep move prints 2 rows before the generic hold's (ROM glyph 232 / 236 / 236, the engine 234 / 238 / 238; the chain after a Chesto keeps the same +2, a Lum's icon -> next print takes the Chesto's 12 rows and its print the extra hold row). */
 const BERRY_CURE_AFTER_SLEEP_OFF_PAUSE_EARLY_ROWS = 2;
+const BERRY_CURE_CHOSEN_STATUS_SCRIPT = "BattleScript_BerryCureChosenStatusRet";
 const SLEEP_BERRY_CURE_SCRIPTS: ReadonlySet<string> = new Set(["BattleScript_BerryCureSlpRet", "BattleScript_BerryCureChosenStatusRet"]);
 /** hyp1: the interpreter's executions from a primary sleep move's status icon (`MoveEffectSleep` + `UpdateEffectStatusIconRet`) to a Chesto / Lum cure berry's animation, null when the berry is not that shape. */
 function berryCureAfterSleepIconExecutions(events: readonly BattleKernelSemanticEvent[], animationIndex: number): number | null {
@@ -5093,7 +5094,11 @@ const STATUS_TIMING = Object.freeze({ minimumFrames: 32 } as const);
  */
 const STATUS_ICON_TIMING = Object.freeze({ minimumFrames: 1 } as const);
 const MOVE_INFLICTED_STATUS_ICON_TIMING = Object.freeze({ minimumFrames: MOVE_INFLICTED_STATUS_ICON_FRAMES } as const);
-function moveInflictedStatusIconTiming(events: readonly BattleKernelSemanticEvent[], iconIndex: number) {
+function moveInflictedStatusIconTiming(events: readonly BattleKernelSemanticEvent[], iconIndex: number, sceneOff: boolean) {
+  if (
+    sceneOff && events[iconIndex]!.provenance?.sourceLabel === BERRY_CURE_CHOSEN_STATUS_SCRIPT
+    && events[iconIndex - 1]?.payload.kind === "message" && berryCureAfterSleepIconExecutions(events, iconIndex - 1) !== null
+  ) return Object.freeze({ minimumFrames: BERRY_CURE_SLP_ICON_FRAMES } as const);
   if (
     events[iconIndex]!.provenance?.sourceLabel === BERRY_CURE_SLP_SCRIPT
     && events[iconIndex - 1]?.payload.kind === "message" && events[iconIndex - 1]!.provenance?.sourceLabel === BERRY_CURE_SLP_SCRIPT
@@ -8281,7 +8286,7 @@ export function projectBattleResolutionCommands(
         if (heldItemHold !== null && POISON_PRINT_CURE_BERRY_SCRIPTS.has(event.provenance?.sourceLabel ?? "") && poisonSecondaryPrintBefore(events, index)) {
           heldItemHold = Math.max(1, heldItemHold - berryCureOffPauseEarlyRows(events, index));
         }
-        if (heldItemHold !== null && event.provenance?.sourceLabel === BERRY_CURE_SLP_SCRIPT && berryCureAfterSleepIconExecutions(events, index) !== null) {
+        if (heldItemHold !== null && berryCureAfterSleepIconExecutions(events, index) !== null) {
           heldItemHold = Math.max(1, heldItemHold - BERRY_CURE_AFTER_SLEEP_OFF_PAUSE_EARLY_ROWS);
         }
         if (heldItemHold !== null && event.provenance?.sourceLabel === "BattleScript_BerryCureConfusionRet" && confusionPrintBefore(events, index)) {
@@ -8414,6 +8419,9 @@ export function projectBattleResolutionCommands(
                 const critHandoff = critMessageBeforeResultMessage(events, index) || dreamEaterCritMessage(events, index) ? CRIT_TO_RESULT_MESSAGE_HANDOFF_ROWS : hitAllResultMessageBeforeBox(events, index) ? HIT_ALL_RESULT_TO_BOX_HANDOFF_ROWS : hitAllCritMessageBeforeBox(events, index) ? HIT_ALL_CRIT_TO_BOX_HANDOFF_ROWS : multiHitResultBeforeHitsPrint(events, index) ? MULTI_HIT_RESULT_TO_HITS_PRINT_ROWS : 0;
                 const timing = focusPunchPrePassMessageTiming(events, index, base, prePassHandoffHeld) ?? safeguardProtectedMessageTiming(events, index, base) ?? tripleKickEndMessageTiming(events, index, base) ?? chargeTurnEmptyBoxTiming(events, index) ?? hitAllLoopEmptyBoxTiming(events, index)
                   ?? (critHandoff > 0 ? Object.freeze({ minimumFrames: base.minimumFrames, holdFrames: base.holdFrames + critHandoff }) : base);
+                if ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 && event.provenance?.sourceLabel === BERRY_CURE_CHOSEN_STATUS_SCRIPT && berryCureAfterSleepIconExecutions(events, index) !== null) {
+                  return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + BERRY_CURE_SLP_PRINT_HOLD_EXTRA_ROWS });
+                }
                 const confuseTail = confuseResultMessageTailRows(events, index);
                 if (confuseTail > 0) return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + confuseTail });
                 const noMoreToInLove = (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 ? confusedNoMoreToInLoveHeadRows(events, index) : 0;
@@ -8897,7 +8905,7 @@ export function projectBattleResolutionCommands(
         battler: singlesBattler(payload.battler, "status icon update"),
         status1: payload.status1,
         status2: payload.status2,
-        timing: wakeUpIconTiming(events, index) ?? moveInflictedStatusIconTiming(events, index)
+        timing: wakeUpIconTiming(events, index) ?? moveInflictedStatusIconTiming(events, index, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0)
           ?? berryCureNextUsedPrintIconTiming(events, index, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0) ?? STATUS_ICON_TIMING,
       }));
       continue;

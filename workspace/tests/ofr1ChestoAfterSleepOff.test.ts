@@ -1,4 +1,4 @@
-// ofr1 (ISSUES #219 / S11): Scene OFF Chesto Berry after a primary sleep move (BattleScript_MoveEffectSleep -> UpdateEffectStatusIconRet -> BerryCureSlpRet). The ROM prints the cure 42 rows after the status icon
+// ofr1 (ISSUES #219 / S11): Scene OFF Chesto (and Lum) Berry after a primary sleep move (BattleScript_MoveEffectSleep -> UpdateEffectStatusIconRet -> BerryCureSlpRet). The ROM prints the cure 42 rows after the status icon
 // (BerryCureSlpRet+0x0 -> Pausex20 -> +0x7 -> +0xa, glyph +1); the engine's held-item hold ran 2 rows longer, so the cure print, the icon and the next action's print / hit SE were all +2
 // (labs hyp1-{spw,hyp}-chesto[-f]-off: Chesto print ROM 236 / 232, next hit SE 13 ROM 433 / 429 (player first) and 425 / 421 (foe first), engine 435 / 431 / 427 / 423 before). Labs: tools/integration/hyp1/makeLabs.py.
 import { readFileSync } from "node:fs";
@@ -33,9 +33,14 @@ const LABS: ReadonlyArray<readonly [string, number, number]> = [
   ["hyp1-spw-chesto-f-off", 1, 425],
   ["hyp1-hyp-chesto-off", 2, 429],
   ["hyp1-hyp-chesto-f-off", 10, 421],
+  // Lum Berry after the same move: its cure print was +2 and the next action -10 (BerryCureChosenStatusRet icon -> next print 11 rows, the engine's icon lasted 1)
+  ["hyp1-spw-lum-off", 1, 431],
+  ["hyp1-spw-lum-f-off", 1, 423],
+  ["hyp1-hyp-lum-off", 2, 427],
+  ["hyp1-hyp-lum-f-off", 10, 419],
 ];
 
-describe("ofr1: Chesto Berry after a primary sleep move (Scene OFF)", () => {
+describe("ofr1: Chesto / Lum Berry after a primary sleep move (Scene OFF)", () => {
   for (const [lab, seed, rom] of LABS) {
     it(`${lab}: the next action's hit SE is on the ROM row`, () => {
       expect(se13(lab, seed)).toEqual([rom]);
