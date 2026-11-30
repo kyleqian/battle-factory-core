@@ -20,7 +20,7 @@ import { animScriptSeStopRow, cmdEndSeWaitRows } from "./animEndSeWait.ts";
 import { variantOf } from "./animSoundOps.ts";
 import type { LiveMoveSpriteAllocatorInput, LiveMoveSpriteOrderInput } from "./liveMoveSpriteAllocator.ts";
 import type { LiveMoveBattlerX2Input } from "./liveBattlerX2History.ts";
-import { liveSubstituteSwapApplies, substituteSwapBodyField, substituteSwapScriptRows, SUBSTITUTE_SWAP_SOUND_EXTRA_ROWS, SUBSTITUTE_SWAP_COMPOSITE_TAIL_ROWS, substituteSwapTailFieldArt, SUBSTITUTE_SWAP_LEAD_DISPLAY_LATCH, substituteSwitchOutLeadRow } from "./liveSubstituteSwap.ts";
+import { liveSubstituteSwapApplies, substituteSwapBodyField, substituteSwapScriptRows, SUBSTITUTE_SWAP_SOUND_EXTRA_ROWS, SUBSTITUTE_SWAP_COMPOSITE_TAIL_ROWS, SUBSTITUTE_SWAP_STATUS_TAIL_IDS, SUBSTITUTE_SWAP_STATUS_TAIL_ROWS, substituteSwapTailFieldArt, SUBSTITUTE_SWAP_LEAD_DISPLAY_LATCH, substituteSwitchOutLeadRow } from "./liveSubstituteSwap.ts";
 import {
   liveBattlerAnchors, liveDiveSetupSplashBirth, liveMoveAnimationDuration, liveMoveOpponentShadowPostBodyHideRows,
   liveCastformFormDeclines, liveSemiInvulnerableHideBattler, liveSingBodyRows, LIVE_TURN_TRAP_BODY_ROWS,
@@ -1584,6 +1584,7 @@ export const LIVE_MOVE_SCRIPT_TAIL_TRAIL_ROWS: ReadonlyMap<number, number> = new
 export const LIVE_MOVE_UNMEASURED_UNIVERSAL_ROW_IDS: ReadonlySet<number> = new Set([165]);
 const NO_UNIVERSAL_ROWS = Object.freeze({ pre: 0, post: 0 });
 const SUBSTITUTE_SWAP_UNIVERSAL_ROWS = Object.freeze({ pre: 0, post: SUBSTITUTE_SWAP_COMPOSITE_TAIL_ROWS });
+const SUBSTITUTE_SWAP_STATUS_UNIVERSAL_ROWS = Object.freeze({ pre: 0, post: SUBSTITUTE_SWAP_STATUS_TAIL_ROWS });
 // rsl1: the damaging bodies (Flamethrower, Rock Slide, Faint Attack, Spark, Dynamic Punch) in the no-pre list: the ROM reaches attackanimation 3 frames
 // before gAnimScriptActive rises here too (labs: every first SE was 3 rows early with the pre rows dropped), so the SOUND clock keeps the pre rows even
 // where the pixel adapter does not present them (the 3 rows stay folded into the hit tail). The masked status / heal bodies measure exact without them.
@@ -1647,7 +1648,7 @@ export function liveMoveUniversalRows(
   field: BattleResolutionDisplayedField,
 ): { readonly pre: number; readonly post: number } {
   if (liveMoveAnimationDuration(request, field) === null) return NO_UNIVERSAL_ROWS;
-  if (liveSubstituteSwapApplies(request, field) === true) return SUBSTITUTE_SWAP_UNIVERSAL_ROWS;
+  if (liveSubstituteSwapApplies(request, field) === true) return SUBSTITUTE_SWAP_STATUS_TAIL_IDS.has(request.moveId) ? SUBSTITUTE_SWAP_STATUS_UNIVERSAL_ROWS : SUBSTITUTE_SWAP_UNIVERSAL_ROWS;
   if (LIVE_MOVE_UNMEASURED_UNIVERSAL_ROW_IDS.has(request.moveId)) return NO_UNIVERSAL_ROWS;
   const side = request.attacker === 0 ? 1 : 2;
   return Object.freeze({

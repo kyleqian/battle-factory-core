@@ -9,7 +9,7 @@ import {
   battleResolutionCommandDuration, liveMoveIdleLeadRows, liveMoveStaticTrailTrimRows, liveMoveUniversalRows,
 } from "../src/engine/battleResolutionPresentationRender.ts";
 import { liveMoveAnimationDuration } from "../src/engine/liveMoveAnimation.ts";
-import { LIVE_SUBSTITUTE_SWAP_BODY_IDS, liveSubstituteSwapApplies } from "../src/engine/liveSubstituteSwap.ts";
+import { LIVE_SUBSTITUTE_SWAP_BODY_IDS, SUBSTITUTE_SWAP_STATUS_TAIL_IDS, liveSubstituteSwapApplies } from "../src/engine/liveSubstituteSwap.ts";
 import { LAND97_LEAD_ROWS } from "./helpers/land97LeadAges.ts";
 import {
   IU120_NO_PRE_ROW_SIDES, IU120_POST_ROW_SIDES, IU120_UNMEASURED_IDS, hit1SeWaitRows, iu120Post, iu120Pre,
@@ -127,15 +127,16 @@ describe("iu120 composition", () => {
     }
   });
 
-  it("a Substitute-swap composite keeps 0 pre rows, holds dlk1's 5 post rows and its unchanged composite duration", () => {
+  it("a Substitute-swap composite keeps 0 pre rows, holds dlk1's 5 post rows (sws1: 4 for the primary-status bodies) and its unchanged composite duration", () => {
     let swapped = 0;
     for (const id of LIVE_SUBSTITUTE_SWAP_BODY_IDS) {
       for (const attacker of [0, 1] as const) {
         const doll = attacker === 0 ? field(true, false) : field(false, true);
         if (liveSubstituteSwapApplies(req(id, attacker), doll) !== true) continue;
         swapped += 1;
-        expect(liveMoveUniversalRows(req(id, attacker), doll), `move ${id}`).toEqual({ pre: 0, post: 5 });
-        expect(battleResolutionCommandDuration(command(req(id, attacker)), doll)).toBe(liveMoveAnimationDuration(req(id, attacker), doll)! + 5);
+        const post = SUBSTITUTE_SWAP_STATUS_TAIL_IDS.has(id) ? 4 : 5;
+        expect(liveMoveUniversalRows(req(id, attacker), doll), `move ${id}`).toEqual({ pre: 0, post });
+        expect(battleResolutionCommandDuration(command(req(id, attacker)), doll)).toBe(liveMoveAnimationDuration(req(id, attacker), doll)! + post);
       }
     }
     expect(swapped).toBeGreaterThan(5);

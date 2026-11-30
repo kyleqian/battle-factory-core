@@ -237,6 +237,14 @@ export function liveSubstituteSwapProven(
  */
 export const SUBSTITUTE_SWAP_COMPOSITE_TAIL_ROWS = 5;
 
+/**
+ * sws1: the primary-status bodies (`attackanimation; waitanimation; setmoveeffect; seteffectprimary`, the status animation next: Sleep / Paralyze / Toxic scripts) hold the
+ * tail one row less: the status animation was +1 in labs jyx1-jynx-doll-player-on (Lovely Kiss), sws1-jynx-thunderwave-player-on, sws1-jynx-sing-s2-player-on and in 7 of 7
+ * T2W s2440 Lovely Kiss windows, with the hit bodies' 5 exact (a hit's `effectivenesssound` is the next command). Confuse Ray (its body window is 268 / 269 rows, pml1) keeps 5.
+ */
+export const SUBSTITUTE_SWAP_STATUS_TAIL_ROWS = 4;
+export const SUBSTITUTE_SWAP_STATUS_TAIL_IDS: ReadonlySet<number> = new Set([47, 86, 92, 142]);
+
 /** Whole presented length: swap-in script rows + idle row + body (activation .. first inactive row) + swap-back + its first inactive row. */
 export function substituteSwapCompositeDuration(side: Side, bodyDuration: number): number {
   return 2 * substituteSwapScriptRows(side) + bodyDuration + 1;

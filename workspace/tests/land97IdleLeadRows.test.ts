@@ -7,7 +7,7 @@ import type { BattleMoveAnimationRequest } from "../src/engine/battleMoveAnimati
 import type { BattleResolutionDisplayedField } from "../src/engine/battleResolutionPresentation.ts";
 import { battleResolutionCommandDuration, liveMoveIdleLeadRows } from "../src/engine/battleResolutionPresentationRender.ts";
 import { liveMoveAnimationDuration } from "../src/engine/liveMoveAnimation.ts";
-import { LIVE_SUBSTITUTE_SWAP_BODY_IDS, liveSubstituteSwapApplies } from "../src/engine/liveSubstituteSwap.ts";
+import { LIVE_SUBSTITUTE_SWAP_BODY_IDS, SUBSTITUTE_SWAP_STATUS_TAIL_IDS, liveSubstituteSwapApplies } from "../src/engine/liveSubstituteSwap.ts";
 import { iu120Extra, iu120Post, iu120Pre } from "./helpers/iu120Rows.ts";
 
 // land97: the banked idle94 lead rows (tools/integration/fixtures/idle94/idle94-lead-rows.diff, docs/next-adapters-idle94.md): 40 live
@@ -71,7 +71,7 @@ describe("land97 idle lead rows", () => {
         if (liveSubstituteSwapApplies(req(id, side), doll) !== true) continue;
         swapped += 1;
         expect(liveMoveIdleLeadRows(req(id, side), doll), `move ${id} side ${side}`).toBe(0);
-        expect(battleResolutionCommandDuration(command(req(id, side)), doll)).toBe(liveMoveAnimationDuration(req(id, side), doll)! + 5);
+        expect(battleResolutionCommandDuration(command(req(id, side)), doll)).toBe(liveMoveAnimationDuration(req(id, side), doll)! + (SUBSTITUTE_SWAP_STATUS_TAIL_IDS.has(id) ? 4 : 5));
       }
     }
     expect(swapped).toBeGreaterThan(0);
