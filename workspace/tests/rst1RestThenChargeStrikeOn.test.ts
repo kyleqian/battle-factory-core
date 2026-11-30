@@ -22,7 +22,7 @@ function seFramesAfter(name: string, from: number, ids: readonly number[]): numb
     if (advance.frame > total) break;
     const tickOut = collectSoundTick(state.frame + 1, () => tick(state, advance.buttons));
     state = tickOut.result;
-    for (const e of tickOut.events) if (e.kind === "se" && ids.includes(e.id) && e.frame >= from) out.push(e.frame);
+    for (const e of tickOut.events) if (e.kind === "se" && e.id !== null && ids.includes(e.id) && e.frame >= from) out.push(e.frame);
   }
   return out;
 }
