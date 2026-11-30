@@ -3020,6 +3020,8 @@ function berryCureAfterStatusIconExecutions(events: readonly BattleKernelSemanti
   }
   return null;
 }
+/** ofr1 (ROM labs hyp1-{spw,hyp}-chesto[-f]-off, Scene OFF): the Chesto cure after a primary sleep move prints 2 rows before the generic hold's (ROM glyph 232 / 236 / 236, the engine 234 / 238 / 238; the chain after it keeps the same +2). */
+const BERRY_CURE_AFTER_SLEEP_OFF_PAUSE_EARLY_ROWS = 2;
 const SLEEP_BERRY_CURE_SCRIPTS: ReadonlySet<string> = new Set(["BattleScript_BerryCureSlpRet", "BattleScript_BerryCureChosenStatusRet"]);
 /** hyp1: the interpreter's executions from a primary sleep move's status icon (`MoveEffectSleep` + `UpdateEffectStatusIconRet`) to a Chesto / Lum cure berry's animation, null when the berry is not that shape. */
 function berryCureAfterSleepIconExecutions(events: readonly BattleKernelSemanticEvent[], animationIndex: number): number | null {
@@ -8278,6 +8280,9 @@ export function projectBattleResolutionCommands(
         }
         if (heldItemHold !== null && POISON_PRINT_CURE_BERRY_SCRIPTS.has(event.provenance?.sourceLabel ?? "") && poisonSecondaryPrintBefore(events, index)) {
           heldItemHold = Math.max(1, heldItemHold - berryCureOffPauseEarlyRows(events, index));
+        }
+        if (heldItemHold !== null && event.provenance?.sourceLabel === BERRY_CURE_SLP_SCRIPT && berryCureAfterSleepIconExecutions(events, index) !== null) {
+          heldItemHold = Math.max(1, heldItemHold - BERRY_CURE_AFTER_SLEEP_OFF_PAUSE_EARLY_ROWS);
         }
         if (heldItemHold !== null && event.provenance?.sourceLabel === "BattleScript_BerryCureConfusionRet" && confusionPrintBefore(events, index)) {
           heldItemHold = Math.max(1, heldItemHold - BERRY_CURE_AFTER_CONFUSION_PRINT_OFF_PAUSE_EARLY_ROWS);
