@@ -1488,3 +1488,22 @@ Corpora (total mass, 0 missing / 0 extra everywhere): ON T2 1658, T2X 935, T2Y 7
 - The Growl stat-down print is ROM = SE + 74, engine SE + 72, and every row after it is -2 (SE 245 is exact only because the stats-change command starts 1..2 rows early with SE age 5). An S-lead conversion for Growl (`LEAD4_S_LEAD_MOVE_IDS`, like Skill Swap in pml1 (c)) may remove it; not attempted. `pml1-sb-pstat` / `ostat` keep mass 13.
 - The Shadow Ball secondary's SE 245 (+81 after the hit SE) cannot be measured on the engine until a lab can force the secondary roll.
 - Roar and Hyper Voice (shared double-cry structure) are unmeasured.
+
+## t2s1 (side lane, measurement only): eighth held-out corpus T2S, 12 fresh seeds per scene, frozen engine (master `81d098cff`) scored on T2S and T2T
+
+**No `src/` or `tests/` change** (`git diff 81d098cff -- src tests` empty; no vitest / build / census run: the supervisor's wind-down gates cover the engine). Corpus (git-ignored, MAIN checkout): `workspace/.integration/evidence/t2s1/corpus/` (ROM captures, `on.seeds` / `off.seeds`, `rejected/` empty). This worktree's `.integration/evidence/t2s1/` has the two rescores (`t2s-{on,off}-scoreboard.{txt,json}`, `t2t-...`). T2S was **not analyzed**: totals only (held out).
+
+Tools (committed): `tools/integration/t2s1/` = `drawSeeds.py` (seed 20261205, T2T added to the skip set), `candidates.txt`, `runq.sh SCENE CUTOFF [TARGET]` (the t2t1 script with t2s1 / T2S paths). Score: `T2U1_OUT=<dir> tools/integration/t2u1/score.sh t2s on|off /srv/pokebench/pokeemerald-factory-core/workspace/.integration/evidence/t2s1/corpus`.
+
+**Method.** `random.Random(20261205)` over 1..9999, skipping Brain seeds (`seed % 49` in {26, 33}), duplicates and every seed of T2 / T2X / T2Y / T2Z / T2W (incl. spare 7441) / T2V / T2U / T2T. Capture exactly as t2t1 (`romDriveSeed.sh` chain kept only if stop = outcome, all states matched, no divergence, frozen timeline = drive; then the `aud248RunSeed.sh` sound pass), one ON and one OFF queue in parallel. The 12 first candidates aligned in both scenes, no reject: **`237 6683 372 311 6446 7256 9289 1737 8590 9113 1242 4260`** (draw order; next candidates 6683.. see `candidates.txt`). Capture about 38 min per scene, in parallel.
+
+**Totals, frozen engine (exact / offset / missing / extra / mass; 12 aligned seeds each).**
+
+| corpus | scene | exact | offset | missing | extra | mass | matched rows | mass / matched |
+|---|---|---|---|---|---|---|---|---|
+| **T2S** | ON | 2,141 | 829 | 0 | 0 | 1,815 | 2,970 | 0.61 |
+| **T2S** | OFF | 407 | 122 | 0 | 0 | 285 | 529 | 0.54 |
+| T2T (rescored) | ON | 1,876 | 357 | 0 | 0 | 587 | 2,233 | 0.26 |
+| T2T (rescored) | OFF | 439 | 65 | 0 | 0 | 117 | 504 | 0.23 |
+
+T2S is the first corpus drawn after the freeze: no engine edit has seen it. Its mass per matched row is about 2.3x T2T's (which was tuned on after t2t1), in the same range as the first-draw numbers of earlier fresh corpora (T2T at draw 0.68 ON / 0.83 OFF, T2V 0.78 / 1.77). Missing / extra are 0 in all four cells.
