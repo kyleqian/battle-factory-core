@@ -1262,3 +1262,51 @@ PAPERCUT: every measurement step copies `tools/integration/t2kNN/` and `sed`s th
 PAPERCUT: `t2k4/probe.sh` defaults to SPAN -40:700 and cuts late windows ("late window cut off; rerun with SPAN -40:1600/2500"); the default should follow the decision's last row.
 PAPERCUT: the t2k10 window dict uses key `d` while neighbouring tools print `dec`; `wins.py` first printed `dNone` until the key was fixed.
 PAPERCUT: a fresh worktree has no `.integration/`; the runners fail on the first write instead of creating it.
+
+## fsw1 (side lane): Steel Wing's loop SE and Flatter's three SEs (t2k19 leads 4 and 3), Scene ON
+
+Base fold-e `460376cbb`. Two commits, one per rule; evidence under `.integration/evidence/fsw1/` (`lab0` labs before, `lab1` / `lab2` labs after, `sc/` nine-corpus scoreboards).
+
+### (a) Steel Wing / Metal Claw / Harden family: the loop SE's second play (`e08e3135b`)
+
+- Lab `aud242b-steelwing-player-on` ON before: SE 120 ROM 72 / 102 vs ENG 72 / 100 (-2).
+- ROM rows: `Move_STEEL_WING` is `loopsewithpan SE_M_HARDEN, SOUND_PAN_ATTACKER, 28, 2` and `metallic_shine permanent=FALSE` in the same script step. `Cmd_loopsewithpan` (battle_anim.c:1532-1545) creates `Task_LoopAndPlaySE`, which counts RunTasks iterations (:1547-1566), and `AnimTask_MetallicShine`'s creating step decompresses a tilemap, an image and a palette (VBlank overrun, battle_anim_dark.c:866-870). The loop's second play is therefore 28 + 2 = 30 wall frames after the first; the 2 other frames of `METALLIC_SHINE_LOAD_LAG` (4) reach only later iterations. aud242d documented this as the named `+2` residual (`extra` in `tests/aud242dMoveAnimSounds.test.ts`).
+- Rule (source term, not a per-SE constant): `extract-anim-sound-timing.ts` marks every `loopsewithpan` created in the SAME step as a `metallic_shine` with `lateAfterFirst: 2` (`METALLIC_SHINE_SAME_STEP_LAG`); `animSoundOps.ts loopOffsets` adds it to every play after the first. Table delta: six variants (moves 106 Harden, 211 Steel Wing, 231 Iron Tail, 232 Metal Claw, 334 Iron Defense, 342 Poison Tail); nothing else changed.
+- Labs after (ON): steelwing 6 exact / 1 offset (SE 120 now 72 / 102; the rest is the missing SE 239 / faint rows of the lab, unchanged), metalclaw (aud242b, bdt1) the same, aud242e-poisontail 11/11 exact, hcr2-harden-foe 3/3 exact, dig1-player-harden turn 0 second SE ROM 92 / ENG 92 exact (turn 1 is -2 on both SEs, the whole-body lead, not this rule).
+- Pin: `tests/aud242dMoveAnimSounds.test.ts` loses the two `extra` entries (steelwing-player / metalclaw-player now exact; the test fails without the rule).
+
+### (b) Flatter (mv260): the 38-confetti step and the body clock (this commit)
+
+- Lab `aud242b-flatter-player-on` ON before: ROM SE 223 / 229 / 229 = 64 / 122 / 132, ENG 67 / 125 / 132. The gap between the two SE 229 rows is 10 in the ROM and 7 in the table: `Move_FLATTER` creates 38 `gFlatterConfettiSpriteTemplate` sprites in one step (nineteen `call CreateFlatterConfetti`) then `delay 5` and the second `SoundTask_PlaySE1WithPanning`; that step overruns VBlank 3 frames (measured on one step, the per-sprite split is unknown; compare `OVERHEAT_FLAME_STEP_LAG`). aud242p had recorded it as "undiagnosed".
+- Rule: (1) the extractor adds `FLATTER_CONFETTI_STEP_LAG = 3` after the first confetti creation of a step (second SE 229 table frame 71 -> 74); (2) with the gap right, all three SEs sit 3 rows late of the body clock, so `SOUND_EXTRA_LAG_ROWS` (moveAnimSounds.ts, the pmc1 / psm1 map) gets `[260, -3]` (SE rows only; the stats-change SE 239 at 286 and the prints were already exact).
+- Labs after (ON): `aud242b` / `aud242p` / `sta6m` flatter 16/16 exact, `mechanic-flatter-{opponent,player}`, `prep25-flatter-alt-{opponent,player}`, `sf-flatter-pin-{opponent,player}` 10/10 exact (both attacker sides).
+- Pins re-pinned after reading Received: `tests/aud242cMoveAnimSounds.test.ts` flatter-player delta -3 -> 0 (Received 61:223:63 vs the ROM-shifted 64), `tests/aud242pMoveAnimSounds.test.ts` flatter deltas [-3, -3, 0] -> [0, 0, 0] (Received 64 / 122 / 132 = the ROM rows).
+
+### Numbers (Scene ON, aligned seeds 25 for T2 and 12 for the others, missing / extra 0 in all)
+
+| corpus | ON mass before (t2k19) | after | d |
+|---|---:|---:|---:|
+| T2 | 1,531 | 1,517 | -14 |
+| T2X | 817 | 811 | -6 |
+| T2Y | 736 | 736 | 0 |
+| T2Z | 905 | 899 | -6 |
+| T2W | 1,355 | 1,349 | -6 |
+| T2V | 1,420 | 1,380 | -40 |
+| T2U | 515 | 505 | -10 |
+| T2T | 573 | 559 | -14 |
+| 8 tuning | 7,852 | 7,756 | -96 |
+| T2S (held out, total only) | 1,750 | 1,734 | -16 |
+
+Exact rows rose (T2 4,752 -> 4,759, T2W 3,228 -> 3,231, T2U 1,537 -> 1,542, T2T 1,883 -> 1,888, T2S 2,174 -> 2,181). No corpus got worse. OFF is untouched by construction (the table feeds `emitMoveAnimSounds`, Scene ON); T2T OFF 114 and T2U OFF 169 rescored equal to t2k19. Census seeds 0..199 both scenes: eventsDigest + error identical 200/200 vs `81d098cff` (`/tmp/fsw1cen`, tree copies deleted).
+
+### Verification
+
+`battleSoundTable.ts --check` current; `tests/fam1*`, `aud242*`, `aud25x/26x`, `adp1Sounds`, `hit1`, `mvs1`, `snd3*`, `audioProbeFixtures`, `iu120RowsMirror` green (2,332 + 12 files); `randomRoundSoak*` + `lbrd` green (135); `npm run typecheck` clean. The iu120 rows mirror is untouched (no table schema change beyond the optional `lateAfterFirst`).
+
+### Left
+
+- Steel Wing / Metal Claw whole-body lead and the dig1 turn-1 Harden -2 (both SEs) are a separate body-clock question; Iron Defense / Iron Tail labs on the mechanic fixtures do not stage the animation at all (missing rows), so they were not usable as checks.
+- The Flatter windows with +4 (T2V s2174 d18 / d19) were not re-listed after the change (no per-window pass); T2V's -40 is the likely landing.
+- The confetti lag is one measured step (3 frames for 38 sprites); a second Flatter-like many-sprite step would need its own measurement.
+
+PAPERCUT: `labCompare.sh` ROM-probes labs one at a time (about 40 s each with two ROM jobs); a 17-lab check is half an hour of wall time with no way to share ROM captures between worktrees except `--rom-from`.
