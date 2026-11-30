@@ -3295,6 +3295,20 @@ function itemHealAfterMirrorCoatHit(events: readonly BattleKernelSemanticEvent[]
   }
   return false;
 }
+/**
+ * hyp1 (ROM labs hyp1-eqsb-on / hyp1-eqsb-f-on, a Shell Bell holder's Earthquake; T2V s7770 d54): the bell's `ItemHealHP_Ret` runs nested in the hit-all loop
+ * (`DoHitAllWithUndergroundBonus+0x20`), not from MoveEnd. Its animation opens at the script's own `+0x7` row (the engine's command start is exact, 759 / 759) and the first
+ * SE 152 follows by 8 rows, so the continue lead 9 is 9 rows too long (ROM SE 152 / 228 / 102 and the print 767 .. 973, engine 776 .. 982: +9 on both sides). Scene ON only (the caller): the OFF print starts 10 rows late there but its bar and the turn end are exact, so the hold is left alone.
+ */
+export const HELD_ITEM_AFTER_HIT_ALL_LEAD_DELTA = 9;
+function itemHealAfterHitAllLoop(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  for (let back = index - 1; back >= 0; back -= 1) {
+    const label = events[back]!.provenance?.sourceLabel;
+    if (label === "BattleScript_ItemHealHP_Ret" || label === "BattleScript_MoveEnd") continue;
+    return HIT_ALL_LOOP_SCRIPTS.has(label ?? "");
+  }
+  return false;
+}
 function heldItemEffectOffHoldFrames(
   events: readonly BattleKernelSemanticEvent[],
   messageIndex: number,
@@ -8529,6 +8543,7 @@ export function projectBattleResolutionCommands(
         : baseLead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && CONFUSION_CURE_BERRY_SCRIPTS.has(event.provenance?.sourceLabel ?? "") && heldItemEffectAfterPrintLead(events, index) !== null
           ? heldItemEffectAfterPrintLead(events, index)!
         : baseLead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && itemHealAfterMirrorCoatHit(events, index) ? baseLead + HELD_ITEM_AFTER_MIRROR_COAT_LEAD_ROWS
+        : baseLead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && itemHealAfterHitAllLoop(events, index) ? baseLead - HELD_ITEM_AFTER_HIT_ALL_LEAD_DELTA
         : baseLead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && itemHealAfterResultMessage(events, index, baseLead)
           ? baseLead - HELD_ITEM_AFTER_MESSAGE_LEAD_DELTA_ON
         : baseLead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && heldItemEffectMessageToMoveEndRows(events, index) !== null
