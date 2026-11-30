@@ -1162,3 +1162,24 @@ Base fold-c `f69873e8c`. Evidence (git-ignored): `.integration/evidence/rst1/` (
 PAPERCUT: `--match-damage` returns NOSEED for any lab that needs more than one damage roll, so only deterministic setups (Belly Drum self-damage) can be damage-matched; there is no way to pin the ROM's rolls.
 PAPERCUT: a corpus `score.sh` / `labCompare.sh` pass crosses the 600 s foreground limit, so corpora have to be scored one or two per call by hand.
 PAPERCUT: the pin-test `labBackedStage` runs the lab's own seed, which differs from the matched engine seed, so a pin on a multi-roll lab can only cover rows that do not depend on damage.
+
+## sws1 (ts worker, main tree; Scene ON :8012 first, OFF :8014 checked): the Substitute-swap tail by body class, Scene ON Substitute body SEs, ISSUES #219
+
+Base `31e8414fc` (dlk1 merged). Evidence (git-ignored): `.integration/evidence/sws1/` (base / after / sub scoreboards, lab-* labCompare runs, cen2 census arms).
+
+**Labs.** `tools/integration/sws1/makeLabs.py` -> `tools/battle-lab/sws1-jynx-{toxic-confuse,thunderwave,sing,sing-s1,sing-s2,sing-s3}-player-on` (a subbed JYNX attacker using the status move; Onix as the Toxic target because Snorlax's Immunity blocks it; Toxic needs ENGINE_RNG_SEED=0 to hit like the ROM). Not built on Tackle / Scratch / Pound.
+
+**(a) ROM rows / rule.** A hit body runs `attackanimation; waitanimation; effectivenesssound`; a primary-status body (Sing / Thunder Wave / Toxic / Lovely Kiss) runs `attackanimation; waitanimation; setmoveeffect; seteffectprimary` and then `statusanimation`. The status animation's SE is +1 in all three status labs (Toxic, Thunder Wave, Sing x4 seeds) and in 7 of 7 T2W s2440 Lovely Kiss windows, so the swap composite tail is 4 rows for the status bodies (`SUBSTITUTE_SWAP_STATUS_TAIL_IDS` = 47 / 86 / 92 / 142 in `liveSubstituteSwap.ts`, read in `liveMoveUniversalRows`), 5 for every hit body. Commit `93155697d`. Pins: `tests/sws1StatusTail.test.ts`; iu120 / land97 / attdoll pins re-read (Toxic composite 338 -> 337).
+Not fitted: Dream Eater (the player lab is -1, the corpus's opponent side is +1 in 8 of 12 windows: opposite sign, a species body-length difference, not a tail), Confuse Ray (window 268 / 269, pml1; tail 4 would worsen its lab).
+
+**(b) ROM rows / rule.** `Move_SUBSTITUTE` = `playsewithpan SE_M_ATTRACT` + `AnimTask_MonToSubstitute` (SE 226 on script row 0, SE 125 on rows 41 and 66). Scene ON's SEs were -1 in dlk1-jynx-bodies-player-on, jyx1-jynx-doll-player-on, the sws1 labs and 15 T2W s2440 rows: the hcr2c tick lead min(u - 2, 2) = 2 where the ROM needs 1 (the sbm1 "SE 201 residual" noted in `tests/mvs1CalledMoveSounds.test.ts`). Rule: in `emitMoveAnimSounds`, Scene ON (hitMarker NO_ANIMATIONS clear) Substitute's script clock start is +1 (`SUBSTITUTE_SCENE_ON_SOUND_LATE_ROWS`); Scene OFF's mvs1 start is exact and untouched. (A negative `HEAL_BODY_SOUND_EXTRA_LEAD` entry is not possible: a negative tick lead drops the sounds.) Commit `2214f7573`. Pin: the mvs1 ON rows 9 / 50 / 75 and the ROM-lab offsets [0, 41, 66] (the tests fail without the change).
+
+**Numbers.** ON mass (exact), base -> final: T2W 1,355 (3,228) -> 1,326 (3,257) (a: -14, b: -15); T2V 1,420 (2,046) -> 1,417 (2,049); T2 1,531, T2X 817, T2Y 736, T2Z 905, T2U 515, T2T 573 unchanged; aligned seeds 25 (T2) / 12. Labs ON: the Substitute SEs +0 in both dlk1 / jyx1 labs; the status animation exact in the sws1 labs (Toxic's own +7 stays, below). T2W / T2V OFF identical before / after (b is ON-only by its guard). Census 0..199 both scenes eventsDigest + error identical vs `81d098cff` (200 / 200). Held-out T2S ON 1,750 (the dlk1 note's base 1,750; totals only, windows not read). Tests: mvs1 / aud260 / lbrd / fam1 / soak / swap / sbm1 / sub157 files green, `battleSoundTable.ts --check` current, typecheck green, `npm run test:gate` green.
+
+**Left.**
+- Dream Eater swap tail (opposite signs, see above); Confuse Ray's window (268 / 269).
+- Toxic's own status SE +7 after the rule (a window / STA5 tail issue; lab sws1-jynx-toxic-confuse-player-on).
+- t2k18 lead 5 (status animation after a faint chain, T2T s8651 d8, about -90 ON): not started, time.
+
+PAPERCUT: `labCompare.sh` run without `ENGINE_RNG_SEED` (or with `--match-damage` returning NOSEED) silently yields an engine log with 3 of 22 SEs (a different battle), indistinguishable from a real regression at first glance; it prints no seed warning.
+PAPERCUT: a negative `usedMoveBodySoundLeadOf` result drops the sounds instead of delaying them, so "one row late" fixes must move the script-clock start, not the tick lead.

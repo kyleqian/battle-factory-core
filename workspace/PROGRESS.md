@@ -5,6 +5,12 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-11-30 — sws1 (ts worker, main tree): swap tail 4 for primary-status bodies `93155697d`, Scene ON Substitute body SEs +1 row `2214f7573`
+- **State:** master, no push; census 0..199 both scenes eventsDigest identical vs `81d098cff`; ON mass T2W 1,355 -> 1,326, T2V 1,420 -> 1,417, T2 1,531 / T2X 817 / T2Y 736 / T2Z 905 / T2U 515 / T2T 573 unchanged; held-out T2S ON 1,750.
+- **Did:** labs `sws1-jynx-*-player-on`, section "sws1" of `docs/aud251-s11-scoreboard-refresh.md`; Sing / Thunder Wave / Toxic / Lovely Kiss swap tail 4 (hit bodies stay 5); Substitute ON body SEs exact.
+- **Next:** Dream Eater tail (opposite signs, not fitted), Confuse Ray 268 / 269, Toxic's own status SE +7, lead 5 (T2T s8651 d8) not reached.
+- **Notes:** a negative tick lead drops sounds; move the script-clock start instead.
+
 ## 2026-11-30 — dlk1 (ts worker, main tree): a subbed attacker's body SEs -2 / hit SE 13 -5 fixed (swap sound clock +2, composite post rows 5)
 - **State:** master, no push; census 0..199 both scenes eventsDigest identical vs `81d098cff`; ON mass T2W 2,017 -> 1,389 (s2440 828 -> 200), T2 1,531, T2V 1,626, others unchanged; OFF unchanged; held-out T2S ON 1,750.
 - **Did / Next:** labs `dlk1-jynx-bodies-player-on`, `dlk1-foe-jynx-doll-on` (ROM-only), section "dlk1" of `docs/aud251-s11-scoreboard-refresh.md`; Left: Dream Eater wants tail 6 / Lovely Kiss 4, Substitute body SEs -1, lead 5 not reached.
