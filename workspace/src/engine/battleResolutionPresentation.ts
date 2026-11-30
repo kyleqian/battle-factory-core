@@ -1058,6 +1058,8 @@ export type BattleResolutionPresentationCommand =
        * draws liveSubstituteSwap.ts's swap rows (doll slides away, mon slides back) instead of the battler at rest. Presentation only.
        */
       substituteSwapLead?: true;
+      /** psb1: rows of `leadFrames` that run before the swap starts (the Pursuit interception's lead); the swap's own rows are the rest. Absent = 0. */
+      substituteSwapAfterFrames?: number;
     }>
   | Readonly<{
       type: "sprite-visibility";
@@ -1629,6 +1631,19 @@ const PURSUIT_INTERCEPT_AI_RECALL_LEAD_ROWS = 12;
  * rows after the print (control 42), the send-in SE 15 42 rows later than the control's.
  */
 const ASR1_SUBSTITUTE_TO_MON_ROWS: Readonly<Record<0 | 1, number>> = Object.freeze({ 0: 42, 1: 40 });
+/**
+ * psb1: a Pursuit-intercepted recall of a battler still behind its Substitute (the doll absorbed the hit): the ball return waits for the
+ * swap task after the interception's own lead (ROM labs asr2-psubpursuit-switch-{on,off}: BattleScript_DoSwitchOut+0x9 dispatches, the swap
+ * runs ASR1_SUBSTITUTE_TO_MON_ROWS, then the ball return / SE 15). The foe's lead is the player's 17 here, not the AI's 12 (ROM labs
+ * asr2-asubpursuit-switch-{on,off}: print end 3577 -> DoSwitchOut+0x9 3594 -> SE 15 3636).
+ */
+function interceptedRecallSwitchOut(battler: 0 | 1, behindSubstitute: boolean) {
+  const lead = behindSubstitute || battler === 0 ? PURSUIT_INTERCEPT_RECALL_LEAD_ROWS : PURSUIT_INTERCEPT_AI_RECALL_LEAD_ROWS;
+  const minimumFrames = SWITCH_OUT_TIMING.minimumFrames + (battler === 1 ? lead : lead - 1);
+  if (!behindSubstitute) return { timing: Object.freeze({ minimumFrames }), leadFrames: lead };
+  const swap = ASR1_SUBSTITUTE_TO_MON_ROWS[battler];
+  return { timing: Object.freeze({ minimumFrames: minimumFrames + swap }), leadFrames: lead + swap, substituteSwapLead: true as const, substituteSwapAfterFrames: lead };
+}
 /**
  * psw1: the player's recall fade (`fadeTick`, render's MID_BATTLE_SWITCH_FADE_BASE_TRACE clock) starts at the recall, which an
  * interception delays past the Pursuit loop. The clock drops the pause rows the RETURNMON hold gained and stands still while the
@@ -8864,9 +8879,7 @@ export function projectBattleResolutionCommands(
             : forcedRemoval
               ? { timing: FORCED_SWITCH_OUT_TIMING, skipAnimation: true as const }
               : interceptedRecall
-                ? battler === 1
-                  ? { timing: Object.freeze({ minimumFrames: SWITCH_OUT_TIMING.minimumFrames + PURSUIT_INTERCEPT_AI_RECALL_LEAD_ROWS }), leadFrames: PURSUIT_INTERCEPT_AI_RECALL_LEAD_ROWS }
-                  : { timing: Object.freeze({ minimumFrames: SWITCH_OUT_TIMING.minimumFrames + PURSUIT_INTERCEPT_RECALL_LEAD_ROWS - 1 }), leadFrames: PURSUIT_INTERCEPT_RECALL_LEAD_ROWS }
+                ? interceptedRecallSwitchOut(battler, (beforeRules.battlers[battler]!.status2 & FOCUS_PUNCH_STATUS2_SUBSTITUTE) !== 0)
                 : (battler === 0 || event.provenance?.dispatcher === SYNTHESIZED_AI_SWITCH_DISPATCHER)
                     && (beforeRules.battlers[battler]!.status2 & FOCUS_PUNCH_STATUS2_SUBSTITUTE) !== 0
                   ? { timing: Object.freeze({ minimumFrames: SWITCH_OUT_TIMING.minimumFrames + ASR1_SUBSTITUTE_TO_MON_ROWS[battler] }), leadFrames: ASR1_SUBSTITUTE_TO_MON_ROWS[battler], substituteSwapLead: true as const }
