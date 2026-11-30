@@ -1112,3 +1112,28 @@ Base fold-c `d7d7249e7`. Evidence `.integration/evidence/hyp1/` (`r1`..`r4` lead
 **Not a rule.** (1) The first version of (b) also subtracted the 9 from the Scene OFF hold: the OFF print first glyph went +11 -> +1 but its hp bar and the turn end (exact before) went -9 and T2V OFF 257 -> 284 (s7770 only), so the OFF hold is left alone. (2) The ROM's Shell Bell print in OFF is a message row 10 later than the engine's command start (ROM 420 vs ENG 430 start, hp bar and turn end exact): needs the hold moved from the bar to the start together. (3) CHARM / gen:148, White Herb / gen:152, Confuse Ray's window, Dream Eater / Lovely Kiss, labs built on Tackle / Scratch / Pound, the fsm1 press-phase flips: not touched.
 
 **Left.** (1) The +1 residual on the Chesto chain (player first) and Lum's +1 / -1 (cbr1 Left (2)); the first-mover side asymmetry (D4). (2) OFF: Chesto hit SE +2 and Lum -10 after Hypnosis / Sleep Powder, and the Shell Bell print start (above). (3) T2V s7770 d53 / d57 (the other two windows of t2k18 lead 6) are not reproduced by a lab: only d54 is the Shell Bell shape. (4) The extra empty-box message row before a nested item chain shows as an `extra` print in labCompare (also in the controls; not scored).
+
+## rst1 (side lane; Scene ON :8012 first, OFF :8014 checked): the "after Rest" window (Dig +17, Solar Beam +18), ISSUES #219
+
+Base fold-c `f69873e8c`. Evidence (git-ignored): `.integration/evidence/rst1/` (lc1..lc9 labCompare runs, sc/sc2/sc3 scoreboards, cen/ census arms).
+
+**Labs.** `tools/integration/rst1/makeLabs.py` (Snorlax x3 per side, repeated move slots, Belly Drum so the Rest user is damaged and the heal is deterministic): `rst1-pl-{dig,sb,rw,bs,ice}-s*-{on,off}` (player fast [Belly Drum, Rest], foe slow repeating the move) and `rst1-fo-{dig,sb,ice}-s{1,2}-{on,off}` (foe fast Rest, player slow [Surf, move]). `tools/integration/rst1/makeDigEqLabs.py`: `rst1-digeq-{se,n}-*` (lead 8, below).
+
+**ROM rows.** Rest: `BattleScript_EffectRest` -> `BattleScript_PresentHealTarget` (heal print) -> `BattleScript_MoveEnd`; the next action's two-turn strike turn starts from that MoveEnd with the ordinary body lead; Rest is a modelled body (bdt1 `REST_HEAL_PRINT_TAIL_ROWS`), not a placeholder.
+
+**Rule.** `previousActionBodyIsPlaceholder(..., restIsModelled)` in `battleResolutionPresentation.ts`: Scene ON, a two-turn move's strike turn directly after the player's Rest (`twoTurnSecondPrintLead` only) no longer takes the placeholder press lead. The charge-print path (`playerChargePrintAfterModelledAction`) keeps the base shape. OFF is unaffected by construction (the path is gated by `BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS`).
+
+**Numbers.** Labs ON, mass before -> after: rst1-pl-dig-s1/s3 34 -> 0; rst1-pl-sb-s1/s2 36 -> 2 (residual SE 201 -1 and charge SE 140 -1, not this rule); rst1-pl-rw-s1 strike rows exact; pl-bs / pl-ice exact before and after; all OFF labs mass 0 before and after. Corpora ON mass base -> after: T2 1,539 -> 1,539, T2X 817, T2Y 746, T2Z 931, T2U 533, T2T 589 unchanged; T2W 2,017 -> 1,983 (2 windows of 17); T2V 1,654 -> 1,586 (4 windows of 17). Held out T2S ON 1,760 -> 1,760, OFF 271 -> 271 (check only). Census 0..199 both scenes: eventsDigest identical 200/200 vs 81d098cff; ON byte-identical vs f69873e8c. Pin: `tests/rst1RestThenChargeStrikeOn.test.ts` (4 tests, all fail without the change).
+
+**Lead 8 (t2k18, Earthquake after a Dig strike -30): not reproduced, no rule.** `rst1-digeq-se-s1/s2` (foe fast bulky Snorlax Dig, player slow Steelix Earthquake: the strike is super effective) and `rst1-digeq-n-s1` (neutral): the Earthquake rows after the Dig strike are -1 (print `BattleScript_EffectEarthquake+0x2`, SE 234 `DoHitAllWithUndergroundBonus+0xc`), not -30; the Dig strike SE 141 is +1. The damage differs and `--match-damage` is NOSEED (0..800; the lab needs several rolls), so the later heal/faint prints (-16 / -19 se, -53 n) are not timing evidence. The corpus shape has something the lab lacks (T2W s5281 d2).
+
+**Left.**
+- fo-Rest + player Dig charge turn: mass 2 at base (rst1-fo-dig-s1-on, rst1-fo-sb-s1-on; charge print / sleeping turn -1..-2).
+- Solar Beam first-body SE 201 -1 and charge SE 140 -1.
+- ON heal print is -10 early in every ON shape (compensated by the +10 tail) and the Rest second print -6: unattributed.
+- The foe's strike after a foe-Rest is not directly labbed (needs a damaged foe Rest user).
+- Lead 8 above.
+
+PAPERCUT: `--match-damage` returns NOSEED for any lab that needs more than one damage roll, so only deterministic setups (Belly Drum self-damage) can be damage-matched; there is no way to pin the ROM's rolls.
+PAPERCUT: a corpus `score.sh` / `labCompare.sh` pass crosses the 600 s foreground limit, so corpora have to be scored one or two per call by hand.
+PAPERCUT: the pin-test `labBackedStage` runs the lab's own seed, which differs from the matched engine seed, so a pin on a multi-roll lab can only cover rows that do not depend on damage.
