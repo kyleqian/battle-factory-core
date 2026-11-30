@@ -31,3 +31,12 @@ for scene in ("on", "off"):
         d["trace"]["segments"][-1:] = [seg(480), seg(2, "A"), seg(1300)]  # each "The SUBSTITUTE took damage" print (the turn-1 hit, the interception) waits for a button
         json.dump(d, open(path := f"tools/battle-lab/asr2-{tag}-switch-{scene}.json", "w"))
         print("wrote", path)
+
+# (d) psb1: the PLAYER's Pursuit intercepts the foe AI's switch-out behind its Substitute (asr1-sub-ai-switch-{on,off}: Golem Substitute, switches at perish count 1 on turn 5;
+# the player's slot-1 mon Pidgey Lv 5 now carries Pursuit, so the doll survives). asr2-asubpursuit-switch-{on,off}.
+for scene in ("on", "off"):
+    d = json.load(open(f"tools/battle-lab/asr1-sub-ai-switch-{scene}.json"))
+    m = mon(16, [228] * 4); m["level"] = 5
+    d["overrides"]["parties"]["player"][1] = m
+    json.dump(d, open(path := f"tools/battle-lab/asr2-asubpursuit-switch-{scene}.json", "w"))
+    print("wrote", path)
