@@ -71,7 +71,7 @@ describe("land97 idle lead rows", () => {
         if (liveSubstituteSwapApplies(req(id, side), doll) !== true) continue;
         swapped += 1;
         expect(liveMoveIdleLeadRows(req(id, side), doll), `move ${id} side ${side}`).toBe(0);
-        expect(battleResolutionCommandDuration(command(req(id, side)), doll)).toBe(liveMoveAnimationDuration(req(id, side), doll));
+        expect(battleResolutionCommandDuration(command(req(id, side)), doll)).toBe(liveMoveAnimationDuration(req(id, side), doll)! + 5);
       }
     }
     expect(swapped).toBeGreaterThan(0);

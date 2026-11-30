@@ -127,15 +127,15 @@ describe("iu120 composition", () => {
     }
   });
 
-  it("a Substitute-swap composite keeps 0 / 0 and its unchanged composite duration", () => {
+  it("a Substitute-swap composite keeps 0 pre rows, holds dlk1's 5 post rows and its unchanged composite duration", () => {
     let swapped = 0;
     for (const id of LIVE_SUBSTITUTE_SWAP_BODY_IDS) {
       for (const attacker of [0, 1] as const) {
         const doll = attacker === 0 ? field(true, false) : field(false, true);
         if (liveSubstituteSwapApplies(req(id, attacker), doll) !== true) continue;
         swapped += 1;
-        expect(liveMoveUniversalRows(req(id, attacker), doll), `move ${id}`).toEqual({ pre: 0, post: 0 });
-        expect(battleResolutionCommandDuration(command(req(id, attacker)), doll)).toBe(liveMoveAnimationDuration(req(id, attacker), doll));
+        expect(liveMoveUniversalRows(req(id, attacker), doll), `move ${id}`).toEqual({ pre: 0, post: 5 });
+        expect(battleResolutionCommandDuration(command(req(id, attacker)), doll)).toBe(liveMoveAnimationDuration(req(id, attacker), doll)! + 5);
       }
     }
     expect(swapped).toBeGreaterThan(5);
