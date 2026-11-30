@@ -1144,6 +1144,8 @@ export type BattleResolutionPresentationCommand =
       eventSequence: number;
       battler: 0 | 1;
       argument: number;
+      /** itm1: BattleScript_IntimidateActivatesLoop's animation after a mid-battle opponent send-in: its SE is command age ENTRY_STATS_CHANGE_SE_AGE (edge + 4, ROM) in both scenes. */
+      entryScript?: true;
       /**
        * scf117 (ISSUES #166): holdFrames (present only when > 0) = the rows from the animation's next instruction
        * (rel 77 / 91) to the following print's first glyph, less the `stat` frames between (statsChangeNextReceiptHoldFrames).
@@ -10557,6 +10559,7 @@ function applyDraggedOutEntryScriptLead(
       if (from !== undefined && to !== undefined && to - from > command.timing.minimumFrames) {
         commands[index] = Object.freeze({ ...command, timing: Object.freeze({ ...command.timing, minimumFrames: to - from }) });
       }
+      if ((commands[gate - 1] as { battler: 0 | 1 }).battler === 1) commands[index + 1] = Object.freeze({ ...following, entryScript: true as const });
     }
   }
   const switchIn = commands[gate - 1] as Extract<BattleResolutionPresentationCommand, { type: "switch-in" }>;
@@ -10603,6 +10606,7 @@ function applyMidBattleEntryScriptBlocks(
       if (from !== undefined && to !== undefined && to - from > command.timing.minimumFrames) {
         commands[index] = Object.freeze({ ...command, timing: Object.freeze({ ...command.timing, minimumFrames: to - from }) });
       }
+      if (before.battler === 1) commands[index + 1] = Object.freeze({ ...following, entryScript: true as const });
     }
   }
   const last = [...script].reverse().find((event) => event.payload.kind === "message");
