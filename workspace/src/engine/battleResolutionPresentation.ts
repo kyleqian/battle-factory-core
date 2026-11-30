@@ -1025,6 +1025,8 @@ export type BattleResolutionPresentationCommand =
       sendInLagElapsed?: number;
       /** ais3: an AI voluntary switch's send-in (2 frames late as a whole; its Scene OFF release tint ramp starts like Scene ON's). */
       aiSwitch?: true;
+      /** btp3: the player's Baton Pass send-in (BattleScript_EffectBatonPass); its party-menu ball-open SE and cry run `BATON_PASS_PARTY_SEND_OUT_SOUND_LEAD_FRAMES` earlier than a faint replacement's. */
+      batonPass?: true;
     }>
   | Readonly<{
       type: "switch-out";
@@ -5159,6 +5161,13 @@ export const SCENE_OFF_BATON_PASS_RETURN_TO_BALL_PRINT_GAP_FRAMES = 5;
  * (text 36 vs 35) and the exec -> SE 15 row (18 vs 17).
  */
 export const BATON_PASS_SCENE_ON_RETURN_TO_BALL_PRINT_GAP_FRAMES = 10;
+/**
+ * btp3 / rec3: the foe's Scene OFF Baton Pass, removal -> SWITCHINMON gap 6 (with the +2 print hold the ball-open SE 15 / cry land +3 later than gap 5).
+ * ROM `BattleScript_EffectBatonPass+0x18` -> `+0x29` takes 8 rows in the btn2 / btp3 labs (6 labs, T2 / T2X / T2V / T2U foe rows: SE 15 -3 -> 0), 7 in
+ * `off148-baton-pass-opp` (the removal + 5 recording; T2W s5281 res41 too) and 9 behind a Ninjask: a one-row controller wait that depends on state the engine
+ * does not model. 6 is the mode; the 7-row samples sit at +1 / +2, the 9-row at -1.
+ */
+export const BATON_PASS_SCENE_OFF_FOE_RETURN_TO_BALL_PRINT_GAP_FRAMES = 6;
 export const BATON_PASS_SWITCH_IN_PRINT_HOLD_FRAMES = 2;
 const SCENE_OFF_FORCED_SWITCH_OUT = Object.freeze({
   timing: FORCED_SWITCH_OUT_TIMING, skipAnimation: true as const, targetAtRest: true as const,
@@ -8298,7 +8307,7 @@ export function projectBattleResolutionCommands(
             : payload.messageId === "STRINGID_SWITCHINMON"
               ? switchInBattler === 0 && event.provenance?.sourceLabel === "BattleScript_DoSwitchOut"
                 ? voluntaryPlayerSwitchInMessageTiming(messageLinesNow)
-                : switchInBattler === 1 && event.provenance?.sourceLabel === "BattleScript_EffectBatonPass" && (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0
+                : switchInBattler === 1 && event.provenance?.sourceLabel === "BattleScript_EffectBatonPass"
                   ? Object.freeze({ minimumFrames: SWITCH_IN_MESSAGE_TIMING.minimumFrames, holdFrames: SWITCH_IN_MESSAGE_TIMING.holdFrames + BATON_PASS_SWITCH_IN_PRINT_HOLD_FRAMES })
                   : SWITCH_IN_MESSAGE_TIMING
               : (() => {
@@ -8820,7 +8829,8 @@ export function projectBattleResolutionCommands(
       if (forcedRemoval) sceneOnMoveTarget = null;
       if (forcedRemoval && returnToBallOperand(event) === "BS_TARGET") forcedDraggedOut.add(battler);
       const removalGap = batonPassRemoval
-        ? sceneOffRemoval || battler !== 1 ? SCENE_OFF_BATON_PASS_RETURN_TO_BALL_PRINT_GAP_FRAMES : BATON_PASS_SCENE_ON_RETURN_TO_BALL_PRINT_GAP_FRAMES
+        ? sceneOffRemoval && battler === 1 ? BATON_PASS_SCENE_OFF_FOE_RETURN_TO_BALL_PRINT_GAP_FRAMES
+          : sceneOffRemoval || battler !== 1 ? SCENE_OFF_BATON_PASS_RETURN_TO_BALL_PRINT_GAP_FRAMES : BATON_PASS_SCENE_ON_RETURN_TO_BALL_PRINT_GAP_FRAMES
         : FORCED_RETURN_TO_BALL_SEND_IN_GAP_FRAMES;
       const interceptedRecall = event.provenance?.opcodeName === "B_SCR_OP_RETURNATKTOBALL"
         && events.slice(0, index).some((earlier) => earlier.provenance?.sourceLabel === "BattleScript_PursuitDmgOnSwitchOut");
@@ -9035,6 +9045,7 @@ export function projectBattleResolutionCommands(
         incomingStatus1: incoming.status1,
         timing: switchInTiming(battler, incoming.field.species, sceneOn, incoming.field.name, forcedPlayer, incoming.field.personality),
         settleHoldFrames: SWITCH_IN_WAITSTATE_HOLD_FRAMES,
+        ...(battler === 0 && sendInLabel === "BattleScript_EffectBatonPass" ? { batonPass: true as const } : {}),
         ...(forcedPlayer ? {
           // plr162 / snd182: the forced player tail (slide 65; CASTFORM's whole send-in +1).
           healthboxSlideElapsed: sceneOffPlayerForcedSwitchInHealthboxSlideElapsed(incoming.field.species),

@@ -20,6 +20,7 @@ import { tickLiveMovePresentationRngSession } from "../src/engine/liveMovePresen
 import { PARTY_LIST_INPUT_ELAPSED } from "../src/engine/partySelect";
 import {
   FORCED_RETURN_TO_BALL_HOLD_FRAMES, FORCED_RETURN_TO_BALL_SEND_IN_GAP_FRAMES,
+  BATON_PASS_SCENE_OFF_FOE_RETURN_TO_BALL_PRINT_GAP_FRAMES,
   SCENE_OFF_BATON_PASS_RETURN_TO_BALL_PRINT_GAP_FRAMES,
 } from "../src/engine/battleResolutionPresentation";
 import type { GbaButton } from "../src/input";
@@ -172,7 +173,7 @@ const CASES = [
   ["Roar (opponent attacker)", 23, 46, 1, null, 46, FORCED_RETURN_TO_BALL_SEND_IN_GAP_FRAMES, 41],
   ["Whirlwind (player attacker)", 183, 18, 0, null, 46, FORCED_RETURN_TO_BALL_SEND_IN_GAP_FRAMES, 41],
   ["Whirlwind (opponent attacker)", 76, 18, 1, null, 46, FORCED_RETURN_TO_BALL_SEND_IN_GAP_FRAMES, 41],
-  ["Baton Pass (opponent attacker)", 157, 226, 1, "off148-baton-pass-opp", 45, SCENE_OFF_BATON_PASS_RETURN_TO_BALL_PRINT_GAP_FRAMES, 40],
+  ["Baton Pass (opponent attacker)", 157, 226, 1, "off148-baton-pass-opp", 45, BATON_PASS_SCENE_OFF_FOE_RETURN_TO_BALL_PRINT_GAP_FRAMES, 40], // rec3: the recording is the 7-row sample (+0x18 row 38 -> +0x29 row 45, glyph 50); the labs / corpora mode is 8 rows (6 labs, 5 corpus rows) = gap 6, see the constant
 ] as const;
 
 describe("offs152 R0: Scene OFF forced switch-out", () => {
