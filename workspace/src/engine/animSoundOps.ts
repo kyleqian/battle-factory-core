@@ -13,6 +13,7 @@ export interface TimedOp {
   readonly inc?: number;
   readonly wait?: number;
   readonly times?: number;
+  readonly lateAfterFirst?: number;
   readonly step?: number;
   readonly gap?: number;
   readonly id2?: number;
@@ -50,7 +51,7 @@ export interface OpRow { readonly offset: number; readonly emission: SoundEmissi
 function loopOffsets(op: TimedOp, uniform: boolean): readonly number[] {
   const wait = op.wait ?? 0;
   const offsets: number[] = [];
-  for (let play = 0; play < (op.times ?? 1); play += 1) offsets.push(play === 0 ? 0 : uniform ? play * (wait + 1) : wait + (play - 1) * (wait + 1));
+  for (let play = 0; play < (op.times ?? 1); play += 1) offsets.push(play === 0 ? 0 : (uniform ? play * (wait + 1) : wait + (play - 1) * (wait + 1)) + (op.lateAfterFirst ?? 0));
   return offsets;
 }
 

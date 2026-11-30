@@ -81,6 +81,8 @@ interface SoundOp {
   inc?: number;
   wait?: number;
   times?: number;
+  /** loopsewithpan: wall frames the plays after the first land late (a VBlank overrun between the creating step and the later plays; the loop task counts iterations). */
+  lateAfterFirst?: number;
   /** soundtask_loopse: pan step interval (r7) and play interval (r9) as written; `times` is r10 (the play count). soundtask_fireblast: `id2` is the ending SE. */
   step?: number;
   gap?: number;
@@ -200,6 +202,9 @@ const METALLIC_SHINE_LENGTH = 95;
 // localised (Metal Claw's SE_M_HARDEN loop task, counted in iterations, plays its second SE exactly 2 wall frames late: 28 -> 30); the other 2 are not
 // (somewhere in the 96-call shine or its destroy, which clears the BG tilemap). The shift is applied to every later op; the loop's own second play is the named residual.
 const METALLIC_SHINE_LOAD_LAG = 4;
+// fsw1: 2 of those 4 are paid between a `loopsewithpan` created in the SAME script step before the shine and that loop's later plays (Task_LoopAndPlaySE counts RunTasks iterations):
+// Steel Wing / Metal Claw's SE_M_HARDEN second play is ROM +30 after the first, not +28 (lab aud242b-steelwing-player-on ROM 72 / 102). The other 2 reach only later iterations.
+const METALLIC_SHINE_SAME_STEP_LAG = 2;
 // AnimTask_ScaryFace loads its BG tilemap, image and palette in the creating step like AnimTask_MetallicShine: the ROM window (aud242k Scary Face) puts the first op after its wait 6 wall frames later than the 77-call count.
 const SCARY_FACE_LOAD_LAG = 6;
 // aud260: how much of that lag a command in the SAME script step as the creating createvisualtask already pays (Cmd_createvisualtask runs the entry, whose decompress / palette load stalls the main loop, then the
@@ -1645,6 +1650,7 @@ function walk(bodyLabel: string, turn: number, attackerSide: number, pic: PicCon
   const overheatLagSteps = new Set<number>();
   const dragonDanceOrbLagSteps = new Set<number>();
   const waitSeTasks: Array<{ created: number; event: SoundOp }> = [];
+  const loopSeTasks: Array<{ created: number; event: SoundOp }> = [];
   const shiftAt = (iteration: number): number => lags.reduce((n, l) => (iteration > l.after ? n + l.frames : n), 0);
   picUsed = false;
   elevationUsed = false;
@@ -1676,7 +1682,10 @@ function walk(bodyLabel: string, turn: number, attackerSide: number, pic: PicCon
       if (creationMayPlaySound(cmd)) seUnknown = true;
       // AnimTask_MetallicShine decompresses its tilemap and image and loads a palette in the creating step (battle_anim_dark.c:866-870): a measured
       // VBlank overrun (METALLIC_SHINE_LOAD_LAG; Metal Claw and Steel Wing, aud242d), like BG_LOAD_LAG.
-      if ((op === "metallic_shine" || (op === "createvisualtask" && args[0] === "AnimTask_MetallicShine")) && frame !== null) lags.push({ after: frame, frames: METALLIC_SHINE_LOAD_LAG });
+      if ((op === "metallic_shine" || (op === "createvisualtask" && args[0] === "AnimTask_MetallicShine")) && frame !== null) {
+        for (const l of loopSeTasks) if (l.created === frame) l.event.lateAfterFirst = (l.event.lateAfterFirst ?? 0) + METALLIC_SHINE_SAME_STEP_LAG;
+        lags.push({ after: frame, frames: METALLIC_SHINE_LOAD_LAG });
+      }
       if (op === "createsprite" && args[0] === "gThunderboltOrbSpriteTemplate" && frame !== null) lags.push({ after: frame - 0.5, frames: 1 });
       if (op === "createvisualtask" && args[0] === "AnimTask_HeartsBackground" && frame !== null) {
         for (const w of waitSeTasks) if (w.created === frame) w.event.frame += HEARTS_BACKGROUND_LOAD_LAG;
@@ -1830,7 +1839,7 @@ function walk(bodyLabel: string, turn: number, attackerSide: number, pic: PicCon
         }
         const base = { op, frame: at + shiftAt(at), id: value(args[0]!), pan: op === "playse" ? null : value(args[1]!), line };
         if (op === "waitplaysewithpan") { const event = { ...base, wait: value(args[2]!) }; events.push(event); waitSeTasks.push({ created: frame, event }); }
-        else if (op === "loopsewithpan") events.push({ ...base, wait: value(args[2]!), times: value(args[3]!) });
+        else if (op === "loopsewithpan") { const event: SoundOp = { ...base, wait: value(args[2]!), times: value(args[3]!) }; events.push(event); loopSeTasks.push({ created: frame, event }); }
         else events.push(base);
         break;
       }
