@@ -797,6 +797,8 @@ export type BattleStatusIconTiming = Readonly<{ minimumFrames: number }>;
  */
 export const FAINT_SCRIPT_LEAD_FRAMES = 66;
 
+/** rsx1: Scene OFF runs the same attacker faint cry 2 rows later still (labs rsx1-{sd,ex}-{player,foe}-on, ROM cry 453 / SE 16 519 / print 536 against 451 / 517 / 534 with the 7 rows above). */
+const ATTACKER_FAINT_AFTER_TARGET_FAINT_SCENE_OFF_ROWS = 2;
 /**
  * fnt201: the script rows between the previous timed command and `playfaintcry` (BattleScript_FaintTarget / FaintAttacker is
  * entered by Cmd_tryfaintmon / a gotoscript with no controller work of its own). The kernel numbers each executed row
@@ -824,8 +826,12 @@ function faintScriptPreCryFrames(
   }
   const anchor = commands[anchorIndex];
   if (anchor === undefined || (anchor.type !== "hp" && anchor.type !== "message")) return 0;
-  if (anchor.type === "message" && anchor.advance !== "automatic") return 0;
   const anchorEvent = events.find((event) => event.sequence === anchor.eventSequence);
+  // rsx1 (labs rsx1-{sd,ex}-{player,foe}-on, Self-Destruct / Explosion that KOs its target): the attacker's own FaintAttacker cry follows the target's "fainted!" print (button advance, FaintTarget printstring exec 126) by
+  // ExplosionLoop+0x23..+0x31 and FaintAttacker+0x0, cry exec 134 = 7 rows after the print row; the engine presented 0 (ENG-ROM -7 on the cry, SE 16 and the attacker's "fainted!" print).
+  const attackerFaintAfterTargetFaint = cry?.provenance?.sourceLabel === "BattleScript_FaintAttacker" && anchor.type === "message" && anchor.advance === "button"
+    && anchorEvent?.payload.kind === "message" && anchorEvent.payload.messageId === "STRINGID_TARGETFAINTED" && anchorEvent.provenance?.sourceLabel === "BattleScript_FaintTarget";
+  if (anchor.type === "message" && anchor.advance !== "automatic" && !attackerFaintAfterTargetFaint) return 0;
   const anchorExecution = anchorEvent?.provenance?.instructionExecution;
   if (anchorExecution === undefined || cryExecution <= anchorExecution) return 0;
   // cbf1 / eqh1: the hit-all loop's EMPTYSTRING3 box (printstring; waitmessage 1; tryfaintmon) opens the cry one row earlier than the generic print anchor, whether or not a result message came before it
@@ -837,7 +843,7 @@ function faintScriptPreCryFrames(
     : cryExecution - anchorExecution - 1) - hitAllKoAdjust;
   let shown = 0;
   for (let at = anchorIndex + 1; at < commands.length; at += 1) shown += commands[at]!.type === "sprite-visibility" ? 1 : 0;
-  return Math.max(0, after - shown);
+  return Math.max(0, after - shown) + (attackerFaintAfterTargetFaint && multiHitLoopSceneOff(events, index) ? ATTACKER_FAINT_AFTER_TARGET_FAINT_SCENE_OFF_ROWS : 0);
 }
 export type BattleFaintTiming =
   | Readonly<{
