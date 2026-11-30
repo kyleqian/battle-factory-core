@@ -3014,6 +3014,25 @@ function berryCureAfterStatusIconExecutions(events: readonly BattleKernelSemanti
   }
   return null;
 }
+const SLEEP_BERRY_CURE_SCRIPTS: ReadonlySet<string> = new Set(["BattleScript_BerryCureSlpRet", "BattleScript_BerryCureChosenStatusRet"]);
+/** hyp1: the interpreter's executions from a primary sleep move's status icon (`MoveEffectSleep` + `UpdateEffectStatusIconRet`) to a Chesto / Lum cure berry's animation, null when the berry is not that shape. */
+function berryCureAfterSleepIconExecutions(events: readonly BattleKernelSemanticEvent[], animationIndex: number): number | null {
+  const animation = events[animationIndex];
+  const execution = animation?.provenance?.instructionExecution;
+  if (animation === undefined || execution === undefined || !SLEEP_BERRY_CURE_SCRIPTS.has(animation.provenance?.sourceLabel ?? "")) return null;
+  for (let back = animationIndex - 1; back >= 0 && back >= animationIndex - 6; back -= 1) {
+    const event = events[back]!;
+    if (event.payload.kind === "message") return null;
+    if (event.payload.kind !== "status-icon-update") continue;
+    const icon = event.provenance?.instructionExecution;
+    if (event.provenance?.sourceLabel !== "BattleScript_UpdateEffectStatusIconRet" || icon === undefined || execution <= icon) return null;
+    for (let message = back - 1; message >= 0 && message >= back - 4; message -= 1) {
+      if (events[message]!.payload.kind === "message") return events[message]!.provenance?.sourceLabel === "BattleScript_MoveEffectSleep" ? execution - icon : null;
+    }
+    return null;
+  }
+  return null;
+}
 export function berryCureAfterStatusIconEarlyRows(events: readonly BattleKernelSemanticEvent[], animationIndex: number): number {
   const executions = berryCureAfterStatusIconExecutions(events, animationIndex);
   return executions === null ? 0 : Math.max(0, BERRY_CURE_AFTER_STATUS_ICON_ROWS - executions);
@@ -8801,7 +8820,7 @@ export function projectBattleResolutionCommands(
         before: beforeRules.battlers[battler]!.status1,
         after: payload.status1,
         timing: sceneOffStatus !== null ? Object.freeze({ minimumFrames: sceneOffStatus })
-          : events[index + 1]?.payload.kind === "animation" && events[index + 1]!.provenance?.sourceLabel === BERRY_CURE_SLP_SCRIPT
+          : events[index + 1]?.payload.kind === "animation" && events[index + 1]!.provenance?.sourceLabel === BERRY_CURE_SLP_SCRIPT && berryCureAfterSleepIconExecutions(events, index + 1) === null
             ? Object.freeze({ minimumFrames: BERRY_CURE_SLP_STATUS_FRAMES }) : STATUS_TIMING,
       }));
       continue;
