@@ -799,6 +799,19 @@ export const FAINT_SCRIPT_LEAD_FRAMES = 66;
 
 /** rsx1: Scene OFF runs the same attacker faint cry 2 rows later still (labs rsx1-{sd,ex}-{player,foe}-on, ROM cry 453 / SE 16 519 / print 536 against 451 / 517 / 534 with the 7 rows above). */
 const ATTACKER_FAINT_AFTER_TARGET_FAINT_SCENE_OFF_ROWS = 2;
+/** ofr1 (ROM labs rsx1-{sd,ex}-{player,foe}-on, Scene ON): after the cry the attacker's own FaintAttacker sink runs to `+0x7` ex0 and the `printstring` row (`+0xc`) comes 2 rows later (ROM 613 -> 615, glyph 616 / 534 -> 536); the engine's faint command ended on `+0x7` ex0, so the "fainted!" print was 2 early. The target's FaintTarget chain's command already ends on its `+0xc` row. */
+const ATTACKER_FAINT_AFTER_TARGET_FAINT_PRINT_ROWS = 2;
+function attackerFaintAfterTargetFaintPrint(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  let cryAt = -1;
+  for (let at = index - 1; at >= 0 && cryAt < 0; at -= 1) if (events[at]!.payload.kind === "play-faint-cry") cryAt = at;
+  if (cryAt < 0 || events[cryAt]!.provenance?.sourceLabel !== "BattleScript_FaintAttacker") return false;
+  for (let at = cryAt - 1; at >= 0; at -= 1) {
+    const event = events[at]!;
+    if (event.payload.kind !== "message") continue;
+    return event.payload.messageId === "STRINGID_TARGETFAINTED" && event.provenance?.sourceLabel === "BattleScript_FaintTarget";
+  }
+  return false;
+}
 /**
  * fnt201: the script rows between the previous timed command and `playfaintcry` (BattleScript_FaintTarget / FaintAttacker is
  * entered by Cmd_tryfaintmon / a gotoscript with no controller work of its own). The kernel numbers each executed row
@@ -9028,12 +9041,13 @@ export function projectBattleResolutionCommands(
         );
       }
       const leadFrames = FAINT_SCRIPT_LEAD_FRAMES + faintScriptPreCryFrames(events, index, commands);
+      const attackerFaintPrintRows = (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 && attackerFaintAfterTargetFaintPrint(events, index) ? ATTACKER_FAINT_AFTER_TARGET_FAINT_PRINT_ROWS : 0;
       const timing: BattleFaintTiming = battler === 1
         ? (() => {
             const steps = 8 - Math.floor(fieldArt.opponent.coords.yOffset / 8);
             const healthboxVanishFrame = 2 * steps + 3;
             return Object.freeze({
-              minimumFrames: leadFrames + healthboxVanishFrame + 2,
+              minimumFrames: leadFrames + healthboxVanishFrame + 2 + attackerFaintPrintRows,
               sink: "opponent-tile-rows" as const,
               steps,
               leadFrames,
@@ -9048,7 +9062,7 @@ export function projectBattleResolutionCommands(
             // (ROM dofaintanimation busy rows: ABRA 15, PRIMEAPE 16; an offset-0 sprite gives the previous 18).
             const healthboxVanishFrame = Math.floor((80 - fieldArt.player.coords.yOffset) / 5) + 2;
             return Object.freeze({
-              minimumFrames: leadFrames + healthboxVanishFrame + 2,
+              minimumFrames: leadFrames + healthboxVanishFrame + 2 + attackerFaintPrintRows,
               sink: "player-pixel-rows" as const,
               pixelsPerFrame: 5 as const,
               spriteRows,
