@@ -4273,6 +4273,13 @@ const ALL_STATS_UP_AFTER_RESULT_MESSAGE_EXEC_ROWS = 4;
  */
 const SATK_DOWN2_AFTER_RESULT_SE_ROWS = 2;
 const SATK_DOWN2_AFTER_RESULT_PRINT_ROWS = 4;
+/**
+ * sdn1: BattleScript_StatDown's `playanimation` (a hit's secondary stat drop: Shadow Ball, Psychic, Crunch, Icy Wind ...) -> `printfromtable` is SE + 74 (the animation's 76 rows from exec, SE exec + 4, then the print), the same as
+ * StatDownPrintString after an S-lead body: the stats-change command (start exec - 1 ON / exec OFF, SE at command age 5 / 4) closes 2 rows (ON) / 1 row (OFF) early, so the print and every later row were early by the same rows
+ * (pml1-sb-phit-on with ENGINE_RNG_SEED 122: ROM SE 677 / print 751, engine 678 / 750).
+ */
+const STAT_DOWN_SECONDARY_PRINT_HOLD_ROWS = 2;
+const STAT_DOWN_SECONDARY_PRINT_HOLD_ROWS_OFF = 1;
 function satkDown2AfterResultMessage(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
   if (events[index]!.provenance?.sourceLabel !== "BattleScript_SAtkDown2") return false;
   return precededByResultMessage(events, index);
@@ -8439,7 +8446,8 @@ export function projectBattleResolutionCommands(
         statsChanges.push({
           at: commands.length, battler: singlesBattler(payload.battler ?? -1, "stats change"), sequence: event.sequence,
           argument: params.animArg, frames: seGate + statsChangeSpan(params).addedRows, seGate,
-          extraHold: afterResult ? ALL_STATS_UP_PRINT_EXTRA_HOLD_ROWS + execLead : satkDown2 ? SATK_DOWN2_AFTER_RESULT_PRINT_ROWS - SATK_DOWN2_AFTER_RESULT_SE_ROWS : 0,
+          extraHold: afterResult ? ALL_STATS_UP_PRINT_EXTRA_HOLD_ROWS + execLead : satkDown2 ? SATK_DOWN2_AFTER_RESULT_PRINT_ROWS - SATK_DOWN2_AFTER_RESULT_SE_ROWS
+            : event.provenance?.sourceLabel === "BattleScript_StatDown" ? ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 ? STAT_DOWN_SECONDARY_PRINT_HOLD_ROWS : STAT_DOWN_SECONDARY_PRINT_HOLD_ROWS_OFF) : 0,
         });
       }
       continue;
