@@ -5,6 +5,10 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-11-30 — dlk1 (ts worker, main tree): a subbed attacker's body SEs -2 / hit SE 13 -5 fixed (swap sound clock +2, composite post rows 5)
+- **State:** master, no push; census 0..199 both scenes eventsDigest identical vs `81d098cff`; ON mass T2W 2,017 -> 1,389 (s2440 828 -> 200), T2 1,531, T2V 1,626, others unchanged; OFF unchanged; held-out T2S ON 1,750.
+- **Did / Next:** labs `dlk1-jynx-bodies-player-on`, `dlk1-foe-jynx-doll-on` (ROM-only), section "dlk1" of `docs/aud251-s11-scoreboard-refresh.md`; Left: Dream Eater wants tail 6 / Lovely Kiss 4, Substitute body SEs -1, lead 5 not reached.
+
 ## 2026-11-30 — rsx1 (ts worker, main tree): (a) Recover / Milk Drink body SEs `f85a572ad`, (c) Explosion / Self-Destruct attacker faint cry `83f2ee3b9`; (b) Shadow Ball rejected
 - **State:** master, no push; census 0..199 both scenes eventsDigest identical vs `81d098cff`; mass ON / OFF T2 1,557 / 233, T2Y 736 / 124, T2Z 905 / 151, T2V 1,670 / 243, T2U 499 / 169, T2T 573 / 114 (T2X, T2W unchanged), held-out T2S 1,750 / 271.
 - **Did / Next:** section "rsx1" of `docs/aud251-s11-scoreboard-refresh.md`; Left: ON attacker "fainted!" print -2, Moonlight / Synthesis unlabbed.
