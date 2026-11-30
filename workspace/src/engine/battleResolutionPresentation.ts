@@ -1915,9 +1915,10 @@ function dreamEaterCritMessage(events: readonly BattleKernelSemanticEvent[], ind
 }
 function critMessageBeforeResultMessage(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
   const event = events[index]!;
-  if (event.payload.kind !== "message" || event.payload.messageId !== "STRINGID_CRITICALHIT" || event.provenance?.sourceLabel !== "BattleScript_HitFromAtkAnimation") return false;
+  const label = event.provenance?.sourceLabel ?? "";
+  if (event.payload.kind !== "message" || event.payload.messageId !== "STRINGID_CRITICALHIT" || (label !== "BattleScript_HitFromAtkAnimation" && !HIT_ALL_LOOP_SCRIPTS.has(label))) return false;
   const next = events[index + 1];
-  return next?.payload.kind === "message" && next.provenance?.sourceLabel === "BattleScript_HitFromAtkAnimation"
+  return next?.payload.kind === "message" && next.provenance?.sourceLabel === label
     && (next.payload.messageId === "STRINGID_SUPEREFFECTIVE" || next.payload.messageId === "STRINGID_NOTVERYEFFECTIVE");
 }
 /**
