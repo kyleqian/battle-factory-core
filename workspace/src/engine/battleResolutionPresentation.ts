@@ -799,6 +799,19 @@ export const FAINT_SCRIPT_LEAD_FRAMES = 66;
 
 /** rsx1: Scene OFF runs the same attacker faint cry 2 rows later still (labs rsx1-{sd,ex}-{player,foe}-on, ROM cry 453 / SE 16 519 / print 536 against 451 / 517 / 534 with the 7 rows above). */
 const ATTACKER_FAINT_AFTER_TARGET_FAINT_SCENE_OFF_ROWS = 2;
+/** ofr1 (ROM labs rsx1-{sd,ex}-{player,foe}-on, Scene ON): after the cry the attacker's own FaintAttacker sink runs to `+0x7` ex0 and the `printstring` row (`+0xc`) comes 2 rows later (ROM 613 -> 615, glyph 616 / 534 -> 536); the engine's faint command ended on `+0x7` ex0, so the "fainted!" print was 2 early. The target's FaintTarget chain's command already ends on its `+0xc` row. */
+const ATTACKER_FAINT_AFTER_TARGET_FAINT_PRINT_ROWS = 2;
+function attackerFaintAfterTargetFaintPrint(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  let cryAt = -1;
+  for (let at = index - 1; at >= 0 && cryAt < 0; at -= 1) if (events[at]!.payload.kind === "play-faint-cry") cryAt = at;
+  if (cryAt < 0 || events[cryAt]!.provenance?.sourceLabel !== "BattleScript_FaintAttacker") return false;
+  for (let at = cryAt - 1; at >= 0; at -= 1) {
+    const event = events[at]!;
+    if (event.payload.kind !== "message") continue;
+    return event.payload.messageId === "STRINGID_TARGETFAINTED" && event.provenance?.sourceLabel === "BattleScript_FaintTarget";
+  }
+  return false;
+}
 /**
  * fnt201: the script rows between the previous timed command and `playfaintcry` (BattleScript_FaintTarget / FaintAttacker is
  * entered by Cmd_tryfaintmon / a gotoscript with no controller work of its own). The kernel numbers each executed row
@@ -3020,6 +3033,9 @@ function berryCureAfterStatusIconExecutions(events: readonly BattleKernelSemanti
   }
   return null;
 }
+/** ofr1 (ROM labs hyp1-{spw,hyp}-{chesto,lum}[-f]-off, Scene OFF): the Chesto / Lum cure after a primary sleep move prints 2 rows before the generic hold's (ROM glyph 232 / 236 / 236, the engine 234 / 238 / 238; the chain after a Chesto keeps the same +2, a Lum's icon -> next print takes the Chesto's 12 rows and its print the extra hold row). */
+const BERRY_CURE_AFTER_SLEEP_OFF_PAUSE_EARLY_ROWS = 2;
+const BERRY_CURE_CHOSEN_STATUS_SCRIPT = "BattleScript_BerryCureChosenStatusRet";
 const SLEEP_BERRY_CURE_SCRIPTS: ReadonlySet<string> = new Set(["BattleScript_BerryCureSlpRet", "BattleScript_BerryCureChosenStatusRet"]);
 /** hyp1: the interpreter's executions from a primary sleep move's status icon (`MoveEffectSleep` + `UpdateEffectStatusIconRet`) to a Chesto / Lum cure berry's animation, null when the berry is not that shape. */
 function berryCureAfterSleepIconExecutions(events: readonly BattleKernelSemanticEvent[], animationIndex: number): number | null {
@@ -3315,9 +3331,11 @@ function itemHealAfterRecoilMessage(events: readonly BattleKernelSemanticEvent[]
 /**
  * hyp1 (ROM labs hyp1-eqsb-on / hyp1-eqsb-f-on, a Shell Bell holder's Earthquake; T2V s7770 d54): the bell's `ItemHealHP_Ret` runs nested in the hit-all loop
  * (`DoHitAllWithUndergroundBonus+0x20`), not from MoveEnd. Its animation opens at the script's own `+0x7` row (the engine's command start is exact, 759 / 759) and the first
- * SE 152 follows by 8 rows, so the continue lead 9 is 9 rows too long (ROM SE 152 / 228 / 102 and the print 767 .. 973, engine 776 .. 982: +9 on both sides). Scene ON only (the caller): the OFF print starts 10 rows late there but its bar and the turn end are exact, so the hold is left alone.
+ * SE 152 follows by 8 rows, so the continue lead 9 is 9 rows too long (ROM SE 152 / 228 / 102 and the print 767 .. 973, engine 776 .. 982: +9 on both sides). Scene ON only (the caller); the OFF print's own 10 rows are HIT_ALL_LOOP_ITEM_HEAL_OFF_PRINT_EARLY_ROWS.
  */
 export const HELD_ITEM_AFTER_HIT_ALL_LEAD_DELTA = 9;
+/** ofr1 (ROM labs hyp1-eqsb-{,f-,none-,none-f-}off, T2V s7770 d54): Scene OFF, the bell's print starts 10 rows before the engine's 45-row hold ends; its bar and the turn end are exact, so the message hold takes the 10 rows back. */
+const HIT_ALL_LOOP_ITEM_HEAL_OFF_PRINT_EARLY_ROWS = 10;
 function itemHealAfterHitAllLoop(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
   for (let back = index - 1; back >= 0; back -= 1) {
     const label = events[back]!.provenance?.sourceLabel;
@@ -4038,13 +4056,12 @@ function chargeTurnSoundLead(events: readonly BattleKernelSemanticEvent[], index
   return {};
 }
 /**
- * bdt1 (Scene ON): Rest's body (move 156: its SE_M_SNORE) plays 2 rows before the ROM on the generic sound clock (ROM A0 + 1 = 1200 against 1198 on the
- * bdt1-rest-player-on lab; 17 T2 windows, every one -2). The body's own rows are not short: the clock's 7-row calibration meets Rest's script lead of 9
- * (A0 - R - 3), so the clock runs 2 rows late (soundAgeLeadFrames -2).
+ * bdt1 / rhp1 (Scene ON): Rest's body (move 156: its SE_M_SNORE) plays on the ROM row (A0 + 1 = 1312 on rst1-pl-dig-s1-on). Once the second print and the status-icon sit on the
+ * ROM rows (rhp1: the status pause is the 38-row OFF value) the body's script lead is 3 (A0 - R - 3) and the pmc1 formula 7 - L gives soundAgeLeadFrames +4 (bdt1's -2 fitted the 6-row early print).
  */
 const MOVE_REST = 156;
 const MOVE_FOCUS_PUNCH = 264;
-const REST_SOUND_LEAD_ROWS = -2;
+const REST_SOUND_LEAD_ROWS = 4;
 /**
  * pmc1: the opposite case, bodies whose script lead L is shorter than the clock's 7 (soundAgeLeadFrames = 7 - L; every SE of the body late by the same rows in the ROM labs and T2):
  * Wish 273 +5 (aud242k-wish-player-on, SE_M_REFLECT 91 / 96), Future Sight 248 +5 (etp1-futuresight-on), Soft Boiled 135 +5 (aud242r-softboiled-player-on),
@@ -4056,7 +4073,6 @@ const REST_SOUND_LEAD_ROWS = -2;
  * btp1: Baton Pass 226 +4 (SE_M_BATON_PASS: attackstring -> ppreduce -> jumpifcantswitch -> attackanimation is a 3-instruction lead; every Baton Pass lab, either side: body SE ROM +0, was +4; T2U / T2V / T2X: 7 windows exactly +4).
  */
 const BODY_SOUND_LEAD_ROWS: ReadonlyMap<number, number> = new Map([[273, 5], [248, 5], [135, 5], [187, 4], [212, 3], [207, 3], [165, -2], [220, 4], [111, 4], [74, 4], [264, 2], [335, 3], [278, 5], [226, 4]]);
-const REST_HEAL_PRINT_TAIL_ROWS = 10;
 function bdt1BodySoundLead(events: readonly BattleKernelSemanticEvent[], index: number, moveId: number, handoffHeld: boolean): { soundAgeLeadFrames?: number } {
   if (events[index]!.provenance?.sourceLabel === CHARGE_TURN_SCRIPT) return chargeTurnSoundLead(events, index);
   const lead = moveId === MOVE_REST ? REST_SOUND_LEAD_ROWS : BODY_SOUND_LEAD_ROWS.get(moveId);
@@ -5092,7 +5108,11 @@ const STATUS_TIMING = Object.freeze({ minimumFrames: 32 } as const);
  */
 const STATUS_ICON_TIMING = Object.freeze({ minimumFrames: 1 } as const);
 const MOVE_INFLICTED_STATUS_ICON_TIMING = Object.freeze({ minimumFrames: MOVE_INFLICTED_STATUS_ICON_FRAMES } as const);
-function moveInflictedStatusIconTiming(events: readonly BattleKernelSemanticEvent[], iconIndex: number) {
+function moveInflictedStatusIconTiming(events: readonly BattleKernelSemanticEvent[], iconIndex: number, sceneOff: boolean) {
+  if (
+    sceneOff && events[iconIndex]!.provenance?.sourceLabel === BERRY_CURE_CHOSEN_STATUS_SCRIPT
+    && events[iconIndex - 1]?.payload.kind === "message" && berryCureAfterSleepIconExecutions(events, iconIndex - 1) !== null
+  ) return Object.freeze({ minimumFrames: BERRY_CURE_SLP_ICON_FRAMES } as const);
   if (
     events[iconIndex]!.provenance?.sourceLabel === BERRY_CURE_SLP_SCRIPT
     && events[iconIndex - 1]?.payload.kind === "message" && events[iconIndex - 1]!.provenance?.sourceLabel === BERRY_CURE_SLP_SCRIPT
@@ -8277,8 +8297,14 @@ export function projectBattleResolutionCommands(
             heldItemHold = Math.max(1, printExecution - boxExecution + 1 - presentedFramesSinceMessage(commands, loopHealBox.sequence));
           }
         }
+        if (heldItemHold !== null && loopHealBox === null && itemHealAfterHitAllLoop(events, index)) {
+          heldItemHold = Math.max(1, heldItemHold - HIT_ALL_LOOP_ITEM_HEAL_OFF_PRINT_EARLY_ROWS);
+        }
         if (heldItemHold !== null && POISON_PRINT_CURE_BERRY_SCRIPTS.has(event.provenance?.sourceLabel ?? "") && poisonSecondaryPrintBefore(events, index)) {
           heldItemHold = Math.max(1, heldItemHold - berryCureOffPauseEarlyRows(events, index));
+        }
+        if (heldItemHold !== null && berryCureAfterSleepIconExecutions(events, index) !== null) {
+          heldItemHold = Math.max(1, heldItemHold - BERRY_CURE_AFTER_SLEEP_OFF_PAUSE_EARLY_ROWS);
         }
         if (heldItemHold !== null && event.provenance?.sourceLabel === "BattleScript_BerryCureConfusionRet" && confusionPrintBefore(events, index)) {
           heldItemHold = Math.max(1, heldItemHold - BERRY_CURE_AFTER_CONFUSION_PRINT_OFF_PAUSE_EARLY_ROWS);
@@ -8410,16 +8436,19 @@ export function projectBattleResolutionCommands(
                 const critHandoff = critMessageBeforeResultMessage(events, index) || dreamEaterCritMessage(events, index) ? CRIT_TO_RESULT_MESSAGE_HANDOFF_ROWS : hitAllResultMessageBeforeBox(events, index) ? HIT_ALL_RESULT_TO_BOX_HANDOFF_ROWS : hitAllCritMessageBeforeBox(events, index) ? HIT_ALL_CRIT_TO_BOX_HANDOFF_ROWS : multiHitResultBeforeHitsPrint(events, index) ? MULTI_HIT_RESULT_TO_HITS_PRINT_ROWS : 0;
                 const timing = focusPunchPrePassMessageTiming(events, index, base, prePassHandoffHeld) ?? safeguardProtectedMessageTiming(events, index, base) ?? tripleKickEndMessageTiming(events, index, base) ?? chargeTurnEmptyBoxTiming(events, index) ?? hitAllLoopEmptyBoxTiming(events, index)
                   ?? (critHandoff > 0 ? Object.freeze({ minimumFrames: base.minimumFrames, holdFrames: base.holdFrames + critHandoff }) : base);
+                if ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 && event.provenance?.sourceLabel === BERRY_CURE_CHOSEN_STATUS_SCRIPT && berryCureAfterSleepIconExecutions(events, index) !== null) {
+                  return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + BERRY_CURE_SLP_PRINT_HOLD_EXTRA_ROWS });
+                }
+                if ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 && event.provenance?.sourceLabel === MULTI_HIT_LOOP_NESTED_ITEM_HEAL && multiHitLoopOffNestedBox(events, index) === null && itemHealAfterHitAllLoop(events, index)
+                  && heldItemEffectOffHoldFrames(events, index, false) !== null) {
+                  return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + HIT_ALL_LOOP_ITEM_HEAL_OFF_PRINT_EARLY_ROWS });
+                }
                 const confuseTail = confuseResultMessageTailRows(events, index);
                 if (confuseTail > 0) return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + confuseTail });
                 const noMoreToInLove = (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 ? confusedNoMoreToInLoveHeadRows(events, index) : 0;
                 if (noMoreToInLove > 0) return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + noMoreToInLove });
                 if (payload.messageId === "STRINGID_THEWALLSHATTERED") {
                   return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + BRICK_BREAK_WALL_PRINT_TAIL_ROWS });
-                }
-                if (event.provenance?.sourceLabel === "BattleScript_PresentHealTarget" && actionSnapshot?.currentMove === MOVE_REST
-                  && (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0) {
-                  return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + REST_HEAL_PRINT_TAIL_ROWS });
                 }
                 if (actionSnapshot?.attacker === 0 && playerChargePrintAfterModelledAction(events, index, beforeRules, actionSnapshot)) {
                   return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + CHARGE_TURN_PLAYER_AFTER_ACTION_HOLD_ROWS });
@@ -8845,6 +8874,7 @@ export function projectBattleResolutionCommands(
         ? Math.max(0, openingWakeUpPrint - TURN_START_PRINT_BASE_U)
         : (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0
           || event.provenance?.opcodeName === "B_SCR_OP_CLEAREFFECTSONFAINT"
+          || event.provenance?.opcodeName === "B_SCR_OP_TRYSETREST"
           ? sceneOffStatusFrames(events, index, pauseOpenerIndex, commands.length - pauseOpenerCommands)
           : sceneOnStatusFrames(events, index);
       commands.push(Object.freeze({
@@ -8893,7 +8923,7 @@ export function projectBattleResolutionCommands(
         battler: singlesBattler(payload.battler, "status icon update"),
         status1: payload.status1,
         status2: payload.status2,
-        timing: wakeUpIconTiming(events, index) ?? moveInflictedStatusIconTiming(events, index)
+        timing: wakeUpIconTiming(events, index) ?? moveInflictedStatusIconTiming(events, index, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0)
           ?? berryCureNextUsedPrintIconTiming(events, index, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0) ?? STATUS_ICON_TIMING,
       }));
       continue;
@@ -9007,12 +9037,13 @@ export function projectBattleResolutionCommands(
         );
       }
       const leadFrames = FAINT_SCRIPT_LEAD_FRAMES + faintScriptPreCryFrames(events, index, commands);
+      const attackerFaintPrintRows = (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 && attackerFaintAfterTargetFaintPrint(events, index) ? ATTACKER_FAINT_AFTER_TARGET_FAINT_PRINT_ROWS : 0;
       const timing: BattleFaintTiming = battler === 1
         ? (() => {
             const steps = 8 - Math.floor(fieldArt.opponent.coords.yOffset / 8);
             const healthboxVanishFrame = 2 * steps + 3;
             return Object.freeze({
-              minimumFrames: leadFrames + healthboxVanishFrame + 2,
+              minimumFrames: leadFrames + healthboxVanishFrame + 2 + attackerFaintPrintRows,
               sink: "opponent-tile-rows" as const,
               steps,
               leadFrames,
@@ -9027,7 +9058,7 @@ export function projectBattleResolutionCommands(
             // (ROM dofaintanimation busy rows: ABRA 15, PRIMEAPE 16; an offset-0 sprite gives the previous 18).
             const healthboxVanishFrame = Math.floor((80 - fieldArt.player.coords.yOffset) / 5) + 2;
             return Object.freeze({
-              minimumFrames: leadFrames + healthboxVanishFrame + 2,
+              minimumFrames: leadFrames + healthboxVanishFrame + 2 + attackerFaintPrintRows,
               sink: "player-pixel-rows" as const,
               pixelsPerFrame: 5 as const,
               spriteRows,
