@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """fcr1: faint-cry timing labs (t2k19 leads 1 / 2). From workspace/: python3 tools/integration/fcr1/makeLabs.py
 Shedinja (HP 1) is the low-HP mon: lead 1 = Double-Edge / Take Down / Submission from Shedinja into a level-5 Rattata (recoil KOs the attacker, the hit KOs the target; plr = player attacks, foe = opponent attacks);
-lead 2 = a confused Shedinja's self-hit KO (the foe Supersonic's the player's Shedinja / the player Supersonic's the foe's Shedinja). A taps every 40 frames after 420 idle, as rsx1."""
+lead 2 = a Confuse Ray (109) confused Shedinja's self-hit KO (the foe Confuse Ray's the player's Shedinja / the player Confuse Ray's the foe's Shedinja). A taps every 40 frames after 420 idle, as rsx1."""
 import copy, json, sys
 BASE = "tools/battle-lab/rsx1-ex-player-on.json"
 OUT = "tools/battle-lab"
@@ -33,5 +33,5 @@ for scene in ("on", "off"):
 if len(sys.argv) > 1:  # confusion: python3 makeLabs.py conf SEED...
     for s in sys.argv[2:]:
         for scene in ("on", "off"):
-            lab(f"fcr1-conf-plr-s{s}-{scene}", scene, mon(SHED, 50, [splash] * 4), mon(19, 5, [48] * 4), seed=int(s), n=40)
-            lab(f"fcr1-conf-foe-s{s}-{scene}", scene, mon(19, 5, [48, 48, 48, 48][:1] + [splash] * 3), mon(SHED, 50, [splash] * 4), seed=int(s), n=40)
+            lab(f"fcr1-conf-plr-s{s}-{scene}", scene, mon(SHED, 50, [106] * 4), mon(19, 5, [109] * 4), seed=int(s), n=40)
+            lab(f"fcr1-conf-foe-s{s}-{scene}", scene, mon(19, 5, [109] + [splash] * 3), mon(SHED, 50, [106] * 4), seed=int(s), n=40)

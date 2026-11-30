@@ -26,6 +26,7 @@ import type {
 
 /** Ticks the Scene ON oracle trails the engine's presentation clock for the controller-side sounds (the same lag in every window). */
 const SCENE_ON_LAG = 7;
+const SELF_CONFUSION_KO_FAINT_LAG_ROWS = 2;
 const EXPLOSION_USER_FAINT_EXTRA_ROWS = 2;
 const EXPLOSION_FAMILY_MOVE_IDS: ReadonlySet<number> = new Set([120, 153]);
 /** CRY_MODE_FAINT cry pan (battle_gfx_sfx_util.c: -25 player / +25 opponent). */
@@ -165,6 +166,7 @@ export function emitBattleHitSounds(
   // (ROM labs eqk1-{expl,sd}-{p,f}-on: target faint +7, user faint +5 with it); the user's own faint (the script's second tryfaintmon) is 2 rows later still.
   const explosionBody = segment.commands.find((c) => c.type === "move-animation" && c.animation !== undefined && EXPLOSION_FAMILY_MOVE_IDS.has(c.animation.moveId));
   const faintLag = followsFutureSightHit(segment, command) || followsEndTurnTickDamage(segment, command) ? 0
+    : followsSelfConfusionHit(segment, command) ? SELF_CONFUSION_KO_FAINT_LAG_ROWS
     : explosionBody?.type === "move-animation" && sceneLag(segment) > 0 ? (explosionBody.battler === command.battler ? EXPLOSION_USER_FAINT_EXTRA_ROWS : 0) : faintControllerLag(segment, after, command);
   // snd2: {Player,Opponent}HandleFaintingCry cry the party mon at gBattlerPartyIndexes[battler] (battle_controller_player.c /
   // battle_controller_opponent.c): the mon on the field at the faint. segment.field is the field the segment opened with, so a mon
@@ -185,7 +187,7 @@ export function faintSeOffsetRows(state: BattleResolutionPresentationState): num
   const segment = state.segments[state.segmentIndex];
   const command = segment?.commands[state.commandIndex];
   if (segment === undefined || command?.type !== "faint" || command.timing.leadFrames === undefined) return null;
-  return Math.max(0, command.timing.leadFrames + FAINT_SOUND_OFFSET + (followsFutureSightHit(segment, command) || followsEndTurnTickDamage(segment, command) ? 0 : faintControllerLag(segment, state, command)));
+  return Math.max(0, command.timing.leadFrames + FAINT_SOUND_OFFSET + (followsFutureSightHit(segment, command) || followsEndTurnTickDamage(segment, command) ? 0 : followsSelfConfusionHit(segment, command) ? SELF_CONFUSION_KO_FAINT_LAG_ROWS : faintControllerLag(segment, state, command)));
 }
 
 /**
@@ -233,6 +235,20 @@ function followsEndTurnTickDamage(segment: BattleResolutionSegment, faint: Extra
   for (let at = index - 1; at >= 0; at -= 1) {
     const event = segment.events[at]!;
     if (event.payload.kind === "hp-change") return END_TURN_TICK_DAMAGE_SCRIPTS.has(event.provenance?.sourceLabel ?? "");
+  }
+  return false;
+}
+
+/**
+ * fcr1 (ROM labs fcr1-conf-{foe-s2,plr-s5}-on): a Scene ON faint after the confusion self-hit's KO (FaintAttacker+0 -> SE_FAINT stays the ROM's 67 rows) was 5 rows late with the full controller
+ * lag: the self-hit's hit-animation -> hp chain is only 3 rows shorter in the engine, not the move hit's 7. True when the last hp-change before the faint came from BattleScript_DoSelfConfusionDmg.
+ */
+function followsSelfConfusionHit(segment: BattleResolutionSegment, faint: Extract<BattleResolutionPresentationCommand, { type: "faint" }>): boolean {
+  if (sceneLag(segment) === 0) return false;
+  const index = segment.events.findIndex((event) => event.sequence === faint.eventSequence);
+  for (let at = index - 1; at >= 0; at -= 1) {
+    const event = segment.events[at]!;
+    if (event.payload.kind === "hp-change") return event.provenance?.sourceLabel === "BattleScript_DoSelfConfusionDmg";
   }
   return false;
 }
