@@ -2170,3 +2170,16 @@ delta tool (now `rst197CensusDelta.py --digest`, plus a WORKTREE arm for uncommi
 - **The frame catcher's `compare.py` / `peek.py` need numpy** (run under `/srv/pokebench/vendor/mgba-venv/bin/python`; the error does not say so; lbf1 ~10 min).
 - **`labCompare`'s print aligner mis-pairs rows when prints differ** (hit2 ~10 min). (`run-mgba-probe.py --force`, `t2k4/probe.sh --force` / `cmd.sh` worktree paths and the scoreboard's empty-scene table: fixed by cln14.)
 - **Probe fixtures recorded in hybrid mode fail `tests/audioProbeFixtures.test.ts`** (expects step mode + a fixed list; hit2's two fixtures, not in the gate; supervisor re-recorded them in step mode).
+
+## Worker / supervisor friction, 2026-11-29 run
+
+- **The ISSUES #89 Baton Pass soak pin (`tests/randomRoundSoak.test.ts`) drifted again** (ofs1 34 -> 37, then fold-c / fold-d 37 -> 48; flc1 found 48 independently). `tools/soak/batonPassSearch.ts --seeds 0:80 --parallel 2` re-pins in about a minute; briefs now name it. Hits: +3.
+- **Foreground calls auto-background at the 600 s tool limit even with a 600000 ms timeout** (mhf1, eti1, t2k17, csw1, rsk1, t2s1: 8-corpus rescores take 12 - 35 min; a full `npm test` never fits). Workers shard `test:gate` with `--shard=N/3` and run corpus passes under `nohup`. Bump.
+- **Two worker `tsc -b` (6.2 + 5.3 GB) beside the supervisor's full suite took the box to 0 MB available** (19:45; swap 6 GB; no OOM). Briefs now say: never `npm run build` while a typecheck runs.
+- **labCompare / mechanicLab cannot force a secondary effect, a crit or a miss** (`--match-damage` matches hp deltas only): flc1 added `b4mEngine --want-flinch`; shb2 wrote `seekPar.sh`; btn2 scanned engine seeds to ~12,000 for a crit; sbs1 could not fit Shadow Ball's secondary at all. A generic "want event" seed search would cover these.
+- **Labs whose previous move has no live body adapter (Tackle / Scratch / Pound) show false Scene ON SE gaps** (hpb1, lhp1, eti2: a -7 "lead" that was the missing body). Those moves are in no Level 50 Factory body; pick a predecessor with an adapter.
+- **The engine's lab stage started every battle with `isFirstTurn` 0** (fsl1 ~20 min: every Fake Out lab "missed" SEs 229 / 205); fixed for labs whose parties carry Fake Out (`tools/compare/appTrace.ts`).
+- **`npm run compare` on a lab trace ignores the lab's `trainerId`** (asr2: every frame of a foe-text lab differs until `appStage.opponentTrainerId` is set by hand).
+- **`score.sh` has no corpus-table row for T2T / T2S and resolves relative paths from the cwd** (pass the absolute corpus dir), **`score.sh --help` starts a real run**, and scoreboards embed run dirs, so base / after comparison needs a TOTAL-line helper (rsk1, pml1, t2s1). Bump.
+- **`lsd194Census.sh` prints no completion line and leaves ~3.5 GB of `tree/` copies until `LSD194_FINAL=1`** (mhf1, flc1).
+- **Every fold of a worktree branch conflicts at the end of `docs/aud251-s11-scoreboard-refresh.md`** (each step appends a section): mechanical "keep both" resolution, 14 times this run.

@@ -1,3 +1,18 @@
+## 2026-11-30 — rsk1 (ts worker): Rough Skin recoil print right after the hit's bar, +7 -> 0 (`5f617ca7b`)
+- **State:** typecheck, test:gate, build green; labs exact (flc1-hb-rough-pl-s1 ON 225 / OFF 208); 16 corpus cells identical base -> after (0 missing / 0 extra), census 0..199 eventsDigest identical both scenes. Pin `tests/rsk1RoughSkinAfterHit.test.ts`.
+- **Did:** psm1's 10-row Rough Skin tail counted the 7-row lead twice when the hit's own bar precedes it (tail 3 then); with a print between it stays 10. Section "rsk1" in `docs/aud251-s11-scoreboard-refresh.md`.
+- **Next:** t2k17 lead 6 (cure chain -4 / Solar Beam SE -7) needs a two-held-item-chain lab (foe heal, then Toxic + Lum); super-effective + Rough Skin +1.
+
+## 2026-11-29 — csw1 (ts worker): first action after a switch-in cry, hold + (u-2) (`9148456fa`, `4f55415cb`)
+- **State:** typecheck green; census 0..199 eventsDigest identical both scenes; corpora OFF/ON improve or hold (T2Z ON 1204 -> 1162, held-out T2T 691 -> 643), 0 missing / 0 extra; test:gate (361 files / 2,851 tests) and build green.
+- **Did:** the ROM prints the used-move line u rows after script entry; swt1's 9 was fitted on u = 2, so Body Slam / Sludge Bomb after an AI / voluntary switch-in were early. 32 csw1 labs; Tier-1 pin `csw1SwitchInUsedPrint`.
+- **Next:** T2V s4941 d12 -8 x2 (press phase, not this rule), ON Earthquake -5, first hit +1 after a voluntary switch.
+
+## 2026-11-29 — tvo1 (ts worker): T2V Scene OFF 961 -> 301 (`ad316bae0`)
+- **State:** typecheck, test:gate (361 files / 2,851 tests), build green; census 0..199 eventsDigest identical both scenes; all other OFF corpora, all ON corpora and held-out T2T identical, 0 missing / 0 extra. `randomRoundSoak` seed 3 Baton Pass fails at the base too.
+- **Did:** the OFF Wish cast turn's Pausex20 also precedes the Sandstorm-ends print (one s192 d13 window was ~695 of 961); tvo1 labs + pin; section "tvo1" with the ranked list.
+- **Next:** s4941 d12 switch-in hit -8 x2 (73), s7770 d59 Shell Bell -21 (48).
+
 ## 2026-11-29 — ofs1 (ts worker): Scene OFF status-print offsets (`e315b3b06`, `e9556fe85`, `2dca80feb`, `e0d0be27b`)
 - **State:** test:gate (361 files), build, typecheck green; census 0..199 eventsDigest identical; OFF mass T2 298 -> 290, T2X 294 -> 290, T2Z 179 -> 175, T2W 212 -> 161, T2U 232 -> 199, others identical, 0 missing / 0 extra.
 - **Did:** OFF Burn / Paralysis secondary print (shb2), OFF cure berry after a secondary status (cbr1, E-dependent pause), OFF in-love after Heal Bell (hbt1). Section "ofs1" in `docs/aud251-s11-scoreboard-refresh.md`.
@@ -12,21 +27,6 @@
 - **State:** master green (typecheck, build, test:gate 361 files). Census 0..199 both scenes eventsDigest identical; 0 missing / 0 extra, aligned seeds unchanged. ON / OFF mass: T2Z 1,250 -> 1,209 / same, T2W 2,347 -> 2,302 / 220 -> 212, held-out T2T 1,510 -> 1,060 / 420 -> 195, others identical. Evidence `.integration/evidence/rec2/`.
 - **Did:** new ROM lab `hbt1-inlove-foe` confirmed the Scene ON in-love +3 row (-3 -> 0); sty1 got a Tier-1 pin and re-timed Damp labs (SE and next turn exact; the PRINTS -98 is a pairing artifact). Section "rec2" in `docs/aud251-s11-scoreboard-refresh.md`.
 - **Next:** handoff Next-work items after 00 (Scene OFF in-love after Heal Bell -5; T2T ranked list).
-
----
-
-## 2026-11-29 — CAX31 daily run (supervisor, Opus 5.5, 2026-11-28 13:30 -> 2026-11-29 05:30 UTC): wind-down: sound timing down on all seven corpora (held-out T2V ON -55 % / OFF -48 %, new held-out T2U ON -40 % / OFF -34 % since it was drawn); 20 timing mechanisms landed with ROM labs
-
-- **State:** master clean, no push. **No DEFERRED items.** Final engine `dde454923` (later commits: tests / docs only). **ENGINE_BUILD `eb-5bb4335eb7e2891d`** (dist-lib of tree `030799394`; tell the website).
-  Evidence `.integration/validation/sv-20261128/`; briefs + supervisor ledger `.integration/briefs/` (`supervisor-notes.txt`). Run start: master `a2fb749fe` (no Mac delivery); oracles current; luck day 13: no design left to run.
-- **Website (Mac):** no API change (`challenge-request` / `start`, `ready`, input unchanged); no new audio files. **Play changes (older recorded games replay on their own build only):** ~20 ROM-measured sound / print timing steps in both scenes (each shifts later presses). Visible: the foe's switch-out behind its own Substitute waits the Substitute swap; the player's recall print is shorter; Baton Pass's foe replacement send-in; the Wish heal / weather tick, stat-raise berry, Shell Bell, Rough Skin, Dream Eater heal and crit, Poison Point / Poison Fang / cure berry rows; Thrash / Petal Dance / Outrage / Dive / Shadow Punch / Spider Web body rows; the turn boundary after a locked Rollout / rampage.
-- **Sound (S11):** seven corpora, 0 missing / 0 extra everywhere, all seeds aligned. ON / OFF mass, run start (`d3e4c6688`) -> final: **T2 1,827 -> 1,737 / 298 -> 298; T2X 1,397 -> 1,048 / 308 -> 294; T2Y 904 -> 839 / 177 -> 143; T2Z 1,467 -> 1,250 / 218 -> 179; T2W 2,594 -> 2,347 / 220 -> 220; T2V 4,871 -> 2,182 / 1,839 -> 961 (held out until t2u1, then tuned); T2U (new, t2u1, drawn on `2a0455542`: 1,548 / 352) -> 929 / 232.** Steps (sections of `docs/aud251-s11-scoreboard-refresh.md`): rec1 (asr1 / wsh4 / dre1 recipes), pdc1, psn4, rmp1, eqk2, swr1, btp1, pmc2, ofb1, psm1, lsw1, ofb2, fmh1, shb1, dig1, pin1, lsd3; measurement: t2u1 (new held-out corpus T2U), t2k16 (six-corpus re-rank), rsl2 (Rock Slide / Rollout / Ice Ball already ROM-exact: no change). Census 0..199 eventsDigest identical on every fold and on the final engine vs `d3e4c6688` (both scenes): no battle-rule change this run.
-- **Gameplay coverage (item 0d):** run-start ROM replay on `a2fb749fe` **44 / 44** (1,392 states) + **127 / 127** stages, Open line **7 / 7** (134 states) + opl3 **7 / 7** (`docs/replay-ledger.md`). No wind-down replay (no rule change).
-- **Cleanup:** cln21 (23 aud251 sections of 11-26 to `docs/archive/`); `sv-20261125` deleted (three-run rule).
-- **Judgments (reversible):** eqk2's confusion-hit / post-strike body-clock gates apply only to long bodies (L >= 10): empirical, from ROM corpus regressions of short bodies, no source term (pinned by `tests/eqk2BodyClockHeads.test.ts`); shb1's Shell Bell `T + 1` lead is whitelisted to three scripts (the open form made T2 worse). Test-side re-pins toward the ROM: ais1 seed 2741 RETURNMON minimum 24 -> 0 (swr1), aud242o petaldance-player delta 2 -> 0 (rmp1), aud252 seed 2230 select -4 -> -3, playableAnimationIntegration Shadow Punch opponent ages -4 (dig1).
-- **Gates (final engine `dde454923`):** vanilla 0:20 OFF **20 / 20**, ON **20 / 20**; 0:60 default / winning / winning-swap **60 / 60** each; varied-RNG winning carry 0 / 14 / 28 + winning-swap carry 0 **100 / 100** each (0 crash / 0 hang). Full suite **17,579 passed / 2 failed** (2,096 files; 2 workers) -> both re-pinned test-side toward the ROM (`030799394`). Mid-run full suites: `97e60db6c` 17,523 / 0, `0b159fae3` 17,528 / 3 (ais1 / aud242o -> fix2), `24ae2c5ab` 17,559 / 0, `3834bdabd` 17,570 / 0. typecheck / build / build:lib 0. `play:random --minutes 10 --scene both --lobby-new-challenge`: ON 28 battles / 12 swaps, OFF 63 / 26; **0 page / console / contained errors, 0 overlays**, 0 Lobby / stall / crash restarts.
-- **After the gates (measurement only, engine unchanged):** t2t1 drew the held-out **T2T** (12 + 12 seeds, `.integration/evidence/t2t1/corpus`; final engine ON 1,510 / OFF 420); gdl1 (Leech Seed drain after a Giga Drain heal print, `tools/integration/gdl1/recipe.patch`; T2Z ON -40) and hbt1 (Heal Bell tail, `tools/integration/hbt1/recipe.patch`; T2W ON -45 / OFF -8): ready recipes, handoff item 00; sty1 (Sturdy vs an OHKO move, `tools/integration/sty1/recipe.patch`; T2T ON -450 / OFF -225 as a check: the worker committed it to src after the freeze, the supervisor moved it into the recipe).
-- **Next:** handoff "Next work" items 00 / 0 (T2T is the held-out corpus: score every step on it, never tune on it; T2U may be tuned on now; t2t1's ranked list, then the "Left" items).
 
 ---
 
