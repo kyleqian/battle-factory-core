@@ -2183,3 +2183,13 @@ delta tool (now `rst197CensusDelta.py --digest`, plus a WORKTREE arm for uncommi
 - **`score.sh` has no corpus-table row for T2T / T2S and resolves relative paths from the cwd** (pass the absolute corpus dir), **`score.sh --help` starts a real run**, and scoreboards embed run dirs, so base / after comparison needs a TOTAL-line helper (rsk1, pml1, t2s1). Bump.
 - **`lsd194Census.sh` prints no completion line and leaves ~3.5 GB of `tree/` copies until `LSD194_FINAL=1`** (mhf1, flc1).
 - **Every fold of a worktree branch conflicts at the end of `docs/aud251-s11-scoreboard-refresh.md`** (each step appends a section): mechanical "keep both" resolution, 14 times this run.
+
+## Worker / supervisor friction, 2026-11-30 run
+
+- **Secondary-effect labs still need a hand seed scan** (sdn1 / sdn2: `b4mEngine.ts --seek-damage ... --want-text REGEX` + a hand-passed `ENGINE_RNG_SEED`; labCompare has no flag for it, and writes `.romhps.json` only when ROM and engine damage differ, so a matching default seed needs `labCompare.py rom-hps LAB.rom.json` by hand, ~5 min). Hits: +2 (see 2026-11-29 "cannot force a secondary effect").
+- **Foreground rescores / `--match-damage` over ~34 labs still pass the 600 s tool limit** (eqd1, rec3): score one or four corpora per call, `--resume` for labCompare. Hits: +2.
+- **`tools/battle-lab/forcedSwitchRomProbe.py` was deleted in cln237**, so the off148 forced-switch recordings pinned by `tests/offs152SceneOffForcedSwitch.test.ts` cannot be re-run directly (rec3 ~10 min; labCompare on a copied scenario works).
+- **`pgrep -af` prints whole worker prompts** (rec3); `pgrep -f "[x]pattern" >/dev/null` is the quiet, self-excluding form.
+- **The supervisor's replay job list parser read `regression-pool.txt` one seed per line** (it has several per line: 962 seeds on 49 lines); a killed first launch also left a stale `done` file (rc=143) that read like a failed replay. Count seeds (`assert len == 962`) and clear `done` before relaunching.
+- **Briefs said "never the full npm test" and the closing standard line still said "npm test and npm run build green"** (eqd1): the worker contract's default line conflicts with lane briefs; the brief's restriction wins.
+- **The supervisor's `sleep N; cmd` polls are refused by the tool**; a bounded `timeout 590 bash -c 'while kill -0 PID; do sleep 30; done'` works.
