@@ -217,7 +217,7 @@ export function emitMidBattleSwitchSounds(
     return;
   }
   const open = (command.battler === 0 ? SWITCH_IN_BALL_OPEN_ELAPSED_PLAYER : SWITCH_IN_BALL_OPEN_ELAPSED_OPPONENT)
-    + (command.sendInVisualDelay ?? 0);
+    + (command.sendInVisualDelay ?? 0) + (command.forcedSceneOnDrag === true ? 1 : 0);
   if (crossed(open)) playBallOpenSe();
   if (crossed(open + SWITCH_IN_CRY_AFTER_BALL_OPEN)) {
     const { incoming } = command;

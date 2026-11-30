@@ -1027,6 +1027,8 @@ export type BattleResolutionPresentationCommand =
       aiSwitch?: true;
       /** btp3: the player's Baton Pass send-in (BattleScript_EffectBatonPass); its party-menu ball-open SE and cry run `BATON_PASS_PARTY_SEND_OUT_SOUND_LEAD_FRAMES` earlier than a faint replacement's. */
       batonPass?: true;
+      /** rar1: a Scene ON Roar / Whirlwind drag-in (`BattleScript_TrainerBattleForceOut`): its SE_BALL_OPEN (and the cry after it) is one row later than the voluntary send-in's. */
+      forcedSceneOnDrag?: true;
     }>
   | Readonly<{
       type: "switch-out";
@@ -9031,6 +9033,7 @@ export function projectBattleResolutionCommands(
       const sceneOn = (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0;
       const speciesTail = battler === 1 && sceneOn;
       const forcedPlayer = battler === 0 && forcedDraggedOut.has(0);
+      const forcedSceneOnDrag = sceneOn && forcedDraggedOut.has(battler);
       forcedDraggedOut.delete(battler);
       const sendInLabel = event.provenance?.sourceLabel;
       const faintReplacement = battler === 1 && sendInLabel === "BattleScript_FaintedMonSendOutNew";
@@ -9046,6 +9049,7 @@ export function projectBattleResolutionCommands(
         timing: switchInTiming(battler, incoming.field.species, sceneOn, incoming.field.name, forcedPlayer, incoming.field.personality),
         settleHoldFrames: SWITCH_IN_WAITSTATE_HOLD_FRAMES,
         ...(battler === 0 && sendInLabel === "BattleScript_EffectBatonPass" ? { batonPass: true as const } : {}),
+        ...(forcedSceneOnDrag ? { forcedSceneOnDrag: true as const } : {}),
         ...(forcedPlayer ? {
           // plr162 / snd182: the forced player tail (slide 65; CASTFORM's whole send-in +1).
           healthboxSlideElapsed: sceneOffPlayerForcedSwitchInHealthboxSlideElapsed(incoming.field.species),
