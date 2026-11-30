@@ -109,6 +109,7 @@ import {
   advanceBattleResolutionConfirmHandoff,
   appendBattleResolutionContinuation,
   createBattleResolutionPresentation,
+  EXPLOSION_ATTACKER_FAINT_PARTY_ENTRY_LATE_ROWS,
   hasRetainedLockedActionReceipt,
   nextResolutionFadeTick,
   type BattleResolutionPresentationCommand,
@@ -2665,6 +2666,7 @@ function framesSinceFaintMessageDismiss(resolution: BattleResolutionPresentation
     frames += command.timing?.minimumFrames ?? 1;
   }
   const message = commands[index];
+  if (message !== undefined && message.type === "message" && message.explosionAttackerFaint === true) return frames - EXPLOSION_ATTACKER_FAINT_PARTY_ENTRY_LATE_ROWS;
   if (message === undefined || message.type !== "message" || message.faintBattler !== 0) return 0;
   return frames;
 }
