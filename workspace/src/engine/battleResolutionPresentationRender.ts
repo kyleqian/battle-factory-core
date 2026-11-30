@@ -3239,7 +3239,7 @@ export function createBattleResolutionPresentationRenderView(
     && (switchOutRecallElapsed(command, state.lifecycle.phaseElapsed) < 0 ? fieldBattler(field, command.battler).substituteDoll === true
       // the last swap rows are still displayed (OAM latch) while the ball return has started
       : state.lifecycle.phaseElapsed < (command.leadFrames ?? 0) + SUBSTITUTE_SWAP_LEAD_DISPLAY_LATCH)
-    ? substituteSwitchOutLeadRow(command.battler === 0 ? "player" : "opponent", state.lifecycle.phaseElapsed) : null;
+    ? substituteSwitchOutLeadRow(command.battler === 0 ? "player" : "opponent", state.lifecycle.phaseElapsed - (command.substituteSwapAfterFrames ?? 0)) : null;
   let presentedField = field, presentedArt = fieldArt;
   if (leadSwapRow !== null && command?.type === "switch-out") {
     const side = command.battler === 0 ? "player" : "opponent";
