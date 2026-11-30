@@ -828,3 +828,44 @@ T2Y / T2T ON +2 is within D4 noise: per-seed it is mixed (T2Y seeds 605 -4, 2411
 - Not fitted by instruction: Charm (gen:148, pmc2), White Herb (gen:152, lsw1), fsm1 press-phase flips.
 
 PAPERCUT: `labCompare.sh --match-damage` matches hp changes only, so a lab whose point is a secondary effect (stat drop, flinch with another text) needs `b4mEngine.ts --seek-damage ... --want-text REGEX` and a hand-passed `ENGINE_RNG_SEED`; labCompare has no flag for it.
+
+## sdn2 (integration lane; Scene ON first, OFF checked): sdn1's secondary stat-drop print rule holds on ten more labs; the OFF "430 vs 429" is a label-vs-glyph reading, not an offset. No `src/` change
+
+Base 2f6eaf361 (cln23 fold; engine 81d098cff + sdn1). Evidence (git-ignored): `.integration/evidence/sdn2/` (`r0` sdn1's lab re-run, `r1` the 100% moves, `r2a/b` the seed scan, `r3` the engine-seed re-runs, `r4` Superpower, `g1` Growl, `sc` T2U score). Tools (committed): `tools/integration/sdn2/makeLabs.py` (labs from `pml1-sb-phit-on` / `pml1-sb-ohit-on` with the Baltoy's move swapped and a 1400-frame tail so Scene ON reaches the drop), `rows.py` (one line per labCompare table: ROM / engine SE 245, print glyph, `+0xc` label row, `MoveEnd+0` / turn end), `seekRun.sh` (the `b4mEngine.ts --seek-damage ROM_HPS --want-text fell` engine seed scan, then an engine-only labCompare re-run). Labs `tools/battle-lab/sdn2-*`.
+
+**(a) The rule holds, nothing narrowed.** Moves picked from the rental data (`moves.json` x `battle-frontier-mons.json`, sets in brackets): Icy Wind 196 (22), Rock Tomb 317 (24), Mud-Slap 189 (21), Mud Shot 341 (4) are 100% drops, so the ROM lab always rolls them; Crunch 242 (39), Iron Tail 231 (16), Crush Claw 306 (11), Mist Ball 296 (2), Aurora Beam 62 (5) are 10-50%, so the ROM lab seed was scanned (the ROM rolled the drop on seed 1 of every move, plus Crush Claw s4 / s6 and Mist Ball s4 / s6; Aurora Beam s2-4, Crunch s2-4, Iron Tail s2-4 did not) and the engine seed by `--seek-damage --want-text fell` (Crush Claw 12 / 16, Mist Ball 12, Aurora Beam 122, Crunch 107, Iron Tail 43; the 100% labs: seed 43 / 2 / default by `--match-damage`). Drops land on Speed, Accuracy, Defense, SpDef, SpAtk and Attack, on the foe (`phit`: the Baltoy attacks the Crobat / Rattata) and on the player (`ohit`). ROM rows, every lab: the `BattleScript_StatDown+0x7` SE 245 -> the `+0xc` print glyph is **74 rows in Scene ON and in Scene OFF**, and the engine's SE -> print is 74 in all of them (the engine's SE row itself carries the known first-mover +/-1: ON Icy Wind +1, Rock Tomb +1, Mud-Slap -1, Aurora Beam +2, Mist Ball +1 / 0; the print and the turn end carry the same offset, OFF 0 everywhere).
+
+| Lab (ROM SE / print / MoveEnd+0 -> engine SE / print / turn end) | Scene ON | Scene OFF |
+|---|---|---|
+| sdn2-iw-phit (Icy Wind, Speed, seed 43) | 935 / 1009 / 1098 -> 936 / 1010 / 1099 | 482 / 556 / 645 = |
+| sdn2-iw-ohit | 935 / 1009 / 1094 -> 936 / 1010 / 1095 | 482 / 556 / 641 = |
+| sdn2-rt-phit (Rock Tomb, Speed) | 789 / 863 / 952 -> 790 / 864 / 953 | 449 / 523 / 612 = |
+| sdn2-rt-ohit | 789 / 863 / 948 -> 790 / 864 / 949 | 449 / 523 / 608 = |
+| sdn2-ms-phit (Mud-Slap, Accuracy) | 568 / 642 / 735 -> 567 / 641 / 734 | 350 / 424 / 517 = |
+| sdn2-ms-ohit (seed 2) | 568 / 642 / 731 -> 567 / 641 / 730 | 350 / 424 / 513 = |
+| sdn2-mshot-phit (Mud Shot, Speed) | 673 / 747 / 837 = | 362 / 436 / 526 = |
+| sdn2-mshot-ohit (seed 2) | 674 / 748 / 834 = | 364 / 438 / 524 = |
+| sdn2-cc-phit-s4 (Crush Claw, Defense, seed 12) | 587 / 661 / 752 = | 352 / 426 / 517 = |
+| sdn2-cc-phit-s6 (seed 16) | 589 / 663 / 754 = | 354 / 428 / 519 = |
+| sdn2-mb-phit-s4 (Mist Ball, SpAtk, seed 12) | 850 / 924 / 1015 -> 851 / 925 / 1016 | 471 / 545 / 636 = |
+| sdn2-ab-phit-s1 (Aurora Beam, Attack, seed 122) | 880 / 954 / 1044 -> 882 / 956 / 1046 | 499 / 573 / 663 = |
+| sdn2-cr-phit-s1 (Crunch, SpDef, seed 107) | 663 / 737 / 828 = | 355 / 429 / 520 = |
+| sdn2-it-phit-s1 (Iron Tail, Defense, seed 43) | 663 / 737 / 828 = | 362 / 436 / 527 = |
+
+Pin: `tests/sdn2SecondaryDrop.test.ts` (10 labs x 2 scenes, engine SE / print / turn-end rows and print - SE = 74); it fails on every lab with `STAT_DOWN_SECONDARY_PRINT_HOLD_ROWS` / `_OFF` at 0, passes with sdn1's 2 / 1, so it is a regression pin of sdn1's rule on the new labs, not a pin of a new rule.
+
+**Attacker-side drops do not take this path.** Overheat 315 (`BattleScript_SAtkDown2`, sdn1 `aud242e-overheat-player-on`): ROM SE 393, print 484 (SE + 91), engine SE +1 / print -1 (fmh1's rule, unchanged). Superpower 276 (3 sets; new labs `sdn2-sp-phit-s1` / `-ohit-s1`) runs `BattleScript_AtkDefDown` + `_TryDef`: ROM SE 245 at 423, Attack print 501 (SE + 78), Defense print 596 (+173), `AtkDefDown_End` 686; engine SE 420 (-3), prints 497 / 592 (-4 / -4), turn end 684 (-2), identical in Scene OFF (ROM 422 / 500 / 591 / 677, engine -3 / -4 / -4 / -2). `sdn2-sp-*` ON mass 2 / OFF 3 per lab. This is a separate, measured-only lead (the engine's SE comes 3 rows early and the Attack print one row more); no corpus window was checked for it (3 pool sets).
+
+**(b) Scene OFF "print starts one row after the ROM": not an offset.** sdn1 compared the engine's print command row (430) with the ROM's `BattleScript_StatDown+0xc ex1` label row (429). The ROM's first glyph of every printstring is the row after its label row (`HitFromAtkString+0x1` 209 -> glyph 210, `StatDown+0xc` 429 -> glyph 430, `EffectLevelDamage+0x9` 30 -> 31), and the engine's message command row is the glyph row: ROM glyph 430 = engine 430 in `pml1-sb-phit-on` OFF (seed 122), and ROM glyph = engine print in all 14 OFF labs above, with `MoveEnd+0` = the engine's turn end. So the print row and the rows after it are both exact and there is nothing to split.
+
+**(c) Growl s6 / s65: measured only.** ROM SE 245 / print and engine (Scene ON, `sbs1-growl-s6-on` foe Charizard cry 55 frames: ROM 149 / 223, engine 150 / 224, +1; `-s65` Alakazam cry 89: ROM 184 / 258, engine 183 / 257, -1; the other eight labs are exact). ROM SE minus the table cry frame (`SEND_IN_TAIL_OFF_CRY_FRAMES`, clamped 29..99): s215 93, s200 96, s25 93, s6 94, s65 95 (s124 is cap-limited, 90 on the clamp), so the ROM's real wait is not linear in the table's cry ticks (+/-1.5 around 94). The opposite signs of the two residuals and the other eight exact labs leave no single constant or source-named rule; it would be a per-species fit. Growl is in 0 pool sets, so no corpus moves. Not touched.
+
+**Corpora.** No `src/` file changed, so every corpus number is sdn1's (T2 1,580 / 242; T2X 837 / 280; T2Y 746 / 138; T2Z 939 / 165; T2W 2,017 / 156; T2V 1,746 / 269; T2U 541 / 199; T2T 589 / 114; T2S held out 1,781 / 283). One re-score as a reproducibility check on this base: T2U ON TOTAL 1529 exact / 307 offset / 0 missing / 0 extra / mass 541 (identical to sdn1's). The census (gameplay `eventsDigest`) is unchanged by construction. Gates: `npm run typecheck` clean; `tests/sdn2SecondaryDrop.test.ts` 20 / 20; sdn1 / sbs1 pins unchanged. `npm run test:gate` is recorded in the final report.
+
+**Left.**
+- Growl s6 / s65 cry rounding (+1 / -1): per-species, no rule.
+- Superpower's `AtkDefDown` drop: SE -3, prints -4, turn end -2, both scenes (labs `sdn2-sp-*`); a source rule should come from the script's own SoundTask / `playanimation` rows, and the pool corpora have not been checked for the move.
+- The Aurora Beam, Bubble Beam, Psychic and Crunch 10-20% drops each need a ROM seed scan (here seed 1 of the lab rolled for every move); Bubble Beam / Psychic (10%) were not built, since the rule is move-independent in every lab above.
+- Not fitted by instruction: Charm (gen:148, pmc2), White Herb (gen:152, lsw1), fsm1 press-phase flips.
+
+PAPERCUT: `labCompare.sh` writes `.romhps.json` only when the ROM and engine damage differ, so a `--seek-damage` seed scan for a lab whose default seed "matches" needs `labCompare.py rom-hps LAB.rom.json` by hand (tools/integration/sdn2/seekRun.sh does the scan but needs that file).
