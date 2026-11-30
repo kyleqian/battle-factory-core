@@ -3276,6 +3276,17 @@ function itemHealAfterMirrorCoatHit(events: readonly BattleKernelSemanticEvent[]
   }
   return false;
 }
+/**
+ * lfo1 (Scene OFF, ROM labs lfo1-fo-s{1,3}-off and tsb1-lpt-s8-off; the end-turn Leftovers print was +4 after a recoil move in all four windows): the end-turn Leftovers chain after the recoil print
+ * (`BattleScript_DoRecoil`, `waitmessage`, `RecoilEnd`, `HitFromAtkAnimation+0x13`, MoveEnd) runs `MoveEnd+0x0` 554 -> `ItemHealHP_End2+0x0` 563 -> `_Ret+0x0` 564 -> `Pausex20` 565..597 -> `_Ret+0x7` 598 -> `_Ret+0xa` print 599,
+ * 48 rows after the recoil box's wait ends (551); the 15-row restart lead put the print 4 rows after it. Scene OFF only (the caller).
+ */
+export const HELD_ITEM_EFFECT_AFTER_RECOIL_OFF_LEAD_FRAMES = 11;
+function itemHealAfterRecoilMessage(events: readonly BattleKernelSemanticEvent[], itemIndex: number): boolean {
+  let before = itemIndex - 1;
+  while (before >= 0 && events[before]!.provenance?.sourceLabel === "BattleScript_MoveEnd") before -= 1;
+  return before >= 0 && before !== itemIndex - 1 && events[before]!.payload.kind === "message" && events[before]!.provenance?.sourceLabel === "BattleScript_DoRecoil";
+}
 function heldItemEffectOffHoldFrames(
   events: readonly BattleKernelSemanticEvent[],
   messageIndex: number,
@@ -3292,7 +3303,8 @@ function heldItemEffectOffHoldFrames(
   if (instruction.operands.some((operand) => operand.expression === "B_ANIM_ITEM_KNOCKOFF")) return ITEM_KNOCKOFF_OFF_HOLD_FRAMES;
   const { executions, lead } = heldItemEffectExecutionsAndLead(events, messageIndex);
   const leadFrames = instruction.operands.map((operand) => WSH1_OFF_HOLD_LEAD[operand.expression]).find((value) => value !== undefined)
-    ?? (lead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES ? heldItemEffectAfterAsleepOffLead(events, messageIndex) : null) ?? lead;
+    ?? (lead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES ? heldItemEffectAfterAsleepOffLead(events, messageIndex) : null)
+    ?? (lead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES && itemHealAfterRecoilMessage(events, messageIndex) ? HELD_ITEM_EFFECT_AFTER_RECOIL_OFF_LEAD_FRAMES : null) ?? lead;
   const effectMessageRows = lead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES ? heldItemEffectMessageToMoveEndRows(events, messageIndex) : null;
   return (executionsPresented ? 0 : executions) + (effectMessageRows ?? leadFrames) - (itemHealAfterResultMessage(events, messageIndex, lead) ? HELD_ITEM_AFTER_MESSAGE_LEAD_DELTA : 0);
 }
