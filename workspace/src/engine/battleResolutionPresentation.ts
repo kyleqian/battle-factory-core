@@ -813,6 +813,22 @@ function attackerFaintAfterTargetFaintPrint(events: readonly BattleKernelSemanti
   return false;
 }
 /**
+ * mix1 (ROM labs rsx1-{ex,sd}-{player,foe}-on run in Scene OFF, press-grid twins mix1-*-t7 / t2 / t2b, fade captures mix1-ex-player-cap-off): after the attacker's own "fainted!" print of an Explosion / Self-Destruct
+ * that KO'd its target too, the script leaves `BattleScript_FaintAttacker+0xc` -> `ExplosionLoop+0x38` -> `GiveExp` (12 rows) -> `HandleFaintedMon` -> `FaintedMonTryChoose+0x6`, 19 rows after the print row
+ * against the ordinary target faint's `MoveEnd` -> `GiveExp` (6 rows) 17. The party menu's first fade step is 24 frames after the dismiss press (ROM 562 -> 586) where the ordinary faint's is 22 (pic7: 560 -> 582),
+ * the engine's selector starts at the dismiss edge and fades at 21: 2 early.
+ */
+export const EXPLOSION_ATTACKER_FAINT_PARTY_ENTRY_LATE_ROWS = 2;
+function explosionAttackerFaintPrint(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  if (!attackerFaintAfterTargetFaintPrint(events, index)) return false;
+  for (let at = index - 1; at >= 0; at -= 1) {
+    const event = events[at]!;
+    if (event.provenance?.sourceLabel === "BattleScript_ExplosionLoop") return true;
+    if (event.payload.kind === "message" && event.payload.messageId === "STRINGID_USEDMOVE") return false;
+  }
+  return false;
+}
+/**
  * fnt201: the script rows between the previous timed command and `playfaintcry` (BattleScript_FaintTarget / FaintAttacker is
  * entered by Cmd_tryfaintmon / a gotoscript with no controller work of its own). The kernel numbers each executed row
  * (`instructionExecution`): after an HP update (the `hp` command carries healthbarupdate's execution, datahpupdate is the next
@@ -899,6 +915,8 @@ export type BattleResolutionPresentationCommand =
       advance: "automatic" | "button";
       /** Present only on a source faint message; owns a later forced-selector handoff. */
       faintBattler?: 0 | 1;
+      /** mix1: Scene OFF only, the attacker's own "fainted!" print of an Explosion / Self-Destruct that also KO'd its target; its forced party menu opens `EXPLOSION_ATTACKER_FAINT_PARTY_ENTRY_LATE_ROWS` later. */
+      explosionAttackerFaint?: true;
       /**
        * True only for the two quote-placeholder ids
        * (`TERMINAL_SEAM_QUOTE_MESSAGE_IDS`) whose real printer path never
@@ -8397,6 +8415,7 @@ export function projectBattleResolutionCommands(
           || payload.messageId === "STRINGID_ATTACKERFAINTED"
           ? { faintBattler: lastFaintBattler! }
           : {}),
+        ...(payload.messageId === "STRINGID_ATTACKERFAINTED" && (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 && explosionAttackerFaintPrint(events, index) ? { explosionAttackerFaint: true as const } : {}),
         noCursor: TERMINAL_SEAM_QUOTE_MESSAGE_IDS.has(payload.messageId),
         // rar1: Scene ON accepts its press 1 row later (print + glyph count, as the ROM; labs rar1-roar[b]-{onix,pikachu,butterfree}-on: base -2 on the odd press grid, 0 after; T2 s2 d11 -17);
         // Scene OFF is exact at the old row (the same labs -off: +2 with the lead), so it keeps it.
