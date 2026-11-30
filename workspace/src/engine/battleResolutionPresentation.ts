@@ -3815,7 +3815,8 @@ function previousActionBodyIsPlaceholder(events: readonly BattleKernelSemanticEv
     if (e.provenance?.sourceLabel === "BattleScript_MoveEnd") return false;
     const payload = e.payload;
     if (payload.kind === "animation" && payload.animationId === "MOVE_ANIMATION") {
-      return !bodyLeadRuleApplies(battleMoveAnimationRequest(singlesBattler(payload.battler ?? -1, "two-turn previous body"), payload.target, payload.arguments).moveId);
+      const previousMove = battleMoveAnimationRequest(singlesBattler(payload.battler ?? -1, "two-turn previous body"), payload.target, payload.arguments).moveId;
+      return previousMove !== MOVE_REST && !bodyLeadRuleApplies(previousMove);
     }
   }
   return false;
