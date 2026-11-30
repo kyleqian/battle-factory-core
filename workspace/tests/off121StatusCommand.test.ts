@@ -234,7 +234,8 @@ describe("off121: the Scene OFF status command on production census routes", () 
     const on = [11, 12].flatMap((seed) => battleStatuses(seed, "on"));
     expect(on.length).toBeGreaterThan(5);
     // rep203 (fnt201, docs/fnt201-faint-timing.md): the faint script's `cleareffectsonfaint` status is one instruction row in both scenes (pinned, not hidden).
-    for (const s of on) expect(s.frames).toBe(s.faintClear ? 1 : s.animated ? s.deltaPrint : 32);
+    // rhp1 (docs/aud251-s11-scoreboard-refresh.md): Rest's status (the trysetrest write) is the 38-row OFF pause in Scene ON too (rst1-pl-dig-s1-on: second print 1219, status 1181).
+    for (const s of on) expect(s.frames).toBe(s.faintClear ? 1 : s.animated ? s.deltaPrint : s.label === "BattleScript_EffectRest" ? 38 : 32);
     expect(on.filter((s) => s.faintClear).length).toBeGreaterThan(0);
     expect(on.filter((s) => s.animated).length).toBeGreaterThan(0);
     expect(on.filter((s) => !s.animated && !s.faintClear).length).toBeGreaterThan(0);
