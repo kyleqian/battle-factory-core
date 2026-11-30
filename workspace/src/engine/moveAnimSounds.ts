@@ -197,6 +197,7 @@ const MOVE_WILL_O_WISP = 261;
  * Transform in both scenes; the frame catcher fcm1 runs): the generic clock put Substitute's SEs 7 rows late (its lead is presented as scriptLeadFrames, so the
  * body is drawn on the ROM's rows: SE_M_ATTRACT 2 rows before the first shrink row on the ROM, 5 after on ours), Transform's 5 late and Will-O-Wisp's 1 early.
  */
+const SUBSTITUTE_SCENE_ON_SOUND_LATE_ROWS = 1;
 const SCRIPT_START_CLOCK_MOVE_IDS: ReadonlySet<number> = new Set([MOVE_TRANSFORM, MOVE_SUBSTITUTE, MOVE_WILL_O_WISP]);
 /**
  * mxp1: Self-Destruct / Explosion present the ROM's gAnimScriptActive rise as body age 0 (window = A, no lead), so script row 0 is age 1 and the
@@ -230,7 +231,9 @@ export function emitMoveAnimSounds(after: BattleResolutionPresentationState | nu
   } as const;
   const soundLag = NO_SOUND_LAG_MOVE_IDS.has(request.moveId) ? 0 : AGE_TO_SOUND_ROWS + (SOUND_EXTRA_LAG_ROWS.get(request.moveId) ?? 0);
   const genericRow = age - FIRST_COMMAND_AGE - soundLag - source.swapInRows;
-  const start = SCRIPT_START_CLOCK_MOVE_IDS.has(request.moveId) ? moveAnimationScriptStartRow(segment, command.eventSequence) : null;
+  const scriptStart = SCRIPT_START_CLOCK_MOVE_IDS.has(request.moveId) ? moveAnimationScriptStartRow(segment, command.eventSequence) : null;
+  // sws1: Scene ON Substitute's body SEs (SE_M_ATTRACT, the two 125s) are 1 row early on the script clock (ROM labs dlk1-jynx-bodies-player-on, jyx1-jynx-doll-player-on); Scene OFF's mvs1 start is exact.
+  const start = scriptStart !== null && request.moveId === MOVE_SUBSTITUTE && (after.segments[0]?.beforeRules.rulesContext.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 ? scriptStart + SUBSTITUTE_SCENE_ON_SOUND_LATE_ROWS : scriptStart;
   const scriptRow = start === null ? genericRow : after.lifecycle.phaseElapsed - (command.timing.seGateFrames ?? 0) - start;
   const ops = variantOf(request.moveId, request.turn, request.attacker === 0 ? 0 : 1, { picY: source.picOffsetY, topY: source.topY, rolloutCounter: request.rolloutCounter, damage: request.damage, attackerElevation: source.attackerElevation, attackerHpQuarter: source.attackerHpQuarter });
   emitQuietBgmRows(request.moveId, source.singBodyRows, scriptRow, frontierBrain);

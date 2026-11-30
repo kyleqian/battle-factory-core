@@ -128,12 +128,13 @@ describe("ROM labs: ours equals the ROM's SE rows", () => {
         // BattleScript_EffectSubstitute runs `ppreduce` before `attackstring`. sbm1: the used-print lead and the action transition now skip that
         // `ppreduce` event (as for Solar Beam in sun), so the ROM's used print and body are no longer one row later than this stage's: Scene OFF's SEs
         // are on the ROM rows (0, 41, 66; they were -1 / 40 / 65), and Scene ON's drawn shrink is on the ROM's first shrink row (64; ours was 63).
-        // Scene ON's SEs stay the one row early of the hcr2c tick lead (min(u - 2, 2) = 2 where the ROM needs 1), the sbm1 SE 201 residual.
-        expect(ours.map((e) => e.frame - romRows[0]!.frame)).toEqual(scene === "on" ? [-1, 40, 65] : [0, 41, 66]);
+        // sws1: Scene ON's SEs were one row early of the ROM's (the hcr2c tick lead min(u - 2, 2) = 2 where the ROM needs 1; labs dlk1-jynx-bodies-player-on and
+        // jyx1-jynx-doll-player-on, 15 T2W s2440 rows); the script clock now starts one row later in Scene ON (SUBSTITUTE_SCENE_ON_SOUND_LATE_ROWS): the ROM rows in both scenes.
+        expect(ours.map((e) => e.frame - romRows[0]!.frame)).toEqual([0, 41, 66]);
         if (side === "player") {
           // The drawn body: the player's battler first changes 2 rows after SE_M_ATTRACT (the ROM: SE 62, shrink 64).
           const firstShrink = [...lab.playerAreaChanged].filter((f) => f > ours[0]!.frame - 10).sort((a, b) => a - b)[0];
-          expect(firstShrink! - ours[0]!.frame).toBe(scene === "on" ? 3 : 2);
+          expect(firstShrink! - ours[0]!.frame).toBe(2);
         }
       });
     }
@@ -200,10 +201,11 @@ describe("METRONOME -> SUBSTITUTE (the frame catcher's s36-off-ws case, staged)"
       expect(body!.afterMetronome).toBe(true);
       expect(body!.live).toBe(true);
       expect(body!.scriptStart).toBe(8);
-      expect(body!.ses).toEqual(["8:226:-64", "49:125:-64", "74:125:-64"]);
+      const rows = scene === "on" ? [9, 50, 75] : [8, 49, 74]; // sws1: Scene ON's Substitute SEs start one row after the script start
+      expect(body!.ses).toEqual(rows.map((r, i) => `${r}:${i === 0 ? 226 : 125}:-64`));
       // The stamped frames too (the sound log's clock): METRONOME's print makes this a ruled turn (u = 2), and the box's hcr1b Scene OFF one-tick lead
       // stamped these SEs on rows 7 / 48 / 73 after the merge; mvs1's script clock is fitted to the ROM's SE rows already (usedMoveBodySoundLeadOf).
-      expect(body!.stampedSes).toEqual(["8:226:-64", "49:125:-64", "74:125:-64"]);
+      expect(body!.stampedSes).toEqual(rows.map((r, i) => `${r}:${i === 0 ? 226 : 125}:-64`));
       expect(body!.shrinkRow).toBe(10);
     });
   }
@@ -295,7 +297,7 @@ describe("METRONOME -> TRANSFORM and the direct Substitute on census battles, bo
       expect(subs.length).toBe(2);
       for (const sub of subs) {
         expect(sub.scriptStart).toBe(8);
-        expect(sub.ses).toEqual(["8:226:63", "49:125:63", "74:125:63"]);
+        expect(sub.ses).toEqual((scene === "on" ? [9, 50, 75] : [8, 49, 74]).map((r, i) => `${r}:${i === 0 ? 226 : 125}:63`));
       }
     });
   }
