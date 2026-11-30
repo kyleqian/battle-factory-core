@@ -63,7 +63,7 @@ const SPECS: Array<{ name: string; ids: number[]; delta: number; rows: number }>
   { name: "safeguard-player", ids: [225, 102], delta: 0, rows: 2 },
   { name: "lovelykiss-player", ids: [200, 226], delta: 0, rows: 2 },
   { name: "crunch-player", ids: [161], delta: 0, rows: 2 },
-  { name: "recover-player", ids: [140, 179], delta: -2, rows: 4 },
+  { name: "recover-player", ids: [140, 179], delta: 0, rows: 4 /* rsx1: Recover sound-clock lead +2 (lab aud242k-recover-player-on: SE 140 / 179 on the ROM rows 1087 / 1100 / 1114 / 1207) */ },
 ];
 
 describe("move-animation SEs of the aud242k lifetimes", () => {

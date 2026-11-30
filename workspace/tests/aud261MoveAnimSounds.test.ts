@@ -58,7 +58,7 @@ describe("Extreme Speed (aud261)", () => {
   }
 });
 
-// AnimMilkBottle_Step1 (battle_anim_effects_1.c:4003-4062, simulated by milkBottleDestroyCall) gates the wait before the thin ring: ROM 142 x3 (+14, +36), 225 +62, 179 +94 (the Healing blue stars); ROM minus ours -2 on both sides (status-move class). The window is the second turn: the first fails at full HP.
+// AnimMilkBottle_Step1 (battle_anim_effects_1.c:4003-4062, simulated by milkBottleDestroyCall) gates the wait before the thin ring: ROM 142 x3 (+14, +36), 225 +62, 179 +94 (the Healing blue stars); ROM minus ours was -2 on both sides (status-move class). rsx1: ROM minus ours is now 0 (HEAL_BODY_SOUND_EXTRA_LEAD 208 = 2; ROM rows 1135 / 1149 / 1171 / 225 1197 / 179 1229 player, +4 opponent). The window is the second turn: the first fails at full HP.
 describe("Milk Drink (aud261)", () => {
   it("the table entry: CRABHAMMER SEs at 54 / 68 / 90, MILK_DRINK at 116, ABSORB_2 at 148, ungated", () => {
     expect(timing.moves[208]!.label).toBe("Move_MILK_DRINK");
@@ -72,7 +72,7 @@ describe("Milk Drink (aud261)", () => {
       const romRows = rom.events.filter((e) => e.kind === "se" && ids.includes(e.id as number));
       expect(romRows.map((e) => e.frame - romRows[0]!.frame)).toEqual([0, 14, 36, 62, 94]);
       expect(romRows.every((e) => e.pan === pan)).toBe(true);
-      expect(expectConstantOffset(rom, ids, 5)).toBe(-2);
+      expect(expectConstantOffset(rom, ids, 5)).toBe(0);
     });
   }
 });

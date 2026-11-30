@@ -9665,6 +9665,9 @@ const PLAIN_BODY_SOUND_LEAD_MIN_L = 4;
 const MOVE_BODY_SOUND_CLOCK_LEAD = 7;
 // pml1: Shadow Ball 247's body SEs (Move_SHADOW_BALL: fadetobg BG_GHOST, waitbgfadein, delay 15, then SE_M_MIST x5 and SE_M_SAND_ATTACK) are 1 row after the plain shape-A tick in the ROM labs and 28 of 29 corpus windows
 const SHAPE_A_BODY_SOUND_LATE_ROWS: ReadonlyMap<number, number> = new Map([[247, 1]]);
+// rsx1: Recover 105 (Move_RECOVER: loopsewithpan SE_M_MEGA_KICK x3, then the absorb SE) and Milk Drink 208 (Move_MILK_DRINK: SE_M_CRABHAMMER x3, SE_M_MILK_DRINK, ...) run their body SEs 2 rows after the ROM's on the generic clock
+// (labs aud242k-recover-player-on, etp3-recoverls4-on, aud261-milkdrink-{player,opponent}-on, etp3-milkdrinkls2-on: every body SE +2; 10 of 10 corpus windows for Recover): a 2-tick extra sound lead. Softboiled 135 is exact, Moonlight / Synthesis are +4 / +1 on two SEs only (not this shape).
+const HEAL_BODY_SOUND_EXTRA_LEAD: ReadonlyMap<number, number> = new Map([[105, 2], [208, 2]]);
 /**
  * ohr1 (Scene OFF; ROM s499 d23 / s7295 / s830, the hse1m "pre-move head" windows): the pre-move head prints that attackcanceler jumps to
  * (MoveUsedIsConfused / ConfusedNoMore / InLove, kernel u = 2 .. 5) are `printstring` rows at commit + 6 + u like the used print, so
@@ -9832,7 +9835,7 @@ export function usedMoveBodySoundLeadOf(state: BattleResolutionPresentationState
   // b4l: a c-lead body presents its lead for real, so the sound clock follows it (`lse2BodySoundAgeShift`, L - 7) and the 7 - L tick lead is dropped.
   if (C_LEAD_WINDOW_ADJUST.has(command.animation.moveId)) return 0;
   if (lead >= PLAIN_BODY_SOUND_LEAD_MIN_L && MHS1_SHAPE_A_MOVE_IDS.has(command.animation.moveId)) return MHS1_BODY_SOUND_TICK_LEAD;
-  if (lead < PLAIN_BODY_SOUND_LEAD_MIN_L || lse2BodySoundAgeShift(command.animation.moveId, lead) !== 0) return base;
+  if (lead < PLAIN_BODY_SOUND_LEAD_MIN_L || lse2BodySoundAgeShift(command.animation.moveId, lead) !== 0) return base + (HEAL_BODY_SOUND_EXTRA_LEAD.get(command.animation.moveId) ?? 0);
   return MOVE_BODY_SOUND_CLOCK_LEAD - lead - (SHAPE_A_BODY_SOUND_LATE_ROWS.get(command.animation.moveId) ?? 0);
 }
 function usedMovePrintLeadAdjust(state: BattleResolutionPresentationState, handoff: BattleResolutionConfirmHandoff): number {
