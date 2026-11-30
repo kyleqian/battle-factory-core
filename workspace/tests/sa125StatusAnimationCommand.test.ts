@@ -365,11 +365,13 @@ describe("sa125: production routes (census seeds, Scene ON vs OFF, same gameplay
         // hyp1: after a primary sleep move's status icon (MoveEffectSleep + UpdateEffectStatusIconRet) the Chesto cure keeps the generic 32 (ROM labs hyp1-{hyp,spw}-chesto-*: the same SE 152 row as Lum, T2V s2746 d3).
         const afterSleepMove = x.events.slice(Math.max(0, at - 8), at).some((e: any) => e.provenance?.sourceLabel === "BattleScript_MoveEffectSleep") && x.events.slice(Math.max(0, at - 8), at).some((e: any) => e.payload.kind === "status-icon-update" && e.provenance?.sourceLabel === "BattleScript_UpdateEffectStatusIconRet");
         const berryCureSlp = following[0]?.payload.kind === "animation" && following[0].provenance?.sourceLabel === "BattleScript_BerryCureSlpRet" && !afterSleepMove;
-        const want = berryCureSlp ? 26 : faintClear ? 1 : animated ? offStatus[k].timing.minimumFrames : wakeUp ? (at === 0 ? Math.max(0, wakeUpExec - 3) : wakeUpRows) : thaw ? thawRows : 32;
+        // rhp1: Rest's status write (trysetrest) lasts the Scene OFF pause (ROM rst1-pl-dig-s1-on: status 1181 -> second print 1219 = 38).
+        const rest = x.events[at].provenance?.opcodeName === "B_SCR_OP_TRYSETREST";
+        const want = berryCureSlp ? 26 : faintClear ? 1 : rest ? offStatus[k].timing.minimumFrames : animated ? offStatus[k].timing.minimumFrames : wakeUp ? (at === 0 ? Math.max(0, wakeUpExec - 3) : wakeUpRows) : thaw ? thawRows : 32;
         if (wakeUp) wakeUps.push(`${at === 0 ? `head u${wakeUpExec}` : `mid ${wakeUpRows}`}->${x.c.timing.minimumFrames}`);
         expect(x.c.timing.minimumFrames, `seed ${seed} status ${k} ${print}`).toBe(want);
         if (faintClear) faintClears += 1;
-        const key = `${print}|${animated}`;
+        const key = rest ? `${print}|rest` : `${print}|${animated}`;
         table.set(key, (table.get(key) ?? new Set()).add(`32->${x.c.timing.minimumFrames}`));
       });
     }
@@ -380,7 +382,7 @@ describe("sa125: production routes (census seeds, Scene ON vs OFF, same gameplay
     expect(t["STRINGID_PKMNBADLYPOISONED|true"]).toEqual(["32->2"]);
     expect(t["STRINGID_PKMNFASTASLEEP|true"]).toEqual(["32->1"]);
     expect(t["STRINGID_TARGETFAINTED|false"]).toEqual(["32->1"]); // rep203: fnt201's cleareffectsonfaint row (was 32->32)
-    expect(t["STRINGID_PKMNWENTTOSLEEP|false"]).toEqual(["32->32"]);
+    expect(t["STRINGID_PKMNWENTTOSLEEP|rest"]).toEqual(["32->38"]); // rhp1: Rest's status was 32->32 (the second print 6 rows early)
     expect(t["STRINGID_PKMNWASDEFROSTED2|false"]).toEqual(["32->1"]); // ftp1: the natural thaw (was 32->32)
     // gsp2: the table was 32->32 for every wake-up; now the rule's frames (head: u - 3; mid-turn: the rows to the print).
     expect([...new Set(wakeUps)].sort()).toEqual(["head u3->0", "head u6->3", "head u8->5", "mid 2->2"]);
