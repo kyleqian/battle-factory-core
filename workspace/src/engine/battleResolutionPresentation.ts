@@ -3020,6 +3020,25 @@ function berryCureAfterStatusIconExecutions(events: readonly BattleKernelSemanti
   }
   return null;
 }
+const SLEEP_BERRY_CURE_SCRIPTS: ReadonlySet<string> = new Set(["BattleScript_BerryCureSlpRet", "BattleScript_BerryCureChosenStatusRet"]);
+/** hyp1: the interpreter's executions from a primary sleep move's status icon (`MoveEffectSleep` + `UpdateEffectStatusIconRet`) to a Chesto / Lum cure berry's animation, null when the berry is not that shape. */
+function berryCureAfterSleepIconExecutions(events: readonly BattleKernelSemanticEvent[], animationIndex: number): number | null {
+  const animation = events[animationIndex];
+  const execution = animation?.provenance?.instructionExecution;
+  if (animation === undefined || execution === undefined || !SLEEP_BERRY_CURE_SCRIPTS.has(animation.provenance?.sourceLabel ?? "")) return null;
+  for (let back = animationIndex - 1; back >= 0 && back >= animationIndex - 6; back -= 1) {
+    const event = events[back]!;
+    if (event.payload.kind === "message") return null;
+    if (event.payload.kind !== "status-icon-update") continue;
+    const icon = event.provenance?.instructionExecution;
+    if (event.provenance?.sourceLabel !== "BattleScript_UpdateEffectStatusIconRet" || icon === undefined || execution <= icon) return null;
+    for (let message = back - 1; message >= 0 && message >= back - 4; message -= 1) {
+      if (events[message]!.payload.kind === "message") return events[message]!.provenance?.sourceLabel === "BattleScript_MoveEffectSleep" ? execution - icon : null;
+    }
+    return null;
+  }
+  return null;
+}
 export function berryCureAfterStatusIconEarlyRows(events: readonly BattleKernelSemanticEvent[], animationIndex: number): number {
   const executions = berryCureAfterStatusIconExecutions(events, animationIndex);
   return executions === null ? 0 : Math.max(0, BERRY_CURE_AFTER_STATUS_ICON_ROWS - executions);
@@ -3292,6 +3311,20 @@ function itemHealAfterRecoilMessage(events: readonly BattleKernelSemanticEvent[]
   let before = itemIndex - 1;
   while (before >= 0 && events[before]!.provenance?.sourceLabel === "BattleScript_MoveEnd") before -= 1;
   return before >= 0 && before !== itemIndex - 1 && events[before]!.payload.kind === "message" && events[before]!.provenance?.sourceLabel === "BattleScript_DoRecoil";
+}
+/**
+ * hyp1 (ROM labs hyp1-eqsb-on / hyp1-eqsb-f-on, a Shell Bell holder's Earthquake; T2V s7770 d54): the bell's `ItemHealHP_Ret` runs nested in the hit-all loop
+ * (`DoHitAllWithUndergroundBonus+0x20`), not from MoveEnd. Its animation opens at the script's own `+0x7` row (the engine's command start is exact, 759 / 759) and the first
+ * SE 152 follows by 8 rows, so the continue lead 9 is 9 rows too long (ROM SE 152 / 228 / 102 and the print 767 .. 973, engine 776 .. 982: +9 on both sides). Scene ON only (the caller): the OFF print starts 10 rows late there but its bar and the turn end are exact, so the hold is left alone.
+ */
+export const HELD_ITEM_AFTER_HIT_ALL_LEAD_DELTA = 9;
+function itemHealAfterHitAllLoop(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  for (let back = index - 1; back >= 0; back -= 1) {
+    const label = events[back]!.provenance?.sourceLabel;
+    if (label === "BattleScript_ItemHealHP_Ret" || label === "BattleScript_MoveEnd") continue;
+    return HIT_ALL_LOOP_SCRIPTS.has(label ?? "");
+  }
+  return false;
 }
 function heldItemEffectOffHoldFrames(
   events: readonly BattleKernelSemanticEvent[],
@@ -8528,6 +8561,7 @@ export function projectBattleResolutionCommands(
         : baseLead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && CONFUSION_CURE_BERRY_SCRIPTS.has(event.provenance?.sourceLabel ?? "") && heldItemEffectAfterPrintLead(events, index) !== null
           ? heldItemEffectAfterPrintLead(events, index)!
         : baseLead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && itemHealAfterMirrorCoatHit(events, index) ? baseLead + HELD_ITEM_AFTER_MIRROR_COAT_LEAD_ROWS
+        : baseLead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && itemHealAfterHitAllLoop(events, index) ? baseLead - HELD_ITEM_AFTER_HIT_ALL_LEAD_DELTA
         : baseLead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && itemHealAfterResultMessage(events, index, baseLead)
           ? baseLead - HELD_ITEM_AFTER_MESSAGE_LEAD_DELTA_ON
         : baseLead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && heldItemEffectMessageToMoveEndRows(events, index) !== null
@@ -8819,7 +8853,7 @@ export function projectBattleResolutionCommands(
         before: beforeRules.battlers[battler]!.status1,
         after: payload.status1,
         timing: sceneOffStatus !== null ? Object.freeze({ minimumFrames: sceneOffStatus })
-          : events[index + 1]?.payload.kind === "animation" && events[index + 1]!.provenance?.sourceLabel === BERRY_CURE_SLP_SCRIPT
+          : events[index + 1]?.payload.kind === "animation" && events[index + 1]!.provenance?.sourceLabel === BERRY_CURE_SLP_SCRIPT && berryCureAfterSleepIconExecutions(events, index + 1) === null
             ? Object.freeze({ minimumFrames: BERRY_CURE_SLP_STATUS_FRAMES }) : STATUS_TIMING,
       }));
       continue;

@@ -362,7 +362,9 @@ describe("sa125: production routes (census seeds, Scene ON vs OFF, same gameplay
         const thaw = x.events[at].provenance?.opcodeName === "B_SCR_OP_ATTACKCANCELER" && (print === "STRINGID_PKMNWASDEFROSTED2" || print === "STRINGID_PKMNWASDEFROSTEDBY");
         const thawRows = thaw ? x.events[at + 1].provenance.instructionExecution - x.events[at].provenance.instructionExecution : 0;
         // tnl1 (tnm1 B): the MoveEnd status write of a Chesto Berry cure (BattleScript_BerryCureSlpRet's HELD_ITEM_EFFECT follows) lasts 26: ROM MoveEnd+0x0 -> the animation epoch (Rest lab 1416 -> A0 1420).
-        const berryCureSlp = following[0]?.payload.kind === "animation" && following[0].provenance?.sourceLabel === "BattleScript_BerryCureSlpRet";
+        // hyp1: after a primary sleep move's status icon (MoveEffectSleep + UpdateEffectStatusIconRet) the Chesto cure keeps the generic 32 (ROM labs hyp1-{hyp,spw}-chesto-*: the same SE 152 row as Lum, T2V s2746 d3).
+        const afterSleepMove = x.events.slice(Math.max(0, at - 8), at).some((e: any) => e.provenance?.sourceLabel === "BattleScript_MoveEffectSleep") && x.events.slice(Math.max(0, at - 8), at).some((e: any) => e.payload.kind === "status-icon-update" && e.provenance?.sourceLabel === "BattleScript_UpdateEffectStatusIconRet");
+        const berryCureSlp = following[0]?.payload.kind === "animation" && following[0].provenance?.sourceLabel === "BattleScript_BerryCureSlpRet" && !afterSleepMove;
         const want = berryCureSlp ? 26 : faintClear ? 1 : animated ? offStatus[k].timing.minimumFrames : wakeUp ? (at === 0 ? Math.max(0, wakeUpExec - 3) : wakeUpRows) : thaw ? thawRows : 32;
         if (wakeUp) wakeUps.push(`${at === 0 ? `head u${wakeUpExec}` : `mid ${wakeUpRows}`}->${x.c.timing.minimumFrames}`);
         expect(x.c.timing.minimumFrames, `seed ${seed} status ${k} ${print}`).toBe(want);
