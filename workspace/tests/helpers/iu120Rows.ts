@@ -75,7 +75,8 @@ export const ONT193_SCRIPT_TAIL_FRAMES: ReadonlyMap<number, number> = new Map(Ob
   // bwf1: Fake Tears 313 (S-lead, trail -1: scriptTailRows 6 - 1).
   313: 5,
   // cfx1 (fpl1 / ssm1 51a5d3d23): Psych Up 244 joins the S-lead moves with the -1 trail (6 - 1): lab ztl1-psychup-player-on, body command 187 rows = ROM print 251 exact.
-  244: 5 }).map(([id, frames]) => [Number(id), frames]));
+  // pml1: Skill Swap 285 (S-lead 3 + script tail 4 + trail -1 = 6 rows past the live window): labs prep22 / prep33 / mechanic-skill-swap-*, print 271 exact.
+  244: 5, 285: 6 }).map(([id, frames]) => [Number(id), frames]));
 export function ont193ScriptTail(id: number): number {
   return ONT193_SCRIPT_TAIL_FRAMES.get(id) ?? 0;
 }
@@ -97,7 +98,7 @@ const shapeA = (id: number): Iu120BodyRule => ({ lead: SHAPE_A_LEADS.get(id) ?? 
 // holds (lead included) shrinks by it: the row total is unchanged, so `hpd4BodyRows` adds nothing for them.
 export const S_LEAD_RULE_IDS: ReadonlySet<number> = new Set([
   104, 182, 113, 240, 184, 108, 201, 204, 219, 266, 28, 241, 213, 97, 334, 230, 151, 133, 258, 14, 203, 197, 349, 254, 215, 107, 281, 180, 288, 195, 115, 103,
-  277, 178, 43, 39, 148, 106, 275, 112, 321, 259, 319, 271, 339, 294, 272, 50, 269, 116, 191, 193, 194, 297, 313, 244,
+  277, 178, 43, 39, 148, 106, 275, 112, 321, 259, 319, 271, 339, 294, 272, 50, 269, 116, 191, 193, 194, 297, 313, 244, 285,
 ]);
 // b4l c-lead (test-side copy of production's C_LEAD_WINDOW_ADJUST + the kernel lead L = A0 - R - 3, ROM-measured by b4m / b4l): the lead rows are presented in front of the body, the window adjust
 // (ROM next command - engine next command) after it. Thunder Wave 86 / Stun Spore 78 / Sleep Powder 79 (9 / 9 / 7, +0), Sing 47 (7, +3), Grasswhistle 320 (7, -2), Confuse Ray 109 (6, +2),
@@ -128,7 +129,7 @@ export const LIVE_MOVE_LEADLESS_TAIL_ROWS: ReadonlyMap<number, number> = new Map
 // sta5: ids whose age holds the last body row through the tail (test-side copy of production's STA5 status-tail class).
 export const STA5_STATUS_TAIL_IDS: ReadonlySet<number> = new Set([260, 207, 147, 92, 95]);
 // lpm1 / mhl1 (test-side copy of production's LSE4_WINDOW_SHORT_ROWS for the shape-A ids): Luster Purge 295 / Signal Beam 324 are one row short of the ROM's A + 1 (hit SE 401 / 213, hp row 249). wfb1: Bind 20 (-3: the adapter window is 4 rows past the ROM A) and Sand Tomb 328 (+1) are the trapping moves' first hit terms.
-export const SHAPE_A_WINDOW_SHORT_ROWS: ReadonlyMap<number, number> = new Map([[295, 1], [324, 1], [20, -3], [328, 1]]);
+export const SHAPE_A_WINDOW_SHORT_ROWS: ReadonlyMap<number, number> = new Map([[295, 1], [324, 1], [20, -3], [328, 1], [247, 3]]);
 function hpd4BodyTail(id: number, side: Iu120Side, duration?: number): number {
   const tail = IU120_BODY_RULES.get(id)?.tail;
   if (tail === undefined) return 0;

@@ -1400,3 +1400,69 @@ Base `d07623dd2` (master). Evidence (git-ignored): `.integration/evidence/rsk1/`
 **Left.** (1) A lab for the T2V s5090 d9 shape: foe Oran / Sitrus heal chain at turn end, then the Toxic + Lum chain next turn (two held-item chains), then Solar Beam in sun (Drought lead). (2) The first print of the turn after a second-mover cure berry is -3 ON / -4 OFF in `rsk1-toxsb-s1` (one lab; needs a second seed / shape before a rule). (3) Super-effective hit + Rough Skin is +1, crit + Rough Skin -1 (D4-size). (4) Rough Skin hp commands after a Focus Band / Shell Bell / drain are unmeasured.
 
 **Verification.** Importers of `battleResolutionPresentation.ts` / `iu120Rows` and every test mentioning Rough Skin / psm1 / flc1 (325 files, 2 workers, three runs) green; `randomRoundSoak*` (the ISSUES #89 Baton Pass pin did not drift), `lbrd`, `iu120RowsMirror`, `tests/animation/live*`, ais5 / snd1 / aud252 / aud248 and the cure-berry tests green (33 files). No timing table changed (`iu120Rows.ts` unchanged: the tail is an inline hp-command rule, not a mirrored table).
+
+## pml1: t2k17 leads 3, 4 and 5 (S11, Scene ON first, OFF checked)
+
+Base fold-e f25b2981e (the t2k17 scoreboard). Presentation timing only; census seeds 0..199 `eventsDigest` + error identical 200/200 in both scenes (`.integration/evidence/pml1/cen`). Commits: 918fb109f / 156ac50ca (a, tried and reverted), 63686137f (b), 0f129e213 (c).
+
+**(a) Confuse Ray 109 (`C_LEAD_WINDOW_ADJUST`): not landed.** Labs `tools/battle-lab/pml1-cr-*` (7) said adjust 1, but the corpora say 2: the ROM body (Move_CONFUSE_RAY, `data/battle_anim_scripts.s`) is 268 or 269 rows after the first action by window, so adjust 2 is exact in most windows (888 of 1152 SE 176 rows exact). With adjust 1, T2W ON mass went 2273 -> 2343 and SE 176 114 -> 180 exact. Reverted (156ac50ca); the t2k17 permoveAgg gain for it (230) counted only non-exact windows, so it overstated the rule. Selection-bias lesson: score total mass / idDeltas, not permoveAgg.
+
+**(b) Shadow Ball 247 (Move_SHADOW_BALL: fadetobg BG_GHOST, waitbgfadein, delay 15, SE_M_MIST x5, SE_M_SAND_ATTACK).** `LSE4_WINDOW_SHORT_ROWS` 247: +3 (hit command / hit SE 13 and later ROM rows are 3 rows after the engine's shape-A window: A end -> hitanimation +4), and `SHAPE_A_BODY_SOUND_LATE_ROWS` 247: 1 (the body SEs 168 x5 / 159 are 1 row after the plain shape-A tick). Labs: lead3-shadowball-player-on 12 -> 0, pml1-sb-pfirst 24 -> 0, pplain 9 -> 0, ohit / phit 8 -> 1, t2first 11 (+1 on the later windows: the 268/269 ROM variation again, first mover versus later action on turn 1). `tests/hpf3CurseTickSe.test.ts` etp1-curse-on encoded the old -3 carry (1072 vs ROM 1075) and now expects 1075. Pin: `tests/pml1ShadowBall.test.ts` (fails without the rule).
+
+**(c) Skill Swap 285 (Move_SKILL_SWAP, SE_M_SKILL_SWAP x3).** Joins `LEAD4_S_LEAD_MOVE_IDS` (lead 3) with `LIVE_MOVE_SCRIPT_TAIL_TRAIL_ROWS` `[285, -1]` (S-lead alone dropped the tail: no trail, post 0); the default sound clock lead 7 is exact. Labs prep22 / prep33 / mechanic-skill-swap-* (6): mass 12 -> 0 ON, OFF unchanged; SE 217 x3 114 / 138 / 163 (was +4), print 271 exact. iu120 mirror: `S_LEAD_RULE_IDS` + 285, `ONT193_SCRIPT_TAIL_FRAMES` 285: 6 (3 lead + 4 tail - 1 trail). Pin: `tests/pml1SkillSwap.test.ts`.
+
+| Corpus ON mass | base | after | | OFF mass | base | after |
+|---|---|---|---|---|---|---|
+| T2 | 1701 | 1671 | | T2 | 290 | 290 |
+| T2U | 755 | 541 | | T2U | 199 | 199 |
+| T2V | 2021 | 1976 | | T2V | 301 (t2k17 961 is stale) | 301 |
+| T2W | 2273 | 2087 | | T2W | 161 | 161 |
+| T2X | 1030 | 936 | | T2X | 290 | 290 |
+| T2Y | 815 | 756 | | T2Y | 143 | 143 |
+| T2Z | 1204 | 1053 | | T2Z | 175 | 175 |
+| T2T (held out) | 691 | 640 | | T2T | 125 | 125 |
+
+0 missing / 0 extra everywhere. No window worse beyond +-2 rows.
+
+**Left.** The stat-down SE 245 sits at -64 in `pml1-sb-pstat` / `ostat` (mass 525; a Growl-predecessor lead, not Shadow Ball). The turn-1 first-mover versus later-action 1-row ROM variation (Confuse Ray, Shadow Ball t2first) has no constant. Evidence: `.integration/evidence/pml1/` (copied to the main checkout).
+
+## btn2
+
+Step from t2k17's ranked leads (ISSUES #219 / S11 sound timing). Base fold-e 20f1e14d1. Evidence `.integration/evidence/btn2/` (ignored by git; summaries copied into the main checkout's `.integration/evidence/btn2/`). Labs `tools/integration/btn2/makeLabs.py` / `cloneLabs.py` (generate `tools/battle-lab/btn2-*` from snd3-batonpass-opp-on), scoring `score8.sh`, per-window diff `rowDiff.py BASE AFTER SEED SCENE`.
+
+**Lead 2: the first row of the next action after a Baton Pass switch-in (T2V s7770 d59, 13 rows early).** ROM chain (`BattleScript_EffectBatonPass`): printstring +0x30, switchinanim +0x33, waitstate, switchineffects, goto MoveEnd. The ROM's MoveEnd+0 is the transition's E + 3 rows; the engine's MoveEnd receipt coincides with it, but the anchor walk-back in `actionTransitionPauseFrames` stopped at the pre-switch event, so the next action's first glyph (E + 1 + d + n + 6 + u, trn176 / 178 / 181) opened 3 rows early plus the per-species switch-in tail. Rule: a foe-side `switch-in-animation` event whose `sourceLabel` is `BATON_PASS_SCRIPT_LABEL`, immediately before the MoveEnd receipt, anchors the transition, with `BATON_PASS_SWITCH_IN_ANCHOR_ROWS = 3` (aae3f08c3, narrowed in 35b0be4d1). **Foe side only:** the first cut also fired for the player's party-menu Baton Pass and made T2X ON worse (1029 -> 1112; s4037 res22 and s7778 res11 +2 / +3 -> +15 / +14), so it was narrowed and the whole 8-corpus scoring redone (first-cut output kept as `after-firstcut-invalid/`, not used). The player's Baton Pass was already aligned.
+
+**Lead 7: Ice Beam after Earthquake at -4 / -3 (T2 s6079 d0, T2Y s4287 d23).** Not a transition-row issue: the window is a critical hit on a neutral Earthquake (no effectiveness print). The hit-all loop `BattleScript_DoHitAllWithUndergroundBonus` runs `datahpupdate(+0x13); critmessage(+0x15); waitmessage LONG(+0x16); resultmessage(+0x19); waitmessage LONG(+0x1a); printstring STRINGID_EMPTYSTRING3; waitmessage 1(+0x20)`; with no result print the ROM still spends 4 rows of resultmessage / waitmessage before the empty box that the engine skipped. Rule: `HIT_ALL_CRIT_TO_BOX_HANDOFF_ROWS = 4` (`hitAllCritMessageBeforeBox`: a STRINGID_CRITICALHIT message in a hit-all loop script followed by the same script's STRINGID_EMPTYSTRING3 message), wired into the `critHandoff` chain next to `HIT_ALL_RESULT_TO_BOX_HANDOFF_ROWS = 2` (c678f395d).
+
+**Labs** (`labCompare.sh --rows`, `--match-damage --max-seed 12000` for the crit labs; ENG - ROM mass over matched SE rows, base -> after):
+- Foe Baton Pass (btn2-slam-*, 8 labs, three replacement species): ON 52 / 26 / 13 per lab -> 0 (summary mass 52 -> 0; first glyph rows match); OFF 19 -> 6 (the remainder is a pre-existing -3 chain offset in the Scene OFF send-in, not part of this rule).
+- Earthquake crit then Ice Beam (Scope Lens Dugtrio vs Snorlax; ROM crit seeds 15 player-side, 5 foe-side; engine seeds 1988 / 2286): pl-s15 ON 1752 -> 0, OFF 146 -> 0; fo-s5 ON 168 -> 0, OFF 0.
+- Window anchors: ROM crit print 458, Ice Beam print 559, SE 14 at 618 (pl-s15 ON; OFF 281 / 382 / 448); fo-s5 ON 464 / 565 / 620 (OFF 287 / 388 / 450).
+- Other crit seeds (fo s2..17, pl s2..25) are the seed scan: no ROM crit, or the engine could not reproduce the roll (NOSEED up to 1500; found at 12000).
+
+**Corpora** (`score8.sh` x 2 scenes, nohup + polled; TOTAL exact / offset / mass, 0 missing / 0 extra everywhere, aligned seeds 25 / 24 (T2) and 12 (others) identical to the base; base = fold-e 20f1e14d1, after = c678f395d):
+
+| corpus | ON base -> after | OFF base -> after |
+|---|---|---|
+| T2 | 4675 / 1202 / 1701 -> 4691 / 1186 / 1633 | 959 / 174 / 290 -> 964 / 169 / 253 |
+| T2X | 2067 / 624 / 1029 = | 389 / 117 / 290 = |
+| T2Y | 2081 / 493 / 815 = | 385 / 77 / 143 = |
+| T2Z | 2375 / 643 / 1200 = | 473 / 79 / 172 = |
+| T2W | 2966 / 1226 / 2273 -> 2982 / 1210 / 2209 | 518 / 111 / 161 = |
+| T2V | 1945 / 859 / 2020 -> 1954 / 850 / 1837 | 439 / 103 / 301 -> 439 / 103 / 275 |
+| T2U | 1441 / 395 / 755 = | 352 / 71 / 199 = |
+| T2T (held out, check only) | 1847 / 386 / 686 = | 437 / 67 / 125 = |
+
+Per-seed windows that moved (ON mass): T2 s97 59 -> 51, s1415 251 -> 247, s6079 121 -> 65; T2W s2324 186 -> 122; T2V s7770 480 -> 297. OFF: T2 s97 10 -> 2, s1415 51 -> 47, s6079 22 -> 10, s7682 43 -> 30; T2V s7770 89 -> 63. No seed is worse. T2Y s4287 (the second Lead 7 window) is not an aligned seed of the current T2Y corpus, so the T2Y totals do not move.
+
+**Census** 0..199, both scenes (`lsd194Census.sh` base vs HEAD, `rst197CensusDelta.py --digest`): eventsDigest + error identical 200 / 200 in ON and OFF (gameplay unchanged). The type sequence changes in 6 battles (9 changed battles in all), the extra transition / crit-handoff pause only. Commands ON 60771 / OFF 59434. tree/ copies deleted.
+
+**Verification.** Tier-1 pins: `tests/btn2BatonPassNextAction.test.ts` (6 pins on the foe Baton Pass labs, ROM SE 15 / first-glyph rows, both scenes) and `tests/btn2EarthquakeCritIceBeam.test.ts` (4 pins: pl-s15 and fo-s5, ON and OFF); all fail without their rule (the crit pins 4 / 4). Related sets green (471 files in 2 workers: every test importing `battleResolutionPresentation.ts` / `iu120Rows`, Baton Pass / switch-in / Earthquake / eqk, `randomRoundSoak*` (no re-pin needed), `lbrd`, `tests/animation/live*`, ais2 / ais5 / hse2 / snd1 / aud252 / aud248 / sa125 / sag130, `iu120RowsMirror`; plus a 78-file Earthquake / crit set). No production timing table changed, so `tests/helpers/iu120Rows.ts` is unchanged. `npm run typecheck`, `npm run test:gate` (361 files / 2851 tests over three shards) and `npm run build` pass at 3f2f08d60.
+
+**Left.**
+- The Shell Bell hp row in the Baton Pass window is not checked.
+- Baton Pass with Substitute / stat carry, and the next-turn replacement-acts-first lab (bp-fo-t2), are not measured; the player-side Baton Pass lab was not run (T2X s4037 / s7778 show it already aligned).
+- Scene OFF Baton Pass send-in has a pre-existing -3 chain offset (T2V OFF moved -26 of the -54 the lab implies; the labs' OFF remainder 6).
+- A critical Earthquake with a super-effective result (eq-ice-se-crit labs generated, not run): no crit -> result handoff was landed, only crit -> box.
+- The per-species switch-in tail residual (T2V -13 vs lab -17) is the engine's species tail chain, not this rule.
+- T2Y s4287 is not in the current corpus; its Lead 7 window is only covered by the labs.

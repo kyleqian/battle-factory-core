@@ -767,6 +767,20 @@ function hitAllResultMessageBeforeBox(events: readonly BattleKernelSemanticEvent
   const next = events[index + 1];
   return next?.payload.kind === "message" && next.payload.messageId === "STRINGID_EMPTYSTRING3" && next.provenance?.sourceLabel === label;
 }
+/**
+ * btn2 (t2k17 lead 7; ROM lab btn2-eq-ice-crit-pl-s15-on, engine seed 1988; T2 s6079 d0, T2Y s4287 d23): a hit-all loop's crit print with no effectiveness print runs
+ * `critmessage; waitmessage LONG; resultmessage; waitmessage; printstring STRINGID_EMPTYSTRING3; waitmessage 1`. After the crit print's 64-row wait the ROM spends one row on `resultmessage`,
+ * one on the `waitmessage` that has nothing to wait for and one on the `printstring` before the box's `waitmessage 1` (ROM `+0x16` ex0 473 -> wait ends 537 -> `+0x20` ex1 540): the engine's box began 3 rows
+ * early (HIT_ALL_RESULT_TO_BOX_HANDOFF_ROWS's two rows, plus the resultmessage row), 4 rows short of the ROM's `+0x20` ex1 + 1, and every later row of the action (Ice Beam's print and SEs) ran -4.
+ */
+export const HIT_ALL_CRIT_TO_BOX_HANDOFF_ROWS = 4;
+function hitAllCritMessageBeforeBox(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  const event = events[index];
+  const label = event?.provenance?.sourceLabel ?? "";
+  if (event === undefined || event.payload.kind !== "message" || event.payload.messageId !== "STRINGID_CRITICALHIT" || !HIT_ALL_LOOP_SCRIPTS.has(label)) return false;
+  const next = events[index + 1];
+  return next?.payload.kind === "message" && next.payload.messageId === "STRINGID_EMPTYSTRING3" && next.provenance?.sourceLabel === label;
+}
 const CHARGE_TURN_EMPTY_BOX_ROW_TIMING = Object.freeze({ minimumFrames: 1, holdFrames: 0 });
 
 /** fpp150: the turn opens with BattleScript_FocusPunchSetUp (CheckFocusPunch_ClearVarsBeforeTurnStarts runs before action 1). */
@@ -2071,6 +2085,15 @@ const SCENE_OFF_RETURN_TO_BALL_LEAD = -3; // 1 - FORCED_RETURN_TO_BALL_HOLD_FRAM
  * first `moveend`, n the MoveEnd sprite-visibility receipts, u the next USEDMOVE's instructionExecution).
  */
 const ACTION_TRANSITION_ROWS = 6;
+/**
+ * btn2 (t2k17 lead 2; ROM labs btn2-slam-{s10a-jolteon,s10a-onix,p27-repl-golem,p27-repl-sableye,p27-repl-shuckle,p27-player-golem}-{on,off}, T2V s7770 d59): after a Baton Pass replacement's `switchinanim; waitstate;
+ * switchineffects; goto BattleScript_MoveEnd` the engine's MoveEnd receipt already sits on the ROM's `MoveEnd+0` row (E + 3, E the last blocking row), but the next action's first glyph is 14 rows after it
+ * (next script on MoveEnd+0 + 7, attackstring +13, glyph +14: the same E + 1 + d + n + 6 + u as every action transition) and the engine printed it 13 rows early in every lab, both scenes, every replacement mon.
+ * Foe side only: the player's Baton Pass (party-menu pick; T2X s4037 d22 and s7778 d11 sit at +2 / +3 without the rule, +15 / +14 with it) is already aligned.
+ * The anchor is the switch-in-animation's execution + 3 (the receipt row the switch-in command already ends on): pause = e1 - anchor - 1 + 6 + u = 13 for the kernel's e1 = ex + 5.
+ */
+const BATON_PASS_SCRIPT_LABEL = "BattleScript_EffectBatonPass";
+const BATON_PASS_SWITCH_IN_ANCHOR_ROWS = 3;
 
 /**
  * msg175 (docs/msg175-used-message-duration.md, off148 §3 Wish): rows from the MoveEnd sprite-visibility receipt's execution to the
@@ -2511,6 +2534,11 @@ function actionTransitionPauseFrames(
       anchor = event;
       break;
     }
+    // btn2: the Baton Pass replacement's `switchinanim` + `waitstate` straight into MoveEnd (no ability / hazard print between) is an anchor too.
+    if (kind === "switch-in-animation" && event.payload.battler % 2 === 1 && index === receiptIndex - 1 && event.provenance?.sourceLabel === BATON_PASS_SCRIPT_LABEL) {
+      anchor = event;
+      break;
+    }
     if (kind === "status-animation") {
       anchor = event;
       break;
@@ -2527,6 +2555,7 @@ function actionTransitionPauseFrames(
   let anchorExecution = anchor.provenance!.instructionExecution;
   let anchorRows = 0;
   if (anchor.payload.kind === "animation" || anchor.payload.kind === "status-animation") anchorExecution += 1;
+  if (anchor.payload.kind === "switch-in-animation") anchorExecution += BATON_PASS_SWITCH_IN_ANCHOR_ROWS;
   if (anchor.payload.kind === "message") {
     if (anchor.payload.messageId === "STRINGID_USEDMOVE") return null;
     if (anchor.payload.messageId === "STRINGID_EMPTYSTRING3") {
@@ -3532,7 +3561,7 @@ const LSE2_SOUND_CLOCK_LEADS: ReadonlyMap<number, number> = new Map([[73, 7], [3
  */
 const LEAD4_S_LEAD_MOVE_IDS: ReadonlySet<number> = new Set([
   104, 182, 113, 240, 184, 108, 201, 204, 219, 266, 28, 241, 213, 97, 334, 230, 151, 133, 258, 14, 203, 197, 349, 254, 215, 107, 281, 180, 288, 195, 115, 103,
-  277, 178, 43, 39, 148, 106, 275, 112, 321, 259, 319, 271, 339, 294, 272, 50, 269, 116, 191, 193, 194, 297, 313, 244,
+  277, 178, 43, 39, 148, 106, 275, 112, 321, 259, 319, 271, 339, 294, 272, 50, 269, 116, 191, 193, 194, 297, 313, 244, 285,
 ]);
 /**
  * lse4 (docs/hpd1-hp-hold.md lse3 table): Revenge 279 and Absorb 71 join the shape-A class (lead 5, gap 4). Absorb's accepted window is 2 rows short of the ROM's len + 1 (`LSE4_WINDOW_SHORT_ROWS`).
@@ -3574,7 +3603,7 @@ const LSE4_GAP_PRINT_MOVE_IDS: ReadonlySet<number> = new Set([278, 13]);
 /** lse4 "lead-only": a body with no visible print after it (the ROM's gap is the generic action transition, played by `actionTransitionPauseFrames`): Wish 273. */
 const LSE4_LEAD_ONLY_MOVE_IDS: ReadonlySet<number> = new Set([273]);
 /** lse4: rows the accepted adapter window is short of the ROM's `len + 1` (`s`): Absorb (script runs 2 rows past the window), Razor Wind (len = live, both turns), Luster Purge 295 and Signal Beam 324 (lpm1: one row short of A + 1). Added to the rows after the body. */
-export const LSE4_WINDOW_SHORT_ROWS: ReadonlyMap<number, number> = new Map([[71, 2], [13, 1], [295, 1], [324, 1], [20, -3], [328, 1]]);
+export const LSE4_WINDOW_SHORT_ROWS: ReadonlyMap<number, number> = new Map([[71, 2], [13, 1], [295, 1], [324, 1], [20, -3], [328, 1], [247, 3]]);
 /**
  * b4l "c-lead" (docs/aud251-s11-scoreboard-refresh.md b4m / b4l): the B4 status / hit bodies whose kernel lead (the instruction rows from the used print's release to `attackanimation`,
  * ROM L = A0 - R - 3: 9 / 9 / 7 / 7 / 7 / 7 / 4 / 6 / 8 / 9 / 7) is presented in front of the body, with the lead-only class's tail plus a per-id window adjust: the rows after the body the
@@ -8269,7 +8298,7 @@ export function projectBattleResolutionCommands(
                   ?? (WAITMESSAGE_LONG_MESSAGE_IDS.has(payload.messageId) || payload.messageId === SUBSTITUTE_FADED_MESSAGE_ID
                   ? WAITMESSAGE_LONG_TIMING
                   : MESSAGE_TIMING);
-                const critHandoff = critMessageBeforeResultMessage(events, index) || dreamEaterCritMessage(events, index) ? CRIT_TO_RESULT_MESSAGE_HANDOFF_ROWS : hitAllResultMessageBeforeBox(events, index) ? HIT_ALL_RESULT_TO_BOX_HANDOFF_ROWS : multiHitResultBeforeHitsPrint(events, index) ? MULTI_HIT_RESULT_TO_HITS_PRINT_ROWS : 0;
+                const critHandoff = critMessageBeforeResultMessage(events, index) || dreamEaterCritMessage(events, index) ? CRIT_TO_RESULT_MESSAGE_HANDOFF_ROWS : hitAllResultMessageBeforeBox(events, index) ? HIT_ALL_RESULT_TO_BOX_HANDOFF_ROWS : hitAllCritMessageBeforeBox(events, index) ? HIT_ALL_CRIT_TO_BOX_HANDOFF_ROWS : multiHitResultBeforeHitsPrint(events, index) ? MULTI_HIT_RESULT_TO_HITS_PRINT_ROWS : 0;
                 const timing = focusPunchPrePassMessageTiming(events, index, base, prePassHandoffHeld) ?? safeguardProtectedMessageTiming(events, index, base) ?? tripleKickEndMessageTiming(events, index, base) ?? chargeTurnEmptyBoxTiming(events, index) ?? hitAllLoopEmptyBoxTiming(events, index)
                   ?? (critHandoff > 0 ? Object.freeze({ minimumFrames: base.minimumFrames, holdFrames: base.holdFrames + critHandoff }) : base);
                 const confuseTail = confuseResultMessageTailRows(events, index);
@@ -9578,6 +9607,8 @@ const USED_MOVE_SOUND_LEAD = 1;
 const USED_MOVE_ANIM_SOUND_LEAD_SCENE_ON = 2;
 const PLAIN_BODY_SOUND_LEAD_MIN_L = 4;
 const MOVE_BODY_SOUND_CLOCK_LEAD = 7;
+// pml1: Shadow Ball 247's body SEs (Move_SHADOW_BALL: fadetobg BG_GHOST, waitbgfadein, delay 15, then SE_M_MIST x5 and SE_M_SAND_ATTACK) are 1 row after the plain shape-A tick in the ROM labs and 28 of 29 corpus windows
+const SHAPE_A_BODY_SOUND_LATE_ROWS: ReadonlyMap<number, number> = new Map([[247, 1]]);
 /**
  * ohr1 (Scene OFF; ROM s499 d23 / s7295 / s830, the hse1m "pre-move head" windows): the pre-move head prints that attackcanceler jumps to
  * (MoveUsedIsConfused / ConfusedNoMore / InLove, kernel u = 2 .. 5) are `printstring` rows at commit + 6 + u like the used print, so
@@ -9746,7 +9777,7 @@ export function usedMoveBodySoundLeadOf(state: BattleResolutionPresentationState
   if (C_LEAD_WINDOW_ADJUST.has(command.animation.moveId)) return 0;
   if (lead >= PLAIN_BODY_SOUND_LEAD_MIN_L && MHS1_SHAPE_A_MOVE_IDS.has(command.animation.moveId)) return MHS1_BODY_SOUND_TICK_LEAD;
   if (lead < PLAIN_BODY_SOUND_LEAD_MIN_L || lse2BodySoundAgeShift(command.animation.moveId, lead) !== 0) return base;
-  return MOVE_BODY_SOUND_CLOCK_LEAD - lead;
+  return MOVE_BODY_SOUND_CLOCK_LEAD - lead - (SHAPE_A_BODY_SOUND_LATE_ROWS.get(command.animation.moveId) ?? 0);
 }
 function usedMovePrintLeadAdjust(state: BattleResolutionPresentationState, handoff: BattleResolutionConfirmHandoff): number {
   const u = usedMovePrintLeadU(state, handoff, true);
