@@ -3318,9 +3318,11 @@ function itemHealAfterRecoilMessage(events: readonly BattleKernelSemanticEvent[]
 /**
  * hyp1 (ROM labs hyp1-eqsb-on / hyp1-eqsb-f-on, a Shell Bell holder's Earthquake; T2V s7770 d54): the bell's `ItemHealHP_Ret` runs nested in the hit-all loop
  * (`DoHitAllWithUndergroundBonus+0x20`), not from MoveEnd. Its animation opens at the script's own `+0x7` row (the engine's command start is exact, 759 / 759) and the first
- * SE 152 follows by 8 rows, so the continue lead 9 is 9 rows too long (ROM SE 152 / 228 / 102 and the print 767 .. 973, engine 776 .. 982: +9 on both sides). Scene ON only (the caller): the OFF print starts 10 rows late there but its bar and the turn end are exact, so the hold is left alone.
+ * SE 152 follows by 8 rows, so the continue lead 9 is 9 rows too long (ROM SE 152 / 228 / 102 and the print 767 .. 973, engine 776 .. 982: +9 on both sides). Scene ON only (the caller); the OFF print's own 10 rows are HIT_ALL_LOOP_ITEM_HEAL_OFF_PRINT_EARLY_ROWS.
  */
 export const HELD_ITEM_AFTER_HIT_ALL_LEAD_DELTA = 9;
+/** ofr1 (ROM labs hyp1-eqsb-{,f-,none-,none-f-}off, T2V s7770 d54): Scene OFF, the bell's print starts 10 rows before the engine's 45-row hold ends; its bar and the turn end are exact, so the message hold takes the 10 rows back. */
+const HIT_ALL_LOOP_ITEM_HEAL_OFF_PRINT_EARLY_ROWS = 10;
 function itemHealAfterHitAllLoop(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
   for (let back = index - 1; back >= 0; back -= 1) {
     const label = events[back]!.provenance?.sourceLabel;
@@ -8283,6 +8285,9 @@ export function projectBattleResolutionCommands(
             heldItemHold = Math.max(1, printExecution - boxExecution + 1 - presentedFramesSinceMessage(commands, loopHealBox.sequence));
           }
         }
+        if (heldItemHold !== null && loopHealBox === null && itemHealAfterHitAllLoop(events, index)) {
+          heldItemHold = Math.max(1, heldItemHold - HIT_ALL_LOOP_ITEM_HEAL_OFF_PRINT_EARLY_ROWS);
+        }
         if (heldItemHold !== null && POISON_PRINT_CURE_BERRY_SCRIPTS.has(event.provenance?.sourceLabel ?? "") && poisonSecondaryPrintBefore(events, index)) {
           heldItemHold = Math.max(1, heldItemHold - berryCureOffPauseEarlyRows(events, index));
         }
@@ -8421,6 +8426,10 @@ export function projectBattleResolutionCommands(
                   ?? (critHandoff > 0 ? Object.freeze({ minimumFrames: base.minimumFrames, holdFrames: base.holdFrames + critHandoff }) : base);
                 if ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 && event.provenance?.sourceLabel === BERRY_CURE_CHOSEN_STATUS_SCRIPT && berryCureAfterSleepIconExecutions(events, index) !== null) {
                   return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + BERRY_CURE_SLP_PRINT_HOLD_EXTRA_ROWS });
+                }
+                if ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 && event.provenance?.sourceLabel === MULTI_HIT_LOOP_NESTED_ITEM_HEAL && multiHitLoopOffNestedBox(events, index) === null && itemHealAfterHitAllLoop(events, index)
+                  && heldItemEffectOffHoldFrames(events, index, false) !== null) {
+                  return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + HIT_ALL_LOOP_ITEM_HEAL_OFF_PRINT_EARLY_ROWS });
                 }
                 const confuseTail = confuseResultMessageTailRows(events, index);
                 if (confuseTail > 0) return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + confuseTail });
