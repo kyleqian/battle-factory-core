@@ -231,15 +231,15 @@ export function liveSubstituteSwapProven(
 }
 
 /**
- * dlk1: the rows the composite holds the settled mon after the swap-back so the next command starts on the ROM row: the universal 3 pre + 2 post
- * rows of every non-swap body (LIVE_MOVE_PRE_ROWS + LIVE_MOVE_POST_ROWS), which the composite dropped. Hit SE 13 / the status animation were
- * 5 / 4..6 rows early (labs dlk1-jynx-bodies-player-on Psychic / Thunderbolt / Ice Beam -5, jyx1-jynx-doll-player-on Dream Eater -6, Lovely Kiss -4).
+ * dlk1: the rows the command holds the composite's last row after its window (`liveMoveUniversalRows` post) so the next command starts on the ROM row: the
+ * universal 3 pre + 2 post rows of every non-swap body (LIVE_MOVE_PRE_ROWS + LIVE_MOVE_POST_ROWS), which the swap composite dropped. Hit SE 13 / the status animation
+ * were 5 / 4..6 rows early (labs dlk1-jynx-bodies-player-on Psychic / Thunderbolt / Ice Beam -5, jyx1-jynx-doll-player-on Dream Eater -6, Lovely Kiss -4).
  */
 export const SUBSTITUTE_SWAP_COMPOSITE_TAIL_ROWS = 5;
 
-/** Whole presented length: swap-in script rows + idle row + body (activation .. first inactive row) + swap-back + its first inactive row + the universal tail. */
+/** Whole presented length: swap-in script rows + idle row + body (activation .. first inactive row) + swap-back + its first inactive row. */
 export function substituteSwapCompositeDuration(side: Side, bodyDuration: number): number {
-  return 2 * substituteSwapScriptRows(side) + bodyDuration + 1 + SUBSTITUTE_SWAP_COMPOSITE_TAIL_ROWS;
+  return 2 * substituteSwapScriptRows(side) + bodyDuration + 1;
 }
 
 /**

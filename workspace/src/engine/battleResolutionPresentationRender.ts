@@ -20,7 +20,7 @@ import { animScriptSeStopRow, cmdEndSeWaitRows } from "./animEndSeWait.ts";
 import { variantOf } from "./animSoundOps.ts";
 import type { LiveMoveSpriteAllocatorInput, LiveMoveSpriteOrderInput } from "./liveMoveSpriteAllocator.ts";
 import type { LiveMoveBattlerX2Input } from "./liveBattlerX2History.ts";
-import { liveSubstituteSwapApplies, substituteSwapBodyField, substituteSwapScriptRows, SUBSTITUTE_SWAP_SOUND_EXTRA_ROWS, substituteSwapTailFieldArt, SUBSTITUTE_SWAP_LEAD_DISPLAY_LATCH, substituteSwitchOutLeadRow } from "./liveSubstituteSwap.ts";
+import { liveSubstituteSwapApplies, substituteSwapBodyField, substituteSwapScriptRows, SUBSTITUTE_SWAP_SOUND_EXTRA_ROWS, SUBSTITUTE_SWAP_COMPOSITE_TAIL_ROWS, substituteSwapTailFieldArt, SUBSTITUTE_SWAP_LEAD_DISPLAY_LATCH, substituteSwitchOutLeadRow } from "./liveSubstituteSwap.ts";
 import {
   liveBattlerAnchors, liveDiveSetupSplashBirth, liveMoveAnimationDuration, liveMoveOpponentShadowPostBodyHideRows,
   liveCastformFormDeclines, liveSemiInvulnerableHideBattler, liveSingBodyRows, LIVE_TURN_TRAP_BODY_ROWS,
@@ -1583,6 +1583,7 @@ export const LIVE_MOVE_SCRIPT_TAIL_TRAIL_ROWS: ReadonlyMap<number, number> = new
 // (stl109 / sdl119, incl. its doll cells) keeps 0 / 0.
 export const LIVE_MOVE_UNMEASURED_UNIVERSAL_ROW_IDS: ReadonlySet<number> = new Set([165]);
 const NO_UNIVERSAL_ROWS = Object.freeze({ pre: 0, post: 0 });
+const SUBSTITUTE_SWAP_UNIVERSAL_ROWS = Object.freeze({ pre: 0, post: SUBSTITUTE_SWAP_COMPOSITE_TAIL_ROWS });
 // rsl1: the damaging bodies (Flamethrower, Rock Slide, Faint Attack, Spark, Dynamic Punch) in the no-pre list: the ROM reaches attackanimation 3 frames
 // before gAnimScriptActive rises here too (labs: every first SE was 3 rows early with the pre rows dropped), so the SOUND clock keeps the pre rows even
 // where the pixel adapter does not present them (the 3 rows stay folded into the hit tail). The masked status / heal bodies measure exact without them.
@@ -1645,8 +1646,9 @@ export function liveMoveUniversalRows(
   request: BattleMoveAnimationRequest,
   field: BattleResolutionDisplayedField,
 ): { readonly pre: number; readonly post: number } {
-  if (LIVE_MOVE_UNMEASURED_UNIVERSAL_ROW_IDS.has(request.moveId) || liveSubstituteSwapApplies(request, field) === true
-    || liveMoveAnimationDuration(request, field) === null) return NO_UNIVERSAL_ROWS;
+  if (liveMoveAnimationDuration(request, field) === null) return NO_UNIVERSAL_ROWS;
+  if (liveSubstituteSwapApplies(request, field) === true) return SUBSTITUTE_SWAP_UNIVERSAL_ROWS;
+  if (LIVE_MOVE_UNMEASURED_UNIVERSAL_ROW_IDS.has(request.moveId)) return NO_UNIVERSAL_ROWS;
   const side = request.attacker === 0 ? 1 : 2;
   return Object.freeze({
     pre: ((LIVE_MOVE_NO_PRE_ROW_SIDES.get(request.moveId) ?? 0) & side) === 0 ? LIVE_MOVE_PRE_ROWS : 0,
@@ -1802,7 +1804,7 @@ export function liveMoveSourceAge(
   const singBodyRows = (): number | null => liveSingBodyRows(request, field);
   // jyx1: a subbed attacker's body starts after the SUBSTITUTE_TO_MON swap (liveSubstituteSwap.ts: script rows + one idle row); the script's SEs run on that later clock.
   const swapInRows = liveSubstituteSwapApplies(request, field) === true && !liveCastformFormDeclines(field)
-    ? substituteSwapScriptRows(request.attacker === 0 ? "player" : "opponent") + 1 + SUBSTITUTE_SWAP_SOUND_EXTRA_ROWS : 0;
+    ? substituteSwapScriptRows(request.attacker === 0 ? "player" : "opponent") + 1 + (LIVE_MOVE_UNMEASURED_UNIVERSAL_ROW_IDS.has(request.moveId) ? 0 : SUBSTITUTE_SWAP_SOUND_EXTRA_ROWS) : 0;
   return Object.freeze({ request, age, lastAge, ...moveSourceFieldInputs(request, field), singBodyRows, swapInRows });
 }
 
