@@ -1642,7 +1642,7 @@ Base master `207e77d86` (engine `81d098cff`). Commits: **btp3 `926729725`** (3 s
 | T2T | 587 -> 587 | 117 -> 117 |
 | **T2S (held out, scored only)** | **1,815 -> 1,798** | **285 -> 277** |
 
-Per step: btp3 OFF T2 -9, T2X -18, T2V -12, T2U -12, T2W +2, ON T2X -12; rdg1 ON T2 -15, T2X -8, T2Z -8, T2V -6, T2U -4; tsb1 ON T2V -44 (T2T not moved, census not moved). Only the T2S numbers and the ON column were re-scored on the final tree; the OFF column for the eight tuning corpora is the btp3 commit's (rdg1 is ON-only and tsb1 gated to Scene ON; T2S OFF 277 on the final tree agrees).
+Per step: btp3 OFF T2 -9, T2X -18, T2V -12, T2U -12, T2W +2, ON T2X -12; rdg1 ON T2 -15, T2X -8, T2Z -8, T2V -6, T2U -4; tsb1 ON T2V -44 (T2T not moved, census not moved). Every cell was re-scored on the final tree `757414762` (all nine corpora, both scenes; the ON column per landing as well).
 
 **Gates (final tree).** Census seeds 0..199 both scenes vs `81d098cff` (`lsd194Census.sh` HEAD:on / HEAD:off, `rst197CensusDelta.py --digest`): eventsDigest + error identical 200 / 200 in both scenes (ON 1 battle / OFF 8 battles with changed presentation commands, no event-order change). `npm run typecheck` clean, `npm run test:gate` 361 files / 2,851 tests green, `npm run build` ok. Test sets: btp3's importers (32 files / 321 tests), rdg1's 77 Roar / forced-drag / switch-in sound files, tsb1's 29 cure-berry files, `randomRoundSoak*`, `lbrd`, `iu120RowsMirror` green. The ISSUES #89 Baton Pass soak seed did not drift (no re-pin).
 
