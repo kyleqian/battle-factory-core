@@ -230,10 +230,23 @@ export function liveSubstituteSwapProven(
     && !liveBattlerIsShiny(field.player.personality) && !liveBattlerIsShiny(field.opponent.personality);
 }
 
-/** Whole presented length: swap-in script rows + idle row + body (activation .. first inactive row) + swap-back + its first inactive row. */
+/**
+ * dlk1: the rows the composite holds the settled mon after the swap-back so the next command starts on the ROM row: the universal 3 pre + 2 post
+ * rows of every non-swap body (LIVE_MOVE_PRE_ROWS + LIVE_MOVE_POST_ROWS), which the composite dropped. Hit SE 13 / the status animation were
+ * 5 / 4..6 rows early (labs dlk1-jynx-bodies-player-on Psychic / Thunderbolt / Ice Beam -5, jyx1-jynx-doll-player-on Dream Eater -6, Lovely Kiss -4).
+ */
+export const SUBSTITUTE_SWAP_COMPOSITE_TAIL_ROWS = 5;
+
+/** Whole presented length: swap-in script rows + idle row + body (activation .. first inactive row) + swap-back + its first inactive row + the universal tail. */
 export function substituteSwapCompositeDuration(side: Side, bodyDuration: number): number {
-  return 2 * substituteSwapScriptRows(side) + bodyDuration + 1;
+  return 2 * substituteSwapScriptRows(side) + bodyDuration + 1 + SUBSTITUTE_SWAP_COMPOSITE_TAIL_ROWS;
 }
+
+/**
+ * dlk1: the sound clock of a swap body runs the swap script rows + idle row + the 2 rows the old clock was early (every swap body SE was -2: the
+ * composite's pre rows are not subtracted from the sound age, and the ROM's attackanimation of the swap-in starts 2 rows after the clock's).
+ */
+export const SUBSTITUTE_SWAP_SOUND_EXTRA_ROWS = 2;
 
 export type SubstituteSwapFrame =
   | Readonly<{ kind: "swap"; x2: number; doll: boolean; afterBody: boolean }>

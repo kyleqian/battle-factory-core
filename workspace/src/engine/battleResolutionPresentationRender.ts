@@ -20,7 +20,7 @@ import { animScriptSeStopRow, cmdEndSeWaitRows } from "./animEndSeWait.ts";
 import { variantOf } from "./animSoundOps.ts";
 import type { LiveMoveSpriteAllocatorInput, LiveMoveSpriteOrderInput } from "./liveMoveSpriteAllocator.ts";
 import type { LiveMoveBattlerX2Input } from "./liveBattlerX2History.ts";
-import { liveSubstituteSwapApplies, substituteSwapBodyField, substituteSwapScriptRows, substituteSwapTailFieldArt, SUBSTITUTE_SWAP_LEAD_DISPLAY_LATCH, substituteSwitchOutLeadRow } from "./liveSubstituteSwap.ts";
+import { liveSubstituteSwapApplies, substituteSwapBodyField, substituteSwapScriptRows, SUBSTITUTE_SWAP_SOUND_EXTRA_ROWS, substituteSwapTailFieldArt, SUBSTITUTE_SWAP_LEAD_DISPLAY_LATCH, substituteSwitchOutLeadRow } from "./liveSubstituteSwap.ts";
 import {
   liveBattlerAnchors, liveDiveSetupSplashBirth, liveMoveAnimationDuration, liveMoveOpponentShadowPostBodyHideRows,
   liveCastformFormDeclines, liveSemiInvulnerableHideBattler, liveSingBodyRows, LIVE_TURN_TRAP_BODY_ROWS,
@@ -1802,7 +1802,7 @@ export function liveMoveSourceAge(
   const singBodyRows = (): number | null => liveSingBodyRows(request, field);
   // jyx1: a subbed attacker's body starts after the SUBSTITUTE_TO_MON swap (liveSubstituteSwap.ts: script rows + one idle row); the script's SEs run on that later clock.
   const swapInRows = liveSubstituteSwapApplies(request, field) === true && !liveCastformFormDeclines(field)
-    ? substituteSwapScriptRows(request.attacker === 0 ? "player" : "opponent") + 1 : 0;
+    ? substituteSwapScriptRows(request.attacker === 0 ? "player" : "opponent") + 1 + SUBSTITUTE_SWAP_SOUND_EXTRA_ROWS : 0;
   return Object.freeze({ request, age, lastAge, ...moveSourceFieldInputs(request, field), singBodyRows, swapInRows });
 }
 

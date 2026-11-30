@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { BattleMoveAnimationRequest } from "../src/engine/battleMoveAnimation.ts";
 import type { BattleResolutionDisplayedField } from "../src/engine/battleResolutionPresentation.ts";
-import { createBattleResolutionPresentationRenderView } from "../src/engine/battleResolutionPresentationRender.ts";
+import { createBattleResolutionPresentationRenderView, liveMoveSourceAge } from "../src/engine/battleResolutionPresentationRender.ts";
 import { LIVE_BATTLER_X2_IDLE, applyLiveBattlerX2Event } from "../src/engine/liveBattlerX2History.ts";
 import {
   liveMoveAnimationDuration, liveMoveAnimationPresentation, liveMoveSubstituteDollDeclines, liveMoveSubstituteDollUnproven,
@@ -44,8 +44,8 @@ describe("Substitute swap task (AnimTask_SwapMonSpriteToFromSubstitute)", () => 
     expect(rows.findIndex((r) => !r.doll)).toBe(20);
   });
   it("composite frames: 2-row display latch, body age 0 shows the swap tail, swap-back row 0 is the body's first inactive row", () => {
-    expect(substituteSwapCompositeDuration("player", 48)).toBe(48 + 85);
-    expect(substituteSwapCompositeDuration("opponent", 48)).toBe(48 + 81);
+    expect(substituteSwapCompositeDuration("player", 48)).toBe(48 + 85 + 5);
+    expect(substituteSwapCompositeDuration("opponent", 48)).toBe(48 + 81 + 5);
     expect(substituteSwapFrameAt("player", 48, 0)).toMatchObject({ kind: "swap", x2: 0, doll: true });
     expect(substituteSwapFrameAt("player", 48, 2)).toMatchObject({ kind: "swap", x2: -5, doll: true });
     expect(substituteSwapFrameAt("player", 48, 43)).toMatchObject({ kind: "swap", x2: -5, doll: false, afterBody: false });
@@ -67,8 +67,8 @@ describe("live adapters with a Substitute doll", () => {
     const plain = field(false, false);
     for (const [moveId, body] of [[29, 48], [34, 107], [73, 141]] as const) {
       expect(liveMoveAnimationDuration(req(moveId, 0), plain)).toBe(body);
-      expect(liveMoveAnimationDuration(req(moveId, 0), field(true, false))).toBe(body + 85);
-      expect(liveMoveAnimationDuration(req(moveId, 1), field(false, true))).toBe(body + 81);
+      expect(liveMoveAnimationDuration(req(moveId, 0), field(true, false))).toBe(body + 85 + 5);
+      expect(liveMoveAnimationDuration(req(moveId, 1), field(false, true))).toBe(body + 81 + 5);
       expect(liveMoveSubstituteDollDeclines(req(moveId, 0), field(true, false))).toBe(false);
       expect(liveSubstituteSwapProven(req(moveId, 0), field(true, false))).toBe(true);
       // Defender doll (either direction): proven only for Body Slam (prep38; drawn on the doll, tests/substituteDollDefenderLive.test.ts);
@@ -80,7 +80,7 @@ describe("live adapters with a Substitute doll", () => {
       expect(liveMoveAnimationDuration(req(moveId, 1), field(true, false))).toBe(body);
       expect(liveSubstituteSwapProven(req(moveId, 0), field(true, true))).toBe(false);
       expect(liveSubstituteSwapApplies(req(moveId, 0), field(true, true))).toBe(true);
-      expect(liveMoveAnimationDuration(req(moveId, 0), field(true, true))).toBe(body + 85);
+      expect(liveMoveAnimationDuration(req(moveId, 0), field(true, true))).toBe(body + 85 + 5);
       // A multi-hit chain's non-final hit (multihit >= 2): no MON_TO_SUBSTITUTE in the source; not proven, declined (also approximately).
       expect(liveSubstituteSwapApplies(req(moveId, 0, { multihit: 2 }), field(true, false))).toBe(false);
       expect(liveMoveAnimationDuration(req(moveId, 0, { multihit: 2 }), field(true, false))).toBeNull();
@@ -89,10 +89,10 @@ describe("live adapters with a Substitute doll", () => {
     const swagger = liveMoveAnimationDuration(req(207, 0), plain)!;
     expect(swagger).not.toBeNull();
     expect(liveSubstituteSwapProven(req(207, 0), field(true, false))).toBe(false);
-    expect(liveMoveAnimationDuration(req(207, 0), field(true, false))).toBe(swagger + 85);
+    expect(liveMoveAnimationDuration(req(207, 0), field(true, false))).toBe(swagger + 85 + 5);
     // Self-targeted requests by the doll's battler: unproven for Headbutt; apx215, the swaps around the body.
     expect(liveMoveSubstituteDollUnproven({ ...req(29, 0), target: 0 }, field(true, false))).toBe(true);
-    expect(liveMoveAnimationDuration({ ...req(29, 0), target: 0 }, field(true, false))).toBe(48 + 85);
+    expect(liveMoveAnimationDuration({ ...req(29, 0), target: 0 }, field(true, false))).toBe(48 + 85 + 5);
   });
   // apx215: unproven, now approximate (the swap rows and body drawn with the field art's palette).
   it("a SHINY battler is outside the proven swaps (audit 13 defect 2: the ROM shows the shiny palette, the swap rows / body art have none)", () => {
@@ -101,16 +101,16 @@ describe("live adapters with a Substitute doll", () => {
     const withPersonality = (f: BattleResolutionDisplayedField, player: number, opponent: number) =>
       ({ player: { ...f.player, personality: player }, opponent: { ...f.opponent, personality: opponent } }) as BattleResolutionDisplayedField;
     for (const [moveId, body] of [[29, 48], [34, 107], [73, 141]] as const) {
-      expect(liveMoveAnimationDuration(req(moveId, 0), withPersonality(field(true, false), PLAIN, PLAIN))).toBe(body + 85);
-      expect(liveMoveAnimationDuration(req(moveId, 1), withPersonality(field(false, true), PLAIN, PLAIN))).toBe(body + 81);
+      expect(liveMoveAnimationDuration(req(moveId, 0), withPersonality(field(true, false), PLAIN, PLAIN))).toBe(body + 85 + 5);
+      expect(liveMoveAnimationDuration(req(moveId, 1), withPersonality(field(false, true), PLAIN, PLAIN))).toBe(body + 81 + 5);
       // Shiny subbed attacker (either side) and a shiny target: not proven; apx215, presented approximately with the swaps.
       expect(liveSubstituteSwapProven(req(moveId, 0), withPersonality(field(true, false), SHINY_PLAYER, PLAIN))).toBe(false);
       expect(liveSubstituteSwapProven(req(moveId, 1), withPersonality(field(false, true), PLAIN, SHINY_OPPONENT))).toBe(false);
       expect(liveSubstituteSwapProven(req(moveId, 0), withPersonality(field(true, false), PLAIN, SHINY_OPPONENT))).toBe(false);
       expect(liveMoveSubstituteDollUnproven(req(moveId, 0), withPersonality(field(true, false), SHINY_PLAYER, PLAIN))).toBe(true);
       expect(liveMoveSubstituteDollDeclines(req(moveId, 0), withPersonality(field(true, false), SHINY_PLAYER, PLAIN))).toBe(false);
-      expect(liveMoveAnimationDuration(req(moveId, 0), withPersonality(field(true, false), SHINY_PLAYER, PLAIN))).toBe(body + 85);
-      expect(liveMoveAnimationDuration(req(moveId, 1), withPersonality(field(false, true), PLAIN, SHINY_OPPONENT))).toBe(body + 81);
+      expect(liveMoveAnimationDuration(req(moveId, 0), withPersonality(field(true, false), SHINY_PLAYER, PLAIN))).toBe(body + 85 + 5);
+      expect(liveMoveAnimationDuration(req(moveId, 1), withPersonality(field(false, true), PLAIN, SHINY_OPPONENT))).toBe(body + 81 + 5);
     }
   });
   it("swap rows draw the doll / mon at the task x2; body rows run the adapter on the mon with the attacker's x2 zeroed", () => {
@@ -154,6 +154,8 @@ describe("ordinary route: a subbed attacker's Leech Seed with the swaps", () => 
       const view = createBattleResolutionPresentationRenderView(r);
       expect(view.field.player.substituteDoll).toBe(true);
       seen.duration = liveMoveAnimationDuration(command.animation, view.field);
+      // dlk1: the swap body's SE clock runs the 42 swap script rows + 1 idle row + 2 (every swap body SE was 2 rows early; labs dlk1-jynx-bodies-player-on, jyx1-jynx-doll-player-on).
+      expect(liveMoveSourceAge(r)!.swapInRows).toBe(substituteSwapScriptRows("player") + 1 + 2);
       const swap = liveSubstituteSwapView(view);
       expect(swap).not.toBeNull();
       seen.kinds.add(swap!.kind);
@@ -164,10 +166,10 @@ describe("ordinary route: a subbed attacker's Leech Seed with the swaps", () => 
       seen.ages += 1;
     });
     const off = generatedCommandAnimationReplay(103, "off", [1, 0], 28, true, true);
-    // MEGANIUM (player) Leech Seed 141 + the player swaps 85 = 226 rows (the ROM PERSIAN window measures 226 too).
-    expect(seen.duration).toBe(226);
+    // MEGANIUM (player) Leech Seed 141 + the player swaps 85 = 226 rows (the ROM PERSIAN window measures 226 too) + dlk1's 5 universal tail rows.
+    expect(seen.duration).toBe(226 + 5);
     // lse2: the command also presents Leech Seed's 36 script-lead rows ahead of the window (the ROM's print-release to first-window gap); the window itself stays 226
-    expect(seen.ages).toBe(226 + 36);
+    expect(seen.ages).toBe(226 + 5 + 36);
     expect([...seen.kinds].sort()).toEqual(["body", "swap"]);
     expect(on.requests.map((q) => `${q.moveId}:${q.attacker}->${q.target}`)).toContain("73:0->1");
     expect(on.state.battleCommandPresentation?.lifecycle.phase).toBe("action-menu");
