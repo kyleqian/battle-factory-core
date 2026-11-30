@@ -1507,3 +1507,44 @@ Tools (committed): `tools/integration/t2s1/` = `drawSeeds.py` (seed 20261205, T2
 | T2T (rescored) | OFF | 439 | 65 | 0 | 0 | 117 | 504 | 0.23 |
 
 T2S is the first corpus drawn after the freeze: no engine edit has seen it. Its mass per matched row is about 2.3x T2T's (which was tuned on after t2t1), in the same range as the first-draw numbers of earlier fresh corpora (T2T at draw 0.68 ON / 0.83 OFF, T2V 0.78 / 1.77). Missing / extra are 0 in all four cells.
+
+## rar1 (side lane, MEASUREMENT + RECIPE ONLY): Roar's cry wait, and the Scene ON forced drag-in ball SE
+
+**No `src/` or `tests/` change is committed** (`git diff f1c160d39 -- src tests` empty; base master `f1c160d39`, frozen engine `81d098cff`). Committed: 48 labs `tools/battle-lab/rar1w-roar-*.json` (generator `tools/integration/rar1/crLabs.py`), `tools/integration/rar1/recipe.patch` + `recipe-test.patch`. Evidence: `/tmp/rar1/` (not kept). **Name collision:** `tools/integration/rar1/` already held an earlier, already landed rar1 recipe (`labs.sh`, `makeLabs.py`, `phase.json`, `t2on.sh`, old `recipe.patch`); the assignment named `recipe.patch` literally, so the old patch is overwritten here (it is in git history, commits 0a0072650 / 4544326da); the other old files are untouched.
+
+**Q1: does Roar need Growl's double-cry wait (sbs1 `growlCryWaitFrames`)? No.** 48 labs = 12 Roar users with different cry lengths (Pidgey, Aron, Growlithe, Charizard, Vaporeon, Ninetales, Wailmer, Steelix, Wailord, Jynx, Houndour, Zangoose; cry 26..134 frames) x user side (player / opponent) x scene (ON / OFF). ROM vs engine: the Roar body, the end of the animation and every forced-switch drag row already match for every species, so no cry-dependent rule exists. Source reason: `Move_ROAR` plays `SoundTask_PlayDoubleCry` with CRY_MODE_ROAR_2 (length 60), which starts about 17 frames into the script, so the cry ends before the 99 / 104-row body (`src/animation/roar.ts` `ROAR_PLAYER_FRAME_COUNT` / `ROAR_OPPONENT_FRAME_COUNT`) and `SoundTask_WaitForCry` never waits. Growl's GROWL_2 is length 100 on a 32-row body, which is why it does.
+
+**Q2: the one fitting rule (Scene ON only, sound only).** In every ON drag lab (both sides, Roar and Whirlwind) the forced drag-in's SE 15 (SE_BALL_OPEN) and the cry 16 rows after it were exactly 1 row early (mass 1 per lab). `BattleScript_TrainerBattleForceOut` reaches `switchinanim` one row after the voluntary send-in does. Recipe: `forcedSceneOnDrag` on the `switch-in` command (`battleResolutionPresentation.ts`: `sceneOn && forcedDraggedOut.has(battler)`, read before the `delete`), and `+1` on the ball-open elapsed in `emitMidBattleSwitchSounds` (`battleStartSounds.ts`). No engine state, RNG, row count or command order changes.
+
+| ROM labs (mass) | base | after |
+|---|---|---|
+| 24 `rar1w-roar-*-on` | 1 each | 0 each (4 re-run with `--kinds se,cry`: 8 / 8 rows exact) |
+| 24 `rar1w-roar-*-off` | 0 each | 0 each |
+| etp1-roar-on, etp1-whirlwind-on, cry1-roar-jynx-player-on, cry1-roar-pidgey-player-on | 1 each | 0 each |
+
+Old ROM-capture labs with a "missing 1" (subp1m-roar, mechanic-roar / whirlwind, prep11) are unchanged. `cry1-roar-pidgey-opp-on` is mass 2 -> 3 in the old `labs.sh` run (an engine-side print +3 variant, same before and after the recipe); not caused by the rule.
+
+**Corpora** (`T2U1_OUT=<dir> tools/integration/t2u1/score.sh NAME on|off ABSOLUTE_CORPUS_DIR`; 0 missing / 0 extra everywhere, seeds aligned; mass before -> after):
+
+| corpus | ON | OFF |
+|---|---|---|
+| T2 | 1,590 -> 1,575 | 250 -> 250 |
+| T2X | 935 -> 927 | 290 -> 290 |
+| T2Y | 744 -> 744 | 143 -> 143 |
+| T2Z | 1,007 -> 999 | 168 -> 168 |
+| T2W | 2,017 -> 2,017 | 157 -> 157 |
+| T2V | 1,792 -> 1,786 | 275 -> 275 |
+| T2U | 541 -> 537 | 199 -> 199 |
+| T2T | 587 -> 587 | 117 -> 117 |
+| **T2S (held out, scored only)** | **1,815 -> 1,804** | **285 -> 285** |
+
+The 11 ON mass points on held-out T2S are the same rule firing on drags it never saw (T2S windows were not read). T2T base was re-measured (ON 587 / OFF 117).
+
+**Gates with the recipe applied.** Census seeds 0..199, both scenes (`lsd194Census.sh` HEAD vs WORKTREE, `rst197CensusDelta.py --digest`): eventsDigest + error identical 200 / 200 in both scenes; commands identical (ON 63,832, OFF 62,463; 0 changed). `npm run typecheck` clean. `npm run test:gate` 361 files / 2,851 tests green; the importers, `randomRoundSoak*`, `lbrd`, `iu120*`, sbs1 / Growl / Roar / Whirlwind / forced-switch / etp1 / aud241 / aud254 / snd182 / plr162 / msg2 / offs152 tests green. No existing test pinned the old Scene ON forced-drag SE row, so `recipe-test.patch` only adds `tests/rar1ForcedDragBallSe.test.ts` (4 labs: first SE 15 and last cry frame equal the ROM's).
+
+**Landing.** At the repo root: `git apply tools/integration/rar1/recipe.patch tools/integration/rar1/recipe-test.patch` (paths `workspace/src/...`), then `npm run typecheck`, `npm run test:gate`, the full suite, and a census 0..199 digest check. The supervisor should regenerate the patch if `emitMidBattleSwitchSounds` or the `switch-in` command changed since `f1c160d39`.
+
+**Left.**
+- Scene OFF, player-side Roar: the "dragged out" print is +1 in 10 of the 12 species labs (Aron and Jynx exact); the opponent side is exact and SE 15 is exact in OFF. It looks like a lag-frame phase effect rather than a source-named rule; not fitted.
+- Hyper Voice (the other double-cry move) is still unmeasured.
+- Growl's stat-down print +2 leftovers (sbs1 Left) are untouched.
