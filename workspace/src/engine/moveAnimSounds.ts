@@ -209,8 +209,9 @@ const NO_SOUND_LAG_MOVE_IDS: ReadonlySet<number> = new Set([120, 153]);
  * model gives row 26 (lab hpd8-surf-player-on ROM 88 / ENG 85, the hit SE 13 exact; T2 ON: 17 of 21 Surf segments -3 on SE 163, the SE 13 / 12 / 14 after it +0).
  * psm1: Spider Web (169), the other way: its SE 129 x 6 / SE 130 were 3 rows late (ROM 260 / 269 / .. / 342, ENG 263 / .. / 345 after the print offset, lab psm1-spiderweb-foe-on; the aud261
  * spiderweb fixtures' constant -3 offset, both sides): the script's `delay 0` + palette-blend `waitforvisualfinish` rows reach the first `loopsewithpan` 3 rows before the table's model. Mean Look (212, lab psm1-meanlook-foe-on) is exact.
+ * fsw1: Flatter (260): all three SEs were 3 rows late after the table models the confetti step's 3-frame overrun (ROM 64 / 122 / 132, ENG 67 / 125 / 132 with the old 7-row gap; the STATS_CHANGE SE 239 at 286 and the prints are exact).
  */
-const SOUND_EXTRA_LAG_ROWS: ReadonlyMap<number, number> = new Map([[57, 3], [169, -3]]);
+const SOUND_EXTRA_LAG_ROWS: ReadonlyMap<number, number> = new Map([[57, 3], [169, -3], [260, -3]]);
 
 /** Called once per collected tick with the round's resolution presentation after the tick; emits the ops whose frame is this tick's. */
 export function emitMoveAnimSounds(after: BattleResolutionPresentationState | null, frontierBrain = false): void {
