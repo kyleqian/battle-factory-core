@@ -1466,3 +1466,25 @@ Per-seed windows that moved (ON mass): T2 s97 59 -> 51, s1415 251 -> 247, s6079 
 - A critical Earthquake with a super-effective result (eq-ice-se-crit labs generated, not run): no crit -> result handoff was landed, only crit -> box.
 - The per-species switch-in tail residual (T2V -13 vs lab -17) is the engine's species tail chain, not this rule.
 - T2Y s4287 is not in the current corpus; its Lead 7 window is only covered by the labs.
+
+## sbs1: the stat-down SE 245 after Growl (S11, Scene ON first, OFF checked)
+
+Base fold-f 964ba4fd6. Presentation timing only (Scene ON `move-animation` `minimumFrames`); census seeds 0..199 `eventsDigest` + error identical 200/200 in both scenes, commands identical 200/200 (`.integration/evidence/sbs1/`). Commit: 568f5ddbc.
+
+**The premise was off: the stat-down in `pml1-sb-pstat` / `ostat` is Growl's, not Shadow Ball's secondary.** The labs open with the Growl-predecessor lead (pml1's own Left line said so). The ROM rows from the Shadow Ball hit tail to the secondary's SE 245 were measured in `pml1-sb-phit-on` (hit SE 13 at 596, SE 245 at 677 = +81, print at 751 = SE + 74), but the engine never fires the secondary for engine seeds 0..23 there, so no engine rule can be fitted (labCompare's `ENGINE_RNG_SEED` cannot force a secondary). The other secondary stat-down labs (Bubble Beam: aud242f, hpd8) are already exact (+0).
+
+**Growl 45 (Move_GROWL).** The ROM script is `SoundTask_PlayDoubleCry` (CRY_MODE_GROWL_1 reverse, length 15; GROWL_2, length 100) + `RoarEffect` + shakes + `SoundTask_WaitForCry`, then `BattleScript_StatDownDoAnim` (`attackanimation`, `waitanimation`, `playanimation` STATS_CHANGE, `printfromtable`). So the STATS_CHANGE animation starts when the attacker's cry has finished, not after a fixed 32-row body. The engine's placeholder body is 32 rows; the rule adds `clamp(cry - 2, 27, 97)` rows (cry = the attacker's CRY_MODE_NORMAL frames, `SEND_IN_TAIL_OFF_CRY_FRAMES`) in `battleResolutionPresentation.ts` (`growlCryWaitFrames`). ROM first SE 245 frame vs engine on eight species / both sides: s215 122, s200 129, s25 140, s6 149, pml1-sb-pstat 158, pml1-sb-ostat 154, s65 184, s124 189, all exact within 1 row. Pin: `tests/sbs1GrowlCry.test.ts` (8/8 fail without the rule); labs `tools/battle-lab/sbs1-growl-s*-on.json`.
+
+| Lab (ON, mass) | base | after |
+|---|---|---|
+| pml1-sb-pstat / ostat | 525 | 13 |
+| hcr2-growl-plr / foe | 27 | 0 |
+| cre1-conf-growl-s1 | 27 | 0 |
+| sdb1-growl-pikachu-foe | 45 | 0 |
+
+Corpora (total mass, 0 missing / 0 extra everywhere): ON T2 1658, T2X 935, T2Y 744, T2Z 1007, T2W 2081, T2V 1975, T2U 541, T2T (held out) 587, all identical to base. OFF after T2 287, T2X 290, T2Y 143, T2Z 168, T2W 157, T2V 301, T2U 199, T2T 117; base OFF re-measured on T2 / T2W / T2Z / T2T is identical (the table in the pml1 section above is stale for T2W 161, T2Z 175, T2T 125). Growl is in 0 Factory pool sets, so no corpus moves, and the "second move" fit was Growl on six more species (both sides) rather than another pool move. Roar (41 pool sets) shares the double-cry / `SoundTask_WaitForCry` structure but is not measured, and is the next candidate.
+
+**Left.**
+- The Growl stat-down print is ROM = SE + 74, engine SE + 72, and every row after it is -2 (SE 245 is exact only because the stats-change command starts 1..2 rows early with SE age 5). An S-lead conversion for Growl (`LEAD4_S_LEAD_MOVE_IDS`, like Skill Swap in pml1 (c)) may remove it; not attempted. `pml1-sb-pstat` / `ostat` keep mass 13.
+- The Shadow Ball secondary's SE 245 (+81 after the hit SE) cannot be measured on the engine until a lab can force the secondary roll.
+- Roar and Hyper Voice (shared double-cry structure) are unmeasured.

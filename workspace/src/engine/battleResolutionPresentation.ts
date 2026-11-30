@@ -66,6 +66,7 @@ import { BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS, BATTLE_SCRIPT_STATUS2_MASKS, BAT
 import { spriteOrderStatusAnimationName } from "./spriteOrderEventTransform.ts";
 import { seg127StatusSeGateFromEvents, seg127StatusSeGateRows } from "./seg127StatusSeGate.ts";
 import { battleHealthBarAnimationFrames } from "./healthboxAssembly.ts";
+import { SEND_IN_TAIL_OFF_CRY_FRAMES } from "../data/sendInTailOff.ts";
 import {
   opponentSwitchInDuration, opponentSwitchInHealthboxSlideElapsed, opponentSwitchInVisualDelay,
   sceneOffOpponentSwitchInDuration, sceneOffOpponentSwitchInHealthboxSlideElapsed, sceneOffOpponentSwitchInLagElapsed,
@@ -2030,6 +2031,18 @@ function hitTargetSpriteInvisible(
 }
 /** BattleScript_Pausex20's `pause B_WAIT_TIME_SHORT`. */
 const SCENE_OFF_MOVE_PAUSE_FRAMES = 32;
+const MOVE_GROWL = 45;
+/**
+ * sbs1 (Scene ON, labs sbs1-growl-s*, pml1-sb-pstat / -ostat): Move_GROWL ends with SoundTask_WaitForCry after SoundTask_PlayDoubleCry (GROWL_2 length 100),
+ * so the STATS_CHANGE `playanimation` starts max(27, min(97, cry - 2)) rows after the 32-row placeholder body; cry = the attacker's CRY_MODE_NORMAL frames.
+ */
+const GROWL_CRY_WAIT_FLOOR_FRAMES = 27;
+const GROWL_CRY_WAIT_CAP_FRAMES = 97;
+const GROWL_CRY_WAIT_SHORT_FRAMES = 2;
+function growlCryWaitFrames(species: number): number {
+  const cry = SEND_IN_TAIL_OFF_CRY_FRAMES[species] ?? 0;
+  return Math.max(GROWL_CRY_WAIT_FLOOR_FRAMES, Math.min(GROWL_CRY_WAIT_CAP_FRAMES, cry - GROWL_CRY_WAIT_SHORT_FRAMES));
+}
 const EXPLOSION_OFF_BODY_ROWS = 1;
 
 /**
@@ -8526,7 +8539,7 @@ export function projectBattleResolutionCommands(
           // An unadapted move retains a bounded pause, explicitly reported by
           // the readiness registry. No substitute effect receives exact credit.
           timing: Object.freeze({
-            minimumFrames: SCENE_OFF_MOVE_PAUSE_FRAMES, ...moveAnimationSeGateTiming(events, index), ...moveAnimationScriptLeadTiming(events, index, presentedSinceUsedAtAttack, animation.moveId),
+            minimumFrames: SCENE_OFF_MOVE_PAUSE_FRAMES + (animation.moveId === MOVE_GROWL ? growlCryWaitFrames(fieldBattler(field, battler).species) : 0), ...moveAnimationSeGateTiming(events, index), ...moveAnimationScriptLeadTiming(events, index, presentedSinceUsedAtAttack, animation.moveId),
             ...hiddenFoeLightScreenTail(moveAnimationScriptTailTiming(events, index, usedMoveInstructionExecution, presentedSinceUsedAtAttack, animation.moveId), animation.moveId, battler, hitTargetSpriteInvisible(events, index, beforeRules, afterRules, 1), chargeBoxLeadRows),
             ...chargeBoxLeadSoundLead(bdt1BodySoundLead(events, index, animation.moveId, prePassHandoffHeld), chargeBoxLeadRows),
             ...(chargeBoxLeadRows > 0 ? { chargeBodyPostTrim: true as const } : {}),
