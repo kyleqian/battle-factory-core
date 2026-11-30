@@ -1,27 +1,42 @@
 diff --git a/workspace/src/engine/battleResolutionPresentation.ts b/workspace/src/engine/battleResolutionPresentation.ts
-index d0c8a85ec..5fa24a808 100644
+index 569da36fb..479d4d1cb 100644
 --- a/workspace/src/engine/battleResolutionPresentation.ts
 +++ b/workspace/src/engine/battleResolutionPresentation.ts
-@@ -7081,6 +7081,7 @@ export function projectBattleResolutionCommands(
-           ? { faintBattler: lastFaintBattler! }
-           : {}),
-         noCursor: TERMINAL_SEAM_QUOTE_MESSAGE_IDS.has(payload.messageId),
-+        ...(payload.messageId === "STRINGID_PKMNWASDRAGGEDOUT" ? { leadFrames: 1 } : {}),
-         // msg175 (docs/msg175-used-message-duration.md): the attackstring print runs one glyph per row, first glyph -> final
-         // glyph G in exactly its printable length L (line breaks cost no row; 67 / 67 ROM uses, both scenes), and the next
-         // presented event starts on G + 1. So the typing term is L itself, never the 24-frame `MESSAGE_TIMING` floor: the
-diff --git a/workspace/tests/randomRoundSoak.test.ts b/workspace/tests/randomRoundSoak.test.ts
-index 582dd4d93..eb4ee3f87 100644
---- a/workspace/tests/randomRoundSoak.test.ts
-+++ b/workspace/tests/randomRoundSoak.test.ts
-@@ -1823,7 +1823,9 @@ describe("ISSUES #104 (driver): continuous-play outcome semantics retuned -- OK
-     // seeds 0, 10, 13, 17, 40, 47 and 49 chain two round wins (carry 14), so the lowest (0) is pinned.
-     // chg4 (the first charging turn after another action is an action-transition print, ROM labs chg4-dig-lightscreen-{on,off}; the soak's press phases move): seed 0 now carries 7;
-     // re-scanned seeds 0..49 under the same options (--seeds 0:50): seeds 19, 37 and 46 chain two round wins (carry 14), so the lowest (19) is pinned.
--    const result = runSeed(19, {
-+    // rar1 (the "dragged out!" print's first glyph one row later, so the ROM's next press pulse takes it; the soak's press phases move): seed 19 now carries 7;
-+    // re-scanned seeds 0..49 under the same options (--seeds 0:50 --parallel 4): seeds 4, 14, 16, 46 and 47 chain two round wins (carry 14), so the lowest (4) is pinned.
-+    const result = runSeed(4, {
-       policy: "winning",
-       maxRounds: 3,
-       renderEvery: 0,
+@@ -1025,6 +1025,8 @@ export type BattleResolutionPresentationCommand =
+       sendInLagElapsed?: number;
+       /** ais3: an AI voluntary switch's send-in (2 frames late as a whole; its Scene OFF release tint ramp starts like Scene ON's). */
+       aiSwitch?: true;
++      /** rar1: a Scene ON Roar / Whirlwind drag-in (`BattleScript_TrainerBattleForceOut`): its SE_BALL_OPEN (and the cry after it) is one row later than the voluntary send-in's. */
++      forcedSceneOnDrag?: true;
+     }>
+   | Readonly<{
+       type: "switch-out";
+@@ -9021,6 +9023,7 @@ export function projectBattleResolutionCommands(
+       const sceneOn = (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0;
+       const speciesTail = battler === 1 && sceneOn;
+       const forcedPlayer = battler === 0 && forcedDraggedOut.has(0);
++      const forcedSceneOnDrag = sceneOn && forcedDraggedOut.has(battler);
+       forcedDraggedOut.delete(battler);
+       const sendInLabel = event.provenance?.sourceLabel;
+       const faintReplacement = battler === 1 && sendInLabel === "BattleScript_FaintedMonSendOutNew";
+@@ -9035,6 +9038,7 @@ export function projectBattleResolutionCommands(
+         incomingStatus1: incoming.status1,
+         timing: switchInTiming(battler, incoming.field.species, sceneOn, incoming.field.name, forcedPlayer, incoming.field.personality),
+         settleHoldFrames: SWITCH_IN_WAITSTATE_HOLD_FRAMES,
++        ...(forcedSceneOnDrag ? { forcedSceneOnDrag: true as const } : {}),
+         ...(forcedPlayer ? {
+           // plr162 / snd182: the forced player tail (slide 65; CASTFORM's whole send-in +1).
+           healthboxSlideElapsed: sceneOffPlayerForcedSwitchInHealthboxSlideElapsed(incoming.field.species),
+diff --git a/workspace/src/engine/battleStartSounds.ts b/workspace/src/engine/battleStartSounds.ts
+index ee641b7eb..34d7448a0 100644
+--- a/workspace/src/engine/battleStartSounds.ts
++++ b/workspace/src/engine/battleStartSounds.ts
+@@ -217,7 +217,7 @@ export function emitMidBattleSwitchSounds(
+     return;
+   }
+   const open = (command.battler === 0 ? SWITCH_IN_BALL_OPEN_ELAPSED_PLAYER : SWITCH_IN_BALL_OPEN_ELAPSED_OPPONENT)
+-    + (command.sendInVisualDelay ?? 0);
++    + (command.sendInVisualDelay ?? 0) + (command.forcedSceneOnDrag === true ? 1 : 0);
+   if (crossed(open)) playBallOpenSe();
+   if (crossed(open + SWITCH_IN_CRY_AFTER_BALL_OPEN)) {
+     const { incoming } = command;
