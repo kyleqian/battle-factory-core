@@ -793,3 +793,38 @@ Base 65d5e8a9b (frozen engine 81d098cff). Evidence (git-ignored): `.integration/
 **Left.** A second lab shape / seed for (1) and (2); a Sitrus / Oran variant of the foe item (`ItemHealHP_RemoveItem`) of the same chain; the player-side mirror (foe Lum, player Toxic).
 
 PAPERCUT: the foe's AI picks its move with the ROM's RNG, so a lab that needs a specific foe move order on turn 0 (Double-Edge before Toxic) takes a ROM seed scan (here 16 ROM runs) and then an engine seed scan (`--match-damage`); a `romOrder.py` printer for a capture's script entry order (tools/integration/tsb1/) is what made it quick, `labCompare.sh` has no equivalent.
+
+## sdn1 (integration lane; Scene ON first, OFF checked): Growl joins the stat-down S-lead class; a secondary stat drop prints 74 rows after its SE
+
+Base 207e77d86 (frozen engine 81d098cff). Evidence (git-ignored): `.integration/evidence/sdn1/`. Code commits: 7ebd51d28 (Growl), c536c4c1d (secondary stat drop), dbe79a300 / 29df4b116 (pin test).
+
+**(a) Shadow Ball's secondary SpDef drop.** Premise correction: the sbs1 / pml1 note "SE 245 +81 after the hit, ~81 rows late" is not an engine defect. With a seed that rolls the secondary (`b4mEngine.ts --seek-damage ... --want-text fell`, new `--want-text REGEX` filter; `labCompare.sh --match-damage` alone does not roll it) pml1-sb-phit-on matches the ROM +81 exactly relative to the hit (ENGINE_RNG_SEED 122). What was wrong is the row after the SE: ROM `BattleScript_StatDown+0x7` SE 245 at 677, `+0xc` print at 751 (SE + 74); the engine printed at SE + 72 (750 vs ROM 751 with the engine SE at the known +1 first-mover row 678). Scene OFF (ROM SE 356, print 429, `BattleScript_MoveEnd+0x0` 521): the rows after the print were one early (engine turn end 520).
+**Rule** (`battleResolutionPresentation.ts`, `STAT_DOWN_SECONDARY_PRINT_HOLD_ROWS` 2 ON / `_OFF` 1, on the STATS_CHANGE `extraHold` of a `BattleScript_StatDown` event): the secondary drop's SE -> print is 74 rows, the same 74 as `BattleScript_StatDownDoAnim` -> `StatDownPrintString` for a status stat-down move. Pin: `tests/sdn1GrowlPrint.test.ts` (ON print = 752 = engine SE 678 + 74; OFF turn end 521 = ROM MoveEnd); fails (750 / 520) with both constants 0.
+
+**(b) Growl.** Growl (`SoundTask_PlayDoubleCry`, GROWL_2 length 100, `SoundTask_WaitForCry`) was the one stat-down move outside `LEAD4_S_LEAD_MOVE_IDS`; it now joins (id 45, mirrored in `tests/helpers/iu120Rows.ts`), which alone made its SE and print -2, so `GROWL_CRY_WAIT_FLOOR/CAP/SHORT` moved by +2 rows (27/97/2 -> 29/99/0). Labs, ROM SE 245 / print (engine now identical): hcr2-growl-plr-on 118 / 192, hcr2-growl-foe-on 122 / 196, sbs1-growl-s215 122 / 196, s200 129 / 203, s25 140 / 214, pml1-sb-pstat 158 / 232, pml1-sb-ostat 154 / 228, s124 189 / 263 (8 of 10 growl labs exact; s6 and s65 stay at the +/-1 cry rounding of sbs1). The other stat-down moves (Tail Whip, Leer, Screech, Charm, Scary Face, Sweet Scent, Cotton Spore, Fake Tears, Metal Sound) already sit in the S-lead class; their lab tables (`base-sd/`, measured before this step) are unchanged by it, and several still carry offsets on other rows (Leer / Cotton Spore / Screech mass 156 / 22 / 14 ON), not measured further here. String Shot has no lab in this step.
+
+**Corpora** (T2U1 score, 0 missing / 0 extra everywhere; ON mass base -> after, OFF base -> after):
+
+| Corpus | ON | OFF |
+|---|---|---|
+| T2 | 1,590 -> 1,580 | 250 -> 242 |
+| T2X | 935 -> 837 | 290 -> 280 |
+| T2Y | 744 -> 746 | 143 -> 138 |
+| T2Z | 1,007 -> 939 | 168 -> 165 |
+| T2W | 2,017 -> 2,017 | 157 -> 156 |
+| T2V | 1,792 -> 1,746 | 275 -> 269 |
+| T2U | 541 -> 541 | 199 -> 199 |
+| T2T | 587 -> 589 | 117 -> 114 |
+| **T2S (held out, scored only)** | **1,815 -> 1,781** | **285 -> 283** |
+
+T2Y / T2T ON +2 is within D4 noise: per-seed it is mixed (T2Y seeds 605 -4, 2411 -14, 9709 +20; T2T 1641 -4, 6096 +6) and the changed ids are +/-1 sign flips of the known first-mover / later-action variation (e.g. T2T id 199 eight -1 -> +1), so the +2 hold is the lab-exact value and the ROM's +/-1 spread explains the rest. Aligned-seed counts unchanged (T2 25/24, others 12).
+
+**Gates.** Census seeds 0..199, both scenes (`lsd194Census.sh` 81d098cff vs HEAD, `rst197CensusDelta.py --digest`, `LSD194_CENSUS_JOBS=2`): eventsDigest + error identical 200 / 200 ON and OFF, 0 type-sequence changes. 330 test files importing `battleResolutionPresentation` / `iu120Rows` / `b4mEngine` (incl. `randomRoundSoak*`, `lbrd`, `iu120RowsMirror`, sbs1 / pml1): all pass without a re-pin. `npm run typecheck` clean; `npm run test:gate` 361 files / 2,851 tests pass. Not run (task forbids): the full `npm test` and `npm run build` that ANIMATION_VERIFICATION.md asks of production changes.
+
+**Left.**
+- Growl s6 / s65: the cry-length rounding (+/-1) is untouched.
+- Scene OFF secondary drop: the print command itself starts one row after the ROM's `+0xc` (430 vs 429) while every later row is exact; a split of the hold between the print and the tail needs a second OFF lab.
+- Single-lab derivation of the secondary hold (pml1-sb-phit-on seed 122 ON/OFF); a second secondary-drop move (Psychic, Crunch, Bubble Beam, Icy Wind, Rock Tomb labs exist in `base-sec/` but were measured with the default engine seed, which may not roll the drop) needs the same `--want-text` seed scan.
+- Not fitted by instruction: Charm (gen:148, pmc2), White Herb (gen:152, lsw1), fsm1 press-phase flips.
+
+PAPERCUT: `labCompare.sh --match-damage` matches hp changes only, so a lab whose point is a secondary effect (stat drop, flinch with another text) needs `b4mEngine.ts --seek-damage ... --want-text REGEX` and a hand-passed `ENGINE_RNG_SEED`; labCompare has no flag for it.

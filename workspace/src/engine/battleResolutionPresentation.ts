@@ -2036,9 +2036,9 @@ const MOVE_GROWL = 45;
  * sbs1 (Scene ON, labs sbs1-growl-s*, pml1-sb-pstat / -ostat): Move_GROWL ends with SoundTask_WaitForCry after SoundTask_PlayDoubleCry (GROWL_2 length 100),
  * so the STATS_CHANGE `playanimation` starts max(27, min(97, cry - 2)) rows after the 32-row placeholder body; cry = the attacker's CRY_MODE_NORMAL frames.
  */
-const GROWL_CRY_WAIT_FLOOR_FRAMES = 27;
-const GROWL_CRY_WAIT_CAP_FRAMES = 97;
-const GROWL_CRY_WAIT_SHORT_FRAMES = 2;
+const GROWL_CRY_WAIT_FLOOR_FRAMES = 29;
+const GROWL_CRY_WAIT_CAP_FRAMES = 99;
+const GROWL_CRY_WAIT_SHORT_FRAMES = 0;
 function growlCryWaitFrames(species: number): number {
   const cry = SEND_IN_TAIL_OFF_CRY_FRAMES[species] ?? 0;
   return Math.max(GROWL_CRY_WAIT_FLOOR_FRAMES, Math.min(GROWL_CRY_WAIT_CAP_FRAMES, cry - GROWL_CRY_WAIT_SHORT_FRAMES));
@@ -3574,7 +3574,7 @@ const LSE2_SOUND_CLOCK_LEADS: ReadonlyMap<number, number> = new Map([[73, 7], [3
  */
 const LEAD4_S_LEAD_MOVE_IDS: ReadonlySet<number> = new Set([
   104, 182, 113, 240, 184, 108, 201, 204, 219, 266, 28, 241, 213, 97, 334, 230, 151, 133, 258, 14, 203, 197, 349, 254, 215, 107, 281, 180, 288, 195, 115, 103,
-  277, 178, 43, 39, 148, 106, 275, 112, 321, 259, 319, 271, 339, 294, 272, 50, 269, 116, 191, 193, 194, 297, 313, 244, 285,
+  277, 178, 43, 39, 148, 106, 275, 112, 321, 259, 319, 271, 339, 294, 272, 50, 269, 116, 191, 193, 194, 297, 313, 244, 285, 45,
 ]);
 /**
  * lse4 (docs/hpd1-hp-hold.md lse3 table): Revenge 279 and Absorb 71 join the shape-A class (lead 5, gap 4). Absorb's accepted window is 2 rows short of the ROM's len + 1 (`LSE4_WINDOW_SHORT_ROWS`).
@@ -4273,6 +4273,13 @@ const ALL_STATS_UP_AFTER_RESULT_MESSAGE_EXEC_ROWS = 4;
  */
 const SATK_DOWN2_AFTER_RESULT_SE_ROWS = 2;
 const SATK_DOWN2_AFTER_RESULT_PRINT_ROWS = 4;
+/**
+ * sdn1: BattleScript_StatDown's `playanimation` (a hit's secondary stat drop: Shadow Ball, Psychic, Crunch, Icy Wind ...) -> `printfromtable` is SE + 74 (the animation's 76 rows from exec, SE exec + 4, then the print), the same as
+ * StatDownPrintString after an S-lead body: the stats-change command (start exec - 1 ON / exec OFF, SE at command age 5 / 4) closes 2 rows (ON) / 1 row (OFF) early, so the print and every later row were early by the same rows
+ * (pml1-sb-phit-on with ENGINE_RNG_SEED 122: ROM SE 677 / print 751, engine 678 / 750).
+ */
+const STAT_DOWN_SECONDARY_PRINT_HOLD_ROWS = 2;
+const STAT_DOWN_SECONDARY_PRINT_HOLD_ROWS_OFF = 1;
 function satkDown2AfterResultMessage(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
   if (events[index]!.provenance?.sourceLabel !== "BattleScript_SAtkDown2") return false;
   return precededByResultMessage(events, index);
@@ -8439,7 +8446,8 @@ export function projectBattleResolutionCommands(
         statsChanges.push({
           at: commands.length, battler: singlesBattler(payload.battler ?? -1, "stats change"), sequence: event.sequence,
           argument: params.animArg, frames: seGate + statsChangeSpan(params).addedRows, seGate,
-          extraHold: afterResult ? ALL_STATS_UP_PRINT_EXTRA_HOLD_ROWS + execLead : satkDown2 ? SATK_DOWN2_AFTER_RESULT_PRINT_ROWS - SATK_DOWN2_AFTER_RESULT_SE_ROWS : 0,
+          extraHold: afterResult ? ALL_STATS_UP_PRINT_EXTRA_HOLD_ROWS + execLead : satkDown2 ? SATK_DOWN2_AFTER_RESULT_PRINT_ROWS - SATK_DOWN2_AFTER_RESULT_SE_ROWS
+            : event.provenance?.sourceLabel === "BattleScript_StatDown" ? ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 ? STAT_DOWN_SECONDARY_PRINT_HOLD_ROWS : STAT_DOWN_SECONDARY_PRINT_HOLD_ROWS_OFF) : 0,
         });
       }
       continue;
