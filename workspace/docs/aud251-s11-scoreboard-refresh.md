@@ -998,3 +998,41 @@ Base `8532a2018` (cln23 fold). Evidence: `.integration/evidence/psb1/` (git-igno
 
 PAPERCUT: `labCompare.sh --scene both` runs every lab in both scenes (the ON lab in OFF too), doubling the ROM probes for a lab pair that only has meaning in its own scene; `--scene auto` should be the documented default for lab pairs.
 PAPERCUT: the asr1 foe-switch OFF traces were recorded on ON timing and miss the AI's switch window in OFF (OFF is faster), so deriving an OFF lab from an ON lab needs a re-measured trace, which makeLabs.py had to carry by hand.
+
+## spw1 (integration lane; Scene ON first, OFF checked): Superpower's `BattleScript_AtkDefDown` self-drop takes fmh1's attacker self-drop rule
+
+Base b4d7ecb50 (cln23 fold). Evidence (git-ignored): `.integration/evidence/spw1/` (`a1` base labs, `b1` / `c1` / `d1` after, `oh1` Overheat / fmh1 / ark1 labs, `s1` corpora, `s0` base re-score of T2U / T2S, `census`). Tool (committed): `tools/integration/spw1/makeLabs.py` (the sdn2 generator for Superpower: `makeLabs.py TAG 276 TARGET_SPECIES SEED...`). Labs `tools/battle-lab/spw1-{mar,snor}-{phit,ohit}-s{1,2}-on.json`: Marill (neutral hit, no result print) and Snorlax (super effective, so the self-drop follows a result print), Superpower used by the player (`phit`) and by the opponent (`ohit`).
+
+**ROM rows** (`BattleScript_AtkDefDown`, `data/battle_scripts_1.s:3624`): `setbyte sSTAT_ANIM_PLAYED, FALSE` then `playstatchangeanimation BS_ATTACKER, BIT_DEF | BIT_ATK, ...MULTIPLE_STATS` (the one animation; the two single-stat `playstatchangeanimation` rows after it are skipped by `sSTAT_ANIM_PLAYED`), `statbuffchange` -> Attack print (`+0x2a`), `waitmessage LONG` (64 rows), `_TryDef`: `statbuffchange` -> Defense print (`_TryDef+0x20`), `_End`. Rows measured on Snorlax, Scene ON, opponent hit: exec `+0x0` 568, SE 245 at `+0xa` 574 (exec + 6; the animation runs ~76 rows), Attack glyph 652 (SE + 78), Defense glyph 747 (Attack + 95; player hit 91), `_End` 837, `MoveEnd+0` 839. Scene OFF is the same 78 / 95 (SE 357, glyphs 435 / 530). The sdn2 labs (`sdn2-sp-*`): SE 423 / glyphs 501 / 596 in OFF, same SE + 78.
+
+**Root cause.** Two label gates in `battleResolutionPresentation.ts` let only Overheat / Psycho Boost (`BattleScript_SAtkDown2`) take the attacker self-drop path: `hitSelfStatChangeHpTiming` (oxr1 / ark1: the hit's hp command tail = animation exec - hp exec + 1, excluded by `endsWith("Down2")`) and `satkDown2AfterResultMessage` (fmh1: SE +2 / print +4 after a result print, `=== "BattleScript_SAtkDown2"`). `BattleScript_AtkDefDown` matched neither, so Superpower ran the generic path: the stats-change command started with the hit's default tail and had no after-result lead. The other `...Down2` labels (`BattleScript_Effect{Attack,Defense,SpecialDefense,Speed}Down2`) are status-move scripts that never follow a damaging hit's hp, so the old `endsWith` and the new exact-label predicate select the same events apart from Superpower.
+
+**Rule** (`isAttackerSelfDropScript`, used by both gates): the move effect's own attacker self-drop scripts (`setbyte; playstatchangeanimation` opening, `MOVE_EFFECT_AFFECTS_USER | CERTAIN`) share one command shape: the stats-change command (`statsChangeSpan` carries the arg-dependent length: SE -> print is 78 for Superpower's two-stat drop, 91 for Overheat's by-two SpAtk drop, 74 for sdn1's `BattleScript_StatDown`), the hit's hp tail from the animation exec, and the after-result lead. One rule shape covers all three attacker self-drops; sdn1's `StatDown` is the same command with a different print hold (label-gated constant `STAT_DOWN_SECONDARY_PRINT_HOLD_ROWS`), because its ROM script (`data/battle_scripts_1.s:556`) is `playanimation B_ANIM_STATS_CHANGE; printfromtable` with no `setbyte` / `playstatchangeanimation` / `statbuffchange` rows.
+
+**Labs, SE 245 / Attack glyph / Defense glyph, ROM -> engine (offset)**; before -> after (`a1` -> `b1`, `c1`, `d1`), all four hit sides:
+
+| Lab | Scene ON before | Scene ON after | Scene OFF before | Scene OFF after |
+|---|---|---|---|---|
+| snor-phit (569 / 647 / 738) | -2 / -4 / -4 (SE mass 22) | 0 / 0 / 0 (mass 0) | -3 / -4 / -4 (mass 7) | -1 / 0 / 0 (mass 1) |
+| snor-ohit (574 / 652 / 747) | not run | 0 / 0 / 0 (mass 0) | not run | -1 / 0 / 0 (mass 1) |
+| mar-phit (436 / 514 / 605) | -7 / -9 / -9 (mass 52) | +1 / -1 / -1 (mass 6) | -8 / -9 / -9 (mass 17) | 0 / -1 / -1 (mass 1) |
+| mar-ohit (433 / 511 / 606) | not run | +1 / -1 / -1 (mass 6) | not run | 0 / -1 / -1 (mass 1) |
+| sdn2-sp-phit (836 / 914 / 1005 ON) | -3 / -4 / -4 (sdn2) | 0 / 0 / 0 (mass 0) | -3 / -4 / -4 (sdn2) | -1 / 0 / 0 (mass 1) |
+| sdn2-sp-ohit (837 / 915 / 1010 ON) | -3 / -4 / -4 (sdn2) | 0 / 0 / 0 (mass 0) | -3 / -4 / -4 (sdn2) | -1 / 0 / 0 (mass 1) |
+
+Seed 2 labs repeat seed 1 (`mar-phit-s2` / `snor-phit-s2`: same rows). Damage matched on every lab (`--match-damage`: ENGINE_RNG_SEED 13 / 21 / 2). The Overheat (`aud242e-overheat-player-on`) and fmh1 labs are unchanged by construction (their label was already on the path); their residuals are the Superpower ones: after a result print ON exact, OFF SE -1; neutral ON SE +1 / print -1, OFF SE 0 / print -1.
+
+Pin: `tests/spw1SuperpowerSelfDrop.test.ts` (4 labs x 2 scenes: engine SE / Attack print / Defense print / turn-end rows, ROM rows in the comments); it fails 8 / 8 on the base `src/` and passes 8 / 8 with the rule.
+
+**Corpora.** Superpower (move 276) occurs in one tuning window: T2 s3158 (both scenes); its per-seed record has 0 stat-change SE rows, so it does not exercise the drop. Overheat / Psycho Boost windows run the same code as before. Result: every corpus equals the base (0 missing / 0 extra, aligned seeds 25 / 24 for T2, 12 elsewhere). ON mass: T2 1,580, T2X 837, T2Y 746, T2Z 939, T2W 2,017, T2V 1,746, T2U 537, T2T 589; OFF: T2 242, T2X 280, T2Y 138, T2Z 165, T2W 156, T2V 269, T2U 195, T2T 114; **T2S (held out, scored only, windows not read)** 1,777 / 279. T2U and T2S are 4 below sdn1's table (541 / 199, 1,781 / 283) on both scenes, but re-scoring both with the spw1 `src/` change reverted (`s0`) gives the same 537 / 195 and 1,777 / 279, so that drop comes from the fold base, not from spw1.
+
+**Gates.** Census seeds 0..199, both scenes (`lsd194Census.sh` `LSD194_CENSUS_JOBS=2`, `rst197CensusDelta.py --digest`): 81d098cff vs HEAD: eventsDigest + error identical 200 / 200 ON and OFF, 0 type-sequence changes; the commands differ only by the folded sdn1 / earlier steps; ccd9bf3c5 (labs only, same `src/` as b4d7ecb50) vs HEAD: 200 / 200 battles byte-identical in both scenes (no census battle runs a self-drop). Tests: 300 `tests/` files importing `battleResolutionPresentation` plus 27 more via `tests/helpers/{btn1Battle,contain209Replay,contain213Battle,iu120Rows}` all pass without a re-pin. `npm run typecheck` clean; `npm run test:gate` 361 files / 2,851 tests pass (the new pin is not in `tools/test/test-gate.list`, which is generated). Not run (task forbids): the full `npm test`, `npm run build`.
+
+**Left.**
+- Shared residual of the attacker self-drop on a neutral hit (Overheat and Superpower alike, measured on 4 + 4 labs): Scene ON SE +1 / prints -1, Scene OFF prints -1; after a result print OFF SE -1. A refinement (ON hit tail -1 and hold +2, OFF hold +1, OFF after-result gate 3) was derived from the rows but not landed: each is a +/-1 below the D4 +/-2 noise, it would move the fmh1 / ark1 / oxr1 pins and the T2X Overheat windows (s520 d0 / d4), and it has no source row that names it.
+- No corpus window exercises the Superpower drop; the pin is the labs.
+- The ark1 / fmh1-fo Overheat labs still carry large masses (160 / 967) when run without `--match-damage` / the seed (damage mismatch, not timing); not touched.
+- Not fitted by instruction: Charm (gen:148, pmc2), White Herb (gen:152, lsw1), fsm1 press-phase flips.
+
+PAPERCUT: `labCompare.sh --reuse-rom` silently re-probes the ROM (minutes) when the capture lives in another run dir; it only finds it with `--rom-from DIR` of the exact run dir, and the message `reusing ROM files` is the only sign it worked.
+PAPERCUT: `soundScoreboard.py --per-seed` prints totals only; the per-seed families are only in the JSON (`on.perSeed`), so locating the window that moved needs a hand-written json diff.
