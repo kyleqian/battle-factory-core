@@ -4038,13 +4038,12 @@ function chargeTurnSoundLead(events: readonly BattleKernelSemanticEvent[], index
   return {};
 }
 /**
- * bdt1 (Scene ON): Rest's body (move 156: its SE_M_SNORE) plays 2 rows before the ROM on the generic sound clock (ROM A0 + 1 = 1200 against 1198 on the
- * bdt1-rest-player-on lab; 17 T2 windows, every one -2). The body's own rows are not short: the clock's 7-row calibration meets Rest's script lead of 9
- * (A0 - R - 3), so the clock runs 2 rows late (soundAgeLeadFrames -2).
+ * bdt1 / rhp1 (Scene ON): Rest's body (move 156: its SE_M_SNORE) plays on the ROM row (A0 + 1 = 1312 on rst1-pl-dig-s1-on). Once the second print and the status-icon sit on the
+ * ROM rows (rhp1: the status pause is the 38-row OFF value) the body's script lead is 3 (A0 - R - 3) and the pmc1 formula 7 - L gives soundAgeLeadFrames +4 (bdt1's -2 fitted the 6-row early print).
  */
 const MOVE_REST = 156;
 const MOVE_FOCUS_PUNCH = 264;
-const REST_SOUND_LEAD_ROWS = -2;
+const REST_SOUND_LEAD_ROWS = 4;
 /**
  * pmc1: the opposite case, bodies whose script lead L is shorter than the clock's 7 (soundAgeLeadFrames = 7 - L; every SE of the body late by the same rows in the ROM labs and T2):
  * Wish 273 +5 (aud242k-wish-player-on, SE_M_REFLECT 91 / 96), Future Sight 248 +5 (etp1-futuresight-on), Soft Boiled 135 +5 (aud242r-softboiled-player-on),
@@ -4056,7 +4055,6 @@ const REST_SOUND_LEAD_ROWS = -2;
  * btp1: Baton Pass 226 +4 (SE_M_BATON_PASS: attackstring -> ppreduce -> jumpifcantswitch -> attackanimation is a 3-instruction lead; every Baton Pass lab, either side: body SE ROM +0, was +4; T2U / T2V / T2X: 7 windows exactly +4).
  */
 const BODY_SOUND_LEAD_ROWS: ReadonlyMap<number, number> = new Map([[273, 5], [248, 5], [135, 5], [187, 4], [212, 3], [207, 3], [165, -2], [220, 4], [111, 4], [74, 4], [264, 2], [335, 3], [278, 5], [226, 4]]);
-const REST_HEAL_PRINT_TAIL_ROWS = 10;
 function bdt1BodySoundLead(events: readonly BattleKernelSemanticEvent[], index: number, moveId: number, handoffHeld: boolean): { soundAgeLeadFrames?: number } {
   if (events[index]!.provenance?.sourceLabel === CHARGE_TURN_SCRIPT) return chargeTurnSoundLead(events, index);
   const lead = moveId === MOVE_REST ? REST_SOUND_LEAD_ROWS : BODY_SOUND_LEAD_ROWS.get(moveId);
@@ -8417,10 +8415,6 @@ export function projectBattleResolutionCommands(
                 if (payload.messageId === "STRINGID_THEWALLSHATTERED") {
                   return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + BRICK_BREAK_WALL_PRINT_TAIL_ROWS });
                 }
-                if (event.provenance?.sourceLabel === "BattleScript_PresentHealTarget" && actionSnapshot?.currentMove === MOVE_REST
-                  && (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0) {
-                  return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + REST_HEAL_PRINT_TAIL_ROWS });
-                }
                 if (actionSnapshot?.attacker === 0 && playerChargePrintAfterModelledAction(events, index, beforeRules, actionSnapshot)) {
                   return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + CHARGE_TURN_PLAYER_AFTER_ACTION_HOLD_ROWS });
                 }
@@ -8845,6 +8839,7 @@ export function projectBattleResolutionCommands(
         ? Math.max(0, openingWakeUpPrint - TURN_START_PRINT_BASE_U)
         : (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0
           || event.provenance?.opcodeName === "B_SCR_OP_CLEAREFFECTSONFAINT"
+          || event.provenance?.opcodeName === "B_SCR_OP_TRYSETREST"
           ? sceneOffStatusFrames(events, index, pauseOpenerIndex, commands.length - pauseOpenerCommands)
           : sceneOnStatusFrames(events, index);
       commands.push(Object.freeze({
