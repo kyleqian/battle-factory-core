@@ -71,8 +71,8 @@ interface Spec {
 // aud242e models the elliptical task (Double-Edge's SE_M_MEGA_KICK2, +2 like the rest) and the sprite waits before Thunderbolt's SE_M_HYPER_BEAM, which lands 1 frame
 // later than the +2 class (named extra +1, undiagnosed: the ROM's blend log matches the table to the frame up to that row).
 // Metal Claw / Steel Wing: SE_M_HARDEN's second play is a Task_LoopAndPlaySE call counter (28 iterations) that spans the shine's creation, where the ROM
-// loses 2 wall frames (VBlank overrun of the tilemap / image decompress): the model shifts only ops after the creation step (METALLIC_SHINE_LOAD_LAG),
-// so that one row carries the named +2.
+// loses 2 wall frames (VBlank overrun of the tilemap / image decompress): the table carries them as the loop's `lateAfterFirst` (METALLIC_SHINE_SAME_STEP_LAG, fsw1),
+// so the second play (28 -> 30) is exact.
 const SPECS: Record<string, Spec> = {
   "thunderbolt-player": { delta: 0, extra: { "171:215:63": 1, "238:119:63": 1, "257:119:63": 1 } },
   "icywind-opponent": { delta: 0 },
@@ -80,8 +80,8 @@ const SPECS: Record<string, Spec> = {
   "calmmind-player": { delta: 0, romOnlyFrom: 500 }, // lse2: -5 before the body lead was presented
   "hail-player": { delta: 0, romOnlyFrom: 380 },
   "sunnyday-player": { delta: 0, romOnlyFrom: 390 },
-  "metalclaw-player": { delta: 0, extra: { "97:120:-64": 2 } },
-  "steelwing-player": { delta: 0, extra: { "100:120:-64": 2 } },
+  "metalclaw-player": { delta: 0 },
+  "steelwing-player": { delta: 0 },
 };
 
 describe("move-animation SEs after palette-family waits (aud242d)", () => {
