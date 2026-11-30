@@ -5,6 +5,13 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-11-30 — rec3 (ts worker, main tree): btp3 / rdg1 / tsb1 landed (`926729725` / `df2013e7a` / `757414762`), one commit per recipe
+- **State:** master clean, no push; engine now `757414762`. Census 0..199 both scenes eventsDigest identical vs `81d098cff`; typecheck / test:gate (361 files / 2,851) / build green.
+- **Did:** ON / OFF mass T2 1,575 / 241, T2X 915 / 272, T2Y 744 / 143, T2Z 999 / 168, T2W 2,017 / 159, T2V 1,742 / 263, T2U 537 / 187, T2T 587 / 117, held-out T2S 1,798 / 277 (all down but T2W OFF +2: 7-row controller-wait variant). Section "rec3" of `docs/aud251-s11-scoreboard-refresh.md`.
+- **Next:** handoff "Next work" items 0 / t2k17 leads; handoff item 00 is done (the recipes are landed).
+
+---
+
 ## 2026-11-30 — CAX31 daily run (supervisor, Opus 5.5, 2026-11-29 13:30 -> 2026-11-30 05:30 UTC): wind-down: sound timing down on all eight corpora (held-out T2T ON -61 % / OFF -72 %, T2V OFF -71 %); 29 timing rules landed with ROM labs; a fresh held-out T2S for the next run
 
 - **State:** master clean, no push. **No DEFERRED items.** Final engine `81d098cff` (later commits: tools / docs only). **ENGINE_BUILD `eb-c4b0a6d8c075d852`** (dist-lib of `81d098cff`; tell the website).

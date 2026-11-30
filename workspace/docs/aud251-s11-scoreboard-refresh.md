@@ -1508,7 +1508,7 @@ Tools (committed): `tools/integration/t2s1/` = `drawSeeds.py` (seed 20261205, T2
 
 T2S is the first corpus drawn after the freeze: no engine edit has seen it. Its mass per matched row is about 2.3x T2T's (which was tuned on after t2t1), in the same range as the first-draw numbers of earlier fresh corpora (T2T at draw 0.68 ON / 0.83 OFF, T2V 0.78 / 1.77). Missing / extra are 0 in all four cells.
 
-## btp3 (integration lane, MEASUREMENT + RECIPE ONLY): Baton Pass send-in sound timing (ISSUES #219), Scene ON first, OFF checked
+## btp3 -- LANDED by rec3 (926729725) (integration lane, MEASUREMENT + RECIPE ONLY): Baton Pass send-in sound timing (ISSUES #219), Scene ON first, OFF checked
 
 **No `src/` or `tests/` change is committed** (`git diff f1c160d39 -- src tests` empty). The recipe is exported as two patches made from the repo root (`git diff`), landing is a separate step. Tested code: base HEAD `d287d3e87` (tree `8073727f7`, frozen engine `81d098cff`) plus the two patches; the census ran on a worktree snapshot of exactly that state (tree `wt-74c46b30b`).
 
@@ -1561,7 +1561,7 @@ Base reruns on T2W off, T2X on/off, T2V off, T2U off reproduced the PROGRESS val
 - The engine lacks the player's SWITCHINMON print in the party-menu Baton Pass labs (lab rows after it show -37; corpus windows are anchored and do not show it).
 - The player recipe moves only the sound clock; the party send-out visuals were not re-measured.
 
-## rdg1 (filed as rar1 by the worker; renamed by the supervisor: `tools/integration/rar1/recipe.patch` is the earlier landed step's) (side lane, MEASUREMENT + RECIPE ONLY): Roar's cry wait, and the Scene ON forced drag-in ball SE
+## rdg1 -- LANDED by rec3 (df2013e7a) (filed as rar1 by the worker; renamed by the supervisor: `tools/integration/rar1/recipe.patch` is the earlier landed step's) (side lane, MEASUREMENT + RECIPE ONLY): Roar's cry wait, and the Scene ON forced drag-in ball SE
 
 **No `src/` or `tests/` change is committed** (`git diff f1c160d39 -- src tests` empty; base master `f1c160d39`, frozen engine `81d098cff`). Committed: 48 labs `tools/battle-lab/rar1w-roar-*.json` (generator `tools/integration/rdg1/crLabs.py`), `tools/integration/rdg1/recipe.patch` + `recipe-test.patch`. Evidence: `/tmp/rar1/` (not kept). **Name collision:** `tools/integration/rdg1/` already held an earlier, already landed rar1 recipe (`labs.sh`, `makeLabs.py`, `phase.json`, `t2on.sh`, old `recipe.patch`); the assignment named `recipe.patch` literally, so the old patch is overwritten here (it is in git history, commits 0a0072650 / 4544326da); the other old files are untouched.
 
@@ -1602,7 +1602,7 @@ The 11 ON mass points on held-out T2S are the same rule firing on drags it never
 - Hyper Voice (the other double-cry move) is still unmeasured.
 - Growl's stat-down print +2 leftovers (sbs1 Left) are untouched.
 
-## tsb1 (side lane, measurement + recipe only; Scene ON first, OFF checked): t2k17 lead 6 (T2V s5090 d9) -- the item heal after a MoveEnd cure berry is -4 early
+## tsb1 -- LANDED by rec3 (757414762) (side lane, measurement + recipe only; Scene ON first, OFF checked): t2k17 lead 6 (T2V s5090 d9) -- the item heal after a MoveEnd cure berry is -4 early
 
 Base 65d5e8a9b (frozen engine 81d098cff). Evidence (git-ignored): `.integration/evidence/tsb1/`. Source: the T2V s5090 d9 ON probe (t2k17 `p/t2v-on/5090-d9.cmp.txt`) is: foe Leftovers heal at the previous turn's end (`ItemHealHP_End2`, hp 70 -> 80), then the player's Solar Beam charge, the foe's Toxic, the player's Lum chain (`BerryCureChosenStatusRet`), the foe's Leftovers heal again (80 -> 90, engine SE 152 -4, `ItemHealHP_Ret+0x7` ROM 1021 -> SE 1029 vs engine 1025), then Solar Beam fires (SE 201 -7).
 
@@ -1619,3 +1619,31 @@ Base 65d5e8a9b (frozen engine 81d098cff). Evidence (git-ignored): `.integration/
 **Left.** A second lab shape / seed for (1) and (2); a Sitrus / Oran variant of the foe item (`ItemHealHP_RemoveItem`) of the same chain; the player-side mirror (foe Lum, player Toxic).
 
 PAPERCUT: the foe's AI picks its move with the ROM's RNG, so a lab that needs a specific foe move order on turn 0 (Double-Edge before Toxic) takes a ROM seed scan (here 16 ROM runs) and then an engine seed scan (`--match-damage`); a `romOrder.py` printer for a capture's script entry order (tools/integration/tsb1/) is what made it quick, `labCompare.sh` has no equivalent.
+
+## rec3 (ts lane, main tree): btp3 / rdg1 / tsb1 landed, one commit per recipe
+
+Base master `207e77d86` (engine `81d098cff`). Commits: **btp3 `926729725`** (3 src files + `tests/btp3BatonPassSendIn.test.ts` + the `tests/offs152SceneOffForcedSwitch.test.ts` re-pin), **rdg1 `df2013e7a`** (`tests/rar1ForcedDragBallSe.test.ts`), **tsb1 `757414762`** (`tests/tsb1MoveEndCureBerryItemHeal.test.ts`). rdg1's `recipe.patch` did not apply on btp3 (both add a field to the `switch-in` command type, ~line 1025); the four src edits were ported by hand (`batonPass` and `forcedSceneOnDrag` side by side), its test patch applied unchanged; tsb1 applied unchanged. Each commit was green on its own (targeted tests, labs, ON / OFF corpora it touches; typecheck after btp3, rdg1 and the final tree).
+
+**Two btp3 items resolved.** (1) T2W s5281 OFF +2: the ROM sample there is a 7-row `+0x18` -> `+0x29` interval (19353 -> 19360, print 19364), the same 7-row variant as the off148 recording; the labs / corpora mode is 8 rows (Ninjask passer 9), the engine models the mode (foe gap 6), so s5281 is controller-wait phase noise (T2W net +2, inside D4 +-2). (2) The offs152 recording pin (removal +5): re-run, it is the same 7-row sample; the Baton Pass CASES row now uses `BATON_PASS_SCENE_OFF_FOE_RETURN_TO_BALL_PRINT_GAP_FRAMES` (6) with the ROM rows named in the constant's doc and the test comment. The player constant (5) and the `50 - 45` ROM-receipt test are unchanged. **Play change, named:** the foe's Baton Pass +2 SWITCHINMON hold now also runs in Scene ON (it was OFF-only) and the player's party-menu Baton Pass send-out SE leads by 3 rows; sound / print timing only.
+
+**Labs** (`labCompare.sh`, `--match-damage` where damage-dependent): btp3 34 Baton Pass labs: 17 improve, 17 unchanged, none worse (`btn2-slam-*` OFF mass 6 -> 0, `btn2-bp-pl-slam-s1` 3 -> 0 in both scenes). rdg1 52 labs (48 `rar1w-roar-*`, `etp1-roar-on`, `etp1-whirlwind-on`, `cry1-roar-{jynx,pidgey}-player-on`): all mass 0 (ON drag labs 1 -> 0). tsb1 `tsb1-lpt-s8-on` mass 68 -> 44 (seed 61). The 44 other ON cure-berry / item labs (cbr1 / hih1 / ofs1 / eti1 / eti2 / lsd3 / gdl1) were run after tsb1 but not re-run on the base (time): their correctness rests on the 29 cure-berry test files and the corpora.
+
+**Corpora** (`T2U1_OUT=<dir> tools/integration/t2u1/score.sh NAME on|off`; 0 missing / 0 extra everywhere, seeds aligned; mass, run-start base -> final tree `757414762`):
+
+| corpus | ON | OFF |
+|---|---|---|
+| T2 | 1,590 -> 1,575 | 250 -> 241 |
+| T2X | 935 -> 915 | 290 -> 272 |
+| T2Y | 744 -> 744 | 143 -> 143 |
+| T2Z | 1,007 -> 999 | 168 -> 168 |
+| T2W | 2,017 -> 2,017 | 157 -> 159 |
+| T2V | 1,792 -> 1,742 | 275 -> 263 |
+| T2U | 541 -> 537 | 199 -> 187 |
+| T2T | 587 -> 587 | 117 -> 117 |
+| **T2S (held out, scored only)** | **1,815 -> 1,798** | **285 -> 277** |
+
+Per step: btp3 OFF T2 -9, T2X -18, T2V -12, T2U -12, T2W +2, ON T2X -12; rdg1 ON T2 -15, T2X -8, T2Z -8, T2V -6, T2U -4; tsb1 ON T2V -44 (T2T not moved, census not moved). Only the T2S numbers and the ON column were re-scored on the final tree; the OFF column for the eight tuning corpora is the btp3 commit's (rdg1 is ON-only and tsb1 gated to Scene ON; T2S OFF 277 on the final tree agrees).
+
+**Gates (final tree).** Census seeds 0..199 both scenes vs `81d098cff` (`lsd194Census.sh` HEAD:on / HEAD:off, `rst197CensusDelta.py --digest`): eventsDigest + error identical 200 / 200 in both scenes (ON 1 battle / OFF 8 battles with changed presentation commands, no event-order change). `npm run typecheck` clean, `npm run test:gate` 361 files / 2,851 tests green, `npm run build` ok. Test sets: btp3's importers (32 files / 321 tests), rdg1's 77 Roar / forced-drag / switch-in sound files, tsb1's 29 cure-berry files, `randomRoundSoak*`, `lbrd`, `iu120RowsMirror` green. The ISSUES #89 Baton Pass soak seed did not drift (no re-pin).
+
+**Left.** T2W OFF s5281 stays +2 (7-row controller wait variant); Scene OFF player-side Roar "dragged out" print +1 in 10 of 12 species (rdg1 Left); Hyper Voice unmeasured; the full `npm test` was not run (test:gate only, as instructed). The next ranked items are the handoff "Next work" list.
