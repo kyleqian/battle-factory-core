@@ -1,0 +1,68 @@
+diff --git a/workspace/tests/offs152SceneOffForcedSwitch.test.ts b/workspace/tests/offs152SceneOffForcedSwitch.test.ts
+index 4c6cf76b9..20c691ed4 100644
+--- a/workspace/tests/offs152SceneOffForcedSwitch.test.ts
++++ b/workspace/tests/offs152SceneOffForcedSwitch.test.ts
+@@ -20,6 +20,7 @@ import { tickLiveMovePresentationRngSession } from "../src/engine/liveMovePresen
+ import { PARTY_LIST_INPUT_ELAPSED } from "../src/engine/partySelect";
+ import {
+   FORCED_RETURN_TO_BALL_HOLD_FRAMES, FORCED_RETURN_TO_BALL_SEND_IN_GAP_FRAMES,
++  BATON_PASS_SCENE_OFF_FOE_RETURN_TO_BALL_PRINT_GAP_FRAMES,
+   SCENE_OFF_BATON_PASS_RETURN_TO_BALL_PRINT_GAP_FRAMES,
+ } from "../src/engine/battleResolutionPresentation";
+ import type { GbaButton } from "../src/input";
+@@ -172,7 +173,7 @@ const CASES = [
+   ["Roar (opponent attacker)", 23, 46, 1, null, 46, FORCED_RETURN_TO_BALL_SEND_IN_GAP_FRAMES, 41],
+   ["Whirlwind (player attacker)", 183, 18, 0, null, 46, FORCED_RETURN_TO_BALL_SEND_IN_GAP_FRAMES, 41],
+   ["Whirlwind (opponent attacker)", 76, 18, 1, null, 46, FORCED_RETURN_TO_BALL_SEND_IN_GAP_FRAMES, 41],
+-  ["Baton Pass (opponent attacker)", 157, 226, 1, "off148-baton-pass-opp", 45, SCENE_OFF_BATON_PASS_RETURN_TO_BALL_PRINT_GAP_FRAMES, 40],
++  ["Baton Pass (opponent attacker)", 157, 226, 1, "off148-baton-pass-opp", 45, BATON_PASS_SCENE_OFF_FOE_RETURN_TO_BALL_PRINT_GAP_FRAMES, 40], // btp3: the labs / corpora want 6 here (the off148 recording says removal + 5)
+ ] as const;
+ 
+ describe("offs152 R0: Scene OFF forced switch-out", () => {
+diff --git a/workspace/tests/btp3BatonPassSendIn.test.ts b/workspace/tests/btp3BatonPassSendIn.test.ts
+new file mode 100644
+index 000000000..8ff49b31a
+--- /dev/null
++++ b/workspace/tests/btp3BatonPassSendIn.test.ts
+@@ -0,0 +1,41 @@
++// btp3 (ISSUES #219 / S11): the Baton Pass send-in's SE_BALL_OPEN rows against the ROM (labCompare --rows, btn2 / btp3 labs).
++// Foe, Scene OFF: SE 15 sat 3 rows early (print +0x30 gap 5 -> 6 and the +2 SWITCHINMON hold now apply in both scenes). Player party-menu pick, both scenes: SE 15 sat 3 rows late (T2X s4037 d22, s7778 d11 agree).
++import { readFileSync } from "node:fs";
++import { describe, expect, it } from "vitest";
++import "../src/engine/monPicPixelsInstall.ts";
++import { collectSoundTick } from "../src/audio/soundEvents.ts";
++import { createInitialState, tick } from "../src/engine/core.ts";
++import { traceAdvances } from "../tools/compare/traceReplay.ts";
++
++const appTracePath = "../tools/compare/appTrace.ts";
++const { labBackedStage } = (await import(/* @vite-ignore */ appTracePath)) as {
++  labBackedStage: (file: string, state: ReturnType<typeof createInitialState>, frame: number | undefined, scene: "on" | "off", romTrainer: boolean) => any;
++};
++
++function se15(name: string, scene: "on" | "off"): number {
++  const lab = JSON.parse(readFileSync(new URL(`../tools/battle-lab/${name}.json`, import.meta.url), "utf8"));
++  let state: any = labBackedStage(`${name}.json`, createInitialState({ appRoute: "generated-orchestrator", battleScene: scene }), undefined, scene, true);
++  const total = lab.trace.segments.reduce((n: number, s: { frames: number }) => n + s.frames, 0);
++  let row = -1;
++  for (const advance of traceAdvances(lab.trace.segments)) {
++    if (advance.frame > total) break;
++    const result = collectSoundTick(state.frame + 1, () => tick(state, advance.buttons));
++    state = result.result;
++    for (const e of result.events) if (e.kind === "se" && e.id === 15 && row < 0) row = e.frame;
++  }
++  return row;
++}
++
++describe("btp3: Baton Pass send-in SE 15 on the ROM row", () => {
++  // [lab, ROM Scene OFF SE 15 row] (the Scene ON rows are pinned by btn2BatonPassNextAction)
++  for (const [lab, romOff] of [["p27-repl-golem", 171], ["p27-repl-shuckle", 173], ["s10a-onix-player-golbat", 169], ["p27-player-golem", 173]] as const) {
++    it(`foe btn2-slam-${lab}-off: SE 15 ${romOff}`, () => {
++      expect(se15(`btn2-slam-${lab}-off`, "off")).toBe(romOff);
++    }, 240000);
++  }
++  for (const scene of ["on", "off"] as const) {
++    it(`player btn2-bp-pl-slam-s1-${scene}: SE 15 549`, () => {
++      expect(se15(`btn2-bp-pl-slam-s1-${scene}`, scene)).toBe(549);
++    }, 240000);
++  }
++});

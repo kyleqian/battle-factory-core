@@ -1,0 +1,100 @@
+diff --git a/workspace/src/engine/battleResolutionPresentation.ts b/workspace/src/engine/battleResolutionPresentation.ts
+index 569da36fb..e8ea8cba6 100644
+--- a/workspace/src/engine/battleResolutionPresentation.ts
++++ b/workspace/src/engine/battleResolutionPresentation.ts
+@@ -1025,6 +1025,8 @@ export type BattleResolutionPresentationCommand =
+       sendInLagElapsed?: number;
+       /** ais3: an AI voluntary switch's send-in (2 frames late as a whole; its Scene OFF release tint ramp starts like Scene ON's). */
+       aiSwitch?: true;
++      /** btp3: the player's Baton Pass send-in (BattleScript_EffectBatonPass); its party-menu ball-open SE and cry run `BATON_PASS_PARTY_SEND_OUT_SOUND_LEAD_FRAMES` earlier than a faint replacement's. */
++      batonPass?: true;
+     }>
+   | Readonly<{
+       type: "switch-out";
+@@ -5159,6 +5161,7 @@ export const SCENE_OFF_BATON_PASS_RETURN_TO_BALL_PRINT_GAP_FRAMES = 5;
+  * (text 36 vs 35) and the exec -> SE 15 row (18 vs 17).
+  */
+ export const BATON_PASS_SCENE_ON_RETURN_TO_BALL_PRINT_GAP_FRAMES = 10;
++export const BATON_PASS_SCENE_OFF_FOE_RETURN_TO_BALL_PRINT_GAP_FRAMES = 6;
+ export const BATON_PASS_SWITCH_IN_PRINT_HOLD_FRAMES = 2;
+ const SCENE_OFF_FORCED_SWITCH_OUT = Object.freeze({
+   timing: FORCED_SWITCH_OUT_TIMING, skipAnimation: true as const, targetAtRest: true as const,
+@@ -8298,7 +8301,7 @@ export function projectBattleResolutionCommands(
+             : payload.messageId === "STRINGID_SWITCHINMON"
+               ? switchInBattler === 0 && event.provenance?.sourceLabel === "BattleScript_DoSwitchOut"
+                 ? voluntaryPlayerSwitchInMessageTiming(messageLinesNow)
+-                : switchInBattler === 1 && event.provenance?.sourceLabel === "BattleScript_EffectBatonPass" && (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0
++                : switchInBattler === 1 && event.provenance?.sourceLabel === "BattleScript_EffectBatonPass"
+                   ? Object.freeze({ minimumFrames: SWITCH_IN_MESSAGE_TIMING.minimumFrames, holdFrames: SWITCH_IN_MESSAGE_TIMING.holdFrames + BATON_PASS_SWITCH_IN_PRINT_HOLD_FRAMES })
+                   : SWITCH_IN_MESSAGE_TIMING
+               : (() => {
+@@ -8820,7 +8823,8 @@ export function projectBattleResolutionCommands(
+       if (forcedRemoval) sceneOnMoveTarget = null;
+       if (forcedRemoval && returnToBallOperand(event) === "BS_TARGET") forcedDraggedOut.add(battler);
+       const removalGap = batonPassRemoval
+-        ? sceneOffRemoval || battler !== 1 ? SCENE_OFF_BATON_PASS_RETURN_TO_BALL_PRINT_GAP_FRAMES : BATON_PASS_SCENE_ON_RETURN_TO_BALL_PRINT_GAP_FRAMES
++        ? sceneOffRemoval && battler === 1 ? BATON_PASS_SCENE_OFF_FOE_RETURN_TO_BALL_PRINT_GAP_FRAMES
++          : sceneOffRemoval || battler !== 1 ? SCENE_OFF_BATON_PASS_RETURN_TO_BALL_PRINT_GAP_FRAMES : BATON_PASS_SCENE_ON_RETURN_TO_BALL_PRINT_GAP_FRAMES
+         : FORCED_RETURN_TO_BALL_SEND_IN_GAP_FRAMES;
+       const interceptedRecall = event.provenance?.opcodeName === "B_SCR_OP_RETURNATKTOBALL"
+         && events.slice(0, index).some((earlier) => earlier.provenance?.sourceLabel === "BattleScript_PursuitDmgOnSwitchOut");
+@@ -9035,6 +9039,7 @@ export function projectBattleResolutionCommands(
+         incomingStatus1: incoming.status1,
+         timing: switchInTiming(battler, incoming.field.species, sceneOn, incoming.field.name, forcedPlayer, incoming.field.personality),
+         settleHoldFrames: SWITCH_IN_WAITSTATE_HOLD_FRAMES,
++        ...(battler === 0 && sendInLabel === "BattleScript_EffectBatonPass" ? { batonPass: true as const } : {}),
+         ...(forcedPlayer ? {
+           // plr162 / snd182: the forced player tail (slide 65; CASTFORM's whole send-in +1).
+           healthboxSlideElapsed: sceneOffPlayerForcedSwitchInHealthboxSlideElapsed(incoming.field.species),
+diff --git a/workspace/src/engine/battleStartSounds.ts b/workspace/src/engine/battleStartSounds.ts
+index ee641b7eb..abcad00eb 100644
+--- a/workspace/src/engine/battleStartSounds.ts
++++ b/workspace/src/engine/battleStartSounds.ts
+@@ -240,6 +240,8 @@ export function emitMidBattleSwitchSounds(
+  * CASTFORM's late release into both.
+  */
+ const PARTY_SEND_OUT_BALL_OPEN_RELEASE_CLOCK = 143;
++/** btp3: ROM Baton Pass party send-outs (T2X s4037 / s7778, labs btp3-bp-pl-*, both scenes) open the ball 3 frames before a faint replacement's clock. */
++export const BATON_PASS_PARTY_SEND_OUT_SOUND_LEAD_FRAMES = 3;
+ /**
+  * aud254: the forced send-in runs the same `SwitchIn_HandleSoundAndEnd` (battle_controller_player.c:1087) as a voluntary one: BGM restore, then
+  * `HandleLowHpMusicChange` of the incoming mon, once the cry is done AND the controller reached it (back animation and healthbox slide done:
+@@ -253,9 +255,10 @@ export function emitPartySendOutSounds(
+   after: PartySelectState | null,
+   timing: PartySendOutTiming | null,
+   frontierBrain: boolean,
++  soundLeadFrames = 0,
+ ): void {
+   if (after === null || after.sendOutElapsed === null || after.cursor === "cancel") return;
+-  const clockOf = (elapsed: number): number => partySendOutReleaseClock(elapsed, timing ?? undefined);
++  const clockOf = (elapsed: number): number => partySendOutReleaseClock(elapsed, timing ?? undefined) + soundLeadFrames;
+   const previous = before?.sendOutElapsed ?? null;
+   const previousClock = previous === null ? Number.NEGATIVE_INFINITY : clockOf(previous);
+   const clock = clockOf(after.sendOutElapsed);
+diff --git a/workspace/src/engine/tickSounds.ts b/workspace/src/engine/tickSounds.ts
+index 9eb58d979..9e602dd51 100644
+--- a/workspace/src/engine/tickSounds.ts
++++ b/workspace/src/engine/tickSounds.ts
+@@ -2,7 +2,7 @@
+ import { setSoundTickLead, soundCollecting } from "../audio/soundEvents.ts";
+ import { emitBattleEndSounds, emitForfeitEndSounds } from "./battleEndSounds.ts";
+ import { emitBattleHitSounds, emitDoubleTeamStatsChangeSound } from "./battleHitSounds.ts";
+-import { emitBattleStartIntroSounds, emitMidBattleSwitchSounds, emitPartySendOutSounds } from "./battleStartSounds.ts";
++import { BATON_PASS_PARTY_SEND_OUT_SOUND_LEAD_FRAMES, emitBattleStartIntroSounds, emitMidBattleSwitchSounds, emitPartySendOutSounds } from "./battleStartSounds.ts";
+ import { statsChangeSoundLeadOf, usedMoveAnimSoundLeadOf, usedMoveBodySoundLeadOf } from "./battleResolutionPresentation.ts";
+ import { playerFaintReplacementSendOutTimingOfSegment } from "./battleResolutionPresentationRender.ts";
+ import { ENTRY_STATS_CHANGE_SE_AGE, emitGeneralAnimSounds, emitMoveAnimSounds, emitStatsChangeSounds } from "./moveAnimSounds.ts";
+@@ -36,11 +36,13 @@ export function emitTickSounds(state: TickSoundState, next: TickSoundState): voi
+     const orchestratorAfter = next.factoryRoundBattleOrchestrator;
+     if (orchestratorAfter?.battleForcedPartySelect) {
+       const resolution = orchestratorAfter.battleResolutionPresentation;
++      const batonPassSendIn = resolution?.segments[resolution.segmentIndex]?.commands.some((command) => command.type === "switch-in" && command.batonPass === true) === true;
+       emitPartySendOutSounds(
+         state.factoryRoundBattleOrchestrator?.battleForcedPartySelect ?? null,
+         orchestratorAfter.battleForcedPartySelect,
+         resolution ? playerFaintReplacementSendOutTimingOfSegment(resolution.segments[resolution.segmentIndex]!) : null,
+         orchestratorAfter.round.rules.currentOpponent.frontierBrain !== undefined,
++        batonPassSendIn ? BATON_PASS_PARTY_SEND_OUT_SOUND_LEAD_FRAMES : 0,
+       );
+     }
+     if (orchestratorAfter?.battleResolutionPresentation) {

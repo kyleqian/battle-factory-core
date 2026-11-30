@@ -1507,3 +1507,56 @@ Tools (committed): `tools/integration/t2s1/` = `drawSeeds.py` (seed 20261205, T2
 | T2T (rescored) | OFF | 439 | 65 | 0 | 0 | 117 | 504 | 0.23 |
 
 T2S is the first corpus drawn after the freeze: no engine edit has seen it. Its mass per matched row is about 2.3x T2T's (which was tuned on after t2t1), in the same range as the first-draw numbers of earlier fresh corpora (T2T at draw 0.68 ON / 0.83 OFF, T2V 0.78 / 1.77). Missing / extra are 0 in all four cells.
+
+## btp3 (integration lane, MEASUREMENT + RECIPE ONLY): Baton Pass send-in sound timing (ISSUES #219), Scene ON first, OFF checked
+
+**No `src/` or `tests/` change is committed** (`git diff f1c160d39 -- src tests` empty). The recipe is exported as two patches made from the repo root (`git diff`), landing is a separate step. Tested code: base HEAD `d287d3e87` (tree `8073727f7`, frozen engine `81d098cff`) plus the two patches; the census ran on a worktree snapshot of exactly that state (tree `wt-74c46b30b`).
+
+**Landing.** From the repo root: `git apply workspace/tools/integration/btp3/recipe.patch` (3 files in `src/engine/`: `battleResolutionPresentation.ts`, `battleStartSounds.ts`, `tickSounds.ts`), then `git apply workspace/tools/integration/btp3/recipe-test.patch` (`tests/btp3BatonPassSendIn.test.ts`, new, 6 pins; and `tests/offs152SceneOffForcedSwitch.test.ts`, see conflict below). Both `git apply --check` clean on the base. Then rebuild (`ENGINE_BUILD` changes) and re-run the landing gates.
+
+**Recipe.**
+1. Foe Baton Pass, Scene OFF (a): new `BATON_PASS_SCENE_OFF_FOE_RETURN_TO_BALL_PRINT_GAP_FRAMES = 6` for the removal gap before the SWITCHINMON print when `sceneOffRemoval && battler === 1` (OFF player-side and ON values unchanged), and the foe `BattleScript_EffectBatonPass` SWITCHINMON message +2 hold no longer requires scene ON. This moves the ball-open SE15 and the following cry by +3.
+2. Player party-menu Baton Pass, both scenes (c): the switch-in command carries `batonPass: true` (only when `battler === 0` and the send-in label is `BattleScript_EffectBatonPass`); `tickSounds` passes a sound-only lead `BATON_PASS_PARTY_SEND_OUT_SOUND_LEAD_FRAMES = 3` to `emitPartySendOutSounds` (new optional `soundLeadFrames` parameter, added to the release clock). Only the sound clock moves; the visuals were not re-measured.
+
+**Labs** (`tools/battle-lab/btp3-*`, generator `tools/integration/btp3/makeLabs.py`; plus btn2 labs). ENG-ROM mass before -> after:
+
+| lab | OFF | ON |
+|---|---|---|
+| btn2-slam-{jolteon-player-golbat, onix-player-golbat, p27-repl-golem, p27-repl-shuckle, p27-player-golem} | 6 -> 0 | 0 |
+| btn2-slam-p27-repl-sableye | 3 -> 0 | 0 |
+| btn2-bp-pl-slam-s1 (player; SE15 549 exact) | 3 -> 0 | 3 -> 0 |
+| btn2-bp-fo-slam-s1 (Ninjask passer) | 8 -> 3 | -1 residual, unchanged |
+| btp3-bp-pl-swd-s1 (stat carry) | SE15 exact (2183) | SE15 exact |
+| btp3-bp-pl-sub-s1 (Substitute carry) | SE15 exact (2183) | SE15 exact |
+
+The player Swords Dance carry is the same as the control; the foe Intimidate carry is the same as the control. The foe Substitute carry is not constructible (see Left). (btn2-bp-fo-slam-s1-on "6 -> 7" in a summary is a `--kinds` artifact: the after run included the cry row; every aligned row is the same.)
+
+**Corpora** (rescore of the frozen rows with the recipe; mass ON / OFF, base in parentheses; 0 missing / 0 extra everywhere; aligned seeds identical except the one OFF outlier below):
+
+| corpus | ON | OFF |
+|---|---|---|
+| T2 | 1590 (1590) | 241 (250) |
+| T2X | 923 (935) | 272 (290) |
+| T2Y | 744 (744) | 143 (143) |
+| T2Z | 1007 (1007) | 168 (168) |
+| T2W | 2017 (2017) | 159 (157) |
+| T2V | 1792 (1792) | 263 (275) |
+| T2U | 541 (541) | 187 (199) |
+| T2T | 587 (587) | 117 (117) |
+| T2S (held-out, check only; windows not read) | 1809 (1815) | 277 (285) |
+
+Base reruns on T2W off, T2X on/off, T2V off, T2U off reproduced the PROGRESS values exactly. T2X s4037 / s7778 player Baton Pass SE15 / cry +3 -> 0 in both scenes. Eight foe OFF Baton Pass rows in T2X / T2V / T2U improved (-3 -> 0, -4 -> -1, and the rows after them in the window).
+
+**Census 0..199** (WORKTREE snapshot vs HEAD `d287d3e87`): ON eventsDigest + error identical 200/200 (0 changed commands); OFF identical 200/200 digests (192 battles identical, 8 changed battles / 62,463 commands changed, presentation only: the `batonPass` flag and gap are timing, the eventsDigest is unchanged).
+
+**Tests with the recipe applied** (incl. the test patch): 25 targeted files (btn2 / btp / batonPass / asr / apx215 / sub* / substitute* / lbrd / iu120RowsMirror) 204 tests pass; `randomRoundSoak*` 9 files 120 tests pass; importers of the three changed files, 155 files in three chunks, all pass (the offs152 failure below fixed in the test patch, 6/6); `npm run typecheck` clean. Tests were run in the foreground, 2 workers.
+
+**Conflict to resolve at landing.** `tests/offs152SceneOffForcedSwitch.test.ts` "Baton Pass (opponent attacker)" pins the foe OFF gap to the ROM recording `off148-baton-pass-opp` (glyph = removal + 5, `minimumFrames: 5`). The labs and all corpora want removal + 6 for the sound rows. The test patch points that case at the new foe constant (6); the recording and the sound labs disagree by one row, which is unresolved (the recording may time the print, the labs time SE15 / cry).
+
+**Left.**
+- The Ninjask-passer labs (btn2-bp-fo-slam-s1, btp3 bp-fo-ctl / bp-fo-int) keep -1 on print / SE15 / cry in both scenes (the ROM body-to-removal interval is 46 rows against 45; species / lab variance).
+- T2W s5281 OFF: foe Baton Pass SE15 / cry goes -1 -> +2 (T2W OFF 157 -> 159). The same Baton Pass in ON is exact (SE224 -2); Espeon passer, Clamperl incoming; cause unknown.
+- (b) Player Baton Pass behind a Substitute: SE224 -2 (ROM 42 rows, engine 40), one lab only; move 226 is not in `LIVE_SUBSTITUTE_SWAP_BODY_CELLS` so it is on the approximate path.
+- The foe AI re-picks Substitute on turn 2 where the ROM AI Baton Passes, so the foe Substitute carry cannot be constructed.
+- The engine lacks the player's SWITCHINMON print in the party-menu Baton Pass labs (lab rows after it show -37; corpus windows are anchored and do not show it).
+- The player recipe moves only the sound clock; the party send-out visuals were not re-measured.
