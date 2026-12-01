@@ -11,9 +11,9 @@ type Engine = ReturnType<typeof createInitialState>;
 const appTracePath = "../tools/compare/appTrace.ts";
 const { labBackedStage } = (await import(/* @vite-ignore */ appTracePath)) as { labBackedStage: (file: string, state: Engine, seed: number | undefined, scene: "on" | "off", flag: boolean) => Engine };
 
-function seFrames(lab: string, scene: "on" | "off", ids: number[]): Array<[number, number]> {
+function seFrames(lab: string, scene: "on" | "off", ids: number[], seed?: number): Array<[number, number]> {
   const request = JSON.parse(readFileSync(new URL(`../tools/battle-lab/${lab}.json`, import.meta.url), "utf8")) as { trace: { segments: Array<{ frames: number }> } };
-  const state0 = labBackedStage(`${lab}.json`, createInitialState({ appRoute: "generated-orchestrator", battleScene: scene }), undefined, scene, true);
+  const state0 = labBackedStage(`${lab}.json`, createInitialState({ appRoute: "generated-orchestrator", battleScene: scene }), seed, scene, true);
   let state: Engine = state0;
   const total = request.trace.segments.reduce((n, s) => n + s.frames, 0);
   const rows: Array<[number, number]> = [];
@@ -38,6 +38,24 @@ describe("Spikes faint replacement into Intimidate (spk1)", () => {
       const rows = seFrames(lab, scene, [245]);
       const se245 = rows.filter(([, id]) => id === 245);
       expect(se245.map(([frame]) => frame)).toEqual([rom[1]![0]]);
+    });
+  }
+});
+
+// spk1 lead 2 (the spk1-se-* control labs' damage roll matches the ROM with engine seed 0, labCompare --match-damage) (ISSUES #219, T2S s237 d16): an Endure-d / super effective hit on a Speed Boost holder. ROM labs spk1-endure-{plr,opp}-ninjask-{on,off} and spk1-se-plr-ninjask-{on,off}: the Endure print
+// (BattleScript_EnduredMsg+0x3) follows the hp bar by the print's setup rows, the effectiveness print follows the Endure wait + 3, and SE 239 (SpeedBoostActivates+0x7) is 101 rows after that print.
+describe("Endure / super effective hit -> Speed Boost (spk1)", () => {
+  const labs: Array<[string, "on" | "off", number]> = [
+    ["spk1-endure-plr-ninjask-on", "on", 745],
+    ["spk1-endure-opp-ninjask-on", "on", 753],
+    ["spk1-se-plr-ninjask-on", "on", 588],
+    ["spk1-endure-plr-ninjask-off", "off", 635],
+    ["spk1-endure-opp-ninjask-off", "off", 643],
+    ["spk1-se-plr-ninjask-off", "off", 498],
+  ];
+  for (const [lab, scene, rom] of labs) {
+    it(`${lab}: SE 239 is on the ROM row`, { timeout: 180_000 }, () => {
+      expect(seFrames(lab, scene, [239], lab.startsWith("spk1-se-") ? 0 : undefined).filter(([, id]) => id === 239).map(([frame]) => frame).slice(-1)).toEqual([rom]);
     });
   }
 });

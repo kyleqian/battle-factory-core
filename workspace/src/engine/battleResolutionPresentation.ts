@@ -2013,6 +2013,21 @@ function dreamEaterCritMessage(events: readonly BattleKernelSemanticEvent[], ind
   const event = events[index]!;
   return event.payload.kind === "message" && event.payload.messageId === "STRINGID_CRITICALHIT" && event.provenance?.sourceLabel === "BattleScript_DreamEaterWorked";
 }
+/**
+ * spk1 (ROM labs spk1-endure-{plr,opp}-{ninjask,ledian}-{on,off}, T2S s237 d16): `resultmessage` calls `BattleScript_EnduredMsg` (`printstring; waitmessage LONG; return`) before it prints the effectiveness
+ * line. The Endure print follows the hit's `datahpupdate` (+0x8) by 5 rows (`+0xa` .. `+0xe` .. EnduredMsg+0x3), like the crit / result prints (HP_MESSAGE_SETUP_ROWS), and after its 64-row wait the
+ * `return` and the re-entered `resultmessage` spend 3 rows (EnduredMsg+0x6 -> HitFromAtkAnimation+0xe -> +0xf print) where a crit print's hand-off is 2 (CRIT_TO_RESULT_MESSAGE_HANDOFF_ROWS).
+ * The engine started the Endure print on the bar's last row (-6) and the effectiveness print 3 rows early (-9), in both scenes and both sides.
+ */
+export const ENDURED_MSG_SCRIPT = "BattleScript_EnduredMsg";
+export const ENDURED_TO_RESULT_MESSAGE_HANDOFF_ROWS = 3;
+function enduredMessageBeforeResultMessage(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  const event = events[index]!;
+  if (event.payload.kind !== "message" || event.provenance?.sourceLabel !== ENDURED_MSG_SCRIPT) return false;
+  const next = events[index + 1];
+  return next?.payload.kind === "message" && next.provenance?.sourceLabel === "BattleScript_HitFromAtkAnimation"
+    && (next.payload.messageId === "STRINGID_SUPEREFFECTIVE" || next.payload.messageId === "STRINGID_NOTVERYEFFECTIVE");
+}
 function critMessageBeforeResultMessage(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
   const event = events[index]!;
   const label = event.provenance?.sourceLabel ?? "";
@@ -2733,6 +2748,21 @@ function speedBoostAfterMissHead(events: readonly BattleKernelSemanticEvent[], r
   const head = events[first - 1]?.payload;
   return head?.kind === "message" && head.messageId === "STRINGID_ATTACKMISSED";
 }
+/**
+ * spk1 (labs spk1-se-plr-ninjask-{on,off}, spk1-endure-{plr,opp}-ninjask-{on,off}: a Speed Boost holder hit super effectively, surviving or Endure-d; T2S s237 d16): after the hit's effectiveness print the ROM
+ * runs `waitmessage; HitFromAtkAnimation+0x12 / +0x13; MoveEnd+0x0 ..+0x9; SpeedBoostActivates+0x0 / +0x7`, the print's first glyph -> SE 239 being 101 rows in every lab and both scenes. The engine's was 92
+ * in Scene ON (the stats-change command started right after the MoveEnd sprite rows; a pause of 9 precedes it) and 99 in Scene OFF (+2 on the ofp1 dispatch rows).
+ */
+const SPEED_BOOST_AFTER_SUPER_EFFECTIVE_PAUSE_ROWS_ON = 9;
+const SPEED_BOOST_AFTER_SUPER_EFFECTIVE_EXTRA_ROWS_OFF = 2;
+/** spk1: Scene ON's Speed Boost print after that chain starts 74 rows after the SE (the engine's 72; Scene OFF's is exact). */
+const SPEED_BOOST_AFTER_SUPER_EFFECTIVE_PRINT_HOLD_ROWS_ON = 2;
+function speedBoostAfterSuperEffectiveHead(events: readonly BattleKernelSemanticEvent[], requestAt: number): boolean {
+  let first = requestAt;
+  while (first - 1 >= 0 && events[first - 1]!.payload.kind === "set-battler-sprite-visibility" && events[first - 1]!.provenance?.opcodeName === "B_SCR_OP_MOVEEND") first -= 1;
+  const head = events[first - 1];
+  return head?.payload.kind === "message" && head.payload.messageId === "STRINGID_SUPEREFFECTIVE" && head.provenance?.sourceLabel === "BattleScript_HitFromAtkAnimation";
+}
 function insertSpeedBoostAfterPrintPause(events: readonly BattleKernelSemanticEvent[], commands: BattleResolutionPresentationCommand[], sceneOn = false): void {
   for (let index = commands.length - 1; index >= 1; index -= 1) {
     const command = commands[index]!;
@@ -2743,13 +2773,18 @@ function insertSpeedBoostAfterPrintPause(events: readonly BattleKernelSemanticEv
     const berry = requestLabel === "BattleScript_StatUp";
     if (request === undefined || (requestLabel !== "BattleScript_SpeedBoostActivates" && !berry) || request.payload.kind !== "animation") continue;
     if (sceneOn) {
-      if (berry || !speedBoostAfterMissHead(events, at)) continue;
+      if (berry) continue;
+      const pauseRows = speedBoostAfterMissHead(events, at) ? SPEED_BOOST_AFTER_MISS_PAUSE_ROWS_ON : speedBoostAfterSuperEffectiveHead(events, at) ? SPEED_BOOST_AFTER_SUPER_EFFECTIVE_PAUSE_ROWS_ON : 0;
+      if (pauseRows === 0) continue;
       commands.splice(index, 0, Object.freeze({
         type: "move-animation" as const,
         eventSequence: command.eventSequence,
         battler: command.battler,
-        timing: Object.freeze({ minimumFrames: SPEED_BOOST_AFTER_MISS_PAUSE_ROWS_ON }),
+        timing: Object.freeze({ minimumFrames: pauseRows }),
       }));
+      if (pauseRows === SPEED_BOOST_AFTER_SUPER_EFFECTIVE_PAUSE_ROWS_ON) {
+        commands[index + 1] = Object.freeze({ ...command, timing: Object.freeze({ ...command.timing, holdFrames: (command.timing.holdFrames ?? 0) + SPEED_BOOST_AFTER_SUPER_EFFECTIVE_PRINT_HOLD_ROWS_ON }) });
+      }
       continue;
     }
     let first = at;
@@ -2771,7 +2806,7 @@ function insertSpeedBoostAfterPrintPause(events: readonly BattleKernelSemanticEv
       if (previous.type !== "sprite-visibility" && !(berry && previous.type === "stat")) break;
       presented += previous.timing?.minimumFrames ?? 0;
     }
-    const rows = requestExecution - moveEndExecution + (afterSpeedBoostPrint ? BERRY_AFTER_SPEED_BOOST_PRINT_ROWS : berry ? BERRY_AFTER_PRINT_DISPATCH_ROWS : SPEED_BOOST_AFTER_PRINT_DISPATCH_ROWS + (beforeMoveEnd.provenance?.sourceLabel === "BattleScript_MultiHitPrintStrings" ? SPEED_BOOST_AFTER_MULTIHIT_PRINT_EXTRA_ROWS : 0)) - presented;
+    const rows = requestExecution - moveEndExecution + (afterSpeedBoostPrint ? BERRY_AFTER_SPEED_BOOST_PRINT_ROWS : berry ? BERRY_AFTER_PRINT_DISPATCH_ROWS : SPEED_BOOST_AFTER_PRINT_DISPATCH_ROWS + (beforeMoveEnd.provenance?.sourceLabel === "BattleScript_MultiHitPrintStrings" ? SPEED_BOOST_AFTER_MULTIHIT_PRINT_EXTRA_ROWS : 0) + (speedBoostAfterSuperEffectiveHead(events, at) ? SPEED_BOOST_AFTER_SUPER_EFFECTIVE_EXTRA_ROWS_OFF : 0)) - presented;
     if (rows <= 0) continue;
     commands.splice(index, 0, Object.freeze({
       type: "move-animation" as const,
@@ -8585,7 +8620,7 @@ export function projectBattleResolutionCommands(
                   ?? (WAITMESSAGE_LONG_MESSAGE_IDS.has(payload.messageId) || payload.messageId === SUBSTITUTE_FADED_MESSAGE_ID
                   ? WAITMESSAGE_LONG_TIMING
                   : MESSAGE_TIMING);
-                const critHandoff = critMessageBeforeResultMessage(events, index) || dreamEaterCritMessage(events, index) ? CRIT_TO_RESULT_MESSAGE_HANDOFF_ROWS : hitAllResultMessageBeforeBox(events, index) ? HIT_ALL_RESULT_TO_BOX_HANDOFF_ROWS : hitAllCritMessageBeforeBox(events, index) ? HIT_ALL_CRIT_TO_BOX_HANDOFF_ROWS : multiHitResultBeforeHitsPrint(events, index) ? MULTI_HIT_RESULT_TO_HITS_PRINT_ROWS : 0;
+                const critHandoff = critMessageBeforeResultMessage(events, index) || dreamEaterCritMessage(events, index) ? CRIT_TO_RESULT_MESSAGE_HANDOFF_ROWS : enduredMessageBeforeResultMessage(events, index) ? ENDURED_TO_RESULT_MESSAGE_HANDOFF_ROWS : hitAllResultMessageBeforeBox(events, index) ? HIT_ALL_RESULT_TO_BOX_HANDOFF_ROWS : hitAllCritMessageBeforeBox(events, index) ? HIT_ALL_CRIT_TO_BOX_HANDOFF_ROWS : multiHitResultBeforeHitsPrint(events, index) ? MULTI_HIT_RESULT_TO_HITS_PRINT_ROWS : 0;
                 const timing = focusPunchPrePassMessageTiming(events, index, base, prePassHandoffHeld) ?? safeguardProtectedMessageTiming(events, index, base) ?? tripleKickEndMessageTiming(events, index, base) ?? chargeTurnEmptyBoxTiming(events, index) ?? hitAllLoopEmptyBoxTiming(events, index)
                   ?? (critHandoff > 0 ? Object.freeze({ minimumFrames: base.minimumFrames, holdFrames: base.holdFrames + critHandoff }) : base);
                 if ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 && event.provenance?.sourceLabel === BERRY_CURE_CHOSEN_STATUS_SCRIPT && berryCureAfterSleepIconExecutions(events, index) !== null) {
@@ -8977,7 +9012,7 @@ export function projectBattleResolutionCommands(
       const moveEndRows = drainRole === null ? hpMoveEndLeadRows(events, index) : null;
       const messageRows = drainRole === null ? hpMessageLeadRows(events, index) : null;
       const faintNext = drainRole === null && hpFaintNext(events, index);
-      const hitEffectMessage = HP_HIT_EFFECT_OPCODES.has(events[index + 1]?.provenance?.opcodeName ?? "") || hitAllLoopEmptyBoxTiming(events, index + 1) !== null;
+      const hitEffectMessage = HP_HIT_EFFECT_OPCODES.has(events[index + 1]?.provenance?.opcodeName ?? "") || events[index + 1]?.provenance?.sourceLabel === ENDURED_MSG_SCRIPT || hitAllLoopEmptyBoxTiming(events, index + 1) !== null;
       hpLeadRows.set(health.eventSequence, { selfConfusionKo: faintNext && event.provenance?.sourceLabel === "BattleScript_DoSelfConfusionDmg", tick: hpTickKind(event), wrapSecondary: events[index + 1]?.provenance?.programCounter === WRAP_SECONDARY_PC, uproarSecondary: events[index + 1]?.provenance?.programCounter === UPROAR_SECONDARY_PC, moveEndRows, messageRows, faintNext, hitEffectMessage, barExecution: health.instructionExecution, recoil: event.provenance?.programCounter === RECOIL_PC, roughSkin: event.provenance?.programCounter === ROUGH_SKIN_PC, drain: event.provenance?.programCounter === DRAIN_PC || event.provenance?.programCounter === DREAM_EATER_HEAL_PC, dreamEater: event.provenance?.programCounter === DREAM_EATER_HEAL_PC, focusBand: focusBandNext(events, index), allStatsUpNext: events[index + 1]?.provenance?.programCounter === ALL_STATS_UP_ANIMATION_PC, moveEndStatRaise: hpMoveEndStatRaise(events, index), berryStatRaiseNext: hpBerryStatRaiseNext(events, index), weatherTickBefore: hpTickKind(event) === "weather" && events.slice(0, index).some((earlier) => hpTickKind(earlier) === "weather" && earlier.payload.kind === "hp-change" && earlier.payload.battler !== battler), confusionSecondaryNext: events[index + 1]?.payload.kind === "status-animation" && events[index + 1]!.provenance?.sourceLabel === MOVE_EFFECT_CONFUSION_SCRIPT, thrashConfusesNext: events.slice(index + 1, index + 8).some((next) => next.payload.kind === "status-animation" && next.provenance?.sourceLabel === THRASH_CONFUSES_SCRIPT), paralysisSecondaryNext: events.slice(index + 1, index + 3).some((next) => next.payload.kind === "status-animation" && next.provenance?.sourceLabel === "BattleScript_MoveEffectParalysis"), poisonContactAbilityNext: events.slice(index + 1, index + 6).some((next) => next.payload.kind === "message" && next.payload.messageId === "STRINGID_PKMNPOISONEDBY"), statusIconSecondaryNext: events.slice(index + 1, index + 4).some((next) => (next.payload.kind === "status-animation" || next.payload.kind === "message") && isMoveInflictedStatusIconScript(next)), poisonSecondaryNext: events.slice(index + 1, index + 4).some((next) => (next.payload.kind === "status-animation" || next.payload.kind === "message") && (next.provenance?.sourceLabel === "BattleScript_MoveEffectPoison" || next.provenance?.sourceLabel === "BattleScript_MoveEffectToxic")), burnFreezeSecondaryNext: events.slice(index + 1, index + 3).some((next) => next.payload.kind === "status-animation" && (next.provenance?.sourceLabel === "BattleScript_MoveEffectBurn" || next.provenance?.sourceLabel === "BattleScript_MoveEffectFreeze")), itemAnimationRows: drainRole === null ? hpItemAnimationRows(events, index) : null, wishHealNext: hitWishHealFollows(events, index), itemAnimationSeGate: drainRole === null ? hpItemAnimationSeGate(events, index) : 0, itemRestartAfterHit: drainRole === null && hpItemRestartAfterHit(events, index), pendingSeSong: drainRole === null ? pendingBattleSeSong(events, index) : null, weatherIterationsAfter: hpTickKind(event) === "weather" ? Math.max(0, singlesBattlerCount - 1 - beforeRules.battlerByTurnOrder.indexOf(battler)) : 0, barRows: seedDrainInSegment ? battleHealthBarAnimationFrames({ maxHp: (battler === 0 ? currentField.player : currentField.opponent).maxHP, from: payload.from, to: payload.to }) + 1 : 0, sceneOff: (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 });
       commands.push(Object.freeze({
         type: "hp",

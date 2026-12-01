@@ -63,8 +63,16 @@ def build_endure(scene):
             [mon(PIDGEOT, 50, [AERIAL_ACE] * 4, ev=big, nature=3) for _ in range(3)],
             [mon(sp, 50, [ENDURE] * 4), mon(RATTATA, 50, [HARDEN] * 4), mon(RATTATA, 50, [HARDEN] * 4)], t)
 
+def build_se_survive(scene):
+    # control: the same super effective Aerial Ace on a Speed Boost Ninjask that survives (no Endure), to split the Endure print from the effectiveness print -> Speed Boost chain.
+    t = waitA(["A"], 30) + waitA(["A"], 1500)
+    lab("spk1-se-plr-ninjask", scene,
+        [mon(NINJASK, 50, [HARDEN] * 4), mon(RATTATA, 50, [HARDEN] * 4), mon(RATTATA, 50, [HARDEN] * 4)],
+        [mon(PIDGEOT, 5, [AERIAL_ACE] * 4, nature=3) for _ in range(3)], t)
+
 if __name__ == "__main__":
     for s in ("on", "off"):
         build(s)
         build_player(s)
         build_endure(s)
+        build_se_survive(s)
