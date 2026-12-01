@@ -10,6 +10,15 @@ def mon(species, level, move, item=0):
 seg = [{"frames": 2, "buttons": ["A"]}, {"frames": 18, "buttons": []}, {"frames": 2, "buttons": ["A"]}, {"frames": 1500, "buttons": []}]
 for s in seeds:
     for tag, mv in (("eq", 89), ("st", 70)):
+        if os.environ.get("FBD3"):  # fbd3: Shedinja (1 hp, Wonder Guard) holds the band; Rock Slide 157 hits all, Rock Throw 88 single; the foe attacks the player's Shedinja
+            tag, mv = {"eq": ("rs", 157), "st": ("rt", 88)}[tag]
+            for scene in ("on", "off"):
+                d = {"schemaVersion": 1, "mode": "mechanicLab", "profile": f"battle-scene-{scene}", "level": 50, "challengeNum": 2, "battleNum": 2, "trainerId": 110,
+                     "playerSetIds": [274, 354, 338], "opponentSetIds": [349, 339, 327], "seed": int(s),
+                     "overrides": {"parties": {"player": [mon(292, 5, 150, 196)] * 3, "opponent": [mon(112, 100, mv)] * 3}}, "trace": {"segments": seg}}
+                name = f"fbd3-{tag}-s{s}-{scene}"
+                json.dump(d, open(os.path.join(OUT, name + ".json"), "w"), separators=(",", ":")); print(name)
+            continue
         for scene in ("on", "off"):
             d = {"schemaVersion": 1, "mode": "mechanicLab", "profile": f"battle-scene-{scene}", "level": 50, "challengeNum": 2, "battleNum": 2, "trainerId": 110,
                  "playerSetIds": [274, 354, 338], "opponentSetIds": [349, 339, 327], "seed": int(s),
