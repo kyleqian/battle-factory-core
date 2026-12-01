@@ -4,7 +4,7 @@ import { applyTraceStage } from "../tools/compare/appTrace.ts";
 import { readFileSync } from "node:fs";
 
 // pau5: mid-battle Intimidate / Trace switch-in scripts reuse pau4's block timing (docs/pau1-script-pauses.md "pau5").
-type Command = { type: string; battler?: number; entryScriptHoldFrames?: number; minimumFrames?: number; timing?: { holdFrames?: number; minimumFrames?: number } };
+type Command = { type: string; battler?: number; entryScript?: boolean; entryScriptHoldFrames?: number; minimumFrames?: number; timing?: { holdFrames?: number; minimumFrames?: number } };
 
 function lastSegmentCommands(name: string): Command[] {
   const trace = JSON.parse(readFileSync(`tools/compare/traces/${name}.json`, "utf8"));
@@ -67,6 +67,16 @@ describe("pau5 mid-battle switch-in entry scripts", () => {
         expect(on).toBe(off);
         expect(off).toBeGreaterThan(0);
       }
+    }
+  });
+
+  // itm1: an opponent send-in's Intimidate animation plays its SE on ENTRY_STATS_CHANGE_SE_AGE (ROM edge + 4, both scenes; T2 / T2X / T2Z / T2T corpora SE 245 +4 ON / +3 OFF at age 7 / 5).
+  it("itm1: the opponent replacement's stats-change is the entry-script SE command; the player's send-ins keep the generic age", () => {
+    for (const scene of ["on", "off"] as const) {
+      const statsChangeOf = (name: string) => lastSegmentCommands(name).find((c) => c.type === "stats-change")!;
+      expect(statsChangeOf(`pau5-opp-intimidate-${scene}`).entryScript).toBe(true);
+      expect(statsChangeOf(`pau5-switch-intimidate-${scene}`).entryScript).toBeUndefined();
+      expect(statsChangeOf(`pau5-faint-intimidate-${scene}`).entryScript).toBeUndefined();
     }
   });
 });
