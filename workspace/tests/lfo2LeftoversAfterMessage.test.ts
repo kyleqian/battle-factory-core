@@ -1,0 +1,22 @@
+// lfo2 (docs/aud251-s11-scoreboard-refresh.md "lfo2"): Scene OFF, the end-turn Leftovers print after ANY message -> MoveEnd script opens on the ROM row
+// (ItemHealHP_Ret+0xa = MoveEnd + 44 + the MoveEnd receipts): ROM labs hie5-{curse,swordsdance,yawn}-foe-on (OFF twin), engine default seed (damage equal to the ROM's).
+// Before the rule: 596 / 515 / 417 (+6 each).
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+
+function lastMessageStart(lab: string): number {
+  const out = join(mkdtempSync(join(tmpdir(), "lfo2-")), "eng.json");
+  execFileSync("node", ["--experimental-strip-types", "--no-warnings", "tools/integration/b4mEngine.ts", lab, out, "--scene", "off"], { stdio: "pipe" });
+  const rows = JSON.parse(readFileSync(out, "utf8")).cmds as Array<[number, number, number, string]>;
+  const hp = rows.findLastIndex((row) => row[3] === "hp");
+  return rows.slice(0, hp).findLast((row) => row[3] === "message")![0];
+}
+
+describe("lfo2: Scene OFF Leftovers print after a message -> MoveEnd script", () => {
+  it.each([["hie5-curse-foe-on", 590], ["hie5-swordsdance-foe-on", 509], ["hie5-yawn-foe-on", 411]])("%s: print at ROM row %i", (lab, row) => {
+    expect(lastMessageStart(lab)).toBe(row);
+  }, 120000);
+});

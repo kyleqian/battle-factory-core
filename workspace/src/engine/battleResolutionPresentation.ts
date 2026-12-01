@@ -3365,17 +3365,6 @@ const HELD_ITEM_LEAD_DELTA_MESSAGE_LEADS: Readonly<Record<string, number>> = {
   BattleScript_MoveMissed: HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES,
   BattleScript_ButItFailed: HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES,
 };
-/**
- * lfl1 (Scene OFF, ROM labs nve2-fwlo-{nve,se}-off; the end-turn Leftovers print after a hit's effectiveness message was +4 (not very effective) / +5 (super effective) late): the end-turn
- * `ItemHealHP_End2` restarts the script, so it leads by the restart lead 15, but the hit message's gap to `MoveEnd+0x0` is 2 rows, not the 7 an hp-preceded chain's 15 is fitted on
- * (ROM message wait end 431 -> MoveEnd 497 -> `ItemHealHP_Ret+0xa` print 543; engine 548): the same HELD_ITEM_AFTER_MESSAGE_LEAD_DELTA as the Shell Bell chain. The neutral twin (no message) keeps 15.
- */
-function leftoversAfterHitMessage(events: readonly BattleKernelSemanticEvent[], messageIndex: number, lead: number): boolean {
-  if (lead !== HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES || events[messageIndex]!.provenance?.sourceLabel !== "BattleScript_ItemHealHP_Ret") return false;
-  let before = messageIndex - 1;
-  while (before >= 0 && events[before]!.provenance?.sourceLabel === "BattleScript_MoveEnd") before -= 1;
-  return before >= 0 && before !== messageIndex - 1 && events[before]!.payload.kind === "message" && events[before]!.provenance?.sourceLabel === "BattleScript_HitFromAtkAnimation";
-}
 function itemHealAfterResultMessage(events: readonly BattleKernelSemanticEvent[], messageIndex: number, lead: number): boolean {
   let before = messageIndex - 1;
   while (before >= 0 && events[before]!.provenance?.sourceLabel === "BattleScript_MoveEnd") before -= 1;
@@ -3432,28 +3421,6 @@ function itemHealAfterMirrorCoatHit(events: readonly BattleKernelSemanticEvent[]
   return false;
 }
 /**
- * lfo1 (Scene OFF, ROM labs lfo1-fo-s{1,3}-off and tsb1-lpt-s8-off; the end-turn Leftovers print was +4 after a recoil move in all four windows): the end-turn Leftovers chain after the recoil print
- * (`BattleScript_DoRecoil`, `waitmessage`, `RecoilEnd`, `HitFromAtkAnimation+0x13`, MoveEnd) runs `MoveEnd+0x0` 554 -> `ItemHealHP_End2+0x0` 563 -> `_Ret+0x0` 564 -> `Pausex20` 565..597 -> `_Ret+0x7` 598 -> `_Ret+0xa` print 599,
- * 48 rows after the recoil box's wait ends (551); the 15-row restart lead put the print 4 rows after it. Scene OFF only (the caller).
- */
-export const HELD_ITEM_EFFECT_AFTER_RECOIL_OFF_LEAD_FRAMES = 11;
-/**
- * lsk1 (Scene OFF, ROM labs lsk1-leechuse2-foe-on / hie5-{yawn,curse,swordsdance}-foe-on, T2Z s6395 d21 +7): the end-turn Leftovers chain after Leech Seed's own print
- * (`BattleScript_DoLeechSeed+0x8` `printfromtable`, `waitmessage` LONG, `goto MoveEnd`) runs `MoveEnd+0x0` 1536 -> `ItemHealHP_End2+0x0` -> `_Ret+0x0` -> `Pausex20` x33 -> `_Ret+0x7` -> `_Ret+0xa` print
- * 45 rows after the MoveEnd row, 6 earlier than the 15-row restart lead. The lead is the hie5 print lead less one (8 + the T script rows between the wait and MoveEnd, the same 11 the recoil
- * print above gives at T = 3). Scene OFF only (the caller).
- */
-function itemHealAfterLeechSeedUse(events: readonly BattleKernelSemanticEvent[], itemIndex: number): boolean {
-  let before = itemIndex - 1;
-  while (before >= 0 && events[before]!.provenance?.sourceLabel === "BattleScript_MoveEnd") before -= 1;
-  return before >= 0 && before !== itemIndex - 1 && events[before]!.payload.kind === "message" && events[before]!.provenance?.sourceLabel === "BattleScript_DoLeechSeed";
-}
-function itemHealAfterRecoilMessage(events: readonly BattleKernelSemanticEvent[], itemIndex: number): boolean {
-  let before = itemIndex - 1;
-  while (before >= 0 && events[before]!.provenance?.sourceLabel === "BattleScript_MoveEnd") before -= 1;
-  return before >= 0 && before !== itemIndex - 1 && events[before]!.payload.kind === "message" && events[before]!.provenance?.sourceLabel === "BattleScript_DoRecoil";
-}
-/**
  * hyp1 (ROM labs hyp1-eqsb-on / hyp1-eqsb-f-on, a Shell Bell holder's Earthquake; T2V s7770 d54): the bell's `ItemHealHP_Ret` runs nested in the hit-all loop
  * (`DoHitAllWithUndergroundBonus+0x20`), not from MoveEnd. Its animation opens at the script's own `+0x7` row (the engine's command start is exact, 759 / 759) and the first
  * SE 152 follows by 8 rows, so the continue lead 9 is 9 rows too long (ROM SE 152 / 228 / 102 and the print 767 .. 973, engine 776 .. 982: +9 on both sides). Scene ON only (the caller); the OFF print's own 10 rows are HIT_ALL_LOOP_ITEM_HEAL_OFF_PRINT_EARLY_ROWS.
@@ -3468,6 +3435,21 @@ function itemHealAfterHitAllLoop(events: readonly BattleKernelSemanticEvent[], i
     return HIT_ALL_LOOP_SCRIPTS.has(label ?? "");
   }
   return false;
+}
+/**
+ * lfo2 (Scene OFF; labs lsk1-leechuse2-foe-on, hie5-{curse,swordsdance}-foe-on, nve2-fwlo-{se,nve}-off, lfo1-fo-s{1,3}-off, bcm1-bounce-leftovers-plr-off): the end-turn `ItemHealHP_End2` after a message
+ * whose script runs `printstring`, `waitmessage`, T more script rows, `MoveEnd` prints `ItemHealHP_Ret+0xa` a fixed 44 + (the MoveEnd receipts between them) rows after `MoveEnd+0x0`
+ * (ROM: 45 after a Curse / Swords Dance, 46 after Leech Seed / a hit's effectiveness message; one row per sprite-visibility case the engine's MoveEnd receipts present), so the
+ * restart lead is `heldItemEffectAfterPrintLead` (the same T the Scene ON hie5 chain leads by) less one. It replaces the per-script rules for recoil (lfo1), Leech Seed (lsk1), a hit
+ * effectiveness message (lfl1) and a miss print (bcm1): each was this lead for its own T (recoil 11, Leech Seed 9, a hit message 10); Curse, Swords Dance, Yawn and Sonic Boom-free chains need nothing of their own.
+ */
+function itemHealAfterMessageMoveEndOffLead(events: readonly BattleKernelSemanticEvent[], itemIndex: number): number | null {
+  if (events[itemIndex]!.provenance?.sourceLabel !== "BattleScript_ItemHealHP_Ret") return null;
+  let before = itemIndex - 1;
+  while (before >= 0 && events[before]!.provenance?.sourceLabel === "BattleScript_MoveEnd") before -= 1;
+  if (before < 0 || before === itemIndex - 1 || events[before]!.payload.kind !== "message") return null;
+  const afterPrint = heldItemEffectAfterPrintLead(events, itemIndex);
+  return afterPrint === null ? null : afterPrint - 1;
 }
 function heldItemEffectOffHoldFrames(
   events: readonly BattleKernelSemanticEvent[],
@@ -3484,12 +3466,12 @@ function heldItemEffectOffHoldFrames(
   if (instruction.operands.some((operand) => operand.expression === "B_ANIM_ITEM_STEAL")) return ITEM_STEAL_OFF_HOLD_FRAMES;
   if (instruction.operands.some((operand) => operand.expression === "B_ANIM_ITEM_KNOCKOFF")) return ITEM_KNOCKOFF_OFF_HOLD_FRAMES;
   const { executions, lead } = heldItemEffectExecutionsAndLead(events, messageIndex);
+  const afterMessageLead = lead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES ? itemHealAfterMessageMoveEndOffLead(events, messageIndex) : null;
   const leadFrames = instruction.operands.map((operand) => WSH1_OFF_HOLD_LEAD[operand.expression]).find((value) => value !== undefined)
     ?? (lead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES ? heldItemEffectAfterAsleepOffLead(events, messageIndex) : null)
-    ?? (lead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES && itemHealAfterRecoilMessage(events, messageIndex) ? HELD_ITEM_EFFECT_AFTER_RECOIL_OFF_LEAD_FRAMES : null)
-    ?? (lead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES && itemHealAfterLeechSeedUse(events, messageIndex) ? (heldItemEffectAfterPrintLead(events, messageIndex) ?? lead + 1) - 1 : null) ?? lead;
+    ?? afterMessageLead ?? lead;
   const effectMessageRows = lead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES ? heldItemEffectMessageToMoveEndRows(events, messageIndex) : null;
-  const afterResultDelta = itemHealAfterResultMessage(events, messageIndex, lead) || leftoversAfterHitMessage(events, messageIndex, lead) ? HELD_ITEM_AFTER_MESSAGE_LEAD_DELTA : 0;
+  const afterResultDelta = afterMessageLead === null && itemHealAfterResultMessage(events, messageIndex, lead) ? HELD_ITEM_AFTER_MESSAGE_LEAD_DELTA : 0;
   return (executionsPresented ? 0 : executions) + (effectMessageRows ?? leadFrames) - afterResultDelta;
 }
 /**
