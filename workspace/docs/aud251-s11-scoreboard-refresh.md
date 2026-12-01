@@ -1292,3 +1292,20 @@ Evidence `.integration/evidence/tl1/` (`fb1/` totals + per-cell scoreboards, `dr
 
 PAPERCUT: `engineRows` in aud252 has no ROM drive, so any test sampling an accept-gated row inherits the absolute-frame parity; the replay's `--dismiss-accept` / an every-frame dismiss flag would make such pins parity-free without a derived quantisation (soundCensusRomReplay.ts is on the do-not-edit list).
 PAPERCUT: the Bash tool's default 120 s timeout moves `score9.sh --wait` (540 s) to the background; call it with `timeout` 590000.
+
+## t2r1 (integration lane, measurement only): ninth held-out corpus T2R, 12 fresh seeds per scene, scored on the run-start engine `ddf067cca` and the base `af6a1e223`
+
+**No `src/` or `tests/` change** (`git diff af6a1e223 -- src tests` empty; no vitest / build run). Corpus (git-ignored, MAIN checkout): `workspace/.integration/evidence/t2r1/corpus/` (ROM captures, `on.seeds` / `off.seeds`, `rejected/` empty). Rescores: `.integration/evidence/t2r1/{ddf067cca,af6a1e223}/t2r-{on,off}-scoreboard.{txt,json}` in this worktree. T2R was **not analyzed**: totals only (held out). Tools (committed): `tools/integration/t2r1/` = `drawSeeds.py` (seed 20261206, T2S added to the skip set; checked against every `on.seeds` / `off.seeds` under `.integration/evidence/t2*`: no overlap), `runq.sh SCENE CUTOFF [TARGET]` (the t2s1 script with t2r1 / T2R paths).
+
+**Method.** As t2s1 / t2t1: `random.Random(20261206)` over 1..9999, skipping Brain seeds (`seed % 49` in {26, 33}), duplicates and every seed of T2 / T2X / T2Y / T2Z / T2W (incl. spare 7441) / T2V / T2U / T2T / T2S. `romDriveSeed.sh` chain kept only if stop = outcome, all states matched, no divergence, frozen timeline = drive; then the `aud248RunSeed.sh` sound pass; one ON and one OFF queue in parallel (capture about 31 min). The 12 first candidates aligned in both scenes, **no reject**: **`9743 1142 4444 5211 8922 5706 6359 4018 384 7443 5049 7640`** (draw order; next candidates 8189 5259 2481 ...).
+
+**Totals (exact / offset / missing / extra / mass; 12 aligned seeds each, same seeds in both scenes).** Score: `T2U1_OUT=<dir> tools/integration/t2u1/score.sh t2r on|off /srv/pokebench/pokeemerald-factory-core/workspace/.integration/evidence/t2r1/corpus`.
+
+| engine | scene | exact | offset | missing | extra | mass | matched rows | mass / matched |
+|---|---|---|---|---|---|---|---|---|
+| `ddf067cca` (run start) | ON | 1,814 | 340 | 0 | 0 | 3,187 | 2,154 | 1.48 |
+| `ddf067cca` (run start) | OFF | 442 | 55 | 0 | 0 | 85 | 497 | 0.17 |
+| `af6a1e223` (base) | ON | 1,817 | 337 | 0 | 0 | 3,178 | 2,154 | 1.48 |
+| `af6a1e223` (base) | OFF | 442 | 55 | 0 | 0 | 85 | 497 | 0.17 |
+
+Base vs run start: ON +3 exact / -3 offset / mass -9; OFF identical. T2R ON mass per matched row (1.48) is far above T2S's (0.61 at its draw) and T2T's (0.68 at its draw), so it carries unseen ON mechanisms; OFF (0.17) is lower than any earlier first draw. Missing / extra are 0 in all four cells.
