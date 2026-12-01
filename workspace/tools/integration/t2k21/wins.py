@@ -1,0 +1,11 @@
+#!/usr/bin/env python3
+"""t2k21: list the windows (seed, decision, step, prev, rows, mass, prevc) of one (cause, mv) key over the TUNING corpora (T2S included from t2k21). usage: wins.py DIR SCENE CAUSE-SUBSTR [MV-SUBSTR]"""
+import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "t2k10"))
+D, SC, CA = sys.argv[1], sys.argv[2], sys.argv[3]; MV = sys.argv[4] if len(sys.argv) > 4 else ""
+for c in ["t2", "t2x", "t2y", "t2z", "t2w", "t2v", "t2u", "t2t", "t2s"]:
+    os.environ["T2K4_DIR"] = f"{D}/an-{c}"
+    import importlib, classes as C; importlib.reload(C)
+    for w in C.windows(SC):
+        if w["cls"] != "00 exact-start" and w["mass"] > 0 and CA in w["cause"] and MV in str(w["mv"]):
+            print(c, SC, f's{w["seed"]} d{w["d"]}', f'step{w["step"]:+d} prev{w["prev"]:+d} rows{w["rows"]} mass{w["mass"]}', w["cause"], w["mv"], w.get("prevc", ""))
