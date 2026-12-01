@@ -5,6 +5,11 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-12-01 — fcr1 (ts worker, main tree): target faint cry after a recoil KO `98ab5e32d`, Scene ON faint SE after a confusion self-hit KO `ffe1bc77a`
+- **State:** master, no push; census 0..199 both scenes eventsDigest identical vs `81d098cff`; ON mass T2 1,531 -> 1,511, T2X 817 -> 813, T2Y 736 -> 718, T2Z 905 -> 901, T2W 1,326 -> 1,296, T2V 1,417 -> 1,411, T2U 515 -> 499, T2T 573 -> 553; OFF T2Y / T2W / T2U / T2T -8 / -10 / -8 / -20; held-out T2S ON 1,740 / OFF 271.
+- **Did:** labs `fcr1-{de,td,sub,conf}-*`, section "fcr1" of `docs/aud251-s11-scoreboard-refresh.md`; pins `tests/fcr1*.test.ts`.
+- **Next:** print after a self-hit KO -3, OFF self-hit labs; see the fcr1 Left list.
+
 ## 2026-11-30 — sws1 (ts worker, main tree): swap tail 4 for primary-status bodies `93155697d`, Scene ON Substitute body SEs +1 row `2214f7573`
 - **State:** master, no push; census 0..199 both scenes eventsDigest identical vs `81d098cff`; ON mass T2W 1,355 -> 1,326, T2V 1,420 -> 1,417, T2 1,531 / T2X 817 / T2Y 736 / T2Z 905 / T2U 515 / T2T 573 unchanged; held-out T2S ON 1,750.
 - **Did:** labs `sws1-jynx-*-player-on`, section "sws1" of `docs/aud251-s11-scoreboard-refresh.md`; Sing / Thunder Wave / Toxic / Lovely Kiss swap tail 4 (hit bodies stay 5); Substitute ON body SEs exact.

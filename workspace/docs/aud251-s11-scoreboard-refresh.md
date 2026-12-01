@@ -1283,3 +1283,33 @@ PAPERCUT: every measurement step copies `tools/integration/t2kNN/` and `sed`s th
 PAPERCUT: `t2k4/probe.sh` defaults to SPAN -40:700 and cuts late windows ("late window cut off; rerun with SPAN -40:1600/2500"); the default should follow the decision's last row.
 PAPERCUT: the t2k10 window dict uses key `d` while neighbouring tools print `dec`; `wins.py` first printed `dNone` until the key was fixed.
 PAPERCUT: a fresh worktree has no `.integration/`; the runners fail on the first write instead of creating it.
+
+## fcr1 (ts lane, main tree; Scene ON :8012 first, OFF :8014 checked): faint-cry timing after a recoil KO and after a confusion self-hit KO, t2k19 leads 1 and 2, ISSUES #219
+
+Base `f611932f8`. Commits: `98ab5e32d` (lead 1), `ffe1bc77a` (lead 2). Evidence in `.integration/evidence/fcr1/`; labs from `tools/integration/fcr1/makeLabs.py` (Shedinja, species 303, HP 1, as the one-HP mon; filler move Harden 106, because Splash has no engine body adapter and shifts the engine timeline about 92 rows), scored with `tools/integration/fcr1/run.sh`.
+
+### (b) Double-Edge / Take Down recoil KO: the target's FaintTarget cry starts 5 rows later (both scenes)
+
+- Labs `fcr1-{de,td}-{plr,foe}-{on,off}` (Shedinja attacker, level-5 Rattata target). ROM SE 16 (attacker / target): de-plr-on 521 / 635, de-foe-on 529 / 675, de-plr-off 411 / 555, de-foe-off 419 / 555, td-plr-on 476 / 595, td-foe-on 484 / 595, td-plr-off 409 / 515, td-foe-off 417 / 555. All exact after the change.
+- Rule: after the attacker's "fainted!" button print (`BattleScript_FaintAttacker`), the target's `BattleScript_FaintTarget` cry is 2 rows later (the printstring controller pick-up; `TARGET_FAINT_AFTER_ATTACKER_FAINT_PICKUP_ROWS`). rsx1's Explosion rule (attacker cry after the target's print) is untouched and `tests/rsx1AttackerFaintCry.test.ts` stays green.
+- Pin: `tests/fcr1TargetFaintAfterRecoil.test.ts` (fails without the change).
+- Nine-corpus ON mass: T2Y 736 -> 728, T2W 1326 -> 1316, T2U 515 -> 507, T2T 573 -> 553; OFF: T2Y 124 -> 116, T2W 150 -> 140, T2U 169 -> 161, T2T 114 -> 94. T2 / T2X / T2Z / T2V unchanged.
+
+### (a) Scene ON confusion self-hit KO: the faint SE after `BattleScript_FaintAttacker` is lag 2, not the full controller lag
+
+- Labs `fcr1-conf-{foe-s2,plr-s5}-on` (a confused Shedinja hits itself to 0; engine `ENGINE_RNG_SEED=3`, the lab RNG is its own). ROM: self-hit SE 13 -> SE 16 is 161 rows in both labs (foe-s2 1224 -> 1385, plr-s5 1220 -> 1381). Before: engine SE 16 +5 in both. After: exact in both.
+- Cause: `faintControllerLag` carries `SCENE_ON_LAG` (7) for the hit chain's hit-animation -> hp rows the engine presents short; the self-hit chain is only 3 rows short, so the faint command is only 3 rows early and the SE was 5 late. Rule: when the last hp-change before the faint came from `BattleScript_DoSelfConfusionDmg`, the cry and SE use lag 2 (`SELF_CONFUSION_KO_FAINT_LAG_ROWS`; `followsSelfConfusionHit` in `src/engine/battleHitSounds.ts`, also in `faintSeOffsetRows`). Scene OFF has no lag, so it is unchanged (census OFF digests identical).
+- T2U s1403 d6 (the brief's -3 exception): its faint SE moved 6392 -> 6394 engine frames (+2), -3 -> -1; the rule has the same sign on it as on the +4 / +5 windows' lag, since that window's old lag was below 2.
+- Pin: `tests/fcr1SelfConfusionKoFaint.test.ts` (166 -> 161 without the change).
+- Nine-corpus ON mass after (a), against the post-(b) base: T2 1531 -> 1511, T2X 817 -> 813, T2Y 728 -> 718, T2Z 905 -> 901, T2W 1316 -> 1296, T2V 1417 -> 1411, T2U 507 -> 499, T2T 553 -> 553. No corpus worse; 0 missing / 0 extra everywhere. Held-out T2S (check only): ON 1740, OFF 271.
+- Census 0..199, both scenes, vs `81d098cff`: eventsDigest + error identical 200 / 200 ON and OFF.
+
+### Left
+
+- Around the self-hit KO, the print after the faint is -3 and later rows -1 in the labs; not fitted.
+- OFF self-hit KO labs not probed: the rule is gated on Scene ON.
+- Excluded as briefed: CHARM / gen:148, White Herb / gen:152, Confuse Ray, single-seed opposite-sign constants, Tackle / Scratch / Pound labs, fsm1 press-phase flips, Shadow Ball SE 13, Giga Drain.
+
+PAPERCUT: `labCompare.sh --match-damage` fails ("different number of hits") for a self-hit lab whose engine run has a different hit count, so a seed has to be scanned by hand (`ENGINE_RNG_SEED`); a seed scan that matches on the first faint instead of the hp list would help.
+PAPERCUT: a lab move with no engine body adapter (Splash, mv150) silently shifts the engine timeline about 92 rows against the ROM; labCompare should warn when a lab uses a move without an adapter.
+PAPERCUT: `tools/integration/fcr1/run.sh` is another sed copy of a step runner (see the t2k19 PAPERCUT).
