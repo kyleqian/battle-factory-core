@@ -1694,7 +1694,7 @@ const HIE5_RESTORE_HP_BODY_TAIL_ROWS: ReadonlyMap<number, number> = new Map([[10
 // rhp1: Rest (156, 4 rows) holds the animation clear so the `hp` command starts on the ROM's `datahpupdate` (rst1-pl-dig-s1-on: 1424; the heal print then follows at the ROM's +121).
 // psm1: Spider Web (169, 9 rows, lab psm1-spiderweb-foe-on: the "can no longer escape" print was 9 rows early after the last SE 130, ROM 342 -> 433, ENG 326 -> 408; Mean Look's 7 is exact).
 // stm1 / ssl1: Belly Drum (187) holds its animation clear 3 rows so the hp command starts on the ROM's `healthbarupdate` (stm1-bd-rockslide-on: hp 172 -> 175).
-export const LIVE_MOVE_LEADLESS_TAIL_ROWS: ReadonlyMap<number, number> = new Map([[120, 9], [153, 9], [187, 3], [18, 6], [46, 6], [220, 6], [212, 7], [335, 7], [169, 9], [156, 4], ...HIE5_RESTORE_HP_BODY_TAIL_ROWS]);
+export const LIVE_MOVE_LEADLESS_TAIL_ROWS: ReadonlyMap<number, number> = new Map([[120, 9], [153, 9], [187, 3], [18, 6], [46, 6], [220, 6], [212, 7], [335, 7], [169, 9], [156, 4], [243, 5], ...HIE5_RESTORE_HP_BODY_TAIL_ROWS]);
 // hpd8: the shape-A bodies' tail is whatever the 3 pre + 3 post rows of the ROM span (lead + 3 + len + 4) leave over: 6 - pre - post (T 1 / 3 / 6 in hpd7).
 const HPD8_SHAPE_A_ROWS_AROUND_BODY = 6;
 // dig1: Shadow Punch's live window (107 player / 106 opponent, sp103) ends on static inactive-display rows the ROM's script has already left for the hit

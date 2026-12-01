@@ -72,7 +72,7 @@ describe("wall-family live adapters", () => {
     expect(body).toHaveLength(1);
     const side = body[0]!.attacker === 0 ? "player" : "opponent";
     expect(body[0]!.ages).toEqual(iu120Ages(moveId, duration, side));
-    expect(body[0]!.adapterActive).toEqual(Array(duration + iu120Extra(moveId, side) + ont193ScriptTail(moveId)).fill(exact));
+    expect(body[0]!.adapterActive).toEqual(Array(body[0]!.ages.length).fill(exact));
     const command = on.commands.find(row => row.type === "move-animation"
       && (row.command as { animation?: { moveId: number } }).animation?.moveId === moveId)!;
     expect(command.spriteInputHistoryKnown === true).toBe(exact);

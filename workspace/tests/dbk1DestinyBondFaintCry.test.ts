@@ -40,3 +40,15 @@ describe("dbk1: the Destiny Bond KO chain's FaintAttacker cry", () => {
     expect(se16Frames(name, scene, seed)).toEqual([first, second]);
   }, 120000);
 });
+
+// lead 7: Mirror Coat's ON body is leadless; its 5-row tail puts the hit / hp commands on the ROM's `healthbarupdate` row (hp 476), so the KO's FaintTarget cry (SE 16) was 5 rows early.
+// ROM frames: labCompare rows of dbk1-mc-{foe,plr}-{on,off} (Abra Surf vs Wobbuffet Mirror Coat); ENGINE_RNG_SEED 21 / 4 match the ROM damage.
+describe("dbk1: the Mirror Coat KO's FaintTarget cry", () => {
+  it.each([
+    ["dbk1-mc-foe-on", "on", 21, 651],
+    ["dbk1-mc-plr-on", "on", 4, 659],
+    ["dbk1-mc-foe-off", "off", 21, 483],
+  ] as const)("%s Scene %s: SE 16 equals the ROM's", (name, scene, seed, rom) => {
+    expect(se16Frames(name, scene, seed)[0]).toBe(rom);
+  }, 120000);
+});

@@ -26,3 +26,7 @@ for scene in ("on", "off"):
     for tag, (sp, lv) in USERS.items():
         lab(f"dbk1-db-{tag}-plr-{scene}", scene, mon(sp, lv, [194] * 4), mon(SLOWBRO, 50, [57] * 4))
         lab(f"dbk1-db-{tag}-foe-{scene}", scene, mon(SLOWBRO, 50, [57] * 4), mon(sp, lv, [194] * 4))
+# lead 7: a Mirror Coat KO. The faster Abra (63, L50) hits Wobbuffet (202, Mirror Coat x4) with Surf first; the returned 2x damage KOs Abra (HP ~100 vs ~140).
+for scene in ("on", "off"):
+    lab(f"dbk1-mc-plr-{scene}", scene, mon(202, 50, [243] * 4), mon(63, 50, [57] * 4))
+    lab(f"dbk1-mc-foe-{scene}", scene, mon(63, 50, [57] * 4), mon(202, 50, [243] * 4))

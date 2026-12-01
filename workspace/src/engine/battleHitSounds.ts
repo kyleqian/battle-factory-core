@@ -14,7 +14,7 @@ import {
 } from "./screenSounds.ts";
 import { factoryBattleBgm } from "./battleStartSounds.ts";
 import { animSoundPan2, emitSound } from "../audio/soundEvents.ts";
-import { battleResolutionCommandDuration, currentCommandField, liveMoveSourceAge, moveBodyExtraRows, presentedMoveDurationOnSoundClock } from "./battleResolutionPresentationRender.ts";
+import { battleResolutionCommandDuration, currentCommandField, LIVE_MOVE_LEADLESS_TAIL_ROWS, liveMoveSourceAge, moveBodyExtraRows, presentedMoveDurationOnSoundClock } from "./battleResolutionPresentationRender.ts";
 import type { BattleKernelSemanticEvent } from "./battleDecisionBoundary.ts";
 import { BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS } from "./battleScriptSourceConstants.ts";
 import { FUTURE_SIGHT_HIT_COMMAND_FRAMES } from "./battleResolutionPresentation.ts";
@@ -153,7 +153,10 @@ export function emitBattleHitSounds(
       // subtracting them (moveBodyExtraRows) put the SE that many rows early (frame catcher: Petal Dance / Spark / Brick Break after a
       // lead body 8 / 9 early, Double Slap / Fury Swipes hits 2+ 7 to 9 early). A hit after a general animation (Future Sight's hit,
       // the end-turn hail / sandstorm loop: etp2's constant) keeps its own anchor.
-      const anchor = previous?.type === "move-animation" ? sceneLag(segment) : lag;
+      // dbk1 (lead 7): a leadless body with a tail table row (Mirror Coat) presents its hit command on the ROM's `healthbarupdate` row, so the controller lag the SE carried
+      // for the early command start is spent by the tail (SE 13 -5 relative to the +5 tail).
+      const leadlessTail = previous?.type === "move-animation" && (previous.timing.bodyLeadFrames ?? 0) === 0 ? LIVE_MOVE_LEADLESS_TAIL_ROWS.get(previous.animation?.moveId ?? -1) ?? 0 : 0;
+      const anchor = previous?.type === "move-animation" ? Math.max(0, sceneLag(segment) - leadlessTail) : lag;
       // etp2: the end-turn weather loop's hit SE is 3 ticks after its hit command in both scenes.
       scheduleAfter(song.weatherLoop ? WEATHER_LOOP_HIT_SE_AFTER_COMMAND_ROWS : command.timing.selfConfusion === true ? SELF_CONFUSION_HIT_SE_AFTER_COMMAND_ROWS : Math.max(0, anchor), () => playPannedSe(song.song, panBattler === 0 ? SE_PAN_PLAYER : SE_PAN_OPPONENT));
     }

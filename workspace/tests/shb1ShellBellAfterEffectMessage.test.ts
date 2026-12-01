@@ -19,7 +19,7 @@ function seRows(lab: string, seed: number, scene: "on" | "off"): number[][] {
 describe("shb1: Shell Bell chain after an effect message", () => {
   it("pins the lead constant", () => {
     expect(HELD_ITEM_AFTER_EFFECT_MESSAGE_LEAD_ROWS).toBe(1);
-    expect(HELD_ITEM_AFTER_MIRROR_COAT_LEAD_ROWS).toBe(6);
+    expect(HELD_ITEM_AFTER_MIRROR_COAT_LEAD_ROWS).toBe(1);
   });
 
   it("Scene ON recoil (t2k16-recoil-on, turn 1 and 3): SE 152 x3 / 228 / 102 on the ROM rows 509 / 541 / 573 / 605 / 677 and 2704 / 2736 / 2768 / 2800 / 2872", () => {

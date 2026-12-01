@@ -3366,8 +3366,9 @@ const HELD_ITEM_AFTER_EFFECT_MESSAGE_SCRIPTS: ReadonlySet<string> = new Set(["Ba
  * later than the plain hit's hp-preceded lead 9 gives. The same `BattleScript_HitFromAtkAnimation` tail runs, but the ROM's healthbarupdate row
  * (`HitFromAtkAnimation+0x5`) opens 6 rows after the engine's hp command (ROM 412 -> bar end `+0x8` 490 -> MoveEnd 497 -> SE 152 510; engine hp 441 -> 485 -> 504); the
  * control without the item (mirrornone) has no scored row after the hit. Scene ON only (the caller).
+ * dbk1: 6 -> 1: Mirror Coat's ON body now carries a 5-row tail (LIVE_MOVE_LEADLESS_TAIL_ROWS 243), so its hit / hp commands sit on the ROM's healthbarupdate row (hp 476) and only the 1 row remains.
  */
-export const HELD_ITEM_AFTER_MIRROR_COAT_LEAD_ROWS = 6;
+export const HELD_ITEM_AFTER_MIRROR_COAT_LEAD_ROWS = 1;
 function itemHealAfterMirrorCoatHit(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
   for (let back = index - 1; back >= 0; back -= 1) {
     const label = events[back]!.provenance?.sourceLabel;
