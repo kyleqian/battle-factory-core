@@ -5280,6 +5280,22 @@ const STATUS_TIMING = Object.freeze({ minimumFrames: 32 } as const);
  */
 const STATUS_ICON_TIMING = Object.freeze({ minimumFrames: 1 } as const);
 const MOVE_INFLICTED_STATUS_ICON_TIMING = Object.freeze({ minimumFrames: MOVE_INFLICTED_STATUS_ICON_FRAMES } as const);
+/**
+ * rcb1 (ROM labs tnm1-rest-chesto-player-on exact, ceh1-restchesto-ib-player-on: Chesto cure print exact, the next action's used print ROM 1625 -> 1750 where Seismic Toss's is 1634 -> 1756 = 122):
+ * the cure's icon returns into the next action's MoveEnd and on into its used print like every berry cure (berryCureNextUsedPrintIconTiming: 1 + 1 + ACTION_TRANSITION_ROWS + u), where u is the used
+ * print's own `instructionExecution` (Seismic Toss `attackcanceler; accuracycheck; attackstring` 3, Ice Beam `setmoveeffect; goto; goto; attackcanceler; accuracycheck; attackstring` 6); the sleep cure's
+ * row is one longer. The old constant 12 is u = 3. No used print next (a cure at the end of the turn): the constant. Scene ON only: in Scene OFF the cure's berry print itself is +5 (no HELD_ITEM_EFFECT animation), so the u term moved T2Y / T2T OFF mass +6 / +12 (the ROM OFF gap print -> used print is the same u term).
+ */
+const BERRY_CURE_SLP_ICON_NEXT_USED_PRINT_U_EXTRA_ROWS = 1;
+function berryCureSlpIconFrames(events: readonly BattleKernelSemanticEvent[], iconIndex: number): number {
+  let next = iconIndex + 1;
+  while (events[next]?.payload.kind === "set-battler-item") next += 1;
+  const event = events[next];
+  const used = event?.provenance?.instructionExecution;
+  const icon = events[iconIndex]!.provenance?.instructionExecution;
+  if (event?.payload.kind !== "message" || event.payload.messageId !== "STRINGID_USEDMOVE" || used === undefined || icon === undefined || used >= icon) return BERRY_CURE_SLP_ICON_FRAMES;
+  return 1 + 1 + ACTION_TRANSITION_ROWS + BERRY_CURE_SLP_ICON_NEXT_USED_PRINT_U_EXTRA_ROWS + used;
+}
 function moveInflictedStatusIconTiming(events: readonly BattleKernelSemanticEvent[], iconIndex: number, sceneOff: boolean) {
   if (
     sceneOff && events[iconIndex]!.provenance?.sourceLabel === BERRY_CURE_CHOSEN_STATUS_SCRIPT
@@ -5288,7 +5304,7 @@ function moveInflictedStatusIconTiming(events: readonly BattleKernelSemanticEven
   if (
     events[iconIndex]!.provenance?.sourceLabel === BERRY_CURE_SLP_SCRIPT
     && events[iconIndex - 1]?.payload.kind === "message" && events[iconIndex - 1]!.provenance?.sourceLabel === BERRY_CURE_SLP_SCRIPT
-  ) return Object.freeze({ minimumFrames: BERRY_CURE_SLP_ICON_FRAMES } as const);
+  ) return Object.freeze({ minimumFrames: sceneOff ? BERRY_CURE_SLP_ICON_FRAMES : berryCureSlpIconFrames(events, iconIndex) } as const);
   return events[iconIndex]!.provenance?.sourceLabel === "BattleScript_UpdateEffectStatusIconRet"
     && events[iconIndex - 1]?.payload.kind === "message" && isMoveInflictedStatusIconScript(events[iconIndex - 1])
     ? MOVE_INFLICTED_STATUS_ICON_TIMING : null;
