@@ -1,0 +1,23 @@
+diff --git a/workspace/src/engine/battleResolutionPresentation.ts b/workspace/src/engine/battleResolutionPresentation.ts
+index 8ddbd3cb6..86b62b1ac 100644
+--- a/workspace/src/engine/battleResolutionPresentation.ts
++++ b/workspace/src/engine/battleResolutionPresentation.ts
+@@ -9178,6 +9178,7 @@ export function projectBattleResolutionCommands(
+       const speciesTail = battler === 1 && sceneOn;
+       const forcedPlayer = battler === 0 && forcedDraggedOut.has(0);
+       const forcedSceneOnDrag = sceneOn && forcedDraggedOut.has(battler);
++      const forcedSceneOffOpponentDrag = !sceneOn && battler === 1 && forcedDraggedOut.has(1);
+       forcedDraggedOut.delete(battler);
+       const sendInLabel = event.provenance?.sourceLabel;
+       const faintReplacement = battler === 1 && sendInLabel === "BattleScript_FaintedMonSendOutNew";
+@@ -9190,7 +9191,9 @@ export function projectBattleResolutionCommands(
+         toPartyIndex: switched.toPartyIndex,
+         incoming: incoming.field,
+         incomingStatus1: incoming.status1,
+-        timing: switchInTiming(battler, incoming.field.species, sceneOn, incoming.field.name, forcedPlayer, incoming.field.personality),
++        timing: forcedSceneOffOpponentDrag
++          ? Object.freeze({ minimumFrames: switchInTiming(battler, incoming.field.species, sceneOn, incoming.field.name, forcedPlayer, incoming.field.personality).minimumFrames - 1 })
++          : switchInTiming(battler, incoming.field.species, sceneOn, incoming.field.name, forcedPlayer, incoming.field.personality),
+         settleHoldFrames: SWITCH_IN_WAITSTATE_HOLD_FRAMES,
+         ...(battler === 0 && sendInLabel === "BattleScript_EffectBatonPass" ? { batonPass: true as const } : {}),
+         ...(forcedSceneOnDrag ? { forcedSceneOnDrag: true as const } : {}),
