@@ -42,28 +42,34 @@ const fixture = JSON.parse(readFileSync(new URL("./fixtures/aud252-loss-itemeffe
 // frame at or after it becomes acceptable (soundCensusRomReplay dismissPress, `frame % 2 === 0`), and frs1's later SLP-head action shifts the whole run's absolute frames by +5 (last decision commit 21011 -> 21016), flipping the
 // parity: the engine's accept moment is 554 rows after the commit in both trees (presses at absolute 22126 / 22130, both even), the sampled row 555 -> 554. The ROM's select is 558, so -4 is the parity-free residual (the engine's
 // loss message is acceptable 4 rows before the ROM's accept) and the -3 pins of 11-22 / 11-29 were the other parity; the faint, the item effect's five SEs and SE_BALL_OPEN rows are unchanged (0 x6, -1), frs1 is lab-proven.
-const DELTAS: Record<string, number[]> = { "1914": [0, 2, 0, 0, 0, 0, 0, 0], "2230": [0, -4, 0, 0, 0, 0, 0, -1] };
-// 2026-11-22 run (supervisor, measured on master b355f434f): the seed-2230 select row moved -4 -> -3, toward the ROM; the other rows are unchanged.
+// tl1 (2026-12-01): the select row is parity-free. DELTAS holds null for it; ACCEPT pins the row (relative to the last decision's commit) at which the loss message becomes acceptable,
+// measured with the even-frame dismiss replaced by every-frame (scratch run: 1914 1035, 2230 554). This replay dismisses on the first even absolute frame (inputs-log index + frame0) at or after
+// that row, so the sampled select row is ACCEPT rounded up to the press parity ((commit + row) = frame0 + 1 mod 2): a uniform shift of the run (frs1 +5, three re-pins) no longer flips it, a real
+// change of the accept row by 2+ frames (or by 1 on the half of parities where the grid swallows it) fails. ROM select is 1033 / 558: engine accept minus ROM = +2 / -4.
+const DELTAS: Record<string, Array<number | null>> = { "1914": [0, null, 0, 0, 0, 0, 0, 0], "2230": [0, null, 0, 0, 0, 0, 0, -1] };
+const ACCEPT: Record<string, number> = { "1914": 1035, "2230": 554 };
+const pressRow = (commit: number, frame0: number, accept: number) => accept + ((commit + accept + frame0 + 1) % 2);
 const script = new URL("../tools/integration/soundCensusRomReplay.ts", import.meta.url).pathname;
 
-function engineRows(seed: string, scene: string, setup: unknown): Row[] {
+function engineRows(seed: string, scene: string, setup: unknown): { rows: Row[]; commit: number; frame0: number } {
   const dir = mkdtempSync(join(tmpdir(), "aud252-"));
   writeFileSync(join(dir, "setup.json"), JSON.stringify(setup));
   execFileSync("node", ["--experimental-strip-types", "--no-warnings", script, "replay", `--seed=${seed}`, `--scene=${scene}`, `--setup=${join(dir, "setup.json")}`, `--out=${join(dir, "engine.json")}`], { stdio: "pipe", maxBuffer: 1 << 28 });
-  const engine = JSON.parse(readFileSync(join(dir, "engine.json"), "utf8")) as { decisions: Array<{ commitFrame: number | null }>; sound: Array<[number, string, number, number | null]> };
+  const engine = JSON.parse(readFileSync(join(dir, "engine.json"), "utf8")) as { frame0: number; decisions: Array<{ commitFrame: number | null }>; sound: Array<[number, string, number, number | null]> };
   const commit = engine.decisions.filter((d) => d.commitFrame !== null).at(-1)!.commitFrame!;
   const rows = engine.sound.filter((r) => r[0] >= commit && (r[1] === "se" || r[1] === "cry")).map((r): Row => [r[0] - commit, r[1], r[2], r[3]]);
   const faint = rows.map((r) => r[1] === "se" && r[2] === 16).lastIndexOf(true);
-  return rows.slice(faint, faint + fixture.seeds[seed]!.rom.length);
+  return { rows: rows.slice(faint, faint + fixture.seeds[seed]!.rom.length), commit, frame0: engine.frame0 };
 }
 
 describe("loss SE_BALL_OPEN after an opponent held-item effect (aud252)", () => {
   for (const [seed, w] of Object.entries(fixture.seeds)) {
     it(`seed ${seed}: faint, select, the item effect's five SEs, then SE_BALL_OPEN last, as the ROM`, { timeout: 120_000 }, () => {
-      const ours = engineRows(seed, w.scene, w.setup);
+      const { rows: ours, commit, frame0 } = engineRows(seed, w.scene, w.setup);
       expect(ours.map(([, kind, id, pan]) => `${kind}:${id}:${pan}`)).toEqual(w.rom.map(([, kind, id, pan]) => `${kind}:${id}:${pan}`));
       expect(w.rom.at(-1)![2]).toBe(15);
-      expect(ours.map((r, i) => r[0] - w.rom[i]![0])).toEqual(DELTAS[seed]);
+      expect(ours.map((r, i) => (i === 1 ? null : r[0] - w.rom[i]![0]))).toEqual(DELTAS[seed]);
+      expect(ours[1]![0]).toBe(pressRow(commit, frame0, ACCEPT[seed]!));
     });
   }
 });
