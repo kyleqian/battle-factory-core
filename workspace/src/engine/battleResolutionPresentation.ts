@@ -1153,6 +1153,8 @@ export type BattleResolutionPresentationCommand =
       argument: number;
       /** itm1: BattleScript_IntimidateActivatesLoop's animation after a mid-battle opponent send-in: its SE is command age ENTRY_STATS_CHANGE_SE_AGE (edge + 4, ROM) in both scenes. */
       entryScript?: true;
+      /** pin1b: a PLAYER send-in's Intimidate stat-down (entryScript too): the SE is command age 3 after a voluntary switch (DoSwitchOut), 4 after a faint replacement (FaintedMonSendOutNew), and takes no used-move tick lead. */
+      playerEntry?: "switch" | "faint-replacement";
       /**
        * scf117 (ISSUES #166): holdFrames (present only when > 0) = the rows from the animation's next instruction
        * (rel 77 / 91) to the following print's first glyph, less the `stat` frames between (statsChangeNextReceiptHoldFrames).
@@ -9950,6 +9952,8 @@ export function isBerryRaiseStatsChange(commands: readonly BattleResolutionPrese
  */
 export function statsChangeSoundLeadOf(state: BattleResolutionPresentationState): number {
   const lead = usedMoveAnimSoundLeadOf(state);
+  const current = state.segments[state.segmentIndex]?.commands[state.commandIndex];
+  if (current?.type === "stats-change" && current.playerEntry !== undefined) return 0;
   if (sceneOffOf(state)) return lead;
   const commands = state.segments[state.segmentIndex]?.commands ?? [];
   const previous = commands[state.commandIndex - 1];
@@ -10649,6 +10653,12 @@ function applyMidBattleEntryScriptBlocks(
         commands[index] = Object.freeze({ ...command, timing: Object.freeze({ ...command.timing, minimumFrames: to - from }) });
       }
       if (before.battler === 1) commands[index + 1] = Object.freeze({ ...following, entryScript: true as const });
+      else {
+        const sendInLabel = events.find((event) => event.sequence === before.eventSequence)?.provenance?.sourceLabel;
+        if (sendInLabel === "BattleScript_DoSwitchOut" || sendInLabel === "BattleScript_FaintedMonSendOutNew") {
+          commands[index + 1] = Object.freeze({ ...following, entryScript: true as const, playerEntry: sendInLabel === "BattleScript_DoSwitchOut" ? "switch" as const : "faint-replacement" as const });
+        }
+      }
     }
   }
   const last = [...script].reverse().find((event) => event.payload.kind === "message");

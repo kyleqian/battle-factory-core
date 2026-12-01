@@ -26,6 +26,8 @@ export const STATS_CHANGE_SE_AGE = 7;
  * (edge + 4, three frames before the banner's first frame) is command age 3 (ROM lab sta6m-intimp-off: SE 245 at app frame 732, command 729).
  */
 export const ENTRY_STATS_CHANGE_SE_AGE = 3;
+/** pin1b: after the player's faint-replacement send-in the engine's `stat` row starts 1 row earlier than the ROM's (SE 15 -> `+0x35` is 1 short), so the same edge + 4 SE is command age 4. */
+export const FAINT_REPLACEMENT_ENTRY_STATS_CHANGE_SE_AGE = 4;
 export const SE_M_STAT_INCREASE = 239;
 export const SE_M_STAT_DECREASE = 245;
 const SOUND_PAN_ATTACKER_VALUE = -64;
@@ -40,7 +42,8 @@ export function emitStatsChangeSounds(after: BattleResolutionPresentationState |
   const current = after.segments[after.segmentIndex]?.commands[after.commandIndex];
   const entryScript = seAge === undefined && current?.type === "stats-change" && current.entryScript === true;
   const source = statsChangeSourceAge(after, seAge === undefined && !entryScript);
-  if (source === null || source.age !== (seAge ?? (entryScript ? ENTRY_STATS_CHANGE_SE_AGE : STATS_CHANGE_SE_AGE))) return;
+  const entryAge = current?.type === "stats-change" && current.playerEntry === "faint-replacement" ? FAINT_REPLACEMENT_ENTRY_STATS_CHANGE_SE_AGE : ENTRY_STATS_CHANGE_SE_AGE;
+  if (source === null || source.age !== (seAge ?? (entryScript ? entryAge : STATS_CHANGE_SE_AGE))) return;
   emitSound({
     kind: "se", id: source.direction === "up" ? SE_M_STAT_INCREASE : SE_M_STAT_DECREASE,
     pan: animSoundPan2(SOUND_PAN_ATTACKER_VALUE, { attackerSide: source.battler === 0 ? "player" : "opponent", targetSide: source.battler === 0 ? "opponent" : "player" }),

@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import { createInitialState, tick } from "../src/engine/core.ts";
 import { applyTraceStage } from "../tools/compare/appTrace.ts";
 import { readFileSync } from "node:fs";
+import { ENTRY_STATS_CHANGE_SE_AGE, FAINT_REPLACEMENT_ENTRY_STATS_CHANGE_SE_AGE } from "../src/engine/moveAnimSounds.ts";
 
 // pau5: mid-battle Intimidate / Trace switch-in scripts reuse pau4's block timing (docs/pau1-script-pauses.md "pau5").
-type Command = { type: string; battler?: number; entryScript?: boolean; entryScriptHoldFrames?: number; minimumFrames?: number; timing?: { holdFrames?: number; minimumFrames?: number } };
+type Command = { type: string; battler?: number; entryScript?: boolean; playerEntry?: string; entryScriptHoldFrames?: number; minimumFrames?: number; timing?: { holdFrames?: number; minimumFrames?: number } };
 
 function lastSegmentCommands(name: string): Command[] {
   const trace = JSON.parse(readFileSync(`tools/compare/traces/${name}.json`, "utf8"));
@@ -71,12 +72,22 @@ describe("pau5 mid-battle switch-in entry scripts", () => {
   });
 
   // itm1: an opponent send-in's Intimidate animation plays its SE on ENTRY_STATS_CHANGE_SE_AGE (ROM edge + 4, both scenes; T2 / T2X / T2Z / T2T corpora SE 245 +4 ON / +3 OFF at age 7 / 5).
-  it("itm1: the opponent replacement's stats-change is the entry-script SE command; the player's send-ins keep the generic age", () => {
+  it("itm1: the opponent replacement's stats-change is the entry-script SE command", () => {
     for (const scene of ["on", "off"] as const) {
       const statsChangeOf = (name: string) => lastSegmentCommands(name).find((c) => c.type === "stats-change")!;
       expect(statsChangeOf(`pau5-opp-intimidate-${scene}`).entryScript).toBe(true);
-      expect(statsChangeOf(`pau5-switch-intimidate-${scene}`).entryScript).toBeUndefined();
-      expect(statsChangeOf(`pau5-faint-intimidate-${scene}`).entryScript).toBeUndefined();
+      expect(statsChangeOf(`pau5-opp-intimidate-${scene}`).playerEntry).toBeUndefined();
+    }
+  });
+
+  // pin1b: the PLAYER's send-in Intimidate stat-down SE is command age 3 after a voluntary switch (labs exact) and 4 after a faint replacement (7 corpus windows x 2 scenes exact), with no used-move tick lead.
+  it("pin1b: a player send-in's stats-change is the entry-script SE command, aged by the send-in script", () => {
+    expect(ENTRY_STATS_CHANGE_SE_AGE).toBe(3);
+    expect(FAINT_REPLACEMENT_ENTRY_STATS_CHANGE_SE_AGE).toBe(4);
+    for (const scene of ["on", "off"] as const) {
+      const statsChangeOf = (name: string) => lastSegmentCommands(name).find((c) => c.type === "stats-change")!;
+      expect(statsChangeOf(`pau5-switch-intimidate-${scene}`)).toMatchObject({ entryScript: true, playerEntry: "switch" });
+      expect(statsChangeOf(`pau5-faint-intimidate-${scene}`)).toMatchObject({ entryScript: true, playerEntry: "faint-replacement" });
     }
   });
 });
