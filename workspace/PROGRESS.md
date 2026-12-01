@@ -5,6 +5,11 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## tdb1 (ts lane) - Teeter Dance body landed (e195210b9); Sing / Will-O-Wisp not reproduced
+- Teeter Dance (298) joins the c-lead class (lead 17, window adjust 3): T2S ON 1,546 -> 1,368, all other corpora and held-out T2R identical; census 0..199 digest identical both scenes.
+- Sing: ROM body length depends on the target species (notes aimed at the target's pic Y; ROM 241 / 241 / 245 / 249 by target), so no per-id constant; Will-O-Wisp: no lab reproduces the -1. Both Left in docs/aud251-s11-scoreboard-refresh.md "tdb1".
+- Next: Sing per-species note exit model; WoW needs a forced ROM confusion roll.
+
 ## t2k21 (ts lane, measurement only) - nine-corpus rescore + residual ranking
 - ON 8,612 (t2k20 8,787, -175) / OFF 1,509 (1,647, -138) over 9 corpora; 8 corpora ON 7,066 / OFF 1,262 (T2S ON 1,546 / OFF 247). 0 missing / 0 extra.
 - Top-10 ROM-probed leads (T2S first: Teeter Dance body ~315, Endure -> Speed Boost -18, Spikes -> Intimidate SE 245 -41/-42, Sing +15) in docs/aud251-s11-scoreboard-refresh.md "t2k21".
