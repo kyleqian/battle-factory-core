@@ -63,7 +63,8 @@ describe("fsl1: a lab's first Fake Out hits and the later ones fail (ROM lab fsl
     const { se, prints } = run("fsl1-fo-pl-s1-on", 1, "on");
     expect([se[229], se[205]]).toEqual([[66], [82]]);
     expect(prints.filter((f) => f > 1400 && f < 1700)).toEqual([1503, 1560, 1652]);
-    expect(se[120]!.filter((f) => f > 1600 && f < 1800)).toEqual([1682, 1710]);
+    // Harden's second SE 120: ROM 1712 (labCompare fsl1-fo-pl-s1-on); fsw1's loopsewithpan +2 after a same-step MetallicShine moved it from 1710.
+    expect(se[120]!.filter((f) => f > 1600 && f < 1800)).toEqual([1682, 1712]);
   }, 240000);
   it("fsl1-fo-pl-s1-off (Scene OFF): turn 1 hit SE 13 at 98 and no SE 229 / 205; failure prints 1503 / 1560", () => {
     const { se, prints } = run("fsl1-fo-pl-s1-off", 1, "off");
