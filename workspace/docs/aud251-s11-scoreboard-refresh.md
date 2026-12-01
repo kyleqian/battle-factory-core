@@ -1514,7 +1514,7 @@ Earthquake's lead is 7 - 11 = -4: the rule also delays a long-lead body, which i
 |---|---:|---:|---|
 | T2 | 4,841 / 1,417 | 4,852 / 1,395 (-22) | equal (980 / 231) |
 | T2X, T2Y, T2Z, T2W, T2V, T2U, T2T, T2S | equal | equal | equal |
-| tuning total (no T2R) | 22,859 / 8,354 | 22,870 / 8,332 | 4,469 / 1,490 |
+| tuning total (no T2R; base derived from the T2 delta) | 22,859 / 8,354 | 22,870 / 8,332 | 4,469 / 1,490 |
 | T2R (held out) | 1,817 / 3,178 | 1,817 / 3,178 | 442 / 85 equal |
 
 (The tuning totals' base column is HEAD `17807b230`, not dtm1's older 22,853 / 8,387: T2Z OFF 147 -> 135 and T2V ON / OFF 1,323 -> 1,290 / 245 -> 238 came from the merged steps between, identical with and without this change.) Census 0..199 (`LSD194_CENSUS_JOBS=2`): eventsDigest + error identical 200 / 200 vs `ddf067cca` in both scenes; vs HEAD ON 0 changed battles / 0 changed commands (a sound tick lead is not a presentation command). Tests: the 146 importers of `battleResolutionPresentation`, 20 confusion / ConfusedNoMore / Rock Slide pins, `randomRoundSoak*`, `lbrd`, ais2 / ais5 / hse2 / snd1 / aud252 / aud248 / sa125 / sag130 / offs152 / fsl1 (221 files) pass; pin `tests/ceh1ConfusionEndHeadBodyClock.test.ts` (4 labs; fails without the change: lead 0 vs -4 / 2 / 2 / 2); `npm run typecheck` clean.
@@ -1524,4 +1524,4 @@ Earthquake's lead is 7 - 11 = -4: the rule also delays a long-lead body, which i
 - The other "no used print" heads (wake-up `MoveUsedWokeUp`, thaw, the confused self-hit's next turn) were not measured: a sleep / freeze chain does not align ROM and engine (dtm1 Left), and the budget went to the four body labs. Those heads still keep the turn lead.
 - Part 2 (t2k21 lead 10b, Rest + Chesto cure -> the foe's Ice Beam -3, T2Y s4287 d23): not started (time).
 
-PAPERCUT: building confusion-end-first labs by sweeping seeds one ROM probe pair (~33 s) at a time costs ~35 min for four bodies; a seed-sweep mode in `labCompare.sh` that prints only the head print / first-body-SE rows would have saved most of it. The wake `labCompare.sh` 2-probe fan-out also doubles any outer `xargs -P2` to four mGBA processes.
+PAPERCUT: building confusion-end-first labs by sweeping seeds one ROM probe pair (~33 s) at a time costs ~35 min for four bodies; a seed-sweep mode in `labCompare.sh` that prints only the head print / first-body-SE rows would have saved most of it. `labCompare.sh`'s own 2-probe fan-out also doubles any outer `xargs -P2` to four mGBA processes.
