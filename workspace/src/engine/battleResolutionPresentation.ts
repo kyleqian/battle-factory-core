@@ -696,6 +696,15 @@ const MULTI_HIT_FINAL_BOX_PLAIN_BODY_ROWS = 5;
  * HITXTIMES print starts 4 rows after the result print's wait (ROM print exec 638 -> 727 = 21 text + 1 + 64 + 3 script rows; the engine's print was 4 short). Scene OFF: the chain after the HITXTIMES print (ROM lab mhe1-dk-c-off: Leftovers heal print 750) was already exact, so the HITXTIMES hold gives the 4 rows back.
  */
 const MULTI_HIT_RESULT_TO_HITS_PRINT_ROWS = 4;
+/** nve2 (ROM labs nve2-dk-{nve,se}-wg-off, T2T s5779 d6 / s8651 d8): the 4-row give-back below was fitted to the end-turn Leftovers tail; when the next message is another action's head the HITXTIMES hold is the full ON-like 64 (ROM next print 478, engine 474). */
+function nextMessageIsActionHead(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  for (let i = index + 1; i < events.length; i += 1) {
+    const event = events[i];
+    if (event?.payload.kind !== "message") continue;
+    return ACTION_TRANSITION_NEXT_PRINTS.has(event.payload.messageId) || isChargeTurnOpener(event);
+  }
+  return false;
+}
 function multiHitResultBeforeHitsPrint(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
   const event = events[index];
   const next = events[index + 1];
@@ -8485,7 +8494,7 @@ export function projectBattleResolutionCommands(
                   const weatherPause = weatherContinuesOffPauseRows(event);
                   if (weatherPause > 0) return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + weatherPause });
                 }
-                if (payload.messageId === "STRINGID_HITXTIMES" && multiHitResultBeforeHitsPrint(events, index - 1) && multiHitLoopSceneOff(events, index)) {
+                if (payload.messageId === "STRINGID_HITXTIMES" && multiHitResultBeforeHitsPrint(events, index - 1) && multiHitLoopSceneOff(events, index) && !nextMessageIsActionHead(events, index)) {
                   return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: Math.max(0, timing.holdFrames - MULTI_HIT_RESULT_TO_HITS_PRINT_ROWS) });
                 }
                 return timing;
