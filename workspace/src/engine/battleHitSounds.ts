@@ -26,7 +26,7 @@ import type {
 
 /** Ticks the Scene ON oracle trails the engine's presentation clock for the controller-side sounds (the same lag in every window). */
 const SCENE_ON_LAG = 7;
-const SELF_CONFUSION_KO_FAINT_LAG_ROWS = 2;
+const SELF_CONFUSION_KO_FAINT_LAG_ROWS = -1;
 const EXPLOSION_USER_FAINT_EXTRA_ROWS = 2;
 const EXPLOSION_FAMILY_MOVE_IDS: ReadonlySet<number> = new Set([120, 153]);
 /** CRY_MODE_FAINT cry pan (battle_gfx_sfx_util.c: -25 player / +25 opponent). */
