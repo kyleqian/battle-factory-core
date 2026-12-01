@@ -1280,3 +1280,77 @@ Labs before -> after (print ENG - ROM): `nve2-fwlo-se-off` +5 -> **0** (PRINTS m
 
 PAPERCUT: `labCompare` PRINTS rows pair the engine's empty boxes (`STRINGID_EMPTYSTRING3`) and the ROM's action-menu prompt (`MoveEnd+0x9`) as real prints, so a correct Dig / charge turn shows mass 140+ ("-43 / -103") and cost a decomposition (~15 min); marking empty engine boxes and the prompt row `(skip)` in `labCompare.py` would end it.
 PAPERCUT: `labCompare.sh --reuse-rom` silently re-runs the ROM probes (2 per lab, ~45 s each) for every lab whose capture predates a probe-script change, so a 57-lab control pass timed out at 2 minutes and had to be killed by pid; a `--no-rom` flag that skips the lab instead would make an engine-only control scan safe (the work-around was an engine-only `b4mEngine.ts` trigger scan).
+
+## t2k21 (ts lane, measurement only; no `src/` or `tests/` change): nine-corpus rescore (T2S in the set), residual ranking, ROM-probed source leads
+
+Base master `c4a169522` (`git diff c4a169522 -- src tests` empty). Scoring: `tools/integration/t2k20/{run.sh,queue.sh}` with `SPB_OUT=.integration/evidence/t2k21`, all nine corpora x ON `:8012` / OFF `:8014`, 0 missing / 0 extra in all 18 cells. Ranking tools: `tools/integration/t2k21/{rank,wins,prevstep,totals}.py` (the t2k20 tools with `t2s` in the corpus lists). Evidence (git-ignored): `.integration/evidence/t2k21/` (`totals.md`, `rank-*.txt`, `an-<corpus>/p/on/*.cmp.txt`, `probe-p1..p13.log`).
+
+### Totals (mass; t2k20 alongside)
+
+| corpus (seeds) | ON exact / offset | ON mass | ON mass/matched | t2k20 ON | OFF exact / offset | OFF mass | OFF mass/matched | t2k20 OFF |
+|---|---|---:|---:|---:|---|---:|---:|---:|
+| T2 (25 / 24) | 4,841 / 1,036 | 1,417 | 0.24 | 1,417 | 980 / 153 | 231 | 0.20 | 231 |
+| T2X (12) | 2,180 / 511 | 728 | 0.27 | 773 | 400 / 106 | 234 | 0.46 | 262 |
+| T2Y (12) | 2,117 / 457 | 691 | 0.27 | 713 | 398 / 64 | 92 | 0.20 | 114 |
+| T2Z (12) | 2,501 / 517 | 800 | 0.27 | 816 | 480 / 72 | 147 | 0.27 | 147 |
+| T2W (12) | 3,321 / 871 | 1,228 | 0.29 | 1,228 | 528 / 101 | 134 | 0.21 | 134 |
+| T2V (12) | 2,120 / 684 | 1,322 | 0.47 | 1,326 | 449 / 93 | 245 | 0.45 | 241 |
+| T2U (12) | 1,553 / 283 | 470 | 0.26 | 482 | 366 / 57 | 111 | 0.26 | 157 |
+| T2T (12) | 1,918 / 315 | 410 | 0.18 | 432 | 452 / 52 | 68 | 0.13 | 92 |
+| T2S (12) | 2,268 / 702 | 1,546 | 0.52 | 1,600 | 415 / 114 | 247 | 0.47 | 269 |
+| **8 corpora (no T2S)** | 20,551 / 4,674 | **7,066** | 0.28 | 7,187 (-121) | 4,053 / 698 | **1,262** | 0.27 | 1,378 (-116) |
+| **9 corpora** | 22,819 / 5,376 | **8,612** | 0.31 | 8,787 (-175) | 4,468 / 812 | **1,509** | 0.29 | 1,647 (-138) |
+
+The drop against t2k20 is the landed dbk1 / nve2 / spb2 work (T2X, T2Y, T2U OFF, T2S). T2S is the worst corpus (0.52 / 0.47 per matched row) and is where the open mass is.
+
+### Ranking method and what is left
+
+D4 / VBlank phase (|step| <= 2) is 59-84 % of every corpus's mass and is out of scope, as are the listed excluded classes (fsm1 press-phase flips, CHARM / gen:148, White Herb / gen:152, Rollout / Ice Ball bodies, Confuse Ray, single-seed opposite-sign constants, Tackle / Scratch / Pound labs, Dig-after-Rest, Growl cry, Shadow Ball SE 13, Giga Drain, OFF Roar drag +1, nve2 NVE -1, Focus Band, Ingrain, Mirror Coat +2). Order: T2S's own windows first, then windows seen in two or more corpora, then the largest single windows (`rank.py`, `wins.py`, `prevstep.py`, per-window mass). Probes that turned out to be an excluded class and were dropped: T2S s8590 d21 "Rest -9" (infatuation SE 212 chain = CHARM), T2Z s6454 d16 Crunch -10 (the same SE 212 chain after the Crunch hit), T2V s2174 d7 "Speed Boost Sandstorm +5" (it is the confusion status animation, item 7), Ingrain T2S s9113 / T2T (mixed signs).
+
+"Left?" = named in a Left list of rec4 .. dbk1: none of the T2S items is. Only item 10b (Rest + Chesto -> foe's move) is partly named (frs1 Left (3)); item 5's Leftovers part is named only as "no sound row follows an end-turn Leftovers print" (nve2 / lfl1: corpus-invisible).
+
+### Ranked top 10 (expected delta = ON mass of the window class, an upper bound until a lab fits it; sign = engine minus ROM, negative = engine early)
+
+| # | lead | mass (ON / OFF) | Left? | probe |
+|---|---|---|---|---|
+| 1 | T2S Teeter Dance body | ~315 / - | no | s9289 d11 |
+| 2 | T2S Endure -> effectiveness print -> Speed Boost SE 239 | 138 / 24 | no | s237 d16 |
+| 3 | T2S Spikes-on-faint send-in -> Intimidate SE 245 | 41 / 42 | no | s6683 d6 |
+| 4 | T2S Sing status animation +15 | 30 / - | no | s8590 d78 |
+| 5 | Leech Seed -> end-turn print / faint cry short 11-12 (T2Z, T2V, T2X) | cry@faint 105 / 80 over 5 corpora | print: corpus-invisible, cry: no | T2Z s6395 d21 |
+| 6 | Double Team +1 (5-6 corpora) | permove gain 180 | no | T2S s6446 d3 |
+| 7 | Pre-move Confusion SE 176 start, +5 / -19 (T2V, T2S) | 34 + T2S | no | T2V s2174 d7 |
+| 8 | Rock Slide SE +2 (T2S, T2Z; T2V +1) | 40 + 40 | no | T2S s9289 d13 |
+| 9 | Will-O-Wisp SE -1 (T2S x3) | 80 | no | T2S s372 d5 |
+| 10 | Present -> next move -9 / -10 (T2Y); 10b Chesto cure -> next command -3 (T2Y) | 30; 36 | 10b partly | T2Y s4954 d0; s4287 d23 |
+
+**1. Teeter Dance body** (T2S s9289 d11). ROM: SE 244 (+9 against the engine: the engine is 9 rows early), then the body runs 188 rows against the engine's 172 (16 short); the later Confusion SE 176 is -19 and the Sandstorm SE 219 -21 (they just inherit the body). Site: no per-move entry; Teeter Dance (298) falls into the generic status body (`src/engine/battleResolutionPresentation.ts:3838` `C_LEAD_WINDOW_ADJUST`, `:3844` `C_LEAD_SOUND_CLOCK_LEADS` have no 298). Expected: SE 244 +9 and window +16 clears most of the ~315. Lab shape: `species-audit-*-next-teeter-dance-*` and `prep11-audit-golem-next-teeter-dance-player` are next-move audits only; a new `mechanic-teeterdance-{player,opponent}-*` (Teeter Dance into a confused / non-confused foe, Sandstorm up) is needed.
+
+**2. Endure message -> Speed Boost** (T2S s237 d16). ROM rows: `EnduredMsg` print 436, effectiveness print 526, `MoveEnd` 614, `SpeedBoostActivates` 623, SE 239 628; engine 431 / 518 / 603 / 610: -5, -8, -11, -13, -18 at the SE. Each print gap is short (-3 after the print, -3 after the effectiveness print, then -7 to the Speed Boost activation). Sites: `battleResolutionPresentation.ts:6903` (`STRINGID_PKMNENDUREDHIT` print), `:2717` `SPEED_BOOST_AFTER_PRINT_DISPATCH_ROWS = 7`, `:3661` `SPEED_BOOST_SE_FIXED_ROWS_OFF = 55`; the hit-chain row is `battleScriptHitChainOpcode.ts:2757` (`BattleScript_EnduredMsg`). Expected: -18 on the SE -> 0, ON 138 / OFF 24 (one seed, so a fit needs a second Endure + Speed Boost seed). Lab shape: `mechanic-endure-{player,opponent}-eevee-*` exist (no Speed Boost); the missing shape is an Endure hit on a Speed Boost holder at 1 HP.
+
+**3. Spikes on the faint send-in -> Intimidate SE 245** (T2S s6683 d6, ON -41 / OFF -42). ROM: `IntimidateActivates+0x0` follows `PauseIntimidateActivates` by 32 rows and SE 245 is at 923; the engine has no 32-row pause on this path (SE at 882). Related: T2W / T2Z SE 245 -8 / -4 after a switch-in cry. Sites: `src/engine/battleScriptFaintedActionsOrchestration.ts:74` / `:433-456` (the post-faint Intimidate dispatch, `BattleScript_IntimidateActivatesEnd3`), presentation `battleResolutionPresentation.ts:1163` (`ENTRY_STATS_CHANGE_SE_AGE`, opponent mid-battle send-in). Expected: -83 on the two scenes. Lab shape: `pau5-faint-intimidate-{on,off}` is the faint-send-in Intimidate lab; `mechanic-spikes-*` has no Intimidate: add a Spikes KO whose replacement has Intimidate.
+
+**4. Sing +15** (T2S s8590 d78). ROM Sing body is 23 rows shorter than the engine (240 vs 263); the later sleep print is +14 and the icon +12. Site: `battleResolutionPresentation.ts:3841` `C_LEAD_WINDOW_ADJUST` entry `[47, 3]` (and `LEAD4_SOUND_CLOCK_LEADS` `:3845`). Expected: 30 (the 3 may be too large for a foe holding no berry: check against `b4m-sing-s2-player-on`, which fixed it). Lab shape: `b4m-sing-s2-player-on`, `mix1-sing-{chesto,lum}-*` (the cure chain); the missing shape is Sing with the foe already confusing / the next print.
+
+**5. Leech Seed use -> end-turn Leftovers print and the faint cry** (T2Z s6395 d21 SE 16 -10 ON / +7 OFF). The end-turn print after the Leech Seed use is ~11-12 rows short; faint cry windows after a Leech Seed KO: T2V s3878 d3 +6, T2X s520 d6 OFF +6, T2Z s1571 d22 OFF +10. Sites: `battleResolutionPresentation.ts:2385` `LEECH_SEED_TURN_PRINT_SCRIPT`, `:2386` `END_TURN_PRINT_AFTER_LEECH_SEED_PRINT_ROWS`, the faint chain `:851` `faintScriptPreCryFrames` (fcr1 `:813`). Expected: cry@faint 105 ON / 80 OFF over 5 corpora; a realistic share is the Leech-Seed-KO subset. Lab shape: `etp1-leechseed{2,c}-*`, `etk1-leech-{hold,spam}-*`, `aud250-leechseed-*`; missing: Leech Seed drain KOing the holder, then the replacement cry, both scenes (`aud241b-faint-cry-length-*` cover only the length).
+
+**6. Double Team +1** (T2S s6446 d3 +4 after a poison tick; +1 consistently in 5-6 corpora, permove gain 180). The turn-end -> next-decision boundary is 4 rows long after the poison tick. Site: `LEAD4_SOUND_CLOCK_LEADS` `:3845` (Double Team is the commented "98 of 190 T2 SEs"), plus the press / decision boundary (fsm1-like: check D4 before treating as real). Lab shape: `lead4-doubleteam-player-on`, `s10aside-double-team-*`, `sac2-asleep-doubleteam-on`.
+
+**7. Pre-move Confusion SE 176** (T2V s2174 d7 +5 after the Flatter confusion; T2S -19 in item 1). ROM `MoveUsedIsConfused+0xc` is at 532, SE 176 at 535 (+3); the engine's status-animation command is at 537 and SE 176 at 540 (+5 against the ROM). Site: `battleResolutionPresentation.ts:1824` `PRE_MOVE_CONFUSION_STATUS_ANIMATION_LEAD_ROWS = 1` and the table at `:1825`. Lab shape: `aud242b-flatter-player-on`, `aud242p-flatter-player-on`, `mechanic-flatter-*`, `aud242n-confuseray-*` (Confuse Ray itself is excluded); the missing shape is a Flatter-confused attacker whose next move is Sandstorm.
+
+**8. Rock Slide SE +2** (T2S s9289 d13, T2Z s7552 d17; T2V s2746 d23 +1). ROM `HitFromAtkAnimation+0x1` at 154, first SE 131 at 163 (+9); engine move-animation command at 148 (-6) and SE 131 at 165 (+17). So the body start is 6 early and the sound clock 8 rows older than the ROM's. Site: `:3752` `HPD8_SHAPE_A_MOVE_IDS` (157 is in the set, so the shape-a sound clock `MHS1_BODY_SOUND_CLOCK_LEAD` applies): fit a per-id lead. Expected: ~40 + 40. Lab shape: `fcl1-rockslide-{opp,plr}-{on,off}`, `hpd8-rockslide-player-on` (the hit chain with a confusion-end print in front is what the corpus window has).
+
+**9. Will-O-Wisp -1** (T2S s372 d5 / d13 / d17). ROM SE 151 at 428 / 438 and SE 144 at 460, engine 427 / 437 / 459: all -1, constant. The engine command lead is 8 (`bodyLead=8`) against the generic sound clock lead of 7, so `lse2BodySoundAgeShift` gives +1; Will-O-Wisp is absent from `C_LEAD_SOUND_CLOCK_LEADS` (`:3842`, cf. Confuse Ray `[109, 6]`). Site: that map, one entry. Expected: ~80 (20 + 20 + 40) if the shift is one row. Lab shape: `aud260-willowisp-{player,opponent}-on`, `etp1-willowisp{,3}-*` (these already pass; the corpus window follows a confusion self-hit, so the lab must follow one).
+
+**10. Present -> next move** (T2Y s4954 d0): Present's hit SE 13 is -3 (241 vs 244), then the next move (Slash) starts 6 rows early: print at 313 (ROM 322), SEs 136 / 136 / 13 all -10. ROM `HitFromAtkAnimation+0xa` at 304, `MoveEnd+0x0` 310, Slash `EffectHit+0x0` 318. Site: `battleResolutionPresentation.ts:3379` comment (PresentHealTarget T = 3 is kept at lead 9) and `:7934` (the Present heal print); the hit path has no Present-specific tail. Expected: 30. Lab shape: `aud262-present-player-on`, `aud262-presentheal-player-on` (Present alone; add Present followed by a damaging foe move). **10b Rest + Chesto -> foe's Ice Beam** (T2Y s4287 d23): the Rest and Chesto rows are exact up to the icon (ENG 811 / ROM `BerryCureSlpRet+0xf` 812, `MoveEnd+0x6` 814); the next move's SEs (183 / 137 / 14) are -3 (883 vs 886 ... 1062 vs 1065). Site: `BERRY_CURE_SLP_ICON_FRAMES = 12` (`:1923`) / `BERRY_CURE_SLP_PRINT_HOLD_EXTRA_ROWS = 1` (`:1922`): the tail after the icon is 3 rows short. Expected: 36. Lab shape: `bdt1-rest{,3}-*` (Rest alone), `mix1-sing-chesto-*` (Chesto cure of Sing); missing: Rest -> Chesto then a foe attack.
+
+### Tools
+
+`tools/integration/t2k21/{rank,wins,prevstep,totals}.py`. Probes: `tools/integration/t2k4/probe.sh --force CORPUS ...` with `T2K4_DIR` pointing at `an-<corpus>`; the default SPAN cuts rows after frame 1800, so widen with `hcr3mCmp.py --span -40:2700`.
+
+### Verification
+
+No `npm test`, `npm run build`, `test:gate`, census or `src/` / `tests/` edit (step rules for a measurement step); `git diff c4a169522 -- src tests` empty. ROM jobs: one at a time under `nice -n 10`.
+
+PAPERCUT: `tools/integration/t2k4/probe.sh` runs two probes on the same seed in parallel through one `<seed>-on.rom.json`, so the first result is invalid with no warning (T2S s8590 d21 / d78); it should key the capture by decision or refuse a second job on the same seed.
+PAPERCUT: probe.sh's default SPAN ends at frame 1800 and only prints "late window cut off" after the run, so most windows need a second `hcr3mCmp.py --span` pass; the default should be 2700 or the span should follow the window.

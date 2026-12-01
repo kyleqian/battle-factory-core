@@ -5,6 +5,11 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## t2k21 (ts lane, measurement only) - nine-corpus rescore + residual ranking
+- ON 8,612 (t2k20 8,787, -175) / OFF 1,509 (1,647, -138) over 9 corpora; 8 corpora ON 7,066 / OFF 1,262 (T2S ON 1,546 / OFF 247). 0 missing / 0 extra.
+- Top-10 ROM-probed leads (T2S first: Teeter Dance body ~315, Endure -> Speed Boost -18, Spikes -> Intimidate SE 245 -41/-42, Sing +15) in docs/aud251-s11-scoreboard-refresh.md "t2k21".
+- No src/tests change; tools/integration/t2k21/ has the rank tools. Next: lab + fit Teeter Dance, Will-O-Wisp sound clock lead, Endure/Speed Boost.
+
 ## 2026-12-01 — dbk1 worker (ts lane): Destiny Bond KO chain faint cry + Mirror Coat KO faint cry (ISSUES #219)
 
 - **Did:** c60792dda Destiny Bond print lead / hold (T2Y ON -22 / OFF -22, T2U ON -12 / OFF -46); d9ddac667 Mirror Coat ON tail 5 (T2T ON -20, labs exact, shb1 item lead 6 -> 1). Census 0..199 digest identical; T2S held out 1,594 / 269.
