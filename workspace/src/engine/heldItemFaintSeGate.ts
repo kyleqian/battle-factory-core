@@ -6,6 +6,8 @@ import { faintSeOffsetRows } from "./battleHitSounds.ts";
 
 /** ROM (aud252 seeds 1914 / 2230, Scene ON): the first held-item SE lands 61 rows after SE_FAINT = 8 + 53; 51 here is the engine's row convention (faintSeOffsetRows is 2 rows late). */
 export const FAINT_SE_ROWS = 51;
+/** pft1 (T2T s8651 d8, lab pft1-synfaint-pp1w280-on): the poison animation's first SE (the status animation's HandleStatusAnimation poll) lands SE_FAINT + 53 in the ROM: same convention. */
+export const FAINT_POISON_SE_ROWS = 51;
 /** The controller's soundTimer force-stops a still-playing SE after 30 polls (IsBattleSEPlaying). */
 const SE_GATE_CAP = 29;
 
@@ -32,12 +34,14 @@ export function applyHeldItemFaintSeGate(state: BattleResolutionPresentationStat
     heldIndex += 1;
   }
   const held = commands[heldIndex];
-  if (held?.type !== "general-animation" || held.animation !== "HELD_ITEM_EFFECT" || Object.isFrozen(held.timing)) return;
-  const timing = held.timing as { minimumFrames: number; baseMinimumFrames?: number };
+  const poison = held?.type === "status-animation" && held.animation === "PSN";
+  if (!poison && (held?.type !== "general-animation" || held.animation !== "HELD_ITEM_EFFECT")) return;
+  if (held === undefined || Object.isFrozen(held.timing)) return;
+  const timing = held.timing as { minimumFrames: number; baseMinimumFrames?: number; seGateFrames?: number };
   const base = timing.baseMinimumFrames ?? timing.minimumFrames;
   timing.baseMinimumFrames = base;
   timing.minimumFrames = base;
-  if (base < HELD_ITEM_EFFECT_COMMAND_FRAMES) return;
+  if (!poison && base < HELD_ITEM_EFFECT_COMMAND_FRAMES) return;
   let faintIndex = messageIndex - 1;
   let beforeMessage = 0;
   while (faintIndex >= 0 && isGatePassthrough(commands[faintIndex]!)) {
@@ -49,6 +53,13 @@ export function applyHeldItemFaintSeGate(state: BattleResolutionPresentationStat
   const seOffset = faintSeOffsetRows({ ...state, commandIndex: faintIndex });
   if (seOffset === null) return;
   const age = battleResolutionCommandFallbackDuration(faint) - seOffset + beforeMessage + messageElapsed + afterMessage;
+  if (poison) {
+    const gate = Math.max(0, Math.min(SE_GATE_CAP, FAINT_POISON_SE_ROWS - age));
+    timing.minimumFrames = base + gate;
+    if (gate > 0) timing.seGateFrames = gate;
+    else delete timing.seGateFrames;
+    return;
+  }
   const lead = base - HELD_ITEM_EFFECT_COMMAND_FRAMES;
   timing.minimumFrames = base + Math.max(0, Math.min(SE_GATE_CAP, FAINT_SE_ROWS - age - lead));
 }
