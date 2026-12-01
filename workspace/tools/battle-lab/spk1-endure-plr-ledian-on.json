@@ -1,0 +1,271 @@
+{
+ "schemaVersion": 1,
+ "mode": "mechanicLab",
+ "profile": "battle-scene-on",
+ "level": 50,
+ "challengeNum": 2,
+ "battleNum": 2,
+ "trainerId": 110,
+ "playerSetIds": [
+  274,
+  354,
+  338
+ ],
+ "opponentSetIds": [
+  349,
+  339,
+  327
+ ],
+ "seed": 1,
+ "overrides": {
+  "parties": {
+   "player": [
+    {
+     "species": 166,
+     "level": 50,
+     "nature": 0,
+     "personality": 0,
+     "ivs": {
+      "hp": 31,
+      "attack": 31,
+      "defense": 31,
+      "speed": 31,
+      "spAttack": 31,
+      "spDefense": 31
+     },
+     "evs": {
+      "hp": 0,
+      "attack": 0,
+      "defense": 0,
+      "speed": 0,
+      "spAttack": 0,
+      "spDefense": 0
+     },
+     "moves": [
+      203,
+      203,
+      203,
+      203
+     ],
+     "ppUps": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "item": 0,
+     "abilitySlot": 0
+    },
+    {
+     "species": 19,
+     "level": 50,
+     "nature": 0,
+     "personality": 0,
+     "ivs": {
+      "hp": 31,
+      "attack": 31,
+      "defense": 31,
+      "speed": 31,
+      "spAttack": 31,
+      "spDefense": 31
+     },
+     "evs": {
+      "hp": 0,
+      "attack": 0,
+      "defense": 0,
+      "speed": 0,
+      "spAttack": 0,
+      "spDefense": 0
+     },
+     "moves": [
+      106,
+      106,
+      106,
+      106
+     ],
+     "ppUps": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "item": 0,
+     "abilitySlot": 0
+    },
+    {
+     "species": 19,
+     "level": 50,
+     "nature": 0,
+     "personality": 0,
+     "ivs": {
+      "hp": 31,
+      "attack": 31,
+      "defense": 31,
+      "speed": 31,
+      "spAttack": 31,
+      "spDefense": 31
+     },
+     "evs": {
+      "hp": 0,
+      "attack": 0,
+      "defense": 0,
+      "speed": 0,
+      "spAttack": 0,
+      "spDefense": 0
+     },
+     "moves": [
+      106,
+      106,
+      106,
+      106
+     ],
+     "ppUps": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "item": 0,
+     "abilitySlot": 0
+    }
+   ],
+   "opponent": [
+    {
+     "species": 18,
+     "level": 50,
+     "nature": 3,
+     "personality": 3,
+     "ivs": {
+      "hp": 31,
+      "attack": 31,
+      "defense": 31,
+      "speed": 31,
+      "spAttack": 31,
+      "spDefense": 31
+     },
+     "evs": {
+      "hp": 0,
+      "attack": 255,
+      "defense": 0,
+      "speed": 255,
+      "spAttack": 0,
+      "spDefense": 0
+     },
+     "moves": [
+      332,
+      332,
+      332,
+      332
+     ],
+     "ppUps": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "item": 0,
+     "abilitySlot": 0
+    },
+    {
+     "species": 18,
+     "level": 50,
+     "nature": 3,
+     "personality": 3,
+     "ivs": {
+      "hp": 31,
+      "attack": 31,
+      "defense": 31,
+      "speed": 31,
+      "spAttack": 31,
+      "spDefense": 31
+     },
+     "evs": {
+      "hp": 0,
+      "attack": 255,
+      "defense": 0,
+      "speed": 255,
+      "spAttack": 0,
+      "spDefense": 0
+     },
+     "moves": [
+      332,
+      332,
+      332,
+      332
+     ],
+     "ppUps": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "item": 0,
+     "abilitySlot": 0
+    },
+    {
+     "species": 18,
+     "level": 50,
+     "nature": 3,
+     "personality": 3,
+     "ivs": {
+      "hp": 31,
+      "attack": 31,
+      "defense": 31,
+      "speed": 31,
+      "spAttack": 31,
+      "spDefense": 31
+     },
+     "evs": {
+      "hp": 0,
+      "attack": 255,
+      "defense": 0,
+      "speed": 255,
+      "spAttack": 0,
+      "spDefense": 0
+     },
+     "moves": [
+      332,
+      332,
+      332,
+      332
+     ],
+     "ppUps": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "item": 0,
+     "abilitySlot": 0
+    }
+   ]
+  }
+ },
+ "trace": {
+  "segments": [
+   {
+    "buttons": [
+     "A"
+    ],
+    "frames": 2
+   },
+   {
+    "buttons": [],
+    "frames": 30
+   },
+   {
+    "buttons": [
+     "A"
+    ],
+    "frames": 2
+   },
+   {
+    "buttons": [],
+    "frames": 1500
+   }
+  ],
+  "captureFrames": [
+   0
+  ]
+ }
+}
