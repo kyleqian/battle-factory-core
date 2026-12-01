@@ -3330,6 +3330,17 @@ const HELD_ITEM_LEAD_DELTA_MESSAGE_LEADS: Readonly<Record<string, number>> = {
   BattleScript_MoveMissed: HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES,
   BattleScript_ButItFailed: HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES,
 };
+/**
+ * lfl1 (Scene OFF, ROM labs nve2-fwlo-{nve,se}-off; the end-turn Leftovers print after a hit's effectiveness message was +4 (not very effective) / +5 (super effective) late): the end-turn
+ * `ItemHealHP_End2` restarts the script, so it leads by the restart lead 15, but the hit message's gap to `MoveEnd+0x0` is 2 rows, not the 7 an hp-preceded chain's 15 is fitted on
+ * (ROM message wait end 431 -> MoveEnd 497 -> `ItemHealHP_Ret+0xa` print 543; engine 548): the same HELD_ITEM_AFTER_MESSAGE_LEAD_DELTA as the Shell Bell chain. The neutral twin (no message) keeps 15.
+ */
+function leftoversAfterHitMessage(events: readonly BattleKernelSemanticEvent[], messageIndex: number, lead: number): boolean {
+  if (lead !== HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES || events[messageIndex]!.provenance?.sourceLabel !== "BattleScript_ItemHealHP_Ret") return false;
+  let before = messageIndex - 1;
+  while (before >= 0 && events[before]!.provenance?.sourceLabel === "BattleScript_MoveEnd") before -= 1;
+  return before >= 0 && before !== messageIndex - 1 && events[before]!.payload.kind === "message" && events[before]!.provenance?.sourceLabel === "BattleScript_HitFromAtkAnimation";
+}
 function itemHealAfterResultMessage(events: readonly BattleKernelSemanticEvent[], messageIndex: number, lead: number): boolean {
   let before = messageIndex - 1;
   while (before >= 0 && events[before]!.provenance?.sourceLabel === "BattleScript_MoveEnd") before -= 1;
@@ -3430,7 +3441,8 @@ function heldItemEffectOffHoldFrames(
     ?? (lead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES ? heldItemEffectAfterAsleepOffLead(events, messageIndex) : null)
     ?? (lead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES && itemHealAfterRecoilMessage(events, messageIndex) ? HELD_ITEM_EFFECT_AFTER_RECOIL_OFF_LEAD_FRAMES : null) ?? lead;
   const effectMessageRows = lead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES ? heldItemEffectMessageToMoveEndRows(events, messageIndex) : null;
-  return (executionsPresented ? 0 : executions) + (effectMessageRows ?? leadFrames) - (itemHealAfterResultMessage(events, messageIndex, lead) ? HELD_ITEM_AFTER_MESSAGE_LEAD_DELTA : 0);
+  const afterResultDelta = itemHealAfterResultMessage(events, messageIndex, lead) || leftoversAfterHitMessage(events, messageIndex, lead) ? HELD_ITEM_AFTER_MESSAGE_LEAD_DELTA : 0;
+  return (executionsPresented ? 0 : executions) + (effectMessageRows ?? leadFrames) - afterResultDelta;
 }
 /**
  * off121 (docs/off121-status-command.md): in Scene OFF `Cmd_statusanimation` is skipped (HITMARKER_NO_ANIMATIONS,
