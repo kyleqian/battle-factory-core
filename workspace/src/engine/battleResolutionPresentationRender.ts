@@ -3018,7 +3018,16 @@ export function createBattleResolutionPresentationRenderView(
         age: state.lifecycle.phaseElapsed,
       });
     } else if (command.type === "status") {
-      effect = Object.freeze({
+      // hie5: a cure berry's General_HeldItemEffect starts inside this command (negative heldItemEffectAge0Frames): its tail rows draw
+      // the animation's first ages, the held-item command carrying on from the next row. Length and rows of both commands are unchanged.
+      const next = segment.commands[state.commandIndex + 1];
+      const heldAge = next?.type === "general-animation" && next.animation === "HELD_ITEM_EFFECT" && next.battler === command.battler
+        && fieldBattler(field, command.battler).substituteDoll !== true
+        ? state.lifecycle.phaseElapsed - command.timing.minimumFrames - heldItemEffectAge0Frames(next.timing.minimumFrames) : 0;
+      effect = heldAge >= 1 ? Object.freeze({
+        type: "general-animation", battler: command.battler, animation: "HELD_ITEM_EFFECT", age: heldAge,
+        ...(state.liveMoveBattlerX2Input === undefined ? {} : { battlerX2Input: state.liveMoveBattlerX2Input }),
+      }) : Object.freeze({
         type: "status",
         battler: command.battler,
         before: command.before,

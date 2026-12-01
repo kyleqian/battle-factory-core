@@ -2931,6 +2931,11 @@ export function prepareResolutionPalette(
   // lsd198: a Scene ON LEECH_SEED_DRAIN plays Move_ABSORB's body; its lend is the order strictly before the drain's own animation receipt
   // (the command's event is the later healthbarupdate); the battler x2 history cuts at the same event (the drain's rows stand at the pose before it).
   const drainBody = command?.type === "general-animation" && command.animation === "LEECH_SEED_DRAIN" && command.animated === true;
+  // hie5: a cure berry's held-item animation starts inside the preceding status command (battleResolutionPresentationRender.ts).
+  const statusBeforeHeldItemEffect = command?.type === "status" && (() => {
+    const next = segment.commands[resolution.commandIndex + 1];
+    return next?.type === "general-animation" && next.animation === "HELD_ITEM_EFFECT";
+  })();
   const drainAnimationSequence = drainBody
     ? [...segment.events].reverse().find((event) => event.sequence < commandSequence && event.payload.kind === "animation"
       && event.payload.animationId === "LEECH_SEED_DRAIN")?.sequence
@@ -2953,7 +2958,8 @@ export function prepareResolutionPalette(
     // S10A fade (liveSubstituteFade.ts): the other battler's tracked rest at the fade's start.
     battlerX2Input = retainedX2?.commandKey === commandKey
       ? resolution.liveMoveBattlerX2Input : liveMoveBattlerX2Input(x2Host.history);
-  } else if ((command?.type === "stats-change" || command?.type === "status-animation" || command?.type === "general-animation")
+  } else if ((command?.type === "stats-change" || command?.type === "status-animation" || command?.type === "general-animation"
+    || statusBeforeHeldItemEffect)
     && x2Host) {
     // scd112 (S10A #166 slice d): the banner's OBJ-window copy stands at the battler's tracked rest. The x2 host exists only in
     // Scene ON, so the input is always present here (none zeroed = the species rest); Scene OFF gets none (no residual x2).
