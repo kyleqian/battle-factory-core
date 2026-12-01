@@ -12,8 +12,11 @@ function lastMessageStart(lab: string): number {
   const out = join(mkdtempSync(join(tmpdir(), "lfo2-")), "eng.json");
   execFileSync("node", ["--experimental-strip-types", "--no-warnings", "tools/integration/b4mEngine.ts", lab, out, "--scene", "off"], { stdio: "pipe" });
   const rows = JSON.parse(readFileSync(out, "utf8")).cmds as Array<[number, number, number, string]>;
-  const hp = rows.findLastIndex((row) => row[3] === "hp");
-  return rows.slice(0, hp).findLast((row) => row[3] === "message")![0];
+  let hp = rows.length - 1;
+  while (rows[hp]![3] !== "hp") hp -= 1;
+  let message = hp - 1;
+  while (rows[message]![3] !== "message") message -= 1;
+  return rows[message]![0];
 }
 
 describe("lfo2: Scene OFF Leftovers print after a message -> MoveEnd script", () => {
