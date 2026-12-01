@@ -10150,6 +10150,11 @@ function ownActionOpensWithConfusionEndHead(state: BattleResolutionPresentationS
   const at = segment.events.findIndex((event) => event.sequence === command.eventSequence);
   return segment.events.slice(0, Math.max(at, 0)).filter((event) => event.payload.kind === "message" && event.payload.messageId === "STRINGID_USEDMOVE").length === 1;
 }
+function ownBodyIsChargeTurnScript(state: BattleResolutionPresentationState, command: BattleResolutionPresentationCommand): boolean {
+  const segment = state.segments[state.segmentIndex];
+  if (segment === undefined || !("eventSequence" in command)) return false;
+  return segment.events.find((event) => event.sequence === command.eventSequence)?.provenance?.sourceLabel === CHARGE_TURN_SCRIPT;
+}
 export function usedMoveBodySoundLeadOf(state: BattleResolutionPresentationState): number {
   // mvs1 x hcr1b (merge of the box's 2026-11-20 run with the Mac's 11-21 fixes): Scene OFF plays move-body SEs only for Transform and Substitute
   // (Cmd_attackanimation's HITMARKER_NO_ANIMATIONS exception), on mvs1's script clock (`moveAnimationScriptStartRow`), whose + 4 was fitted to the ROM's SE log
@@ -10167,6 +10172,9 @@ export function usedMoveBodySoundLeadOf(state: BattleResolutionPresentationState
   if (u === undefined && !(command?.type === "move-animation" && (state.segmentIndex === 0 ? laterActionAfterUnprintedBody(state) : laterActionAfterSemiInvulnerableStrike(state)))) return state.usedMoveAnimSoundLead ?? 0;
   const base = u === undefined ? state.usedMoveAnimSoundLead ?? 0 : actionSoundLeadBase(state);
   if (command?.type !== "move-animation" || command.animation === undefined) return base;
+  // dgs1 (Scene ON; ROM labs dgs1-{harden,leer}-dig-on, ttb1-kc-dig-on): a charge turn's body clock is its own opener's (`chargeTurnSoundLead`: 16 - E), so the first action's used-print wait u
+  // does not lead it: Harden (u 4) / Leer (u 6) / a hit stamped SE 175 two ticks early (ROM FirstChargingTurn+0x6 + 20), the u = 2 turns (Sandstorm, Wish) were already on the ROM tick.
+  if (command.timing.soundAgeLeadFrames !== undefined && ownBodyIsChargeTurnScript(state, command)) return 0;
   const lead = command.timing.bodyLeadFrames ?? 0;
   // b4l: a c-lead body presents its lead for real, so the sound clock follows it (`lse2BodySoundAgeShift`, L - 7) and the 7 - L tick lead is dropped.
   if (C_LEAD_WINDOW_ADJUST.has(command.animation.moveId)) return 0;
