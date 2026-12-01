@@ -7,7 +7,7 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ## ceh1 (ts lane) - dtm1's confusion-end-head body clock generalized to every plain 7 - L body (eb82846d8)
 - Rock Slide set replaced by the source rule: Scene ON first action opening with ConfusedNoMore keeps the plain 7 - L clock for any plain body. ROM labs exact: Crunch / Ice Beam / Body Slam +2 -> 0, Earthquake -3 -> +1 (print-relative 0); T2 ON 4,841 / 1,417 -> 4,852 / 1,395, rest and held-out T2R (1,817 / 3,178; OFF 442 / 85) identical; census 0..199 digest identical.
-- Left: status body (Toxic / Leech Seed) head never aligned; wake / thaw heads unmeasured; t2k21 lead 10b (Rest + Chesto -> Ice Beam -3) not started. Details docs/aud251-s11-scoreboard-refresh.md "ceh1".
+- Left: status body (Toxic / Leech Seed) head never aligned; wake / thaw heads unmeasured; t2k21 lead 10b (Rest + Chesto -> Ice Beam -3) reproduced by lab ceh1-restchesto-ib-player-on (move-dependent), rule not landed. Details docs/aud251-s11-scoreboard-refresh.md "ceh1".
 
 ## dtm1 (ts lane) - Rock Slide first-action confusion-end head landed (5e840a23c); Double Team +1 is D4 noise
 - Rock Slide keeps its 7 - L body clock after a first-action ConfusedNoMore head (ROM lab dtm1-rockslide-confendfirst-s3-on, T2S s9289 d13): T2S ON 2,279 -> 2,299 exact / mass 1,368 -> 1,328, other corpora and T2R (3,178 / 85) identical; census 0..199 digest identical both scenes.
