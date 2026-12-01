@@ -19,7 +19,7 @@ type Side = "player" | "opponent";
 const cases = [
   { id: 184, move: "SCARY_FACE", duration: 190, shadow: false, route: { seed: 14, slot: 3 as const, streak: 0 } },
   { id: 137, move: "GLARE", duration: 213, shadow: true, route: { seed: 1, slot: 1 as const, streak: 7 } },
-  { id: 298, move: "TEETER_DANCE", duration: 169, shadow: true, route: { seed: 49, slot: 1 as const, streak: 0 } },
+  { id: 298, move: "TEETER_DANCE", duration: 169, shadow: true, route: { seed: 49, slot: 1 as const, streak: 0 }, /* tdb1: a c-lead body; this route's kernel lead (A0 - R - 3) is 16, the labs' 17 */ lead: 16 },
   { id: 146, move: "DIZZY_PUNCH", duration: 74, /* sbm1: Task_ClearMonBg holds the body 5 rows after the last picture (ROM clearmonbg; end) */ shadow: false, route: { seed: 49, slot: 0 as const, streak: 0 } },
   { id: 135, move: "SOFT_BOILED", duration: 272, shadow: true, route: null },
 ];
@@ -133,7 +133,7 @@ describe("live next5 move adapters", () => {
     const on = generatedCommandAnimationReplay(r.seed, "on", [r.slot], r.streak);
     const off = generatedCommandAnimationReplay(r.seed, "off", [r.slot], r.streak);
     const body = on.animations.find(a => a.moveId === c.id && a.attacker === 0);
-    expect(body?.ages).toEqual(iu120Ages(c.id, c.duration));
+    expect(body?.ages).toEqual(iu120Ages(c.id, c.duration, "player", (c as { lead?: number }).lead));
     expect(body?.adapterActive.every(Boolean)).toBe(true);
     expect(on.state.battleCommandPresentation?.lifecycle.phase).toBe("action-menu");
     expect(on.boundaries).toHaveLength(2);

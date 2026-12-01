@@ -1927,6 +1927,19 @@ function isMoveInflictedStatusLaunch(programCounter: number): boolean {
     && MOVE_INFLICTED_STATUS_SHAPE.every((name, offset) => instructions[programCounter + 2 + offset]?.opcodeName === name);
 }
 /**
+ * lsk1 (lab lsk1-flatsand5-on, T2V s2174 d7): Flatter / Swagger on an already confused target runs the launch shape's `jumpifability` .. `seteffectprimary` rows into `BattleScript_MoveEnd` with no
+ * `chosenstatus2animation`: the ROM's `MoveEnd+0` is the print + 91 row in both outcomes, but the success path's 6 launch rows (MOVE_INFLICTED_STATUS_*_LEAD_ROWS) are the rows to MoveEnd here, which the action
+ * transition's `d` counts again (the head print after it opened 5 rows late, SE 176 +5). The message holds the plain wait (Scene OFF, exact in the lab); Scene ON's stat print opens 1 row early (the
+ * success path's 6 absorbed it), so ON holds one row more.
+ */
+const MOVE_INFLICTED_STATUS_FAILED_SCENE_ON_TIMING = Object.freeze({ minimumFrames: 0, holdFrames: WAITMESSAGE_LONG_HOLD_FRAMES + 1 } as const);
+function moveInflictedStatusFailed(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  const programCounter = events[index]!.provenance?.programCounter;
+  if (programCounter === undefined || programCounter < 0 || !isMoveInflictedStatusLaunch(programCounter)) return false;
+  const next = events[index + 1];
+  return next !== undefined && next.provenance?.opcodeName === "B_SCR_OP_MOVEEND";
+}
+/**
  * Executes the cadence expressed immediately after a real source print
  * command. This is keyed by immutable interpreter provenance, not by the
  * rendered string or the move/species that happened to reach it. The legacy
@@ -3424,6 +3437,17 @@ function itemHealAfterMirrorCoatHit(events: readonly BattleKernelSemanticEvent[]
  * 48 rows after the recoil box's wait ends (551); the 15-row restart lead put the print 4 rows after it. Scene OFF only (the caller).
  */
 export const HELD_ITEM_EFFECT_AFTER_RECOIL_OFF_LEAD_FRAMES = 11;
+/**
+ * lsk1 (Scene OFF, ROM labs lsk1-leechuse2-foe-on / hie5-{yawn,curse,swordsdance}-foe-on, T2Z s6395 d21 +7): the end-turn Leftovers chain after Leech Seed's own print
+ * (`BattleScript_DoLeechSeed+0x8` `printfromtable`, `waitmessage` LONG, `goto MoveEnd`) runs `MoveEnd+0x0` 1536 -> `ItemHealHP_End2+0x0` -> `_Ret+0x0` -> `Pausex20` x33 -> `_Ret+0x7` -> `_Ret+0xa` print
+ * 45 rows after the MoveEnd row, 6 earlier than the 15-row restart lead. The lead is the hie5 print lead less one (8 + the T script rows between the wait and MoveEnd, the same 11 the recoil
+ * print above gives at T = 3). Scene OFF only (the caller).
+ */
+function itemHealAfterLeechSeedUse(events: readonly BattleKernelSemanticEvent[], itemIndex: number): boolean {
+  let before = itemIndex - 1;
+  while (before >= 0 && events[before]!.provenance?.sourceLabel === "BattleScript_MoveEnd") before -= 1;
+  return before >= 0 && before !== itemIndex - 1 && events[before]!.payload.kind === "message" && events[before]!.provenance?.sourceLabel === "BattleScript_DoLeechSeed";
+}
 function itemHealAfterRecoilMessage(events: readonly BattleKernelSemanticEvent[], itemIndex: number): boolean {
   let before = itemIndex - 1;
   while (before >= 0 && events[before]!.provenance?.sourceLabel === "BattleScript_MoveEnd") before -= 1;
@@ -3462,7 +3486,8 @@ function heldItemEffectOffHoldFrames(
   const { executions, lead } = heldItemEffectExecutionsAndLead(events, messageIndex);
   const leadFrames = instruction.operands.map((operand) => WSH1_OFF_HOLD_LEAD[operand.expression]).find((value) => value !== undefined)
     ?? (lead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES ? heldItemEffectAfterAsleepOffLead(events, messageIndex) : null)
-    ?? (lead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES && itemHealAfterRecoilMessage(events, messageIndex) ? HELD_ITEM_EFFECT_AFTER_RECOIL_OFF_LEAD_FRAMES : null) ?? lead;
+    ?? (lead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES && itemHealAfterRecoilMessage(events, messageIndex) ? HELD_ITEM_EFFECT_AFTER_RECOIL_OFF_LEAD_FRAMES : null)
+    ?? (lead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES && itemHealAfterLeechSeedUse(events, messageIndex) ? (heldItemEffectAfterPrintLead(events, messageIndex) ?? lead + 1) - 1 : null) ?? lead;
   const effectMessageRows = lead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES ? heldItemEffectMessageToMoveEndRows(events, messageIndex) : null;
   const afterResultDelta = itemHealAfterResultMessage(events, messageIndex, lead) || leftoversAfterHitMessage(events, messageIndex, lead) ? HELD_ITEM_AFTER_MESSAGE_LEAD_DELTA : 0;
   return (executionsPresented ? 0 : executions) + (effectMessageRows ?? leadFrames) - afterResultDelta;
@@ -8572,7 +8597,8 @@ export function projectBattleResolutionCommands(
                   : ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 || event.provenance?.sourceLabel === CONFUSION_NO_MORE_HEAD_SCRIPT)
                     && preMoveOffUsedPrintTiming(events, index) !== null
                   ? preMoveOffUsedPrintTiming(events, index)!
-                  : messageTimingFromSourceProvenance(event, sceneOnMoveAnimationSeen, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0, events[index - 1]?.payload.kind === "switch-in-animation")
+                  : (moveInflictedStatusFailed(events, index) ? ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 ? WAITMESSAGE_LONG_TIMING : MOVE_INFLICTED_STATUS_FAILED_SCENE_ON_TIMING) : null)
+                  ?? messageTimingFromSourceProvenance(event, sceneOnMoveAnimationSeen, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0, events[index - 1]?.payload.kind === "switch-in-animation")
                   ?? (WAITMESSAGE_LONG_MESSAGE_IDS.has(payload.messageId) || payload.messageId === SUBSTITUTE_FADED_MESSAGE_ID
                   ? WAITMESSAGE_LONG_TIMING
                   : MESSAGE_TIMING);
