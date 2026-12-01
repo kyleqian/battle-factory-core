@@ -9812,8 +9812,10 @@ const MOVE_BODY_SOUND_CLOCK_LEAD = 7;
 // pml1: Shadow Ball 247's body SEs (Move_SHADOW_BALL: fadetobg BG_GHOST, waitbgfadein, delay 15, then SE_M_MIST x5 and SE_M_SAND_ATTACK) are 1 row after the plain shape-A tick in the ROM labs and 28 of 29 corpus windows
 const SHAPE_A_BODY_SOUND_LATE_ROWS: ReadonlyMap<number, number> = new Map([[247, 1]]);
 // rsx1: Recover 105 (Move_RECOVER: loopsewithpan SE_M_MEGA_KICK x3, then the absorb SE) and Milk Drink 208 (Move_MILK_DRINK: SE_M_CRABHAMMER x3, SE_M_MILK_DRINK, ...) run their body SEs 2 rows after the ROM's on the generic clock
-// (labs aud242k-recover-player-on, etp3-recoverls4-on, aud261-milkdrink-{player,opponent}-on, etp3-milkdrinkls2-on: every body SE +2; 10 of 10 corpus windows for Recover): a 2-tick extra sound lead. Softboiled 135 is exact, Moonlight / Synthesis are +4 / +1 on two SEs only (not this shape).
-const HEAL_BODY_SOUND_EXTRA_LEAD: ReadonlyMap<number, number> = new Map([[105, 2], [208, 2]]);
+// (labs aud242k-recover-player-on, etp3-recoverls4-on, aud261-milkdrink-{player,opponent}-on, etp3-milkdrinkls2-on: every body SE +2; 10 of 10 corpus windows for Recover): a 2-tick extra sound lead. Softboiled 135 is exact.
+// msx1: Synthesis 235 (Move_SYNTHESIS: SE_M_MEGA_KICK, then HealingEffect's SE_M_ABSORB_2) and Moonlight 236 (Move_MOONLIGHT: setalpha + simple_palette_blend + waitforvisualfinish, then SE_M_MOONLIGHT, the five sparkles, HealingEffect's SE_M_ABSORB_2)
+// have only two body SEs each and both run late by the same amount on the generic clock: Synthesis +1, Moonlight +4 (labs msx1-{moon,syn}-{pl,foe}-{fast,slow}-on, etp3-{moonlight,synthesis}ls2-on, aud242r-moonlight-player-on: every row of both SEs, player and foe user, fail-print and heal turns).
+const HEAL_BODY_SOUND_EXTRA_LEAD: ReadonlyMap<number, number> = new Map([[105, 2], [208, 2], [235, 1], [236, 4]]);
 /**
  * ohr1 (Scene OFF; ROM s499 d23 / s7295 / s830, the hse1m "pre-move head" windows): the pre-move head prints that attackcanceler jumps to
  * (MoveUsedIsConfused / ConfusedNoMore / InLove, kernel u = 2 .. 5) are `printstring` rows at commit + 6 + u like the used print, so
