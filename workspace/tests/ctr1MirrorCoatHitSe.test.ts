@@ -22,7 +22,7 @@ function seFrames(name: string, scene: "on" | "off", seed: number, ids: readonly
     if (advance.frame > total) break;
     const result = collectSoundTick(state.frame + 1, () => tick(state, advance.buttons));
     state = result.result;
-    for (const e of result.events) if (e.kind === "se" && ids.includes(e.id) && e.frame !== null) out.push([e.id, e.frame]);
+    for (const e of result.events) if (e.kind === "se" && e.id !== null && ids.includes(e.id) && e.frame !== null) out.push([e.id, e.frame]);
   }
   return out;
 }
