@@ -1438,3 +1438,35 @@ Target T2T ON -6 (exact 1,918 -> 1,921), T2X -2 (so +1 exact / -1 offset), T2V +
 
 PAPERCUT: `score9` scores the live working tree while it runs, so an edit during a run (or a `git checkout -- src` fail-without check) silently mixes before / after code in one scoreboard (T2X ON 726 vs 728, T2T ON 404 vs 410 in a contaminated base); snapshotting the tree (a `git archive` copy like `lsd194Census.sh`) or a `--tree HEAD` flag would end it.
 PAPERCUT: the disk filled to 0 B free mid-census (another process; `/` 100%), and `lsd194Census.sh` then died with tar write errors yet still left a 656 MB partial arm; an up-front free-space check would give a clear message.
+
+## dtm1 (ts lane, 2026-12-01): t2k21 leads 6 (Double Team +1) and 8 (Rock Slide +2)
+
+Base `6886261d2`. score9 base `.integration/evidence/score9/dtm1-base/`, after `.integration/evidence/score9/dtm1-rs/`. Evidence in `.integration/evidence/dtm1/` (window lists, lab runs, census arms).
+
+**Lead 6, Double Team +1: no rule (D4 noise, labs exact ON and OFF).**
+- Every ON window with a Double Team body and a non-zero step across the nine corpora (T2R not read): 17 windows, steps -2 x1, -1 x2, +1 x10, +2 x3, +4 x1 (`wins-doubleteam-on.txt`); no OFF window has a Double Team body step. The windows are 75-80 % exact, the signs mix, and 16 of 17 are within the +-2 D4 band, so there is no constant to fit.
+- ROM labs: lead4-doubleteam-player-on exact 14 / 14 (OFF 2 / 2), s10aside-double-team-{player-onix-opponent-golbat, opponent-golbat-player-golem}-on exact apart from the engine's missing rows (OFF exact), sac2-asleep-doubleteam-on (ON / OFF: the known asleep-head missing rows, unchanged).
+- Poison-tick boundary +4 (T2S s6446 d3): new labs `dtm1-dtpoison-{player,foe}-{on,off}` (species 19, Double Team vs Toxic, end-turn PSN tick, then the next turn): ON 52 / 52 exact each, OFF 2 / 2 exact. The corpus window is a press-phase commit difference (engine commit 2772 vs ROM 2779), not a Double Team / tick term; not fitted.
+
+**Lead 8, Rock Slide (157) first SE: landed for one structure (T2S s9289 d13).**
+- Plain labs (fcl1-rockslide-{opp,plr}-on, hpd8-rockslide-player-on, rsl1-rockslide-{opponent,player}-on) are exact 22 / 22, before and after; ~34 of 37 ON corpus windows are exact. The +2 windows differ in structure: the engine's command -> first SE distance is 17 against 15 in the exact window (same attacker, same body lead 5).
+- T2S s9289 d13: Rock Slide is the turn's first action and opens with `BattleScript_MoveUsedIsConfusedNoMore`. In Scene ON that head leaves `usedMovePrintU` unset, so `usedMoveBodySoundLeadOf` returned the turn lead 0 instead of the plain 7 - L = 2. The lab `dtm1-rockslide-confendfirst-s{1,2,3}-on` (player Rock Slide faster than the confusing foe; s3 aligns with the ROM) reproduces it: print +0, 21 body SE 131 rows ENG +2 (exact 53 -> 73 after). s1 / s2 do not reach an aligned confusion-end head (engine RNG diverges, NOSEED), unchanged.
+- Rule (`ownActionOpensWithConfusionEndHead`, `CONFUSION_END_HEAD_BODY_SOUND_CLOCK_MOVE_IDS = {157}`): Scene ON, first action's head is the ConfusedNoMore label and the move is Rock Slide with body lead >= 4 -> lead `MOVE_BODY_SOUND_CLOCK_LEAD - L`. Only Rock Slide is measured; other moves keep the turn lead. The later-action case (foe's confusion-end head first, Rock Slide second; `dtm1-rockslide-confend-s{1,2,3}-on`) was already exact and is untouched.
+- Pin test `tests/dtm1ConfusionEndHeadRockSlide.test.ts` (fails without the change: lead +0 vs 2).
+
+| corpus | base ON exact / mass | after ON exact / mass | OFF |
+|---|---:|---:|---|
+| T2S | 2,279 / 1,368 | 2,299 / 1,328 | equal (415 / 247) |
+| T2, T2X, T2Y, T2Z, T2W, T2V, T2U, T2T | equal | equal | equal |
+| tuning total (no T2R) | 22,833 / 8,427 | 22,853 / 8,387 | 4,468 / 1,509 equal |
+| T2R (held out) | 1,817 / 3,178 | 1,817 / 3,178 | 442 / 85 equal |
+
+Census 0..199 (`LSD194_CENSUS_JOBS=2`, trees removed): eventsDigest + error identical 200 / 200 vs ddf067cca in both scenes; vs HEAD `6886261d2` ON is 0 changed battles / 0 changed commands. Tests: every importer of `battleResolutionPresentation`, `randomRoundSoak*`, `lbrd`, the script-running tests, hih1 / ohr1 / eqk2 / dt60 / turn4DoubleTeam / aud262 / mvs1 and the battle-lab directory readers all pass (61 + 5 files); `npm run typecheck` clean.
+
+**Left.**
+- T2Z s7552 d17 (Rock Slide +2): the second action after a foe wake-up head (`MoveUsedWokeUp` + Stun Spore first), `usedMovePrintU` unset, so the later action's lead is 0 as well; not changed. `dtm1-rockslide-wokefirst-s{1,2,3}-on` (Spore -> Rock Slide on a sleeping Snorlax) cannot be compared: the engine's sleep length diverges from the ROM's (NOSEED on `--match-damage`), so the wake turn never aligns. Needs a forced ROM sleep roll.
+- T2V s2746 d23 Rock Slide +1 and the hit SE 13 -1 that follows a +2 body (T2S s9289 d13 `ctl-hit:13`, +1 in the lab): not fitted.
+- Double Team: nothing left to fit; the +1 windows are D4 noise.
+
+PAPERCUT: mechanicLab labs with confusion / sleep chains always report NOSEED under `--match-damage` (the engine's turn RNG draws differ), so any lab that needs the ROM's confusion or sleep length to align can only be read at the rows where the two sides happen to agree; a lab-side way to force a status duration on both sides would end it.
+PAPERCUT: `probe.sh --force` overwrites the capture of an earlier step in the shared `t2k21/an-*` evidence dirs (I overwrote the T2Z s7552 d17 probe); a per-step output dir default would avoid it.

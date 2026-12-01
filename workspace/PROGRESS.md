@@ -5,6 +5,10 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## dtm1 (ts lane) - Rock Slide first-action confusion-end head landed (5e840a23c); Double Team +1 is D4 noise
+- Rock Slide keeps its 7 - L body clock after a first-action ConfusedNoMore head (ROM lab dtm1-rockslide-confendfirst-s3-on, T2S s9289 d13): T2S ON 2,279 -> 2,299 exact / mass 1,368 -> 1,328, other corpora and T2R (3,178 / 85) identical; census 0..199 digest identical both scenes.
+- Double Team +1: 17 windows, mixed signs, labs exact ON / OFF, no rule; poison-tick +4 not reproduced (labs 52 / 52). T2Z s7552 d17 (later action after a wake-up head) needs a forced ROM sleep roll. Details in docs/aud251-s11-scoreboard-refresh.md "dtm1".
+
 ## tdb1 (ts lane) - Teeter Dance body landed (e195210b9); Sing / Will-O-Wisp not reproduced
 - Teeter Dance (298) joins the c-lead class (lead 17, window adjust 3): T2S ON 1,546 -> 1,368, all other corpora and held-out T2R identical; census 0..199 digest identical both scenes.
 - Sing: ROM body length depends on the target species (notes aimed at the target's pic Y; ROM 241 / 241 / 245 / 249 by target), so no per-id constant; Will-O-Wisp: no lab reproduces the -1. Both Left in docs/aud251-s11-scoreboard-refresh.md "tdb1".
