@@ -2223,6 +2223,11 @@ function healBellTailRows(nextPrint: string, sceneOn: boolean, iconSecondRow: nu
   if (!sceneOn) return 0;
   return nextPrint === "STRINGID_PKMNFASTASLEEP" ? HEAL_BELL_TAIL_ASLEEP_SCENE_ON_ROWS : 0;
 }
+/**
+ * frs1 (Scene ON; ROM labs bdt1-rest3-{player,opponent}-on, rst1-fo-{dig,sb}-s1-on, frs1-fo3-{ice,dig}-s1-on): the next action's used print (and every move SE after it) after `BattleScript_MoveUsedIsAsleep`'s SLP status animation
+ * sat 1 row early from the status-animation anchor; SE 197 itself and the command's 97 rows (sa125) are on the ROM.
+ */
+const ASLEEP_STATUS_ANIMATION_NEXT_ACTION_ROWS = 1;
 /** gsp2: the wake-up print is a transition print (Scene ON; bbk1: Scene OFF too, ROM labs wkl1m-wakeup-{player,foe}-off MoveEnd -> print +15 the engine had no pause for). */
 const WAKE_UP_ACTION_TRANSITION_NEXT_PRINT = "STRINGID_PKMNWOKEUP";
 /**
@@ -2663,7 +2668,8 @@ function actionTransitionPauseFrames(
   const boundaryRows = usedEvent !== null && inSegmentTurnBoundary(events, receiptIndex, usedEvent) ? IN_SEGMENT_TURN_BOUNDARY_ROWS : 0;
   const healBellRows = anchor.provenance?.sourceLabel === "BattleScript_PartyHealEnd" && usedEvent !== null && usedEvent.payload.kind === "message"
     ? healBellTailRows(usedEvent.payload.messageId, sceneOn, iconSecondRow) : 0;
-  const frames = e1 - anchorExecution - 1 + ACTION_TRANSITION_ROWS + used - presented - statusFramesAfter + iconSecondRow + inLoveRows + endTurnRows + anchorRows + boundaryRows + healBellRows;
+  const asleepRows = sceneOn && anchor.payload.kind === "status-animation" && anchor.provenance?.sourceLabel === "BattleScript_MoveUsedIsAsleep" ? ASLEEP_STATUS_ANIMATION_NEXT_ACTION_ROWS : 0;
+  const frames = e1 - anchorExecution - 1 + ACTION_TRANSITION_ROWS + used - presented - statusFramesAfter + iconSecondRow + inLoveRows + endTurnRows + anchorRows + boundaryRows + healBellRows + asleepRows;
   return frames > 0 ? { frames, rowsToReceipt: e1 - anchorExecution - 1 - presented } : null;
 }
 
