@@ -1313,3 +1313,68 @@ Base `f611932f8`. Commits: `98ab5e32d` (lead 1), `ffe1bc77a` (lead 2). Evidence 
 PAPERCUT: `labCompare.sh --match-damage` fails ("different number of hits") for a self-hit lab whose engine run has a different hit count, so a seed has to be scanned by hand (`ENGINE_RNG_SEED`); a seed scan that matches on the first faint instead of the hp list would help.
 PAPERCUT: a lab move with no engine body adapter (Splash, mv150) silently shifts the engine timeline about 92 rows against the ROM; labCompare should warn when a lab uses a move without an adapter.
 PAPERCUT: `tools/integration/fcr1/run.sh` is another sed copy of a step runner (see the t2k19 PAPERCUT).
+
+## fsw1 (side lane): Steel Wing's loop SE and Flatter's three SEs (t2k19 leads 4 and 3), Scene ON
+
+Base fold-e `460376cbb`. Two commits, one per rule; evidence under `.integration/evidence/fsw1/` (`lab0` labs before, `lab1` / `lab2` labs after, `sc/` nine-corpus scoreboards).
+
+### (a) Steel Wing / Metal Claw / Harden family: the loop SE's second play (`e08e3135b`)
+
+- Lab `aud242b-steelwing-player-on` ON before: SE 120 ROM 72 / 102 vs ENG 72 / 100 (-2).
+- ROM rows: `Move_STEEL_WING` is `loopsewithpan SE_M_HARDEN, SOUND_PAN_ATTACKER, 28, 2` and `metallic_shine permanent=FALSE` in the same script step. `Cmd_loopsewithpan` (battle_anim.c:1532-1545) creates `Task_LoopAndPlaySE`, which counts RunTasks iterations (:1547-1566), and `AnimTask_MetallicShine`'s creating step decompresses a tilemap, an image and a palette (VBlank overrun, battle_anim_dark.c:866-870). The loop's second play is therefore 28 + 2 = 30 wall frames after the first; the 2 other frames of `METALLIC_SHINE_LOAD_LAG` (4) reach only later iterations. aud242d documented this as the named `+2` residual (`extra` in `tests/aud242dMoveAnimSounds.test.ts`).
+- Rule (source term, not a per-SE constant): `extract-anim-sound-timing.ts` marks every `loopsewithpan` created in the SAME step as a `metallic_shine` with `lateAfterFirst: 2` (`METALLIC_SHINE_SAME_STEP_LAG`); `animSoundOps.ts loopOffsets` adds it to every play after the first. Table delta: six variants (moves 106 Harden, 211 Steel Wing, 231 Iron Tail, 232 Metal Claw, 334 Iron Defense, 342 Poison Tail); nothing else changed.
+- Labs after (ON): steelwing 6 exact / 1 offset (SE 120 now 72 / 102; the rest is the missing SE 239 / faint rows of the lab, unchanged), metalclaw (aud242b, bdt1) the same, aud242e-poisontail 11/11 exact, hcr2-harden-foe 3/3 exact, dig1-player-harden turn 0 second SE ROM 92 / ENG 92 exact (turn 1 is -2 on both SEs, the whole-body lead, not this rule).
+- Pin: `tests/aud242dMoveAnimSounds.test.ts` loses the two `extra` entries (steelwing-player / metalclaw-player now exact; the test fails without the rule).
+
+### (b) Flatter (mv260): the 38-confetti step and the body clock (this commit)
+
+- Lab `aud242b-flatter-player-on` ON before: ROM SE 223 / 229 / 229 = 64 / 122 / 132, ENG 67 / 125 / 132. The gap between the two SE 229 rows is 10 in the ROM and 7 in the table: `Move_FLATTER` creates 38 `gFlatterConfettiSpriteTemplate` sprites in one step (nineteen `call CreateFlatterConfetti`) then `delay 5` and the second `SoundTask_PlaySE1WithPanning`; that step overruns VBlank 3 frames (measured on one step, the per-sprite split is unknown; compare `OVERHEAT_FLAME_STEP_LAG`). aud242p had recorded it as "undiagnosed".
+- Rule: (1) the extractor adds `FLATTER_CONFETTI_STEP_LAG = 3` after the first confetti creation of a step (second SE 229 table frame 71 -> 74); (2) with the gap right, all three SEs sit 3 rows late of the body clock, so `SOUND_EXTRA_LAG_ROWS` (moveAnimSounds.ts, the pmc1 / psm1 map) gets `[260, -3]` (SE rows only; the stats-change SE 239 at 286 and the prints were already exact).
+- Labs after (ON): `aud242b` / `aud242p` / `sta6m` flatter 16/16 exact, `mechanic-flatter-{opponent,player}`, `prep25-flatter-alt-{opponent,player}`, `sf-flatter-pin-{opponent,player}` 10/10 exact (both attacker sides).
+- Pins re-pinned after reading Received: `tests/aud242cMoveAnimSounds.test.ts` flatter-player delta -3 -> 0 (Received 61:223:63 vs the ROM-shifted 64), `tests/aud242pMoveAnimSounds.test.ts` flatter deltas [-3, -3, 0] -> [0, 0, 0] (Received 64 / 122 / 132 = the ROM rows).
+
+### Numbers (Scene ON, aligned seeds 25 for T2 and 12 for the others, missing / extra 0 in all)
+
+| corpus | ON mass before (t2k19) | after | d |
+|---|---:|---:|---:|
+| T2 | 1,531 | 1,517 | -14 |
+| T2X | 817 | 811 | -6 |
+| T2Y | 736 | 736 | 0 |
+| T2Z | 905 | 899 | -6 |
+| T2W | 1,355 | 1,349 | -6 |
+| T2V | 1,420 | 1,380 | -40 |
+| T2U | 515 | 505 | -10 |
+| T2T | 573 | 559 | -14 |
+| 8 tuning | 7,852 | 7,756 | -96 |
+| T2S (held out, total only) | 1,750 | 1,734 | -16 |
+
+Exact rows rose (T2 4,752 -> 4,759, T2W 3,228 -> 3,231, T2U 1,537 -> 1,542, T2T 1,883 -> 1,888, T2S 2,174 -> 2,181). No corpus got worse. OFF is untouched by construction (the table feeds `emitMoveAnimSounds`, Scene ON); T2T OFF 114 and T2U OFF 169 rescored equal to t2k19. Census seeds 0..199 both scenes: eventsDigest + error identical 200/200 vs `81d098cff` (`/tmp/fsw1cen`, tree copies deleted).
+
+### Verification
+
+`battleSoundTable.ts --check` current; `tests/fam1*`, `aud242*`, `aud25x/26x`, `adp1Sounds`, `hit1`, `mvs1`, `snd3*`, `audioProbeFixtures`, `iu120RowsMirror` green (2,332 + 12 files); `randomRoundSoak*` + `lbrd` green (135); `npm run typecheck` clean. The iu120 rows mirror is untouched (no table schema change beyond the optional `lateAfterFirst`).
+
+### Left
+
+- Steel Wing / Metal Claw whole-body lead and the dig1 turn-1 Harden -2 (both SEs) are a separate body-clock question; Iron Defense / Iron Tail labs on the mechanic fixtures do not stage the animation at all (missing rows), so they were not usable as checks.
+- The Flatter windows with +4 (T2V s2174 d18 / d19) were not re-listed after the change (no per-window pass); T2V's -40 is the likely landing.
+- The confetti lag is one measured step (3 frames for 38 sprites); a second Flatter-like many-sprite step would need its own measurement.
+
+PAPERCUT: `labCompare.sh` ROM-probes labs one at a time (about 40 s each with two ROM jobs); a 17-lab check is half an hour of wall time with no way to share ROM captures between worktrees except `--rom-from`.
+
+## mix1: Scene OFF Explosion attacker print, Roar drag print, Sing cure chain
+
+Base fold-e `ba2e972dd`. Evidence `.integration/evidence/mix1/` (git-ignored). Scene OFF first (:8014), nothing here touches ON.
+
+**(a) LANDED: Scene OFF Explosion / Self-Destruct attacker print is exact; its forced party menu opens 2 rows later.** Labs: the OFF twins of `rsx1-{ex,sd}-{player,foe}-on` (`mix1-{ex,sd}-{player,foe}-t7-off`, 7-frame A grid; `mix1-ex-player-t2-off`, `mix1-ex-player-t2b-off`, `mix1-sd-foe-t2-off`, 2-frame grids; `mix1-pic7-t2-off`). All four agree: the attacker's "fainted!" first glyph is exact (labCompare PRINTS exact 3 / 3, no print change). The command after the print differs: the ROM chain is `FaintAttacker+0xc` -> `ExplosionLoop+0x38` -> GiveExp -> HandleFaintedMon -> `FaintedMonTryChoose+0x6`, which accepts the first party-menu press 2 rows later than the ordinary single-faint chain (ordinary -4, explosion -6 before the change, measured with fine A grids). Rule: `EXPLOSION_ATTACKER_FAINT_PARTY_ENTRY_LATE_ROWS` = 2, carried as `explosionAttackerFaint` on the STRINGID_ATTACKERFAINTED message when the print follows the target's faint and the hit marker is Scene OFF; `framesSinceFaintMessageDismiss` subtracts it, so the forced selector starts at elapsed -2 (fade-out start 586 in the four labs, `tests/mix1ExplosionAttackerFaintPartyEntry.test.ts`, which fails without the change). Labs before -> after (labCompare SUMMARY, `--ignore-ids ''`, mass): the 2-frame grid labs 322 -> 276 (first press row -6 -> -4, every later press shifts the same 2); the 7-frame grid labs 245 -> 245 (the 7-frame period swallows the 2 rows). What remains is the ordinary OFF -4 party-menu input readiness, not attributed and left alone.
+
+**(b) NOT FIXED (measurement only): Roar / Whirlwind player-side "dragged out" print +1 in 10 of 12 OFF labs.** `rar1w-roar-*-player-off`: +1 in charizard, growlithe, houndour, ninetales, pidgey, steelix, vaporeon, wailmer, wailord, zangoose; exact in aron, jynx. In all 12 the SE / cry rows (`TrainerBattleForceOut+0x7` ex2) are exact. The engine's Roar move-animation start moves with the user's name length (183 for Aron / Jynx up to 188), and the engine prints at animation + 114. The ROM print (first glyph) is max(297, animation + 113): 297 at 183 (Aron, Jynx; the ROM `TrainerBattleForceOut+0x7` ex2 -> ex0 wait is 61 rows there against 60 elsewhere), then +113 for 185..188. That fits all 12 as "one row less above a floor", but the floor's owner (what makes ex0 wait one more row at 183) is not named in the script, so no rule landed.
+
+**(c) CONFIRMED, no change: Sing's Chesto / Lum cure chain in OFF.** Labs `mix1-sing-{chesto,lum}[-f]-off` (Sleep Powder twins of `hyp1-spw-*`). With an engine seed whose Sing hits (seed 2 player-first, seed 10 for the `-f` labs; Sing is 55% and the lab's ROM hit), PRINTS exact 4 / 4 (all prints but the end `MoveEnd+0x9` one, which the engine does not print in the Sleep Powder twin either) and SE rows 1 / 1 exact in all four, as the Sleep Powder labs. Seeds where the engine's Sing misses give a mispair, not timing evidence.
+
+**Numbers.** Scene OFF scoreboard mass base -> after, aligned seeds T2 24, others 12: T2 233 -> 233, T2X 262 -> 262, T2Y 124 -> 124, T2Z 151 -> 151, T2W 150 -> 150, T2V 243 -> 243, T2U 169 -> 169, T2T 114 -> 114 (scoreboards byte-identical: the sound score reads no party-menu press rows). Held-out T2S OFF scored once at the end: 412 exact / 117 offset, mass 271 (unchanged from the rsx1 section). ON not changed by construction (the change is gated on the OFF hit marker). Census seeds 0..199 both scenes: eventsDigest + error identical 200/200 vs `81d098cff` and vs `ba2e972dd` (commands vs `ba2e972dd`: 0 changed in both scenes). Tests: every tests/ importer of `battleResolutionPresentation.ts` / `factoryRoundBattleOrchestrator.ts` + `randomRoundSoak*` + `lbrd` (357 files) pass with no re-pin; `npm run typecheck` clean; `npm run test:gate` 361 files / 2851 tests pass; no table, animation script or `moveAnimSounds.ts` touched.
+
+**Left.**
+- (a) Scene ON Explosion party entry unmeasured; the ordinary OFF -4 first-press readiness (not attributable); the Explosion case where the target survives is unlabbed; the OFF next send-in command was measured only through the party-menu open.
+- (b) The floor behind max(297, animation + 113) (above). If it is named, one row comes off the engine's drag print for names longer than 5 characters.
+- (c) A Sing miss in OFF is not labbed; the four labs use seeds where Sing hits.

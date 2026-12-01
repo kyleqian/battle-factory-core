@@ -81,6 +81,8 @@ interface SoundOp {
   inc?: number;
   wait?: number;
   times?: number;
+  /** loopsewithpan: wall frames the plays after the first land late (a VBlank overrun between the creating step and the later plays; the loop task counts iterations). */
+  lateAfterFirst?: number;
   /** soundtask_loopse: pan step interval (r7) and play interval (r9) as written; `times` is r10 (the play count). soundtask_fireblast: `id2` is the ending SE. */
   step?: number;
   gap?: number;
@@ -200,12 +202,18 @@ const METALLIC_SHINE_LENGTH = 95;
 // localised (Metal Claw's SE_M_HARDEN loop task, counted in iterations, plays its second SE exactly 2 wall frames late: 28 -> 30); the other 2 are not
 // (somewhere in the 96-call shine or its destroy, which clears the BG tilemap). The shift is applied to every later op; the loop's own second play is the named residual.
 const METALLIC_SHINE_LOAD_LAG = 4;
+// fsw1: 2 of those 4 are paid between a `loopsewithpan` created in the SAME script step before the shine and that loop's later plays (Task_LoopAndPlaySE counts RunTasks iterations):
+// Steel Wing / Metal Claw's SE_M_HARDEN second play is ROM +30 after the first, not +28 (lab aud242b-steelwing-player-on ROM 72 / 102). The other 2 reach only later iterations.
+const METALLIC_SHINE_SAME_STEP_LAG = 2;
 // AnimTask_ScaryFace loads its BG tilemap, image and palette in the creating step like AnimTask_MetallicShine: the ROM window (aud242k Scary Face) puts the first op after its wait 6 wall frames later than the 77-call count.
 const SCARY_FACE_LOAD_LAG = 6;
 // aud260: how much of that lag a command in the SAME script step as the creating createvisualtask already pays (Cmd_createvisualtask runs the entry, whose decompress / palette load stalls the main loop, then the
 // script loop continues into the next command): the Glare window plays its SE_M_LEER, created right after the task, 2 wall frames after the pre-lag count. The other 4 reach only later iterations (measured,
 // the same decomposition as METALLIC_SHINE_LOAD_LAG's "2 localised + 2 not").
 const SCARY_FACE_SAME_STEP_LAG = 2;
+// fsw1: Move_FLATTER creates 38 gFlatterConfettiSpriteTemplate sprites in one script step (nineteen `call CreateFlatterConfetti`, no delay between): a measured VBlank overrun, like OVERHEAT_FLAME_STEP_LAG.
+// The second SE_M_FLATTER (`delay 5` later) is 10 wall frames after the first, not 7 (lab aud242b-flatter-player-on ROM 122 / 132, aud242p the same shape). One measured step; the per-sprite split is unknown.
+const FLATTER_CONFETTI_STEP_LAG = 3;
 // ohs1: Move_OVERHEAT creates its flames as three script steps of eight / eight / six `create_overheat_flame_sprite` (battle_anim_dragon.c:425-441, one CreateSpriteAndAnimate each in the same
 // RunAnimScriptCommand loop). Each such step overruns VBlank: the ROM's per-frame AnimateSprites log of aud242e-overheat-player-on has no call at wall frames 128 / 136 / 144, the frames after the
 // batches created at 127 / 135 / 143 (the batch spacing is 8 wall frames for delay 5 = 7 iterations), and the four SE_M_FIRE_PUNCH rows after the wait land 3 frames after the iteration count (ROM 170 / 178 / 188 / 198).
@@ -1643,8 +1651,10 @@ function walk(bodyLabel: string, turn: number, attackerSide: number, pic: PicCon
   // Wall-clock frames the ROM spends in a VBlank-overrun lag (no main-loop iteration): ops at iteration > `after` play `frames` later.
   const lags: Array<{ after: number; frames: number }> = [];  // `after`: first affected iteration - 1 (fractional .5 = from the same iteration)
   const overheatLagSteps = new Set<number>();
+  const flatterConfettiSteps = new Set<number>();
   const dragonDanceOrbLagSteps = new Set<number>();
   const waitSeTasks: Array<{ created: number; event: SoundOp }> = [];
+  const loopSeTasks: Array<{ created: number; event: SoundOp }> = [];
   const shiftAt = (iteration: number): number => lags.reduce((n, l) => (iteration > l.after ? n + l.frames : n), 0);
   picUsed = false;
   elevationUsed = false;
@@ -1676,11 +1686,17 @@ function walk(bodyLabel: string, turn: number, attackerSide: number, pic: PicCon
       if (creationMayPlaySound(cmd)) seUnknown = true;
       // AnimTask_MetallicShine decompresses its tilemap and image and loads a palette in the creating step (battle_anim_dark.c:866-870): a measured
       // VBlank overrun (METALLIC_SHINE_LOAD_LAG; Metal Claw and Steel Wing, aud242d), like BG_LOAD_LAG.
-      if ((op === "metallic_shine" || (op === "createvisualtask" && args[0] === "AnimTask_MetallicShine")) && frame !== null) lags.push({ after: frame, frames: METALLIC_SHINE_LOAD_LAG });
+      if ((op === "metallic_shine" || (op === "createvisualtask" && args[0] === "AnimTask_MetallicShine")) && frame !== null) {
+        for (const l of loopSeTasks) if (l.created === frame) l.event.lateAfterFirst = (l.event.lateAfterFirst ?? 0) + METALLIC_SHINE_SAME_STEP_LAG;
+        lags.push({ after: frame, frames: METALLIC_SHINE_LOAD_LAG });
+      }
       if (op === "createsprite" && args[0] === "gThunderboltOrbSpriteTemplate" && frame !== null) lags.push({ after: frame - 0.5, frames: 1 });
       if (op === "createvisualtask" && args[0] === "AnimTask_HeartsBackground" && frame !== null) {
         for (const w of waitSeTasks) if (w.created === frame) w.event.frame += HEARTS_BACKGROUND_LOAD_LAG;
         lags.push({ after: frame, frames: HEARTS_BACKGROUND_LOAD_LAG });
+      }
+      if (op === "createsprite" && args[0] === "gFlatterConfettiSpriteTemplate" && frame !== null) {
+        if (!flatterConfettiSteps.has(frame)) { flatterConfettiSteps.add(frame); lags.push({ after: frame, frames: FLATTER_CONFETTI_STEP_LAG }); }
       }
       if (op === "create_overheat_flame_sprite" && frame !== null && !overheatLagSteps.has(frame)) { overheatLagSteps.add(frame); lags.push({ after: frame, frames: OVERHEAT_FLAME_STEP_LAG }); }
       if (op === "create_dragon_dance_orb_sprite" && frame !== null && !dragonDanceOrbLagSteps.has(frame)) { dragonDanceOrbLagSteps.add(frame); lags.push({ after: frame, frames: DRAGON_DANCE_ORB_STEP_LAG }); }
@@ -1830,7 +1846,7 @@ function walk(bodyLabel: string, turn: number, attackerSide: number, pic: PicCon
         }
         const base = { op, frame: at + shiftAt(at), id: value(args[0]!), pan: op === "playse" ? null : value(args[1]!), line };
         if (op === "waitplaysewithpan") { const event = { ...base, wait: value(args[2]!) }; events.push(event); waitSeTasks.push({ created: frame, event }); }
-        else if (op === "loopsewithpan") events.push({ ...base, wait: value(args[2]!), times: value(args[3]!) });
+        else if (op === "loopsewithpan") { const event: SoundOp = { ...base, wait: value(args[2]!), times: value(args[3]!) }; events.push(event); loopSeTasks.push({ created: frame, event }); }
         else events.push(base);
         break;
       }
