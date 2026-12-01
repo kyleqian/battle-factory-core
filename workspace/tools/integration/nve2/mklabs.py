@@ -33,3 +33,9 @@ SHU, LEFTOVERS = 213, 200
 for eff, sp in HIT["fw"][1].items():
     for scene in ("on", "off"):
         lab(f"nve2-fwlo-{eff}", scene, [(SHU, 100, 172, LEFTOVERS)] * 3, [(sp, 50, 55)] * 3)
+# nve3 (T2U s2058 d9): the foe's priority Quick Attack (98, Normal) hits the player first, then the player's Rock Blast (350, multi-hit) or Water Gun (55)
+RHYHORN, PONYTA = 111, 77
+for eff, sp in {"nve": RHYHORN, "neu": VENU}.items():
+    for nx, nmv in {"rb": 350, "dk": 24, "wg": 55}.items():
+        for scene in ("on", "off"):
+            lab(f"nve3-qa-{eff}-{nx}", scene, [(sp, 50, nmv)] * 3, [(PONYTA, 100, 98)] * 3)
