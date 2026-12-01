@@ -10070,6 +10070,18 @@ export function usedMoveHitSoundLeadOf(state: BattleResolutionPresentationState)
   const command = state.segments[0]?.commands[state.commandIndex];
   return command !== undefined && "eventSequence" in command && laterActionAfterUnprintedBody(state) ? USED_MOVE_SOUND_LEAD : 0;
 }
+// dtm1 (Scene ON; ROM labs dtm1-rockslide-confendfirst-s{1,2,3}-on, T2S s9289 d13 / T2Z s7552 d17): a turn whose first action opens with BattleScript_MoveUsedIsConfusedNoMore keeps no used-print sound lead
+// (`usedMovePrintU` unset), but Rock Slide's body SE 131 still runs the plain 7 - L clock (first SE ROM print + 38, engine +40 without it). Only Rock Slide is measured.
+const CONFUSION_END_HEAD_BODY_SOUND_CLOCK_MOVE_IDS: ReadonlySet<number> = new Set([157]);
+function ownActionOpensWithConfusionEndHead(state: BattleResolutionPresentationState): boolean {
+  const segment = state.segments[0];
+  const command = segment?.commands[state.commandIndex];
+  if (state.segmentIndex !== 0 || segment === undefined || command === undefined || !("eventSequence" in command)) return false;
+  const first = segment.events.find((event) => event.payload.kind !== "set-battler-pp-data");
+  if (first?.payload.kind !== "message" || first.provenance?.sourceLabel !== CONFUSION_NO_MORE_HEAD_SCRIPT) return false;
+  const at = segment.events.findIndex((event) => event.sequence === command.eventSequence);
+  return segment.events.slice(0, Math.max(at, 0)).filter((event) => event.payload.kind === "message" && event.payload.messageId === "STRINGID_USEDMOVE").length === 1;
+}
 export function usedMoveBodySoundLeadOf(state: BattleResolutionPresentationState): number {
   // mvs1 x hcr1b (merge of the box's 2026-11-20 run with the Mac's 11-21 fixes): Scene OFF plays move-body SEs only for Transform and Substitute
   // (Cmd_attackanimation's HITMARKER_NO_ANIMATIONS exception), on mvs1's script clock (`moveAnimationScriptStartRow`), whose + 4 was fitted to the ROM's SE log
@@ -10082,6 +10094,8 @@ export function usedMoveBodySoundLeadOf(state: BattleResolutionPresentationState
   const command = commands[state.commandIndex];
   // eqk1: a turn whose first action has no used print (a charge turn, a locked strike: `usedMovePrintU` unset) still runs a later action's body on the ROM-calibrated
   // body clock (ROM lab fsc1-dig-eq-on: the player's Earthquake after the foe's Dig charge, body lead 12, SE 234 ROM 383 / engine 378 without it; T2X s4827 d1 after the Dig strike).
+  if (u === undefined && !sceneOffOf(state) && command?.type === "move-animation" && command.animation !== undefined && CONFUSION_END_HEAD_BODY_SOUND_CLOCK_MOVE_IDS.has(command.animation.moveId)
+    && (command.timing.bodyLeadFrames ?? 0) >= PLAIN_BODY_SOUND_LEAD_MIN_L && ownActionOpensWithConfusionEndHead(state)) return MOVE_BODY_SOUND_CLOCK_LEAD - (command.timing.bodyLeadFrames ?? 0);
   if (u === undefined && !(command?.type === "move-animation" && (state.segmentIndex === 0 ? laterActionAfterUnprintedBody(state) : laterActionAfterSemiInvulnerableStrike(state)))) return state.usedMoveAnimSoundLead ?? 0;
   const base = u === undefined ? state.usedMoveAnimSoundLead ?? 0 : actionSoundLeadBase(state);
   if (command?.type !== "move-animation" || command.animation === undefined) return base;
