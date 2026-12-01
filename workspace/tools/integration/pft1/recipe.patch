@@ -1,0 +1,120 @@
+diff --git a/workspace/src/engine/battleResolutionPresentation.ts b/workspace/src/engine/battleResolutionPresentation.ts
+index 8ddbd3cb6..9f64028b2 100644
+--- a/workspace/src/engine/battleResolutionPresentation.ts
++++ b/workspace/src/engine/battleResolutionPresentation.ts
+@@ -3549,6 +3549,22 @@ function sceneOnStatusFrames(events: readonly BattleKernelSemanticEvent[], statu
+   }
+   return animated && print !== null && print > status ? print - status : null;
+ }
++/**
++ * pft1 (T2T s8651 d8 Scene ON, labs pft1-synfaint-pp1-on): the faint print's waitmessage ends the faint script; the same `BattleScript_FaintTarget` run then goes
++ * `MoveEnd+0x0` (+1 row) -> `ApplySecondaryEffect+0x0` (+3) -> `MoveEffectPoison+0x0` (+5) -> `statusanimation` (+6) -> the script's first row `loopsewithpan SE 148` (+9),
++ * a Poison Point / contact-ability poison on the attacker whose hit fainted the target. The engine's `status` command between the faint print and the animation was 2 rows (the
++ * status write -> print delta) and the animation started at the dismissal: 9 short. The faint print's dismissal -> SE 148 is then max(9, SE_FAINT + 53) (heldItemFaintSeGate.ts: the controller's IsBattleSEPlaying wait).
++ */
++export const FAINT_POISON_POINT_LEAD_ROWS = 9;
++/** The commands so far end with [faint, status?, message, status?]: a faint print is the last thing presented before the next script step. */
++export function endsAfterFaintPrint(commands: readonly BattleResolutionPresentationCommand[]): boolean {
++  let at = commands.length - 1;
++  while (at >= 0 && (commands[at]!.type === "status" || commands[at]!.type === "sprite-visibility")) at -= 1;
++  if (commands[at]?.type !== "message") return false;
++  at -= 1;
++  while (at >= 0 && (commands[at]!.type === "status" || commands[at]!.type === "sprite-visibility")) at -= 1;
++  return commands[at]?.type === "faint";
++}
+ /**
+  * sag130 SA2 (docs/sag130-status-se-gate-live.md): the controller's IsBattleSEPlaying rows before the status animation of
+  * `events[index]` (seg127's rule over the segment's kernel events). HP-bar rows = |from - to| (MoveBattleBar's 1 HP per row: every
+@@ -3723,6 +3739,7 @@ const RMP1_SHAPE_A_MOVE_IDS: ReadonlySet<number> = new Set([37, 80, 200]);
+ // flc1: Fake Out (252), the first-turn flinch hit (labs fsl1-fo-{pl,fo,sand}-s1-on: A 65 -> 150, effectiveness SE 153, hit controller 154 = A end + 4, hp 188). The window was the ROM's A length + 3 rows, so the hit controller,
+ // its hp bar and everything after it (the flinched action's print) ran 7 rows early with the hit SE already exact.
+ const FLC1_SHAPE_A_MOVE_IDS: ReadonlySet<number> = new Set([252]);
++const PFT1_SHAPE_A_MOVE_IDS: ReadonlySet<number> = new Set([283]);
+ /**
+  * msc1: the shape-A multi-hit bodies (every hit) move their audible SEs with the presented lead: the table clock (calibrated on a 7-row lead) is shifted by `lead - 6`, so the SE is
+  * emitted 1 tick after its stamped ROM row, as the hit / effectiveness SE is (`MHS1_BODY_SOUND_TICK_LEAD`, `USED_MOVE_SOUND_LEAD`). Before, the stamp alone carried the `lead - 7` and play heard
+@@ -3771,7 +3788,7 @@ export function lse2BodySoundAgeShift(moveId: number, bodyLeadFrames: number | u
+ export type BodyLeadRule = "lead-table" | "shape-a" | "status-tail" | "lse2" | "s-lead" | "gap-print" | "lead-only" | "c-lead";
+ const BODY_LEAD_RULE: ReadonlyMap<number, BodyLeadRule> = new Map<number, BodyLeadRule>([
+   ...HPD4_BODY_LEAD_MOVE_IDS.map((id): [number, BodyLeadRule] => [id, "lead-table"]),
+-  ...[...HPD8_SHAPE_A_MOVE_IDS, ...LEAD2_SHAPE_A_MOVE_IDS, ...LEAD3_SHAPE_A_MOVE_IDS, ...LSE4_SHAPE_A_MOVE_IDS, ...HIT1_SHAPE_A_MOVE_IDS, ...HSW1_SHAPE_A_MOVE_IDS, ...MHS1_SHAPE_A_MOVE_IDS, ...WFB1_SHAPE_A_MOVE_IDS, ...RMP1_SHAPE_A_MOVE_IDS, ...FLC1_SHAPE_A_MOVE_IDS].map((id): [number, BodyLeadRule] => [id, "shape-a"]),
++  ...[...HPD8_SHAPE_A_MOVE_IDS, ...LEAD2_SHAPE_A_MOVE_IDS, ...LEAD3_SHAPE_A_MOVE_IDS, ...LSE4_SHAPE_A_MOVE_IDS, ...HIT1_SHAPE_A_MOVE_IDS, ...HSW1_SHAPE_A_MOVE_IDS, ...MHS1_SHAPE_A_MOVE_IDS, ...WFB1_SHAPE_A_MOVE_IDS, ...RMP1_SHAPE_A_MOVE_IDS, ...FLC1_SHAPE_A_MOVE_IDS, ...PFT1_SHAPE_A_MOVE_IDS].map((id): [number, BodyLeadRule] => [id, "shape-a"]),
+   ...[...STA5_STATUS_BODY_TAIL_ROWS.keys()].map((id): [number, BodyLeadRule] => [id, "status-tail"]),
+   ...[...LSE2_BODY_LEAD_MOVE_IDS].map((id): [number, BodyLeadRule] => [id, "lse2"]),
+   ...[...LEAD4_S_LEAD_MOVE_IDS].map((id): [number, BodyLeadRule] => [id, "s-lead"]),
+@@ -8905,13 +8922,14 @@ export function projectBattleResolutionCommands(
+           || event.provenance?.opcodeName === "B_SCR_OP_TRYSETREST"
+           ? sceneOffStatusFrames(events, index, pauseOpenerIndex, commands.length - pauseOpenerCommands)
+           : sceneOnStatusFrames(events, index);
++      const faintPoisonLead = sceneOffStatus !== null && (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 && events.slice(index + 1, index + 4).some((next) => next.payload.kind === "status-animation" && next.provenance?.sourceLabel === "BattleScript_MoveEffectPoison") && endsAfterFaintPrint(commands) ? FAINT_POISON_POINT_LEAD_ROWS : 0;
+       commands.push(Object.freeze({
+         type: "status",
+         eventSequence: event.sequence,
+         battler,
+         before: beforeRules.battlers[battler]!.status1,
+         after: payload.status1,
+-        timing: sceneOffStatus !== null ? Object.freeze({ minimumFrames: sceneOffStatus })
++        timing: sceneOffStatus !== null ? Object.freeze({ minimumFrames: sceneOffStatus + faintPoisonLead })
+           : events[index + 1]?.payload.kind === "animation" && events[index + 1]!.provenance?.sourceLabel === BERRY_CURE_SLP_SCRIPT && berryCureAfterSleepIconExecutions(events, index + 1) === null
+             ? Object.freeze({ minimumFrames: BERRY_CURE_SLP_STATUS_FRAMES }) : STATUS_TIMING,
+       }));
+@@ -8923,12 +8941,13 @@ export function projectBattleResolutionCommands(
+         const gate = statusAnimationSeGate(events, index);
+         const thrashConfusesAnimation = event.provenance?.sourceLabel === THRASH_CONFUSES_SCRIPT;
+         const seGate = gate > 0 ? gate : yawnSleepAnimationLeadRows(event) + (thrashConfusesAnimation ? THRASH_CONFUSES_SE_LEAD_ROWS : 0);
++        const faintPoison = event.provenance?.sourceLabel === "BattleScript_MoveEffectPoison" && endsAfterFaintPrint(commands);
+         commands.push(Object.freeze({
+           type: "status-animation",
+           eventSequence: event.sequence,
+           battler: singlesBattler(payload.battler, "status animation"),
+           animation,
+-          timing: Object.freeze({
++          timing: (faintPoison ? (t: { minimumFrames: number; seGateFrames?: number }) => t : Object.freeze)({
+             minimumFrames: seGate + STATUS_ANIMATION_ADDED_ROWS[animation] + preMoveConfusionToUsedPrintRows(events, index) + (thrashConfusesAnimation ? THRASH_CONFUSES_PRINT_EXTRA_ROWS : 0)
+               + (isMoveInflictedStatusIconScript(event) || event.provenance?.sourceLabel === MOVE_EFFECT_CONFUSION_SCRIPT ? MOVE_INFLICTED_STATUS_ANIMATION_PRINT_EXTRA_ROWS : 0)
+               + (END_TURN_STATUS2_DAMAGE_LEAD_ROWS[event.provenance?.sourceLabel ?? ""] !== undefined ? END_TURN_STATUS2_GOTO_ROWS : 0),
+diff --git a/workspace/src/engine/heldItemFaintSeGate.ts b/workspace/src/engine/heldItemFaintSeGate.ts
+index 57f11f9cf..d41f5b97b 100644
+--- a/workspace/src/engine/heldItemFaintSeGate.ts
++++ b/workspace/src/engine/heldItemFaintSeGate.ts
+@@ -6,6 +6,8 @@ import { faintSeOffsetRows } from "./battleHitSounds.ts";
+ 
+ /** ROM (aud252 seeds 1914 / 2230, Scene ON): the first held-item SE lands 61 rows after SE_FAINT = 8 + 53; 51 here is the engine's row convention (faintSeOffsetRows is 2 rows late). */
+ export const FAINT_SE_ROWS = 51;
++/** pft1 (T2T s8651 d8, lab pft1-synfaint-pp1w280-on): the poison animation's first SE (the status animation's HandleStatusAnimation poll) lands SE_FAINT + 53 in the ROM: same convention. */
++export const FAINT_POISON_SE_ROWS = 51;
+ /** The controller's soundTimer force-stops a still-playing SE after 30 polls (IsBattleSEPlaying). */
+ const SE_GATE_CAP = 29;
+ 
+@@ -32,12 +34,14 @@ export function applyHeldItemFaintSeGate(state: BattleResolutionPresentationStat
+     heldIndex += 1;
+   }
+   const held = commands[heldIndex];
+-  if (held?.type !== "general-animation" || held.animation !== "HELD_ITEM_EFFECT" || Object.isFrozen(held.timing)) return;
+-  const timing = held.timing as { minimumFrames: number; baseMinimumFrames?: number };
++  const poison = held?.type === "status-animation" && held.animation === "PSN";
++  if (!poison && (held?.type !== "general-animation" || held.animation !== "HELD_ITEM_EFFECT")) return;
++  if (held === undefined || Object.isFrozen(held.timing)) return;
++  const timing = held.timing as { minimumFrames: number; baseMinimumFrames?: number; seGateFrames?: number };
+   const base = timing.baseMinimumFrames ?? timing.minimumFrames;
+   timing.baseMinimumFrames = base;
+   timing.minimumFrames = base;
+-  if (base < HELD_ITEM_EFFECT_COMMAND_FRAMES) return;
++  if (!poison && base < HELD_ITEM_EFFECT_COMMAND_FRAMES) return;
+   let faintIndex = messageIndex - 1;
+   let beforeMessage = 0;
+   while (faintIndex >= 0 && isGatePassthrough(commands[faintIndex]!)) {
+@@ -49,6 +53,13 @@ export function applyHeldItemFaintSeGate(state: BattleResolutionPresentationStat
+   const seOffset = faintSeOffsetRows({ ...state, commandIndex: faintIndex });
+   if (seOffset === null) return;
+   const age = battleResolutionCommandFallbackDuration(faint) - seOffset + beforeMessage + messageElapsed + afterMessage;
++  if (poison) {
++    const gate = Math.max(0, Math.min(SE_GATE_CAP, FAINT_POISON_SE_ROWS - age));
++    timing.minimumFrames = base + gate;
++    if (gate > 0) timing.seGateFrames = gate;
++    else delete timing.seGateFrames;
++    return;
++  }
+   const lead = base - HELD_ITEM_EFFECT_COMMAND_FRAMES;
+   timing.minimumFrames = base + Math.max(0, Math.min(SE_GATE_CAP, FAINT_SE_ROWS - age - lead));
+ }
