@@ -1573,3 +1573,43 @@ Docs / tool-only step: `git diff 2232a6f2c -- src tests` empty; committed files 
 - `probe.sh` default SPAN is 700 and silently cuts late windows (most t2k22 leads are past frame 700); pass `-40:1500`.
 - Two probes on one seed share `<seed>-<scene>.rom.json` in the `an-` dir; a second window of the same seed with a different SPAN needs `--force`, which overwrites the first capture (t2k22 used it only inside its own `an-t2w`).
 - `sepairs.py` is the missing "paired SE rows" view; `probe.sh`'s `.cmp.txt` lists ROM and ENG rows in separate lines and has no per-id delta.
+
+## lfo2 (Scene OFF end-turn Leftovers print after any message -> MoveEnd script; Leech Seed drain print -> end2)
+
+Base fold-e `07dc000b4`. Scene OFF first (ROM :8014), ON checked. Commits: `59c6d2069` (rule 1), `d69f8b972` (three holder-on-player labs), `e89e5f162` (rule 2), plus a typecheck fix of the pin test. Evidence `.integration/evidence/lfo2/` (`base-*` / `aft-*` lab tables, `e2/`, `plr/`, `census/`, `scan-*`, `rule{1,2}.patch`), score9 under `.integration/evidence/score9/lfo2-{base-off,base-on,a,b}/`.
+
+**Rule 1 (the one rule behind lfl1 / lsk1 / lfo1 / bcm1 and the Yawn / Curse / Swords Dance gap).** In Scene OFF the end-turn `ItemHealHP_Ret+0xa` glyph of a script `printstring; waitmessage; T more rows; MoveEnd` opens on a fixed ROM row: `MoveEnd+0x0 + 44 + gap`, gap = the number of MoveEnd receipts between the message and the item event (the engine presents one 1-row sprite-visibility command per receipt). ROM measurements: 45 after a Curse / Swords Dance, 46 after Leech Seed use or a hit effectiveness message, 47+ with receipts. The engine's item hold starts from the message end, so the restart lead is `heldItemEffectAfterPrintLead` (the ON hie5 lead for the same T) minus 1; `itemHealAfterMessageMoveEndOffLead` in `battleResolutionPresentation.ts` replaces `leftoversAfterHitMessage` (lfl1, lead for T=1), `itemHealAfterLeechSeedUse` (lsk1) and `itemHealAfterRecoilMessage` + `HELD_ITEM_EFFECT_AFTER_RECOIL_OFF_LEAD_FRAMES` (lfo1, lead 11). Source: the ROM `MoveEnd` script (`BattleScript_MoveEnd`: `moveendall` then `end`) runs the item case through `ItemHealHP_Ret`'s `playanimation`/`printstring`; the 44 is the fixed `ItemHealHP_Ret` wait chain after `MoveEnd+0x0`, the same constant for every message that reaches MoveEnd.
+
+**Rule 2 (Leech Seed drain: print -> waitmessage -> end2, then Leftovers).** The ON hih1 lead (`HELD_ITEM_EFFECT_AFTER_END2_PRINT_LEAD_FRAMES` 5) exists for the same script shape; OFF is one row more (ROM glyph = wait end + 42 vs ON 41), so `itemHealAfterEnd2PrintOffLead` = that lead + 1 (6; the generic restart lead 15 was +9). Trigger scan: all 226 labs with a Leftovers holder (item 200), OFF, engine only, before vs after: exactly three change (`lsk1-leechuse-foe-on`, `hih1-leech-off`, `hih1-leech-on` run OFF), all to the ROM row.
+
+**Labs (OFF print mass, ROM probes of this session, `--match-damage`):** `hie5-{yawn,curse,swordsdance}-foe-on` 6 -> 0 each; `lsk1-leechuse-foe-on` 18 -> 0 (rule 2: ROM 588 / 2116, engine 597 / 2125 -> 588 / 2116); `hih1-leech-off` first Leftovers 596 -> 587 (ROM 587); `bcm1-bounce-leftovers-plr-off` 12 -> 9; `hic1-yawn-leftovers-off` 9 -> 4; `lfo1-pl-s1` 41 -> 36, `-s2` 223 -> 217, `-s3` 7 -> 0 (fully exact); `nve2-fwlo-{neu,nve,se}-off`, `fmh1-fo-lefko-off`, `lfo1-fo-s{1,2,3}-off`, `lsk1-leechuse2-foe-on` unchanged. Every ON twin unchanged (the rule is inside `heldItemEffectOffHoldFrames`). New labs `lfo2-{swordsdance,curse,yawn}-plr-on` (the Rattata L40 Leftovers holder is the PLAYER; the foe uses Seismic Toss): OFF PRINTS exact 4 / 6 / 4 and every SE exact on first run; ON Swords Dance / Yawn exact; ON Curse has a +1 on the two stat prints (`CurseTrySpeed+0x23`, `CurseTryAttack+0x11`), unrelated to Leftovers, not claimed.
+
+**score9 (OFF; ON arms are not reachable from the changed code and the ON census is byte-identical):** base = fold-e `07dc000b4` run on this machine (`lfo2-base-off` / `lfo2-base-on`), after rule 1 `lfo2-a`, after rules 1 + 2 `lfo2-b` (rule 2 moves no corpus: `lfo2-b` OFF = `lfo2-a` OFF). exact / offset, mass:
+
+| corpus | OFF base | OFF after | d mass |
+|---|---|---|---:|
+| T2 (24) | 980 / 153, 231 | 985 / 148, 224 | -7 |
+| T2X | 400 / 106, 234 | same | 0 |
+| T2Y | 398 / 64, 92 | 398 / 64, 94 | +2 |
+| T2Z | 480 / 72, 135 | 480 / 72, 123 | -12 |
+| T2W, T2V, T2U, T2T, T2S | unchanged (134, 238, 111, 68, 247) | | 0 |
+| **tuning (no T2R)** | 4,469 / 811, 1,490 | 4,474 / 806, 1,473 | -17 |
+| T2R held out (check only) | 442 / 55, 85 | 442 / 55, 85 | 0 |
+
+ON (`lfo2-a`; rule 2 is OFF-only): every corpus identical to the base, tuning 8,572, held-out T2R 1,817 / 337, mass 3,178 (unchanged). Missing / extra 0 / 0 everywhere. T2Y +2 is a ROM-faithful play change: a Leftovers print now opens on its ROM row, so the press gate after it (the "next action" window) moves with it; the corpus rows that moved in T2 (-7) / T2Z (-12) are the same shift in the other direction. Named, not fitted.
+
+**Census 0..199 (`lsd194Census.sh`, `LSD194_CENSUS_JOBS=2`).** Against `ddf067cca` (the standing base arms): eventsDigest + error identical 200/200 in both scenes. Against fold-e `07dc000b4` (this step alone): ON 200/200 battles identical, byte-identical shards 2/2; OFF eventsDigest identical 200/200, type-sequence changes 0, 40 battles / 159 commands changed, all of them the item-hold command before a Leftovers print (`move-animation` -> message or sprite-visibility -> message), deltas -6 x36, -1 x34, -4 x20, -5 x6, -3, -9, +1, +2 (the MoveEnd receipt gap), `.integration/evidence/lfo2/census-off-delta.txt`. Shapes: the lead of `51` rows now `45` (`... DOUBLE TEAM!`, `CURSE!`, `SPORE!`), `46 -> 45` (`ATTRACT!`, `FACADE!`, attack hits), no other command type.
+
+**Tests.** `tests/lfo2LeftoversAfterMessage.test.ts` (4 pins: Curse 590, Swords Dance 509, Yawn 411, Leech Seed drain 2116; fail without the change at 596 / 515 / 417 / 2125). 78 files / 723 tests green: every test naming Leftovers / ItemHealHP / heldItemEffect / HELD_ITEM / lfl1 / lsk1 / lfo1 / itemHeal, plus ais2 ais5 hse2 snd1 aud252 (incl. LossBallOpen) aud248 sa125 sag130 offs152 fsl1 off121, `randomRoundSoak*`, `lbrd`; no pin needed re-pinning (lfl1 / lsk1 / lfo1 pins already named the ROM rows). No `iu120Rows` table touched. `npm run typecheck` clean; `npm run test:gate` 361 files / 2,851 tests green. The prompt's closing "npm test and npm run build green" conflicts with its own "never the full npm test / never npm run build"; the specific lines won, neither was run.
+
+**Left.**
+- Sonic Boom holder (`lsk1-leechlo-foe-on` OFF `ItemHealHP_Ret+0xa` +7, mass 23): the item event follows an hp command, not a message. The engine hp command is floored at 28 rows while the ROM bar is 21 rows + 7 script rows, so the engine's hp command ends at MoveEnd instead of 7 rows earlier; an hp-bar-length matter (hpb), not the print lead.
+- 1(b) the drain-KO faint cry (OFF +10 / +6, ON +6 / -10; holder at 4 HP / 157, heal bar 9 HP; s1571 engine OFF drain animation 44 rows vs ROM 34-36): not reached, time.
+- `lfo1-fo-s{1,2,3}-off` (foe recoil holder, mass 94 / 218 / 96, missing / extra prints) and `fmh1-fo-lefko-off` (164): unchanged, separate scripts.
+- `lfo1-pl-s1` (36) and `-s2` (217) keep an offset after the Leftovers row: not the item print.
+- ON Curse stat prints +1 (`lfo2-curse-plr-on.on`, `hie5-curse-foe-on.on` mass 4): not claimed.
+- ON `hih1-leech-*` / `lsk1-leechuse-foe-on` `ItemHealHP_Ret+0xa` -2 rows (ON, rule 2 is OFF-only): not claimed.
+
+PAPERCUT: `labCompare.sh --reuse-rom` does not find the main checkout's captures when run from a worktree (it prints a malformed `labcmp/srv/pokebench/...` path), so a 19-lab pass re-probed the ROM (about 8 min instead of 3); `--rom-from DIR` with the explicit dir works.
+PAPERCUT: `score9.sh` reports `--base-json` only against a `totals.json`; the previous step's `lsk1-b` totals are not a valid base once fold-e merges moved other masses (T2S ON -178), so a true base run costs a full ON + OFF score9.
+PAPERCUT: `tests/` files must avoid `Array.prototype.findLast` (tsconfig lib target), which only `npm run typecheck` (4.5 min) reports, not vitest.
