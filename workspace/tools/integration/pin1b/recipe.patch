@@ -1,0 +1,58 @@
+diff --git a/workspace/src/engine/battleResolutionPresentation.ts b/workspace/src/engine/battleResolutionPresentation.ts
+index 8ddbd3cb6..46b40659e 100644
+--- a/workspace/src/engine/battleResolutionPresentation.ts
++++ b/workspace/src/engine/battleResolutionPresentation.ts
+@@ -1153,6 +1153,8 @@ export type BattleResolutionPresentationCommand =
+       argument: number;
+       /** itm1: BattleScript_IntimidateActivatesLoop's animation after a mid-battle opponent send-in: its SE is command age ENTRY_STATS_CHANGE_SE_AGE (edge + 4, ROM) in both scenes. */
+       entryScript?: true;
++      /** pin1b: a PLAYER send-in's Intimidate stat-down (entryScript too): the SE is command age 3 after a voluntary switch (DoSwitchOut), 4 after a faint replacement (FaintedMonSendOutNew), and takes no used-move tick lead. */
++      playerEntry?: "switch" | "faint-replacement";
+       /**
+        * scf117 (ISSUES #166): holdFrames (present only when > 0) = the rows from the animation's next instruction
+        * (rel 77 / 91) to the following print's first glyph, less the `stat` frames between (statsChangeNextReceiptHoldFrames).
+@@ -9925,6 +9927,8 @@ export function isBerryRaiseStatsChange(commands: readonly BattleResolutionPrese
+  */
+ export function statsChangeSoundLeadOf(state: BattleResolutionPresentationState): number {
+   const lead = usedMoveAnimSoundLeadOf(state);
++  const current = state.segments[state.segmentIndex]?.commands[state.commandIndex];
++  if (current?.type === "stats-change" && current.playerEntry !== undefined) return 0;
+   if (sceneOffOf(state)) return lead;
+   const commands = state.segments[state.segmentIndex]?.commands ?? [];
+   const previous = commands[state.commandIndex - 1];
+@@ -10614,6 +10618,12 @@ function applyMidBattleEntryScriptBlocks(
+         commands[index] = Object.freeze({ ...command, timing: Object.freeze({ ...command.timing, minimumFrames: to - from }) });
+       }
+       if (before.battler === 1) commands[index + 1] = Object.freeze({ ...following, entryScript: true as const });
++      else {
++        const sendInLabel = events.find((event) => event.sequence === before.eventSequence)?.provenance?.sourceLabel;
++        if (sendInLabel === "BattleScript_DoSwitchOut" || sendInLabel === "BattleScript_FaintedMonSendOutNew") {
++          commands[index + 1] = Object.freeze({ ...following, entryScript: true as const, playerEntry: sendInLabel === "BattleScript_DoSwitchOut" ? "switch" as const : "faint-replacement" as const });
++        }
++      }
+     }
+   }
+   const last = [...script].reverse().find((event) => event.payload.kind === "message");
+diff --git a/workspace/src/engine/moveAnimSounds.ts b/workspace/src/engine/moveAnimSounds.ts
+index 68632e278..dcb12a022 100644
+--- a/workspace/src/engine/moveAnimSounds.ts
++++ b/workspace/src/engine/moveAnimSounds.ts
+@@ -26,6 +26,8 @@ export const STATS_CHANGE_SE_AGE = 7;
+  * (edge + 4, three frames before the banner's first frame) is command age 3 (ROM lab sta6m-intimp-off: SE 245 at app frame 732, command 729).
+  */
+ export const ENTRY_STATS_CHANGE_SE_AGE = 3;
++/** pin1b: after the player's faint-replacement send-in the engine's `stat` row starts 1 row earlier than the ROM's (SE 15 -> `+0x35` is 1 short), so the same edge + 4 SE is command age 4. */
++export const FAINT_REPLACEMENT_ENTRY_STATS_CHANGE_SE_AGE = 4;
+ export const SE_M_STAT_INCREASE = 239;
+ export const SE_M_STAT_DECREASE = 245;
+ const SOUND_PAN_ATTACKER_VALUE = -64;
+@@ -40,7 +42,8 @@ export function emitStatsChangeSounds(after: BattleResolutionPresentationState |
+   const current = after.segments[after.segmentIndex]?.commands[after.commandIndex];
+   const entryScript = seAge === undefined && current?.type === "stats-change" && current.entryScript === true;
+   const source = statsChangeSourceAge(after, seAge === undefined && !entryScript);
+-  if (source === null || source.age !== (seAge ?? (entryScript ? ENTRY_STATS_CHANGE_SE_AGE : STATS_CHANGE_SE_AGE))) return;
++  const entryAge = current?.type === "stats-change" && current.playerEntry === "faint-replacement" ? FAINT_REPLACEMENT_ENTRY_STATS_CHANGE_SE_AGE : ENTRY_STATS_CHANGE_SE_AGE;
++  if (source === null || source.age !== (seAge ?? (entryScript ? entryAge : STATS_CHANGE_SE_AGE))) return;
+   emitSound({
+     kind: "se", id: source.direction === "up" ? SE_M_STAT_INCREASE : SE_M_STAT_DECREASE,
+     pan: animSoundPan2(SOUND_PAN_ATTACKER_VALUE, { attackerSide: source.battler === 0 ? "player" : "opponent", targetSide: source.battler === 0 ? "opponent" : "player" }),

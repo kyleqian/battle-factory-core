@@ -1451,3 +1451,50 @@ From `workspace/` on a tree whose engine matches `ddf067cca` for these files: `g
 - The seg127 gate comment "the faint print closes the gate" (`statusAnimationSeGate`) misses that SE_FAINT itself holds the next status animation (the rule above).
 - `npx tsc --noEmit` runs out of memory at the default heap in this repo.
 - The lab ROM seed and the engine RNG seed are unrelated (`ENGINE_RNG_SEED`): a lab whose shape needs a random roll (Poison Point) must be matched by hunting for an engine seed that rolls the same.
+
+## pin1b (side lane): the PLAYER send-in Intimidate stat-down SE (SE 245 pan +64), MEASUREMENT + RECIPE ONLY
+
+Base master 3705ad858 (frozen engine ddf067cca). Goal: itm1's "Left": the player-side Intimidate send-in SE wants entry-script age 3 on the pau5-switch / pau5-faint labs and generic age 7 on the corpus windows. Scripts: `tools/integration/pin1b/` (`romIntimidate.py` ROM-only SE 15 -> SE 245 survey of a corpus dir, `intimRows.py` engine vs ROM SE 15 / cry / SE 245 rows per decision segment of a rescored dir, `se15Offsets.py` ENG - ROM of every matched SE 15, `romRows.py` hcr3mProbe script rows merged with the snd events). Evidence in `.integration/evidence/pin1b/` (git-ignored).
+
+### What separates the two shapes: not the ROM, two engine terms
+
+- **The ROM path is one shape.** After a player send-in (voluntary `DoSwitchOut+0x1d` or faint replacement `FaintedMonSendOutNew+0x10` exec-flag clear) the script is `IntimidateActivatesEnd3` -> `PauseIntimidateActivates` (32-row pause) -> `IntimidateActivatesLoop+0x35` (setgraphicalstatchangevalues) / `+0x36` (playanimation) / `+0x3d` (gAnimScriptActive rising edge "A") / `+0x40` (print). SE 245 lands A + 4 in both scenes, exactly as the opponent's (itm1); exec-clear -> A is 52 rows in both scenes (corpus T2 s4686). So there is no "generic age" ROM shape for a send-in: all 7 corpus windows with a ROM SE 15 -> SE 245 pan +64 inside one decision segment (T2 s4686, T2T s1641, T2U s5959, T2X s3686 / s6687, T2Z s6454 / s932; 14 seed-scene rows) are **post-faint replacements** (`FaintedMonSendOutNew`), and the labs cover both script heads. The ROM SE 15 -> exec-clear length is species / scene dependent (corpus ON 99, OFF 69 for Tauros; the ON labs show 72 for Mightyena in both scenes, so the ON labs do not reproduce the corpus ON send-in length); SE 15 -> SE 245 is 128 rows for Mightyena in the labs and the corpus OFF windows.
+- **Term 1, age.** The engine's `stats-change` command after the send-in sits at a fixed distance from the ROM A edge. After a voluntary switch (`pau5-switch-intimidate-on/off`) the engine `stat` row is exact, so the edge + 4 SE is command age 3 (`ENTRY_STATS_CHANGE_SE_AGE`, the opponent's age). After a faint replacement the engine's SE 15 -> `stat` spacing is 1 row short of the ROM's (hidden in `pau5-faint-intimidate-on` by that lab's SE 15 being +1 late), so the same edge + 4 SE is command age 4.
+- **Term 2, the stale used-move tick lead.** `statsChangeSoundLeadOf` -> `usedMoveAnimSoundLeadOf` carries the turn's used-move print kernel into the send-in's stat command: **2 rows ON / 1 row OFF in the post-faint corpus windows, 0 in the labs**. It is a move-animation term and has no business on a send-in script's SE (the opponent's entry SE already ignores it by being measured in lab-only shapes).
+- Measured engine SE 245 ENG - ROM at base: labs +4 ON / +2 OFF (age 7), corpora +1 ON (+3 for s3686) / 0 OFF. Variants tried: age 4 + lead 0 -> corpora 14 / 14 exact, labs +1 (faint lab); age 3 + lead 0 -> labs exact, corpora -1; only the split below is exact on both.
+
+### Rule (recipe `recipe.patch`)
+
+- `battleResolutionPresentation.ts`: `applyMidBattleEntryScriptBlocks` marks a player send-in's following `stats-change` `entryScript: true` with `playerEntry: "switch"` (send-in `provenance.sourceLabel === "BattleScript_DoSwitchOut"`) or `"faint-replacement"` (`BattleScript_FaintedMonSendOutNew`); `statsChangeSoundLeadOf` returns 0 for a `stats-change` with `playerEntry` (Scene ON and OFF). Drag-out (`applyDraggedOutEntryScriptLead`) is not marked (no player drag-out Intimidate window exists in the corpora or the labs).
+- `moveAnimSounds.ts`: `FAINT_REPLACEMENT_ENTRY_STATS_CHANGE_SE_AGE = 4`; `emitStatsChangeSounds` uses it for `playerEntry === "faint-replacement"`, `ENTRY_STATS_CHANGE_SE_AGE` (3) otherwise.
+- The opponent path is unchanged (its labs and corpus rows are byte-identical).
+
+### Numbers (Scene ON / OFF; engine SE 245 pan +64 ENG - ROM, then scoreboard)
+
+- **Labs.** `pau5-switch-intimidate-on`: SE exact 7 / offset 1 / mass 4 -> **exact 8 / 0 / 0**; `-off`: exact 3 / offset 1 -> **exact 4 / 0 / 0**; `pau5-faint-intimidate-on`: SE 245 +4 -> **+1** (the lab's other rows unchanged: its mass 1,017 -> 1,014; the rest is the lab's late send-in chain, not this rule). PRINTS unchanged in all.
+- **Corpus windows.** SE 245 ENG - ROM **0 on all 14 seed-scene rows** (SE 15 and cry rows exact in the same segments). Per seed, base -> recipe exact / offset / mass: ON T2 s4686 62 / 1 / 1 -> 63 / 0 / 0, T2T s1641 90 / 33 / 40 -> 91 / 32 / 39, T2U s5959 95 / 6 / 6 -> 96 / 5 / 5, T2X s3686 + s6687 409 / 147 / 193 -> 411 / 145 / 189, T2Z s6454 + s932 177 / 43 / 84 -> 179 / 41 / 82; OFF unchanged (already exact).
+- **Whole corpora (exact / offset / mass; `pft1/corpusTotals.sh`, recipe on master 3705ad858; base = the pft1 section's base totals).** ON: T2X 2,146 / 545 / 803 -> **2,148 / 543 / 799**, T2Z 2,462 / 556 / 891 -> **2,464 / 554 / 889**, T2U 1,544 / 292 / 489 -> **1,545 / 291 / 488**, T2T 1,893 / 340 / 535 -> **1,894 / 339 / 534**. OFF: T2X 397 / 109 / 262, T2Z 478 / 74 / 149, T2U 358 / 65 / 161, T2T 446 / 58 / 92 all unchanged. Held-out **T2S, totals only (windows never read): ON 2,183 / 787 / 1,724, OFF 412 / 117 / 271, both identical to base**. The other 13 seeds that have a ROM SE 15 -> SE 245 pan +64 (T2 s499 / s5063 / s6 / s5569, T2Y s2411 / s605, T2Z s1877 / s5897, T2W s2705, T2V s3871 / s8296, T2U s2058, T2T s2825) rescore byte-identical totals ON and OFF. T2Y / T2W / T2V and the flat T2 corpus whole-corpus totals were not rerun (their windows are in the seed list above, unchanged).
+- **Tests.** `recipe-test.patch` rewrites the itm1 assertion in `tests/pau5SwitchInEntry.test.ts` (it pinned "the player's send-ins keep the generic age", now the opposite) and adds the pin1b pin (switch -> `playerEntry "switch"`, faint -> `"faint-replacement"`, the two age constants). With the recipe applied: `pau5SwitchInEntry` (7), `aud248StatChangeSounds`, `stc1SceneOffStatChangeSe`, `pau4EntryScripts`, `snd3SweepSounds`, `scf117StatsChangeFinish`, `sc106StatsChangeCommand`, `olnd113SceneOffPauses`, `off148SceneOffPauses`, `aud252DoubleTeamStatSe` (94 tests in the 9 files besides pau5) green, one vitest worker; `npm run typecheck` clean. The full suite was not run (no src change lands in this step).
+
+### Why `pau5-opp-intimidate-*` have a ~10-row early engine block anchor
+
+- It is not Intimidate: `pau5-opp-trace-on` (Trace, no stat change) has the same **SE 15 ENG - ROM -10** (ENG 895 / ROM 905; opp-intimidate ENG 897 / ROM 907). In both labs the opponent faint replacement's `FaintedMonSendOutNew+0xb` message (ENG `message` 850 -> `party-summary` 877, 27 rows) is held 37 rows in the ROM (print edge 849 -> exec clear 887); then switch-in / SE 15 are 18 / 19 rows after, matching. So the engine's block starts 10 rows early because of the **opponent send-out message hold in these mechanicLab fixtures**, upstream of everything entry-script.
+- It is lab-only: in the corpora SE 15 is exact on the matched send-in rows (T2X / T2Z / T2T seeds above: ENG - ROM histogram over the T2X / T2Z / T2T seeds, both scenes: 0 x 29, -1 / +1 x 4, -2 x 1, incl. opponent replacements), and the opponent's Intimidate SE 245 is exact in the corpora with itm1's age 3. In the lab the opponent's age-3 SE reads -9 (ENG 1047 / ROM 1056), i.e. the -10 anchor plus a +1 residual between the SE 15 and the stats-change; itm1's "exact only by cancellation" is this -10 against the lab-only timing of the entry block, so the corpus windows are the authority. The cause of the 10-row message hold (text length of the lab trainer's send-out line vs the ROM, `trainerId` 110) was not isolated; it needs the ROM string at the print, not a timing rule.
+
+### Landing instructions
+
+From `workspace/` on a tree whose engine matches `ddf067cca` for these files (checked: `git apply --check` clean on master 3705ad858): `git apply tools/integration/pin1b/recipe.patch`, `git apply tools/integration/pin1b/recipe-test.patch`, then run `tests/pau5SwitchInEntry.test.ts` plus the stat-change / entry-script tests listed above (one vitest worker), `npm run typecheck`, and `pft1/seedScore.sh` on T2 s4686, T2T s1641, T2U s5959, T2X s3686 / s6687, T2Z s6454 / s932 (SE 245 pan +64 ENG - ROM must read 0 with `intimRows.py`). Then the usual full gates (the engine build id changes).
+
+### Left
+
+- `pau5-faint-intimidate-on` SE 245 +1 (the lab's late send-in chain: SE 15 +1, its message print and several later rows are offset; the corpora, not this lab, set the faint-replacement age).
+- The ON labs do not reproduce the corpus ON send-in length (SE 15 -> exec-clear 72 vs 99 rows), so ON lab rows after a send-in are not evidence for the post-faint send-in clock.
+- The opponent send-out message hold -10 in the mechanicLab opp labs (above).
+- Player drag-out (Roar / Whirlwind) Intimidate: no window anywhere; left unmarked.
+
+### PAPERCUTs (pin1b)
+
+- `hcr3mProbe.py` / `labCompare.sh` only work on labs and frozen requests, so a corpus window's ROM script rows come from the `*.frozen.json` + `tools/run-mgba-probe.py OUT -- python3 ...` path; no one-line "rows around frame F of seed S".
+- `se15Offsets.py` shows SE 15 carries pan None while SE 245 carries a real pan: per-side SE filtering needs the neighbouring cry / pan SEs.
+- The t2n corpus (T2) is a flat dir while t2u1 / t2t1 / ... keep their files under `/corpus`; `corpusTotals.sh` cannot take it.
+- `npx tsc --noEmit` still OOMs at the default heap; `npm run typecheck` is the working command.
