@@ -8958,7 +8958,7 @@ export function projectBattleResolutionCommands(
           eventSequence: event.sequence,
           battler: singlesBattler(payload.battler, "status animation"),
           animation,
-          timing: (faintPoison ? (t: { minimumFrames: number; seGateFrames?: number }) => t : Object.freeze)({
+          timing: ((statusTiming: { minimumFrames: number; seGateFrames?: number }) => faintPoison ? statusTiming : Object.freeze(statusTiming))({
             minimumFrames: seGate + STATUS_ANIMATION_ADDED_ROWS[animation] + preMoveConfusionToUsedPrintRows(events, index) + (thrashConfusesAnimation ? THRASH_CONFUSES_PRINT_EXTRA_ROWS : 0)
               + (isMoveInflictedStatusIconScript(event) || event.provenance?.sourceLabel === MOVE_EFFECT_CONFUSION_SCRIPT ? MOVE_INFLICTED_STATUS_ANIMATION_PRINT_EXTRA_ROWS : 0)
               + (END_TURN_STATUS2_DAMAGE_LEAD_ROWS[event.provenance?.sourceLabel ?? ""] !== undefined ? END_TURN_STATUS2_GOTO_ROWS : 0),

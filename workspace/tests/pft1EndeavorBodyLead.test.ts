@@ -20,7 +20,7 @@ function seRows(name: string): Map<number, number[]> {
     if (advance.frame > total) break;
     const out = collectSoundTick(state.frame + 1, () => tick(state, advance.buttons));
     state = out.result;
-    for (const e of out.events) if (e.kind === "se") rows.set(e.id, [...(rows.get(e.id) ?? []), e.frame]);
+    for (const e of out.events) if (e.kind === "se" && e.id !== null && e.frame !== null) rows.set(e.id, [...(rows.get(e.id) ?? []), e.frame]);
   }
   return rows;
 }
