@@ -1446,7 +1446,7 @@ Labs before -> after (ENG - ROM): Endure print -6 -> 0, effectiveness print -9 -
 | tuning corpora (no T2R) | 8,605 / 1,509 | 8,569 / 1,471 | 8,431 / 1,449 |
 | T2R (held out, totals only, checked once at the end) | 3,178 / 85 | 3,178 / 85 | 3,178 / 85 |
 T2, T2X, T2Y, T2Z, T2W, T2V, T2U, T2T identical in every cell (exact / offset / mass).
-Census seeds 0..199 both scenes: eventsDigest + error identical 200 / 200 vs `ddf067cca` (`lsd194Census.sh`, `LSD194_CENSUS_JOBS=2`, tested commit `b779c904a`, tree `ddbf5f0e8` -- see the final report), and vs the base `3c4023590` Scene ON: type-sequence changes 0, 5 battles with changed command timing.
+Census seeds 0..199 both scenes: eventsDigest + error identical 200 / 200 vs `ddf067cca` (`lsd194Census.sh`, `LSD194_CENSUS_JOBS=2`, tested commit `b779c904a`, tree `02e7d3f7c968e1ac23775baa4a355adf6ab13b64`), and vs the base `3c4023590` Scene ON: type-sequence changes 0, 5 battles with changed command timing.
 Tests: the 99 files that import the changed files, `randomRoundSoak*`, `lbrd` and the script runners (ais2, ais5, hse2, snd1*, aud252, aud248, sa125, sag130, offs152, fsl1) pass (1,732 tests); `tests/spk1SpikesIntimidate.test.ts` pins SE 245 (3 labs) and SE 239 (6 labs) on the ROM rows; `npm run typecheck` clean.
 
 ### Left
