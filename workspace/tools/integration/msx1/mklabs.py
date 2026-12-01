@@ -27,3 +27,9 @@ for tag, mv, sp in (("moon", MOON, GLOOM), ("syn", SYN, SKIP)):
     lab(f"msx1-{tag}-foe-fast-on", [(RAT, 12, SEIS)] * 3, [(sp, 50, mv), (RAT, 50, mv), (RAT, 50, mv)])
     # foe user, slower: the player's Seismic Toss lands first, the heal runs on turn 1
     lab(f"msx1-{tag}-foe-slow-on", [(RAT, 12, SEIS)] * 3, [(sp, 12, mv), (RAT, 12, mv), (RAT, 12, mv)])
+# weather: Drought (Groudon 383, sun: heals 2/3) and Drizzle (Kyogre 382, rain: heals 1/4) set the weather at send-in, so the heal amount (hp bar length) changes, not the animation
+GROUDON, KYOGRE = 383, 382
+for tag, mv in (("moon", MOON), ("syn", SYN)):
+    lab(f"msx1-{tag}-pl-sun-on", [(GROUDON, 50, mv), (RAT, 50, SEIS), (RAT, 50, SEIS)], [(RAT, 12, SEIS)] * 3)
+    lab(f"msx1-{tag}-foe-sun-on", [(RAT, 12, SEIS)] * 3, [(GROUDON, 50, mv), (RAT, 50, mv), (RAT, 50, mv)])
+    lab(f"msx1-{tag}-foe-rain-on", [(RAT, 12, SEIS)] * 3, [(KYOGRE, 50, mv), (RAT, 50, mv), (RAT, 50, mv)])
