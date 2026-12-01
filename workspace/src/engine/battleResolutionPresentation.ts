@@ -9940,6 +9940,16 @@ export function statsChangeSoundLeadOf(state: BattleResolutionPresentationState)
     || (previous.timing.bodyLeadFrames ?? 0) <= 0 || !bodySLeadRuleApplies(previous.animation.moveId)) return lead;
   return Math.max(lead, USED_MOVE_ANIM_SOUND_LEAD_SCENE_ON);
 }
+/**
+ * asl1 (Scene ON; ROM labs frs1-fo3-ice-s1-on, bdt1-rest3-{player,opponent}-on): hcr2b's one-tick hit / effectiveness SE lead belongs to every action's `effectivenesssound` row, but the turn-level
+ * `usedMoveSoundLead` is only set when the turn's first message is a used print. After a turn-opening `BattleScript_MoveUsedIsAsleep` head the next action's hit SE 13 sat 1 row late (ROM start + 232, engine + 233).
+ */
+export function usedMoveHitSoundLeadOf(state: BattleResolutionPresentationState): number {
+  if (state.usedMoveSoundLead !== undefined) return state.usedMoveSoundLead;
+  if (sceneOffOf(state) || state.segmentIndex !== 0 || !turnOpensWithAsleepPrint(state)) return 0;
+  const command = state.segments[0]?.commands[state.commandIndex];
+  return command !== undefined && "eventSequence" in command && laterActionAfterUnprintedBody(state) ? USED_MOVE_SOUND_LEAD : 0;
+}
 export function usedMoveBodySoundLeadOf(state: BattleResolutionPresentationState): number {
   // mvs1 x hcr1b (merge of the box's 2026-11-20 run with the Mac's 11-21 fixes): Scene OFF plays move-body SEs only for Transform and Substitute
   // (Cmd_attackanimation's HITMARKER_NO_ANIMATIONS exception), on mvs1's script clock (`moveAnimationScriptStartRow`), whose + 4 was fitted to the ROM's SE log

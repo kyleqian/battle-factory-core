@@ -3,7 +3,7 @@ import { setSoundTickLead, soundCollecting } from "../audio/soundEvents.ts";
 import { emitBattleEndSounds, emitForfeitEndSounds } from "./battleEndSounds.ts";
 import { emitBattleHitSounds, emitDoubleTeamStatsChangeSound } from "./battleHitSounds.ts";
 import { BATON_PASS_PARTY_SEND_OUT_SOUND_LEAD_FRAMES, emitBattleStartIntroSounds, emitMidBattleSwitchSounds, emitPartySendOutSounds } from "./battleStartSounds.ts";
-import { statsChangeSoundLeadOf, usedMoveAnimSoundLeadOf, usedMoveBodySoundLeadOf } from "./battleResolutionPresentation.ts";
+import { statsChangeSoundLeadOf, usedMoveAnimSoundLeadOf, usedMoveBodySoundLeadOf, usedMoveHitSoundLeadOf } from "./battleResolutionPresentation.ts";
 import { playerFaintReplacementSendOutTimingOfSegment } from "./battleResolutionPresentationRender.ts";
 import { ENTRY_STATS_CHANGE_SE_AGE, emitGeneralAnimSounds, emitMoveAnimSounds, emitStatsChangeSounds } from "./moveAnimSounds.ts";
 import { factoryBattleStartEntryFrame } from "./factoryBattleStartEntry.ts";
@@ -53,7 +53,7 @@ export function emitTickSounds(state: TickSoundState, next: TickSoundState): voi
       );
     }
     const presentationAfter = orchestratorAfter?.battleResolutionPresentation;
-    setSoundTickLead(presentationAfter?.usedMoveSoundLead ?? 0);
+    setSoundTickLead(presentationAfter ? usedMoveHitSoundLeadOf(presentationAfter) : 0);
     if (presentationAfter) {
       emitBattleHitSounds(
         state.factoryRoundBattleOrchestrator?.battleResolutionPresentation ?? null,
