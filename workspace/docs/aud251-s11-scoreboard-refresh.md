@@ -1371,7 +1371,7 @@ Base fold-f `3ede96384`. Scene ON :8012 first, OFF :8014 checked; neither oracle
 - Held-out T2S scored once at the end as a check only (windows never read): ON mass 1,734 (unchanged), OFF 271 (unchanged).
 - Census seeds 0..199 both scenes: eventsDigest + error identical 200/200 vs `81d098cff` (`LSD194_CENSUS_JOBS=2`, tree copies deleted).
 
-**Verification.** `battleSoundTable.ts --check` current; `tests/fam1*` 6 files / 286 tests green; every tests/ importer of `battleResolutionPresentation.ts` / `moveAnimSounds.ts` + `randomRoundSoak*` + `lbrd` (201 files / 1,931 tests) green with no re-pin; scf117 `IntimidateActivatesLoop` PRINT_PATHS pin green; `npm run typecheck` clean. No table touched (iu120 mirror not applicable).
+**Verification.** `battleSoundTable.ts --check` current; `tests/fam1*` 6 files / 286 tests green; every tests/ importer of `battleResolutionPresentation.ts` / `moveAnimSounds.ts` + `randomRoundSoak*` + `lbrd` (202 listed, 201 files / 1,931 tests) green, plus 230 of the 464 other transitively related files (2,157 tests) green; the remaining ~234 transitive files were not run (time cap), `npm run test:gate` 361 files / 2,851 tests green; no re-pin; scf117 `IntimidateActivatesLoop` PRINT_PATHS pin green; `npm run typecheck` clean. No table touched (iu120 mirror not applicable).
 
 **Left.**
 - Player-side Intimidate send-ins (switch / faint-replacement labs want the shift; the party-sendout corpus windows want generic age 7): a split that needs a per-window look at what differs in the ROM command start (A+0..A+4 variation), not a constant.
