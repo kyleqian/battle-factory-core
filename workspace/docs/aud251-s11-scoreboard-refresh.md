@@ -1398,3 +1398,43 @@ Residuals not fitted: a -2 print / SE after the confusion print (D4-level) and a
 **(3) Will-O-Wisp (261) SE -1, NOT FITTED: no lab reproduces it.** The corpus window (T2S s372 d5) is the other battler's confusion self-hit (`DoSelfConfusionDmg`), then WoW with `bodyLead=8`. `aud260-willowisp-{player,opponent}-on` and `etp1-willowisp*` are exact. A lab that drives that shape (player Teeter Dance turn 1 on a faster foe, WoW from slot 1 turn 2) was tried with 44 lab runs (foe filler Splash / Harden / Growl / Seismic Toss, lab seeds 1..12, several turn-1 waits): the ROM self-hit appeared only in the Splash variants (engine has no Splash adapter, so the comparison was shifted -92 / -120 and says nothing about the -1), and in the 40 Harden / Growl / Seismic Toss runs the foe never self-hit (the ROM's RNG did not follow the lab seed or the wait). With no lab showing the -1, no `C_LEAD_SOUND_CLOCK_LEADS` entry was added (`[261, 8]` would make the lab-exact lead-7 case -1). Left (needs a way to force the ROM's confusion roll, e.g. a Savestate-level RNG poke).
 
 **Left.** Sing body length by target species (2); WoW after a confusion self-hit (3); Teeter Dance's -2 print after the confusion print and the user-is-battler-1 -5.
+
+## ctr1 (side lane, base fold-c `73f2a4bcb`; Scene ON :8012 first, OFF :8014 checked): dbk1's Left, Counter's missing SE (a lab artifact) and Mirror Coat's hit SE 13 / SE 207
+
+Evidence `.integration/evidence/ctr1/` (`lc-counter/` labCompare tables, `mc{foe,plr}-{base,a1,a2}.json` engine SE rows, `score9-clean/` base totals, `census/` the 0..199 arms, `rule.patch`; git-ignored, copied to the main checkout).
+
+**(1) Counter: no missing emitter, the ROM-only SE is the countered move's own body SE.** `mechanic-fixed-damage-counter-hit` and `prep11-audit-golem-physical2c-counter-player` both have the opponent hit the player with a Pound (SE 134) / Tackle (SE 139), and Counter answers it. The engine has no body adapter for Pound / Tackle / Scratch / Splash (`liveMoveAnimationDurationCaseMissing`, `other:no-adapter-unscripted`), so that one body SE is the "missing" row and every later row carries its offset (the -13 / -16). The proof is `ctr1-counter-qa-on` (`tools/integration/ctr1/makeLabs.py`: the same lab with the opponent's move changed to Quick Attack, which has an adapter): 8 / 8 exact, mass 0, damage equal. The Golem variant (`ctr1-counter-gol-qa-on`) still shows +6 / mass 30, but its damage differs (ROM -10 / ENG -16, `--match-damage` NOSEED), so it is not timing evidence. `BattleScript_EffectCounter` itself (attackcanceler, ..., `attackstring; ppreduce; ...; adjustdamage` then the shared hit script) is already emitted by the shared path. **Why the corpora never hit it:** Factory sets carry no Pound; Scratch only on Slakoth; Tackle only on Open-Level Caterpie / Wurmple (out of scope). So there is no Counter rule to write; Pound / Tackle adapters are the do-not-fit item.
+
+**(2) Mirror Coat (243): one source-named rule, ON.** `Move_MIRROR_COAT` is `setalpha; createsprite ... ; delay 10; SE_M_REFLECT`, a leadless body. Two parts:
+- SE 13 (the hit effectiveness SE, +2 in dbk1-mc-{foe,plr}-on and in T2T s2882 d3 / s6096 d12): `BattleScript_HitFromAtkAnimation` plays `attackanimation; waitanimation; effectivenesssound`, so the hit SE belongs to the move body. A lead body (`bodyLeadFrames > 0`) already schedules it from the move-animation command at `duration + ownExtraRows`; a leadless body scheduled it from the hit command, which cannot precede it. `leadlessTailBodyOwnsHitSe` (`src/engine/battleHitSounds.ts`) lets a leadless body that has a hit tail row (`liveMoveHitTailRows` > 0, dbk1's `LIVE_MOVE_LEADLESS_TAIL_ROWS` 243 -> 5) own it too; the explosion family is excluded.
+- SE 207 (Mirror Coat's one body SE, +1): `BODY_SOUND_LEAD_ROWS` 243 -> 1 (`src/engine/battleResolutionPresentation.ts`).
+
+Labs (ROM frames from dbk1-mc-{foe,plr}-on): foe SE 207 371 / SE 13 440 (engine 372 / 442 before, equal after, seed 21), plr 379 / 448 (380 / 450 before, equal after, seed 4). The Scene OFF labs have no body SEs and never changed (census OFF 0 changed commands). **Pin** `tests/ctr1MirrorCoatHitSe.test.ts` (engine run of the two ON labs): fails without the change (372 / 442, 380 / 450), passes with it.
+
+**Corpora (score9 both, clean base `73f2a4bcb` run from a detached worktree; mass ON / OFF):**
+
+| corpus | base ON | ctr1 ON | base OFF | ctr1 OFF |
+|---|---:|---:|---:|---:|
+| T2 | 1,417 | 1,417 | 231 | 231 |
+| T2X | 728 | 726 | 234 | 234 |
+| T2Y | 691 | 691 | 92 | 92 |
+| T2Z | 800 | 800 | 147 | 147 |
+| T2W | 1,228 | 1,228 | 134 | 134 |
+| T2V | 1,322 | 1,323 | 245 | 245 |
+| T2U | 470 | 470 | 111 | 111 |
+| T2T | 410 | 404 | 68 | 68 |
+| T2S (held out) | 1,546 | 1,546 | 247 | 247 |
+
+Target T2T ON -6 (exact 1,918 -> 1,921), T2X -2 (so +1 exact / -1 offset), T2V +1 (-1 exact), everything else equal, OFF all equal; within D4 noise (+-2 rows per window) everywhere. T2T s2882 d3: SE 207 / SE 13 now both +0 (646 / 715). s6096 d12: SE 13 +0, SE 207 +3 -> +2 (558 vs ROM 556), a window-specific residual (not fitted). Tuning corpora ON 20,551 / 4,674 / 7,066 -> 20,554 / 4,671 / 7,059.
+
+**Census 0..199** (`LSD194_CENSUS_JOBS=2`, trees removed): ddf067cca vs `4c831c8bb` eventsDigest + error identical 200/200 in both scenes. Against the fold-c base `73f2a4bcb` ON is 0 changed battles / 0 changed commands (the census records no sound ticks); the 44 ON / 36 OFF changed-command battles against ddf067cca come from the fold-b / fold-c stack, not this step. No sound EVENT was added (the two SEs only moved), so no `soundCensusDelta.py --t1` run. **Tests:** 344 files naming Counter / counter / Mirror Coat / mirrorcoat / 243 / 68 or importing `battleHitSounds` / `battleResolutionPresentation` plus `randomRoundSoak*` / `lbrd` passed unchanged (nothing re-pinned); `battleSoundTable.ts --check` and `fam1*` pass (no table touched, so no iu120 mirror). `npm run typecheck` clean; `npm run test:gate` 361 files / 2,851 tests green.
+
+**Left.**
+- T2T s6096 d12 Mirror Coat SE 207 is +2 (a window-specific residual, the lab and s2882 are exact).
+- Pound / Tackle / Scratch / Splash body adapters (do-not-fit): they are the whole Counter gap on a Pound / Tackle counter and a later row offset on every window that has one.
+- No ROM-matching seed exists for the OFF player Mirror Coat lab (`--match-damage` NOSEED), so only the foe lab was rule-checked in OFF (nothing changed).
+- The brief's closing "npm test and npm run build green" conflicts with its specific "never the full npm test / never npm run build" rule; the specific rule was followed (typecheck + `test:gate`).
+- The clean base worktree was created at `.worktrees/ctr1-basewt` (outside this lane's worktree) because `score9` reads the live tree; removed after the run.
+
+PAPERCUT: `score9` scores the live working tree while it runs, so an edit during a run (or a `git checkout -- src` fail-without check) silently mixes before / after code in one scoreboard (T2X ON 726 vs 728, T2T ON 404 vs 410 in a contaminated base); snapshotting the tree (a `git archive` copy like `lsd194Census.sh`) or a `--tree HEAD` flag would end it.
+PAPERCUT: the disk filled to 0 B free mid-census (another process; `/` 100%), and `lsd194Census.sh` then died with tar write errors yet still left a 656 MB partial arm; an up-front free-space check would give a clear message.
