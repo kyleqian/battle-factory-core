@@ -1348,3 +1348,33 @@ Base fold-e `ba2e972dd`. Evidence `.integration/evidence/mix1/` (git-ignored). S
 - (a) Scene ON Explosion party entry unmeasured; the ordinary OFF -4 first-press readiness (not attributable); the Explosion case where the target survives is unlabbed; the OFF next send-in command was measured only through the party-menu open.
 - (b) The floor behind max(297, animation + 113) (above). If it is named, one row comes off the engine's drag print for names longer than 5 characters.
 - (c) A Sing miss in OFF is not labbed; the four labs use seeds where Sing hits.
+
+## itm1: opponent send-in Intimidate stat-down SE at ROM edge + 4 (t2k19 lead 5)
+
+Base fold-f `3ede96384`. Scene ON :8012 first, OFF :8014 checked; neither oracle was started or stopped. Evidence `.integration/evidence/itm1/` (git-ignored).
+
+**ROM rows.** `BattleScript_IntimidateActivatesLoop` (battle_scripts_1.s): `+0x24` statbuffchange (the stat write), `+0x35` setgraphicalstatchangevalues, `+0x36` playanimation (gAnimScriptActive rises = "A", the ROM probe row `+0x3d` ex1/ex2), `+0x3d` printstring, `+0x40` waitmessage. The stat-down SE 245 lands at A + 4 in both scenes. Opponent send-in windows (classified `cry:@switch-in`) are ON +4 / OFF +3; the player's forced replacement (`cry:@party-sendout`) is ON +1 and is a different shape.
+
+**Cause.** The engine put the stat-down SE at generic `STATS_CHANGE_SE_AGE = 7` (Scene ON, with the tick lead) or 5 (Scene OFF, `STATS_CHANGE_SCENE_OFF_SECONDARY_AGE_SHIFT = 2`) of the `stats-change` command; the ROM has 4 rows from the stat write. The battle-start entry already used `ENTRY_STATS_CHANGE_SE_AGE = 3` (pau4 / snd3).
+
+**Rule (LANDED, opponent only).** `applyMidBattleEntryScriptBlocks` and `applyDraggedOutEntryScriptLead` mark the `stats-change` command that follows an opponent (`battler === 1`) entry-script `stat` command with `entryScript: true`; `emitStatsChangeSounds` (moveAnimSounds.ts) then uses `ENTRY_STATS_CHANGE_SE_AGE` and no Scene OFF shift for it. The player's switch-in, forced replacement and faint-replacement stay on the generic age: marking them (first version) made T2 s4686 d1 worse (mass 1 -> 3, T2 ON net only -6), because the player-side corpus windows want age 7 while the player-side labs want the shift. Tier-1 pin: `tests/pau5SwitchInEntry.test.ts` "itm1: the opponent replacement's stats-change is the entry-script SE command; the player's send-ins keep the generic age" (fails without the change).
+
+**Labs (SE rows, labCompare SUMMARY mass, before -> after).**
+- `pau5-switch-intimidate-on` 4 -> 0 (exact 7 -> 8); `-off` 2 -> 0 (exact 3 -> 4). The lead-5 lab reproduces and now matches.
+- `pau5-faint-intimidate-on` 1017 -> 1013 (6 SEs missing both before and after, a pre-existing gap); `-off` 2 -> 2.
+- `pau5-opp-intimidate-on` 15 -> 19; `-off` 17 -> 19 (worse). The opp lab's engine block anchor is about 10 rows early (cry -10), so the lab was exact on the SE only by cancelling that offset; the corpus windows (which are anchored by the real cry) are the authority. Not a rule conflict, a lab anchor offset; left alone.
+- PRINTS rows unchanged in all six (exact 3 / offset 1 / missing 1 etc., first glyph ROM 5 / ENG 4).
+
+**Numbers (scoreboard mass, base -> after, aligned seeds T2 25 ON / 24 OFF, others 12).**
+- ON: T2 1,517 -> 1,509; T2X 811 -> 807; T2Y 736 -> 736; T2Z 899 -> 895; T2W 1,320 -> 1,316; T2V 1,377 -> 1,377; T2U 505 -> 505; T2T 559 -> 555. Exact rows T2 4,759 -> 4,760.
+- OFF: T2 233 -> 235 (the contrary window, T2 s1914, -4 against the 7-row engine gap; within D4 noise, reported), T2X 262, T2Y 124, T2Z 149 (151 base), T2W 150, T2V 243, T2U 169, T2T 112 (114 base) unchanged otherwise.
+- Held-out T2S scored once at the end as a check only (windows never read): ON mass 1,734 (unchanged), OFF 271 (unchanged).
+- Census seeds 0..199 both scenes: eventsDigest + error identical 200/200 vs `81d098cff` (`LSD194_CENSUS_JOBS=2`, tree copies deleted).
+
+**Verification.** `battleSoundTable.ts --check` current; `tests/fam1*` 6 files / 286 tests green; every tests/ importer of `battleResolutionPresentation.ts` / `moveAnimSounds.ts` + `randomRoundSoak*` + `lbrd` (201 files / 1,931 tests) green with no re-pin; scf117 `IntimidateActivatesLoop` PRINT_PATHS pin green; `npm run typecheck` clean. No table touched (iu120 mirror not applicable).
+
+**Left.**
+- Player-side Intimidate send-ins (switch / faint-replacement labs want the shift; the party-sendout corpus windows want generic age 7): a split that needs a per-window look at what differs in the ROM command start (A+0..A+4 variation), not a constant.
+- `pau5-faint-intimidate-on` is missing 6 SEs (pre-existing); `pau5-opp-*` labs' engine block anchor is about 10 rows early, so their SE mass reads worse after the (corpus-correct) change.
+- T2 s1914 OFF (-4) trades against the rule.
+- Body of the statbuffchange window (+0x24 -> +0x35) was named but the engine still has 7 rows where the ROM has 4 for the player side.
