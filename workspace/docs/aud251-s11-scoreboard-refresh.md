@@ -1181,3 +1181,48 @@ Census 0..199 vs `ddf067cca` (`rst197CensusDelta.py --digest`, base `.integratio
 
 Left: each recipe section's own "Left".
 
+
+## nve2 (integration lane; Scene ON :8012 and OFF :8014): t2k20 lead 3 (the action after a not-very-effective hit) and lead 4 (Focus Band SE 171)
+
+Base fold-a `41b3bee93`. Commits: labs `7f96e2fc8`, rule `7a156761d`, nve3 labs `01cc82431`, Focus Band labs `adb527102` / `8d431d744`. Evidence: `.integration/evidence/nve2/` (git-ignored: `lc1`..`lc6`, `ra` / `rb` after / before labCompare runs, `n3`, `fb*`, `sc-base/` and `sc-after/` corpus scores, `census/`, `ruleA.patch`). Labs are written by `tools/integration/nve2/mklabs.py` (nve2 / nve3) and `mkband.py` (fbd1 / fbd2 / fbd3); `winrows.py RESCORE_DIR SEED SCENE D` prints one window's aligned sound rows.
+
+**Labs (all labCompare `--match-damage`, ROM rows named).**
+- `nve2-{fw,dk}-{nve,neu,se}-{dig,wg}-{on,off}` (24): the player's Rattata L100 hits once with Flame Wheel (Fire) or twice with Double Kick (Fighting) at a Blastoise / Rattata / Venusaur (not very effective / neutral / super effective), then the foe's Dig or Water Gun. `nve2-fwlo-{nve,neu,se}-{on,off}` (6): Shuckle with Leftovers, the Leftovers heal print after the hit. `nve3-qa-{nve,neu}-{rb,dk,wg}-{on,off}` (12): the foe's priority Quick Attack at the player's Rhyhorn (NVE) / Venusaur, then the player's Rock Blast / Double Kick / Water Gun (T2U s2058 d9's order).
+- Scene OFF multi-hit, then another action (`nve2-dk-nve-wg-off`, ENGINE_RNG_SEED 29): ROM `BattleScript_MultiHitPrintStrings+0x1c` print 383, next action's `BattleScript_HitFromAtkString+0x1` print **478**, its Water Gun hit SE 13 at **546** (`HitFromAtkAnimation+0x3`); the engine printed 474 / SE 542 (-4), the T2T s5779 d6 / s8651 d8 OFF -4. The Double Kick SE-effective control (`nve2-dk-se-wg-off`) and the older mhe1-dk-{a,b,c,d}-off labs are unchanged by the rule (PRINTS mass 11 / 9 / 1 / 53 before and after).
+
+**Rule (Scene OFF only).** mhe1's `MULTI_HIT_RESULT_TO_HITS_PRINT_ROWS` gave 4 rows back on the OFF `STRINGID_HITXTIMES` hold because the chain after it (the end-turn Leftovers print, ROM lab mhe1-dk-c-off, 750) was exact without them. That fit holds only when the end-turn tail follows; before another action (the next message is `ACTION_TRANSITION_NEXT_PRINTS` or a charge opener) the ROM hold is the full 64 (ROM next print 478 = HITXTIMES print 383 + 21 text rows + 1 + 64 + script rows). `nextMessageIsActionHead` now keeps the give-back for the tail only. Scene ON is untouched by construction (`multiHitLoopSceneOff`), and the census confirms it.
+
+**Pin.** `tests/nve2OffMultiHitNextAction.test.ts` runs the lab through the engine: hit SEs 12 / 12 / 13 at 107 / 220 / **546** (fails without the change: 542).
+
+**Numbers (Scene OFF mass, exact / offset / missing / extra, base -> final `8d431d744`; aligned seeds 24 for T2, 12 for each of the others, both arms).**
+
+| corpus | base | final |
+|---|---|---|
+| T2 | 976 / 157 / 0 / 0, 235 | same |
+| T2X | 397 / 109, 262 | 398 / 108, 258 |
+| T2Y | 394 / 68, 116 | same |
+| T2Z | 478 / 74, 149 | same |
+| T2W | 522 / 107, 140 | same |
+| T2V | 447 / 95, 243 | 447 / 95, 247 |
+| T2U | 358 / 65, 161 | same |
+| T2T | 446 / 58, 92 | **452 / 52, 68** |
+| T2S (held out, check only, windows not read) | 412 / 117, 271 | same |
+
+T2V is +4 in one window, over the +-2 line: T2V s2746's first action is a Double Kick and the next is the player's Giga Drain (202), whose first hit SE 13 is +9 late on the base (the Giga Drain constants of the do-not-fit list); the removed give-back had masked 4 of the 9, now +13. The T2V exact count is unchanged. Scene ON was not re-scored: the changed code is gated on `multiHitLoopSceneOff`, and the census below shows 0 of 200 ON battles with a changed command. Census 0..199 (`LSD194_CENSUS_JOBS=2`, ddf067cca vs `adb527102`, trees removed): eventsDigest + error identical 200/200 in both scenes; ON 0 changed commands, OFF 11 battles changed (the multi-hit timing). Tests: 59 files / 1,111 tests (every importer that names multi-hit, mhe1 / mhf1 / mhc1 / oxr, plus `randomRoundSoak*` and `lbrd`), 19 files / 114 tests (the script-running list ais2, ais5, hse2, snd1, aud252, aud248, sa125, sag130, offs152, fsl1), `npm run typecheck`, `npm run test:gate` (361 files / 2,851 tests): all green. No table, `anim-sound-timing.json` or `moveAnimSounds.ts` was touched (no iu120 mirror, `battleSoundTable --check` or fam1 run needed).
+
+**Lead 3, the single-hit part: no rule, measured.**
+- Flame Wheel then Water Gun / Dig (`nve2-fw-nve-{wg,dig}-{on,off}`): the next action is -1 after the not-very-effective hit in both scenes (and in the Leftovers tail, `nve2-fwlo-nve-*`); the neutral and super-effective controls are exact. The Dig corpus -3 is that -1 plus the -2 every Dig head shows after any hit (`nve2-fw-neu-dig-on`).
+- The foe-first orientation does not reproduce it: `nve3-qa-nve-wg-{on,off}` (Quick Attack NVE, then the player's Water Gun) is as exact as its neutral twin, and the older Karate Chop NVE labs (bht1-nve-*) are exact. A blanket +1 on the NVE hold would break those, so it was not landed; the -1 is Flame Wheel / player-first specific or a D4-like phase. The Rock Blast windows (T2U s2058 d9: after Quick Attack's SE 12, the three Rock Blast SE 14 are -3) are not reproduced either: a Rock Blast next action has a random hit count and its damage never matched on 0..255 (`nve3-qa-{nve,neu}-rb-*` are damage-unmatched, not evidence).
+
+**Lead 4, Focus Band SE 171: no rule, T2W s5281 d2 not reproduced.** Labs: `fbd1-{eq,st}-s1-{on,off}` (Rhydon L100 Earthquake / Strength at a foe Magikarp L5 holding the band; the band activates on ROM lab seed 1), `fbd2-eq-s12-{on,off}` (the holder is the player's), `fbd3-rs-s17-{on,off}` (Shedinja, 1 hp, Rock Slide). With an engine seed whose run also activates the band and has no critical hit (ENGINE_RNG_SEED 12 for the Earthquake labs; `--match-damage` alone picked seed 2, a critical hit whose capped damage -17 coincides with the survive-at-1 delta: not evidence), SE 171 is ROM 364 / ENG 363 (fbd1-eq), ROM 368 / ENG 367 (fbd2-eq), ROM 296 / ENG 295 (fbd3-rs): -1 everywhere, the playanimation row and its first SE coincide (ROM `FocusBandActivates+0x7`, anim start at the same frame). In T2W s5281 d2 (ROM `5281-d2.cmp.txt`) the SE is 29 rows after `+0x7` (534 -> 563) and the animation lasts 151 rows instead of 121; the holder is already at 1/145 (hp command 1>1) with no SE 90 in the window. The engine's 29-early SE is therefore a context the labs do not have (a holder that is already at 1 hp with the low-hp alarm running is the candidate; it needs a two-turn lab with two 10 % band rolls). The single-target contrast `fbd1-st-s1-on` is confounded by Strength's missing body adapter (hit SE ENG -74).
+
+**Left.**
+- The OFF Leftovers heal print after any effectiveness print is +4 (not very effective) / +5 (super effective) late (nve2-fwlo-*-off).
+- The OFF Dig charge print after a hit is -43 / -103 in `nve2-*-dig-off` (not decomposed).
+- Single-hit NVE next action -1 (Flame Wheel, player-first); Rock Blast -3 after Quick Attack (T2U s2058 d9); a damage-matched neutral Double Kick control needs `--max-seed 255`.
+- Focus Band: a two-turn lab (first band survive leaves the holder at 1 hp, second Earthquake survives it) to reproduce T2W s5281's +29.
+- T2V s2746: the Giga Drain +9 / +13 first hit SE.
+
+PAPERCUT: `labCompare --match-damage` accepts a seed whose hp deltas agree only because a survive-at-1 / KO cap makes every roll's delta equal (a critical hit reproduced a Focus Band delta); a flag requiring the engine run to match the ROM's message ids too would have saved a misleading table.
+PAPERCUT: a ROM lab's "seed" (the lab file) and ENGINE_RNG_SEED are different RNG streams with no mapping, so a 10 % event (Focus Band) needs 10-30 ROM probes of ~40 s each; a `labCompare --rom-only` loop over lab seeds printing the labels seen would shorten that.
+PAPERCUT: `labCompare` prints the first-glyph PRINTS table with "extra" rows for engine messages that have no glyph (empty result boxes); marking them `(empty)` would stop them looking like regressions.
