@@ -1,6 +1,7 @@
 // lfo2 (docs/aud251-s11-scoreboard-refresh.md "lfo2"): Scene OFF, the end-turn Leftovers print after ANY message -> MoveEnd script opens on the ROM row
 // (ItemHealHP_Ret+0xa = MoveEnd + 44 + the MoveEnd receipts): ROM labs hie5-{curse,swordsdance,yawn}-foe-on (OFF twin), engine default seed (damage equal to the ROM's).
 // Before the rule: 596 / 515 / 417 (+6 each).
+// Second rule: the Leech Seed drain print -> waitmessage -> end2 shape (lsk1-leechuse-foe-on, last turn 2116; before 2125, +9; hih1-leech-off turn 1: 587, before 596).
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -17,6 +18,9 @@ function lastMessageStart(lab: string): number {
 
 describe("lfo2: Scene OFF Leftovers print after a message -> MoveEnd script", () => {
   it.each([["hie5-curse-foe-on", 590], ["hie5-swordsdance-foe-on", 509], ["hie5-yawn-foe-on", 411]])("%s: print at ROM row %i", (lab, row) => {
+    expect(lastMessageStart(lab)).toBe(row);
+  }, 120000);
+  it.each([["lsk1-leechuse-foe-on", 2116]])("%s: print after the end2 shape at ROM row %i", (lab, row) => {
     expect(lastMessageStart(lab)).toBe(row);
   }, 120000);
 });

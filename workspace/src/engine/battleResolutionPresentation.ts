@@ -3451,6 +3451,12 @@ function itemHealAfterMessageMoveEndOffLead(events: readonly BattleKernelSemanti
   const afterPrint = heldItemEffectAfterPrintLead(events, itemIndex);
   return afterPrint === null ? null : afterPrint - 1;
 }
+/** lfo2 (Scene OFF, lab lsk1-leechuse-foe-on): the end-turn print -> waitmessage -> end2 shape of the Scene ON hih1 rule; ROM `ItemHealHP_Ret+0xa` glyph is 42 rows after the wait ends, one more than the ON lead's 5. */
+function itemHealAfterEnd2PrintOffLead(events: readonly BattleKernelSemanticEvent[], itemIndex: number): number | null {
+  if (events[itemIndex]!.provenance?.sourceLabel !== "BattleScript_ItemHealHP_Ret") return null;
+  const lead = heldItemEffectAfterEnd2PrintLead(events, itemIndex);
+  return lead === null ? null : lead + 1;
+}
 function heldItemEffectOffHoldFrames(
   events: readonly BattleKernelSemanticEvent[],
   messageIndex: number,
@@ -3466,7 +3472,8 @@ function heldItemEffectOffHoldFrames(
   if (instruction.operands.some((operand) => operand.expression === "B_ANIM_ITEM_STEAL")) return ITEM_STEAL_OFF_HOLD_FRAMES;
   if (instruction.operands.some((operand) => operand.expression === "B_ANIM_ITEM_KNOCKOFF")) return ITEM_KNOCKOFF_OFF_HOLD_FRAMES;
   const { executions, lead } = heldItemEffectExecutionsAndLead(events, messageIndex);
-  const afterMessageLead = lead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES ? itemHealAfterMessageMoveEndOffLead(events, messageIndex) : null;
+  const afterMessageLead = lead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES
+    ? itemHealAfterMessageMoveEndOffLead(events, messageIndex) ?? itemHealAfterEnd2PrintOffLead(events, messageIndex) : null;
   const leadFrames = instruction.operands.map((operand) => WSH1_OFF_HOLD_LEAD[operand.expression]).find((value) => value !== undefined)
     ?? (lead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES ? heldItemEffectAfterAsleepOffLead(events, messageIndex) : null)
     ?? afterMessageLead ?? lead;
