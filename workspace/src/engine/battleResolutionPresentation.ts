@@ -1972,6 +1972,28 @@ function messageTimingFromSourceProvenance(
  */
 export const CRIT_TO_RESULT_MESSAGE_HANDOFF_ROWS = 2;
 /**
+ * dbk1 (ROM labs dbk1-db-{ef,se}-{plr,foe}-{on,off}, T2Y s4392 d8 / T2U s1532 d12): `BattleScript_DestinyBondTakesLife`'s print follows the hit's `healthbarupdate` .. `tryfaintmon` rows (no effectiveness print: ROM bar end -> print 8 rows) or the
+ * effectiveness print's wait (print -> print = text + 64 + 3 rows); the engine started it with no script rows (ENG-ROM -9 / -4). The print's lead is the kernel's execution gap less the anchor's own hold, plus the controller's pick-up (2 rows, as the crit -> result print); its `waitmessage` then
+ * runs 2 rows longer before `setatkhptozero` (ROM print -> bar start +2: the first FaintAttacker cry and its print were -2 more).
+ */
+export const DESTINY_BOND_PRINT_PICKUP_ROWS = 2;
+export const DESTINY_BOND_PRINT_HOLD_ROWS = 2;
+function destinyBondTookFoePrintLeadRows(events: readonly BattleKernelSemanticEvent[], index: number): number {
+  const event = events[index];
+  const execution = event?.provenance?.instructionExecution;
+  if (event?.payload.kind !== "message" || event.payload.messageId !== "STRINGID_PKMNTOOKFOE" || event.provenance?.sourceLabel !== "BattleScript_DestinyBondTakesLife" || execution === undefined) return 0;
+  for (let at = index - 1; at >= 0; at -= 1) {
+    const previous = events[at]!;
+    if (previous.payload.kind === "hp-change") continue;
+    const from = previous.provenance?.instructionExecution;
+    if (from === undefined || previous.provenance?.sourceLabel !== "BattleScript_HitFromAtkAnimation") return 0;
+    if (previous.payload.kind === "health-bar-update") return Math.max(0, execution - from - 1 + DESTINY_BOND_PRINT_PICKUP_ROWS);
+    if (previous.payload.kind === "message" && WAITMESSAGE_LONG_MESSAGE_IDS.has(previous.payload.messageId)) return Math.max(0, execution - from - 1 - WAITMESSAGE_LONG_HOLD_FRAMES + DESTINY_BOND_PRINT_PICKUP_ROWS);
+    return 0;
+  }
+  return 0;
+}
+/**
  * pin1 (ROM labs dre1-p{n,s}fl-on, matched damage): `BattleScript_DreamEaterWorked` runs the same `critmessage; waitmessage; resultmessage; waitmessage` as a hit, so the crit print's
  * wait ends one row on the `resultmessage` command and one on the next wait row before whatever follows: the result print (crit -> SE 81 rows, engine 79) or, with no
  * effectiveness print, the heal `healthbarupdate` (crit first glyph -> heal bar 84 rows, engine 83): +2 rows after the crit print either way.
@@ -8447,6 +8469,7 @@ export function projectBattleResolutionCommands(
         ...(endTurnChainLeadRows(events, index, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0) > 0
           ? { leadFrames: endTurnChainLeadRows(events, index, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0) } : {}),
         ...(usedPrintAfterConfusionCureBerryLeadRows(events, index) > 0 ? { leadFrames: usedPrintAfterConfusionCureBerryLeadRows(events, index) } : {}),
+        ...(destinyBondTookFoePrintLeadRows(events, index) > 0 ? { leadFrames: destinyBondTookFoePrintLeadRows(events, index) } : {}),
         ...(futureSightCastPrintLeadRows(event, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0) > 0 ? { leadFrames: FUTURE_SIGHT_CAST_PRINT_LEAD_ROWS } : {}),
         ...(payload.messageId === "STRINGID_TARGETFAINTED"
           || payload.messageId === "STRINGID_ATTACKERFAINTED"
@@ -8515,6 +8538,9 @@ export function projectBattleResolutionCommands(
                 }
                 if (payload.messageId === "STRINGID_HITXTIMES" && multiHitResultBeforeHitsPrint(events, index - 1) && multiHitLoopSceneOff(events, index)) {
                   return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: Math.max(0, timing.holdFrames - MULTI_HIT_RESULT_TO_HITS_PRINT_ROWS) });
+                }
+                if (payload.messageId === "STRINGID_PKMNTOOKFOE" && event.provenance?.sourceLabel === "BattleScript_DestinyBondTakesLife") {
+                  return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + DESTINY_BOND_PRINT_HOLD_ROWS });
                 }
                 return timing;
               })(),
