@@ -120,6 +120,8 @@ export const BATTLE_RESOLUTION_LOCKED_CONTINUATION_HANDOFF_FRAMES = BATTLE_RESOL
 const PLAYER_FAINT_REPLACEMENT_PROMPT_TAIL_FRAMES = 17;
 /** hie7: a script that continues after the send-in (anything but the bare action prompt) resumes 6 frames before that prompt: item exec / next print at B + D + 11 against the prompt's B + D + 17 (hie6m, g180m, t68m). */
 const PLAYER_FAINT_REPLACEMENT_SCRIPT_RESUME_LEAD_FRAMES = 6;
+/** spk1 (ROM labs spk1-plr-spikes-intimidate-{on,off}): BattleScript_SpikesOnFaintedBattler's first row is 14 rows before a generic resumed script's (hp, print and the Intimidate chain after it). */
+export const PLAYER_FAINT_REPLACEMENT_SPIKES_RESUME_LEAD_FRAMES = PLAYER_FAINT_REPLACEMENT_SCRIPT_RESUME_LEAD_FRAMES + 14;
 export function playerFaintReplacementSendOutTimingOfSegment(segment: BattleResolutionSegment): PartySendOutTiming | null {
   const index = segment.commands.findIndex((candidate) => candidate.type === "switch-in");
   const command = segment.commands[index];
@@ -136,6 +138,7 @@ export function playerFaintReplacementSendOutTimingOfSegment(segment: BattleReso
     followingFrames: command.entryScriptHoldFrames !== undefined
       ? PLAYER_FAINT_REPLACEMENT_PROMPT_TAIL_FRAMES - SWITCH_IN_WAITSTATE_HOLD_FRAMES - command.entryScriptHoldFrames + 1
       : turnEnd?.type === "turn-end" ? turnEnd.timing.minimumFrames + BATTLE_RESOLUTION_NEXT_COMMAND_HANDOFF_FRAMES
+      : command.spikesLanding === true ? PLAYER_FAINT_REPLACEMENT_SPIKES_RESUME_LEAD_FRAMES
       : rest.length > 0 ? PLAYER_FAINT_REPLACEMENT_SCRIPT_RESUME_LEAD_FRAMES : 0,
     goTextChars: battleStringPrintableLength(message.lines),
   });

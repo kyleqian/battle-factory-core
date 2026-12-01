@@ -1057,6 +1057,8 @@ export type BattleResolutionPresentationCommand =
        * 91-frame controller span.
        */
       settleHoldFrames?: number;
+      /** spk1: the player's faint-replacement send-in lands on Spikes (the next command is BattleScript_SpikesOnFaintedBattler's hp). */
+      spikesLanding?: true;
       /**
        * pau5: the entry script (Intimidate / Trace) that follows this send-in starts `entryScriptHoldFrames` after the post-`switchinanim`
        * release: the "Go! X!" box stays up that long on top of `settleHoldFrames` (the script's leading rows less the release rows it replaces).
@@ -5304,6 +5306,13 @@ export const SWITCH_IN_WAITSTATE_HOLD_FRAMES = 11;
 export const OPPONENT_FAINT_REPLACEMENT_TURN_END_FRAMES = 11;
 export const OPPONENT_SEND_IN_NEXT_PRINT_FRAMES = 9;
 /**
+ * spk1 (ROM labs spk1-{foe,plr}-spikes-intimidate-{on,off}): a faint replacement that lands on Spikes. BattleScript_SpikesOnFaintedBattler's first row (`orword`, the
+ * healthbarupdate) is 72 rows after the send-in's SE 15 (the 91-row controller span + 0 hold + 3 handoff rows for the player, SE 15 -> script row 72 for both sides); the
+ * 11-row waitstate release (SWITCH_IN_WAITSTATE_HOLD_FRAMES) and the swt1 9-row next-print hold both belong to a printstring that is not next here. The player's send-in
+ * clock is the forced selector's (playerFaintReplacementSendOutTimingOfSegment), which resumes this script `spikesLanding` rows earlier than a generic script.
+ */
+export const OPPONENT_SPIKES_SEND_IN_SETTLE_HOLD_FRAMES = 6;
+/**
  * csw1 (ROM labs csw1-aif{,-bs,-sb}-{on,off}; T2Z s5877 d1, T2W s2299 d1, T2T s5779 d1 / s8033 d1 first hits -3 / -4): the "used" print that follows an opponent send-in is the ROM `printstring` row u rows
  * after the effect script's entry (u = the USEDMOVE print's `instructionExecution`: Earthquake 2, Body Slam / Sludge Bomb 6: `setmoveeffect; goto; goto; attackcanceler; accuracycheck; attackstring`),
  * one frame per command like the commit -> used print rule (`usedMovePrintLeadU`); the swt1 constant above was fitted on u = 2.
@@ -9443,12 +9452,21 @@ export function projectBattleResolutionCommands(
       settleHoldFrames: (last.settleHoldFrames ?? 0) + OPPONENT_FAINT_REPLACEMENT_TURN_END_FRAMES,
     });
   }
+  const isSpikesFaintHp = (command: BattleResolutionPresentationCommand): boolean =>
+    command.type === "hp" && events.find((event) => event.sequence === command.eventSequence)?.provenance?.sourceLabel === "BattleScript_SpikesOnFaintedBattler";
+  commands.forEach((command, index) => {
+    if (command.type !== "switch-in" || index + 1 >= commands.length || !isSpikesFaintHp(commands[index + 1]!)) return;
+    if (events.find((event) => event.sequence === command.eventSequence)?.provenance?.sourceLabel !== "BattleScript_FaintedMonSendOutNew") return;
+    commands[index] = command.battler === 1
+      ? Object.freeze({ ...command, settleHoldFrames: OPPONENT_SPIKES_SEND_IN_SETTLE_HOLD_FRAMES })
+      : Object.freeze({ ...command, spikesLanding: true as const });
+  });
   // swt1: after an opponent faint replacement / AI switch the script's next print (the poison / burn tick, the weather line, the move's
   // "used" text) sits 12 rows after the `waitstate` release (`FaintedMonSendOutNew+0x10` -> `FaintedMonEnd` +5 -> next label +11 -> glyph +12);
   // the next command otherwise starts 3 rows after it.
   commands.forEach((command, index) => {
     if (command.type === "switch-in" && command.battler === 1 && command.aiSwitch === true && command.entryScriptHoldFrames === undefined
-      && index + 1 < commands.length && commands[index + 1]!.type !== "turn-end") {
+      && index + 1 < commands.length && commands[index + 1]!.type !== "turn-end" && !isSpikesFaintHp(commands[index + 1]!)) {
       const next = commands[index + 1]!;
       const weatherPrint = next.type === "message"
         && events.some((event) => event.sequence === next.eventSequence && event.provenance?.sourceLabel === "BattleScript_DamagingWeatherContinues");
@@ -10715,6 +10733,14 @@ function applyDraggedOutEntryScriptLead(
   }));
 }
 /**
+ * spk1 (ISSUES #219, T2S s6683 d6): a faint replacement that takes Spikes damage and then runs Intimidate. ROM: BattleScript_FaintedMonSendOutEnd's
+ * switchineffects calls BattleScript_SpikesOnFaintedBattler (hp, print), returns, and only then runs IntimidateActivates (PauseIntimidateActivates's
+ * 32 rows first), so the pau5 lead sits after the Spikes print and not on the send-in.
+ */
+export const SPIKES_INTIMIDATE_RETURN_ROWS = 14;
+export const SPIKES_INTIMIDATE_OPPONENT_EXTRA_ROWS = 2;
+const SPIKES_SEND_IN_LABELS: ReadonlySet<string> = new Set(["BattleScript_SpikesOnFaintedBattler", "BattleScript_PrintHurtBySpikes"]);
+/**
  * pau5 (docs/pau1-script-pauses.md "pau5"): a mid-battle switch-in whose ability runs an entry script (Intimidate / Trace; a faint
  * replacement, a voluntary switch or the opponent's replacement). The script's rows count from its own start exactly like the
  * battle-start scripts (pau4): the first event's `instructionExecution` is the leading rows (`pause B_WAIT_TIME_SHORT` and the loop
@@ -10733,11 +10759,24 @@ function applyMidBattleEntryScriptBlocks(
   const sequences = new Set(script.map((event) => event.sequence));
   const execution = (sequence: number): number | undefined => script.find((event) => event.sequence === sequence)?.provenance?.instructionExecution;
   const start = commands.findIndex((command) => "eventSequence" in command && sequences.has(command.eventSequence));
-  const before = commands[start - 1];
-  if (start < 1 || before?.type !== "switch-in") return null;
+  if (start < 1) return null;
+  const isSpikesCommand = (command: BattleResolutionPresentationCommand | undefined): boolean =>
+    command !== undefined && (command.type === "hp" || command.type === "message") && "eventSequence" in command
+    && SPIKES_SEND_IN_LABELS.has(events.find((event) => event.sequence === command.eventSequence)?.provenance?.sourceLabel ?? "");
+  let sendInIndex = start - 1;
+  while (sendInIndex > 0 && isSpikesCommand(commands[sendInIndex])) sendInIndex -= 1;
+  const before = commands[sendInIndex];
+  if (before?.type !== "switch-in") return null;
   const lead = execution((commands[start] as { eventSequence: number }).eventSequence);
   if (lead === undefined) return null;
-  commands[start - 1] = Object.freeze({ ...before, entryScriptHoldFrames: lead - ENTRY_SCRIPT_SETTLE_OVERLAP_FRAMES + (before.battler === 1 ? ENTRY_SCRIPT_OPPONENT_RELEASE_EXTRA_FRAMES : 0) });
+  const afterSpikes = sendInIndex < start - 1;
+  if (afterSpikes) {
+    const spikesPrint = commands[start - 1]!;
+    if (spikesPrint.type !== "message") return null;
+    commands[start - 1] = Object.freeze({ ...spikesPrint, timing: Object.freeze({ ...spikesPrint.timing, holdFrames: (spikesPrint.timing.holdFrames ?? 0) + lead - ENTRY_SCRIPT_SETTLE_OVERLAP_FRAMES + SPIKES_INTIMIDATE_RETURN_ROWS + (before.battler === 1 ? SPIKES_INTIMIDATE_OPPONENT_EXTRA_ROWS : 0) }) });
+  } else {
+    commands[start - 1] = Object.freeze({ ...before, entryScriptHoldFrames: lead - ENTRY_SCRIPT_SETTLE_OVERLAP_FRAMES + (before.battler === 1 ? ENTRY_SCRIPT_OPPONENT_RELEASE_EXTRA_FRAMES : 0) });
+  }
   let end = start;
   while (end + 1 < commands.length && "eventSequence" in commands[end + 1]! && sequences.has((commands[end + 1] as { eventSequence: number }).eventSequence)) end += 1;
   for (let index = start; index <= end; index += 1) {
