@@ -3424,6 +3424,17 @@ function itemHealAfterMirrorCoatHit(events: readonly BattleKernelSemanticEvent[]
  * 48 rows after the recoil box's wait ends (551); the 15-row restart lead put the print 4 rows after it. Scene OFF only (the caller).
  */
 export const HELD_ITEM_EFFECT_AFTER_RECOIL_OFF_LEAD_FRAMES = 11;
+/**
+ * lsk1 (Scene OFF, ROM labs lsk1-leechuse2-foe-on / hie5-{yawn,curse,swordsdance}-foe-on, T2Z s6395 d21 +7): the end-turn Leftovers chain after Leech Seed's own print
+ * (`BattleScript_DoLeechSeed+0x8` `printfromtable`, `waitmessage` LONG, `goto MoveEnd`) runs `MoveEnd+0x0` 1536 -> `ItemHealHP_End2+0x0` -> `_Ret+0x0` -> `Pausex20` x33 -> `_Ret+0x7` -> `_Ret+0xa` print
+ * 45 rows after the MoveEnd row, 6 earlier than the 15-row restart lead. The lead is the hie5 print lead less one (8 + the T script rows between the wait and MoveEnd, the same 11 the recoil
+ * print above gives at T = 3). Scene OFF only (the caller).
+ */
+function itemHealAfterLeechSeedUse(events: readonly BattleKernelSemanticEvent[], itemIndex: number): boolean {
+  let before = itemIndex - 1;
+  while (before >= 0 && events[before]!.provenance?.sourceLabel === "BattleScript_MoveEnd") before -= 1;
+  return before >= 0 && before !== itemIndex - 1 && events[before]!.payload.kind === "message" && events[before]!.provenance?.sourceLabel === "BattleScript_DoLeechSeed";
+}
 function itemHealAfterRecoilMessage(events: readonly BattleKernelSemanticEvent[], itemIndex: number): boolean {
   let before = itemIndex - 1;
   while (before >= 0 && events[before]!.provenance?.sourceLabel === "BattleScript_MoveEnd") before -= 1;
@@ -3462,7 +3473,8 @@ function heldItemEffectOffHoldFrames(
   const { executions, lead } = heldItemEffectExecutionsAndLead(events, messageIndex);
   const leadFrames = instruction.operands.map((operand) => WSH1_OFF_HOLD_LEAD[operand.expression]).find((value) => value !== undefined)
     ?? (lead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES ? heldItemEffectAfterAsleepOffLead(events, messageIndex) : null)
-    ?? (lead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES && itemHealAfterRecoilMessage(events, messageIndex) ? HELD_ITEM_EFFECT_AFTER_RECOIL_OFF_LEAD_FRAMES : null) ?? lead;
+    ?? (lead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES && itemHealAfterRecoilMessage(events, messageIndex) ? HELD_ITEM_EFFECT_AFTER_RECOIL_OFF_LEAD_FRAMES : null)
+    ?? (lead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES && itemHealAfterLeechSeedUse(events, messageIndex) ? (heldItemEffectAfterPrintLead(events, messageIndex) ?? lead + 1) - 1 : null) ?? lead;
   const effectMessageRows = lead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES ? heldItemEffectMessageToMoveEndRows(events, messageIndex) : null;
   const afterResultDelta = itemHealAfterResultMessage(events, messageIndex, lead) || leftoversAfterHitMessage(events, messageIndex, lead) ? HELD_ITEM_AFTER_MESSAGE_LEAD_DELTA : 0;
   return (executionsPresented ? 0 : executions) + (effectMessageRows ?? leadFrames) - afterResultDelta;
