@@ -1367,7 +1367,7 @@ Base fold-f `3ede96384`. Scene ON :8012 first, OFF :8014 checked; neither oracle
 
 **Numbers (scoreboard mass, base -> after, aligned seeds T2 25 ON / 24 OFF, others 12).**
 - ON: T2 1,517 -> 1,509; T2X 811 -> 807; T2Y 736 -> 736; T2Z 899 -> 895; T2W 1,320 -> 1,316; T2V 1,377 -> 1,377; T2U 505 -> 505; T2T 559 -> 555. Exact rows T2 4,759 -> 4,760.
-- OFF: T2 233 -> 235 (the contrary window, T2 s1914, -4 against the 7-row engine gap; within D4 noise, reported), T2X 262, T2Y 124, T2Z 149 (151 base), T2W 150, T2V 243, T2U 169, T2T 112 (114 base) unchanged otherwise.
+- OFF: T2 233 -> 235 (the contrary window, T2 s1914, -4; within D4 noise, reported), T2X 262, T2Y 124, T2Z 151 -> 149, T2W 150, T2V 243, T2U 169, T2T 114 -> 112 (X/Y/W/V/U not changed). Supplied bases were used for the corpora not re-scored at base (T2W ~1,320 is approximate).
 - Held-out T2S scored once at the end as a check only (windows never read): ON mass 1,734 (unchanged), OFF 271 (unchanged).
 - Census seeds 0..199 both scenes: eventsDigest + error identical 200/200 vs `81d098cff` (`LSD194_CENSUS_JOBS=2`, tree copies deleted).
 
@@ -1377,4 +1377,3 @@ Base fold-f `3ede96384`. Scene ON :8012 first, OFF :8014 checked; neither oracle
 - Player-side Intimidate send-ins (switch / faint-replacement labs want the shift; the party-sendout corpus windows want generic age 7): a split that needs a per-window look at what differs in the ROM command start (A+0..A+4 variation), not a constant.
 - `pau5-faint-intimidate-on` is missing 6 SEs (pre-existing); `pau5-opp-*` labs' engine block anchor is about 10 rows early, so their SE mass reads worse after the (corpus-correct) change.
 - T2 s1914 OFF (-4) trades against the rule.
-- Body of the statbuffchange window (+0x24 -> +0x35) was named but the engine still has 7 rows where the ROM has 4 for the player side.
