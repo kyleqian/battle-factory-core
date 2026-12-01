@@ -5,17 +5,17 @@
 #   score9.sh --status NAME              one-shot status grid;  score9.sh --table NAME [--base-json FILE]  re-render the totals table
 # Output: .integration/evidence/score9/NAME/ (made if missing; ON / OFF scored in on/ and off/, so queues never share a temp name):
 #   status (state line), cells/<corpus>-<scene>.status, <scene>/<corpus>-<scene>-scoreboard.{txt,json}, totals.json, totals.md, driver.log
-# Corpora are read from the MAIN checkout's .integration/evidence (absolute paths into tools/integration/t2u1/score.sh); T2S is held out: only its totals are ever printed.
+# Corpora are read from the MAIN checkout's .integration/evidence (absolute paths into tools/integration/t2u1/score.sh); T2R is held out (since 2026-12-01; T2S was released to tuning): only its totals are ever printed.
 # A finished cell is skipped on a re-run of the same NAME (--fresh redoes everything); a cell FAILS when a seed dropped (aligned count != 25 / 24 for T2, 12 elsewhere) or a replay failed.
 set -u
 SELF=$(realpath "${BASH_SOURCE[0]}"); W=$(cd "$(dirname "$SELF")/../../.." && pwd); cd "$W" || exit 2
 alive() { kill -0 "$(cat "$1" 2>/dev/null || echo 999999999)" 2>/dev/null; }
 HERE=tools/integration/score9
-ALL=t2,t2x,t2y,t2z,t2w,t2v,t2u,t2t,t2s
+ALL=t2,t2x,t2y,t2z,t2w,t2v,t2u,t2t,t2s,t2r
 M=${SCORE9_EVIDENCE:-}
 if [ -z "$M" ]; then M=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null); M=${M%/.git}/workspace/.integration/evidence; fi
 [ -d "$M/t2n" ] || M=/srv/pokebench/pokeemerald-factory-core/workspace/.integration/evidence
-declare -A DIR=([t2]=t2n [t2x]=t2x1/corpus [t2y]=t2y1/corpus [t2z]=t2z1/corpus [t2w]=t2w1/corpus [t2v]=t2v1/corpus [t2u]=t2u1/corpus [t2t]=t2t1/corpus [t2s]=t2s1/corpus)
+declare -A DIR=([t2]=t2n [t2x]=t2x1/corpus [t2y]=t2y1/corpus [t2z]=t2z1/corpus [t2w]=t2w1/corpus [t2v]=t2v1/corpus [t2u]=t2u1/corpus [t2t]=t2t1/corpus [t2s]=t2s1/corpus [t2r]=t2r1/corpus)
 expect() { if [ "$1" = t2 ]; then [ "$2" = on ] && echo 25 || echo 24; else echo 12; fi; }
 out() { echo ".integration/evidence/score9/$1"; }
 

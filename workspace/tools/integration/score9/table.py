@@ -4,9 +4,9 @@ final writes OUT/totals.json + OUT/totals.md (stdout too) from OUT/<scene>/<corp
 --base-json: a previous totals.json (or {"mass": {"t2": {"on": N, "off": N}, ...}}); adds base mass and delta columns."""
 import json, os, re, sys
 
-ORDER = ["t2", "t2x", "t2y", "t2z", "t2w", "t2v", "t2u", "t2t", "t2s"]
+ORDER = ["t2", "t2x", "t2y", "t2z", "t2w", "t2v", "t2u", "t2t", "t2s", "t2r"]
 EXPECT = {"t2": {"on": 25, "off": 24}}
-HELD_OUT = "t2s"
+HELD_OUT = "t2r"
 ex = lambda c, sc: EXPECT.get(c, {}).get(sc, 12)
 
 
@@ -93,7 +93,7 @@ def final(out, base_path):
                 tot[(sc, "base")] = tot.get((sc, "base"), 0) + base[c][sc]
     for sc in ("on", "off"):
         if (sc, "mass") in tot:
-            row = f"| **tuning corpora (no T2S)** | {sc.upper()} | {tot[(sc,'exact')]:,} | {tot[(sc,'offset')]:,} | {tot[(sc,'missing')]} | {tot[(sc,'extra')]} | {tot[(sc,'mass')]:,} |"
+            row = f"| **tuning corpora (no T2R)** | {sc.upper()} | {tot[(sc,'exact')]:,} | {tot[(sc,'offset')]:,} | {tot[(sc,'missing')]} | {tot[(sc,'extra')]} | {tot[(sc,'mass')]:,} |"
             if base:
                 row += f" {tot[(sc,'base')]:,} | {tot[(sc,'mass')] - tot[(sc,'base')]:+d} |" + (" |" if has_exact else "") if (sc, "base") in tot else " - | - |" + (" |" if has_exact else "")
             lines.append(row)
