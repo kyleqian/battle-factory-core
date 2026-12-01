@@ -10,7 +10,7 @@ import {
 import { createKnownEntrySpriteAllocatorProvider } from "../../src/engine/knownEntrySpriteAllocator.ts";
 import { prepareLiveMoveSpriteAllocator } from "../../src/engine/liveMoveSpriteAllocator.ts";
 import { generatedCommandAnimationReplay } from "../../tools/integration/generatedCommandAnimationReplay.ts";
-import { iu120Ages, iu120Extra, ont193ScriptTail } from "../helpers/iu120Rows.ts";
+import { iu120Ages } from "../helpers/iu120Rows.ts";
 
 /** Live age offsets are asserted through the dense proof; durations pin windows. */
 const moves = [
