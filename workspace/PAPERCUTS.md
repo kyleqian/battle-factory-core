@@ -2193,3 +2193,14 @@ delta tool (now `rst197CensusDelta.py --digest`, plus a WORKTREE arm for uncommi
 - **The supervisor's replay job list parser read `regression-pool.txt` one seed per line** (it has several per line: 962 seeds on 49 lines); a killed first launch also left a stale `done` file (rc=143) that read like a failed replay. Count seeds (`assert len == 962`) and clear `done` before relaunching.
 - **Briefs said "never the full npm test" and the closing standard line still said "npm test and npm run build green"** (eqd1): the worker contract's default line conflicts with lane briefs; the brief's restriction wins.
 - **The supervisor's `sleep N; cmd` polls are refused by the tool**; a bounded `timeout 590 bash -c 'while kill -0 PID; do sleep 30; done'` works.
+
+## Worker / supervisor friction, 2026-12-01 run
+
+- **`romReplayWide.sh` reports a ROM frame-cap stop as a divergence** (supervisor, ~15 min): Open seed 2384 is an endless stall; the drive stopped at the default 80,000-frame ROM cap (`drive.stop: frame-cap`, 121 / 310 decisions, 0 wide diffs) and the summary showed `divergence` at state 140. `REPLAY_DRIVE_FRAMES=260000` gives 330 / 330. A frame-cap stop should be its own class (or the cap should follow the engine's frame count).
+- **Parallel `queue.sh on` / `queue.sh off` scoring runs share `.score-<N>.sh` temp names** (t2k20): one cell failed and was re-run alone.
+- **A fresh worktree has no `.integration/`; the scoring runners fail on the first write** instead of creating it (t2k20).
+- **`t2k4/probe.sh` defaults to SPAN -40:900 and cuts late windows** (t2k20: 4 of 17 probes needed a longer span).
+- **Recipe patches disagree on the apply root** (scf2 from `workspace/`, the others from the repository root; t2k20, rec4).
+- **`rank.py` / `wins.py` `step` is relative to the previous window, probes print absolute offsets** (t2k20): the same Dig window reads +3 vs -3.
+- **Every measurement step sed-copies the previous runner** (t2k18 -> t2k19 -> t2k20) with a hard-coded previous-mass table in `totals.py`.
+- **Two 4-5 corpus scoring loops in one foreground call pass the 600 s limit** (msx1, ~10 min): split the nine corpora over several calls. Hits: +1 on the 2026-11-30 entry.

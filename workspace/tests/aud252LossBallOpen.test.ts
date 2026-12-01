@@ -38,7 +38,11 @@ const fixture = JSON.parse(readFileSync(new URL("./fixtures/aud252-loss-itemeffe
 // speed drop by 2 (bisected: the test passes with the constant at 0, fails at 2): faint / item effect SEs / SE_BALL_OPEN -2 -> 0 (the ROM rows 999 / 1060 .. 1228 / 1410, exact), and the select SE 0 -> +2.
 // The select row is the accepted A of the loss message: its spacing from the faint SE is 36 rows in the engine against the ROM's 34 both before (-2 -> 0) and after (0 -> +2), a press-phase residual
 // that the faint's earlier -2 had been cancelling, not a new error. The hold is ROM-lab proven (docs/aud251-s11-scoreboard-refresh.md "sdn1" / "sdn2"), so the pin follows it: 7 of 8 rows exact.
-const DELTAS: Record<string, number[]> = { "1914": [0, 2, 0, 0, 0, 0, 0, 0], "2230": [0, -3, 0, 0, 0, 0, 0, -1] };
+// fix3 (2026-12-01, bisected: b86181d70 frs1; before it 662854552 passes): seed 2230's select SE row -3 -> -4. NOT an engine row move: this replay has no ROM drive, so the loss message is dismissed on the first EVEN absolute
+// frame at or after it becomes acceptable (soundCensusRomReplay dismissPress, `frame % 2 === 0`), and frs1's later SLP-head action shifts the whole run's absolute frames by +5 (last decision commit 21011 -> 21016), flipping the
+// parity: the engine's accept moment is 554 rows after the commit in both trees (presses at absolute 22126 / 22130, both even), the sampled row 555 -> 554. The ROM's select is 558, so -4 is the parity-free residual (the engine's
+// loss message is acceptable 4 rows before the ROM's accept) and the -3 pins of 11-22 / 11-29 were the other parity; the faint, the item effect's five SEs and SE_BALL_OPEN rows are unchanged (0 x6, -1), frs1 is lab-proven.
+const DELTAS: Record<string, number[]> = { "1914": [0, 2, 0, 0, 0, 0, 0, 0], "2230": [0, -4, 0, 0, 0, 0, 0, -1] };
 // 2026-11-22 run (supervisor, measured on master b355f434f): the seed-2230 select row moved -4 -> -3, toward the ROM; the other rows are unchanged.
 const script = new URL("../tools/integration/soundCensusRomReplay.ts", import.meta.url).pathname;
 
