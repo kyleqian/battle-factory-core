@@ -103,6 +103,8 @@ harness at `oracle/BATTLE_LAB.md` and `oracle/battle_lab.py`.
 
 ## Lab compare (ROM vs engine timing of a lab)
 
+Corpus-level scoring (nine T2 corpora, ON / OFF, one detached command): `tools/integration/score9/score9.sh NAME both` then `--wait NAME`; see `tools/integration/README.md`.
+
 One tool for the sound / presentation timing loop: `tools/integration/labCompare.sh [--scene auto|on|off|both] [--out DIR] [--span A:B] [--rows] [--no-prints] [--reuse-rom] [--rom-from DIR]... LAB.json...`
 (`--help` for the rest). Per lab it runs the ROM probe (`hcr3mProbe.py` script rows with exec flags and `gAnimScriptActive`, `soundEventProbe.py lab` SEs) and the engine
 (`b4mEngine.ts`: presentation commands with timing, sounds), into a fresh `.integration/evidence/labcmp/<timestamp>/` (never `/tmp`), and prints one table per lab:
