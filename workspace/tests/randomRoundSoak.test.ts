@@ -1138,7 +1138,8 @@ describe("Milestone M-B step 2: effectiveness-aware winning policy", () => {
       // ROM labs lsd2-dtcap-first-on / swords-dance-cap-wontincrease-off 2206 -> 2266; the exploring presses land on new phases): 39428 / turn 22 -> 41951 / turn 25; same battle 2 / depth 1 / OK / roundLost. A trajectory pin, not a ROM frame.
       // + sse1 (Scene OFF Speed Boost / stat-berry tails after a hit, ROM labs sse1-*-off): re-pinned on the merged tree: 41951 -> 41955 (turn 25, battle 2 / depth 1 / OK / roundLost unchanged).
       // + ofp1 (Scene OFF Speed Boost after a print-ended action: a pause before its stats-change; player Splash body pause): 41955 -> 41841 (turn 25, battle 2 / depth 1 / OK / roundLost unchanged; a trajectory pin, not a ROM frame).
-      frames: 41841,
+      // spb2 (Speed Boost after a missed head, Scene OFF turn end -6 rows once in this trajectory): 41841 -> 41833 (turn 25, battle 2 / depth 1 / OK / roundLost unchanged; a trajectory pin, not a ROM frame).
+      frames: 41833,
       outcome: "OK",
       endState: "roundLost",
       maxBattleDepth: 1,

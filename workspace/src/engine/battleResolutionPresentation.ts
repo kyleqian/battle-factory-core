@@ -2698,7 +2698,18 @@ const BERRY_AFTER_PRINT_DISPATCH_ROWS = 12;
 const SPEED_BOOST_AFTER_MULTIHIT_PRINT_EXTRA_ROWS = 4;
 const BERRY_AFTER_SPEED_BOOST_PRINT_ROWS = 1;
 const BERRY_STAT_RAISE_LABELS: ReadonlySet<string> = new Set(["BattleScript_BerryStatRaiseEnd2", "BattleScript_BerryStatRaiseDoStatUp", "BattleScript_StatUp"]);
-function insertSpeedBoostAfterPrintPause(events: readonly BattleKernelSemanticEvent[], commands: BattleResolutionPresentationCommand[]): void {
+/**
+ * spb2 (labs spb2-kc-{player,opponent}-{on,off}; Scene ON): the Speed Boost stat animation after a MISSED head (`BattleScript_PrintMoveMissed` resultmessage, then `BattleScript_MoveEnd` rows) plays its SE 13 rows after
+ * the first MoveEnd row (MoveEnd+0 at M, `BattleScript_SpeedBoostActivates`+0 at M+8, its `playanimation` M+9, SE 239 M+13); the engine started the stats-change command at M (SE M+7), so a pause precedes it.
+ */
+const SPEED_BOOST_AFTER_MISS_PAUSE_ROWS_ON = 6;
+function speedBoostAfterMissHead(events: readonly BattleKernelSemanticEvent[], requestAt: number): boolean {
+  let first = requestAt;
+  while (first - 1 >= 0 && events[first - 1]!.payload.kind === "set-battler-sprite-visibility" && events[first - 1]!.provenance?.opcodeName === "B_SCR_OP_MOVEEND") first -= 1;
+  const head = events[first - 1]?.payload;
+  return head?.kind === "message" && head.messageId === "STRINGID_ATTACKMISSED";
+}
+function insertSpeedBoostAfterPrintPause(events: readonly BattleKernelSemanticEvent[], commands: BattleResolutionPresentationCommand[], sceneOn = false): void {
   for (let index = commands.length - 1; index >= 1; index -= 1) {
     const command = commands[index]!;
     if (command.type !== "stats-change") continue;
@@ -2707,6 +2718,16 @@ function insertSpeedBoostAfterPrintPause(events: readonly BattleKernelSemanticEv
     const requestLabel = request?.provenance?.sourceLabel;
     const berry = requestLabel === "BattleScript_StatUp";
     if (request === undefined || (requestLabel !== "BattleScript_SpeedBoostActivates" && !berry) || request.payload.kind !== "animation") continue;
+    if (sceneOn) {
+      if (berry || !speedBoostAfterMissHead(events, at)) continue;
+      commands.splice(index, 0, Object.freeze({
+        type: "move-animation" as const,
+        eventSequence: command.eventSequence,
+        battler: command.battler,
+        timing: Object.freeze({ minimumFrames: SPEED_BOOST_AFTER_MISS_PAUSE_ROWS_ON }),
+      }));
+      continue;
+    }
     let first = at;
     if (berry) {
       while (first - 1 >= 0 && BERRY_STAT_RAISE_LABELS.has(events[first - 1]!.provenance?.sourceLabel ?? "")) first -= 1;
@@ -5487,6 +5508,26 @@ function sceneOffPerishCountTurnEnd(
     return previous.provenance?.sourceLabel === "BattleScript_EffectSplash" || previous.payload.messageId === "STRINGID_FAINTINTHREE";
   }
   return false;
+}
+/**
+ * spb2 (T2X seed 4037, ROM probes): a turn that ends on the Speed Boost print after a missed head clears its box sooner than the generic 8-row turn end plus the stat animation's row count: ROM MoveEnd+0x9 -> the next
+ * action's first row is 11 rows after the 13-row-late SE in Scene ON (the engine's SE moved 6 rows by the pause above, so its chain end trims 3 net) and 6 rows shorter in Scene OFF (SE 239 exact; the next
+ * turn's first hit was +5..+7). The Dig labs' boundary is 3 rows longer in both scenes (the opponent AI's choose-move exchange, ex2 flips at MoveEnd+0x9) and keeps that residual.
+ */
+const SPEED_BOOST_MISS_TURN_END_TRIM_ROWS_ON = 3;
+const SPEED_BOOST_MISS_TURN_END_TRIM_ROWS_OFF = 6;
+function speedBoostMissTurnEndTrim(
+  commands: readonly BattleResolutionPresentationCommand[],
+  events: readonly BattleKernelSemanticEvent[],
+  sceneOn: boolean,
+): number {
+  const printed = commands[commands.length - 1];
+  if (printed?.type !== "message") return 0;
+  const at = events.findIndex((event) => event.sequence === printed.eventSequence);
+  if (events[at]?.provenance?.sourceLabel !== "BattleScript_SpeedBoostActivates" || events[at]!.payload.kind !== "message") return 0;
+  const request = events[at - 1];
+  if (request?.provenance?.sourceLabel !== "BattleScript_SpeedBoostActivates" || request.payload.kind !== "animation" || !speedBoostAfterMissHead(events, at - 1)) return 0;
+  return sceneOn ? SPEED_BOOST_MISS_TURN_END_TRIM_ROWS_ON : SPEED_BOOST_MISS_TURN_END_TRIM_ROWS_OFF;
 }
 export function turnEndTimingAfterRelease(
   commands: readonly BattleResolutionPresentationCommand[], events: readonly BattleKernelSemanticEvent[],
@@ -9341,7 +9382,7 @@ export function projectBattleResolutionCommands(
     }
     commands.splice(0, commands.length, ...ordered);
   }
-  if ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0) insertSpeedBoostAfterPrintPause(events, commands);
+  insertSpeedBoostAfterPrintPause(events, commands, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0);
   for (let index = 1; index < commands.length - 1; index += 1) {
     const command = commands[index]!;
     if (command.type !== "stat") continue;
@@ -9388,10 +9429,12 @@ export function projectBattleResolutionCommands(
     const lastHp = commands[commands.length - 1];
     const baseTurnEnd = lastHp?.type === "hp" && lastHp.timing === SHELL_BELL_HP_TIMING ? SHELL_BELL_TURN_END_TIMING
       : turnEndTimingAfterRelease(commands, events);
+    const speedBoostMissTrim = speedBoostMissTurnEndTrim(commands, events, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0);
     commands.push(Object.freeze({
       type: "turn-end",
       timing: sceneOffMissTurnEnd(commands, events, beforeRules) ? Object.freeze({ minimumFrames: baseTurnEnd.minimumFrames + SCENE_OFF_MISS_TURN_END_ROWS })
         : sceneOffPerishCountTurnEnd(commands, events, beforeRules) ? Object.freeze({ minimumFrames: baseTurnEnd.minimumFrames - SCENE_OFF_PERISH_COUNT_TURN_END_TRIM_ROWS })
+        : speedBoostMissTrim > 0 ? Object.freeze({ minimumFrames: baseTurnEnd.minimumFrames - speedBoostMissTrim })
         : baseTurnEnd,
     }));
   }
