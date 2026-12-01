@@ -1,0 +1,14 @@
+diff --git a/src/engine/battleResolutionPresentationRender.ts b/src/engine/battleResolutionPresentationRender.ts
+index b18d80d75..6d4a6fc35 100644
+--- a/src/engine/battleResolutionPresentationRender.ts
++++ b/src/engine/battleResolutionPresentationRender.ts
+@@ -1708,7 +1708,8 @@ export function liveMoveHitTailRows(command: Extract<BattleResolutionPresentatio
+   const request = command.animation;
+   if (request === undefined) return 0;
+   if ((command.timing.bodyLeadFrames ?? 0) === 0) return liveSubstituteSwapApplies(request, field) === true ? 0 : LIVE_MOVE_LEADLESS_TAIL_ROWS.get(request.moveId) ?? 0;
+-  const table = HIE5_RESTORE_HP_BODY_TAIL_ROWS.get(request.moveId) ?? HPD4_BODY_TAIL_ROWS.get(request.moveId) ?? STA5_STATUS_BODY_TAIL_ROWS.get(request.moveId) ?? LSE2_BODY_TAIL_ROWS.get(request.moveId);
++  const sta5 = liveSubstituteSwapApplies(request, field) === true ? undefined : STA5_STATUS_BODY_TAIL_ROWS.get(request.moveId);
++  const table = HIE5_RESTORE_HP_BODY_TAIL_ROWS.get(request.moveId) ?? HPD4_BODY_TAIL_ROWS.get(request.moveId) ?? sta5 ?? LSE2_BODY_TAIL_ROWS.get(request.moveId);
+   if (table !== undefined) return table;
+   if (bodyCLeadRuleApplies(request.moveId)) return liveSubstituteSwapApplies(request, field) === true ? 0 : C_LEAD_WINDOW_ADJUST.get(request.moveId) ?? 0;
+   const gapPrint = bodyGapPrintRuleApplies(request.moveId);
