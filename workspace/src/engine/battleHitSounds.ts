@@ -14,7 +14,7 @@ import {
 } from "./screenSounds.ts";
 import { factoryBattleBgm } from "./battleStartSounds.ts";
 import { animSoundPan2, emitSound } from "../audio/soundEvents.ts";
-import { battleResolutionCommandDuration, currentCommandField, LIVE_MOVE_LEADLESS_TAIL_ROWS, liveMoveSourceAge, moveBodyExtraRows, presentedMoveDurationOnSoundClock } from "./battleResolutionPresentationRender.ts";
+import { battleResolutionCommandDuration, currentCommandField, LIVE_MOVE_LEADLESS_TAIL_ROWS, liveMoveHitTailRows, liveMoveSourceAge, moveBodyExtraRows, presentedMoveDurationOnSoundClock } from "./battleResolutionPresentationRender.ts";
 import type { BattleKernelSemanticEvent } from "./battleDecisionBoundary.ts";
 import { BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS } from "./battleScriptSourceConstants.ts";
 import { FUTURE_SIGHT_HIT_COMMAND_FRAMES } from "./battleResolutionPresentation.ts";
@@ -81,6 +81,14 @@ function effectivenessSong(segment: BattleResolutionSegment, eventSequence: numb
   return null;
 }
 
+/**
+ * ctr1: a leadless body with a hit tail row (Mirror Coat, ON) schedules its hit SE from the body command like a lead body: the ROM's `effectivenesssound` runs
+ * 2 rows before the presented hit command (labs dbk1-mc-{foe,plr}-on: SE 13 ROM 440 / 448, hit command 441 / 449), which a sound scheduled from the hit command cannot reach.
+ */
+function leadlessTailBodyOwnsHitSe(command: Extract<BattleResolutionPresentationCommand, { type: "move-animation" }>, state: BattleResolutionPresentationState | null): boolean {
+  return state !== null && (command.timing.bodyLeadFrames ?? 0) === 0 && !EXPLOSION_FAMILY_MOVE_IDS.has(command.animation?.moveId ?? -1) && liveMoveHitTailRows(command, currentCommandField(state)) > 0;
+}
+
 /** Called once per collected tick with the round's resolution presentation before and after the tick; write-only. */
 export function emitBattleHitSounds(
   before: BattleResolutionPresentationState | null,
@@ -104,7 +112,7 @@ export function emitBattleHitSounds(
       if (explosionSong !== null) scheduleAfter(Math.max(0, duration), () => playPannedSe(explosionSong.song, next.battler === 0 ? SE_PAN_PLAYER : SE_PAN_OPPONENT));
       return;
     }
-    if (next === undefined || next.type !== "hit-animation" || duration === null || (command.timing.bodyLeadFrames ?? 0) === 0) return;
+    if (next === undefined || next.type !== "hit-animation" || duration === null || ((command.timing.bodyLeadFrames ?? 0) === 0 && !leadlessTailBodyOwnsHitSe(command, after))) return;
     const song = effectivenessSong(segment, next.eventSequence);
     if (song === null) return;
     const panBattler = song.weatherLoop ? 0 : next.battler;
@@ -143,7 +151,7 @@ export function emitBattleHitSounds(
   if (command.type === "hit-animation") {
     const previous = segment.commands[segment.commands.indexOf(command) - 1];
     if (previous?.type === "general-animation" && previous.animation === "FUTURE_SIGHT_HIT" && sceneLag(segment) > 0) return;
-    if (previous?.type === "move-animation" && (previous.timing.bodyLeadFrames ?? 0) > 0) return;
+    if (previous?.type === "move-animation" && ((previous.timing.bodyLeadFrames ?? 0) > 0 || leadlessTailBodyOwnsHitSe(previous, after))) return;
     if (previous?.type === "move-animation" && EXPLOSION_FAMILY_MOVE_IDS.has(previous.animation?.moveId ?? -1) && sceneLag(segment) > 0) return;
     const song = effectivenessSong(segment, command.eventSequence);
     if (song !== null) {
