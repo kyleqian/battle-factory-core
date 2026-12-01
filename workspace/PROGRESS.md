@@ -5,6 +5,11 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-12-01 — dbk1 worker (ts lane): Destiny Bond KO chain faint cry + Mirror Coat KO faint cry (ISSUES #219)
+
+- **Did:** c60792dda Destiny Bond print lead / hold (T2Y ON -22 / OFF -22, T2U ON -12 / OFF -46); d9ddac667 Mirror Coat ON tail 5 (T2T ON -20, labs exact, shb1 item lead 6 -> 1). Census 0..199 digest identical; T2S held out 1,594 / 269.
+- **Next:** Mirror Coat hit SE 13 +2 / SE 207 +1..3 (SE from the body); two pre-existing red tests (aud252 seed 2230, liveEndeavorAdapter). Details: docs/aud251-s11-scoreboard-refresh.md "dbk1".
+
 ## 2026-12-01 — CAX31 daily run (supervisor, Opus 5.5, 2026-11-30 13:30 -> 2026-12-01 05:30 UTC): wind-down: sound timing down on all nine corpora (tuning ON -18 % / OFF -13 %, T2W ON -36 %, held-out T2S -5 % / -5 %); ~25 timing rules landed with ROM labs; no battle-rule change
 
 - **State:** master clean, no push. **No DEFERRED items.** Final engine `ddf067cca` (later commits: tests / docs / recipes only). **ENGINE_BUILD `eb-8b11f81bf02bc58f`** (dist-lib of `5c92c7491`; tell the website).
