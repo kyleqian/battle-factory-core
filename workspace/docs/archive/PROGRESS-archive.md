@@ -1,3 +1,29 @@
+## 2026-12-01 — fcr1 (ts worker, main tree): target faint cry after a recoil KO `98ab5e32d`, Scene ON faint SE after a confusion self-hit KO `ffe1bc77a`
+- **State:** master, no push; census 0..199 both scenes eventsDigest identical vs `81d098cff`; ON mass T2 1,531 -> 1,511, T2X 817 -> 813, T2Y 736 -> 718, T2Z 905 -> 901, T2W 1,326 -> 1,296, T2V 1,417 -> 1,411, T2U 515 -> 499, T2T 573 -> 553; OFF T2Y / T2W / T2U / T2T -8 / -10 / -8 / -20; held-out T2S ON 1,740 / OFF 271.
+- **Did:** labs `fcr1-{de,td,sub,conf}-*`, section "fcr1" of `docs/aud251-s11-scoreboard-refresh.md`; pins `tests/fcr1*.test.ts`.
+- **Next:** print after a self-hit KO -3, OFF self-hit labs; see the fcr1 Left list.
+
+## 2026-11-30 — sws1 (ts worker, main tree): swap tail 4 for primary-status bodies `93155697d`, Scene ON Substitute body SEs +1 row `2214f7573`
+- **State:** master, no push; census 0..199 both scenes eventsDigest identical vs `81d098cff`; ON mass T2W 1,355 -> 1,326, T2V 1,420 -> 1,417, T2 1,531 / T2X 817 / T2Y 736 / T2Z 905 / T2U 515 / T2T 573 unchanged; held-out T2S ON 1,750.
+- **Did:** labs `sws1-jynx-*-player-on`, section "sws1" of `docs/aud251-s11-scoreboard-refresh.md`; Sing / Thunder Wave / Toxic / Lovely Kiss swap tail 4 (hit bodies stay 5); Substitute ON body SEs exact.
+- **Next:** Dream Eater tail (opposite signs, not fitted), Confuse Ray 268 / 269, Toxic's own status SE +7, lead 5 (T2T s8651 d8) not reached.
+- **Notes:** a negative tick lead drops sounds; move the script-clock start instead.
+
+## 2026-11-30 — dlk1 (ts worker, main tree): a subbed attacker's body SEs -2 / hit SE 13 -5 fixed (swap sound clock +2, composite post rows 5)
+- **State:** master, no push; census 0..199 both scenes eventsDigest identical vs `81d098cff`; ON mass T2W 2,017 -> 1,389 (s2440 828 -> 200), T2 1,531, T2V 1,626, others unchanged; OFF unchanged; held-out T2S ON 1,750.
+- **Did / Next:** labs `dlk1-jynx-bodies-player-on`, `dlk1-foe-jynx-doll-on` (ROM-only), section "dlk1" of `docs/aud251-s11-scoreboard-refresh.md`; Left: Dream Eater wants tail 6 / Lovely Kiss 4, Substitute body SEs -1, lead 5 not reached.
+
+## 2026-11-30 — rsx1 (ts worker, main tree): (a) Recover / Milk Drink body SEs `f85a572ad`, (c) Explosion / Self-Destruct attacker faint cry `83f2ee3b9`; (b) Shadow Ball rejected
+- **State:** master, no push; census 0..199 both scenes eventsDigest identical vs `81d098cff`; mass ON / OFF T2 1,557 / 233, T2Y 736 / 124, T2Z 905 / 151, T2V 1,670 / 243, T2U 499 / 169, T2T 573 / 114 (T2X, T2W unchanged), held-out T2S 1,750 / 271.
+- **Did / Next:** section "rsx1" of `docs/aud251-s11-scoreboard-refresh.md`; Left: ON attacker "fainted!" print -2, Moonlight / Synthesis unlabbed.
+
+## 2026-11-30 — rec3 (ts worker, main tree): btp3 / rdg1 / tsb1 landed (`926729725` / `df2013e7a` / `757414762`), one commit per recipe
+- **State:** master clean, no push; engine now `757414762`. Census 0..199 both scenes eventsDigest identical vs `81d098cff`; typecheck / test:gate (361 files / 2,851) / build green.
+- **Did:** ON / OFF mass T2 1,575 / 241, T2X 915 / 272, T2Y 744 / 143, T2Z 999 / 168, T2W 2,017 / 159, T2V 1,742 / 263, T2U 537 / 187, T2T 587 / 117, held-out T2S 1,798 / 277 (all down but T2W OFF +2: 7-row controller-wait variant). Section "rec3" of `docs/aud251-s11-scoreboard-refresh.md`.
+- **Next:** handoff "Next work" items 0 / t2k17 leads; handoff item 00 is done (the recipes are landed).
+
+---
+
 ## 2026-11-30 — rsk1 (ts worker): Rough Skin recoil print right after the hit's bar, +7 -> 0 (`5f617ca7b`)
 - **State:** typecheck, test:gate, build green; labs exact (flc1-hb-rough-pl-s1 ON 225 / OFF 208); 16 corpus cells identical base -> after (0 missing / 0 extra), census 0..199 eventsDigest identical both scenes. Pin `tests/rsk1RoughSkinAfterHit.test.ts`.
 - **Did:** psm1's 10-row Rough Skin tail counted the 7-row lead twice when the hit's own bar precedes it (tail 3 then); with a print between it stays 10. Section "rsk1" in `docs/aud251-s11-scoreboard-refresh.md`.

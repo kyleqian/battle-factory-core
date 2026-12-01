@@ -5,29 +5,17 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
-## 2026-12-01 — fcr1 (ts worker, main tree): target faint cry after a recoil KO `98ab5e32d`, Scene ON faint SE after a confusion self-hit KO `ffe1bc77a`
-- **State:** master, no push; census 0..199 both scenes eventsDigest identical vs `81d098cff`; ON mass T2 1,531 -> 1,511, T2X 817 -> 813, T2Y 736 -> 718, T2Z 905 -> 901, T2W 1,326 -> 1,296, T2V 1,417 -> 1,411, T2U 515 -> 499, T2T 573 -> 553; OFF T2Y / T2W / T2U / T2T -8 / -10 / -8 / -20; held-out T2S ON 1,740 / OFF 271.
-- **Did:** labs `fcr1-{de,td,sub,conf}-*`, section "fcr1" of `docs/aud251-s11-scoreboard-refresh.md`; pins `tests/fcr1*.test.ts`.
-- **Next:** print after a self-hit KO -3, OFF self-hit labs; see the fcr1 Left list.
+## 2026-12-01 — CAX31 daily run (supervisor, Opus 5.5, 2026-11-30 13:30 -> 2026-12-01 05:30 UTC): wind-down: sound timing down on all nine corpora (tuning ON -18 % / OFF -13 %, T2W ON -36 %, held-out T2S -5 % / -5 %); ~25 timing rules landed with ROM labs; no battle-rule change
 
-## 2026-11-30 — sws1 (ts worker, main tree): swap tail 4 for primary-status bodies `93155697d`, Scene ON Substitute body SEs +1 row `2214f7573`
-- **State:** master, no push; census 0..199 both scenes eventsDigest identical vs `81d098cff`; ON mass T2W 1,355 -> 1,326, T2V 1,420 -> 1,417, T2 1,531 / T2X 817 / T2Y 736 / T2Z 905 / T2U 515 / T2T 573 unchanged; held-out T2S ON 1,750.
-- **Did:** labs `sws1-jynx-*-player-on`, section "sws1" of `docs/aud251-s11-scoreboard-refresh.md`; Sing / Thunder Wave / Toxic / Lovely Kiss swap tail 4 (hit bodies stay 5); Substitute ON body SEs exact.
-- **Next:** Dream Eater tail (opposite signs, not fitted), Confuse Ray 268 / 269, Toxic's own status SE +7, lead 5 (T2T s8651 d8) not reached.
-- **Notes:** a negative tick lead drops sounds; move the script-clock start instead.
-
-## 2026-11-30 — dlk1 (ts worker, main tree): a subbed attacker's body SEs -2 / hit SE 13 -5 fixed (swap sound clock +2, composite post rows 5)
-- **State:** master, no push; census 0..199 both scenes eventsDigest identical vs `81d098cff`; ON mass T2W 2,017 -> 1,389 (s2440 828 -> 200), T2 1,531, T2V 1,626, others unchanged; OFF unchanged; held-out T2S ON 1,750.
-- **Did / Next:** labs `dlk1-jynx-bodies-player-on`, `dlk1-foe-jynx-doll-on` (ROM-only), section "dlk1" of `docs/aud251-s11-scoreboard-refresh.md`; Left: Dream Eater wants tail 6 / Lovely Kiss 4, Substitute body SEs -1, lead 5 not reached.
-
-## 2026-11-30 — rsx1 (ts worker, main tree): (a) Recover / Milk Drink body SEs `f85a572ad`, (c) Explosion / Self-Destruct attacker faint cry `83f2ee3b9`; (b) Shadow Ball rejected
-- **State:** master, no push; census 0..199 both scenes eventsDigest identical vs `81d098cff`; mass ON / OFF T2 1,557 / 233, T2Y 736 / 124, T2Z 905 / 151, T2V 1,670 / 243, T2U 499 / 169, T2T 573 / 114 (T2X, T2W unchanged), held-out T2S 1,750 / 271.
-- **Did / Next:** section "rsx1" of `docs/aud251-s11-scoreboard-refresh.md`; Left: ON attacker "fainted!" print -2, Moonlight / Synthesis unlabbed.
-
-## 2026-11-30 — rec3 (ts worker, main tree): btp3 / rdg1 / tsb1 landed (`926729725` / `df2013e7a` / `757414762`), one commit per recipe
-- **State:** master clean, no push; engine now `757414762`. Census 0..199 both scenes eventsDigest identical vs `81d098cff`; typecheck / test:gate (361 files / 2,851) / build green.
-- **Did:** ON / OFF mass T2 1,575 / 241, T2X 915 / 272, T2Y 744 / 143, T2Z 999 / 168, T2W 2,017 / 159, T2V 1,742 / 263, T2U 537 / 187, T2T 587 / 117, held-out T2S 1,798 / 277 (all down but T2W OFF +2: 7-row controller-wait variant). Section "rec3" of `docs/aud251-s11-scoreboard-refresh.md`.
-- **Next:** handoff "Next work" items 0 / t2k17 leads; handoff item 00 is done (the recipes are landed).
+- **State:** master clean, no push. **No DEFERRED items.** Final engine `ddf067cca` (later commits: tests / docs / recipes only). **ENGINE_BUILD `eb-8b11f81bf02bc58f`** (dist-lib of `5c92c7491`; tell the website).
+  Evidence `.integration/validation/sv-20261130/`; briefs + supervisor ledger `.integration/briefs/` (`supervisor-notes.txt`). Run start: master `207e77d86` (no Mac delivery); oracles current; luck day 15: no design left to run.
+- **Website (Mac):** no API change; no new audio files. **Play changes (older recorded games replay on their own build only):** ROM-measured sound / print timing in both scenes (each shifts later presses): a move used behind the attacker's own Substitute (swap sound clock and tail), Rest's prints, faint cries after a recoil double KO / a confusion self-hit KO / an Explosion, Chesto / Lum after a sleep move, Shell Bell after Earthquake, the foe's Intimidate send-in, Steel Wing / Flatter sounds, Pursuit into a Substitute switch-out (Scene ON draws the swap after the hit), Baton Pass send-ins, Roar drag-ins. One Scene OFF press gate: the party menu after an Explosion faint opens 2 rows later (ROM).
+- **Sound (S11):** nine corpora, 0 missing / 0 extra everywhere, all seeds aligned. ON / OFF mass, run start (`81d098cff`) -> final: **T2 1,590 -> 1,489 / 250 -> 235; T2X 935 -> 803 / 290 -> 262; T2Y 744 -> 718 / 143 -> 116; T2Z 1,007 -> 891 / 168 -> 149; T2W 2,017 -> 1,286 / 157 -> 140; T2V 1,792 -> 1,371 / 275 -> 243; T2U 541 -> 489 / 199 -> 161; T2T 587 -> 535 / 117 -> 92; held-out T2S 1,815 -> 1,724 / 285 -> 271** (never tuned on, no window read). Steps (sections of `docs/aud251-s11-scoreboard-refresh.md`): rec3 (btp3 / rdg1 / tsb1 recipes), sdn1, eqd1, psb1, spw1, lfo1, rsx1, dlk1 (largest: an attacker behind its Substitute, T2W ON -628), hyp1, rst1, rhp1, ofr1, sws1, fsw1, mix1, fcr1, itm1; tests fix2; measurement sdn2, t2k18, t2k19, pft1. Census 0..199 eventsDigest identical on every fold and on the final engine vs `81d098cff` (both scenes, 0 type-sequence changes): no battle-rule change this run.
+- **Gameplay coverage (item 0d):** run-start ROM replay on `207e77d86` **44 / 44** (1,737 states) + **127 / 127** stages, Open line **7 / 7** (105 states) + opl3 **7 / 7** (`docs/replay-ledger.md`). No wind-down replay (no rule change).
+- **Cleanup:** cln23 (25 aud251 sections of 11-28 to `docs/archive/`); 87 unreferenced evidence folders untouched since 11-29 13:00 compressed to tested `.tar.zst` (20 GB freed; `sv-20261130/compress-list.txt`); `sv-20261127` deleted (three-run rule).
+- **Judgments (reversible):** itm1's foe Intimidate send-in SE landed although its two `pau5-opp-*` sibling labs moved 15 / 17 -> 19 / 19 (those labs carry a separate ~10-row anchor offset; the switch labs and four corpora improved; T2 OFF +2 is one contrary window); fsw1's Flatter confetti step lag 3 is a measured CPU-load term (D4 faithful timing); rsx1 rejected Shadow Ball's hit SE 13 +1 (T2Z +14). Test re-pins toward the ROM: scf117 StatDown anchor (sdn1; ROM SE A+4, glyph A+78), snd3 Baton Pass ball 551 (ROM 550), aud252 seed 1914, aud248 Superpower, fsl1 Harden 1712 (ROM), off121 / sa125 Rest 38 rows.
+- **Gates (final engine `ddf067cca`, tree `5c92c7491`):** vanilla 0:20 OFF **20 / 20**, ON **20 / 20**; 0:60 default / winning / winning-swap **60 / 60** each; varied-RNG winning carry 0 / 14 / 28 + winning-swap carry 0 **100 / 100** each (0 crash / 0 hang). Full suite **17,817 passed / 1 failed** (2,141 files; 2 workers) -> the fsl1 Harden pin re-pinned to the ROM row (`5c92c7491`). Mid-run full suites: `e31e6500c` 17,727 / 4 (-> fix2), `d7d7249e7` 17,747 / 0, `67a7a58a7` 17,767 / 0, `31e8414fc` 17,778 / 0, `ba2e972dd` 17,793 / 0. typecheck / build / build:lib 0. `play:random --minutes 10 --scene both --lobby-new-challenge`: ON 31 battles / 10 swaps, OFF 65 / 26; **0 page / console / contained errors, 0 overlays**, 0 Lobby / stall / crash restarts.
+- **Next:** handoff "Next work" item 00 (land the pft1 recipes: T2T ON -90), then t2k19's remaining leads and the steps' "Left" (handoff Status block). T2S stays held out.
 
 ---
 
