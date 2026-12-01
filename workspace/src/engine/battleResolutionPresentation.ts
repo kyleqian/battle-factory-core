@@ -2263,7 +2263,12 @@ const SCENE_OFF_SEMI_INVULNERABLE_HIDE_LEAD = 2;
  * sta3 (docs/aud249-general-anim-sounds.md): the next action's first print after the MoveEnd receipts. STRINGID_PKMNISCONFUSED is
  * BattleScript_MoveUsedIsConfused's first instruction (attackcanceler jumps there: u = 2), ROM-measured as the same E + 1 + d + n + 6 + u.
  */
-export const ACTION_TRANSITION_NEXT_PRINTS: ReadonlySet<string> = new Set(["STRINGID_USEDMOVE", "STRINGID_PKMNISCONFUSED", "STRINGID_PKMNFASTASLEEP", "STRINGID_PKMNINLOVE", "STRINGID_PKMNHEALEDCONFUSION", "STRINGID_PKMNISPARALYZED", "STRINGID_PKMNLOAFING", "STRINGID_PKMNFLINCHED"]);
+/**
+ * tnt1 (ROM labs tnt1-taunt-{sand-foe,plr}-{on,off}, T2X s6687 d7): a Taunt-blocked status move prints `BattleScript_MoveUsedIsTaunted`'s `printstring STRINGID_PKMNCANTUSEMOVETAUNT` (battle_scripts_1.s:3580,
+ * attackcanceler jumps there like MoveUsedIsConfused) instead of the used print, so it is the next action's first print after the MoveEnd receipts: the engine opened it 12 rows before the ROM's first glyph
+ * and the press that closes the box (`\p`) landed 17 frames early in the corpus.
+ */
+export const ACTION_TRANSITION_NEXT_PRINTS: ReadonlySet<string> = new Set(["STRINGID_USEDMOVE", "STRINGID_PKMNISCONFUSED", "STRINGID_PKMNFASTASLEEP", "STRINGID_PKMNINLOVE", "STRINGID_PKMNHEALEDCONFUSION", "STRINGID_PKMNISPARALYZED", "STRINGID_PKMNLOAFING", "STRINGID_PKMNFLINCHED", "STRINGID_PKMNCANTUSEMOVETAUNT"]);
 /**
  * chg4 (ROM labs chg4-dig-lightscreen-{on,off}; docs/aud251-s11-scoreboard-refresh.md "chg4"): the first charging turn of Dig / Fly / Solar Beam ... that follows another
  * action in the same turn is a transition print too. Its empty box (BattleScriptFirstChargingTurn's STRINGID_EMPTYSTRING3, u = its execution) is placed as the used print:
