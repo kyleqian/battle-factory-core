@@ -5,6 +5,11 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## rcb1 (ts lane) - Rest + Chesto -> the foe's next used print carries its script rows u (203ef1831), Scene ON
+- Sleep-cure icon 12 rows -> 1 + 1 + 6 + 1 + u (Ice Beam / Body Slam u 6 -> 15, Earthquake 2 -> 11): ROM labs exact (tnm1 Seismic Toss, ceh1 Ice Beam, new rcb1 Body Slam / Earthquake); score9 ON 8,158 -> 8,092 (T2Y -45), held-out T2R identical, census 0..199 digest identical.
+- Scene ON only: OFF's Rest -> Chesto berry print is +5 on its own (ROM 127 / ENG 132), the u term is right there too but exposed it (T2Y / T2T OFF +6 / +12 ungated).
+- Left: fix the OFF +5, drop the gate. Details docs/aud251-s11-scoreboard-refresh.md "rcb1".
+
 ## ceh1 (ts lane) - dtm1's confusion-end-head body clock generalized to every plain 7 - L body (eb82846d8)
 - Rock Slide set replaced by the source rule: Scene ON first action opening with ConfusedNoMore keeps the plain 7 - L clock for any plain body. ROM labs exact: Crunch / Ice Beam / Body Slam +2 -> 0, Earthquake -3 -> +1 (print-relative 0); T2 ON 4,841 / 1,417 -> 4,852 / 1,395, rest and held-out T2R (1,817 / 3,178; OFF 442 / 85) identical; census 0..199 digest identical.
 - Left: status body (Toxic / Leech Seed) head never aligned; wake / thaw heads unmeasured; t2k21 lead 10b (Rest + Chesto -> Ice Beam -3) reproduced by lab ceh1-restchesto-ib-player-on (move-dependent), rule not landed. Details docs/aud251-s11-scoreboard-refresh.md "ceh1".
