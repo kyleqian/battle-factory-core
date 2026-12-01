@@ -18,16 +18,14 @@ stars (ages 96 / 106, 61 ticks) and the thin ring (ages 167 .. 198, clipped at t
 ## Epoch (hie2b: drift-free; age 0 = the first identity rotation display)
 
 `battleResolutionPresentationRender.ts heldItemEffectAge0Frames`: **age 0 = command start + (command `minimumFrames` - 204)**, one rule for every
-path: restart (Sitrus, Leftovers; 229) 25, continuation (Shell Bell; 223) 19, cure berry after its status command (Cheri; 192) -12.
+path: restart (Sitrus, Leftovers; 229) 25, continuation (Shell Bell; 223) 19, cure berry after its status command (Cheri; 190) -14 (Chesto; 192) -12 (hie5 corrected the Cheri figure).
 The ROM's first print glyph is exactly age 0 + 204 (`SITRUS_ITEM_HEAL_TEXT_FIRST_AGE`) and the command lasts until that print.
 
 hie2 first fitted 34 / 36 / 8 by comparing app frame N with ROM frame N. Each Scene ON lab is already out of step with the ROM before the
 segment (the app runs 9 - 20 frames ahead; hash alignment, `.integration/evidence/hie2b/offs.py`), so those numbers were the drift-free age 0 plus the lab's own
 pre-segment drift (25 + 9, 19 + 17, -12 + 20; Leftovers 25 + 17 = 42). In an aligned battle they would have drawn the animation 9 - 20 frames late.
 
-Negative age 0 (Cheri): the ROM's animation starts 12 frames before the held-item command, inside the netted 32-frame `status` command. Drawing it
-there would need a second effect on the `status` command (whose own effect is not a general animation), so it is NOT done: the held-item view
-starts at age 12 at the command's first frame, and ages 1 .. 11 (age 0 is identity, so 11 visible frames) are a residual (below).
+Negative age 0 (cure berry): the ROM's animation starts 12 - 14 frames before the held-item command, inside the netted `status` command. hie2 left ages 1 .. 11 undrawn; hie5 (below) draws them.
 
 ## Measured, drift-aware (`.integration/evidence/hie2b/`, ROM = Scene ON oracle)
 
@@ -50,7 +48,7 @@ because it absorbed the drift; that metric is not the criterion here).
 
 ## Residuals
 
-- Cheri: ROM ages 1 .. 11 are drawn inside the preceding 32-frame `status` command (app captures 720 - 730 at +20 differ, <= 964 px at 49,74-97,112: the battler's rotation); not drawn.
+- Cheri: resolved by hie5 (the ROM's first ages are drawn in the status command's tail rows).
 - **Leftovers: hie1's "+8" is not reproduced.** Drift-aware, Leftovers' animation AND the print after it sit at +17 against a pre-segment +16 (hie1's own
   `a1-leftovers-on` capture gives the same: pre +16, print +17), i.e. +1 like Shell Bell, not +8. Nothing is fitted for it. (hie1's figure was probably taken against another lab's offset;
   Leftovers' pre-segment offset +16 differs from Sitrus' +9 by 7.)
@@ -104,3 +102,31 @@ not the criterion; the drift-aware rows above are exact).
 `tests/hie4ItemHealTail.test.ts` (Leftovers / Shell Bell / Sitrus, both scenes; the ordinary hit keeps its 28 floor). Census seeds 0..99, both scenes, base 2cdf86ba3 vs the change (`lsd194Census.sh` + `rst197CensusDelta.py`):
 100 battles, 0 digest / error / command-type-sequence differences in each scene (`eventsDigest` excludes frame timing); 66 / 100 battles changed, all timing fields of item-heal `hp` commands (28 -> 0 floor, -13 .. -25 frames each, plus the dependent totals);
 nothing else moved. No pin keyed on absolute frames moved in the touched tests.
+
+## hie5: a cure berry's first ages are drawn in the status command's tail (ISSUES #220; Scene ON, presentation only)
+
+ROM: `General_HeldItemEffect` starts while the cure berry's `status` command is still running (age 0 = held command length - 204: Cheri 190 -> -14, Chesto 192 -> -12). The app drew `status` for the whole
+command and began the held-item view at age 12 (hie2), so the rotation's first visible ages (1 .. 11 at the time, 1 .. 13 with the corrected Cheri epoch) were missing.
+
+Change (`battleResolutionPresentationRender.ts`, the `status` branch of the effect builder): when the next command is `general-animation HELD_ITEM_EFFECT` on the same battler (no Substitute doll),
+the effect of a status row at `phaseElapsed e` is the held-item effect at age `e - status.minimumFrames - heldItemEffectAge0Frames(held.minimumFrames)` once that is >= 1, else the plain `status` effect.
+`factoryRoundBattleOrchestrator.ts` supplies `liveMoveBattlerX2Input` for a status command followed by the held-item command too (an opponent holder must stand at its front idle rest, as the held-item command's own rows do).
+
+No command, length, SE row, print row or kernel / RNG field moved: the census (seeds 0 .. 199, both scenes, vs 4b12509bc) is `eventsDigest` / error / command-identity identical, so the view start is **not** a command field and no ON
+command change exists; the sound corpora (score9, ON, T2 .. T2R) are byte-identical to the base run.
+
+### Measured (ROM = Scene ON oracle; app frame N vs oracle frame N at the lab's constant offset, `offs.py` / `compare --summary`)
+
+| lab | status-tail captures before -> after | held window | whole captured range |
+|---|---|---|---|
+| hie1-cheri-on (player Cheri) | ages 1 .. 13 missing -> exact | 192 / 192 at +0 (unchanged) | aligned at +0 |
+| cbr1-tw-cheri-on (opponent Cheri) | missing -> exact | exact | aligned at +0 |
+| cbr1-tw-lum-f-on (player Lum) | missing -> exact | exact | aligned at +0 |
+| tnm1-rest-chesto-player-on (Chesto, sleep cure, 26-frame status) | 1431 .. 1441 differ (11 captures, max 964 px) -> 256 / 256 matched (1410 .. 1665) | 192 / 192 at +0 | 245 / 256 -> 256 / 256 |
+
+Sitrus (229 / 229), Sitrus-opponent (229 / 229), Leftovers (229 / 229) and Shell Bell (223 / 223) windows are byte-identical to the base frames (their commands are not preceded by a status command).
+Shell Bell now measures +0 against its pre-segment offset (the table's +1 above predates hie4); the Leftovers window and print remain +1 frame against the pre-segment offset (not changed here: it moves the held command start and
+the SE rows, hie3 SITES drift 1).
+
+Scene OFF is untouched: `compare:differential --base 4b12509bc` on hie1-{cheri,sitrus,leftovers}-off, 2469 captures byte-identical.
+Pin: `tests/hie5CureBerryStatusTail.test.ts` (3 labs; fails 3 / 3 without the change).

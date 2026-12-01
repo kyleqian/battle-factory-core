@@ -1432,8 +1432,8 @@ function applyCompletedCommand(
 /**
  * ROM first identity rotation display (heldItemHeal.ts age 0), in frames after the HELD_ITEM_EFFECT command starts. The ROM's first
  * print glyph is exactly age 0 + SITRUS_ITEM_HEAL_TEXT_FIRST_AGE and the command lasts until that print, so age 0 is the command's
- * length less that age, on every path (restart 25, continuation 19; docs/hie2-held-item-render.md). Negative for the cure berry (-12):
- * its animation starts that many frames inside the preceding 32-frame status command, so the held-item view starts at age 12.
+ * length less that age, on every path (restart 25, continuation 19; docs/hie2-held-item-render.md). Negative for the cure berry (Cheri -14,
+ * Chesto -12): its animation starts that many frames inside the preceding status command, whose tail rows draw it (hie5, the `status` branch).
  */
 /** wsh2: frames after the command starts that the General_* script's first command runs (age 0 of its draw; docs/wsh1-general-anim-commands.md). */
 /** kno3: rows from the controller's launch to General_ItemKnockoff's createsprite (loadspritegfx + 2 script rows; ROM rows 509 -> 512). */
