@@ -148,11 +148,12 @@ describe("Present (aud262)", () => {
     expect(damage!.slice(3)).toEqual(["57:125", "117:177", "125:177", "133:177", "141:177", "149:177"]);
     expect(heal!.slice(3)).toEqual(["57:125", "120:228", "197:179"]);
   });
-  it("aud262-present-player (damage branch): the five explosion SEs follow the bag by 60 frames, offset 1", () => {
+  // prs1 (Present's damage branch is a shape-A body, docs/aud251-s11-scoreboard-refresh.md "prs1"): the engine's constant offset to the ROM rows went 1 -> 0 (exact).
+  it("aud262-present-player (damage branch): the five explosion SEs follow the bag by 60 frames, offset 0 (prs1)", () => {
     const rom = fixture("aud262-present-player");
     const rows = rom.events.filter((e) => e.noop !== true && e.kind === "se" && [167, 125, 177].includes(e.id as number));
     expect(rows.map((e) => e.frame - rows[0]!.frame)).toEqual([0, 16, 32, 54, 114, 122, 130, 138, 146]);
-    expect(expectConstantOffset(rom, [167, 125, 177], 9, "first")).toBe(1);
+    expect(expectConstantOffset(rom, [167, 125, 177], 9, "first")).toBe(0);
   });
   it("aud262-presentheal-player (heal branch): SE_M_MORNING_SUN 63 frames and the second SE 77 frames after the last bag SE, offset 2 (hpf2 open: the staging foe hp after a move-animation, no hit-animation, keeps its floor; the heal's own tail lands after these SEs)", () => {
     const rom = fixture("aud262-presentheal-player");
