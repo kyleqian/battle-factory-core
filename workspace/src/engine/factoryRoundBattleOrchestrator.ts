@@ -105,6 +105,7 @@ import {
 } from "./battleDecisionBoundary.ts";
 import {
   appendBattleResolutionActionContinuation,
+  lockedHandoffAfterFoeFaintReplacementDelta,
   appendBattleResolutionLockedActionContinuation,
   advanceBattleResolutionConfirmHandoff,
   appendBattleResolutionContinuation,
@@ -3507,6 +3508,7 @@ function advanceFactoryRoundBattleResolutionCore(
     && resolution.pendingBoundary.request.side === "trainer";
   const handoffFrames = lockedContinuation
     ? BATTLE_RESOLUTION_LOCKED_CONTINUATION_HANDOFF_FRAMES
+      + lockedHandoffAfterFoeFaintReplacementDelta(resolution.segments.at(-1), resolution.pendingBattle.rules.rulesContext.hitMarker)
     : resolution.sourceDecision.kind === "switch"
       ? BATTLE_RESOLUTION_NEXT_COMMAND_HANDOFF_FRAMES - 1
       : BATTLE_RESOLUTION_NEXT_COMMAND_HANDOFF_FRAMES;

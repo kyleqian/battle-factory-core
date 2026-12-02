@@ -10769,6 +10769,25 @@ const LOCKED_TURN_FOE_FIRST_LOCKED_CONTINUATION_EXTRA_ROWS = 1;
 function segmentRunsLockedContinuation(segment: BattleResolutionSegment): boolean {
   return segment.events.some((event) => LOCKED_CONTINUATION_PRINT_LABELS.has(event.provenance?.sourceLabel ?? ""));
 }
+/**
+ * lkr1 (ROM labs lkr1-{rollout,iceball}-a, T2V s4941 d12 / s7770 d59): the player's locked turn (no menu) right after the foe's faint-replacement send-in. The send-in's turn-end hold
+ * (OPPONENT_FAINT_REPLACEMENT_TURN_END_FRAMES) is fitted to the action menu, so the locked handoff after it is 3 rows long in Scene ON (the used print `BattleScript_EffectRollout` at the
+ * ROM's 902, the engine's 905; every SE of the turn +3) and 8 rows short in Scene OFF (SE 13 738 against 730).
+ */
+export const LOCKED_CONTINUATION_AFTER_FOE_FAINT_REPLACEMENT_ON_TRIM_ROWS = 3;
+export const LOCKED_CONTINUATION_AFTER_FOE_FAINT_REPLACEMENT_OFF_EXTRA_ROWS = 8;
+export function lockedHandoffAfterFoeFaintReplacementDelta(previous: BattleResolutionSegment | undefined, hitMarker: number): number {
+  if (!endsInFoeFaintReplacement(previous)) return 0;
+  return (hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 ? LOCKED_CONTINUATION_AFTER_FOE_FAINT_REPLACEMENT_OFF_EXTRA_ROWS : -LOCKED_CONTINUATION_AFTER_FOE_FAINT_REPLACEMENT_ON_TRIM_ROWS;
+}
+export function endsInFoeFaintReplacement(previous: BattleResolutionSegment | undefined): boolean {
+  const commands = previous?.commands ?? [];
+  let last = commands.length - 1;
+  while (last >= 0 && commands[last]!.type === "turn-end") last -= 1;
+  const send = commands[last];
+  return send?.type === "switch-in" && send.battler === 1 && commands.some((command) => command.type === "faint" && command.battler === 1)
+    && previous!.events.at(-1)?.provenance?.sourceLabel === "BattleScript_FaintedMonSendOutNew";
+}
 function endsInWeatherDamage(previous: BattleResolutionSegment | undefined): boolean {
   let lastLabel: string | undefined;
   for (const event of previous?.events ?? []) lastLabel = event.provenance?.sourceLabel ?? lastLabel;
