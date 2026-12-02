@@ -3371,6 +3371,15 @@ function heldItemEffectAfterWeatherEndPrintLead(events: readonly BattleKernelSem
   const label = index > 0 ? events[index - 1]!.provenance?.sourceLabel : undefined;
   return label !== undefined && WEATHER_END_PRINT_SCRIPTS.has(label) ? heldItemEffectAfterEnd2PrintLead(events, index) : null;
 }
+/**
+ * hic2 (ROM labs hic2-thrash-persim-s{1,2,3}-on, a Thrash holder's confusion cured by its own Persim / Lum Berry; T2S s6683 d5 / T2P s7640 d15 class): `BattleScript_ThrashConfuses`
+ * (`chosenstatus2animation`, `printstring`, `waitmessage LONG`, `end2`) -> `BerryCureConfusionRet+0x7` is 4 rows sooner than the after-print formula gives (ROM print 1976 -> SE 152 2095 = 119 rows, engine 123): lead 6.
+ */
+export const HELD_ITEM_EFFECT_AFTER_THRASH_CONFUSES_LEAD_FRAMES = 6;
+function heldItemEffectAfterThrashConfusesLead(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
+  if (!CONFUSION_CURE_BERRY_SCRIPTS.has(events[index]!.provenance?.sourceLabel ?? "")) return null;
+  return index > 0 && events[index - 1]!.payload.kind === "message" && events[index - 1]!.provenance?.sourceLabel === THRASH_CONFUSES_SCRIPT ? HELD_ITEM_EFFECT_AFTER_THRASH_CONFUSES_LEAD_FRAMES : null;
+}
 function heldItemEffectAfterSpeedBoostPrintLead(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
   const print = index > 0 ? events[index - 1]! : null;
   return print?.payload.kind === "message" && print.provenance?.sourceLabel === "BattleScript_SpeedBoostActivates"
@@ -8931,6 +8940,7 @@ export function projectBattleResolutionCommands(
         : commands.length === foeSendInEnd && baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES ? HELD_ITEM_EFFECT_AFTER_FOE_SEND_IN_LEAD_FRAMES
         : idleWeatherEarlyRows !== undefined && baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES ? baseLead - idleWeatherEarlyRows
         : heldItemEffectAfterWeatherEndPrintLead(events, index) !== null ? heldItemEffectAfterWeatherEndPrintLead(events, index)!
+        : heldItemEffectAfterThrashConfusesLead(events, index) !== null ? heldItemEffectAfterThrashConfusesLead(events, index)!
         : baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES
           ? heldItemEffectAfterStatusIconLead(events, index, weatherPrevious) ?? heldItemEffectAfterSpeedBoostPrintLead(events, index) ?? heldItemEffectAfterEnd2PrintLead(events, index)
             ?? heldItemEffectAfterEndTurnTailLead(events, index, tickBarRows) ?? heldItemEffectAfterPrintLead(events, index) ?? heldItemEffectAfterAsleepLead(events, index) ?? heldItemEffectAfterYawnSleepLead(events, index) ?? heldItemEffectAfterItemHealLead(events, index) ?? baseLead
