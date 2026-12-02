@@ -1842,7 +1842,9 @@ describe("ISSUES #104 (driver): continuous-play outcome semantics retuned -- OK 
     // re-scanned seeds 0..49 under the same options (--seeds 0:50 --parallel 4): seeds 4, 14, 16, 46 and 47 chain two round wins (carry 14), so the lowest (4) is pinned.
     // mho1 (Scene OFF multi-hit loops hit at the ROM's constant per-hit spacing and the closing box ends at the PrintStrings print; the soak's press phases move): seed 4 now carries 7;
     // re-scanned seeds 0..29 under the same options (--seeds 0:30 --parallel 2): seeds 0, 13, 14, 16 and 19 chain two round wins (carry 14), so the lowest (0) is pinned.
-    const result = runSeed(0, {
+    // rec5 (prs1 / ovh1 / dit1: the Present hit body, the White Herb next used print and the Disabled-blocked print shift the soak's press phases; ROM labs prs1-presentslash-s{2,3}-on, ovh1-overheat-herb-crosschop-{on,off}, dit1-dis-plr-{on,off}): seed 0 now carries 7;
+    // re-scanned seeds 0..29 under the same options (--seeds 0:30 --parallel 2): seeds 16 and 19 chain two round wins (carry 14), so the lowest (16) is pinned.
+    const result = runSeed(16, {
       policy: "winning",
       maxRounds: 3,
       renderEvery: 0,
