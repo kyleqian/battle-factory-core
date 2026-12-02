@@ -363,6 +363,15 @@ export const FOCUS_PUNCH_PRE_PASS_ACTION_LEAD_FRAMES = 7;
 function unheldPrePassRows(handoffHeld: boolean): number {
   return handoffHeld ? 0 : FOCUS_PUNCH_PRE_PASS_HANDOFF_HOLD_FRAMES;
 }
+// fpc1: the pre-pass hold already carries the rows to this print (5 + u), so the locked-continuation press lead would count them twice.
+function followsFocusPunchPrePassPrint(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  for (let before = index - 1; before >= 0; before -= 1) {
+    const event = events[before]!;
+    if (event.payload.kind !== "message") continue;
+    return event.provenance?.sourceLabel === FOCUS_PUNCH_SETUP_SCRIPT && event.payload.messageId === "STRINGID_PKMNTIGHTENINGFOCUS";
+  }
+  return false;
+}
 export const FOCUS_PUNCH_PRE_PASS_NEXT_PRE_PASS_LEAD_FRAMES = 5;
 /**
  * fpc180 (docs/fpc177-focus-punch-edges.md, 12 twice-fresh ROM cards, both scenes): the lead after the last pre-pass print is
@@ -8800,7 +8809,7 @@ export function projectBattleResolutionCommands(
         ...(selfConfusionOff ? { leadFrames: SELF_CONFUSION_OFF_PRE_PRINT_ROWS } : {}),
         ...(event.provenance?.sourceLabel === FOCUS_PUNCH_LOST_FOCUS_SCRIPT ? { leadFrames: focusPunchLostFocusPrePrintRows(commands, prePassHandoffHeld) } : {}),
         ...(playerChargePrintAfterModelledAction(events, index, beforeRules, actionSnapshot) || playerChargePrintAfterModelledAction(events, index, beforeRules, actionSnapshot, 1) ? { leadFrames: CHARGE_TURN_PLAYER_AFTER_ACTION_LEAD_ROWS } : {}),
-        ...(twoTurnSecondPrintLead(events, index, event, beforeRules, actionSnapshot, events[index - 1]) ?? {}),
+        ...(prePassHandoffHeld && followsFocusPunchPrePassPrint(events, index) ? {} : twoTurnSecondPrintLead(events, index, event, beforeRules, actionSnapshot, events[index - 1]) ?? {}),
         ...(carryBeforeGlyph > 0 ? { leadFrames: (twoTurnSecondPrintLead(events, index, event, beforeRules, actionSnapshot, events[index - 1])?.leadFrames ?? 0) + carryBeforeGlyph } : {}),
         ...(endTurnChainLeadRows(events, index, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0) > 0
           ? { leadFrames: endTurnChainLeadRows(events, index, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0) } : {}),
@@ -10684,6 +10693,7 @@ function appendResolutionSegment(
   transition: BattleDecisionTransitionResult<FactoryFullTurnDecisionRules>,
   fieldBoundary: BattleResolutionDisplayedField,
   events: readonly BattleKernelSemanticEvent[] = transition.events,
+  prePassHandoffHeld = false,
 ): BattleResolutionSegment {
   const priorSequence = resolution.segments
     .flatMap((segment) => segment.events)
@@ -10707,7 +10717,7 @@ function appendResolutionSegment(
       resolution.opponentTrainer,
       0,
       resolution.resolutionId.requestId,
-      false,
+      prePassHandoffHeld,
     ),
   });
 }
@@ -10971,6 +10981,8 @@ export function appendBattleResolutionLockedActionContinuation(
   const sceneOffWalk = !switching && input.confirmHandoff !== undefined
     && ((resolution.pendingBattle.rules.rulesContext.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0
       || sceneOnPlainHitContinuation(transition.events, lockedAction));
+  // fpc1 (Scene ON): a locked continuation opening with the player's Focus Punch pre-pass runs the confirm walk and the handoff-held pre-pass.
+  const focusPunchWalk = !switching && !sceneOffWalk && input.confirmHandoff !== undefined && battleResolutionOpensWithFocusPunchPrePass(transition.events);
   const segment = appendResolutionSegment(
     resolution,
     transition,
@@ -10982,6 +10994,7 @@ export function appendBattleResolutionLockedActionContinuation(
         input.opponentHpOnSwitchout ?? fieldBoundary.opponent.maxHP,
       )
       : transition.events,
+    focusPunchWalk,
   );
   return Object.freeze({
     ...resolution,
@@ -10995,17 +11008,18 @@ export function appendBattleResolutionLockedActionContinuation(
     segments: Object.freeze([...resolution.segments, segment]),
     segmentIndex: resolution.segments.length,
     commandIndex: 0,
-    ...(sceneOffWalk
+    ...(sceneOffWalk || focusPunchWalk
       ? {
         confirmHandoff: Object.freeze({
           stage: "move-selection-response" as const,
           bounceReset: false,
           fightDisplayCursor: input.confirmHandoff!.fightDisplayCursor,
           idleBounceElapsed: input.confirmHandoff!.idleBounceElapsed,
+          ...(focusPunchWalk ? { focusPunchPrePass: true as const } : {}),
         }),
       }
       : {}),
-    lifecycle: Object.freeze(switching || sceneOffWalk
+    lifecycle: Object.freeze(switching || sceneOffWalk || focusPunchWalk
       ? { phase: "confirm-handoff" as const, phaseElapsed: 0 }
       : { phase: "presenting" as const, phaseElapsed: 0 }),
     field: fieldBoundary,
