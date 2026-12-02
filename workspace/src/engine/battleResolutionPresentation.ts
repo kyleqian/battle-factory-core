@@ -3323,6 +3323,40 @@ function heldItemEffectAfterEnd2PrintLead(events: readonly BattleKernelSemanticE
   while (instructions[at]?.opcodeName === "B_SCR_OP_TRYFAINTMON") at += 1;
   return instructions[at]?.opcodeName === "B_SCR_OP_END2" ? HELD_ITEM_EFFECT_AFTER_END2_PRINT_LEAD_FRAMES : null;
 }
+/**
+ * hic1 (ROM probes t2k23 T2S s372 d13 / d17 / d21 / d22 -5, s372 d5 -3, T2V s5090 d7 -3): three script tails that end the visible predecessor earlier than the generic
+ * 15-row hit tail (4 rows from the hp bar to MoveEnd + 11 to the exec) assumes. Scene ON only (the caller).
+ * - Burn tick (`BattleScript_BurnTurnDmg` only: the Toxic / poison tick of T2T s2882 d5 is exact at 15, T2V s5090 is not, so poison is not fitted): the bar ends, `datahpupdate` +0xd, `tryfaintmon`, `checkteamslost`, `DoTurnDmgEnd: end2` (+3) -> `ItemHealHP_End2` -> `_Ret` -> `_Ret+0x7`
+ *   is 10 rows after the engine's hp command ends (bar done 840 -> exec 848 in s372 d21; the engine command ends 2 rows before the ROM bar).
+ * - `FaintAttacker` print (`printstring`, `waitmessage`, then `end2`-side returns): ROM `FaintAttacker+0xc` 1035 -> `ItemHealHP_End2+0x0` 1040 -> `_Ret+0x7` 1042, engine
+ *   command 1033, first SE 1053 = start + 8 + 12.
+ * - `RainContinuesOrEnds` stop print (`printfromtable`, `waitmessage`, `jumpifbyte` to `RainContinuesOrEndsEnd: end2`): wait end 751 -> End 752 -> `ItemHealHP_End2` 755 ->
+ *   `_Ret+0x7` 757, first SE 765 = start + 8 + 6 (the same 6 as an item after the RAIN_CONTINUES animation, `HELD_ITEM_EFFECT_IDLE_CONTROLLER_EARLY_ROWS`).
+ */
+export const HELD_ITEM_EFFECT_AFTER_TURN_DMG_LEAD_FRAMES = 10;
+export const HELD_ITEM_EFFECT_AFTER_FAINT_ATTACKER_PRINT_LEAD_FRAMES = 12;
+export const HELD_ITEM_EFFECT_AFTER_RAIN_STOP_PRINT_LEAD_FRAMES = 6;
+function heldItemEffectAfterEndTurnTailLead(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
+  const previous = index > 0 ? events[index - 1]! : null;
+  if (previous === null) return null;
+  const label = previous.provenance?.sourceLabel;
+  if (previous.payload.kind === "hp-change" && label === "BattleScript_DoTurnDmg") {
+    for (let at = index - 2; at >= 0 && at >= index - 5; at -= 1) {
+      const sourceLabel = events[at]!.provenance?.sourceLabel;
+      if (sourceLabel === "BattleScript_BurnTurnDmg") return HELD_ITEM_EFFECT_AFTER_TURN_DMG_LEAD_FRAMES;
+      if (sourceLabel !== "BattleScript_DoTurnDmg" && sourceLabel !== "BattleScript_DoStatusTurnDmg") return null;
+    }
+    return null;
+  }
+  if (previous.payload.kind !== "message") return null;
+  if (label === "BattleScript_FaintAttacker") return HELD_ITEM_EFFECT_AFTER_FAINT_ATTACKER_PRINT_LEAD_FRAMES;
+  if (label === "BattleScript_RainContinuesOrEnds") {
+    const instructions = BATTLE_SCRIPT_PROGRAM.instructions;
+    const pc = previous.provenance!.programCounter;
+    return instructions[pc + 1]?.opcodeName === "B_SCR_OP_WAITMESSAGE" && instructions[pc + 2]?.opcodeName === "B_SCR_OP_JUMPIFBYTE" ? HELD_ITEM_EFFECT_AFTER_RAIN_STOP_PRINT_LEAD_FRAMES : null;
+  }
+  return null;
+}
 function heldItemEffectAfterSpeedBoostPrintLead(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
   const print = index > 0 ? events[index - 1]! : null;
   return print?.payload.kind === "message" && print.provenance?.sourceLabel === "BattleScript_SpeedBoostActivates"
@@ -8894,7 +8928,9 @@ export function projectBattleResolutionCommands(
         : idleWeatherEarlyRows !== undefined && baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES ? baseLead - idleWeatherEarlyRows
         : baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES
           ? heldItemEffectAfterStatusIconLead(events, index, weatherPrevious) ?? heldItemEffectAfterSpeedBoostPrintLead(events, index) ?? heldItemEffectAfterEnd2PrintLead(events, index)
-            ?? heldItemEffectAfterPrintLead(events, index) ?? heldItemEffectAfterAsleepLead(events, index) ?? heldItemEffectAfterYawnSleepLead(events, index) ?? heldItemEffectAfterItemHealLead(events, index) ?? baseLead
+            ?? heldItemEffectAfterEndTurnTailLead(events, index) ?? heldItemEffectAfterPrintLead(events, index) ?? heldItemEffectAfterAsleepLead(events, index) ?? heldItemEffectAfterYawnSleepLead(events, index) ?? heldItemEffectAfterItemHealLead(events, index) ?? baseLead
+        : baseLead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && events[index - 1]?.provenance?.sourceLabel === "BattleScript_RainContinuesOrEnds" && heldItemEffectAfterEndTurnTailLead(events, index) !== null
+          ? heldItemEffectAfterEndTurnTailLead(events, index)!
         : baseLead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && CONFUSION_CURE_BERRY_SCRIPTS.has(event.provenance?.sourceLabel ?? "") && heldItemEffectAfterPrintLead(events, index) !== null
           ? heldItemEffectAfterPrintLead(events, index)!
         : baseLead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && itemHealAfterMirrorCoatHit(events, index) ? baseLead + HELD_ITEM_AFTER_MIRROR_COAT_LEAD_ROWS
