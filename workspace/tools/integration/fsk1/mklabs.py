@@ -32,3 +32,10 @@ bench_plr = [mon(19, 50, [2] * 4), mon(19, 50, [2] * 4)]
 for sc in ('on', 'off'):
     lab('fsk1-tgt', sc, [mon(KADABRA, 50, [93] * 4)] + bench_plr, foe(5), n=120)
     lab('fsk1-fs', sc, [mon(KADABRA, 50, [248, 112, 112, 112])] + bench_plr, foe(5), n=200)
+
+# end-turn tick KOs of a Rattata lead (Nidorino is Poison: immune to Toxic) with the same bench: Toxic, Will-O-Wisp, Leech Seed
+RATTATA = 19
+foe_r = [mon(RATTATA, 5, HARDEN), mon(SUDOWOODO, 50, [157, 185, 201, 335]), mon(DROWZEE, 50, [93, 29, 50, 112])]
+for sc in ('on', 'off'):
+    for name, mv in (('psn', 92), ('brn', 261), ('leech', 73)):
+        lab(f'fsk1-{name}', sc, [mon(KADABRA, 50, [mv] * 4)] + bench_plr, foe_r, n=420)
