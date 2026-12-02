@@ -35,3 +35,16 @@ for mv, mid in MOVES.items():
             lab["trace"]["segments"] = seg
             json.dump(lab, open(LAB / f"{name}-{scene}.json", "w"))
         print(name)
+
+# the foe (Rattata L100, faster) Baton Passes every turn; the player (Snorlax L100) hits the replacement: the first hit after a send-in (t2k24 lead 2, T2V s7770 d59 Scene OFF -8)
+for name, mid, foe in (("lkr1-bp-facade", 263, 19), ("lkr1-bp-bodyslam", 34, 19), ("lkr1-bp-kingler", 34, 99)):
+    if want and name not in want:
+        continue
+    pm, fm = mon(143, 100, [mid]), mon(foe, 100, [226])
+    for scene in ("on", "off"):
+        lab = json.loads(json.dumps(base_on))
+        lab["profile"] = f"battle-scene-{scene}"
+        lab["overrides"]["parties"] = {"player": [pm] * 3, "opponent": [fm] * 3}
+        lab["trace"]["segments"] = [{"frames": 2, "buttons": ["A"]}, {"frames": 18, "buttons": []}] + [s for _ in range(6) for s in ({"frames": 2, "buttons": ["A"]}, {"frames": 400, "buttons": []})]
+        json.dump(lab, open(LAB / f"{name}-{scene}.json", "w"))
+    print(name)
