@@ -55,6 +55,7 @@
     "extract:frontier-trainer-pics": "node --experimental-strip-types tools/extract/extract-frontier-trainer-pics.ts",
     "extract:party-mon-icons": "node --experimental-strip-types tools/extract/extract-party-mon-icons.ts",
     "extract:battle-sprite-palettes": "node --experimental-strip-types tools/extract/extract-battle-sprite-palettes.ts",
+    "extract:shiny-stars": "node --experimental-strip-types tools/extract/extract-shiny-stars.ts",
     "extract:battle-shiny-palettes": "node --experimental-strip-types tools/extract/extract-battle-shiny-palettes.ts",
     "extract:battle-pic-geometry": "node --experimental-strip-types tools/extract/extract-battle-pic-geometry.ts",
     "extract:party-menu-source": "node --experimental-strip-types tools/extract/extract-party-menu-source.ts",

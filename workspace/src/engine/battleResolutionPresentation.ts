@@ -71,7 +71,7 @@ import {
   opponentSwitchInDuration, opponentSwitchInHealthboxSlideElapsed, opponentSwitchInVisualDelay,
   sceneOffOpponentSwitchInDuration, sceneOffOpponentSwitchInHealthboxSlideElapsed, sceneOffOpponentSwitchInLagElapsed,
   sceneOffOpponentSwitchInVisualDelay, sceneOffPlayerForcedSwitchInDuration,
-  PLAYER_SHINY_SEND_IN_MINIMUM_AFTER_BALL_OPEN, SCENE_OFF_SHINY_SEND_IN_MINIMUM_AFTER_BALL_OPEN, SCENE_ON_SHINY_SEND_IN_MINIMUM_AFTER_BALL_OPEN, sendInShiny, sceneOffPlayerForcedSwitchInHealthboxSlideElapsed,
+  PLAYER_SHINY_SEND_IN_MINIMUM_AFTER_BALL_OPEN, SHINY_SE_AFTER_BALL_OPEN, SHINY_SE_AFTER_BALL_OPEN_PLAYER, SCENE_OFF_SHINY_SEND_IN_MINIMUM_AFTER_BALL_OPEN, SCENE_ON_SHINY_SEND_IN_MINIMUM_AFTER_BALL_OPEN, sendInShiny, sceneOffPlayerForcedSwitchInHealthboxSlideElapsed,
   sceneOffPlayerForcedSwitchInVisualDelay, sceneOnPlayerForcedSwitchInDuration,
 } from "./switchInTail.ts";
 
@@ -5540,6 +5540,11 @@ export function switchInTiming(
 export function switchInBallOpenElapsed(command: Pick<Extract<BattleResolutionPresentationCommand, { type: "switch-in" }>, "battler" | "sendInVisualDelay" | "forcedSceneOnDrag">): number {
   return (command.battler === 0 ? 47 : 17) + (command.sendInVisualDelay ?? 0) + (command.forcedSceneOnDrag === true ? 1 : 0);
 }
+export const SHINY_FOE_HEALTHBOX_SLIDE_AFTER_SE_SHINY = 35;
+/** shn1: the command elapsed of the SE_SHINY row (`Task_ShinyStars`' first star, shinyStars.ts age 0). */
+export function switchInShinySeElapsed(command: Pick<Extract<BattleResolutionPresentationCommand, { type: "switch-in" }>, "battler" | "sendInVisualDelay" | "forcedSceneOnDrag">): number {
+  return switchInBallOpenElapsed(command) + (command.battler === 0 ? SHINY_SE_AFTER_BALL_OPEN_PLAYER : SHINY_SE_AFTER_BALL_OPEN);
+}
 function shinySendIn(
   command: Extract<BattleResolutionPresentationCommand, { type: "switch-in" }>,
   sceneOn: boolean,
@@ -5547,8 +5552,14 @@ function shinySendIn(
   const after = command.battler === 0 ? PLAYER_SHINY_SEND_IN_MINIMUM_AFTER_BALL_OPEN
     : sceneOn ? SCENE_ON_SHINY_SEND_IN_MINIMUM_AFTER_BALL_OPEN : SCENE_OFF_SHINY_SEND_IN_MINIMUM_AFTER_BALL_OPEN;
   const minimum = Math.max(command.timing.minimumFrames, switchInBallOpenElapsed(command) + after);
+  // shn1: `SwitchIn_ShowHealthbox` waits for `finishedShinyMonAnim` (the diagonal star task's end), so the foe's healthbox slide starts
+  // SHINY_FOE_HEALTHBOX_SLIDE_AFTER_SE_SHINY rows after SE_SHINY (ROM msp1-rat-shiny-off: SE 1179, first slide row 1214), later than the species' own slide start.
+  const healthboxSlide = command.battler === 1 && command.healthboxSlideElapsed !== undefined
+    ? { healthboxSlideElapsed: Math.max(command.healthboxSlideElapsed, switchInShinySeElapsed(command) + SHINY_FOE_HEALTHBOX_SLIDE_AFTER_SE_SHINY) }
+    : {};
   return Object.freeze({
     ...command,
+    ...healthboxSlide,
     shiny: true as const,
     timing: minimum === command.timing.minimumFrames ? command.timing : Object.freeze({ ...command.timing, minimumFrames: minimum }),
   });

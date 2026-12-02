@@ -50,9 +50,9 @@ import type {
   BattleResolutionSegment,
 } from "./battleResolutionPresentation.ts";
 import {
-  messageCommandTypedRows, messageCommandVisibleCharacters, SWITCH_IN_WAITSTATE_HOLD_FRAMES, switchOutRecallElapsed,
+  messageCommandTypedRows, messageCommandVisibleCharacters, SWITCH_IN_WAITSTATE_HOLD_FRAMES, switchInShinySeElapsed, switchOutRecallElapsed,
 } from "./battleResolutionPresentation.ts";
-import { backAnimWaitTick, playerFaintReplacementSendOutTiming, sendInNature } from "./switchInTail.ts";
+import { backAnimWaitTick, playerFaintReplacementSendOutTiming, sendInNature, PARTY_SEND_OUT_BALL_OPEN_RELEASE_CLOCK, SHINY_SE_AFTER_BALL_OPEN_PLAYER } from "./switchInTail.ts";
 import { SEND_IN_TAIL_ANIM_IDS, SEND_IN_TAIL_FRONT_ANIM_DURATION, SEND_IN_TAIL_SPECIES } from "../data/sendInTail.ts";
 import { BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS } from "./battleScriptSourceConstants.ts";
 import {
@@ -364,6 +364,8 @@ export function midBattleSwitchOutAt(
 
 export type MidBattleSwitchInView = Readonly<{
   elapsed: number;
+  /** shn1: frames since this shiny send-in's SE_SHINY row (`Task_ShinyStars`' first star, shinyStars.ts age 0); absent for a non-shiny mon. */
+  shinyStarAge?: number;
   battler: 0 | 1;
   /** Controller/party owner carried from the typed singles battler. */
   side: "player" | "opponent";
@@ -2721,6 +2723,9 @@ export function createBattleResolutionPresentationRenderView(
           : undefined,
         playerMonY,
       );
+      if (sendOutTiming.shiny === true) {
+        midBattleSwitchIn = Object.freeze({ ...midBattleSwitchIn, shinyStarAge: forcedElapsed + FORCED_SEND_IN_PATH_A_BALL_SPAWN - (PARTY_SEND_OUT_BALL_OPEN_RELEASE_CLOCK + SHINY_SE_AFTER_BALL_OPEN_PLAYER) });
+      }
       midBattleSwitchFade = midBattleSwitchSendInFadeAt(forcedElapsed, 0) ?? midBattleSwitchFade;
       midBattleSwitchParticles = midBattleSwitchSendInParticlesAt(forcedElapsed, 0, playerMonY) ?? midBattleSwitchParticles;
     }
@@ -3110,6 +3115,7 @@ export function createBattleResolutionPresentationRenderView(
         playerMonY,
         command.aiSwitch === true ? 22 : undefined,
       );
+      if (command.shiny === true) midBattleSwitchIn = Object.freeze({ ...midBattleSwitchIn, shinyStarAge: state.lifecycle.phaseElapsed - switchInShinySeElapsed(command) });
       midBattleSwitchFade = midBattleSwitchSendInFadeAt(sendInElapsed, command.battler) ?? midBattleSwitchFade;
       midBattleSwitchParticles = midBattleSwitchSendInParticlesAt(sendInElapsed, command.battler, playerMonY) ?? midBattleSwitchParticles;
       fainted.delete(command.battler);

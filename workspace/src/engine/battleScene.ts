@@ -518,6 +518,8 @@ import { blizzardEffectOamOrderAtAge } from "../animation/blizzard.ts";
 import { healBellNotesInPainterOrder } from "../animation/healBell.ts";
 import { waterSpoutLaunchMatrixSourceAge } from "../animation/waterSpout.ts";
 
+import shinyStarsData from "../assets/gen/shiny-stars.json" with { type: "json" };
+import { SHINY_STAR_ANCHOR, shinyStarsAt } from "./shinyStars.ts";
 import battleAnimRocksAsset from "../assets/gen/battle-anim-rocks.json" with { type: "json" };
 import type swiftYellowStarAssetData from "../animation/assets/swift-yellow-star.json";
 import battleAnimMudSandAsset from "../assets/gen/battle-anim-mud-sand.json" with { type: "json" };
@@ -4366,6 +4368,22 @@ function drawSpriteSheetTile(fb: Uint8Array, tileset: Tileset, palette: RgbColor
       const c = palette[idx];
       if (!c) continue;
       setPixel(fb, ox + px, oy + py, c);
+    }
+  }
+}
+
+/** shn1: ROM frame order is AnimateSprites / BuildOam then RunTasks, and the engine's SE rows sit on the ROM's SE_SHINY tick; set against the oracle (docs/shn1-shiny-presentation.md). */
+const SHINY_STAR_RENDER_AGE_OFFSET = -1;
+const shinyStarArt = shinyStarsData as unknown as { tiles: number[][]; palette: RgbColor[] };
+function drawShinyStars(fb: Uint8Array, anchor: Readonly<{ x: number; y: number }>, age: number): void {
+  // SortSprites (sprite.c:372): equal priority and subpriority order by OAM y, the larger y later in OAM (above); a tie (same top row) draws the later-created star above (fitted on par2-pv, 161/161).
+  const stars = shinyStarsAt(age, anchor).map((star, slot) => ({ star, slot, top: star.y - (star.size === "big" ? 8 : 4) }));
+  stars.sort((a, b) => a.top - b.top || a.slot - b.slot);
+  for (const { star } of stars) {
+    if (star.size === "big") {
+      drawSpriteSheet(fb, { columns: 2, rows: 2, tiles: shinyStarArt.tiles.slice(0, 4) }, shinyStarArt.palette, star.x - 8, star.y - 8);
+    } else {
+      drawSpriteSheet(fb, { columns: 1, rows: 1, tiles: [shinyStarArt.tiles[star.size === "medium" ? 4 : 5]!] }, shinyStarArt.palette, star.x - 4, star.y - 4);
     }
   }
 }
@@ -34634,7 +34652,7 @@ export function renderSceneOnMovePresentation(
     }
     items.sort((a, b) =>
       b.priority - a.priority || b.subpriority - a.subpriority
-      || a.top - b.top || b.slot - a.slot);
+      || a.top - b.top || a.slot - b.slot);
     for (const item of items) item.draw();
 
     if (view.background) {
@@ -34815,7 +34833,7 @@ export function renderSceneOnMovePresentation(
     }
     items.sort((a, b) =>
       b.priority - a.priority || b.subpriority - a.subpriority
-      || a.top - b.top || b.slot - a.slot);
+      || a.top - b.top || a.slot - b.slot);
     for (const item of items) item.draw();
 
     if (view.scaryFace) {
@@ -40300,7 +40318,7 @@ export function renderSceneOnMovePresentation(
     }
     items.sort((a, b) =>
       b.priority - a.priority || b.subpriority - a.subpriority
-      || a.top - b.top || b.slot - a.slot);
+      || a.top - b.top || a.slot - b.slot);
     for (const item of items) item.draw();
 
     if (!liveField) {
@@ -56206,6 +56224,9 @@ export function renderBattleResolutionSceneOffView(
   }
   if (generalAnimation?.itemKnockoff && !generalAnimation.itemKnockoffBehindPlayer) drawItemBag();
   if (fade?.bgCopy) drawSubstituteFadeBgCopy(fb, fade.bgCopy);
+  if (midSwitch?.shinyStarAge !== undefined) {
+    drawShinyStars(fb, midSwitch.battler === 0 ? SHINY_STAR_ANCHOR.player : SHINY_STAR_ANCHOR.opponent, midSwitch.shinyStarAge + SHINY_STAR_RENDER_AGE_OFFSET);
+  }
   if (view.visibility.opponent.healthbox) {
     drawSendOutHealthbox(
       fb,
