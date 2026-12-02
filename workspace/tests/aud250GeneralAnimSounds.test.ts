@@ -10,7 +10,7 @@ import { cff230Route } from "../tools/integration/cff230Route.ts";
 import { traceAdvances } from "../tools/compare/traceReplay.ts";
 
 interface FixtureEvent { frame: number; kind: string; id: number | null; pan: number | null; noop?: boolean }
-interface Fixture { frames: number; events: FixtureEvent[]; trace: { route: "generated-orchestrator" | "canonical-recorded"; battleScene?: "on" | "off"; appStage?: { id: string; frame: number }; segments: Array<{ frames: number; buttons?: string[] }> } }
+interface Fixture { engineSeed?: number; frames: number; events: FixtureEvent[]; trace: { route: "generated-orchestrator" | "canonical-recorded"; battleScene?: "on" | "off"; appStage?: { id: string; frame: number }; segments: Array<{ frames: number; buttons?: string[] }> } }
 const appTracePath = "../tools/compare/appTrace.ts";
 const { APP_STAGES, labBackedStage } = (await import(/* @vite-ignore */ appTracePath)) as {
   APP_STAGES: Record<string, (state: ReturnType<typeof createInitialState>) => ReturnType<typeof createInitialState>>;
@@ -22,7 +22,7 @@ function ourEvents(rom: Fixture): SoundEvent[] {
   let state = createInitialState({ appRoute: rom.trace.route, battleScene: rom.trace.battleScene ?? "on" });
   if (rom.trace.appStage !== undefined && rom.trace.appStage.frame === 0) {
     const stage = APP_STAGES[rom.trace.appStage.id];
-    state = stage !== undefined ? stage(state) : labBackedStage(`${rom.trace.appStage.id}.json`, state, undefined, rom.trace.battleScene ?? "on", true);
+    state = stage !== undefined ? stage(state) : labBackedStage(`${rom.trace.appStage.id}.json`, state, rom.engineSeed, rom.trace.battleScene ?? "on", true);
   }
   const events: SoundEvent[] = [];
   for (const advance of traceAdvances(rom.trace.segments)) {
@@ -57,6 +57,12 @@ describe("FOCUS_PUNCH_SETUP / LEECH_SEED_DRAIN / CASTFORM_CHANGE sound rows (aud
     expect(rows(rom.events, [90])).toEqual(["90@2640(null)"]);
     expect(rows(ourEvents(rom), [90])).toEqual(rows(rom.events, [90]));
     expect(rows(ourEvents(rom), [180, 142, 179])).toEqual(rows(rom.events, [180, 142, 179]));
+  });
+  it("lov1-cutecharm-s3 (Scene ON): a contact hit into Cute Charm opens the INFATUATION animation 10 rows after the bar's end (SE 212 x3 at ROM 250 / 267 / 284) and the rows after it stay on the ROM's", () => {
+    const rom = load("lov1-cutecharm-s3");
+    const ids = [212, 238, 214, 131];
+    expect(rows(rom.events, [212]).slice(0, 3)).toEqual(["212@250(-64)", "212@267(-64)", "212@284(-64)"]);
+    expect(rows(ourEvents(rom), ids)).toEqual(rows(rom.events, ids));
   });
   // The Castform ROM windows are the cff232 mechanic-lab (rain-opp, seed 651 census route). cff232 / snd233 align engine and ROM rows on the lead command (anchorCommand):
   // ROM frame = romCommandStart - leadRows + (engine frame - first presenting frame of the anchor command). The ROM has SE 203 / 204 at 354 / 403 (Scene ON), 198 / 247 (OFF).
