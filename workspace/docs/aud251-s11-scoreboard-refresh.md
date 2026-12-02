@@ -1088,7 +1088,8 @@ PAPERCUT: `labCompare` could print the engine-vs-ROM boundary row (`phaseElapsed
 **Left.**
 1. Player-side shiny (voluntary switch, forced replacement, party send-out, battle intro `Intro_TryShinyAnimShowHealthbox`, `TryShinyAnimAfterMonAnim`) is not built: only the opponent faint-replacement / AI-switch send-in path is labbed. The SE pan constant for the player (-64) is wired in `emitMidBattleSwitchSounds` but no player command sets `shiny`.
 2. The shiny floor is fitted to one lab pair per scene (Rat / Star identical); a shiny foe in the opening send-in, or one with a longer own tail, is unmeasured.
-3. The brief's "npm test and npm run build green" conflicts with its NEVER-run rules; the NEVER rules were followed (typecheck 0, `test:gate` only).
+3. (B) Scene ON full-paralysis tick not attempted beyond re-measuring the lab: `fsk1-par-sand-foe-on` (ENGINE_RNG_SEED 8) is exact 18 / offset 3, the 3 being the Sandstorm tick's message / SE 219 / hit SE 13 rows after the foe's full paralysis, ENG 1 early (3444 vs 3445, 3532 vs 3533, 3804 vs 3805). Splitting the corpus windows by first / second mover, next action vs end of turn and `usedMovePrintU` needs per-window engine data the score9 cells do not carry.
+4. The brief's "npm test and npm run build green" conflicts with its NEVER-run rules; the NEVER rules were followed (typecheck 0, `test:gate` only).
 
 PAPERCUT: score9 / labCompare ROM-job exclusivity makes lab work wait for a 21-minute base run; a base run kept from the previous step avoids it.
 PAPERCUT: the census arms do not carry the shiny flag or personality, so "does this branch occur in the census" is answerable only through the sound rows.
