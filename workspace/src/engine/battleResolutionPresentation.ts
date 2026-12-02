@@ -2380,6 +2380,23 @@ function weatherKoTailRows(events: readonly BattleKernelSemanticEvent[], index: 
   const slot = afterRules.battlerByTurnOrder.slice(0, 2).indexOf(1);
   return slot < 0 ? 0 : weatherTailFrames(1 - slot);
 }
+/**
+ * fsk1 (labs fsk1-fs-{on,off}, the T2X s7778 d4 bench; ROM `FaintTarget+0xc` press P): a foe fainted by the delayed Future Sight / Doom Desire hit runs
+ * `DoFutureAttackHit+0x13` and `FutureAttackEnd` (moveendcase, moveendfromto, setbyte, end2: 10 rows from the printer's release to `GiveExp`) where a move hit
+ * runs MoveEnd (7 rows, whose two sprite-visibility receipts the engine already presents): the summary's SE 114 is P + 28 (a damage KO: P + 25). The engine's
+ * command starts on P with no receipts, so the lead is 5 rows short: 3 script rows and the 2 receipt rows.
+ */
+const DO_FUTURE_ATTACK_HIT_SCRIPT = "BattleScript_DoFutureAttackHit";
+const FUTURE_ATTACK_KO_TAIL_FRAMES = 5;
+function futureAttackKoTailRows(events: readonly BattleKernelSemanticEvent[], index: number): number {
+  let faintAt = -1;
+  for (let at = index - 1; at >= 0; at -= 1) if (events[at]!.payload.kind === "faint-animation") { faintAt = at; break; }
+  if (faintAt < 0) return 0;
+  for (let at = faintAt - 1; at >= 0; at -= 1) {
+    if (events[at]!.payload.kind === "hp-change") return events[at]!.provenance?.sourceLabel === DO_FUTURE_ATTACK_HIT_SCRIPT ? FUTURE_ATTACK_KO_TAIL_FRAMES : 0;
+  }
+  return 0;
+}
 // Wish's heal print after its hp command (ROM lab etp1-wish: +5 rows, both scenes). Perish Song's count prints: `perishCountChainLeadRows` (pso1).
 const WISH_SCRIPT = "BattleScript_WishComesTrue";
 const END_TURN_NEXT_SCRIPT_ROWS = 5;
@@ -9326,7 +9343,7 @@ export function projectBattleResolutionCommands(
             : opponentPartySummaryDrawTiming(lastFaintBattler === 1, event.provenance?.sourceLabel === "BattleScript_DoSwitchOut", (() => {
               const work = lastFaintBattler === 1 ? faintReplacementChoiceWork(beforeRules, currentField, events, index) : null;
               return work === null ? 0 : aiReplacementChoiceExtraFrames(work);
-            })(), commands[commands.length - 1]?.type === "hp" && (commands[commands.length - 1]!.timing === SHELL_BELL_HP_TIMING || commands[commands.length - 1]!.timing === SHELL_BELL_KO_SEND_IN_ON_HP_TIMING), lastFaintBattler === 1 ? weatherKoTailRows(events, index, afterRules) : 0, afterPlayerReplacement)
+            })(), commands[commands.length - 1]?.type === "hp" && (commands[commands.length - 1]!.timing === SHELL_BELL_HP_TIMING || commands[commands.length - 1]!.timing === SHELL_BELL_KO_SEND_IN_ON_HP_TIMING), lastFaintBattler === 1 ? weatherKoTailRows(events, index, afterRules) + futureAttackKoTailRows(events, index) : 0, afterPlayerReplacement)
           : undefined,
       }));
       continue;
