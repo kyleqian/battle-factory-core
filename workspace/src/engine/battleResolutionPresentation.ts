@@ -4977,7 +4977,7 @@ const BERRY_STAT_RAISE_PRINT_HOLD_ROWS = 1;
 const BERRY_STAT_RAISE_PRINT_HOLD_ROWS_ON = 1;
 const WRAP_SECONDARY_TAIL_FRAMES = 8;
 const TURN_DAMAGE_PC = datahpupdatePcAfter("BattleScript_DoTurnDmg");
-const WEATHER_DAMAGE_PC = datahpupdatePcAfter("BattleScript_DamagingWeatherLoop");
+export const WEATHER_DAMAGE_PC = datahpupdatePcAfter("BattleScript_DamagingWeatherLoop");
 /** hpf5 T2: `BattleScript_MoveEffectWrap`'s `printfromtable` is the wrap hit's secondary message (E + 8 after the hit's bar once the hit command starts on the ROM row (wfb1: the trp1 / etp1 labs), E 8..17 by move). */
 /**
  * hcr3: `BattleScript_DoRecoil` after the hit's effectiveness / crit print (aud252 seed 2230, Double-Edge, ROM): the print's `waitmessage` ends 7 script rows before the recoil bar
@@ -10671,6 +10671,33 @@ function lockedTurnPrintLead(segment: BattleResolutionSegment, previous?: Battle
 }
 
 /**
+ * stk1 (Scene ON; ROM lab stk1-hhsand-dig, T2X s1328 d16 / d4): a no-menu locked turn (the player's Dig / Fly / Dive strike) after a sandstorm / hail tick that hit the battler ahead in the turn order
+ * runs `BattleScript_DamagingWeatherLoop` once more for the battler after it (its undamaged iteration: `Increment` -> `Loop` -> `Increment`, 6 rows) before `ContinuesEnd`, so the ROM's next turn
+ * (the foe's first print, or the strike's own `EffectSemiInvulnerable` -> `SecondTurnSemiInvulnerable`) starts 6 rows later than the engine's fixed turn-end + 22 (lab: every row of the turn -4 / -6 against the
+ * ticked-last order's exact +1; the corpus strike SE 141 -4). The tick's own hp command is unchanged (a turn with a menu absorbs the rows in its press).
+ */
+export function lockedTurnAfterWeatherLoopLead(segment: BattleResolutionSegment, previous: BattleResolutionSegment | undefined): BattleResolutionPresentationCommand | null {
+  if ((segment.beforeRules.rulesContext.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 || !endsInWeatherDamage(previous)) return null;
+  const first = segment.events[0];
+  if (first === undefined || first.payload.kind !== "message" || first.payload.messageId !== "STRINGID_USEDMOVE") return null;
+  const tickedBattlers = new Set<number>();
+  for (const event of previous!.events) if (hpTickKind(event) === "weather" && event.payload.kind === "hp-change") tickedBattlers.add(event.payload.battler);
+  if (tickedBattlers.size !== 1) return null;
+  const [ticked] = tickedBattlers;
+  const firstActor = previous!.events.flatMap((event) => (event.payload.kind === "message" && event.payload.actionSnapshot != null ? [event.payload.actionSnapshot.attacker] : []))[0];
+  const order = firstActor === undefined ? previous!.beforeRules.rulesContext.battlerByTurnOrder : [firstActor, 1 - firstActor];
+  const iterationsAfter = Math.max(0, singlesBattlerCount - 1 - order.indexOf(ticked!));
+  if (iterationsAfter === 0) return null;
+  return Object.freeze({
+    type: "move-animation" as const,
+    timingPause: true as const,
+    eventSequence: first.sequence,
+    battler: 0 as const,
+    timing: Object.freeze({ minimumFrames: WEATHER_LOOP_UNDAMAGED_ITERATION_ROWS * iterationsAfter }),
+  });
+}
+
+/**
  * fpl2 (Scene ON; T2 s1415 d50, ROM lab fpl2-focuspunch-forced-leftovers-on): the foe's Focus Punch pre-pass opening a turn the player's locked action takes without a
  * menu, right after an end-of-turn item heal (Leftovers `ItemHealHP_Ret`). With no press to absorb the handoff the engine's empty box starts on the ROM's `ItemHealHP_Ret+0x18`
  * healthbarupdate row and the ROM's `FocusPunchSetUp+0x0` is 14 / 15 rows after it (`End2+0x5`, then the next turn's choose-action rows), so the SE 171 sat 10 / 11 early (lab -10, T2 -11;
@@ -10724,7 +10751,7 @@ export function appendBattleResolutionActionContinuation(
     fieldBoundary,
     resolution.opponentTrainer === null ? transition.events : withSynthesizedAiSwitchRecallEvents(transition.events),
   );
-  const lead = lockedTurnPrintLead(baseSegment, resolution.segments.at(-1));
+  const lead = lockedTurnPrintLead(baseSegment, resolution.segments.at(-1)) ?? lockedTurnAfterWeatherLoopLead(baseSegment, resolution.segments.at(-1));
   const leadSegment = lead === null ? baseSegment : Object.freeze({ ...baseSegment, commands: Object.freeze([lead, ...baseSegment.commands]) });
   const segment = forcedTurnPrePassAfterItemHeal(resolution.segments.at(-1), leadSegment);
   return Object.freeze({

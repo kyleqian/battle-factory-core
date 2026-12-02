@@ -4,9 +4,10 @@ final writes OUT/totals.json + OUT/totals.md (stdout too) from OUT/<scene>/<corp
 --base-json: a previous totals.json (or {"mass": {"t2": {"on": N, "off": N}, ...}}); adds base mass and delta columns."""
 import json, os, re, sys
 
-ORDER = ["t2", "t2x", "t2y", "t2z", "t2w", "t2v", "t2u", "t2t", "t2s", "t2r"]
-EXPECT = {"t2": {"on": 25, "off": 24}}
+ORDER = ["t2", "t2x", "t2y", "t2z", "t2w", "t2v", "t2u", "t2t", "t2s", "t2p", "t2r"]
+EXPECT = {"t2": {"on": 25, "off": 24}, "t2p": {"on": 1, "off": 1}, "t2r": {"on": 23, "off": 23}}
 HELD_OUT = "t2r"
+TUNE_ONE = "t2p"  # single-seed tuning corpus (seed 7640, split off T2R on 2026-12-02); kept out of the older-corpora sum
 ex = lambda c, sc: EXPECT.get(c, {}).get(sc, 12)
 
 
@@ -71,13 +72,13 @@ def final(out, base_path):
         data.setdefault(c, {})[sc] = r
     cols = "| corpus (seeds) | scene | exact | offset | missing | extra | mass |" + (" base mass | d mass |" + (" d exact |" if has_exact else "") if base else "")
     lines = [cols, "|---|---|---:|---:|---:|---:|---:|" + ("---:|---:|" + ("---:|" if has_exact else "") if base else "")]
-    tot = {}
+    tot, tot_p = {}, {}
     for c, sc in cells:
         r = data.get(c, {}).get(sc)
         if r is None:
             lines.append(f"| {c.upper()} | {sc.upper()} | FAILED | | | | |" + (" | |" + (" |" if has_exact else "") if base else ""))
             continue
-        s = f"{c.upper()} ({r['seeds']}{'' if r['seeds'] == ex(c, sc) else ' != ' + str(ex(c, sc))})" + (" held out" if c == HELD_OUT else "")
+        s = f"{c.upper()} ({r['seeds']}{'' if r['seeds'] == ex(c, sc) else ' != ' + str(ex(c, sc))})" + (" held out" if c == HELD_OUT else " tuning" if c == TUNE_ONE else "")
         row = f"| {s} | {sc.upper()} | {r['exact']:,} | {r['offset']:,} | {r['missing']} | {r['extra']} | {r['mass']:,} |"
         if base:
             b = base.get(c, {}).get(sc)
@@ -86,17 +87,18 @@ def final(out, base_path):
             if has_exact:
                 row += f" {r['exact'] - be:+d} |" if be is not None else " - |"
         lines.append(row)
-        if c != HELD_OUT:
+        for acc in ([] if c == HELD_OUT else [tot_p] if c == TUNE_ONE else [tot, tot_p]):
             for k in ("exact", "offset", "missing", "extra", "mass"):
-                tot[(sc, k)] = tot.get((sc, k), 0) + r[k]
+                acc[(sc, k)] = acc.get((sc, k), 0) + r[k]
             if base and base.get(c, {}).get(sc) is not None:
-                tot[(sc, "base")] = tot.get((sc, "base"), 0) + base[c][sc]
-    for sc in ("on", "off"):
-        if (sc, "mass") in tot:
-            row = f"| **tuning corpora (no T2R)** | {sc.upper()} | {tot[(sc,'exact')]:,} | {tot[(sc,'offset')]:,} | {tot[(sc,'missing')]} | {tot[(sc,'extra')]} | {tot[(sc,'mass')]:,} |"
-            if base:
-                row += f" {tot[(sc,'base')]:,} | {tot[(sc,'mass')] - tot[(sc,'base')]:+d} |" + (" |" if has_exact else "") if (sc, "base") in tot else " - | - |" + (" |" if has_exact else "")
-            lines.append(row)
+                acc[(sc, "base")] = acc.get((sc, "base"), 0) + base[c][sc]
+    for label, tot in (("tuning corpora (no T2P, no T2R)", tot), ("tuning corpora incl. T2P (no T2R)", tot_p)) if any(c == TUNE_ONE for c, _ in cells) else (("tuning corpora (no T2R)", tot),):
+        for sc in ("on", "off"):
+            if (sc, "mass") in tot:
+                row = f"| **{label}** | {sc.upper()} | {tot[(sc,'exact')]:,} | {tot[(sc,'offset')]:,} | {tot[(sc,'missing')]} | {tot[(sc,'extra')]} | {tot[(sc,'mass')]:,} |"
+                if base:
+                    row += f" {tot[(sc,'base')]:,} | {tot[(sc,'mass')] - tot[(sc,'base')]:+d} |" + (" |" if has_exact else "") if (sc, "base") in tot else " - | - |" + (" |" if has_exact else "")
+                lines.append(row)
     if problems:
         lines += ["", "PROBLEMS:"] + [f"- {p}" for p in problems]
     md = "\n".join(lines)
