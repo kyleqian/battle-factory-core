@@ -9513,7 +9513,7 @@ export function projectBattleResolutionCommands(
         ...(sendIn.sendInLagElapsed === undefined ? {} : { sendInLagElapsed: sendIn.sendInLagElapsed + aiSwitchLead }),
       });
       // msp1: a shiny foe's controller waits for the gold stars (SE_SHINY at ball-open + 74), ending at a ball-relative row when that is later than its own tail.
-      commands.push(battler === 1 && sendInShiny(incoming.field.personality) ? shinyOpponentSendIn(leadSendIn, sceneOn) : leadSendIn);
+      commands.push(battler === 1 && incoming.field.personality !== undefined && sendInShiny(incoming.field.personality) ? shinyOpponentSendIn(leadSendIn, sceneOn) : leadSendIn);
       if (battler === 0 && sendInLabel === "BattleScript_FaintedMonSendOutNew") playerSendInEnd = commands.length;
       if (battler === 1 && sendInLabel === "BattleScript_FaintedMonSendOutNew") foeSendInEnd = commands.length;
     }
