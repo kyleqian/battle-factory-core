@@ -1,0 +1,39 @@
+diff --git a/workspace/src/engine/battleResolutionPresentation.ts b/workspace/src/engine/battleResolutionPresentation.ts
+index e1312b52a..4768dcd2f 100644
+--- a/workspace/src/engine/battleResolutionPresentation.ts
++++ b/workspace/src/engine/battleResolutionPresentation.ts
+@@ -2085,6 +2085,25 @@ function confuseResultMessageTailRows(events: readonly BattleKernelSemanticEvent
+   }
+   return 0;
+ }
++/**
++ * ovh1 (ROM labs ovh1-overheat-herb-crosschop-{on,off}, T2U s8788 d0): a White Herb's restore print (`BattleScript_WhiteHerbRet`: `playanimation; printstring; waitmessage; removeitem; return`) that ends
++ * the action's MoveEnd walk is followed by the next action's used print with no MoveEnd receipt in front, so actionTransitionPauseFrames has nothing to count from: the engine put the used
++ * glyph at the end of the restore print's hold (print glyph + 104) where the ROM's is 116 after the print glyph (`return` -> MoveEnd+0x6 -> next script's first row -> its attackstring): the
++ * trn176 rows after the last blocking row, 8 (return, the MoveEnd case, ACTION_TRANSITION_ROWS) + u, u the used print's own instructionExecution (Cross Chop 4).
++ */
++const WHITE_HERB_RET_SCRIPT = "BattleScript_WhiteHerbRet";
++const WHITE_HERB_NEXT_USED_PRINT_BASE_ROWS = 8;
++function whiteHerbNextUsedPrintTailRows(events: readonly BattleKernelSemanticEvent[], index: number): number {
++  const event = events[index]!;
++  if (event.provenance?.sourceLabel !== WHITE_HERB_RET_SCRIPT) return 0;
++  let next = index + 1;
++  while (events[next]?.payload.kind === "set-battler-item") next += 1;
++  const used = events[next];
++  const usedExecution = used?.provenance?.instructionExecution;
++  const printExecution = event.provenance.instructionExecution;
++  if (used?.payload.kind !== "message" || used.payload.messageId !== "STRINGID_USEDMOVE" || usedExecution === undefined || printExecution === undefined || usedExecution >= printExecution) return 0;
++  return WHITE_HERB_NEXT_USED_PRINT_BASE_ROWS + usedExecution;
++}
+ /**
+  * Scene-OFF hit controller lifetime:
+  * setup, 32 blink callbacks, completion, and waitstate release.
+@@ -8670,6 +8689,8 @@ export function projectBattleResolutionCommands(
+                   && heldItemEffectOffHoldFrames(events, index, false) !== null) {
+                   return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + HIT_ALL_LOOP_ITEM_HEAL_OFF_PRINT_EARLY_ROWS });
+                 }
++                const whiteHerbTail = whiteHerbNextUsedPrintTailRows(events, index);
++                if (whiteHerbTail > 0) return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + whiteHerbTail });
+                 const confuseTail = confuseResultMessageTailRows(events, index);
+                 if (confuseTail > 0) return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + confuseTail });
+                 const noMoreToInLove = (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 ? confusedNoMoreToInLoveHeadRows(events, index) : 0;
