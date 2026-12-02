@@ -5,6 +5,11 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-12-02 — cnp1 (ts worker): Disabled press release `43c171278`, Scene OFF paralysis head 64 `eb8962aa3`
+
+- **State:** labs exact (dis-sand post-press, par-sand OFF 8 / 8); tuning OFF 1,375 -> 1,363, ON unchanged (ON paralysis +1 tail fits the lab but t2u s8905 -3 exact, T2R ON worse: not landed); census 0..199 digest identical; typecheck 0.
+- **Notes:** Torment is selection-only, Sealed unstageable, flinch exact in an aligned lab (no rule). Details: `docs/aud251-s11-scoreboard-refresh.md` "cnp1".
+
 ## 2026-12-02 — rec5 (ts worker): rcb2 / prs1 / ovh1 / dit1 recipes landed, one commit each (`24c7eaa70`, `29ccb93a0`, `44784c9bb`, `9bc20ea9e`) + soak re-pin `d95813be5`
 
 - **State:** all green: labs as measured (rcb2 5 labs exact, prs1 s2 / s3 52 -> 0, ovh1 herb ON 43 -> 25, dit1 -11 -> exact); score9 tuning ON 7,905 -> 7,845, OFF 1,413 -> 1,392, no corpus worse; census 0..199 eventsDigest identical both scenes; typecheck 0, test:gate 361 / 361.

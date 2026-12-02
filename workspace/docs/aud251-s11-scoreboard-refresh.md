@@ -980,3 +980,26 @@ Evidence: `.integration/evidence/fsk1/` (worktree; `a*` / `c*` / `d1` lead A lab
 - `labCompare.sh --match-damage` does not search ENGINE_RNG_SEED when the ROM and engine hit COUNT differ (a miss / crit / paralysis roll); the DAMAGE line says NOSEED where a manual `ENGINE_RNG_SEED=k --reuse-rom` scan finds the aligning seed in under a minute.
 - A worktree has no `.integration/evidence` corpora: `score9.sh --base-json` needs an absolute path into the main checkout (a relative path fails).
 - score9 hard-codes 12 seeds per corpus, so a re-drawn T2R (23 seeds) reads FAILED with valid totals; compare it against a same-snapshot base run.
+
+## cnp1 (ts worker; the attack-canceler print family: press release after `\p`, full paralysis, Fake Out flinch)
+
+Base `cdd30e8f8`, ROM + engine labs (`labCompare.sh --scene auto --match-damage`, DAMAGE "same" for every lab below), score9 `cnp1-base` -> `cnp1-a`.
+
+**(A) press release after a `\p` blocked print: landed for Disabled (`43c171278`).** New lab `dit1-dis-sand-plr-{on,off}` (player Sandstorm / Tackle x3, foe Disable x4, ENGINE_RNG_SEED 1; added to `tools/integration/dit1/mklabs.py`): after `BattleScript_MoveUsedIsDisabled`'s press the weather tick print was ENG 3120 / ROM 3122 and SE 219 3208 / 3210, both scenes: exactly Taunt's -2. `TAUNT_BLOCKED_PRESS_RELEASE_ROWS` is now `PRESS_RELEASE_BLOCKED_PRINT_IDS` = {Taunt, Disabled} with `BLOCKED_PRINT_PRESS_RELEASE_ROWS = 2`. Post-press rows exact in both scenes (the lab's earlier +12 rows are the turn-1 Sandstorm-after-failed-Disable shape, untouched). Pins: `tests/cnp1PressAndParalysis.test.ts`, `tests/btn1PromptGates.test.ts` (Disabled hold 64 -> 66, ROM lab dit1-dis-sand-plr).
+- Torment is not a canceler print: `BattleScript_SelectingTormentedMove` is a selection-time reject, so there is no `\p` print to release.
+- Imprison / Sealed: ROM-measurable (lab `cnp1-imprison-sand-foe-{on,off}`, ROM-only, env `CNP1_IMPRISON=1` in dit1's mklabs; press -> tick print 78 vs Taunt's 77 rows) but the engine cannot stage it (no engine resolver reaches the Sealed print), so it is not in the id list; add `STRINGID_PKMNCANTUSEMOVESEALED` once the engine can print it and a lab proves the row.
+
+**(B) full paralysis (`BattleScript_MoveUsedIsParalyzed`: `printstring; waitmessage; statusanimation; cancelmultiturnmoves; goto MoveEnd`).** Lab `fsk1-par-sand-foe-{on,off}` (ENGINE_RNG_SEED 8): the two scenes need different terms.
+- Scene OFF (printer only; HITMARKER_NO_ANIMATIONS skips the animation): print -> next print is 39 glyph rows + 64 + 13, so the head holds 64, not 64 + 3. **Landed (`eb8962aa3`)**: lab exact 8 / 8 SE, 20 / 20 prints; tuning OFF mass 1,375 -> 1,363 (t2u 107 -> 95, no other OFF corpus moved), T2R OFF 249 -> 237 (totals only). Pins: `tests/cnp1PressAndParalysis.test.ts` (OFF case), and the `holdFrames === 67 -> 64` normalisation in `tests/sa125StatusAnimationCommand.test.ts` / `tests/sag130StatusSeGate.test.ts`.
+- Scene ON (the status animation): the tick stays ENG -1 after the animation. A +1 on the `status-animation` command (label `MoveUsedIsParalyzed`) made the lab 21 / 21 exact, but corpus: tuning ON exact +12 / mass -6 overall (t2v +7, t2s +7, t2z +1, t2 0, t2u -3, mass t2 +5, t2u +12) and T2R ON 3873 -> 3869 exact / mass 2548 -> 2565 (totals only). The worst window, t2u s8905, goes -3 exact (res14 rows already +1 late become +2; res16's tick goes -1 -> 0 but the hit / cry / faint rows after it go 0 -> +1), beyond the +-2 per window noise, so the ON +1 is **not landed** (the head keeps prz2's 64 + 1). Next lead: the rows after a paralysis are -1 in some windows and +1 in others, so the discriminator (first vs second mover, next action vs end of turn, mon-name print length) is the real term. The landed state's ON score was not re-run (the ON tail was the only ON change in `cnp1-a`; Disabled / OFF-hold do not touch it), so ON = base `cnp1-base`.
+
+**(C) Fake Out flinch: no rule.** An aligned lab (`tools/integration/cnp1/mklabs.py`, `cnp1-flinch-foe-{on,off}`: player Jolly Rattata Fake Out x4, foe Harden x4) has the flinch print exact (ON 245 / 245, OFF 190 / 190), so the +12 in fsk1's lab was its misalignment (crit RNG), not a presentation term.
+
+**Acceptance.** Census 0..199, both scenes: eventsDigest + error identical 200 / 200 vs `f7f10ca18` (type-sequence changes 0). Tests: every tests/ file importing `battleResolutionPresentation` (131) + `randomRoundSoak*` + `lbrd` + the paralysis / taunt / disable pins green after the two normalisation edits above; typecheck 0. Evidence: `.integration/evidence/cnp1/` (`labs`, `labs-after`, `census` digests, `segdiff.py` = per-segment before / after rows of one seed), `.integration/evidence/score9/cnp1-{base,a}/`.
+
+**Left.** (1) Scene ON paralysis tick: the discriminator above. (2) Sealed. (3) The Sandstorm-after-failed-Disable +12 in `dit1-dis-sand-plr`'s turn 1. (4) The brief's "npm test and npm run build green" conflicts with the NEVER-full-suite / NEVER-build rule; the explicit limits won (smoke + the importer set + `test:gate`).
+
+### Papercuts (this step)
+
+- `labCompare.sh --scene both` with both the `-on` and `-off` lab names runs four scenes (use `--scene auto`).
+- A mklabs seed loop overwrote committed labs (dit1 `mklabs.py` writes `dit1-dis-plr-*` as a side effect of any seed run); `DIT1_SEED=3` restores them.
