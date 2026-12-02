@@ -5774,11 +5774,12 @@ export function messageCommandVisibleCharacters(command: MessageCommand, age: nu
 }
 
 /**
- * fsk1 lead B (ROM labs tnt1-taunt-sand-foe-{on,off}; tnt1 Left 1): `BattleScript_MoveUsedIsTaunted`'s `printstring` ends in `\p`, so its `waitmessage B_WAIT_TIME_LONG` starts after the press: the ROM's printer releases 2 rows after the
- * press-accept before the 64-row wait (press SE 5 exact 3065; the weather tick print ROM 3142 / ENG 3140, SE 219 -2, both scenes). Measured on Taunt only: the paralyzed / confused / flinched prints end without `\p` (no press; paralysis -1 ON / +3 OFF,
- * confusion exact) and Disable / Torment / Sealed (same `\p` shape) have no lab, so no other id carries it.
+ * fsk1 lead B / cnp1 (ROM labs tnt1-taunt-sand-foe-{on,off}, dit1-dis-sand-plr-{on,off}; tnt1 Left 1): `BattleScript_MoveUsedIsTaunted` / `BattleScript_MoveUsedIsDisabled` print a string that ends in `\p`, so the `waitmessage B_WAIT_TIME_LONG` starts after the press: the ROM's
+ * printer releases 2 rows after the press-accept before the 64-row wait (press SE 5 exact 3065; the weather tick print ROM 3142 / ENG 3140 for Taunt, ROM 3122 / ENG 3120 for Disabled, SE 219 -2, both scenes). Torment is a menu-selection reject
+ * (no canceler print); Sealed (Imprison) shares the shape (ROM press -> tick print 78 vs Taunt's 77) but the engine cannot stage it (dead carrier, no resolver), so it is not listed.
  */
-const TAUNT_BLOCKED_PRESS_RELEASE_ROWS = 2;
+const PRESS_RELEASE_BLOCKED_PRINT_IDS: ReadonlySet<string> = new Set(["STRINGID_PKMNCANTUSEMOVETAUNT", "STRINGID_PKMNMOVEISDISABLED"]);
+const BLOCKED_PRINT_PRESS_RELEASE_ROWS = 2;
 /** btn1: rows the `\l` scroll takes after the press (Static's `\l`: press + 33 = the scroll + the 25-glyph second line + 3). */
 export const PROMPT_SCROLL_ROWS = 5;
 
@@ -5844,7 +5845,7 @@ export function promptGatedMessageCommands(base: MessageCommand, messageId: stri
       advance: "automatic" as const,
       promptGate: true as const,
       startChars: chars(window),
-      timing: Object.freeze({ minimumFrames: 0, holdFrames: base.timing.holdFrames + (messageId === "STRINGID_PKMNCANTUSEMOVETAUNT" ? TAUNT_BLOCKED_PRESS_RELEASE_ROWS : 0) }),
+      timing: Object.freeze({ minimumFrames: 0, holdFrames: base.timing.holdFrames + (PRESS_RELEASE_BLOCKED_PRINT_IDS.has(messageId) ? BLOCKED_PRINT_PRESS_RELEASE_ROWS : 0) }),
     }));
   }
   return pieces;
