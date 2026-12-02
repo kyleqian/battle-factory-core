@@ -1,0 +1,912 @@
+# aud251 sections of 2026-11-30 (archived 2026-12-02, Cleanup 2, cln25)
+
+Moved unchanged from `docs/aud251-s11-scoreboard-refresh.md`. Sections: btp3, rdg1, tsb1, rec3, sdn1, eqd1, sdn2, t2k18, psb1, rsx1, spw1, fix2, lfo1, dlk1, hyp1, rst1, sws1, rhp1, ofr1, t2k19, fcr1, fsw1, mix1, itm1, pft1, pin1b, scf2, rdf1, frs1, asl1.
+
+## btp3 -- LANDED by rec3 (926729725) (integration lane, MEASUREMENT + RECIPE ONLY): Baton Pass send-in sound timing (ISSUES #219), Scene ON first, OFF checked
+
+**No `src/` or `tests/` change is committed** (`git diff f1c160d39 -- src tests` empty). The recipe is exported as two patches made from the repo root (`git diff`), landing is a separate step. Tested code: base HEAD `d287d3e87` (tree `8073727f7`, frozen engine `81d098cff`) plus the two patches; the census ran on a worktree snapshot of exactly that state (tree `wt-74c46b30b`).
+
+**Landing.** From the repo root: `git apply workspace/tools/integration/btp3/recipe.patch` (3 files in `src/engine/`: `battleResolutionPresentation.ts`, `battleStartSounds.ts`, `tickSounds.ts`), then `git apply workspace/tools/integration/btp3/recipe-test.patch` (`tests/btp3BatonPassSendIn.test.ts`, new, 6 pins; and `tests/offs152SceneOffForcedSwitch.test.ts`, see conflict below). Both `git apply --check` clean on the base. Then rebuild (`ENGINE_BUILD` changes) and re-run the landing gates.
+
+**Recipe.**
+1. Foe Baton Pass, Scene OFF (a): new `BATON_PASS_SCENE_OFF_FOE_RETURN_TO_BALL_PRINT_GAP_FRAMES = 6` for the removal gap before the SWITCHINMON print when `sceneOffRemoval && battler === 1` (OFF player-side and ON values unchanged), and the foe `BattleScript_EffectBatonPass` SWITCHINMON message +2 hold no longer requires scene ON. This moves the ball-open SE15 and the following cry by +3.
+2. Player party-menu Baton Pass, both scenes (c): the switch-in command carries `batonPass: true` (only when `battler === 0` and the send-in label is `BattleScript_EffectBatonPass`); `tickSounds` passes a sound-only lead `BATON_PASS_PARTY_SEND_OUT_SOUND_LEAD_FRAMES = 3` to `emitPartySendOutSounds` (new optional `soundLeadFrames` parameter, added to the release clock). Only the sound clock moves; the visuals were not re-measured.
+
+**Labs** (`tools/battle-lab/btp3-*`, generator `tools/integration/btp3/makeLabs.py`; plus btn2 labs). ENG-ROM mass before -> after:
+
+| lab | OFF | ON |
+|---|---|---|
+| btn2-slam-{jolteon-player-golbat, onix-player-golbat, p27-repl-golem, p27-repl-shuckle, p27-player-golem} | 6 -> 0 | 0 |
+| btn2-slam-p27-repl-sableye | 3 -> 0 | 0 |
+| btn2-bp-pl-slam-s1 (player; SE15 549 exact) | 3 -> 0 | 3 -> 0 |
+| btn2-bp-fo-slam-s1 (Ninjask passer) | 8 -> 3 | -1 residual, unchanged |
+| btp3-bp-pl-swd-s1 (stat carry) | SE15 exact (2183) | SE15 exact |
+| btp3-bp-pl-sub-s1 (Substitute carry) | SE15 exact (2183) | SE15 exact |
+
+The player Swords Dance carry is the same as the control; the foe Intimidate carry is the same as the control. The foe Substitute carry is not constructible (see Left). (btn2-bp-fo-slam-s1-on "6 -> 7" in a summary is a `--kinds` artifact: the after run included the cry row; every aligned row is the same.)
+
+**Corpora** (rescore of the frozen rows with the recipe; mass ON / OFF, base in parentheses; 0 missing / 0 extra everywhere; aligned seeds identical except the one OFF outlier below):
+
+| corpus | ON | OFF |
+|---|---|---|
+| T2 | 1590 (1590) | 241 (250) |
+| T2X | 923 (935) | 272 (290) |
+| T2Y | 744 (744) | 143 (143) |
+| T2Z | 1007 (1007) | 168 (168) |
+| T2W | 2017 (2017) | 159 (157) |
+| T2V | 1792 (1792) | 263 (275) |
+| T2U | 541 (541) | 187 (199) |
+| T2T | 587 (587) | 117 (117) |
+| T2S (held-out, check only; windows not read) | 1809 (1815) | 277 (285) |
+
+Base reruns on T2W off, T2X on/off, T2V off, T2U off reproduced the PROGRESS values exactly. T2X s4037 / s7778 player Baton Pass SE15 / cry +3 -> 0 in both scenes. Eight foe OFF Baton Pass rows in T2X / T2V / T2U improved (-3 -> 0, -4 -> -1, and the rows after them in the window).
+
+**Census 0..199** (WORKTREE snapshot vs HEAD `d287d3e87`): ON eventsDigest + error identical 200/200 (0 changed commands); OFF identical 200/200 digests (192 battles identical, 8 changed battles / 62,463 commands changed, presentation only: the `batonPass` flag and gap are timing, the eventsDigest is unchanged).
+
+**Tests with the recipe applied** (incl. the test patch): 25 targeted files (btn2 / btp / batonPass / asr / apx215 / sub* / substitute* / lbrd / iu120RowsMirror) 204 tests pass; `randomRoundSoak*` 9 files 120 tests pass; importers of the three changed files, 155 files in three chunks, all pass (the offs152 failure below fixed in the test patch, 6/6); `npm run typecheck` clean. Tests were run in the foreground, 2 workers.
+
+**Conflict to resolve at landing.** `tests/offs152SceneOffForcedSwitch.test.ts` "Baton Pass (opponent attacker)" pins the foe OFF gap to the ROM recording `off148-baton-pass-opp` (glyph = removal + 5, `minimumFrames: 5`). The labs and all corpora want removal + 6 for the sound rows. The test patch points that case at the new foe constant (6); the recording and the sound labs disagree by one row, which is unresolved (the recording may time the print, the labs time SE15 / cry).
+
+**Left.**
+- The Ninjask-passer labs (btn2-bp-fo-slam-s1, btp3 bp-fo-ctl / bp-fo-int) keep -1 on print / SE15 / cry in both scenes (the ROM body-to-removal interval is 46 rows against 45; species / lab variance).
+- T2W s5281 OFF: foe Baton Pass SE15 / cry goes -1 -> +2 (T2W OFF 157 -> 159). The same Baton Pass in ON is exact (SE224 -2); Espeon passer, Clamperl incoming; cause unknown.
+- (b) Player Baton Pass behind a Substitute: SE224 -2 (ROM 42 rows, engine 40), one lab only; move 226 is not in `LIVE_SUBSTITUTE_SWAP_BODY_CELLS` so it is on the approximate path.
+- The foe AI re-picks Substitute on turn 2 where the ROM AI Baton Passes, so the foe Substitute carry cannot be constructed.
+- The engine lacks the player's SWITCHINMON print in the party-menu Baton Pass labs (lab rows after it show -37; corpus windows are anchored and do not show it).
+- The player recipe moves only the sound clock; the party send-out visuals were not re-measured.
+
+## rdg1 -- LANDED by rec3 (df2013e7a) (filed as rar1 by the worker; renamed by the supervisor: `tools/integration/rar1/recipe.patch` is the earlier landed step's) (side lane, MEASUREMENT + RECIPE ONLY): Roar's cry wait, and the Scene ON forced drag-in ball SE
+
+**No `src/` or `tests/` change is committed** (`git diff f1c160d39 -- src tests` empty; base master `f1c160d39`, frozen engine `81d098cff`). Committed: 48 labs `tools/battle-lab/rar1w-roar-*.json` (generator `tools/integration/rdg1/crLabs.py`), `tools/integration/rdg1/recipe.patch` + `recipe-test.patch`. Evidence: `/tmp/rar1/` (not kept). **Name collision:** `tools/integration/rdg1/` already held an earlier, already landed rar1 recipe (`labs.sh`, `makeLabs.py`, `phase.json`, `t2on.sh`, old `recipe.patch`); the assignment named `recipe.patch` literally, so the old patch is overwritten here (it is in git history, commits 0a0072650 / 4544326da); the other old files are untouched.
+
+**Q1: does Roar need Growl's double-cry wait (sbs1 `growlCryWaitFrames`)? No.** 48 labs = 12 Roar users with different cry lengths (Pidgey, Aron, Growlithe, Charizard, Vaporeon, Ninetales, Wailmer, Steelix, Wailord, Jynx, Houndour, Zangoose; cry 26..134 frames) x user side (player / opponent) x scene (ON / OFF). ROM vs engine: the Roar body, the end of the animation and every forced-switch drag row already match for every species, so no cry-dependent rule exists. Source reason: `Move_ROAR` plays `SoundTask_PlayDoubleCry` with CRY_MODE_ROAR_2 (length 60), which starts about 17 frames into the script, so the cry ends before the 99 / 104-row body (`src/animation/roar.ts` `ROAR_PLAYER_FRAME_COUNT` / `ROAR_OPPONENT_FRAME_COUNT`) and `SoundTask_WaitForCry` never waits. Growl's GROWL_2 is length 100 on a 32-row body, which is why it does.
+
+**Q2: the one fitting rule (Scene ON only, sound only).** In every ON drag lab (both sides, Roar and Whirlwind) the forced drag-in's SE 15 (SE_BALL_OPEN) and the cry 16 rows after it were exactly 1 row early (mass 1 per lab). `BattleScript_TrainerBattleForceOut` reaches `switchinanim` one row after the voluntary send-in does. Recipe: `forcedSceneOnDrag` on the `switch-in` command (`battleResolutionPresentation.ts`: `sceneOn && forcedDraggedOut.has(battler)`, read before the `delete`), and `+1` on the ball-open elapsed in `emitMidBattleSwitchSounds` (`battleStartSounds.ts`). No engine state, RNG, row count or command order changes.
+
+| ROM labs (mass) | base | after |
+|---|---|---|
+| 24 `rar1w-roar-*-on` | 1 each | 0 each (4 re-run with `--kinds se,cry`: 8 / 8 rows exact) |
+| 24 `rar1w-roar-*-off` | 0 each | 0 each |
+| etp1-roar-on, etp1-whirlwind-on, cry1-roar-jynx-player-on, cry1-roar-pidgey-player-on | 1 each | 0 each |
+
+Old ROM-capture labs with a "missing 1" (subp1m-roar, mechanic-roar / whirlwind, prep11) are unchanged. `cry1-roar-pidgey-opp-on` is mass 2 -> 3 in the old `labs.sh` run (an engine-side print +3 variant, same before and after the recipe); not caused by the rule.
+
+**Corpora** (`T2U1_OUT=<dir> tools/integration/t2u1/score.sh NAME on|off ABSOLUTE_CORPUS_DIR`; 0 missing / 0 extra everywhere, seeds aligned; mass before -> after):
+
+| corpus | ON | OFF |
+|---|---|---|
+| T2 | 1,590 -> 1,575 | 250 -> 250 |
+| T2X | 935 -> 927 | 290 -> 290 |
+| T2Y | 744 -> 744 | 143 -> 143 |
+| T2Z | 1,007 -> 999 | 168 -> 168 |
+| T2W | 2,017 -> 2,017 | 157 -> 157 |
+| T2V | 1,792 -> 1,786 | 275 -> 275 |
+| T2U | 541 -> 537 | 199 -> 199 |
+| T2T | 587 -> 587 | 117 -> 117 |
+| **T2S (held out, scored only)** | **1,815 -> 1,804** | **285 -> 285** |
+
+The 11 ON mass points on held-out T2S are the same rule firing on drags it never saw (T2S windows were not read). T2T base was re-measured (ON 587 / OFF 117).
+
+**Gates with the recipe applied.** Census seeds 0..199, both scenes (`lsd194Census.sh` HEAD vs WORKTREE, `rst197CensusDelta.py --digest`): eventsDigest + error identical 200 / 200 in both scenes; commands identical (ON 63,832, OFF 62,463; 0 changed). `npm run typecheck` clean. `npm run test:gate` 361 files / 2,851 tests green; the importers, `randomRoundSoak*`, `lbrd`, `iu120*`, sbs1 / Growl / Roar / Whirlwind / forced-switch / etp1 / aud241 / aud254 / snd182 / plr162 / msg2 / offs152 tests green. No existing test pinned the old Scene ON forced-drag SE row, so `recipe-test.patch` only adds `tests/rar1ForcedDragBallSe.test.ts` (4 labs: first SE 15 and last cry frame equal the ROM's).
+
+**Landing.** At the repo root: `git apply tools/integration/rdg1/recipe.patch tools/integration/rdg1/recipe-test.patch` (paths `workspace/src/...`), then `npm run typecheck`, `npm run test:gate`, the full suite, and a census 0..199 digest check. The supervisor should regenerate the patch if `emitMidBattleSwitchSounds` or the `switch-in` command changed since `f1c160d39`.
+
+**Left.**
+- Scene OFF, player-side Roar: the "dragged out" print is +1 in 10 of the 12 species labs (Aron and Jynx exact); the opponent side is exact and SE 15 is exact in OFF. It looks like a lag-frame phase effect rather than a source-named rule; not fitted.
+- Hyper Voice (the other double-cry move) is still unmeasured.
+- Growl's stat-down print +2 leftovers (sbs1 Left) are untouched.
+
+## tsb1 -- LANDED by rec3 (757414762) (side lane, measurement + recipe only; Scene ON first, OFF checked): t2k17 lead 6 (T2V s5090 d9) -- the item heal after a MoveEnd cure berry is -4 early
+
+Base 65d5e8a9b (frozen engine 81d098cff). Evidence (git-ignored): `.integration/evidence/tsb1/`. Source: the T2V s5090 d9 ON probe (t2k17 `p/t2v-on/5090-d9.cmp.txt`) is: foe Leftovers heal at the previous turn's end (`ItemHealHP_End2`, hp 70 -> 80), then the player's Solar Beam charge, the foe's Toxic, the player's Lum chain (`BerryCureChosenStatusRet`), the foe's Leftovers heal again (80 -> 90, engine SE 152 -4, `ItemHealHP_Ret+0x7` ROM 1021 -> SE 1029 vs engine 1025), then Solar Beam fires (SE 201 -7).
+
+**Lab** (`tools/integration/tsb1/makeLabs.py SEED...` -> `tools/battle-lab/tsb1-lpt-s<seed>-{on,off}.json`; committed: s8): player Rattata L50 (speed + hp EVs, Lum) with moves [Focus Energy, Solar Beam x3], foe Rattata L50 holding Leftovers with [Double-Edge, Toxic x3]; turn 0 = player Focus Energy, foe Double-Edge (its recoil is what damages the foe, so the Leftovers heal has something to heal), turn 1 = player Solar Beam charge + foe Toxic + Lum chain, turn 2 = Solar Beam fires. The foe's AI (random among best-scoring moves) usually picks Toxic on turn 0 (which spends the Lum): the ROM seed has to be scanned, `romOrder.py CAPTURE.rom.json` prints the ROM script entry order. ROM seeds 1..16 (ON): only s8 has the corpus order (Focus Energy, Double-Edge + recoil, Leftovers, Solar Beam charge, Toxic, Lum chain, Leftovers, Solar Beam fire); s1..7, s9..12, s15, s16 pick Toxic on turn 0, s13 faints the player, s14 has Toxic fail on turn 0. (Earlier tries: a Substitute foe makes the engine drop Toxic's body animation under a Substitute; a Splash first turn has no body adapter; both left out.) The press timing needs 1400 frames after turn 0 (Double-Edge's recoil chain is long). The ROM's seed does not drive the engine's AI the same way: `labCompare.sh --match-damage` finds engine seed 61 (ON; both the damage and the AI picks then equal the ROM's); OFF has no damage-matching seed in 0..63 (`NOSEED`; engine seed 61 is still the best OFF alignment, see below).
+
+**Measurement** (labCompare, ENGINE_RNG_SEED=61, tsb1-lpt-s8-on): the lab reproduces the corpus chain. Rows exact (ENG - ROM 0): Focus Energy / Double-Edge bodies, the first Leftovers chain (SE 152 x3 / 228 / 102 at 770..938, print 976), Solar Beam charge (SE 140), Toxic print, the Lum chain (SE 152 x3 / 228 / 102 at 2144..2312, cure print 2350). Then the second Leftovers chain is **-4** (SE 152 x3 / 228 / 102 ROM 2478 / 2510 / 2542 / 2574 / 2646, ENG 2474 ...; heal print ROM 2684, ENG 2680), the next hit's print -4 and Solar Beam SE 201 -3 (ROM 2906). Base summary `exact 23 / offset 21, mass 68`. ROM rows of the difference (ROM script rows from `rom.json`): `BerryCureChosenStatusRet+0xf` 2458 (the `updatestatusicon` row, engine `status-icon` command) -> `+0x11` ex1 2459 -> `+0x13` 2461 -> **`BattleScript_MoveEnd+0x6` 2462 -> `MoveEnd+0x9` 2463..2467 -> `ItemHealHP_End2+0x0` 2468 -> `ItemHealHP_Ret+0x0` 2469 -> `+0x7` ex2 2470** -> SE 152 2478: the heal's playanimation row is 12 rows after the icon row. The engine's `heldItemEffectAfterStatusIconLead` (hih1) uses 8: hih1's chain was the end-turn Yawn / Sleep case (`BerryCureSlpRet+0xf` 1379 -> `BerryCureSlpEnd2+0x5` -> `ItemHealHP_End2+0x0` 1385 -> `+0x7` 1387 = 8 rows, no MoveEnd in between). A cure berry that the move's own MoveEnd called (events: `set-battler-status-data` labelled `BattleScript_MoveEnd` before the cure's `animation`) returns into MoveEnd before End2.
+
+**Recipe** (`tools/integration/tsb1/recipe.patch`, `recipe-test.patch`; src reverted here): in `heldItemEffectAfterStatusIconLead` (`battleResolutionPresentation.ts`) the rows after the icon are `HELD_ITEM_EFFECT_AFTER_MOVE_END_BERRY_CURE_ICON_ROWS = 12` when the event before the cure berry script's events is labelled `BattleScript_MoveEnd`, else the old 8. Pin `tests/tsb1MoveEndCureBerryItemHeal.test.ts` (lab s8 ON, engine seed 61: print rows 2350 / 2684 / 2833; fails without the change at 2680). Results: lab ON mass 68 -> 44 (exact 23 -> 28; the Leftovers chain, the heal print 2684 and the next hit's print 2833 all 0; Solar Beam SE 201 +1 now: the corpus's -3 inside the Solar Beam body is not reproduced by this lab, see Left). Corpora (`t2k17/run.sh NAME score-on`, TOTAL exact / offset / mass, base -> after): **T2V ON 1989 / 815 / 1792 -> 1994 / 810 / 1748 (mass -44)**; T2 4721 / 1156 / 1590, T2X 2102 / 589 / 935, T2Y 2104 / 470 / 744, T2Z 2413 / 605 / 1007, T2W 3045 / 1147 / 2017, T2U 1529 / 307 / 541 identical base -> after; T2V OFF 439 / 103 / 275 identical (the rule is Scene ON only); missing / extra 0 everywhere. T2S and T2T not scored (T2S held out; T2T not needed for a 1-window rule).
+
+**Landing:** `git apply tools/integration/tsb1/recipe.patch tools/integration/tsb1/recipe-test.patch`, then `npx vitest run tests/tsb1MoveEndCureBerryItemHeal.test.ts` and the usual full suite. One overlapping region with btp3 / rdg1 is not expected (the patch touches only `heldItemEffectAfterStatusIconLead` and a constant above it, ~line 3034 of `battleResolutionPresentation.ts`).
+
+**Other measurements in the same lab (not landed):** (1) Toxic's body SE 148 (the first 14-row block after the Solar Beam charge) is -3 early in the lab (ROM 1733 / 1750 ..., ENG 1730 / 1747 ...) and in the corpus (ROM 282 / ENG 279), the second block (the status animation's PSN) exact 0; the rsk1 `rsk1-toxsb-s1` lab (no foe Leftovers, no previous turn) had Toxic exact, so the difference is tied to the turn before (Double-Edge / Leftovers chain) or the foe's item: needs a second shape. (2) Scene OFF s8 (engine seed 61 is the best of 0..63, prints exact 7 / offset 6): the end-turn Leftovers heal print after the recoil chain is +4 (ROM 596, ENG 600) and after the Lum chain +3 (ROM 1978, ENG 1981; the cure print itself -2), the next hit's print +4: an OFF-side Leftovers print offset of +4 (item heal after MoveEnd), not a cure-berry rule; one lab seed, OFF engine and ROM AI picks only partly align (the later turn-2 Toxic is a different move). (3) The corpus's Solar Beam SE -7 (= -4 + -3 inside the body) is not reproduced: the lab's body is +1 relative to its chain; the hit's hp bar length (damage 67 in the corpus) may differ.
+
+**Left.** A second lab shape / seed for (1) and (2); a Sitrus / Oran variant of the foe item (`ItemHealHP_RemoveItem`) of the same chain; the player-side mirror (foe Lum, player Toxic).
+
+PAPERCUT: the foe's AI picks its move with the ROM's RNG, so a lab that needs a specific foe move order on turn 0 (Double-Edge before Toxic) takes a ROM seed scan (here 16 ROM runs) and then an engine seed scan (`--match-damage`); a `romOrder.py` printer for a capture's script entry order (tools/integration/tsb1/) is what made it quick, `labCompare.sh` has no equivalent.
+
+## rec3 (ts lane, main tree): btp3 / rdg1 / tsb1 landed, one commit per recipe
+
+Base master `207e77d86` (engine `81d098cff`). Commits: **btp3 `926729725`** (3 src files + `tests/btp3BatonPassSendIn.test.ts` + the `tests/offs152SceneOffForcedSwitch.test.ts` re-pin), **rdg1 `df2013e7a`** (`tests/rar1ForcedDragBallSe.test.ts`), **tsb1 `757414762`** (`tests/tsb1MoveEndCureBerryItemHeal.test.ts`). rdg1's `recipe.patch` did not apply on btp3 (both add a field to the `switch-in` command type, ~line 1025); the four src edits were ported by hand (`batonPass` and `forcedSceneOnDrag` side by side), its test patch applied unchanged; tsb1 applied unchanged. Each commit was green on its own (targeted tests, labs, ON / OFF corpora it touches; typecheck after btp3, rdg1 and the final tree).
+
+**Two btp3 items resolved.** (1) T2W s5281 OFF +2: the ROM sample there is a 7-row `+0x18` -> `+0x29` interval (19353 -> 19360, print 19364), the same 7-row variant as the off148 recording; the labs / corpora mode is 8 rows (Ninjask passer 9), the engine models the mode (foe gap 6), so s5281 is controller-wait phase noise (T2W net +2, inside D4 +-2). (2) The offs152 recording pin (removal +5): re-run, it is the same 7-row sample; the Baton Pass CASES row now uses `BATON_PASS_SCENE_OFF_FOE_RETURN_TO_BALL_PRINT_GAP_FRAMES` (6) with the ROM rows named in the constant's doc and the test comment. The player constant (5) and the `50 - 45` ROM-receipt test are unchanged. **Play change, named:** the foe's Baton Pass +2 SWITCHINMON hold now also runs in Scene ON (it was OFF-only) and the player's party-menu Baton Pass send-out SE leads by 3 rows; sound / print timing only.
+
+**Labs** (`labCompare.sh`, `--match-damage` where damage-dependent): btp3 34 Baton Pass labs: 17 improve, 17 unchanged, none worse (`btn2-slam-*` OFF mass 6 -> 0, `btn2-bp-pl-slam-s1` 3 -> 0 in both scenes). rdg1 52 labs (48 `rar1w-roar-*`, `etp1-roar-on`, `etp1-whirlwind-on`, `cry1-roar-{jynx,pidgey}-player-on`): all mass 0 (ON drag labs 1 -> 0). tsb1 `tsb1-lpt-s8-on` mass 68 -> 44 (seed 61). The 44 other ON cure-berry / item labs (cbr1 / hih1 / ofs1 / eti1 / eti2 / lsd3 / gdl1) were run after tsb1 but not re-run on the base (time): their correctness rests on the 29 cure-berry test files and the corpora.
+
+**Corpora** (`T2U1_OUT=<dir> tools/integration/t2u1/score.sh NAME on|off`; 0 missing / 0 extra everywhere, seeds aligned; mass, run-start base -> final tree `757414762`):
+
+| corpus | ON | OFF |
+|---|---|---|
+| T2 | 1,590 -> 1,575 | 250 -> 241 |
+| T2X | 935 -> 915 | 290 -> 272 |
+| T2Y | 744 -> 744 | 143 -> 143 |
+| T2Z | 1,007 -> 999 | 168 -> 168 |
+| T2W | 2,017 -> 2,017 | 157 -> 159 |
+| T2V | 1,792 -> 1,742 | 275 -> 263 |
+| T2U | 541 -> 537 | 199 -> 187 |
+| T2T | 587 -> 587 | 117 -> 117 |
+| **T2S (held out, scored only)** | **1,815 -> 1,798** | **285 -> 277** |
+
+Per step: btp3 OFF T2 -9, T2X -18, T2V -12, T2U -12, T2W +2, ON T2X -12; rdg1 ON T2 -15, T2X -8, T2Z -8, T2V -6, T2U -4; tsb1 ON T2V -44 (T2T not moved, census not moved). Every cell was re-scored on the final tree `757414762` (all nine corpora, both scenes; the ON column per landing as well).
+
+**Gates (final tree).** Census seeds 0..199 both scenes vs `81d098cff` (`lsd194Census.sh` HEAD:on / HEAD:off, `rst197CensusDelta.py --digest`): eventsDigest + error identical 200 / 200 in both scenes (ON 1 battle / OFF 8 battles with changed presentation commands, no event-order change). `npm run typecheck` clean, `npm run test:gate` 361 files / 2,851 tests green, `npm run build` ok. Test sets: btp3's importers (32 files / 321 tests), rdg1's 77 Roar / forced-drag / switch-in sound files, tsb1's 29 cure-berry files, `randomRoundSoak*`, `lbrd`, `iu120RowsMirror` green. The ISSUES #89 Baton Pass soak seed did not drift (no re-pin).
+
+**Left.** T2W OFF s5281 stays +2 (7-row controller wait variant); Scene OFF player-side Roar "dragged out" print +1 in 10 of 12 species (rdg1 Left); Hyper Voice unmeasured; the full `npm test` was not run (test:gate only, as instructed). The next ranked items are the handoff "Next work" list.
+
+## sdn1 (integration lane; Scene ON first, OFF checked): Growl joins the stat-down S-lead class; a secondary stat drop prints 74 rows after its SE
+
+Base 207e77d86 (frozen engine 81d098cff). Evidence (git-ignored): `.integration/evidence/sdn1/`. Code commits: 7ebd51d28 (Growl), c536c4c1d (secondary stat drop), dbe79a300 / 29df4b116 (pin test).
+
+**(a) Shadow Ball's secondary SpDef drop.** Premise correction: the sbs1 / pml1 note "SE 245 +81 after the hit, ~81 rows late" is not an engine defect. With a seed that rolls the secondary (`b4mEngine.ts --seek-damage ... --want-text fell`, new `--want-text REGEX` filter; `labCompare.sh --match-damage` alone does not roll it) pml1-sb-phit-on matches the ROM +81 exactly relative to the hit (ENGINE_RNG_SEED 122). What was wrong is the row after the SE: ROM `BattleScript_StatDown+0x7` SE 245 at 677, `+0xc` print at 751 (SE + 74); the engine printed at SE + 72 (750 vs ROM 751 with the engine SE at the known +1 first-mover row 678). Scene OFF (ROM SE 356, print 429, `BattleScript_MoveEnd+0x0` 521): the rows after the print were one early (engine turn end 520).
+**Rule** (`battleResolutionPresentation.ts`, `STAT_DOWN_SECONDARY_PRINT_HOLD_ROWS` 2 ON / `_OFF` 1, on the STATS_CHANGE `extraHold` of a `BattleScript_StatDown` event): the secondary drop's SE -> print is 74 rows, the same 74 as `BattleScript_StatDownDoAnim` -> `StatDownPrintString` for a status stat-down move. Pin: `tests/sdn1GrowlPrint.test.ts` (ON print = 752 = engine SE 678 + 74; OFF turn end 521 = ROM MoveEnd); fails (750 / 520) with both constants 0.
+
+**(b) Growl.** Growl (`SoundTask_PlayDoubleCry`, GROWL_2 length 100, `SoundTask_WaitForCry`) was the one stat-down move outside `LEAD4_S_LEAD_MOVE_IDS`; it now joins (id 45, mirrored in `tests/helpers/iu120Rows.ts`), which alone made its SE and print -2, so `GROWL_CRY_WAIT_FLOOR/CAP/SHORT` moved by +2 rows (27/97/2 -> 29/99/0). Labs, ROM SE 245 / print (engine now identical): hcr2-growl-plr-on 118 / 192, hcr2-growl-foe-on 122 / 196, sbs1-growl-s215 122 / 196, s200 129 / 203, s25 140 / 214, pml1-sb-pstat 158 / 232, pml1-sb-ostat 154 / 228, s124 189 / 263 (8 of 10 growl labs exact; s6 and s65 stay at the +/-1 cry rounding of sbs1). The other stat-down moves (Tail Whip, Leer, Screech, Charm, Scary Face, Sweet Scent, Cotton Spore, Fake Tears, Metal Sound) already sit in the S-lead class; their lab tables (`base-sd/`, measured before this step) are unchanged by it, and several still carry offsets on other rows (Leer / Cotton Spore / Screech mass 156 / 22 / 14 ON), not measured further here. String Shot has no lab in this step.
+
+**Corpora** (T2U1 score, 0 missing / 0 extra everywhere; ON mass base -> after, OFF base -> after):
+
+| Corpus | ON | OFF |
+|---|---|---|
+| T2 | 1,590 -> 1,580 | 250 -> 242 |
+| T2X | 935 -> 837 | 290 -> 280 |
+| T2Y | 744 -> 746 | 143 -> 138 |
+| T2Z | 1,007 -> 939 | 168 -> 165 |
+| T2W | 2,017 -> 2,017 | 157 -> 156 |
+| T2V | 1,792 -> 1,746 | 275 -> 269 |
+| T2U | 541 -> 541 | 199 -> 199 |
+| T2T | 587 -> 589 | 117 -> 114 |
+| **T2S (held out, scored only)** | **1,815 -> 1,781** | **285 -> 283** |
+
+T2Y / T2T ON +2 is within D4 noise: per-seed it is mixed (T2Y seeds 605 -4, 2411 -14, 9709 +20; T2T 1641 -4, 6096 +6) and the changed ids are +/-1 sign flips of the known first-mover / later-action variation (e.g. T2T id 199 eight -1 -> +1), so the +2 hold is the lab-exact value and the ROM's +/-1 spread explains the rest. Aligned-seed counts unchanged (T2 25/24, others 12).
+
+**Gates.** Census seeds 0..199, both scenes (`lsd194Census.sh` 81d098cff vs HEAD, `rst197CensusDelta.py --digest`, `LSD194_CENSUS_JOBS=2`): eventsDigest + error identical 200 / 200 ON and OFF, 0 type-sequence changes. 330 test files importing `battleResolutionPresentation` / `iu120Rows` / `b4mEngine` (incl. `randomRoundSoak*`, `lbrd`, `iu120RowsMirror`, sbs1 / pml1): all pass without a re-pin. `npm run typecheck` clean; `npm run test:gate` 361 files / 2,851 tests pass. Not run (task forbids): the full `npm test` and `npm run build` that ANIMATION_VERIFICATION.md asks of production changes.
+
+**Left.**
+- Growl s6 / s65: the cry-length rounding (+/-1) is untouched.
+- Scene OFF secondary drop: the print command itself starts one row after the ROM's `+0xc` (430 vs 429) while every later row is exact; a split of the hold between the print and the tail needs a second OFF lab.
+- Single-lab derivation of the secondary hold (pml1-sb-phit-on seed 122 ON/OFF); a second secondary-drop move (Psychic, Crunch, Bubble Beam, Icy Wind, Rock Tomb labs exist in `base-sec/` but were measured with the default engine seed, which may not roll the drop) needs the same `--want-text` seed scan.
+- Not fitted by instruction: Charm (gen:148, pmc2), White Herb (gen:152, lsw1), fsm1 press-phase flips.
+
+PAPERCUT: `labCompare.sh --match-damage` matches hp changes only, so a lab whose point is a secondary effect (stat drop, flinch with another text) needs `b4mEngine.ts --seek-damage ... --want-text REGEX` and a hand-passed `ENGINE_RNG_SEED`; labCompare has no flag for it.
+
+## eqd1 (side lane): t2k17 lead 7 (Earthquake -> Ice Beam) measured, 1 rule landed (hit-all crit -> result handoff); lead 8 (Dig turn 2) blocked on the lab
+
+Base `207e77d86` (engine src == `81d098cff`). Scene ON :8012 measured first, then OFF :8014. Evidence: `.integration/evidence/eqd1/` (git-ignored).
+
+**Lead 7 (T2 s6079 d0, T2Y s4287 d23).** btn2 had already landed the crit-without-result hit-all handoff (`HIT_ALL_CRIT_TO_BOX_HANDOFF_ROWS = 4`): T2 s6079 d0 is exact at base, and T2Y s4287 is not an aligned seed (labs only). New labs `tools/integration/eqd1/makeLabs.py` -> `tools/battle-lab/eqd1-eq-ice-{pl,fo}` (plain), `eq-ice-se-{pl,fo}` (Golem takes Ice Beam super effective), `eq-ice-se-crit-{pl,fo}` (Dugtrio holding a crit item, Earthquake crit + super effective KO on Golem), `eq-ice-sx-crit-pl` (Steelix target, the non-KO crit seed scan), ON and OFF, seeds 1..3 / 15: plain and super-effective Earthquake -> Ice Beam are exact in both scenes (player and foe side); the freeze rolls of the ON s2 labs (extra 2 SE) are not reproduced by the engine (damage-roll / freeze RNG, not timing).
+
+**The gap.** In `eqd1-eq-ice-se-crit-{pl,fo}-s15-{on,off}` (ROM crit seed 15, engine seed 18) the hit-all loop is `critmessage(+0x15); waitmessage LONG(+0x16); resultmessage(+0x19); waitmessage LONG(+0x1a)`: the ROM spends the same 2 rows after the crit wait as `BattleScript_HitFromAtkAnimation` before the super-effective print's first glyph (`CRIT_TO_RESULT_MESSAGE_HANDOFF_ROWS = 2`), but the engine applied that rule only to `HitFromAtkAnimation`, so the result print and the faint cry SE 16 after it ran 2 rows early (before: exact 2 / offset 1 / mass 2 in the pl and fo labs, both scenes).
+
+**Rule.** `critMessageBeforeResultMessage` (`battleResolutionPresentation.ts`) accepts the hit-all loop labels (`HIT_ALL_LOOP_SCRIPTS`) as well as `BattleScript_HitFromAtkAnimation`, the next event being a super effective / not very effective message of the same label. Pin `tests/eqd1EarthquakeCritSuperEffective.test.ts` (4 pins: crit print, result print, faint SE 16; fails without the change by 2 rows). Labs after: all four `eqd1-eq-ice-se-crit-*-s15` labs exact (mass 0), ON and OFF.
+
+**Numbers** (`T2U1_OUT=DIR tools/integration/t2u1/score.sh NAME on|off DIR`, mass, base -> after): T2U ON 541 -> 537, OFF 199 -> 195; held-out T2S ON 1815 -> 1811, OFF 285 -> 281 (check only; windows not read); T2 / T2X / T2Y / T2Z / T2W / T2V / T2T identical in both scenes. Census 0..199 (`lsd194Census.sh` base vs HEAD, `rst197CensusDelta.py --digest`): eventsDigest + error identical 200 / 200 in ON and OFF. 326 importer test files + `randomRoundSoak*` + `lbrd` green, typecheck green. The `tree/` copies were deleted.
+
+**Lead 8 (Dig turn 2 after Rest, T2W s1397 d19 +17, T2U s2058 d10 -3): measured, not landed.** Probe `an/p/on/1397-d19.cmp.txt`: the player's Rest, then the foe's Dig strike under sandstorm. ROM: used-move print (`HitFromAtkString+0x1`) 417, `HitFromAtkAnimation+0x1` 444, SE 141 478, SE 13 516. Engine: message cmd 418, move-animation cmd 455 (bodyLead 5), SE 141 495, SE 13 533. So the engine's print -> animation hold is 37 rows against the ROM's 27, and animation -> SE is +6, together +17. The dig1 labs (foe / player Harden, Bell, Tackle, ON and OFF) show the Dig turn-2 prints and SEs exact after a plain move, so the +17 belongs to what precedes it (Rest's sleep icon / sandstorm tick) or to the window shape. A Rest -> Dig lab needs a damaged Rest user: Tyranitar (Sand Stream) as digger and a fast Snorlax Rest user hurt by the turn-1 sandstorm tick. Two tries (with and without a 300-frame lead-in for the Sand Stream intro) did not produce a usable lab: the engine's lab run and the ROM disagree on the sandstorm tick and on turn alignment (ROM -14 sandstorm hp tick against the engine's Dig hit, `--match-damage` NOSEED 0..30), including in the Harden control, so no row of those labs was read as timing evidence and the generator and lab files were not kept. T2U s2058 d10 (-3) was not probed.
+
+**Left.** (1) A Rest -> Dig turn-2 lab: needs the lab harness to show the Sand Stream intro / sandstorm tick the same way in the engine and the ROM, or a damaged Rest user by another route (a Toxic / Leech Seed turn 1, a held Life Orb-free chip); the message -> animation hold of 27 rows (ROM) against 37 (engine) after a Rest is the number to explain. (2) A non-KO crit + super-effective Earthquake lab (no crit seed found on Steelix, seeds 2..25) and the crit + not-very-effective hit-all case (same rule, not labbed). (3) T2Y s4287 is covered by labs only. (4) fsl1's turn after a Dig charge (-4 / -2 / 0): in the dig1 labs the Dig charge SE 175 is -2 after Harden and the second Harden SE 120 is -2, same family, not attributed. (5) T2U s2058 d10.
+
+PAPERCUT: a foreground `score.sh` run over several corpora can pass the 600 s tool limit and gets auto-backgrounded by the tool, which a worker told to run everything in the foreground cannot prevent (score one corpus per call). PAPERCUT: the `tl.json` rows' second column is not the current move, which is easy to misread (`afterMove.py` here filters on `mv==58 / prev==89` instead).
+
+## sdn2 (integration lane; Scene ON first, OFF checked): sdn1's secondary stat-drop print rule holds on ten more labs; the OFF "430 vs 429" is a label-vs-glyph reading, not an offset. No `src/` change
+
+Base 2f6eaf361 (cln23 fold; engine 81d098cff + sdn1). Evidence (git-ignored): `.integration/evidence/sdn2/` (`r0` sdn1's lab re-run, `r1` the 100% moves, `r2a/b` the seed scan, `r3` the engine-seed re-runs, `r4` Superpower, `g1` Growl, `sc` T2U score). Tools (committed): `tools/integration/sdn2/makeLabs.py` (labs from `pml1-sb-phit-on` / `pml1-sb-ohit-on` with the Baltoy's move swapped and a 1400-frame tail so Scene ON reaches the drop), `rows.py` (one line per labCompare table: ROM / engine SE 245, print glyph, `+0xc` label row, `MoveEnd+0` / turn end), `seekRun.sh` (the `b4mEngine.ts --seek-damage ROM_HPS --want-text fell` engine seed scan, then an engine-only labCompare re-run). Labs `tools/battle-lab/sdn2-*`.
+
+**(a) The rule holds, nothing narrowed.** Moves picked from the rental data (`moves.json` x `battle-frontier-mons.json`, sets in brackets): Icy Wind 196 (22), Rock Tomb 317 (24), Mud-Slap 189 (21), Mud Shot 341 (4) are 100% drops, so the ROM lab always rolls them; Crunch 242 (39), Iron Tail 231 (16), Crush Claw 306 (11), Mist Ball 296 (2), Aurora Beam 62 (5) are 10-50%, so the ROM lab seed was scanned (the ROM rolled the drop on seed 1 of every move, plus Crush Claw s4 / s6 and Mist Ball s4 / s6; Aurora Beam s2-4, Crunch s2-4, Iron Tail s2-4 did not) and the engine seed by `--seek-damage --want-text fell` (Crush Claw 12 / 16, Mist Ball 12, Aurora Beam 122, Crunch 107, Iron Tail 43; the 100% labs: seed 43 / 2 / default by `--match-damage`). Drops land on Speed, Accuracy, Defense, SpDef, SpAtk and Attack, on the foe (`phit`: the Baltoy attacks the Crobat / Rattata) and on the player (`ohit`). ROM rows, every lab: the `BattleScript_StatDown+0x7` SE 245 -> the `+0xc` print glyph is **74 rows in Scene ON and in Scene OFF**, and the engine's SE -> print is 74 in all of them (the engine's SE row itself carries the known first-mover +/-1: ON Icy Wind +1, Rock Tomb +1, Mud-Slap -1, Aurora Beam +2, Mist Ball +1; the print and the turn end carry the same offset, OFF 0 everywhere).
+
+| Lab (ROM SE / print / MoveEnd+0 -> engine SE / print / turn end) | Scene ON | Scene OFF |
+|---|---|---|
+| sdn2-iw-phit (Icy Wind, Speed, seed 43) | 935 / 1009 / 1098 -> 936 / 1010 / 1099 | 482 / 556 / 645 = |
+| sdn2-iw-ohit | 935 / 1009 / 1094 -> 936 / 1010 / 1095 | 482 / 556 / 641 = |
+| sdn2-rt-phit (Rock Tomb, Speed) | 789 / 863 / 952 -> 790 / 864 / 953 | 449 / 523 / 612 = |
+| sdn2-rt-ohit | 789 / 863 / 948 -> 790 / 864 / 949 | 449 / 523 / 608 = |
+| sdn2-ms-phit (Mud-Slap, Accuracy) | 568 / 642 / 735 -> 567 / 641 / 734 | 350 / 424 / 517 = |
+| sdn2-ms-ohit (seed 2) | 568 / 642 / 731 -> 567 / 641 / 730 | 350 / 424 / 513 = |
+| sdn2-mshot-phit (Mud Shot, Speed) | 673 / 747 / 837 = | 362 / 436 / 526 = |
+| sdn2-mshot-ohit (seed 2) | 674 / 748 / 834 = | 364 / 438 / 524 = |
+| sdn2-cc-phit-s4 (Crush Claw, Defense, seed 12) | 587 / 661 / 752 = | 352 / 426 / 517 = |
+| sdn2-cc-phit-s6 (seed 16) | 589 / 663 / 754 = | 354 / 428 / 519 = |
+| sdn2-mb-phit-s4 (Mist Ball, SpAtk, seed 12) | 850 / 924 / 1015 -> 851 / 925 / 1016 | 471 / 545 / 636 = |
+| sdn2-ab-phit-s1 (Aurora Beam, Attack, seed 122) | 880 / 954 / 1044 -> 882 / 956 / 1046 | 499 / 573 / 663 = |
+| sdn2-cr-phit-s1 (Crunch, SpDef, seed 107) | 663 / 737 / 828 = | 355 / 429 / 520 = |
+| sdn2-it-phit-s1 (Iron Tail, Defense, seed 43) | 663 / 737 / 828 = | 362 / 436 / 527 = |
+
+Pin: `tests/sdn2SecondaryDrop.test.ts` (10 labs x 2 scenes, engine SE / print / turn-end rows and print - SE = 74); it fails on every lab with `STAT_DOWN_SECONDARY_PRINT_HOLD_ROWS` / `_OFF` at 0, passes with sdn1's 2 / 1, so it is a regression pin of sdn1's rule on the new labs, not a pin of a new rule.
+
+**Attacker-side drops do not take this path.** Overheat 315 (`BattleScript_SAtkDown2`, sdn1 `aud242e-overheat-player-on`): ROM SE 393, print 484 (SE + 91), engine SE +1 / print -1 (fmh1's rule, unchanged). Superpower 276 (3 sets; new labs `sdn2-sp-phit-s1` / `-ohit-s1`) runs `BattleScript_AtkDefDown` + `_TryDef`: ROM SE 245 at 423, Attack print 501 (SE + 78), Defense print 596 (+173), `AtkDefDown_End` 686; engine SE 420 (-3), prints 497 / 592 (-4 / -4), turn end 684 (-2), identical in Scene OFF (ROM 422 / 500 / 591 / 677, engine -3 / -4 / -4 / -2). `sdn2-sp-*` ON mass 2 / OFF 3 per lab. This is a separate, measured-only lead (the engine's SE comes 3 rows early and the Attack print one row more); no corpus window was checked for it (3 pool sets).
+
+**(b) Scene OFF "print starts one row after the ROM": not an offset.** sdn1 compared the engine's print command row (430) with the ROM's `BattleScript_StatDown+0xc ex1` label row (429). The ROM's first glyph of every printstring is the row after its label row (`HitFromAtkString+0x1` 209 -> glyph 210, `StatDown+0xc` 429 -> glyph 430, `EffectLevelDamage+0x9` 30 -> 31), and the engine's message command row is the glyph row: ROM glyph 430 = engine 430 in `pml1-sb-phit-on` OFF (seed 122), and ROM glyph = engine print in all 14 OFF labs above, with `MoveEnd+0` = the engine's turn end. So the print row and the rows after it are both exact and there is nothing to split.
+
+**(c) Growl s6 / s65: measured only.** ROM SE 245 / print and engine (Scene ON, `sbs1-growl-s6-on` foe Charizard cry 55 frames: ROM 149 / 223, engine 150 / 224, +1; `-s65` Alakazam cry 89: ROM 184 / 258, engine 183 / 257, -1; the other eight labs are exact). ROM SE minus the table cry frame (`SEND_IN_TAIL_OFF_CRY_FRAMES`, clamped 29..99): s215 93, s200 96, s25 93, s6 94, s65 95 (s124 is cap-limited, 90 on the clamp), so the ROM's real wait is not linear in the table's cry ticks (+/-1.5 around 94). The opposite signs of the two residuals and the other eight exact labs leave no single constant or source-named rule; it would be a per-species fit. Growl is in 0 pool sets, so no corpus moves. Not touched.
+
+**Corpora.** No `src/` file changed, so every corpus number is sdn1's (T2 1,580 / 242; T2X 837 / 280; T2Y 746 / 138; T2Z 939 / 165; T2W 2,017 / 156; T2V 1,746 / 269; T2U 541 / 199; T2T 589 / 114; T2S held out 1,781 / 283). One re-score as a reproducibility check on this base: T2U ON TOTAL 1529 exact / 307 offset / 0 missing / 0 extra / mass 541 (identical to sdn1's). The census (gameplay `eventsDigest`) is unchanged by construction. Gates: `npm run typecheck` clean; `tests/sdn2SecondaryDrop.test.ts` 20 / 20; sdn1 / sbs1 pins unchanged. `npm run test:gate` is recorded in the final report.
+
+**Left.**
+- Growl s6 / s65 cry rounding (+1 / -1): per-species, no rule.
+- Superpower's `AtkDefDown` drop: SE -3, prints -4, turn end -2, both scenes (labs `sdn2-sp-*`); a source rule should come from the script's own SoundTask / `playanimation` rows, and the pool corpora have not been checked for the move.
+- Bubble Beam and Psychic (10%) labs were not built (each needs a ROM seed scan; the rule was move-independent in every lab above). Aurora Beam / Crunch / Iron Tail labs rolled on ROM seed 1 only (seeds 2-4 scanned, no drop).
+- Not fitted by instruction: Charm (gen:148, pmc2), White Herb (gen:152, lsw1), fsm1 press-phase flips.
+
+PAPERCUT: `labCompare.sh` writes `.romhps.json` only when the ROM and engine damage differ, so a `--seek-damage` seed scan for a lab whose default seed "matches" needs `labCompare.py rom-hps LAB.rom.json` by hand (tools/integration/sdn2/seekRun.sh does the scan but needs that file).
+
+## t2k18 (ts lane, measurement only; no `src/` or `tests/` change): nine-corpus rescore on cb81e80c6, eight-tuning-corpus re-rank, ROM-probed source leads
+
+Base `cb81e80c6` (master). Both oracles were running (Scene ON :8012, OFF :8014); none was started or stopped. All 18 cells (nine corpora x two scenes) were scored with `tools/integration/t2k18/run.sh NAME score-on|score-off` (a copy of t2k17's runner with T2S added; corpora T2 = `.integration/evidence/t2n`, T2X / T2Y / T2Z / T2W / T2V / T2U / T2T / T2S = t2x1 / t2y1 / t2z1 / t2w1 / t2v1 / t2u1 / t2t1 / t2s1 `/corpus`). The an / tables chain (t2k4 `cmd.sh` + `attr.py`, t2k10 `classes.py`, t2k11 `detail.py` / `permove.py` / `repeats.py`, t2k12 `bigwin.py`, t2k14 `big3.py`, t2u1 `d4share.py` / `cross.py`, t2k16 `permoveAgg.py`, t2k18 `permv.py`) ran for the EIGHT tuning corpora (T2 .. T2T). **T2S: totals only; none of its windows was read, ranked, probed or used as a lead.** Missing and extra are 0 in all 18 scoreboards.
+
+### Totals (exact / offset / missing / extra / mass; seeds aligned; 81d098cff mass alongside)
+
+| Corpus (seeds) | Scene | exact | offset | missing | extra | mass | matched | mass / matched | 81d098cff mass | d mass |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| T2 (25 / 24) | ON | 4,735 | 1,142 | 0 | 0 | 1,565 | 5,877 | 0.27 | 1,590 | -25 |
+| T2 | OFF | 976 | 157 | 0 | 0 | 233 | 1,133 | 0.21 | 250 | -17 |
+| T2X (12) | ON | 2,142 | 549 | 0 | 0 | 817 | 2,691 | 0.30 | 935 | -118 |
+| T2X | OFF | 397 | 109 | 0 | 0 | 262 | 506 | 0.52 | 290 | -28 |
+| T2Y (12) | ON | 2,104 | 470 | 0 | 0 | 746 | 2,574 | 0.29 | 744 | +2 |
+| T2Y | OFF | 390 | 72 | 0 | 0 | 138 | 462 | 0.30 | 143 | -5 |
+| T2Z (12) | ON | 2,448 | 570 | 0 | 0 | 931 | 3,018 | 0.31 | 1,007 | -76 |
+| T2Z | OFF | 476 | 76 | 0 | 0 | 165 | 552 | 0.30 | 168 | -3 |
+| T2W (12) | ON | 3,045 | 1,147 | 0 | 0 | 2,017 | 4,192 | 0.48 | 2,017 | 0 |
+| T2W | OFF | 520 | 109 | 0 | 0 | 158 | 629 | 0.25 | 157 | +1 |
+| T2V (12) | ON | 2,013 | 791 | 0 | 0 | 1,696 | 2,804 | 0.60 | 1,792 | -96 |
+| T2V | OFF | 445 | 97 | 0 | 0 | 257 | 542 | 0.47 | 275 | -18 |
+| T2U (12) | ON | 1,531 | 305 | 0 | 0 | 533 | 1,836 | 0.29 | 541 | -8 |
+| T2U | OFF | 356 | 67 | 0 | 0 | 183 | 423 | 0.43 | 199 | -16 |
+| T2T (12) | ON | 1,875 | 358 | 0 | 0 | 589 | 2,233 | 0.26 | 587 | +2 |
+| T2T | OFF | 442 | 62 | 0 | 0 | 114 | 504 | 0.23 | 117 | -3 |
+| T2S (12, totals only) | ON | 2,169 | 801 | 0 | 0 | 1,760 | 2,970 | 0.59 | 1,815 | -55 |
+| T2S (totals only) | OFF | 412 | 117 | 0 | 0 | 271 | 529 | 0.51 | 285 | -14 |
+| **Eight tuning corpora (no T2S)** | **ON** | **19,893** | **5,332** | 0 | 0 | **8,894** | 25,225 | 0.35 | 9,213 | -319 |
+| **Eight tuning corpora (no T2S)** | **OFF** | **4,002** | **749** | 0 | 0 | **1,510** | 4,751 | 0.32 | 1,599 | -89 |
+
+Every cell is at or below the 81d098cff mass except T2Y ON (+2) and T2T ON (+2) and T2W OFF (+1), all within the S11 +-2 noise of the exact/offset split. T2W ON (2,017) and T2V ON (1,696) remain the two large residuals; most of T2W ON is the Dream Eater / Lovely Kiss chain of one seed (lead 1). T2S sits at the same level (1,760 ON / 271 OFF); it is not used for anything beyond this row.
+
+### Ranking method
+
+Pooled over the eight tuning corpora (T2S not): `permv.py` (new: pools the t2k10 `classes.py` windows per (cause, move) across the corpora, with the modal step and the share of clean windows at it), `cross.txt`, `permoveAgg.py`, and `big3-<c>.txt` single windows. A shared mechanism needs 2+ corpora; a single window is listed only if it is among the largest. Per the pml1 lesson, ranking is by measured window mass, not permoveAgg's "constgain". Excluded as already measured negative or out of scope: fsm1 press-phase flips (party-summary, cry@faint when the previous class is a press-phase row); CHARM / gen:148 per-move constants; White Herb / gen:152; Rollout / Ice Ball bodies; Confuse Ray's window; D4 / VBlank phase (|step| <= 2 with the t2u1 d4share signature); single-seed opposite-sign constants; Tackle / Scratch / Pound without body adapters; the Dig-after-Rest window eqd1 could not lab; Growl's per-species cry rounding; and the two running workers' items (Pursuit into a Substitute switch-out, Superpower's AtkDefDown self-drop). Step = engine row - ROM row (negative = engine early). Evidence: `.integration/evidence/t2k18/{totals.md,cross.txt,permv-{on,off}.txt,permoveAgg-{on,off}.txt,rank-{on,off}-{kind,top}.txt}`; probes under `an-<c>/p/{on,off}/<seed>-d<dec>.cmp.txt` (`tools/integration/t2k4/probe.sh --force`, 18 probes, the late-window ones with SPAN `-40:1600`).
+
+### Ranked source-level leads (ROM-probed; expected deltas are measured window mass, not a landed change)
+
+1. **Dream Eater (mv138) and Lovely Kiss (mv142) bodies -2 in T2W s2440, Scene ON only (about -540 ON mass; OFF 7 for the whole seed).** permv: `body:DREAM_EATER` 12 / 12 windows at -2 (264), `ctl-hit:13@move-animation` after Dream Eater -3 x7 / -2 x5 / +1 x3 (189), `body:LOVELY_KISS` -2 x7 of 7 clean (84), plus Substitute -1 x5. Probe T2W s2440 d22: after `BattleScript_MoveUsedIsAsleep` the Dream Eater body SEs sit at -2 (SE 189 93 vs ROM 95, SE 204 131 / 133, SE 193 161 / 163, 167 / 169, 173 / 175). **Not a clean per-move constant:** every Dream Eater / Lovely Kiss window in the other seeds (T2Z s5877, T2W s5281, T2V s2746) starts exact (step 0, prevc start), so a `LEAD3_PREDICTED_MOVE_IDS` (:3570; 138 is a predicted, never measured, member) or `C_LEAD_WINDOW_ADJUST` (:3638; 142 = 3) edit would trade 19 windows for the exact ones. The distinguishing state is in s2440 (decisions follow a `MoveUsedIsAsleep` print and a Softboiled-turn hold), not yet isolated. Lab shape: known pieces (`aud242g-dreameater-sleep-player-on.json`, `aud242k-lovelykiss-player-on.json`, `elevated-postbody-butterfree-prep9-dream-eater-opponent.json`); the missing shape is the same body after a sleep-print turn (the foe slept by Spore / Hypnosis / Lovely Kiss, the user's `MoveUsedIsAsleep` before the attack).
+2. **Recover (mv105) body SEs +2 (engine late), ON only, five corpora (T2U, T2Z, T2V, T2 ...; 10 / 10 clean windows at +2, mass 80; Scene OFF plays no body SE).** Probe T2V s5090 d3: `BattleScript_EffectRestoreHp+0x0` at 6; SE 179 (SE_M_ABSORB_2) engine 166 vs ROM 164, the SEs of the same action before it are +2 as well. Site: the generic move-body sound clock `MOVE_BODY_SOUND_CLOCK_LEAD` = 7 (`battleResolutionPresentation.ts:9652`, `usedMoveBodySoundLeadOf` ~:9803): Recover is in neither `LEAD3_*` nor `LEAD4_S_LEAD_MOVE_IDS` (:3586), so a per-move clock lead of 2 (`LEAD4_SOUND_CLOCK_LEADS` :3644 style) is the shape. Expected ON about -80. Lab shape known: `aud242k-recover-player-on.json`, `etp3-recoverls4-{on,off}.json`.
+3. **Shadow Ball (mv247) hit SE 13 +1, 12 / 12 windows over seven corpora (T2X, T2W, T2, T2Z, ...; ON about -74).** Probe T2X s5321 d1: body SEs exact (SE 168 x5 at 110 .. 133, SE 159 at 151), the hit SE 13 at 208 vs ROM 207 (+1), `ctl-hit:13@move-animation` with prevc `body:SHADOW_BALL`. pml1 (63686137f) moved Shadow Ball's window by +3 rows and the body SEs 1 later; the end of the window is now one row long. Site: `LSE4_WINDOW_SHORT_ROWS` entry `[247, 3]` (:3630) (one row in the direction that moves the hit SE earlier; confirm the sign on the lab) and leave `SHAPE_A_BODY_SOUND_LATE_ROWS` (:9654, 247 = 1, the body SEs are exact). Expected ON about -74. Lab shape known: `aud242b-shadowball-player-on.json` (the pml1 lab; extend it to read the SE 13 row).
+4. **The Explosion / Self-Destruct user's own faint cry after the target's faint, Scene OFF -7 (T2Y s6449 d0, T2Z s235 d4, T2V s9995 d0, T2U s5959 d0 -- four corpora, own 14 each; ON about -40 over the same shape).** Probe T2Y s6449 d0 OFF: the target's `BattleScript_FaintTarget` SE 16 is exact (528 / 528) but the attacker's `BattleScript_FaintAttacker` (ROM 583, SE 16 at 650) is early: the engine faint command is at 576 and SE 16 at 643 (-7). ROM runs `BattleScript_ExplosionLoop+0x23` (577) -> `FaintAttacker+0x0` (583): the engine's faint command follows the target's status/message commands 7 rows too soon. Site: `faintScriptPreCryFrames` (`battleResolutionPresentation.ts` ~:812, the fnt201 pre-cry row count), for a faint whose `BattleScript_FaintAttacker` follows a `FaintTarget` chain of the same action (Explosion loop). Expected OFF about -56 (4 x 14), ON about -40. Lab shape known: `gate6-damp-explosion-*-off.json` cover the move, not the double faint; a two-faint Explosion lab (target and user both fainting, OFF and ON) is needed.
+5. **Poison / status animation after a faint chain, T2T s8651 d8 (Ancient Power KO of a poisoned target; -15 ON, -21 OFF; own 90 + tail).** Probe: after the target's `FaintTarget` (SE 16 746 / 746 exact) the engine's next status command (`cmd 0.23 status`, 763) and the ROM's follow-up row sit apart, and SE 15 / the sendout rows behind it are -22 (ON) / -10 (OFF). Single seed, so rank 5; the same `ctl-chain:16@faint` previous class is in lead 4. Site: the same `faintScriptPreCryFrames` / post-faint tail (`LIVE_MOVE_SCRIPT_TAIL_TRAIL_ROWS`, `battleResolutionPresentationRender.ts:1579`). Expected ON about -90. Lab shape not known (poisoned target KO'd by a move with a secondary effect).
+6. **Hit-all Earthquake then the held-item heal, T2V s7770 d53 / d54 / d57 (Earthquake body +9 ON / +7 OFF; ON own 45 x2, OFF 27).** Probe d54 ON: the item-heal general-animation row (gen:152 neighbourhood) lands +9 after `ctl-hit:13@move-animation`. Single seed and gen:152-adjacent (the White Herb / gen:152 constants are excluded; this is the Earthquake body rows before the heal, not the heal's constant). Site: `HIE5_RESTORE_HP_BODY_TAIL_ROWS` (`battleResolutionPresentationRender.ts:1690`). Expected ON about -90, OFF about -27. Lab shape not known (Earthquake with a held-item heal, both scenes).
+7. **Hypnosis chain, T2V s2746 d3 (-5 body, own 30, tail 43; prev Hypnosis -1).** Probe d3: the second Hypnosis in the turn lands 5 rows early with the status print (`ecmd=status`) following it. Single window of 73. Site: the C-lead / status-body tail of 95 (`C_LEAD_WINDOW_ADJUST` :3638 does not list 95). Expected ON about -73. Lab shape partly known (sleep-move labs, `mechanic-*sleep*`); the missing shape is a second sleep-inducing attempt on an already asleep foe.
+8. **Earthquake after a Dig strike, T2W s5281 d2 (-30, own 30).** Probe: the first body row of the engine's Earthquake sits 30 rows early (`prevc ctl-hit:14@move-animation`). One window; eqk1 (`laterActionAfterSemiInvulnerableStrike`, ~:9815) already carries the body clock for the Dig-strike case, so this is a different gap (the action transition after a super-effective hit). Expected ON about -30. Lab shape: `fsc1-dig-eq-on` is the nearest lab.
+
+### Rejected / not leads (looked at)
+
+- Struggle (-1 x21 / +1 x20 over 45 windows), Double Team (+1 x4 / -1 x2 / +2 x3), Giga Drain (+2 x4 of 10), Ancient Power body (-1 x6 / +1 x3 / +2 x2, plus the -15 of lead 5), Double-Edge (-1 x11 of 13 but 9 of them in T2 s5063): mixed signs or one seed; the pml1 lesson applies, a constant would trade windows.
+- Surf (-1 x16 of 19, five corpora, mass 87): the permv window start is -1 but the probe (T2X s3686 d3) shows the body SE exact (SE 163 565 / 565) and the hit SE 14 +1 (682 / 681), so the signs conflict between the window start and the hit SE; not ranked until a Surf lab (`fcl1-surf-*`) reads both rows.
+- Solar Beam after Rest (T2V s7770 d22 / d34, +17) and Dig after Rest (T2W s1397 d19, +17): the same Rest-then-charge-move +17 datum, i.e. the Dig-after-Rest window eqd1 could not lab; excluded. It is worth one lab (Rest -> any charge move), since it now shows in two corpora and three moves.
+- `ctl-chain:114@party-summary` (+1 x4 of 5, then -8 / -16 in the T2Z s6395 / T2Y s3887 windows): mixed (fsm1 press-phase flips).
+- Fly / `cry:@faint` T2Z s6395 d21 (-10, ON) and T2U s1532 d12 (-6 / -15, OFF): the press-phase / cry flips of fsm1, excluded.
+- gen:152 (850, eight corpora, -1 x53 of 93): White Herb / gen:152, excluded. Rollout / Ice Ball (173 / 102), Confuse Ray (286): excluded.
+- T2V s4941 d12 Fire Spin / Rollout +3 and T2V s2746 d0 Giga Drain +6: one seed each.
+
+### Tools and verification
+
+New `tools/integration/t2k18/{run.sh,queue.sh,anq.sh,totals.py,rank.py,permv.py}` (measurement runners only; `permv.py DIR SCENE [MINMASS] [MINCORP]` pools the per-corpus classes windows by (cause, move) and prints the modal step per mechanism). `git diff cb81e80c6 -- src tests` is empty; no test:gate / build / census was run (the step is measurement only). Summaries and ranked lists are under `.integration/evidence/t2k18/` (git-ignored).
+
+## psb1 (side lane; Scene ON :8012 first, OFF :8014 checked): Pursuit intercepting a switch-out behind a Substitute (the asr2 "Left" (1), ISSUES #219), both sides
+
+Base `8532a2018` (cln23 fold). Evidence: `.integration/evidence/psb1/` (git-ignored). Kernel events are untouched (presentation order only).
+
+**Labs.** Player side (existing, asr2): `asr2-psubpursuit-switch-{on,off}` (Golem Substitute turn 1, switches on turn 2 under the foe's Pursuit). Foe side (new): `asr2-asubpursuit-switch-{on,off}` (`tools/integration/asr2/makeLabs.py` (d), built from `asr1-sub-ai-switch-*`: the player's slot-1 Pidgey L5 carries Pursuit, the lead Altaria L5 has Perish Song x3 + Pursuit so the doll survives; the AI does switch behind its doll under Pursuit in both scenes: ROM ON 3253 / OFF 2050; the OFF trace is a no-switch-window trace on ROM-measured turn times, OFF being faster than ON).
+
+**ROM rows.** `BattleScript_PursuitDmgOnSwitchOut` prints the doll's SUBSTITUTEDAMAGED line (+0x11; the crit line +0x14 when the hit crits), then `BattleScript_DoSwitchOut+0x9` dispatches `returnatktoball`, whose controller runs `DoSwitchOutAnimation` -> B_ANIM_SUBSTITUTE_TO_MON first (42 player / 40 opponent rows, `ASR1_SUBSTITUTE_TO_MON_ROWS`), and only then the ball return / SE 15. Player lab ON: SE 15 lands 59 rows after the doll print (17 script rows + 42 swap); foe lab ON: print end 3577, `DoSwitchOut+0x9` 3594, swap, SE 15 3636 (OFF 2353 same rows). The engine ran the swap rows (asr1/asr2 `substituteSwapLead`) at the start of the switch-out command, i.e. BEFORE the interception lead, so the ball return came ~46 rows early. The no-Substitute interception (psw1 / psw2) is unchanged.
+
+**Rule.** `interceptedRecallSwitchOut` (`battleResolutionPresentation.ts`): a Pursuit-intercepted switch-out whose battler still has Substitute in `beforeRules` gets `leadFrames = lead + swap`, `timing.minimumFrames += swap` and the new `substituteSwapAfterFrames = lead`; the render's `substituteSwitchOutLeadRow` runs the swap on `phaseElapsed - substituteSwapAfterFrames` (`battleResolutionPresentationRender.ts`). With a doll the foe's lead is the player's 17 (ROM: print end -> `DoSwitchOut+0x9` is 17 rows on both sides), not psw2's 12 (which is the no-Substitute AI's measure). Pin `tests/psb1PursuitSubstituteSwitch.test.ts` (8 pins ON/OFF: both sides' command fields, the psw1 / psw2 controls carry no swap field, the kernel event order; fails without the change on the four command pins).
+
+**Labs before -> after (labCompare mass).** Player (engine seed 27, the seed that reproduces the ROM crit; default-seed base 251 / 246 is the mispaired crit): ON 93 -> 9, OFF 88 -> 4 (seed-27 base; default seed 251 -> 9 / 246 -> 4). Remaining: SE 15 -1, "Go!" print -2, send-in SE -2, crit print -5 (the pre-existing message-start offset, not touched). Foe: ON 147 -> 12, OFF 189 -> 9 (SE 15 -46 -> -1, SE 114 -46 -> -1, send-in -46 -> -1/-2; the OFF Perish Song print -4 and later faint rows are a hp-bar damage-roll difference, `DAMAGE DIFFERS hit 2`, not timing). Controls unchanged: psw1-pursuit-switch-{on,off} 16 / 14 before and after (same seed), psw2-pursuit-ai-switch-{on,off} ON 9 / OFF 4 after, pinned structurally (lead 12, minimum 44, no swap field).
+
+**Numbers** (`T2U1_OUT=DIR tools/integration/t2u1/score.sh`, ON / OFF mass, base == after, re-scored on the same set): T2 1,580 / 242 (25 / 24 aligned seeds), T2X 837 / 280, T2Y 746 / 138, T2Z 939 / 165, T2W 2,017 / 156, T2V 1,746 / 269, T2U 537 / 195, T2T 589 / 114 (12 aligned seeds each); held-out T2S 1,777 / 279 (check only; windows not read). All nine identical, as expected: no corpus battle has a Substitute switch-out. Census 0..199 both scenes (`lsd194Census.sh` 81d098cff vs HEAD, `rst197CensusDelta.py --digest`): eventsDigest + error identical 200 / 200 ON and OFF, 0 type-sequence changes; the commands differ from 81d098cff only through earlier landed steps: against the commit just before the src change (df6e15997) every command is byte-identical (200 / 200 battles ON and OFF). 245 importer test files of `battleResolutionPresentation(Render)` (incl. `randomRoundSoak*`, `lbrd`, asr1 / asr2 / psw1 / psw2) pass without a re-pin; `npm run typecheck` clean; `npm run test:gate` 361 files / 2,851 tests pass. No move animation script / table touched (no `battleSoundTable.ts --check` / `fam1*` / `iu120Rows` mirror run). The `tree/` copies were deleted. Not run (the step forbids): the full `npm test`.
+
+**Left.**
+- The player lab's remaining -1 / -2 rows and the crit print -5 (message-start offset) are the pre-existing family, not attributed here.
+- The foe lab's engine does not crit where the ROM does (the ROM's RNG stream differs; the crit line is not in the foe's lab rows): a foe lab at a crit seed would pin the foe's two-print path, not done.
+- The foe OFF lab's tail (Perish Song / faint) shows the engine and the ROM rolling different damage (hp bar length); not timing evidence.
+- Not labbed: a Pursuit hit that breaks the doll on the switching battler (the Substitute is gone in `beforeRules`, so the no-Substitute rows apply; unmeasured against the ROM), and a Pursuit that KOs the recalled battler.
+
+PAPERCUT: `labCompare.sh --scene both` runs every lab in both scenes (the ON lab in OFF too), doubling the ROM probes for a lab pair that only has meaning in its own scene; `--scene auto` should be the documented default for lab pairs.
+PAPERCUT: the asr1 foe-switch OFF traces were recorded on ON timing and miss the AI's switch window in OFF (OFF is faster), so deriving an OFF lab from an ON lab needs a re-measured trace, which makeLabs.py had to carry by hand.
+
+## rsx1 (ts lane; Scene ON :8012 first, OFF :8014 checked): t2k18 leads 2 (Recover / Milk Drink body SEs) and 4 (Explosion / Self-Destruct attacker faint cry) landed, lead 3 (Shadow Ball hit SE 13) rejected
+
+Base `0aaba6326`. Commits: `f85a572ad` (a), `83f2ee3b9` (c). Evidence: `.integration/evidence/rsx1/` (git-ignored); per-corpus scorer `tools/integration/rsx1/run.sh NAME on|off`.
+
+**(a) Recover / Milk Drink body SEs (Scene ON, `usedMoveBodySoundLeadOf`).** Labs `aud242k-recover-player-on`, `etp3-recoverls4-on`, `aud261-milkdrink-player-on`, `aud261-milkdrink-opponent-on` (SE 140 / 142 and the end SE 179 were -2 rows late against the ROM's `BattleScript_EffectRestoreHp` rows; both pins in `tests/aud242kMoveAnimSounds.test.ts` / `tests/aud261MoveAnimSounds.test.ts` re-pinned -2 -> 0 after reading the ROM rows). Rule: `HEAL_BODY_SOUND_EXTRA_LEAD` = +2 ticks of body lead for moves 105 and 208 on the generic body clock. Softboiled (135, `aud242r-softboiled-player-on`) is already exact and keeps the generic clock. Moonlight / Synthesis / Morning Sun / Slack Off: no lab run (Moonlight and Synthesis are Factory moves but not the same shape, no ROM row shows the offset; Morning Sun and Slack Off are in no Factory set). Pin: `tests/rsx1HealBodySounds.test.ts`.
+
+**(b) Shadow Ball hit SE 13 +1: not landed.** `aud242b-shadowball-player-on` and `lead3-shadowball-player-on` are already exact at engine seed 122 (mass 0) and `pml1-sb-phit-on` shows mass 2: the lab rows do not carry the t2k18 sign. Landing `[247, 3]`-style +1 in `LSE4_WINDOW_SHORT_ROWS` scored (ON, after (a)): T2 1,557 -> 1,557, T2X 817 -> 811, T2W 2,017 -> 2,011, but T2Z 915 -> 929 (+14, beyond D4 noise); reverted.
+
+**(c) Explosion / Self-Destruct attacker faint cry.** New labs `rsx1-{sd,ex}-{player,foe}-on` (both scenes; a Snorlax target is KO'd, the attacker faints too; A taps every 40 frames after 420 idle frames). ROM: FaintTarget printstring exec 126 (button advance) -> `ExplosionLoop+0x23..+0x31`, `FaintAttacker+0x0`, `playfaintcry` exec 134, i.e. 7 rows after the print row; the engine's `faintScriptPreCryFrames` returned 0 because the anchor message advances on a button. Rule: for a `BattleScript_FaintAttacker` cry whose anchor is the `BattleScript_FaintTarget` `STRINGID_TARGETFAINTED` print, count `cry - print - 1` rows (7), plus `ATTACKER_FAINT_AFTER_TARGET_FAINT_SCENE_OFF_ROWS` = 2 in Scene OFF (measured, same in all four labs; source of the 2 not found). Labs before -> after (labCompare cry/SE mass): ON 10 -> 0, OFF 14 -> 0 for all four labs; damage identical. Pin: `tests/rsx1AttackerFaintCry.test.ts` (fails without the change: cry 448 vs 453 / 528 vs 533).
+
+**Numbers** (ON / OFF mass, base `0aaba6326` -> final; seeds aligned, 25/24 T2, 12 others): T2 1,565 / 233 -> 1,557 / 233; T2X 817 / 262 -> 817 / 262; T2Y 746 / 138 -> 736 / 124; T2Z 931 / 165 -> 905 / 151; T2W 2,017 / 158 -> 2,017 / 158; T2V 1,696 / 257 -> 1,670 / 243; T2U 533 / 183 -> 499 / 169; T2T 589 / 114 -> 573 / 114. No corpus worse. Held-out T2S (check only, windows not read): 1,760 / 271 -> 1,750 / 271. Census 0..199 both scenes vs `81d098cff`: eventsDigest + error identical 200/200 (ON and OFF; command timings changed only). Importer tests (178 files incl. randomRoundSoak* and lbrd): all pass.
+
+**Left.**
+- The attacker's own "fainted!" print in Scene ON is still -2 (ROM 616 / ENG 614 on `rsx1-ex-*-on`, 536 / 534 on `rsx1-sd-*-on`); it is a print first-glyph offset, not a sound, and was not touched.
+- Lead 3's source-level cause is not found (the lab rows are exact); Moonlight / Synthesis body SEs are unlabbed.
+- The Scene OFF +2 of (c) is a measured constant without a named source row.
+
+PAPERCUT: `labCompare.sh` ROM probe ends silently in a print wait for lab traces without A taps (~15 min lost before the labs got periodic A presses).
+PAPERCUT: `labCompare.sh` hides the engine's stderr; debugging an engine rule needs `node --experimental-strip-types tools/bundle/../integration/b4mEngine.ts LAB OUT --scene off` run by hand.
+
+## spw1 (integration lane; Scene ON first, OFF checked): Superpower's `BattleScript_AtkDefDown` self-drop takes fmh1's attacker self-drop rule
+
+Base b4d7ecb50 (cln23 fold). Evidence (git-ignored): `.integration/evidence/spw1/` (`a1` base labs, `b1` / `c1` / `d1` after, `oh1` Overheat / fmh1 / ark1 labs, `s1` corpora, `s0` base re-score of T2U / T2S, `census`). Tool (committed): `tools/integration/spw1/makeLabs.py` (the sdn2 generator for Superpower: `makeLabs.py TAG 276 TARGET_SPECIES SEED...`). Labs `tools/battle-lab/spw1-{mar,snor}-{phit,ohit}-s{1,2}-on.json`: Marill (neutral hit, no result print) and Snorlax (super effective, so the self-drop follows a result print), Superpower used by the player (`phit`) and by the opponent (`ohit`).
+
+**ROM rows** (`BattleScript_AtkDefDown`, `data/battle_scripts_1.s:3624`): `setbyte sSTAT_ANIM_PLAYED, FALSE` then `playstatchangeanimation BS_ATTACKER, BIT_DEF | BIT_ATK, ...MULTIPLE_STATS` (the one animation; the two single-stat `playstatchangeanimation` rows after it are skipped by `sSTAT_ANIM_PLAYED`), `statbuffchange` -> Attack print (`+0x2a`), `waitmessage LONG` (64 rows), `_TryDef`: `statbuffchange` -> Defense print (`_TryDef+0x20`), `_End`. Rows measured on Snorlax, Scene ON, opponent hit: exec `+0x0` 568, SE 245 at `+0xa` 574 (exec + 6; the animation runs ~76 rows), Attack glyph 652 (SE + 78), Defense glyph 747 (Attack + 95; player hit 91), `_End` 837, `MoveEnd+0` 839. Scene OFF is the same 78 / 95 (SE 357, glyphs 435 / 530). The sdn2 labs (`sdn2-sp-*`): SE 423 / glyphs 501 / 596 in OFF, same SE + 78.
+
+**Root cause.** Two label gates in `battleResolutionPresentation.ts` let only Overheat / Psycho Boost (`BattleScript_SAtkDown2`) take the attacker self-drop path: `hitSelfStatChangeHpTiming` (oxr1 / ark1: the hit's hp command tail = animation exec - hp exec + 1, excluded by `endsWith("Down2")`) and `satkDown2AfterResultMessage` (fmh1: SE +2 / print +4 after a result print, `=== "BattleScript_SAtkDown2"`). `BattleScript_AtkDefDown` matched neither, so Superpower ran the generic path: the stats-change command started with the hit's default tail and had no after-result lead. The other `...Down2` labels (`BattleScript_Effect{Attack,Defense,SpecialDefense,Speed}Down2`) are status-move scripts that never follow a damaging hit's hp, so the old `endsWith` and the new exact-label predicate select the same events apart from Superpower.
+
+**Rule** (`isAttackerSelfDropScript`, used by both gates): the move effect's own attacker self-drop scripts (`setbyte; playstatchangeanimation` opening, `MOVE_EFFECT_AFFECTS_USER | CERTAIN`) share one command shape: the stats-change command (`statsChangeSpan` carries the arg-dependent length: SE -> print is 78 for Superpower's two-stat drop, 91 for Overheat's by-two SpAtk drop, 74 for sdn1's `BattleScript_StatDown`), the hit's hp tail from the animation exec, and the after-result lead. One rule shape covers all three attacker self-drops; sdn1's `StatDown` is the same command with a different print hold (label-gated constant `STAT_DOWN_SECONDARY_PRINT_HOLD_ROWS`), because its ROM script (`data/battle_scripts_1.s:556`) is `playanimation B_ANIM_STATS_CHANGE; printfromtable` with no `setbyte` / `playstatchangeanimation` / `statbuffchange` rows.
+
+**Labs, SE 245 / Attack glyph / Defense glyph, ROM -> engine (offset)**; before -> after (`a1` -> `b1`, `c1`, `d1`), all four hit sides:
+
+| Lab | Scene ON before | Scene ON after | Scene OFF before | Scene OFF after |
+|---|---|---|---|---|
+| snor-phit (569 / 647 / 738) | -2 / -4 / -4 (SE mass 22) | 0 / 0 / 0 (mass 0) | -3 / -4 / -4 (mass 7) | -1 / 0 / 0 (mass 1) |
+| snor-ohit (574 / 652 / 747) | not run | 0 / 0 / 0 (mass 0) | not run | -1 / 0 / 0 (mass 1) |
+| mar-phit (436 / 514 / 605) | -7 / -9 / -9 (mass 52) | +1 / -1 / -1 (mass 6) | -8 / -9 / -9 (mass 17) | 0 / -1 / -1 (mass 1) |
+| mar-ohit (433 / 511 / 606) | not run | +1 / -1 / -1 (mass 6) | not run | 0 / -1 / -1 (mass 1) |
+| sdn2-sp-phit (836 / 914 / 1005 ON) | -3 / -4 / -4 (sdn2) | 0 / 0 / 0 (mass 0) | -3 / -4 / -4 (sdn2) | -1 / 0 / 0 (mass 1) |
+| sdn2-sp-ohit (837 / 915 / 1010 ON) | -3 / -4 / -4 (sdn2) | 0 / 0 / 0 (mass 0) | -3 / -4 / -4 (sdn2) | -1 / 0 / 0 (mass 1) |
+
+Seed 2 labs repeat seed 1 (`mar-phit-s2` / `snor-phit-s2`: same rows). Damage matched on every lab (`--match-damage`: ENGINE_RNG_SEED 13 / 21 / 2). The Overheat (`aud242e-overheat-player-on`) and fmh1 labs are unchanged by construction (their label was already on the path); their residuals are the Superpower ones: after a result print ON exact, OFF SE -1; neutral ON SE +1 / print -1, OFF SE 0 / print -1.
+
+Pin: `tests/spw1SuperpowerSelfDrop.test.ts` (4 labs x 2 scenes: engine SE / Attack print / Defense print / turn-end rows, ROM rows in the comments); it fails 8 / 8 on the base `src/` and passes 8 / 8 with the rule.
+
+**Corpora.** Superpower (move 276) occurs in one tuning window: T2 s3158 (both scenes); its per-seed record has 0 stat-change SE rows, so it does not exercise the drop. Overheat / Psycho Boost windows run the same code as before. Result: every corpus equals the base (0 missing / 0 extra, aligned seeds 25 / 24 for T2, 12 elsewhere). ON mass: T2 1,580, T2X 837, T2Y 746, T2Z 939, T2W 2,017, T2V 1,746, T2U 537, T2T 589; OFF: T2 242, T2X 280, T2Y 138, T2Z 165, T2W 156, T2V 269, T2U 195, T2T 114; **T2S (held out, scored only, windows not read)** 1,777 / 279. T2U and T2S are 4 below sdn1's table (541 / 199, 1,781 / 283) on both scenes, but re-scoring both with the spw1 `src/` change reverted (`s0`) gives the same 537 / 195 and 1,777 / 279, so that drop comes from the fold base, not from spw1.
+
+**Gates.** Census seeds 0..199, both scenes (`lsd194Census.sh` `LSD194_CENSUS_JOBS=2`, `rst197CensusDelta.py --digest`): 81d098cff vs HEAD: eventsDigest + error identical 200 / 200 ON and OFF, 0 type-sequence changes; the commands differ only by the folded sdn1 / earlier steps; ccd9bf3c5 (labs only, same `src/` as b4d7ecb50) vs HEAD: 200 / 200 battles byte-identical in both scenes (no census battle runs a self-drop). Tests: 300 `tests/` files importing `battleResolutionPresentation` plus 27 more via `tests/helpers/{btn1Battle,contain209Replay,contain213Battle,iu120Rows}` all pass without a re-pin. `npm run typecheck` clean; `npm run test:gate` 361 files / 2,851 tests pass (the new pin is not in `tools/test/test-gate.list`, which is generated). Not run (task forbids): the full `npm test`, `npm run build`.
+
+**Left.**
+- Shared residual of the attacker self-drop on a neutral hit (Overheat and Superpower alike, measured on 4 + 4 labs): Scene ON SE +1 / prints -1, Scene OFF prints -1; after a result print OFF SE -1. A refinement (ON hit tail -1 and hold +2, OFF hold +1, OFF after-result gate 3) was derived from the rows but not landed: each is a +/-1 below the D4 +/-2 noise, it would move the fmh1 / ark1 / oxr1 pins and the T2X Overheat windows (s520 d0 / d4), and it has no source row that names it.
+- No corpus window exercises the Superpower drop; the pin is the labs.
+- The ark1 / fmh1-fo Overheat labs still carry large masses (160 / 967) when run without `--match-damage` / the seed (damage mismatch, not timing); not touched.
+- Not fitted by instruction: Charm (gen:148, pmc2), White Herb (gen:152, lsw1), fsm1 press-phase flips.
+
+PAPERCUT: `labCompare.sh --reuse-rom` silently re-probes the ROM (minutes) when the capture lives in another run dir; it only finds it with `--rom-from DIR` of the exact run dir, and the message `reusing ROM files` is the only sign it worked.
+PAPERCUT: `soundScoreboard.py --per-seed` prints totals only; the per-seed families are only in the JSON (`on.perSeed`), so locating the window that moved needs a hand-written json diff.
+
+## fix2 (integration lane; Scene ON :8012 and OFF :8014): the supervisor's full1 failures (rec3 + sdn1 + eqd1 + sdn2) and one more, all test pins; no `src/` change
+
+Base `6a260d395` (fold-c: master `0aaba6326` + spw1). Evidence (git-ignored): `.integration/evidence/fix2/` (`iw-on` = sdn2-iw-phit-s1-on re-run with ENGINE_RNG_SEED 43 on sdn2's ROM capture, `targeted.log`, `more-c1.log` / `more-c2.log`). Failure log: `.integration/validation/sv-20261130/full1-e31e6500c/test.log` (main checkout). Commits: `5157c8f01` (scf117), snd3, aud252, aud248 re-pins on `worker/integration-20261130-165749`.
+
+| Test | Verdict | Change |
+|---|---|---|
+| (1) `scf117StatsChangeFinish` rung 1, both scenes, `BattleScript_StatDown` 76 (received 80 ON / 79 OFF, expected 78) | **sdn1's hold is right; scf117's anchor moved.** The two ROM measurements agree in absolute rows: sdn2-iw-phit-s1-on has exec + `anim start (A0)` 931, SE 245 at 935 (A + 4), print glyph 1009 (A + 78 = stat101 `nextRel` 77 + 1) and SE -> glyph 74 on 14 labs both scenes. What differs is where the engine's command starts relative to A: scf117's "age 0 = rel 1" is the dt60 status-move reading; the engine's `BattleScript_StatDown` command has its SE at age 5 (ON) / 4 (OFF) and in the iw lab starts at A0 (931 = 931, SE +1, glyph +1 = the SE offset). SE age 5 + 74 = rel 80, OFF 4 + 74 = 79 | the StatDown path (and the generic per-command identity) now expect `nextRel + 1 + 2` ON / `+ 1` OFF with the ROM reasoning in the test comment; every other path keeps 0 extra, so `STAT_DOWN_SECONDARY_PRINT_HOLD_ROWS` and the sdn1 / sdn2 pins are untouched |
+| (2) `snd3SweepSounds` bug 5, player Baton Pass ball (received 551, expected 554) | **btp3 is right, the old pin recorded the pre-btp3 gap.** ROM SE_BALL_OPEN 550 in `snd3-batonpass-player-on-window.json` (cry 566); ours was 554 (the party-menu return to the SWITCHINMON print is 3 rows longer in the engine, pre-existing) and btp3's `BATON_PASS_PARTY_SEND_OUT_SOUND_LEAD_FRAMES = 3` moves only the sound clock: ball 551, cry 567 (+1 each). btp3's lab `btn2-bp-pl-slam-s1` has the ball exact (549) with the same lead, so the +1 is a spread between two ROM captures of one send-in; the later move's SE 238 in the snd3 window stays +4 (visuals not re-measured, btp3 Left) | pin 554 -> 551, plus the cry's +1 |
+| (3) `aud252LossBallOpen` seed 1914 Scene ON (received `[0, 2, 0 x6]`, expected `[-2, 0, -2 x6]`) | **bisected to sdn1's `STAT_DOWN_SECONDARY_PRINT_HOLD_ROWS = 2`** (the test passes with the constant at 0, fails at 2; not rec3 / eqd1): seed 1914's last turn opens with the player's Icy Wind, whose Speed drop's print hold delays every later row by 2. The faint SE, the item effect's five SEs and SE_BALL_OPEN go -2 -> 0 (exact on ROM 999 / 1060 .. 1228 / 1410). The select SE (the accepted A of the loss message) goes 0 -> +2: its spacing from the faint is 36 rows in the engine against the ROM's 34 both before and after, a press-phase residual the faint's earlier -2 had been cancelling | `[0, 2, 0 x6]`, 7 of 8 rows exact; seed 2230 unchanged |
+| (4, found by the sweep) `aud248StatChangeSounds` `aud242c-superpower-player.json` (received 500, expected 498) | **spw1's Superpower self-drop lands the ROM row**: ROM SE 245 at 498, ours 496 -> 498 | residual 2 -> 0 |
+
+Sweep on this branch (2 workers, foreground): ais2, ais5, aud248, aud252 x3, btp3, hse2, offs152 x2, sa125, sag130, scf117, sdn1, sdn2, snd1 x5, snd182, snd233, snd2 x2, snd3 x2, spw1, tsb1 (29 files, 181 tests) and a further 120 sound / presentation files that run tool scripts or replay ROM fixtures (aud24x / 25x / 26x, adp1, cry*, hie3, hpf3, etp3, ofb, sse1, stc1, lnd1, sac2, sgs134, sgl138, fkt1, fmh1, nve1, rcl1, iu120, ...): all green after the four re-pins. No rule changed, so no lab / corpus / census re-run is needed (the labs above are sdn1 / sdn2's own numbers; corpora and census identical to spw1's by construction: `git diff 6a260d395 -- src` is empty).
+
+**Left.** The aud252 select SE +2 (press phase of the loss message) and the snd3 window's later-move SE +4 (party-menu return to the SWITCHINMON print, 3 rows long in the engine) are open measured residuals, not new.
+
+## lfo1 (side lane; Scene OFF :8014 first for (b), Scene ON :8012 for (c)): the end-turn Leftovers print after a recoil move (OFF +4) and Toxic's body SE after a charge turn (ON -3), ISSUES #219
+
+Base fold-b `f6c1c938a`. Evidence: `.integration/evidence/lfo1/` (git-ignored). Kernel events untouched (presentation timing only).
+
+**(a) Regression check of the cure-berry / item-heal labs against tsb1's landing.** The 44 ON labs (summary diff) and 45 OFF labs (engine-output `cmp`) are identical with and without tsb1: no lab got worse, nothing to fix or pin. (Several ON labs, e.g. eti1-*, carry large masses because their damage rolls differ; the same on both trees.)
+
+**(b) Labs.** `tools/integration/lfo1/makeLabs.py`: Snorlax Double-Edge vs Focus Energy, 3 turns, foe holding Leftovers (`fo`) and the mirror (`pl`): `lfo1-fo-s{1,2,3}-{on,off}`, `lfo1-pl-s{1,2,3}-{on,off}` (`--match-damage --max-seed 400`: fo-s1 seed 66, fo-s3 seed 171). Plus `tsb1-lpt-s8-off` (seed 61).
+
+**(b) ROM rows.** The Leftovers print after a recoil move: `BattleScript_DoRecoil+0x13` 551 -> `BattleScript_MoveEnd+0x0` 554 -> `ItemHealHP_End2+0x0` 563 -> `ItemHealHP_Ret+0x0` 564 -> `Pausex20` 565..597 -> `_Ret+0x7` 598 -> `_Ret+0xa` 599, first glyph 600. The engine held 51 rows from its cmd at 553 -> 604.
+
+**(b) Rule.** `HELD_ITEM_EFFECT_AFTER_RECOIL_OFF_LEAD_FRAMES = 11` (`battleResolutionPresentation.ts`, `itemHealAfterRecoilMessage`): in Scene OFF, a held-item heal message whose previous non-MoveEnd event is the `BattleScript_DoRecoil` message uses a restart lead of 11, not 15. Windows exact after: fo-s1 print 600 (was 604), fo-s3 600 / 2010 (604 / 2014), tsb1-lpt-s8-off 596 (600). Pin: `tests/lfo1RecoilLeftoversOff.test.ts` (3 tests, fail without the change). Commit `173ba5f4c`. OFF corpora: no window touched (mass base == after, T2 233, T2X 262, T2Y 138, T2Z 165, T2W 158, T2V 257, T2U 183, T2T 114): the corpora hold no Leftovers-after-recoil window, so the rule is lab-evidenced (3 windows over 3 labs) with no corpus evidence either way.
+
+**(c) The premise of the rsk1 note ("Toxic exact") is wrong:** `rsk1-toxsb-s1-on` has SE 148 -3 too (ROM 299 / ENG 296). Matrix (foe Toxic second mover, Scene ON, `tools/integration/lfo1/makeToxLabs.py`): after a Focus Energy (`fe`) exact; foe first mover (`ff`) exact; after a Double-Edge (`de`, damage rolls differ, not timing evidence); after a Solar Beam charge (`sb`; `sbl` = foe holds Leftovers) -3; after a Razor Wind charge (`rw`) -3. So the predecessor is the charge turn, not Leftovers, recoil or the previous turn. The Toxic command is identical in `fe` and `sb` (`move-animation` minimumFrames 32, bodyLeadFrames 10; the table SE 148 is script row 6 = elapsed 17 in both); the difference is the SE tick stamp: `usedMoveBodySoundLeadOf` gives a lead-10 body the 7 - L = -3 clock lead only when the turn's used print has a kernel `u` or `laterActionAfterUnprintedBody` holds (eqk1), and a charge turn (`BattleScriptFirstChargingTurn`: no used print, `usedMovePrintU` unset) fell to `usedMoveAnimSoundLead` = 0.
+
+**(c) Rule.** `UNPRINTED_BODY_HEAD_MESSAGES` (`battleResolutionPresentation.ts`) now also holds the non-semi-invulnerable `gFirstTurnOfTwoStringIds` rows (Razor Wind `PKMNWHIPPEDWHIRLWIND`, Solar Beam `PKMNTOOKSUNLIGHT`, Skull Bash `PKMNLOWEREDHEAD`, Sky Attack `PKMNISGLOWING`; reference/pokeemerald battle_message.c:1025): a later action's body after a charge turn runs the same calibrated 7 - L clock as after a Dig / Fly head (eqk1 / eqk2), source-named by that table. Confirmed on two shapes: Solar Beam (`lfo1-tx-sb-s1-on`, `-sbl-`: SE 148 299, was 296) and Razor Wind (`lfo1-tx-rw-s1-on`: 240, was 237), Focus Energy `fe` unchanged (328). Skull Bash / Sky Attack share the rows but are not labbed (the Skull Bash lab's ROM and engine took different hit paths). Pin: `tests/lfo1ChargeToxicOn.test.ts` (3 of 4 fail without the change). Commit `c2cc42006`. Also exact now: `tsb1-lpt-s8-on` SE 148 1733 (was 1730); the corpus case (T2V s5090) was not re-read window by window, the T2V mass drop below is its evidence.
+
+**Numbers** (`T2U1_OUT=DIR tools/integration/t2u1/score.sh`, Scene ON mass base -> after; T2 25 / others 12 aligned seeds): T2 1,565 -> 1,539 (SE exact 3,918 -> 3,931), T2V 1,696 -> 1,654 (1,606 -> 1,620), T2X 817, T2Y 746, T2Z 931, T2W 2,017, T2U 533, T2T 589 unchanged; held-out T2S ON 1,760 and OFF 271, base == after. No corpus worse. Census seeds 0..199, both scenes vs `81d098cff`: eventsDigest + error identical 200 / 200 (ON and OFF). Tests: all 227 importers of `battleResolutionPresentation.ts`, `randomRoundSoak*` and `lbrd` green except `snd3SweepSounds` "player's Baton Pass" (ball SE 551, test expects 554), which fails identically without either lfo1 change (pre-existing on the fold-b base). `npm run typecheck` green.
+
+**Left.**
+- OFF: the Leftovers print after a Lum cure chain is +3 (tsb1 s8 OFF ROM 1978 / ENG 1981; the cure print -2): no `lum-fo` lab shape built.
+- OFF `pl` labs: +6 after the foe's successful Focus Energy print and +1 after ButItFailed; a -1 after a recoil-faint in fo-s1. Unattributed.
+- ON `rw` lab turn 2: the Razor Wind hit rows are +1 and the first print -1 (hit-path difference, not the Toxic clock); `de` lab's damage differs.
+- Skull Bash / Sky Attack charge shapes are not labbed (the rule covers them by table row only).
+
+PAPERCUT: the harness moves any foreground command to the background at 600 s, so a 44-lab `labCompare.sh` pass has to be split by hand (`--resume DIR` helps only after the kill); a documented chunk size (about 20 labs per call) would save the ~10 minutes it cost here.
+PAPERCUT: `labCompare.sh` has no engine-only mode for an OFF lab (`--reuse-rom` still needs a capture); comparing two trees' OFF labs needed `b4mEngine.ts` + `cmp` by hand.
+
+## dlk1 (ts worker, main tree, base `67a7a58a7`): the subbed attacker's body SEs were -2, its hit SE 13 -5 (t2k18 lead 1)
+
+Evidence: `.integration/evidence/dlk1/` (git-ignored: `base/` + `after/` T2W ON scoreboards, `scores/` all after-scoreboards, `after1/` lab tables, `ctl/` controls). Kernel events untouched (presentation timing only).
+
+**The state.** Not a per-move constant and not the "D4" jyx1 called it: the Dream Eater / Lovely Kiss body is -2 in T2W s2440 because the attacker is behind a Substitute (displayed doll, status2 bit 24 in the `wide[]` snapshots), which presents the move as the swap composite (`liveSubstituteSwap.ts`: SUBSTITUTE_TO_MON, body, MON_TO_SUBSTITUTE). 19 of 19 s2440 windows with a subbed attacker are -2 on every body SE; the 16 sub-free Dream Eater / Lovely Kiss windows (T2Z s5877, T2W s5281, T2V s2746 among them) were already exact and stay byte-identical.
+
+**Labs.** `tools/integration/dlk1/makeLabs.py` -> `dlk1-jynx-bodies-player-on` (player Substitute, then Psychic / Thunderbolt / Ice Beam at a Jynx that Substitutes too: all three bodies, every SE -2 and the hit SE 13 -5, ROM-only damage differs by 2 from hit 2, not timing evidence), `dlk1-foe-jynx-doll-on` (foe Jynx behind its Substitute: Lovely Kiss -> Dream Eater -> faint; ROM behaves as built, but the engine AI does not follow the ROM's foe choices on any ENGINE_RNG_SEED 0..24 or `--match-damage --max-seed 120`: ROM-only lab, the opponent side's evidence is the s2440 corpus, DE 12 / 12 and LK 7 / 7 windows). Existing: `jyx1-jynx-doll-player-on` (DE / LK, run with `ENGINE_RNG_SEED=1`).
+
+**ROM rows.** Player Psychic (94): `BattleScript_HitFromAtkString+0x1` print 862 -> body SEs `BattleScript_HitFromAtkAnimation+0x1 ex1 A` 999 / 1009 / 1020 -> hit SE 13 at `BattleScript_HitFromAtkAnimation+0x3` 1118 (ENG 1113). Lovely Kiss: `BattleScript_EffectSleep+0x36` SEs 938 / 1028 -> Sleep status SE 197 at `BattleScript_MoveEffectSleep+0x2` 1133 (ENG 1129). Dream Eater: `BattleScript_DreamEaterWorked+0xe` SEs 1808 .. 1971 -> hit SE 13 at `+0x10` 2109 (ENG 2103). The swap-in is 42 script rows (player) / 40 (opponent) + 1 idle row, then the body's own script; the swap-back and the universal 3 pre + 2 post rows follow it.
+
+**Cause.** `liveMoveSourceAge` ran the swap body's sound clock as `scriptRows + 1` and `liveMoveUniversalRows` returns no universal rows under a swap, so the 3 pre rows were never subtracted from the age (the non-swap clock subtracts them): every swap body SE was 2 rows early; and the composite (`2 * scriptRows + body + 1`) has no pre / post rows after the swap-back, so the next command (hit SE 13, the status animation, the prints) started 4..6 rows early.
+
+**Rule.** Two constants in `liveSubstituteSwap.ts`, read in `battleResolutionPresentationRender.ts`: `SUBSTITUTE_SWAP_SOUND_EXTRA_ROWS = 2` (swap-in sound clock `scriptRows + 1 + 2`, `liveMoveSourceAge`) and `SUBSTITUTE_SWAP_COMPOSITE_TAIL_ROWS = 5` (= LIVE_MOVE_PRE_ROWS + LIVE_MOVE_POST_ROWS), returned by `liveMoveUniversalRows` as `{ pre: 0, post: 5 }` for a swap body: the command holds the composite's last row 5 rows after the window, so the composite window itself stays the ROM-measured length (first try: the 5 inside `substituteSwapCompositeDuration` fixed the same rows but moved the ROM-measured window pins of Double Team / Sing / Struggle 197 / 193 / Toxic; rejected, 1,439 vs 1,389 T2W). One rule for both sides (the opponent's 40 swap rows vs the old 38 and the player's 42 vs 40 are the same -2). **Struggle (165) takes the post rows but not the +2 sound rows:** with the +2 its SE 162 / 141 went to +4 x 12 (T2W 1,439 vs 1,389); its swap sound clock was already right, only its hit SE 13 (-4 / -5 x 21 in s2440) was the missing tail. Labs before -> after: `dlk1-jynx-bodies-player-on` exact 0 -> 23 (mass 58 -> 3; the 12 missing are the Splash bodies, no adapter), `jyx1-jynx-doll-player-on` exact 0 -> 13 (mass 43 -> 6). Tests: `substituteSwapPresentation` pins the sound clock (`swapInRows` = 42 + 1 + 2, fails without the change) and the command rows (+5: Leech Seed 267, `substituteSwapAttdollCells` Toxic 338, apx215 Solar Beam 290); the composite pins are unchanged.
+
+**Numbers** (Scene ON mass, base `67a7a58a7` -> after; base = this session's T2W re-score and the rsx1 entry's totals): T2W 2,017 -> 1,389 (exact 3,045 -> 3,226; all of it s2440: 828 -> 200, exact 238 -> 419; the other 11 seeds identical per seed), T2 1,557 -> 1,531, T2V 1,670 -> 1,626 (s5090 150 -> 92); T2X 817, T2Y 736, T2Z 905, T2U 499, T2T 573 unchanged; held-out T2S ON 1,750 unchanged (totals only). OFF re-scored T2W / T2 / T2V / T2Y / T2Z / T2U: all unchanged (158 / 233 / 243 / 124 / 151 / 169; T2X / T2T / T2S OFF not re-run). Census 0..199 both scenes eventsDigest identical vs `81d098cff` (200 / 200). Controls `aud242g-dreameater-sleep-player-on` 26 / 26 and `aud242k-lovelykiss-player-on` 4 / 4 exact before and after.
+
+**Left.**
+- The tail is one 5 for every swap body; the labs say Dream Eater wants 6 (hit SE 13 -1) and Lovely Kiss 4 (status SE +1, prints -1). Not split by move: two moves, no corpus separation yet.
+- The Substitute move's own body SEs (226 / 125 / 125) are -1 in both labs (a different command, not the swap composite).
+- Opponent-side swap composite is covered by the corpus only (no engine-comparable foe lab). Struggle's doll sound clock stays unlabbed (its +2 / tail split comes from s2440 windows only).
+- t2k18 lead 5 (status animation after a faint chain, T2T s8651 d8) was not reached.
+
+PAPERCUT: `npm test` takes over 25 minutes and the harness moves it to the background at 600 s, so the last gate cannot be waited on in one call; a documented chunking (or `test:gate` as the stated minimum) would save the polling.
+PAPERCUT: `t2k18/run.sh` writes every rescore over `.integration/evidence/t2k18/` with no base / after dirs, so a base copy has to be taken by hand before each change (a stale copy there mislabelled a base this session).
+
+## hyp1 (integration lane; Scene ON :8012 first, OFF :8014 checked): t2k18 leads 7 (Hypnosis chain) and 6 (Earthquake + item heal), two rules
+
+Base fold-c `d7d7249e7`. Evidence `.integration/evidence/hyp1/` (`r1`..`r4` lead (a) labs, `q1`..`q3` lead (b) labs, `s1`..`s3` corpora, `census/`). Tools `tools/integration/hyp1/{makeLabs,seekSeed,seekEng.sh,rerun.sh,makeEqLabs}` (labs `tools/battle-lab/hyp1-*`; the engine seed is found separately from the ROM seed, ROM seed 1 everywhere).
+
+**(a) LANDED `f48362259` (labs `b5f5e2cee`): the Hypnosis lead was a Chesto Berry timing, not a Hypnosis body.** ROM `Move_HYPNOSIS` rows are the stock ones (hyp-none control exact, 5/5 SEs, both sides). T2V s2746 d3's -73 starts at `BattleScript_BerryCureSlpRet+0x7` (Chesto, after `MoveEffectSleep -> UpdateEffectStatusIconRet`): ROM SE 152 at 417, the engine 411. The engine put every Chesto cure on tnl1's Rest -> Chesto status row count (`BERRY_CURE_SLP_STATUS_FRAMES = 26`); after a primary sleep move the ROM runs the same chain as Lum (`BerryCureChosenStatusRet`), i.e. the generic 32. Rule: `berryCureAfterSleepIconExecutions` (a status-icon update after a `BattleScript_MoveEffectSleep` message) keeps the 26 only for the Rest shape. Labs (Dunsparce fast attacker, Chansey tank holding the berry, `-f` swaps sides): SE 152 chain player first -5 -> +1, foe first -6 -> 0 (Hypnosis); Sleep Powder +1 / +1; Lum control unchanged (+1 / 0, next action -1 / -2: cbr1 Left (2)). Pin `tests/hyp1ChestoAfterSleep.test.ts` (5 labs, fails without the rule: 4 of 5); `sa125` SA3 gained an `afterSleepMove` exclusion (census seed 60: Chesto after Sing wants 32, not 26). Scene OFF is untouched by the rule (OFF Chesto hit SE +2 in all three labs, Lum -10: not this step).
+
+**(b) LANDED `7d79d9c3a`: the Shell Bell heal inside the hit-all loop.** The corpus window (T2V s7770 d54, +9 ON / +7 OFF) is not a target item heal but the ATTACKER's Shell Bell after Earthquake (`DoHitAllWithUndergroundBonus+0x20` -> `ItemHealHP_Ret`), which is why the ark1 labs (a Leftovers target) did not reproduce it. New labs `hyp1-eqsb-{,f-}{on,off}` (a slower Rattata L50 with the bell uses Earthquake after a faster Rattata's Seismic Toss; `hyp1-eqsb-none-*` are the no-bell controls, exact). ROM: the item animation opens on the script's own `ItemHealHP_Ret+0x7` row (759) and SE 152 / 152 / 152 / 228 / 102 follow at +8 (767 / 799 / 831 / 863 / 935), the print at 973. The engine's command start was exact (759) but its continue lead 9 (a MoveEnd continuation) made the chain +9 on both sides. Rule: `itemHealAfterHitAllLoop` -> lead `9 - HELD_ITEM_AFTER_HIT_ALL_LEAD_DELTA (9)` = 0 (Scene ON). Labs before -> after: eqsb-on mass 45 -> 0, eqsb-f-on 45 -> 0 (SE 12/12 exact, print exact), controls unchanged. Pin `tests/hyp1ShellBellHitAll.test.ts` (both sides, chain exactly on the ROM rows; fails without the rule: `[9, 9, 9, 9, 9]`).
+
+**Numbers (ON).** T2V 1632 -> **1558** (exact 2018 -> 2020, offset 786 -> 784; s7770 d54 and its later windows; a corpus before hyp1: T2V 1696). Unchanged: T2 1565, T2X 817, T2Y 746, T2Z 931, T2W 2017, T2U 549, T2T 589; T2V OFF 257 (unchanged). Held-out T2S scored once as a check, windows not read: ON 1,760 / OFF 271 (both equal to the base). Census 0..199, both scenes: eventsDigest + error identical 200/200 and 0 type-sequence changes against `81d098cff` and against fold-c; against fold-c only 9 ON battles changed commands (Earthquake + Shell Bell general-animation 223 -> 214 in seeds 16 / 26 / 39 / 119 / 171 / 182; Sing + Chesto status 26 -> 32 in seeds 30 / 60), 0 OFF. Tests: the 94 files that mention held-item / ItemHealHP / Shell Bell / Earthquake / Magnitude / hit-all plus `randomRoundSoak*` and `lbrd` pass; `npm run typecheck` and `npm run test:gate` (361 files, 2,851 tests) green. `iu120Rows`, `moveAnimSounds` and `battleSoundTable` are not touched.
+
+**Not a rule.** (1) The first version of (b) also subtracted the 9 from the Scene OFF hold: the OFF print first glyph went +11 -> +1 but its hp bar and the turn end (exact before) went -9 and T2V OFF 257 -> 284 (s7770 only), so the OFF hold is left alone. (2) The ROM's Shell Bell print in OFF is a message row 10 later than the engine's command start (ROM 420 vs ENG 430 start, hp bar and turn end exact): needs the hold moved from the bar to the start together. (3) CHARM / gen:148, White Herb / gen:152, Confuse Ray's window, Dream Eater / Lovely Kiss, labs built on Tackle / Scratch / Pound, the fsm1 press-phase flips: not touched.
+
+**Left.** (1) The +1 residual on the Chesto chain (player first) and Lum's +1 / -1 (cbr1 Left (2)); the first-mover side asymmetry (D4). (2) OFF: Chesto hit SE +2 and Lum -10 after Hypnosis / Sleep Powder, and the Shell Bell print start (above). (3) T2V s7770 d53 / d57 (the other two windows of t2k18 lead 6) are not reproduced by a lab: only d54 is the Shell Bell shape. (4) The extra empty-box message row before a nested item chain shows as an `extra` print in labCompare (also in the controls; not scored).
+
+## rst1 (side lane; Scene ON :8012 first, OFF :8014 checked): the "after Rest" window (Dig +17, Solar Beam +18), ISSUES #219
+
+Base fold-c `f69873e8c`. Evidence (git-ignored): `.integration/evidence/rst1/` (lc1..lc9 labCompare runs, sc/sc2/sc3 scoreboards, cen/ census arms).
+
+**Labs.** `tools/integration/rst1/makeLabs.py` (Snorlax x3 per side, repeated move slots, Belly Drum so the Rest user is damaged and the heal is deterministic): `rst1-pl-{dig,sb,rw,bs,ice}-s*-{on,off}` (player fast [Belly Drum, Rest], foe slow repeating the move) and `rst1-fo-{dig,sb,ice}-s{1,2}-{on,off}` (foe fast Rest, player slow [Surf, move]). `tools/integration/rst1/makeDigEqLabs.py`: `rst1-digeq-{se,n}-*` (lead 8, below).
+
+**ROM rows.** Rest: `BattleScript_EffectRest` -> `BattleScript_PresentHealTarget` (heal print) -> `BattleScript_MoveEnd`; the next action's two-turn strike turn starts from that MoveEnd with the ordinary body lead; Rest is a modelled body (bdt1 `REST_HEAL_PRINT_TAIL_ROWS`), not a placeholder.
+
+**Rule.** `previousActionBodyIsPlaceholder(..., restIsModelled)` in `battleResolutionPresentation.ts`: Scene ON, a two-turn move's strike turn directly after the player's Rest (`twoTurnSecondPrintLead` only) no longer takes the placeholder press lead. The charge-print path (`playerChargePrintAfterModelledAction`) keeps the base shape. OFF is unaffected by construction (the path is gated by `BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS`).
+
+**Numbers.** Labs ON, mass before -> after: rst1-pl-dig-s1/s3 34 -> 0; rst1-pl-sb-s1/s2 36 -> 2 (residual SE 201 -1 and charge SE 140 -1, not this rule); rst1-pl-rw-s1 strike rows exact; pl-bs / pl-ice exact before and after; all OFF labs mass 0 before and after. Corpora ON mass base -> after: T2 1,539 -> 1,539, T2X 817, T2Y 746, T2Z 931, T2U 533, T2T 589 unchanged; T2W 2,017 -> 1,983 (2 windows of 17); T2V 1,654 -> 1,586 (4 windows of 17). Held out T2S ON 1,760 -> 1,760, OFF 271 -> 271 (check only). Census 0..199 both scenes: eventsDigest identical 200/200 vs 81d098cff; ON byte-identical vs f69873e8c. Pin: `tests/rst1RestThenChargeStrikeOn.test.ts` (4 tests, all fail without the change).
+
+**Lead 8 (t2k18, Earthquake after a Dig strike -30): not reproduced, no rule.** `rst1-digeq-se-s1/s2` (foe fast bulky Snorlax Dig, player slow Steelix Earthquake: the strike is super effective) and `rst1-digeq-n-s1` (neutral): the Earthquake rows after the Dig strike are -1 (print `BattleScript_EffectEarthquake+0x2`, SE 234 `DoHitAllWithUndergroundBonus+0xc`), not -30; the Dig strike SE 141 is +1. The damage differs and `--match-damage` is NOSEED (0..800; the lab needs several rolls), so the later heal/faint prints (-16 / -19 se, -53 n) are not timing evidence. The corpus shape has something the lab lacks (T2W s5281 d2).
+
+**Left.**
+- fo-Rest + player Dig charge turn: mass 2 at base (rst1-fo-dig-s1-on, rst1-fo-sb-s1-on; charge print / sleeping turn -1..-2).
+- Solar Beam first-body SE 201 -1 and charge SE 140 -1.
+- ON heal print is -10 early in every ON shape (compensated by the +10 tail) and the Rest second print -6: unattributed.
+- The foe's strike after a foe-Rest is not directly labbed (needs a damaged foe Rest user).
+- Lead 8 above.
+
+PAPERCUT: `--match-damage` returns NOSEED for any lab that needs more than one damage roll, so only deterministic setups (Belly Drum self-damage) can be damage-matched; there is no way to pin the ROM's rolls.
+PAPERCUT: a corpus `score.sh` / `labCompare.sh` pass crosses the 600 s foreground limit, so corpora have to be scored one or two per call by hand.
+PAPERCUT: the pin-test `labBackedStage` runs the lab's own seed, which differs from the matched engine seed, so a pin on a multi-roll lab can only cover rows that do not depend on damage.
+
+## sws1 (ts worker, main tree; Scene ON :8012 first, OFF :8014 checked): the Substitute-swap tail by body class, Scene ON Substitute body SEs, ISSUES #219
+
+Base `31e8414fc` (dlk1 merged). Evidence (git-ignored): `.integration/evidence/sws1/` (base / after / sub scoreboards, lab-* labCompare runs, cen2 census arms).
+
+**Labs.** `tools/integration/sws1/makeLabs.py` -> `tools/battle-lab/sws1-jynx-{toxic-confuse,thunderwave,sing,sing-s1,sing-s2,sing-s3}-player-on` (a subbed JYNX attacker using the status move; Onix as the Toxic target because Snorlax's Immunity blocks it; Toxic needs ENGINE_RNG_SEED=0 to hit like the ROM). Not built on Tackle / Scratch / Pound.
+
+**(a) ROM rows / rule.** A hit body runs `attackanimation; waitanimation; effectivenesssound`; a primary-status body (Sing / Thunder Wave / Toxic / Lovely Kiss) runs `attackanimation; waitanimation; setmoveeffect; seteffectprimary` and then `statusanimation`. The status animation's SE is +1 in all three status labs (Toxic, Thunder Wave, Sing x4 seeds) and in 7 of 7 T2W s2440 Lovely Kiss windows, so the swap composite tail is 4 rows for the status bodies (`SUBSTITUTE_SWAP_STATUS_TAIL_IDS` = 47 / 86 / 92 / 142 in `liveSubstituteSwap.ts`, read in `liveMoveUniversalRows`), 5 for every hit body. Commit `93155697d`. Pins: `tests/sws1StatusTail.test.ts`; iu120 / land97 / attdoll pins re-read (Toxic composite 338 -> 337).
+Not fitted: Dream Eater (the player lab is -1, the corpus's opponent side is +1 in 8 of 12 windows: opposite sign, a species body-length difference, not a tail), Confuse Ray (window 268 / 269, pml1; tail 4 would worsen its lab).
+
+**(b) ROM rows / rule.** `Move_SUBSTITUTE` = `playsewithpan SE_M_ATTRACT` + `AnimTask_MonToSubstitute` (SE 226 on script row 0, SE 125 on rows 41 and 66). Scene ON's SEs were -1 in dlk1-jynx-bodies-player-on, jyx1-jynx-doll-player-on, the sws1 labs and 15 T2W s2440 rows: the hcr2c tick lead min(u - 2, 2) = 2 where the ROM needs 1 (the sbm1 "SE 201 residual" noted in `tests/mvs1CalledMoveSounds.test.ts`). Rule: in `emitMoveAnimSounds`, Scene ON (hitMarker NO_ANIMATIONS clear) Substitute's script clock start is +1 (`SUBSTITUTE_SCENE_ON_SOUND_LATE_ROWS`); Scene OFF's mvs1 start is exact and untouched. (A negative `HEAL_BODY_SOUND_EXTRA_LEAD` entry is not possible: a negative tick lead drops the sounds.) Commit `2214f7573`. Pin: the mvs1 ON rows 9 / 50 / 75 and the ROM-lab offsets [0, 41, 66] (the tests fail without the change).
+
+**Numbers.** ON mass (exact), base -> final: T2W 1,355 (3,228) -> 1,326 (3,257) (a: -14, b: -15); T2V 1,420 (2,046) -> 1,417 (2,049); T2 1,531, T2X 817, T2Y 736, T2Z 905, T2U 515, T2T 573 unchanged; aligned seeds 25 (T2) / 12. Labs ON: the Substitute SEs +0 in both dlk1 / jyx1 labs; the status animation exact in the sws1 labs (Toxic's own +7 stays, below). T2W / T2V OFF identical before / after (b is ON-only by its guard). Census 0..199 both scenes eventsDigest + error identical vs `81d098cff` (200 / 200). Held-out T2S ON 1,750 (the dlk1 note's base 1,750; totals only, windows not read). Tests: mvs1 / aud260 / lbrd / fam1 / soak / swap / sbm1 / sub157 files green, `battleSoundTable.ts --check` current, typecheck green, `npm run test:gate` green.
+
+**Left.**
+- Dream Eater swap tail (opposite signs, see above); Confuse Ray's window (268 / 269).
+- Toxic's own status SE +7 after the rule (a window / STA5 tail issue; lab sws1-jynx-toxic-confuse-player-on).
+- t2k18 lead 5 (status animation after a faint chain, T2T s8651 d8, about -90 ON): not started, time.
+
+PAPERCUT: `labCompare.sh` run without `ENGINE_RNG_SEED` (or with `--match-damage` returning NOSEED) silently yields an engine log with 3 of 22 SEs (a different battle), indistinguishable from a real regression at first glance; it prints no seed warning.
+PAPERCUT: a negative `usedMoveBodySoundLeadOf` result drops the sounds instead of delaying them, so "one row late" fixes must move the script-clock start, not the tick lead.
+
+## rhp1 (side lane; Scene ON :8012 first, OFF :8014 checked): Rest's second print and heal print on the ROM rows, ISSUES #219
+
+Base fold-d `347e40be0`. Evidence (git-ignored): `.integration/evidence/rhp1/` (b0 base labs, e2 after, o0/o1 other Rest labs base/after, f0/f1 OFF labs, s0/s1 corpus scoreboards base/after, cen/ census digests).
+
+**ROM rows (rst1-pl-dig-s1-on, labCompare PRINTS / ROM probe).** `BattleScript_EffectRest+0x2` attackstring print first glyph 1164; the status write 1181; `printfromtable` (+0x1f, "slept and became healthy") first glyph 1219 = status + 38 (Scene OFF's `print - used + 1` pause; the ON path read `sceneOnStatusFrames` -> null -> the generic 32); waitmessage then `updatestatusicon` 1304; `attackanimation` 1308, A (gAnimScriptActive) 1311..1420, SE 197 1312; `healthbarupdate` 1423, `datahpupdate` 1424; `PresentHealTarget+0x12` heal print first glyph 1545 = datahpupdate + 121 (hp delta 117). Base engine: second print 1213 (-6), status-icon 1298, hp 1414 (-10), heal print 1535 (-10); the body SE sat on the ROM row only because `REST_SOUND_LEAD_ROWS = -2` cancelled the 6-row early print, and the heal print's -10 was hidden by `REST_HEAL_PRINT_TAIL_ROWS = 10` (the strike after it was exact).
+
+**Rule.** (1) `battleResolutionPresentation.ts` status branch: a `B_SCR_OP_TRYSETREST` status write takes the Scene OFF pause (`sceneOffStatusFrames` with the pause opener) in both scenes: 38 rows, second print 1219. (2) `battleResolutionPresentationRender.ts` `LIVE_MOVE_LEADLESS_TAIL_ROWS` 156 -> 4: the restore-HP body holds so the `hp` command starts on the ROM `datahpupdate` row (1424), as the Soft Boiled / Recover tails do (hie5 / rcv1). (3) `REST_SOUND_LEAD_ROWS` -2 -> +4: with the print on its row the body's script lead is 3 (A0 - R - 3) and the pmc1 formula 7 - L = +4 puts SE 197 on 1312. (4) `REST_HEAL_PRINT_TAIL_ROWS = 10` and its `PresentHealTarget` hold removed: the heal print follows the hp command by its ordinary 121 rows, and the strike turn stays exact without the compensation. Mirror: `tests/helpers/iu120Rows.ts` `[156, 4]`.
+
+**Numbers.** Labs ON (labCompare PRINTS exact / offset, mass), base -> after: rst1-pl-dig-s1 5/2 mass 16 -> 7/0 mass 0; rst1-fo-ice-s1 5/2 mass 16 -> 7/0 mass 0; rst1-fo-dig-s1 mass 19 -> 3; rst1-pl-sb-s1 mass 241 -> 225 and pl-rw-s1 191 -> 175 (the rest is the damage-differs tail); rst1-pl-ice-s1 16 -> 4; bdt1-rest-player-on 5/2 mass 16 -> 7/0 mass 0; bdt1-rest3-player-on mass 19 -> 3; fpr1-rest-leftovers-on mass 18 -> 2; ofp1-rest-opponent-on 91 -> 75; ofp1-rest-player-on, pau3-rest-on, tnm1-rest-chesto-* unchanged. SE SUMMARY identical to base in every lab. Scene OFF (rst1-*-off, bdt1-rest3-player-off, ofp1-rest-*-off, pau3-rest-off, fpr1-rest-leftovers-off): PRINTS / SUMMARY byte-identical to base; the OFF Rest rows 1164 / 1219 / heal print are exact (rst1-pl-dig-s1-off). Corpora ON / OFF mass, base == after (the scoreboards are byte-identical: they score SEs, and every Rest SE already sat on its row): T2 1,531 / 233, T2X 817 / 262, T2Y 736 / 124, T2Z 905 / 151, T2W 1,983 / 158, T2V 1,422 / 243, T2U 515 / 169, T2T 573 / 114; held out T2S 1,750 / 271 base == after (check only, windows not read). Census 0..199 both scenes: eventsDigest identical 200/200 vs 81d098cff, no error. Pins: `tests/rhp1RestPrints.test.ts` (message starts 1219 / 1545, status-icon 1304, hp 1424, SE 197 1312; fails on base 1213 / 1535 / 1298 / 1414), `tests/off121StatusCommand.test.ts` and `tests/sa125StatusAnimationCommand.test.ts` re-pinned (Rest status 32 -> 38, ROM 1181 -> 1219). The 214 tests importing the changed files plus `randomRoundSoak*` and `lbrd` pass after those two re-pins; `npm run typecheck` clean.
+
+**Left.**
+- The corpus scoreboards do not read prints, so the +10 / -6 removal is proven on labs only; no corpus row moved.
+- pl-ice heal print +2 and fo-dig strike -1 (engine / ROM damage roll mismatch, not timing); pl-sb SE 201 -1 and charge SE 140 -1; pl-bs mass (Belly Drum setup, pre-existing); OFF pl-dig / pl-sb / pl-rw mass 142..152 is the same damage-differs tail and the Belly Drum rows, identical to base.
+- Not done (time): fo-Rest -> player's charge-turn mass 2 (rst1-fo-dig-s1-on / rst1-fo-sb-s1-on) and the foe's strike after a foe Rest (unlabbed).
+- The task's closing line asks for `npm test` / `npm run build`; the lane rules forbid both (only `npm run test:gate` once), so they were not run.
+
+PAPERCUT: `labCompare.sh --reuse-rom --rom-from DIR` made the base-vs-after loop engine-only (swap the two src files with `git checkout <base> -- file`, re-run, `git checkout HEAD -- file`); a documented "compare against a base tree-ish" flag would replace that hand swap.
+PAPERCUT: `score.sh` totals are SE-only, so a print-timing change shows no corpus movement; there is no corpus-level print scoreboard to prove "no print got worse" beyond labs.
+PAPERCUT: a foreground `/tmp` script that loops several `score.sh` calls crosses the 600 s limit and is silently moved to the background mid-swap of source files; a per-call cap in `score.sh` (or a documented 5-run limit) would avoid it.
+
+## ofr1 (integration lane; Scene OFF :8014 first for (a) / (b), Scene ON :8012 for (c)): three presentation rules from hyp1 / rsx1's Left lists
+
+Base fold-d `d75772cea`. Evidence `.integration/evidence/ofr1/` (`a0` / `a1` Chesto / Lum labs, `b0` Shell Bell labs, `c0` Explosion / Self-Destruct labs, `s-*` corpus scores; base scores re-run from a detached worktree of `d75772cea`). Tool `tools/integration/ofr1Rerun.sh` (engine-only lab re-run against kept ROM captures with the per-lab `.engseed`). Tests `tests/ofr1ChestoAfterSleepOff.test.ts`, `tests/ofr1ShellBellHitAllOff.test.ts`, `tests/ofr1AttackerFaintedPrint.test.ts`. All three are presentation timing only: no gameplay, RNG or kernel-event change.
+
+**(a) LANDED `6eede7667` (Chesto) + `3290e1a8c` (Lum): Scene OFF Chesto / Lum cure after a primary sleep move.** Labs `hyp1-{spw,hyp}-{chesto,lum}[-f]-off` (Sleep Powder / Hypnosis, both mover orders, 8 labs; the engine seed is found separately: Sleep Powder 1, Hypnosis 2 player-first / 10 foe-first). ROM rows: `MoveEffectSleep -> UpdateEffectStatusIconRet -> BerryCureSlpRet+0x0` -> `Pausex20` -> `+0x7` -> `+0xa` (print, glyph +1). The engine's OFF held-item hold ran 2 rows long, so the cure print, the status icon and the next action's print and hit SE 13 were all +2 (Chesto print ROM 236 / 232, next hit SE ROM 433 / 429 player-first and 425 / 421 foe-first; engine 435 / 431 / 427 / 423). Rule: `BERRY_CURE_AFTER_SLEEP_OFF_PAUSE_EARLY_ROWS` = 2 on the held-item hold when `berryCureAfterSleepIconExecutions` matches (Scene OFF only). Lum (`BerryCureChosenStatusRet`) after the same hold fix still left the next action -10: the icon lasted 1 row (ROM `UpdateEffectStatusIconRet` -> next print 12 rows), so the icon takes `BERRY_CURE_SLP_ICON_FRAMES` and the print one extra hold row. All 8 labs: next hit SE exact (ROM 433 / 425 / 429 / 421 Chesto, 431 / 423 / 427 / 419 Lum). Sing is not labbed; it takes the same events-based gate.
+
+**(b) LANDED `a2d510667`: Scene OFF Shell Bell print in the hit-all loop.** Labs `hyp1-eqsb-{,f-,none-,none-f-}off` (engine seeds 11 / 2 / 11 / 2): ROM `DoHitAllWithUndergroundBonus+0x20` -> `ItemHealHP_Ret+0x0` 384 -> `Pausex20` 385 -> `+0x7` 418 -> `+0xa` print 419 (glyph 420) -> bar `+0x18` 539 -> turn end 551; the engine's message command began at 430 (f: 431) with the bar (539 / 544) and the turn end exact, so the 10 rows moved from the item hold (45 -> 35) to the message's `holdFrames` (64 -> 74) only on this path (`itemHealAfterHitAllLoop`, the nested heal outside a DoMultiHit / TripleKick loop, which keeps its own `multiHitLoopOffNestedBox` hold: the mhe1 / oxr1 / mhc1 OFF labs are not touched). Message start now ROM-exact in both bell labs, bar and turn end unchanged (the hyp1 first try that shortened the hold without moving it into the message put T2V OFF 257 -> 284; this version leaves it at 243 and engine / sound captures of T2V s7770 byte-identical to base).
+
+**(c) LANDED `ef3c42ba6`: Scene ON Explosion / Self-Destruct attacker's own "fainted!" print.** Labs `rsx1-{ex,sd}-{player,foe}-on`, all four agree: ROM `FaintAttacker+0x7` ex0 613 (sd 533) -> `+0xc` printstring row 615 (535) -> first glyph 616 (536); the engine's faint command ended on the `+0x7` ex0 row (cry SE 16 exact at 599 / 519), so the print was 2 early (614 / 534). The target's FaintTarget chain's command already ends on its `+0xc` row. Rule: `ATTACKER_FAINT_AFTER_TARGET_FAINT_PRINT_ROWS` = 2 on the faint command's `minimumFrames` (not its lead, so the cry stays put) when the cry before it is FaintAttacker and the message before the cry is the target's TARGETFAINTED, Scene ON only (the OFF print is unlabbed). labCompare PRINTS exact 3 / 3 in all four, SE 13 / 13 unchanged.
+
+**Numbers.** Aligned seeds T2 25 / 24, others 12. Scene OFF mass base -> after: T2W 158 -> **150** (a); T2 233, T2X 262, T2Y 124, T2Z 151, T2V 243, T2U 169, T2T 114 unchanged. Scene ON, base == after on every corpus: T2 1,531, T2X 817, T2Y 736, T2Z 905, T2W 2,017, T2V 1,490, T2U 515, T2T 573 (the three rules move prints and held-item holds, which the sound score does not read, except (a)'s next-action SE in OFF). Held-out T2S scored once as a check, windows not read: ON 1,750 / OFF 271, base == after. Census seeds 0..199, both scenes vs `81d098cff`: eventsDigest + error identical 200/200 (ON and OFF). Tests: every tests/ importer of `battleResolutionPresentation.ts` + `randomRoundSoak*` + `lbrd` (262 files) pass with no re-pin; `npm run typecheck` clean; `npm run test:gate` at the end.
+
+**Left.**
+- (a) Sing's OFF chain is not labbed. The OFF Lum cure's next-action SE moved with the Chesto chain; the +1 residuals of hyp1's Left (1) are untouched.
+- (b) The engine's empty-box message (`STRINGID_EMPTYSTRING3`, the hit-all loop's box, min 5) sits at 378 where the ROM's `DoHitAllWithUndergroundBonus+0x38` print is at 391 in the no-bell control (-13) and after the bell (549) in the bell labs. It is silent and the bar and turn end are exact, so the labCompare PRINTS mass stays (161 -> 171 on the mis-pairing; the real rows are exact above).
+- (c) Scene OFF attacker "fainted!" print is unlabbed (the OFF cry has its own +2, rsx1); the following command after the print (switch prompt) was not separately measured.
+
+## t2k19 (side lane, measurement only; no `src/` or `tests/` change): nine-corpus rescore on fold-e f0667c8c0, eight-tuning-corpus re-rank, ROM-probed source leads
+
+Base fold-e `f0667c8c0`. Both oracles were running (Scene ON :8012, OFF :8014); none was started or stopped. All 18 cells (nine corpora x two scenes) were scored with `tools/integration/t2k19/run.sh` (a copy of the t2k18 runners, two ROM jobs at a time under `nice -n 10`). Evidence is under `.integration/evidence/t2k19/` (git-ignored). T2S is in the totals only; its windows were never read or used as leads. Missing and extra are 0 in all 18 cells.
+
+### Totals (exact / offset / missing / extra / mass; seeds aligned; t2k18 and 81d098cff mass alongside)
+
+| corpus (seeds) | scene | exact | offset | missing | extra | mass | matched | mass/matched | 81d098cff mass | t2k18 mass | d mass vs t2k18 |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| T2 (25 / 24) | ON | 4,752 | 1,125 | 0 | 0 | 1,531 | 5,877 | 0.26 | 1,590 | 1,565 | -34 |
+| T2 (25 / 24) | OFF | 976 | 157 | 0 | 0 | 233 | 1,133 | 0.21 | 250 | 233 | +0 |
+| T2X (12) | ON | 2,142 | 549 | 0 | 0 | 817 | 2,691 | 0.30 | 935 | 817 | +0 |
+| T2X (12) | OFF | 397 | 109 | 0 | 0 | 262 | 506 | 0.52 | 290 | 262 | +0 |
+| T2Y (12) | ON | 2,106 | 468 | 0 | 0 | 736 | 2,574 | 0.29 | 744 | 746 | -10 |
+| T2Y (12) | OFF | 392 | 70 | 0 | 0 | 124 | 462 | 0.27 | 143 | 138 | -14 |
+| T2Z (12) | ON | 2,458 | 560 | 0 | 0 | 905 | 3,018 | 0.30 | 1,007 | 931 | -26 |
+| T2Z (12) | OFF | 478 | 74 | 0 | 0 | 151 | 552 | 0.27 | 168 | 165 | -14 |
+| T2W (12) | ON | 3,228 | 964 | 0 | 0 | 1,355 | 4,192 | 0.32 | 2,017 | 2,017 | -662 |
+| T2W (12) | OFF | 520 | 109 | 0 | 0 | 158 | 629 | 0.25 | 157 | 158 | +0 |
+| T2V (12) | ON | 2,046 | 758 | 0 | 0 | 1,420 | 2,804 | 0.51 | 1,792 | 1,696 | -276 |
+| T2V (12) | OFF | 447 | 95 | 0 | 0 | 243 | 542 | 0.45 | 275 | 257 | -14 |
+| T2U (12) | ON | 1,537 | 299 | 0 | 0 | 515 | 1,836 | 0.28 | 541 | 533 | -18 |
+| T2U (12) | OFF | 358 | 65 | 0 | 0 | 169 | 423 | 0.40 | 199 | 183 | -14 |
+| T2T (12) | ON | 1,883 | 350 | 0 | 0 | 573 | 2,233 | 0.26 | 587 | 589 | -16 |
+| T2T (12) | OFF | 442 | 62 | 0 | 0 | 114 | 504 | 0.23 | 117 | 114 | +0 |
+| T2S (12) | ON | 2,174 | 796 | 0 | 0 | 1,750 | 2,970 | 0.59 | 1,815 | 1,760 | -10 |
+| T2S (12) | OFF | 412 | 117 | 0 | 0 | 271 | 529 | 0.51 | 285 | 271 | +0 |
+| **8 tuning corpora (no T2S)** | ON | 20,152 | 5,073 | 0 | 0 | 7,852 | 25,225 | 0.31 | 9,213 | 8,894 | -1042 |
+| **8 tuning corpora (no T2S)** | OFF | 4,010 | 741 | 0 | 0 | 1,454 | 4,751 | 0.31 | 1,599 | 1,510 | -56 |
+
+The big t2k18 windows are gone (T2W ON 2,017 -> 1,355, T2V ON 1,696 -> 1,420). OFF is nearly flat (8 tuning corpora 1,510 -> 1,454). What is left is a tail of small constants (2-6 rows) on repeated mechanisms plus a few single-seed windows.
+
+### Ranking method
+
+Windows were classified with the t2k10 chain (`classes.py`, `detail.py`, `permove.py`, `repeats.py`, `bigwin.py`, `big3.py`, `permoveAgg.py`, `cross.py`) over the eight tuning corpora only (T2T tunable, T2S not). New `tools/integration/t2k19/wins.py DIR SCENE CAUSE-SUBSTR [MV-SUBSTR]` lists the windows of one cause (corpus, seed, decision, step, prev, rows, mass, move). Excluded as the task listed: fsm1 press-phase flips, CHARM / gen:148, White Herb / gen:152, Rollout / Ice Ball bodies, Confuse Ray's window, D4 / VBlank phase (|step| <= 2 signatures), single-seed opposite-sign constants, Tackle / Scratch / Pound labs without body adapters, the Dig-after-Rest window, Growl per-species cry rounding, the sws1 / ofr1 items, and the rsx1 (b) / eqd1 / rst1 lead 8 negatives. Rows are sorted by measured window mass, not by count (the pml1 lesson: a per-move constant trades windows when signs are mixed). Each top item was probed with `t2k4/probe.sh` (ROM rows against engine cmdtrace, long SPAN where the default -40:700 cut the window) and, where a lab exists, `labCompare.sh` reproduced the sign.
+
+### Ranked leads (expected delta = removed window mass if the whole group lands exactly)
+
+1. **Double-Edge recoil double KO, both scenes.** The target's `FaintTarget` SE 16 after the attacker's `FaintAttacker` is 5 rows early (ON -5 x3: T2W s4083 d35, T2T s129 d3, T2T s2882 d11; OFF -5 / -5 / -4). Probe T2T s129 d3: attacker faint exact (ON 952/952, OFF 571/571); target SE 16 ON 1067 vs ROM 1072, OFF 675 vs 680; engine faint cmd 1000 vs ROM `FaintTarget+0x0` 1005, with `RecoilEnd` between the two. Site: `faintScriptPreCryFrames` (`src/engine/battleResolutionPresentation.ts:811`): add 5 pre-cry rows for a target faint that follows a `FaintAttacker` in the same action (the inverse of rsx1's `attackerFaintAfterTargetFaint`). Expected ON -30, OFF -29. Lab: Double-Edge labs exist (`aud242b/e-doubleedge-player-on`, `hcr1b/hcr2-doubleedge-*`) but none is a double KO; one must be built.
+2. **Confusion self-hit KO faint cry, ON only.** SE 16 +4 / +5 in six windows (T2 s6 d15 +5, T2 s165 d15 +5, T2Y s9709 d4 +5 (462/457), T2W s3762 d28 +5 (453/448), T2W s5281 d29 +4, T2V s2746 d16 +4). ROM `BattleScript_FaintAttacker+0x0` to SE 16 is a constant 67; the engine faint cmd is 7 rows early with lead 70. OFF is exact (T2 s165 OFF 306/307). The one exception is T2U s1403 d6 -3 (735/738), so check that sign before landing. Site: `faintScriptPreCryFrames` (:811) / the `FAINT_SCRIPT_LEAD_FRAMES` use at :9004 for the Scene ON self-confusion hit anchor (selfConfusion timing :139, :2009, `selfConfusionHitPrinted` :1453). Expected ON about -55 (mass ~56, 4 corpora). Lab: stc1 / fpl1 / ssm1 labs cover the hit; a self-hit KO lab is not known.
+3. **Flatter (mv260), ON.** SE 223 +3, first SE 229 +3, second SE 229 exact (so a whole-body lead cannot fix it). Windows: T2V s2174 d6 / d7 / d13 +3, d18 / d19 +4; T2T s8651 d3 / d7 +3. Mass 64-78, 2 corpora. Reproduced exactly on lab `aud242b-flatter-player-on` (ROM 64 / 122 / 132 vs ENG 67 / 125 / 132; `aud242p-flatter-player-on` is the same shape). Site: the per-SE frames of move 260 in `src/data/gen/anim-sound-timing.json` (move rows) and the status body tail `STA5_STATUS_BODY_TAIL_ROWS` (:3621). Expected ON about -50.
+4. **Steel Wing (mv211) second SE 120 -2, ON.** 19 windows, 6 corpora, mass ~38. Reproduced on `aud242b-steelwing-player-on` (ROM 102 vs ENG 100). Site: the Steel Wing / MetallicShine sound path (`src/engine/liveMoveAnimation.ts` ~:4775, `src/animation/steelWing.ts`, the move-211 row of `anim-sound-timing.json`). Expected ON about -30 to -38.
+5. **Intimidate send-in stat-down SE.** ON +4 (T2 s1914 d11, s8108 d30; T2X s4037 d1; T2Z s8986 d12; T2T s3345 d4; T2W s2324 d13 +6), OFF +3 x3 with one contrary T2 -4. The engine `stat` row is exact, the `stats-change` cmd +3, the SE +4 ON / +3 OFF; ROM stat to SE is 4 rows, the engine 7. Reproduced on `pau5-switch-intimidate-on` (SE 245 ROM 531 / ENG 535); `pau5-{faint,opp}-intimidate-{on,off}` are the sibling shapes. Site: the Intimidate loop stat rows (~:6292) and `ENTRY_SCRIPT_TRAILING_ROWS` (:10452). Expected ON about -26, OFF about -9 (mind the contrary OFF -4).
+6. **T2T s8651 d8 post-faint poison tick (ON, single seed, own mass 90).** The poison SE 148 chain is ~15 rows early (ENG 784 vs ROM 799) and the next action carries -21 / -22 (SE 15 1212 vs 1234, SE 148 1384 vs 1405). Site: the post-faint tail (`LIVE_MOVE_SCRIPT_TAIL_TRAIL_ROWS`, `battleResolutionPresentationRender.ts` ~:1579). Expected ON about -90; lab shape unknown.
+7. **T2Z s1564 d1 Endeavor + Screech (ON, single seed).** Endeavor body SEs -3 and hit SE 13 -4; Screech SE 181 -7 (221 vs 232), SE 245 -11. About -80. No Endeavor lab is known.
+8. **T2V s2746 d0 Giga Drain first SE 180 +6 (ON, mass 66, single).** The other SEs are exact; the other Giga Drain windows are mixed (+2 x4, +5, -1 / -2), so a move-wide constant trades. Site: the body lead (`usedMoveBodySoundLeadOf` :9873, `MOVE_BODY_SOUND_CLOCK_LEAD` = 7 :9717, `SHAPE_A_BODY_SOUND_LATE_ROWS` :9719) or the move-202 first-SE frame. Labs: `aud242e-gigadrain-player-on`, `fcl1-gigadrain-*`. Expected -66 with a trade risk.
+
+### Rejected / not leads
+
+- OFF hit SE 13 after a Baton Pass / switch-in cry -8 (T2V s7770 d59 Body Slam; s192 d13 Ice Ball -4; s4941 d12 Fire Spin and Rollout are excluded): single seeds.
+- OFF Dig hit SE 14 +1 x4-5 and switch-in cry SE 15 -1 x25 (rows 2, mass 2 each): D4-like phase noise.
+- T2W s5281 d2 Earthquake -30: single seed.
+- Surf, Shadow Ball / Faint Attack hit SE 13 +1 (rsx1 (b) negative), Struggle, Double Team, party summary after a faint (fsm1), gen:152, Rollout / Ice Ball / Fire Spin, Confuse Ray: excluded or measured negative.
+
+### Tools and verification
+
+- New `tools/integration/t2k19/`: `run.sh`, `queue.sh`, `anq.sh`, `totals.py` (adds the t2k18 mass and delta columns), `rank.py`, `permv.py` (copies of t2k18 with the step name changed), and `wins.py` (window lister for one cause over the eight tuning corpora; covers only the tuning corpora).
+- `git diff f0667c8c0 -- src tests` is empty. No `test:gate` / build / census was run (measurement only).
+
+PAPERCUT: every measurement step copies `tools/integration/t2kNN/` and `sed`s the step name; a `STEP=` parameter on one shared runner would remove the copy-paste (and the hard-coded previous-step mass dictionary in `totals.py`).
+PAPERCUT: `t2k4/probe.sh` defaults to SPAN -40:700 and cuts late windows ("late window cut off; rerun with SPAN -40:1600/2500"); the default should follow the decision's last row.
+PAPERCUT: the t2k10 window dict uses key `d` while neighbouring tools print `dec`; `wins.py` first printed `dNone` until the key was fixed.
+PAPERCUT: a fresh worktree has no `.integration/`; the runners fail on the first write instead of creating it.
+
+## fcr1 (ts lane, main tree; Scene ON :8012 first, OFF :8014 checked): faint-cry timing after a recoil KO and after a confusion self-hit KO, t2k19 leads 1 and 2, ISSUES #219
+
+Base `f611932f8`. Commits: `98ab5e32d` (lead 1), `ffe1bc77a` (lead 2). Evidence in `.integration/evidence/fcr1/`; labs from `tools/integration/fcr1/makeLabs.py` (Shedinja, species 303, HP 1, as the one-HP mon; filler move Harden 106, because Splash has no engine body adapter and shifts the engine timeline about 92 rows), scored with `tools/integration/fcr1/run.sh`.
+
+### (b) Double-Edge / Take Down recoil KO: the target's FaintTarget cry starts 5 rows later (both scenes)
+
+- Labs `fcr1-{de,td}-{plr,foe}-{on,off}` (Shedinja attacker, level-5 Rattata target). ROM SE 16 (attacker / target): de-plr-on 521 / 635, de-foe-on 529 / 675, de-plr-off 411 / 555, de-foe-off 419 / 555, td-plr-on 476 / 595, td-foe-on 484 / 595, td-plr-off 409 / 515, td-foe-off 417 / 555. All exact after the change.
+- Rule: after the attacker's "fainted!" button print (`BattleScript_FaintAttacker`), the target's `BattleScript_FaintTarget` cry is 2 rows later (the printstring controller pick-up; `TARGET_FAINT_AFTER_ATTACKER_FAINT_PICKUP_ROWS`). rsx1's Explosion rule (attacker cry after the target's print) is untouched and `tests/rsx1AttackerFaintCry.test.ts` stays green.
+- Pin: `tests/fcr1TargetFaintAfterRecoil.test.ts` (fails without the change).
+- Nine-corpus ON mass: T2Y 736 -> 728, T2W 1326 -> 1316, T2U 515 -> 507, T2T 573 -> 553; OFF: T2Y 124 -> 116, T2W 150 -> 140, T2U 169 -> 161, T2T 114 -> 94. T2 / T2X / T2Z / T2V unchanged.
+
+### (a) Scene ON confusion self-hit KO: the faint SE after `BattleScript_FaintAttacker` is lag 2, not the full controller lag
+
+- Labs `fcr1-conf-{foe-s2,plr-s5}-on` (a confused Shedinja hits itself to 0; engine `ENGINE_RNG_SEED=3`, the lab RNG is its own). ROM: self-hit SE 13 -> SE 16 is 161 rows in both labs (foe-s2 1224 -> 1385, plr-s5 1220 -> 1381). Before: engine SE 16 +5 in both. After: exact in both.
+- Cause: `faintControllerLag` carries `SCENE_ON_LAG` (7) for the hit chain's hit-animation -> hp rows the engine presents short; the self-hit chain is only 3 rows short, so the faint command is only 3 rows early and the SE was 5 late. Rule: when the last hp-change before the faint came from `BattleScript_DoSelfConfusionDmg`, the cry and SE use lag 2 (`SELF_CONFUSION_KO_FAINT_LAG_ROWS`; `followsSelfConfusionHit` in `src/engine/battleHitSounds.ts`, also in `faintSeOffsetRows`). Scene OFF has no lag, so it is unchanged (census OFF digests identical).
+- T2U s1403 d6 (the brief's -3 exception): its faint SE moved 6392 -> 6394 engine frames (+2), -3 -> -1; the rule has the same sign on it as on the +4 / +5 windows' lag, since that window's old lag was below 2.
+- Pin: `tests/fcr1SelfConfusionKoFaint.test.ts` (166 -> 161 without the change).
+- Nine-corpus ON mass after (a), against the post-(b) base: T2 1531 -> 1511, T2X 817 -> 813, T2Y 728 -> 718, T2Z 905 -> 901, T2W 1316 -> 1296, T2V 1417 -> 1411, T2U 507 -> 499, T2T 553 -> 553. No corpus worse; 0 missing / 0 extra everywhere. Held-out T2S (check only): ON 1740, OFF 271.
+- Census 0..199, both scenes, vs `81d098cff`: eventsDigest + error identical 200 / 200 ON and OFF.
+
+### Left
+
+- Around the self-hit KO, the print after the faint is -3 and later rows -1 in the labs; not fitted.
+- OFF self-hit KO labs not probed: the rule is gated on Scene ON.
+- Excluded as briefed: CHARM / gen:148, White Herb / gen:152, Confuse Ray, single-seed opposite-sign constants, Tackle / Scratch / Pound labs, fsm1 press-phase flips, Shadow Ball SE 13, Giga Drain.
+
+PAPERCUT: `labCompare.sh --match-damage` fails ("different number of hits") for a self-hit lab whose engine run has a different hit count, so a seed has to be scanned by hand (`ENGINE_RNG_SEED`); a seed scan that matches on the first faint instead of the hp list would help.
+PAPERCUT: a lab move with no engine body adapter (Splash, mv150) silently shifts the engine timeline about 92 rows against the ROM; labCompare should warn when a lab uses a move without an adapter.
+PAPERCUT: `tools/integration/fcr1/run.sh` is another sed copy of a step runner (see the t2k19 PAPERCUT).
+
+## fsw1 (side lane): Steel Wing's loop SE and Flatter's three SEs (t2k19 leads 4 and 3), Scene ON
+
+Base fold-e `460376cbb`. Two commits, one per rule; evidence under `.integration/evidence/fsw1/` (`lab0` labs before, `lab1` / `lab2` labs after, `sc/` nine-corpus scoreboards).
+
+### (a) Steel Wing / Metal Claw / Harden family: the loop SE's second play (`e08e3135b`)
+
+- Lab `aud242b-steelwing-player-on` ON before: SE 120 ROM 72 / 102 vs ENG 72 / 100 (-2).
+- ROM rows: `Move_STEEL_WING` is `loopsewithpan SE_M_HARDEN, SOUND_PAN_ATTACKER, 28, 2` and `metallic_shine permanent=FALSE` in the same script step. `Cmd_loopsewithpan` (battle_anim.c:1532-1545) creates `Task_LoopAndPlaySE`, which counts RunTasks iterations (:1547-1566), and `AnimTask_MetallicShine`'s creating step decompresses a tilemap, an image and a palette (VBlank overrun, battle_anim_dark.c:866-870). The loop's second play is therefore 28 + 2 = 30 wall frames after the first; the 2 other frames of `METALLIC_SHINE_LOAD_LAG` (4) reach only later iterations. aud242d documented this as the named `+2` residual (`extra` in `tests/aud242dMoveAnimSounds.test.ts`).
+- Rule (source term, not a per-SE constant): `extract-anim-sound-timing.ts` marks every `loopsewithpan` created in the SAME step as a `metallic_shine` with `lateAfterFirst: 2` (`METALLIC_SHINE_SAME_STEP_LAG`); `animSoundOps.ts loopOffsets` adds it to every play after the first. Table delta: six variants (moves 106 Harden, 211 Steel Wing, 231 Iron Tail, 232 Metal Claw, 334 Iron Defense, 342 Poison Tail); nothing else changed.
+- Labs after (ON): steelwing 6 exact / 1 offset (SE 120 now 72 / 102; the rest is the missing SE 239 / faint rows of the lab, unchanged), metalclaw (aud242b, bdt1) the same, aud242e-poisontail 11/11 exact, hcr2-harden-foe 3/3 exact, dig1-player-harden turn 0 second SE ROM 92 / ENG 92 exact (turn 1 is -2 on both SEs, the whole-body lead, not this rule).
+- Pin: `tests/aud242dMoveAnimSounds.test.ts` loses the two `extra` entries (steelwing-player / metalclaw-player now exact; the test fails without the rule).
+
+### (b) Flatter (mv260): the 38-confetti step and the body clock (this commit)
+
+- Lab `aud242b-flatter-player-on` ON before: ROM SE 223 / 229 / 229 = 64 / 122 / 132, ENG 67 / 125 / 132. The gap between the two SE 229 rows is 10 in the ROM and 7 in the table: `Move_FLATTER` creates 38 `gFlatterConfettiSpriteTemplate` sprites in one step (nineteen `call CreateFlatterConfetti`) then `delay 5` and the second `SoundTask_PlaySE1WithPanning`; that step overruns VBlank 3 frames (measured on one step, the per-sprite split is unknown; compare `OVERHEAT_FLAME_STEP_LAG`). aud242p had recorded it as "undiagnosed".
+- Rule: (1) the extractor adds `FLATTER_CONFETTI_STEP_LAG = 3` after the first confetti creation of a step (second SE 229 table frame 71 -> 74); (2) with the gap right, all three SEs sit 3 rows late of the body clock, so `SOUND_EXTRA_LAG_ROWS` (moveAnimSounds.ts, the pmc1 / psm1 map) gets `[260, -3]` (SE rows only; the stats-change SE 239 at 286 and the prints were already exact).
+- Labs after (ON): `aud242b` / `aud242p` / `sta6m` flatter 16/16 exact, `mechanic-flatter-{opponent,player}`, `prep25-flatter-alt-{opponent,player}`, `sf-flatter-pin-{opponent,player}` 10/10 exact (both attacker sides).
+- Pins re-pinned after reading Received: `tests/aud242cMoveAnimSounds.test.ts` flatter-player delta -3 -> 0 (Received 61:223:63 vs the ROM-shifted 64), `tests/aud242pMoveAnimSounds.test.ts` flatter deltas [-3, -3, 0] -> [0, 0, 0] (Received 64 / 122 / 132 = the ROM rows).
+
+### Numbers (Scene ON, aligned seeds 25 for T2 and 12 for the others, missing / extra 0 in all)
+
+| corpus | ON mass before (t2k19) | after | d |
+|---|---:|---:|---:|
+| T2 | 1,531 | 1,517 | -14 |
+| T2X | 817 | 811 | -6 |
+| T2Y | 736 | 736 | 0 |
+| T2Z | 905 | 899 | -6 |
+| T2W | 1,355 | 1,349 | -6 |
+| T2V | 1,420 | 1,380 | -40 |
+| T2U | 515 | 505 | -10 |
+| T2T | 573 | 559 | -14 |
+| 8 tuning | 7,852 | 7,756 | -96 |
+| T2S (held out, total only) | 1,750 | 1,734 | -16 |
+
+Exact rows rose (T2 4,752 -> 4,759, T2W 3,228 -> 3,231, T2U 1,537 -> 1,542, T2T 1,883 -> 1,888, T2S 2,174 -> 2,181). No corpus got worse. OFF is untouched by construction (the table feeds `emitMoveAnimSounds`, Scene ON); T2T OFF 114 and T2U OFF 169 rescored equal to t2k19. Census seeds 0..199 both scenes: eventsDigest + error identical 200/200 vs `81d098cff` (`/tmp/fsw1cen`, tree copies deleted).
+
+### Verification
+
+`battleSoundTable.ts --check` current; `tests/fam1*`, `aud242*`, `aud25x/26x`, `adp1Sounds`, `hit1`, `mvs1`, `snd3*`, `audioProbeFixtures`, `iu120RowsMirror` green (2,332 + 12 files); `randomRoundSoak*` + `lbrd` green (135); `npm run typecheck` clean. The iu120 rows mirror is untouched (no table schema change beyond the optional `lateAfterFirst`).
+
+### Left
+
+- Steel Wing / Metal Claw whole-body lead and the dig1 turn-1 Harden -2 (both SEs) are a separate body-clock question; Iron Defense / Iron Tail labs on the mechanic fixtures do not stage the animation at all (missing rows), so they were not usable as checks.
+- The Flatter windows with +4 (T2V s2174 d18 / d19) were not re-listed after the change (no per-window pass); T2V's -40 is the likely landing.
+- The confetti lag is one measured step (3 frames for 38 sprites); a second Flatter-like many-sprite step would need its own measurement.
+
+PAPERCUT: `labCompare.sh` ROM-probes labs one at a time (about 40 s each with two ROM jobs); a 17-lab check is half an hour of wall time with no way to share ROM captures between worktrees except `--rom-from`.
+
+## mix1: Scene OFF Explosion attacker print, Roar drag print, Sing cure chain
+
+Base fold-e `ba2e972dd`. Evidence `.integration/evidence/mix1/` (git-ignored). Scene OFF first (:8014), nothing here touches ON.
+
+**(a) LANDED: Scene OFF Explosion / Self-Destruct attacker print is exact; its forced party menu opens 2 rows later.** Labs: the OFF twins of `rsx1-{ex,sd}-{player,foe}-on` (`mix1-{ex,sd}-{player,foe}-t7-off`, 7-frame A grid; `mix1-ex-player-t2-off`, `mix1-ex-player-t2b-off`, `mix1-sd-foe-t2-off`, 2-frame grids; `mix1-pic7-t2-off`). All four agree: the attacker's "fainted!" first glyph is exact (labCompare PRINTS exact 3 / 3, no print change). The command after the print differs: the ROM chain is `FaintAttacker+0xc` -> `ExplosionLoop+0x38` -> GiveExp -> HandleFaintedMon -> `FaintedMonTryChoose+0x6`, which accepts the first party-menu press 2 rows later than the ordinary single-faint chain (ordinary -4, explosion -6 before the change, measured with fine A grids). Rule: `EXPLOSION_ATTACKER_FAINT_PARTY_ENTRY_LATE_ROWS` = 2, carried as `explosionAttackerFaint` on the STRINGID_ATTACKERFAINTED message when the print follows the target's faint and the hit marker is Scene OFF; `framesSinceFaintMessageDismiss` subtracts it, so the forced selector starts at elapsed -2 (fade-out start 586 in the four labs, `tests/mix1ExplosionAttackerFaintPartyEntry.test.ts`, which fails without the change). Labs before -> after (labCompare SUMMARY, `--ignore-ids ''`, mass): the 2-frame grid labs 322 -> 276 (first press row -6 -> -4, every later press shifts the same 2); the 7-frame grid labs 245 -> 245 (the 7-frame period swallows the 2 rows). What remains is the ordinary OFF -4 party-menu input readiness, not attributed and left alone.
+
+**(b) NOT FIXED (measurement only): Roar / Whirlwind player-side "dragged out" print +1 in 10 of 12 OFF labs.** `rar1w-roar-*-player-off`: +1 in charizard, growlithe, houndour, ninetales, pidgey, steelix, vaporeon, wailmer, wailord, zangoose; exact in aron, jynx. In all 12 the SE / cry rows (`TrainerBattleForceOut+0x7` ex2) are exact. The engine's Roar move-animation start moves with the user's name length (183 for Aron / Jynx up to 188), and the engine prints at animation + 114. The ROM print (first glyph) is max(297, animation + 113): 297 at 183 (Aron, Jynx; the ROM `TrainerBattleForceOut+0x7` ex2 -> ex0 wait is 61 rows there against 60 elsewhere), then +113 for 185..188. That fits all 12 as "one row less above a floor", but the floor's owner (what makes ex0 wait one more row at 183) is not named in the script, so no rule landed.
+
+**(c) CONFIRMED, no change: Sing's Chesto / Lum cure chain in OFF.** Labs `mix1-sing-{chesto,lum}[-f]-off` (Sleep Powder twins of `hyp1-spw-*`). With an engine seed whose Sing hits (seed 2 player-first, seed 10 for the `-f` labs; Sing is 55% and the lab's ROM hit), PRINTS exact 4 / 4 (all prints but the end `MoveEnd+0x9` one, which the engine does not print in the Sleep Powder twin either) and SE rows 1 / 1 exact in all four, as the Sleep Powder labs. Seeds where the engine's Sing misses give a mispair, not timing evidence.
+
+**Numbers.** Scene OFF scoreboard mass base -> after, aligned seeds T2 24, others 12: T2 233 -> 233, T2X 262 -> 262, T2Y 124 -> 124, T2Z 151 -> 151, T2W 150 -> 150, T2V 243 -> 243, T2U 169 -> 169, T2T 114 -> 114 (scoreboards byte-identical: the sound score reads no party-menu press rows). Held-out T2S OFF scored once at the end: 412 exact / 117 offset, mass 271 (unchanged from the rsx1 section). ON not changed by construction (the change is gated on the OFF hit marker). Census seeds 0..199 both scenes: eventsDigest + error identical 200/200 vs `81d098cff` and vs `ba2e972dd` (commands vs `ba2e972dd`: 0 changed in both scenes). Tests: every tests/ importer of `battleResolutionPresentation.ts` / `factoryRoundBattleOrchestrator.ts` + `randomRoundSoak*` + `lbrd` (357 files) pass with no re-pin; `npm run typecheck` clean; `npm run test:gate` 361 files / 2851 tests pass; no table, animation script or `moveAnimSounds.ts` touched.
+
+**Left.**
+- (a) Scene ON Explosion party entry unmeasured; the ordinary OFF -4 first-press readiness (not attributable); the Explosion case where the target survives is unlabbed; the OFF next send-in command was measured only through the party-menu open.
+- (b) The floor behind max(297, animation + 113) (above). If it is named, one row comes off the engine's drag print for names longer than 5 characters.
+- (c) A Sing miss in OFF is not labbed; the four labs use seeds where Sing hits.
+
+## itm1: opponent send-in Intimidate stat-down SE at ROM edge + 4 (t2k19 lead 5)
+
+Base fold-f `3ede96384`. Scene ON :8012 first, OFF :8014 checked; neither oracle was started or stopped. Evidence `.integration/evidence/itm1/` (git-ignored).
+
+**ROM rows.** `BattleScript_IntimidateActivatesLoop` (battle_scripts_1.s): `+0x24` statbuffchange (the stat write), `+0x35` setgraphicalstatchangevalues, `+0x36` playanimation (gAnimScriptActive rises = "A", the ROM probe row `+0x3d` ex1/ex2), `+0x3d` printstring, `+0x40` waitmessage. The stat-down SE 245 lands at A + 4 in both scenes. Opponent send-in windows (classified `cry:@switch-in`) are ON +4 / OFF +3; the player's forced replacement (`cry:@party-sendout`) is ON +1 and is a different shape.
+
+**Cause.** The engine put the stat-down SE at generic `STATS_CHANGE_SE_AGE = 7` (Scene ON, with the tick lead) or 5 (Scene OFF, `STATS_CHANGE_SCENE_OFF_SECONDARY_AGE_SHIFT = 2`) of the `stats-change` command; the ROM has 4 rows from the stat write. The battle-start entry already used `ENTRY_STATS_CHANGE_SE_AGE = 3` (pau4 / snd3).
+
+**Rule (LANDED, opponent only).** `applyMidBattleEntryScriptBlocks` and `applyDraggedOutEntryScriptLead` mark the `stats-change` command that follows an opponent (`battler === 1`) entry-script `stat` command with `entryScript: true`; `emitStatsChangeSounds` (moveAnimSounds.ts) then uses `ENTRY_STATS_CHANGE_SE_AGE` and no Scene OFF shift for it. The player's switch-in, forced replacement and faint-replacement stay on the generic age: marking them (first version) made T2 s4686 d1 worse (mass 1 -> 3, T2 ON net only -6), because the player-side corpus windows want age 7 while the player-side labs want the shift. Tier-1 pin: `tests/pau5SwitchInEntry.test.ts` "itm1: the opponent replacement's stats-change is the entry-script SE command; the player's send-ins keep the generic age" (fails without the change).
+
+**Labs (SE rows, labCompare SUMMARY mass, before -> after).**
+- `pau5-switch-intimidate-on` 4 -> 0 (exact 7 -> 8); `-off` 2 -> 0 (exact 3 -> 4). The lead-5 lab reproduces and now matches.
+- `pau5-faint-intimidate-on` 1017 -> 1013 (6 SEs missing both before and after, a pre-existing gap); `-off` 2 -> 2.
+- `pau5-opp-intimidate-on` 15 -> 19; `-off` 17 -> 19 (worse). The opp lab's engine block anchor is about 10 rows early (cry -10), so the lab was exact on the SE only by cancelling that offset; the corpus windows (which are anchored by the real cry) are the authority. Not a rule conflict, a lab anchor offset; left alone.
+- PRINTS rows unchanged in all six (exact 3 / offset 1 / missing 1 etc., first glyph ROM 5 / ENG 4).
+
+**Numbers (scoreboard mass, base -> after, aligned seeds T2 25 ON / 24 OFF, others 12).**
+- ON: T2 1,517 -> 1,509; T2X 811 -> 807; T2Y 736 -> 736; T2Z 899 -> 895; T2W 1,320 -> 1,316; T2V 1,377 -> 1,377; T2U 505 -> 505; T2T 559 -> 555. Exact rows T2 4,759 -> 4,760.
+- OFF: T2 233 -> 235 (the contrary window, T2 s1914, -4; within D4 noise, reported), T2X 262, T2Y 124, T2Z 151 -> 149, T2W 150, T2V 243, T2U 169, T2T 114 -> 112 (X/Y/W/V/U not changed). Supplied bases were used for the corpora not re-scored at base (T2W ~1,320 is approximate).
+- Held-out T2S scored once at the end as a check only (windows never read): ON mass 1,734 (unchanged), OFF 271 (unchanged).
+- Census seeds 0..199 both scenes: eventsDigest + error identical 200/200 vs `81d098cff` (`LSD194_CENSUS_JOBS=2`, tree copies deleted).
+
+**Verification.** `battleSoundTable.ts --check` current; `tests/fam1*` 6 files / 286 tests green; every tests/ importer of `battleResolutionPresentation.ts` / `moveAnimSounds.ts` + `randomRoundSoak*` + `lbrd` (202 listed, 201 files / 1,931 tests) green, plus 230 of the 464 other transitively related files (2,157 tests) green; the remaining ~234 transitive files were not run (time cap), `npm run test:gate` 361 files / 2,851 tests green; no re-pin; scf117 `IntimidateActivatesLoop` PRINT_PATHS pin green; `npm run typecheck` clean. No table touched (iu120 mirror not applicable).
+
+**Left.**
+- Player-side Intimidate send-ins (switch / faint-replacement labs want the shift; the party-sendout corpus windows want generic age 7): a split that needs a per-window look at what differs in the ROM command start (A+0..A+4 variation), not a constant.
+- `pau5-faint-intimidate-on` is missing 6 SEs (pre-existing); `pau5-opp-*` labs' engine block anchor is about 10 rows early, so their SE mass reads worse after the (corpus-correct) change.
+- T2 s1914 OFF (-4) trades against the rule.
+
+## pft1 -- LANDED by rec4 (01add00c4) (side lane): Endeavor / Screech and the faint -> poison tick chain (t2k19 leads 7 and 6), MEASUREMENT + RECIPE ONLY
+
+Base master `ddf067cca` (frozen engine). **No src / tests change lands from this step**: `git diff ddf067cca -- src tests` is empty; the two rules are exported as patches in `tools/integration/pft1/` and are meant to land through the integration lane. Scene ON :8012 first, OFF :8014 checked; oracles neither started nor stopped. Evidence `.integration/evidence/pft1/` (git-ignored; corpora read from the main checkout's `.integration/evidence/`). Labs are generated by `tools/integration/pft1/makeLabs.py` (`tools/battle-lab/pft1-*.json`); scoring helpers `seedScore.sh` (per-seed ON/OFF scoreboard) and `corpusTotals.sh TAG CORPUS...` (whole-corpus totals, both scenes).
+
+### Lead 7: T2Z s1564 d1 Endeavor / Screech (recipe `recipe-lead7.patch`)
+
+- **Labs.** `pft1-endeavor-p-{on,off}` (player Rattata Endeavor then the opponent's Screech), `pft1-endeavor-o-{on,off}` (opponent Endeavor then Screech, the s1564 shape), `pft1-screech-p-{on,off}` (control, no Endeavor). Both Endeavor labs, Scene ON, before: offset 8 / mass 49 (the Endeavor hit chain and everything after it); the Screech control was already exact (its second-Screech differences are the engine's accuracy roll, not timing).
+- **Cause / rule.** Endeavor (move 283) is a shape-A body (the lead sits in the command like the other single-hit bodies: BODY_LEAD_RULE shape-a). The patch adds `PFT1_SHAPE_A_MOVE_IDS = new Set([283])` to the shape-a spread in `battleResolutionPresentation.ts`.
+- **Numbers.** Labs ON: exact 8 / mass 0 (both Endeavor labs); OFF exact before and after; Screech control unchanged. Corpus T2Z s1564 ON exact 271 -> 279, offset 77 -> 69, mass 145 -> 96 (-49), OFF unchanged (57 / 0 / 0). T2Y s8865 (the only other Endeavor seed in the tuning corpora) ON 29 / 5 / 12 and OFF 19 / 0 / 0 unchanged. T2S not examined for Endeavor.
+- **Left in s1564 d1.** The player's Quick Attack hit SE is 4 / 5 rows late after the stat-down; the Rollout SE 162 volley (outside this step).
+
+### Lead 6: T2T s8651 d8 post-faint poison tick chain (recipe `recipe-lead6.patch`)
+
+- **Shape.** Faint (SE_FAINT 16) -> faint print -> forced send-in -> the attacker's poison (Poison Point) animation, SE 148 chain, then the next action. ROM rows (lab `pft1-synfaint-pp1-on`, seed 1, the opponent's Quick Attack KOs a Nidorina L5 lead, the benched Rattata comes in poisoned): `BattleScript_FaintTarget+0x7` ex1 SE 16 at 264, print `+0xc` 282, `BattleScript_MoveEffectPoison+0x2` ex2 SE 148 x6 at 734 .. 804, print `+0x7` 807, `BattleScript_FaintedMonSendOutNew+0x10` SE 15 at 1384, `BattleScript_PoisonTurnDmg+0x3` print 1452, `BattleScript_DoTurnDmg+0x0` SE 148 x6 at 1546 .. 1616.
+- **Labs.** `pft1-synfaint-pp1-{on,off}` plus the press-time series `pp1w{280,300,320,340,400,500}` (w400 generated, not measured; first press F frames after FIGHT instead of 700, moving the press relative to SE_FAINT) and the species twins `ex1` (Exeggcute) / `vo1` (Voltorb), T2T s8651 d8's opponent species. The opponent's KO move is Quick Attack (Tackle / Splash / Scratch / Pound have no live body adapter, which made earlier iterations noisy). The ROM lab seed is the lab's `seed` (1); the engine seed that rolls the Poison Point is `ENGINE_RNG_SEED=3` (the engine's RNG is not the ROM's; pp1 needed a seed where the engine poisons too). Run with `labCompare.sh --scene on --frames 3200` (the default capture is too short for this trace).
+- **Cause (two source-named terms).**
+  1. The faint print's dismissal -> poison animation is 9 rows of script the engine presented as 0: `BattleScript_MoveEnd+0x0` (+1), `ApplySecondaryEffect+0x0` (+3), `MoveEffectPoison+0x0` (+5), statusanimation ex2 (+6), A0 / SE 148 (+9) counted from the print's end (press -> print end +2 / +3). Same shape as the existing `HP_APPLY_SECONDARY_EFFECT_POISON_TAIL_FRAMES` for a non-faint Poison Point, which did not apply after a faint.
+  2. `PlayerHandleStatusAnimation` / `OpponentHandleStatusAnimation` poll `IsBattleSEPlaying` (soundTimer cap 29 polls), so the launch holds until SE_FAINT has played: the poison animation's first SE is >= SE_FAINT + 53 (engine row convention 51, as itm1's `FAINT_SE_ROWS`; the held-item animation after a faint is the same wait). Measured by the press series: w280 / 300 / 320 / 340 / 500 / 700 all exact once both terms are in, so the hold is a function of the dismissal row, not a constant.
+- **Rule.** `battleResolutionPresentation.ts`: `FAINT_POISON_POINT_LEAD_ROWS = 9` (the status icon command before a faint-print poison anim carries +9, Scene ON only, `endsAfterFaintPrint(commands)` = [faint, status?, message, status?]) and the poison status-animation timing is planned UNFROZEN in that shape; `heldItemFaintSeGate.ts` `applyHeldItemFaintSeGate` (called at the faint message's dismissal) now also gates a PSN `status-animation`: `seGateFrames = clamp(FAINT_POISON_SE_ROWS(51) - age, 0, 29)`, `minimumFrames = base + gate`. A frozen timing object (any other plan) is left alone.
+- **Labs (ON, SE rows).** `pp1`(w700): exact 11 / offset 6 / mass 54 (SE 148 chain -9) -> exact 17 / mass 0; `pp1w280/300/320/340/500` -> 17 / 0 / 0 / 0 mass 0 each; `ex1`, `vo1` -> 17 / 0 / 0 / 0 mass 0. PRINTS unchanged (first glyph ROM 5 / ENG 4; the ROM's `FaintedMonSendOutNew+0xb` print has no engine row, as before). **OFF** `pp1-off`: SEs exact 3 / 0 / 0 / 0 mass 0 (Scene OFF has no PSN animation; the print chain is ROM-long: one -1 on the `PoisonTurnDmg+0x3` print, as before).
+- **Corpus totals (exact / offset / mass, base -> recipe; whole corpora, `corpusTotals.sh`).** ON: **T2T 1,893 / 340 / 535 -> 1,899 / 334 / 445**; T2Z 2,462 / 556 / 891, T2Y 2,110 / 464 / 718, T2X 2,146 / 545 / 803, T2W 3,264 / 928 / 1,286, T2V 2,058 / 746 / 1,371, T2U 1,544 / 292 / 489 all unchanged. OFF: every corpus unchanged (T2T 446 / 58 / 92, T2Z 478 / 74 / 149, T2Y 394 / 68 / 116, T2X 397 / 109 / 262, T2W 522 / 107 / 140, T2V 447 / 95 / 243, T2U 358 / 65 / 161). Held-out **T2S, totals only (windows never read): ON 2,183 / 787 / 1,724 -> 2,189 / 781 / 1,670** (+6 exact, mass -54), OFF 412 / 117 / 271 unchanged. The T2 corpus (t2n) was not rerun.
+- **T2T s8651 d8 (ON).** The poison-application chain SE 148 x6 -15 -> exact (799 .. 869); the send-in SE 15 -22 -> -7 (ENG 1227 / ROM 1234); the end-turn tick SE 148 -21 -> -6 (ENG 1399 / ROM 1405).
+- **Tier-1 pin.** `recipe-test.patch` adds `tests/pft1FaintPoison.test.ts` (3 tests: `endsAfterFaintPrint` shapes, the two constants, the unfrozen-PSN gate on dismissal at row 0 vs 200 and a frozen timing left alone). With the recipe applied, the 16 test files that mention poison / PSN (607 tests) and `hie1` / `hih1` / `hic1` / `fpr1` / `pfr192` / `aud252` (24 tests) are green (one vitest worker). The full `npm test` / build were NOT run: no src change lands from this step.
+
+### Landing instructions
+
+From `workspace/` on a tree whose engine matches `ddf067cca` for these files: `git apply tools/integration/pft1/recipe.patch` (lead 7 + lead 6; `recipe-lead7.patch` / `recipe-lead6.patch` apply independently of each other, `git apply --check` first) and `git apply tools/integration/pft1/recipe-test.patch`, then run `tests/pft1FaintPoison.test.ts`, the poison / held-item / aud252 tests above, the full suite, and re-pin by measurement any test whose rows move (none of the files above moved). The Tier-1 pin for lead 7 (Endeavor body lead) is not in `recipe-test.patch`; the lab ROM rows are the proof (`pft1-endeavor-o-on` exact 8 / mass 0).
+
+### Left
+
+- T2T s8651 d8: SE 15 (-7) and the tick's SE 148 (-6) still early: both sit after the poison chain's status icon and before the send-in; the lab (same shape) is exact on both rows, so the residual is a corpus-only term (press timing / the send-in clock of that window), not the faint -> poison rule.
+- The lab's ROM `FaintedMonSendOutNew+0xb` print has no engine row (pre-existing, a print row only).
+- s1564 d1 Quick Attack hit SE +4 / +5 and the Rollout SE 162 volley (lead 7 residual).
+
+### PAPERCUTs (pft1)
+
+- `tools/integration/t2k4/probe.sh` default SPAN `-40:700` cuts the late windows of a long decision; use `-40:2500`+.
+- A fresh worktree has no `.integration/`: corpora must be read from the main checkout's `workspace/.integration/evidence/` (aud249Rescore / rescoreAll accept the path).
+- `labCompare.sh` default ROM capture frames are too short for a long lab trace (the faint -> send-in -> tick lab needs `--frames 3200`): without it the ROM side reads "missing 12" for rows that exist.
+- Splash / Tackle / Scratch / Pound have no body adapter, so labs using them as filler are noisy; use Quick Attack / Screech.
+- The seg127 gate comment "the faint print closes the gate" (`statusAnimationSeGate`) misses that SE_FAINT itself holds the next status animation (the rule above).
+- `npx tsc --noEmit` runs out of memory at the default heap in this repo.
+- The lab ROM seed and the engine RNG seed are unrelated (`ENGINE_RNG_SEED`): a lab whose shape needs a random roll (Poison Point) must be matched by hunting for an engine seed that rolls the same.
+
+## pin1b -- LANDED by rec4 (9163512ac) (side lane): the PLAYER send-in Intimidate stat-down SE (SE 245 pan +64), MEASUREMENT + RECIPE ONLY
+
+Base master 3705ad858 (frozen engine ddf067cca). Goal: itm1's "Left": the player-side Intimidate send-in SE wants entry-script age 3 on the pau5-switch / pau5-faint labs and generic age 7 on the corpus windows. Scripts: `tools/integration/pin1b/` (`romIntimidate.py` ROM-only SE 15 -> SE 245 survey of a corpus dir, `intimRows.py` engine vs ROM SE 15 / cry / SE 245 rows per decision segment of a rescored dir, `se15Offsets.py` ENG - ROM of every matched SE 15, `romRows.py` hcr3mProbe script rows merged with the snd events). Evidence in `.integration/evidence/pin1b/` (git-ignored).
+
+### What separates the two shapes: not the ROM, two engine terms
+
+- **The ROM path is one shape.** After a player send-in (voluntary `DoSwitchOut+0x1d` or faint replacement `FaintedMonSendOutNew+0x10` exec-flag clear) the script is `IntimidateActivatesEnd3` -> `PauseIntimidateActivates` (32-row pause) -> `IntimidateActivatesLoop+0x35` (setgraphicalstatchangevalues) / `+0x36` (playanimation) / `+0x3d` (gAnimScriptActive rising edge "A") / `+0x40` (print). SE 245 lands A + 4 in both scenes, exactly as the opponent's (itm1); exec-clear -> A is 52 rows in both scenes (corpus T2 s4686). So there is no "generic age" ROM shape for a send-in: all 7 corpus windows with a ROM SE 15 -> SE 245 pan +64 inside one decision segment (T2 s4686, T2T s1641, T2U s5959, T2X s3686 / s6687, T2Z s6454 / s932; 14 seed-scene rows) are **post-faint replacements** (`FaintedMonSendOutNew`), and the labs cover both script heads. The ROM SE 15 -> exec-clear length is species / scene dependent (corpus ON 99, OFF 69 for Tauros; the ON labs show 72 for Mightyena in both scenes, so the ON labs do not reproduce the corpus ON send-in length); SE 15 -> SE 245 is 128 rows for Mightyena in the labs and the corpus OFF windows.
+- **Term 1, age.** The engine's `stats-change` command after the send-in sits at a fixed distance from the ROM A edge. After a voluntary switch (`pau5-switch-intimidate-on/off`) the engine `stat` row is exact, so the edge + 4 SE is command age 3 (`ENTRY_STATS_CHANGE_SE_AGE`, the opponent's age). After a faint replacement the engine's SE 15 -> `stat` spacing is 1 row short of the ROM's (hidden in `pau5-faint-intimidate-on` by that lab's SE 15 being +1 late), so the same edge + 4 SE is command age 4.
+- **Term 2, the stale used-move tick lead.** `statsChangeSoundLeadOf` -> `usedMoveAnimSoundLeadOf` carries the turn's used-move print kernel into the send-in's stat command: **2 rows ON / 1 row OFF in the post-faint corpus windows, 0 in the labs**. It is a move-animation term and has no business on a send-in script's SE (the opponent's entry SE already ignores it by being measured in lab-only shapes).
+- Measured engine SE 245 ENG - ROM at base: labs +4 ON / +2 OFF (age 7), corpora +1 ON (+3 for s3686) / 0 OFF. Variants tried: age 4 + lead 0 -> corpora 14 / 14 exact, labs +1 (faint lab); age 3 + lead 0 -> labs exact, corpora -1; only the split below is exact on both.
+
+### Rule (recipe `recipe.patch`)
+
+- `battleResolutionPresentation.ts`: `applyMidBattleEntryScriptBlocks` marks a player send-in's following `stats-change` `entryScript: true` with `playerEntry: "switch"` (send-in `provenance.sourceLabel === "BattleScript_DoSwitchOut"`) or `"faint-replacement"` (`BattleScript_FaintedMonSendOutNew`); `statsChangeSoundLeadOf` returns 0 for a `stats-change` with `playerEntry` (Scene ON and OFF). Drag-out (`applyDraggedOutEntryScriptLead`) is not marked (no player drag-out Intimidate window exists in the corpora or the labs).
+- `moveAnimSounds.ts`: `FAINT_REPLACEMENT_ENTRY_STATS_CHANGE_SE_AGE = 4`; `emitStatsChangeSounds` uses it for `playerEntry === "faint-replacement"`, `ENTRY_STATS_CHANGE_SE_AGE` (3) otherwise.
+- The opponent path is unchanged (its labs and corpus rows are byte-identical).
+
+### Numbers (Scene ON / OFF; engine SE 245 pan +64 ENG - ROM, then scoreboard)
+
+- **Labs.** `pau5-switch-intimidate-on`: SE exact 7 / offset 1 / mass 4 -> **exact 8 / 0 / 0**; `-off`: exact 3 / offset 1 -> **exact 4 / 0 / 0**; `pau5-faint-intimidate-on`: SE 245 +4 -> **+1** (the lab's other rows unchanged: its mass 1,017 -> 1,014; the rest is the lab's late send-in chain, not this rule). PRINTS unchanged in all.
+- **Corpus windows.** SE 245 ENG - ROM **0 on all 14 seed-scene rows** (SE 15 and cry rows exact in the same segments). Per seed, base -> recipe exact / offset / mass: ON T2 s4686 62 / 1 / 1 -> 63 / 0 / 0, T2T s1641 90 / 33 / 40 -> 91 / 32 / 39, T2U s5959 95 / 6 / 6 -> 96 / 5 / 5, T2X s3686 + s6687 409 / 147 / 193 -> 411 / 145 / 189, T2Z s6454 + s932 177 / 43 / 84 -> 179 / 41 / 82; OFF unchanged (already exact).
+- **Whole corpora (exact / offset / mass; `pft1/corpusTotals.sh`, recipe on master 3705ad858; base = the pft1 section's base totals).** ON: T2X 2,146 / 545 / 803 -> **2,148 / 543 / 799**, T2Z 2,462 / 556 / 891 -> **2,464 / 554 / 889**, T2U 1,544 / 292 / 489 -> **1,545 / 291 / 488**, T2T 1,893 / 340 / 535 -> **1,894 / 339 / 534**. OFF: T2X 397 / 109 / 262, T2Z 478 / 74 / 149, T2U 358 / 65 / 161, T2T 446 / 58 / 92 all unchanged. Held-out **T2S, totals only (windows never read): ON 2,183 / 787 / 1,724, OFF 412 / 117 / 271, both identical to base**. The other 13 seeds that have a ROM SE 15 -> SE 245 pan +64 (T2 s499 / s5063 / s6 / s5569, T2Y s2411 / s605, T2Z s1877 / s5897, T2W s2705, T2V s3871 / s8296, T2U s2058, T2T s2825) rescore byte-identical totals ON and OFF. T2Y / T2W / T2V and the flat T2 corpus whole-corpus totals were not rerun (their windows are in the seed list above, unchanged).
+- **Tests.** `recipe-test.patch` rewrites the itm1 assertion in `tests/pau5SwitchInEntry.test.ts` (it pinned "the player's send-ins keep the generic age", now the opposite) and adds the pin1b pin (switch -> `playerEntry "switch"`, faint -> `"faint-replacement"`, the two age constants). With the recipe applied: `pau5SwitchInEntry` (7), `aud248StatChangeSounds`, `stc1SceneOffStatChangeSe`, `pau4EntryScripts`, `snd3SweepSounds`, `scf117StatsChangeFinish`, `sc106StatsChangeCommand`, `olnd113SceneOffPauses`, `off148SceneOffPauses`, `aud252DoubleTeamStatSe` (94 tests in the 9 files besides pau5) green, one vitest worker; `npm run typecheck` clean. The full suite was not run (no src change lands in this step).
+
+### Why `pau5-opp-intimidate-*` have a ~10-row early engine block anchor
+
+- It is not Intimidate: `pau5-opp-trace-on` (Trace, no stat change) has the same **SE 15 ENG - ROM -10** (ENG 895 / ROM 905; opp-intimidate ENG 897 / ROM 907). In both labs the opponent faint replacement's `FaintedMonSendOutNew+0xb` message (ENG `message` 850 -> `party-summary` 877, 27 rows) is held 37 rows in the ROM (print edge 849 -> exec clear 887); then switch-in / SE 15 are 18 / 19 rows after, matching. So the engine's block starts 10 rows early because of the **opponent send-out message hold in these mechanicLab fixtures**, upstream of everything entry-script.
+- It is lab-only: in the corpora SE 15 is exact on the matched send-in rows (T2X / T2Z / T2T seeds above: ENG - ROM histogram over the T2X / T2Z / T2T seeds, both scenes: 0 x 29, -1 / +1 x 4, -2 x 1, incl. opponent replacements), and the opponent's Intimidate SE 245 is exact in the corpora with itm1's age 3. In the lab the opponent's age-3 SE reads -9 (ENG 1047 / ROM 1056), i.e. the -10 anchor plus a +1 residual between the SE 15 and the stats-change; itm1's "exact only by cancellation" is this -10 against the lab-only timing of the entry block, so the corpus windows are the authority. The cause of the 10-row message hold (text length of the lab trainer's send-out line vs the ROM, `trainerId` 110) was not isolated; it needs the ROM string at the print, not a timing rule.
+
+### Landing instructions
+
+From `workspace/` on a tree whose engine matches `ddf067cca` for these files (checked: `git apply --check` clean on master 3705ad858): `git apply tools/integration/pin1b/recipe.patch`, `git apply tools/integration/pin1b/recipe-test.patch`, then run `tests/pau5SwitchInEntry.test.ts` plus the stat-change / entry-script tests listed above (one vitest worker), `npm run typecheck`, and `pft1/seedScore.sh` on T2 s4686, T2T s1641, T2U s5959, T2X s3686 / s6687, T2Z s6454 / s932 (SE 245 pan +64 ENG - ROM must read 0 with `intimRows.py`). Then the usual full gates (the engine build id changes).
+
+### Left
+
+- `pau5-faint-intimidate-on` SE 245 +1 (the lab's late send-in chain: SE 15 +1, its message print and several later rows are offset; the corpora, not this lab, set the faint-replacement age).
+- The ON labs do not reproduce the corpus ON send-in length (SE 15 -> exec-clear 72 vs 99 rows), so ON lab rows after a send-in are not evidence for the post-faint send-in clock.
+- The opponent send-out message hold -10 in the mechanicLab opp labs (above).
+- Player drag-out (Roar / Whirlwind) Intimidate: no window anywhere; left unmarked.
+
+### PAPERCUTs (pin1b)
+
+- `hcr3mProbe.py` / `labCompare.sh` only work on labs and frozen requests, so a corpus window's ROM script rows come from the `*.frozen.json` + `tools/run-mgba-probe.py OUT -- python3 ...` path; no one-line "rows around frame F of seed S".
+- `se15Offsets.py` shows SE 15 carries pan None while SE 245 carries a real pan: per-side SE filtering needs the neighbouring cry / pan SEs.
+- The t2n corpus (T2) is a flat dir while t2u1 / t2t1 / ... keep their files under `/corpus`; `corpusTotals.sh` cannot take it.
+- `npx tsc --noEmit` still OOMs at the default heap; `npm run typecheck` is the working command.
+
+## scf2 -- LANDED by rec4 (baf6502f6 / 7ca62f2d9) (integration lane, measurement + recipe only; Scene ON :8012 first, OFF :8014 checked): the confusion self-hit KO on Scene OFF, Toxic behind its own Substitute, ISSUES #219
+
+Base `3705ad858` (frozen engine `ddf067cca`). **No src / tests land from this step**: `git diff 3705ad858 -- src tests` is empty; both recipes are exported as patches in `tools/integration/scf2/` for the landing session. Evidence (git-ignored): `.integration/evidence/scf2/` (`a-*` / `b-*` labCompare runs, `t` / `r1` / `s` corpus scoreboards with the recipes, `base` / `sbase` without). `tools/integration/scf2/labs.sh a|b` re-runs the labs.
+
+**(a) fcr1 "Left": Scene OFF self-hit KO.** The OFF twins `fcr1-conf-{plr-s4,plr-s5,plr-s7,foe-s3}-off` (existing fcr1 labs; run with `--match-damage`) show the same chain as Scene ON, one row-class smaller: the ROM runs `BattleScript_DoSelfConfusionDmg` hit-animation -> health bar -> `FaintAttacker` and the engine's hit-animation -> hp chain is short before the faint command. Scene ON is 3 rows short (the fcr1 note: the print after the faint -3, later rows -1), Scene OFF 1 row short (faint SE 16 / cry / the "fainted!" print -1 on the frozen engine). Both are the same missing hp-bar tail on the KO's hp command (the `faint` command's `minimumFrames: 0` with no `tailFrames`, `applyHpHitTails` sets none for the self-hit KO).
+Recipe (`recipe.patch`, `recipe-test.patch` = Tier-1 pin `tests/scf2SelfConfusionKoOff.test.ts`, 5 cases: 3 OFF labs + 2 ON labs, the 3 OFF cases fail without the src change): in `battleResolutionPresentation.ts` `hpLeadRows` records `selfConfusionKo` (`faintNext` and `provenance.sourceLabel === "BattleScript_DoSelfConfusionDmg"`) and the faint command gets `tailFrames` 3 (ON) / 1 (OFF) (`SELF_CONFUSION_KO_BAR_TAIL_ROWS_ON / _OFF`); in `battleHitSounds.ts` `SELF_CONFUSION_KO_FAINT_LAG_ROWS` 2 -> -1 so the ON SE 16 / cry stay exact while the faint start moves 3 rows later (OFF lag stays 0).
+Labs with the recipe: ON `fcr1-conf-foe-s2-on` / `plr-s5-on` faint, SE 16, cry and the print exact; OFF `plr-s4` / `plr-s5` / `plr-s7` / `foe-s3` faint, cry, SE 16 and the print exact. The residual -1 on the send-out SE 114 / SE 15 / cry 19 after the faint print is the press-pickup class (the engine ends a button-advance message at the press frame, the ROM at press + 2: the excluded fsm1 press-phase class); `OPPONENT_SUMMARY_FAINT_LEAD_FRAMES` 23 (print end -> draw) matches the ROM here, so it is not fitted.
+Corpora with the recipe (mass; 0 missing / 0 extra everywhere): ON unchanged on all eight: T2 1,489, T2X 803, T2Y 718, T2Z 891, T2W 1,286, T2V 1,371, T2U 489, T2T 535. OFF, final-engine -> recipe: T2 235 -> 231, T2X 262 -> 262, T2Y 116 -> 114, T2Z 149 -> 147, T2W 140 -> 134, T2V 243 -> 241, T2U 161 -> 157, T2T 92 -> 92 (-20). Held-out T2S (totals only, windows not read): ON TOTAL line identical (2183 / 787 / 0 / 0 / 1,724); OFF 412 / 117 -> 414 / 115 (the mass column -2, same direction as the tuning corpora).
+Observed, not fitted: in the hit-KO ON labs (de / td / sub) the faint cry / SE are +1 .. +2 on the frozen engine; `fcr1-conf-foe-s3-off` has a -40 shift on a later faint / send-out (a separate issue); `labCompare --match-damage` takes the first hp-agreeing engine seed, which is not always the seed the vitest `labBackedStage` run reproduces (the pin searches seeds 0..15 for the one whose SE 13 lands on the ROM row).
+
+**(b) sws1 "Left": Toxic behind the attacker's own Substitute (`sws1-jynx-toxic-confuse-player-on`, ENGINE_RNG_SEED=0).** Named rows (ROM script / engine command): the Toxic body is `BattleScript_EffectToxic+0x2` -> `+0x50` (activation 873, TO_MON A0 885..927, body + MON_TO_SUBSTITUTE A0 928..1200 = 316 composite rows incl. the swaps, exactly the engine's 231 body rows + swaps; every body SE 148 at 935 .. 1132 is +0) -> A1 1200 -> `BattleScript_MoveEffectToxic+0x0` 1204 -> `+0x2` 1205 (status animation, SE 148 x6 at 1205 + 14k). The engine's `move-animation mv92` command ends at 1210 and its `status-animation` at 1212: +7 on all six status SEs and on the "was badly poisoned!" print (1278 -> 1285). Cause: `liveMoveHitTailRows` (`battleResolutionPresentationRender.ts`) returns the STA5 status-body tail table (`STA5_STATUS_BODY_TAIL_ROWS`, Toxic = 7 script-tail rows measured on the UNSUBBED body) before the swap check, so the swap composite (316) + 10 lead + 4 sws1 status tail + 7 = 337 presented rows; the ROM needs 330. (Not a window tail: the corpora have no subbed Toxic, below.)
+Recipe (`recipe-b.patch`, `recipe-b-test.patch` = the existing `tests/substituteSwapAttdollCells.test.ts` expectation 337 -> 330 plus the lab pin `tests/scf2ToxicSubstituteStatus.test.ts`, fails without the src change): the STA5 table is skipped when `liveSubstituteSwapApplies(request, field)`; the swap composite's own tails (5 universal / 4 status) are then the only tail. Lab with it: status SEs 1205 .. 1275 +0, the print 1278 +0, the next print (1387) +0. The same skip applies to the other STA5 ids (260 / 207 / 95; 147 has 0) behind a swap: no lab or corpus window exists for them, so that part is unmeasured (it follows the same rule: the table is the unsubbed body's script tail).
+Corpora with the recipe, ON mass: T2 1,489, T2X 803, T2Y 718, T2Z 891, T2W 1,286, T2V 1,371, T2U 489, T2T 535 (all unchanged: no subbed-Toxic windows); held-out T2S ON identical (totals only). Tests: `substituteSwapAttdollCells` / `substituteSwapPresentation` / `iu120RowsMirror` / `iu120UniversalRows` / `land97IdleLeadRows` / `asr2SubstituteSwapLead` / `sws1StatusTail` green with the recipe. Not run (nothing landed): `npm test`, `test:gate`, census.
+
+**Landing** (from `workspace/`, on a branch whose engine is `ddf067cca` + `3705ad858`): `patch -p1 < tools/integration/scf2/recipe.patch` and `... recipe-test.patch` for (a); `recipe-b.patch` and `recipe-b-test.patch` for (b) (the `-test` patches create / edit tests; `git apply` from a subdirectory skips these root-relative paths silently, use `patch -p1`). Then `npm test`, `npm run test:gate`, the engine-build bump, and re-score the corpora (`tools/integration/fcr1/run.sh NAME on|off`). The (a) recipe moves OFF mass only (-20 on the tuning corpora), the (b) recipe moves no corpus.
+
+## rdf1 (side lane): the Scene OFF player-side Roar "dragged out" print +1 (mix1 / rdg1 "Left"), MEASUREMENT ONLY
+
+Base master 3ff48470e (frozen engine ddf067cca). `git diff 3ff48470e -- src tests` is empty. Committed: 23 labs `tools/battle-lab/rdf1-roar-*` (generator `tools/integration/rdf1/labs.py`), `tools/integration/rdf1/{dragPrint.py, romRows.py}` (the print / cry table over a labCompare `--out` dir; ROM script rows of a `.rom.json`), and `lab-fit-only.patch` (the one-line OFF recipe below, **not for landing**, no Tier-1 pin). Evidence in `/tmp/rdf1/` (not kept). Scene OFF :8014 first, Scene ON :8012 checked.
+
+### The floor is not a floor: the ROM print is `A + 113` except at a ~9-frame cry-end phase, where it is `A + 114`
+
+`A` = the end of the Roar user's "used Roar!" print (the engine's `move-animation` start; ROM `EffectRoar+0x2` exec flag clear). mix1 fitted `max(297, A + 113)` on 12 species. 18 more labs (user names of 3..5 characters: Muk A 182, Abra 183, Ekans / Zubat / Eevee 184; Pidgey with the foe's level 1..46, i.e. Seismic Toss damage 1..46, which moves everything after the hp bar by up to 36 rows) break it:
+
+- Muk (A 182) prints at 295, which is below 297: no absolute floor. Ekans / Zubat / Eevee (A 184) print at 297 = A + 113, as does every A from 185 on.
+- **A + 114 shows up again at A 192, 201 (Pidgey, foe level 19 / 28) and 174** (level 1), and not at 189, 193, 197, 205, 210, 213, 219. So it is not a floor at A 183; it is a periodic extra row. Over 30 player-side Roar OFF labs (12 rar1w + 5 + 13 level labs): **ROM print = A + 113 in 23, A + 114 in 7** (A 174, 183 x4 [Aron, Jynx, Abra, Pidgey level 10], 192, 201).
+- Where the row comes from, ROM rows (`romRows.py`, labs `rar1w-roar-aron-player-off` vs `-charizard-`): the script is `EffectRoar+0x2` (print wait) -> Scene OFF `attackanimation` runs `BattleScript_Pausex20` (32 rows) -> `TrainerBattleForceOut+0x2` (`switchindataupdate`) -> `+0x4` `switchinanim` -> `+0x7` `waitstate` (opponent controller exec flag 2: `OpponentHandleSwitchInAnim` -> `SwitchIn_TryShinyAnim` -> `SwitchIn_ShowHealthbox` -> `SwitchIn_ShowSubstitute` -> **`SwitchIn_HandleSoundAndEnd`, which waits for `!IsCryPlayingOrClearCrySongs`**) -> `+0x8` -> `+0xb` `printstring`. Every step but the cry wait is the same row count in all 30 labs: Pausex20 32, SE 15 at switchinanim + 21, the dragged-in Rattata's cry 16 rows after it (engine and ROM equal, all 30 labs), exec clear -> printstring first glyph 3 rows. **The cry's end is the only varying term: exec clear = cry start + 26 rows, or + 27 at the 7 labs** (cry starts 258, 267, 276, 285 at the rar1w skeleton; the long-cry Onix / Butterfree-target labs are cry-bound too and exact).
+- The +1 follows the **absolute lab frame of the cry start**, not A, the species or the script: hole cry starts 258, 267, 276, 285 (period 9), none at 261, 264, 265, 266, 268..273, 277, 281, 289, 294, 297, 303. The other lab skeleton (etp1, frame ~2000) agrees: `etp1-roar-off` cry at 2004 (2004 = 6 mod 9, like 258 / 267 / 276 / 285) is +30 rows to the print, `etp1-whirlwind-off` cry at 2009 +29, `subp1m-roar-off` cry at 264 +29. A beat fit (`hole <=> (cry start - phi) mod P < 1`) over these 22 cry starts has solutions only for P in about 8.7 .. 9.3 frames (and 4.5): a 9-frame-period phase between the m4a sound clock (the cry is `gMPlay_PokemonCry`; `IsPokemonCryPlaying` reads the track's channel, which the mixer frees when the sample ends) and the frame counter, not a script row. I did not probe the mixer (no memory probe of the cry channel was written; that is the next step if anyone wants the mechanism); **the phase is not named from the ROM, only measured.**
+
+### The engine and the rule
+
+Engine: the drag print follows the opponent send-in duration (`sceneOffOpponentSwitchInDuration`: `max(slide bound, cryFrames + 37)`), i.e. `A + 114` for the Rattata (Scene OFF opponent target) in every lab; that is the phase-hole value. A lab-fit rule (`lab-fit-only.patch`: `forcedSceneOffOpponentDrag`, `minimumFrames - 1` on the `switch-in` of a Scene OFF forced opponent drag) makes **23 / 30 of the new labs exact (was 7 / 30)** and the other 7 become -1. **It is not recommended:**
+
+- Corpora: all nine Scene OFF totals with the patch are byte-identical to the final-engine numbers (T2 235, T2X 262, T2Y 116, T2Z 149, T2W 140, T2V 243, T2U 161, T2T 92; held-out **T2S, totals only: 412 exact / 117 offset / mass 271**), so no corpus window is moved by the print (no OFF corpus window with a player Roar / Whirlwind drag is visible to the sound score; no T2S window was read).
+- Older OFF drag labs (engine-only re-run, same ROM captures) split: `etp1-whirlwind-off` PRINTS mass 1 -> 0 and `subp1m-roar-off` 3 -> 2 improve; `etp1-roar-off` 0 -> 1 (a hole case) and `issue84-whirlwind-opponent-recall-off` 2 -> 3 get worse; the other 10 forced-switch OFF labs (`rar1-roar*`, `rar1-roarb*`, `mechanic-factory-ai-roar-*`, `mechanic-forced-switch-*`) byte-identical; SE / cry SUMMARY rows unchanged in all.
+- A probe of the neighbouring constant says the same: `cryFrames + 37` of every Scene OFF opponent send-in -1 (not just drags) moves corpora the wrong way (T2 OFF 235 -> 241, T2X 262 -> 263), so the +37 is right in the corpora's phases; the labs' typical value is the minority phase of the corpora, or the corpora's phase is not the labs'. Without a corpus window with a drag print the phase cannot be decided; the engine has no frame-since-boot phase to model a 9-frame beat.
+- Scene ON: unchanged by construction (the patch is gated on `!sceneOn`); 12 `rar1w-roar-*-player-on`, `etp1-roar-on`, `etp1-whirlwind-on` rescored with the patch applied: PRINTS and SE / cry rows all exact (8 / 8, 12 / 12 and 19 / 22 rows), as before.
+
+### Left
+
+- The m4a cry-end phase (period ~9 frames) is unmodelled and unmeasured at the source level; a per-frame probe of `gMPlay_PokemonCry` track 0 channel (or `IsPokemonCryPlaying`) around the exec clear in `rar1w-roar-aron-player-off` (hole) vs `-charizard-` would name it. The same phase probably moves other cry-bound waits by one row (every `SwitchIn_HandleSoundAndEnd` / faint-cry wait); the sweeps fix one start phase, so their constants carry whichever phase they were run at.
+- A real corpus window with a Scene OFF player Roar / Whirlwind drag (ROM print row available) would show which phase the corpora live in; none is in the nine corpora's scored rows.
+
+### PAPERCUTs (rdf1)
+
+- `labCompare.sh` print rows give no "A" (end of the previous print): `dragPrint.py` regexes the table text for `EffectRoar+0x2 ... move-animation @N`.
+- No lab skeleton option to shift only the timeline (the level trick works because Seismic Toss damage is the foe's level); a `lab.json` "idle frames before the turn" field would make phase scans one-liners.
+- `labs.py` first included Mew (species 151) as a Roar user: the ROM turn order / move set did not stage (PRINTS missing 3, SUMMARY missing 2 / extra 2), no error; labCompare gave no hint beyond the empty table.
+
+## frs1 -- LANDED by rec4 (b86181d70) (integration lane; Scene ON :8012 first, OFF :8014 checked; MEASUREMENT + RECIPE ONLY, ISSUES #219): rst1 / rhp1 "Left" -- the action after a foe's sleeping turn is 1 row early
+
+Base master `a244ef80e` (frozen engine `ddf067cca`). Evidence (git-ignored): `/tmp/frs1/` (base1, a1, a2 base labCompare runs; b1 / b2 after; sc / sc2 corpus scoreboards). Labs: `tools/integration/frs1/makeLabs.py` -> `frs1-fo3-{ice,dig}-s1-{on,off}` (rst1's fo shape plus a third player turn: the foe sleeps, then the player's move) and `frs1-fs-dig-s{1,2,3}-{on,off}` (foe fast [Rest, Dig] vs player [Surf, Harden]).
+
+**Measured (Scene ON, ROM `BattleScript_MoveUsedIsAsleep`).** The rst1-fo-dig-s1-on / rst1-fo-sb-s1-on "charge turn after a foe Rest" mass 2 is not about the charge turn: the charge print, charge SEs and the sleeping turn's SE 197 are exact; what is early is the *strike turn*, i.e. the player's action after the foe's sleeping turn: used print -1, SE 141 -1, SE 13 -1 (Dig). The sleeping print itself is -2 with SE 197 exact (the engine's `MoveUsedIsAsleep+0x3` print is 2 rows early, compensated by its status animation; hbt1-asleep-foe-on shows the same -2, SE-only scoring does not see it). It is not two-turn specific nor Rest specific: `frs1-fo3-ice-s1-on` (Ice Beam after the sleeping turn) is -1 on 11 / 11 SEs (mass 11), and `bdt1-rest3-{player,opponent}-on` (Seismic Toss after the sleeping turn, DAMAGE same) show the same -1 on SE 238 / 214 / 131 (the old mass 3 of those labs; rhp1 left it as "mass 3").
+**Not measured / refuted:** the foe's strike after a foe Rest is not reachable with this lab family: `frs1-fs-dig-s1` (foe AI used Rest / Rest) and `-s2` (the foe used Dig at turn 1 and Rest later: a different sequence, 7,891 mass from misaligned prints) never gave Rest -> foe Dig strike within the window; the Surf damage also differs (hit 1 ROM -24 / ENG -26 and -28 / -53), so those lab tables are not timing evidence. A deterministic foe strike needs a foe that is damaged without a damage roll (foe Belly Drum, an AI choice the lab cannot force). Left.
+
+**Rule (recipe, not landed).** `battleResolutionPresentation.ts` action-transition (`actionTransitionPauseFrames`, the anchor walk and `healBellRows`): Scene ON, anchor = a `status-animation` receipt of `BattleScript_MoveUsedIsAsleep` -> `+ ASLEEP_STATUS_ANIMATION_NEXT_ACTION_ROWS (1)`. The status-animation command's own 97 rows (sa125, source table) are untouched: a first attempt that lengthened the command (`minimumFrames + 1`) failed `tests/sa125StatusAnimationCommand.test.ts` (`SLP` 98 vs 97), so the row belongs to the next action's transition, which is where the ROM spends it (MoveEnd after the `goto`). One constant, one term in the `frames` sum, no change to gameplay, RNG, damage, order or facility state (presentation rows only; Scene OFF untouched: `sceneOn` gate).
+
+**Numbers.** Labs ON, mass before -> after: rst1-fo-dig-s1 2 -> 0; frs1-fo3-dig-s1 2 -> 0; rst1-fo-sb-s1 4 -> 2 (residual: SE 140 -1 and SE 201 -2, the known Solar Beam rows); frs1-fo3-ice-s1 11 -> 1; bdt1-rest3-player-on 3 -> 1; bdt1-rest3-opponent-on 3 -> 1. The residual 1 in the three ice / Seismic Toss labs is the hit SE 13 now +1 (it was exact before, the move-animation -> hit-animation span is 1 row longer in the engine than the ROM after this transition; a follow-up). Corpora (Scene ON mass, `tools/integration/t2u1/score.sh`; reference = PROGRESS.md final-engine numbers; all with 0 missing / 0 extra): T2 1,489 -> 1,431; T2X 803 -> 785; T2Y 718 -> 714; T2Z 891 -> 872; T2W 1,286 -> 1,235; T2V 1,371 -> 1,336; T2U 489 -> 486; T2T 535 -> 524 (T2Y / T2Z / T2U / T2T scored on an equivalent first variant that lengthened the status animation; T2W / T2 / T2V / T2X re-scored on the final transition variant: T2W 1,255 -> 1,235, T2 1,441 -> 1,431, T2V 1,341 -> 1,336, T2X identical). Held-out T2S ON 1,724 -> 1,662 (totals only, no window read). No corpus got worse. Scene OFF: T2W 140 -> 140, T2 235 -> 235 (unchanged, as built). Existing pins around the change: `hbt1HealBellTail`, `fpr1AsleepHeldItem`, `sac2AsleepHeadSe`, `bbk1AsleepPrintHead`, `off121StatusCommand`, `sa125StatusAnimationCommand`, `seg127StatusSeGate`, `eqk2BodyClockHeads`, `rhp1RestPrints`, `rst1RestThenChargeStrikeOn` pass with the patch (the first eight on the final variant, 56 tests; `rhp1RestPrints` and `rst1RestThenChargeStrikeOn` on the first variant, 5 tests; 1 vitest worker). No full `npm test` / build / census (no `src` change lands in this step).
+
+**Landing instructions.** On a tree at `a244ef80e` (or later without conflicts): `git apply workspace/tools/integration/frs1/recipe.patch workspace/tools/integration/frs1/recipe-test.patch` (from the repo root), then run `tests/frs1AsleepNextAction.test.ts` (Tier-1 pin: SE 197 1981 / SE 141 2151 / SE 13 2189 on `rst1-fo-dig-s1-on`; fails 2150 / 2188 without the patch), the pins listed above, and the usual full gate. Expected census effect: Scene ON sound-only (the next action after an asleep turn +1 row); commands / events unchanged.
+
+**Left.**
+- The hit SE 13 +1 after the sleeping turn (Ice Beam / Seismic Toss labs): the engine's move-animation -> hit-animation span after this transition is 1 row long; needs its own source reading.
+- The sleeping print itself (`MoveUsedIsAsleep+0x3`) is -2 with SE 197 exact (print-only; no scoreboard row).
+- The foe's strike after a foe Rest (damaged Rest user without a damage roll) is still unlabbed; Solar Beam SE 140 / 201 residuals (rst1 / rhp1 Left) unchanged.
+
+PAPERCUT: `labCompare.sh --reuse-rom` only finds earlier captures in `.integration/evidence/labcmp` or `--rom-from`; a worktree's own `/tmp` run dirs need `--rom-from` spelled out each call (the base-vs-after loop took five flags).
+PAPERCUT: a foe's AI choice among [Rest, Dig] is invisible until the ROM runs (one-minute probe per seed), so a "foe uses X after Rest" lab is a seed search; a lab field that forces the foe's move per turn would remove it.
+PAPERCUT: `score.sh` runs 90-100 s per corpus, so a nine-corpus rescore is ~15 min across three foreground calls; a `--corpora a,b,c` mode with a per-call cap would make that one documented command.
+
+## asl1 -- LANDED by rec4 (3beb6dea8) (side lane; Scene ON :8012 first, OFF :8014 checked; MEASUREMENT + RECIPE ONLY, ISSUES #219): frs1 "Left" -- hit SE 13 after a "fast asleep" turn is +1, the asleep print -2
+
+Base master `eec2d3efd` (frozen engine `ddf067cca`), frs1's `recipe.patch` + `recipe-test.patch` applied (`git apply` from the repository root). Evidence (git-ignored): `/tmp/asl1/` (`on` before, `on2` after). Labs: the existing `frs1-fo3-{ice,dig}-s1-on` and `bdt1-rest3-{player,opponent}-on`; no new lab file.
+
+**Measured (Scene ON, labCompare, ROM rows).** With frs1 applied the action after the foe's sleeping turn is on the ROM for the print, SE 197 and every body SE, and only the hit SE 13 is +1:
+- `bdt1-rest3-player-on` / `-opponent-on` (Seismic Toss after the sleeping turn): SE 197 2164 exact (`BattleScript_MoveUsedIsAsleep+0x8`, status-animation), used print 2270 exact (`BattleScript_EffectLevelDamage+0x9`), SE 238 / 214 / 131 2340 / 2460 / 2478 exact, SE 13 ROM 2531 / ENG 2532 (`BattleScript_HitFromAtkAnimation+0x3`, ex0).
+- `frs1-fo3-ice-s1-on` (Ice Beam): SE 197 2392 exact, used print 2501 exact, SE 183 / 137 rows exact, SE 13 ROM 2735 / ENG 2736.
+- The asleep print itself: `BattleScript_MoveUsedIsAsleep+0x3` ROM 2074 / ENG 2072 (bdt1; ice 2298 / 2296), -2, with SE 197 exact: ROM print -> SE 197 is 90 rows (printstring +0x3 -> statusanimation +0x8), the engine's message -> status-animation command is 89 plus the status command's 3-row SE lead = 92, so the print is 2 rows early and the engine's message hold 2 rows long. The labCompare PRINTS "offset 1" in every one of these labs is this row; SE scoring does not see it. Not changed here (no corpus window scores a print; a rule would be a message-hold change in the asleep head, unmeasured beyond these three labs and hbt1-asleep-foe-on).
+
+**Cause of the SE 13 row.** The engine schedules a lead body's hit SE (`emitBattleHitSounds`, move-animation branch, `duration + ownExtraRows` = 233 here, every Seismic Toss) with the sound-tick lead `usedMoveSoundLead` (`setSoundTickLead` in `tickSounds.ts`). hcr2b's one-tick hit / effectiveness lead (`USED_MOVE_SOUND_LEAD`, ROM `effectivenesssound` is the row before `hitanimation`: SE 13 = command start + 232 in turns 1 / 2 of the same labs) is only set when the turn's first message is a used print (`usedMovePrintLeadU`: "a turn that opens with anything but a USEDMOVE print is not covered"). A turn that opens with the asleep head has `printU = null`, so the next action's hit SE got lead 0: start + 233. Before frs1 this was masked (the whole action was 1 row early, so SE 13 landed on the ROM row while SE 238 / 214 / 131 were -1); frs1 moved the action onto the ROM and exposed it.
+
+**Rule (recipe, not landed; ON TOP of frs1's recipe).** `usedMoveHitSoundLeadOf(state)` in `battleResolutionPresentation.ts` (`USED_MOVE_SOUND_LEAD` = 1, source-named hcr2b / `BattleScript_HitFromAtkAnimation`'s `effectivenesssound`): the turn-level `usedMoveSoundLead` if set, else Scene ON, segment 0, `turnOpensWithAsleepPrint`, and the current command's action is a later action after an unprinted head (`laterActionAfterUnprintedBody`) -> 1. `tickSounds.ts` calls it instead of reading `usedMoveSoundLead`. Gameplay, RNG, damage, order, facility state and every command / event are untouched (sound tick only; Scene OFF returns 0).
+
+**Numbers (Scene ON labs, mass before -> after, SE only).** frs1-fo3-ice-s1 1 -> 0; bdt1-rest3-player 1 -> 0; bdt1-rest3-opponent 1 -> 0; frs1-fo3-dig-s1 0 -> 0 (exact 11 / 11). Pin `tests/asl1AsleepHitSe.test.ts` (SE 197 2164 / SE 238 2340 / SE 13 2531 on bdt1-rest3-player-on, SE 13 2735 on frs1-fo3-ice-s1-on; both fail without the patch with 2532 / 2736).
+
+**Corpora (Scene ON mass, `tools/integration/t2u1/score.sh`, frs1-applied reference -> frs1 + asl1; all with 0 missing / 0 extra).** T2 1,431 -> 1,418; T2X 785 -> 777; T2Y 714 -> 713; T2Z 872 -> 867; T2W 1,235 -> 1,228; T2V 1,336 -> 1,326; T2U 486 -> 483; T2T 524 -> 523; held-out T2S 1,662 -> 1,654 (totals only, no window read). No corpus got worse. Scene OFF not re-scored: the rule returns 0 for Scene OFF (the `sceneOffOf` gate), so OFF is unchanged by construction. Pins (1 vitest worker, 12 files, 64 tests, all pass with frs1 + asl1): `asl1AsleepHitSe`, `frs1AsleepNextAction`, `hbt1HealBellTail`, `fpr1AsleepHeldItem`, `sac2AsleepHeadSe`, `bbk1AsleepPrintHead`, `off121StatusCommand`, `sa125StatusAnimationCommand`, `seg127StatusSeGate`, `eqk2BodyClockHeads`, `rhp1RestPrints`, `rst1RestThenChargeStrikeOn`. No full `npm test` / build / census (no `src` change lands in this step; `git diff eec2d3efd -- src tests` is empty).
+
+**Landing instructions.** After frs1's two patches are applied (asl1 is a separate recipe ON TOP of frs1; without frs1's `ASLEEP_STATUS_ANIMATION_NEXT_ACTION_ROWS` the lead would put SE 13 one row early, expected, not measured): `git apply workspace/tools/integration/asl1/recipe.patch workspace/tools/integration/asl1/recipe-test.patch` from the repo root, run `tests/asl1AsleepHitSe.test.ts` and `tests/frs1AsleepNextAction.test.ts`, then the usual full gate. Expected census effect: Scene ON sound-only (hit SE 13 of the action after a turn-opening asleep head -1 row, i.e. onto the ROM).
+
+
