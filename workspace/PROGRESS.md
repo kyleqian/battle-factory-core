@@ -5,6 +5,13 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-12-02 — par2 (ts worker): ais2 seed 2741 OFF regression = fixture drift, not a rule (`cecf76dcf`)
+
+- **State:** the ais2 OFF window had no paralysis: its `romFrameOffset` (-26) is the engine's pre-window drift, and cnp1's head 64 (ROM-exact) moved seed 2741 turn 2 from +5 to +2 vs the ROM (probe.sh 2741 off 2); fixture re-pinned lo / hi -3 (offset -23), md5s identical 288 / 288; no src change, so no score9 / census.
+- **Next:** player-side shiny send-in (reachable: rentals use the anchor TID, 1/8192 per mon); details in `docs/aud251-s11-scoreboard-refresh.md` "par2".
+
+---
+
 ## 2026-12-02 — msp1 (ts worker): shiny foe send-in SE_SHINY + star hold `ebc9e2924`
 
 - **State:** T2R missing ON 1 -> 0, OFF 1 -> 0 (seed 1333); no other corpus moved; census 0..199 digest identical; typecheck 0.
