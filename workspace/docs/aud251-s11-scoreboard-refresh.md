@@ -1131,3 +1131,34 @@ Docs / tool-only: `git diff c829f136b -- src tests` empty; committed files are t
 - `an9.sh` over ten corpora (two at a time) takes longer than one 590 s tool call; split into batches of three or poll a log.
 - `probe.sh` default SPAN 700 cuts late windows; two windows of one seed share `<seed>-<scene>.rom.json`, so the second needs `--force`.
 - `sepairs.py` prints the delta in column 8 (an `awk '$8!=0'` filter is the quick view); `wins.py` prints `UNAVAILABLE` in its move column.
+
+## rlc1 (side lane; S11, ISSUES #219; T2P lead 1 and its Scene OFF mirror)
+
+**Rule (source-named, `src/engine/battleResolutionPresentation.ts` `lockedContinuationPrintLead`).** A locked continuation's used print (Rollout / Ice Ball / Outrage ...) that directly follows the `BattleScript_MoveUsedIsConfusedNoMore` head ("snapped out of confusion!") takes no press lead. The head's own hold already spans the ROM rows to the next used print (head glyph 1260 -> `EffectRollout` glyph 1364 = the engine's 105 rows), and the used print's `instructionExecution` u (69) counts that script's wait rows, so lkc1's `6 + u + 1` counted them twice (glyph and every later row +77 in T2P s7640 d27). ftp1's `TWO_TURN_AFTER_CONFUSION_PRINT_ROWS = 68` already subtracts the same double count for two-turn moves; this is the locked-move twin. The earlier T2P note "used print on time +2" compared a command start to a ROM glyph; the glyph was +77.
+
+**Labs** (`tools/integration/rlc1/mklabs.py`, `rlc1-<move>-<foe2>-s<seed>-{on,off}.json`; player Rattata L100 Confuse Ray, foe Shuckle L100 locked move, A pressed every 30 frames; confusion-end seed found by hand scan `--want-text "snapped|out of confusion"`, since `--match-damage` matches hp only):
+
+| lab | scene | mass before | mass after |
+|---|---|---:|---:|
+| `rlc1-rollout-sh-s9` (engine seed 232) | ON | 1,728 (glyph +77) | 56 (glyph +1, SEs +0/+1) |
+| `rlc1-rollout-sh-s9` (engine seed 612) | OFF | 1 | 1 (lead-6 mirror, D4; head hold 105 vs 104 rows, left alone) |
+| `rlc1-iceball-sh-s3` (engine seed 17) | ON | 855 | 15 |
+| `rlc1-iceball-sh-s11` | ON | not measured | 12 (print +1) |
+| `rlc1-outrage-sh-s6`, `-s11` | ON | not measured | 12, 12 |
+
+lkc1 labs (plain locked continuation, no confusion head) are unaffected by construction. Thrash / Petal Dance / Uproar were not staged (no time after the Rollout / Ice Ball / Outrage scans); they share the same `lockedContinuationPrintLead` path.
+
+**Corpora (score9, 11 corpora, 23 T2R seeds, totals only):** base on `2d0ea6f1c` vs after: T2P ON mass **2,278 -> 74** (306 / 57 / 0 exact / offset / missing unchanged in counts); T2P OFF 4 -> 4; the 9 older tuning corpora ON 7,826 -> 7,826 and OFF 1,375 -> 1,375 (every cell +0); T2R ON 2,548 -> 2,548 and OFF 249 -> 249 (missing 1 / 1, the msp1 target, unchanged). Nothing moved anywhere but T2P ON.
+
+**Census 0..199, both scenes:** eventsDigest + error identical 200/200 vs f7f10ca18 (ON and OFF). Against the fold-a base `2d0ea6f1c` the command streams are byte-identical in both scenes (0 changed commands of 63,837 ON / 62,463 OFF): the confusion-end -> locked-continuation shape does not occur in seeds 0..199. (Against f7f10ca18 7 ON / 27 OFF battles differ in commands; that is fold-a, not this commit.) Evidence `.integration/evidence/rlc1/` (`census/`, `census-base/`, `sw/`, `score9` under `.integration/evidence/score9/rlc1-{base,after}`); `tree/` copies removed.
+
+**Tests:** new Tier-1 pin `tests/rlc1LockedAfterConfusionEnd.test.ts` (ON engine seed 232, OFF seed 612; fails without the rule: the used print after the head carries a `leadFrames` press lead); 38 focused files / 678 tests (lkc1, ftp1, ceh1, dtm1 locked / confusion pins, `randomRoundSoak*`, `lbrd`) green; `npm run typecheck` clean; `npm run test:gate` 361 files / 2,851 tests green. No mirrored table touched. Full `npm test` and `npm run build` not run (the step text reserves them for the supervisor).
+
+**Left.**
+1. T2P lead 2 (Petal Dance fatigue confusion -> Persim cure, ON 22): measured, not fitted. Labs `tools/integration/rlc1/mkpersim.py` (foe L100 Petal Dance holding Persim 140, player Snorlax Harden; `--match-damage`, evidence `.integration/evidence/rlc1/pe/`). With a Snorlax foe (big hit; `rlc1-petaldance-pesn-s2-on`, engine seed 0) the window reproduces T2P exactly: `ThrashConfuses` SE 176 x6 -2, print -2, `BerryCureConfusionRet` SE 152 x3 / 228 +2, i.e. D4 (+-2). With a Shuckle foe (tiny hit, `rlc1-petaldance-pe-s2-on`, engine seed 25) the same window is SE 176 / print -10 and berry SE +4 relative to it, so the gap from the last hit SE 13 to the confusion SE depends on the damage (hp-bar drain length), which is not a fatigue-script constant. No rule fitted: a drain-length fit is outside this step and would move every damage window. Thrash and Scene OFF not run.
+2. A residual +1 on one 12-row window remains in the post-fix Ice Ball s11 and Outrage s6 / s11 labs (mass 12 each), not classified.
+3. Scene OFF lead 6 (`ctl-hit:14` +1) is a D4-level 1-row difference in the head hold (105 vs 104 rows); not changed.
+4. Thrash / Petal Dance / Uproar after a confusion end are unstaged.
+
+PAPERCUT: `labCompare.sh --match-damage` / `--seek-damage` match hp changes only, so a seed where the confusion must END needs a hand scan (`.integration/evidence/rlc1/seek.sh`, ~20 min); a `--want-text` option would remove it.
+PAPERCUT: `score9.sh --wait` is capped at 540 s, so a corpus run needs several polled calls.
