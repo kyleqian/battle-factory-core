@@ -64,6 +64,14 @@ describe("FOCUS_PUNCH_SETUP / LEECH_SEED_DRAIN / CASTFORM_CHANGE sound rows (aud
     expect(rows(rom.events, [212]).slice(0, 3)).toEqual(["212@250(-64)", "212@267(-64)", "212@284(-64)"]);
     expect(rows(ourEvents(rom), ids)).toEqual(rows(rom.events, ids));
   });
+  it("lov1-cutecharm-s3 (Scene ON): the low-HP beep SE 90 after the foe's Seismic Toss hit (a duration-neutral lead body) is the bar's end + 1 row (ROM 2715), not 8 rows late (mix2)", () => {
+    const rom = load("lov1-cutecharm-s3");
+    const frames = (events: FixtureEvent[]) => events.filter((e) => e.id === 90 && e.kind === "se" && !e.noop).map((e) => e.frame);
+    const romFrames = frames(rom.events);
+    const ourFrames = frames(ourEvents(rom));
+    expect(romFrames.length).toBeGreaterThan(0);
+    expect(ourFrames.map((frame, i) => frame - romFrames[i]!)).toEqual(romFrames.map(() => 1));
+  });
   // The Castform ROM windows are the cff232 mechanic-lab (rain-opp, seed 651 census route). cff232 / snd233 align engine and ROM rows on the lead command (anchorCommand):
   // ROM frame = romCommandStart - leadRows + (engine frame - first presenting frame of the anchor command). The ROM has SE 203 / 204 at 354 / 403 (Scene ON), 198 / 247 (OFF).
   const castform = CFF232_CLASSES.find((c) => c.name === "opponent-water-after-rain-dance")!;
