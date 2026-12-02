@@ -23,3 +23,18 @@ for seed in (1, 2, 3, 4):
 # control: a plain hit (Slash) -> Slash, same species / levels / trace (the Present-specific part is the difference)
 for scene in ("on", "off"):
     lab("prs1-slashslash", scene, 1, [(RAT, 50, SLASH)] * 3, [(SNORLAX, 50, SLASH)] * 3)
+# Dig strike turn after a charge turn + the end-of-turn sandstorm tick: turn 2 presses the same first move again (Sandstorm fails, Harden raises), then the foe's locked Dig strike.
+def trace2():
+    return {"segments": [{"frames": 2, "buttons": ["A"]}, {"frames": 18, "buttons": []}, {"frames": 2, "buttons": ["A"]}, {"frames": 1150, "buttons": []},
+                         {"frames": 2, "buttons": ["A"]}, {"frames": 18, "buttons": []}, {"frames": 2, "buttons": ["A"]}, {"frames": 900, "buttons": []}]}
+def lab2(name, scene, pl, op):
+    d = {"schemaVersion": 1, "mode": "mechanicLab", "profile": f"battle-scene-{scene}", "level": 50, "challengeNum": 2, "battleNum": 2, "trainerId": 110,
+         "playerSetIds": [274, 354, 338], "opponentSetIds": [349, 339, 327], "seed": 1,
+         "overrides": {"parties": {"player": [mon(*m) for m in pl], "opponent": [mon(*m) for m in op]}}, "trace": trace2()}
+    with open(os.path.join(OUT, f"{name}-{scene}.json"), "w") as f:
+        json.dump(d, f, separators=(",", ":"))
+    print(f"{name}-{scene}")
+WARTORTLE, DIG = 8, 91
+for scene in ("on", "off"):
+    lab2("prs1-digstrike-sandstorm", scene, [(RAT, 100, 201)] * 3, [(WARTORTLE, 50, DIG)] * 3)
+    lab2("prs1-digstrike-harden", scene, [(RAT, 100, 106)] * 3, [(WARTORTLE, 50, DIG)] * 3)
