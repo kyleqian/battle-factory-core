@@ -5,6 +5,11 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-12-02 — msp1 (ts worker): shiny foe send-in SE_SHINY + star hold `ebc9e2924`
+
+- **State:** T2R missing ON 1 -> 0, OFF 1 -> 0 (seed 1333); no other corpus moved; census 0..199 digest identical; typecheck 0.
+- **Next:** player-side shiny (switch / intro) unbuilt; Scene ON full-paralysis tick. Details: `docs/aud251-s11-scoreboard-refresh.md` "msp1".
+
 ## 2026-12-02 — cnp1 (ts worker): Disabled press release `43c171278`, Scene OFF paralysis head 64 `eb8962aa3`
 
 - **State:** labs exact (dis-sand post-press, par-sand OFF 8 / 8); tuning OFF 1,375 -> 1,363, ON unchanged (ON paralysis +1 tail fits the lab but t2u s8905 -3 exact, T2R ON worse: not landed); census 0..199 digest identical; typecheck 0.

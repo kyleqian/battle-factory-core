@@ -1076,3 +1076,19 @@ PAPERCUT: lab foes cannot be steered except with four identical moves, which blo
 PAPERCUT: Splash (mv150) has no live body adapter ("no body SE") and the lab Shedinja takes a normal HP stat, so both pollute / defeat labs built on them.
 PAPERCUT: the engine's `battlerByTurnOrder` is the speed default, not the priority-aware `gBattlerByTurnOrder` (the stk1 rule reads the first actor instead).
 PAPERCUT: `labCompare` could print the engine-vs-ROM boundary row (`phaseElapsed`) per turn so a carried offset is separable from a new one.
+
+## msp1 (ts lane, base master `90f1850d2`; Scene ON :8012 and OFF :8014): the missing move-animation SE on T2R seed 1333 is SE_SHINY (102)
+
+**Cause.** Seed 1333's one missing row per scene (read for that SE and its window only, nothing fitted from T2R) is SE_SHINY on a shiny foe STARLY sent in after a faint. `TryShinyAnimation` (`battle_anim_throw.c:2228`, `Task_ShinyStars`) plays SE_SHINY pan +63 (opponent; -64 player) 74 rows after SE_BALL_OPEN, and `SwitchIn_ShowHealthbox` waits for `finishedShinyMonAnim`, so the controller, the next print and the next action are all later. The engine had no shiny send-in at all (no SE, no hold). Shiny = `GET_SHINY_VALUE(otId, personality) < 8`; every Factory mon's OT id is the anchor trainer id 416049562.
+
+**Labs** (`tools/battle-lab/msp1-{rat,star}-{shiny,ctl}-{on,off}.json`, from `ark1-foesendleft`: Seismic Toss KOs the L3 foe, the replacement is a shiny RATTATA / STARLY; `-ctl` = non-shiny). ROM: SE_SHINY = ball-open + 74 in both scenes and both species; controller release (`FaintedMonSendOutNew+0x10`) = ball-open + 132 for both species (the stars set the tail, not the cry / front animation). Engine rule: `sendInShiny` (`switchInTail.ts`), the `shiny` flag on the opponent `switch-in` command (`shinyOpponentSendIn`, floor `minimumFrames` at ball-open + 131 OFF / 124 ON, fitted so the held-item rows land: OFF print 1285, ON held-item SE 152 at 1008, nine rows of next-print hold and the OFF 29-row held-item command are added after the floor), and SE emission in `emitMidBattleSwitchSounds`. Pin: `tests/msp1ShinySendIn.test.ts` (6 tests; the SE rows fail without the src change).
+
+**Numbers.** score9 `msp1-a` vs `msp1-base`: T2R missing ON 1 -> 0, OFF 1 -> 0 (extra 0 / 0); every other corpus identical (exact +1 on T2R both scenes). Census 0..199 both scenes vs `f7f10ca18`: eventsDigest + error identical 200/200; SE 102 sound rows ON 811 -> 811, OFF 0 -> 0 (no shiny send-in occurs in the census seeds, so no other window moved).
+
+**Left.**
+1. Player-side shiny (voluntary switch, forced replacement, party send-out, battle intro `Intro_TryShinyAnimShowHealthbox`, `TryShinyAnimAfterMonAnim`) is not built: only the opponent faint-replacement / AI-switch send-in path is labbed. The SE pan constant for the player (-64) is wired in `emitMidBattleSwitchSounds` but no player command sets `shiny`.
+2. The shiny floor is fitted to one lab pair per scene (Rat / Star identical); a shiny foe in the opening send-in, or one with a longer own tail, is unmeasured.
+3. The brief's "npm test and npm run build green" conflicts with its NEVER-run rules; the NEVER rules were followed (typecheck 0, `test:gate` only).
+
+PAPERCUT: score9 / labCompare ROM-job exclusivity makes lab work wait for a 21-minute base run; a base run kept from the previous step avoids it.
+PAPERCUT: the census arms do not carry the shiny flag or personality, so "does this branch occur in the census" is answerable only through the sound rows.
