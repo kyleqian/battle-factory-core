@@ -160,9 +160,9 @@ const routes: ReadonlyArray<{ move: string; id: number; seed: number; slots: (0 
   { move: "SOLAR_BEAM", id: 76, seed: 73, slots: [0], streak: 14,
     // liv2: the unleash is shape A: lead 5, 39 idle rows + the 199-row body (238 = the ROM window + 1), tail 3.
     bodies: [{ turn: 0, ages: 108 }, { turn: 1, ages: 199 + 39, lead: 5 }] },
-  // Present damage roll, then a heal roll once the target is damaged.
+  // Present damage roll, then a heal roll once the target is damaged. prs1: the damage branch is a shape-A body with the kernel's 7-row script lead (ROM labs prs1-presentslash-s{2,3}-on); the heal branch (PresentHealTarget) keeps none.
   { move: "PRESENT", id: 217, seed: 3303, slots: [0, 0], streak: 0,
-    bodies: [{ damageSign: "positive", ages: 201 }, { damageSign: "nonpositive", ages: 252 }] },
+    bodies: [{ damageSign: "positive", ages: 201, lead: 7 }, { damageSign: "nonpositive", ages: 258, lead: 0 }] }, // heal body: no lead, the shape-A 6-row hit tail (id-keyed) after its 252 rows; lab aud262-presentheal-player-on SE mass 18 before and after
   // Moonlight heals only a damaged mon: the first turn takes a hit, then Moonlight (slot 3).
   { move: "MOONLIGHT", id: 236, seed: 76, slots: [1, 3], streak: 0, bodies: [{ damageSign: "nonpositive", ages: 352 }] },
   { move: "WHIRLPOOL", id: 250, seed: 54, slots: [0], streak: 0, bodies: [{ ages: 133 }] },
