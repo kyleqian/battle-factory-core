@@ -52,7 +52,7 @@ import type {
 import {
   messageCommandTypedRows, messageCommandVisibleCharacters, SWITCH_IN_WAITSTATE_HOLD_FRAMES, switchInShinySeElapsed, switchOutRecallElapsed,
 } from "./battleResolutionPresentation.ts";
-import { backAnimWaitTick, playerFaintReplacementSendOutTiming, sendInNature, PARTY_SEND_OUT_BALL_OPEN_RELEASE_CLOCK, SHINY_SE_AFTER_BALL_OPEN_PLAYER } from "./switchInTail.ts";
+import { BATON_PASS_PARTY_SEND_OUT_SOUND_LEAD_FRAMES, backAnimWaitTick, playerFaintReplacementSendOutTiming, sendInNature, PARTY_SEND_OUT_BALL_OPEN_RELEASE_CLOCK, SHINY_SE_AFTER_BALL_OPEN_PLAYER } from "./switchInTail.ts";
 import { SEND_IN_TAIL_ANIM_IDS, SEND_IN_TAIL_FRONT_ANIM_DURATION, SEND_IN_TAIL_SPECIES } from "../data/sendInTail.ts";
 import { BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS } from "./battleScriptSourceConstants.ts";
 import {
@@ -2743,7 +2743,7 @@ export function createBattleResolutionPresentationRenderView(
         playerMonY,
       );
       if (sendOutTiming.shiny === true) {
-        midBattleSwitchIn = Object.freeze({ ...midBattleSwitchIn, shinyStarAge: forcedElapsed + FORCED_SEND_IN_PATH_A_BALL_SPAWN - (PARTY_SEND_OUT_BALL_OPEN_RELEASE_CLOCK + SHINY_SE_AFTER_BALL_OPEN_PLAYER) });
+        midBattleSwitchIn = Object.freeze({ ...midBattleSwitchIn, shinyStarAge: forcedElapsed + FORCED_SEND_IN_PATH_A_BALL_SPAWN - (PARTY_SEND_OUT_BALL_OPEN_RELEASE_CLOCK + SHINY_SE_AFTER_BALL_OPEN_PLAYER) + (switchCommand.batonPass === true ? BATON_PASS_PARTY_SEND_OUT_SOUND_LEAD_FRAMES : 0) });
       }
       midBattleSwitchFade = midBattleSwitchSendInFadeAt(forcedElapsed, 0) ?? midBattleSwitchFade;
       midBattleSwitchParticles = midBattleSwitchSendInParticlesAt(forcedElapsed, 0, playerMonY) ?? midBattleSwitchParticles;

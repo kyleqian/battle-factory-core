@@ -71,7 +71,7 @@ import {
   opponentSwitchInDuration, opponentSwitchInHealthboxSlideElapsed, opponentSwitchInVisualDelay,
   sceneOffOpponentSwitchInDuration, sceneOffOpponentSwitchInHealthboxSlideElapsed, sceneOffOpponentSwitchInLagElapsed,
   sceneOffOpponentSwitchInVisualDelay, sceneOffPlayerForcedSwitchInDuration,
-  PLAYER_SHINY_SEND_IN_MINIMUM_AFTER_BALL_OPEN, SHINY_SE_AFTER_BALL_OPEN, SHINY_SE_AFTER_BALL_OPEN_PLAYER, SCENE_OFF_SHINY_SEND_IN_MINIMUM_AFTER_BALL_OPEN, SCENE_ON_SHINY_SEND_IN_MINIMUM_AFTER_BALL_OPEN, sendInShiny, sceneOffPlayerForcedSwitchInHealthboxSlideElapsed,
+  FOE_FORCED_SHINY_SEND_IN_MINIMUM_AFTER_BALL_OPEN_OFF, FOE_FORCED_SHINY_SEND_IN_MINIMUM_AFTER_BALL_OPEN_ON, PLAYER_FORCED_SHINY_SEND_IN_MINIMUM_AFTER_BALL_OPEN, PLAYER_SHINY_SEND_IN_MINIMUM_AFTER_BALL_OPEN, SHINY_SE_AFTER_BALL_OPEN, SHINY_SE_AFTER_BALL_OPEN_PLAYER, SCENE_OFF_SHINY_SEND_IN_MINIMUM_AFTER_BALL_OPEN, SCENE_ON_SHINY_SEND_IN_MINIMUM_AFTER_BALL_OPEN, sendInShiny, sceneOffPlayerForcedSwitchInHealthboxSlideElapsed,
   sceneOffPlayerForcedSwitchInVisualDelay, sceneOnPlayerForcedSwitchInDuration,
 } from "./switchInTail.ts";
 
@@ -5582,8 +5582,10 @@ export function switchInShinySeElapsed(command: Pick<Extract<BattleResolutionPre
 function shinySendIn(
   command: Extract<BattleResolutionPresentationCommand, { type: "switch-in" }>,
   sceneOn: boolean,
+  minimumAfterBallOpen?: number,
 ): Extract<BattleResolutionPresentationCommand, { type: "switch-in" }> {
-  const after = command.battler === 0 ? PLAYER_SHINY_SEND_IN_MINIMUM_AFTER_BALL_OPEN
+  const after = minimumAfterBallOpen !== undefined ? minimumAfterBallOpen
+    : command.battler === 0 ? PLAYER_SHINY_SEND_IN_MINIMUM_AFTER_BALL_OPEN
     : sceneOn ? SCENE_ON_SHINY_SEND_IN_MINIMUM_AFTER_BALL_OPEN : SCENE_OFF_SHINY_SEND_IN_MINIMUM_AFTER_BALL_OPEN;
   const minimum = Math.max(command.timing.minimumFrames, switchInBallOpenElapsed(command) + after);
   // shn1: `SwitchIn_ShowHealthbox` waits for `finishedShinyMonAnim` (the diagonal star task's end), so the foe's healthbox slide starts
@@ -9567,6 +9569,7 @@ export function projectBattleResolutionCommands(
       const speciesTail = battler === 1 && sceneOn;
       const forcedPlayer = battler === 0 && forcedDraggedOut.has(0);
       const forcedSceneOnDrag = sceneOn && forcedDraggedOut.has(battler);
+      const forcedFoe = battler === 1 && forcedDraggedOut.has(1);
       forcedDraggedOut.delete(battler);
       const sendInLabel = event.provenance?.sourceLabel;
       const faintReplacement = battler === 1 && sendInLabel === "BattleScript_FaintedMonSendOutNew";
@@ -9617,8 +9620,10 @@ export function projectBattleResolutionCommands(
       // msp1: a shiny foe's controller waits for the gold stars (SE_SHINY at ball-open + 74), ending at a ball-relative row when that is later than its own tail.
       // par2: a shiny player's voluntary switch-in (DoSwitchOut) waits like the foe's; a faint replacement only carries the flag: its timing and SE_SHINY belong to the party-menu send-out (playerFaintReplacementSendOutTiming).
       commands.push(incoming.field.personality === undefined || !sendInShiny(incoming.field.personality) ? leadSendIn
+        : forcedFoe ? shinySendIn(leadSendIn, sceneOn, sceneOn ? FOE_FORCED_SHINY_SEND_IN_MINIMUM_AFTER_BALL_OPEN_ON : FOE_FORCED_SHINY_SEND_IN_MINIMUM_AFTER_BALL_OPEN_OFF)
         : battler === 1 ? shinySendIn(leadSendIn, sceneOn)
-        : sendInLabel === "BattleScript_FaintedMonSendOutNew" ? Object.freeze({ ...leadSendIn, shiny: true as const })
+        : sendInLabel === "BattleScript_FaintedMonSendOutNew" || sendInLabel === "BattleScript_EffectBatonPass" ? Object.freeze({ ...leadSendIn, shiny: true as const })
+        : forcedPlayer ? shinySendIn(leadSendIn, sceneOn, PLAYER_FORCED_SHINY_SEND_IN_MINIMUM_AFTER_BALL_OPEN)
         : sendInLabel === "BattleScript_DoSwitchOut" ? shinySendIn(leadSendIn, sceneOn)
         : leadSendIn);
       if (battler === 0 && sendInLabel === "BattleScript_FaintedMonSendOutNew") playerSendInEnd = commands.length;

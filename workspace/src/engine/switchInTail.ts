@@ -246,6 +246,16 @@ export const PLAYER_SHINY_TURN_END_AFTER_BALL_OPEN = 115;
  * command's minimumFrames is ball-open + 112 (the 11-frame waitstate hold follows it).
  */
 export const PLAYER_SHINY_SEND_IN_MINIMUM_AFTER_BALL_OPEN = 112;
+/** The party send-out's SE_BALL_OPEN / SE_SHINY / cry rows (and a shiny's stars, shn2) of a Baton Pass run this many frames before a faint replacement's clock (btp3: T2X s4037 / s7778, labs btp3-bp-pl-*). */
+export const BATON_PASS_PARTY_SEND_OUT_SOUND_LEAD_FRAMES = 3;
+/**
+ * shn2 (ROM labs shn2-rpl-{shiny,ctl}-{on,off}: the foe's Roar drags a shiny RATTATA in): `BattleScript_TrainerBattleForceOut`'s SE_SHINY is 75 rows after SE_BALL_OPEN (636 vs 561 ON,
+ * 373 vs 298 OFF) and the "Go!" print (`+0xb`) is ball-open + 113 in both scenes (674 / 411; the controls' 618 ON / 343 OFF), so the command's minimumFrames is ball-open + 102.
+ */
+export const PLAYER_FORCED_SHINY_SEND_IN_MINIMUM_AFTER_BALL_OPEN = 102;
+/** shn2 (ROM labs shn2-rfo-{shiny,ctl}-{on,off}: the player's Roar drags a shiny foe RATTATA in): the print after the drag is ball-open + 135 in both scenes (646 / 388), one / seven rows earlier than the plain foe send-in's tail (ON 124, OFF 131 after ball-open). */
+export const FOE_FORCED_SHINY_SEND_IN_MINIMUM_AFTER_BALL_OPEN_ON = 123;
+export const FOE_FORCED_SHINY_SEND_IN_MINIMUM_AFTER_BALL_OPEN_OFF = 124;
 /** `SwitchIn`'s SE_BALL_OPEN in the party-menu send-out clock (counted from the SEND OUT confirm, MAGBY calibration; ballShift / releaseExtra move it). */
 export const PARTY_SEND_OUT_BALL_OPEN_RELEASE_CLOCK = 143;
 export const SCENE_ON_SHINY_SEND_IN_MINIMUM_AFTER_BALL_OPEN = 124;

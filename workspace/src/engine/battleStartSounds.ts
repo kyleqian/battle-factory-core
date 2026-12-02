@@ -12,7 +12,7 @@ import {
   generatedPlayerVisualLag,
 } from "./battleScene.ts";
 import type { BattleResolutionPresentationCommand, BattleResolutionPresentationState, PartyBallState } from "./battleResolutionPresentation.ts";
-import { PARTY_SEND_OUT_BALL_OPEN_RELEASE_CLOCK, SHINY_SE_AFTER_BALL_OPEN, SHINY_SE_AFTER_BALL_OPEN_PLAYER, sceneOffPlayerForcedSwitchInDuration, sceneOnPlayerForcedSwitchInDuration } from "./switchInTail.ts";
+import { BATON_PASS_PARTY_SEND_OUT_SOUND_LEAD_FRAMES, PARTY_SEND_OUT_BALL_OPEN_RELEASE_CLOCK, SHINY_SE_AFTER_BALL_OPEN, SHINY_SE_AFTER_BALL_OPEN_PLAYER, sceneOffPlayerForcedSwitchInDuration, sceneOnPlayerForcedSwitchInDuration } from "./switchInTail.ts";
 import { emitOpponentPartySummarySounds } from "./midBattleOpponentPartySummary.ts";
 import type { FactoryBattleStartIntroState } from "./factoryBattleStartIntro.ts";
 import { BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS } from "./battleScriptSourceConstants.ts";
@@ -244,7 +244,7 @@ export function emitMidBattleSwitchSounds(
  * CASTFORM's late release into both.
  */
 /** btp3: ROM Baton Pass party send-outs (T2X s4037 / s7778, labs btp3-bp-pl-*, both scenes) open the ball 3 frames before a faint replacement's clock. */
-export const BATON_PASS_PARTY_SEND_OUT_SOUND_LEAD_FRAMES = 3;
+export { BATON_PASS_PARTY_SEND_OUT_SOUND_LEAD_FRAMES };
 /**
  * aud254: the forced send-in runs the same `SwitchIn_HandleSoundAndEnd` (battle_controller_player.c:1087) as a voluntary one: BGM restore, then
  * `HandleLowHpMusicChange` of the incoming mon, once the cry is done AND the controller reached it (back animation and healthbox slide done:
