@@ -12,14 +12,18 @@ import { traceAdvances } from "../tools/compare/traceReplay.ts";
 interface FixtureEvent { frame: number; kind: string; id: number | null; pan: number | null; noop?: boolean }
 interface Fixture { frames: number; events: FixtureEvent[]; trace: { route: "generated-orchestrator" | "canonical-recorded"; battleScene?: "on" | "off"; appStage?: { id: string; frame: number }; segments: Array<{ frames: number; buttons?: string[] }> } }
 const appTracePath = "../tools/compare/appTrace.ts";
-const { APP_STAGES } = (await import(/* @vite-ignore */ appTracePath)) as {
+const { APP_STAGES, labBackedStage } = (await import(/* @vite-ignore */ appTracePath)) as {
   APP_STAGES: Record<string, (state: ReturnType<typeof createInitialState>) => ReturnType<typeof createInitialState>>;
+  labBackedStage: (lab: string, state: ReturnType<typeof createInitialState>, seed: number | undefined, scene: "on" | "off", dense: boolean) => ReturnType<typeof createInitialState>;
 };
 const load = (name: string): Fixture => JSON.parse(readFileSync(new URL(`../tools/audio/fixtures/${name}.json`, import.meta.url), "utf8")) as Fixture;
 
 function ourEvents(rom: Fixture): SoundEvent[] {
   let state = createInitialState({ appRoute: rom.trace.route, battleScene: rom.trace.battleScene ?? "on" });
-  if (rom.trace.appStage !== undefined && rom.trace.appStage.frame === 0) state = APP_STAGES[rom.trace.appStage.id]!(state);
+  if (rom.trace.appStage !== undefined && rom.trace.appStage.frame === 0) {
+    const stage = APP_STAGES[rom.trace.appStage.id];
+    state = stage !== undefined ? stage(state) : labBackedStage(`${rom.trace.appStage.id}.json`, state, undefined, rom.trace.battleScene ?? "on", true);
+  }
   const events: SoundEvent[] = [];
   for (const advance of traceAdvances(rom.trace.segments)) {
     if (advance.frame > rom.frames) break;
@@ -48,6 +52,12 @@ describe("FOCUS_PUNCH_SETUP / LEECH_SEED_DRAIN / CASTFORM_CHANGE sound rows (aud
       expect(rows(rom.events, ids).length).toBe(10);
     });
   }
+  it("lov1-leechseed-lowhp-player: the seeded drain that turns the player's bar red starts SE 90 on the drain bar's end (ROM 2640), not 7 rows later on the next command", () => {
+    const rom = load("lov1-leechseed-lowhp-player");
+    expect(rows(rom.events, [90])).toEqual(["90@2640(null)"]);
+    expect(rows(ourEvents(rom), [90])).toEqual(rows(rom.events, [90]));
+    expect(rows(ourEvents(rom), [180, 142, 179])).toEqual(rows(rom.events, [180, 142, 179]));
+  });
   // The Castform ROM windows are the cff232 mechanic-lab (rain-opp, seed 651 census route). cff232 / snd233 align engine and ROM rows on the lead command (anchorCommand):
   // ROM frame = romCommandStart - leadRows + (engine frame - first presenting frame of the anchor command). The ROM has SE 203 / 204 at 354 / 403 (Scene ON), 198 / 247 (OFF).
   const castform = CFF232_CLASSES.find((c) => c.name === "opponent-water-after-rain-dance")!;
