@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { createInitialState, tick } from "../src/engine/core.ts";
 import {
+  HELD_ITEM_EFFECT_AFTER_PARALYSIS_REMOVE_ITEM_LEAD_FRAMES,
   HELD_ITEM_EFFECT_AFTER_THRASH_CONFUSES_LEAD_FRAMES,
   HELD_ITEM_EFFECT_AFTER_END2_PRINT_LEAD_FRAMES,
   HELD_ITEM_EFFECT_AFTER_TURN_DMG_BAR_FLOOR_ROWS,
@@ -66,5 +67,10 @@ describe("held-item chain after a Thrash confusion print and a paralysis print (
       for (const frames of rows) expect(frames).toBe(HELD_ITEM_EFFECT_COMMAND_FRAMES + HELD_ITEM_EFFECT_AFTER_THRASH_CONFUSES_LEAD_FRAMES);
     }
     expect(HELD_ITEM_EFFECT_AFTER_THRASH_CONFUSES_LEAD_FRAMES).toBe(6);
+  });
+
+  it("a Sitrus Berry holder's own Body Slam paralysing: lead 11 (ROM lab hic2-bsfoe-sitrus-s5-on, command 781 -> SE 152 800)", () => {
+    expect(heldItemRows("hic2-bsfoe-sitrus-s5-on.json", undefined, true)).toEqual([HELD_ITEM_EFFECT_COMMAND_FRAMES + HELD_ITEM_EFFECT_AFTER_PARALYSIS_REMOVE_ITEM_LEAD_FRAMES]);
+    expect(HELD_ITEM_EFFECT_AFTER_PARALYSIS_REMOVE_ITEM_LEAD_FRAMES).toBe(11);
   });
 });

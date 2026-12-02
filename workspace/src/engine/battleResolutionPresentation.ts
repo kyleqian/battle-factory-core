@@ -3539,7 +3539,7 @@ function heldItemEffectMessageToMoveEndRows(events: readonly BattleKernelSemanti
   if (print < 0 || print === index - 1 || events[print]!.payload.kind !== "message") return null;
   if (!HELD_ITEM_AFTER_EFFECT_MESSAGE_SCRIPTS.has(events[print]!.provenance?.sourceLabel ?? "")) return null;
   // shb2: only the Shell Bell's item script; Cheri Berry's cure after the same message keeps its own lead (hie1-cheri)
-  if (events[print]!.provenance?.sourceLabel === PARALYSIS_SCRIPT && events[index]!.provenance?.sourceLabel !== "BattleScript_ItemHealHP_Ret") return null;
+  if (events[print]!.provenance?.sourceLabel === PARALYSIS_SCRIPT && events[index]!.provenance?.sourceLabel !== "BattleScript_ItemHealHP_Ret" && events[index]!.provenance?.sourceLabel !== ITEM_HEAL_REMOVE_ITEM_SCRIPT) return null;
   let moveEnd = print + 1;
   while (moveEnd < index && events[moveEnd]!.provenance?.sourceLabel !== "BattleScript_MoveEnd") moveEnd += 1;
   const programCounter = events[print]!.provenance?.programCounter;
@@ -3556,6 +3556,16 @@ function heldItemEffectMessageToMoveEndRows(events: readonly BattleKernelSemanti
 export const HELD_ITEM_AFTER_EFFECT_MESSAGE_LEAD_ROWS = 1;
 const STATUS_ICON_RET_SCRIPT = "BattleScript_UpdateEffectStatusIconRet";
 const PARALYSIS_SCRIPT = "BattleScript_MoveEffectParalysis";
+/**
+ * hic2 (ROM labs hic2-bsfoe-sitrus-s{1,5}-on, a Sitrus Berry holder's own Body Slam paralysing: `printfromtable`, `waitmessage`, `updatestatusicon`, MoveEnd; T2S s6683 d5 / s9289 d1): the berry's
+ * `BattleScript_ItemHealHP_RemoveItem+0x7` follows the paralysis print (ROM s5: first SE 152 800 = command 781 + 8 + 11; the restart lead 15 was 4 rows late; the Shell Bell's message-to-MoveEnd formula gives 6, not this).
+ */
+export const HELD_ITEM_EFFECT_AFTER_PARALYSIS_REMOVE_ITEM_LEAD_FRAMES = 11;
+const ITEM_HEAL_REMOVE_ITEM_SCRIPT = "BattleScript_ItemHealHP_RemoveItem";
+function heldItemEffectAfterParalysisRemoveItemLead(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
+  if (events[index]!.provenance?.sourceLabel !== ITEM_HEAL_REMOVE_ITEM_SCRIPT) return null;
+  return heldItemEffectMessageToMoveEndRows(events, index) === null ? null : HELD_ITEM_EFFECT_AFTER_PARALYSIS_REMOVE_ITEM_LEAD_FRAMES;
+}
 const HELD_ITEM_AFTER_EFFECT_MESSAGE_SCRIPTS: ReadonlySet<string> = new Set(["BattleScript_DoRecoil", "BattleScript_AbsorbUpdateHp", "BattleScript_BrickBreakDoHit", "BattleScript_MoveEffectParalysis"]);
 /**
  * shb1 (ROM labs t2k16-mirror-on vs t2k16-mirrornone-on, T2X s4774 d4 / d12, T2V s3878 d6): the item chain after Mirror Coat's hit starts HELD_ITEM_AFTER_MIRROR_COAT_LEAD_ROWS rows
@@ -8941,6 +8951,7 @@ export function projectBattleResolutionCommands(
         : idleWeatherEarlyRows !== undefined && baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES ? baseLead - idleWeatherEarlyRows
         : heldItemEffectAfterWeatherEndPrintLead(events, index) !== null ? heldItemEffectAfterWeatherEndPrintLead(events, index)!
         : heldItemEffectAfterThrashConfusesLead(events, index) !== null ? heldItemEffectAfterThrashConfusesLead(events, index)!
+        : baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES && heldItemEffectAfterParalysisRemoveItemLead(events, index) !== null ? heldItemEffectAfterParalysisRemoveItemLead(events, index)!
         : baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES
           ? heldItemEffectAfterStatusIconLead(events, index, weatherPrevious) ?? heldItemEffectAfterSpeedBoostPrintLead(events, index) ?? heldItemEffectAfterEnd2PrintLead(events, index)
             ?? heldItemEffectAfterEndTurnTailLead(events, index, tickBarRows) ?? heldItemEffectAfterPrintLead(events, index) ?? heldItemEffectAfterAsleepLead(events, index) ?? heldItemEffectAfterYawnSleepLead(events, index) ?? heldItemEffectAfterItemHealLead(events, index) ?? baseLead
