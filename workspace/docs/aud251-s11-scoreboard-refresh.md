@@ -1098,7 +1098,7 @@ Pins: `tests/hic1HeldItemAfterTick.test.ts` (lab `hic1-brn-tick-leftovers-on`, c
 1. ROM probes for T2S s6683 d5, s9289 d1, T2V s2746 d5, T2P s7640 d15, T2W s1397 d10 (the +4 class), then fit the `MoveEnd`-direct lead.
 2. The poison-tick split (burn vs poison, or bar length): a lab pair with the same Toxic / WoW attacker and a small-HP and a large-HP target.
 3. `FaintTarget` print -> item (T2T s2882 d5 around frame 2060 sits at +19 after a FaintTarget / White Herb path) is unmeasured; the faint rule is `FaintAttacker` only.
-4. Not run for lack of wall time: census 0..199 both scenes vs `f7f10ca18` and `npm run test:gate` (the changed code is Scene ON presentation only; the 33 held-item test files pass).
+4. Not run for lack of wall time: census 0..199 both scenes vs `f7f10ca18` (the changed code is Scene ON presentation only; the 33 held-item test files pass). `npm run test:gate`: 361 files / 2,851 tests pass on `d82befd6b`.
 
 PAPERCUT: the t2k23 `an-*/t2/*.drive.json` evidence files are symlinks into the deleted sibling worktree `integration-20261202-155636`, so every replay of them fails with ENOENT until the files are taken from a score9 run dir.
 PAPERCUT: `labCompare.sh --reuse-rom` finds no capture for labs never run before and silently starts ROM probes, so a "reuse" pass can exceed the ROM job cap; it should print the count of missing captures first.
