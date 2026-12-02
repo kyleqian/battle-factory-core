@@ -5,6 +5,13 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-12-02 — shn2 (ts worker): shiny on summary / draft / swap pics, Roar drag-in + Baton Pass send-in (`4e2725a99`, `97512dd9d`, `8f2147855`)
+
+- **State:** summary screen + draft / swap pics draw the shiny palette (state pins); shiny SE_SHINY / hold / stars on forced drag-ins and Baton Pass, sound rows exact; rpl OFF 100 -> 1, bp OFF 129 -> 76, bp ON 139 -> 86 differing captures; census 0..199 eventsDigest identical.
+- **Next (Left):** par2-pf OFF 1-frame menu lag (needs a menu-only turn-end lag), shiny intro lead, ROM check of draft / swap pics. Details: `docs/shn1-shiny-presentation.md` (shn2).
+
+---
+
 ## 2026-12-02 — shn1 (ts worker): shiny palette + Task_ShinyStars sparkles (`03ebb36bf`, `f4d16e9cf`)
 
 - **State:** a shiny mon's front/back pic draws gMonShinyPaletteTable and the star sprites + foe healthbox wait are drawn on a foe / player-voluntary / player-faint send-in (both scenes); stars pixel exact; shiny OFF labs msp1-rat 132 -> 0, par2-pv 126 -> 0, par2-pf 126 -> 5 differing captures (ON 127 -> 7, 126 -> 28, 126 -> 36, residuals = control families); census 0..199 digests identical.

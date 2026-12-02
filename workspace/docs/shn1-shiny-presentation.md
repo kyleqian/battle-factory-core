@@ -50,3 +50,33 @@ Census 0..199, both scenes: eventsDigest + error identical 200 / 200 vs `f7f10ca
 1. **Shiny palette on the Factory draft / swap / summary / rental screens** (`monPicRender.frontSprite` and its callers, `factorySwapRender`, `summaryInfoPage`). The ROM builds them with `CreateMonPicSprite_HandleDeoxys(species, otId, personality)` from the mon's real OT id and personality, so a shiny rental shows the shiny palette. The engine passes only a personality (Spinda spots), and the swap screen's post-summary redraw passes the OT id in that slot (the non-BUGFIX swapped call), so `sendInShiny` of that value would be wrong; it needs both values threaded through. 1/8192 per mon, not attempted.
 2. **Shiny lead in the opening send-in (battle intro).** The battle labs cannot reach the intro and no factoryLegal / mechanicLab trace with an explicit personality was found that does; the stars and the shiny palette on the intro are unverified (the palette change is not intro-specific: the lead pic uses `speciesPic` too, and the player's lead is `field.player.personality`).
 3. Roar / Baton Pass / other shiny paths (as in par2), the par2-pf shiny OFF 3-frame action-menu lead above, and the Scene ON residuals above.
+
+## shn2 (base master ee93595cb; commits `4e2725a99`, `97512dd9d`, `8f2147855`)
+
+**What landed.**
+
+- `4e2725a99`: the summary screen opened from battle draws the shiny palette on the portrait, the palette-5 portrait frame and dex colour 7. The live party identity (personality / OT id) is overlaid on the lab summaries.
+- `97512dd9d`: the Factory draft / swap mon pics take the shiny palette (`rentalShiny`, `monPicRender.frontSprite(species, personality, shiny)`, `factoryDraftScreen`, `factorySwapRender`). The swap screen's non-BUGFIX swapped-argument call (`battle_factory_screen.c:4092`) is matched by `picSpecies === selected.species && sendInShiny(selected.personality)`. State pins only (`tests/shn2DraftPicShiny.test.ts`, `tests/shn2SummaryShiny.test.ts`).
+- `8f2147855`: the shiny send-in (SE_SHINY, the 11-frame hold, stars, the foe healthbox wait) on a forced drag-in (the foe's Roar of the player, the player's Roar of a shiny foe) and on the player's Baton Pass (the party-menu send-out; the ball-open SE is 3 frames earlier, `BATON_PASS_PARTY_SEND_OUT_SOUND_LEAD_FRAMES`, also added to the star age). Minimum-after-ball-open constants: player forced 102, foe forced ON 123 / OFF 124. Sound rows ROM vs engine exact for rpl / rfo / bp in both scenes (`tests/shn2DragBatonPass.test.ts`, 6 cases; the controls have no SE 102). Labs `tools/battle-lab/shn2-*.json`, traces `tools/compare/traces/shn2-{rpl,rfo,bp}-*.json`, generators `tools/integration/shn2/`.
+
+**Compare numbers** (`npm run compare -- shn2-<lab>-<scene> --summary`, captures that differ of 161, before -> after; evidence `.integration/evidence/shn2/drag.{base,final,ctl}.txt`):
+
+| Lab | OFF | ON |
+| --- | --- | --- |
+| rpl (player Roar, shiny foe) | 100 -> 1 (5 px, frame 411) | 152 -> 95 (control 152) |
+| rfo (foe Roar, shiny player) | 61 -> 45 (control 55) | 117 -> 103 (control 126) |
+| bp (Baton Pass) | 129 -> 76 (control 85) | 139 -> 86 (control 119) |
+
+The summary-screen traces (`shn2-par2-pv-*-sum`) go 1446..1620 max 6185 px -> 1470 px (shiny and control have the same 156 / 222 differing captures; the lab summaries use default rental records).
+
+**Census** 0..199, both scenes: eventsDigest + error identical 200 / 200 vs `f7f10ca18`; commands byte-identical to the shn1 base `ee93595cb` (200 / 200 battles, both scenes). Evidence `delta-{on,off}.txt`, `delta-vs-shn1base-{on,off}.txt`.
+
+**Residuals (attributed).**
+
+- rpl / rfo / bp ON and the remaining OFF bands are equal to the non-shiny controls (Scene ON ball arc / back animation, bp 2185..2226, foe animation flicker); bp ON frame 2237 (1025 px) is extra and not attributed.
+- par2-pf shiny OFF stays at 5 differing captures (1035..1037 action menu, 1046, 1055 foe idle). Measured: the menu is 1 frame early (engine 1035, ROM 1036), not 3. `readyAt + 1` for a Scene OFF shiny party send-out fixes the menu (5 -> 1 captures) but moves the turn-end start 1021 -> 1022 (pinned by `tests/par2PlayerShinySendIn.test.ts`, ROM release 1029) and the blank message on frame 1029 (382 px), so it was reverted. It needs a menu-only lag on the turn-end command (`TURN_END_TIMING` is shared), not a span shift. par2-pf shiny ON 36 from 1021 is the control-ON band.
+- Draft / swap shiny pics and the shiny frame / dex colour on swap screens are ROM-unverified.
+
+**Slice 4 (draft / rental screens): not reachable.** A draft trace only presses buttons from a fixed boot state; the rental personalities come from the RNG, so a shiny rental needs about 1 / 1365 per draft and no lab / trace override reaches the draft screen. No ROM state with a shiny rental was found, so the pin is state-only.
+
+**Left.** The par2-pf OFF 1-frame menu lag (menu-only turn-end lag); the shiny lead in the opening send-in; the Scene ON residuals above; ROM verification of the draft / swap shiny pics; lab summaries use default rental records.
