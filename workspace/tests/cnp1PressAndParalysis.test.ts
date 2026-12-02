@@ -1,5 +1,7 @@
 // cnp1: ROM labs measured after the press / head of the attack-canceler prints (labCompare.sh --scene auto, DAMAGE same, ENGINE_RNG_SEED = the seed below).
 // (A) Disabled shares Taunt's `\p` press release: after the blocked print's press the weather tick (print ROM 3122, SE 219 3210) was ENG -2 in both scenes (lab dit1-dis-sand-plr-{on,off}).
+// (B) BattleScript_MoveUsedIsParalyzed (`printstring; waitmessage; statusanimation; cancelmultiturnmoves; goto MoveEnd`): Scene OFF skips the animation (HITMARKER_NO_ANIMATIONS), so the weather tick
+//     after the head (ROM 3406) was ENG +3 (head hold 64 + 3) (lab fsk1-par-sand-foe-off). Scene ON's tick (print ROM 3445 / SE 219 3533) stays ENG -1: the +1 fits the lab but moves t2u ON seed 8905 by -3 exact rows (docs "cnp1").
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import "../src/engine/monPicPixelsInstall.ts";
@@ -39,9 +41,10 @@ function run(name: string, seed: number, scene: "on" | "off"): { se: Record<numb
 const CASES: ReadonlyArray<readonly [string, number, "on" | "off", readonly number[], number | null]> = [
   ["dit1-dis-sand-plr-on", 1, "on", [1806, 3122], 3210],
   ["dit1-dis-sand-plr-off", 1, "off", [1724, 3122], null],
+  ["fsk1-par-sand-foe-off", 8, "off", [3290, 3406], null],
 ];
 
-describe("cnp1: the Disabled press release is on the ROM's rows", () => {
+describe("cnp1: the Disabled press release and the full-paralysis head are on the ROM's rows", () => {
   for (const [lab, seed, scene, prints, se219] of CASES) {
     it(`${lab}: prints ${prints.join(" / ")}${se219 === null ? "" : `, SE 219 ${se219}`}`, () => {
       const result = run(lab, seed, scene);

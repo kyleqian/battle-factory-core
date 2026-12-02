@@ -1974,7 +1974,7 @@ function messageTimingFromSourceProvenance(
     const launch = BATTLE_SCRIPT_PROGRAM.instructions[programCounter + 2]?.opcodeName;
     if (launch === "B_SCR_OP_STATUS2ANIMATION" || launch === "B_SCR_OP_STATUSANIMATION") {
       if (!sceneOff && event.provenance?.sourceLabel === IN_LOVE_HEAD_SCRIPT) return PRE_MOVE_IN_LOVE_STATUS_ANIMATION_TIMING;
-      if (!sceneOff && event.provenance?.sourceLabel === "BattleScript_MoveUsedIsParalyzed") return PRE_MOVE_PARALYSIS_STATUS_ANIMATION_TIMING;
+      if (event.provenance?.sourceLabel === "BattleScript_MoveUsedIsParalyzed") return sceneOff ? WAITMESSAGE_LONG_TIMING : PRE_MOVE_PARALYSIS_STATUS_ANIMATION_TIMING;
       return !sceneOff && event.provenance?.sourceLabel === CONFUSION_HEAD_SCRIPT ? PRE_MOVE_CONFUSION_STATUS_ANIMATION_TIMING : PRE_MOVE_STATUS_ANIMATION_TIMING;
     }
     if (MOVE_INFLICTED_STATUS_ICON_SCRIPTS.has(event.provenance?.sourceLabel ?? "")) {
