@@ -10182,6 +10182,27 @@ function ownBodyIsChargeTurnScript(state: BattleResolutionPresentationState, com
   if (segment === undefined || !("eventSequence" in command)) return false;
   return segment.events.find((event) => event.sequence === command.eventSequence)?.provenance?.sourceLabel === CHARGE_TURN_SCRIPT;
 }
+/**
+ * A charge turn whose own action detoured through a wake-up / confusion head before `FirstChargingTurn` (the `chargeTurnSoundLead` detour branch: lnd1's
+ * CHARGE_TURN_AFTER_WAKE_UP_SOUND_LEAD_ROWS, dgt1's confusion lead). Those leads were fitted with the used-print tick lead in place (ROM labs wcl1-*-player-on), so dgs1's
+ * plain-opener rule does not apply to them.
+ */
+function ownChargeTurnAfterHeadDetour(state: BattleResolutionPresentationState, command: BattleResolutionPresentationCommand): boolean {
+  const segment = state.segments[state.segmentIndex];
+  if (segment === undefined || !("eventSequence" in command)) return false;
+  const events = segment.events;
+  const index = events.findIndex((event) => event.sequence === command.eventSequence);
+  for (let i = index - 1; i >= 0; i -= 1) {
+    const candidate = events[i]!;
+    if (candidate.provenance?.sourceLabel !== CHARGE_TURN_SCRIPT) return false;
+    if (candidate.payload.kind === "message" && candidate.payload.messageId === "STRINGID_EMPTYSTRING3") {
+      const before = events[i - 1];
+      return before !== undefined && instructionExecutionOf(before) < instructionExecutionOf(candidate)
+        && (before.provenance?.sourceLabel === WAKE_UP_SCRIPT || before.provenance?.sourceLabel === CONFUSION_HEAD_SCRIPT);
+    }
+  }
+  return false;
+}
 export function usedMoveBodySoundLeadOf(state: BattleResolutionPresentationState): number {
   // mvs1 x hcr1b (merge of the box's 2026-11-20 run with the Mac's 11-21 fixes): Scene OFF plays move-body SEs only for Transform and Substitute
   // (Cmd_attackanimation's HITMARKER_NO_ANIMATIONS exception), on mvs1's script clock (`moveAnimationScriptStartRow`), whose + 4 was fitted to the ROM's SE log
@@ -10202,7 +10223,8 @@ export function usedMoveBodySoundLeadOf(state: BattleResolutionPresentationState
   if (command?.type !== "move-animation" || command.animation === undefined) return base;
   // dgs1 (Scene ON; ROM labs dgs1-{harden,leer}-dig-on, ttb1-kc-dig-on): a charge turn's body clock is its own opener's (`chargeTurnSoundLead`: 16 - E), so the first action's used-print wait u
   // does not lead it: Harden (u 4) / Leer (u 6) / a hit stamped SE 175 two ticks early (ROM FirstChargingTurn+0x6 + 20), the u = 2 turns (Sandstorm, Wish) were already on the ROM tick.
-  if (command.timing.soundAgeLeadFrames !== undefined && ownBodyIsChargeTurnScript(state, command)) return 0;
+  // A wake-up / confusion detour before the opener keeps the tick lead its lnd1 / dgt1 lead was fitted with (supervisor fix after the dgs1 fold: lnd1 wcl1-*-player-on +1 without it).
+  if (command.timing.soundAgeLeadFrames !== undefined && ownBodyIsChargeTurnScript(state, command) && !ownChargeTurnAfterHeadDetour(state, command)) return 0;
   const lead = command.timing.bodyLeadFrames ?? 0;
   // b4l: a c-lead body presents its lead for real, so the sound clock follows it (`lse2BodySoundAgeShift`, L - 7) and the 7 - L tick lead is dropped.
   if (C_LEAD_WINDOW_ADJUST.has(command.animation.moveId)) return 0;
