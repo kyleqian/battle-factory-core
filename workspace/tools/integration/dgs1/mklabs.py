@@ -16,7 +16,7 @@ def lab(name, scene, pl, op):
         json.dump(d, f, separators=(",", ":"))
     print(f"{name}-{scene}")
 RAT, WARTORTLE, GOLEM = 19, 8, 76
-PREV = {"harden": 106, "wish": 273, "sandstorm": 201, "leer": 43}
+PREV = {"harden": 106, "wish": 273, "sandstorm": 201, "leer": 43, "doubleteam": 104}
 for k, mv in PREV.items():
     for scene in ("on", "off"):
         lab(f"dgs1-{k}-dig", scene, [(RAT, 100, mv)] * 3, [(WARTORTLE, 50, 91)] * 3)

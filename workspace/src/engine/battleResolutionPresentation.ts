@@ -2272,6 +2272,7 @@ export const ACTION_TRANSITION_NEXT_PRINTS: ReadonlySet<string> = new Set(["STRI
  * nve1: -8. ROM SE 175 292 / 1240 (chg4-dig-lightscreen-on) and 215 (ttb1-kc-dig-slowfoe-on, Dig after Karate Chop) sat 2 / 3 rows after the engine's with -10.
  */
 const CHARGE_TURN_OPENER_SCENE_ON_ROWS = -8;
+const WISH_CHARGE_OPENER_EXTRA_ROWS = 1;
 function isChargeTurnOpener(event: BattleKernelSemanticEvent): boolean {
   return event.payload.kind === "message" && event.payload.messageId === "STRINGID_EMPTYSTRING3" && event.provenance?.sourceLabel === CHARGE_TURN_SCRIPT;
 }
@@ -2657,8 +2658,9 @@ function actionTransitionPauseFrames(
     // rcg1: Struggle's `BattleScript_EffectRecoil` runs `incrementgamestat GAME_STAT_USED_STRUGGLE` (no draw) before its used print.
     if (next < e1 && event.payload.kind === "game-stat-increment" && used === null) continue;
     const endTurnWeather = event.payload.kind === "message" && END_TURN_PRINT_SCRIPTS.has(event.provenance?.sourceLabel ?? "");
+    const nextActionChargeOpener = isChargeTurnOpener(event) && event.provenance?.sourceLabel === CHARGE_TURN_SCRIPT;
     if (
-      next >= e1 || event.payload.kind !== "message"
+      (next >= e1 && !nextActionChargeOpener) || event.payload.kind !== "message"
       || !(endTurnWeather || ACTION_TRANSITION_NEXT_PRINTS.has(event.payload.messageId) || event.payload.messageId === WAKE_UP_ACTION_TRANSITION_NEXT_PRINT
         || isChargeTurnOpener(event))
     ) return null;
@@ -2704,6 +2706,8 @@ function actionTransitionPauseFrames(
   let anchorExecution = anchor.provenance!.instructionExecution;
   let anchorRows = 0;
   if (anchor.payload.kind === "animation" || anchor.payload.kind === "status-animation") anchorExecution += 1;
+  // dgs1 (Scene ON; ROM lab dgs1-wish-dig-on): Wish's charge box after its print-less animation opens one row later than the lse4 release row (the used-print next action is exact there).
+  if (anchor.payload.kind === "animation" && sceneOn && isChargeTurnOpener(usedEvent!)) anchorRows += WISH_CHARGE_OPENER_EXTRA_ROWS;
   if (anchor.payload.kind === "switch-in-animation") anchorExecution += BATON_PASS_SWITCH_IN_ANCHOR_ROWS;
   if (anchor.payload.kind === "message") {
     if (anchor.payload.messageId === "STRINGID_USEDMOVE") return null;
@@ -4216,7 +4220,7 @@ function chargeTurnSoundLead(events: readonly BattleKernelSemanticEvent[], index
     if (candidate.payload.kind === "message" && candidate.payload.messageId === "STRINGID_EMPTYSTRING3") {
       // A charger that woke up / thawed first (s2230 Bounce, E = 79) reaches the opener after a detour presented as its own commands: E is no longer the rows to the animation.
       const before = events[i - 1];
-      if (before !== undefined && instructionExecutionOf(before) < instructionExecutionOf(candidate)) {
+      if (before !== undefined && instructionExecutionOf(before) < instructionExecutionOf(candidate) && before.provenance?.sourceLabel !== "BattleScript_MoveEnd") {
         if (before.provenance?.sourceLabel === CONFUSION_HEAD_SCRIPT) return { soundAgeLeadFrames: CHARGE_TURN_AFTER_CONFUSION_SOUND_LEAD_ROWS };
         return before.provenance?.sourceLabel === WAKE_UP_SCRIPT ? { soundAgeLeadFrames: CHARGE_TURN_AFTER_WAKE_UP_SOUND_LEAD_ROWS } : {};
       }
