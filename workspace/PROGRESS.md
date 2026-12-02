@@ -10,6 +10,8 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 - **State:** a shiny mon's front/back pic draws gMonShinyPaletteTable and the star sprites + foe healthbox wait are drawn on a foe / player-voluntary / player-faint send-in (both scenes); stars pixel exact; shiny OFF labs msp1-rat 132 -> 0, par2-pv 126 -> 0, par2-pf 126 -> 5 differing captures (ON 127 -> 7, 126 -> 28, 126 -> 36, residuals = control families); census 0..199 digests identical.
 - **Next (Left):** shiny palette on draft / swap / summary screens (needs OT id + personality), shiny lead in the opening intro, par2-pf OFF 3-frame menu lead. Details: `docs/shn1-shiny-presentation.md`.
 
+---
+
 ## 2026-12-02 — par2 (ts worker): ais2 seed 2741 OFF = fixture drift (`cecf76dcf`); shiny PLAYER send-in built (`ab30d69c1` pf, `b91b91fa2` pv)
 
 - **State:** ais2 re-pinned (offset -23, md5s unchanged); a shiny player faint replacement / voluntary switch plays SE_SHINY at ball-open + 75 and releases at ball-open + 123 (ROM labs par2-{pf,pv}-*, controls exact); score9 identical to msp1-a, census eventsDigest 200/200 both scenes, typecheck 0.
