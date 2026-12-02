@@ -1,22 +1,22 @@
 #!/usr/bin/env bash
-# tl1 score9: score the nine T2 corpora on the current tree, detached, one command.
+# tl1 score9: score the T2 corpora (t2 .. t2s, t2p, t2r) on the current tree, detached, one command.
 #   score9.sh NAME [on|off|both] [--corpora t2,t2x,...] [--base-json FILE] [--fresh]   start (returns at once; both = ON and OFF queues side by side)
 #   score9.sh --wait NAME [SECONDS]      poll (<= 540 s): exit 0 done, 1 failed / dead, 2 still running (call it again)
 #   score9.sh --status NAME              one-shot status grid;  score9.sh --table NAME [--base-json FILE]  re-render the totals table
 # Output: .integration/evidence/score9/NAME/ (made if missing; ON / OFF scored in on/ and off/, so queues never share a temp name):
 #   status (state line), cells/<corpus>-<scene>.status, <scene>/<corpus>-<scene>-scoreboard.{txt,json}, totals.json, totals.md, driver.log
-# Corpora are read from the MAIN checkout's .integration/evidence (absolute paths into tools/integration/t2u1/score.sh); T2R is held out (since 2026-12-01; T2S was released to tuning): only its totals are ever printed.
-# A finished cell is skipped on a re-run of the same NAME (--fresh redoes everything); a cell FAILS when a seed dropped (aligned count != 25 / 24 for T2, 12 elsewhere) or a replay failed.
+# Corpora are read from the MAIN checkout's .integration/evidence (absolute paths into tools/integration/t2u1/score.sh); T2R is held out (since 2026-12-01; 23 seeds per scene since 2026-12-02: 11 of t2r1 + 12 of t2r2): only its totals are ever printed. T2P (t2p1, seed 7640 split off T2R) is a one-seed TUNING corpus.
+# A finished cell is skipped on a re-run of the same NAME (--fresh redoes everything); a cell FAILS when a seed dropped (aligned count != 25 / 24 for T2, 1 for T2P, 23 for T2R, 12 elsewhere) or a replay failed.
 set -u
 SELF=$(realpath "${BASH_SOURCE[0]}"); W=$(cd "$(dirname "$SELF")/../../.." && pwd); cd "$W" || exit 2
 alive() { kill -0 "$(cat "$1" 2>/dev/null || echo 999999999)" 2>/dev/null; }
 HERE=tools/integration/score9
-ALL=t2,t2x,t2y,t2z,t2w,t2v,t2u,t2t,t2s,t2r
+ALL=t2,t2x,t2y,t2z,t2w,t2v,t2u,t2t,t2s,t2p,t2r
 M=${SCORE9_EVIDENCE:-}
 if [ -z "$M" ]; then M=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null); M=${M%/.git}/workspace/.integration/evidence; fi
 [ -d "$M/t2n" ] || M=/srv/pokebench/pokeemerald-factory-core/workspace/.integration/evidence
-declare -A DIR=([t2]=t2n [t2x]=t2x1/corpus [t2y]=t2y1/corpus [t2z]=t2z1/corpus [t2w]=t2w1/corpus [t2v]=t2v1/corpus [t2u]=t2u1/corpus [t2t]=t2t1/corpus [t2s]=t2s1/corpus [t2r]=t2r1/corpus)
-expect() { if [ "$1" = t2 ]; then [ "$2" = on ] && echo 25 || echo 24; else echo 12; fi; }
+declare -A DIR=([t2]=t2n [t2x]=t2x1/corpus [t2y]=t2y1/corpus [t2z]=t2z1/corpus [t2w]=t2w1/corpus [t2v]=t2v1/corpus [t2u]=t2u1/corpus [t2t]=t2t1/corpus [t2s]=t2s1/corpus [t2p]=t2p1/corpus [t2r]=t2r1/corpus)
+expect() { case $1 in t2) [ "$2" = on ] && echo 25 || echo 24 ;; t2p) echo 1 ;; t2r) echo 23 ;; *) echo 12 ;; esac; }
 out() { echo ".integration/evidence/score9/$1"; }
 
 case "${1:-}" in
