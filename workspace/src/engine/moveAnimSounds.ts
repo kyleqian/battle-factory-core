@@ -2,7 +2,7 @@
 // animation, at the frame the decoded script command executes. Write-only presentation (src/audio/soundEvents.ts): reads the resolution
 // presentation, never changes it. Data: src/data/gen/anim-sound-timing.json (tools/extract/extract-anim-sound-timing.ts). docs/aud242-move-anim-sounds.md.
 import { TURN_TRAP_SCRIPT_LABEL, turnTrapBranchOf, type TurnTrapBranch } from "./turnTrapBranch.ts";
-import { animSoundPan, animSoundPan2, emitSound, type AnimPanContext } from "../audio/soundEvents.ts";
+import { animSoundPan, animSoundPan2, emitSound, getSoundTickLead, setSoundTickLead, type AnimPanContext } from "../audio/soundEvents.ts";
 import { moveAnimOpRows, timing, variantOf, type OpRow, type TimedOp, type VariantInputs } from "./animSoundOps.ts";
 export { moveAnimOpRows, variantOf, type OpRow, type TimedOp, type VariantInputs };
 import { scheduleAfter, CRY_MODE_ECHO_END, CRY_MODE_ECHO_START, CRY_MODE_HIGH_PITCH, CRY_MODE_ROAR_1, CRY_MODE_ROAR_2, playAnimTaskCry, scheduleAnimTaskBgmRestore, stopAnimTaskCry } from "./screenSounds.ts";
@@ -10,7 +10,7 @@ import { CRY_ECHO_END_FRAMES, CRY_ECHO_START_FRAMES, CRY_HIGH_PITCH_FRAMES, CRY_
 import { factoryBattleBgm } from "./battleStartSounds.ts";
 import { BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS } from "./battleScriptSourceConstants.ts";
 import type { BattleResolutionPresentationState } from "./battleResolutionPresentation.ts";
-import { LEECH_SEED_DRAIN_SCRIPT_AGE, leechSeedDrainLaunchLag, liveMoveSourceAge, moveAnimationScriptStartRow, statsChangeSourceAge } from "./battleResolutionPresentationRender.ts";
+import { LEECH_SEED_DRAIN_SCRIPT_AGE, leechSeedDrainLaunchLag, liveMoveSourceAge, moveAnimationScriptStartRow, staticMoveSourceRow, statsChangeSourceAge } from "./battleResolutionPresentationRender.ts";
 import { ITEM_STEAL_SE_ROWS, bodyCLeadRuleApplies, bodyStatusTailRuleApplies, FOCUS_PUNCH_SETUP_BEHIND_SUBSTITUTE_COMMAND_FRAMES, HELD_ITEM_EFFECT_COMMAND_FRAMES, RAIN_CONTINUES_SCRIPT_START_ROWS, WEATHER_CONTINUES_LAUNCH_LEAD_ROWS, isWeatherContinuesAnimation, type BattleStatusAnimationName, type WeatherContinuesAnimation } from "./battleResolutionPresentation.ts";
 
 /** Body age of the script's first command (script frame 0). */
@@ -227,7 +227,11 @@ export function emitMoveAnimSounds(after: BattleResolutionPresentationState | nu
   const command = segment.commands[after.commandIndex];
   if (command?.type !== "move-animation") return;
   const source = liveMoveSourceAge(after);
-  if (source === null) return;
+  if (source === null) {
+    // Scene OFF carries no request on a body that has no adapter (only Transform / Substitute are animated there).
+    if ((segment.beforeRules.rulesContext.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0) emitStaticMoveAnimSounds(after);
+    return;
+  }
   const { request, age, lastAge } = source;
   if ((segment.beforeRules.rulesContext.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0
     && request.moveId !== MOVE_TRANSFORM && request.moveId !== MOVE_SUBSTITUTE) return;
@@ -246,6 +250,27 @@ export function emitMoveAnimSounds(after: BattleResolutionPresentationState | nu
   emitOpsAt(ops, context, scriptRow);
   if (scriptRow === 0) scheduleMoveAnimationTail(ops, context, lastAge - FIRST_COMMAND_AGE - soundLag + scriptRow - genericRow);
   emitCryTaskRows(request.moveId, source.attackerSpecies, context.attackerSide, scriptRow, frontierBrain);
+}
+
+/**
+ * mvs1 / msp2: a Scene ON body with no adapter (the moves only METRONOME reaches: Aeroblast, Leech Life, Egg Bomb, ...) shows the static field, but the ROM plays its
+ * script's SEs: emitted on the ROM script clock (staticMoveSourceRow), the ones after the static command's last row as a sound-only tail.
+ */
+function emitStaticMoveAnimSounds(after: BattleResolutionPresentationState): void {
+  const source = staticMoveSourceRow(after);
+  if (source === null) return;
+  const { request, scriptRow } = source;
+  const context = {
+    attackerSide: request.attacker === 0 ? "player" : "opponent",
+    targetSide: request.target === 0 ? "player" : "opponent",
+  } as const;
+  const ops = variantOf(request.moveId, request.turn, request.attacker === 0 ? 0 : 1, { picY: source.picOffsetY, topY: source.topY, rolloutCounter: request.rolloutCounter, damage: request.damage, attackerElevation: source.attackerElevation, attackerHpQuarter: source.attackerHpQuarter });
+  // The script clock is the ROM's own row (labs mvs1-eggbomb-{player,opp}-on): the used-print body tick lead (2 in Scene ON) would stamp every row 2 early.
+  const lead = getSoundTickLead();
+  setSoundTickLead(0);
+  emitOpsAt(ops, context, scriptRow);
+  if (scriptRow === 0) scheduleMoveAnimationTail(ops, context, source.lastScriptRow);
+  setSoundTickLead(lead);
 }
 
 const STATUS_ANIMATION_LABELS: Readonly<Record<BattleStatusAnimationName, string>> = {
