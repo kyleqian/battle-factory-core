@@ -10806,6 +10806,17 @@ export function endsInFoeFaintReplacement(previous: BattleResolutionSegment | un
   return send?.type === "switch-in" && send.battler === 1 && commands.some((command) => command.type === "faint" && command.battler === 1)
     && previous!.events.at(-1)?.provenance?.sourceLabel === "BattleScript_FaintedMonSendOutNew";
 }
+/**
+ * ibd1 (ROM labs ibd1-wend-{iceball,rollout}-{on,off}, T2V s192 d13): the player's locked turn (no menu) right after `BattleScript_SandStormHailEnds` ("The sandstorm subsided!" / "The hail stopped.").
+ * The turn-end hold after the end print leaves the ROM's next turn 5 rows earlier than the engine's fixed handoff in BOTH scenes (the locked turn's every row +5 on top of the existing drift: lab +18 -> +23,
+ * corpus Ice Ball SE +1 -> +6). Ice Ball's body is exact on every counter 1..4 (SE 137 -> 198 -> 13 = 30 / 41 rows each turn), so this is the handoff, not Rollout's turn counter.
+ */
+export const LOCKED_CONTINUATION_AFTER_WEATHER_END_TRIM_ROWS = 5;
+export function lockedHandoffAfterWeatherEndDelta(previous: BattleResolutionSegment | undefined): number {
+  let lastLabel: string | undefined;
+  for (const event of previous?.events ?? []) lastLabel = event.provenance?.sourceLabel ?? lastLabel;
+  return lastLabel === "BattleScript_SandStormHailEnds" ? -LOCKED_CONTINUATION_AFTER_WEATHER_END_TRIM_ROWS : 0;
+}
 function endsInWeatherDamage(previous: BattleResolutionSegment | undefined): boolean {
   let lastLabel: string | undefined;
   for (const event of previous?.events ?? []) lastLabel = event.provenance?.sourceLabel ?? lastLabel;
