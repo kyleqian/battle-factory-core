@@ -1005,3 +1005,25 @@ from before 2026-10-28 were removed).
 Oracle services stay localhost-only, ON 8012 / OFF 8014. Preserve pinned
 ROM/ELF/map, worker refs and evidence. No copied provider credentials or new
 infrastructure. The Mac imports results through bundles; never push.
+
+## Day job: whole-round replays (Kyle, 2026-12-02)
+
+Set up by the top layer; keep this section when rewriting the handoff. Since 2026-12-03 the day job
+(`/srv/pokebench/ops/day-hunt.sh`, 05:45 -> 13:15 UTC, no Claude) runs the luck hunt and then
+`/srv/pokebench/ops/round-hunt.sh`: whole Level 50 rounds on the real ROM with `tools/audio/romRoundReplay.sh`
+(battles 2-7, swaps, cancel after YES, some three-round chains, Scene ON about 20 %, gold Noland, swap-prompt
+waits; power-v1 / ai-v1 / census / random-v1) on fresh seeds from the date (2,000,000 + 10,000 x days since
+2026-12-03 + k). Output: `.integration/evidence/round-hunt/<YYYYMMDD>/` (`summary.md`, `summary.txt` = the
+`romRoundSummary.py` table, `rows.json`, `rerun.txt` = the exact command of every round). A matching round
+keeps only its `ID.cmp.json`; a differing or failed round keeps everything.
+
+**Every run start, next to the nightly replay (minutes when nothing is new):** read the newest
+`round-hunt/*/summary.md`.
+- **A round that DIFFERS is that run's main program**, as a nightly-replay difference would be: re-drive it with
+  its `rerun.txt` line to confirm, find the cause in the C source, one commit per fix with a test that fails
+  without it, and add a fixture of the fixed round (`tools/audio/romRoundFixture.py`, see
+  `docs/parity-mac/round-replay.md`) so the emulator-free test guards it.
+- **A tool error** (rc 11 / 14 / 16, or `romError` / `roundError`): fix the tool when it is cheap, otherwise
+  one PAPERCUTS line; it is not a game difference until a re-drive shows one.
+- All matching: one line in PROGRESS with the counts. Do not edit the ops scripts; ask in DEFERRED only if the job
+  cannot work. Off switch (the user's or the top layer's): `touch /srv/pokebench/ops/round-hunt.off`.
