@@ -3334,9 +3334,10 @@ function heldItemEffectAfterEnd2PrintLead(events: readonly BattleKernelSemanticE
  *   `_Ret+0x7` 757, first SE 765 = start + 8 + 6 (the same 6 as an item after the RAIN_CONTINUES animation, `HELD_ITEM_EFFECT_IDLE_CONTROLLER_EARLY_ROWS`).
  */
 export const HELD_ITEM_EFFECT_AFTER_TURN_DMG_LEAD_FRAMES = 10;
+export const HELD_ITEM_EFFECT_AFTER_TURN_DMG_BAR_FLOOR_ROWS = 25;
 export const HELD_ITEM_EFFECT_AFTER_FAINT_ATTACKER_PRINT_LEAD_FRAMES = 12;
 export const HELD_ITEM_EFFECT_AFTER_RAIN_STOP_PRINT_LEAD_FRAMES = 6;
-function heldItemEffectAfterEndTurnTailLead(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
+function heldItemEffectAfterEndTurnTailLead(events: readonly BattleKernelSemanticEvent[], index: number, tickBarRows: number | null = null): number | null {
   const previous = index > 0 ? events[index - 1]! : null;
   if (previous === null) return null;
   const label = previous.provenance?.sourceLabel;
@@ -3344,6 +3345,9 @@ function heldItemEffectAfterEndTurnTailLead(events: readonly BattleKernelSemanti
     for (let at = index - 2; at >= 0 && at >= index - 5; at -= 1) {
       const sourceLabel = events[at]!.provenance?.sourceLabel;
       if (sourceLabel === "BattleScript_BurnTurnDmg") return HELD_ITEM_EFFECT_AFTER_TURN_DMG_LEAD_FRAMES;
+      if (sourceLabel === "BattleScript_PoisonTurnDmg") {
+        return tickBarRows === null ? null : Math.max(HELD_ITEM_EFFECT_AFTER_TURN_DMG_LEAD_FRAMES, HELD_ITEM_EFFECT_AFTER_TURN_DMG_BAR_FLOOR_ROWS - tickBarRows);
+      }
       if (sourceLabel !== "BattleScript_DoTurnDmg" && sourceLabel !== "BattleScript_DoStatusTurnDmg") return null;
     }
     return null;
@@ -8908,6 +8912,9 @@ export function projectBattleResolutionCommands(
       );
       const { lead: baseLead } = heldItemEffectExecutionsAndLead(events, index);
       const weatherPrevious = commands[commands.length - 1];
+      const tickPrevious = events[index - 1]?.payload;
+      const tickBarRows = tickPrevious?.kind === "hp-change" && tickPrevious.battler !== undefined
+        ? battleHealthBarAnimationFrames({ maxHp: (tickPrevious.battler === 0 ? currentField.player : currentField.opponent).maxHP, from: tickPrevious.from, to: tickPrevious.to }) + 1 : null;
       const idleWeatherEarlyRows = (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 && weatherPrevious?.type === "general-animation"
         ? HELD_ITEM_EFFECT_IDLE_CONTROLLER_EARLY_ROWS.get(weatherPrevious.animation) : undefined;
       const lead = commands.length === playerSendInEnd ? HELD_ITEM_EFFECT_AFTER_SEND_IN_LEAD_FRAMES
@@ -8915,7 +8922,7 @@ export function projectBattleResolutionCommands(
         : idleWeatherEarlyRows !== undefined && baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES ? baseLead - idleWeatherEarlyRows
         : baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES
           ? heldItemEffectAfterStatusIconLead(events, index, weatherPrevious) ?? heldItemEffectAfterSpeedBoostPrintLead(events, index) ?? heldItemEffectAfterEnd2PrintLead(events, index)
-            ?? heldItemEffectAfterEndTurnTailLead(events, index) ?? heldItemEffectAfterPrintLead(events, index) ?? heldItemEffectAfterAsleepLead(events, index) ?? heldItemEffectAfterYawnSleepLead(events, index) ?? heldItemEffectAfterItemHealLead(events, index) ?? baseLead
+            ?? heldItemEffectAfterEndTurnTailLead(events, index, tickBarRows) ?? heldItemEffectAfterPrintLead(events, index) ?? heldItemEffectAfterAsleepLead(events, index) ?? heldItemEffectAfterYawnSleepLead(events, index) ?? heldItemEffectAfterItemHealLead(events, index) ?? baseLead
         : baseLead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && events[index - 1]?.provenance?.sourceLabel === "BattleScript_RainContinuesOrEnds" && heldItemEffectAfterEndTurnTailLead(events, index) !== null
           ? heldItemEffectAfterEndTurnTailLead(events, index)!
         : baseLead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && CONFUSION_CURE_BERRY_SCRIPTS.has(event.provenance?.sourceLabel ?? "") && heldItemEffectAfterPrintLead(events, index) !== null
