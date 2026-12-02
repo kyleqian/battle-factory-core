@@ -14,7 +14,7 @@ import {
 } from "./screenSounds.ts";
 import { factoryBattleBgm } from "./battleStartSounds.ts";
 import { animSoundPan2, emitSound } from "../audio/soundEvents.ts";
-import { battleResolutionCommandDuration, currentCommandField, LIVE_MOVE_LEADLESS_TAIL_ROWS, liveMoveHitTailRows, liveMoveSourceAge, moveBodyExtraRows, presentedMoveDurationOnSoundClock } from "./battleResolutionPresentationRender.ts";
+import { battleResolutionCommandDuration, currentCommandField, LIVE_MOVE_LEADLESS_TAIL_ROWS, liveMoveHitTailRows, hitBodyLeadIsDurationNeutral, liveMoveSourceAge, moveBodyExtraRows, presentedMoveDurationOnSoundClock } from "./battleResolutionPresentationRender.ts";
 import type { BattleKernelSemanticEvent } from "./battleDecisionBoundary.ts";
 import { BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS } from "./battleScriptSourceConstants.ts";
 import { FUTURE_SIGHT_HIT_COMMAND_FRAMES, LEECH_SEED_DRAIN_SEEDED_HP_TIMING } from "./battleResolutionPresentation.ts";
@@ -134,7 +134,7 @@ export function emitBattleHitSounds(
     const maxHp = field.player.maxHP;
     // lov1 (T2X s4827 d13, lab lov1-leechseed-lowhp-player-on): the seeded Leech Seed drain's bar is sized to the ROM's rows (8-row tail to the receiver's datahpupdate), so
     // its HealthBarDone row carries no controller lag; the beep came 7 rows late, on the next command.
-    const rowLag = command.timing === LEECH_SEED_DRAIN_SEEDED_HP_TIMING ? 0 : lag;
+    const rowLag = command.timing === LEECH_SEED_DRAIN_SEEDED_HP_TIMING || hitBodyLeadIsDurationNeutral(after) ? 0 : lag;
     const end = battleResolutionCommandDuration(command, field, "first") - (command.timing.tailFrames ?? 0) + HEALTHBAR_DONE_AFTER_HP_END + rowLag;
     scheduleAfter(Math.max(0, end), () => handleLowHpMusicChange(from, maxHp));
     scheduleAfter(Math.max(0, end + SET_MON_DATA_AFTER_HEALTHBAR_DONE), () => handleLowHpMusicChange(to, maxHp));

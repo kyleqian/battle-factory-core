@@ -1773,6 +1773,25 @@ export function moveBodyExtraRows(state: BattleResolutionPresentationState, incl
   return extra;
 }
 
+/**
+ * mix2 (lab lov1-cutecharm-s3, T2 low-HP beep after the foe's Seismic Toss): a lead-table body (bodyLeadFrames > 0) whose lead is duration-neutral (the script tail carries it, so
+ * `moveBodyExtraRows` counts 0) already presents its hit -> hp chain on the ROM rows; the hp command's HealthBarDone sound then needs none of the controller lag.
+ */
+export function hitBodyLeadIsDurationNeutral(state: BattleResolutionPresentationState): boolean {
+  const segment = state.segments[state.segmentIndex];
+  if (segment === undefined) return false;
+  let body: Extract<BattleResolutionPresentationCommand, { type: "move-animation" }> | undefined;
+  for (let c = state.commandIndex - 1; c >= 0 && body === undefined; c -= 1) {
+    const command = segment.commands[c]!;
+    if (command.type === "move-animation") body = command;
+  }
+  if (body === undefined || (body.timing.bodyLeadFrames ?? 0) === 0) return false;
+  const field = currentCommandField(state);
+  const bodyClass = liveMoveTimingBodyOf(state.liveMoveSpriteOrderInput);
+  const moveUse = state.liveMoveBattlerX2Input?.moveUse;
+  return battleResolutionCommandDuration(body, field, bodyClass, moveUse) === battleResolutionCommandDuration(withoutBodyLead(body), field, bodyClass, moveUse);
+}
+
 /** hpd4: the presented move-animation command's duration on the pre-lead clock (what liveMoveSourceAge's lastAge reads), for sounds scheduled from its start. */
 export function presentedMoveDurationOnSoundClock(state: BattleResolutionPresentationState): number | null {
   const command = state.segments[state.segmentIndex]?.commands[state.commandIndex];
