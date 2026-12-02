@@ -3361,6 +3361,16 @@ function heldItemEffectAfterEndTurnTailLead(events: readonly BattleKernelSemanti
   }
   return null;
 }
+/**
+ * hic2 (ROM probes t2k4 T2W s1397 d10, T2V s2746 d5-class; the weather-end prints are `printstring` / `printfromtable`, `waitmessage LONG`, `end2`, the End2 shape above): an item chain
+ * after a Sunlight-faded / sandstorm- or hail-ends print is a CONTINUE chain the generic 9-row lead started 4 rows late; its `_Ret+0x7` is 5 rows after the wait like
+ * `HELD_ITEM_EFFECT_AFTER_END2_PRINT_LEAD_FRAMES`. Scene ON only (the caller).
+ */
+export const WEATHER_END_PRINT_SCRIPTS: ReadonlySet<string> = new Set(["BattleScript_SunlightFaded", "BattleScript_SandStormHailEnds"]);
+function heldItemEffectAfterWeatherEndPrintLead(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
+  const label = index > 0 ? events[index - 1]!.provenance?.sourceLabel : undefined;
+  return label !== undefined && WEATHER_END_PRINT_SCRIPTS.has(label) ? heldItemEffectAfterEnd2PrintLead(events, index) : null;
+}
 function heldItemEffectAfterSpeedBoostPrintLead(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
   const print = index > 0 ? events[index - 1]! : null;
   return print?.payload.kind === "message" && print.provenance?.sourceLabel === "BattleScript_SpeedBoostActivates"
@@ -8920,6 +8930,7 @@ export function projectBattleResolutionCommands(
       const lead = commands.length === playerSendInEnd ? HELD_ITEM_EFFECT_AFTER_SEND_IN_LEAD_FRAMES
         : commands.length === foeSendInEnd && baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES ? HELD_ITEM_EFFECT_AFTER_FOE_SEND_IN_LEAD_FRAMES
         : idleWeatherEarlyRows !== undefined && baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES ? baseLead - idleWeatherEarlyRows
+        : heldItemEffectAfterWeatherEndPrintLead(events, index) !== null ? heldItemEffectAfterWeatherEndPrintLead(events, index)!
         : baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES
           ? heldItemEffectAfterStatusIconLead(events, index, weatherPrevious) ?? heldItemEffectAfterSpeedBoostPrintLead(events, index) ?? heldItemEffectAfterEnd2PrintLead(events, index)
             ?? heldItemEffectAfterEndTurnTailLead(events, index, tickBarRows) ?? heldItemEffectAfterPrintLead(events, index) ?? heldItemEffectAfterAsleepLead(events, index) ?? heldItemEffectAfterYawnSleepLead(events, index) ?? heldItemEffectAfterItemHealLead(events, index) ?? baseLead
