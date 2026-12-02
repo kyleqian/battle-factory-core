@@ -4,9 +4,9 @@ final writes OUT/totals.json + OUT/totals.md (stdout too) from OUT/<scene>/<corp
 --base-json: a previous totals.json (or {"mass": {"t2": {"on": N, "off": N}, ...}}); adds base mass and delta columns."""
 import json, os, re, sys
 
-ORDER = ["t2", "t2x", "t2y", "t2z", "t2w", "t2v", "t2u", "t2t", "t2s", "t2p", "t2r"]
-EXPECT = {"t2": {"on": 25, "off": 24}, "t2p": {"on": 1, "off": 1}, "t2r": {"on": 23, "off": 23}}
-HELD_OUT = "t2r"
+ORDER = ["t2", "t2x", "t2y", "t2z", "t2w", "t2v", "t2u", "t2t", "t2s", "t2p", "t2r", "t2q"]
+EXPECT = {"t2": {"on": 25, "off": 24}, "t2p": {"on": 1, "off": 1}, "t2r": {"on": 23, "off": 23}, "t2q": {"on": 16, "off": 16}}
+# held-out corpus: t2r (default, this run) or t2q (SCORE9_HELDOUT=t2q, or heldout=t2q in OUT/args: then T2R is a tuning corpus); in t2r mode T2Q is reserved: totals only, outside the tuning sums
 TUNE_ONE = "t2p"  # single-seed tuning corpus (seed 7640, split off T2R on 2026-12-02); kept out of the older-corpora sum
 ex = lambda c, sc: EXPECT.get(c, {}).get(sc, 12)
 
@@ -55,7 +55,21 @@ def base_mass(path):
     return {c: {sc: v["mass"] for sc, v in s.items()} for c, s in d["corpora"].items()}
 
 
+def heldout_mode(out):
+    m = os.environ.get("SCORE9_HELDOUT", "").lower()
+    if not m:
+        try:
+            m = re.search(r"heldout=(\w+)", open(f"{out}/args").read()).group(1)
+        except (OSError, AttributeError):
+            m = "t2r"
+    if m not in ("t2r", "t2q"):
+        sys.exit(f"SCORE9_HELDOUT must be t2r or t2q (got {m})")
+    return m
+
+
 def final(out, base_path):
+    held = heldout_mode(out)
+    reserved = "t2q" if held == "t2r" else None  # in t2q mode T2R is a tuning corpus
     cells = sorted(cells_present(out), key=lambda k: (ORDER.index(k[0]), k[1] != "on"))
     base = base_mass(base_path) if base_path else None
     bj = json.load(open(base_path)) if base_path else {}
@@ -78,7 +92,7 @@ def final(out, base_path):
         if r is None:
             lines.append(f"| {c.upper()} | {sc.upper()} | FAILED | | | | |" + (" | |" + (" |" if has_exact else "") if base else ""))
             continue
-        s = f"{c.upper()} ({r['seeds']}{'' if r['seeds'] == ex(c, sc) else ' != ' + str(ex(c, sc))})" + (" held out" if c == HELD_OUT else " tuning" if c == TUNE_ONE else "")
+        s = f"{c.upper()} ({r['seeds']}{'' if r['seeds'] == ex(c, sc) else ' != ' + str(ex(c, sc))})" + (" held out" if c == held else " reserved (totals only)" if c == reserved else " tuning" if c == TUNE_ONE or (c == "t2r" and held == "t2q") else "")
         row = f"| {s} | {sc.upper()} | {r['exact']:,} | {r['offset']:,} | {r['missing']} | {r['extra']} | {r['mass']:,} |"
         if base:
             b = base.get(c, {}).get(sc)
@@ -87,12 +101,13 @@ def final(out, base_path):
             if has_exact:
                 row += f" {r['exact'] - be:+d} |" if be is not None else " - |"
         lines.append(row)
-        for acc in ([] if c == HELD_OUT else [tot_p] if c == TUNE_ONE else [tot, tot_p]):
+        for acc in ([] if c in (held, reserved) else [tot_p] if c == TUNE_ONE else [tot, tot_p]):
             for k in ("exact", "offset", "missing", "extra", "mass"):
                 acc[(sc, k)] = acc.get((sc, k), 0) + r[k]
             if base and base.get(c, {}).get(sc) is not None:
                 acc[(sc, "base")] = acc.get((sc, "base"), 0) + base[c][sc]
-    for label, tot in (("tuning corpora (no T2P, no T2R)", tot), ("tuning corpora incl. T2P (no T2R)", tot_p)) if any(c == TUNE_ONE for c, _ in cells) else (("tuning corpora (no T2R)", tot),):
+    nm = "T2Q" if held == "t2q" else "T2R"
+    for label, tot in ((f"tuning corpora (no T2P, no {nm})", tot), (f"tuning corpora incl. T2P (no {nm})", tot_p)) if any(c == TUNE_ONE for c, _ in cells) else ((f"tuning corpora (no {nm})", tot),):
         for sc in ("on", "off"):
             if (sc, "mass") in tot:
                 row = f"| **{label}** | {sc.upper()} | {tot[(sc,'exact')]:,} | {tot[(sc,'offset')]:,} | {tot[(sc,'missing')]} | {tot[(sc,'extra')]} | {tot[(sc,'mass')]:,} |"
@@ -103,7 +118,7 @@ def final(out, base_path):
         lines += ["", "PROBLEMS:"] + [f"- {p}" for p in problems]
     md = "\n".join(lines)
     open(f"{out}/totals.md", "w").write(md + "\n")
-    json.dump({"corpora": data, "mass": {c: {sc: r["mass"] for sc, r in s.items()} for c, s in data.items()}, "problems": problems}, open(f"{out}/totals.json", "w"), indent=1)
+    json.dump({"heldout": held, "corpora": data, "mass": {c: {sc: r["mass"] for sc, r in s.items()} for c, s in data.items()}, "problems": problems}, open(f"{out}/totals.json", "w"), indent=1)
     print(md)
     return 1 if problems else 0
 
