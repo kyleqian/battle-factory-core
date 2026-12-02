@@ -14,3 +14,4 @@ One command replaces the per-step `tXkNN/run.sh` / `queue.sh` / `totals.py` copi
 - A cell FAILS loudly when a seed dropped (aligned count not 25 / 24 for T2 ON / OFF, 1 for T2P, 23 for T2R, 12 elsewhere) or a replay failed; re-running the same NAME resumes (finished cells are kept, `--fresh` redoes all).
 - Output: `totals.md` (exact / offset / missing / extra / mass per cell plus two sums: the older tuning corpora T2..T2S, "no T2P, no T2R", unchanged from before, and the same plus T2P) and `totals.json`. `--base-json` adds base-mass and delta columns; it takes any earlier
   `totals.json`, or `score9/rec4.json` (rec4 final mass, `ddf067cca` era + rec fold) as a fixed reference.
+  A pre-2026-12-02 run dir still renders with `--table`, but its 12-seed T2R cell is listed under PROBLEMS (aligned 12, expected 23) and exit code 1; its sum row has no T2P part.

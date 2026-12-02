@@ -92,7 +92,7 @@ def final(out, base_path):
                 acc[(sc, k)] = acc.get((sc, k), 0) + r[k]
             if base and base.get(c, {}).get(sc) is not None:
                 acc[(sc, "base")] = acc.get((sc, "base"), 0) + base[c][sc]
-    for label, tot in (("tuning corpora (no T2P, no T2R)", tot), ("tuning corpora incl. T2P (no T2R)", tot_p)):
+    for label, tot in (("tuning corpora (no T2P, no T2R)", tot), ("tuning corpora incl. T2P (no T2R)", tot_p)) if any(c == TUNE_ONE for c, _ in cells) else (("tuning corpora (no T2R)", tot),):
         for sc in ("on", "off"):
             if (sc, "mass") in tot:
                 row = f"| **{label}** | {sc.upper()} | {tot[(sc,'exact')]:,} | {tot[(sc,'offset')]:,} | {tot[(sc,'missing')]} | {tot[(sc,'extra')]} | {tot[(sc,'mass')]:,} |"
