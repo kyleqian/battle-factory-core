@@ -1,0 +1,53 @@
+diff --git a/workspace/src/engine/battleResolutionPresentation.ts b/workspace/src/engine/battleResolutionPresentation.ts
+index 97600755e..03156f49e 100644
+--- a/workspace/src/engine/battleResolutionPresentation.ts
++++ b/workspace/src/engine/battleResolutionPresentation.ts
+@@ -3184,6 +3184,20 @@ function berryCureAfterStatusIconExecutions(events: readonly BattleKernelSemanti
+ /** ofr1 (ROM labs hyp1-{spw,hyp}-{chesto,lum}[-f]-off, Scene OFF): the Chesto / Lum cure after a primary sleep move prints 2 rows before the generic hold's (ROM glyph 232 / 236 / 236, the engine 234 / 238 / 238; the chain after a Chesto keeps the same +2, a Lum's icon -> next print takes the Chesto's 12 rows and its print the extra hold row). */
+ const BERRY_CURE_AFTER_SLEEP_OFF_PAUSE_EARLY_ROWS = 2;
+ const BERRY_CURE_CHOSEN_STATUS_SCRIPT = "BattleScript_BerryCureChosenStatusRet";
++/**
++ * rcb2 (ROM labs ceh1-restchesto-ib-player-on, rcb1-restchesto-{bs,eq}-player-on, tnm1-rest-chesto-{player,opponent}-on, Scene OFF; all five: Rest heal print 1240 -> Chesto print 1367 = 127 rows, the engine 132):
++ * Rest's heal print (`BattleScript_PresentHealTarget+0x12`) ends its wait on `goto BattleScript_MoveEnd` (+0x15, row 1327); the ROM then spends MoveEnd+0x0, MoveEnd+0x6 (two rows: the cure's status write is the second)
++ * and `BattleScript_BerryCureSlpRet+0x0` (`playanimation` -> BattleScript_Pausex20, 32 rows, `return`) before the cure print's `printstring` (row 1365; glyph +2). The kernel counts the status write -> print rows (35, the status
++ * command) but the engine's `sprite-visibility` command (1) plus the controller lead (9) in front of that print are the generic continuation's: the ROM has 3 + 2 rows there, so the cure print is 10 - 5 = 5 rows early
++ * of the generic chain. The sleep move's Chesto (hyp1, `berryCureAfterSleepIconExecutions`) has its own 2.
++ */
++const BERRY_CURE_SLP_AFTER_REST_HEAL_OFF_PAUSE_EARLY_ROWS = 5;
++function berryCureSlpAfterRestHealPrint(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
++  if (events[index]!.provenance?.sourceLabel !== "BattleScript_BerryCureSlpRet") return false;
++  let print = index - 1;
++  while (print >= 0 && events[print]!.payload.kind !== "message") print -= 1;
++  return print >= 0 && events[print]!.provenance?.sourceLabel === "BattleScript_PresentHealTarget" && events.slice(print + 1, index).some((event) => event.payload.kind === "set-battler-status-data");
++}
+ const SLEEP_BERRY_CURE_SCRIPTS: ReadonlySet<string> = new Set(["BattleScript_BerryCureSlpRet", "BattleScript_BerryCureChosenStatusRet"]);
+ /** hyp1: the interpreter's executions from a primary sleep move's status icon (`MoveEffectSleep` + `UpdateEffectStatusIconRet`) to a Chesto / Lum cure berry's animation, null when the berry is not that shape. */
+ function berryCureAfterSleepIconExecutions(events: readonly BattleKernelSemanticEvent[], animationIndex: number): number | null {
+@@ -5293,7 +5307,7 @@ const MOVE_INFLICTED_STATUS_ICON_TIMING = Object.freeze({ minimumFrames: MOVE_IN
+  * rcb1 (ROM labs tnm1-rest-chesto-player-on exact, ceh1-restchesto-ib-player-on: Chesto cure print exact, the next action's used print ROM 1625 -> 1750 where Seismic Toss's is 1634 -> 1756 = 122):
+  * the cure's icon returns into the next action's MoveEnd and on into its used print like every berry cure (berryCureNextUsedPrintIconTiming: 1 + 1 + ACTION_TRANSITION_ROWS + u), where u is the used
+  * print's own `instructionExecution` (Seismic Toss `attackcanceler; accuracycheck; attackstring` 3, Ice Beam `setmoveeffect; goto; goto; attackcanceler; accuracycheck; attackstring` 6); the sleep cure's
+- * row is one longer. The old constant 12 is u = 3. No used print next (a cure at the end of the turn): the constant. Scene ON only: in Scene OFF the cure's berry print itself is +5 (no HELD_ITEM_EFFECT animation), so the u term moved T2Y / T2T OFF mass +6 / +12 (the ROM OFF gap print -> used print is the same u term).
++ * row is one longer. The old constant 12 is u = 3. No used print next (a cure at the end of the turn): the constant. Both scenes (rcb2: the ROM OFF gap print -> used print is the same u term once Rest's Chesto print is on its row, BERRY_CURE_SLP_AFTER_REST_HEAL_OFF_PAUSE_EARLY_ROWS).
+  */
+ const BERRY_CURE_SLP_ICON_NEXT_USED_PRINT_U_EXTRA_ROWS = 1;
+ function berryCureSlpIconFrames(events: readonly BattleKernelSemanticEvent[], iconIndex: number): number {
+@@ -5313,7 +5327,7 @@ function moveInflictedStatusIconTiming(events: readonly BattleKernelSemanticEven
+   if (
+     events[iconIndex]!.provenance?.sourceLabel === BERRY_CURE_SLP_SCRIPT
+     && events[iconIndex - 1]?.payload.kind === "message" && events[iconIndex - 1]!.provenance?.sourceLabel === BERRY_CURE_SLP_SCRIPT
+-  ) return Object.freeze({ minimumFrames: sceneOff ? BERRY_CURE_SLP_ICON_FRAMES : berryCureSlpIconFrames(events, iconIndex) } as const);
++  ) return Object.freeze({ minimumFrames: berryCureSlpIconFrames(events, iconIndex) } as const);
+   return events[iconIndex]!.provenance?.sourceLabel === "BattleScript_UpdateEffectStatusIconRet"
+     && events[iconIndex - 1]?.payload.kind === "message" && isMoveInflictedStatusIconScript(events[iconIndex - 1])
+     ? MOVE_INFLICTED_STATUS_ICON_TIMING : null;
+@@ -8530,6 +8544,9 @@ export function projectBattleResolutionCommands(
+         if (heldItemHold !== null && berryCureAfterSleepIconExecutions(events, index) !== null) {
+           heldItemHold = Math.max(1, heldItemHold - BERRY_CURE_AFTER_SLEEP_OFF_PAUSE_EARLY_ROWS);
+         }
++        if (heldItemHold !== null && berryCureSlpAfterRestHealPrint(events, index)) {
++          heldItemHold = Math.max(1, heldItemHold - BERRY_CURE_SLP_AFTER_REST_HEAL_OFF_PAUSE_EARLY_ROWS);
++        }
+         if (heldItemHold !== null && event.provenance?.sourceLabel === "BattleScript_BerryCureConfusionRet" && confusionPrintBefore(events, index)) {
+           heldItemHold = Math.max(1, heldItemHold - BERRY_CURE_AFTER_CONFUSION_PRINT_OFF_PAUSE_EARLY_ROWS);
+         }
