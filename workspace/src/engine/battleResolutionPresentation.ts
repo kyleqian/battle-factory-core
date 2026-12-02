@@ -5209,7 +5209,6 @@ function applyHpHitTails(
       continue;
     }
     const recoilPrevious = commands[index - 1];
-    if (process.env.CAB1_DBG && leads.contactCheckRows > 0) console.error("CAB1APPLY", JSON.stringify([leads.itemRestartAfterHit, leads.sceneOff, leads.itemAnimationRows, leads.moveEndRows, commands.slice(index - 1, index + 5).map((c) => [c.type, (c as any).animation])]));
     if (leads.roughSkin && rest[0]?.type === "message") {
       const afterHitBar = recoilPrevious?.type === "hp";
       commands[index] = Object.freeze({ ...command, timing: Object.freeze({ minimumFrames: 0, tailFrames: HP_ROUGH_SKIN_TAIL_ROWS - (afterHitBar ? ROUGH_SKIN_AFTER_HIT_BAR_LEAD_ROWS : 0) }) });
@@ -9198,7 +9197,6 @@ export function projectBattleResolutionCommands(
       }
       leechDrainAnimated = false;
       const moveEndRows = drainRole === null ? hpMoveEndLeadRows(events, index) : null;
-      if (process.env.CAB1_DBG) console.error("CAB1DBG", index, moveEndRows, beforeRules.battlers[battler]?.ability, battler);
       const messageRows = drainRole === null ? hpMessageLeadRows(events, index) : null;
       const faintNext = drainRole === null && hpFaintNext(events, index);
       const hitEffectMessage = HP_HIT_EFFECT_OPCODES.has(events[index + 1]?.provenance?.opcodeName ?? "") || events[index + 1]?.provenance?.sourceLabel === ENDURED_MSG_SCRIPT || hitAllLoopEmptyBoxTiming(events, index + 1) !== null;
