@@ -47,7 +47,7 @@ import {
   summaryFrontSpriteIsFlipped,
   summaryFrontSpritePresentation,
 } from "./summaryFrontAnimation.ts";
-import type { FactoryRentalPresentation } from "./factoryRentalPresentation.ts";
+import { rentalShiny, type FactoryRentalPresentation } from "./factoryRentalPresentation.ts";
 
 import summaryBgData from "../assets/gen/summary-bg.json" with { type: "json" };
 import summaryTypeIconsData from "../assets/gen/summary-type-icons.json" with { type: "json" };
@@ -55,7 +55,7 @@ import summaryMarkingsData from "../assets/gen/summary-markings.json" with { typ
 import summaryButtonsData from "../assets/gen/summary-buttons.json" with { type: "json" };
 import summaryBallData from "../assets/gen/summary-ball.json" with { type: "json" };
 import frontSpritesData from "../assets/gen/front-sprites.json" with { type: "json" };
-import { SEND_IN_OT_ID, monShinyPalette, sendInShiny } from "./shinyMon.ts";
+import { monShinyPalette } from "./shinyMon.ts";
 import { frontPixels } from "./monPicPixels.ts";
 import { SPECIES_SPINDA_SYMBOL, spindaSpottedTileset } from "./spindaSpots.ts";
 import fontNormalData from "../data/gen/font-normal.json" with { type: "json" };
@@ -124,10 +124,7 @@ function summaryFrontSprite(species: string, personality: number): { tileset: Ti
 }
 const summarySpindaTilesets = new Map<number, TileGrid>();
 
-/** IsMonShiny (pokemon_summary_screen.c:2762) / GetMonSpritePalStructFromOtIdPersonality: the record's OT id (the Factory's own player id when a record carries none). */
-function summaryRentalShiny(rental: FactoryRentalPresentation): boolean {
-  return sendInShiny(rental.personality, rental.source.otId ?? SEND_IN_OT_ID);
-}
+const summaryRentalShiny = rentalShiny;
 
 /** SetMonPicBackgroundPalette(TRUE): SetBgTilemapPalette(3, 1, 4, 8, 8, 5) recolours the portrait frame's 8x8 BG3 tiles with palette 5. */
 function withShinyPortraitFrame(tilemap: SummaryTilemap): SummaryTilemap {

@@ -32,6 +32,7 @@ import {
 } from "./factoryCorpusParty.ts";
 import {
   createFactoryRentalPresentation,
+  rentalShiny,
   type FactoryRentalPresentation,
 } from "./factoryRentalPresentation.ts";
 import type { FactoryRentalParty } from "./battleScenario.ts";
@@ -341,6 +342,16 @@ export function chosenMonPersonalities(state: DraftScreenState): number[] {
   return result;
 }
 
+/** shn2: the cursor rental's pic uses gMonShinyPaletteTable when IsMonShiny (CreateMonPicSprite_HandleDeoxys -> GetMonSpritePalFromSpeciesAndPersonality). */
+function cursorRentalShiny(state: DraftScreenState): boolean {
+  const rental = state.rentals[state.cursorPos];
+  return rental !== undefined && rentalShiny(rental);
+}
+
+function personalityShiny(state: DraftScreenState, personality: number | undefined): boolean {
+  return personality !== undefined && state.rentals.some((rental) => rental.personality === personality && rentalShiny(rental));
+}
+
 /**
  * The three exact compact rental records in source pick-rank order.
  *
@@ -575,7 +586,7 @@ function drawConfirmReveal(
     const personalities = visual.monsSpeciesOverride
       ? visual.monsPersonalitiesOverride ?? []
       : chosenMonPersonalities(state);
-    species.forEach((s, i) => drawChosenMonPic(fb, s, REVEAL_MON_CENTERS_X[i]!, REVEAL_MON_CENTER_Y, personalities[i]));
+    species.forEach((s, i) => drawChosenMonPic(fb, s, REVEAL_MON_CENTERS_X[i]!, REVEAL_MON_CENTER_Y, personalities[i], personalityShiny(state, personalities[i])));
   }
   // Highlight sprite drawn BEFORE the text (same order as the RENT/SUMMARY/
   // OTHERS menu above): the highlight is an OAM sprite under the BG0 text
@@ -718,7 +729,7 @@ export function renderFactoryDraftScreen(state: DraftScreenState): Uint8Array {
   }
 
   // Select_CreateMonSprite / Select_ReshowMonSprite (:2014-2053): the cursor mon's personality (spd2).
-  if (slot) drawMonPic(fb, monPicVisual, slot.species, cursorCenterX, balls, state.rentals[state.cursorPos]?.personality);
+  if (slot) drawMonPic(fb, monPicVisual, slot.species, cursorCenterX, balls, state.rentals[state.cursorPos]?.personality, cursorRentalShiny(state));
   drawConfirmReveal(fb, state, cursorCenterX, balls);
 
   return fb;
@@ -794,7 +805,7 @@ export function renderFactoryDraftScreenFaded(state: DraftScreenState, bgY: numb
     }
   }
 
-  if (slot) drawMonPicFaded(fb, monPicVisual, slot.species, cursorCenterX, bgY, objY, balls, state.rentals[state.cursorPos]?.personality);
+  if (slot) drawMonPicFaded(fb, monPicVisual, slot.species, cursorCenterX, bgY, objY, balls, state.rentals[state.cursorPos]?.personality, cursorRentalShiny(state));
 
   return fb;
 }

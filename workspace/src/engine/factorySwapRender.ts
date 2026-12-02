@@ -45,6 +45,7 @@ import {
 import { blendComponentToward } from "./paletteFade.ts";
 import type { FactorySwapState } from "./factorySwap.ts";
 import { drawMonPicFaded, type BallVisual } from "./monPicRender.ts";
+import { sendInShiny } from "./shinyMon.ts";
 
 import menuBgData from "../assets/gen/menu-bg.json" with { type: "json" };
 import pokeballData from "../assets/gen/pokeball.json" with { type: "json" };
@@ -773,6 +774,8 @@ export function renderFactorySwapPicker(view: FactorySwapRenderView): Uint8Array
       ballVisuals,
       // spd2: the personality the pic's CreateMonPicSprite_HandleDeoxys call passes (SPINDA's spots, monPicRender.ts frontSprite).
       view.summaryReshowOtId ?? (picSpecies === selected.species ? selected.personality : undefined),
+      // shn2: shininess is symmetric in (otId, personality), so the swapped-argument redraw still uses the mon's own pair; every Factory mon carries the player OT id.
+      picSpecies === selected.species && sendInShiny(selected.personality),
     );
     if (
       adjustedMonPic.menuHighlightVisible &&

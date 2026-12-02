@@ -12,7 +12,7 @@ import {
   type FactoryCorpusPartyInstance,
 } from "./factoryCorpusParty.ts";
 import type { MonGender } from "./monGender.ts";
-import { SEND_IN_OT_ID } from "./shinyMon.ts";
+import { SEND_IN_OT_ID, sendInShiny } from "./shinyMon.ts";
 import { expandRomGlyphCodes } from "./font.ts";
 
 import draftPoolHeaderData from "../data/gen/draft-pool-header.json" with { type: "json" };
@@ -40,6 +40,11 @@ type SummaryAbilityInfo = Readonly<{
   name: string;
   description: string;
 }>;
+
+/** IsMonShiny / GetMonSpritePalFromSpeciesAndPersonality for a rental: the record's OT id (the Factory's own player id when a record carries none). */
+export function rentalShiny(rental: Pick<FactoryRentalPresentation, "personality" | "source">): boolean {
+  return sendInShiny(rental.personality, rental.source.otId ?? SEND_IN_OT_ID);
+}
 
 export type FactoryRentalMovePresentation = Readonly<{
   move: string;
