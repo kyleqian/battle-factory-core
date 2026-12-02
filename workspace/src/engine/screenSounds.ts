@@ -227,12 +227,18 @@ export const SE_BALL_OPEN = 15;
 export const SE_BALL_TRAY_ENTER = 114;
 export const SE_BALL_TRAY_BALL = 115;
 export const SE_BALL_TRAY_EXIT = 116;
+export const SE_SHINY = 102;
 /** MUS_VS_FRONTIER_BRAIN, the Factory Head's battle BGM (GetBattleBGM). */
 export const BGM_FRONTIER_BRAIN = 471;
 
 /** One pan-less `PlaySE(SE_BALL_OPEN)` (battle_anim_throw.c) on the tick being collected. */
 export function playBallOpenSe(): void {
   emitSound({ kind: "se", id: SE_BALL_OPEN, pan: null });
+}
+
+/** `PlaySE12WithPanning(SE_SHINY, pan)` of the shiny star task (battle_anim_throw.c:2327): SE_PAN_PLAYER for the player's mon, SE_PAN_OPPONENT for the foe's. */
+export function playShinySe(pan: number): void {
+  emitSound({ kind: "se", id: SE_SHINY, pan });
 }
 
 /** m4aMPlayAllStop then PlayBGM: the battle BGM replaces the map BGM (the same frame on the canonical Battle 2 trace; some labs show one frame between). */

@@ -70,7 +70,8 @@ import { SEND_IN_TAIL_OFF_CRY_FRAMES } from "../data/sendInTailOff.ts";
 import {
   opponentSwitchInDuration, opponentSwitchInHealthboxSlideElapsed, opponentSwitchInVisualDelay,
   sceneOffOpponentSwitchInDuration, sceneOffOpponentSwitchInHealthboxSlideElapsed, sceneOffOpponentSwitchInLagElapsed,
-  sceneOffOpponentSwitchInVisualDelay, sceneOffPlayerForcedSwitchInDuration, sceneOffPlayerForcedSwitchInHealthboxSlideElapsed,
+  sceneOffOpponentSwitchInVisualDelay, sceneOffPlayerForcedSwitchInDuration,
+  SCENE_OFF_SHINY_SEND_IN_MINIMUM_AFTER_BALL_OPEN, SCENE_ON_SHINY_SEND_IN_MINIMUM_AFTER_BALL_OPEN, sendInShiny, sceneOffPlayerForcedSwitchInHealthboxSlideElapsed,
   sceneOffPlayerForcedSwitchInVisualDelay, sceneOnPlayerForcedSwitchInDuration,
 } from "./switchInTail.ts";
 
@@ -1078,6 +1079,8 @@ export type BattleResolutionPresentationCommand =
       skipFrontAnimation?: true;
       /** offs152: Scene OFF long-nickname lag frame -- from this elapsed on the send-in visuals run one frame late. */
       sendInLagElapsed?: number;
+      /** msp1: the incoming mon is shiny (`sendInShiny`): `TryShinyAnimation` plays SE_SHINY after the ball opens and the controller waits for the star animation (src/engine/switchInTail.ts). */
+      shiny?: true;
       /** ais3: an AI voluntary switch's send-in (2 frames late as a whole; its Scene OFF release tint ramp starts like Scene ON's). */
       aiSwitch?: true;
       /** btp3: the player's Baton Pass send-in (BattleScript_EffectBatonPass); its party-menu ball-open SE and cry run `BATON_PASS_PARTY_SEND_OUT_SOUND_LEAD_FRAMES` earlier than a faint replacement's. */
@@ -5486,6 +5489,22 @@ export function switchInTiming(
   const duration = sceneOn ? opponentSwitchInDuration(species) : sceneOffOpponentSwitchInDuration(species, nickname);
   return Object.freeze({ minimumFrames: duration - SWITCH_IN_WAITSTATE_HOLD_FRAMES });
 }
+/** The ball-open elapsed of a `switch-in` command (battleStartSounds.emitMidBattleSwitchSounds: 17 for the opponent + the visual delay, + 1 for a Scene ON drag). */
+export function switchInBallOpenElapsed(command: Pick<Extract<BattleResolutionPresentationCommand, { type: "switch-in" }>, "battler" | "sendInVisualDelay" | "forcedSceneOnDrag">): number {
+  return (command.battler === 0 ? 47 : 17) + (command.sendInVisualDelay ?? 0) + (command.forcedSceneOnDrag === true ? 1 : 0);
+}
+function shinyOpponentSendIn(
+  command: Extract<BattleResolutionPresentationCommand, { type: "switch-in" }>,
+  sceneOn: boolean,
+): Extract<BattleResolutionPresentationCommand, { type: "switch-in" }> {
+  const after = sceneOn ? SCENE_ON_SHINY_SEND_IN_MINIMUM_AFTER_BALL_OPEN : SCENE_OFF_SHINY_SEND_IN_MINIMUM_AFTER_BALL_OPEN;
+  const minimum = Math.max(command.timing.minimumFrames, switchInBallOpenElapsed(command) + after);
+  return Object.freeze({
+    ...command,
+    shiny: true as const,
+    timing: minimum === command.timing.minimumFrames ? command.timing : Object.freeze({ ...command.timing, minimumFrames: minimum }),
+  });
+}
 /**
  * ISSUES #78 slice 4: the real `CONTROLLER_RETURNMONTOBALL` receipt's
  * 32-frame lifetime (`returnatktoball` -> `PlayerHandleReturnMonToBall` ->
@@ -9485,14 +9504,16 @@ export function projectBattleResolutionCommands(
           })(),
         } : {}),
       });
-      commands.push(aiSwitchLead === 0 ? sendIn : Object.freeze({
+      const leadSendIn = aiSwitchLead === 0 ? sendIn : Object.freeze({
         ...sendIn,
         aiSwitch: true as const,
         timing: Object.freeze({ ...sendIn.timing, minimumFrames: sendIn.timing.minimumFrames + aiSwitchLead }),
         sendInVisualDelay: (sendIn.sendInVisualDelay ?? 0) + aiSwitchLead,
         healthboxSlideElapsed: (sendIn.healthboxSlideElapsed ?? 0) + aiSwitchLead,
         ...(sendIn.sendInLagElapsed === undefined ? {} : { sendInLagElapsed: sendIn.sendInLagElapsed + aiSwitchLead }),
-      }));
+      });
+      // msp1: a shiny foe's controller waits for the gold stars (SE_SHINY at ball-open + 74), ending at a ball-relative row when that is later than its own tail.
+      commands.push(battler === 1 && sendInShiny(incoming.field.personality) ? shinyOpponentSendIn(leadSendIn, sceneOn) : leadSendIn);
       if (battler === 0 && sendInLabel === "BattleScript_FaintedMonSendOutNew") playerSendInEnd = commands.length;
       if (battler === 1 && sendInLabel === "BattleScript_FaintedMonSendOutNew") foeSendInEnd = commands.length;
     }

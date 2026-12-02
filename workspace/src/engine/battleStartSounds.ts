@@ -12,7 +12,7 @@ import {
   generatedPlayerVisualLag,
 } from "./battleScene.ts";
 import type { BattleResolutionPresentationCommand, BattleResolutionPresentationState, PartyBallState } from "./battleResolutionPresentation.ts";
-import { sceneOffPlayerForcedSwitchInDuration, sceneOnPlayerForcedSwitchInDuration } from "./switchInTail.ts";
+import { SHINY_SE_AFTER_BALL_OPEN, sceneOffPlayerForcedSwitchInDuration, sceneOnPlayerForcedSwitchInDuration } from "./switchInTail.ts";
 import { emitOpponentPartySummarySounds } from "./midBattleOpponentPartySummary.ts";
 import type { FactoryBattleStartIntroState } from "./factoryBattleStartIntro.ts";
 import { BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS } from "./battleScriptSourceConstants.ts";
@@ -26,8 +26,11 @@ import {
   SE_BALL_TRAY_EXIT,
   cryModeFor,
   handleLowHpMusicChange,
+  SE_PAN_OPPONENT,
+  SE_PAN_PLAYER,
   playBallOpenSe,
   playSelectSe,
+  playShinySe,
   playSendOutCry,
   scheduleAfter,
   startBattleBgm,
@@ -219,6 +222,7 @@ export function emitMidBattleSwitchSounds(
   const open = (command.battler === 0 ? SWITCH_IN_BALL_OPEN_ELAPSED_PLAYER : SWITCH_IN_BALL_OPEN_ELAPSED_OPPONENT)
     + (command.sendInVisualDelay ?? 0) + (command.forcedSceneOnDrag === true ? 1 : 0);
   if (crossed(open)) playBallOpenSe();
+  if (command.shiny === true && crossed(open + SHINY_SE_AFTER_BALL_OPEN)) playShinySe(command.battler === 0 ? SE_PAN_PLAYER : SE_PAN_OPPONENT);
   if (crossed(open + SWITCH_IN_CRY_AFTER_BALL_OPEN)) {
     const { incoming } = command;
     const hitMarker = after!.segments[after!.segmentIndex]?.beforeRules?.rulesContext.hitMarker;

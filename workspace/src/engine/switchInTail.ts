@@ -208,3 +208,25 @@ export function playerFaintReplacementSendOutTiming(input: Readonly<{
 const MAGBY_SEND_IN_BALL_SPAWN = 96;
 /** fsi1: the ball spawns 86 frames after the confirm plus one frame per printed glyph (print starts at 83, ends 3 + chars later; "Go! MAGBY!" = 10 -> 96). */
 const SCENE_OFF_PLAYER_SEND_IN_PRINT_START_TO_BALL_BASE = 86;
+
+/** Every Factory mon (both sides, `CreateFacilityMon`: OT_ID_PLAYER_ID) carries the player's trainer id as its OT id (ANCHOR_FACTORY_METADATA.playerTrainerId). */
+export const SEND_IN_OT_ID = 416_049_562;
+const SHINY_ODDS = 8;
+
+/** GET_SHINY_VALUE(otId, personality) < SHINY_ODDS (include/pokemon.h:371, constants/pokemon.h:94): `TryShinyAnimation`'s test. */
+export function sendInShiny(personality: number, otId: number = SEND_IN_OT_ID): boolean {
+  return ((otId >>> 16) ^ (otId & 0xffff) ^ (personality >>> 16) ^ (personality & 0xffff)) < SHINY_ODDS;
+}
+
+/**
+ * msp1 (ROM labs msp1-{rat,star}-{shiny,ctl}-{on,off}; ISSUES #219): a shiny OPPONENT send-in (`SwitchIn_TryShinyAnim` -> `TryShinyAnimation` ->
+ * `Task_ShinyStars`, battle_anim_throw.c:2228) plays SE_SHINY (102, pan +63) 74 rows after SE_BALL_OPEN, the same in both scenes and for RATTATA and
+ * STARLY. `SwitchIn_ShowHealthbox` then waits for the whole star animation, so the controller release (`FaintedMonSendOutNew+0x10` ex0) is a
+ * species-free ball-relative row, ball-open + 132 in both scenes (ROM 1237 for ball-open 1105 OFF, 987 for 855 ON, both species), and the
+ * command's `minimumFrames` is fitted per scene (OFF 131, ON 124 after ball-open) so that, with the settle / next-print holds added later, the next
+ * ROM rows land (OFF print 1285, ON held-item SE 1008).
+ * A slower species' own tail (Scene ON front animation / OFF cry) still wins when later.
+ */
+export const SHINY_SE_AFTER_BALL_OPEN = 74;
+export const SCENE_OFF_SHINY_SEND_IN_MINIMUM_AFTER_BALL_OPEN = 131;
+export const SCENE_ON_SHINY_SEND_IN_MINIMUM_AFTER_BALL_OPEN = 124;
