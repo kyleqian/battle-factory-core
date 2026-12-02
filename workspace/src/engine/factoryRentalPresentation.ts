@@ -12,6 +12,7 @@ import {
   type FactoryCorpusPartyInstance,
 } from "./factoryCorpusParty.ts";
 import type { MonGender } from "./monGender.ts";
+import { SEND_IN_OT_ID } from "./shinyMon.ts";
 import { expandRomGlyphCodes } from "./font.ts";
 
 import draftPoolHeaderData from "../data/gen/draft-pool-header.json" with { type: "json" };
@@ -74,6 +75,12 @@ export type LiveBattleMemberView = Readonly<{
   moves: readonly number[];
   pp: readonly number[];
   ailment: SummaryAilment | null;
+  /**
+   * The live party member's own identity (gPlayerParty is the summary's truth). Production parties are their rental records, so this
+   * only matters for a staged lab party whose mons no record can express: the species, personality and level are laid over the record.
+   * The record's nature, ability, stats and experience stay (approximate text; the picture, name, number and types are the mon's).
+   */
+  identity?: Readonly<{ species: string; personality: number; level: number }>;
 }>;
 
 export type FactoryRentalPresentation = Readonly<{
@@ -264,6 +271,35 @@ function presentedItem(itemId: number): FactoryRentalPresentation["item"] {
  * The rental's presentation with the live battle party laid over it (sum241): current HP, held item, moves with their current
  * PP, and the ailment. Identity, nature, ability, stats and experience stay the record's (Factory mons never level).
  */
+function withLiveIdentity(
+  presentation: FactoryRentalPresentation,
+  identity: NonNullable<LiveBattleMemberView["identity"]>,
+): FactoryRentalPresentation {
+  const base = identity.species === presentation.species ? presentation : (() => {
+    const header = SPECIES_HEADERS.get(identity.species);
+    const info = SPECIES_INFO.get(identity.species);
+    const types = info?.types ?? SPECIES_TYPES.get(identity.species);
+    if (!header || !types) throw new Error(`live summary identity ${identity.species} has no species header / types`);
+    return {
+      ...presentation,
+      species: identity.species,
+      name: header.name,
+      category: header.category,
+      dexNumber: info?.dexNumber ?? null,
+      types: Object.freeze([...types]),
+      frontPicSpecies: identity.species.replace(/^SPECIES_/, ""),
+    };
+  })();
+  // A mon that is not its record (a lab party) carries the staging OT id, not the record's draft-time player id.
+  const isRecord = identity.species === presentation.species && identity.personality === presentation.personality;
+  return Object.freeze({
+    ...base,
+    personality: identity.personality,
+    level: identity.level,
+    source: Object.freeze({ ...base.source, personality: identity.personality, ...(isRecord ? {} : { otId: SEND_IN_OT_ID }) }),
+  });
+}
+
 export function withLiveBattleMember(
   presentation: FactoryRentalPresentation,
   live: LiveBattleMemberView,
@@ -273,8 +309,9 @@ export function withLiveBattleMember(
     if (!move) throw new Error(`Factory rental has no summary move info for id ${moveId}`);
     return Object.freeze({ ...move, currentPp: live.pp[index] ?? 0, maxPp: move.pp });
   }) as unknown as FactoryRentalPresentation["moves"];
+  const identity = live.identity === undefined ? presentation : withLiveIdentity(presentation, live.identity);
   return Object.freeze({
-    ...presentation,
+    ...identity,
     item: presentedItem(live.item),
     moves: Object.freeze(moves),
     stats: Object.freeze({ ...presentation.stats, hp: live.hp, maxHp: live.maxHP }),

@@ -55,6 +55,7 @@ import summaryMarkingsData from "../assets/gen/summary-markings.json" with { typ
 import summaryButtonsData from "../assets/gen/summary-buttons.json" with { type: "json" };
 import summaryBallData from "../assets/gen/summary-ball.json" with { type: "json" };
 import frontSpritesData from "../assets/gen/front-sprites.json" with { type: "json" };
+import { SEND_IN_OT_ID, monShinyPalette, sendInShiny } from "./shinyMon.ts";
 import { frontPixels } from "./monPicPixels.ts";
 import { SPECIES_SPINDA_SYMBOL, spindaSpottedTileset } from "./spindaSpots.ts";
 import fontNormalData from "../data/gen/font-normal.json" with { type: "json" };
@@ -122,6 +123,23 @@ function summaryFrontSprite(species: string, personality: number): { tileset: Ti
   return opponent && { tileset: opponent.tileset, animationFrame1: opponent.frame2, palette: opponent.palette };
 }
 const summarySpindaTilesets = new Map<number, TileGrid>();
+
+/** IsMonShiny (pokemon_summary_screen.c:2762) / GetMonSpritePalStructFromOtIdPersonality: the record's OT id (the Factory's own player id when a record carries none). */
+function summaryRentalShiny(rental: FactoryRentalPresentation): boolean {
+  return sendInShiny(rental.personality, rental.source.otId ?? SEND_IN_OT_ID);
+}
+
+/** SetMonPicBackgroundPalette(TRUE): SetBgTilemapPalette(3, 1, 4, 8, 8, 5) recolours the portrait frame's 8x8 BG3 tiles with palette 5. */
+function withShinyPortraitFrame(tilemap: SummaryTilemap): SummaryTilemap {
+  const entries = tilemap.entries.slice();
+  for (let y = 4; y < 12; y += 1) {
+    for (let x = 1; x < 9; x += 1) {
+      const index = y * tilemap.width + x;
+      entries[index] = { ...entries[index]!, palette: 5 };
+    }
+  }
+  return { ...tilemap, entries };
+}
 
 /**
  * palette.c BlendPalette over the mon's 16 OBJ colours: each BGR555 component moves (target - c) * coefficient >> 4 toward the
@@ -202,6 +220,8 @@ const WIN_MOVES_PP = { x: 192, y: 32 };
 // literal palette indices - NOT the same table, see §7's memo caveat).
 const COLOR_0: TextColors = { bg: 0, fg: 1, shadow: 2 };
 const COLOR_1: TextColors = { bg: 0, fg: 3, shadow: 4 };
+/** sTextColors[7]: the dex number of a shiny mon (PrintTextOnWindow(..., 7)). */
+const COLOR_SHINY_DEX: TextColors = { bg: 0, fg: 7, shadow: 8 };
 const COLOR_MALE: TextColors = { bg: 0, fg: 7, shadow: 8 };
 const COLOR_FEMALE: TextColors = { bg: 0, fg: 9, shadow: 10 };
 const MEMO_NATURE_COLOR: TextColors = { bg: 0, fg: 5, shadow: 6 };
@@ -390,6 +410,8 @@ function compose(
     readonly spriteSlot?: number;
     readonly typeSlot?: number;
     readonly monInfoSlot?: number;
+    /** Slot whose shininess recolours the portrait frame: SetBgTilemapPalette's BG3 copy lands one callback after PrintMonInfo's window text (ROM, shn2). */
+    readonly portraitFrameSlot?: number;
     readonly abilitySlot?: number;
     readonly memoSlot?: number;
     /** Slot owned by PrintPageSpecificText (moves/stats), one task state after PrintMonInfo. */
@@ -424,12 +446,17 @@ function compose(
   // see §2/§7's BG-layering note: for a static Info render, BG1/BG2 sit
   // scrolled off-screen and can be ignored entirely).
   const chromePage = destinationChromeInstalled ? page : underlyingPage ?? "info";
-  const infoTilemap =
+  const plainInfoTilemap =
     destinationChromeInstalled
       ? infoBgWithPagination(page)
       : underlyingPage
         ? infoBgWithPagination(underlyingPage)
         : summaryBg.pages.info;
+  // PrintNotEggInfo (PrintMonInfo's slot) picks the portrait frame's palette and the dex number's colour from IsMonShiny.
+  const monInfoRental = rentals[monReplacement.monInfoSlot ?? selectedSlot];
+  const monInfoShiny = monInfoRental !== undefined && summaryRentalShiny(monInfoRental);
+  const frameRental = rentals[monReplacement.portraitFrameSlot ?? monReplacement.monInfoSlot ?? selectedSlot];
+  const infoTilemap = frameRental !== undefined && summaryRentalShiny(frameRental) ? withShinyPortraitFrame(plainInfoTilemap) : plainInfoTilemap;
   drawTileBgFaded(fb, { tileset: summaryBg.tileset, tilemap: infoTilemap, subpalettes: summaryBg.subpalettes }, bgY);
   if (underlyingPage && underlyingPage !== "info") {
     drawTileBgFaded(
@@ -505,7 +532,10 @@ function compose(
   // all flipped, unlike the draft screen's unflipped ball-open pic).
   const spriteRental = rentals[spriteSlot]!;
   if (!spriteRental) throw new Error(`summary sprite rental slot ${spriteSlot} is unavailable`);
-  const frontSprite = summaryFrontSprite(spriteRental.frontPicSpecies, spriteRental.personality);
+  const plainFrontSprite = summaryFrontSprite(spriteRental.frontPicSpecies, spriteRental.personality);
+  // GetMonSpritePalStructFromOtIdPersonality: the portrait loads gMonShinyPaletteTable[species] for a shiny mon (a missing entry keeps the plain palette).
+  const shinyPalette = summaryRentalShiny(spriteRental) ? monShinyPalette(spriteRental.frontPicSpecies) : undefined;
+  const frontSprite = plainFrontSprite && shinyPalette ? { ...plainFrontSprite, palette: shinyPalette as RgbColor[] } : plainFrontSprite;
   const hFlip = summaryFrontSpriteIsFlipped(spriteRental.frontPicSpecies);
   // Every Battle Frontier species has a front pic (summaryFrontSprite). A
   // generated rental keeps its exact front-pic identity in state and never
@@ -642,14 +672,15 @@ function compose(
   }
 
   // gText_NumberClear01 = "{NO}{CLEAR 1}" + the zero-padded dex number.
-  const noGlyphWidth = drawGlyphCode(fb, GLYPH_CODE_NO, WIN_DEX_NUMBER.x, WIN_DEX_NUMBER.y + 1, COLOR_1, summaryBg.subpalettes[PAL7]!, bgY);
+  const dexColors = monInfoShiny ? COLOR_SHINY_DEX : COLOR_1;
+  const noGlyphWidth = drawGlyphCode(fb, GLYPH_CODE_NO, WIN_DEX_NUMBER.x, WIN_DEX_NUMBER.y + 1, dexColors, summaryBg.subpalettes[PAL7]!, bgY);
   const CLEAR_1_WIDTH = 1;
   if (rental.dexNumber !== null) {
     text(
       String(rental.dexNumber).padStart(3, "0"),
       WIN_DEX_NUMBER.x + noGlyphWidth + CLEAR_1_WIDTH,
       WIN_DEX_NUMBER.y + 1,
-      COLOR_1,
+      dexColors,
       PAL7,
     );
   }
@@ -1104,6 +1135,7 @@ export function renderSummaryMonTransition(
       spriteSlot: spriteIsNew ? transition.toSlot : transition.fromSlot,
       typeSlot: elapsed >= 17 ? transition.toSlot : transition.fromSlot,
       monInfoSlot: elapsed >= 18 ? transition.toSlot : transition.fromSlot,
+      portraitFrameSlot: elapsed >= 19 ? transition.toSlot : transition.fromSlot,
       abilitySlot: elapsed >= 19 ? transition.toSlot : transition.fromSlot,
       memoSlot: elapsed >= 20 ? transition.toSlot : transition.fromSlot,
       pageTextSlot:

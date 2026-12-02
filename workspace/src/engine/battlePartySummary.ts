@@ -16,6 +16,7 @@
 // - Return: CB2_ReturnToPartyMenuFromSummaryScreen (party_menu.c:2790-2795) re-inits the menu on gLastViewedMonIndex with
 //   PARTY_MSG_DO_WHAT_WITH_MON and Task_TryCreateSelectionWindow, i.e. the action window is open again, cursor on its first row.
 import type { GbaButton } from "../input.ts";
+import speciesNamesData from "../data/gen/species-names.json" with { type: "json" };
 import type { BattleStatus, FactoryRentalParty } from "./battleScenario.ts";
 import type { BattleScriptPartyMemberState } from "./battleScriptRulesContext.ts";
 import {
@@ -45,6 +46,8 @@ import {
   requestSummaryScreenExit,
   type SummaryScreenState,
 } from "./summaryScreen.ts";
+
+const SPECIES_NAMES = (speciesNamesData as { species: Array<{ species: string }> }).species;
 
 /** Which first row the action window lists: ACTIONS_SHIFT (voluntary) or ACTIONS_SEND_OUT (forced send-out). */
 export type BattlePartyActions = "shift" | "sendOut";
@@ -126,6 +129,7 @@ export function liveSummaryViewFromPartyMember(member: BattleScriptPartyMemberSt
     moves: member.moves,
     pp: member.pp,
     ailment: summaryAilmentFromStatus1(member.hp, member.status1),
+    identity: Object.freeze({ species: SPECIES_NAMES[member.species]!.species, personality: member.personality, level: member.level }),
   });
 }
 
