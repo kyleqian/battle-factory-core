@@ -3337,9 +3337,10 @@ function heldItemEffectAfterEnd2PrintLead(events: readonly BattleKernelSemanticE
  *   `_Ret+0x7` 757, first SE 765 = start + 8 + 6 (the same 6 as an item after the RAIN_CONTINUES animation, `HELD_ITEM_EFFECT_IDLE_CONTROLLER_EARLY_ROWS`).
  */
 export const HELD_ITEM_EFFECT_AFTER_TURN_DMG_LEAD_FRAMES = 10;
+export const HELD_ITEM_EFFECT_AFTER_TURN_DMG_BAR_FLOOR_ROWS = 25;
 export const HELD_ITEM_EFFECT_AFTER_FAINT_ATTACKER_PRINT_LEAD_FRAMES = 12;
 export const HELD_ITEM_EFFECT_AFTER_RAIN_STOP_PRINT_LEAD_FRAMES = 6;
-function heldItemEffectAfterEndTurnTailLead(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
+function heldItemEffectAfterEndTurnTailLead(events: readonly BattleKernelSemanticEvent[], index: number, tickBarRows: number | null = null): number | null {
   const previous = index > 0 ? events[index - 1]! : null;
   if (previous === null) return null;
   const label = previous.provenance?.sourceLabel;
@@ -3347,6 +3348,9 @@ function heldItemEffectAfterEndTurnTailLead(events: readonly BattleKernelSemanti
     for (let at = index - 2; at >= 0 && at >= index - 5; at -= 1) {
       const sourceLabel = events[at]!.provenance?.sourceLabel;
       if (sourceLabel === "BattleScript_BurnTurnDmg") return HELD_ITEM_EFFECT_AFTER_TURN_DMG_LEAD_FRAMES;
+      if (sourceLabel === "BattleScript_PoisonTurnDmg") {
+        return tickBarRows === null ? null : Math.max(HELD_ITEM_EFFECT_AFTER_TURN_DMG_LEAD_FRAMES, HELD_ITEM_EFFECT_AFTER_TURN_DMG_BAR_FLOOR_ROWS - tickBarRows);
+      }
       if (sourceLabel !== "BattleScript_DoTurnDmg" && sourceLabel !== "BattleScript_DoStatusTurnDmg") return null;
     }
     return null;
@@ -3359,6 +3363,25 @@ function heldItemEffectAfterEndTurnTailLead(events: readonly BattleKernelSemanti
     return instructions[pc + 1]?.opcodeName === "B_SCR_OP_WAITMESSAGE" && instructions[pc + 2]?.opcodeName === "B_SCR_OP_JUMPIFBYTE" ? HELD_ITEM_EFFECT_AFTER_RAIN_STOP_PRINT_LEAD_FRAMES : null;
   }
   return null;
+}
+/**
+ * hic2 (ROM probes t2k4 T2W s1397 d10, T2V s2746 d5-class; the weather-end prints are `printstring` / `printfromtable`, `waitmessage LONG`, `end2`, the End2 shape above): an item chain
+ * after a Sunlight-faded / sandstorm- or hail-ends print is a CONTINUE chain the generic 9-row lead started 4 rows late; its `_Ret+0x7` is 5 rows after the wait like
+ * `HELD_ITEM_EFFECT_AFTER_END2_PRINT_LEAD_FRAMES`. Scene ON only (the caller).
+ */
+export const WEATHER_END_PRINT_SCRIPTS: ReadonlySet<string> = new Set(["BattleScript_SunlightFaded", "BattleScript_SandStormHailEnds"]);
+function heldItemEffectAfterWeatherEndPrintLead(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
+  const label = index > 0 ? events[index - 1]!.provenance?.sourceLabel : undefined;
+  return label !== undefined && WEATHER_END_PRINT_SCRIPTS.has(label) ? heldItemEffectAfterEnd2PrintLead(events, index) : null;
+}
+/**
+ * hic2 (ROM labs hic2-thrash-persim-s{1,2,3}-on, a Thrash holder's confusion cured by its own Persim / Lum Berry; T2S s6683 d5 / T2P s7640 d15 class): `BattleScript_ThrashConfuses`
+ * (`chosenstatus2animation`, `printstring`, `waitmessage LONG`, `end2`) -> `BerryCureConfusionRet+0x7` is 4 rows sooner than the after-print formula gives (ROM print 1976 -> SE 152 2095 = 119 rows, engine 123): lead 6.
+ */
+export const HELD_ITEM_EFFECT_AFTER_THRASH_CONFUSES_LEAD_FRAMES = 6;
+function heldItemEffectAfterThrashConfusesLead(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
+  if (!CONFUSION_CURE_BERRY_SCRIPTS.has(events[index]!.provenance?.sourceLabel ?? "")) return null;
+  return index > 0 && events[index - 1]!.payload.kind === "message" && events[index - 1]!.provenance?.sourceLabel === THRASH_CONFUSES_SCRIPT ? HELD_ITEM_EFFECT_AFTER_THRASH_CONFUSES_LEAD_FRAMES : null;
 }
 function heldItemEffectAfterSpeedBoostPrintLead(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
   const print = index > 0 ? events[index - 1]! : null;
@@ -3519,7 +3542,7 @@ function heldItemEffectMessageToMoveEndRows(events: readonly BattleKernelSemanti
   if (print < 0 || print === index - 1 || events[print]!.payload.kind !== "message") return null;
   if (!HELD_ITEM_AFTER_EFFECT_MESSAGE_SCRIPTS.has(events[print]!.provenance?.sourceLabel ?? "")) return null;
   // shb2: only the Shell Bell's item script; Cheri Berry's cure after the same message keeps its own lead (hie1-cheri)
-  if (events[print]!.provenance?.sourceLabel === PARALYSIS_SCRIPT && events[index]!.provenance?.sourceLabel !== "BattleScript_ItemHealHP_Ret") return null;
+  if (events[print]!.provenance?.sourceLabel === PARALYSIS_SCRIPT && events[index]!.provenance?.sourceLabel !== "BattleScript_ItemHealHP_Ret" && events[index]!.provenance?.sourceLabel !== ITEM_HEAL_REMOVE_ITEM_SCRIPT) return null;
   let moveEnd = print + 1;
   while (moveEnd < index && events[moveEnd]!.provenance?.sourceLabel !== "BattleScript_MoveEnd") moveEnd += 1;
   const programCounter = events[print]!.provenance?.programCounter;
@@ -3536,6 +3559,16 @@ function heldItemEffectMessageToMoveEndRows(events: readonly BattleKernelSemanti
 export const HELD_ITEM_AFTER_EFFECT_MESSAGE_LEAD_ROWS = 1;
 const STATUS_ICON_RET_SCRIPT = "BattleScript_UpdateEffectStatusIconRet";
 const PARALYSIS_SCRIPT = "BattleScript_MoveEffectParalysis";
+/**
+ * hic2 (ROM labs hic2-bsfoe-sitrus-s{1,5}-on, a Sitrus Berry holder's own Body Slam paralysing: `printfromtable`, `waitmessage`, `updatestatusicon`, MoveEnd; T2S s6683 d5 / s9289 d1): the berry's
+ * `BattleScript_ItemHealHP_RemoveItem+0x7` follows the paralysis print (ROM s5: first SE 152 800 = command 781 + 8 + 11; the restart lead 15 was 4 rows late; the Shell Bell's message-to-MoveEnd formula gives 6, not this).
+ */
+export const HELD_ITEM_EFFECT_AFTER_PARALYSIS_REMOVE_ITEM_LEAD_FRAMES = 11;
+const ITEM_HEAL_REMOVE_ITEM_SCRIPT = "BattleScript_ItemHealHP_RemoveItem";
+function heldItemEffectAfterParalysisRemoveItemLead(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
+  if (events[index]!.provenance?.sourceLabel !== ITEM_HEAL_REMOVE_ITEM_SCRIPT) return null;
+  return heldItemEffectMessageToMoveEndRows(events, index) === null ? null : HELD_ITEM_EFFECT_AFTER_PARALYSIS_REMOVE_ITEM_LEAD_FRAMES;
+}
 const HELD_ITEM_AFTER_EFFECT_MESSAGE_SCRIPTS: ReadonlySet<string> = new Set(["BattleScript_DoRecoil", "BattleScript_AbsorbUpdateHp", "BattleScript_BrickBreakDoHit", "BattleScript_MoveEffectParalysis"]);
 /**
  * shb1 (ROM labs t2k16-mirror-on vs t2k16-mirrornone-on, T2X s4774 d4 / d12, T2V s3878 d6): the item chain after Mirror Coat's hit starts HELD_ITEM_AFTER_MIRROR_COAT_LEAD_ROWS rows
@@ -4342,9 +4375,10 @@ const REST_SOUND_LEAD_ROWS = 4;
  * fpr1: the opposite sign for Focus Punch 264 (-2, like Struggle / Rest): `Move_FOCUS_PUNCH` reaches its first `playsewithpan` after two loadspritegfx, `delay 1`, the IsContest / IsTargetPlayerSide task + jump pairs, waitbgfadein, monbg and setalpha;
  * the four body SEs are 2 rows early on the clock in the mechanic-focus-punch-*-on labs and T2 s1415 (every strike window -2).
  * ctr1: Mirror Coat 243 +1 (`Move_MIRROR_COAT`: setalpha, createsprite, `delay 10`, SE_M_REFLECT; its one body SE ran 1 row later than the ROM in dbk1-mc-{foe,plr}-on 371 / 379 and T2T s2882 d3).
+ * mix2: Memento 262 +7 (`Move_MEMENTO`: `setalpha; delay 1; createvisualtask; delay 1; createvisualtask; playsewithpan SE_M_PSYBEAM`: the first SE is script row 2; the ROM puts SE 189 / 200 / 189 9 rows after the attackanimation row, the engine 16; aud262-memento*-on labs, T2W s1397 d54).
  * btp1: Baton Pass 226 +4 (SE_M_BATON_PASS: attackstring -> ppreduce -> jumpifcantswitch -> attackanimation is a 3-instruction lead; every Baton Pass lab, either side: body SE ROM +0, was +4; T2U / T2V / T2X: 7 windows exactly +4).
  */
-const BODY_SOUND_LEAD_ROWS: ReadonlyMap<number, number> = new Map([[273, 5], [248, 5], [135, 5], [187, 4], [212, 3], [207, 3], [165, -2], [220, 4], [111, 4], [74, 4], [264, 2], [335, 3], [278, 5], [226, 4], [243, 1]]);
+const BODY_SOUND_LEAD_ROWS: ReadonlyMap<number, number> = new Map([[273, 5], [248, 5], [135, 5], [187, 4], [212, 3], [207, 3], [165, -2], [220, 4], [111, 4], [74, 4], [264, 2], [335, 3], [278, 5], [226, 4], [243, 1], [262, 7]]);
 function bdt1BodySoundLead(events: readonly BattleKernelSemanticEvent[], index: number, moveId: number, handoffHeld: boolean): { soundAgeLeadFrames?: number } {
   if (events[index]!.provenance?.sourceLabel === CHARGE_TURN_SCRIPT) return chargeTurnSoundLead(events, index);
   const lead = moveId === MOVE_REST ? REST_SOUND_LEAD_ROWS : BODY_SOUND_LEAD_ROWS.get(moveId);
@@ -8952,14 +8986,20 @@ export function projectBattleResolutionCommands(
       );
       const { lead: baseLead } = heldItemEffectExecutionsAndLead(events, index);
       const weatherPrevious = commands[commands.length - 1];
+      const tickPrevious = events[index - 1]?.payload;
+      const tickBarRows = tickPrevious?.kind === "hp-change" && tickPrevious.battler !== undefined
+        ? battleHealthBarAnimationFrames({ maxHp: (tickPrevious.battler === 0 ? currentField.player : currentField.opponent).maxHP, from: tickPrevious.from, to: tickPrevious.to }) + 1 : null;
       const idleWeatherEarlyRows = (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 && weatherPrevious?.type === "general-animation"
         ? HELD_ITEM_EFFECT_IDLE_CONTROLLER_EARLY_ROWS.get(weatherPrevious.animation) : undefined;
       const lead = commands.length === playerSendInEnd ? HELD_ITEM_EFFECT_AFTER_SEND_IN_LEAD_FRAMES
         : commands.length === foeSendInEnd && baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES ? HELD_ITEM_EFFECT_AFTER_FOE_SEND_IN_LEAD_FRAMES
         : idleWeatherEarlyRows !== undefined && baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES ? baseLead - idleWeatherEarlyRows
+        : heldItemEffectAfterWeatherEndPrintLead(events, index) !== null ? heldItemEffectAfterWeatherEndPrintLead(events, index)!
+        : heldItemEffectAfterThrashConfusesLead(events, index) !== null ? heldItemEffectAfterThrashConfusesLead(events, index)!
+        : baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES && heldItemEffectAfterParalysisRemoveItemLead(events, index) !== null ? heldItemEffectAfterParalysisRemoveItemLead(events, index)!
         : baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES
           ? heldItemEffectAfterStatusIconLead(events, index, weatherPrevious) ?? heldItemEffectAfterSpeedBoostPrintLead(events, index) ?? heldItemEffectAfterEnd2PrintLead(events, index)
-            ?? heldItemEffectAfterEndTurnTailLead(events, index) ?? heldItemEffectAfterPrintLead(events, index) ?? heldItemEffectAfterAsleepLead(events, index) ?? heldItemEffectAfterYawnSleepLead(events, index) ?? heldItemEffectAfterItemHealLead(events, index) ?? baseLead
+            ?? heldItemEffectAfterEndTurnTailLead(events, index, tickBarRows) ?? heldItemEffectAfterPrintLead(events, index) ?? heldItemEffectAfterAsleepLead(events, index) ?? heldItemEffectAfterYawnSleepLead(events, index) ?? heldItemEffectAfterItemHealLead(events, index) ?? baseLead
         : baseLead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && events[index - 1]?.provenance?.sourceLabel === "BattleScript_RainContinuesOrEnds" && heldItemEffectAfterEndTurnTailLead(events, index) !== null
           ? heldItemEffectAfterEndTurnTailLead(events, index)!
         : baseLead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && CONFUSION_CURE_BERRY_SCRIPTS.has(event.provenance?.sourceLabel ?? "") && heldItemEffectAfterPrintLead(events, index) !== null

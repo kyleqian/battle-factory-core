@@ -313,6 +313,8 @@ describe("audio probe fixtures", () => {
       "intro-yoshi-off-window.json",
       "intro-yoshi-on-window.json",
       "loss-terminal-window.json",
+      "lov1-cutecharm-s3.json",
+      "lov1-leechseed-lowhp-player.json",
       "lowhp-faint-off-window.json",
       "lowhp-faint-window.json",
       "lowhp-off-window.json",
