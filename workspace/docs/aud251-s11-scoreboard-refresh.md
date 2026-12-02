@@ -1384,3 +1384,63 @@ Base fold-c `401e0a527`. One rule fitted (the end-turn item heal after the check
 PAPERCUT: `--match-damage` in `labCompare.sh` matches hp changes only, so a lab whose cost depends on a proc (Static / Flame Body roll, secondary effect) can be "damage same" and still have the engine and ROM on different proc outcomes; no flag reports the proc outcome, ~40 min lost to by-hand `scriptrows.py` checks.
 PAPERCUT: there is no tool that prints the ROM script labels per frame next to the hp events (I wrote `tools/integration/cab1/scriptrows.py`); every "which rows did the ROM run" question otherwise goes through hand-reading the `.rom.json`.
 PAPERCUT: `reference/pokeemerald` is a symlink into `../vendor`, so `grep -r` through the worktree path returns nothing silently; use `/srv/pokebench/vendor/pokeemerald` directly, ~5 min lost.
+
+## t2q1 (ts lane, main tree; measurement + tools only; T2Q drawn, held-out switch, T2R window leads)
+
+Base master `cf21b5bea` (tree untouched by this step: `git diff cf21b5bea -- src tests` empty). Supervisor decision (recorded, reversible): for the NEXT run T2R (23 seeds, never moved: ON 2,548 / OFF 237 while the tuning corpora fell about 5 %) becomes a tuning corpus and a fresh held-out corpus T2Q is drawn now. The CURRENT run keeps treating T2R as held out.
+
+### 1. T2Q draw (tools/integration/t2q1/{drawSeeds.py,runq.sh})
+
+`drawSeeds.py` is `t2r2/drawSeeds.py` with `random.Random(20261208)` and T2R's 24 candidate seeds added to the excluded set (Brain seeds `seed % 49 in {26, 33}`, duplicates and every seed of every corpus were already excluded). `runq.sh SC CUTOFF [TARGET=16]` is `t2r2/runq.sh` with the dir `.integration/evidence/t2q1/corpus` (`T2Q_DIR` overrides): romDriveSeed.sh chain (stop = outcome, all states matched, no divergence, frozen timeline = drive) -> aligned check -> `aud248RunSeed.sh` sound pass, one ON and one OFF queue in parallel (nice -n 10, `nohup setsid`).
+
+T2Q seeds (16 per scene, identical lists, 0 rejected; draw order): **8373 2739 8777 5977 5185 1921 7342 3833 9846 8490 8648 9823 4333 9350 7170 9726**. Next candidates if a seed is ever dropped: 6426 6059 1090 ... (`drawSeeds.py` prints them). Queue wall time about 59 min ON, about 41 min OFF.
+
+### 2. Held-out switch (score9.sh, table.py, tools/integration/README.md)
+
+`SCORE9_HELDOUT=t2r` (default, the current run) or `t2q` (next run), stored as `heldout=` in `OUT/args` and `"heldout"` in `totals.json`; `--table` re-reads it (env first, then the args file, then `t2r`, so old run dirs render as they were run).
+
+- `t2r` mode: T2R held out (totals only, aligned 23), T2Q "reserved (totals only)" (aligned 16, not in the default corpus list, outside both tuning sums). Same numbers and labels as before for the ten tuning corpora + T2P.
+- `t2q` mode: T2Q held out (totals only, aligned 16) and in the default list; T2R is a tuning corpus (aligned 23) inside both sums; the sum labels read "tuning corpora (no T2P, no T2Q/T2R)" accordingly.
+- Start the next run with `SCORE9_HELDOUT=t2q tools/integration/score9/score9.sh NAME`. Old NAME dirs stay readable (checked on `score9/t2r2-base` in both modes, then re-rendered in the default mode: its totals.md / json show `"heldout": "t2r"` again).
+
+### 3. Totals on master `cf21b5bea` (score9 runs `t2q1-r` and `t2q1-q`, totals only)
+
+| corpus | scene | exact | offset | missing | extra | mass | mass per matched row |
+|---|---|---:|---:|---:|---:|---:|---:|
+| T2R (23), held out in this run | ON | 3,874 | 911 | 0 | 0 | 2,548 | 0.53 |
+| T2R (23) | OFF | 875 | 120 | 0 | 0 | 237 | 0.24 |
+| T2Q (16), reserved | ON | 3,095 | 1,237 | 6 | 0 | 4,708 | 1.09 |
+| T2Q (16) | OFF | 650 | 122 | 0 | 0 | 337 | 0.44 |
+| tuning (ten corpora, incl. T2P, t2k24 reference) | ON / OFF | | | | | 7,549 / 1,367 | about 0.26 / 0.26 |
+
+T2R against `t2r2-base` (the previous run): ON -18, OFF -12 mass (unchanged to within the folds since). T2Q is the harder corpus: ON mass per row is about 4x the tuning figure and 2x T2R's, OFF about 1.7x. 16 aligned seeds each scene, the aggregate is the only thing read: its "top differing rows" line shows 6 missing sound rows (se:177 x5, se:167 x1) ON. T2Q windows were NOT read, so no per-window information leaks into tuning; the supervisor should treat the missing se:177 / se:167 as held-out information (the first held-out run with missing rows; T2R and the tuning corpora have none).
+
+### 4. T2R window leads (T2R is a tuning corpus from the next run)
+
+Method as t2k23 / t2k24 (`tools/integration/t2q1/an9.sh t2q1-r t2r` = t2k22/an9.sh with a `[t2r]` / `[t2q]` / `[t2p]` SRC patch; `rank.py` / `wins.py` / `prevstep.py` with `T2Q1_CORPORA=t2r`; ROM probes by `t2k4/probe.sh` into `.integration/evidence/t2q1/an-t2r/p/{on,off}`, 20 probes; `sepair.py` pairs ROM / engine SE rows per id and prints the preceding ROM script). Windows with |step| >= 3 only: the D4 / VBlank |step| <= 2 constants are the excluded noise and are not leads. ON D4 share of mass 62 % (1,579 of 2,548); |step| >= 3 ON 969 (body-first-row 585 incl. Recover 392; held-item chain 208; end-of-turn tick 133; two-turn 31); OFF D4 53 %, |step| >= 3 OFF 111.
+
+Concentration: ON |step| >= 3 mass by seed s5211 414, s2540 136, s5387 92, s1333 72, s8922 70, s9708 41 (43 % is one seed); OFF s5387 47, s2540 26, s5211 12, s1333 9, s9743 9. Classes by kind: body-first-row (Recover, Dig, Water Pulse) and held-item chain dominate; by script: `SubstituteFade` / `EffectRestoreHp`, `ItemHealHP_*` / `WhiteHerbRet` / `BerryStatRaiseDoStatUp`, `SemiInvulnerableMiss`, `PoisonTurnDmg`, `MoveUsedIsFrozen`, `EffectSkillSwap`. Of these only the held-item chain (lead 2) and the poison-KO cry (lead 4) touch already-known excluded or known-lead classes; the rest are not in the t2k24 exclusion list and have no (or almost no) tuning windows. Not leads: D4 +2 move-body constants (Spike Cannon, Rock Slide, Earthquake), OFF party summary (excluded press phase), the OFF poison-KO cry (excluded Leech Seed drain-KO class family).
+
+1. **Recover after the foe's Substitute broke the same turn (T2R s5211: d15 +59 own 236, d11 -17, d20 -10, d13 -6, d17 -6; d21 Solar Beam / Steel Wing -7; ON 414 on one seed; fresh class, no Recover window with mass in the tuning corpora; `wins.py` on t2k24's `body:RECOVER` returns nothing).** ROM `BattleScript_SubstituteFade` -> `MoveEnd` -> `EffectRestoreHp` -> SE 140; the engine adds an extra b0 move-animation + sprite-visibility pair after the Substitute fade, so the heal animation row and its SE land +59 late at d15 (and -17 / -10 / -6 at the other Recover turns, where the signs follow how many rows the extra pair displaces). Site: not named (the Recover / `EffectRestoreHp` lead rows and the Substitute fade tail in `battleResolutionPresentation.ts`; to be located with the lab). Expected delta up to 414 ON, but one seed: promote only if the lab reproduces +59 outside s5211. Lab shape: ROM lab of foe Substitute broken by the player's hit, then the foe's Recover (and a Steel Wing / Solar Beam the next turn), Scene ON first.
+2. **Held-item / berry chain late after the item script: SE 152 / 228 / 102 +3 .. +14 (T2R s2369 d0 +3, s9949 d26 +4, s384 d27 +5, s6359 d7 +6, s1333 d12 +8, s8922 d3 +14 White Herb after Intimidate; 7 windows / 6 seeds, about 211 mass, all positive; known class: t2k24 lead 6 / hic1 Left 1, which has 7 tuning windows).** ROM `ItemHealHP_Ret` / `RemoveItem`, `WhiteHerbRet`, `BerryStatRaiseDoStatUp`: first SE 152 is 9 rows after the script start; the engine opens the chain after the previous print. The seven T2R windows have more mass than the seven tuning windows together and all point one way, so the T2R set fits the "after-message lead" term without the +4 / -7 split. Sites: as t2k24 lead 6 (`HELD_ITEM_AFTER_MESSAGE_LEAD_DELTA` / `_ON`, `HELD_ITEM_EFFECT_AFTER_PRINT_LEAD_FRAMES`, `HELD_ITEM_EFFECT_AFTER_ITEM_HEAL_LEAD_ROWS`). Expected delta about 211 ON. Lab shape: as t2k24 lead 6 plus White Herb after Intimidate / a stat drop (the +14).
+3. **Dig vs Dig, both semi-invulnerable (s1333 d20: Dig strike -20, tail 131; OFF -9).** ROM `SemiInvulnerableMiss` -> `PrintMoveMissed`: the engine ends the pair of strikes 20 rows early. `SemiInvulnerableMiss` appears in four tuning windows (t2k21 / t2k23 / t2k24, T2S), none with two diggers. Site: not named. Expected delta 155 ON + 9 OFF (one seed). Lab shape: `dgs1-*` with both sides Dig in the same turn.
+4. **Yawn sleep onset, then `PoisonTurnDmg` KO (s2540 d25: SE 148 -14 x8, mass 112; SE 16 -14; the Water Pulse -3 tail 117 is the same turn; OFF cry at the faint -13, 26).** ROM ends in `FaintAttacker`; the SE 148 here is the PSN tick, not the excluded CHARM row. `PoisonTurnDmg` is common in the tuning corpora but never as the last action before a KO with a sleeping partner. Near the excluded Leech Seed drain-KO cry class (cry at the faint), reached via poison. Expected delta 135 ON + 26 OFF (one seed). Lab shape: Yawn + poison on the same mon, poison tick KO (Scene ON and OFF).
+5. **`MoveUsedIsFrozen` (s5387 d2 Earthquake -12 / -13, mass 52, OFF -12; d18 Grass Whistle +3 and d23 Frustration +3, tail 55 each, OFF +5).** Mixed signs, no tuning window with this script, not in the exclusion list. Expected delta 92 ON + 47 OFF (one seed). Lab shape: a frozen mon's `MoveUsedIsFrozen` thaw print followed by its move, ON and OFF.
+6. **Skill Swap constant -12 (s9708 d57, SE 217 x6, mass 36).** ROM `EffectSkillSwap`; one tuning window (t2k22 T2U). Expected delta 36 ON.
+
+Alternates (ranked, not leads): Overheat +4 after a stat print (s2369 d0, 26), Body Slam -10 (s5387 d16, 20), `gen:202` -5 (s5211 d20), Minimize +5, Rest -9 (single windows).
+
+### Verification and identity
+
+Docs and tools only: `git diff cf21b5bea -- src tests` empty; no PROGRESS.md / ISSUES.md / ROADMAP.md / PAPERCUTS.md / handoff edit. No test, build, census or typecheck was run (the step forbids them; the brief's closing boilerplate "npm test and npm run build green, PROGRESS.md updated" contradicts that and the specific instructions govern). Committed: `tools/integration/t2q1/{drawSeeds.py,runq.sh,an9.sh,rank.py,wins.py,prevstep.py,sepair.py}`, `score9/{score9.sh,table.py}` and `tools/integration/README.md` (switch tested in both modes on `score9/t2r2-base`). Evidence (git-ignored): `.integration/evidence/t2q1/` (`corpus/`, `queue-{on,off}.log`, `an-t2r/`, `rank-*`, `prevstep-*`, `big3-t2r.txt`, `probe-{1,2,3}.log`) and `.integration/evidence/score9/t2q1-{r,q}/`.
+
+### Papercuts (this step)
+
+- `an9.sh` / `rank.py` / `wins.py` / `prevstep.py` hard-code the corpus list (still copied by hand; the t2q1 copies read `T2Q1_CORPORA`).
+- `probe.sh` stops with "ROM capture already exists" for a second decision of the same seed; `--force` is needed and the first decision's `cmp.txt` survives.
+- `ps | grep runq.sh` matches other sessions' command lines on this shared box: only my own PID files (`queue-{on,off}.pid`) are safe to wait on or kill.
+- The brief's closing boilerplate (npm test / build green, PROGRESS.md updated) contradicts the step's "no test, no PROGRESS.md" text; the step text was followed.
+
+PAPERCUT: `rank.py` / `wins.py` / `prevstep.py` / `an9.sh` take the corpus list from a hard-coded literal, so every new corpus is a sed copy (t2q1 added an env var in the copies only).
+PAPERCUT: `probe.sh` refuses a second decision on the same seed without `--force`, and the refusal text does not say that the first decision's `cmp.txt` is kept.
+PAPERCUT: the worker brief ends with "npm test and npm run build green ... PROGRESS.md updated" even for measurement-only steps that forbid both.
