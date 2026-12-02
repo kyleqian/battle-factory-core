@@ -4164,6 +4164,9 @@ function lockedContinuationPrintLead(
   if (!head && (event.payload.kind !== "message" || event.payload.messageId !== "STRINGID_USEDMOVE" || !LOCKED_CONTINUATION_PRINT_LABELS.has(event.provenance?.sourceLabel ?? ""))) return null;
   if ((beforeRules.battlers[1]!.status2 & BATTLE_SCRIPT_STATUS2_MASKS.STATUS2_MULTIPLETURNS) === 0) return null;
   if (previous?.provenance?.sourceLabel === "BattleScript_MoveEnd" || event.provenance?.instructionExecution === undefined) return null;
+  // rlc1 (T2P s7640 d27, labs rlc1-rollout-sh-s9): the "snapped out of confusion" head's own hold already runs to the ROM's used print (head glyph 1260 -> EffectRollout glyph 1364 = the engine's 105 rows), and the
+  // used print's execution u (69) counts that script's wait rows: 6 + u + 1 would count them twice (glyph and every later row +77).
+  if (previous?.payload.kind === "message" && previous.provenance?.sourceLabel === CONFUSION_ENDED_SCRIPT) return null;
   if (head) return { leadFrames: TWO_TURN_SECOND_PRINT_PRESS_ROWS + event.provenance.instructionExecution + LOCKED_CONTINUATION_EXTRA_ROWS };
   return { leadFrames: TWO_TURN_SECOND_PRINT_PRESS_ROWS + event.provenance.instructionExecution + LOCKED_CONTINUATION_EXTRA_ROWS };
 }
