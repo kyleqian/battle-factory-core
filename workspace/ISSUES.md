@@ -100,6 +100,10 @@ Hydro Pump / Cosmic Power / Calm Mind / Encore / Hypnosis / Blizzard, ROM hp com
 - **2026-11-30/12-01 run** (`docs/aud251-s11-scoreboard-refresh.md` "rec3" .. "itm1", rankings "t2k18" / "t2k19"): nine corpora, final ON / OFF mass T2 1,489 / 235, T2X 803 / 262,
   T2Y 718 / 116, T2Z 891 / 149, T2W 1,286 / 140, T2V 1,371 / 243, T2U 489 / 161, T2T 535 / 92, held-out T2S 1,724 / 271 (0 / 0 everywhere). Open, ranked in the handoff "Next work": the pft1 recipes
   (faint -> poison status animation, Endeavor), the player-side Intimidate send-in, the self-hit KO print, the Dream Eater swap tail, foe-Rest shapes, the OFF Roar drag print floor.
+- **2026-12-01/02 run** (`docs/aud251-s11-scoreboard-refresh.md` "rec4" .. "dgs1", rankings "t2k20" / "t2k21" / "t2k22"): ten corpora, final ON / OFF mass T2 1,375 / 224, T2X 687 / 234,
+  T2Y 636 / 94, T2Z 790 / 123, T2W 1,164 / 134, T2V 1,264 / 238, T2U 445 / 111, T2T 400 / 68, T2S (tunable since this run) 1,144 / 187, new held-out T2R 3,166 / 85 (0 / 0 everywhere). Open, ranked in the
+  handoff "Next work": the rcb2 recipe (OFF Rest -> Chesto print), T2R's mass (barely moved: per-seed check first), Fire Spin NVE -> Rock Blast, Overheat -> Cross Chop, Present -> Slash, the Future Sight KO bench,
+  the Dig strike-turn offsets, Sing's species-dependent body, the Leech Seed drain-KO cry.
 - **Bodies measured, not landed (lse3, docs/hpd1-hp-hold.md "lse3"):** Absorb +10, Mega Drain +8, Counter +5, Revenge +8, Recycle +4, Razor Wind charge / unleash +8 / +9 (+ ~5 turn-end rows of a
   locked continuation), Pound / Scratch / Tackle (+13 / +12 / +21; phy1m: outsideFactory, reachable only through Metronome; every Factory body is live in play, but 63.6 % of body commands have no audited lead, +6 .. +14 rows: `docs/phy1m-nonlive-bodies.md`), Wish (+14: the generic action-transition rows that `actionTransitionPauseFrames` drops in Scene ON
   when the anchor is the used print). hpf3 re-pinned Absorb / Revenge / Recycle / Razor Wind windows that these bodies now dominate.
