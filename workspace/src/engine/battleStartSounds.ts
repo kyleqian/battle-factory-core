@@ -222,7 +222,7 @@ export function emitMidBattleSwitchSounds(
   const open = (command.battler === 0 ? SWITCH_IN_BALL_OPEN_ELAPSED_PLAYER : SWITCH_IN_BALL_OPEN_ELAPSED_OPPONENT)
     + (command.sendInVisualDelay ?? 0) + (command.forcedSceneOnDrag === true ? 1 : 0);
   if (crossed(open)) playBallOpenSe();
-  if (command.shiny === true && crossed(open + SHINY_SE_AFTER_BALL_OPEN)) playShinySe(command.battler === 0 ? SE_PAN_PLAYER : SE_PAN_OPPONENT);
+  if (command.shiny === true && crossed(open + (command.battler === 0 ? SHINY_SE_AFTER_BALL_OPEN_PLAYER : SHINY_SE_AFTER_BALL_OPEN))) playShinySe(command.battler === 0 ? SE_PAN_PLAYER : SE_PAN_OPPONENT);
   if (crossed(open + SWITCH_IN_CRY_AFTER_BALL_OPEN)) {
     const { incoming } = command;
     const hitMarker = after!.segments[after!.segmentIndex]?.beforeRules?.rulesContext.hitMarker;

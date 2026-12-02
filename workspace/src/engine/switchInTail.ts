@@ -246,6 +246,12 @@ export const SCENE_OFF_SHINY_SEND_IN_MINIMUM_AFTER_BALL_OPEN = 131;
  */
 export const SHINY_SE_AFTER_BALL_OPEN_PLAYER = 75;
 export const PLAYER_SHINY_TURN_END_AFTER_BALL_OPEN = 115;
+/**
+ * par2 (ROM labs par2-pv-{shiny,ctl}-{on,off}: the player's VOLUNTARY switch to a shiny RATTATA, both sides Splash): SE_SHINY is again 75 rows after SE_BALL_OPEN
+ * (1660 vs 1585, both scenes) and the foe's next "used" print is ball-open + 123 in both scenes (1708; the controls' 1640 OFF / 1652 ON), i.e. the `switch-in`
+ * command's minimumFrames is ball-open + 112 (the 11-frame waitstate hold follows it).
+ */
+export const PLAYER_SHINY_SEND_IN_MINIMUM_AFTER_BALL_OPEN = 112;
 /** `SwitchIn`'s SE_BALL_OPEN in the party-menu send-out clock (counted from the SEND OUT confirm, MAGBY calibration; ballShift / releaseExtra move it). */
 export const PARTY_SEND_OUT_BALL_OPEN_RELEASE_CLOCK = 143;
 export const SCENE_ON_SHINY_SEND_IN_MINIMUM_AFTER_BALL_OPEN = 124;
