@@ -1819,3 +1819,25 @@ PAPERCUT: a ROM Rock Blast hit count is not seedable from the lab, so multi-hit 
 PAPERCUT: the recipe sites cited in the t2k22 section (`:3379` / `:7934`) are stale after later commits; `BODY_LEAD_RULE` now sits near `:3926`.
 PAPERCUT: `tools/integration/rcb2/events.ts` is hard-wired to `BerryCureSlpRet`; prs1 has its own copy filtered on `BattleScript_EffectPresent` (a `--label` flag would serve both).
 PAPERCUT: `labCompare --match-damage` finds a different `ENGINE_RNG_SEED` per branch and lab, and the `mechanic-present-*` labs report NOSEED / mispaired; nothing in the table says "not timing evidence" besides the DAMAGE line.
+
+## dit1 (side lane, base master `e12c912d7` = frozen engine `f7f10ca18`; Scene ON :8012, OFF :8014): the Disabled-blocked move's print is the same -11 / box-early shape; recipe written, NOT applied (src / tests untouched)
+
+**Question** (tnt1 "Left" 3): do the sibling canceler prints (`BattleScript_MoveUsedIsDisabled` / `Tormented` / `Imprisoned`) need the tnt1 `ACTION_TRANSITION_NEXT_PRINTS` membership?
+
+**Lab** (`tools/integration/dit1/mklabs.py`, run from `workspace/`; writes `tools/battle-lab/dit1-dis-plr-{on,off}.json`; `labCompare.sh --scene both --match-damage --frames 3600`, DAMAGE `same`): player Rattata L50 Tackle x4, faster (Jolly) foe Rattata Disable x4, 2 turns. Turn 1 the foe's Disable fails (the player has no last move); turn 2 it Disables the player's Tackle after it was selected, so the player's Tackle is blocked by `BattleScript_MoveUsedIsDisabled+0x3`. Disable is 55 % accurate and a miss jumps to `ButItFailed`: seeds 1 / 4 / 5 (lab field `seed`) miss in the ROM (seed 1 three times in 4 turns), **seed 3 hits** and is the committed lab (`DIT1_SEED` selects another).
+
+**Measured** (blocked-print first-glyph row, ROM / ENG): ON 1804 / 1793 (**-11**), OFF 1722 / 1711 (**-11**); with `"STRINGID_PKMNMOVEISDISABLED"` added to `ACTION_TRANSITION_NEXT_PRINTS` both are **exact** (1804 / 1804, 1722 / 1722). The Disable hit itself is exact in ON (SE 209 / 170 x4 +0, the "was disabled" print +0, the used print +0). SE summaries are unchanged by the patch (ON exact 5 / offset 1 / missing 1, OFF offset 1: the two non-zero rows are the turn-1 Tackle rows below). Not the tnt1 -12: the box opens one row later than Taunt's, since the preceding action here is a Disable animation + "was disabled" print, not the Taunt shape.
+
+**Next print after the blocked one**: the lab ends at the blocked print (the trace's turn 2 is the last), so the post-print `MoveEnd` / press chain is not measured here (tnt1 Left 1 / 2 apply to it too; unmeasured for Disabled).
+
+**Corpus** (score9 `dit1-a` = recipe applied, vs the frozen-engine `final-f7f10ca18` base): all 20 cells identical, d mass +0 (tuning ON 7,905, OFF 1,413, T2R ON 3,166 / OFF 85; 0 missing / 0 extra everywhere). The shape does not occur in the nine corpora: the recipe is lab-exact and corpus-neutral.
+
+**Tier-1 pin** (`recipe-test.patch`, new `tests/dit1DisabledBlockedPrint.test.ts`, 3 tests: the id is in the set; rows 1804 / 1722): fails without the recipe (ENG rows 1793 / 1711, set membership false), passes with it.
+
+**Torment / Imprison: not labbed, and why.** Imprison's `STRINGID_PKMNCANTUSEMOVESEALED` is a documented DEAD carrier in the engine (one Factory set, RALTS-below-floor gate, ISSUES #72), and `battleResolutionPresentation.ts` has no message resolver for the Imprison / Torment *canceler* ids (the Disabled / Taunt ones have one at `:7681`); Torment as a canceler print also needs the Torment to land between selection and the move with the chosen move equal to the last move (the menu otherwise blocks it), which needs the foe's turn-1 action to be something else and its turn-2 action Torment, and the lab foe's AI cannot be steered that way (all four slots identical is the only control). Not measured.
+
+**Left.**
+1. The lab's turn 1 shows an unrelated +12 on the player's Tackle used-print after the foe's failed Disable (ROM `BattleScript_HitFromAtkString+0x1` 184 / ENG 196, ON and OFF, SE 13 +12 OFF / -2 ON) and a missing `MoveEnd+0x9` row; not examined (a used print after a `ButItFailed` action, a different term).
+2. Landing: `git apply workspace/tools/integration/dit1/recipe.patch workspace/tools/integration/dit1/recipe-test.patch` from the repository root (both apply clean on `e12c912d7`; `git apply --check` verified), then the pin file, `npm run typecheck`, and the usual gate.
+
+Evidence (main checkout `.integration/evidence/`): `dit1/` (`labs-before/`, `labs-after/` labCompare runs, both patches) and `score9/dit1-a/`. Tested code: none (lab + patches only; `git diff e12c912d7 -- src tests` is empty on this branch).
