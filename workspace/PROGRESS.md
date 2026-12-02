@@ -5,6 +5,11 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-12-02 — rec5 (ts worker): rcb2 / prs1 / ovh1 / dit1 recipes landed, one commit each (`24c7eaa70`, `29ccb93a0`, `44784c9bb`, `9bc20ea9e`) + soak re-pin `d95813be5`
+
+- **State:** all green: labs as measured (rcb2 5 labs exact, prs1 s2 / s3 52 -> 0, ovh1 herb ON 43 -> 25, dit1 -11 -> exact); score9 tuning ON 7,905 -> 7,845, OFF 1,413 -> 1,392, no corpus worse; census 0..199 eventsDigest identical both scenes; typecheck 0, test:gate 361 / 361.
+- **Notes:** the T2R corpus dir is now 23 seeds (score9's T2R cell FAILS; its original 11 present seeds are identical, 888 / 81): needs a fresh base. Details in `docs/aud251-s11-scoreboard-refresh.md` "rec5". Full suite / build not run (supervisor).
+
 ## 2026-12-02 — CAX31 daily run (supervisor, Opus 5.5, 2026-12-01 13:30 -> 2026-12-02 05:30 UTC): wind-down: sound timing down on every tuning corpus (eight older ON -11 % / OFF -12 %, T2S ON -34 % / OFF -31 %); ~25 timing rules landed with ROM labs; new held-out T2R; no battle-rule change
 
 - **State:** master clean, no push. **No DEFERRED items.** Final engine `f7f10ca18` (later commits: recipes / docs only). **ENGINE_BUILD `eb-990a0d78e5930ada`** (dist-lib of `45089d4be` = engine `f7f10ca18`; tell the website).

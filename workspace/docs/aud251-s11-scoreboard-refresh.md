@@ -1748,7 +1748,7 @@ PAPERCUT: `usedMoveBodySoundLeadOf` couples a body's sound tick lead to the firs
 PAPERCUT: `b4mEngine.ts` tables list the command start frame after the tick while the SE row carries the tick-lead-stamped frame, so "start + 20 vs start + 22" looks like a clock bug; labCompare could print the SE's phaseElapsed.
 PAPERCUT: a plain `labCompare.sh` / `score9.sh --wait` call over 2 minutes is auto-backgrounded unless the Bash tool timeout is raised; the output lands in a task file instead of the foreground.
 
-## rcb2 (side lane, base `b08a72aa7`, measurement + recipe only; Scene OFF :8014 first, ON :8012 checked; ISSUES #219): rcb1's Left, the Scene OFF Rest -> Chesto print is +5 and the Chesto-icon rule loses its `sceneOff` gate
+## rcb2 (side lane, base `b08a72aa7`, measurement + recipe only; Scene OFF :8014 first, ON :8012 checked; ISSUES #219): rcb1's Left, the Scene OFF Rest -> Chesto print is +5 and the Chesto-icon rule loses its `sceneOff` gate -- LANDED by rec5 (24c7eaa70)
 
 **No `src/` or `tests/` change is committed** (`git diff b08a72aa7 -- src tests` is empty in every commit). The fix is `tools/integration/rcb2/recipe.patch` (src) + `recipe-test.patch` (Tier-1 pin `tests/rcb2RestChestoOff.test.ts`, fails 5 / 5 without the src patch: cure print 132 / 136 instead of 127 / 131), both made from the repository root: `git apply workspace/tools/integration/rcb2/recipe.patch workspace/tools/integration/rcb2/recipe-test.patch`. `tools/integration/rcb2/events.ts` dumps a lab's kernel events (label, opcode, `instructionExecution`) and presentation commands (`node --experimental-strip-types --no-warnings tools/integration/rcb2/events.ts <lab> --scene off`). Evidence `.integration/evidence/rcb2/` (`base` / `after` labs, `mix-*`, `cmp.py`), score9 `.integration/evidence/score9/rcb2-{base,a}/`.
 
@@ -1769,7 +1769,7 @@ PAPERCUT: a plain `labCompare.sh` / `score9.sh --wait` call over 2 minutes is au
 
 **Left:** (a) `ceh1-restchesto-ib-opponent-on` (mass 52 ON / 22 prints OFF) is a freeze-chain structure, not Rest -> Chesto. (b) The `-5` is a measured constant for the PresentHealTarget shape (5 labs, one corpus-confirmed direction); Rest at full HP -> Chesto and Lum / Pecha after other prints (rcb1 Left c) were not re-measured. (c) The Earthquake lab's own OFF prints (`DoHitAllWithUndergroundBonus+0x38` -13 twice, mass 26) are unrelated to the berry.
 
-## ovh1 (side lane, base `3e7adbcc1`, measurement + recipe only; Scene OFF :8014 first, ON :8012 checked): t2k22 lead 6, Overheat + White Herb -> Cross Chop (SE 140 -9 at T2U s8788 d0); lead 4, Fire Spin -> Rock Blast, measured and not fitted
+## ovh1 (side lane, base `3e7adbcc1`, measurement + recipe only; Scene OFF :8014 first, ON :8012 checked): t2k22 lead 6, Overheat + White Herb -> Cross Chop (SE 140 -9 at T2U s8788 d0); lead 4, Fire Spin -> Rock Blast, measured and not fitted -- LANDED by rec5 (44784c9bb)
 
 **No `src/` or `tests/` change is committed** (`git diff 3e7adbcc1 -- src tests` is empty in every commit). The fix is `tools/integration/ovh1/recipe.patch` (src, +21 lines in `battleResolutionPresentation.ts`) + `recipe-test.patch` (Tier-1 pin `tests/ovh1WhiteHerbNextUsedPrint.test.ts`: the "restored" message hold must be 64 + 8 + 4 in the herb lab, both scenes; fails without the src patch). Both apply from the repository root. `tools/integration/ovh1/events.ts` dumps kernel events keyed on `BattleScript_WhiteHerbRet` (`ENGINE_RNG_SEED=304 node --experimental-strip-types --no-warnings tools/integration/ovh1/events.ts <lab> --scene on`). Labs are made by `mklabs.py` / `mklabs4.py`. Evidence `.integration/evidence/ovh1/` (`base4` / `base-off` / `after1` / `fs-base`), score9 `.integration/evidence/score9/ovh1-a/`.
 
@@ -1793,7 +1793,7 @@ PAPERCUT: `labCompare.sh --match-damage` defaults to 63 seeds, too few for a 4-h
 PAPERCUT: `rcb2/events.ts` is keyed on one script label, so every new chain needs a copy; a `--label` argument would remove the copies.
 PAPERCUT: a ROM Rock Blast hit count is not seedable from the lab, so multi-hit labs are NOSEED even when the first hit's damage could match; a lab-level `forceHits` would make them usable.
 
-## prs1 (integration lane, base `3e7adbcc1`, engine frozen at `f7f10ca18`, measurement + recipe only; Scene ON :8012 first, OFF :8014 checked): t2k22 lead 8, Present (217) -> Slash, the hit SE 136 -10 and the next Slash SE 13 -10 (T2Y s4954 d0)
+## prs1 (integration lane, base `3e7adbcc1`, engine frozen at `f7f10ca18`, measurement + recipe only; Scene ON :8012 first, OFF :8014 checked): t2k22 lead 8, Present (217) -> Slash, the hit SE 136 -10 and the next Slash SE 13 -10 (T2Y s4954 d0) -- LANDED by rec5 (29ccb93a0)
 
 **No `src/` or `tests/` change is committed** (`git diff 3e7adbcc1 -- src tests` is empty in every commit). The fix is `tools/integration/prs1/recipe.patch` (src, one set + one list entry in `battleResolutionPresentation.ts`) + `recipe-test.patch` (Tier-1 pin `tests/prs1PresentHitBody.test.ts`, fails without the src patch, 2/2 with it). Both apply from the repository root and are NOT applied here.
 
@@ -1820,7 +1820,7 @@ PAPERCUT: the recipe sites cited in the t2k22 section (`:3379` / `:7934`) are st
 PAPERCUT: `tools/integration/rcb2/events.ts` is hard-wired to `BerryCureSlpRet`; prs1 has its own copy filtered on `BattleScript_EffectPresent` (a `--label` flag would serve both).
 PAPERCUT: `labCompare --match-damage` finds a different `ENGINE_RNG_SEED` per branch and lab, and the `mechanic-present-*` labs report NOSEED / mispaired; nothing in the table says "not timing evidence" besides the DAMAGE line.
 
-## dit1 (side lane, base master `e12c912d7` = frozen engine `f7f10ca18`; Scene ON :8012, OFF :8014): the Disabled-blocked move's print is the same -11 / box-early shape; recipe written, NOT applied (src / tests untouched)
+## dit1 (side lane, base master `e12c912d7` = frozen engine `f7f10ca18`; Scene ON :8012, OFF :8014): the Disabled-blocked move's print is the same -11 / box-early shape; recipe written, NOT applied (src / tests untouched) -- LANDED by rec5 (9bc20ea9e)
 
 **Question** (tnt1 "Left" 3): do the sibling canceler prints (`BattleScript_MoveUsedIsDisabled` / `Tormented` / `Imprisoned`) need the tnt1 `ACTION_TRANSITION_NEXT_PRINTS` membership?
 
@@ -1841,3 +1841,17 @@ PAPERCUT: `labCompare --match-damage` finds a different `ENGINE_RNG_SEED` per br
 2. Landing: `git apply workspace/tools/integration/dit1/recipe.patch workspace/tools/integration/dit1/recipe-test.patch` from the repository root (both apply clean on `e12c912d7`; `git apply --check` verified), then the pin file, `npm run typecheck`, and the usual gate.
 
 Evidence (main checkout `.integration/evidence/`): `dit1/` (`labs-before/`, `labs-after/` labCompare runs, both patches) and `score9/dit1-a/`. Tested code: none (lab + patches only; `git diff e12c912d7 -- src tests` is empty on this branch).
+
+## rec5 (ts lane, main tree, Scene ON :8012 and OFF :8014; base master `1b43764a0` = engine `f7f10ca18`): the four post-freeze recipes landed, one commit each
+
+**Landed** (`git apply` from the repository root, src + test patch together, applied clean): rcb2 `24c7eaa70`, prs1 `29ccb93a0`, ovh1 `44784c9bb`, dit1 `9bc20ea9e`; then `d95813be5` re-pins the randomRoundSoak winning carry-14 seed 0 -> 16 (scan 0..29: seeds 16 and 19; seed 0 carried 7 once prs1 / ovh1 / dit1 were stacked). No hunk needed hand porting. Presentation / sound timing only; no ROM-faithful press-gate move.
+
+**Labs, before -> after** (`labCompare.sh --scene both --match-damage --reuse-rom`; evidence `.integration/evidence/rec5/{rcb2,prs1,ovh1,dit1}-labs*`): rcb2: the five Rest -> Chesto labs (ceh1-restchesto-ib-player-on, rcb1-restchesto-{bs,eq}-player-on, tnm1-rest-chesto-{player,opponent}-on) SE mass 0 both scenes (eq prints 13 / 26 left = the Earthquake end-of-hit print, unrelated). prs1: ON presentslash-s2 52 -> 0, s3 52 -> 0, s1 131 -> 79, s4 102 -> 60, aud262-present-player-on 30 -> 15, presentheal 18 -> 18; OFF identical. ovh1 (`ENGINE_RNG_SEED=304 --max-seed 1500`; the default 63 seeds mispair): herb ON 43 / 13 -> 25 / 7, OFF 8 / 13 -> 4 / 9, noherb unchanged. dit1: blocked print ROM 1804 / 1722 = ENG, was -11 both scenes.
+
+**score9** (`rec5-ab` after rcb2 + prs1, `rec5-all` after all four; 0 missing / 0 extra, every tuning seed aligned): `rec5-ab` tuning ON 7,905 -> 7,863 (T2Y -42), OFF 1,413 -> 1,396 (T2Y -4, T2W -5, T2T -8); `rec5-all` tuning ON **7,845** (T2Y 594, T2U 427), OFF **1,392** (T2Y 90, T2W 129, T2U 107, T2T 60); every other cell identical to `final-f7f10ca18`; no corpus worse. Each recipe's own number reproduced (rcb2 OFF -17, prs1 T2Y ON -42, ovh1 T2U ON -18 / OFF -4, dit1 0). **T2R**: the score9 T2R cell FAILS ("seeds aligned 23, expected 12"): `.integration/evidence/t2r1/corpus` is no longer the 12-seed corpus (23 seeds; `on.seeds.t2r1` keeps the original 12, seed 7640 absent), changed outside this step. Totals only: the 11 original seeds still present score ON 888 / OFF 81 in both `final-f7f10ca18` and `rec5-all` (identical; the pre-change 12-seed totals 3,166 / 85 are not comparable).
+
+**Census** 0..199 (`LSD194_CENSUS_JOBS=2`, `.integration/evidence/rec5/census/{on,off}-9bc20ea9e` vs `sv-20261201/census2/{on,off}-f7f10ca18`): eventsDigest + error identical 200 / 200 both scenes, 0 type-sequence changes (commands changed in 6 ON / 26 OFF battles: presentation timing only).
+
+**Tests / re-pins** (each toward the ROM row it names): the 382-file `battleResolutionPresentation` importer set + the recipes' move / constant greps green after each recipe, then the whole set again on the final tree (second run re-pinned only the soak below); `tests/iu120RowsMirror.test.ts` required `217` in `tests/helpers/iu120Rows.ts` `SHAPE_A_RULE_IDS` (prs1); `tests/animation/liveSelectorsMoveAdapters.test.ts` PRESENT row: damage body `lead: 7` (ROM labs prs1-presentslash-s{2,3}-on), heal body `lead: 0` ages 258 (252 + the id-keyed 6-row shape-A hit tail; the production tail also reaches the heal body, aud262-presentheal lab unchanged); randomRoundSoak seed 0 -> 16 (above). `npm run typecheck` 0 (after prs1 and after dit1), `npm run test:gate` 361 / 361 files (2,851 tests).
+
+**Left.** The Present heal branch gets the id-keyed shape-A hit tail (+6 age rows, no measured effect; a heal-branch-only exemption would need the move's branch at the rule site). T2R's corpus changed: the next run needs a fresh T2R base before its totals mean anything. The recipes' own Left lists stand (rcb2 Rest at full HP, ovh1 other White Herb recoil moves, prs1 heal body SE +3, dit1 Torment / Imprison unlabbed).
