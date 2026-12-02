@@ -4305,9 +4305,10 @@ const REST_SOUND_LEAD_ROWS = 4;
  * fpr1: the opposite sign for Focus Punch 264 (-2, like Struggle / Rest): `Move_FOCUS_PUNCH` reaches its first `playsewithpan` after two loadspritegfx, `delay 1`, the IsContest / IsTargetPlayerSide task + jump pairs, waitbgfadein, monbg and setalpha;
  * the four body SEs are 2 rows early on the clock in the mechanic-focus-punch-*-on labs and T2 s1415 (every strike window -2).
  * ctr1: Mirror Coat 243 +1 (`Move_MIRROR_COAT`: setalpha, createsprite, `delay 10`, SE_M_REFLECT; its one body SE ran 1 row later than the ROM in dbk1-mc-{foe,plr}-on 371 / 379 and T2T s2882 d3).
+ * mix2: Memento 262 +7 (`Move_MEMENTO`: `setalpha; delay 1; createvisualtask; delay 1; createvisualtask; playsewithpan SE_M_PSYBEAM`: the first SE is script row 2; the ROM puts SE 189 / 200 / 189 9 rows after the attackanimation row, the engine 16; aud262-memento*-on labs, T2W s1397 d54).
  * btp1: Baton Pass 226 +4 (SE_M_BATON_PASS: attackstring -> ppreduce -> jumpifcantswitch -> attackanimation is a 3-instruction lead; every Baton Pass lab, either side: body SE ROM +0, was +4; T2U / T2V / T2X: 7 windows exactly +4).
  */
-const BODY_SOUND_LEAD_ROWS: ReadonlyMap<number, number> = new Map([[273, 5], [248, 5], [135, 5], [187, 4], [212, 3], [207, 3], [165, -2], [220, 4], [111, 4], [74, 4], [264, 2], [335, 3], [278, 5], [226, 4], [243, 1]]);
+const BODY_SOUND_LEAD_ROWS: ReadonlyMap<number, number> = new Map([[273, 5], [248, 5], [135, 5], [187, 4], [212, 3], [207, 3], [165, -2], [220, 4], [111, 4], [74, 4], [264, 2], [335, 3], [278, 5], [226, 4], [243, 1], [262, 7]]);
 function bdt1BodySoundLead(events: readonly BattleKernelSemanticEvent[], index: number, moveId: number, handoffHeld: boolean): { soundAgeLeadFrames?: number } {
   if (events[index]!.provenance?.sourceLabel === CHARGE_TURN_SCRIPT) return chargeTurnSoundLead(events, index);
   const lead = moveId === MOVE_REST ? REST_SOUND_LEAD_ROWS : BODY_SOUND_LEAD_ROWS.get(moveId);
