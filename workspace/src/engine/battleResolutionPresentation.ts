@@ -9513,7 +9513,11 @@ export function projectBattleResolutionCommands(
         ...(sendIn.sendInLagElapsed === undefined ? {} : { sendInLagElapsed: sendIn.sendInLagElapsed + aiSwitchLead }),
       });
       // msp1: a shiny foe's controller waits for the gold stars (SE_SHINY at ball-open + 74), ending at a ball-relative row when that is later than its own tail.
-      commands.push(battler === 1 && incoming.field.personality !== undefined && sendInShiny(incoming.field.personality) ? shinyOpponentSendIn(leadSendIn, sceneOn) : leadSendIn);
+      // par2: a shiny PLAYER faint replacement only carries the flag: its timing and SE_SHINY belong to the party-menu send-out (playerFaintReplacementSendOutTiming).
+      commands.push(incoming.field.personality === undefined || !sendInShiny(incoming.field.personality) ? leadSendIn
+        : battler === 1 ? shinyOpponentSendIn(leadSendIn, sceneOn)
+        : sendInLabel === "BattleScript_FaintedMonSendOutNew" ? Object.freeze({ ...leadSendIn, shiny: true as const })
+        : leadSendIn);
       if (battler === 0 && sendInLabel === "BattleScript_FaintedMonSendOutNew") playerSendInEnd = commands.length;
       if (battler === 1 && sendInLabel === "BattleScript_FaintedMonSendOutNew") foeSendInEnd = commands.length;
     }

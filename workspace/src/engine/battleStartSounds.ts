@@ -12,7 +12,7 @@ import {
   generatedPlayerVisualLag,
 } from "./battleScene.ts";
 import type { BattleResolutionPresentationCommand, BattleResolutionPresentationState, PartyBallState } from "./battleResolutionPresentation.ts";
-import { SHINY_SE_AFTER_BALL_OPEN, sceneOffPlayerForcedSwitchInDuration, sceneOnPlayerForcedSwitchInDuration } from "./switchInTail.ts";
+import { PARTY_SEND_OUT_BALL_OPEN_RELEASE_CLOCK, SHINY_SE_AFTER_BALL_OPEN, SHINY_SE_AFTER_BALL_OPEN_PLAYER, sceneOffPlayerForcedSwitchInDuration, sceneOnPlayerForcedSwitchInDuration } from "./switchInTail.ts";
 import { emitOpponentPartySummarySounds } from "./midBattleOpponentPartySummary.ts";
 import type { FactoryBattleStartIntroState } from "./factoryBattleStartIntro.ts";
 import { BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS } from "./battleScriptSourceConstants.ts";
@@ -243,7 +243,6 @@ export function emitMidBattleSwitchSounds(
  * pan -25 and the restore 42 after it. The release clock is ball-relative, so `PartySendOutTiming` carries a longer nickname or
  * CASTFORM's late release into both.
  */
-const PARTY_SEND_OUT_BALL_OPEN_RELEASE_CLOCK = 143;
 /** btp3: ROM Baton Pass party send-outs (T2X s4037 / s7778, labs btp3-bp-pl-*, both scenes) open the ball 3 frames before a faint replacement's clock. */
 export const BATON_PASS_PARTY_SEND_OUT_SOUND_LEAD_FRAMES = 3;
 /**
@@ -268,6 +267,7 @@ export function emitPartySendOutSounds(
   const clock = clockOf(after.sendOutElapsed);
   const crossed = (tick: number): boolean => previousClock < tick && tick <= clock;
   if (crossed(PARTY_SEND_OUT_BALL_OPEN_RELEASE_CLOCK)) playBallOpenSe();
+  if (timing?.shiny === true && crossed(PARTY_SEND_OUT_BALL_OPEN_RELEASE_CLOCK + SHINY_SE_AFTER_BALL_OPEN_PLAYER)) playShinySe(SE_PAN_PLAYER);
   if (crossed(PARTY_SEND_OUT_BALL_OPEN_RELEASE_CLOCK + SWITCH_IN_CRY_AFTER_BALL_OPEN)) {
     const mon = after.party[after.cursor];
     const remaining = (timing ?? PARTY_SENDOUT_DEFAULT_TIMING).blankStart - PARTY_SEND_OUT_CONTROLLER_END_BEFORE_BLANK - after.sendOutElapsed;

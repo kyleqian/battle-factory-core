@@ -141,6 +141,7 @@ export function playerFaintReplacementSendOutTimingOfSegment(segment: BattleReso
       : command.spikesLanding === true ? PLAYER_FAINT_REPLACEMENT_SPIKES_RESUME_LEAD_FRAMES
       : rest.length > 0 ? PLAYER_FAINT_REPLACEMENT_SCRIPT_RESUME_LEAD_FRAMES : 0,
     goTextChars: battleStringPrintableLength(message.lines),
+    ...(command.shiny === true ? { shinyTurnEndTail: 8 + BATTLE_RESOLUTION_NEXT_COMMAND_HANDOFF_FRAMES } : {}),
   });
 }
 /**

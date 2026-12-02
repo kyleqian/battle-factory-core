@@ -428,6 +428,8 @@ export const PARTY_SENDOUT_ACTION_MENU_START = PARTY_SENDOUT_BLANK_MESSAGE_START
  * lifecycle on (the prompt minus any following turn-end + next-command handoff, which sit INSIDE the ROM's B + D + 17).
  */
 export type PartySendOutTiming = Readonly<{
+  /** par2: the incoming mon is shiny (SE_SHINY after the ball opens; the span waits for the star animation). */
+  shiny?: true;
   ballShift: number;
   releaseExtra: number;
   readyAt: number;

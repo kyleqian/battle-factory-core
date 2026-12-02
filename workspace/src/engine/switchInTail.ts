@@ -191,15 +191,25 @@ export function sceneOnPlayerForcedSwitchInDuration(species: number, personality
  */
 export function playerFaintReplacementSendOutTiming(input: Readonly<{
   species: number; personality: number; sceneOn: boolean; followingFrames: number; goTextChars: number;
+  /** par2: the incoming mon is shiny; the frames from a bare turn-end's start to the prompt (its 8 rows + the next-command handoff). */
+  shinyTurnEndTail?: number;
 }>): PartySendOutTiming {
   const ball = SCENE_OFF_PLAYER_SEND_IN_PRINT_START_TO_BALL_BASE + input.goTextChars;
   const duration = input.sceneOn
     ? sceneOnPlayerForcedSwitchInDuration(input.species, input.personality)
     : sceneOffPlayerForcedSwitchInDuration(input.species);
-  const prompt = ball + duration + 17;
+  const ballShift = ball - MAGBY_SEND_IN_BALL_SPAWN;
+  const releaseExtra = sceneOffPlayerForcedSwitchInHealthboxSlideElapsed(input.species) - SCENE_OFF_PLAYER_FORCED_SEND_IN_SLIDE;
+  // par2: `SwitchIn_ShowHealthbox` waits for the star animation, so the controller release is ball-open + 123 when that is later than the species' own tail.
+  const prompt = Math.max(
+    ball + duration + 17,
+    input.shinyTurnEndTail === undefined ? 0
+      : PARTY_SEND_OUT_BALL_OPEN_RELEASE_CLOCK + ballShift + releaseExtra + PLAYER_SHINY_TURN_END_AFTER_BALL_OPEN + input.shinyTurnEndTail,
+  );
   return Object.freeze({
-    ballShift: ball - MAGBY_SEND_IN_BALL_SPAWN,
-    releaseExtra: sceneOffPlayerForcedSwitchInHealthboxSlideElapsed(input.species) - SCENE_OFF_PLAYER_FORCED_SEND_IN_SLIDE,
+    ...(input.shinyTurnEndTail === undefined ? {} : { shiny: true as const }),
+    ballShift,
+    releaseExtra,
     readyAt: prompt - input.followingFrames,
     blankStart: prompt - (PARTY_SENDOUT_ACTION_MENU_START - PARTY_SENDOUT_BLANK_MESSAGE_START),
     goTextChars: input.goTextChars,
@@ -229,4 +239,13 @@ export function sendInShiny(personality: number, otId: number = SEND_IN_OT_ID): 
  */
 export const SHINY_SE_AFTER_BALL_OPEN = 74;
 export const SCENE_OFF_SHINY_SEND_IN_MINIMUM_AFTER_BALL_OPEN = 131;
+/**
+ * par2 (ROM labs par2-pf-{shiny,ctl}-{on,off}: the player's faint replacement, a shiny RATTATA in slot 1): the player's SE_SHINY (pan -64) is 75 rows after
+ * SE_BALL_OPEN (981 vs 906, both scenes), and the controller release (`FaintedMonEnd+0x0`, ROM 1029) is the same ball-relative row in both scenes
+ * (ball-open + 123; the controls' are 973 ON / 961 OFF). The engine's turn-end command starts 8 rows before that release: ball-open + 115.
+ */
+export const SHINY_SE_AFTER_BALL_OPEN_PLAYER = 75;
+export const PLAYER_SHINY_TURN_END_AFTER_BALL_OPEN = 115;
+/** `SwitchIn`'s SE_BALL_OPEN in the party-menu send-out clock (counted from the SEND OUT confirm, MAGBY calibration; ballShift / releaseExtra move it). */
+export const PARTY_SEND_OUT_BALL_OPEN_RELEASE_CLOCK = 143;
 export const SCENE_ON_SHINY_SEND_IN_MINIMUM_AFTER_BALL_OPEN = 124;
