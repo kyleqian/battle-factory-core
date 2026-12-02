@@ -15,6 +15,7 @@ import { SEND_IN_TAIL_CASTFORM, sendInTail } from "../data/sendInTail.ts";
 import { SEND_IN_TAIL_OFF_CRY_FRAMES } from "../data/sendInTailOff.ts";
 import { PARTY_SENDOUT_ACTION_MENU_START, PARTY_SENDOUT_BLANK_MESSAGE_START, type PartySendOutTiming } from "./partySelect.ts";
 import { natureFromPersonality } from "./opponentGen.ts";
+import { SEND_IN_OT_ID, sendInShiny } from "./shinyMon.ts";
 
 /** Opponent send-in: the `switch-in` elapsed of the healthbox slide's first frame (x2 -110). */
 export function opponentSwitchInHealthboxSlideElapsed(species: number): number {
@@ -219,14 +220,7 @@ const MAGBY_SEND_IN_BALL_SPAWN = 96;
 /** fsi1: the ball spawns 86 frames after the confirm plus one frame per printed glyph (print starts at 83, ends 3 + chars later; "Go! MAGBY!" = 10 -> 96). */
 const SCENE_OFF_PLAYER_SEND_IN_PRINT_START_TO_BALL_BASE = 86;
 
-/** Every Factory mon (both sides, `CreateFacilityMon`: OT_ID_PLAYER_ID) carries the player's trainer id as its OT id (ANCHOR_FACTORY_METADATA.playerTrainerId). */
-export const SEND_IN_OT_ID = 416_049_562;
-const SHINY_ODDS = 8;
-
-/** GET_SHINY_VALUE(otId, personality) < SHINY_ODDS (include/pokemon.h:371, constants/pokemon.h:94): `TryShinyAnimation`'s test. */
-export function sendInShiny(personality: number, otId: number = SEND_IN_OT_ID): boolean {
-  return ((otId >>> 16) ^ (otId & 0xffff) ^ (personality >>> 16) ^ (personality & 0xffff)) < SHINY_ODDS;
-}
+export { SEND_IN_OT_ID, sendInShiny };
 
 /**
  * msp1 (ROM labs msp1-{rat,star}-{shiny,ctl}-{on,off}; ISSUES #219): a shiny OPPONENT send-in (`SwitchIn_TryShinyAnim` -> `TryShinyAnimation` ->

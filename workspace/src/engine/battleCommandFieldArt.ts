@@ -10,6 +10,7 @@ import { backPixels, frontPixels } from "./monPicPixels.ts";
 import { SPECIES_SPINDA_SYMBOL, spindaSpottedTileset } from "./spindaSpots.ts";
 import type { BattleCommandPresentationState } from "./battleCommandPresentation.ts";
 import type { RgbColor } from "./bg.ts";
+import { monShinyPalette, sendInShiny } from "./shinyMon.ts";
 
 export type BattleCommandMonPicTileset = Readonly<{
   columns: number;
@@ -90,11 +91,12 @@ const picGeometry = picGeometryData as unknown as Readonly<{
 // `frame2` as lazy getters over the pixel provider (monPicPixels.ts, installed by renderers only), so building a view never reads pixels and
 // the headless graph carries no sprite JSON (bnd256c). Cached: the pic object stays stable per species.
 const picCache = new Map<string, BattleCommandMonPic>();
-function speciesPic(side: "player" | "opponent", speciesSymbol: string): BattleCommandMonPic | undefined {
-  const key = `${side}/${speciesSymbol}`;
+// shn1: a shiny mon's pic (GetMonSpritePalFromSpeciesAndPersonality, pokemon.c:6541) draws gMonShinyPaletteTable[species]: same tiles, other palette.
+function speciesPic(side: "player" | "opponent", speciesSymbol: string, shiny = false): BattleCommandMonPic | undefined {
+  const key = `${side}/${speciesSymbol}${shiny ? "/shiny" : ""}`;
   let pic = picCache.get(key);
   if (pic === undefined) {
-    const palette = spritePalettes[side === "player" ? "back" : "front"][speciesSymbol];
+    const palette = (shiny ? monShinyPalette(speciesSymbol) : undefined) ?? spritePalettes[side === "player" ? "back" : "front"][speciesSymbol];
     if (palette === undefined) return undefined;
     const pixels = side === "player" ? backPixels : frontPixels;
     const lazy = { palette } as { palette: readonly RgbColor[] };
@@ -114,7 +116,7 @@ function spindaFrontPic(personality: number): BattleCommandMonPic | undefined {
   const key = personality >>> 0;
   let pic = spindaPicCache.get(key);
   if (pic === undefined) {
-    const base = speciesPic("opponent", SPECIES_SPINDA_SYMBOL);
+    const base = speciesPic("opponent", SPECIES_SPINDA_SYMBOL, sendInShiny(key));
     if (base === undefined) return undefined;
     let spotted: BattleCommandMonPicTileset | undefined;
     const lazy = { palette: base.palette } as { palette: readonly RgbColor[] };
@@ -218,7 +220,7 @@ function fieldArtBattler(
   }
   const pic = side === "opponent" && speciesSymbol === SPECIES_SPINDA_SYMBOL && personality !== undefined
     ? spindaFrontPic(personality)
-    : speciesPic(side, speciesSymbol);
+    : speciesPic(side, speciesSymbol, personality !== undefined && sendInShiny(personality));
   const geometry = picGeometry[side === "player" ? "back" : "front"][speciesSymbol];
   const picCoords = side === "player"
     ? coords.back[speciesSymbol]
@@ -278,7 +280,7 @@ export function createBattleCommandFieldArtView(
 ): BattleCommandFieldArtView {
   return Object.freeze({
     player: fieldArtBattler(field.player.species, "player", field.player.substituteDoll === true, field.player.castformForm,
-      field.player.transform),
+      field.player.transform, field.player.personality),
     opponent: fieldArtBattler(field.opponent.species, "opponent", field.opponent.substituteDoll === true, field.opponent.castformForm,
       field.opponent.transform, field.opponent.personality),
   });
