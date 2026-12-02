@@ -28,3 +28,8 @@ for scene in ("on", "off"):
     lab("stk1-sandfoe-dig", scene, [(RAT, 50, DIG)] * 3, [(RAT, 100, SANDSTORM)] * 3, [A(2), idle(18), A(2), idle(1800)])
     lab("stk1-hhsand-dig", scene, [(RAT, 50, [SANDSTORM, DIG, SANDSTORM, SANDSTORM])] * 3, [(SNORLAX, 50, 270)] * 3,
         [A(2), idle(18), A(2), idle(1300), A(2), idle(18), {"frames": 2, "buttons": ["RIGHT"]}, idle(18), A(2), idle(1800)])
+    GOLEM, ROLLOUT = 76, 205
+    lab("stk1-rollsand-fast", scene, [(RAT, 50, ROLLOUT)] * 3, [(GOLEM, 50, SANDSTORM)] * 3, [A(2), idle(18), A(2), idle(2200)])
+    lab("stk1-rollsand-slow", scene, [(RAT, 10, ROLLOUT)] * 3, [(GOLEM, 50, SANDSTORM)] * 3, [A(2), idle(18), A(2), idle(2200)])
+    lab("stk1-lsko", scene, [(RAT, 50, [73, 82, 73, 73])] * 3, [(129, 22, 106)] * 3,
+        [A(2), idle(18), A(2), idle(1150), A(2), idle(18), {"frames": 2, "buttons": ["RIGHT"]}, idle(18), A(2), idle(1700)])
