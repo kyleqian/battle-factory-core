@@ -110,7 +110,7 @@ describe("btn1: a `\\p` message holds until a new A or B press", () => {
       const hold = commands[resolution.commandIndex + 1];
       expect(hold.type).toBe("message");
       expect(hold.advance).toBe("automatic");
-      expect(hold.timing.holdFrames).toBe(64);
+      expect(hold.timing.holdFrames).toBe(id === "STRINGID_PKMNCANTUSEMOVETAUNT" ? 66 : 64); // fsk1: the Taunt print's 2-row printer release after the press
       expect(messageCommandTypedRows(hold)).toBe(0);
     }
   });

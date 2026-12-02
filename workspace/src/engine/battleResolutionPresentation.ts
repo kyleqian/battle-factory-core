@@ -2399,6 +2399,23 @@ function weatherKoTailRows(events: readonly BattleKernelSemanticEvent[], index: 
   const slot = afterRules.battlerByTurnOrder.slice(0, 2).indexOf(1);
   return slot < 0 ? 0 : weatherTailFrames(1 - slot);
 }
+/**
+ * fsk1 (labs fsk1-fs-{on,off}, the T2X s7778 d4 bench; ROM `FaintTarget+0xc` press P): a foe fainted by the delayed Future Sight / Doom Desire hit runs
+ * `DoFutureAttackHit+0x13` and `FutureAttackEnd` (moveendcase, moveendfromto, setbyte, end2: 10 rows from the printer's release to `GiveExp`) where a move hit
+ * runs MoveEnd (7 rows, whose two sprite-visibility receipts the engine already presents): the summary's SE 114 is P + 28 (a damage KO: P + 25). The engine's
+ * command starts on P with no receipts, so the lead is 5 rows short: 3 script rows and the 2 receipt rows.
+ */
+const DO_FUTURE_ATTACK_HIT_SCRIPT = "BattleScript_DoFutureAttackHit";
+const FUTURE_ATTACK_KO_TAIL_FRAMES = 5;
+function futureAttackKoTailRows(events: readonly BattleKernelSemanticEvent[], index: number): number {
+  let faintAt = -1;
+  for (let at = index - 1; at >= 0; at -= 1) if (events[at]!.payload.kind === "faint-animation") { faintAt = at; break; }
+  if (faintAt < 0) return 0;
+  for (let at = faintAt - 1; at >= 0; at -= 1) {
+    if (events[at]!.payload.kind === "hp-change") return events[at]!.provenance?.sourceLabel === DO_FUTURE_ATTACK_HIT_SCRIPT ? FUTURE_ATTACK_KO_TAIL_FRAMES : 0;
+  }
+  return 0;
+}
 // Wish's heal print after its hp command (ROM lab etp1-wish: +5 rows, both scenes). Perish Song's count prints: `perishCountChainLeadRows` (pso1).
 const WISH_SCRIPT = "BattleScript_WishComesTrue";
 const END_TURN_NEXT_SCRIPT_ROWS = 5;
@@ -5756,6 +5773,12 @@ export function messageCommandVisibleCharacters(command: MessageCommand, age: nu
   );
 }
 
+/**
+ * fsk1 lead B (ROM labs tnt1-taunt-sand-foe-{on,off}; tnt1 Left 1): `BattleScript_MoveUsedIsTaunted`'s `printstring` ends in `\p`, so its `waitmessage B_WAIT_TIME_LONG` starts after the press: the ROM's printer releases 2 rows after the
+ * press-accept before the 64-row wait (press SE 5 exact 3065; the weather tick print ROM 3142 / ENG 3140, SE 219 -2, both scenes). Measured on Taunt only: the paralyzed / confused / flinched prints end without `\p` (no press; paralysis -1 ON / +3 OFF,
+ * confusion exact) and Disable / Torment / Sealed (same `\p` shape) have no lab, so no other id carries it.
+ */
+const TAUNT_BLOCKED_PRESS_RELEASE_ROWS = 2;
 /** btn1: rows the `\l` scroll takes after the press (Static's `\l`: press + 33 = the scroll + the 25-glyph second line + 3). */
 export const PROMPT_SCROLL_ROWS = 5;
 
@@ -5821,7 +5844,7 @@ export function promptGatedMessageCommands(base: MessageCommand, messageId: stri
       advance: "automatic" as const,
       promptGate: true as const,
       startChars: chars(window),
-      timing: Object.freeze({ minimumFrames: 0, holdFrames: base.timing.holdFrames }),
+      timing: Object.freeze({ minimumFrames: 0, holdFrames: base.timing.holdFrames + (messageId === "STRINGID_PKMNCANTUSEMOVETAUNT" ? TAUNT_BLOCKED_PRESS_RELEASE_ROWS : 0) }),
     }));
   }
   return pieces;
@@ -9366,7 +9389,7 @@ export function projectBattleResolutionCommands(
             : opponentPartySummaryDrawTiming(lastFaintBattler === 1, event.provenance?.sourceLabel === "BattleScript_DoSwitchOut", (() => {
               const work = lastFaintBattler === 1 ? faintReplacementChoiceWork(beforeRules, currentField, events, index) : null;
               return work === null ? 0 : aiReplacementChoiceExtraFrames(work);
-            })(), commands[commands.length - 1]?.type === "hp" && (commands[commands.length - 1]!.timing === SHELL_BELL_HP_TIMING || commands[commands.length - 1]!.timing === SHELL_BELL_KO_SEND_IN_ON_HP_TIMING), lastFaintBattler === 1 ? weatherKoTailRows(events, index, afterRules) : 0, afterPlayerReplacement)
+            })(), commands[commands.length - 1]?.type === "hp" && (commands[commands.length - 1]!.timing === SHELL_BELL_HP_TIMING || commands[commands.length - 1]!.timing === SHELL_BELL_KO_SEND_IN_ON_HP_TIMING), lastFaintBattler === 1 ? weatherKoTailRows(events, index, afterRules) + futureAttackKoTailRows(events, index) : 0, afterPlayerReplacement)
           : undefined,
       }));
       continue;
