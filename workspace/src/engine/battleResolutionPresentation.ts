@@ -3326,6 +3326,40 @@ function heldItemEffectAfterEnd2PrintLead(events: readonly BattleKernelSemanticE
   while (instructions[at]?.opcodeName === "B_SCR_OP_TRYFAINTMON") at += 1;
   return instructions[at]?.opcodeName === "B_SCR_OP_END2" ? HELD_ITEM_EFFECT_AFTER_END2_PRINT_LEAD_FRAMES : null;
 }
+/**
+ * hic1 (ROM probes t2k23 T2S s372 d13 / d17 / d21 / d22 -5, s372 d5 -3, T2V s5090 d7 -3): three script tails that end the visible predecessor earlier than the generic
+ * 15-row hit tail (4 rows from the hp bar to MoveEnd + 11 to the exec) assumes. Scene ON only (the caller).
+ * - Burn tick (`BattleScript_BurnTurnDmg` only: the Toxic / poison tick of T2T s2882 d5 is exact at 15, T2V s5090 is not, so poison is not fitted): the bar ends, `datahpupdate` +0xd, `tryfaintmon`, `checkteamslost`, `DoTurnDmgEnd: end2` (+3) -> `ItemHealHP_End2` -> `_Ret` -> `_Ret+0x7`
+ *   is 10 rows after the engine's hp command ends (bar done 840 -> exec 848 in s372 d21; the engine command ends 2 rows before the ROM bar).
+ * - `FaintAttacker` print (`printstring`, `waitmessage`, then `end2`-side returns): ROM `FaintAttacker+0xc` 1035 -> `ItemHealHP_End2+0x0` 1040 -> `_Ret+0x7` 1042, engine
+ *   command 1033, first SE 1053 = start + 8 + 12.
+ * - `RainContinuesOrEnds` stop print (`printfromtable`, `waitmessage`, `jumpifbyte` to `RainContinuesOrEndsEnd: end2`): wait end 751 -> End 752 -> `ItemHealHP_End2` 755 ->
+ *   `_Ret+0x7` 757, first SE 765 = start + 8 + 6 (the same 6 as an item after the RAIN_CONTINUES animation, `HELD_ITEM_EFFECT_IDLE_CONTROLLER_EARLY_ROWS`).
+ */
+export const HELD_ITEM_EFFECT_AFTER_TURN_DMG_LEAD_FRAMES = 10;
+export const HELD_ITEM_EFFECT_AFTER_FAINT_ATTACKER_PRINT_LEAD_FRAMES = 12;
+export const HELD_ITEM_EFFECT_AFTER_RAIN_STOP_PRINT_LEAD_FRAMES = 6;
+function heldItemEffectAfterEndTurnTailLead(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
+  const previous = index > 0 ? events[index - 1]! : null;
+  if (previous === null) return null;
+  const label = previous.provenance?.sourceLabel;
+  if (previous.payload.kind === "hp-change" && label === "BattleScript_DoTurnDmg") {
+    for (let at = index - 2; at >= 0 && at >= index - 5; at -= 1) {
+      const sourceLabel = events[at]!.provenance?.sourceLabel;
+      if (sourceLabel === "BattleScript_BurnTurnDmg") return HELD_ITEM_EFFECT_AFTER_TURN_DMG_LEAD_FRAMES;
+      if (sourceLabel !== "BattleScript_DoTurnDmg" && sourceLabel !== "BattleScript_DoStatusTurnDmg") return null;
+    }
+    return null;
+  }
+  if (previous.payload.kind !== "message") return null;
+  if (label === "BattleScript_FaintAttacker") return HELD_ITEM_EFFECT_AFTER_FAINT_ATTACKER_PRINT_LEAD_FRAMES;
+  if (label === "BattleScript_RainContinuesOrEnds") {
+    const instructions = BATTLE_SCRIPT_PROGRAM.instructions;
+    const pc = previous.provenance!.programCounter;
+    return instructions[pc + 1]?.opcodeName === "B_SCR_OP_WAITMESSAGE" && instructions[pc + 2]?.opcodeName === "B_SCR_OP_JUMPIFBYTE" ? HELD_ITEM_EFFECT_AFTER_RAIN_STOP_PRINT_LEAD_FRAMES : null;
+  }
+  return null;
+}
 function heldItemEffectAfterSpeedBoostPrintLead(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
   const print = index > 0 ? events[index - 1]! : null;
   return print?.payload.kind === "message" && print.provenance?.sourceLabel === "BattleScript_SpeedBoostActivates"
@@ -4167,6 +4201,9 @@ function lockedContinuationPrintLead(
   if (!head && (event.payload.kind !== "message" || event.payload.messageId !== "STRINGID_USEDMOVE" || !LOCKED_CONTINUATION_PRINT_LABELS.has(event.provenance?.sourceLabel ?? ""))) return null;
   if ((beforeRules.battlers[1]!.status2 & BATTLE_SCRIPT_STATUS2_MASKS.STATUS2_MULTIPLETURNS) === 0) return null;
   if (previous?.provenance?.sourceLabel === "BattleScript_MoveEnd" || event.provenance?.instructionExecution === undefined) return null;
+  // rlc1 (T2P s7640 d27, labs rlc1-rollout-sh-s9): the "snapped out of confusion" head's own hold already runs to the ROM's used print (head glyph 1260 -> EffectRollout glyph 1364 = the engine's 105 rows), and the
+  // used print's execution u (69) counts that script's wait rows: 6 + u + 1 would count them twice (glyph and every later row +77).
+  if (previous?.payload.kind === "message" && previous.provenance?.sourceLabel === CONFUSION_ENDED_SCRIPT) return null;
   if (head) return { leadFrames: TWO_TURN_SECOND_PRINT_PRESS_ROWS + event.provenance.instructionExecution + LOCKED_CONTINUATION_EXTRA_ROWS };
   return { leadFrames: TWO_TURN_SECOND_PRINT_PRESS_ROWS + event.provenance.instructionExecution + LOCKED_CONTINUATION_EXTRA_ROWS };
 }
@@ -4638,6 +4675,13 @@ function precededByResultMessage(events: readonly BattleKernelSemanticEvent[], i
  */
 const HP_CONFUSION_SECONDARY_TAIL_FRAMES = 7;
 /**
+ * lov1 (Scene ON, labs lov1-cutecharm-s*-on, T2Z s6454 d16): a contact hit into the target's Cute Charm. ROM: `BattleScript_CuteCharmActivates` (the MoveEnd contact-ability row) starts its `status2animation` 10 rows after the bar's end
+ * (lab: bar end 237 -> first SE 212 at 250 = command start 247 + 3; the engine's INFATUATION command opened at the bar's end, 10 rows early), and its print follows the animation after 99 rows (the in-love head's is 100).
+ */
+const HP_CUTE_CHARM_TAIL_FRAMES = 10;
+const CUTE_CHARM_SCRIPT = "BattleScript_CuteCharmActivates";
+const CUTE_CHARM_ANIMATION_PRINT_EXTRA_ROWS = 2;
+/**
  * trb1 (Scene ON; ROM labs rcp2tri-{burn,freeze}-*, fbs1-{flamethrower,fireblast,icebeam,blizzard}-*, T2Z s3815 d14 Tri Attack): a neutral hit (no effectiveness message) into its Burn / Freeze secondary.
  * ROM: after `datahpupdate` (the bar's last row) `BattleScript_HitFromAtkAnimation` runs critmessage, waitmessage, resultmessage, waitmessage and `seteffectwithchance` as five one-row commands (nothing prints on a neutral non-crit hit),
  * then `BattleScript_MoveEffectBurn` / `MoveEffectFreeze` (reached through the Tri Attack random-status branch of SetMoveEffect or through the move's own BRN / FRZ effect byte) starts its `statusanimation` row: the engine's
@@ -5052,6 +5096,7 @@ interface HpLeadRows {
   readonly weatherTickBefore: boolean;
   /** chs1: the next kernel event is the hit's confusion secondary (`BattleScript_MoveEffectConfusion`'s status animation). */
   readonly confusionSecondaryNext: boolean;
+  readonly cuteCharmNext: boolean;
   readonly paralysisSecondaryNext: boolean;
   readonly burnFreezeSecondaryNext: boolean;
   readonly poisonSecondaryNext: boolean;
@@ -5205,6 +5250,7 @@ function applyHpHitTails(
     const faint = hit && rest[0]?.type === "faint" && leads.faintNext;
     const statsChangeNext = hit && leads.allStatsUpNext && rest[0]?.type === "stats-change";
     const confusionNext = hit && leads.confusionSecondaryNext && rest[0]?.type === "status-animation";
+    const cuteCharmNext = hit && !leads.sceneOff && leads.cuteCharmNext && rest[0]?.type === "status-animation";
     const poisonOffNext = hit && leads.sceneOff && leads.statusIconSecondaryNext && rest[0]?.type === "status" && rest[1]?.type === "message";
     const paralysisNext = hit && !leads.sceneOff && leads.paralysisSecondaryNext && (rest[0]?.type === "status-animation" || (rest[0]?.type === "status" && rest[1]?.type === "status-animation"));
     const burnFreezeNext = hit && !leads.sceneOff && rest[0]?.type === "status" && rest[1]?.type === "status-animation" && ((leads.burnFreezeSecondaryNext && (rest[1].animation === "BRN" || rest[1].animation === "FRZ")) || (leads.paralysisSecondaryNext && rest[1].animation === "PRZ") || (leads.poisonSecondaryNext && rest[1].animation === "PSN"));
@@ -5236,6 +5282,7 @@ function applyHpHitTails(
     }
     const tailFrames = statsChangeNext ? (leads.sceneOff ? HP_STATS_CHANGE_TAIL_FRAMES_OFF : HP_STATS_CHANGE_TAIL_FRAMES)
       : burnFreezeNext || poisonOffNext ? (leads.poisonContactAbilityNext ? HP_APPLY_SECONDARY_EFFECT_POISON_TAIL_FRAMES : HP_SETEFFECTWITHCHANCE_BURN_FREEZE_TAIL_FRAMES)
+      : cuteCharmNext ? HP_CUTE_CHARM_TAIL_FRAMES
       : confusionNext || paralysisNext ? HP_CONFUSION_SECONDARY_TAIL_FRAMES
       : thrashConfuses ? (leads.moveEndRows ?? 0) + (thrashConfusesOwnHit ? THRASH_CONFUSES_OWN_HIT_EXTRA_ROWS : 0)
       : statNext ? (leads.sceneOff ? HP_STAT_NEXT_TAIL_FRAMES_OFF : HP_STAT_NEXT_TAIL_FRAMES) : transition ? (leads.moveEndRows === null ? 0 : HP_DATAHPUPDATE_ROW_FRAMES)
@@ -5310,7 +5357,7 @@ function leechSeedDrainRole(events: readonly BattleKernelSemanticEvent[], index:
   return receiver?.provenance?.programCounter === LEECH_SEED_DRAIN_RECEIVER_PC
     && receiver.provenance.instructionExecution! - event.provenance!.instructionExecution! === LEECH_SEED_DRAIN_SEEDED_TAIL ? "seeded" : null;
 }
-const LEECH_SEED_DRAIN_SEEDED_HP_TIMING = Object.freeze({ minimumFrames: 0, tailFrames: LEECH_SEED_DRAIN_SEEDED_TAIL } as const);
+export const LEECH_SEED_DRAIN_SEEDED_HP_TIMING = Object.freeze({ minimumFrames: 0, tailFrames: LEECH_SEED_DRAIN_SEEDED_TAIL } as const);
 const LEECH_SEED_DRAIN_RECEIVER_HP_TIMING = Object.freeze({ minimumFrames: 0, tailFrames: HP_PRINT_TAIL_FRAMES } as const);
 const STAT_TIMING = Object.freeze({ minimumFrames: 2 } as const);
 /**
@@ -8901,7 +8948,9 @@ export function projectBattleResolutionCommands(
         : idleWeatherEarlyRows !== undefined && baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES ? baseLead - idleWeatherEarlyRows
         : baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES
           ? heldItemEffectAfterStatusIconLead(events, index, weatherPrevious) ?? heldItemEffectAfterSpeedBoostPrintLead(events, index) ?? heldItemEffectAfterEnd2PrintLead(events, index)
-            ?? heldItemEffectAfterPrintLead(events, index) ?? heldItemEffectAfterAsleepLead(events, index) ?? heldItemEffectAfterYawnSleepLead(events, index) ?? heldItemEffectAfterItemHealLead(events, index) ?? baseLead
+            ?? heldItemEffectAfterEndTurnTailLead(events, index) ?? heldItemEffectAfterPrintLead(events, index) ?? heldItemEffectAfterAsleepLead(events, index) ?? heldItemEffectAfterYawnSleepLead(events, index) ?? heldItemEffectAfterItemHealLead(events, index) ?? baseLead
+        : baseLead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && events[index - 1]?.provenance?.sourceLabel === "BattleScript_RainContinuesOrEnds" && heldItemEffectAfterEndTurnTailLead(events, index) !== null
+          ? heldItemEffectAfterEndTurnTailLead(events, index)!
         : baseLead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && CONFUSION_CURE_BERRY_SCRIPTS.has(event.provenance?.sourceLabel ?? "") && heldItemEffectAfterPrintLead(events, index) !== null
           ? heldItemEffectAfterPrintLead(events, index)!
         : baseLead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && itemHealAfterMirrorCoatHit(events, index) ? baseLead + HELD_ITEM_AFTER_MIRROR_COAT_LEAD_ROWS
@@ -9137,7 +9186,7 @@ export function projectBattleResolutionCommands(
       const messageRows = drainRole === null ? hpMessageLeadRows(events, index) : null;
       const faintNext = drainRole === null && hpFaintNext(events, index);
       const hitEffectMessage = HP_HIT_EFFECT_OPCODES.has(events[index + 1]?.provenance?.opcodeName ?? "") || events[index + 1]?.provenance?.sourceLabel === ENDURED_MSG_SCRIPT || hitAllLoopEmptyBoxTiming(events, index + 1) !== null;
-      hpLeadRows.set(health.eventSequence, { selfConfusionKo: faintNext && event.provenance?.sourceLabel === "BattleScript_DoSelfConfusionDmg", tick: hpTickKind(event), wrapSecondary: events[index + 1]?.provenance?.programCounter === WRAP_SECONDARY_PC, uproarSecondary: events[index + 1]?.provenance?.programCounter === UPROAR_SECONDARY_PC, moveEndRows, messageRows, faintNext, hitEffectMessage, barExecution: health.instructionExecution, recoil: event.provenance?.programCounter === RECOIL_PC, roughSkin: event.provenance?.programCounter === ROUGH_SKIN_PC, drain: event.provenance?.programCounter === DRAIN_PC || event.provenance?.programCounter === DREAM_EATER_HEAL_PC, dreamEater: event.provenance?.programCounter === DREAM_EATER_HEAL_PC, focusBand: focusBandNext(events, index), allStatsUpNext: events[index + 1]?.provenance?.programCounter === ALL_STATS_UP_ANIMATION_PC, moveEndStatRaise: hpMoveEndStatRaise(events, index), berryStatRaiseNext: hpBerryStatRaiseNext(events, index), weatherTickBefore: hpTickKind(event) === "weather" && events.slice(0, index).some((earlier) => hpTickKind(earlier) === "weather" && earlier.payload.kind === "hp-change" && earlier.payload.battler !== battler), confusionSecondaryNext: events[index + 1]?.payload.kind === "status-animation" && events[index + 1]!.provenance?.sourceLabel === MOVE_EFFECT_CONFUSION_SCRIPT, thrashConfusesNext: events.slice(index + 1, index + 8).some((next) => next.payload.kind === "status-animation" && next.provenance?.sourceLabel === THRASH_CONFUSES_SCRIPT), paralysisSecondaryNext: events.slice(index + 1, index + 3).some((next) => next.payload.kind === "status-animation" && next.provenance?.sourceLabel === "BattleScript_MoveEffectParalysis"), poisonContactAbilityNext: events.slice(index + 1, index + 6).some((next) => next.payload.kind === "message" && next.payload.messageId === "STRINGID_PKMNPOISONEDBY"), statusIconSecondaryNext: events.slice(index + 1, index + 4).some((next) => (next.payload.kind === "status-animation" || next.payload.kind === "message") && isMoveInflictedStatusIconScript(next)), poisonSecondaryNext: events.slice(index + 1, index + 4).some((next) => (next.payload.kind === "status-animation" || next.payload.kind === "message") && (next.provenance?.sourceLabel === "BattleScript_MoveEffectPoison" || next.provenance?.sourceLabel === "BattleScript_MoveEffectToxic")), burnFreezeSecondaryNext: events.slice(index + 1, index + 3).some((next) => next.payload.kind === "status-animation" && (next.provenance?.sourceLabel === "BattleScript_MoveEffectBurn" || next.provenance?.sourceLabel === "BattleScript_MoveEffectFreeze")), itemAnimationRows: drainRole === null ? hpItemAnimationRows(events, index) : null, wishHealNext: hitWishHealFollows(events, index), itemAnimationSeGate: drainRole === null ? hpItemAnimationSeGate(events, index) : 0, itemRestartAfterHit: drainRole === null && hpItemRestartAfterHit(events, index), pendingSeSong: drainRole === null ? pendingBattleSeSong(events, index) : null, weatherIterationsAfter: hpTickKind(event) === "weather" ? Math.max(0, singlesBattlerCount - 1 - beforeRules.battlerByTurnOrder.indexOf(battler)) : 0, barRows: seedDrainInSegment ? battleHealthBarAnimationFrames({ maxHp: (battler === 0 ? currentField.player : currentField.opponent).maxHP, from: payload.from, to: payload.to }) + 1 : 0, sceneOff: (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 });
+      hpLeadRows.set(health.eventSequence, { selfConfusionKo: faintNext && event.provenance?.sourceLabel === "BattleScript_DoSelfConfusionDmg", tick: hpTickKind(event), wrapSecondary: events[index + 1]?.provenance?.programCounter === WRAP_SECONDARY_PC, uproarSecondary: events[index + 1]?.provenance?.programCounter === UPROAR_SECONDARY_PC, moveEndRows, messageRows, faintNext, hitEffectMessage, barExecution: health.instructionExecution, recoil: event.provenance?.programCounter === RECOIL_PC, roughSkin: event.provenance?.programCounter === ROUGH_SKIN_PC, drain: event.provenance?.programCounter === DRAIN_PC || event.provenance?.programCounter === DREAM_EATER_HEAL_PC, dreamEater: event.provenance?.programCounter === DREAM_EATER_HEAL_PC, focusBand: focusBandNext(events, index), allStatsUpNext: events[index + 1]?.provenance?.programCounter === ALL_STATS_UP_ANIMATION_PC, moveEndStatRaise: hpMoveEndStatRaise(events, index), berryStatRaiseNext: hpBerryStatRaiseNext(events, index), weatherTickBefore: hpTickKind(event) === "weather" && events.slice(0, index).some((earlier) => hpTickKind(earlier) === "weather" && earlier.payload.kind === "hp-change" && earlier.payload.battler !== battler), confusionSecondaryNext: events[index + 1]?.payload.kind === "status-animation" && events[index + 1]!.provenance?.sourceLabel === MOVE_EFFECT_CONFUSION_SCRIPT, cuteCharmNext: events[index + 1]?.payload.kind === "status-animation" && events[index + 1]!.provenance?.sourceLabel === CUTE_CHARM_SCRIPT, thrashConfusesNext: events.slice(index + 1, index + 8).some((next) => next.payload.kind === "status-animation" && next.provenance?.sourceLabel === THRASH_CONFUSES_SCRIPT), paralysisSecondaryNext: events.slice(index + 1, index + 3).some((next) => next.payload.kind === "status-animation" && next.provenance?.sourceLabel === "BattleScript_MoveEffectParalysis"), poisonContactAbilityNext: events.slice(index + 1, index + 6).some((next) => next.payload.kind === "message" && next.payload.messageId === "STRINGID_PKMNPOISONEDBY"), statusIconSecondaryNext: events.slice(index + 1, index + 4).some((next) => (next.payload.kind === "status-animation" || next.payload.kind === "message") && isMoveInflictedStatusIconScript(next)), poisonSecondaryNext: events.slice(index + 1, index + 4).some((next) => (next.payload.kind === "status-animation" || next.payload.kind === "message") && (next.provenance?.sourceLabel === "BattleScript_MoveEffectPoison" || next.provenance?.sourceLabel === "BattleScript_MoveEffectToxic")), burnFreezeSecondaryNext: events.slice(index + 1, index + 3).some((next) => next.payload.kind === "status-animation" && (next.provenance?.sourceLabel === "BattleScript_MoveEffectBurn" || next.provenance?.sourceLabel === "BattleScript_MoveEffectFreeze")), itemAnimationRows: drainRole === null ? hpItemAnimationRows(events, index) : null, wishHealNext: hitWishHealFollows(events, index), itemAnimationSeGate: drainRole === null ? hpItemAnimationSeGate(events, index) : 0, itemRestartAfterHit: drainRole === null && hpItemRestartAfterHit(events, index), pendingSeSong: drainRole === null ? pendingBattleSeSong(events, index) : null, weatherIterationsAfter: hpTickKind(event) === "weather" ? Math.max(0, singlesBattlerCount - 1 - beforeRules.battlerByTurnOrder.indexOf(battler)) : 0, barRows: seedDrainInSegment ? battleHealthBarAnimationFrames({ maxHp: (battler === 0 ? currentField.player : currentField.opponent).maxHP, from: payload.from, to: payload.to }) + 1 : 0, sceneOff: (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 });
       commands.push(Object.freeze({
         type: "hp",
         eventSequence: health.eventSequence,
@@ -9218,6 +9267,7 @@ export function projectBattleResolutionCommands(
           animation,
           timing: ((statusTiming: { minimumFrames: number; seGateFrames?: number }) => faintPoison ? statusTiming : Object.freeze(statusTiming))({
             minimumFrames: seGate + STATUS_ANIMATION_ADDED_ROWS[animation] + preMoveConfusionToUsedPrintRows(events, index) + (thrashConfusesAnimation ? THRASH_CONFUSES_PRINT_EXTRA_ROWS : 0)
+              + (event.provenance?.sourceLabel === CUTE_CHARM_SCRIPT ? CUTE_CHARM_ANIMATION_PRINT_EXTRA_ROWS : 0)
               + (isMoveInflictedStatusIconScript(event) || event.provenance?.sourceLabel === MOVE_EFFECT_CONFUSION_SCRIPT ? MOVE_INFLICTED_STATUS_ANIMATION_PRINT_EXTRA_ROWS : 0)
               + (END_TURN_STATUS2_DAMAGE_LEAD_ROWS[event.provenance?.sourceLabel ?? ""] !== undefined ? END_TURN_STATUS2_GOTO_ROWS : 0),
             ...(seGate > 0 ? { seGateFrames: seGate } : {}),
