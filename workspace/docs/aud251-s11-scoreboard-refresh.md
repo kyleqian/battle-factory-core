@@ -1076,3 +1076,31 @@ PAPERCUT: lab foes cannot be steered except with four identical moves, which blo
 PAPERCUT: Splash (mv150) has no live body adapter ("no body SE") and the lab Shedinja takes a normal HP stat, so both pollute / defeat labs built on them.
 PAPERCUT: the engine's `battlerByTurnOrder` is the speed default, not the priority-aware `gBattlerByTurnOrder` (the stk1 rule reads the first actor instead).
 PAPERCUT: `labCompare` could print the engine-vs-ROM boundary row (`phaseElapsed`) per turn so a carried offset is separable from a new one.
+
+## hic1 (integration lane): the held-item chain's start after its predecessor (t2k23 lead 1)
+
+**Target.** The held-item general-animation chain (SE 152 x3, 228 / 102) starts +3..+5 rows late after: a burn tick (T2S s372 d13 / d17 / d21 / d22 +5), Body Slam / Hypnosis / a gen:176 row (+4), a faint or the rain-stop print (+3). All use the engine's 15-row restart lead (about 4 rows from the hit's hp bar to `MoveEnd`, then 11 to `ItemHealHP_Ret+0x7`), which only fits a script that goes straight to `MoveEnd`.
+
+**Landed (commit `d82befd6b`, `HELD_ITEM_EFFECT_AFTER_*` constants + `heldItemEffectAfterEndTurnTailLead`, Scene ON).**
+1. **Burn tick -> lead 10.** `BurnTurnDmg` print, `DoStatusTurnDmg`, `DoTurnDmg` bar + `datahpupdate`, `tryfaintmon`, `DoTurnDmgEnd: end2`: ROM bar done 840 -> `DoTurnDmg+0xd` 841 -> `DoTurnDmgEnd` 843 -> `ItemHealHP_End2` 846 -> `_Ret+0x7` 848 (s372 d21); the engine's hp command ends 2 rows before the bar, so the exec is command start + 10. ROM SE 152 against engine, s372: d21 / d22 exact (856 / 677), d13 -1, d17 -2 (were +5).
+2. **`FaintAttacker` print -> lead 12** (T2S s372 d5, ROM probe new): `FaintAttacker+0xc` 1035 -> `ItemHealHP_End2` 1040 -> `_Ret+0x7` 1042, engine command 1033, first SE 1053 = start + 8 + 12; all five chain SEs exact (was +3).
+3. **`RainContinuesOrEnds` stop print (`printfromtable`, `waitmessage`, `jumpifbyte` -> `end2`) -> lead 6** (T2V s5090 d7, ROM probe new): wait end 751 -> End 752 -> `ItemHealHP_End2` 755 -> `_Ret+0x7` 757, first SE 765 = start + 8 + 6, the same 6 as the item after the RAIN_CONTINUES animation; all five chain SEs exact (was +3; the engine classified it as a 9-row continuation).
+
+Pins: `tests/hic1HeldItemAfterTick.test.ts` (lab `hic1-brn-tick-leftovers-on`, command min 8 + 10 after the hp predecessor; the other two are constant pins), plus the existing hih1 / lfo2 / 33 held-item test files (487 tests pass). `npm run typecheck` green.
+
+**Numbers (score9, ON mass, base `90f1850d2` -> `d82befd6b`; 0 missing / 0 extra everywhere; OFF is untouched, the chain has no Scene OFF animation).** T2S 1,144 -> **1,050**, T2V 1,264 -> **1,249**; T2 1,375, T2X 654, T2Y 594, T2Z 790, T2W 1,164, T2U 427, T2T 400 unchanged. Tuning corpora ON 7,812 -> **7,703** (OFF 1,363 unchanged). Held-out T2R ON 2,548 / OFF 237 and T2P 2,278 / 4 unchanged (scored in the first, wider variant of the rule, whose burn windows are a superset). Seeds whose command stream changed: T2S s372, T2V s5090 only. Labs (68 ON labs: hie1, etp1, bcm1, cbr1, hie5, ark1, lfh1, hih1, shb2, tsb1, etk1b, lfo1, eti2, the new lab; `--match-damage`, ROM captures reused): every SUMMARY / PRINTS line identical before / after except the new lab. The new lab `hic1-brn-tick-leftovers-on` (Rattata Tackle vs Slowpoke Will-O-Wisp + Leftovers, ROM probed) carries a constant -21 from the player's Tackle (no body adapter) that appears before the burn; the burn tick SE 144 and every Leftovers SE after it are all -21 (item exact relative to its predecessor; before the rule the item rows were +5 against the tick). Its absolute mass (700 -> 775 / 819 with the matched RNG seed 126) is therefore not evidence.
+
+**Measured, not fitted.**
+- **Poison / Toxic tick -> item: not +5.** A first variant gave every `DoTurnDmg` tick lead 10; it improved T2V s5090 (poison tick, -15) but worsened T2T s2882 d5 (Toxic tick, ROM `DoTurnDmgEnd` 999 -> exec 1004, first SE 152 at 1017 = exec + 13, the engine at lead 15 was exact) and T2W s3828 (+25 each). The ROM exec -> first SE gap is 8 for the burn windows, 11 after the faint, 13 for this Toxic window; the script tail is identical to the burn's. Candidate separators (not tested): burn vs poison, the bar length (burn bars 21-28 hp / 29 rows, this one 9 hp / 10 rows). The tick rule is therefore keyed on `BattleScript_BurnTurnDmg`.
+- **Body Slam / Hypnosis / gen:176 (+4: T2S s6683 d5, s9289 d1, T2V s2746 d5, T2P s7640 d15), Thunder Wave (T2W s1397 d10): not probed.** The Thunder Wave window of T2V s5090 d7 turned out to be the rain-stop print above. The +4 rows are `MoveEnd`-direct shapes, where the lead 11 of the paralysis / berry paths (shb2) would apply; no ROM lab was built for them.
+
+**Left.**
+1. ROM probes for T2S s6683 d5, s9289 d1, T2V s2746 d5, T2P s7640 d15, T2W s1397 d10 (the +4 class), then fit the `MoveEnd`-direct lead.
+2. The poison-tick split (burn vs poison, or bar length): a lab pair with the same Toxic / WoW attacker and a small-HP and a large-HP target.
+3. `FaintTarget` print -> item (T2T s2882 d5 around frame 2060 sits at +19 after a FaintTarget / White Herb path) is unmeasured; the faint rule is `FaintAttacker` only.
+4. Not run for lack of wall time: census 0..199 both scenes vs `f7f10ca18` and `npm run test:gate` (the changed code is Scene ON presentation only; the 33 held-item test files pass).
+
+PAPERCUT: the t2k23 `an-*/t2/*.drive.json` evidence files are symlinks into the deleted sibling worktree `integration-20261202-155636`, so every replay of them fails with ENOENT until the files are taken from a score9 run dir.
+PAPERCUT: `labCompare.sh --reuse-rom` finds no capture for labs never run before and silently starts ROM probes, so a "reuse" pass can exceed the ROM job cap; it should print the count of missing captures first.
+PAPERCUT: a foreground command that outlives the 590 s tool timeout is moved to the background by the harness, which a "never background" worker cannot prevent for a 68-lab `labCompare` pass; a `--max-labs` / time budget flag would split it.
+PAPERCUT: `npm run typecheck` queues on `/tmp/pokebench-typecheck.lock` shared across sessions with no queue-position message (about 10 minutes lost here).
