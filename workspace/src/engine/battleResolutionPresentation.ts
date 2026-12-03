@@ -675,7 +675,7 @@ function multiHitLoopAfterBox(events: readonly BattleKernelSemanticEvent[], inde
   for (let i = index - 1; i >= 0; i -= 1) {
     if (events[i]!.payload.kind !== "message") continue;
     if (skipNestedHeal && events[i]!.provenance?.sourceLabel === MULTI_HIT_LOOP_NESTED_ITEM_HEAL) continue;
-    if (events[i]!.provenance?.sourceLabel === label && events[i]!.provenance?.opcodeName === "B_SCR_OP_CRITMESSAGE" && !multiHitLoopSceneOff(events, index)) continue;
+    if (events[i]!.provenance?.sourceLabel === label && events[i]!.provenance?.opcodeName === "B_SCR_OP_CRITMESSAGE") continue;
     return events[i]!.provenance?.sourceLabel === label && (events[i]!.payload as { messageId?: string }).messageId === "STRINGID_EMPTYSTRING3";
   }
   return false;
@@ -759,12 +759,14 @@ const MULTI_HIT_FINAL_BOX_PLAIN_BODY_ROWS = 5;
  * HITXTIMES print starts 4 rows after the result print's wait (ROM print exec 638 -> 727 = 21 text + 1 + 64 + 3 script rows; the engine's print was 4 short). Scene OFF: the chain after the HITXTIMES print (ROM lab mhe1-dk-c-off: Leftovers heal print 750) was already exact, so the HITXTIMES hold gives the 4 rows back.
  */
 const MULTI_HIT_RESULT_TO_HITS_PRINT_ROWS = 4;
+/** gdm2 (ROM probe T2X s7778 d4 OFF): the turn-end Future Sight print after a Double Kick loop follows HITXTIMES by 15 text + 64 + 13 + 1 = 93 rows (engine 89 with the 4-row give-back): it takes the full hold too. */
+const FUTURE_ATTACK_TOOK_LABEL = "BattleScript_MonTookFutureAttack";
 /** nve2 (ROM labs nve2-dk-{nve,se}-wg-off, T2T s5779 d6 / s8651 d8): the 4-row give-back below was fitted to the end-turn Leftovers tail; when the next message is another action's head the HITXTIMES hold is the full ON-like 64 (ROM next print 478, engine 474). */
-function nextMessageIsActionHead(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+export function nextMessageIsActionHead(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
   for (let i = index + 1; i < events.length; i += 1) {
     const event = events[i];
     if (event?.payload.kind !== "message") continue;
-    return ACTION_TRANSITION_NEXT_PRINTS.has(event.payload.messageId) || isChargeTurnOpener(event);
+    return ACTION_TRANSITION_NEXT_PRINTS.has(event.payload.messageId) || isChargeTurnOpener(event) || event.provenance?.sourceLabel === FUTURE_ATTACK_TOOK_LABEL;
   }
   return false;
 }
@@ -2178,7 +2180,7 @@ export function multiHitLoopCritBeforeBox(events: readonly BattleKernelSemanticE
   if (event === undefined || event.payload.kind !== "message" || event.payload.messageId !== "STRINGID_CRITICALHIT" || !MULTI_HIT_LOOP_BOX_EXTRA_ROWS.has(label)) return false;
   const next = events[index + 1];
   return next?.payload.kind === "message" && next.payload.messageId === "STRINGID_EMPTYSTRING3" && next.provenance?.sourceLabel === label
-    && !multiHitLoopSceneOff(events, index) && !multiHitLoopContinues(events, index + 1);
+    && !multiHitLoopContinues(events, index + 1);
 }
 /**
  * mtl1 (docs/aud251-s11-scoreboard-refresh.md "mtl1", T2 s648 d12, labs mtl1-confray-leech-*): `BattleScript_EffectConfuse` runs `seteffectprimary` (-> `BattleScript_MoveEffectConfusion`:
