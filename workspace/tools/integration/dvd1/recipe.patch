@@ -1,0 +1,46 @@
+diff --git a/src/engine/battleResolutionPresentation.ts b/src/engine/battleResolutionPresentation.ts
+index 74cce0f9b..7c60d6469 100644
+--- a/src/engine/battleResolutionPresentation.ts
++++ b/src/engine/battleResolutionPresentation.ts
+@@ -4301,6 +4301,21 @@ const CHARGE_TURN_AFTER_CONFUSION_SOUND_LEAD_ROWS = 11;
+  * engine 129 after the commit, every later row of the turn within 1). The clock runs 13 rows late there.
+  */
+ const CHARGE_TURN_AFTER_WAKE_UP_SOUND_LEAD_ROWS = 13;
++/**
++ * dvd1 (Scene ON; labs dvd1-dig2-on / dvd1-dig2slow-on, T2R s1333 d20): a charge turn whose target is itself semi-invulnerable emits no MoveEnd sprite-visibility receipt, so the
++ * action-transition gap never fires and the next action's `PrintMoveMissed` used print opens 30 rows (script resume -> glyph: MoveEnd chain, SemiInvulnerableTryHit / Miss) too early.
++ * The chain carry (chb3) that would otherwise lengthen that print's hold is part of those rows (ROM used -> miss gap 52, not 60).
++ */
++const CHARGE_CHAIN_SEMI_INVULNERABLE_MISS_LEAD_ROWS = 30;
++function chargeChainMissLeadApplies(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
++  if (events[index]!.provenance?.sourceLabel !== "BattleScript_PrintMoveMissed") return false;
++  for (let i = index - 1; i >= 0; i -= 1) {
++    const candidate = events[i]!;
++    if (candidate.payload.kind === "set-battler-sprite-visibility" && candidate.provenance?.opcodeName === "B_SCR_OP_MOVEEND") return false;
++    if (candidate.provenance?.sourceLabel === CHARGE_TURN_SCRIPT) return true;
++  }
++  return false;
++}
+ function chargeTurnOpenerExecution(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
+   for (let i = index - 1; i >= 0; i -= 1) {
+     const candidate = events[i]!;
+@@ -8782,8 +8797,9 @@ export function projectBattleResolutionCommands(
+       }
+       const carriedRows = payload.messageId === "STRINGID_USEDMOVE" ? chargeChainCarry : null;
+       if (carriedRows !== null) chargeChainCarry = null;
+-      const carryAfterGlyph = carriedRows !== null && carriedRows.attacker !== actionSnapshot?.attacker ? carriedRows.rows : 0;
+-      const carryBeforeGlyph = carriedRows !== null && carryAfterGlyph === 0 ? carriedRows.rows : 0;
++      const chargeChainMissLead = carriedRows !== null && carriedRows.attacker !== actionSnapshot?.attacker && chargeChainMissLeadApplies(events, index);
++      const carryAfterGlyph = !chargeChainMissLead && carriedRows !== null && carriedRows.attacker !== actionSnapshot?.attacker ? carriedRows.rows : 0;
++      const carryBeforeGlyph = carriedRows !== null && carryAfterGlyph === 0 && !chargeChainMissLead ? carriedRows.rows : 0;
+       const messageLinesNow = messageLines(
+         event,
+         index,
+@@ -8810,6 +8826,7 @@ export function projectBattleResolutionCommands(
+         ...(event.provenance?.sourceLabel === FOCUS_PUNCH_LOST_FOCUS_SCRIPT ? { leadFrames: focusPunchLostFocusPrePrintRows(commands, prePassHandoffHeld) } : {}),
+         ...(playerChargePrintAfterModelledAction(events, index, beforeRules, actionSnapshot) || playerChargePrintAfterModelledAction(events, index, beforeRules, actionSnapshot, 1) ? { leadFrames: CHARGE_TURN_PLAYER_AFTER_ACTION_LEAD_ROWS } : {}),
+         ...(prePassHandoffHeld && followsFocusPunchPrePassPrint(events, index) ? {} : twoTurnSecondPrintLead(events, index, event, beforeRules, actionSnapshot, events[index - 1]) ?? {}),
++        ...(chargeChainMissLead ? { leadFrames: CHARGE_CHAIN_SEMI_INVULNERABLE_MISS_LEAD_ROWS } : {}),
+         ...(carryBeforeGlyph > 0 ? { leadFrames: (twoTurnSecondPrintLead(events, index, event, beforeRules, actionSnapshot, events[index - 1])?.leadFrames ?? 0) + carryBeforeGlyph } : {}),
+         ...(endTurnChainLeadRows(events, index, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0) > 0
+           ? { leadFrames: endTurnChainLeadRows(events, index, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0) } : {}),
