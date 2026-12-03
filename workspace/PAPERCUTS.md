@@ -8,6 +8,17 @@ report `PAPERCUT: <what>, ~<minutes lost>` in their final message.
 Delete an entry when its underlying friction is fixed; git preserves its
 history.
 
+## Worker / supervisor friction, 2026-12-02 run
+
+- **`score9` scores the live worktree** (again: rec5's base, lkr1, fpc1, rsb1, ywn1, cnp1: ~25 min each re-scoring a contaminated base). Workers now take the base in a detached worktree; a `--tree HEAD` snapshot option would end it. Hits: +6 on the 2026-12-01 entry.
+- **`labCompare --match-damage` matches hp changes only**: a status / proc roll (paralysis, a contact-ability proc, Ancient Power's stat raise, a Toxic miss) differs silently between the matched engine run and the ROM, and the default `--max-seed 63` answers NOSEED when the ROM move misses (cnp1, hic2, cab1, fpc1, lkr1; the supervisor's own rerun of fsk1-par-sand picked a different seed than the doc's). Doc sections should always name the lab's ENGINE_RNG_SEED. Hits: 5.
+- **Rank / probe tools hard-code the corpus list** (`t2k23/{rank,wins,prevstep}.py`, `t2r2/an9.sh`, `t2u1/score.sh`): T2P / T2Q each needed a sed copy (t2r2, t2k23, t2k24, t2q1; t2q1's copies read `T2Q1_CORPORA`). Hits: 4.
+- **`score9.sh --wait` takes no `--base-json`** (only `--table NAME --base-json FILE`), so every step computes its delta by hand (stk1, t2k23, t2k24). Hits: 3.
+- **A worker saved ROM sound fixtures in the hybrid probe mode** (lov1, `--fast`): `audioProbeFixtures` wants STEP mode and an explicit file list; the full suite caught it. Briefs now say STEP mode. Hits: 1.
+- **Labs cannot pin the foe AI or start a battler with a status** (`overrides.parties` has no status / HP field; lov1, dvd1, cab1): AI-dependent and frozen / asleep shapes have no lab. Hits: 3.
+- **Splash / Tackle have no body adapter** (hic1, rlc1, stk1): a lab using them shifts every later row (Splash -92); use Harden / Leer or a move with an adapter. Hits: 3.
+- **A worktree made by hand needs the `reference` symlink**: the supervisor's fold worktree lacked it and `abilityItemParityCensus` failed with ENOENT (a false alarm, ~5 min). Hits: 1.
+
 ## Worker / supervisor friction, 2026-11-28 run
 
 - **`labCompare.sh --match-damage` defaults to `--max-seed 63`** and matches hp deltas only: the t2k16 recoil lab matched only at seed 101 (`--max-seed 600`), multi-hit / long Giga Drain / foe-lock labs return NOSEED or misalign when a turn misses (eqk2 ~10 min, gdl1, rsl2, t2k16). Hits: 4.
