@@ -1500,3 +1500,32 @@ PAPERCUT: `labCompare.sh --match-damage` is engine-only and `--reuse-rom` needs 
 PAPERCUT: `lead3-*` / `mhs1-*` hand-written labs ignore `ENGINE_RNG_SEED`, so a damage difference (hp bar length) shifts every later row and the lab cannot say whether a +2 is the bar or the rule; only labs without `APP_STAGES` can be damage-matched.
 PAPERCUT: the brief says `npm test` and `npm run build` green before finishing but the step rules forbid both; this step ran `test:gate`, `typecheck` and the importer set instead.
 PAPERCUT: `npm run typecheck` is red at HEAD (`fe7ce465e`, ptk1's test cast); a worker cannot tell its own typecheck regressions from the base's without a separate base run.
+
+## gdm2 (S11 sound timing, integration lane: gdm1's Left 1, the OFF multi-hit crit rules; ISSUES #219)
+
+Base `9a4be981d` (gdm1, src = `4c06ef3e8`); commit `f13fba7d0`. Presentation / sound timing only: no rule, damage, RNG or event-order change.
+
+### Verdict on T2X s7778 d4 OFF (+48): neither a press-phase flip nor a wrong crit rule
+
+ROM probe (`t2k4/probe.sh 7778 off 4 -40:1700`, T2K4_T2_DIR = t2k26 off/t2x), rule off vs on. The Double Kick (hit 2 crit) is followed by the turn-end Future Sight. With the crit rule on, the HITXTIMES chain is exact at the front (result print 511 vs ROM 510, crit box 496 vs 495: the rule is right, the ROM box-ready row agrees) but **the engine's HITXTIMES hold was 4-5 rows short** (HITXTIMES print 603 vs ROM 602, MultiHitEnd 677 vs ROM 681 = 74 rows vs 79; the next print `BattleScript_MonTookFutureAttack+0x3` ROM 695 = HITXTIMES + 93 = 15 text + 64 + 13 + 1, the engine 89). The Scene OFF HITXTIMES hold gives 4 rows back (`MULTI_HIT_RESULT_TO_HITS_PRINT_ROWS`, fitted to the end-turn Leftovers tail; nve2 already exempts a next action head); before the Future Sight print it is wrong. In the old narrowed engine the crit box held 24 rows (+9 late) and hid it (+9 -4 = +5). With the rule on, everything after ran -4 (SE 13 838 vs 842, SE 16 969 vs 973), so the faint `message min=24` box became ready one A period (17 rows) before the ROM's: that is where the +17 per later SE (SE 5 1011 vs 1028, SE 114 1039 vs 1056) came from. It is a press-phase *amplification* of a real -4 hold error, not a free-standing flip: after the fix the rows are exact (SE 13 842, SE 16 973, SE 5 1028, SE 114 1056, SE 15 1211 all ROM-exact).
+
+### Rules
+
+- Scene OFF takes the multi-hit loop crit rules too (`multiHitLoopAfterBox` skips the loop's own `critmessage`, `multiHitLoopCritBeforeBox` hands the 2 rows): the gdm1 narrowing's `!multiHitLoopSceneOff` is undone (the non-final crit exclusion `!multiHitLoopContinues` stays: T2Y s2736 d1).
+- `nextMessageIsActionHead` (exported) also answers true for a next print of `BattleScript_MonTookFutureAttack`, so the OFF HITXTIMES hold keeps its full rows there.
+- Pins (`tests/gdm1MultiHitCritBox.test.ts`, 3 changed / new, fail without the rules): OFF crit hand-off true, OFF closing box 7 rows with or without a crit, Future Sight next print = full hold vs the Leftovers tail.
+
+### Numbers
+
+- Labs, before -> after (`labCompare.sh --reuse-rom --match-damage`, before = `9a4be981d` in a throwaway worktree, 36 labs: gdm1-dk*, mhe1-dk-*-off, nve2-dk-*-off, mhf1-*dk*/*bm*-off, mho1-doublekick / cometpunch s1..3): `gdm1-dkcrit-s{15,23,26}-off` SE mass 13 -> 0 (exact 3 / 3), prints mass 52 -> 0; the other 33 labs unchanged.
+- score9 (`gdm2a`, `--base gdm1c`, snapshot `f13fba7d0`; gdm1c is the score of the identical src, so no separate base run): tuning ON 8,620 (+0), OFF 1,436 -> 1,408 (-28: T2X OFF 196 -> 181, T2V OFF 149 -> 136); T2Q held out ON 4,672 / OFF 337, +0 / +0. No corpus worse. T2 OFF stays 224: the T2 s8108 gain gdm1 gave up did not come back (other rules masked it; not chased).
+- Census 0..199 vs `ce52cf06d`: eventsDigest identical 200 / 200 ON and OFF (the one type-sequence change is the same one `263534bb7` already had); vs gdm1's `263534bb7` ON is byte-identical (200 / 200 battles), OFF has 61 changed battles' commands only. Tree copies deleted.
+- Tests: `vitest related src/engine/battleResolutionPresentation.ts` 3 shards x 240 files green (1,843 / 1,979 / 2,472 + 1 skipped); the named list (randomRoundSoak*, lbrd, land97IdleLeadRows, liveShadowRows, aud252 / aud248 / aud262 / sa125 / sag130): 19 files, 306 tests; `npm run typecheck` rc 0; `npm run test:gate` rc 0 (361 files, 2,851 tests). No timing table touched. Evidence: `.integration/evidence/gdm2/`.
+
+### Left
+
+- No Double Kick + Future Sight lab: the full-hold rule rests on the T2X s7778 d4 ROM rows (93 = 15 + 64 + 13 + 1) and arithmetic, pinned at the helper only. A lab (`Double Kick` then `Future Sight` landing the same turn) would settle whether other turn-end prints (Perish Song, weather) also want the full hold.
+- Other turn-end prints after an OFF multi-hit loop still take the 4-row give-back (Leftovers-fitted); unmeasured.
+- gdm1's other Left items (non-final crit hand-off, Triple Kick, T2X s5321 d19) are untouched.
+
+PAPERCUT: a backgrounded `labCompare` pair is auto-moved to the background after 600 s and the wait loop then needs a second call; `labCompare --reuse-rom` for a before / after needs a throwaway worktree of the old commit plus manual node_modules / reference symlinks (~5 min).
