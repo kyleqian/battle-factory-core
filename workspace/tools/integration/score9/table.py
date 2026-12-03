@@ -67,6 +67,28 @@ def heldout_mode(out):
     return m
 
 
+MANIFEST = "snapshot.json"
+
+
+def manifest(out, argv):
+    """table.py manifest OUT [--write | --field NAME]: the code-identity manifest score9.sh keeps in OUT/snapshot.json (written from SCORE9_M_* env vars)."""
+    path = f"{out}/{MANIFEST}"
+    if "--write" in argv:
+        e = os.environ.get
+        m = {"ref": e("SCORE9_M_REF"), "mode": e("SCORE9_M_MODE"), "commit": e("SCORE9_M_COMMIT"), "id": e("SCORE9_M_ID"), "srcTree": e("SCORE9_M_SRC"), "diffSha256": e("SCORE9_M_DIFF")}
+        json.dump(m, open(path, "w"), indent=1)
+        return 0
+    try:
+        m = json.load(open(path))
+    except (OSError, ValueError):
+        return 1
+    if "--field" in argv:
+        print(m.get(argv[argv.index("--field") + 1], ""))
+    else:
+        print("snapshot: " + " ".join(f"{k}={v}" for k, v in m.items()))
+    return 0
+
+
 def final(out, base_path):
     held = heldout_mode(out)
     reserved = "t2q" if held == "t2r" else None  # in t2q mode T2R is a tuning corpus
@@ -118,7 +140,14 @@ def final(out, base_path):
         lines += ["", "PROBLEMS:"] + [f"- {p}" for p in problems]
     md = "\n".join(lines)
     open(f"{out}/totals.md", "w").write(md + "\n")
-    json.dump({"heldout": held, "corpora": data, "mass": {c: {sc: r["mass"] for sc, r in s.items()} for c, s in data.items()}, "problems": problems}, open(f"{out}/totals.json", "w"), indent=1)
+    try:
+        snap = json.load(open(f"{out}/{MANIFEST}"))
+    except (OSError, ValueError):
+        snap = None
+    doc = {"heldout": held, "corpora": data, "mass": {c: {sc: r["mass"] for sc, r in s.items()} for c, s in data.items()}, "problems": problems}
+    if snap:
+        doc["snapshot"] = snap
+    json.dump(doc, open(f"{out}/totals.json", "w"), indent=1)
     print(md)
     return 1 if problems else 0
 
@@ -127,6 +156,8 @@ if __name__ == "__main__":
     a = sys.argv[1:]
     if a[0] == "status":
         status(a[1])
+    elif a[0] == "manifest":
+        sys.exit(manifest(a[1], a[2:]))
     else:
         bp = a[a.index("--base-json") + 1] if "--base-json" in a else None
         sys.exit(final(a[1], bp))

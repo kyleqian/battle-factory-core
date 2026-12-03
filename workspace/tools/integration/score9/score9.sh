@@ -1,8 +1,14 @@
 #!/usr/bin/env bash
-# tl1 score9: score the T2 corpora (t2 .. t2s, t2p, t2r, t2q) on the current tree, detached, one command.
-#   score9.sh NAME [on|off|both] [--corpora t2,t2x,...] [--base-json FILE] [--fresh]   start (returns at once; both = ON and OFF queues side by side)
-#   score9.sh --wait NAME [SECONDS]      poll (<= 540 s): exit 0 done, 1 failed / dead, 2 still running (call it again)
-#   score9.sh --status NAME              one-shot status grid;  score9.sh --table NAME [--base-json FILE]  re-render the totals table
+# tl1 score9: score the T2 corpora (t2 .. t2s, t2p, t2r, t2q) on a frozen snapshot of the tree, detached, one command.
+#   score9.sh NAME [on|off|both] [--corpora t2,t2x,...] [--base-json FILE | --base NAME] [--fresh] [--tree REF | --live]   start (returns at once; both = ON and OFF queues side by side)
+#   score9.sh --wait NAME [SECONDS] [--base-json FILE | --base NAME]   poll (<= 540 s): exit 0 done, 1 failed / dead, 2 still running (call it again); on done / failed prints the mass table (with a base: the delta table)
+#   score9.sh --status NAME              one-shot status grid;  score9.sh --table NAME [--base-json FILE | --base NAME]  re-render the totals table
+# --base NAME = .integration/evidence/score9/NAME/totals.json (this tree first, then the main checkout's); without a base flag, --wait reuses the base the run was started with.
+# SNAPSHOT (sc9t): at start the scored code is frozen into OUT/snapshot/ (git archive of src/ tools/audio tools/integration minus fixtures/ + package.json tsconfig.json, ~70 MB; node_modules and reference/ are symlinked, corpora are
+#   never copied) and every cell runs there, so editing src/ or committing while the run goes cannot leak in. --tree REF picks the code: a commit-ish, or WORKTREE (the default: HEAD plus the uncommitted / untracked changes of those
+#   paths, taken through a temporary index; the real index and HEAD are untouched). --live restores the old behaviour (score the live tree in place). The snapshot dir is deleted when the run finishes; OUT/snapshot.json (the manifest:
+#   ref, mode, commit, id = hash of the snapshotted subtree ids, diffSha256 of the uncommitted part) stays, is copied into totals.json ("snapshot"), and "tree=" in OUT/args. Re-running a NAME whose finished cells were scored on a different
+#   id is refused (cells would mix code states) unless --fresh.
 # Output: .integration/evidence/score9/NAME/ (made if missing; ON / OFF scored in on/ and off/, so queues never share a temp name):
 #   status (state line), cells/<corpus>-<scene>.status, <scene>/<corpus>-<scene>-scoreboard.{txt,json}, totals.json, totals.md, driver.log
 # Corpora are read from the MAIN checkout's .integration/evidence (absolute paths into tools/integration/t2u1/score.sh). HELD-OUT SWITCH: env SCORE9_HELDOUT=t2r (default, this run) | t2q (next run). The held-out corpus prints totals only and stays out of the tuning sums; the other of the two is then
@@ -23,29 +29,72 @@ if [ -z "$M" ]; then M=$(git rev-parse --path-format=absolute --git-common-dir 2
 declare -A DIR=([t2]=t2n [t2x]=t2x1/corpus [t2y]=t2y1/corpus [t2z]=t2z1/corpus [t2w]=t2w1/corpus [t2v]=t2v1/corpus [t2u]=t2u1/corpus [t2t]=t2t1/corpus [t2s]=t2s1/corpus [t2p]=t2p1/corpus [t2r]=t2r1/corpus [t2q]=t2q1/corpus)
 expect() { case $1 in t2) [ "$2" = on ] && echo 25 || echo 24 ;; t2p) echo 1 ;; t2r) echo 23 ;; t2q) echo 16 ;; *) echo 12 ;; esac; }
 out() { echo ".integration/evidence/score9/$1"; }
+SNAP_PATHS="src tools/audio tools/integration package.json tsconfig.json"
+resolve_base() {  # NAME -> absolute totals.json of an earlier run (this tree's evidence first, then the main checkout's)
+  local d; for d in "$W/.integration/evidence/score9/$1" "$M/score9/$1"; do [ -f "$d/totals.json" ] && { echo "$d/totals.json"; return 0; }; done
+  echo "score9: --base $1: no totals.json in .integration/evidence/score9/$1 (this tree) or $M/score9/$1" >&2; return 2
+}
+xlat_base() {  # rewrite "$@" into array XARGS, turning --base NAME into --base-json FILE
+  XARGS=(); while [ $# -gt 0 ]; do
+    case $1 in --base) local b; b=$(resolve_base "${2:?}") || exit 2; XARGS+=(--base-json "$b"); shift 2 ;; *) XARGS+=("$1"); shift ;; esac
+  done
+}
+# snap_resolve REF: sets MODE-independent identity vars COMMIT, ID, SRC_TREE, DIFF and ROOT_TREE (the tree object to archive); WORKTREE = HEAD + uncommitted / untracked changes of SNAP_PATHS via a temporary index.
+snap_resolve() {
+  local ref=$1 idx p pp=""
+  TOP=$(git rev-parse --show-toplevel) || return 2; PRE=$(git rev-parse --show-prefix)
+  if [ "$ref" = WORKTREE ]; then
+    for p in $SNAP_PATHS; do [ -e "$W/$p" ] && pp="$pp $PRE$p"; done
+    COMMIT=$(git rev-parse HEAD); idx=$(mktemp); cp "$(git rev-parse --path-format=absolute --git-path index)" "$idx"
+    GIT_INDEX_FILE=$idx git -C "$TOP" add -A -- $pp || { rm -f "$idx"; return 2; }
+    ROOT_TREE=$(GIT_INDEX_FILE=$idx git -C "$TOP" write-tree); DIFF=$(GIT_INDEX_FILE=$idx git -C "$TOP" diff --cached --binary HEAD -- $pp | sha256sum | cut -c1-16); rm -f "$idx"
+    [ "$DIFF" = "$(printf '' | sha256sum | cut -c1-16)" ] && DIFF=none
+  else
+    COMMIT=$(git rev-parse --verify --quiet "$ref^{commit}") || { echo "score9: --tree $ref: not a commit-ish (or WORKTREE)" >&2; return 2; }
+    ROOT_TREE=$(git rev-parse "$COMMIT^{tree}"); DIFF=none
+  fi
+  pp=""; for p in $SNAP_PATHS; do git -C "$TOP" cat-file -e "$ROOT_TREE:$PRE$p" 2>/dev/null && pp="$pp $PRE$p"; done  # only paths the tree really holds
+  SNAP_PP=$pp
+  ID=$(git -C "$TOP" ls-tree "$ROOT_TREE" -- $pp | git hash-object --stdin | cut -c1-16)
+  SRC_TREE=$(git -C "$TOP" rev-parse "$ROOT_TREE:${PRE}src")
+}
+snap_extract() {  # DIR: extract the snapshot of ROOT_TREE into DIR (fixtures excluded; node_modules / reference symlinked)
+  local dir=$1 pp=$SNAP_PP n=0
+  [ -z "$PRE" ] || n=$(echo "${PRE%/}" | awk -F/ '{print NF}')
+  rm -rf "$dir"; mkdir -p "$dir"
+  git -C "$TOP" archive --format=tar "$ROOT_TREE" -- $pp ":(exclude)${PRE}tools/integration/fixtures" | tar -x -C "$dir" --strip-components="$n" || return 2
+  ln -s "$W/node_modules" "$dir/node_modules"; [ -e "$W/reference" ] && ln -s "$(readlink -f "$W/reference")" "$dir/reference"
+  return 0
+}
+snap_drop() { rm -f "$1/node_modules" "$1/reference"; rm -rf "$1"; }
 
 case "${1:-}" in
 --wait)
-  O=$(out "${2:?NAME}"); T=${3:-540}; [ "$T" -gt 540 ] && T=540
+  O=$(out "${2:?NAME}"); N=$2; shift 2; T=540; xlat_base "$@"; set -- "${XARGS[@]}"; WB=()
+  while [ $# -gt 0 ]; do case $1 in --base-json) [ -f "${2:?}" ] || { echo "base json not found: $2" >&2; exit 2; }; WB=(--base-json "$2"); shift 2 ;; *[!0-9]*) echo "unknown arg $1" >&2; exit 2 ;; *) T=$1; shift ;; esac; done
+  [ ${#WB[@]} = 0 ] && { b=$(sed -n 's/.* base=\([^ ]*\) .*/\1/p' "$O/args" 2>/dev/null); [ -n "$b" ] && [ "$b" != none ] && [ -f "$b" ] && WB=(--base-json "$b"); }
+  [ "$T" -gt 540 ] && T=540
+  show() { python3 $HERE/table.py status "$O"; echo; SCORE9_HELDOUT=${SCORE9_HELDOUT:-} python3 $HERE/table.py final "$O" "${WB[@]}" 2>&1 | grep -v '^$' | head -200; python3 $HERE/table.py manifest "$O"; }
   end=$((SECONDS + T))
   while :; do
     s=$(cat "$O/state" 2>/dev/null || echo none)
     case $s in
-      done) python3 $HERE/table.py status "$O"; echo "SCORE9 DONE: $O/totals.md"; exit 0 ;;
-      failed*) python3 $HERE/table.py status "$O"; echo "SCORE9 FAILED ($s): see $O/driver.log and the FAILED cells above"; exit 1 ;;
-      none) echo "SCORE9: no run named $2 ($O/state missing)"; exit 1 ;;
+      done) show; echo "SCORE9 DONE: $O/totals.md"; exit 0 ;;
+      failed*) show; echo "SCORE9 FAILED ($s): see $O/driver.log and the FAILED cells above"; exit 1 ;;
+      none) echo "SCORE9: no run named $N ($O/state missing)"; exit 1 ;;
     esac
     if ! alive "$O/driver.pid"; then python3 $HERE/table.py status "$O"; echo "SCORE9 DEAD: the driver exited without finishing (re-run the same command to resume; finished cells are kept)"; exit 1; fi
-    [ $SECONDS -ge $end ] && { python3 $HERE/table.py status "$O"; echo "SCORE9 still running; call --wait $2 again"; exit 2; }
-    sleep 15
+    [ $SECONDS -ge $end ] && { python3 $HERE/table.py status "$O"; echo "SCORE9 still running; call --wait $N again"; exit 2; }
+    sleep "${SCORE9_POLL:-15}"
   done ;;
---status) python3 $HERE/table.py status "$(out "${2:?NAME}")"; cat "$(out "$2")/state" 2>/dev/null; exit 0 ;;
---table) O=$(out "${2:?NAME}"); shift 2; SCORE9_HELDOUT=${SCORE9_HELDOUT:-} python3 $HERE/table.py final "$O" "$@"; exit $? ;;
+--status) python3 $HERE/table.py status "$(out "${2:?NAME}")"; cat "$(out "$2")/state" 2>/dev/null; python3 $HERE/table.py manifest "$(out "$2")"; exit 0 ;;
+--table) O=$(out "${2:?NAME}"); shift 2; xlat_base "$@"; SCORE9_HELDOUT=${SCORE9_HELDOUT:-} python3 $HERE/table.py final "$O" "${XARGS[@]}"; exit $? ;;
 --cell)  # internal: --cell NAME SCENE CORPUS FRESH
   O=$(out "$2"); sc=$3; c=$4; cs=$O/cells/$c-$sc.status; mkdir -p "$O/$sc" "$O/cells"
   if [ "$5" != 1 ] && grep -q '^done' "$cs" 2>/dev/null; then exit 0; fi
   echo "running since $(date -u +%H:%M:%SZ)" > "$cs"
-  T2U1_OUT=$O/$sc bash tools/integration/t2u1/score.sh "$c" "$sc" "$M/${DIR[$c]}" > "$O/$sc/$c-$sc.run.log" 2>&1
+  SD=$W; [ -d "$O/snapshot/src" ] && SD=$W/$O/snapshot  # a frozen snapshot of the scored code, else the live tree (--live)
+  ( cd "$SD" && T2U1_OUT=$W/$O/$sc bash tools/integration/t2u1/score.sh "$c" "$sc" "$M/${DIR[$c]}" ) > "$O/$sc/$c-$sc.run.log" 2>&1
   n=$(grep -c '^FAIL ' "$O/$sc/$c-$sc.run.log"); tot=$(grep -m1 '^TOTAL' "$O/$sc/$c-$sc-scoreboard.txt" 2>/dev/null)
   al=$(grep -m1 "aligned seeds" "$O/$sc/$c-$sc-scoreboard.txt" 2>/dev/null | sed -E 's/^== Scene [A-Z]+: ([0-9]+) aligned.*/\1/'); al=${al:-0}; ex=$(expect "$c" "$sc")
   if [ -z "$tot" ]; then echo "FAILED no TOTAL line (see $c-$sc.run.log)" > "$cs"
@@ -60,24 +109,36 @@ case "${1:-}" in
   for sc in ${3//,/ }; do bash "$SELF" --scene "$2" "$sc" "$4" "$5" > "$O/$sc.queue.log" 2>&1 & pids+=($!); done
   wait "${pids[@]}"
   if python3 $HERE/table.py final "$O" ${6:+--base-json "$6"} > "$O/final.log" 2>&1; then echo done > "$O/state"; else echo "failed: a cell FAILED or is missing" > "$O/state"; fi
-  cat "$O/final.log"; exit 0 ;;
--*) sed -n '2,10p' "$0"; exit 2 ;;
+  snap_drop "$O/snapshot"; cat "$O/final.log"; exit 0 ;;
+-*) sed -n '2,15p' "$0"; exit 2 ;;
 esac
 
-NAME=${1:?usage: score9.sh NAME [on|off|both] [--corpora t2,t2x,...] [--base-json FILE] [--fresh]}; shift
+NAME=${1:?usage: score9.sh NAME [on|off|both] [--corpora t2,t2x,...] [--base-json FILE | --base NAME] [--fresh] [--tree REF | --live]}; shift
 SC=both; [ "${1:-}" ] && case $1 in on|off|both) SC=$1; shift ;; esac
-CORP=$ALL; BASE=""; FRESH=0
+CORP=$ALL; BASE=""; FRESH=0; TREE=WORKTREE; LIVE=0; TREE_SET=0
 while [ $# -gt 0 ]; do case $1 in
-  --corpora) CORP=${2:?}; shift 2 ;; --base-json) BASE=${2:?}; shift 2 ;; --fresh) FRESH=1; shift ;; *) echo "unknown arg $1" >&2; exit 2 ;;
+  --corpora) CORP=${2:?}; shift 2 ;; --base-json) BASE=${2:?}; shift 2 ;; --base) BASE=$(resolve_base "${2:?}") || exit 2; shift 2 ;; --fresh) FRESH=1; shift ;;
+  --tree) TREE=${2:?}; TREE_SET=1; shift 2 ;; --live) LIVE=1; shift ;; *) echo "unknown arg $1" >&2; exit 2 ;;
 esac; done
+[ $LIVE = 1 ] && [ $TREE_SET = 1 ] && { echo "--live and --tree are exclusive" >&2; exit 2; }
 CORP=${CORP,,}; for c in ${CORP//,/ }; do [ -n "${DIR[$c]:-}" ] || { echo "unknown corpus $c (one of $ALL)" >&2; exit 2; }; [ -d "$M/${DIR[$c]}" ] || { echo "corpus dir missing: $M/${DIR[$c]}" >&2; exit 2; }; done
 [ -z "$BASE" ] || { [ -f "$BASE" ] && BASE=$(realpath "$BASE") || { echo "base json not found: $BASE" >&2; exit 2; }; }
 O=$(out "$NAME"); mkdir -p "$O/cells"
 if alive "$O/driver.pid"; then echo "score9 $NAME is already running (pid $(cat "$O/driver.pid")); use --wait $NAME" >&2; exit 2; fi
+# identity of the code to score; refuse to mix code states across a resume
+MODE=snapshot; [ $LIVE = 1 ] && { MODE=live; TREE=WORKTREE; }
+snap_resolve "$TREE" || exit 2
+OLDID=$(python3 $HERE/table.py manifest "$O" --field id 2>/dev/null); OLDMODE=$(python3 $HERE/table.py manifest "$O" --field mode 2>/dev/null)
+if [ $FRESH != 1 ] && [ -n "$OLDID" ] && [ "$OLDMODE:$OLDID" != "$MODE:$ID" ] && grep -qs '^done' "$O"/cells/*.status; then
+  echo "score9 $NAME: its finished cells were scored on a different code state ($OLDMODE id $OLDID, now $MODE id $ID); re-running would mix them. Use --fresh, a new NAME, or --tree <the earlier commit>." >&2; exit 2
+fi
 [ $FRESH = 1 ] && rm -rf "$O/cells" "$O/on" "$O/off" "$O/state" && mkdir -p "$O/cells"
-rm -f "$O/state" "$O/totals.json" "$O/totals.md"; echo running > "$O/state"
+rm -f "$O/state" "$O/totals.json" "$O/totals.md"; snap_drop "$O/snapshot"
+if [ $MODE = snapshot ]; then snap_extract "$O/snapshot" || { echo "score9: snapshot extraction failed" >&2; exit 2; }; fi
+SCORE9_M_REF=$TREE SCORE9_M_MODE=$MODE SCORE9_M_COMMIT=$COMMIT SCORE9_M_ID=$ID SCORE9_M_SRC=$SRC_TREE SCORE9_M_DIFF=$DIFF python3 $HERE/table.py manifest "$O" --write
+echo running > "$O/state"
 SCENES=$SC; [ "$SC" = both ] && SCENES=on,off
-echo "heldout=$HELDOUT corpora=$CORP scenes=$SCENES base=${BASE:-none} evidence=$M started=$(date -u +%FT%TZ)" > "$O/args"
+echo "heldout=$HELDOUT corpora=$CORP scenes=$SCENES base=${BASE:-none} evidence=$M tree=$TREE mode=$MODE commit=$COMMIT id=$ID diff=$DIFF started=$(date -u +%FT%TZ)" > "$O/args"
 nohup setsid bash "$SELF" --drive "$NAME" "$SCENES" "$CORP" "$FRESH" "$BASE" > "$O/driver.log" 2>&1 < /dev/null &
 echo $! > "$O/driver.pid"
-echo "score9 $NAME started (pid $!, corpora $CORP, scenes $SCENES); poll with: tools/integration/score9/score9.sh --wait $NAME"
+echo "score9 $NAME started (pid $!, corpora $CORP, scenes $SCENES, $MODE of $TREE: commit ${COMMIT:0:9} id $ID diff $DIFF); poll with: tools/integration/score9/score9.sh --wait $NAME"
