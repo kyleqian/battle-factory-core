@@ -17,7 +17,7 @@ type Events = Parameters<typeof heldItemEffectAfterNonPrintPredecessorLead>[0];
 const ev = (kind: string, sourceLabel: string, extra: Record<string, unknown> = {}) => ({ payload: { kind, ...extra }, provenance: { sourceLabel } });
 const moveEnd = ev("set-battler-sprite-visibility", "BattleScript_MoveEnd");
 const item = (label: string) => ev("animation", label, { animationId: "HELD_ITEM_EFFECT" });
-const lead = (events: unknown[], base: number) => heldItemEffectAfterNonPrintPredecessorLead(events as Events, events.length - 1, base);
+const lead = (events: unknown[], base: number) => heldItemEffectAfterNonPrintPredecessorLead(events as unknown as Events, events.length - 1, base);
 
 describe("held-item lead after a non-print predecessor (hic5)", () => {
   it("full paralysis print (status animation) -> MoveEnd -> a heal item: lead 11", () => {
@@ -51,8 +51,8 @@ describe("held-item lead after a non-print predecessor (hic5)", () => {
   it("a second item right after the first item's `removeitem` takes the same lead as after the first heal's hp bar (15 - 6)", () => {
     const afterRemove = [ev("set-battler-item", "BattleScript_ItemHealHP_RemoveItem"), item("BattleScript_ItemHealHP_Ret")];
     const afterHeal = [ev("hp-change", "BattleScript_ItemHealHP_Ret"), item("BattleScript_ItemHealHP_Ret")];
-    expect(heldItemEffectAfterItemHealLead(afterRemove as Events, 1)).toBe(HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES - HELD_ITEM_EFFECT_AFTER_ITEM_HEAL_LEAD_ROWS);
-    expect(heldItemEffectAfterItemHealLead(afterHeal as Events, 1)).toBe(9);
-    expect(heldItemEffectAfterItemHealLead([ev("hp-change", "BattleScript_HitFromAtkAnimation"), item("BattleScript_ItemHealHP_Ret")] as Events, 1)).toBeNull();
+    expect(heldItemEffectAfterItemHealLead(afterRemove as unknown as Events, 1)).toBe(HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES - HELD_ITEM_EFFECT_AFTER_ITEM_HEAL_LEAD_ROWS);
+    expect(heldItemEffectAfterItemHealLead(afterHeal as unknown as Events, 1)).toBe(9);
+    expect(heldItemEffectAfterItemHealLead([ev("hp-change", "BattleScript_HitFromAtkAnimation"), item("BattleScript_ItemHealHP_Ret")] as unknown as Events, 1)).toBeNull();
   });
 });
