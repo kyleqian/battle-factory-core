@@ -204,9 +204,9 @@ describe("ordinary route: a substitute breaks", () => {
     expect(seen.fadeRows).toBe(117);
     expect(seen.effectRows).toBe(117);
     // btn2: Scene ON keeps the damaged print through the fade (the ROM's frozen cursor aside); the faded print's trailing
-    // `waitmessage B_WAIT_TIME_LONG` is a 64-row hold piece.
+    // `waitmessage B_WAIT_TIME_LONG` is a 64-row hold piece, 2 rows after the press (sbc1: the faded `\\p` print's release, like Taunt / Disabled).
     expect(seen.boxRows).toHaveLength(117);
-    expect(seen.afterFade).toEqual(["button:true:0", "automatic:true:64"]);
+    expect(seen.afterFade).toEqual(["button:true:0", "automatic:true:66"]);
     // The queue presents STRINGID_SUBSTITUTEDMG as a button piece (btn1: its `\\p` waits for a new A / B, subp1m); the ROM's frozen cursor is outside the fade's claim.
     expect(seen.prevType).toEqual(["message:button"]);
     expect(seen.nextType).toEqual(["message:0"]);
