@@ -668,12 +668,14 @@ function multiHitLoopNestedEnd(events: readonly BattleKernelSemanticEvent[], ind
   }
   return null;
 }
-/** The previous message of the same loop script is its own EMPTYSTRING3 box: this box closes hit 2+ (a one-hit loop's box keeps the 24-row text minimum: T2 s8108's Triple Kick that ended after kick 1). */
+/** gdm1 (ROM labs gdm1-dkcrit-s{15,20,23,25,26}-on, T2V s2746 d0): the loop's own `critmessage` of this hit sits between the previous hit's box and this one (`critmessage; waitmessage LONG; printstring EMPTYSTRING3`): it is skipped, so a crit on the last hit closes like a plain one (the 24-row minimum put the HITXTIMES print and everything after it, Giga Drain's body included, +6 late).
+ * The previous message of the same loop script is its own EMPTYSTRING3 box: this box closes hit 2+ (a one-hit loop's box keeps the 24-row text minimum: T2 s8108's Triple Kick that ended after kick 1). */
 function multiHitLoopAfterBox(events: readonly BattleKernelSemanticEvent[], index: number, skipNestedHeal = false): boolean {
   const label = events[index]?.provenance?.sourceLabel;
   for (let i = index - 1; i >= 0; i -= 1) {
     if (events[i]!.payload.kind !== "message") continue;
     if (skipNestedHeal && events[i]!.provenance?.sourceLabel === MULTI_HIT_LOOP_NESTED_ITEM_HEAL) continue;
+    if (events[i]!.provenance?.sourceLabel === label && events[i]!.provenance?.opcodeName === "B_SCR_OP_CRITMESSAGE") continue;
     return events[i]!.provenance?.sourceLabel === label && (events[i]!.payload as { messageId?: string }).messageId === "STRINGID_EMPTYSTRING3";
   }
   return false;
@@ -2165,6 +2167,17 @@ function critMessageBeforeResultMessage(events: readonly BattleKernelSemanticEve
   const next = events[index + 1];
   return next?.payload.kind === "message" && next.provenance?.sourceLabel === label
     && (next.payload.messageId === "STRINGID_SUPEREFFECTIVE" || next.payload.messageId === "STRINGID_NOTVERYEFFECTIVE");
+}
+/**
+ * gdm1 (ROM labs gdm1-dkcrit-s26-on / s2-on, T2V s2746 d0): `BattleScript_DoMultiHit` runs `critmessage; waitmessage LONG; printstring EMPTYSTRING3; waitmessage 1`; as after any crit print the ROM spends 2 rows between
+ * the end of the wait and the next print command (crit glyph -> box glyph 81 = 15 + 64 + 2, the engine 79): every row after a crit hit of the loop (the next hit's SEs, the HITXTIMES print, the next action) ran -2.
+ */
+export function multiHitLoopCritBeforeBox(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  const event = events[index];
+  const label = event?.provenance?.sourceLabel ?? "";
+  if (event === undefined || event.payload.kind !== "message" || event.payload.messageId !== "STRINGID_CRITICALHIT" || !MULTI_HIT_LOOP_BOX_EXTRA_ROWS.has(label)) return false;
+  const next = events[index + 1];
+  return next?.payload.kind === "message" && next.payload.messageId === "STRINGID_EMPTYSTRING3" && next.provenance?.sourceLabel === label;
 }
 /**
  * mtl1 (docs/aud251-s11-scoreboard-refresh.md "mtl1", T2 s648 d12, labs mtl1-confray-leech-*): `BattleScript_EffectConfuse` runs `seteffectprimary` (-> `BattleScript_MoveEffectConfusion`:
@@ -9016,7 +9029,7 @@ export function projectBattleResolutionCommands(
                   ?? (WAITMESSAGE_LONG_MESSAGE_IDS.has(payload.messageId) || payload.messageId === SUBSTITUTE_FADED_MESSAGE_ID
                   ? WAITMESSAGE_LONG_TIMING
                   : MESSAGE_TIMING);
-                const critHandoff = critMessageBeforeResultMessage(events, index) || dreamEaterCritMessage(events, index) ? CRIT_TO_RESULT_MESSAGE_HANDOFF_ROWS : substituteFadedBeforeResultMessage(events, index) ? SUBSTITUTE_FADED_TO_RESULT_MESSAGE_ROWS : enduredMessageBeforeResultMessage(events, index) ? ENDURED_TO_RESULT_MESSAGE_HANDOFF_ROWS : hitAllResultMessageBeforeBox(events, index) ? HIT_ALL_RESULT_TO_BOX_HANDOFF_ROWS : hitAllCritMessageBeforeBox(events, index) ? HIT_ALL_CRIT_TO_BOX_HANDOFF_ROWS : multiHitResultBeforeHitsPrint(events, index) ? MULTI_HIT_RESULT_TO_HITS_PRINT_ROWS : 0;
+                const critHandoff = critMessageBeforeResultMessage(events, index) || dreamEaterCritMessage(events, index) || multiHitLoopCritBeforeBox(events, index) ? CRIT_TO_RESULT_MESSAGE_HANDOFF_ROWS : substituteFadedBeforeResultMessage(events, index) ? SUBSTITUTE_FADED_TO_RESULT_MESSAGE_ROWS : enduredMessageBeforeResultMessage(events, index) ? ENDURED_TO_RESULT_MESSAGE_HANDOFF_ROWS : hitAllResultMessageBeforeBox(events, index) ? HIT_ALL_RESULT_TO_BOX_HANDOFF_ROWS : hitAllCritMessageBeforeBox(events, index) ? HIT_ALL_CRIT_TO_BOX_HANDOFF_ROWS : multiHitResultBeforeHitsPrint(events, index) ? MULTI_HIT_RESULT_TO_HITS_PRINT_ROWS : 0;
                 const timing = substituteFadedBeforeCritMessage(events, index) ? Object.freeze({ minimumFrames: base.minimumFrames, holdFrames: SUBSTITUTE_FADED_TO_CRIT_MESSAGE_ROWS }) : focusPunchPrePassMessageTiming(events, index, base, prePassHandoffHeld) ?? safeguardProtectedMessageTiming(events, index, base) ?? tripleKickEndMessageTiming(events, index, base) ?? chargeTurnEmptyBoxTiming(events, index) ?? hitAllLoopEmptyBoxTiming(events, index)
                   ?? (critHandoff > 0 ? Object.freeze({ minimumFrames: base.minimumFrames, holdFrames: base.holdFrames + critHandoff }) : base);
                 if ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 && event.provenance?.sourceLabel === BERRY_CURE_CHOSEN_STATUS_SCRIPT && berryCureAfterSleepIconExecutions(events, index) !== null) {
