@@ -5,6 +5,13 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-12-03 — rec6 (ts worker): ywn1 / rsb1 / rsb2 / dvd1 sound-timing recipes landed (458d709d1, d9abf30e8, 1bed9c20f, 0e467191d); hic3 NOT landed
+
+- **State:** master, engine src changed in `battleResolutionPresentation.ts` only; score9 T2R ON 2,548 -> 2,216 / OFF 237 -> 215, all other tuning corpora identical; census 0..199 both scenes eventsDigest identical to `ce52cf06d`; typecheck + test:gate green.
+- **Did / Next:** hic3 left unlanded (T2 s3738 +15 has no principled narrowing; Razor Wind lab exact); details + Left in `docs/aud251-s11-scoreboard-refresh.md` "rec6".
+
+---
+
 ## 2026-12-03 — CAX31 daily run (supervisor, Opus 5.5, 2026-12-02 13:30 -> 2026-12-03 05:30 UTC): wind-down: sound timing down ~9 % on the nine tuning corpora (both scenes), T2P's one big window fixed, shiny Pokemon drawn and heard; no battle-rule change
 
 - **State:** master clean, no push. **No DEFERRED items.** Final engine `ce52cf06d` (later commits: docs only). **ENGINE_BUILD `eb-8964eceb70466353`** (dist-lib of `ce52cf06d`; tell the website).

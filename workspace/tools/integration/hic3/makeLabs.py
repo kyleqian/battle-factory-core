@@ -19,8 +19,9 @@ def mon(species, level, moves, item=0):
 # name: (player species, level, moves, foe species, level, moves, foe item, turns)  Seismic Toss 69, Tail Whip 39; Liechi 168, Petaya 171, Sitrus 142
 S = {
     "stq-liechi": (206, 26, [39], 79, 20, [69], 168, 4),
+    "rw-liechi": (206, 26, [39], 79, 40, [13], 168, 4),  # Razor Wind 13: the charge turn, then the hit that wakes the Liechi (T2 s3738)
 }
-HOLDER_PLAYER = {"stq-liechi"}
+HOLDER_PLAYER = {"stq-liechi", "rw-liechi"}
 want = sys.argv[1:] or list(S)
 for name in want:
     us, ul, um, ts, tl, tm, item, turns = S[name]

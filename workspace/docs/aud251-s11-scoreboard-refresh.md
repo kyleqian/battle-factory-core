@@ -1531,7 +1531,7 @@ PAPERCUT: the lab-compare `--match-damage` search is useless for hand-written `A
 PAPERCUT: `score9` writes the cell logs and scoreboards under the worktree it ran in, so a baseline run needs its own worktree, which then has to be created with `node_modules` / `reference` symlinks by hand.
 PAPERCUT: `tools/test/test-gate.list` does not list new Tier-1 pins, so `test:gate` does not run them.
 
-## ywn1 (S11 sound timing, ISSUES #219; ts lane, base `2029b1d47`, engine frozen at `ce52cf06d`) — RECIPE, NOT APPLIED
+## ywn1 (S11 sound timing, ISSUES #219; ts lane, base `2029b1d47`, engine frozen at `ce52cf06d`) — LANDED by rec6 (`458d709d1`)
 
 Measurement and recipe only: `git diff 2029b1d47 -- src tests` is empty at the commit of this section. Recipe: `tools/integration/ywn1/recipe.patch` (src) and `recipe-test.patch` (Tier-1 pin `tests/ywn1YawnTick.test.ts`, 6 cases, fails 6/6 without the recipe). Evidence: `.integration/evidence/ywn1/` (`lab1` before, `lab2` Skill Swap / Kecleon / cc-ss, `lab3` after, `census/`, `score9-table.txt`), score9 `ywn1-base` and `ywn1-a`.
 
@@ -1556,7 +1556,7 @@ Measurement and recipe only: `git diff 2029b1d47 -- src tests` is empty at the c
 PAPERCUT: `score9` reads the live tree while it runs, so any stash / edit of `src` mid-run changes the numbers; there is no snapshot option (the supervisor flow needs a clean worktree for a baseline, which has to be created by hand).
 PAPERCUT: `lsd194Census.sh` names its `HEAD` arm by commit hash, so comparing a `WORKTREE:` arm against the unmodified HEAD needs `ls` of the evidence dir to find the arm directory.
 
-## hic3 (S11 sound timing, ISSUES #219; ts lane, base `2029b1d47`, engine frozen at `ce52cf06d`) — RECIPE, NOT APPLIED
+## hic3 (S11 sound timing, ISSUES #219; ts lane, base `2029b1d47`, engine frozen at `ce52cf06d`) — NOT LANDED (rec6: the T2 s3738 +15 has no principled narrowing; see "rec6" below)
 
 Measurement and recipe only: `git diff 2029b1d47 -- src tests` is empty at the commit of this section. Target: T2R lead 2, the held-item / berry chain (SE 152 x3, 228, 102) starting +3..+14 rows late (7 windows over 6 T2R seeds, about 211 mass). Recipe: `tools/integration/hic3/recipe.patch` (src, +7 / -1 lines) and `recipe-test.patch` (Tier-1 pin `tests/hic3HitItemRestart.test.ts`, 2 cases, fails 2/2 without the recipe: 28 vs 0 rows). Both apply on the base alone and on top of `tools/integration/ywn1/recipe.patch` (checked with `git apply --check` in a detached worktree after applying ywn1's). Evidence: `.integration/evidence/hic3/` (`base-*` / `a1-*` lab runs, `base-totals.md`, `a-totals.md`, `census/`).
 
@@ -1579,7 +1579,7 @@ Measurement and recipe only: `git diff 2029b1d47 -- src tests` is empty at the c
 PAPERCUT: `labCompare.sh --reuse-rom` with no matching capture silently starts a ROM probe instead of failing, so an "after" run can cost an extra ROM job.
 PAPERCUT: a base comparison from a detached worktree needs the lab files copied into it by hand (`--rom-from` only reuses the ROM capture).
 
-## rsb1 (S11 sound timing, ISSUES #219; side lane, measurement + recipe only: **RECIPE, NOT APPLIED**)
+## rsb1 (S11 sound timing, ISSUES #219; side lane, measurement + recipe only: **LANDED by rec6 (`d9abf30e8`)**)
 
 Base `2029b1d47` (engine src == `ce52cf06d`). Scene ON first (:8012), OFF (:8014) checked. Evidence: `.integration/evidence/rsb1/` (`lab8` / `lab9` ROM + engine before, `lab10` ON after, `lab11-off` / `lab12-off-after`, `census/`), score9 `rsb1-base` -> `rsb1-after` (`SCORE9_HELDOUT=t2q`).
 
@@ -1603,7 +1603,7 @@ PAPERCUT: a lab with no presses after the last turn silently stalls at a Substit
 PAPERCUT: the events dump of an engine lab run (`tools/integration/rsb1/events.ts`) has to repeat `b4mEngine.ts`'s seed / stage set-up by hand; `b4mEngine.ts` has no `--events` flag, so a script that diverges from labCompare's `ENGINE_RNG_SEED` path shows a different battle.
 PAPERCUT: `score9.sh` reads the live tree, so applying a patch (even for a second) while a base run is in flight contaminates it with no warning; a run should snapshot `src/` at start.
 
-## dvd1 (S11 sound timing, ISSUES #219; integration lane, base `2029b1d47` = engine `ce52cf06d`, FROZEN) — RECIPE, NOT APPLIED
+## dvd1 (S11 sound timing, ISSUES #219; integration lane, base `2029b1d47` = engine `ce52cf06d`, FROZEN) — LANDED by rec6 (`0e467191d`)
 
 Measurement + recipe only: nothing under `src/` or `tests/` changed (`git diff 2029b1d47 -- src tests` is empty at the last commit). Scene ON (:8012) first, OFF (:8014) checked. Evidence: `.integration/evidence/dvd1/` (`lab1` / `lab2` ROM captures, `lab5` / `lab6` after, `lab-off*`, `after-final.md`, `base-wt/` the detached base worktree; git-ignored).
 
@@ -1634,7 +1634,7 @@ PAPERCUT: `overrides.parties` has no status / HP field, so no lab can start a ba
 PAPERCUT: `beforeRules.battlers[].status3` is 0 at the used-print event of a semi-invulnerable miss, so presentation code cannot tell "the target is underground" from "plain miss" there.
 PAPERCUT: `labCompare` pairs prints by order, so an extra / missing print (the MoveEnd+0x9 row) shows later rows as -42 / -101 "offsets" in OFF tables; read the SE row instead.
 
-## rsb2 (S11 sound timing, ISSUES #219; side lane, measurement + recipe only: **RECIPE, NOT APPLIED**)
+## rsb2 (S11 sound timing, ISSUES #219; side lane, measurement + recipe only: **LANDED by rec6 (`1bed9c20f`)**)
 
 Base `9bc89c169` (engine src == `ce52cf06d`, FROZEN). Scene ON first (:8012), OFF (:8014) checked. Evidence: `.integration/evidence/rsb2/` (`lab1-on-after`, `lab2-off-after`, `lab3-both-{on,off}`, `census/`, `score9-{base,after}/`). Labs: rsb1's `rsb1-foe-psy-sw-s1-{on,off}` / `rsb1-foe-psy-s1-{on,off}` (no new lab file); ROM captures reused from `rsb1/lab10` / `lab11-off` (same lab file / ROM / `--frames 3000`).
 
@@ -1661,3 +1661,34 @@ Base `9bc89c169` (engine src == `ce52cf06d`, FROZEN). Scene ON first (:8012), OF
 PAPERCUT: `score9.sh` writes `.integration/evidence/score9/NAME` relative to the tree it runs from, so a run in a detached worktree leaves its evidence in that worktree's ignored `.integration/` (lost when the worktree is removed unless copied out by hand); a `SCORE9_EVIDENCE_OUT` would help.
 PAPERCUT: a fresh `git worktree add` lacks `workspace/reference/pokeemerald` (git-ignored symlink) and `node_modules`; `labCompare.py` then dies in `fingerprint()` with a bare `FileNotFoundError` stack, not a message naming the missing symlink.
 PAPERCUT: `labCompare.sh` takes lab paths only inside the tree it runs from (a lab path from a sibling worktree crashes in `fingerprint()` the same way).
+
+## rec6 (ts lane, main tree; S11 sound timing, ISSUES #219; base master `353d8bc27`, engine src == `ce52cf06d`)
+
+Landed four of the five post-freeze recipes, one commit each (src + its Tier-1 pin, each green alone), in the order ywn1, rsb1, rsb2, dvd1. hic3 is NOT landed. Presentation / sound timing only: census eventsDigest is identical to `ce52cf06d`.
+
+| recipe | commit | pin | labs, mass before -> after (labCompare `--match-damage`) |
+|---|---|---|---|
+| ywn1 | `458d709d1` | `tests/ywn1YawnTick.test.ts` (6) | six `ywn1-*` labs: prints 75 -> 19, se 138 -> 33; both OFF scenes of all three labs exact (0) |
+| rsb1 | `d9abf30e8` | `tests/rsb1SubstituteFadedTransition.test.ts` | four `rsb1-foe-psy*` labs: prints 238 -> 178, se 252 -> 192 (ON `s1` 148 -> 88) |
+| rsb2 | `1bed9c20f` | `tests/rsb2SubstituteFadedResultMessage.test.ts` | same four labs: prints 178 -> 154, se 192 -> 176 (ON `sw` 101 -> 85, OFF `sw` prints 19 -> 7) |
+| dvd1 | `0e467191d` | `tests/dvd1ChargeChainMissLead.test.ts` | six `dvd1-*` labs: prints 452 -> 360, se 125 -> 61 (ON `dig2` prints 55 -> 0, `dig2slow` ON 46 -> 9); the OFF labs are untouched (a Scene ON rule) |
+
+**score9** (`SCORE9_HELDOUT=t2q`, T2R tuning, T2Q held out = totals only; 0 missing / 0 extra in every cell; vs `final-ce52cf06d`):
+- after (a)+(b)+(c) (`rec6-abc`): the sum of the three individually measured deltas, no interaction;
+- after all four (`rec6-abcd`): T2R ON mass 2,548 -> **2,216** (-332, exact +5), OFF 237 -> **215** (-22); every other tuning corpus identical (T2 1,375 / 224, T2X, T2Y, T2Z, T2W, T2V, T2U, T2T, T2S, T2P unchanged); tuning corpora (no T2P, no T2Q) ON 9,736 -> 9,404, OFF 1,513 -> 1,491. T2Q (totals only) ON 4,584 / OFF 337 (6 missing in ON, the msp2 se 177 / 167 set, unchanged by these recipes).
+
+**Census 0..199, both scenes** (`LSD194_CENSUS_JOBS=2`, HEAD `0e467191d` vs `.integration/validation/sv-20261202/census-final/{on,off}-ce52cf06d`; output `.integration/evidence/rec6/census/`): eventsDigest + error identical 200 / 200 in ON and in OFF, 0 type-sequence changes; commands change in 3 (ON) / 2 (OFF) of 200 battles (hold lengths only). dvd1's census had not been run before this step.
+
+**Tests / checks.** Every tests/ file importing `battleResolutionPresentation.ts` (342 files / 2,796 tests, on the a-d stack), the script-style tests (22 files / 156), `randomRoundSoak*`, `lbrd`, `iu120RowsMirror` (no production timing table touched): all pass, no re-pin needed. `npm run typecheck` clean. `npm run test:gate` once: 361 files / 2,851 tests passed. No `npm test`, no `npm run build` (step rules).
+
+**hic3: NOT LANDED.** The brief's gate was T2 s3738 (+15, mass 92 -> 107 after the rule; reproduced in 9 s with single-seed engine-only rescoring). The window is one bar (24, hp 92 -> 68) in which the held-item restart rule fires on the HIT branch with the gate at 0: the engine's chain gap is 85 rows against the ROM's 86, and the old floor only looked exact (88) because the hit / SE 136 sit 1-2 rows early and the floor over-delayed by 2. A new Razor Wind lab (`tools/battle-lab/hic3-rw-liechi-{on,off}.json`, `tools/integration/hic3/makeLabs.py rw-liechi`; needs `--max-seed 600`, seed 307) puts the same rule in the charge-turn-then-hit shape and it is EXACT there (se mass 30 -> 16, the hit bar +0), so neither Razor Wind nor the charge turn is what distinguishes s3738. Any narrowing would be fitted to that one window and trades a lab-exact bar for D4 noise elsewhere; T2 would still worsen by more than the +-2 rows/window noise band. Left unlanded; the recipe in `tools/integration/hic3/recipe{,-test}.patch` is unchanged and applies clean.
+
+**Left.**
+1. hic3: the s3738 chain gap (85 vs 86) and the SE-early offsets of the hit / SE 136 that the old floor hid; fix the 1-2 row early hit SE first, then the restart rule is likely exact without narrowing.
+2. rsb1 / rsb2 Left lists above (d15 crit-breaks-Substitute +59, d20 Absorb -> Recover -10, the faded print's gate release 2 rows early, crit / stat-print tails after the faded print) are untouched.
+3. dvd1's OFF labs and the `digplain` ON lab (mass 25 in se) keep their pre-existing residue; the rule is Scene ON only.
+
+Papercuts (this step):
+PAPERCUT: `git apply` run inside `workspace/` silently skips hunks whose paths lack the `workspace/` prefix (dvd1's recipe.patch), so a "patch applied" lab run was identical to base with no error; a `git apply --check` / dry-run in the brief, or `-p` guidance in `tools/integration/README.md`, would catch it.
+PAPERCUT: `labCompare.sh --reuse-rom` silently re-probes the ROM when no cached capture exists (rsb labs, `dvd1-digplain-off`), costing a ROM job and minutes; it should print "no cached ROM capture, probing".
+PAPERCUT: a 334-file importer vitest run takes ~11 min (over the tool timeout); a `tools/integration` helper that lists the importers of a changed src file and runs them within the worker's cap would save the repeat grep.
