@@ -187,6 +187,10 @@ function battler(changes: Partial<BattleScriptRulesBattler> & { maxHP?: number }
     wrappedBy: changes.wrappedBy,
     battlerPreventingEscape: changes.battlerPreventingEscape,
     battlerWithSureHit: changes.battlerWithSureHit,
+    encoredMove: changes.encoredMove,
+    encoredMovePos: changes.encoredMovePos,
+    encoreTimer: changes.encoreTimer,
+    encoreTimerStartValue: changes.encoreTimerStartValue,
   });
 }
 
@@ -3975,6 +3979,17 @@ describe("production cleareffectsonfaint (Cmd_cleareffectsonfaint) dispatch", ()
     if (result.kind !== "advanced") throw new Error(`expected advance, got ${result.kind}`);
     expect(result.state.rulesContext.battlers[1]!.types).toEqual(["TYPE_NORMAL", "TYPE_NORMAL"]);
     expect(result.state.rulesContext.battlers[0]!.types).toEqual(rc.battlers[0]!.types);
+  });
+
+  // FaintClearSetData memsets the whole DisableStruct (battle_main.c:3283), Encore included. A poison/burn KO runs before the same battler's ENDTURN_ENCORE
+  // (battle_util.c:1719-1735, no hp guard); a surviving encoreTimer ticked and could print "encore ended" for a fainted Pokemon (docs/parity-mac/fcs1-faint-switch-clear-audit.md F1).
+  it("clears the fainted battler's Encore (encoredMove/Pos/timer/start) and leaves the other battlers' Encore alone", () => {
+    const rc = context(0, {}, {}, { hp: 0, encoredMove: 227, encoredMovePos: 2, encoreTimer: 4, encoreTimerStartValue: 5 });
+    const { result } = stepAtProgramCounter(cleareffectsonfaintTargetPc, rc);
+    if (result.kind !== "advanced") throw new Error(`expected advance, got ${result.kind}`);
+    const fainted = result.state.rulesContext.battlers[1]!;
+    expect([fainted.encoredMove, fainted.encoredMovePos, fainted.encoreTimer, fainted.encoreTimerStartValue]).toEqual([0, 0, 0, 0]);
+    expect(result.state.rulesContext.battlers[0]!.encoreTimer).toBe(rc.battlers[0]!.encoreTimer);
   });
 
   // docs/parity-mac/faint-party-status.md: BtlController_EmitSetMonData(REQUEST_STATUS_BATTLE, 0) (battle_script_commands.c:3071-3073) clears the PARTY
