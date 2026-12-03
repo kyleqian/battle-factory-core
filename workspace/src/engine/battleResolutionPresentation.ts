@@ -627,7 +627,9 @@ const MULTI_HIT_LOOP_BOX_EXTRA_ROWS: ReadonlyMap<string, number> = new Map([["Ba
  */
 const MULTI_HIT_LOOP_LEAD_TRIM_ROWS: ReadonlyMap<string, number> = new Map([["BattleScript_DoMultiHit", 5], ["BattleScript_DoTripleKickAttack", 8]]);
 /** mhl1 (mhm1): Twineedle 41 / Pin Missile 42 / Rock Blast 350 hits 2+ fit trim 7 on the DoMultiHit loop (labs mhm1-*: per-hit step +0..+-1; trim 5 drifts +2 per hit); Bonemerang 155 keeps 5. */
-const MULTI_HIT_LOOP_LEAD_TRIM_7_MOVE_IDS: ReadonlySet<number> = new Set([41, 42, 350, 131]);
+const MULTI_HIT_LOOP_LEAD_TRIM_7_MOVE_IDS: ReadonlySet<number> = new Set([41, 42, 350]);
+/** bdy1: Spike Cannon 131 fits trim 7 on the plain loop (mechanic-spike-cannon-*, mhs1-spikecannon-pfirst-on, T2R s384 / s2540: trim 5 drifts +2 per hit); behind any other script's receipts between the hits (the item-heal chain, an ability's General_*) trim 5 stays (T2X s5654: hits exact with it, 2 rows early per hit with 7). */
+const MULTI_HIT_LOOP_PLAIN_TRIM_7_MOVE_IDS: ReadonlySet<number> = new Set([131]);
 function multiHitLoopMoveId(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
   for (let i = index - 1; i >= 0; i -= 1) {
     const payload = events[i]!.payload;
@@ -4258,6 +4260,7 @@ function multiHitLoopHitLead(events: readonly BattleKernelSemanticEvent[], index
   const label = events[index]!.provenance?.sourceLabel;
   const baseTrim = label === undefined ? undefined : MULTI_HIT_LOOP_LEAD_TRIM_ROWS.get(label);
   const trim = baseTrim !== undefined && label === "BattleScript_DoMultiHit" && MULTI_HIT_LOOP_LEAD_TRIM_7_MOVE_IDS.has(moveId) ? 7 : baseTrim;
+  const plainTrim = baseTrim !== undefined && label === "BattleScript_DoMultiHit" && MULTI_HIT_LOOP_PLAIN_TRIM_7_MOVE_IDS.has(moveId) ? 7 : trim;
   if (trim === undefined || !MHS1_SHAPE_A_MOVE_IDS.has(moveId)) return 0;
   let nestedEnd: number | null = null;
   for (let i = index - 1; i >= 0; i -= 1) {
@@ -4267,7 +4270,7 @@ function multiHitLoopHitLead(events: readonly BattleKernelSemanticEvent[], index
     if (payload.messageId !== "STRINGID_EMPTYSTRING3" || events[i]!.provenance?.sourceLabel !== label) return 0;
     // mhc1: after a Shell Bell heal the rows count from the chain's last receipt (its controller waits are not rows), 5 rows more than the plain loop (ROM labs mhc1-sc-{player,opponent}-s*-on: hit 2+ SEs step 0).
     if (nestedEnd !== null) return Math.max(0, instructionExecutionOf(events[index]!) - (nestedEnd + 1) - trim + MULTI_HIT_LOOP_NESTED_LEAD_ROWS);
-    return Math.max(0, instructionExecutionOf(events[index]!) - (instructionExecutionOf(events[i]!) + 1) - trim);
+    return Math.max(0, instructionExecutionOf(events[index]!) - (instructionExecutionOf(events[i]!) + 1) - (multiHitLoopNestedEnd(events, index, events[i]!) === null ? plainTrim! : trim));
   }
   return 0;
 }
