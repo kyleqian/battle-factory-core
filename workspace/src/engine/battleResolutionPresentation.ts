@@ -2117,6 +2117,19 @@ function substituteFadedBeforeResultMessage(events: readonly BattleKernelSemanti
   return next?.payload.kind === "message" && next.provenance?.sourceLabel === "BattleScript_HitFromAtkAnimation" && next.provenance.opcodeName === "B_SCR_OP_RESULTMESSAGE"
     && (next.payload.messageId === "STRINGID_SUPEREFFECTIVE" || next.payload.messageId === "STRINGID_NOTVERYEFFECTIVE");
 }
+/**
+ * sbc1 (ROM labs sbc1-razorleaf-s1-{on,off}, T2R s5211 d15): the FADED print `return`s into `critmessage`; a CRITICAL hit prints "A critical hit!" at once (MSG_DISPLAY is set again), so the
+ * one `waitmessage B_WAIT_TIME_LONG` that follows is the crit print's own and the faded print has no 64-row wait of its own (it has with no crit print: rsb1 / rsb2). Gate release ->
+ * the crit print's first glyph is 3 rows (`SubstituteFade+0xa` ex0 -> `HitFromAtkAnimation+0xa` -> `+0xb`).
+ */
+export const SUBSTITUTE_FADED_TO_CRIT_MESSAGE_ROWS = 3;
+function substituteFadedBeforeCritMessage(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  const event = events[index]!;
+  if (event.payload.kind !== "message" || event.payload.messageId !== SUBSTITUTE_FADED_MESSAGE_ID || event.provenance?.sourceLabel !== "BattleScript_SubstituteFade") return false;
+  const next = events[index + 1];
+  return next?.payload.kind === "message" && next.provenance?.sourceLabel === "BattleScript_HitFromAtkAnimation" && next.provenance.opcodeName === "B_SCR_OP_CRITMESSAGE"
+    && next.payload.messageId === "STRINGID_CRITICALHIT";
+}
 function critMessageBeforeResultMessage(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
   const event = events[index]!;
   const label = event.provenance?.sourceLabel ?? "";
@@ -6008,10 +6021,11 @@ export function messageCommandVisibleCharacters(command: MessageCommand, age: nu
 
 /**
  * fsk1 lead B / cnp1 (ROM labs tnt1-taunt-sand-foe-{on,off}, dit1-dis-sand-plr-{on,off}; tnt1 Left 1): `BattleScript_MoveUsedIsTaunted` / `BattleScript_MoveUsedIsDisabled` print a string that ends in `\p`, so the `waitmessage B_WAIT_TIME_LONG` starts after the press: the ROM's
- * printer releases 2 rows after the press-accept before the 64-row wait (press SE 5 exact 3065; the weather tick print ROM 3142 / ENG 3140 for Taunt, ROM 3122 / ENG 3120 for Disabled, SE 219 -2, both scenes). Torment is a menu-selection reject
+ * printer releases 2 rows after the press-accept before the 64-row wait (press SE 5 exact 3065; the weather tick print ROM 3142 / ENG 3140 for Taunt, ROM 3122 / ENG 3120 for Disabled, SE 219 -2, both scenes).
+ * sbc1: `BattleScript_SubstituteFade`'s FADED print (`...SUBSTITUTE faded!\p`) has the same release (ROM gate -> `return` 2 rows later than the engine's in every rsb1 / sbc1 lab and T2R s5211 d11 / d15). Torment is a menu-selection reject
  * (no canceler print); Sealed (Imprison) shares the shape (ROM press -> tick print 78 vs Taunt's 77) but the engine cannot stage it (dead carrier, no resolver), so it is not listed.
  */
-const PRESS_RELEASE_BLOCKED_PRINT_IDS: ReadonlySet<string> = new Set(["STRINGID_PKMNCANTUSEMOVETAUNT", "STRINGID_PKMNMOVEISDISABLED"]);
+const PRESS_RELEASE_BLOCKED_PRINT_IDS: ReadonlySet<string> = new Set(["STRINGID_PKMNCANTUSEMOVETAUNT", "STRINGID_PKMNMOVEISDISABLED", "STRINGID_PKMNSUBSTITUTEFADED"]);
 const BLOCKED_PRINT_PRESS_RELEASE_ROWS = 2;
 /** btn1: rows the `\l` scroll takes after the press (Static's `\l`: press + 33 = the scroll + the 25-glyph second line + 3). */
 export const PROMPT_SCROLL_ROWS = 5;
@@ -8958,7 +8972,7 @@ export function projectBattleResolutionCommands(
                   ? WAITMESSAGE_LONG_TIMING
                   : MESSAGE_TIMING);
                 const critHandoff = critMessageBeforeResultMessage(events, index) || dreamEaterCritMessage(events, index) ? CRIT_TO_RESULT_MESSAGE_HANDOFF_ROWS : substituteFadedBeforeResultMessage(events, index) ? SUBSTITUTE_FADED_TO_RESULT_MESSAGE_ROWS : enduredMessageBeforeResultMessage(events, index) ? ENDURED_TO_RESULT_MESSAGE_HANDOFF_ROWS : hitAllResultMessageBeforeBox(events, index) ? HIT_ALL_RESULT_TO_BOX_HANDOFF_ROWS : hitAllCritMessageBeforeBox(events, index) ? HIT_ALL_CRIT_TO_BOX_HANDOFF_ROWS : multiHitResultBeforeHitsPrint(events, index) ? MULTI_HIT_RESULT_TO_HITS_PRINT_ROWS : 0;
-                const timing = focusPunchPrePassMessageTiming(events, index, base, prePassHandoffHeld) ?? safeguardProtectedMessageTiming(events, index, base) ?? tripleKickEndMessageTiming(events, index, base) ?? chargeTurnEmptyBoxTiming(events, index) ?? hitAllLoopEmptyBoxTiming(events, index)
+                const timing = substituteFadedBeforeCritMessage(events, index) ? Object.freeze({ minimumFrames: base.minimumFrames, holdFrames: SUBSTITUTE_FADED_TO_CRIT_MESSAGE_ROWS }) : focusPunchPrePassMessageTiming(events, index, base, prePassHandoffHeld) ?? safeguardProtectedMessageTiming(events, index, base) ?? tripleKickEndMessageTiming(events, index, base) ?? chargeTurnEmptyBoxTiming(events, index) ?? hitAllLoopEmptyBoxTiming(events, index)
                   ?? (critHandoff > 0 ? Object.freeze({ minimumFrames: base.minimumFrames, holdFrames: base.holdFrames + critHandoff }) : base);
                 if ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 && event.provenance?.sourceLabel === BERRY_CURE_CHOSEN_STATUS_SCRIPT && berryCureAfterSleepIconExecutions(events, index) !== null) {
                   return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + BERRY_CURE_SLP_PRINT_HOLD_EXTRA_ROWS });
