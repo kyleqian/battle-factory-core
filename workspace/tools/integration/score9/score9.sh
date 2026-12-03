@@ -42,8 +42,9 @@ xlat_base() {  # rewrite "$@" into array XARGS, turning --base NAME into --base-
 # snap_resolve REF: sets MODE-independent identity vars COMMIT, ID, SRC_TREE, DIFF and ROOT_TREE (the tree object to archive); WORKTREE = HEAD + uncommitted / untracked changes of SNAP_PATHS via a temporary index.
 snap_resolve() {
   local ref=$1 idx p pp=""
-  TOP=$(git rev-parse --show-toplevel) || return 2; PRE=$(git rev-parse --show-prefix); for p in $SNAP_PATHS; do pp="$pp $PRE$p"; done
+  TOP=$(git rev-parse --show-toplevel) || return 2; PRE=$(git rev-parse --show-prefix)
   if [ "$ref" = WORKTREE ]; then
+    for p in $SNAP_PATHS; do [ -e "$W/$p" ] && pp="$pp $PRE$p"; done
     COMMIT=$(git rev-parse HEAD); idx=$(mktemp); cp "$(git rev-parse --path-format=absolute --git-path index)" "$idx"
     GIT_INDEX_FILE=$idx git -C "$TOP" add -A -- $pp || { rm -f "$idx"; return 2; }
     ROOT_TREE=$(GIT_INDEX_FILE=$idx git -C "$TOP" write-tree); DIFF=$(GIT_INDEX_FILE=$idx git -C "$TOP" diff --cached --binary HEAD -- $pp | sha256sum | cut -c1-16); rm -f "$idx"
@@ -52,12 +53,14 @@ snap_resolve() {
     COMMIT=$(git rev-parse --verify --quiet "$ref^{commit}") || { echo "score9: --tree $ref: not a commit-ish (or WORKTREE)" >&2; return 2; }
     ROOT_TREE=$(git rev-parse "$COMMIT^{tree}"); DIFF=none
   fi
+  pp=""; for p in $SNAP_PATHS; do git -C "$TOP" cat-file -e "$ROOT_TREE:$PRE$p" 2>/dev/null && pp="$pp $PRE$p"; done  # only paths the tree really holds
+  SNAP_PP=$pp
   ID=$(git -C "$TOP" ls-tree "$ROOT_TREE" -- $pp | git hash-object --stdin | cut -c1-16)
   SRC_TREE=$(git -C "$TOP" rev-parse "$ROOT_TREE:${PRE}src")
 }
 snap_extract() {  # DIR: extract the snapshot of ROOT_TREE into DIR (fixtures excluded; node_modules / reference symlinked)
-  local dir=$1 p pp="" n=0
-  for p in $SNAP_PATHS; do pp="$pp $PRE$p"; done; [ -z "$PRE" ] || n=$(echo "${PRE%/}" | awk -F/ '{print NF}')
+  local dir=$1 pp=$SNAP_PP n=0
+  [ -z "$PRE" ] || n=$(echo "${PRE%/}" | awk -F/ '{print NF}')
   rm -rf "$dir"; mkdir -p "$dir"
   git -C "$TOP" archive --format=tar "$ROOT_TREE" -- $pp ":(exclude)${PRE}tools/integration/fixtures" | tar -x -C "$dir" --strip-components="$n" || return 2
   ln -s "$W/node_modules" "$dir/node_modules"; [ -e "$W/reference" ] && ln -s "$(readlink -f "$W/reference")" "$dir/reference"
