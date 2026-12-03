@@ -160,7 +160,7 @@ function anchors(seed: number): { anchors: Anchor[]; unanchored: number; offAnim
   // psn3: the Scene OFF secondary Poison / Toxic `status` command is ROM-long (psn2 labs psn2-{sludge-neutral,sludge-se,fang-neutral,point,point-eff}-off: +0x0 -> +0x7 print 280 -> 283, 2 more rows; after an effectiveness message with
   // Poison Point +5 more, psn2-point-eff-off next SE 13 at ROM 438) and its hp row is bar + 1 + tail 5 / 10 without the 28-row floor. ON - OFF here is the animation's controller rows alone, so this test reads that OFF
   // command at 2 rows and the hp at the floor like the ON hp above: a named PSN / TOX OFF exception like the BRN / FRZ / PRZ ones.
-  const isPoisonStatus = (c: any, events: any[]) => c.type === "status" && ((events.find((e: any) => e.sequence === c.eventSequence)?.payload.status1 ?? 0) & 0x58) !== 0; // STATUS1_POISON | BURN | PARALYSIS (Toxic is 0x88); ofs1: the Scene OFF Burn / Paralysis secondary status command is ROM-long like Poison's
+  const isPoisonStatus = (c: any, events: any[]) => c.type === "status" && ((events.find((e: any) => e.sequence === c.eventSequence)?.payload.status1 ?? 0) & 0x78) !== 0; // STATUS1_POISON | BURN | PARALYSIS (Toxic is 0x88); ofs1: the Scene OFF Burn / Paralysis secondary status command is ROM-long like Poison's
   const psn3OffPoison = (c: any, events: any[], commands: any[], i: number) => isPoisonStatus(c, events) && c.timing?.minimumFrames > 2
     ? { ...c, timing: { ...c.timing, minimumFrames: 2 } }
     : c.type === "hp" && c.timing?.minimumFrames === 0 && (c.timing.tailFrames === 5 || c.timing.tailFrames === 10) && commands[i + 1] !== undefined && isPoisonStatus(commands[i + 1], events)
@@ -239,7 +239,7 @@ const cfa1PreMoveConfusionRows = (a: { animation: string; path: string; length: 
 // tnl1 (ROM labs gsp3-toxic / b4m-thunderwave, docs/aud251-s11-scoreboard-refresh.md "tnm1" 1.C): a move-inflicted PSN / BRN / PRZ (BattleScript_MoveEffect{Poison,Toxic,Burn,Paralysis}) holds its animation 2 rows longer, the ROM's print row (369 vs 367).
 // cfx1: so does BattleScript_MoveEffectConfusion's chosenstatus2animation on every path but the pre-move head (labs aud242f-swagger-player-on / aud242b-flatter-player-on / cfa1-conf-psychic-s2-on: SE 176 -> print 99 rows, the engine's 97).
 const tnl1MoveInflictedRows = (a: { animation: string; path: string; length: number; gate: number }): number =>
-  ((a.path === "inflicted" && (a.animation === "PSN" || a.animation === "BRN" || a.animation === "PRZ")) || (a.animation === "CONFUSION" && a.path !== "STRINGID_PKMNISCONFUSED"))
+  ((a.path === "inflicted" && (a.animation === "PSN" || a.animation === "BRN" || a.animation === "PRZ" || a.animation === "FRZ")) || (a.animation === "CONFUSION" && a.path !== "STRINGID_PKMNISCONFUSED"))
   && a.length - a.gate - ROWS[a.animation]! === 2 ? 2
     // rcp2: BattleScript_ThrashConfuses (rampage end) = the MoveEnd / end-turn rows before its SE (8, THRASH_CONFUSES_SE_LEAD_ROWS) + the 2 print rows (labs rcp2t-{thrash,petaldance,outrage}-*-on).
     : a.animation === "CONFUSION" && a.path === "inflicted" && a.length - a.gate - ROWS[a.animation]! === 10 ? 10 : 0;
@@ -340,7 +340,7 @@ describe("sa125: production routes (census seeds, Scene ON vs OFF, same gameplay
       // psn3: the Scene OFF secondary Poison / Toxic `status` command is ROM-long (psn2 labs psn2-{sludge-neutral,sludge-se,fang-neutral,point,point-eff}-off: +0x0 -> +0x7 print 280 -> 283, 2 more rows; after an effectiveness message with
       // Poison Point +5 more, psn2-point-eff-off next SE 13 at ROM 438). The ON command keeps the 2 rows (ON adds the animation's controller rows; the ON point-eff +5 is psn2's open item): a named PSN / TOX OFF exception, read at 2.
       const off = battleSegments(seed, "off").flatMap((s) => s.commands.map((c: any) => (c.type === "status" && c.timing.minimumFrames > 2
-        && ((s.events.find((e: any) => e.sequence === c.eventSequence)?.payload.status1 ?? 0) & 0x58) !== 0 ? { ...c, timing: { ...c.timing, minimumFrames: 2 } } : c))); // ofs1: 0x58 = poison | burn | paralysis
+        && ((s.events.find((e: any) => e.sequence === c.eventSequence)?.payload.status1 ?? 0) & 0x78) !== 0 ? { ...c, timing: { ...c.timing, minimumFrames: 2 } } : c))); // ofs1: 0x78 = poison | burn | paralysis | freeze (frz2)
       const offStatus = off.filter((c: any) => c.type === "status");
       const onStatus = on.filter((x) => x.c.type === "status");
       expect(onStatus.length, `seed ${seed}`).toBe(offStatus.length);

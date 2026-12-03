@@ -1930,7 +1930,10 @@ const MOVE_INFLICTED_STATUS_ICON_SCRIPTS: ReadonlySet<string> = new Set([
   "BattleScript_MoveEffectToxic",
   "BattleScript_MoveEffectBurn",
   "BattleScript_MoveEffectParalysis",
+  "BattleScript_MoveEffectFreeze",
 ]);
+/** frz2: a freezing hit's secondary has the Burn / Paralysis shape (tnl1 rows above; ROM labs frz1-after-s1-{on,off}). Its SE 137 / 242 stay D4-class: -1 / -2 in the labs, 0 in T2R s5387 d22. */
+const FREEZE_SECONDARY_SCRIPT = "BattleScript_MoveEffectFreeze";
 /** cfx1: BattleScript_MoveEffectConfusion (`chosenstatus2animation; printstring`) has the same +2 animation -> print rows (ROM SE 176 -> print 99 in labs aud242f-swagger / aud242b-flatter / cfa1-conf-psychic-s2, engine 97); it has no status icon. */
 const MOVE_EFFECT_CONFUSION_SCRIPT = "BattleScript_MoveEffectConfusion";
 function isMoveInflictedStatusIconScript(event: BattleKernelSemanticEvent | undefined): boolean {
@@ -3304,6 +3307,17 @@ function berryCureAfterSleepIconExecutions(events: readonly BattleKernelSemantic
     return null;
   }
   return null;
+}
+/** frz2 (T2R s5387 d22 ON): a held-item effect that restarts right after a freeze secondary's status icon (MoveEnd + 0, `ItemHealHP_Ret+0x7` 9 rows after the icon's row) was fitted while the chain before it ran 4 rows early; with the freeze chain on the ROM's rows its SEs are 4 late. */
+export const HELD_ITEM_EFFECT_AFTER_FREEZE_ICON_EARLY_ROWS = 4;
+export function heldItemEffectAfterFreezeIconEarlyRows(events: readonly BattleKernelSemanticEvent[], index: number): number {
+  let icon = index - 1;
+  while (icon >= 0 && events[icon]!.payload.kind === "set-battler-sprite-visibility") icon -= 1;
+  if (icon < 1 || events[icon]!.payload.kind !== "status-icon-update" || events[icon]!.provenance?.sourceLabel !== "BattleScript_UpdateEffectStatusIconRet") return 0;
+  for (let message = icon - 1; message >= 0 && message >= icon - 4; message -= 1) {
+    if (events[message]!.payload.kind === "message") return events[message]!.provenance?.sourceLabel === FREEZE_SECONDARY_SCRIPT ? HELD_ITEM_EFFECT_AFTER_FREEZE_ICON_EARLY_ROWS : 0;
+  }
+  return 0;
 }
 export function berryCureAfterStatusIconEarlyRows(events: readonly BattleKernelSemanticEvent[], animationIndex: number): number {
   const executions = berryCureAfterStatusIconExecutions(events, animationIndex);
@@ -9094,7 +9108,7 @@ export function projectBattleResolutionCommands(
         : baseLead;
             heldItemEffects.push({
         at: commands.length, battler: pendingHeldItemEffectBattler, sequence: event.sequence,
-        frames: HELD_ITEM_EFFECT_COMMAND_FRAMES + lead - berryCureAfterStatusIconEarlyRows(events, index),
+        frames: HELD_ITEM_EFFECT_COMMAND_FRAMES + lead - berryCureAfterStatusIconEarlyRows(events, index) - heldItemEffectAfterFreezeIconEarlyRows(events, index),
         afterStatus: events[index - 1]?.payload.kind === "set-battler-status-data" && commands[commands.length - 1]?.type === "status",
         animation: "HELD_ITEM_EFFECT",
         ...(event.provenance?.sourceLabel === BERRY_CURE_SLP_SCRIPT ? { berryCureSlp: true } : {}),

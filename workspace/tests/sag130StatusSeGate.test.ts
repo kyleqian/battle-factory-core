@@ -180,7 +180,7 @@ function anchors(seed: number): { anchors: Anchor[]; unanchored: number; offAnim
   // psn3: the Scene OFF secondary Poison / Toxic `status` command is ROM-long since psn3 (psn2 labs psn2-{sludge-neutral,sludge-se,fang-neutral,point,point-eff}-off: +0x0 -> +0x7 print 280 -> 283, i.e. 2 rows more; after an effectiveness
   // message with Poison Point also the 5 ApplySecondaryEffect rows, psn2-point-eff-off next SE 13 at ROM 438). That is not part of the ON - OFF controller-row identity (ON has the 2-row status; the ON point-eff +5 is read at 2 rows by psn4PointEffOn above),
   // so this test reads that OFF command at its old 2 rows: a named PSN / TOX OFF exception like the BRN / FRZ / PRZ ones.
-  const isPoisonStatus = (c: any, events: any[]) => c.type === "status" && ((events.find((e: any) => e.sequence === c.eventSequence)?.payload.status1 ?? 0) & 0x58) !== 0; // STATUS1_POISON | BURN | PARALYSIS (Toxic is 0x88); ofs1: the Scene OFF Burn / Paralysis secondary status command is ROM-long like Poison's
+  const isPoisonStatus = (c: any, events: any[]) => c.type === "status" && ((events.find((e: any) => e.sequence === c.eventSequence)?.payload.status1 ?? 0) & 0x78) !== 0; // STATUS1_POISON | BURN | PARALYSIS (Toxic is 0x88); ofs1: the Scene OFF Burn / Paralysis secondary status command is ROM-long like Poison's
   const psn3OffPoison = (c: any, events: any[], commands: any[], i: number) => isPoisonStatus(c, events) && c.timing?.minimumFrames > 2
     ? { ...c, timing: { ...c.timing, minimumFrames: 2 } }
     // the hp row before it is bar + 1 + tail 5 / 10 without the 28-row floor (psn2 labs), read at the floor like the ON hp above
@@ -254,7 +254,7 @@ const cfa1PreMoveConfusionRows = (a: { animation: string; path: string; length: 
 // tnl1 (ROM labs gsp3-toxic / b4m-thunderwave, docs/aud251-s11-scoreboard-refresh.md "tnm1" 1.C): a move-inflicted PSN / BRN / PRZ (BattleScript_MoveEffect{Poison,Toxic,Burn,Paralysis}) holds its animation 2 rows longer, the ROM's print row (369 vs 367).
 // cfx1: so does BattleScript_MoveEffectConfusion's chosenstatus2animation on every path but the pre-move head (labs aud242f-swagger-player-on / aud242b-flatter-player-on / cfa1-conf-psychic-s2-on: SE 176 -> print 99 rows, the engine's 97).
 const tnl1MoveInflictedRows = (a: { animation: string; path: string; length: number; gate: number }): number =>
-  ((a.path === "inflicted" && (a.animation === "PSN" || a.animation === "BRN" || a.animation === "PRZ")) || (a.animation === "CONFUSION" && a.path !== "STRINGID_PKMNISCONFUSED"))
+  ((a.path === "inflicted" && (a.animation === "PSN" || a.animation === "BRN" || a.animation === "PRZ" || a.animation === "FRZ")) || (a.animation === "CONFUSION" && a.path !== "STRINGID_PKMNISCONFUSED"))
   && a.length - a.gate - ROWS[a.animation]! === 2 ? 2 : 0;
 describe("sag130: the IsBattleSEPlaying gate in production (census routes, Scene ON vs OFF)", () => {
   it("every gated class lands its following print on the ROM row: ON - OFF = gate + controller rows, gate == seg127's projection", () => {
