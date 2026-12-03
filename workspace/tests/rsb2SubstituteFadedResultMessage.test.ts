@@ -29,9 +29,9 @@ function fadedAndResult(lab: string, scene: "on" | "off", seed: number): string[
 
 describe("rsb2: Substitute faded -> the effectiveness print (ROM lab, engine seed 15)", () => {
   for (const scene of ["on", "off"] as const) {
-    it(`rsb1-foe-psy-sw-s1-${scene}: the FADED hold piece lasts 64 + 4 rows before the super-effective print`, () => {
+    it(`rsb1-foe-psy-sw-s1-${scene}: the FADED hold piece lasts 64 + 4 + 2 rows before the super-effective print`, () => {
       expect(fadedAndResult(`rsb1-foe-psy-sw-s1-${scene}`, scene, 15)).toEqual([
-        "message:0+68 Foe CRADILY’s SUBSTITUTE faded!",
+        "message:0+70 Foe CRADILY’s SUBSTITUTE faded!",
         "message:0+64 It’s super effective!",
       ]);
     });
