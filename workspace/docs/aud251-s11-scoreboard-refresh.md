@@ -1357,3 +1357,28 @@ Tested code commit `e59d48b6d8f87fb9adbbba34ea07bfdc56ac8cf8`, tree `17cfdf50137
 PAPERCUT: a lab trace needs an explicit A for every button-gated print (the ROM stops at the ▼ cursor and the lab then silently measures nothing after it); `tools/battle-lab/README.md` does not say which prints are gated.
 PAPERCUT: `lsd194Census.sh` leaves ~866 MB `tree/` per arm until `LSD194_FINAL=1`; a four-arm comparison needs ~3.5 GB of the worktree's disk.
 PAPERCUT: `labCompare.sh` has no "engine at another ref" switch; a before/after for a `src/` change means `git checkout <ref> -- <file>` and back by hand.
+
+## ptk1 — Scene OFF second end-turn poison / burn tick opens 10 rows late (ROM 110, engine 100): tick -> tick lead now applies in OFF
+
+Source: syn1 Left 3. Scene OFF only; Scene ON already had the term (`END_TURN_TICK_AFTER_TICK_ROWS = 10`), so ON is untouched.
+
+**Cause.** The ROM's second tick print of a battle (Synchronize, or any turn with two statused battlers) is 110 rows after the first tick's print in both scenes; the engine's OFF interval was 100. In OFF `endTurnChainLeadRows` skipped `endTurnTickAfterHpLeadRows` entirely (`sceneOn ? ... : 0`), so the OFF tick -> tick hand-off after `BattleScript_DoTurnDmg`'s hp bar got no lead. The ROM 110 is the engine's 100 plus the same 10-row end-turn state-machine hand-off after the previous tick's bar that ON carries.
+
+**Rule** (`src/engine/battleResolutionPresentation.ts`, `endTurnTickAfterHpLeadRows(events, index, sceneOn)`): in OFF only the tick / Wrap bar leads apply (an hp-change from `BattleScript_DoTurnDmg`: Wrap 11, else 10). The item-heal (9), berry (9) and faint-print (9) leads stay Scene ON.
+
+**Not landed in OFF (Left).** The first version applied all ON leads in OFF (commit fe7ce465e): labs went exact, but T2Y OFF +10 (seed 3887 d85 / d86: item heal -> tick over-corrected by +9) and T2Q OFF -49. Final commit 2a7069a71 keeps the tick / Wrap leads only: every score9 cell +0.
+
+**Labs** (`syn1-{toxic,willowisp}-s1-off`, new, 4 turns from `tools/integration/syn1/mklab.py KIND 1 off 4`; `labCompare.sh --match-damage --reuse-rom`), before -> after: the second tick's print offset 4 -> 0 in both. `etk1b-faintpsn-off` 3 -> 0; `etk1b-wraptox-off` mass 147 -> 125 (the Wrap tick print is still -10, Left). Other labs unchanged.
+
+**Pin.** `tests/ptk1TickAfterTickOff.test.ts` (lab-backed): in both OFF labs the poison / burn message `leadFrames` are `[null, 10, null, 10, null, 10, null, 10]`. It fails without the rule (2 / 2).
+
+**Verification** (code commit `2a7069a7137f11a690620937a4ef6273ac67c0e7`, tree `f68b55b91b778746ca378447c54f0ee10fb41933`; evidence `.integration/evidence/ptk1/`):
+- **score9** (`SCORE9_HELDOUT=t2q`, snapshot of HEAD, `--base` = `d58f3c71c`): tuning incl. T2P ON 8,652 / OFF 1,432; without T2P ON 8,583 / OFF 1,428; T2Q ON 4,528 / OFF 337; T2R ON 1,523 / OFF 183; T2Y OFF 90; every cell +0 vs base.
+- **Census 0..199, both scenes:** eventsDigest identical 200 / 200 vs `ce52cf06d`; `tree/` copies deleted.
+- **Tests:** the 312 files of the importer set (+ `randomRoundSoak*`, `lbrd`, `land97IdleLeadRows`, `liveShadowRows`, the pin; `aud248` / `aud252*` / `aud262` / `sa125` / `sag130`), three shards, 2 vitest workers, green; `npm run test:gate` 361 files / 2,851 tests green; `npm run typecheck` clean. No timing table is touched (iu120Rows mirror unchanged).
+
+**Left.** (1) OFF item-heal -> tick and faint-print -> tick leads: the lab (`etk1b-lefttox-off`) is -9, but T2Y s3887 is +9 with the lead, so the shape depends on something the labs do not carry. (2) The OFF Wrap tick print -10 in `etk1b-wraptox-off`. (3) The corpora have no window that exercises the landed rule, so its corpus effect is 0; the evidence is the labs.
+
+PAPERCUT: `labCompare.sh` probes the ROM unless `--reuse-rom` is passed, and nothing warns that doing so alongside a score9 run exceeds the 2-ROM-job cap.
+PAPERCUT: the brief says "npm test and npm run build green" at the end, which contradicts the rule "NEVER npm test / npm run build"; I followed the rule and ran the importer set + `test:gate`.
+PAPERCUT: `git show <ref>:src/...` needs `./src/...` from a subdirectory worktree; the plain path silently produced a truncated file.

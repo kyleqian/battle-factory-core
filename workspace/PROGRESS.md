@@ -5,6 +5,13 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-12-03 — ptk1 (ts worker): Scene OFF second end-turn poison / burn tick opens 10 rows later (tick / Wrap bar lead, as ON)
+
+- **State:** master 2a7069a71, `battleResolutionPresentation.ts` (`endTurnTickAfterHpLeadRows` sceneOn arg), pin `tests/ptk1TickAfterTickOff.test.ts`, labs `syn1-{toxic,willowisp}-s1-off`; score9 every cell +0, census 200/200 identical, gate green
+- **Did / Next:** labs print offset 4 -> 0; Left in `docs/aud251-s11-scoreboard-refresh.md` "ptk1" (OFF item-heal / faint -> tick lead over-corrects T2Y s3887; OFF Wrap tick print -10).
+
+---
+
 ## 2026-12-03 — syn1 (ts worker): Synchronize-reflected status SE lead + Speed Boost after a resisted hit (Scene ON)
 
 - **State:** master b6d0453f3 / 94528ae3e, `battleResolutionPresentation.ts`, tests `syn1SynchronizeStatusLead` / `syn1NveSpeedBoost`, labs `syn1-*`; score9 tuning ON 8,707 -> 8,678, OFF 1,436 -> 1,434, T2Q ON 4,672 -> 4,528, census digests identical
