@@ -58,6 +58,19 @@ function nolandScreens(f: Fixture, engine: any, cmp: any, n: number, speech: obj
 }
 
 const CASES: Array<{ name: string; covers: (f: Fixture, engine: any, cmp: any) => void }> = [
+  // rht1 (docs/parity-mac/round-hunt-20261203.md): a Color Change Kecleon that is KO'd gets its species' types back (FaintClearSetData, battle_main.c:3350),
+  // which the foe's replacement scorer reads for STAB. Reverting that fails both.
+  { name: "color-change-faint-types-kecleon", covers: (f, engine) => {
+    const foe = (b: number, i: number) => ({ rom: f.rom[b].drive.wide[i].battlers[1], engine: engine.battles[b].wide[i].battlers[1] });
+    expect(foe(0, 13).rom.species).toBe(317);
+    expect(foe(0, 13).rom.types).toEqual([17, 17]);
+    expect([foe(0, 14).rom.partyIndex, foe(0, 14).engine.partyIndex, foe(0, 14).rom.species]).toEqual([0, 0, 77]);
+  } },
+  { name: "color-change-faint-types-kecleon-2", covers: (f, engine) => {
+    const foe = (b: number, i: number) => ({ rom: f.rom[b].drive.wide[i].battlers[1], engine: engine.battles[b].wide[i].battlers[1] });
+    expect(foe(2, 2).rom.types).toEqual([1, 1]);
+    expect([foe(2, 3).rom.partyIndex, foe(2, 3).engine.partyIndex, foe(2, 3).rom.species]).toEqual([2, 2, 219]);
+  } },
   { name: "never-swap", covers: (f, engine) => {
     expect(engine.battles.slice(0, -1).every((b: any) => b.swapAfter?.type === "decline")).toBe(true);
     // fix 44: the draft is paid at the first win, nothing after
