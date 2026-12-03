@@ -1,6 +1,6 @@
 // frz1: BattleScript_MoveUsedIsFrozen (`printstring; waitmessage; statusanimation FRZ`) on real freezes staged by an Ice Beam hit (ROM labs frz1-{after,first}-s1-on, labCompare.sh, ENGINE_RNG_SEED = the seed below).
 // (A) The frozen print joins ACTION_TRANSITION_NEXT_PRINTS: after the freezing body the head was 11-16 rows early; the head print is now within 4 / 1 rows of the ROM (1777 / 1152).
-// (B) The print -> SE 137 (FRZ) gap is the ROM's 92 rows (the asleep head's fitted 93 was one row long; lead rows PRE_MOVE_FROZEN_STATUS_ANIMATION_LEAD_ROWS).
+// (C) Scene OFF: see the last describe. (B) The print -> SE 137 (FRZ) gap is the ROM's 92 rows (the asleep head's fitted 93 was one row long; lead rows PRE_MOVE_FROZEN_STATUS_ANIMATION_LEAD_ROWS).
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import "../src/engine/monPicPixelsInstall.ts";
@@ -51,4 +51,13 @@ describe("frz1: the frozen-solid head is on the ROM's rows", () => {
       expect(result.se[137]).toContain(enginePrint + (romSe - romPrint));
     }, 240000);
   }
+});
+
+// Scene OFF skips the FRZ animation (HITMARKER_NO_ANIMATIONS): the head wait is the plain 64 rows, so the next action's print (ROM 1259) is ENG +1, the head's own offset (it was +4).
+describe("frz1: Scene OFF frozen head", () => {
+  it("frz1-first-s1-off: head print 1153 (ROM 1152), next action's print 1260 (ROM 1259)", () => {
+    const result = run("frz1-first-s1-off", 751, "off");
+    expect(result.prints).toContain(1153);
+    expect(result.prints).toContain(1260);
+  }, 240000);
 });
