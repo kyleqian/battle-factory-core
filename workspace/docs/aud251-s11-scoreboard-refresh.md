@@ -1158,3 +1158,43 @@ Scene ON (:8012) first, OFF (:8014) as the logical control. Evidence: `.integrat
 PAPERCUT: mechanicLab `overrides.parties` has no status field, so every status-head lab needs a real hit and a ROM seed scan; a `status1` override would remove the scan.
 PAPERCUT: `labCompare.sh --match-damage` matched only hp deltas, so a ROM-side secondary effect (freeze) needed the new `LABCMP_WANT_TEXT`; the engine's seed is separate from the ROM lab's seed.
 PAPERCUT: `score9.sh --wait` prints exact / offset counts but not mass, so a mass-only gain (2,216 -> 2,142) looks like "no change"; read `totals.md`.
+
+## chn1 (S11 sound timing, side lane: t2k25 chain leads 5 and 4; ISSUES #219)
+
+Base: worker/side-20261203-150316 (master `207d6e02d` + sbc1). Presentation timing only.
+
+### Lead 5: Absorb into the foe's Substitute -> drain print -> Recover (T2R s5211 d20 / d21): FIXED
+
+**What the window really is.** Not a plain drain and not a crit. ROM d20: `EffectAbsorb+0x16` (the hit) -> STRINGID_SUBSTITUTEDAMAGED ("The SUBSTITUTE took damage", a `\p` print the hit-chain opcode emits, `battleScriptHitChainOpcode.ts:2430`) -> A press ex0 -> `AbsorbUpdateHp+0x0` 10 rows later -> "energy drained" print 5 rows after that -> the foe's Recover. Corpus d20: press 356 -> `AbsorbUpdateHp+0x0` 366 -> print 371; the engine's drain bar started on the press and its print came 5 rows after it, so everything after was 10 .. 13 early (Recover SE -10, the next Absorb -15).
+
+**Rule.** After the press-dismissed Substitute-damaged print, the drain's message waits 12 more rows (`HP_DRAIN_AFTER_SUBSTITUTE_DAMAGED_HOLD_ROWS`): `applyHpHitTails` inserts a 12-row automatic hold piece after the button piece (a hold on the button piece itself is dropped on the press; `isBattleResolutionCommandComplete`). Flag `drainAfterSubstituteDamaged` (`hpAfterSubstituteDamagedPrint`: the event before the health-bar update is that message).
+
+**Labs** (`tools/integration/chn1/mklabs.py`: Xatu L50 vs Cradily L50, Harden filler turn 1, Absorb into the foe's Substitute turn 2, a press at 340 frames after the final A; the ROM stalls at a `\p` print without one). `chn1-abs-sub-{on,off}`, lab seed 1 / `ENGINE_RNG_SEED=2` (`--match-damage`):
+- ON: drain print -13 -> -1; Recover print -13 -> -1; Recover SE 179 -10 -> +2; last print -15 -> -3 (se mass 8 after; first run 17 exact / 4 offset / 40 mass).
+- OFF: drain print -1, Recover print -1, final print -1 (se exact 5 / 5).
+
+**score9 (`SCORE9_HELDOUT=t2q`).** T2R (tuning) ON 1,938 -> **1,894**, OFF 211 unchanged. T2Q (held out, totals only) ON 4,687 and OFF 337 unchanged. Every other corpus identical (`totals.md` diff is three lines, all T2R ON).
+
+**Census 0..199 both scenes:** eventsDigest + error identical 200 / 200 vs `ce52cf06d` (ON 7 and OFF 6 battles with changed commands; `tree/` deleted).
+
+**Pin.** `tests/chn1AbsorbSubstituteDrain.test.ts` (2 tests, ON and OFF: `message/button:0+6`, `message/automatic:0+12`, `hp:0t4`, `message/automatic:0+64`; both fail with the hold at 1).
+
+### Lead 4: Water Pulse confusion -> Yawn sleep -> poison tick (T2R s2540 d25): NOT FIXED (not reproduced beyond 1 row)
+
+Lab generator `tools/integration/chn1/mkwp.py` (ywn1-psn-pf with the Yawned foe hit by the player's Water Pulse in turn 2; confusion needs a ROM seed scan, 20 %: lab seed 9 procs). `chn1-wp-big-s9-{on,off}` (Slowbro L50 player, engine seed 4): the confusion chain is **exact** (SE 176 x6 +0, print +0xa +0); Yawn SE 197 -2, Yawn print -4, poison print / SE 148 -4. Against the plain ywn1 lab (SE 197 -1, print -3, tick -3; ywn1 Left 2) the chain adds one more row, below the D4 band, so no rule. The corpus' -3 on the first confusion SE (7 SE 176 in the ROM, 6 in the lab) did not reproduce:
+- The confused mon on the foe's side (a hit on the foe, a big or a small bar): SE 176 exact in both.
+- The confused mon on the player's side with a not-very-effective hit (Slowbro): -2 on SE 176 and the print after it, but that path goes through the effectiveness print, not `confusionSecondaryNext`; a `HP_CONFUSION_SECONDARY_TAIL_FRAMES` +2 for `battler 0` had no effect there and was dropped.
+- Neutral player-side labs (Snorlax L50, Machamp L50 vs the foe's Alakazam Water Pulse) did not match damage with any engine seed (ROM -29 / -39 vs engine -32 / -79: the engine's damage for this pair differs from the ROM's, a rules question, not timing).
+`YAWN_SLEEP_ANIMATION_LEAD_ROWS` and `END_TURN_TICK_AFTER_YAWN_SLEEP_ROWS` are untouched.
+
+### Verification
+
+Docs + one src constant (`battleResolutionPresentation.ts`, +18 lines) + labs + pin. Importer set of `battleResolutionPresentation.ts` (`vitest related`, 3 shards of about 950 s each at 2 workers): shard 1/3 ran (238 files, 1,839 tests): green except `tests/liveShadowRows.test.ts` (`LIVE_MOVE_ANIMATION_IDS` coverage, a data check that does not touch presentation timing; not re-run at the base); shards 2/3 and 3/3 did NOT run (the 150-minute cap). Named files all run: `land97IdleLeadRows` (red, pre-existing from egb1: "move 121: expected 7 to be +0"), `ywn1YawnTick`, `rsb1SubstituteFadedTransition`, `sbc1SubstituteFadedCrit`, `lbrd`, `iu120RowsMirror`, `iu120UniversalRows`, `aud252*`, `aud248*`, `aud262*`, `sa125*`, `chn1AbsorbSubstituteDrain` green (127 / 128 tests); `randomRoundSoak*` 9 files / 120 tests green. No timing table (`iu120` rows) was touched. Typecheck clean; `test:gate` 361 files / 2,851 tests green.
+
+**Left.**
+1. Lead 4 (above): needs a neutral player-side confusion lab whose damage the engine matches (or a different confusing move, e.g. Psybeam / Confusion), and the corpus' 7-SE confusion animation.
+2. Lead 5: Recover SE 179 +2 and the final print -3 remain on `chn1-abs-sub-on` (OFF exact); T2R d21 Solar Beam and `gen:202` -15 not separately checked.
+3. The Substitute-damaged print followed by other hp bars (recoil, a plain hit's bar) is untouched: only the drain bar has a lab.
+
+PAPERCUT: `labCompare.sh --match-damage` stops at engine seed 63 by default and reports NOSEED without saying the damage formula may differ from the ROM's for that species pair (ROM -29 vs engine -32 never matched in 0..400).
+PAPERCUT: `vitest related` over `battleResolutionPresentation.ts` has no progress output until a shard ends, and a foreground call longer than 10 minutes is moved to the background by the harness.
