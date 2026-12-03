@@ -8,11 +8,11 @@ import type { BattleResolutionPresentationState } from "../src/engine/battleReso
 
 const appTracePath = "../tools/compare/appTrace.ts";
 const { labBackedStage } = (await import(/* @vite-ignore */ appTracePath)) as {
-  labBackedStage: (name: string, state: ReturnType<typeof createInitialState>, seed: number, scene: "on" | "off", flag: boolean) => ReturnType<typeof createInitialState>;
+  labBackedStage: (name: string, state: ReturnType<typeof createInitialState>, seed: number | undefined, scene: "on" | "off", flag: boolean) => ReturnType<typeof createInitialState>;
 };
 
 type Command = { type: string; lines?: string[]; timing: { minimumFrames: number; holdFrames?: number } };
-function fadedAndNext(lab: string, scene: "on" | "off", seed: number): string[] {
+function fadedAndNext(lab: string, scene: "on" | "off", seed: number | undefined): string[] {
   const request = JSON.parse(readFileSync(new URL(`../tools/battle-lab/${lab}.json`, import.meta.url), "utf8")) as { trace: { segments: Array<{ frames: number; buttons?: string[] }> } };
   let state = labBackedStage(`${lab}.json`, createInitialState({ appRoute: "generated-orchestrator", battleScene: scene }), seed, scene, true);
   for (const advance of traceAdvances(request.trace.segments as never)) {
@@ -32,6 +32,12 @@ describe("sbc1: Substitute faded -> critical hit print (ROM lab, engine seed 15)
     it(`sbc1-razorleaf-s1-${scene}: the FADED hold piece lasts 3 + 2 rows, then the crit print holds 64`, () => {
       expect(fadedAndNext(`sbc1-razorleaf-s1-${scene}`, scene, 15)).toEqual([
         "message:0+5 Foe CRADILY’s SUBSTITUTE faded!",
+        "message:0+64 A critical hit!",
+      ]);
+    });
+    it(`sbc1-mirror-razorleaf-s5-${scene}: the player's Substitute broken by a crit (the foe's hit) has the same 3 + 2 hold`, () => {
+      expect(fadedAndNext(`sbc1-mirror-razorleaf-s5-${scene}`, scene, undefined)).toEqual([
+        "message:0+5 CRADILY’s SUBSTITUTE faded!",
         "message:0+64 A critical hit!",
       ]);
     });
