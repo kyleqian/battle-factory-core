@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   HELD_ITEM_EFFECT_AFTER_DRAG_IN_LEAD_FRAMES,
   HELD_ITEM_EFFECT_AFTER_FULL_PARALYSIS_LEAD_FRAMES,
+  HELD_ITEM_EFFECT_AFTER_INTIMIDATE_PLAYER_WHITE_HERB_LEAD_FRAMES,
   HELD_ITEM_EFFECT_AFTER_INTIMIDATE_WHITE_HERB_LEAD_FRAMES,
   HELD_ITEM_EFFECT_AFTER_ITEM_HEAL_LEAD_ROWS,
   HELD_ITEM_EFFECT_AFTER_SATK_DOWN2_WHITE_HERB_LEAD_FRAMES,
@@ -39,9 +40,12 @@ describe("held-item lead after a non-print predecessor (hic5)", () => {
   });
 
   it("Intimidate's print -> a White Herb: lead 1 (only straight after the print)", () => {
-    const events = [ev("message", "BattleScript_IntimidateActivatesLoop"), item("BattleScript_WhiteHerbRet")];
+    const events = [ev("stat-stage-change", "BattleScript_IntimidateActivatesLoop", { battler: 1 }), ev("animation", "BattleScript_IntimidateActivatesLoop"), ev("message", "BattleScript_IntimidateActivatesLoop"), item("BattleScript_WhiteHerbRet")];
     expect(lead(events, HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES)).toBe(1);
     expect(HELD_ITEM_EFFECT_AFTER_INTIMIDATE_WHITE_HERB_LEAD_FRAMES).toBe(1);
+    const playerHolder = [ev("stat-stage-change", "BattleScript_IntimidateActivatesLoop", { battler: 0 }), ev("animation", "BattleScript_IntimidateActivatesLoop"), ev("message", "BattleScript_IntimidateActivatesLoop"), item("BattleScript_WhiteHerbRet")];
+    expect(lead(playerHolder, HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES)).toBe(HELD_ITEM_EFFECT_AFTER_INTIMIDATE_PLAYER_WHITE_HERB_LEAD_FRAMES);
+    expect(HELD_ITEM_EFFECT_AFTER_INTIMIDATE_PLAYER_WHITE_HERB_LEAD_FRAMES).toBe(-5);
   });
 
   it("a second item right after the first item's `removeitem` takes the same lead as after the first heal's hp bar (15 - 6)", () => {

@@ -289,12 +289,21 @@ export function heldItemEffectAfterItemHealLead(events: readonly BattleKernelSem
  * - a full-paralysis print (`BattleScript_MoveUsedIsParalyzed` status animation -> MoveEnd -> an `ItemHealHP_*` heal): 11 (T2R s9949 d26, T2U s733 d24)
  * - a drag-in print (`STRINGID_PKMNWASDRAGGEDOUT`) -> a heal item: 12 (T2R s5089 d8)
  * - the Overheat / Psycho Boost self stat drop (`BattleScript_SAtkDown2`) continuing into a White Herb: 6 (T2R s2369 d0)
- * - the foe's Intimidate send-in print (`BattleScript_IntimidateActivatesLoop`) -> a White Herb: 1 (T2R s8922 d3)
+ * - an Intimidate send-in print (`BattleScript_IntimidateActivatesLoop`) -> a White Herb: 1 against a foe holder (T2R s8922 d3, lab hic5-intim-wherb-faint-on), -5 against the player's (lab hic5-intim-wherb-on)
  */
 export const HELD_ITEM_EFFECT_AFTER_FULL_PARALYSIS_LEAD_FRAMES = 11;
 export const HELD_ITEM_EFFECT_AFTER_DRAG_IN_LEAD_FRAMES = 12;
 export const HELD_ITEM_EFFECT_AFTER_SATK_DOWN2_WHITE_HERB_LEAD_FRAMES = 6;
 export const HELD_ITEM_EFFECT_AFTER_INTIMIDATE_WHITE_HERB_LEAD_FRAMES = 1;
+/** hic5 (lab hic5-intim-wherb-on, a foe Intimidate send-in against the PLAYER's White Herb: ROM `WhiteHerbRet+0x7` SE 152 1258, engine 1264 with lead 1): the loop reaches the player's battler first, so the item runs 6 rows sooner than for a foe holder. */
+export const HELD_ITEM_EFFECT_AFTER_INTIMIDATE_PLAYER_WHITE_HERB_LEAD_FRAMES = -5;
+function intimidateTargetBattler(events: readonly BattleKernelSemanticEvent[], message: number): number | undefined {
+  for (let back = message - 1; back >= 0 && back >= message - 3; back -= 1) {
+    const event = events[back]!;
+    if (event.payload.kind === "stat-stage-change" && event.provenance?.sourceLabel === "BattleScript_IntimidateActivatesLoop") return event.payload.battler;
+  }
+  return undefined;
+}
 export function heldItemEffectAfterNonPrintPredecessorLead(events: readonly BattleKernelSemanticEvent[], index: number, baseLead: number): number | null {
   const label = events[index]!.provenance?.sourceLabel;
   const heal = label === "BattleScript_ItemHealHP_Ret" || label === ITEM_HEAL_REMOVE_ITEM_SCRIPT;
@@ -311,7 +320,9 @@ export function heldItemEffectAfterNonPrintPredecessorLead(events: readonly Batt
   }
   if (label === "BattleScript_WhiteHerbRet" && previous.payload.kind === "message") {
     if (baseLead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && previousLabel === "BattleScript_SAtkDown2") return HELD_ITEM_EFFECT_AFTER_SATK_DOWN2_WHITE_HERB_LEAD_FRAMES;
-    if (baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES && before === index - 1 && previousLabel === "BattleScript_IntimidateActivatesLoop") return HELD_ITEM_EFFECT_AFTER_INTIMIDATE_WHITE_HERB_LEAD_FRAMES;
+    if (baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES && before === index - 1 && previousLabel === "BattleScript_IntimidateActivatesLoop") {
+      return intimidateTargetBattler(events, before) === 0 ? HELD_ITEM_EFFECT_AFTER_INTIMIDATE_PLAYER_WHITE_HERB_LEAD_FRAMES : HELD_ITEM_EFFECT_AFTER_INTIMIDATE_WHITE_HERB_LEAD_FRAMES;
+    }
   }
   return null;
 }
