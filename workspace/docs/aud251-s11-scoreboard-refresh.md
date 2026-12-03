@@ -1382,3 +1382,51 @@ Source: syn1 Left 3. Scene OFF only; Scene ON already had the term (`END_TURN_TI
 PAPERCUT: `labCompare.sh` probes the ROM unless `--reuse-rom` is passed, and nothing warns that doing so alongside a score9 run exceeds the 2-ROM-job cap.
 PAPERCUT: the brief says "npm test and npm run build green" at the end, which contradicts the rule "NEVER npm test / npm run build"; I followed the rule and ran the importer set + `test:gate`.
 PAPERCUT: `git show <ref>:src/...` needs `./src/...` from a subdirectory worktree; the plain path silently produced a truncated file.
+
+## gdm1 (S11 sound timing, side lane: t2k26 leads 2 and 7; ISSUES #219)
+
+Base master `8bc2ff2d4`; commits `02d10a5f3` (lead 2), `cf1d9d093` (lead 7), `263534bb7` (lead 2 narrowed after the first score9), `4c06ef3e8` (restores two hit-all rules the narrowing touched by mistake). Presentation / sound timing only: no rule, damage, RNG or event-order change.
+
+### Lead 2: the Giga Drain after a multi-hit move (T2V s2746 d0, +6 ON / +13 OFF)
+
+The Giga Drain is not the cause. Labs `gdm1-dk-gd-{on,off}` (the corpus species pair, Double Kick then Giga Drain) reproduce it, and `gdm1-dkcrit-s{2,15,20,23,25,26}-{on,off}` (a crit-seed scan) pin it to **a critical hit on the last hit of the loop**: `BattleScript_DoMultiHit` runs `critmessage; waitmessage LONG; printstring EMPTYSTRING3; waitmessage 1` and then `MultiHitPrintStrings`. The engine treated the crit print as a message that keeps the loop's box open. Rule (Scene ON, closing box only): the loop's crit print is skipped when the box decides whether it is the closing one (`multiHitLoopAfterBox`), so it closes like a plain hit (box at the PrintStrings print), and `multiHitLoopCritBeforeBox` hands `CRIT_TO_RESULT_MESSAGE_HANDOFF_ROWS` = 2 rows to the box (`tests/gdm1MultiHitCritBox.test.ts`, 3 tests, fail without it).
+
+Lab, before -> after (ON, `labCompare.sh`): `gdm1-dk-gd-on` Giga Drain print 528 / SEs 180..13 were +6 and are now -2 (the lab's own pre-existing -2 at the later-hit hit SE, see Left). T2V s2746 ON window mass 200 -> 134.
+
+### Lead 7: rain-end SE 127 -10 (T2S s1242 d10)
+
+The plain rain end (no status, lab exact) is not the cause. Labs `gdm1-rain{berry,lum}-{on,off}` reproduce it after **a confusion cure berry**: Persim (`BerryCureConfusionRet`: animation, print, removeitem) opens the turn-end rain print (`BattleScript_RainContinuesOrEnds+0x5`) 10 rows later than the engine (ROM print 1073 -> 1197 = 124, engine 114), Lum (`BerryCureChosenStatusRet`: ... status icon) holds its icon 10 rows into the rain print (ROM 1186 -> 1196). Rules (both scenes; the OFF labs are exact, rainlum-off 523 / 523): `weatherPrintAfterConfusionCureBerryLeadRows` +10 (skips `set-battler-item`), and an early return in `berryCureNextUsedPrintIconTiming` for a next print of `BattleScript_RainContinuesOrEnds`. Pins: `tests/gdm1RainAfterCureBerry.test.ts` (2 tests, both functions, fail without them). T2S s1242 ON window mass 40 -> 31, SE 127 -10 -> 0. T2X s5321 d19 (-3) is untouched (D4 size).
+
+### Scoreboard (score9, `--base t2k26`)
+
+| corpora | scene | t2k26 mass | gdm1a (first) | gdm1b | gdm1c (final) |
+|---|---|---|---|---|---|
+| 11 tuning (incl. T2P) | ON | 8,707 | -87 (T2V s2746) | 8,620 | 8,620 (-87) |
+| 11 tuning (incl. T2P) | OFF | 1,436 | regressed (T2X s7778 OFF +48) | 1,633 (+197) | 1,436 (+0) |
+| T2Q held out | ON | 4,672 | | 4,672 | 4,672 (+0) |
+| T2Q held out | OFF | 337 | | 359 (+22) | 337 (+0) |
+
+- gdm1a: the broad lead-2 rules regressed T2X s7778 OFF (+48, a faint -> party-summary chain after the ball-tray box: `message min=24` hold 29 -> 23, SE 114 -17) and T2Y s2736 ON (+14, the lab-exact non-final crit handoff over-corrects that window). Narrowed in `263534bb7` to Scene ON closing boxes; the OFF gains and the T2 s8108 gain are given up.
+- gdm1b: the narrowing commit also narrowed `hitAllResultMessageBeforeBox` / `hitAllCritMessageBeforeBox` (btn2's hit-all loop rules, a wrong replace). That is the whole OFF +197 (T2W s3165 OFF 3 -> 58, plus many +4 windows) and the two `tests/btn2EarthquakeCritIceBeam.test.ts` OFF failures in the first `vitest related` shard 1. `4c06ef3e8` reverts exactly those two hunks (`git diff cf1d9d093 -- src` is now the two lead-2 hunks only).
+- gdm1c: ON -87 (T2V s2746 -66, T2X s7778 -12, T2S s1242 -9), OFF +0 in every corpus, T2Q (scored separately as `gdm1d`, same snapshot `964a12fa2ae7ddee`) ON 4,672 / OFF 337, +0 / +0. No corpus worse.
+
+### Census
+
+0..199 in both scenes on `263534bb7` vs `ce52cf06d`: eventsDigest identical 200 / 200 ON and OFF (tree copies deleted). `4c06ef3e8` only reverts two presentation-rule hunks and changes no event.
+
+### Left
+
+- OFF multi-hit crit rules are lab-exact (`gdm1-dkcrit-s{2,15,23,26}-off`) but expose the T2X s7778 d4 OFF ball-tray chain (a faint -> party-summary `message min=24` hold shifts 29 -> 23, SE 114 -17). Root cause of that chain not found; OFF stays on the old rule.
+- Non-final crit hit handoff: lab `gdm1-dkcrit-s2-on` wants it, the corpus T2Y s2736 d1 does not; the corpus wins. The lab keeps its pre-existing -2 at the later-hit hit SE.
+- Labs s15 / s20 / s23 / s25 DAMAGE differs from the ROM, so their rows after the first hit are not timing evidence. Triple Kick (`DoTripleKickAttack`) unmeasured.
+- The 2-row handoff wiring at the message projection call site is pinned only through `multiHitLoopCritBeforeBox`.
+- T2X s5321 d19 -3 (lead 7's second seed) untouched.
+
+### Verification
+
+On `4c06ef3e8` (src identical in the docs commit): `vitest related src/engine/battleResolutionPresentation.ts` 3 shards x 240 files, all green (1,979 / 2,470 + 1 skipped / 1,843 tests; the first run's shard 1 had the two btn2 OFF failures from the mistaken narrowing and was re-run after the fix); `tests/randomRoundSoak*`, `lbrd`, `land97IdleLeadRows`, `liveShadowRows`, aud252 / aud248 / aud262 / sa125 / sag130: 19 files, 306 tests green; `npm run typecheck` rc 0; `npm run test:gate` rc 0. No timing table touched (iu120Rows mirror not needed). New pins: `tests/gdm1MultiHitCritBox.test.ts`, `tests/gdm1RainAfterCureBerry.test.ts`. Labs: `tools/battle-lab/gdm1-*`.
+
+PAPERCUT: `labCompare.sh` DAMAGE DIFFERS plus the crit-seed scan costs about 25 ROM runs for one lab; `--match-damage` only searches one seed at a time.
+PAPERCUT: `vitest related` prints nothing until a shard ends (about 950 s), so a regression like the btn2 one is visible only at the end.
+PAPERCUT: the score9 base copy has no per-cell dirs, so per-window attribution against t2k26 needs a re-probe.
+PAPERCUT: a `replace`-style edit of one of two near-identical `return next?.payload...EMPTYSTRING3` lines silently hit the neighbouring btn2 functions; no test names those two rules per scene until the shard finishes.

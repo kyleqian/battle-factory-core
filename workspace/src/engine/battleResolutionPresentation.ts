@@ -668,12 +668,14 @@ function multiHitLoopNestedEnd(events: readonly BattleKernelSemanticEvent[], ind
   }
   return null;
 }
-/** The previous message of the same loop script is its own EMPTYSTRING3 box: this box closes hit 2+ (a one-hit loop's box keeps the 24-row text minimum: T2 s8108's Triple Kick that ended after kick 1). */
+/** gdm1 (ROM labs gdm1-dkcrit-s{15,20,23,25,26}-on, T2V s2746 d0): the loop's own `critmessage` of this hit sits between the previous hit's box and this one (`critmessage; waitmessage LONG; printstring EMPTYSTRING3`): it is skipped, so a crit on the last hit closes like a plain one (the 24-row minimum put the HITXTIMES print and everything after it, Giga Drain's body included, +6 late).
+ * The previous message of the same loop script is its own EMPTYSTRING3 box: this box closes hit 2+ (a one-hit loop's box keeps the 24-row text minimum: T2 s8108's Triple Kick that ended after kick 1). */
 function multiHitLoopAfterBox(events: readonly BattleKernelSemanticEvent[], index: number, skipNestedHeal = false): boolean {
   const label = events[index]?.provenance?.sourceLabel;
   for (let i = index - 1; i >= 0; i -= 1) {
     if (events[i]!.payload.kind !== "message") continue;
     if (skipNestedHeal && events[i]!.provenance?.sourceLabel === MULTI_HIT_LOOP_NESTED_ITEM_HEAL) continue;
+    if (events[i]!.provenance?.sourceLabel === label && events[i]!.provenance?.opcodeName === "B_SCR_OP_CRITMESSAGE" && !multiHitLoopSceneOff(events, index)) continue;
     return events[i]!.provenance?.sourceLabel === label && (events[i]!.payload as { messageId?: string }).messageId === "STRINGID_EMPTYSTRING3";
   }
   return false;
@@ -2170,6 +2172,18 @@ function critMessageBeforeResultMessage(events: readonly BattleKernelSemanticEve
     && (next.payload.messageId === "STRINGID_SUPEREFFECTIVE" || next.payload.messageId === "STRINGID_NOTVERYEFFECTIVE");
 }
 /**
+ * gdm1 (ROM labs gdm1-dkcrit-s26-on / s2-on, T2V s2746 d0): `BattleScript_DoMultiHit` runs `critmessage; waitmessage LONG; printstring EMPTYSTRING3; waitmessage 1`; as after any crit print the ROM spends 2 rows between
+ * the end of the wait and the next print command (crit glyph -> box glyph 81 = 15 + 64 + 2, the engine 79): every row after a crit hit of the loop (the next hit's SEs, the HITXTIMES print, the next action) ran -2.
+ */
+export function multiHitLoopCritBeforeBox(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  const event = events[index];
+  const label = event?.provenance?.sourceLabel ?? "";
+  if (event === undefined || event.payload.kind !== "message" || event.payload.messageId !== "STRINGID_CRITICALHIT" || !MULTI_HIT_LOOP_BOX_EXTRA_ROWS.has(label)) return false;
+  const next = events[index + 1];
+  return next?.payload.kind === "message" && next.payload.messageId === "STRINGID_EMPTYSTRING3" && next.provenance?.sourceLabel === label
+    && !multiHitLoopSceneOff(events, index) && !multiHitLoopContinues(events, index + 1);
+}
+/**
  * mtl1 (docs/aud251-s11-scoreboard-refresh.md "mtl1", T2 s648 d12, labs mtl1-confray-leech-*): `BattleScript_EffectConfuse` runs `seteffectprimary` (-> `BattleScript_MoveEffectConfusion`:
  * `chosenstatus2animation; printstring; waitmessage LONG; return`), then `resultmessage; waitmessage LONG; goto BattleScript_MoveEnd`. After the confusion print's 64-row wait the ROM
  * spends one row per command until the `goto` (`return`, `resultmessage`, a `waitmessage` that has nothing left to wait for): 3 rows before MoveEnd, where every other
@@ -2700,6 +2714,20 @@ function usedPrintAfterConfusionCureBerryLeadRows(events: readonly BattleKernelS
 const FUTURE_SIGHT_CAST_PRINT_LEAD_ROWS = 3;
 function futureSightCastPrintLeadRows(event: BattleKernelSemanticEvent, sceneOn: boolean): number {
   return sceneOn && event.payload.kind === "message" && event.payload.messageId === "STRINGID_PKMNFORESAWATTACK" && event.provenance?.sourceLabel === "BattleScript_EffectFutureSight" ? FUTURE_SIGHT_CAST_PRINT_LEAD_ROWS : 0;
+}
+/**
+ * gdm1 (ROM lab gdm1-rainberry-on, T2S s1242 d10 SE 127 -10): the turn-end rain print (`BattleScript_RainContinuesOrEnds+0x5`) after a confusion cure berry's print
+ * (`BattleScript_BerryCureConfusionRet+0xa`, no status icon) opens 10 rows after the engine's print box (ROM print 1073 -> 1197 = 124, engine 114): the berry script's
+ * return and MoveEnd's remaining cases run before HandleEndTurn, the same shape as usedPrintAfterConfusionCureBerryLeadRows' 8 + u with the weather print's u = 1 plus its extra row.
+ */
+const BERRY_CURE_CONFUSION_NEXT_WEATHER_PRINT_ROWS = 10;
+export function weatherPrintAfterConfusionCureBerryLeadRows(events: readonly BattleKernelSemanticEvent[], index: number): number {
+  const event = events[index]!;
+  if (event.payload.kind !== "message" || event.provenance?.sourceLabel !== "BattleScript_RainContinuesOrEnds") return 0;
+  let back = index - 1;
+  while (events[back]?.payload.kind === "set-battler-item") back -= 1;
+  const previous = events[back];
+  return previous?.payload.kind === "message" && previous.provenance?.sourceLabel === "BattleScript_BerryCureConfusionRet" ? BERRY_CURE_CONFUSION_NEXT_WEATHER_PRINT_ROWS : 0;
 }
 /**
  * ywn1 (ROM labs ywn1-{ko-fp,psn-pf,brn-pf}-{on,off}; T2R s2540 d25 SE 148 / SE 16 -14, the faint's cry): the poison / burn tick of the next battler after `BattleScript_YawnMakesAsleep`'s
@@ -5673,13 +5701,15 @@ function moveInflictedStatusIconTiming(events: readonly BattleKernelSemanticEven
     && events[iconIndex - 1]?.payload.kind === "message" && isMoveInflictedStatusIconScript(events[iconIndex - 1])
     ? MOVE_INFLICTED_STATUS_ICON_TIMING : null;
 }
+/** gdm1 (ROM lab gdm1-rainlum-on, T2S s1242 d10 SE 127 -10): a cure berry's icon row returns into MoveEnd and the turn-end rain print opens 10 rows after it (ROM 1186 -> 1196), the engine's 1 (both scenes: gdm1-rainlum-off 523 / 523). */
+const BERRY_CURE_ICON_NEXT_WEATHER_PRINT_FRAMES = 10;
 /**
  * hih1 (T2 ON s8612 d1, ROM probe t2k12 pe/p/on/8612-d1): a berry cure's `updatestatusicon; removeitem; return` (`BattleScript_BerryCureChosenStatusRet+0x11`, ROM row 666)
  * returns into the first action's MoveEnd (+0x6, 668) and on into the next action's used print (`BattleScript_EffectRainDance+0x2`, exec 675) with no MoveEnd sprite-visibility
  * receipt in front, so actionTransitionPauseFrames has nothing to count from (the engine's print started at 667, -9). The same rows as trn176's E + 1 + d + n + 6 + u with
  * d = 1 (`return`), n = 0 and u = the print's execution (2): the icon holds 1 + 1 + ACTION_TRANSITION_ROWS + u rows (shb1's Shell Bell shape). Scene ON only (the caller).
  */
-function berryCureNextUsedPrintIconTiming(events: readonly BattleKernelSemanticEvent[], iconIndex: number, sceneOff = false) {
+export function berryCureNextUsedPrintIconTiming(events: readonly BattleKernelSemanticEvent[], iconIndex: number, sceneOff = false) {
   const label = events[iconIndex]!.provenance?.sourceLabel;
   let nextIndex = iconIndex + 1;
   while (events[nextIndex]?.payload.kind === "set-battler-item") nextIndex += 1;
@@ -5687,6 +5717,7 @@ function berryCureNextUsedPrintIconTiming(events: readonly BattleKernelSemanticE
   const icon = events[iconIndex]!.provenance?.instructionExecution;
   const used = next?.provenance?.instructionExecution;
   if (label === undefined || !label.startsWith("BattleScript_BerryCure") || !label.endsWith("Ret")) return null;
+  if (next?.payload.kind === "message" && next.provenance?.sourceLabel === "BattleScript_RainContinuesOrEnds") return Object.freeze({ minimumFrames: BERRY_CURE_ICON_NEXT_WEATHER_PRINT_FRAMES } as const);
   if (next === undefined || next.payload.kind !== "message" || next.payload.messageId !== "STRINGID_USEDMOVE" || used === undefined || icon === undefined || used >= icon) return null;
   let curePrint = iconIndex - 1;
   while (curePrint >= 0 && events[curePrint]!.payload.kind !== "message") curePrint -= 1;
@@ -9014,6 +9045,7 @@ export function projectBattleResolutionCommands(
         ...(endTurnChainLeadRows(events, index, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0) > 0
           ? { leadFrames: endTurnChainLeadRows(events, index, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0) } : {}),
         ...(usedPrintAfterConfusionCureBerryLeadRows(events, index) > 0 ? { leadFrames: usedPrintAfterConfusionCureBerryLeadRows(events, index) } : {}),
+        ...(weatherPrintAfterConfusionCureBerryLeadRows(events, index) > 0 ? { leadFrames: weatherPrintAfterConfusionCureBerryLeadRows(events, index) } : {}),
         ...(destinyBondTookFoePrintLeadRows(events, index) > 0 ? { leadFrames: destinyBondTookFoePrintLeadRows(events, index) } : {}),
         ...(futureSightCastPrintLeadRows(event, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0) > 0 ? { leadFrames: FUTURE_SIGHT_CAST_PRINT_LEAD_ROWS } : {}),
         ...(payload.messageId === "STRINGID_TARGETFAINTED"
@@ -9058,7 +9090,7 @@ export function projectBattleResolutionCommands(
                   ?? (WAITMESSAGE_LONG_MESSAGE_IDS.has(payload.messageId) || payload.messageId === SUBSTITUTE_FADED_MESSAGE_ID
                   ? WAITMESSAGE_LONG_TIMING
                   : MESSAGE_TIMING);
-                const critHandoff = critMessageBeforeResultMessage(events, index) || dreamEaterCritMessage(events, index) ? CRIT_TO_RESULT_MESSAGE_HANDOFF_ROWS : substituteFadedBeforeResultMessage(events, index) ? SUBSTITUTE_FADED_TO_RESULT_MESSAGE_ROWS : enduredMessageBeforeResultMessage(events, index) ? ENDURED_TO_RESULT_MESSAGE_HANDOFF_ROWS : hitAllResultMessageBeforeBox(events, index) ? HIT_ALL_RESULT_TO_BOX_HANDOFF_ROWS : hitAllCritMessageBeforeBox(events, index) ? HIT_ALL_CRIT_TO_BOX_HANDOFF_ROWS : multiHitResultBeforeHitsPrint(events, index) ? MULTI_HIT_RESULT_TO_HITS_PRINT_ROWS : 0;
+                const critHandoff = critMessageBeforeResultMessage(events, index) || dreamEaterCritMessage(events, index) || multiHitLoopCritBeforeBox(events, index) ? CRIT_TO_RESULT_MESSAGE_HANDOFF_ROWS : substituteFadedBeforeResultMessage(events, index) ? SUBSTITUTE_FADED_TO_RESULT_MESSAGE_ROWS : enduredMessageBeforeResultMessage(events, index) ? ENDURED_TO_RESULT_MESSAGE_HANDOFF_ROWS : hitAllResultMessageBeforeBox(events, index) ? HIT_ALL_RESULT_TO_BOX_HANDOFF_ROWS : hitAllCritMessageBeforeBox(events, index) ? HIT_ALL_CRIT_TO_BOX_HANDOFF_ROWS : multiHitResultBeforeHitsPrint(events, index) ? MULTI_HIT_RESULT_TO_HITS_PRINT_ROWS : 0;
                 const timing = substituteFadedBeforeCritMessage(events, index) ? Object.freeze({ minimumFrames: base.minimumFrames, holdFrames: SUBSTITUTE_FADED_TO_CRIT_MESSAGE_ROWS }) : focusPunchPrePassMessageTiming(events, index, base, prePassHandoffHeld) ?? safeguardProtectedMessageTiming(events, index, base) ?? tripleKickEndMessageTiming(events, index, base) ?? chargeTurnEmptyBoxTiming(events, index) ?? hitAllLoopEmptyBoxTiming(events, index)
                   ?? (critHandoff > 0 ? Object.freeze({ minimumFrames: base.minimumFrames, holdFrames: base.holdFrames + critHandoff }) : base);
                 if ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 && event.provenance?.sourceLabel === BERRY_CURE_CHOSEN_STATUS_SCRIPT && berryCureAfterSleepIconExecutions(events, index) !== null) {
