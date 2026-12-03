@@ -1034,3 +1034,38 @@ Docs-only: `git diff 207d6e02d -- src tests` empty; committed files are this sec
 - `sepairs.py` pairs by (id, occurrence): an extra engine SE row (T2R s5211 d20: 27 engine vs 26 ROM) shifts every later pair; read the cmp file's raw rows.
 - `overrides.parties` still has no status / HP field (dvd1's papercut), so the frozen head print (lead 3) has no deterministic lab shape.
 - `score9.sh` has no `--base-json`: the t2k24 comparison columns here are typed from the t2k24 section by hand (the `totals.md` "base mass" column is the previous run's own file).
+
+## hic5 (S11 sound timing, ISSUES #219; ts lane, base master `184582dff`) — the held-item chain after a non-print predecessor (t2k25 lead 2)
+
+**What landed (Scene ON only, `battleResolutionPresentation.ts`, commits `3d71ff762`, `75414e188`, + a typecheck fix to the pin).** `heldItemEffectAfterNonPrintPredecessorLead` (placed before the status-icon / End2 / print chain in the HELD_ITEM_EFFECT lead choice) and a widened `heldItemEffectAfterItemHealLead`:
+
+| predecessor (kernel events before the item's `PLAYANIMATION`) | item script | lead (restart 15 / continue 9 before) | ROM windows |
+|---|---|---:|---|
+| `BattleScript_MoveUsedIsParalyzed` status animation -> MoveEnd | `ItemHealHP_Ret` / `_RemoveItem` | **11** | T2R s9949 d26 (+4 -> 0), T2U s733 d24 (+4 -> 0) |
+| drag-in print (`STRINGID_PKMNWASDRAGGEDOUT`) -> MoveEnd | `ItemHealHP_*` | **12** | T2R s5089 d8 (+3 -> 0) |
+| `BattleScript_SAtkDown2` print continuing (Overheat / Psycho Boost) | `WhiteHerbRet` | **6** (continue) | T2R s2369 d0 (+3 -> 0) |
+| Intimidate send-in print, foe holder (stat target b1) | `WhiteHerbRet` | **1** | T2R s8922 d3 (+14 -> 0); lab `hic5-intim-wherb-faint-on` chain +1 (its tail), same offset as the Intimidate SE before it |
+| Intimidate send-in print, player holder (stat target b0) | `WhiteHerbRet` | **-5** | lab `hic5-intim-wherb-on` only: SUMMARY mass 101 -> **1** (the item chain +20 -> 0) |
+| first item's `removeitem` (`ItemHealHP_RemoveItem` `set-battler-item`) -> second heal item | `ItemHealHP_Ret` | **9** (= 15 - `HELD_ITEM_EFFECT_AFTER_ITEM_HEAL_LEAD_ROWS`, the etk2 rule for the hp-change case, now also after `removeitem`) | T2R s6359 d7 (+6 -> 0) |
+
+All six saved ROM probes (`.integration/evidence/hic5/an-*/p/on/*-d*.cmp.txt`, engine-only rerun `rerun.sh`) show every held-item SE152 / 228 / 102 row at +0 after the change.
+
+**The general rule (answer to "is there one?").** The ROM item script starts from its own first row after the predecessor's `MoveEnd`: `ItemHealHP_End2` / `_RemoveItem` -> `PLAYANIMATION` (`+0x7`) is **+10 rows** after the predecessor's script end, the White Herb / a stat berry called from MoveEnd **+5**, an Intimidate -> `WhiteHerbEnd2` path **+7**. The needed lead is that count minus the rows between the engine's item-command start and the ROM's MoveEnd, and that slack is **not** readable from the kernel receipts (1 row after a paralysis print and after `SAtkDown2`, 2 after a drag-in, 6 after an Intimidate print for a player holder): the kernel's `instructionExecution` rows count script instructions, while the engine's predecessor command length (print wait, status animation, hold) is a fitted presentation term. So the rule is one structure (item exec offset + predecessor slack) but one constant per predecessor class, which is what the table is; a lead derived from the receipts alone was tried against all six windows and does not close them (it is off by exactly that slack: 1 / 2 / 1 / 6).
+
+**Numbers (score9, `SCORE9_HELDOUT=t2q`, ON mass, base `hic4-hic3` -> `hic5-final`, identical to `hic5-after`; OFF unchanged everywhere).** T2R (tuning) 2,143 -> **1,983** (-160; OFF 215 -> 215); T2 1,390 -> **1,370**; T2U 427 -> **383**; T2Q (held out, totals only) 4,749 -> **4,734**; every other corpus identical to the row. Tuning ON (11 corpora, incl. T2P) 9,415 -> **9,191** (-224), OFF 1,495 -> 1,495. No corpus is worse. The Intimidate player-holder rule (-5) has no corpus window (the two score9 runs, with and without it, are identical), it is lab-backed only.
+**Labs (`labCompare --match-damage`, ON, before -> after):** `hic3-stq-liechi-on` exact 39, mass 0 -> 0; `hic2-bsfoe-sitrus-s{2,5,6,7,8}-on` mass 0 -> 0; `s1 / s3 / s4` mass 845 -> 845 unchanged (a pre-existing hit / miss shape that is not this chain, not touched); new `hic5-intim-wherb-on` (mechanicLab `overrides.parties`: `pau5-opp-intimidate-on` with the player's lead holding White Herb) 101 -> **1**, new `hic5-intim-wherb-faint-on` (`pau5-faint-intimidate-on` with the foe's lead holding White Herb) 1089 -> 1019 (the herb chain; the rest of that lab is the faint / send-in head, not touched).
+**Census 0..199, both scenes:** eventsDigest + error identical 200 / 200 vs `ce52cf06d` (ON and OFF; type-sequence changes 0; ON 32 battles with changed command timings, OFF 2 from earlier steps; OFF is byte-identical to `184582dff`, so this step does not touch OFF). Evidence: `.integration/evidence/hic5/` (git-ignored). Tests: the 301 importers of `battleResolutionPresentation.ts` + `tests/hic*.test.ts`, `randomRoundSoak*`, `lbrd`, `aud252/248/262`, `hse2`, `sa125`, `iu120RowsMirror` green (no timing table touched, no iu120 change), `npm run typecheck`, `npm run test:gate` (361 files / 2,851 tests) green. Pin: `tests/hic5HeldItemLeads.test.ts` (fails to import without the rules).
+
+**Left.**
+1. Drag-in, full paralysis and `SAtkDown2` -> White Herb are corpus-ROM-backed only (T2R / T2U probes), no mechanicLab: `overrides.parties` has no status / pre-set HP, and a drag-in needs a Roar / Whirlwind seed. Slack 1 / 2 / 1 would be confirmed by a lab (`pau5-*` style) per class.
+2. The player-holder Intimidate lead (-5) is lab-only; the 6-row difference to the foe holder is explained only as the loop order (target b0 first), not read from the ROM script rows.
+3. `hic2-bsfoe-sitrus-s1 / s3 / s4` (mass 845, a held-item chain in a hit / miss shape, +5 offset rows) and the rest of `hic5-intim-wherb-faint-on` are untouched.
+4. t2k25's "~230 ON over 7 windows": the six probed windows are closed; the totals above (T2R -160, T2U -44, T2 -20, T2Q -15) are the whole delta, no seventh window was found in the corpora.
+
+### Papercuts (this step)
+
+- t2k25's `an-*/t2/*.json` evidence files are symlinks into the deleted worktree `integration-20261203-145811`: `probe.sh` dies on a missing `drive.json` and the message does not say the link is dangling (workaround `T2K4_T2_DIR=.integration/evidence/score9/<run>/on/<corpus>`).
+- The shell's dangerous-`rm` guard rejects `rm -f $D/$2-events.txt` (variable target) with no hint to use a literal path; an events dump appended by `appendFileSync` then duplicates on a rerun.
+- `probe.sh` has no engine-only mode against a saved ROM capture; every re-check of a window re-runs mGBA (`.integration/evidence/hic5/rerun.sh` is the replay + `hcr3mCmp` half).
+- `npx tsc --noEmit -p .` runs out of heap (4 GB default); only `npm run typecheck` (8 GB, `tsc -b`) works.
+- `labCompare` prints a faint-replacement lab's head as -92 / missing prints when the engine's faint message differs: the whole lab then reads as mass 1,000 even though the chain under test is +1.

@@ -5,6 +5,13 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-12-03 — hic5 (ts worker): held-item chain leads after non-print predecessors (full paralysis 11, drag-in 12, SAtkDown2 -> White Herb 6, Intimidate -> White Herb 1 / -5, item -> item 9)
+
+- **State:** master, `battleResolutionPresentation.ts` (`heldItemEffectAfterNonPrintPredecessorLead`) + `tests/hic5HeldItemLeads.test.ts` + labs `hic5-intim-wherb-{on,faint-on}`; score9 T2R ON 2,143 -> 1,983, tuning ON 9,415 -> 9,191, T2Q 4,749 -> 4,734, OFF unchanged; census 0..199 identical; typecheck + test:gate green
+- **Did / Next:** general rule = item exec offset + a per-predecessor engine slack (not readable from receipts); Left in `docs/aud251-s11-scoreboard-refresh.md` "hic5".
+
+---
+
 ## 2026-12-03 — hic4 (ts worker): hic3's held-item restart rule landed un-narrowed (T2R ON -73, tuning ON -58; T2 s3738 +15 documented)
 
 - **State:** master, `battleResolutionPresentation.ts` (`HIT_ITEM_RESTART_SCRIPTS`) + `tests/hic3HitItemRestart.test.ts`; score9 `hic4-base` -> `hic4-hic3`, census 0..199 OFF identical / ON only the intended 28 -> 0 floor, typecheck + test:gate green.
