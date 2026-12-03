@@ -5667,9 +5667,24 @@ function moveInflictedStatusIconTiming(events: readonly BattleKernelSemanticEven
     events[iconIndex]!.provenance?.sourceLabel === BERRY_CURE_SLP_SCRIPT
     && events[iconIndex - 1]?.payload.kind === "message" && events[iconIndex - 1]!.provenance?.sourceLabel === BERRY_CURE_SLP_SCRIPT
   ) return Object.freeze({ minimumFrames: berryCureSlpIconFrames(events, iconIndex) } as const);
-  return events[iconIndex]!.provenance?.sourceLabel === "BattleScript_UpdateEffectStatusIconRet"
-    && events[iconIndex - 1]?.payload.kind === "message" && isMoveInflictedStatusIconScript(events[iconIndex - 1])
-    ? MOVE_INFLICTED_STATUS_ICON_TIMING : null;
+  const moveInflicted = events[iconIndex]!.provenance?.sourceLabel === "BattleScript_UpdateEffectStatusIconRet"
+    && events[iconIndex - 1]?.payload.kind === "message" && isMoveInflictedStatusIconScript(events[iconIndex - 1]);
+  if (!moveInflicted) return null;
+  const preventionRows = synchronizePreventionLeadRows(events, iconIndex);
+  return preventionRows > 0 ? Object.freeze({ minimumFrames: MOVE_INFLICTED_STATUS_ICON_FRAMES + preventionRows } as const) : MOVE_INFLICTED_STATUS_ICON_TIMING;
+}
+/**
+ * syn2 (docs/aud251-s11-scoreboard-refresh.md "syn2"; labs syn2-{toxicpsn,wispfire}-s1-{on,off}): a Synchronize reflection the attacker cannot take (a Poison / Steel type vs poison, a Fire type vs burn, Limber / Immunity / Water Veil)
+ * reaches `BattleScript_{PSN,BRN,PRLZ}Prevention` (`pause B_WAIT_TIME_SHORT; printfromtable; waitmessage`) from `BattleScript_SynchronizeActivates` after the first script's rest and MoveEnd. ROM rows from the first status's icon
+ * request to that print (first glyph) = the interpreter's executions between the two receipts + 1 (the kernel counts the pause's 32 rows as executions): 45 / 43 vs the engine's 2 (ROM 387 / 389, both scenes). The icon command carries the gap.
+ */
+const SYNCHRONIZE_PREVENTION_SCRIPTS: ReadonlySet<string> = new Set(["BattleScript_PSNPrevention", "BattleScript_BRNPrevention", "BattleScript_PRLZPrevention"]);
+function synchronizePreventionLeadRows(events: readonly BattleKernelSemanticEvent[], iconIndex: number): number {
+  const icon = events[iconIndex]!.provenance?.instructionExecution;
+  const print = events[iconIndex + 1];
+  const execution = print?.provenance?.instructionExecution;
+  if (icon === undefined || execution === undefined || print?.payload.kind !== "message" || !SYNCHRONIZE_PREVENTION_SCRIPTS.has(print.provenance?.sourceLabel ?? "") || execution <= icon) return 0;
+  return execution - icon + 1;
 }
 /**
  * hih1 (T2 ON s8612 d1, ROM probe t2k12 pe/p/on/8612-d1): a berry cure's `updatestatusicon; removeitem; return` (`BattleScript_BerryCureChosenStatusRet+0x11`, ROM row 666)
