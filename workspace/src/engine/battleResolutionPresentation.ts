@@ -838,8 +838,7 @@ function hitAllResultMessageBeforeBox(events: readonly BattleKernelSemanticEvent
   const label = event?.provenance?.sourceLabel ?? "";
   if (event === undefined || event.payload.kind !== "message" || event.provenance?.opcodeName !== "B_SCR_OP_RESULTMESSAGE" || !HIT_ALL_LOOP_SCRIPTS.has(label)) return false;
   const next = events[index + 1];
-  return next?.payload.kind === "message" && next.payload.messageId === "STRINGID_EMPTYSTRING3" && next.provenance?.sourceLabel === label
-    && !multiHitLoopSceneOff(events, index) && !multiHitLoopContinues(events, index + 1);
+  return next?.payload.kind === "message" && next.payload.messageId === "STRINGID_EMPTYSTRING3" && next.provenance?.sourceLabel === label;
 }
 /**
  * btn2 (t2k17 lead 7; ROM lab btn2-eq-ice-crit-pl-s15-on, engine seed 1988; T2 s6079 d0, T2Y s4287 d23): a hit-all loop's crit print with no effectiveness print runs
@@ -853,8 +852,7 @@ function hitAllCritMessageBeforeBox(events: readonly BattleKernelSemanticEvent[]
   const label = event?.provenance?.sourceLabel ?? "";
   if (event === undefined || event.payload.kind !== "message" || event.payload.messageId !== "STRINGID_CRITICALHIT" || !HIT_ALL_LOOP_SCRIPTS.has(label)) return false;
   const next = events[index + 1];
-  return next?.payload.kind === "message" && next.payload.messageId === "STRINGID_EMPTYSTRING3" && next.provenance?.sourceLabel === label
-    && !multiHitLoopSceneOff(events, index) && !multiHitLoopContinues(events, index + 1);
+  return next?.payload.kind === "message" && next.payload.messageId === "STRINGID_EMPTYSTRING3" && next.provenance?.sourceLabel === label;
 }
 const CHARGE_TURN_EMPTY_BOX_ROW_TIMING = Object.freeze({ minimumFrames: 1, holdFrames: 0 });
 
