@@ -1085,6 +1085,8 @@ function lifetimeOf(cmd: Command, attackerSide: number, pic: PicContext, rollout
   // call D + 1 destroys (the Sludge / Water Gun arc) = D. AnimBlackSmoke (battle_anim_effects_3.c:1182-1209; T = gBattleAnimArgs[4] = args[7]): the init installs the step, calls 1..T
   // decrement data[1], call T + 1 destroys = T.
   if (sprite("gBlackBallSpriteTemplate")) return arc(7);
+  // egb1: gEggThrowSpriteTemplate (Egg Bomb: args 10, 0, 0, 0, 25, -32) is the same AnimThrowProjectile (D = script args[7] = 25).
+  if (sprite("gEggThrowSpriteTemplate")) return arc(7);
   if (sprite("gBlackSmokeSpriteTemplate")) { const d = intArg(args[7]); return d === null || d < 0 ? null : { exact: d }; }
   // AnimGuardRing (battle_anim_effects_2.c:3799-3820) and AnimRaiseSprite (battle_anim_rock.c:571-582; D = gBattleAnimArgs[3] = args[6]): data[0] = D, the init installs
   // StartAnimLinearTranslation (battle_anim_mons.c:1093-1100), which translates at once from call 1 (calls 1..D), call D + 1 installs DestroyAnimSprite, call D + 2 destroys = D + 1

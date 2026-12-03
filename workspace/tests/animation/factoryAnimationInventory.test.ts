@@ -74,7 +74,7 @@ describe("live inventory claim buckets", () => {
     const additional = Object.keys(status.additionalRequiredBodies);
     expect(additional).toEqual(["MOVE_STRUGGLE"]);
     const outside = Object.keys(status.outsideCatalogueLiveBodies); // clp1: Clamp 128, live and outside the 276 but not a required body
-    expect(outside).toEqual(["MOVE_CLAMP"]);
+    expect(outside).toEqual(["MOVE_CLAMP", "MOVE_EGG_BOMB"]);
     expect(status.implementedCount).toBe(236 + additional.length + outside.length);
     // Faithful-random adapters (liveMovePresentationRng.ts): the production list, nothing more.
     expect(status.faithfulRandomCount).toBe(LIVE_FAITHFUL_RANDOM_MOVE_ANIMATION_IDS.length);
@@ -133,7 +133,7 @@ describe("live inventory claim buckets", () => {
       live: (status.implementedAdapters as { id: number }[]).filter((entry) => entry.id === 165).length,
     };
     expect(report).toEqual({ required: 1, accepted: 1, live: 1 });
-    expect(status.implementedCount).toBe(238); // 236 scoped exact (shp116: - Shadow Punch; tmr136: - Smokescreen) + Struggle + Clamp (clp1)
+    expect(status.implementedCount).toBe(239); // 236 scoped exact (shp116: - Shadow Punch; tmr136: - Smokescreen) + Struggle + Clamp (clp1) + Egg Bomb (egb1)
   });
 });
 

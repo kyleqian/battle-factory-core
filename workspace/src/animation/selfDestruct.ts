@@ -44,10 +44,11 @@ export function explosionSpriteAtAge(
   relativeSide: SelfDestructSide,
   center: Readonly<{ x: number; y: number }>,
   interval = SELF_DESTRUCT_EXPLOSION_INTERVAL,
+  offsets: readonly Readonly<{ x: number; y: number }>[] = SELF_DESTRUCT_EXPLOSION_OFFSETS,
 ): SelfDestructExplosion | null {
   const localAge = age - spawnIndex * interval;
   if (localAge < 0 || localAge >= SELF_DESTRUCT_EXPLOSION_LIFETIME) return null;
-  const offset = SELF_DESTRUCT_EXPLOSION_OFFSETS[spawnIndex]!;
+  const offset = offsets[spawnIndex]!;
   return {
     spawnIndex,
     age: localAge,
