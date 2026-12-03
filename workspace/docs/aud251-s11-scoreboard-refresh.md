@@ -967,7 +967,7 @@ Scene ON (:8012) first, OFF (:8014) as the logical control. Evidence: `.integrat
 
 **Labs.** `overrides.parties` has no status field, so the freeze is a real Ice Beam hit (10 %): `tools/integration/frz1/mklab.py` writes `frz1-{after,first}-s<seed>-{on,off}` (Ice Beam x4 Jolteon / Slowpoke vs Recover x4 Slowbro). ROM seed 1 freezes in both shapes and both scenes (2 ROM jobs per scene, 18-100 s each); `LABCMP_WANT_TEXT='frozen solid'` (new, `labCompare.sh`) makes the `--match-damage` engine seed search require the freeze message too, because the freeze is its own roll that hp deltas do not show: engine seeds 529 (after: the foe, second action, is frozen after the body) and 751 (first: freeze turn 1, frozen head as the first action of turn 2, Unfroze turn 3). `tools/integration/frz1/{lc,win}.sh` re-run the engine against a kept ROM capture / a T2R window. Both shapes also give the defrost path (`BattleScript_MoveUsedUnfroze+0x5`, print ROM 2274 / ENG 2275 +1, the other rows of that turn +1 / +3).
 
-**Rule 1 (`ACTION_TRANSITION_NEXT_PRINTS`).** `STRINGID_PKMNISFROZEN` joins the set of heads that open an action after a pause: the frozen head after a body was 11-16 rows early (ROM 1777, ENG 1761) because it was an untracked print. T2R ON mass 2,216 -> 2,142, OFF 215 -> 203 on its own. In T2R s5387 seed 26's census battle the new 12-row draw-nothing `pause` move-animation command appears before the frozen head (the one type-sequence change, see Census).
+**Rule 1 (`ACTION_TRANSITION_NEXT_PRINTS`).** `STRINGID_PKMNISFROZEN` joins the set of heads that open an action after a pause: the frozen head after a body was 11-16 rows early (ROM 1777, ENG 1761) because it was an untracked print. T2R ON mass 2,216 -> 2,142, OFF 215 -> 203 on its own. In census seed 26 the new 12-row draw-nothing `pause` move-animation command appears before the frozen head (the one type-sequence change, see Census).
 
 **Rule 2 (`PRE_MOVE_FROZEN_STATUS_ANIMATION_LEAD_ROWS = 1`, ON).** print -> SE 137 (FRZ) is 92 rows in both labs (ROM 1777 -> 1869, 1152 -> 1244) and the head wait is `64 + 1` (the paralysis / in-love value, not the asleep head's 64 + 3); the engine's 93 / 95 gap with 2 was one row long. Lead 2 fit the labs 87 / 14, lead 1 gives 73 / 16 and T2R ON 2,142 -> **2,086**; kept.
 
@@ -982,7 +982,7 @@ Scene ON (:8012) first, OFF (:8014) as the logical control. Evidence: `.integrat
 | `frz1-after-s1-off` | 529 | 0 (se), frozen print -4 | 0, print -4 (unchanged) |
 | `frz1-first-s1-off` | 751 | 7 (next body print +4) | **4** (head +1, next body print +1) |
 
-**score9 (`SCORE9_HELDOUT=t2q`, base `.integration/evidence/score9/base`):** only T2R moves. T2R ON exact 3,879 -> **3,887** / offset 906 -> 898 / missing 0 / extra 0, mass 2,216 -> **2,086**; OFF 875 -> 878 / 120 -> 117, mass 215 -> **193**. T2 / T2X / T2Y / T2Z / T2W / T2V / T2U / T2T / T2S / T2P rows byte-equal to base (no window worse). 11 tuning corpora incl. T2P ON mass 9,473 -> **9,343**, OFF 1,495 -> **1,473** (no T2P: 9,404 -> 9,274 / 1,491 -> 1,469). **T2Q (held out, totals only)** ON 3,095 / 1,243 / 0 / 0 mass 4,749, OFF 650 / 122 / 0 / 0 mass 337: unchanged (no frozen head in its 16 seeds that moved).
+**score9 (`SCORE9_HELDOUT=t2q`, base `.integration/evidence/score9/base`):** only T2R moves. T2R ON exact 3,879 -> **3,887** / offset 906 -> 898 / missing 0 / extra 0, mass 2,216 -> **2,086**; OFF 875 -> 878 / 120 -> 117, mass 215 -> **193**. T2 / T2X / T2Y / T2Z / T2W / T2V / T2U / T2T / T2S / T2P rows byte-equal to base (no window worse). 11 tuning corpora incl. T2P ON mass 9,473 -> **9,343**, OFF 1,495 -> **1,473** (no T2P: 9,404 -> 9,274 / 1,491 -> 1,469). **T2Q (held out, totals only)** ON 3,095 / 1,243 / 0 / 0 mass 4,749, OFF 650 / 122 / 0 / 0 mass 337: unchanged.
 
 **Census 0..199 both scenes** (`LSD194_CENSUS_JOBS=2`, HEAD `79c5d4b51` vs `ce52cf06d` and vs `207d6e02d`, `.integration/evidence/frz1/census/`): eventsDigest + error identical 200 / 200 in both scenes. Commands 192 (ON) / 193 (OFF) battles identical vs `ce52cf06d`; against `207d6e02d` 195 identical / 4 changed in both scenes: the frozen head hold (-2 rows, seeds 83 x3 / 149 / 175 / 185) and, in seed 26, one type-sequence change (the new 12-row `pause` command of rule 1). Presentation only; no gameplay or RNG row moves.
 
@@ -990,7 +990,7 @@ Scene ON (:8012) first, OFF (:8014) as the logical control. Evidence: `.integrat
 
 **Left.**
 1. The head after a freeze-inflicting body is still early (lab -4, T2R d2 -2), inherited from the freeze status animation's print (OFF too: MoveEffectFreeze print -3 -> head -4); the after-Protect head (d16) is +1. That residual is the `status-icon` -> next-action pause term, not the frozen hold; it needs a labelled lab for the freeze secondary (`MoveEffectFreeze` print, ROM 1379 vs ENG 1376 OFF).
-2. T2R d24 has no t2k25 capture and was not inspected (a probe job it would take was out of the 2-job budget).
+2. T2R d24 has no t2k25 capture and was not inspected.
 3. Scene OFF after-body frozen head (-4) is unchanged; `land97IdleLeadRows.test.ts` fails on base `207d6e02d` too (move 121 idle lead 7, unrelated, not touched).
 4. The first-action lab's rows after the head still drift +1 / +3 (Recover SE +3, mass 73): the defrost-turn rows are +3 after the Unfroze print, not chased.
 
