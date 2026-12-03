@@ -5,6 +5,11 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-12-03 — msp2 (ts worker): T2Q's missing se 177 x5 / 167 x1 (METRONOME -> EGG BOMB; `6e7c8f201`)
+
+- **State:** no-adapter bodies play their ROM script SEs again (static-body path, tick lead zeroed) + Egg Bomb's egg throw modelled; labs `mvs1-eggbomb-{player,opp}-on` equal the ROM; T2Q missing 6 -> 1 (the se 13 hit pair left), 12 corpora unchanged, census 0..199 eventsDigest identical, gate green.
+- **Next (Left):** T2Q se 13 (static 32-row body vs ~150-row ROM body: adapters for the METRONOME-only moves). Details: `docs/aud251-s11-scoreboard-refresh.md` (msp2).
+
 ## 2026-12-02 — shn2 (ts worker): shiny on summary / draft / swap pics, Roar drag-in + Baton Pass send-in (`4e2725a99`, `97512dd9d`, `8f2147855`)
 
 - **State:** summary screen + draft / swap pics draw the shiny palette (state pins); shiny SE_SHINY / hold / stars on forced drag-ins and Baton Pass, sound rows exact; rpl OFF 100 -> 1, bp OFF 129 -> 76, bp ON 139 -> 86 differing captures; census 0..199 eventsDigest identical.
