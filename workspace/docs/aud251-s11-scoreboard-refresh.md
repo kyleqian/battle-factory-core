@@ -1430,3 +1430,36 @@ PAPERCUT: `labCompare.sh` DAMAGE DIFFERS plus the crit-seed scan costs about 25 
 PAPERCUT: `vitest related` prints nothing until a shard ends (about 950 s), so a regression like the btn2 one is visible only at the end.
 PAPERCUT: the score9 base copy has no per-cell dirs, so per-window attribution against t2k26 needs a re-probe.
 PAPERCUT: a `replace`-style edit of one of two near-identical `return next?.payload...EMPTYSTRING3` lines silently hit the neighbouring btn2 functions; no test names those two rules per scene until the shard finishes.
+
+## syn2 (integration lane, S11 sound timing, ISSUES #219): Synchronize-prevented status print; Cute Charm after a recoil print
+
+Base: master `d58f3c71c` (engine = 8bc2ff2d4 + frz2 + rst2 + syn1). Scene ON (:8012) first, OFF (:8014) as the control. Evidence: `.integration/evidence/syn2/` (`lab-before*`, `lab-after`, `charm-before`, `charm-after`, `charm-off*`, `t2k4/p/on`, `census/`, `tests/`; score9 `.integration/evidence/score9/syn2` and the base `syn2base`). Labs: `tools/battle-lab/syn2-{toxicpsn,wispfire,limber}-s1-{on,off}.json` (`tools/integration/syn1/mklab.py` kinds toxicpsn / wispfire / limber / immunity), `syn2-charmrecoil-s5-{on,off}.json` (`tools/integration/syn1/mkcharm.py SEED SCENE`; seeds 1..4 and 6 were scanned and not kept: only s5 reproduces a Cute Charm roll with a matching damage seed).
+
+**Rule 1 (Synchronize reflected status the attacker cannot take; syn1's Left 2).** When the reflected status is prevented (Poison / Steel type vs poison, Fire type vs burn, Limber), `SynchronizeActivates -> SetMoveEffect (affects-user)` reaches `BattleScript_{PSN,BRN,PRLZ}Prevention` (`pause B_WAIT_TIME_SHORT; printfromtable; waitmessage`) after the first script's rest + MoveEnd. The engine's `status-icon` command carried the flat 2 rows, so the print and everything after were early (-41 / -43). `synchronizePreventionLeadRows` (`SYNCHRONIZE_PREVENTION_SCRIPTS`, next to `moveInflictedStatusIconTiming`) gives the icon command the interpreter's executions from the icon request to the print: the print is 45 (toxic, paralysis) / 43 (burn) rows after the icon request in both scenes (ROM: OFF 342 -> 387, 346 -> 389 ...). Already-statused and Safeguard print nothing (statusChanged FALSE / break), so they have no rows to fit. Immunity / Water Veil have no clean lab (the Zangoose lab let the poison land), so only the shared script path is covered.
+
+Labs before -> after (`labCompare.sh`): `syn2-toxicpsn-s1-on` SUMMARY mass 458 -> **0** (exact 20 -> 36), prints 186 -> 0; `syn2-wispfire-s1-on` mass 41 -> **0**, prints 82 -> 0; `syn2-toxicpsn-s1-off` prints 86 -> **0**; `syn2-wispfire-s1-off` prints 82 -> **0**; `syn2-limber-s1-{on,off}` prints 145 -> **0** (the first-glyph row is exact; one unexplained print row, "MoveEnd+0x9" in turn 2, is still reported missing). The later rows that were drifted by the early print (the poison-tick prints, -20 / -43) are exact too.
+
+**Rule 2 (Cute Charm after a recoil print; T2Z s6454 d0, syn1's Left 1).** The probe (`.integration/evidence/syn2/t2k4/p/on/6454-d0.cmp.txt`) is not Synchronize: Double-Edge's recoil print is followed by Cute Charm, whose INFATUATION animation / SE 212 x3 / print were 6 rows early. ROM: `DoRecoil+0x10` print -> `RecoilEnd` -> `MoveEnd+0x0` -> `CuteCharmActivates+0x0..` is 6 script rows before the `status2animation` (Scene OFF: 8 rows before the Cute Charm print). `cuteCharmAfterRecoilRows` (`CUTE_CHARM_AFTER_RECOIL_ROWS = 6`, `_OFF = 8`): ON it goes into the `status-animation`'s `seGateFrames` (so the SE and the length move together), OFF it is the Cute Charm message's `leadFrames`; both only when a `BattleScript_DoRecoil` message precedes it within 3 events. Lab `syn2-charmrecoil-s5-on` (Double-Edge x4 attacker vs Cute Charm Clefable, `--match-damage` seed 1): mass 50 -> **2** (SE 212 / print / the later hit rows -6 -> 0; the two remaining +1 rows are the next turn's faint SE); `syn2-charmrecoil-s5-off` Cute Charm print -8 -> **0** (mass 19 -> 3; the second turn stays -1, as before). T2Z s6454 d0: SE 212 (first of three) ENG 440 -> **446 (ROM 446)**.
+
+**Pins** (`tests/syn2SynchronizePrevention.test.ts`, lab-backed, 8 tests): icon request -> prevention print 45 / 43 / 45 rows (toxicpsn / wispfire / limber, both scenes; fails 6/6 without rule 1); Cute Charm after a recoil: ON `seGateFrames` 6, OFF `leadFrames` 8 (fails without rule 2).
+
+**Corpus** (`SCORE9_HELDOUT=t2q ... syn2 both --tree HEAD`, snapshot of `0904e0bad`): vs `syn2base` (= the base, `d58f3c71c`) only T2Z ON moved: 721 -> **703 (-18, exact +3)**; every other corpus is +0 in both scenes, OFF all +0. Against t2k26: tuning incl. T2P ON 8,707 -> **8,634 (-73)**, OFF 1,436 -> **1,432 (-4)**; T2Q (held out) ON 4,672 -> 4,528 (-144; the same as the base, i.e. all syn1), OFF 337 -> 337.
+
+**Census 0..199, both scenes** (`LSD194_CENSUS_JOBS=2`): eventsDigest + error identical 200/200 vs `ce52cf06d` (ON and OFF; the one type-sequence change per scene vs `ce52cf06d` is identical in the base `d58f3c71c`: type-sequence changes 0 between the base and this commit), and byte-identical 200/200 (2/2 shards, 0 changed commands) vs `d58f3c71c` in both scenes: no census battle reaches either rule.
+
+### Verification
+
+Tested code commit `0904e0bad27ae35e4e24b2e87832573f02b27554`, tree `8a5f3b7f075ddb832822aef3192670b83f7f5a66` (`workspace/src` subtree `869c5bff24349a62f4118807eb7b3fa566506dc2`); the commits after it only add this section.
+
+- **Tests**: the `battleResolutionPresentation.ts` importer set (`vitest related`, three shards, 2 vitest workers) + `hic*`, `randomRoundSoak*`, `lbrd`, `liveShadowRows`, `land97IdleLeadRows` (green here) and the pin: 242 + 242 + 240 = 724 / 724 files, 1,859 + 1,995 + 2,456 (+1 skipped) = 6,310 tests green; `aud248` / `aud252*` / `aud262` / `sa125` / `sag130` 7 files / 76 tests green; `npm run typecheck` clean; `npm run test:gate` 361 files / 2,851 tests green. No timing table was touched, so there is no `iu120Rows` mirror change.
+
+Left:
+- The limber lab's one unexplained print row ("MoveEnd+0x9" in turn 2, ROM ~102 rows after the prevention print) is still missing in the engine; it is the same row in the ON and OFF copies.
+- Immunity / Water Veil prevention shapes have no clean lab (Zangoose Immunity let the poison land); the Safeguard / already-statused shapes print nothing and need no rule.
+- `syn2-charmrecoil-s5` still has the ROM's `MoveEnd+0x9` row (turn 1) missing in both scenes; the damage seeds of s1..s3, s6 do not match the engine RNG, so those ON labs are not timing evidence.
+- The second OFF end-turn poison / burn tick -10 (ptk1's lane) is untouched.
+
+PAPERCUT: `score9 --wait` is easily auto-backgrounded by the default 120 s tool timeout; the call needs an explicit `timeout`.
+PAPERCUT: score9 occupies both ROM slots for ~30 min, so every lab / probe has to be finished before it starts.
+PAPERCUT: the brief asks for `npm test` and `npm run build` green but the step rules forbid both; this step ran `test:gate`, `typecheck` and the importer set instead.
+PAPERCUT: `tools/battle-lab/README.md` does not say which prints are button-gated, and a lab with `--match-damage` shows "NOSEED" for most seeds of a recoil move; a "find a seed whose Cute Charm / damage rolls match" mode would save the s1..s6 sweep.

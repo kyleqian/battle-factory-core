@@ -4929,6 +4929,21 @@ const HP_CUTE_CHARM_TAIL_FRAMES = 10;
 const CUTE_CHARM_SCRIPT = "BattleScript_CuteCharmActivates";
 const CUTE_CHARM_ANIMATION_PRINT_EXTRA_ROWS = 2;
 /**
+ * syn2 (labs syn2-charmrecoil-s5-on, T2Z s6454 d0, Scene ON): a recoil hit into Cute Charm. The recoil print's box ends, then DoRecoil's tail (RecoilEnd) and the MoveEnd
+ * dispatch run 6 script rows (RecoilEnd -> MoveEnd+0 -> CuteCharmActivates+0..) before the status2animation starts: the INFATUATION animation, its SE and every later row are 6 rows later than the plain hit's.
+ */
+const CUTE_CHARM_AFTER_RECOIL_ROWS = 6;
+/** Scene OFF (lab syn2-charmrecoil-s5-off): the same gap is 8 rows, ahead of the Cute Charm print. */
+const CUTE_CHARM_AFTER_RECOIL_ROWS_OFF = 8;
+function cuteCharmAfterRecoilRows(events: readonly BattleKernelSemanticEvent[], index: number, sceneOff = false): number {
+  if (events[index]!.provenance?.sourceLabel !== CUTE_CHARM_SCRIPT) return 0;
+  for (let back = index - 1; back >= Math.max(0, index - 3); back -= 1) {
+    const prior = events[back]!;
+    if (prior.payload.kind === "message" && prior.provenance?.sourceLabel === "BattleScript_DoRecoil") return sceneOff ? CUTE_CHARM_AFTER_RECOIL_ROWS_OFF : CUTE_CHARM_AFTER_RECOIL_ROWS;
+  }
+  return 0;
+}
+/**
  * trb1 (Scene ON; ROM labs rcp2tri-{burn,freeze}-*, fbs1-{flamethrower,fireblast,icebeam,blizzard}-*, T2Z s3815 d14 Tri Attack): a neutral hit (no effectiveness message) into its Burn / Freeze secondary.
  * ROM: after `datahpupdate` (the bar's last row) `BattleScript_HitFromAtkAnimation` runs critmessage, waitmessage, resultmessage, waitmessage and `seteffectwithchance` as five one-row commands (nothing prints on a neutral non-crit hit),
  * then `BattleScript_MoveEffectBurn` / `MoveEffectFreeze` (reached through the Tri Attack random-status branch of SetMoveEffect or through the move's own BRN / FRZ effect byte) starts its `statusanimation` row: the engine's
@@ -5697,9 +5712,24 @@ function moveInflictedStatusIconTiming(events: readonly BattleKernelSemanticEven
     events[iconIndex]!.provenance?.sourceLabel === BERRY_CURE_SLP_SCRIPT
     && events[iconIndex - 1]?.payload.kind === "message" && events[iconIndex - 1]!.provenance?.sourceLabel === BERRY_CURE_SLP_SCRIPT
   ) return Object.freeze({ minimumFrames: berryCureSlpIconFrames(events, iconIndex) } as const);
-  return events[iconIndex]!.provenance?.sourceLabel === "BattleScript_UpdateEffectStatusIconRet"
-    && events[iconIndex - 1]?.payload.kind === "message" && isMoveInflictedStatusIconScript(events[iconIndex - 1])
-    ? MOVE_INFLICTED_STATUS_ICON_TIMING : null;
+  const moveInflicted = events[iconIndex]!.provenance?.sourceLabel === "BattleScript_UpdateEffectStatusIconRet"
+    && events[iconIndex - 1]?.payload.kind === "message" && isMoveInflictedStatusIconScript(events[iconIndex - 1]);
+  if (!moveInflicted) return null;
+  const preventionRows = synchronizePreventionLeadRows(events, iconIndex);
+  return preventionRows > 0 ? Object.freeze({ minimumFrames: MOVE_INFLICTED_STATUS_ICON_FRAMES + preventionRows } as const) : MOVE_INFLICTED_STATUS_ICON_TIMING;
+}
+/**
+ * syn2 (docs/aud251-s11-scoreboard-refresh.md "syn2"; labs syn2-{toxicpsn,wispfire}-s1-{on,off}): a Synchronize reflection the attacker cannot take (a Poison / Steel type vs poison, a Fire type vs burn, Limber / Immunity / Water Veil)
+ * reaches `BattleScript_{PSN,BRN,PRLZ}Prevention` (`pause B_WAIT_TIME_SHORT; printfromtable; waitmessage`) from `BattleScript_SynchronizeActivates` after the first script's rest and MoveEnd. ROM rows from the first status's icon
+ * request to that print (first glyph) = the interpreter's executions between the two receipts + 1 (the kernel counts the pause's 32 rows as executions): 45 / 43 vs the engine's 2 (ROM 387 / 389, both scenes). The icon command carries the gap.
+ */
+const SYNCHRONIZE_PREVENTION_SCRIPTS: ReadonlySet<string> = new Set(["BattleScript_PSNPrevention", "BattleScript_BRNPrevention", "BattleScript_PRLZPrevention"]);
+function synchronizePreventionLeadRows(events: readonly BattleKernelSemanticEvent[], iconIndex: number): number {
+  const icon = events[iconIndex]!.provenance?.instructionExecution;
+  const print = events[iconIndex + 1];
+  const execution = print?.provenance?.instructionExecution;
+  if (icon === undefined || execution === undefined || print?.payload.kind !== "message" || !SYNCHRONIZE_PREVENTION_SCRIPTS.has(print.provenance?.sourceLabel ?? "") || execution <= icon) return 0;
+  return execution - icon + 1;
 }
 /** gdm1 (ROM lab gdm1-rainlum-on, T2S s1242 d10 SE 127 -10): a cure berry's icon row returns into MoveEnd and the turn-end rain print opens 10 rows after it (ROM 1186 -> 1196), the engine's 1 (both scenes: gdm1-rainlum-off 523 / 523). */
 const BERRY_CURE_ICON_NEXT_WEATHER_PRINT_FRAMES = 10;
@@ -9044,6 +9074,7 @@ export function projectBattleResolutionCommands(
         ...(carryBeforeGlyph > 0 ? { leadFrames: (twoTurnSecondPrintLead(events, index, event, beforeRules, actionSnapshot, events[index - 1])?.leadFrames ?? 0) + carryBeforeGlyph } : {}),
         ...(endTurnChainLeadRows(events, index, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0) > 0
           ? { leadFrames: endTurnChainLeadRows(events, index, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0) } : {}),
+        ...((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 && cuteCharmAfterRecoilRows(events, index, true) > 0 ? { leadFrames: cuteCharmAfterRecoilRows(events, index, true) } : {}),
         ...(usedPrintAfterConfusionCureBerryLeadRows(events, index) > 0 ? { leadFrames: usedPrintAfterConfusionCureBerryLeadRows(events, index) } : {}),
         ...(weatherPrintAfterConfusionCureBerryLeadRows(events, index) > 0 ? { leadFrames: weatherPrintAfterConfusionCureBerryLeadRows(events, index) } : {}),
         ...(destinyBondTookFoePrintLeadRows(events, index) > 0 ? { leadFrames: destinyBondTookFoePrintLeadRows(events, index) } : {}),
@@ -9570,7 +9601,7 @@ export function projectBattleResolutionCommands(
       if (animation !== null) {
         const gate = statusAnimationSeGate(events, index);
         const thrashConfusesAnimation = event.provenance?.sourceLabel === THRASH_CONFUSES_SCRIPT;
-        const seGate = gate > 0 ? gate : yawnSleepAnimationLeadRows(event) + (thrashConfusesAnimation ? THRASH_CONFUSES_SE_LEAD_ROWS : 0);
+        const seGate = gate > 0 ? gate : yawnSleepAnimationLeadRows(event) + (thrashConfusesAnimation ? THRASH_CONFUSES_SE_LEAD_ROWS : 0) + cuteCharmAfterRecoilRows(events, index);
         const faintPoison = event.provenance?.sourceLabel === "BattleScript_MoveEffectPoison" && endsAfterFaintPrint(commands);
         commands.push(Object.freeze({
           type: "status-animation",
