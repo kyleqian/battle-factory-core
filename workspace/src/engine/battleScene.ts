@@ -553,6 +553,7 @@ import type protectAssetData from "../animation/assets/protect.json";
 import type hazeAssetData from "../animation/assets/haze.json";
 import type biteAssetData from "../animation/assets/bite.json";
 import type clampAssetData from "../animation/assets/clamp.json";
+import type eggBombAssetData from "../animation/assets/egg-bomb.json";
 import substituteAsset from "../animation/assets/substitute.json" with { type: "json" };
 import type twineedleAssetData from "../animation/assets/twineedle.json";
 import type poisonStingAssetData from "../animation/assets/poisonSting.json";
@@ -1022,6 +1023,7 @@ import {
   sceneOnGuillotineView,
   sceneOnBiteView,
   sceneOnClampView,
+  sceneOnEggBombView,
   sceneOnHeadbuttView,
   sceneOnSubmissionView,
   sceneOnDrillPeckView,
@@ -1314,6 +1316,7 @@ import {
   type SceneOnMirrorCoatPresentationState,
   type SceneOnBiteConfig,
   type SceneOnClampConfig,
+  type SceneOnEggBombConfig,
   type SceneOnHeadbuttConfig,
   type SceneOnSubmissionConfig,
   type SceneOnDrillPeckConfig,
@@ -1609,6 +1612,7 @@ const protectAsset = /* @__PURE__ */ lazyAnimAsset<typeof protectAssetData>("pro
 const hazeAsset = /* @__PURE__ */ lazyAnimAsset<typeof hazeAssetData>("haze");
 const biteAsset = /* @__PURE__ */ lazyAnimAsset<typeof biteAssetData>("bite");
 const clampAsset = /* @__PURE__ */ lazyAnimAsset<typeof clampAssetData>("clamp");
+const eggBombAsset = /* @__PURE__ */ lazyAnimAsset<typeof eggBombAssetData>("egg-bomb");
 const twineedleAsset = /* @__PURE__ */ lazyAnimAsset<typeof twineedleAssetData>("twineedle");
 const poisonStingAsset = /* @__PURE__ */ lazyAnimAsset<typeof poisonStingAssetData>("poisonSting");
 const spikeCannonAsset = /* @__PURE__ */ lazyAnimAsset<typeof spikeCannonAssetData>("spike-cannon");
@@ -2063,6 +2067,9 @@ const biteArt = biteAsset as {
 };
 const clampArt = clampAsset as {
   clamp: { tileset: Tileset; palette: RgbColor[] };
+};
+const eggBombArt = eggBombAsset as {
+  egg: { tileset: Tileset; palette: RgbColor[] };
 };
 const twineedleArt = twineedleAsset as {
   needle: { tileset: Tileset; palette: RgbColor[] };
@@ -29800,6 +29807,68 @@ export function renderSceneOnMovePresentation(
       99,
     );
     }
+    return;
+  }
+
+  if (state.config.move === "EGG_BOMB") {
+    const eggState = state as SceneOnMovePresentationState<SceneOnEggBombConfig>;
+    const view = sceneOnEggBombView(eggState);
+    const displayed = sceneOnEggBombView({ ...eggState, age: eggState.age - 1 });
+    if (!liveField) {
+      throw new Error("EGG_BOMB renders only on the live field");
+    }
+    drawTileBg(
+      fb,
+      battleBg.static.tileset,
+      battleBg.static.tilemap,
+      battleBg.palette,
+    );
+    const drawBattler = (battler: typeof view.attacker, isTarget: boolean) => {
+      const art = liveSceneOnBattlerArt(battler);
+      const offset = isTarget && displayed.targetShake
+        ? displayed.targetShake
+        : battler.geometry.side === "opponent" && (!isTarget || displayed.targetShake === null)
+          ? sceneOnBattlerFrontIdleRest(battler)
+          : { x2: 0, y2: 0 };
+      drawSpriteSheet(
+        fb,
+        art.tileset,
+        art.palette,
+        battler.geometry.spriteCorner.x + offset.x2,
+        battler.geometry.spriteCorner.y + offset.y2,
+      );
+    };
+    // Hardware OAM order by descending subpriority (lower draws in front): opponent battler 40, player battler 30; the egg (target - 2) and
+    // the explosions (target - 4) sit between them when the opponent is the target and in front of both when the player is.
+    const opponentIsTarget = view.target.geometry.side === "opponent";
+    const opponentBattler = opponentIsTarget ? view.target : view.attacker;
+    const playerBattler = opponentIsTarget ? view.attacker : view.target;
+    const drawEffects = () => {
+      if (displayed.egg) {
+        drawSpriteSheet(
+          fb,
+          eggBombArt.egg.tileset,
+          eggBombArt.egg.palette,
+          displayed.egg.x + displayed.egg.x2 - 8,
+          displayed.egg.y + displayed.egg.y2 - 8,
+        );
+      }
+      for (const explosion of [...displayed.explosions].sort(
+        (a, b) => a.y - b.y || b.spawnIndex - a.spawnIndex,
+      )) {
+        drawSpriteSheet(
+          fb,
+          subTileset(selfDestructArt.explosion.tileset, explosion.frame * 4, 4),
+          selfDestructArt.explosion.palette,
+          explosion.x - 16,
+          explosion.y - 16,
+        );
+      }
+    };
+    drawBattler(opponentBattler, opponentIsTarget);
+    if (opponentIsTarget) drawEffects();
+    drawBattler(playerBattler, !opponentIsTarget);
+    if (!opponentIsTarget) drawEffects();
     return;
   }
 

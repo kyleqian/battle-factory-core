@@ -30,6 +30,7 @@ import {
   type BiteEffect,
 } from "./bite.ts";
 import { clampEffectAtAge, type ClampEffect } from "./clamp.ts";
+import { eggBombEffectAtRow, type EggBombEffect } from "./eggBomb.ts";
 import {
   substituteAtAge,
   type SubstituteState,
@@ -2537,6 +2538,13 @@ export interface SceneOnClampConfig {
   readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
 }
 
+export interface SceneOnEggBombConfig {
+  readonly move: "EGG_BOMB";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+}
+
 export interface SceneOnHeadbuttConfig {
   readonly move: "HEADBUTT";
   readonly attacker: SceneOnPresentationBattler;
@@ -4463,6 +4471,7 @@ export type SceneOnMoveConfig =
   | SceneOnGuillotineConfig
   | SceneOnBiteConfig
   | SceneOnClampConfig
+  | SceneOnEggBombConfig
   | SceneOnHeadbuttConfig
   | SceneOnSubmissionConfig
   | SceneOnDrillPeckConfig
@@ -4654,6 +4663,7 @@ export interface SceneOnMovePresentationState<
     | SceneOnPainSplitConfig
     | SceneOnBiteConfig
     | SceneOnClampConfig
+    | SceneOnEggBombConfig
     = SceneOnMoveConfig,
 > {
   readonly age: number;
@@ -5200,6 +5210,12 @@ export interface SceneOnBiteView extends BiteEffect {
 }
 
 export interface SceneOnClampView extends ClampEffect {
+  readonly age: number;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+}
+
+export interface SceneOnEggBombView extends EggBombEffect {
   readonly age: number;
   readonly attacker: SceneOnPresentationBattler;
   readonly target: SceneOnPresentationBattler;
@@ -6707,6 +6723,7 @@ export function createSceneOnMovePresentation<
     | SceneOnRecycleConfig
     | SceneOnBiteConfig
     | SceneOnClampConfig
+    | SceneOnEggBombConfig
     | SceneOnHeadbuttConfig | SceneOnSubmissionConfig | SceneOnDrillPeckConfig | SceneOnApproxScriptConfig
   | SceneOnBodySlamConfig | SceneOnSlamConfig
     | SceneOnSecretPowerConfig
@@ -8702,6 +8719,26 @@ export function sceneOnClampView(
     ...clampEffectAtAge(
       state.age,
       state.config.target.geometry.side,
+      state.config.target.geometry.animationCenter,
+    ),
+  };
+}
+
+/** `age=0` is Egg Bomb's first egg row (software state; the renderer shifts to the displayed row). */
+export function sceneOnEggBombView(
+  state: SceneOnMovePresentationState<SceneOnEggBombConfig>,
+): SceneOnEggBombView {
+  if (state.config.move !== "EGG_BOMB") {
+    throw new Error(`expected EGG_BOMB presentation, got ${state.config.move}`);
+  }
+  return {
+    age: state.age,
+    attacker: state.config.attacker,
+    target: state.config.target,
+    ...eggBombEffectAtRow(
+      state.age,
+      state.config.attacker.geometry.side,
+      state.config.attacker.geometry.animationCenter,
       state.config.target.geometry.animationCenter,
     ),
   };

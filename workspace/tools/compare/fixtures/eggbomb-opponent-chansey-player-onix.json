@@ -1,0 +1,63 @@
+{
+  "schema": "scene-on-portable-evidence/v2",
+  "oracleProfile": "battle-scene-on",
+  "scenario": "tools/battle-lab/mechanic-poison-fang-opponent-zubat-player-onix.json",
+  "probe": "tools/compare/poisonFangProbe.py",
+  "probeMoveId": 121,
+  "pair": "Factory CHANSEY carrier (female, all slots EGG BOMB) opponent-front -> ONIX player-back",
+  "orientation": "opponent-to-player",
+  "move": "EGG_BOMB",
+  "denseWindow": {
+    "startFrame": 84,
+    "endFrame": 180
+  },
+  "targetSide": "player",
+  "targetCenter": {
+    "x": 72,
+    "y": 88
+  },
+  "attacker": {
+    "species": "CHANSEY",
+    "geometry": {
+      "side": "opponent",
+      "spriteCorner": {
+        "x": 144,
+        "y": 20
+      },
+      "animationCenter": {
+        "x": 176,
+        "y": 52
+      },
+      "battlePositionCenter": {
+        "x": 176,
+        "y": 40
+      }
+    }
+  },
+  "target": {
+    "species": "ONIX",
+    "geometry": {
+      "side": "player",
+      "spriteCorner": {
+        "x": 40,
+        "y": 48
+      },
+      "animationCenter": {
+        "x": 72,
+        "y": 88
+      },
+      "battlePositionCenter": {
+        "x": 72,
+        "y": 80
+      }
+    }
+  },
+  "fieldProfile": {
+    "playerHp": 110,
+    "playerMaxHp": 110,
+    "opponentHp": 357,
+    "opponentMaxHp": 357,
+    "playerGender": "male",
+    "opponentGender": "female"
+  }
+}

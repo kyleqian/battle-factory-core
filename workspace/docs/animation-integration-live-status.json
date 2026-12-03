@@ -3620,6 +3620,18 @@
       "remaining": [
         "a later body with a non-zero idle rest, Substitute-doll cells, shiny battlers, and species other than the SHELLDER / ONIX pair"
       ]
+    },
+    {
+      "move": "MOVE_EGG_BOMB",
+      "id": 121,
+      "sourceFieldEvidence": "../tools/compare/fixtures/eggbomb-player-chansey-opponent-onix.json",
+      "liveEvidence": [
+        "scope: outside the historical 276 (outsideCatalogueLiveBodies; docs/aud251-s11-scoreboard-refresh.md egb1): src/animation/eggBomb.ts (AnimThrowProjectile egg arc, ShakeMon2 4 x 16, five target-centred explosions every 5 rows), battleScene.ts EGG_BOMB branch (live field only), liveMoveAnimation.ts case 121 (97 rows, idle lead 7)",
+        "ROM: a female CHANSEY carrier (all slots EGG BOMB) against ONIX, both orientations, fresh direct-mGBA poisonFangProbe.py 121 twice (digests identical): tools/compare/fixtures/eggbomb-{player-chansey-opponent-onix,opponent-chansey-player-onix}.json, 97 of 97 rows 0 px through the production live renderer (tools/integration/fixtures/egb1-live-receipt.json)"
+      ],
+      "remaining": [
+        "a later body with a non-zero idle rest, Substitute-doll cells, shiny battlers, and species other than the CHANSEY / ONIX pair"
+      ]
     }
   ],
   "fallback": "Unadapted MOVE_ANIMATION requests retain a bounded presentation pause, with no generic visual substitution and no playable-exact credit.",
@@ -3668,6 +3680,14 @@
       "state": "live",
       "outsideCatalogue": true,
       "requiredBy": "none: a live body for the trapping first-hit class (docs/aud251-s11-scoreboard-refresh.md clp1); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
+      "note": "Live adapter outside the historical 276 accepted catalogue moves: in implementedAdapters / LIVE_MOVE_ANIMATION_IDS and implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
+    },
+    "MOVE_EGG_BOMB": {
+      "id": 121,
+      "required": false,
+      "state": "live",
+      "outsideCatalogue": true,
+      "requiredBy": "none: a METRONOME-only body made live (docs/aud251-s11-scoreboard-refresh.md egb1); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
       "note": "Live adapter outside the historical 276 accepted catalogue moves: in implementedAdapters / LIVE_MOVE_ANIMATION_IDS and implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
     }
   },
@@ -3777,7 +3797,7 @@
     }
   },
   "newSnapshotReadiness": "animation-integration-merged-readiness.json",
-  "implementedCount": 238,
+  "implementedCount": 239,
   "playableExactCount": 0,
   "claimBoundary": "Implemented means the ordinary queue renders a current-field body and resumes. It does not grant whole-battle timing or arbitrary-history framebuffer exactness.",
   "faithfulRandomCount": 13,
