@@ -2731,7 +2731,7 @@ function endTurnChainLeadRows(events: readonly BattleKernelSemanticEvent[], inde
   if (tickAfterYawn > 0) return tickAfterYawn;
   const tickAfterWeather = sceneOn ? endTurnTickAfterWeatherAnimationRows(events, index) : 0;
   if (tickAfterWeather > 0) return tickAfterWeather;
-  const tickAfterHp = sceneOn ? endTurnTickAfterHpLeadRows(events, index) : 0;
+  const tickAfterHp = endTurnTickAfterHpLeadRows(events, index);
   if (tickAfterHp > 0) return tickAfterHp;
   if (label !== DAMAGING_WEATHER_LOOP_SCRIPT) return 0;
   for (let back = index - 1; back >= 0; back -= 1) {
