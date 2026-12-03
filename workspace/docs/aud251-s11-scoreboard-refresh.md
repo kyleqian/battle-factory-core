@@ -960,3 +960,32 @@ Base `353d8bc27` (engine src == `ce52cf06d`). Scene ON (:8012) first, OFF (:8014
 PAPERCUT: `poisonFangProbe.py`'s carrier table silently picks the wrong gender for female-only species: Chansey with `gender: male` dies with `ValueError ... gender 'male' is not available for species 113` only at stage time (the carrier needs `"gender": "female"`).
 PAPERCUT: `liveAdapterFramebuffer.ts` deletes its scratch dir on success, so a receipt needs `POKEBENCH_LIVE_EVIDENCE_DIR` + `POKEBENCH_LIVE_PROBE_SHARE=0` set or the frames are gone.
 PAPERCUT: `src/assets/gen/anim-asset-moves.json` takes the lazy asset's file name (`egg-bomb`), not the module's camel-case name; only `tests/dl4AnimAssets.test.ts` catches a mismatch, a typo would otherwise fetch nothing at runtime.
+
+## sbc1 (S11 sound timing, side lane: Substitute-break residuals left by rsb1 / rsb2; ISSUES #219)
+
+Base `207d6e02d`. Scene ON (:8012) first, OFF (:8014) checked. Evidence: `.integration/evidence/sbc1/` (labs, `census/`, patches; score9 in `.integration/evidence/score9/sbc1-{base,after}/`). Presentation / sound timing only: no rule, damage, RNG or event-order change.
+
+**Rule 1 (T2R s5211 d15, +59): a crit that breaks the Substitute.** ROM `BattleScript_HitFromAtkAnimation` is `datahpupdate; critmessage; waitmessage LONG; resultmessage; waitmessage LONG` and `BattleScript_SubstituteFade` is `playanimation; printstring FADED; return`. `Cmd_waitmessage` only waits its 64 rows when `MSG_DISPLAY` is set, and the crit print sets it again, so the faded print has no wait of its own before a crit print. The engine gave the faded print its 64-row hold anyway. `substituteFadedBeforeCritMessage` (`src/engine/battleResolutionPresentation.ts`) matches a `STRINGID_PKMNSUBSTITUTEFADED` message from `BattleScript_SubstituteFade` whose next event is the `B_SCR_OP_CRITMESSAGE` `STRINGID_CRITICALHIT` from `BattleScript_HitFromAtkAnimation` and holds it `SUBSTITUTE_FADED_TO_CRIT_MESSAGE_ROWS = 3` rows after the button piece.
+
+**Rule 2: the faded print's press release is 2 rows (Taunt / Disabled rule).** The faded string ends in `\p`; `promptGatedMessageCommands` splits it into a button piece plus a trailing hold piece. `PRESS_RELEASE_BLOCKED_PRINT_IDS` (fsk1 / dit1) now also lists `STRINGID_PKMNSUBSTITUTEFADED`. The non-crit hold piece is 64 -> 66 rows (`substituteFadePresentation` re-pin) and the rsb2 result-message gap 68 -> 70.
+
+**Labs.** `tools/integration/sbc1/mklabs.py` builds Razor Leaf (high crit) + Scope Lens labs (1/4 per hit; neutral vs Cradily); lab seed 1 / engine seed 15 reproduces s5211 d15 exactly. `labCompare.sh --match-damage` does not check the crit flag, so crits are identified from the ROM print row `HitFromAtkAnimation+0xb`.
+- Foe crit lab `sbc1-razorleaf-s1`: ON Recover SEs +59 -> 0, Recover print -35 -> 0; OFF print mass 139 -> 3.
+- The four rsb1 labs: -2 -> 0 (rule 2).
+- Player-side mirror `sbc1-mirror-razorleaf-s5`: ON se mass 236 -> 0; OFF prints 163 -> 1.
+
+**score9 (`SCORE9_HELDOUT=t2q`; base = `final-ce52cf06d` engine).** T2R (tuning) ON 2,216 -> **1,938**, OFF 215 -> 211. T2Q (held out, totals only) ON 4,749 -> **4,687**, OFF 337 unchanged. Every other corpus identical.
+
+**Census 0..199 both scenes:** eventsDigest identical 200 / 200 vs `ce52cf06d`, `tree/` deleted.
+
+**Tests.** `tests/sbc1SubstituteFadedCrit.test.ts` (6 tests; 6 of 6 fail with the src patch reverted, `message:0+64` against `0+5` / `0+66`). Importer set (300 files): green except `land97IdleLeadRows`, pre-existing from egb1 (63d6f04bb, Egg Bomb idle lead 121 -> 7: "move 121: expected 7 to be +0"), not in the gate. Typecheck clean; `test:gate` 361 files / 2,851 tests green. The brief's closing "npm test and npm run build green" conflicts with the NEVER full `npm test` / `npm run build` rule; the explicit rule was followed.
+
+**Left.**
+1. T2R d13 / d17 / d21: the -7 keeps one extra -1 row.
+2. T2R d20: Absorb -> Recover, -10, unchased.
+3. A faded print followed by a stat or ability print (not a crit) is unlabbed; rule 1 only covers the crit print.
+4. A crit that also has an effectiveness message after a Substitute break has no lab of its own.
+5. `land97IdleLeadRows` needs a re-pin to 97-row Egg Bomb (egb1's change).
+
+PAPERCUT: `labCompare.sh --match-damage` does not check the crit flag, so a crit lab needs the ROM print row read by hand; a `--match-crit` option would remove that step.
+PAPERCUT: `land97IdleLeadRows` has been red since egb1 and outside `test:gate`, so no step notices it until a full importer run.
