@@ -1,0 +1,31 @@
+diff --git a/workspace/src/engine/battleResolutionPresentation.ts b/workspace/src/engine/battleResolutionPresentation.ts
+index 74cce0f9b..2383f39b8 100644
+--- a/workspace/src/engine/battleResolutionPresentation.ts
++++ b/workspace/src/engine/battleResolutionPresentation.ts
+@@ -2591,6 +2591,17 @@ const FUTURE_SIGHT_CAST_PRINT_LEAD_ROWS = 3;
+ function futureSightCastPrintLeadRows(event: BattleKernelSemanticEvent, sceneOn: boolean): number {
+   return sceneOn && event.payload.kind === "message" && event.payload.messageId === "STRINGID_PKMNFORESAWATTACK" && event.provenance?.sourceLabel === "BattleScript_EffectFutureSight" ? FUTURE_SIGHT_CAST_PRINT_LEAD_ROWS : 0;
+ }
++/**
++ * ywn1 (ROM labs ywn1-{ko-fp,psn-pf,brn-pf}-{on,off}; T2R s2540 d25 SE 148 / SE 16 -14, the faint's cry): the poison / burn tick of the next battler after `BattleScript_YawnMakesAsleep`'s
++ * `end2` (`statusanimation; printstring; waitmessage; updatestatusicon; waitstate; makevisible; end2`) opens its print 7 rows later than the engine's last Yawn command ends, both scenes:
++ * the tick's print, its SEs, the hp row and the faint of a lethal tick all carry the 7 (Yawn print -> tick print ROM 96 / 92 against the engine's 89 / 85 ON, 92 against 85 OFF).
++ */
++const END_TURN_TICK_AFTER_YAWN_SLEEP_ROWS = 7;
++function endTurnTickAfterYawnSleepRows(events: readonly BattleKernelSemanticEvent[], index: number): number {
++  const label = events[index]!.provenance?.sourceLabel;
++  if (label !== "BattleScript_PoisonTurnDmg" && label !== "BattleScript_BurnTurnDmg") return 0;
++  return index > 0 && events[index - 1]!.provenance?.sourceLabel === YAWN_MAKES_ASLEEP_SCRIPT ? END_TURN_TICK_AFTER_YAWN_SLEEP_ROWS : 0;
++}
+ function endTurnChainLeadRows(events: readonly BattleKernelSemanticEvent[], index: number, sceneOn: boolean): number {
+   const event = events[index]!;
+   const executed = event.provenance?.instructionExecution;
+@@ -2608,6 +2619,8 @@ function endTurnChainLeadRows(events: readonly BattleKernelSemanticEvent[], inde
+   if (END_TURN_PRINT_SCRIPTS.has(label ?? "") && label !== DAMAGING_WEATHER_LOOP_SCRIPT && endTurnPrintFollowsDraggedOut(events, index)) return DRAGGED_OUT_END_TURN_PRINT_ROWS;
+   if (END_TURN_PRINT_AFTER_PRINT_LABELS.has(label ?? "") && endTurnPrintFollowsEndTurnPrint(events, index)) return END_TURN_PRINT_AFTER_PRINT_ROWS;
+   if ((label === "BattleScript_PoisonTurnDmg" || label === "BattleScript_BurnTurnDmg") && endTurnPrintFollowsLeechSeedPrint(events, index)) return END_TURN_PRINT_AFTER_LEECH_SEED_PRINT_ROWS;
++  const tickAfterYawn = endTurnTickAfterYawnSleepRows(events, index);
++  if (tickAfterYawn > 0) return tickAfterYawn;
+   const tickAfterWeather = sceneOn ? endTurnTickAfterWeatherAnimationRows(events, index) : 0;
+   if (tickAfterWeather > 0) return tickAfterWeather;
+   const tickAfterHp = sceneOn ? endTurnTickAfterHpLeadRows(events, index) : 0;
