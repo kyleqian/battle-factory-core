@@ -1265,3 +1265,39 @@ PAPERCUT: a probe's `cmp.txt` span runs into the following decisions and `sepair
 PAPERCUT: `probe.sh`'s default SPAN cuts late windows (a re-probe needs an explicit `SPAN`).
 PAPERCUT: `score9.sh --wait` prints no mass unless `--base` is given.
 PAPERCUT: `grep -P` / `ugrep` hit the complexity limit on `.{0,200}` patterns over `cmp.txt` rows; the tables need a Python helper.
+
+## rst2 (integration lane, S11 sound timing, ISSUES #219): Rest after a Substitute-damaged hit; Toxic tick +4 traced to lead 7
+
+Base: master `8bc2ff2d4` + the t2k26 docs commit `17c4ed1c7`. Both scenes measured (ON :8012 first, OFF :8014).
+
+### Rule 1 (t2k26 lead 3a): action-transition pause after a `STRINGID_SUBSTITUTEDAMAGED` print
+
+**Cause.** The previous action's last print is "The SUBSTITUTE took damage for X!". The kernel emits it from `healthbarupdate` (`battleScriptHitChainOpcode.ts`), a button-gated print, and the ROM releases it into `datahpupdate` (the hit's HP-update anchor row) plus a 3-row release tail before `MoveEnd`; `actionTransitionPauseFrames` took the ordinary waitmessage branch for the anchor, so the next action's head (Rest, `status-icon` -> `move-animation` 156) started 18 rows early (T2V s3878 d2: ROM `EffectRest+0x24@399`, SE 197 @446; engine @428).
+
+**Change.** `src/engine/battleResolutionPresentation.ts`: `SUBSTITUTE_DAMAGED_RELEASE_ROWS = 3` and an `else if (anchor.payload.messageId === "STRINGID_SUBSTITUTEDAMAGED")` branch in the anchor `message` handling (`anchorExecution += 1; anchorRows += 3`). Presentation timing only: no event, RNG, damage or event-order change. A first guess of 5 rows overshot by +2 in the labs; 3 is exact in both labs and in s3878.
+
+**Labs** (`tools/battle-lab/rst2-subhit-rest-player-{on,off}.json`, Slowpoke Rest x4 moves against a Rattata Tackle x4 foe that hits a Substitute; an explicit A in the trace releases the button-gated print; `labCompare.sh --match-damage --reuse-rom`, damage equal in all): before -> after, ON: the Rest SE 197 was -18, now +0 (SUMMARY mass 109 -> 91, exact 0 -> 1); OFF: exact before and after (5 / 5 SE). The remaining ON rows (-14 / -21 on the Tackle and Substitute SEs) are the no-adapter Tackle body (msp2, not restored). Other labs unchanged before -> after: `hpf4m-subhit-{on,off}` (mass 14 / 0), `lov1-inlove-rest-{first,second}-on` (exact), `bdt1-rest-{player,opponent}-on`, `bdt1-rest3-{player,opponent}-on` (exact).
+
+**Corpus.** s3878 d2 SE 197 is exact (-18 -> 0).
+
+**Pin.** `tests/rst2SubstituteDamagedTransition.test.ts` (lab-backed, both scenes, seed 1): after the "took damage" message the next four commands are `move-animation:18, sprite-visibility:1, sprite-visibility:1, message:0`. It fails without the branch (re-verified by disabling it).
+
+### Lead 3b (Rest SE 197 -9 as the turn's first action, T2S s8590 d21): not fitted (Left)
+
+The window is a segment-1 head after the previous turn's charge turn: a segment index above 0 starts the head at the press with no confirm-handoff hold. The locked in-love lab (`rst2-inlove-locked-rest-{on,off}`, kept outside git in `.integration/evidence/rst2/labs-unused/`) reproduces the shape but only measures -3 (ON), not the corpus' -9, and the foe's move cannot be pinned (4 identical moves pin the AI, but not the charge-turn follow-up). Without a lab that reproduces -9 a rule would be a fit to one window. T2S stays at the t2k26 mass.
+
+### Lead 6 (Toxic / Poison tick SE 148 +4, T2Y s2736 d14): not a separate rule; it is lead 7's +4 carried (Left)
+
+The ROM rows of the window (hcr3mProbe, `.integration/evidence/t2k26/an-t2y/p/on/2736-d14.cmp.txt`) are identical in shape to the exact labs `etk1b-wraptox-on` / `etk1b-faintpsn-on` (with `--match-damage` exact through the Wrap tick -> Toxic tick: DoTurnDmg+0xd -> PoisonTurnDmg print 6 rows, print -> DoStatusTurnDmg 94, SE the next row, in the corpus and the lab alike). `END_TURN_STATUS_DAMAGE_LEAD_ROWS` is therefore right and untouched; ywn1 / hic2 do not apply (no Yawn, no Burn). What differs is the Whirlpool tick before it: the corpus' Wrap-family SE 165 is already +4 (ROM 747 / ENG 751, t2k23 lead 7: the silent `ApplySecondaryEffect` rows after the Rollout hit, which the engine has no event for), the engine's Wrap hp bar is +1 (ROM 944 / ENG 945; the lab's is -3, the engine's constant early start of that bar) and the poison SE +4 (ROM 1056 / ENG 1060). All three are the one +4. Fixing lead 7 (an event or provenance for the silent run, plus a contact-ability lab with an already-statused Rollout user) would clear lead 6 with it; adding an event changes `eventsDigest`, so it needs its own step with the census exemption.
+
+### Verification
+
+Tested code commit `e59d48b6d8f87fb9adbbba34ea07bfdc56ac8cf8`, tree `17cfdf50137f7106d2245328003b4fe6593a0eab` (`src/` subtree `f49dcb45fd98d781a7ae255265d93e24c811c784`); the code is identical in the docs commit after it.
+
+- **score9** (`SCORE9_HELDOUT=t2q`, snapshot of that commit, `--base t2k26`): tuning corpora ON 8,707 -> 8,689 (-18; only T2V moved, 914 -> 896), OFF 1,436 -> 1,436; T2Q held out ON 4,672 -> 4,672, OFF 337 -> 337; every other corpus +0 in both scenes.
+- **Census 0..199, both scenes** (`LSD194_CENSUS_JOBS=2`): eventsDigest + error identical 200 / 200 vs `ce52cf06d` (ON and OFF). Against `17c4ed1c7` (the base) all four shards (ON and OFF, seeds 0..199) are byte-identical: no census battle reaches the new branch. The one type-sequence difference vs `ce52cf06d` (seed 26, +1 command ON 467 -> 468 / OFF 447 -> 448) is already in the base and is not from this step.
+- **Tests**: the 303 files of the `battleResolutionPresentation.ts` importer set + `hic*`, `randomRoundSoak*`, `lbrd`, `land97IdleLeadRows`, `liveShadowRows`, `iu120RowsMirror`, the pin (three shards, 2 vitest workers): 303 / 303 files, 2,293 tests green; `aud248` / `aud252*` / `aud262` 5 files / 62 tests green (`sa125` and `sag130` are in the set); `npm run typecheck` clean; `npm run test:gate` result in the final message. No timing table is touched, so the iu120Rows mirror is unchanged.
+
+PAPERCUT: a lab trace needs an explicit A for every button-gated print (the ROM stops at the ▼ cursor and the lab then silently measures nothing after it); `tools/battle-lab/README.md` does not say which prints are gated.
+PAPERCUT: `lsd194Census.sh` leaves ~866 MB `tree/` per arm until `LSD194_FINAL=1`; a four-arm comparison needs ~3.5 GB of the worktree's disk.
+PAPERCUT: `labCompare.sh` has no "engine at another ref" switch; a before/after for a `src/` change means `git checkout <ref> -- <file>` and back by hand.
