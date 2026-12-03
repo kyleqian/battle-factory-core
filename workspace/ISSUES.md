@@ -132,8 +132,6 @@ ball-open SE = print + 54 + name length, 12 species). New: the AI tray -> "sent 
 
 ## #214 — Leads from the Mac lane's 2026-11-12 passes (source-read only, no ROM seed)
 
-- Cure berries after Pursuit-on-switch: `HandleFaintedMonActions` state 6 runs `ItemBattleEffects(ITEMEFFECT_NORMAL, 0, TRUE)` for the player's
-  battler; the engine ports only White Herb there (a status berry cures a few steps early in the ROM). Low value.
 - Census battle 32 trips `sa125`'s ON - OFF row check on a CONFUSION anchor (139 vs 100); presentation, not looked at.
 - Long / endless Struggle-Leftovers stalls (796, 1986, ... `docs/parity-mac/STATUS.md` "Still open") match every state up to the ROM cap; not bugs.
 
