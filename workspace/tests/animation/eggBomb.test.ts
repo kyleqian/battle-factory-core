@@ -12,6 +12,11 @@ describe("MOVE_EGG_BOMB source-relative reducer", () => {
     expect(player(EGG_BOMB_THROW_ROWS).egg).toBeNull();
   });
 
+  it("starts the opponent's egg 10 px to the left of its centre and throws it toward the player", () => {
+    expect(opponent(0).egg).toMatchObject({ x: 166, y: 52 });
+    expect(opponent(EGG_BOMB_THROW_ROWS - 1).egg!.x2).toBeLessThan(0);
+  });
+
   it("matches the opponent-attacker ROM rows (frames 84 / 96 / 108: x2, y2 = -3, -3 / -48, -12 / -94, 37 from the centre (176, 49) to (72, 88))", () => {
     const opponentRow = (row: number) => eggBombEffectAtRow(row, "opponent", { x: 176, y: 49 }, { x: 72, y: 88 });
     expect(opponentRow(0).egg).toMatchObject({ x: 166, y: 49, x2: -3, y2: -3 });
