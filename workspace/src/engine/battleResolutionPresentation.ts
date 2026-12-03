@@ -2942,16 +2942,17 @@ function speedBoostAfterMissHead(events: readonly BattleKernelSemanticEvent[], r
  * spk1 (labs spk1-se-plr-ninjask-{on,off}, spk1-endure-{plr,opp}-ninjask-{on,off}: a Speed Boost holder hit super effectively, surviving or Endure-d; T2S s237 d16): after the hit's effectiveness print the ROM
  * runs `waitmessage; HitFromAtkAnimation+0x12 / +0x13; MoveEnd+0x0 ..+0x9; SpeedBoostActivates+0x0 / +0x7`, the print's first glyph -> SE 239 being 101 rows in every lab and both scenes. The engine's was 92
  * in Scene ON (the stats-change command started right after the MoveEnd sprite rows; a pause of 9 precedes it) and 99 in Scene OFF (+2 on the ofp1 dispatch rows).
+ * syn1 (lab syn1-nve-plr-ninjask-{on,off}, a Karate Chop resisted by Ninjask; T2X s4037 d20): the "not very effective" print goes through the same `resultmessage` chain: SE 239 ROM +9 (ON) / +2 (OFF) over the engine, print +11 / +2.
  */
 const SPEED_BOOST_AFTER_SUPER_EFFECTIVE_PAUSE_ROWS_ON = 9;
 const SPEED_BOOST_AFTER_SUPER_EFFECTIVE_EXTRA_ROWS_OFF = 2;
 /** spk1: Scene ON's Speed Boost print after that chain starts 74 rows after the SE (the engine's 72; Scene OFF's is exact). */
 const SPEED_BOOST_AFTER_SUPER_EFFECTIVE_PRINT_HOLD_ROWS_ON = 2;
-function speedBoostAfterSuperEffectiveHead(events: readonly BattleKernelSemanticEvent[], requestAt: number): boolean {
+function speedBoostAfterEffectivenessHead(events: readonly BattleKernelSemanticEvent[], requestAt: number): boolean {
   let first = requestAt;
   while (first - 1 >= 0 && events[first - 1]!.payload.kind === "set-battler-sprite-visibility" && events[first - 1]!.provenance?.opcodeName === "B_SCR_OP_MOVEEND") first -= 1;
   const head = events[first - 1];
-  return head?.payload.kind === "message" && head.payload.messageId === "STRINGID_SUPEREFFECTIVE" && head.provenance?.sourceLabel === "BattleScript_HitFromAtkAnimation";
+  return head?.payload.kind === "message" && (head.payload.messageId === "STRINGID_SUPEREFFECTIVE" || head.payload.messageId === "STRINGID_NOTVERYEFFECTIVE") && head.provenance?.sourceLabel === "BattleScript_HitFromAtkAnimation";
 }
 function insertSpeedBoostAfterPrintPause(events: readonly BattleKernelSemanticEvent[], commands: BattleResolutionPresentationCommand[], sceneOn = false): void {
   for (let index = commands.length - 1; index >= 1; index -= 1) {
@@ -2964,7 +2965,7 @@ function insertSpeedBoostAfterPrintPause(events: readonly BattleKernelSemanticEv
     if (request === undefined || (requestLabel !== "BattleScript_SpeedBoostActivates" && !berry) || request.payload.kind !== "animation") continue;
     if (sceneOn) {
       if (berry) continue;
-      const pauseRows = speedBoostAfterMissHead(events, at) ? SPEED_BOOST_AFTER_MISS_PAUSE_ROWS_ON : speedBoostAfterSuperEffectiveHead(events, at) ? SPEED_BOOST_AFTER_SUPER_EFFECTIVE_PAUSE_ROWS_ON : 0;
+      const pauseRows = speedBoostAfterMissHead(events, at) ? SPEED_BOOST_AFTER_MISS_PAUSE_ROWS_ON : speedBoostAfterEffectivenessHead(events, at) ? SPEED_BOOST_AFTER_SUPER_EFFECTIVE_PAUSE_ROWS_ON : 0;
       if (pauseRows === 0) continue;
       commands.splice(index, 0, Object.freeze({
         type: "move-animation" as const,
@@ -2996,7 +2997,7 @@ function insertSpeedBoostAfterPrintPause(events: readonly BattleKernelSemanticEv
       if (previous.type !== "sprite-visibility" && !(berry && previous.type === "stat")) break;
       presented += previous.timing?.minimumFrames ?? 0;
     }
-    const rows = requestExecution - moveEndExecution + (afterSpeedBoostPrint ? BERRY_AFTER_SPEED_BOOST_PRINT_ROWS : berry ? BERRY_AFTER_PRINT_DISPATCH_ROWS : SPEED_BOOST_AFTER_PRINT_DISPATCH_ROWS + (beforeMoveEnd.provenance?.sourceLabel === "BattleScript_MultiHitPrintStrings" ? SPEED_BOOST_AFTER_MULTIHIT_PRINT_EXTRA_ROWS : 0) + (speedBoostAfterSuperEffectiveHead(events, at) ? SPEED_BOOST_AFTER_SUPER_EFFECTIVE_EXTRA_ROWS_OFF : 0)) - presented;
+    const rows = requestExecution - moveEndExecution + (afterSpeedBoostPrint ? BERRY_AFTER_SPEED_BOOST_PRINT_ROWS : berry ? BERRY_AFTER_PRINT_DISPATCH_ROWS : SPEED_BOOST_AFTER_PRINT_DISPATCH_ROWS + (beforeMoveEnd.provenance?.sourceLabel === "BattleScript_MultiHitPrintStrings" ? SPEED_BOOST_AFTER_MULTIHIT_PRINT_EXTRA_ROWS : 0) + (speedBoostAfterEffectivenessHead(events, at) ? SPEED_BOOST_AFTER_SUPER_EFFECTIVE_EXTRA_ROWS_OFF : 0)) - presented;
     if (rows <= 0) continue;
     commands.splice(index, 0, Object.freeze({
       type: "move-animation" as const,
@@ -3898,6 +3899,21 @@ function thawPrintExecution(events: readonly BattleKernelSemanticEvent[], status
  * `status-animation` command owns. So the status command lasts delta(print) - delta(status) (off121's rule) and the
  * status-animation command follows it. Anything else between the receipts, or no status animation: null (32 stays).
  */
+/**
+ * syn1 (docs/aud251-s11-scoreboard-refresh.md "syn1"; labs syn1-{thunderwave,toxic,willowisp}-*, T2W s5281 d87, T2Z s235 d0): a Synchronize reflection
+ * (`BattleScript_SynchronizeActivates`: seteffectprimary after the first status's `UpdateEffectStatusIconRet`) runs the rest of the first script, MoveEnd and the
+ * ability script before the second `MoveEffect*` animation / print: ROM rows from the icon request to the reflected print = the instruction-execution gap + 1 (Scene OFF)
+ * or to the animation row + 1 (Scene ON, the animation's own minimum already carries its two extra rows). The `status` command between the two is 2 rows in the engine.
+ */
+function synchronizeStatusLeadRows(events: readonly BattleKernelSemanticEvent[], statusIndex: number, sceneOff: boolean): number {
+  const status = events[statusIndex]!;
+  const icon = events[statusIndex - 1];
+  const execution = status.provenance?.instructionExecution;
+  const iconExecution = icon?.provenance?.instructionExecution;
+  if (status.provenance?.sourceLabel !== SYNCHRONIZE_ACTIVATES_SCRIPT || icon?.payload.kind !== "status-icon-update") return 0;
+  if (execution === undefined || iconExecution === undefined || execution <= iconExecution) return 0;
+  return execution - iconExecution + (sceneOff ? 1 : -1);
+}
 function sceneOnStatusFrames(events: readonly BattleKernelSemanticEvent[], statusIndex: number): number | null {
   const statusEvent = events[statusIndex]!;
   const status = statusEvent.provenance?.instructionExecution;
@@ -4886,6 +4902,7 @@ const SCENE_OFF_POISON_STATUS_EXTRA_ROWS = 2;
  * (shape-A lead, the 7-row compensation rcp2 carried here is gone), and what is left of that hit's SE -> bar end is -2 (SE 176 residual 0 after the bar's own excess on all three m-player labs).
  */
 const THRASH_CONFUSES_SCRIPT = "BattleScript_ThrashConfuses";
+const SYNCHRONIZE_ACTIVATES_SCRIPT = "BattleScript_SynchronizeActivates";
 const THRASH_CONFUSES_SE_LEAD_ROWS = 8;
 const THRASH_CONFUSES_PRINT_EXTRA_ROWS = 2;
 const THRASH_CONFUSES_OWN_HIT_EXTRA_ROWS = -2;
@@ -9485,7 +9502,7 @@ export function projectBattleResolutionCommands(
         battler,
         before: beforeRules.battlers[battler]!.status1,
         after: payload.status1,
-        timing: sceneOffStatus !== null ? Object.freeze({ minimumFrames: sceneOffStatus + faintPoisonLead })
+        timing: sceneOffStatus !== null ? Object.freeze({ minimumFrames: sceneOffStatus + faintPoisonLead + synchronizeStatusLeadRows(events, index, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0) })
           : events[index + 1]?.payload.kind === "animation" && events[index + 1]!.provenance?.sourceLabel === BERRY_CURE_SLP_SCRIPT && berryCureAfterSleepIconExecutions(events, index + 1) === null
             ? Object.freeze({ minimumFrames: BERRY_CURE_SLP_STATUS_FRAMES }) : STATUS_TIMING,
       }));
