@@ -1530,3 +1530,28 @@ Scene ON first (oracle :8012), OFF (:8014) checked. Presentation timing only: no
 PAPERCUT: the lab-compare `--match-damage` search is useless for hand-written `APP_STAGES` labs (`aud242q-iceball5-player-on` is NOSEED with a damage DIFFERS from hit 3), so its turns 3-5 offsets are not timing evidence; there is no equivalent generated lab.
 PAPERCUT: `score9` writes the cell logs and scoreboards under the worktree it ran in, so a baseline run needs its own worktree, which then has to be created with `node_modules` / `reference` symlinks by hand.
 PAPERCUT: `tools/test/test-gate.list` does not list new Tier-1 pins, so `test:gate` does not run them.
+
+## ywn1 (S11 sound timing, ISSUES #219; ts lane, base `2029b1d47`, engine frozen at `ce52cf06d`) — RECIPE, NOT APPLIED
+
+Measurement and recipe only: `git diff 2029b1d47 -- src tests` is empty at the commit of this section. Recipe: `tools/integration/ywn1/recipe.patch` (src) and `recipe-test.patch` (Tier-1 pin `tests/ywn1YawnTick.test.ts`, 6 cases, fails 6/6 without the recipe). Evidence: `.integration/evidence/ywn1/` (`lab1` before, `lab2` Skill Swap / Kecleon / cc-ss, `lab3` after, `census/`, `score9-table.txt`), score9 `ywn1-base` and `ywn1-a`.
+
+**Lead 4 (Yawn onset -> poison / burn tick, T2R s2540 d25, about 135 ON / 26 OFF): solved in labs, both scenes.** Root cause: after `BattleScript_YawnMakesAsleep` the engine opens the NEXT battler's `BattleScript_PoisonTurnDmg` / `BattleScript_BurnTurnDmg` print 7 rows too early (186 / 186 / 189 rows in the ROM from the Yawn print to the command after the tick print for ko-fp / psn-pf / brn-pf; the engine 179 / 179 / 182). Rule: `endTurnTickAfterYawnSleepRows` in `endTurnChainLeadRows` (`battleResolutionPresentation.ts`) returns `END_TURN_TICK_AFTER_YAWN_SLEEP_ROWS = 7` when the previous event's source label is `YAWN_MAKES_ASLEEP_SCRIPT`. The lead delays the print inside the tick's command, so the tick command's own start does not move; the NEXT command's start does (that is where the pin measures).
+
+**Labs** (`tools/integration/ywn1/makeLabs.py`, `tools/battle-lab/ywn1-{ko-fp,psn-pf,brn-pf,cc-ss}-{on,off}.json`; generated from `wtl1-rain-player-on`; default engine seed, `--match-damage`). Lab mass before -> after the recipe: ko-fp ON 59 -> **10**, psn-pf ON 61 -> **19**, brn-pf ON 11 -> **4**, ko-fp OFF 7 -> **0**, psn-pf OFF 0 -> 0, brn-pf OFF 0 -> 0. The residual ON mass is the Yawn print itself (-1 / -3, D4-sized), not fitted.
+
+**score9 (`SCORE9_HELDOUT=t2q`, `ywn1-base` -> `ywn1-a`; exact / offset / missing / extra unchanged everywhere, only mass moves).** T2R (tuning) ON mass 2,548 -> **2,492** (-56), OFF 237 -> **223** (-14); tuning sums (no T2P, no T2Q) ON 9,736 -> **9,680**, OFF 1,513 -> **1,499**. T2, T2X, T2Y, T2Z, T2W, T2V, T2U, T2T, T2S, T2P identical in both scenes. T2Q held out (totals only, windows not read): ON 3,095 exact / 1,237 offset / 6 missing / mass 4,708, OFF 650 / 122 / 0 / 337, identical to base. No corpus worse.
+
+**Census 0..199 (both scenes).** Arm with the recipe (`WORKTREE:`) vs the unmodified HEAD arm (`HEAD`): eventsDigest + error identical 200/200, type-sequence changes 0, 0 changed commands of 63,840 ON / 62,463 OFF, byte-identical shards 2/2 in both scenes: the Yawn -> tick shape does not occur in seeds 0..199. Vs `f7f10ca18` (the standing comparison): eventsDigest + error identical 200/200 both scenes (ON type-sequence changes 3 seeds, 164 identical / 33 changed battles; OFF 0, 140 / 60); those command changes are the folds since `f7f10ca18`, not this recipe.
+
+**Tests.** New pin 6/6 with the recipe, 6/6 failing without it; 19 related files / 91 tests and 7 files / 1,876 tests green (the pin and its importers only, 2 vitest workers). Full `npm test`, `npm run build`, `test:gate` not run.
+
+**Lead 6 (Skill Swap constant -12, T2R s9708 d57, 36 ON): measured, NOT fitted.** Skill Swap's own SE and print are exact in `mechanic-skill-swap-*` and `ywn1-cc-ss`. The -12 is upstream, at the Color Change activation print after the preceding hit (engine message 409 vs ROM 420), one window. Not a Skill Swap term.
+
+**Left.**
+1. `ywn1-cc-ss` never printed Color Change (the Kecleon fell to a different branch), so the Color Change print offset has no lab yet; it needs a hit that changes Kecleon's type while the foe survives.
+2. The Yawn print's own -1 / -3 residual in the ko-fp / psn-pf ON labs.
+3. A psn-fp lab (Toxic first, then the Yawn onset) was dropped: Toxic missed in the engine and `--match-damage` ignores proc rolls.
+4. score9 `ywn1-a` ran while `src` was stashed for about 5 s (to prove the pin fails without the recipe); a seed that started in that window may have run on base `src`. T2R moved as expected and the other corpora do not contain the shape, so the table is not in doubt, but a `--fresh` re-run was not done.
+
+PAPERCUT: `score9` reads the live tree while it runs, so any stash / edit of `src` mid-run changes the numbers; there is no snapshot option (the supervisor flow needs a clean worktree for a baseline, which has to be created by hand).
+PAPERCUT: `lsd194Census.sh` names its `HEAD` arm by commit hash, so comparing a `WORKTREE:` arm against the unmodified HEAD needs `ls` of the evidence dir to find the arm directory.
