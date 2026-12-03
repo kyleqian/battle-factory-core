@@ -628,6 +628,8 @@ const MULTI_HIT_LOOP_BOX_EXTRA_ROWS: ReadonlyMap<string, number> = new Map([["Ba
 const MULTI_HIT_LOOP_LEAD_TRIM_ROWS: ReadonlyMap<string, number> = new Map([["BattleScript_DoMultiHit", 5], ["BattleScript_DoTripleKickAttack", 8]]);
 /** mhl1 (mhm1): Twineedle 41 / Pin Missile 42 / Rock Blast 350 hits 2+ fit trim 7 on the DoMultiHit loop (labs mhm1-*: per-hit step +0..+-1; trim 5 drifts +2 per hit); Bonemerang 155 keeps 5. */
 const MULTI_HIT_LOOP_LEAD_TRIM_7_MOVE_IDS: ReadonlySet<number> = new Set([41, 42, 350]);
+/** bdy1: Spike Cannon 131 fits trim 7 on the plain loop (mechanic-spike-cannon-*, mhs1-spikecannon-pfirst-on, T2R s384 / s2540: trim 5 drifts +2 per hit); behind any other script's receipts between the hits (the item-heal chain, an ability's General_*) trim 5 stays (T2X s5654: hits exact with it, 2 rows early per hit with 7). */
+const MULTI_HIT_LOOP_PLAIN_TRIM_7_MOVE_IDS: ReadonlySet<number> = new Set([131]);
 function multiHitLoopMoveId(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
   for (let i = index - 1; i >= 0; i -= 1) {
     const payload = events[i]!.payload;
@@ -4288,6 +4290,7 @@ function multiHitLoopHitLead(events: readonly BattleKernelSemanticEvent[], index
   const label = events[index]!.provenance?.sourceLabel;
   const baseTrim = label === undefined ? undefined : MULTI_HIT_LOOP_LEAD_TRIM_ROWS.get(label);
   const trim = baseTrim !== undefined && label === "BattleScript_DoMultiHit" && MULTI_HIT_LOOP_LEAD_TRIM_7_MOVE_IDS.has(moveId) ? 7 : baseTrim;
+  const plainTrim = baseTrim !== undefined && label === "BattleScript_DoMultiHit" && MULTI_HIT_LOOP_PLAIN_TRIM_7_MOVE_IDS.has(moveId) ? 7 : trim;
   if (trim === undefined || !MHS1_SHAPE_A_MOVE_IDS.has(moveId)) return 0;
   let nestedEnd: number | null = null;
   for (let i = index - 1; i >= 0; i -= 1) {
@@ -4297,7 +4300,7 @@ function multiHitLoopHitLead(events: readonly BattleKernelSemanticEvent[], index
     if (payload.messageId !== "STRINGID_EMPTYSTRING3" || events[i]!.provenance?.sourceLabel !== label) return 0;
     // mhc1: after a Shell Bell heal the rows count from the chain's last receipt (its controller waits are not rows), 5 rows more than the plain loop (ROM labs mhc1-sc-{player,opponent}-s*-on: hit 2+ SEs step 0).
     if (nestedEnd !== null) return Math.max(0, instructionExecutionOf(events[index]!) - (nestedEnd + 1) - trim + MULTI_HIT_LOOP_NESTED_LEAD_ROWS);
-    return Math.max(0, instructionExecutionOf(events[index]!) - (instructionExecutionOf(events[i]!) + 1) - trim);
+    return Math.max(0, instructionExecutionOf(events[index]!) - (instructionExecutionOf(events[i]!) + 1) - (multiHitLoopNestedEnd(events, index, events[i]!) === null ? plainTrim! : trim));
   }
   return 0;
 }
@@ -4592,8 +4595,16 @@ const REST_SOUND_LEAD_ROWS = 4;
  * btp1: Baton Pass 226 +4 (SE_M_BATON_PASS: attackstring -> ppreduce -> jumpifcantswitch -> attackanimation is a 3-instruction lead; every Baton Pass lab, either side: body SE ROM +0, was +4; T2U / T2V / T2X: 7 windows exactly +4).
  */
 const BODY_SOUND_LEAD_ROWS: ReadonlyMap<number, number> = new Map([[273, 5], [248, 5], [135, 5], [187, 4], [212, 3], [207, 3], [165, -2], [220, 4], [111, 4], [74, 4], [264, 2], [335, 3], [278, 5], [226, 4], [243, 1], [262, 7]]);
+/**
+ * bdy1: Double Kick 24 / Comet Punch 4 hit 2+ body SE (`DoMultiHit`'s attackanimation after the previous loop box, no used-print anchor so no lead) played 2 rows after the ROM's
+ * (labs mechanic-double-kick-*-on damage-matched: hit 1 body = hit SE offset, hit 2 body +2 against its hit SE; lead3-{doublekick,cometpunch}-player-on likewise once the hp bar length
+ * difference is taken out; T2 corpora: Double Kick 8 seeds, Comet Punch t2x 7778 / t2v 192, the hit SEs exact).
+ */
+const MULTI_HIT_LATER_HIT_BODY_SOUND_LEAD_ROWS: ReadonlyMap<number, number> = new Map([[24, 2], [4, 2]]);
 function bdt1BodySoundLead(events: readonly BattleKernelSemanticEvent[], index: number, moveId: number, handoffHeld: boolean): { soundAgeLeadFrames?: number } {
   if (events[index]!.provenance?.sourceLabel === CHARGE_TURN_SCRIPT) return chargeTurnSoundLead(events, index);
+  const laterHitLead = MULTI_HIT_LATER_HIT_BODY_SOUND_LEAD_ROWS.get(moveId);
+  if (laterHitLead !== undefined && events[index]!.provenance?.sourceLabel === "BattleScript_DoMultiHit" && multiHitLoopPreviousBox(events, index) !== null) return { soundAgeLeadFrames: laterHitLead };
   const lead = moveId === MOVE_REST ? REST_SOUND_LEAD_ROWS : BODY_SOUND_LEAD_ROWS.get(moveId);
   if (lead === undefined) return {};
   return { soundAgeLeadFrames: moveId === MOVE_FOCUS_PUNCH ? lead - unheldPrePassRows(handoffHeld) : lead };
