@@ -1553,6 +1553,7 @@ const CONFUSION_OFF_USED_PRINT_TIMING = Object.freeze({
  * (`printstring`, `waitmessage`, `return`; wait release 53 -> `HitFromAtkCanceler` 118 -> used print 121): 64 + 5. MoveUsedIsInLove
  * (`printstring`, `waitmessage`, `status2animation`, `return`; print 9 -> 46, used print 115): the status launch's 3 rows (PRE_MOVE_STATUS_ANIMATION_LEAD_ROWS) + 3.
  */
+const FROZEN_HEAD_SCRIPT = "BattleScript_MoveUsedIsFrozen";
 const CONFUSION_NO_MORE_HEAD_SCRIPT = "BattleScript_MoveUsedIsConfusedNoMore";
 const IN_LOVE_HEAD_SCRIPT = "BattleScript_MoveUsedIsInLove";
 const CONFUSION_NO_MORE_OFF_USED_PRINT_TIMING = Object.freeze({
@@ -1850,6 +1851,16 @@ const PRE_MOVE_PARALYSIS_STATUS_ANIMATION_TIMING = Object.freeze({
   holdFrames: WAITMESSAGE_LONG_HOLD_FRAMES + PRE_MOVE_PARALYSIS_STATUS_ANIMATION_LEAD_ROWS,
 } as const);
 /**
+ * frz1 (Scene ON; ROM labs frz1-{after,first}-s1-on, T2R s5387 d2 / d16 / d18 / d23): `BattleScript_MoveUsedIsFrozen`'s print -> `statusanimation` gap is two rows shorter than
+ * sta3's asleep-fitted 3 (ROM first glyph -> `+0x8` 92 rows in both labs and 94 in the windows, against the engine's 93 / 95 with the transition rule's head start): the head wait ends 64 + 1 rows
+ * after the print, as for the paralysis and in-love heads.
+ */
+export const PRE_MOVE_FROZEN_STATUS_ANIMATION_LEAD_ROWS = 1;
+const PRE_MOVE_FROZEN_STATUS_ANIMATION_TIMING = Object.freeze({
+  minimumFrames: 0,
+  holdFrames: WAITMESSAGE_LONG_HOLD_FRAMES + PRE_MOVE_FROZEN_STATUS_ANIMATION_LEAD_ROWS,
+} as const);
+/**
  * pmk1 (T2 s1415 first-mover "is in love" heads, Scene ON only): the engine's head print -> status-animation gap was 102 rows where the ROM
  * `MoveUsedIsInLove` needs 100, so every SE after it carried +2; the head wait ends 2 rows earlier than sta3's asleep-fitted 3.
  */
@@ -1987,6 +1998,7 @@ function messageTimingFromSourceProvenance(
     if (launch === "B_SCR_OP_STATUS2ANIMATION" || launch === "B_SCR_OP_STATUSANIMATION") {
       if (!sceneOff && event.provenance?.sourceLabel === IN_LOVE_HEAD_SCRIPT) return PRE_MOVE_IN_LOVE_STATUS_ANIMATION_TIMING;
       if (event.provenance?.sourceLabel === "BattleScript_MoveUsedIsParalyzed") return sceneOff ? WAITMESSAGE_LONG_TIMING : PRE_MOVE_PARALYSIS_STATUS_ANIMATION_TIMING;
+      if (!sceneOff && event.provenance?.sourceLabel === FROZEN_HEAD_SCRIPT) return PRE_MOVE_FROZEN_STATUS_ANIMATION_TIMING;
       return !sceneOff && event.provenance?.sourceLabel === CONFUSION_HEAD_SCRIPT ? PRE_MOVE_CONFUSION_STATUS_ANIMATION_TIMING : PRE_MOVE_STATUS_ANIMATION_TIMING;
     }
     if (MOVE_INFLICTED_STATUS_ICON_SCRIPTS.has(event.provenance?.sourceLabel ?? "")) {
@@ -2312,7 +2324,7 @@ const SCENE_OFF_SEMI_INVULNERABLE_HIDE_LEAD = 2;
  * attackcanceler jumps there like MoveUsedIsConfused) instead of the used print, so it is the next action's first print after the MoveEnd receipts: the engine opened it 12 rows before the ROM's first glyph
  * and the press that closes the box (`\p`) landed 17 frames early in the corpus.
  */
-export const ACTION_TRANSITION_NEXT_PRINTS: ReadonlySet<string> = new Set(["STRINGID_USEDMOVE", "STRINGID_PKMNISCONFUSED", "STRINGID_PKMNFASTASLEEP", "STRINGID_PKMNINLOVE", "STRINGID_PKMNHEALEDCONFUSION", "STRINGID_PKMNISPARALYZED", "STRINGID_PKMNLOAFING", "STRINGID_PKMNFLINCHED", "STRINGID_PKMNCANTUSEMOVETAUNT", "STRINGID_PKMNMOVEISDISABLED"]);
+export const ACTION_TRANSITION_NEXT_PRINTS: ReadonlySet<string> = new Set(["STRINGID_USEDMOVE", "STRINGID_PKMNISCONFUSED", "STRINGID_PKMNFASTASLEEP", "STRINGID_PKMNINLOVE", "STRINGID_PKMNHEALEDCONFUSION", "STRINGID_PKMNISPARALYZED", "STRINGID_PKMNISFROZEN", "STRINGID_PKMNLOAFING", "STRINGID_PKMNFLINCHED", "STRINGID_PKMNCANTUSEMOVETAUNT", "STRINGID_PKMNMOVEISDISABLED"]);
 /**
  * chg4 (ROM labs chg4-dig-lightscreen-{on,off}; docs/aud251-s11-scoreboard-refresh.md "chg4"): the first charging turn of Dig / Fly / Solar Beam ... that follows another
  * action in the same turn is a transition print too. Its empty box (BattleScriptFirstChargingTurn's STRINGID_EMPTYSTRING3, u = its execution) is placed as the used print:

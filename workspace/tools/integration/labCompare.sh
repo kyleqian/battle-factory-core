@@ -16,6 +16,7 @@
 #   summary.txt / damage.txt are appended lab by lab as each lab finishes (and each lab prints one "labCompare: K done: SUMMARY ..." line), so a caller's timeout that kills the run still leaves every finished lab's lines in DIR.
 #   --resume DIR: continue an interrupted pass in DIR (implies --out DIR, which must exist; summary.txt / damage.txt are kept, not truncated): a lab whose DIR/<lab>.<scene>.table.txt already has its SUMMARY line is skipped, so a long pass
 #     splits over several calls (same command + --resume DIR; the closing "-- summary" block then lists every lab done so far). A table without a SUMMARY line (killed mid-lab) is redone; add --reuse-rom to reuse its ROM capture.
+#   env LABCMP_WANT_TEXT=REGEX (frz1): with --match-damage the engine seed search also requires a message matching REGEX (a ROM freeze / secondary effect is its own roll).
 #   --no-prints: hide the print first-glyph rows and the PRINTS line (default: shown; ROM sTextPrinters[0] vs the engine's message commands).
 if [ -z "${BASH_VERSION:-}" ]; then  # `sh labCompare.sh` (dash): pipefail / arrays / ${BASH_SOURCE} need bash
   command -v bash >/dev/null 2>&1 && exec bash "$0" "$@"
@@ -108,7 +109,7 @@ for L in "${LABS[@]}"; do
     engine_table "" || { echo "labCompare: engine run failed: $K" >&2; FAIL=1; continue; }
     if [ -n "$MATCHDMG" ] && grep -q "^DAMAGE .*: DIFFERS" "$F.table.txt"; then
       python3 tools/integration/labCompare.py rom-hps "$F.rom.json" > "$F.romhps.json"
-      SEEK=$(node --experimental-strip-types --no-warnings tools/integration/b4mEngine.ts "$N" - --scene "$S" --seek-damage "$F.romhps.json" --seeds "$MAXSEED" 2>&1 | grep -m1 '^\(SEED\|NOSEED\)')
+      SEEK=$(node --experimental-strip-types --no-warnings tools/integration/b4mEngine.ts "$N" - --scene "$S" --seek-damage "$F.romhps.json" --seeds "$MAXSEED" ${LABCMP_WANT_TEXT:+--want-text "$LABCMP_WANT_TEXT"} 2>&1 | grep -m1 '^\(SEED\|NOSEED\)')
       case "$SEEK" in
         "SEED "*) SEED=${SEEK#SEED }
           engine_table "$SEED" || { echo "labCompare: engine re-run with ENGINE_RNG_SEED=$SEED failed: $K" >&2; FAIL=1; continue; }
