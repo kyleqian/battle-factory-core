@@ -1,0 +1,22 @@
+diff --git a/workspace/src/engine/battleResolutionPresentation.ts b/workspace/src/engine/battleResolutionPresentation.ts
+index 74cce0f9b..229798a96 100644
+--- a/workspace/src/engine/battleResolutionPresentation.ts
++++ b/workspace/src/engine/battleResolutionPresentation.ts
+@@ -4910,13 +4910,16 @@ function hpItemAnimationRows(events: readonly BattleKernelSemanticEvent[], index
+   const execution = animation.provenance?.instructionExecution;
+   return execution === undefined || execution - hpExecution - 1 <= HP_ITEM_ANIMATION_COMMAND_LEAD_ROWS ? null : execution - hpExecution - 1 - HP_ITEM_ANIMATION_COMMAND_LEAD_ROWS;
+ }
++// hic3: the holder's Sitrus RemoveItem and a hit target's stat berry End2 restart after the hit's MoveEnds like ItemHeal_Ret (bar = |hp change| + 1, no 28 floor).
++export const HIT_ITEM_RESTART_SCRIPTS: ReadonlySet<string> = new Set(["BattleScript_ItemHealHP_RemoveItem", "BattleScript_BerryStatRaiseEnd2"]);
+ function hpItemRestartAfterHit(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+   const event = events[index]!;
+   const hpExecution = event.provenance?.instructionExecution;
+   if (hpExecution === undefined || BATTLE_SCRIPT_PROGRAM.instructions[event.provenance?.programCounter ?? -1]?.opcodeName !== "B_SCR_OP_DATAHPUPDATE") return false;
+   const animation = events[index + 3];
+   return events[index + 1]?.provenance?.opcodeName === "B_SCR_OP_MOVEEND" && events[index + 2]?.provenance?.opcodeName === "B_SCR_OP_MOVEEND"
+-    && animation?.payload.kind === "animation" && animation.provenance?.programCounter === ITEM_HEAL_RET_PC && (animation.provenance.instructionExecution ?? Infinity) <= hpExecution;
++    && animation?.payload.kind === "animation" && (animation.provenance?.programCounter === ITEM_HEAL_RET_PC || (animation.provenance?.sourceLabel !== undefined && HIT_ITEM_RESTART_SCRIPTS.has(animation.provenance.sourceLabel)))
++    && (animation.provenance?.instructionExecution ?? Infinity) <= hpExecution;
+ }
+ /**
+  * shb1 (Scene ON only; T2 s97 d11 / d12 / d13): the Shell Bell's `playanimation` is HandleBattleAnimation's IsBattleSEPlaying wait like the other gated requests
