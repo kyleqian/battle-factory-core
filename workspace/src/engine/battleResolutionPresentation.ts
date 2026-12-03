@@ -270,10 +270,50 @@ function turnTrapAfterPrintLeadRows(events: readonly BattleKernelSemanticEvent[]
 export const HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES = 15;
 /** etk2 (T2Y s3887 d84-d90, ROM SE 152 trio against the engine's, 7 windows x 5 rows): the second held-item heal of an end turn (its animation directly follows the first heal's `ItemHealHP_Ret` hp bar) launches 6 rows before the restart lead. */
 export const HELD_ITEM_EFFECT_AFTER_ITEM_HEAL_LEAD_ROWS = 6;
-function heldItemEffectAfterItemHealLead(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
+/**
+ * hic5 (T2R s6359 d7, ROM `ItemHealHP_Ret+0x7` 6 rows early in the engine): the same second item after a Sitrus-style first item, whose script ends on its
+ * `removeitem` (`BattleScript_ItemHealHP_RemoveItem`) rather than on the hp-change: the lead is the same 9.
+ */
+export function heldItemEffectAfterItemHealLead(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
   const previous = events[index - 1];
-  return previous?.payload.kind === "hp-change" && previous.provenance?.sourceLabel === "BattleScript_ItemHealHP_Ret"
-    ? HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES - HELD_ITEM_EFFECT_AFTER_ITEM_HEAL_LEAD_ROWS : null;
+  const afterFirstItem = (previous?.payload.kind === "hp-change" && previous.provenance?.sourceLabel === "BattleScript_ItemHealHP_Ret")
+    || (previous?.payload.kind === "set-battler-item" && previous.provenance?.sourceLabel === "BattleScript_ItemHealHP_RemoveItem");
+  return afterFirstItem ? HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES - HELD_ITEM_EFFECT_AFTER_ITEM_HEAL_LEAD_ROWS : null;
+}
+/**
+ * hic5 (ISSUES #219, t2k25 lead 2; ROM probes T2R s9949 d26 / s5089 d8 / s2369 d0 / s8922 d3, T2U s733 d24, saved under .integration/evidence/hic5/): a held-item script that follows a
+ * NON-PRINT-WAIT predecessor starts from the script's own first row, so its `PLAYANIMATION` (`_Ret+0x7`) row is a fixed number of rows after the predecessor's script end, plus the
+ * rows the engine's predecessor command still holds. The item's exec row after the predecessor's MoveEnd is 10 for a heal item (`ItemHealHP_End2` / `_RemoveItem`) and 5 for the White
+ * Herb / a stat berry, so the lead is that count less the engine slack between the item command's start and the ROM MoveEnd (1 row after a paralysis print, 2 after a drag-in). The slack
+ * is not derivable from the kernel receipts, so each predecessor class is one constant (Scene ON only; the caller):
+ * - a full-paralysis print (`BattleScript_MoveUsedIsParalyzed` status animation -> MoveEnd -> an `ItemHealHP_*` heal): 11 (T2R s9949 d26, T2U s733 d24)
+ * - a drag-in print (`STRINGID_PKMNWASDRAGGEDOUT`) -> a heal item: 12 (T2R s5089 d8)
+ * - the Overheat / Psycho Boost self stat drop (`BattleScript_SAtkDown2`) continuing into a White Herb: 6 (T2R s2369 d0)
+ * - the foe's Intimidate send-in print (`BattleScript_IntimidateActivatesLoop`) -> a White Herb: 1 (T2R s8922 d3)
+ */
+export const HELD_ITEM_EFFECT_AFTER_FULL_PARALYSIS_LEAD_FRAMES = 11;
+export const HELD_ITEM_EFFECT_AFTER_DRAG_IN_LEAD_FRAMES = 12;
+export const HELD_ITEM_EFFECT_AFTER_SATK_DOWN2_WHITE_HERB_LEAD_FRAMES = 6;
+export const HELD_ITEM_EFFECT_AFTER_INTIMIDATE_WHITE_HERB_LEAD_FRAMES = 1;
+export function heldItemEffectAfterNonPrintPredecessorLead(events: readonly BattleKernelSemanticEvent[], index: number, baseLead: number): number | null {
+  const label = events[index]!.provenance?.sourceLabel;
+  const heal = label === "BattleScript_ItemHealHP_Ret" || label === ITEM_HEAL_REMOVE_ITEM_SCRIPT;
+  let before = index - 1;
+  while (before >= 0 && events[before]!.provenance?.sourceLabel === "BattleScript_MoveEnd") before -= 1;
+  if (before < 0) return null;
+  const previous = events[before]!;
+  const previousLabel = previous.provenance?.sourceLabel;
+  if (baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES && heal && previous.payload.kind === "status-animation" && previousLabel === "BattleScript_MoveUsedIsParalyzed") {
+    return HELD_ITEM_EFFECT_AFTER_FULL_PARALYSIS_LEAD_FRAMES;
+  }
+  if (baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES && heal && previous.payload.kind === "message" && previous.payload.messageId === "STRINGID_PKMNWASDRAGGEDOUT") {
+    return HELD_ITEM_EFFECT_AFTER_DRAG_IN_LEAD_FRAMES;
+  }
+  if (label === "BattleScript_WhiteHerbRet" && previous.payload.kind === "message") {
+    if (baseLead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && previousLabel === "BattleScript_SAtkDown2") return HELD_ITEM_EFFECT_AFTER_SATK_DOWN2_WHITE_HERB_LEAD_FRAMES;
+    if (baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES && before === index - 1 && previousLabel === "BattleScript_IntimidateActivatesLoop") return HELD_ITEM_EFFECT_AFTER_INTIMIDATE_WHITE_HERB_LEAD_FRAMES;
+  }
+  return null;
 }
 export const HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES = 9;
 /** hie7: the item animation directly after the player's faint-replacement send-in starts on the script's exec row (ROM s2230 d6, s5063 d45: exec -> SE 152 = 8). */
@@ -9068,6 +9108,7 @@ export function projectBattleResolutionCommands(
         : idleWeatherEarlyRows !== undefined && baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES ? baseLead - idleWeatherEarlyRows
         : heldItemEffectAfterWeatherEndPrintLead(events, index) !== null ? heldItemEffectAfterWeatherEndPrintLead(events, index)!
         : heldItemEffectAfterThrashConfusesLead(events, index) !== null ? heldItemEffectAfterThrashConfusesLead(events, index)!
+        : heldItemEffectAfterNonPrintPredecessorLead(events, index, baseLead) !== null ? heldItemEffectAfterNonPrintPredecessorLead(events, index, baseLead)!
         : baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES && heldItemEffectAfterParalysisRemoveItemLead(events, index) !== null ? heldItemEffectAfterParalysisRemoveItemLead(events, index)!
         : baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES
           ? heldItemEffectAfterStatusIconLead(events, index, weatherPrevious) ?? heldItemEffectAfterSpeedBoostPrintLead(events, index) ?? heldItemEffectAfterEnd2PrintLead(events, index)
