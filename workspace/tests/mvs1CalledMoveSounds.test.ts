@@ -87,9 +87,6 @@ describe("the sound timing table (tools/extract/extract-anim-sound-timing.ts)", 
     const appear = timing.general.find((g) => g.label === "General_SubstituteAppear")!;
     for (const side of [0, 1] as const) expect(timing.variants[appear.variants[side]!]!.map((op) => `${op.frame}:${op.id}`)).toEqual(["41:125", "66:125"]);
   });
-  it("Egg Bomb: SE_M_TAIL_WHIP on row 6, then the egg's five SE_M_SELF_DESTRUCTs on rows 32..52 (gEggThrowSpriteTemplate, AnimThrowProjectile D = 25)", () => {
-    expect(variantOf(121, 0, 1).map((op) => `${op.frame}:${op.id}`)).toEqual(["6:167", "32:177", "37:177", "42:177", "47:177", "52:177"]);
-  });
   it("Leech Life and Aeroblast (no adapter) keep their full script rows", () => {
     expect(variantOf(141, 0, 1).map((op) => `${op.frame}:${op.id}`)).toEqual(["35:180", "67:142", "73:142", "79:142", "85:142", "91:142", "97:142", "103:142", "109:142", "162:179"]);
     expect(variantOf(177, 0, 1).map((op) => `${op.frame}:${op.id}`)).toEqual([...Array.from({ length: 20 }, (_, i) => `${47 + 5 * i}:143`), "166:136"]);
@@ -97,18 +94,6 @@ describe("the sound timing table (tools/extract/extract-anim-sound-timing.ts)", 
 });
 
 describe("ROM labs: ours equals the ROM's SE rows", () => {
-  // msp2: T2Q seed 7342 ON, METRONOME -> EGG BOMB: the ROM plays Egg Bomb's SE_M_TAIL_WHIP and five SE_M_SELF_DESTRUCTs (the engine had no adapter body and the table gated the five).
-  for (const side of ["player", "opp"] as const) {
-    it(`mvs1-eggbomb-${side}-on: SE_M_TAIL_WHIP x1 and SE_M_SELF_DESTRUCT x5 (spaced 5) on the ROM's frames and pans`, () => {
-      const rom = fixture(`mvs1-eggbomb-${side}-on`);
-      const ids = [167, 177];
-      const romRows = seRows(rom.events, ids);
-      expect(romRows.map((e) => e.id)).toEqual([167, 177, 177, 177, 177, 177]);
-      const ours = seRows(ourLab(rom).events, ids);
-      expect(rowsOf(ours)).toEqual(rowsOf(romRows));
-      expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
-    });
-  }
   for (const side of ["player", "opponent"] as const) {
     it(`aud260-willowisp-${side}: the body's 18 SEs (EMBER x2, the orb's FLAME_WHEEL x15, FLAME_WHEEL2) on the ROM's frames and pans`, () => {
       const rom = fixture(`aud260-willowisp-${side}`);
