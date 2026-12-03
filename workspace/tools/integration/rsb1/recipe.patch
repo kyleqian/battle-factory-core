@@ -1,0 +1,15 @@
+diff --git a/workspace/src/engine/battleResolutionPresentation.ts b/workspace/src/engine/battleResolutionPresentation.ts
+index 74cce0f9b..71aece0fe 100644
+--- a/workspace/src/engine/battleResolutionPresentation.ts
++++ b/workspace/src/engine/battleResolutionPresentation.ts
+@@ -2769,8 +2769,10 @@ function actionTransitionPauseFrames(
+       anchorExecution = e1;
+     } else {
+       const following = BATTLE_SCRIPT_PROGRAM.instructions[anchor.provenance!.programCounter + 1];
++      // rsb1: BattleScript_SubstituteFade's FADED print `return`s into the caller's critmessage `waitmessage B_WAIT_TIME_LONG` (SUBSTITUTE_FADED_MESSAGE_ID).
+       const wait = following?.opcodeName === "B_SCR_OP_WAITMESSAGE" || following?.opcodeName === "B_SCR_OP_PAUSE"
+         ? ACTION_TRANSITION_WAIT_ROWS[following.operands[0]?.expression ?? ""]
++        : anchor.payload.messageId === SUBSTITUTE_FADED_MESSAGE_ID && following?.opcodeName === "B_SCR_OP_RETURN" ? WAITMESSAGE_LONG_HOLD_FRAMES
+         : undefined;
+       if (wait === undefined) return null;
+       anchorExecution += wait;

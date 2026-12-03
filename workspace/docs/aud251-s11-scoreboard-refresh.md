@@ -1578,3 +1578,27 @@ Measurement and recipe only: `git diff 2029b1d47 -- src tests` is empty at the c
 
 PAPERCUT: `labCompare.sh --reuse-rom` with no matching capture silently starts a ROM probe instead of failing, so an "after" run can cost an extra ROM job.
 PAPERCUT: a base comparison from a detached worktree needs the lab files copied into it by hand (`--rom-from` only reuses the ROM capture).
+
+## rsb1 (S11 sound timing, ISSUES #219; side lane, measurement + recipe only: **RECIPE, NOT APPLIED**)
+
+Base `2029b1d47` (engine src == `ce52cf06d`). Scene ON first (:8012), OFF (:8014) checked. Evidence: `.integration/evidence/rsb1/` (`lab8` / `lab9` ROM + engine before, `lab10` ON after, `lab11-off` / `lab12-off-after`, `census/`), score9 `rsb1-base` -> `rsb1-after` (`SCORE9_HELDOUT=t2q`).
+
+**The lead is one turn shape, not six.** T2R s5211's six Recover turns are three different chains: d11 (-17) is the pure Substitute break (hit -> SubstituteFade -> faded print -> the foe's Recover); d13 / d17 / d21 (-6, -6, -7, Steel Wing / Solar Beam) have a stat-proc chain after the fade and already carry the action-transition pause (a `move-animation b0 mvNone` min 11 / 25 in front of the two MoveEnd sprite-visibility rows); d15 (+59) is a critical hit (three post-fade messages) and d20 (-10) follows an Absorb with no fade at all. Only d11 is fitted. The "extra move-animation + sprite-visibility pair" is the engine's generic action-transition filler (it also appears between plain hits, no Substitute needed); the real defect in d11 is that the filler is MISSING.
+
+**Rule (recipe.patch, `actionTransitionPauseFrames`, `battleResolutionPresentation.ts`, both scenes).** The anchor print is `STRINGID_PKMNSUBSTITUTEFADED` printed by `BattleScript_SubstituteFade` (`printstring; return`): the instruction after the print is `return`, not `waitmessage`, so the transition returned null and the next action's MoveEnd receipts + Recover print opened right after the 64-row hold. The ROM returns into the caller's critmessage `waitmessage B_WAIT_TIME_LONG` (SUBSTITUTE_FADED_MESSAGE_ID's own comment), so the anchor's wait is 64 rows like every other waited print: a 15-row pause (`d + 6 + u`, u = 2) now precedes the receipts. No rule / damage / RNG / event-order change.
+
+**Labs** (`tools/integration/rsb1/mklabs.py`; `rsb1-foe-psy-s1-{on,off}` Psychic breaks the foe's Substitute, `rsb1-foe-psy-sw-s1-{on,off}` Steel Wing; Xatu L50 vs Cradily L50 [Substitute, Substitute, Recover, Recover], lab seed 1, engine seed 15 via `--match-damage`; two A presses after the last turn release the damaged / faded prints, `--frames 3000`). Recover glyph ENG - ROM, ON: Psychic **-17 -> -2** (SE 140 x3 / 179 the same), Steel Wing -6 -> -6 (already has the filler; the stat chain's -6 is a different term); OFF: Psychic print -17 -> -2 (print mass 37 -> 7). The -2 left is the faded print's gate release (engine 2183 vs ROM 2185; T2R s5211 d11 the same, 421 vs 423), a btn2 term, not touched.
+
+**Numbers (score9 `rsb1-base` -> `rsb1-after`, clean tree -> patched tree; the base's T2Q / T2R rows equal `final-t2q-ce52cf06d`).** Only T2R ON moves: mass 2,548 -> **2,488** (-60 = the four Recover SEs of s5211 d11, -17 -> -2; exact 3,874 / offset 911 unchanged), tuning ON sum 9,736 -> 9,676. Every other corpus, both scenes, identical; T2Q (held out, totals only) ON 3,095 / 1,237 / 6 / mass 4,708 and OFF 650 / 122 / 0 / 337 identical before and after. Pin `tests/rsb1SubstituteFadedTransition.test.ts` (recipe-test.patch): passes with the recipe, fails without (`move-animation:32` where the 15-row pause belongs).
+
+**Checks.** Census 0..199 both scenes (`LSD194_CENSUS_JOBS=2`, working tree vs `f7f10ca18`): eventsDigest + error identical 200 / 200 in both scenes (ON 3 type-sequence changes, OFF 0: the folds since `f7f10ca18`, as before this step); against HEAD the recipe changes 0 commands in 200 / 200 battles in both scenes (the shape does not occur in random battles).
+
+**Left.**
+1. d15 (+59): a critical hit breaking the Substitute (three post-fade messages in the engine, the ROM's `HitFromAtkAnimation+0xa` / `+0xb` chain); needs its own crit lab (Razor Leaf / Slash with a seed that crits), not built.
+2. d13 / d17 / d21 (-6 / -6 / -7) and d20 (-10, Absorb -> Recover with no fade): the stat-proc chain / Absorb -> Recover transition, not fitted; the labs `rsb1-foe-psy-sw-s1-*` carry the -6.
+3. The player's Substitute broken by the foe's hit then the player's Recover: no lab built (no corpus evidence beyond the foe side).
+4. The faded print's gate release is 2 rows early in the engine (-2 in every lab and s5211 d11).
+
+PAPERCUT: a lab with no presses after the last turn silently stalls at a Substitute "damaged / faded" print (ROM rows just stop, no warning), and the default `--frames` cuts the ROM capture (the table silently ends); `labCompare.sh` should say so.
+PAPERCUT: the events dump of an engine lab run (`tools/integration/rsb1/events.ts`) has to repeat `b4mEngine.ts`'s seed / stage set-up by hand; `b4mEngine.ts` has no `--events` flag, so a script that diverges from labCompare's `ENGINE_RNG_SEED` path shows a different battle.
+PAPERCUT: `score9.sh` reads the live tree, so applying a patch (even for a second) while a base run is in flight contaminates it with no warning; a run should snapshot `src/` at start.
