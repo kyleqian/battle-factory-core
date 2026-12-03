@@ -1287,3 +1287,37 @@ PAPERCUT: the `t2z-off` score9 evidence dir has dangling symlinks into a deleted
 PAPERCUT: score9 occupies both ROM slots, so lab / probe work has to be finished before it starts.
 PAPERCUT: the `mechanic-*-off` labs reused as ON copies are redundant with `labCompare.sh --scene on`.
 PAPERCUT: the brief asks for `npm test` and `npm run build` green but the step rules forbid both; this step ran `test:gate`, `typecheck` and the importer set instead.
+
+## frz2 (S11 sound timing: the freeze secondary's status icon, ISSUES #219 / #168; side lane)
+
+Scene ON (:8012) first, OFF (:8014) as the control; labs `frz1-{after,first}-s1-{on,off}` (seeds 529 / 751, the frz1 ROM captures reused). Evidence: `.integration/evidence/frz2/` (`importers*.log`, `census/`; score9 in `.integration/evidence/score9/frz2/`; window re-runs `.integration/evidence/frz1/w/`, labs `.integration/evidence/frz1/e3/`). This is frz1's Left 1: the head after a freezing hit (lab -4, T2R s5387 d2 -2, OFF too).
+
+**Cause.** `BattleScript_MoveEffectFreeze` (`statusanimation; printfromtable; waitmessage; goto UpdateEffectStatusIconRet`) has the Burn / Paralysis shape but was not in `MOVE_INFLICTED_STATUS_ICON_SCRIPTS`, so the tnl1 rules (animation -> print +2, print hold +1, icon command 2 rows, and in Scene OFF the 2 extra status rows of `statusIconSecondaryNext`) never applied to it: the print, the icon and everything after were 4 rows early (OFF: freeze print -3, head -4). Burn's first SE is table frame 3, which had hidden the freeze's launch row.
+
+**Rule 1.** `"BattleScript_MoveEffectFreeze"` joins `MOVE_INFLICTED_STATUS_ICON_SCRIPTS` (both scenes). `frz1-after-s1-off` frozen head 1484 -> **1488 (ROM 1488)**, freeze print -3 -> -1; `frz1-after-s1-on` head 1773 -> **1777 (ROM 1777)**, freeze print 1667 (ROM 1668), mass 16 -> **8**. On its own it moved T2R ON 2,086 -> 2,108 (+22): the held-item chain after a freeze icon (T2R s5387 d22: SE 152 x3, 228, 102, ROM 957 / 989 / 1021 / 1053 / 1125) had been fitted to the 4-row-early chain and went +4.
+
+**Rule 2 (`HELD_ITEM_EFFECT_AFTER_FREEZE_ICON_EARLY_ROWS = 4`, ON).** A held-item effect that restarts after the freeze secondary's `status-icon-update` (MoveEnd + 0, two `sprite-visibility` events between) starts 4 rows earlier; s5387 d22 is exact again (957 / 989 / 1021 / 1053 / 1125, was +4). Burn / Paralysis / Poison chains are not touched.
+
+**Labs before -> after (`labCompare.sh`):**
+
+| lab | seed | before | after |
+|---|---|---|---|
+| `frz1-after-s1-on` | 529 | mass 16 (head 1773, ROM 1777) | **8** (head exact, freeze print -1, SE 137 -1, SE 242 -2) |
+| `frz1-first-s1-on` | 751 | 73 | 73 (freeze print exact, SE 137 / 242 -1) |
+| `frz1-after-s1-off` | 529 | 0 (se), head -4, freeze print -3 | 0 (se), **head exact**, freeze print -1 |
+| `frz1-first-s1-off` | 751 | 4 | 4 (freeze print -1) |
+
+**score9 (`SCORE9_HELDOUT=t2q`, base `.integration/evidence/score9/base`):** only T2R moves. ON mass 2,086 -> **2,078**, OFF 193 -> **191** (exact / offset / missing / extra unchanged: 3,887 / 898 / 0 / 0, 878 / 117 / 0 / 0). Every other corpus row byte-equal to base (no window worse); tuning totals no T2P ON 9,274 -> **9,266**, OFF 1,469 -> **1,467**; incl. T2P 9,343 -> **9,335** / 1,473 -> **1,471**. **T2Q (held out, totals only)** unchanged (ON 3,095 / 1,243 / 0 / 0, OFF 650 / 122 / 0 / 0).
+
+**Census 0..199 both scenes** (`LSD194_CENSUS_JOBS=2`, HEAD `4a8193c3a` vs `ce52cf06d`, `tree/` removed): eventsDigest + error identical 200 / 200 in ON and OFF. Commands 189 (ON) / 190 (OFF) battles identical, 10 / 9 changed (hold lengths of the freeze secondary's commands); type-sequence changes 1 per scene, the same seed-26 `pause` of frz1 rule 1 (none added here).
+
+**Pins.** `tests/frz2FreezeSecondary.test.ts` (3 tests, fail 3/3 without the rules): ON freeze print 1667 / SE 137 1548 / head 1777; OFF freeze print 1378 / head 1488; the held-item lead helper (4 after the freeze icon, 0 after Burn). Re-pinned: `frz1FrozenHead` ON after-lab head 1773 -> 1777; the sa125 / sag130 PSN / BRN / PRZ exception lists and the 0x58 poison-burn-paralysis OFF mask gain FRZ (0x78); `off121StatusCommand` reads the OFF freeze status as delta + 2 (class `move-inflicted` [2, 4]). Importer set (340 files) green except `land97IdleLeadRows` (move 121, fails on HEAD before this step too).
+
+**Left.**
+1. **D4-class, stopped here:** the freeze launch row. Both ON labs have SE 137 -1 (SE 242 -1 / -2) after the rule, but T2R s5387 d22 has SE 137 exact (728 / 728); a launch lead of 1 fits the labs and breaks the window by +1. The SE 137 -> SE 242 gap is 25 / 24 / 25 across ROM captures (jitter). |step| <= 2 and inconsistent between labs and window, so not fitted.
+2. The freeze secondary's print is -1 in both scenes (ROM 1668 / 1379, ENG 1667 / 1378); the head after it is exact. Same D4 term as Left 1.
+3. Defrost turn (frz1 Left 2: rows +1 .. +3, `MoveUsedUnfroze` print +1) not touched: `frz1-first-s1-on` is unchanged at 73; it needs its own lab shape (Recover SE +3 after the Unfroze print).
+4. `land97IdleLeadRows.test.ts` still fails on base (move 121), unrelated.
+
+PAPERCUT: the OFF "2 extra status rows" and the "+2 animation -> print" tnl1 rules are keyed by one script-name set, and three census pins (`off121`, `sa125`, `sag130`) repeat their own PSN / BRN / PRZ lists and a 0x58 mask; adding a script to the set needs all four edited.
+PAPERCUT: `lsd194Census.sh` stops at the tool's 580 s with no marker; the second call resumes silently, so the run looks finished when only the first arm is.

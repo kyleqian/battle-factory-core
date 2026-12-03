@@ -208,14 +208,15 @@ describe("off121: the Scene OFF status command on production census routes", () 
     const seen = new Map<string, Set<number>>();
     for (const seed of SEEDS) {
       for (const s of battleStatuses(seed, "off")) {
-        const expected = s.firstAfterUsed ? s.deltaUsed! + 1 : s.deltaPrint;
+        // frz2: a freezing hit's secondary (BattleScript_MoveEffectFreeze) takes the Burn / Paralysis OFF status shape: 2 rows longer (ROM lab frz1-after-s1-off: frozen head 1488)
+        const expected = s.firstAfterUsed ? s.deltaUsed! + 1 : s.deltaPrint + (s.print === "STRINGID_PKMNWASFROZEN" && s.label === "BattleScript_HitFromAtkAnimation" ? 2 : 0);
         expect(s.frames, `${seed} ${s.label} ${s.print}`).toBe(expected);
         const k = classOf(s);
         seen.set(k, (seen.get(k) ?? new Set()).add(s.frames));
       }
     }
     expect(Object.fromEntries([...seen].map(([k, v]) => [k, [...v].sort((a, b) => a - b)]))).toEqual({
-      "faint": [1], "item cure": [35], "move-inflicted": [2], "rest": [38], "sleep turn": [1], "thaw": [1], "wake up": [2],
+      "faint": [1], "item cure": [35], "move-inflicted": [2, 4], "rest": [38], "sleep turn": [1], "thaw": [1], "wake up": [2],
     });
   });
 

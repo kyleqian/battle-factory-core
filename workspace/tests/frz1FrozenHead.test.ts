@@ -39,7 +39,7 @@ function run(name: string, seed: number, scene: "on" | "off"): { se: Record<numb
 
 const CASES: ReadonlyArray<readonly [string, number, number, number, number]> = [
   // lab, engine seed, frozen head first glyph (ROM), SE 137 (ROM), engine head first glyph
-  ["frz1-after-s1-on", 529, 1777, 1869, 1773],
+  ["frz1-after-s1-on", 529, 1777, 1869, 1777],
   ["frz1-first-s1-on", 751, 1152, 1244, 1153],
 ];
 
