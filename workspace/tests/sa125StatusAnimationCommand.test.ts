@@ -367,7 +367,12 @@ describe("sa125: production routes (census seeds, Scene ON vs OFF, same gameplay
         const berryCureSlp = following[0]?.payload.kind === "animation" && following[0].provenance?.sourceLabel === "BattleScript_BerryCureSlpRet" && !afterSleepMove;
         // rhp1: Rest's status write (trysetrest) lasts the Scene OFF pause (ROM rst1-pl-dig-s1-on: status 1181 -> second print 1219 = 38).
         const rest = x.events[at].provenance?.opcodeName === "B_SCR_OP_TRYSETREST";
-        const want = berryCureSlp ? 26 : faintClear ? 1 : rest ? offStatus[k].timing.minimumFrames : animated ? offStatus[k].timing.minimumFrames : wakeUp ? (at === 0 ? Math.max(0, wakeUpExec - 3) : wakeUpRows) : thaw ? thawRows : 32;
+        // syn1: the Synchronize-reflected status (BattleScript_SynchronizeActivates, after the first status's icon update) lasts the animated command's frames plus the ROM rows from the icon request to the animation row, minus the animation's 1 (ROM labs syn1-*).
+        const syncIcon = x.events[at - 1];
+        const synchronize = x.events[at].provenance?.sourceLabel === "BattleScript_SynchronizeActivates" && syncIcon?.payload.kind === "status-icon-update"
+          && x.events[at].provenance.instructionExecution > syncIcon.provenance.instructionExecution;
+        const synchronizeRows = synchronize ? x.events[at].provenance.instructionExecution - syncIcon.provenance.instructionExecution - 1 : 0;
+        const want = synchronize ? offStatus[k].timing.minimumFrames + synchronizeRows : berryCureSlp ? 26 : faintClear ? 1 : rest ? offStatus[k].timing.minimumFrames : animated ? offStatus[k].timing.minimumFrames : wakeUp ? (at === 0 ? Math.max(0, wakeUpExec - 3) : wakeUpRows) : thaw ? thawRows : 32;
         if (wakeUp) wakeUps.push(`${at === 0 ? `head u${wakeUpExec}` : `mid ${wakeUpRows}`}->${x.c.timing.minimumFrames}`);
         expect(x.c.timing.minimumFrames, `seed ${seed} status ${k} ${print}`).toBe(want);
         if (faintClear) faintClears += 1;
