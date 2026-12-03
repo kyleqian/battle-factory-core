@@ -10941,6 +10941,17 @@ export function lockedHandoffAfterWeatherEndDelta(previous: BattleResolutionSegm
   for (const event of previous?.events ?? []) lastLabel = event.provenance?.sourceLabel ?? lastLabel;
   return lastLabel === "BattleScript_SandStormHailEnds" ? -LOCKED_CONTINUATION_AFTER_WEATHER_END_TRIM_ROWS : 0;
 }
+/**
+ * lkr2 (ROM labs lkr2-wish-{iceball,rollout}-{on,off}, T2V s192 d13): the player's locked turn (no menu) right after `BattleScript_WishButFullHp` ("<mon>'s wish came true!" on a full-HP mon,
+ * here the foe's faint replacement). The Wish prints sit between the send-in and the end-of-turn hold, so lkr1's send-in rule does not apply and the fixed handoff leaves the locked turn's
+ * used print and every SE of it 4 rows early in BOTH scenes (lab ON / OFF -4, corpus print -4 / SE -5), on top of the Wish prints' own -2.
+ */
+export const LOCKED_CONTINUATION_AFTER_WISH_BUT_FULL_HP_EXTRA_ROWS = 4;
+export function lockedHandoffAfterWishButFullHpDelta(previous: BattleResolutionSegment | undefined): number {
+  let lastLabel: string | undefined;
+  for (const event of previous?.events ?? []) lastLabel = event.provenance?.sourceLabel ?? lastLabel;
+  return lastLabel === "BattleScript_WishButFullHp" ? LOCKED_CONTINUATION_AFTER_WISH_BUT_FULL_HP_EXTRA_ROWS : 0;
+}
 function endsInWeatherDamage(previous: BattleResolutionSegment | undefined): boolean {
   let lastLabel: string | undefined;
   for (const event of previous?.events ?? []) lastLabel = event.provenance?.sourceLabel ?? lastLabel;
