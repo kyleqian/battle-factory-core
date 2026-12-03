@@ -139,6 +139,10 @@ const trb1NeutralHitStatusPairNext = (commands: any[], i: number): boolean =>
 const prz2PreMoveParalysisOffHold = (c: any, events: any[]): any =>
   c.type === "message" && c.timing?.holdFrames === 64 && events.find((e: any) => e.sequence === c.eventSequence)?.payload.messageId === "STRINGID_PKMNISPARALYZED"
     ? { ...c, timing: { ...c.timing, holdFrames: 65 } } : undefined;
+// frz1: the Scene OFF frozen-solid head print holds the plain 64 (labs frz1-first-s1-off), read at the ON hold 64 + 1 like the paralysis head.
+const frz1FrozenHeadOffHold = (c: any, events: any[]): any =>
+  c.type === "message" && c.timing?.holdFrames === 64 && events.find((e: any) => e.sequence === c.eventSequence)?.payload.messageId === "STRINGID_PKMNISFROZEN"
+    ? { ...c, timing: { ...c.timing, holdFrames: 65 } } : undefined;
 /**
  * Per Scene ON status-animation command of a battle: the path (the print right before it on the after-print paths, else
  * "inflicted"), its order, and the frames from the nearest preceding anchor command (status / message / hp / stat / status-icon,
@@ -165,7 +169,7 @@ function anchors(seed: number): { anchors: Anchor[]; unanchored: number; offAnim
   // pmk1: the Scene OFF "is in love" head (64 + 3 + 3) is read at the ON head hold 64 + 1 as well.
   // cre1: the OFF used print also holds the used move's attackcanceler -> attackstring gap (71 + gap - 1 = 70 / 71 / 72), read at 65 too.
   // prz2: the Scene OFF paralysis head print (64, cnp1) is read at the ON hold 64 + 1 as well (prz2PreMoveParalysisOffHold).
-  const confusionOffHold = (c: any, events: any[]) => prz2PreMoveParalysisOffHold(c, events) ?? (c.type === "message" && (c.timing?.holdFrames === 71 || c.timing?.holdFrames === 67 || c.timing?.holdFrames === 70 || c.timing?.holdFrames === 72)
+  const confusionOffHold = (c: any, events: any[]) => prz2PreMoveParalysisOffHold(c, events) ?? frz1FrozenHeadOffHold(c, events) ?? (c.type === "message" && (c.timing?.holdFrames === 71 || c.timing?.holdFrames === 67 || c.timing?.holdFrames === 70 || c.timing?.holdFrames === 72)
     && events.find((e: any) => e.sequence === c.eventSequence)?.payload.messageId === "STRINGID_PKMNISCONFUSED"
     ? { ...c, timing: { ...c.timing, holdFrames: 65 } }
     : c.type === "message" && (c.timing?.holdFrames === 70 || c.timing?.holdFrames === 67) && events.find((e: any) => e.sequence === c.eventSequence)?.payload.messageId === "STRINGID_PKMNINLOVE"
