@@ -2053,6 +2053,19 @@ function enduredMessageBeforeResultMessage(events: readonly BattleKernelSemantic
   return next?.payload.kind === "message" && next.provenance?.sourceLabel === "BattleScript_HitFromAtkAnimation"
     && (next.payload.messageId === "STRINGID_SUPEREFFECTIVE" || next.payload.messageId === "STRINGID_NOTVERYEFFECTIVE");
 }
+/**
+ * rsb2 (ROM labs rsb1-foe-psy-sw-s1-{on,off}, T2R s5211 d13 / d17 / d21): `BattleScript_SubstituteFade`'s FADED print `return`s into the hit's `critmessage; waitmessage LONG; resultmessage`.
+ * After the faded print's gate the ROM spends the `return`, `critmessage`, the 64-row `waitmessage`, `resultmessage` and the new print's wait row before the effectiveness line's first
+ * glyph: gate -> SE print 68 rows (ROM +0xa ex0 474 -> glyph 542 in all three windows, the lab 2185 -> 2253), the engine's hold put it 64 after the gate (-4 beyond the btn2 gate term).
+ */
+export const SUBSTITUTE_FADED_TO_RESULT_MESSAGE_ROWS = 4;
+function substituteFadedBeforeResultMessage(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  const event = events[index]!;
+  if (event.payload.kind !== "message" || event.payload.messageId !== SUBSTITUTE_FADED_MESSAGE_ID || event.provenance?.sourceLabel !== "BattleScript_SubstituteFade") return false;
+  const next = events[index + 1];
+  return next?.payload.kind === "message" && next.provenance?.sourceLabel === "BattleScript_HitFromAtkAnimation" && next.provenance.opcodeName === "B_SCR_OP_RESULTMESSAGE"
+    && (next.payload.messageId === "STRINGID_SUPEREFFECTIVE" || next.payload.messageId === "STRINGID_NOTVERYEFFECTIVE");
+}
 function critMessageBeforeResultMessage(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
   const event = events[index]!;
   const label = event.provenance?.sourceLabel ?? "";
@@ -8873,7 +8886,7 @@ export function projectBattleResolutionCommands(
                   ?? (WAITMESSAGE_LONG_MESSAGE_IDS.has(payload.messageId) || payload.messageId === SUBSTITUTE_FADED_MESSAGE_ID
                   ? WAITMESSAGE_LONG_TIMING
                   : MESSAGE_TIMING);
-                const critHandoff = critMessageBeforeResultMessage(events, index) || dreamEaterCritMessage(events, index) ? CRIT_TO_RESULT_MESSAGE_HANDOFF_ROWS : enduredMessageBeforeResultMessage(events, index) ? ENDURED_TO_RESULT_MESSAGE_HANDOFF_ROWS : hitAllResultMessageBeforeBox(events, index) ? HIT_ALL_RESULT_TO_BOX_HANDOFF_ROWS : hitAllCritMessageBeforeBox(events, index) ? HIT_ALL_CRIT_TO_BOX_HANDOFF_ROWS : multiHitResultBeforeHitsPrint(events, index) ? MULTI_HIT_RESULT_TO_HITS_PRINT_ROWS : 0;
+                const critHandoff = critMessageBeforeResultMessage(events, index) || dreamEaterCritMessage(events, index) ? CRIT_TO_RESULT_MESSAGE_HANDOFF_ROWS : substituteFadedBeforeResultMessage(events, index) ? SUBSTITUTE_FADED_TO_RESULT_MESSAGE_ROWS : enduredMessageBeforeResultMessage(events, index) ? ENDURED_TO_RESULT_MESSAGE_HANDOFF_ROWS : hitAllResultMessageBeforeBox(events, index) ? HIT_ALL_RESULT_TO_BOX_HANDOFF_ROWS : hitAllCritMessageBeforeBox(events, index) ? HIT_ALL_CRIT_TO_BOX_HANDOFF_ROWS : multiHitResultBeforeHitsPrint(events, index) ? MULTI_HIT_RESULT_TO_HITS_PRINT_ROWS : 0;
                 const timing = focusPunchPrePassMessageTiming(events, index, base, prePassHandoffHeld) ?? safeguardProtectedMessageTiming(events, index, base) ?? tripleKickEndMessageTiming(events, index, base) ?? chargeTurnEmptyBoxTiming(events, index) ?? hitAllLoopEmptyBoxTiming(events, index)
                   ?? (critHandoff > 0 ? Object.freeze({ minimumFrames: base.minimumFrames, holdFrames: base.holdFrames + critHandoff }) : base);
                 if ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 && event.provenance?.sourceLabel === BERRY_CURE_CHOSEN_STATUS_SCRIPT && berryCureAfterSleepIconExecutions(events, index) !== null) {
