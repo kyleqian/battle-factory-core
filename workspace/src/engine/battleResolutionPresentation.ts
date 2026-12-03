@@ -2754,6 +2754,11 @@ function endTurnChainLeadRows(events: readonly BattleKernelSemanticEvent[], inde
  * row is skipped in Scene OFF.
  */
 const ASLEEP_ANCHOR_SCENE_OFF_ROWS = -3;
+/**
+ * rst2 (ROM labs rst2-subhit-rest-player-{on,off}, T2V s3878 d2): after a hit absorbed by a Substitute (`STRINGID_SUBSTITUTEDAMAGED`, a button-gated print) the next action's used print follows the press by 20 rows (press SE 5 ->
+ * SE 5 + 2 the printer's release -> MoveEnd -> the next script's first row -> its print), where the engine's command chain ended 2 rows after the press (no pause at all: the anchor had no wait to count).
+ */
+const SUBSTITUTE_DAMAGED_RELEASE_ROWS = 3;
 const ACTION_TRANSITION_WAIT_ROWS: Readonly<Record<string, number>> = Object.freeze({ B_WAIT_TIME_LONG: WAITMESSAGE_LONG_HOLD_FRAMES });
 
 /**
@@ -2885,6 +2890,10 @@ function actionTransitionPauseFrames(
     if (anchor.payload.messageId === "STRINGID_EMPTYSTRING3") {
       if (hitAllLoopEmptyBoxTiming(events, events.indexOf(anchor)) === null || events[receiptIndex - 1] !== anchor) return null;
       anchorExecution = e1;
+    } else if (anchor.payload.messageId === "STRINGID_SUBSTITUTEDAMAGED") {
+      // rst2: the print comes from `healthbarupdate`; its button gate releases into `datahpupdate`, the hit's HP-update anchor row, plus the release tail.
+      anchorExecution += 1;
+      anchorRows += SUBSTITUTE_DAMAGED_RELEASE_ROWS;
     } else {
       const following = BATTLE_SCRIPT_PROGRAM.instructions[anchor.provenance!.programCounter + 1];
       // rsb1: BattleScript_SubstituteFade's FADED print `return`s into the caller's critmessage `waitmessage B_WAIT_TIME_LONG` (SUBSTITUTE_FADED_MESSAGE_ID).
