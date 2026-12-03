@@ -5,6 +5,13 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-12-03 — hic4 (ts worker): hic3's held-item restart rule landed un-narrowed (T2R ON -73, tuning ON -58; T2 s3738 +15 documented)
+
+- **State:** master, `battleResolutionPresentation.ts` (`HIT_ITEM_RESTART_SCRIPTS`) + `tests/hic3HitItemRestart.test.ts`; score9 `hic4-base` -> `hic4-hic3`, census 0..199 OFF identical / ON only the intended 28 -> 0 floor, typecheck + test:gate green.
+- **Did / Next:** s3738's early hit / SE 136 is a Dig turn-2 shape-A phase residual (corpus step -1 / +1 symmetric, labs split by side), not fitted; see `docs/aud251-s11-scoreboard-refresh.md` "hic4".
+
+---
+
 ## 2026-12-03 — rec6 (ts worker): ywn1 / rsb1 / rsb2 / dvd1 sound-timing recipes landed (458d709d1, d9abf30e8, 1bed9c20f, 0e467191d); hic3 NOT landed
 
 - **State:** master, engine src changed in `battleResolutionPresentation.ts` only; score9 T2R ON 2,548 -> 2,216 / OFF 237 -> 215, all other tuning corpora identical; census 0..199 both scenes eventsDigest identical to `ce52cf06d`; typecheck + test:gate green.
