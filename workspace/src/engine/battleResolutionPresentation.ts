@@ -4899,6 +4899,21 @@ const HP_CUTE_CHARM_TAIL_FRAMES = 10;
 const CUTE_CHARM_SCRIPT = "BattleScript_CuteCharmActivates";
 const CUTE_CHARM_ANIMATION_PRINT_EXTRA_ROWS = 2;
 /**
+ * syn2 (labs syn2-charmrecoil-s5-on, T2Z s6454 d0, Scene ON): a recoil hit into Cute Charm. The recoil print's box ends, then DoRecoil's tail (RecoilEnd) and the MoveEnd
+ * dispatch run 6 script rows (RecoilEnd -> MoveEnd+0 -> CuteCharmActivates+0..) before the status2animation starts: the INFATUATION animation, its SE and every later row are 6 rows later than the plain hit's.
+ */
+const CUTE_CHARM_AFTER_RECOIL_ROWS = 6;
+/** Scene OFF (lab syn2-charmrecoil-s5-off): the same gap is 8 rows, ahead of the Cute Charm print. */
+const CUTE_CHARM_AFTER_RECOIL_ROWS_OFF = 8;
+function cuteCharmAfterRecoilRows(events: readonly BattleKernelSemanticEvent[], index: number, sceneOff = false): number {
+  if (events[index]!.provenance?.sourceLabel !== CUTE_CHARM_SCRIPT) return 0;
+  for (let back = index - 1; back >= Math.max(0, index - 3); back -= 1) {
+    const prior = events[back]!;
+    if (prior.payload.kind === "message" && prior.provenance?.sourceLabel === "BattleScript_DoRecoil") return sceneOff ? CUTE_CHARM_AFTER_RECOIL_ROWS_OFF : CUTE_CHARM_AFTER_RECOIL_ROWS;
+  }
+  return 0;
+}
+/**
  * trb1 (Scene ON; ROM labs rcp2tri-{burn,freeze}-*, fbs1-{flamethrower,fireblast,icebeam,blizzard}-*, T2Z s3815 d14 Tri Attack): a neutral hit (no effectiveness message) into its Burn / Freeze secondary.
  * ROM: after `datahpupdate` (the bar's last row) `BattleScript_HitFromAtkAnimation` runs critmessage, waitmessage, resultmessage, waitmessage and `seteffectwithchance` as five one-row commands (nothing prints on a neutral non-crit hit),
  * then `BattleScript_MoveEffectBurn` / `MoveEffectFreeze` (reached through the Tri Attack random-status branch of SetMoveEffect or through the move's own BRN / FRZ effect byte) starts its `statusanimation` row: the engine's
@@ -9026,6 +9041,7 @@ export function projectBattleResolutionCommands(
         ...(carryBeforeGlyph > 0 ? { leadFrames: (twoTurnSecondPrintLead(events, index, event, beforeRules, actionSnapshot, events[index - 1])?.leadFrames ?? 0) + carryBeforeGlyph } : {}),
         ...(endTurnChainLeadRows(events, index, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0) > 0
           ? { leadFrames: endTurnChainLeadRows(events, index, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0) } : {}),
+        ...((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 && cuteCharmAfterRecoilRows(events, index, true) > 0 ? { leadFrames: cuteCharmAfterRecoilRows(events, index, true) } : {}),
         ...(usedPrintAfterConfusionCureBerryLeadRows(events, index) > 0 ? { leadFrames: usedPrintAfterConfusionCureBerryLeadRows(events, index) } : {}),
         ...(destinyBondTookFoePrintLeadRows(events, index) > 0 ? { leadFrames: destinyBondTookFoePrintLeadRows(events, index) } : {}),
         ...(futureSightCastPrintLeadRows(event, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0) > 0 ? { leadFrames: FUTURE_SIGHT_CAST_PRINT_LEAD_ROWS } : {}),
@@ -9551,7 +9567,7 @@ export function projectBattleResolutionCommands(
       if (animation !== null) {
         const gate = statusAnimationSeGate(events, index);
         const thrashConfusesAnimation = event.provenance?.sourceLabel === THRASH_CONFUSES_SCRIPT;
-        const seGate = gate > 0 ? gate : yawnSleepAnimationLeadRows(event) + (thrashConfusesAnimation ? THRASH_CONFUSES_SE_LEAD_ROWS : 0);
+        const seGate = gate > 0 ? gate : yawnSleepAnimationLeadRows(event) + (thrashConfusesAnimation ? THRASH_CONFUSES_SE_LEAD_ROWS : 0) + cuteCharmAfterRecoilRows(events, index);
         const faintPoison = event.provenance?.sourceLabel === "BattleScript_MoveEffectPoison" && endsAfterFaintPrint(commands);
         commands.push(Object.freeze({
           type: "status-animation",
