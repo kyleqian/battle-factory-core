@@ -1098,3 +1098,26 @@ Base `207d6e02d`. Scene ON (:8012) first, OFF (:8014) checked. Evidence: `.integ
 
 PAPERCUT: `labCompare.sh --match-damage` does not check the crit flag, so a crit lab needs the ROM print row read by hand; a `--match-crit` option would remove that step.
 PAPERCUT: `land97IdleLeadRows` has been red since egb1 and outside `test:gate`, so no step notices it until a full importer run.
+
+## lkr2 (S11 sound timing, the two smaller t2k25 leads; ISSUES #219)
+
+Base `834d824ba`. Scene ON (:8012) and OFF (:8014). Evidence: `.integration/evidence/lkr2/` (labs before / after, `census/`, `an-t2v/`, `an-t2z/`; score9 in `.integration/evidence/score9/lkr2-{base,a}/`). Presentation / sound timing only: no rule, damage, RNG or event-order change. No timing table touched (no iu120 mirror).
+
+**Lead 6 (T2V s192 d13, Ice Ball after a faint replacement plus a Wish print): a real handoff term, not D4.** The locked turn that follows `BattleScript_WishButFullHp` starts 4 rows later than the engine's 15-row handoff in BOTH scenes. `lockedHandoffAfterWishButFullHpDelta` (`battleResolutionPresentation.ts`, `LOCKED_CONTINUATION_AFTER_WISH_BUT_FULL_HP_EXTRA_ROWS = 4`) is added to `handoffFrames` in `factoryRoundBattleOrchestrator.ts` next to lkr1's and ibd1's terms; key = the previous segment's last source label. Labs (`tools/integration/lkr2/mklabs.py`; Wish x4 foe lead, faint, send-in, locked move): `lkr2-wish-{iceball,rollout}-{on,off}`. Ice Ball ON mass 32 -> 4, OFF 18 -> 6; Rollout ON mass 2 (locked print +0 after the Wish print, ROM 2263 = ENG 2263), OFF 4. The Wish prints themselves stay -2 (D4-sized, not fitted).
+
+**Lead 7 (Scene OFF first hit after an in-love / confusion pass): the missing hold is the confusion head -> in-love head print.** In Scene OFF the confusion head print skips its launch and the in-love head that the re-entered attackcanceler reaches next starts later than the engine's wait release: +4 after `MoveUsedIsConfusedNoMore` (T2X s5321 d28, T2Z s3815 d17), +3 after `MoveUsedIsConfused` (T2X s3686 d3, lab turn 2). `preMoveOffConfusionToInLoveHeadExtraRows` adds it to the head print's hold under the OFF hitMarker. The in-love -> cant-attack +1 is D4-sized and cant-attack -> used print is exact: not fitted. ON is already sac1's `PRE_MOVE_CONFUSION_TO_IN_LOVE_HEAD_PRINT_ROWS`. Lab `lov1-confinlove-seismic-off` (engine seed 76): SUMMARY mass 3 -> 0 (4 of 4 exact), turn-2 in-love print -3 -> 0. In that lab the ROM ends the confusion on turn 4 and the engine on turn 3 (the duration is not seed-matched), so each head label meets the other's ROM turn: the head -> in-love gaps, 93 Confused and 104 NoMore, match the ROM's turn for turn once the labels are paired (engine Confused 90 -> 93, engine NoMore 100 -> 104).
+
+**score9 (`SCORE9_HELDOUT=t2q`).** Tuning corpora (no T2P, no T2Q) ON 8,844 -> **8,812** (-32), OFF 1,487 -> **1,454** (-33); T2Q (held out, totals only) ON 4,672 and OFF 337 unchanged. Per corpus: T2V ON 946 -> 914 (s192 172 -> 140), T2V OFF 151 -> 149, T2X OFF 217 -> 196 (s5321 25 -> 13, s3686 24 -> 15), T2Z OFF 123 -> 117 (s3815 20 -> 14), T2R OFF 211 -> 207 (s2341 6 -> 2). Every other corpus identical; none worse. T2V ON s192 exact -3 (cry / battle-controller rows that were exact by coincidence are +-1..2 now: D4 noise inside a window that moved 4 rows).
+
+**Census 0..199 both scenes** (`LSD194_CENSUS_JOBS=2`, HEAD `3c1726ab6` vs `sv-20261202/census-final/{on,off}-ce52cf06d`): eventsDigest + error identical 200 / 200 in both scenes, type-sequence changes 0 (command timing differs from `ce52cf06d` through the earlier steps: ON 36, OFF 7 battles changed); `tree/` deleted.
+
+**Tests.** `tests/lkr2WishLockedHandoff.test.ts` (3; Ice Ball ON 2143 / OFF 2034 vs 2139 / 2030 without the rule) and `tests/lkr2ConfusionToInLoveOff.test.ts` (2; head -> in-love gap 102 / 113 from the command start vs 99 / 109). Both fail with their src patch reverted. All 338 tests/ files importing `battleResolutionPresentation.ts` or `factoryRoundBattleOrchestrator.ts` (8 batches, 2 workers) green, covering lkr1 / ibd1 / randomRoundSoak* / lbrd / aud248 / aud252 / aud262 / sa125 / hse2 (there is no tests/lov1*). `npm run typecheck` clean; `test:gate` 361 files / 2,851 tests green. The brief's closing "npm test and npm run build green" conflicts with the NEVER full `npm test` / `npm run build` rule; the explicit rule was followed.
+
+**Left.**
+1. A `BattleScript_WishButFullHp` that is not preceded by a faint is unlabbed (the rule keys on the label only).
+2. NoMore -> in-love has no clean lab of its own (the lab's duration is not seed-matched); its +4 rests on the corpus ROM rows s5321 / s3815 and the lab's paired gaps.
+3. T2V s192 OFF keeps mass 26 elsewhere (the locked Ice Ball SE at ROM 2043 is now exact; cry rows moved +-2, D4).
+4. The Wish prints (-2) and the in-love -> cant-attack +1 are D4-sized and stay unfitted.
+
+PAPERCUT: `labCompare.sh --match-damage` reports NOSEED for a trace with many random hits; the lab trace had to be cut to 10 loops, and a confusion lab needs `ENGINE_RNG_SEED` pinned by hand because the seed match does not cover the confusion duration.
+PAPERCUT: the `an-*/t2/*.json` symlinks in `.integration/evidence/t2k25/` dangle, so a re-probe needs `T2K4_T2_DIR` pointed at a score9 corpus dir by hand.

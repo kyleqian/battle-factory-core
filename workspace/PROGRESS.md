@@ -5,6 +5,11 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-12-03 — lkr2 (ts worker): locked turn after WishButFullHp +4 (both scenes), Scene OFF confusion head -> in-love head +3 / +4
+
+- **State:** master, `battleResolutionPresentation.ts` + `factoryRoundBattleOrchestrator.ts`, tests `lkr2WishLockedHandoff` / `lkr2ConfusionToInLoveOff`, labs `lkr2-wish-*`; score9 tuning ON 8,844 -> 8,812, OFF 1,487 -> 1,454, T2Q unchanged; census 0..199 identical; typecheck + test:gate green
+- **Did / Next:** Left in `docs/aud251-s11-scoreboard-refresh.md` "lkr2" (WishButFullHp without a faint, NoMore lab, D4-sized Wish prints).
+
 ## 2026-12-03 — hic5 (ts worker): held-item chain leads after non-print predecessors (full paralysis 11, drag-in 12, SAtkDown2 -> White Herb 6, Intimidate -> White Herb 1 / -5, item -> item 9)
 
 - **State:** master, `battleResolutionPresentation.ts` (`heldItemEffectAfterNonPrintPredecessorLead`) + `tests/hic5HeldItemLeads.test.ts` + labs `hic5-intim-wherb-{on,faint-on}`; score9 T2R ON 2,143 -> 1,983, tuning ON 9,415 -> 9,191, T2Q 4,749 -> 4,734, OFF unchanged; census 0..199 identical; typecheck + test:gate green
