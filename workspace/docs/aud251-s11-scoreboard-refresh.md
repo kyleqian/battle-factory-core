@@ -1655,7 +1655,7 @@ Base `9bc89c169` (engine src == `ce52cf06d`, FROZEN). Scene ON first (:8012), OF
 **Left.**
 1. The faded print's gate release is 2 rows early (rsb1 Left 4; now the only term in the four labs, -2): a btn2 gate term, untouched.
 2. d15 (+59, a critical hit breaking the Substitute) and d20 (-10, Absorb -> Recover with no fade): not fitted (rsb1 Left 1 / 2).
-3. d21's -7 (not -6): checked in the corpus window to share the timeline, the extra -1 not isolated (no lab; per-window deltas after the recipe were not probed: the score9 T2R drop of 68 = 4 x 17 SE / print rows).
+3. d21's -7 (not -6): checked in the corpus window to share the timeline, the extra -1 not isolated (no lab; the per-window deltas after the recipe were not probed, only the T2R mass total (-68 ON / -8 OFF) was).
 4. The recipe does not touch the faded print followed by a crit message (`critmessage` prints) or by a stat / ability print (no effectiveness print): only the SUPEREFFECTIVE / NOTVERYEFFECTIVE tail is measured.
 
 PAPERCUT: `score9.sh` writes `.integration/evidence/score9/NAME` relative to the tree it runs from, so a run in a detached worktree leaves its evidence in that worktree's ignored `.integration/` (lost when the worktree is removed unless copied out by hand); a `SCORE9_EVIDENCE_OUT` would help.
