@@ -2,11 +2,11 @@
  "schema": "issue142-shadow-rows/v1",
  "generated": "tools/integration/issue142ShadowRows.ts",
  "summary": {
-  "rows": 238,
+  "rows": 240,
   "needsFix": 128,
   "wronglyDrawn": 6,
   "alreadyCorrect": 40,
-  "notInWindow": 70,
+  "notInWindow": 72,
   "unresolved": 0,
   "needsFixIds": [
    5,
@@ -9846,6 +9846,64 @@
     "windowKind": "denseWindow",
     "body": "normal",
     "added": "supervisor 2026-11-26: Clamp joins the absent ids (window starts after activation, as Bite)"
+   }
+  },
+  {
+   "id": 121,
+   "move": "EGG_BOMB",
+   "orientation": "player",
+   "duration": 97,
+   "activationFrame": 73,
+   "windowStart": 80,
+   "ageOffset": 0,
+   "shadowRow": -7,
+   "inWindow": false,
+   "offsetWindowStartMinusActivation": 7,
+   "drawnRows": [],
+   "partialRows": [],
+   "currentlyDrawn": null,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/eggbomb-player-chansey-opponent-onix.json",
+    "activation": "egb1 (docs/aud251-s11-scoreboard-refresh.md \"egb1\"): idle lead 7 before the dense window (ROM gAnimScriptActive 103 + 1 = idle 7 + live 97), the Bite / Clamp shape",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "supervisor 2026-12-03: Egg Bomb joins the absent ids (window starts after activation, as Clamp)"
+   }
+  },
+  {
+   "id": 121,
+   "move": "EGG_BOMB",
+   "orientation": "opponent",
+   "duration": 97,
+   "activationFrame": 77,
+   "windowStart": 84,
+   "ageOffset": 0,
+   "shadowRow": -7,
+   "inWindow": false,
+   "offsetWindowStartMinusActivation": 7,
+   "drawnRows": [],
+   "partialRows": [],
+   "currentlyDrawn": null,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/eggbomb-opponent-chansey-player-onix.json",
+    "activation": "egb1 (docs/aud251-s11-scoreboard-refresh.md \"egb1\"): idle lead 7 before the dense window (ROM gAnimScriptActive 103 + 1 = idle 7 + live 97), the Bite / Clamp shape",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "supervisor 2026-12-03: Egg Bomb joins the absent ids (window starts after activation, as Clamp)"
    }
   }
  ]
