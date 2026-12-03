@@ -1530,3 +1530,34 @@ Scene ON first (oracle :8012), OFF (:8014) checked. Presentation timing only: no
 PAPERCUT: the lab-compare `--match-damage` search is useless for hand-written `APP_STAGES` labs (`aud242q-iceball5-player-on` is NOSEED with a damage DIFFERS from hit 3), so its turns 3-5 offsets are not timing evidence; there is no equivalent generated lab.
 PAPERCUT: `score9` writes the cell logs and scoreboards under the worktree it ran in, so a baseline run needs its own worktree, which then has to be created with `node_modules` / `reference` symlinks by hand.
 PAPERCUT: `tools/test/test-gate.list` does not list new Tier-1 pins, so `test:gate` does not run them.
+
+## dvd1 (S11 sound timing, ISSUES #219; integration lane, base `2029b1d47` = engine `ce52cf06d`, FROZEN) — RECIPE, NOT APPLIED
+
+Measurement + recipe only: nothing under `src/` or `tests/` changed (`git diff 2029b1d47 -- src tests` is empty at the last commit). Scene ON (:8012) first, OFF (:8014) checked. Evidence: `.integration/evidence/dvd1/` (`lab1` / `lab2` ROM captures, `lab5` / `lab6` after, `lab-off*`, `after-final.md`, `base-wt/` the detached base worktree; git-ignored).
+
+**Lead 3 (T2R s1333 d20, Dig vs Dig, both semi-invulnerable) reproduces in a lab** (`tools/integration/dvd1/mklabs.py`: `dvd1-dig2-{on,off}` Rattata L100 Dig x4 vs Wartortle L50 Dig x4, `dvd1-dig2slow-{on,off}` the player the slower digger, `dvd1-digplain-{on,off}` control, foe Tackle). `dvd1-dig2-on`: SE 141 ENG-ROM -20 and SE 13 -21, identical to the corpus window.
+
+**Root cause, two terms in one print (the second action's `BattleScript_PrintMoveMissed` used print after the other battler's charge print).**
+(a) A charge turn whose target is itself semi-invulnerable emits no MoveEnd `set-battler-sprite-visibility` receipt (`executeTargetVisible`), so `actionTransitionPauseFrames` never fires and the used print opens at the charge print's hold end: the ROM glyph is 30 rows after the charge script resumes (MoveEnd chain 14 rows, SemiInvulnerableTryHit / Miss, 643 -> 673), the engine 0.
+(b) The chb3 chain carry (E - 2 = 8 rows, `chargeChainCarry`) is added as that print's HOLD (`carryAfterGlyph`): hold 44 against the ROM's used -> miss gap 52 (engine 60); digplain's hold is 36.
+
+**Recipe (`tools/integration/dvd1/recipe.patch`, 19 lines, `battleResolutionPresentation.ts`).** For a `PrintMoveMissed` used print that follows a charge-turn print of the OTHER battler with no MoveEnd receipt in between: `leadFrames` = `CHARGE_CHAIN_SEMI_INVULNERABLE_MISS_LEAD_ROWS` (30), and no `carryAfterGlyph` (hold 36). Scene ON only (the carry exists only with animations). `recipe-test.patch` = `tests/dvd1ChargeChainMissLead.test.ts` (2 tests, fail without the recipe: lead 0 / hold 44).
+
+**Numbers (labs, `labCompare --match-damage`, ON, before -> after).** `dvd1-dig2-on` SUMMARY mass 41 -> **3** (SE 141 / SE 13 -20 / -21 -> exact; PRINTS mass 55 -> 0); `dvd1-dig2slow-on` 35 -> **9** (the foe's miss print exact; the rest is a +3 on the player's own charge print hold, not touched); `dvd1-digplain-on` control 25 -> 25.
+**score9** (`SCORE9_HELDOUT=t2q`; base `dvd1-base` on a clean detached worktree at `2029b1d47`, patched `dvd1b`): the only cell that moves is T2R ON: exact 3,874 -> **3,879**, offset 911 -> 906, mass 2,548 -> **2,400** (-148). Every other tuning corpus, both scenes, and T2R OFF are identical to the base (tuning no T2P/T2Q ON mass 9,736 -> **9,588**, OFF 1,513 unchanged). T2Q (held out, totals only): ON 3,095 / 1,237 / missing 6 / mass 4,708 and OFF 650 / 122 / 337, both unchanged.
+**Census** (0..199 both scenes, eventsDigest vs `f7f10ca18`): not run (no time; the change is presentation timing only, no event path).
+
+**Scene OFF is not fitted.** The same print is a constant -9 in both OFF labs (`dvd1-dig2-off`, `dvd1-dig2slow-off`: mass 9, every row after the miss print -9; corpus s1333 -9). A 9-row lead on every OFF `PrintMoveMissed` after a charge print makes both labs exact but costs +419 OFF mass over the tuning corpora (T2 / T2X / T2Z / T2U / T2S / T2R OFF all worse: it also hits ordinary accuracy misses). OFF emits the MoveEnd receipt here and `beforeRules.battlers[].status3` is 0 at the used print, so the engine has no semi-invulnerable predicate at that point; it needs one (e.g. a semantic marker on the SemiInvulnerableMiss path) before an OFF rule is safe.
+
+**Lead 5 (`BattleScript_MoveUsedIsFrozen`, T2R s5387): measured, not fitted, no lab.** `overrides.parties` cannot set a status (BATTLE_LAB.md "Starting HP / status are not a lab field") and a freeze is a 10% Ice Beam roll, so a lab would need a ROM seed scan plus an engine seed that freezes the same turn. Corpus rows (`.integration/evidence/t2q1/an-t2r/p/on/5387-d18.cmp.txt`, `5387-d23.cmp.txt`, ON): the frozen foe's print is ENG +2 against ROM (`MoveUsedIsFrozen+0x3` 8 -> cmd 10), the FRZ status animation SE 137 ENG +3 and SE 242 +2, and the next action's body SEs +4 (SE 183 ROM 291 / ENG 295; SE 160 277 / 281), every window starting after the same SE 5 menu select. Two terms (frozen print start +2..3, next-action body +1 beyond it); neither isolated.
+
+**Left.**
+1. Land `recipe.patch` + `recipe-test.patch` in the next run (apply, `npm run typecheck`, the pin, `test:gate`, then score9 against `dvd1b`); the engine tree is unchanged here.
+2. Scene OFF -9 on the same print (above): needs a semi-invulnerable-miss marker.
+3. `dvd1-dig2slow-on`'s remaining +3 on the player's charge print hold -> next print.
+4. Lead 5 frozen print / body terms (above), needs a lab that can freeze (seed scan).
+5. Census 0..199 for the recipe.
+
+PAPERCUT: `overrides.parties` has no status / HP field, so no lab can start a battler frozen or asleep; a status-start lab needs a deterministic status move or a seed scan.
+PAPERCUT: `beforeRules.battlers[].status3` is 0 at the used-print event of a semi-invulnerable miss, so presentation code cannot tell "the target is underground" from "plain miss" there.
+PAPERCUT: `labCompare` pairs prints by order, so an extra / missing print (the MoveEnd+0x9 row) shows later rows as -42 / -101 "offsets" in OFF tables; read the SE row instead.
