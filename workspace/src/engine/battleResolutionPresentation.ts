@@ -1667,6 +1667,22 @@ function preMoveConfusionToUsedPrintRows(events: readonly BattleKernelSemanticEv
   }
   return 0;
 }
+/**
+ * lkr2 (Scene OFF, ROM T2X s5321 d28 -5 / s3815 T2Z d17 -3 after MoveUsedIsConfusedNoMore, T2X s3686 d3 -4 and lab lov1-confinlove-seismic-off turn 2 after MoveUsedIsConfused): the confusion
+ * head's print skips its launch, and the in-love head that the re-entered attackcanceler reaches next starts its print later than the engine's plain wait release: NoMore +4, Confused +3.
+ */
+export const PRE_MOVE_OFF_CONFUSION_NO_MORE_TO_IN_LOVE_HEAD_EXTRA_ROWS = 4;
+export const PRE_MOVE_OFF_CONFUSION_TO_IN_LOVE_HEAD_EXTRA_ROWS = 3;
+function preMoveOffConfusionToInLoveHeadExtraRows(events: readonly BattleKernelSemanticEvent[], index: number): number {
+  const label = events[index]!.provenance?.sourceLabel;
+  if (label !== CONFUSION_HEAD_SCRIPT && label !== CONFUSION_NO_MORE_HEAD_SCRIPT) return 0;
+  for (let next = index + 1; next < events.length; next += 1) {
+    if (events[next]!.payload.kind !== "message") continue;
+    if (events[next]!.provenance?.sourceLabel !== IN_LOVE_HEAD_SCRIPT) return 0;
+    return label === CONFUSION_NO_MORE_HEAD_SCRIPT ? PRE_MOVE_OFF_CONFUSION_NO_MORE_TO_IN_LOVE_HEAD_EXTRA_ROWS : PRE_MOVE_OFF_CONFUSION_TO_IN_LOVE_HEAD_EXTRA_ROWS;
+  }
+  return 0;
+}
 function preMoveOffUsedPrintTiming(events: readonly BattleKernelSemanticEvent[], index: number): BattleMessageTiming | null {
   const label = events[index]!.provenance?.sourceLabel;
   const timing = label === CONFUSION_HEAD_SCRIPT ? CONFUSION_OFF_USED_PRINT_TIMING
@@ -8980,6 +8996,10 @@ export function projectBattleResolutionCommands(
                 if ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 && event.provenance?.sourceLabel === MULTI_HIT_LOOP_NESTED_ITEM_HEAL && multiHitLoopOffNestedBox(events, index) === null && itemHealAfterHitAllLoop(events, index)
                   && heldItemEffectOffHoldFrames(events, index, false) !== null) {
                   return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + HIT_ALL_LOOP_ITEM_HEAL_OFF_PRINT_EARLY_ROWS });
+                }
+                if ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0) {
+                  const confusionToInLove = preMoveOffConfusionToInLoveHeadExtraRows(events, index);
+                  if (confusionToInLove > 0) return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + confusionToInLove });
                 }
                 const whiteHerbTail = whiteHerbNextUsedPrintTailRows(events, index);
                 if (whiteHerbTail > 0) return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + whiteHerbTail });
