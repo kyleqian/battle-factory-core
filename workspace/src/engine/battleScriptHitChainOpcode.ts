@@ -4624,6 +4624,11 @@ function createCleareffectsonfaintOpcodeHandler(
           disabledMove: 0,
           disableTimer: 0,
           disableTimerStartValue: 0,
+          // battle_main.c:3283: memset of the whole DisableStruct. The end-turn ENCORE tick (battle_util.c:1719-1735) has no hp guard and runs after a poison/burn KO.
+          encoredMove: 0,
+          encoredMovePos: 0,
+          encoreTimer: 0,
+          encoreTimerStartValue: 0,
           perishSongTimer: 0,
           perishSongTimerStartValue: 0,
           usedDisabledMove: 0 as const,
