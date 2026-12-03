@@ -1357,3 +1357,40 @@ Tested code commit `e59d48b6d8f87fb9adbbba34ea07bfdc56ac8cf8`, tree `17cfdf50137
 PAPERCUT: a lab trace needs an explicit A for every button-gated print (the ROM stops at the ▼ cursor and the lab then silently measures nothing after it); `tools/battle-lab/README.md` does not say which prints are gated.
 PAPERCUT: `lsd194Census.sh` leaves ~866 MB `tree/` per arm until `LSD194_FINAL=1`; a four-arm comparison needs ~3.5 GB of the worktree's disk.
 PAPERCUT: `labCompare.sh` has no "engine at another ref" switch; a before/after for a `src/` change means `git checkout <ref> -- <file>` and back by hand.
+
+## bdy1 (S11 sound timing, ISSUES #219; side lane, base `fe7ce465e`, engine frozen at `ce52cf06d` for the census) — per-MOVE body sound leads
+
+Scene ON (:8012) measured first, OFF (:8014) checked. Evidence: `.integration/evidence/bdy1/` (`rank.py` / `rank2.py` / `mv.py` / `perwin.py` / `drift.py` over the t2k26 `attr-*.json`; `labs-*` labCompare runs; `census/`, `census2/`; `importers*.log`); score9 `bdybase` (HEAD `fe7ce465e`) -> `bdyfinal` (`SCORE9_HELDOUT=t2q`). No T2Q window was read.
+
+**Ranking (step 1).** Offset move-animation SE rows with |step| >= 3 over the eleven tuning corpora, by (move, SE, side), mass and number of seeds sharing a constant. Result: **no move body has a constant |step| >= 3 on its first row in 3 or more seeds.** First body rows are almost all exact; the mass left is D4 (±1 / ±2), single-seed carried offsets (Rock Slide's 40-row +4 in one T2R seed) and mixed-sign rows (Confuse Ray, Struggle, Solar Beam, Spark: not fittable). The consistent constants sit at **hit 2+ of the DoMultiHit loop**:
+
+| move | rows | seeds | what |
+|---|---|---|---|
+| Double Kick 24 (SE 123) | hit 2 body SE +2, hit SE +0 | 8 (t2x 7778, t2y 2411, t2w 3165, ...) | body only |
+| Comet Punch 4 (SE 139) | hits 2..5 body SE +2 (not cumulative), hit SE +0 | t2x 7778, t2v 192 | body only |
+| Spike Cannon 131 (SE 160 / 166, hit 13 / 12) | every SE of hit k is +2k | T2R 384, 2540 | whole later hit late |
+
+The lse3 list (Absorb, Mega Drain, Counter, Revenge) is command timing already in the shape-A sets; Recycle / Razor Wind are lse4 gap-print. Same-sign ±1 on Shadow Ball, Psychic, Dream Eater, Crunch, Mud-Slap, Destiny Bond, Blizzard is D4-class and not fitted (no >= 3 step, no lab shape).
+
+**Rule 1: Spike Cannon trim 7 on the plain loop** (`MULTI_HIT_LOOP_PLAIN_TRIM_7_MOVE_IDS`). The script `Move_SPIKE_CANNON` is the Twineedle / Pin Missile / Rock Blast shape: ROM hit spacing is 151 rows (SE 160 at 110 / 261 / 412 in `mechanic-spike-cannon-player-omastar-opponent-onix`), the engine's 153 (trim 5 drifts +2 per hit, the mhl1 note). With trim 7 the player-side lab goes mass 42 -> 0 (21 / 21 exact), `mhs1-spikecannon-pfirst-on` 26 -> 6 and the opponent-side lab 24 -> 12 (the rest is the lab's Tackle with no live body adapter, not this rule); `aud242r-spikecannon-player-on` stays exact; OFF labs (4 / 4, 3 / 3, 3 / 3, 2 / 2) unchanged. **Not applied behind another script's receipts between the hits** (`multiHitLoopNestedEnd`): T2X s5654's Spike Cannon with a `General_*` chain between hits is exact on trim 5 (+0 / -1 constant) and went 2 rows early per hit (+152 mass) with trim 7 in the first attempt; that path keeps trim 5.
+
+**Rule 2: Double Kick / Comet Punch hit 2+ body sound lead 2** (`MULTI_HIT_LATER_HIT_BODY_SOUND_LEAD_ROWS`, `soundAgeLeadFrames`, only for `BattleScript_DoMultiHit` hits that follow a loop box). Hit 2+ has no used-print anchor, so no lead and no tail; its body SE sat 2 rows after the ROM's with its own hit SE exact. Labs: `mechanic-double-kick-player-nidorina-opponent-onix` (damage-matched): body -> hit SE 28 / 28 in the ROM, the engine 28 / 26 before, 28 / 28 now (the labs' common -21 is the first Tackle's missing body adapter, not this); `lead3-doublekick-player-on` / `lead3-cometpunch-player-on` read hit-2 body -1 / +4 against hit SE -3 / +2 because their hp bars differ in length (ROM -57 / ENG -54, ROM -24 / ENG -26), which is the same +2 body against hit once the bar shift is taken out; they are not fitted on. No ROM lab with matching damage exists for Comet Punch (`--match-damage` NOSEED for both orientations); the rule rests on the lab shape above plus the corpus (hits 2..5 all +2, two seeds), the same constant as Double Kick. Scene OFF plays no body SE for these moves (OFF corpus rows are hit SEs only), so OFF is unchanged by construction.
+
+**Pins.** `tests/bdy1MultiHitBodySound.test.ts` (2 tests, 2 / 2 fail without their rule): Spike Cannon's 21 SE rows on the ROM frames (110 .. 474); Double Kick's body -> hit SE gaps 28 / 28.
+
+**Not changed.** `src/engine/moveAnimSounds.ts`, `battle-sounds.json` (`battleSoundTable.ts --check` current: no table row changed, the script rows already matched), `lse2BodySoundAgeShift`, `HPD8_SHAPE_A_MOVE_IDS`; msp2's no-adapter body sounds (59865e22c) not restored.
+
+### Verification
+
+Code commits `5f527d351` (both rules) and `f5c226778` (Spike Cannon plain-loop restriction); tested tree `f5c226778`.
+
+- **score9** (`SCORE9_HELDOUT=t2q`, `--base bdybase`): tuning corpora ON 8,583 -> 8,119 (**-464**: T2R 1,523 -> 1,101 (-422), T2X 631 -> 617 (-14), T2V 890 -> 876 (-14), T2T 399 -> 391 (-8), T2W 1,077 -> 1,073 (-4), T2Y 594 -> 592 (-2), exact +104), OFF 1,438 -> 1,438; T2Q held out ON 4,528 -> 4,528, OFF 288 -> 288; every other corpus +0 in both scenes. (An intermediate run with trim 7 on every Spike Cannon hit read T2X +158 from s5654: that is the nested-receipt exception above.)
+- **Census 0..199, both scenes** (`LSD194_CENSUS_JOBS`, seeds 0..199): eventsDigest + error identical 200 / 200 vs `ce52cf06d` (ON and OFF); the one type-sequence difference (seed 26) is already in the base. Against the first bdy1 commit `5f527d351` the final tree is byte-identical in OFF and differs in 1 ON battle (the restriction). `tree/` deleted.
+- **Tests**: 311 files of the `battleResolutionPresentation.ts` importers + `hic*`, `randomRoundSoak*`, `lbrd*`, `land97IdleLeadRows`, `liveShadowRows`, `iu120RowsMirror`, `aud248` / `aud252*` / `aud262`, the pin (eight chunks, 2 vitest workers): 311 / 311 files, 2,362 tests green; `npm run test:gate` 361 files / 2,851 tests green; `battleSoundTable.ts --check` current. `npm run typecheck` fails on `tests/ptk1TickAfterTickOff.test.ts(22,71)` (TS2352, a `readonly` command array cast; ptk1's commit `fe7ce465e`, untouched here); nothing in this step's files.
+
+**Left.** (1) Triple Kick hit 3 (T2 s8108, -4 body and hit together, one seed) and Rock Blast s2058 (-3 constant on all three hits, one seed): carried offsets, no constant across seeds. (2) Comet Punch has no damage-matched ROM lab; a lab with a seed that reproduces the ROM rolls (or a Comet Punch lab whose first move has a body adapter) would pin hits 3..5 in the ROM too. (3) Double Slap, Fury Attack, Pin Missile, Barrage, Bonemerang have no corpus window with a hit 2+ body SE here. (4) The +/-1 same-sign body rows listed above stay D4-class.
+
+PAPERCUT: `labCompare.sh --match-damage` is engine-only and `--reuse-rom` needs `--rom-from` for every earlier run dir by hand; a "re-run these labs on the changed engine" needs the dirs listed twice.
+PAPERCUT: `lead3-*` / `mhs1-*` hand-written labs ignore `ENGINE_RNG_SEED`, so a damage difference (hp bar length) shifts every later row and the lab cannot say whether a +2 is the bar or the rule; only labs without `APP_STAGES` can be damage-matched.
+PAPERCUT: the brief says `npm test` and `npm run build` green before finishing but the step rules forbid both; this step ran `test:gate`, `typecheck` and the importer set instead.
+PAPERCUT: `npm run typecheck` is red at HEAD (`fe7ce465e`, ptk1's test cast); a worker cannot tell its own typecheck regressions from the base's without a separate base run.
