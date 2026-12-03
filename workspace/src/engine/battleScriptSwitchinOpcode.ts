@@ -159,7 +159,7 @@ export const ABILITY_SYMBOLS = Object.freeze([
 const ABILITY_ID_BY_SYMBOL = new Map(ABILITY_SYMBOLS.map((symbol, id) => [symbol, id]));
 
 /** gSpeciesInfo[species].types -- species-types.json is indexed by (speciesId - 1). */
-function resolveSpeciesTypes(species: number): readonly [string, string] | null {
+export function resolveSpeciesTypes(species: number): readonly [string, string] | null {
   const row = SPECIES_TYPES_ROWS[species - 1];
   return row ? row.types : null;
 }

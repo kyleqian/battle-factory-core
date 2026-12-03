@@ -3966,6 +3966,17 @@ describe("production cleareffectsonfaint (Cmd_cleareffectsonfaint) dispatch", ()
     },
   );
 
+  // FaintClearSetData (battle_main.c:3350-3351) puts the species' own types back. The AI's replacement scorer reads the fainted battler's types for STAB
+  // (battle_ai_switch_items.c, TypeCalc); a Color Change Kecleon that Crunch had turned Dark and EQ then KO'd must score as Normal.
+  // ROM round hunt 20261203, seed 2001518 battle 0 (docs/parity-mac/round-hunt-20261203.md).
+  it("puts the species' own types back on the fainted battler (a Color Change / Conversion type no longer stays)", () => {
+    const rc = context(0, {}, {}, { hp: 0, species: 317, types: ["TYPE_DARK", "TYPE_DARK"] });
+    const { result } = stepAtProgramCounter(cleareffectsonfaintTargetPc, rc);
+    if (result.kind !== "advanced") throw new Error(`expected advance, got ${result.kind}`);
+    expect(result.state.rulesContext.battlers[1]!.types).toEqual(["TYPE_NORMAL", "TYPE_NORMAL"]);
+    expect(result.state.rulesContext.battlers[0]!.types).toEqual(rc.battlers[0]!.types);
+  });
+
   // docs/parity-mac/faint-party-status.md: BtlController_EmitSetMonData(REQUEST_STATUS_BATTLE, 0) (battle_script_commands.c:3071-3073) clears the PARTY
   // Pokemon's status with the battler's. The engine's party record kept the last status of a fainted Pokemon (the ROM's party read 0 in every
   // wide-compare battle with a statused faint, for example ROM seeds 10 and 12).

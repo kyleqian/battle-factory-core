@@ -113,6 +113,7 @@ import {
   STAT_SPEED,
 } from "./battleScriptStatBuffs.ts";
 import { cancelBattleScriptMultiTurnMoves } from "./battleScriptMultiTurnCancellation.ts";
+import { resolveSpeciesTypes } from "./battleScriptSwitchinOpcode.ts";
 
 type MoveRow = Readonly<{
   id: number;
@@ -4572,9 +4573,7 @@ function replaceAt<T extends readonly number[]>(values: T, index: number, value:
  * zeroes (isFirstTurn, truantSwitchInHack,
  * ProtectStruct's noValidMoves/fleeType/physicalDmg/
  * specialDmg/physicalBattlerId/specialBattlerId), gActionSelectionCursor/
- * gMoveSelectionCursor, the species-base `types` reassignment (this engine
- * has no code path that ever moves `types`
- * away from base, so leaving it untouched is exactly equivalent), and
+ * gMoveSelectionCursor, and
  * ClearBattlerMoveHistory/ClearBattlerAbilityHistory (a wholly separate
  * AI-history structure) all have no reader anywhere in this engine's
  * currently modeled scope and are not tracked, matching this file's existing
@@ -4611,6 +4610,8 @@ function createCleareffectsonfaintOpcodeHandler(
           status1: clearsStatus1 ? 0 : candidate.status1,
           status2: 0,
           status3: 0,
+          // battle_main.c:3350-3351: the species' own types again (Color Change / Conversion / Camouflage moved them); the replacement scorer's STAB reads them.
+          types: resolveSpeciesTypes(candidate.species) ?? candidate.types,
           substituteHP: 0,
           statStages: DEFAULT_STAT_STAGES,
           rolloutTimer: 0,
