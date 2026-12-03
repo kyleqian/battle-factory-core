@@ -1265,3 +1265,25 @@ PAPERCUT: a probe's `cmp.txt` span runs into the following decisions and `sepair
 PAPERCUT: `probe.sh`'s default SPAN cuts late windows (a re-probe needs an explicit `SPAN`).
 PAPERCUT: `score9.sh --wait` prints no mass unless `--base` is given.
 PAPERCUT: `grep -P` / `ugrep` hit the complexity limit on `.{0,200}` patterns over `cmp.txt` rows; the tables need a Python helper.
+
+## syn1 (ts worker): t2k26 leads 1 and 4 (Synchronize-reflected status SE ON, Speed Boost after a resisted hit ON)
+
+Base: master 17c4ed1c7 (engine 8bc2ff2d4). Commits b6d0453f3 (both rules, 2 pins, labs, `tools/integration/syn1/mklab.py`) and 94528ae3e (sa125 SA3 exception). Evidence under `.integration/evidence/syn1/` (labs `lab0..lab9`, score9 `.integration/evidence/score9/syn1`, census `census/`).
+
+1. **Synchronize-reflected status SE (lead 1).** The `status` command between the first status's `UpdateEffectStatusIconRet` and the reflected `MoveEffectParalysis/Poison/Burn` animation was the flat 2 rows; the ROM runs the rest of the first script, MoveEnd and `BattleScript_SynchronizeActivates` in between (T2Z s235 d0 Thunder Wave: SE 119 8 rows early). `synchronizeStatusLeadRows` adds the instruction-execution gap from the icon request (+1 OFF, -1 ON: the ON animation's minimum already carries its rows) to the `set-battler-status-data` timing when its `sourceLabel` is `BattleScript_SynchronizeActivates` and the previous event is `status-icon-update`. Labs (Snorlax with Thick Fat; the old Immunity / Flash Fire copies prevent the reflection): `syn1-synchronize-thunderwave-on` (ON SE 119 211 / 373 exact, was -8), `syn1-toxic-s1-on` (ON SE 148 629..699 exact), `syn1-willowisp-s1-on` (ON SE 144 442 / 578 exact), damaging variants `syn1-bodyslam-s{1..7}-on` (ROM seed scan; s4 with `ENGINE_RNG_SEED=45 LABCMP_WANT_TEXT=paralyzed` exact). Scene OFF (T2Z s235 d0 probed OFF, `t2k26/off/t2z`): the same rule gives the sync prints exact (thunderwave, toxic, willowisp OFF prints exact).
+2. **Speed Boost SE 239 -9 (lead 4).** T2X s4037 d20's predecessor is a NOT VERY EFFECTIVE hit on the holder (Karate Chop onto Ninjask), not a miss (spb2) or a super-effective hit (spk1). Lab `syn1-nve-plr-ninjask-on`: ON SE 239 584 (engine 575, -9), print 658 (647, -11); OFF -2 / -2. `speedBoostAfterSuperEffectiveHead` became `speedBoostAfterEffectivenessHead` (STRINGID_SUPEREFFECTIVE or STRINGID_NOTVERYEFFECTIVE head): ON pause 9 + print hold 2 and the OFF +2 dispatch rows; the lab is exact in both scenes, `spk1-se-plr-ninjask-on` rows are unchanged (byte-identical tables).
+
+Pins: `tests/syn1SynchronizeStatusLead.test.ts` (3 ROM-row pins, fail without the rule), `tests/syn1NveSpeedBoost.test.ts` (fails without the rule); `tests/sa125StatusAnimationCommand.test.ts` SA3 names the new Synchronize exception (ON status = the animated frames + the ROM icon-to-animation gap).
+
+Numbers (`SCORE9_HELDOUT=t2q ... syn1 both` vs t2k26): tuning incl. T2P ON mass 8,707 -> 8,678 (-29), OFF 1,436 -> 1,434 (-2); T2X ON -9 (OFF -2), T2Z ON -8, T2W ON -6, T2V ON -6; every other tuning corpus +0; T2Q (held out) ON 4,672 -> 4,528 (-144, exact +18), OFF 337 unchanged. Census 0..199: eventsDigest identical 200/200 in both scenes vs ce52cf06d (and vs 17c4ed1c7: 3 changed battles per scene, no type-sequence change; the 1 type-sequence difference vs ce52cf06d, ON seed 26, is already in 17c4ed1c7).
+
+Left:
+- T2Z s6454 d0 (Double-Edge Synchronize, -6) was not probed by itself; the Body Slam labs cover the damaging case.
+- Synchronize reflected status prevented (PSNPrevention / BRNPrevention print) is -41 / -43 ON in the labs.
+- The second OFF end-turn poison / burn tick is -10 (ROM interval 110, engine 100), independent of Synchronize.
+- `syn1-speedboost-on` (Splash as the status move) is unusable: Splash has no Scene ON body adapter, so no ON copy of `mechanic-endturn-speedboost-off` exists.
+
+PAPERCUT: the `t2z-off` score9 evidence dir has dangling symlinks into a deleted worktree (`probe.sh` reports missing `235-off.drive.json`); `t2k26/off/t2z` works.
+PAPERCUT: score9 occupies both ROM slots, so lab / probe work has to be finished before it starts.
+PAPERCUT: the `mechanic-*-off` labs reused as ON copies are redundant with `labCompare.sh --scene on`.
+PAPERCUT: the brief asks for `npm test` and `npm run build` green but the step rules forbid both; this step ran `test:gate`, `typecheck` and the importer set instead.

@@ -5,6 +5,13 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-12-03 — syn1 (ts worker): Synchronize-reflected status SE lead + Speed Boost after a resisted hit (Scene ON)
+
+- **State:** master b6d0453f3 / 94528ae3e, `battleResolutionPresentation.ts`, tests `syn1SynchronizeStatusLead` / `syn1NveSpeedBoost`, labs `syn1-*`; score9 tuning ON 8,707 -> 8,678, OFF 1,436 -> 1,434, T2Q ON 4,672 -> 4,528, census digests identical
+- **Did / Next:** Left in `docs/aud251-s11-scoreboard-refresh.md` "syn1" (Synchronize-prevented print, OFF 2nd poison tick -10, s6454 unprobed).
+
+---
+
 ## 2026-12-03 — lkr2 (ts worker): locked turn after WishButFullHp +4 (both scenes), Scene OFF confusion head -> in-love head +3 / +4
 
 - **State:** master, `battleResolutionPresentation.ts` + `factoryRoundBattleOrchestrator.ts`, tests `lkr2WishLockedHandoff` / `lkr2ConfusionToInLoveOff`, labs `lkr2-wish-*`; score9 tuning ON 8,844 -> 8,812, OFF 1,487 -> 1,454, T2Q unchanged; census 0..199 identical; typecheck + test:gate green
