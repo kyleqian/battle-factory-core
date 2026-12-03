@@ -19,7 +19,7 @@ function tickLeads(lab: string, scene: "on" | "off", pattern: string): Array<num
   for (const advance of traceAdvances(request.trace.segments as never)) {
     state = tick(state, advance.buttons);
     const resolution = state.factoryRoundBattleOrchestrator?.battleResolutionPresentation as BattleResolutionPresentationState | null | undefined;
-    for (const segment of resolution?.segments ?? []) for (const c of segment.commands as Command[]) if (c.type === "message" && (c.lines ?? []).join(" ").includes(pattern) && !seen.includes(c)) seen.push(c);
+    for (const segment of resolution?.segments ?? []) for (const c of segment.commands as unknown as Command[]) if (c.type === "message" && (c.lines ?? []).join(" ").includes(pattern) && !seen.includes(c)) seen.push(c);
   }
   return seen.map((c) => c.leadFrames ?? null);
 }
