@@ -675,7 +675,7 @@ function multiHitLoopAfterBox(events: readonly BattleKernelSemanticEvent[], inde
   for (let i = index - 1; i >= 0; i -= 1) {
     if (events[i]!.payload.kind !== "message") continue;
     if (skipNestedHeal && events[i]!.provenance?.sourceLabel === MULTI_HIT_LOOP_NESTED_ITEM_HEAL) continue;
-    if (events[i]!.provenance?.sourceLabel === label && events[i]!.provenance?.opcodeName === "B_SCR_OP_CRITMESSAGE") continue;
+    if (events[i]!.provenance?.sourceLabel === label && events[i]!.provenance?.opcodeName === "B_SCR_OP_CRITMESSAGE" && !multiHitLoopSceneOff(events, index)) continue;
     return events[i]!.provenance?.sourceLabel === label && (events[i]!.payload as { messageId?: string }).messageId === "STRINGID_EMPTYSTRING3";
   }
   return false;
@@ -838,7 +838,8 @@ function hitAllResultMessageBeforeBox(events: readonly BattleKernelSemanticEvent
   const label = event?.provenance?.sourceLabel ?? "";
   if (event === undefined || event.payload.kind !== "message" || event.provenance?.opcodeName !== "B_SCR_OP_RESULTMESSAGE" || !HIT_ALL_LOOP_SCRIPTS.has(label)) return false;
   const next = events[index + 1];
-  return next?.payload.kind === "message" && next.payload.messageId === "STRINGID_EMPTYSTRING3" && next.provenance?.sourceLabel === label;
+  return next?.payload.kind === "message" && next.payload.messageId === "STRINGID_EMPTYSTRING3" && next.provenance?.sourceLabel === label
+    && !multiHitLoopSceneOff(events, index) && !multiHitLoopContinues(events, index + 1);
 }
 /**
  * btn2 (t2k17 lead 7; ROM lab btn2-eq-ice-crit-pl-s15-on, engine seed 1988; T2 s6079 d0, T2Y s4287 d23): a hit-all loop's crit print with no effectiveness print runs
@@ -852,7 +853,8 @@ function hitAllCritMessageBeforeBox(events: readonly BattleKernelSemanticEvent[]
   const label = event?.provenance?.sourceLabel ?? "";
   if (event === undefined || event.payload.kind !== "message" || event.payload.messageId !== "STRINGID_CRITICALHIT" || !HIT_ALL_LOOP_SCRIPTS.has(label)) return false;
   const next = events[index + 1];
-  return next?.payload.kind === "message" && next.payload.messageId === "STRINGID_EMPTYSTRING3" && next.provenance?.sourceLabel === label;
+  return next?.payload.kind === "message" && next.payload.messageId === "STRINGID_EMPTYSTRING3" && next.provenance?.sourceLabel === label
+    && !multiHitLoopSceneOff(events, index) && !multiHitLoopContinues(events, index + 1);
 }
 const CHARGE_TURN_EMPTY_BOX_ROW_TIMING = Object.freeze({ minimumFrames: 1, holdFrames: 0 });
 
@@ -2177,7 +2179,8 @@ export function multiHitLoopCritBeforeBox(events: readonly BattleKernelSemanticE
   const label = event?.provenance?.sourceLabel ?? "";
   if (event === undefined || event.payload.kind !== "message" || event.payload.messageId !== "STRINGID_CRITICALHIT" || !MULTI_HIT_LOOP_BOX_EXTRA_ROWS.has(label)) return false;
   const next = events[index + 1];
-  return next?.payload.kind === "message" && next.payload.messageId === "STRINGID_EMPTYSTRING3" && next.provenance?.sourceLabel === label;
+  return next?.payload.kind === "message" && next.payload.messageId === "STRINGID_EMPTYSTRING3" && next.provenance?.sourceLabel === label
+    && !multiHitLoopSceneOff(events, index) && !multiHitLoopContinues(events, index + 1);
 }
 /**
  * mtl1 (docs/aud251-s11-scoreboard-refresh.md "mtl1", T2 s648 d12, labs mtl1-confray-leech-*): `BattleScript_EffectConfuse` runs `seteffectprimary` (-> `BattleScript_MoveEffectConfusion`:

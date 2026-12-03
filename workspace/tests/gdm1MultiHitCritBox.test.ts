@@ -16,7 +16,11 @@ const hits = (critOnHit2: boolean): Row[] => [
   ["message", "BattleScript_MultiHitPrintStrings", 120, { messageId: "STRINGID_HITXTIMES" }],
 ];
 
+const critOnFirstHitOfThree: Row[] = [anim(93), crit(96), box(98), anim(104), box(112), anim(116), box(124), ["message", "BattleScript_MultiHitPrintStrings", 130, { messageId: "STRINGID_HITXTIMES" }]];
 describe("gdm1: crit hit of a multi-hit loop", () => {
+  it("leaves a crit on a hit that is not the last one without the handoff (T2Y s2736 d1 Fury Swipes)", () => {
+    expect(multiHitLoopCritBeforeBox(events(critOnFirstHitOfThree), 1)).toBe(false);
+  });
   it("closes the last hit's box at the PrintStrings print + 5 rows with or without a crit message before it", () => {
     expect(hitAllLoopEmptyBoxTiming(events(hits(false)), 4)).toEqual({ minimumFrames: 14, holdFrames: 0 });
     expect(hitAllLoopEmptyBoxTiming(events(hits(true)), 5)).toEqual({ minimumFrames: 14, holdFrames: 0 });
@@ -24,6 +28,10 @@ describe("gdm1: crit hit of a multi-hit loop", () => {
   it("hands the crit print's 2 post-wait rows to the box of the same loop, not to another script's print", () => {
     expect(multiHitLoopCritBeforeBox(events(hits(true)), 4)).toBe(true);
     expect(multiHitLoopCritBeforeBox(events(hits(false)), 4)).toBe(false);
+    const offScene = hits(true);
+    offScene[1] = ["animation", LOOP, 93, { animationId: "SCENE_OFF_ATTACK_PAUSE" }];
+    offScene[3] = ["animation", LOOP, 104, { animationId: "SCENE_OFF_ATTACK_PAUSE" }];
+    expect(multiHitLoopCritBeforeBox(events(offScene), 4)).toBe(false);
     const other = hits(true);
     other[5] = ["message", "BattleScript_MoveEnd", 112, { messageId: "STRINGID_EMPTYSTRING3" }];
     expect(multiHitLoopCritBeforeBox(events(other), 4)).toBe(false);
