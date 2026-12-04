@@ -10,7 +10,7 @@ RATTATA, CHANSEY, NINJASK = 19, 113, 302
 SUBSTITUTE, TACKLE, TELEPORT, GROWL, SPLASH = 164, 33, 100, 45, 150
 out = {}
 def add(name, moves, foe_move, foe_species=RATTATA, nturns=3, species=NINJASK, level=50, item=0, wait=900):
-    for scene in ("on",):
+    for scene in ("on", "off"):
         out[f"sub3-{name}-{scene}"] = finish(scene, [mon(species, level, moves, item)] + fill(species, level, moves[0]),
             [mon(foe_species, 40, [foe_move])] + fill(foe_species, 40, foe_move), turns(nturns, wait))
 add("spbn", [14], TELEPORT, nturns=2)          # no doll, failed head (foe Teleport), Speed Boost

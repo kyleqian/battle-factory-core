@@ -410,6 +410,7 @@ export const FOCUS_PUNCH_SETUP_BEHIND_SUBSTITUTE_COMMAND_FRAMES = 3;
  */
 export const GATED_ANIMATION_SKIPPED_BEHIND_SUBSTITUTE_FRAMES = 12;
 export const STATS_CHANGE_SKIPPED_BEHIND_SUBSTITUTE_FRAMES = 3;
+const STATS_CHANGE_SKIPPED_BEHIND_SUBSTITUTE_FRAMES_OFF = 1;
 const CASTFORM_CHANGE_SUBSTITUTE = 1 << 7;
 /**
  * fpp150 (rcp143 R4, both scenes): the rows from the end of the "…is tightening its focus!" print + `waitmessage
@@ -3075,6 +3076,8 @@ function speedBoostAfterMultiHitPrintHead(events: readonly BattleKernelSemanticE
 const SPEED_BOOST_AFTER_FAILED_PAUSE_ROWS_ON = 6;
 const SPEED_BOOST_AFTER_FAILED_PRINT_HOLD_ROWS_ON = 4;
 const SPEED_BOOST_AFTER_FAILED_BEHIND_SUBSTITUTE_EXTRA_ROWS_ON = 2;
+/** sub3 (Scene OFF; labs sub3-spbn-off, sub3-spbt-off): the same failed head starts the stat animation 1 row later than the ofp1 dispatch rows (SE / print -1); behind a doll the 3-row placeholder + the dispatch pause + this row are the print's 11. */
+const SPEED_BOOST_AFTER_FAILED_EXTRA_ROWS_OFF = 1;
 function speedBoostAfterFailedHead(events: readonly BattleKernelSemanticEvent[], requestAt: number): boolean {
   let first = requestAt;
   while (first - 1 >= 0 && events[first - 1]!.payload.kind === "set-battler-sprite-visibility" && events[first - 1]!.provenance?.opcodeName === "B_SCR_OP_MOVEEND") first -= 1;
@@ -3138,7 +3141,7 @@ function insertSpeedBoostAfterPrintPause(events: readonly BattleKernelSemanticEv
       if (previous.type !== "sprite-visibility" && !(berry && previous.type === "stat")) break;
       presented += previous.timing?.minimumFrames ?? 0;
     }
-    const rows = requestExecution - moveEndExecution + (afterSpeedBoostPrint ? BERRY_AFTER_SPEED_BOOST_PRINT_ROWS : berry ? BERRY_AFTER_PRINT_DISPATCH_ROWS : SPEED_BOOST_AFTER_PRINT_DISPATCH_ROWS + (beforeMoveEnd.provenance?.sourceLabel === "BattleScript_MultiHitPrintStrings" ? SPEED_BOOST_AFTER_MULTIHIT_PRINT_EXTRA_ROWS : 0) + (speedBoostAfterEffectivenessHead(events, at) ? SPEED_BOOST_AFTER_SUPER_EFFECTIVE_EXTRA_ROWS_OFF : 0)) - presented;
+    const rows = requestExecution - moveEndExecution + (afterSpeedBoostPrint ? BERRY_AFTER_SPEED_BOOST_PRINT_ROWS : berry ? BERRY_AFTER_PRINT_DISPATCH_ROWS : SPEED_BOOST_AFTER_PRINT_DISPATCH_ROWS + (beforeMoveEnd.provenance?.sourceLabel === "BattleScript_MultiHitPrintStrings" ? SPEED_BOOST_AFTER_MULTIHIT_PRINT_EXTRA_ROWS : 0) + (speedBoostAfterEffectivenessHead(events, at) ? SPEED_BOOST_AFTER_SUPER_EFFECTIVE_EXTRA_ROWS_OFF : 0) + (speedBoostAfterFailedHead(events, at) ? SPEED_BOOST_AFTER_FAILED_EXTRA_ROWS_OFF : 0)) - presented;
     if (rows <= 0) continue;
     commands.splice(index, 0, Object.freeze({
       type: "move-animation" as const,
@@ -10179,12 +10182,13 @@ export function projectBattleResolutionCommands(
           }));
         } else if (statsChange !== null && !statsChangePresented(field, ordered, statsChange.battler)) {
           const atStart = battleResolutionFieldBeforeCommand(field, ordered, ordered.length);
-          if ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 && !statsChangeOwnedByLiveMove(field, ordered, statsChange.battler)
+          const speedBoostRequest = events.find((event) => event.sequence === statsChange.sequence)?.provenance?.sourceLabel === "BattleScript_SpeedBoostActivates";
+          if (!statsChangeOwnedByLiveMove(field, ordered, statsChange.battler)
             && (statsChange.battler === 0 ? atStart.player : atStart.opponent).substituteDoll === true) {
             ordered.push(Object.freeze({
               type: "general-animation" as const, eventSequence: statsChange.sequence, battler: statsChange.battler,
               animation: "SKIPPED_BEHIND_SUBSTITUTE" as const,
-              timing: Object.freeze({ minimumFrames: STATS_CHANGE_SKIPPED_BEHIND_SUBSTITUTE_FRAMES }),
+              timing: Object.freeze({ minimumFrames: (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 ? STATS_CHANGE_SKIPPED_BEHIND_SUBSTITUTE_FRAMES : STATS_CHANGE_SKIPPED_BEHIND_SUBSTITUTE_FRAMES_OFF }),
             }));
           }
         } else if (statsChange !== null) {
