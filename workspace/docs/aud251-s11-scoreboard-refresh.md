@@ -1512,3 +1512,35 @@ Other corpora against sub2: T2 1,329 (1,344), T2W 1,036 (1,053), T2V 799 (810), 
 ### Verification / not run
 
 Ran: the tests importing `battleResolutionPresentation.ts`, `sid1WeakCrySendIn`, `randomRoundSoak*`, `lbrd`, the `iu120Rows` mirror and the script-style tests (all green); `npm run typecheck`; `npm run test:gate` once (361 files, 2851 tests). Per the step, this overrides the full test + build of ANIMATION_VERIFICATION.md: no full `npm test`, no `npm run build`. No ledger, handoff or replay-tool edit.
+
+## sid4: sid3's two "Left" items (Spikes after a Baton Pass send-in, Scene OFF Leftovers after a Trace print; ISSUES #219)
+
+Both items came from `sid3-bp-lefto-{on,off}` and are source-explained and fixed (no fitted constants).
+
+| item | cause | fix |
+|---|---|---|
+| Spikes print +5 rows after the opponent's Baton Pass send-in (`sid3-bp-lefto-on`, `-off`) | The opponent's Baton Pass send-in reaches `BattleScript_SpikesOnAttacker` the same way a faint replacement reaches `BattleScript_SpikesOnFaintedBattler` (spk1: the entry waitstate is 6 rows, not 11), but only the faint-replacement label was matched, so the switch-in command kept the 11-row `SWITCH_IN_WAITSTATE_HOLD_FRAMES` and the Spikes hp row sat 5 late. | 7f63b6aa5: the foe's `BattleScript_EffectBatonPass` switch-in followed by a `BattleScript_SpikesOnAttacker` hp command takes `OPPONENT_SPIKES_SEND_IN_SETTLE_HOLD_FRAMES` (6). |
+| Scene OFF Leftovers heal print after a Trace print -18 / -23 rows (`sid3-bp-lefto-off`; ROM Trace print 585 -> heal print 731) | In Scene OFF the held-item effect is played through `Cmd_playanimation` -> `BattleScript_Pausex20` (`pause B_WAIT_TIME_SHORT`, 32 rows): the heal print follows the pause by the same 35 rows as the Knock Off print (`ITEM_KNOCKOFF_OFF_HOLD_FRAMES`). `heldItemEffectOffHoldFrames` used executions + lead (3 + 9 here), so the print landed early. | cc2f3eacb: a `BattleScript_ItemHealHP_Ret` / remove-item heal whose previous non-MoveEnd event is a `BattleScript_TraceActivates` print holds `HELD_ITEM_EFFECT_AFTER_TRACE_PRINT_OFF_HOLD_FRAMES = 35`. The Scene ON path is unchanged (sid3's 0-row lead). |
+
+Tier-1 test: `tests/sid4SpikesBatonPass.test.ts` (ON SE 152 = 937 / 969 / 1001, SE 228 = 1033, SE 102 = 1105; OFF prints 447 / 585 / 731; ON prints 680 / 818 / 1143, lab-backed). `tests/sid3BatonPassEntryScript.test.ts` drops its +5 lefto special case (all labs now within 3 rows).
+
+### Labs (`labCompare.sh --match-damage`, 66 labs: sid1-opp-*-off, sid2-plr-*, sid3-*, pau5-*, hic5-*, bsr1-*, spk1-*; before = f556d6758, after = cc2f3eacb)
+
+`sid3-bp-lefto-on` mass 25 -> 0 (12/12 exact, prints 7/7); `sid3-bp-lefto-off` prints mass 28 -> 0 (7/7 exact, SE summary already 0). All 64 other lab summary lines (sid1-opp-*-off, sid2-plr-*, the other sid3 labs, pau5, hic5, bsr1, spk1) are identical before / after. The "DAMAGE DIFFERS hit 1 foe ROM -95 / ENG -17" line in the lefto labs is the Baton Pass swap hp reading, not a timing row. Evidence: `.integration/evidence/sid4/ctl-{before,after}/`.
+
+### Score9 (cc2f3eacb, `.integration/evidence/score9/sid4/`, `SCORE9_HELDOUT=t2q`)
+
+0 missing / 0 extra in every cell. Against sid3 (c87e080ab): no corpus worse; T2S ON -2, T2Q ON -60 (held out: 4,381 vs 4,441), T2N ON -497 / OFF -5, T2O ON -223 / OFF -7, every other cell identical. The sid3 base copy for T2N was taken before the cnf2 rescore, so against cnf2 the numbers are: T2Q 4,381 / 288 (identical), T2 / T2S identical, T2N ON 4,336 (4,408) / OFF 425 (423, exact -2, D4-sized), T2O ON 4,901 (5,693) / OFF 496 (667). No score9 exists for f556d6758 itself; the engine-only census below is the identity check against it.
+
+### Census (0..199, both scenes, vs `census/*-f556d6758`)
+
+200/200 identical `eventsDigest` in both scenes, 0 command changes (63,860 ON / 62,467 OFF commands), 0 sound-digest changes: the Baton Pass + Spikes send-in and the Trace + Leftovers (Scene OFF) path are not reached by seeds 0..199. Evidence under `.integration/evidence/sid4/census/` (tree copies deleted).
+
+### What is left
+
+- Toxic -3 (s1034 d12), HAIL_CONTINUES +3 (s4669 d4), Confusion SE 176 -4 (s8960 d1), a later Confuse Ray SE 196 about +40 in s8960 d26 (unchanged from sid3, not source-explained).
+- The Scene OFF Trace -> heal 35-row figure is only pinned by `sid3-bp-lefto-off`; no second lab (a non-Baton-Pass Trace entry followed by Leftovers) exists.
+
+### Verification / not run
+
+Ran: all 365 tests importing `battleResolutionPresentation.ts` plus the Spikes / Leftovers / Trace / HELD_ITEM / Baton Pass pins, `sid*`, `bsr1*`, `randomRoundSoak*`, `lbrd`, the `iu120Rows` mirror (all green, nothing re-pinned); `npm run typecheck`; `npm run test:gate` once (361 files, 2851 tests). Per the step, this overrides the full test + build of ANIMATION_VERIFICATION.md: no full `npm test`, no `npm run build`. No ledger, handoff or replay-tool edit.
