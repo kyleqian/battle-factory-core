@@ -742,7 +742,27 @@ function multiHitLoopContinues(events: readonly BattleKernelSemanticEvent[], ind
  * (hie1: 0); the engine's HELD_ITEM_EFFECT command leads its animation by 9, so it starts MULTI_HIT_LOOP_ITEM_HEAL_START_ROWS later than the row. The box lasts to that command, less the MoveEnd
  * sprite-visibility receipts that already present one row each. The 24-row text minimum (and the 5 rows the continuing box got) put every SE of the chain +26 / +19 late (hit 1 / hit 2).
  */
-const MULTI_HIT_LOOP_ITEM_HEAL_START_ROWS = 4;
+const MULTI_HIT_LOOP_ITEM_HEAL_START_ROWS = 0;
+/**
+ * shb4 (labs shb4-sc-*-on, T2O s9106 d14): the held-item animation request waits in OpponentHandleBattleAnimation / PlayerHandleBattleAnimation while the hit's effectiveness SE still plays
+ * (IsBattleSEPlaying, sgs134RequestSeGate), so the animation starts no earlier than SE + SEG127_EFFECTIVENESS_SE_ROWS (SE 152 = SE 13 + 81 in every ROM hit; the heal command = the hit animation command + 63).
+ * Rows from the hit animation command to the heal command without the gate: 48 + the hit's hp bar rows (bar 9 / 13 / 14: ROM SE 152 = SE 13 + 81 each; T2O s9106 d14 hit 2, a 14-row bar, is the first ungated one); the gate is seg127's rule with seAge = 59 + the bar.
+ */
+const MULTI_HIT_LOOP_ITEM_HEAL_SE_FIXED_ROWS = 59;
+function multiHitLoopNestedItemHealSeGate(events: readonly BattleKernelSemanticEvent[], index: number): number {
+  let se = -1;
+  for (let i = index - 1; i >= 0; i -= 1) {
+    if (events[i]!.payload.kind === "play-se") { se = i; break; }
+  }
+  if (se < 0) return 0;
+  let drain = 0;
+  for (let i = se + 1; i < index; i += 1) {
+    const q = events[i]!.payload;
+    if (q.kind === "hp-change") drain += Math.abs(q.from - q.to);
+  }
+  const song = events[se]!.payload;
+  return seg127StatusSeGateRows({ songId: song.kind === "play-se" ? song.songId : null, seAgeRows: MULTI_HIT_LOOP_ITEM_HEAL_SE_FIXED_ROWS + drain });
+}
 const MULTI_HIT_LOOP_NESTED_LEAD_ROWS = 5;
 function multiHitLoopNestedItemHeal(events: readonly BattleKernelSemanticEvent[], index: number): BattleMessageTiming | null {
   const from = events[index]!.provenance?.instructionExecution;
@@ -753,7 +773,7 @@ function multiHitLoopNestedItemHeal(events: readonly BattleKernelSemanticEvent[]
     const to = next.provenance?.instructionExecution;
     if (next.payload.kind !== "animation" || next.payload.animationId !== "HELD_ITEM_EFFECT" || next.provenance?.sourceLabel !== MULTI_HIT_LOOP_NESTED_ITEM_HEAL
       || from === undefined || to === undefined || to <= from) return null;
-    return Object.freeze({ minimumFrames: Math.max(1, to - from + 1 - visibility + MULTI_HIT_LOOP_ITEM_HEAL_START_ROWS), holdFrames: 0 });
+    return Object.freeze({ minimumFrames: Math.max(1, to - from + 1 - visibility + MULTI_HIT_LOOP_ITEM_HEAL_START_ROWS + multiHitLoopNestedItemHealSeGate(events, index)), holdFrames: 0 });
   }
   return null;
 }
