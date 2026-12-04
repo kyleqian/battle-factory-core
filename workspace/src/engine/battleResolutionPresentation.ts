@@ -11649,17 +11649,24 @@ function applyMidBattleEntryScriptBlocks(
     && SPIKES_SEND_IN_LABELS.has(events.find((event) => event.sequence === command.eventSequence)?.provenance?.sourceLabel ?? "");
   let sendInIndex = start - 1;
   while (sendInIndex > 0 && isSpikesCommand(commands[sendInIndex])) sendInIndex -= 1;
+  // sid3: Baton Pass's send-in reaches the entry script through BattleScript_MoveEnd, whose sprite-visibility receipts sit between the two
+  let moveEndIndex = sendInIndex;
+  while (moveEndIndex > 0 && commands[moveEndIndex]!.type === "sprite-visibility") moveEndIndex -= 1;
+  if (moveEndIndex < sendInIndex && commands[moveEndIndex]!.type === "switch-in" && "eventSequence" in commands[moveEndIndex]!
+    && events.find((event) => event.sequence === (commands[moveEndIndex] as { eventSequence: number }).eventSequence)?.provenance?.sourceLabel === "BattleScript_EffectBatonPass") sendInIndex = moveEndIndex;
   const before = commands[sendInIndex];
   if (before?.type !== "switch-in") return null;
+  let moveEndRows = 0;
+  for (let index = sendInIndex + 1; index < start; index += 1) moveEndRows += commands[index]!.type === "sprite-visibility" ? commands[index]!.timing.minimumFrames : 0;
   const lead = execution((commands[start] as { eventSequence: number }).eventSequence);
   if (lead === undefined) return null;
-  const afterSpikes = sendInIndex < start - 1;
+  const afterSpikes = isSpikesCommand(commands[start - 1]);
   if (afterSpikes) {
     const spikesPrint = commands[start - 1]!;
     if (spikesPrint.type !== "message") return null;
     commands[start - 1] = Object.freeze({ ...spikesPrint, timing: Object.freeze({ ...spikesPrint.timing, holdFrames: (spikesPrint.timing.holdFrames ?? 0) + lead - ENTRY_SCRIPT_SETTLE_OVERLAP_FRAMES + SPIKES_INTIMIDATE_RETURN_ROWS + (before.battler === 1 ? SPIKES_INTIMIDATE_OPPONENT_EXTRA_ROWS : 0) }) });
   } else {
-    commands[start - 1] = Object.freeze({ ...before, entryScriptHoldFrames: lead - ENTRY_SCRIPT_SETTLE_OVERLAP_FRAMES + (before.battler === 1 ? ENTRY_SCRIPT_OPPONENT_RELEASE_EXTRA_FRAMES : 0) });
+    commands[sendInIndex] = Object.freeze({ ...before, entryScriptHoldFrames: lead - ENTRY_SCRIPT_SETTLE_OVERLAP_FRAMES + (before.battler === 1 ? ENTRY_SCRIPT_OPPONENT_RELEASE_EXTRA_FRAMES : 0) - moveEndRows });
   }
   let end = start;
   while (end + 1 < commands.length && "eventSequence" in commands[end + 1]! && sequences.has((commands[end + 1] as { eventSequence: number }).eventSequence)) end += 1;
