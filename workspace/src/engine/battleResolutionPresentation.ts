@@ -4834,6 +4834,7 @@ function shellBellNextUsedPrint(events: readonly BattleKernelSemanticEvent[], hp
 /**
  * oxr1 (Scene OFF, labs mhc1-sc-*-s1-off, T2X s5654 d23 / d24): the nested Shell Bell heal of the loop's LAST hit falls through `ItemHealHP_Ret`'s return into `BattleScript_MultiHitPrintStrings`: ROM
  * heal print 677 -> HITXTIMES print 802 (125 rows), the heal's hp command (bar + 1 + 3) left it 11 short; the chain's `datahpupdate` execution to the print's is 10 rows (+1 for the print's own row).
+ * shb2 (Scene ON, labs mhc1-sc-*-on, T2X s5654 d24): the same 11 rows in Scene ON (ROM heal print 1177 -> HITXTIMES print 1302 = 125, the engine 114; the next chain's SEs were -8).
  */
 function loopFinalHealHpTiming(events: readonly BattleKernelSemanticEvent[], hpChangeIndex: number): BattleHpTiming | null {
   const heal = events[hpChangeIndex]!;
@@ -9613,7 +9614,7 @@ export function projectBattleResolutionCommands(
         timing: health.healthValue === INSTANT_HP_BAR_DROP ? instantHpDropTiming(events, health.eventSequence)
           : drainRole === "seeded" ? LEECH_SEED_DRAIN_SEEDED_HP_TIMING
           : drainRole === "receiver" ? LEECH_SEED_DRAIN_RECEIVER_HP_TIMING : knockoffHpTiming(events, index, beforeRules)
-            ?? ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 ? loopFinalHealHpTiming(events, index) : shellBellKoSendInHpTiming(events, index)) ?? hitSelfStatChangeHpTiming(events, index) ?? hpPrintTailTiming(event, events, index),
+            ?? loopFinalHealHpTiming(events, index) ?? shellBellKoSendInHpTiming(events, index) ?? hitSelfStatChangeHpTiming(events, index) ?? hpPrintTailTiming(event, events, index),
       }));
       if (payload.to === 0) zeroHpBattlers.add(battler);
       continue;
