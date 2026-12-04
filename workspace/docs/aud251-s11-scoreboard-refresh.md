@@ -1454,3 +1454,27 @@ PAPERCUT: `labCompare.sh` without `--match-damage` silently shows damage-roll no
 PAPERCUT: a 12-lab `labCompare.sh` batch can exceed the 590 s tool timeout; `--resume` works but the tool then auto-backgrounds the call.
 PAPERCUT: `LIVE_SUBSTITUTE_SWAP_BODY_FRAMING` mixes proven-cell framings with approximate-policy ones, and `substituteSwapAttdollCells` rung b pinned them as one list.
 PAPERCUT: `tests/sub157SceneOffSubstitute.test.ts` "Substitute (player attacker)" already fails on the base tree.
+
+## shb4 (side lane, ISSUES #219, t2o1 lead 3: Shell Bell heal inside a multi-hit loop)
+
+**Source cause.** `OpponentHandleBattleAnimation` / `PlayerHandleBattleAnimation` run `TryHandleLaunchBattleTableAnimation` only `if (!IsBattleSEPlaying(gActiveBattler))` (the seg127 / sgs134 gate, SE at most 30 polls). The nested `BattleScript_ItemHealHP_Ret` `playanimation B_ANIM_HELD_ITEM_EFFECT` between two hits therefore starts no earlier than the hit's effectiveness SE + 73 (SE 13): ROM SE 152 = SE 13 + 81 in every hit (labs bar 9 / 11 / 12 HP, T2O s9106 d14 bar 13 / 14: 81 / 81), the `ItemHealHP_Ret+0x7` row only being 57..63 rows after the SE (bar-dependent), so the controller wait absorbs the difference. The engine modelled a fixed box (`MULTI_HIT_LOOP_ITEM_HEAL_START_ROWS`), so the chain was early on short bars (-2 / -3 per hit, accumulating: labs) and late on long ones (+3 / +4 per hit, ROM 509-510 vs engine 512-513 rows per hit: s9106 d14). That sign flip between the lab and the corpus was the clue.
+
+**Fix (Scene ON only).** `multiHitLoopNestedItemHeal` adds `multiHitLoopNestedItemHealSeGate` to the loop box: seg127's rule `clamp(seRows[songId] - (59 + hit bar rows), 0, 29)` over the last `play-se` before the box; the natural start is 0 rows (was 4). Scene OFF has no held-item animation event (Pausex20) and is untouched. Commits `0d3886dbb` (rule, labs, test), `862cb0735` (start 0 / seAge 59: T2O s9106 d14 hit 2, the first ungated bar, exact).
+
+**Labs** (`tools/integration/shb4/makeLabs.py`: Omastar + Shell Bell vs Metagross, `shb4-{sc,pm,fa}-{player,opponent}-s1..8-{on,off}`, 96 files; seeds with a damage mismatch are not timing evidence). Before -> after, `labCompare.sh --match-damage`:
+- `shb4-sc-opponent-s1-on` mass 39 -> 0 (27/27 exact); `-s3`, `-s4`, `-s7`, `shb4-sc-player-s2`, `-s3`: 0 (39 / 39 / 39 / 27 / 27 SEs exact).
+- `shb4-pm-player-s2-on` (SE 14, 88 rows, cap 29) SE 152 -10 -> 0 (next hit's SE 14 stays -2, mass 215 -> 20; `shb4-pm-opponent-s1` 780 -> 90).
+- `shb4-fa-player-s2-on` 623 -> 580: Fury Attack (mv31) has no body model (hit 1 SE 13 already -26 on the base tree) and its SE sits 6 rows after the hit command, not the row before it; SE 13 -> SE 152 is 74 vs 81, left.
+- `mhc1-sc-{player,opponent}-s1-on`: SE 13 -> SE 152 now 81 / 81 (was 81 / 82 and 81 / 83); the labs keep their own pre-existing -14 / -21 start offset (SE 12 of the Quick Attack opener), unrelated; mass 509 -> 539 only because the constant offset no longer cancels. Scene OFF (`shb4-sc-opponent-s3-off`, `shb4-pm-player-s2-off`, `mhc1-sc-player-s1-off`): exact, unchanged code.
+- T2O s9106 d14 (`probe.sh 9106 on 14`): both hits' SE 152 / 228 / 102 and the next SE 13 exact (were +3 / +4).
+
+**Corpora** (score9 `shb4`, tree 862cb0735, T2Q held out; 0 missing / 0 extra everywhere; T2N / T2O vs `t2o1-m`, the rest vs `slp1`): T2N ON 4,833 -> 4,336 (-497), OFF 430 -> 425; T2O ON 5,896 -> 5,049 (-847), OFF 674 -> 667; T2Q ON 4,441 -> 4,381 (-60), OFF 288; T2X ON 575 -> 521 (-54); T2S ON 984 -> 982; every other corpus identical.
+
+**Census** 0..199 both scenes vs base `da2246fc6`: eventsDigest + error identical 200/200 both scenes; ON 2 battles changed (seeds 23 Spike Cannon, 179 Rock Blast; the nested box `message` 10 -> 6 / 7 / 12 / 13), type sequences identical, sound digest changed in those two seeds only; OFF 0 changed, byte-identical. Against `census-mid` 426a3f7cf the digests are also identical 200/200 (ON sound seeds 23 26 37 49 153 159 179 193, OFF 49 153 159 193: the other six come from the commits between 426a3f7cf and da2246fc6). Evidence: `.integration/evidence/shb4/` (`lab*`, `p14*`, `census`, score9 in `score9/shb4`).
+
+**Tests.** New `tests/shb4NestedItemHealSeGate.test.ts` (4 labs, every hit's first SE 152 follows its effectiveness SE by 81 / 96 rows). No existing pin changed: the shb2 / prz3 / rcp2 / gdm1 / hie / oxr1 / lbrd / randomRoundSoak sets, every test naming Shell Bell / HITXTIMES / HELD_ITEM_EFFECT (67 files) and the mhc1 / ItemHealHP_Ret importers pass; `tests/helpers/iu120Rows.ts` has no mirror of this box. `npm run typecheck` green; `npm run test:gate` 361 files / 2851 tests green. Lane rule (no full `npm test` / `npm run build`) won over the brief.
+
+**Left.** The next hit's lead after the heal is still -2 for the SE 14 shape (`shb4-pm-player-s2-on`), Fury Attack's body / SE placement, a gate on the other nested held-item animations in a loop (a stat berry, not Shell Bell) and the SE-position-relative form of the gate (the rule counts from the hit command, exact only for lead bodies whose SE is the row before it).
+
+PAPERCUT: `labCompare.sh --reuse-rom` needs `--rom-from` for every earlier lab dir, and the lab dirs of one session are not found without it.
+PAPERCUT: a lab family with damage-dependent hit counts loses 3 of 8 seeds to `NOSEED`; `makeLabs.py` cannot pick seeds that match.
