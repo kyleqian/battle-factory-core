@@ -12,6 +12,7 @@ import speciesStatsData from "../data/gen/species-stats.json" with { type: "json
 import { selectBackSendOutAnimation } from "../animation/backSendOutAnim.ts";
 import { BACK_SEND_OUT_REDUCERS } from "../animation/sendOutDispatcher.ts";
 import { SEND_IN_TAIL_CASTFORM, sendInTail } from "../data/sendInTail.ts";
+import { CRY_WEAK_FRAMES } from "../data/cryModeFrames.ts";
 import { SEND_IN_TAIL_OFF_CRY_FRAMES } from "../data/sendInTailOff.ts";
 import { PARTY_SENDOUT_ACTION_MENU_START, PARTY_SENDOUT_BLANK_MESSAGE_START, type PartySendOutTiming } from "./partySelect.ts";
 import { natureFromPersonality } from "./opponentGen.ts";
@@ -46,8 +47,11 @@ export function opponentSwitchInVisualDelay(species: number): number {
  * where cryFrames is SOURCE-derived (src/data/sendInTailOff.ts: the compiled cry sample's length) and shift = 1 for CASTFORM and SPINDA,
  * whose whole send-in runs one frame late in both scenes (y2 start +1; ON models CASTFORM's only). The long-nickname +1 is a measured
  * rule (57 / 57 non-cry-bound species: 6 glyphs or fewer -> 62, 7 or more -> 63), mechanism not proven (the healthbox nickname render
- * at the slide start while the cry still plays; a lag-frame class). Unmeasured: CRY_MODE_WEAK (an incoming mon with a status or HP in
- * the yellow / red: a lower pitch), shiny send-ins.
+ * at the slide start while the cry still plays; a lag-frame class). Unmeasured: shiny send-ins.
+ * sid1: an incoming mon with a status or an HP bar at or below yellow sends out with CRY_MODE_WEAK (ShouldPlayNormalMonCry,
+ * battle_gfx_sfx_util.c:1328; Task_PlayCryWhenReleasedFromBall, pokeball.c:681), a lower pitch, so the same cry-bound wait uses
+ * CRY_WEAK_FRAMES (src/data/cryModeFrames.ts, source-derived): T2 s1914 d11 GYARADOS at HP 86 = 64 cry frames (normal 57), the ROM's
+ * controller end +7 rows.
  */
 export const SCENE_OFF_SEND_IN_SLIDE = 36;
 export const SCENE_OFF_SEND_IN_SLIDE_TO_MESSAGE = 26;
@@ -73,17 +77,22 @@ export function sceneOffOpponentSwitchInHealthboxSlideElapsed(species: number): 
  * ONIX, SPINDA) have none. null = no lag frame.
  */
 export const SCENE_OFF_SEND_IN_LAG_CRY_FRAMES = 24;
-export function sceneOffOpponentSwitchInLagElapsed(species: number, nickname: string): number | null {
+export function sceneOffOpponentSwitchInLagElapsed(species: number, nickname: string, weakCry = false): number | null {
   if (nickname.length < SCENE_OFF_SEND_IN_LONG_NICKNAME) return null;
   return sceneOffOpponentSwitchInHealthboxSlideElapsed(species)
-    + ((SEND_IN_TAIL_OFF_CRY_FRAMES[species] ?? 0) >= SCENE_OFF_SEND_IN_LAG_CRY_FRAMES ? 0 : 1);
+    + (sceneOffSendInCryFrames(species, weakCry) >= SCENE_OFF_SEND_IN_LAG_CRY_FRAMES ? 0 : 1);
+}
+
+/** The send-in cry's length in frames: CRY_MODE_WEAK (pitch 15000) when the incoming mon has a status or a yellow-or-worse HP bar. */
+export function sceneOffSendInCryFrames(species: number, weakCry: boolean): number {
+  return (weakCry ? CRY_WEAK_FRAMES[species] : SEND_IN_TAIL_OFF_CRY_FRAMES[species]) ?? 0;
 }
 
 /** Scene OFF opponent send-in: the `switch-in` command's whole duration (= the next printstring's first frame). */
-export function sceneOffOpponentSwitchInDuration(species: number, nickname: string): number {
+export function sceneOffOpponentSwitchInDuration(species: number, nickname: string, weakCry = false): number {
   const slideBound = SCENE_OFF_SEND_IN_SLIDE + SCENE_OFF_SEND_IN_SLIDE_TO_MESSAGE
     + (nickname.length >= SCENE_OFF_SEND_IN_LONG_NICKNAME ? 1 : 0);
-  const cryBound = (SEND_IN_TAIL_OFF_CRY_FRAMES[species] ?? 0) + SCENE_OFF_SEND_IN_CRY_TO_MESSAGE;
+  const cryBound = sceneOffSendInCryFrames(species, weakCry) + SCENE_OFF_SEND_IN_CRY_TO_MESSAGE;
   return sceneOffOpponentSwitchInVisualDelay(species) + Math.max(slideBound, cryBound);
 }
 

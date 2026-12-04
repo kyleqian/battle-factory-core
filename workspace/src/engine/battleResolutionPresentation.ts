@@ -66,6 +66,7 @@ import { BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS, BATTLE_SCRIPT_STATUS2_MASKS, BAT
 import { spriteOrderStatusAnimationName } from "./spriteOrderEventTransform.ts";
 import { seg127StatusSeGateFromEvents, seg127StatusSeGateRows } from "./seg127StatusSeGate.ts";
 import { battleHealthBarAnimationFrames } from "./healthboxAssembly.ts";
+import { CRY_MODE_WEAK, cryModeFor } from "./screenSounds.ts";
 import { SEND_IN_TAIL_OFF_CRY_FRAMES } from "../data/sendInTailOff.ts";
 import {
   opponentSwitchInDuration, opponentSwitchInHealthboxSlideElapsed, opponentSwitchInVisualDelay,
@@ -5934,7 +5935,7 @@ export const OPPONENT_SEND_IN_WEATHER_PRINT_EXTRA_ROWS_ON = 2;
  * slide- or cry-bound Scene OFF tail (`sceneOffOpponentSwitchInDuration`, keyed by species and the incoming nickname's length).
  */
 export function switchInTiming(
-  battler: 0 | 1, species: number, sceneOn = true, nickname = "", forcedPlayer = false, personality = 0,
+  battler: 0 | 1, species: number, sceneOn = true, nickname = "", forcedPlayer = false, personality = 0, weakCry = false,
 ): BattleSwitchInTiming {
   // plr162 / snd182: a forced (Roar / Whirlwind) player send-in lasts its cry- or floor-bound tail, plus the back animation's wait in
   // Scene ON (src/engine/switchInTail.ts; `personality` supplies the nature that picks the back animation).
@@ -5952,7 +5953,7 @@ export function switchInTiming(
       : sceneOffPlayerForcedSwitchInDuration(species);
     return Object.freeze({ minimumFrames: duration });
   }
-  const duration = sceneOn ? opponentSwitchInDuration(species) : sceneOffOpponentSwitchInDuration(species, nickname);
+  const duration = sceneOn ? opponentSwitchInDuration(species) : sceneOffOpponentSwitchInDuration(species, nickname, weakCry);
   return Object.freeze({ minimumFrames: duration - SWITCH_IN_WAITSTATE_HOLD_FRAMES });
 }
 /** The ball-open elapsed of a `switch-in` command (battleStartSounds.emitMidBattleSwitchSounds: 17 for the opponent + the visual delay, + 1 for a Scene ON drag). */
@@ -9970,6 +9971,7 @@ export function projectBattleResolutionCommands(
       const sendInLabel = event.provenance?.sourceLabel;
       const faintReplacement = battler === 1 && sendInLabel === "BattleScript_FaintedMonSendOutNew";
       const aiSwitchLead = battler === 1 && (sendInLabel === "BattleScript_DoSwitchOut" || faintReplacement) ? AI_SWITCH_SEND_IN_LEAD_FRAMES : 0;
+      const incomingWeakCry = cryModeFor(incoming.field.hp, incoming.field.maxHP, incoming.status1 !== 0) === CRY_MODE_WEAK;
       const sendIn: Extract<BattleResolutionPresentationCommand, { type: "switch-in" }> = Object.freeze({
         type: "switch-in" as const,
         eventSequence: event.sequence,
@@ -9978,7 +9980,7 @@ export function projectBattleResolutionCommands(
         toPartyIndex: switched.toPartyIndex,
         incoming: incoming.field,
         incomingStatus1: incoming.status1,
-        timing: switchInTiming(battler, incoming.field.species, sceneOn, incoming.field.name, forcedPlayer, incoming.field.personality),
+        timing: switchInTiming(battler, incoming.field.species, sceneOn, incoming.field.name, forcedPlayer, incoming.field.personality, incomingWeakCry),
         settleHoldFrames: SWITCH_IN_WAITSTATE_HOLD_FRAMES,
         ...(battler === 0 && sendInLabel === "BattleScript_EffectBatonPass" ? { batonPass: true as const } : {}),
         ...(forcedSceneOnDrag ? { forcedSceneOnDrag: true as const } : {}),
@@ -10000,7 +10002,7 @@ export function projectBattleResolutionCommands(
           sendInVisualDelay: sceneOffOpponentSwitchInVisualDelay(incoming.field.species),
           skipFrontAnimation: true as const,
           ...(() => {
-            const lag = faintReplacement ? null : sceneOffOpponentSwitchInLagElapsed(incoming.field.species, incoming.field.name);
+            const lag = faintReplacement ? null : sceneOffOpponentSwitchInLagElapsed(incoming.field.species, incoming.field.name, incomingWeakCry);
             return lag === null ? {} : { sendInLagElapsed: lag };
           })(),
         } : {}),
@@ -10256,7 +10258,7 @@ function containedResolutionSegmentCommands(
         type: "switch-in", eventSequence, battler,
         fromPartyIndex: before.partyIndex, toPartyIndex: after.partyIndex,
         incoming: after, incomingStatus1: active.status1,
-        timing: switchInTiming(battler, after.species, sceneOn, after.name, false, after.personality),
+        timing: switchInTiming(battler, after.species, sceneOn, after.name, false, after.personality, cryModeFor(after.hp, after.maxHP, active.status1 !== 0) === CRY_MODE_WEAK),
         settleHoldFrames: SWITCH_IN_WAITSTATE_HOLD_FRAMES,
       }));
       continue;
