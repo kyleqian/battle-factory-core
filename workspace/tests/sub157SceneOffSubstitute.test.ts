@@ -183,7 +183,7 @@ describe("sub157: Scene OFF Substitute / Transform keep the controller move anim
       if (pauses(a).length === 0 && pauses(b).length === 1) continue;
       // ofs1 (c): before an "is in love" head (BattleScript_MoveUsedIsInLove) the OFF pause no longer keeps gsp3's ON-fitted -2 (ROM lab hbt1-inlove-foe-off prints exact at 0), so the two scenes' pauses are equal.
       // slp1 (2026-12-04): before an asleep head after a message anchor Scene ON drops the double-counted anchor -> MoveEnd rows (ROM labs slp1-asleep-*-on);
-      // the Scene OFF pause is unmeasured for that head and keeps the old formula, so the two scenes' pauses may differ there.
+      // Scene OFF keeps the old formula: its ROM rows are exact with it (the same labs run in OFF: confuseray prints mass 3, curse / swordsdance 0), so the scenes differ there.
       if (a.nextIsAsleep) continue;
       expect(pauses(b).map((x: any) => x.timing)).toEqual(pauses(a).map((x: any) => x.timing));
     }
