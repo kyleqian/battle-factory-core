@@ -104,6 +104,9 @@ Hydro Pump / Cosmic Power / Calm Mind / Encore / Hypnosis / Blizzard, ROM hp com
   T2Y 636 / 94, T2Z 790 / 123, T2W 1,164 / 134, T2V 1,264 / 238, T2U 445 / 111, T2T 400 / 68, T2S (tunable since this run) 1,144 / 187, new held-out T2R 3,166 / 85 (0 / 0 everywhere). Open, ranked in the
   handoff "Next work": the rcb2 recipe (OFF Rest -> Chesto print), T2R's mass (barely moved: per-seed check first), Fire Spin NVE -> Rock Blast, Overheat -> Cross Chop, Present -> Slash, the Future Sight KO bench,
   the Dig strike-turn offsets, Sing's species-dependent body, the Leech Seed drain-KO cry.
+- **2026-12-03/04 run** (`docs/aud251-s11-scoreboard-refresh.md` "rec6" .. "bdy1", rankings "t2k25" / "t2k26"): eleven tuning corpora ON / OFF 9,805 -> 8,083 / 1,517 -> 1,404, held-out T2Q
+  4,708 -> 4,528 / 337 (0 missing / 0 extra everywhere; ~83 % ON / 63 % OFF of the rest is |step| <= 2). Open, ranked in the handoff "Next work": Facade with a status, Rock Blast -> Dig, Rest as a first
+  action after a charge turn, the Toxic tick after a Whirlpool / Rollout hit (needs a presentation event), syn2's engine-missing MoveEnd+0x9 print row, the defrost turn, the non-final multi-hit crit hand-off, Triple Kick.
 - **Bodies measured, not landed (lse3, docs/hpd1-hp-hold.md "lse3"):** Absorb +10, Mega Drain +8, Counter +5, Revenge +8, Recycle +4, Razor Wind charge / unleash +8 / +9 (+ ~5 turn-end rows of a
   locked continuation), Pound / Scratch / Tackle (+13 / +12 / +21; phy1m: outsideFactory, reachable only through Metronome; every Factory body is live in play, but 63.6 % of body commands have no audited lead, +6 .. +14 rows: `docs/phy1m-nonlive-bodies.md`), Wish (+14: the generic action-transition rows that `actionTransitionPauseFrames` drops in Scene ON
   when the anchor is the used print). hpf3 re-pinned Absorb / Revenge / Recycle / Razor Wind windows that these bodies now dominate.
