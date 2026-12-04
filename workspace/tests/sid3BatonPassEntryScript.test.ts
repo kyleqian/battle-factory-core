@@ -38,14 +38,14 @@ describe("sid3: Baton Pass send-in entry script rows against the ROM", () => {
     ["sid3-bp-on", "off", 13, 572],
     ["sid3-plr-bp-on", "on", 238, 944],
     ["sid3-plr-bp-on", "off", 13, 945],
-    // Spikes hurt the entering mon: the entry script follows the Spikes print + MoveEnd; the +5 is the Spikes print's own residual (before: Trace print -39, SE 152 -31)
+    // Spikes hurt the entering mon: the entry script follows the Spikes print + MoveEnd; exact since sid4 (before sid3: Trace print -39, SE 152 -31; before sid4: +5 from the Spikes hp row)
     ["sid3-bp-lefto-on", "on", 152, 937],
   ] as const;
   for (const [lab, scene, id, rom] of cases) {
     it(`${lab} (${scene}): SE ${id} within 3 rows of ROM ${rom}`, () => {
       const row = firstSeRow(lab, scene, id);
       expect(row - rom).toBeGreaterThanOrEqual(0);
-      expect(row - rom).toBeLessThanOrEqual(lab === "sid3-bp-lefto-on" ? 5 : 3);
+      expect(row - rom).toBeLessThanOrEqual(3);
     }, 240000);
   }
 });

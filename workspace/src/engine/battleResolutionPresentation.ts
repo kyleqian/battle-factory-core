@@ -10307,9 +10307,17 @@ export function projectBattleResolutionCommands(
   }
   const isSpikesFaintHp = (command: BattleResolutionPresentationCommand): boolean =>
     command.type === "hp" && events.find((event) => event.sequence === command.eventSequence)?.provenance?.sourceLabel === "BattleScript_SpikesOnFaintedBattler";
+  // sid4: the opponent's Baton Pass send-in reaches BattleScript_SpikesOnAttacker the same way (labs sid3-bp-lefto-{on,off}: its hp row sat 5 late with the 11-row hold)
+  const isSpikesAttackerHp = (command: BattleResolutionPresentationCommand): boolean =>
+    command.type === "hp" && events.find((event) => event.sequence === command.eventSequence)?.provenance?.sourceLabel === "BattleScript_SpikesOnAttacker";
   commands.forEach((command, index) => {
-    if (command.type !== "switch-in" || index + 1 >= commands.length || !isSpikesFaintHp(commands[index + 1]!)) return;
-    if (events.find((event) => event.sequence === command.eventSequence)?.provenance?.sourceLabel !== "BattleScript_FaintedMonSendOutNew") return;
+    if (command.type !== "switch-in" || index + 1 >= commands.length) return;
+    const sendInLabel = events.find((event) => event.sequence === command.eventSequence)?.provenance?.sourceLabel;
+    if (command.battler === 1 && sendInLabel === "BattleScript_EffectBatonPass" && isSpikesAttackerHp(commands[index + 1]!)) {
+      commands[index] = Object.freeze({ ...command, settleHoldFrames: OPPONENT_SPIKES_SEND_IN_SETTLE_HOLD_FRAMES });
+      return;
+    }
+    if (!isSpikesFaintHp(commands[index + 1]!) || sendInLabel !== "BattleScript_FaintedMonSendOutNew") return;
     commands[index] = command.battler === 1
       ? Object.freeze({ ...command, settleHoldFrames: OPPONENT_SPIKES_SEND_IN_SETTLE_HOLD_FRAMES })
       : Object.freeze({ ...command, spikesLanding: true as const });
