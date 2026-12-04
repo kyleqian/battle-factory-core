@@ -22,7 +22,7 @@ import { LIVE_BATTLER_X2_SCENE_OFF_INPUT, liveTrackedFrontIdleRest } from "../sr
 import type { GbaButton } from "../src/input";
 import { NO_MOVES_MESSAGE_HOLD_AT } from "../src/engine/battleCommandPresentation.ts";
 
-type Use = { move: number; attacker: number; attack: string | null; label: string | null; commands: unknown[]; nextIsInLove: boolean };
+type Use = { move: number; attacker: number; attack: string | null; label: string | null; commands: unknown[]; nextIsInLove: boolean; nextIsAsleep: boolean };
 const FRAME_BUDGET = 200000;
 const MOVE_TRANSFORM = 144;
 const MOVE_SUBSTITUTE = 164;
@@ -36,7 +36,7 @@ function usesOf(segment: any, out: Use[]) {
     if (p.kind !== "message" || p.messageId !== "STRINGID_USEDMOVE") continue;
     const u = ev[i].provenance?.instructionExecution ?? null;
     const seqs = new Set<number>([ev[i].sequence]);
-    let exec = u, attack: string | null = null, label: string | null = null, nextIsInLove = false;
+    let exec = u, attack: string | null = null, label: string | null = null, nextIsInLove = false, nextIsAsleep = false;
     for (let j = i + 1; j < ev.length; j++) {
       const q = ev[j].payload, x = ev[j].provenance?.instructionExecution ?? null;
       if (q.kind === "message" && q.messageId === "STRINGID_USEDMOVE") break;
@@ -44,6 +44,7 @@ function usesOf(segment: any, out: Use[]) {
         // pmk1: the next action's first print, when it is the "is in love" head, is the one Scene ON's transition pause (ROM glyph row) differs on.
         const next = ev.slice(j).find((e) => e.payload.kind === "message");
         nextIsInLove = next?.payload.messageId === "STRINGID_PKMNINLOVE";
+        nextIsAsleep = next?.payload.messageId === "STRINGID_PKMNFASTASLEEP";
         break;
       }
       exec = x;
@@ -56,7 +57,7 @@ function usesOf(segment: any, out: Use[]) {
     }
     // Commands without their absolute event sequence (the two scenes' segments differ by the other moves' pauses).
     const commands = cmds.filter((c) => seqs.has(c.eventSequence)).map(({ eventSequence: _s, ...c }) => c);
-    out.push({ move: p.actionSnapshot?.currentMove ?? null, attacker: p.actionSnapshot?.attacker ?? null, attack, label, commands, nextIsInLove });
+    out.push({ move: p.actionSnapshot?.currentMove ?? null, attacker: p.actionSnapshot?.attacker ?? null, attack, label, commands, nextIsInLove, nextIsAsleep });
   }
 }
 
@@ -181,6 +182,9 @@ describe("sub157: Scene OFF Substitute / Transform keep the controller move anim
       // sta3: the pause into a sleeping battler's pre-move print (its `status` counter write precedes the print) exists in Scene ON only: the OFF status command is unmeasured (docs/aud249 sta3).
       if (pauses(a).length === 0 && pauses(b).length === 1) continue;
       // ofs1 (c): before an "is in love" head (BattleScript_MoveUsedIsInLove) the OFF pause no longer keeps gsp3's ON-fitted -2 (ROM lab hbt1-inlove-foe-off prints exact at 0), so the two scenes' pauses are equal.
+      // slp1 (2026-12-04): before an asleep head after a message anchor Scene ON drops the double-counted anchor -> MoveEnd rows (ROM labs slp1-asleep-*-on);
+      // the Scene OFF pause is unmeasured for that head and keeps the old formula, so the two scenes' pauses may differ there.
+      if (a.nextIsAsleep) continue;
       expect(pauses(b).map((x: any) => x.timing)).toEqual(pauses(a).map((x: any) => x.timing));
     }
     const stripped = (u: any) => ({ ...u, commands: u.commands.filter((x: any, i: number, all: any[]) => !transitionPause(x, i, all)) });
