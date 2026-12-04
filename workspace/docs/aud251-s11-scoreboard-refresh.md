@@ -1724,3 +1724,28 @@ Every other corpus (T2X, T2Z, T2V, T2U, T2T, T2S, T2P, T2R, both scenes) +0; 0 m
 
 PAPERCUT: `cd ..` from `workspace/` in a Bash call does not persist (each call restarts in `workspace/`), so the repo-root `git apply` instructions need `git -C "$(git rev-parse --show-toplevel)" apply`.
 PAPERCUT: score9 `--wait` prints the full per-corpus status grid before the delta table, so a poll costs ~30 lines of output; a `--quiet` for the not-done case would help.
+
+## rcp5 — Triple Kick: hits 2 / 3, the crit hand-off and the closing prints (RECIPE, NOT APPLIED)
+
+**RECIPE, NOT APPLIED.** Engine frozen at `c1cfa90e4`; `git diff c1cfa90e4 -- src tests` is empty at the last commit. `tools/integration/rcp5/recipe.patch` (src, **on top of rcp2 `b-recipe.patch`**: apply b first) + `recipe-test.patch` (`tests/rcp5TripleKick.test.ts`, 2 tests; both fail on base + b, pass with the recipe). Evidence `.integration/evidence/rcp5/` (`b-tkp` = base + b, `after2` = base + b + rcp5).
+
+**rcp2's reading ("Triple Kick's error is crit-adjacent") was wrong.** Four of the six `rcp2-tkp-on*` labs have no crit at all and show the same -2 / -4. Three separate terms, all in `battleResolutionPresentation.ts`:
+
+1. **Later-hit SE gate floor (hits 2 / 3, no crit before them).** The ROM's Triple Kick hit 2 / 3 animation starts 2 script rows after the exec row (ROM rows 265 -> 267, 373 -> 375; the crit-free SE-13 control has 6 / 2). `sgs134RequestSeGate` gave 0 whenever the previous hit's SE (SE 12 = 18 rows, or SE 13 with a >= 11 HP bar) was gone, so each such hit was 2 rows short. `TRIPLE_KICK_LATER_HIT_SE_GATE_FLOOR_ROWS = 2` on the `emptyBetween` MOVE_ANIMATION path, Triple Kick (167) only. Doing so also explains T2 s8108's hit 3 -4 (not tested).
+2. **Triple Kick crit hand-off.** A crit on a hit that is followed by another hit hands 2 more rows to the box than DoMultiHit's (`TRIPLE_KICK_CRIT_HANDOFF_EXTRA_ROWS = 2`; the crit message sits between the SE and the box, so the gate path of 1 does not apply there: s3 / s5 hit 1 crit, s2 hit 2 crit). A final-hit crit needs none.
+3. **Closing rows.** Triple Kick joins Fury Swipes in `MULTI_HIT_SHAPE_A_FINAL_BOX_TRIM_ROWS` (167: 2; the crit-free control's closing print was +2 and is now exact), and its `resultmessage` -> HITXTIMES print is 93 ROM rows vs the engine's 88 (`TRIPLE_KICK_RESULT_TO_HITS_PRINT_ROWS = 5`, Scene ON only; the DoMultiHit loops have 4).
+
+**Labs, scene ON, damage matched (ENGINE_RNG_SEED 18 / 65 / 2 / 15 for tkp-on / s2 / s3 / s6; s4 / s5 same already), mass base + b -> base + b + rcp5:** `rcp2-tkp-on` 89 -> 0, `-s2` 75 -> 0, `-s3` 89 -> 0, `-s4` 82 -> 0, `-s5` 89 -> 0, `-s6` 89 -> 0; crit-free control `mhs1-triplekick-pfirst-on` 6 -> 0. s3 / s5 list "missing 1": the ROM's last SE (row 922) is at the lab's frame cap, the engine's run ends one row sooner; every other SE and print is +0. (Base c1cfa90e4 mass for these labs was 82-119, rcp2.)
+
+**score9** (snapshot of `0b69e6917` = c1cfa90e4 + rcp2 b + rcp5, T2Q held out, vs `final-c1cfa90e4`), partial at 04:46Z (T2S ON, T2R OFF, T2Q still running; no other cell changed): tuning ON T2 1,370 -> 1,344 (-26, exact +5; rcp2 b alone was -6, so rcp5 adds -20); every other finished ON cell +0; OFF T2Y 90 -> 82 (rcp2 b's -8), every other finished OFF cell +0; no corpus worse. T2Q totals: not finished (see the final message). Typecheck (`tsc -b`) clean with the recipe applied.
+
+**Not run:** census 0..199 (time); labs with other multi-hit moves after the recipe (the change is scoped to move 167 / `BattleScript_TripleKickPrintStrings` / `DoTripleKickAttack`); Scene OFF Triple Kick labs (the result-print term is Scene ON only, `rcp2-tkp-*` have only ON labs).
+
+### Left
+
+- Scene OFF Triple Kick (no lab: the ON recipe leaves OFF untouched).
+- T2 s8108 d44's hit 3 (-4) is expected to close with term 1 but was not run.
+- Census 0..199 for the (rcp2 b + rcp5) stack.
+
+PAPERCUT: `tsc -b` over the whole project took 4 min 40 s under `nice -n 10` beside score9; `npx tsc --noEmit -p tsconfig.json` runs out of heap (needs the `typecheck` script's NODE_OPTIONS).
+PAPERCUT: a recipe stacked on another recipe's patch has no helper: build base+b, copy, `git diff --no-index`, sed the paths (done by hand here).
