@@ -1622,3 +1622,43 @@ PAPERCUT: `labCompare.sh --match-damage` matches damage rolls but not proc outco
 PAPERCUT: `git apply -R <path>` from `workspace/` with `--directory=..` silently does nothing; recipe patches (prefix `a/workspace/`) must be applied from the repo root.
 PAPERCUT: cab1's `scriptrows.py` regex `ApplySecondary\+0x0` does not match the symbol `ApplySecondaryEffect+0x0`, so it reports no silent rows; I read the ROM procs from the hit -> tick row gap (19 vs 15).
 PAPERCUT: the brief asks for npm test / npm run build green but the step rules forbid both.
+
+## rcp2
+
+**RECIPE, NOT APPLIED.** The engine is frozen at `c1cfa90e4`; `git diff c1cfa90e4 -- src tests` is empty at the last commit. Both recipes were applied, measured, and reverted. Patches in `tools/integration/rcp2/`: `a-recipe.patch` + `a-recipe-test.patch`, `b-recipe.patch` + `b-recipe-test.patch`. Each applies alone on `c1cfa90e4` and they stack (`git apply --check` in both orders: clean; they touch different hunks of `battleResolutionPresentation.ts`). The stack itself was not score9-run: (a) moves only T2W, (b) only T2 / T2Y / T2Q, so the numbers add. Lab generator: `tools/integration/rcp2/mklab.py` (kinds ko / kop / kofirst / toxic / wisp / twave / dkp / tkp / fsp); labs `tools/battle-lab/rcp2-*.json`. Evidence: `.integration/evidence/rcp2/` (b-series = item b).
+
+### (a) t2k26 lead 5, Facade -4 (T2W s2299 d10), both scenes
+
+- **Cause (not Facade, not a status):** the Facade user is not statused (toxic / wisp / twave Facade labs are exact). The crit hit then runs `BattleScript_KnockedOff`: the crit glyph -> knocked-off print is 83 ROM rows, the engine had 79. Labs `rcp2-ko-{on,off}-s7`, damage matched at ENGINE_RNG_SEED 69.
+- **Rule:** `critMessageBeforeKnockOff`: a crit print followed (through `set-battler-pp-data` rows) by the `ITEM_KNOCKOFF` animation hands 4 more rows to the crit box (`a-recipe.patch`). Pin: `tests/rcp2CritKnockOff.test.ts` (3 tests; fail without the recipe, pass with it).
+- **Labs before -> after:** ko-on s7 / s9 mass 16 -> 0, ko-off s7 / s9 4 -> 0; the other rcp2 labs unchanged.
+- **score9** (snapshot of `cb4e283ca`, src = c1cfa90e4 + a, T2Q held out): tuning ON -20 (7,994 vs 8,014), OFF -8 (1,392 vs 1,400), all T2W (exact +5 ON / +2 OFF); T2Q ON 4,528 / OFF 337 unchanged; no other corpus moved.
+- **Census 0..199: not run** (time).
+
+### (b) gdm1's Left: the non-final crit hand-off in a multi-hit loop, and Triple Kick
+
+**Two independent engine errors cancel in the corpus window, which is why gdm1's attempt (drop `!multiHitLoopContinues` in `multiHitLoopCritBeforeBox`) regressed T2Y s2736 d1.**
+
+1. *Crit hand-off.* A crit on a non-final hit of a Double Kick / Triple Kick loop is 2 rows too early on the next hit and everything after it. Attacker-side independent: foe side `gdm1-dkcrit-s2-on` -2, player side `rcp2-dkp-on-s3` / `-s5` -2 (Farfetch'd + Stick). Fix: drop the `&& !multiHitLoopContinues(events, index + 1)` clause.
+2. *Fury Swipes (154).* Hits 2+ were +2 per continuation hit even without a crit (`rcp2-fsp-on-s{3,5,6}`; the SE table is not at fault: Fury / Double Kick SE frames are the same across turns). Fix: Fury joins `MHS1_SHAPE_A_MOVE_IDS` and `MULTI_HIT_LOOP_LEAD_TRIM_7_MOVE_IDS`. That alone moves the closing `HITXTIMES` print and everything after it +2 (labs and T2Y s2736 d1: ENG 379 vs ROM 377, next action 457 vs 455), and Pin Missile with the same rules is exact, so a Fury-only `MULTI_HIT_SHAPE_A_FINAL_BOX_TRIM_ROWS = {154: 2}` on the shape-A final box closes it.
+
+**ONE rule set satisfies labs and corpus** (`b-recipe.patch`, 3 parts: no `!continues`; Fury in shape A with trim 7; Fury final box -2).
+
+- **Labs before -> after (damage-matched, scene ON):** `gdm1-dkcrit-s2-on` mass 26 -> 0 (15 / 15 exact); `rcp2-dkp-on-s3` / `-s5` mass 26 -> 0 (exact 15 / 15; dkp s2 / s4 / s6 / base were already exact and stay); `rcp2-fsp-on-s3` / `-s5` / `-s6` mass 28 / 28 / 62 -> 0 (SE 17 / 17, 17 / 17, 20 / 20 exact, first-glyph prints exact; the 2-3 ROM-empty "extra" prints are the existing EMPTYSTRING3 rows). Controls unchanged: `mhs1-furyattack-pfirst-on` 218, `mhs1-pinmissile-pfirst-on` 6, `mhs1-triplekick-pfirst-on` 6. Other fsp labs (`rcp2-fsp-on`, `-s2`, `-s4`) are NOSEED (not timing evidence).
+- **Corpus:** T2Y s2736 d1 exact again (HITXTIMES 377 / 377, next action 455 / 455, hit-2+ SEs exact).
+- **score9** (`rcp2b`, snapshot of `cb4e283ca` + b only, T2Q held out, vs `final-c1cfa90e4`): tuning ON -6 (T2 1,370 -> 1,364), tuning OFF -8 (T2Y OFF 90 -> 82, exact +4); T2Q held out ON 4,528 -> 4,462 (-66, exact +14), OFF 337 unchanged; no corpus worse, every other corpus +0.
+- **Pin:** `b-recipe-test.patch` -> `tests/rcp2MultiHitFury.test.ts` (3 tests: `rcp2-fsp-on-s3` seed 71 move-animation starts 58 / 185 / 397; `rcp2-dkp-on-s3` seed 14 starts 58 / 261 / 618; synthetic non-final `multiHitLoopCritBeforeBox` true). All 3 fail without the recipe, pass with it.
+- Not run: census 0..199 for (b); `vitest related` shards; typecheck (the patch adds one constant, one ternary line).
+
+**Triple Kick: measured, NOT fitted.** Labs `rcp2-tkp-on{,-s2..-s6}` (Farfetch'd + Stick, 6 labs, all with the ROM's hp changes reproduced). Base engine: hit 2 -4, hit 3 -6, closing print -4, last print -9 (mass 82-119 per lab). The crit hand-off helps (mass 119 -> 89 / 97 -> 75: hit 2 -4 -> -2, last print -9 -> -7) but Triple Kick still has its own error: hit 3 a further -2 after a hit-2 box without a crit, and the closing prints -2 / -7. Crit-free `mhs1-triplekick-pfirst-on` is exact, so the error is crit-adjacent and not a constant per hit; T2 s8108 (hit 3 -4) probably has the same cause, not tested. No rule was written for it.
+
+### Left
+
+- Triple Kick crit hand-off (above): needs a rule with 3 offsets (hit 2 -2 after the hand-off, hit 3 -2, closing -2 / -7); `rcp2-tkp-on-s{1,3,5,6}` are the labs, T2 s8108 d44 the corpus window.
+- `rcp2-dkp-on-s3` / `-s5`: the hit-2 crit glyph (not the SE) starts 7 rows before the ROM's (print 349 vs 356); the SEs and everything after it are exact. Not a sound rows issue; unfitted.
+- Other multi-hit moves with a non-final crit (Triple Kick aside): Fury Attack (31), Bullet Seed, Icicle Spear are still out of shape A (`mhs1-furyattack-pfirst-on` mass 218), unmeasured with crits.
+- Census 0..199 for (a) and (b) not run; the (a)+(b) stack not score9-run.
+
+PAPERCUT: `labCompare --match-damage` scans up to 256 engine seeds per lab, and crit-seed scans multiply it; picking labs with a damage spread (Farfetch'd + Stick, speed EV 252) instead of tiny-damage mons cost less than the ROM re-runs.
+PAPERCUT: a female-only species (Chansey) in a lab party must carry gender "female"; the ROM validator error does not say so.
+PAPERCUT: the mhs1 comment "Fury Attack, Bullet Seed, Icicle Spear stay out" hides that Fury Swipes (154) needs shape-A later-hit timing; two engine errors (missing crit hand-off, Fury hits 2+ +2) cancelled in T2Y s2736 d1 and made the first gdm1 attempt look like a regression.
