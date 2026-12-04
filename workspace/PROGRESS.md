@@ -5,6 +5,11 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-12-04 — sid2 (ts lane worker, 150-min cap): weak send-in cry on the player and ON paths
+
+- **State:** commit `d72dd0e28`: player send-ins (OFF / ON, voluntary / faint / drag-in) and the ON opponent wait for CRY_WEAK_FRAMES; 4 labs SE 245 / print -7 -> 0; score9 only T2S OFF -4, T2Q unchanged; census digests identical; soak #89 seed 48 -> 14.
+- **Next:** the ON opponent weak case has no ROM window (formula only); section "sid2" in `docs/aud251-s11-scoreboard-refresh.md`.
+
 ## 2026-12-04 — sid1 (ts lane worker, 150-min cap): weak send-in cry lengthens the Scene OFF opponent send-in
 
 - **State:** commit `09a2ed49b` + soak re-pin; opponent send-in of a statused / yellow-bar mon waits for CRY_WEAK_FRAMES (T2 s1914 d11 SE 245 -6 -> +1). score9 OFF tuning 1,384 -> 1,343, T2Q OFF 288 unchanged, nothing worse; census 0..199 digests identical both scenes.

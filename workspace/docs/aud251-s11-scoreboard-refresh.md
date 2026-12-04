@@ -1274,3 +1274,52 @@ Tests: `vitest related` on `battleResolutionPresentation.ts` 735 files / 6,339 t
 PAPERCUT: `tsc --noEmit` directly runs out of heap; only `npm run typecheck` (8 GB, flock) works, and nothing says so near the verification checklist.
 PAPERCUT: `score9.sh --wait` prints cell totals with no column header; the final `totals.md` table is only shown after the last corpus, so mid-run output is hard to compare with a base.
 PAPERCUT: labCompare lab builders (Rattata + Tackle) gave damage rolls that differ from the ROM unless the party shape matches; a fixed-damage move (Seismic Toss) should be the documented default for tick labs.
+
+## sid2 (2026-12-04): the weak-cry send-in wait on every send-in path (ISSUES #219, S11 sound / print timing)
+
+sid1 made the Scene OFF opponent send-in of a statused / yellow-bar mon wait for `CRY_WEAK_FRAMES` (ROM `Task_PlayCryWhenReleasedFromBall`, pokeball.c:681-686: `ShouldPlayNormalMonCry` false -> CRY_MODE_WEAK, pitch 15000, a longer cry). sid2 asks which other send-ins run the same source and extends the one rule (existing data only: `cryModeFor`, `CRY_WEAK_FRAMES`, no fitted constant). Commit `d72dd0e28`. Presentation / sound timing only; no rule, damage, RNG or event-order change.
+
+| path | source | verdict |
+|---|---|---|
+| (a) Scene OFF player send-in (voluntary and faint replacement) | player `SwitchIn_HandleSoundAndEnd` (battle_controller_player.c:1087, reached through `SwitchIn_CleanShinyAnimShowSubstitute` :1058) waits on `!IsCryPlayingOrClearCrySongs`; the cry is the same `Task_PlayCryWhenReleasedFromBall` | **extended, lab-proven.** The player duration is `shift + max(91, cry + 66)` from the normal cry length; the same cry term now takes the weak length (`sceneOffPlayerForcedSwitchInDuration(species, weakCry)`) |
+| (b) Scene ON player send-in | same player controller, back animation + the same cry wait | **extended, lab-proven** (`sceneOnPlayerForcedSwitchInDuration(species, personality, weakCry)`) |
+| (b) Scene ON opponent send-in | opponent `SwitchIn_HandleSoundAndEnd` (battle_controller_opponent.c:469): the ON tail ends at the front animation (`sendInTail.messageStart` = slide + 26) except the nine cry-bound species where it is cry + 37, exactly the OFF form | **extended by the same formula, NOT proven.** `opponentSwitchInDuration(species, weakCry)` = max(normal tail, weak cry + 37 + visual delay): front-animation-bound species (GYARADOS, TAILLOW) are unchanged, only a cry-bound species with a statused / non-green mon moves. No lab can stage that mon (no injected HP / status; the opponent's benched mons are never damaged in a short lab), and score9 ON is identical (no ON window in any corpus has it), so there is no ROM window. Judge it by the formula and the unit test only |
+| (c) battle-start leads | the lead mon cannot be damaged or statused before the first send-in | **skipped** (always the normal cry) |
+| (d) Baton Pass / Roar / Whirlwind drag-ins | the dragged-in mon takes the same `switchInTiming` projection (`battleResolutionPresentation.ts` `incomingWeakCry`, the sid1 sites at about 10021 / 10305) | **covered automatically**; the census shows only Roar drag-ins change (6 command rows) |
+
+`playerFaintReplacementSendOutTiming` takes an optional `weakCry` and `playerFaintReplacementSendOutTimingOfSegment` derives it from the incoming mon's hp / status; `switchInLowHp` (battleStartSounds.ts) forwards it so the low-HP music change follows the longer send-in.
+
+### Labs (ROM vs engine, `labCompare.sh --match-damage`, ENGINE_RNG_SEED, generator `tools/integration/sid2Labs.py`)
+
+The benched PIDGEY is sent in (voluntary switch, `sw`) or after a faint (`faint`) after it was Seismic-Tossed to a yellow bar; the foe is RATTATA x3 so the damage is fixed.
+
+| lab | before | after |
+|---|---|---|
+| sid2-plr-sw-off, sid2-plr-sw-on | SE 245 / print / low-HP beep SE 90 -7 | 0 (OFF print -7 -> -1 / 0; OFF SUMMARY mass 22 -> 1) |
+| sid2-plr-faint-off, sid2-plr-faint-on | SE 245 -7, print -8 | SE 245 0, print -1; OFF SUMMARY mass 8 -> 1 |
+
+Controls: the full-HP PIDGEY / RATTATA send-in rows are exact before and after in all four labs; the `sid1-opp-*-off`, pau5 and hic5 labs are unchanged.
+
+### Corpora (score9 on `d72dd0e28`, id 170140e37da7a84a, `SCORE9_HELDOUT=t2q`, vs sid1)
+
+| corpus | scene | exact | mass | base mass | d mass |
+|---|---|---:|---:|---:|---:|
+| T2S (12) | OFF | 419 | 183 | 187 | **-4** (exact +3) |
+| tuning (no T2P, no T2Q) | OFF | 5,394 | 1,335 | 1,339 | -4 |
+| tuning incl. T2P | OFF | 5,457 | 1,339 | 1,343 | -4 |
+| T2Q (held out) | ON / OFF | 3,127 / 652 | 4,462 / 288 | 4,462 / 288 | 0 / 0 |
+
+Every other corpus (T2 ... T2R, T2N, T2P) is identical to sid1 in both scenes; nothing is worse; missing 0. The only moving window is T2S s237 OFF (a player send-in at about 8215: SE 90 +2 and the next decision +17 frames). **T2Q does not move**: the corpora hold few statused / yellow-bar player send-ins, so the rule is proven by the labs and not by the held-out corpus, and the ON-opponent branch has no corpus window at all.
+
+### Census 0..199, both scenes (`lsd194Census.sh`, `LSD194_CENSUS_JOBS=2`, against the tree with only this commit reverted, and the 5008a5737 arms)
+
+`eventsDigest+error identical 200/200` in ON and OFF, type-sequence changes 0; ON 4 battles / OFF 7 battles with changed command timings, all Roar / drag-in and faint-replacement send-in rows (`switch-in` -> `sprite-visibility` / `party-summary`, e.g. s194, s11, s95, s149). Note: the first arm against 5008a5737 / 82ef5dd5d showed 5 ON type-sequence changes; those are lst1 / bsr1's held-item-behind-Substitute pause (merged after this commit), not sid2. Output `.integration/evidence/sid2/census*/` (git-ignored; `tree/` copies removed).
+
+### Tests
+
+`tests/sid1WeakCrySendIn.test.ts` (the "player / ON opponent unchanged" assertions replaced; sid2 block: OFF player 57+66 / 64+66 / floor 91, ON player >= weak, `switchInTiming` forwarding, ON opponent species 157 weak = 119+37 with TAILLOW / GYARADOS unchanged, faint replacement readyAt / blankStart +7). The importer set of the four changed files, `randomRoundSoak*`, `lbrd`, `iu120RowsMirror` (no timing table touched, no mirror change), ais2 / ais5 / hse2 / snd1* / aud248 / aud252* / aud262 / sa125 / sag130 / offs152 / fsl1 / lnd1 / land97IdleLeadRows / liveShadowRows / playableContactAnimationLifecycle / pau5 green. One pin moved: the ISSUES #89 Baton Pass soak seed 48 -> 14 (`batonPassSearch.ts --seeds 0:30 --parallel 2`: candidates 14, 26; seed 14 has 4 Baton Pass commits, first 47823, halt 48021 on MAWILE in battleIndex 0, two Lobby new challenges).
+
+### Still open
+
+- The ON opponent weak send-in has no ROM window (needs a lab that can damage or status a benched opponent mon, e.g. a Roar / drag-in of a mon hit earlier, or a corpus window).
+- sid1's T2S s6683 d6 OFF -4 (faint-replacement SMEARGLE + Spikes) is not a cry and is untouched.
