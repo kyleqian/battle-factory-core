@@ -5,6 +5,7 @@
         toxic / wisp / twave = a faster player Jolteon inflicts Toxic / Will-O-Wisp / Thunder Wave, then the foe Raticate's Facade (status-doubled power);
         kop = the foe's Farfetch'd (Stick) Knock Off knocks the player Azumarill's item (player-target animation), then the player's Facade;
         kofirst = the Facade user is faster: Facade first, then the Knock Off;
+        dkp / tkp / fsp = (item b) the faster player Farfetch'd (Stick, crit stage +2) uses Double Kick / Triple Kick / Fury Swipes on the foe Venusaur (Giga Drain): crit seed scan, a non-final crit;
   usage: mklab.py KIND SCENE [SEED=1] [TURNS=1] [WAIT=900]"""
 import json, sys
 kind, scene = sys.argv[1], sys.argv[2]
@@ -22,6 +23,9 @@ if kind in ("ko", "kofirst"):
     foe0 = mon(184, [263] * 4, abilitySlot=1, item=142)
     if kind == "kofirst":
         lead = mon(83, [282] * 4, abilitySlot=0, level=40, item=225)
+elif kind in ("dkp", "tkp", "fsp"):
+    lead = dict(mon(83, [{"dkp": 24, "tkp": 167, "fsp": 154}[kind]] * 4, item=225), evs=dict(evs, speed=252))
+    foe0 = mon(3, [202] * 4)
 elif kind == "kop":
     lead = mon(184, [263] * 4, abilitySlot=1, item=142, level=40)
     foe0 = mon(83, [282] * 4, abilitySlot=0, item=225)
