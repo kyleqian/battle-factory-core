@@ -2033,6 +2033,22 @@ const MOVE_INFLICTED_STATUS_ICON_SCRIPTS: ReadonlySet<string> = new Set([
 const FREEZE_SECONDARY_SCRIPT = "BattleScript_MoveEffectFreeze";
 /** cfx1: BattleScript_MoveEffectConfusion (`chosenstatus2animation; printstring`) has the same +2 animation -> print rows (ROM SE 176 -> print 99 in labs aud242f-swagger / aud242b-flatter / cfa1-conf-psychic-s2, engine 97); it has no status icon. */
 const MOVE_EFFECT_CONFUSION_SCRIPT = "BattleScript_MoveEffectConfusion";
+/**
+ * cnf2 (T2N s3771 d39, labs cnf2-swm-s{1,2}-{on,off}): Swagger / Flatter on a target whose stat cannot move prints no stat message (`statbuffchange` jumps to the TryConfuse label), so
+ * the 5 script rows to the confusion `chosenstatus2animation` (jumpifability, jumpifsideaffecting, setmoveeffect, seteffectprimary, the animation's own row) that a stat print's hold
+ * (MOVE_INFLICTED_STATUS_ANIMATION_LEAD_ROWS) carries are spent after the move animation instead: the status animation opened 5 rows early (SE 176 -5).
+ */
+export const SWAGGER_NO_STAT_PRINT_CONFUSION_LEAD_ROWS = 5;
+const SWAGGER_FLATTER_SCRIPTS: ReadonlySet<string> = new Set(["BattleScript_EffectSwagger", "BattleScript_EffectFlatter"]);
+function swaggerNoStatPrintConfusionRows(events: readonly BattleKernelSemanticEvent[], index: number): number {
+  if (events[index]!.provenance?.sourceLabel !== MOVE_EFFECT_CONFUSION_SCRIPT) return 0;
+  for (let back = index - 1; back >= 0; back -= 1) {
+    const kind = events[back]!.payload.kind;
+    if (kind === "message") return 0;
+    if (kind === "animation") return SWAGGER_FLATTER_SCRIPTS.has(events[back]!.provenance?.sourceLabel ?? "") ? SWAGGER_NO_STAT_PRINT_CONFUSION_LEAD_ROWS : 0;
+  }
+  return 0;
+}
 function isMoveInflictedStatusIconScript(event: BattleKernelSemanticEvent | undefined): boolean {
   return MOVE_INFLICTED_STATUS_ICON_SCRIPTS.has(event?.provenance?.sourceLabel ?? "");
 }
@@ -9795,7 +9811,7 @@ export function projectBattleResolutionCommands(
       if (animation !== null) {
         const gate = statusAnimationSeGate(events, index);
         const thrashConfusesAnimation = event.provenance?.sourceLabel === THRASH_CONFUSES_SCRIPT;
-        const seGate = gate > 0 ? gate : yawnSleepAnimationLeadRows(event) + (thrashConfusesAnimation ? THRASH_CONFUSES_SE_LEAD_ROWS : 0) + cuteCharmAfterRecoilRows(events, index);
+        const seGate = gate > 0 ? gate : yawnSleepAnimationLeadRows(event) + (thrashConfusesAnimation ? THRASH_CONFUSES_SE_LEAD_ROWS : 0) + cuteCharmAfterRecoilRows(events, index) + swaggerNoStatPrintConfusionRows(events, index);
         const faintPoison = event.provenance?.sourceLabel === "BattleScript_MoveEffectPoison" && endsAfterFaintPrint(commands);
         commands.push(Object.freeze({
           type: "status-animation",
