@@ -1,5 +1,6 @@
 // lst1: (1) a Scene ON Leftovers holder behind its own Substitute skips the HELD_ITEM_EFFECT animation but the ROM still spends 12 rows before the heal print (ItemHealHP_Ret), so the print and the Leech Seed
 // drain behind it (SE 180 / 179) were 12 rows early (lst1-sub-seeder-on, T2N s3143 d10 / d11 / d26 / d31). (2) a drained battler behind its Substitute launches no drain animation (lst1-sub-seedself-on).
+// (3) the turn's first end-turn weather print (Rain / Sun / Sandstorm / Hail) after a Shell Bell heal of the last move opens 9 rows later (lst1-{rain,sun,sand,hail}-sbell-*).
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import "../src/engine/monPicPixelsInstall.ts";
@@ -41,5 +42,19 @@ describe("lst1: Leech Seed drain after a Leftovers heal behind a Substitute (Sce
     const frames = seFrames("lst1-sub-seedself-on", [180, 179]);
     expect(frames[180]).toEqual([668]);
     expect(frames[179]).toEqual([781]);
+  });
+});
+
+describe("lst1: the end-turn weather print after a Shell Bell heal of the turn's last move", () => {
+  it("Rain: SE 127 on the ROM rows with the player (lst1-rain-sbell-pl-on) or the foe (lst1-rain-sbell-fo-on) healing", () => {
+    expect(seFrames("lst1-rain-sbell-pl-on", [127])[127]).toEqual([436, 817, 2632, 4054]);
+    expect(seFrames("lst1-rain-sbell-fo-on", [127])[127]).toEqual([62, 817, 2636, 4058]);
+  });
+  it("Sun and Sandstorm take the same 9 rows (lst1-{sun,sand}-sbell-pl-on)", () => {
+    expect(seFrames("lst1-sun-sbell-pl-on", [202])[202]).toEqual([452, 808, 2647, 4069]);
+    expect(seFrames("lst1-sand-sbell-pl-on", [219])[219]).toEqual([436, 794, 2628]);
+  });
+  it("without the heal the tick keeps its rows (lst1-rain-hit-pl-on)", () => {
+    expect(seFrames("lst1-rain-hit-pl-on", [127])[127]!.slice(0, 2)).toEqual([436, 817]);
   });
 });
