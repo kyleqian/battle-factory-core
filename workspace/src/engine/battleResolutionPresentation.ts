@@ -316,6 +316,8 @@ function intimidateTargetBattler(events: readonly BattleKernelSemanticEvent[], m
   }
   return undefined;
 }
+/** sid3 (ROM lab sid3-bp-lefto-on, T2O s8960 d17 / d20): an end-turn / MoveEnd heal item after the Trace print of a Baton Pass send-in starts on the script's exec row (exec -> SE 152 = 8, the engine's 15-row restart lead made it +15 late). */
+export const HELD_ITEM_EFFECT_AFTER_TRACE_PRINT_LEAD_FRAMES = 0;
 export function heldItemEffectAfterNonPrintPredecessorLead(events: readonly BattleKernelSemanticEvent[], index: number, baseLead: number): number | null {
   const label = events[index]!.provenance?.sourceLabel;
   const heal = label === "BattleScript_ItemHealHP_Ret" || label === ITEM_HEAL_REMOVE_ITEM_SCRIPT;
@@ -326,6 +328,9 @@ export function heldItemEffectAfterNonPrintPredecessorLead(events: readonly Batt
   const previousLabel = previous.provenance?.sourceLabel;
   if (baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES && heal && previous.payload.kind === "status-animation" && previousLabel === "BattleScript_MoveUsedIsParalyzed") {
     return HELD_ITEM_EFFECT_AFTER_FULL_PARALYSIS_LEAD_FRAMES;
+  }
+  if (baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES && heal && previous.payload.kind === "message" && previousLabel === "BattleScript_TraceActivates") {
+    return HELD_ITEM_EFFECT_AFTER_TRACE_PRINT_LEAD_FRAMES;
   }
   if (baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES && heal && previous.payload.kind === "message" && previous.payload.messageId === "STRINGID_PKMNWASDRAGGEDOUT") {
     return HELD_ITEM_EFFECT_AFTER_DRAG_IN_LEAD_FRAMES;
@@ -11707,7 +11712,7 @@ function applyDraggedOutEntryScriptLead(
  */
 export const SPIKES_INTIMIDATE_RETURN_ROWS = 14;
 export const SPIKES_INTIMIDATE_OPPONENT_EXTRA_ROWS = 2;
-const SPIKES_SEND_IN_LABELS: ReadonlySet<string> = new Set(["BattleScript_SpikesOnFaintedBattler", "BattleScript_PrintHurtBySpikes"]);
+const SPIKES_SEND_IN_LABELS: ReadonlySet<string> = new Set(["BattleScript_SpikesOnFaintedBattler", "BattleScript_SpikesOnAttacker", "BattleScript_PrintHurtBySpikes"]);
 /**
  * pau5 (docs/pau1-script-pauses.md "pau5"): a mid-battle switch-in whose ability runs an entry script (Intimidate / Trace; a faint
  * replacement, a voluntary switch or the opponent's replacement). The script's rows count from its own start exactly like the
@@ -11731,19 +11736,26 @@ function applyMidBattleEntryScriptBlocks(
   const isSpikesCommand = (command: BattleResolutionPresentationCommand | undefined): boolean =>
     command !== undefined && (command.type === "hp" || command.type === "message") && "eventSequence" in command
     && SPIKES_SEND_IN_LABELS.has(events.find((event) => event.sequence === command.eventSequence)?.provenance?.sourceLabel ?? "");
+  // sid3: Baton Pass's send-in reaches the entry script through BattleScript_MoveEnd, whose sprite-visibility receipts sit after the Spikes print (if any)
   let sendInIndex = start - 1;
-  while (sendInIndex > 0 && isSpikesCommand(commands[sendInIndex])) sendInIndex -= 1;
+  let moveEndRows = 0;
+  let spikesIndex = -1;
+  while (sendInIndex > 0 && (isSpikesCommand(commands[sendInIndex]) || commands[sendInIndex]!.type === "sprite-visibility")) {
+    if (commands[sendInIndex]!.type === "sprite-visibility") moveEndRows += commands[sendInIndex]!.timing!.minimumFrames;
+    else if (spikesIndex < 0 && commands[sendInIndex]!.type === "message") spikesIndex = sendInIndex;
+    sendInIndex -= 1;
+  }
   const before = commands[sendInIndex];
   if (before?.type !== "switch-in") return null;
+  if (moveEndRows > 0 && events.find((event) => event.sequence === before.eventSequence)?.provenance?.sourceLabel !== "BattleScript_EffectBatonPass") return null;
   const lead = execution((commands[start] as { eventSequence: number }).eventSequence);
   if (lead === undefined) return null;
-  const afterSpikes = sendInIndex < start - 1;
-  if (afterSpikes) {
-    const spikesPrint = commands[start - 1]!;
+  if (spikesIndex >= 0) {
+    const spikesPrint = commands[spikesIndex]!;
     if (spikesPrint.type !== "message") return null;
-    commands[start - 1] = Object.freeze({ ...spikesPrint, timing: Object.freeze({ ...spikesPrint.timing, holdFrames: (spikesPrint.timing.holdFrames ?? 0) + lead - ENTRY_SCRIPT_SETTLE_OVERLAP_FRAMES + SPIKES_INTIMIDATE_RETURN_ROWS + (before.battler === 1 ? SPIKES_INTIMIDATE_OPPONENT_EXTRA_ROWS : 0) }) });
+    commands[spikesIndex] = Object.freeze({ ...spikesPrint, timing: Object.freeze({ ...spikesPrint.timing, holdFrames: (spikesPrint.timing.holdFrames ?? 0) + lead - ENTRY_SCRIPT_SETTLE_OVERLAP_FRAMES + SPIKES_INTIMIDATE_RETURN_ROWS + (before.battler === 1 ? SPIKES_INTIMIDATE_OPPONENT_EXTRA_ROWS : 0) - moveEndRows }) });
   } else {
-    commands[start - 1] = Object.freeze({ ...before, entryScriptHoldFrames: lead - ENTRY_SCRIPT_SETTLE_OVERLAP_FRAMES + (before.battler === 1 ? ENTRY_SCRIPT_OPPONENT_RELEASE_EXTRA_FRAMES : 0) });
+    commands[sendInIndex] = Object.freeze({ ...before, entryScriptHoldFrames: lead - ENTRY_SCRIPT_SETTLE_OVERLAP_FRAMES + (before.battler === 1 ? ENTRY_SCRIPT_OPPONENT_RELEASE_EXTRA_FRAMES : 0) - moveEndRows });
   }
   let end = start;
   while (end + 1 < commands.length && "eventSequence" in commands[end + 1]! && sequences.has((commands[end + 1] as { eventSequence: number }).eventSequence)) end += 1;

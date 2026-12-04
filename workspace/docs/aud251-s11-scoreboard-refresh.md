@@ -1471,3 +1471,44 @@ Commits `ffea6516f` + `33c40daa5` (Teeter Dance), `8136ccc91` (Swagger / Flatter
 
 PAPERCUT: `labCompare.sh`'s engine step greps only `Error` from the engine's stderr, so a `console.error` debug line is invisible; run `tools/integration/b4mEngine.ts <lab> out.json --scene on` directly (ENGINE_RNG_SEED picks the seed; an empty `ENGINE_RNG_SEED=` changes the result).
 PAPERCUT: a Scene ON engine-only iteration on stored T2 probes (`soundCensusRomReplay.ts replay` + `hcr3mCmp.py` against the stored `rom.json`) takes 5 s; there is no script for it (`/tmp/cnf2eng.sh` was the throwaway), `t2k4/probe.sh` always re-captures the ROM.
+
+## sid3: switch-in cry windows (T2O s8960 / s1034 / s4669; ISSUES #219)
+
+t2o1 found about 1,300 ON mass in T2O windows that follow a switch-in cry (`prevc=cry:@switch-in`). Probed the ROM rows of each; two are source-explained and fixed, three are not send-in related and are left (no fitted constants).
+
+| window | cause | result |
+|---|---|---|
+| s8960 d26 (cry -45, gen:144 -5) | A Baton Pass send-in starts its Trace / Intimidate script through `BattleScript_MoveEnd`, so the switch-in command is followed by moveend's `sprite-visibility` receipts and `applyMidBattleEntryScriptBlocks` (pau5 lead) did not apply: the script ran about 40 rows early and every later row carried it. ROM: switchinanim end -> `TraceActivates+0x0` 8 rows -> print 41 rows, the same as a faint replacement. | fixed (7f14bc531): the walk-back skips the receipts (Baton Pass events only) and subtracts their rows; re-probe +0..+2 of the ROM |
+| s8960 d17 / d20 (gen:152 -30) | (a) The same block was also blocked by Spikes print + MoveEnd receipts (`BattleScript_SpikesOnAttacker` was not in `SPIKES_SEND_IN_LABELS`). (b) The Leftovers heal (`HELD_ITEM_EFFECT`) after a Trace print launched on the 15-row restart lead, while the ROM launches on the exec row (exec -> SE 152 = 8): engine +15/16 late. | fixed (3ea15a220, c87e080ab typecheck): `HELD_ITEM_EFFECT_AFTER_TRACE_PRINT_LEAD_FRAMES = 0`; d17 / d20 re-probe within +-2 |
+| s1034 d12 (Toxic -3) | Not send-in related. The faint-replacement + Toxic lab is exact; the seed's print -> SE is 35 rows against 38 (engine lab) and 38-39 (ROM). | left: state-dependent or single-seed / D4, no fitted constant |
+| s4669 d4 (Dig +6) | The Dig SEs are exact; the residual is HAIL_CONTINUES +3 rows (Hail is not pinned, wth236). | left |
+| s8960 d1 (Icy Wind -4) | The mismatch is the Confusion status animation SE 176, 4 rows early after a faint-replacement send-in. | left, not source-explained here |
+
+### Labs (`tools/integration/sid3Labs.py`, `tools/battle-lab/sid3-*.json`, 12 labs ON / OFF)
+
+`labCompare.sh --match-damage`, mass before -> after: ON bp 227 -> 12, bp-roar 180 -> 12, bp-intim 334 -> 15, plr-bp 165 -> 5, bp-lefto 155 -> 25 (a uniform +5 row, the pre-existing Spikes print residual); OFF bp 47 -> 4, bp-roar 90 -> 8, bp-intim 105 -> 6, plr-bp 33 -> 1. The `sid1-opp-*-off`, `sid2-plr-*`, pau5 and hic5 control labs are identical before / after. Tier-1 test: `tests/sid3BatonPassEntryScript.test.ts` (7 lab-frame cases). No pin re-pinned (the ISSUES #89 Baton Pass soak did not drift).
+
+### Score9 (c87e080ab, `.integration/evidence/score9/sid3/`, base t2o1-m / sub2)
+
+| corpus | scene | mass | base mass | d |
+|---|---|---:|---:|---:|
+| T2O (28) | ON | 5,124 | 5,896 | -772 |
+| T2O (28) | OFF | 503 | 674 | -171 |
+| T2N (28) | ON / OFF | 4,833 / 430 | 4,833 / 430 | 0 |
+| T2Q (16, held out, totals only) | ON / OFF | 4,441 / 288 | 4,462 / 288 | -21 / 0 |
+
+Other corpora against sub2: T2 1,329 (1,344), T2W 1,036 (1,053), T2V 799 (810), T2Y 552 (556), T2R 1,086 (1,093), T2S 984 (986) ON; OFF T2 219 (224), T2V 120 (136), T2S 183 (187), T2R 178 (183); every other cell identical. No corpus worse; 0 missing / 0 extra everywhere.
+
+### Census (0..199, both scenes, vs `census-mid/*-426a3f7cf`)
+
+200/200 identical `eventsDigest` in both scenes, 0 command changes, 0 sound-digest changes (the Baton Pass send-in path is not reached by the census seeds). Evidence under `.integration/evidence/sid3/census/`.
+
+### What is left
+
+- Scene OFF Leftovers heal after a Trace print is -18 against the ROM (ROM Trace print 585 -> heal print 731; engine 590 -> 713; `sid3-bp-lefto-off`).
+- Spikes print +5 rows (the residual in `sid3-bp-lefto-on`).
+- Toxic -3 (s1034 d12), HAIL_CONTINUES +3 (s4669 d4), Confusion SE 176 -4 (s8960 d1), a later Confuse Ray SE 196 about +40 in s8960 d26.
+
+### Verification / not run
+
+Ran: the tests importing `battleResolutionPresentation.ts`, `sid1WeakCrySendIn`, `randomRoundSoak*`, `lbrd`, the `iu120Rows` mirror and the script-style tests (all green); `npm run typecheck`; `npm run test:gate` once (361 files, 2851 tests). Per the step, this overrides the full test + build of ANIMATION_VERIFICATION.md: no full `npm test`, no `npm run build`. No ledger, handoff or replay-tool edit.
