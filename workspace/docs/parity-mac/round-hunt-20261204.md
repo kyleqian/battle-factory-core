@@ -119,3 +119,17 @@ more than one turn-number hit at all). The drive runs themselves (`reg/*.cmp.jso
 sims at the chosen k equal it in 0 of 53 such battles. Those 53 battles have no sims discriminator (the old rule: first turn-number hit, as before; all 53
 turn compares MATCH). A 16-bit turn number repeats inside the 48-draw window about once in 4,000 seeds, so the risk is small but not zero; a discriminator
 for them would need another ROM fact (for example the ROM's draw count between the turn number and the menu). Not done.
+
+## Night triage tool (rht4)
+
+`tools/replay-hunt/triageRoundHunt.sh .integration/evidence/round-hunt/YYYYMMDD` automates what rht1 and rht2 did by hand (how-to: `round-replay.md`, "Night
+triage of a round-hunt day"). It sorts each DIFFER round by shape (cap-shaped: engine "frame budget" or ROM "frame-cap" with the first divergence at 90 %
+of the 80,000 cap or later; early: everything else, listed first and re-driven with the exact `rerun.txt` line), re-drives the cap-shaped ones with
+`REPLAY_FRAME_BUDGET=REPLAY_DRIVE_FRAMES=260000` (3 parallel, `nice -n 10`, per-round timeout, output under its own triage dir, resumable) and classifies
+the result into `needs-worker`, `still-differ`, `tool-error`, `stall`, `cap-artifact` or `now-match`, with `triage.md` / `triage.json`. On both existing days it
+reproduces the hand triage exactly: 20261203 = 2 now-match (the two early Color Change rounds, fixed since) + 9 cap-artifact + 7 stall in 20.5 minutes;
+20261204 = 1 now-match (2011240, the rht3 alignment fix) + 6 cap-artifact + 6 stall in 13.5 minutes (13 rounds); no round is left for a worker on either
+day. The stall rule needed one correction from the data: a Struggle loop where one side is paralysed shows last move 65535 on that side's rows, so the
+test is "165 is the only last move on at least 40 % of the rows and 70 % of the last quarter", not the (165, 165) pair alone (2000086: 16 % pair, 51 % /
+74 % by the final rule). Evidence: `.integration/evidence/rht4/{20261203,20261204}/`.
+

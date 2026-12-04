@@ -13,8 +13,9 @@ NEAR_CAP = 0.90              # a first divergence at or after this share of the 
 STALL_TAIL_FRAMES = 0.95     # ... and, for a stall, the divergence is within this share of the raised cap
 STALL_UNMATCHED_MAX = 8      # engine states past the last match (the ROM stopped mid end-of-turn at its cap)
 STRUGGLE = 165
-STRUGGLE_SHARE = 0.20        # whole timeline (hand triage: stalls 0.25..0.94, finite long battles 0.00..0.09)
-STRUGGLE_TAIL_SHARE = 0.30   # last quarter of the timeline
+NO_MOVE = 65535              # last-move column of a side that has not moved (paralysis, flinch, a switch)
+STRUGGLE_SHARE = 0.40        # Struggle-only rows over the timeline (both days: stalls 0.51..0.90, finite long battles 0.00..0.25)
+STRUGGLE_TAIL_SHARE = 0.70   # ... over its last quarter (stalls 0.74..1.00)
 STRUGGLE_MIN_ROWS = 200
 CLASSES = ("needs-worker", "still-differ", "tool-error", "stall", "cap-artifact", "now-match")
 
@@ -71,14 +72,16 @@ def parse_rerun(text):
 
 
 def struggle_stats(timeline):
-    """timeline rows [frame, ?, hp0, hp1, rng, lastMove0, lastMove1] of the ROM drive."""
+    """timeline rows [frame, ?, hp0, hp1, rng, lastMove0, lastMove1] of the ROM drive. A row is Struggle-only when every side that has a last move
+    has 165 and at least one does; `pair` counts the rows where both sides do."""
     n = len(timeline)
     if not n:
-        return {"rows": 0, "struggle": 0, "share": 0.0, "tailShare": 0.0}
-    both = [r[5] == STRUGGLE and r[6] == STRUGGLE for r in timeline]
+        return {"rows": 0, "struggle": 0, "share": 0.0, "tailShare": 0.0, "pair": 0}
+    only = lambda r: r[5] in (STRUGGLE, NO_MOVE) and r[6] in (STRUGGLE, NO_MOVE) and STRUGGLE in (r[5], r[6])
     tail = timeline[n - max(1, n // 4):]
-    tail_s = sum(1 for r in tail if r[5] == STRUGGLE and r[6] == STRUGGLE)
-    return {"rows": n, "struggle": sum(both), "share": sum(both) / n, "tailShare": tail_s / len(tail),
+    k = sum(1 for r in timeline if only(r))
+    return {"rows": n, "struggle": k, "share": k / n, "tailShare": sum(1 for r in tail if only(r)) / len(tail),
+            "pair": sum(1 for r in timeline if r[5] == STRUGGLE and r[6] == STRUGGLE),
             "tailHp0": [min(r[2] for r in tail), max(r[2] for r in tail)], "tailHp1": [min(r[3] for r in tail), max(r[3] for r in tail)]}
 
 
@@ -154,7 +157,7 @@ def classify_redrive(cmp, drive, shape, cap):
 def evidence_note(cls, detail):
     s = detail.get("struggle") or {}
     if cls == "stall" and s:
-        return (f"Struggle (165,165) on {s['struggle']} of {s['rows']} rows ({s['share']:.0%}; last quarter {s['tailShare']:.0%}), "
+        return (f"Struggle (165) is the only last move on {s['struggle']} of {s['rows']} rows ({s['share']:.0%}; last quarter {s['tailShare']:.0%}; both sides on {s['pair']}), "
                 f"tail HP {s.get('tailHp0')} / {s.get('tailHp1')}; {detail['matched']} of {detail['engineStates']} states match to the cap")
     return ""
 
@@ -168,7 +171,7 @@ def md_cell(s):
 
 
 def write_reports(out, day, rows, args, started):
-    rows = sorted(rows, key=lambda r: (CLASSES.index(r["class"]) if r["class"] in CLASSES else 99, r["id"]))
+    rows = sorted(rows, key=lambda r: (r["shape"] == "cap", CLASSES.index(r["class"]) if r["class"] in CLASSES else 99, r["id"]))
     counts = {}
     for r in rows:
         counts[r["class"]] = counts.get(r["class"], 0) + 1
@@ -178,11 +181,11 @@ def write_reports(out, day, rows, args, started):
          f"Generated {now()} by tools/replay-hunt/triageRoundHunt.sh; wall time {int(time.time() - started)} s; "
          f"re-drive caps REPLAY_FRAME_BUDGET={args.frame_budget} REPLAY_DRIVE_FRAMES={args.drive_frames}; {args.jobs} parallel.", "",
          "Counts: " + (", ".join(f"{k} {counts[k]}" for k in CLASSES if k in counts) or "none"), "",
-         "`needs-worker` / `still-differ` are the rounds to look at (an early-shaped round is never auto-dismissed); `stall` = Struggle loop, engine = ROM up to the cap; "
+         "Early-shaped rounds are listed first and never auto-dismissed; `needs-worker` / `still-differ` are the rounds to look at; `stall` = Struggle loop, engine = ROM up to the cap; "
          "`cap-artifact` = MATCH once the caps are raised; `now-match` = early-shaped, MATCH on a re-drive with the exact line (fixed since the day job).", "",
          "| id | shape | class | first diff / evidence | evidence path |", "|---|---|---|---|---|"]
     for r in rows:
-        L.append(f"| {r['id']} | {r['shape']} ({md_cell(r['shapeReason'])}) | {r['class']} | {md_cell(r.get('note') or r['firstDiff'])[:420]} | {md_cell(r.get('evidence', ''))} |")
+        L.append(f"| {r['id']} | {r['shape']} ({md_cell(r['shapeReason'])}) | {r['class']} | {md_cell(r.get('note') or r['firstDiff'])[:420]} | {md_cell(r.get('evidence', '').replace(str(out) + '/', ''))} |")
     (out / "triage.md").write_text("\n".join(L) + "\n")
     return counts
 
@@ -198,6 +201,7 @@ def main(argv=None):
     ap.add_argument("--budget-min", type=float, default=0, help="start no new re-drive after this many minutes (0 = no limit)")
     ap.add_argument("--only", action="append", default=[], help="seed (or id prefix) to triage; repeatable")
     ap.add_argument("--redo-errors", action="store_true", help="re-drive rounds whose last result was a tool error")
+    ap.add_argument("--reclassify", action="store_true", help="re-judge the saved re-drive files of earlier results (no drive)")
     ap.add_argument("--force", action="store_true", help="re-drive everything, ignoring earlier results")
     ap.add_argument("--dry-run", action="store_true", help="classify shapes only, no re-drive")
     args = ap.parse_args(argv)
@@ -242,10 +246,29 @@ def main(argv=None):
     def result_path(t):
         return out / "results" / f"{t['seed']}.json"
 
+    def judge(t, rec, rc, cap, t0):
+        rid = t['id']
+        cmp_p = out / "redrive" / f"{rid}.cmp.json"
+        cmp = load_json(cmp_p) if rc == 0 and cmp_p.exists() else None
+        drive_p = out / "redrive" / f"{rid}.drive.json"
+        drive = load_json(drive_p) if cmp is not None and drive_p.exists() else None
+        if cmp is None:
+            cls, detail = "tool-error", {"why": f"rc={rc}" + (" (timeout)" if rc in (124, 137) else "")}
+            rec["firstDiff"] = f"re-drive rc={rc}" + (" (per-round timeout)" if rc in (124, 137) else "")
+        else:
+            cls, detail = classify_redrive(cmp, drive, t["shape"], cap)
+            rec["firstDiff"] = first_diff_summary(cmp) if cls not in ("cap-artifact", "now-match") else "MATCH " + f"{sum((b.get('turns') or {}).get('engineStates') or 0 for b in cmp['battles'])} engine states, {len(cmp['battles'])} battles"
+        rec.update({"class": cls, "detail": detail, "note": evidence_note(cls, detail), "seconds": round(time.time() - t0),
+                    "evidence": str(out / "redrive" / rid) + ".{cmp.json,drive.json,d/}", "redriveRc": rc, "cap": cap, "line": (t["cmd"] or {}).get("line")})
+
     def run_one(t):
         rp = result_path(t)
         if rp.exists() and not args.force:
             old = load_json(rp)
+            if args.reclassify and old.get("redriveRc") == 0:
+                old = {k: old[k] for k in ("id", "shape", "shapeReason", "dayRc", "firstDiff")} | {"seconds": old.get("seconds")}
+                judge(t, old, 0, t["cap"] if t["shape"] != "cap" else args.drive_frames, time.time() - (old.get("seconds") or 0))
+                rp.write_text(json.dumps(old))
             if not (args.redo_errors and old["class"] == "tool-error"):
                 with lock:
                     results.append(old)
@@ -287,29 +310,21 @@ def main(argv=None):
         finally:
             with lock:
                 children.discard(p)
-        rid = f"{t['id']}"
-        cmp_p = out / "redrive" / f"{rid}.cmp.json"
-        cmp = load_json(cmp_p) if rc == 0 and cmp_p.exists() else None
-        drive_p = out / "redrive" / f"{rid}.drive.json"
-        drive = load_json(drive_p) if cmp is not None and drive_p.exists() else None
-        if cmp is None:
-            cls, detail = "tool-error", {"why": f"rc={rc}" + (" (timeout)" if rc in (124, 137) else "")}
-            rec["firstDiff"] = f"re-drive rc={rc}" + (" (per-round timeout)" if rc in (124, 137) else "")
-        else:
-            cls, detail = classify_redrive(cmp, drive, t["shape"], cap)
-            rec["firstDiff"] = first_diff_summary(cmp) if cls not in ("cap-artifact", "now-match") else "MATCH " + f"{sum((b.get('turns') or {}).get('engineStates') or 0 for b in cmp['battles'])} engine states, {len(cmp['battles'])} battles"
-        rec.update({"class": cls, "detail": detail, "note": evidence_note(cls, detail), "seconds": round(time.time() - t0),
-                    "evidence": str(out / "redrive" / rid) + ".{cmp.json,drive.json,d/}", "redriveRc": rc, "cap": cap, "line": cmd["line"]})
+        judge(t, rec, rc, cap, t0)
         rp.write_text(json.dumps(rec))
         with lock:
             results.append(rec)
             write_reports(out, day, results, args, started)
-        print(f"{now()} done  {t['id']} -> {cls} ({rec['seconds']} s)", flush=True)
+        print(f"{now()} done  {t['id']} -> {rec['class']} ({rec['seconds']} s)", flush=True)
 
     order = sorted(todo, key=lambda t: (t["shape"] == "cap", t["id"]))  # early / error rounds first
     try:
         with ThreadPoolExecutor(max_workers=max(1, args.jobs)) as ex:
-            list(ex.map(run_one, order))
+            for fut in [ex.submit(run_one, t) for t in order]:
+                try:
+                    fut.result()
+                except Exception as e:  # one broken round must not stop the rest
+                    print(f"{now()} internal error: {e!r}", flush=True)
     except KeyboardInterrupt:
         stop.set()
         for p in list(children):

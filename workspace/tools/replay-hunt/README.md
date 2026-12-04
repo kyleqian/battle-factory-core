@@ -79,3 +79,7 @@ covered designs ends at once with no seed).
 ## luck7 changes
 
 - `makeLuck7.py` writes the luck7 designs for R040 and R110 (`python3 tools/replay-hunt/makeLuck7.py [OUTDIR]`): hand-built Mechanic Lab `parties` with a scripted player, at 36 / 40 and 40 / 40 marker hits (the Factory-set designs they replace: 0 / 40). Both are promoted (`stages/coverage/`), so the hunter skips them. R063's design is retired (class (b), see `rule-coverage.md` "luck7"). No change to `luckHunt.sh`, `prehunt.py` or the seed rule.
+
+## Night triage (rht4)
+
+- `triageRoundHunt.sh DAYDIR [--out DIR] [--jobs 3] [--dry-run] ...`: classify and re-drive the DIFFER rounds of a round-hunt day (`docs/parity-mac/round-replay.md`, "Night triage of a round-hunt day"). Pure helpers in `triageRoundHunt.py`, test `tests/triageRoundHunt.test.ts`.

@@ -35,6 +35,8 @@ early_div = copy.deepcopy(st["cmp"]); early_div["battles"][-1]["turns"]["diverge
 out["stallEarlyDivergence"] = cls(early_div, st["drive"], "cap", 260000)
 prior = copy.deepcopy(st["cmp"]); prior["battles"][0]["match"] = False; prior["battles"][0]["matchExceptKnown"] = False
 out["stallPriorBattleDiffers"] = cls(prior, st["drive"], "cap", 260000)
+para = [[i * 10, 0, 90, 145, i, *[(65535, 65535), (65535, 165), (165, 165), (165, 65535), (65535, 78), (165, 165), (65535, 165)][i % 7]] for i in range(400)]
+out["paralysedStruggleLoop"] = cls(st["cmp"], {"battles": [{"battleIndex": 2, "drive": {"timeline": para}}]}, "cap", 260000)
 out["matchCap"] = cls(mt["cmp"], None, "cap", 260000)
 out["matchEarly"] = cls(mt["cmp"], None, "early", 80000)
 out["earlyDiffers"] = cls(st["cmp"], st["drive"], "early", 80000)
@@ -71,6 +73,7 @@ describe("round-hunt triage classification", () => {
   it("a Struggle loop that agrees with the ROM to the raised cap is a stall", () => {
     expect(out.stall).toBe("stall");
     expect(out.stallDetail).toBeGreaterThanOrEqual(200);
+    expect(out.paralysedStruggleLoop).toBe("stall"); // one side often has no last move (paralysis): the (165, 165) pair is only 29 % of the rows
   });
 
   it("anything else at the raised cap stays a difference", () => {
