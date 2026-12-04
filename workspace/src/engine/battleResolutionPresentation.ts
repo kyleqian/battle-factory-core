@@ -2167,6 +2167,24 @@ function substituteFadedBeforeCritMessage(events: readonly BattleKernelSemanticE
   return next?.payload.kind === "message" && next.provenance?.sourceLabel === "BattleScript_HitFromAtkAnimation" && next.provenance.opcodeName === "B_SCR_OP_CRITMESSAGE"
     && next.payload.messageId === "STRINGID_CRITICALHIT";
 }
+/**
+ * rcp2 (ROM labs rcp2-ko-on-s7 / rcp2-ko-off-s7, T2W s2299 d10 ON + OFF "Facade -4": the Facade user was not statused, the preceding Knock Off crit): a crit hit's `critmessage; waitmessage LONG; resultmessage; waitmessage; seteffectwithchance`
+ * reaches `BattleScript_KnockedOff` 83 rows after the crit glyph's script row (both targets, both scenes; the engine's 15 + 64 = 79): the knocked-off print and every row after it ran -4.
+ */
+export const CRIT_TO_KNOCKOFF_HANDOFF_ROWS = 4;
+export function critMessageBeforeKnockOff(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  const event = events[index]!;
+  if (event.payload.kind !== "message" || event.payload.messageId !== "STRINGID_CRITICALHIT" || event.provenance?.sourceLabel !== "BattleScript_HitFromAtkAnimation") return false;
+  for (let following = index + 1; following < events.length; following += 1) {
+    const payload = events[following]!.payload;
+    if (payload.kind === "set-battler-pp-data" || payload.kind === "game-stat-increment") continue;
+    if (payload.kind === "animation") return payload.animationId === "ITEM_KNOCKOFF";
+    const programCounter = events[following]!.provenance?.programCounter;
+    return payload.kind === "message" && payload.messageId === "STRINGID_PKMNKNOCKEDOFF" && programCounter !== undefined
+      && BATTLE_SCRIPT_PROGRAM.instructions[programCounter - 1]?.operands.some((operand) => operand.expression === "B_ANIM_ITEM_KNOCKOFF") === true;
+  }
+  return false;
+}
 function critMessageBeforeResultMessage(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
   const event = events[index]!;
   const label = event.provenance?.sourceLabel ?? "";
@@ -9134,7 +9152,7 @@ export function projectBattleResolutionCommands(
                   ?? (WAITMESSAGE_LONG_MESSAGE_IDS.has(payload.messageId) || payload.messageId === SUBSTITUTE_FADED_MESSAGE_ID
                   ? WAITMESSAGE_LONG_TIMING
                   : MESSAGE_TIMING);
-                const critHandoff = critMessageBeforeResultMessage(events, index) || dreamEaterCritMessage(events, index) || multiHitLoopCritBeforeBox(events, index) ? CRIT_TO_RESULT_MESSAGE_HANDOFF_ROWS : substituteFadedBeforeResultMessage(events, index) ? SUBSTITUTE_FADED_TO_RESULT_MESSAGE_ROWS : enduredMessageBeforeResultMessage(events, index) ? ENDURED_TO_RESULT_MESSAGE_HANDOFF_ROWS : hitAllResultMessageBeforeBox(events, index) ? HIT_ALL_RESULT_TO_BOX_HANDOFF_ROWS : hitAllCritMessageBeforeBox(events, index) ? HIT_ALL_CRIT_TO_BOX_HANDOFF_ROWS : multiHitResultBeforeHitsPrint(events, index) ? MULTI_HIT_RESULT_TO_HITS_PRINT_ROWS : 0;
+                const critHandoff = critMessageBeforeResultMessage(events, index) || dreamEaterCritMessage(events, index) || multiHitLoopCritBeforeBox(events, index) ? CRIT_TO_RESULT_MESSAGE_HANDOFF_ROWS : critMessageBeforeKnockOff(events, index) ? CRIT_TO_KNOCKOFF_HANDOFF_ROWS : substituteFadedBeforeResultMessage(events, index) ? SUBSTITUTE_FADED_TO_RESULT_MESSAGE_ROWS : enduredMessageBeforeResultMessage(events, index) ? ENDURED_TO_RESULT_MESSAGE_HANDOFF_ROWS : hitAllResultMessageBeforeBox(events, index) ? HIT_ALL_RESULT_TO_BOX_HANDOFF_ROWS : hitAllCritMessageBeforeBox(events, index) ? HIT_ALL_CRIT_TO_BOX_HANDOFF_ROWS : multiHitResultBeforeHitsPrint(events, index) ? MULTI_HIT_RESULT_TO_HITS_PRINT_ROWS : 0;
                 const timing = substituteFadedBeforeCritMessage(events, index) ? Object.freeze({ minimumFrames: base.minimumFrames, holdFrames: SUBSTITUTE_FADED_TO_CRIT_MESSAGE_ROWS }) : focusPunchPrePassMessageTiming(events, index, base, prePassHandoffHeld) ?? safeguardProtectedMessageTiming(events, index, base) ?? tripleKickEndMessageTiming(events, index, base) ?? chargeTurnEmptyBoxTiming(events, index) ?? hitAllLoopEmptyBoxTiming(events, index)
                   ?? (critHandoff > 0 ? Object.freeze({ minimumFrames: base.minimumFrames, holdFrames: base.holdFrames + critHandoff }) : base);
                 if ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 && event.provenance?.sourceLabel === BERRY_CURE_CHOSEN_STATUS_SCRIPT && berryCureAfterSleepIconExecutions(events, index) !== null) {
