@@ -720,7 +720,7 @@ function alignedPlay(makeState: (fresh: number) => any, setup: any, playerSeed: 
     if (probe.randomTurnNumber !== turnNumber || probe.actionMenuRng === null || !behind.has(probe.actionMenuRng)) return null;
     const draws = behind.get(probe.actionMenuRng)!;
     const battle = probe.state.battle;
-    const engineSims = sim === null || !battle ? null : engineTurn1AiSims(battle.rules.rulesContext, battle.rng);
+    const engineSims = !battle ? null : engineTurn1AiSims(battle.rules.rulesContext, battle.rng);
     return { k: tryK, j: draws, fresh, verified: simsLookVerified(sim, probe.actionMenuRng, draws), strict: strictSims(sim, engineSims), engineSims };
   };
   const candidates: AlignCandidate[] = [];
