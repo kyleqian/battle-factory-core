@@ -280,7 +280,8 @@ const SE_M_STAT_INCREASE = 239;
 
 /**
  * Scene ON Double Team: the live move window already contains the STATS_CHANGE animation (sc106: no stats-change command, so emitStatsChangeSounds is silent),
- * and the ROM plays General_StatsChange's SE_M_STAT_INCREASE inside it. Only when the segment presents the evasion rise (not at +6) for the attacker.
+ * and the ROM plays General_StatsChange's SE_M_STAT_INCREASE inside it. Only when the segment presents the evasion rise (not at +6) for the attacker
+ * and the attacker is not behind a Substitute (bsr1: TryHandleLaunchBattleTableAnimation skips the STATS_CHANGE table animation, so no SE; T2N s3143 d11 / d15 / d19 / d23).
  */
 export function emitDoubleTeamStatsChangeSound(after: BattleResolutionPresentationState | null): void {
   if (after === null || after.lifecycle.phase !== "presenting") return;
@@ -297,5 +298,6 @@ export function emitDoubleTeamStatsChangeSound(after: BattleResolutionPresentati
   }
   if (rise === undefined || rise.payload.kind !== "animation" || rise.payload.battler !== source.request.attacker) return;
   const side = source.request.attacker === 0 ? "player" : "opponent";
+  if (currentCommandField(after)[side].substituteDoll === true) return;
   emitSound({ kind: "se", id: SE_M_STAT_INCREASE, pan: animSoundPan2(-64, { attackerSide: side, targetSide: side === "player" ? "opponent" : "player" }) });
 }
