@@ -5,6 +5,13 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-12-04 — sid1 (ts lane worker, 150-min cap): weak send-in cry lengthens the Scene OFF opponent send-in
+
+- **State:** commit `09a2ed49b` + soak re-pin; opponent send-in of a statused / yellow-bar mon waits for CRY_WEAK_FRAMES (T2 s1914 d11 SE 245 -6 -> +1). score9 OFF tuning 1,384 -> 1,343, T2Q OFF 288 unchanged, nothing worse; census 0..199 digests identical both scenes.
+- **Next:** T2S s6683 d6 OFF -4 is a faint-replacement SMEARGLE + Spikes (not a cry); weak cry on ON / player side unmeasured; section "sid1" in `docs/aud251-s11-scoreboard-refresh.md`.
+
+---
+
 ## 2026-12-04 — shb2 (ts lane worker, 150-min cap): t2k27 leads 1 and 4, three rules + one fix
 
 - **State:** master `fecccaec2` (1a `223372d0a`, 1b `5215c19d4`, 2 `c0e0df22a`, 1c fix `fecccaec2`). score9: tuning ON 8,009 -> 7,964 / OFF 1,384 -> 1,369, T2Q ON 4,462 / OFF 288 unchanged, nothing worse; census 0..199 eventsDigest identical 200/200 both scenes; test:gate 2,851 green.

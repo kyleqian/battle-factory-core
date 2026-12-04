@@ -1223,7 +1223,8 @@ describe("Milestone M-B step 2: effectiveness-aware winning policy", () => {
       // csw1 (the switch-in hold grows by u-2 before a Body Slam / Sludge Bomb-class used-move print, ROM labs csw1-aif-bs-off / csw1-pvs-bs-off): frames only, 41704 -> 41726; same battle 2 / depth 1 / turn 23 / roundLost. A trajectory pin, not a ROM frame.
       // tnt1 (a Taunt-blocked status move's print opens on the action-transition rule, ROM labs tnt1-taunt-{sand-foe,plr}-{on,off} first glyph; the exploring presses land on new phases): frames only, 41726 -> 41756; same battle 2 / depth 1 / turn 23 / roundLost. A trajectory pin, not a ROM frame.
       // fsk1 (the Taunt-blocked print's trailing hold +2 rows after the press, ROM labs tnt1-taunt-sand-foe-{on,off}): frames only, 41756 -> 41762; same battle 2 / depth 1 / turn 23 / roundLost.
-      frames: 41762,
+      // sid1 (Scene OFF opponent send-in of a statused / yellow-bar mon waits for its CRY_MODE_WEAK cry, CRY_WEAK_FRAMES): frames only, 41762 -> 41725; same battle 2 / depth 1 / turn 23 / roundLost. A trajectory pin, not a ROM frame.
+      frames: 41725,
       outcome: "OK",
       endState: "roundLost",
       maxBattleDepth: 1,
