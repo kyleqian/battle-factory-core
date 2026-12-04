@@ -195,6 +195,12 @@ export const FOCUS_PUNCH_PRE_PASS_HANDOFF_HOLD_FRAMES = 4;
  */
 export const HELD_ITEM_EFFECT_COMMAND_FRAMES = 214;
 /**
+ * lst1 (Scene ON; ROM labs lst1-sub-seeder-on, T2N s3143 d10 / d11 / d26 / d31): a held-item heal whose holder stands behind a Substitute skips its `playanimation` (TryHandleLaunchBattleTableAnimation)
+ * but the script still runs `End2` -> `ItemHealHP_Ret` -> `printstring`: the print's glyph is 12 rows after the engine's MoveEnd message start (ROM 1727 vs 1715 after a stat move, the same after a failed Substitute
+ * and after a sleeping head), so the print and the Leech Seed drain chain behind it (SE 180, 142 x8, 179, the drain print) were all 12 early.
+ */
+export const HELD_ITEM_EFFECT_BEHIND_SUBSTITUTE_PRINT_ROWS = 12;
+/**
  * wsh1 (ISSUES #219): the three `playanimation` sites the held-item work did not cover. Scene ON runs the General_* script through
  * the controller and the next print / hit waits for it (Cmd_playanimation, battle_script_commands.c:4033-4038; skipped for a
  * STATUS3_SEMI_INVULNERABLE battler, and for a battler behind a Substitute by TryHandleLaunchBattleTableAnimation). The command lasts from the
@@ -10064,6 +10070,11 @@ export function projectBattleResolutionCommands(
                 minimumFrames: heldItem.frames - presented + (presented > 0 ? HELD_ITEM_EFFECT_AFTER_STATUS_EXTRA_FRAMES : 0),
                 ...(heldItem.seGate === undefined ? {} : { seGateFrames: heldItem.seGate }),
               }),
+            }));
+          } else if (heldItem.animation === "HELD_ITEM_EFFECT") {
+            ordered.push(Object.freeze({
+              type: "move-animation" as const, eventSequence: heldItem.sequence, battler: heldItem.battler,
+              timing: Object.freeze({ minimumFrames: HELD_ITEM_EFFECT_BEHIND_SUBSTITUTE_PRINT_ROWS }),
             }));
           }
         } else if (fade !== null) {
