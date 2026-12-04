@@ -1512,3 +1512,37 @@ Other corpora against sub2: T2 1,329 (1,344), T2W 1,036 (1,053), T2V 799 (810), 
 ### Verification / not run
 
 Ran: the tests importing `battleResolutionPresentation.ts`, `sid1WeakCrySendIn`, `randomRoundSoak*`, `lbrd`, the `iu120Rows` mirror and the script-style tests (all green); `npm run typecheck`; `npm run test:gate` once (361 files, 2851 tests). Per the step, this overrides the full test + build of ANIMATION_VERIFICATION.md: no full `npm test`, no `npm run build`. No ledger, handoff or replay-tool edit.
+
+## lvd1: the Color Change print after a hit (fixed-damage head -11, T2N s9663 d17)
+
+### Source (`src/engine/battleResolutionPresentation.ts`, `COLOR_CHANGE_ACTIVATES_SCRIPT`)
+
+The -11 on the Seismic Toss / Night Shade head is not in the fixed-damage script. It is carried from the PREVIOUS action: after a hit on a Color Change holder the engine presented the Color Change print right after the hp bar (`tailFrames` 0), while the ROM runs `HitFromAtkAnimation+0x8` -> `+0xa` -> `MoveEnd+0x0` -> `ColorChangeActivates+0x0` first (about 11 rows, the same hit-effect rows the secondary-effect prints hold). Every later row of that action (the foe's Seismic Toss print, its SEs) carried the -11. `hpLeadRows` now counts a next message from `BattleScript_ColorChangeActivates` as a hit-effect message (`hitEffectMessage` -> `printHold`), as `BattleScript_EnduredMsg`. Both scenes share the path.
+
+### Labs (`tools/battle-lab/lvd1-cc-{seismic,nightshade,tackle}-{on,off}.json`, Dragon Rage into a Kecleon, then the Kecleon's move; `tests/lvd1ColorChangeAfterHit.test.ts`)
+
+Mass before -> after: OFF seismic 11 -> 0, tackle 11 -> 0, nightshade 0 -> 0; ON seismic 47 -> 12, tackle 25 -> 14, nightshade 2 -> 2 (the ON remainder is a constant +2 from the Dragon Rage ON hit SE 13, ROM 247 / ENG 249, not this fix). Existing labs unchanged (fcl1-seismic-*, mechanic-fixed-damage-seismictoss, mechanic-color-change-off, hsw1-nightshade-pfirst-on, mechanic-seismic-toss-*-kecleon-*: identical before / after).
+
+### Score9 (a064a2e53, `.integration/evidence/score9/lvd1/`, base cnf2)
+
+| corpus | scene | mass | base mass | d |
+|---|---|---:|---:|---:|
+| T2N (28) | ON / OFF | 4,224 / 385 | 4,408 / 423 | -184 / -38 |
+| T2O (28) | ON / OFF | 4,901 / 496 | 5,693 / 667 | -792 / -171 |
+| T2R (23) | ON | 1,053 | 1,086 | -33 |
+| T2Q (16, held out) | ON / OFF | 4,381 / 288 | 4,381 / 288 | 0 / 0 |
+
+Every other cell identical; 0 missing / 0 extra everywhere. T2N d19 (-7) is exact in the Seismic Toss action after the fix (the SE 5 turn-start rows after it are a separate +3..+4).
+
+### Census (0..199, both scenes, vs `f556d6758`)
+
+200/200 identical `eventsDigest` and errors in both scenes, 0 type-sequence changes; one battle (seed 112, Color Change hp -> print 0 -> 7 / 11 rows) changes commands and `soundDigest`. Evidence under `.integration/evidence/lvd1/census/`.
+
+### What is left
+
+- T2N s4112 d27 (Bounce missed, Night Shade 8 rows early from the turn boundary; engine message cmd 368 vs ROM print 376) and T2N s4314 d14 OFF -19 (paralysis predecessor, Mach Punch; the ON capture shows only -2 / -3 after the paralysis secondary effect): no source-explained rule found, not changed.
+- Scene ON Dragon Rage hit SE 13 +2 (ROM 247 / ENG 249, `lvd1-cc-*-on`).
+
+### Verification / not run
+
+Ran: 76 test files (the Seismic Toss / Night Shade / Color Change greps, `randomRoundSoak*`, `lbrd`, the `iu120Rows` mirror, the script-style tests): green; the new test fails on the pre-fix source (SE 13 374 vs 385). No full `npm test` / `npm run build` (the brief's no-full-suite rule).

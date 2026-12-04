@@ -5,6 +5,11 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-12-04 — lvd1 (ts lane worker, 95-min cap): the fixed-damage head -11 was the previous action's Color Change print
+
+- **State:** `03420e945` Color Change print after a hit holds the hp -> print rows (11 rows early before; T2N ON -184 / OFF -38, T2O ON -792 / OFF -171, T2R ON -33, T2Q 0, census 200/200 identical both scenes), `a064a2e53` pin test + 6 `lvd1-cc-*` labs.
+- **Next:** T2N s4112 d27 (Bounce miss -> Night Shade -8), s4314 d14 OFF -19 not source-explained; ON Dragon Rage hit SE 13 +2; section "lvd1" in `docs/aud251-s11-scoreboard-refresh.md`.
+
 ## 2026-12-04 — cnf2 (ts lane worker, 130-min cap): confused head / confusion animation lead after a looped or stat-print-less confusing move
 
 - **State:** `ffea6516f` Teeter Dance loop tail (+7 / +2 rows; confused head -7 -> 0), `8136ccc91` Swagger / Flatter with no stat print (SE 176 -5 -> 0), `e503955ec` foe heal item behind a player Intimidate drop / stat berry (SE 152 +14 / +8 -> 0). score9: T2N ON -425, T2O ON -203, T2Q ON -60, none worse; census 200/200 digests identical.
