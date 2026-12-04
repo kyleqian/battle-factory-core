@@ -1662,3 +1662,30 @@ PAPERCUT: the brief asks for npm test / npm run build green but the step rules f
 PAPERCUT: `labCompare --match-damage` scans up to 256 engine seeds per lab, and crit-seed scans multiply it; picking labs with a damage spread (Farfetch'd + Stick, speed EV 252) instead of tiny-damage mons cost less than the ROM re-runs.
 PAPERCUT: a female-only species (Chansey) in a lab party must carry gender "female"; the ROM validator error does not say so.
 PAPERCUT: the mhs1 comment "Fury Attack, Bullet Seed, Icicle Spear stay out" hides that Fury Swipes (154) needs shape-A later-hit timing; two engine errors (missing crit hand-off, Fury hits 2+ +2) cancelled in T2Y s2736 d1 and made the first gdm1 attempt look like a regression.
+
+## rcp4 — Scene OFF item heal -> tick lead and the second heal's hold (RECIPE, NOT APPLIED)
+
+Measurement and recipe only; the engine stays frozen at `c1cfa90e4` (`git diff c1cfa90e4 -- src tests` is empty at this commit). Patches (from the repo root, `a/workspace/` prefix): `tools/integration/rcp4/recipe.patch` (src, +10/-2) and `recipe-test.patch` (Tier-1 pin `tests/rcp4ItemHealTickOff.test.ts`, fails without the recipe). Labs: `tools/battle-lab/rcp4-{2lefttox,2leftrev}-{on,off}.json` (generator `tools/integration/rcp4/mkLabs.py`; Rattata L100 vs Rattata L100 x3, Leftovers on both battlers, Toxic from one side, so both heals and the tick happen in one end turn, the s3887 shape).
+
+**Lead (1): the +9 over-correction is two compensating engine errors, not a lab/corpus difference.** T2Y s3887 d85 / d86 OFF (both battlers hold Leftovers, b1 is poisoned): with no tick lead the engine's tick print / hp start is exact (851 vs ROM 851, d85) and the first end-turn press is -1; the engine's second consecutive heal print is +7 late (ROM 630, engine 637; the item animation command holds 51 rows after the first heal's bar, ROM needs 44). The tick print is positioned relative to the late heal, so without a lead it lands -2 early after the heal's +7 is absorbed (+7 -9); the missing -9 lead and the unmodelled +7 cancel in the corpus, and adding only the -9 lead (ptk1's attempt) leaves the +7 uncancelled, +9 over. Scene OFF has no analogue of ON's etk2 second-heal term (`HELD_ITEM_EFFECT_AFTER_ITEM_HEAL_LEAD_ROWS`). The single-Leftovers lab `etk1b-lefttox-off` never shows the +7, which is why it fitted -9 alone. The new labs reproduce both: `rcp4-2lefttox-off` second heal +7, tick -2 (= +7 -9); `rcp4-2leftrev-off` (tick first, then the heal of the ticked battler): heal +6.
+
+Recipe (OFF only, ON untouched): (a) `endTurnTickAfterHpLeadRows` drops its `!sceneOn` gate for the item-heal / berry-heal / tick predecessors (9 / 9 / 10 / 11 as ON; the faint-print lead stays ON-only, `etk1b-faintpsn-off` is exact without it); (b) `heldItemEffectOffHoldFrames` gets `heldItemEffectAfterItemHealOffLead`: restart lead 8 instead of 15 when the print follows another heal's `ItemHealHP_Ret` hp bar (hold 51 -> 44), 9 when it follows a poison/burn `DoTurnDmg` bar (hold 51 -> 45).
+
+Measured (recipe applied -> reverted):
+
+| target | before | after |
+|---|---|---|
+| `rcp4-2lefttox-off` PRINTS | exact 11 / offset 5 / mass 25 | exact 16 / offset 0 / mass 0 |
+| `rcp4-2leftrev-off` PRINTS | exact 12 / offset 5 / mass 30 | exact 17 / offset 0 / mass 0 |
+| `etk1b-lefttox-off` PRINTS | exact 11 / offset 1 / mass 9 | exact 12 / offset 0 / mass 0 |
+| `lfo1-tx-sbl-s1-off` PRINTS | exact 8 / offset 1 / mass 6 | exact 9 / offset 0 / mass 0 |
+| s3887 d85 / d86 OFF tick hp start | -2 | exact; heal print 637 -> 630 exact; first end-turn press -1 -> +1 (D4) |
+
+56 other OFF labs with Leftovers / Sitrus / berries or tick scripts (ark1, bcm1, eti1/2, etk1b-*, etp1, fpr1, hic1, hie1, hih1, lfo1, mechanic-endturn-items1-*, rcp3-gt-*, syn1) are unchanged apart from the four above (`.integration/evidence/rcp4/set-before` / `set-after`, labCompare `--match-damage --reuse-rom`, OFF). ON labs are unchanged by construction (the OFF branch only). Pin + 13 importer test files: 75 passed (2 workers).
+
+score9 (`SCORE9_HELDOUT=t2q`, id rcp4a, vs `final-c1cfa90e4`, both scenes): every ON corpus +0; OFF T2Y mass 90 -> 86 (exact +2), T2 / T2X / T2Z / T2W / T2V / T2U / T2T / T2S / T2P / T2R +0; tuning corpora OFF mass 1,400 -> 1,396; **T2Q (held out, totals only) OFF mass 337 -> 288 (-49), exact +2, ON +0**. Nothing got worse.
+
+**Lead (2): the OFF Wrap tick print -10 (`etk1b-wraptox-off`): measured, not fitted.** It is the first window only (the Wrap's first end turn after `MoveEffectWrap`: Wrap print -10, the poison print after it -10 as a consequence; turn 2's Wrap print and tick are exact, so the 11-row Wrap -> tick lead is right). Turn 3 of the lab diverges on the seed (`--match-damage` workaround: ENG misses the ROM's second hit), so no later window can confirm a rule. The first-turn -10 is the TURN_TRAP animation launch after the status print (the rcp3 recipe's subject, `tools/integration/rcp3`), not a tick lead; fitting it separately would double-count with that recipe.
+
+Census 0..199: not run (time). T2P (tuning), T2R (tuning, read via score9 totals), T2Q (held out, totals only).
+Left: census of the recipe against `c1cfa90e4` (eventsDigest, both scenes); the OFF faint-print -> tick lead (no lab shows an error); the first-window Wrap -10 with rcp3's TURN_TRAP launch; presses after the s3887 tick are now +1..+4 (corpus ENG presses are engine readiness; the chain after the tick bar is 1 row long).
