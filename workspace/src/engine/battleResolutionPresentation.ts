@@ -737,13 +737,13 @@ function multiHitLoopContinues(events: readonly BattleKernelSemanticEvent[], ind
  * (hie1: 0); the engine's HELD_ITEM_EFFECT command leads its animation by 9, so it starts MULTI_HIT_LOOP_ITEM_HEAL_START_ROWS later than the row. The box lasts to that command, less the MoveEnd
  * sprite-visibility receipts that already present one row each. The 24-row text minimum (and the 5 rows the continuing box got) put every SE of the chain +26 / +19 late (hit 1 / hit 2).
  */
-const MULTI_HIT_LOOP_ITEM_HEAL_START_ROWS = 1;
+const MULTI_HIT_LOOP_ITEM_HEAL_START_ROWS = 0;
 /**
  * shb4 (labs shb4-sc-*-on, T2O s9106 d14): the held-item animation request waits in OpponentHandleBattleAnimation / PlayerHandleBattleAnimation while the hit's effectiveness SE still plays
  * (IsBattleSEPlaying, sgs134RequestSeGate), so the animation starts no earlier than SE + SEG127_EFFECTIVENESS_SE_ROWS (SE 152 = SE 13 + 81 in every ROM hit; the heal command = the hit animation command + 63).
- * Rows from the hit animation command to the heal command without the gate: 49 + the hit's hp bar rows; the gate is seg127's rule with seAge = 60 + the bar.
+ * Rows from the hit animation command to the heal command without the gate: 48 + the hit's hp bar rows (bar 9 / 13 / 14: ROM SE 152 = SE 13 + 81 each; T2O s9106 d14 hit 2, a 14-row bar, is the first ungated one); the gate is seg127's rule with seAge = 59 + the bar.
  */
-const MULTI_HIT_LOOP_ITEM_HEAL_SE_FIXED_ROWS = 60;
+const MULTI_HIT_LOOP_ITEM_HEAL_SE_FIXED_ROWS = 59;
 function multiHitLoopNestedItemHealSeGate(events: readonly BattleKernelSemanticEvent[], index: number): number {
   let se = -1;
   for (let i = index - 1; i >= 0; i -= 1) {
