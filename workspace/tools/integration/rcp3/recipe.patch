@@ -1,0 +1,52 @@
+diff --git a/workspace/src/engine/battleResolutionPresentation.ts b/workspace/src/engine/battleResolutionPresentation.ts
+index edc54b27d..1b9b2362c 100644
+--- a/workspace/src/engine/battleResolutionPresentation.ts
++++ b/workspace/src/engine/battleResolutionPresentation.ts
+@@ -4052,7 +4052,7 @@ const SPEED_BOOST_SE_FIXED_ROWS_OFF = 55;
+  * closed (0) by any print but the multi-hit loop's EMPTYSTRING3 (waitmessage 1) and by any animation script in between (its Cmd_end
+  * drains the SE); HIT_ANIMATION is a sprite blink. kno3: B_ANIM_ITEM_KNOCKOFF waits the same way (43 fixed rows, kno2). Every other request (Speed Boost, held items, ...) presents 0.
+  */
+-function sgs134RequestSeGate(events: readonly BattleKernelSemanticEvent[], index: number, sceneOff = false): number {
++function sgs134RequestSeGate(events: readonly BattleKernelSemanticEvent[], index: number, sceneOff = false, silentCheckRows = 0): number {
+   const payloads = events.map((e) => e.payload);
+   const request = payloads[index]!;
+   if (request.kind !== "animation") return 0;
+@@ -4099,7 +4099,7 @@ function sgs134RequestSeGate(events: readonly BattleKernelSemanticEvent[], index
+   } else if (request.animationId === "ITEM_KNOCKOFF" || request.animationId === "ITEM_STEAL") {
+     fixedRows = ITEM_KNOCKOFF_SE_FIXED_ROWS;
+   } else if (request.animationId === "TURN_TRAP") {
+-    fixedRows = TURN_TRAP_SE_FIXED_ROWS;
++    fixedRows = TURN_TRAP_SE_FIXED_ROWS + silentCheckRows;
+   } else if (request.animationId === "MOVE_ANIMATION") {
+     if (emptyBetween && moveId !== null && String(request.arguments[0]) === moveId && !(nextId ?? "").startsWith("STRINGID_PKMN")) {
+       fixedRows = 62;
+@@ -5024,6 +5024,20 @@ function hpBerryStatRaiseNext(events: readonly BattleKernelSemanticEvent[], inde
+ export const SILENT_CONTACT_CHECK_ROWS = 4;
+ const MOVEEND_PLAIN_RECEIPT_ROWS = 7;
+ const CONTACT_CHECK_ABILITIES: ReadonlySet<number> = new Set([9, 27, 38, 49, 56]);
++/** SILENT_CONTACT_CHECK_ROWS when the hit whose `datahpupdate` is events[hpIndex] ran the silent check against a holder with `ability`, else 0. */
++function silentContactCheckRows(events: readonly BattleKernelSemanticEvent[], hpIndex: number, ability: number | undefined): number {
++  return hpMoveEndLeadRows(events, hpIndex) === MOVEEND_PLAIN_RECEIPT_ROWS + SILENT_CONTACT_CHECK_ROWS && CONTACT_CHECK_ABILITIES.has(ability ?? -1) ? SILENT_CONTACT_CHECK_ROWS : 0;
++}
++/** The silent check rows of the hit whose bar the TURN_TRAP animation at events[index] follows (the nearest earlier `datahpupdate`; 0 once an SE sits between). */
++function turnTrapSilentCheckRows(events: readonly BattleKernelSemanticEvent[], index: number, rules: BattleScriptRulesContext): number {
++  for (let back = index - 1; back >= 0; back -= 1) {
++    const previous = events[back]!;
++    if (previous.payload.kind === "play-se") return 0;
++    if (previous.payload.kind !== "hp-change") continue;
++    return silentContactCheckRows(events, back, rules.battlers[previous.payload.battler]?.ability);
++  }
++  return 0;
++}
+ /** The rows between this `datahpupdate` and the next event when that is a MoveEnd receipt (d), or null. */
+ function hpMoveEndLeadRows(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
+   const event = events[index]!;
+@@ -9356,7 +9370,7 @@ export function projectBattleResolutionCommands(
+       // trp1: Scene ON only (the kernel emits the receipt past Cmd_playanimation's HITMARKER_NO_ANIMATIONS / semi-invulnerable branches;
+       // Scene OFF's Pausex20 is the WSH1_OFF_HOLD_LEAD hold on the print). Behind a Substitute the ROM skips it (the insert below).
+       const trapMove = Number(payload.arguments[0] ?? 0);
+-      const trapLaunchRows = sgs134RequestSeGate(events, index) + turnTrapAfterPrintLeadRows(events, index);
++      const trapLaunchRows = sgs134RequestSeGate(events, index, false, turnTrapSilentCheckRows(events, index, beforeRules)) + turnTrapAfterPrintLeadRows(events, index);
+       heldItemEffects.push({
+         at: commands.length, battler: singlesBattler(payload.battler ?? -1, "turn trap animation"), sequence: event.sequence,
+         frames: trapLaunchRows + TURN_TRAP_COMMAND_FRAMES[turnTrapBranchOf(trapMove)], afterStatus: false, animation: "TURN_TRAP", trapMove,
