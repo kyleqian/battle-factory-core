@@ -78,3 +78,44 @@ report "stall (match so far)" instead of DIFFER); with it only the alignment cas
   run (they conflict with the box rules).
 - Whether other rounds in the 2,130 MATCH set carry two verified `alignedPlay` candidates and were matched by luck is not measured. `alignedPlay`
   stops at the first verified k, so `engine.json` cannot show it; the fix should log every verified candidate to make it countable.
+
+## rht3: the alignment fix, 2011240 re-driven, 32-round regression
+
+Step rht3 (base master `caca048b2`, engine source unchanged; evidence `.integration/evidence/rht3/`, git-ignored).
+
+**The fix** (`tools/integration/romReplayAlignment.ts`, used by `alignedPlay` in `soundCensusRomReplay.ts`). rht2's suggestion held. `setup.opponentAiSimulatedRng`
+is the ROM's `gBattleResources->ai->simulatedRNG` read at the lab's first action menu (`soundEventProbe.py:480`, `romRoundDriver.py:198`); it is valid when
+the opponent's reply byte 1 is 10 (a move chosen). The engine's own turn-1 sims are computed from its action-menu state: the switch policy's draws
+(`evaluateFactoryAiSwitchPolicy`, the function the live driver runs first), then four `100 - Random() % 16` draws; both the scored and the mask-0 chooser draw
+the sims first (`factoryAiDecisionPolicy.ts:1022`, `:367`). A candidate k is STRICT when those four equal the ROM's exactly, in order. The first strict k wins; with
+none the old rule decides (first loosely verified, else first turn-number hit). `alignment.path` is `strict`, `known` (the earlier search's k, reused only when
+not strict-false), `fallback-verified`, `fallback-first` or `no-reference` (no valid ROM sims); every candidate carries `verified`, `strict` and the engine's
+sims (`engine.json` battles[].alignment, and the `alignment` block of each `round-compare` row). `ROM_REPLAY_ALIGN_SCAN=1` scans all 49 k after a hit.
+On 2011240: k=17 engine sims 96,94,96,85 (not strict, but "verified" by the old rule), k=18 sims 92,96,94,96 = the ROM's (strict).
+
+**2011240**: `REPLAY_OUT=.../rht3/main REPLAY_SCENE=off tools/audio/romRoundReplay.sh 2011240 power-v1 random 5` (the day job's exact line, default caps):
+MATCH, alignment k=18 on the strict path, 14 of 14 engine states on the ROM timeline, wide diff points 0, the ROM's battle ends as a loss (outcome 2)
+and so does the engine's (`roundLost`). No engine difference: the whole difference was the tool's k. Fixture
+`tests/fixtures/round-replay/alignment-adjacent-turn-number-2011240.json.gz` (3 KB, in `parityMacRoundReplayFixtures.test.ts`) and
+`tests/romReplayAlignment.test.ts` (pure helpers; and the engine's own search on the fixture: k=17 `verified` and not `strict`, k=18 strict).
+
+**Regression** (32 rounds that MATCHED in the day job, picked across the plan: policies power-v1 14 / census 7 / ai-v1 7 / random-v1 4; swaps cancel 11,
+weakest 10, never 6, random 5; scene off 19 / on 13; challenges 0..7 (c5 with symbols 1: 3 rounds, symbols 1 in all 3 of the gold rounds); 4 three-round
+chains (r3); 5 `REPLAY_PROMPT_DELAY` rounds; 85 battles, 1,421 turns). Commands: `.integration/evidence/rht3/reg/rerun.txt` (built from plan.txt as `round-one.sh`
+does; plan `reg-plan.txt`). Result: **32 of 32 MATCH**, 0 tool errors.
+
+| alignment path (full search per battle, engine-only scan of the saved setups, `scan/`) | battles |
+|---|---|
+| strict | 32 (battle 0 of each round, the only battle with a valid ROM reference) |
+| fallback (verified or first) | 0 |
+| no-reference (old rule, unchanged) | 53 |
+| chosen k differs from the old rule's | 0 |
+
+Ambiguity under the OLD check: 1 of the 32 referenced battles had two loosely verified candidates (2011628-power-v1-cancel-c6-d64@1, battle 0: k=18 and
+k=19); the old rule took the first (18), so it was luck-matched, and the strict check confirms 18 (so rht2's open question: 1 of 32 = 3 %, 1 of 85 battles had
+more than one turn-number hit at all). The drive runs themselves (`reg/*.cmp.json`) show `known` for later re-runs of a battle.
+
+**Open finding**: for battle n >= 1 of a round the lab's snapshot has the opponent reply `[33,0,0,0]` (no move yet), so `opponentAiSimulatedRng` is stale; the engine's
+sims at the chosen k equal it in 0 of 53 such battles. Those 53 battles have no sims discriminator (the old rule: first turn-number hit, as before; all 53
+turn compares MATCH). A 16-bit turn number repeats inside the 48-draw window about once in 4,000 seeds, so the risk is small but not zero; a discriminator
+for them would need another ROM fact (for example the ROM's draw count between the turn number and the menu). Not done.
