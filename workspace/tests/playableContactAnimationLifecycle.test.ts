@@ -25,8 +25,11 @@ describe("ordinary contact animation command lifecycle", () => {
     const replay = generatedCommandAnimationReplay(71, "on", [0]);
     const hits = replay.animations.filter(a => a.moveId === 154);
     expect(hits).toHaveLength(3);
-    // lead3 B2: hit 1 carries the shape-A lead and tail (hpd4BodyRows); hits 2+ have no used-print anchor and get none.
-    expect(hits.every((a, i) => { const extra = iu120Extra(154) + (i === 0 ? hpd4BodyRows(154) : 0); return a.ages.length === 48 + extra && a.ages.at(-1) === 47 + extra; })).toBe(true);
+    // lead3 B2: hit 1 carries the shape-A lead and tail (hpd4BodyRows). rec7 (rcp2 b): Fury Swipes joined the shape-A loop (labs rcp2-fsp-on-s{3,5,6}),
+    // so hits 2+ take the loop lead 12 like Twineedle (mhl1).
+    const rows = [48 + iu120Extra(154) + hpd4BodyRows(154), 48 + iu120Extra(154) + hpd4BodyRows(154, 12)];
+    expect(rows).toEqual([69, 66]);
+    expect(hits.every((a, i) => { const n = rows[i === 0 ? 0 : 1]!; return a.ages.length === n && a.ages.at(-1) === n - 1; })).toBe(true);
     expect(replay.requests.filter(r => r.moveId === 154).map(r => [r.turn, r.multihit])).toEqual([
       [0, 3], [1, 2], [2, 1],
     ]);
