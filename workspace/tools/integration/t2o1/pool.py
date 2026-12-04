@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """t2o1 (t2k27/pool.py for the T2N + T2O corpora, same exclusions): residual pool from the T2N / T2O big3 tables (|step|>=3 windows): class split, exclusions, remaining candidates. usage: pool.py DIR   (DIR has big3-CORPUS.txt and CORPUS-SCENE-scoreboard.txt)"""
-import collections, re, sys
+import collections, os, re, sys
 D = sys.argv[1]
-C = ["t2n", "t2o"]
+C = os.environ.get("T2O1_CORPORA", "t2n,t2o").split(",")
 R = re.compile(r"(on|off) s(\d+) d(\d+) (\S+) ([+-]?\d+) prev\+?(-?\d+) rows(\d+) own(\d+) tail(\d+) cls=(\S+)\s+prevc=(\S+) ecmd=(\S+)")
 # (reason, predicate) in priority order; faint chain = fps2 press-phase flips (handoff do-not-fit)
 EXC = [
