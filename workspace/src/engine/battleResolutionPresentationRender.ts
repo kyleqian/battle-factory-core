@@ -1824,7 +1824,9 @@ export function liveMoveSourceAge(
   // lse2: a body whose lead is presented in front of it keeps the sound clock of the ROM script rows (the clock is the pre-lead one, shifted by the lead's difference to its 7-row calibration).
   let precedingStatRows = 0;
   for (let c = state.commandIndex - 1; c >= 0 && segment!.commands[c]!.type === "stat"; c -= 1) precedingStatRows += battleResolutionCommandDuration(segment!.commands[c]!, field);
-  const soundShift = lse2BodySoundAgeShift(command.animation.moveId, presentedBodyLead(command, field), precedingStatRows);
+  // sub3: a Substitute swap composite presents no tail frames, but the ROM's S body keeps the same kernel lead (SE: Swords Dance / Agility / Amnesia / Iron Defense / Minimize / Harden behind a doll were +4 on the lead-1 clock, labs sub2-sb1/2/3-on).
+  const soundLead = liveSubstituteSwapApplies(command.animation, field) === true && bodySLeadRuleApplies(command.animation.moveId) ? command.timing.bodyLeadFrames ?? 0 : presentedBodyLead(command, field);
+  const soundShift = lse2BodySoundAgeShift(command.animation.moveId, soundLead, precedingStatRows);
   const age = state.lifecycle.phaseElapsed - seGate - pre - soundShift + (command.timing.soundAgeLeadFrames ?? 0);
   // aud260: the age of the command's last presenting row (the command completes when phaseElapsed + 1 >= its duration), for the sound-only tail past the window.
   const duration = battleResolutionCommandDuration(withoutBodyLead(command), field, liveMoveTimingBodyOf(state.liveMoveSpriteOrderInput), state.liveMoveBattlerX2Input?.moveUse);
