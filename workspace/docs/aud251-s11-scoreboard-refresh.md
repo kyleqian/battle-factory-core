@@ -1150,3 +1150,59 @@ PAPERCUT: `an9.sh` and the t2k20 `run.sh` stages need a scene list for a one-sce
 PAPERCUT: `probes.sh` / `t2k4/probe.sh` align engine and ROM only at the decision start; a later window of the same probe carries drift (misread once here as a step; use `attr-*.json` offsets for per-decision steps).
 PAPERCUT: `sed 's#t2q1#t2n1#g'` on a copied tool silently rewrote the held-out `[t2q]` corpus path; a held-out path should not be a literal in the tools a tuning draw copies.
 PAPERCUT: a stray `POKEBENCH_ORACLE_PROFILE= ;` in a launch line blanks the selected oracle profile with no error until the queue produces rows.
+
+## lst1 (2026-12-04, integration lane): end-turn Leech Seed / weather tick leads (ISSUES #219 S11)
+
+Presentation / sound timing only (no rule, damage, RNG or event-order change; census eventsDigest identical). Code commits on `worker/integration-20261204-165604` (base `6c2da3bf6`): `ec86e8352` (tree `572bd4537`), `1670fe9ad` (tree `b7795eda2`), `1611272f4` (tree `4a4928de7d7461c1be46478fa10c28a3d45a82ac`); all code in `src/engine/battleResolutionPresentation.ts`, end-of-turn tick code only; Tier-1 test `tests/lst1SubstituteItemHeal.test.ts` (6 tests); labs `tools/battle-lab/lst1-*.json` built by `tools/integration/lst1/makeLabs.py` (Snorlax + Seismic Toss for fixed damage; Shell Bell / Leftovers holder, `overrides.parties`).
+
+### Source causes
+
+1. **Lead 1 (Leech Seed tick opens early), rule `ec86e8352`.** A Leftovers holder behind its own Substitute: the engine omitted the item-heal animation command (`TryHandleLaunchBattleTableAnimation` skips general animations behind a Substitute, Scene ON only) but the ROM still spends about 12 rows before the heal print (`BattleScript_ItemHealHP_Ret` hand-off), so the whole following Leech Seed tick (hp bar, SE 180 / 142 / 179, drain print) inherited -12 and the T2N windows (-5 .. -24, where the Leftovers was also behind a Substitute) opened early. Fix: a `HELD_ITEM_EFFECT_BEHIND_SUBSTITUTE_PRINT_ROWS = 12` pure-hold `move-animation` in the doll branch of the insert loop.
+2. **Lead 1, second finding, rule `1670fe9ad`.** The engine played the LEECH_SEED_DRAIN animation (extra SE 180 / 142 / 179, print about +207) for a drained battler behind its Substitute; the ROM launches none. The animation event now sets `leechDrainAnimated` from the battler's `substituteDoll` at that command.
+3. **Lead 2 (Rain tick SE 127 early), rule `1611272f4`.** `endTurnTickAfterHpLeadRows` only knew the Poison / Burn tick labels; the weather continue prints (`BattleScript_RainContinuesOrEnds`, `SunlightContinues`, `DamagingWeatherContinues`, the same printfromtable / waitmessage 64 path, so Rain / Sun / Sandstorm / Hail are one rule) opened 9 rows early after a Shell Bell heal's hp row. They now take `END_TURN_TICK_AFTER_ITEM_HEAL_ROWS` (9, the etk1 precedent) after an `ItemHealHP_Ret` predecessor, 0 otherwise. Both scenes (the OFF ROM shows the same -9).
+
+### Labs (ROM vs engine, `labCompare.sh --match-damage`)
+
+| lab | before | after |
+|---|---|---|
+| lst1-sub-seeder-on (Leftovers behind Sub, Leech Seed tick, 2 turns) | -12 on the whole tick | 53 / 53 exact |
+| lst1-sub-seedself-on, lst1-sub-seedfoe-on | extra 20 / 30 SE (drain animation behind a Sub) | exact (seedself 27 + t2k15 pair 42 / 42 unchanged) |
+| lst1-rain-sbell-pl-on / -fo-on (Rain after Shell Bell) | 0 / 1 exact, 18 offset, 6 missing, mass 464 / 484 | 39 / 39 exact, mass 0 |
+| lst1-rain-hit-pl-on | 0 exact, 8 offset, 7 missing (mass 167) | 29 / 29 exact |
+| lst1-sun-sbell-pl-on, lst1-sand-sbell-pl-on, lst1-hail-sbell-pl-on | -9 (mass 18 / 27) | 39 / 27 / 54 exact |
+| lst1-rain / sun / sand / hail-sbell OFF | sand -9 (mass 36) | all exact (5 / 5 / 11 / 11) |
+| lst1-rain-roar-pl-on | | 13 exact + 1 offset +1 (see below) |
+
+No-regression sweep: the 47 earlier labs (lsk1, ptk1, hic2, rcp4, wtl1, tnt1 and neighbours, list in `.integration/evidence/lst1/reg0` / `reg1`) have identical SUMMARY lines before and after.
+
+### Corpora (score9 `1611272f4`, id 9573da96dcf6263c, `SCORE9_HELDOUT=t2q`; T2N vs t2n1, the rest vs rec7)
+
+| corpus | scene | exact | mass | base mass | d mass | d exact |
+|---|---|---:|---:|---:|---:|---:|
+| T2N (28) | ON | 5,262 | 4,923 | 5,439 | **-516** | +21 |
+| T2N (28) | OFF | 980 | 513 | 522 | -9 | 0 |
+| T2X | ON | 2,204 | 575 | 605 | -30 | 0 |
+| T2Z | ON / OFF | 2,514 / 481 | 688 / 102 | 703 / 117 | -15 / -15 | +1 / +1 |
+| T2Q (held out) | ON | 3,128 | 4,453 | 4,462 | -9 | +1 |
+| T2Q (held out) | OFF | 652 | 288 | 288 | 0 | 0 |
+| tuning (no T2P, no T2Q) | ON / OFF | 27,231 / 5,388 | 7,895 / 1,365 | 7,940 / 1,380 | -45 / -15 | |
+
+Every other corpus (T2, T2Y, T2W, T2V, T2U, T2T, T2S, T2P, T2R) is identical to rec7 in both scenes; no corpus is worse. missing 0 everywhere; T2N ON keeps its 4 extra `se:239` rows (same as t2n1). T2Q totals only; its windows were not read. Reading T2X ON, T2Z ON and T2Z OFF against shb2 / shb3 shows the same improvement and no worsening.
+
+### Census 0..199, both scenes (`lsd194Census.sh HEAD:on HEAD:off`, `LSD194_CENSUS_JOBS=2`, vs the 5008a5737 arms in `shb2/census`)
+
+`eventsDigest+error identical 200/200` in ON and OFF (ON: 5 type-sequence changes, 10 battles with changed commands, the doll-hold command and the removed drain animation; OFF: 0 / 8). No event-order or logic change. Output `.integration/evidence/lst1/census/`.
+
+### Not fitted / still open
+
+- **s7158 d3 -17 after a Roar switch-in:** the Roar lab (`lst1-rain-roar-pl-on`) is exact apart from +1, so this is a switch-in cry / send-in duration offset, not a weather rule.
+- **ISSUES #219 "gen:180 after a Giga Drain heal print":** these rules do not touch the Giga Drain predecessor path. The gdl1 labs (reused ROM captures) are non-exact both before and after (e.g. plgd-on 33 exact / 31 offset), so that case is NOT shown fixed; the T2N mass drop (-516 of lead 1's about 890) is the Leftovers-behind-Substitute windows. The Giga Drain heal windows remain.
+- t2k27's post-Dig gen:219 +3 / +4 and hic4's Dig turn-2 phase are not fitted (D4 CPU-load phase noise).
+
+### Verification
+
+Tests: `vitest related` on `battleResolutionPresentation.ts` 735 files / 6,339 tests green; the named soak / lbrd / iu120 mirror / script-style set 35 files / 397 tests green; residual-pin files (eti2, gdm1, hic2, lsk1, ldw1, lsd198, ofb1 / ofb2, ptk1, rnc1, stk1, wtl1, wth236, ldl1, etk1, lst1) 18 files / 85 tests green; `tests/helpers/iu120Rows.ts` does not mirror the changed code (no update). No test pin needed re-pinning. `npm run typecheck` clean; `npm run test:gate` 361 files / 2,851 tests green. Full `npm test` / `npm run build` not run (waived).
+
+PAPERCUT: `tsc --noEmit` directly runs out of heap; only `npm run typecheck` (8 GB, flock) works, and nothing says so near the verification checklist.
+PAPERCUT: `score9.sh --wait` prints cell totals with no column header; the final `totals.md` table is only shown after the last corpus, so mid-run output is hard to compare with a base.
+PAPERCUT: labCompare lab builders (Rattata + Tackle) gave damage rolls that differ from the ROM unless the party shape matches; a fixed-damage move (Seismic Toss) should be the documented default for tick labs.
