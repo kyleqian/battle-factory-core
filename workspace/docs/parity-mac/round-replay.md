@@ -66,7 +66,7 @@ and symbol count. One known difference is named apart: the first trainer's roll 
 
 ## The test (no emulator)
 
-`tests/parityMacRoundReplayFixtures.test.ts` replays recorded real-ROM runs (`tests/fixtures/round-replay/*.json.gz`, eight files, about 156 KB in all) through
+`tests/parityMacRoundReplayFixtures.test.ts` replays recorded real-ROM runs (`tests/fixtures/round-replay/*.json.gz`, seventeen files, about 270 KB in all) through
 `soundCensusRomReplay.ts round` and `round-compare`, and checks every battle start, every trainer and draft roll and every turn, as the ROM replay
 does; what each run is for is pinned on the ROM's own data. `tools/audio/romRoundFixture.py RUN NAME --note ...` makes a fixture from a run of
 `romRoundReplay.sh`: it keeps the setup fields the engine reads, the ROM drive fields the compare reads, and of the ROM timeline the rows the turn
@@ -74,7 +74,7 @@ compare found the engine's states at (the ROM's state after every turn) and Nola
 never swapping, swapping every win, cancel after YES, silver Noland holding the swapped-away set (fix 45), gold Noland (staged symbol), a draft
 rolled at 15 rents, a draft rolled at 256 rents (fix 46; the start count staged before battle 1), the unbroken 42-battle run below, and six with
 a staged Factory record: both symbols at battles 21, 42 and 63 (challenges 7 and 8 back to back), one symbol at battle 21, a heard silver speech
-with no symbol, a heard gold speech with one symbol. Reverting fix 44 fails the first eight, fix 45 the three with Noland among them, fix 46 the
+with no symbol, a heard gold speech with one symbol. `alignment-adjacent-turn-number-2011240` (one lost battle) pins the strict alignment (`tests/romReplayAlignment.test.ts` runs the search on it). Reverting fix 44 fails the first eight, fix 45 the three with Noland among them, fix 46 the
 wrap run, fix 48 the 42 and 63 runs, fix 49 the record runs.
 
 At challenge 8 the draft's rentals have rolled IVs (the select screen reads the fixed-IV table one row past its end). The tool then finds each
@@ -130,7 +130,12 @@ therefore takes three cursors from the ROM, each found by search, never by readi
 2. the cursors of the three personality loops (the opponent's party is built at battle start, with VBlank draws between the members), as
    for battle 1 (`constructionCursor`);
 3. the battle RNG at the first action menu, as for battle 1 (`alignedPlay`: the engine's `gRandomTurnNumber` and the opponent AI's
-   simulated RNG must fit the ROM's).
+   simulated RNG must fit the ROM's). rht3: the sims are checked strictly. A k is accepted when the engine's own turn-1 sims (its switch-policy
+   draws, then four `100 - Random() % 16` draws from its action-menu RNG; `tools/integration/romReplayAlignment.ts`) equal the setup's
+   `opponentAiSimulatedRng` exactly; the old "the four values appear among the forward draws" rule is only the fallback (`alignment.path` in
+   `engine.json`, `alignment` in the compare rows: `strict`, `known`, `fallback-verified`, `fallback-first`, `no-reference`;
+   `ROM_REPLAY_ALIGN_SCAN=1` lists all 49 k's candidates). Two adjacent ROM states with the same 16-bit turn number made the old rule pick a k one
+   draw off (round 2011240, `docs/parity-mac/round-hunt-20261204.md`).
 
 Everything that follows from those cursors is the engine's own: which trainer and sets, the IVs, ability slots, stats, the battle.
 
