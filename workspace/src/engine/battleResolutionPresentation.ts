@@ -301,6 +301,14 @@ export const HELD_ITEM_EFFECT_AFTER_SATK_DOWN2_WHITE_HERB_LEAD_FRAMES = 6;
 export const HELD_ITEM_EFFECT_AFTER_INTIMIDATE_WHITE_HERB_LEAD_FRAMES = 1;
 /** hic5 (lab hic5-intim-wherb-on, a foe Intimidate send-in against the PLAYER's White Herb: ROM `WhiteHerbRet+0x7` SE 152 1258, engine 1264 with lead 1): the loop reaches the player's battler first, so the item runs 6 rows sooner than for a foe holder. */
 export const HELD_ITEM_EFFECT_AFTER_INTIMIDATE_PLAYER_WHITE_HERB_LEAD_FRAMES = -5;
+/**
+ * cnf2 (ISSUES #219, t2o1 lead 2; ROM probes T2N s3937 d8, T2O s8960 d37, .integration/evidence/t2o1/an-t2{n,o}/p/on): a foe's Sitrus / Oran heal (`ItemHealHP_End2` / `_Ret`) on the send-in
+ * after a faint, directly behind the player's Intimidate drop print: ROM `IntimidateActivatesEnd3+0x5` -> `FaintedMonEnd` -> `ItemHealHP_End2+0x0` -> `Ret+0x7` -> SE 152 8 rows later. The restart
+ * lead put SE 152 14 rows late (SE 152 / 228 / 102 and the chain +14); the White Herb variant above (lead 1 for a foe holder) is the same row count. Not measured against a player holder.
+ */
+export const HELD_ITEM_EFFECT_AFTER_INTIMIDATE_HEAL_LEAD_FRAMES = 1;
+/** cnf2 (T2N s3937 d6, ROM `BerryStatRaiseDoStatUp+0xb` -> `ItemHealHP_End2+0x0` 4 rows -> SE 152 at Ret+0x7 + 8): a foe's heal item right behind a stat berry's `removeitem`; the restart lead put SE 152 8 rows late. */
+export const HELD_ITEM_EFFECT_AFTER_STAT_UP_HEAL_LEAD_FRAMES = 7;
 function intimidateTargetBattler(events: readonly BattleKernelSemanticEvent[], message: number): number | undefined {
   for (let back = message - 1; back >= 0 && back >= message - 3; back -= 1) {
     const event = events[back]!;
@@ -321,6 +329,14 @@ export function heldItemEffectAfterNonPrintPredecessorLead(events: readonly Batt
   }
   if (baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES && heal && previous.payload.kind === "message" && previous.payload.messageId === "STRINGID_PKMNWASDRAGGEDOUT") {
     return HELD_ITEM_EFFECT_AFTER_DRAG_IN_LEAD_FRAMES;
+  }
+  if (heal && baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES && before === index - 1 && previous.payload.kind === "message" && previousLabel === "BattleScript_IntimidateActivatesLoop"
+    && intimidateTargetBattler(events, before) === 1) {
+    return HELD_ITEM_EFFECT_AFTER_INTIMIDATE_HEAL_LEAD_FRAMES;
+  }
+  if (heal && baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES && before === index - 1 && previous.payload.kind === "set-battler-item" && previousLabel === "BattleScript_BerryStatRaiseDoStatUp"
+    && (events[index]!.payload as { battler?: number }).battler === 1) {
+    return HELD_ITEM_EFFECT_AFTER_STAT_UP_HEAL_LEAD_FRAMES;
   }
   if (label === "BattleScript_WhiteHerbRet" && previous.payload.kind === "message") {
     if (baseLead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && previousLabel === "BattleScript_SAtkDown2") return HELD_ITEM_EFFECT_AFTER_SATK_DOWN2_WHITE_HERB_LEAD_FRAMES;
