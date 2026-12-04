@@ -1563,3 +1563,62 @@ Left:
 PAPERCUT: labCompare counted the ROM's empty-string printer pulse (BattleTurnPassed) as a missing message and the engine's scroll page 2 as a message, so every lab with a 3-line message or a turn change showed phantom "missing / offset 100+" print rows (syn2 carried this as "Left" for a run, ~25 min here).
 PAPERCUT: `labCompare.sh --reuse-rom` needs `--rom-from` pointing at the main checkout's evidence dir for every worktree run, and the run prints no reuse line when `--match-damage` re-runs it.
 PAPERCUT: the brief asks for npm test / npm run build green but the step rules forbid both; nothing in `src` changed, so neither was run.
+
+## rcp3 (S11 sound timing, side lane, measurement + recipe only; ISSUES #219): t2k23 lead 7 / rst2 lead 6, the gated TURN_TRAP launch after a silent contact-ability check — **RECIPE, NOT APPLIED**
+
+Engine frozen at `c1cfa90e4`. `tools/integration/rcp3/recipe.patch` (src) and `recipe-test.patch` (Tier-1 pin) were applied, measured and reverted; `git diff c1cfa90e4 -- src tests` is empty at the last commit.
+
+### Cause (which ROM rows)
+
+- T2Y s2736 d14: the Toxic tick SE 148 +4 comes from the Whirlpool tick SE 165 +4 before it (751 vs ROM 747; Toxic SE x6 1060.. vs 1056..).
+- When a contact-ability holder (Static 9, Poison Point 38, Flame Body 49, Effect Spore 27, Cute Charm 56) takes the hit and its roll passes, the ROM runs `MoveEnd` -> `BattleScript_ApplySecondaryEffect` (`waitstate; seteffectsecondary; return`) even if the effect is silent (target already statused / immune). That is +4 script rows (`MoveEnd+0x0` -> `ApplySecondaryEffect+0x0..+0x2` -> `MoveEnd+0x6`) with no print, SE or hp change. hp -> MoveEnd gap 11 rows vs 7 plain.
+- The TURN_TRAP animation launch is `max(exec row, hit SE row + 73)` and is SE-gated when the last hit's bar is < 19 hp. The silent rows shift the exec side, and must also be in the gate's fixed rows (`TURN_TRAP_SE_FIXED_ROWS = 54` + drain), else the SE launches 4 late.
+
+### Kernel: no new event
+
+- `executeOnDamageAbilities` (`battleScriptMoveEndOpcode.ts:613`) already runs the same script and draws the same roll but emits no event. The rows are in the next MoveEnd receipts' `provenance.instructionExecution` (`hpMoveEndLeadRows`, `MOVEEND_PLAIN_RECEIPT_ROWS = 7`, `SILENT_CONTACT_CHECK_ROWS = 4`).
+- So the fix is presentation-only: no event, no RNG draw, no state change. (rst2's "new event" judgment was wrong; cab1 had already shown the rows are in the receipts.) eventsDigest identical by construction and by census.
+
+### Recipe (`recipe.patch`, `src/engine/battleResolutionPresentation.ts`, ~50 lines)
+
+- `silentContactCheckRows(events, hpIndex, ability)`: 4 when the hit's hp -> MoveEnd gap is 11 and the holder's ability is in `CONTACT_CHECK_ABILITIES`, else 0.
+- `turnTrapSilentCheckRows`: walks back from the TURN_TRAP animation to the nearest `hp-change` (0 if a `play-se` sits between).
+- `sgs134RequestSeGate(..., silentCheckRows)` adds it to `TURN_TRAP_SE_FIXED_ROWS` for TURN_TRAP; the call site passes it. Scene ON only (Scene OFF has no TURN_TRAP SE).
+- Land: from the repo root, `git apply --check` then `git apply workspace/tools/integration/rcp3/recipe.patch workspace/tools/integration/rcp3/recipe-test.patch`.
+- `recipe-test.patch` = `tests/rcp3TurnTrapSilentCheck.test.ts`: `labBackedStage` on `rcp3-gt-s{21,23,24}-on` expects SE 165 rows `[399, 782, 2033]`; control `rcp3-gt-s26-on` (proc fails) expects the same. Fails without the recipe (3 failed, 2037 vs 2033), passes with it.
+
+### Labs (`tools/integration/rcp3/mkLabs.py`, `tools/battle-lab/rcp3-gt-s{21,23,24,26}-{on,off}.json`)
+
+Weezing L40 [Whirlpool, Facade] vs Nidoqueen L100 (Poison Point) Defense Curl. Seeds 21 / 23 / 24 pass the proc roll, 26 (engine seed 45) fails it.
+
+- ON, SE 165: before ENG 2037 vs ROM 2033 (+4) on s21 / s23 / s24; after +0. Control s26: +0 before and after. ROM SE 165 is 2033 with or without the proc (gate-dominated); the +4 is only visible when the engine gate undercounts.
+- OFF s21 / s23 / s24: exact before and after.
+- The 13 existing wrap-family regression ON labs: unchanged.
+- Corpus window T2Y s2736 d14: SE 165 751 -> 747 = ROM, Toxic SE 148 x6 1060.. -> 1056.. = ROM. The Wrap hp bar moves +1 -> -3 (the lab's known engine-early constant, a separate term).
+
+### score9 (`SCORE9_HELDOUT=t2q`, base `final-c1cfa90e4`)
+
+- Tuning incl. T2P, ON: 8,083 -> 8,055 (-28, all T2Y 592 -> 564, exact +7); OFF 1,404 -> 1,404.
+- 9 tuning (no T2P) ON 8,014 -> 7,986; OFF 1,400 -> 1,400.
+- T2Q (held out, totals): ON 4,528 -> 4,528; OFF 337 -> 337.
+- T2R: ON 1,101 / OFF 183 unchanged.
+
+### Census 0..199, both scenes, vs `c1cfa90e4`
+
+eventsDigest + error identical 200 / 200, type-sequence changes 0, commands identical (0 changed; ON 63,841, OFF 62,464).
+
+### Tests / not run
+
+- Typecheck clean with the recipe applied; 29 related test files / 222 tests green with it applied.
+- Not run: the full importer set, randomRoundSoak, test:gate (the next run's gate on landing). npm test / npm run build were not run (step rules forbid them; nothing in src / tests changed at the commit).
+
+Left:
+- Land the two patches (above), run the importer set + test:gate.
+- cab1's analogous gated Leftovers term (`hpItemAnimationSeGate` + silentCheckRows) is not in this recipe (no lab).
+- Cute Charm / Effect Spore silent procs on the same path are unlabbed; the recipe is keyed on the receipt gap + ability id.
+- The Wrap hp bar -3 constant (engine early start) is a separate unfitted term.
+
+PAPERCUT: `labCompare.sh --match-damage` matches damage rolls but not proc outcomes, so engine seeds for a proc-gated lab were chosen by hand (ROM seed N -> engine seed found by trying).
+PAPERCUT: `git apply -R <path>` from `workspace/` with `--directory=..` silently does nothing; recipe patches (prefix `a/workspace/`) must be applied from the repo root.
+PAPERCUT: cab1's `scriptrows.py` regex `ApplySecondary\+0x0` does not match the symbol `ApplySecondaryEffect+0x0`, so it reports no silent rows; I read the ROM procs from the hit -> tick row gap (19 vs 15).
+PAPERCUT: the brief asks for npm test / npm run build green but the step rules forbid both.
