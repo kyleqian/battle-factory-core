@@ -8,13 +8,13 @@ import sys
 from pathlib import Path
 
 STATS = ("hp", "attack", "defense", "speed", "spAttack", "spDefense")
-BATON_PASS, ROAR, SEISMIC, SCREECH = 226, 46, 69, 103
+BATON_PASS, ROAR, SEISMIC, SCREECH, SPIKES, LEFTOVERS = 226, 46, 69, 103, 191, 200
 SNORLAX, JOLTEON, PORYGON, UMBREON, RATTATA, ARBOK = 143, 135, 137, 197, 19, 24
 
 
-def mon(species, moves, level=50, slot=0):
+def mon(species, moves, level=50, slot=0, item=0):
     return {"species": species, "level": level, "nature": 0, "ivs": {k: 31 for k in STATS}, "evs": {k: 0 for k in STATS},
-            "moves": [moves] * 4, "ppUps": [0, 0, 0, 0], "item": 0, "abilitySlot": slot}
+            "moves": [moves] * 4, "ppUps": [0, 0, 0, 0], "item": item, "abilitySlot": slot}
 
 
 A = {"buttons": ["A"], "frames": 2}
@@ -32,6 +32,8 @@ CASES = {
     "bp-intim": ([mon(SNORLAX, SEISMIC)] * 3, [mon(JOLTEON, BATON_PASS), mon(ARBOK, SEISMIC), mon(UMBREON, SEISMIC)], 1100),
     # the player's Baton Pass into PORYGON (Trace), the foe attacks
     "plr-bp": ([mon(JOLTEON, BATON_PASS), mon(PORYGON, SEISMIC), mon(UMBREON, SEISMIC)], [mon(RATTATA, SEISMIC)] * 3, 1100),
+    # T2O s8960 d17: the slow foe Baton Passes into a Trace mon that Spikes hurt, and the end-turn Leftovers follow the Trace print
+    "bp-lefto": ([mon(JOLTEON, SPIKES)] * 3, [mon(SNORLAX, BATON_PASS), mon(PORYGON, SEISMIC, item=LEFTOVERS), mon(UMBREON, SEISMIC)], 1400),
 }
 
 PLAYER_PASS = FIGHT + [IDLE(300), {"buttons": ["DOWN"], "frames": 2}, IDLE(20), A, IDLE(40), A]
