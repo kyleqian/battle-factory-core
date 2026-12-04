@@ -4,11 +4,19 @@ final writes OUT/totals.json + OUT/totals.md (stdout too) from OUT/<scene>/<corp
 --base-json: a previous totals.json (or {"mass": {"t2": {"on": N, "off": N}, ...}}); adds base mass and delta columns."""
 import json, os, re, sys
 
-ORDER = ["t2", "t2x", "t2y", "t2z", "t2w", "t2v", "t2u", "t2t", "t2s", "t2p", "t2r", "t2q"]
+ORDER = ["t2", "t2x", "t2y", "t2z", "t2w", "t2v", "t2u", "t2t", "t2s", "t2p", "t2r", "t2q", "t2n"]
 EXPECT = {"t2": {"on": 25, "off": 24}, "t2p": {"on": 1, "off": 1}, "t2r": {"on": 23, "off": 23}, "t2q": {"on": 16, "off": 16}}
 # held-out corpus: t2r (default, this run) or t2q (SCORE9_HELDOUT=t2q, or heldout=t2q in OUT/args: then T2R is a tuning corpus); in t2r mode T2Q is reserved: totals only, outside the tuning sums
 TUNE_ONE = "t2p"  # single-seed tuning corpus (seed 7640, split off T2R on 2026-12-02); kept out of the older-corpora sum
+TUNE_N = "t2n"  # T2N (t2n1, drawn 2026-12-04): tuning corpus, size set by its seed lists (the cell status "aligned=A/E" carries E); kept out of the older sums, reported in a third one
 ex = lambda c, sc: EXPECT.get(c, {}).get(sc, 12)
+
+
+def expected(out, c, sc):
+    if c == TUNE_N:
+        m = re.search(r"aligned=\d+/(\d+)", cell_status(out, c, sc) or "")
+        return int(m.group(1)) if m else 28
+    return ex(c, sc)
 
 
 def cell_status(out, c, sc):
@@ -103,18 +111,18 @@ def final(out, base_path):
         if not st.startswith("done") or r is None:
             problems.append(f"{c} {sc.upper()}: {st or 'no status'}")
             continue
-        if r["seeds"] != ex(c, sc):
-            problems.append(f"{c} {sc.upper()}: aligned {r['seeds']}, expected {ex(c, sc)}")
+        if r["seeds"] != expected(out, c, sc):
+            problems.append(f"{c} {sc.upper()}: aligned {r['seeds']}, expected {expected(out, c, sc)}")
         data.setdefault(c, {})[sc] = r
     cols = "| corpus (seeds) | scene | exact | offset | missing | extra | mass |" + (" base mass | d mass |" + (" d exact |" if has_exact else "") if base else "")
     lines = [cols, "|---|---|---:|---:|---:|---:|---:|" + ("---:|---:|" + ("---:|" if has_exact else "") if base else "")]
-    tot, tot_p = {}, {}
+    tot, tot_p, tot_n = {}, {}, {}
     for c, sc in cells:
         r = data.get(c, {}).get(sc)
         if r is None:
             lines.append(f"| {c.upper()} | {sc.upper()} | FAILED | | | | |" + (" | |" + (" |" if has_exact else "") if base else ""))
             continue
-        s = f"{c.upper()} ({r['seeds']}{'' if r['seeds'] == ex(c, sc) else ' != ' + str(ex(c, sc))})" + (" held out" if c == held else " reserved (totals only)" if c == reserved else " tuning" if c == TUNE_ONE or (c == "t2r" and held == "t2q") else "")
+        s = f"{c.upper()} ({r['seeds']}{'' if r['seeds'] == expected(out, c, sc) else ' != ' + str(expected(out, c, sc))})" + (" held out" if c == held else " reserved (totals only)" if c == reserved else " tuning" if c in (TUNE_ONE, TUNE_N) or (c == "t2r" and held == "t2q") else "")
         row = f"| {s} | {sc.upper()} | {r['exact']:,} | {r['offset']:,} | {r['missing']} | {r['extra']} | {r['mass']:,} |"
         if base:
             b = base.get(c, {}).get(sc)
@@ -123,14 +131,21 @@ def final(out, base_path):
             if has_exact:
                 row += f" {r['exact'] - be:+d} |" if be is not None else " - |"
         lines.append(row)
-        for acc in ([] if c in (held, reserved) else [tot_p] if c == TUNE_ONE else [tot, tot_p]):
+        for acc in ([] if c in (held, reserved) else [tot_n] if c == TUNE_N else [tot_p, tot_n] if c == TUNE_ONE else [tot, tot_p, tot_n]):
             for k in ("exact", "offset", "missing", "extra", "mass"):
                 acc[(sc, k)] = acc.get((sc, k), 0) + r[k]
             if base and base.get(c, {}).get(sc) is not None:
                 acc[(sc, "base")] = acc.get((sc, "base"), 0) + base[c][sc]
+            elif acc is tot_n:
+                acc[(sc, "nobase")] = True  # a corpus without base mass: the T2N-inclusive sum has no delta
     nm = "T2Q" if held == "t2q" else "T2R"
-    for label, tot in ((f"tuning corpora (no T2P, no {nm})", tot), (f"tuning corpora incl. T2P (no {nm})", tot_p)) if any(c == TUNE_ONE for c, _ in cells) else ((f"tuning corpora (no {nm})", tot),):
+    sums = ((f"tuning corpora (no T2P, no {nm})", tot), (f"tuning corpora incl. T2P (no {nm})", tot_p)) if any(c == TUNE_ONE for c, _ in cells) else ((f"tuning corpora (no {nm})", tot),)
+    if any(c == TUNE_N for c, _ in cells):
+        sums += ((f"tuning corpora incl. T2P + T2N (no {nm})", tot_n),)
+    for label, tot in sums:
         for sc in ("on", "off"):
+            if (sc, "nobase") in tot:
+                tot.pop((sc, "base"), None)
             if (sc, "mass") in tot:
                 row = f"| **{label}** | {sc.upper()} | {tot[(sc,'exact')]:,} | {tot[(sc,'offset')]:,} | {tot[(sc,'missing')]} | {tot[(sc,'extra')]} | {tot[(sc,'mass')]:,} |"
                 if base:
