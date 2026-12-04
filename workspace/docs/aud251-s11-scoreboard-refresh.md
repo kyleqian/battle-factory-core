@@ -1086,3 +1086,36 @@ Docs-and-tools-only: `git diff 5008a5737 -- src tests` empty; committed files ar
 PAPERCUT: `big3` "own" mass undercounts carried rows and the default 1500-frame probe span cuts the late part of a window (t2k26's `gen:152 -8` for T2X s5654 d24 read -1 in the default span; the -8 is at frame 1875-1906); a probe has no "span to the window end" option.
 PAPERCUT: `labCompare.sh` takes a bare lab name only from `tools/battle-lab/` (a scratch lab must be copied into the tracked dir and removed afterwards).
 PAPERCUT: the score9 window ranking lists Solar Beam / Struggle windows whose probe is one -3 row in 30 (attribution of carried drift to the move body); only a probe shows it.
+
+## prz3 (t2k27 lead 2): the pre-move paralysis head after a Shell Bell / item-heal tail
+
+Base master `673f7944d`; code `befd6a229` (`src/engine/battleResolutionPresentation.ts` only, in `shellBellNextUsedPrint`, away from shb2's loop-final code).
+
+**Rule.** A heal's `datahpupdate; return` that falls into the next action with no MoveEnd receipt already held `3 + 1 + ACTION_TRANSITION_ROWS + u` rows when the next action's first print was `STRINGID_USEDMOVE`. When it is the paralysis head (`BattleScript_MoveUsedIsParalyzed`) the same rows apply, one less (`PRE_MOVE_PARALYSIS_AFTER_HEAL_EXTRA_ROWS = -1`, the head's own hold). The head used the default item-heal tail and opened 8 rows early.
+
+**Corpora (heads, engine vs ROM, before -> after).** T2R s4444 d1: print -8 -> 0, SE 119 -9 -> -1. T2Y s4287 d15: print -8 -> 0, SE 119 -9 -> -1. The -1 on the SE is the head's own hold, kept (D4 noise is +-2).
+
+**T2S s8590 d21 (the charge-turn heads) is not a head-open defect.** The in-love head's offsets (-8 / -6 / -4, SE 212 -9) are carried from the first action's print after a Solar Beam charge; the paralysis head's own `u` = 6 / 9 / 9 matches the ROM through the existing action-transition pause. Left alone: it is a first-action in-love head after a charge turn, i.e. the t2k27 lead 5 family. No charge-turn lab was built for it. **Lead 3 (asleep head) was not investigated** (its heads follow `MoveEnd+0x0` / `FocusPunchSetUp`, a different predecessor than a heal's `return`), so it is left.
+
+**Lab (a)** `tools/battle-lab/prz3-sbell-s1..s4-on.json` (generator `tools/integration/prz3/mklab.py`: Shell Bell Dragonite, Thunder Wave then Body Slam x3, vs Tackle Snorlax). ROM s1: two heals followed by `MoveUsedIsParalyzed+0x3` (ROM prints 2903 and 4026, SE 119 3010 / 4133); `labCompare --match-damage` found NOSEED in 0..4000 (the ROM paralysis / damage rolls are not reproducible by the engine's RNG), so absolute rows are carried by earlier damage; the rule shows as head offset vs the heal print's offset in the same window, with engine seeds that roll a full-paralysis head after the heal (`ENGINE_RNG_SEED`, `--reuse-rom`):
+
+| engine seed | heal print ROM 3894 | head print ROM 4026 before | after |
+|---|---|---|---|
+| 6 | +2 | -8 | +1 |
+| 16 | -2 | -12 | -3 |
+| 3 | +2 | (head not reached: Tackle goes) | unchanged (+3) |
+
+After the rule the head sits on the heal's offset - 1 in both. Seeds 3 / 6 / 16 / 39 / 40 .. also roll the head (scan of ENGINE_RNG_SEED 1..60: 24 seeds). Scene OFF was not run as a lab (the corpora's OFF cells are +0). Tier-1: `tests/prz3ShellBellParalysisHead.test.ts` (seeds 6 and 16: heal 3896 / head 4027 and 3892 / 4023). Evidence `.integration/evidence/prz3/` (`labs/{post,pre}-k{3,6,16}`, `prz3-edit.patch`, `p/on` corpus probes).
+
+**score9** (`SCORE9_HELDOUT=t2q`, id `prz3`, snapshot of `befd6a229`, `--base rec7`, 12 corpora x both scenes, all aligned, 0 missing / 0 extra): tuning incl. T2P ON 8,009 -> **7,948** (-61), OFF 1,384 -> 1,528 (+144); T2Q ON 4,462 -> 4,462, OFF 288 -> 340. **prz3's own share is -16 ON, 0 OFF:** master `673f7944d` re-scored (`prz3base`; ON T2Y / T2R / T2X / T2Z, OFF T2 / T2X) gives T2Y ON 564 vs 556 (-8), T2R ON 1,101 vs 1,093 (-8), T2X ON 575 = 575, T2Z ON 688 = 688, T2 OFF 248 = 248, T2X OFF 215 = 215. The rest of the delta against rec7 (ON T2X -30, T2Z -15, ...; OFF T2 +24, T2X +36, T2V +24, T2S +27, T2R +24, T2Q +52) is the master commits since rec7 (shb2 etc.), not this step; the OFF rise is a regression somebody should look at: it is on master. Not re-scored for master: T2V / T2U / T2S / T2R / T2Q OFF and T2 / T2W .. ON (prz3 +0 against rec7 there).
+
+**Census 0..199** (HEAD vs master `673f7944d`, `LSD194_CENSUS_JOBS=2`, `rst197CensusDelta.py --digest`): eventsDigest + error identical 200 / 200 and type-sequence changes 0 in both scenes; command timing changed in **0 of 200 battles** in both scenes (ON 63,841 commands, OFF 62,464): the shape needs a Shell Bell heal next to a full-paralysis head, so the census does not reach it. Evidence `.integration/evidence/prz3/census/` (tree copies deleted).
+
+**Tests.** `npm run typecheck` green (4 min 16 s); `npm run test:gate` green once (361 files / 2,851 tests); the importer tests (shb1 / shb2 / shellBell* / hie4 / hic5 / hih1 / hbt1 / lfl1 / lfo2 / tsb1 / hyp1 / cnp1 / sbr1 / ldl1 / lsk1 / ihl1 / hpb3 / battleScriptAttackCancelerParalyzed; lbrd, randomRoundSoak*, sa125, off121, sag130, sep1, trn178, rcb1, hih1) 22 + 18 files green with no re-pin. `npm test` (full) and `npm run build` were not run (the brief's rules for this lane).
+
+**Left.** Lead 3 (asleep heads) and the charge-turn / first-action in-love carry (lead 5) are untouched; a matching ROM paralysis / damage roll for `--match-damage` would turn lab (a) into an absolute-row pin.
+
+PAPERCUT: `labCompare.sh --match-damage` returns NOSEED for a lab whose ROM rolls a full paralysis (the seek covers damage only; `LABCMP_WANT_TEXT` needs a matching engine damage stream first), so a head after a heal can only be pinned by its offset to the heal print.
+PAPERCUT: `labCompare.sh` pipes the engine's stderr through `grep -m3 Error`, so a temporary `console.error` debug line never shows; running `b4mEngine.ts` directly is the only way to see it.
+PAPERCUT: `tools/integration/t2k4/probe.sh` needs a t2 input dir for a new corpus copy; reprobing the corpus heads needed a hand-made `reprobe.sh`.
+PAPERCUT: I started two `labCompare.sh` runs in the background by mistake (the 120 s foreground cap); a `--max-seed 4000` search is longer than one foreground call.
