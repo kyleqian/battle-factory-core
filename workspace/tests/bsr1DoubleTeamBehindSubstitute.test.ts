@@ -20,7 +20,7 @@ function seCounts(lab: string, scene: "on" | "off"): Map<number, number> {
     if (advance.frame > total) break;
     const result = collectSoundTick(state.frame + 1, () => tick(state, advance.buttons));
     state = result.result;
-    for (const e of result.events) if (e.kind === "se") counts.set(e.id, (counts.get(e.id) ?? 0) + 1);
+    for (const e of result.events) if (e.kind === "se" && e.id !== null) counts.set(e.id, (counts.get(e.id) ?? 0) + 1);
   }
   return counts;
 }
