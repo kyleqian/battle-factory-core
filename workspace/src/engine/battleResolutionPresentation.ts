@@ -270,6 +270,9 @@ function turnTrapAfterPrintLeadRows(events: readonly BattleKernelSemanticEvent[]
 export const HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES = 15;
 /** etk2 (T2Y s3887 d84-d90, ROM SE 152 trio against the engine's, 7 windows x 5 rows): the second held-item heal of an end turn (its animation directly follows the first heal's `ItemHealHP_Ret` hp bar) launches 6 rows before the restart lead. */
 export const HELD_ITEM_EFFECT_AFTER_ITEM_HEAL_LEAD_ROWS = 6;
+/** rcp4 (labs rcp4-2lefttox-off / rcp4-2leftrev-off, T2Y s3887 d85 / d86 OFF): Scene OFF's second item print after the first heal's hp bar is 7 rows late (ROM bar end -> print 42, the 15-row restart's 49): lead 8. */
+export const HELD_ITEM_EFFECT_AFTER_ITEM_HEAL_OFF_LEAD_FRAMES = 8;
+export const HELD_ITEM_EFFECT_AFTER_TURN_TICK_OFF_LEAD_FRAMES = 9;
 /**
  * hic5 (T2R s6359 d7, ROM `ItemHealHP_Ret+0x7` 6 rows early in the engine): the same second item after a Sitrus-style first item, whose script ends on its
  * `removeitem` (`BattleScript_ItemHealHP_RemoveItem`) rather than on the hp-change: the lead is the same 9.
@@ -2671,7 +2674,6 @@ function endTurnTickAfterHpLeadRows(events: readonly BattleKernelSemanticEvent[]
     if (previous.payload.kind === "message" && previous.payload.messageId === "STRINGID_ATTACKERFAINTED" && previous.provenance?.sourceLabel === "BattleScript_FaintAttacker" && sceneOn) return END_TURN_TICK_AFTER_FAINT_PRINT_ROWS;
     if (previous.payload.kind !== "hp-change") return 0;
     const hpLabel = previous.provenance?.sourceLabel;
-    if (!sceneOn && hpLabel !== "BattleScript_DoTurnDmg") return 0;
     if (hpLabel === "BattleScript_ItemHealHP_Ret") {
       return END_TURN_TICK_AFTER_ITEM_HEAL_ROWS;
     }
@@ -3830,6 +3832,12 @@ function itemHealAfterEnd2PrintOffLead(events: readonly BattleKernelSemanticEven
   const lead = heldItemEffectAfterEnd2PrintLead(events, itemIndex);
   return lead === null ? null : lead + 1;
 }
+function heldItemEffectAfterItemHealOffLead(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
+  const previous = events[index - 1];
+  if (previous?.payload.kind !== "hp-change") return null;
+  if (previous.provenance?.sourceLabel === "BattleScript_ItemHealHP_Ret") return HELD_ITEM_EFFECT_AFTER_ITEM_HEAL_OFF_LEAD_FRAMES;
+  return previous.provenance?.sourceLabel === "BattleScript_DoTurnDmg" ? HELD_ITEM_EFFECT_AFTER_TURN_TICK_OFF_LEAD_FRAMES : null;
+}
 function heldItemEffectOffHoldFrames(
   events: readonly BattleKernelSemanticEvent[],
   messageIndex: number,
@@ -3848,7 +3856,7 @@ function heldItemEffectOffHoldFrames(
   const afterMessageLead = lead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES
     ? itemHealAfterMessageMoveEndOffLead(events, messageIndex) ?? itemHealAfterEnd2PrintOffLead(events, messageIndex) : null;
   const leadFrames = instruction.operands.map((operand) => WSH1_OFF_HOLD_LEAD[operand.expression]).find((value) => value !== undefined)
-    ?? (lead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES ? heldItemEffectAfterAsleepOffLead(events, messageIndex) : null)
+    ?? (lead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES ? heldItemEffectAfterAsleepOffLead(events, messageIndex) ?? heldItemEffectAfterItemHealOffLead(events, messageIndex) : null)
     ?? afterMessageLead ?? lead;
   const effectMessageRows = lead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES ? heldItemEffectMessageToMoveEndRows(events, messageIndex) : null;
   const afterResultDelta = afterMessageLead === null && itemHealAfterResultMessage(events, messageIndex, lead) ? HELD_ITEM_AFTER_MESSAGE_LEAD_DELTA : 0;
