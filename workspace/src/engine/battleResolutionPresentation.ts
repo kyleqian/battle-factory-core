@@ -3067,10 +3067,25 @@ function speedBoostAfterMultiHitPrintHead(events: readonly BattleKernelSemanticE
   const head = events[first - 1];
   return head?.payload.kind === "message" && head.provenance?.sourceLabel === "BattleScript_MultiHitPrintStrings";
 }
+/**
+ * sub3 (Scene ON; labs sub3-spbn-on, sub3-spbt-on, sub2-spb-on): the Speed Boost after a FAILED head (the foe's Teleport / a Growl into a doll: `BattleScript_ButItFailed` print, MoveEnd,
+ * `SpeedBoostActivates`) plays its `playanimation` 10 rows after MoveEnd+0: the engine's stats-change command started 6 rows early (SE -6) and its Speed Boost print 4 more rows early (SE -> print is 74 rows, the engine's 70).
+ * Behind a Substitute the table animation is skipped (TryHandleLaunchBattleTableAnimation), the print follows the script row by 2 rows: the 3-row SKIPPED_BEHIND_SUBSTITUTE placeholder then needs the same 6 plus 2.
+ */
+const SPEED_BOOST_AFTER_FAILED_PAUSE_ROWS_ON = 6;
+const SPEED_BOOST_AFTER_FAILED_PRINT_HOLD_ROWS_ON = 4;
+const SPEED_BOOST_AFTER_FAILED_BEHIND_SUBSTITUTE_EXTRA_ROWS_ON = 2;
+function speedBoostAfterFailedHead(events: readonly BattleKernelSemanticEvent[], requestAt: number): boolean {
+  let first = requestAt;
+  while (first - 1 >= 0 && events[first - 1]!.payload.kind === "set-battler-sprite-visibility" && events[first - 1]!.provenance?.opcodeName === "B_SCR_OP_MOVEEND") first -= 1;
+  const head = events[first - 1];
+  return head?.payload.kind === "message" && head.payload.messageId === "STRINGID_BUTITFAILED" && head.provenance?.sourceLabel === "BattleScript_ButItFailed";
+}
 function insertSpeedBoostAfterPrintPause(events: readonly BattleKernelSemanticEvent[], commands: BattleResolutionPresentationCommand[], sceneOn = false): void {
   for (let index = commands.length - 1; index >= 1; index -= 1) {
     const command = commands[index]!;
-    if (command.type !== "stats-change") continue;
+    const skipped = command.type === "general-animation" && command.animation === "SKIPPED_BEHIND_SUBSTITUTE";
+    if (command.type !== "stats-change" && !skipped) continue;
     const at = events.findIndex((event) => event.sequence === command.eventSequence);
     const request = events[at];
     const requestLabel = request?.provenance?.sourceLabel;
@@ -3078,8 +3093,19 @@ function insertSpeedBoostAfterPrintPause(events: readonly BattleKernelSemanticEv
     if (request === undefined || (requestLabel !== "BattleScript_SpeedBoostActivates" && !berry) || request.payload.kind !== "animation") continue;
     if (sceneOn) {
       if (berry) continue;
+      if (skipped) {
+        if (requestLabel !== "BattleScript_SpeedBoostActivates" || !speedBoostAfterFailedHead(events, at)) continue;
+        commands.splice(index, 0, Object.freeze({
+          type: "move-animation" as const,
+          eventSequence: command.eventSequence,
+          battler: command.battler,
+          timing: Object.freeze({ minimumFrames: SPEED_BOOST_AFTER_FAILED_PAUSE_ROWS_ON + SPEED_BOOST_AFTER_FAILED_BEHIND_SUBSTITUTE_EXTRA_ROWS_ON }),
+        }));
+        continue;
+      }
       const pauseRows = speedBoostAfterMissHead(events, at) ? SPEED_BOOST_AFTER_MISS_PAUSE_ROWS_ON : speedBoostAfterEffectivenessHead(events, at) ? SPEED_BOOST_AFTER_SUPER_EFFECTIVE_PAUSE_ROWS_ON
-        : speedBoostAfterMultiHitPrintHead(events, at) ? SPEED_BOOST_AFTER_MULTIHIT_PRINT_PAUSE_ROWS_ON : 0;
+        : speedBoostAfterMultiHitPrintHead(events, at) ? SPEED_BOOST_AFTER_MULTIHIT_PRINT_PAUSE_ROWS_ON
+        : speedBoostAfterFailedHead(events, at) ? SPEED_BOOST_AFTER_FAILED_PAUSE_ROWS_ON : 0;
       if (pauseRows === 0) continue;
       commands.splice(index, 0, Object.freeze({
         type: "move-animation" as const,
@@ -3088,7 +3114,8 @@ function insertSpeedBoostAfterPrintPause(events: readonly BattleKernelSemanticEv
         timing: Object.freeze({ minimumFrames: pauseRows }),
       }));
       const holdRows = pauseRows === SPEED_BOOST_AFTER_SUPER_EFFECTIVE_PAUSE_ROWS_ON ? SPEED_BOOST_AFTER_SUPER_EFFECTIVE_PRINT_HOLD_ROWS_ON
-        : pauseRows === SPEED_BOOST_AFTER_MULTIHIT_PRINT_PAUSE_ROWS_ON ? SPEED_BOOST_AFTER_MULTIHIT_PRINT_PRINT_HOLD_ROWS_ON : 0;
+        : pauseRows === SPEED_BOOST_AFTER_MULTIHIT_PRINT_PAUSE_ROWS_ON ? SPEED_BOOST_AFTER_MULTIHIT_PRINT_PRINT_HOLD_ROWS_ON
+        : speedBoostAfterFailedHead(events, at) ? SPEED_BOOST_AFTER_FAILED_PRINT_HOLD_ROWS_ON : 0;
       if (holdRows > 0) commands[index + 1] = Object.freeze({ ...command, timing: Object.freeze({ ...command.timing, holdFrames: (command.timing.holdFrames ?? 0) + holdRows }) });
       continue;
     }
