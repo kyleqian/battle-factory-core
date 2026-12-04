@@ -5,6 +5,11 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-12-04 — cnf2 (ts lane worker, 130-min cap): confused head / confusion animation lead after a looped or stat-print-less confusing move
+
+- **State:** `ffea6516f` Teeter Dance loop tail rows (+7 after the opponent's, +2 after the player's; confused head -7 -> 0); `8136ccc91` Swagger / Flatter with no stat print opens the confusion animation 5 rows later (SE 176 -5 -> 0). Labs ON / OFF exact, cfa1 control unchanged. score9 / census / berry-heal lead 2 still open.
+- **Next:** berry-heal HELD_ITEM_EFFECT first-SE anchor; section "cnf2" in `docs/aud251-s11-scoreboard-refresh.md`.
+
 ## 2026-12-04 — slp1 (ts lane worker, 150-min cap): pre-move asleep head after a message anchor (Scene ON)
 
 - **State:** commit `0404fee09`: the asleep head no longer counts the anchor -> MoveEnd rows twice (labs Confuse Ray / Swords Dance / Curse SE +2..+5 -> +0..+1); score9 no corpus worse (T2N ON -90 mass, T2Q -12); census digests 200/200 identical.
