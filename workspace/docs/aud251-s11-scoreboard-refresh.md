@@ -1529,3 +1529,37 @@ ROM probe (`t2k4/probe.sh 7778 off 4 -40:1700`, T2K4_T2_DIR = t2k26 off/t2x), ru
 - gdm1's other Left items (non-final crit hand-off, Triple Kick, T2X s5321 d19) are untouched.
 
 PAPERCUT: a backgrounded `labCompare` pair is auto-moved to the background after 600 s and the wait loop then needs a second call; `labCompare --reuse-rom` for a before / after needs a throwaway worktree of the old commit plus manual node_modules / reference symlinks (~5 min).
+
+## rcp1 (S11 sound timing, side lane, measurement only; ISSUES #219): syn2's `MoveEnd+0x9` print row and frz1's defrost turn — **RECIPE, NOT APPLIED** (no `src/` or `tests/` recipe: (a) is a probe artifact fixed in the lab tool, (b) is D4 and not fitted)
+
+Base: master `8e874605e` (engine src == `c1cfa90e4`, `git diff c1cfa90e4 -- src tests` is empty at the last commit). Scene ON (:8012) first, OFF (:8014) checked. Evidence: `.integration/evidence/rcp1/` (`lim-on`, `a0-*` before / `a1-*` after, `b0-*`, `cap-limber-on-out/` ROM frames 960 .. 2300 of the limber lab). Generators / helpers (committed): `tools/integration/rcp1/msgdump.ts` (engine run -> command, frame, message lines), `tools/integration/rcp1/check-pulse.py` (self-check of the tool change below).
+
+### (a) syn2's missing `BattleScript_MoveEnd+0x9` row: not a message, no engine event is missing
+
+- What the ROM does there. `BattleScript_MoveEnd` is `moveendall; end` (3 bytes), so `+0x9` is only the stale script label after the script ended. The row is `sTextPrinters[0]` (`tp`, `hcr3mProbe.py`) going active for **exactly one sampled frame** (limber ON: 1029, `tp 0x1`, main = `HandleTurnActionSelectionState`, comm0 0; again at 2200) and the printer is inactive on the next row. That is `BattleTurnPassed`'s `BattlePutTextOnWindow(gText_EmptyString3, B_WIN_MSG)` (`src/battle_main.c` 3904 / 4011): an empty string, no glyph. ROM captures at 960 / 1050 / 2210 show the Synchronize message ("prevents ALAKAZAM's SYNCHRONIZE from working!") and then "What will ALAKAZAM do?"; nothing else is printed.
+- Not an event-parity item: no text, no battle script, no command in the engine's stream; census `eventsDigest` cannot change.
+- It is a labCompare accounting error twice over. (1) The ROM has the one-frame pulse as a "print". (2) The engine splits a 3-line message into two `message` commands (page 1 "Foe PERSIAN's LIMBER / prevents ALAKAZAM's", page 2 "prevents ALAKAZAM's / SYNCHRONIZE from working!"); the ROM scrolls the same printer, so there is no second rising edge. The aligner paired the engine's page 2 (923 + 5) with the ROM pulse (1030): the "offset -102" and the "missing" row at 2201 were the same two phantom rows.
+- Over 3,987 ROM captures under `.integration/evidence/` every real print has `sTextPrinters[0]` active for 8+ frames (46,700 of them 12+) and every pulse exactly 1 (5,854; 5,127 labelled `MoveEnd`, 538 `FaintedMonEnd`, the rest other script tails).
+- **Tool change (committed, `labCompare.py` + `b4mEngine.ts`, not `src/`):** `rom_prints` drops a printer that was active for one frame; `b4mEngine.ts` marks a message command whose first line repeats the previous message's last line as `scrollPage` and `labCompare.py` leaves it out of the print alignment. `python3 tools/integration/rcp1/check-pulse.py` pins the pulse filter.
+- Before -> after (`labCompare.sh --reuse-rom`, ROM captures of syn2, `ENGINE_RNG_SEED=1` for the charm labs): `syn2-limber-s1-on` PRINTS exact 9 / offset 1 / missing 1 / extra 0 mass 102 -> **9 / 0 / 0 / 0 mass 0**; `syn2-limber-s1-off` 102 -> **0** (same); `syn2-charmrecoil-s5-on` 8 / 0 / 1 / 0 -> **8 / 0 / 0 / 0**; `-off` 5 / 3 / 1 / 0 mass 3 -> **5 / 3 / 0 / 0 mass 3** (the three +/-1 rows are the s5 second turn, unchanged). SUMMARY (sound) lines are unchanged in every lab (limber 6 / 6 mass 0, charm ON mass 2, OFF mass 2). Other labs re-read with the new tool: `syn2-{toxicpsn,wispfire}-s1-{on,off}` PRINTS all exact, mass 0 (as before); `frz1-first-s1-off` has no `MoveEnd+0x9` missing rows any more (was 3).
+
+### (b) frz1's Left 2 (defrost turn, `frz1-first-s1-on`, `ENGINE_RNG_SEED=751`): D4, no new step, not fitted
+
+Rows of the ON lab (ENG - ROM): turn 2 (frozen head first): head print +1, SE 137 +1, SE 242 +0, Ice Beam print +0, its body SEs +2, hit SE 12 +1, hp print +0. Turn 3 (defrost): `MoveUsedUnfroze+0x5` print **+1**, Recover print +1, Recover body SEs +3, Recover end print +1, Ice Beam print +1, its body SEs +3, hit SE 12 +2, hp print +1.
+- The print is +1 because the whole turn is +1 from its head on, as in turn 2 (the frozen head, ROM 1152 / ENG 1153, press-phase / D4 and inherited by everything after). The Unfroze action adds **0** to that.
+- Scene OFF lab (`frz1-first-s1-off`, same seeds): every print of turns 2 and 3 is +1 (head, body prints, Unfroze 2274 / 2275, Recover 2369 / 2370 ... up to 2680 / 2681): one constant +1, no defrost step.
+- The "+3" SE rows are print +1 and a +2 print -> body gap that turn 2's Ice Beam shows as well (print +0 -> SEs +2; turn 1's Ice Beam is exact: print 193 -> SE 249 = 56 rows in the ROM in turns 1 and 2, the engine 56 / 58). A +2 gap is inside the D4 band (|step| <= 2) and is not tied to the defrost (it appears after the frozen head in turn 2, not after the Unfroze print).
+- No second lab: the engine cannot reproduce seed 2's ROM damage rolls with a freeze (`--match-damage --max-seed 3000` NOSEED, `LABCMP_WANT_TEXT='frozen solid'`), the committed `frz1-after-s1-on` ends before a defrost, and the T2k25 / T2k26 corpus captures have no `MoveUsedUnfroze` row. So "the labs agree" is one ON / OFF pair, both D4.
+
+### Numbers / not run
+
+- No `src/` or `tests/` change, so no `*-recipe.patch` / `*-recipe-test.patch` exist for either item (nothing to stack). score9 (tuning, T2R, T2Q totals), census 0..199 and the vitest importer set were **not run**: the engine is byte-identical to `c1cfa90e4` (T2Q unchanged by construction, eventsDigest unchanged by construction). `labCompare.py` / `b4mEngine.ts` are lab tools only (score9 and the census do not read them).
+
+Left:
+- Why the empty-string printer is visible for a sampled frame at some turn ends (limber, charmrecoil, ~5,800 captures) and not at others (toxicpsn ON): probably the frame the main callback runs `AddTextPrinter` vs `RunTextPrinters`; not chased, the filter does not need it.
+- The +1 on the turn after a freeze (head ROM 1152 / ENG 1153) and the +2 print -> body gap after a frozen head: D4-sized, unexplained, one lab.
+- A second defrost lab (a seed whose freeze and damage rolls the engine reproduces) would settle whether the Unfroze turn is exactly neutral.
+
+PAPERCUT: labCompare counted the ROM's empty-string printer pulse (BattleTurnPassed) as a missing message and the engine's scroll page 2 as a message, so every lab with a 3-line message or a turn change showed phantom "missing / offset 100+" print rows (syn2 carried this as "Left" for a run, ~25 min here).
+PAPERCUT: `labCompare.sh --reuse-rom` needs `--rom-from` pointing at the main checkout's evidence dir for every worktree run, and the run prints no reuse line when `--match-damage` re-runs it.
+PAPERCUT: the brief asks for npm test / npm run build green but the step rules forbid both; nothing in `src` changed, so neither was run.
