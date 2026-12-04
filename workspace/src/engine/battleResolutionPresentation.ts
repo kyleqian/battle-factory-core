@@ -3119,7 +3119,7 @@ function insertSpeedBoostAfterPrintPause(events: readonly BattleKernelSemanticEv
       const holdRows = pauseRows === SPEED_BOOST_AFTER_SUPER_EFFECTIVE_PAUSE_ROWS_ON ? SPEED_BOOST_AFTER_SUPER_EFFECTIVE_PRINT_HOLD_ROWS_ON
         : pauseRows === SPEED_BOOST_AFTER_MULTIHIT_PRINT_PAUSE_ROWS_ON ? SPEED_BOOST_AFTER_MULTIHIT_PRINT_PRINT_HOLD_ROWS_ON
         : speedBoostAfterFailedHead(events, at) ? SPEED_BOOST_AFTER_FAILED_PRINT_HOLD_ROWS_ON : 0;
-      if (holdRows > 0) commands[index + 1] = Object.freeze({ ...command, timing: Object.freeze({ ...command.timing, holdFrames: (command.timing.holdFrames ?? 0) + holdRows }) });
+      if (holdRows > 0) commands[index + 1] = Object.freeze({ ...command, timing: Object.freeze({ ...command.timing, holdFrames: ((command.timing as { holdFrames?: number }).holdFrames ?? 0) + holdRows }) });
       continue;
     }
     let first = at;

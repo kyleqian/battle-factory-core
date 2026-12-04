@@ -21,11 +21,11 @@ export function runLab(name: string, scene: "on" | "off"): { se: Map<number, num
     if (advance.frame > total) break;
     const result = collectSoundTick(state.frame + 1, () => tick(state, advance.buttons));
     state = result.result;
-    for (const e of result.events) if (e.kind === "se") se.set(e.id, [...(se.get(e.id) ?? []), e.frame]);
+    for (const e of result.events) if (e.kind === "se" && e.id !== null) se.set(e.id, [...(se.get(e.id) ?? []), e.frame]);
     const res = state.factoryRoundBattleOrchestrator?.battleResolutionPresentation;
     const command = res?.segments?.[res.segmentIndex]?.commands?.[res.commandIndex];
     const key = command === undefined || res.lifecycle?.phase !== "presenting" ? "" : `${res.segmentIndex}.${res.commandIndex}`;
-    if (key !== last && key !== "" && command.type === "message") messages.push(state.frame);
+    if (key !== last && key !== "" && command?.type === "message") messages.push(state.frame);
     last = key;
   }
   return { se, messages };
