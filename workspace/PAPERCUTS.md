@@ -8,12 +8,21 @@ report `PAPERCUT: <what>, ~<minutes lost>` in their final message.
 Delete an entry when its underlying friction is fixed; git preserves its
 history.
 
+## Worker / supervisor friction, 2026-12-03 run
+
+- **A new live adapter leaves out-of-gate pins red** (egb1: `land97IdleLeadRows` and `liveShadowRows`, both outside `test:gate`; found by sbc1 / chn1 importer runs, fixed by the supervisor `008aff2ec` / `f7dbf8077`). Adapter briefs must name both pins and the #142 shadow-rows fixture. Hits: 2.
+- **`labCompare --match-damage` cannot match crit / freeze / confusion / Cute Charm rolls** (sbc1, frz1, chn1, lkr2, syn2): frz1 added `LABCMP_WANT_TEXT` (require a message in the engine seed search); crits still need the ROM print row read by hand. Hits: +5 on the 2026-12-02 entry.
+- **The `battleResolutionPresentation.ts` importer set takes ~3 x 950 s** and `vitest related` prints nothing until a shard ends; a foreground call over 10 minutes is moved to the background (chn1, fcs1, syn1, gdm1). Hits: 4.
+- **Briefs ask for "npm test and npm run build green" (AGENTS.md finish rule) while the step rules forbid both** (every worker flagged it). Briefs should say "test:gate + importer set instead". Hits: 8.
+- **t2k25's `an-*/t2/*.json` symlinks point into its deleted worktree** (hic5, lkr2, syn1): `probe.sh` dies on a missing `drive.json`; set `T2K4_T2_DIR` to a score9 corpus dir. Hits: 3.
+- **score9 holds both ROM slots for ~30 min** (syn1, syn2): lab / probe work must finish before it starts. Hits: 2.
+- **`lsd194Census.sh` stops at the 580 s tool ceiling with no marker** and leaves ~0.9 GB `tree/` per arm until `LSD194_FINAL=1` (frz2, rst2, bdy1). Hits: 3.
+- **The day job's round hunt reports cap artifacts and endless Struggle stalls as DIFFER** (rht1: 16 of 18 on 20261203; 80,000-frame default caps). Top layer: raise the caps to ~200,000 or classify all-0-PP Struggle loops as "stall". Hits: 1.
+
 ## Worker / supervisor friction, 2026-12-02 run
 
-- **`score9` scores the live worktree** (again: rec5's base, lkr1, fpc1, rsb1, ywn1, cnp1: ~25 min each re-scoring a contaminated base). Workers now take the base in a detached worktree; a `--tree HEAD` snapshot option would end it. Hits: +6 on the 2026-12-01 entry.
 - **`labCompare --match-damage` matches hp changes only**: a status / proc roll (paralysis, a contact-ability proc, Ancient Power's stat raise, a Toxic miss) differs silently between the matched engine run and the ROM, and the default `--max-seed 63` answers NOSEED when the ROM move misses (cnp1, hic2, cab1, fpc1, lkr1; the supervisor's own rerun of fsk1-par-sand picked a different seed than the doc's). Doc sections should always name the lab's ENGINE_RNG_SEED. Hits: 5.
 - **Rank / probe tools hard-code the corpus list** (`t2k23/{rank,wins,prevstep}.py`, `t2r2/an9.sh`, `t2u1/score.sh`): T2P / T2Q each needed a sed copy (t2r2, t2k23, t2k24, t2q1; t2q1's copies read `T2Q1_CORPORA`). Hits: 4.
-- **`score9.sh --wait` takes no `--base-json`** (only `--table NAME --base-json FILE`), so every step computes its delta by hand (stk1, t2k23, t2k24). Hits: 3.
 - **A worker saved ROM sound fixtures in the hybrid probe mode** (lov1, `--fast`): `audioProbeFixtures` wants STEP mode and an explicit file list; the full suite caught it. Briefs now say STEP mode. Hits: 1.
 - **Labs cannot pin the foe AI or start a battler with a status** (`overrides.parties` has no status / HP field; lov1, dvd1, cab1): AI-dependent and frozen / asleep shapes have no lab. Hits: 3.
 - **Splash / Tackle have no body adapter** (hic1, rlc1, stk1): a lab using them shifts every later row (Splash -92); use Harden / Leer or a move with an adapter. Hits: 3.
@@ -2216,7 +2225,7 @@ delta tool (now `rst197CensusDelta.py --digest`, plus a WORKTREE arm for uncommi
 - **Every measurement step sed-copies the previous runner** (t2k18 -> t2k19 -> t2k20) with a hard-coded previous-mass table in `totals.py`.
 - **Two 4-5 corpus scoring loops in one foreground call pass the 600 s limit** (msx1, ~10 min): split the nine corpora over several calls. Hits: +1 on the 2026-11-30 entry.
 - **Worker census `tree/` copies in /tmp filled the disk to 0 B** (supervisor, 18:20; 65 GB of `<step>cen` dirs from 11-25 .. 11-30): full suite 2 died on ENOSPC, ctr1's census died on tar errors and left a 656 MB partial arm. Briefs now put census output under the step's evidence dir; `lsd194Census.sh` has no free-space check (ctr1).
-- **`score9` scores the live worktree** (ctr1, tdb1, dgs1: ~10 min each): an edit mid-run mixes before / after code; a `--tree HEAD` snapshot like `lsd194Census.sh`'s `git archive` would end it. Its driver also died once with no log under host load (tdb1, ~8 min), and its output stays under a worktree's own `.integration` (rcb2).
+- **`score9` driver died once with no log under host load** (tdb1, ~8 min), and its output stays under a worktree's own `.integration` (rcb2). (The live-tree part is FIXED by sc9t 2026-12-03: score9 snapshots by default.)
 - **`labCompare.sh` friction** (lfo2, rcb2, dtm1, tdb1, ceh1): `--reuse-rom` from a worktree prints a malformed `labcmp/srv/...` path and re-probes (use `--rom-from DIR`); `--scene both` runs `-off` lab files in ON too; confusion / sleep chain labs always report NOSEED under `--match-damage` (no way to force a status duration); no seed-sweep mode for "head print + first body SE" (ceh1, ~35 min).
 - **`t2k4/probe.sh --force` overwrites another step's capture** in a shared `an-*` dir (dtm1 overwrote t2k21's T2Z s7552 d17); a per-step output dir default would avoid it. Two probes on one seed share `rom.json` (t2k21, t2k22).
 - **The worker contract's closing "npm test and npm run build green" contradicts every lane brief's "never the full npm test / never npm run build"** (ctr1, ceh1, dgs1, lfo2, rcb1): the brief wins, but the template line should go. Hits: +5 on the 2026-11-30 entry.
