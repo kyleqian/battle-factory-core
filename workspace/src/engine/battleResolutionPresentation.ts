@@ -4014,6 +4014,18 @@ function heldItemEffectAfterItemHealOffLead(events: readonly BattleKernelSemanti
   if (previous.provenance?.sourceLabel === "BattleScript_ItemHealHP_Ret") return HELD_ITEM_EFFECT_AFTER_ITEM_HEAL_OFF_LEAD_FRAMES;
   return previous.provenance?.sourceLabel === "BattleScript_DoTurnDmg" ? HELD_ITEM_EFFECT_AFTER_TURN_TICK_OFF_LEAD_FRAMES : null;
 }
+/**
+ * sid4 (Scene OFF, lab sid3-bp-lefto-off, ROM Trace print 585 -> `ItemHealHP_Ret+0x0` 695 -> Pausex20 696 .. 728 -> `+0x7` 729 -> heal print 731): a heal item's `playanimation` after the Trace print of a send-in is the plain
+ * 35 rows from the Pausex20 row to the print (the engine's command opens on the Pausex20 row); the kernel's 3 executions + the continue lead 9 left it 23 short.
+ */
+export const HELD_ITEM_EFFECT_AFTER_TRACE_PRINT_OFF_HOLD_FRAMES = 35;
+function itemHealAfterTracePrint(events: readonly BattleKernelSemanticEvent[], itemIndex: number): boolean {
+  const label = events[itemIndex]!.provenance?.sourceLabel;
+  if (label !== "BattleScript_ItemHealHP_Ret" && label !== ITEM_HEAL_REMOVE_ITEM_SCRIPT) return false;
+  let before = itemIndex - 1;
+  while (before >= 0 && events[before]!.provenance?.sourceLabel === "BattleScript_MoveEnd") before -= 1;
+  return before >= 0 && events[before]!.payload.kind === "message" && events[before]!.provenance?.sourceLabel === "BattleScript_TraceActivates";
+}
 function heldItemEffectOffHoldFrames(
   events: readonly BattleKernelSemanticEvent[],
   messageIndex: number,
@@ -4029,6 +4041,7 @@ function heldItemEffectOffHoldFrames(
   if (instruction.operands.some((operand) => operand.expression === "B_ANIM_ITEM_STEAL")) return ITEM_STEAL_OFF_HOLD_FRAMES;
   if (instruction.operands.some((operand) => operand.expression === "B_ANIM_ITEM_KNOCKOFF")) return ITEM_KNOCKOFF_OFF_HOLD_FRAMES;
   const { executions, lead } = heldItemEffectExecutionsAndLead(events, messageIndex);
+  if (itemHealAfterTracePrint(events, messageIndex)) return HELD_ITEM_EFFECT_AFTER_TRACE_PRINT_OFF_HOLD_FRAMES;
   const afterMessageLead = lead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES
     ? itemHealAfterMessageMoveEndOffLead(events, messageIndex) ?? itemHealAfterEnd2PrintOffLead(events, messageIndex) : null;
   const leadFrames = instruction.operands.map((operand) => WSH1_OFF_HOLD_LEAD[operand.expression]).find((value) => value !== undefined)
@@ -10328,9 +10341,17 @@ export function projectBattleResolutionCommands(
   }
   const isSpikesFaintHp = (command: BattleResolutionPresentationCommand): boolean =>
     command.type === "hp" && events.find((event) => event.sequence === command.eventSequence)?.provenance?.sourceLabel === "BattleScript_SpikesOnFaintedBattler";
+  // sid4: the opponent's Baton Pass send-in reaches BattleScript_SpikesOnAttacker the same way (labs sid3-bp-lefto-{on,off}: its hp row sat 5 late with the 11-row hold)
+  const isSpikesAttackerHp = (command: BattleResolutionPresentationCommand): boolean =>
+    command.type === "hp" && events.find((event) => event.sequence === command.eventSequence)?.provenance?.sourceLabel === "BattleScript_SpikesOnAttacker";
   commands.forEach((command, index) => {
-    if (command.type !== "switch-in" || index + 1 >= commands.length || !isSpikesFaintHp(commands[index + 1]!)) return;
-    if (events.find((event) => event.sequence === command.eventSequence)?.provenance?.sourceLabel !== "BattleScript_FaintedMonSendOutNew") return;
+    if (command.type !== "switch-in" || index + 1 >= commands.length) return;
+    const sendInLabel = events.find((event) => event.sequence === command.eventSequence)?.provenance?.sourceLabel;
+    if (command.battler === 1 && sendInLabel === "BattleScript_EffectBatonPass" && isSpikesAttackerHp(commands[index + 1]!)) {
+      commands[index] = Object.freeze({ ...command, settleHoldFrames: OPPONENT_SPIKES_SEND_IN_SETTLE_HOLD_FRAMES });
+      return;
+    }
+    if (!isSpikesFaintHp(commands[index + 1]!) || sendInLabel !== "BattleScript_FaintedMonSendOutNew") return;
     commands[index] = command.battler === 1
       ? Object.freeze({ ...command, settleHoldFrames: OPPONENT_SPIKES_SEND_IN_SETTLE_HOLD_FRAMES })
       : Object.freeze({ ...command, spikesLanding: true as const });
