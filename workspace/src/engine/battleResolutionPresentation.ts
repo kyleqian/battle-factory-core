@@ -196,6 +196,12 @@ export const FOCUS_PUNCH_PRE_PASS_HANDOFF_HOLD_FRAMES = 4;
  */
 export const HELD_ITEM_EFFECT_COMMAND_FRAMES = 214;
 /**
+ * lst1 (Scene ON; ROM labs lst1-sub-seeder-on, T2N s3143 d10 / d11 / d26 / d31): a held-item heal whose holder stands behind a Substitute skips its `playanimation` (TryHandleLaunchBattleTableAnimation)
+ * but the script still runs `End2` -> `ItemHealHP_Ret` -> `printstring`: the print's glyph is 12 rows after the engine's MoveEnd message start (ROM 1727 vs 1715 after a stat move, the same after a failed Substitute
+ * and after a sleeping head), so the print and the Leech Seed drain chain behind it (SE 180, 142 x8, 179, the drain print) were all 12 early.
+ */
+export const HELD_ITEM_EFFECT_BEHIND_SUBSTITUTE_PRINT_ROWS = 12;
+/**
  * wsh1 (ISSUES #219): the three `playanimation` sites the held-item work did not cover. Scene ON runs the General_* script through
  * the controller and the next print / hit waits for it (Cmd_playanimation, battle_script_commands.c:4033-4038; skipped for a
  * STATUS3_SEMI_INVULNERABLE battler, and for a battler behind a Substitute by TryHandleLaunchBattleTableAnimation). The command lasts from the
@@ -2679,16 +2685,23 @@ const END_TURN_TICK_AFTER_TICK_ROWS = 10;
 const END_TURN_TICK_AFTER_WRAP_ROWS = 11;
 /** etk2 (T2Y s2736 d16, ROM SE 148 x6 at 1164..1234 against the engine's 1155..1225): the next battler's tick right after the end-turn faint's `ATTACKERFAINTED` print (FaintAttacker -> the end-turn state machine) opens 9 rows later than the engine's print end. */
 const END_TURN_TICK_AFTER_FAINT_PRINT_ROWS = 9;
+/**
+ * lst1 (ROM labs lst1-{rain,sun,sand,hail}-sbell-{pl,fo}-{on,off}, T2N s7298 d7 / s3771 d4 / s6479 d6 SE 127 -9; the weather print follows a Shell Bell heal of the turn's last move): the turn's first end-turn print
+ * (`RainContinuesOrEnds`, the same state machine as the tick above) opens the same 9 rows after `ItemHealHP_Ret`'s hp row as the poison / burn tick does, both scenes (Sun / Sandstorm / Hail print labels too); the rain animation and every row behind it carry them.
+ */
+const END_TURN_WEATHER_PRINT_LABELS: ReadonlySet<string> = new Set(["BattleScript_RainContinuesOrEnds", "BattleScript_SunlightContinues", "BattleScript_DamagingWeatherContinues"]);
 function endTurnTickAfterHpLeadRows(events: readonly BattleKernelSemanticEvent[], index: number, sceneOn: boolean): number {
   const label = events[index]!.provenance?.sourceLabel;
-  if (label !== "BattleScript_PoisonTurnDmg" && label !== "BattleScript_BurnTurnDmg") return 0;
+  const weatherPrint = END_TURN_WEATHER_PRINT_LABELS.has(label ?? "");
+  if (label !== "BattleScript_PoisonTurnDmg" && label !== "BattleScript_BurnTurnDmg" && !weatherPrint) return 0;
   for (let back = index - 1; back >= 0; back -= 1) {
     const previous = events[back]!;
     if (previous.payload.kind === "set-battler-sprite-visibility" && previous.provenance?.opcodeName === "B_SCR_OP_MOVEEND") continue;
     if (previous.payload.kind === "set-battler-item" && previous.provenance?.sourceLabel === "BattleScript_ItemHealHP_RemoveItem") continue;
-    if (previous.payload.kind === "message" && previous.payload.messageId === "STRINGID_ATTACKERFAINTED" && previous.provenance?.sourceLabel === "BattleScript_FaintAttacker" && sceneOn) return END_TURN_TICK_AFTER_FAINT_PRINT_ROWS;
+    if (previous.payload.kind === "message" && previous.payload.messageId === "STRINGID_ATTACKERFAINTED" && previous.provenance?.sourceLabel === "BattleScript_FaintAttacker" && sceneOn && !weatherPrint) return END_TURN_TICK_AFTER_FAINT_PRINT_ROWS;
     if (previous.payload.kind !== "hp-change") return 0;
     const hpLabel = previous.provenance?.sourceLabel;
+    if (weatherPrint) return hpLabel === "BattleScript_ItemHealHP_Ret" ? END_TURN_TICK_AFTER_ITEM_HEAL_ROWS : 0;
     if (hpLabel === "BattleScript_ItemHealHP_Ret") {
       return END_TURN_TICK_AFTER_ITEM_HEAL_ROWS;
     }
@@ -9046,7 +9059,11 @@ export function projectBattleResolutionCommands(
     }
     if (!synthesized) lastSequence = event.sequence;
     const payload = event.payload;
-    if (payload.kind === "animation" && payload.animationId === "LEECH_SEED_DRAIN") leechDrainAnimated = true;
+    if (payload.kind === "animation" && payload.animationId === "LEECH_SEED_DRAIN") {
+      // lst1: the drained battler behind its Substitute launches no drain animation (TryHandleLaunchBattleTableAnimation; lab lst1-sub-seedself-on has no SE 180 / 142 / 179).
+      const drainedAtStart = battleResolutionFieldBeforeCommand(field, commands, commands.length);
+      leechDrainAnimated = (payload.battler === 0 ? drainedAtStart.player : drainedAtStart.opponent).substituteDoll !== true;
+    }
     if (payload.kind === "set-battler-pp-data") {
       lastMoveAttacker = singlesBattler(payload.battler, "PP update");
       continue;
@@ -10091,6 +10108,11 @@ export function projectBattleResolutionCommands(
                 minimumFrames: heldItem.frames - presented + (presented > 0 ? HELD_ITEM_EFFECT_AFTER_STATUS_EXTRA_FRAMES : 0),
                 ...(heldItem.seGate === undefined ? {} : { seGateFrames: heldItem.seGate }),
               }),
+            }));
+          } else if (heldItem.animation === "HELD_ITEM_EFFECT") {
+            ordered.push(Object.freeze({
+              type: "move-animation" as const, eventSequence: heldItem.sequence, battler: heldItem.battler,
+              timing: Object.freeze({ minimumFrames: HELD_ITEM_EFFECT_BEHIND_SUBSTITUTE_PRINT_ROWS }),
             }));
           }
         } else if (fade !== null) {
