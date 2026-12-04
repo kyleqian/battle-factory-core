@@ -9026,7 +9026,11 @@ export function projectBattleResolutionCommands(
     }
     if (!synthesized) lastSequence = event.sequence;
     const payload = event.payload;
-    if (payload.kind === "animation" && payload.animationId === "LEECH_SEED_DRAIN") leechDrainAnimated = true;
+    if (payload.kind === "animation" && payload.animationId === "LEECH_SEED_DRAIN") {
+      // lst1: the drained battler behind its Substitute launches no drain animation (TryHandleLaunchBattleTableAnimation; lab lst1-sub-seedself-on has no SE 180 / 142 / 179).
+      const drainedAtStart = battleResolutionFieldBeforeCommand(field, commands, commands.length);
+      leechDrainAnimated = (payload.battler === 0 ? drainedAtStart.player : drainedAtStart.opponent).substituteDoll !== true;
+    }
     if (payload.kind === "set-battler-pp-data") {
       lastMoveAttacker = singlesBattler(payload.battler, "PP update");
       continue;

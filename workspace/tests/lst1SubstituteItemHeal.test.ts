@@ -1,5 +1,5 @@
-// lst1: a Scene ON Leftovers holder behind its own Substitute skips the HELD_ITEM_EFFECT animation but the ROM still spends 12 rows before the heal print (ItemHealHP_Ret), so the print and the Leech Seed
-// drain behind it (SE 180 / 179) were 12 rows early (labCompare lst1-sub-seeder-on, T2N s3143 d10 / d11 / d26 / d31, s7158 d3).
+// lst1: (1) a Scene ON Leftovers holder behind its own Substitute skips the HELD_ITEM_EFFECT animation but the ROM still spends 12 rows before the heal print (ItemHealHP_Ret), so the print and the Leech Seed
+// drain behind it (SE 180 / 179) were 12 rows early (lst1-sub-seeder-on, T2N s3143 d10 / d11 / d26 / d31). (2) a drained battler behind its Substitute launches no drain animation (lst1-sub-seedself-on).
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import "../src/engine/monPicPixelsInstall.ts";
@@ -36,5 +36,10 @@ describe("lst1: Leech Seed drain after a Leftovers heal behind a Substitute (Sce
     const frames = seFrames("t2k15-seedfoe-on", [180, 179]);
     expect(frames[180]).toEqual([676, 2036]);
     expect(frames[179]).toEqual([789, 2149]);
+  });
+  it("a drained battler behind its Substitute launches no drain animation (lst1-sub-seedself-on): only the item-less first turn's SE 180 / 179", () => {
+    const frames = seFrames("lst1-sub-seedself-on", [180, 179]);
+    expect(frames[180]).toEqual([668]);
+    expect(frames[179]).toEqual([781]);
   });
 });
