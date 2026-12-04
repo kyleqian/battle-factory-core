@@ -5,6 +5,11 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-12-04 — slp1 (ts lane worker, 150-min cap): pre-move asleep head after a message anchor (Scene ON)
+
+- **State:** commit `0404fee09`: the asleep head no longer counts the anchor -> MoveEnd rows twice (labs Confuse Ray / Swords Dance / Curse SE +2..+5 -> +0..+1); score9 no corpus worse (T2N ON -90 mass, T2Q -12); census digests 200/200 identical.
+- **Next:** heads after `ButItFailed` (-5..-12), Dream Eater heads +2..+4 in the corpus, Focus Punch set-up +3; section "slp1" in `docs/aud251-s11-scoreboard-refresh.md`.
+
 ## 2026-12-04 — sid2 (ts lane worker, 150-min cap): weak send-in cry on the player and ON paths
 
 - **State:** commit `d72dd0e28`: player send-ins (OFF / ON, voluntary / faint / drag-in) and the ON opponent wait for CRY_WEAK_FRAMES; 4 labs SE 245 / print -7 -> 0; score9 only T2S OFF -4, T2Q unchanged; census digests identical; soak #89 seed 48 -> 14.
