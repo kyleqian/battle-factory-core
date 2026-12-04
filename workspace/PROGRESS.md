@@ -7,8 +7,8 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ## 2026-12-04 — cnf2 (ts lane worker, 130-min cap): confused head / confusion animation lead after a looped or stat-print-less confusing move
 
-- **State:** `ffea6516f` Teeter Dance loop tail rows (+7 after the opponent's, +2 after the player's; confused head -7 -> 0); `8136ccc91` Swagger / Flatter with no stat print opens the confusion animation 5 rows later (SE 176 -5 -> 0). Labs ON / OFF exact, cfa1 control unchanged. score9 / census / berry-heal lead 2 still open.
-- **Next:** berry-heal HELD_ITEM_EFFECT first-SE anchor; section "cnf2" in `docs/aud251-s11-scoreboard-refresh.md`.
+- **State:** `ffea6516f` Teeter Dance loop tail (+7 / +2 rows; confused head -7 -> 0), `8136ccc91` Swagger / Flatter with no stat print (SE 176 -5 -> 0), `e503955ec` foe heal item behind a player Intimidate drop / stat berry (SE 152 +14 / +8 -> 0). score9: T2N ON -425, T2O ON -203, T2Q ON -60, none worse; census 200/200 digests identical.
+- **Next:** attacker-holder item-heal windows (T2O s7803 d4 -9 / -14), player-side holders; section "cnf2" in `docs/aud251-s11-scoreboard-refresh.md`.
 
 ## 2026-12-04 — slp1 (ts lane worker, 150-min cap): pre-move asleep head after a message anchor (Scene ON)
 
