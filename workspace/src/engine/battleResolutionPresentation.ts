@@ -8899,6 +8899,26 @@ const STATS_CHANGE_OWNING_LIVE_MOVE_IDS: ReadonlySet<number> = new Set([104]);
  * - Not right after a Double Team body of the same battler that has a live duration (Scene ON; Scene OFF has no such command):
  *   its window already presents the stats change through the row before the next message (docs/sc106-stats-change-command.md).
  */
+/**
+ * sub2: Scene ON Leech Seed drain of a battler behind its Substitute. TryHandleLaunchBattleTableAnimation skips
+ * B_ANIM_LEECH_SEED_DRAIN there (battle_gfx_sfx_util.c: not in ShouldAnimBeDoneRegardlessOfSubstitute), so the controller
+ * completes at once: no sound, no 207-row animation hold. The command stays the script-only (not `animated`) drain.
+ */
+function leechDrainBehindSubstitute(
+  field: BattleResolutionDisplayedField,
+  before: readonly BattleResolutionPresentationCommand[],
+  command: BattleResolutionPresentationCommand,
+): BattleResolutionPresentationCommand {
+  if (command.type !== "general-animation" || command.animation !== "LEECH_SEED_DRAIN" || command.animated !== true) return command;
+  const atStart = battleResolutionFieldBeforeCommand(field, before, before.length);
+  if ((command.battler === 0 ? atStart.player : atStart.opponent).substituteDoll !== true) return command;
+  const { animated: _animated, ...rest } = command;
+  return Object.freeze({
+    ...rest,
+    timing: Object.freeze({ minimumFrames: Math.max(1, command.timing.minimumFrames - (LEECH_SEED_DRAIN_ANIMATION_ROWS - 1)) }),
+  });
+}
+
 function statsChangePresented(
   field: BattleResolutionDisplayedField,
   before: readonly BattleResolutionPresentationCommand[],
@@ -10121,6 +10141,9 @@ export function projectBattleResolutionCommands(
       }
     }
     commands.splice(0, commands.length, ...ordered);
+  }
+  for (let index = 0; index < commands.length; index += 1) {
+    commands[index] = leechDrainBehindSubstitute(field, commands.slice(0, index), commands[index]!);
   }
   insertSpeedBoostAfterPrintPause(events, commands, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0);
   if ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0) delayBerryRaiseAfterWeatherPrint(events, commands);
