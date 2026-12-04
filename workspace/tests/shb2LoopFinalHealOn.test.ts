@@ -28,8 +28,8 @@ function sounds(name: string, seed: number, ids: readonly number[]): Array<[numb
 }
 
 describe("shb2: Scene ON loop-final Shell Bell heal -> HITXTIMES print", () => {
-  // ROM gap 259 / 263 (opponent: SE 102 at 1143, SE 239 at 1406); the engine was 238 / 242, the remaining 10 is the Speed Boost entry after the print.
-  it.each([["mhc1-sc-player-s1-on", 249], ["mhc1-sc-opponent-s1-on", 253]] as const)("%s (seed 41): last Shell Bell chain SE 102 -> Speed Boost SE 239 gap %i", (name, gap) => {
+  // ROM gap 259 / 263 (opponent: SE 102 at 1143, SE 239 at 1406); the engine was 238 / 242, then 249 / 253 with the print fixed alone; the last 10 is the Speed Boost entry after the print (shb2 1b).
+  it.each([["mhc1-sc-player-s1-on", 259], ["mhc1-sc-opponent-s1-on", 263]] as const)("%s (seed 41): last Shell Bell chain SE 102 -> Speed Boost SE 239 gap %i", (name, gap) => {
     const rows = sounds(name, 41, [102, 239]);
     const lastItem = rows.filter(([, id]) => id === 102).pop()!;
     const boost = rows.find(([, id]) => id === 239)!;

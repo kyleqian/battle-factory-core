@@ -3036,6 +3036,18 @@ function speedBoostAfterEffectivenessHead(events: readonly BattleKernelSemanticE
   const head = events[first - 1];
   return head?.payload.kind === "message" && (head.payload.messageId === "STRINGID_SUPEREFFECTIVE" || head.payload.messageId === "STRINGID_NOTVERYEFFECTIVE") && head.provenance?.sourceLabel === "BattleScript_HitFromAtkAnimation";
 }
+/**
+ * shb2 (Scene ON; labs mhc1-sc-{player,opponent}-s{1,2,3,4,6,7,8}-on): the Speed Boost after a multi-hit loop's last `BattleScript_MultiHitPrintStrings` print (HITXTIMES): ROM print first glyph (+0x1c) -> SE 239 is 96 rows,
+ * the engine's stats-change command started 86 after it (the OFF twin is oxr2); the Speed Boost print then follows the SE by 74 rows (the engine's 71).
+ */
+const SPEED_BOOST_AFTER_MULTIHIT_PRINT_PAUSE_ROWS_ON = 10;
+const SPEED_BOOST_AFTER_MULTIHIT_PRINT_PRINT_HOLD_ROWS_ON = 3;
+function speedBoostAfterMultiHitPrintHead(events: readonly BattleKernelSemanticEvent[], requestAt: number): boolean {
+  let first = requestAt;
+  while (first - 1 >= 0 && events[first - 1]!.payload.kind === "set-battler-sprite-visibility" && events[first - 1]!.provenance?.opcodeName === "B_SCR_OP_MOVEEND") first -= 1;
+  const head = events[first - 1];
+  return head?.payload.kind === "message" && head.provenance?.sourceLabel === "BattleScript_MultiHitPrintStrings";
+}
 function insertSpeedBoostAfterPrintPause(events: readonly BattleKernelSemanticEvent[], commands: BattleResolutionPresentationCommand[], sceneOn = false): void {
   for (let index = commands.length - 1; index >= 1; index -= 1) {
     const command = commands[index]!;
@@ -3047,7 +3059,8 @@ function insertSpeedBoostAfterPrintPause(events: readonly BattleKernelSemanticEv
     if (request === undefined || (requestLabel !== "BattleScript_SpeedBoostActivates" && !berry) || request.payload.kind !== "animation") continue;
     if (sceneOn) {
       if (berry) continue;
-      const pauseRows = speedBoostAfterMissHead(events, at) ? SPEED_BOOST_AFTER_MISS_PAUSE_ROWS_ON : speedBoostAfterEffectivenessHead(events, at) ? SPEED_BOOST_AFTER_SUPER_EFFECTIVE_PAUSE_ROWS_ON : 0;
+      const pauseRows = speedBoostAfterMissHead(events, at) ? SPEED_BOOST_AFTER_MISS_PAUSE_ROWS_ON : speedBoostAfterEffectivenessHead(events, at) ? SPEED_BOOST_AFTER_SUPER_EFFECTIVE_PAUSE_ROWS_ON
+        : speedBoostAfterMultiHitPrintHead(events, at) ? SPEED_BOOST_AFTER_MULTIHIT_PRINT_PAUSE_ROWS_ON : 0;
       if (pauseRows === 0) continue;
       commands.splice(index, 0, Object.freeze({
         type: "move-animation" as const,
@@ -3055,9 +3068,9 @@ function insertSpeedBoostAfterPrintPause(events: readonly BattleKernelSemanticEv
         battler: command.battler,
         timing: Object.freeze({ minimumFrames: pauseRows }),
       }));
-      if (pauseRows === SPEED_BOOST_AFTER_SUPER_EFFECTIVE_PAUSE_ROWS_ON) {
-        commands[index + 1] = Object.freeze({ ...command, timing: Object.freeze({ ...command.timing, holdFrames: (command.timing.holdFrames ?? 0) + SPEED_BOOST_AFTER_SUPER_EFFECTIVE_PRINT_HOLD_ROWS_ON }) });
-      }
+      const holdRows = pauseRows === SPEED_BOOST_AFTER_SUPER_EFFECTIVE_PAUSE_ROWS_ON ? SPEED_BOOST_AFTER_SUPER_EFFECTIVE_PRINT_HOLD_ROWS_ON
+        : pauseRows === SPEED_BOOST_AFTER_MULTIHIT_PRINT_PAUSE_ROWS_ON ? SPEED_BOOST_AFTER_MULTIHIT_PRINT_PRINT_HOLD_ROWS_ON : 0;
+      if (holdRows > 0) commands[index + 1] = Object.freeze({ ...command, timing: Object.freeze({ ...command.timing, holdFrames: (command.timing.holdFrames ?? 0) + holdRows }) });
       continue;
     }
     let first = at;
