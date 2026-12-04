@@ -3103,6 +3103,27 @@ function insertSpeedBoostAfterPrintPause(events: readonly BattleKernelSemanticEv
     }));
   }
 }
+/**
+ * bsr1 (Scene OFF; ROM labs bsr1-rw{f,p}-*-off, bsr1-rwe-*-off; T2N s7158 d6 -40, s7298 d7 -52): a stat berry's `BattleScript_BerryStatRaiseEnd2` right after a Rain tick's print (no bar).
+ * The held-item `playanimation` is `BattleScript_Pausex20` (33 rows; ofb1's constants after a bar), so the stat animation starts `RainContinuesOrEndsEnd+0x0` + 3 + 35 + 3 = 41 rows
+ * after the tick's `end2`: SE 239 / the print are 40 (rain stopped) / 43 (rain continues: the engine's `stat` row starts 3 rows before the continues pause ends) rows late with no delay.
+ */
+const BERRY_STAT_RAISE_AFTER_RAIN_PRINT_ROWS = 40;
+const BERRY_STAT_RAISE_AFTER_RAIN_CONTINUES_EXTRA_ROWS = 3;
+function delayBerryRaiseAfterWeatherPrint(events: readonly BattleKernelSemanticEvent[], commands: BattleResolutionPresentationCommand[]): void {
+  for (let index = 1; index < commands.length - 1; index += 1) {
+    const stat = commands[index]!;
+    const statsChange = commands[index + 1]!;
+    if (stat.type !== "stat" || statsChange.type !== "stats-change") continue;
+    const at = events.findIndex((event) => event.sequence === stat.eventSequence);
+    const raise = events[at];
+    const tick = events[at - 1];
+    if (raise?.provenance?.sourceLabel !== "BattleScript_BerryStatRaiseEnd2" || tick?.payload.kind !== "message" || tick.provenance?.sourceLabel !== "BattleScript_RainContinuesOrEnds") continue;
+    const rows = BERRY_STAT_RAISE_AFTER_RAIN_PRINT_ROWS + (weatherContinuesOffPauseRows(tick) > 0 ? BERRY_STAT_RAISE_AFTER_RAIN_CONTINUES_EXTRA_ROWS : 0);
+    commands[index] = Object.freeze({ ...stat, timing: Object.freeze({ ...stat.timing, minimumFrames: stat.timing.minimumFrames + rows }) });
+    commands[index + 1] = Object.freeze({ ...statsChange, timing: Object.freeze({ ...statsChange.timing, holdFrames: (statsChange.timing.holdFrames ?? 0) + BERRY_STAT_RAISE_PRINT_HOLD_ROWS }) });
+  }
+}
 function sceneOffNoHitPauseFrames(
   events: readonly BattleKernelSemanticEvent[],
   attackIndex: number,
@@ -10102,6 +10123,7 @@ export function projectBattleResolutionCommands(
     commands.splice(0, commands.length, ...ordered);
   }
   insertSpeedBoostAfterPrintPause(events, commands, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0);
+  if ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0) delayBerryRaiseAfterWeatherPrint(events, commands);
   for (let index = 1; index < commands.length - 1; index += 1) {
     const command = commands[index]!;
     if (command.type !== "stat") continue;
