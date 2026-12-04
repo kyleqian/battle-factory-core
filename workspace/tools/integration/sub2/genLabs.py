@@ -42,7 +42,15 @@ add("loc", RATTATA, 50, [GROWL, SUBSTITUTE], item=200, foe_move=69, nturns=3)  #
 add("ing", RATTATA, 50, [SUBSTITUTE, 275], nturns=3)              # Ingrain heal behind the doll
 add("wish", RATTATA, 50, [273, SUBSTITUTE, SUBSTITUTE], nturns=3)     # Wish heals the Substitute holder
 add("seed", RATTATA, 50, [104, SUBSTITUTE], foe_move=73, nturns=3, wait=1300)  # Leech Seed drain, then behind the doll
-add("wrap", RATTATA, 50, [104, SUBSTITUTE], foe_move=35, nturns=3, wait=1100)  # Wrap tick, then behind the doll
+# the WRAPPED battler's doll matters: ENDTURN_WRAP runs with gBattlerAttacker = the wrapped mon (battle_util.c), TURN_TRAP plays BS_ATTACKER.
+# Wrap lasts 2-5 ticks (MOVE_EFFECT_WRAP: (Random() & 3) + 3 turns); the foe's later Wraps hit the Substitute (no new trap).
+add("seedr", RATTATA, 50, [240, SUBSTITUTE, SUBSTITUTE], foe_move=73, nturns=3, wait=1500)  # Leech Seed drain after a Rain tick, behind the doll
+add("seedh", RATTATA, 50, [104, SUBSTITUTE, SUBSTITUTE], foe_move=73, nturns=3, wait=1300, item=200)  # ... after a Leftovers heal
+add("wrap", RATTATA, 50, [104, SUBSTITUTE, SUBSTITUTE], foe_move=35, nturns=3, wait=1800)
+# Future Sight / Doom Desire land at the end of turn 3 with BS_ATTACKER = the user, which made its Substitute on turn 2
+add("fut", RATTATA, 50, [248, SUBSTITUTE, SUBSTITUTE], nturns=3, wait=1500)
+add("doom", RATTATA, 50, [353, SUBSTITUTE, SUBSTITUTE], nturns=3, wait=1500)
+add("futc", RATTATA, 50, [248, 104, 104], nturns=3, wait=1500)   # control: no Substitute
 add("spb", NINJASK, 50, [SUBSTITUTE, SUBSTITUTE], nturns=3)           # Speed Boost behind the doll
 for n, d in labs.items():
     json.dump(d, open(f"tools/battle-lab/{n}.json", "w"), indent=1)
