@@ -34,3 +34,35 @@ describe("sid4: Baton Pass send-in onto Spikes (sid3-bp-lefto-on)", () => {
     expect(seRows("sid3-bp-lefto-on", "on", 102)).toEqual([1105]);
   }, 240000);
 });
+
+function messageStarts(name: string, scene: "on" | "off"): number[] {
+  const lab = JSON.parse(readFileSync(new URL(`../tools/battle-lab/${name}.json`, import.meta.url), "utf8"));
+  let state: any = labBackedStage(`${name}.json`, createInitialState({ appRoute: "generated-orchestrator", battleScene: scene }), undefined, scene, true);
+  const total = lab.trace.segments.reduce((n: number, s: { frames: number }) => n + s.frames, 0);
+  const starts: number[] = [];
+  let last = "";
+  for (const advance of traceAdvances(lab.trace.segments)) {
+    if (advance.frame > total) break;
+    state = tick(state, advance.buttons);
+    const res: any = state.factoryRoundBattleOrchestrator?.battleResolutionPresentation;
+    const cmd = res?.segments?.[res.segmentIndex]?.commands?.[res.commandIndex];
+    const key = cmd === undefined || res.lifecycle?.phase !== "presenting" ? "" : `${res.segmentIndex}.${res.commandIndex}`;
+    if (key !== last) {
+      last = key;
+      if (key !== "" && cmd.type === "message") starts.push(state.frame);
+    }
+  }
+  return starts;
+}
+
+describe("sid4: Scene OFF Leftovers heal after a Trace print (sid3-bp-lefto-off)", () => {
+  // ROM first glyphs (labCompare): Spikes 447, Trace 585, Leftovers 731 (Pausex20 696 .. 728, +0x7 729); the heal print was 23 rows early before
+  it("the Spikes, Trace and Leftovers prints sit on the ROM rows", () => {
+    const starts = messageStarts("sid3-bp-lefto-off", "off");
+    for (const rom of [447, 585, 731]) expect(starts).toContain(rom);
+  }, 240000);
+  it("sid3-bp-lefto-on prints are unchanged on the ROM rows", () => {
+    const starts = messageStarts("sid3-bp-lefto-on", "on");
+    for (const rom of [680, 818, 1143]) expect(starts).toContain(rom);
+  }, 240000);
+});
