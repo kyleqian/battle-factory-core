@@ -1431,3 +1431,26 @@ PAPERCUT: `t2k20/run.sh`'s SRC table has no t2n / t2o entry; `an9.sh` patches a 
 
 PAPERCUT: `labCompare.sh --match-damage` stops at seed 63 by default; Dream Eater needed `--max-seed 339+` (the NOSEED message does not say `--max-seed` helps).
 PAPERCUT: the ROM `.table.txt` has no row for the first MoveEnd of the previous action, so a head's d / G has to be read off `hcr3mCmp.py` windows by hand (`.integration/evidence/slp1/sum2.py` is the throwaway).
+
+## sub3 (2026-12-04): Speed Boost after a failed head, and the doll body composites (ISSUES #219 S11)
+
+**Speed Boost behind a doll (sub2 item 1).** Source: after a `BattleScript_ButItFailed` head the Speed Boost `playanimation` runs 10 rows after MoveEnd+0, and the engine started it 6 early. `insertSpeedBoostAfterPrintPause` now has a failed-head case (`speedBoostAfterFailedHead`): pause 6 + print hold 4; behind a doll 6 + 2 before sub2's one 3-row `SKIPPED_BEHIND_SUBSTITUTE` placeholder (no second path). Scene OFF: the stats-change placeholder is 1 row (no Scene ON 3) and a failed head costs +1. Labs: `sub3-spbn-on`, `sub3-spbt-on`, `sub2-spb-on` exact (sub2-spb print mass 33 -> 0); `sub3-spbn-off`, `sub3-spbt-off` exact; `sub2-spb-off` 33 -> 3 (a Splash head, not ButItFailed: print -1).
+
+**`sub2-sb4-on` print mass (item 2).** Two source causes in the doll swap composite, not the placeholder. (a) Growth's ROM body is 84 rows (the adapter's 63 is unframed outside the proven cells): `LIVE_SUBSTITUTE_SWAP_BODY_FRAMING` 74 `{84, 0}` (sb4 print mass 72 -> 9). (b) A composite has no script-tail frames, so `presentedBodyLead` returned 0 and an S-lead body lost its `lse2BodySoundAgeShift`: the Swords Dance / Agility / Amnesia / Iron Defense / Minimize / Harden SEs were +4 behind a doll; `liveMoveSourceAge` now takes the command's `bodyLeadFrames` when the swap applies. Per-move ROM body rows (adapter + the measured delta, shift 0): Calm Mind 347 -> 104, Iron Defense 334 -> 102, Defense Curl 111 -> 97, Harden 106 -> 102, Belly Drum 187 -> 112; `sub2-sb1/2/3-on` prints exact (mass 0). Verdict: source-explained, fixed. Residual: sb4 Double Team print -3 / SE +3 (clone phase personality-derived) and Withdraw SE +4; sb5 print mass 8 (damaging bodies unframed); bds 2, bdt 1 (held-item placeholder maybe not exactly 12).
+
+**`sub2-ing-on` 8 / `sub2-wish-on` 2 (item 3).** Not investigated: the prints are mixed (-2 / -1 / +1 / -1), no single constant to source; left.
+
+**Scene OFF.** Residuals: sb1-off 4 (Calm Mind second stat -1), sb5-off 28 (damage differs, NOSEED), bds-off 2, bdt-off 6, ing-off / wish-off 18 each (unchanged).
+
+**Guards.** sub2-lo-on, sub2-seedh-on, lst1-sub-seeder-on, lst1-sub-seedself-on exact; bsr1-dts/dt5 on+off, spb2-kc x4, dlk1 / jyx1 doll labs, mhc1-sc-*-on and shb2-*-on give the same SUMMARY lines on the base 426a3f7cf and on this tree (A/B, `--match-damage`; their own non-zero mass is pre-existing).
+
+**Corpora (score9 sub3 vs sub2, T2Q held out).** 0 missing / 0 extra everywhere; no corpus worse. ON mass: T2 -15, T2Y -4, T2W -17, T2V -11, T2S -2, T2R -7, T2Q -21, T2N -283 (exact +53); other ON corpora +0. OFF: T2N -7 (exact -1), the rest +0. Tuning ON 7,879 -> 7,823; incl. T2P + T2N 12,992 -> 12,653.
+
+**Census 0..199 (both scenes) vs the supervisor's 426a3f7cf arms.** eventsDigest + error identical 200/200 in both scenes. ON: 0 command changes (63,860 commands); soundDigest changes in seeds 26, 159. OFF: soundDigest changes seed 159; type-sequence change in seed 159 only (the 1-row `SKIPPED_BEHIND_SUBSTITUTE` stats-change placeholder after a Foe MEGANIUM Double Team doll). Evidence: `.integration/evidence/sub3/` (`census`, `delta-*-426.txt`, `guard*`).
+
+**Tests.** New: `sub3SpeedBoostFailedHead`, `sub3SpeedBoostOff`, `sub3GrowthDollBody`, `sub3SelfStatSoundLead`, `sub3SelfStatDollFraming` (+ `tests/helpers/sub3LabRun.ts`). Re-pinned (after reading Received): `substituteSwapAttdollCells` "rung b" names the approximate-policy framings 74 / 347 / 334 / 111 / 106 / 187 apart from the proven cells. `sub157SceneOffSubstitute` "Substitute (player attacker)" (OFF pause 10 vs ON 8) fails identically with the three changed src files taken from 426a3f7cf: pre-existing, not touched. `npm run typecheck` green; `npm run test:gate` 361 files / 2851 tests green; every importer batch plus the sub2 / lst1 / bsr1 / shb2 / sc106 / spb2 / lbrd / iu120 sets pass apart from that one. Lane rule (no full `npm test` / `npm run build`) won over the brief.
+
+PAPERCUT: `labCompare.sh` without `--match-damage` silently shows damage-roll noise for damage-dependent labs.
+PAPERCUT: a 12-lab `labCompare.sh` batch can exceed the 590 s tool timeout; `--resume` works but the tool then auto-backgrounds the call.
+PAPERCUT: `LIVE_SUBSTITUTE_SWAP_BODY_FRAMING` mixes proven-cell framings with approximate-policy ones, and `substituteSwapAttdollCells` rung b pinned them as one list.
+PAPERCUT: `tests/sub157SceneOffSubstitute.test.ts` "Substitute (player attacker)" already fails on the base tree.
