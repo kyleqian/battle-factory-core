@@ -408,6 +408,13 @@ export function weatherContinuesCommandFrames(animation: WeatherContinuesAnimati
   return WEATHER_CONTINUES_LAUNCH_LEAD_ROWS + WEATHER_CONTINUES_BODY_ROWS[animation] + WEATHER_CONTINUES_LAUNCH_TAIL_ROWS;
 }
 export const FOCUS_PUNCH_SETUP_BEHIND_SUBSTITUTE_COMMAND_FRAMES = 3;
+/**
+ * sub2: TryHandleLaunchBattleTableAnimation completes at once for a gated table animation behind a Substitute (HELD_ITEM_EFFECT,
+ * WISH_HEAL, INGRAIN_HEAL, ...), but the script's playanimation -> controller round trip still costs rows: the next print lands
+ * 12 rows after the script row (labs sub2-lo / sub2-wish / sub2-ing / sub2-seedh, Scene ON: the engine without the command was 11-13 early).
+ */
+export const GATED_ANIMATION_SKIPPED_BEHIND_SUBSTITUTE_FRAMES = 12;
+export const STATS_CHANGE_SKIPPED_BEHIND_SUBSTITUTE_FRAMES = 3;
 const CASTFORM_CHANGE_SUBSTITUTE = 1 << 7;
 /**
  * fpp150 (rcp143 R4, both scenes): the rows from the end of the "…is tightening its focus!" print + `waitmessage
@@ -1288,7 +1295,7 @@ export type BattleResolutionPresentationCommand =
       type: "general-animation";
       eventSequence: number;
       battler: 0 | 1;
-      animation: "FOCUS_PUNCH_SETUP" | "HELD_ITEM_EFFECT" | "LEECH_SEED_DRAIN" | "CASTFORM_CHANGE" | "WISH_HEAL" | "FUTURE_SIGHT_HIT" | "FOCUS_BAND" | "ITEM_KNOCKOFF" | "ITEM_STEAL" | "INGRAIN_HEAL" | "TURN_TRAP" | WeatherContinuesAnimation;
+      animation: "FOCUS_PUNCH_SETUP" | "HELD_ITEM_EFFECT" | "LEECH_SEED_DRAIN" | "CASTFORM_CHANGE" | "WISH_HEAL" | "FUTURE_SIGHT_HIT" | "FOCUS_BAND" | "ITEM_KNOCKOFF" | "ITEM_STEAL" | "INGRAIN_HEAL" | "TURN_TRAP" | "SKIPPED_BEHIND_SUBSTITUTE" | WeatherContinuesAnimation;
       /** fpl3: a FOCUS_PUNCH_SETUP in an appended continuation segment (no handoff, so no pre-pass hold): its SE script age stays FOCUS_PUNCH_SETUP_UNHELD_SCRIPT_AGE. */
       unheldPrePass?: true;
       /** trp1: a TURN_TRAP's wrapped move (the animation event's argument; General_TurnTrap's branch follows it, turnTrapBranchOf). */
@@ -8915,6 +8922,39 @@ const STATS_CHANGE_OWNING_LIVE_MOVE_IDS: ReadonlySet<number> = new Set([104]);
  * - Not right after a Double Team body of the same battler that has a live duration (Scene ON; Scene OFF has no such command):
  *   its window already presents the stats change through the row before the next message (docs/sc106-stats-change-command.md).
  */
+/**
+ * sub2: Scene ON Leech Seed drain of a battler behind its Substitute. TryHandleLaunchBattleTableAnimation skips
+ * B_ANIM_LEECH_SEED_DRAIN there (battle_gfx_sfx_util.c: not in ShouldAnimBeDoneRegardlessOfSubstitute), so the controller
+ * completes at once: no sound, no 207-row animation hold. The command stays the script-only (not `animated`) drain.
+ */
+function leechDrainBehindSubstitute(
+  field: BattleResolutionDisplayedField,
+  before: readonly BattleResolutionPresentationCommand[],
+  command: BattleResolutionPresentationCommand,
+): BattleResolutionPresentationCommand {
+  if (command.type !== "general-animation" || command.animation !== "LEECH_SEED_DRAIN" || command.animated !== true) return command;
+  const atStart = battleResolutionFieldBeforeCommand(field, before, before.length);
+  if ((command.battler === 0 ? atStart.player : atStart.opponent).substituteDoll !== true) return command;
+  const { animated: _animated, ...rest } = command;
+  return Object.freeze({
+    ...rest,
+    timing: Object.freeze({ minimumFrames: Math.max(1, command.timing.minimumFrames - (LEECH_SEED_DRAIN_ANIMATION_ROWS - 1)) }),
+  });
+}
+
+function statsChangeOwnedByLiveMove(
+  field: BattleResolutionDisplayedField,
+  before: readonly BattleResolutionPresentationCommand[],
+  battler: 0 | 1,
+): boolean {
+  const previous = before[before.length - 1];
+  return previous?.type === "move-animation"
+    && previous.battler === battler
+    && previous.animation !== undefined
+    && STATS_CHANGE_OWNING_LIVE_MOVE_IDS.has(previous.animation.moveId)
+    && liveMoveAnimationDuration(previous.animation, battleResolutionFieldBeforeCommand(field, before, before.length - 1)) !== null;
+}
+
 function statsChangePresented(
   field: BattleResolutionDisplayedField,
   before: readonly BattleResolutionPresentationCommand[],
@@ -8922,14 +8962,7 @@ function statsChangePresented(
 ): boolean {
   const atStart = battleResolutionFieldBeforeCommand(field, before, before.length);
   if ((battler === 0 ? atStart.player : atStart.opponent).substituteDoll === true) return false;
-  const previous = before[before.length - 1];
-  return !(
-    previous?.type === "move-animation"
-    && previous.battler === battler
-    && previous.animation !== undefined
-    && STATS_CHANGE_OWNING_LIVE_MOVE_IDS.has(previous.animation.moveId)
-    && liveMoveAnimationDuration(previous.animation, battleResolutionFieldBeforeCommand(field, before, before.length - 1)) !== null
-  );
+  return !statsChangeOwnedByLiveMove(field, before, battler);
 }
 
 /**
@@ -10099,7 +10132,15 @@ export function projectBattleResolutionCommands(
         const { fade, statsChange, heldItem } = inserts[next]!;
         if (heldItem !== null) {
           const atStart = battleResolutionFieldBeforeCommand(field, ordered, ordered.length);
-          if ((heldItem.battler === 0 ? atStart.player : atStart.opponent).substituteDoll !== true) {
+          if ((heldItem.battler === 0 ? atStart.player : atStart.opponent).substituteDoll === true) {
+            if ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 && heldItem.animation !== "TURN_TRAP") {
+              ordered.push(Object.freeze({
+                type: "general-animation" as const, eventSequence: heldItem.sequence, battler: heldItem.battler,
+                animation: "SKIPPED_BEHIND_SUBSTITUTE" as const,
+                timing: Object.freeze({ minimumFrames: GATED_ANIMATION_SKIPPED_BEHIND_SUBSTITUTE_FRAMES }),
+              }));
+            }
+          } else {
             const statusBefore = ordered[ordered.length - 1];
             const presented = heldItem.afterStatus && statusBefore?.type === "status"
               ? (heldItem.berryCureSlp === true && statusBefore.timing.minimumFrames === BERRY_CURE_SLP_STATUS_FRAMES ? HELD_ITEM_EFFECT_AFTER_STATUS_NOMINAL_PRESENTED : statusBefore.timing.minimumFrames) : 0;
@@ -10123,7 +10164,17 @@ export function projectBattleResolutionCommands(
             type: "substitute-fade" as const, eventSequence: fade.sequence, battler: fade.battler,
             timing: Object.freeze({ minimumFrames: substituteFadeCommandRows(fade.battler === 0 ? "player" : "opponent") }),
           }));
-        } else if (statsChange !== null && statsChangePresented(field, ordered, statsChange.battler)) {
+        } else if (statsChange !== null && !statsChangePresented(field, ordered, statsChange.battler)) {
+          const atStart = battleResolutionFieldBeforeCommand(field, ordered, ordered.length);
+          if ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 && !statsChangeOwnedByLiveMove(field, ordered, statsChange.battler)
+            && (statsChange.battler === 0 ? atStart.player : atStart.opponent).substituteDoll === true) {
+            ordered.push(Object.freeze({
+              type: "general-animation" as const, eventSequence: statsChange.sequence, battler: statsChange.battler,
+              animation: "SKIPPED_BEHIND_SUBSTITUTE" as const,
+              timing: Object.freeze({ minimumFrames: STATS_CHANGE_SKIPPED_BEHIND_SUBSTITUTE_FRAMES }),
+            }));
+          }
+        } else if (statsChange !== null) {
           ordered.push(Object.freeze({
             type: "stats-change" as const, eventSequence: statsChange.sequence, battler: statsChange.battler,
             argument: statsChange.argument, timing: Object.freeze({
@@ -10147,12 +10198,22 @@ export function projectBattleResolutionCommands(
     }
     commands.splice(0, commands.length, ...ordered);
   }
+  for (let index = 0; index < commands.length; index += 1) {
+    commands[index] = leechDrainBehindSubstitute(field, commands.slice(0, index), commands[index]!);
+  }
   insertSpeedBoostAfterPrintPause(events, commands, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0);
   if ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0) delayBerryRaiseAfterWeatherPrint(events, commands);
   for (let index = 1; index < commands.length - 1; index += 1) {
     const command = commands[index]!;
     if (command.type !== "stat") continue;
-    const rows = statBetweenPrintsFrames(events, commands[index - 1]!, command, commands[index + 1]!);
+    let before = index - 1;
+    let skippedRows = 0;
+    for (; before > 0; before -= 1) {
+      const skipped = commands[before]!;
+      if (skipped.type !== "general-animation" || skipped.animation !== "SKIPPED_BEHIND_SUBSTITUTE") break;
+      skippedRows += skipped.timing.minimumFrames;
+    }
+    const rows = statBetweenPrintsFrames(events, commands[before]!, command, commands[index + 1]!) - skippedRows;
     if (rows > command.timing.minimumFrames) {
       commands[index] = Object.freeze({ ...command, timing: Object.freeze({ minimumFrames: rows }) });
     }

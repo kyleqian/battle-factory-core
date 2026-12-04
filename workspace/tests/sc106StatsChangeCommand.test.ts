@@ -12,7 +12,7 @@ import { generatedCommandAnimationReplay } from "../tools/integration/generatedC
 
 // sc106 (S10A, ISSUES #166 slice c; docs/sc106-stats-change-command.md): the `stats-change` presentation command at each kernel
 // STATS_CHANGE `animation` event, 76 / 90 frames (stat101 receipts: playanimation -> next instruction 77 / 91 rows vs 1 without
-// the animation), both scenes; none behind a Substitute doll; none right after a live Double Team body (its window owns the banner).
+// the animation), both scenes; none behind a Substitute doll (sub2: a 3-row SKIPPED_BEHIND_SUBSTITUTE placeholder, Scene ON); none right after a live Double Team body (its window owns the banner).
 // cln242: the six "ordinary routes" cases (per-path command / following-print frame pins and whole-route frame totals, hand-shifted
 // on every upstream frame change) were deleted; the census delta (lsd194Census.sh + rst197CensusDelta.py) covers stats-change command
 // frames per route. tools/integration/sc106RouteScan.ts stays (docs/sc106-stats-change-command.md still cites it).
@@ -49,7 +49,7 @@ const project = (segment: BattleResolutionSegment, field: BattleResolutionDispla
 const withDoll = (field: BattleResolutionDisplayedField, side: "player" | "opponent") =>
   Object.freeze({ ...field, [side]: Object.freeze({ ...field[side], substituteDoll: true as const }) });
 const keys = (commands: readonly BattleResolutionPresentationCommand[]) =>
-  commands.filter((c) => c.type !== "stats-change").map((c) => `${c.type}:${"eventSequence" in c ? c.eventSequence : ""}`);
+  commands.filter((c) => c.type !== "stats-change" && !(c.type === "general-animation" && c.animation === "SKIPPED_BEHIND_SUBSTITUTE")).map((c) => `${c.type}:${"eventSequence" in c ? c.eventSequence : ""}`);
 const hasStatsChange = (segment: BattleResolutionSegment) => segment.events.some((e) =>
   e.payload.kind === "animation" && e.payload.animationId === "STATS_CHANGE");
 
@@ -61,6 +61,8 @@ describe("the Substitute and Double Team rules on production segments", () => {
     expect(visible.filter((c) => c.type === "stats-change")).toMatchObject([{ battler: 0, argument: 40, timing: { minimumFrames: 90 } }]);
     const behind = project(segment, withDoll(segment.field, "player"));
     expect(behind.some((c) => c.type === "stats-change")).toBe(false);
+    // sub2: the ROM skips the animation but not the controller round trip: a 3-row placeholder takes the command's place.
+    expect(behind.filter((c) => c.type === "general-animation")).toMatchObject([{ battler: 0, animation: "SKIPPED_BEHIND_SUBSTITUTE", timing: { minimumFrames: 3 } }]);
     expect(keys(behind)).toEqual(keys(visible));
     // The other battler's doll does not matter.
     expect(project(segment, withDoll(segment.field, "opponent")).filter((c) => c.type === "stats-change")).toHaveLength(1);
