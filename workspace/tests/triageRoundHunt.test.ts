@@ -1,0 +1,93 @@
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+
+// tools/replay-hunt/triageRoundHunt.py (docs/parity-mac/round-replay.md, "Night triage tool"): the pure classification helpers, on trimmed rows and
+// compares of the round hunts of 2026-12-03 and 2026-12-04 (tests/fixtures/round-hunt-triage/cases.json; the stall and finite timelines keep every
+// 15th / 4th row). No ROM and no re-drive.
+const root = fileURLToPath(new URL("..", import.meta.url));
+const fixture = `${root}tests/fixtures/round-hunt-triage/cases.json`;
+
+const script = `
+import json, sys, copy
+sys.path.insert(0, sys.argv[1] + "tools/replay-hunt")
+import triageRoundHunt as t
+c = json.load(open(sys.argv[2]))
+R = c["rows"]
+out = {}
+out["shapes"] = {k: t.shape_of_row(r)[0] for k, r in R.items()}
+out["shapes"]["rc16"] = t.shape_of_row({"rc": 16})[0]
+out["shapeReasons"] = {k: t.shape_of_row(R[k])[1] for k in ("2010067", "2010235")}
+rr = t.parse_rerun("\\n".join(c["rerun"]))
+out["rerun"] = {s: {"env": v["env"], "argv": v["argv"], "script": v["script"]} for s, v in rr.items()}
+st, fin, mt = c["stall"], c["finiteTimeline"], c["match"]
+cls = lambda cmp, drive, shape, cap: t.classify_redrive(cmp, drive, shape, cap)[0]
+out["stall"] = cls(st["cmp"], st["drive"], "cap", 260000)
+out["stallDetail"] = t.classify_redrive(st["cmp"], st["drive"], "cap", 260000)[1]["struggle"]["rows"]
+out["stallRaisedFurther"] = cls(st["cmp"], st["drive"], "cap", 400000)
+fin_drive = copy.deepcopy(fin); fin_drive["battles"][0]["battleIndex"] = 2
+out["finiteLongBattleDiffers"] = cls(st["cmp"], fin_drive, "cap", 260000)
+out["stallNoDrive"] = cls(st["cmp"], None, "cap", 260000)
+noerr = copy.deepcopy(st["cmp"]); noerr["battles"][-1]["engineError"] = None; noerr["battles"][-1]["romStop"] = "party menu without a switch decision"
+out["stallNotCapped"] = cls(noerr, st["drive"], "cap", 260000)
+early_div = copy.deepcopy(st["cmp"]); early_div["battles"][-1]["turns"]["divergence"]["engine"][0] = 1000; early_div["battles"][-1]["turns"]["matched"] = 100
+out["stallEarlyDivergence"] = cls(early_div, st["drive"], "cap", 260000)
+prior = copy.deepcopy(st["cmp"]); prior["battles"][0]["match"] = False; prior["battles"][0]["matchExceptKnown"] = False
+out["stallPriorBattleDiffers"] = cls(prior, st["drive"], "cap", 260000)
+out["matchCap"] = cls(mt["cmp"], None, "cap", 260000)
+out["matchEarly"] = cls(mt["cmp"], None, "early", 80000)
+out["earlyDiffers"] = cls(st["cmp"], st["drive"], "early", 80000)
+out["noCmp"] = cls(None, None, "cap", 260000)
+out["firstDiff"] = t.first_diff_summary(st["cmp"])
+print(json.dumps(out))
+`;
+
+describe("round-hunt triage classification", () => {
+  const cases = JSON.parse(readFileSync(fixture, "utf8"));
+  const out = JSON.parse(execFileSync("python3", ["-c", script, root, fixture], { encoding: "utf8" }));
+
+  it("calls a first divergence at the frame cap cap-shaped and everything else early", () => {
+    expect(out.shapes).toEqual({
+      "2010067": "cap", // engine "frame budget", first divergence at frame 79,891 of an 80,000 cap
+      "2010235": "cap", // ROM "frame-cap", divergence at 79,670
+      "2011240": "early", // party menu without a switch decision, divergence at frame 9
+      "2001518": "early", // no error text at all
+      "2000953": "early",
+      synthetic: "early", // a frame-budget error but the first divergence at frame 4,000
+      rc16: "error",
+    });
+    expect(out.shapeReasons["2010067"]).toContain("engine frame budget");
+    expect(out.shapeReasons["2010235"]).toContain("ROM frame-cap");
+    expect(Object.keys(cases.rows)).toHaveLength(6);
+  });
+
+  it("parses the exact command of a round from rerun.txt", () => {
+    expect(out.rerun["2010003"].env).toMatchObject({ REPLAY_SCENE: "on", REPLAY_PROMPT_DELAY: "216@1" });
+    expect(out.rerun["2011240"].argv).toEqual(["2011240", "power-v1", "random", "5"]);
+    expect(out.rerun["2011240"].script).toBe("tools/audio/romRoundReplay.sh");
+  });
+
+  it("a Struggle loop that agrees with the ROM to the raised cap is a stall", () => {
+    expect(out.stall).toBe("stall");
+    expect(out.stallDetail).toBeGreaterThanOrEqual(200);
+  });
+
+  it("anything else at the raised cap stays a difference", () => {
+    expect(out.stallRaisedFurther).toBe("still-differ"); // the last states are not within 95 % of a 400,000-frame cap
+    expect(out.finiteLongBattleDiffers).toBe("still-differ"); // a long battle without a Struggle loop
+    expect(out.stallNoDrive).toBe("still-differ");
+    expect(out.stallNotCapped).toBe("still-differ");
+    expect(out.stallEarlyDivergence).toBe("still-differ");
+    expect(out.stallPriorBattleDiffers).toBe("still-differ");
+  });
+
+  it("a MATCH is a cap artifact for a cap-shaped round and fixed-since for an early one; an early difference needs a worker", () => {
+    expect(out.matchCap).toBe("cap-artifact");
+    expect(out.matchEarly).toBe("now-match");
+    expect(out.earlyDiffers).toBe("needs-worker");
+    expect(out.noCmp).toBe("tool-error");
+    expect(out.firstDiff).toContain("battle 2");
+    expect(out.firstDiff).toContain("425/427 states");
+  });
+});
