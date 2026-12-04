@@ -775,6 +775,15 @@ export function nextMessageIsActionHead(events: readonly BattleKernelSemanticEve
   }
   return false;
 }
+/** rcp5 (labs rcp2-tkp-on*): Triple Kick's `resultmessage; waitmessage` -> HITXTIMES print is 93 rows in Scene ON (ROM print 471 -> 564), the engine's 88. */
+const TRIPLE_KICK_RESULT_TO_HITS_PRINT_ROWS = 5;
+function tripleKickResultBeforeHitsPrint(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  const event = events[index];
+  const next = events[index + 1];
+  return event?.payload.kind === "message" && event.provenance?.opcodeName === "B_SCR_OP_RESULTMESSAGE" && event.provenance.sourceLabel === "BattleScript_TripleKickPrintStrings"
+    && next?.payload.kind === "message" && next.payload.messageId === "STRINGID_HITXTIMES" && next.provenance?.sourceLabel === event.provenance.sourceLabel
+    && !multiHitLoopSceneOff(events, index);
+}
 function multiHitResultBeforeHitsPrint(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
   const event = events[index];
   const next = events[index + 1];
@@ -795,7 +804,7 @@ function multiHitLoopEndsInFaint(events: readonly BattleKernelSemanticEvent[], i
   return false;
 }
 /** rcp2: Fury Swipes 154 (labs rcp2-fsp-on-s{3,5,6}, T2Y s2736 d1) closes its loop 2 rows sooner than the other shape-A moves (ROM box -> HITXTIMES print 15 rows, Pin Missile 17). */
-const MULTI_HIT_SHAPE_A_FINAL_BOX_TRIM_ROWS: ReadonlyMap<number, number> = new Map([[154, 2]]);
+const MULTI_HIT_SHAPE_A_FINAL_BOX_TRIM_ROWS: ReadonlyMap<number, number> = new Map([[154, 2], [167, 2]]);
 export function hitAllLoopEmptyBoxTiming(events: readonly BattleKernelSemanticEvent[], index: number): BattleMessageTiming | null {
   const event = events[index];
   const label = event?.provenance?.sourceLabel ?? "";
@@ -2203,6 +2212,11 @@ function critMessageBeforeResultMessage(events: readonly BattleKernelSemanticEve
  * gdm1 (ROM labs gdm1-dkcrit-s26-on / s2-on, T2V s2746 d0): `BattleScript_DoMultiHit` runs `critmessage; waitmessage LONG; printstring EMPTYSTRING3; waitmessage 1`; as after any crit print the ROM spends 2 rows between
  * the end of the wait and the next print command (crit glyph -> box glyph 81 = 15 + 64 + 2, the engine 79): every row after a crit hit of the loop (the next hit's SEs, the HITXTIMES print, the next action) ran -2.
  */
+/** rcp5 (labs rcp2-tkp-on-s{2,3,5}): a Triple Kick crit on a hit that is followed by another hit hands 2 more rows to the box than the DoMultiHit loops' (hit 2 / 3 and the closing prints stay -2 without it; a final-hit crit needs none). */
+const TRIPLE_KICK_CRIT_HANDOFF_EXTRA_ROWS = 2;
+function tripleKickCritBeforeContinuingBox(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  return events[index]?.provenance?.sourceLabel === "BattleScript_DoTripleKickAttack" && multiHitLoopCritBeforeBox(events, index) && multiHitLoopContinues(events, index + 1);
+}
 export function multiHitLoopCritBeforeBox(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
   const event = events[index];
   const label = event?.provenance?.sourceLabel ?? "";
@@ -4080,6 +4094,9 @@ const SPEED_BOOST_SE_FIXED_ROWS_OFF = 55;
  * closed (0) by any print but the multi-hit loop's EMPTYSTRING3 (waitmessage 1) and by any animation script in between (its Cmd_end
  * drains the SE); HIT_ANIMATION is a sprite blink. kno3: B_ANIM_ITEM_KNOCKOFF waits the same way (43 fixed rows, kno2). Every other request (Speed Boost, held items, ...) presents 0.
  */
+/** rcp5 (labs rcp2-tkp-on*, six labs; T2 s8108 d44): Triple Kick's hit 2 / 3 launch 2 rows after the script's exec row even when the previous hit's SE is gone (SE 12 is 18 rows, SE 13 with a long bar): the engine gate was 0 there, 2 rows per hit short. */
+const TRIPLE_KICK_MOVE_ID = 167;
+const TRIPLE_KICK_LATER_HIT_SE_GATE_FLOOR_ROWS = 2;
 function sgs134RequestSeGate(events: readonly BattleKernelSemanticEvent[], index: number, sceneOff = false, silentCheckRows = 0): number {
   const payloads = events.map((e) => e.payload);
   const request = payloads[index]!;
@@ -4133,7 +4150,8 @@ function sgs134RequestSeGate(events: readonly BattleKernelSemanticEvent[], index
       fixedRows = 62;
     }
   }
-  return fixedRows === null ? 0 : seg127StatusSeGateRows({ songId, seAgeRows: fixedRows + drain });
+  const gate = fixedRows === null ? 0 : seg127StatusSeGateRows({ songId, seAgeRows: fixedRows + drain });
+  return fixedRows === 62 && moveId === String(TRIPLE_KICK_MOVE_ID) ? Math.max(TRIPLE_KICK_LATER_HIT_SE_GATE_FLOOR_ROWS, gate) : gate;
 }
 function moveAnimationSeGateTiming(events: readonly BattleKernelSemanticEvent[], index: number): { seGateFrames?: number } {
   const seGate = sgs134RequestSeGate(events, index);
@@ -9176,7 +9194,7 @@ export function projectBattleResolutionCommands(
                   ?? (WAITMESSAGE_LONG_MESSAGE_IDS.has(payload.messageId) || payload.messageId === SUBSTITUTE_FADED_MESSAGE_ID
                   ? WAITMESSAGE_LONG_TIMING
                   : MESSAGE_TIMING);
-                const critHandoff = critMessageBeforeResultMessage(events, index) || dreamEaterCritMessage(events, index) || multiHitLoopCritBeforeBox(events, index) ? CRIT_TO_RESULT_MESSAGE_HANDOFF_ROWS : critMessageBeforeKnockOff(events, index) ? CRIT_TO_KNOCKOFF_HANDOFF_ROWS : substituteFadedBeforeResultMessage(events, index) ? SUBSTITUTE_FADED_TO_RESULT_MESSAGE_ROWS : enduredMessageBeforeResultMessage(events, index) ? ENDURED_TO_RESULT_MESSAGE_HANDOFF_ROWS : hitAllResultMessageBeforeBox(events, index) ? HIT_ALL_RESULT_TO_BOX_HANDOFF_ROWS : hitAllCritMessageBeforeBox(events, index) ? HIT_ALL_CRIT_TO_BOX_HANDOFF_ROWS : multiHitResultBeforeHitsPrint(events, index) ? MULTI_HIT_RESULT_TO_HITS_PRINT_ROWS : 0;
+                const critHandoff = (tripleKickCritBeforeContinuingBox(events, index) ? TRIPLE_KICK_CRIT_HANDOFF_EXTRA_ROWS : 0) + (critMessageBeforeResultMessage(events, index) || dreamEaterCritMessage(events, index) || multiHitLoopCritBeforeBox(events, index) ? CRIT_TO_RESULT_MESSAGE_HANDOFF_ROWS : critMessageBeforeKnockOff(events, index) ? CRIT_TO_KNOCKOFF_HANDOFF_ROWS : substituteFadedBeforeResultMessage(events, index) ? SUBSTITUTE_FADED_TO_RESULT_MESSAGE_ROWS : enduredMessageBeforeResultMessage(events, index) ? ENDURED_TO_RESULT_MESSAGE_HANDOFF_ROWS : hitAllResultMessageBeforeBox(events, index) ? HIT_ALL_RESULT_TO_BOX_HANDOFF_ROWS : hitAllCritMessageBeforeBox(events, index) ? HIT_ALL_CRIT_TO_BOX_HANDOFF_ROWS : multiHitResultBeforeHitsPrint(events, index) ? MULTI_HIT_RESULT_TO_HITS_PRINT_ROWS : tripleKickResultBeforeHitsPrint(events, index) ? TRIPLE_KICK_RESULT_TO_HITS_PRINT_ROWS : 0);
                 const timing = substituteFadedBeforeCritMessage(events, index) ? Object.freeze({ minimumFrames: base.minimumFrames, holdFrames: SUBSTITUTE_FADED_TO_CRIT_MESSAGE_ROWS }) : focusPunchPrePassMessageTiming(events, index, base, prePassHandoffHeld) ?? safeguardProtectedMessageTiming(events, index, base) ?? tripleKickEndMessageTiming(events, index, base) ?? chargeTurnEmptyBoxTiming(events, index) ?? hitAllLoopEmptyBoxTiming(events, index)
                   ?? (critHandoff > 0 ? Object.freeze({ minimumFrames: base.minimumFrames, holdFrames: base.holdFrames + critHandoff }) : base);
                 if ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 && event.provenance?.sourceLabel === BERRY_CURE_CHOSEN_STATUS_SCRIPT && berryCureAfterSleepIconExecutions(events, index) !== null) {
