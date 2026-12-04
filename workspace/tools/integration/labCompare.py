@@ -53,17 +53,25 @@ def find_rom(key, fp, roots):
 
 
 def rom_prints(rom):
-    """Frames sTextPrinters[0] goes inactive -> active (hcr3mProbe rows, tp = active | state << 8), with the script label there; None when the capture has no printer data."""
+    """Frames sTextPrinters[0] goes inactive -> active (hcr3mProbe rows, tp = active | state << 8), with the script label there; None when the capture has no printer data.
+    rcp1: a printer active for a single sampled frame is BattleTurnPassed's empty-string clear (BattlePutTextOnWindow(gText_EmptyString3, B_WIN_MSG), label "BattleScript_MoveEnd+0x9" or the last script's tail), not a message: it is
+    dropped (over ~4,000 ROM captures every real print stays active for 8+ frames, every pulse for exactly 1)."""
     names = rom["names"]
-    out, prev, label, seen = [], 0, "-", False
+    out, prev, label, seen, start = [], 0, "-", False, None
     for f, ptr, *_rest, tp in rom["rows"]:
         if ptr >= 0x08000000:
             label = names.get(hex(ptr), hex(ptr))
         seen = seen or tp != 0
         active = tp & 0xFF
         if active and not prev:
-            out.append((f + 1, label))
+            start = (f + 1, label)
+        elif prev and not active and start is not None:
+            if f - (start[0] - 1) > 1:
+                out.append(start)
+            start = None
         prev = active
+    if prev and start is not None:
+        out.append(start)
     return out if seen else None
 
 
@@ -208,7 +216,7 @@ def main():
     prints_line = None
     if "--no-prints" not in rest:
         rp = rom_prints(rom)
-        ep = [(c[0] + ((c[6] or {}).get("msgLead", 0)), f"{c[1]}.{c[2]} message") for c in eng["cmds"] if c[3] == "message"]
+        ep = [(c[0] + ((c[6] or {}).get("msgLead", 0)), f"{c[1]}.{c[2]} message") for c in eng["cmds"] if c[3] == "message" and not (c[6] or {}).get("scrollPage")]
         if rp is None:
             out.append((-10**9, "  print: no sTextPrinters data in this ROM capture (probed before cln13; re-probe without --reuse-rom)"))
         else:
