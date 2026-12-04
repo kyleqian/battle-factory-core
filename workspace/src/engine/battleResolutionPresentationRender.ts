@@ -53,6 +53,7 @@ import {
   messageCommandTypedRows, messageCommandVisibleCharacters, SWITCH_IN_WAITSTATE_HOLD_FRAMES, switchInShinySeElapsed, switchOutRecallElapsed,
 } from "./battleResolutionPresentation.ts";
 import { BATON_PASS_PARTY_SEND_OUT_SOUND_LEAD_FRAMES, backAnimWaitTick, playerFaintReplacementSendOutTiming, sendInNature, PARTY_SEND_OUT_BALL_OPEN_RELEASE_CLOCK, SHINY_SE_AFTER_BALL_OPEN_PLAYER } from "./switchInTail.ts";
+import { CRY_MODE_WEAK, cryModeFor } from "./screenSounds.ts";
 import { SEND_IN_TAIL_ANIM_IDS, SEND_IN_TAIL_FRONT_ANIM_DURATION, SEND_IN_TAIL_SPECIES } from "../data/sendInTail.ts";
 import { BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS } from "./battleScriptSourceConstants.ts";
 import {
@@ -133,6 +134,7 @@ export function playerFaintReplacementSendOutTimingOfSegment(segment: BattleReso
   return playerFaintReplacementSendOutTiming({
     species: command.incoming.species,
     personality: command.incoming.personality ?? 0,
+    weakCry: cryModeFor(command.incoming.hp, command.incoming.maxHP, command.incomingStatus1 !== 0) === CRY_MODE_WEAK,
     sceneOn: (segment.beforeRules.rulesContext.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0,
     // pau5: with an entry script after the send-in the span ends where the script's first row runs (release + the script's leading rows).
     followingFrames: command.entryScriptHoldFrames !== undefined

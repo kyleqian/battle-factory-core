@@ -21,6 +21,7 @@ import {
   BGM_BATTLE,
   BGM_DRAFT,
   BGM_FRONTIER_BRAIN,
+  CRY_MODE_WEAK,
   SE_BALL_TRAY_BALL,
   SE_BALL_TRAY_ENTER,
   SE_BALL_TRAY_EXIT,
@@ -183,10 +184,11 @@ function switchInLowHp(
   incoming: Readonly<{ species: number; hp: number; maxHP: number; personality?: number }>,
   sceneOff: boolean,
   restoreFrames: number,
+  weakCry: boolean,
 ): void {
   const duration = sceneOff
-    ? sceneOffPlayerForcedSwitchInDuration(incoming.species)
-    : sceneOnPlayerForcedSwitchInDuration(incoming.species, incoming.personality ?? 0);
+    ? sceneOffPlayerForcedSwitchInDuration(incoming.species, weakCry)
+    : sceneOnPlayerForcedSwitchInDuration(incoming.species, incoming.personality ?? 0, weakCry);
   const delay = Math.max(0, duration - SWITCH_IN_CONTROLLER_END_AFTER_CRY_START - restoreFrames);
   scheduleAfter(delay, () => handleLowHpMusicChange(incoming.hp, incoming.maxHP));
 }
@@ -232,7 +234,7 @@ export function emitMidBattleSwitchSounds(
       incoming.species,
       cryModeFor(incoming.hp, incoming.maxHP, command.incomingStatus1 !== 0),
       command.battler === 0 ? CRY_PAN_PLAYER : CRY_PAN_OPPONENT,
-      command.battler === 0 ? (restoreFrames) => switchInLowHp(incoming, sceneOff, restoreFrames) : undefined,
+      command.battler === 0 ? (restoreFrames) => switchInLowHp(incoming, sceneOff, restoreFrames, cryModeFor(incoming.hp, incoming.maxHP, command.incomingStatus1 !== 0) === CRY_MODE_WEAK) : undefined,
     );
   }
 }

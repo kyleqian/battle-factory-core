@@ -5941,19 +5941,19 @@ export function switchInTiming(
   // Scene ON (src/engine/switchInTail.ts; `personality` supplies the nature that picks the back animation).
   if (battler === 0 && forcedPlayer) {
     const duration = sceneOn
-      ? sceneOnPlayerForcedSwitchInDuration(species, personality)
-      : sceneOffPlayerForcedSwitchInDuration(species);
+      ? sceneOnPlayerForcedSwitchInDuration(species, personality, weakCry)
+      : sceneOffPlayerForcedSwitchInDuration(species, weakCry);
     return Object.freeze({ minimumFrames: duration - SWITCH_IN_WAITSTATE_HOLD_FRAMES });
   }
   // vis243a: the voluntary player send-in waits for the same ROM chain as the forced one (back animation in Scene ON, then the cry:
   // SwitchIn_CleanShinyAnimShowSubstitute -> SwitchIn_HandleSoundAndEnd); its next print follows the usual 11-frame waitstate hold.
   if (battler === 0) {
     const duration = sceneOn
-      ? sceneOnPlayerForcedSwitchInDuration(species, personality)
-      : sceneOffPlayerForcedSwitchInDuration(species);
+      ? sceneOnPlayerForcedSwitchInDuration(species, personality, weakCry)
+      : sceneOffPlayerForcedSwitchInDuration(species, weakCry);
     return Object.freeze({ minimumFrames: duration });
   }
-  const duration = sceneOn ? opponentSwitchInDuration(species) : sceneOffOpponentSwitchInDuration(species, nickname, weakCry);
+  const duration = sceneOn ? opponentSwitchInDuration(species, weakCry) : sceneOffOpponentSwitchInDuration(species, nickname, weakCry);
   return Object.freeze({ minimumFrames: duration - SWITCH_IN_WAITSTATE_HOLD_FRAMES });
 }
 /** The ball-open elapsed of a `switch-in` command (battleStartSounds.emitMidBattleSwitchSounds: 17 for the opponent + the visual delay, + 1 for a Scene ON drag). */

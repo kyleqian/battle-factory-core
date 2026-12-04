@@ -24,8 +24,10 @@ export function opponentSwitchInHealthboxSlideElapsed(species: number): number {
 }
 
 /** Opponent send-in: the `switch-in` command's whole duration (controller span + waitstate hold) = the next command's first frame. */
-export function opponentSwitchInDuration(species: number): number {
-  return sendInTail(species, "opponent").messageStart!;
+export function opponentSwitchInDuration(species: number, weakCry = false): number {
+  const tail = sendInTail(species, "opponent").messageStart!;
+  // sid2: a CRY_MODE_WEAK send-in cry (a status / yellow-or-worse HP bar) is the controller's end when it outlasts the front animation (the swept cry-bound species end at cry + 37, as Scene OFF).
+  return weakCry ? Math.max(tail, SCENE_OFF_SEND_IN_CRY_TO_MESSAGE + opponentSwitchInVisualDelay(species) + sceneOffSendInCryFrames(species, true)) : tail;
 }
 
 /**
@@ -132,10 +134,10 @@ export function sceneOffPlayerForcedSwitchInHealthboxSlideElapsed(species: numbe
 }
 
 /** Scene OFF forced player send-in: the `switch-in` command's whole duration (= the "dragged out!" print's first frame). */
-export function sceneOffPlayerForcedSwitchInDuration(species: number): number {
+export function sceneOffPlayerForcedSwitchInDuration(species: number, weakCry = false): number {
   return sceneOffPlayerForcedSwitchInShift(species) + Math.max(
     SCENE_OFF_PLAYER_FORCED_SEND_IN_FLOOR,
-    (SEND_IN_TAIL_OFF_CRY_FRAMES[species] ?? 0) + SCENE_OFF_PLAYER_FORCED_SEND_IN_CRY_TO_MESSAGE,
+    sceneOffSendInCryFrames(species, weakCry) + SCENE_OFF_PLAYER_FORCED_SEND_IN_CRY_TO_MESSAGE,
   );
 }
 
@@ -181,11 +183,11 @@ export function sendInNature(personality: number): number {
 }
 
 /** Scene ON forced player send-in: the `switch-in` command's whole duration (= the "dragged out!" print's first frame). */
-export function sceneOnPlayerForcedSwitchInDuration(species: number, personality: number): number {
+export function sceneOnPlayerForcedSwitchInDuration(species: number, personality: number, weakCry = false): number {
   const back = backAnimWaitTick(species, sendInNature(personality));
   return sceneOffPlayerForcedSwitchInShift(species) + Math.max(
     SCENE_OFF_PLAYER_FORCED_SEND_IN_FLOOR,
-    (SEND_IN_TAIL_OFF_CRY_FRAMES[species] ?? 0) + SCENE_OFF_PLAYER_FORCED_SEND_IN_CRY_TO_MESSAGE,
+    sceneOffSendInCryFrames(species, weakCry) + SCENE_OFF_PLAYER_FORCED_SEND_IN_CRY_TO_MESSAGE,
     back === null ? 0 : back + SCENE_ON_PLAYER_FORCED_SEND_IN_BACK_ANIM_TO_MESSAGE,
   );
 }
@@ -201,13 +203,15 @@ export function sceneOnPlayerForcedSwitchInDuration(species: number, personality
  */
 export function playerFaintReplacementSendOutTiming(input: Readonly<{
   species: number; personality: number; sceneOn: boolean; followingFrames: number; goTextChars: number;
+  /** sid2: the incoming mon has a status or a yellow-or-worse HP bar (CRY_MODE_WEAK send-out cry). */
+  weakCry?: boolean;
   /** par2: the incoming mon is shiny; the frames from a bare turn-end's start to the prompt (its 8 rows + the next-command handoff). */
   shinyTurnEndTail?: number;
 }>): PartySendOutTiming {
   const ball = SCENE_OFF_PLAYER_SEND_IN_PRINT_START_TO_BALL_BASE + input.goTextChars;
   const duration = input.sceneOn
-    ? sceneOnPlayerForcedSwitchInDuration(input.species, input.personality)
-    : sceneOffPlayerForcedSwitchInDuration(input.species);
+    ? sceneOnPlayerForcedSwitchInDuration(input.species, input.personality, input.weakCry === true)
+    : sceneOffPlayerForcedSwitchInDuration(input.species, input.weakCry === true);
   const ballShift = ball - MAGBY_SEND_IN_BALL_SPAWN;
   const releaseExtra = sceneOffPlayerForcedSwitchInHealthboxSlideElapsed(input.species) - SCENE_OFF_PLAYER_FORCED_SEND_IN_SLIDE;
   // par2: `SwitchIn_ShowHealthbox` waits for the star animation, so the controller release is ball-open + 123 when that is later than the species' own tail.

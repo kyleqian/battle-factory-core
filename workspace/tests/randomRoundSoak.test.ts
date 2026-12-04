@@ -751,7 +751,10 @@ describe("random round soak driver (green milestone pin)", () => {
     // ofs1 (the Scene OFF Burn / Paralysis secondary print takes the ROM's 9 rows after the hp bar; the exploring presses land on new phases): seed 34 no longer commits Baton Pass. Re-scanned full-policy seeds 0..39 (tools/soak/batonPassSearch.ts --seeds 0:40 --parallel 2): candidate 37 only (Baton Pass commits 1, first commit 71559, halt 71598 on AIPOM in battleIndex 0, three Lobby new challenges). Pin 34 -> 37.
     // 2026-11-29 fold-d (eti2 / mhf1 / fsl1 / lhp1 timing rows re-phase the exploring presses): seed 37 no longer commits Baton Pass.
     // Re-scanned full-policy seeds 0..59 (tools/soak/batonPassSearch.ts, 80,000 frames): candidates 48, 51, 52; seed 48 is the pin.
-    const result = runSeed(48, {
+    // sid2 (the weak-cry send-in wait now holds a statused / yellow-bar player and Scene ON opponent send-in too, so the exploring presses land on new phases): seed 48 no longer
+    // commits Baton Pass. Re-scanned full-policy seeds 0..29 (tools/soak/batonPassSearch.ts --seeds 0:30 --parallel 2): candidates 14, 26. Seed 14 is the lowest (Baton Pass commits 4,
+    // first commit 47823, halt 48021 on MAWILE in battleIndex 0, two Lobby new challenges). Pin 48 -> 14.
+    const result = runSeed(14, {
       maxFrames: 80_000,
       renderEvery: 0,
       coverage: observer as never,
