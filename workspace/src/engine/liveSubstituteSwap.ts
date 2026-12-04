@@ -165,6 +165,7 @@ export const LIVE_SUBSTITUTE_SWAP_BODY_FRAMING: ReadonlyMap<number, SubstituteSw
   [105, { rows: 184, shift: -10 }], // Recover (adapter 169; ctl95: age 0 = the first orb, activation + 10)
   [142, { rows: 153, shift: 0 }], // Lovely Kiss (adapter 152; doll81)
   [47, { rows: 246, shift: 0 }], // Sing (player adapter 245; doll81; doll90: geometry-derived, liveSingBodyRows)
+  [74, { rows: 84, shift: 0 }], // Growth (adapter 63; sub3: ROM sub2-sb4-on, the Growth body behind a doll ends 21 rows after the adapter composite, SEs exact)
   [104, { rows: 159, shift: -1 }], // Double Team (adapter 230 = body + stats banner; doll90: every doll-free control 0 px at -1)
 ].map(([id, framing]) => [id as number, Object.freeze(framing as SubstituteSwapBodyFraming)]));
 
