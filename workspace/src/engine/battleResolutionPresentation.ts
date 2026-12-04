@@ -11657,7 +11657,7 @@ function applyMidBattleEntryScriptBlocks(
   let moveEndRows = 0;
   let spikesIndex = -1;
   while (sendInIndex > 0 && (isSpikesCommand(commands[sendInIndex]) || commands[sendInIndex]!.type === "sprite-visibility")) {
-    if (commands[sendInIndex]!.type === "sprite-visibility") moveEndRows += commands[sendInIndex]!.timing.minimumFrames;
+    if (commands[sendInIndex]!.type === "sprite-visibility") moveEndRows += commands[sendInIndex]!.timing!.minimumFrames;
     else if (spikesIndex < 0 && commands[sendInIndex]!.type === "message") spikesIndex = sendInIndex;
     sendInIndex -= 1;
   }
