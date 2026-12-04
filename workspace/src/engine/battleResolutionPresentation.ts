@@ -4825,18 +4825,22 @@ function hpPrintTailTiming(event: BattleKernelSemanticEvent, events?: readonly B
 /** swi1: BattleScript_EffectPainSplit's two `healthbarupdate; datahpupdate` runs, ROM exec rows (aud261 labs, s648 d10): the attacker's bar holds bar + 1 + 3 rows to the target's bar, the target's (0 bar) 1 + 6 rows to the printstring's first glyph; no 28 floor. */
 const PAIN_SPLIT_ATTACKER_HP_TIMING = Object.freeze({ minimumFrames: 0, tailFrames: 3 } as const);
 const PAIN_SPLIT_TARGET_HP_TIMING = Object.freeze({ minimumFrames: 0, tailFrames: 3 } as const);
+const PARALYSIS_HEAD_SCRIPT = "BattleScript_MoveUsedIsParalyzed";
+const PRE_MOVE_PARALYSIS_AFTER_HEAL_EXTRA_ROWS = -1;
 const shellBellNextUsedTimings = new Map<number, BattleHpTiming>();
 /**
  * shb1: the Shell Bell heal's `datahpupdate; return` falls into the first action's MoveEnd and straight into the next action's used print with no MoveEnd
  * sprite-visibility receipt (so actionTransitionPauseFrames has no row to count from). Same rows as trn176's E + 1 + d + n + 6 + u with d = 1 (`return`) and
  * the receipts absent: the heal's hp command holds bar + 1 + 3 (SHELL_BELL_HP_TIMING) + 1 + ACTION_TRANSITION_ROWS + u.
+ * prz3: the same when the next action's first print is the paralysis head (`BattleScript_MoveUsedIsParalyzed`, t2k27 lead 2), 1 row less (the head's own hold).
  */
 function shellBellNextUsedPrint(events: readonly BattleKernelSemanticEvent[], hpChangeIndex: number): BattleHpTiming | null {
   const next = events[hpChangeIndex + 1];
   const heal = events[hpChangeIndex]!.provenance?.instructionExecution;
   const used = next?.provenance?.instructionExecution;
-  if (next === undefined || next.payload.kind !== "message" || next.payload.messageId !== "STRINGID_USEDMOVE" || used === undefined || heal === undefined || used >= heal) return null;
-  const tail = SHELL_BELL_HP_TIMING.tailFrames + 1 + ACTION_TRANSITION_ROWS + used;
+  const paralysisHead = next?.provenance?.sourceLabel === PARALYSIS_HEAD_SCRIPT;
+  if (next === undefined || next.payload.kind !== "message" || (next.payload.messageId !== "STRINGID_USEDMOVE" && !paralysisHead) || used === undefined || heal === undefined || used >= heal) return null;
+  const tail = SHELL_BELL_HP_TIMING.tailFrames + 1 + ACTION_TRANSITION_ROWS + used + (paralysisHead ? PRE_MOVE_PARALYSIS_AFTER_HEAL_EXTRA_ROWS : 0);
   let timing = shellBellNextUsedTimings.get(tail);
   if (timing === undefined) {
     timing = Object.freeze({ minimumFrames: 0, tailFrames: tail } as const);
