@@ -196,12 +196,6 @@ export const FOCUS_PUNCH_PRE_PASS_HANDOFF_HOLD_FRAMES = 4;
  */
 export const HELD_ITEM_EFFECT_COMMAND_FRAMES = 214;
 /**
- * lst1 (Scene ON; ROM labs lst1-sub-seeder-on, T2N s3143 d10 / d11 / d26 / d31): a held-item heal whose holder stands behind a Substitute skips its `playanimation` (TryHandleLaunchBattleTableAnimation)
- * but the script still runs `End2` -> `ItemHealHP_Ret` -> `printstring`: the print's glyph is 12 rows after the engine's MoveEnd message start (ROM 1727 vs 1715 after a stat move, the same after a failed Substitute
- * and after a sleeping head), so the print and the Leech Seed drain chain behind it (SE 180, 142 x8, 179, the drain print) were all 12 early.
- */
-export const HELD_ITEM_EFFECT_BEHIND_SUBSTITUTE_PRINT_ROWS = 12;
-/**
  * wsh1 (ISSUES #219): the three `playanimation` sites the held-item work did not cover. Scene ON runs the General_* script through
  * the controller and the next print / hit waits for it (Cmd_playanimation, battle_script_commands.c:4033-4038; skipped for a
  * STATUS3_SEMI_INVULNERABLE battler, and for a battler behind a Substitute by TryHandleLaunchBattleTableAnimation). The command lasts from the
@@ -412,6 +406,7 @@ export const FOCUS_PUNCH_SETUP_BEHIND_SUBSTITUTE_COMMAND_FRAMES = 3;
  * sub2: TryHandleLaunchBattleTableAnimation completes at once for a gated table animation behind a Substitute (HELD_ITEM_EFFECT,
  * WISH_HEAL, INGRAIN_HEAL, ...), but the script's playanimation -> controller round trip still costs rows: the next print lands
  * 12 rows after the script row (labs sub2-lo / sub2-wish / sub2-ing / sub2-seedh, Scene ON: the engine without the command was 11-13 early).
+ * lst1 found the same 12 rows for a Leftovers heal before a Leech Seed tick (labs lst1-sub-seeder-on, T2N s3143); its own command was folded into this one.
  */
 export const GATED_ANIMATION_SKIPPED_BEHIND_SUBSTITUTE_FRAMES = 12;
 export const STATS_CHANGE_SKIPPED_BEHIND_SUBSTITUTE_FRAMES = 3;
@@ -9095,11 +9090,7 @@ export function projectBattleResolutionCommands(
     }
     if (!synthesized) lastSequence = event.sequence;
     const payload = event.payload;
-    if (payload.kind === "animation" && payload.animationId === "LEECH_SEED_DRAIN") {
-      // lst1: the drained battler behind its Substitute launches no drain animation (TryHandleLaunchBattleTableAnimation; lab lst1-sub-seedself-on has no SE 180 / 142 / 179).
-      const drainedAtStart = battleResolutionFieldBeforeCommand(field, commands, commands.length);
-      leechDrainAnimated = (payload.battler === 0 ? drainedAtStart.player : drainedAtStart.opponent).substituteDoll !== true;
-    }
+    if (payload.kind === "animation" && payload.animationId === "LEECH_SEED_DRAIN") leechDrainAnimated = true;
     if (payload.kind === "set-battler-pp-data") {
       lastMoveAttacker = singlesBattler(payload.battler, "PP update");
       continue;
@@ -10152,11 +10143,6 @@ export function projectBattleResolutionCommands(
                 minimumFrames: heldItem.frames - presented + (presented > 0 ? HELD_ITEM_EFFECT_AFTER_STATUS_EXTRA_FRAMES : 0),
                 ...(heldItem.seGate === undefined ? {} : { seGateFrames: heldItem.seGate }),
               }),
-            }));
-          } else if (heldItem.animation === "HELD_ITEM_EFFECT") {
-            ordered.push(Object.freeze({
-              type: "move-animation" as const, eventSequence: heldItem.sequence, battler: heldItem.battler,
-              timing: Object.freeze({ minimumFrames: HELD_ITEM_EFFECT_BEHIND_SUBSTITUTE_PRINT_ROWS }),
             }));
           }
         } else if (fade !== null) {
