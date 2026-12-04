@@ -5,6 +5,11 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-12-04 — shb2 (ts lane worker, 150-min cap): t2k27 leads 1 and 4, three rules + one fix
+
+- **State:** master `fecccaec2` (1a `223372d0a`, 1b `5215c19d4`, 2 `c0e0df22a`, 1c fix `fecccaec2`). score9: tuning ON 8,009 -> 7,964 / OFF 1,384 -> 1,369, T2Q ON 4,462 / OFF 288 unchanged, nothing worse; census 0..199 eventsDigest identical 200/200 both scenes; test:gate 2,851 green.
+- **Next:** opponent send-in duration by species (Intimidate SE 245 early, T2 s1914 d11 / T2S s6683 d6 OFF) is not a constant; section "shb2" in `docs/aud251-s11-scoreboard-refresh.md`.
+
 ## 2026-12-04 — rec7 (ts lane worker, 130-min cap): the five post-freeze sound-timing recipes landed, one commit each
 
 - **State:** master `5008a5737` (rec7 a `a51463ebf` / b `e36138141` / c `3454978da` / d `19dda3441` / e `5008a5737`, rcp5 hand-ported); src is only `battleResolutionPresentation.ts`. score9 (T2Q held out): tuning ON 8,083 -> 8,009 / OFF 1,404 -> 1,384, T2Q ON 4,528 -> 4,462 / OFF 337 -> 288, 0 missing / 0 extra, nothing worse; census 0..199 eventsDigest identical both scenes; 302 importer files + test:gate 361 + typecheck green. Re-pinned: gdm1 non-final crit hand-off, hit1 seed 25 Fury hit 1 (49 -> 40 = ROM).
