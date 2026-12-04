@@ -2878,6 +2878,27 @@ function inSegmentTurnBoundary(events: readonly BattleKernelSemanticEvent[], rec
   return heads[heads.length - 1] === attacker || (heads.length >= 2 && heads[0] === attacker);
 }
 /**
+ * cnf2 (ROM labs cnf2-td-psychic-s{1,2}-{on,off}, T2N s5427 d4 / T2O s1034 d13 head -7): Teeter Dance's `moveendto MOVEEND_NEXT_TARGET` (BattleScript_TeeterDanceDoMoveEndIncrement) is inside its target loop, so its MoveEnd receipt is
+ * not the end of the script: `addbyte; jumpifbytenotequal` (2 rows) and, for each target still to visit, the attacker's own `movevaluescleanup; setmoveeffect; jumpifbyteequal` + `addbyte; jumpifbytenotequal` (5 rows) run before `end`.
+ * The confused target is the other battler, so the opponent's Teeter Dance visits the player first (7 rows after the receipt, ROM 437 -> 452 with the 6 + 4) and the player's visits the opponent last (2).
+ */
+const TEETER_DANCE_SCRIPT = "BattleScript_EffectTeeterDance";
+const TEETER_DANCE_MOVE_END_SCRIPT = "BattleScript_TeeterDanceDoMoveEndIncrement";
+const TEETER_DANCE_LOOP_INCREMENT_ROWS = 2;
+const TEETER_DANCE_OWN_TARGET_ROWS = 5;
+function teeterDanceLoopTailRows(events: readonly BattleKernelSemanticEvent[], receiptIndex: number): number {
+  if (events[receiptIndex]!.provenance?.sourceLabel !== TEETER_DANCE_MOVE_END_SCRIPT) return 0;
+  for (let back = receiptIndex - 1; back >= 0; back -= 1) {
+    const event = events[back]!;
+    if (event.payload.kind !== "message" || event.provenance?.sourceLabel !== TEETER_DANCE_SCRIPT) continue;
+    const attacker = event.payload.actionSnapshot?.attacker;
+    if (attacker === undefined) return 0;
+    const target = 1 - attacker;
+    return TEETER_DANCE_LOOP_INCREMENT_ROWS + (singlesBattlerCount - 1 - target) * TEETER_DANCE_OWN_TARGET_ROWS;
+  }
+  return 0;
+}
+/**
  * trn178 / trn181 (ISSUES #167 (a'), docs/trn178-action-transition-live.md, docs/trn181-action-transition-on.md; rule:
  * docs/trn176-action-transition.md; one rule for both scene modes): the draw-nothing pause
  * before an action's FIRST MoveEnd sprite-visibility receipt when only MoveEnd receipts follow and then the next action's
@@ -3007,12 +3028,13 @@ function actionTransitionPauseFrames(
   }
   // sta3 (aud242g dreameater, ROM): before a pre-move print the status icon's second controller row (production presents one frame) is one more row.
   const iconSecondRow = anchor.payload.kind === "status-icon-update" && usedIsPreMove ? 1 : 0;
+  const loopTailRows = teeterDanceLoopTailRows(events, receiptIndex);
   const boundaryRows = usedEvent !== null && inSegmentTurnBoundary(events, receiptIndex, usedEvent) ? IN_SEGMENT_TURN_BOUNDARY_ROWS : 0;
   const healBellRows = anchor.provenance?.sourceLabel === "BattleScript_PartyHealEnd" && usedEvent !== null && usedEvent.payload.kind === "message"
     ? healBellTailRows(usedEvent.payload.messageId, sceneOn, iconSecondRow) : 0;
   const asleepRows = sceneOn && anchor.payload.kind === "status-animation" && anchor.provenance?.sourceLabel === "BattleScript_MoveUsedIsAsleep" ? ASLEEP_STATUS_ANIMATION_NEXT_ACTION_ROWS : 0;
   const asleepHeadRows = sceneOn && healBellRows === 0 && usedEvent !== null && usedEvent.payload.kind === "message" && usedEvent.payload.messageId === "STRINGID_PKMNFASTASLEEP" && anchor.payload.kind === "message" && !ASLEEP_HEAD_UNCHANGED_ANCHOR_LABELS.test(anchor.provenance?.sourceLabel ?? "") ? -(e1 - anchorExecution - 1) : 0;
-  const frames = e1 - anchorExecution - 1 + ACTION_TRANSITION_ROWS + used - presented - statusFramesAfter + iconSecondRow + inLoveRows + endTurnRows + anchorRows + boundaryRows + healBellRows + asleepRows + asleepHeadRows;
+  const frames = e1 - anchorExecution - 1 + ACTION_TRANSITION_ROWS + used - presented - statusFramesAfter + iconSecondRow + inLoveRows + endTurnRows + anchorRows + boundaryRows + healBellRows + asleepRows + asleepHeadRows + loopTailRows;
   return frames > 0 ? { frames, rowsToReceipt: e1 - anchorExecution - 1 - presented } : null;
 }
 
