@@ -1564,7 +1564,7 @@ PAPERCUT: labCompare counted the ROM's empty-string printer pulse (BattleTurnPas
 PAPERCUT: `labCompare.sh --reuse-rom` needs `--rom-from` pointing at the main checkout's evidence dir for every worktree run, and the run prints no reuse line when `--match-damage` re-runs it.
 PAPERCUT: the brief asks for npm test / npm run build green but the step rules forbid both; nothing in `src` changed, so neither was run.
 
-## rcp3 (S11 sound timing, side lane, measurement + recipe only; ISSUES #219): t2k23 lead 7 / rst2 lead 6, the gated TURN_TRAP launch after a silent contact-ability check — **RECIPE, NOT APPLIED**
+## rcp3 (S11 sound timing, side lane, measurement + recipe only; ISSUES #219): t2k23 lead 7 / rst2 lead 6, the gated TURN_TRAP launch after a silent contact-ability check — **LANDED by rec7 (3454978da)**
 
 Engine frozen at `c1cfa90e4`. `tools/integration/rcp3/recipe.patch` (src) and `recipe-test.patch` (Tier-1 pin) were applied, measured and reverted; `git diff c1cfa90e4 -- src tests` is empty at the last commit.
 
@@ -1623,9 +1623,9 @@ PAPERCUT: `git apply -R <path>` from `workspace/` with `--directory=..` silently
 PAPERCUT: cab1's `scriptrows.py` regex `ApplySecondary\+0x0` does not match the symbol `ApplySecondaryEffect+0x0`, so it reports no silent rows; I read the ROM procs from the hit -> tick row gap (19 vs 15).
 PAPERCUT: the brief asks for npm test / npm run build green but the step rules forbid both.
 
-## rcp2
+## rcp2 — **(a) LANDED by rec7 (a51463ebf), (b) LANDED by rec7 (e36138141)**
 
-**RECIPE, NOT APPLIED.** The engine is frozen at `c1cfa90e4`; `git diff c1cfa90e4 -- src tests` is empty at the last commit. Both recipes were applied, measured, and reverted. Patches in `tools/integration/rcp2/`: `a-recipe.patch` + `a-recipe-test.patch`, `b-recipe.patch` + `b-recipe-test.patch`. Each applies alone on `c1cfa90e4` and they stack (`git apply --check` in both orders: clean; they touch different hunks of `battleResolutionPresentation.ts`). The stack itself was not score9-run: (a) moves only T2W, (b) only T2 / T2Y / T2Q, so the numbers add. Lab generator: `tools/integration/rcp2/mklab.py` (kinds ko / kop / kofirst / toxic / wisp / twave / dkp / tkp / fsp); labs `tools/battle-lab/rcp2-*.json`. Evidence: `.integration/evidence/rcp2/` (b-series = item b).
+**RECIPE, NOT APPLIED (as measured; landed in rec7).** The engine is frozen at `c1cfa90e4`; `git diff c1cfa90e4 -- src tests` is empty at the last commit. Both recipes were applied, measured, and reverted. Patches in `tools/integration/rcp2/`: `a-recipe.patch` + `a-recipe-test.patch`, `b-recipe.patch` + `b-recipe-test.patch`. Each applies alone on `c1cfa90e4` and they stack (`git apply --check` in both orders: clean; they touch different hunks of `battleResolutionPresentation.ts`). The stack itself was not score9-run: (a) moves only T2W, (b) only T2 / T2Y / T2Q, so the numbers add. Lab generator: `tools/integration/rcp2/mklab.py` (kinds ko / kop / kofirst / toxic / wisp / twave / dkp / tkp / fsp); labs `tools/battle-lab/rcp2-*.json`. Evidence: `.integration/evidence/rcp2/` (b-series = item b).
 
 ### (a) t2k26 lead 5, Facade -4 (T2W s2299 d10), both scenes
 
@@ -1663,7 +1663,7 @@ PAPERCUT: `labCompare --match-damage` scans up to 256 engine seeds per lab, and 
 PAPERCUT: a female-only species (Chansey) in a lab party must carry gender "female"; the ROM validator error does not say so.
 PAPERCUT: the mhs1 comment "Fury Attack, Bullet Seed, Icicle Spear stay out" hides that Fury Swipes (154) needs shape-A later-hit timing; two engine errors (missing crit hand-off, Fury hits 2+ +2) cancelled in T2Y s2736 d1 and made the first gdm1 attempt look like a regression.
 
-## rcp4 — Scene OFF item heal -> tick lead and the second heal's hold (RECIPE, NOT APPLIED)
+## rcp4 — Scene OFF item heal -> tick lead and the second heal's hold (LANDED by rec7, 19dda3441)
 
 Measurement and recipe only; the engine stays frozen at `c1cfa90e4` (`git diff c1cfa90e4 -- src tests` is empty at this commit). Patches (from the repo root, `a/workspace/` prefix): `tools/integration/rcp4/recipe.patch` (src, +10/-2) and `recipe-test.patch` (Tier-1 pin `tests/rcp4ItemHealTickOff.test.ts`, fails without the recipe). Labs: `tools/battle-lab/rcp4-{2lefttox,2leftrev}-{on,off}.json` (generator `tools/integration/rcp4/mkLabs.py`; Rattata L100 vs Rattata L100 x3, Leftovers on both battlers, Toxic from one side, so both heals and the tick happen in one end turn, the s3887 shape).
 
@@ -1725,7 +1725,7 @@ Every other corpus (T2X, T2Z, T2V, T2U, T2T, T2S, T2P, T2R, both scenes) +0; 0 m
 PAPERCUT: `cd ..` from `workspace/` in a Bash call does not persist (each call restarts in `workspace/`), so the repo-root `git apply` instructions need `git -C "$(git rev-parse --show-toplevel)" apply`.
 PAPERCUT: score9 `--wait` prints the full per-corpus status grid before the delta table, so a poll costs ~30 lines of output; a `--quiet` for the not-done case would help.
 
-## rcp5 — Triple Kick: hits 2 / 3, the crit hand-off and the closing prints (RECIPE, NOT APPLIED)
+## rcp5 — Triple Kick: hits 2 / 3, the crit hand-off and the closing prints (LANDED by rec7, 5008a5737; hand-ported)
 
 **RECIPE, NOT APPLIED.** Engine frozen at `c1cfa90e4`; `git diff c1cfa90e4 -- src tests` is empty at the last commit. `tools/integration/rcp5/recipe.patch` (src, **on top of rcp2 `b-recipe.patch`**: apply b first) + `recipe-test.patch` (`tests/rcp5TripleKick.test.ts`, 2 tests; both fail on base + b, pass with the recipe). Evidence `.integration/evidence/rcp5/` (`b-tkp` = base + b, `after2` = base + b + rcp5).
 
@@ -1749,3 +1749,25 @@ PAPERCUT: score9 `--wait` prints the full per-corpus status grid before the delt
 
 PAPERCUT: `tsc -b` over the whole project took 4 min 40 s under `nice -n 10` beside score9; `npx tsc --noEmit -p tsconfig.json` runs out of heap (needs the `typecheck` script's NODE_OPTIONS).
 PAPERCUT: a recipe stacked on another recipe's patch has no helper: build base+b, copy, `git diff --no-index`, sed the paths (done by hand here).
+
+## rec7 (S11 sound timing, ts lane, ISSUES #219): the five post-freeze recipes landed
+
+Base master `4d3a3b468` (engine src == `c1cfa90e4`). One commit per recipe, each with its own pin and the related tests green: (a) `a51463ebf` rcp2 a (crit -> Knock Off +4 rows), (b) `e36138141` rcp2 b (multi-hit non-final crit hand-off + Fury Swipes shape A), (c) `3454978da` rcp3 (silent contact-ability rows before a gated TURN_TRAP launch, ON), (d) `19dda3441` rcp4 (Scene OFF item heal -> tick leads + second heal hold), (e) `5008a5737` rcp5 (Triple Kick). All of it is in `src/engine/battleResolutionPresentation.ts` (plus 5 new pins).
+
+**Applying:** (a)-(d) applied clean from the repo root (`git apply --check` first). **(e) did NOT apply after (c): two hunks (the new constants above `sgs134RequestSeGate`, whose doc comment / signature rcp3 changed, and the `critHandoff` line, which rcp2 a changed) rejected; ported by hand** (same +21 / -3 diffstat as the patch; the recipe-test patch applied clean). `tools/integration/rcp5/recipe.patch` stays the base + (b) patch; the landed code is the commit.
+
+**Re-pinned (Received read, 2):** `tests/gdm1MultiHitCritBox.test.ts` "a crit on a non-final hit": `false` -> `true` (the exact clause (b) drops; the ROM labs `gdm1-dkcrit-s2-on`, `rcp2-dkp-on-s3/s5` are exact with the hand-off; gdm1's own pin only encoded the cancelling error); `tests/hit1MoveHitTiming.test.ts` seed 25 Fury Swipes hit 1 SE_M_SCRATCH -> effectiveness gap `[49, 40, 40, 40, 40]` -> `[40, 40, 40, 40, 40]` (the ROM's 40 on every hit, frame catcher b/s25-ws; the old 49 was the hit-1 "9 rows early" that Fury's shape-A membership fixes). `tests/helpers/iu120Rows.ts` has no copy of any table touched (its `SHAPE_A_RULE_IDS` already held 154; `iu120RowsMirror` green). No randomRoundSoak / lbrd pin moved.
+
+**Labs (damage matched, ROM captures reused), mass before (recipe docs) -> after on the full stack:** (a) `rcp2-ko-on-s7` / `-s9` 16 -> 0, `rcp2-ko-off-s7` / `-s9` 4 -> 0; (b) `rcp2-fsp-on-s3` / `-s5` / `-s6` 28 / 28 / 62 -> 0, `rcp2-dkp-on-s3` / `-s5` 26 -> 0, `gdm1-dkcrit-s2-on` 26 -> 0, controls `mhs1-furyattack-pfirst-on` 218 and `mhs1-pinmissile-pfirst-on` 6 unchanged; (c) `rcp3-gt-s21/23/24-on` turn-2 SE 165 2033 = ROM (was +4), control s26 unchanged (the turn-1 -3 is the known Wrap constant on all four); (d) `rcp4-2lefttox-off` 25 -> 0, `rcp4-2leftrev-off` 30 -> 0, `etk1b-lefttox-off` 9 -> 0, `lfo1-tx-sbl-s1-off` 6 -> 0; (e) `rcp2-tkp-on` / `-s2` / `-s3` / `-s6` 89 / 75 / 89 / 89 -> 0, `mhs1-triplekick-pfirst-on` 6 -> 0 (s3 "missing 1" = the ROM's last SE at the lab frame cap). Evidence `.integration/evidence/rec7/{a,b,c,d,e}-labs*`.
+
+**score9** (`SCORE9_HELDOUT=t2q`, id `rec7`, snapshot of `5008a5737`, `--base final-c1cfa90e4`, 12 corpora x both scenes, all aligned, **0 missing / 0 extra everywhere, no corpus worse**): tuning incl. T2P ON 8,083 -> **8,009** (-74), OFF 1,404 -> **1,384** (-20); tuning without T2P ON 8,014 -> 7,940, OFF 1,400 -> 1,380. Per corpus: T2 ON 1,370 -> 1,344 (-26 = b -6, e -20), T2Y ON 592 -> 564 (c), T2W ON 1,073 -> 1,053 (a), T2Y OFF 90 -> 78 (b -8, d -4), T2W OFF 129 -> 121 (a); every other cell +0 (T2R ON 1,101 / OFF 183). **Held-out T2Q ON 4,528 -> 4,462 (-66, b) / OFF 337 -> 288 (-49, d).** Equal to the sum of the recipes' own deltas (stk2's -54 ON / -20 OFF plus rcp5's -20 on T2): no interaction. Evidence `.integration/evidence/score9/rec7/totals.md`.
+
+**Census 0..199 vs `c1cfa90e4`** (HEAD, `LSD194_CENSUS_JOBS=2`, `rst197CensusDelta.py --digest`): eventsDigest + error identical 200 / 200 and type-sequence changes 0 in both scenes. Command timing changed (presentation only): ON 9 of 200 battles (63,841 commands; stk2's 8 + Triple Kick seeds 50 / 72 = rcp5's first census), OFF 23 of 200 (62,464 commands, as stk2). Evidence `.integration/evidence/rec7/census/` (`digest-*.txt`, `delta-*.txt`, `r*.jsonl`; tree copies deleted).
+
+**Tests / gates:** the five pins + soak / lbrd / iu120 mirror / the recipe families (72 files, 649 tests); the full direct importer set of `battleResolutionPresentation.ts` (302 files, 4 shards: 72 + 80 + 73 + 77 files, 2,162 tests; the two re-pins above were the only moves, both found in (b)'s set); typecheck 0; `npm run test:gate` 361 files / 2,851 tests green. Not run (step rules): the full `npm test`, `npm run build`.
+
+**Left:** (1) the lab / pin numbers come from the recipe docs' "before"; only the "after" was re-measured here (no base-engine lab re-run). (2) Scene OFF Triple Kick has no lab; T2 s8108 d44's hit 3 not re-read (its corpus window has no stamped diff beyond T2 -26). (3) The rcp3 / rcp4 "Left" lists stand (cab1's gated Leftovers term, the first-window Wrap -10 / -3, OFF faint-print -> tick lead). (4) Remaining mass is mostly D4 noise (|step| <= 2).
+
+PAPERCUT: a stacked recipe patch (rcp5 on top of (b)) does not apply after other recipes touch the same function's doc comment / signature; the second apply needed `git apply --reject` + a hand port (~5 min). Recipes that touch one big file should say which others they were measured with.
+PAPERCUT: `lsd194Census.sh HEAD:on HEAD:off` named its arm dirs by two different shas (`on-5008a5737` for the shard jobs, `on-d4dbc14d2` for the merge) and the first call under `timeout 570` reported "missing parts" until re-invoked (~6 min lost).
+

@@ -5,6 +5,13 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-12-04 — rec7 (ts lane worker, 130-min cap): the five post-freeze sound-timing recipes landed, one commit each
+
+- **State:** master `5008a5737` (rec7 a `a51463ebf` / b `e36138141` / c `3454978da` / d `19dda3441` / e `5008a5737`, rcp5 hand-ported); src is only `battleResolutionPresentation.ts`. score9 (T2Q held out): tuning ON 8,083 -> 8,009 / OFF 1,404 -> 1,384, T2Q ON 4,528 -> 4,462 / OFF 337 -> 288, 0 missing / 0 extra, nothing worse; census 0..199 eventsDigest identical both scenes; 302 importer files + test:gate 361 + typecheck green. Re-pinned: gdm1 non-final crit hand-off, hit1 seed 25 Fury hit 1 (49 -> 40 = ROM).
+- **Next:** section "rec7" in `docs/aud251-s11-scoreboard-refresh.md` (Left); full `npm test` + build are the supervisor's.
+
+---
+
 ## 2026-12-04 — CAX31 daily run (supervisor, Opus 5.5, 2026-12-03 13:30 -> 2026-12-04 05:30 UTC): wind-down: two battle-rule fixes found by the day job's round hunt, Egg Bomb drawn and heard, sound timing down 18 % ON / 7 % OFF on the tuning corpora
 
 - **State:** master clean, no push. **No DEFERRED items.** Final engine `c1cfa90e4` (later commits: docs only). **ENGINE_BUILD `eb-ad1bd9d1ade46d41`** (dist-lib of `c1cfa90e4`; tell the website).
