@@ -52,6 +52,7 @@ import { collectSoundTick } from "../../src/audio/soundEvents.ts";
 import { beginScreenSoundTick, runScheduledScreenSounds } from "../../src/engine/screenSounds.ts";
 import { emitTickSounds } from "../../src/engine/tickSounds.ts";
 import { advanceRngValue } from "../../src/engine/rng.ts";
+import { chooseAlignment, engineTurn1AiSims, simsLookVerified, strictSims, type AlignCandidate, type AlignPath } from "./romReplayAlignment.ts";
 import frontierMonsData from "../../src/data/gen/battle-frontier-mons.json" with { type: "json" };
 import naturesData from "../../src/data/gen/natures.json" with { type: "json" };
 import frontierHeldItemsData from "../../src/data/gen/battle-frontier-held-items.json" with { type: "json" };
@@ -653,11 +654,11 @@ if (mode === "request" && stage !== null) {
   // starts at turn 1, so such a staging cannot be replayed: fail here instead of reporting a mismatch at engine state 0.
   refuseStagingThatPlayedATurn(setup);
   if ((setup.descriptor.level ?? 50) !== monLevel) throw new Error(`the lab staged level ${setup.descriptor.level}; this replay is level ${monLevel} (--level / ROM_REPLAY_LEVEL)`);
-  const { attempt, chosen, candidates, target, turnNumber } = alignedPlay((fresh) => adoptedOrchestrator(setup, fresh), setup, seed);
+  const { attempt, chosen, candidates, path, target, turnNumber } = alignedPlay((fresh) => adoptedOrchestrator(setup, fresh), setup, seed);
   writeFileSync(arg("out")!, JSON.stringify(result(attempt, {
     romRngAtActionMenu: target, romRandomTurnNumber: turnNumber, romOpponentReply: setup.opponentReply ?? null,
     engineDrawsBeforeActionMenu: chosen.k, romOpponentDrawsBeforeActionMenu: chosen.j,
-    alignment: { candidates: candidates.map(({ k, j, verified }) => ({ k, j, verified })), simulatedRngVerified: chosen.verified },
+    alignment: alignmentReport(candidates, chosen, path),
   })));
 } else if (mode === "round") {
   roundMode();
@@ -705,37 +706,46 @@ function alignedPlay(makeState: (fresh: number) => any, setup: any, playerSeed: 
   const behind = new Map<number, number>(); for (let j = 0, x = target; j <= 32; j += 1, x = lcgInverse(x)) behind.set(x, j);
   // parity-mac: a 16-bit turn number repeats by chance inside the 48-draw window about once in 4,000 seeds (ROM seed 1816: the value sits 2 and 15 draws
   // behind the menu), and the first hit was taken. When the opponent's reply is a move (byte 1 = 10, B_ACTION_EXEC_SCRIPT), BattleAI_SetupAIData ran before the
-  // menu and its four `100 - Random() % 16` are in setup.opponentAiSimulatedRng: a candidate is verified when four consecutive draws among the ROM opponent's
-  // j pre-menu draws give exactly those values. The first verified candidate wins; with none (older setups, a turn-1 AI switch) the first hit, as before.
+  // menu and its four `100 - Random() % 16` are in setup.opponentAiSimulatedRng.
+  // rht3 (docs/parity-mac/round-hunt-20261204.md, round 2011240): the old check (four consecutive draws among the j pre-menu draws give those values) also passes
+  // for a k one draw off when two adjacent ROM states share the turn number (k=17 was chosen, k=18 is right: the engine's AI then ran one draw late). A candidate
+  // is now STRICT when the engine's own turn-1 sims (its switch-policy draws, then four draws from its action-menu RNG; romReplayAlignment.ts) equal
+  // setup.opponentAiSimulatedRng exactly, in order. The first strict k wins; with none the old rule (first loosely verified, else first hit) decides, and
+  // `alignment.path` records which rule did. ROM_REPLAY_ALIGN_SCAN=1 keeps scanning all 49 k after a hit (every candidate listed, for the ambiguity count).
   const sim: number[] | null = Array.isArray(setup.opponentAiSimulatedRng) && setup.opponentReply?.[1] === 10 ? setup.opponentAiSimulatedRng : null;
-  const simVerified = (menuRng: number, draws: number) => {
-    if (sim === null) return false;
-    const values: number[] = []; for (let i = 0, x = menuRng; i < draws; i += 1) { x = advanceRngValue(x); values.push(100 - ((x >>> 16) % 16)); }
-    for (let at = 0; at + 4 <= values.length; at += 1) if (sim.every((v, i) => values[at + i] === v)) return true;
-    return false;
-  };
-  const tryOne = (tryK: number) => {
+  const scanAll = process.env.ROM_REPLAY_ALIGN_SCAN === "1";
+  const tryOne = (tryK: number): AlignCandidate | null => {
     let fresh = target; for (let i = 0; i < tryK; i += 1) fresh = lcgInverse(fresh);
     const probe = play(makeState(fresh), false, null, playerSeed);
     if (probe.randomTurnNumber !== turnNumber || probe.actionMenuRng === null || !behind.has(probe.actionMenuRng)) return null;
     const draws = behind.get(probe.actionMenuRng)!;
-    return { k: tryK, j: draws, fresh, verified: simVerified(probe.actionMenuRng, draws) };
+    const battle = probe.state.battle;
+    const engineSims = sim === null || !battle ? null : engineTurn1AiSims(battle.rules.rulesContext, battle.rng);
+    return { k: tryK, j: draws, fresh, verified: simsLookVerified(sim, probe.actionMenuRng, draws), strict: strictSims(sim, engineSims), engineSims };
   };
-  const candidates: { k: number; j: number; fresh: number; verified: boolean }[] = [];
+  const candidates: AlignCandidate[] = [];
   const known = knownK === null ? null : tryOne(knownK);
-  if (known !== null && (known.verified || sim === null)) candidates.push(known);
+  let path: AlignPath | null = null;
+  if (known !== null && known.strict !== false) { candidates.push(known); path = "known"; }
   else {
     for (let tryK = 0; tryK <= 48; tryK += 1) {
       const c = tryOne(tryK);
       if (c === null) continue;
       candidates.push(c);
-      if (c.verified || sim === null) break;
+      if (!scanAll && (sim === null || c.strict === true)) break;
     }
   }
-  const chosen = candidates.find((c) => c.verified) ?? candidates[0];
-  if (chosen === undefined) throw new Error(`no draw count gives the ROM's gRandomTurnNumber ${turnNumber} with a menu RNG at most 32 draws before the ROM's ${target}`);
+  const choice = path === "known" ? { chosen: candidates[0]!, path } : chooseAlignment(candidates, sim !== null);
+  if (choice === null) throw new Error(`no draw count gives the ROM's gRandomTurnNumber ${turnNumber} with a menu RNG at most 32 draws before the ROM's ${target}`);
+  const chosen = choice.chosen; path = choice.path;
   const attempt = play(makeState(chosen.fresh), true, null, playerSeed, finalPlayer);
-  return { attempt, chosen, candidates, target, turnNumber, replay: (player: Player) => play(makeState(chosen.fresh), true, null, playerSeed, player) };
+  return { attempt, chosen, candidates, path, target, turnNumber, replay: (player: Player) => play(makeState(chosen.fresh), true, null, playerSeed, player) };
+}
+
+function alignmentReport(candidates: AlignCandidate[], chosen: AlignCandidate, path: AlignPath) {
+  return {
+  candidates: candidates.map(({ k, j, verified, strict, engineSims }) => ({ k, j, verified, strict, engineSims })), simulatedRngVerified: chosen.verified, simulatedRngStrict: chosen.strict, path,
+  };
 }
 
 // The turn compare of one battle (aud243c; parity-mac fourth pass wide compare). `rom` is the ROM timeline, `drive` the closed-loop drive (its `wide` states).
@@ -1164,7 +1174,7 @@ function roundMode() {
       const variantOf = (v: number): Player | null => (v === 0 ? null : createPlayer("power-eps", (playerSeed + Math.imul(v, 0x01000193)) >>> 0));
       const knownVariant = variants[n] === undefined || variants[n] === "" ? null : Number(variants[n]);
       const aligned = alignedPlay(makeState, setup, playerSeed, known, variantOf(knownVariant ?? 0));
-      const { chosen, candidates, target, turnNumber } = aligned;
+      const { chosen, candidates, path, target, turnNumber } = aligned;
       let attempt = aligned.attempt; let playerVariant = knownVariant ?? 0; let searchTries = 0;
       // --search-wins=N: the newest battle, when its try 0 loses on the engine, is tried again on the engine with tries 1..N-1 (the engine predicts the
       // ROM: it matched every turn so far); the first that wins is the one the ROM plays. Only the newest battle searches; earlier ones replay their try.
@@ -1188,7 +1198,7 @@ function roundMode() {
       battles.push(result(attempt, {
         battleIndex: n, romRngAtActionMenu: target, romRandomTurnNumber: turnNumber, romOpponentReply: setup.opponentReply ?? null,
         engineDrawsBeforeActionMenu: chosen.k, romOpponentDrawsBeforeActionMenu: chosen.j,
-        alignment: { candidates: candidates.map(({ k, j, verified }) => ({ k, j, verified })), simulatedRngVerified: chosen.verified },
+        alignment: alignmentReport(candidates, chosen, path),
         start: { checked: start.checked, diffs: start.diffs, ...(start.diffs.length ? { engine: start.engine, rom: start.rom } : {}) },
         between: between?.report ?? null, roundPhase: phase, swapAfter, carry: setup.round?.battleNum === 0 ? carry : undefined, playerVariant, searchTries,
         // The round's end (a loss, or the seventh win): what it gives (factoryBrainRoundOutcome.ts) and the heard bits it leaves.
@@ -1241,6 +1251,7 @@ function roundCompareMode() {
       battleIndex: n, engineError: b.error, roundPhase: b.roundPhase, swapAfter: b.swapAfter, romSwap: drive.battles?.[n]?.between?.swap ?? null,
       startDiffs: b.start?.diffs ?? null, selection: b.between?.selection ?? null,
       turns: cmp === null ? null : { matched: cmp.matched, engineStates: cmp.engineRows - 1, divergence: cmp.divergence, wideDiffPoints: (cmp.wide as any)?.diffPoints ?? null, wideFirst: (cmp.wide as any)?.first ?? null, wideFinal: (cmp.wide as any)?.final ?? null },
+      alignment: b.alignment === undefined ? null : { k: b.engineDrawsBeforeActionMenu, path: b.alignment.path ?? null, strict: b.alignment.simulatedRngStrict ?? null, candidateKs: (b.alignment.candidates ?? []).map((c: any) => c.k), looseVerifiedKs: (b.alignment.candidates ?? []).filter((c: any) => c.verified).map((c: any) => c.k) },
       romStop: d?.stop ?? null, romOutcome: d?.outcome ?? null, speech, symbol, screensMatch,
       match: turnsMatch && screensMatch && (b.start?.diffs?.length ?? 0) === 0 && (n === 0 || b.between?.selection?.matched === true),
       knownDifference: knownFirstTrainerOrder ? "first-trainer-order" : null,

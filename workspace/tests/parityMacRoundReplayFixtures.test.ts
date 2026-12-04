@@ -181,6 +181,14 @@ const CASES: Array<{ name: string; covers: (f: Fixture, engine: any, cmp: any) =
     nolandScreens(f, engine, cmp, 6, { status: "gold", firstEncounter: false }, ["AllRightBringItOn"], SYMBOL_LINES.gold);
     expect(f.rom[6].between).toMatchObject({ reachedDraft: true, afterRound: { factorySymbols: 2, heardBrainSpeech: heard(1, 1) } });
   } },
+  // rht3 (docs/parity-mac/round-hunt-20261204.md): the ROM's turn-number state and its successor both read 365; the alignment must take k=18 (strict sims), not 17.
+  // The search itself is pinned in tests/romReplayAlignment.test.ts; reverting the strict check fails that file, this one replays the recorded k.
+  { name: "alignment-adjacent-turn-number-2011240", covers: (f, engine) => {
+    expect(f.knownK).toEqual([18]);
+    expect(engine.battles[0].engineDrawsBeforeActionMenu).toBe(18);
+    expect(engine.battles[0].alignment).toMatchObject({ path: "known", simulatedRngStrict: true });
+    expect(f.setups[0].opponentAiSimulatedRng).toEqual([92, 96, 94, 96]);
+  } },
   { name: "rent-count-wraps", covers: (f, engine) => {
     const next = romRounds(f).findIndex((r, n) => n > 0 && r.battleNum === 0);
     // fix 46: the draft at 256 rents reads the count as one byte
