@@ -75,7 +75,13 @@ describe("attacker-doll swap cells (prep40)", () => {
       [105, 169, 184, -10, ["player", "opponent"]],
     ];
     // Sing (47): geometry-derived rows since doll90 (liveSingBodyRows; tests/doll90DollCells.test.ts), its table entry is the fallback.
-    expect([...LIVE_SUBSTITUTE_SWAP_BODY_FRAMING.keys()].filter((id) => id !== 47).sort((a, b) => a - b)).toEqual(framed.map((f) => f[0]).sort((a, b) => a - b));
+    // sub3: approximate-policy framings (outside the proven cells; the adapter body is unframed there): rows = adapter + the ROM delta, shift 0.
+    const approximate: [number, number][] = [[74, 84], [347, 104], [334, 102], [111, 97], [106, 102], [187, 112]];
+    for (const [moveId, rows] of approximate) {
+      expect(LIVE_SUBSTITUTE_SWAP_BODY_FRAMING.get(moveId)).toEqual({ rows, shift: 0 });
+      expect(LIVE_SUBSTITUTE_SWAP_BODY_CELLS.has(moveId)).toBe(false);
+    }
+    expect([...LIVE_SUBSTITUTE_SWAP_BODY_FRAMING.keys()].filter((id) => id !== 47 && !approximate.some((a) => a[0] === id)).sort((a, b) => a - b)).toEqual(framed.map((f) => f[0]).sort((a, b) => a - b));
     for (const [moveId, adapter, rows, shift, sides] of framed) {
       expect(LIVE_SUBSTITUTE_SWAP_BODY_FRAMING.get(moveId)).toEqual({ rows, shift });
       expect([...LIVE_SUBSTITUTE_SWAP_BODY_CELLS.get(moveId)!]).toEqual(sides);

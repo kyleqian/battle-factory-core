@@ -10182,7 +10182,6 @@ export function projectBattleResolutionCommands(
           }));
         } else if (statsChange !== null && !statsChangePresented(field, ordered, statsChange.battler)) {
           const atStart = battleResolutionFieldBeforeCommand(field, ordered, ordered.length);
-          const speedBoostRequest = events.find((event) => event.sequence === statsChange.sequence)?.provenance?.sourceLabel === "BattleScript_SpeedBoostActivates";
           if (!statsChangeOwnedByLiveMove(field, ordered, statsChange.battler)
             && (statsChange.battler === 0 ? atStart.player : atStart.opponent).substituteDoll === true) {
             ordered.push(Object.freeze({
