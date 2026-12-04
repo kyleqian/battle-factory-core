@@ -4970,6 +4970,20 @@ const SATK_DOWN2_AFTER_RESULT_PRINT_ROWS = 4;
  */
 const STAT_DOWN_SECONDARY_PRINT_HOLD_ROWS = 2;
 const STAT_DOWN_SECONDARY_PRINT_HOLD_ROWS_OFF = 1;
+/**
+ * shb2 (ISSUES #219, T2Z s235 d2 ON + OFF; Overheat after a neutral crit hit): `critmessage; waitmessage LONG` hands `BattleScript_SAtkDown2` its `playstatchangeanimation` 85 rows after the crit
+ * print's `waitmessage` row (the rcp2 83 rows to `SAtkDown2+0` plus its 2); the stats-change command opened 5 rows early in both scenes (SE 245 -5, the stat print -5, then the same rows after).
+ */
+const SATK_DOWN2_AFTER_CRIT_ROWS = 5;
+export function satkDown2AfterCritMessage(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  if (!isAttackerSelfDropScript(events[index]!.provenance?.sourceLabel)) return false;
+  for (let back = index - 1; back >= 0; back -= 1) {
+    const payload = events[back]!.payload;
+    if (payload.kind === "message") return events[back]!.provenance?.sourceLabel === "BattleScript_HitFromAtkAnimation" && payload.messageId === "STRINGID_CRITICALHIT";
+    if (payload.kind === "hp-change" || payload.kind === "animation" || payload.kind === "status-animation") return false;
+  }
+  return false;
+}
 function satkDown2AfterResultMessage(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
   if (!isAttackerSelfDropScript(events[index]!.provenance?.sourceLabel)) return false;
   return precededByResultMessage(events, index);
@@ -9343,7 +9357,8 @@ export function projectBattleResolutionCommands(
         const afterResult = allStatsUpAfterResultMessage(events, index);
         const execLead = (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 ? HP_STATS_CHANGE_EXEC_TAIL_FRAMES - HP_STATS_CHANGE_TAIL_FRAMES : 0;
         const satkDown2 = satkDown2AfterResultMessage(events, index);
-        const resultLead = afterResult ? ALL_STATS_UP_AFTER_RESULT_MESSAGE_EXEC_ROWS - execLead : satkDown2 ? SATK_DOWN2_AFTER_RESULT_SE_ROWS : 0;
+        const satkDown2Crit = satkDown2AfterCritMessage(events, index);
+        const resultLead = afterResult ? ALL_STATS_UP_AFTER_RESULT_MESSAGE_EXEC_ROWS - execLead : satkDown2 ? SATK_DOWN2_AFTER_RESULT_SE_ROWS : satkDown2Crit ? SATK_DOWN2_AFTER_CRIT_ROWS : 0;
         const seGate = sgs134RequestSeGate(events, index, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0) + resultLead;
         statsChanges.push({
           at: commands.length, battler: singlesBattler(payload.battler ?? -1, "stats change"), sequence: event.sequence,
