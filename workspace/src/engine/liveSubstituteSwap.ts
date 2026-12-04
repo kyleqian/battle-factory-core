@@ -166,6 +166,12 @@ export const LIVE_SUBSTITUTE_SWAP_BODY_FRAMING: ReadonlyMap<number, SubstituteSw
   [142, { rows: 153, shift: 0 }], // Lovely Kiss (adapter 152; doll81)
   [47, { rows: 246, shift: 0 }], // Sing (player adapter 245; doll81; doll90: geometry-derived, liveSingBodyRows)
   [74, { rows: 84, shift: 0 }], // Growth (adapter 63; sub3: ROM sub2-sb4-on, the Growth body behind a doll ends 21 rows after the adapter composite, SEs exact)
+  // sub3: the self-stat bodies behind a doll (ROM labs sub2-sb1/2/3-on, sub2-bds/bdt-on): the first print after the composite was early / late by the rows added here (adapter 101 / 101 / 100 / 101 / 110).
+  [347, { rows: 104, shift: 0 }], // Calm Mind
+  [334, { rows: 102, shift: 0 }], // Iron Defense
+  [111, { rows: 97, shift: 0 }], // Defense Curl
+  [106, { rows: 102, shift: 0 }], // Harden
+  [187, { rows: 112, shift: 0 }], // Belly Drum
   [104, { rows: 159, shift: -1 }], // Double Team (adapter 230 = body + stats banner; doll90: every doll-free control 0 px at -1)
 ].map(([id, framing]) => [id as number, Object.freeze(framing as SubstituteSwapBodyFraming)]));
 
