@@ -9642,7 +9642,7 @@ export function projectBattleResolutionCommands(
         timing: health.healthValue === INSTANT_HP_BAR_DROP ? instantHpDropTiming(events, health.eventSequence)
           : drainRole === "seeded" ? LEECH_SEED_DRAIN_SEEDED_HP_TIMING
           : drainRole === "receiver" ? LEECH_SEED_DRAIN_RECEIVER_HP_TIMING : knockoffHpTiming(events, index, beforeRules)
-            ?? loopFinalHealHpTiming(events, index) ?? shellBellKoSendInHpTiming(events, index) ?? hitSelfStatChangeHpTiming(events, index) ?? hpPrintTailTiming(event, events, index),
+            ?? loopFinalHealHpTiming(events, index) ?? ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 ? null : shellBellKoSendInHpTiming(events, index)) ?? hitSelfStatChangeHpTiming(events, index) ?? hpPrintTailTiming(event, events, index),
       }));
       if (payload.to === 0) zeroHpBattlers.add(battler);
       continue;
