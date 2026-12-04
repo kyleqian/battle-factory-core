@@ -1103,9 +1103,8 @@ Base master `673f7944d`; code `befd6a229` (`src/engine/battleResolutionPresentat
 |---|---|---|---|
 | 6 | +2 | -8 | +1 |
 | 16 | -2 | -12 | -3 |
-| 3 | +2 | (head not reached: Tackle goes) | unchanged (+3) |
 
-After the rule the head sits on the heal's offset - 1 in both. Seeds 3 / 6 / 16 / 39 / 40 .. also roll the head (scan of ENGINE_RNG_SEED 1..60: 24 seeds). Scene OFF was not run as a lab (the corpora's OFF cells are +0). Tier-1: `tests/prz3ShellBellParalysisHead.test.ts` (seeds 6 and 16: heal 3896 / head 4027 and 3892 / 4023). Evidence `.integration/evidence/prz3/` (`labs/{post,pre}-k{3,6,16}`, `prz3-edit.patch`, `p/on` corpus probes).
+After the rule the head sits on the heal's offset - 1 in both (lab mass 22,923 -> 22,907 and 22,964 -> 22,946; seed 3 also moves, 22,980 -> 22,971, on a head row outside the print grep). 24 of ENGINE_RNG_SEED 1..60 roll a head after a heal in this lab. Scene OFF was not run as a lab (the corpora's OFF cells are +0). Tier-1: `tests/prz3ShellBellParalysisHead.test.ts` (seeds 6 and 16: heal 3896 / head 4027 and 3892 / 4023). Evidence `.integration/evidence/prz3/` (`labs/{post,pre}-k{3,6,16}`, `prz3-edit.patch`, `p/on` corpus probes).
 
 **score9** (`SCORE9_HELDOUT=t2q`, id `prz3`, snapshot of `befd6a229`, `--base rec7`, 12 corpora x both scenes, all aligned, 0 missing / 0 extra): tuning incl. T2P ON 8,009 -> **7,948** (-61), OFF 1,384 -> 1,528 (+144); T2Q ON 4,462 -> 4,462, OFF 288 -> 340. **prz3's own share is -16 ON, 0 OFF:** master `673f7944d` re-scored (`prz3base`; ON T2Y / T2R / T2X / T2Z, OFF T2 / T2X) gives T2Y ON 564 vs 556 (-8), T2R ON 1,101 vs 1,093 (-8), T2X ON 575 = 575, T2Z ON 688 = 688, T2 OFF 248 = 248, T2X OFF 215 = 215. The rest of the delta against rec7 (ON T2X -30, T2Z -15, ...; OFF T2 +24, T2X +36, T2V +24, T2S +27, T2R +24, T2Q +52) is the master commits since rec7 (shb2 etc.), not this step; the OFF rise is a regression somebody should look at: it is on master. Not re-scored for master: T2V / T2U / T2S / T2R / T2Q OFF and T2 / T2W .. ON (prz3 +0 against rec7 there).
 
