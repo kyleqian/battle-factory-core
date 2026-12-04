@@ -213,8 +213,8 @@ describe("hit1: ordinary play (the soak's seeded player, Scene ON)", () => {
       });
     };
     const rows = play(25, "winning-swap", (r) => scratchHits(r).length >= 5, 30000);
-    // ROM (frame catcher b/s25-ws): 40 on every hit. Hit 1 is a shape-A lead body (lead 15): its effectiveness SE is on the ROM's row
-    // after the used print, but its SE_M_SCRATCH plays 9 rows early on the pre-lead sound clock (open, docs/hit1-move-hit-timing.md).
-    expect(scratchHits(rows).slice(0, 5)).toEqual([49, 40, 40, 40, 40]);
+    // ROM (frame catcher b/s25-ws): 40 on every hit. rec7 / rcp2 b put Fury Swipes (154) in the shape-A set, so hit 1's SE_M_SCRATCH no longer plays 9 rows early
+    // (it read 49 on the pre-lead sound clock, docs/hit1-move-hit-timing.md): hit 1 is the ROM's 40 as well.
+    expect(scratchHits(rows).slice(0, 5)).toEqual([40, 40, 40, 40, 40]);
   }, 120000);
 });

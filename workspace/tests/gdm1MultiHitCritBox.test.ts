@@ -18,8 +18,8 @@ const hits = (critOnHit2: boolean): Row[] => [
 
 const critOnFirstHitOfThree: Row[] = [anim(93), crit(96), box(98), anim(104), box(112), anim(116), box(124), ["message", "BattleScript_MultiHitPrintStrings", 130, { messageId: "STRINGID_HITXTIMES" }]];
 describe("gdm1: crit hit of a multi-hit loop", () => {
-  it("leaves a crit on a hit that is not the last one without the handoff (T2Y s2736 d1 Fury Swipes)", () => {
-    expect(multiHitLoopCritBeforeBox(events(critOnFirstHitOfThree), 1)).toBe(false);
+  it("rec7 / rcp2 b: hands the crit print's rows to the box of a hit that is not the last one too (ROM labs gdm1-dkcrit-s2-on, rcp2-dkp-on-s3 / -s5; gdm1 had no hand-off here, which only cancelled Fury Swipes' +2 per hit in T2Y s2736 d1)", () => {
+    expect(multiHitLoopCritBeforeBox(events(critOnFirstHitOfThree), 1)).toBe(true);
   });
   it("closes the last hit's box at the PrintStrings print + 5 rows with or without a crit message before it", () => {
     expect(hitAllLoopEmptyBoxTiming(events(hits(false)), 4)).toEqual({ minimumFrames: 14, holdFrames: 0 });
