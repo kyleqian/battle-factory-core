@@ -1689,3 +1689,38 @@ score9 (`SCORE9_HELDOUT=t2q`, id rcp4a, vs `final-c1cfa90e4`, both scenes): ever
 
 Census 0..199: not run (time). T2P (tuning), T2R (tuning, read via score9 totals), T2Q (held out, totals only).
 Left: census of the recipe against `c1cfa90e4` (eventsDigest, both scenes); the OFF faint-print -> tick lead (no lab shows an error); the first-window Wrap -10 with rcp3's TURN_TRAP launch; presses after the s3887 tick are now +1..+4 (corpus ENG presses are engine readiness; the chain after the tick bar is 1 row long).
+
+## stk2 — the four post-freeze recipes applied TOGETHER (side lane, MEASUREMENT ONLY; nothing under `src/` / `tests/` committed, engine frozen at `c1cfa90e4`)
+
+**Result: the stack is clean and additive. No interaction anywhere.** Typecheck 0, the pins + soak set green, score9 deltas equal the sum of the recipes' own deltas, census eventsDigest identical 200 / 200 in both scenes.
+
+**Apply order** (from the REPOSITORY ROOT of the worktree, i.e. `cd ..` from `workspace/`; `git apply --check` then `git apply` each, all 8 clean on master HEAD `9079f1808`, no fuzz, no hand porting; only `src/engine/battleResolutionPresentation.ts` changes in src, plus 4 new test files):
+1. `workspace/tools/integration/rcp2/a-recipe.patch`, 2. `rcp2/a-recipe-test.patch`, 3. `rcp2/b-recipe.patch`, 4. `rcp2/b-recipe-test.patch`, 5. `rcp3/recipe.patch`, 6. `rcp3/recipe-test.patch`, 7. `rcp4/recipe.patch`, 8. `rcp4/recipe-test.patch` (paths in `workspace/tools/integration/`).
+
+**(1) `npm run typecheck`:** exit 0 (4 m 19 s).
+
+**(2) vitest, 2 workers:** the four pins (`rcp2CritKnockOff` 3, `rcp2MultiHitFury` 3, `rcp3TurnTrapSilentCheck` 4, `rcp4ItemHealTickOff` 2 tests) + `tests/randomRoundSoak*.test.ts` + `lbrd` + `land97IdleLeadRows` + `liveShadowRows`: 16 files / 242 tests passed (115 s). The soak seed pins (randomRoundSoak) did not move with all four stacked.
+
+**(3) score9** (`SCORE9_HELDOUT=t2q`, id `stk2`, snapshot of the WORKTREE with the patches, `--base final-c1cfa90e4`), mass before -> after:
+
+| corpus | scene | base | stk2 | d mass | d exact | own deltas |
+|---|---|---:|---:|---:|---:|---|
+| T2 | ON | 1,370 | 1,364 | -6 | +1 | rcp2b -6 |
+| T2Y | ON | 592 | 564 | -28 | +7 | rcp3 -28 |
+| T2W | ON | 1,073 | 1,053 | -20 | +5 | rcp2a -20 |
+| T2Y | OFF | 90 | 78 | -12 | +6 | rcp2b -8, rcp4 -4 |
+| T2W | OFF | 129 | 121 | -8 | +2 | rcp2a -8 |
+| tuning (no T2P, no T2Q) | ON | 8,014 | 7,960 | -54 | | sum -6 -28 -20 = -54 |
+| tuning (no T2P, no T2Q) | OFF | 1,400 | 1,380 | -20 | | sum -8 -8 -4 = -20 |
+| tuning incl. T2P | ON / OFF | 8,083 / 1,404 | 8,029 / 1,384 | -54 / -20 | | |
+| T2Q (held out) | ON | 4,528 | 4,462 | -66 | +14 | rcp2b -66 |
+| T2Q (held out) | OFF | 337 | 288 | -49 | +2 | rcp4 -49 |
+
+Every other corpus (T2X, T2Z, T2V, T2U, T2T, T2S, T2P, T2R, both scenes) +0; 0 missing / 0 extra everywhere; no corpus got worse. T2R (tuning in t2q mode) ON 1,101 / OFF 183 unchanged. Interactions: none; each corpus delta is exactly the sum of the recipes that touch it (the recipes act on disjoint rows: crit -> Knock Off, multi-hit non-final crit / Fury, gated TURN_TRAP launch, Scene OFF item-heal -> tick). Evidence `.integration/evidence/score9/stk2/` (`totals.md`).
+
+**(4) Census 0..199 vs `c1cfa90e4`** (`lsd194Census.sh WORKTREE:on WORKTREE:off`, `LSD194_CENSUS_JOBS=3`, `rst197CensusDelta.py --digest`): eventsDigest + error identical 200 / 200 and type-sequence changes 0 in both scenes (damage / RNG / event order untouched). Command timing changes (expected, presentation only): ON 8 of 200 battles changed (63,841 commands; Fury Swipes seeds 72 / 157 / 183 hits 2+, Double Slap seed 0, Knock Off 134, Double Kick 145, Comet Punch 192); OFF 23 of 200 changed (62,464 commands; Double Team / item-heal -> tick hp +/-6..9 rows, seeds 26 / 83 / 101 / 135 / 159 / 176 / 179 / 108 / 196 and the Fury / Double Slap / Knock Off / Double Kick / Comet Punch seeds above). Evidence `.integration/evidence/stk2/census/` (`digest-{on,off}.txt`, `delta-{on,off}.txt`, `r*.jsonl`; `tree/` copies deleted).
+
+**Landing:** the stack can be landed as one verified commit in the order above; the run still owes the importer set + `npm run test:gate` (and the full `npm test` / `npm run build` a production change calls for) which this measurement step's rules forbid. Reverted after measuring: `git diff c1cfa90e4 -- src tests` is empty at this commit.
+
+PAPERCUT: `cd ..` from `workspace/` in a Bash call does not persist (each call restarts in `workspace/`), so the repo-root `git apply` instructions need `git -C "$(git rev-parse --show-toplevel)" apply`.
+PAPERCUT: score9 `--wait` prints the full per-corpus status grid before the delta table, so a poll costs ~30 lines of output; a `--quiet` for the not-done case would help.
