@@ -1463,9 +1463,9 @@ PAPERCUT: `tests/sub157SceneOffSubstitute.test.ts` "Substitute (player attacker)
 
 **Labs** (`tools/integration/shb4/makeLabs.py`: Omastar + Shell Bell vs Metagross, `shb4-{sc,pm,fa}-{player,opponent}-s1..8-{on,off}`, 96 files; seeds with a damage mismatch are not timing evidence). Before -> after, `labCompare.sh --match-damage`:
 - `shb4-sc-opponent-s1-on` mass 39 -> 0 (27/27 exact); `-s3`, `-s4`, `-s7`, `shb4-sc-player-s2`, `-s3`: 0 (39 / 39 / 39 / 27 / 27 SEs exact).
-- `shb4-pm-player-s2-on` (SE 14, 88 rows, cap 29) SE 152 -10 -> 0 (next hit's SE 14 stays -2, mass 215 -> 20; `shb4-pm-opponent-s1` 780 -> 90).
+- `shb4-pm-player-s2-on` (SE 14, 88 rows, cap 29) SE 152 -10 -> 0 (next hit's SE 14 stays -2, mass 215 -> 20).
 - `shb4-fa-player-s2-on` 623 -> 580: Fury Attack (mv31) has no body model (hit 1 SE 13 already -26 on the base tree) and its SE sits 6 rows after the hit command, not the row before it; SE 13 -> SE 152 is 74 vs 81, left.
-- `mhc1-sc-{player,opponent}-s1-on`: SE 13 -> SE 152 now 81 / 81 (was 81 / 82 and 81 / 83); the labs keep their own pre-existing -14 / -21 start offset (SE 12 of the Quick Attack opener), unrelated; mass 509 -> 539 only because the constant offset no longer cancels. Scene OFF (`shb4-sc-opponent-s3-off`, `shb4-pm-player-s2-off`, `mhc1-sc-player-s1-off`): exact, unchanged code.
+- `mhc1-sc-{player,opponent}-s1-on`: SE 13 -> SE 152 now 81 / 81 (was 82 / 83 player, 81 / 82 opponent); the labs keep their own pre-existing -14 / -21 start offset (SE 12 of the Quick Attack opener), unrelated; mass 509 -> 539 only because the constant offset no longer cancels. Scene OFF (`shb4-sc-opponent-s3-off`, `shb4-pm-player-s2-off`, `mhc1-sc-player-s1-off`): exact, unchanged code.
 - T2O s9106 d14 (`probe.sh 9106 on 14`): both hits' SE 152 / 228 / 102 and the next SE 13 exact (were +3 / +4).
 
 **Corpora** (score9 `shb4`, tree 862cb0735, T2Q held out; 0 missing / 0 extra everywhere; T2N / T2O vs `t2o1-m`, the rest vs `slp1`): T2N ON 4,833 -> 4,336 (-497), OFF 430 -> 425; T2O ON 5,896 -> 5,049 (-847), OFF 674 -> 667; T2Q ON 4,441 -> 4,381 (-60), OFF 288; T2X ON 575 -> 521 (-54); T2S ON 984 -> 982; every other corpus identical.
