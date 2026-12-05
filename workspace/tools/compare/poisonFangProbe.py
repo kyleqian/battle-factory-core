@@ -59,6 +59,13 @@ def main() -> None:
             if mon["species"] == 41:
                 # Chansey carrier (the T2Q seed 7342 METRONOME -> EGG BOMB user); all slots EGG BOMB so either AI side selects it.
                 mon.update({"species": 113, "nature": 0, "gender": "female", "moves": [121] * 4})
+    elif MOVE_ID == 198:
+        parties = raw_request["overrides"]["parties"]
+        for side in ("player", "opponent"):
+            mon = parties[side][0]
+            if mon["species"] == 41:
+                # Marowak carrier (Bone Rush user); all slots BONE RUSH so either AI side selects it.
+                mon.update({"species": 105, "nature": 3, "moves": [198] * 4})
     elif MOVE_ID == 158:
         parties = raw_request["overrides"]["parties"]
         for side in ("player", "opponent"):
@@ -110,6 +117,8 @@ def main() -> None:
         if MOVE_ID == 128 else
         ("gEggThrowSpriteTemplate", "gExplosionSpriteTemplate")
         if MOVE_ID == 121 else
+        ("gSpinningBoneSpriteTemplate", "gBasicHitSplatSpriteTemplate")
+        if MOVE_ID == 198 else
         ("gFangSpriteTemplate",) if MOVE_ID == 158 else
         ("gBreathPuffSpriteTemplate", "gAngerMarkSpriteTemplate") if MOVE_ID == 207 else
         ("gFangSpriteTemplate", "gPoisonBubbleSpriteTemplate"))

@@ -31,6 +31,7 @@ import {
 } from "./bite.ts";
 import { clampEffectAtAge, type ClampEffect } from "./clamp.ts";
 import { eggBombEffectAtRow, type EggBombEffect } from "./eggBomb.ts";
+import { boneRushEffectAtRow, type BoneRushEffect } from "./boneRush.ts";
 import {
   substituteAtAge,
   type SubstituteState,
@@ -2538,6 +2539,15 @@ export interface SceneOnClampConfig {
   readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
 }
 
+export interface SceneOnBoneRushConfig {
+  readonly move: "BONE_RUSH";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+  /** `gAnimMoveTurn`: the 0-based hit this body replays (every hit re-runs the whole script). */
+  readonly moveTurn: number;
+}
+
 export interface SceneOnEggBombConfig {
   readonly move: "EGG_BOMB";
   readonly attacker: SceneOnPresentationBattler;
@@ -4472,6 +4482,7 @@ export type SceneOnMoveConfig =
   | SceneOnBiteConfig
   | SceneOnClampConfig
   | SceneOnEggBombConfig
+  | SceneOnBoneRushConfig
   | SceneOnHeadbuttConfig
   | SceneOnSubmissionConfig
   | SceneOnDrillPeckConfig
@@ -4664,6 +4675,7 @@ export interface SceneOnMovePresentationState<
     | SceneOnBiteConfig
     | SceneOnClampConfig
     | SceneOnEggBombConfig
+    | SceneOnBoneRushConfig
     = SceneOnMoveConfig,
 > {
   readonly age: number;
@@ -5211,6 +5223,13 @@ export interface SceneOnBiteView extends BiteEffect {
 
 export interface SceneOnClampView extends ClampEffect {
   readonly age: number;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+}
+
+export interface SceneOnBoneRushView extends BoneRushEffect {
+  readonly age: number;
+  readonly moveTurn: number;
   readonly attacker: SceneOnPresentationBattler;
   readonly target: SceneOnPresentationBattler;
 }
@@ -6724,6 +6743,7 @@ export function createSceneOnMovePresentation<
     | SceneOnBiteConfig
     | SceneOnClampConfig
     | SceneOnEggBombConfig
+    | SceneOnBoneRushConfig
     | SceneOnHeadbuttConfig | SceneOnSubmissionConfig | SceneOnDrillPeckConfig | SceneOnApproxScriptConfig
   | SceneOnBodySlamConfig | SceneOnSlamConfig
     | SceneOnSecretPowerConfig
@@ -8721,6 +8741,22 @@ export function sceneOnClampView(
       state.config.target.geometry.side,
       state.config.target.geometry.animationCenter,
     ),
+  };
+}
+
+/** `age=0` is Bone Rush's first bone row (software state; the renderer shifts to the displayed row). */
+export function sceneOnBoneRushView(
+  state: SceneOnMovePresentationState<SceneOnBoneRushConfig>,
+): SceneOnBoneRushView {
+  if (state.config.move !== "BONE_RUSH") {
+    throw new Error(`expected BONE_RUSH presentation, got ${state.config.move}`);
+  }
+  return {
+    age: state.age,
+    moveTurn: state.config.moveTurn,
+    attacker: state.config.attacker,
+    target: state.config.target,
+    ...boneRushEffectAtRow(state.age, state.config.attacker.geometry.side, state.config.target.geometry.animationCenter),
   };
 }
 
