@@ -22,7 +22,7 @@ import { LIVE_BATTLER_X2_SCENE_OFF_INPUT, liveTrackedFrontIdleRest } from "../sr
 import type { GbaButton } from "../src/input";
 import { NO_MOVES_MESSAGE_HOLD_AT } from "../src/engine/battleCommandPresentation.ts";
 
-type Use = { move: number; attacker: number; attack: string | null; label: string | null; commands: unknown[]; nextIsInLove: boolean; nextIsAsleep: boolean };
+type Use = { move: number; attacker: number; attack: string | null; label: string | null; commands: unknown[]; nextIsInLove: boolean; nextIsAsleep: boolean; afterMetronome: boolean };
 const FRAME_BUDGET = 200000;
 const MOVE_TRANSFORM = 144;
 const MOVE_SUBSTITUTE = 164;
@@ -35,6 +35,12 @@ function usesOf(segment: any, out: Use[]) {
     const p = ev[i].payload;
     if (p.kind !== "message" || p.messageId !== "STRINGID_USEDMOVE") continue;
     const u = ev[i].provenance?.instructionExecution ?? null;
+    let afterMetronome = false;
+    for (let back = i - 1; back >= 0; back -= 1) {
+      if (ev[back].payload.kind !== "message" || ev[back].payload.messageId !== "STRINGID_USEDMOVE") continue;
+      afterMetronome = ev[back].provenance?.sourceLabel === "BattleScript_EffectMetronome";
+      break;
+    }
     const seqs = new Set<number>([ev[i].sequence]);
     let exec = u, attack: string | null = null, label: string | null = null, nextIsInLove = false, nextIsAsleep = false;
     for (let j = i + 1; j < ev.length; j++) {
@@ -57,7 +63,7 @@ function usesOf(segment: any, out: Use[]) {
     }
     // Commands without their absolute event sequence (the two scenes' segments differ by the other moves' pauses).
     const commands = cmds.filter((c) => seqs.has(c.eventSequence)).map(({ eventSequence: _s, ...c }) => c);
-    out.push({ move: p.actionSnapshot?.currentMove ?? null, attacker: p.actionSnapshot?.attacker ?? null, attack, label, commands, nextIsInLove, nextIsAsleep });
+    out.push({ move: p.actionSnapshot?.currentMove ?? null, attacker: p.actionSnapshot?.attacker ?? null, attack, label, commands, nextIsInLove, nextIsAsleep, afterMetronome });
   }
 }
 
@@ -187,7 +193,15 @@ describe("sub157: Scene OFF Substitute / Transform keep the controller move anim
       if (a.nextIsAsleep) continue;
       expect(pauses(b).map((x: any) => x.timing)).toEqual(pauses(a).map((x: any) => x.timing));
     }
-    const stripped = (u: any) => ({ ...u, commands: u.commands.filter((x: any, i: number, all: any[]) => !transitionPause(x, i, all)) });
+    // mtr1 (2026-12-05): the called move's used message after METRONOME gets Scene ON's leadFrames (u(called used) - u(attackanimation) + 6: the engine's called print was 12 / 14 rows early
+    // behind Metronome's animation). Scene OFF has no such gap: the OFF Metronome -> called print is already exact in the ROM labs (mtr1-s10-off BattleScript_EffectRoar print +0, s11 HitFromAtkString +0,
+    // s1 -2, s4 EffectStatUpAfterAtkCanceler +2; .integration/evidence/rec8/offpair), so the lead is Scene ON only and this use is compared without it.
+    const noMetronomeLead = (u: any, c: any) => {
+      if (!u.afterMetronome || c.type !== "message") return c;
+      const { leadFrames: _lead, ...rest } = c;
+      return rest;
+    };
+    const stripped = (u: any) => ({ ...u, commands: u.commands.filter((x: any, i: number, all: any[]) => !transitionPause(x, i, all)).map((c: any) => noMetronomeLead(u, c)) });
     expect(off.map(stripped)).toEqual(on.map(stripped));
   });
 

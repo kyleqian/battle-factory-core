@@ -2812,6 +2812,22 @@ function futureAttackLandingAfterTickLeadRows(events: readonly BattleKernelSeman
  * MoveEnd transition has no receipt to count from) opens 8 + u rows after the engine's 118-row print box (u = the used print's own execution: Leech Seed 2 -> +10, Harden 4 -> +12; ROM print 753 -> 881 / 2237 -> 2367).
  */
 const BERRY_CURE_CONFUSION_NEXT_USED_PRINT_ROWS = 8;
+// mtr1: after Metronome's attackanimation the ROM runs one row per script instruction up to the called move's print (waitanimation, setbyte x2, metronome, then the called script's head: attackcanceler; attackstring = 6,
+// a plain hit's goto; attackcanceler; accuracycheck; attackstring = 8); the engine's command convention (body 7 rows early) leaves the print that many + 6 rows early (6 = the 7-row lead less the row its message hold counts).
+const METRONOME_TO_CALLED_PRINT_BASE_ROWS = 6;
+function calledMoveUsedPrintAfterMetronomeLeadRows(events: readonly BattleKernelSemanticEvent[], index: number): number {
+  const event = events[index]!;
+  const used = event.provenance?.instructionExecution;
+  if (event.payload.kind !== "message" || event.payload.messageId !== "STRINGID_USEDMOVE" || used === undefined) return 0;
+  let animation: number | undefined;
+  for (let back = index - 1; back >= 0; back -= 1) {
+    const previous = events[back]!;
+    if (previous.provenance?.opcodeName === "B_SCR_OP_ATTACKANIMATION" && animation === undefined) animation = previous.provenance.instructionExecution;
+    if (previous.payload.kind !== "message" || previous.payload.messageId !== "STRINGID_USEDMOVE") continue;
+    return previous.provenance?.sourceLabel === METRONOME_SCRIPT && animation !== undefined ? used - animation + METRONOME_TO_CALLED_PRINT_BASE_ROWS : 0;
+  }
+  return 0;
+}
 function usedPrintAfterConfusionCureBerryLeadRows(events: readonly BattleKernelSemanticEvent[], index: number): number {
   const event = events[index]!;
   const used = event.provenance?.instructionExecution;
@@ -3367,14 +3383,19 @@ const NO_EFFECT_ATTACKANIMATION_HOLD_PCS: ReadonlySet<number> = new Set(
  * attack string (the PP receipt is silent) and the source puts that pause
  * within the three straight-line instructions before it.
  */
+// mtr1: BattleScript_EffectMetronome is `attackstring; pause B_WAIT_TIME_SHORT; attackanimation`: the Metronome animation starts one pause (32 rows) after the print, not on it.
+const METRONOME_SCRIPT = "BattleScript_EffectMetronome";
+const METRONOME_USED_PAUSE_HOLD_ROWS = 25;
 const STAT_DOWN_PRINT_LABEL = "BattleScript_StatDownPrintString";
 const STAT_UP_PRINT_LABEL = "BattleScript_StatUpPrintString";
 function sourcePauseUsedMoveHoldFrames(
   events: readonly BattleKernelSemanticEvent[],
   usedIndex: number,
+  sceneOn = false,
 ): number | null {
   const used = events[usedIndex]!.provenance?.instructionExecution;
   if (used === undefined) return null;
+  if (sceneOn && events[usedIndex]!.provenance?.sourceLabel === METRONOME_SCRIPT) return METRONOME_USED_PAUSE_HOLD_ROWS;
   let execution = used;
   for (let index = usedIndex + 1; index < events.length; index += 1) {
     const candidate = events[index]!;
@@ -9370,6 +9391,7 @@ export function projectBattleResolutionCommands(
           ? { leadFrames: endTurnChainLeadRows(events, index, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0) } : {}),
         ...((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 && cuteCharmAfterRecoilRows(events, index, true) > 0 ? { leadFrames: cuteCharmAfterRecoilRows(events, index, true) } : {}),
         ...(usedPrintAfterConfusionCureBerryLeadRows(events, index) > 0 ? { leadFrames: usedPrintAfterConfusionCureBerryLeadRows(events, index) } : {}),
+        ...((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 && calledMoveUsedPrintAfterMetronomeLeadRows(events, index) > 0 ? { leadFrames: calledMoveUsedPrintAfterMetronomeLeadRows(events, index) } : {}),
         ...(weatherPrintAfterConfusionCureBerryLeadRows(events, index) > 0 ? { leadFrames: weatherPrintAfterConfusionCureBerryLeadRows(events, index) } : {}),
         ...(destinyBondTookFoePrintLeadRows(events, index) > 0 ? { leadFrames: destinyBondTookFoePrintLeadRows(events, index) } : {}),
         ...(futureSightCastPrintLeadRows(event, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0) > 0 ? { leadFrames: FUTURE_SIGHT_CAST_PRINT_LEAD_ROWS } : {}),
@@ -9392,7 +9414,7 @@ export function projectBattleResolutionCommands(
             minimumFrames: 0,
             holdFrames: (usedMessageHoldFrames > 0
               ? usedMessageHoldFrames
-              : sourcePauseUsedMoveHoldFrames(events, index) ?? 0) + carryAfterGlyph,
+              : sourcePauseUsedMoveHoldFrames(events, index, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0) ?? 0) + carryAfterGlyph,
           })
           : payload.messageId === "STRINGID_RETURNMON"
             ? returnMonPursuitPause(events, index)
