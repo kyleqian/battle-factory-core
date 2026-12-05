@@ -1,11 +1,12 @@
-// hic6: the holder's heal item right after a screen's expiry print (BattleScript_SideStatusWoreOff) leads 5, not the 9-row continue lead (labs hic6-woreoff-{foe,plr}-on,
-// T2M s4742 d6 / d34, T2O s5928 d50 / s8960 d13 / d39: SE 152 +3 / +4 late).
+// hic6: held-item heal leads (Scene ON): after a screen's expiry print (BattleScript_SideStatusWoreOff) 5 not 9 (labs hic6-woreoff-*), after a burn / poison move's status icon 12 / 14 not 15 (labs hic6-{burn,psn}-*).
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import "../src/engine/monPicPixelsInstall.ts";
 import { createInitialState, tick } from "../src/engine/core.ts";
 import { traceAdvances } from "../tools/compare/traceReplay.ts";
-import { HELD_ITEM_EFFECT_AFTER_END2_PRINT_LEAD_FRAMES } from "../src/engine/battleResolutionPresentation.ts";
+import {
+  HELD_ITEM_EFFECT_AFTER_BURN_POISON_ICON_LEAD_FRAMES, HELD_ITEM_EFFECT_AFTER_END2_PRINT_LEAD_FRAMES, HELD_ITEM_EFFECT_AFTER_TOXIC_ICON_LEAD_FRAMES,
+} from "../src/engine/battleResolutionPresentation.ts";
 
 const appTracePath = "../tools/compare/appTrace.ts";
 const { labBackedStage } = (await import(/* @vite-ignore */ appTracePath)) as {
@@ -39,5 +40,22 @@ describe("hic6: heal item after SideStatusWoreOff", () => {
     const rows = commandStarts("hic6-woreoff-plr-on", "on");
     expect(rows.get("0.11")).toEqual({ type: "general-animation", start: 605 });
     expect(rows.get("0.12")).toEqual({ type: "message", start: 829 });
+  });
+});
+
+describe("hic6: heal item after a burn / poison move's status icon (Scene ON)", () => {
+  it("leads: burn / poison 12, Toxic 14", () => {
+    expect(HELD_ITEM_EFFECT_AFTER_BURN_POISON_ICON_LEAD_FRAMES).toBe(12);
+    expect(HELD_ITEM_EFFECT_AFTER_TOXIC_ICON_LEAD_FRAMES).toBe(14);
+  });
+  it("hic6-burn-plr-on: Will-O-Wisp's icon 726, the heal animation 730, its print 956 (ROM 956, first SE 152 750)", () => {
+    const rows = commandStarts("hic6-burn-plr-on", "on");
+    expect(rows.get("0.14")).toEqual({ type: "general-animation", start: 730 });
+    expect(rows.get("0.15")).toEqual({ type: "message", start: 956 });
+  });
+  it("hic6-psn-plr-on: Toxic's icon 778, the heal animation 782, its print 1010 (ROM Ret+0x7 796, first SE 152 804)", () => {
+    const rows = commandStarts("hic6-psn-plr-on", "on");
+    expect(rows.get("0.14")).toEqual({ type: "general-animation", start: 782 });
+    expect(rows.get("0.15")).toEqual({ type: "message", start: 1010 });
   });
 });

@@ -21,6 +21,11 @@ LEFTOVERS, SITRUS = 200, 142
 S = {
     "woreoff-foe": dict(player=[mon(19, 50, [69], 0, 252)] * 3, opp=[mon(113, 50, [115], LEFTOVERS)] * 3, turns=5),
     "woreoff-plr": dict(player=[mon(113, 50, [115], LEFTOVERS)] * 3, opp=[mon(19, 50, [69], 0, 252)] * 3, turns=5),
+    # shape B: the slower mon's status move (Will-O-Wisp 261 / Toxic 92) is the turn's last move; the faster holder (Belly Drum 187 halved its HP) heals right after the status icon
+    "burn-plr": dict(player=[mon(19, 50, [187], LEFTOVERS, 252)] * 3, opp=[mon(113, 50, [261])] * 3, turns=1),
+    "burn-foe": dict(player=[mon(113, 50, [261])] * 3, opp=[mon(19, 50, [187], LEFTOVERS, 252)] * 3, turns=1),
+    "psn-plr": dict(player=[mon(19, 50, [187], LEFTOVERS, 252)] * 3, opp=[mon(113, 50, [92])] * 3, turns=1),
+    "psn-foe": dict(player=[mon(113, 50, [92])] * 3, opp=[mon(19, 50, [187], LEFTOVERS, 252)] * 3, turns=1),
 }
 want = sys.argv[1:] or list(S)
 for name in want:
