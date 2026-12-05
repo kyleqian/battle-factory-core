@@ -5286,6 +5286,22 @@ function itemHealPrintAfterMissNoAnimationRows(events: readonly BattleKernelSema
   return events[before]!.payload.kind === "message" && events[before]!.provenance?.sourceLabel === "BattleScript_MoveMissed" ? ITEM_HEAL_PRINT_AFTER_MISS_NO_ANIMATION_ROWS : 0;
 }
 /**
+ * hic7 (Scene ON; ROM lab hic7-sleepwo-plr-on, T2O s8960 d32): a screen's turn-end expiry print (`BattleScript_SideStatusWoreOff`) directly after a sleep move's `UpdateEffectStatusIconRet` chain starts 16 rows
+ * after the icon's row (icon 5329 -> `MoveEnd+0x0` 5334 -> `SideStatusWoreOff+0x0` 5343 -> glyph 5345); the engine's icon, tail and two sprite commands give 15.
+ */
+const SIDE_STATUS_WORE_OFF_PRINT_AFTER_SLEEP_ICON_ROWS = 1;
+function sideStatusWoreOffPrintAfterSleepIconRows(events: readonly BattleKernelSemanticEvent[], index: number): number {
+  if (events[index]!.payload.kind !== "message" || events[index]!.provenance?.sourceLabel !== "BattleScript_SideStatusWoreOff") return 0;
+  let icon = index - 1;
+  while (icon >= 0 && events[icon]!.payload.kind !== "status-icon-update" && events[icon]!.payload.kind !== "message") icon -= 1;
+  if (icon < 1 || events[icon]!.payload.kind !== "status-icon-update" || events[icon]!.provenance?.sourceLabel !== "BattleScript_UpdateEffectStatusIconRet") return 0;
+  for (let message = icon - 1; message >= 0 && message >= icon - 4; message -= 1) {
+    if (events[message]!.payload.kind !== "message") continue;
+    return events[message]!.provenance?.sourceLabel === "BattleScript_MoveEffectSleep" ? SIDE_STATUS_WORE_OFF_PRINT_AFTER_SLEEP_ICON_ROWS : 0;
+  }
+  return 0;
+}
+/**
  * trb1 (Scene ON; ROM labs rcp2tri-{burn,freeze}-*, fbs1-{flamethrower,fireblast,icebeam,blizzard}-*, T2Z s3815 d14 Tri Attack): a neutral hit (no effectiveness message) into its Burn / Freeze secondary.
  * ROM: after `datahpupdate` (the bar's last row) `BattleScript_HitFromAtkAnimation` runs critmessage, waitmessage, resultmessage, waitmessage and `seteffectwithchance` as five one-row commands (nothing prints on a neutral non-crit hit),
  * then `BattleScript_MoveEffectBurn` / `MoveEffectFreeze` (reached through the Tri Attack random-status branch of SetMoveEffect or through the move's own BRN / FRZ effect byte) starts its `statusanimation` row: the engine's
@@ -9459,6 +9475,7 @@ export function projectBattleResolutionCommands(
           ? { leadFrames: endTurnChainLeadRows(events, index, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0) } : {}),
         ...((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 && cuteCharmAfterRecoilRows(events, index, true) > 0 ? { leadFrames: cuteCharmAfterRecoilRows(events, index, true) } : {}),
         ...((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 && itemHealPrintAfterMissNoAnimationRows(events, index) > 0 ? { leadFrames: itemHealPrintAfterMissNoAnimationRows(events, index) } : {}),
+        ...((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 && sideStatusWoreOffPrintAfterSleepIconRows(events, index) > 0 ? { leadFrames: sideStatusWoreOffPrintAfterSleepIconRows(events, index) } : {}),
         ...(usedPrintAfterConfusionCureBerryLeadRows(events, index) > 0 ? { leadFrames: usedPrintAfterConfusionCureBerryLeadRows(events, index) } : {}),
         ...((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 && calledMoveUsedPrintAfterMetronomeLeadRows(events, index) > 0 ? { leadFrames: calledMoveUsedPrintAfterMetronomeLeadRows(events, index) } : {}),
         ...(weatherPrintAfterConfusionCureBerryLeadRows(events, index) > 0 ? { leadFrames: weatherPrintAfterConfusionCureBerryLeadRows(events, index) } : {}),

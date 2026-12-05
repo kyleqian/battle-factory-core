@@ -21,6 +21,20 @@ const glyph = (data: Eng, frame: number): number => {
   return row[0] + (row[6].msgLead ?? 0);
 };
 
+describe("hic7: screen expiry print after a sleep icon (Scene ON)", () => {
+  it("hic7-sleepwo-plr-on: the SideStatusWoreOff glyph sits 1 row after its command (5343), the heal print 5430 - 2", () => {
+    const data = run("hic7-sleepwo-plr-on", "0");
+    expect(glyph(data, 5342)).toBe(5343);
+    const heal = data.cmds.find((cmd) => cmd[0] > 5342 && cmd[3] === "general-animation")!;
+    expect(heal[0]).toBe(5430);
+  }, 120000);
+
+  it("hic7-sleepwo-plr-off: no lead in Scene OFF (message glyph == command start)", () => {
+    const data = run("hic7-sleepwo-plr-off", "0", "off");
+    expect(data.cmds.some((cmd) => cmd[3] === "message" && (cmd[6].msgLead ?? 0) === 1)).toBe(false);
+  }, 120000);
+});
+
 describe("hic7: item heal after a MoveMissed without the item animation (Scene ON)", () => {
   it("hic7-fpbounce-on: heal glyph 2343, SE 171 2489, tightening print 2609, Bounce print 2725", () => {
     const data = run("hic7-fpbounce-on", "2");
