@@ -5407,6 +5407,36 @@ function cuteCharmAfterRecoilRows(events: readonly BattleKernelSemanticEvent[], 
   return 0;
 }
 /**
+ * hic7 (Scene ON; ROM labs bcm1-bounce-leftovers-plr-on, hic7-fpbounce-on, T2 s1415 d50): the Leftovers heal of a semi-invulnerable holder (a Bounce charge turn) after the foe's
+ * `BattleScript_MoveMissed` print has no HELD_ITEM_EFFECT animation event, but the script still runs `MoveEnd+0x0` -> `ItemHealHP_End2+0x0` (8 rows) -> `_Ret+0x0` -> `+0xa`: the print's
+ * first glyph is MoveEnd + 12 (2331 -> 2343), the engine's message command started on the MoveEnd row.
+ */
+const ITEM_HEAL_PRINT_AFTER_MISS_NO_ANIMATION_ROWS = 12;
+function itemHealPrintAfterMissNoAnimationRows(events: readonly BattleKernelSemanticEvent[], index: number): number {
+  const event = events[index]!;
+  if (event.payload.kind !== "message" || event.provenance?.sourceLabel !== "BattleScript_ItemHealHP_Ret") return 0;
+  let before = index - 1;
+  while (before >= 0 && events[before]!.provenance?.sourceLabel === "BattleScript_MoveEnd") before -= 1;
+  if (before < 0 || before === index - 1) return 0;
+  return events[before]!.payload.kind === "message" && events[before]!.provenance?.sourceLabel === "BattleScript_MoveMissed" ? ITEM_HEAL_PRINT_AFTER_MISS_NO_ANIMATION_ROWS : 0;
+}
+/**
+ * hic7 (Scene ON; ROM lab hic7-sleepwo-plr-on, T2O s8960 d32): a screen's turn-end expiry print (`BattleScript_SideStatusWoreOff`) directly after a sleep move's `UpdateEffectStatusIconRet` chain starts 16 rows
+ * after the icon's row (icon 5329 -> `MoveEnd+0x0` 5334 -> `SideStatusWoreOff+0x0` 5343 -> glyph 5345); the engine's icon, tail and two sprite commands give 15.
+ */
+const SIDE_STATUS_WORE_OFF_PRINT_AFTER_SLEEP_ICON_ROWS = 1;
+function sideStatusWoreOffPrintAfterSleepIconRows(events: readonly BattleKernelSemanticEvent[], index: number): number {
+  if (events[index]!.payload.kind !== "message" || events[index]!.provenance?.sourceLabel !== "BattleScript_SideStatusWoreOff") return 0;
+  let icon = index - 1;
+  while (icon >= 0 && events[icon]!.payload.kind !== "status-icon-update" && events[icon]!.payload.kind !== "message") icon -= 1;
+  if (icon < 1 || events[icon]!.payload.kind !== "status-icon-update" || events[icon]!.provenance?.sourceLabel !== "BattleScript_UpdateEffectStatusIconRet") return 0;
+  for (let message = icon - 1; message >= 0 && message >= icon - 4; message -= 1) {
+    if (events[message]!.payload.kind !== "message") continue;
+    return events[message]!.provenance?.sourceLabel === "BattleScript_MoveEffectSleep" ? SIDE_STATUS_WORE_OFF_PRINT_AFTER_SLEEP_ICON_ROWS : 0;
+  }
+  return 0;
+}
+/**
  * trb1 (Scene ON; ROM labs rcp2tri-{burn,freeze}-*, fbs1-{flamethrower,fireblast,icebeam,blizzard}-*, T2Z s3815 d14 Tri Attack): a neutral hit (no effectiveness message) into its Burn / Freeze secondary.
  * ROM: after `datahpupdate` (the bar's last row) `BattleScript_HitFromAtkAnimation` runs critmessage, waitmessage, resultmessage, waitmessage and `seteffectwithchance` as five one-row commands (nothing prints on a neutral non-crit hit),
  * then `BattleScript_MoveEffectBurn` / `MoveEffectFreeze` (reached through the Tri Attack random-status branch of SetMoveEffect or through the move's own BRN / FRZ effect byte) starts its `statusanimation` row: the engine's
@@ -9579,6 +9609,8 @@ export function projectBattleResolutionCommands(
         ...(endTurnChainLeadRows(events, index, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0) > 0
           ? { leadFrames: endTurnChainLeadRows(events, index, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0) } : {}),
         ...((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 && cuteCharmAfterRecoilRows(events, index, true) > 0 ? { leadFrames: cuteCharmAfterRecoilRows(events, index, true) } : {}),
+        ...((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 && itemHealPrintAfterMissNoAnimationRows(events, index) > 0 ? { leadFrames: itemHealPrintAfterMissNoAnimationRows(events, index) } : {}),
+        ...((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 && sideStatusWoreOffPrintAfterSleepIconRows(events, index) > 0 ? { leadFrames: sideStatusWoreOffPrintAfterSleepIconRows(events, index) } : {}),
         ...(usedPrintAfterConfusionCureBerryLeadRows(events, index) > 0 ? { leadFrames: usedPrintAfterConfusionCureBerryLeadRows(events, index) } : {}),
         ...((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 && calledMoveUsedPrintAfterMetronomeLeadRows(events, index) > 0 ? { leadFrames: calledMoveUsedPrintAfterMetronomeLeadRows(events, index) } : {}),
         ...(weatherPrintAfterConfusionCureBerryLeadRows(events, index) > 0 ? { leadFrames: weatherPrintAfterConfusionCureBerryLeadRows(events, index) } : {}),
@@ -11710,6 +11742,48 @@ export function lockedTurnAfterWeatherLoopLead(segment: BattleResolutionSegment,
 }
 
 /**
+ * hic7 (Scene ON; ROM lab hic7-fpbounce-on, T2 s1415 d50): a turn that ends in the holder's item heal printed without the HELD_ITEM_EFFECT animation (a semi-invulnerable Bounce
+ * holder after the foe's MoveMissed; itemHealPrintAfterMissNoAnimationRows) and hands over to a no-menu locked turn. The ROM's next `FocusPunchSetUp+0x0` is the heal's turn-end command + 16
+ * rows (not fpl2's animated heal) and its playanimation is fpl3's unheld one (the command 4 rows ahead of the script row, SE age 5): the pre-pass opening such a turn starts the engine's
+ * command 10 rows before the fixed turn-end + 22 handoff (the orchestrator peeks the continuation's first event) and needs no fpl2 widening. A turn that does not open with the pre-pass keeps the 22.
+ */
+export const LOCKED_CONTINUATION_AFTER_MISSED_ITEM_HEAL_PRE_PASS_TRIM_ROWS = 10;
+export function endsInItemHealAfterMissNoAnimation(previous: BattleResolutionSegment | undefined): boolean {
+  if (previous === undefined) return false;
+  const events = previous.events;
+  let lastLabel: string | undefined;
+  for (const event of events) lastLabel = event.provenance?.sourceLabel ?? lastLabel;
+  if (lastLabel === undefined || !lastLabel.startsWith("BattleScript_ItemHealHP")) return false;
+  for (let index = events.length - 1; index >= 0; index -= 1) {
+    if (events[index]!.payload.kind !== "message") continue;
+    return itemHealPrintAfterMissNoAnimationRows(events, index) > 0 && (previous.beforeRules.rulesContext.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0;
+  }
+  return false;
+}
+
+export const MISSED_ITEM_HEAL_PRE_PASS_PRINT_EXTRA_ROWS = 4;
+export const MISSED_ITEM_HEAL_PRE_PASS_ACTION_LEAD_TRIM_ROWS = 8;
+/** hic7: behind that pre-pass the tightening print sits on the ROM's row (the unheld clock's 4) and the locked action's print carries no press lead (its 8 counted the pre-pass's rows twice). */
+function missedItemHealPrePassTail(segment: BattleResolutionSegment): BattleResolutionSegment {
+  const first = segment.events[0];
+  if (first === undefined || first.provenance?.sourceLabel !== FOCUS_PUNCH_SETUP_SCRIPT || first.payload.kind !== "message") return segment;
+  const tightening = segment.commands.findIndex((command) => command.type === "message"
+    && segment.events.some((event) => event.sequence === command.eventSequence && event.payload.kind === "message" && event.payload.messageId === "STRINGID_PKMNTIGHTENINGFOCUS"));
+  if (tightening < 0) return segment;
+  const commands = segment.commands.map((command, index) => {
+    if (command.type !== "message") return command;
+    if (index === tightening) return Object.freeze({ ...command, leadFrames: (command.leadFrames ?? 0) + MISSED_ITEM_HEAL_PRE_PASS_PRINT_EXTRA_ROWS });
+    if (index === tightening + 1 && (command.leadFrames ?? 0) >= MISSED_ITEM_HEAL_PRE_PASS_ACTION_LEAD_TRIM_ROWS) {
+      const { leadFrames, ...rest } = command;
+      const trimmed = leadFrames! - MISSED_ITEM_HEAL_PRE_PASS_ACTION_LEAD_TRIM_ROWS;
+      return Object.freeze(trimmed > 0 ? { ...rest, leadFrames: trimmed } : rest);
+    }
+    return command;
+  });
+  return Object.freeze({ ...segment, commands: Object.freeze(commands) });
+}
+
+/**
  * fpl2 (Scene ON; T2 s1415 d50, ROM lab fpl2-focuspunch-forced-leftovers-on): the foe's Focus Punch pre-pass opening a turn the player's locked action takes without a
  * menu, right after an end-of-turn item heal (Leftovers `ItemHealHP_Ret`). With no press to absorb the handoff the engine's empty box starts on the ROM's `ItemHealHP_Ret+0x18`
  * healthbarupdate row and the ROM's `FocusPunchSetUp+0x0` is 14 / 15 rows after it (`End2+0x5`, then the next turn's choose-action rows), so the SE 171 sat 10 / 11 early (lab -10, T2 -11;
@@ -11719,6 +11793,7 @@ export function lockedTurnAfterWeatherLoopLead(segment: BattleResolutionSegment,
 export const FOCUS_PUNCH_PRE_PASS_FORCED_AFTER_ITEM_HEAL_ROWS = 11;
 export function forcedTurnPrePassAfterItemHeal(previous: BattleResolutionSegment | undefined, segment: BattleResolutionSegment): BattleResolutionSegment {
   if ((segment.beforeRules.rulesContext.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0) return segment;
+  if (endsInItemHealAfterMissNoAnimation(previous)) return missedItemHealPrePassTail(segment);
   let lastLabel: string | undefined;
   for (const event of previous?.events ?? []) lastLabel = event.provenance?.sourceLabel ?? lastLabel;
   if (lastLabel === undefined || !lastLabel.startsWith("BattleScript_ItemHealHP")) return segment;
