@@ -72,6 +72,8 @@ export const ONT193_SCRIPT_TAIL_FRAMES: ReadonlyMap<number, number> = new Map(Ob
   73: 3, 104: 5, 113: 6, 184: 5, 204: 6, 240: 5, 241: 6, 258: 6, 347: 4,
   // ztl1: Spikes 191 / Foresight 193 / Destiny Bond 194 / Feather Dance 297 (S-lead bodies; Charm 204, Spikes and Feather Dance are trail 0).
   191: 5, 193: 5, 194: 5, 297: 6,
+  // cnf3: Nightmare 171 (trail 0): BattleScript_NightmareWorked's waitanimation; setbyte; seteffectprimary; printstring tail is presented (10 rows).
+  171: 10,
   // bwf1: Fake Tears 313 (S-lead, trail -1: scriptTailRows 6 - 1).
   313: 5,
   // cfx1 (fpl1 / ssm1 51a5d3d23): Psych Up 244 joins the S-lead moves with the -1 trail (6 - 1): lab ztl1-psychup-player-on, body command 187 rows = ROM print 251 exact.
