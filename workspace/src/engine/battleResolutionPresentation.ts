@@ -3185,6 +3185,47 @@ function speedBoostAfterFailedHead(events: readonly BattleKernelSemanticEvent[],
   const head = events[first - 1];
   return head?.payload.kind === "message" && head.payload.messageId === "STRINGID_BUTITFAILED" && head.provenance?.sourceLabel === "BattleScript_ButItFailed";
 }
+/**
+ * sbr2 (Scene ON; labs sbr2-{absorb,giga,ingrain,lscreen,seed,yawn,protect,endure,spowder,stun,twave,toxic,wisp,leer,dig}-on): the Speed Boost after any other head starts the stat animation 6 .. 13 rows after the
+ * engine's (SE 239 ROM -6 .. -11 per head, the print 2 .. 4 rows more): `MoveEnd+0 .. SpeedBoostActivates+0x7` runs the same executions but each head's last print / icon leaves the engine's command that many rows early.
+ * Keyed by the head: a stat-change print (Protect / Endure / Leer: 8 + 2), the drain print (9 + 3), a status icon by its status (paralysis / poison 10, burn 8, sleep 11, each + 4), a Dig hole / "doesn't affect" (10 / 9, + 2),
+ * and the status / seed / drowsy / root / Light Screen prints that finish with a row-free move-animation or failed print (6 + 4).
+ */
+const SPEED_BOOST_HEAD_ROWS_ON: Readonly<Record<string, readonly [number, number]>> = {
+  STRINGID_DEFENDERSSTATROSE: [8, 2],
+  STRINGID_DEFENDERSSTATFELL: [8, 2],
+  STRINGID_PKMNENERGYDRAINED: [9, 3],
+  STRINGID_PKMNPLANTEDROOTS: [6, 4],
+  STRINGID_PKMNRAISEDSPDEF: [6, 4],
+  STRINGID_PKMNSEEDED: [6, 4],
+  STRINGID_PKMNEVADEDATTACK: [6, 4],
+  STRINGID_PKMNWASMADEDROWSY: [6, 4],
+  STRINGID_PKMNALREADYASLEEP: [6, 4],
+  STRINGID_PKMNALREADYPOISONED: [6, 4],
+  STRINGID_PKMNALREADYHASBURN: [6, 4],
+  STRINGID_PKMNDUGHOLE: [10, 2],
+  STRINGID_ITDOESNTAFFECT: [9, 2],
+};
+const SPEED_BOOST_STATUS_ICON_PAUSE_ROWS_ON: Readonly<Record<string, number>> = {
+  BattleScript_MoveEffectParalysis: 10,
+  BattleScript_MoveEffectToxic: 10,
+  BattleScript_MoveEffectPoison: 10,
+  BattleScript_MoveEffectBurn: 8,
+  BattleScript_MoveEffectSleep: 11,
+};
+function speedBoostOtherHeadRowsOn(events: readonly BattleKernelSemanticEvent[], requestAt: number): readonly [number, number] | null {
+  let first = requestAt;
+  while (first - 1 >= 0 && events[first - 1]!.payload.kind === "set-battler-sprite-visibility" && events[first - 1]!.provenance?.opcodeName === "B_SCR_OP_MOVEEND") first -= 1;
+  const head = events[first - 1];
+  if (head === undefined) return null;
+  if (head.payload.kind === "status-icon-update") {
+    const pause = SPEED_BOOST_STATUS_ICON_PAUSE_ROWS_ON[events[first - 2]?.provenance?.sourceLabel ?? ""];
+    return pause === undefined ? null : [pause, 4];
+  }
+  if (head.payload.kind !== "message") return null;
+  if (head.payload.messageId === "STRINGID_BUTITFAILED" && head.provenance?.sourceLabel === "BattleScript_PrintReflectLightScreenSafeguardString") return [6, 4];
+  return SPEED_BOOST_HEAD_ROWS_ON[head.payload.messageId] ?? null;
+}
 function insertSpeedBoostAfterPrintPause(events: readonly BattleKernelSemanticEvent[], commands: BattleResolutionPresentationCommand[], sceneOn = false): void {
   for (let index = commands.length - 1; index >= 1; index -= 1) {
     const command = commands[index]!;
@@ -3210,7 +3251,18 @@ function insertSpeedBoostAfterPrintPause(events: readonly BattleKernelSemanticEv
       const pauseRows = speedBoostAfterMissHead(events, at) ? SPEED_BOOST_AFTER_MISS_PAUSE_ROWS_ON : speedBoostAfterEffectivenessHead(events, at) ? SPEED_BOOST_AFTER_SUPER_EFFECTIVE_PAUSE_ROWS_ON
         : speedBoostAfterMultiHitPrintHead(events, at) ? SPEED_BOOST_AFTER_MULTIHIT_PRINT_PAUSE_ROWS_ON
         : speedBoostAfterFailedHead(events, at) ? SPEED_BOOST_AFTER_FAILED_PAUSE_ROWS_ON : 0;
-      if (pauseRows === 0) continue;
+      const otherHead = pauseRows === 0 ? speedBoostOtherHeadRowsOn(events, at) : null;
+      if (pauseRows === 0 && otherHead === null) continue;
+      if (otherHead !== null) {
+        commands.splice(index, 0, Object.freeze({
+          type: "move-animation" as const,
+          eventSequence: command.eventSequence,
+          battler: command.battler,
+          timing: Object.freeze({ minimumFrames: otherHead[0] }),
+        }));
+        commands[index + 1] = Object.freeze({ ...command, timing: Object.freeze({ ...command.timing, holdFrames: ((command.timing as { holdFrames?: number }).holdFrames ?? 0) + otherHead[1] }) });
+        continue;
+      }
       commands.splice(index, 0, Object.freeze({
         type: "move-animation" as const,
         eventSequence: command.eventSequence,
