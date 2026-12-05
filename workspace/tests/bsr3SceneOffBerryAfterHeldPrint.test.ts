@@ -30,4 +30,5 @@ describe("Scene OFF stat berry after a Wish heal / White Herb restore (bsr3)", (
     it(`bsr3-wish-${berry}-off: Wish heal then the foe's berry: SE 239 on the ROM row 2189`, { timeout: 180_000 }, () => expect(seFrames(`bsr3-wish-${berry}-off`, 239)).toEqual([2189]));
   }
   it("bsr3-wh-off: Overheat, White Herb, then the target's Petaya: SE 239 on the ROM row 886", { timeout: 180_000 }, () => expect(seFrames("bsr3-wh-off", 239, 2)).toEqual([886]));
+  it("bsr3-whhit-off: Overheat, White Herb (print 438), then the player's Earthquake head: SE 13 on the ROM rows 101 / 627 (was 5 late)", { timeout: 180_000 }, () => expect(seFrames("bsr3-whhit-off", 13)).toEqual([101, 627]));
 });
