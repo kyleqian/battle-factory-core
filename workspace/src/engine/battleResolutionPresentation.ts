@@ -4799,13 +4799,17 @@ function chargeChainMissLeadApplies(events: readonly BattleKernelSemanticEvent[]
   }
   return false;
 }
+/** dig2: the turn's Focus Punch set-up (`BattleScript_FocusPunchSetUp`, run before action 1) precedes a charger's opener without being a head detour of that action. */
+function chargeOpenerDetourBefore(before: BattleKernelSemanticEvent | undefined, opener: BattleKernelSemanticEvent): before is BattleKernelSemanticEvent {
+  return before !== undefined && instructionExecutionOf(before) < instructionExecutionOf(opener) && before.provenance?.sourceLabel !== FOCUS_PUNCH_SETUP_SCRIPT;
+}
 function chargeTurnOpenerExecution(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
   for (let i = index - 1; i >= 0; i -= 1) {
     const candidate = events[i]!;
     if (candidate.provenance?.sourceLabel !== CHARGE_TURN_SCRIPT) return null;
     if (candidate.payload.kind === "message" && candidate.payload.messageId === "STRINGID_EMPTYSTRING3") {
       const before = events[i - 1];
-      if (before !== undefined && instructionExecutionOf(before) < instructionExecutionOf(candidate)) return null;
+      if (chargeOpenerDetourBefore(before, candidate)) return null;
       return instructionExecutionOf(candidate);
     }
   }
@@ -4857,7 +4861,7 @@ function chargeTurnSoundLead(events: readonly BattleKernelSemanticEvent[], index
     if (candidate.payload.kind === "message" && candidate.payload.messageId === "STRINGID_EMPTYSTRING3") {
       // A charger that woke up / thawed first (s2230 Bounce, E = 79) reaches the opener after a detour presented as its own commands: E is no longer the rows to the animation.
       const before = events[i - 1];
-      if (before !== undefined && instructionExecutionOf(before) < instructionExecutionOf(candidate) && before.provenance?.sourceLabel !== "BattleScript_MoveEnd") {
+      if (chargeOpenerDetourBefore(before, candidate) && before.provenance?.sourceLabel !== "BattleScript_MoveEnd") {
         if (before.provenance?.sourceLabel === CONFUSION_HEAD_SCRIPT) return { soundAgeLeadFrames: CHARGE_TURN_AFTER_CONFUSION_SOUND_LEAD_ROWS };
         return before.provenance?.sourceLabel === WAKE_UP_SCRIPT ? { soundAgeLeadFrames: CHARGE_TURN_AFTER_WAKE_UP_SOUND_LEAD_ROWS } : {};
       }
