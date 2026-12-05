@@ -108,6 +108,9 @@ import {
   lockedHandoffAfterFoeFaintReplacementDelta,
   lockedHandoffAfterWeatherEndDelta,
   lockedHandoffAfterWishButFullHpDelta,
+  endsInItemHealAfterMissNoAnimation,
+  battleResolutionOpensWithFocusPunchPrePass,
+  LOCKED_CONTINUATION_AFTER_MISSED_ITEM_HEAL_PRE_PASS_TRIM_ROWS,
   appendBattleResolutionLockedActionContinuation,
   advanceBattleResolutionConfirmHandoff,
   appendBattleResolutionContinuation,
@@ -3516,7 +3519,9 @@ function advanceFactoryRoundBattleResolutionCore(
     : resolution.sourceDecision.kind === "switch"
       ? BATTLE_RESOLUTION_NEXT_COMMAND_HANDOFF_FRAMES - 1
       : BATTLE_RESOLUTION_NEXT_COMMAND_HANDOFF_FRAMES;
-  if (advanced.lifecycle.phaseElapsed < handoffFrames) {
+  const prePassWindow = lockedContinuation && endsInItemHealAfterMissNoAnimation(resolution.segments.at(-1))
+    && advanced.lifecycle.phaseElapsed >= handoffFrames - LOCKED_CONTINUATION_AFTER_MISSED_ITEM_HEAL_PRE_PASS_TRIM_ROWS;
+  if (advanced.lifecycle.phaseElapsed < handoffFrames && !prePassWindow) {
     return Object.freeze({
       ...state,
       battleResolutionPresentation: advanced,
@@ -3539,6 +3544,12 @@ function advanceFactoryRoundBattleResolutionCore(
       state.aiHistory,
       { stopAtFollowupTrainerBoundary: true },
     );
+    if (advanced.lifecycle.phaseElapsed < handoffFrames && !battleResolutionOpensWithFocusPunchPrePass(transitionFromDriveReceipt(receipt).events)) {
+      return Object.freeze({
+        ...state,
+        battleResolutionPresentation: advanced,
+      });
+    }
     const appended = appendBattleResolutionActionContinuation({
       resolution: advanced,
       transition: transitionFromDriveReceipt(receipt),
