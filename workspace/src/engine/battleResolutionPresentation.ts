@@ -3459,11 +3459,12 @@ function sceneOffNoHitPauseFrames(
       const following = events[index + 1];
       const used = following?.provenance?.instructionExecution;
       const seedTick = following?.payload.kind === "health-bar-update" && following.provenance?.sourceLabel === "BattleScript_LeechSeedTurnDrain";
-      if (following === undefined || used === undefined || used >= next || (following.payload.kind !== "message" && !seedTick)) return null;
+      if (following === undefined || used === undefined || used >= next) return null;
       if (seedTick) {
         const rows = next - opener + WISH_CAST_NEXT_SEED_TICK_ROWS - presented - skipped;
         return rows > 0 ? rows : null;
       }
+      if (following.payload.kind !== "message") return null;
       const weatherTick = following.provenance?.sourceLabel === "BattleScript_DamagingWeatherContinues"
         || following.provenance?.sourceLabel === "BattleScript_SandStormHailEnds";
       if (!weatherTick && following.payload.messageId !== "STRINGID_USEDMOVE") return null;
