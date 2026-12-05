@@ -307,6 +307,8 @@ export const HELD_ITEM_EFFECT_AFTER_INTIMIDATE_PLAYER_WHITE_HERB_LEAD_FRAMES = -
  * lead put SE 152 14 rows late (SE 152 / 228 / 102 and the chain +14); the White Herb variant above (lead 1 for a foe holder) is the same row count. Not measured against a player holder.
  */
 export const HELD_ITEM_EFFECT_AFTER_INTIMIDATE_HEAL_LEAD_FRAMES = 1;
+/** rcp6 (lab rcp6-intimplr-on, a foe Intimidate send-in against the PLAYER's Leftovers: ROM `ItemHealHP_Ret+0x7` SE 152 131 rows after the print, the restart lead's 146): the player's heal item launches on the script's exec row, 1 row sooner than a foe holder's. */
+export const HELD_ITEM_EFFECT_AFTER_INTIMIDATE_PLAYER_HEAL_LEAD_FRAMES = 0;
 /** cnf2 (T2N s3937 d6, ROM `BerryStatRaiseDoStatUp+0xb` -> `ItemHealHP_End2+0x0` 4 rows -> SE 152 at Ret+0x7 + 8): a foe's heal item right behind a stat berry's `removeitem`; the restart lead put SE 152 8 rows late. */
 export const HELD_ITEM_EFFECT_AFTER_STAT_UP_HEAL_LEAD_FRAMES = 7;
 function intimidateTargetBattler(events: readonly BattleKernelSemanticEvent[], message: number): number | undefined {
@@ -336,8 +338,8 @@ export function heldItemEffectAfterNonPrintPredecessorLead(events: readonly Batt
     return HELD_ITEM_EFFECT_AFTER_DRAG_IN_LEAD_FRAMES;
   }
   if (heal && baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES && before === index - 1 && previous.payload.kind === "message" && previousLabel === "BattleScript_IntimidateActivatesLoop"
-    && intimidateTargetBattler(events, before) === 1) {
-    return HELD_ITEM_EFFECT_AFTER_INTIMIDATE_HEAL_LEAD_FRAMES;
+    && intimidateTargetBattler(events, before) !== undefined) {
+    return intimidateTargetBattler(events, before) === 1 ? HELD_ITEM_EFFECT_AFTER_INTIMIDATE_HEAL_LEAD_FRAMES : HELD_ITEM_EFFECT_AFTER_INTIMIDATE_PLAYER_HEAL_LEAD_FRAMES;
   }
   if (heal && baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES && before === index - 1 && previous.payload.kind === "set-battler-item" && previousLabel === "BattleScript_BerryStatRaiseDoStatUp"
     && (events[index]!.payload as { battler?: number }).battler === 1) {
@@ -4047,6 +4049,14 @@ function itemHealAfterTracePrint(events: readonly BattleKernelSemanticEvent[], i
   while (before >= 0 && events[before]!.provenance?.sourceLabel === "BattleScript_MoveEnd") before -= 1;
   return before >= 0 && events[before]!.payload.kind === "message" && events[before]!.provenance?.sourceLabel === "BattleScript_TraceActivates";
 }
+/** rcp6 (Scene OFF, lab rcp6-intimplr-on.off: ROM Intimidate print 1059 -> heal print 1217): the player's heal item behind a foe Intimidate send-in print, 1 row less than Scene ON's lead 0. */
+export const HELD_ITEM_EFFECT_AFTER_INTIMIDATE_PLAYER_HEAL_OFF_LEAD_FRAMES = -1;
+function heldItemEffectAfterIntimidatePlayerHealOffLead(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
+  const previous = events[index - 1];
+  return events[index]!.provenance?.sourceLabel === "BattleScript_ItemHealHP_Ret" && previous?.payload.kind === "message"
+    && previous.provenance?.sourceLabel === "BattleScript_IntimidateActivatesLoop" && intimidateTargetBattler(events, index - 1) === 0
+    ? HELD_ITEM_EFFECT_AFTER_INTIMIDATE_PLAYER_HEAL_OFF_LEAD_FRAMES : null;
+}
 function heldItemEffectOffHoldFrames(
   events: readonly BattleKernelSemanticEvent[],
   messageIndex: number,
@@ -4066,7 +4076,7 @@ function heldItemEffectOffHoldFrames(
   const afterMessageLead = lead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES
     ? itemHealAfterMessageMoveEndOffLead(events, messageIndex) ?? itemHealAfterEnd2PrintOffLead(events, messageIndex) : null;
   const leadFrames = instruction.operands.map((operand) => WSH1_OFF_HOLD_LEAD[operand.expression]).find((value) => value !== undefined)
-    ?? (lead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES ? heldItemEffectAfterAsleepOffLead(events, messageIndex) ?? heldItemEffectAfterItemHealOffLead(events, messageIndex) : null)
+    ?? (lead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES ? heldItemEffectAfterAsleepOffLead(events, messageIndex) ?? heldItemEffectAfterItemHealOffLead(events, messageIndex) ?? heldItemEffectAfterIntimidatePlayerHealOffLead(events, messageIndex) : null)
     ?? afterMessageLead ?? lead;
   const effectMessageRows = lead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES ? heldItemEffectMessageToMoveEndRows(events, messageIndex) : null;
   const afterResultDelta = afterMessageLead === null && itemHealAfterResultMessage(events, messageIndex, lead) ? HELD_ITEM_AFTER_MESSAGE_LEAD_DELTA : 0;
