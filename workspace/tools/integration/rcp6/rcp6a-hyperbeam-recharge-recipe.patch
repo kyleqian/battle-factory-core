@@ -1,0 +1,30 @@
+diff --git a/workspace/src/engine/battleResolutionPresentation.ts b/workspace/src/engine/battleResolutionPresentation.ts
+index 2b4ec1408..20f844277 100644
+--- a/workspace/src/engine/battleResolutionPresentation.ts
++++ b/workspace/src/engine/battleResolutionPresentation.ts
+@@ -4420,6 +4430,8 @@ const FLC1_SHAPE_A_MOVE_IDS: ReadonlySet<number> = new Set([252]);
+ const PFT1_SHAPE_A_MOVE_IDS: ReadonlySet<number> = new Set([283]);
+ // prs1: Present (217), the damage branch (presentdamagecalculation -> HitFromAtkAnimation): the hit's 7-row script lead (attackstring exec 3 -> attackanimation exec 11) and its gap 4 are the plain hit's.
+ const PRS1_SHAPE_A_MOVE_IDS: ReadonlySet<number> = new Set([217]);
++// rcp6: Hyper Beam (63), the hit's script lead and gap 4 are the plain hit's (the body had no lead: its hit-animation command opened 5..8 rows early, every later row early with it).
++const RCP6_SHAPE_A_MOVE_IDS: ReadonlySet<number> = new Set([63]);
+ /**
+  * msc1: the shape-A multi-hit bodies (every hit) move their audible SEs with the presented lead: the table clock (calibrated on a 7-row lead) is shifted by `lead - 6`, so the SE is
+  * emitted 1 tick after its stamped ROM row, as the hit / effectiveness SE is (`MHS1_BODY_SOUND_TICK_LEAD`, `USED_MOVE_SOUND_LEAD`). Before, the stamp alone carried the `lead - 7` and play heard
+@@ -4468,7 +4480,7 @@ export function lse2BodySoundAgeShift(moveId: number, bodyLeadFrames: number | u
+ export type BodyLeadRule = "lead-table" | "shape-a" | "status-tail" | "lse2" | "s-lead" | "gap-print" | "lead-only" | "c-lead";
+ const BODY_LEAD_RULE: ReadonlyMap<number, BodyLeadRule> = new Map<number, BodyLeadRule>([
+   ...HPD4_BODY_LEAD_MOVE_IDS.map((id): [number, BodyLeadRule] => [id, "lead-table"]),
+-  ...[...HPD8_SHAPE_A_MOVE_IDS, ...LEAD2_SHAPE_A_MOVE_IDS, ...LEAD3_SHAPE_A_MOVE_IDS, ...LSE4_SHAPE_A_MOVE_IDS, ...HIT1_SHAPE_A_MOVE_IDS, ...HSW1_SHAPE_A_MOVE_IDS, ...MHS1_SHAPE_A_MOVE_IDS, ...WFB1_SHAPE_A_MOVE_IDS, ...RMP1_SHAPE_A_MOVE_IDS, ...FLC1_SHAPE_A_MOVE_IDS, ...PFT1_SHAPE_A_MOVE_IDS, ...PRS1_SHAPE_A_MOVE_IDS].map((id): [number, BodyLeadRule] => [id, "shape-a"]),
++  ...[...HPD8_SHAPE_A_MOVE_IDS, ...LEAD2_SHAPE_A_MOVE_IDS, ...LEAD3_SHAPE_A_MOVE_IDS, ...LSE4_SHAPE_A_MOVE_IDS, ...HIT1_SHAPE_A_MOVE_IDS, ...HSW1_SHAPE_A_MOVE_IDS, ...MHS1_SHAPE_A_MOVE_IDS, ...WFB1_SHAPE_A_MOVE_IDS, ...RMP1_SHAPE_A_MOVE_IDS, ...FLC1_SHAPE_A_MOVE_IDS, ...PFT1_SHAPE_A_MOVE_IDS, ...PRS1_SHAPE_A_MOVE_IDS, ...RCP6_SHAPE_A_MOVE_IDS].map((id): [number, BodyLeadRule] => [id, "shape-a"]),
+   ...[...STA5_STATUS_BODY_TAIL_ROWS.keys()].map((id): [number, BodyLeadRule] => [id, "status-tail"]),
+   ...[...LSE2_BODY_LEAD_MOVE_IDS].map((id): [number, BodyLeadRule] => [id, "lse2"]),
+   ...[...LEAD4_S_LEAD_MOVE_IDS].map((id): [number, BodyLeadRule] => [id, "s-lead"]),
+@@ -11378,6 +11390,7 @@ function sceneOnPlainHitContinuation(events: readonly BattleKernelSemanticEvent[
+   const first = events[0];
+   if (first !== undefined && first.payload.kind === "set-battler-status-data" && first.payload.battler !== lockedAction.battler && first.provenance?.opcodeName === "B_SCR_OP_ATTACKCANCELER"
+     && (wakeUpPrintExecution(events, 0) !== null || isAsleepPrintEvent(events.find((event) => event.payload.kind !== "set-battler-status-data")))) return true;
++  if (first?.payload.kind === "message" && first.payload.messageId === "STRINGID_PKMNMUSTRECHARGE") return true;
+   if (first === undefined || first.payload.kind !== "message" || first.payload.messageId !== "STRINGID_USEDMOVE") return false;
+   const attacker = first.payload.actionSnapshot?.attacker;
+   return attacker !== undefined && attacker !== lockedAction.battler;
