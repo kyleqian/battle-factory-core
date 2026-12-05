@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { createInitialState, tick } from "../src/engine/core.ts";
 import { traceAdvances } from "../tools/compare/traceReplay.ts";
-import { lockedHandoffAfterRainTickDelta } from "../src/engine/battleResolutionPresentation.ts";
+import { lockedHandoffAfterTurnEndScriptDelta } from "../src/engine/battleResolutionPresentation.ts";
 import type { BattleResolutionPresentationState } from "../src/engine/battleResolutionPresentation.ts";
 
 const appTracePath = "../tools/compare/appTrace.ts";
@@ -60,16 +60,20 @@ describe("ibl1: the locked turns after the turn-end rain tick", () => {
   it("Scene OFF sun tick (ibl1-ib-a-sun-off, ROM Ice Ball prints 30 / 464 / 887 / 1310 / 1733): the locked turns repeat every 423 rows", () => {
     expect(gaps(printStarts("ibl1-ib-a-sun-off", 0, "off", "BattleScript_EffectRollout")).slice(1)).toEqual([423, 423, 423]);
   });
-  it("lockedHandoffAfterRainTickDelta: 0 without a rain tick; -5 ON / -2 OFF after it", () => {
-    expect(lockedHandoffAfterRainTickDelta(undefined, 0)).toBe(0);
-    expect(lockedHandoffAfterRainTickDelta({ events: [{ provenance: { sourceLabel: "BattleScript_DamagingWeatherContinues" } }] } as never, 0)).toBe(0);
+  it("Scene OFF foe first after a Wish heal (ibl1-ib-c-wish-off, ROM Ice Ball prints 99 / 382 / 816 / 1098 / 1532): the gaps are 283 / 434 / 282 / 434", () => {
+    expect(gaps(printStarts("ibl1-ib-c-wish-off", 0, "off", "BattleScript_EffectRollout")).slice(0, 2)).toEqual([283, 434]);
+  });
+  it("lockedHandoffAfterTurnEndScriptDelta: 0 without a rain tick; -5 ON / -2 OFF after it", () => {
+    expect(lockedHandoffAfterTurnEndScriptDelta(undefined, 0)).toBe(0);
+    expect(lockedHandoffAfterTurnEndScriptDelta({ events: [{ provenance: { sourceLabel: "BattleScript_DamagingWeatherContinues" } }] } as never, 0)).toBe(0);
     const tick = { events: [{ provenance: { sourceLabel: "BattleScript_RainContinuesOrEnds" }, payload: { kind: "message", messageId: "STRINGID_RAINCONTINUES" } }, { provenance: {}, payload: { kind: "animation" } }] } as never;
     const stopped = { events: [{ provenance: { sourceLabel: "BattleScript_RainContinuesOrEnds" }, payload: { kind: "message", messageId: "STRINGID_RAINSTOPPED" } }] } as never;
-    expect(lockedHandoffAfterRainTickDelta(stopped, 0)).toBe(0);
-    expect(lockedHandoffAfterRainTickDelta(tick, 0)).toBe(-5);
-    expect(lockedHandoffAfterRainTickDelta(tick, 1 << 7)).toBe(-2);
+    expect(lockedHandoffAfterTurnEndScriptDelta(stopped, 0)).toBe(0);
+    expect(lockedHandoffAfterTurnEndScriptDelta(tick, 0)).toBe(-5);
+    expect(lockedHandoffAfterTurnEndScriptDelta(tick, 1 << 7)).toBe(-2);
+    expect(lockedHandoffAfterTurnEndScriptDelta({ events: [{ provenance: { sourceLabel: "BattleScript_WishComesTrue" } }] } as never, 0)).toBe(-6);
     const sun = { events: [{ provenance: { sourceLabel: "BattleScript_SunlightContinues" } }] } as never;
-    expect(lockedHandoffAfterRainTickDelta(sun, 0)).toBe(-10);
-    expect(lockedHandoffAfterRainTickDelta(sun, 1 << 7)).toBe(-2);
+    expect(lockedHandoffAfterTurnEndScriptDelta(sun, 0)).toBe(-10);
+    expect(lockedHandoffAfterTurnEndScriptDelta(sun, 1 << 7)).toBe(-2);
   });
 });

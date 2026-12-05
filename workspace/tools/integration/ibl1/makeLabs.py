@@ -30,7 +30,7 @@ def put(name, d):
     (LAB / f"ibl1-{name}.json").write_text(json.dumps(d) + "\n")
 
 
-RAIN, SUN = 240, 241
+RAIN, SUN, WISH = 240, 241, 273
 LOCK = {"ib": 301, "ro": 205}
 for scene in ("on", "off"):
     prof = f"battle-scene-{scene}"
@@ -38,7 +38,7 @@ for scene in ("on", "off"):
         fast = lmon(19, 5, mid, nature=10, evs=EVSPE)
         slow = lmon(19, 5, mid)
         for tag, locker, tgt_species, nature, ivs in (("a", fast, 213, 7, IV0), ("c", slow, 143, 0, IV)):
-            for fname, fmove in (("rain", RAIN), ("sun", SUN)):
+            for fname, fmove in (("rain", RAIN), ("sun", SUN), ("wish", WISH)):
                 tgt = lmon(tgt_species, 100, fmove, nature=nature, ivs=ivs)
                 segs = [{"frames": 2, "buttons": ["A"]}, {"frames": 18, "buttons": []}, {"frames": 2, "buttons": ["A"]}, {"frames": 2200, "buttons": []}]
                 put(f"{mname}-{tag}-{fname}-{scene}", lab(prof, [locker] * 3, [tgt] * 3, {"segments": segs}))
