@@ -1560,8 +1560,9 @@ describe("factory full-turn decision -- decision -> both actions -> end-turn -> 
       expect((rc1.battlers as Array<{ hp: number }>)[1]!.hp).toBe(869); // Ember's own chip damage + tick 1's floor(999/8)=124.
       expect((rc1.battlers as Array<{ hp: number }>)[0]!.hp).toBe(978);
       // The LAST damage precompute this turn is the end-turn tick's own (runs strictly after both actions) --
-      // floor(999/8) = 124, decoupled from Ember's own hit-chain damage roll.
-      expect(rc1.battleMoveDamage).toBe(124);
+      // floor(999/8) = 124, decoupled from Ember's own hit-chain damage roll; hpDealt keeps it. gBattleMoveDamage itself
+      // is zeroed by the end of the turn (battle_main.c:3982, rht5: a Future Sight hit's damage used to leak into the next turn).
+      expect(rc1.battleMoveDamage).toBe(0);
       expect(rc1.hpDealt).toBe(124);
       expect((rc1.party as { opponent: ReadonlyArray<{ hp: number; status1: number }> }).opponent[0]).toMatchObject({
         hp: 869,

@@ -71,6 +71,11 @@ const CASES: Array<{ name: string; covers: (f: Fixture, engine: any, cmp: any) =
     expect(foe(2, 2).rom.types).toEqual([1, 1]);
     expect([foe(2, 3).rom.partyIndex, foe(2, 3).engine.partyIndex, foe(2, 3).rom.species]).toEqual([2, 2, 219]);
   } },
+  // rht5 (docs/parity-mac/round-hunt-20261205.md): a Future Sight hit at the end of a turn leaves gBattleMoveDamage set; BattleTurnPassed zeroes it (battle_main.c:3982),
+  // so the next turn's foe Fly charge does not reach a King's Rock draw. Reverting the reset puts the engine's rng one draw ahead from that turn on.
+  { name: "future-sight-hit-turn-passed-damage", covers: (f) => {
+    expect([f.options.seed, f.options.scene]).toEqual([2020053, "on"]);
+  } },
   { name: "never-swap", covers: (f, engine) => {
     expect(engine.battles.slice(0, -1).every((b: any) => b.swapAfter?.type === "decline")).toBe(true);
     // fix 44: the draft is paid at the first win, nothing after
