@@ -58,7 +58,7 @@ describe("hic7: item heal after a MoveMissed without the item animation (Scene O
       beforeRules: { rulesContext: { hitMarker: 0 } }, events: [event(FOCUS_PUNCH_SETUP_SCRIPT)],
       commands: [{ type: "message", eventSequence: 1, timing: Object.freeze({ minimumFrames: 3 }) }],
     } as never;
-    expect((forcedTurnPrePassAfterItemHeal(previous, segment) as { commands: Array<{ timing: { minimumFrames: number } }> }).commands[0]!.timing.minimumFrames).toBe(3 + FOCUS_PUNCH_PRE_PASS_FORCED_AFTER_ITEM_HEAL_ROWS);
+    expect((forcedTurnPrePassAfterItemHeal(previous, segment) as unknown as { commands: Array<{ timing: { minimumFrames: number } }> }).commands[0]!.timing.minimumFrames).toBe(3 + FOCUS_PUNCH_PRE_PASS_FORCED_AFTER_ITEM_HEAL_ROWS);
   });
 
   it("only MoveMissed + MoveEnd + heal print qualifies, and never in Scene OFF", () => {
