@@ -8,6 +8,19 @@ report `PAPERCUT: <what>, ~<minutes lost>` in their final message.
 Delete an entry when its underlying friction is fixed; git preserves its
 history.
 
+## Worker / supervisor friction, 2026-12-04 run
+
+- **Two parallel workers fixed the same mechanism from different bases** (lst1 / sub2: Leftovers behind a Substitute + the Leech Seed drain skip): git auto-merged `src` textually into a dangling `else` and two mechanisms; the supervisor fold took ~25 min. Brief parallel steps by mechanism, not by lead, and grep the other lane's brief for shared shapes. Hits: 1.
+- **Scene ON-only timing rules break ON == OFF equality pins outside `test:gate`** (slp1 -> `sub157SceneOffSubstitute`; rcp2 b -> `playableContactAnimationLifecycle`; mtr1 recipe -> sub157 Transform): only the mid-run full suite catches them. Add sub157 / playableContactAnimationLifecycle to the brief's script-style list for any ON-only rule. Hits: 3.
+- **`labCompare.sh` swallows engine stderr** (`grep -m3 Error`): `console.error` debugging is invisible; run `b4mEngine.ts` directly (prz3, bsr1, cnf2, sid4, rcp6). Hits: 5.
+- **`labCompare.sh` has no base-tree mode**: "before" numbers need a hand-built copy of the base commit (sid4, sid3). Hits: 2.
+- **`score9.sh --wait` needs 4-10 calls of up to 590 s for 15 corpora**, and score9 base dirs can predate a later rescore (sid3's T2N copy), so `--base` must be picked by hand (sid3, sid4, bsr1, lst1). Hits: 4.
+- **`lsd194Census.sh HEAD:on` snapshots HEAD**, so a sibling's merge landing mid-step leaks into the arm; workers used `git apply -R` + `WORKTREE:` arms (sid2, cnf2). Hits: 2.
+- **The census `soundDigest` is separate from `eventsDigest`**: `rst197CensusDelta.py --digest` ignored it until sub2 added `--sound` (bsr1). Use `--digest --sound`. Hits: 1 (fixed).
+- **Copied corpus tools rewrite paths silently** (`sed 's#t2q1#t2n1#g'` hit the held-out `[t2q]` path; `runq.sh` defaults its dir to the main checkout; parallel ON queues overshoot the seed target by one) (t2n1, t2o1, t2m1). Hits: 3.
+- **`an9.sh` / `t2k20/run.sh` replay the worktree's engine, not the score9 snapshot tree**, and need a score9 dir in the worktree (t2o1, t2m1). Hits: 2.
+- **A recipe worker wrote edits into the MAIN checkout** (mtr1) and moved them back itself; the supervisor checked `git status` before merging. Hits: 1.
+
 ## Worker / supervisor friction, 2026-12-03 run
 
 - **A new live adapter leaves out-of-gate pins red** (egb1: `land97IdleLeadRows` and `liveShadowRows`, both outside `test:gate`; found by sbc1 / chn1 importer runs, fixed by the supervisor `008aff2ec` / `f7dbf8077`). Adapter briefs must name both pins and the #142 shadow-rows fixture. Hits: 2.
