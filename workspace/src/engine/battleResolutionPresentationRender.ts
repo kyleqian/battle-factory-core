@@ -3026,7 +3026,7 @@ export function createBattleResolutionPresentationRenderView(
       const castform = command.animation === "CASTFORM_CHANGE";
       effect = Object.freeze({
         type: "general-animation", battler: command.battler, animation: command.animation,
-        age: state.lifecycle.phaseElapsed - (castform ? CASTFORM_CHANGE_LEAD_FRAMES + (command.castformLeadExtra ?? 0) : GENERAL_SCRIPT_START_FRAMES[command.animation] ?? 1),
+        age: state.lifecycle.phaseElapsed - (castform ? CASTFORM_CHANGE_LEAD_FRAMES + (command.castformLeadExtra ?? 0) : (GENERAL_SCRIPT_START_FRAMES[command.animation] ?? 1) + (command.animation === "FOCUS_BAND" ? command.timing.seGateFrames ?? 0 : 0)),
         ...(castform ? { castformForm: command.castformForm ?? 0 } : {}),
         ...(state.liveMoveBattlerX2Input === undefined ? {} : { battlerX2Input: state.liveMoveBattlerX2Input }),
       });

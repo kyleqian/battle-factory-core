@@ -4529,6 +4529,28 @@ function sgs134RequestSeGate(events: readonly BattleKernelSemanticEvent[], index
   const gate = fixedRows === null ? 0 : seg127StatusSeGateRows({ songId, seAgeRows: fixedRows + drain });
   return fixedRows === 62 && moveId === String(TRIPLE_KICK_MOVE_ID) ? Math.max(TRIPLE_KICK_LATER_HIT_SE_GATE_FLOOR_ROWS, gate) : gate;
 }
+/**
+ * fbd1 (ISSUES #219; ROM T2O s6314 d5 hp 1 > 1, T2M s5712 d16 confusion 4 > 1, T2V s7770 d53 28 > 1, T2W s5281 d2): Scene ON, `playanimation B_ANIM_FOCUS_BAND` waits in the controller's
+ * IsBattleSEPlaying while the hit's effectivenesssound SE is still playing, like every other request (seg127's rule clamp(seRows - seAge, 0, 29)): SE 171 is the script's first row + 1 + gate
+ * (ROM 226 = 197 + 29, 369 = 340 + 29, 227 = 223 + 4). seAge = the rows from the SE to the script's row + 1 = FOCUS_BAND_SE_FIXED_ROWS + the bar's rows (battleHealthBarAnimationFrames; the
+ * ROM bar is that + 1 rows, 190 -> 218 for 27 hp; from === to is 0): 42 + 0 (6314), 42 + 27 (7770). A bar of 30+ rows (every survive from a high hp) closes the SE before the poll: 0.
+ */
+export const FOCUS_BAND_SE_FIXED_ROWS = 42;
+export function focusBandSeGate(events: readonly BattleKernelSemanticEvent[], index: number, field: BattleResolutionDisplayedField): number {
+  const payloads = events.map((e) => e.payload);
+  let se = -1;
+  for (let i = index - 1; i >= 0; i -= 1) {
+    if (payloads[i]!.kind === "play-se") { se = i; break; }
+  }
+  if (se < 0) return 0;
+  let barRows = 0;
+  for (const q of payloads.slice(se + 1, index)) {
+    if (q.kind === "message" || q.kind === "status-animation" || (q.kind === "animation" && q.animationId !== "HIT_ANIMATION")) return 0;
+    if (q.kind === "hp-change") barRows += battleHealthBarAnimationFrames({ maxHp: (q.battler === 0 ? field.player : field.opponent).maxHP, from: q.from, to: q.to });
+  }
+  const song = payloads[se] as Extract<(typeof payloads)[number], { kind: "play-se" }>;
+  return seg127StatusSeGateRows({ songId: song.songId, seAgeRows: FOCUS_BAND_SE_FIXED_ROWS + barRows });
+}
 function moveAnimationSeGateTiming(events: readonly BattleKernelSemanticEvent[], index: number): { seGateFrames?: number } {
   const seGate = sgs134RequestSeGate(events, index);
   return seGate > 0 ? { seGateFrames: seGate } : {};
@@ -9898,12 +9920,13 @@ export function projectBattleResolutionCommands(
       continue;
     }
     if (payload.kind === "animation" && (payload.animationId === "WISH_HEAL" || payload.animationId === "FUTURE_SIGHT_HIT" || payload.animationId === "FOCUS_BAND" || payload.animationId === "INGRAIN_HEAL")) {
+      const bandGate = payload.animationId === "FOCUS_BAND" ? focusBandSeGate(events, index, currentField) : 0;
       heldItemEffects.push({
         at: commands.length, battler: singlesBattler(payload.battler ?? -1, "general animation"), sequence: event.sequence,
         frames: payload.animationId === "WISH_HEAL" ? WISH_HEAL_COMMAND_FRAMES - (hitWishHealFollows(events, index - 3) ? WISH_HEAL_AFTER_HIT_COMMAND_EARLY_ROWS : 0)
           : payload.animationId === "INGRAIN_HEAL" ? INGRAIN_HEAL_COMMAND_FRAMES
-          : payload.animationId === "FUTURE_SIGHT_HIT" ? FUTURE_SIGHT_HIT_COMMAND_FRAMES : FOCUS_BAND_COMMAND_FRAMES,
-        afterStatus: false, animation: payload.animationId,
+          : payload.animationId === "FUTURE_SIGHT_HIT" ? FUTURE_SIGHT_HIT_COMMAND_FRAMES : FOCUS_BAND_COMMAND_FRAMES + bandGate,
+        afterStatus: false, animation: payload.animationId, ...(bandGate > 0 ? { seGate: bandGate } : {}),
       });
       continue;
     }
