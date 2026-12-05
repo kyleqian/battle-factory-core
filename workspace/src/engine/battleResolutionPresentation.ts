@@ -3707,6 +3707,25 @@ function heldItemEffectAfterPrintLead(events: readonly BattleKernelSemanticEvent
 export const HELD_ITEM_EFFECT_AFTER_BERRY_CURE_ICON_ROWS = 8;
 /** tsb1 (lab tsb1-lpt-s8-on, T2V s5090 d9): a cure berry called from a move's MoveEnd returns into MoveEnd (+0x6, +0x9 x5) before End2, so the next item heal's `_Ret+0x7` is 12 rows after the icon row (ROM BerryCureChosenStatusRet+0xf 2458 -> ItemHealHP_Ret+0x7 2470), not the end-turn path's 8. */
 export const HELD_ITEM_EFFECT_AFTER_MOVE_END_BERRY_CURE_ICON_ROWS = 12;
+/**
+ * hic6 (labs hic6-{burn,psn}-{plr,foe}-on; T2M s4742 d35 Will-O-Wisp, T2N s403 d18 Sludge Bomb, +3 late): an end-turn item heal that follows a burn / poison move's `UpdateEffectStatusIconRet`
+ * reaches `ItemHealHP_Ret+0x7` 16 rows after the icon's row (icon -> `MoveEnd+0` 5 -> `ItemHealHP_End2+0` 14 -> `_Ret+0x0` -> `_Ret+0x7`), the 15-row restart lead gave 19. Toxic's primary script
+ * (`EffectToxic`) runs 2 more rows before its MoveEnd, so its lead is 14. Scene ON only (the caller).
+ */
+export const HELD_ITEM_EFFECT_AFTER_BURN_POISON_ICON_LEAD_FRAMES = 12;
+export const HELD_ITEM_EFFECT_AFTER_TOXIC_ICON_LEAD_FRAMES = 14;
+function heldItemEffectAfterBurnPoisonIconLead(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
+  let icon = index - 1;
+  while (icon >= 0 && events[icon]!.payload.kind === "set-battler-sprite-visibility") icon -= 1;
+  if (icon < 1 || events[icon]!.payload.kind !== "status-icon-update" || events[icon]!.provenance?.sourceLabel !== "BattleScript_UpdateEffectStatusIconRet") return null;
+  for (let message = icon - 1; message >= 0 && message >= icon - 4; message -= 1) {
+    if (events[message]!.payload.kind !== "message") continue;
+    const label = events[message]!.provenance?.sourceLabel;
+    if (label === "BattleScript_MoveEffectBurn" || label === "BattleScript_MoveEffectPoison") return HELD_ITEM_EFFECT_AFTER_BURN_POISON_ICON_LEAD_FRAMES;
+    return label === "BattleScript_MoveEffectToxic" ? HELD_ITEM_EFFECT_AFTER_TOXIC_ICON_LEAD_FRAMES : null;
+  }
+  return null;
+}
 function heldItemEffectAfterStatusIconLead(
   events: readonly BattleKernelSemanticEvent[], index: number, previous: BattleResolutionPresentationCommand | undefined,
 ): number | null {
@@ -3794,6 +3813,15 @@ export const HELD_ITEM_EFFECT_AFTER_THRASH_CONFUSES_LEAD_FRAMES = 6;
 function heldItemEffectAfterThrashConfusesLead(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
   if (!CONFUSION_CURE_BERRY_SCRIPTS.has(events[index]!.provenance?.sourceLabel ?? "")) return null;
   return index > 0 && events[index - 1]!.payload.kind === "message" && events[index - 1]!.provenance?.sourceLabel === THRASH_CONFUSES_SCRIPT ? HELD_ITEM_EFFECT_AFTER_THRASH_CONFUSES_LEAD_FRAMES : null;
+}
+/**
+ * hic6 (ROM lab hic6-woreoff-{foe,plr}-on, Reflect's turn-5 expiry then the holder's Leftovers; T2M s4742 d6 / d34, T2O s5928 d50, s8960 d13 / d39, SE 152 +3 / +4 late): `BattleScript_SideStatusWoreOff` is
+ * `printstring`, `waitmessage LONG`, `end2` with nothing between the wait and the end-turn loop's item script, so the heal's `_Ret+0x7` follows the wait like the End2 shape above (lead 5). The kernel's
+ * execution counter continues across that `end2`, which made the generic chain take the 9-row CONTINUE lead (4 rows late). Scene ON only (the caller).
+ */
+function heldItemEffectAfterSideStatusWoreOffLead(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
+  const previous = index > 0 ? events[index - 1]! : null;
+  return previous?.payload.kind === "message" && previous.provenance?.sourceLabel === "BattleScript_SideStatusWoreOff" ? HELD_ITEM_EFFECT_AFTER_END2_PRINT_LEAD_FRAMES : null;
 }
 function heldItemEffectAfterSpeedBoostPrintLead(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
   const print = index > 0 ? events[index - 1]! : null;
@@ -9623,10 +9651,11 @@ export function projectBattleResolutionCommands(
         : idleWeatherEarlyRows !== undefined && baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES ? baseLead - idleWeatherEarlyRows
         : heldItemEffectAfterWeatherEndPrintLead(events, index) !== null ? heldItemEffectAfterWeatherEndPrintLead(events, index)!
         : heldItemEffectAfterThrashConfusesLead(events, index) !== null ? heldItemEffectAfterThrashConfusesLead(events, index)!
+        : heldItemEffectAfterSideStatusWoreOffLead(events, index) !== null ? heldItemEffectAfterSideStatusWoreOffLead(events, index)!
         : heldItemEffectAfterNonPrintPredecessorLead(events, index, baseLead) !== null ? heldItemEffectAfterNonPrintPredecessorLead(events, index, baseLead)!
         : baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES && heldItemEffectAfterParalysisRemoveItemLead(events, index) !== null ? heldItemEffectAfterParalysisRemoveItemLead(events, index)!
         : baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES
-          ? heldItemEffectAfterStatusIconLead(events, index, weatherPrevious) ?? heldItemEffectAfterSpeedBoostPrintLead(events, index) ?? heldItemEffectAfterEnd2PrintLead(events, index)
+          ? heldItemEffectAfterBurnPoisonIconLead(events, index) ?? heldItemEffectAfterStatusIconLead(events, index, weatherPrevious) ?? heldItemEffectAfterSpeedBoostPrintLead(events, index) ?? heldItemEffectAfterEnd2PrintLead(events, index)
             ?? heldItemEffectAfterEndTurnTailLead(events, index, tickBarRows) ?? heldItemEffectAfterPrintLead(events, index) ?? heldItemEffectAfterAsleepLead(events, index) ?? heldItemEffectAfterYawnSleepLead(events, index) ?? heldItemEffectAfterItemHealLead(events, index) ?? baseLead
         : baseLead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && events[index - 1]?.provenance?.sourceLabel === "BattleScript_RainContinuesOrEnds" && heldItemEffectAfterEndTurnTailLead(events, index) !== null
           ? heldItemEffectAfterEndTurnTailLead(events, index)!
