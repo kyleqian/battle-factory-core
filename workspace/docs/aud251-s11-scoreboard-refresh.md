@@ -1938,3 +1938,44 @@ Lab generator `tools/integration/hic7/mklabs.py` (from `wtl1-rain-player-on.json
 PAPERCUT: the probe window of `probeq.sh` cut the span at 1500 frames, so late windows needed a rerun with a larger `--span`.
 PAPERCUT: labCompare cannot set PP, so a forced-Struggle (NoMovesLeft) shape has no lab; foe-side labs cannot control the AI's move choice.
 PAPERCUT: `--reuse-rom` silently reruns the ROM when the lab file / probe scripts hash changed ("found no ROM capture" is printed but the run continues), so an engine-only regression pass is slower than it looks.
+
+## cnf4
+
+Step cnf4 (ts lane, base master `e01dfc8e1`, commit `4b436c45d`) fixed dig2 shape D and found why the "does it apply to every move after a confusion end" question has a narrower answer. Presentation / sound timing only.
+
+**Mechanism.** A battler whose confusion ends first in the turn and who then runs a **locked continuation turn** (second turn of Dig / Fly / Bounce, Rollout / Ice Ball, Thrash / Outrage) has no menu of its own, so the engine's first command (the "snapped out of its confusion" head, `BattleScript_MoveUsedIsConfusedNoMore`, exec 3) sits on the press while the ROM script runs 6 (press) + exec + 1 rows later (the lkc1 "6 + u + 1" lead). The head was 10 rows early, and `TWO_TURN_AFTER_CONFUSION_PRINT_ROWS` (68) then made the gap to the Dig used print 6 rows too long. A normal AI-chosen turn (lab `cnf4-confend-tackle-s{3,4,5}-on`) is exact at the head in both scenes: **the -10 does not apply to every move after a confusion end**. A player-side locked turn (no press) was not measured and is unchanged.
+
+**Rules** (`src/engine/battleResolutionPresentation.ts`):
+- `confusionEndedHeadOfLockedTurnLead` (Scene ON only): head of a foe's locked turn, `leadFrames = 6 + instructionExecution + 1`. A head right after a `BattleScript_MoveEnd` (hih1, T2 s8108 d12, the action-transition path) keeps no lead.
+- `TWO_TURN_AFTER_FIRST_CONFUSION_PRINT_ROWS = 74` for a first-in-turn foe head (68 stays for the hih1 case, pinned by `tests/hih1ConfusionEndedHead.test.ts`). The second-turn used-print gap rule is extended to Scene OFF for this shape only (OFF head was already exact; the gap was 6-7 rows long).
+
+**Labs** (`labCompare.sh --match-damage`, `ENGINE_RNG_SEED=2`; ROM seed 3 is fixed and `--match-damage` does not align a confusion duration, so the engine seed is looped by hand):
+
+| lab | before | after |
+|---|---|---|
+| `dig2-confend-dig-on` | mass 29: head -10, used print -4, SE 141 / 13 / 16 -4 | mass 17: head, used print and SEs exact (rest is the Dig strike body, not this step) |
+| `dig2-confend-dig` Scene OFF counterpart | mass 14 | **0** |
+| `cnf4-confend-fly-s3-on` / `bounce-s3-on` | head -10, gap +6 | head and gap exact; OFF mass 14 / 16 -> 0 |
+| `cnf4-confend-rollout-s3-on`, `icebl-s3-on` | head -9 | head exact (the later rows are not timing evidence: NOSEED, no damage alignment) |
+| `cnf4-confend-thrash-l30-s{3,5}-on` | head -10 | head exact |
+| `cnf4-confend-tackle-s{3,4,5}-on` | exact | unchanged (control) |
+
+Lab generator: `tools/integration/cnf4/mklab.py NAME m1,m2,m3,m4 SEED [FOE_LEVEL]` (four move ids; derives from `dig2-confend-dig-on.json`).
+
+**Corpora** (`SCORE9_HELDOUT=t2q score9.sh cnf4 both`, snapshot of `4b436c45d`; base = `cnf4base`, a clean snapshot of `e01dfc8e1`, run for this step because `cnf3b` is a worktree snapshot of `4c130a282` and predates the dig2 / trap merges): **0 extra, missing unchanged (T2M ON 4)**. Every corpus +0 except T2L ON mass 2,855 -> 2,787 (**-68**, exact +16) and T2L OFF 1,298 -> 1,270 (**-28**, exact +2). Tuning sum incl. T2P + T2N + T2O + T2M + T2L: ON 22,555 (was 22,623), OFF 4,008 (was 4,036). T2Q held out ON 3,121 / OFF 288 unchanged. Evidence `.integration/evidence/cnf4/score9-delta.md`, `.integration/evidence/score9/{cnf4,cnf4base}`.
+
+**Census** 0..199 both scenes (`lsd194Census.sh e01dfc8e1:on e01dfc8e1:off 4b436c45d:on 4b436c45d:off`, 2 jobs, `rst197CensusDelta.py --digest --sound`): eventsDigest and errors identical **200 / 200 in both scenes**, 0 type-sequence changes, byte-identical shards 2/2, soundDigest changed on **0 seeds** (the shape does not occur in seeds 0..199). Evidence `.integration/evidence/cnf4/census/` (no tree copies kept).
+
+**Tests**: new `tests/cnf4ConfusionEndedLockedHead.test.ts` (labs replayed through `b4mEngine.ts` with `ENGINE_RNG_SEED=2`: Dig ON message commands 1163 / 1279 and SE 141 / 13 / 16 at 1347 / 1385 / 1601; Fly / Bounce 1163 / 1279; Rollout / Ice Ball 1163 / 1278; OFF head 1173 and the strike animation start 1307 / 1307 / 1311; both constants pinned); the full importer set of the changed src file (271 files, 3 chunks, all green); `randomRoundSoak*`, `lbrd`, `iu120RowsMirror`, `sub157SceneOffSubstitute`, cnf* / slp1 / dig2 / mtr1, ais2 / ais5 / hse2 / aud252 / land97IdleLeadRows / liveShadowRows (28 files, 292 tests) green with no re-pin; `npm run typecheck` green; `npm run test:gate` 361 files / 2,851 tests green.
+
+**Items 2 and 3 (probed from stored evidence, no code change)**:
+- **T2M 7921 d10 Thrash SE 176 (-10)** is not a separate mechanism: in the stored probe the whole window after the Dig second turn is already -9 (shape B, press-phase), and the Thrash `ThrashConfuses` status animation sits at ROM exec 487 / SE 490 against ENG 469 / 480, i.e. -9 carried + -1. The confusion-ended head rule does not apply (the `ThrashConfuses` script runs at the action end, after the other battler's move).
+- **T2M 777 d5 (-3)**: the shift appears between the faint SE (+1) and the confusion SE 176 (-3) in `an-t2m/attr-on.json` (res5); still unprobed (a ROM probe needs a score9 `on/<corpus>` dir via `T2K4_T2_DIR`). No damage-aligned Thrash lab exists (`--match-damage` NOSEED up to seed 1500).
+- **End-turn Nightmare tick SE 121**: in T2L 2144 d19 and 9558 d11 the tick follows an **ItemHeal tail** (prev `gen:102` SE_SHINY): the print already starts 8 rows early (ENG 852 vs ROM 860) and the status animation 9 rows early, so it is the item-heal tail's carried -8 (hic7's domain), not `NightmareTurnDmg`'s own lead (ctp1 labs are exact at +2). 9558 d10 (previous event a hit animation, mass 10) is the only candidate for an independent -10; not probed.
+
+**Left**: (1) 777 d5 probe and 9558 d10 probe (one ROM probe each, `tools/integration/t2k4/probe.sh`); (2) the Nightmare tick after the item-heal tail goes with hic7; (3) shape B (press-phase) still owns 7921 d10; (4) a player-side locked turn after a confusion end (no press) is unmeasured.
+
+PAPERCUT: the brief's generic closing line ("npm test and npm run build green, PROGRESS.md updated") contradicts the step rules (never the full npm test / build, no PROGRESS entry); the generic line should be dropped for steps.
+PAPERCUT: `labCompare.sh --match-damage` cannot align a Thrash / Tackle lab to a first-in-turn confusion duration (NOSEED); a `--engine-seed N` passthrough that is printed in the SUMMARY would remove the hand loop over `ENGINE_RNG_SEED`.
+PAPERCUT: `b4mEngine.ts` has no default output path, so the obvious first call writes to /tmp, which the evidence rules forbid; it should default to `.integration/evidence/<step>/`.
+PAPERCUT: `tools/battle-lab` validation says "moves must contain four move IDs" only after the lab is built; `mklab` style generators would benefit from a one-line schema check message naming the lab file.
