@@ -259,11 +259,14 @@ export function itemKnockoffCommandFrames(battler: 0 | 1, seGate: number): numbe
  */
 export const TURN_TRAP_SE_FIXED_ROWS = 54;
 export const TURN_TRAP_AFTER_PRINT_LEAD_ROWS = 10;
+/** cnf3 (T2L s5096 d2): the end-turn damaging-weather hit's bar -> `WrapTurnDmg+0x7`: the loop's `+0x35`, Increment, the next battler's `+0x0`, Increment, ContinuesEnd, WrapTurnDmg rows (exec = bar end + 14 on the ROM; the engine's command opened on the bar's end). */
+export const TURN_TRAP_AFTER_WEATHER_HIT_LEAD_ROWS = 14;
 function turnTrapAfterPrintLeadRows(events: readonly BattleKernelSemanticEvent[], index: number): number {
   for (let back = index - 1; back >= 0; back -= 1) {
     const previous = events[back]!;
     if (previous.payload.kind === "set-battler-sprite-visibility" && previous.provenance?.opcodeName === "B_SCR_OP_MOVEEND") continue;
     if (previous.payload.kind === "status-icon-update") continue;
+    if (previous.payload.kind === "hp-change" && previous.provenance?.sourceLabel === "BattleScript_DamagingWeatherLoop") return previous.payload.battler === 0 ? TURN_TRAP_AFTER_WEATHER_HIT_LEAD_ROWS : 0;
     return previous.payload.kind === "message" ? TURN_TRAP_AFTER_PRINT_LEAD_ROWS : 0;
   }
   return 0;
