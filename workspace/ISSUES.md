@@ -113,6 +113,7 @@ Hydro Pump / Cosmic Power / Calm Mind / Encore / Hypnosis / Blizzard, ROM hp com
   the attacker-holder heal after its own hit (T2O s7803 d4), player-side heal holders after Intimidate / a stat berry, heads after `ButItFailed` (-5 .. -12), Dream Eater heads, the
   opponent-replacement Intimidate SE 245 on a faint-replacement + Spikes send-in (T2S s6683 d6), Fury Attack's body and SE in a Shell Bell loop, Metronome chains (T2N s6853), Razor Wind
   charge turn (T2O s9106 d7), Bounce miss -> Night Shade (T2N s4112 d27), Toxic -3 / HAIL_CONTINUES +3 / Confusion SE 176 -4 after a faint-replacement send-in (T2O s1034 / s4669 / s8960).
+  Post-freeze T2M (t2m1): 4 missing ON rows = a METRONOME -> BONE RUSH turn (SE 187 / 166; METRONOME-only bodies silent by the 2026-11-21 trial decision), and the Metronome pre-animation pause ~25 frames early (T2M s4742, T2N s6853).
 - **Bodies measured, not landed (lse3, docs/hpd1-hp-hold.md "lse3"):** Absorb +10, Mega Drain +8, Counter +5, Revenge +8, Recycle +4, Razor Wind charge / unleash +8 / +9 (+ ~5 turn-end rows of a
   locked continuation), Pound / Scratch / Tackle (+13 / +12 / +21; phy1m: outsideFactory, reachable only through Metronome; every Factory body is live in play, but 63.6 % of body commands have no audited lead, +6 .. +14 rows: `docs/phy1m-nonlive-bodies.md`), Wish (+14: the generic action-transition rows that `actionTransitionPauseFrames` drops in Scene ON
   when the anchor is the used print). hpf3 re-pinned Absorb / Revenge / Recycle / Razor Wind windows that these bodies now dominate.
