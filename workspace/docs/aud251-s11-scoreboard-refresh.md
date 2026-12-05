@@ -1706,3 +1706,53 @@ Commits (src + its test patch together, in order): **mtr1 `df619811e`**, **rcp6a
 **Tests:** all 295 files that import `battleResolutionPresentation.ts` or pin Hyper Beam / `iu120Rows` ran on the full stack (one re-pin, above), plus 77 (soak, lbrd, slp1*, iu120RowsMirror, the Intimidate / asleep / Metronome pin files, the tool-as-script files that cover these shapes) and `npm run test:gate` (361 files) and `npm run typecheck`. Per-recipe commits were gated on their own tests + the pin files for their shape (mtr1 also the full 241-file importer set); the full importer set ran once on the final stack, not once per recipe.
 
 **Left:** Bone Rush's 4 SE rows (T2M); the Scene OFF Metronome -> called print stays within +-2 rows (no rule); the player-holder stat-berry shape of rcp6b (no corpus window, no lab); engine bodies for Metronome-called moves with no adapter; called-move hit / miss divergence on mtr1 labs s57 / s34 / s12 / s2 / s7.
+
+## t2l1 (2026-12-05, integration lane): T2L, a fourth fresh 28-seed tuning corpus; T2L totals on `e10601960`; T2N + T2O + T2M + T2L ranked leads
+
+Measurement and tools only: `git diff e10601960 -- src tests` is empty. Totals are scored on `e10601960` (score9 snapshot `ef3540ee5f5ea00b`, srcTree `2018f89257c7c69512065bc75a35d9f817a252fa`, run dir `t2l1-t2l`, `SCORE9_HELDOUT=t2q`). Window analysis (`an9.sh`, probes) runs on this worktree's engine, whose `src/` equals `e10601960`.
+
+### The draw
+
+`tools/integration/t2l1/drawSeeds.py` is the t2m1 tool with `random.Random(20261212)`; it also skips every **T2M** literal seed and the 852 seeds in `excluded-candidates.txt` (t2m1's list plus every seed named in any corpus dir, rejected ones included). `runq.sh` is t2m1's recipe (`T2L_DIR`), one ON queue and one OFF queue under `nice -n 10`, oracle ON :8012 / OFF :8014. The copied tools were diffed against t2m1 (paths and corpus lists only; the held-out `[t2q]` path is untouched). The draw was checked against all corpora by set intersection (0 overlap).
+
+- T2L seeds (28 per scene, ON = OFF): 4426 4984 4664 2579 7982 8871 217 1364 2144 6005 7608 3800 8070 6168 4830 9558 1609 8341 7102 8996 8051 4375 5096 9462 1554 1489 9164 2928.
+- Zero rejects, one ON queue, no overshoot.
+- Evidence: `.integration/evidence/t2l1/` (corpus under `corpus/`; main checkout copy as well).
+
+### score9
+
+`score9/{score9.sh,table.py}`: T2L is a tuning corpus (`DIR[t2l]=t2l1/corpus`); `table.py` adds a sixth sum "tuning corpora incl. T2P + T2N + T2O + T2M + T2L (no T2Q)". `tests/score9Snapshot.test.ts` passes.
+
+### T2L on `e10601960`
+
+| corpus | scene | exact | offset | missing | extra | mass |
+|---|---|---:|---:|---:|---:|---:|
+| T2L (28) | ON | 4,790 | 1,329 | 0 | 0 | 4,852 |
+| T2L (28) | OFF | 967 | 222 | 0 | 0 | 1,298 |
+
+**Parity rows (the gate): 0 missing, 0 extra, ON and OFF.** Four-corpus mass on the same engine: ON 22,848 (T2N 4,224, T2O 4,277, T2M 9,495, T2L 4,852), OFF 2,697 (385 + 496 + 518 + 1,298). T2L OFF's mass is dominated by the Rollout chain of s6005 d1 (rsl2, excluded below). Metronome windows also occur in T2L (s4375 d11 / d27, about 1,300 with Hail / Spider Web follow-ons): Metronome now recurs in T2M, T2N and T2L (mtr1 is the landing recipe).
+
+### Ranked leads (T2N + T2O + T2M + T2L)
+
+Exclusions (`tools/integration/t2l1/rank2.py`): every window of a decision containing a Metronome window or a called-move follow-on, Hyper Beam windows (rcp6a), and the t2k27 classes (faint chain, Ingrain gen:142, Skill Swap, Sing, CHARM / gen:148, Double Team, Ice Ball / Rollout incl. T2L s6005 d1, bgm). rcp6b (player heal after foe Intimidate) and rcp6c (asleep head after a failure anchor) shapes are left out of the leads by hand. ON pool 295 windows, kept 211 (own + tail 10,396; excluded Metronome 15,057, t2k27 3,062); OFF 86 windows, kept 59 (800; excluded t2k27 2,420). Mass is own + tail (tails double-counted). Probe captures: `.integration/evidence/t2l1/an-{t2l,t2m,t2n,t2o}/p/{on,off}/SEED-dN.cmp.txt`.
+
+1. **Confusion head SE 176 -10 (ON)**: after Woke up / a confusion-causing move the engine starts the confusion status animation 10 frames early. ROM `BattleScript_MoveUsedWokeUp` -> `BattleScript_MoveUsedIsConfused+0x3` (print at 408) -> `+0xc` ex1 at 492 and SE 176 at 495; ENG status-animation cmd 0.10 at 482, SE 176 at 485. T2L 2144 d12 (own 110), d14 (own 310, windows labelled by the preceding Sludge Bomb), d19 (own 60); T2M 7921 d10, 777 d5; T2L 1609 d4. Recurs in T2L and T2M. Site: the confusion head (`MOVE_EFFECT_CONFUSION_SCRIPT` presentation lead, around line 2033 in the engine). Lab shape: a confused foe or player attacking after Woke up, and a Thrash / Outrage confusion end. Expected: -500 to -900. (t2m1 had it only as a footnote under lead 7; T2L promotes it.)
+2. **Held-item heal SE `gen:152` +3..+6 (ON)**: about 15 windows in all four corpora, own about 400 (T2N 403 d18 +3, T2O 9300 d7 +6, T2M 4742 d6 / d35 +3, T2L 8996 d9, 1609 d9). ROM `ItemHealHP_Ret+0x0` then SE 152 at 586 vs ENG 590 (T2L 8996 d9). Recurs in all four corpora and **confirms t2m1 lead 5**. Expected -300 to -400.
+3. **Dig first / second turn (ON)**: T2L 1489 d14 -4, 8070 d14 / d2 +6, T2M 7921 d10 -9, T2N 7298 d21 +3 (ROM `BattleScriptFirstChargingTurn`); 3 corpora, own + tail about 450. Expected -250 to -450. Solar Beam / Razor Wind / Fly (t2m1 lead 7) do not recur in T2L.
+4. **Leech Seed tick `gen:180` (ON, sign mixed)**: +3 / +11 T2L 8070, +5 T2N 3143, +4 T2M 4742, -4 x8 T2O 5928 after gen:179, -5 T2L 7102 d15 / d19. All four corpora, about 600 of mass. ROM `LeechSeedTurnDrain+0x7`, SE 180 at 1160 vs ENG 1171. Partly confirms t2m1 lead 6 (the + side); the -4 / -5 side after gen:179 / a body needs its own step. Expected -250 to -400 per sign.
+5. **TURN_TRAP `gen:155` -10 (ON)**: T2L 5096 d2 / d3, T2M 1698 d6 (3480 d28 too); ROM `WrapTurnDmg+0x7`, the engine plays the trap SE 10 frames early. 2 corpora, mass about 150.
+6. **`stat:239@stats-change` early SE (ON)**: -6 x5 T2M 4963 d17-d21 (own 6, tail 40-67), -8 / -10 / -11 in T2L 2928 d7 / d8 / d13, 7102 d6, -5 T2O 9106 d16. Recurs in T2L, T2M, T2O; mass 257. Same site as OFF lead 8's berry stat SE.
+7. **Post-weather-tick head (ON, +4)**: T2M 4963 d0 only (Aerial Ace / Bubble Beam after `gen:127`, own + tail 1,839); T2L has no `gen:127` head. Not recurring, so **t2m1 lead 4 is not confirmed**; the one-seed mass stays top of the raw ranking.
+8. **OFF: the ctl-hit head and `stat:239`**: `ctl-hit:13@move-animation` +4 / +5 after an Intimidate `stat:245` (T2L 8996 d10, 5096 d21; T2O 9300 d0; T2N 3937 d0), `ctl-hit:13@hit-animation` +17 / -5 / -3 (T2M 3375 d44 / d47; T2O 9106 d7 / d9), and `stat:239` -12 / -13 (T2L 7102 d6, 2928 d8) beside -38 / -39 (T2O 9300 d7, T2M 8103 d12). 3 corpora, OFF mass about 340 of 800 kept. Expected OFF mass -100 to -250.
+
+Also seen once (not leads): `gen:189` / `gen:197` T2L 1609 (-9..-19, mass about 250, T2M 5824 d3 -4 weak); `gen:176` +3..+9 on T2M 4963 / 7918 / 6261 / 7921 (cry after send-in).
+
+**t2m1 leads 4-8 against T2L**: 4 (post-weather head) not confirmed; 5 (gen:152) confirmed; 6 (gen:180) partly confirmed (+ side recurs, signs mixed); 7 (charge moves) only the Dig part confirmed; 8 (OFF stat:239 / ctl-hit head) partly confirmed (T2L -12 / -13, +4 / +5; the -38 / -39 and +17 rows are not in T2L). Lead 3 (Bone Rush): T2L has 0 missing rows.
+
+### Verification / not run
+
+Ran: `npx vitest run tests/score9Snapshot.test.ts`, `git diff e10601960 -- src tests` (empty), the t2l1 copies of `an9.sh` / `probes.sh` / `rank.py` / `pool.py` / `rank2.py`. Not run: test:gate, build, census, full npm test.
+
+PAPERCUT: `sed` rewriting the corpus map in a copied `an9.sh` silently turned `[t2m]=` into the new corpus; only a diff against the previous copy caught it. A corpus map as one data table would remove the sed.
+PAPERCUT: each draw copies 12 tools and edits corpus lists in five files by hand (`T2L1_CORPORA`, SRC map, score9 DIR / table); a single corpora list would shrink the step.
+PAPERCUT: probe output labels a confusion head by the preceding move's name (windows on the "Sludge Bomb" row), so the confusion lead is invisible in rank output without opening a probe.
