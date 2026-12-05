@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """ibl1 labs: the player's locked Ice Ball (301) / Rollout (205) chain with a weather / damaging foe (T2M s4963 d0: +4 rows per locked turn in Scene ON).
-Same damage-matchable shape as rsl2 (a level-5 Rattata locker against a level-100 target) but the target uses RAIN (Rain Dance, weather tick at every turn end) or SUN (Sunny Day, 241); the rs-* labs open with the player's own Rain Dance so the rain stops after the locked chain's fourth turn.
+Same damage-matchable shape as rsl2 (a level-5 Rattata locker against a level-100 target) but the target uses RAIN (Rain Dance, weather tick at every turn end) or SUN (Sunny Day, 241).
 usage: makeLabs.py  (run from workspace/; writes tools/battle-lab/ibl1-*-{on,off}.json)"""
 import copy
 import json
@@ -43,9 +43,3 @@ for scene in ("on", "off"):
                 segs = [{"frames": 2, "buttons": ["A"]}, {"frames": 18, "buttons": []}, {"frames": 2, "buttons": ["A"]}, {"frames": 2200, "buttons": []}]
                 put(f"{mname}-{tag}-{fname}-{scene}", lab(prof, [locker] * 3, [tgt] * 3, {"segments": segs}))
 
-                if fname == "rain" and mname == "ib":
-                    opener = lmon(19, 5, mid, nature=locker["nature"], evs=locker["evs"])
-                    opener["moves"] = [RAIN, mid, mid, mid]
-                    rs = [{"frames": 2, "buttons": ["A"]}, {"frames": 18, "buttons": []}, {"frames": 2, "buttons": ["A"]}, {"frames": 700, "buttons": []},
-                          {"frames": 2, "buttons": ["A"]}, {"frames": 18, "buttons": []}, {"frames": 2, "buttons": ["RIGHT"]}, {"frames": 4, "buttons": []}, {"frames": 2, "buttons": ["A"]}, {"frames": 2600, "buttons": []}]
-                    put(f"rs-{tag}-{scene}", lab(prof, [opener] * 3, [tgt] * 3, {"segments": rs}))

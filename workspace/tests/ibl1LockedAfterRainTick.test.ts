@@ -63,7 +63,9 @@ describe("ibl1: the locked turns after the turn-end rain tick", () => {
   it("lockedHandoffAfterRainTickDelta: 0 without a rain tick; -5 ON / -2 OFF after it", () => {
     expect(lockedHandoffAfterRainTickDelta(undefined, 0)).toBe(0);
     expect(lockedHandoffAfterRainTickDelta({ events: [{ provenance: { sourceLabel: "BattleScript_DamagingWeatherContinues" } }] } as never, 0)).toBe(0);
-    const tick = { events: [{ provenance: { sourceLabel: "BattleScript_RainContinuesOrEnds" } }, { provenance: {} }] } as never;
+    const tick = { events: [{ provenance: { sourceLabel: "BattleScript_RainContinuesOrEnds" }, payload: { kind: "message", messageId: "STRINGID_RAINCONTINUES" } }, { provenance: {}, payload: { kind: "animation" } }] } as never;
+    const stopped = { events: [{ provenance: { sourceLabel: "BattleScript_RainContinuesOrEnds" }, payload: { kind: "message", messageId: "STRINGID_RAINSTOPPED" } }] } as never;
+    expect(lockedHandoffAfterRainTickDelta(stopped, 0)).toBe(0);
     expect(lockedHandoffAfterRainTickDelta(tick, 0)).toBe(-5);
     expect(lockedHandoffAfterRainTickDelta(tick, 1 << 7)).toBe(-2);
     const sun = { events: [{ provenance: { sourceLabel: "BattleScript_SunlightContinues" } }] } as never;

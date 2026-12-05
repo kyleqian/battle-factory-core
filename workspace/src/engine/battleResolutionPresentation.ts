@@ -11712,11 +11712,12 @@ export function lockedHandoffAfterWeatherEndDelta(previous: BattleResolutionSegm
 export const LOCKED_CONTINUATION_AFTER_RAIN_TICK_TRIM_ROWS = 5;
 export const LOCKED_CONTINUATION_AFTER_SUN_TICK_TRIM_ROWS = 10;
 export const LOCKED_CONTINUATION_AFTER_WEATHER_TICK_TRIM_ROWS_SCENE_OFF = 2;
-/** ROM labs ibl1-{ib,ro}-{a,c}-sun-{on,off}: `BattleScript_SunlightContinues` (printstring, waitmessage, `B_ANIM_SUN_CONTINUES`, end2) is the same shape; Scene ON leaves 10 rows (9 foe first) per locked turn, Scene OFF 2 / 1 like the rain tick. */
+/** The rain-stopped print (no animation, the SandStormHailEnds shape) is not measured and keeps the fixed handoff. ROM labs ibl1-{ib,ro}-{a,c}-sun-{on,off}: `BattleScript_SunlightContinues` (printstring, waitmessage, `B_ANIM_SUN_CONTINUES`, end2) is the same shape; Scene ON leaves 10 rows (9 foe first) per locked turn, Scene OFF 2 / 1 like the rain tick. */
 export function lockedHandoffAfterRainTickDelta(previous: BattleResolutionSegment | undefined, hitMarker: number): number {
   let lastLabel: string | undefined;
   for (const event of previous?.events ?? []) lastLabel = event.provenance?.sourceLabel ?? lastLabel;
   const rain = lastLabel === "BattleScript_RainContinuesOrEnds" || lastLabel === "BattleScript_RainContinuesOrEndsEnd";
+  if (rain && !(previous?.events ?? []).some((event) => event.provenance?.sourceLabel === "BattleScript_RainContinuesOrEnds" && event.payload.kind === "message" && event.payload.messageId === "STRINGID_RAINCONTINUES")) return 0;
   if (!rain && lastLabel !== "BattleScript_SunlightContinues") return 0;
   if ((hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0) return -LOCKED_CONTINUATION_AFTER_WEATHER_TICK_TRIM_ROWS_SCENE_OFF;
   return -(rain ? LOCKED_CONTINUATION_AFTER_RAIN_TICK_TRIM_ROWS : LOCKED_CONTINUATION_AFTER_SUN_TICK_TRIM_ROWS);
