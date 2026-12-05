@@ -1,6 +1,6 @@
 // ibl1 (docs/aud251-s11-scoreboard-refresh.md "ibl1"): the player's locked Ice Ball turns after the turn-end rain tick (BattleScript_RainContinuesOrEnds). ROM rows of labs ibl1-ib-{a,c}-rain-{on,off}
 // (Rattata Ice Ball into a Rain Dance foe): the used print of each locked turn repeats every 557 rows (locker first, Scene ON) / 558 (foe first, Rain Dance's print first) / 424 / 425 (Scene OFF);
-// the engine's fixed handoff made every gap 5 / 4 / 2 / 1 longer. Three locked turns each. No emulator.
+// the engine's fixed handoff made every gap 5 / 4 / 2 / 1 longer (sun tick: 10 / 9 ON, 2 / 1 OFF). Three locked turns each. No emulator.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { createInitialState, tick } from "../src/engine/core.ts";
@@ -51,11 +51,23 @@ describe("ibl1: the locked turns after the turn-end rain tick", () => {
   it("Scene OFF foe first (ibl1-ib-c-rain-off, ROM Rain Dance prints 30 / 461 / 886 / 1311 / 1736): the locked turns repeat every 425 rows", () => {
     expect(gaps(printStarts("ibl1-ib-c-rain-off", 0, "off", "BattleScript_EffectRainDance")).slice(1)).toEqual([425, 425, 425]);
   });
+  it("Scene ON sun tick, locker first (ibl1-ib-a-sun-on, ROM Ice Ball prints 30 / 760 / 1352 / 1944): the locked turns repeat every 592 rows", () => {
+    expect(gaps(printStarts("ibl1-ib-a-sun-on", 0, "on", "BattleScript_EffectRollout")).slice(1)).toEqual([592, 592]);
+  });
+  it("Scene ON sun tick, foe first (ibl1-ib-c-sun-on, ROM Sunny Day prints 30 / 761 / 1354 / 1947): the locked turns repeat every 593 rows", () => {
+    expect(gaps(printStarts("ibl1-ib-c-sun-on", 0, "on", "BattleScript_EffectSunnyDay")).slice(1)).toEqual([593, 593]);
+  });
+  it("Scene OFF sun tick (ibl1-ib-a-sun-off, ROM Ice Ball prints 30 / 464 / 887 / 1310 / 1733): the locked turns repeat every 423 rows", () => {
+    expect(gaps(printStarts("ibl1-ib-a-sun-off", 0, "off", "BattleScript_EffectRollout")).slice(1)).toEqual([423, 423, 423]);
+  });
   it("lockedHandoffAfterRainTickDelta: 0 without a rain tick; -5 ON / -2 OFF after it", () => {
     expect(lockedHandoffAfterRainTickDelta(undefined, 0)).toBe(0);
     expect(lockedHandoffAfterRainTickDelta({ events: [{ provenance: { sourceLabel: "BattleScript_DamagingWeatherContinues" } }] } as never, 0)).toBe(0);
     const tick = { events: [{ provenance: { sourceLabel: "BattleScript_RainContinuesOrEnds" } }, { provenance: {} }] } as never;
     expect(lockedHandoffAfterRainTickDelta(tick, 0)).toBe(-5);
     expect(lockedHandoffAfterRainTickDelta(tick, 1 << 7)).toBe(-2);
+    const sun = { events: [{ provenance: { sourceLabel: "BattleScript_SunlightContinues" } }] } as never;
+    expect(lockedHandoffAfterRainTickDelta(sun, 0)).toBe(-10);
+    expect(lockedHandoffAfterRainTickDelta(sun, 1 << 7)).toBe(-2);
   });
 });

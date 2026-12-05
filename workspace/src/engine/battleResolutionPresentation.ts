@@ -11710,12 +11710,16 @@ export function lockedHandoffAfterWeatherEndDelta(previous: BattleResolutionSegm
  * the fixed handoff left every row of the next locked turn 5 late and the drift grew by 5 (locker first) / 4 (foe first) per locked turn in Scene ON and by 2 / 1 in Scene OFF (no animation row; the trim is 2 there); the foe-first turn's first print therefore gets one lead row back in `lockedTurnPrintLead` (the handoff cannot know the order).
  */
 export const LOCKED_CONTINUATION_AFTER_RAIN_TICK_TRIM_ROWS = 5;
-export const LOCKED_CONTINUATION_AFTER_RAIN_TICK_TRIM_ROWS_SCENE_OFF = 2;
+export const LOCKED_CONTINUATION_AFTER_SUN_TICK_TRIM_ROWS = 10;
+export const LOCKED_CONTINUATION_AFTER_WEATHER_TICK_TRIM_ROWS_SCENE_OFF = 2;
+/** ROM labs ibl1-{ib,ro}-{a,c}-sun-{on,off}: `BattleScript_SunlightContinues` (printstring, waitmessage, `B_ANIM_SUN_CONTINUES`, end2) is the same shape; Scene ON leaves 10 rows (9 foe first) per locked turn, Scene OFF 2 / 1 like the rain tick. */
 export function lockedHandoffAfterRainTickDelta(previous: BattleResolutionSegment | undefined, hitMarker: number): number {
   let lastLabel: string | undefined;
   for (const event of previous?.events ?? []) lastLabel = event.provenance?.sourceLabel ?? lastLabel;
-  if (lastLabel !== "BattleScript_RainContinuesOrEnds" && lastLabel !== "BattleScript_RainContinuesOrEndsEnd") return 0;
-  return -((hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 ? LOCKED_CONTINUATION_AFTER_RAIN_TICK_TRIM_ROWS_SCENE_OFF : LOCKED_CONTINUATION_AFTER_RAIN_TICK_TRIM_ROWS);
+  const rain = lastLabel === "BattleScript_RainContinuesOrEnds" || lastLabel === "BattleScript_RainContinuesOrEndsEnd";
+  if (!rain && lastLabel !== "BattleScript_SunlightContinues") return 0;
+  if ((hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0) return -LOCKED_CONTINUATION_AFTER_WEATHER_TICK_TRIM_ROWS_SCENE_OFF;
+  return -(rain ? LOCKED_CONTINUATION_AFTER_RAIN_TICK_TRIM_ROWS : LOCKED_CONTINUATION_AFTER_SUN_TICK_TRIM_ROWS);
 }
 /**
  * lkr2 (ROM labs lkr2-wish-{iceball,rollout}-{on,off}, T2V s192 d13): the player's locked turn (no menu) right after `BattleScript_WishButFullHp` ("<mon>'s wish came true!" on a full-HP mon,
