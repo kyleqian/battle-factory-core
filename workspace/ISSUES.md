@@ -107,6 +107,12 @@ Hydro Pump / Cosmic Power / Calm Mind / Encore / Hypnosis / Blizzard, ROM hp com
 - **2026-12-03/04 run** (`docs/aud251-s11-scoreboard-refresh.md` "rec6" .. "bdy1", rankings "t2k25" / "t2k26"): eleven tuning corpora ON / OFF 9,805 -> 8,083 / 1,517 -> 1,404, held-out T2Q
   4,708 -> 4,528 / 337 (0 missing / 0 extra everywhere; ~83 % ON / 63 % OFF of the rest is |step| <= 2). Open, ranked in the handoff "Next work": the rcp2 / rcp3 recipes (crit -> Knock Off, multi-hit non-final crit,
   silent proc before a trap tick), Rock Blast -> Dig, Rest as a first action after a charge turn, Triple Kick crits, the defrost turn (D4).
+- **2026-12-04/05 run** (`docs/aud251-s11-scoreboard-refresh.md` "rec7" .. "sid4", rankings "t2k27" / "t2n1" / "t2o1"): two FRESH tuning corpora T2N / T2O (28 seeds each) showed the
+  eleven older ones were mined down (82 % D4 there, 9 % on fresh seeds). Final engine `e10601960`: eleven older tuning ON / OFF 8,083 -> 7,803 / 1,404 -> 1,339, T2N 5,439 -> 4,224 / 522 -> 385, T2O
+  5,896 -> 4,277 / 674 -> 496, held-out T2Q 4,528 -> 4,381 / 337 -> 288 (0 missing / 0 extra everywhere; T2N's 4 extra SE 239 behind a Substitute fixed by bsr1). Open (sections' "Left"):
+  the attacker-holder heal after its own hit (T2O s7803 d4), player-side heal holders after Intimidate / a stat berry, heads after `ButItFailed` (-5 .. -12), Dream Eater heads, the
+  opponent-replacement Intimidate SE 245 on a faint-replacement + Spikes send-in (T2S s6683 d6), Fury Attack's body and SE in a Shell Bell loop, Metronome chains (T2N s6853), Razor Wind
+  charge turn (T2O s9106 d7), Bounce miss -> Night Shade (T2N s4112 d27), Toxic -3 / HAIL_CONTINUES +3 / Confusion SE 176 -4 after a faint-replacement send-in (T2O s1034 / s4669 / s8960).
 - **Bodies measured, not landed (lse3, docs/hpd1-hp-hold.md "lse3"):** Absorb +10, Mega Drain +8, Counter +5, Revenge +8, Recycle +4, Razor Wind charge / unleash +8 / +9 (+ ~5 turn-end rows of a
   locked continuation), Pound / Scratch / Tackle (+13 / +12 / +21; phy1m: outsideFactory, reachable only through Metronome; every Factory body is live in play, but 63.6 % of body commands have no audited lead, +6 .. +14 rows: `docs/phy1m-nonlive-bodies.md`), Wish (+14: the generic action-transition rows that `actionTransitionPauseFrames` drops in Scene ON
   when the anchor is the used print). hpf3 re-pinned Absorb / Revenge / Recycle / Razor Wind windows that these bodies now dominate.
