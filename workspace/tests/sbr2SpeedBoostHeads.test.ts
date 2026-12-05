@@ -45,3 +45,29 @@ describe("sbr2: Speed Boost after other heads (Scene ON), ROM SE 239 rows", () =
     }, 180000);
   }
 });
+
+// Scene OFF (labs sbr2-*-off): ROM SE 239 rows. A status icon head was 11 .. 13 rows early (the OFF dispatch rows never ran after an icon), the print heads 1 .. 3.
+import { runLab } from "./helpers/sub3LabRun.ts";
+
+const ROM_SE_239_OFF: Record<string, number[]> = {
+  "sbr2-absorb-off": [101, 611, 1435, 1945],
+  "sbr2-dig-off": [101, 447, 1435, 1810, 2781, 3127],
+  "sbr2-ingrain-off": [101, 464, 1435, 1780],
+  "sbr2-leer-off": [101, 537, 1435, 1871],
+  "sbr2-lscreen-off": [101, 473, 1435, 1788],
+  "sbr2-seed-off": [101, 491, 1435, 1831],
+  "sbr2-wisp-off": [101, 472, 1435, 1798],
+  "sbr2-toxic-off": [101, 476, 1435, 1827],
+};
+
+describe("sbr2: Speed Boost after other heads (Scene OFF), ROM SE 239 rows", () => {
+  for (const [name, rows] of Object.entries(ROM_SE_239_OFF)) {
+    it(`${name}: ${rows.join(", ")}`, { timeout: 180000 }, () => {
+      expect(runLab(name, "off").se.get(239)).toEqual(rows);
+    });
+  }
+  it("sbr2-spowder-off / sbr2-stun-off: the sleep / paralysis icon heads on ROM 471 / 501", { timeout: 180000 }, () => {
+    expect(runLab("sbr2-spowder-off", "off").se.get(239)?.[1]).toBe(471);
+    expect(runLab("sbr2-stun-off", "off").se.get(239)?.[1]).toBe(501);
+  });
+});

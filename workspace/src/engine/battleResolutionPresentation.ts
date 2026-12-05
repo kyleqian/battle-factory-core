@@ -3226,6 +3226,38 @@ function speedBoostOtherHeadRowsOn(events: readonly BattleKernelSemanticEvent[],
   if (head.payload.messageId === "STRINGID_BUTITFAILED" && head.provenance?.sourceLabel === "BattleScript_PrintReflectLightScreenSafeguardString") return [6, 4];
   return SPEED_BOOST_HEAD_ROWS_ON[head.payload.messageId] ?? null;
 }
+/**
+ * sbr2 (Scene OFF; labs sbr2-*-off, the execution-anchored rows below): the Speed Boost after a status icon head (the first MoveEnd's previous event is `status-icon-update`, not a print) was 11 .. 13 rows
+ * early (the formula never ran); with it the engine is still 3 .. 5 rows early after the icon (paralysis / Toxic 5, sleep 4, burn 3), and 1 .. 3 rows after the print heads below (drain / Dig hole 3, "doesn't affect" 2, a
+ * Leech Seed / root / Light Screen / stat-fall / burn print 1).
+ */
+const SPEED_BOOST_STATUS_ICON_EXTRA_ROWS_OFF: Readonly<Record<string, number>> = {
+  BattleScript_MoveEffectParalysis: 5,
+  BattleScript_MoveEffectToxic: 5,
+  BattleScript_MoveEffectBurn: 3,
+  BattleScript_MoveEffectSleep: 4,
+};
+const SPEED_BOOST_HEAD_EXTRA_ROWS_OFF: Readonly<Record<string, number>> = {
+  STRINGID_PKMNENERGYDRAINED: 3,
+  STRINGID_PKMNDUGHOLE: 3,
+  STRINGID_ITDOESNTAFFECT: 2,
+  STRINGID_PKMNPLANTEDROOTS: 1,
+  STRINGID_PKMNRAISEDSPDEF: 1,
+  STRINGID_PKMNSEEDED: 1,
+  STRINGID_PKMNEVADEDATTACK: 1,
+  STRINGID_DEFENDERSSTATFELL: 1,
+  STRINGID_PKMNALREADYHASBURN: 1,
+  STRINGID_PKMNALREADYASLEEP: 1,
+  STRINGID_PKMNALREADYPOISONED: 1,
+};
+function speedBoostOtherHeadExtraRowsOff(events: readonly BattleKernelSemanticEvent[], firstMoveEnd: number): number {
+  const head = events[firstMoveEnd - 1];
+  if (head === undefined) return 0;
+  if (head.payload.kind === "status-icon-update") return SPEED_BOOST_STATUS_ICON_EXTRA_ROWS_OFF[events[firstMoveEnd - 2]?.provenance?.sourceLabel ?? ""] ?? 0;
+  if (head.payload.kind !== "message") return 0;
+  if (head.payload.messageId === "STRINGID_BUTITFAILED" && head.provenance?.sourceLabel === "BattleScript_PrintReflectLightScreenSafeguardString") return 1;
+  return SPEED_BOOST_HEAD_EXTRA_ROWS_OFF[head.payload.messageId] ?? 0;
+}
 function insertSpeedBoostAfterPrintPause(events: readonly BattleKernelSemanticEvent[], commands: BattleResolutionPresentationCommand[], sceneOn = false): void {
   for (let index = commands.length - 1; index >= 1; index -= 1) {
     const command = commands[index]!;
@@ -3284,7 +3316,7 @@ function insertSpeedBoostAfterPrintPause(events: readonly BattleKernelSemanticEv
     while (!afterSpeedBoostPrint && first - 1 >= 0 && events[first - 1]!.payload.kind === "set-battler-sprite-visibility" && events[first - 1]!.provenance?.opcodeName === "B_SCR_OP_MOVEEND") first -= 1;
     if (berry && !afterSpeedBoostPrint && events[first]!.provenance?.opcodeName !== "B_SCR_OP_MOVEEND") continue;
     const beforeMoveEnd = events[first - 1];
-    if (first === at || beforeMoveEnd?.payload.kind !== "message") continue;
+    if (first === at || (beforeMoveEnd?.payload.kind !== "message" && !(!berry && beforeMoveEnd?.payload.kind === "status-icon-update"))) continue;
     const moveEndExecution = berry ? 0 : events[first]!.provenance?.instructionExecution;
     const requestExecution = request.provenance?.instructionExecution;
     if (moveEndExecution === undefined || requestExecution === undefined) continue;
@@ -3294,7 +3326,7 @@ function insertSpeedBoostAfterPrintPause(events: readonly BattleKernelSemanticEv
       if (previous.type !== "sprite-visibility" && !(berry && previous.type === "stat")) break;
       presented += previous.timing?.minimumFrames ?? 0;
     }
-    const rows = requestExecution - moveEndExecution + (afterSpeedBoostPrint ? BERRY_AFTER_SPEED_BOOST_PRINT_ROWS : berry ? BERRY_AFTER_PRINT_DISPATCH_ROWS : SPEED_BOOST_AFTER_PRINT_DISPATCH_ROWS + (beforeMoveEnd.provenance?.sourceLabel === "BattleScript_MultiHitPrintStrings" ? SPEED_BOOST_AFTER_MULTIHIT_PRINT_EXTRA_ROWS : 0) + (speedBoostAfterEffectivenessHead(events, at) ? SPEED_BOOST_AFTER_SUPER_EFFECTIVE_EXTRA_ROWS_OFF : 0) + (speedBoostAfterFailedHead(events, at) ? SPEED_BOOST_AFTER_FAILED_EXTRA_ROWS_OFF : 0)) - presented;
+    const rows = requestExecution - moveEndExecution + (afterSpeedBoostPrint ? BERRY_AFTER_SPEED_BOOST_PRINT_ROWS : berry ? BERRY_AFTER_PRINT_DISPATCH_ROWS : SPEED_BOOST_AFTER_PRINT_DISPATCH_ROWS + (beforeMoveEnd.provenance?.sourceLabel === "BattleScript_MultiHitPrintStrings" ? SPEED_BOOST_AFTER_MULTIHIT_PRINT_EXTRA_ROWS : 0) + (speedBoostAfterEffectivenessHead(events, at) ? SPEED_BOOST_AFTER_SUPER_EFFECTIVE_EXTRA_ROWS_OFF : 0) + (speedBoostAfterFailedHead(events, at) ? SPEED_BOOST_AFTER_FAILED_EXTRA_ROWS_OFF : 0) + speedBoostOtherHeadExtraRowsOff(events, first)) - presented;
     if (rows <= 0) continue;
     commands.splice(index, 0, Object.freeze({
       type: "move-animation" as const,
