@@ -112,4 +112,41 @@ describe("score9 frozen snapshot", () => {
     expect(a.mass.t2.on).toBe(7);
     expect(score9(repo, "--wait a3 --base nosuch").status).toBe(2);
   }, 120000);
+  it("--status returns at once: pending / running while the driver lives, done at the end, DEAD when the driver is gone; --tree takes a worktree path", () => {
+    const repo = makeRepo();
+    const out = (n: string) => join(repo.w, `.integration/evidence/score9/${n}`);
+    expect(score9(repo, "--status nosuch").status).toBe(1);
+    mkdirSync(join(repo.ev, "t2x1/corpus"), { recursive: true });
+    expect(score9(repo, "st1 on --corpora t2,t2x").status).toBe(0);
+    let r = score9(repo, "--status st1");
+    expect(r.status, r.stderr).toBe(0);
+    expect(r.stdout).toContain("state=running driver=alive");
+    expect(r.stdout).toMatch(/cells: 0 done, 1 running, 0 FAILED, 0 DEAD, 1 pending \(of 2\)/);
+    expect(r.stdout).toMatch(/^t2 +ON: running \(running since /m);
+    expect(r.stdout).toMatch(/^t2x +ON: pending/m);
+    writeFileSync(repo.gate, "");
+    expect(score9(repo, "--wait st1 60").status).toBe(1); // t2x: the fake scorer aligns 25 seeds, T2X expects 12
+    r = score9(repo, "--status st1");
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain("driver=dead");
+    expect(r.stdout).toMatch(/cells: 1 done, 0 running, 1 FAILED, 0 DEAD, 0 pending/);
+    // a driver that died mid-cell: state still "running", a stale "running since" cell, no live pid
+    writeFileSync(join(out("st1"), "state"), "running\n");
+    writeFileSync(join(out("st1"), "cells/t2-on.status"), "running since 00:00:00Z\n");
+    r = score9(repo, "--status st1");
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain("state=running driver=dead");
+    expect(r.stdout).toMatch(/0 done, 0 running, 1 FAILED, 1 DEAD/);
+
+    // --tree PATH == --tree <HEAD of that path>
+    const first = sh("git rev-parse HEAD", repo.root).stdout.trim();
+    writeFileSync(join(repo.w, "src/marker.txt"), "42\n");
+    expect(score9(repo, `wt1 on --corpora t2 --tree ${repo.root}`).status).toBe(0);
+    const wt = waitDone(repo, "wt1");
+    expect(wt.snapshot).toMatchObject({ mode: "snapshot", commit: first, diffSha256: "none" });
+    expect(wt.mass.t2.on).toBe(7);
+    r = score9(repo, `wt2 on --corpora t2 --tree ${join(tmpdir())}`);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain("not a git worktree");
+  }, 120000);
 });
