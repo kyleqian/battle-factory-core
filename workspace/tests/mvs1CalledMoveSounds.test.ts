@@ -90,6 +90,9 @@ describe("the sound timing table (tools/extract/extract-anim-sound-timing.ts)", 
   it("Egg Bomb: SE_M_TAIL_WHIP on row 6, then the egg's five SE_M_SELF_DESTRUCTs on rows 32..52 (gEggThrowSpriteTemplate, AnimThrowProjectile D = 25)", () => {
     expect(variantOf(121, 0, 1).map((op) => `${op.frame}:${op.id}`)).toEqual(["6:167", "32:177", "37:177", "42:177", "47:177", "52:177"]);
   });
+  it("Bone Rush: SE_M_BONEMERANG on row 9, then SE_M_HORN_ATTACK 14 rows later (gSpinningBoneSpriteTemplate, AnimBoneHitProjectile D = 15)", () => {
+    expect(variantOf(198, 0, 1).map((op) => `${op.frame}:${op.id}`)).toEqual(["9:187", "23:166"]);
+  });
   it("Leech Life and Aeroblast (no adapter) keep their full script rows", () => {
     expect(variantOf(141, 0, 1).map((op) => `${op.frame}:${op.id}`)).toEqual(["35:180", "67:142", "73:142", "79:142", "85:142", "91:142", "97:142", "103:142", "109:142", "162:179"]);
     expect(variantOf(177, 0, 1).map((op) => `${op.frame}:${op.id}`)).toEqual([...Array.from({ length: 20 }, (_, i) => `${47 + 5 * i}:143`), "166:136"]);
@@ -107,6 +110,19 @@ describe("ROM labs: ours equals the ROM's SE rows", () => {
       const ours = seRows(ourLab(rom).events, ids);
       expect(rowsOf(ours)).toEqual(rowsOf(romRows));
       expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
+    });
+  }
+  // bnr1: Bone Rush (METRONOME -> BONE RUSH in T2M seed 4742): the live adapter now emits the body's SE_M_BONEMERANG and SE_M_HORN_ATTACK; the direct lab's first hit
+  // sits on the ROM's SE spacing (14 rows) and pans. The first hit's two SEs are 9 rows early on the multi-hit route's lead (the single-hit Egg Bomb labs are exact).
+  for (const side of ["player", "opp"] as const) {
+    it(`mvs1-bonerush-${side}-on: hit 1's SE_M_BONEMERANG and SE_M_HORN_ATTACK (14 rows apart) on the ROM's pans`, () => {
+      const rom = fixture(`mvs1-bonerush-${side}-on`);
+      const ids = [187, 166];
+      const romRows = seRows(rom.events, ids);
+      expect(romRows.map((e) => e.id)).toEqual([187, 166]);
+      const ours = seRows(ourLab(rom).events, ids).slice(0, 2);
+      expect(rowsOf(ours)).toEqual(rowsOf(romRows));
+      expect(ours[1]!.frame - ours[0]!.frame).toBe(romRows[1]!.frame - romRows[0]!.frame);
     });
   }
   for (const side of ["player", "opponent"] as const) {
