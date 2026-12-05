@@ -4031,6 +4031,8 @@ function heldItemEffectAfterAsleepOffLead(events: readonly BattleKernelSemanticE
 /** wsh1: the controller lead replacing the held-item leads (15 / 9) for the other two print-after-playanimation sites (ROM-measured: Wish 36 = its 36 executions, Focus Band 40 = 38 + 2). */
 /** fbd2: Scene OFF Focus Band: ROM FocusBandActivates+0x0 -> print first glyph is 35 rows (Pausex20 33 + the print's ex2 + 1), not 40; the print's hold is 5 longer (ROM glyph -> MoveEnd 105 = 36 typed + 64 + 5), so the next command stays where it was. Labs wsh1-fb-off / fbd3-rs-s17-off print +5 -> 0. */
 export const FOCUS_BAND_OFF_HOLD_TO_PRINT_ROWS = 5;
+/** fbd2: Scene ON, ROM Focus Band print -> the hit chain's effectiveness / crit message (HitFromAtkAnimation+0xf) is 3 rows longer than the engine's (T2 s4235 d2: print exact at the 125 command, next print ENG 465 / ROM 468; lab fbd3-rs-s17-on -3 after the 125; wsh1-fb-on's next action is exact, not touched). */
+export const FOCUS_BAND_ON_PRINT_HOLD_ROWS = 3;
 const WSH1_OFF_HOLD_LEAD: Readonly<Record<string, number>> = { B_ANIM_WISH_HEAL: 0, B_ANIM_FOCUS_BAND: 2 - FOCUS_BAND_OFF_HOLD_TO_PRINT_ROWS, B_ANIM_INGRAIN_HEAL: 0, B_ANIM_TURN_TRAP: 0 };
 /** wsh1: Scene OFF's Pausex20 before the hit, ROM-measured on tools/battle-lab/wsh1-fs-off.json (the previous message's own wait is already presented). */
 const FUTURE_SIGHT_HIT_OFF_HOLD_FRAMES = 42;
@@ -9793,8 +9795,9 @@ export function projectBattleResolutionCommands(
                 if (payload.messageId === "STRINGID_HITXTIMES" && multiHitResultBeforeHitsPrint(events, index - 1) && multiHitLoopSceneOff(events, index) && !nextMessageIsActionHead(events, index)) {
                   return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: Math.max(0, timing.holdFrames - MULTI_HIT_RESULT_TO_HITS_PRINT_ROWS) });
                 }
-                if ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 && event.provenance?.sourceLabel === "BattleScript_FocusBandActivates") {
-                  return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + FOCUS_BAND_OFF_HOLD_TO_PRINT_ROWS });
+                if (event.provenance?.sourceLabel === "BattleScript_FocusBandActivates") {
+                  const sceneOff = (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0;
+                  return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + (sceneOff ? FOCUS_BAND_OFF_HOLD_TO_PRINT_ROWS : events[index + 1]?.provenance?.sourceLabel === "BattleScript_HitFromAtkAnimation" && events[index + 1]!.payload.kind === "message" ? FOCUS_BAND_ON_PRINT_HOLD_ROWS : 0) });
                 }
                 if (payload.messageId === "STRINGID_PKMNTOOKFOE" && event.provenance?.sourceLabel === "BattleScript_DestinyBondTakesLife") {
                   return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + DESTINY_BOND_PRINT_HOLD_ROWS });
