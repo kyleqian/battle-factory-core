@@ -3795,6 +3795,15 @@ function heldItemEffectAfterThrashConfusesLead(events: readonly BattleKernelSema
   if (!CONFUSION_CURE_BERRY_SCRIPTS.has(events[index]!.provenance?.sourceLabel ?? "")) return null;
   return index > 0 && events[index - 1]!.payload.kind === "message" && events[index - 1]!.provenance?.sourceLabel === THRASH_CONFUSES_SCRIPT ? HELD_ITEM_EFFECT_AFTER_THRASH_CONFUSES_LEAD_FRAMES : null;
 }
+/**
+ * hic6 (ROM lab hic6-woreoff-{foe,plr}-on, Reflect's turn-5 expiry then the holder's Leftovers; T2M s4742 d6 / d34, T2O s5928 d50, s8960 d13 / d39, SE 152 +3 / +4 late): `BattleScript_SideStatusWoreOff` is
+ * `printstring`, `waitmessage LONG`, `end2` with nothing between the wait and the end-turn loop's item script, so the heal's `_Ret+0x7` follows the wait like the End2 shape above (lead 5). The kernel's
+ * execution counter continues across that `end2`, which made the generic chain take the 9-row CONTINUE lead (4 rows late). Scene ON only (the caller).
+ */
+function heldItemEffectAfterSideStatusWoreOffLead(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
+  const previous = index > 0 ? events[index - 1]! : null;
+  return previous?.payload.kind === "message" && previous.provenance?.sourceLabel === "BattleScript_SideStatusWoreOff" ? HELD_ITEM_EFFECT_AFTER_END2_PRINT_LEAD_FRAMES : null;
+}
 function heldItemEffectAfterSpeedBoostPrintLead(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
   const print = index > 0 ? events[index - 1]! : null;
   return print?.payload.kind === "message" && print.provenance?.sourceLabel === "BattleScript_SpeedBoostActivates"
@@ -9620,6 +9629,7 @@ export function projectBattleResolutionCommands(
         : idleWeatherEarlyRows !== undefined && baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES ? baseLead - idleWeatherEarlyRows
         : heldItemEffectAfterWeatherEndPrintLead(events, index) !== null ? heldItemEffectAfterWeatherEndPrintLead(events, index)!
         : heldItemEffectAfterThrashConfusesLead(events, index) !== null ? heldItemEffectAfterThrashConfusesLead(events, index)!
+        : heldItemEffectAfterSideStatusWoreOffLead(events, index) !== null ? heldItemEffectAfterSideStatusWoreOffLead(events, index)!
         : heldItemEffectAfterNonPrintPredecessorLead(events, index, baseLead) !== null ? heldItemEffectAfterNonPrintPredecessorLead(events, index, baseLead)!
         : baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES && heldItemEffectAfterParalysisRemoveItemLead(events, index) !== null ? heldItemEffectAfterParalysisRemoveItemLead(events, index)!
         : baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES
