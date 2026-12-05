@@ -3,7 +3,7 @@
 # For each battle lab: ROM probe (hcr3mProbe.py per-frame script rows / exec flags / gAnimScriptActive + soundEventProbe.py lab SEs) and engine (b4mEngine.ts presentation commands with timing + sounds),
 # written into a fresh per-run dir, then one table per lab (labCompare.py: sounds aligned as an ordered (kind, id) list, ENG - ROM per row, the ROM script label and the engine command around each row)
 # and one SUMMARY line per lab (exact / offset / missing / extra, mass).
-# Usage: tools/integration/labCompare.sh [--scene auto|on|off|both] [--out DIR] [--span A:B] [--kinds se,cry] [--ignore-ids 5] [--frames N] [--rows] [--no-prints] [--reuse-rom] [--rom-from DIR]... [--match-damage [--max-seed M]] [--resume DIR] LAB.json...
+# Usage: tools/integration/labCompare.sh [--scene auto|on|off|both] [--out DIR] [--span A:B] [--kinds se,cry] [--ignore-ids 5] [--frames N] [--rows] [--no-prints] [--reuse-rom] [--rom-from DIR]... [--engine-seed N] [--match-damage [--max-seed M]] [--resume DIR] LAB.json...
 #   LAB: a path or a bare lab name in tools/battle-lab/ (the engine stage reads the lab from tools/battle-lab/<name>.json). --scene auto (default) = the lab's own profile; on / off / both run the lab file in that scene.
 #   --ignore-ids 5 (default) drops the menu select SE from both sides, as soundScoreboard.py; --ignore-ids '' keeps it.
 #   --out DIR: default .integration/evidence/labcmp/<timestamp>/; files are DIR/<lab>.<scene>.{rom,se,eng}.json (+ .table.txt, summary.txt). An existing file is replaced, never refused (run-mgba-probe.py refuses stale outputs).
@@ -16,6 +16,8 @@
 #   summary.txt / damage.txt are appended lab by lab as each lab finishes (and each lab prints one "labCompare: K done: SUMMARY ..." line), so a caller's timeout that kills the run still leaves every finished lab's lines in DIR.
 #   --resume DIR: continue an interrupted pass in DIR (implies --out DIR, which must exist; summary.txt / damage.txt are kept, not truncated): a lab whose DIR/<lab>.<scene>.table.txt already has its SUMMARY line is skipped, so a long pass
 #     splits over several calls (same command + --resume DIR; the closing "-- summary" block then lists every lab done so far). A table without a SUMMARY line (killed mid-lab) is redone; add --reuse-rom to reuse its ROM capture.
+#   --engine-seed N (tl1): the same as env ENGINE_RNG_SEED=N (the engine run, and the start run of --match-damage, uses seed N; the env var keeps working; the option wins when both are set). To try many seeds by hand:
+#     for n in 0 1 2 3; do tools/integration/labCompare.sh --engine-seed $n --reuse-rom --out DIR$n LAB; done. When --match-damage finds no seed, the DAMAGE line says which seeds it tried and repeats this hint.
 #   env LABCMP_WANT_TEXT=REGEX (frz1): with --match-damage the engine seed search also requires a message matching REGEX (a ROM freeze / secondary effect is its own roll).
 #   --no-prints: hide the print first-glyph rows and the PRINTS line (default: shown; ROM sTextPrinters[0] vs the engine's message commands).
 if [ -z "${BASH_VERSION:-}" ]; then  # `sh labCompare.sh` (dash): pipefail / arrays / ${BASH_SOURCE} need bash
@@ -39,8 +41,9 @@ while [ $# -gt 0 ]; do
     --no-prints) NOPRINTS=1; shift ;;
     --match-damage) MATCHDMG=1; shift ;;
     --max-seed) MAXSEED=$2; shift 2 ;;
+    --engine-seed) case "${2:-}" in ''|*[!0-9]*) echo "labCompare: --engine-seed needs a non-negative integer (got '${2:-}')" >&2; exit 2 ;; esac; export ENGINE_RNG_SEED=$2; shift 2 ;;
     --rom-from) ROMFROM+=("$2"); shift 2 ;;
-    -h|--help) sed -n '2,16p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
     -*) echo "labCompare: unknown option $1" >&2; exit 2 ;;
     *) LABS+=("$1"); shift ;;
   esac
@@ -114,6 +117,8 @@ for L in "${LABS[@]}"; do
         "SEED "*) SEED=${SEEK#SEED }
           engine_table "$SEED" || { echo "labCompare: engine re-run with ENGINE_RNG_SEED=$SEED failed: $K" >&2; FAIL=1; continue; }
           echo "DAMAGE $K: --match-damage: ENGINE_RNG_SEED=$SEED reproduces the ROM's hp changes; this table is the engine run with that seed (an engine-only workaround of the ROM lab's own seed)" >> "$F.table.txt" ;;
+        "NOSEED (hand-written"*) echo "DAMAGE $K: --match-damage: $SEEK" >> "$F.table.txt" ;;
+        NOSEED*) echo "DAMAGE $K: --match-damage: $SEEK; tried ENGINE_RNG_SEED 0..$MAXSEED (the table above is the start run, seed ${ENGINE_RNG_SEED:-unset, the lab own seed}); hint: widen with --max-seed M, or loop by hand: for n in ...; do tools/integration/labCompare.sh --engine-seed \$n --reuse-rom --out DIR\$n $N; done" >> "$F.table.txt" ;;
         *) echo "DAMAGE $K: --match-damage: ${SEEK:-seed search failed (no output from b4mEngine.ts --seek-damage)}" >> "$F.table.txt" ;;
       esac
     fi
