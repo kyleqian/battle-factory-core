@@ -4214,15 +4214,18 @@ function heldItemEffectAfterIntimidatePlayerHealOffLead(events: readonly BattleK
     ? HELD_ITEM_EFFECT_AFTER_INTIMIDATE_PLAYER_HEAL_OFF_LEAD_FRAMES : null;
 }
 /**
- * bsr3 (ROM lab bsr3-whhit-off, T2N s3937 d0): Scene OFF, the White Herb that restores Overheat's / Psycho Boost's own Sp. Atk drop (`BattleScript_SAtkDown2` print, MoveEnd, `WhiteHerbRet`):
- * MoveEnd+0 -> the print is 40 rows in the ROM (WhiteHerbRet+0 at +4, Pausex20 33, print +0xa), the executions + continue lead's 45 were 5 late (print 438 vs 443; the next action's head and SE 13 +5).
+ * bsr3 (ROM labs bsr3-whhit-off, bsr3-sbell-off, T2N s3937 d0, T2L s8996 d10): Scene OFF, a White Herb restore / a MoveEnd heal (`WhiteHerbRet`, `ItemHealHP_Ret`) right behind a stat-drop print
+ * (`BattleScript_SAtkDown2` Overheat's own drop, `BattleScript_StatDown` Icy Wind's secondary): MoveEnd+0 -> the item's print is 40 rows in the ROM (item script +0 at +4, Pausex20 33, print +0xa),
+ * the executions + continue lead's 45 were 5 late (print 438 vs 443; the next action's head and SE 13 +5).
  */
-const WHITE_HERB_AFTER_SATK_DOWN2_OFF_PAUSE_EARLY_ROWS = 5;
-function whiteHerbAfterSelfSpAtkDropPrint(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
-  if (events[index]!.provenance?.sourceLabel !== "BattleScript_WhiteHerbRet") return false;
+const HELD_ITEM_AFTER_STAT_DROP_OFF_PAUSE_EARLY_ROWS = 5;
+const HELD_ITEM_AFTER_STAT_DROP_OFF_ITEM_SCRIPTS: ReadonlySet<string> = new Set(["BattleScript_WhiteHerbRet", "BattleScript_ItemHealHP_Ret"]);
+function heldItemAfterStatDropPrint(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  if (!HELD_ITEM_AFTER_STAT_DROP_OFF_ITEM_SCRIPTS.has(events[index]!.provenance?.sourceLabel ?? "")) return false;
   let before = index - 1;
   while (before >= 0 && events[before]!.provenance?.sourceLabel === "BattleScript_MoveEnd") before -= 1;
-  return before >= 0 && events[before]!.payload.kind === "message" && events[before]!.provenance?.sourceLabel === "BattleScript_SAtkDown2";
+  const label = before >= 0 && events[before]!.payload.kind === "message" ? events[before]!.provenance?.sourceLabel : undefined;
+  return label === "BattleScript_SAtkDown2" || label === "BattleScript_StatDown";
 }
 function heldItemEffectOffHoldFrames(
   events: readonly BattleKernelSemanticEvent[],
@@ -9508,8 +9511,8 @@ export function projectBattleResolutionCommands(
         if (heldItemHold !== null && POISON_PRINT_CURE_BERRY_SCRIPTS.has(event.provenance?.sourceLabel ?? "") && poisonSecondaryPrintBefore(events, index)) {
           heldItemHold = Math.max(1, heldItemHold - berryCureOffPauseEarlyRows(events, index));
         }
-        if (heldItemHold !== null && whiteHerbAfterSelfSpAtkDropPrint(events, index)) {
-          heldItemHold = Math.max(1, heldItemHold - WHITE_HERB_AFTER_SATK_DOWN2_OFF_PAUSE_EARLY_ROWS);
+        if (heldItemHold !== null && heldItemEffectExecutionsAndLead(events, index).lead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && heldItemAfterStatDropPrint(events, index)) {
+          heldItemHold = Math.max(1, heldItemHold - HELD_ITEM_AFTER_STAT_DROP_OFF_PAUSE_EARLY_ROWS);
         }
         if (heldItemHold !== null && berryCureAfterSleepIconExecutions(events, index) !== null) {
           heldItemHold = Math.max(1, heldItemHold - BERRY_CURE_AFTER_SLEEP_OFF_PAUSE_EARLY_ROWS);
