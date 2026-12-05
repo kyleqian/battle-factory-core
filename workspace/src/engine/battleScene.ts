@@ -1024,6 +1024,7 @@ import {
   sceneOnBiteView,
   sceneOnClampView,
   sceneOnEggBombView,
+  sceneOnBoneRushView,
   sceneOnHeadbuttView,
   sceneOnSubmissionView,
   sceneOnDrillPeckView,
@@ -1317,6 +1318,7 @@ import {
   type SceneOnBiteConfig,
   type SceneOnClampConfig,
   type SceneOnEggBombConfig,
+  type SceneOnBoneRushConfig,
   type SceneOnHeadbuttConfig,
   type SceneOnSubmissionConfig,
   type SceneOnDrillPeckConfig,
@@ -29869,6 +29871,64 @@ export function renderSceneOnMovePresentation(
     if (opponentIsTarget) drawEffects();
     drawBattler(playerBattler, !opponentIsTarget);
     if (!opponentIsTarget) drawEffects();
+    return;
+  }
+
+  if (state.config.move === "BONE_RUSH") {
+    const boneState = state as SceneOnMovePresentationState<SceneOnBoneRushConfig>;
+    const view = sceneOnBoneRushView(boneState);
+    const displayed = sceneOnBoneRushView({ ...boneState, age: boneState.age - 1 });
+    if (!liveField) {
+      throw new Error("BONE_RUSH renders only on the live field");
+    }
+    drawTileBg(
+      fb,
+      battleBg.static.tileset,
+      battleBg.static.tilemap,
+      battleBg.palette,
+    );
+    const drawBattler = (battler: typeof view.attacker, isTarget: boolean) => {
+      const art = liveSceneOnBattlerArt(battler);
+      const offset = isTarget && displayed.targetShake
+        ? displayed.targetShake
+        : battler.geometry.side === "opponent" && !(isTarget && view.moveTurn > 0)
+          ? sceneOnBattlerFrontIdleRest(battler)
+          : { x2: 0, y2: 0 };
+      drawSpriteSheet(
+        fb,
+        art.tileset,
+        art.palette,
+        battler.geometry.spriteCorner.x + offset.x2,
+        battler.geometry.spriteCorner.y + offset.y2,
+      );
+    };
+    // The bone and splat draw in front of both battlers in either orientation (ROM-proved, dense windows).
+    const attackerIsOpponent = view.attacker.geometry.side === "opponent";
+    const opponentBattler = attackerIsOpponent ? view.attacker : view.target;
+    const playerBattler = attackerIsOpponent ? view.target : view.attacker;
+    // The splat's OAM entry precedes the bone's (equal subpriority): its pixels replace the bone's and blend with what is beneath the bone.
+    const drawEffects = () => {
+      const beneathBone = fb.slice();
+      if (displayed.bone) {
+        drawSpriteSheetAffineRotate(
+          fb, bonemerangArt.tileset, bonemerangArt.palette,
+          displayed.bone.x + displayed.bone.x2, displayed.bone.y + displayed.bone.y2,
+          displayed.bone.matrix[0], displayed.bone.matrix[1], displayed.bone.matrix[2], displayed.bone.matrix[3],
+          undefined, false,
+        );
+      }
+      if (displayed.splat && displayed.alpha) {
+        drawSpriteSheetAffineStretchBlendedOverFb(
+          fb, battleAnimHitsplat.tileset, battleAnimHitsplat.palette,
+          displayed.splat.x - 16, displayed.splat.y - 16,
+          displayed.splat.matrix, displayed.splat.matrix,
+          displayed.alpha.eva, displayed.alpha.evb, false, beneathBone,
+        );
+      }
+    };
+    drawBattler(opponentBattler, !attackerIsOpponent);
+    drawBattler(playerBattler, attackerIsOpponent);
+    drawEffects();
     return;
   }
 

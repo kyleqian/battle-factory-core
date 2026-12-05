@@ -2,11 +2,11 @@
  "schema": "issue142-shadow-rows/v1",
  "generated": "tools/integration/issue142ShadowRows.ts",
  "summary": {
-  "rows": 240,
+  "rows": 242,
   "needsFix": 128,
   "wronglyDrawn": 6,
   "alreadyCorrect": 40,
-  "notInWindow": 72,
+  "notInWindow": 74,
   "unresolved": 0,
   "needsFixIds": [
    5,
@@ -9904,6 +9904,64 @@
     "windowKind": "denseWindow",
     "body": "normal",
     "added": "supervisor 2026-12-03: Egg Bomb joins the absent ids (window starts after activation, as Clamp)"
+   }
+  },
+  {
+   "id": 198,
+   "move": "BONE_RUSH",
+   "orientation": "player",
+   "duration": 41,
+   "activationFrame": 221,
+   "windowStart": 231,
+   "ageOffset": 0,
+   "shadowRow": -10,
+   "inWindow": false,
+   "offsetWindowStartMinusActivation": 10,
+   "drawnRows": [],
+   "partialRows": [],
+   "currentlyDrawn": null,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/bonerush-player-marowak-opponent-onix.json",
+    "activation": "bnr1 (docs/aud251-s11-scoreboard-refresh.md \"bnr1\"): idle lead 10 before the dense window (ROM gAnimScriptActive 50 + 1 = idle 10 + live 41), the Bite / Clamp / Egg Bomb shape",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "bnr1: Bone Rush joins the absent ids (window starts after activation, as Egg Bomb)"
+   }
+  },
+  {
+   "id": 198,
+   "move": "BONE_RUSH",
+   "orientation": "opponent",
+   "duration": 41,
+   "activationFrame": 221,
+   "windowStart": 231,
+   "ageOffset": 0,
+   "shadowRow": -10,
+   "inWindow": false,
+   "offsetWindowStartMinusActivation": 10,
+   "drawnRows": [],
+   "partialRows": [],
+   "currentlyDrawn": null,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/bonerush-opponent-marowak-player-onix.json",
+    "activation": "bnr1 (docs/aud251-s11-scoreboard-refresh.md \"bnr1\"): idle lead 10 before the dense window (ROM gAnimScriptActive 50 + 1 = idle 10 + live 41), the Bite / Clamp / Egg Bomb shape",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "bnr1: Bone Rush joins the absent ids (window starts after activation, as Egg Bomb)"
    }
   }
  ]

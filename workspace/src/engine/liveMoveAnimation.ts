@@ -295,6 +295,8 @@ export const LIVE_MOVE_ANIMATION_IDS = Object.freeze([
   128,
   // egb1: Egg Bomb 121 (the egg throw and five target-centred explosions), a METRONOME-only body.
   121,
+  // bnr1: Bone Rush 198 (the spinning bone and hit splat; METRONOME-only, the T2M seed 4742 decision 12 body).
+  198,
   // prep29 R1 (docs/next-adapters-prep29.md B.1): Bonemerang, both hit bodies (hit 1 first body, hit 2 after hit 1 through the lent order).
   155,
   // prep29 R1 (B.3): Rapid Spin (any known lend; the entry scanline is the constant S0 banks).
@@ -1294,6 +1296,7 @@ function liveMoveAnimationDurationOf(
     case 41: return 37; // Twineedle's two stingers through clearmonbg cleanup.
     case 42: return 93; // Pin Missile's complete source pointer body.
     case 43: return 70; // Leer source body through its last ShakeMon2 row.
+    case 198: return 41; // bnr1: first bone row through the first inactive row; idle 10 + live 41 = the ROM's gAnimScriptActive length (50) + 1.
     case 121: return 97; // egb1: first egg row through the first inactive row; idle 7 + live 97 = the ROM's gAnimScriptActive length (103) + 1.
     case 128: return 28; // clp1: first jaw row through inactive cleanup; idle 10 + live 28 = the ROM's gAnimScriptActive length (37) + 1.
     case 44: return 31; // liv2: First sharp-teeth row through inactive cleanup; idle 10 + live 31 = the ROM's gAnimScriptActive length (40) + 1.
@@ -2186,6 +2189,7 @@ export function liveMoveAnimationPresentationProven(
     case 43: config = { move: "LEER", attacker, target, fieldProfile }; break;
     case 44: config = { move: "BITE", attacker, target, fieldProfile }; break;
     case 121: config = { move: "EGG_BOMB", attacker, target, fieldProfile }; break;
+    case 198: config = { move: "BONE_RUSH", attacker, target, fieldProfile, moveTurn: request.turn }; break;
     case 128: config = { move: "CLAMP", attacker, target, fieldProfile }; break;
     case 47: config = { move: "SING", attacker, target, fieldProfile }; break;
     case 48: config = { move: "SUPERSONIC", attacker, target, fieldProfile }; break;

@@ -3632,6 +3632,18 @@
       "remaining": [
         "a later body with a non-zero idle rest, Substitute-doll cells, shiny battlers, and species other than the CHANSEY / ONIX pair"
       ]
+    },
+    {
+      "move": "MOVE_BONE_RUSH",
+      "id": 198,
+      "sourceFieldEvidence": "../tools/compare/fixtures/bonerush-player-marowak-opponent-onix.json",
+      "liveEvidence": [
+        "scope: outside the historical 276 (outsideCatalogueLiveBodies; docs/aud251-s11-scoreboard-refresh.md bnr1): src/animation/boneRush.ts (AnimBoneHitProjectile bone spinning onto the target in 15 callbacks, hit splat anim 2, ShakeMon 0 / 3 x 5), battleScene.ts BONE_RUSH branch (live field only), liveMoveAnimation.ts case 198 (41 rows per hit, idle lead 10, moveTurn = request.turn)",
+        "ROM: a MAROWAK carrier (all slots BONE RUSH) against ONIX, both orientations, hits 1..3, fresh direct-mGBA poisonFangProbe.py 198 twice (digests identical): tools/compare/fixtures/bonerush-{player-marowak-opponent-onix,opponent-marowak-player-onix}{,-hit2,-hit3}.json, 41 of 41 rows 0 px in all six (tools/integration/fixtures/bnr1-live-receipt.json)"
+      ],
+      "remaining": [
+        "a later body with a non-zero idle rest, Substitute-doll cells, shiny battlers, species other than the MAROWAK / ONIX pair, and hits 4 and 5 (the same body, unprobed)"
+      ]
     }
   ],
   "fallback": "Unadapted MOVE_ANIMATION requests retain a bounded presentation pause, with no generic visual substitution and no playable-exact credit.",
@@ -3688,6 +3700,14 @@
       "state": "live",
       "outsideCatalogue": true,
       "requiredBy": "none: a METRONOME-only body made live (docs/aud251-s11-scoreboard-refresh.md egb1); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
+      "note": "Live adapter outside the historical 276 accepted catalogue moves: in implementedAdapters / LIVE_MOVE_ANIMATION_IDS and implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
+    },
+    "MOVE_BONE_RUSH": {
+      "id": 198,
+      "required": false,
+      "state": "live",
+      "outsideCatalogue": true,
+      "requiredBy": "none: a METRONOME-only body made live (docs/aud251-s11-scoreboard-refresh.md bnr1); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
       "note": "Live adapter outside the historical 276 accepted catalogue moves: in implementedAdapters / LIVE_MOVE_ANIMATION_IDS and implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
     }
   },
@@ -3797,7 +3817,7 @@
     }
   },
   "newSnapshotReadiness": "animation-integration-merged-readiness.json",
-  "implementedCount": 239,
+  "implementedCount": 240,
   "playableExactCount": 0,
   "claimBoundary": "Implemented means the ordinary queue renders a current-field body and resumes. It does not grant whole-battle timing or arbitrary-history framebuffer exactness.",
   "faithfulRandomCount": 13,
