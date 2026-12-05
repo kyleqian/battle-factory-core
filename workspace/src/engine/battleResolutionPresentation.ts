@@ -4657,6 +4657,8 @@ export const TWO_TURN_MISS_PRINT_EXTRA_ROWS = 1;
  */
 const CONFUSION_ENDED_SCRIPT = "BattleScript_MoveUsedIsConfusedNoMore";
 export const TWO_TURN_AFTER_CONFUSION_PRINT_ROWS = 68;
+/** cnf4: the foe's confusion-ended head that opens the turn (no MoveEnd before it): the head itself now sits on its ROM row (+10), so the gap to the used print owes 6 rows more (lab dig2-confend-dig-on, both scenes). */
+export const TWO_TURN_AFTER_FIRST_CONFUSION_PRINT_ROWS = 74;
 function previousActionBodyIsPlaceholder(events: readonly BattleKernelSemanticEvent[], index: number, restIsModelled = false): boolean {
   let i = index - 1;
   while (i >= 0 && events[i]!.provenance?.sourceLabel === "BattleScript_MoveEnd") i -= 1;
@@ -4732,6 +4734,22 @@ function lockedContinuationPrintLead(
   if (head) return { leadFrames: TWO_TURN_SECOND_PRINT_PRESS_ROWS + event.provenance.instructionExecution + LOCKED_CONTINUATION_EXTRA_ROWS };
   return { leadFrames: TWO_TURN_SECOND_PRINT_PRESS_ROWS + event.provenance.instructionExecution + LOCKED_CONTINUATION_EXTRA_ROWS };
 }
+/**
+ * cnf4 (Scene ON; lab dig2-confend-dig-on, T2L 1489 d14): the foe's locked continuation turn (the Dig / Fly / ... strike) has no menu of its own, so the engine's first command opens on the
+ * press while the ROM runs the effect script 6 rows later and the confusion-ended head (`BattleScript_MoveUsedIsConfusedNoMore+0x3`, execution 3) at +3 more, +1 for the print:
+ * the head opened 10 rows early (the same 6 + u + 1 as lkc1's confused head). The turn's used print then follows the head's own hold (TWO_TURN_AFTER_CONFUSION_PRINT_ROWS).
+ */
+function confusionEndedHeadOfLockedTurnLead(
+  event: BattleKernelSemanticEvent,
+  beforeRules: BattleScriptRulesContext,
+  actionSnapshot: BattleScriptActionMessageSnapshot | null | undefined,
+  previous?: BattleKernelSemanticEvent,
+): { leadFrames: number } | null {
+  if (actionSnapshot?.attacker !== 1 || event.payload.kind !== "message" || event.payload.messageId !== "STRINGID_PKMNHEALEDCONFUSION" || event.provenance?.sourceLabel !== CONFUSION_ENDED_SCRIPT) return null;
+  if ((beforeRules.battlers[1]!.status2 & BATTLE_SCRIPT_STATUS2_MASKS.STATUS2_MULTIPLETURNS) === 0) return null;
+  if (previous?.provenance?.sourceLabel === "BattleScript_MoveEnd" || event.provenance.instructionExecution === undefined) return null;
+  return { leadFrames: TWO_TURN_SECOND_PRINT_PRESS_ROWS + event.provenance.instructionExecution + LOCKED_CONTINUATION_EXTRA_ROWS };
+}
 function twoTurnSecondPrintLead(
   events: readonly BattleKernelSemanticEvent[],
   index: number,
@@ -4743,7 +4761,15 @@ function twoTurnSecondPrintLead(
   const lockedLead = lockedContinuationPrintLead(event, beforeRules, actionSnapshot, previous);
   if (lockedLead !== null) return lockedLead;
   const currentMove = actionSnapshot?.currentMove;
-  if (currentMove === undefined || !TWO_TURN_MOVES.has(currentMove) || (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0) return null;
+  const sceneOff = (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0;
+  if (!sceneOff && currentMove !== undefined && (TWO_TURN_MOVES.has(currentMove) || LOCKED_CONTINUATION_MOVES.has(currentMove))) {
+    const confusionEndedHead = confusionEndedHeadOfLockedTurnLead(event, beforeRules, actionSnapshot, previous);
+    if (confusionEndedHead !== null) return confusionEndedHead;
+  }
+  if (currentMove === undefined || !TWO_TURN_MOVES.has(currentMove)) return null;
+  const firstInTurnConfusionEndedHead = actionSnapshot!.attacker === 1 && previous?.payload.kind === "message" && previous.provenance?.sourceLabel === CONFUSION_ENDED_SCRIPT
+    && events[index - 2]?.provenance?.sourceLabel !== "BattleScript_MoveEnd";
+  if (sceneOff && !firstInTurnConfusionEndedHead) return null;
   if (event.payload.kind !== "message" || event.payload.messageId !== "STRINGID_USEDMOVE"
     || (event.provenance?.sourceLabel !== "BattleScript_HitFromAtkString" && event.provenance?.sourceLabel !== "BattleScript_HitFromAccCheck" && event.provenance?.sourceLabel !== "BattleScript_PrintMoveMissed")) return null;
   if ((beforeRules.battlers[actionSnapshot!.attacker]!.status2 & BATTLE_SCRIPT_STATUS2_MASKS.STATUS2_MULTIPLETURNS) === 0) return null;
@@ -4754,7 +4780,7 @@ function twoTurnSecondPrintLead(
   // ttb1 / mmc1: the press lead is a locked continuation's (mmc1: for the foe's Dig / Fly / Bounce too, once the miss / status continuation runs the confirm walk; dgt1: for the player's too, its charge tail now carrying the rows); after another action's MoveEnd the transition already carries the print's ROM row (bht1: residual 0 after KC / Slash / super effective / asleep). A placeholder previous body (Tackle / Growl, no adapter) is 21 .. 27 rows short and keeps the lead as cover.
   if ((currentMove === MOVE_SOLAR_BEAM || actionSnapshot!.attacker === 1 || playerChargeTailMove(currentMove)) && previous?.provenance?.sourceLabel === "BattleScript_MoveEnd" && !previousActionBodyIsPlaceholder(events, index, true)) return null;
   const afterConfusionPrint = previous?.payload.kind === "message" && previous.provenance?.sourceLabel === CONFUSION_ENDED_SCRIPT && previous.provenance.instructionExecution !== undefined
-    ? previous.provenance.instructionExecution + TWO_TURN_AFTER_CONFUSION_PRINT_ROWS : 0;
+    ? previous.provenance.instructionExecution + (firstInTurnConfusionEndedHead ? TWO_TURN_AFTER_FIRST_CONFUSION_PRINT_ROWS : TWO_TURN_AFTER_CONFUSION_PRINT_ROWS) : 0;
   return { leadFrames: TWO_TURN_SECOND_PRINT_PRESS_ROWS - (actionSnapshot!.attacker === 0 ? TWO_TURN_PLAYER_NO_PRESS_ROWS : 0) + exec - afterConfusionPrint + (event.provenance.sourceLabel === "BattleScript_PrintMoveMissed" ? TWO_TURN_MISS_PRINT_EXTRA_ROWS : 0) };
 }
 /**
