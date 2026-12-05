@@ -1794,8 +1794,8 @@ PAPERCUT: probe output labels a confusion head by the preceding move's name (win
 
 | lab | before | after |
 |---|---|---|
-| `cnf3-nm-plain-on` Nightmare SE 121 / print / Woke up print | +2 / -10 / -10 | +0 / +0 / +0 |
-| `cnf3-nm-confray-on` Nightmare SE 121 / print / Woke up / confused print / 6 x SE 176 | +2 / -10 / -10 / -10 / -10 | +0 on every row (SUMMARY exact 22 -> 28 / offset 8 -> 5 / missing 4 -> 2) |
+| `cnf3-nm-plain-on` Nightmare SE 121 / print / Woke up print | +2 / -10 / -10 | +0 / +0 / +0 (SUMMARY mass 115 -> 103, PRINTS exact 4 -> 9)|
+| `cnf3-nm-confray-on` Nightmare SE 121 / print / Woke up / confused print / 6 x SE 176 | +2 / -10 / -10 / -10 / -10 | +0 on every row (SUMMARY exact 21 -> 28 / offset 12 -> 5 / missing 2 -> 2, mass 142 -> 70) |
 | `cnf3-nm-{plain,confray}-off` (Scene OFF) | exact (prints 14 / 14 and 15 / 16 exact) | same, unchanged |
 
 What stays in the labs (not this step): the turn-1 Rest / asleep / Hit heads (`BattleScript_EffectRest+0x2` -21, `HitFromAtkAnimation` SE 13 -14, no body SE for mv33 in the lab's own player move) and Rest's heal SE 197 -2 after Nightmare.
