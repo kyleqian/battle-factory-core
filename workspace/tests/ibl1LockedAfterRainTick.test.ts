@@ -1,0 +1,61 @@
+// ibl1 (docs/aud251-s11-scoreboard-refresh.md "ibl1"): the player's locked Ice Ball turns after the turn-end rain tick (BattleScript_RainContinuesOrEnds). ROM rows of labs ibl1-ib-{a,c}-rain-{on,off}
+// (Rattata Ice Ball into a Rain Dance foe): the used print of each locked turn repeats every 557 rows (locker first, Scene ON) / 558 (foe first, Rain Dance's print first) / 424 / 425 (Scene OFF);
+// the engine's fixed handoff made every gap 5 / 4 / 2 / 1 longer. Three locked turns each. No emulator.
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { createInitialState, tick } from "../src/engine/core.ts";
+import { traceAdvances } from "../tools/compare/traceReplay.ts";
+import { lockedHandoffAfterRainTickDelta } from "../src/engine/battleResolutionPresentation.ts";
+import type { BattleResolutionPresentationState } from "../src/engine/battleResolutionPresentation.ts";
+
+const appTracePath = "../tools/compare/appTrace.ts";
+const { labBackedStage } = (await import(/* @vite-ignore */ appTracePath)) as {
+  labBackedStage: (name: string, state: ReturnType<typeof createInitialState>, seed: number | undefined, scene: "on" | "off", romTrainer?: boolean) => ReturnType<typeof createInitialState>;
+};
+
+function printStarts(lab: string, seed: number, scene: "on" | "off", label: string): number[] {
+  const request = JSON.parse(readFileSync(new URL(`../tools/battle-lab/${lab}.json`, import.meta.url), "utf8")) as { trace: { segments: Array<{ frames: number; buttons?: string[] }> } };
+  let state = labBackedStage(`${lab}.json`, createInitialState({ appRoute: "generated-orchestrator", battleScene: scene }), seed, scene, true);
+  const seen = new Set<unknown>();
+  let frame = 0;
+  const starts: number[] = [];
+  for (const advance of traceAdvances(request.trace.segments as never)) {
+    state = tick(state, advance.buttons);
+    frame += 1;
+    const resolution = state.factoryRoundBattleOrchestrator?.battleResolutionPresentation as BattleResolutionPresentationState | null | undefined;
+    if (resolution === undefined || resolution === null) continue;
+    const segment = resolution.segments[resolution.segmentIndex];
+    const command = segment?.commands[resolution.commandIndex] as { type: string; eventSequence: number } | undefined;
+    if (segment === undefined || command?.type !== "message" || seen.has(command)) continue;
+    seen.add(command);
+    const event = segment.events.find((candidate) => candidate.sequence === command.eventSequence);
+    if (event?.provenance?.sourceLabel === label && event.payload.kind === "message" && event.payload.messageId === "STRINGID_USEDMOVE") starts.push(frame);
+  }
+  return starts;
+}
+
+function gaps(starts: number[]): number[] {
+  return starts.slice(1).map((start, index) => start - starts[index]!);
+}
+
+describe("ibl1: the locked turns after the turn-end rain tick", () => {
+  it("Scene ON locker first (ibl1-ib-a-rain-on, ROM Ice Ball prints 30 / 749 / 1306 / 1863): the locked turns repeat every 557 rows", () => {
+    expect(gaps(printStarts("ibl1-ib-a-rain-on", 0, "on", "BattleScript_EffectRollout")).slice(1)).toEqual([557, 557]);
+  });
+  it("Scene ON foe first (ibl1-ib-c-rain-on, ROM Rain Dance prints 30 / 750 / 1308 / 1866): the locked turns repeat every 558 rows", () => {
+    expect(gaps(printStarts("ibl1-ib-c-rain-on", 0, "on", "BattleScript_EffectRainDance")).slice(1)).toEqual([558, 558]);
+  });
+  it("Scene OFF locker first (ibl1-ib-a-rain-off, ROM Ice Ball prints 30 / 460 / 884 / 1308 / 1732): the locked turns repeat every 424 rows", () => {
+    expect(gaps(printStarts("ibl1-ib-a-rain-off", 0, "off", "BattleScript_EffectRollout")).slice(1)).toEqual([424, 424, 424]);
+  });
+  it("Scene OFF foe first (ibl1-ib-c-rain-off, ROM Rain Dance prints 30 / 461 / 886 / 1311 / 1736): the locked turns repeat every 425 rows", () => {
+    expect(gaps(printStarts("ibl1-ib-c-rain-off", 0, "off", "BattleScript_EffectRainDance")).slice(1)).toEqual([425, 425, 425]);
+  });
+  it("lockedHandoffAfterRainTickDelta: 0 without a rain tick; -5 ON / -2 OFF after it", () => {
+    expect(lockedHandoffAfterRainTickDelta(undefined, 0)).toBe(0);
+    expect(lockedHandoffAfterRainTickDelta({ events: [{ provenance: { sourceLabel: "BattleScript_DamagingWeatherContinues" } }] } as never, 0)).toBe(0);
+    const tick = { events: [{ provenance: { sourceLabel: "BattleScript_RainContinuesOrEnds" } }, { provenance: {} }] } as never;
+    expect(lockedHandoffAfterRainTickDelta(tick, 0)).toBe(-5);
+    expect(lockedHandoffAfterRainTickDelta(tick, 1 << 7)).toBe(-2);
+  });
+});
