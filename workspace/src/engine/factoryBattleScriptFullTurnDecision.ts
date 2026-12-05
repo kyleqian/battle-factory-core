@@ -2834,6 +2834,10 @@ function runEndTurnTail(
       battleTurnCounter: Math.min(0xff, endTurn.state.rulesContext.battleTurnCounter + 1),
       // BattleTurnPassed's closing loop (battle_main.c:4001-4005).
       chosenMoveByBattler: Object.freeze([0, 0, 0, 0] as const),
+      // battle_main.c:3982-3983 (end of HandleEndTurn): a Future Sight / Doom Desire hit leaves its damage in
+      // gBattleMoveDamage, and the next turn's first King's Rock check reads it.
+      battleMoveDamage: 0,
+      moveResultFlags: 0,
     }),
     rng: createBattleScriptRngState(boundaryCursor.value),
   });
