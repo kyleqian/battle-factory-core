@@ -3,7 +3,7 @@
 and uses MOVE on turns 2..4, the foe Rested on turn 1 and is asleep on turns 2 / 3 and wakes on turn 4)."""
 import json, sys, os
 base = json.load(open("tools/battle-lab/hbt1-asleep-foe-on.json"))
-MOVES = {"strength": 70, "confuseray": 109, "swordsdance": 14, "curse": 174, "focuspunch": 264, "dreameater": 138, "splash": 150}
+MOVES = {"strength": 70, "confuseray": 109, "swordsdance": 14, "curse": 174, "focuspunch": 264, "dreameater": 138, "splash": 150, "attract": 213, "encore": 227}
 def make(name, move, scene="on"):
     d = json.loads(json.dumps(base))
     d["profile"] = "battle-scene-on" if scene == "on" else "battle-scene-off"
