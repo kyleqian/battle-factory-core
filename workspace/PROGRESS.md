@@ -5,6 +5,13 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-12-05 — rec8 (ts worker): the mtr1 + rcp6 recipes landed, one commit each (`df619811e`, `0b4c21de3`, `3d628e6db`, `b3e9fd592`, apx219 re-pin `b8b431788`)
+
+- **State:** green (typecheck, test:gate 361, 295-file importer set). **Numbers:** score9 held-out T2Q ON 4,381 -> 3,141 / OFF 288 same; T2N ON 3,718; T2O 3,979; T2M ON 9,495 -> 4,519 (4 Bone Rush missing); OFF unchanged everywhere; census eventsDigest identical 200/200 both scenes.
+- **sub157:** no OFF Metronome rule (OFF labs: called print already +0 / -2 / +2); pin exempts the use after METRONOME (`afterMetronome`). Details + Left: `docs/aud251-s11-scoreboard-refresh.md` "rec8".
+
+---
+
 ## 2026-12-05 — CAX31 daily run (supervisor, Opus 5.5, 2026-12-04 13:30 -> 2026-12-05 05:30 UTC): wind-down: two fresh corpora found real sound-timing mechanisms; held-out T2Q down 3 % ON / 15 % OFF; replay-hunt triage automated; no battle-rule change
 
 - **State:** master clean, no push. **No DEFERRED items.** Final engine `e10601960` (later commits: docs / recipes only). **ENGINE_BUILD `eb-be03becd4f60ccf0`** (dist-lib of `e10601960`; tell the website).

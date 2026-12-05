@@ -1603,7 +1603,7 @@ Tier-1 test: `tests/sid4SpikesBatonPass.test.ts` (ON SE 152 = 937 / 969 / 1001, 
 
 Ran: all 365 tests importing `battleResolutionPresentation.ts` plus the Spikes / Leftovers / Trace / HELD_ITEM / Baton Pass pins, `sid*`, `bsr1*`, `randomRoundSoak*`, `lbrd`, the `iu120Rows` mirror (all green, nothing re-pinned); `npm run typecheck`; `npm run test:gate` once (361 files, 2851 tests). Per the step, this overrides the full test + build of ANIMATION_VERIFICATION.md: no full `npm test`, no `npm run build`. No ledger, handoff or replay-tool edit.
 
-## rcp6 — recipes for cnf2's and slp1's Left (RECIPE, NOT APPLIED)
+## rcp6 — recipes for cnf2's and slp1's Left (LANDED by rec8: a 0b4c21de3 + apx219 re-pin b8b431788, b 3d628e6db, c b3e9fd592)
 
 Measurement and recipes only: `git diff e10601960 -- src tests` is empty. The patches are `tools/integration/rcp6/rcp6{a,b,c}-*-recipe.patch` (src) and `-recipe-test.patch` (Tier-1 tests, new files plus `tests/helpers/iu120Rows.ts`); each applies to `e10601960` alone and the three stack in a, b, c order (`git apply --check` on master HEAD). Labs: `tools/battle-lab/rcp6-*.json` (`tools/integration/rcp6/mklabs.py`), `slp1-asleep-{attract,encore}-on.json` (`slp1/mklab.py`). Evidence `.integration/evidence/rcp6/`, `score9/rcp6-{a,b,c,all}/`.
 
@@ -1671,7 +1671,7 @@ PAPERCUT: `an9.sh` needs `.integration/evidence/score9/NAME` to exist in the wor
 PAPERCUT: a second parallel ON queue overshoots the 28-seed target by one (runq.sh has no cross-queue count); trim `on.seeds` and move the extra seed to `corpus/unused/`.
 PAPERCUT: `sleep` with a long leading argument is blocked by the harness and foreground jobs over about 120 s auto-background; `timeout N bash -c 'until ...'` with an explicit tool timeout works.
 
-## mtr1 (2026-12-05, side lane): Metronome pre-animation pause and called-move follow-on. RECIPE, NOT APPLIED
+## mtr1 (2026-12-05, side lane): Metronome pre-animation pause and called-move follow-on. LANDED by rec8 (df619811e)
 
 Engine frozen at `e10601960`; `git diff e10601960 -- src tests` is empty. The patch below was measured applied in the worktree and reverted.
 
@@ -1688,3 +1688,21 @@ Engine frozen at `e10601960`; `git diff e10601960 -- src tests` is empty. The pa
 **Apply order**: `git apply` `rcp6a`, `rcp6b`, `rcp6c` (recipe + recipe-test each), then `mtr1-metronome-recipe.patch` and `mtr1-metronome-recipe-test.patch`; `git apply --check` is clean on master HEAD and stacked after rcp6a-c. Run `tests/mtr1MetronomePause.test.ts`, `tests/mvs1CalledMoveSounds.test.ts`, `tests/battleScriptMetronomeOpcode.test.ts` and the 172 importers of `battleResolutionPresentation.ts` (all 175 files passed with the patch: 56 + 61 + 58), `npm run typecheck` (green).
 
 **Not fixed / next**: the 4 Bone Rush SE rows (lead 3); engine bodies for called moves with no adapter (METRONOME-only bodies stay silent by decision); the called-move RNG order / hit-miss divergence on s57 / s34 / s12 / s2 / s7; the Scene OFF Metronome -> called print is still -2..-4 (one-off, no ranked lead).
+
+## rec8 (2026-12-05, ts lane): the mtr1 + rcp6 recipes landed, one commit each
+
+Commits (src + its test patch together, in order): **mtr1 `df619811e`**, **rcp6a `0b4c21de3`**, **rcp6b `3d628e6db`**, **rcp6c `b3e9fd592`**, plus `b8b431788` (a re-pin found by the stack's importer run). Each applied cleanly from the repository root. Engine presentation timing only; no rule / damage / RNG / event-order change. Evidence `.integration/evidence/rec8/` (git-ignored).
+
+**The sub157 pin (mtr1's known blocker).** `tests/sub157SceneOffSubstitute.test.ts` "Transform (player DITTO)" (seed 197) compares the Scene ON and OFF command streams; the called move's used message after METRONOME got Scene ON's `leadFrames` 12. I measured the OFF counterpart instead of adding a rule: the Scene OFF Metronome -> called print is already exact against the ROM (OFF labs `mtr1-s{10,11,1,4}-off` with the engine seed that calls the ROM's move, `mtr1Run.sh`: called print +0 (EffectRoar), +0 (HitFromAtkString), -2, +2 rows), so a +12 OFF lead would be wrong. **Exempted, not added:** the test records `afterMetronome` per use and compares that use's used message without `leadFrames` (comment names the rows). No OFF rule was added.
+
+**Pins moved:** `tests/apx219SpriteOrderAllocatorApproximate.test.ts` Hyper Beam 63 player (census seed 644) body rows 283 -> 291 (rcp6a: the shape-A script lead, ROM lab `rcp6-eqrecharge-on`). `tests/helpers/iu120Rows.ts` (rcp6a's patch, mirrors the new shape-A id) passes `iu120RowsMirror`. No ON == OFF equality pin other than sub157 moved (rcp6c's asleep head is already exempt through `nextIsAsleep`).
+
+**Labs** (`labCompare.sh --match-damage`, ROM captures reused): mtr1 ON mass s10 137 -> 0, s12 640 -> 392, s22 322 -> 0, s54 153 -> 14 (OFF labs unchanged); rcp6a `rcp6-eqrecharge-on` 27 exact / mass 0 (controls `rcp6-eqtwo-on`, `rcp6-hitatk-on` exact); rcp6b `rcp6-intimplr` heal print ON +2, OFF +2 (was +17 / +18); rcp6c `slp1-asleep-attract-on` 35, `-encore-on` 36, `-confuseray-on` 36, `-swordsdance-on` 35 (as measured by rcp6).
+
+**score9 rec8** (`SCORE9_HELDOUT=t2q`, full stack, base `final-e10601960`, T2M base `t2m1-t2m`), mass before -> after: **held-out T2Q ON 4,381 -> 3,141 (-1,240, exact +38) / OFF 288 unchanged; T2N ON 4,224 -> 3,718 (-506); T2O ON 4,277 -> 3,979 (-298); T2M ON 9,495 -> 4,519 (-4,976, exact +106; missing 4 = Metronome -> Bone Rush, by decision) / OFF 518 unchanged; T2V -28, T2W -8; every other corpus identical.** Tuning incl. T2P + T2N + T2O (no T2Q) ON 16,304 -> 15,450 (-854), OFF 2,220 unchanged. 0 extra everywhere, 0 missing except T2M's 4. No corpus worse (the three recipes' sums add exactly as measured separately).
+
+**Census** 0..199 both scenes (`lsd194Census.sh HEAD:on HEAD:off`, `rst197CensusDelta.py --digest --sound` vs `census-final/{on,off}-e10601960`): eventsDigest + error identical 200/200 both scenes, type-sequence changes 0; Scene OFF byte-identical 2/2 (soundDigest 0 seeds); Scene ON soundDigest changed on 8 seeds = rcp6c's 19, 60, 87, 117, 158, 189 and mtr1's 51, 197 (commands only).
+
+**Tests:** all 295 files that import `battleResolutionPresentation.ts` or pin Hyper Beam / `iu120Rows` ran on the full stack (one re-pin, above), plus 77 (soak, lbrd, slp1*, iu120RowsMirror, the Intimidate / asleep / Metronome pin files, the tool-as-script files that cover these shapes) and `npm run test:gate` (361 files) and `npm run typecheck`. Per-recipe commits were gated on their own tests + the pin files for their shape (mtr1 also the full 241-file importer set); the full importer set ran once on the final stack, not once per recipe.
+
+**Left:** Bone Rush's 4 SE rows (T2M); the Scene OFF Metronome -> called print stays within +-2 rows (no rule); the player-holder stat-berry shape of rcp6b (no corpus window, no lab); engine bodies for Metronome-called moves with no adapter; called-move hit / miss divergence on mtr1 labs s57 / s34 / s12 / s2 / s7.
