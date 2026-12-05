@@ -71,3 +71,21 @@ describe("sbr2: Speed Boost after other heads (Scene OFF), ROM SE 239 rows", () 
     expect(runLab("sbr2-stun-off", "off").se.get(239)?.[1]).toBe(501);
   });
 });
+
+// Scene ON, the tick after a Speed Boost print (labs sbr2-{seed,toxic,wisp}-on): Leech Seed drain SE 180 was 6 late, the poison / burn tick print 4 early.
+describe("sbr2: end-turn tick after a Speed Boost print (Scene ON), ROM rows", () => {
+  it("sbr2-seed-on: Leech Seed drain SE 180 on ROM 846 / 2076", { timeout: 180000 }, () => {
+    expect(runLab("sbr2-seed-on", "on").se.get(180)).toEqual([846, 2076]);
+  });
+  it("sbr2-toxic-on: poison tick SE 148 (first / last of each turn) on ROM 1056 / 1126 / 2136", { timeout: 180000 }, () => {
+    const rows = runLab("sbr2-toxic-on", "on").se.get(148) ?? [];
+    expect(rows).toContain(1056);
+    expect(rows).toContain(1126);
+    expect(rows).toContain(2136);
+  });
+  it("sbr2-wisp-on: burn tick SE 144 on ROM 1008 / 2113", { timeout: 180000 }, () => {
+    const rows = runLab("sbr2-wisp-on", "on").se.get(144) ?? [];
+    expect(rows).toContain(1008);
+    expect(rows).toContain(2113);
+  });
+});

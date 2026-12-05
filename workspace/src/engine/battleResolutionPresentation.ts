@@ -3258,6 +3258,31 @@ function speedBoostOtherHeadExtraRowsOff(events: readonly BattleKernelSemanticEv
   if (head.payload.messageId === "STRINGID_BUTITFAILED" && head.provenance?.sourceLabel === "BattleScript_PrintReflectLightScreenSafeguardString") return 1;
   return SPEED_BOOST_HEAD_EXTRA_ROWS_OFF[head.payload.messageId] ?? 0;
 }
+/**
+ * sbr2 (ROM labs sbr2-seed-on, T2M 4963 d17-d21): Scene ON, the Leech Seed drain (`BattleScript_LeechSeedTurnDrain`) right after a Speed Boost print starts 6 rows sooner in the ROM than the
+ * engine's print -> drain gap gave (drain SEs +6 late once the Speed Boost SE / print were on the ROM rows): the print's hold is that much shorter. The poison / burn tick's print after it
+ * (`BattleScript_PoisonTurnDmg` / `BattleScript_BurnTurnDmg`, labs sbr2-toxic-on / sbr2-wisp-on) was 4 early: the hold 4 longer.
+ */
+const SPEED_BOOST_PRINT_TO_TICK_SHIFT_ROWS_ON: Readonly<Record<string, number>> = Object.freeze({
+  BattleScript_LeechSeedTurnDrain: -6,
+  BattleScript_PoisonTurnDmg: 4,
+  BattleScript_BurnTurnDmg: 4,
+});
+function trimSpeedBoostPrintBeforeLeechDrainOn(events: readonly BattleKernelSemanticEvent[], commands: BattleResolutionPresentationCommand[]): void {
+  const labelOf = (command: BattleResolutionPresentationCommand | undefined): string | undefined => {
+    const sequence = command === undefined ? undefined : (command as { eventSequence?: number }).eventSequence;
+    return sequence === undefined ? undefined : events.find((event) => event.sequence === sequence)?.provenance?.sourceLabel;
+  };
+  for (let index = 0; index + 1 < commands.length; index += 1) {
+    const command = commands[index]!;
+    if (command.type !== "message" || labelOf(command) !== "BattleScript_SpeedBoostActivates") continue;
+    const shift = SPEED_BOOST_PRINT_TO_TICK_SHIFT_ROWS_ON[labelOf(commands[index + 1]) ?? ""];
+    if (shift === undefined) continue;
+    const hold = (command.timing as { holdFrames: number }).holdFrames;
+    if (hold + shift < 0) continue;
+    commands[index] = Object.freeze({ ...command, timing: Object.freeze({ ...command.timing, holdFrames: hold + shift }) }) as typeof command;
+  }
+}
 function insertSpeedBoostAfterPrintPause(events: readonly BattleKernelSemanticEvent[], commands: BattleResolutionPresentationCommand[], sceneOn = false): void {
   for (let index = commands.length - 1; index >= 1; index -= 1) {
     const command = commands[index]!;
@@ -10465,6 +10490,7 @@ export function projectBattleResolutionCommands(
     commands[index] = leechDrainBehindSubstitute(field, commands.slice(0, index), commands[index]!);
   }
   insertSpeedBoostAfterPrintPause(events, commands, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0);
+  if ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0) trimSpeedBoostPrintBeforeLeechDrainOn(events, commands);
   if ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0) delayBerryRaiseAfterWeatherPrint(events, commands);
   for (let index = 1; index < commands.length - 1; index += 1) {
     const command = commands[index]!;
