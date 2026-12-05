@@ -1863,3 +1863,35 @@ Seed 1415: Bounce charge turn after a Focus Punch set-up, the foe's Focus Punch 
 PAPERCUT: `score9.sh --tree` only accepts a commit SHA, not a worktree path, and the task text's `poll --wait` is not valid syntax (`--wait NAME [secs] [--base NAME]`).
 PAPERCUT: labCompare cannot align a confusion duration on a first-in-turn confusion lab; `--match-damage` is not enough, a manual `ENGINE_RNG_SEED` 0..11 loop was needed to find the seeds where the engine's path matches the ROM's.
 PAPERCUT: the step text named `tests/hic4*.test.ts`, which does not exist (hic4 lives in other test files), so the glob silently matched nothing.
+
+## sbr2 (2026-12-05, side lane): `stat:239@stats-change` (Speed Boost) early SE in both scenes, ISSUES #219 t2l1 leads 6 / 8 and t2m1 lead 8
+
+**Mechanism.** Every window is the end-of-turn `BattleScript_SpeedBoostActivates` (ROM `MoveEnd+0` -> `SpeedBoostActivates+0` -> `+0x7` playanimation = SE 239, print 74 rows later) after a head the engine did not pause for. The engine started the `stats-change` command on the head's last row; the ROM runs `MoveEnd+0 .. SpeedBoostActivates+0x7` first. Not a berry or stat-move site except where listed under "Left". T2O 9106 d16 (-5, Ancient Power's stat raise) is not Speed Boost.
+
+| head before the Speed Boost | scene | fix (pause P rows before the SE, hold H on the print) |
+|---|---|---|
+| drain print `PKMNENERGYDRAINED` | ON | P 9, H 3 |
+| stat print `DEFENDERSSTATROSE / FELL` | ON | P 8, H 2 |
+| root / Light Screen / Leech Seed / evade / drowsy / already asleep / poisoned / burned prints | ON | P 6, H 4 (Light Screen `BUTITFAILED` from `PrintReflectLightScreenSafeguardString`) |
+| `PKMNDUGHOLE` (Dig) / `ITDOESNTAFFECT` | ON | P 10, H 2 / P 9, H 2 |
+| status icon after Paralysis / Toxic / Poison / Burn / Sleep | ON | P 10 / 10 / 10 / 8 / 11, H 4 |
+| status icon head | OFF | the OFF dispatch rows now run after an icon (11-13 rows early before) |
+| drain / Dig / Leech Seed / root / Light Screen / stat-fall print heads | OFF | 1-5 extra rows (print heads were 1-3 early) |
+| Leech Seed drain after the Speed Boost print | ON | the print's hold -6 (drain SE was +6 late once the SE was right) |
+| poison / burn tick print after the Speed Boost print | ON | the print's hold +4 (tick print was 4 early) |
+
+Commits: `0943a1583` (ON heads), `59ace584d` (OFF heads), `7ffecffab` (ON tick follow-ups). All in `src/engine/battleResolutionPresentation.ts` (`speedBoostOtherHeadRowsOn`, `speedBoostOtherHeadExtraRowsOff`, `trimSpeedBoostPrintBeforeLeechDrainOn`).
+
+**Labs** (`tools/integration/sbr2/genLabs.py`, `tools/battle-lab/sbr2-*.json`, 33 labs; `labCompare.sh --match-damage`): SE 239 ROM-exact on absorb / dig / ingrain / leer / lscreen / seed / wisp / toxic / spowder / stun / twave / yawn in ON and the OFF set (absorb, dig, ingrain, leer, lscreen, seed, wisp, toxic, spowder 471, stun 501). After the tick follow-up: sbr2-seed-on mass 92 -> 0 (the first ON commit alone gave +6 on the drain SEs, mass 120), sbr2-toxic-on 208 -> 0, sbr2-wisp-on 44 -> 0. Evidence `.integration/evidence/sbr2/{labs0 (before),labs1..labs6}`.
+
+**Corpora** (`SCORE9_HELDOUT=t2q score9.sh sbr4 both --tree 7ffecffab`; T2M also `sbr3` and the interim `sbr2` run on `59ace584d`; base `sbr2base` = T2M on `29f4a1949`, `rec8` for T2Q / T2N / T2O, `t2l1-t2l` for T2L). T2M ON mass: base 4,481 -> `sbr2` 4,737 (seed 4963's Leech Seed drain SEs unmasked, 920 -> 1,196) -> `sbr3` 4,337 (-144 vs base, exact +24); T2M OFF 518 -> 514. T2L ON 4,852 -> 2,961, OFF 1,298 -> 1,270 (the T2L base is `e10601960`; other lanes' commits are in that delta). Missing unchanged (T2M ON 4), 0 extra. `sbr4` (every corpus on `7ffecffab`) had finished T2 / T2X..T2R, T2Q, T2N, T2O both scenes when the session ended: T2Q / T2N / T2O are digit-identical to the `sbr2` run (ON mass 3,121 / 3,685 / 3,939, OFF 288 / 385 / 496; T2Q held out 3,141 -> 3,121 vs rec8), so the tick follow-ups moved only T2M; T2M comes from `sbr3` above. T2L on `7ffecffab` and `sbr4`'s `totals.md` were not finished (the T2L 2,961 / 1,270 above is the `59ace584d` run, `sbr2`); read it with `score9.sh --wait sbr4 --base sbr2` in the main checkout.
+
+**Census** 0..199 both scenes (`lsd194Census.sh`, `rst197CensusDelta.py --digest` vs `29f4a1949`): eventsDigest + error identical 200/200 in ON (`59ace584d` and `7ffecffab`) and OFF; ON type-sequence changes 3 (the inserted pauses), OFF 2 changed battles.
+
+**Tests**: new `tests/sbr2SpeedBoostHeads.test.ts` (20 tests: ON / OFF ROM SE 239 rows, plus the seed / toxic / wisp tick rows); `npm run typecheck` exit 0; `npm run test:gate` 361 files / 2,851 tests; named set (randomRoundSoak*, lbrd, iu120RowsMirror, sub157, bsr1 / sdn / pau5 / sub2 / cnf2, scf117, aud252, snd3, land97IdleLeadRows, liveShadowRows) 30 files / 337 tests; spb2 / sub3 / eti1 / hic1 / lsd19x / sep1 13 files / 75 tests. No re-pin was needed. The full importer set of `battleResolutionPresentation.ts` was not completed (`vitest related` exceeds the 590 s cap per shard); `tests/animation/liveFaithfulTimingAdapters.test.ts` Nightmare (171) Hypno / Haunter parity fail on the base file too (cnf3's area).
+
+**Left**: (1) OFF berry `Pausex20` after a White Herb / Wish / Intimidate predecessor (T2O 9300 d7 -39, T2M 8103 d12 -38; the White Herb + Petaya lab did not reproduce in the engine); (2) OFF T2O 4669 d9 (Swords Dance after a Wrap hit, -3); (3) ON T2O 9106 d16 Ancient Power stat raise; (4) Protect / Endure turn 2 extra engine SE (labs sbr2-protect-on / endure-on); (5) plain-hit Speed Boost (sbr2-scratch, SE -13, the hit-SE path), sbr2-sing not matched; (6) OFF Stun Spore / Thunder Wave turn 2 -1.
+
+PAPERCUT: `vitest related` for `battleResolutionPresentation.ts` runs past the 590 s call cap and cannot be listed (`--listTests` unsupported, `vitest list` hangs), so a "full importer set" cannot finish in one lane session.
+PAPERCUT: score9 base `rec8` predates the lane's base commit, so a per-corpus delta mixes other lanes' work; a base run at the lane's base commit (as `sbr2base` for T2M) is needed for every corpus.
+PAPERCUT: a Speed Boost print followed by a Leech Seed / poison / burn tick has per-tick gaps (+6 / -4) that no lab flagged until the first fix unmasked them; labs for each follow-up tick type in the lab generator would have caught it.

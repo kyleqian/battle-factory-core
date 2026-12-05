@@ -3188,6 +3188,104 @@ function speedBoostAfterFailedHead(events: readonly BattleKernelSemanticEvent[],
   const head = events[first - 1];
   return head?.payload.kind === "message" && head.payload.messageId === "STRINGID_BUTITFAILED" && head.provenance?.sourceLabel === "BattleScript_ButItFailed";
 }
+/**
+ * sbr2 (Scene ON; labs sbr2-{absorb,giga,ingrain,lscreen,seed,yawn,protect,endure,spowder,stun,twave,toxic,wisp,leer,dig}-on): the Speed Boost after any other head starts the stat animation 6 .. 13 rows after the
+ * engine's (SE 239 ROM -6 .. -11 per head, the print 2 .. 4 rows more): `MoveEnd+0 .. SpeedBoostActivates+0x7` runs the same executions but each head's last print / icon leaves the engine's command that many rows early.
+ * Keyed by the head: a stat-change print (Protect / Endure / Leer: 8 + 2), the drain print (9 + 3), a status icon by its status (paralysis / poison 10, burn 8, sleep 11, each + 4), a Dig hole / "doesn't affect" (10 / 9, + 2),
+ * and the status / seed / drowsy / root / Light Screen prints that finish with a row-free move-animation or failed print (6 + 4).
+ */
+const SPEED_BOOST_HEAD_ROWS_ON: Readonly<Record<string, readonly [number, number]>> = {
+  STRINGID_DEFENDERSSTATROSE: [8, 2],
+  STRINGID_DEFENDERSSTATFELL: [8, 2],
+  STRINGID_PKMNENERGYDRAINED: [9, 3],
+  STRINGID_PKMNPLANTEDROOTS: [6, 4],
+  STRINGID_PKMNRAISEDSPDEF: [6, 4],
+  STRINGID_PKMNSEEDED: [6, 4],
+  STRINGID_PKMNEVADEDATTACK: [6, 4],
+  STRINGID_PKMNWASMADEDROWSY: [6, 4],
+  STRINGID_PKMNALREADYASLEEP: [6, 4],
+  STRINGID_PKMNALREADYPOISONED: [6, 4],
+  STRINGID_PKMNALREADYHASBURN: [6, 4],
+  STRINGID_PKMNDUGHOLE: [10, 2],
+  STRINGID_ITDOESNTAFFECT: [9, 2],
+};
+const SPEED_BOOST_STATUS_ICON_PAUSE_ROWS_ON: Readonly<Record<string, number>> = {
+  BattleScript_MoveEffectParalysis: 10,
+  BattleScript_MoveEffectToxic: 10,
+  BattleScript_MoveEffectPoison: 10,
+  BattleScript_MoveEffectBurn: 8,
+  BattleScript_MoveEffectSleep: 11,
+};
+function speedBoostOtherHeadRowsOn(events: readonly BattleKernelSemanticEvent[], requestAt: number): readonly [number, number] | null {
+  let first = requestAt;
+  while (first - 1 >= 0 && events[first - 1]!.payload.kind === "set-battler-sprite-visibility" && events[first - 1]!.provenance?.opcodeName === "B_SCR_OP_MOVEEND") first -= 1;
+  const head = events[first - 1];
+  if (head === undefined) return null;
+  if (head.payload.kind === "status-icon-update") {
+    const pause = SPEED_BOOST_STATUS_ICON_PAUSE_ROWS_ON[events[first - 2]?.provenance?.sourceLabel ?? ""];
+    return pause === undefined ? null : [pause, 4];
+  }
+  if (head.payload.kind !== "message") return null;
+  if (head.payload.messageId === "STRINGID_BUTITFAILED" && head.provenance?.sourceLabel === "BattleScript_PrintReflectLightScreenSafeguardString") return [6, 4];
+  return SPEED_BOOST_HEAD_ROWS_ON[head.payload.messageId] ?? null;
+}
+/**
+ * sbr2 (Scene OFF; labs sbr2-*-off, the execution-anchored rows below): the Speed Boost after a status icon head (the first MoveEnd's previous event is `status-icon-update`, not a print) was 11 .. 13 rows
+ * early (the formula never ran); with it the engine is still 3 .. 5 rows early after the icon (paralysis / Toxic 5, sleep 4, burn 3), and 1 .. 3 rows after the print heads below (drain / Dig hole 3, "doesn't affect" 2, a
+ * Leech Seed / root / Light Screen / stat-fall / burn print 1).
+ */
+const SPEED_BOOST_STATUS_ICON_EXTRA_ROWS_OFF: Readonly<Record<string, number>> = {
+  BattleScript_MoveEffectParalysis: 5,
+  BattleScript_MoveEffectToxic: 5,
+  BattleScript_MoveEffectBurn: 3,
+  BattleScript_MoveEffectSleep: 4,
+};
+const SPEED_BOOST_HEAD_EXTRA_ROWS_OFF: Readonly<Record<string, number>> = {
+  STRINGID_PKMNENERGYDRAINED: 3,
+  STRINGID_PKMNDUGHOLE: 3,
+  STRINGID_ITDOESNTAFFECT: 2,
+  STRINGID_PKMNPLANTEDROOTS: 1,
+  STRINGID_PKMNRAISEDSPDEF: 1,
+  STRINGID_PKMNSEEDED: 1,
+  STRINGID_PKMNEVADEDATTACK: 1,
+  STRINGID_DEFENDERSSTATFELL: 1,
+  STRINGID_PKMNALREADYHASBURN: 1,
+  STRINGID_PKMNALREADYASLEEP: 1,
+  STRINGID_PKMNALREADYPOISONED: 1,
+};
+function speedBoostOtherHeadExtraRowsOff(events: readonly BattleKernelSemanticEvent[], firstMoveEnd: number): number {
+  const head = events[firstMoveEnd - 1];
+  if (head === undefined) return 0;
+  if (head.payload.kind === "status-icon-update") return SPEED_BOOST_STATUS_ICON_EXTRA_ROWS_OFF[events[firstMoveEnd - 2]?.provenance?.sourceLabel ?? ""] ?? 0;
+  if (head.payload.kind !== "message") return 0;
+  if (head.payload.messageId === "STRINGID_BUTITFAILED" && head.provenance?.sourceLabel === "BattleScript_PrintReflectLightScreenSafeguardString") return 1;
+  return SPEED_BOOST_HEAD_EXTRA_ROWS_OFF[head.payload.messageId] ?? 0;
+}
+/**
+ * sbr2 (ROM labs sbr2-seed-on, T2M 4963 d17-d21): Scene ON, the Leech Seed drain (`BattleScript_LeechSeedTurnDrain`) right after a Speed Boost print starts 6 rows sooner in the ROM than the
+ * engine's print -> drain gap gave (drain SEs +6 late once the Speed Boost SE / print were on the ROM rows): the print's hold is that much shorter. The poison / burn tick's print after it
+ * (`BattleScript_PoisonTurnDmg` / `BattleScript_BurnTurnDmg`, labs sbr2-toxic-on / sbr2-wisp-on) was 4 early: the hold 4 longer.
+ */
+const SPEED_BOOST_PRINT_TO_TICK_SHIFT_ROWS_ON: Readonly<Record<string, number>> = Object.freeze({
+  BattleScript_LeechSeedTurnDrain: -6,
+  BattleScript_PoisonTurnDmg: 4,
+  BattleScript_BurnTurnDmg: 4,
+});
+function trimSpeedBoostPrintBeforeLeechDrainOn(events: readonly BattleKernelSemanticEvent[], commands: BattleResolutionPresentationCommand[]): void {
+  const labelOf = (command: BattleResolutionPresentationCommand | undefined): string | undefined => {
+    const sequence = command === undefined ? undefined : (command as { eventSequence?: number }).eventSequence;
+    return sequence === undefined ? undefined : events.find((event) => event.sequence === sequence)?.provenance?.sourceLabel;
+  };
+  for (let index = 0; index + 1 < commands.length; index += 1) {
+    const command = commands[index]!;
+    if (command.type !== "message" || labelOf(command) !== "BattleScript_SpeedBoostActivates") continue;
+    const shift = SPEED_BOOST_PRINT_TO_TICK_SHIFT_ROWS_ON[labelOf(commands[index + 1]) ?? ""];
+    if (shift === undefined) continue;
+    const hold = (command.timing as { holdFrames: number }).holdFrames;
+    if (hold + shift < 0) continue;
+    commands[index] = Object.freeze({ ...command, timing: Object.freeze({ ...command.timing, holdFrames: hold + shift }) }) as typeof command;
+  }
+}
 function insertSpeedBoostAfterPrintPause(events: readonly BattleKernelSemanticEvent[], commands: BattleResolutionPresentationCommand[], sceneOn = false): void {
   for (let index = commands.length - 1; index >= 1; index -= 1) {
     const command = commands[index]!;
@@ -3213,7 +3311,18 @@ function insertSpeedBoostAfterPrintPause(events: readonly BattleKernelSemanticEv
       const pauseRows = speedBoostAfterMissHead(events, at) ? SPEED_BOOST_AFTER_MISS_PAUSE_ROWS_ON : speedBoostAfterEffectivenessHead(events, at) ? SPEED_BOOST_AFTER_SUPER_EFFECTIVE_PAUSE_ROWS_ON
         : speedBoostAfterMultiHitPrintHead(events, at) ? SPEED_BOOST_AFTER_MULTIHIT_PRINT_PAUSE_ROWS_ON
         : speedBoostAfterFailedHead(events, at) ? SPEED_BOOST_AFTER_FAILED_PAUSE_ROWS_ON : 0;
-      if (pauseRows === 0) continue;
+      const otherHead = pauseRows === 0 ? speedBoostOtherHeadRowsOn(events, at) : null;
+      if (pauseRows === 0 && otherHead === null) continue;
+      if (otherHead !== null) {
+        commands.splice(index, 0, Object.freeze({
+          type: "move-animation" as const,
+          eventSequence: command.eventSequence,
+          battler: command.battler,
+          timing: Object.freeze({ minimumFrames: otherHead[0] }),
+        }));
+        commands[index + 1] = Object.freeze({ ...command, timing: Object.freeze({ ...command.timing, holdFrames: ((command.timing as { holdFrames?: number }).holdFrames ?? 0) + otherHead[1] }) });
+        continue;
+      }
       commands.splice(index, 0, Object.freeze({
         type: "move-animation" as const,
         eventSequence: command.eventSequence,
@@ -3235,7 +3344,7 @@ function insertSpeedBoostAfterPrintPause(events: readonly BattleKernelSemanticEv
     while (!afterSpeedBoostPrint && first - 1 >= 0 && events[first - 1]!.payload.kind === "set-battler-sprite-visibility" && events[first - 1]!.provenance?.opcodeName === "B_SCR_OP_MOVEEND") first -= 1;
     if (berry && !afterSpeedBoostPrint && events[first]!.provenance?.opcodeName !== "B_SCR_OP_MOVEEND") continue;
     const beforeMoveEnd = events[first - 1];
-    if (first === at || beforeMoveEnd?.payload.kind !== "message") continue;
+    if (first === at || (beforeMoveEnd?.payload.kind !== "message" && !(!berry && beforeMoveEnd?.payload.kind === "status-icon-update"))) continue;
     const moveEndExecution = berry ? 0 : events[first]!.provenance?.instructionExecution;
     const requestExecution = request.provenance?.instructionExecution;
     if (moveEndExecution === undefined || requestExecution === undefined) continue;
@@ -3245,7 +3354,7 @@ function insertSpeedBoostAfterPrintPause(events: readonly BattleKernelSemanticEv
       if (previous.type !== "sprite-visibility" && !(berry && previous.type === "stat")) break;
       presented += previous.timing?.minimumFrames ?? 0;
     }
-    const rows = requestExecution - moveEndExecution + (afterSpeedBoostPrint ? BERRY_AFTER_SPEED_BOOST_PRINT_ROWS : berry ? BERRY_AFTER_PRINT_DISPATCH_ROWS : SPEED_BOOST_AFTER_PRINT_DISPATCH_ROWS + (beforeMoveEnd.provenance?.sourceLabel === "BattleScript_MultiHitPrintStrings" ? SPEED_BOOST_AFTER_MULTIHIT_PRINT_EXTRA_ROWS : 0) + (speedBoostAfterEffectivenessHead(events, at) ? SPEED_BOOST_AFTER_SUPER_EFFECTIVE_EXTRA_ROWS_OFF : 0) + (speedBoostAfterFailedHead(events, at) ? SPEED_BOOST_AFTER_FAILED_EXTRA_ROWS_OFF : 0)) - presented;
+    const rows = requestExecution - moveEndExecution + (afterSpeedBoostPrint ? BERRY_AFTER_SPEED_BOOST_PRINT_ROWS : berry ? BERRY_AFTER_PRINT_DISPATCH_ROWS : SPEED_BOOST_AFTER_PRINT_DISPATCH_ROWS + (beforeMoveEnd.provenance?.sourceLabel === "BattleScript_MultiHitPrintStrings" ? SPEED_BOOST_AFTER_MULTIHIT_PRINT_EXTRA_ROWS : 0) + (speedBoostAfterEffectivenessHead(events, at) ? SPEED_BOOST_AFTER_SUPER_EFFECTIVE_EXTRA_ROWS_OFF : 0) + (speedBoostAfterFailedHead(events, at) ? SPEED_BOOST_AFTER_FAILED_EXTRA_ROWS_OFF : 0) + speedBoostOtherHeadExtraRowsOff(events, first)) - presented;
     if (rows <= 0) continue;
     commands.splice(index, 0, Object.freeze({
       type: "move-animation" as const,
@@ -10414,6 +10523,7 @@ export function projectBattleResolutionCommands(
     commands[index] = leechDrainBehindSubstitute(field, commands.slice(0, index), commands[index]!);
   }
   insertSpeedBoostAfterPrintPause(events, commands, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0);
+  if ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0) trimSpeedBoostPrintBeforeLeechDrainOn(events, commands);
   if ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0) delayBerryRaiseAfterWeatherPrint(events, commands);
   for (let index = 1; index < commands.length - 1; index += 1) {
     const command = commands[index]!;
