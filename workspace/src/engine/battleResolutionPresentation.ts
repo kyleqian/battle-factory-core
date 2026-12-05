@@ -2543,8 +2543,10 @@ export const ACTION_TRANSITION_NEXT_PRINTS: ReadonlySet<string> = new Set(["STRI
  * Scene OFF opens it on the ROM's `printstring` row + 1 (MoveEnd 197 -> EffectSemi 204 -> box 215: +18 over the old 0). Scene ON's box opens 8 rows before the
  * printstring row (the box is the 8-row release wait, turn start: box 30 for printstring 37 / 38) and the ON chain already carries 2 of the rows: -10.
  * nve1: -8. ROM SE 175 292 / 1240 (chg4-dig-lightscreen-on) and 215 (ttb1-kc-dig-slowfoe-on, Dig after Karate Chop) sat 2 / 3 rows after the engine's with -10.
+ * chg5: the -8 was Dig's alone (its opener is execution 10): the box sits 2 - E rows from the transition anchor (Dig E 10: -8; Razor Wind / Sky Attack / Skull Bash E 6: -4; Solar Beam E 9: -7;
+ * labs chg5-razorwind-foefirst-{growl,wg}-on: charge SE 132 / glyph exact, were -4 / -11; chg4-dig-lightscreen-on, dgs1-*-dig-on, t13b, ttb1-kc-dig-slowfoe-on stay exact).
  */
-const CHARGE_TURN_OPENER_SCENE_ON_ROWS = -8;
+const CHARGE_TURN_OPENER_SCENE_ON_BASE_ROWS = 2;
 const WISH_CHARGE_OPENER_EXTRA_ROWS = 1;
 function isChargeTurnOpener(event: BattleKernelSemanticEvent): boolean {
   return event.payload.kind === "message" && event.payload.messageId === "STRINGID_EMPTYSTRING3" && event.provenance?.sourceLabel === CHARGE_TURN_SCRIPT;
@@ -3037,7 +3039,7 @@ function actionTransitionPauseFrames(
         || isChargeTurnOpener(event))
     ) return null;
     if (endTurnWeather) endTurnRows = END_TURN_WEATHER_PRINT_EXTRA_ROWS;
-    if (sceneOn && isChargeTurnOpener(event)) endTurnRows = CHARGE_TURN_OPENER_SCENE_ON_ROWS;
+    if (sceneOn && isChargeTurnOpener(event)) endTurnRows = CHARGE_TURN_OPENER_SCENE_ON_BASE_ROWS - instructionExecutionOf(event);
     used = next;
     usedEvent = event;
     usedIsPreMove = !endTurnWeather && event.payload.messageId !== "STRINGID_USEDMOVE";
@@ -4481,6 +4483,12 @@ const SPEED_BOOST_SE_FIXED_ROWS_OFF = 55;
 /** rcp5 (labs rcp2-tkp-on*, six labs; T2 s8108 d44): Triple Kick's hit 2 / 3 launch 2 rows after the script's exec row even when the previous hit's SE is gone (SE 12 is 18 rows, SE 13 with a long bar): the engine gate was 0 there, 2 rows per hit short. */
 const TRIPLE_KICK_MOVE_ID = 167;
 const TRIPLE_KICK_LATER_HIT_SE_GATE_FLOOR_ROWS = 2;
+/**
+ * chg5 (labs chg5-{razorwind,skyattack,solarbeam}-foefirst-wg-on): the first charging turn's `attackanimation` request waits in the controller's IsBattleSEPlaying like every other request while the
+ * previous hit's effectivenesssound SE (SE 13: 73 rows) still plays; the seg127 rule clamp(73 - seAge, 0, 29) with seAge = 54 + E (the opener's execution: Razor Wind 6, Solar Beam 9) + the
+ * bar's rows (ROM Razor Wind after Water Gun: A0 270 = the SE's 195 + 73 + 2; Scratch's longer bar closes the SE first: 0).
+ */
+const CHARGE_TURN_SE_FIXED_BASE_ROWS = 54;
 function sgs134RequestSeGate(events: readonly BattleKernelSemanticEvent[], index: number, sceneOff = false, silentCheckRows = 0): number {
   const payloads = events.map((e) => e.payload);
   const request = payloads[index]!;
@@ -4532,6 +4540,9 @@ function sgs134RequestSeGate(events: readonly BattleKernelSemanticEvent[], index
   } else if (request.animationId === "MOVE_ANIMATION") {
     if (emptyBetween && moveId !== null && String(request.arguments[0]) === moveId && !(nextId ?? "").startsWith("STRINGID_PKMN")) {
       fixedRows = 62;
+    } else if (emptyBetween && events[index]!.provenance?.sourceLabel === CHARGE_TURN_SCRIPT) {
+      const opener = events.slice(se + 1, index).find((e) => isChargeTurnOpener(e));
+      if (opener !== undefined) fixedRows = CHARGE_TURN_SE_FIXED_BASE_ROWS + instructionExecutionOf(opener);
     }
   }
   const gate = fixedRows === null ? 0 : seg127StatusSeGateRows({ songId, seAgeRows: fixedRows + drain });
