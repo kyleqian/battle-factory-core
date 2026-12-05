@@ -1169,3 +1169,48 @@ Goal: sbr2's "Left" (1) OFF stat berry `Pausex20` after a White Herb / Wish / In
 PAPERCUT: `labCompare.sh --match-damage` found no seed for an Endure + White Herb lab (the ROM lab's own seed is unrelated to the engine's); the manual ENGINE_RNG_SEED scan had to be redone by hand.
 PAPERCUT: the side-lane worktree has no `.integration`, so old probe captures (`an-*/p/*/*.cmp.txt`) must be read from the main checkout path by hand.
 PAPERCUT: `rst197CensusDelta.py --sound` lists changed commands but not which src rule produced them; a `--by-label` summary would have named the 45 -> 40 hold at once.
+
+## lst2 (S11 sound timing, ISSUES #219; Scene ON end-turn Leech Seed tick SE 180 and its Scene OFF "drained" print after a move, 2026-12-05; base `3cb7ae878`, commits `b9067e3b7`, `2f8d78c60`, `69398bc00`)
+
+Goal: the t2l1 lead 4 windows, the Scene ON end-turn Leech Seed tick (`BattleScript_LeechSeedTurnDrain`, SE 180) whose sign is mixed across the four fresh corpora (LATE +3 / +11 T2L 8070, +5 T2N 3143, +4 T2M 4742; EARLY -4 x8 T2O 5928 after gen:179, -5 T2L 7102 d15 / d19 after a move body). Presentation timing only: no event, rule, damage or RNG change.
+
+**Method.** `tools/integration/lst2/ticks.py` lists every tick (ROM `LeechSeedTurnDrain+0x7` .. SE 180) in the hcr3mCmp windows of a probe capture with the ROM labels before it, grouped by predecessor; `genLabs.py` builds the labs `tools/battle-lab/lst2-*-{on,off}.json` (foe Leech Seed on the player, then one predecessor per lab); `romrows.py` prints the ROM script rows. End-turn effects run per battler in turn order, so with the status on the player the burn / poison tick (not the status move) is the predecessor of the foe's Leech tick. Accuracy-RNG moves (Sleep Powder, Stun Spore, Hypnosis, Lovely Kiss) make the labs diverge; the labs use Spore (100%) and Thunder Wave.
+
+**Groups.**
+
+| predecessor | ROM-lab verdict | action |
+|---|---|---|
+| sleep move icon (`UpdateEffectStatusIconRet` after `MoveEffectSleep`), T2L 7102 d15 / d19 -5 | tick ON -5 / OFF "drained" print -3 | FIXED: +5 ON (min and launch lag), +3 OFF |
+| paralysis icon (Thunder Wave; T2M 4742 class) | ON -4 / OFF -4 | FIXED +4 both |
+| recoil print (`BattleScript_DoRecoil`) | ON -2 / OFF -2 | FIXED +2 both |
+| Rest + Chesto cure icon straight before the tick (T2L 8070 d21 +11) | the icon held 12 rows, the ROM 1 | FIXED: `berryCureSlpIconFrames` is 1 when a seeded drain follows (+11 both scenes) |
+| Scene OFF Wish cast turn (T2O 5928 class) | OFF print -37 (the cast's Pausex20 was missing before the tick) | FIXED: `sceneOffNoHitPauseFrames` seeded-tick branch (`WISH_CAST_NEXT_SEED_TICK_ROWS` -3) |
+| Wish heal (`WishComesTrue`) -> tick, T2O 5928 -4 x8 | ON tick local 0: the heal print is already -3; OFF heal print -14 and the tick a further +5 | CARRIED (heal print owns it); the OFF local +5 is not touched, a fix would move the tick from -9 to -14 absolute |
+| plain hit / Scratch / Tackle (unadapted body), -12 / -21 | earlier in the lab | CARRIED (no live body adapter for those moves) |
+| burn / poison tick, wisp / toxic labs | exact | none |
+| T2N 3143 d26 `AlreadyHasSubstitute` -24, d27 -21 | earlier in the turn | CARRIED |
+
+**Labs (before -> after, ROM first-glyph / SE 180 rows; `labCompare.sh --match-damage`, evidence `.integration/evidence/lst2/lab{0,1,2}`)**
+
+| lab | before | after |
+|---|---|---|
+| lst2-spore-on / -off (sleep icon -> tick) | SE 180 -5 (mass 50) / "drained" print -3 | exact (SE mass 0 / print mass 0); the sleep print itself stays -2 (carried, `MoveEffectSleep`) |
+| lst2-twave-on / -off (paralysis icon) | -4 / -4 | the tick exact; the remaining twave mass is the foe's Thunder Wave print / extra SE, upstream |
+| lst2-recoil1-on / -off (Double-Edge recoil, seed 16) | -2 / -2 (mass 20 / 2) | exact (mass 0 / 0) |
+| lst2-rest-on / -off (Rest + Chesto) | +11 / +11 (mass 110 / 11) | exact (mass 0 / 0) |
+| lst2-wish-off (Wish cast turn) | -37 x2 (print mass 111) | cast-turn ticks exact (mass 37: the heal prints -14 / -9, carried) |
+| lst2-wisp / toxic / reflect / lscreen / growl / restn-on (controls) | exact | exact (untouched) |
+
+**Corpora** (`SCORE9_HELDOUT=t2q score9.sh lst2base both --tree 3cb7ae878`, `lst2` on `69398bc00`, `score9.sh --table lst2 --base lst2base`): OFF identical except T2L -2 (1,186 -> 1,184). ON: T2O mass 3,934 -> 3,834 (-100, exact +20), T2L 2,759 -> 2,518 (-241, exact +30); every other corpus (T2, T2X..T2S, T2P, T2R, T2N, T2M, held-out T2Q) +0. Tuning sum incl. T2P + T2N + T2O + T2M + T2L: ON 22,330 -> 21,989 (-341), OFF 3,828 -> 3,826 (-2). No corpus worse, 0 extra, missing unchanged (T2M ON 4). Re-reading T2L 7102 on the new engine: d15 and d19 -5 -> 0.
+
+**Not moved (honest)**: T2N 3143 d17 (+5, `SunlightFaded`), T2M 4742 d24 (+4, `RainContinuesOrEnds` tail) and the T2N 3143 d26 / d27 -24 / -21 are not in the groups the labs proved: the +5 / +4 are weather-end / rain predecessors (no lab here), so they stay; the d26 / d27 offsets are earlier in the turn (`AlreadyHasSubstitute`, a stat-up print).
+
+**Census** 0..199 both scenes (`LSD194_SHARDS="0 1" LSD194_CENSUS_JOBS=2 lsd194Census.sh .integration/evidence/lst2/census 3cb7ae878:{on,off} WORKTREE:{on,off}`, `rst197CensusDelta.py --digest` / `--sound`): eventsDigest + error identical 200/200 both scenes, 0 changed commands (ON 63,865, OFF 62,467), soundDigest changed 0 seeds (the tick shapes are not among seeds 0..199). Tree copies deleted.
+
+**Tests**: new `tests/lst2LeechSeedAfterMove.test.ts` (10 tests, ROM rows replayed: ON SE 180 802 / 696 / 807 / 519, 2570, 3783; OFF "drained" print 450 / 489 / 654 / 2321 / 351 / 3477). All 370 tests/ files naming `battleResolutionPresentation` (incl. tests/animation/**; 7 vitest calls of <= 60: 2,848 tests), `randomRoundSoak*`, lbrd, iu120RowsMirror, sub157SceneOffSubstitute, the lst1 / sub2 / sbr2 tests, hse2, aud252*, land97IdleLeadRows, liveShadowRows green, no re-pin. `npm run typecheck` green, `npm run test:gate` 361 files / 2,851 tests green.
+
+**Left**: (1) the Wish heal -> tick (T2O 5928, -4 x8): ON tick local 0, the heal print is the carried -3; OFF the tick is a further +5 after the heal print (fixing it alone worsens the absolute row until `WishComesTrue` is fixed); (2) the weather-end / rain predecessors (+5 `SunlightFaded`, +4 Rain) and Reflect / Light Screen "wore off" +3 have no lab; (3) plain hit / Tackle / Scratch bodies (-12 / -21) are unadapted move bodies; (4) OFF restn `MoveUsedIsAsleep` +2; (5) T2N 3143 d26 `AlreadyHasSubstitute` -24 is a carried error.
+
+PAPERCUT: `labCompare.sh --match-damage` diverges on accuracy-RNG moves (Sleep Powder, Stun Spore, Hypnosis, Lovely Kiss) with no warning; labs must use 100% moves, a note in tools/battle-lab/README.md would save the detour.
+PAPERCUT: `lsd194Census.sh` with LSD194_CENSUS_JOBS=2 over four arms exceeds the 10-minute tool timeout and is moved to the background by the harness (a foreground-only step cannot wait on it); a `--budget` / resume hint in the script header would help.
+PAPERCUT: `npx tsc --noEmit -p .` runs out of heap (OOM) while `npm run typecheck` (tsc -b, 8 GB) is fine; the AGENTS.md typecheck line could say so.
