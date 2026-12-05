@@ -3371,6 +3371,12 @@ function insertSpeedBoostAfterPrintPause(events: readonly BattleKernelSemanticEv
  */
 const BERRY_STAT_RAISE_AFTER_RAIN_PRINT_ROWS = 40;
 const BERRY_STAT_RAISE_AFTER_RAIN_CONTINUES_EXTRA_ROWS = 3;
+/**
+ * bsr3 (Scene OFF; ROM labs bsr3-wish-{petaya,liechi}-off, bsr3-wh-off; T2M s8103 d12 -38, T2O s9300 d7 -39): the same Pausex20 before the berry's raise when the predecessor is a Wish heal's second print
+ * (`BattleScript_WishComesTrue`, no `MoveEnd` sprite rows between: ROM SE 239 -39 early) or a White Herb restore (`BattleScript_WhiteHerbRet`'s print then `set-battler-item`: -43 before the White Herb print moved 5 rows earlier: 48 now).
+ */
+const BERRY_STAT_RAISE_AFTER_WISH_PRINT_ROWS = 39;
+const BERRY_STAT_RAISE_AFTER_WHITE_HERB_PRINT_ROWS = 48;
 function delayBerryRaiseAfterWeatherPrint(events: readonly BattleKernelSemanticEvent[], commands: BattleResolutionPresentationCommand[]): void {
   for (let index = 1; index < commands.length - 1; index += 1) {
     const stat = commands[index]!;
@@ -3378,9 +3384,15 @@ function delayBerryRaiseAfterWeatherPrint(events: readonly BattleKernelSemanticE
     if (stat.type !== "stat" || statsChange.type !== "stats-change") continue;
     const at = events.findIndex((event) => event.sequence === stat.eventSequence);
     const raise = events[at];
-    const tick = events[at - 1];
-    if (raise?.provenance?.sourceLabel !== "BattleScript_BerryStatRaiseEnd2" || tick?.payload.kind !== "message" || tick.provenance?.sourceLabel !== "BattleScript_RainContinuesOrEnds") continue;
-    const rows = BERRY_STAT_RAISE_AFTER_RAIN_PRINT_ROWS + (weatherContinuesOffPauseRows(tick) > 0 ? BERRY_STAT_RAISE_AFTER_RAIN_CONTINUES_EXTRA_ROWS : 0);
+    if (raise?.provenance?.sourceLabel !== "BattleScript_BerryStatRaiseEnd2") continue;
+    const whiteHerb = events[at - 1]?.provenance?.sourceLabel === "BattleScript_WhiteHerbRet" && events[at - 1]!.payload.kind === "set-battler-item";
+    const tick = events[whiteHerb ? at - 2 : at - 1];
+    if (tick?.payload.kind !== "message") continue;
+    const label = tick.provenance?.sourceLabel;
+    const rows = label === "BattleScript_RainContinuesOrEnds" ? BERRY_STAT_RAISE_AFTER_RAIN_PRINT_ROWS + (weatherContinuesOffPauseRows(tick) > 0 ? BERRY_STAT_RAISE_AFTER_RAIN_CONTINUES_EXTRA_ROWS : 0)
+      : label === "BattleScript_WishComesTrue" ? BERRY_STAT_RAISE_AFTER_WISH_PRINT_ROWS
+      : label === "BattleScript_WhiteHerbRet" && whiteHerb ? BERRY_STAT_RAISE_AFTER_WHITE_HERB_PRINT_ROWS : 0;
+    if (rows === 0) continue;
     commands[index] = Object.freeze({ ...stat, timing: Object.freeze({ ...stat.timing, minimumFrames: stat.timing.minimumFrames + rows }) });
     commands[index + 1] = Object.freeze({ ...statsChange, timing: Object.freeze({ ...statsChange.timing, holdFrames: (statsChange.timing.holdFrames ?? 0) + BERRY_STAT_RAISE_PRINT_HOLD_ROWS }) });
   }
@@ -4200,6 +4212,20 @@ function heldItemEffectAfterIntimidatePlayerHealOffLead(events: readonly BattleK
   return events[index]!.provenance?.sourceLabel === "BattleScript_ItemHealHP_Ret" && previous?.payload.kind === "message"
     && previous.provenance?.sourceLabel === "BattleScript_IntimidateActivatesLoop" && intimidateTargetBattler(events, index - 1) === 0
     ? HELD_ITEM_EFFECT_AFTER_INTIMIDATE_PLAYER_HEAL_OFF_LEAD_FRAMES : null;
+}
+/**
+ * bsr3 (ROM labs bsr3-whhit-off, bsr3-sbell-off, T2N s3937 d0, T2L s8996 d10): Scene OFF, a White Herb restore / a MoveEnd heal (`WhiteHerbRet`, `ItemHealHP_Ret`) right behind a stat-drop print
+ * (`BattleScript_SAtkDown2` Overheat's own drop, `BattleScript_StatDown` Icy Wind's secondary): MoveEnd+0 -> the item's print is 40 rows in the ROM (item script +0 at +4, Pausex20 33, print +0xa),
+ * the executions + continue lead's 45 were 5 late (print 438 vs 443; the next action's head and SE 13 +5).
+ */
+const HELD_ITEM_AFTER_STAT_DROP_OFF_PAUSE_EARLY_ROWS = 5;
+const HELD_ITEM_AFTER_STAT_DROP_OFF_ITEM_SCRIPTS: ReadonlySet<string> = new Set(["BattleScript_WhiteHerbRet", "BattleScript_ItemHealHP_Ret"]);
+function heldItemAfterStatDropPrint(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  if (!HELD_ITEM_AFTER_STAT_DROP_OFF_ITEM_SCRIPTS.has(events[index]!.provenance?.sourceLabel ?? "")) return false;
+  let before = index - 1;
+  while (before >= 0 && events[before]!.provenance?.sourceLabel === "BattleScript_MoveEnd") before -= 1;
+  const label = before >= 0 && events[before]!.payload.kind === "message" ? events[before]!.provenance?.sourceLabel : undefined;
+  return label === "BattleScript_SAtkDown2" || label === "BattleScript_StatDown";
 }
 function heldItemEffectOffHoldFrames(
   events: readonly BattleKernelSemanticEvent[],
@@ -9514,6 +9540,9 @@ export function projectBattleResolutionCommands(
         }
         if (heldItemHold !== null && POISON_PRINT_CURE_BERRY_SCRIPTS.has(event.provenance?.sourceLabel ?? "") && poisonSecondaryPrintBefore(events, index)) {
           heldItemHold = Math.max(1, heldItemHold - berryCureOffPauseEarlyRows(events, index));
+        }
+        if (heldItemHold !== null && heldItemEffectExecutionsAndLead(events, index).lead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && heldItemAfterStatDropPrint(events, index)) {
+          heldItemHold = Math.max(1, heldItemHold - HELD_ITEM_AFTER_STAT_DROP_OFF_PAUSE_EARLY_ROWS);
         }
         if (heldItemHold !== null && berryCureAfterSleepIconExecutions(events, index) !== null) {
           heldItemHold = Math.max(1, heldItemHold - BERRY_CURE_AFTER_SLEEP_OFF_PAUSE_EARLY_ROWS);
