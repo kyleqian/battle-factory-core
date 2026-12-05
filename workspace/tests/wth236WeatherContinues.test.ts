@@ -147,11 +147,11 @@ function playCensusBattle(seed: number, scene: "on" | "off"): Battle {
   return { digest: events.digest("hex").slice(0, 16), weather, weatherEvents, weatherPrints, bodyEffect };
 }
 
-/** Census seeds that use each weather move, with their eventsDigest (lsd194Census arms; Rain / Sun seeds re-staged by dmg264 to seeds the fix leaves unchanged, cda886899 arms). */
+/** Census seeds that use each weather move, with their eventsDigest (lsd194Census arms; Rain / Sun seeds re-staged by dmg264 to seeds the fix leaves unchanged, cda886899 arms; Sandstorm / Rain Scene ON re-pinned on e8503ae92: rht5 zeroes gBattleMoveDamage at turn end, so a status move's animation damage argument is 0 as in the ROM). */
 const SEEDS: Record<WeatherContinuesAnimation, { seed: number; on: string; off: string }> = {
   HAIL_CONTINUES: { seed: 14, on: "940a12ebdf69440f", off: "9186cf39048d76cd" },
-  SANDSTORM_CONTINUES: { seed: 1, on: "f01c8443bef4947b", off: "4430a7aa8032928f" },
-  RAIN_CONTINUES: { seed: 20, on: "7564dade67768db1", off: "e0682c3a73b49daa" },
+  SANDSTORM_CONTINUES: { seed: 1, on: "ce20f8d8f71b7df7", off: "4430a7aa8032928f" },
+  RAIN_CONTINUES: { seed: 20, on: "ffe2f2bb3b9440a5", off: "e0682c3a73b49daa" },
   SUN_CONTINUES: { seed: 35, on: "4a676c3a9ee888a7", off: "d5acc8fc4b030cc3" },
 };
 
