@@ -63,8 +63,8 @@ describe("ibl1: the locked turns after the turn-end rain tick", () => {
   it("Scene OFF foe first after a Wish heal (ibl1-ib-c-wish-off, ROM Ice Ball prints 99 / 382 / 816 / 1098 / 1532): the gaps are 283 / 434 / 282 / 434", () => {
     expect(gaps(printStarts("ibl1-ib-c-wish-off", 0, "off", "BattleScript_EffectRollout")).slice(0, 2)).toEqual([283, 434]);
   });
-  it("Scene OFF locker first after the foe's Wish cast (ibl1-ib-a-wish-off, ROM Ice Ball prints 30 / 234): the second locked turn starts 204 rows later (the engine's was 167)", () => {
-    expect(gaps(printStarts("ibl1-ib-a-wish-off", 0, "off", "BattleScript_EffectRollout")).slice(0, 1)).toEqual([204]);
+  it("Scene OFF locker first after the foe's Wish cast (ibl1-ib-a-wish-off, ROM Ice Ball prints 30 / 234): the second locked turn's command starts 213 rows after the first's (ROM first glyphs 204 apart + the first turn's 9-row print delay; 176 before the fix)", () => {
+    expect(gaps(printStarts("ibl1-ib-a-wish-off", 0, "off", "BattleScript_EffectRollout")).slice(0, 1)).toEqual([213]);
   });
   it("lockedHandoffAfterTurnEndScriptDelta: 0 without a rain tick; -5 ON / -2 OFF after it", () => {
     expect(lockedHandoffAfterTurnEndScriptDelta(undefined, 0)).toBe(0);
