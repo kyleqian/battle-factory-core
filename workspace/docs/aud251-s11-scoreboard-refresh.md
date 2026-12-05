@@ -1169,3 +1169,110 @@ Goal: sbr2's "Left" (1) OFF stat berry `Pausex20` after a White Herb / Wish / In
 PAPERCUT: `labCompare.sh --match-damage` found no seed for an Endure + White Herb lab (the ROM lab's own seed is unrelated to the engine's); the manual ENGINE_RNG_SEED scan had to be redone by hand.
 PAPERCUT: the side-lane worktree has no `.integration`, so old probe captures (`an-*/p/*/*.cmp.txt`) must be read from the main checkout path by hand.
 PAPERCUT: `rst197CensusDelta.py --sound` lists changed commands but not which src rule produced them; a `--by-label` summary would have named the 45 -> 40 hold at once.
+
+## t2k28 (2026-12-05, ts worker, S11 measurement + tools only): the T2 scoreboard on `b804f32ca`; ranked leads of T2L / T2M / T2N / T2O
+
+No `src/` or `tests/` change. `SCORE9_HELDOUT=t2q tools/integration/score9/score9.sh mid-b804f32ca both --tree b804f32ca` (a frozen snapshot, id `b7f495f6a8b86873`, srcTree `9900e702b85093982d1e2e05f51f27c1d84713b8`; master moved under the run when bsr3 merged, so every probe below was also run from a `git archive` snapshot of `b804f32ca`, `tools/integration/t2k28/probes.sh`). Run dir `.integration/evidence/score9/mid-b804f32ca/`, tables in `.integration/evidence/t2k28/table-vs-*.txt`. Analysis: `t2l1/an9.sh` on t2l / t2m / t2n / t2o (all in `.integration/evidence/t2k28/an-*`, `big3-*`, `rank2-{on,off}.txt`), ranked with `t2l1/rank2.py` under the t2k27 / t2l1 exclusions (faint chain, Ingrain gen:142, Skill Swap, Sing, CHARM gen:148, Double Team, Ice Ball / Rollout, bgm, Metronome / called moves, Hyper Beam).
+
+### Totals (mass; run start -> now)
+
+Run start is `final-e10601960` (T2N / T2O and every older corpus), `t2l1-t2l` for T2L and `t2m1-t2m` for T2M (those two corpora have no `final-e10601960` row). 0 extra everywhere; missing 0 except T2M ON 4 (Bone Rush, bnr1's step).
+
+| corpus | scene | run start -> now (mass) | d mass | exact | offset | missing / extra |
+|---|---|---|---:|---:|---:|---|
+| T2 (25 / 24) | ON | 1,329 -> 1,313 | -16 | 4,871 | 1,006 | 0 / 0 |
+| T2 | OFF | 219 -> 219 | 0 | 985 | 148 | 0 / 0 |
+| T2X | ON | 521 -> 515 | -6 | 2,258 | 433 | 0 / 0 |
+| T2X | OFF | 179 -> 179 | 0 | 407 | 99 | 0 / 0 |
+| T2Y | ON / OFF | 552 / 78 (unchanged) | 0 | 2,155 / 406 | 419 / 56 | 0 / 0 |
+| T2Z | ON / OFF | 688 / 102 (unchanged) | 0 | 2,514 / 481 | 504 / 71 | 0 / 0 |
+| T2W | ON | 1,036 -> 1,028 | -8 | 3,384 | 808 | 0 / 0 |
+| T2W | OFF | 121 -> 121 | 0 | 531 | 98 | 0 / 0 |
+| T2V | ON | 799 -> 771 | -28 | 2,267 | 537 | 0 / 0 |
+| T2V | OFF | 120 -> 120 | 0 | 464 | 78 | 0 / 0 |
+| T2U / T2T / T2S | ON | 383 / 391 / 982 (unchanged) | 0 | 1,571 / 1,922 / 2,346 | 265 / 311 / 624 | 0 / 0 |
+| T2U / T2T / T2S | OFF | 95 / 60 / 183 (unchanged) | 0 | 366 / 453 / 419 | 57 / 51 / 110 | 0 / 0 |
+| T2P (1, tuning) | ON / OFF | 69 / 4 (unchanged) | 0 | 306 / 63 | 57 / 4 | 0 / 0 |
+| T2R (23, tuning) | ON / OFF | 1,053 / 178 (unchanged) | 0 | 4,036 / 882 | 749 / 113 | 0 / 0 |
+| **T2Q (16, held out)** | ON | 4,381 -> 3,121 | **-1,260** | 3,171 | 1,167 | 0 / 0 |
+| T2Q | OFF | 288 -> 288 | 0 | 652 | 120 | 0 / 0 |
+| **T2N (28)** | ON | 4,224 -> 3,685 | **-539** | 5,422 | 1,565 | 0 / 0 |
+| T2N | OFF | 385 -> 385 | 0 | 985 | 206 | 0 / 0 |
+| **T2O (28)** | ON | 4,277 -> 3,934 | **-343** | 5,174 | 2,106 | 0 / 0 |
+| T2O | OFF | 496 -> 496 | 0 | 1,155 | 196 | 0 / 0 |
+| **T2M (28)** vs `t2m1-t2m` | ON | 9,495 -> 4,207 | **-5,288** (exact +136) | 5,128 | 1,560 | **4 / 0** |
+| T2M | OFF | 518 -> 514 | -4 (exact +5) | 941 | 225 | 0 / 0 |
+| **T2L (28)** vs `t2l1-t2l` | ON | 4,852 -> 2,759 | **-2,093** (exact +124) | 4,914 | 1,205 | 0 / 0 |
+| T2L | OFF | 1,298 -> 1,242 | -56 (exact +4) | 971 | 218 | 0 / 0 |
+| tuning (no T2P / T2Q) | ON | 7,734 -> 7,676 | -58 | 27,324 | 5,656 | 0 / 0 |
+| tuning (no T2P / T2Q) | OFF | 1,335 -> 1,335 | 0 | 5,394 | 881 | 0 / 0 |
+| tuning + T2P + T2N + T2O + T2M + T2L (no T2Q) | ON | - | - | 48,268 | 12,149 | 4 / 0 |
+| same | OFF | - | - | 9,509 | 1,730 | 0 / 0 |
+
+The cumulative ON rows with T2N / T2O added (16,304 -> 15,364 at T2P + T2N + T2O) are in `table-vs-e10601960.txt`; with T2M / T2L added there is no run-start base. The ON drops come from rec8 (mtr1 + rcp6), hic6 / hic7, cnf3 / cnf4, dig2 and sbr2; OFF moved only in T2L (-56) and T2M (-4) (bsr3 / sbr2).
+
+### Ranked leads (T2L / T2M / T2N / T2O, ON + OFF together)
+
+Window mass is own + tail (tails are double-counted across windows). ON: 241 windows, 184 kept, 8,704 mass; excluded t2k27 2,917 and Metronome 901. OFF: 76 windows, 50 kept, 583 mass; excluded t2k27 2,374. Labels below are the ROM script label of the FIRST early / late row of the window (cnf3's PAPERCUT: a lead named after the preceding event is wrong). A "carried" offset is the one that came in from an earlier lead of the same turn; the lead's own step is what is shown after it.
+
+| # | lead (ROM label of the first off row) | scene | mass | ROM rows / site | recurs in | lab shape | expected delta |
+|---|---|---|---:|---|---|---|---|
+| 1 | **Leech Seed turn drain**, SE 180 (gen:180) at `BattleScript_LeechSeedTurnDrain+0x7`, then SE 142 x N on the same label | ON | ~1,130 (16 windows) | own step -4 .. -7 early after a `WishComesTrue+0x1e` tail (T2O 5928 d20 / d23 / d26 / d41 ... 8 windows x -4), after a Rain / Sunlight end print (T2N 7158 d3 -17 carried -> -22; 3143 d17 +4 / +5 behind `SunlightFaded+0x3`), after a Dig / `DoHitAllWithUndergroundBonus+0x13` hit (3143 d26 -17 -> -24); +11 after `BerryCureSlpRet+0xf` (T2L 8070 d21); -5 after a sleep icon (T2L 7102 d15 / d19) | T2L, T2M, T2N, T2O | foe or player seeded, end turn with (a) a Wish heal pending, (b) a weather expiry, (c) a berry-cured sleep, (d) a Dig hit; vary the predecessor only | the Wish -4 subclass alone is 295 mass (8 equal windows); all four predecessors is 700 .. 1,000 if the sign split (+ after berry / item, - after Wish / weather) is predecessor-bound, which the probes say it is |
+| 2 | **Ice Ball / Rollout locked-turn chain** leaking through the t2k27 exclusion on the Aerial Ace / Bubble Beam windows of T2M 4963 d0 (`HitFromAtkAnimation+0x1` SE 160 / 136 / 137 / 198 / 13) | ON (+ OFF `ctl-hit:14@move-animation` 1,246, T2L 6005 d1, T2M 8103 d0, excluded) | ON 1,302 + 537 (own 544, tail 1,295) | +4 at every turn boundary of the 5-turn lock (ROM SE 160 782 vs ENG 786; 1512 / 1520 = +8; 1944 / 1956 = +12; 2575 / 2591 = +16; the faint chain adds +17 / +18 at `FaintTarget+0x7`) | T2M (4963), T2L (6005); OFF T2M 8103 | player Ice Ball 5-turn chain with a different mon acting each turn (rsl2's lab with the foe also moving) | -1,800 ON in the one window if the +4 locked-turn constant is found; it is NOT a post-weather head (t2l1 lead 4 was mislabelled) |
+| 3 | **Faint chain / send-in party-summary**: `BattleScript_FaintTarget+0x7` -5 / +18, `FaintedMonSendOutNew+0x2` (SE 114) -17 / -18 / +17, `+0x10` (SE 15) | ON + OFF | ON `party-summary` 611 + `cry:@faint` 373; OFF 648 + 393 | T2L 1364 d12 (Uproar / Toxic / cry windows: faint -5, send-in -17 / -18), T2M 4963 d0 turn 5 (+18 -> +17), T2N 4669 d9 OFF cry:@faint -10 | all four | t2k27's excluded class; the lab is the t2k27 faint-chain lab with a long nickname / a statused replacement | up to -1,000 ON and -1,000 OFF, spread over ~25 windows; no single constant (the sign flips with who fainted) |
+| 4 | **Charge-move release turn**: `BattleScriptFirstChargingTurn+0x6` (SE 132 / 133 -8), release `HitFromAtkAnimation+0x1` -11 / -12 | ON | RAZOR_WIND 189 + 152, SOLAR_BEAM 199, SPARK 173 (tail), DIG 218 + 88 | T2O 9106 d7 (-3 head, -8 charge, -11 release; Razor Wind -5), T2M 3375 d0 (Solar Beam -6), T2M 7921 d10 (Dig -9, cnf4 shape B press-phase) | T2O, T2M | Razor Wind / Solar Beam player-side two-turn lab, first turn + release, with and without a foe action between | -3 .. -6 per release (about -450 ON) |
+| 5 | **Focus Band activates**: `BattleScript_FocusBandActivates+0x7` SE 171 | ON | MACH_PUNCH 187, SWIFT 156, BODY_SLAM 97 | T2O 6314 d5 SE 171 226 vs ENG 195 (-31), carried -26 to the next hits and -34 / -35 at the turn end; T2M 5712 d16 -29 | T2O, T2M | a holder at 1 HP chain-hit once, Focus Band proc after a `HitFromAtkAnimation+0x1` | -30 early removed -> about -400 ON (the Swift +5 is the sign flip of the carried offset) |
+| 6 | **Forced-out switch-in** `BattleScript_TrainerBattleForceOut+0xb` SE 5 (the message after the cry) | ON | 237 (+ the lead 1 own tail) | T2N 7158 d3: SE 15 at `+0x7` -1, SE 5 at `+0xb` -17 (ROM 711 vs ENG 694), then the Rain tick `RainContinuesOrEndsEnd+0x0` -17 carried | T2N | Roar / Whirlwind / Dragon Tail forced-out on a trainer-side mon, cry-wait length | -17 on 1 window (~237 with tails) |
+| 7 | **Thrash / Outrage confusion end**: SE 176 (`status-animation`) | ON | 153 + 84 | T2M 4963 d16 +9, T2M 7918 d7 +4, T2M 777 d5 -3 | T2M | Thrash ending by confusion after a party send-in | +9 / +4 / -3 mixed; only the d16 +9 is a candidate (-153) |
+| 8 | **T2L 1609 chain**: `BattleScript_YawnMakesAsleep+0x2` SE 197 -15, `BattleScript_FutureAttackAnimate+0x13` SE 189 -24 (and -9 / -19), confusion SE 176 | ON | 111 + 96 + 92 + 132 | 1609 d4 / d21 (probed d21) | T2L only | Yawn -> sleep, Future Sight release, confusion on one mon | -9 .. -24 per row; about -430 ON on one seed |
+| 9 | **Held-item heal after a stat drop**: `BattleScript_ItemHealHP_Ret+0x7` SE 152 +4 (and `BerryCureSlpRet+0x7`) | ON (+ OFF `ctl-hit:13@move-animation` after `stat:245` +4, T2L 5096 d21, 30) | ICY_WIND 130 | T2L 8996 d8 / d9 / d10 +4 (the whole tail +4), T2O 7361 d3 +4 | T2L, T2O | hic7's family: Shell Bell / Sitrus after a StatDown print (Icy Wind secondary) | -4 on 5 windows, about -130 ON |
+| 10 | **Recover** `BattleScript_EffectRestoreHp+0xa` SE 140 | ON | 92 + 78 | T2N 3771 d64 +22 / +23 (after a status icon, SE 90 +1), T2M 5712 d16 +12, T2O 1784 d5 +3 | T2N, T2M, T2O | Recover after a Toxic / Paralysis head and after Focus Band | +23 once, +12 / +3 follow lead 5; about -92 |
+
+OFF: after the t2k27 exclusion only 583 mass is left (ON 8,704); the biggest group is `ctl-hit:13@hit-animation` at the head (146; T2L + T2M + T2O, 6 windows, signs -7 / -5 / -3 x 3 / +17 at T2M 3375 d44) and `ctl-hit:13@move-animation` after a cry (59), so no OFF lead is above lead 10 in mass except the excluded Ice Ball / faint classes (leads 2 and 3 above).
+
+### Probes (`probes.sh`, snapshot `b804f32ca`, evidence `an-*/p/on/*.cmp.txt`)
+
+- **Lead 1** (Leech Seed): 7158 d3 (SE 180 ROM 967 / ENG 945 = -22, own -5 behind a -17 carry), 3143 d26 (-17 -> -24), 5928 d41 (-1 -> -5 after `WishComesTrue+0x1e`), 3143 d17 and 8070 d21 / 7102 d15 for the positive / sleep-icon sign. In every window the first off ROM row is `LeechSeedTurnDrain+0x7`; the preceding event (Wish / weather / berry) only sets the sign.
+- **Lead 2**: 4963 d0 re-probed `-40:6000`: +4 at 786, 1520 (+8), 1956 (+12), 2591 (+16), +18 at `FaintTarget+0x7` 3280 / 3298, +13 .. +17 by the next turn end. So the accumulation is the locked-turn chain of the player's Ice Ball (rsl2), not a weather head.
+- **Lead 3**: 1364 d12 (faint chain, `FaintTarget+0x7` -5, `FaintedMonSendOutNew+0x2` -17 / -18), plus 4963 d0 turn 5.
+- Also probed: 6314 d5 and 5712 d16 (Focus Band), 9106 d7 (charge turn), 7158 d3, 1609 d21, 8996 d9, 3771 d64.
+
+### Corrections to earlier labelling
+
+- t2l1 lead 4 / "post-weather head" (T2M 4963 d0, Aerial Ace / Bubble Beam) is the Ice Ball locked-turn chain (+4 per turn), leaking through the exclusion because windows are labelled by the moving command.
+- The Uproar / Toxic / cry windows (T2L 1364 d12, T2O 1034 d12 Toxic) are the faint chain, not Uproar bodies.
+- The Mach Punch / Swift / Body Slam windows (T2O 6314 d5, T2M 5712 d16) are Focus Band SE 171, not the moves.
+- Leech Seed (gen:180) is the largest recurring mechanism, and its sign is set by the predecessor, which is why per-window ranking hid it.
+
+### Today's "Left" items (hic6 .. cnf4, bsr3) in the b804f32ca residual
+
+| section | item | in the residual? |
+|---|---|---|
+| hic6 | (1) Wrap tick -> item (T2M 1698 d13 +5) | yes, ON 1698 d13: SANDSTORM -3 (42), `gen:150` +4 (33), `gen:152` +5 (32); OFF `ctl-hit:13@hit-animation` -3 (3 mass) |
+| hic6 | (2) sleep -> screen expiry (8960 d32), (3) second heals 5928 d50 / 8960 d39 | below the printed windows (no entry in `big3`); carried offsets, press-phase class |
+| hic6 | (4) burn / poison icon predecessors | no window large enough to rank |
+| cnf3 | (1) Nightmare tick SE 121 -9 / -10 (2144 d19, 9558 d10 / d11) | yes, ON gen:121 -9 24 + -10 10 = 34; OFF 9558 d11 `ctl-chain:90@turn-end` -11 |
+| cnf3 | (2) T2M 7921 d10 Thrash / Dig | yes, the largest of the lot: `body:DIG` -9 218 + -7 68 (lead 4), OFF -15 15 |
+| cnf3 / cnf4 | (3) 1609 d4 / 777 d5 / 9558 d10 probes | probed here: 1609 d21 (lead 8), 777 d5 Thrash -3 (lead 7), 9558 d10 is the Nightmare tick above |
+| dig2 / cnf4 | shape B (press-phase Dig) | yes, 7921 d10 (lead 4), and Dig 4669 d4 +6 39 |
+| sbr2 | (1) OFF berry `Pausex20`, T2O 9300 d7 / T2M 8103 d12 | gone / flipped: 9300 d7 OFF stat:239 now +5 (4 mass), 8103 d12 absent (bsr3 fixed the -38 / -39) |
+| sbr2 | (2) OFF 4669 d9 -3 | yes: OFF stat:239 -3 29 (incl. tail) and cry:@faint -10 26 |
+| sbr2 / bsr3 | (3) ON 9106 d16 Ancient Power SE 239 -5 | yes: ON stat:239 -5 92 + ANCIENT_POWER -5 97 (9077 d29 24 + 9106 d16 73); OFF -6 37 |
+| bsr3 | (4) ON Shell Bell chain +4 after StatDown (hic7's family) | yes, lead 9 (130) |
+| bsr3 | (1) Sitrus / Oran / Leftovers OFF holds | not seen: OFF has no window of that shape at mass > 5 |
+| cnf2 | (3) small -5 windows (1784 d1 / d5, 6314 d2, 9077 d29, Petal Dance 7658 d27, Curse) | 1784 d5 Recover +3, 7658 d27 Petal Dance -5 (5), 9077 d29 as above; the rest below the ranked mass |
+| rec8 | Bone Rush (4 missing, T2M ON) | yes, T2M ON 4 missing (bnr1's step) |
+
+### Not run
+
+No `npm test`, build, census or `test:gate` (the step forbids them); no src change to verify. The `.integration/evidence/t2k28/snap/` snapshot (169 MB) is deleted.
+
+### Tools
+
+- `tools/integration/t2k28/probes.sh`: `t2l1/probes.sh` run from a frozen snapshot (`T2K28_SNAP`, `T2K28_E`), at most two queues side by side.
+- `tools/integration/t2k28/sepairs.py CMP.TXT [MAXROWS] [--all]`: pairs the SE rows of a `probe.sh` `cmp.txt` ROM / ENG and prints the ROM script label (`NAME+0x..`) of each row with the ENG cmd, so a window is named by its first off row.
+
+PAPERCUT: `probe.sh` cmp.txt has no ROM-label column on the SE rows (the label is the previous script row), so the lead names had to be rebuilt by a script (`sepairs.py`); a label column in `cmp.txt` would remove the cnf3 mislabelling at the source.
+PAPERCUT: `rank2.py` names windows by the moving command and the previous kind, so a carried offset of an excluded class (the Ice Ball +4 per turn) re-appears as a lead of another move; a "carry from" column (the offset at the window's first row) would separate own steps from carried ones.
+PAPERCUT: `score9.sh --wait` blocks 540 s and returns 2, and a master merge during the run changes `src/` under the probes; probe.sh needs a `--tree` / snapshot option so a scoring step does not have to re-create a `git archive` by hand.
+PAPERCUT: `t2l1/an9.sh` writes `.run9.sh` / `.an9.sh` into the evidence dir with `sed` patches of `t2k20/run.sh` (no t2n entry there); folding the t2l / t2m / t2n / t2o keys into `t2k20/run.sh` would drop the patched copy.
