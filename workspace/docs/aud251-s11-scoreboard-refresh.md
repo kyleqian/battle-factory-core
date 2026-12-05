@@ -1602,3 +1602,53 @@ Tier-1 test: `tests/sid4SpikesBatonPass.test.ts` (ON SE 152 = 937 / 969 / 1001, 
 ### Verification / not run
 
 Ran: all 365 tests importing `battleResolutionPresentation.ts` plus the Spikes / Leftovers / Trace / HELD_ITEM / Baton Pass pins, `sid*`, `bsr1*`, `randomRoundSoak*`, `lbrd`, the `iu120Rows` mirror (all green, nothing re-pinned); `npm run typecheck`; `npm run test:gate` once (361 files, 2851 tests). Per the step, this overrides the full test + build of ANIMATION_VERIFICATION.md: no full `npm test`, no `npm run build`. No ledger, handoff or replay-tool edit.
+
+## t2m1 (2026-12-05, integration lane): T2M, a third fresh 28-seed tuning corpus; T2M totals on `e10601960`; T2N + T2O + T2M ranked leads
+
+Measurement and tools only: `git diff e10601960 -- src tests` is empty. Totals are scored on `e10601960` (score9 snapshot `ef3540ee5f5ea00b`, srcTree `2018f89257c7c69512065bc75a35d9f817a252fa`, diff none; run dir `t2m1-t2m`). T2N and T2O are read from the existing `final-e10601960` run. All window analysis (`an9.sh`, probes) runs on this worktree's engine, which equals `e10601960` in `src/`.
+
+### The draw
+
+`tools/integration/t2m1/drawSeeds.py` is the t2o1 tool with `random.Random(20261211)`; it also skips every **T2O** literal seed and the 792 seeds in `excluded-candidates.txt` (t2o1's list, t2o1's first 60 candidates, and every seed named in any corpus dir, rejected ones included). `runq.sh` is t2o1's recipe (`T2M_DIR`), one ON and one OFF queue under `nice -n 10`, oracle ON :8012. Copied tools were diffed against t2o1 (paths and the corpus lists only; the held-out `[t2q]` path is untouched).
+
+- T2M seeds (28 per scene, ON = OFF): 7921 1698 4742 4778 6580 3480 7071 9877 3375 7918 3528 5532 8103 5825 2343 1233 4325 4963 5824 4776 777 5712 3385 4788 7996 2653 5991 6261.
+- Zero rejects. A second ON queue overshot by one seed (7864, candidate 29); it was removed from `on.seeds` and its files moved to `corpus/unused/`, so ON and OFF seed lists are identical.
+- Evidence: `.integration/evidence/t2m1/corpus` (main checkout copy as well).
+
+### score9
+
+`score9/{score9.sh,table.py}`: T2M is a tuning corpus (`DIR[t2m]=t2m1/corpus`, default in `SCORE9_HELDOUT=t2q` mode, `--corpora ...,t2m` in `t2r` mode); `table.py` adds a fifth sum "tuning corpora incl. T2P + T2N + T2O + T2M (no T2Q)". Old NAME dirs still render. `tests/score9Snapshot.test.ts` passes (2 tests).
+
+### T2M on `e10601960`
+
+| corpus | scene | exact | offset | missing | extra | mass |
+|---|---|---:|---:|---:|---:|---:|
+| T2M (28) | ON | 4,992 | 1,696 | 4 | 0 | 9,495 |
+| T2M (28) | OFF | 936 | 230 | 0 | 0 | 518 |
+
+T2N + T2O on the same engine: ON 4,224 + 4,277 = 8,501 (`a5eba51c0`: 10,819), OFF 385 + 496 = 881.
+
+**Parity rows (the acceptance gate): 4 missing ON rows, 0 extra, 0 OFF rows of either kind.** All four are seed 4742 decision 12: Metronome called **Bone Rush** and the ROM plays SE 187 and SE 166 for its animation, the engine plays none (class: move-animation SE not modelled; `ANIMATION_COVERAGE.json` currently gives Bone Rush no Bonemerang timing). T2M's mass is 4742-heavy: Metronome appears in 9 of its decisions.
+
+### Ranked leads (T2N + T2O + T2M, t2k27 exclusions: faint chain, Double Team after a tick, Ice Ball / Rollout, Ingrain gen:142, Sing, CHARM gen:148)
+
+ON pool 184 windows (own + tail 20,221, tails counted twice); OFF pool 38 windows (491). Probe captures: `.integration/evidence/t2m1/an-t2m/p/{on,off}/SEED-dN.cmp.txt`.
+
+1. **Metronome pre-animation pause (ON)**: the engine starts the called move's animation about 25 frames before the ROM. ROM: `BattleScript_EffectMetronome+0x2` -> pause -> SE 186 at 390 vs ENG 365 (4742 d24), 74 vs 49 (d32); the same -25/-26 on 4742 d4, d8, d12, d16, d20, d24, d28, d32, d36 and T2N 6853 d0 (recurs in 2 of 3 corpora; T2O has no Metronome window). Site: the Metronome presentation lead in `battleResolutionPresentation.ts` (move-animation start for the called move). Lab shape: a Metronome turn calling a plain damaging move and a Metronome turn calling a status move (Tail Whip rows at 424 in 4742 d24). Expected: direct own 1,012, windows own + tail about 5,900 with double counting, realistic ON mass -2,000 to -4,000 (one seed dominates).
+2. **Called-move follow-on after Metronome (ON)**: once lead 1 is fixed the called move's first row is a further +9..+14 late (Tri Attack -16 against prev -25, Frustration -15, Leech Seed -12, Encore -12, Endeavor -12, Crush Claw -14). Tri Attack d32 alone is own 984 (ROM `BattleScript_EffectTriAttack+0x0` at 198, SE 220 at 241 vs engine three SE 220 starting at 200; the ROM gap before the first SE belongs to the called move's script). Recurs in T2M and T2N (Endeavor, 6853 d0). Expected -600 to -1,500 after lead 1; confirm with a probe on a second called move first.
+3. **Bone Rush animation SEs (ON, parity)**: add the Bone Rush animation timing (SE 187 then SE 166) so the 4 missing rows exist, via the animation coverage rule plus the move's timing table. One corpus (T2M 4742 d12); expected: missing 4 -> 0 and the d12 windows (ctl-hit:13 -45 / -29, own 169 tail 1,079) shrink.
+4. **Post-weather-tick next-action head, ON (+4)**: 4963 d0, three consecutive commands (Aerial Ace, Ice Ball, Bubble Beam) all +4 after `gen:127`; own 576, tail 1,300. ROM rows: `BattleScript_RainContinuesOrEndsEnd` then the next move script; engine is 4 late. Recurs weakly (T2N 7158 d3 has gen:127 followed by gen:180 -5, different sign). Expected -600 to -1,000 (the Ice Ball part is rsl2-excluded).
+5. **Held-item heal SE `gen:152` +3/+4 (ON)**: 10 windows across all three corpora (T2N 403 d18 +3; T2O 5928 d50, 8960 d13 / d39 +4; T2M 4742 d6 / d34 / d35 +3, 1698 d13 +5), own about 170, plus the Intimidate -> berry-heal case 4742 d36 +14 (own 210, prev -49; the engine's relative lead after a stat-drop SE). Recurs in all 3 corpora. Expected -150 to -380.
+6. **Leech Seed tick `gen:180` +4/+5 (ON)**: 4742 d24 +4 (own 330) after the Leech Seed move, T2N 3143 d17 +5; recurs in 2 corpora (T2O 5928 shows -4 after gen:179, other sign). Expected -380. Probe d24 shows the tick row after the move; the cure is a per-step delay of the tick SE lead.
+7. **Charge-move first / second turn (ON)**: Dig 7921 d10 -9 (own 45, tail 173, ROM `BattleScriptFirstChargingTurn`), Solar Beam 3375 d0 -6 (second-turn SE 201 ENG 584 vs ROM 591, own 7 tail 192), Fly 4742 d28 -3 / -21 (own 175), Razor Wind T2O 9106 d7 -5 (tail 173); recurs in T2M and T2O. Expected -250 to -600. Also in the same probe: Thrash confusion SE 176 ENG 480 vs ROM 487 / 490 (-10, 7921 d10; Thrash -3 on T2M 777 d5 as well): the confusion head site `MOVE_EFFECT_CONFUSION_SCRIPT` (around line 2033).
+8. **OFF: stat-berry SE `stat:239` and the ctl-hit head (Scene OFF)**: `stat:239@stats-change` -38 (T2O 9300 d7), -39 (T2M 8103 d12, ROM `BattleScript_BerryStatRaiseDoStatUp`, SE 239 at 649), -6 / -3 (T2O 9106 d16, 4669 d9): the engine plays the stat-raise SE early after the berry trigger; recurs in T2O and T2M (own 43 + 39 + 37 + 29). With it: `ctl-hit:13@hit-animation` +17 (T2M 3375 d44, own 68 tail 32; ROM Toxic NotAffected then Recoil, the hit row comes 17 late) and -5 / -3 on T2M 3375 d47, T2O 9106 d7 / d9 (2 corpora, signs differ). Expected: OFF mass -100 to -200 of the 1,399 total.
+
+Not a lead (the data does not support one): ctl-chain:114@party-summary (15 windows in 3 corpora, steps -16..+16, mixed sign, faint-chain family excluded by t2k27); gen:176 (confusion) +3..+9 is T2M only; `Metronome` and the called-move rows are one seed (4742) except for T2N 6853 d0.
+
+### Verification / not run
+
+Ran: `npx vitest run tests/score9Snapshot.test.ts` (2 tests), `git diff e10601960 -- src tests` (empty), the t2m1 copies of `an9.sh` / `probes.sh` / `rank.py` / `pool.py`. Not run: test:gate, build, census, full npm test.
+
+PAPERCUT: `an9.sh` needs `.integration/evidence/score9/NAME` to exist in the worktree; score9 runs live in the main checkout, so a symlink was used.
+PAPERCUT: a second parallel ON queue overshoots the 28-seed target by one (runq.sh has no cross-queue count); trim `on.seeds` and move the extra seed to `corpus/unused/`.
+PAPERCUT: `sleep` with a long leading argument is blocked by the harness and foreground jobs over about 120 s auto-background; `timeout N bash -c 'until ...'` with an explicit tool timeout works.
