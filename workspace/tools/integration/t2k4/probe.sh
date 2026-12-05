@@ -12,7 +12,9 @@ FORCE=; [ "$1" = --force ] && { FORCE=--force; shift; }
 [ $# -ge 3 ] || { sed -n 2,4p "$0" >&2; exit 2; }
 S=$1; SC=$2; DEC=$3; SPAN=${4:--40:700}; T=${T2K4_DIR:-.integration/evidence/t2k4}; SRC=${T2K4_T2_DIR:-$T/t2}; D=$T/p/$SC
 for k in drive snd frozen setup; do
-  [ -f "$SRC/$S-$SC.$k.json" ] || { echo "probe.sh: missing $SRC/$S-$SC.$k.json (needs the rescoreAll.sh dir; set T2K4_DIR=EVIDENCE_DIR or T2K4_T2_DIR=DIR holding SEED-SCENE.{drive,snd,frozen,setup}.json)" >&2; exit 2; }
+  [ -f "$SRC/$S-$SC.$k.json" ] || {
+    WHY=""; [ -d "$SRC" ] || WHY="; $SRC is $([ -L "$SRC" ] && echo "a BROKEN symlink ($(readlink "$SRC"))" || echo "not a directory") and resolves to $(readlink -m "$SRC"), which does not exist (a deleted worktree's score9 run dir? re-point the link or set T2K4_T2_DIR)"
+    echo "probe.sh: missing $SRC/$S-$SC.$k.json (needs the rescoreAll.sh dir; set T2K4_DIR=EVIDENCE_DIR or T2K4_T2_DIR=DIR holding SEED-SCENE.{drive,snd,frozen,setup}.json)$WHY" >&2; exit 2; }
 done
 if [ -e "$D/$S-on.rom.json" ] && [ -z "$FORCE" ]; then
   echo "probe.sh: stopped: ROM capture $D/$S-on.rom.json already exists (its --from window belongs to the decision it was made for; run-mgba-probe refuses stale output); rerun with --force to overwrite it" >&2; exit 2

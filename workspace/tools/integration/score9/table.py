@@ -51,12 +51,41 @@ def cells_present(out):
     return seen
 
 
-def status(out):
+def status(out, driver=None):
     cells = cells_present(out)
+    if driver is None:
+        for c in ORDER:
+            row = [f"{sc.upper()}: {cell_status(out, c, sc)[:70]}" if (c, sc) in cells else f"{sc.upper()}: -" for sc in ("on", "off")]
+            if any((c, sc) in cells for sc in ("on", "off")):
+                print(f"{c:4} " + " | ".join(row))
+        return
+    # --status NAME: a running cell is "running" while the driver lives, "DEAD" once it is gone; planned cells with no status file are "pending"
+    try:
+        args = open(f"{out}/args").read()
+    except OSError:
+        args = ""
+    pc = re.search(r"corpora=(\S+)", args)
+    ps = re.search(r"scenes=(\S+)", args)
+    planned = {(c, sc) for c in (pc.group(1).split(",") if pc else []) for sc in (ps.group(1).split(",") if ps else [])}
+    counts = {"done": 0, "running": 0, "FAILED": 0, "DEAD": 0, "pending": 0}
+    lines = []
     for c in ORDER:
-        row = [f"{sc.upper()}: {cell_status(out, c, sc)[:70]}" if (c, sc) in cells else f"{sc.upper()}: -" for sc in ("on", "off")]
-        if any((c, sc) in cells for sc in ("on", "off")):
-            print(f"{c:4} " + " | ".join(row))
+        row = []
+        for sc in ("on", "off"):
+            if (c, sc) in cells:
+                st = cell_status(out, c, sc) or ""
+                kind = "done" if st.startswith("done") else "FAILED" if st.startswith("FAILED") else ("running" if driver == "alive" else "DEAD")
+                label = st[:70] if kind in ("done", "FAILED") else (f"{kind} ({st[:50]})" if st else kind)
+            elif (c, sc) in planned:
+                kind, label = "pending", "pending"
+            else:
+                continue
+            counts[kind] += 1
+            row.append(f"{sc.upper()}: {label}")
+        if row:
+            lines.append(f"{c:4} " + " | ".join(row))
+    print("cells: " + ", ".join(f"{n} {k}" for k, n in counts.items()) + f" (of {sum(counts.values())}); driver {driver}")
+    print("\n".join(lines))
 
 
 def base_mass(path):
@@ -179,7 +208,7 @@ def final(out, base_path):
 if __name__ == "__main__":
     a = sys.argv[1:]
     if a[0] == "status":
-        status(a[1])
+        status(a[1], a[a.index("--driver") + 1] if "--driver" in a else None)
     elif a[0] == "manifest":
         sys.exit(manifest(a[1], a[2:]))
     else:

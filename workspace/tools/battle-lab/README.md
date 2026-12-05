@@ -137,7 +137,7 @@ The two print rows left `missing` per replacement (`BattleScript_FaintedMonSendO
 
 **Damage-dependent labs (pcf1).** The closing `-- damage` block (and `DIR/damage.txt`, `DAMAGE` line per lab in the `.table.txt`) compares the ROM's per-hit hp deltas with the engine's: `DAMAGE <lab>: DIFFERS hit K (ROM frame F, ENG frame G): foe ROM -67 / ENG -71`
 means a different damage roll, the hp bar length differs and every later print / SE row is shifted by it: those rows are not timing evidence. `--match-damage [--max-seed M]` (M default 63; engine-only, ~16 s for 285 seeds, with `--reuse-rom` no ROM re-probe) searches
-ENGINE_RNG_SEED 0..M for the first seed whose hp changes equal the ROM's and prints the table of the engine run with it (`NOSEED` = none in range / hand-written APP_STAGES lab); by hand: `ENGINE_RNG_SEED=k tools/integration/labCompare.sh ...`.
+ENGINE_RNG_SEED 0..M for the first seed whose hp changes equal the ROM's and prints the table of the engine run with it (`NOSEED` = none in range / hand-written APP_STAGES lab); by hand: `tools/integration/labCompare.sh --engine-seed k ...` (tl1; the same as `ENGINE_RNG_SEED=k`, which keeps working; the option wins when both are set; a non-integer is refused). When the search finds no seed, the `DAMAGE ... --match-damage: NOSEED` line says which seeds were tried (`0..M`, plus the seed of the start run) and prints the hint to widen `--max-seed` or loop `--engine-seed n --reuse-rom --out DIRn` by hand. Pinned by `tests/tl1LabCompareEngineSeed.test.ts` (the real script, fake probes / engine).
 `sh labCompare.sh` re-execs under bash. Details and proofs: docs/pcf1-tool-papercuts.md.
 
 Lab design tips (each cost a re-run before):

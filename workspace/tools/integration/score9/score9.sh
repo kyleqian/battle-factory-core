@@ -2,10 +2,10 @@
 # tl1 score9: score the T2 corpora (t2 .. t2s, t2p, t2r, t2q, t2n, t2o, t2m, t2l) on a frozen snapshot of the tree, detached, one command.
 #   score9.sh NAME [on|off|both] [--corpora t2,t2x,...] [--base-json FILE | --base NAME] [--fresh] [--tree REF | --live]   start (returns at once; both = ON and OFF queues side by side)
 #   score9.sh --wait NAME [SECONDS] [--base-json FILE | --base NAME]   poll (<= 540 s): exit 0 done, 1 failed / dead, 2 still running (call it again); on done / failed prints the mass table (with a base: the delta table)
-#   score9.sh --status NAME              one-shot status grid;  score9.sh --table NAME [--base-json FILE | --base NAME]  re-render the totals table
+#   score9.sh --status NAME              non-blocking (returns at once, exit 0; 1 = unknown NAME): state, driver alive/dead, per-cell done / running / FAILED / DEAD / pending;  score9.sh --table NAME [--base-json FILE | --base NAME]  re-render the totals table
 # --base NAME = .integration/evidence/score9/NAME/totals.json (this tree first, then the main checkout's); without a base flag, --wait reuses the base the run was started with.
 # SNAPSHOT (sc9t): at start the scored code is frozen into OUT/snapshot/ (git archive of src/ tools/audio tools/integration minus fixtures/ + package.json tsconfig.json, ~70 MB; node_modules and reference/ are symlinked, corpora are
-#   never copied) and every cell runs there, so editing src/ or committing while the run goes cannot leak in. --tree REF picks the code: a commit-ish, or WORKTREE (the default: HEAD plus the uncommitted / untracked changes of those
+#   never copied) and every cell runs there, so editing src/ or committing while the run goes cannot leak in. --tree REF picks the code: a commit-ish, a worktree PATH (its HEAD commit, via git -C PATH rev-parse HEAD; uncommitted edits there are not scored), or WORKTREE (the default: HEAD plus the uncommitted / untracked changes of those
 #   paths, taken through a temporary index; the real index and HEAD are untouched). --live restores the old behaviour (score the live tree in place). The snapshot dir is deleted when the run finishes; OUT/snapshot.json (the manifest:
 #   ref, mode, commit, id = hash of the snapshotted subtree ids, diffSha256 of the uncommitted part) stays, is copied into totals.json ("snapshot"), and "tree=" in OUT/args. Re-running a NAME whose finished cells were scored on a different
 #   id is refused (cells would mix code states) unless --fresh.
@@ -54,7 +54,10 @@ snap_resolve() {
     ROOT_TREE=$(GIT_INDEX_FILE=$idx git -C "$TOP" write-tree); DIFF=$(GIT_INDEX_FILE=$idx git -C "$TOP" diff --cached --binary HEAD -- $pp | sha256sum | cut -c1-16); rm -f "$idx"
     [ "$DIFF" = "$(printf '' | sha256sum | cut -c1-16)" ] && DIFF=none
   else
-    COMMIT=$(git rev-parse --verify --quiet "$ref^{commit}") || { echo "score9: --tree $ref: not a commit-ish (or WORKTREE)" >&2; return 2; }
+    if [ -d "$ref" ]; then  # a worktree path: its committed HEAD (uncommitted edits there are not included)
+      ref=$(git -C "$ref" rev-parse HEAD 2>/dev/null) || { echo "score9: --tree $1: a directory but not a git worktree (git -C rev-parse HEAD failed)" >&2; return 2; }
+    fi
+    COMMIT=$(git rev-parse --verify --quiet "$ref^{commit}") || { echo "score9: --tree $ref: not a commit-ish, worktree path or WORKTREE" >&2; return 2; }
     ROOT_TREE=$(git rev-parse "$COMMIT^{tree}"); DIFF=none
   fi
   pp=""; for p in $SNAP_PATHS; do git -C "$TOP" cat-file -e "$ROOT_TREE:$PRE$p" 2>/dev/null && pp="$pp $PRE$p"; done  # only paths the tree really holds
@@ -91,7 +94,10 @@ case "${1:-}" in
     [ $SECONDS -ge $end ] && { python3 $HERE/table.py status "$O"; echo "SCORE9 still running; call --wait $N again"; exit 2; }
     sleep "${SCORE9_POLL:-15}"
   done ;;
---status) python3 $HERE/table.py status "$(out "${2:?NAME}")"; cat "$(out "$2")/state" 2>/dev/null; python3 $HERE/table.py manifest "$(out "$2")"; exit 0 ;;
+--status)  # non-blocking, exits at once: 0 for an existing run (even dead / failed: read the "driver" and "state" lines), 1 for an unknown NAME
+  O=$(out "${2:?NAME}"); [ -f "$O/state" ] || { echo "SCORE9: no run named $2 ($O/state missing)"; exit 1; }
+  if alive "$O/driver.pid"; then D=alive; else D=dead; fi
+  echo "score9 $2: state=$(cat "$O/state") driver=$D"; python3 $HERE/table.py status "$O" --driver $D; python3 $HERE/table.py manifest "$O"; exit 0 ;;
 --table) O=$(out "${2:?NAME}"); shift 2; xlat_base "$@"; SCORE9_HELDOUT=${SCORE9_HELDOUT:-} python3 $HERE/table.py final "$O" "${XARGS[@]}"; exit $? ;;
 --cell)  # internal: --cell NAME SCENE CORPUS FRESH
   O=$(out "$2"); sc=$3; c=$4; cs=$O/cells/$c-$sc.status; mkdir -p "$O/$sc" "$O/cells"
