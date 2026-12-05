@@ -11713,6 +11713,8 @@ export const LOCKED_CONTINUATION_AFTER_RAIN_TICK_TRIM_ROWS = 5;
 export const LOCKED_CONTINUATION_AFTER_SUN_TICK_TRIM_ROWS = 10;
 /** ROM labs ibl1-ib-{a,c}-wish-on, ibl1-ib-c-wish-off + T2L s6005 d1 (Scene ON): the locked turn after `BattleScript_WishComesTrue` (the foe's Wish heal) starts 6 rows late (locker first) / 5 (foe first) in both scenes. */
 export const LOCKED_CONTINUATION_AFTER_WISH_COMES_TRUE_TRIM_ROWS = 6;
+/** ROM lab ibl1-ib-a-wish-off + T2L s6005 d1 OFF (ctl-hit 14 -37 per locked turn): Scene OFF, the locked turn after the foe's Wish cast (`BattleScript_EffectWish`, then Pausex20) starts 37 rows after the engine's. */
+export const LOCKED_CONTINUATION_AFTER_WISH_CAST_ROWS_SCENE_OFF = 37;
 export const LOCKED_CONTINUATION_AFTER_WEATHER_TICK_TRIM_ROWS_SCENE_OFF = 2;
 /** The rain-stopped print (no animation, the SandStormHailEnds shape) is not measured and keeps the fixed handoff. ROM labs ibl1-{ib,ro}-{a,c}-sun-{on,off}: `BattleScript_SunlightContinues` (printstring, waitmessage, `B_ANIM_SUN_CONTINUES`, end2) is the same shape; Scene ON leaves 10 rows (9 foe first) per locked turn, Scene OFF 2 / 1 like the rain tick. */
 export function lockedHandoffAfterTurnEndScriptDelta(previous: BattleResolutionSegment | undefined, hitMarker: number): number {
@@ -11721,6 +11723,11 @@ export function lockedHandoffAfterTurnEndScriptDelta(previous: BattleResolutionS
   const rain = lastLabel === "BattleScript_RainContinuesOrEnds" || lastLabel === "BattleScript_RainContinuesOrEndsEnd";
   if (rain && !(previous?.events ?? []).some((event) => event.provenance?.sourceLabel === "BattleScript_RainContinuesOrEnds" && event.payload.kind === "message" && event.payload.messageId === "STRINGID_RAINCONTINUES")) return 0;
   if (lastLabel === "BattleScript_WishComesTrue") return -LOCKED_CONTINUATION_AFTER_WISH_COMES_TRUE_TRIM_ROWS;
+  if ((hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0) {
+    let beforeMoveEnd: string | undefined;
+    for (const event of previous?.events ?? []) if (event.provenance?.sourceLabel !== "BattleScript_MoveEnd") beforeMoveEnd = event.provenance?.sourceLabel ?? beforeMoveEnd;
+    if (beforeMoveEnd === "BattleScript_EffectWish") return LOCKED_CONTINUATION_AFTER_WISH_CAST_ROWS_SCENE_OFF;
+  }
   if (!rain && lastLabel !== "BattleScript_SunlightContinues") return 0;
   if ((hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0) return -LOCKED_CONTINUATION_AFTER_WEATHER_TICK_TRIM_ROWS_SCENE_OFF;
   return -(rain ? LOCKED_CONTINUATION_AFTER_RAIN_TICK_TRIM_ROWS : LOCKED_CONTINUATION_AFTER_SUN_TICK_TRIM_ROWS);
