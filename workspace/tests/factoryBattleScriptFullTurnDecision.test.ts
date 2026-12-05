@@ -1579,7 +1579,7 @@ describe("factory full-turn decision -- decision -> both actions -> end-turn -> 
       expect((rc2.battlers as Array<{ status1: number }>)[1]!.status1 & STATUS1_BURN).toBe(STATUS1_BURN);
       expect((rc2.battlers as Array<{ hp: number }>)[1]!.hp).toBe(739); // 869 -> 739, same total drop as turn 1: recurrence.
       // Turn 2's own tick is the SAME flat floor(999/8) = 124 -- no growth (Toxic's own counter is the only status that grows, docs/end-turn-ground-truth.md §2b).
-      expect(rc2.battleMoveDamage).toBe(124);
+      expect(rc2.hpDealt).toBe(124);
     },
   );
 
