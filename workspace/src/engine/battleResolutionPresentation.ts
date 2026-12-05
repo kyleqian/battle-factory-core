@@ -2564,6 +2564,9 @@ function healBellTailRows(nextPrint: string, sceneOn: boolean, iconSecondRow: nu
 const ASLEEP_STATUS_ANIMATION_NEXT_ACTION_ROWS = 1;
 /** slp1: after a message anchor the asleep head counts d once too often (labs slp1-asleep-{confuseray,curse,swordsdance}-on); failure-script, Dream Eater and hit anchors measured on the ROM already (slp1-asleep-dreameater-on seed 339, sta3 windows), so they keep d. */
 const ASLEEP_HEAD_UNCHANGED_ANCHOR_LABELS = /^BattleScript_(ButItFailed|AlreadyAsleep|AlreadyConfused|WasntAffected|DreamEaterWorked|HitFromAtk)/;
+const ASLEEP_HEAD_FAILURE_ANCHOR_LABELS = /^BattleScript_(ButItFailed|AlreadyAsleep|AlreadyConfused|WasntAffected)/;
+/** rcp6 (labs slp1-asleep-{attract,encore,confuseray}-on second heads, T2 s310 / T2N s2982 SE 197 +1 .. +2): the head's print to status-animation span is 2 rows longer than the ROM's (print exact, SE 197 +2); a failure-script anchor keeps d, so the head moves back 2 rows like the message-anchor heads' -2 (print -2, SE 197 exact). */
+export const ASLEEP_HEAD_FAILURE_ANCHOR_ROWS = -2;
 /** gsp2: the wake-up print is a transition print (Scene ON; bbk1: Scene OFF too, ROM labs wkl1m-wakeup-{player,foe}-off MoveEnd -> print +15 the engine had no pause for). */
 const WAKE_UP_ACTION_TRANSITION_NEXT_PRINT = "STRINGID_PKMNWOKEUP";
 /**
@@ -3109,7 +3112,8 @@ function actionTransitionPauseFrames(
   const healBellRows = anchor.provenance?.sourceLabel === "BattleScript_PartyHealEnd" && usedEvent !== null && usedEvent.payload.kind === "message"
     ? healBellTailRows(usedEvent.payload.messageId, sceneOn, iconSecondRow) : 0;
   const asleepRows = sceneOn && anchor.payload.kind === "status-animation" && anchor.provenance?.sourceLabel === "BattleScript_MoveUsedIsAsleep" ? ASLEEP_STATUS_ANIMATION_NEXT_ACTION_ROWS : 0;
-  const asleepHeadRows = sceneOn && healBellRows === 0 && usedEvent !== null && usedEvent.payload.kind === "message" && usedEvent.payload.messageId === "STRINGID_PKMNFASTASLEEP" && anchor.payload.kind === "message" && !ASLEEP_HEAD_UNCHANGED_ANCHOR_LABELS.test(anchor.provenance?.sourceLabel ?? "") ? -(e1 - anchorExecution - 1) : 0;
+  const asleepHeadRows = sceneOn && healBellRows === 0 && usedEvent !== null && usedEvent.payload.kind === "message" && usedEvent.payload.messageId === "STRINGID_PKMNFASTASLEEP" && anchor.payload.kind === "message" && !ASLEEP_HEAD_UNCHANGED_ANCHOR_LABELS.test(anchor.provenance?.sourceLabel ?? "") ? -(e1 - anchorExecution - 1)
+    : sceneOn && healBellRows === 0 && usedEvent !== null && usedEvent.payload.kind === "message" && usedEvent.payload.messageId === "STRINGID_PKMNFASTASLEEP" && anchor.payload.kind === "message" && ASLEEP_HEAD_FAILURE_ANCHOR_LABELS.test(anchor.provenance?.sourceLabel ?? "") ? ASLEEP_HEAD_FAILURE_ANCHOR_ROWS : 0;
   const frames = e1 - anchorExecution - 1 + ACTION_TRANSITION_ROWS + used - presented - statusFramesAfter + iconSecondRow + inLoveRows + endTurnRows + anchorRows + boundaryRows + healBellRows + asleepRows + asleepHeadRows + loopTailRows;
   return frames > 0 ? { frames, rowsToReceipt: e1 - anchorExecution - 1 - presented } : null;
 }
