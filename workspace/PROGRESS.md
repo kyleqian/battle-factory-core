@@ -5,6 +5,11 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-12-05 — cnf3 (ts worker): Nightmare body tail (`9816044d4`) + TURN_TRAP after a weather hit (`af5f255e4`)
+
+- **State:** green (typecheck, importer sets). **Numbers:** T2L ON 3,547 -> 3,009 (Nightmare, lead 1 was mis-attributed) -> 2,929; T2M ON 4,519 -> 4,351; T2O -40, T2N -33, T2Q -20; OFF +0; census events identical 200/200.
+- **Next:** end-turn Nightmare tick SE 121 -9; weather-hit animation +-7 variance. Details: `docs/aud251-s11-scoreboard-refresh.md` "cnf3".
+
 ## 2026-12-05 — rec8 (ts worker): the mtr1 + rcp6 recipes landed, one commit each (`df619811e`, `0b4c21de3`, `3d628e6db`, `b3e9fd592`, apx219 re-pin `b8b431788`)
 
 - **State:** green (typecheck, test:gate 361, 295-file importer set). **Numbers:** score9 held-out T2Q ON 4,381 -> 3,141 / OFF 288 same; T2N ON 3,718; T2O 3,979; T2M ON 9,495 -> 4,519 (4 Bone Rush missing); OFF unchanged everywhere; census eventsDigest identical 200/200 both scenes.

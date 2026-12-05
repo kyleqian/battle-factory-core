@@ -1815,6 +1815,15 @@ PAPERCUT: the t2l1 ranked-leads output names a window by the preceding event's l
 PAPERCUT: `probe.sh` fails on `an-t2*/t2` symlinks that point into a deleted `.worktrees` run dir without saying which dir is gone; the error should print the resolved target.
 PAPERCUT: the brief says both "NEVER npm test / build" and "before finishing: npm test and npm run build green"; one of them has to win (I followed the specific rule: `test:gate` once + typecheck).
 
+### cnf3 addendum: lead 5 (TURN_TRAP after a damaging-weather hit, commit `af5f255e4`)
+
+Mechanism: after the weather loop's hp-change (`BattleScript_DamagingWeatherLoop`), the ROM runs `+0x35`, `LoopIncrement`, the next battler's `+0x0`, `LoopIncrement`, `ContinuesEnd`, `WrapTurnDmg+0x0` (exec `WrapTurnDmg+0x7` = bar end + 17) before the trap animation; the engine's TURN_TRAP command opened on the bar's end, so SE 155 / 170 and the "hurt by" print were 14 rows early (T2L 5096 d2 ROM SE 155 1058 vs ENG 1044). Fix: `turnTrapAfterPrintLeadRows` returns `TURN_TRAP_AFTER_WEATHER_HIT_LEAD_ROWS = 14` when the previous event is a battler 0 hp-change with source label `BattleScript_DamagingWeatherLoop` (the earlier try, a gate change in `sgs134RequestSeGate`, was a no-op: the gate was already 10).
+- Probe: 5096 d2 first window SE 155 / 155 / 170 exact (1058 / 1065 / 1094), second window +7 (the preceding sandstorm hit animation is 6 early in the first window and 1 late in the second: a separate, unexplained 7-row variance); 5096 d3 +4.
+- Corpora (`score9.sh cnf3b both`, `--base cnf3`, snapshot of the working tree = `4c130a282` + the fix): ON mass T2L 3,009 -> 2,929 (-80), T2M 4,519 -> 4,351 (-168, still 4 Bone Rush missing by decision), T2O 3,979 -> 3,939 (-40), T2N 3,718 -> 3,685 (-33), T2Q (held out) 3,141 -> 3,121 (-20); every other corpus +0; OFF +0 everywhere; 0 extra. Sum over the tuning corpora incl. T2P..T2L (no T2Q) ON 22,978 -> 22,657 (-321).
+- Census 0..199 (`.integration/evidence/cnf3/census2`, vs `census-e8503ae92`): eventsDigest + error identical 200 / 200 both scenes; Scene OFF byte-identical 2/2; Scene ON soundDigest changed in 11 seeds (the 3 Nightmare seeds plus 16, 36, 51, 91, 145, 176, 180, 198: the trap ticks).
+- Tests: the 12 weather / trap / presentation files, then the full 202-file importer set and the 24-file required set (randomRoundSoak*, lbrd, iu120RowsMirror, sub157, slp1 / cnf2 / mtr1, ais2 / ais5 / hse2 / aud252, land97, liveShadowRows) all green (`wth236WeatherContinues` 6/6 at this commit); typecheck green. No new test file for lead 5 (the pin is the census / lab numbers above).
+- Left: the ±7 variance in the weather hit's own animation start; the trap tick when the weather hit is battler 1's (the lead is 0 there, unprobed).
+
 ## dig2
 
 Step dig2 (integration lane, base master `cc635fdcf`, commits `fe9c99919` + the lab file) took t2l1 lead 3 (Dig first / second turn, Scene ON: T2L 1489 d14 -4, 8070 d2 / d14 +6, T2M 7921 d10 -9, T2N 7298 d21 +3). **The windows do not share one mechanism: four shapes, one fixed.**
