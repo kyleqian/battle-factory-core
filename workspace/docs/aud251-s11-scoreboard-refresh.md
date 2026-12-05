@@ -1863,3 +1863,46 @@ Seed 1415: Bounce charge turn after a Focus Punch set-up, the foe's Focus Punch 
 PAPERCUT: `score9.sh --tree` only accepts a commit SHA, not a worktree path, and the task text's `poll --wait` is not valid syntax (`--wait NAME [secs] [--base NAME]`).
 PAPERCUT: labCompare cannot align a confusion duration on a first-in-turn confusion lab; `--match-damage` is not enough, a manual `ENGINE_RNG_SEED` 0..11 loop was needed to find the seeds where the engine's path matches the ROM's.
 PAPERCUT: the step text named `tests/hic4*.test.ts`, which does not exist (hic4 lives in other test files), so the glob silently matched nothing.
+
+## hic7
+
+Step hic7 (integration lane, base master `898b67d77`, commits `60c75e19a`, `1c27e8088`, `afbc768b0`, tree `8c59ea2fc`) took the held-item heal residuals left by hic6 / dig2. Scene ON only (behind the `NO_ANIMATIONS` marker); Scene OFF, damage, RNG and event order are untouched.
+
+| # | window | mechanism | verdict |
+|---|---|---|---|
+| 1 | T2 seed 1415, the Leftovers heal after the foe's Focus Punch miss on a semi-invulnerable Bounce holder, and the next turn's Focus Punch set-up | after a `BattleScript_MoveMissed` print the heal has no `HELD_ITEM_EFFECT` animation and its print starts 12 rows after `MoveEnd` (heal glyph ROM 2343 = cmd 2331 + 12); the next turn's Focus Punch pre-pass then sits on the ROM rows (SE 171 2489, tightening print 2609, Bounce print 2725) | **fixed** (`60c75e19a`): `itemHealPrintAfterMissNoAnimationRows`, `missedItemHealPrePassTail`, locked-continuation peek in `factoryRoundBattleOrchestrator.ts` |
+| 2 | T2O 5928 d50 (+10), T2O 8960 d39 (-4): second heals | the heal chain is exact in labs; both windows are *carried* offsets. d39: Headbutt / Hypnosis body SEs (-3, SE 197 -4) earlier in the same turn (body start, D4 class). d50: turn-2 start +11 after the menu press phase (NoMovesLeft / SE 5 rows), carried through Surf MoveMissed -> Struggle -> heal | no heal lead fault; **left** (press phase / body start) |
+| 3 | T2O 8960 d32: `BattleScript_SideStatusWoreOff` after a Hypnosis / Spore sleep icon | the screen-expiry print starts 1 row early after the sleep status-icon chain (`BattleScript_UpdateEffectStatusIconRet`, message `BattleScript_MoveEffectSleep` within 4 events); with the 1-row lead the heal SE after it moves with it | **fixed** (`1c27e8088`): `sideStatusWoreOffPrintAfterSleepIconRows` |
+
+### Labs (`labCompare.sh --match-damage`, mass = sum of |row offset|, ROM vs engine)
+
+| lab | before | after |
+|---|---|---|
+| `hic7-fpbounce-on` (engine seed 2) | mass 70 | 9 |
+| `bcm1-bounce-leftovers-plr-on` (seed 0) | mass 52 | 16 |
+| `hic7-sleepwo-plr-on` (turn 5, Spore after a Reflect expiry then Leftovers) | exact 58 / offset 5 / mass 15 | exact 58 / offset 5 / mass 10 |
+| `hic7-sleep-plr-on`, `hic6-woreoff-{foe,plr}-on`, `hic6-burn-plr-on`, `hic6-psn-foe-on` | exact (mass 0) | exact (mass 0), no regression |
+| `lse1-hypnosis-player-on`, `gsp3-sleeppowder-foe-on`, `b4m-sleeppowder-player-on` | mass 0 | mass 0 |
+
+Evidence `.integration/evidence/hic7/labs-*` (labs-13 / labs-14 are the final regression runs). Tests `tests/hic7MissedItemHeal.test.ts` (6 tests; fpbounce rows, bcm1 rows, the sleepwo-plr WoreOff glyph 5343 / heal 5430, no lead in Scene OFF, the unit gates of the fpl2 widening and the MoveMissed heal).
+
+Lab generator `tools/integration/hic7/mklabs.py` (from `wtl1-rain-player-on.json`); lab files `hic7-{fpbounce,sleepwo-plr,sleep-plr,bounce-foe,strug-foe}-{on,off}.json`. Labs only count for moves with a live body adapter: Tackle 33 has none (a constant -21 carried offset), OHKO moves give KOFail, not MoveMissed (the MoveMissed shape needs the Bounce lab: foe airborne).
+
+### What is left
+
+1. The sleep print (`BattleScript_MoveEffectSleep+0x7`, after the SLP status animation) is -2 in **every** sleep lab (hypnosis, sleep powder, spore, both sides), including otherwise exact ones, and so is `MoveUsedIsAsleep+0x3`; the heal after a sleep icon is exact only by compensation (`hic7-sleep-plr-on`). Moving the print +2 needs the heal-after-sleep-icon lead (hyp1 / cbr1 sleep berry rules) to drop by 2 at the same time; not attempted (outside the lab-proven shapes).
+2. The d50 / d39 carried offsets (press-phase turn start +11, Headbutt / Hypnosis body SEs -3 / -4): body start / press phase work, not heal.
+3. Forced Struggle via NoMovesLeft has no lab (labCompare cannot set PP); foe-side sleepwo lab dropped (the foe AI picks moves).
+
+### Measurements
+
+- score9 `hic7 both --tree afbc768b0`, held-out T2Q, base run `dig2` (the nearest earlier run; it predates the cnf3 commits `af5f255e4` / `e01dfc8e1` in the base, so part of the deltas below is cnf3): **0 extra everywhere, missing unchanged (T2M ON 4, as base).** T2 ON mass **1,355 -> 1,313 (-42**, exact +3; the dig2 +40 is back below the pre-dig2 1,315). Others ON: T2Q -20, T2N -33 (exact +11), T2O -45 (exact +10), T2M -168 (exact +6), T2L -80 (exact +3). Every Scene OFF corpus and T2X / Y / Z / W / V / U / T / S / P / R ON are +0. Nothing worse. Evidence `.integration/evidence/score9/hic7/totals.md`.
+- Census 0..199, both scenes (`lsd194Census.sh 898b67d77:on 898b67d77:off HEAD:on HEAD:off`, jobs 2, `rst197CensusDelta.py --digest --sound`, HEAD = `afbc768b0`): eventsDigest and errors identical **200 / 200 ON and 200 / 200 OFF**, 0 type-sequence changes. soundDigest: OFF 0 seeds changed; ON 1 seed (83, the sleep / screen-expiry shape). Evidence `.integration/evidence/hic7/census/` (tree copies deleted).
+
+### Verification
+
+`npm run typecheck` clean (after fixing a test cast in `afbc768b0`); the full importer set of `battleResolutionPresentation.ts` (259 files in 5 chunks, `.integration/evidence/hic7/imp-*.log2`) green, no re-pin; the required list (`randomRoundSoak*`, `lbrd`, `iu120RowsMirror`, `sub157SceneOffSubstitute`, `hse2*`, `land97IdleLeadRows`, `liveShadowRows`, `playableContactAnimationLifecycle`, hic* / rcp4* / rcp6* / dig2* / fpl2* / fpc1* / hyp1* / cbr1* / ofr1*; 37 files, 330 tests) green; `npm run test:gate` 361 files / 2,851 tests green.
+
+PAPERCUT: the probe window of `probeq.sh` cut the span at 1500 frames, so late windows needed a rerun with a larger `--span`.
+PAPERCUT: labCompare cannot set PP, so a forced-Struggle (NoMovesLeft) shape has no lab; foe-side labs cannot control the AI's move choice.
+PAPERCUT: `--reuse-rom` silently reruns the ROM when the lab file / probe scripts hash changed ("found no ROM capture" is printed but the run continues), so an engine-only regression pass is slower than it looks.
