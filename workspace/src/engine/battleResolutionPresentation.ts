@@ -2519,6 +2519,7 @@ const SCENE_OFF_MOVEEND_NEXT_USED_GLYPH_ROWS = 1 + ACTION_TRANSITION_ROWS;
  * tvo1 (T2V s192 d13, lab tvo1-sep-off): the turn the Sandstorm ends (`BattleScript_SandStormHailEnds`, the same printfromtable + waitmessage shape) takes the same pause (ROM 5672 -> 5737 = 65 rows).
  */
 const WISH_CAST_NEXT_WEATHER_TICK_ROWS = 6;
+const WISH_CAST_NEXT_SEED_TICK_ROWS = -3;
 /** chg1: frames after the rows-to-receipt count at which a Scene OFF semi-invulnerable hide is drawn (fitted on the Dig lab, see the doc). */
 const SCENE_OFF_SEMI_INVULNERABLE_HIDE_LEAD = 2;
 
@@ -3457,7 +3458,12 @@ function sceneOffNoHitPauseFrames(
     if (payload.kind === "set-battler-sprite-visibility" && candidate.provenance?.opcodeName === "B_SCR_OP_MOVEEND" && !held) {
       const following = events[index + 1];
       const used = following?.provenance?.instructionExecution;
-      if (following === undefined || used === undefined || used >= next || following.payload.kind !== "message") return null;
+      const seedTick = following?.payload.kind === "health-bar-update" && following.provenance?.sourceLabel === "BattleScript_LeechSeedTurnDrain";
+      if (following === undefined || used === undefined || used >= next || (following.payload.kind !== "message" && !seedTick)) return null;
+      if (seedTick) {
+        const rows = next - opener + WISH_CAST_NEXT_SEED_TICK_ROWS - presented - skipped;
+        return rows > 0 ? rows : null;
+      }
       const weatherTick = following.provenance?.sourceLabel === "BattleScript_DamagingWeatherContinues"
         || following.provenance?.sourceLabel === "BattleScript_SandStormHailEnds";
       if (!weatherTick && following.payload.messageId !== "STRINGID_USEDMOVE") return null;
