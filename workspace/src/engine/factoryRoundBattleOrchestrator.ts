@@ -106,6 +106,7 @@ import {
 import {
   appendBattleResolutionActionContinuation,
   lockedHandoffAfterFoeFaintReplacementDelta,
+  lockedHandoffAfterTurnEndScriptDelta,
   lockedHandoffAfterWeatherEndDelta,
   lockedHandoffAfterWishButFullHpDelta,
   endsInItemHealAfterMissNoAnimation,
@@ -3515,6 +3516,7 @@ function advanceFactoryRoundBattleResolutionCore(
     ? BATTLE_RESOLUTION_LOCKED_CONTINUATION_HANDOFF_FRAMES
       + lockedHandoffAfterFoeFaintReplacementDelta(resolution.segments.at(-1), resolution.pendingBattle.rules.rulesContext.hitMarker)
       + lockedHandoffAfterWeatherEndDelta(resolution.segments.at(-1))
+      + lockedHandoffAfterTurnEndScriptDelta(resolution.segments.at(-1), resolution.pendingBattle.rules.rulesContext.hitMarker)
       + lockedHandoffAfterWishButFullHpDelta(resolution.segments.at(-1))
     : resolution.sourceDecision.kind === "switch"
       ? BATTLE_RESOLUTION_NEXT_COMMAND_HANDOFF_FRAMES - 1

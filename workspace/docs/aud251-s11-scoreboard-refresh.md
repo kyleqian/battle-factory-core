@@ -1366,3 +1366,53 @@ The five ROM Focus Band labs (`wsh1-fb`, `fbd1-eq-s1`, `fbd1-st-s1`, `fbd2-eq-s1
 **Left.** (1) T2 s4235 / T2L s4664 Focus Band with SE 12: probe the ROM, find what delays the SE (probably the bar rows / a second wait). (2) Focus Band message text 2-3 rows short (ON) and OFF hold 40 vs 34 / message +6 (OFF, no sound). (3) Cheri Berry cure head 32-row status hold vs 7 ROM rows (3771 d64 +25, Recover inherits it). (4) A ROM lab for Focus Band with gate > 0 (small bar, SE 13 / 14, `labCompare --engine-seed` for the 10 % proc).
 PAPERCUT: labCompare needs the lab under `tools/battle-lab/` and a score9 snapshot dir has no `tools/battle-lab` / `tools/compare`, so a "before" lab run needs `git apply -R` on the worktree (patch kept in fbd1-wip.patch); a `--tree REF` option would remove that.
 PAPERCUT: a Focus Band 10 % proc cannot be forced in a ROM lab short of searching lab seeds; no lab-side `ENGINE_RNG_SEED` hint for ROM seeds.
+
+## ibl1 (integration lane, S11 sound timing, ISSUES #219, t2k28 lead 2): the locked turn after a turn-end script starts at the wrong row
+
+Branch `worker/integration-20261205-211601`, base `4c4f5629e`. Tested code: commit `32a3393e6`, tree `2ed3de69c637640d002a7fd0c02094fd603e4141` (src tree `c33cc1c208e08b181a65cd819d71d09b65821fa0`). Presentation / sound / input-timing only: no rule, damage, RNG or event-order change (census `eventsDigest` identical, below). This is a presentation hand-off timing, not a gameplay input-timing difference: the player presses nothing in a locked turn, the orchestrator auto-continues after `handoffFrames`.
+
+### Cause
+
+The Ice Ball / Rollout chain drifted +4 rows per locked turn (T2M 4963 d0: +4, +8, +12, +16). The locked-turn auto-continue waits `BATTLE_RESOLUTION_LOCKED_CONTINUATION_HANDOFF_FRAMES` plus per-previous-segment deltas, and it had no delta for a turn that ended with a turn-end weather / Wish script. ROM rows (`battle_scripts_1.s` `BattleScript_RainContinuesOrEnds`, `SunlightContinues`, `WishComesTrue`, `EffectWish`): after a rain-continues tick the next locked turn starts 5 rows sooner (ON) / 2 (OFF); after a Sunlight tick 10 ON / 2 OFF; after the Wish heal (`WishComesTrue`) 6 rows later (both scenes; foe-first 5); and OFF only, after the foe's Wish cast (ROM `Pausex20`) the engine started the locked turn 37 rows early.
+
+### Change (`src/engine/battleResolutionPresentation.ts`, `src/engine/factoryRoundBattleOrchestrator.ts`)
+
+- `lockedHandoffAfterTurnEndScriptDelta(previous, hitMarker)` (new, next to `lockedHandoffAfterWeatherEndDelta`): rain continues -5 ON / -2 OFF (only when a `STRINGID_RAINCONTINUES` message is present: rain-stopped is unmeasured, keeps the fixed hand-off), Sunlight -10 ON / -2 OFF, `WishComesTrue` -6, OFF + foe's `BattleScript_EffectWish` +37; constants `LOCKED_CONTINUATION_AFTER_*`. Added to the `handoffFrames` sum of the locked continuation in the orchestrator.
+- `lockedTurnPrintLead`: foe-first prints after a non-zero delta get +1 lead (the hand-off cannot know the turn order: locker-first needs the full trim, foe-first one less).
+
+### Numbers
+
+Labs (`tools/integration/ibl1/makeLabs.py` -> `tools/battle-lab/ibl1-*.json`, 24 files; `labCompare --match-damage`; mass before -> after): ib-a-rain-on 105 -> 0, ib-c-rain-on 84 -> 0, ib-a / c-rain-off 20 / 10 -> 0, ro-a / c-rain-off 20 / 10 -> 0, ro-a / c-rain-on 0 (exact), ib-a-sun-on 210 -> 0, ib-c-sun-on 162 -> 0, ro-a-sun-on 710 -> 0, ib-a / c-sun-off 20 / 10 -> 0, ro-a-sun-off 20 -> 0, ib-c-wish-off 20 -> 0, ib-a-wish-off 254 -> 56, ib-c-wish-on 48 -> 28, ib-a-wish-on 24 -> 54 (see "Left").
+Real windows: T2M 4963 d0 ON chain turns 1..4 exact (was +4, +8, +12, +16); T2L 6005 d1 ON post-Wish locked turn +5 -> -1; T2L 6005 d1 OFF `ctl-hit:14` -37 / -53 -> -1 / -2.
+
+score9 (`SCORE9_HELDOUT=t2q`, `--tree 32a3393e6`, run `ibl1f`; base `ibl1base` ON and `fbd1-base` OFF, both at `4c4f5629e`; evidence `.integration/evidence/ibl1/score9-vs-*.txt`), mass base -> ibl1:
+
+| scope | ON | OFF |
+|---|---:|---:|
+| T2M | 4,207 -> 3,491 (-716, exact +51) | 472 -> 452 (-20) |
+| T2L | 2,759 -> 2,739 (-20) | 1,186 -> 543 (-643, exact +9) |
+| tuning incl. T2P + N + O + M + L (no T2Q) | 22,330 -> 21,594 (-736) | 3,828 -> 3,165 (-663) |
+| every other corpus (T2, X, Y, Z, W, V, U, T, S, P, R, Q held out, N, O) | +0 | +0 |
+
+0 extra and 0 missing everywhere except T2M ON `missing 4` (the same 4 in the base: Bone Rush, bnr1). No corpus is worse.
+
+Census 0..199, both scenes, `lsd194Census.sh 4c4f5629e:on 4c4f5629e:off 32a3393e6:on 32a3393e6:off` + `rst197CensusDelta.py --digest --sound`: `eventsDigest` + error identical 200/200 ON and OFF, type-sequence changes 0. `soundDigest` changed in 3 battles only, each the first locked turn after a turn-end script, its command start rows shifted: ON seed 149 (after a rain tick, -5 rows), OFF seed 149 (after a rain tick, -2 / -1), OFF seed 54 (after the foe's Wish cast, +37, the intended fix); the rest of each battle is unchanged. Output `.integration/evidence/ibl1/census2/` (tree copies deleted).
+
+Tests: new `tests/ibl1LockedAfterRainTick.test.ts` (ROM lab rows replayed through `labBackedStage`; rain / sun ON + OFF, three locked turns each, the OFF Wish cast, and the delta unit asserts). Every test file importing a changed src file (292 files, batches of 60: 777 + 430 + 465 + 391 + 391 tests) passed on `32a3393e6`; named set (rsl2 / rlc1 / lkc1, aud252, land97IdleLeadRows, liveShadowRows, playableContactAnimationLifecycle, lbrd, iu120RowsMirror, sub157SceneOffSubstitute: 11 files / 151 tests) and the `randomRoundSoak*` files (9 files / 120 tests) passed; no re-pins were needed. `npm run typecheck` exit 0; `npm run test:gate` 361 files / 2851 tests passed.
+
+### Left
+
+- Rain-stopped (`RainContinuesOrEnds` end branch) and `SunlightFaded` are unmeasured (same shape as `SandStormHailEnds`): no ROM-damage-matchable lab, so they keep the fixed hand-off.
+- ib-a-wish-on / ib-a-wish-off: the locker-first Wish heal prints sit -4 (ON) / -14 per cycle (OFF) early inside the Wish cycle itself (not the hand-off); with the hand-off fixed the locked turn now follows that early heal, so ib-a-wish-on mass rose 24 -> 54 while ib-c-wish-on fell 48 -> 28. Open: a locker-first Wish heal print offset.
+- T2M 4963 d0: +2 on the fatal-hit SE 13 (body) at row 3141 and T2M later segments' +2 / +4 / -1 offsets outside the chain.
+- `ro-*-wish` labs are generated but not verified for damage alignment.
+
+### Tools
+
+- `tools/integration/ibl1/makeLabs.py`: generates the ROM labs (Ice Ball / Rollout, locker first / foe first, rain / sun / Wish, Scene ON / OFF).
+- `tools/integration/ibl1/engCmp.sh DIR SEED SCENE DECISION [SPAN]`: engine-only re-run of a t2k4 probe dir (no ROM), writes `DIR/SEED-d<dec>.cmp.txt`.
+
+PAPERCUT: `labCompare.sh` pipes the engine's stderr through `grep Error`, so a debug `console.error` is swallowed; a `--keep-stderr` switch would remove the need for `process.getBuiltinModule("node:fs").appendFileSync`.
+PAPERCUT: control labs (leer) do not damage-align under `labCompare --match-damage`, so a no-effect control cannot be run; a `--no-match` mode that still reports the first-row drift would do.
+PAPERCUT: `makeLabs.py`-style generated traces need the second-turn menu press phase by hand (the first trace pressed A before the menu: "Items can't be used" print); a helper that waits for the menu row would remove it.
+PAPERCUT: probe tools (`probe.sh` cmp.txt) have no ROM-label column on SE rows (still true; `sepairs.py` rebuilds it).

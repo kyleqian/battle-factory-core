@@ -11785,6 +11785,35 @@ export function lockedHandoffAfterWeatherEndDelta(previous: BattleResolutionSegm
   return lastLabel === "BattleScript_SandStormHailEnds" ? -LOCKED_CONTINUATION_AFTER_WEATHER_END_TRIM_ROWS : 0;
 }
 /**
+ * ibl1 (ROM labs ibl1-{ib,ro}-{a,c}-rain-{on,off}, T2M s4963 d0 / T2L s6005 d1): the player's locked Ice Ball / Rollout turns (no menu) right after the turn-end rain tick
+ * (`BattleScript_RainContinuesOrEnds`: printfromtable, waitmessage, `playanimation B_ANIM_RAIN_CONTINUES`, `end2`). The weather animation's end is the command the turn-end hold counts from, and the
+ * ROM's next turn starts 5 rows sooner after it than after a turn that ends on a hit's MoveEnd (animation end 732 -> locker-first `EffectRollout+0x0` 746 against turn-end + 19 = 487 - 468 in rsl2-ib-a):
+ * the fixed handoff left every row of the next locked turn 5 late and the drift grew by 5 (locker first) / 4 (foe first) per locked turn in Scene ON and by 2 / 1 in Scene OFF (no animation row; the trim is 2 there); the foe-first turn's first print therefore gets one lead row back in `lockedTurnPrintLead` (the handoff cannot know the order).
+ */
+export const LOCKED_CONTINUATION_AFTER_RAIN_TICK_TRIM_ROWS = 5;
+export const LOCKED_CONTINUATION_AFTER_SUN_TICK_TRIM_ROWS = 10;
+/** ROM labs ibl1-ib-{a,c}-wish-on, ibl1-ib-c-wish-off + T2L s6005 d1 (Scene ON): the locked turn after `BattleScript_WishComesTrue` (the foe's Wish heal) starts 6 rows late (locker first) / 5 (foe first) in both scenes. */
+export const LOCKED_CONTINUATION_AFTER_WISH_COMES_TRUE_TRIM_ROWS = 6;
+/** ROM lab ibl1-ib-a-wish-off + T2L s6005 d1 OFF (ctl-hit 14 -37 per locked turn): Scene OFF, the locked turn after the foe's Wish cast (`BattleScript_EffectWish`, then Pausex20) starts 37 rows after the engine's. */
+export const LOCKED_CONTINUATION_AFTER_WISH_CAST_ROWS_SCENE_OFF = 37;
+export const LOCKED_CONTINUATION_AFTER_WEATHER_TICK_TRIM_ROWS_SCENE_OFF = 2;
+/** The rain-stopped print (no animation, the SandStormHailEnds shape) is not measured and keeps the fixed handoff. ROM labs ibl1-{ib,ro}-{a,c}-sun-{on,off}: `BattleScript_SunlightContinues` (printstring, waitmessage, `B_ANIM_SUN_CONTINUES`, end2) is the same shape; Scene ON leaves 10 rows (9 foe first) per locked turn, Scene OFF 2 / 1 like the rain tick. */
+export function lockedHandoffAfterTurnEndScriptDelta(previous: BattleResolutionSegment | undefined, hitMarker: number): number {
+  let lastLabel: string | undefined;
+  for (const event of previous?.events ?? []) lastLabel = event.provenance?.sourceLabel ?? lastLabel;
+  const rain = lastLabel === "BattleScript_RainContinuesOrEnds" || lastLabel === "BattleScript_RainContinuesOrEndsEnd";
+  if (rain && !(previous?.events ?? []).some((event) => event.provenance?.sourceLabel === "BattleScript_RainContinuesOrEnds" && event.payload.kind === "message" && event.payload.messageId === "STRINGID_RAINCONTINUES")) return 0;
+  if (lastLabel === "BattleScript_WishComesTrue") return -LOCKED_CONTINUATION_AFTER_WISH_COMES_TRUE_TRIM_ROWS;
+  if ((hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0) {
+    let beforeMoveEnd: string | undefined;
+    for (const event of previous?.events ?? []) if (event.provenance?.sourceLabel !== "BattleScript_MoveEnd") beforeMoveEnd = event.provenance?.sourceLabel ?? beforeMoveEnd;
+    if (beforeMoveEnd === "BattleScript_EffectWish") return LOCKED_CONTINUATION_AFTER_WISH_CAST_ROWS_SCENE_OFF;
+  }
+  if (!rain && lastLabel !== "BattleScript_SunlightContinues") return 0;
+  if ((hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0) return -LOCKED_CONTINUATION_AFTER_WEATHER_TICK_TRIM_ROWS_SCENE_OFF;
+  return -(rain ? LOCKED_CONTINUATION_AFTER_RAIN_TICK_TRIM_ROWS : LOCKED_CONTINUATION_AFTER_SUN_TICK_TRIM_ROWS);
+}
+/**
  * lkr2 (ROM labs lkr2-wish-{iceball,rollout}-{on,off}, T2V s192 d13): the player's locked turn (no menu) right after `BattleScript_WishButFullHp` ("<mon>'s wish came true!" on a full-HP mon,
  * here the foe's faint replacement). The Wish prints sit between the send-in and the end-of-turn hold, so lkr1's send-in rule does not apply and the fixed handoff leaves the locked turn's
  * used print and every SE of it 4 rows early in BOTH scenes (lab ON / OFF -4, corpus print -4 / SE -5), on top of the Wish prints' own -2.
@@ -11814,13 +11843,14 @@ function lockedTurnPrintLead(segment: BattleResolutionSegment, previous?: Battle
     : endsInWeatherDamage(previous) ? LOCKED_TURN_FOE_FIRST_AFTER_WEATHER_EXTRA_ROWS
     : segmentRunsLockedContinuation(segment) ? LOCKED_TURN_FOE_FIRST_LOCKED_CONTINUATION_EXTRA_ROWS : LOCKED_TURN_FOE_FIRST_EXTRA_ROWS;
   if (u === undefined || u > USED_MOVE_LEAD_MAX_U || (foeFirst === 0 && u <= TURN_START_PRINT_BASE_U)) return null;
-  if (u - TURN_START_PRINT_BASE_U + foeFirst <= 0) return null;
+  const lead = u - TURN_START_PRINT_BASE_U + foeFirst + (foeFirst > 0 && lockedHandoffAfterTurnEndScriptDelta(previous, 0) !== 0 ? 1 : 0);
+  if (lead <= 0) return null;
   return Object.freeze({
     type: "move-animation" as const,
     ...(sceneOff ? {} : { timingPause: true as const }),
     eventSequence: first.sequence,
     battler: 0 as const,
-    timing: Object.freeze({ minimumFrames: u - TURN_START_PRINT_BASE_U + foeFirst }),
+    timing: Object.freeze({ minimumFrames: lead }),
   });
 }
 
