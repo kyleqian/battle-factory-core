@@ -77,14 +77,14 @@ describe("wsh1 Scene OFF Pausex20 holds", () => {
 
 describe("wsh1 general-animation commands (Scene ON)", () => {
   it("pins the constants", () => {
-    expect([WISH_HEAL_COMMAND_FRAMES, FUTURE_SIGHT_HIT_COMMAND_FRAMES, FOCUS_BAND_COMMAND_FRAMES]).toEqual([201, 172, 129]);
+    expect([WISH_HEAL_COMMAND_FRAMES, FUTURE_SIGHT_HIT_COMMAND_FRAMES, FOCUS_BAND_COMMAND_FRAMES]).toEqual([201, 172, 125]);
   });
 
   for (const [id, animation, frames] of [
     // wsh4: this lab's Wish heal follows a hit on the Wisher, so its command is one row shorter (200): the print lands on the ROM row (BattleScript_WishComesTrue+0x10, ROM labs wsh4-*-on).
     ["wsh1-wish-on", "WISH_HEAL", 200],
     ["wsh1-fs-on", "FUTURE_SIGHT_HIT", 172],
-    ["wsh1-fb-on", "FOCUS_BAND", 129],
+    ["wsh1-fb-on", "FOCUS_BAND", 125],
   ] as const) {
     it(`${id}: one ${animation} command of ${frames} frames`, () => {
       const commands = commandsOf(id).filter((command) => command.type === "general-animation" && command.animation === animation);

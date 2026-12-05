@@ -28,7 +28,7 @@ weather continues, SNATCH_MOVE), else it launches `gBattleAnims_General[tableId]
 
 `src/engine/battleResolutionPresentation.ts`:
 
-* Constants `WISH_HEAL_COMMAND_FRAMES = 201`, `FUTURE_SIGHT_HIT_COMMAND_FRAMES = 172`, `FOCUS_BAND_COMMAND_FRAMES = 129`.
+* Constants `WISH_HEAL_COMMAND_FRAMES = 201`, `FUTURE_SIGHT_HIT_COMMAND_FRAMES = 172`, `FOCUS_BAND_COMMAND_FRAMES = 125` (fbd1: was 129; see docs/aud251-s11-scoreboard-refresh.md "fbd1").
 * `projectBattleResolutionCommands` collects the three `animation` receipts (`WISH_HEAL`, `FUTURE_SIGHT_HIT`, `FOCUS_BAND`) with the held-item inserts and
   emits a Scene ON `general-animation` command of that length (Scene OFF has no animation receipt in these slots; see holds below). The insert
   is skipped behind a displayed Substitute doll (`substituteDoll`, the same fact as the Focus Punch / stats-change skip).

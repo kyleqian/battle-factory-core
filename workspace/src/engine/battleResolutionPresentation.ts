@@ -203,7 +203,8 @@ export const HELD_ITEM_EFFECT_COMMAND_FRAMES = 214;
  */
 export const WISH_HEAL_COMMAND_FRAMES = 201;
 export const FUTURE_SIGHT_HIT_COMMAND_FRAMES = 172;
-export const FOCUS_BAND_COMMAND_FRAMES = 129;
+// fbd1: 129 was measured at the lab's +8 pre-segment offset; the print now lands +4 late at 129 on the labs and on three corpus windows (ROM FocusBandActivates+0x7 ex2 -> print = 124 + SE gate), so 125.
+export const FOCUS_BAND_COMMAND_FRAMES = 125;
 /**
  * ing1 (docs/fcp1-frame-catcher-pictures.md): BattleScript_IngrainTurnHeal's `playanimation BS_ATTACKER, B_ANIM_INGRAIN_HEAL`
  * (data/battle_scripts_1.s:3609-3610, General_IngrainHeal: src/animation/ingrainHeal.ts). ROM (tools/battle-lab/ing1-player-on.json): the
