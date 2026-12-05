@@ -3371,6 +3371,12 @@ function insertSpeedBoostAfterPrintPause(events: readonly BattleKernelSemanticEv
  */
 const BERRY_STAT_RAISE_AFTER_RAIN_PRINT_ROWS = 40;
 const BERRY_STAT_RAISE_AFTER_RAIN_CONTINUES_EXTRA_ROWS = 3;
+/**
+ * bsr3 (Scene OFF; ROM labs bsr3-wish-{petaya,liechi}-off, bsr3-wh-off; T2M s8103 d12 -38, T2O s9300 d7 -39): the same Pausex20 before the berry's raise when the predecessor is a Wish heal's second print
+ * (`BattleScript_WishComesTrue`, no `MoveEnd` sprite rows between: ROM SE 239 -39 early) or a White Herb restore (`BattleScript_WhiteHerbRet`'s print then `set-battler-item`: -43, the ROM glyph row +1).
+ */
+const BERRY_STAT_RAISE_AFTER_WISH_PRINT_ROWS = 39;
+const BERRY_STAT_RAISE_AFTER_WHITE_HERB_PRINT_ROWS = 43;
 function delayBerryRaiseAfterWeatherPrint(events: readonly BattleKernelSemanticEvent[], commands: BattleResolutionPresentationCommand[]): void {
   for (let index = 1; index < commands.length - 1; index += 1) {
     const stat = commands[index]!;
@@ -3378,9 +3384,15 @@ function delayBerryRaiseAfterWeatherPrint(events: readonly BattleKernelSemanticE
     if (stat.type !== "stat" || statsChange.type !== "stats-change") continue;
     const at = events.findIndex((event) => event.sequence === stat.eventSequence);
     const raise = events[at];
-    const tick = events[at - 1];
-    if (raise?.provenance?.sourceLabel !== "BattleScript_BerryStatRaiseEnd2" || tick?.payload.kind !== "message" || tick.provenance?.sourceLabel !== "BattleScript_RainContinuesOrEnds") continue;
-    const rows = BERRY_STAT_RAISE_AFTER_RAIN_PRINT_ROWS + (weatherContinuesOffPauseRows(tick) > 0 ? BERRY_STAT_RAISE_AFTER_RAIN_CONTINUES_EXTRA_ROWS : 0);
+    if (raise?.provenance?.sourceLabel !== "BattleScript_BerryStatRaiseEnd2") continue;
+    const whiteHerb = events[at - 1]?.provenance?.sourceLabel === "BattleScript_WhiteHerbRet" && events[at - 1]!.payload.kind === "set-battler-item";
+    const tick = events[whiteHerb ? at - 2 : at - 1];
+    if (tick?.payload.kind !== "message") continue;
+    const label = tick.provenance?.sourceLabel;
+    const rows = label === "BattleScript_RainContinuesOrEnds" ? BERRY_STAT_RAISE_AFTER_RAIN_PRINT_ROWS + (weatherContinuesOffPauseRows(tick) > 0 ? BERRY_STAT_RAISE_AFTER_RAIN_CONTINUES_EXTRA_ROWS : 0)
+      : label === "BattleScript_WishComesTrue" ? BERRY_STAT_RAISE_AFTER_WISH_PRINT_ROWS
+      : label === "BattleScript_WhiteHerbRet" && whiteHerb ? BERRY_STAT_RAISE_AFTER_WHITE_HERB_PRINT_ROWS : 0;
+    if (rows === 0) continue;
     commands[index] = Object.freeze({ ...stat, timing: Object.freeze({ ...stat.timing, minimumFrames: stat.timing.minimumFrames + rows }) });
     commands[index + 1] = Object.freeze({ ...statsChange, timing: Object.freeze({ ...statsChange.timing, holdFrames: (statsChange.timing.holdFrames ?? 0) + BERRY_STAT_RAISE_PRINT_HOLD_ROWS }) });
   }
