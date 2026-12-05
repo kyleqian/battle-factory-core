@@ -1781,3 +1781,36 @@ PAPERCUT: probe output labels a confusion head by the preceding move's name (win
 **Tests**: new `tests/hic6HeldItemLeads.test.ts` (labs replayed, command starts and print rows pinned to the ROM rows: foe 604 / 828, plr 605 / 829, burn 730 / 956, Toxic 782 / 1010); all 361 importer files of `battleResolutionPresentation.ts` pass, `randomRoundSoak*`, `lbrd`, `iu120RowsMirror` (no mirror change: the leads are chain rules, not table rows), `sub157SceneOffSubstitute` (ON-only rules, kernel emits nothing for OFF), hse2, land97IdleLeadRows, liveShadowRows, playableContactAnimationLifecycle; no trajectory pin re-pinned. `npm run typecheck` green, `npm run test:gate` 361 files / 2,851 tests green.
 
 **Left**: (1) shape C: the Wrap tick -> DoTurnDmg -> item (s1698 d13 +5, needs a burn-like lead for `BattleScript_WrapTurnDmg`) and the Wrap SE 150 13 rows early; (2) sleep move -> screen-expiry print 3 rows early (s8960 d32, exposed by A); (3) T2O s5928 d50's second heal (a Leftovers after a hit, foe holder, `MoveEnd+0` -> `End2+0`, +10) and the 8960 d39 second heal after a sleep icon (-4): other predecessor shapes, not in the lead's chain; (4) other burn / poison icon predecessors (a damaging move's secondary effect other than Sludge Bomb has no lab; paralysis / freeze / confusion icon -> item keep their rules).
+
+## cnf3 (2026-12-05, ts worker): Nightmare's Scene ON body tail (t2l1 lead 1, ISSUES #219) — the confusion head was not the cause
+
+**Lead 1 as worded was mis-attributed.** In every T2L window (2144 d12 / d14 / d19, 1609 d4) the first early row is the **Nightmare** print (`BattleScript_NightmareWorked+0xc`, ROM 3695 vs ENG 3685 in the lab below), 10 rows early; the Woke up print, the confusion print and the six SE 176 are the same -10 carried along (the probe labels a confusion head by the preceding move, so the first early row was invisible). The confusion head's own rows (cnf1 / cnf2 / slp1 / rcp6c rules) were never wrong and are untouched. T2M 7921 d10 and 777 d5 are not this shape: 7921 d10's confusion head is now step -1 behind a Dig -9 (t2l1 lead 3), 777 d5 is unprobed.
+
+**Cause**: Nightmare's script is `attackanimation; waitanimation; setbyte; seteffectprimary; printstring` (`BattleScript_NightmareWorked`), and `moveAnimationScriptTailTiming` only accepted `waitanimation / setbyte / setgraphicalstatchangevalues` between the animation and the next print, so Nightmare got no script tail (and no trail row for `liveMoveScriptTailFrames`): the body ended at the animation window and the print came 10 rows early in Scene ON. Scene OFF is exact (labs below), so the rule is ON-only by construction (the tail is a live-body Scene ON adapter feature).
+
+**Fix** (`src/engine/battleResolutionPresentation.ts`, `...Render.ts`): `NIGHTMARE_BETWEEN_OPCODES` (the default set + `seteffectprimary`) for move 171, `LIVE_MOVE_SCRIPT_TAIL_TRAIL_ROWS` 171 -> 0 (trail 0 puts the print on the ROM row; -1 left it 1 early), `BODY_SOUND_LEAD_ROWS` 171 -> 2 (SE 121 was +2 late on the body clock). No Nightmare class rule (`BODY_LEAD_RULE`), no row of `iu120RowsMirror`, no pin re-pinned.
+
+**Labs** (`tools/integration/cnf3/mklab.py` -> `tools/battle-lab/cnf3-nm-{confray,plain}-{on,off}.json` from `hbt1-asleep-foe-on.json`: asleep foe, player [Rest / Confuse Ray / plain, Nightmare, ...], `labCompare.sh --match-damage`, ENGINE_RNG_SEED 279 confray / 204 plain; the cursor is reset with UP, LEFT before each move pick):
+
+| lab | before | after |
+|---|---|---|
+| `cnf3-nm-plain-on` Nightmare SE 121 / print / Woke up print | +2 / -10 / -10 | +0 / +0 / +0 |
+| `cnf3-nm-confray-on` Nightmare SE 121 / print / Woke up / confused print / 6 x SE 176 | +2 / -10 / -10 / -10 / -10 | +0 on every row (SUMMARY exact 22 -> 28 / offset 8 -> 5 / missing 4 -> 2) |
+| `cnf3-nm-{plain,confray}-off` (Scene OFF) | exact (prints 14 / 14 and 15 / 16 exact) | same, unchanged |
+
+What stays in the labs (not this step): the turn-1 Rest / asleep / Hit heads (`BattleScript_EffectRest+0x2` -21, `HitFromAtkAnimation` SE 13 -14, no body SE for mv33 in the lab's own player move) and Rest's heal SE 197 -2 after Nightmare.
+
+**Corpora** (`SCORE9_HELDOUT=t2q tools/integration/score9/score9.sh cnf3 both`, snapshot of 9816044d4, `--wait cnf3 --base rec8`; T2L's base `t2l1-t2l` is e10601960, before mtr1 / rcp6, so I also ran `cnf3base` = `--corpora t2l --tree e8503ae92`):
+- T2L ON mass **3,547 (e8503ae92) -> 3,009 (-538)**, exact 4,827 -> 4,882, offset 1,292 -> 1,237, 0 missing / 0 extra; against `t2l1-t2l` (e10601960) 4,852 -> 3,009 (-1,843: -538 here, the rest mtr1 / rcp6). OFF 1,298 unchanged.
+- Every other corpus, both scenes, **+0 against rec8** (T2Q held out ON 3,141 / OFF 288, T2N 3,718 / 385, T2O 3,979 / 496, T2M 4,519 / 518 with the 4 Bone Rush missing by decision, T2 .. T2R unchanged; tuning sum incl. T2P + T2N + T2O + T2M ON 19,969 / OFF 2,738 unchanged). No corpus worse, 0 extra everywhere.
+- T2M's lead-1 windows (7921 d10, 777 d5) did not move: not Nightmare (see above).
+
+**Census** 0..199 both scenes (`lsd194Census.sh HEAD:on HEAD:off`, 2 jobs, vs `sv-20261205/census-e8503ae92`): eventsDigest + error identical **200 / 200 in both scenes**; Scene OFF byte-identical 2/2, 0 sound seeds changed; Scene ON 3 battles changed (seeds 144, 150, 199: Hypno / Haunter's Nightmare, +10 frames on the print after the animation), `soundDigest` changed on those 3 only.
+
+**Tests**: new `tests/cnf3NightmareBody.test.ts` (labs replayed through `b4mEngine.ts`: SE 121 on ROM row 3564, the six SE 176 on 3986 + 14k); the direct importer set of both changed src files (202 files; `wth236WeatherContinues` fails 2 of 6 tests **at the base e8503ae92 too**: census digests of seeds 1 / 20, unrelated to this step, left as found), `randomRoundSoak*`, `lbrd`, `iu120RowsMirror`, `sub157SceneOffSubstitute`, slp1 / cnf2 / mtr1, ais2 / ais5 / hse2 / aud252 / land97IdleLeadRows / liveShadowRows all green; `npm run typecheck` green.
+
+**Left (new leads, not done)**: (1) the end-turn Nightmare tick SE 121 ON is -9 / -10 (`BattleScript_NightmareTurnDmg`, T2L 2144 d19 / 9558 d10 / d11, mass 26; the status animation starts ~9 rows early, ROM SE 963 vs ENG 954 in 2144 d19); (2) T2M 7921 d10 Thrash / MoveMissed print wait (-9 behind Dig); (3) 1609 d4 and 777 d5 unprobed.
+
+PAPERCUT: the t2l1 ranked-leads output names a window by the preceding event's label, so lead 1 looked like a confusion-head bug for a whole step; the first early row of a decision (the ROM script label of the first row with step != 0) should be printed next to the window.
+PAPERCUT: `probe.sh` fails on `an-t2*/t2` symlinks that point into a deleted `.worktrees` run dir without saying which dir is gone; the error should print the resolved target.
+PAPERCUT: the brief says both "NEVER npm test / build" and "before finishing: npm test and npm run build green"; one of them has to win (I followed the specific rule: `test:gate` once + typecheck).
