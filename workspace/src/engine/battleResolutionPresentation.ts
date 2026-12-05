@@ -5759,6 +5759,32 @@ function afterDrainHealPrint(events: readonly BattleKernelSemanticEvent[], comma
   return commands[commands.length - 1]?.type === "sprite-visibility" && commands[commands.length - 2]?.type === "sprite-visibility" && heal?.type === "message"
     && events.find((candidate) => candidate.sequence === heal.eventSequence)?.provenance?.sourceLabel === "BattleScript_AbsorbUpdateHp";
 }
+/**
+ * lst2 (ROM labs lst2-{spore,twave,recoil1}-{on,off}, T2L s7102 d15 / d19 -5, T2O s5928 recoil rows -2 / -3): the end-turn drain after the move the other battler used last.
+ * Sleep (Spore / Sleep Powder; `BattleScript_MoveEffectSleep` -> `UpdateEffectStatusIconRet` -> `EffectSleep+0x3e` -> MoveEnd): ROM icon request -> LeechSeedTurnDrain+0x7 is 14 rows, the engine's
+ * icon + two MoveEnd receipts + lag 12 (SE 180 -5 ON, the "drained" print -3 OFF; the sleep print itself is 2 early in both). Paralysis (`EffectParalyze+0x4c .. 0x50` between icon and MoveEnd): -4 in
+ * both scenes. Recoil (`BattleScript_DoRecoil` print, then MoveEnd): -2 in both scenes. Presentation timing only.
+ */
+const LEECH_SEED_DRAIN_AFTER_SLEEP_ICON_LATE_ROWS_ON = 5;
+const LEECH_SEED_DRAIN_AFTER_SLEEP_ICON_LATE_ROWS_OFF = 3;
+const LEECH_SEED_DRAIN_AFTER_PARALYSIS_ICON_LATE_ROWS = 4;
+const LEECH_SEED_DRAIN_AFTER_RECOIL_LATE_ROWS = 2;
+function leechDrainAfterMoveLateRows(events: readonly BattleKernelSemanticEvent[], commands: readonly BattleResolutionPresentationCommand[], sceneOn: boolean): number {
+  let last = commands.length - 1;
+  while (last >= 0 && commands[last]!.type === "sprite-visibility") last -= 1;
+  const previous = commands[last];
+  if (previous === undefined || last === commands.length - 1) return 0;
+  const eventIndex = events.findIndex((candidate) => candidate.sequence === (previous as { eventSequence?: number }).eventSequence);
+  if (eventIndex < 0) return 0;
+  const label = events[eventIndex]!.provenance?.sourceLabel;
+  if (previous.type === "message") return label === "BattleScript_DoRecoil" ? LEECH_SEED_DRAIN_AFTER_RECOIL_LATE_ROWS : 0;
+  if (previous.type !== "status-icon" || label !== "BattleScript_UpdateEffectStatusIconRet") return 0;
+  let message = eventIndex - 1;
+  while (message >= 0 && events[message]!.payload.kind !== "message") message -= 1;
+  const moveEffect = events[message]?.provenance?.sourceLabel;
+  if (moveEffect === "BattleScript_MoveEffectSleep") return sceneOn ? LEECH_SEED_DRAIN_AFTER_SLEEP_ICON_LATE_ROWS_ON : LEECH_SEED_DRAIN_AFTER_SLEEP_ICON_LATE_ROWS_OFF;
+  return moveEffect === "BattleScript_MoveEffectParalysis" ? LEECH_SEED_DRAIN_AFTER_PARALYSIS_ICON_LATE_ROWS : 0;
+}
 const DAMAGING_WEATHER_CONTINUES: ReadonlySet<string> = new Set(["SANDSTORM_CONTINUES", "HAIL_CONTINUES"]);
 /**
  * kse1: a held item's animation right after a Rain / Sun tick (the non-damaging weathers; T2 ON s2 d10 +10, kse1-rainleftovers-on +9 on every SE and the print): the weather
@@ -6228,10 +6254,25 @@ const MOVE_INFLICTED_STATUS_ICON_TIMING = Object.freeze({ minimumFrames: MOVE_IN
  * row is one longer. The old constant 12 is u = 3. No used print next (a cure at the end of the turn): the constant. Both scenes (rcb2: the ROM OFF gap print -> used print is the same u term once Rest's Chesto print is on its row, BERRY_CURE_SLP_AFTER_REST_HEAL_OFF_PAUSE_EARLY_ROWS).
  */
 const BERRY_CURE_SLP_ICON_NEXT_USED_PRINT_U_EXTRA_ROWS = 1;
+/**
+ * lst2 (ROM labs lst2-rest-{on,off}: Rest holding a Chesto Berry, then the end-turn Leech tick; T2L s8070 d21 +11): the cure's icon returns into MoveEnd and the seeded drain's
+ * script opens 1 + 9 rows after the icon request (ROM icon 1123 -> MoveEnd 1126 -> LeechSeedTurnDrain+0x7 1133), not after the 12 rows the print-less constant spends.
+ */
+export const BERRY_CURE_SLP_ICON_BEFORE_LEECH_DRAIN_FRAMES = 1;
+function leechDrainFollowsIcon(events: readonly BattleKernelSemanticEvent[], iconIndex: number): boolean {
+  for (let next = iconIndex + 1; next < events.length; next += 1) {
+    const kind = events[next]!.payload.kind;
+    const following = events[next]!.payload;
+    if (kind === "set-battler-item" || kind === "health-bar-update" || kind === "set-battler-sprite-visibility" || (following.kind === "animation" && following.animationId === "LEECH_SEED_DRAIN")) continue;
+    return kind === "hp-change" && leechSeedDrainRole(events, next) === "seeded";
+  }
+  return false;
+}
 function berryCureSlpIconFrames(events: readonly BattleKernelSemanticEvent[], iconIndex: number): number {
   let next = iconIndex + 1;
   while (events[next]?.payload.kind === "set-battler-item") next += 1;
   const event = events[next];
+  if (leechDrainFollowsIcon(events, iconIndex)) return BERRY_CURE_SLP_ICON_BEFORE_LEECH_DRAIN_FRAMES;
   const used = event?.provenance?.instructionExecution;
   const icon = events[iconIndex]!.provenance?.instructionExecution;
   if (event?.payload.kind !== "message" || event.payload.messageId !== "STRINGID_USEDMOVE" || used === undefined || icon === undefined || used >= icon) return BERRY_CURE_SLP_ICON_FRAMES;
@@ -10072,6 +10113,8 @@ export function projectBattleResolutionCommands(
         const afterDrainHeal = !afterIdleController && !afterChainedEndTurnPrint && afterDrainHealPrint(events, commands);
         const afterItemHeal = !afterIdleController && leechDrainAnimated && drainPrevious?.type === "hp"
           && events.find((candidate) => candidate.sequence === drainPrevious.eventSequence)?.provenance?.sourceLabel === MULTI_HIT_LOOP_NESTED_ITEM_HEAL;
+        const afterMoveLateRows = !afterIdleController && !afterChainedEndTurnPrint && !afterDrainHeal && !afterItemHeal
+          ? leechDrainAfterMoveLateRows(events, commands, leechDrainAnimated) : 0;
         const drainMinimumFrames = LEECH_SEED_DRAIN_PRE_ROWS + health.instructionExecution!
           + (leechDrainAnimated ? LEECH_SEED_DRAIN_ANIMATION_ROWS - 1 : 0);
         commands.push(Object.freeze({
@@ -10089,7 +10132,9 @@ export function projectBattleResolutionCommands(
                 ? { minimumFrames: drainMinimumFrames - LEECH_SEED_DRAIN_AFTER_ITEM_HEAL_EARLY_ROWS, launchLagFrames: LEECH_SEED_DRAIN_LEGACY_LAG + 2 - LEECH_SEED_DRAIN_AFTER_ITEM_HEAL_EARLY_ROWS }
                 : afterDrainHeal
                   ? { minimumFrames: drainMinimumFrames + LEECH_SEED_DRAIN_AFTER_DRAIN_HEAL_LATE_ROWS, ...(leechDrainAnimated ? { launchLagFrames: LEECH_SEED_DRAIN_LEGACY_LAG + 2 + LEECH_SEED_DRAIN_AFTER_DRAIN_HEAL_LATE_ROWS } : {}) }
-                  : { minimumFrames: drainMinimumFrames }),
+                  : afterMoveLateRows > 0
+                    ? { minimumFrames: drainMinimumFrames + afterMoveLateRows, ...(leechDrainAnimated ? { launchLagFrames: LEECH_SEED_DRAIN_LEGACY_LAG + 2 + afterMoveLateRows } : {}) }
+                    : { minimumFrames: drainMinimumFrames }),
         }));
       }
       leechDrainAnimated = false;
