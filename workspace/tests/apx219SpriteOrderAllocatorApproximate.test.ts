@@ -50,7 +50,8 @@ describe("apx219: approximate sprite-order-unknown / allocator-unknown", () => {
 
   it.each([
     // census seed 644: Hyper Beam 63 by the player after an unknown order history (apx217 Part A gate).
-    ["Hyper Beam 63 player (census seed 644)", 644, 63, 0, "approx:sprite-order-unknown", 283],
+    // rcp6a (2026-12-05): 283 -> 291: Hyper Beam joins the shape-A body lead, so the body opens its 5..8 row script lead later like a plain hit (ROM lab rcp6-eqrecharge-on: the animation's first SE row exact).
+    ["Hyper Beam 63 player (census seed 644)", 644, 63, 0, "approx:sprite-order-unknown", 291],
     // census seed 197: Magic Coat 277 by the opponent after an unknown allocator history.
     ["Magic Coat 277 opponent (census seed 197)", 197, 277, 1, "approx:allocator-unknown", 83],
   ])("%s: draws non-static rows, classifies approx, deterministic on replay", (_name, seed, moveId, attacker, code, rows) => {
