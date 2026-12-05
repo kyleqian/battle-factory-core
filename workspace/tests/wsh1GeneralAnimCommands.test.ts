@@ -58,7 +58,7 @@ function holdsOf(id: string): number[] {
         if (command.type === "general-animation") throw new Error("Scene OFF presents no general animation");
         const next = segment.commands[index + 1];
         if (command.type !== "move-animation" || next === undefined || seen.has(command.eventSequence)) return;
-        if (command.timing.minimumFrames >= 36 && command.timing.minimumFrames <= 42 && (next.type === "message" || next.type === "hit-animation")) {
+        if (command.timing.minimumFrames >= 35 && command.timing.minimumFrames <= 42 && (next.type === "message" || next.type === "hit-animation")) {
           seen.add(command.eventSequence);
           holds.push(command.timing.minimumFrames);
         }
@@ -69,8 +69,8 @@ function holdsOf(id: string): number[] {
 }
 
 describe("wsh1 Scene OFF Pausex20 holds", () => {
-  // Wish: 36 executions (no lead); Future Sight: 42 before the hit; Focus Band: 38 executions + lead 2 (ROM windows wsh1-*-off).
-  it.each([["wsh1-wish-off", 36], ["wsh1-fs-off", 42], ["wsh1-fb-off", 40]] as const)("%s presents a %i-frame hold", (id, frames) => {
+  // Wish: 36 executions (no lead); Future Sight: 42 before the hit; Focus Band: 38 executions - 3 (fbd2: ROM FocusBandActivates+0x0 -> print glyph 35 rows, the print's hold +5; windows wsh1-*-off).
+  it.each([["wsh1-wish-off", 36], ["wsh1-fs-off", 42], ["wsh1-fb-off", 35]] as const)("%s presents a %i-frame hold", (id, frames) => {
     expect(holdsOf(id)).toContain(frames);
   });
 });
