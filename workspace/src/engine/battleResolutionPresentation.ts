@@ -4854,7 +4854,7 @@ const REST_SOUND_LEAD_ROWS = 4;
  * mix2: Memento 262 +7 (`Move_MEMENTO`: `setalpha; delay 1; createvisualtask; delay 1; createvisualtask; playsewithpan SE_M_PSYBEAM`: the first SE is script row 2; the ROM puts SE 189 / 200 / 189 9 rows after the attackanimation row, the engine 16; aud262-memento*-on labs, T2W s1397 d54).
  * btp1: Baton Pass 226 +4 (SE_M_BATON_PASS: attackstring -> ppreduce -> jumpifcantswitch -> attackanimation is a 3-instruction lead; every Baton Pass lab, either side: body SE ROM +0, was +4; T2U / T2V / T2X: 7 windows exactly +4).
  */
-const BODY_SOUND_LEAD_ROWS: ReadonlyMap<number, number> = new Map([[273, 5], [248, 5], [135, 5], [187, 4], [212, 3], [207, 3], [165, -2], [220, 4], [111, 4], [74, 4], [264, 2], [335, 3], [278, 5], [226, 4], [243, 1], [262, 7]]);
+const BODY_SOUND_LEAD_ROWS: ReadonlyMap<number, number> = new Map([[273, 5], [248, 5], [135, 5], [187, 4], [212, 3], [207, 3], [165, -2], [220, 4], [111, 4], [74, 4], [264, 2], [335, 3], [278, 5], [226, 4], [243, 1], [262, 7], [171, 2]]);
 /**
  * bdy1: Double Kick 24 / Comet Punch 4 hit 2+ body SE (`DoMultiHit`'s attackanimation after the previous loop box, no used-print anchor so no lead) played 2 rows after the ROM's
  * (labs mechanic-double-kick-*-on damage-matched: hit 1 body = hit SE offset, hit 2 body +2 against its hit SE; lead3-{doublekick,cometpunch}-player-on likewise once the hp bar length
@@ -4873,6 +4873,9 @@ const SCRIPT_TAIL_BETWEEN_OPCODES: ReadonlySet<string> = new Set(["B_SCR_OP_WAIT
 // lse4: the first-charging-turn script (orword HITMARKER_CHARGING, setbyte, seteffectprimary, copyarray) between the animation and its print.
 const CHARGE_TURN_BETWEEN_OPCODES: ReadonlySet<string> = new Set([...SCRIPT_TAIL_BETWEEN_OPCODES, "B_SCR_OP_ORWORD", "B_SCR_OP_SETEFFECTPRIMARY", "B_SCR_OP_COPYARRAY"]);
 const CHARGE_TURN_PRINT_ROWS = 3;
+// cnf3: Nightmare's `attackanimation; waitanimation; setbyte; seteffectprimary; printstring` (BattleScript_NightmareWorked).
+const MOVE_NIGHTMARE_ID = 171;
+const NIGHTMARE_BETWEEN_OPCODES: ReadonlySet<string> = new Set([...SCRIPT_TAIL_BETWEEN_OPCODES, "B_SCR_OP_SETEFFECTPRIMARY"]);
 const SCRIPT_TAIL_NEXT_OPCODES: ReadonlySet<string> = new Set([
   "B_SCR_OP_PLAYSTATCHANGEANIMATION", "B_SCR_OP_PLAYANIMATION", "B_SCR_OP_PRINTFROMTABLE", "B_SCR_OP_PRINTSTRING",
 ]);
@@ -4923,7 +4926,7 @@ function moveAnimationScriptTailTiming(
   if (nextPc - attackPc !== nextExecution - attackExecution || instructions[attackPc + 1]?.opcodeName !== "B_SCR_OP_WAITANIMATION"
     || !SCRIPT_TAIL_NEXT_OPCODES.has(instructions[nextPc]?.opcodeName ?? "")) return {};
   for (let pc = attackPc + 1; pc < nextPc; pc += 1) {
-    if (!(chargeTurn ? CHARGE_TURN_BETWEEN_OPCODES : SCRIPT_TAIL_BETWEEN_OPCODES).has(instructions[pc]?.opcodeName ?? "")) return {};
+    if (!(chargeTurn ? CHARGE_TURN_BETWEEN_OPCODES : moveId === MOVE_NIGHTMARE_ID ? NIGHTMARE_BETWEEN_OPCODES : SCRIPT_TAIL_BETWEEN_OPCODES).has(instructions[pc]?.opcodeName ?? "")) return {};
   }
   const lead = attackExecution - usedExecution - 1 - presentedSinceUsed;
   if (lead < 0) return {};
