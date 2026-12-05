@@ -1756,3 +1756,43 @@ Ran: `npx vitest run tests/score9Snapshot.test.ts`, `git diff e10601960 -- src t
 PAPERCUT: `sed` rewriting the corpus map in a copied `an9.sh` silently turned `[t2m]=` into the new corpus; only a diff against the previous copy caught it. A corpus map as one data table would remove the sed.
 PAPERCUT: each draw copies 12 tools and edits corpus lists in five files by hand (`T2L1_CORPORA`, SRC map, score9 DIR / table); a single corpora list would shrink the step.
 PAPERCUT: probe output labels a confusion head by the preceding move's name (windows on the "Sludge Bomb" row), so the confusion lead is invisible in rank output without opening a probe.
+
+## dig2
+
+Step dig2 (integration lane, base master `cc635fdcf`, commits `fe9c99919` + the lab file) took t2l1 lead 3 (Dig first / second turn, Scene ON: T2L 1489 d14 -4, 8070 d2 / d14 +6, T2M 7921 d10 -9, T2N 7298 d21 +3). **The windows do not share one mechanism: four shapes, one fixed.**
+
+| shape | window | mechanism | verdict |
+|---|---|---|---|
+| A | T2L 8070 d2 / d14 +6 (+ the gen:219 -14 tail) | the turn's Focus Punch set-up (`BattleScript_FocusPunchSetUp`, run before action 1) has `exec < E` and was counted as a *head detour* of the Dig opener, so the chg2 / chg3 / twoTurn rules shifted the charge turn by 6 | **fixed** (`fe9c99919`), ON only |
+| B | T2M 7921 d10 -9 | command start after a previous turn with no end-turn script: the engine's first command starts at row 0, the ROM script at +6. The SE clock after the command start is right (30 rows in both). Not Dig specific | press-phase / turn-boundary residual, left; no lab reproduces it |
+| C | T2N 7298 d21 +3 / +2 | D4 / hic4-sized quantization (length+1, |step| <= 2) | D4, left |
+| D | T2L 1489 d14 -4 | the confusion-ended head is the first thing in the turn: `BattleScript_MoveUsedIsConfusedNoMore` opens about 10 rows early (cnf3 scope) and `TWO_TURN_AFTER_CONFUSION_PRINT_ROWS` = 68 then makes the gap 6 rows too long | lab-proven, **not fixed** (confusion head is off limits this step); lead below |
+
+### Shape A fix
+
+`chargeOpenerDetourBefore` in `src/engine/battleResolutionPresentation.ts` (used by `chargeTurnOpenerExecution` and `chargeTurnSoundLead`): an event before the opener with a smaller instructionExecution is a detour only when its `sourceLabel` is not `FOCUS_PUNCH_SETUP_SCRIPT`. Test `tests/dig2ChargeAfterFocusPunchSetup.test.ts` replays lab `fpc1-fpdig-on` and pins SE 175 at [287, 321, 355, 389, 423] and the messages at 471 / 573.
+
+Labs (`labCompare.sh --match-damage`, ROM vs engine, mass = sum of |row offset|): `fpc1-fpdig-on` ON **86 -> 3**; the Scene OFF counterpart is unchanged (mass 3, the rule sits behind the ON-only NO_ANIMATIONS gate), so no `sub157SceneOffSubstitute` / trn181 pin moved. Shape D lab `tools/battle-lab/dig2-confend-dig-on.json` (ROM seed 3; Raticate vs Slowpoke; needs `ENGINE_RNG_SEED=2` or `5`, because `--match-damage` alone does not align the confusion length): head print -10, Dig used print -4, SE 141 / 13 / 16 -4.
+
+### Measurements
+
+- Census 0..199, both scenes (`lsd194Census.sh WORKTREE:on WORKTREE:off`, jobs 2, `rst197CensusDelta.py --digest --sound` against `census-e8503ae92`): eventsDigest and errors identical **200 / 200 ON and 200 / 200 OFF**, 0 type-sequence changes. soundDigest: OFF 0 seeds changed; ON 3 seeds (144, 150, 199), all Dig / charge presentations. Evidence `.integration/evidence/dig2/census/` (tree copies deleted).
+- score9 `dig2 both --tree fe9c99919`, held-out T2Q, against base rec8 (T2L against `cnf3`, the nearest master-equivalent run; the earlier `t2l1-t2l` run, 4,852, is stale): **0 extra everywhere, missing unchanged (T2M ON 4, as base).** Every corpus +0 except T2 ON mass 1,315 -> 1,355 (+40, exact -4, all seed 1415) and T2L ON 3,009 -> 2,935 (-74, exact +11; includes the 8070 shape A windows). T2L OFF 1,298 unchanged.
+
+### The T2 seed 1415 +40 is an unmasked item-heal tail, not a Dig error
+
+Seed 1415: Bounce charge turn after a Focus Punch set-up, the foe's Focus Punch misses, an ItemHeal tail, then the next turn's Focus Punch set-up. With the fix, turn 1 is exact (SE 203 exact, charge print +1), but the next turn's set-up SE 171 is +8 late (ENG 733 vs ROM 725). The old behavior was exact only through compensating errors: the ItemHeal tail already put the hp command 24..32 rows early and the turn-end -> next-set-up span is much too long in the engine (hic6 / `gen:152` lead 2 domain; item-heal rules were off limits). Expect this +40 to vanish when the item-heal tail is fixed. `an-1415` evidence in `.integration/evidence/dig2/`.
+
+### What is left
+
+1. **Confusion head + two-turn gap together** (merges with lead 1): move `BattleScript_MoveUsedIsConfusedNoMore` +10 and `TWO_TURN_AFTER_CONFUSION_PRINT_ROWS` 68 -> 62 in one step, check with lab `dig2-confend-dig-on` (needs ENGINE_RNG_SEED 2 / 5). Fixing the gap alone would turn the window from -4 to -10.
+2. Item-heal tail (lead 2) first removes the s1415 +40 and may expose more shape-A-like exact windows.
+3. Shapes B and C are press-phase / D4 and stay.
+
+### Verification
+
+`npm run typecheck` clean; changed-file importer set, `randomRoundSoak*`, `lbrd`, `iu120RowsMirror`, `sub157SceneOffSubstitute`, fpc1 / dvd1 / hic4 tests and the script-run tests (aud252, land97IdleLeadRows, liveShadowRows, playableContactAnimationLifecycle) green (260 files, no re-pin); `npm run test:gate` at the end of the step.
+
+PAPERCUT: `score9.sh --tree` only accepts a commit SHA, not a worktree path, and the task text's `poll --wait` is not valid syntax (`--wait NAME [secs] [--base NAME]`).
+PAPERCUT: labCompare cannot align a confusion duration on a first-in-turn confusion lab; `--match-damage` is not enough, a manual `ENGINE_RNG_SEED` 0..11 loop was needed to find the seeds where the engine's path matches the ROM's.
+PAPERCUT: the step text named `tests/hic4*.test.ts`, which does not exist (hic4 lives in other test files), so the glob silently matched nothing.
