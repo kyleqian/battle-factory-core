@@ -2895,11 +2895,22 @@ function endTurnTickAfterYawnSleepRows(events: readonly BattleKernelSemanticEven
   if (label !== "BattleScript_PoisonTurnDmg" && label !== "BattleScript_BurnTurnDmg") return 0;
   return index > 0 && events[index - 1]!.provenance?.sourceLabel === YAWN_MAKES_ASLEEP_SCRIPT ? END_TURN_TICK_AFTER_YAWN_SLEEP_ROWS : 0;
 }
+/**
+ * wtk1 (ROM labs wtk1-spikes{hail,sand}-{on,off}, T2I s9308 d18): the damaging-weather line after a faint replacement's Spikes print. `PrintHurtBySpikes`'s `waitmessage` returns through `tryfaintmon` x2,
+ * `SendOutNew`'s end, `FaintedMonEnd` and the end-turn state machine into `DamagingWeatherContinues`: its glyph (and the whole hail / sandstorm tail behind it) sat 16 rows after the Spikes print's
+ * hold in the ROM (both scenes, relative to the Spikes glyph) where the engine's chain presented none of them.
+ */
+const SPIKES_PRINT_TO_DAMAGING_WEATHER_ROWS = 16;
+function endTurnWeatherAfterSpikesPrint(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  const previous = events[index - 1];
+  return events[index]!.provenance?.sourceLabel === "BattleScript_DamagingWeatherContinues" && previous?.payload.kind === "message" && previous.provenance?.sourceLabel === "BattleScript_PrintHurtBySpikes";
+}
 function endTurnChainLeadRows(events: readonly BattleKernelSemanticEvent[], index: number, sceneOn: boolean): number {
   const event = events[index]!;
   const executed = event.provenance?.instructionExecution;
   if (event.payload.kind !== "message" || executed === undefined) return 0;
   const label = event.provenance?.sourceLabel;
+  if (endTurnWeatherAfterSpikesPrint(events, index)) return SPIKES_PRINT_TO_DAMAGING_WEATHER_ROWS;
   const landingAfterTick = futureAttackLandingAfterTickLeadRows(events, index);
   if (landingAfterTick > 0) return landingAfterTick;
   const perishLead = perishCountChainLeadRows(events, index);
@@ -5284,9 +5295,16 @@ function instantHpDropTiming(events: readonly BattleKernelSemanticEvent[], healt
 const HP_PRINT_TAIL_FRAMES = 3;
 /** hpf5 S1 (hpf4m, both scenes): E 27 -> next exec +29, but cost bars E >= 28 are ROM-exact at tail 3 (sub183 dense windows, E 44 -> +47), so the tail stays 3 and only the 28 floor goes (a short bar was E 27 -> 31, now 30 = ROM + 1). */
 const SUBSTITUTE_COST_HP_TIMING = Object.freeze({ minimumFrames: 0, tailFrames: HP_PRINT_TAIL_FRAMES } as const);
+/**
+ * wtk1 (ROM labs wtk1-spikes{hail,sand}-{on,off}, T2I s9308 d18): `BattleScript_SpikesOnFaintedBattler`'s `orword; healthbarupdate; datahpupdate; call PrintHurtBySpikes` has no `attackanimation` in front, so
+ * the legacy 28-row floor does not apply: the ROM's "hurt by spikes" glyph is the bar's frames + 1 + 11 rows after the command start (a short lab bar was 9 rows late, a long corpus bar 11 early).
+ */
+const SPIKES_FAINT_HP_TAIL_FRAMES = 11;
+const SPIKES_FAINT_HP_TIMING = Object.freeze({ minimumFrames: 0, tailFrames: SPIKES_FAINT_HP_TAIL_FRAMES } as const);
 function hpPrintTailTiming(event: BattleKernelSemanticEvent, events?: readonly BattleKernelSemanticEvent[], index?: number): BattleHpTiming {
   const programCounter = event.provenance?.programCounter;
   if (programCounter === undefined) return HP_TIMING;
+  if (event.provenance?.sourceLabel === "BattleScript_SpikesOnFaintedBattler" && BATTLE_SCRIPT_PROGRAM.instructions[programCounter + 1]?.opcodeName === "B_SCR_OP_CALL") return SPIKES_FAINT_HP_TIMING;
   const at = (offset: number) => BATTLE_SCRIPT_PROGRAM.instructions[programCounter + offset]?.opcodeName;
   if (at(0) === "B_SCR_OP_DATAHPUPDATE" && at(-1) === "B_SCR_OP_HEALTHBARUPDATE") {
     if (at(-2) === "B_SCR_OP_ORWORD" && at(-3) === "B_SCR_OP_WAITANIMATION" && at(-4) === "B_SCR_OP_ATTACKANIMATION" && at(1) === "B_SCR_OP_COPYARRAY") return PAIN_SPLIT_ATTACKER_HP_TIMING;
