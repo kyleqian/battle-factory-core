@@ -11859,6 +11859,18 @@ function endsInWeatherDamage(previous: BattleResolutionSegment | undefined): boo
   return lastLabel === "BattleScript_DamagingWeatherLoop" || lastLabel === "BattleScript_DamagingWeatherContinues";
 }
 /**
+ * rcp7b (Scene ON; ROM labs chg5-{razorwind,skyattack,solarbeam}-foefirst-*-on): the player's release turn of a two-turn move whose charge turn followed the foe's action (the foe also moves first
+ * in the release turn). The ROM's foe print sits 124-135 rows after the charge box's first glyph (Growl 124, Scratch / Tackle 125, Sting 127, Will-O-Wisp 130, Bite / Confuse Ray 132, Ember / Thunder Wave 135),
+ * the engine's fixed handoff leaves 118: the foe's first print and every row of the turn were 6-17 rows early.
+ */
+const CHARGE_RELEASE_FOE_FIRST_LEAD_ROWS = 9;
+function foeFirstChargeTurnBefore(previous: BattleResolutionSegment | undefined): boolean {
+  const events = previous?.events ?? [];
+  const charge = events.findIndex((event) => event.payload.kind === "message" && event.provenance?.sourceLabel === "BattleScriptFirstChargingTurn");
+  if (charge < 0) return false;
+  return events.slice(0, charge).some((event) => event.payload.kind === "message" && event.payload.messageId === "STRINGID_USEDMOVE" && event.payload.actionSnapshot?.attacker === 1);
+}
+/**
  * chg1: the player's locked action (no command menu) unleashing in Scene OFF: the app's turn start stands for a first print on row
  * `TURN_START_PRINT_BASE_U` (as a wake-up print's), so a first print on a later row u waits u - 3 frames more (ROM probes, Dig / Fly / ...).
  */
@@ -11866,6 +11878,15 @@ function lockedTurnPrintLead(segment: BattleResolutionSegment, previous?: Battle
   const sceneOff = (segment.beforeRules.rulesContext.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0;
   const first = segment.events[0];
   if (first === undefined || first.payload.kind !== "message" || first.payload.messageId !== "STRINGID_USEDMOVE") return null;
+  if (!sceneOff && first.payload.actionSnapshot?.attacker === 1 && !segmentRunsLockedContinuation(segment) && foeFirstChargeTurnBefore(previous)) {
+    return Object.freeze({
+      type: "move-animation" as const,
+      timingPause: true as const,
+      eventSequence: first.sequence,
+      battler: 0 as const,
+      timing: Object.freeze({ minimumFrames: CHARGE_RELEASE_FOE_FIRST_LEAD_ROWS }),
+    });
+  }
   if (!sceneOff && (first.payload.actionSnapshot?.attacker !== 1 || !segmentRunsLockedContinuation(segment))) return null;
   const u = first.provenance?.instructionExecution;
   const foeFirst = first.payload.actionSnapshot?.attacker !== 1 ? 0
