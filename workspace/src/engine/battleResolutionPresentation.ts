@@ -3986,6 +3986,18 @@ function heldItemEffectAfterStatDownPrintLead(events: readonly BattleKernelSeman
     ? HELD_ITEM_EFFECT_AFTER_STAT_DOWN_PRINT_LEAD_FRAMES : null;
 }
 /**
+ * hic8 (ROM lab hic8-bpass-on, T2J s7700 d14: the foe's end-turn Leftovers after the player's Baton Pass send-in, SE 152 +19 late): the replacement's `switch-in-animation` is followed by the
+ * MoveEnd sprite receipts, then `ItemHealHP_End2`. ROM `BatonPass+0x33` -> MoveEnd+0x0 3 rows -> `ItemHealHP_Ret+0x7` 10 rows later: SE 152 is MoveEnd + 18, the engine's chain with the restart lead 15 sits 19 rows after that.
+ * Scene ON only (the caller).
+ */
+export const HELD_ITEM_EFFECT_AFTER_BATON_PASS_LEAD_FRAMES = HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES - 19;
+function heldItemEffectAfterBatonPassLead(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
+  let before = index - 1;
+  while (before >= 0 && events[before]!.provenance?.sourceLabel === "BattleScript_MoveEnd") before -= 1;
+  return before >= 0 && before < index - 1 && events[before]!.payload.kind === "switch-in-animation" && events[before]!.provenance?.sourceLabel === "BattleScript_EffectBatonPass"
+    ? HELD_ITEM_EFFECT_AFTER_BATON_PASS_LEAD_FRAMES : null;
+}
+/**
  * hic1 (lab hic1-yawn-leftovers-on; T2 ON s1415 d1 / d11 / d15 / d18, s2230 d2, s310 d3): the end-turn `BattleScript_YawnMakesAsleep` (`statusanimation; printstring;
  * waitmessage LONG; updatestatusicon; waitstate; makevisible; end2`) is entered 8 rows after `BattleScript_MoveEnd`'s row (ROM MoveEnd+0x0 874 -> Yawn+0x0 882, SLP SE 886 =
  * MoveEnd + 12; the engine's SLP command started on the MoveEnd row, SE at +4): the animation (and the print after it) starts that much later. Scene ON only (Scene OFF has no
@@ -9986,7 +9998,7 @@ export function projectBattleResolutionCommands(
         : heldItemEffectAfterNonPrintPredecessorLead(events, index, baseLead) !== null ? heldItemEffectAfterNonPrintPredecessorLead(events, index, baseLead)!
         : baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES && heldItemEffectAfterParalysisRemoveItemLead(events, index) !== null ? heldItemEffectAfterParalysisRemoveItemLead(events, index)!
         : baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES
-          ? heldItemEffectAfterBurnPoisonIconLead(events, index) ?? heldItemEffectAfterStatusIconLead(events, index, weatherPrevious) ?? heldItemEffectAfterSpeedBoostPrintLead(events, index) ?? heldItemEffectAfterEnd2PrintLead(events, index)
+          ? heldItemEffectAfterBatonPassLead(events, index) ?? heldItemEffectAfterBurnPoisonIconLead(events, index) ?? heldItemEffectAfterStatusIconLead(events, index, weatherPrevious) ?? heldItemEffectAfterSpeedBoostPrintLead(events, index) ?? heldItemEffectAfterEnd2PrintLead(events, index)
             ?? heldItemEffectAfterEndTurnTailLead(events, index, tickBarRows) ?? heldItemEffectAfterPrintLead(events, index) ?? heldItemEffectAfterAsleepLead(events, index) ?? heldItemEffectAfterYawnSleepLead(events, index) ?? heldItemEffectAfterItemHealLead(events, index) ?? baseLead
         : baseLead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && events[index - 1]?.provenance?.sourceLabel === "BattleScript_RainContinuesOrEnds" && heldItemEffectAfterEndTurnTailLead(events, index) !== null
           ? heldItemEffectAfterEndTurnTailLead(events, index)!
