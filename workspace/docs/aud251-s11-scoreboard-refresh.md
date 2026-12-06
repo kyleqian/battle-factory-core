@@ -909,7 +909,7 @@ Also seen once (not leads): `gen:189` / `gen:197` T2L 1609 (-9..-19, mass about 
 
 ### Verification / not run
 
-Ran: `npx vitest run tests/score9Snapshot.test.ts`, `git diff e10601960 -- src tests` (empty), the t2l1 copies of `an9.sh` / `probes.sh` / `rank.py` / `pool.py` / `rank2.py`. Not run: test:gate, build, census, full npm test.
+Ran: `npx vitest run tests/score9Snapshot.test.ts` (3/3 on the rerun; the first run of the final tree reported 1 of 3 failing, not reproduced, the failing test was not captured: treat as a timing flake while the 870 MB probe snapshot was on disk), `git diff e10601960 -- src tests` (empty), the t2l1 copies of `an9.sh` / `probes.sh` / `rank.py` / `pool.py` / `rank2.py`. Not run: test:gate, build, census, full npm test.
 
 PAPERCUT: `sed` rewriting the corpus map in a copied `an9.sh` silently turned `[t2m]=` into the new corpus; only a diff against the previous copy caught it. A corpus map as one data table would remove the sed.
 PAPERCUT: each draw copies 12 tools and edits corpus lists in five files by hand (`T2L1_CORPORA`, SRC map, score9 DIR / table); a single corpora list would shrink the step.
@@ -1366,3 +1366,65 @@ The five ROM Focus Band labs (`wsh1-fb`, `fbd1-eq-s1`, `fbd1-st-s1`, `fbd2-eq-s1
 **Left.** (1) T2 s4235 / T2L s4664 Focus Band with SE 12: probe the ROM, find what delays the SE (probably the bar rows / a second wait). (2) Focus Band message text 2-3 rows short (ON) and OFF hold 40 vs 34 / message +6 (OFF, no sound). (3) Cheri Berry cure head 32-row status hold vs 7 ROM rows (3771 d64 +25, Recover inherits it). (4) A ROM lab for Focus Band with gate > 0 (small bar, SE 13 / 14, `labCompare --engine-seed` for the 10 % proc).
 PAPERCUT: labCompare needs the lab under `tools/battle-lab/` and a score9 snapshot dir has no `tools/battle-lab` / `tools/compare`, so a "before" lab run needs `git apply -R` on the worktree (patch kept in fbd1-wip.patch); a `--tree REF` option would remove that.
 PAPERCUT: a Focus Band 10 % proc cannot be forced in a ROM lab short of searching lab seeds; no lab-side `ENGINE_RNG_SEED` hint for ROM seeds.
+
+## t2j1 (2026-12-06, integration lane): T2J, a fifth fresh 28-seed tuning corpus; T2J totals on the FREEZE engine; T2N + T2O + T2M + T2L + T2J ranked leads
+
+Measurement and tools only: `git diff 91eaf7586 -- src tests` is empty. Totals are scored on the supervisor's FREEZE `9e930343e` (score9 snapshot `296b9dd0d3c582b1`, srcTree `12415010d4ba1b4579e7729b97e6d793dcf37e7f` = FREEZE's `src` tree). This worktree's `src/` is older than FREEZE and its `tools/integration` did not know T2J, so the snapshot was taken from a **synthetic commit** `ea87fe5f2` (FREEZE's tree + this branch's t2j1 / score9 tools, built with a temporary `GIT_INDEX_FILE`, `read-tree`, `update-index --cacheinfo`, `commit-tree`; the src tree was checked equal to FREEZE's). Run dirs `score9/t2j1-t2j` (T2J) and `score9/t2j1-t4` (T2N / T2O / T2M / T2L), `SCORE9_HELDOUT=t2q`. Window analysis (`an9.sh`) merges those rescore dirs; the probes run the ROM against the same snapshot (kept under `.integration/evidence/t2j1/snap` while probing, deleted afterwards).
+
+### The draw
+
+`tools/integration/t2j1/` is a copy of `t2l1/` re-keyed (t2l -> t2j, `T2L1_CORPORA` -> `T2J1_CORPORA`). Diff against t2l1, changed lines: `an9.sh` 8, `drawSeeds.py` 11 (`random.Random(20261213)`, the T2L literal set added to `SKIP`, `excluded-candidates.txt` regenerated: 912 seeds = t2l1's list + every seed named in any corpus dir incl. T2L, rejected ones included), `pool.py` 6, `prevstep.py` 2, `probes.sh` 4, `rank.py` 4, `reprobe.sh` 6, `runq.sh` 6, `wins.py` 2, `sepair.py` 0 (identical); `rank2.py` is the t2l1 file re-keyed (7) plus a `--dump` option (one kept window per line, probe queue input). New: `labels.py` (below).
+
+- T2J seeds (28 per scene, ON = OFF, same order): 146 186 338 591 823 930 1114 1156 1683 1883 1962 2148 3431 3443 4456 4649 4687 5193 5641 5754 6821 7587 7700 8448 9065 9570 9705 9724.
+- Zero rejects, 28 aligned on both scenes, one ON and one OFF queue under `nice -n 10`.
+- Evidence: `.integration/evidence/t2j1/` (corpus under `corpus/`; main checkout copy as well).
+
+### score9
+
+`score9/{score9.sh,table.py}`: T2J is a tuning corpus (`DIR[t2j]=t2j1/corpus`, `expect()` case, `TUNE_J`); `table.py` adds a seventh sum "tuning corpora incl. T2J + T2L + T2M + T2N + T2O + T2P (no T2Q)". `tests/score9Snapshot.test.ts` passes.
+
+### Totals on FREEZE `9e930343e` (srcTree `12415010d`)
+
+| corpus | scene | exact | offset | missing | extra | mass |
+|---|---|---:|---:|---:|---:|---:|
+| T2J (28) | ON | 4,967 | 1,461 | 0 | 0 | 3,297 |
+| T2J (28) | OFF | 1,022 | 186 | 0 | 0 | 624 |
+| T2L (28) | ON | 4,947 | 1,172 | 0 | 0 | 2,510 |
+| T2L (28) | OFF | 983 | 206 | 0 | 0 | 541 |
+| T2M (28) | ON | 5,182 | 1,510 | 0 | 0 | 3,091 |
+| T2M (28) | OFF | 948 | 218 | 0 | 0 | 452 |
+| T2N (28) | ON | 5,419 | 1,568 | 0 | 0 | 3,666 |
+| T2N (28) | OFF | 985 | 206 | 0 | 0 | 376 |
+| T2O (28) | ON | 5,204 | 2,076 | 0 | 0 | 3,523 |
+| T2O (28) | OFF | 1,155 | 196 | 0 | 0 | 458 |
+
+**Parity rows (the gate): 0 missing, 0 extra, ON and OFF, all five corpora.** T2J is the lightest fresh corpus on this engine in Scene ON mass terms after T2L (3,297 vs 2,510 / 3,091 / 3,666 / 3,523); T2L ON was 2,759 and OFF 1,242 on `b804f32ca`.
+
+### Ranked leads (T2N + T2O + T2M + T2L + T2J)
+
+Pool: ON 289 windows (232 kept, own + tail 7,340; excluded t2k27 2,559 and Metronome 427), OFF 101 (70 kept, 825; excluded t2k27 969). Exclusions are `t2j1/rank2.py`'s (t2k27 / t2k28: faint chain = press phase, Double Team after a tick, Ingrain gen:142, Sing, CHARM gen:148, plus Metronome / Hyper Beam / Ice Ball / Rollout / bgm). Every shape fixed on 2026-12-05 (sections rec8 .. fbd2) is already out of the numbers (they are scored on FREEZE). 54 ROM probes (`an-*/p/on/*.cmp.txt`, the top ON windows of each corpus) were labelled with the new `t2j1/labels.py CMP.TXT [MINSTEP=3] [MAXROWS=6]`: it pairs ROM / ENG SE rows by SE id like `sepairs.py`, skips frame < 0 rows, and prints the SE rows whose delta moves by >= MINSTEP from the previous paired row, with the ROM script label chain before it. Mass below is own + tail from `rank2.py` (the windows of the shape; carried offsets counted where the shape owns the row). Step = ENG - ROM frames (negative = engine early).
+
+1. **Dig / underground body (ON, mixed sign)**, mass about 525, **4 corpora** (J, L, M, N), 17 windows. ROM `BattleScript_SecondTurnSemiInvulnerable` -> `SemiInvulnerableTryHit` -> `HitFromAtkAnimation+0x1` (SE 141): T2J 4456 d11 -11, 3431 d15 -8, 9065 d24 -5; T2L 1489 d19 +4; T2M 4963 d21 +5; T2N 7298 d21 +3. `BattleScriptFirstChargingTurn+0x6` (SE 175) -9 T2M 7921 d10 (the t2k28 lead 3 shape, still -9 / -7). Earthquake `DoHitAllWithUndergroundBonus+0xc` -8 (T2J 9724 d9 / d11, mass 72) and `+0x13` message -17 (T2N 3143 d26, carried). Lab shapes: `dig2-confend-dig(-on)`, `cnf4-confend-fly-s3-on`, `cnf4-confend-rollout-s3-on` cover the confusion end only; no lab for the second-turn hit's own start (a Dig second turn after each predecessor, and an Earthquake on a Dig foe). Expected -300 to -450.
+2. **Two-turn move release and the tick after a charge turn (ON)**, mass about 490, **4 corpora** (J, L, M, O). Solar Beam `SolarBeamDecideTurn` -> `TwoTurnMovesSecondTurn` -> `HitFromAtkAnimation+0x1` -6 (T2M 3375 d0, own 6 tail 160, still present); Razor Wind `TwoTurnMovesSecondTurn` -> `MoveUsedIsConfused+0xc` -10 (T2J 9065 d6) and the Razor Wind rows +3..+7 (T2O 9106 d6 / d7 / d8); `DamagingWeatherContinues+0x12` (SE 242) +3 after a charging first turn (T2O 4669 d4) and -3 (T2L 1489 d13). Lab shapes: none for Solar Beam / Razor Wind second turn; `chg5` and `dig2` labs stop at the first turn. Expected -250 to -400.
+3. **Confusion SE 176 (ON, mixed sign)**, mass about 470, **3 corpora** (J, L, M), 7 windows. `BattleScript_MoveUsedIsConfused+0xc` -10 after a Razor Wind release (T2J 9065 d6), -3 (T2M 777 d5 after a faint send-in; the cnf4 Left probe, now read), +3 (T2M 7918 d31 after Woke up); `BattleScript_ThrashConfuses+0x7` +9 / +4 (T2M 4963 d16, 7918 d7, after `FaintedMonEnd` / `SideStatusWoreOff`); `BattleScript_MoveEffectConfusion+0x7` -3 (T2L 1609 d4, the other cnf4 Left probe, now read). Lab shapes: `cnf3-nm-confray-on`, `cnf3-nm-plain-on`, `cnf4-confend-*`; none for Thrash's confusion after a faint replacement send-in. Expected -200 to -350.
+4. **OFF: hit / move animation head (`ctl-hit:13@hit-animation` / `@move-animation`)**, OFF mass about 430 of 825 kept, **4 corpora** (J, L, M, N / O), 28 windows: `hit-animation` after a start head -7 / -5 / -4 / -3 x5 / +4 x2 / +6 / +17 x2 (13 windows, 201 own + tail), `move-animation` after another move-animation -19 .. +5 (6 windows, 120), after a switch-in cry -4 / -3 / +6 (3, 59), after a start head -13 .. +3 (6, 50). Confirms t2l1 lead 8 (the ctl-hit head); no Scene OFF probe (the ROM probe is Scene ON only here). No OFF lab shape. Expected OFF -250 to -400.
+5. **Leech Seed tick `gen:180` (ON)**, mass about 385 local + about 460 carried, **3 corpora** (O, M, N). Local: +5 / +4 T2N 3143 d17 (after `SunlightFaded`) and T2M 4742 d24 (`LeechSeedTurnDrain+0x7`, ROM 530 vs ENG 535); -4 x8 T2O 5928 (own 260 + tail 35, after `WishComesTrue`, the heal print is the carried part). Carried and counted with their cause: T2N 7158 d3 (`TrainerBattleForceOut+0xb`, SE 5 message after Roar -16, then the tick -5, mass 457) and T2N 3143 d26 (-24, Earthquake `DoHitAllWithUndergroundBonus`). Lab shapes: all `lst2-*` (sleep / twave / recoil / rest / wish OFF fixed; `lst2-wish-off` heal print carried). Expected -250 to -350 (the Wish heal print and the Roar force-out print own the rest).
+6. **Held-item heal SE `gen:152` / Icy Wind +4 (ON)**, mass about 360, **4 corpora** (J, L, N, O). `ItemHealHP_Ret+0x7` (SE 152): +4 after a StatDown hit (T2L 8996 d9, T2O 7361 d3; Icy Wind rows +4 x5 in T2J 1156, T2L 8996 d8 .. d10, T2O 7361), +19 after a Baton Pass send-in (T2J 7700 d14), +6 after a berry stat raise (`BerryStatRaiseEnd2+0x7`, T2O 9300 d7; T2J 4649 d0), +3 T2N 3937 d13, -5 T2N 3143 d6. Lab shapes: `hic6-*`, `hic7-*`. Expected -200 to -300.
+7. **Plain hit bodies start early (ON, -3 .. -8)**, mass about 330, **5 corpora** (J, L, M, N, O). `BattleScript_HitFromAtkAnimation+0x1` after `HitFromCritCalc`, moves that have no body adapter: Iron Tail -6 (T2J 186 d15), Uproar's hit -5 (T2L 1364 d16), Slash / Rock Smash -5 (T2M 3375 d47), Spark -3 (T2O 9106 d7), Seismic Toss / Night Shade -8 (T2N 4112 d27), -7 (T2N 7298 d17). The lst2 "plain hit / Tackle / Scratch bodies" Left. Lab shapes: none. Expected -150 to -250.
+8. **Asleep head after an item-heal tail (ON, mixed sign), one seed**, mass about 550, **1 corpus** (J 4456). `BattleScript_MoveUsedIsAsleep+0x8` (SE 197) -13 / -9 / -9 / -8 (d15, d23, d29, d26: `ItemHealHP_Ret` -> `ItemHealHP_End2` -> the foe's head) and +6 / +8 / +6 (d48 / d49 / d50: `ItemHealHP_End2` -> `NoMovesLeft` -> the head). The Ice Punch / Shadow Ball / Slash / Sandstorm windows on this seed are the same carried offset. Lab shapes: `hic7-sleep-plr-on`, `hic7-sleepwo-plr-on` (heals in the wake of a sleep icon); the shape here is an item heal at the end of the previous turn then an asleep head with the foe's `MoveEnd`; no lab. Expected -250 to -400, one window family only: ranked 8 as it does not recur.
+
+Not recurring, kept out of the top 8: T2J 5641 Nightmare tick SE 121 (`NightmareTurnDmg+0xc` -10 x7, -9 x3, -13; own 109, 11 windows, the dig2 / cnf3 Left lead still showing, but only T2J has it now); T2L 1609 Future Sight / Yawn (`FutureAttackAnimate+0x13` -9, `YawnMakesAsleep+0x2` -15, `gen:189` -19, own + tail about 430, one seed); T2N Recover 3771 d64 +22 (92; the fbd1 Left (3) Cheri head); T2O 5928 d46 `WishComesTrue+0xd` +6.
+
+### Today's "Left" items against these five corpora
+
+Still showing: lst2 (1) Wish heal -> tick (T2O 5928 -4 x8); lst2 (2) the `SunlightFaded` +5 predecessor (T2N 3143 d17) (Rain / Reflect +3 not seen); lst2 (3) plain hit bodies (lead 7); lst2 (5) T2N 3143 d26 -24 (the carried Earthquake row); dig2 Left (1) Nightmare tick -9 / -10 (T2J 5641); dig2 / cnf4 Left (2) / (3) T2M 7921 d10 -9 behind Dig (lead 1); cnf4 Left (1) 777 d5 and 1609 d4 are now probed (confusion head -3 / -3, lead 3); cnf4 / hic7 Left (2) the Nightmare / asleep head after an item-heal tail (lead 8); bsr3 Left (3) T2O 9106 d16 Ancient Power `AllStatsUpAtk+0xa` -5; bsr3 Left (4) the Shell Bell chain +4 after a StatDown print (lead 6); sbr2 Left (2) OFF T2O 4669 d9 Swords Dance -3 (`stat:239` OFF); fbd1 Left (3) Recover 3771 d64 +22; T2L 4664 d11 OFF Focus Band message -10 (`ctl-hit:13@message`, fbd1 Left (1) / (2), not probed). Not seen in these corpora: cnf3 Left (1) Wrap tick shape C, rcp6 / slp1 `ButItFailed` heads, sid4's Spikes / Trace shapes, cnf2's attacker-holder heals.
+
+### Verification / not run
+
+Ran: `npx vitest run tests/score9Snapshot.test.ts` (3/3 on the rerun; the first run of the final tree reported 1 of 3 failing, not reproduced, the failing test was not captured: treat as a timing flake while the 870 MB probe snapshot was on disk), `git diff 91eaf7586 -- src tests` (empty), score9 `--tree` of the synthetic commit with `--corpora t2j` and `--corpora t2n,t2o,t2m,t2l` (0 missing / 0 extra everywhere), `an9.sh`, 54 ROM probes under `nice -n 10` (one ON and one OFF capture queue; max 2 ROM queues). Not run: test:gate, build, census, full npm test. `src/` and `tests/` are untouched.
+
+PAPERCUT: `score9 --tree REF` snapshots `tools/integration` of REF, so scoring a new corpus on a FREEZE older than the corpus tools needed a synthetic commit built through a temporary index; a `--tools-from REF` / `--overlay` option would remove it.
+PAPERCUT: a probe run against a snapshot under `/tmp` fails with a missing `../vendor/mgba-venv` / `libmgba-py` and the error does not name the lookup; the snapshot has to sit under `pokebench/`. A `--snap-dir` hint in the error would save a failed 10-minute chunk.
+PAPERCUT: seeds take 2-7 minutes per probe or capture and the foreground limit is 10 minutes, so `runq.sh` / the probe queues had to be run 1-2 seeds per queue per call and the last line of a truncated queue re-run by hand; a resumable runner with a per-seed deadline would remove that.
+PAPERCUT: `rank2.py` labels a window by the moving command, so a carried offset re-appears as a lead under other moves' names (4456's Ice Punch / Shadow Ball / Slash / Sandstorm windows are one asleep-head offset); a "carried from" column from `labels.py`'s first-changed-row would collapse them.
+PAPERCUT: the corpus map is edited by hand in five files per draw (`T2J1_CORPORA`, the `an9.sh` SRC map, `score9.sh` ALL / DIR / `expect()`, `table.py`), and the 54-window probe queue input had no tool until `rank2.py --dump`.

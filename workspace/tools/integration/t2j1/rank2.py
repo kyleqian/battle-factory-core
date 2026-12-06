@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""t2j1: ranked leads over T2N + T2O + T2M + T2L + T2J (big3 tables) with the t2j1 exclusions. usage: rank2.py DIR SCENE [N=40] [--show-excluded]
+"""t2j1: ranked leads over T2N + T2O + T2M + T2L + T2J (big3 tables) with the t2j1 exclusions. usage: rank2.py DIR SCENE [N=40] [--show-excluded] [--dump]
 Drops (a) every window of a decision that has a Metronome window (cause / previous command: mtr1 is landing), (b) Hyper Beam windows (rcp6a), (c) the t2k27 classes (faint chain, Ingrain gen:142, Skill Swap, Sing, CHARM / gen:148, Double Team, Ice Ball / Rollout, bgm, T2R s2540, T2 s3738, T2W s5281 d2, T2L s6005 d1 Rollout chain).
 Groups the rest by (cause, ecmd, previous-command kind) like rank.py kind; prints corpora (recurrence), windows, own + tail, steps and the top three windows."""
 import collections, os, re, sys
@@ -28,6 +28,9 @@ for w in W:
     r = reason(w)
     if r: ex[r] += w["own"] + w["tail"]
     else: keep.append(w)
+if "--dump" in sys.argv:  # one kept window per line: own+tail corpus seed decision cause step (probe queue input)
+    for w in sorted(keep, key=lambda w: -(w["own"] + w["tail"])): print(w["own"] + w["tail"], w["c"], w["seed"], w["d"], w["cause"], w["step"])
+    sys.exit(0)
 print(f"{SC}: {len(W)} windows, kept {len(keep)} (own+tail {sum(w['own']+w['tail'] for w in keep)}); excluded {dict(ex)}")
 pk = lambda p: re.sub(r"body:\w+", "body", p)
 G = collections.defaultdict(list)
