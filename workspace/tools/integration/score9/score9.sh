@@ -21,6 +21,7 @@
 #   T2L (key t2l, dir t2l1/corpus, drawn 2026-12-05 by t2l1/{drawSeeds.py,runq.sh}, random.Random(20261212)): a fourth fresh TUNING corpus, same rules (default in t2q mode; seed count = its seeds-file line count); a sixth sum "incl. T2P + T2N + T2O + T2M + T2L" appears when T2L is scored.
 #   CORPUS REGISTRY (t2i1): the corpus keys, dirs, expected seed counts and groups live in tools/integration/score9/corpora.tsv (read by corpora.py); a new draw is ONE appended `fresh` line there.
 #   T2I (key t2i, dir t2i1/corpus, drawn 2026-12-06 by t2i1/{drawSeeds.py,runq.sh}, random.Random(20261214)): a sixth fresh TUNING corpus, same rules; an eighth sum appears when T2I is scored.
+#   T2H (key t2h, dir t2h1/corpus, drawn 2026-12-06 by t2h1/{drawSeeds.py,runq.sh}, random.Random(20261215)): a second HELD-OUT corpus (group heldx): in no default list (only via --corpora t2h), totals only, in no tuning sum, in both modes; seed count = its seeds-file line count.
 #   T2J (key t2j, dir t2j1/corpus, drawn 2026-12-05 by t2j1/{drawSeeds.py,runq.sh}, random.Random(20261213)): a fifth fresh TUNING corpus, same rules (default in t2q mode; seed count = its seeds-file line count); a seventh sum "incl. T2P + T2N + T2O + T2M + T2L + T2J" appears when T2J is scored.
 # A finished cell is skipped on a re-run of the same NAME (--fresh redoes everything); a cell FAILS when a seed dropped (aligned count != 25 / 24 for T2, 1 for T2P, 23 for T2R, 16 for T2Q, 12 elsewhere) or a replay failed.
 set -u

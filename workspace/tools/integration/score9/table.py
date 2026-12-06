@@ -9,6 +9,7 @@ import corpora as REG  # tools/integration/score9/corpora.tsv: the corpus regist
 
 ROWS = REG.load()
 ORDER = [r["key"] for r in ROWS]
+HELDX = REG.keys("heldx", ROWS)  # always-held-out corpora (T2H): never in a default list, totals only, in no tuning sum
 FRESH = REG.keys("fresh", ROWS)  # fresh tuning corpora in draw order: each adds a cumulative "incl. ..." sum
 EXPECT = {r["key"]: {"on": REG.expect(r["key"], "on", rows=ROWS), "off": REG.expect(r["key"], "off", rows=ROWS)} for r in ROWS if r["expect"] != "seeds"}
 # held-out corpus: t2r (default, this run) or t2q (SCORE9_HELDOUT=t2q, or heldout=t2q in OUT/args: then T2R is a tuning corpus); in t2r mode T2Q is reserved: totals only, outside the tuning sums
@@ -17,7 +18,7 @@ ex = lambda c, sc: EXPECT.get(c, {}).get(sc, 12)
 
 
 def expected(out, c, sc):
-    if c in FRESH:
+    if c in FRESH or c in HELDX:
         m = re.search(r"aligned=\d+/(\d+)", cell_status(out, c, sc) or "")
         return int(m.group(1)) if m else 28
     return ex(c, sc)
@@ -156,7 +157,7 @@ def final(out, base_path):
         if r is None:
             lines.append(f"| {c.upper()} | {sc.upper()} | FAILED | | | | |" + (" | |" + (" |" if has_exact else "") if base else ""))
             continue
-        s = f"{c.upper()} ({r['seeds']}{'' if r['seeds'] == expected(out, c, sc) else ' != ' + str(expected(out, c, sc))})" + (" held out" if c == held else " reserved (totals only)" if c == reserved else " tuning" if c == TUNE_ONE or c in FRESH or (c == "t2r" and held == "t2q") else "")
+        s = f"{c.upper()} ({r['seeds']}{'' if r['seeds'] == expected(out, c, sc) else ' != ' + str(expected(out, c, sc))})" + (" held out" if c == held or c in HELDX else " reserved (totals only)" if c == reserved else " tuning" if c == TUNE_ONE or c in FRESH or (c == "t2r" and held == "t2q") else "")
         row = f"| {s} | {sc.upper()} | {r['exact']:,} | {r['offset']:,} | {r['missing']} | {r['extra']} | {r['mass']:,} |"
         if base:
             b = base.get(c, {}).get(sc)
@@ -166,7 +167,7 @@ def final(out, base_path):
                 row += f" {r['exact'] - be:+d} |" if be is not None else " - |"
         lines.append(row)
         fresh_from = [tot_f[k] for k in FRESH[FRESH.index(c):]] if c in FRESH else [tot_f[k] for k in FRESH]
-        for acc in ([] if c in (held, reserved) else fresh_from if c in FRESH else [tot_p] + fresh_from if c == TUNE_ONE else [tot, tot_p] + fresh_from):
+        for acc in ([] if c in (held, reserved) or c in HELDX else fresh_from if c in FRESH else [tot_p] + fresh_from if c == TUNE_ONE else [tot, tot_p] + fresh_from):
             for k in ("exact", "offset", "missing", "extra", "mass"):
                 acc[(sc, k)] = acc.get((sc, k), 0) + r[k]
             if base and base.get(c, {}).get(sc) is not None:

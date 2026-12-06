@@ -1269,3 +1269,19 @@ Pins: `tests/fsg1FutureSightLandingHead.test.ts` (6 ROM rows: sand OFF print 380
 **Census** 0..199 both scenes (`lsd194Census.sh HEAD:on HEAD:off`, `LSD194_CENSUS_JOBS=2`, `rst197CensusDelta.py --digest --sound`, evidence `.integration/evidence/slp2/census`, tree copies deleted): eventsDigest + error identical 200 / 200 in both scenes, type-sequence changes 0, against both `census-final/{on,off}-9e930343e` (soundDigest differs on the earlier steps' seeds: ON 12, OFF 7) and a fresh census of the base 40f6cec24 (this step alone: Scene OFF byte-identical 200 / 200, 0 sound seeds; Scene ON soundDigest changed in seed 60 only, not individually attributed to the head or the tick rule).
 
 **Gate:** `npm run test:gate` 361 files / 2,851 tests pass; `npm test` / `npm run build` not run (step rules).
+
+## t2h1: T2H, a 40-seed held-out corpus (2026-12-06, measurement + tools only, no src change)
+Why: T2Q (16 seeds) moved -29 % last run, mostly from one Metronome rule, so it is a noisy generalization check (`docs/cax31-session-handoff.md` "Next work" 3). T2H is a larger held-out set. Releasing T2Q to tuning is the supervisor's call; T2H is held out and no window of it was ranked or probed.
+
+- Draw: `tools/integration/t2h1/{drawSeeds.py,runq.sh,chunk.sh,excluded-candidates.txt}` = t2i1's draw tools re-keyed (`random.Random(20261215)`, 90 candidates, target 40 per scene; the t2i1 rank / probe tools were not copied). `excluded-candidates.txt` is the union of the old list, every seed named in any `*/corpus` dir or `t2n/` (rejected ones too), every `on.seeds` / `off.seeds`, and the first 60 candidates of every `t2*1/drawSeeds.py` (T2I's own included, so T2I is now excluded; 1032 seeds); Brain seeds (`seed % 49` in 26, 33) are skipped. The 90 candidates overlap none of them. Diff against t2i1: docstring, the RNG seed, a `T2I` set, 90 candidates, the `t2h1` / `T2H_DIR` renames, target 40.
+- Seeds (ON and OFF identical, 40 / 40, evidence `.integration/evidence/t2h1/corpus`): 5840 7949 8406 8595 5399 8733 2193 8994 1523 8793 4626 742 4074 9036 8663 9561 9279 2437 7347 5392 4646 1040 977 3144 4192 7566 6392 2371 7277 5956 1461 9104 3868 8792 3889 3072 1284 7135 8090 8089.
+- Rejected: 3784 and 9439, both ON only (`stop=frame-cap` at 80000 frames, 90 / 93 of 122 / 130 decisions consumed); their OFF captures were aligned but moved to `corpus/rejected/` so the two lists stay identical. The next two candidates (8090, 8089) were captured in OFF afterwards.
+- Registry: `corpora.tsv` row `t2h  t2h1/corpus  seeds  heldx` (placed before the fresh rows). Group `heldx` = in no default list in either mode (only `--corpora t2h`), shown by `table.py` as "held out" with totals only, in no tuning sum; T2Q is unchanged. Tests: `tests/score9CorpusRegistry.test.ts` (new t2h assertions and a scoring test for both modes), `tests/score9Snapshot.test.ts` unchanged and green.
+- Score (`SCORE9_HELDOUT=t2q tools/integration/score9/score9.sh t2h1-t2h both --corpora t2h`, snapshot of the worktree at dc8019dc9, `srcTree=2d2925da525620acb1ca1ee42dbbcf85a400ac4e` = master 2c1562cf0's `src/`, diff none):
+
+| corpus (seeds) | scene | exact | offset | missing | extra | mass |
+|---|---|---:|---:|---:|---:|---:|
+| T2H (40) held out | ON | 6,260 | 1,495 | 0 | 0 | 3,916 |
+| T2H (40) held out | OFF | 1,405 | 219 | 0 | 0 | 717 |
+
+Event parity (the gate): 0 missing and 0 extra rows in both scenes on all 40 seeds, so there is no parity class to report.
