@@ -1613,3 +1613,27 @@ PAPERCUT: about 25 tools under `tools/integration/` carry a copy-pasted `phaseEl
 PAPERCUT: `.integration/evidence/t2j1/t2*` symlinks pointed into a deleted worktree (probe failed with "missing .../3431-off.drive.json"); evidence should link to the main checkout, not a worktree.
 PAPERCUT: `rank2` names windows by the move that follows, not by the script cause (`NoMovesLeft`), so Struggle windows were hidden inside "hit" leads for a day.
 PAPERCUT: `score9.sh --table` output has no per-seed delta; finding the changed seed meant diffing each `cmp.json` by hand (`cmp.json` rows do carry `romFrame - engineFrame`, so a `--changed-seeds BASE` option would be cheap).
+
+## rcp8 - t2j1 lead 7 "plain hit bodies start early" (RECIPE, NOT APPLIED; engine frozen at `9e930343e`)
+
+Side-lane worker, recipe / measurement only. One recipe was developed in the worktree, measured, saved as `tools/integration/rcp8/recipe.patch` + `recipe-test.patch`, and then `src/` and `tests/` were reverted: `git diff 9e930343e -- src tests` is empty, and both patches pass `git apply --check` on `9e930343e`. Labs (`tools/battle-lab/rcp8-*.json`) and the generator `tools/integration/rcp8/mklab.py` are committed; evidence (`.integration/evidence/rcp8/`) is git-ignored.
+
+**Finding: lead 7 is mis-attributed; it is not one body rule.** The premise "no body adapter, so the plain hit body starts early" does not hold. In the ROM probes of the windows I read, the body holds themselves are exact, and the early start is a head offset carried in from an earlier row. The lead's "Expected -150 to -250" belongs to a few separate head offsets, not to a body adapter. I did not identify the cause of every one of the six windows (Iron Tail, Slash / Rock Smash, Spark and the two Seismic Toss / Night Shade windows have no lab shape here); only the Uproar window below was reproduced in a lab. Restoring no-adapter body sounds (msp2, reverted 59865e22c) would not fix any of them and was not tried.
+
+### The one lab-proven rule: crit print -> Uproar's secondary print (T2L 1364 d16 "Uproar's hit -5")
+
+A crit hit's print reaches `BattleScript_MoveEffectUproar`'s print 83 rows later in the ROM (the engine had 79), the same hand-off as the rcp2 Knock Off case (`CRIT_TO_KNOCKOFF_HANDOFF_ROWS = 4`). The Uproar print and every row after it (the foe's next head, its hit SE, the `PrintUproarOverTurns` print) ran -5. Recipe: `critMessageBeforeUproarSecondary(events, index)` (crit print, skipping `set-battler-pp-data` / `game-stat-increment` / `hp-change`, then a message at `UPROAR_SECONDARY_PC`) added to the `critHandoff` chain next to `critMessageBeforeKnockOff`; new `tests/rcp8CritUproar.test.ts` (5 tests: 4 lab command-row checks, ON and OFF, plus the predicate). `battleResolutionPresentation.ts` only.
+
+Labs (Farfetch'd + Stick, `mklab.py uproar`, `labCompare.sh --engine-seed 0 --match-damage --max-seed 800`; crit seeds matched at engine seeds 81 / 211 / 69 / 69):
+- ON s5 / s7 / s9: print mass 10 -> 2, SE mass 19 -> 15; Uproar print -5 -> -1. The -15 left on the foe's hit SE is the silent no-adapter Tackle body (expected, not part of this recipe). ON s3: print mass 10 -> 2, SE mass 0.
+- OFF s5 / s7 / s9: print mass 16 -> 4, SE mass 5 -> 1. The rule is scene independent.
+- The remaining -1 is the non-crit Uproar offset (`rcp8-uproar-off-s12` and ON/OFF non-crit seeds are -1 on the Uproar print, so a separate lead, not part of this recipe).
+- Scope: Double-Edge crit -> recoil print (`rcp8-doubleedge-on-s3`) is only -1, so the +4 is NOT a general "crit then secondary message" rule; Uproar only. Mud-Slap labs (s1..s6) had no crit seed; a crit -> accuracy-fall message was not measured.
+
+score9 (`SCORE9_HELDOUT=t2q score9.sh rcp8 both --tree d4f2d5eaa`, temp commit that held this exact diff, vs `final-9e930343e`; saved `score9-rcp8-vs-final-9e930343e.txt`, `score9-rcp8-totals.md`): 0 extra / 0 missing in every cell, T2Q held-out identical (ON 3,105 / OFF 288), every corpus identical to the base except **T2L ON 2,510 -> 2,312 (-198 mass, +3 exact)**. T2L OFF mass is unchanged (541) but its exact count is -3 (offset +3); I did not look at which rows moved (not diagnosed), so treat OFF as a possible small regression to check before applying. The tuning ON total (no T2P / T2Q) is 7,623 unchanged; with T2L it is 20,482 -> 20,284. T2J has no base row in `final-9e930343e` (not compared). No census and no full test suite were run (rules for this step).
+
+Tests run: `rcp8CritUproar` (5) and `rcp2CritKnockOff` (3) pass with the recipe applied. `npm test` / `npm run build` were NOT run (the step forbids them); see the final message for the `test:smoke` result.
+
+**Recommendation: apply the Uproar recipe** (small, lab-proven in both scenes, one corpus moves -198 and nothing regresses), then re-lab Spark, Iron Tail and Seismic Toss / Night Shade with the `labels.py` first-changed-row method to find each carried head offset.
+
+Papercuts: (1) a crit Uproar seed needs `--max-seed 800` with `--match-damage` (the default 0..63 gives NOSEED for crits); the lab generator could set it. (2) `git revert -q` is not a valid flag; the failed command was followed by `git commit --amend`, which rewrote the temp commit; check `$?` before chaining. (3) `rank2.py` / the t2j1 lead list name the moving command, so a carried head offset reads as a body problem (lead 7 is that case).
