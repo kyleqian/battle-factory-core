@@ -40,6 +40,25 @@ function run(name: string, seed: number, scene: "on" | "off"): { se: Record<numb
 
 const inWindow = (frames: number[], lo: number, hi: number): number[] => frames.filter((f) => f > lo && f < hi);
 
+describe("fsg1: the Future Sight landing after the weather tick (ROM labs fsg1-sand / sandi)", () => {
+  it("fsg1-sand-s1-off: both battlers damaged, took-attack print 3804, SE 13 3949", () => {
+    const { se, prints } = run("fsg1-sand-s1-off", 8, "off");
+    expect([inWindow(prints, 3750, 3900), inWindow(se[13] ?? [], 3900, 4000)]).toEqual([[3804], [3949]]);
+  }, 240000);
+  it("fsg1-sand-s1-on: took-attack print 4042, SE 189 4155", () => {
+    const { se, prints } = run("fsg1-sand-s1-on", 8, "on");
+    expect([inWindow(prints, 4000, 4100), inWindow(se[189] ?? [], 4100, 4200)]).toEqual([[4042], [4155]]);
+  }, 240000);
+  it("fsg1-sandi-fo-s1-off: the foe Geodude is immune and later in the loop, print 3651 (4 + 6), SE 13 3796", () => {
+    const { se, prints } = run("fsg1-sandi-fo-s1-off", 8, "off");
+    expect([inWindow(prints, 3600, 3700), inWindow(se[13] ?? [], 3700, 3900)]).toEqual([[3651], [3796]]);
+  }, 240000);
+  it("fsg1-sandi-pl-s1-off: the player Geodude is immune and later in the loop, print 3655, SE 13 3800", () => {
+    const { se, prints } = run("fsg1-sandi-pl-s1-off", 4, "off");
+    expect([inWindow(prints, 3600, 3700), inWindow(se[13] ?? [], 3700, 3900)]).toEqual([[3655], [3800]]);
+  }, 240000);
+});
+
 describe("fsg1: the Future Sight landing after a Yawn sleep print (ROM labs fsg1-yawn)", () => {
   it("fsg1-yawn-s1-off: Yawn print 3393, took-attack print 3489, SE 13 3634", () => {
     const { se, prints } = run("fsg1-yawn-s1-off", 4, "off");

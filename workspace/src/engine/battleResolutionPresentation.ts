@@ -2831,6 +2831,23 @@ function futureAttackLandingAfterTickLeadRows(events: readonly BattleKernelSeman
   return 0;
 }
 /**
+ * fsg1 (ROM labs fsg1-{sand,sandi-fo,sandi-pl}-s1-{on,off}; T2L s1609 d16 -8): the Future Sight / Doom Desire landing's print right after the damaging weather's last pass
+ * (`BattleScript_DamagingWeatherLoop`'s hp row) opens 4 rows after the engine's hp command ends (Increment, ContinuesEnd and the end-turn state machine's hand-off), plus 6 rows for every battler
+ * still to visit in the loop's turn order (an undamaged iteration: copyarraywithindex, weatherdamage, jumpifword -> Increment). Both scenes; the hit's animation / SEs move with the print.
+ */
+const FUTURE_ATTACK_LANDING_AFTER_WEATHER_ROWS = 4;
+function futureAttackLandingAfterWeatherLeadRows(events: readonly BattleKernelSemanticEvent[], index: number, battlerByTurnOrder: readonly number[]): number {
+  if (events[index]!.provenance?.sourceLabel !== MON_TOOK_FUTURE_ATTACK_SCRIPT) return 0;
+  for (let back = index - 1; back >= 0; back -= 1) {
+    const previous = events[back]!;
+    if (previous.payload.kind === "set-battler-sprite-visibility" && previous.provenance?.opcodeName === "B_SCR_OP_MOVEEND") continue;
+    if (previous.payload.kind !== "hp-change" || previous.provenance?.sourceLabel !== DAMAGING_WEATHER_LOOP_SCRIPT) return 0;
+    const slot = battlerByTurnOrder.indexOf(previous.payload.battler);
+    return FUTURE_ATTACK_LANDING_AFTER_WEATHER_ROWS + WEATHER_LOOP_UNDAMAGED_ITERATION_ROWS * Math.max(0, singlesBattlerCount - 1 - slot);
+  }
+  return 0;
+}
+/**
  * eti2 (ROM labs eti2-cr-berry-{seed,drain}-{on,off}, T2U s2058 d2 / d1 head): the next action's used print after a confusion cure berry's print (`BattleScript_BerryCureConfusionRet+0xa`, no status icon, so the generic
  * MoveEnd transition has no receipt to count from) opens 8 + u rows after the engine's 118-row print box (u = the used print's own execution: Leech Seed 2 -> +10, Harden 4 -> +12; ROM print 753 -> 881 / 2237 -> 2367).
  */
@@ -2905,7 +2922,7 @@ function endTurnWeatherAfterSpikesPrint(events: readonly BattleKernelSemanticEve
   const previous = events[index - 1];
   return events[index]!.provenance?.sourceLabel === "BattleScript_DamagingWeatherContinues" && previous?.payload.kind === "message" && previous.provenance?.sourceLabel === "BattleScript_PrintHurtBySpikes";
 }
-function endTurnChainLeadRows(events: readonly BattleKernelSemanticEvent[], index: number, sceneOn: boolean): number {
+function endTurnChainLeadRows(events: readonly BattleKernelSemanticEvent[], index: number, sceneOn: boolean, battlerByTurnOrder: readonly number[]): number {
   const event = events[index]!;
   const executed = event.provenance?.instructionExecution;
   if (event.payload.kind !== "message" || executed === undefined) return 0;
@@ -2913,6 +2930,8 @@ function endTurnChainLeadRows(events: readonly BattleKernelSemanticEvent[], inde
   if (endTurnWeatherAfterSpikesPrint(events, index)) return SPIKES_PRINT_TO_DAMAGING_WEATHER_ROWS;
   const landingAfterTick = futureAttackLandingAfterTickLeadRows(events, index);
   if (landingAfterTick > 0) return landingAfterTick;
+  const landingAfterWeather = futureAttackLandingAfterWeatherLeadRows(events, index, battlerByTurnOrder);
+  if (landingAfterWeather > 0) return landingAfterWeather;
   const perishLead = perishCountChainLeadRows(events, index);
   if (perishLead > 0) return perishLead;
   if (label === WISH_SCRIPT) {
@@ -9821,8 +9840,8 @@ export function projectBattleResolutionCommands(
         ...(prePassHandoffHeld && followsFocusPunchPrePassPrint(events, index) ? {} : twoTurnSecondPrintLead(events, index, event, beforeRules, actionSnapshot, events[index - 1]) ?? {}),
         ...(chargeChainMissLead ? { leadFrames: CHARGE_CHAIN_SEMI_INVULNERABLE_MISS_LEAD_ROWS } : {}),
         ...(carryBeforeGlyph > 0 ? { leadFrames: (twoTurnSecondPrintLead(events, index, event, beforeRules, actionSnapshot, events[index - 1])?.leadFrames ?? 0) + carryBeforeGlyph } : {}),
-        ...(endTurnChainLeadRows(events, index, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0) > 0
-          ? { leadFrames: endTurnChainLeadRows(events, index, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0) } : {}),
+        ...(endTurnChainLeadRows(events, index, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0, beforeRules.battlerByTurnOrder) > 0
+          ? { leadFrames: endTurnChainLeadRows(events, index, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0, beforeRules.battlerByTurnOrder) } : {}),
         ...((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 && cuteCharmAfterRecoilRows(events, index, true) > 0 ? { leadFrames: cuteCharmAfterRecoilRows(events, index, true) } : {}),
         ...((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 && itemHealPrintAfterMissNoAnimationRows(events, index) > 0 ? { leadFrames: itemHealPrintAfterMissNoAnimationRows(events, index) } : {}),
         ...((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 && sideStatusWoreOffPrintAfterSleepIconRows(events, index) > 0 ? { leadFrames: sideStatusWoreOffPrintAfterSleepIconRows(events, index) } : {}),
