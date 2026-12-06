@@ -5694,18 +5694,6 @@ function hitWishHealFollows(events: readonly BattleKernelSemanticEvent[], index:
     && events[index + 1]?.provenance?.opcodeName === "B_SCR_OP_MOVEEND" && events[index + 2]?.provenance?.opcodeName === "B_SCR_OP_MOVEEND"
     && next?.provenance?.sourceLabel === WISH_SCRIPT && (next.payload.kind === "message" || (next.payload.kind === "animation" && next.payload.animationId === "WISH_HEAL"));
 }
-/**
- * rcp7a (ROM labs ibl1-ib-a-wish-{on,off}, lst2-wish-{on,off}): BattleScript_WishComesTrue directly after a failed Wish cast (`BattleScript_ButItFailed` print, MoveEnd, no hit between) starts its heal
- * 4 rows (Scene ON animation) / 14 rows (Scene OFF Pausex20 hold) later than the engine: the end-turn rows between MoveEnd and the script are not covered by an hp tail.
- */
-const WISH_HEAL_AFTER_FAILED_PRINT_ON_ROWS = 4;
-const WISH_HEAL_AFTER_FAILED_PRINT_OFF_ROWS = 14;
-function wishHealAfterFailedPrint(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
-  if (events[index]?.provenance?.sourceLabel !== WISH_SCRIPT) return false;
-  let before = index - 1;
-  while (before >= 0 && events[before]!.provenance?.sourceLabel === "BattleScript_MoveEnd") before -= 1;
-  return before >= 0 && before < index - 1 && events[before]!.payload.kind === "message" && events[before]!.provenance?.sourceLabel === "BattleScript_ButItFailed";
-}
 function hpItemAnimationRows(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
   const event = events[index]!;
   const hpExecution = event.provenance?.instructionExecution;
@@ -9645,9 +9633,6 @@ export function projectBattleResolutionCommands(
         if (heldItemHold !== null && berryCureAfterSleepIconExecutions(events, index) !== null) {
           heldItemHold = Math.max(1, heldItemHold - BERRY_CURE_AFTER_SLEEP_OFF_PAUSE_EARLY_ROWS);
         }
-        if (heldItemHold !== null && wishHealAfterFailedPrint(events, index)) {
-          heldItemHold += WISH_HEAL_AFTER_FAILED_PRINT_OFF_ROWS;
-        }
         if (heldItemHold !== null && berryCureSlpAfterRestHealPrint(events, index)) {
           heldItemHold = Math.max(1, heldItemHold - BERRY_CURE_SLP_AFTER_REST_HEAL_OFF_PAUSE_EARLY_ROWS);
         }
@@ -10006,7 +9991,7 @@ export function projectBattleResolutionCommands(
       const bandGate = payload.animationId === "FOCUS_BAND" ? focusBandSeGate(events, index, currentField) : 0;
       heldItemEffects.push({
         at: commands.length, battler: singlesBattler(payload.battler ?? -1, "general animation"), sequence: event.sequence,
-        frames: payload.animationId === "WISH_HEAL" ? WISH_HEAL_COMMAND_FRAMES - (hitWishHealFollows(events, index - 3) ? WISH_HEAL_AFTER_HIT_COMMAND_EARLY_ROWS : 0) + (wishHealAfterFailedPrint(events, index) ? WISH_HEAL_AFTER_FAILED_PRINT_ON_ROWS : 0)
+        frames: payload.animationId === "WISH_HEAL" ? WISH_HEAL_COMMAND_FRAMES - (hitWishHealFollows(events, index - 3) ? WISH_HEAL_AFTER_HIT_COMMAND_EARLY_ROWS : 0)
           : payload.animationId === "INGRAIN_HEAL" ? INGRAIN_HEAL_COMMAND_FRAMES
           : payload.animationId === "FUTURE_SIGHT_HIT" ? FUTURE_SIGHT_HIT_COMMAND_FRAMES : FOCUS_BAND_COMMAND_FRAMES + bandGate,
         afterStatus: false, animation: payload.animationId, ...(bandGate > 0 ? { seGate: bandGate } : {}),
@@ -11859,19 +11844,6 @@ function endsInWeatherDamage(previous: BattleResolutionSegment | undefined): boo
   return lastLabel === "BattleScript_DamagingWeatherLoop" || lastLabel === "BattleScript_DamagingWeatherContinues";
 }
 /**
- * rcp7b (Scene ON; ROM labs chg5-{razorwind,skyattack,solarbeam}-foefirst-*-on): the player's release turn of a two-turn move whose charge turn followed the foe's action (the foe also moves first
- * in the release turn). The ROM's foe print sits 124-135 rows after the charge box's first glyph (Growl 124, Scratch / Tackle 125, Sting 127, Will-O-Wisp 130, Bite / Confuse Ray 132, Ember / Thunder Wave 135),
- * the engine's fixed handoff leaves 118: the foe's first print and every row of the turn were 6-17 rows early. A semi-invulnerable charge (Dig / Fly / Dive / Bounce: the release turn's mon is
- * still hidden) is exact already (chg4-dig-lightscreen-on, glyph -> foe print 109 in both) and keeps its rows.
- */
-const CHARGE_RELEASE_FOE_FIRST_LEAD_ROWS = 7;
-function foeFirstChargeTurnBefore(previous: BattleResolutionSegment | undefined): boolean {
-  const events = previous?.events ?? [];
-  const charge = events.findIndex((event) => event.payload.kind === "message" && event.provenance?.sourceLabel === "BattleScriptFirstChargingTurn");
-  if (charge < 0) return false;
-  return events.slice(0, charge).some((event) => event.payload.kind === "message" && event.payload.messageId === "STRINGID_USEDMOVE" && event.payload.actionSnapshot?.attacker === 1);
-}
-/**
  * chg1: the player's locked action (no command menu) unleashing in Scene OFF: the app's turn start stands for a first print on row
  * `TURN_START_PRINT_BASE_U` (as a wake-up print's), so a first print on a later row u waits u - 3 frames more (ROM probes, Dig / Fly / ...).
  */
@@ -11879,16 +11851,6 @@ function lockedTurnPrintLead(segment: BattleResolutionSegment, previous?: Battle
   const sceneOff = (segment.beforeRules.rulesContext.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0;
   const first = segment.events[0];
   if (first === undefined || first.payload.kind !== "message" || first.payload.messageId !== "STRINGID_USEDMOVE") return null;
-  if (!sceneOff && first.payload.actionSnapshot?.attacker === 1 && !segmentRunsLockedContinuation(segment) && foeFirstChargeTurnBefore(previous)
-    && !segment.beforeRules.rulesContext.battlers.some((battler) => (battler.status3 & BATTLE_SCRIPT_STATUS3_SEMI_INVULNERABLE) !== 0)) {
-    return Object.freeze({
-      type: "move-animation" as const,
-      timingPause: true as const,
-      eventSequence: first.sequence,
-      battler: 0 as const,
-      timing: Object.freeze({ minimumFrames: CHARGE_RELEASE_FOE_FIRST_LEAD_ROWS }),
-    });
-  }
   if (!sceneOff && (first.payload.actionSnapshot?.attacker !== 1 || !segmentRunsLockedContinuation(segment))) return null;
   const u = first.provenance?.instructionExecution;
   const foeFirst = first.payload.actionSnapshot?.attacker !== 1 ? 0
