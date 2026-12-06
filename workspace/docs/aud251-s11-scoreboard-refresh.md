@@ -1637,3 +1637,64 @@ Tests run: `rcp8CritUproar` (5) and `rcp2CritKnockOff` (3) pass with the recipe 
 **Recommendation: apply the Uproar recipe** (small, lab-proven in both scenes, one corpus moves -198 and nothing regresses), then re-lab Spark, Iron Tail and Seismic Toss / Night Shade with the `labels.py` first-changed-row method to find each carried head offset.
 
 Papercuts: (1) a crit Uproar seed needs `--max-seed 800` with `--match-damage` (the default 0..63 gives NOSEED for crits); the lab generator could set it. (2) `git revert -q` is not a valid flag; the failed command was followed by `git commit --amend`, which rewrote the temp commit; check `$?` before chaining. (3) `rank2.py` / the t2j1 lead list name the moving command, so a carried head offset reads as a body problem (lead 7 is that case).
+
+## t2i1 (2026-12-06, integration lane): T2I, a sixth fresh 28-seed tuning corpus; corpus registry; T2I totals on the FREEZE engine; T2N + T2O + T2M + T2L + T2J + T2I ranked leads
+
+Measurement + tools only: `git diff 3d4c410d8 -- src` is empty; `tests/` gains `score9CorpusRegistry.test.ts` and one line in `score9Snapshot.test.ts`. Engine src tree `12415010d4ba1b4579e7729b97e6d793dcf37e7f` (== `9e930343e`).
+
+### Draw
+`tools/integration/t2i1/` is a re-keyed copy of `t2j1` (`random.Random(20261214)`, T2J literal set added to `SKIP`, Brain seeds `seed % 49 in {26, 33}` skipped, `excluded-candidates.txt` regenerated 912 -> 972 seeds: t2j1's list + t2j1's first-60 draw + every seed named in any evidence corpus). One ON and one OFF queue, identical seed lists.
+- T2I seeds (ON = OFF, 28 each): 1508 4993 5606 1185 623 2704 1334 4905 9087 1000 8988 412 1928 1869 9371 545 8480 6667 3019 2790 1732 502 8561 3265 9308 1808 5146 7423.
+- One reject: ON seed 3539 (candidate 25; frame cap 80000, ROM diverged at decision ~77, matched 76 of 96). Its OFF pair was dropped to keep the lists identical; 7423 replaced it. No other rejects. Evidence: `.integration/evidence/t2i1/corpus/`.
+
+### Corpus registry (`tools/integration/score9/corpora.tsv`)
+One tab-separated file (key, dir, expect, group) read by `score9.sh` (pure bash), `table.py` and `an9.sh` / `pool.py` / `prevstep.py` / `rank*.py` / `wins.py` in `t2i1` (via `corpora.py`). Adding a corpus is one line; the cumulative "tuning corpora incl. T2P + ..." sums are derived. `table.py` output is byte-identical to the old one on `final-9e930343e`, `t2j1-t4`, `t2j1-t2j`, `mid-b804f32ca` in both held-out modes (old NAME dirs still render). Tests: `score9CorpusRegistry.test.ts` (3: shape, table.py derivation, hermetic repo where one appended line scores a new corpus and adds its sum) and `score9Snapshot.test.ts` (3) pass. The older per-draw `t2*1` tools and `t2k20/run.sh` keep their own lists (untouched).
+
+### T2I score (`SCORE9_HELDOUT=t2q tools/integration/score9/score9.sh t2i1-t2i both --corpora t2i --tree 2bc8996eb --fresh`)
+Snapshot id `71bc4a4a7d22a095`, srcTree `12415010d4ba1b4579e7729b97e6d793dcf37e7f`; both scenes aligned 28/28.
+
+| scene | exact | offset | missing | extra | offset mass |
+|---|---:|---:|---:|---:|---:|
+| ON | 4,874 | 1,389 | 0 | 0 | 3,710 |
+| OFF | 1,018 | 184 | 0 | 0 | 468 |
+
+Parity gate: 0 missing / 0 extra rows in either scene (nothing to class). T2I is the new-corpus baseline on master's engine.
+
+### Ranked leads (T2I + T2J + T2L + T2M + T2N + T2O; `rank2.py`)
+Exclusions: t2k27 classes, Metronome, Hyper Beam, and the rcp8 shape T2L s1364 d16 (crit print -> Uproar print, recipe landing; -108). The rcp7(a) Wish-heal shape (heal after a failed Wish print) occurs in no window of these six corpora (T2O s5928 Wish -> Leech Seed -4 is a different shape). ON: 344 windows, kept 273 (own+tail 9,614; excluded t2k27 2,953, Metronome 427, rcp8 108). OFF: 121, kept 82 (1,045; t2k27 1,051, rcp8 5). T2I ON kept 44 windows, mass 2,382. Tables: `rank2-on.txt`, `rank2-off.txt`, `dump-*.txt`, `firstrows.txt` (the ROM label of the FIRST changed row for all 68 ON probes, `firstrows.py`). Many "windows" are one cause carried forward (T2I 4993 has ten `gen:180` -5 windows = one Leech Seed shape; 5146 `WrapTurnDmg` -9, 8561 `FaintTarget` -10, 2704 `FaintTarget` +6 are carried offsets); the leads below are the cause rows. Recurrence = fresh corpora (of 6) with that first-changed-row label in a probed window, or in the kept dump where noted.
+
+| # | lead (ROM first changed row, label) | step | recurrence | ON mass (dump) | T2I |
+|---|---|---|---|---|---|
+| 1 | Leech Seed tick, `BattleScript_LeechSeedTurnDrain+0x7` SE180, after a Rain tick (`RainContinuesOrEndsEnd`) or a Wish heal (`WishComesTrue`) | -5 (x10 T2I 4993 / T2N 7158 d3), -4 (x8 T2O 5928), +4/+5 (T2I 4993 d26, T2N 3143 d17) | 5/6 in dump (all but T2J); 3/6 probed (T2I, T2N, T2O) | 1,604 (26 windows) | yes, 4993 d9..d26 |
+| 2 | Dig / semi-invulnerable body, `SecondTurnSemiInvulnerable` -> `HitFromAtkAnimation+0x1` (SE141) and `FirstTurnSemiInvulnerable` -> `DamagingWeatherContinues` | mixed sign: -15, -11, -9, -8, -6, -5, +3, +4, +11 | 6/6 (21 probes with the chain) | 918 (17) | yes: 412 d14 -6, 2704 d5 +11 |
+| 3 | OFF hit / move-animation head, `ctl-hit:13@hit-animation` after a start head (16 windows, 229) and `@move-animation` (24 windows in dump 326) | -7..+17 | 5/6 (T2I/J/L/M/O) | OFF 229 + 126 | yes: 1732 d10 (-11), 9308 d18 (-26) |
+| 4 | Weather tick after a send-in / first charge turn, `DamagingWeatherContinues+0x12` SE242, `RainContinuesOrEndsEnd+0x0` SE127 | -26 (T2I 9308 d18, after `FaintedMonEnd`), -34 (2704 d16, after HP-drain `MoveEnd`), -3, +3 | 4/6 (T2I/J/L/O) | 463 (SE242) + 280 (SE127) | yes, the two largest single windows |
+| 5 | Held-item / berry heal print, `ItemHealHP_Ret+0x7` / `BerryStatRaiseEnd2+0x7` / `WhiteHerbRet+0x7` SE152; includes Icy Wind +4 (x6) | +4 (Icy Wind -> item heal), +5, +19, -10 | 6/6 for SE152 (probed first rows in T2I, T2J, T2L, T2O; T2M, T2N in the kept dump); Icy Wind +4: 4/6 | 404 + 208 | yes: 4905 d2 -10, 8561 d3 +5 |
+| 6 | Asleep head, `BattleScript_MoveUsedIsAsleep+0x8` SE197 | -8..-13 (T2J 4456 x8), -9 (T2I 9308 d4), +3, +6, +8 | 3/6 (T2I, T2J, T2L) | not summed | yes: 9308 d4 -9 |
+| 7 | Confusion print, `MoveUsedIsConfused+0xc` / `ThrashConfuses+0x7` / `MoveEffectConfusion+0x7` SE176 | -10, -3, +3, +4, +9 | 3/6 (T2J, T2L, T2M) | 215 (4) | no |
+| 8 | Nightmare tick, `BattleScript_NightmareTurnDmg+0xc` SE121 (after an asleep head + `MoveEnd`) | -10 constant (T2J 5641 d2, d10; T2I 6667 d15 after a +2 carry) | 3/6 in dump (T2I, T2J, T2L) | 170 (16) | yes: 6667 d14 / d15 |
+
+Next after these: poison / toxic secondary SE148 (`MoveEffectPoison+0x2` T2I 8561 d9 -5; `EffectToxic+0x50` T2O 1034 d12, 9300 d12; 2/6), Shadow Ball bodies (450, T2I/J/N), Razor Wind (202, T2J/T2O), Ice Punch (T2J only).
+
+Lab shapes to build, in order: (1) Leech Seed + Rain, then Leech Seed + Wish (two sets; ROM step -5 and -4 on the first changed row); (2) Dig two-turn with a 1-turn weather tick afterwards; (3) the rcp9 line for the OFF head (rcp9 measured one Struggle sub-shape, NOT RECOMMENDED); (4) a faint -> send-in + weather (Sandstorm / Rain) lab; (5) held-item heal after a hit (Icy Wind + Sitrus); (6) a sleeping attacker (Sleep Talk excluded); (8) Curse -> Nightmare tick.
+
+### t2j1 leads in T2I
+| t2j1 lead | recurs in T2I? |
+|---|---|
+| 1 Dig / underground body | yes (412 d14 -6, 2704 d5 +11; 2 of 44 windows) |
+| 2 two-turn release / tick after a charge turn | no separate window; only through Dig |
+| 3 confusion SE176 | no |
+| 4 OFF hit / move-animation head | yes (OFF 1732 d10, 9308 d18, 8561 d9) |
+| 5 Leech Seed tick `gen:180` | yes, the dominant T2I shape (4993: ten -5 windows, 777 mass) |
+| 6 held-item heal `gen:152` / Icy Wind +4 | yes (4905 d2, 8561 d3; one Icy Wind) |
+| 7 plain hit bodies | yes as carried heads (`HitFromAtkAnimation+0x1` first row in 1732 d10, 5146 d1, 1928 d51, 412 d14, 2704 d5); rcp8 says carried, not a body rule |
+| 8 asleep head after an item-heal tail | the SE197 head recurs (9308 d4 -9), not the item-heal tail |
+
+### Verification
+`npx vitest run tests/score9CorpusRegistry.test.ts tests/score9Snapshot.test.ts`; `git diff 3d4c410d8 -- src` empty; no test:gate / build / census / full npm test. Evidence (git-ignored): `.integration/evidence/t2i1/` (copied into the main checkout), score9 run `.integration/evidence/score9/t2i1-t2i/`.
+
+PAPERCUT: adding a corpus meant hand-editing the corpus map in five files per draw; `corpora.tsv` fixes score9.sh / table.py / an9.sh and the t2i1 tools, but the older `t2*1` tools and `t2k20/run.sh` `SRC` still carry their own lists.
+PAPERCUT: score9 reads corpora from the MAIN checkout's evidence, so a worktree draw must copy `corpus/` there before it can score.
+PAPERCUT: `runq.sh` re-queues a candidate that was dropped because the other scene rejected it unless a reject marker exists first.
+PAPERCUT: a recursive glob over `.integration/evidence` is slow enough that the tool call was auto-backgrounded; the 10-minute foreground limit forced chunked queues (`chunk.sh`, `pq.sh`).
+PAPERCUT: `labels.py` prints one probe at a time; `firstrows.py` now gives one line per window.

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """t2i1: ranked leads over T2N + T2O + T2M + T2L + T2J + T2I (big3 tables) with the t2i1 exclusions. usage: rank2.py DIR SCENE [N=40] [--show-excluded] [--dump]
-Drops (a) every window of a decision that has a Metronome window (cause / previous command: mtr1 is landing), (b) Hyper Beam windows (rcp6a), (c) the t2k27 classes (faint chain, Ingrain gen:142, Skill Swap, Sing, CHARM / gen:148, Double Team, Ice Ball / Rollout, bgm, T2R s2540, T2 s3738, T2W s5281 d2, T2L s6005 d1 Rollout chain).
+Drops (a) every window of a decision that has a Metronome window (cause / previous command: mtr1 is landing), (b) Hyper Beam windows (rcp6a), (c) the t2k27 classes (faint chain, Ingrain gen:142, Skill Swap, Sing, CHARM / gen:148, Double Team, Ice Ball / Rollout, bgm, T2R s2540, T2 s3738, T2W s5281 d2, T2L s6005 d1 Rollout chain), (d) rcp8 (T2L s1364 d16: crit print -> Uproar secondary print, recipe landing). rcp7(a) Wish-heal has no T2I/J/L/M/N/O window.
 Groups the rest by (cause, ecmd, previous-command kind) like rank.py kind; prints corpora (recurrence), windows, own + tail, steps and the top three windows."""
 import collections, os, re, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "score9")); import corpora as REG  # corpus registry: score9/corpora.tsv
@@ -21,6 +21,7 @@ def t2k27(w):
             or k in ("body:CHARM", "gen:148") or k == "body:DOUBLE_TEAM" or "ICE_BALL" in k or "ROLLOUT" in k or k.startswith("bgm")
             or (w["c"], w["seed"]) in (("t2r", "2540"), ("t2", "3738")) or (w["c"], w["seed"], w["d"]) in (("t2w", "5281", "2"), ("t2l", "6005", "1")))
 def reason(w):
+    if (w["c"], w["seed"], w["d"]) == ("t2l", "1364", "16"): return "rcp8"
     if (w["c"], w["seed"], w["d"]) in metro: return "metronome"
     if "HYPER_BEAM" in w["cause"] or "HYPER_BEAM" in w["prevc"]: return "hyperbeam"
     if t2k27(w): return "t2k27"
