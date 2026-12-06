@@ -2335,10 +2335,11 @@ describe("hcr1b / hcr2 -- first used-move glyph at commit + 7 + u (Scene OFF and
     expect(walked).toEqual([9, 10, 11, 12, 13, 14, 15, 23]);
   });
 
-  it("outside the 2..20 window, forced Encore / Struggle moves and non-USEDMOVE heads keep the fixed 9-frame walk", () => {
+  it("outside the 2..20 window and non-USEDMOVE heads keep the fixed 9-frame walk; an Encore press holds like a plain turn (ofh1)", () => {
     expect([1, 21, 40].map((u) => walkFrames(u))).toEqual([9, 9, 9]);
     expect([1, 21, 40].map((u) => walkFrames(u, { off: false }))).toEqual([9, 9, 9]);
-    expect(walkFrames(6, { forced: "encore" })).toBe(9);
+    // ofh1: the ROM prints an Encore turn's used move on the plain row commit + 6 + u (T2O s9106 d7 Spark u = 6, labs ofh1-encore-*), so it walks 13 like u = 6 above (was the fixed 9).
+    expect(walkFrames(6, { forced: "encore" })).toBe(13);
     expect(walkFrames(6, { firstMessage: "STRINGID_PKMNWENTTOSLEEP" })).toBe(9);
   });
 });
