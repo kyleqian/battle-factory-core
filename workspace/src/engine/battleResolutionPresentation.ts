@@ -12273,6 +12273,8 @@ function applyDraggedOutEntryScriptLead(
  */
 export const SPIKES_INTIMIDATE_RETURN_ROWS = 14;
 export const SPIKES_INTIMIDATE_OPPONENT_EXTRA_ROWS = 2;
+/** wtk1: SPIKES_INTIMIDATE_RETURN_ROWS was fitted with the Spikes hp command's 28-row floor; its no-floor timing (bar + 12) is 2 rows longer in all three spk1 labs, so the return trims them. */
+const SPIKES_FAINT_HP_INTIMIDATE_TRIM_ROWS = 2;
 const SPIKES_SEND_IN_LABELS: ReadonlySet<string> = new Set(["BattleScript_SpikesOnFaintedBattler", "BattleScript_SpikesOnAttacker", "BattleScript_PrintHurtBySpikes"]);
 /**
  * pau5 (docs/pau1-script-pauses.md "pau5"): a mid-battle switch-in whose ability runs an entry script (Intimidate / Trace; a faint
@@ -12313,8 +12315,10 @@ function applyMidBattleEntryScriptBlocks(
   if (lead === undefined) return null;
   if (spikesIndex >= 0) {
     const spikesPrint = commands[spikesIndex]!;
+    const spikesHp = commands[spikesIndex - 1];
+    const spikesFaintHpTrim = spikesHp?.type === "hp" && events.find((event) => event.sequence === spikesHp.eventSequence)?.provenance?.sourceLabel === "BattleScript_SpikesOnFaintedBattler" ? SPIKES_FAINT_HP_INTIMIDATE_TRIM_ROWS : 0;
     if (spikesPrint.type !== "message") return null;
-    commands[spikesIndex] = Object.freeze({ ...spikesPrint, timing: Object.freeze({ ...spikesPrint.timing, holdFrames: (spikesPrint.timing.holdFrames ?? 0) + lead - ENTRY_SCRIPT_SETTLE_OVERLAP_FRAMES + SPIKES_INTIMIDATE_RETURN_ROWS + (before.battler === 1 ? SPIKES_INTIMIDATE_OPPONENT_EXTRA_ROWS : 0) - moveEndRows }) });
+    commands[spikesIndex] = Object.freeze({ ...spikesPrint, timing: Object.freeze({ ...spikesPrint.timing, holdFrames: (spikesPrint.timing.holdFrames ?? 0) + lead - ENTRY_SCRIPT_SETTLE_OVERLAP_FRAMES + SPIKES_INTIMIDATE_RETURN_ROWS - spikesFaintHpTrim + (before.battler === 1 ? SPIKES_INTIMIDATE_OPPONENT_EXTRA_ROWS : 0) - moveEndRows }) });
   } else {
     commands[sendInIndex] = Object.freeze({ ...before, entryScriptHoldFrames: lead - ENTRY_SCRIPT_SETTLE_OVERLAP_FRAMES + (before.battler === 1 ? ENTRY_SCRIPT_OPPONENT_RELEASE_EXTRA_FRAMES : 0) - moveEndRows });
   }
