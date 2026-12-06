@@ -1101,3 +1101,38 @@ Step wtk1, ts lane, main tree. First changed rows from `t2i1/firstrows.py` (`.in
 **Left:** the OFF Spikes glyph +1 (scene-split tail); Rain / Sun after a Spikes print; the 4456 d5 shape.
 
 **score9** (`SCORE9_HELDOUT=t2q`, base `wtk1base` at b6fd550fe finished; final `wtk1` at 40f6cec24 started 18:02 and was still running at the 150-minute cap): at 18:33 15 of 36 cells were done, t2 / t2x / t2y / t2z / t2w / t2v / t2u in both scenes and t2t OFF, every total (mass, exact-offset, extra / missing 0) identical to the base; t2t ON onwards, including T2I (the corpus holding both target windows), had not finished. Finish it with `tools/integration/score9/score9.sh --wait wtk1 --base wtk1base` (the run is detached and keeps going).
+
+## lst3 (2026-12-06): the Scene ON end-turn Leech Seed tick after a weather tick or a Wish heal (t2i1 lead 1, ISSUES #219)
+
+Goal: t2i1 lead 1, `BattleScript_LeechSeedTurnDrain+0x7` SE 180 (about 1,604 mass over 26 windows in 5 of 6 fresh corpora): -5 after a Rain tick (T2I 4993 d9..d26, T2N 7158 d3), -4 after a Wish heal (T2O 5928 x8), +4 / +5 (T2I 4993 d26, T2N 3143 d17 after `SunlightFaded`). Presentation timing only; no rule, damage, RNG or event-order change (census eventsDigest identical).
+
+### Labs (`tools/integration/lst3/genLabs.py`, `tools/battle-lab/lst3-*.json`; `labCompare.sh --match-damage --engine-seed 0`)
+| lab | before | after |
+|---|---|---|
+| `lst3-rain5-on` (foe Rain Dance x5; turns 1..4 "It's raining", turn 5 "The rain stopped.") | SE mass 240 (50 offset rows, -5 on the continues turns, +4 on the stop turn) | 0 (70 / 70 exact) |
+| `lst3-sun5-on` (Sunny Day x5) | SE mass 50 (+5 on the "sunlight faded" turn; the continues turns were already exact: SUN_CONTINUES is 5 rows longer than RAIN_CONTINUES) | 0 |
+| `lst3-rain5-off` / `lst3-sun5-off` | OFF drained print mass 8 / 9 (stop turn +4 / +5) | 4 / 4 (the stop turn is exact; the remainder is a pre-existing +1 on every "continues" turn, left) |
+| `lst3-wishrec-on` (seeded Snorlax: Wish, then Double-Edge recoil vs a Battle Armor Kabutops; damage 36 vs 31 differs by a roll, `--match-damage` finds no seed, so absolute rows after the hit are shifted) | recoil print -> heal print ROM 298 / ENG 293, SE mass 194 | ENG 297 (heal print -11 -> -7), SE mass 154 |
+
+### Shapes and commits
+| shape | cause | commit |
+|---|---|---|
+| Scene ON, drain after "It's raining" (`RAIN_CONTINUES`), -5 | the engine's RAIN_CONTINUES command (2 + `GENERAL_RAIN_SCRIPT_ROWS`) ends 5 rows before the ROM's drain exec row | e4cf97204: idle-controller drain +5 (`LEECH_SEED_DRAIN_AFTER_RAIN_CONTINUES_LATE_ROWS`) |
+| both scenes, drain after "The rain stopped." (+4) / "The sunlight faded." (+5) | the stop message jumps over `playanimation`; the drain opens 4 / 5 rows late | e4cf97204 (same commit): `LEECH_SEED_DRAIN_AFTER_WEATHER_END_EARLY_ROWS` (ON also shortens the launch lag) |
+| Scene ON, Wish heal after a recoil print (T2O 5928 d41, SE 180 -5 -> -1) | the heal command is 205 rows after a failed Wish print (rcp7a) and the same chain after `DoRecoil` was left at 201: the 4 rows are missing after SE 179, the tick itself is local 0 (lst2-wish: heal print +1 -> tick +1) | 2a69ba639: `WISH_HEAL_AFTER_RECOIL_PRINT_LABELS` |
+
+Test: `tests/lst3LeechSeedAfterWeather.test.ts` (ROM SE 180 rows of the rain5 / sun5 labs, OFF drained prints on the stop turns, the wishrec recoil -> heal gap).
+
+### Numbers
+- Labs: see the table above. Census 0..199 (`lsd194Census.sh`, `LSD194_CENSUS_JOBS=2`): eventsDigest + error identical 200 / 200 in both scenes against `census-final` at 9e930343e and against the base 624f6df68. Sound changes against the base: seed 106 only (the Rain Dance battle: ON drain 209 -> 214 and 218 -> 214, OFF 44 -> 40); the other seeds changed against 9e930343e (ON 19 / 97 / 100 / 124 / 136 / 148 / 179, OFF 19 / 100 / 148) come from commits between 9e930343e and 624f6df68 (rec9's Wish rule among them). The Wish recoil rule changes no census seed (rare shape).
+- score9 `lst3` / `lst3base` (T2Q held out): see the final report; interim run `lst3a` (e4cf97204, the rain commit): T2N ON -100 (exact +10), T2M ON -40 (exact +10), T2O unchanged; the Wish rule alone on T2O ON (`wishchk2`, live tree): mass 3,503 -> 3,443 (-60, exact unchanged), SE 180 -5 -> -1 once, SE 142 x8 -5 -> -3 (still carried -3 behind the heal print).
+
+### Left
+1. The other Wish -> tick windows (T2O 5928 d20 / d23 / d26, -3 / -4): not the recoil shape (their ROM captures are no longer on disk); the tick is local 0 after the heal print (lst2-wish), the heal print owns them. Needs a fresh ROM window or a lab of the predecessor.
+2. Scene OFF "continues" turns keep the +1 on the drained print after a weather print (ROM 578 / ENG 579 in every rain5-off turn).
+3. T2N 7158 d3 stays carried (first changed row is the Roar force-out, -16); T2N 3143 d26 `AlreadyHasSubstitute` (-24) carried.
+4. The recoil lab's damage roll cannot be matched (`--match-damage` 0..63); a lab with a crit-free, roll-exact recoil would give absolute rows.
+
+PAPERCUT: `lsd194Census.sh` prints nothing while it runs and its arm dirs are named by short sha, so two runs of the same tree-ish collide in one root; a `--name` would help.
+PAPERCUT: `labCompare.sh --match-damage` reports NOSEED without saying which hit's roll or crit made it fail beyond the first differing hit.
+PAPERCUT: the t2i1 `reprobe.sh` needs the raw ROM capture, which is deleted after a window is analysed, so a window cannot be re-read a day later without a ROM job.

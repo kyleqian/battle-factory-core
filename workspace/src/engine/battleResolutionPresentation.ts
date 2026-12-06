@@ -5760,11 +5760,17 @@ function hitWishHealFollows(events: readonly BattleKernelSemanticEvent[], index:
  */
 const WISH_HEAL_AFTER_FAILED_PRINT_ON_ROWS = 4;
 const WISH_HEAL_AFTER_FAILED_PRINT_OFF_ROWS = 14;
-function wishHealAfterFailedPrint(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+const WISH_HEAL_FAILED_PRINT_LABELS: ReadonlySet<string> = new Set(["BattleScript_ButItFailed"]);
+/**
+ * lst3 (T2O s5928 d20 / d23 / d26 / d41 ROM rows): the same heal chain after a recoil print (`BattleScript_DoRecoil+0x10`, MoveEnd, MoveEnd, WishComesTrue) is the ROM's lst2-wish chain (SE 179 -> first heal print 83 rows
+ * in both); the engine's 201 left it 4 rows short (Leech Seed tick SE 180 -4 after the heal), so the Scene ON command is 205 like the failed-print shape.
+ */
+const WISH_HEAL_AFTER_RECOIL_PRINT_LABELS: ReadonlySet<string> = new Set(["BattleScript_ButItFailed", "BattleScript_DoRecoil"]);
+function wishHealAfterFailedPrint(events: readonly BattleKernelSemanticEvent[], index: number, labels: ReadonlySet<string> = WISH_HEAL_FAILED_PRINT_LABELS): boolean {
   if (events[index]?.provenance?.sourceLabel !== WISH_SCRIPT) return false;
   let before = index - 1;
   while (before >= 0 && events[before]!.provenance?.sourceLabel === "BattleScript_MoveEnd") before -= 1;
-  return before >= 0 && before < index - 1 && events[before]!.payload.kind === "message" && events[before]!.provenance?.sourceLabel === "BattleScript_ButItFailed";
+  return before >= 0 && before < index - 1 && events[before]!.payload.kind === "message" && labels.has(events[before]!.provenance?.sourceLabel ?? "");
 }
 function hpItemAnimationRows(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
   const event = events[index]!;
@@ -5901,6 +5907,21 @@ function leechDrainAfterMoveLateRows(events: readonly BattleKernelSemanticEvent[
   const moveEffect = events[message]?.provenance?.sourceLabel;
   if (moveEffect === "BattleScript_MoveEffectSleep") return sceneOn ? LEECH_SEED_DRAIN_AFTER_SLEEP_ICON_LATE_ROWS_ON : LEECH_SEED_DRAIN_AFTER_SLEEP_ICON_LATE_ROWS_OFF;
   return moveEffect === "BattleScript_MoveEffectParalysis" ? LEECH_SEED_DRAIN_AFTER_PARALYSIS_ICON_LATE_ROWS : 0;
+}
+/**
+ * lst3 (ROM labs lst3-rain5-{on,off}, lst3-sun5-{on,off}; T2I s4993 d9 .. d26, T2N s7158 d3 / s3143 d17): the end-turn drain after a weather tick, three shapes.
+ * Rain continues (Scene ON; `RainContinuesOrEndsEnd` playanimation, then the idle controller starts the drain): the engine's RAIN_CONTINUES command ends 5 rows before the ROM's exec
+ * row (SE 127 exact, SE 180 / 142 x8 / 179 and the "drained" print -5; Sun's command is 5 rows longer and is exact). "The rain stopped." / "The sunlight faded." (no animation; both scenes,
+ * the "drained" print too): the drain opens 4 / 5 rows late (SE 180 +4 rain, +5 sun; OFF print +4 / +5).
+ */
+const LEECH_SEED_DRAIN_AFTER_RAIN_CONTINUES_LATE_ROWS = 5;
+const LEECH_SEED_DRAIN_AFTER_WEATHER_END_EARLY_ROWS: ReadonlyMap<string, number> = new Map([["STRINGID_RAINSTOPPED", 4], ["BattleScript_SunlightFaded", 5]]);
+function leechDrainAfterWeatherEndEarlyRows(events: readonly BattleKernelSemanticEvent[], previous: BattleResolutionPresentationCommand | undefined): number {
+  if (previous?.type !== "message") return 0;
+  const event = events.find((candidate) => candidate.sequence === previous.eventSequence);
+  if (event === undefined) return 0;
+  const messageId = event.payload.kind === "message" ? event.payload.messageId : "";
+  return LEECH_SEED_DRAIN_AFTER_WEATHER_END_EARLY_ROWS.get(messageId) ?? LEECH_SEED_DRAIN_AFTER_WEATHER_END_EARLY_ROWS.get(event.provenance?.sourceLabel ?? "") ?? 0;
 }
 const DAMAGING_WEATHER_CONTINUES: ReadonlySet<string> = new Set(["SANDSTORM_CONTINUES", "HAIL_CONTINUES"]);
 /**
@@ -10067,7 +10088,7 @@ export function projectBattleResolutionCommands(
       const bandGate = payload.animationId === "FOCUS_BAND" ? focusBandSeGate(events, index, currentField) : 0;
       heldItemEffects.push({
         at: commands.length, battler: singlesBattler(payload.battler ?? -1, "general animation"), sequence: event.sequence,
-        frames: payload.animationId === "WISH_HEAL" ? WISH_HEAL_COMMAND_FRAMES - (hitWishHealFollows(events, index - 3) ? WISH_HEAL_AFTER_HIT_COMMAND_EARLY_ROWS : 0) + (wishHealAfterFailedPrint(events, index) ? WISH_HEAL_AFTER_FAILED_PRINT_ON_ROWS : 0)
+        frames: payload.animationId === "WISH_HEAL" ? WISH_HEAL_COMMAND_FRAMES - (hitWishHealFollows(events, index - 3) ? WISH_HEAL_AFTER_HIT_COMMAND_EARLY_ROWS : 0) + (wishHealAfterFailedPrint(events, index, WISH_HEAL_AFTER_RECOIL_PRINT_LABELS) ? WISH_HEAL_AFTER_FAILED_PRINT_ON_ROWS : 0)
           : payload.animationId === "INGRAIN_HEAL" ? INGRAIN_HEAL_COMMAND_FRAMES
           : payload.animationId === "FUTURE_SIGHT_HIT" ? FUTURE_SIGHT_HIT_COMMAND_FRAMES : FOCUS_BAND_COMMAND_FRAMES + bandGate,
         afterStatus: false, animation: payload.animationId, ...(bandGate > 0 ? { seGate: bandGate } : {}),
@@ -10234,12 +10255,14 @@ export function projectBattleResolutionCommands(
           || (drainPrevious?.type === "switch-in" && drainPrevious.battler === 1));
         const idleLoopRows = afterIdleController && drainPrevious?.type === "general-animation" && DAMAGING_WEATHER_CONTINUES.has(drainPrevious.animation)
           ? WEATHER_LOOP_UNDAMAGED_ITERATION_ROWS * (singlesBattlerCount - 1) + WEATHER_LOOP_END_TO_DRAIN_EXEC_ROWS : 0;
-        const afterChainedEndTurnPrint = !afterIdleController && drainPrevious?.type === "message"
+        const afterRainContinues = afterIdleController && drainPrevious?.type === "general-animation" && drainPrevious.animation === "RAIN_CONTINUES" ? LEECH_SEED_DRAIN_AFTER_RAIN_CONTINUES_LATE_ROWS : 0;
+        const afterWeatherEndRows = afterIdleController ? 0 : leechDrainAfterWeatherEndEarlyRows(events, drainPrevious);
+        const afterChainedEndTurnPrint = !afterIdleController && afterWeatherEndRows === 0 && drainPrevious?.type === "message"
           && ((leechDrainAnimated && drainPrevious.leadFrames === END_TURN_PRINT_AFTER_PRINT_ROWS) || endTurnWoreOffPrintCommand(events, drainPrevious));
-        const afterDrainHeal = !afterIdleController && !afterChainedEndTurnPrint && afterDrainHealPrint(events, commands);
-        const afterItemHeal = !afterIdleController && leechDrainAnimated && drainPrevious?.type === "hp"
+        const afterDrainHeal = !afterIdleController && afterWeatherEndRows === 0 && !afterChainedEndTurnPrint && afterDrainHealPrint(events, commands);
+        const afterItemHeal = !afterIdleController && afterWeatherEndRows === 0 && leechDrainAnimated && drainPrevious?.type === "hp"
           && events.find((candidate) => candidate.sequence === drainPrevious.eventSequence)?.provenance?.sourceLabel === MULTI_HIT_LOOP_NESTED_ITEM_HEAL;
-        const afterMoveLateRows = !afterIdleController && !afterChainedEndTurnPrint && !afterDrainHeal && !afterItemHeal
+        const afterMoveLateRows = !afterIdleController && afterWeatherEndRows === 0 && !afterChainedEndTurnPrint && !afterDrainHeal && !afterItemHeal
           ? leechDrainAfterMoveLateRows(events, commands, leechDrainAnimated) : 0;
         const drainMinimumFrames = LEECH_SEED_DRAIN_PRE_ROWS + health.instructionExecution!
           + (leechDrainAnimated ? LEECH_SEED_DRAIN_ANIMATION_ROWS - 1 : 0);
@@ -10251,8 +10274,10 @@ export function projectBattleResolutionCommands(
           ...(leechDrainAnimated ? { animated: true as const } : {}),
           ...(commands.length === playerSendInEnd ? { afterPlayerSendIn: true as const } : {}),
           timing: Object.freeze(afterIdleController
-            ? { minimumFrames: drainMinimumFrames - LEECH_SEED_DRAIN_IDLE_CONTROLLER_EARLY_ROWS + idleLoopRows, launchLagFrames: idleLoopRows }
-            : afterChainedEndTurnPrint
+            ? { minimumFrames: drainMinimumFrames - LEECH_SEED_DRAIN_IDLE_CONTROLLER_EARLY_ROWS + idleLoopRows + afterRainContinues, launchLagFrames: idleLoopRows + afterRainContinues }
+            : afterWeatherEndRows > 0
+              ? { minimumFrames: drainMinimumFrames - afterWeatherEndRows, ...(leechDrainAnimated ? { launchLagFrames: LEECH_SEED_DRAIN_LEGACY_LAG + 2 - afterWeatherEndRows } : {}) }
+              : afterChainedEndTurnPrint
               ? { minimumFrames: drainMinimumFrames - END_TURN_PRINT_AFTER_PRINT_ROWS, launchLagFrames: LEECH_SEED_DRAIN_LEGACY_LAG + 2 - END_TURN_PRINT_AFTER_PRINT_ROWS }
               : afterItemHeal
                 ? { minimumFrames: drainMinimumFrames - LEECH_SEED_DRAIN_AFTER_ITEM_HEAL_EARLY_ROWS, launchLagFrames: LEECH_SEED_DRAIN_LEGACY_LAG + 2 - LEECH_SEED_DRAIN_AFTER_ITEM_HEAL_EARLY_ROWS }
