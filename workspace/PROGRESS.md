@@ -5,6 +5,10 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-12-06 — ofh1 (ts lane worker): Scene OFF hit / move-animation head (rcp9 shape D) = the forced handoff's missing u - 2 used-print hold
+- **State:** `fe13a48f0` an Encore press takes the plain turn's u - 2 hold + sound leads, a foe-first Struggle the hold only (both scenes; labs ofh1-encore-* SE mass 2 / 2 / 4 -> 0); `ab6cd2122` hcr1b walk re-pin. score9 vs `ofh1base`: 0 / 0, nothing worse, tuning incl. T2P..T2I ON -503 / OFF -112, held-out T2Q ON -138 / OFF -6. Census eventsDigest identical 200/200 both scenes.
+- **Next:** shape A needs a harness change at `tools/integration/soundCensusRomReplay.ts:529` (do-not-edit) plus per-name-length ROM probes; shape D's mid-turn windows (T2M 1698 d6, T2N 4057 d0); shapes B / C. Details: "ofh1" in `docs/aud251-s11-scoreboard-refresh.md`.
+
 ## 2026-12-06 — wtk1 (ts lane worker): faint-send-in Spikes / Water Absorb drain leads
 - **State:** `ff2547ded` Spikes-on-faint hp no 28 floor (tail 11) + the weather line 16 rows after its print (spikeshail-on 84 -> 0, spikessand-on 21 -> 0); `6331b5ab5` MoveHPDrain pause 34 (absorbrain-off 34 -> 0); `40f6cec24` spk1 Intimidate return trim 2. Census eventsDigest identical 200/200 both scenes; gate green; ~340 of 456 importer files green.
 - **Next:** `score9.sh --wait wtk1 --base wtk1base` (final run was still going at the cap: 15/36 cells done, identical to base); r_05..r_08 of the importer set; Rain / Sun after a Spikes print and T2I 4456 d5 unlabelled. See the "wtk1" section of `docs/aud251-s11-scoreboard-refresh.md`.
