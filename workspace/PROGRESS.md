@@ -5,6 +5,10 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-12-06 — fsg1 (ts lane worker): Future Sight / Doom Desire landing head (rcp9 shape C)
+- **State:** `fae1a792f` landing print after a Yawn sleep print +7; `37edcf032` after the weather's last hp row +4 (+6 per undamaged iteration); both scenes, labs fsg1-{yawn,sand,sandi-fo,sandi-pl} OFF mass 7 / 4 / 10 / 10 -> 0, ON 40 / 15 / 39 / 39 -> 12 / 1 / 1 / 1. T2L s1609 d16 SE 13 -8 and d21 -7 exact. Census eventsDigest identical 200/200 both scenes; score9 vs `fsg1base`: 0 missing / 0 extra, nothing worse; T2L ON mass 2200 -> 2132 (-68), OFF 541 -> 524 (-17, exact +1), every other corpus (incl. held-out T2Q) +0.
+- **Next:** T2M s5824 d3 Wish -> landing -9 (the Wish chain's own offset, labs never seed-match), the `FutureAttackEnd+0x18` SE 5 steps (+14 / +15, press-phase artifact), ON Yawn print -3 / SE 13 +1. Details: "fsg1" in `docs/aud251-s11-scoreboard-refresh.md`.
+
 ## 2026-12-06 — ofh1 (ts lane worker): Scene OFF hit / move-animation head (rcp9 shape D) = the forced handoff's missing u - 2 used-print hold
 - **State:** `fe13a48f0` an Encore press takes the plain turn's u - 2 hold + sound leads, a foe-first Struggle the hold only (both scenes; labs ofh1-encore-* SE mass 2 / 2 / 4 -> 0); `ab6cd2122` hcr1b walk re-pin. score9 vs `ofh1base`: 0 / 0, nothing worse, tuning incl. T2P..T2I ON -503 / OFF -112, held-out T2Q ON -138 / OFF -6. Census eventsDigest identical 200/200 both scenes.
 - **Next:** shape A needs a harness change at `tools/integration/soundCensusRomReplay.ts:529` (do-not-edit) plus per-name-length ROM probes; shape D's mid-turn windows (T2M 1698 d6, T2N 4057 d0); shapes B / C. Details: "ofh1" in `docs/aud251-s11-scoreboard-refresh.md`.
