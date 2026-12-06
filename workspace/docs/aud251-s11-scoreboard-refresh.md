@@ -1054,3 +1054,25 @@ PAPERCUT: score9 reads corpora from the MAIN checkout's evidence, so a worktree 
 PAPERCUT: `runq.sh` re-queues a candidate that was dropped because the other scene rejected it unless a reject marker exists first.
 PAPERCUT: a recursive glob over `.integration/evidence` is slow enough that the tool call was auto-backgrounded; the 10-minute foreground limit forced chunked queues (`chunk.sh`, `pq.sh`).
 PAPERCUT: `labels.py` prints one probe at a time; `firstrows.py` now gives one line per window.
+
+## hic8 (t2j1 "lead 6": the Scene ON held-item heal SE 152, two shapes landed, three left)
+
+Step hic8, ts lane, main tree. Found with `t2j1/labels.py` on the probe cmp.txt files, split by predecessor shape. Both rules are Scene ON only; they sit in the ON lead chain of `battleResolutionPresentation.ts` beside hic5 / hic6 / hic7 and undo none of them.
+
+| shape (first changed row) | windows | lab | lead | commit |
+|---|---|---|---|---|
+| Shell Bell / Leftovers chain (`ItemHealHP_Ret`) right after a `BattleScript_StatDown` print (MoveEnd receipts between): continue lead 9 -> 5 (`HELD_ITEM_EFFECT_AFTER_STAT_DOWN_PRINT_LEAD_FRAMES`) | Icy Wind rows +4 x5 (T2J 1156, T2L 8996 d8..d10, T2O 7361), T2L 8996 d9, T2O 7361 d3 | bsr3-sbell-on | 5 | `38d92902c` |
+| end-turn Leftovers right after the player's Baton Pass send-in (`switch-in-animation` of `BattleScript_EffectBatonPass`, then MoveEnd receipts): restart lead 15 -> -4 (`HELD_ITEM_EFFECT_AFTER_BATON_PASS_LEAD_FRAMES`) | T2J 7700 d14 (+19) | hic8-bpass-on / -off (new, `tools/integration/hic8/mklabs.py`) | -4 | `5fb0b93d1` |
+
+**Labs** (`labCompare.sh --match-damage`, mass before -> after): bsr3-sbell-on 20 -> 0 (exact 14 -> 19, the heal animation starts at 969, SE 152 ROM 982, print 1188, PRINTS exact); hic8-bpass-on 105 -> 10 (the heal chain and the next turn exact; the residual 10 is a pre-existing -1 on the turn-1 hit -> Leftovers chain plus the "Go!" print row the engine does not emit, both outside this step). **OFF:** hic8-bpass-off is exact (SE 6 / 6, mass 0, damage equal; one print -1 at the Leftovers print, row 2125), and the StatDown Shell Bell OFF was bsr3's (hold 5 rows less), so both rules stay ON-only and `tests/sub157SceneOffSubstitute.test.ts` / trn181 needed no change.
+
+**score9** (`SCORE9_HELDOUT=t2q`, base `hic8base` at c0739560f, final `hic8` at 5fb0b93d1 / the merged HEAD, same `src` tree): 0 extra / 0 missing in every corpus and scene. ON mass T2J 3,297 -> 3,182 (-115, exact +5), T2L 2,312 -> 2,212 (-100, exact +20), T2O 3,523 -> 3,503 (-20, exact +5); every other corpus (T2N, T2M, T2Q held out, T2P, T2R, T2S..T2Z, T2) +0 in ON and OFF. OFF is unchanged everywhere. Tuning total (no T2Q) ON 23,569 -> 23,334 (-235).
+
+**Census** 0..199 vs `census-final/{on,off}-9e930343e` (`LSD194_CENSUS_JOBS=2`, `rst197CensusDelta.py --digest --sound`, evidence `.integration/evidence/hic8/census`, tree copies deleted): eventsDigest + error identical 200/200 in both scenes, type-sequence changes 0. OFF sound changes only seeds 19 / 100 / 148 (rec9's Wish rule). ON sound changes 19 / 100 / 148 (Wish) and 97 (x3), 124, 136, 179: five (223 -> 219, -4) heal-chain rows after a Psychic / Shadow Ball / Octazooka secondary StatDown print, the first rule; no census seed has a Baton Pass followed by an end-turn item heal.
+
+**Tests:** `tests/hic8HeldItemLeads.test.ts` (both leads and the ROM-pinned command starts of the two ON labs); the importer set of `battleResolutionPresentation.ts` (rec9's list plus a fresh grep, 414 files in 8 batches of <= 52, incl. tests/animation/**) passes with no re-pin; sub157, iu120RowsMirror (no table touched), lbrd, randomRoundSoak*, liveFaithfulTimingAdapters, hic4..hic7, bsr1 / bsr3, sbr2 and the three script-run tests green; `npm run typecheck` clean before each commit; `npm run test:gate` 361 files / 2,851 tests pass. `npm test` / `npm run build` not run (step rules).
+
+**Left (not landed, no proven lab shape):**
+- T2O 9300 d7 (+6) and T2J 4649 d0: a stat-raise berry (`BerryStatRaiseEnd2+0x7`, SE 152) chained after a White Herb in the same MoveEnd loop. The ROM needs lead 8 against the engine's restart 15, but bsr3-wh-on's engine run does not reproduce the ROM's Endure hit (1 of 21 SEs, `wh0` in the evidence dir) so there is no ON lab; a shape-C lab needs a different move set. No cmp.txt exists for T2J 4649.
+- T2N 3937 d13 (+3) and T2N 3143 d6 (-5): no first-row probe (3937 has no cmp.txt, 3143 only d17 / d26), so whether they are carried offsets is unknown.
+- Icy Wind rows outside the T2J / T2L / T2O windows above are covered by the same StatDown rule but were not individually re-probed.
