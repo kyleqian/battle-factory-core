@@ -1,0 +1,51 @@
+diff --git a/workspace/src/engine/battleCommandPresentation.ts b/workspace/src/engine/battleCommandPresentation.ts
+index 861d209f1..19631eaf7 100644
+--- a/workspace/src/engine/battleCommandPresentation.ts
++++ b/workspace/src/engine/battleCommandPresentation.ts
+@@ -373,6 +373,8 @@ export const FORFEIT_MESSAGE_TEXT = `${FORFEIT_MESSAGE_PLAYER_NAME} forfeited th
+  */
+ export const NO_MOVES_MESSAGE_FIRST_GLYPH_AT = 3;
+ export const NO_MOVES_MESSAGE_HOLD_AT = 29;
++/** rcp9: the ROM accepts the dismissing A once the last glyph is typed, before the wait ▼ first shows (T2M s3375 d44 press +26, T2J s5641 d64 press +28; a 7-letter name). */
++export const NO_MOVES_MESSAGE_ACCEPT_AT = 26;
+ export const NO_MOVES_DISMISS_HOLD_FRAMES = 9;
+ /** hse2: Scene OFF reaches the used-move print 17 frames after the dismissing press in the ROM drive (T2 s7682 / s6568 / s2230), one before the 18 the shared hold gave. */
+ export const NO_MOVES_DISMISS_HOLD_OFF_FRAMES = NO_MOVES_DISMISS_HOLD_FRAMES - 1;
+@@ -775,12 +777,12 @@ export function advanceBattleCommandPresentation(
+     case "no-moves-message": {
+       const elapsed = state.lifecycle.phaseElapsed + 1;
+       if (
+-        elapsed >= NO_MOVES_MESSAGE_HOLD_AT
++        elapsed >= NO_MOVES_MESSAGE_ACCEPT_AT
+         && (newKeys.has("A") || newKeys.has("B"))
+         && state.forcedMove !== null
+       ) {
+         playSelectSe(); // snd1: "has no moves left!\p", the same text.c page wait
+-        const forcedMove = Object.freeze({ ...state.forcedMove, dismissedWaitCursorAge: elapsed - 1 - NO_MOVES_MESSAGE_HOLD_AT });
++        const forcedMove = Object.freeze({ ...state.forcedMove, dismissedWaitCursorAge: Math.max(-1, elapsed - 1 - NO_MOVES_MESSAGE_HOLD_AT) });
+         return withLifecycle(state, "submitting", 0, {
+           forcedMove,
+           pendingDecision: forcedMove.decision,
+diff --git a/workspace/tools/integration/soundCensusRomReplay.ts b/workspace/tools/integration/soundCensusRomReplay.ts
+index 96f4554b4..27935047b 100644
+--- a/workspace/tools/integration/soundCensusRomReplay.ts
++++ b/workspace/tools/integration/soundCensusRomReplay.ts
+@@ -44,7 +44,7 @@ import { battleScriptIvsFromRandomWords, getFactoryRentalRange } from "../../src
+ import { factoryMonLevel, factoryRecordLevelField, requireFactoryLvlMode } from "../../src/engine/factoryLevelMode.ts";
+ import { battlerMoveSelectionIsForced } from "../../src/engine/factoryBattleScriptFullTurnDecision.ts";
+ import { createFactoryCorpusPartyMember } from "../../src/engine/factoryCorpusParty.ts";
+-import { NO_MOVES_MESSAGE_HOLD_AT } from "../../src/engine/battleCommandPresentation.ts";
++import { NO_MOVES_MESSAGE_ACCEPT_AT, NO_MOVES_MESSAGE_HOLD_AT } from "../../src/engine/battleCommandPresentation.ts";
+ import { PARTY_LIST_INPUT_ELAPSED } from "../../src/engine/partySelect.ts";
+ import { PARTY_SELECT_OPEN_TOTAL_FRAMES } from "../../src/engine/battlePartySelect.ts";
+ import { createPlayer, createScriptPlayer, createSwapPolicy, PLAYER_POLICIES, roundSwapDecision, SWAP_POLICIES, type Player, type PlayerPolicyName, type SwapMon, type SwapPolicyName } from "./romReplayPlayers.ts";
+@@ -526,7 +526,8 @@ function play(initial: any, record: boolean, patchRng: number | null = null, pla
+         decisions.push({ kind: "move", slot: forcedMove.decision.moveSlot, forced: true, source: turn.source, menuOpenFrame: actionMenuFrame, commitFrame: frame + 2 }); // pulse("A") presses A on its 2nd step
+         pulse("A");
+         if (phase() === "no-moves-message") {
+-          until(() => (state.battleCommandPresentation?.lifecycle.phaseElapsed ?? NO_MOVES_MESSAGE_HOLD_AT) >= NO_MOVES_MESSAGE_HOLD_AT);
++          const noMovesReadyAt = romA !== null && process.env.ROM_REPLAY_NOMOVES_EVEN === undefined ? NO_MOVES_MESSAGE_ACCEPT_AT : NO_MOVES_MESSAGE_HOLD_AT;
++          until(() => (state.battleCommandPresentation?.lifecycle.phaseElapsed ?? noMovesReadyAt) >= noMovesReadyAt);
+           if (romA !== null && process.env.ROM_REPLAY_NOMOVES_EVEN === undefined) { until(() => dismissPress()); step(["A"]); } else pulse("A");
+         }
+         until(() => !state.battleCommandPresentation);

@@ -1,0 +1,35 @@
+diff --git a/workspace/tests/enc276ForcedTurnNoMenu.test.ts b/workspace/tests/enc276ForcedTurnNoMenu.test.ts
+index b3802e50c..f0058a247 100644
+--- a/workspace/tests/enc276ForcedTurnNoMenu.test.ts
++++ b/workspace/tests/enc276ForcedTurnNoMenu.test.ts
+@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
+ import {
+   NO_MOVES_BOUNCE_STOP_AFTER,
+   NO_MOVES_DISMISS_HOLD_FRAMES,
++  NO_MOVES_MESSAGE_ACCEPT_AT,
+   NO_MOVES_MESSAGE_FIRST_GLYPH_AT,
+   NO_MOVES_MESSAGE_HOLD_AT,
+   NO_MOVES_OTHER_FIRST_ACTION_HOLD_FRAMES,
+@@ -113,6 +114,22 @@ describe("enc276: a forced turn goes from FIGHT straight into the turn", () => {
+     expect([...phases].some((phase) => phase.startsWith("fight"))).toBe(false);
+   });
+ 
++  // rcp9: ROM T2M s3375 d44 (press +26) / T2J s5641 d64 (press +28), Scene OFF: the dismissing A is taken before the wait arrow first shows.
++  it("Struggle: the dismissing A is accepted at NO_MOVES_MESSAGE_ACCEPT_AT, before the wait arrow (rcp9)", () => {
++    expect(NO_MOVES_MESSAGE_ACCEPT_AT).toBeLessThan(NO_MOVES_MESSAGE_HOLD_AT);
++    expect(NO_MOVES_MESSAGE_ACCEPT_AT).toBeGreaterThan(NO_MOVES_MESSAGE_FIRST_GLYPH_AT);
++    const { request, rules } = boundary([0, 0, 0, 0]);
++    const state = createBattleCommandPresentation(request, rules);
++    let next = step(toActionMenu(state), ["A"]);
++    for (let i = 1; i < NO_MOVES_MESSAGE_ACCEPT_AT; i += 1) {
++      next = step(next, ["A"]);
++      expect(next.lifecycle.phase).toBe("no-moves-message");
++    }
++    next = step(next, ["A"]);
++    expect(next.lifecycle.phase).toBe("submitting");
++    expect(next.forcedMove?.dismissedWaitCursorAge).toBeGreaterThanOrEqual(-1);
++  });
++
+   it("Struggle message: the box lines and the glyph / hold schedule", () => {
+     const { request, rules } = boundary([0, 0, 0, 0]);
+     const state = createBattleCommandPresentation(request, rules);
