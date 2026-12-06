@@ -44,7 +44,7 @@ import { battleScriptIvsFromRandomWords, getFactoryRentalRange } from "../../src
 import { factoryMonLevel, factoryRecordLevelField, requireFactoryLvlMode } from "../../src/engine/factoryLevelMode.ts";
 import { battlerMoveSelectionIsForced } from "../../src/engine/factoryBattleScriptFullTurnDecision.ts";
 import { createFactoryCorpusPartyMember } from "../../src/engine/factoryCorpusParty.ts";
-import { NO_MOVES_MESSAGE_ACCEPT_AT, NO_MOVES_MESSAGE_HOLD_AT } from "../../src/engine/battleCommandPresentation.ts";
+import { NO_MOVES_MESSAGE_HOLD_AT } from "../../src/engine/battleCommandPresentation.ts";
 import { PARTY_LIST_INPUT_ELAPSED } from "../../src/engine/partySelect.ts";
 import { PARTY_SELECT_OPEN_TOTAL_FRAMES } from "../../src/engine/battlePartySelect.ts";
 import { createPlayer, createScriptPlayer, createSwapPolicy, PLAYER_POLICIES, roundSwapDecision, SWAP_POLICIES, type Player, type PlayerPolicyName, type SwapMon, type SwapPolicyName } from "./romReplayPlayers.ts";
@@ -526,8 +526,7 @@ function play(initial: any, record: boolean, patchRng: number | null = null, pla
         decisions.push({ kind: "move", slot: forcedMove.decision.moveSlot, forced: true, source: turn.source, menuOpenFrame: actionMenuFrame, commitFrame: frame + 2 }); // pulse("A") presses A on its 2nd step
         pulse("A");
         if (phase() === "no-moves-message") {
-          const noMovesReadyAt = romA !== null && process.env.ROM_REPLAY_NOMOVES_EVEN === undefined ? NO_MOVES_MESSAGE_ACCEPT_AT : NO_MOVES_MESSAGE_HOLD_AT;
-          until(() => (state.battleCommandPresentation?.lifecycle.phaseElapsed ?? noMovesReadyAt) >= noMovesReadyAt);
+          until(() => (state.battleCommandPresentation?.lifecycle.phaseElapsed ?? NO_MOVES_MESSAGE_HOLD_AT) >= NO_MOVES_MESSAGE_HOLD_AT);
           if (romA !== null && process.env.ROM_REPLAY_NOMOVES_EVEN === undefined) { until(() => dismissPress()); step(["A"]); } else pulse("A");
         }
         until(() => !state.battleCommandPresentation);

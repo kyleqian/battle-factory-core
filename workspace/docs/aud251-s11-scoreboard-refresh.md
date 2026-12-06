@@ -1567,3 +1567,49 @@ Census at lead 9 (both scenes): eventsDigest + error identical 200/200; ON has 7
 **What would make (b) worth applying:** model the per-foe-move gap (124..135) instead of a constant, and re-run T2N 8889 / T2O 9106 with row-level data. `score9` per-seed `cmp.json` has no row-level offsets, so I could not see which row regressed in those two windows.
 
 Papercuts: (1) `labCompare.sh` pipes engine stderr through `grep Error`, so debug output from an engine run is swallowed (run `b4mEngine.ts` with `ENGINE_RNG_SEED` directly instead); (2) `score9.sh --table` has no `--base-tree REF` shortcut, and `final-9e930343e` did not exist, so a clean base needed a ~35 min `rcp7base` run; (3) score9 per-seed `cmp.json` carries no row-level data, which blocks diagnosing a corpus regression like (b); (4) the foe-move-dependent release gap is unmodeled (above).
+
+## rcp9 - Scene OFF hit / move-animation head (t2j1 lead 4): one Struggle sub-shape, MEASURED, NOT RECOMMENDED (engine frozen at `9e930343e`)
+
+Integration-lane worker, recipe and measurement only. `git diff 9e930343e -- src tests` is empty on the branch. The recipe is saved as `tools/integration/rcp9/recipe.patch` (`src/engine/battleCommandPresentation.ts` + the ROM replay harness `tools/integration/soundCensusRomReplay.ts`) and `recipe-test.patch` (`tests/enc276ForcedTurnNoMenu.test.ts`, +1 test); both pass `git apply --check` on `9e930343e`. Evidence (git-ignored): `.integration/evidence/rcp9/` (20 OFF probes `an-{t2j,t2m,t2l,t2n,t2o}/p/off/*.cmp.txt`, `3375-d44.after.cmp.txt`, `5641-d64.after.cmp.txt`, helper scripts `runq.sh` / `recmp.sh` / `hit.py`) and `.integration/evidence/score9/rcp9/`. The table is saved as `tools/integration/rcp9/score9-rcp9-vs-base.txt`.
+
+### Finding: lead 4 is four shapes, not one
+
+20 Scene OFF windows of the `ctl-hit:13@hit-animation` / `@move-animation` lead (T2J / T2L / T2M / T2N / T2O) were probed (`probe.sh` + `labels.py` / `sepairs.py`) and grouped by predecessor:
+
+| shape | windows | what the ROM does |
+|---|---|---|
+| A. forced-Struggle `BattleScript_NoMovesLeft` dismiss press | T2M s3375 d44 (+17), T2J s5641 d64 (+17); mass 100 + 17 | the "X has no moves left!\p" box is dismissed by the A tap that lands at commit +26 / +28, before the wait arrow shows (first glyph +3, arrow about +30). The engine waited for `NO_MOVES_MESSAGE_HOLD_AT = 29`, so it took the next tap, 17 frames later. (The earlier docs' "Toxic NotAffected then Recoil" attribution of 3375 d44 was wrong; it is this Struggle press.) |
+| B. Dig / Fly second-turn hit in OFF | T2J s3431 d15 -9, d19 -12; T2L s5096 d21 +4 | same family as the ON dig2 lead 1; left |
+| C. Future Sight hit | T2L s1609 d16 -8, d21 -7; T2M s5824 d3 -9 (then +14 / +15 / -8 at `FutureAttackEnd+0x18`) | left |
+| D. plain hit after a start head | -3 in 5-9 windows, -4, -5, -13, +6, SE 12 | engine message-cmd start frame varies (+9 / +11 / +13) against ROM `AtkString+0x1` at about +12, and the message duration is consistently ROM - 1; not ruled, left |
+
+So there is no single OFF hit-head rule; only A had a clear cause.
+
+### Recipe (A): measured, REGRESSES, NOT RECOMMENDED
+
+`NO_MOVES_MESSAGE_ACCEPT_AT = 26`: in `case "no-moves-message"` accept A / B once `elapsed >= 26` (was `NO_MOVES_MESSAGE_HOLD_AT = 29`), and `dismissedWaitCursorAge = max(-1, elapsed - 1 - HOLD_AT)`. The ROM replay harness had to wait for 26 too (`noMovesReadyAt`, ROM replays only; about 25 other tools copy the HOLD_AT wait and were not touched). No lab: `labCompare` cannot set PP, so a forced Struggle has no lab; the proof is the ROM probe re-comparison.
+
+- Probe re-comparison: T2M s3375 d44 and T2J s5641 d64 first rows exact (delta 0). 5641 d64 then shows later turn-end -3 steps that the +17 had masked (pre-existing).
+- Tests: `tests/enc276ForcedTurnNoMenu.test.ts` 7/7 with the new test, and the 80 test files importing `battleCommandPresentation` (1071 tests, `POKEBENCH_VITEST_MAX_WORKERS=2`) pass.
+- score9 (`SCORE9_HELDOUT=t2q score9.sh rcp9 both --tree 8601e463a`, base `final-9e930343e`; 0 extra / 0 missing in all cells): net WORSE.
+  - Better: T2M OFF s3375 mass 452 -> 354 (-98).
+  - Worse (all start at a Struggle window, the delta shifts by exactly +17 from the Struggle row on): T2 OFF s6568 +85 (-5 exact), T2Y OFF s3887 +51 (-3 exact), T2O OFF s2132 +136 (-8 exact), and T2W ON s2440 +170 (the bbk1 Struggle-after-Attract seed; the command seam is shared by ON and OFF, so ON moves too).
+  - Sums: OFF +174 (T2P..T2L 3,163 -> 3,337), ON +170 (20,482 -> 20,652). T2Q held-out and T2R, T2X, T2Z, T2V, T2U, T2T, T2S, T2L, T2N identical. T2J has no base in `final-9e930343e` (scored 4,967 ON / 1,023 OFF mass, ON 3,297 / OFF 607, no delta).
+
+Reading: the accept time is not a constant. The ROM accepts the dismissing A when the last glyph is typed, so it depends on the length of the Pokemon name in the box (3375 and 5641 are a 7-letter name pair; the four regressed seeds take the next A tap, 17 frames later, in the ROM). My hypothesis, NOT checked for lack of time: `accept = 3 + glyphs * k` from the box's own line text (`resolveNoMovesLeftMessageLines` already has it). A rule needs the per-glyph typing rate, one ROM probe per name length, and a rerun of the five seeds above (s3375, s5641, s6568, s3887, s2132, s2440) before any score9.
+
+### Left
+
+1. Name-length dependence of the Struggle accept time (above); the unconditional 26 is wrong for four seeds.
+2. Shapes B, C, D (about 400 of the 430 OFF mass); D is the largest and has no cause yet.
+3. T2J s5641 d64 later turn-end -3 steps.
+
+### Verification
+
+Tested code: temp commit `8601e463a` (recipe tree, srcTree `a7ab5f06e`); reverted by the next commit, `git diff 9e930343e -- src tests` empty. No `npm test`, build or census was run. No ledgers were edited.
+
+PAPERCUT: `labCompare.sh` cannot set PP, so forced-Struggle shapes have no lab and only ROM probes can prove them.
+PAPERCUT: about 25 tools under `tools/integration/` carry a copy-pasted `phaseElapsed >= NO_MOVES_MESSAGE_HOLD_AT` wait, so an engine constant change in the no-moves box needs a harness edit per tool or it silently has no effect.
+PAPERCUT: `.integration/evidence/t2j1/t2*` symlinks pointed into a deleted worktree (probe failed with "missing .../3431-off.drive.json"); evidence should link to the main checkout, not a worktree.
+PAPERCUT: `rank2` names windows by the move that follows, not by the script cause (`NoMovesLeft`), so Struggle windows were hidden inside "hit" leads for a day.
+PAPERCUT: `score9.sh --table` output has no per-seed delta; finding the changed seed meant diffing each `cmp.json` by hand (`cmp.json` rows do carry `romFrame - engineFrame`, so a `--changed-seeds BASE` option would be cheap).

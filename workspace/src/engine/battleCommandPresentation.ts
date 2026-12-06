@@ -373,8 +373,6 @@ export const FORFEIT_MESSAGE_TEXT = `${FORFEIT_MESSAGE_PLAYER_NAME} forfeited th
  */
 export const NO_MOVES_MESSAGE_FIRST_GLYPH_AT = 3;
 export const NO_MOVES_MESSAGE_HOLD_AT = 29;
-/** rcp9: the ROM accepts the dismissing A once the last glyph is typed, before the wait ▼ first shows (T2M s3375 d44 press +26, T2J s5641 d64 press +28; a 7-letter name). */
-export const NO_MOVES_MESSAGE_ACCEPT_AT = 26;
 export const NO_MOVES_DISMISS_HOLD_FRAMES = 9;
 /** hse2: Scene OFF reaches the used-move print 17 frames after the dismissing press in the ROM drive (T2 s7682 / s6568 / s2230), one before the 18 the shared hold gave. */
 export const NO_MOVES_DISMISS_HOLD_OFF_FRAMES = NO_MOVES_DISMISS_HOLD_FRAMES - 1;
@@ -777,12 +775,12 @@ export function advanceBattleCommandPresentation(
     case "no-moves-message": {
       const elapsed = state.lifecycle.phaseElapsed + 1;
       if (
-        elapsed >= NO_MOVES_MESSAGE_ACCEPT_AT
+        elapsed >= NO_MOVES_MESSAGE_HOLD_AT
         && (newKeys.has("A") || newKeys.has("B"))
         && state.forcedMove !== null
       ) {
         playSelectSe(); // snd1: "has no moves left!\p", the same text.c page wait
-        const forcedMove = Object.freeze({ ...state.forcedMove, dismissedWaitCursorAge: Math.max(-1, elapsed - 1 - NO_MOVES_MESSAGE_HOLD_AT) });
+        const forcedMove = Object.freeze({ ...state.forcedMove, dismissedWaitCursorAge: elapsed - 1 - NO_MOVES_MESSAGE_HOLD_AT });
         return withLifecycle(state, "submitting", 0, {
           forcedMove,
           pendingDecision: forcedMove.decision,
