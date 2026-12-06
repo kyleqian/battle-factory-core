@@ -5301,11 +5301,18 @@ const SUBSTITUTE_COST_HP_TIMING = Object.freeze({ minimumFrames: 0, tailFrames: 
  */
 const SPIKES_FAINT_HP_TAIL_FRAMES = 11;
 const SPIKES_FAINT_HP_TIMING = Object.freeze({ minimumFrames: 0, tailFrames: SPIKES_FAINT_HP_TAIL_FRAMES } as const);
+/**
+ * wtk1 (ROM lab wtk1-absorbrain-on, T2I s2704 d16): `BattleScript_MoveHPDrain`'s `attackstring; pause B_WAIT_TIME_SHORT; orword; healthbarupdate; datahpupdate; printstring` runs the bar only after the pause: the
+ * "restored its HP" glyph is the pause's 34 rows + the bar + 3 after the attack print's release (ROM 3595 -> bar 3629 -> `datahpupdate` 3680 -> glyph 3683; the engine's hp command had the bar + 3 and no pause).
+ */
+const MOVE_HP_DRAIN_PAUSE_ROWS = 34;
+const MOVE_HP_DRAIN_HP_TIMING = Object.freeze({ minimumFrames: 0, tailFrames: HP_PRINT_TAIL_FRAMES + MOVE_HP_DRAIN_PAUSE_ROWS } as const);
 function hpPrintTailTiming(event: BattleKernelSemanticEvent, events?: readonly BattleKernelSemanticEvent[], index?: number): BattleHpTiming {
   const programCounter = event.provenance?.programCounter;
   if (programCounter === undefined) return HP_TIMING;
   if (event.provenance?.sourceLabel === "BattleScript_SpikesOnFaintedBattler" && BATTLE_SCRIPT_PROGRAM.instructions[programCounter + 1]?.opcodeName === "B_SCR_OP_CALL") return SPIKES_FAINT_HP_TIMING;
   const at = (offset: number) => BATTLE_SCRIPT_PROGRAM.instructions[programCounter + offset]?.opcodeName;
+  if (event.provenance?.sourceLabel === "BattleScript_MoveHPDrain" && at(0) === "B_SCR_OP_DATAHPUPDATE" && at(1) === "B_SCR_OP_PRINTSTRING") return MOVE_HP_DRAIN_HP_TIMING;
   if (at(0) === "B_SCR_OP_DATAHPUPDATE" && at(-1) === "B_SCR_OP_HEALTHBARUPDATE") {
     if (at(-2) === "B_SCR_OP_ORWORD" && at(-3) === "B_SCR_OP_WAITANIMATION" && at(-4) === "B_SCR_OP_ATTACKANIMATION" && at(1) === "B_SCR_OP_COPYARRAY") return PAIN_SPLIT_ATTACKER_HP_TIMING;
     if (at(-2) === "B_SCR_OP_COPYARRAY" && at(-3) === "B_SCR_OP_DATAHPUPDATE" && at(1) === "B_SCR_OP_PRINTSTRING") return PAIN_SPLIT_TARGET_HP_TIMING;

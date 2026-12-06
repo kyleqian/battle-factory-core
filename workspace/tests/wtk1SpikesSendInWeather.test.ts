@@ -1,4 +1,4 @@
-// wtk1: a faint replacement's Spikes hit (no 28-row floor, glyph bar + 12) and the damaging-weather line 16 rows behind its print (Scene ON labs exact; OFF +1).
+// wtk1: Water Absorb's MoveHPDrain pause (34 rows before the bar) and a faint replacement's Spikes hit (no 28-row floor, glyph bar + 12) and the damaging-weather line 16 rows behind its print (Scene ON labs exact; OFF +1).
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import "../src/engine/monPicPixelsInstall.ts";
@@ -37,5 +37,10 @@ describe("wtk1: Spikes on a faint replacement, then the damaging-weather line", 
   });
   it("wtk1-spikeshail-off: Spikes glyph ROM 4202 (engine +1), the weather command at 4296, its glyph 16 rows later = ROM 4311 + 1", { timeout: 180_000 }, () => {
     expect(messageStarts("wtk1-spikeshail-off", "off", [4203, 4296])).toEqual([{ type: "message", start: 4203 }, { type: "message", start: 4296 }]);
+  });
+  it("wtk1-absorbrain-{on,off}: MoveHPDrain's attack print 3573 and restored-HP glyph 3683 (ROM rows, both scenes)", { timeout: 180_000 }, () => {
+    for (const [name, scene] of [["wtk1-absorbrain-on", "on"], ["wtk1-absorbrain-off", "off"]] as const) {
+      expect(messageStarts(name, scene, [3573, 3683])).toEqual([{ type: "message", start: 3573 }, { type: "message", start: 3683 }]);
+    }
   });
 });
