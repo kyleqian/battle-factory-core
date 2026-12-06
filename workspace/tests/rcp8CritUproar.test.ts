@@ -31,7 +31,7 @@ function commandRows(name: string, scene: "on" | "off", seed: number): Array<{ t
 }
 
 type Row = [kind: string, label: string, extra?: Record<string, unknown>];
-const events = (rows: Row[]) => rows.map(([kind, sourceLabel, extra], sequence) => ({ sequence, payload: { kind, ...extra }, provenance: { sourceLabel, instructionExecution: sequence } })) as never;
+const events = (rows: Row[]) => rows.map(([kind, sourceLabel, extra], sequence) => ({ sequence, payload: { kind, ...extra }, provenance: { sourceLabel, instructionExecution: sequence } })) as any[];
 const HIT = "BattleScript_HitFromAtkAnimation";
 const crit: Row = ["message", HIT, { messageId: "STRINGID_CRITICALHIT" }];
 

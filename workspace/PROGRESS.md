@@ -5,6 +5,14 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-12-06 — hic8 (ts lane worker): Scene ON held-item heal SE 152, two shapes landed
+- **State:** `38d92902c` heal after a StatDown print lead 5 (bsr3-sbell-on mass 20 -> 0); `5fb0b93d1` end-turn Leftovers after a Baton Pass send-in lead -4 (new hic8-bpass-on 105 -> 10, OFF exact). score9: 0 / 0, ON T2J -115, T2L -100, T2O -20, rest +0; census digest identical (sound: Wish seeds + 97 / 124 / 136 / 179).
+- **Next:** White Herb -> stat-berry raise (+6, T2O 9300 d7) needs a lab; T2N 3937 d13 / 3143 d6 unprobed. Details in the "hic8" section of `docs/aud251-s11-scoreboard-refresh.md`.
+
+## 2026-12-06 — rec9 (ts lane worker): rcp7 (a) and rcp8 landed
+- **State:** `f61100e93` rcp7 (a) Wish heal +4 ON / +14 OFF; `b185d526f` + `cae61b3fe` rcp8 crit -> Uproar print +4 (both scenes). score9 vs final-9e930343e: 0 / 0 everywhere, T2L ON 2,510 -> 2,312, T2T ON -12, T2Q / T2J / OFF mass unchanged; census digest identical (sound only seeds 19 / 100 / 148); typecheck, importer set, `test:gate` green.
+- **T2L OFF exact -3:** seed 1364 d16 only, mass-neutral: a masked +4 in an Uproar's later turn (PrintUproarOverTurns print -> next hit SE) uncovered, not a recipe regression. Next: that tail lead, rcp8's Spark / Iron Tail / Seismic Toss re-labs; details in `docs/aud251-s11-scoreboard-refresh.md` "rec9".
+
 ## 2026-12-06 — CAX31 daily run (supervisor, Opus 5.5, 2026-12-05 13:30 -> 2026-12-06 05:30 UTC): wind-down: one battle-rule fix from the round hunt, Bone Rush drawn and heard (sound parity on every corpus), held-out T2Q sound timing down 29 % ON
 
 - **State:** master clean, no push. **No DEFERRED items.** Final engine `9e930343e` (later commits: docs / tools / recipes only). **ENGINE_BUILD `eb-c46b9de554f5ec97`** (dist-lib of `9e930343e`; tell the website).

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# tl1 score9: score the T2 corpora (t2 .. t2s, t2p, t2r, t2q, t2n, t2o, t2m, t2l, t2j) on a frozen snapshot of the tree, detached, one command.
+# tl1 score9: score the T2 corpora (t2 .. t2s, t2p, t2r, t2q, t2n, t2o, t2m, t2l, t2j, t2i) on a frozen snapshot of the tree, detached, one command.
 #   score9.sh NAME [on|off|both] [--corpora t2,t2x,...] [--base-json FILE | --base NAME] [--fresh] [--tree REF | --live]   start (returns at once; both = ON and OFF queues side by side)
 #   score9.sh --wait NAME [SECONDS] [--base-json FILE | --base NAME]   poll (<= 540 s): exit 0 done, 1 failed / dead, 2 still running (call it again); on done / failed prints the mass table (with a base: the delta table)
 #   score9.sh --status NAME              non-blocking (returns at once, exit 0; 1 = unknown NAME): state, driver alive/dead, per-cell done / running / FAILED / DEAD / pending;  score9.sh --table NAME [--base-json FILE | --base NAME]  re-render the totals table
@@ -19,6 +19,8 @@
 #   T2O (key t2o, dir t2o1/corpus, drawn 2026-12-04 by t2o1/{drawSeeds.py,runq.sh}, random.Random(20261210)): a second fresh TUNING corpus, same rules as T2N (default in t2q mode; seed count = its seeds-file line count); a fourth sum "incl. T2P + T2N + T2O" appears when T2O is scored.
 #   T2M (key t2m, dir t2m1/corpus, drawn 2026-12-05 by t2m1/{drawSeeds.py,runq.sh}, random.Random(20261211)): a third fresh TUNING corpus, same rules (default in t2q mode; seed count = its seeds-file line count); a fifth sum "incl. T2P + T2N + T2O + T2M" appears when T2M is scored.
 #   T2L (key t2l, dir t2l1/corpus, drawn 2026-12-05 by t2l1/{drawSeeds.py,runq.sh}, random.Random(20261212)): a fourth fresh TUNING corpus, same rules (default in t2q mode; seed count = its seeds-file line count); a sixth sum "incl. T2P + T2N + T2O + T2M + T2L" appears when T2L is scored.
+#   CORPUS REGISTRY (t2i1): the corpus keys, dirs, expected seed counts and groups live in tools/integration/score9/corpora.tsv (read by corpora.py); a new draw is ONE appended `fresh` line there.
+#   T2I (key t2i, dir t2i1/corpus, drawn 2026-12-06 by t2i1/{drawSeeds.py,runq.sh}, random.Random(20261214)): a sixth fresh TUNING corpus, same rules; an eighth sum appears when T2I is scored.
 #   T2J (key t2j, dir t2j1/corpus, drawn 2026-12-05 by t2j1/{drawSeeds.py,runq.sh}, random.Random(20261213)): a fifth fresh TUNING corpus, same rules (default in t2q mode; seed count = its seeds-file line count); a seventh sum "incl. T2P + T2N + T2O + T2M + T2L + T2J" appears when T2J is scored.
 # A finished cell is skipped on a re-run of the same NAME (--fresh redoes everything); a cell FAILS when a seed dropped (aligned count != 25 / 24 for T2, 1 for T2P, 23 for T2R, 16 for T2Q, 12 elsewhere) or a replay failed.
 set -u
@@ -27,12 +29,17 @@ alive() { kill -0 "$(cat "$1" 2>/dev/null || echo 999999999)" 2>/dev/null; }
 HERE=tools/integration/score9
 HELDOUT=${SCORE9_HELDOUT:-t2r}; HELDOUT=${HELDOUT,,}
 case $HELDOUT in t2r|t2q) ;; *) echo "SCORE9_HELDOUT must be t2r or t2q (got $HELDOUT)" >&2; exit 2 ;; esac
-ALL=t2,t2x,t2y,t2z,t2w,t2v,t2u,t2t,t2s,t2p,t2r; [ "$HELDOUT" = t2q ] && ALL=$ALL,t2q,t2n,t2o,t2m,t2l,t2j  # t2n (t2n1, tuning, drawn 2026-12-04): default only in t2q mode; in t2r mode add it with --corpora
+# corpus registry: tools/integration/score9/corpora.tsv (pure bash here; every driver / scene / cell re-reads it, a python start per level raced the status test)
+declare -A DIR EXP; ALL=""
+while IFS=$'\t' read -r k d e g; do
+  case $k in ""|\#*) continue ;; esac
+  DIR[$k]=$d; EXP[$k]=$e
+  case $g in base|one|main) ALL=${ALL:+$ALL,}$k ;; held|fresh) [ "$HELDOUT" = t2q ] && ALL=${ALL:+$ALL,}$k ;; esac
+done < "$HERE/corpora.tsv"
 M=${SCORE9_EVIDENCE:-}
 if [ -z "$M" ]; then M=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null); M=${M%/.git}/workspace/.integration/evidence; fi
 [ -d "$M/t2n" ] || M=/srv/pokebench/pokeemerald-factory-core/workspace/.integration/evidence
-declare -A DIR=([t2]=t2n [t2x]=t2x1/corpus [t2y]=t2y1/corpus [t2z]=t2z1/corpus [t2w]=t2w1/corpus [t2v]=t2v1/corpus [t2u]=t2u1/corpus [t2t]=t2t1/corpus [t2s]=t2s1/corpus [t2p]=t2p1/corpus [t2r]=t2r1/corpus [t2q]=t2q1/corpus [t2n]=t2n1/corpus [t2o]=t2o1/corpus [t2m]=t2m1/corpus [t2l]=t2l1/corpus [t2j]=t2j1/corpus)
-expect() { case $1 in t2) [ "$2" = on ] && echo 25 || echo 24 ;; t2p) echo 1 ;; t2r) echo 23 ;; t2q) echo 16 ;; t2n) grep -c . "$M/t2n1/corpus/$2.seeds" 2>/dev/null || echo 28 ;; t2o) grep -c . "$M/t2o1/corpus/$2.seeds" 2>/dev/null || echo 28 ;; t2m) grep -c . "$M/t2m1/corpus/$2.seeds" 2>/dev/null || echo 28 ;; t2l) grep -c . "$M/t2l1/corpus/$2.seeds" 2>/dev/null || echo 28 ;; t2j) grep -c . "$M/t2j1/corpus/$2.seeds" 2>/dev/null || echo 28 ;; *) echo 12 ;; esac; }
+expect() { local e=${EXP[$1]}; case $e in seeds) grep -c . "$M/${DIR[$1]}/$2.seeds" 2>/dev/null || echo 28 ;; */*) [ "$2" = on ] && echo "${e%/*}" || echo "${e#*/}" ;; *) echo "$e" ;; esac; }
 out() { echo ".integration/evidence/score9/$1"; }
 SNAP_PATHS="src tools/audio tools/integration package.json tsconfig.json"
 resolve_base() {  # NAME -> absolute totals.json of an earlier run (this tree's evidence first, then the main checkout's)
