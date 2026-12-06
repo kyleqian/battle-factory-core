@@ -2897,6 +2897,18 @@ function endTurnTickAfterYawnSleepRows(events: readonly BattleKernelSemanticEven
   return index > 0 && events[index - 1]!.provenance?.sourceLabel === YAWN_MAKES_ASLEEP_SCRIPT ? END_TURN_TICK_AFTER_YAWN_SLEEP_ROWS : 0;
 }
 /**
+ * slp2 (ROM labs slp2-nmtick-{on,off}, T2J s5641 d2 / d10, T2L s2144 d19): the end-turn Nightmare tick (`BattleScript_NightmareTurnDmg`) after the sleeper's own `BattleScript_MoveUsedIsAsleep` head
+ * (print / status animation, then MoveEnd) opens its print 10 rows (Scene ON) / 8 rows (Scene OFF) after the engine's last head command ends: ON print -10 / SE 121 -10, OFF print -8.
+ */
+const NIGHTMARE_TICK_AFTER_ASLEEP_HEAD_ROWS_ON = 10;
+const NIGHTMARE_TICK_AFTER_ASLEEP_HEAD_ROWS_OFF = 8;
+function nightmareTickAfterAsleepHeadRows(events: readonly BattleKernelSemanticEvent[], index: number, sceneOn: boolean): number {
+  if (events[index]!.provenance?.sourceLabel !== "BattleScript_NightmareTurnDmg") return 0;
+  let back = index - 1;
+  while (events[back]?.payload.kind === "set-battler-sprite-visibility") back -= 1;
+  return events[back]?.provenance?.sourceLabel === "BattleScript_MoveUsedIsAsleep" ? (sceneOn ? NIGHTMARE_TICK_AFTER_ASLEEP_HEAD_ROWS_ON : NIGHTMARE_TICK_AFTER_ASLEEP_HEAD_ROWS_OFF) : 0;
+}
+/**
  * wtk1 (ROM labs wtk1-spikes{hail,sand}-{on,off}, T2I s9308 d18): the damaging-weather line after a faint replacement's Spikes print. `PrintHurtBySpikes`'s `waitmessage` returns through `tryfaintmon` x2,
  * `SendOutNew`'s end, `FaintedMonEnd` and the end-turn state machine into `DamagingWeatherContinues`: its glyph (and the whole hail / sandstorm tail behind it) sat 16 rows after the Spikes print's
  * hold in the ROM (both scenes, relative to the Spikes glyph) where the engine's chain presented none of them.
@@ -2926,6 +2938,8 @@ function endTurnChainLeadRows(events: readonly BattleKernelSemanticEvent[], inde
   if ((label === "BattleScript_PoisonTurnDmg" || label === "BattleScript_BurnTurnDmg") && endTurnPrintFollowsLeechSeedPrint(events, index)) return END_TURN_PRINT_AFTER_LEECH_SEED_PRINT_ROWS;
   const tickAfterYawn = endTurnTickAfterYawnSleepRows(events, index);
   if (tickAfterYawn > 0) return tickAfterYawn;
+  const nightmareAfterHead = nightmareTickAfterAsleepHeadRows(events, index, sceneOn);
+  if (nightmareAfterHead > 0) return nightmareAfterHead;
   const tickAfterWeather = sceneOn ? endTurnTickAfterWeatherAnimationRows(events, index) : 0;
   if (tickAfterWeather > 0) return tickAfterWeather;
   const tickAfterHp = endTurnTickAfterHpLeadRows(events, index, sceneOn);
