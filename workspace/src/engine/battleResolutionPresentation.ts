@@ -11864,7 +11864,7 @@ function endsInWeatherDamage(previous: BattleResolutionSegment | undefined): boo
  * the engine's fixed handoff leaves 118: the foe's first print and every row of the turn were 6-17 rows early. A semi-invulnerable charge (Dig / Fly / Dive / Bounce: the release turn's mon is
  * still hidden) is exact already (chg4-dig-lightscreen-on, glyph -> foe print 109 in both) and keeps its rows.
  */
-const CHARGE_RELEASE_FOE_FIRST_LEAD_ROWS = 9;
+const CHARGE_RELEASE_FOE_FIRST_LEAD_ROWS = 7;
 function foeFirstChargeTurnBefore(previous: BattleResolutionSegment | undefined): boolean {
   const events = previous?.events ?? [];
   const charge = events.findIndex((event) => event.payload.kind === "message" && event.provenance?.sourceLabel === "BattleScriptFirstChargingTurn");
