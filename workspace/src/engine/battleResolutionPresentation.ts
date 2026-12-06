@@ -2892,7 +2892,7 @@ export function weatherPrintAfterConfusionCureBerryLeadRows(events: readonly Bat
 const END_TURN_TICK_AFTER_YAWN_SLEEP_ROWS = 7;
 function endTurnTickAfterYawnSleepRows(events: readonly BattleKernelSemanticEvent[], index: number): number {
   const label = events[index]!.provenance?.sourceLabel;
-  if (label !== "BattleScript_PoisonTurnDmg" && label !== "BattleScript_BurnTurnDmg") return 0;
+  if (label !== "BattleScript_PoisonTurnDmg" && label !== "BattleScript_BurnTurnDmg" && label !== MON_TOOK_FUTURE_ATTACK_SCRIPT) return 0;
   return index > 0 && events[index - 1]!.provenance?.sourceLabel === YAWN_MAKES_ASLEEP_SCRIPT ? END_TURN_TICK_AFTER_YAWN_SLEEP_ROWS : 0;
 }
 /**
