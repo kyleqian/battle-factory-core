@@ -201,7 +201,7 @@ describe("hit1: ordinary play (the soak's seeded player, Scene ON)", () => {
     expect(hits(rows, SE_M_ROCK_BLAST, 131).slice(0, 1).map((h) => [h.second, h.eff])).toEqual([[27, 80]]);
   }, 120000);
 
-  it("seed 25: Fury Swipes hits 2-5 put the effectiveness SE 40 rows after SE_M_SCRATCH, as the ROM (ours was 33: the first hit's lead rows were subtracted)", () => {
+  it("seed 31: Fury Swipes hits 2-5 put the effectiveness SE 40 rows after SE_M_SCRATCH, as the ROM (ours was 33: the first hit's lead rows were subtracted)", () => {
     const SE_M_SCRATCH = 155;
     const scratchHits = (r: readonly Row[]) => {
       const ses = r.filter((x) => x.se !== undefined);
@@ -212,8 +212,9 @@ describe("hit1: ordinary play (the soak's seeded player, Scene ON)", () => {
         return eff === undefined ? [] : [eff.frame - x.frame];
       });
     };
-    const rows = play(25, "winning-swap", (r) => scratchHits(r).length >= 5, 30000);
-    // ROM (frame catcher b/s25-ws): 40 on every hit. rec7 / rcp2 b put Fury Swipes (154) in the shape-A set, so hit 1's SE_M_SCRATCH no longer plays 9 rows early
+    const rows = play(31, "winning-swap", (r) => scratchHits(r).length >= 5, 40000);
+    // cnf5 re-pin: seed 25's play passes a Thrash fatigue after a faint send-in whose SE 176 now sits on the ROM's row (8 rows earlier, lab cnf5-thr-s2-on), so its later battles differ and it no longer reaches a Fury Swipes
+    // (the ROM's 40 below is the same rule: seed 31 / 33 of the same policy show 40 x5). ROM (frame catcher b/s25-ws): 40 on every hit. rec7 / rcp2 b put Fury Swipes (154) in the shape-A set, so hit 1's SE_M_SCRATCH no longer plays 9 rows early
     // (it read 49 on the pre-lead sound clock, docs/hit1-move-hit-timing.md): hit 1 is the ROM's 40 as well.
     expect(scratchHits(rows).slice(0, 5)).toEqual([40, 40, 40, 40, 40]);
   }, 120000);

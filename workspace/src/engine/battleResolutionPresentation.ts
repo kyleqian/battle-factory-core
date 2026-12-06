@@ -5635,6 +5635,15 @@ const THRASH_CONFUSES_SCRIPT = "BattleScript_ThrashConfuses";
 const SYNCHRONIZE_ACTIVATES_SCRIPT = "BattleScript_SynchronizeActivates";
 const THRASH_CONFUSES_SE_LEAD_ROWS = 8;
 const THRASH_CONFUSES_PRINT_EXTRA_ROWS = 2;
+/** cnf5 (lab cnf5-thr-s2-on, T2M s4963 d16): a faint (its print, the send-in) between the last hit's hp change and the animation puts the ROM's launch on the script's own rows, not rcp2's + 8; a hit's own crit / effectiveness print keeps the 8 (T2S s6683, T2O s6299 / s7658). */
+function thrashConfusesAfterFaint(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  for (let i = index - 1; i >= 0; i -= 1) {
+    const kind = events[i]!.payload.kind;
+    if (kind === "hp-change") return false;
+    if (kind === "faint-animation") return true;
+  }
+  return false;
+}
 const THRASH_CONFUSES_OWN_HIT_EXTRA_ROWS = -2;
 /**
  * sse1 (Scene OFF; T2X s4037 d6 / d20 / d29 / d33, s7289 d6; labs sse1-sb-* / sse1-bry-*): a hit's `datahpupdate`, the two MoveEnd rows, then a stat raise that is the turn's next script: Speed Boost's
@@ -10403,7 +10412,7 @@ export function projectBattleResolutionCommands(
       if (animation !== null) {
         const gate = statusAnimationSeGate(events, index);
         const thrashConfusesAnimation = event.provenance?.sourceLabel === THRASH_CONFUSES_SCRIPT;
-        const seGate = gate > 0 ? gate : yawnSleepAnimationLeadRows(event) + (thrashConfusesAnimation ? THRASH_CONFUSES_SE_LEAD_ROWS : 0) + cuteCharmAfterRecoilRows(events, index) + swaggerNoStatPrintConfusionRows(events, index);
+        const seGate = gate > 0 ? gate : yawnSleepAnimationLeadRows(event) + (thrashConfusesAnimation && !thrashConfusesAfterFaint(events, index) ? THRASH_CONFUSES_SE_LEAD_ROWS : 0) + cuteCharmAfterRecoilRows(events, index) + swaggerNoStatPrintConfusionRows(events, index);
         const faintPoison = event.provenance?.sourceLabel === "BattleScript_MoveEffectPoison" && endsAfterFaintPrint(commands);
         commands.push(Object.freeze({
           type: "status-animation",
