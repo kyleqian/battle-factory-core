@@ -5,6 +5,10 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-12-06 — wtk1 (ts lane worker): faint-send-in Spikes / Water Absorb drain leads
+- **State:** `ff2547ded` Spikes-on-faint hp no 28 floor (tail 11) + the weather line 16 rows after its print (spikeshail-on 84 -> 0, spikessand-on 21 -> 0); `6331b5ab5` MoveHPDrain pause 34 (absorbrain-off 34 -> 0); `40f6cec24` spk1 Intimidate return trim 2. Census eventsDigest identical 200/200 both scenes; gate green; ~340 of 456 importer files green.
+- **Next:** `score9.sh --wait wtk1 --base wtk1base` (final run was still going at the cap: 15/36 cells done, identical to base); r_05..r_08 of the importer set; Rain / Sun after a Spikes print and T2I 4456 d5 unlabelled. See the "wtk1" section of `docs/aud251-s11-scoreboard-refresh.md`.
+
 ## 2026-12-06 — hic8 (ts lane worker): Scene ON held-item heal SE 152, two shapes landed
 - **State:** `38d92902c` heal after a StatDown print lead 5 (bsr3-sbell-on mass 20 -> 0); `5fb0b93d1` end-turn Leftovers after a Baton Pass send-in lead -4 (new hic8-bpass-on 105 -> 10, OFF exact). score9: 0 / 0, ON T2J -115, T2L -100, T2O -20, rest +0; census digest identical (sound: Wish seeds + 97 / 124 / 136 / 179).
 - **Next:** White Herb -> stat-berry raise (+6, T2O 9300 d7) needs a lab; T2N 3937 d13 / 3143 d6 unprobed. Details in the "hic8" section of `docs/aud251-s11-scoreboard-refresh.md`.
