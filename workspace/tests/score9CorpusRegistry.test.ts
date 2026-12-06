@@ -21,6 +21,8 @@ describe("score9 corpus registry", () => {
     const all = (h: string) => run("python3 tools/integration/score9/corpora.py all", process.cwd(), { SCORE9_HELDOUT: h }).stdout.trim().split(",");
     expect(all("t2r")).toEqual(["t2", "t2x", "t2y", "t2z", "t2w", "t2v", "t2u", "t2t", "t2s", "t2p", "t2r"]);
     expect(all("t2q")).toEqual([...all("t2r"), "t2q", ...fresh]);
+    expect(rows.filter((r) => r[3] === "heldx").map((r) => r.slice(0, 3))).toEqual([["t2h", "t2h1/corpus", "seeds"]]);
+    expect([...all("t2r"), ...all("t2q")]).not.toContain("t2h");
   });
 
   it("table.py derives ORDER / FRESH / EXPECT from the registry", () => {
@@ -35,14 +37,16 @@ describe("score9 corpus registry", () => {
     expect(t2).toEqual({ on: 25, off: 24 });
     expect(t2r.on).toBe(23);
     expect(t2q.off).toBe(16);
+    const h = run(`python3 -c "import sys; sys.path.insert(0, 'tools/integration/score9'); import table; print(table.HELDX, 't2h' in table.EXPECT, 't2h' in table.FRESH)"`, process.cwd());
+    expect(h.stdout.trim()).toBe("['t2h'] False False");
   });
 
-  it("one appended registry line makes score9 score a new corpus and table.py add its cumulative sum", () => {
+  const fakeWorkspace = (extraRow: string, corpusDir: string) => {
     const root = mkdtempSync(join(tmpdir(), "score9-reg-"));
     const w = join(root, "workspace");
     for (const d of ["tools/integration/score9", "tools/integration/t2u1", "src", "node_modules"]) mkdirSync(join(w, d), { recursive: true });
     for (const f of ["score9.sh", "table.py", "corpora.py", "corpora.tsv"]) copyFileSync(join(SRC, f), join(w, "tools/integration/score9", f));
-    appendFileSync(join(w, "tools/integration/score9/corpora.tsv"), "t2zz\tt2zz1/corpus\tseeds\tfresh\n");
+    appendFileSync(join(w, "tools/integration/score9/corpora.tsv"), extraRow);
     writeFileSync(
       join(w, "tools/integration/t2u1/score.sh"),
       '#!/usr/bin/env bash\nprintf "== Scene ON: 3 aligned seeds\\nTOTAL 10 2 0 0 5\\n" > "$T2U1_OUT/$1-$2-scoreboard.txt"\n',
@@ -52,12 +56,17 @@ describe("score9 corpus registry", () => {
     writeFileSync(join(w, "src/marker.txt"), "1\n");
     const ev = join(root, "evidence");
     mkdirSync(join(ev, "t2n"), { recursive: true });
-    mkdirSync(join(ev, "t2zz1/corpus"), { recursive: true });
-    writeFileSync(join(ev, "t2zz1/corpus/on.seeds"), "1\n2\n3\n");
+    mkdirSync(join(ev, corpusDir), { recursive: true });
+    writeFileSync(join(ev, corpusDir, "on.seeds"), "1\n2\n3\n");
     const env = { SCORE9_EVIDENCE: ev, SCORE9_POLL: "0.2", GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" };
-    let r = run("git init -q . && git add -A && git commit -q -m one", root, env);
-    expect(r.status, r.stderr).toBe(0);
-    r = run("bash tools/integration/score9/score9.sh reg1 on --corpora t2zz", w, env);
+    const r0 = run("git init -q . && git add -A && git commit -q -m one", root, env);
+    expect(r0.status, r0.stderr).toBe(0);
+    return { w, env };
+  };
+
+  it("one appended registry line makes score9 score a new corpus and table.py add its cumulative sum", () => {
+    const { w, env } = fakeWorkspace("t2zz\tt2zz1/corpus\tseeds\tfresh\n", "t2zz1/corpus");
+    let r = run("bash tools/integration/score9/score9.sh reg1 on --corpora t2zz", w, env);
     expect(r.status, r.stderr).toBe(0);
     r = run("bash tools/integration/score9/score9.sh --wait reg1 60", w, env);
     expect(r.status, r.stdout + r.stderr).toBe(0);
@@ -66,5 +75,16 @@ describe("score9 corpus registry", () => {
     r = run("bash tools/integration/score9/score9.sh reg2 on --corpora t2nope", w, env);
     expect(r.status).toBe(2);
     expect(r.stderr).toContain("unknown corpus t2nope");
+  });
+
+  it("T2H (group heldx) is held out: scored only with --corpora, totals only, in no tuning sum", () => {
+    const { w, env } = fakeWorkspace("", "t2h1/corpus");
+    for (const h of ["t2r", "t2q"]) {
+      const r = run(`bash tools/integration/score9/score9.sh h-${h} on --corpora t2h && bash tools/integration/score9/score9.sh --wait h-${h} 60`, w, { ...env, SCORE9_HELDOUT: h });
+      expect(r.status, r.stdout + r.stderr).toBe(0);
+      expect(r.stdout).toContain("T2H (3) held out | ON");
+      expect(r.stdout).toContain("| T2H (3) held out | ON | 10 | 2 | 0 | 0 | 5 |");
+      expect(r.stdout).not.toContain("tuning corpora");
+    }
   });
 });
