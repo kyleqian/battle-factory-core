@@ -1076,3 +1076,37 @@ Step hic8, ts lane, main tree. Found with `t2j1/labels.py` on the probe cmp.txt 
 - T2O 9300 d7 (+6) and T2J 4649 d0: a stat-raise berry (`BerryStatRaiseEnd2+0x7`, SE 152) chained after a White Herb in the same MoveEnd loop. The ROM needs lead 8 against the engine's restart 15, but bsr3-wh-on's engine run does not reproduce the ROM's Endure hit (1 of 21 SEs, `wh0` in the evidence dir) so there is no ON lab; a shape-C lab needs a different move set. No cmp.txt exists for T2J 4649.
 - T2N 3937 d13 (+3) and T2N 3143 d6 (-5): no first-row probe (3937 has no cmp.txt, 3143 only d17 / d26), so whether they are carried offsets is unknown.
 - Icy Wind rows outside the T2J / T2L / T2O windows above are covered by the same StatDown rule but were not individually re-probed.
+
+## slp2 (2026-12-06, integration worker): asleep head after a weather move and the end-turn Nightmare tick (t2i1 leads 6 and 8, ISSUES #219)
+
+**Window check** (first changed rows with `tools/integration/t2i1/firstrows.txt` / the probes' `cmp.txt`):
+- **T2I 9308 d4 (-9)**: the first changed row is the head itself after a Hail / Sandstorm move's message (`MoveWeatherChange+8` -> MoveEnd -> `MoveUsedIsAsleep`): a real head error, landed below.
+- **T2J 4456 d48..d50 (+3 / +6 / +8)**: the ItemHealHP_End2 -> `NoMovesLeft` -> head chain. `labCompare` cannot set PP, so no NoMovesLeft lab can be built (PAPERCUT). Not changed.
+- **T2J 4456 d15 / d23 / d26 / d29 and the -8..-13 x8 windows**: the head row itself is exact in the window's own frame (d15: ROM head print 11 / SE 197 106, ENG 10 / 106); the offset comes from the earlier turn-end / press phase (SE 5 presses ENG -13 / -6 / -3 against ROM -9 / -4 / -2 / 0), i.e. a carried offset, not a head error. The lab `slp2-digheal-on` (seed 3 variant, foe asleep, player Dig, Leftovers) reproduces the shape: the head after the Leftovers heal is -2 print / SE exact in turn 2, and the first changed row of the Dig turn is the **end-turn Leftovers print after the charge turn, -11** (`ItemHealHP_Ret+0xa`); the locked head after it is -8 / -6 only because it carries that. That row is Dig / two-turn plus held-item heal territory (excluded here: wtk1, dig4, lst3, hic7 / hic8) so it is **left** (below).
+- **T2L 8070 d10 (+3)**: Focus Punch set-up then Sandstorm user's head; `slp1-asleep-focuspunch-on` already shows the +1 / +3, slp1's Left item 3. Left.
+
+**Labs** (`tools/integration/slp2/mklabs.py` -> `tools/battle-lab/slp2-{nmtick,wxhead,digheal}-{on,off}.json` from `hbt1-asleep-foe-on.json`; `labCompare.sh --match-damage`, seeds 31 nmtick / 1 wxhead / 8 digheal):
+
+| lab | before | after |
+|---|---|---|
+| `slp2-wxhead-on` head print / SE 197 (Hail and Sandstorm) | -11 / -9 | -2 / 0 (SUMMARY mass 188 -> 35; the rest is the lab's Tackle / Rest turn-1 carry) |
+| `slp2-wxhead-off` | exact (mass 0) | exact |
+| `slp2-nmtick-on` first tick print / SE 121 | -10 / -10 | 0 / 0 (SUMMARY mass 107 -> 87: the second tick keeps the -19 Tackle-head carry the lab's player move has, see below) |
+| `slp2-nmtick-off` first tick print | -8 | 0 (mass 0, SE exact before and after) |
+| `slp2-digheal-on` (seed 8 / 3) | mass 464 / 50 | unchanged (shape left) |
+
+**Fix** (`src/engine/battleResolutionPresentation.ts`, one commit per shape):
+1. `5e41f71d4`: `BattleScript_MoveWeatherChange` joins slp1's `ASLEEP_HEAD_UNCHANGED_ANCHOR_LABELS` and the rcp6c `ASLEEP_HEAD_FAILURE_ANCHOR_LABELS` (head moves back -2 like every sleep lab: print -2, SE 197 on the ROM row). Scene ON only (the rule is Scene ON by construction; the OFF lab is exact).
+2. `d20056f90`: `nightmareTickAfterAsleepHeadRows` in `endTurnChainLeadRows`: the `NightmareTurnDmg` print after the sleeper's own `MoveUsedIsAsleep` head (status animation ON / print OFF, then MoveEnd) opens +10 rows (ON) / +8 rows (OFF) later. OFF was measured (print -8, hp bar +102 after it) so it is a separate constant; `tests/sub157SceneOffSubstitute.test.ts` and trn181 needed no re-pin.
+
+**Not changed, why:** the Curse tick (a Ghost Curse tick on a sleeper) has no lab (the fixed species of the lab roster is not Ghost) so only Nightmare is keyed; Sleep Talk excluded as assigned; the Nightmare cast's own turn-1 rows in the labs carry the lab's Tackle -19 (no live body adapter for Tackle, a lab-only carried offset).
+
+**Tests:** `tests/slp2AsleepHeadWeatherNightmareTick.test.ts` (3 tests: wxhead SE 197 on ROM rows 1569 / 2742, nmtick SE 121 on 1260 / 1806 and SE 197 on 1594, OFF tick bar on 1566); the importer set of `battleResolutionPresentation.ts` (rec9's list plus the new test, 410 files in 11 batches of <= 38, incl. tests/animation/**) 4,128 tests pass with no re-pin; sub157, trn181, iu120RowsMirror (no table touched), lbrd, randomRoundSoak*, liveFaithfulTimingAdapters, slp1 / cnf3 / cnf4 / hic7 / rcp6, land97IdleLeadRows, liveShadowRows, playableContactAnimationLifecycle (22 files / 322 tests) green; `npm run typecheck` clean before each commit.
+
+**Left:** (1) the Dig charge turn's end-turn Leftovers print -11 (T2J 4456 d15 .. d29 carry, `slp2-digheal-on` seed 3: asleep head, Dig charge, MoveEnd, `ItemHealHP_Ret+0xa`): in the dig4 / hic7 held-item heal rules, not touched here; (2) NoMovesLeft head +6 / +8 (T2J 4456 d48..d50): no lab possible, labCompare cannot set PP; (3) T2L 8070 d10 +3 (slp1 Left 3); (4) the Curse tick on a sleeper (no Ghost lab); (5) the second Nightmare tick in `slp2-nmtick` after a plain Tackle head still carries the lab's own -19.
+
+**score9** (`SCORE9_HELDOUT=t2q`, base `slp2base` at 40f6cec24, final `slp2` at fad834fe2, same `src` as d20056f90): 0 extra / 0 missing in every corpus and scene, no corpus worse. ON mass T2I 3,334 -> 3,193 (-141, exact +14), T2J 3,182 -> 3,162 (-20, exact +2); OFF T2I 418 -> 410 (-8, the Nightmare tick print); every other corpus (T2, T2X..T2S, T2P, T2R, T2Q held out, T2N, T2O, T2M, T2L) +0 in ON and OFF. Tuning total (no T2Q) ON 26,573 -> 26,412 (-161), OFF 4,203 -> 4,195 (-8).
+
+**Census** 0..199 both scenes (`lsd194Census.sh HEAD:on HEAD:off`, `LSD194_CENSUS_JOBS=2`, `rst197CensusDelta.py --digest --sound`, evidence `.integration/evidence/slp2/census`, tree copies deleted): eventsDigest + error identical 200 / 200 in both scenes, type-sequence changes 0, against both `census-final/{on,off}-9e930343e` (soundDigest differs on the earlier steps' seeds: ON 12, OFF 7) and a fresh census of the base 40f6cec24 (this step alone: Scene OFF byte-identical 200 / 200, 0 sound seeds; Scene ON soundDigest changed in seed 60 only, the one battle whose sleeper takes a Nightmare tick or a weather-move head).
+
+**Gate:** `npm run test:gate` 361 files / 2,851 tests pass; `npm test` / `npm run build` not run (step rules).
