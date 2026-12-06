@@ -42,6 +42,19 @@ out["matchEarly"] = cls(mt["cmp"], None, "early", 80000)
 out["earlyDiffers"] = cls(st["cmp"], st["drive"], "early", 80000)
 out["noCmp"] = cls(None, None, "cap", 260000)
 out["firstDiff"] = t.first_diff_summary(st["cmp"])
+wide = {"index": 8, "decision": {"kind": "move", "slot": 2}, "diffs": [{"path": "parties.0.2.species", "engine": 122, "rom": 36960}, {"path": "parties.0.2.pp.0", "engine": 10, "rom": 16}, {"path": "parties.0.2.item", "engine": 186, "rom": 15343}]}
+art = {"match": False, "matchExceptKnown": False, "battles": [
+    {"battleIndex": 0, "romStop": "outcome", "match": False, "matchExceptKnown": False, "turns": {"matched": 11, "engineStates": 11, "divergence": None, "wideDiffPoints": 1, "wideFirst": wide}},
+    {"battleIndex": 1, "romStop": "outcome", "match": True, "matchExceptKnown": True, "turns": {"matched": 9, "engineStates": 9, "divergence": None, "wideDiffPoints": 0, "wideFirst": None}}]}
+out["readerArtifact"] = cls(art, None, "early", 80000)
+real = copy.deepcopy(art); real["battles"][0]["turns"]["wideFirst"]["diffs"][0]["rom"] = 150
+out["validRomSpecies"] = cls(real, None, "early", 80000)
+hp = copy.deepcopy(art); hp["battles"][0]["turns"]["wideFirst"]["diffs"].append({"path": "battlers.0.hp", "engine": 4, "rom": 5})
+out["alsoBattlerDiff"] = cls(hp, None, "early", 80000)
+dv = copy.deepcopy(art); dv["battles"][0]["turns"]["divergence"] = {"engine": [100, 1, 2, 3, 4, 5]}; dv["battles"][0]["turns"]["matched"] = 5
+out["stateDiverges"] = cls(dv, None, "early", 80000)
+later = copy.deepcopy(art); later["battles"][1]["match"] = later["battles"][1]["matchExceptKnown"] = False
+out["laterBattleDiffers"] = cls(later, None, "early", 80000)
 print(json.dumps(out))
 `;
 
@@ -83,6 +96,14 @@ describe("round-hunt triage classification", () => {
     expect(out.stallNotCapped).toBe("still-differ");
     expect(out.stallEarlyDivergence).toBe("still-differ");
     expect(out.stallPriorBattleDiffers).toBe("still-differ");
+  });
+
+  it("a wide party-box difference with an impossible ROM species is a reader artifact; anything else in the round stays needs-worker", () => {
+    expect(out.readerArtifact).toBe("reader-artifact"); // 2030946 battle 0: ROM species 36960 on a 122 (the box was caught half decrypted)
+    expect(out.validRomSpecies).toBe("needs-worker"); // a real species on the ROM side could be a real difference
+    expect(out.alsoBattlerDiff).toBe("needs-worker");
+    expect(out.stateDiverges).toBe("needs-worker");
+    expect(out.laterBattleDiffers).toBe("needs-worker");
   });
 
   it("a MATCH is a cap artifact for a cap-shaped round and fixed-since for an early one; an early difference needs a worker", () => {

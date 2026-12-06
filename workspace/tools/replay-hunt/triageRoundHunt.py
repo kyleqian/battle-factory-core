@@ -17,7 +17,8 @@ NO_MOVE = 65535              # last-move column of a side that has not moved (pa
 STRUGGLE_SHARE = 0.40        # Struggle-only rows over the timeline (both days: stalls 0.51..0.90, finite long battles 0.00..0.25)
 STRUGGLE_TAIL_SHARE = 0.70   # ... over its last quarter (stalls 0.74..1.00)
 STRUGGLE_MIN_ROWS = 200
-CLASSES = ("needs-worker", "still-differ", "tool-error", "stall", "cap-artifact", "now-match")
+NUM_SPECIES = 412            # SPECIES_EGG (include/constants/species.h:418): a stored species is 1..411
+CLASSES = ("needs-worker", "still-differ", "tool-error", "stall", "reader-artifact", "cap-artifact", "now-match")
 
 
 def load_json(p):
@@ -123,6 +124,20 @@ def day_first_diff(row):
             f"{str(row.get('romError') or row.get('roundError') or '')[:100]}")
 
 
+def is_reader_artifact(battle):
+    """True when the only wide evidence of a battle is a party box the ROM reader mis-decoded (docs/parity-mac/round-hunt-20261206.md): every engine
+    turn state matched, the ROM ended by outcome, and the first wide difference is party records only (`parties.S.I.species / pp.N / item`) with a ROM
+    species no record can hold (0 or >= SPECIES_EGG). `tools/audio/soundEventProbe.py read_party_member` accepts a checksum that matches a box caught
+    half decrypted (or the all-XOR reading of a plain one) and decodes garbage."""
+    t = battle.get("turns") or {}
+    wf = t.get("wideFirst") or {}
+    diffs = wf.get("diffs") or []
+    species = [d for d in diffs if str(d.get("path", "")).endswith(".species") and str(d.get("path", "")).startswith("parties.")]
+    return bool(species and t.get("divergence") is None and t.get("matched") == t.get("engineStates") and battle.get("romStop") == "outcome"
+                and all(str(d.get("path", "")).startswith("parties.") for d in diffs)
+                and all(not isinstance(d.get("rom"), int) or not 1 <= d["rom"] < NUM_SPECIES for d in species))
+
+
 def classify_redrive(cmp, drive, shape, cap):
     """-> (class, detail dict). cmp = ID.cmp.json (or None), drive = ID.drive.json (or None), cap = the ROM frame cap of THIS re-drive."""
     if cmp is None:
@@ -132,6 +147,9 @@ def classify_redrive(cmp, drive, shape, cap):
     b = first_bad_battle(cmp)
     if b is None:  # round-level romError/roundError only
         return ("still-differ" if shape == "cap" else "needs-worker"), {"why": cmp.get("romError") or cmp.get("roundError")}
+    later_ok = all(x.get("matchExceptKnown", x.get("match")) for x in cmp["battles"][cmp["battles"].index(b) + 1:])
+    if later_ok and is_reader_artifact(b):
+        return "reader-artifact", {"battle": b.get("battleIndex"), "wideDiffPoints": (b.get("turns") or {}).get("wideDiffPoints")}
     if shape != "cap":
         return "needs-worker", {}
     t = b.get("turns") or {}
@@ -182,6 +200,7 @@ def write_reports(out, day, rows, args, started):
          f"re-drive caps REPLAY_FRAME_BUDGET={args.frame_budget} REPLAY_DRIVE_FRAMES={args.drive_frames}; {args.jobs} parallel.", "",
          "Counts: " + (", ".join(f"{k} {counts[k]}" for k in CLASSES if k in counts) or "none"), "",
          "Early-shaped rounds are listed first and never auto-dismissed; `needs-worker` / `still-differ` are the rounds to look at; `stall` = Struggle loop, engine = ROM up to the cap; "
+         "`reader-artifact` = every state matches and the only wide diff is a party box the ROM reader mis-decoded (impossible ROM species; `docs/parity-mac/round-hunt-20261206.md`); "
          "`cap-artifact` = MATCH once the caps are raised; `now-match` = early-shaped, MATCH on a re-drive with the exact line (fixed since the day job).", "",
          "| id | shape | class | first diff / evidence | evidence path |", "|---|---|---|---|---|"]
     for r in rows:
