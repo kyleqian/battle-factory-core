@@ -1,0 +1,34 @@
+diff --git a/workspace/src/engine/battleResolutionPresentation.ts b/workspace/src/engine/battleResolutionPresentation.ts
+index cc71a3b0c..2a046dff3 100644
+--- a/workspace/src/engine/battleResolutionPresentation.ts
++++ b/workspace/src/engine/battleResolutionPresentation.ts
+@@ -5581,13 +5581,28 @@ function cuteCharmAfterRecoilRows(events: readonly BattleKernelSemanticEvent[],
+  * first glyph is MoveEnd + 12 (2331 -> 2343), the engine's message command started on the MoveEnd row.
+  */
+ const ITEM_HEAL_PRINT_AFTER_MISS_NO_ANIMATION_ROWS = 12;
++/** rcp10b (ROM lab slp2-digheal-on, T2J s4456 d15 .. d29): the same animation-less heal after a semi-invulnerable charge turn's print (`BattleScriptFirstChargingTurn+0x26`, MoveEnd): glyph ROM 2200 = engine command 2189 + 11. */
++const ITEM_HEAL_PRINT_AFTER_CHARGE_NO_ANIMATION_ROWS = 11;
++/** Lab rcp10-digheal-foe-on: a foe holder's heal (Dig charge turn, Leftovers) opens 3 rows later than the player's (ROM glyph 716 = charge print 614 + 102, the player's +98). */
++const ITEM_HEAL_PRINT_AFTER_CHARGE_FOE_EXTRA_ROWS = 3;
++function itemHealPrintAfterChargeRows(events: readonly BattleKernelSemanticEvent[], index: number): number {
++  for (let next = index + 1; next < events.length && next <= index + 4; next += 1) {
++    const event = events[next]!;
++    if (event.payload.kind === "hp-change" && event.provenance?.sourceLabel === "BattleScript_ItemHealHP_Ret") {
++      return ITEM_HEAL_PRINT_AFTER_CHARGE_NO_ANIMATION_ROWS + (event.payload.battler === 0 ? 0 : ITEM_HEAL_PRINT_AFTER_CHARGE_FOE_EXTRA_ROWS);
++    }
++  }
++  return 0;
++}
+ function itemHealPrintAfterMissNoAnimationRows(events: readonly BattleKernelSemanticEvent[], index: number): number {
+   const event = events[index]!;
+   if (event.payload.kind !== "message" || event.provenance?.sourceLabel !== "BattleScript_ItemHealHP_Ret") return 0;
+   let before = index - 1;
+   while (before >= 0 && events[before]!.provenance?.sourceLabel === "BattleScript_MoveEnd") before -= 1;
+   if (before < 0 || before === index - 1) return 0;
+-  return events[before]!.payload.kind === "message" && events[before]!.provenance?.sourceLabel === "BattleScript_MoveMissed" ? ITEM_HEAL_PRINT_AFTER_MISS_NO_ANIMATION_ROWS : 0;
++  if (events[before]!.payload.kind !== "message") return 0;
++  const label = events[before]!.provenance?.sourceLabel;
++  return label === "BattleScript_MoveMissed" ? ITEM_HEAL_PRINT_AFTER_MISS_NO_ANIMATION_ROWS : label === "BattleScriptFirstChargingTurn" ? itemHealPrintAfterChargeRows(events, index) : 0;
+ }
+ /**
+  * hic7 (Scene ON; ROM lab hic7-sleepwo-plr-on, T2O s8960 d32): a screen's turn-end expiry print (`BattleScript_SideStatusWoreOff`) directly after a sleep move's `UpdateEffectStatusIconRet` chain starts 16 rows
