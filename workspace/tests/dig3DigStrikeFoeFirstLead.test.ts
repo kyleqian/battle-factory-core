@@ -38,16 +38,14 @@ describe("dig3: the player's Dig strike turn, foe first (ROM labs)", () => {
   }, 120000);
 });
 
-// dig3 (T2M s4963 d21 / T2N s7298 d21): the player's strike-first Dig turn right after the foe's Leech Seed drain / the holder's Leftovers heal starts 4 / 2 rows (Scene ON) and 3 / 1 rows (Scene OFF) sooner
-// than the fixed handoff. ROM rows of labs dig3-{leech,lefty}-{on,off} (turn 2: SE 141 on the strike's animation, Scene OFF the SE 13 of the hit; the engine's first message row is its own 2-row-early lead).
-describe("dig3: the player's Dig strike turn after a Leech Seed / Leftovers tail (ROM labs)", () => {
+// dig3 (T2M s4963 d21): the player's strike-first Dig turn right after the foe's Leech Seed drain starts 4 rows (Scene ON) / 3 rows (Scene OFF) sooner
+// than the fixed handoff. ROM rows of labs dig3-leech-{on,off} (turn 2: SE 141 on the strike's animation, Scene OFF the SE 13 of the hit; the engine's first message row is its own 2-row-early lead).
+describe("dig3: the player's Dig strike turn after a Leech Seed tail (ROM labs)", () => {
   it("Scene ON: SE 141 on the ROM's rows", () => {
     expect(strikeSe(run("dig3-leech-on", "on", 12))).toBe(1902);
-    expect(strikeSe(run("dig3-lefty-on", "on"))).toBe(2213);
   }, 120000);
   it("Scene OFF: the strike's hit SE on the ROM's rows", () => {
     expect(turn2Se13(run("dig3-leech-off", "off", 12))).toBe(1773);
-    expect(turn2Se13(run("dig3-lefty-off", "off"))).toBe(1801);
   }, 120000);
 });
 

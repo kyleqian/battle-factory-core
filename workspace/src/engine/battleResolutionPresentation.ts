@@ -11896,23 +11896,17 @@ export function lockedHandoffAfterWishButFullHpDelta(previous: BattleResolutionS
   return lastLabel === "BattleScript_WishButFullHp" ? LOCKED_CONTINUATION_AFTER_WISH_BUT_FULL_HP_EXTRA_ROWS : 0;
 }
 /**
- * dig3 (ROM labs dig3-{leech,lefty}-{on,off}, T2M s4963 d21 / T2N s7298 d21): the player's Dig strike turn (no menu, the digger underground) right after an end-turn tail that is NOT a hit's MoveEnd: the foe's
- * Leech Seed drain (`BattleScript_LeechSeedTurnPrintAndUpdateHp`) or the holder's Leftovers heal (`BattleScript_ItemHealHP_*`). The ROM's strike starts 4 / 2 rows (Scene ON) and 3 / 1 rows (Scene OFF)
- * sooner than the fixed handoff, the SE 141 and the whole turn moving with it. A foe-first strike turn after such a tail is not measured.
+ * dig3 (ROM labs dig3-leech-{on,off}, T2M s4963 d21): the player's Dig strike turn (no menu, the digger underground) right after the foe's Leech Seed drain (`BattleScript_LeechSeedTurnPrintAndUpdateHp`) starts 4 rows
+ * (Scene ON) / 3 rows (Scene OFF) sooner than the fixed handoff. The Leftovers analogue (2 / 1 rows, lab dig3-lefty) is lab-exact but regressed T2J ON by +255 mass (the carried s4456 window), so it is not applied.
  */
 const DIG_STRIKE_AFTER_LEECH_SEED_TRIM_ROWS = 4;
-const DIG_STRIKE_AFTER_ITEM_HEAL_TRIM_ROWS = 2;
 const DIG_STRIKE_AFTER_LEECH_SEED_TRIM_ROWS_SCENE_OFF = 3;
-const DIG_STRIKE_AFTER_ITEM_HEAL_TRIM_ROWS_SCENE_OFF = 1;
 export function lockedHandoffDigStrikeAfterTailDelta(previous: BattleResolutionSegment | undefined, hitMarker: number, playerUnderground: boolean): number {
   if (!playerUnderground || previous === undefined) return 0;
   let lastLabel: string | undefined;
   for (const event of previous.events) lastLabel = event.provenance?.sourceLabel ?? lastLabel;
   const sceneOff = (hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0;
   if (lastLabel === LEECH_SEED_TURN_PRINT_SCRIPT) return -(sceneOff ? DIG_STRIKE_AFTER_LEECH_SEED_TRIM_ROWS_SCENE_OFF : DIG_STRIKE_AFTER_LEECH_SEED_TRIM_ROWS);
-  if (lastLabel !== undefined && lastLabel.startsWith("BattleScript_ItemHealHP") && !endsInItemHealAfterMissNoAnimation(previous)) {
-    return -(sceneOff ? DIG_STRIKE_AFTER_ITEM_HEAL_TRIM_ROWS_SCENE_OFF : DIG_STRIKE_AFTER_ITEM_HEAL_TRIM_ROWS);
-  }
   return 0;
 }
 function endsInWeatherDamage(previous: BattleResolutionSegment | undefined): boolean {
