@@ -1434,3 +1434,37 @@ Evidence: `.integration/evidence/fbd2/` (labs `labs-off-before / -after2`, `labs
 **Left.** (1) A lab for the ON band tail after a long text / with the next print being a status or stat message (only the effectiveness-message tail is trimmed); the second message's own hold is ~2 short on s4235 (MoveEnd -2 after the +3). (2) ON band message text 2-3 rows short (unchanged). (3) fbd1-eq-s1 / fbd1-st-s1 OFF labs with a proc-matched engine seed. (4) A score9 of `91eaf7586` (ON) would give the clean base for the T2O / T2M / T2L deltas.
 PAPERCUT: `itemHealAfterHitAllLoop` is keyed on the previous event's script label, not on the print's script, so any other `playanimation ... Pausex20` print after a hit-all hit inherits the Shell Bell cut; a check on the print's own source label in `itemHealAfterHitAllLoop` would remove the per-script exclusions.
 PAPERCUT: score9 `--base` runs older than a merge cannot separate a change's effect from earlier merges; a `--base-tree REF` that scores the parent commit would remove the hand attribution.
+
+## chg5 - first charging turn after another action (Scene ON; Razor Wind / Sky Attack / Solar Beam / Skull Bash)
+
+Step chg5 (side lane, S11 sound timing, ISSUES #219, t2k28 lead 4). Base `e7753af9a`, src commit `1964e7de1`, test + extra labs `0e224a37a`. T2O 9106 d7 and T2M 3375 d0: the first-turn charge SE (`BattleScriptFirstChargingTurn+0x6`, SE 132 / 133 / 140 / 239 / 152) ~8 rows EARLY and the release-turn hit 11-12 rows EARLY, always when the charge turn follows another action (the foe moved first).
+
+**Labs.** `tools/battle-lab/chg5-{razorwind,skyattack,solarbeam,skullbash}-foefirst-wg-on.json` (the foe opens with Will-O-Wisp / Growl, the player charges), `chg5-razorwind-foefirst-growl-on.json`, and the foe-body variants `chg5-razorwind-foefirst-{scratch,ts,tackle,ember,confusion,bite,psting}-on.json` (ROM timelines only: those foe bodies have no live adapter, so their ENG offsets mean nothing without damage matching).
+
+**ROM findings.**
+1. The opener box ("X used Razor Wind! / made a whirlwind!") after another action sits `2 - E` rows from the action-transition anchor, E being the opener's `instructionExecution`. The old constant -8 was calibrated on the Dig opener (E = 10 gives -8, which `tests/chg4ChargeTurnOpener.test.ts` keeps); Razor Wind / Sky Attack / Solar Beam have a smaller E, so their box and everything after it was early.
+2. The charge `attackanimation` request waits in `IsBattleSEPlaying` for the foe's hit SE (SE 13 = 73 rows): gate = clamp(73 - (54 + E + hp-bar rows), 0, 29). `CHARGE_TURN_SE_FIXED_BASE_ROWS = 54` in `sgs134RequestSeGate` reproduces the 8 / 11 / 13 / 14 / 15-row intervals of the labs.
+
+**Fix (presentation only, Scene ON only).** `battleResolutionPresentation.ts`: `CHARGE_TURN_OPENER_SCENE_ON_ROWS = -8` -> `CHARGE_TURN_OPENER_SCENE_ON_BASE_ROWS - E` (2 - E), and the `MOVE_ANIMATION` branch of `sgs134RequestSeGate` gains the charge-turn fixed-rows case (54 + E of the opener). No battle rule, damage, RNG or event order is touched; Scene OFF is not on these paths.
+
+**Labs (before -> after, `labCompare.sh --match-damage`, mass = sum of |row offsets|; evidence `.integration/evidence/chg5/{base1,after,foefirst*}`)**
+
+| lab | before | after |
+|---|---|---|
+| chg5-razorwind-foefirst-wg-on | 253 | 110 |
+| chg5-razorwind-foefirst-growl-on | 81 | 21 |
+| chg5-skyattack-foefirst-wg-on | 233 (charge SE -11, glyph -5) | 46 (charge SE -1, glyph +6) |
+| chg5-solarbeam-foefirst-wg-on | 123 (charge SE -4) | 89 (charge SE 0) |
+| chg4-dig-lightscreen-on, dgs1-{harden,leer,doubleteam,sandstorm,wish}-dig-on, t13b-dig-foe-sand-on, ttb1-kc-dig-slowfoe-on | exact | exact (mass 0, untouched) |
+| chg3-solarbeam-tackle-player-on | 87 | 87 (identical) |
+| bdt1-dig-opponent-on / ttb1-kc-fly-slowfoe-on | 1 / 1 | 1 / 1 |
+
+**Tests**: new `tests/chg5ChargeAfterAction.test.ts` (3 tests, ROM rows replayed: Razor Wind WG seed 29 SE 132 / 133 at 274 / 315, Razor Wind Growl seed 5 at 305 / 346, Solar Beam WG seed 29 SE 140 at 277). `tests/chg4ChargeTurnOpener.test.ts` passes unchanged.
+
+**Corpora** (`SCORE9_HELDOUT=t2q score9.sh chg5base both --tree e7753af9a`, `chg5 both --tree 1964e7de1`, `--table chg5 --base chg5base`, saved as `.integration/evidence/chg5/score9-table.txt`): 0 extra / 0 missing in every cell. OFF identical in every corpus (mass +0). ON mass: T2O 3,655 -> 3,523 (-132, exact +10), T2M 3,899 -> 3,807 (-92, exact +3), T2Q held out 3,121 -> 3,105 (-16, exact +4), T2N 3,685 -> 3,666 (-19, exact -3), T2R -6 (exact +6), T2 -4, T2W -2 (exact -4), T2V -2, T2L 2,518 -> 2,530 (+12, exact +3: a 12-row mass worsening with 3 more exact rows, the same release-turn lateness the "left" list names; not chased this step); T2X / T2Y / T2Z / T2U / T2T / T2S / T2P unchanged. Tuning corpora ON -245 (T2P + N + O + M + L), the largest single movement being the two reference windows T2O 9106 / T2M 3375.
+
+**Census** 0..199 both scenes (`LSD194_SHARDS="0 1" LSD194_CENSUS_JOBS=2 lsd194Census.sh .integration/evidence/chg5/census e7753af9a:{on,off} WORKTREE:{on,off}`, `rst197CensusDelta.py --digest` / `--sound`): eventsDigest + error identical 200/200 in both scenes. OFF: 0 changed commands (62,467), soundDigest identical. ON: 15 of 200 battles change commands (63,865), all of them a 1-3 row shift of one `pause` / `move-animation` command ahead of a charge-turn opener (Solar Beam in seeds 51 / 73 / 100 / 113 / 132 / 186, Fly seed 48, Dive seed 135; the seed 40 / 78 shifts are the same 14 -> 15 row pause); no type-sequence change.
+
+**Tests**: all 245 tests/ files importing `battleResolutionPresentation` (incl. tests/animation/**; 5 vitest calls of <= 55: 55 + 55 + 55 + 55 + 25 files, 691 + 395 + 413 + 257 + 231 tests) pass without a re-pin; `tests/randomRoundSoak*.test.ts`, `lbrd`, `iu120RowsMirror`, `sub157SceneOffSubstitute` and the chg4 / lse4 / t13b / dig2 / chg5 tests (16 files, 160 tests) pass unchanged. `npm run typecheck` clean, `npm run test:gate` 361 files / 2,851 tests green. Re-pins: none.
+
+**Left** (honest): (1) the release turn after a foe-first charge is still early: Growl -6 on the next-turn foe print, WG -12 then -8; the ROM gap from the charge glyph to the next foe print is 124 (Growl) / 130 (WG) rows, the engine's 118 - partly the second-turn "press" lead, partly an unexplained +6 for WG. (2) The Sky Attack charge glyph is +6 on the "after modelled action" path (no `chargeBodyPostTrim`); applying `chargeBodyPostTrim` to all made the later rows worse (mass 46 -> 64) and was reverted. (3) The Skull Bash / Solar Beam labs are not damage-matchable (NOSEED) or have no body SEs, so only exact SE offsets from them are used. (4) Foe Scratch / Thunder Shock / Tackle / Bite bodies have no live adapter (missing SEs).
