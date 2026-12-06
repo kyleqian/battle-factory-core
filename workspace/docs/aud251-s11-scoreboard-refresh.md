@@ -1468,3 +1468,40 @@ Step chg5 (side lane, S11 sound timing, ISSUES #219, t2k28 lead 4). Base `e7753a
 **Tests**: all 245 tests/ files importing `battleResolutionPresentation` (incl. tests/animation/**; 5 vitest calls of <= 55: 55 + 55 + 55 + 55 + 25 files, 691 + 395 + 413 + 257 + 231 tests) pass without a re-pin; `tests/randomRoundSoak*.test.ts`, `lbrd`, `iu120RowsMirror`, `sub157SceneOffSubstitute` and the chg4 / lse4 / t13b / dig2 / chg5 tests (16 files, 160 tests) pass unchanged. `npm run typecheck` clean, `npm run test:gate` 361 files / 2,851 tests green. Re-pins: none.
 
 **Left** (honest): (1) the release turn after a foe-first charge is still early: Growl -6 on the next-turn foe print, WG -12 then -8; the ROM gap from the charge glyph to the next foe print is 124 (Growl) / 130 (WG) rows, the engine's 118 - partly the second-turn "press" lead, partly an unexplained +6 for WG. (2) The Sky Attack charge glyph is +6 on the "after modelled action" path (no `chargeBodyPostTrim`); applying `chargeBodyPostTrim` to all made the later rows worse (mass 46 -> 64) and was reverted. (3) The Skull Bash / Solar Beam labs are not damage-matchable (NOSEED) or have no body SEs, so only exact SE offsets from them are used. (4) Foe Scratch / Thunder Shock / Tackle / Bite bodies have no live adapter (missing SEs).
+
+## rcp7 - two presentation-timing recipes (RECIPE, NOT APPLIED; engine frozen at `9e930343e`)
+
+Side-lane worker, recipe only. Both fixes were developed in the worktree, measured, saved as patches under `tools/integration/rcp7/`, and then `src/` and `tests/` were reverted: `git diff 9e930343e -- src tests` is empty. Every patch passes `git apply --check` on `9e930343e` alone, and (a) then (b) also applies stacked (checked through a throw-away index, including both test patches). Evidence (git-ignored) is under `.integration/evidence/rcp7/`.
+
+| patch | what |
+|---|---|
+| `a-recipe.patch` + `a-recipe-test.patch` | (a) ibl1 "Left" 2, Wish heal after a failed Wish print. `battleResolutionPresentation.ts` only; new `tests/rcp7aWishHealAfterFailedWish.test.ts` (3 tests). |
+| `b-recipe.patch` + `b-recipe-test.patch` | (b) chg5 "Left" 1, release turn after a foe-first charge. `battleResolutionPresentation.ts` only; new `tests/rcp7bChargeReleaseFoeFirst.test.ts` (3 tests) plus a one-line tolerance edit in `tests/animation/livePrep10MoveAdapters.test.ts` (the Razor Wind animation map skips the new lead command, which has no `animation`). |
+
+**Apply order:** (a) then (b); (b) is independent and also applies alone. **Recommendation: apply (a); do NOT apply (b)** (see below).
+
+### (a) Wish heal after a failed Wish: RECOMMENDED
+
+`WISH_HEAL_AFTER_FAILED_PRINT_ON_ROWS = 4` / `..._OFF_ROWS = 14` plus `wishHealAfterFailedPrint(events, index)`: when the Wish heal print follows a failed-Wish print (MoveEnd skipped), ON adds 4 rows to the WISH_HEAL held-item frames and OFF adds 14 to `heldItemHold` before `berryCureSlpAfterRestHealPrint`.
+
+Labs (`labCompare.sh --engine-seed N --match-damage`, mass = sum of |row offsets|, before -> after): ibl1-ib-a-wish-off 56 -> 0, ibl1-ib-a-wish-on 54 -> 6 (it had worsened 24 -> 54 with ibl1), ibl1-ro-a-wish-off 56 -> 0, ibl1-ro-a-wish-on 134 -> 22, lst2-wish-on 52 -> 32. No other lab of the 30 wish labs (`a-labs.txt`) changed. No new lab design was needed; the existing labs cover it.
+
+score9 (`SCORE9_HELDOUT=t2q score9.sh rcp7a both --tree <temp commit>`; the supervisor's `final-9e930343e` did not exist, so the tables use a clean base I ran myself, `rcp7base` = tree `9e930343e`; `score9-rcp7a-vs-mid.txt` is the same against `mid-b804f32ca`): 0 extra / 0 missing in all 32 cells, OFF and T2Q held-out identical, T2N / T2O / T2M / T2L ON identical to the base per corpus; the aggregate "tuning corpora (no T2P, no T2Q)" ON mass is 7,611 vs 7,623 (-12). Saved as `score9-rcp7a-vs-base.txt`.
+
+Census 0..199 both scenes (`rst197CensusDelta.py --digest --sound` against `census-final/{on,off}-9e930343e`): eventsDigest + error identical 200/200 in both scenes, no type-sequence change; commands 197 / 200 battles identical, 3 changed (the three battles with a failed Wish: seeds 19, 100, 148), sound-digest changes are exactly those seeds and only the (201,205,4) ON / (31,45,14) OFF shifts of the Wish heal print.
+
+Tests: the recipe's own test, `liveFaithfulTimingAdapters` (46) and the 369 test files importing `battleResolutionPresentation` (7 vitest batches of <= 55 files, `POKEBENCH_VITEST_MAX_WORKERS=2`) pass with no re-pin. `sub157`, `trn181` and the `iu120Rows` mirror needed NO change: no ON == OFF pin and no `iu120Rows` mirror entry is required.
+
+### (b) Release turn after a foe-first charge: MEASURED, NOT RECOMMENDED
+
+Rule: `lockedTurnPrintLead` returns a `move-animation` timing-pause lead of `CHARGE_RELEASE_FOE_FIRST_LEAD_ROWS = 9` rows (Scene ON only) for the player's charge-release turn when the previous turn's charging message was preceded by a foe `STRINGID_USEDMOVE` (`foeFirstChargeTurnBefore`), excluding semi-invulnerable charges (Dig / Fly are already exact at gap 109; the first version regressed `chg4-dig-lightscreen-on` 0 -> 36 until they were excluded). ROM glyph-to-foe-print gap per foe move: Growl 124, Scratch / Tackle 125, Sting 127, Will-O-Wisp 130, Bite / Confuse Ray 132, Ember / Thunder Wave 135, against the engine's fixed 118 (turn-end + 22). The spread across foe moves is not modeled (my guess is AI / selection cost), so a single constant cannot fit.
+
+Labs (chg5, before -> after at 9): razorwind-foefirst-wg 110 -> 23, solarbeam-foefirst-wg 91 -> 28; WORSE: razorwind-foefirst-growl 21 -> 78 and skyattack-foefirst-wg 46 -> 47 (their later rows were already about 5 rows off the other way, so the lead overshoots). Lead 7 gives the lowest lab mass (164 vs 176 at 9), 12 is worse.
+
+score9 (clean base `rcp7base`; saved `score9-rcp7b-vs-base.txt`, `score9-rcp7b7-vs-base.txt`, `score9-rcp7b-vs-rcp7a.txt`): OFF identical, T2Q held-out identical, T2M / T2L / T2R identical, 0 extra / 0 missing. ON regresses: lead 9 T2O +226 (3,523 -> 3,749, seed 9106) and T2N +34 (3,666 -> 3,700, seed 8889); lead 7 T2O +156 (3,679) and T2N +10 (3,676). Only those two seeds change, in both variants. So the corpus disagrees with the labs: the real foe-first charge windows (a foe move whose gap is small, or a different second action) are pulled the wrong way, and shrinking the constant shrinks the regression without making it positive. I stopped tuning rather than fit a constant to the labs.
+
+Census at lead 9 (both scenes): eventsDigest + error identical 200/200; ON has 7 type-sequence changes (the new lead command in 7 battles; seeds 40, 51, 73, 78, 132, 144, 148 in `census-on-b-digest.txt`), OFF no change. Sound digest changes only on the ON foe-first-charge battles. Tests: rcp7b test, `liveFaithfulTimingAdapters` and the 369 importer files pass (the single livePrep10 mapping edit is part of the patch); no ON == OFF pin and no `iu120Rows` entry needed, because the rule is Scene-ON-only and OFF is byte-identical.
+
+**What would make (b) worth applying:** model the per-foe-move gap (124..135) instead of a constant, and re-run T2N 8889 / T2O 9106 with row-level data. `score9` per-seed `cmp.json` has no row-level offsets, so I could not see which row regressed in those two windows.
+
+Papercuts: (1) `labCompare.sh` pipes engine stderr through `grep Error`, so debug output from an engine run is swallowed (run `b4mEngine.ts` with `ENGINE_RNG_SEED` directly instead); (2) `score9.sh --table` has no `--base-tree REF` shortcut, and `final-9e930343e` did not exist, so a clean base needed a ~35 min `rcp7base` run; (3) score9 per-seed `cmp.json` carries no row-level data, which blocks diagnosing a corpus regression like (b); (4) the foe-move-dependent release gap is unmodeled (above).
