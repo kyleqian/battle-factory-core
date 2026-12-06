@@ -11861,7 +11861,8 @@ function endsInWeatherDamage(previous: BattleResolutionSegment | undefined): boo
 /**
  * rcp7b (Scene ON; ROM labs chg5-{razorwind,skyattack,solarbeam}-foefirst-*-on): the player's release turn of a two-turn move whose charge turn followed the foe's action (the foe also moves first
  * in the release turn). The ROM's foe print sits 124-135 rows after the charge box's first glyph (Growl 124, Scratch / Tackle 125, Sting 127, Will-O-Wisp 130, Bite / Confuse Ray 132, Ember / Thunder Wave 135),
- * the engine's fixed handoff leaves 118: the foe's first print and every row of the turn were 6-17 rows early.
+ * the engine's fixed handoff leaves 118: the foe's first print and every row of the turn were 6-17 rows early. A semi-invulnerable charge (Dig / Fly / Dive / Bounce: the release turn's mon is
+ * still hidden) is exact already (chg4-dig-lightscreen-on, glyph -> foe print 109 in both) and keeps its rows.
  */
 const CHARGE_RELEASE_FOE_FIRST_LEAD_ROWS = 9;
 function foeFirstChargeTurnBefore(previous: BattleResolutionSegment | undefined): boolean {
@@ -11878,7 +11879,8 @@ function lockedTurnPrintLead(segment: BattleResolutionSegment, previous?: Battle
   const sceneOff = (segment.beforeRules.rulesContext.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0;
   const first = segment.events[0];
   if (first === undefined || first.payload.kind !== "message" || first.payload.messageId !== "STRINGID_USEDMOVE") return null;
-  if (!sceneOff && first.payload.actionSnapshot?.attacker === 1 && !segmentRunsLockedContinuation(segment) && foeFirstChargeTurnBefore(previous)) {
+  if (!sceneOff && first.payload.actionSnapshot?.attacker === 1 && !segmentRunsLockedContinuation(segment) && foeFirstChargeTurnBefore(previous)
+    && !segment.beforeRules.rulesContext.battlers.some((battler) => (battler.status3 & BATTLE_SCRIPT_STATUS3_SEMI_INVULNERABLE) !== 0)) {
     return Object.freeze({
       type: "move-animation" as const,
       timingPause: true as const,
