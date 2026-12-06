@@ -1594,7 +1594,7 @@ So there is no single OFF hit-head rule; only A had a clear cause.
 - score9 (`SCORE9_HELDOUT=t2q score9.sh rcp9 both --tree 8601e463a`, base `final-9e930343e`; 0 extra / 0 missing in all cells): net WORSE.
   - Better: T2M OFF s3375 mass 452 -> 354 (-98).
   - Worse (all start at a Struggle window, the delta shifts by exactly +17 from the Struggle row on): T2 OFF s6568 +85 (-5 exact), T2Y OFF s3887 +51 (-3 exact), T2O OFF s2132 +136 (-8 exact), and T2W ON s2440 +170 (the bbk1 Struggle-after-Attract seed; the command seam is shared by ON and OFF, so ON moves too).
-  - Sums: OFF +174 (T2P..T2L 3,163 -> 3,337), ON +170 (20,482 -> 20,652). T2Q held-out and T2R, T2X, T2Z, T2V, T2U, T2T, T2S, T2L, T2N identical. T2J has no base in `final-9e930343e` (scored 4,967 ON / 1,023 OFF mass, ON 3,297 / OFF 607, no delta).
+  - Sums: OFF +174 (T2P..T2L 3,163 -> 3,337), ON +170 (20,482 -> 20,652). T2Q held-out and T2R, T2X, T2Z, T2V, T2U, T2T, T2S, T2L, T2N identical. T2J has no base in `final-9e930343e` (mass 3,297 ON / 607 OFF, no delta).
 
 Reading: the accept time is not a constant. The ROM accepts the dismissing A when the last glyph is typed, so it depends on the length of the Pokemon name in the box (3375 and 5641 are a 7-letter name pair; the four regressed seeds take the next A tap, 17 frames later, in the ROM). My hypothesis, NOT checked for lack of time: `accept = 3 + glyphs * k` from the box's own line text (`resolveNoMovesLeftMessageLines` already has it). A rule needs the per-glyph typing rate, one ROM probe per name length, and a rerun of the five seeds above (s3375, s5641, s6568, s3887, s2132, s2440) before any score9.
 
