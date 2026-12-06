@@ -16,6 +16,7 @@ function makeRepo() {
   for (const d of ["tools/integration/score9", "tools/integration/t2u1", "tools/audio", "src", "node_modules"]) mkdirSync(join(w, d), { recursive: true });
   copyFileSync(join(SRC, "score9.sh"), join(w, "tools/integration/score9/score9.sh"));
   copyFileSync(join(SRC, "table.py"), join(w, "tools/integration/score9/table.py"));
+  for (const f of ["corpora.py", "corpora.tsv"]) copyFileSync(join(SRC, f), join(w, "tools/integration/score9", f));
   writeFileSync(
     join(w, "tools/integration/t2u1/score.sh"),
     '#!/usr/bin/env bash\nwhile [ ! -e "$SCORE9_TEST_GATE" ]; do sleep 0.1; done\n' +
