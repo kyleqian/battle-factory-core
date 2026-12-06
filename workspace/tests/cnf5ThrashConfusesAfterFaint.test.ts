@@ -1,4 +1,4 @@
-// cnf5 (docs/aud251-s11-scoreboard-refresh.md "cnf5", T2M s4963 d16 +9 / s7918 d7 +4): BattleScript_ThrashConfuses after a faint (its print and the send-in) after the thrasher's last hit (the foe's faint print and send-in, a screen's wore-off print)
+// cnf5 (docs/aud251-s11-scoreboard-refresh.md "cnf5", T2M s4963 d16 +9 / s7918 d7 +4): BattleScript_ThrashConfuses after a faint (its print and the send-in) after the thrasher's last hit (the foe's faint print and send-in)
 // opened its confusion SE 176 and the "became confused due to fatigue" print 8 rows late in Scene ON: rcp2's THRASH_CONFUSES_SE_LEAD_ROWS (8) is fitted to an animation that directly follows the last hit only.
 // ROM rows: lab cnf5-thr-s2-on (tools/integration/cnf5/mklab.py: a level-50 Dunsparce Thrashes a foe Level 50 Pidgey party, ROM seed 2 ends the lock on a faint, then the foe's replacement; ENGINE_RNG_SEED 53 reproduces the ROM's hp changes).
 import { execFileSync } from "node:child_process";
