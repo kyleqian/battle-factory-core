@@ -2,7 +2,7 @@
 # t2h1: capture the 40 held-out T2H seeds for one scene. usage: runq.sh SCENE CUTOFF_SECONDS [TARGET=40]   (candidates: drawSeeds.py 90, in order; corpus dir $T2H_DIR)
 # Per seed: romDriveSeed.sh chain -> keep only a fully aligned run (stop=outcome, every engine state matched, no divergence / engine error); a rejected seed's files move to DIR/rejected/.
 # Then the ROM sound pass (aud248RunSeed.sh skips the finished chain). DIR/<scene>.seeds lists the accepted seeds. Skips finished / locked seeds; stops starting new ones after CUTOFF.
-SC=$1; CUT=$2; TARGET=${3:-28}
+SC=$1; CUT=$2; TARGET=${3:-40}
 D=${T2H_DIR:-.integration/evidence/t2h1/corpus}; mkdir -p "$D/rejected"; touch "$D/$SC.seeds"; T0=$(date +%s)
 for s in $(python3 tools/integration/t2h1/drawSeeds.py 90); do
   [ "$(wc -l < "$D/$SC.seeds" 2>/dev/null || echo 0)" -ge "$TARGET" ] && { echo "target reached $SC"; exit 0; }
