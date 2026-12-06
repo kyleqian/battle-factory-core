@@ -5620,6 +5620,10 @@ const THRASH_CONFUSES_SCRIPT = "BattleScript_ThrashConfuses";
 const SYNCHRONIZE_ACTIVATES_SCRIPT = "BattleScript_SynchronizeActivates";
 const THRASH_CONFUSES_SE_LEAD_ROWS = 8;
 const THRASH_CONFUSES_PRINT_EXTRA_ROWS = 2;
+/** cnf5 (lab cnf5-thr-s2-on, T2M s4963 d16 / s7918 d7): a print since the last effectiveness SE (the faint print, a send-in, a screen's wore-off print) means the ROM's launch is on the script's own rows: the animation's SE is its 3 rows after the command, not rcp2's + 8. */
+function thrashConfusesAfterMessage(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  return seg127StatusSeGateFromEvents(events.map((e) => e.payload), index)?.messageSinceSe === true;
+}
 const THRASH_CONFUSES_OWN_HIT_EXTRA_ROWS = -2;
 /**
  * sse1 (Scene OFF; T2X s4037 d6 / d20 / d29 / d33, s7289 d6; labs sse1-sb-* / sse1-bry-*): a hit's `datahpupdate`, the two MoveEnd rows, then a stat raise that is the turn's next script: Speed Boost's
@@ -10388,7 +10392,7 @@ export function projectBattleResolutionCommands(
       if (animation !== null) {
         const gate = statusAnimationSeGate(events, index);
         const thrashConfusesAnimation = event.provenance?.sourceLabel === THRASH_CONFUSES_SCRIPT;
-        const seGate = gate > 0 ? gate : yawnSleepAnimationLeadRows(event) + (thrashConfusesAnimation ? THRASH_CONFUSES_SE_LEAD_ROWS : 0) + cuteCharmAfterRecoilRows(events, index) + swaggerNoStatPrintConfusionRows(events, index);
+        const seGate = gate > 0 ? gate : yawnSleepAnimationLeadRows(event) + (thrashConfusesAnimation && !thrashConfusesAfterMessage(events, index) ? THRASH_CONFUSES_SE_LEAD_ROWS : 0) + cuteCharmAfterRecoilRows(events, index) + swaggerNoStatPrintConfusionRows(events, index);
         const faintPoison = event.provenance?.sourceLabel === "BattleScript_MoveEffectPoison" && endsAfterFaintPrint(commands);
         commands.push(Object.freeze({
           type: "status-animation",
