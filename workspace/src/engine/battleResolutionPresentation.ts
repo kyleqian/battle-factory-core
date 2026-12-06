@@ -2581,8 +2581,9 @@ function healBellTailRows(nextPrint: string, sceneOn: boolean, iconSecondRow: nu
  */
 const ASLEEP_STATUS_ANIMATION_NEXT_ACTION_ROWS = 1;
 /** slp1: after a message anchor the asleep head counts d once too often (labs slp1-asleep-{confuseray,curse,swordsdance}-on); failure-script, Dream Eater and hit anchors measured on the ROM already (slp1-asleep-dreameater-on seed 339, sta3 windows), so they keep d. */
-const ASLEEP_HEAD_UNCHANGED_ANCHOR_LABELS = /^BattleScript_(ButItFailed|AlreadyAsleep|AlreadyConfused|WasntAffected|DreamEaterWorked|HitFromAtk)/;
-const ASLEEP_HEAD_FAILURE_ANCHOR_LABELS = /^BattleScript_(ButItFailed|AlreadyAsleep|AlreadyConfused|WasntAffected)/;
+const ASLEEP_HEAD_UNCHANGED_ANCHOR_LABELS = /^BattleScript_(ButItFailed|AlreadyAsleep|AlreadyConfused|WasntAffected|DreamEaterWorked|HitFromAtk|MoveWeatherChange)/;
+/** slp2: a weather-move message (Hail / Sandstorm, `BattleScript_MoveWeatherChange+8`) anchor also lands the head 9 rows early with the slp1 rule (lab slp2-wxhead-on: print -11 / SE 197 -9, T2I 9308 d4 -9); it takes the failure-anchor -2 (print -2, SE 197 exact like every sleep lab). */
+const ASLEEP_HEAD_FAILURE_ANCHOR_LABELS = /^BattleScript_(ButItFailed|AlreadyAsleep|AlreadyConfused|WasntAffected|MoveWeatherChange)/;
 /** rcp6 (labs slp1-asleep-{attract,encore,confuseray}-on second heads, T2 s310 / T2N s2982 SE 197 +1 .. +2): the head's print to status-animation span is 2 rows longer than the ROM's (print exact, SE 197 +2); a failure-script anchor keeps d, so the head moves back 2 rows like the message-anchor heads' -2 (print -2, SE 197 exact). */
 export const ASLEEP_HEAD_FAILURE_ANCHOR_ROWS = -2;
 /** gsp2: the wake-up print is a transition print (Scene ON; bbk1: Scene OFF too, ROM labs wkl1m-wakeup-{player,foe}-off MoveEnd -> print +15 the engine had no pause for). */
