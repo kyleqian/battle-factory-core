@@ -107,6 +107,7 @@ import {
   appendBattleResolutionActionContinuation,
   lockedHandoffAfterFoeFaintReplacementDelta,
   lockedHandoffAfterTurnEndScriptDelta,
+  lockedHandoffDigStrikeAfterTailDelta,
   lockedHandoffAfterWeatherEndDelta,
   lockedHandoffAfterWishButFullHpDelta,
   endsInItemHealAfterMissNoAnimation,
@@ -166,7 +167,7 @@ import {
   initializeFreshFactoryBattle,
   type FactoryBattleStartEntryScript,
 } from "./factoryBattleStart.ts";
-import { BATTLE_SCRIPT_STATUS2_MASKS } from "./battleScriptSourceConstants.ts";
+import { BATTLE_SCRIPT_STATUS2_MASKS, BATTLE_SCRIPT_STATUS3_UNDERGROUND } from "./battleScriptSourceConstants.ts";
 import {
   reduceFactoryFullTurnDecision,
   switchFactoryCommandMoves,
@@ -3518,6 +3519,11 @@ function advanceFactoryRoundBattleResolutionCore(
       + lockedHandoffAfterWeatherEndDelta(resolution.segments.at(-1))
       + lockedHandoffAfterTurnEndScriptDelta(resolution.segments.at(-1), resolution.pendingBattle.rules.rulesContext.hitMarker)
       + lockedHandoffAfterWishButFullHpDelta(resolution.segments.at(-1))
+      + lockedHandoffDigStrikeAfterTailDelta(
+        resolution.segments.at(-1),
+        resolution.pendingBattle.rules.rulesContext.hitMarker,
+        ((resolution.pendingBattle.rules.rulesContext.battlers[0]?.status3 ?? 0) & BATTLE_SCRIPT_STATUS3_UNDERGROUND) !== 0,
+      )
     : resolution.sourceDecision.kind === "switch"
       ? BATTLE_RESOLUTION_NEXT_COMMAND_HANDOFF_FRAMES - 1
       : BATTLE_RESOLUTION_NEXT_COMMAND_HANDOFF_FRAMES;

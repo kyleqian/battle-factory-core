@@ -8,13 +8,14 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 type Engine = { se: Array<[number, number, number]>; cmds: Array<[number, number, number, string, ...unknown[]]> };
-function run(lab: string, scene: "on" | "off"): Engine {
+function run(lab: string, scene: "on" | "off", seed?: number): Engine {
   const out = join(mkdtempSync(join(tmpdir(), "dig3-")), "eng.json");
-  execFileSync("node", ["--experimental-strip-types", "--no-warnings", "tools/integration/b4mEngine.ts", lab, out, "--scene", scene], { stdio: "pipe" });
+  execFileSync("node", ["--experimental-strip-types", "--no-warnings", "tools/integration/b4mEngine.ts", lab, out, "--scene", scene], { stdio: "pipe", env: seed === undefined ? process.env : { ...process.env, ENGINE_RNG_SEED: String(seed) } });
   return JSON.parse(readFileSync(out, "utf8")) as Engine;
 }
 const turn2Messages = (data: Engine) => data.cmds.filter((row) => row[1] === 1 && row[3] === "message").map((row) => row[0]);
 const strikeSe = (data: Engine) => data.se.find(([, id]) => id === 141)?.[0];
+const turn2Se13 = (data: Engine) => data.se.filter(([row, id]) => id === 13 && row > 1500)[0]?.[0];
 
 describe("dig3: the player's Dig strike turn, foe first (ROM labs)", () => {
   it.each([
@@ -34,5 +35,18 @@ describe("dig3: the player's Dig strike turn, foe first (ROM labs)", () => {
     ["dig1-player-bell-off", [351, 417]],
   ] as const)("%s: Scene OFF, the foe's first print on the ROM's rows", (lab, messages) => {
     expect(turn2Messages(run(lab, "off")).slice(0, 2)).toEqual(messages);
+  }, 120000);
+});
+
+// dig3 (T2M s4963 d21 / T2N s7298 d21): the player's strike-first Dig turn right after the foe's Leech Seed drain / the holder's Leftovers heal starts 4 / 2 rows (Scene ON) and 3 / 1 rows (Scene OFF) sooner
+// than the fixed handoff. ROM rows of labs dig3-{leech,lefty}-{on,off} (turn 2: SE 141 on the strike's animation, Scene OFF the SE 13 of the hit; the engine's first message row is its own 2-row-early lead).
+describe("dig3: the player's Dig strike turn after a Leech Seed / Leftovers tail (ROM labs)", () => {
+  it("Scene ON: SE 141 on the ROM's rows", () => {
+    expect(strikeSe(run("dig3-leech-on", "on", 12))).toBe(1902);
+    expect(strikeSe(run("dig3-lefty-on", "on"))).toBe(2213);
+  }, 120000);
+  it("Scene OFF: the strike's hit SE on the ROM's rows", () => {
+    expect(turn2Se13(run("dig3-leech-off", "off", 12))).toBe(1773);
+    expect(turn2Se13(run("dig3-lefty-off", "off"))).toBe(1801);
   }, 120000);
 });
