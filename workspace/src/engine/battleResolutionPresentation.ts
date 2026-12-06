@@ -5191,12 +5191,16 @@ function moveAnimationScriptTailTiming(
  * ctp1 (fix74, labs sdt1-foedig-on / sdt1-foefly-on, Scene ON): the player's Light Screen at a semi-invulnerable foe ends its body 2 rows sooner on the ROM
  * (the age-68 / 69 lag frames drop), so the "Light Screen raised" print and everything after it is 2 rows early; the controls (foe visible, the foe's own
  * Light Screen) stay 0.
+ * dig3 (Scene ON; lab dig3-spikes-on, T2L s1489 d19 +4): the player's Spikes at a semi-invulnerable (digging) foe ends its body 4 rows sooner (animation end -> the "scattered" print 54 against
+ * 58 on layers cast at a visible foe), so the print and the foe's strike after it were 4 rows late. Scene OFF has no animation (lab exact).
  */
 const HIDDEN_FOE_LIGHT_SCREEN_SHORT_ROWS = 2;
+const HIDDEN_FOE_SPIKES_SHORT_ROWS = 4;
+const MOVE_SPIKES = 191;
 function hiddenFoeLightScreenTail(tail: { scriptTailRows?: number }, moveId: number, attacker: 0 | 1, foeHidden: boolean, gapPrintBoxLeadRows = 0): { scriptTailRows?: number } {
   if (gapPrintBoxLeadRows > 0 && tail.scriptTailRows !== undefined) return { scriptTailRows: tail.scriptTailRows - gapPrintBoxLeadRows };
-  if (moveId !== 113 || attacker !== 0 || !foeHidden || tail.scriptTailRows === undefined) return tail;
-  return { scriptTailRows: tail.scriptTailRows - HIDDEN_FOE_LIGHT_SCREEN_SHORT_ROWS };
+  if ((moveId !== 113 && moveId !== MOVE_SPIKES) || attacker !== 0 || !foeHidden || tail.scriptTailRows === undefined) return tail;
+  return { scriptTailRows: tail.scriptTailRows - (moveId === MOVE_SPIKES ? HIDDEN_FOE_SPIKES_SHORT_ROWS : HIDDEN_FOE_LIGHT_SCREEN_SHORT_ROWS) };
 }
 
 /** ont193: the rows presented since the used print's release (only silent-RAM `stat` commands are accepted), else null. */

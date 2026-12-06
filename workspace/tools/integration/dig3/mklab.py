@@ -31,3 +31,4 @@ if __name__ == "__main__":
         make(f"dig3-leech{suffix}", scene, [106, 91, 106, 91], [73, 73, 73, 73], 0, seed, [None, "RIGHT", None])
         # lefty: turn 1 Tackle (the foe's Leftovers heals), turn 2 Dig, turn 3 the strike first
         make(f"dig3-lefty{suffix}", scene, [33, 91, 33, 91], [106, 106, 106, 106], 200, seed, [None, "RIGHT", None])
+# spikes (run by hand): dig1-foe-harden with the player's Harden replaced by Spikes (191), the foe's Dig strike after the player's Spikes MoveEnd

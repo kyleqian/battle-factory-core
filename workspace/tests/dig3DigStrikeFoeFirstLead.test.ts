@@ -50,3 +50,12 @@ describe("dig3: the player's Dig strike turn after a Leech Seed / Leftovers tail
     expect(turn2Se13(run("dig3-lefty-off", "off"))).toBe(1801);
   }, 120000);
 });
+
+// dig3 (T2L s1489 d19 +4): the player's Spikes at a digging foe prints "scattered" 4 rows sooner (ROM lab dig3-spikes-on: turn 2 glyph 1289, the foe's Dig strike SE 141 1485; Scene OFF exact without a rule).
+describe("dig3: the player's Spikes at a digging foe (ROM lab)", () => {
+  it("Scene ON: the scattered print and the foe's strike SE 141 on the ROM's rows", () => {
+    const data = run("dig3-spikes-on", "on", 0);
+    expect(data.cmds.filter((row) => row[1] === 1 && row[3] === "message").map((row) => row[0]).slice(0, 2)).toEqual([1153, 1289]);
+    expect(strikeSe(data)).toBe(1485);
+  }, 120000);
+});
