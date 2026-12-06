@@ -3974,6 +3974,18 @@ function heldItemEffectAfterSpeedBoostPrintLead(events: readonly BattleKernelSem
     ? HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES - HELD_ITEM_EFFECT_AFTER_SPEED_BOOST_PRINT_EARLY_ROWS : null;
 }
 /**
+ * hic8 (ROM lab bsr3-sbell-on, T2L s8996 d8 .. d10, T2O s7361 d3, T2J s1156: Icy Wind's Shell Bell heal, SE 152 +4 late): the MoveEnd item chain (`ItemHealHP_Ret`) behind `BattleScript_StatDown`'s print
+ * (MoveEnd receipts skipped) runs 4 rows sooner than the continue lead 9 gives (ROM SE 152 982 = StatDown print 878 + 104, engine 986), the Scene ON analogue of bsr3's OFF hold. Scene ON only (the caller).
+ */
+export const HELD_ITEM_EFFECT_AFTER_STAT_DOWN_PRINT_LEAD_FRAMES = HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES - 4;
+function heldItemEffectAfterStatDownPrintLead(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
+  if (events[index]!.provenance?.sourceLabel !== "BattleScript_ItemHealHP_Ret") return null;
+  let before = index - 1;
+  while (before >= 0 && events[before]!.provenance?.sourceLabel === "BattleScript_MoveEnd") before -= 1;
+  return before >= 0 && events[before]!.payload.kind === "message" && events[before]!.provenance?.sourceLabel === "BattleScript_StatDown"
+    ? HELD_ITEM_EFFECT_AFTER_STAT_DOWN_PRINT_LEAD_FRAMES : null;
+}
+/**
  * hic1 (lab hic1-yawn-leftovers-on; T2 ON s1415 d1 / d11 / d15 / d18, s2230 d2, s310 d3): the end-turn `BattleScript_YawnMakesAsleep` (`statusanimation; printstring;
  * waitmessage LONG; updatestatusicon; waitstate; makevisible; end2`) is entered 8 rows after `BattleScript_MoveEnd`'s row (ROM MoveEnd+0x0 874 -> Yawn+0x0 882, SLP SE 886 =
  * MoveEnd + 12; the engine's SLP command started on the MoveEnd row, SE at +4): the animation (and the print after it) starts that much later. Scene ON only (Scene OFF has no
@@ -9980,6 +9992,7 @@ export function projectBattleResolutionCommands(
           ? heldItemEffectAfterEndTurnTailLead(events, index)!
         : baseLead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && CONFUSION_CURE_BERRY_SCRIPTS.has(event.provenance?.sourceLabel ?? "") && heldItemEffectAfterPrintLead(events, index) !== null
           ? heldItemEffectAfterPrintLead(events, index)!
+        : baseLead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && heldItemEffectAfterStatDownPrintLead(events, index) !== null ? heldItemEffectAfterStatDownPrintLead(events, index)!
         : baseLead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && itemHealAfterMirrorCoatHit(events, index) ? baseLead + HELD_ITEM_AFTER_MIRROR_COAT_LEAD_ROWS
         : baseLead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && itemHealAfterHitAllLoop(events, index) ? baseLead - HELD_ITEM_AFTER_HIT_ALL_LEAD_DELTA
         : baseLead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && itemHealAfterResultMessage(events, index, baseLead)
