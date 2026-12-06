@@ -117,3 +117,16 @@ the "full suite under 15 minutes" target. The slow exact-proof files above are w
 Supervisor note (2026-11-05): `sc106StatsChangeCommand` / `sgl138SeGateLive` are green on master (re-pinned in `04c8ea71e` after the
 reference run); they stay out of the gate only because the durations file records them as failed. Supervisor rerun of the gate on
 `1b43ab577`: 364 / 364 files, 2,928 tests, 217 s wall.
+
+## Importer set (`tools/test/importers.sh`, imp1)
+
+"Which tests does my src change reach" without hand-built lists. `tools/test/importers.sh list FILE...` (or `--changed REF`,
+from `git diff --name-only REF -- src tools tests`) prints every `tests/**/*.test.ts` (incl. `tests/animation/**`) that imports
+a FILE through static / `export from` / dynamic `import()` / `vi.mock` specifiers, following importers through `tests/**` and
+`tools/**` modules freely and through at most `--src-hops N` chained `src/` importers (default 1; `--deep` = full closure).
+A test that only reads a FILE by path (`join("src", "engine", "x.ts")`) is also listed. Sizes for
+`src/engine/battleResolutionPresentation.ts`: hops 0 = 333, default 831 (contains all 409 of rec9's hand-built `all2.txt`), `--deep` 1254.
+`importers.sh run FILE... [--batch 25] [--timeout 540] [--out DIR] [--retry-failed]` runs the set with `npx vitest run` in batches
+of exact absolute file paths (vitest file args are substring filters), `POKEBENCH_VITEST_MAX_WORKERS` default 2, one summary
+line per batch and a final PASS / FAIL with the failing files; a batch with a `result.json` under `--out` (default
+`.integration/importers/run-<ts>/`) is skipped on rerun, a timed-out batch writes none. Exit 0 only if every batch passed.

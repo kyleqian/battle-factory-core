@@ -5,6 +5,10 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-12-06 — imp1 (ts lane worker, tooling only): `tools/test/importers.sh` importer-set lister + resumable batch runner
+- **State:** `list` (direct / transitive via tests, tools, `--src-hops N` src importers, by-path readers; default 831 for battleResolutionPresentation, contains all 409 of rec9's) and `run` (exact-path batches, per-batch timeout, resumable, PASS / FAIL); `tests/importersTool.test.ts`; doc "Importer set" in `docs/cln240-test-gate.md`.
+- **Next:** workers use `importers.sh run --changed <base>` instead of hand lists.
+
 ## 2026-12-06 — fsg1 (ts lane worker): Future Sight / Doom Desire landing head (rcp9 shape C)
 - **State:** `fae1a792f` landing print after a Yawn sleep print +7; `37edcf032` after the weather's last hp row +4 (+6 per undamaged iteration); both scenes, labs fsg1-{yawn,sand,sandi-fo,sandi-pl} OFF mass 7 / 4 / 10 / 10 -> 0, ON 40 / 15 / 39 / 39 -> 12 / 1 / 1 / 1. T2L s1609 d16 SE 13 -8 and d21 -7 exact. Census eventsDigest identical 200/200 both scenes; score9 vs `fsg1base`: 0 missing / 0 extra, nothing worse; T2L ON mass 2200 -> 2132 (-68), OFF 541 -> 524 (-17, exact +1), every other corpus (incl. held-out T2Q) +0.
 - **Next:** T2M s5824 d3 Wish -> landing -9 (the Wish chain's own offset, labs never seed-match), the `FutureAttackEnd+0x18` SE 5 steps (+14 / +15, press-phase artifact), ON Yawn print -3 / SE 13 +1. Details: "fsg1" in `docs/aud251-s11-scoreboard-refresh.md`.
