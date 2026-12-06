@@ -8,6 +8,21 @@ report `PAPERCUT: <what>, ~<minutes lost>` in their final message.
 Delete an entry when its underlying friction is fixed; git preserves its
 history.
 
+## Worker / supervisor friction, 2026-12-05 run
+
+- **The launcher's generic closing line contradicts the step rules** ("npm test and npm run build green, PROGRESS.md updated" vs "NEVER the full npm test / build, no PROGRESS entry"): workers flag it every step (rht5, cnf3, cnf4, fbd1). Drop it for supervised steps or make it lane-aware. Hits: 4.
+- **score9 bases from before other merges mix steps' effects** (hic6's deltas reappeared in cnf3's and sbr2's reports; fbd2 could not separate its own): score a base run of the step's own base SHA (`--tree SHA`), or add `--base-tree REF`. Hits: 4.
+- **"Importer set" misses `tests/animation/**` and has no ready tool**: `vitest related` for `battleResolutionPresentation.ts` exceeds the 590 s call; workers hand-built sets (rec8 globbed wrong: ~25 min; cnf3 missed `liveFaithfulTimingAdapters`, caught by the mid-run full suite). A `tools/test/importers.sh FILE` with <= 60-file batches would fix it. Hits: 4.
+- **`labCompare.sh --match-damage` cannot align accuracy-roll or first-in-turn confusion labs** (NOSEED; Thrash / Tackle / Sleep Powder / Hypnosis): workers looped `ENGINE_RNG_SEED` by hand (dig2, cnf4, bsr3, lst2, bnr1). tl1 added `--engine-seed N` and prints the tried seeds; a per-lab seed column would finish it. Hits: 5.
+- **Ranking output names a window by the preceding / moving event**, so carried offsets reappear as leads for other moves and lead 1 of t2l1 (a Nightmare body) was briefed as a confusion head (cnf3, t2k28, t2j1). t2k28's `sepairs.py` / t2j1's `labels.py` print the ROM label; fold them into `rank2.py`. Hits: 3.
+- **`constructionCursor` (`soundCensusRomReplay.ts:196-202`, do-not-edit on the box) assumes a personality's two `Random()` words are consecutive**; a VBlank `Random()` between them stops the replay with "no RNG cursor produces personality N" (round hunt 20261205: 2021214, 2021976). Top-layer tool. Hits: 2.
+- **`triageRoundHunt.sh` labels a Struggle stall needs-worker** when the default-cap divergence frame is below 72,000 (ROM Struggle turns run ~25 % longer in frames; 2021418). Hits: 1.
+- **No per-draw ROM RNG trace tool**: rht5 wrote a scratch `romDrawTrace.py` (~15 min). Hits: 1.
+- **Freeze-time load**: full suite + soaks + score9 + two workers + ROM replay drove load to ~27 and swap to 6 / 7 GB; one vitest fork died (its file passed alone) and the soaks ran ~4x slower. Renice non-gating jobs to 19 and start soaks after the full suite. Hits: 1.
+- **A worker's `npm run typecheck` (tsc -b, ~5.4 GB RSS) beside the gates** is the single biggest memory spike; a shared flock exists but does not consider the soaks. Hits: 1.
+- **`play:random` needs Playwright from the main checkout's `.integration/browser`**: a verification worktree has none; link it (`ln -s MAIN/.integration/browser WT/.integration/browser`). Hits: 1.
+- **`score9 --tree REF` snapshots REF's `tools/integration`**, so scoring a new corpus on an older freeze needed a synthetic commit (t2j1). Hits: 1.
+
 ## Worker / supervisor friction, 2026-12-04 run
 
 - **Two parallel workers fixed the same mechanism from different bases** (lst1 / sub2: Leftovers behind a Substitute + the Leech Seed drain skip): git auto-merged `src` textually into a dangling `else` and two mechanisms; the supervisor fold took ~25 min. Brief parallel steps by mechanism, not by lead, and grep the other lane's brief for shared shapes. Hits: 1.
