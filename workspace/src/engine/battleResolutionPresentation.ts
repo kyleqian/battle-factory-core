@@ -2273,6 +2273,17 @@ export function critMessageBeforeKnockOff(events: readonly BattleKernelSemanticE
   }
   return false;
 }
+/** rcp8 (labs rcp8-uproar-{on,off}-s{3,5,7,9}, T2L 1364 d16): the crit print -> `BattleScript_MoveEffectUproar`'s print takes the same 83 rows as the Knock Off hand-off (engine 79; ROM print -5 and every row after it -5). */
+export function critMessageBeforeUproarSecondary(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  const event = events[index]!;
+  if (event.payload.kind !== "message" || event.payload.messageId !== "STRINGID_CRITICALHIT" || event.provenance?.sourceLabel !== "BattleScript_HitFromAtkAnimation") return false;
+  for (let following = index + 1; following < events.length; following += 1) {
+    const next = events[following]!;
+    if (next.payload.kind === "set-battler-pp-data" || next.payload.kind === "game-stat-increment" || next.payload.kind === "hp-change") continue;
+    return next.payload.kind === "message" && next.provenance?.programCounter === UPROAR_SECONDARY_PC;
+  }
+  return false;
+}
 function critMessageBeforeResultMessage(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
   const event = events[index]!;
   const label = event.provenance?.sourceLabel ?? "";
@@ -9788,7 +9799,7 @@ export function projectBattleResolutionCommands(
                   ?? (WAITMESSAGE_LONG_MESSAGE_IDS.has(payload.messageId) || payload.messageId === SUBSTITUTE_FADED_MESSAGE_ID
                   ? WAITMESSAGE_LONG_TIMING
                   : MESSAGE_TIMING);
-                const critHandoff = (tripleKickCritBeforeContinuingBox(events, index) ? TRIPLE_KICK_CRIT_HANDOFF_EXTRA_ROWS : 0) + (critMessageBeforeResultMessage(events, index) || dreamEaterCritMessage(events, index) || multiHitLoopCritBeforeBox(events, index) ? CRIT_TO_RESULT_MESSAGE_HANDOFF_ROWS : critMessageBeforeKnockOff(events, index) ? CRIT_TO_KNOCKOFF_HANDOFF_ROWS : substituteFadedBeforeResultMessage(events, index) ? SUBSTITUTE_FADED_TO_RESULT_MESSAGE_ROWS : enduredMessageBeforeResultMessage(events, index) ? ENDURED_TO_RESULT_MESSAGE_HANDOFF_ROWS : hitAllResultMessageBeforeBox(events, index) ? HIT_ALL_RESULT_TO_BOX_HANDOFF_ROWS : hitAllCritMessageBeforeBox(events, index) ? HIT_ALL_CRIT_TO_BOX_HANDOFF_ROWS : multiHitResultBeforeHitsPrint(events, index) ? MULTI_HIT_RESULT_TO_HITS_PRINT_ROWS : tripleKickResultBeforeHitsPrint(events, index) ? TRIPLE_KICK_RESULT_TO_HITS_PRINT_ROWS : 0);
+                const critHandoff = (tripleKickCritBeforeContinuingBox(events, index) ? TRIPLE_KICK_CRIT_HANDOFF_EXTRA_ROWS : 0) + (critMessageBeforeResultMessage(events, index) || dreamEaterCritMessage(events, index) || multiHitLoopCritBeforeBox(events, index) ? CRIT_TO_RESULT_MESSAGE_HANDOFF_ROWS : critMessageBeforeKnockOff(events, index) || critMessageBeforeUproarSecondary(events, index) ? CRIT_TO_KNOCKOFF_HANDOFF_ROWS : substituteFadedBeforeResultMessage(events, index) ? SUBSTITUTE_FADED_TO_RESULT_MESSAGE_ROWS : enduredMessageBeforeResultMessage(events, index) ? ENDURED_TO_RESULT_MESSAGE_HANDOFF_ROWS : hitAllResultMessageBeforeBox(events, index) ? HIT_ALL_RESULT_TO_BOX_HANDOFF_ROWS : hitAllCritMessageBeforeBox(events, index) ? HIT_ALL_CRIT_TO_BOX_HANDOFF_ROWS : multiHitResultBeforeHitsPrint(events, index) ? MULTI_HIT_RESULT_TO_HITS_PRINT_ROWS : tripleKickResultBeforeHitsPrint(events, index) ? TRIPLE_KICK_RESULT_TO_HITS_PRINT_ROWS : 0);
                 const timing = substituteFadedBeforeCritMessage(events, index) ? Object.freeze({ minimumFrames: base.minimumFrames, holdFrames: SUBSTITUTE_FADED_TO_CRIT_MESSAGE_ROWS }) : focusPunchPrePassMessageTiming(events, index, base, prePassHandoffHeld) ?? safeguardProtectedMessageTiming(events, index, base) ?? tripleKickEndMessageTiming(events, index, base) ?? chargeTurnEmptyBoxTiming(events, index) ?? hitAllLoopEmptyBoxTiming(events, index)
                   ?? (critHandoff > 0 ? Object.freeze({ minimumFrames: base.minimumFrames, holdFrames: base.holdFrames + critHandoff }) : base);
                 if ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 && event.provenance?.sourceLabel === BERRY_CURE_CHOSEN_STATUS_SCRIPT && berryCureAfterSleepIconExecutions(events, index) !== null) {
