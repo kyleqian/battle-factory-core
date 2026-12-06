@@ -1,6 +1,6 @@
-// dig3 (docs/aud251-s11-scoreboard-refresh.md "dig3", t2j1 lead 1, T2J s9065 d24 -5): the player's Dig strike turn with the foe acting first. After the Dig charge turn the ROM starts the foe's first
-// print later than the engine's fixed handoff by a row count that follows the foe's script (the foe's attack that misses the digger +5 ON / +4 OFF, a failed Fake Out +4 / +4, Harden +2 / +1,
-// Heal Bell exact). ROM rows (first turn of labs dig1-player-{shadowpunch,fakeout,harden,bell}-{on,off}, ROM glyph rows from labCompare; the engine's message command starts on the glyph row). No emulator.
+// dig3 / dig4 (docs/aud251-s11-scoreboard-refresh.md "dig3", "dig4"): the two kept Dig strike-turn rules (Leech Seed tail, Spikes at a digging foe). dig3's rule 1 (the player's Dig strike
+// turn with the foe first, labs dig1-player-*) was dropped in dig4: every corpus window it fired on was already exact or near it (T2U s2058 OFF +63, T2V s3871 ON +20 / OFF +12, T2R s1333,
+// T2J s9065 OFF). ROM rows of the labs below, engine replay through b4mEngine.ts. No emulator.
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -13,30 +13,8 @@ function run(lab: string, scene: "on" | "off", seed?: number): Engine {
   execFileSync("node", ["--experimental-strip-types", "--no-warnings", "tools/integration/b4mEngine.ts", lab, out, "--scene", scene], { stdio: "pipe", env: seed === undefined ? process.env : { ...process.env, ENGINE_RNG_SEED: String(seed) } });
   return JSON.parse(readFileSync(out, "utf8")) as Engine;
 }
-const turn2Messages = (data: Engine) => data.cmds.filter((row) => row[1] === 1 && row[3] === "message").map((row) => row[0]);
 const strikeSe = (data: Engine) => data.se.find(([, id]) => id === 141)?.[0];
 const turn2Se13 = (data: Engine) => data.se.filter(([row, id]) => id === 13 && row > 1500)[0]?.[0];
-
-describe("dig3: the player's Dig strike turn, foe first (ROM labs)", () => {
-  it.each([
-    ["dig1-player-shadowpunch-on", [593, 659], 828],
-    ["dig1-player-fakeout-on", [1631, 1692], 1846],
-    ["dig1-player-harden-on", [670, 882], 1048],
-    ["dig1-player-bell-on", [744, 1040], 1200],
-  ] as const)("%s: Scene ON, the foe's first print and the strike's SE 141 on the ROM's rows", (lab, messages, se) => {
-    const data = run(lab, "on");
-    expect(turn2Messages(data).slice(0, 2)).toEqual(messages);
-    expect(strikeSe(data)).toBe(se);
-  }, 120000);
-  it.each([
-    ["dig1-player-shadowpunch-off", [351, 417]],
-    ["dig1-player-fakeout-off", [1468, 1529]],
-    ["dig1-player-harden-off", [436, 577]],
-    ["dig1-player-bell-off", [351, 417]],
-  ] as const)("%s: Scene OFF, the foe's first print on the ROM's rows", (lab, messages) => {
-    expect(turn2Messages(run(lab, "off")).slice(0, 2)).toEqual(messages);
-  }, 120000);
-});
 
 // dig3 (T2M s4963 d21): the player's strike-first Dig turn right after the foe's Leech Seed drain starts 4 rows (Scene ON) / 3 rows (Scene OFF) sooner
 // than the fixed handoff. ROM rows of labs dig3-leech-{on,off} (turn 2: SE 141 on the strike's animation, Scene OFF the SE 13 of the hit; the engine's first message row is its own 2-row-early lead).

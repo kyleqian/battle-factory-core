@@ -4835,7 +4835,6 @@ function moveAnimationScriptLeadTiming(
  */
 const TWO_TURN_MOVES: ReadonlySet<number> = new Set([13, 19, 76, 91, 130, 143, 291, 340]);
 const MOVE_SOLAR_BEAM = 76;
-const MOVE_DIG = 91;
 const TWO_TURN_SECOND_PRINT_PRESS_ROWS = 6;
 const TWO_TURN_PLAYER_NO_PRESS_ROWS = 10;
 export const TWO_TURN_MISS_PRINT_EXTRA_ROWS = 1;
@@ -11796,32 +11795,6 @@ const LOCKED_TURN_FOE_FIRST_AFTER_WEATHER_EXTRA_ROWS = 7;
  * (Dragon Rage u = 3 printed 2 rows late every turn: 349 vs 351, 676 vs 680; T2Z s1564 res2 +4 / +2 -> +1; T2 s3738 d47's Dig charge-tail window keeps +3).
  */
 const LOCKED_TURN_FOE_FIRST_LOCKED_CONTINUATION_EXTRA_ROWS = 1;
-/**
- * dig3 (ROM labs dig1-player-{shadowpunch,fakeout,harden,bell}-{on,off}, T2J s9065 d24): the player's Dig strike turn (no menu) with the foe acting first. After the Dig charge turn the ROM
- * starts the foe's first print later than the engine's fixed turn-end + 22 by a row count that follows the foe's script (charge glyph -> first foe glyph ROM 115 / 113 / 111 / 109 against the
- * engine's 110 / 109 / 109 / 109 in Scene ON; every later row of the turn, SE 141 included, carries the same offset): the foe's attack that misses the digger (`PrintMoveMissed`, Bite in T2J
- * 580 / 575) +5, a failed Fake Out (`FailedFromAtkString`) +4, Harden's `EffectStatUpAfterAtkCanceler` +2, Heal Bell's `EffectHealBell` exact. Scene OFF keeps `lockedTurnPrintLead`'s u - 3 + 3 and
- * is 4 / 4 / 1 / 0 rows more (116 / 114 / 112 / 110 against 112 / 110 / 111 / 110).
- */
-const DIG_STRIKE_FOE_FIRST_LEAD_ROWS: Readonly<Record<string, number>> = Object.freeze({
-  BattleScript_PrintMoveMissed: 5,
-  BattleScript_FailedFromAtkString: 4,
-  BattleScript_EffectStatUpAfterAtkCanceler: 2,
-});
-const DIG_STRIKE_FOE_FIRST_EXTRA_ROWS_SCENE_OFF: Readonly<Record<string, number>> = Object.freeze({
-  BattleScript_PrintMoveMissed: 4,
-  BattleScript_FailedFromAtkString: 4,
-  BattleScript_EffectStatUpAfterAtkCanceler: 1,
-});
-function digStrikeFoeFirstLead(segment: BattleResolutionSegment, previous: BattleResolutionSegment | undefined, sceneOff: boolean): number {
-  const first = segment.events[0];
-  if (first === undefined || first.payload.kind !== "message" || first.payload.messageId !== "STRINGID_USEDMOVE" || first.payload.actionSnapshot?.attacker !== 1) return 0;
-  const rows = (sceneOff ? DIG_STRIKE_FOE_FIRST_EXTRA_ROWS_SCENE_OFF : DIG_STRIKE_FOE_FIRST_LEAD_ROWS)[first.provenance?.sourceLabel ?? ""];
-  if (rows === undefined) return 0;
-  if (previous === undefined || previous.events.at(-1)?.provenance?.sourceLabel !== "BattleScript_MoveEnd" || !previous.events.some((event) => event.provenance?.sourceLabel === CHARGE_TURN_SCRIPT)) return 0;
-  const strike = segment.events.find((event) => event.payload.kind === "message" && event.payload.actionSnapshot?.attacker === 0);
-  return strike?.payload.kind === "message" && strike.payload.actionSnapshot?.currentMove === MOVE_DIG ? rows : 0;
-}
 function segmentRunsLockedContinuation(segment: BattleResolutionSegment): boolean {
   return segment.events.some((event) => LOCKED_CONTINUATION_PRINT_LABELS.has(event.provenance?.sourceLabel ?? ""));
 }
@@ -11922,23 +11895,13 @@ function lockedTurnPrintLead(segment: BattleResolutionSegment, previous?: Battle
   const sceneOff = (segment.beforeRules.rulesContext.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0;
   const first = segment.events[0];
   if (first === undefined || first.payload.kind !== "message" || first.payload.messageId !== "STRINGID_USEDMOVE") return null;
-  const digStrikeRows = digStrikeFoeFirstLead(segment, previous, sceneOff);
-  if (digStrikeRows > 0 && !sceneOff) {
-    return Object.freeze({
-      type: "move-animation" as const,
-      timingPause: true as const,
-      eventSequence: first.sequence,
-      battler: 0 as const,
-      timing: Object.freeze({ minimumFrames: digStrikeRows }),
-    });
-  }
   if (!sceneOff && (first.payload.actionSnapshot?.attacker !== 1 || !segmentRunsLockedContinuation(segment))) return null;
   const u = first.provenance?.instructionExecution;
   const foeFirst = first.payload.actionSnapshot?.attacker !== 1 ? 0
     : endsInWeatherDamage(previous) ? LOCKED_TURN_FOE_FIRST_AFTER_WEATHER_EXTRA_ROWS
     : segmentRunsLockedContinuation(segment) ? LOCKED_TURN_FOE_FIRST_LOCKED_CONTINUATION_EXTRA_ROWS : LOCKED_TURN_FOE_FIRST_EXTRA_ROWS;
   if (u === undefined || u > USED_MOVE_LEAD_MAX_U || (foeFirst === 0 && u <= TURN_START_PRINT_BASE_U)) return null;
-  const lead = u - TURN_START_PRINT_BASE_U + foeFirst + (foeFirst > 0 && lockedHandoffAfterTurnEndScriptDelta(previous, 0) !== 0 ? 1 : 0) + digStrikeRows;
+  const lead = u - TURN_START_PRINT_BASE_U + foeFirst + (foeFirst > 0 && lockedHandoffAfterTurnEndScriptDelta(previous, 0) !== 0 ? 1 : 0);
   if (lead <= 0) return null;
   return Object.freeze({
     type: "move-animation" as const,
