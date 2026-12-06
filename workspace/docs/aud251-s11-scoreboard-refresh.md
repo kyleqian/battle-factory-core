@@ -1542,7 +1542,7 @@ Side-lane worker, recipe only. Both fixes were developed in the worktree, measur
 
 **Apply order:** (a) then (b); (b) is independent and also applies alone. **Recommendation: apply (a); do NOT apply (b)** (see below).
 
-### (a) Wish heal after a failed Wish: RECOMMENDED
+### (a) Wish heal after a failed Wish: RECOMMENDED (LANDED by rec9 `f61100e93`)
 
 `WISH_HEAL_AFTER_FAILED_PRINT_ON_ROWS = 4` / `..._OFF_ROWS = 14` plus `wishHealAfterFailedPrint(events, index)`: when the Wish heal print follows a failed-Wish print (MoveEnd skipped), ON adds 4 rows to the WISH_HEAL held-item frames and OFF adds 14 to `heldItemHold` before `berryCureSlpAfterRestHealPrint`.
 
@@ -1614,7 +1614,7 @@ PAPERCUT: `.integration/evidence/t2j1/t2*` symlinks pointed into a deleted workt
 PAPERCUT: `rank2` names windows by the move that follows, not by the script cause (`NoMovesLeft`), so Struggle windows were hidden inside "hit" leads for a day.
 PAPERCUT: `score9.sh --table` output has no per-seed delta; finding the changed seed meant diffing each `cmp.json` by hand (`cmp.json` rows do carry `romFrame - engineFrame`, so a `--changed-seeds BASE` option would be cheap).
 
-## rcp8 - t2j1 lead 7 "plain hit bodies start early" (RECIPE, NOT APPLIED; engine frozen at `9e930343e`)
+## rcp8 - t2j1 lead 7 "plain hit bodies start early" (Uproar recipe LANDED by rec9 `b185d526f` + `cae61b3fe`; engine was frozen at `9e930343e`)
 
 Side-lane worker, recipe / measurement only. One recipe was developed in the worktree, measured, saved as `tools/integration/rcp8/recipe.patch` + `recipe-test.patch`, and then `src/` and `tests/` were reverted: `git diff 9e930343e -- src tests` is empty, and both patches pass `git apply --check` on `9e930343e`. Labs (`tools/battle-lab/rcp8-*.json`) and the generator `tools/integration/rcp8/mklab.py` are committed; evidence (`.integration/evidence/rcp8/`) is git-ignored.
 
@@ -1637,3 +1637,19 @@ Tests run: `rcp8CritUproar` (5) and `rcp2CritKnockOff` (3) pass with the recipe 
 **Recommendation: apply the Uproar recipe** (small, lab-proven in both scenes, one corpus moves -198 and nothing regresses), then re-lab Spark, Iron Tail and Seismic Toss / Night Shade with the `labels.py` first-changed-row method to find each carried head offset.
 
 Papercuts: (1) a crit Uproar seed needs `--max-seed 800` with `--match-damage` (the default 0..63 gives NOSEED for crits); the lab generator could set it. (2) `git revert -q` is not a valid flag; the failed command was followed by `git commit --amend`, which rewrote the temp commit; check `$?` before chaining. (3) `rank2.py` / the t2j1 lead list name the moving command, so a carried head offset reads as a body problem (lead 7 is that case).
+
+## rec9 (2026-12-06, ts lane): rcp7 (a) and rcp8 landed, one commit each (base `3d4c410d8`, engine src == `9e930343e`)
+
+**Landed:** `f61100e93` rcp7 (a) (Wish heal print after a failed Wish, +4 ON / +14 OFF; test `rcp7aWishHealAfterFailedWish`), `b185d526f` rcp8 (crit print -> Uproar secondary print +4, both scenes; test `rcp8CritUproar`), `cae61b3fe` (rcp8 test only: `events` typed `any[]`, the patch failed `npm run typecheck` with TS2339). rcp7 (b) NOT applied (measured regression). Both source patches applied clean from the repository root; rcp8's test patch has root-relative `tests/` paths, so apply it with `git apply --directory=workspace` (from `workspace/` git silently skips it). Evidence (git-ignored): `.integration/evidence/rec9/`.
+
+**score9** (`SCORE9_HELDOUT=t2q score9.sh rec9 both`, snapshot of `b185d526f`, vs `final-9e930343e`; T2J vs `t2j1-t2j`): 0 missing / 0 extra in all 34 cells. Only moves: **T2L ON 2,510 -> 2,312 (-198, +3 exact)**, **T2T ON 391 -> 379 (-12, rcp7a)**; T2L OFF mass 541 -> 541 (exact -3); everything else, T2Q (3,105 / 288) and T2J (3,297 / 624) included, +0. Tuning ON (no T2P / T2Q) 7,623 -> 7,611; incl. T2L 20,482 -> 20,272; OFF unchanged (1,332 / 3,163).
+
+**Census** 0..199, both scenes, vs `census-final/{on,off}-9e930343e`: eventsDigest + error identical 200/200, no type-sequence change; sound digest changes only seeds 19 / 100 / 148 (the Wish seeds); rcp8 changes no census seed.
+
+**Labs** (`labCompare.sh --engine-seed 0 --match-damage [--max-seed 800]`, mass before -> after): ibl1-ib-a-wish-off 56 -> 0, ib-a-wish-on 54 -> 6, ro-a-wish-off 56 -> 0, ro-a-wish-on 134 -> 22, lst2-wish-on 52 -> 32 (before measured for three, the others from the rcp7 section); rcp8-uproar-on-s5 / s9 SE mass 19 -> 15, rcp8-uproar-off-s5 / s9 5 -> 1 (s7 and s3 / s12 measured after only: 15 / 1 / 0 / 1).
+
+**T2L OFF exact -3 is not a recipe regression: it is a masked error uncovered.** Only seed 1364 changes in OFF (cmp.json: one engine frame row; row level: `rows1364.py` in the evidence dir). Six sound rows move by 4, mass-neutral: d12 cry 153 / SE 16 and d16 SE 13 go -5 -> -1 (the Uproar-print rows the recipe targets), while d16's next-turn Uproar hit SE 13, faint cry 176 and faint SE 16 go 0 -> +4. The ROM probe (`probe/p/off/1364-d16.cmp.txt`) shows d16 is a two-turn Uproar: the PrintUproarOverTurns print is exact at 525 (ENG 525 vs ROM 525 after the fix), but the next turn's first hit SE is ROM 699 / ENG 703. The engine gap from the PrintUproarOverTurns print to that SE is 178 against the ROM's 174; the old -4 carried from the crit hand-off hid it. The same +4 shows in the Scene ON base probe (`t2j1/an-t2l/p/on/1364-d16.cmp.txt`: foe hit SE -5 at 630, then -1 at the next turn's 934). It is a separate lead (Uproar's later turn: PrintUproarOverTurns print -> turn end -> next turn's EffectUproar hit, engine +4), one seed, no lab shape yet, so no rule was added. T2L ON still improved by 198 with it present.
+
+**Tests:** both recipe tests, `rcp2CritKnockOff`, `liveFaithfulTimingAdapters`, `sub157`, `iu120RowsMirror` (no mirror entry; neither recipe touches a timing table in `tests/helpers/iu120Rows.ts`), the importer set (`battleResolutionPresentation` direct importers + the five helpers' importers, 409 files in 9 batches) and the three script-running tests pass with no re-pin; `npm run typecheck` clean (after the test fix); `npm run test:gate` 361 files / 2,851 tests pass. `npm test` / `npm run build` not run (step rules).
+
+**Left:** the Uproar later-turn tail above (+4, T2L 1364 d16); rcp8's second half (re-lab Spark, Iron Tail, Seismic Toss / Night Shade for carried head offsets); rcp7 (b) per-foe-move release gap; rcp9 shape A (do not apply); the t2j1 ranked leads.
