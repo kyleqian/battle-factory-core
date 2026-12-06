@@ -5620,9 +5620,14 @@ const THRASH_CONFUSES_SCRIPT = "BattleScript_ThrashConfuses";
 const SYNCHRONIZE_ACTIVATES_SCRIPT = "BattleScript_SynchronizeActivates";
 const THRASH_CONFUSES_SE_LEAD_ROWS = 8;
 const THRASH_CONFUSES_PRINT_EXTRA_ROWS = 2;
-/** cnf5 (lab cnf5-thr-s2-on, T2M s4963 d16 / s7918 d7): a print since the last effectiveness SE (the faint print, a send-in, a screen's wore-off print) means the ROM's launch is on the script's own rows: the animation's SE is its 3 rows after the command, not rcp2's + 8. */
-function thrashConfusesAfterMessage(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
-  return seg127StatusSeGateFromEvents(events.map((e) => e.payload), index)?.messageSinceSe === true;
+/** cnf5 (lab cnf5-thr-s2-on, T2M s4963 d16): a faint (its print, the send-in) between the last hit's hp change and the animation puts the ROM's launch on the script's own rows, not rcp2's + 8; a hit's own crit / effectiveness print keeps the 8 (T2S s6683, T2O s6299 / s7658). */
+function thrashConfusesAfterFaint(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  for (let i = index - 1; i >= 0; i -= 1) {
+    const kind = events[i]!.payload.kind;
+    if (kind === "hp-change") return false;
+    if (kind === "faint-animation") return true;
+  }
+  return false;
 }
 const THRASH_CONFUSES_OWN_HIT_EXTRA_ROWS = -2;
 /**
@@ -10392,7 +10397,7 @@ export function projectBattleResolutionCommands(
       if (animation !== null) {
         const gate = statusAnimationSeGate(events, index);
         const thrashConfusesAnimation = event.provenance?.sourceLabel === THRASH_CONFUSES_SCRIPT;
-        const seGate = gate > 0 ? gate : yawnSleepAnimationLeadRows(event) + (thrashConfusesAnimation && !thrashConfusesAfterMessage(events, index) ? THRASH_CONFUSES_SE_LEAD_ROWS : 0) + cuteCharmAfterRecoilRows(events, index) + swaggerNoStatPrintConfusionRows(events, index);
+        const seGate = gate > 0 ? gate : yawnSleepAnimationLeadRows(event) + (thrashConfusesAnimation && !thrashConfusesAfterFaint(events, index) ? THRASH_CONFUSES_SE_LEAD_ROWS : 0) + cuteCharmAfterRecoilRows(events, index) + swaggerNoStatPrintConfusionRows(events, index);
         const faintPoison = event.provenance?.sourceLabel === "BattleScript_MoveEffectPoison" && endsAfterFaintPrint(commands);
         commands.push(Object.freeze({
           type: "status-animation",
