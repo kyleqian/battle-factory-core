@@ -1,0 +1,24 @@
+# score9 corpus registry (t2i1): the ONE place a draw is registered. Columns (tab separated): key, dir (under the main checkout's .integration/evidence), expect, group.
+# expect: "ON/OFF" seed counts, one number for both scenes, or "seeds" = the line count of dir/{on,off}.seeds (28 when the file is missing).
+# group: base = original tuning corpus (default list in both modes; the first row t2 is the "tuning corpora" sum), one = single-seed tuning corpus (T2P),
+#        main = the t2r corpus (held out by default, tuning in t2q mode; default in both modes), held = t2q (held out in t2q mode; default list only in t2q mode),
+#        fresh = fresh 28-seed tuning corpora in draw order (default list in t2q mode; each adds one cumulative "incl. ..." sum, and the rank tools' default corpus list).
+# Order here = score9 order = table order. Add a new draw by appending ONE `fresh` line (and nothing else in score9.sh / table.py / an9.sh / the t2i1 rank tools).
+t2	t2n	25/24	base
+t2x	t2x1/corpus	12	base
+t2y	t2y1/corpus	12	base
+t2z	t2z1/corpus	12	base
+t2w	t2w1/corpus	12	base
+t2v	t2v1/corpus	12	base
+t2u	t2u1/corpus	12	base
+t2t	t2t1/corpus	12	base
+t2s	t2s1/corpus	12	base
+t2p	t2p1/corpus	1	one
+t2r	t2r1/corpus	23	main
+t2q	t2q1/corpus	16	held
+t2n	t2n1/corpus	seeds	fresh
+t2o	t2o1/corpus	seeds	fresh
+t2m	t2m1/corpus	seeds	fresh
+t2l	t2l1/corpus	seeds	fresh
+t2j	t2j1/corpus	seeds	fresh
+t2i	t2i1/corpus	seeds	fresh
