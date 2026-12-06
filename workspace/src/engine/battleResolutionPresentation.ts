@@ -11299,7 +11299,11 @@ const HEAL_BODY_SOUND_EXTRA_LEAD: ReadonlyMap<number, number> = new Map([[105, 2
  */
 const OFF_HEAD_PRINT_LABELS: ReadonlySet<string> = new Set([CONFUSION_HEAD_SCRIPT, CONFUSION_NO_MORE_HEAD_SCRIPT, IN_LOVE_HEAD_SCRIPT]);
 function usedMovePrintLeadU(state: BattleResolutionPresentationState, handoff: BattleResolutionConfirmHandoff, forHold = false): number | null {
-  if (handoff.forced !== undefined || handoff.focusPunchPrePass === true) return null;
+  // ofh1 (T2O s9106 d7 / d9 both scenes): an Encore press walks the ordinary stages and its used print is the same `printstring` row at commit + 6 + u, so it takes the
+  // plain turn's hold and sound leads (without them Paralyze-hit Spark / Mud-Slap, u = 6, printed and hit 4 / 3 rows early). A Struggle whose foe acts first takes the
+  // hold only, after bbk1's box hold (fitted on Attract, u = 2; T2J s5641 d69 Iron Tail u = 6, T2M s3375 d47 Thunder u = 7); a Struggle that opens the turn keeps its own hold.
+  if (handoff.forced?.kind === "struggle" && (!forHold || struggleOpensResolution(state.segments[0]?.events ?? []))) return null;
+  if (handoff.focusPunchPrePass === true) return null;
   // chg1's continuation segment and charge-turn box were measured in Scene OFF only (pixel labs); Scene ON keeps hcr2's first-segment USEDMOVE rule.
   const sceneOff = sceneOffOf(state);
   const segment = sceneOff || state.segmentIndex > 0 ? state.segments[state.segmentIndex] : state.segments[0];
