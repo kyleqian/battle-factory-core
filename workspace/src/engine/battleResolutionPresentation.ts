@@ -2581,8 +2581,9 @@ function healBellTailRows(nextPrint: string, sceneOn: boolean, iconSecondRow: nu
  */
 const ASLEEP_STATUS_ANIMATION_NEXT_ACTION_ROWS = 1;
 /** slp1: after a message anchor the asleep head counts d once too often (labs slp1-asleep-{confuseray,curse,swordsdance}-on); failure-script, Dream Eater and hit anchors measured on the ROM already (slp1-asleep-dreameater-on seed 339, sta3 windows), so they keep d. */
-const ASLEEP_HEAD_UNCHANGED_ANCHOR_LABELS = /^BattleScript_(ButItFailed|AlreadyAsleep|AlreadyConfused|WasntAffected|DreamEaterWorked|HitFromAtk)/;
-const ASLEEP_HEAD_FAILURE_ANCHOR_LABELS = /^BattleScript_(ButItFailed|AlreadyAsleep|AlreadyConfused|WasntAffected)/;
+const ASLEEP_HEAD_UNCHANGED_ANCHOR_LABELS = /^BattleScript_(ButItFailed|AlreadyAsleep|AlreadyConfused|WasntAffected|DreamEaterWorked|HitFromAtk|MoveWeatherChange)/;
+/** slp2: a weather-move message (Hail / Sandstorm, `BattleScript_MoveWeatherChange+8`) anchor also lands the head 9 rows early with the slp1 rule (lab slp2-wxhead-on: print -11 / SE 197 -9, T2I 9308 d4 -9); it takes the failure-anchor -2 (print -2, SE 197 exact like every sleep lab). */
+const ASLEEP_HEAD_FAILURE_ANCHOR_LABELS = /^BattleScript_(ButItFailed|AlreadyAsleep|AlreadyConfused|WasntAffected|MoveWeatherChange)/;
 /** rcp6 (labs slp1-asleep-{attract,encore,confuseray}-on second heads, T2 s310 / T2N s2982 SE 197 +1 .. +2): the head's print to status-animation span is 2 rows longer than the ROM's (print exact, SE 197 +2); a failure-script anchor keeps d, so the head moves back 2 rows like the message-anchor heads' -2 (print -2, SE 197 exact). */
 export const ASLEEP_HEAD_FAILURE_ANCHOR_ROWS = -2;
 /** gsp2: the wake-up print is a transition print (Scene ON; bbk1: Scene OFF too, ROM labs wkl1m-wakeup-{player,foe}-off MoveEnd -> print +15 the engine had no pause for). */
@@ -2913,6 +2914,18 @@ function endTurnTickAfterYawnSleepRows(events: readonly BattleKernelSemanticEven
   return index > 0 && events[index - 1]!.provenance?.sourceLabel === YAWN_MAKES_ASLEEP_SCRIPT ? END_TURN_TICK_AFTER_YAWN_SLEEP_ROWS : 0;
 }
 /**
+ * slp2 (ROM labs slp2-nmtick-{on,off}, T2J s5641 d2 / d10, T2L s2144 d19): the end-turn Nightmare tick (`BattleScript_NightmareTurnDmg`) after the sleeper's own `BattleScript_MoveUsedIsAsleep` head
+ * (print / status animation, then MoveEnd) opens its print 10 rows (Scene ON) / 8 rows (Scene OFF) after the engine's last head command ends: ON print -10 / SE 121 -10, OFF print -8.
+ */
+const NIGHTMARE_TICK_AFTER_ASLEEP_HEAD_ROWS_ON = 10;
+const NIGHTMARE_TICK_AFTER_ASLEEP_HEAD_ROWS_OFF = 8;
+function nightmareTickAfterAsleepHeadRows(events: readonly BattleKernelSemanticEvent[], index: number, sceneOn: boolean): number {
+  if (events[index]!.provenance?.sourceLabel !== "BattleScript_NightmareTurnDmg") return 0;
+  let back = index - 1;
+  while (events[back]?.payload.kind === "set-battler-sprite-visibility") back -= 1;
+  return events[back]?.provenance?.sourceLabel === "BattleScript_MoveUsedIsAsleep" ? (sceneOn ? NIGHTMARE_TICK_AFTER_ASLEEP_HEAD_ROWS_ON : NIGHTMARE_TICK_AFTER_ASLEEP_HEAD_ROWS_OFF) : 0;
+}
+/**
  * wtk1 (ROM labs wtk1-spikes{hail,sand}-{on,off}, T2I s9308 d18): the damaging-weather line after a faint replacement's Spikes print. `PrintHurtBySpikes`'s `waitmessage` returns through `tryfaintmon` x2,
  * `SendOutNew`'s end, `FaintedMonEnd` and the end-turn state machine into `DamagingWeatherContinues`: its glyph (and the whole hail / sandstorm tail behind it) sat 16 rows after the Spikes print's
  * hold in the ROM (both scenes, relative to the Spikes glyph) where the engine's chain presented none of them.
@@ -2944,6 +2957,8 @@ function endTurnChainLeadRows(events: readonly BattleKernelSemanticEvent[], inde
   if ((label === "BattleScript_PoisonTurnDmg" || label === "BattleScript_BurnTurnDmg") && endTurnPrintFollowsLeechSeedPrint(events, index)) return END_TURN_PRINT_AFTER_LEECH_SEED_PRINT_ROWS;
   const tickAfterYawn = endTurnTickAfterYawnSleepRows(events, index);
   if (tickAfterYawn > 0) return tickAfterYawn;
+  const nightmareAfterHead = nightmareTickAfterAsleepHeadRows(events, index, sceneOn);
+  if (nightmareAfterHead > 0) return nightmareAfterHead;
   const tickAfterWeather = sceneOn ? endTurnTickAfterWeatherAnimationRows(events, index) : 0;
   if (tickAfterWeather > 0) return tickAfterWeather;
   const tickAfterHp = endTurnTickAfterHpLeadRows(events, index, sceneOn);
