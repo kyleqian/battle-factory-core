@@ -3,7 +3,7 @@
 Per prevc: windows, mass, signed step histogram; with PREVC-SUBSTR also lists the windows (corpus seed d step mass cause mv ecmd)."""
 import collections, os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "score9")); import corpora as REG  # corpus registry: score9/corpora.tsv
-FRESH_DEFAULT = ",".join(REG.keys("fresh"))
+FRESH_DEFAULT = ",".join(REG.keys("fresh") + REG.keys("tune"))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "t2k10"))
 D, SC = sys.argv[1], sys.argv[2]; PV = sys.argv[3] if len(sys.argv) > 3 else ""; MINABS = int(sys.argv[4]) if len(sys.argv) > 4 else 0
 G = collections.defaultdict(lambda: [0, 0, collections.Counter(), []])

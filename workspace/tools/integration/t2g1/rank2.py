@@ -4,7 +4,7 @@ Drops (a) every window of a decision that has a Metronome window (cause / previo
 Groups the rest by (cause, ecmd, previous-command kind) like rank.py kind; prints corpora (recurrence), windows, own + tail, steps and the top three windows."""
 import collections, os, re, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "score9")); import corpora as REG  # corpus registry: score9/corpora.tsv
-FRESH_DEFAULT = ",".join(REG.keys("fresh"))
+FRESH_DEFAULT = ",".join(REG.keys("fresh") + REG.keys("tune"))
 D, SC = sys.argv[1], sys.argv[2]; N = int(sys.argv[3]) if len(sys.argv) > 3 and sys.argv[3].isdigit() else 40; SHOW = "--show-excluded" in sys.argv
 CORP = os.environ.get("T2G1_CORPORA", FRESH_DEFAULT).split(",")
 R = re.compile(r"(on|off) s(\d+) d(\d+) (\S+) ([+-]?\d+) prev\+?(-?\d+) rows(\d+) own(\d+) tail(\d+) cls=(\S+)\s+prevc=(\S+) ecmd=(\S+)")

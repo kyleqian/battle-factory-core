@@ -11,9 +11,10 @@
 #   id is refused (cells would mix code states) unless --fresh.
 # Output: .integration/evidence/score9/NAME/ (made if missing; ON / OFF scored in on/ and off/, so queues never share a temp name):
 #   status (state line), cells/<corpus>-<scene>.status, <scene>/<corpus>-<scene>-scoreboard.{txt,json}, totals.json, totals.md, driver.log
-# Corpora are read from the MAIN checkout's .integration/evidence (absolute paths into tools/integration/t2u1/score.sh). HELD-OUT SWITCH: env SCORE9_HELDOUT=t2r (default, this run) | t2q (next run). The held-out corpus prints totals only and stays out of the tuning sums; the other of the two is then
-#   t2r mode: T2R held out (since 2026-12-01; 23 seeds per scene: 11 of t2r1 + 12 of t2r2), T2Q (16 seeds, drawn 2026-12-02) RESERVED: totals only, not in the tuning sums, and NOT in the default corpus list (add it with --corpora ...,t2q);
-#   t2q mode: T2Q held out (default list has all twelve corpora), T2R a TUNING corpus (23 seeds) inside both tuning sums.
+# Corpora are read from the MAIN checkout's .integration/evidence (absolute paths into tools/integration/t2u1/score.sh). HELD-OUT SWITCH: env SCORE9_HELDOUT=t2h (DEFAULT since the t2g1 swap, 2026-12-07) | t2q | t2r (the two older modes stay so old runs and old commands still work). The held-out corpus prints totals only and stays out of the tuning sums.
+#   t2h mode (default): T2H (t2h1, 40 seeds, group heldx) is THE held-out set: in no default list (score it with --corpora t2h), totals only, in no tuning sum; T2R (23) and T2Q (16, group tune) are TUNING corpora in the default list and in the tuning sums (the default list is the t2q-mode list).
+#   t2r mode (older): T2R held out (since 2026-12-01; 23 seeds per scene: 11 of t2r1 + 12 of t2r2), T2Q (16 seeds, drawn 2026-12-02) RESERVED: totals only, not in the tuning sums, and NOT in the default corpus list (add it with --corpora ...,t2q);
+#   t2q mode (older): T2Q held out (default list has all twelve corpora), T2R a TUNING corpus (23 seeds) inside both tuning sums.
 #   The mode is stored in OUT/args, so --table / --wait re-render a run the way it was started. T2P (t2p1, seed 7640 split off T2R) is a one-seed TUNING corpus.
 #   T2N (key t2n, dir t2n1/corpus, drawn 2026-12-04 by t2n1/{drawSeeds.py,runq.sh}): a TUNING corpus; its seed count is the line count of its on.seeds / off.seeds; default in t2q mode, in t2r mode only via --corpora; the tuning sums stay as they were and a third sum "incl. T2P + T2N" appears when T2N is scored.
 #   T2O (key t2o, dir t2o1/corpus, drawn 2026-12-04 by t2o1/{drawSeeds.py,runq.sh}, random.Random(20261210)): a second fresh TUNING corpus, same rules as T2N (default in t2q mode; seed count = its seeds-file line count); a fourth sum "incl. T2P + T2N + T2O" appears when T2O is scored.
@@ -28,14 +29,14 @@ set -u
 SELF=$(realpath "${BASH_SOURCE[0]}"); W=$(cd "$(dirname "$SELF")/../../.." && pwd); cd "$W" || exit 2
 alive() { kill -0 "$(cat "$1" 2>/dev/null || echo 999999999)" 2>/dev/null; }
 HERE=tools/integration/score9
-HELDOUT=${SCORE9_HELDOUT:-t2r}; HELDOUT=${HELDOUT,,}
-case $HELDOUT in t2r|t2q) ;; *) echo "SCORE9_HELDOUT must be t2r or t2q (got $HELDOUT)" >&2; exit 2 ;; esac
+HELDOUT=${SCORE9_HELDOUT:-t2h}; HELDOUT=${HELDOUT,,}
+case $HELDOUT in t2h|t2r|t2q) ;; *) echo "SCORE9_HELDOUT must be t2h (default), t2q or t2r (got $HELDOUT)" >&2; exit 2 ;; esac
 # corpus registry: tools/integration/score9/corpora.tsv (pure bash here; every driver / scene / cell re-reads it, a python start per level raced the status test)
 declare -A DIR EXP; ALL=""
 while IFS=$'\t' read -r k d e g; do
   case $k in ""|\#*) continue ;; esac
   DIR[$k]=$d; EXP[$k]=$e
-  case $g in base|one|main) ALL=${ALL:+$ALL,}$k ;; held|fresh) [ "$HELDOUT" = t2q ] && ALL=${ALL:+$ALL,}$k ;; esac
+  case $g in base|one|main) ALL=${ALL:+$ALL,}$k ;; tune|fresh) [ "$HELDOUT" != t2r ] && ALL=${ALL:+$ALL,}$k ;; esac
 done < "$HERE/corpora.tsv"
 M=${SCORE9_EVIDENCE:-}
 if [ -z "$M" ]; then M=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null); M=${M%/.git}/workspace/.integration/evidence; fi

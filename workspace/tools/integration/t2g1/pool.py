@@ -2,7 +2,7 @@
 """t2g1 (t2k27/pool.py for the T2N + T2O + T2M + T2L + T2J + T2I corpora, same exclusions): residual pool from the T2N / T2O big3 tables (|step|>=3 windows): class split, exclusions, remaining candidates. usage: pool.py DIR   (DIR has big3-CORPUS.txt and CORPUS-SCENE-scoreboard.txt)"""
 import collections, os, re, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "score9")); import corpora as REG  # corpus registry: score9/corpora.tsv
-FRESH_DEFAULT = ",".join(REG.keys("fresh"))
+FRESH_DEFAULT = ",".join(REG.keys("fresh") + REG.keys("tune"))
 D = sys.argv[1]
 C = os.environ.get("T2G1_CORPORA", FRESH_DEFAULT).split(",")
 R = re.compile(r"(on|off) s(\d+) d(\d+) (\S+) ([+-]?\d+) prev\+?(-?\d+) rows(\d+) own(\d+) tail(\d+) cls=(\S+)\s+prevc=(\S+) ecmd=(\S+)")
