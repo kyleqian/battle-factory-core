@@ -74,7 +74,8 @@ describe("score9 corpus registry", () => {
     r = run("bash tools/integration/score9/score9.sh --wait reg1 60", w, env);
     expect(r.status, r.stdout + r.stderr).toBe(0);
     expect(r.stdout).toContain("T2ZZ (3) tuning | ON");
-    expect(r.stdout).toContain("tuning corpora incl. T2P + T2N + T2O + T2M + T2L + T2J + T2I + T2ZZ (no T2H)");
+    const fresh = run("python3 tools/integration/score9/corpora.py fresh", process.cwd()).stdout.trim().split(",").map((k) => k.toUpperCase());
+    expect(r.stdout).toContain(`tuning corpora incl. T2P + ${[...fresh, "T2ZZ"].join(" + ")} (no T2H)`);
     r = run("bash tools/integration/score9/score9.sh reg2 on --corpora t2nope", w, env);
     expect(r.status).toBe(2);
     expect(r.stderr).toContain("unknown corpus t2nope");
