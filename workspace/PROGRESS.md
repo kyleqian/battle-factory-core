@@ -5,6 +5,12 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-12-07 — sth1 (ts worker, base `092fa31ba`): t2g1 lead 1 split, two rules (sth1a `49de18827` foe release after item-heal tail; sth1b `a3fcf63a0` foe locked miss at a digger, ON)
+- **State:** labs shellbell 49 -> 33, Thrash 157 -> 93, Rollout 100 -> 68; score9 `sth1` 0 missing / 0 extra, T2G ON -87, T2I ON -83, T2M ON +24 (explained: masked -8 print lead of a Petal Dance miss after a Sunlight tick), OFF +0; census 0..199 identical, importer set, soak, typecheck, test:gate green.
+- **Next:** narrow sth1b to previous = MoveEnd and add the lkc1 lead for `PrintMoveMissed` after a weather tick; Left (1)-(5) in the `sth1` section of `docs/aud251-s11-scoreboard-refresh.md`.
+
+---
+
 ## 2026-12-07 — cnf7 (ts worker, base `99a9a4b45`): confusion-head siblings, two rules (cnf7a `40022ed7f` player locked 2nd turn ON; cnf7b `ea5a6bd6a` foe locked 2nd turn OFF)
 - **State:** lab mass RW 360 -> 17 / Dig 127 -> 19 / Fly 178 -> 15 (ON player), OFF foe RW 10 -> 0 / Dig 14 -> 0; score9 `cnf7` neutral (0 missing / 0 extra, all cells +0), census 0..199 eventsDigest identical, importer set (310 files), soak, typecheck, test:gate green.
 - **Next:** Left (hurt head into next action, plain head around end-turn, Thrash after SideStatusWoreOff / OFF +13, second-in-turn measured exact) in the `cnf7` section of `docs/aud251-s11-scoreboard-refresh.md`.
