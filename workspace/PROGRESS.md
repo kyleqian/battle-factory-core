@@ -5,6 +5,12 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-12-07 — fpr1 (ts worker, base `dadc3106b`): t2g1 lead 3 + sth1 follow-up, two rules (fpr1a `ae30cdb46` Substitute-damaged print +1 row; fpr1b `bb49c7377` foe locked miss after a Sunlight tick, ON)
+- **State:** score9 `fpr1` 0 missing / 0 extra, T2Q ON -527, T2N ON -510, T2M ON -27 (sth1's +24 gone), OFF +0; census 0..199 identical, importer set, soak, typecheck, test:gate green.
+- **Next:** Left: T2N 7158 d3 (rfo1 dragged-out Roar offset), other weather ticks; details in the `fpr1` section of `docs/aud251-s11-scoreboard-refresh.md`.
+
+---
+
 ## 2026-12-07 — sth1 (ts worker, base `092fa31ba`): t2g1 lead 1 split, two rules (sth1a `49de18827` foe release after item-heal tail; sth1b `a3fcf63a0` foe locked miss at a digger, ON)
 - **State:** labs shellbell 49 -> 33, Thrash 157 -> 93, Rollout 100 -> 68; score9 `sth1` 0 missing / 0 extra, T2G ON -87, T2I ON -83, T2M ON +24 (explained: masked -8 print lead of a Petal Dance miss after a Sunlight tick), OFF +0; census 0..199 identical, importer set, soak, typecheck, test:gate green.
 - **Next:** narrow sth1b to previous = MoveEnd and add the lkc1 lead for `PrintMoveMissed` after a weather tick; Left (1)-(5) in the `sth1` section of `docs/aud251-s11-scoreboard-refresh.md`.
