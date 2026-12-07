@@ -1,4 +1,4 @@
-// cnf8a: Dynamic Punch (Scene ON): the leadless body presents the 9-row hit tail (LIVE_MOVE_LEADLESS_TAIL_ROWS), so the hit is on the ROM `hitanimation` row (A end + 4) and the faint SE carries no controller lag; ROM labs cnf8-dyn-{se,nve}-s1-on (engine seed 51 reproduces the ROM damage), aud259-dynamicpunch-player-on
+// cnf8: Dynamic Punch (Scene ON) into its confusion secondary: hit tail 9 (cnf8a), and the effectiveness line holds 2 rows more before the confusion animation (RESULT_MESSAGE_TO_CONFUSION_SECONDARY_ROWS); ROM labs cnf8-dyn-{se,nve}-s1-on (engine seed 51 reproduces the ROM damage)
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import "../src/engine/monPicPixelsInstall.ts";
@@ -32,9 +32,9 @@ function commandStarts(name: string, seed: number, scene: "on" | "off", from: nu
 const cases = [
   // lab, engine seed, ROM rows, first command frame - 1, expected starts
   ["cnf8-dyn-se-s1-on", 51, "hit ROM `+0x5` 621, SE 14 ROM 620, effectiveness print 733, SE 176 ROM 823 (= status-animation start + 3)", 487,
-    [{ type: "move-animation", start: 489 }, { type: "hit-animation", start: 621 }, { type: "hp", start: 656 }, { type: "message", start: 733 }, { type: "status-animation", start: 818 }]],
+    [{ type: "move-animation", start: 489 }, { type: "hit-animation", start: 621 }, { type: "hp", start: 656 }, { type: "message", start: 733 }, { type: "status-animation", start: 820 }]],
   ["cnf8-dyn-nve-s1-on", 51, "hit ROM `+0x5` 620, SE 12 ROM 618, effectiveness print 668, SE 176 ROM 761", 485,
-    [{ type: "move-animation", start: 487 }, { type: "hit-animation", start: 619 }, { type: "hp", start: 654 }, { type: "message", start: 668 }, { type: "status-animation", start: 756 }]],
+    [{ type: "move-animation", start: 487 }, { type: "hit-animation", start: 619 }, { type: "hp", start: 654 }, { type: "message", start: 668 }, { type: "status-animation", start: 758 }]],
 ] as const;
 
 describe("cnf8: Dynamic Punch's hit and confusion secondary (Scene ON)", () => {
