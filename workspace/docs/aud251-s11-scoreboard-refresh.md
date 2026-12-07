@@ -1413,3 +1413,60 @@ Lab, before -> after (`labCompare.sh --scene off --reuse-rom --match-damage --en
 - d21: the foe's first print after a poison-tick turn end is +5 (a Flail miss at the Dive digger). `dgo1-psn-off` could not stage the tick (the lab's foe is Poison-immune: `PSNPrevention`), and its tick-free foe Tackle miss -> strike shape is -5 (the opposite sign), so a poison-tick handoff trim (-5, like the rain / sun ticks) has no lab. Next step: a lab whose foe takes the poison (a non-Poison / Steel foe species), then a `lockedHandoffAfterTurnEndScriptDelta`-style trim in OFF for `BattleScript_PoisonTurnDmg`.
 
 Evidence: `.integration/evidence/dgo1/`, `.integration/evidence/score9/{dgo1base,dgo1a}/`. `git diff c07e767e7 -- workspace/src workspace/tests` is empty on this branch.
+
+## t2g1 (2026-12-07, integration lane): T2G, a seventh fresh 28-seed tuning corpus; held-out swap (T2H is the held-out set, T2Q tuning); T2G totals on master's engine; ranked T2G + T2I + T2J + T2L + T2M + T2N + T2O + T2Q leads
+
+Measurement and tools only (Battle Scene ON oracle :8012 and OFF :8014); `git diff 597a46267 -- src` is empty (engine `src` tree `1560dc916ee6c4c5be1194007b8d6f858754541a` = 500c2a719's). Tools in `tools/integration/t2g1/` (a re-keyed copy of `t2i1`; `diff -r` against t2i1 shows only the key `random.Random(20261216)`, `chunk.sh` taking a cutoff and a scene list (`chunk.sh CUT "on off"`), the `T2I` / `T2H` literal sets in `SKIP`, the regenerated `excluded-candidates.txt` (1,122 seeds), the `T2G_DIR` / `t2g1` paths, `an9.sh` / rank tools reading fresh + tune corpora from the registry, and the five-shape `LANDING` exclusions in `rank2.py`).
+
+### T2G draw (`tools/integration/t2g1/chunk.sh`, `runq.sh`)
+28 / 28 seeds on both scenes, zero rejects, identical ON / OFF lists (an extra OFF-only seed 9262 was moved to `corpus/rejected/`). Seeds: 1249 7200 9034 3356 8643 8135 7808 2594 4105 9905 8246 7598 5054 9420 6737 5145 536 9454 7065 7152 2265 2160 2417 5663 7177 3167 8953 7943. Excluded: every seed of every registered corpus (incl. T2H, T2I, T2J, T2L, T2M, T2N, T2O, T2Q), their excluded candidates, the Brain seeds. Registered with one line (`t2g	t2g1/corpus	seeds	fresh`). Evidence `.integration/evidence/t2g1/corpus/` (copied into the main checkout).
+
+### The held-out swap (smallest tooling change)
+T2H (40 seeds, group `heldx`) is THE held-out set; T2Q (16 seeds) is tuning. Exact edits: `corpora.tsv` (t2q group `heldx` -> `tune`, header comments), `corpora.py` (`default_list` takes `tune` + `fresh` for `heldout in (t2q, t2h)`; default `(env or "t2h")`, so an empty `SCORE9_HELDOUT` is the default), `score9.sh` (`HELDOUT=${SCORE9_HELDOUT:-t2h}`, mode case `t2h|t2r|t2q`, the loop adds `tune` / `fresh` unless t2r), `table.py` (accepts t2h; a corpus is labelled tuning when `c == t2q and held == t2h`; `nm = held.upper()`; sums read "no T2H"). `t2q` / `t2r` still work and old run dirs record `heldout=` in `args`, so they render the old way: `final-*`, `mid-b804f32ca`, `t2h1-t2h`, `t2i1-t2i`, `t2j1-t2j`, `t2j1-t4` render byte-identically under SCORE9_HELDOUT unset / t2q / t2r (`score9.sh --table final-500c2a719` still renders). T2H is scored only with `--corpora t2h` (totals only, no windows). Tests: `tests/score9CorpusRegistry.test.ts` adjusted where it pinned the old grouping (the heldx loop covers t2r / t2q / t2h; the cumulative label is now derived from `corpora.py fresh` instead of the literal "no T2R" / "T2I + T2ZZ" pin; new test "T2Q is tuning in t2h mode, held out in t2q mode, reserved in t2r mode"); `tests/score9Snapshot.test.ts` unchanged and green.
+
+### T2G score (`tools/integration/score9/score9.sh t2g1-t2g both --corpora t2g`)
+Snapshot commit `5dcf5be1b`, id `7499eb5e82b02e70`, srcTree `1560dc916ee6c4c5be1194007b8d6f858754541a` (master's engine = the frozen `500c2a719` tree), heldout=t2h. **0 missing, 0 extra in both scenes (the event-parity gate is clean; nothing to class).**
+
+| scene | exact | offset | missing | extra | mass |
+|---|---:|---:|---:|---:|---:|
+| ON | 5,746 | 1,631 | 0 | 0 | 3,627 |
+| OFF | 1,186 | 205 | 0 | 0 | 762 |
+
+Per kept window set: T2G ON kept mass 1,489, OFF 329 (T2I was 2,382 ON). Run dir `.integration/evidence/score9/t2g1-t2g/` (copied into the main checkout).
+
+### Ranked leads (T2G + T2I + T2J + T2L + T2M + T2N + T2O + T2Q; base run `final-500c2a719`, new run `t2g1-t2g`)
+`rank2.py` with the existing exclusions (t2k27 classes, Metronome, Hyper Beam, rcp8) plus the five shapes being landed: rfo2 (Roar slide; no slide window in these corpora; T2N 3143 d19 `body:ROAR` -6 dropped as the rfo2 touch), rcp10 a / b (Spikes -> weather continues; item-heal print after a charge turn: no window in these corpora at those steps), cnf6 (T2J 9065 d6 Razor Wind confused head, -10, 98), dgo1 A (OFF T2J 3431 d15, -9, 18). ON: 402 windows, kept 317 (own+tail 10,251; excluded t2k27 3,066, Metronome 427, rcp8 74, cnf6 98, rfo2 93). OFF: 134 windows, kept 85 (1,253; t2k27 1,356, rcp8 12, dgo1a 18). Leads are labelled by the ROM script label of the FIRST changed row (`firstrows.py`: 11 T2G probes + 8 T2Q probes here, the 68 t2i1 probes for the older corpora); carried offsets are collapsed into their cause (T2N 3143 d26 `gen:180` -24 is the Earthquake-on-Dig -17 shape; T2Q 8373 d25 `ctl-hit:13` / `DYNAMIC_PUNCH` are the confusion print). Mass = own + tail of the kept windows in the lead (an upper bound on the gain, not a forecast). Tables `rank2-on.txt`, `rank2-off.txt`, `dump-*.txt`, `firstrows-all.txt` in `.integration/evidence/t2g1/`.
+
+| # | lead (ROM first changed row, label) | ROM rows / sites | lab shape | step (ENG-ROM) | corpora (fresh + T2Q) | ON mass (windows) |
+|---|---|---|---|---|---|---|
+| 1 | Two-turn move second-turn hit head, `BattleScript_HitFromAtkAnimation+0x1` after `SecondTurnSemiInvulnerable` / `HitFromAtkString`; Dig / Dive / Fly / Solar Beam release; plus `BattleScriptFirstChargingTurn+0x6` (SE175) | SE178 rom780 (T2G 3356 d28 Dive), SE201 rom787 (T2G 2594 d14 Solar Beam), rom497 (T2Q 8490 d0), rom591 (T2M 3375 d0), SE135 rom228 (T2Q 4333 d27 Fly), SE141 rom992 / rom925 / rom879 (T2I 412 d14, 2704 d5; T2M 4963 d21), SE175 rom39 (T2M 7921 d10) | a charge turn then the release behind a foe action, per move (the dig3 / slp2 / hic7 labs cover Dig / Bounce; Dive, Fly, Solar Beam release unlabbed) | mixed -15 .. +17 (-9, +17, -8, -6, +15, -6, +11, +5, -9) | 8/8 (T2G 6 windows 286, T2I, T2J, T2L, T2M, T2N, T2O, T2Q) | 1,510 (29) |
+| 2 | Asleep / Rest / Yawn heads, SE197: `MoveUsedIsAsleep+0x8`, `YawnMakesAsleep+0x2`, `PresentHealTarget+0x1` | MoveUsedIsAsleep rom139..765 (T2J 4456 x8 -8..-13, +6, +8; T2Q 8373 d45 +6; T2L 8070 d10 +3), YawnMakesAsleep rom678 / rom1064 (T2Q 8373 d26, T2L 1609 d21, -15 both), PresentHealTarget rom936 (T2G 3356 d8 -10; T2G 5663 d28 -12) | a sleeping attacker; Yawn -> sleep; Rest after an item heal | -15 .. +8 | 5/8 (T2G, T2J, T2L, T2N, T2Q) | 1,105 (19) |
+| 3 | A first text print 16-17 rows early: `BattleScript_HitFromAtkAnimation+0x8` (T2Q 5977 d8, Toxic body), `DoHitAllWithUndergroundBonus+0x13` (T2N 3143 d26, Earthquake on a digger), `TrainerBattleForceOut+0xb` (T2N 7158 d3) | SE5 rom337 / rom353 / rom711 (cmd0.3 / 0.3 / 0.11 message) | not built; first probe a Toxic into a double-hit chain, the Earthquake-on-digger shape has `dgo1`-style labs nearby | -17, -17, -16 | 2/8 (T2N, T2Q), not in T2G | 954 (3) |
+| 4 | Confusion print, SE176: `MoveEffectConfusion+0x7`, `ThrashConfuses+0x7`, `MoveUsedIsConfused+0xc` (the cnf6 "left" windows 777 d5 -3, 7918 d31 +3 are here) | rom710 (T2Q 8373 d14), rom337 (T2L 1609 d4), rom222 / rom329 (T2M 4963 d16, 7918 d7), rom980 / rom714 (T2M 777 d5, 7918 d31) | Dynamic Punch / Thrash confusion roll; cnf6 foe two-turn heads | -7, -3, +9, +4, -3, +3 | 3/8 (T2L, T2M, T2Q), not in T2G | 864 (10) |
+| 5 | **new:** `BattleScript_NoMovesLeft+0x3` (SE5) then Struggle body, a PP-exhausted mon | SE5 rom28 / rom29 (T2G 7598 d59 / d65 / d71, 2265 d92) | a mon with 0 PP in every slot (Struggle) | +17 on the print, +18 / +19 on the Struggle body | 1/8 (T2G only) | 499 (4) |
+| 6 | Held-item / berry heal print, SE152: `ItemHealHP_Ret+0x7`, `BerryStatRaiseEnd2+0x7`, `WhiteHerbRet+0x7` | rom287 (T2J 7700 d14 +19), rom586 x2 (T2L 8996 d9, T2O 7361 d3, +4), rom820 (T2I 4905 d2 -10), rom332 (T2I 8561 d3 +5), rom1377 (T2O 9300 d7 +6); T2Q 8373 d20 / d23 -7 after Curse | held item heal after a hit / after Icy Wind / after Curse | +3 .. +19, -7, -10 | 7/8 (T2G 5663 d40 +3, 9420 d6 +3, 7598 d63 -3) | 484 (19) |
+| 7 | End-turn weather / wrap tick, `DamagingWeatherContinues+0x12` (SE219 / SE242), `WrapTurnDmg+0x7` (SE150) after `WishButFullHp` / `DamagingWeatherContinuesEnd` | SE219 rom781 (T2G 9034 d20 -16), SE150 rom856 (T2G 8246 d6 -21), SE242 rom617 / rom1158 (T2O 4669 d4 +3, T2L 1489 d13 -3) | Wish with a full-HP holder + Sandstorm; Wrap after a weather tick | -21, -16, -3, +3 | 6/8 (T2G 4 windows) | 272 + 35 (gen:150) (10 + 2) |
+| 8 | Leech Seed tick, `BattleScript_LeechSeedTurnDrain+0x7` (SE180) | rom947 (T2O 5928 d20..d41 -4 x7), rom864 (T2I 4993 d13) | Leech Seed after a Rain tick / Wish (lst3 landed one shape) | -4 .. -6 | 3/8 (T2I, T2L, T2O), not in T2G | 260 (9) |
+
+Next: in-love print `MoveUsedIsInLove+0xc` (SE212) T2G 6737 d12 -12 (142, new, T2G only; first row after `HitFromAtkCanceler`), Nightmare tick SE121 (123, T2J / T2L), Toxic SE148 (T2O).
+
+OFF (kept 1,253): (1) **new, T2G only: a `BattleScript_Pausex20` second animation, ~+62 .. +65 rows**: T2G 7065 d7 `HitFromAtkAnimation+0x1` SE13 rom618 +62 (a hit chain `HitFromAtkAnimation > Pausex20 > HitFromAtkAnimation`, then -11 / -8 carried at `FaintAttacker`), T2G 7943 d17 `StatUpPrintString+0x0` SE239 rom593 +65 (`StatUpAttackAnim > Pausex20 > StatUpAttackAnim`), 288 mass, the largest OFF windows; (2) `ctl-hit:13@hit-animation` heads, 161 (11 windows, T2J / T2L / T2M / T2Q, -7 .. +17); (3) `ctl-hit:13@move-animation` heads, 126 + 59 + 53 + 50 (T2I / J / L / M / N / O; the T2J 3431 d15 one is excluded as dgo1 A).
+
+### t2i1 leads in T2G
+| t2i1 lead | recurs in T2G? |
+|---|---|
+| 1 Leech Seed `gen:180` | no (0 windows) |
+| 2 Dig / semi-invulnerable body | yes, 6 windows / 286 mass (Dive 3356 d28 -9, d12 -8, d4 +7; Solar Beam 2594 d14 +17, 7808 d11 -6; Dig 6737 d3 -6); the largest ON lead now (#1 above) |
+| 3 OFF hit / move-animation head | yes but another shape (7065 d7 and 7943 d17 `Pausex20`; small `ctl-hit:13` -4 x2, `9034 d20` -16) |
+| 4 weather tick after send-in / charge | yes (9034 d20 SE219 -16 after `WishButFullHp`, 8246 d6 `WrapTurnDmg` -21, 8246 d5 -3 / -10) |
+| 5 item / berry heal SE152 | yes, small (5663 d40 +3, 9420 d6 +3, 7598 d63 -3) |
+| 6 asleep head SE197 | the sleep family yes (3356 d8 / d4 Rest -10, 5663 d28 Rest -12, 3167 d7 -7), not `MoveUsedIsAsleep` |
+| 7 confusion SE176 | no |
+| 8 Nightmare SE121 | no |
+
+New in T2G, not in t2i1's list: the Struggle / `NoMovesLeft` shape (#5), the OFF `Pausex20` pair, the in-love print.
+
+### Verification
+`npx vitest run tests/score9CorpusRegistry.test.ts tests/score9Snapshot.test.ts` (5 + 3 tests pass); `git diff 597a46267 -- src` empty; `score9.sh --table final-500c2a719` renders; no test:gate / build / census / full npm test. Evidence (git-ignored, copied into the main checkout): `.integration/evidence/t2g1/` (incl. `corpus/`), `.integration/evidence/score9/t2g1-t2g/`.
+
+PAPERCUT: `an9.sh` needs the base run dir inside the worktree's `.integration/evidence/score9/` (a symlink to the main copy was the fix); `probe.sh` names OFF-scene artefacts `*-on.*` in `p/off/`; `firstrows.py` reads only `p/on/` (OFF first rows were read with `labels.py` by hand); `rank2.py` had no per-window exclusion hook (added `LANDING`).

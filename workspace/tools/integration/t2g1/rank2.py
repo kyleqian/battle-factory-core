@@ -13,14 +13,17 @@ for c in CORP:
     for ln in open(f"{D}/big3-{c}.txt"):
         m = R.match(ln)
         if m and m[1] == SC:
-            W.append(dict(c=c, seed=m[2], d=m[3], cause=m[4], step=int(m[5]), prev=int(m[6]), rows=int(m[7]), own=int(m[8]), tail=int(m[9]), prevc=m[11], ecmd=m[12]))
+            W.append(dict(sc=m[1], c=c, seed=m[2], d=m[3], cause=m[4], step=int(m[5]), prev=int(m[6]), rows=int(m[7]), own=int(m[8]), tail=int(m[9]), prevc=m[11], ecmd=m[12]))
 metro = {(w["c"], w["seed"], w["d"]) for w in W if "METRONOME" in w["cause"] or "METRONOME" in w["prevc"]}
 def t2k27(w):
     k, p = w["cause"], w["prevc"]
     return (p.startswith("ctl-chain:16@faint") or k.startswith("cry:@faint") or k.startswith("ctl-chain:114") or k.startswith("ctl-chain:15@") or k == "gen:142" or k == "body:SKILL_SWAP" or k == "body:SING"
             or k in ("body:CHARM", "gen:148") or k == "body:DOUBLE_TEAM" or "ICE_BALL" in k or "ROLLOUT" in k or k.startswith("bgm")
             or (w["c"], w["seed"]) in (("t2r", "2540"), ("t2", "3738")) or (w["c"], w["seed"], w["d"]) in (("t2w", "5281", "2"), ("t2l", "6005", "1")))
+LANDING = {("on", "t2j", "9065", "6"): "cnf6", ("off", "t2j", "3431", "15"): "dgo1a", ("on", "t2n", "3143", "19"): "rfo2"}  # the five shapes being landed (rfo2 Roar, rcp10 a/b, cnf6, dgo1 A); rcp10 a/b and the rfo2 slide have no window in these corpora
 def reason(w):
+    k = LANDING.get((w["sc"], w["c"], w["seed"], w["d"]))
+    if k: return k
     if (w["c"], w["seed"], w["d"]) == ("t2l", "1364", "16"): return "rcp8"
     if (w["c"], w["seed"], w["d"]) in metro: return "metronome"
     if "HYPER_BEAM" in w["cause"] or "HYPER_BEAM" in w["prevc"]: return "hyperbeam"
