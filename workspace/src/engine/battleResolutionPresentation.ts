@@ -306,6 +306,15 @@ export function heldItemEffectAfterItemHealLead(events: readonly BattleKernelSem
   return afterFirstItem ? HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES - HELD_ITEM_EFFECT_AFTER_ITEM_HEAL_LEAD_ROWS : null;
 }
 /**
+ * hic9 (ROM labs hic9-ingr-{plr,foe}-on, T2I s8561 d6): the Sitrus / Oran heal that follows the Ingrain tick (`BattleScript_IngrainTurnHeal`'s hp bar, then `ItemHealHP_End2` -> `Ret+0x7`, ENDTURN_INGRAIN then ENDTURN_ITEMS1) has its
+ * SE 152 8 rows sooner than the restart lead's 15 (ROM `IngrainTurnHeal+0x1a` -> `ItemHealHP_End2+0x0` 3 rows -> `Ret+0x7` -> SE): lead 7. Scene ON only (the caller).
+ */
+export const HELD_ITEM_EFFECT_AFTER_INGRAIN_HEAL_LEAD_FRAMES = 7;
+function heldItemEffectAfterIngrainHealLead(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
+  const previous = events[index - 1];
+  return previous?.payload.kind === "hp-change" && previous.provenance?.sourceLabel === "BattleScript_IngrainTurnHeal" ? HELD_ITEM_EFFECT_AFTER_INGRAIN_HEAL_LEAD_FRAMES : null;
+}
+/**
  * hic5 (ISSUES #219, t2k25 lead 2; ROM probes T2R s9949 d26 / s5089 d8 / s2369 d0 / s8922 d3, T2U s733 d24, saved under .integration/evidence/hic5/): a held-item script that follows a
  * NON-PRINT-WAIT predecessor starts from the script's own first row, so its `PLAYANIMATION` (`_Ret+0x7`) row is a fixed number of rows after the predecessor's script end, plus the
  * rows the engine's predecessor command still holds. The item's exec row after the predecessor's MoveEnd is 10 for a heal item (`ItemHealHP_End2` / `_RemoveItem`) and 5 for the White
@@ -3472,7 +3481,7 @@ const BERRY_STAT_RAISE_AFTER_RAIN_PRINT_ROWS = 40;
 const BERRY_STAT_RAISE_AFTER_RAIN_CONTINUES_EXTRA_ROWS = 3;
 /**
  * bsr3 (Scene OFF; ROM labs bsr3-wish-{petaya,liechi}-off, bsr3-wh-off; T2M s8103 d12 -38, T2O s9300 d7 -39): the same Pausex20 before the berry's raise when the predecessor is a Wish heal's second print
- * (`BattleScript_WishComesTrue`, no `MoveEnd` sprite rows between: ROM SE 239 -39 early) or a White Herb restore (`BattleScript_WhiteHerbRet`'s print then `set-battler-item`: -43 before the White Herb print moved 5 rows earlier: 48 now).
+ * (`BattleScript_WishComesTrue`, no `MoveEnd` sprite rows between: ROM SE 239 -39 early; hic9: also `BattleScript_WishButFullHp`'s "HP is full" print, lab hic9-wishcharm-off SE 239 -39 -> 0) or a White Herb restore (`BattleScript_WhiteHerbRet`'s print then `set-battler-item`: -43 before the White Herb print moved 5 rows earlier: 48 now).
  */
 const BERRY_STAT_RAISE_AFTER_WISH_PRINT_ROWS = 39;
 const BERRY_STAT_RAISE_AFTER_WHITE_HERB_PRINT_ROWS = 48;
@@ -3489,7 +3498,7 @@ function delayBerryRaiseAfterWeatherPrint(events: readonly BattleKernelSemanticE
     if (tick?.payload.kind !== "message") continue;
     const label = tick.provenance?.sourceLabel;
     const rows = label === "BattleScript_RainContinuesOrEnds" ? BERRY_STAT_RAISE_AFTER_RAIN_PRINT_ROWS + (weatherContinuesOffPauseRows(tick) > 0 ? BERRY_STAT_RAISE_AFTER_RAIN_CONTINUES_EXTRA_ROWS : 0)
-      : label === "BattleScript_WishComesTrue" ? BERRY_STAT_RAISE_AFTER_WISH_PRINT_ROWS
+      : label === "BattleScript_WishComesTrue" || label === "BattleScript_WishButFullHp" ? BERRY_STAT_RAISE_AFTER_WISH_PRINT_ROWS
       : label === "BattleScript_WhiteHerbRet" && whiteHerb ? BERRY_STAT_RAISE_AFTER_WHITE_HERB_PRINT_ROWS : 0;
     if (rows === 0) continue;
     commands[index] = Object.freeze({ ...stat, timing: Object.freeze({ ...stat.timing, minimumFrames: stat.timing.minimumFrames + rows }) });
@@ -3705,6 +3714,30 @@ const ANCHORLESS_PRE_PRINT_LEAD_FRAMES: Readonly<Record<string, number>> = Objec
   BattleScript_SafeguardEnds: 10,
   BattleScript_WishButFullHp: 2,
 });
+/**
+ * hic9 (ROM labs hic9-wishcharm-{on,off}, T2I s4905 d2): BattleScript_WishButFullHp's first print after a stat-drop print (`BattleScript_StatDownPrintString`, then StatDownEnd, MoveEnd) starts 11 rows after the
+ * MoveEnd sprite rows, not at them (ROM StatDownEnd 587 -> MoveEnd 588 -> WishComesTrue+0x0 597 -> +0x3 599: the end-turn loop's rows before the script). Both scenes.
+ */
+export const WISH_BUT_FULL_HP_AFTER_STAT_DROP_LEAD_FRAMES = 11;
+function wishButFullHpAfterStatDropLead(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
+  const provenance = events[index]?.provenance;
+  if (provenance?.sourceLabel !== "BattleScript_WishButFullHp" || BATTLE_SCRIPT_PROGRAM.instructions[provenance.programCounter - 1]?.opcodeName === "B_SCR_OP_PAUSE") return null;
+  let before = index - 1;
+  while (before >= 0 && (events[before]!.payload.kind === "set-battler-sprite-visibility" || events[before]!.provenance?.sourceLabel === "BattleScript_MoveEnd")) before -= 1;
+  return before >= 0 && before < index - 1 && events[before]!.payload.kind === "message" && events[before]!.provenance?.sourceLabel === "BattleScript_StatDownPrintString"
+    ? WISH_BUT_FULL_HP_AFTER_STAT_DROP_LEAD_FRAMES : null;
+}
+/**
+ * hic9 (ROM lab hic9-curse-plr-{on,off}, T2Q s8373 d16 / d20 / d23): Curse's clamped stat ("Attack won't go higher!", `BattleScript_CurseTryAttack` / `CurseTryDefense`: `setstatchanger; statbuffchange ...|ALLOW_PTR; printfromtable`
+ * run with no stat banner) puts the print 4 rows after the previous print's wait (ROM Speed print 7184 -> Attack 7272 -> Defense 7372, 88 / 100), the engine 4 rows short each (84 / 96). Both scenes.
+ */
+export const CURSE_CLAMPED_STAT_PRINT_LEAD_FRAMES = 4;
+function curseClampedStatPrintLead(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
+  const previous = index > 0 ? events[index - 1]! : null;
+  return previous !== null && previous.payload.kind === "stat-stage-change" && previous.payload.from === previous.payload.to
+    && (previous.provenance?.sourceLabel === "BattleScript_CurseTryAttack" || previous.provenance?.sourceLabel === "BattleScript_CurseTryDefense")
+    ? CURSE_CLAMPED_STAT_PRINT_LEAD_FRAMES : null;
+}
 const WAIT_TIME_FRAMES: Readonly<Record<string, number>> = Object.freeze({ B_WAIT_TIME_SHORT: 32, B_WAIT_TIME_LONG: 64 });
 /** The source `pause`'s length when the print at `messageIndex` is the first print of a listed anchor-less script; else null. */
 export function anchorlessPrePrintPauseFrames(event: BattleKernelSemanticEvent): number | null {
@@ -3940,9 +3973,22 @@ export const HELD_ITEM_EFFECT_AFTER_MOVE_END_BERRY_CURE_ICON_ROWS = 12;
  * hic6 (labs hic6-{burn,psn}-{plr,foe}-on; T2M s4742 d35 Will-O-Wisp, T2N s403 d18 Sludge Bomb, +3 late): an end-turn item heal that follows a burn / poison move's `UpdateEffectStatusIconRet`
  * reaches `ItemHealHP_Ret+0x7` 16 rows after the icon's row (icon -> `MoveEnd+0` 5 -> `ItemHealHP_End2+0` 14 -> `_Ret+0x0` -> `_Ret+0x7`), the 15-row restart lead gave 19. Toxic's primary script
  * (`EffectToxic`) runs 2 more rows before its MoveEnd, so its lead is 14. Scene ON only (the caller).
+ * hic9 (lab hic9-para-plr-on; T2G s5663 d40, s9420 d6, +3 late): the paralysis secondary effect (`BattleScript_MoveEffectParalysis` -> `UpdateEffectStatusIconRet`) has the same tail
+ * (ROM icon 871 -> `MoveEnd+0` 876 -> `ItemHealHP_End2+0` 885 -> `_Ret+0x7` 887, SE 152 895), so it takes the burn / poison lead.
  */
 export const HELD_ITEM_EFFECT_AFTER_BURN_POISON_ICON_LEAD_FRAMES = 12;
 export const HELD_ITEM_EFFECT_AFTER_TOXIC_ICON_LEAD_FRAMES = 14;
+/**
+ * hic9 (T2O s9300 d7, T2J s4649 d0, +6 late; the hic8 Left): a White Herb restore (`BattleScript_WhiteHerbRet`'s `removeitem`, `return` into `MoveEnd+0x6`) on the turn's last move is followed by the end-turn
+ * stat berry / Sitrus (ENDTURN_ITEMS1, `ItemBattleEffects(ITEMEFFECT_NORMAL)`; `BerryStatRaiseEnd2+0x7` / `ItemHealHP_RemoveItem+0x7`) 7 rows after `MoveEnd+0x6`, so its SE 152 is 15 rows after `MoveEnd+0x6`
+ * (ROM 1362 -> 1377, 1256 -> 1271), 8 rows after the engine's command (the wait end + 64), not the restart lead's 15. Scene ON only (the caller).
+ */
+export const HELD_ITEM_EFFECT_AFTER_WHITE_HERB_ITEM_LEAD_FRAMES = 8;
+function heldItemEffectAfterWhiteHerbItemLead(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
+  const previous = index > 0 ? events[index - 1]! : null;
+  return previous !== null && previous.payload.kind === "set-battler-item" && previous.provenance?.sourceLabel === "BattleScript_WhiteHerbRet"
+    ? HELD_ITEM_EFFECT_AFTER_WHITE_HERB_ITEM_LEAD_FRAMES : null;
+}
 function heldItemEffectAfterBurnPoisonIconLead(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
   let icon = index - 1;
   while (icon >= 0 && events[icon]!.payload.kind === "set-battler-sprite-visibility") icon -= 1;
@@ -3950,7 +3996,7 @@ function heldItemEffectAfterBurnPoisonIconLead(events: readonly BattleKernelSema
   for (let message = icon - 1; message >= 0 && message >= icon - 4; message -= 1) {
     if (events[message]!.payload.kind !== "message") continue;
     const label = events[message]!.provenance?.sourceLabel;
-    if (label === "BattleScript_MoveEffectBurn" || label === "BattleScript_MoveEffectPoison") return HELD_ITEM_EFFECT_AFTER_BURN_POISON_ICON_LEAD_FRAMES;
+    if (label === "BattleScript_MoveEffectBurn" || label === "BattleScript_MoveEffectPoison" || label === "BattleScript_MoveEffectParalysis") return HELD_ITEM_EFFECT_AFTER_BURN_POISON_ICON_LEAD_FRAMES;
     return label === "BattleScript_MoveEffectToxic" ? HELD_ITEM_EFFECT_AFTER_TOXIC_ICON_LEAD_FRAMES : null;
   }
   return null;
@@ -3991,6 +4037,7 @@ function heldItemEffectAfterEnd2PrintLead(events: readonly BattleKernelSemanticE
  * 15-row hit tail (4 rows from the hp bar to MoveEnd + 11 to the exec) assumes. Scene ON only (the caller).
  * - Burn tick (`BattleScript_BurnTurnDmg` only: the Toxic / poison tick of T2T s2882 d5 is exact at 15, T2V s5090 is not, so poison is not fitted): the bar ends, `datahpupdate` +0xd, `tryfaintmon`, `checkteamslost`, `DoTurnDmgEnd: end2` (+3) -> `ItemHealHP_End2` -> `_Ret` -> `_Ret+0x7`
  *   is 10 rows after the engine's hp command ends (bar done 840 -> exec 848 in s372 d21; the engine command ends 2 rows before the ROM bar).
+ * - hic9 (labs hic9-wrap-{plr,foe}-on; T2M s1698 d13, T2Q s1921 d28, +5 late): a Wrap tick (`WrapTurnDmg` -> `DoTurnDmg`) shares the Burn tick's `DoTurnDmg` -> `DoTurnDmgEnd: end2` tail, so the berry after it (`ItemHealHP_RemoveItem`) takes the same lead 10.
  * - `FaintAttacker` print (`printstring`, `waitmessage`, then `end2`-side returns): ROM `FaintAttacker+0xc` 1035 -> `ItemHealHP_End2+0x0` 1040 -> `_Ret+0x7` 1042, engine
  *   command 1033, first SE 1053 = start + 8 + 12.
  * - `RainContinuesOrEnds` stop print (`printfromtable`, `waitmessage`, `jumpifbyte` to `RainContinuesOrEndsEnd: end2`): wait end 751 -> End 752 -> `ItemHealHP_End2` 755 ->
@@ -4007,7 +4054,7 @@ function heldItemEffectAfterEndTurnTailLead(events: readonly BattleKernelSemanti
   if (previous.payload.kind === "hp-change" && label === "BattleScript_DoTurnDmg") {
     for (let at = index - 2; at >= 0 && at >= index - 5; at -= 1) {
       const sourceLabel = events[at]!.provenance?.sourceLabel;
-      if (sourceLabel === "BattleScript_BurnTurnDmg") return HELD_ITEM_EFFECT_AFTER_TURN_DMG_LEAD_FRAMES;
+      if (sourceLabel === "BattleScript_BurnTurnDmg" || sourceLabel === "BattleScript_WrapTurnDmg") return HELD_ITEM_EFFECT_AFTER_TURN_DMG_LEAD_FRAMES;
       if (sourceLabel === "BattleScript_PoisonTurnDmg") {
         return tickBarRows === null ? null : Math.max(HELD_ITEM_EFFECT_AFTER_TURN_DMG_LEAD_FRAMES, HELD_ITEM_EFFECT_AFTER_TURN_DMG_BAR_FLOOR_ROWS - tickBarRows);
       }
@@ -9971,7 +10018,7 @@ export function projectBattleResolutionCommands(
           timing: Object.freeze({ minimumFrames: yawnOffLead }),
         }));
       }
-      const prePrintPause = anchorlessPrePrintPauseFrames(event) ?? futureAttackMissPauseFrames(event);
+      const prePrintPause = anchorlessPrePrintPauseFrames(event) ?? futureAttackMissPauseFrames(event) ?? wishButFullHpAfterStatDropLead(events, index) ?? curseClampedStatPrintLead(events, index);
       if (prePrintPause !== null) {
         commands.push(Object.freeze({
           type: "move-animation",
@@ -10266,7 +10313,7 @@ export function projectBattleResolutionCommands(
         : heldItemEffectAfterNonPrintPredecessorLead(events, index, baseLead) !== null ? heldItemEffectAfterNonPrintPredecessorLead(events, index, baseLead)!
         : baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES && heldItemEffectAfterParalysisRemoveItemLead(events, index) !== null ? heldItemEffectAfterParalysisRemoveItemLead(events, index)!
         : baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES
-          ? heldItemEffectAfterBatonPassLead(events, index) ?? heldItemEffectAfterBurnPoisonIconLead(events, index) ?? heldItemEffectAfterStatusIconLead(events, index, weatherPrevious) ?? heldItemEffectAfterSpeedBoostPrintLead(events, index) ?? heldItemEffectAfterEnd2PrintLead(events, index)
+          ? heldItemEffectAfterBatonPassLead(events, index) ?? heldItemEffectAfterWhiteHerbItemLead(events, index) ?? heldItemEffectAfterIngrainHealLead(events, index) ?? heldItemEffectAfterBurnPoisonIconLead(events, index) ?? heldItemEffectAfterStatusIconLead(events, index, weatherPrevious) ?? heldItemEffectAfterSpeedBoostPrintLead(events, index) ?? heldItemEffectAfterEnd2PrintLead(events, index)
             ?? heldItemEffectAfterEndTurnTailLead(events, index, tickBarRows) ?? heldItemEffectAfterPrintLead(events, index) ?? heldItemEffectAfterAsleepLead(events, index) ?? heldItemEffectAfterYawnSleepLead(events, index) ?? heldItemEffectAfterItemHealLead(events, index) ?? baseLead
         : baseLead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && events[index - 1]?.provenance?.sourceLabel === "BattleScript_RainContinuesOrEnds" && heldItemEffectAfterEndTurnTailLead(events, index) !== null
           ? heldItemEffectAfterEndTurnTailLead(events, index)!
