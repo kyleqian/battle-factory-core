@@ -5015,6 +5015,7 @@ function confusionEndedHeadOfLockedTurnLead(
   if (previous?.provenance?.sourceLabel === "BattleScript_MoveEnd" || event.provenance.instructionExecution === undefined) return null;
   return { leadFrames: TWO_TURN_SECOND_PRINT_PRESS_ROWS + event.provenance.instructionExecution + LOCKED_CONTINUATION_EXTRA_ROWS };
 }
+// cnf7a: the player's locked second turn behind the head takes the same two leads (labs cnf7-{rw,dig,fly,solar}-p1-on).
 const TWO_TURN_USED_PRINT_AFTER_CONFUSED_HEAD_ROWS = 5;
 const TWO_TURN_USED_PRINT_AFTER_UNHURT_CONFUSED_HEAD_ROWS = 13;
 function twoTurnUsedPrintAfterConfusedHead(event: BattleKernelSemanticEvent, previous?: BattleKernelSemanticEvent): boolean {
@@ -5052,7 +5053,7 @@ function twoTurnSecondPrintLead(
     if (confusionEndedHead !== null) return confusionEndedHead;
   }
   if (currentMove === undefined || !TWO_TURN_MOVES.has(currentMove)) return null;
-  if (!sceneOff && actionSnapshot!.attacker === 1 && twoTurnUsedPrintAfterConfusedHead(event, previous)) return { leadFrames: previous?.payload.kind === "message" ? TWO_TURN_USED_PRINT_AFTER_UNHURT_CONFUSED_HEAD_ROWS : TWO_TURN_USED_PRINT_AFTER_CONFUSED_HEAD_ROWS };
+  if (!sceneOff && twoTurnUsedPrintAfterConfusedHead(event, previous)) return { leadFrames: previous?.payload.kind === "message" ? TWO_TURN_USED_PRINT_AFTER_UNHURT_CONFUSED_HEAD_ROWS : TWO_TURN_USED_PRINT_AFTER_CONFUSED_HEAD_ROWS };
   const firstInTurnConfusionEndedHead = actionSnapshot!.attacker === 1 && previous?.payload.kind === "message" && previous.provenance?.sourceLabel === CONFUSION_ENDED_SCRIPT
     && events[index - 2]?.provenance?.sourceLabel !== "BattleScript_MoveEnd";
   if (sceneOff && !firstInTurnConfusionEndedHead) return foeRazorWindMissPrintLeadSceneOff(event, actionSnapshot, previous);
