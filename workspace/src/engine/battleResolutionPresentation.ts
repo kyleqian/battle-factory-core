@@ -4053,6 +4053,8 @@ function heldItemEffectAfterBatonPassLead(events: readonly BattleKernelSemanticE
  * status-animation command). A real SE gate (the sandstorm path, seg127 `yawn`) already holds the animation and replaces the lead.
  */
 export const YAWN_SLEEP_ANIMATION_LEAD_ROWS = 8;
+/** slp3: Scene ON, YawnMakesAsleep's sleep print is the SE + 96 rows in every ROM Yawn lab (sbr2-yawn, hic1-yawn-leftovers, slp3-ywx / ywy), 2 more than the animation's table rows (the script's waitstate row, then the print's ex1). */
+export const YAWN_SLEEP_PRINT_EXTRA_ROWS = 2;
 const YAWN_MAKES_ASLEEP_SCRIPT = "BattleScript_YawnMakesAsleep";
 function yawnSleepAnimationLeadRows(event: BattleKernelSemanticEvent): number {
   return event.provenance?.sourceLabel === YAWN_MAKES_ASLEEP_SCRIPT ? YAWN_SLEEP_ANIMATION_LEAD_ROWS : 0;
@@ -4062,7 +4064,7 @@ function yawnSleepAnimationLeadRows(event: BattleKernelSemanticEvent): number {
  * 15-row restart lead places it (T2 ON s1415 d11 / d15 / d18: item SEs +6 against the SLP SE; the lab's +8; ROM `end2` -> ItemHealHP_End2 5 rows, SEs at the Ret+0x7 row + 8).
  * Scene ON only (the caller).
  */
-export const HELD_ITEM_EFFECT_AFTER_YAWN_SLEEP_LEAD_FRAMES = 9;
+export const HELD_ITEM_EFFECT_AFTER_YAWN_SLEEP_LEAD_FRAMES = 7;
 function heldItemEffectAfterYawnSleepLead(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
   return index > 0 && events[index - 1]!.provenance?.sourceLabel === YAWN_MAKES_ASLEEP_SCRIPT ? HELD_ITEM_EFFECT_AFTER_YAWN_SLEEP_LEAD_FRAMES : null;
 }
@@ -4096,6 +4098,19 @@ function yawnSleepOffPrintLeadFrames(event: BattleKernelSemanticEvent): number {
   const provenance = event.provenance;
   if (provenance === undefined || provenance.sourceLabel !== YAWN_MAKES_ASLEEP_SCRIPT || provenance.programCounter < 1) return 0;
   return BATTLE_SCRIPT_PROGRAM.instructions[provenance.programCounter - 1]?.opcodeName === "B_SCR_OP_STATUSANIMATION" ? YAWN_SLEEP_OFF_PRINT_LEAD_FRAMES : 0;
+}
+/**
+ * slp3: Scene OFF, a sandstorm tick that is the loop's first damaged iteration and is followed by undamaged ones (the sand-immune battler after it) delays ENDTURN_YAWN's print by
+ * those iterations' 6 rows each (ROM slp3-ywy-off: print 1764 vs 1758); a tick after another battler's tick is the loop's last (slp3-ywx-off, exact).
+ */
+function yawnSleepOffUndamagedIterationRows(events: readonly BattleKernelSemanticEvent[], index: number, turnOrder: readonly number[]): number {
+  let tick = index - 1;
+  while (tick >= 0 && events[tick]!.payload.kind === "status-animation") tick -= 1;
+  const hp = events[tick];
+  if (hp === undefined || hp.payload.kind !== "hp-change" || hpTickKind(hp) !== "weather") return 0;
+  const battler = hp.payload.battler;
+  if (events.slice(0, tick).some((earlier) => hpTickKind(earlier) === "weather" && earlier.payload.kind === "hp-change" && earlier.payload.battler !== battler)) return 0;
+  return WEATHER_LOOP_UNDAMAGED_ITERATION_ROWS * Math.max(0, singlesBattlerCount - 1 - turnOrder.indexOf(battler));
 }
 function heldItemEffectAfterAsleepOffLead(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
   if (heldItemEffectAfterYawnSleepLead(events, index) !== null) return HELD_ITEM_EFFECT_AFTER_YAWN_SLEEP_OFF_LEAD_FRAMES;
@@ -6072,6 +6087,12 @@ const LEECH_SEED_DRAIN_AFTER_TICK_ANIMATION_LAG_ROWS = 25;
 const TICK_FAINT_TAIL_FRAMES = 2;
 const WEATHER_TICK_MESSAGE_TAIL_FRAMES = 10;
 const WEATHER_TICK_LAST_TAIL_FRAMES = 4;
+/**
+ * slp3 (S11, ISSUES #219; ROM slp3-ywx-on / slp3-ywy-on, T2L 1609 d21, T2Q 8373 d26): the end-turn sandstorm tick's last bar is followed by ENDTURN_YAWN: bar end -> the status controller's
+ * first IsBattleSEPlaying poll is 11 rows (the loop's remaining script rows through BattleScript_YawnMakesAsleep+0; 7 more than the plain last tick's 4) plus 6 per undamaged loop iteration
+ * after the hit (ywy: 2087 = 2020 + 35 + 16 + 17). The poll then waits out the hit's SE 13 (73 rows: SE at 2185, animation launch 2258).
+ */
+export const WEATHER_TICK_YAWN_TAIL_FRAMES = 11;
 /** ldw2: the weather hit's effectiveness SE (Cmd_effectivenesssound) plays this many rows after its hit-animation command starts (ROM etp3-sandls3-on: command 1158, SE 13 at 1160). */
 const WEATHER_HIT_SE_AFTER_COMMAND_ROWS = 2;
 /** ldw2: BattleScript_DamagingWeatherLoop's undamaged iteration (weatherdamage -> 0, `jumpifword ... Increment`, then Increment -> Loop): 3 + 3 rows (ROM etp3-haills3b-on 875 -> 878 -> 881). */
@@ -6195,6 +6216,9 @@ interface HpLeadRows {
   readonly barRows: number;
   /** ldw2: a damaging-weather tick: the loop iterations after this battler's (each undamaged one runs 6 rows before the loop's end). */
   readonly weatherIterationsAfter: number;
+  /** slp3: the next kernel event is BattleScript_YawnMakesAsleep's status animation, and this weather tick's bar rows (battleHealthBarAnimationFrames). */
+  readonly yawnNext: boolean;
+  readonly weatherBarFrames: number;
   /** HITMARKER_NO_ANIMATIONS (Scene OFF) when the hp command was projected. */
   readonly sceneOff: boolean;
 }
@@ -6255,9 +6279,22 @@ function applyHpHitTails(
     }
     if (leads.tick === "weather") {
       const itemHealNext = !leads.sceneOff && rest[0]?.type === "general-animation" && rest[0].animation === "HELD_ITEM_EFFECT";
-      const tailFrames = (rest[0]?.type === "message" ? WEATHER_TICK_MESSAGE_TAIL_FRAMES : WEATHER_TICK_LAST_TAIL_FRAMES)
+      const yawnSleep = !leads.sceneOff && leads.yawnNext && rest[0]?.type === "status-animation" && commands[index - 1]?.type === "hit-animation" ? rest[0] : null;
+      const tailFrames = (yawnSleep !== null ? WEATHER_TICK_YAWN_TAIL_FRAMES + (leads.weatherTickBefore ? 0 : WEATHER_LOOP_UNDAMAGED_ITERATION_ROWS * leads.weatherIterationsAfter)
+        : rest[0]?.type === "message" ? WEATHER_TICK_MESSAGE_TAIL_FRAMES : WEATHER_TICK_LAST_TAIL_FRAMES)
         + (itemHealNext ? endTurnItemHealSeGate(leads.pendingSeSong, command, 0) : 0);
       commands[index] = Object.freeze({ ...command, timing: Object.freeze({ minimumFrames: 0, tailFrames }) });
+      if (yawnSleep !== null) {
+        const hit = commands[index - 1] as Extract<BattleResolutionPresentationCommand, { type: "hit-animation" }>;
+        // The controller polls one row after the script's statusanimation row (seg127 receipts: poll = X + 1).
+        const gate = seg127StatusSeGateRows({ songId: leads.pendingSeSong, seAgeRows: hit.timing.minimumFrames + leads.weatherBarFrames + tailFrames + 1 });
+        const previousGate = yawnSleep.timing.seGateFrames ?? YAWN_SLEEP_ANIMATION_LEAD_ROWS;
+        const newGate = gate > 0 ? gate : YAWN_SLEEP_ANIMATION_LEAD_ROWS;
+        commands[commands.indexOf(yawnSleep)] = Object.freeze({ ...yawnSleep, timing: Object.freeze({
+          minimumFrames: yawnSleep.timing.minimumFrames - previousGate + newGate,
+          ...(gate > 0 ? { seGateFrames: gate } : {}),
+        }) });
+      }
       const weatherDrain = rest[0];
       const weatherHit = commands[index - 1];
       if (weatherDrain?.type === "general-animation" && weatherDrain.animation === "LEECH_SEED_DRAIN" && weatherDrain.animated === true && weatherDrain.afterPlayerSendIn !== true
@@ -9839,7 +9876,7 @@ export function projectBattleResolutionCommands(
         }
       }
       const selfConfusionOff = payload.messageId === SELF_CONFUSION_HIT_MESSAGE_ID && (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0;
-      const yawnOffLead = (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 ? yawnSleepOffPrintLeadFrames(event) : 0;
+      const yawnOffLead = (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 ? yawnSleepOffPrintLeadFrames(event) + (yawnSleepOffPrintLeadFrames(event) > 0 ? yawnSleepOffUndamagedIterationRows(events, index, beforeRules.battlerByTurnOrder) : 0) : 0;
       if (yawnOffLead > 0) {
         commands.push(Object.freeze({
           type: "move-animation",
@@ -10386,7 +10423,7 @@ export function projectBattleResolutionCommands(
       const messageRows = drainRole === null ? hpMessageLeadRows(events, index) : null;
       const faintNext = drainRole === null && hpFaintNext(events, index);
       const hitEffectMessage = HP_HIT_EFFECT_OPCODES.has(events[index + 1]?.provenance?.opcodeName ?? "") || events[index + 1]?.provenance?.sourceLabel === ENDURED_MSG_SCRIPT || events[index + 1]?.provenance?.sourceLabel === COLOR_CHANGE_ACTIVATES_SCRIPT || hitAllLoopEmptyBoxTiming(events, index + 1) !== null;
-      hpLeadRows.set(health.eventSequence, { selfConfusionKo: faintNext && event.provenance?.sourceLabel === "BattleScript_DoSelfConfusionDmg", tick: hpTickKind(event), wrapSecondary: events[index + 1]?.provenance?.programCounter === WRAP_SECONDARY_PC, uproarSecondary: events[index + 1]?.provenance?.programCounter === UPROAR_SECONDARY_PC, moveEndRows, messageRows, faintNext, hitEffectMessage, barExecution: health.instructionExecution, recoil: event.provenance?.programCounter === RECOIL_PC, roughSkin: event.provenance?.programCounter === ROUGH_SKIN_PC, drain: event.provenance?.programCounter === DRAIN_PC || event.provenance?.programCounter === DREAM_EATER_HEAL_PC, dreamEater: event.provenance?.programCounter === DREAM_EATER_HEAL_PC, drainAfterSubstituteDamaged: event.provenance?.programCounter === DRAIN_PC && hpAfterSubstituteDamagedPrint(events, health.eventSequence), focusBand: focusBandNext(events, index), allStatsUpNext: events[index + 1]?.provenance?.programCounter === ALL_STATS_UP_ANIMATION_PC, moveEndStatRaise: hpMoveEndStatRaise(events, index), berryStatRaiseNext: hpBerryStatRaiseNext(events, index), weatherTickBefore: hpTickKind(event) === "weather" && events.slice(0, index).some((earlier) => hpTickKind(earlier) === "weather" && earlier.payload.kind === "hp-change" && earlier.payload.battler !== battler), confusionSecondaryNext: events[index + 1]?.payload.kind === "status-animation" && events[index + 1]!.provenance?.sourceLabel === MOVE_EFFECT_CONFUSION_SCRIPT, cuteCharmNext: events[index + 1]?.payload.kind === "status-animation" && events[index + 1]!.provenance?.sourceLabel === CUTE_CHARM_SCRIPT, thrashConfusesNext: events.slice(index + 1, index + 8).some((next) => next.payload.kind === "status-animation" && next.provenance?.sourceLabel === THRASH_CONFUSES_SCRIPT), paralysisSecondaryNext: events.slice(index + 1, index + 3).some((next) => next.payload.kind === "status-animation" && next.provenance?.sourceLabel === "BattleScript_MoveEffectParalysis"), poisonContactAbilityNext: events.slice(index + 1, index + 6).some((next) => next.payload.kind === "message" && next.payload.messageId === "STRINGID_PKMNPOISONEDBY"), statusIconSecondaryNext: events.slice(index + 1, index + 4).some((next) => (next.payload.kind === "status-animation" || next.payload.kind === "message") && isMoveInflictedStatusIconScript(next)), poisonSecondaryNext: events.slice(index + 1, index + 4).some((next) => (next.payload.kind === "status-animation" || next.payload.kind === "message") && (next.provenance?.sourceLabel === "BattleScript_MoveEffectPoison" || next.provenance?.sourceLabel === "BattleScript_MoveEffectToxic")), burnFreezeSecondaryNext: events.slice(index + 1, index + 3).some((next) => next.payload.kind === "status-animation" && (next.provenance?.sourceLabel === "BattleScript_MoveEffectBurn" || next.provenance?.sourceLabel === "BattleScript_MoveEffectFreeze")), itemAnimationRows: drainRole === null ? hpItemAnimationRows(events, index) : null, wishHealNext: hitWishHealFollows(events, index), itemAnimationSeGate: drainRole === null ? hpItemAnimationSeGate(events, index) : 0, itemRestartAfterHit: drainRole === null && hpItemRestartAfterHit(events, index), contactCheckRows: moveEndRows === MOVEEND_PLAIN_RECEIPT_ROWS + SILENT_CONTACT_CHECK_ROWS && CONTACT_CHECK_ABILITIES.has(beforeRules.battlers[battler]?.ability ?? -1) ? SILENT_CONTACT_CHECK_ROWS : 0, pendingSeSong: drainRole === null ? pendingBattleSeSong(events, index) : null, weatherIterationsAfter: hpTickKind(event) === "weather" ? Math.max(0, singlesBattlerCount - 1 - beforeRules.battlerByTurnOrder.indexOf(battler)) : 0, barRows: seedDrainInSegment ? battleHealthBarAnimationFrames({ maxHp: (battler === 0 ? currentField.player : currentField.opponent).maxHP, from: payload.from, to: payload.to }) + 1 : 0, sceneOff: (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 });
+      hpLeadRows.set(health.eventSequence, { selfConfusionKo: faintNext && event.provenance?.sourceLabel === "BattleScript_DoSelfConfusionDmg", tick: hpTickKind(event), wrapSecondary: events[index + 1]?.provenance?.programCounter === WRAP_SECONDARY_PC, uproarSecondary: events[index + 1]?.provenance?.programCounter === UPROAR_SECONDARY_PC, moveEndRows, messageRows, faintNext, hitEffectMessage, barExecution: health.instructionExecution, recoil: event.provenance?.programCounter === RECOIL_PC, roughSkin: event.provenance?.programCounter === ROUGH_SKIN_PC, drain: event.provenance?.programCounter === DRAIN_PC || event.provenance?.programCounter === DREAM_EATER_HEAL_PC, dreamEater: event.provenance?.programCounter === DREAM_EATER_HEAL_PC, drainAfterSubstituteDamaged: event.provenance?.programCounter === DRAIN_PC && hpAfterSubstituteDamagedPrint(events, health.eventSequence), focusBand: focusBandNext(events, index), allStatsUpNext: events[index + 1]?.provenance?.programCounter === ALL_STATS_UP_ANIMATION_PC, moveEndStatRaise: hpMoveEndStatRaise(events, index), berryStatRaiseNext: hpBerryStatRaiseNext(events, index), weatherTickBefore: hpTickKind(event) === "weather" && events.slice(0, index).some((earlier) => hpTickKind(earlier) === "weather" && earlier.payload.kind === "hp-change" && earlier.payload.battler !== battler), confusionSecondaryNext: events[index + 1]?.payload.kind === "status-animation" && events[index + 1]!.provenance?.sourceLabel === MOVE_EFFECT_CONFUSION_SCRIPT, cuteCharmNext: events[index + 1]?.payload.kind === "status-animation" && events[index + 1]!.provenance?.sourceLabel === CUTE_CHARM_SCRIPT, thrashConfusesNext: events.slice(index + 1, index + 8).some((next) => next.payload.kind === "status-animation" && next.provenance?.sourceLabel === THRASH_CONFUSES_SCRIPT), paralysisSecondaryNext: events.slice(index + 1, index + 3).some((next) => next.payload.kind === "status-animation" && next.provenance?.sourceLabel === "BattleScript_MoveEffectParalysis"), poisonContactAbilityNext: events.slice(index + 1, index + 6).some((next) => next.payload.kind === "message" && next.payload.messageId === "STRINGID_PKMNPOISONEDBY"), statusIconSecondaryNext: events.slice(index + 1, index + 4).some((next) => (next.payload.kind === "status-animation" || next.payload.kind === "message") && isMoveInflictedStatusIconScript(next)), poisonSecondaryNext: events.slice(index + 1, index + 4).some((next) => (next.payload.kind === "status-animation" || next.payload.kind === "message") && (next.provenance?.sourceLabel === "BattleScript_MoveEffectPoison" || next.provenance?.sourceLabel === "BattleScript_MoveEffectToxic")), burnFreezeSecondaryNext: events.slice(index + 1, index + 3).some((next) => next.payload.kind === "status-animation" && (next.provenance?.sourceLabel === "BattleScript_MoveEffectBurn" || next.provenance?.sourceLabel === "BattleScript_MoveEffectFreeze")), itemAnimationRows: drainRole === null ? hpItemAnimationRows(events, index) : null, wishHealNext: hitWishHealFollows(events, index), itemAnimationSeGate: drainRole === null ? hpItemAnimationSeGate(events, index) : 0, itemRestartAfterHit: drainRole === null && hpItemRestartAfterHit(events, index), contactCheckRows: moveEndRows === MOVEEND_PLAIN_RECEIPT_ROWS + SILENT_CONTACT_CHECK_ROWS && CONTACT_CHECK_ABILITIES.has(beforeRules.battlers[battler]?.ability ?? -1) ? SILENT_CONTACT_CHECK_ROWS : 0, pendingSeSong: drainRole === null ? pendingBattleSeSong(events, index) : null, weatherIterationsAfter: hpTickKind(event) === "weather" ? Math.max(0, singlesBattlerCount - 1 - beforeRules.battlerByTurnOrder.indexOf(battler)) : 0, yawnNext: events[index + 1]?.payload.kind === "status-animation" && events[index + 1]!.provenance?.sourceLabel === YAWN_MAKES_ASLEEP_SCRIPT, weatherBarFrames: hpTickKind(event) === "weather" ? battleHealthBarAnimationFrames({ maxHp: (battler === 0 ? currentField.player : currentField.opponent).maxHP, from: payload.from, to: payload.to }) : 0, barRows: seedDrainInSegment ? battleHealthBarAnimationFrames({ maxHp: (battler === 0 ? currentField.player : currentField.opponent).maxHP, from: payload.from, to: payload.to }) + 1 : 0, sceneOff: (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 });
       commands.push(Object.freeze({
         type: "hp",
         eventSequence: health.eventSequence,
@@ -10469,7 +10506,8 @@ export function projectBattleResolutionCommands(
             minimumFrames: seGate + STATUS_ANIMATION_ADDED_ROWS[animation] + preMoveConfusionToUsedPrintRows(events, index) + (thrashConfusesAnimation ? THRASH_CONFUSES_PRINT_EXTRA_ROWS : 0)
               + (event.provenance?.sourceLabel === CUTE_CHARM_SCRIPT ? CUTE_CHARM_ANIMATION_PRINT_EXTRA_ROWS : 0)
               + (isMoveInflictedStatusIconScript(event) || event.provenance?.sourceLabel === MOVE_EFFECT_CONFUSION_SCRIPT ? MOVE_INFLICTED_STATUS_ANIMATION_PRINT_EXTRA_ROWS : 0)
-              + (END_TURN_STATUS2_DAMAGE_LEAD_ROWS[event.provenance?.sourceLabel ?? ""] !== undefined ? END_TURN_STATUS2_GOTO_ROWS : 0),
+              + (END_TURN_STATUS2_DAMAGE_LEAD_ROWS[event.provenance?.sourceLabel ?? ""] !== undefined ? END_TURN_STATUS2_GOTO_ROWS : 0)
+              + (event.provenance?.sourceLabel === YAWN_MAKES_ASLEEP_SCRIPT ? YAWN_SLEEP_PRINT_EXTRA_ROWS : 0),
             ...(seGate > 0 ? { seGateFrames: seGate } : {}),
           }),
         }));

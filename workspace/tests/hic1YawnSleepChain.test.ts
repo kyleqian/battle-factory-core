@@ -1,5 +1,5 @@
 // hic1 (ISSUES #219 / #220, t2k10 class 2; lab tools/battle-lab/hic1-yawn-leftovers-on.json, T2 ON s1415 / s2230 / s310): the end-turn BattleScript_YawnMakesAsleep
-// SLP status animation starts 8 rows later than the preceding command ends, and the Leftovers animation after it restarts 6 rows earlier than the generic lead.
+// SLP status animation starts 8 rows later than the preceding command ends, and the Leftovers animation after it restarts 8 rows earlier than the generic lead (slp3: 6 + the Yawn sleep print's own 2 rows, YAWN_SLEEP_PRINT_EXTRA_ROWS).
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { createInitialState, tick } from "../src/engine/core.ts";
@@ -33,8 +33,8 @@ function collect(scene: "on" | "off"): { sleepGates: number[]; heldItemFrames: n
 }
 
 describe("Yawn sleep chain (hic1)", () => {
-  it("Scene ON: the SLP animation is gated 8 rows and the Leftovers command after it is 6 rows shorter than the generic restart lead", () => {
-    expect(HELD_ITEM_EFFECT_AFTER_YAWN_SLEEP_LEAD_FRAMES).toBe(HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES - 6);
+  it("Scene ON: the SLP animation is gated 8 rows and the Leftovers command after it is 8 rows shorter than the generic restart lead", () => {
+    expect(HELD_ITEM_EFFECT_AFTER_YAWN_SLEEP_LEAD_FRAMES).toBe(HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES - 8);
     const on = collect("on");
     expect(on.sleepGates).toContain(YAWN_SLEEP_ANIMATION_LEAD_ROWS);
     expect(on.heldItemFrames).toContain(HELD_ITEM_EFFECT_COMMAND_FRAMES + HELD_ITEM_EFFECT_AFTER_YAWN_SLEEP_LEAD_FRAMES);
