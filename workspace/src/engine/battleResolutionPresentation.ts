@@ -7003,6 +7003,8 @@ export function messageCommandVisibleCharacters(command: MessageCommand, age: nu
  */
 const PRESS_RELEASE_BLOCKED_PRINT_IDS: ReadonlySet<string> = new Set(["STRINGID_PKMNCANTUSEMOVETAUNT", "STRINGID_PKMNMOVEISDISABLED", "STRINGID_PKMNSUBSTITUTEFADED"]);
 const BLOCKED_PRINT_PRESS_RELEASE_ROWS = 2;
+/** fpr1: rows from the hit's hp-bar start to the first glyph of the `STRINGID_SUBSTITUTEDAMAGED` print (ROM print 383 vs engine 382 in hpf4m-subhit-off, the accept 420 vs 419). */
+const SUBSTITUTE_DAMAGED_PRINT_LEAD_ROWS = 1;
 /** btn1: rows the `\l` scroll takes after the press (Static's `\l`: press + 33 = the scroll + the 25-glyph second line + 3). */
 export const PROMPT_SCROLL_ROWS = 5;
 
@@ -9952,6 +9954,9 @@ export function projectBattleResolutionCommands(
         // rar1: Scene ON accepts its press 1 row later (print + glyph count, as the ROM; labs rar1-roar[b]-{onix,pikachu,butterfree}-on: base -2 on the odd press grid, 0 after; T2 s2 d11 -17);
         // Scene OFF is exact at the old row (the same labs -off: +2 with the lead), so it keeps it.
         ...(payload.messageId === "STRINGID_PKMNWASDRAGGEDOUT" && sceneOnMoveAnimationSeen ? { leadFrames: 1 } : {}),
+        // fpr1: the hit's Substitute print comes from Cmd_healthbarupdate (battle_script_commands.c:1818), whose controller exec starts one row after the
+        // hp-bar start row the engine's message command inherits: the first glyph (and so the `\p` accept) is 1 row after the engine's (labs fpr1-sub*, both scenes).
+        ...(payload.messageId === "STRINGID_SUBSTITUTEDAMAGED" ? { leadFrames: SUBSTITUTE_DAMAGED_PRINT_LEAD_ROWS } : {}),
         // msg175 (docs/msg175-used-message-duration.md): the attackstring print runs one glyph per row, first glyph -> final
         // glyph G in exactly its printable length L (line breaks cost no row; 67 / 67 ROM uses, both scenes), and the next
         // presented event starts on G + 1. So the typing term is L itself, never the 24-frame `MESSAGE_TIMING` floor: the
