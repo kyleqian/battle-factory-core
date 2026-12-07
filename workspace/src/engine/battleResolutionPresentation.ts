@@ -5036,6 +5036,13 @@ function foeRazorWindMissPrintLeadSceneOff(
   if (previous?.provenance?.sourceLabel !== "BattleScript_MoveEnd" || event.provenance.instructionExecution === undefined) return null;
   return { leadFrames: event.provenance.instructionExecution };
 }
+/**
+ * sth1 (Scene ON; lab sth1-sbeam-shellbell-on, T2G s2594 d14: ROM print 707 against the engine's 708, release SE +17): the previous action's held-item heal (battle_scripts/ItemHealHP_Ret, called from
+ * BattleScript_MoveEnd, whose `MoveEnd+0x6` runs before the next effect script) is the action's last event, so the release print is the one that follows another action's MoveEnd and already sits on its ROM row.
+ */
+function endsAtMoveEndItemHealTail(previous?: BattleKernelSemanticEvent): boolean {
+  return previous?.payload.kind === "hp-change" && (previous.provenance?.sourceLabel === "BattleScript_ItemHealHP_Ret" || previous.provenance?.sourceLabel === ITEM_HEAL_REMOVE_ITEM_SCRIPT);
+}
 function twoTurnSecondPrintLead(
   events: readonly BattleKernelSemanticEvent[],
   index: number,
@@ -5069,7 +5076,7 @@ function twoTurnSecondPrintLead(
   if (event.provenance?.sourceLabel === "BattleScript_PrintMoveMissed" && actionSnapshot!.attacker !== 1) return null;
   const exec = event.provenance.instructionExecution;
   // ttb1 / mmc1: the press lead is a locked continuation's (mmc1: for the foe's Dig / Fly / Bounce too, once the miss / status continuation runs the confirm walk; dgt1: for the player's too, its charge tail now carrying the rows); after another action's MoveEnd the transition already carries the print's ROM row (bht1: residual 0 after KC / Slash / super effective / asleep). A placeholder previous body (Tackle / Growl, no adapter) is 21 .. 27 rows short and keeps the lead as cover.
-  if ((currentMove === MOVE_SOLAR_BEAM || actionSnapshot!.attacker === 1 || playerChargeTailMove(currentMove)) && previous?.provenance?.sourceLabel === "BattleScript_MoveEnd" && !previousActionBodyIsPlaceholder(events, index, true)) return null;
+  if ((currentMove === MOVE_SOLAR_BEAM || actionSnapshot!.attacker === 1 || playerChargeTailMove(currentMove)) && (previous?.provenance?.sourceLabel === "BattleScript_MoveEnd" || endsAtMoveEndItemHealTail(previous)) && !previousActionBodyIsPlaceholder(events, index, true)) return null;
   const afterConfusionPrint = previous?.payload.kind === "message" && previous.provenance?.sourceLabel === CONFUSION_ENDED_SCRIPT && previous.provenance.instructionExecution !== undefined
     ? previous.provenance.instructionExecution + (firstInTurnConfusionEndedHead ? TWO_TURN_AFTER_FIRST_CONFUSION_PRINT_ROWS : TWO_TURN_AFTER_CONFUSION_PRINT_ROWS) : 0;
   return { leadFrames: TWO_TURN_SECOND_PRINT_PRESS_ROWS - (actionSnapshot!.attacker === 0 ? TWO_TURN_PLAYER_NO_PRESS_ROWS : 0) + exec - afterConfusionPrint + (event.provenance.sourceLabel === "BattleScript_PrintMoveMissed" ? TWO_TURN_MISS_PRINT_EXTRA_ROWS : 0) };
