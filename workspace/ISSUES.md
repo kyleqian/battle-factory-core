@@ -120,6 +120,12 @@ Hydro Pump / Cosmic Power / Calm Mind / Encore / Hypnosis / Blizzard, ROM hp com
   the Dig body (mixed sign, 4 corpora), the two-turn release turn after a foe-first charge (chg5: -6 / -12), confusion SE 176 mixed sign, the OFF `ctl-hit:13` head, plain hit bodies -3 .. -8, the asleep head after
   an item-heal tail (T2J s4456), the Wish heal prints inside the Wish cycle (ibl1: ib-a-wish-on 54), the Shell Bell chain +4 after a stat-drop print (ON), Ancient Power's stat raise (T2O s9106 d16), the weather
   predecessors of the Leech Seed tick (SunlightFaded / rain end), the Nightmare end-turn tick (carried), Recover heads (carried), Bone Rush hit 1 SEs 9-11 rows early (multi-hit kernel lead).
+- **2026-12-06/07 run** (`docs/aud251-s11-scoreboard-refresh.md` "rec9" .. "cnf5", rankings "t2i1"): fresh T2I and a 40-seed held-out T2H (`--corpora t2h`). Final engine `500c2a719`: held-out T2H
+  (run-start engine) ON 4,655 -> 3,916 / OFF 717, held-out T2Q 3,105 -> 2,967 / 288 -> 282, T2I 3,710 -> 2,425 / 468 -> 374, T2J 3,297 -> 3,083 / 624 -> 592, T2L 2,510 -> 2,132 / 541 -> 524, T2M 3,091 -> 2,864 /
+  452 -> 426, T2O 3,523 -> 3,310 / 458 -> 438, T2N 3,666 -> 3,473 / 376, eleven older 7,623 -> 7,527 / 1,332 -> 1,321 (0 missing / 0 extra on all 19 corpora). READY recipes: rfo2 (Roar slide follows the
+  target's x2), rcp10 a / b. Open (sections' "Left"): confusion heads `MoveUsedIsConfused` and Thrash confusion after `SideStatusWoreOff` / its OFF +13 (cnf5), White Herb -> stat berry (hic8; no ON lab),
+  the Uproar later-turn tail +4 (rec9), Wish -> Future Sight landing -9 (fsg1), OFF ctl-hit shape B (Dig / Fly second turn) and shape A (forced-Struggle accept: needs the top layer's
+  `soundCensusRomReplay.ts:529` change), T2N 3937 d13 / 3143 d6 heals, the Dig-charge Leftovers and rain-after-Spikes shapes (rcp10, ready).
 - **Bodies measured, not landed (lse3, docs/hpd1-hp-hold.md "lse3"):** Absorb +10, Mega Drain +8, Counter +5, Revenge +8, Recycle +4, Razor Wind charge / unleash +8 / +9 (+ ~5 turn-end rows of a
   locked continuation), Pound / Scratch / Tackle (+13 / +12 / +21; phy1m: outsideFactory, reachable only through Metronome; every Factory body is live in play, but 63.6 % of body commands have no audited lead, +6 .. +14 rows: `docs/phy1m-nonlive-bodies.md`), Wish (+14: the generic action-transition rows that `actionTransitionPauseFrames` drops in Scene ON
   when the anchor is the used print). hpf3 re-pinned Absorb / Revenge / Recycle / Razor Wind windows that these bodies now dominate.
