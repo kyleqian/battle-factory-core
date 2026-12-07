@@ -679,6 +679,22 @@ function liveBattlersRestFree(art: ReturnType<typeof createBattleCommandFieldArt
 }
 
 /**
+ * rfo2: MOVE_ROAR's rows. Move_ROAR ends with `createvisualtask AnimTask_SlideOffScreen, 2, ANIM_TARGET, 2` after `delay 20` (the task starts at
+ * body age 46); each frame does `x2 += 2` toward the screen edge and the task (and so the script) ends once `x2 + x` is outside [-32, 272]
+ * (battle_anim_mon_movement.c:691-745). The slide starts from the target's x2 at that moment: the foe's front-idle rest (a front animation
+ * function's residual, Anim_RapidHorizontalHops leaves 1 and every other species 0; the x2 history may have zeroed it) so the foe (x 176, +x)
+ * runs floor((96 - x2) / 2) + 1 steps and the player target (x 72, rest 0, -x) 53. The calibrated bodies are the x2 = 1 foe (99 rows) and the
+ * player target (104); an x2 = 0 foe (all but Rattata / Onix) runs one more row (rfo1 labs, ROM-measured 99 vs 98 active rows).
+ */
+const ROAR_PLAYER_ATTACKER_ROWS_AT_REST_1 = 99, ROAR_OPPONENT_ATTACKER_ROWS = 104;
+function liveRoarRows(request: BattleMoveAnimationRequest, field: BattleResolutionDisplayedField | undefined, x2Input: LiveMoveBattlerX2Input | undefined): number {
+  if (request.attacker !== 0) return ROAR_OPPONENT_ATTACKER_ROWS;
+  if (field === undefined) return ROAR_PLAYER_ATTACKER_ROWS_AT_REST_1;
+  const x2 = liveBattlerAnchors("opponent", createBattleCommandFieldArtView(field), x2Input).frontIdleRest.x2;
+  return ROAR_PLAYER_ATTACKER_ROWS_AT_REST_1 + Math.floor((96 - x2) / 2) - Math.floor((96 - 1) / 2);
+}
+
+/**
  * Raw source anchors for one live battler. Per-move side corrections (Disable
  * -8, Rest -16, ...) stay in each adapter. Sources, pokeemerald:
  * - battle_anim_mons.c:112-165 GetBattlerSpriteCoord: X/X_2 read sBattlerCoords;
@@ -1179,12 +1195,12 @@ export const LIVE_TURN_TRAP_BODY_ROWS: Readonly<Record<number, number>> = Object
  */
 export function liveMoveAnimationDuration(
   request: BattleMoveAnimationRequest, field?: BattleResolutionDisplayedField, bodyClass: LiveMoveTimingBody = "first",
-  /** tmr136: the body's use ordinal in the battle (LiveMoveBattlerX2Input.moveUse; absent = unknown): use-keyed D4 phases (Smokescreen). */
-  moveUse?: number,
+  /** tmr136: moveUse = the body's use ordinal in the battle (absent = unknown): use-keyed D4 phases (Smokescreen). rfo2: zeroed = the Roar target's slide start. */
+  x2Input?: LiveMoveBattlerX2Input,
 ): number | null {
   // contain209 (presentationContainment.ts): live adapter selection is presentation-only; a throw declines the body.
   try {
-    return liveMoveAnimationDurationOf(request, field, bodyClass, moveUse);
+    return liveMoveAnimationDurationOf(request, field, bodyClass, x2Input);
   } catch (error) {
     recordContainedPresentationError("adapter", "move-animation", error, `move ${request.moveId} attacker ${request.attacker}`);
     return null;
@@ -1224,7 +1240,7 @@ function clearMonBgTailWindow(lastPictureWindow: number): number {
 
 function liveMoveAnimationDurationOf(
   request: BattleMoveAnimationRequest, field: BattleResolutionDisplayedField | undefined, bodyClass: LiveMoveTimingBody,
-  moveUse: number | undefined,
+  x2Input: LiveMoveBattlerX2Input | undefined,
   // apx210: set when the move switch falls through to `default` (liveMoveAnimationDurationCaseMissing).
   noCase?: { hit: boolean },
 ): number | null {
@@ -1244,7 +1260,7 @@ function liveMoveAnimationDurationOf(
   }
   if (field !== undefined && liveSubstituteSwapApplies(request, field) === true) {
     const bodyField = substituteSwapBodyField(field, request.attacker === 0 ? 0 : 1);
-    const body = liveMoveAnimationDurationOf(request, bodyField, bodyClass, moveUse, noCase);
+    const body = liveMoveAnimationDurationOf(request, bodyField, bodyClass, x2Input, noCase);
     return body === null ? null
       : substituteSwapCompositeDuration(request.attacker === 0 ? "player" : "opponent", substituteSwapBodyFraming(request.moveId, body, request, bodyField).rows);
   }
@@ -1332,7 +1348,7 @@ function liveMoveAnimationDurationOf(
     case 106: return 101; // Harden source body through its final blend row.
     // smokescreenAtAge: active through 123. tmr136 (faithful timing, liveMoveTimingPolicy.ts 108): the battle's first Smokescreen is the
     // 124-row no-lag phase, later ones the 125-row lag phase; an unknown use (no x2 history host, events unseen) keeps 125.
-    case 108: return liveMoveTimingBodyRows(108, undefined, "first", liveMoveTimingUseOf(moveUse)) ?? 125;
+    case 108: return liveMoveTimingBodyRows(108, undefined, "first", liveMoveTimingUseOf(x2Input?.moveUse)) ?? 125;
     case 109: return CONFUSE_RAY_FRAME_COUNT;
     // Script activation through the two inactive controller displays after
     // resource destruction. The following success printer starts next.
@@ -1483,7 +1499,10 @@ function liveMoveAnimationDurationOf(
       const counter = request.rolloutCounter ?? 0;
       return [167, 167, 161, 153, 145][counter - 1] ?? null;
     }
-    case 46: return request.attacker === 0 ? 99 : 104; // Roar 252..350 / 219..322 (cry timing differs by side; prep11 s0.2).
+    // Roar 252..350 / 219..322 (cry timing differs by side; prep11 s0.2). rfo2: the body ends with AnimTask_SlideOffScreen on the target
+    // (x2 += 2 per frame from age 46 until x2 + x leaves [-32, 272]), so it runs one row longer per 2 px the target's start x2 is closer
+    // to the screen edge: 99 / 104 rows are the x2 = 1 foe (RAPID_H_HOPS rest: Rattata, Onix) / the player target at rest 0.
+    case 46: return liveRoarRows(request, field, x2Input);
     case 18: return 83; // Whirlwind 222..304 / 316..398 (prep11 s0.2).
     case 278: return 203; // Recycle 2193..2395 / 2589..2791 (prep11 s0.2).
     case 169: return 207; // Spider Web 220..426 / 219..425.

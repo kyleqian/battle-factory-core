@@ -10452,6 +10452,9 @@ export function sceneOnRoarView(
       state.age,
       state.config.attacker.geometry.side,
       state.config.attacker.geometry.battlePositionCenter,
+      state.config.attacker.geometry.side === "player"
+        ? sceneOnBattlerFrontIdleRest(state.config.target).x2
+        : undefined,
     ),
   };
 }

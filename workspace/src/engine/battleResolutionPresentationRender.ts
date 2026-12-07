@@ -1623,23 +1623,23 @@ export function cmdEndSeWaitRuleApplies(request: BattleMoveAnimationRequest): bo
 // The duration is read many times per row (moveBodyExtraRows walks every command): cached per (request, field, body class, use).
 const END_SE_WAIT_CACHE = new WeakMap<BattleMoveAnimationRequest, WeakMap<BattleResolutionDisplayedField, Map<string, number>>>();
 export function liveMoveEndSeWaitRows(
-  request: BattleMoveAnimationRequest, field: BattleResolutionDisplayedField, bodyClass: LiveMoveTimingBody = "first", moveUse?: number,
+  request: BattleMoveAnimationRequest, field: BattleResolutionDisplayedField, bodyClass: LiveMoveTimingBody = "first", x2Input?: LiveMoveBattlerX2Input,
 ): number {
   if (!cmdEndSeWaitRuleApplies(request)) return 0;
   let byField = END_SE_WAIT_CACHE.get(request);
   if (byField === undefined) END_SE_WAIT_CACHE.set(request, byField = new WeakMap());
   let byKey = byField.get(field);
   if (byKey === undefined) byField.set(field, byKey = new Map());
-  const key = `${bodyClass}|${moveUse ?? ""}`;
+  const key = `${bodyClass}|${x2Input?.moveUse ?? ""}|${x2Input?.zeroed.join(",") ?? ""}`;
   let rows = byKey.get(key);
-  if (rows === undefined) byKey.set(key, rows = liveMoveEndSeWaitRowsOf(request, field, bodyClass, moveUse));
+  if (rows === undefined) byKey.set(key, rows = liveMoveEndSeWaitRowsOf(request, field, bodyClass, x2Input));
   return rows;
 }
 function liveMoveEndSeWaitRowsOf(
-  request: BattleMoveAnimationRequest, field: BattleResolutionDisplayedField, bodyClass: LiveMoveTimingBody, moveUse: number | undefined,
+  request: BattleMoveAnimationRequest, field: BattleResolutionDisplayedField, bodyClass: LiveMoveTimingBody, x2Input: LiveMoveBattlerX2Input | undefined,
 ): number {
   if (liveSubstituteSwapApplies(request, field) === true) return 0;
-  const live = liveMoveAnimationDuration(request, field, bodyClass, moveUse);
+  const live = liveMoveAnimationDuration(request, field, bodyClass, x2Input);
   if (live === null) return 0;
   const inputs = moveSourceFieldInputs(request, field);
   const ops = variantOf(request.moveId, request.turn, request.attacker === 0 ? 0 : 1, {
@@ -1763,7 +1763,7 @@ function presentedBodyLead(command: Extract<BattleResolutionPresentationCommand,
 export function moveBodyExtraRows(state: BattleResolutionPresentationState, includeCurrent: boolean): number {
   const field = currentCommandField(state);
   const bodyClass = liveMoveTimingBodyOf(state.liveMoveSpriteOrderInput);
-  const moveUse = state.liveMoveBattlerX2Input?.moveUse;
+  const x2Input = state.liveMoveBattlerX2Input;
   let extra = 0;
   for (let s = 0; s <= state.segmentIndex; s += 1) {
     const commands = state.segments[s]!.commands;
@@ -1771,8 +1771,8 @@ export function moveBodyExtraRows(state: BattleResolutionPresentationState, incl
     for (let c = 0; c < end; c += 1) {
       const command = commands[c]!;
       if (command.type !== "move-animation" || (command.timing.bodyLeadFrames ?? 0) === 0) continue;
-      extra += battleResolutionCommandDuration(command, field, bodyClass, moveUse)
-        - battleResolutionCommandDuration(withoutBodyLead(command), field, bodyClass, moveUse);
+      extra += battleResolutionCommandDuration(command, field, bodyClass, x2Input)
+        - battleResolutionCommandDuration(withoutBodyLead(command), field, bodyClass, x2Input);
     }
   }
   return extra;
@@ -1793,15 +1793,15 @@ export function hitBodyLeadIsDurationNeutral(state: BattleResolutionPresentation
   if (body === undefined || (body.timing.bodyLeadFrames ?? 0) === 0) return false;
   const field = currentCommandField(state);
   const bodyClass = liveMoveTimingBodyOf(state.liveMoveSpriteOrderInput);
-  const moveUse = state.liveMoveBattlerX2Input?.moveUse;
-  return battleResolutionCommandDuration(body, field, bodyClass, moveUse) === battleResolutionCommandDuration(withoutBodyLead(body), field, bodyClass, moveUse);
+  const x2Input = state.liveMoveBattlerX2Input;
+  return battleResolutionCommandDuration(body, field, bodyClass, x2Input) === battleResolutionCommandDuration(withoutBodyLead(body), field, bodyClass, x2Input);
 }
 
 /** hpd4: the presented move-animation command's duration on the pre-lead clock (what liveMoveSourceAge's lastAge reads), for sounds scheduled from its start. */
 export function presentedMoveDurationOnSoundClock(state: BattleResolutionPresentationState): number | null {
   const command = state.segments[state.segmentIndex]?.commands[state.commandIndex];
   if (command === undefined || command.type !== "move-animation") return null;
-  return battleResolutionCommandDuration(withoutBodyLead(command), currentCommandField(state), liveMoveTimingBodyOf(state.liveMoveSpriteOrderInput), state.liveMoveBattlerX2Input?.moveUse);
+  return battleResolutionCommandDuration(withoutBodyLead(command), currentCommandField(state), liveMoveTimingBodyOf(state.liveMoveSpriteOrderInput), state.liveMoveBattlerX2Input);
 }
 
 /**
@@ -1829,7 +1829,7 @@ export function liveMoveSourceAge(
   const soundShift = lse2BodySoundAgeShift(command.animation.moveId, soundLead, precedingStatRows);
   const age = state.lifecycle.phaseElapsed - seGate - pre - soundShift + (command.timing.soundAgeLeadFrames ?? 0);
   // aud260: the age of the command's last presenting row (the command completes when phaseElapsed + 1 >= its duration), for the sound-only tail past the window.
-  const duration = battleResolutionCommandDuration(withoutBodyLead(command), field, liveMoveTimingBodyOf(state.liveMoveSpriteOrderInput), state.liveMoveBattlerX2Input?.moveUse);
+  const duration = battleResolutionCommandDuration(withoutBodyLead(command), field, liveMoveTimingBodyOf(state.liveMoveSpriteOrderInput), state.liveMoveBattlerX2Input);
   const lastAge = duration - 1 - seGate - pre - soundShift + (command.timing.soundAgeLeadFrames ?? 0);
   // snd3: Sing's geometry-derived ROM body (gAnimScriptActive rise .. first inactive row, liveSingBodyRows), read only by the quiet-BGM restore row.
   const request = command.animation;
@@ -1946,7 +1946,7 @@ function liveMoveUniversalRowAge(
   const age = Math.max(0, state.lifecycle.phaseElapsed - seGate - rows.pre - liveMoveIdleLeadRows(request, field));
   if (rows.post === 0 && scriptTail === 0 && !holdHitTail) return age;
   const live = liveMoveAnimationDuration(request, field, liveMoveTimingBodyOf(state.liveMoveSpriteOrderInput),
-    state.liveMoveBattlerX2Input?.moveUse);
+    state.liveMoveBattlerX2Input);
   return live === null ? age : Math.min(age, live - 1);
 }
 
@@ -2076,8 +2076,8 @@ export function battleResolutionCommandDuration(
   field: BattleResolutionDisplayedField,
   // The presented move body's order-host body class (liveMoveTimingBodyOf; d4later body-keyed D4 phases); default the first body.
   bodyClass: LiveMoveTimingBody = "first",
-  // tmr136: the presented move body's use ordinal in the battle (the x2 history host's LiveMoveBattlerX2Input.moveUse; absent = unknown).
-  moveUse?: number,
+  // The x2 history host's LiveMoveBattlerX2Input: tmr136 use ordinal (moveUse; absent = unknown) and rfo2 zeroed sides (Roar slide length).
+  x2Input?: LiveMoveBattlerX2Input,
 ): number {
   switch (command.type) {
     case "message":
@@ -2089,14 +2089,14 @@ export function battleResolutionCommandDuration(
         messageCommandTypedRows(command),
       ) + command.timing.holdFrames;
     case "move-animation": {
-      const live = command.animation ? liveMoveAnimationDuration(command.animation, field, bodyClass, moveUse) : null;
+      const live = command.animation ? liveMoveAnimationDuration(command.animation, field, bodyClass, x2Input) : null;
       // sgs134: + HandleMoveAnimation's IsBattleSEPlaying rows (seGateFrames: a multi-hit move's 2nd+ hit).
       const seGate = command.timing.seGateFrames ?? 0;
       if (live === null) return seGate + command.timing.minimumFrames;
       const rows = liveMoveUniversalRows(command.animation!, field);
       // hit1: + Cmd_end's IsSEPlaying rows after the body (liveMoveEndSeWaitRows), before the post rows.
       return seGate + (command.timing.scriptLeadFrames ?? 0) + presentedBodyLead(command, field) + rows.pre
-        + liveMoveIdleLeadRows(command.animation!, field) + live + liveMoveEndSeWaitRows(command.animation!, field, bodyClass, moveUse)
+        + liveMoveIdleLeadRows(command.animation!, field) + live + liveMoveEndSeWaitRows(command.animation!, field, bodyClass, x2Input)
         + (command.timing.chargeBodyPostTrim === true ? 0 : rows.post) + liveMoveScriptTailFrames(command.timing, command.animation!, field) + liveMoveHitTailRows(command, field)
         - liveMoveStaticTrailTrimRows(command.animation!, field);
     }
@@ -2179,7 +2179,7 @@ export function isBattleResolutionCommandComplete(
       field = applyCompletedCommand(field, segment.commands[index]!);
     }
     duration = battleResolutionCommandDuration(command, field, liveMoveTimingBodyOf(state.liveMoveSpriteOrderInput),
-      state.liveMoveBattlerX2Input?.moveUse);
+      state.liveMoveBattlerX2Input);
   } catch (error) {
     recordContainedPresentationError("duration", command.type, error, presentationCommandDetail(state));
     markPresentationCommandDegraded(command, 1);
@@ -2931,8 +2931,8 @@ export function createBattleResolutionPresentationRenderView(
       // run, cleanup included: the ROM shows the field as the script left it, not the body's last row (Metal Claw: the ROM's wait rows
       // are the plain field, its last body row still has the effect). The effect keeps the last body age (`afterScript`).
       const bodyClass = liveMoveTimingBodyOf(state.liveMoveSpriteOrderInput);
-      const endWait = liveMoveEndSeWaitRows(command.animation, field, bodyClass, state.liveMoveBattlerX2Input?.moveUse);
-      const live = endWait > 0 ? liveMoveAnimationDuration(command.animation, field, bodyClass, state.liveMoveBattlerX2Input?.moveUse) : null;
+      const endWait = liveMoveEndSeWaitRows(command.animation, field, bodyClass, state.liveMoveBattlerX2Input);
+      const live = endWait > 0 ? liveMoveAnimationDuration(command.animation, field, bodyClass, state.liveMoveBattlerX2Input) : null;
       const bodyAge = state.lifecycle.phaseElapsed - pre - lead;
       const afterScript = live !== null && bodyAge >= live;
       if (afterScript) cmdEndSeWaitRow = bodyAge < live + endWait;

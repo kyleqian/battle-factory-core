@@ -83,7 +83,7 @@ describe("tmr136 (B): Smokescreen 108's use-keyed D4 policy (the battle's first 
 
   it("duration 124 for use 1, 125 for later uses and for an unknown use (the status quo), both sides; rows >= 49 show age + 1 in the no-lag phase", () => {
     for (const a of [0, 1] as const) {
-      expect([undefined, 1, 2, 3].map((use) => liveMoveAnimationDuration(smoke(a), undefined, "first", use))).toEqual([125, 124, 125, 125]);
+      expect([undefined, 1, 2, 3].map((use) => liveMoveAnimationDuration(smoke(a), undefined, "first", use === undefined ? undefined : { zeroed: [], moveUse: use }))).toEqual([125, 124, 125, 125]);
     }
     expect([undefined, 1, 2].map(liveSmokescreenAheadFromAge)).toEqual([null, 49, null]);
   });

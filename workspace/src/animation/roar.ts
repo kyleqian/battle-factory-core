@@ -12,7 +12,7 @@ export interface RoarAttackerTransform {
 
 export interface RoarState {
   readonly active: boolean;
-  readonly frameCount: 99 | 104;
+  readonly frameCount: number;
   readonly noiseLineLoaded: boolean;
   readonly attackerInMonBg: boolean;
   readonly alpha: Readonly<{ eva: 8; evb: 8 }> | null;
@@ -40,6 +40,13 @@ export const ROAR_SCALE_LAST_AGE = 25;
 export const ROAR_FIRST_WAVE_AGE = 7;
 export const ROAR_SECOND_WAVE_AGE = 24;
 export const ROAR_SLIDE_TASK_AGE = 46;
+/** The calibrated player-attacker body (99 rows) slides a foe whose front-idle rest x2 is 1 (RAPID_H_HOPS: Rattata, Onix). */
+export const ROAR_PLAYER_CALIBRATED_TARGET_X2 = 1;
+
+/** rfo2: AnimTask_SlideOffScreen's step count for a foe at x 176 starting at `x2` (+2 per frame until x2 + x > 272). */
+export function roarFoeSlideSteps(targetRestX2: number): number {
+  return Math.floor((96 - targetRestX2) / 2) + 1;
+}
 
 function roarNoiseWave(
   age: number,
@@ -95,9 +102,12 @@ export function roarAtAge(
   age: number,
   side: HowlSide,
   attackerCoord: Readonly<{ x: number; y: number }>,
+  /** rfo2: a player attacker's foe target's x2 when the slide task starts (absent = the calibrated x2 1 body). */
+  targetRestX2: number = ROAR_PLAYER_CALIBRATED_TARGET_X2,
 ): RoarState {
   const frameCount = side === "player"
     ? ROAR_PLAYER_FRAME_COUNT
+      + roarFoeSlideSteps(targetRestX2) - roarFoeSlideSteps(ROAR_PLAYER_CALIBRATED_TARGET_X2)
     : ROAR_OPPONENT_FRAME_COUNT;
   const cleanupStart = frameCount - 5;
   const targetDirection = side === "player" ? 1 : -1;

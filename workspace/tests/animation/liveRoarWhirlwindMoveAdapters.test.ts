@@ -40,7 +40,8 @@ describe("live Roar / Whirlwind adapters + Scene ON forced switch-out", () => {
     const off = generatedCommandAnimationReplay(r.seed, "off", [r.slot], r.streak);
     const bodies = on.animations.filter(a => a.moveId === r.id && a.attacker === 0);
     expect(bodies).toHaveLength(1);
-    const duration = liveMoveAnimationDuration(request(r.id, 0))!;
+    // rfo2: the Roar slide is one row longer on a foe at front-idle rest x2 0 (every species but the RAPID_H_HOPS Rattata / Onix).
+    const duration = liveMoveAnimationDuration(request(r.id, 0))! + (r.id === 46 && !["RATTATA", "ONIX"].includes(bodies[0]!.opponent.toUpperCase()) ? 1 : 0);
     expect(bodies[0]!.ages).toEqual(iu120Ages(r.id, duration));
     expect(bodies[0]!.adapterActive.every(Boolean)).toBe(true);
     // The forced continuation directly follows the body: hold (no recall animation), recall receipt, send-in.
