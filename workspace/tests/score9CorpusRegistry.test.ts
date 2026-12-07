@@ -21,8 +21,11 @@ describe("score9 corpus registry", () => {
     const all = (h: string) => run("python3 tools/integration/score9/corpora.py all", process.cwd(), { SCORE9_HELDOUT: h }).stdout.trim().split(",");
     expect(all("t2r")).toEqual(["t2", "t2x", "t2y", "t2z", "t2w", "t2v", "t2u", "t2t", "t2s", "t2p", "t2r"]);
     expect(all("t2q")).toEqual([...all("t2r"), "t2q", ...fresh]);
+    expect(all("t2h")).toEqual(all("t2q"));
+    expect(run("python3 tools/integration/score9/corpora.py all", process.cwd(), { SCORE9_HELDOUT: "" }).stdout.trim().split(",")).toEqual(all("t2h"));
     expect(rows.filter((r) => r[3] === "heldx").map((r) => r.slice(0, 3))).toEqual([["t2h", "t2h1/corpus", "seeds"]]);
-    expect([...all("t2r"), ...all("t2q")]).not.toContain("t2h");
+    expect([...all("t2r"), ...all("t2q"), ...all("t2h")]).not.toContain("t2h");
+    expect(rows.filter((r) => r[3] === "tune").map((r) => r.slice(0, 3))).toEqual([["t2q", "t2q1/corpus", "16"]]);
   });
 
   it("table.py derives ORDER / FRESH / EXPECT from the registry", () => {
@@ -71,7 +74,8 @@ describe("score9 corpus registry", () => {
     r = run("bash tools/integration/score9/score9.sh --wait reg1 60", w, env);
     expect(r.status, r.stdout + r.stderr).toBe(0);
     expect(r.stdout).toContain("T2ZZ (3) tuning | ON");
-    expect(r.stdout).toContain("tuning corpora incl. T2P + T2N + T2O + T2M + T2L + T2J + T2I + T2ZZ (no T2R)");
+    const fresh = run("python3 tools/integration/score9/corpora.py fresh", process.cwd()).stdout.trim().split(",").map((k) => k.toUpperCase());
+    expect(r.stdout).toContain(`tuning corpora incl. T2P + ${[...fresh, "T2ZZ"].join(" + ")} (no T2H)`);
     r = run("bash tools/integration/score9/score9.sh reg2 on --corpora t2nope", w, env);
     expect(r.status).toBe(2);
     expect(r.stderr).toContain("unknown corpus t2nope");
@@ -79,12 +83,30 @@ describe("score9 corpus registry", () => {
 
   it("T2H (group heldx) is held out: scored only with --corpora, totals only, in no tuning sum", () => {
     const { w, env } = fakeWorkspace("", "t2h1/corpus");
-    for (const h of ["t2r", "t2q"]) {
+    for (const h of ["t2r", "t2q", "t2h"]) {
       const r = run(`bash tools/integration/score9/score9.sh h-${h} on --corpora t2h && bash tools/integration/score9/score9.sh --wait h-${h} 60`, w, { ...env, SCORE9_HELDOUT: h });
       expect(r.status, r.stdout + r.stderr).toBe(0);
       expect(r.stdout).toContain("T2H (3) held out | ON");
       expect(r.stdout).toContain("| T2H (3) held out | ON | 10 | 2 | 0 | 0 | 5 |");
       expect(r.stdout).not.toContain("tuning corpora");
     }
+  });
+
+  it("T2Q is tuning in t2h mode, held out in t2q mode, reserved in t2r mode (old run dirs keep their labels); T2R follows", () => {
+    const out = mkdtempSync(join(tmpdir(), "score9-swap-"));
+    mkdirSync(join(out, "cells"));
+    for (const [c, n] of [["t2q", 16], ["t2r", 23]] as const) {
+      writeFileSync(join(out, "cells", `${c}-on.status`), `done aligned=${n}/${n} TOTAL 10 2 0 0 5\n`);
+      mkdirSync(join(out, "on"), { recursive: true });
+      writeFileSync(join(out, "on", `${c}-on-scoreboard.txt`), `== Scene ON: ${n} aligned seeds\nTOTAL 10 2 0 0 5\n`);
+    }
+    const table = (h: string) => run("python3 tools/integration/score9/table.py final " + out, process.cwd(), { SCORE9_HELDOUT: h }).stdout;
+    expect(table("t2h")).toContain("| T2Q (16) tuning | ON |");
+    expect(table("t2h")).toContain("| T2R (23) tuning | ON |");
+    expect(table("t2h")).toContain("tuning corpora (no T2H)");
+    expect(table("t2q")).toContain("| T2Q (16) held out | ON |");
+    expect(table("t2q")).toContain("| T2R (23) tuning | ON |");
+    expect(table("t2r")).toContain("| T2Q (16) reserved (totals only) | ON |");
+    expect(table("t2r")).toContain("| T2R (23) held out | ON |");
   });
 });

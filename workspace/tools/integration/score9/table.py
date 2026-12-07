@@ -12,7 +12,7 @@ ORDER = [r["key"] for r in ROWS]
 HELDX = REG.keys("heldx", ROWS)  # always-held-out corpora (T2H): never in a default list, totals only, in no tuning sum
 FRESH = REG.keys("fresh", ROWS)  # fresh tuning corpora in draw order: each adds a cumulative "incl. ..." sum
 EXPECT = {r["key"]: {"on": REG.expect(r["key"], "on", rows=ROWS), "off": REG.expect(r["key"], "off", rows=ROWS)} for r in ROWS if r["expect"] != "seeds"}
-# held-out corpus: t2r (default, this run) or t2q (SCORE9_HELDOUT=t2q, or heldout=t2q in OUT/args: then T2R is a tuning corpus); in t2r mode T2Q is reserved: totals only, outside the tuning sums
+# held-out mode: t2h (default since the t2g1 swap: T2H held out, T2R and T2Q tuning), t2q (T2Q held out, T2R tuning) or t2r (T2R held out, T2Q reserved: totals only, outside the tuning sums); from SCORE9_HELDOUT or heldout= in OUT/args (an old run dir without the field renders as t2r)
 TUNE_ONE = "t2p"  # single-seed tuning corpus (seed 7640, split off T2R on 2026-12-02); kept out of the older-corpora sum
 ex = lambda c, sc: EXPECT.get(c, {}).get(sc, 12)
 
@@ -104,8 +104,8 @@ def heldout_mode(out):
             m = re.search(r"heldout=(\w+)", open(f"{out}/args").read()).group(1)
         except (OSError, AttributeError):
             m = "t2r"
-    if m not in ("t2r", "t2q"):
-        sys.exit(f"SCORE9_HELDOUT must be t2r or t2q (got {m})")
+    if m not in ("t2r", "t2q", "t2h"):
+        sys.exit(f"SCORE9_HELDOUT must be t2h, t2q or t2r (got {m})")
     return m
 
 
@@ -157,7 +157,7 @@ def final(out, base_path):
         if r is None:
             lines.append(f"| {c.upper()} | {sc.upper()} | FAILED | | | | |" + (" | |" + (" |" if has_exact else "") if base else ""))
             continue
-        s = f"{c.upper()} ({r['seeds']}{'' if r['seeds'] == expected(out, c, sc) else ' != ' + str(expected(out, c, sc))})" + (" held out" if c == held or c in HELDX else " reserved (totals only)" if c == reserved else " tuning" if c == TUNE_ONE or c in FRESH or (c == "t2r" and held == "t2q") else "")
+        s = f"{c.upper()} ({r['seeds']}{'' if r['seeds'] == expected(out, c, sc) else ' != ' + str(expected(out, c, sc))})" + (" held out" if c == held or c in HELDX else " reserved (totals only)" if c == reserved else " tuning" if c == TUNE_ONE or c in FRESH or (c == "t2r" and held != "t2r") or (c == "t2q" and held == "t2h") else "")
         row = f"| {s} | {sc.upper()} | {r['exact']:,} | {r['offset']:,} | {r['missing']} | {r['extra']} | {r['mass']:,} |"
         if base:
             b = base.get(c, {}).get(sc)
@@ -174,7 +174,7 @@ def final(out, base_path):
                 acc[(sc, "base")] = acc.get((sc, "base"), 0) + base[c][sc]
             elif any(acc is v for v in tot_f.values()):
                 acc[(sc, "nobase")] = True  # a corpus without base mass: the fresh-corpus-inclusive sums have no delta
-    nm = "T2Q" if held == "t2q" else "T2R"
+    nm = held.upper()
     sums = ((f"tuning corpora (no T2P, no {nm})", tot), (f"tuning corpora incl. T2P (no {nm})", tot_p)) if any(c == TUNE_ONE for c, _ in cells) else ((f"tuning corpora (no {nm})", tot),)
     for i, k in enumerate(FRESH):
         if any(c == k for c, _ in cells):
