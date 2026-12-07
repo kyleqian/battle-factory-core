@@ -55,6 +55,31 @@ dv = copy.deepcopy(art); dv["battles"][0]["turns"]["divergence"] = {"engine": [1
 out["stateDiverges"] = cls(dv, None, "early", 80000)
 later = copy.deepcopy(art); later["battles"][1]["match"] = later["battles"][1]["matchExceptKnown"] = False
 out["laterBattleDiffers"] = cls(later, None, "early", 80000)
+ppw = {"index": 8, "decision": {"kind": "move", "slot": 0}, "diffs": [{"path": "parties.0.0.pp.1", "engine": 8, "rom": 129}, {"path": "parties.0.0.pp.2", "engine": 3, "rom": 192}, {"path": "parties.0.0.pp.3", "engine": 18, "rom": 77}]}
+ppart = {"match": False, "matchExceptKnown": False, "battles": [
+    {"battleIndex": 0, "romStop": "outcome", "match": False, "matchExceptKnown": False, "turns": {"matched": 15, "engineStates": 15, "divergence": None, "wideDiffPoints": 1, "wideFirst": ppw}},
+    {"battleIndex": 1, "romStop": "outcome", "match": True, "matchExceptKnown": True, "turns": {"matched": 15, "engineStates": 15, "divergence": None, "wideDiffPoints": 0, "wideFirst": None}}]}
+out["ppArtifact"] = cls(ppart, None, "early", 80000)
+ppreal = copy.deepcopy(ppart); ppreal["battles"][0]["turns"]["wideFirst"]["diffs"][1]["rom"] = 40
+ppreal["battles"][0]["turns"]["wideFirst"]["diffs"][0]["rom"] = 129
+out["ppOneImpossibleOthersReal"] = cls(ppreal, None, "early", 80000)
+ppok = copy.deepcopy(ppart)
+for d, v in zip(ppok["battles"][0]["turns"]["wideFirst"]["diffs"], (7, 64, 12)): d["rom"] = v
+out["ppPossible"] = cls(ppok, None, "early", 80000)
+ppmax = copy.deepcopy(ppart); ppmax["battles"][0]["turns"]["wideFirst"]["diffs"] = [{"path": "parties.0.0.pp.1", "engine": 8, "rom": 65}]
+out["ppJustOverMax"] = cls(ppmax, None, "early", 80000)
+ppitem = copy.deepcopy(ppart); ppitem["battles"][0]["turns"]["wideFirst"]["diffs"].append({"path": "parties.0.0.species", "engine": 122, "rom": 150})
+out["ppGarbageRealSpecies"] = cls(ppitem, None, "early", 80000)
+ppbat = copy.deepcopy(ppart); ppbat["battles"][0]["turns"]["wideFirst"]["diffs"].append({"path": "battlers.0.hp", "engine": 4, "rom": 5})
+out["ppAlsoBattlerDiff"] = cls(ppbat, None, "early", 80000)
+lim = lambda e, later=None: {"match": False, "matchExceptKnown": False, "romError": e, "roundError": e, "battles": [
+    {"battleIndex": 0, "romStop": "outcome", "match": True, "matchExceptKnown": True, "turns": {"matched": 11, "engineStates": 11, "divergence": None, "wideDiffPoints": 0, "wideFirst": None}}]}
+e = "the engine stopped before battle 3: battle 3: Error: no RNG cursor produces personality 1824416757"
+out["noCursor"] = cls(lim(e), None, "early", 80000)
+out["noCursorCapShaped"] = cls(lim(e), None, "cap", 260000)
+out["otherEngineStop"] = cls(lim("the engine stopped before battle 3: battle 3: Error: something else"), None, "early", 80000)
+bad = lim(e); bad["battles"][0]["match"] = bad["battles"][0]["matchExceptKnown"] = False; bad["battles"][0]["turns"]["divergence"] = {"engine": [100, 1, 2, 3, 4, 5]}; bad["battles"][0]["turns"]["matched"] = 5
+out["noCursorAfterADifferingBattle"] = cls(bad, None, "early", 80000)
 print(json.dumps(out))
 `;
 
@@ -104,6 +129,22 @@ describe("round-hunt triage classification", () => {
     expect(out.alsoBattlerDiff).toBe("needs-worker");
     expect(out.stateDiverges).toBe("needs-worker");
     expect(out.laterBattleDiffers).toBe("needs-worker");
+  });
+
+  it("an impossible ROM PP (above 64: base 40 with three PP Ups) on a party record is a reader artifact too; a possible one is not", () => {
+    expect(out.ppArtifact).toBe("reader-artifact"); // 2041330 battle 0: ROM PP 129 / 192 / 77 on engine 8 / 3 / 18, species and item right
+    expect(out.ppOneImpossibleOthersReal).toBe("reader-artifact"); // one impossible value is enough; a possible PP beside it is the same mis-decoded box
+    expect(out.ppPossible).toBe("needs-worker"); // 7 / 64 / 12 could be real PP counts
+    expect(out.ppJustOverMax).toBe("reader-artifact");
+    expect(out.ppGarbageRealSpecies).toBe("needs-worker"); // a real ROM species 150 in the same box is a real difference
+    expect(out.ppAlsoBattlerDiff).toBe("needs-worker");
+  });
+
+  it("the constructionCursor stop (no RNG cursor produces personality) after matching battles is a tool limit; any other engine stop or a differing battle is not", () => {
+    expect(out.noCursor).toBe("tool-limit"); // 2041198 stopped before battle 3, battles 0..2 MATCH
+    expect(out.noCursorCapShaped).toBe("tool-limit");
+    expect(out.otherEngineStop).toBe("needs-worker");
+    expect(out.noCursorAfterADifferingBattle).toBe("needs-worker");
   });
 
   it("a MATCH is a cap artifact for a cap-shaped round and fixed-since for an early one; an early difference needs a worker", () => {
