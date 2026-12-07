@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import "../src/engine/monPicPixelsInstall.ts";
 import { createInitialState, tick } from "../src/engine/core.ts";
 import { traceAdvances } from "../tools/compare/traceReplay.ts";
-import { HELD_ITEM_EFFECT_AFTER_BURN_POISON_ICON_LEAD_FRAMES, HELD_ITEM_EFFECT_AFTER_TURN_DMG_LEAD_FRAMES, HELD_ITEM_EFFECT_AFTER_WHITE_HERB_ITEM_LEAD_FRAMES, WISH_BUT_FULL_HP_AFTER_STAT_DROP_LEAD_FRAMES, CURSE_CLAMPED_STAT_PRINT_LEAD_FRAMES, HELD_ITEM_EFFECT_AFTER_INGRAIN_HEAL_LEAD_FRAMES } from "../src/engine/battleResolutionPresentation.ts";
+import { HELD_ITEM_EFFECT_AFTER_BURN_POISON_ICON_LEAD_FRAMES, HELD_ITEM_EFFECT_AFTER_TURN_DMG_LEAD_FRAMES, HELD_ITEM_EFFECT_AFTER_WHITE_HERB_ITEM_LEAD_FRAMES, CURSE_CLAMPED_STAT_PRINT_LEAD_FRAMES, HELD_ITEM_EFFECT_AFTER_INGRAIN_HEAL_LEAD_FRAMES } from "../src/engine/battleResolutionPresentation.ts";
 
 const appTracePath = "../tools/compare/appTrace.ts";
 const { labBackedStage } = (await import(/* @vite-ignore */ appTracePath)) as {
@@ -63,10 +63,7 @@ describe("hic9: end-turn berry after a White Herb restore (Scene ON)", () => {
   });
 });
 
-describe("hic9: WishButFullHp after a stat-drop print (both scenes)", () => {
-  it("the lead is 11", () => {
-    expect(WISH_BUT_FULL_HP_AFTER_STAT_DROP_LEAD_FRAMES).toBe(11);
-  });
+describe("hic9: WishButFullHp after a stat-drop print (both scenes; the lead is pz1's end-turn print lead)", () => {
   it.each([["hic9-wishcharm-on", "on", 2260, 2382], ["hic9-wishcharm-off", "off", 1996, 2118]] as const)("%s (Scene %s): the Wish print starts %i, the HP-full print %i (ROM first glyphs; the engine was 11 rows early)", (name, scene, first, second) => {
     const rows = commandStarts(name, scene, undefined, true);
     expect(rows.get("0.15")).toEqual({ type: "message", start: first });

@@ -3714,19 +3714,7 @@ const ANCHORLESS_PRE_PRINT_LEAD_FRAMES: Readonly<Record<string, number>> = Objec
   BattleScript_SafeguardEnds: 10,
   BattleScript_WishButFullHp: 2,
 });
-/**
- * hic9 (ROM labs hic9-wishcharm-{on,off}, T2I s4905 d2): BattleScript_WishButFullHp's first print after a stat-drop print (`BattleScript_StatDownPrintString`, then StatDownEnd, MoveEnd) starts 11 rows after the
- * MoveEnd sprite rows, not at them (ROM StatDownEnd 587 -> MoveEnd 588 -> WishComesTrue+0x0 597 -> +0x3 599: the end-turn loop's rows before the script). Both scenes.
- */
-export const WISH_BUT_FULL_HP_AFTER_STAT_DROP_LEAD_FRAMES = 11;
-function wishButFullHpAfterStatDropLead(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
-  const provenance = events[index]?.provenance;
-  if (provenance?.sourceLabel !== "BattleScript_WishButFullHp" || BATTLE_SCRIPT_PROGRAM.instructions[provenance.programCounter - 1]?.opcodeName === "B_SCR_OP_PAUSE") return null;
-  let before = index - 1;
-  while (before >= 0 && (events[before]!.payload.kind === "set-battler-sprite-visibility" || events[before]!.provenance?.sourceLabel === "BattleScript_MoveEnd")) before -= 1;
-  return before >= 0 && before < index - 1 && events[before]!.payload.kind === "message" && events[before]!.provenance?.sourceLabel === "BattleScript_StatDownPrintString"
-    ? WISH_BUT_FULL_HP_AFTER_STAT_DROP_LEAD_FRAMES : null;
-}
+// hic9's WishButFullHp-after-stat-drop lead (labs hic9-wishcharm-{on,off}) is pz1's end-turn print lead for BattleScript_WishButFullHp (END_TURN_PRINT_PREVIOUS_SCRIPTS): one rule, not two.
 /**
  * hic9 (ROM lab hic9-curse-plr-{on,off}, T2Q s8373 d16 / d20 / d23): Curse's clamped stat ("Attack won't go higher!", `BattleScript_CurseTryAttack` / `CurseTryDefense`: `setstatchanger; statbuffchange ...|ALLOW_PTR; printfromtable`
  * run with no stat banner) puts the print 4 rows after the previous print's wait (ROM Speed print 7184 -> Attack 7272 -> Defense 7372, 88 / 100), the engine 4 rows short each (84 / 96). Both scenes.
@@ -10018,7 +10006,7 @@ export function projectBattleResolutionCommands(
           timing: Object.freeze({ minimumFrames: yawnOffLead }),
         }));
       }
-      const prePrintPause = anchorlessPrePrintPauseFrames(event) ?? futureAttackMissPauseFrames(event) ?? wishButFullHpAfterStatDropLead(events, index) ?? curseClampedStatPrintLead(events, index);
+      const prePrintPause = anchorlessPrePrintPauseFrames(event) ?? futureAttackMissPauseFrames(event) ?? curseClampedStatPrintLead(events, index);
       if (prePrintPause !== null) {
         commands.push(Object.freeze({
           type: "move-animation",
