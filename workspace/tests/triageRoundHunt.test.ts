@@ -37,6 +37,8 @@ prior = copy.deepcopy(st["cmp"]); prior["battles"][0]["match"] = False; prior["b
 out["stallPriorBattleDiffers"] = cls(prior, st["drive"], "cap", 260000)
 para = [[i * 10, 0, 90, 145, i, *[(65535, 65535), (65535, 165), (165, 165), (165, 65535), (65535, 78), (165, 165), (65535, 165)][i % 7]] for i in range(400)]
 out["paralysedStruggleLoop"] = cls(st["cmp"], {"battles": [{"battleIndex": 2, "drive": {"timeline": para}}]}, "cap", 260000)
+late = [[i * 10, 0, 150, 150, i, *((165, 165) if (i >= 300 or 200 <= i < 254) else (10, 20))] for i in range(400)]
+out["lateEnteredStruggleLoop"] = cls(st["cmp"], {"battles": [{"battleIndex": 2, "drive": {"timeline": late}}]}, "cap", 260000)
 out["matchCap"] = cls(mt["cmp"], None, "cap", 260000)
 out["matchEarly"] = cls(mt["cmp"], None, "early", 80000)
 out["earlyDiffers"] = cls(st["cmp"], st["drive"], "early", 80000)
@@ -111,6 +113,7 @@ describe("round-hunt triage classification", () => {
   it("a Struggle loop that agrees with the ROM to the raised cap is a stall", () => {
     expect(out.stall).toBe("stall");
     expect(out.stallDetail).toBeGreaterThanOrEqual(200);
+    expect(out.lateEnteredStruggleLoop).toBe("stall"); // 2041272 battle 1: Struggle-only on 39 % of the rows but 89 % of the last quarter (400,000-frame re-drive: still looping, 366 of 368 states match)
     expect(out.paralysedStruggleLoop).toBe("stall"); // one side often has no last move (paralysis): the (165, 165) pair is only 29 % of the rows
   });
 
