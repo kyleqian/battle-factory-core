@@ -1,10 +1,11 @@
+// hic9: WishButFullHp after a stat-drop print +11 (labs hic9-wishcharm-{on,off}; T2I s4905 d2, T2G s9034 d20).
 // hic9: held-item heal leads (Scene ON): after a White Herb restore the end-turn berry lead 8 (labs hic9-herb-{plr,foe}-on; T2O s9300 d7, T2J s4649 d0); after a Wrap tick the Burn tick lead 10 (labs hic9-wrap-{plr,foe}-on); after a paralysis secondary effect's status icon the burn / poison lead 12 (lab hic9-para-plr-on; T2G s5663 d40, s9420 d6).
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import "../src/engine/monPicPixelsInstall.ts";
 import { createInitialState, tick } from "../src/engine/core.ts";
 import { traceAdvances } from "../tools/compare/traceReplay.ts";
-import { HELD_ITEM_EFFECT_AFTER_BURN_POISON_ICON_LEAD_FRAMES, HELD_ITEM_EFFECT_AFTER_TURN_DMG_LEAD_FRAMES, HELD_ITEM_EFFECT_AFTER_WHITE_HERB_ITEM_LEAD_FRAMES } from "../src/engine/battleResolutionPresentation.ts";
+import { HELD_ITEM_EFFECT_AFTER_BURN_POISON_ICON_LEAD_FRAMES, HELD_ITEM_EFFECT_AFTER_TURN_DMG_LEAD_FRAMES, HELD_ITEM_EFFECT_AFTER_WHITE_HERB_ITEM_LEAD_FRAMES, WISH_BUT_FULL_HP_AFTER_STAT_DROP_LEAD_FRAMES } from "../src/engine/battleResolutionPresentation.ts";
 
 const appTracePath = "../tools/compare/appTrace.ts";
 const { labBackedStage } = (await import(/* @vite-ignore */ appTracePath)) as {
@@ -57,5 +58,16 @@ describe("hic9: end-turn berry after a White Herb restore (Scene ON)", () => {
   it.each([["hic9-herb-plr-on", 1324], ["hic9-herb-foe-on", 1332]] as const)("%s (engine seed 15): the Sitrus animation starts %i (ROM first SE 152 1341 / 1349, the carried -1; the 15-row lead gave +6)", (name, start) => {
     const rows = commandStarts(name, "on", 15, true);
     expect(rows.get("0.18")).toEqual({ type: "general-animation", start });
+  });
+});
+
+describe("hic9: WishButFullHp after a stat-drop print (both scenes)", () => {
+  it("the lead is 11", () => {
+    expect(WISH_BUT_FULL_HP_AFTER_STAT_DROP_LEAD_FRAMES).toBe(11);
+  });
+  it.each([["hic9-wishcharm-on", "on", 2260, 2382], ["hic9-wishcharm-off", "off", 1996, 2118]] as const)("%s: the Wish print starts %i, the HP-full print %i (ROM first glyphs; the engine was 11 rows early)", (name, scene, first, second) => {
+    const rows = commandStarts(name, scene, undefined, true);
+    expect(rows.get("0.15")).toEqual({ type: "message", start: first });
+    expect(rows.get("0.17")).toEqual({ type: "message", start: second });
   });
 });

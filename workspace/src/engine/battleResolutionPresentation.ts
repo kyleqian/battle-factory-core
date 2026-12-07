@@ -3437,7 +3437,7 @@ const BERRY_STAT_RAISE_AFTER_RAIN_PRINT_ROWS = 40;
 const BERRY_STAT_RAISE_AFTER_RAIN_CONTINUES_EXTRA_ROWS = 3;
 /**
  * bsr3 (Scene OFF; ROM labs bsr3-wish-{petaya,liechi}-off, bsr3-wh-off; T2M s8103 d12 -38, T2O s9300 d7 -39): the same Pausex20 before the berry's raise when the predecessor is a Wish heal's second print
- * (`BattleScript_WishComesTrue`, no `MoveEnd` sprite rows between: ROM SE 239 -39 early) or a White Herb restore (`BattleScript_WhiteHerbRet`'s print then `set-battler-item`: -43 before the White Herb print moved 5 rows earlier: 48 now).
+ * (`BattleScript_WishComesTrue`, no `MoveEnd` sprite rows between: ROM SE 239 -39 early; hic9: also `BattleScript_WishButFullHp`'s "HP is full" print, lab hic9-wishcharm-off SE 239 -39 -> 0) or a White Herb restore (`BattleScript_WhiteHerbRet`'s print then `set-battler-item`: -43 before the White Herb print moved 5 rows earlier: 48 now).
  */
 const BERRY_STAT_RAISE_AFTER_WISH_PRINT_ROWS = 39;
 const BERRY_STAT_RAISE_AFTER_WHITE_HERB_PRINT_ROWS = 48;
@@ -3454,7 +3454,7 @@ function delayBerryRaiseAfterWeatherPrint(events: readonly BattleKernelSemanticE
     if (tick?.payload.kind !== "message") continue;
     const label = tick.provenance?.sourceLabel;
     const rows = label === "BattleScript_RainContinuesOrEnds" ? BERRY_STAT_RAISE_AFTER_RAIN_PRINT_ROWS + (weatherContinuesOffPauseRows(tick) > 0 ? BERRY_STAT_RAISE_AFTER_RAIN_CONTINUES_EXTRA_ROWS : 0)
-      : label === "BattleScript_WishComesTrue" ? BERRY_STAT_RAISE_AFTER_WISH_PRINT_ROWS
+      : label === "BattleScript_WishComesTrue" || label === "BattleScript_WishButFullHp" ? BERRY_STAT_RAISE_AFTER_WISH_PRINT_ROWS
       : label === "BattleScript_WhiteHerbRet" && whiteHerb ? BERRY_STAT_RAISE_AFTER_WHITE_HERB_PRINT_ROWS : 0;
     if (rows === 0) continue;
     commands[index] = Object.freeze({ ...stat, timing: Object.freeze({ ...stat.timing, minimumFrames: stat.timing.minimumFrames + rows }) });
@@ -3670,6 +3670,19 @@ const ANCHORLESS_PRE_PRINT_LEAD_FRAMES: Readonly<Record<string, number>> = Objec
   BattleScript_SafeguardEnds: 10,
   BattleScript_WishButFullHp: 2,
 });
+/**
+ * hic9 (ROM labs hic9-wishcharm-{on,off}, T2I s4905 d2): BattleScript_WishButFullHp's first print after a stat-drop print (`BattleScript_StatDownPrintString`, then StatDownEnd, MoveEnd) starts 11 rows after the
+ * MoveEnd sprite rows, not at them (ROM StatDownEnd 587 -> MoveEnd 588 -> WishComesTrue+0x0 597 -> +0x3 599: the end-turn loop's rows before the script). Both scenes.
+ */
+export const WISH_BUT_FULL_HP_AFTER_STAT_DROP_LEAD_FRAMES = 11;
+function wishButFullHpAfterStatDropLead(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
+  const provenance = events[index]?.provenance;
+  if (provenance?.sourceLabel !== "BattleScript_WishButFullHp" || BATTLE_SCRIPT_PROGRAM.instructions[provenance.programCounter - 1]?.opcodeName === "B_SCR_OP_PAUSE") return null;
+  let before = index - 1;
+  while (before >= 0 && (events[before]!.payload.kind === "set-battler-sprite-visibility" || events[before]!.provenance?.sourceLabel === "BattleScript_MoveEnd")) before -= 1;
+  return before >= 0 && before < index - 1 && events[before]!.payload.kind === "message" && events[before]!.provenance?.sourceLabel === "BattleScript_StatDownPrintString"
+    ? WISH_BUT_FULL_HP_AFTER_STAT_DROP_LEAD_FRAMES : null;
+}
 const WAIT_TIME_FRAMES: Readonly<Record<string, number>> = Object.freeze({ B_WAIT_TIME_SHORT: 32, B_WAIT_TIME_LONG: 64 });
 /** The source `pause`'s length when the print at `messageIndex` is the first print of a listed anchor-less script; else null. */
 export function anchorlessPrePrintPauseFrames(event: BattleKernelSemanticEvent): number | null {
@@ -9926,7 +9939,7 @@ export function projectBattleResolutionCommands(
           timing: Object.freeze({ minimumFrames: yawnOffLead }),
         }));
       }
-      const prePrintPause = anchorlessPrePrintPauseFrames(event) ?? futureAttackMissPauseFrames(event);
+      const prePrintPause = anchorlessPrePrintPauseFrames(event) ?? futureAttackMissPauseFrames(event) ?? wishButFullHpAfterStatDropLead(events, index);
       if (prePrintPause !== null) {
         commands.push(Object.freeze({
           type: "move-animation",
