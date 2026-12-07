@@ -469,7 +469,9 @@ describe("random round soak driver (green milestone pin)", () => {
       // cbf1 (the hit-all loop's KO box opens the faint cry one row earlier / later, docs/aud251-s11-scoreboard-refresh.md "cbf1"; a trajectory pin, not a ROM frame): render calls only, 3_056 -> 3_057; frames 43_695, battle 7, turn 3, end state, diagnostics unchanged.
       // sdt1 (the damaging-weather line after a foe faint replacement starts 1 / 2 rows later, ROM BattleScript_DamagingWeatherContinues+0x5 in labs sdt1-{hailko,sandko}-{on,off}; a trajectory pin, not a ROM frame): render calls only, 3_057 -> 3_056; frames 43_695, battle 7, turn 3, end state, diagnostics unchanged.
       // mho1 (Scene OFF multi-hit loops: per-hit pause at the ROM loop's constant spacing, the closing box to the PrintStrings print, labs mho1-*; the OFF play gets shorter; a trajectory pin, not a ROM frame): frames 43_695 -> 43_282, renderCalls 3_056 -> 3_029; same battle 7, turn 3, end state, diagnostics.
-      frames: 43_282,
+      // pz1 (Scene OFF Focus Band after a crit print: the Pausex20 hold 97 -> 37 rows and the next action's print 5 rows earlier, ROM labs pz1-fbcrit-s2-off print 1031 -> next 1153 and wsh1-fb-off print 226 -> 343; a trajectory pin, not a ROM frame):
+      // frames 43_282 -> 43_262, renderCalls 3_029 unchanged; same battle 7, turn 3, end state, diagnostics.
+      frames: 43_262,
       battle: 7,
       turn: 3,
       diagnostics: {
@@ -754,7 +756,10 @@ describe("random round soak driver (green milestone pin)", () => {
     // sid2 (the weak-cry send-in wait now holds a statused / yellow-bar player and Scene ON opponent send-in too, so the exploring presses land on new phases): seed 48 no longer
     // commits Baton Pass. Re-scanned full-policy seeds 0..29 (tools/soak/batonPassSearch.ts --seeds 0:30 --parallel 2): candidates 14, 26. Seed 14 is the lowest (Baton Pass commits 4,
     // first commit 47823, halt 48021 on MAWILE in battleIndex 0, two Lobby new challenges). Pin 48 -> 14.
-    const result = runSeed(14, {
+    // pz1 (Scene OFF Focus Band after a crit print: the Pausex20 hold 97 -> 37 rows and the next print -5; ROM labs pz1-fbcrit-s2-off print 1031 -> next 1153, wsh1-fb-off print 226 -> 343; the exploring presses land on new phases):
+    // seed 14 no longer commits Baton Pass. Re-scanned full-policy seeds 0..39 (tools/soak/batonPassSearch.ts --seeds 0:40 --parallel 2): candidates 1, 26. Seed 1 is the lowest (Baton Pass commits 1, first commit 74415,
+    // halt 74630 on AIPOM in battleIndex 0, three Lobby new challenges). Pin 14 -> 1.
+    const result = runSeed(1, {
       maxFrames: 80_000,
       renderEvery: 0,
       coverage: observer as never,
@@ -1849,7 +1854,8 @@ describe("ISSUES #104 (driver): continuous-play outcome semantics retuned -- OK 
     // re-scanned seeds 0..29 under the same options (--seeds 0:30 --parallel 2): seeds 0, 13, 14, 16 and 19 chain two round wins (carry 14), so the lowest (0) is pinned.
     // rec5 (prs1 / ovh1 / dit1: the Present hit body, the White Herb next used print and the Disabled-blocked print shift the soak's press phases; ROM labs prs1-presentslash-s{2,3}-on, ovh1-overheat-herb-crosschop-{on,off}, dit1-dis-plr-{on,off}): seed 0 now carries 7;
     // re-scanned seeds 0..29 under the same options (--seeds 0:30 --parallel 2): seeds 16 and 19 chain two round wins (carry 14), so the lowest (16) is pinned.
-    const result = runSeed(16, {
+    // pz1 (the Focus Band after-crit Scene OFF hold, ROM labs pz1-fbcrit-s2-off / wsh1-fb-off; the soak's press phases move): seed 16 now carries 7; re-scanned seeds 0..29 under the same options (--seeds 0:30 --parallel 2): only seed 19 chains two round wins (carry 14), so 19 is pinned.
+    const result = runSeed(19, {
       policy: "winning",
       maxRounds: 3,
       renderEvery: 0,
