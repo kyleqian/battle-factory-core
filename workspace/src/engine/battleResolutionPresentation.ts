@@ -4987,8 +4987,9 @@ function lockedContinuationPrintLead(
   previous?: BattleKernelSemanticEvent,
 ): { leadFrames: number } | null {
   const currentMove = actionSnapshot?.currentMove;
-  if (currentMove === undefined || !LOCKED_CONTINUATION_MOVES.has(currentMove) || actionSnapshot!.attacker !== 1 || (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0) return null;
+  if (currentMove === undefined || (!LOCKED_CONTINUATION_MOVES.has(currentMove) && !TWO_TURN_MOVES.has(currentMove)) || actionSnapshot!.attacker !== 1 || (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0) return null;
   const head = event.payload.kind === "message" && event.payload.messageId === "STRINGID_PKMNISCONFUSED" && event.provenance?.sourceLabel === CONFUSION_HEAD_SCRIPT;
+  if (!LOCKED_CONTINUATION_MOVES.has(currentMove) && !head) return null;
   if (!head && (event.payload.kind !== "message" || event.payload.messageId !== "STRINGID_USEDMOVE" || !LOCKED_CONTINUATION_PRINT_LABELS.has(event.provenance?.sourceLabel ?? ""))) return null;
   if ((beforeRules.battlers[1]!.status2 & BATTLE_SCRIPT_STATUS2_MASKS.STATUS2_MULTIPLETURNS) === 0) return null;
   if (previous?.provenance?.sourceLabel === "BattleScript_MoveEnd" || event.provenance?.instructionExecution === undefined) return null;
@@ -5014,6 +5015,12 @@ function confusionEndedHeadOfLockedTurnLead(
   if (previous?.provenance?.sourceLabel === "BattleScript_MoveEnd" || event.provenance.instructionExecution === undefined) return null;
   return { leadFrames: TWO_TURN_SECOND_PRINT_PRESS_ROWS + event.provenance.instructionExecution + LOCKED_CONTINUATION_EXTRA_ROWS };
 }
+const TWO_TURN_USED_PRINT_AFTER_CONFUSED_HEAD_ROWS = 5;
+const TWO_TURN_USED_PRINT_AFTER_UNHURT_CONFUSED_HEAD_ROWS = 13;
+function twoTurnUsedPrintAfterConfusedHead(event: BattleKernelSemanticEvent, previous?: BattleKernelSemanticEvent): boolean {
+  return event.payload.kind === "message" && event.payload.messageId === "STRINGID_USEDMOVE" && event.provenance?.sourceLabel === "BattleScript_HitFromAtkString"
+    && (previous?.payload.kind === "status-animation" || previous?.payload.kind === "message") && previous.provenance?.sourceLabel === CONFUSION_HEAD_SCRIPT;
+}
 function twoTurnSecondPrintLead(
   events: readonly BattleKernelSemanticEvent[],
   index: number,
@@ -5031,6 +5038,7 @@ function twoTurnSecondPrintLead(
     if (confusionEndedHead !== null) return confusionEndedHead;
   }
   if (currentMove === undefined || !TWO_TURN_MOVES.has(currentMove)) return null;
+  if (!sceneOff && actionSnapshot!.attacker === 1 && twoTurnUsedPrintAfterConfusedHead(event, previous)) return { leadFrames: previous?.payload.kind === "message" ? TWO_TURN_USED_PRINT_AFTER_UNHURT_CONFUSED_HEAD_ROWS : TWO_TURN_USED_PRINT_AFTER_CONFUSED_HEAD_ROWS };
   const firstInTurnConfusionEndedHead = actionSnapshot!.attacker === 1 && previous?.payload.kind === "message" && previous.provenance?.sourceLabel === CONFUSION_ENDED_SCRIPT
     && events[index - 2]?.provenance?.sourceLabel !== "BattleScript_MoveEnd";
   if (sceneOff && !firstInTurnConfusionEndedHead) return null;
