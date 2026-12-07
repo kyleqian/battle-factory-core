@@ -5021,6 +5021,20 @@ function twoTurnUsedPrintAfterConfusedHead(event: BattleKernelSemanticEvent, pre
   return event.payload.kind === "message" && event.payload.messageId === "STRINGID_USEDMOVE" && event.provenance?.sourceLabel === "BattleScript_HitFromAtkString"
     && (previous?.payload.kind === "status-animation" || previous?.payload.kind === "message") && previous.provenance?.sourceLabel === CONFUSION_HEAD_SCRIPT;
 }
+/**
+ * dgo1 (Scene OFF; ROM lab dig3-rwmiss-off, T2J s3431 d15): the foe's Razor Wind release that misses the digger (`BattleScript_PrintMoveMissed`) right after the player's Dig charge turn prints its used string u rows
+ * after the effect script starts (u = 9: lab miss print 350 against the engine's 341, every later row of the turn, the Dig strike's print and SE included, 9 early), while the transition after another action's MoveEnd carries no row in OFF.
+ */
+const RAZOR_WIND_MOVE_ID = 13;
+function foeRazorWindMissPrintLeadSceneOff(
+  event: BattleKernelSemanticEvent,
+  actionSnapshot: BattleScriptActionMessageSnapshot | null | undefined,
+  previous: BattleKernelSemanticEvent | undefined,
+): { leadFrames: number } | null {
+  if (actionSnapshot?.attacker !== 1 || actionSnapshot.currentMove !== RAZOR_WIND_MOVE_ID || event.payload.kind !== "message" || event.provenance?.sourceLabel !== "BattleScript_PrintMoveMissed") return null;
+  if (previous?.provenance?.sourceLabel !== "BattleScript_MoveEnd" || event.provenance.instructionExecution === undefined) return null;
+  return { leadFrames: event.provenance.instructionExecution };
+}
 function twoTurnSecondPrintLead(
   events: readonly BattleKernelSemanticEvent[],
   index: number,
@@ -5041,7 +5055,7 @@ function twoTurnSecondPrintLead(
   if (!sceneOff && actionSnapshot!.attacker === 1 && twoTurnUsedPrintAfterConfusedHead(event, previous)) return { leadFrames: previous?.payload.kind === "message" ? TWO_TURN_USED_PRINT_AFTER_UNHURT_CONFUSED_HEAD_ROWS : TWO_TURN_USED_PRINT_AFTER_CONFUSED_HEAD_ROWS };
   const firstInTurnConfusionEndedHead = actionSnapshot!.attacker === 1 && previous?.payload.kind === "message" && previous.provenance?.sourceLabel === CONFUSION_ENDED_SCRIPT
     && events[index - 2]?.provenance?.sourceLabel !== "BattleScript_MoveEnd";
-  if (sceneOff && !firstInTurnConfusionEndedHead) return null;
+  if (sceneOff && !firstInTurnConfusionEndedHead) return foeRazorWindMissPrintLeadSceneOff(event, actionSnapshot, previous);
   if (event.payload.kind !== "message" || event.payload.messageId !== "STRINGID_USEDMOVE"
     || (event.provenance?.sourceLabel !== "BattleScript_HitFromAtkString" && event.provenance?.sourceLabel !== "BattleScript_HitFromAccCheck" && event.provenance?.sourceLabel !== "BattleScript_PrintMoveMissed")) return null;
   if ((beforeRules.battlers[actionSnapshot!.attacker]!.status2 & BATTLE_SCRIPT_STATUS2_MASKS.STATUS2_MULTIPLETURNS) === 0) return null;
