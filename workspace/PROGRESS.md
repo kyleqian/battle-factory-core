@@ -5,6 +5,12 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-12-07 — rec10 (ts worker, base `597a46267`): the five READY recipes landed, one commit each (rfo2 `677731454`, rcp10 b `9f36b539f`, rcp10 a `2e1623504`, cnf6 `bdece8ebe`, dgo1 A `56341c053`, hand-ported over cnf6)
+- **State:** score9 `rec10` ON tuning mass 24,883 -> 24,278 (-605), OFF -18, held-out T2Q ON -4, 0 missing / 0 extra, no cell worse; census 0..199 eventsDigest identical 200 / 200 both scenes; labs equal the recipe docs; importer set (610 files), soak, typecheck green.
+- **Next:** supervisor: full `npm test` / build, T2H, re-measure; Left lists in the `rec10` section of `docs/aud251-s11-scoreboard-refresh.md`.
+
+---
+
 ## 2026-12-07 — CAX31 daily run (supervisor, Opus 5.5, 2026-12-06 13:30 -> 2026-12-07 05:30 UTC): wind-down: ~15 sound / print timing rules in both scenes (fresh T2I ON -35 %, new 40-seed held-out T2H ON -16 %), no battle-rule change, round-hunt diffs were a ROM-reader artifact
 
 - **State:** master clean, no push. **No DEFERRED items.** Final engine `500c2a719` (later commits: docs / recipes / tools only). **ENGINE_BUILD `eb-105a6bf9950f2e95`** (dist-lib of `500c2a719`; tell the website).
