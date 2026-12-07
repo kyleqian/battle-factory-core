@@ -24,7 +24,7 @@ history.
 - **A worker's `npm run typecheck` (tsc -b, ~5.4 GB RSS) beside the gates** is the single biggest memory spike; a shared flock exists but does not consider the soaks. Hits: 1.
 - **`play:random` needs Playwright from the main checkout's `.integration/browser`**: a verification worktree has none; link it (`ln -s MAIN/.integration/browser WT/.integration/browser`). Hits: 1.
 - **`score9 --tree REF` snapshots REF's `tools/integration`**, so scoring a new corpus on an older freeze needed a synthetic commit (t2j1). Hits: 1.
-- **Foreground tool calls past ~120 s / 590 s are auto-backgrounded by the harness** (typecheck under the shared flock, `importers.sh run` on `battleResolutionPresentation.ts` ~55 min for 832 files, `score9.sh --wait` returning every ~10 min, seed loops): workers lose time re-polling (rfo1, rfo2, cnf6, dgo1, t2h1). Run long jobs with an exit file and poll in bounded `until` loops; a blocking `score9 --wait-all` would help. Hits: 5.
+- **Foreground tool calls past ~120 s / 590 s are auto-backgrounded by the harness** (typecheck under the shared flock, `importers.sh run` on `battleResolutionPresentation.ts` ~55 min for 832 files, `score9.sh --wait` returning every ~10 min, seed loops): workers lose time re-polling (rfo1, rfo2, cnf6, dgo1, t2h1, rec10: a 610-file importer set ~42 min and a killed `tail` pipe hides which batches passed; cnf7: 40-seed `seedloop.sh`). Run long jobs with an exit file / `--out` and poll in bounded `until` loops; a blocking `score9 --wait-all` would help. Hits: 7.
 - **The t2* draw tools drift per draw** (t2h1: `runq.sh` hardcodes `TARGET=28`, `chunk.sh` lets OFF run ahead of ON so rejects leave the lists unequal; t2i1: score9 reads corpora only from the MAIN checkout). An `align` step and a registry-driven target would remove the hand fixes. Hits: 2.
 
 ## Worker / supervisor friction, 2026-12-04 run
@@ -37,7 +37,7 @@ history.
 - **`lsd194Census.sh HEAD:on` snapshots HEAD**, so a sibling's merge landing mid-step leaks into the arm; workers used `git apply -R` + `WORKTREE:` arms (sid2, cnf2). Hits: 2.
 - **The census `soundDigest` is separate from `eventsDigest`**: `rst197CensusDelta.py --digest` ignored it until sub2 added `--sound` (bsr1). Use `--digest --sound`. Hits: 1 (fixed).
 - **Copied corpus tools rewrite paths silently** (`sed 's#t2q1#t2n1#g'` hit the held-out `[t2q]` path; `runq.sh` defaults its dir to the main checkout; parallel ON queues overshoot the seed target by one) (t2n1, t2o1, t2m1). Hits: 3.
-- **`an9.sh` / `t2k20/run.sh` replay the worktree's engine, not the score9 snapshot tree**, and need a score9 dir in the worktree (t2o1, t2m1). Hits: 2.
+- **`an9.sh` / `t2k20/run.sh` replay the worktree's engine, not the score9 snapshot tree**, and need a score9 dir in the worktree (t2o1, t2m1, t2g1: symlinked the main copy). Also `probe.sh` names OFF artefacts `*-on.*` under `p/off/` and `firstrows.py` reads only `p/on/` (t2g1 read OFF first rows by hand). Hits: 3.
 - **A recipe worker wrote edits into the MAIN checkout** (mtr1) and moved them back itself; the supervisor checked `git status` before merging. Hits: 1.
 
 ## Worker / supervisor friction, 2026-12-03 run
