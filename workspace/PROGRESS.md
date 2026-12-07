@@ -5,6 +5,12 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-12-07 — cnf7 (ts worker, base `99a9a4b45`): confusion-head siblings, two rules (cnf7a `40022ed7f` player locked 2nd turn ON; cnf7b `ea5a6bd6a` foe locked 2nd turn OFF)
+- **State:** lab mass RW 360 -> 17 / Dig 127 -> 19 / Fly 178 -> 15 (ON player), OFF foe RW 10 -> 0 / Dig 14 -> 0; score9 `cnf7` neutral (0 missing / 0 extra, all cells +0), census 0..199 eventsDigest identical, importer set (310 files), soak, typecheck, test:gate green.
+- **Next:** Left (hurt head into next action, plain head around end-turn, Thrash after SideStatusWoreOff / OFF +13, second-in-turn measured exact) in the `cnf7` section of `docs/aud251-s11-scoreboard-refresh.md`.
+
+---
+
 ## 2026-12-07 — rec10 (ts worker, base `597a46267`): the five READY recipes landed, one commit each (rfo2 `677731454`, rcp10 b `9f36b539f`, rcp10 a `2e1623504`, cnf6 `bdece8ebe`, dgo1 A `56341c053`, hand-ported over cnf6)
 - **State:** score9 `rec10` ON tuning mass 24,883 -> 24,278 (-605), OFF -18, held-out T2Q ON -4, 0 missing / 0 extra, no cell worse; census 0..199 eventsDigest identical 200 / 200 both scenes; labs equal the recipe docs; importer set (610 files), soak, typecheck green.
 - **Next:** supervisor: full `npm test` / build, T2H, re-measure; Left lists in the `rec10` section of `docs/aud251-s11-scoreboard-refresh.md`.
