@@ -2933,7 +2933,11 @@ function nightmareTickAfterAsleepHeadRows(events: readonly BattleKernelSemanticE
 const SPIKES_PRINT_TO_DAMAGING_WEATHER_ROWS = 16;
 function endTurnWeatherAfterSpikesPrint(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
   const previous = events[index - 1];
-  return events[index]!.provenance?.sourceLabel === "BattleScript_DamagingWeatherContinues" && previous?.payload.kind === "message" && previous.provenance?.sourceLabel === "BattleScript_PrintHurtBySpikes";
+  const event = events[index]!;
+  const label = event.provenance?.sourceLabel;
+  const continues = label === "BattleScript_DamagingWeatherContinues"
+    || ((label === "BattleScript_RainContinuesOrEnds" || label === "BattleScript_SunlightContinues") && event.payload.kind === "message" && WEATHER_CONTINUES_PRINT_IDS.has(event.payload.messageId));
+  return continues && previous?.payload.kind === "message" && previous.provenance?.sourceLabel === "BattleScript_PrintHurtBySpikes";
 }
 function endTurnChainLeadRows(events: readonly BattleKernelSemanticEvent[], index: number, sceneOn: boolean, battlerByTurnOrder: readonly number[]): number {
   const event = events[index]!;
