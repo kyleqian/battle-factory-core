@@ -793,3 +793,37 @@ PAPERCUT: labs carry no A pulses, so a lab-proven press-phase rule needs a hand-
 **Left:** (1) T2M 4963 d16 (+9) and 7918 d7 (+4), `ThrashConfuses+0x7` after FaintedMonEnd / SideStatusWoreOff: one window each; the wore-off shape needs a 5-turn Reflect / Light Screen setup and the FaintedMonEnd shape's predecessor is not the cnf5 `faint-animation` between the hit and the animation; no ROM-matching lab built, not guessed. (2) T2M 777 d5 (-3, confused head after a faint send-in) and 7918 d31 (+3, after Woke up): no lab (cnf5 / cnf6 Left stands). (3) T2L 1609 d4 residual about -1: Psybeam / Confusion / Water Pulse have a 10-20% confusion chance, no engine seed matches a ROM roll for a lab. (4) Seed-dependent DP misses (50% accuracy) keep `cnf8-dyn-*-s2` / `-s3` from being exact references; they are committed as measurements. (5) Scene OFF's +13 after a thrash send-in (cnf5 Left) not touched.
 
 PAPERCUT: `labCompare.sh` and `importers.sh run` are auto-backgrounded by the tool at 120 s / 590 s unless an explicit long timeout is given and a resumable out dir is reused; `--reuse-rom` found no capture across worktrees for the cnf5 lab; mklab-built labs need a manual `-on` rename; `score9.sh --base sth1` needs the base run dir symlinked into the worktree's `.integration/evidence/score9/`; the per-window `wins.py` tooling needs `an-*` dirs that base score9 run dirs lack; the base census arms live in the main checkout's `.integration/evidence/`, not the worktree's.
+
+## pz1 (ts worker, base `787387dd0`, engine src == `4d8b7cec2`'s; S11 sound timing, ISSUES #219; t2g1 leads 1 and 7: the OFF "second animation" +62..+65 rows and the end-turn weather / wrap tick; presentation timing only)
+
+Three source rules, one commit each, every one with a ROM lab and a Tier-1 test pinning the lead and the ROM row it matches. Labs: `tools/battle-lab/pz1-{fbcrit-s2,wishsand,wrapsand,wrapgate,firesand}-{on,off}.json` (generator `tools/integration/pz1/mklabs.py`; ROM compare dirs under `.integration/evidence/pz1/`); the existing `wsh1-fb-off` is the second lab for rule 1. No battle-rule / damage / RNG / event-order change.
+
+### Rules
+| # | commit | rule (C source) | ROM rows | tests |
+|---|---|---|---|---|
+| 1 | `244b55e79` | Scene OFF Focus Band right after a critical-hit print: `BattleScript_FocusBandActivates` (`playanimation` = `BattleScript_Pausex20`, `pause 32`) follows `B_SCR_OP_CRITMESSAGE`'s `waitmessage`; the hold had counted the crit print's waitmessage retries twice (97 rows, +60). `FOCUS_BAND_AFTER_CRIT_OFF_PAUSE_EARLY_ROWS = 60` (hold 97 -> 37); the next action's head no longer re-adds the Focus Band print's +5 hold (`anchorRows -= FOCUS_BAND_OFF_HOLD_TO_PRINT_ROWS`) | pz1-fbcrit-s2-off crit `HitFromAtkAnimation+0xb` 915 -> `FocusBandActivates+0xa` 1031 (116 rows; was 176) -> next used print 1153 (was +5); wsh1-fb-off print 226 -> next print 343 (was 348) | `tests/pz1FocusBandAfterCritOff.test.ts` (5) |
+| 2 | `69940f99e` | A full-HP Wish: `BattleScript_WishButFullHp` (`printstring STRINGID_PKMNHPFULL; waitmessage B_WAIT_TIME_LONG; end2`) is an end-turn print like `WishComesTrue`: its first print starts 11 rows after the last MoveEnd (`endTurnWeather` in the head formula) and the weather tick after it 5 rows later (`END_TURN_PRINT_PREVIOUS_SCRIPTS`) | pz1-wishsand-{on,off}; T2G s9034 d20 SE219 -16 (the window rule 2 was cut from; its residual after both Wish and trap rules is in the T2G ON -63) | `tests/pz1WishButFullHpWeather.test.ts` (2) |
+| 3 | `f4d75fc3b` | The trap tick (`BattleScript_WrapTurnDmg`, `TURN_TRAP` animation) after the end-turn weather loop: the controller's `IsBattleSEPlaying` gate releases at the weather hit's SE + 73 and the trap SE is the weather SE + 76 rows in every ON lab, so the launch is `max(lead, gate + 10)` (`TURN_TRAP_AFTER_WEATHER_HIT_SCRIPT_ROWS`; the old fixed lead 14 / 10 stays for a battler-0 bar / other prints); Scene OFF: the Pausex20 starts 3 rows later (`TURN_TRAP_OFF_AFTER_WEATHER_HIT_LATE_ROWS`) | pz1-wrapsand-{on,off}, pz1-wrapgate-{on,off}, pz1-firesand-{on,off}; T2G s8246 d6 SE150 -21 -> -1 | `tests/pz1TurnTrapAfterWeather.test.ts` (7) |
+
+### Corpora (score9 `pz1` on commit `fc514e719`, base `pz1base`; 0 missing, 0 extra in every cell, both scenes)
+| corpus | scene | mass before -> after |
+|---|---|---|
+| T2G | OFF | 762 -> 501 (-261: T2G 7065 d7 SE13 +64 -> +2, 7943 d17 SE239 +65 -> 0) |
+| T2G | ON | 3,395 -> 3,332 (-63: 9034 d20 SE219 -16 and 8246 d6 SE150 -21 -> -1 among the moved windows) |
+| T2I | ON / OFF | 2,332 -> 2,278 (-54) / 374 -> 363 (-11) |
+| T2M | ON | 2,861 -> 2,851 (-10) |
+| T2O | OFF | 438 -> 433 (-5) |
+| all other cells (T2, T2X..T2S, T2P, T2R, T2Q, T2N, T2L, T2J, T2M OFF, T2O ON) | both | +0 |
+
+All-tuning sum (T2P + T2N + T2O + T2M + T2L + T2J + T2I + T2G, no T2H): ON 29,424 -> 29,297 (-127), OFF 5,081 -> 4,804 (-277). No cell is worse; T2H was not scored. The remaining T2G 8246 d6 -1 is inside D4 noise (+-2 rows per window).
+
+### Census 0..199 (both scenes, tools/integration/lsd194Census.sh + rst197CensusDelta.py --digest --sound; evidence `.integration/evidence/pz1/census/`)
+eventsDigest + error identical 200/200 on ON and OFF against `fpr1`'s `{on,off}-bb49c7377` and against the base `787387dd0`. Against the base, 5 (ON) / 9 (OFF) battles change presentation only (seeds 10, 36, 41, 90, 193 ON; + 82, 158, 175, 176 OFF): Wrap / Sandstorm / Confusion / Hail trap heads +10 ON / +3 OFF, Wish-but-full-HP head +5, Focus Band next print -5 and the -60 hold (seed 175 OFF). One type-sequence change (seed 148, both scenes): rule 2's end-turn head pause now precedes a full-HP Wish print after Wobbuffet's Counter (an 11-frame `pause` move-animation command, the same one every other end-turn print gets; digest identical).
+
+### Soak re-pins (`tests/randomRoundSoak.test.ts`, commit `fc514e719`)
+Seed 21's seven-win trajectory frames 43,282 -> 43,262 (rule 1 alone: reverse-applying it restores 43,282), the Baton Pass pin 14 -> 1 (scan 0..39: candidates 1, 26) and the carry-14 pin 16 -> 19 (scan 0..29: only 19). Trajectory pins, not ROM frames; the ROM rows that moved them are pz1-fbcrit-s2-off print 1031 -> 1153 and wsh1-fb-off 226 -> 343.
+
+### Left
+- A max HP < 48 small-bar TURN_TRAP gate: +1 on the trap SE (lab pz1-wrapsmall-on, Abra lvl 20; the bar-model difference of hpb202's maxHp < 48 path; the lab was removed, no rule).
+- T2G rom856 -1 residual; the Wrap vs Fire Spin SE inner offset (8 vs 3 rows) is not modeled separately (both are covered by the launch rule's max()).
+- The OFF hold after a Focus Band that follows a non-crit print, and Focus Band behind other script heads: only the crit shape has a lab.

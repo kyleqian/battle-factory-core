@@ -5,6 +5,12 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-12-07 — pz1 (ts worker, base `787387dd0`): t2g1 leads 1 and 7, three rules (`244b55e79` OFF Focus Band after a crit print, `69940f99e` full-HP Wish end-turn head, `f4d75fc3b` trap tick after the weather loop) + soak re-pins `fc514e719`
+- **State:** score9 `pz1` 0 missing / 0 extra, T2G OFF 762 -> 501, T2G ON -63, T2I ON -54 / OFF -11, T2M ON -10, T2O OFF -5, no cell worse; census 0..199 eventsDigest identical both scenes; soak, typecheck, test:gate green.
+- **Next:** Left in the `pz1` section of `docs/aud251-s11-scoreboard-refresh.md` (max HP < 48 trap gate +1, OFF Focus Band behind non-crit heads, Wrap / Fire Spin SE offset).
+
+---
+
 ## 2026-12-07 — fpr1 (ts worker, base `dadc3106b`): t2g1 lead 3 + sth1 follow-up, two rules (fpr1a `ae30cdb46` Substitute-damaged print +1 row; fpr1b `bb49c7377` foe locked miss after a Sunlight tick, ON)
 - **State:** score9 `fpr1` 0 missing / 0 extra, T2Q ON -527, T2N ON -510, T2M ON -27 (sth1's +24 gone), OFF +0; census 0..199 identical, importer set, soak, typecheck, test:gate green.
 - **Next:** Left: T2N 7158 d3 (rfo1 dragged-out Roar offset), other weather ticks; details in the `fpr1` section of `docs/aud251-s11-scoreboard-refresh.md`.
