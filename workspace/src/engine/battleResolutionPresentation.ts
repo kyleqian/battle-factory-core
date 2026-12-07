@@ -2345,6 +2345,19 @@ function confusedNoMoreToInLoveHeadRows(events: readonly BattleKernelSemanticEve
   }
   return 0;
 }
+/**
+ * cnf8 (ROM labs cnf8-dyn-se-s1-on / cnf8-dyn-nve-s1-on, Dynamic Punch; Scene ON): the effectiveness line (`resultmessage` of BattleScript_HitFromAtkAnimation) before a confusion secondary
+ * holds 2 rows more than the plain wait: the ROM's `waitmessage` completes, `seteffectwithchance` (Cmd_seteffectwithchance -> SetMoveEffect pushes BattleScript_MoveEffectConfusion) takes its row, and
+ * `chosenstatus2animation` runs on print + 88 (ROM print 733 -> SE 176 823, engine 821 in both labs). A neutral hit (no line) goes hp -> status through HP_CONFUSION_SECONDARY_TAIL_FRAMES.
+ */
+export const RESULT_MESSAGE_TO_CONFUSION_SECONDARY_ROWS = 2;
+function resultMessageBeforeConfusionSecondaryRows(events: readonly BattleKernelSemanticEvent[], index: number): number {
+  const event = events[index]!;
+  if (event.payload.kind !== "message" || event.provenance?.sourceLabel !== "BattleScript_HitFromAtkAnimation") return 0;
+  if (event.payload.messageId !== "STRINGID_SUPEREFFECTIVE" && event.payload.messageId !== "STRINGID_NOTVERYEFFECTIVE") return 0;
+  const next = events[index + 1];
+  return next?.payload.kind === "status-animation" && next.provenance?.sourceLabel === MOVE_EFFECT_CONFUSION_SCRIPT ? RESULT_MESSAGE_TO_CONFUSION_SECONDARY_ROWS : 0;
+}
 function confuseResultMessageTailRows(events: readonly BattleKernelSemanticEvent[], index: number): number {
   if (events[index]!.provenance?.sourceLabel !== MOVE_EFFECT_CONFUSION_SCRIPT) return 0;
   for (let back = index - 1; back >= 0; back -= 1) {
@@ -10094,6 +10107,8 @@ export function projectBattleResolutionCommands(
                 if (whiteHerbTail > 0) return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + whiteHerbTail });
                 const confuseTail = confuseResultMessageTailRows(events, index);
                 if (confuseTail > 0) return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + confuseTail });
+                const resultToConfusion = (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 ? resultMessageBeforeConfusionSecondaryRows(events, index) : 0;
+                if (resultToConfusion > 0) return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + resultToConfusion });
                 const noMoreToInLove = (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 ? confusedNoMoreToInLoveHeadRows(events, index) : 0;
                 if (noMoreToInLove > 0) return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + noMoreToInLove });
                 if (payload.messageId === "STRINGID_THEWALLSHATTERED") {
