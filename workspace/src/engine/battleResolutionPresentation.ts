@@ -5054,6 +5054,10 @@ function twoTurnSecondPrintLead(
   }
   if (currentMove === undefined || !TWO_TURN_MOVES.has(currentMove)) return null;
   if (!sceneOff && twoTurnUsedPrintAfterConfusedHead(event, previous)) return { leadFrames: previous?.payload.kind === "message" ? TWO_TURN_USED_PRINT_AFTER_UNHURT_CONFUSED_HEAD_ROWS : TWO_TURN_USED_PRINT_AFTER_CONFUSED_HEAD_ROWS };
+  // cnf7b (Scene OFF; labs cnf7-{rw,dig,fly}-f1-s1-off: the used print 5 / 7 / 7 rows late, every later row of the turn too): the foe's press lead, and 2 more rows when the head runs on an invisible attacker (no confusion animation). The player's OFF turn is exact without it.
+  if (sceneOff && actionSnapshot!.attacker === 1 && twoTurnUsedPrintAfterConfusedHead(event, previous) && previous?.payload.kind === "message") {
+    return { leadFrames: TWO_TURN_USED_PRINT_AFTER_CONFUSED_HEAD_ROWS + ((beforeRules.battlers[1]!.status3 & BATTLE_SCRIPT_STATUS3_SEMI_INVULNERABLE) !== 0 ? 2 : 0) };
+  }
   const firstInTurnConfusionEndedHead = actionSnapshot!.attacker === 1 && previous?.payload.kind === "message" && previous.provenance?.sourceLabel === CONFUSION_ENDED_SCRIPT
     && events[index - 2]?.provenance?.sourceLabel !== "BattleScript_MoveEnd";
   if (sceneOff && !firstInTurnConfusionEndedHead) return foeRazorWindMissPrintLeadSceneOff(event, actionSnapshot, previous);
