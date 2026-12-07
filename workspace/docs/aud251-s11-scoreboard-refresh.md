@@ -1296,3 +1296,33 @@ Event parity (the gate): 0 missing and 0 extra rows in both scenes on all 40 see
 - Not done: Whirlwind (same `SlideOffScreen`, same expected shape; one lab pair `weatherLabs.py MOVE NAME WHIRLWIND` is generated, not rule-relevant without a src change) and an end-turn-tick-free variant.
 - Evidence: `.integration/evidence/rfo1/l0..l9` (lab tables), labs `tools/battle-lab/rfo1-*.json`.
 - **score9** (`SCORE9_HELDOUT=t2q`, base `rfo1base` = `512d18b31`, candidate `rfo1` = `fbba48156`; both snapshots have srcTree `f88721a5fc7e379f057676a40ec3017eaaafc87b`, i.e. identical src): every cell +0 / +0 vs base, 0 missing / 0 extra; tuning corpora incl. T2P..T2I (no T2Q) ON 58,595 / 14,517 / 25,112, OFF 11,607 / 2,042 / 4,080 (both runs). Census, the importer test set and `test:gate` were not run: no src file changed (`npm run typecheck` clean on `fbba48156`). Tested code commit `fbba48156`, tree `f88721a5f` (src). Evidence `.integration/evidence/{rfo1,score9/rfo1base,score9/rfo1}/`.
+
+## rcp10 - two sound-timing recipes (S11, ISSUES #219; RECIPE, NOT APPLIED; base master `63ece3d5c`)
+
+Both recipes are saved as patches only. `git diff 63ece3d5c -- workspace/src workspace/tests` is empty on this branch; the labs, generators and patches are committed. Apply from the repo root, a then b (independent; they touch different functions of `src/engine/battleResolutionPresentation.ts` and stack cleanly).
+
+| recipe | patches (`tools/integration/rcp10/`) | verdict |
+|---|---|---|
+| (a) wtk1 "Left": Rain / Sun "continues" line after a faint-replacement Spikes hit | `a-recipe.patch` (src, 1 predicate), `a-recipe-test.patch` (`tests/rcp10aSpikesRainSunContinues.test.ts`, 4 tests) | READY (neutral in every corpus; fixes the lab shape) |
+| (b) slp2 "Left" 1: end-turn Leftovers print after a Dig / Fly / Bounce CHARGE turn (-11 rows, Scene ON) | `b-recipe.patch` (src), `b-recipe-test.patch` (`tests/rcp10bItemHealAfterChargeNoAnimation.test.ts`, 3 tests) | READY (T2J ON -272 mass, +2 exact, every other cell +0) |
+
+**(a) rule.** `endTurnWeatherAfterSpikesPrint`: a `BattleScript_DamagingWeatherContinues` event, or a `BattleScript_RainContinuesOrEnds` / `BattleScript_SunlightContinues` continues-message event (`WEATHER_CONTINUES_PRINT_IDS`), directly after a `BattleScript_PrintHurtBySpikes` message gets the existing 16-row `SPIKES_PRINT_TO_DAMAGING_WEATHER_ROWS` end-turn lead (both scenes). Labs (`tools/integration/rcp10/mklabs.py` -> `tools/battle-lab/rcp10-spikes{rain,sun}-{on,off}.json`; `labCompare.sh --match-damage`): ON rain / sun continues print mass 16 -> 0 (all SE and prints exact); OFF print mass 16 -> 2 (the known +1 Spikes glyph carried; SE exact before and after).
+
+**(b) rule.** In `itemHealPrintAfterMissNoAnimationRows` (Scene ON only, `NO_ANIMATIONS == 0` call site): an item-heal print whose predecessor is a `BattleScriptFirstChargingTurn` message gets 11 rows (`ITEM_HEAL_PRINT_AFTER_CHARGE_NO_ANIMATION_ROWS`), plus 3 more when the holder is the foe (`ITEM_HEAL_PRINT_AFTER_CHARGE_FOE_EXTRA_ROWS`), found through `itemHealPrintAfterChargeRows` (the `hp-change` labelled `BattleScript_ItemHealHP_Ret` within the next 4 events). Labs (`mklabsB.py` -> `rcp10-digheal-foe-{on,off}.json`; existing `slp2-digheal-on`, `hic7-bounce-{plr,foe}-on`): slp2-digheal-on seed 8 first changed row -11 -> exact (mass 464 -> 387, the residual is the turn-3 wake-up path, not this rule); hic7-bounce-plr-on 170 -> 6; hic7-bounce-foe-on prints 23 -> 9; rcp10-digheal-foe-on heal print -14 -> 0; Scene OFF unchanged in every lab.
+
+**score9** (`SCORE9_HELDOUT=t2q`, `--base rcp10base` = snapshot of `63ece3d5c`; candidates are temp commit objects `refs/rcp10/{a,b}`, not on any branch; 590 s `--wait` polls):
+
+| run | tested commit / srcTree | result vs base |
+|---|---|---|
+| rcp10a | `0f3f9cf7efb0f910171ea6a523811ee48f736e80` | every cell (T2, T2X..T2S, T2P, T2R, T2Q held out, T2N, T2O, T2M, T2L, T2J, T2I; ON and OFF) +0 mass / +0 exact, 0 missing, 0 extra; tuning incl. T2P..T2I ON 58,611 / OFF 11,608 (same as base) |
+| rcp10b | `9734d3879cc04e4b9562d483efdeeae8b02cf099`, srcTree `d3b1e20d5d2a8614dd5a044c978fe7d8d807abcd` | only T2J ON moves: mass 3,083 -> 2,811 (-272), exact +2; every other cell +0; T2Q held out +0 / +0; 0 missing, 0 extra; tuning incl. T2P..T2I (no T2Q) ON 58,613 exact, mass 24,611 (base 24,883), OFF 11,608 / 4,055 (same as base) |
+
+No cell is worse. T2J is a tuning corpus (the Dig + Leftovers shape is in its windows), so the -272 is tuning-set gain; the held-out T2Q does not move, i.e. there is no held-out confirmation beyond the labs (hic7 Bounce / slp2 Dig labs are independent of T2J).
+
+**Census** 0..199 both scenes (`lsd194Census.sh`, `rst197CensusDelta.py --digest --sound`; evidence `.integration/evidence/rcp10/census{,base,a,b}`, `census-vs-sv489.txt`): eventsDigest and error identical 200 / 200 in both scenes for a, b and a+b, against both `.integration/validation/sv-20261206/census-489b46e25/{on,off}-489b46e25` and a fresh census of the base `63ece3d5c`; type-sequence changes 0. soundDigest vs the base: (a) ON seed 198, OFF 198; (b) ON seeds 6, 28, 83, 110, OFF none; stack ON 6, 28, 83, 110, 198, OFF 198. These are the intended sound-timing changes (no gameplay / RNG change).
+
+**Tests.** The stack applied: 19 files / 121 tests pass (both new tests, `tests/sub157SceneOffSubstitute.test.ts`, `tests/iu120RowsMirror.test.ts`, `tests/animation/liveFaithfulTimingAdapters.test.ts` and neighbours). Each recipe alone with those three: (a) 4 files / 67 tests, (b) 4 files / 66 tests, pass. Both new tests fail on the base src (a pins `leadFrames` 16, b pins `leadFrames` 11 / 14) and pass with the recipe. `npm run typecheck` (`tsc -b`) on the stack: clean. `git apply --check` of each patch alone, and all four stacked, from the repo root on `63ece3d5c`: OK. `npm test` / `npm run build` / `test:gate` not run (step rules).
+
+**Not covered:** the turn-3 wake-up path of slp2-digheal (residual mass 387), the +1 Spikes glyph in Scene OFF, and Fly / Dig foe-side variants beyond the labs listed.
+
+Evidence: `.integration/evidence/rcp10/`, `.integration/evidence/score9/{rcp10base,rcp10a,rcp10b}/`. Code identities: branch base `63ece3d5c`; temp commits `refs/rcp10/a`, `refs/rcp10/b`, stack `refs/rcp10/ab` = `a111126a90590777c723e9183b8221e34becc031`.
