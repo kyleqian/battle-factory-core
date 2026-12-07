@@ -5123,6 +5123,21 @@ function chargeChainMissLeadApplies(events: readonly BattleKernelSemanticEvent[]
   }
   return false;
 }
+/**
+ * sth1 (Scene ON; labs sth1-dig-{thrash,rollout}-on, T2I s2704 d5 / T2M s4963 d16): the foe's locked continuation that misses the digger (`PrintMoveMissed`, or Rollout's `EffectRollout` head into `MoveMissed`) after the player's Dig / Fly /
+ * Dive / Bounce charge turn: the ROM's used -> `MoveMissed` print gap is 59 (63 for Rollout) with or without the charge MoveEnd receipt before it (dvd1 lab: 52 with the 30-row lead), so the
+ * chain carry of the charge turn (8 rows) is not added to that print's hold (the engine held 67 / 71, every later row of the turn +8).
+ */
+function chargeChainCarryAbsorbedByMiss(carried: { attacker: number | undefined; semiInvulnerable: boolean }, events: readonly BattleKernelSemanticEvent[], index: number, attacker: number | undefined): boolean {
+  if (!carried.semiInvulnerable || carried.attacker === attacker || attacker !== 1) return false;
+  if (events[index]!.provenance?.sourceLabel === "BattleScript_PrintMoveMissed") return true;
+  for (let i = index + 1; i < events.length; i += 1) {
+    const next = events[i]!;
+    if (next.payload.kind === "message" && next.payload.messageId === "STRINGID_USEDMOVE") return false;
+    if (next.provenance?.sourceLabel === "BattleScript_MoveMissed") return true;
+  }
+  return false;
+}
 /** dig2: the turn's Focus Punch set-up (`BattleScript_FocusPunchSetUp`, run before action 1) precedes a charger's opener without being a head detour of that action. */
 function chargeOpenerDetourBefore(before: BattleKernelSemanticEvent | undefined, opener: BattleKernelSemanticEvent): before is BattleKernelSemanticEvent {
   return before !== undefined && instructionExecutionOf(before) < instructionExecutionOf(opener) && before.provenance?.sourceLabel !== FOCUS_PUNCH_SETUP_SCRIPT;
@@ -9721,7 +9736,7 @@ export function projectBattleResolutionCommands(
   ] as [number, number];
   let usedMoveInstructionExecution: number | null = null;
   // off108: the opener print's event index and the command count after it.
-  let chargeChainCarry: { rows: number; attacker: number | undefined } | null = null;
+  let chargeChainCarry: { rows: number; attacker: number | undefined; semiInvulnerable: boolean } | null = null;
   let chargeTailPresented = false;
   let chargeBoxLeadRows = 0;
   let pauseOpenerIndex: number | null = null;
@@ -9867,7 +9882,7 @@ export function projectBattleResolutionCommands(
       }
       if (event.provenance?.sourceLabel === CHARGE_TURN_SCRIPT && (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0) {
         const rows = chargeTurnChainRows(events, index, actionSnapshot?.currentMove);
-        if (rows > 0 && !chargeTailPresented) chargeChainCarry = { rows, attacker: actionSnapshot?.attacker };
+        if (rows > 0 && !chargeTailPresented) chargeChainCarry = { rows, attacker: actionSnapshot?.attacker, semiInvulnerable: SEMI_INVULNERABLE_STRIKE_MOVE_IDS.has(actionSnapshot?.currentMove ?? -1) };
         chargeTailPresented = false;
       }
       if (payload.messageId === "STRINGID_EMPTYSTRING3" && event.provenance?.sourceLabel === CHARGE_TURN_SCRIPT) {
@@ -9887,8 +9902,9 @@ export function projectBattleResolutionCommands(
       const carriedRows = payload.messageId === "STRINGID_USEDMOVE" ? chargeChainCarry : null;
       if (carriedRows !== null) chargeChainCarry = null;
       const chargeChainMissLead = carriedRows !== null && carriedRows.attacker !== actionSnapshot?.attacker && chargeChainMissLeadApplies(events, index);
-      const carryAfterGlyph = !chargeChainMissLead && carriedRows !== null && carriedRows.attacker !== actionSnapshot?.attacker ? carriedRows.rows : 0;
-      const carryBeforeGlyph = carriedRows !== null && carryAfterGlyph === 0 && !chargeChainMissLead ? carriedRows.rows : 0;
+      const carryAbsorbedByMiss = carriedRows !== null && chargeChainCarryAbsorbedByMiss(carriedRows, events, index, actionSnapshot?.attacker);
+      const carryAfterGlyph = !chargeChainMissLead && !carryAbsorbedByMiss && carriedRows !== null && carriedRows.attacker !== actionSnapshot?.attacker ? carriedRows.rows : 0;
+      const carryBeforeGlyph = carriedRows !== null && carryAfterGlyph === 0 && !chargeChainMissLead && !carryAbsorbedByMiss ? carriedRows.rows : 0;
       const messageLinesNow = messageLines(
         event,
         index,
