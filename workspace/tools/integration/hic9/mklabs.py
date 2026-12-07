@@ -32,6 +32,8 @@ S = {
     "herb-foe": dict(player=[mon(68, 50, [69], SITRUS, 252)] * 3, opp=[mon(136, 50, [315], WHITE_HERB)] * 3, turns=1),
     "curse-plr": dict(player=[mon(143, 50, [14, 334, 174, 116])] * 3, opp=[mon(113, 100, [116])] * 3, turns=7, picks=[[], [], [], ["RIGHT"], ["RIGHT"], ["RIGHT"], ["DOWN", "LEFT"]]),
     "sdmax-plr": dict(player=[mon(143, 50, [14, 334, 174, 116])] * 3, opp=[mon(113, 100, [116])] * 3, turns=5, picks=[[]] * 5),
+    "ingr-plr": dict(player=[mon(113, 50, [275, 116], SITRUS)] * 3, opp=[mon(72, 100, [69])] * 3, turns=3, picks=[[], ["RIGHT"], ["RIGHT"]]),
+    "ingr-foe": dict(player=[mon(72, 100, [69])] * 3, opp=[mon(113, 50, [275, 116], SITRUS)] * 3, turns=3, picks=[[], [], []]),
     "wrap-plr": dict(player=[mon(113, 50, [35], SITRUS)] * 3, opp=[mon(72, 100, [69])] * 3, turns=2),
     "wrap-foe": dict(player=[mon(72, 100, [69])] * 3, opp=[mon(113, 50, [35], SITRUS)] * 3, turns=2),
 }

@@ -289,6 +289,15 @@ export function heldItemEffectAfterItemHealLead(events: readonly BattleKernelSem
   return afterFirstItem ? HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES - HELD_ITEM_EFFECT_AFTER_ITEM_HEAL_LEAD_ROWS : null;
 }
 /**
+ * hic9 (ROM labs hic9-ingr-{plr,foe}-on, T2I s8561 d6): the Sitrus / Oran heal that follows the Ingrain tick (`BattleScript_IngrainTurnHeal`'s hp bar, then `ItemHealHP_End2` -> `Ret+0x7`, ENDTURN_INGRAIN then ENDTURN_ITEMS1) has its
+ * SE 152 8 rows sooner than the restart lead's 15 (ROM `IngrainTurnHeal+0x1a` -> `ItemHealHP_End2+0x0` 3 rows -> `Ret+0x7` -> SE): lead 7. Scene ON only (the caller).
+ */
+export const HELD_ITEM_EFFECT_AFTER_INGRAIN_HEAL_LEAD_FRAMES = 7;
+function heldItemEffectAfterIngrainHealLead(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
+  const previous = events[index - 1];
+  return previous?.payload.kind === "hp-change" && previous.provenance?.sourceLabel === "BattleScript_IngrainTurnHeal" ? HELD_ITEM_EFFECT_AFTER_INGRAIN_HEAL_LEAD_FRAMES : null;
+}
+/**
  * hic5 (ISSUES #219, t2k25 lead 2; ROM probes T2R s9949 d26 / s5089 d8 / s2369 d0 / s8922 d3, T2U s733 d24, saved under .integration/evidence/hic5/): a held-item script that follows a
  * NON-PRINT-WAIT predecessor starts from the script's own first row, so its `PLAYANIMATION` (`_Ret+0x7`) row is a fixed number of rows after the predecessor's script end, plus the
  * rows the engine's predecessor command still holds. The item's exec row after the predecessor's MoveEnd is 10 for a heal item (`ItemHealHP_End2` / `_RemoveItem`) and 5 for the White
@@ -10243,7 +10252,7 @@ export function projectBattleResolutionCommands(
         : heldItemEffectAfterNonPrintPredecessorLead(events, index, baseLead) !== null ? heldItemEffectAfterNonPrintPredecessorLead(events, index, baseLead)!
         : baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES && heldItemEffectAfterParalysisRemoveItemLead(events, index) !== null ? heldItemEffectAfterParalysisRemoveItemLead(events, index)!
         : baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES
-          ? heldItemEffectAfterBatonPassLead(events, index) ?? heldItemEffectAfterWhiteHerbItemLead(events, index) ?? heldItemEffectAfterBurnPoisonIconLead(events, index) ?? heldItemEffectAfterStatusIconLead(events, index, weatherPrevious) ?? heldItemEffectAfterSpeedBoostPrintLead(events, index) ?? heldItemEffectAfterEnd2PrintLead(events, index)
+          ? heldItemEffectAfterBatonPassLead(events, index) ?? heldItemEffectAfterWhiteHerbItemLead(events, index) ?? heldItemEffectAfterIngrainHealLead(events, index) ?? heldItemEffectAfterBurnPoisonIconLead(events, index) ?? heldItemEffectAfterStatusIconLead(events, index, weatherPrevious) ?? heldItemEffectAfterSpeedBoostPrintLead(events, index) ?? heldItemEffectAfterEnd2PrintLead(events, index)
             ?? heldItemEffectAfterEndTurnTailLead(events, index, tickBarRows) ?? heldItemEffectAfterPrintLead(events, index) ?? heldItemEffectAfterAsleepLead(events, index) ?? heldItemEffectAfterYawnSleepLead(events, index) ?? heldItemEffectAfterItemHealLead(events, index) ?? baseLead
         : baseLead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && events[index - 1]?.provenance?.sourceLabel === "BattleScript_RainContinuesOrEnds" && heldItemEffectAfterEndTurnTailLead(events, index) !== null
           ? heldItemEffectAfterEndTurnTailLead(events, index)!
