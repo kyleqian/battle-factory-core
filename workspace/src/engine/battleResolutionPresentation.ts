@@ -3905,6 +3905,8 @@ export const HELD_ITEM_EFFECT_AFTER_MOVE_END_BERRY_CURE_ICON_ROWS = 12;
  * hic6 (labs hic6-{burn,psn}-{plr,foe}-on; T2M s4742 d35 Will-O-Wisp, T2N s403 d18 Sludge Bomb, +3 late): an end-turn item heal that follows a burn / poison move's `UpdateEffectStatusIconRet`
  * reaches `ItemHealHP_Ret+0x7` 16 rows after the icon's row (icon -> `MoveEnd+0` 5 -> `ItemHealHP_End2+0` 14 -> `_Ret+0x0` -> `_Ret+0x7`), the 15-row restart lead gave 19. Toxic's primary script
  * (`EffectToxic`) runs 2 more rows before its MoveEnd, so its lead is 14. Scene ON only (the caller).
+ * hic9 (lab hic9-para-plr-on; T2G s5663 d40, s9420 d6, +3 late): the paralysis secondary effect (`BattleScript_MoveEffectParalysis` -> `UpdateEffectStatusIconRet`) has the same tail
+ * (ROM icon 871 -> `MoveEnd+0` 876 -> `ItemHealHP_End2+0` 885 -> `_Ret+0x7` 887, SE 152 895), so it takes the burn / poison lead.
  */
 export const HELD_ITEM_EFFECT_AFTER_BURN_POISON_ICON_LEAD_FRAMES = 12;
 export const HELD_ITEM_EFFECT_AFTER_TOXIC_ICON_LEAD_FRAMES = 14;
@@ -3915,7 +3917,7 @@ function heldItemEffectAfterBurnPoisonIconLead(events: readonly BattleKernelSema
   for (let message = icon - 1; message >= 0 && message >= icon - 4; message -= 1) {
     if (events[message]!.payload.kind !== "message") continue;
     const label = events[message]!.provenance?.sourceLabel;
-    if (label === "BattleScript_MoveEffectBurn" || label === "BattleScript_MoveEffectPoison") return HELD_ITEM_EFFECT_AFTER_BURN_POISON_ICON_LEAD_FRAMES;
+    if (label === "BattleScript_MoveEffectBurn" || label === "BattleScript_MoveEffectPoison" || label === "BattleScript_MoveEffectParalysis") return HELD_ITEM_EFFECT_AFTER_BURN_POISON_ICON_LEAD_FRAMES;
     return label === "BattleScript_MoveEffectToxic" ? HELD_ITEM_EFFECT_AFTER_TOXIC_ICON_LEAD_FRAMES : null;
   }
   return null;

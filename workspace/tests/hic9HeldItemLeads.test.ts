@@ -1,0 +1,38 @@
+// hic9: held-item heal leads (Scene ON): after a paralysis secondary effect's status icon the burn / poison lead 12 (lab hic9-para-plr-on; T2G s5663 d40, s9420 d6).
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import "../src/engine/monPicPixelsInstall.ts";
+import { createInitialState, tick } from "../src/engine/core.ts";
+import { traceAdvances } from "../tools/compare/traceReplay.ts";
+import { HELD_ITEM_EFFECT_AFTER_BURN_POISON_ICON_LEAD_FRAMES } from "../src/engine/battleResolutionPresentation.ts";
+
+const appTracePath = "../tools/compare/appTrace.ts";
+const { labBackedStage } = (await import(/* @vite-ignore */ appTracePath)) as {
+  labBackedStage: (file: string, state: ReturnType<typeof createInitialState>, seed: number | undefined, scene: "on" | "off", romTrainer: boolean) => any;
+};
+
+function commandStarts(name: string, scene: "on" | "off", seed: number | undefined): Map<string, { type: string; start: number }> {
+  const lab = JSON.parse(readFileSync(new URL(`../tools/battle-lab/${name}.json`, import.meta.url), "utf8"));
+  let state = labBackedStage(`${name}.json`, createInitialState({ appRoute: "generated-orchestrator", battleScene: scene }), seed, scene, true);
+  const rows = new Map<string, { type: string; start: number }>();
+  for (const advance of traceAdvances(lab.trace.segments)) {
+    state = tick(state, advance.buttons);
+    const res = state.factoryRoundBattleOrchestrator?.battleResolutionPresentation;
+    const command = res?.lifecycle?.phase === "presenting" ? res.segments[res.segmentIndex]?.commands[res.commandIndex] : undefined;
+    const key = command === undefined ? "" : `${res.segmentIndex}.${res.commandIndex}`;
+    if (command !== undefined && !rows.has(key)) rows.set(key, { type: command.type, start: state.frame });
+  }
+  return rows;
+}
+
+describe("hic9: heal item after a paralysis move's status icon (Scene ON)", () => {
+  it("the lead is the burn / poison icon lead 12", () => {
+    expect(HELD_ITEM_EFFECT_AFTER_BURN_POISON_ICON_LEAD_FRAMES).toBe(12);
+  });
+  it("hic9-para-plr-on (engine seed 24): the icon 1022, the heal animation 1026, its print 1252 (ROM print 1252, first SE 152 1046; the 15-row lead gave 1255 / 1049)", () => {
+    const rows = commandStarts("hic9-para-plr-on", "on", 24);
+    expect(rows.get("0.14")?.type).toBe("status-icon");
+    expect(rows.get("0.17")).toEqual({ type: "general-animation", start: 1026 });
+    expect(rows.get("0.18")).toEqual({ type: "message", start: 1252 });
+  });
+});
