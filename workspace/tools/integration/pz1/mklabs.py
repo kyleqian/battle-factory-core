@@ -28,13 +28,17 @@ def turn(slot, wait):
 S = {
     "wishsand": ([273, 201, 28], [28], [0, 1, 2]),
     "wrapsand": ([201, 28], [35], [0, 1, 1]),
+    "firesand": ([201, 28], [83], [0, 1, 1]),
 }
+FOE = {"wrapgate": (63, 50)}
+S["wrapgate"] = ([201, 28], [35], [0, 1, 1])
 for name in sys.argv[1:] or list(S):
     pm, fm, slots = S[name]
+    foe_species, foe_level = FOE.get(name, (143, 50))
     for scene in ("on", "off"):
         lab = json.loads(json.dumps(base_on))
         lab["profile"] = f"battle-scene-{scene}"
-        lab["overrides"]["parties"] = {"player": [mon(19, 50, pm)] * 3, "opponent": [mon(143, 50, fm)] * 3}
+        lab["overrides"]["parties"] = {"player": [mon(19, 50, pm)] * 3, "opponent": [mon(foe_species, foe_level, fm)] * 3}
         lab["trace"]["segments"] = [s for slot in slots for s in turn(slot, 1700)]
         json.dump(lab, open(LAB / f"pz1-{name}-{scene}.json", "w"))
     print("pz1-" + name)

@@ -262,12 +262,29 @@ export const TURN_TRAP_SE_FIXED_ROWS = 54;
 export const TURN_TRAP_AFTER_PRINT_LEAD_ROWS = 10;
 /** cnf3 (T2L s5096 d2): the end-turn damaging-weather hit's bar -> `WrapTurnDmg+0x7`: the loop's `+0x35`, Increment, the next battler's `+0x0`, Increment, ContinuesEnd, WrapTurnDmg rows (exec = bar end + 14 on the ROM; the engine's command opened on the bar's end). */
 export const TURN_TRAP_AFTER_WEATHER_HIT_LEAD_ROWS = 14;
+/**
+ * pz1 (ROM labs pz1-wrapsand-{on,off}, pz1-firesand-on, pz1-wrapgate-on, T2G s8246 d6): the weather hit's `effectivenesssound` SE gates the trap's `playanimation` too
+ * (the controller's IsBattleSEPlaying wait, the first trap SE is SE 13 + 76 rows in every lab), and the script then still runs 10 rows (+0x35, Increment, Loop+0x0, Increment, ContinuesEnd,
+ * WrapTurnDmg +0x0 / +0x7) from the bar end whichever bar was last (the player's bar adds the cnf3 4): the launch is the later of the exec row and the gate release + 10.
+ */
+export const TURN_TRAP_AFTER_WEATHER_HIT_SCRIPT_ROWS = 10;
+/** pz1 (Scene OFF labs pz1-{wrapsand,wrapgate,firesand}-off, both bars): behind the weather hit's bar the Pausex20 before "X is hurt by Y!" starts 3 rows after the engine's (print ROM +3 in every lab). */
+export const TURN_TRAP_OFF_AFTER_WEATHER_HIT_LATE_ROWS = 3;
+function turnTrapAfterWeatherHit(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  for (let back = index - 1; back >= 0; back -= 1) {
+    const previous = events[back]!;
+    if (previous.payload.kind === "set-battler-sprite-visibility" && previous.provenance?.opcodeName === "B_SCR_OP_MOVEEND") continue;
+    if (previous.payload.kind === "status-icon-update") continue;
+    return previous.payload.kind === "hp-change" && previous.provenance?.sourceLabel === "BattleScript_DamagingWeatherLoop";
+  }
+  return false;
+}
 function turnTrapAfterPrintLeadRows(events: readonly BattleKernelSemanticEvent[], index: number): number {
   for (let back = index - 1; back >= 0; back -= 1) {
     const previous = events[back]!;
     if (previous.payload.kind === "set-battler-sprite-visibility" && previous.provenance?.opcodeName === "B_SCR_OP_MOVEEND") continue;
     if (previous.payload.kind === "status-icon-update") continue;
-    if (previous.payload.kind === "hp-change" && previous.provenance?.sourceLabel === "BattleScript_DamagingWeatherLoop") return previous.payload.battler === 0 ? TURN_TRAP_AFTER_WEATHER_HIT_LEAD_ROWS : 0;
+    if (previous.payload.kind === "hp-change" && previous.provenance?.sourceLabel === "BattleScript_DamagingWeatherLoop") return previous.payload.battler === 0 ? TURN_TRAP_AFTER_WEATHER_HIT_LEAD_ROWS : TURN_TRAP_AFTER_WEATHER_HIT_SCRIPT_ROWS;
     return previous.payload.kind === "message" ? TURN_TRAP_AFTER_PRINT_LEAD_ROWS : 0;
   }
   return 0;
@@ -4639,8 +4656,11 @@ function sgs134RequestSeGate(events: readonly BattleKernelSemanticEvent[], index
     const q = payloads[i]!;
     if (q.kind === "animation" && (q.animationId === "MOVE_ANIMATION" || q.animationId === "SCENE_OFF_ATTACK_PAUSE")) { move = q; break; }
   }
-  if (move === null || move.kind !== "animation") return 0;
-  const moveId = move.animationId === "MOVE_ANIMATION" ? String(move.arguments[0]) : null;
+  // pz1 (T2G s8246 d6): the weather loop's own `effectivenesssound` has no move animation before it in a turn whose actions drew none; the wait is the same.
+  const weatherSe = events[se]!.provenance?.sourceLabel === DAMAGING_WEATHER_LOOP_SCRIPT;
+  if (move === null && !(weatherSe && request.animationId === "TURN_TRAP")) return 0;
+  if (move !== null && move.kind !== "animation") return 0;
+  const moveId = move !== null && move.kind === "animation" && move.animationId === "MOVE_ANIMATION" ? String(move.arguments[0]) : null;
   const next = payloads.slice(index + 1).find((q) => q.kind === "message");
   const nextId = next?.kind === "message" ? next.messageId : null;
   const songId = (payloads[se] as Extract<(typeof payloads)[number], { kind: "play-se" }>).songId;
@@ -9906,6 +9926,9 @@ export function projectBattleResolutionCommands(
         if (heldItemHold !== null && focusBandAfterCritMessage(events, index)) {
           heldItemHold = Math.max(1, heldItemHold - FOCUS_BAND_AFTER_CRIT_OFF_PAUSE_EARLY_ROWS);
         }
+        if (heldItemHold !== null && playanimationBeforePrint(events, index) === "B_ANIM_TURN_TRAP" && turnTrapAfterWeatherHit(events, index)) {
+          heldItemHold += TURN_TRAP_OFF_AFTER_WEATHER_HIT_LATE_ROWS;
+        }
         if (heldItemHold !== null && wishHealAfterFailedPrint(events, index)) {
           heldItemHold += WISH_HEAL_AFTER_FAILED_PRINT_OFF_ROWS;
         }
@@ -10283,7 +10306,9 @@ export function projectBattleResolutionCommands(
       // trp1: Scene ON only (the kernel emits the receipt past Cmd_playanimation's HITMARKER_NO_ANIMATIONS / semi-invulnerable branches;
       // Scene OFF's Pausex20 is the WSH1_OFF_HOLD_LEAD hold on the print). Behind a Substitute the ROM skips it (the insert below).
       const trapMove = Number(payload.arguments[0] ?? 0);
-      const trapLaunchRows = sgs134RequestSeGate(events, index, false, turnTrapSilentCheckRows(events, index, beforeRules)) + turnTrapAfterPrintLeadRows(events, index);
+      const trapGate = sgs134RequestSeGate(events, index, false, turnTrapSilentCheckRows(events, index, beforeRules));
+      const trapLead = turnTrapAfterPrintLeadRows(events, index);
+      const trapLaunchRows = trapGate > 0 && turnTrapAfterWeatherHit(events, index) ? Math.max(trapLead, trapGate + TURN_TRAP_AFTER_WEATHER_HIT_SCRIPT_ROWS) : trapGate + trapLead;
       heldItemEffects.push({
         at: commands.length, battler: singlesBattler(payload.battler ?? -1, "turn trap animation"), sequence: event.sequence,
         frames: trapLaunchRows + TURN_TRAP_COMMAND_FRAMES[turnTrapBranchOf(trapMove)], afterStatus: false, animation: "TURN_TRAP", trapMove,
