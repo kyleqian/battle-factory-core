@@ -1,3 +1,4 @@
+// hic9: Curse clamped-stat prints +4 (labs hic9-curse-plr-{on,off}; T2Q s8373 d20 / d23).
 // hic9: WishButFullHp after a stat-drop print +11 (labs hic9-wishcharm-{on,off}; T2I s4905 d2, T2G s9034 d20).
 // hic9: held-item heal leads (Scene ON): after a White Herb restore the end-turn berry lead 8 (labs hic9-herb-{plr,foe}-on; T2O s9300 d7, T2J s4649 d0); after a Wrap tick the Burn tick lead 10 (labs hic9-wrap-{plr,foe}-on); after a paralysis secondary effect's status icon the burn / poison lead 12 (lab hic9-para-plr-on; T2G s5663 d40, s9420 d6).
 import { readFileSync } from "node:fs";
@@ -5,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import "../src/engine/monPicPixelsInstall.ts";
 import { createInitialState, tick } from "../src/engine/core.ts";
 import { traceAdvances } from "../tools/compare/traceReplay.ts";
-import { HELD_ITEM_EFFECT_AFTER_BURN_POISON_ICON_LEAD_FRAMES, HELD_ITEM_EFFECT_AFTER_TURN_DMG_LEAD_FRAMES, HELD_ITEM_EFFECT_AFTER_WHITE_HERB_ITEM_LEAD_FRAMES, WISH_BUT_FULL_HP_AFTER_STAT_DROP_LEAD_FRAMES } from "../src/engine/battleResolutionPresentation.ts";
+import { HELD_ITEM_EFFECT_AFTER_BURN_POISON_ICON_LEAD_FRAMES, HELD_ITEM_EFFECT_AFTER_TURN_DMG_LEAD_FRAMES, HELD_ITEM_EFFECT_AFTER_WHITE_HERB_ITEM_LEAD_FRAMES, WISH_BUT_FULL_HP_AFTER_STAT_DROP_LEAD_FRAMES, CURSE_CLAMPED_STAT_PRINT_LEAD_FRAMES } from "../src/engine/battleResolutionPresentation.ts";
 
 const appTracePath = "../tools/compare/appTrace.ts";
 const { labBackedStage } = (await import(/* @vite-ignore */ appTracePath)) as {
@@ -69,5 +70,16 @@ describe("hic9: WishButFullHp after a stat-drop print (both scenes)", () => {
     const rows = commandStarts(name, scene, undefined, true);
     expect(rows.get("0.15")).toEqual({ type: "message", start: first });
     expect(rows.get("0.17")).toEqual({ type: "message", start: second });
+  });
+});
+
+describe("hic9: Curse's clamped-stat prints (both scenes)", () => {
+  it("the lead is 4", () => {
+    expect(CURSE_CLAMPED_STAT_PRINT_LEAD_FRAMES).toBe(4);
+  });
+  it.each([["hic9-curse-plr-on", "on", 7273, 7373], ["hic9-curse-plr-off", "off", 7127, 7227]] as const)("%s: the Attack / Defense 'won't go higher' prints start %i / %i (ROM first glyphs 7272 / 7372 and 7127 / 7227; the engine was 4 rows short each)", (name, scene, attack, defense) => {
+    const rows = commandStarts(name, scene, undefined, true);
+    expect(rows.get("0.9")).toEqual({ type: "message", start: attack });
+    expect(rows.get("0.11")).toEqual({ type: "message", start: defense });
   });
 });

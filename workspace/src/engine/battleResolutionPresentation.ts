@@ -3683,6 +3683,17 @@ function wishButFullHpAfterStatDropLead(events: readonly BattleKernelSemanticEve
   return before >= 0 && before < index - 1 && events[before]!.payload.kind === "message" && events[before]!.provenance?.sourceLabel === "BattleScript_StatDownPrintString"
     ? WISH_BUT_FULL_HP_AFTER_STAT_DROP_LEAD_FRAMES : null;
 }
+/**
+ * hic9 (ROM lab hic9-curse-plr-{on,off}, T2Q s8373 d16 / d20 / d23): Curse's clamped stat ("Attack won't go higher!", `BattleScript_CurseTryAttack` / `CurseTryDefense`: `setstatchanger; statbuffchange ...|ALLOW_PTR; printfromtable`
+ * run with no stat banner) puts the print 4 rows after the previous print's wait (ROM Speed print 7184 -> Attack 7272 -> Defense 7372, 88 / 100), the engine 4 rows short each (84 / 96). Both scenes.
+ */
+export const CURSE_CLAMPED_STAT_PRINT_LEAD_FRAMES = 4;
+function curseClampedStatPrintLead(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
+  const previous = index > 0 ? events[index - 1]! : null;
+  return previous !== null && previous.payload.kind === "stat-stage-change" && previous.payload.from === previous.payload.to
+    && (previous.provenance?.sourceLabel === "BattleScript_CurseTryAttack" || previous.provenance?.sourceLabel === "BattleScript_CurseTryDefense")
+    ? CURSE_CLAMPED_STAT_PRINT_LEAD_FRAMES : null;
+}
 const WAIT_TIME_FRAMES: Readonly<Record<string, number>> = Object.freeze({ B_WAIT_TIME_SHORT: 32, B_WAIT_TIME_LONG: 64 });
 /** The source `pause`'s length when the print at `messageIndex` is the first print of a listed anchor-less script; else null. */
 export function anchorlessPrePrintPauseFrames(event: BattleKernelSemanticEvent): number | null {
@@ -9939,7 +9950,7 @@ export function projectBattleResolutionCommands(
           timing: Object.freeze({ minimumFrames: yawnOffLead }),
         }));
       }
-      const prePrintPause = anchorlessPrePrintPauseFrames(event) ?? futureAttackMissPauseFrames(event) ?? wishButFullHpAfterStatDropLead(events, index);
+      const prePrintPause = anchorlessPrePrintPauseFrames(event) ?? futureAttackMissPauseFrames(event) ?? wishButFullHpAfterStatDropLead(events, index) ?? curseClampedStatPrintLead(events, index);
       if (prePrintPause !== null) {
         commands.push(Object.freeze({
           type: "move-animation",
