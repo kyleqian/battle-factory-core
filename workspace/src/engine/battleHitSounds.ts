@@ -213,7 +213,11 @@ function faintControllerLag(segment: BattleResolutionSegment, after: BattleResol
   const extra = after === null ? 0 : moveBodyExtraRows(after, false);
   let hpRows = 0;
   for (let at = segment.commands.indexOf(faint) - 1; at >= 0 && segment.commands[at]!.type !== "hit-animation"; at -= 1) if (segment.commands[at]!.type === "hp") hpRows += 1;
-  return extra > 0 && hpRows <= 1 ? 0 : Math.max(0, sceneLag(segment) - extra);
+  // cnf8: a leadless body presenting a hit tail (LIVE_MOVE_LEADLESS_TAIL_ROWS) starts its hit / hp / faint commands on the ROM rows, so the faint SE carries that much less controller lag (the hit SE's
+  // anchor above does the same): Dynamic Punch's tail 9 would otherwise put the SE 7 rows late (lab aud259-dynamicpunch-player-on, ROM 435).
+  const body = segment.commands.find((c) => c.type === "move-animation" && (c.timing.bodyLeadFrames ?? 0) === 0);
+  const leadlessTail = body?.type === "move-animation" && after !== null ? liveMoveHitTailRows(body, currentCommandField(after)) : 0;
+  return extra > 0 && hpRows <= 1 ? 0 : Math.max(0, sceneLag(segment) - extra - leadlessTail);
 }
 
 /**
