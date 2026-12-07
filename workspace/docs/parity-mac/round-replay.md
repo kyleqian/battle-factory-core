@@ -175,14 +175,14 @@ did not MATCH:
 - **Re-drive.** Early rounds with their exact `rerun.txt` line; cap-shaped rounds with the same line plus the raised caps. At most `--jobs` at once under
   `nice -n 10 timeout`, output in `OUT/redrive/` (`ID.{cmp.json,drive.json,req.json,stderr,d/}`). Resumable: `OUT/results/SEED.json` marks a re-driven round,
   a second call skips it (`--redo-errors`, `--force`).
-- **Class** (`OUT/triage.md`, `triage.json`; the counts are printed; early-shaped rounds first, then by class: needs-worker, still-differ, tool-error, stall, reader-artifact, cap-artifact):
+- **Class** (`OUT/triage.md`, `triage.json`; the counts are printed; early-shaped rounds first, then by class: needs-worker, still-differ, tool-error, stall, tool-limit, reader-artifact, cap-artifact):
   `needs-worker` (early, still differs: read the first diff in the row, this is the real list), `still-differ` (cap-shaped, differs at the raised
-  caps and is not a stall), `tool-error` (rc not 0, no compare, or the per-round timeout), `stall`, `reader-artifact` (every engine state matches, the ROM ends by outcome and the only wide difference is a party box with an impossible ROM species: the ROM reader mis-decoded a half-decrypted box, `round-hunt-20261206.md`), `cap-artifact` (MATCH at the raised caps),
+  caps and is not a stall), `tool-error` (rc not 0, no compare, or the per-round timeout), `stall`, `reader-artifact` (every engine state matches, the ROM ends by outcome and the only wide difference is a party box with an impossible ROM value, a species outside 1..411 or a PP above 64: the ROM reader mis-decoded a half-decrypted box, `round-hunt-20261206.md`, `round-hunt-20261207.md`), `tool-limit` (every battle before the engine stopped matches and the stop is `no RNG cursor produces personality`: `constructionCursor`'s consecutive-words limit, `round-hunt-20261205.md`), `cap-artifact` (MATCH at the raised caps),
   `now-match` (early-shaped, MATCH on the exact line: fixed since the day job). **Stall** = the engine hit its budget or the ROM its frame-cap, all earlier
   battles and all but at most 8 engine states of this one match with the first divergence at 95 % of the raised cap or later (the last states
-  lie past the ROM's last row, which can stop mid end-of-turn), and the ROM timeline is a Struggle loop: on at least 40 % of its rows (at least 200)
+  lie past the ROM's last row, which can stop mid end-of-turn), and the ROM timeline is a Struggle loop: on at least 30 % of its rows (at least 200)
   and 70 % of its last quarter every side that has a last move has move 165 (a side that is paralysed or flinched shows 65535, so the (165, 165) pair
-  alone is too strict: 2000086 has it on 16 % of its rows). Both days: stalls 51-90 % / 74-100 %, finite long battles 0-25 %. The row quotes the shares
+  alone is too strict: 2000086 has it on 16 % of its rows). Stalls 39-90 % / 74-100 % (2041272 enters its loop late: 39 % / 89 %), finite long battles 0-25 %. The row quotes the shares
   and the HP band of the last quarter. A stall is "engine = ROM up to the cap", not a proof that nothing differs after it.
 - The classification helpers are pure (`tools/replay-hunt/triageRoundHunt.py`); `tests/triageRoundHunt.test.ts` pins them on trimmed rows of the 2026-12-03 and
   2026-12-04 hunts. `--reclassify` re-judges the saved re-drive files without driving (after a threshold change). Measured on the box at load about 8: a cap-shaped re-drive takes 1.5-5 minutes, 12 cap rounds + 1 early took 13.5 minutes and 16 cap + 2 early took 20.5 minutes at 3 jobs (`round-hunt-20261204.md`, "Night triage tool").
