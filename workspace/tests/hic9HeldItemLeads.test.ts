@@ -1,26 +1,28 @@
-// hic9: held-item heal leads (Scene ON): after a paralysis secondary effect's status icon the burn / poison lead 12 (lab hic9-para-plr-on; T2G s5663 d40, s9420 d6).
+// hic9: held-item heal leads (Scene ON): after a Wrap tick the Burn tick lead 10 (labs hic9-wrap-{plr,foe}-on); after a paralysis secondary effect's status icon the burn / poison lead 12 (lab hic9-para-plr-on; T2G s5663 d40, s9420 d6).
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import "../src/engine/monPicPixelsInstall.ts";
 import { createInitialState, tick } from "../src/engine/core.ts";
 import { traceAdvances } from "../tools/compare/traceReplay.ts";
-import { HELD_ITEM_EFFECT_AFTER_BURN_POISON_ICON_LEAD_FRAMES } from "../src/engine/battleResolutionPresentation.ts";
+import { HELD_ITEM_EFFECT_AFTER_BURN_POISON_ICON_LEAD_FRAMES, HELD_ITEM_EFFECT_AFTER_TURN_DMG_LEAD_FRAMES } from "../src/engine/battleResolutionPresentation.ts";
 
 const appTracePath = "../tools/compare/appTrace.ts";
 const { labBackedStage } = (await import(/* @vite-ignore */ appTracePath)) as {
   labBackedStage: (file: string, state: ReturnType<typeof createInitialState>, seed: number | undefined, scene: "on" | "off", romTrainer: boolean) => any;
 };
 
-function commandStarts(name: string, scene: "on" | "off", seed: number | undefined): Map<string, { type: string; start: number }> {
+function commandStarts(name: string, scene: "on" | "off", seed: number | undefined, lastTurn = false): Map<string, { type: string; start: number }> {
   const lab = JSON.parse(readFileSync(new URL(`../tools/battle-lab/${name}.json`, import.meta.url), "utf8"));
   let state = labBackedStage(`${name}.json`, createInitialState({ appRoute: "generated-orchestrator", battleScene: scene }), seed, scene, true);
   const rows = new Map<string, { type: string; start: number }>();
+  let previousKey = "";
   for (const advance of traceAdvances(lab.trace.segments)) {
     state = tick(state, advance.buttons);
     const res = state.factoryRoundBattleOrchestrator?.battleResolutionPresentation;
     const command = res?.lifecycle?.phase === "presenting" ? res.segments[res.segmentIndex]?.commands[res.commandIndex] : undefined;
     const key = command === undefined ? "" : `${res.segmentIndex}.${res.commandIndex}`;
-    if (command !== undefined && !rows.has(key)) rows.set(key, { type: command.type, start: state.frame });
+    if (command !== undefined && key !== previousKey && (lastTurn || !rows.has(key))) rows.set(key, { type: command.type, start: state.frame });
+    previousKey = key;
   }
   return rows;
 }
@@ -34,5 +36,16 @@ describe("hic9: heal item after a paralysis move's status icon (Scene ON)", () =
     expect(rows.get("0.14")?.type).toBe("status-icon");
     expect(rows.get("0.17")).toEqual({ type: "general-animation", start: 1026 });
     expect(rows.get("0.18")).toEqual({ type: "message", start: 1252 });
+  });
+});
+
+describe("hic9: berry after a Wrap tick (Scene ON)", () => {
+  it("the lead is the turn-damage lead 10", () => {
+    expect(HELD_ITEM_EFFECT_AFTER_TURN_DMG_LEAD_FRAMES).toBe(10);
+  });
+  it.each([["hic9-wrap-plr-on", 4], ["hic9-wrap-foe-on", 3]] as const)("%s (engine seed %i): the berry animation 1914, its print 2138 (ROM first SE 152 1931, print 2137: the carried +1; the 15-row lead gave +6)", (name, seed) => {
+    const rows = commandStarts(name, "on", seed, true);
+    expect(rows.get("0.14")).toEqual({ type: "general-animation", start: 1914 });
+    expect(rows.get("0.15")).toEqual({ type: "message", start: 2138 });
   });
 });

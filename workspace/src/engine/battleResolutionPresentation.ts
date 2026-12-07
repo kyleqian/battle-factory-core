@@ -3958,6 +3958,7 @@ function heldItemEffectAfterEnd2PrintLead(events: readonly BattleKernelSemanticE
  * 15-row hit tail (4 rows from the hp bar to MoveEnd + 11 to the exec) assumes. Scene ON only (the caller).
  * - Burn tick (`BattleScript_BurnTurnDmg` only: the Toxic / poison tick of T2T s2882 d5 is exact at 15, T2V s5090 is not, so poison is not fitted): the bar ends, `datahpupdate` +0xd, `tryfaintmon`, `checkteamslost`, `DoTurnDmgEnd: end2` (+3) -> `ItemHealHP_End2` -> `_Ret` -> `_Ret+0x7`
  *   is 10 rows after the engine's hp command ends (bar done 840 -> exec 848 in s372 d21; the engine command ends 2 rows before the ROM bar).
+ * - hic9 (labs hic9-wrap-{plr,foe}-on; T2M s1698 d13, T2Q s1921 d28, +5 late): a Wrap tick (`WrapTurnDmg` -> `DoTurnDmg`) shares the Burn tick's `DoTurnDmg` -> `DoTurnDmgEnd: end2` tail, so the berry after it (`ItemHealHP_RemoveItem`) takes the same lead 10.
  * - `FaintAttacker` print (`printstring`, `waitmessage`, then `end2`-side returns): ROM `FaintAttacker+0xc` 1035 -> `ItemHealHP_End2+0x0` 1040 -> `_Ret+0x7` 1042, engine
  *   command 1033, first SE 1053 = start + 8 + 12.
  * - `RainContinuesOrEnds` stop print (`printfromtable`, `waitmessage`, `jumpifbyte` to `RainContinuesOrEndsEnd: end2`): wait end 751 -> End 752 -> `ItemHealHP_End2` 755 ->
@@ -3974,7 +3975,7 @@ function heldItemEffectAfterEndTurnTailLead(events: readonly BattleKernelSemanti
   if (previous.payload.kind === "hp-change" && label === "BattleScript_DoTurnDmg") {
     for (let at = index - 2; at >= 0 && at >= index - 5; at -= 1) {
       const sourceLabel = events[at]!.provenance?.sourceLabel;
-      if (sourceLabel === "BattleScript_BurnTurnDmg") return HELD_ITEM_EFFECT_AFTER_TURN_DMG_LEAD_FRAMES;
+      if (sourceLabel === "BattleScript_BurnTurnDmg" || sourceLabel === "BattleScript_WrapTurnDmg") return HELD_ITEM_EFFECT_AFTER_TURN_DMG_LEAD_FRAMES;
       if (sourceLabel === "BattleScript_PoisonTurnDmg") {
         return tickBarRows === null ? null : Math.max(HELD_ITEM_EFFECT_AFTER_TURN_DMG_LEAD_FRAMES, HELD_ITEM_EFFECT_AFTER_TURN_DMG_BAR_FLOOR_ROWS - tickBarRows);
       }
