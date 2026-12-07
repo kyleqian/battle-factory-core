@@ -3910,6 +3910,17 @@ export const HELD_ITEM_EFFECT_AFTER_MOVE_END_BERRY_CURE_ICON_ROWS = 12;
  */
 export const HELD_ITEM_EFFECT_AFTER_BURN_POISON_ICON_LEAD_FRAMES = 12;
 export const HELD_ITEM_EFFECT_AFTER_TOXIC_ICON_LEAD_FRAMES = 14;
+/**
+ * hic9 (T2O s9300 d7, T2J s4649 d0, +6 late; the hic8 Left): a White Herb restore (`BattleScript_WhiteHerbRet`'s `removeitem`, `return` into `MoveEnd+0x6`) on the turn's last move is followed by the end-turn
+ * stat berry / Sitrus (ENDTURN_ITEMS1, `ItemBattleEffects(ITEMEFFECT_NORMAL)`; `BerryStatRaiseEnd2+0x7` / `ItemHealHP_RemoveItem+0x7`) 7 rows after `MoveEnd+0x6`, so its SE 152 is 15 rows after `MoveEnd+0x6`
+ * (ROM 1362 -> 1377, 1256 -> 1271), 8 rows after the engine's command (the wait end + 64), not the restart lead's 15. Scene ON only (the caller).
+ */
+export const HELD_ITEM_EFFECT_AFTER_WHITE_HERB_ITEM_LEAD_FRAMES = 8;
+function heldItemEffectAfterWhiteHerbItemLead(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
+  const previous = index > 0 ? events[index - 1]! : null;
+  return previous !== null && previous.payload.kind === "set-battler-item" && previous.provenance?.sourceLabel === "BattleScript_WhiteHerbRet"
+    ? HELD_ITEM_EFFECT_AFTER_WHITE_HERB_ITEM_LEAD_FRAMES : null;
+}
 function heldItemEffectAfterBurnPoisonIconLead(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
   let icon = index - 1;
   while (icon >= 0 && events[icon]!.payload.kind === "set-battler-sprite-visibility") icon -= 1;
@@ -10208,7 +10219,7 @@ export function projectBattleResolutionCommands(
         : heldItemEffectAfterNonPrintPredecessorLead(events, index, baseLead) !== null ? heldItemEffectAfterNonPrintPredecessorLead(events, index, baseLead)!
         : baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES && heldItemEffectAfterParalysisRemoveItemLead(events, index) !== null ? heldItemEffectAfterParalysisRemoveItemLead(events, index)!
         : baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES
-          ? heldItemEffectAfterBatonPassLead(events, index) ?? heldItemEffectAfterBurnPoisonIconLead(events, index) ?? heldItemEffectAfterStatusIconLead(events, index, weatherPrevious) ?? heldItemEffectAfterSpeedBoostPrintLead(events, index) ?? heldItemEffectAfterEnd2PrintLead(events, index)
+          ? heldItemEffectAfterBatonPassLead(events, index) ?? heldItemEffectAfterWhiteHerbItemLead(events, index) ?? heldItemEffectAfterBurnPoisonIconLead(events, index) ?? heldItemEffectAfterStatusIconLead(events, index, weatherPrevious) ?? heldItemEffectAfterSpeedBoostPrintLead(events, index) ?? heldItemEffectAfterEnd2PrintLead(events, index)
             ?? heldItemEffectAfterEndTurnTailLead(events, index, tickBarRows) ?? heldItemEffectAfterPrintLead(events, index) ?? heldItemEffectAfterAsleepLead(events, index) ?? heldItemEffectAfterYawnSleepLead(events, index) ?? heldItemEffectAfterItemHealLead(events, index) ?? baseLead
         : baseLead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && events[index - 1]?.provenance?.sourceLabel === "BattleScript_RainContinuesOrEnds" && heldItemEffectAfterEndTurnTailLead(events, index) !== null
           ? heldItemEffectAfterEndTurnTailLead(events, index)!

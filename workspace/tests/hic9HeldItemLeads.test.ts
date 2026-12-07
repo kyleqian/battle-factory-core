@@ -1,10 +1,10 @@
-// hic9: held-item heal leads (Scene ON): after a Wrap tick the Burn tick lead 10 (labs hic9-wrap-{plr,foe}-on); after a paralysis secondary effect's status icon the burn / poison lead 12 (lab hic9-para-plr-on; T2G s5663 d40, s9420 d6).
+// hic9: held-item heal leads (Scene ON): after a White Herb restore the end-turn berry lead 8 (labs hic9-herb-{plr,foe}-on; T2O s9300 d7, T2J s4649 d0); after a Wrap tick the Burn tick lead 10 (labs hic9-wrap-{plr,foe}-on); after a paralysis secondary effect's status icon the burn / poison lead 12 (lab hic9-para-plr-on; T2G s5663 d40, s9420 d6).
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import "../src/engine/monPicPixelsInstall.ts";
 import { createInitialState, tick } from "../src/engine/core.ts";
 import { traceAdvances } from "../tools/compare/traceReplay.ts";
-import { HELD_ITEM_EFFECT_AFTER_BURN_POISON_ICON_LEAD_FRAMES, HELD_ITEM_EFFECT_AFTER_TURN_DMG_LEAD_FRAMES } from "../src/engine/battleResolutionPresentation.ts";
+import { HELD_ITEM_EFFECT_AFTER_BURN_POISON_ICON_LEAD_FRAMES, HELD_ITEM_EFFECT_AFTER_TURN_DMG_LEAD_FRAMES, HELD_ITEM_EFFECT_AFTER_WHITE_HERB_ITEM_LEAD_FRAMES } from "../src/engine/battleResolutionPresentation.ts";
 
 const appTracePath = "../tools/compare/appTrace.ts";
 const { labBackedStage } = (await import(/* @vite-ignore */ appTracePath)) as {
@@ -47,5 +47,15 @@ describe("hic9: berry after a Wrap tick (Scene ON)", () => {
     const rows = commandStarts(name, "on", seed, true);
     expect(rows.get("0.14")).toEqual({ type: "general-animation", start: 1914 });
     expect(rows.get("0.15")).toEqual({ type: "message", start: 2138 });
+  });
+});
+
+describe("hic9: end-turn berry after a White Herb restore (Scene ON)", () => {
+  it("the lead is 8", () => {
+    expect(HELD_ITEM_EFFECT_AFTER_WHITE_HERB_ITEM_LEAD_FRAMES).toBe(8);
+  });
+  it.each([["hic9-herb-plr-on", 1324], ["hic9-herb-foe-on", 1332]] as const)("%s (engine seed 15): the Sitrus animation starts %i (ROM first SE 152 1341 / 1349, the carried -1; the 15-row lead gave +6)", (name, start) => {
+    const rows = commandStarts(name, "on", 15, true);
+    expect(rows.get("0.18")).toEqual({ type: "general-animation", start });
   });
 });
