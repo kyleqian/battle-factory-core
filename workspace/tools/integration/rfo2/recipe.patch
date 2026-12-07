@@ -1,0 +1,274 @@
+diff --git a/workspace/src/animation/roar.ts b/workspace/src/animation/roar.ts
+index cf3542653..30ebd9ec2 100644
+--- a/workspace/src/animation/roar.ts
++++ b/workspace/src/animation/roar.ts
+@@ -12,7 +12,7 @@ export interface RoarAttackerTransform {
+ 
+ export interface RoarState {
+   readonly active: boolean;
+-  readonly frameCount: 99 | 104;
++  readonly frameCount: number;
+   readonly noiseLineLoaded: boolean;
+   readonly attackerInMonBg: boolean;
+   readonly alpha: Readonly<{ eva: 8; evb: 8 }> | null;
+@@ -40,6 +40,13 @@ export const ROAR_SCALE_LAST_AGE = 25;
+ export const ROAR_FIRST_WAVE_AGE = 7;
+ export const ROAR_SECOND_WAVE_AGE = 24;
+ export const ROAR_SLIDE_TASK_AGE = 46;
++/** The calibrated player-attacker body (99 rows) slides a foe whose front-idle rest x2 is 1 (RAPID_H_HOPS: Rattata, Onix). */
++export const ROAR_PLAYER_CALIBRATED_TARGET_X2 = 1;
++
++/** rfo2: AnimTask_SlideOffScreen's step count for a foe at x 176 starting at `x2` (+2 per frame until x2 + x > 272). */
++export function roarFoeSlideSteps(targetRestX2: number): number {
++  return Math.floor((96 - targetRestX2) / 2) + 1;
++}
+ 
+ function roarNoiseWave(
+   age: number,
+@@ -95,9 +102,12 @@ export function roarAtAge(
+   age: number,
+   side: HowlSide,
+   attackerCoord: Readonly<{ x: number; y: number }>,
++  /** rfo2: a player attacker's foe target's x2 when the slide task starts (absent = the calibrated x2 1 body). */
++  targetRestX2: number = ROAR_PLAYER_CALIBRATED_TARGET_X2,
+ ): RoarState {
+   const frameCount = side === "player"
+     ? ROAR_PLAYER_FRAME_COUNT
++      + roarFoeSlideSteps(targetRestX2) - roarFoeSlideSteps(ROAR_PLAYER_CALIBRATED_TARGET_X2)
+     : ROAR_OPPONENT_FRAME_COUNT;
+   const cleanupStart = frameCount - 5;
+   const targetDirection = side === "player" ? 1 : -1;
+diff --git a/workspace/src/animation/sceneOnPresentation.ts b/workspace/src/animation/sceneOnPresentation.ts
+index 1634f101c..7cecb5fa6 100644
+--- a/workspace/src/animation/sceneOnPresentation.ts
++++ b/workspace/src/animation/sceneOnPresentation.ts
+@@ -10452,6 +10452,9 @@ export function sceneOnRoarView(
+       state.age,
+       state.config.attacker.geometry.side,
+       state.config.attacker.geometry.battlePositionCenter,
++      state.config.attacker.geometry.side === "player"
++        ? sceneOnBattlerFrontIdleRest(state.config.target).x2
++        : undefined,
+     ),
+   };
+ }
+diff --git a/workspace/src/engine/battleResolutionPresentationRender.ts b/workspace/src/engine/battleResolutionPresentationRender.ts
+index 0e0fa4ee2..17988f51d 100644
+--- a/workspace/src/engine/battleResolutionPresentationRender.ts
++++ b/workspace/src/engine/battleResolutionPresentationRender.ts
+@@ -1623,23 +1623,23 @@ export function cmdEndSeWaitRuleApplies(request: BattleMoveAnimationRequest): bo
+ // The duration is read many times per row (moveBodyExtraRows walks every command): cached per (request, field, body class, use).
+ const END_SE_WAIT_CACHE = new WeakMap<BattleMoveAnimationRequest, WeakMap<BattleResolutionDisplayedField, Map<string, number>>>();
+ export function liveMoveEndSeWaitRows(
+-  request: BattleMoveAnimationRequest, field: BattleResolutionDisplayedField, bodyClass: LiveMoveTimingBody = "first", moveUse?: number,
++  request: BattleMoveAnimationRequest, field: BattleResolutionDisplayedField, bodyClass: LiveMoveTimingBody = "first", x2Input?: LiveMoveBattlerX2Input,
+ ): number {
+   if (!cmdEndSeWaitRuleApplies(request)) return 0;
+   let byField = END_SE_WAIT_CACHE.get(request);
+   if (byField === undefined) END_SE_WAIT_CACHE.set(request, byField = new WeakMap());
+   let byKey = byField.get(field);
+   if (byKey === undefined) byField.set(field, byKey = new Map());
+-  const key = `${bodyClass}|${moveUse ?? ""}`;
++  const key = `${bodyClass}|${x2Input?.moveUse ?? ""}|${x2Input?.zeroed.join(",") ?? ""}`;
+   let rows = byKey.get(key);
+-  if (rows === undefined) byKey.set(key, rows = liveMoveEndSeWaitRowsOf(request, field, bodyClass, moveUse));
++  if (rows === undefined) byKey.set(key, rows = liveMoveEndSeWaitRowsOf(request, field, bodyClass, x2Input));
+   return rows;
+ }
+ function liveMoveEndSeWaitRowsOf(
+-  request: BattleMoveAnimationRequest, field: BattleResolutionDisplayedField, bodyClass: LiveMoveTimingBody, moveUse: number | undefined,
++  request: BattleMoveAnimationRequest, field: BattleResolutionDisplayedField, bodyClass: LiveMoveTimingBody, x2Input: LiveMoveBattlerX2Input | undefined,
+ ): number {
+   if (liveSubstituteSwapApplies(request, field) === true) return 0;
+-  const live = liveMoveAnimationDuration(request, field, bodyClass, moveUse);
++  const live = liveMoveAnimationDuration(request, field, bodyClass, x2Input);
+   if (live === null) return 0;
+   const inputs = moveSourceFieldInputs(request, field);
+   const ops = variantOf(request.moveId, request.turn, request.attacker === 0 ? 0 : 1, {
+@@ -1763,7 +1763,7 @@ function presentedBodyLead(command: Extract<BattleResolutionPresentationCommand,
+ export function moveBodyExtraRows(state: BattleResolutionPresentationState, includeCurrent: boolean): number {
+   const field = currentCommandField(state);
+   const bodyClass = liveMoveTimingBodyOf(state.liveMoveSpriteOrderInput);
+-  const moveUse = state.liveMoveBattlerX2Input?.moveUse;
++  const x2Input = state.liveMoveBattlerX2Input;
+   let extra = 0;
+   for (let s = 0; s <= state.segmentIndex; s += 1) {
+     const commands = state.segments[s]!.commands;
+@@ -1771,8 +1771,8 @@ export function moveBodyExtraRows(state: BattleResolutionPresentationState, incl
+     for (let c = 0; c < end; c += 1) {
+       const command = commands[c]!;
+       if (command.type !== "move-animation" || (command.timing.bodyLeadFrames ?? 0) === 0) continue;
+-      extra += battleResolutionCommandDuration(command, field, bodyClass, moveUse)
+-        - battleResolutionCommandDuration(withoutBodyLead(command), field, bodyClass, moveUse);
++      extra += battleResolutionCommandDuration(command, field, bodyClass, x2Input)
++        - battleResolutionCommandDuration(withoutBodyLead(command), field, bodyClass, x2Input);
+     }
+   }
+   return extra;
+@@ -1793,15 +1793,15 @@ export function hitBodyLeadIsDurationNeutral(state: BattleResolutionPresentation
+   if (body === undefined || (body.timing.bodyLeadFrames ?? 0) === 0) return false;
+   const field = currentCommandField(state);
+   const bodyClass = liveMoveTimingBodyOf(state.liveMoveSpriteOrderInput);
+-  const moveUse = state.liveMoveBattlerX2Input?.moveUse;
+-  return battleResolutionCommandDuration(body, field, bodyClass, moveUse) === battleResolutionCommandDuration(withoutBodyLead(body), field, bodyClass, moveUse);
++  const x2Input = state.liveMoveBattlerX2Input;
++  return battleResolutionCommandDuration(body, field, bodyClass, x2Input) === battleResolutionCommandDuration(withoutBodyLead(body), field, bodyClass, x2Input);
+ }
+ 
+ /** hpd4: the presented move-animation command's duration on the pre-lead clock (what liveMoveSourceAge's lastAge reads), for sounds scheduled from its start. */
+ export function presentedMoveDurationOnSoundClock(state: BattleResolutionPresentationState): number | null {
+   const command = state.segments[state.segmentIndex]?.commands[state.commandIndex];
+   if (command === undefined || command.type !== "move-animation") return null;
+-  return battleResolutionCommandDuration(withoutBodyLead(command), currentCommandField(state), liveMoveTimingBodyOf(state.liveMoveSpriteOrderInput), state.liveMoveBattlerX2Input?.moveUse);
++  return battleResolutionCommandDuration(withoutBodyLead(command), currentCommandField(state), liveMoveTimingBodyOf(state.liveMoveSpriteOrderInput), state.liveMoveBattlerX2Input);
+ }
+ 
+ /**
+@@ -1829,7 +1829,7 @@ export function liveMoveSourceAge(
+   const soundShift = lse2BodySoundAgeShift(command.animation.moveId, soundLead, precedingStatRows);
+   const age = state.lifecycle.phaseElapsed - seGate - pre - soundShift + (command.timing.soundAgeLeadFrames ?? 0);
+   // aud260: the age of the command's last presenting row (the command completes when phaseElapsed + 1 >= its duration), for the sound-only tail past the window.
+-  const duration = battleResolutionCommandDuration(withoutBodyLead(command), field, liveMoveTimingBodyOf(state.liveMoveSpriteOrderInput), state.liveMoveBattlerX2Input?.moveUse);
++  const duration = battleResolutionCommandDuration(withoutBodyLead(command), field, liveMoveTimingBodyOf(state.liveMoveSpriteOrderInput), state.liveMoveBattlerX2Input);
+   const lastAge = duration - 1 - seGate - pre - soundShift + (command.timing.soundAgeLeadFrames ?? 0);
+   // snd3: Sing's geometry-derived ROM body (gAnimScriptActive rise .. first inactive row, liveSingBodyRows), read only by the quiet-BGM restore row.
+   const request = command.animation;
+@@ -1946,7 +1946,7 @@ function liveMoveUniversalRowAge(
+   const age = Math.max(0, state.lifecycle.phaseElapsed - seGate - rows.pre - liveMoveIdleLeadRows(request, field));
+   if (rows.post === 0 && scriptTail === 0 && !holdHitTail) return age;
+   const live = liveMoveAnimationDuration(request, field, liveMoveTimingBodyOf(state.liveMoveSpriteOrderInput),
+-    state.liveMoveBattlerX2Input?.moveUse);
++    state.liveMoveBattlerX2Input);
+   return live === null ? age : Math.min(age, live - 1);
+ }
+ 
+@@ -2076,8 +2076,8 @@ export function battleResolutionCommandDuration(
+   field: BattleResolutionDisplayedField,
+   // The presented move body's order-host body class (liveMoveTimingBodyOf; d4later body-keyed D4 phases); default the first body.
+   bodyClass: LiveMoveTimingBody = "first",
+-  // tmr136: the presented move body's use ordinal in the battle (the x2 history host's LiveMoveBattlerX2Input.moveUse; absent = unknown).
+-  moveUse?: number,
++  // The x2 history host's LiveMoveBattlerX2Input: tmr136 use ordinal (moveUse; absent = unknown) and rfo2 zeroed sides (Roar slide length).
++  x2Input?: LiveMoveBattlerX2Input,
+ ): number {
+   switch (command.type) {
+     case "message":
+@@ -2089,14 +2089,14 @@ export function battleResolutionCommandDuration(
+         messageCommandTypedRows(command),
+       ) + command.timing.holdFrames;
+     case "move-animation": {
+-      const live = command.animation ? liveMoveAnimationDuration(command.animation, field, bodyClass, moveUse) : null;
++      const live = command.animation ? liveMoveAnimationDuration(command.animation, field, bodyClass, x2Input) : null;
+       // sgs134: + HandleMoveAnimation's IsBattleSEPlaying rows (seGateFrames: a multi-hit move's 2nd+ hit).
+       const seGate = command.timing.seGateFrames ?? 0;
+       if (live === null) return seGate + command.timing.minimumFrames;
+       const rows = liveMoveUniversalRows(command.animation!, field);
+       // hit1: + Cmd_end's IsSEPlaying rows after the body (liveMoveEndSeWaitRows), before the post rows.
+       return seGate + (command.timing.scriptLeadFrames ?? 0) + presentedBodyLead(command, field) + rows.pre
+-        + liveMoveIdleLeadRows(command.animation!, field) + live + liveMoveEndSeWaitRows(command.animation!, field, bodyClass, moveUse)
++        + liveMoveIdleLeadRows(command.animation!, field) + live + liveMoveEndSeWaitRows(command.animation!, field, bodyClass, x2Input)
+         + (command.timing.chargeBodyPostTrim === true ? 0 : rows.post) + liveMoveScriptTailFrames(command.timing, command.animation!, field) + liveMoveHitTailRows(command, field)
+         - liveMoveStaticTrailTrimRows(command.animation!, field);
+     }
+@@ -2179,7 +2179,7 @@ export function isBattleResolutionCommandComplete(
+       field = applyCompletedCommand(field, segment.commands[index]!);
+     }
+     duration = battleResolutionCommandDuration(command, field, liveMoveTimingBodyOf(state.liveMoveSpriteOrderInput),
+-      state.liveMoveBattlerX2Input?.moveUse);
++      state.liveMoveBattlerX2Input);
+   } catch (error) {
+     recordContainedPresentationError("duration", command.type, error, presentationCommandDetail(state));
+     markPresentationCommandDegraded(command, 1);
+@@ -2931,8 +2931,8 @@ export function createBattleResolutionPresentationRenderView(
+       // run, cleanup included: the ROM shows the field as the script left it, not the body's last row (Metal Claw: the ROM's wait rows
+       // are the plain field, its last body row still has the effect). The effect keeps the last body age (`afterScript`).
+       const bodyClass = liveMoveTimingBodyOf(state.liveMoveSpriteOrderInput);
+-      const endWait = liveMoveEndSeWaitRows(command.animation, field, bodyClass, state.liveMoveBattlerX2Input?.moveUse);
+-      const live = endWait > 0 ? liveMoveAnimationDuration(command.animation, field, bodyClass, state.liveMoveBattlerX2Input?.moveUse) : null;
++      const endWait = liveMoveEndSeWaitRows(command.animation, field, bodyClass, state.liveMoveBattlerX2Input);
++      const live = endWait > 0 ? liveMoveAnimationDuration(command.animation, field, bodyClass, state.liveMoveBattlerX2Input) : null;
+       const bodyAge = state.lifecycle.phaseElapsed - pre - lead;
+       const afterScript = live !== null && bodyAge >= live;
+       if (afterScript) cmdEndSeWaitRow = bodyAge < live + endWait;
+diff --git a/workspace/src/engine/liveMoveAnimation.ts b/workspace/src/engine/liveMoveAnimation.ts
+index 25ec425e6..d38495082 100644
+--- a/workspace/src/engine/liveMoveAnimation.ts
++++ b/workspace/src/engine/liveMoveAnimation.ts
+@@ -678,6 +678,22 @@ function liveBattlersRestFree(art: ReturnType<typeof createBattleCommandFieldArt
+   });
+ }
+ 
++/**
++ * rfo2: MOVE_ROAR's rows. Move_ROAR ends with `createvisualtask AnimTask_SlideOffScreen, 2, ANIM_TARGET, 2` after `delay 20` (the task starts at
++ * body age 46); each frame does `x2 += 2` toward the screen edge and the task (and so the script) ends once `x2 + x` is outside [-32, 272]
++ * (battle_anim_mon_movement.c:691-745). The slide starts from the target's x2 at that moment: the foe's front-idle rest (a front animation
++ * function's residual, Anim_RapidHorizontalHops leaves 1 and every other species 0; the x2 history may have zeroed it) so the foe (x 176, +x)
++ * runs floor((96 - x2) / 2) + 1 steps and the player target (x 72, rest 0, -x) 53. The calibrated bodies are the x2 = 1 foe (99 rows) and the
++ * player target (104); an x2 = 0 foe (all but Rattata / Onix) runs one more row (rfo1 labs, ROM-measured 99 vs 98 active rows).
++ */
++const ROAR_PLAYER_ATTACKER_ROWS_AT_REST_1 = 99, ROAR_OPPONENT_ATTACKER_ROWS = 104;
++function liveRoarRows(request: BattleMoveAnimationRequest, field: BattleResolutionDisplayedField | undefined, x2Input: LiveMoveBattlerX2Input | undefined): number {
++  if (request.attacker !== 0) return ROAR_OPPONENT_ATTACKER_ROWS;
++  if (field === undefined) return ROAR_PLAYER_ATTACKER_ROWS_AT_REST_1;
++  const x2 = liveBattlerAnchors("opponent", createBattleCommandFieldArtView(field), x2Input).frontIdleRest.x2;
++  return ROAR_PLAYER_ATTACKER_ROWS_AT_REST_1 + Math.floor((96 - x2) / 2) - Math.floor((96 - 1) / 2);
++}
++
+ /**
+  * Raw source anchors for one live battler. Per-move side corrections (Disable
+  * -8, Rest -16, ...) stay in each adapter. Sources, pokeemerald:
+@@ -1179,12 +1195,12 @@ export const LIVE_TURN_TRAP_BODY_ROWS: Readonly<Record<number, number>> = Object
+  */
+ export function liveMoveAnimationDuration(
+   request: BattleMoveAnimationRequest, field?: BattleResolutionDisplayedField, bodyClass: LiveMoveTimingBody = "first",
+-  /** tmr136: the body's use ordinal in the battle (LiveMoveBattlerX2Input.moveUse; absent = unknown): use-keyed D4 phases (Smokescreen). */
+-  moveUse?: number,
++  /** tmr136: moveUse = the body's use ordinal in the battle (absent = unknown): use-keyed D4 phases (Smokescreen). rfo2: zeroed = the Roar target's slide start. */
++  x2Input?: LiveMoveBattlerX2Input,
+ ): number | null {
+   // contain209 (presentationContainment.ts): live adapter selection is presentation-only; a throw declines the body.
+   try {
+-    return liveMoveAnimationDurationOf(request, field, bodyClass, moveUse);
++    return liveMoveAnimationDurationOf(request, field, bodyClass, x2Input);
+   } catch (error) {
+     recordContainedPresentationError("adapter", "move-animation", error, `move ${request.moveId} attacker ${request.attacker}`);
+     return null;
+@@ -1224,7 +1240,7 @@ function clearMonBgTailWindow(lastPictureWindow: number): number {
+ 
+ function liveMoveAnimationDurationOf(
+   request: BattleMoveAnimationRequest, field: BattleResolutionDisplayedField | undefined, bodyClass: LiveMoveTimingBody,
+-  moveUse: number | undefined,
++  x2Input: LiveMoveBattlerX2Input | undefined,
+   // apx210: set when the move switch falls through to `default` (liveMoveAnimationDurationCaseMissing).
+   noCase?: { hit: boolean },
+ ): number | null {
+@@ -1244,7 +1260,7 @@ function liveMoveAnimationDurationOf(
+   }
+   if (field !== undefined && liveSubstituteSwapApplies(request, field) === true) {
+     const bodyField = substituteSwapBodyField(field, request.attacker === 0 ? 0 : 1);
+-    const body = liveMoveAnimationDurationOf(request, bodyField, bodyClass, moveUse, noCase);
++    const body = liveMoveAnimationDurationOf(request, bodyField, bodyClass, x2Input, noCase);
+     return body === null ? null
+       : substituteSwapCompositeDuration(request.attacker === 0 ? "player" : "opponent", substituteSwapBodyFraming(request.moveId, body, request, bodyField).rows);
+   }
+@@ -1332,7 +1348,7 @@ function liveMoveAnimationDurationOf(
+     case 106: return 101; // Harden source body through its final blend row.
+     // smokescreenAtAge: active through 123. tmr136 (faithful timing, liveMoveTimingPolicy.ts 108): the battle's first Smokescreen is the
+     // 124-row no-lag phase, later ones the 125-row lag phase; an unknown use (no x2 history host, events unseen) keeps 125.
+-    case 108: return liveMoveTimingBodyRows(108, undefined, "first", liveMoveTimingUseOf(moveUse)) ?? 125;
++    case 108: return liveMoveTimingBodyRows(108, undefined, "first", liveMoveTimingUseOf(x2Input?.moveUse)) ?? 125;
+     case 109: return CONFUSE_RAY_FRAME_COUNT;
+     // Script activation through the two inactive controller displays after
+     // resource destruction. The following success printer starts next.
+@@ -1483,7 +1499,10 @@ function liveMoveAnimationDurationOf(
+       const counter = request.rolloutCounter ?? 0;
+       return [167, 167, 161, 153, 145][counter - 1] ?? null;
+     }
+-    case 46: return request.attacker === 0 ? 99 : 104; // Roar 252..350 / 219..322 (cry timing differs by side; prep11 s0.2).
++    // Roar 252..350 / 219..322 (cry timing differs by side; prep11 s0.2). rfo2: the body ends with AnimTask_SlideOffScreen on the target
++    // (x2 += 2 per frame from age 46 until x2 + x leaves [-32, 272]), so it runs one row longer per 2 px the target's start x2 is closer
++    // to the screen edge: 99 / 104 rows are the x2 = 1 foe (RAPID_H_HOPS rest: Rattata, Onix) / the player target at rest 0.
++    case 46: return liveRoarRows(request, field, x2Input);
+     case 18: return 83; // Whirlwind 222..304 / 316..398 (prep11 s0.2).
+     case 278: return 203; // Recycle 2193..2395 / 2589..2791 (prep11 s0.2).
+     case 169: return 207; // Spider Web 220..426 / 219..425.
