@@ -3162,6 +3162,8 @@ function actionTransitionPauseFrames(
       if (wait === undefined) return null;
       anchorExecution += wait;
       if (!sceneOn && anchor.payload.messageId === "STRINGID_PKMNFASTASLEEP") anchorRows = ASLEEP_ANCHOR_SCENE_OFF_ROWS;
+      // pz1 (ROM labs wsh1-fb-off, pz1-fbcrit-s2-off, T2G s7943 d17): Scene OFF's Focus Band print holds FOCUS_BAND_OFF_HOLD_TO_PRINT_ROWS longer (the controller's MoveEnd stays exact), so the next action's head starts that late: the used print ran 5 rows late.
+      if (!sceneOn && anchor.provenance?.sourceLabel === "BattleScript_FocusBandActivates") anchorRows -= FOCUS_BAND_OFF_HOLD_TO_PRINT_ROWS;
     }
   }
   let presented = 0;
@@ -4339,6 +4341,21 @@ function heldItemAfterStatDropPrint(events: readonly BattleKernelSemanticEvent[]
   while (before >= 0 && events[before]!.provenance?.sourceLabel === "BattleScript_MoveEnd") before -= 1;
   const label = before >= 0 && events[before]!.payload.kind === "message" ? events[before]!.provenance?.sourceLabel : undefined;
   return label === "BattleScript_SAtkDown2" || label === "BattleScript_StatDown";
+}
+/**
+ * pz1 (ROM lab pz1-fbcrit-s2-off, T2G s7065 d7 Brick Break's own critmessage / s7943 d17; Scene OFF): a Focus Band activation right behind a critical-hit print (`critmessage; waitmessage LONG`, then Cmd_resultmessage's
+ * BattleScript_FocusBandActivates) prints 116 rows after the crit print (battle_script_commands.c:2047, battle_scripts_1.s:4390: the script's Pausex20 is 35 rows). The crit's message command already holds
+ * its waitmessage retries (WAITMESSAGE_LONG_HOLD_FRAMES), which the kernel's executions since the crit print count again: the hold ran 60 rows long (lab FB print 1091 vs ROM 1031; the windows' second animation).
+ */
+export const FOCUS_BAND_AFTER_CRIT_OFF_PAUSE_EARLY_ROWS = 60;
+function focusBandAfterCritMessage(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  if (events[index]!.provenance?.sourceLabel !== "BattleScript_FocusBandActivates") return false;
+  for (let back = index - 1; back >= 0; back -= 1) {
+    const payload = events[back]!.payload;
+    if (payload.kind === "message") return events[back]!.provenance?.opcodeName === "B_SCR_OP_CRITMESSAGE" && payload.messageId === "STRINGID_CRITICALHIT";
+    if (payload.kind === "hp-change" || payload.kind === "animation" || payload.kind === "status-animation") return false;
+  }
+  return false;
 }
 function heldItemEffectOffHoldFrames(
   events: readonly BattleKernelSemanticEvent[],
@@ -9882,6 +9899,9 @@ export function projectBattleResolutionCommands(
         }
         if (heldItemHold !== null && berryCureAfterSleepIconExecutions(events, index) !== null) {
           heldItemHold = Math.max(1, heldItemHold - BERRY_CURE_AFTER_SLEEP_OFF_PAUSE_EARLY_ROWS);
+        }
+        if (heldItemHold !== null && focusBandAfterCritMessage(events, index)) {
+          heldItemHold = Math.max(1, heldItemHold - FOCUS_BAND_AFTER_CRIT_OFF_PAUSE_EARLY_ROWS);
         }
         if (heldItemHold !== null && wishHealAfterFailedPrint(events, index)) {
           heldItemHold += WISH_HEAL_AFTER_FAILED_PRINT_OFF_ROWS;
