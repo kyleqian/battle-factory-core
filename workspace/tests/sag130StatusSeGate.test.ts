@@ -16,7 +16,7 @@ import {
   createFactoryRoundBattleOrchestrator,
 } from "../src/engine/factoryRoundBattleOrchestrator";
 import { liveMoveRandom2PlanContextAt } from "../src/engine/battleResolutionPresentationRender";
-import { HP_SETEFFECTWITHCHANCE_BURN_FREEZE_TAIL_FRAMES, STATUS_ANIMATION_ADDED_ROWS } from "../src/engine/battleResolutionPresentation";
+import { HP_SETEFFECTWITHCHANCE_BURN_FREEZE_TAIL_FRAMES, STATUS_ANIMATION_ADDED_ROWS, YAWN_SLEEP_PRINT_EXTRA_ROWS } from "../src/engine/battleResolutionPresentation";
 import { seg127StatusSeGateFromEvents } from "../src/engine/seg127StatusSeGate";
 import { createPresentationRngSession } from "../src/engine/presentationRngHost";
 import { tickLiveMovePresentationRngSession } from "../src/engine/liveMovePresentationRng";
@@ -125,7 +125,7 @@ const frames = (c: any) => (c.timing?.minimumFrames ?? 0) + (c.timing?.holdFrame
 const shape = (c: any) => `${c.type}:${c.type === "message" ? c.messageId ?? "" : ""}:${c.type === "move-animation" || c.type === "status" ? "" : frames(c)}`;
 const ANCHOR_TYPES = new Set(["status", "message", "hp", "stat", "status-icon"]);
 type Anchor = { k: number; animation: string; side: "player" | "opponent"; path: string; gateFlag: boolean; gate: number;
-  gatePath: string | null; length: number; on: number; off: number; orderOk: boolean };
+  gatePath: string | null; seGate: number; length: number; on: number; off: number; orderOk: boolean };
 
 // prz2 (prz1 recipe, docs/aud251-s11-scoreboard-refresh.md "prz1"; ROM rows T2 ON s165 si41 / si43, s3738 si93, s5569 si39 for the head, s2741 si5, s2230 si3 / si7 and lab chs1-prz-short-on for the hp tail): two Scene ON-only
 // frames the status-SE gate does not care about: BattleScript_MoveUsedIsParalyzed's head print holds 64 + 1 (OFF 64, cnp1: ROM lab fsk1-par-sand-foe-off), and the hp of a neutral hit before BattleScript_MoveEffectParalysis has no 28-row floor but bar + 1 + tail 7
@@ -229,7 +229,7 @@ function anchors(seed: number): { anchors: Anchor[]; unanchored: number; offAnim
     }
     out.push({
       k, animation: c.animation, side: c.battler === 0 ? "player" : "opponent", path, gateFlag: path === "inflicted" && damaged,
-      gate: rule?.gate ?? 0, gatePath: rule?.path ?? null, length: c.timing.minimumFrames, orderOk,
+      gate: rule?.gate ?? 0, gatePath: rule?.path ?? null, seGate: c.timing.seGateFrames ?? 0, length: c.timing.minimumFrames, orderOk,
       on: on.slice(left, right).reduce((sum, x) => sum + frames(x.c), 0), off: offSpan.reduce((sum, x) => sum + frames(x.c), 0),
     });
   });
@@ -268,18 +268,23 @@ describe("sag130: the IsBattleSEPlaying gate in production (census routes, Scene
       for (const a of list) {
         total += 1;
         const o = open.get(a.k);
+        // slp3: the Yawn animation's print is YAWN_SLEEP_PRINT_EXTRA_ROWS later than the table's rows, and a Yawn after the end-turn sandstorm tick carries the tick-derived gate
+        // (WEATHER_TICK_YAWN_TAIL_FRAMES, tests/slp3YawnAfterWeatherTick.test.ts), not seg127's fixed-rows projection (which stays the receipts' model): read from the command.
+        const yawn = a.gatePath === "yawn";
+        const gate = yawn ? a.seGate : a.gate;
+        const extra = yawn ? YAWN_SLEEP_PRINT_EXTRA_ROWS : 0;
         if (o !== undefined) {
           expect([a.animation, a.side, a.gatePath], `seed ${seed} #${a.k}`).toEqual([o.anim, o.side, o.cls]);
-          expect(a.gate, `seed ${seed} #${a.k} ${o.cls} ${o.anim}: production gate == seg127's census projection`).toBe(o.gate);
-        } else {
+          if (!yawn) expect(a.gate, `seed ${seed} #${a.k} ${o.cls} ${o.anim}: production gate == seg127's census projection`).toBe(o.gate);
+        } else if (!yawn) {
           expect(a.gate, `seed ${seed} #${a.k}: not an open receipt -> gate 0`).toBe(0);
         }
         expect(a.orderOk, `${seed} ${a.animation} ${a.path}`).toBe(true);
-        expect(a.length, `${seed} #${a.k} ${a.animation}`).toBe(a.gate + ROWS[a.animation]! + cfa1PreMoveConfusionRows(a) + tnl1MoveInflictedRows(a));
-        expect(a.on - a.off, `${seed} #${a.k} ${a.animation} ${a.side} ${a.path}`).toBe(a.gate + ROWS[a.animation]! + cfa1PreMoveConfusionRows(a) + tnl1MoveInflictedRows(a));
-        if (a.gate === 0) continue;
+        expect(a.length, `${seed} #${a.k} ${a.animation}`).toBe(gate + ROWS[a.animation]! + cfa1PreMoveConfusionRows(a) + tnl1MoveInflictedRows(a) + extra);
+        expect(a.on - a.off, `${seed} #${a.k} ${a.animation} ${a.side} ${a.path}`).toBe(gate + ROWS[a.animation]! + cfa1PreMoveConfusionRows(a) + tnl1MoveInflictedRows(a) + extra);
+        if (gate === 0) continue;
         // sa125's gate-0 rule: short by exactly the gate on every gated anchor
-        expect(a.on - a.off - ROWS[a.animation]!, `${seed} #${a.k}`).toBe(a.gate + tnl1MoveInflictedRows(a));
+        expect(a.on - a.off - ROWS[a.animation]!, `${seed} #${a.k}`).toBe(gate + tnl1MoveInflictedRows(a) + extra);
         gatedTotal += 1;
         gateFrames += a.gate;
         const key = `${a.gatePath}|${a.animation}|${a.side}`;
