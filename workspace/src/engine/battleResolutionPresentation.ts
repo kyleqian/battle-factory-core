@@ -2711,7 +2711,9 @@ const END_TURN_PRINT_AFTER_PRINT_ROWS = 5;
 const END_TURN_PRINT_AFTER_PRINT_LABELS: ReadonlySet<string> = new Set([...END_TURN_PRINT_SCRIPTS].filter((l) => l !== "BattleScript_DamagingWeatherLoop"));
 // ofb2: BattleScript_WishComesTrue ends on `printstring REGAINEDHEALTH; waitmessage 64; end2` like the other end-turn prints, so the next end-turn print (the weather tick) also starts 5 rows after that hold:
 // ROM wsh4-s20-off / s50-off WishComesTrue+0x23 3865 -> DamagingWeatherContinues+0x5 3957 (engine 3952, -5), the same -5 relative to the cast in wsh4-s{20,50}-on.
-const END_TURN_PRINT_PREVIOUS_SCRIPTS: ReadonlySet<string> = new Set([...END_TURN_PRINT_SCRIPTS, "BattleScript_SafeguardEnds", WISH_SCRIPT]);
+// pz1 (ROM lab pz1-wishsand-on, T2G s9034 d20): WishButFullHp ends `printstring HP full; waitmessage B_WAIT_TIME_LONG; end2` the same way, so the weather tick after it starts 5 rows later (ROM -16 -> -11 against the engine).
+const WISH_BUT_FULL_HP_SCRIPT = "BattleScript_WishButFullHp";
+const END_TURN_PRINT_PREVIOUS_SCRIPTS: ReadonlySet<string> = new Set([...END_TURN_PRINT_SCRIPTS, "BattleScript_SafeguardEnds", WISH_SCRIPT, WISH_BUT_FULL_HP_SCRIPT]);
 function endTurnPrintFollowsEndTurnPrint(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
   const previous = events[index - 1];
   return previous?.payload.kind === "message" && previous.provenance?.sourceLabel !== undefined
@@ -3091,7 +3093,8 @@ function actionTransitionPauseFrames(
     if (next < e1 && event.payload.kind === "set-battler-pp-data" && used === null) continue;
     // rcg1: Struggle's `BattleScript_EffectRecoil` runs `incrementgamestat GAME_STAT_USED_STRUGGLE` (no draw) before its used print.
     if (next < e1 && event.payload.kind === "game-stat-increment" && used === null) continue;
-    const endTurnWeather = event.payload.kind === "message" && END_TURN_PRINT_SCRIPTS.has(event.provenance?.sourceLabel ?? "");
+    const endTurnWeather = event.payload.kind === "message"
+      && (END_TURN_PRINT_SCRIPTS.has(event.provenance?.sourceLabel ?? "") || event.provenance?.sourceLabel === WISH_BUT_FULL_HP_SCRIPT);
     const nextActionChargeOpener = isChargeTurnOpener(event) && event.provenance?.sourceLabel === CHARGE_TURN_SCRIPT;
     if (
       (next >= e1 && !nextActionChargeOpener) || event.payload.kind !== "message"
