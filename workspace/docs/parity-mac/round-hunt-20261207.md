@@ -27,8 +27,7 @@ Re-drive with `probe_fixed.py` (rht6's corrected `read_party_member`, same reque
 
 Raw dump of the reads that decode impossibly (`.integration/evidence/rht7/A/raw.jsonl`, `probe_raw_pp.py`, same wrapper idea as rht6's): the bad read is
 personality 0x470fe09a, key 0x5fc38900, stored checksum 0xc6ca. Words 0..5 of the 48 data bytes are still **encrypted** and words 6..11 are already
-**plain** (`EncryptBoxMon` interrupted by the frame end after 6 words; the attacks substructure, moves 0x013d/0x00ee, PP 3/8/..., sits in the plain
-half). The reader's all-XOR reading sums to the stored checksum too (50890, a 16-bit collision), and it tries all-XOR first, so it decrypted the plain
+**plain** (`EncryptBoxMon` interrupted by the frame end after 6 words; the attacks substructure, moves 0x00ee / 0x013d / 0x013b / 0x0153, PP bytes 03 08 03 12 = the engine's 3/8/3/18, in words 6..8). The reader's all-XOR reading sums to the stored checksum too (50890, a 16-bit collision), and it tries all-XOR first, so it decrypted the plain
 half a second time: the growth substructure (species 57, item 198) came out right, the attacks substructure came out XORed with the key. PP byte 0 is
 right only because the key's low byte is 0; PP 1..3 became 129 / 192 / 77. The other eight dumped reads of the battle are `species None` (re-read by
 `drive_lab`, harmless).
@@ -67,7 +66,7 @@ changes below and no other):
   difference, a state divergence or a later differing battle still keep `needs-worker`. 2041330 -> `reader-artifact`. The bound is global (the diff carries no move id),
   so a collision that leaves every PP <= 64 is not caught; the corrected-reader re-drive remains the check for it.
 - New class `tool-limit`: every battle before the stop matches and the round's error is "no RNG cursor produces personality". 2040872 and 2041198 -> `tool-limit`. Any other engine stop, or a differing earlier battle, stays `needs-worker`.
-- `STRUGGLE_SHARE` 0.40 -> 0.30 (finite long battles measured 0.00..0.25, stalls 0.39..0.90; the 24-hour rule of thumb in the comment is updated). 2041272 ->
+- `STRUGGLE_SHARE` 0.40 -> 0.30 (finite long battles measured 0.00..0.25, stalls 0.39..0.90). 2041272 ->
   `stall`; the nine stalls and five cap artifacts are unchanged. No "both caps hit" class is needed: the stall rule already covers an engine budget or
   a ROM cap.
 - `docs/parity-mac/round-replay.md` "Night triage tool" updated for the three changes.
