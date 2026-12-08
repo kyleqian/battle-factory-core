@@ -20,6 +20,7 @@ def press(slot, wait=1100):
 FIRST = [seg(2, "A"), seg(18), seg(2, "A"), seg(1100)]
 LOCKED = [seg(2, "A"), seg(120)] * 5
 RAIN, SUN, THRASH, SPORE, CONFUSE_RAY, SPLASH, HARDEN, SEISMIC, PETAL = 240, 241, 37, 147, 109, 150, 106, 69, 80
+STUN_SPORE = 78
 def make(player_moves, trace, scene, seed, foe_moves=(HARDEN,) * 4, parties=None):
     d = json.loads(json.dumps(base)); d["profile"] = f"battle-scene-{scene}"; d["seed"] = seed
     d["overrides"] = {"parties": {"player": [mon(143, 50, player_moves, 252)] * 3, "opponent": [mon(143, 50, foe_moves)] * 3}}
@@ -36,6 +37,7 @@ KINDS = {
     "wfs": lambda sc, sd: make([SUN, HARDEN, HARDEN, HARDEN], FIRST + press(1) + press(1) + press(1) + [seg(1500)], sc, sd, foe_moves=(THRASH,) * 4),
     "wok": lambda sc, sd: make([SPORE, CONFUSE_RAY, SPLASH, SPLASH], FIRST + press(1) + press(2) + press(2) + press(2) + press(2) + [seg(1500)], sc, sd),
     "wcn": lambda sc, sd: make([SPORE, HARDEN, SPLASH, SPLASH], FIRST + press(1) + press(1) + press(1) + [seg(1500)], sc, sd),
+    "par": lambda sc, sd: make([STUN_SPORE, HARDEN, HARDEN, HARDEN], FIRST + press(0) + press(0) + press(0) + [seg(1500)], sc, sd, foe_moves=(CONFUSE_RAY,) * 4),
     "snd": lambda sc, sd: make([HARDEN] * 4, FIRST + LOCKED + [seg(250), seg(2, "DOWN"), seg(18), seg(2, "A"), seg(28), seg(2, "A"), seg(1500)], sc, sd, parties=snd_parties),
 }
 if __name__ == "__main__":
