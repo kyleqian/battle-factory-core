@@ -1026,6 +1026,7 @@ import {
   sceneOnEggBombView,
   sceneOnBoneRushView,
   sceneOnBubbleView,
+  sceneOnBideView,
   sceneOnMudSportView,
   sceneOnHeadbuttView,
   sceneOnSubmissionView,
@@ -1322,6 +1323,7 @@ import {
   type SceneOnEggBombConfig,
   type SceneOnBoneRushConfig,
   type SceneOnBubbleConfig,
+  type SceneOnBideConfig,
   type SceneOnMudSportConfig,
   type SceneOnHeadbuttConfig,
   type SceneOnSubmissionConfig,
@@ -23548,6 +23550,37 @@ export function renderSceneOnMovePresentation(
         );
       }
     }
+    return;
+  }
+
+  if (state.config.move === "BIDE") {
+    const view = sceneOnBideView(state as SceneOnMovePresentationState<SceneOnBideConfig>);
+    if (!liveField) {
+      throw new Error("BIDE renders only on the live field");
+    }
+    drawTileBg(
+      fb,
+      battleBg.static.tileset,
+      battleBg.static.tilemap,
+      battleBg.palette,
+    );
+    const attackerIsOpponent = view.attacker.geometry.side === "opponent";
+    const opponentBattler = attackerIsOpponent ? view.attacker : view.target;
+    const playerBattler = attackerIsOpponent ? view.target : view.attacker;
+    const drawBattler = (battler: typeof view.attacker) => {
+      const art = liveSceneOnBattlerArt(battler);
+      const offset = battler.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(battler) : { x2: 0, y2: 0 };
+      const isAttacker = battler === view.attacker;
+      drawSpriteSheet(
+        fb,
+        art.tileset,
+        isAttacker ? blendPaletteToward(art.palette, { r: 255, g: 0, b: 0 }, view.attackerPaletteY) : art.palette,
+        battler.geometry.spriteCorner.x + offset.x2 + (isAttacker ? view.attackerX2 : 0),
+        battler.geometry.spriteCorner.y + offset.y2,
+      );
+    };
+    drawBattler(opponentBattler);
+    drawBattler(playerBattler);
     return;
   }
 

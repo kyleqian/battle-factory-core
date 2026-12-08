@@ -33,6 +33,7 @@ import { clampEffectAtAge, type ClampEffect } from "./clamp.ts";
 import { eggBombEffectAtRow, type EggBombEffect } from "./eggBomb.ts";
 import { boneRushEffectAtRow, type BoneRushEffect } from "./boneRush.ts";
 import { bubbleAtAge, type BubbleState } from "./bubble.ts";
+import { bideSetUpAtAge, type BideSetUpState } from "./bide.ts";
 import { mudSportAtAge, type MudSportState } from "./mudSport.ts";
 import {
   substituteAtAge,
@@ -3105,6 +3106,13 @@ export interface SceneOnBubbleConfig {
   readonly targetPictureOffset: Readonly<{ x: number; y: number }>;
 }
 
+export interface SceneOnBideConfig {
+  readonly move: "BIDE";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+}
+
 export interface SceneOnMudSportConfig {
   readonly move: "MUD_SPORT";
   readonly attacker: SceneOnPresentationBattler;
@@ -4508,6 +4516,7 @@ export type SceneOnMoveConfig =
   | SceneOnEggBombConfig
   | SceneOnBoneRushConfig
   | SceneOnBubbleConfig
+  | SceneOnBideConfig
   | SceneOnMudSportConfig
   | SceneOnHeadbuttConfig
   | SceneOnSubmissionConfig
@@ -4703,6 +4712,7 @@ export interface SceneOnMovePresentationState<
     | SceneOnEggBombConfig
     | SceneOnBoneRushConfig
     | SceneOnBubbleConfig
+    | SceneOnBideConfig
     | SceneOnMudSportConfig
     = SceneOnMoveConfig,
 > {
@@ -5522,6 +5532,12 @@ export interface SceneOnBubbleBeamView extends BubbleBeamState {
 }
 
 export interface SceneOnBubbleView extends BubbleState {
+  readonly age: number;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+}
+
+export interface SceneOnBideView extends BideSetUpState {
   readonly age: number;
   readonly attacker: SceneOnPresentationBattler;
   readonly target: SceneOnPresentationBattler;
@@ -6785,6 +6801,7 @@ export function createSceneOnMovePresentation<
     | SceneOnEggBombConfig
     | SceneOnBoneRushConfig
     | SceneOnBubbleConfig
+    | SceneOnBideConfig
     | SceneOnMudSportConfig
     | SceneOnHeadbuttConfig | SceneOnSubmissionConfig | SceneOnDrillPeckConfig | SceneOnApproxScriptConfig
   | SceneOnBodySlamConfig | SceneOnSlamConfig
@@ -9840,6 +9857,21 @@ export function sceneOnBubbleView(
       state.config.attackerPictureOffset,
       state.config.targetPictureOffset,
     ),
+  };
+}
+
+/** `age=0` is BideSetUp's first accepted window row (the displayed row; no further display lag). */
+export function sceneOnBideView(
+  state: SceneOnMovePresentationState<SceneOnBideConfig>,
+): SceneOnBideView {
+  if (state.config.move !== "BIDE") {
+    throw new Error(`expected BIDE presentation, got ${state.config.move}`);
+  }
+  return {
+    age: state.age,
+    attacker: state.config.attacker,
+    target: state.config.target,
+    ...bideSetUpAtAge(state.age),
   };
 }
 

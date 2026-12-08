@@ -299,6 +299,8 @@ export const LIVE_MOVE_ANIMATION_IDS = Object.freeze([
   198,
   // mtr2: Bubble 145 (six water bubbles and eight pops; METRONOME-only, the T2E seed 9801 decision 99 body).
   145,
+  // mtr3: Bide 117 set-up turn (red blend cycle and ShakeMon2 on the attacker; METRONOME-only, the T2E seed 9801 decision 110 body).
+  117,
   // mtr2: Mud Sport 300 (the Splash hops and the thrown mud; METRONOME-only, the T2E seed 9842 decision 5 body).
   300,
   // prep29 R1 (docs/next-adapters-prep29.md B.1): Bonemerang, both hit bodies (hit 1 first body, hit 2 after hit 1 through the lent order).
@@ -1317,6 +1319,7 @@ function liveMoveAnimationDurationOf(
     case 42: return 93; // Pin Missile's complete source pointer body.
     case 43: return 70; // Leer source body through its last ShakeMon2 row.
     case 145: return 250; // mtr2: first window row through the first inactive row; idle 10 + live 250 = the ROM's gAnimScriptActive length (259) + 1.
+    case 117: return (request.turn & 1) === 0 ? 64 : null; // mtr3: BideSetUp, first window row through the first inactive row; idle 1 + live 64 = the ROM's gAnimScriptActive length (64) + 1. The odd (unleash) turn is not adapted.
     case 300: return 230; // mtr2: first window row through the first inactive row; idle 3 + live 230 = the ROM's gAnimScriptActive length (232) + 1.
     case 198: return 41; // bnr1: first bone row through the first inactive row; idle 10 + live 41 = the ROM's gAnimScriptActive length (50) + 1.
     case 121: return 97; // egb1: first egg row through the first inactive row; idle 7 + live 97 = the ROM's gAnimScriptActive length (103) + 1.
@@ -2279,6 +2282,9 @@ export function liveMoveAnimationPresentationProven(
     case 339:
       config = { move: "BULK_UP", attacker, target, fieldProfile,
         breathOrigin: attackerAnchors.picOffsetPoint, battlerHeight: attackerAnchors.pictureHeight };
+      break;
+    case 117:
+      config = { move: "BIDE", attacker, target, fieldProfile };
       break;
     case 300:
       config = { move: "MUD_SPORT", attacker, target, fieldProfile,

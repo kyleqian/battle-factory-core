@@ -2,11 +2,11 @@
  "schema": "issue142-shadow-rows/v1",
  "generated": "tools/integration/issue142ShadowRows.ts",
  "summary": {
-  "rows": 246,
+  "rows": 248,
   "needsFix": 128,
   "wronglyDrawn": 6,
   "alreadyCorrect": 40,
-  "notInWindow": 78,
+  "notInWindow": 80,
   "unresolved": 0,
   "needsFixIds": [
    5,
@@ -10078,6 +10078,64 @@
     "windowKind": "denseWindow",
     "body": "normal",
     "added": "mtr2: Mud Sport joins the absent ids (window starts after activation, as Egg Bomb / Bone Rush)"
+   }
+  },
+  {
+   "id": 117,
+   "move": "BIDE",
+   "orientation": "player",
+   "duration": 64,
+   "activationFrame": 63,
+   "windowStart": 64,
+   "ageOffset": 0,
+   "shadowRow": -1,
+   "inWindow": false,
+   "offsetWindowStartMinusActivation": 1,
+   "drawnRows": [],
+   "partialRows": [],
+   "currentlyDrawn": null,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/bide-player-surskit-opponent-onix.json",
+    "activation": "mtr3 (docs/aud251-s11-scoreboard-refresh.md \"mtr3\"): idle lead 1 before the dense window (ROM gAnimScriptActive 64 + 1 = idle 1 + live 64; set-up turn only)",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "mtr3: Bide set-up joins the absent ids (window starts after activation, as Egg Bomb / Bone Rush)"
+   }
+  },
+  {
+   "id": 117,
+   "move": "BIDE",
+   "orientation": "opponent",
+   "duration": 64,
+   "activationFrame": 67,
+   "windowStart": 68,
+   "ageOffset": 0,
+   "shadowRow": -1,
+   "inWindow": false,
+   "offsetWindowStartMinusActivation": 1,
+   "drawnRows": [],
+   "partialRows": [],
+   "currentlyDrawn": null,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/bide-opponent-surskit-player-onix.json",
+    "activation": "mtr3 (docs/aud251-s11-scoreboard-refresh.md \"mtr3\"): idle lead 1 before the dense window (ROM gAnimScriptActive 64 + 1 = idle 1 + live 64; set-up turn only)",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "mtr3: Bide set-up joins the absent ids (window starts after activation, as Egg Bomb / Bone Rush)"
    }
   }
  ]
