@@ -1276,3 +1276,28 @@ Step rls2 (side lane, base rls1 `552dfa8d3`; S11 sound timing, ISSUES #219): exp
 **Left.** (1) The OFF handoff after a Leftovers End2 tail into a foe-first head (T2J 4456 OFF d3 +2, d7 +6 before rls2): its own rule, needs an OFF lab. (2) The +2 drift in the foe-woke-up-then-missed-the-digger path, ON (T2J 4456 d11). (3) Staged labs run the kernel AI at win streak 0 while the ROM lab runs its `challengeNum`. Using the real challenge moves 33 lab pins (AI RNG / rule R) and needs its own step. (4) rls1 Left (2) .. (6) still stand, except the OFF residual, which this step answers.
 
 PAPERCUT: `importers.sh run` over the three files is 849 test files (43 batches, about 100 s each under load), which takes several 600 s tool slices.
+
+## cnf9
+
+Step cnf9 (side lane, base `74806f724`; S11 sound timing, ISSUES #219): the confusion-head family of t2e1's Scene ON ranking, (A) `BattleScript_MoveUsedIsConfused+0xc` SE 176 and (B) `BattleScript_ThrashConfuses+0x7` SE 176. Presentation / sound timing only; battle rules, damage and RNG untouched. Evidence `.integration/evidence/cnf9/` (`mklabs.py` in `tools/integration/cnf9/` generates the labs; runs r1..r17, `census/`, `importers.log`, `gate.log`).
+
+**Rules (one commit each).**
+1. `9a11bb46b` (B): ThrashConfuses' SE gate after the turn's weather tick is the tick's own rows, not the rcp2 hit-tail 8: RAIN_CONTINUES 5 (the engine's rain command ends 5 rows before the ROM's next exec row, lst3), SUN_CONTINUES 0. Labs cnf9-wfo-1-on / cnf9-wfo-3-on (rain) relative +3 -> exact, cnf9-wfs-1-on (sun) +8 -> exact. Corpus windows T2M 6261 d4 (+3) and 7921 d15 (+4).
+2. `db146c6f8` (B): a decision window opened by the forced send-in (`BattleScript_FaintedMonSendOutNew`) counts as cnf5's in-window faint, so the hit-tail 8 is dropped. Labs cnf9-snd-3-on / cnf9-snd-4-on +8 -> exact (SE 176 at ROM 2277). Corpus window T2M 4963 d16 (+9, 104 mass).
+3. `143ab02ea` + `43c4cb8c3` (A): Confuse Ray's confusion message does not hold the script tail rows when the next action opens with a wake-up print (the wake-up print counts them itself; `wakeUpPrintExecution`). The first commit read `events[next]` past the end of the events and made seed 2 of the Scene OFF census lose 36 commands (a type-sequence change); `43c4cb8c3` guards `next < events.length`, census type-sequence changes 0. Lab cnf9-wok-1-on (engine seeds 5 / 8): mass 27 (every row +3) -> 0. Corpus windows T2M 7918 d31 (+3, 108 mass), T2J 5641 d3 / d11 (+3, 20 each).
+
+**Tests (Tier 1, fail without the rule).** `tests/cnf9ThrashAfterWeatherTick.test.ts` (rules 1 and 2: seGate 5 / 0 and the status-animation start against the ROM rows of the labs), `tests/cnf9WokeUpAfterConfuseRay.test.ts` (rule 3: messages 1706 / 1796, SE 176 at 1887 .. 1957 on `b4mEngine cnf9-wok-1-on`, ENGINE_RNG_SEED=5). No trajectory pin changed.
+
+**Census** 0..199 both scenes, base `74806f724` vs `43c4cb8c3` (`lsd194Census.sh`, `LSD194_CENSUS_JOBS=2`, `rst197CensusDelta.py --digest --sound`): eventsDigest + error identical 200 / 200 in ON and OFF, type-sequence changes 0. ON 3 battles change command timing (seeds 139 and 179: Foe Gloom Petal Dance -8 = rule 2; seed 158: Umbreon Confuse Ray -3 x2 = rule 3), OFF 1 (seed 158). Sound digest changed: ON 139 158 179, OFF 158.
+
+**Other gates.** Importer set (`importers.sh run --changed 74806f724 --retry-failed --timeout 520`): 12 of 13 batches passed; batch 05 hit the 520 s cap and its 25 files pass in a 2-worker vitest run (506 tests). Named set (randomRoundSoak*, sub157SceneOffSubstitute, iu120RowsMirror, liveFaithfulTimingAdapters, sa125StatusAnimationCommand, land97IdleLeadRows / liveShadowRows / playableContactAnimationLifecycle, cnf5..cnf9): 23 files, 312 tests pass. `npm run test:gate`: 361 files / 2851 tests pass. `npm run typecheck`: one error, `WISH_HEAL_AFTER_RECOIL_PRINT_LABELS` declared but never read (battleResolutionPresentation.ts:6039), present at `74806f724` and not touched here.
+
+**Left.**
+- (A) T2F 1127 d10 (-9, 80 mass): the turn-opening confusion head on a Stun Spore turn. The engine's first message starts at commit 0, the ROM's print glyph at about commit + 9. The lab (cnf9-par-*, player confused using Stun Spore into a paralysed foe) never reproduced the ROM path: Confuse Ray's accuracy and the sleep / confusion counters diverge per RNG, so no ROM-matching lab: Left.
+- (A) T2M 777 d5 (-3, after a faint with Thrash locked), T2E 2466 d22 (-6, Solar Beam second turn; cnf7's charge-turn carry), T2O 8960 d1 (-4, 28 mass): no lab.
+- (B) T2M 7918 d7 (+4, `SideStatusWoreOff` before the Thrash animation): needs a Reflect setup lab. Weather-END shapes (SunlightFaded / RainStopped before ThrashConfuses) are not lab-proven.
+- Side observation: ThrashConfuses after the other mon's stat-raise print is a consistent -1 in labs (snd labs at L42, seeds 1 / 3 / 4 / 6), no corpus window.
+
+PAPERCUT: `importers.sh` has no `--relative` option (the step brief names it); run from `workspace/` it prints "not on disk" for every changed path and still lists the importers.
+PAPERCUT: `lsd194Census.sh` / `importers.sh` / a both-scene score9 each exceed a 600 s tool slice; a one-line `--status` with a done-count would save polling.
+PAPERCUT: `WISH_HEAL_AFTER_RECOIL_PRINT_LABELS` unused at base makes `npm run typecheck` fail on every branch.
