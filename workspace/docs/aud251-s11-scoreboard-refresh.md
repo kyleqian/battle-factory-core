@@ -873,3 +873,23 @@ PAPERCUT: `lsd194Census.sh` resolves HEAD at call time, so merges by other worke
 PAPERCUT: `importers.sh run` over a 856-file importer set needs about 50 min in one foreground call chain (the harness moved it to the background at 600 s).
 PAPERCUT: lab foes pick moves with the random AI and no field pins the foe's move or stat stages or forces a secondary-effect proc, so clamped-stat and multi-move shapes have no deterministic lab.
 PAPERCUT: moving `tools/battle-lab/etk1-*.json` to a scratch dir also swept tracked etk1 labs (restore with `git ls-files -d tools/battle-lab | xargs git checkout --`).
+
+## pzw1 (ts lane worker, Scene OFF first: the second animation after a Wish cast's Pausex20; ISSUES #219)
+Base `92582b20f`. t2e1's largest OFF leads were one family: the OFF "second animation" after a `Pausex20` pair (`HitFromAtkAnimation > Pausex20 > HitFromAtkAnimation`; Scene OFF sets HITMARKER_NO_ANIMATIONS, so `Cmd_attackanimation` (battle_script_commands.c:1743) runs `BattleScript_Pausex20` and returns). Windows split by what precedes the pair: (1) Wish cast (`BattleScript_EffectWish`: attackcanceler, attackstring, ppreduce, trywish, attackanimation, waitanimation, MoveEnd) followed by an action head print; (2) the semi-invulnerable second-turn release heads (sth1's documented Left, about 12 windows, mixed sign: not retried); (3) one-off shapes (no common rule).
+
+**Rule 1 (`a8e201744`).** `sceneOffNoHitPauseFrames` (src/engine/battleResolutionPresentation.ts): after the Wish cast's MoveEnd sprite-visibility receipt the next action's head print only got the cast's Pausex20 gap when it was a USEDMOVE, a weather tick or a Leech Seed tick. The in-love head (`BattleScript_MoveUsedIsInLove`) and the confusion-ends head (`MoveUsedIsConfusedNoMore`, STRINGID_PKMNHEALEDCONFUSION) are the same C mechanism (a pre-move head after the cast's Pausex20), so they take the USEDMOVE rows (`WISH_CAST_NEXT_HEAD_PRINTS`). Not a per-species / per-seed constant.
+
+**Labs** (`tools/integration/pzw1/mklabs.py` generates `tools/battle-lab/pzw1-*.json` from hbt1-inlove-foe-off; kept: wishlove-hd, wishconf, both scenes; ROM prints exact after): pzw1-wishlove-hd-off head print -49 -> 0 (ROM 1231), SE 239 -48 -> +1 (ROM 1402); pzw1-wishconf-off (engine seed 2) head print -49 -> 0 (ROM 1231). Same shape in the corpus: T2E 9801 d13 / d21 (-50), d18 / d27 (-48). Controls: pzw1-*-on, USEDMOVE / weather / seed-tick heads after a Wish cast and the Wish tests unchanged; the rule is in the OFF-only function, so the ON windows are untouched (score9 ON +0 in every corpus, T2E ON included; pzw1-wishlove-hd-on / wishconf-on labCompare ON runs: prints / SE offsets are the pre-existing ones).
+**Test** `tests/pzw1WishCastNextHeadOff.test.ts` (fails without the rule).
+**score9 `pzw1` vs `pzw1base` (`92582b20f`)**: T2E OFF mass 860 -> 666 (-194, exact +2, 0 missing / 0 extra); every other corpus and scene +0 (T2H not scored). **Census** 0..199 on `a8e201744` vs `92582b20f` (explicit tree-ishes, `.integration/evidence/pzw1/census`): eventsDigest + error identical 200 / 200 in ON and OFF, sound digest unchanged (0 seeds), 0 changed commands. typecheck 0, `test:gate` 361 files / 2,851 tests passed, Wish tests (8 files) passed. Importer set of `battleResolutionPresentation.ts` (856 files, 35 batches) PASS on `a8e201744`.
+
+**Left.**
+- The wake-up head after a Wish cast (`BattleScript_MoveUsedWokeUp`, lab pzw1-wishslp-off print -49): the engine's head message is preceded by a `set-battler-status-data` event after the MoveEnd receipt, so the existing guard returns null. Skipping that event did not move the row (the lab diverges on RNG afterwards), no ROM-matching lab, so no rule.
+- Paralysis / sleep / frozen / flinch heads after a Wish cast: no ROM lab shows them (the pzw1-wishpar foe never printed a head), so the set stays at in-love and confusion-ends.
+- WishButFullHp lab rows (pzw1-wishpar / wishslp / wishconf, +17 / -4 / -18) are RNG-desynced labs, not evidence.
+- The semi-invulnerable release heads (sth1) and the one-off OFF windows stay Left.
+
+PAPERCUT: `importers.sh run` without `--out DIR` starts a new run dir every call, so a harness-terminated call never resumes; pass a fixed `--out` and run it detached.
+PAPERCUT: `importers.sh` needs `bash` (`sh` fails on `set -o pipefail`).
+PAPERCUT: `git stash -q push FILE` is a usage error (put `push` first); a failed stash silently makes a before/after lab compare use the same code.
+PAPERCUT: lab RNG: the ROM lab keeps its `seed`, the engine uses ENGINE_RNG_SEED, so Water Pulse / Attract labs desync (a `b4mEngine` test needs the seed spelled out, `--match-damage` found none up to 600 for the wp labs).

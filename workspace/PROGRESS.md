@@ -5,6 +5,12 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-12-08 — pzw1 (ts lane worker): Wish cast's Pausex20 gap before the in-love / confusion-ends head, 1 rule (`a8e201744`), Scene OFF sound timing only
+- **State:** labs exact after (pzw1-wishlove-hd-off head print -49 -> 0, SE 239 -48 -> +1; pzw1-wishconf-off head print -49 -> 0); score9 vs pzw1base: T2E OFF mass 860 -> 666 (-194), everything else +0, 0 missing / 0 extra; census eventsDigest identical 200 / 200 both scenes, sound digest unchanged; typecheck, test:gate, Wish tests green.
+- **Next:** section "pzw1" of `docs/aud251-s11-scoreboard-refresh.md` (Left: wake-up head after a Wish cast, paralysis / sleep / frozen heads need ROM labs, sth1 release heads).
+
+---
+
 ## 2026-12-08 — etk1 (ts lane worker): Truant loaf head + Wish heal after any message, 2 rules (`bde522020` `35f900ef0`, refinement `e6efaf0d2`), Scene ON / OFF sound timing only
 - **State:** labs exact after (etk1-tru / trs SE 234 -7 / -8 -> 0, wsf heal print / SE 180 -3 -> +1 / +0); score9 vs hds1: T2E ON -456, T2O -140, T2J -72, T2G -36, T2W -34, T2U +12 (explained: Wrap-print Wish heal, fixed by `e6efaf0d2`), 0 missing / 0 extra (T2E's 40 Metronome rows aside); census eventsDigest 200 / 200 both scenes; typecheck, named tests, `test:gate` green.
 - **Next:** section "etk1" of `docs/aud251-s11-scoreboard-refresh.md` (Left: weather -> Leftovers -> Leech drain +3, all of lead B needs a clamped-stat lab field).
