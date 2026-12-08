@@ -2,6 +2,7 @@ import {
   linearTranslationDeltaQ8,
   linearTranslationOffsetAfterCallbacks,
 } from "./animLinearTranslation.ts";
+import { tangentMatrix } from "./pinMissile.ts";
 import { poisonBubblesAtAge } from "./sludge.ts";
 import { shakeMon2OffsetAtTick } from "./shakeMon2.ts";
 
@@ -66,7 +67,7 @@ export function poisonStingEffectAtAge(
       y2: linearTranslationOffsetAfterCallbacks(
         linearTranslationDeltaQ8(endY - startY, 20), callbacks, 20,
       ),
-      matrix: poisonStingNeedleMatrix(attackerSide), oamSlot: 3,
+      matrix: tangentMatrix(endX - startX, endY - startY), oamSlot: 3,
       spawnIndex: 0, animation: 0,
     });
   }

@@ -309,6 +309,8 @@ export const LIVE_MOVE_ANIMATION_IDS = Object.freeze([
   33,
   // mtr4: Strength 70 (Secret Power's Strength body, window [A, E]; METRONOME-only, outside the Factory catalogue).
   70,
+  // mtr4: Poison Sting 40 (the needle, hit splat animation 2, ShakeMon2 and six poison bubbles; METRONOME-only, outside the Factory catalogue).
+  40,
   // mtr4: Horn Attack 30 (Headbutt's bow and impact with the Horn Hit sprite stretching the middle of the script; METRONOME-only, outside the Factory catalogue).
   30,
   // mtr3: Bide 117 set-up turn (red blend cycle and ShakeMon2 on the attacker; METRONOME-only, the T2E seed 9801 decision 110 body).
@@ -481,7 +483,7 @@ export const LIVE_MOVE_OPPONENT_SHADOW_ROW: Readonly<Record<number, number>> = O
     // multihit batch (multihit-shadow-rows.json): every hit window starts at its own activation.
     3, 4, 167,
     // mtr4 (issue142-shadow-rows.json): window starts at the activation row.
-    1, 15, 30, 33, 70,
+    1, 15, 30, 33, 40, 70,
     // stg107 (docs/stg107-struggle.md): Struggle's window starts at activation (elevated GOLBAT target: 200 px at age 0 otherwise).
     165,
     // anchor4 batch (issue142-shadow-rows-extra.json): every window starts at activation (Earthquake: age 0 is the activation frame).
@@ -1392,6 +1394,7 @@ function liveMoveAnimationDurationOf(
     case 151: return ACID_ARMOR_FIRST_INACTIVE_AGE + 1;
     case 154: return FURY_SWIPES_LAST_BODY_AGE + 1;
     case 33: return 42; // mtr4: Tackle, window [A, E].
+    case 40: return 113; // mtr4: Poison Sting, window [A, E] (script length 112 + 1).
     case 30: return 61; // mtr4: Horn Attack, window [A, E] (script length 60 + 1).
     case 15: return 43; // mtr4: Cut, window [A, E].
     case 3: case 1: return 34; // Double Slap per-hit accepted window (mtr4: Pound's body is the same 34 rows).
@@ -2238,6 +2241,7 @@ export function liveMoveAnimationPresentationProven(
     case 36: config = { move: "TAKE_DOWN", attacker, target, fieldProfile }; break;
     case 38: config = { move: "DOUBLE_EDGE", attacker, target, fieldProfile }; break;
     case 39: config = { move: "TAIL_WHIP", attacker, target, fieldProfile }; break;
+    case 40: config = { move: "POISON_STING", attacker, target, fieldProfile }; break;
     case 41: config = { move: "TWINEEDLE", attacker, target, fieldProfile }; break;
     case 42: config = { move: "PIN_MISSILE", attacker, target, fieldProfile }; break;
     case 43: config = { move: "LEER", attacker, target, fieldProfile }; break;

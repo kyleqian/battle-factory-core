@@ -22298,14 +22298,14 @@ export function renderSceneOnMovePresentation(
     // BuildOamBuffer and palette transfer expose the preceding software state.
     const displayed = sceneOnPoisonStingView({ ...stingState, age: stingState.age - 1 });
     const playerToOpponent =
-      view.attacker.species === "WEEDLE"
+      (liveField || view.attacker.species === "WEEDLE")
       && view.attacker.geometry.side === "player"
-      && view.target.species === "ONIX"
+      && (liveField || view.target.species === "ONIX")
       && view.target.geometry.side === "opponent";
     const opponentToPlayer =
-      view.attacker.species === "WEEDLE"
+      (liveField || view.attacker.species === "WEEDLE")
       && view.attacker.geometry.side === "opponent"
-      && view.target.species === "ONIX"
+      && (liveField || view.target.species === "ONIX")
       && view.target.geometry.side === "player";
     if (!playerToOpponent && !opponentToPlayer) {
       throw new Error(
@@ -22315,20 +22315,24 @@ export function renderSceneOnMovePresentation(
     }
     const weedleSource = playerToOpponent
       ? poisonStingArt.weedleBack : poisonStingArt.weedleFront;
-    const weedle = playerToOpponent ? weedleSource : {
+    const weedle = liveField ? liveSceneOnBattlerArt(view.attacker) : playerToOpponent ? weedleSource : {
       ...weedleSource,
       tileset: subTileset(weedleSource.tileset, 0, 8),
     };
-    const onix = playerToOpponent ? onixFrontSprite : onixBackSprite;
+    const onix = liveField ? liveSceneOnBattlerArt(view.target) : playerToOpponent ? onixFrontSprite : onixBackSprite;
     drawTileBg(
       fb, battleBg.static.tileset, battleBg.static.tilemap, battleBg.palette,
     );
-    const targetBaselineX2 = playerToOpponent && displayed.age < 35 ? 1 : 0;
+    const targetBaseline = playerToOpponent && displayed.age < 35
+      ? (liveField ? sceneOnBattlerFrontIdleRest(view.target) : { x2: 1, y2: 0 })
+      : { x2: 0, y2: 0 };
+    const attackerIdle = liveField && opponentToPlayer
+      ? sceneOnBattlerFrontIdleRest(view.attacker) : { x2: 0, y2: 0 };
     drawSpriteSheet(
       fb, onix.tileset, onix.palette,
       view.target.geometry.spriteCorner.x
-        + targetBaselineX2 + displayed.targetOffset.x2,
-      view.target.geometry.spriteCorner.y + displayed.targetOffset.y2,
+        + targetBaseline.x2 + displayed.targetOffset.x2,
+      view.target.geometry.spriteCorner.y + targetBaseline.y2 + displayed.targetOffset.y2,
     );
     const nonObjTarget2 = fb.slice();
     const effects = displayed.sprites.slice().sort(
@@ -22348,8 +22352,8 @@ export function renderSceneOnMovePresentation(
     if (playerToOpponent) drawNeedle();
     drawSpriteSheet(
       fb, weedle.tileset, weedle.palette,
-      view.attacker.geometry.spriteCorner.x,
-      view.attacker.geometry.spriteCorner.y,
+      view.attacker.geometry.spriteCorner.x + attackerIdle.x2,
+      view.attacker.geometry.spriteCorner.y + attackerIdle.y2,
     );
     if (opponentToPlayer) drawNeedle();
     for (const sprite of effects.slice().reverse()) {
