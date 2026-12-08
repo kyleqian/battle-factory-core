@@ -2585,6 +2585,11 @@ const SCENE_OFF_MOVEEND_NEXT_USED_GLYPH_ROWS = 1 + ACTION_TRANSITION_ROWS;
  */
 const WISH_CAST_NEXT_WEATHER_TICK_ROWS = 6;
 const WISH_CAST_NEXT_SEED_TICK_ROWS = -3;
+/**
+ * pzw1 (ROM labs pzw1-wishlove-hd-off, pzw1-wishconf-off, T2E s9801 OFF): the Wish cast's Pausex20 gap (BattleScript_EffectWish's attackanimation) also sits before the next action's
+ * in-love / confusion-ends head print (BattleScript_MoveUsedIsInLove, MoveUsedIsConfusedNoMore), which used to open ~49 rows early; same rows as the USEDMOVE head.
+ */
+const WISH_CAST_NEXT_HEAD_PRINTS: ReadonlySet<string> = new Set(["STRINGID_PKMNINLOVE", "STRINGID_PKMNHEALEDCONFUSION"]);
 /** chg1: frames after the rows-to-receipt count at which a Scene OFF semi-invulnerable hide is drawn (fitted on the Dig lab, see the doc). */
 const SCENE_OFF_SEMI_INVULNERABLE_HIDE_LEAD = 2;
 
@@ -3613,7 +3618,7 @@ function sceneOffNoHitPauseFrames(
       if (following.payload.kind !== "message") return null;
       const weatherTick = following.provenance?.sourceLabel === "BattleScript_DamagingWeatherContinues"
         || following.provenance?.sourceLabel === "BattleScript_SandStormHailEnds";
-      if (!weatherTick && following.payload.messageId !== "STRINGID_USEDMOVE") return null;
+      if (!weatherTick && following.payload.messageId !== "STRINGID_USEDMOVE" && !WISH_CAST_NEXT_HEAD_PRINTS.has(following.payload.messageId)) return null;
       const frames = weatherTick ? next - opener + WISH_CAST_NEXT_WEATHER_TICK_ROWS + used - presented - skipped
         : next - opener + SCENE_OFF_MOVEEND_NEXT_USED_GLYPH_ROWS + used - 1 - 1 - presented - skipped;
       return frames > 0 ? frames : null;
