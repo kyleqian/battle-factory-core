@@ -5095,6 +5095,19 @@ function previousActionBodyIsPlaceholder(events: readonly BattleKernelSemanticEv
 // nve1: 10 -> 8 with the opener's 2 rows moved back to the ROM (chg4-dig-lightscreen-on: glyph 476, strike-turn SE 141 808 / 1756, SE 13 846 / 1794 all exact).
 const CHARGE_TURN_PLAYER_AFTER_ACTION_LEAD_ROWS = 8;
 const CHARGE_TURN_PLAYER_AFTER_ACTION_HOLD_ROWS = 3;
+/**
+ * mix3 (Scene ON; lab mix3-dighail-plr-on, T2O 4669 d4): the hold above is the charge print's glyph -> `FirstTurnSemiInvulnerable+0x5` run into the next ACTION's used print. When the print is the turn's
+ * last action the end-turn chain follows (`BattleScript_MoveEnd` + 8 rows -> `BattleScript_DamagingWeatherContinues+0x0`, pz1 / wtk1), which the ROM reaches 3 rows earlier than that action-to-action path
+ * (print ROM 2399, engine 2402; SE 242 ROM 2520, engine 2523).
+ */
+function nextMessageIsDamagingWeatherTick(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  for (let i = index + 1; i < events.length; i += 1) {
+    const event = events[i]!;
+    if (event.payload.kind !== "message") continue;
+    return event.provenance?.sourceLabel === "BattleScript_DamagingWeatherContinues";
+  }
+  return false;
+}
 function playerChargeTailMove(moveId: number | undefined): boolean {
   return moveId !== undefined && TWO_TURN_MOVES.has(moveId) && moveId !== MOVE_SOLAR_BEAM && !bodyGapPrintRuleApplies(moveId);
 }
@@ -10201,7 +10214,7 @@ export function projectBattleResolutionCommands(
                 if (payload.messageId === "STRINGID_THEWALLSHATTERED") {
                   return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + BRICK_BREAK_WALL_PRINT_TAIL_ROWS });
                 }
-                if (actionSnapshot?.attacker === 0 && playerChargePrintAfterModelledAction(events, index, beforeRules, actionSnapshot)) {
+                if (actionSnapshot?.attacker === 0 && playerChargePrintAfterModelledAction(events, index, beforeRules, actionSnapshot) && !nextMessageIsDamagingWeatherTick(events, index)) {
                   return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + CHARGE_TURN_PLAYER_AFTER_ACTION_HOLD_ROWS });
                 }
                 if ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0) {
@@ -12333,6 +12346,34 @@ function lockedTurnPrintLead(segment: BattleResolutionSegment, previous?: Battle
 }
 
 /**
+ * mix3 (Scene ON; labs mix3-dighail-plr{,-ss}-on, T2O s4669 d4): the player's charge-turn print's 3 hold rows (dgt1) sit in the locked turn's handoff, not before the end-turn tick - the ROM's
+ * `DamagingWeatherContinues+0x5` print is 3 rows earlier than the hold put it while the locked strike turn after the tick still starts on the same row. The rows come back here as the locked
+ * turn's lead.
+ */
+function playerChargeTickHandoffRows(previous: BattleResolutionSegment | undefined): number {
+  const events = previous?.events ?? [];
+  for (let i = 0; i < events.length; i += 1) {
+    const event = events[i]!;
+    if (event.payload.kind !== "message" || event.provenance?.sourceLabel !== CHARGE_TURN_SCRIPT || event.payload.messageId === "STRINGID_EMPTYSTRING3") continue;
+    const snapshot = event.payload.actionSnapshot;
+    if (snapshot?.attacker === 0 && playerChargePrintAfterModelledAction(events, i, previous!.beforeRules.rulesContext, snapshot) && nextMessageIsDamagingWeatherTick(events, i)) return CHARGE_TURN_PLAYER_AFTER_ACTION_HOLD_ROWS;
+  }
+  return 0;
+}
+function lockedTurnWithChargeTickHandoff(
+  segment: BattleResolutionSegment,
+  lead: BattleResolutionPresentationCommand | null,
+  previous: BattleResolutionSegment | undefined,
+): BattleResolutionPresentationCommand | null {
+  const rows = playerChargeTickHandoffRows(previous);
+  const first = segment.events[0];
+  if (rows === 0 || first === undefined) return lead;
+  if (lead?.type === "move-animation" && lead.timing !== undefined) return Object.freeze({ ...lead, timing: Object.freeze({ ...lead.timing, minimumFrames: lead.timing.minimumFrames + rows }) });
+  if (lead !== null) return lead;
+  return Object.freeze({ type: "move-animation" as const, timingPause: true as const, eventSequence: first.sequence, battler: 0 as const, timing: Object.freeze({ minimumFrames: rows }) });
+}
+
+/**
  * stk1 (Scene ON; ROM lab stk1-hhsand-dig, T2X s1328 d16 / d4): a no-menu locked turn (the player's Dig / Fly / Dive strike) after a sandstorm / hail tick that hit the battler ahead in the turn order
  * runs `BattleScript_DamagingWeatherLoop` once more for the battler after it (its undamaged iteration: `Increment` -> `Loop` -> `Increment`, 6 rows) before `ContinuesEnd`, so the ROM's next turn
  * (the foe's first print, or the strike's own `EffectSemiInvulnerable` -> `SecondTurnSemiInvulnerable`) starts 6 rows later than the engine's fixed turn-end + 22 (lab: every row of the turn -4 / -6 against the
@@ -12456,7 +12497,11 @@ export function appendBattleResolutionActionContinuation(
     fieldBoundary,
     resolution.opponentTrainer === null ? transition.events : withSynthesizedAiSwitchRecallEvents(transition.events),
   );
-  const lead = lockedTurnPrintLead(baseSegment, resolution.segments.at(-1)) ?? lockedTurnAfterWeatherLoopLead(baseSegment, resolution.segments.at(-1));
+  const lead = lockedTurnWithChargeTickHandoff(
+    baseSegment,
+    lockedTurnPrintLead(baseSegment, resolution.segments.at(-1)) ?? lockedTurnAfterWeatherLoopLead(baseSegment, resolution.segments.at(-1)),
+    resolution.segments.at(-1),
+  );
   const leadSegment = lead === null ? baseSegment : Object.freeze({ ...baseSegment, commands: Object.freeze([lead, ...baseSegment.commands]) });
   const segment = forcedTurnPrePassAfterItemHeal(resolution.segments.at(-1), leadSegment);
   return Object.freeze({
