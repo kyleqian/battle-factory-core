@@ -955,7 +955,7 @@ PAPERCUT: `chunk.sh` has no per-seed timeout; one seed ran ~12 minutes and the f
 PAPERCUT: `firstrows.py` reads only `p/on`; `probe.sh` names OFF artefacts `*-on.*`.
 PAPERCUT: `rank2.py`'s `LANDING` table is per-window and hard-coded, so each landing needs a hand edit and the probes behind both lead tables go stale after every landing.
 
-## rcp11 - two sound-timing recipes from the t2f1 leads (S11, ISSUES #219; RECIPE, NOT APPLIED; base master `22bd41103`)
+## rcp11 - two sound-timing recipes from the t2f1 leads (S11, ISSUES #219; LANDED by rec11 (`a30821ed4` a, `64531941f` b); base master `22bd41103`)
 
 Both recipes are saved as patches only. `git diff 22bd41103 -- src tests` is empty on this branch; the labs, generators and patches are committed. Apply from the repo root, a then b (independent: different functions of `src/engine/battleResolutionPresentation.ts`; each applies alone on master and both stack, `git apply --check` for a, b, and a+b all clean).
 
@@ -991,7 +991,7 @@ PAPERCUT: a fresh worktree has no `.integration`; the evidence has to be created
 PAPERCUT: the score9 base `final-e059cef81` has no T2F cell; use `t2f1-t2f` for T2F.
 PAPERCUT: the census leaves ~872 MB `tree/` copies per arm unless `LSD194_FINAL=1`.
 
-## rcp12 - two sound-timing recipes from the t2f1 leads (S11, ISSUES #219; RECIPE, NOT APPLIED; base master `b40b5d499`)
+## rcp12 - two sound-timing recipes from the t2f1 leads (S11, ISSUES #219; LANDED by rec11 (`21a046945` a, `3a65dc15d` b1); base master `b40b5d499`)
 
 Both recipes are patches only. `git diff b40b5d499 -- src tests` is empty on this branch. Apply from the repo root, a then b (different functions of `src/engine/battleResolutionPresentation.ts`; `git apply --check` is clean for a, b, each test patch, and all four together; a+b stacked tests pass).
 
@@ -1020,3 +1020,15 @@ Both recipes are patches only. `git diff b40b5d499 -- src tests` is empty on thi
 PAPERCUT: `score9.sh --wait` with a 590 s tool timeout still left the call running past the Bash cap once; a 240 s call was moved to the background by the harness.
 PAPERCUT: `rst197CensusDelta.py --digest` against a missing baseline dir prints "0/0 identical" instead of failing.
 PAPERCUT: `score9.sh --wait X --base B` overwrites `totals.md`; a second base needs a manual copy.
+
+## rec11 - land rcp11 a / b and rcp12 a / b1 (S11, ISSUES #219; LANDED; base master `02ae2fa18`, engine src == `e059cef81`)
+
+Four commits, one per recipe (src + its test patch), applied with `git apply` unchanged (all four checked clean): `a30821ed4` rcp11 (a) Scene ON Refresh cure without the 32-row hold; `64531941f` rcp11 (b) Scene OFF `Pausex20` before a stat-berry raise after a Sunlight tick / faint send-out; `21a046945` rcp12 (a) player Dig / Fly first charge turn behind a locked foe +9; `3a65dc15d` rcp12 (b1) Focus Punch pre-pass lead before a paralysed head. Temp refs `refs/rcp11/temp-{a,b}`, `refs/rcp12/temp-{a,b}` deleted.
+
+- **Labs** (before -> after, `labCompare.sh`, `.integration/evidence/rec11/lab{1,2,3,4}-*`): rcp11a par-foe / par-plr 103 -> 10, brn-plr 1326 -> 140, psn-plr 831 -> 176, par-plr OFF 0 -> 0; rcp11b sun-plr 43 -> 0, sun-foe 43 -> 0, fnt-plr 34 -> 0, sun-plr ON 6 -> 6; rcp12a dig-pd 486 -> 306, dig-th 441 -> 261, fly-pd 290 -> 272, dig-gr ON / OFF unchanged; rcp12b1 prp-s2 (engine seeds 6 / 16) print mass 395 -> 383 / 375 -> 363, SE mass 661 -> 644 / 665 -> 648, prz-s1 unchanged. All equal the recipe sections.
+- **score9 `rec11a`** (recipes 1-3, `--base final-e059cef81`, held-out T2H never scored): T2M ON 2,861 -> 2,681 (-180), T2Q OFF 282 -> 248 (-34), every other cell +0, 0 missing / 0 extra in all 40 cells; tuning incl. T2G ON 28,664 -> 28,484 (-180) / OFF 4,765 -> 4,731 (-34). T2F (no base cell; `--table --base t2f1-t2f`): ON 3,411 -> 3,039 (-372 = -240 rcp11a, -132 rcp12a), OFF 565 -> 488 (-77). The T2F cell is the same run (not a second `rec11a-t2f` run; the default corpora list includes t2f).
+- **score9 `rec11b`** (+ b1, `--base rec11a` = exactly b1): T2F ON 3,039 -> 3,013 (-26, +1 exact), T2F OFF 488 -> 482 (-6), T2Q ON 2,033 -> 2,022 (-11, +2 exact), T2Q OFF 248 -> 249 (+1, -1 exact: inside D4 +-2); every other cell +0; 0 missing / 0 extra. Full stack vs `final-e059cef81` / `t2f1-t2f`: T2F ON 3,411 -> 3,013 (-398), OFF 565 -> 482 (-83); tuning incl. T2G ON 28,664 -> 28,473, OFF 4,765 -> 4,732. b1's OFF movement is a Focus Punch pre-pass path shared by both scenes (T2F OFF -6).
+- **Census** (`lsd194Census.sh` seeds 0..199, tree `3a65dc15d`, `.integration/evidence/rec11/census/`, `delta-{on,off}.txt`): eventsDigest + error identical 200 / 200 on and off against `census-final/{on,off}-e059cef81`; type-sequence changes 0; sound digest changed ON seeds 32, 74 / OFF seeds 74, 83.
+- **Tests:** the four recipe tests, the importer set of `battleResolutionPresentation.ts` (314 files, 13 batches, run on the a+b+a stack before b1) pass; `tests/randomRoundSoak*`, `land97IdleLeadRows`, `liveShadowRows`, `playableContactAnimationLifecycle`, `iu120UniversalRows`, `iu120RowsMirror`, `sa125` (coverage guard unmoved), `sub157` pass (16 files / 257 tests); b1 on top: its test + 26 files of the focus / paralysis / rcp / sa125 / iu120 / sub157 set pass; `npm run test:gate` 361 files / 2,851 tests (with b1); `npm run typecheck` 0. No trajectory pin moved; `tests/helpers/iu120Rows.ts` mirrors none of the touched tables. Full `npm test` / `npm run build` not run (worker rule).
+
+**Left.** (1) rcp12 b2 (confusion -> paralysis head, about +3 rows) and the Refresh body gaps / Refresh lead beyond T2F -240 stay open; (2) T2F ON 3,013 is the largest tuning cell still; (3) the b1 labs' SE mass is dominated by the engine seed differing from the ROM's hits (labs prp / prz): the print-row deltas are the evidence. Evidence (git-ignored): `.integration/evidence/rec11/`, `.integration/evidence/score9/{rec11a,rec11b}`.

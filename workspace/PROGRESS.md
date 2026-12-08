@@ -5,6 +5,12 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-12-08 — rec11 (ts lane worker): landed rcp11 a / b and rcp12 a / b1 (4 commits `a30821ed4` `64531941f` `21a046945` `3a65dc15d`), sound timing only
+- **State:** all four green; score9 vs `final-e059cef81`: T2M ON -180, T2Q OFF -34, T2F ON -372 / OFF -77 (vs t2f1-t2f), rest +0; b1 on top (vs rec11a): T2F ON -26 / OFF -6, T2Q ON -11 / OFF +1 (D4 noise); 0 missing / 0 extra; census eventsDigest identical 200 / 200 both scenes.
+- **Next:** section "rec11" at the end of `docs/aud251-s11-scoreboard-refresh.md` (Left: rcp12 b2, T2F ON residual, Refresh body gaps).
+
+---
+
 ## 2026-12-08 — CAX31 daily run (supervisor, Opus 5.5, 2026-12-07 13:30 -> 2026-12-08 05:30 UTC): wind-down: ~22 sound / print timing rules in both scenes (held-out T2H ON -9 %, tuning ON -9 %), T2H is now the held-out set, no battle-rule change, round hunt clean
 
 - **State:** master clean, no push. **No DEFERRED items.** Final engine `e059cef81` (later commits: tests / tools / docs only). **ENGINE_BUILD `eb-3381693f269c02ea`** (dist-lib of `8867aaefb`; tell the website).
