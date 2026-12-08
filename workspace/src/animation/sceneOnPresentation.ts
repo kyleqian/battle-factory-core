@@ -888,6 +888,7 @@ import {
   type DoubleSlapMoveTurn,
   type DoubleSlapState,
 } from "./doubleSlap.ts";
+import { cutAtDisplayAge, type CutState } from "./cut.ts";
 import {
   cometPunchAtAge,
   type CometPunchMoveTurn,
@@ -4315,6 +4316,14 @@ export interface SceneOnTripleKickConfig {
   readonly moveTurn: TripleKickMoveTurn;
 }
 
+/** mtr4: Cut (15), a METRONOME-only body made live. */
+export interface SceneOnCutConfig {
+  readonly move: "CUT";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+}
+
 /** The real multi-hit controller supplies moveTurn; this seam only selects its visual branch. */
 export interface SceneOnDoubleSlapConfig {
   readonly move: "DOUBLE_SLAP";
@@ -4670,6 +4679,7 @@ export type SceneOnMoveConfig =
   | SceneOnDoubleKickConfig
   | SceneOnTripleKickConfig
   | SceneOnDoubleSlapConfig
+  | SceneOnCutConfig
   | SceneOnCometPunchConfig
   | SceneOnCrabHammerConfig
   | SceneOnDoubleEdgeConfig
@@ -5951,6 +5961,12 @@ export interface SceneOnTripleKickView extends TripleKickState {
   readonly target: SceneOnPresentationBattler;
 }
 
+export interface SceneOnCutView extends CutState {
+  readonly age: number;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+}
+
 export interface SceneOnDoubleSlapView extends DoubleSlapState {
   readonly age: number;
   readonly attacker: SceneOnPresentationBattler;
@@ -6851,6 +6867,7 @@ export function createSceneOnMovePresentation<
   | SceneOnDoubleKickConfig
   | SceneOnTripleKickConfig
   | SceneOnDoubleSlapConfig
+  | SceneOnCutConfig
   | SceneOnCometPunchConfig
   | SceneOnCrabHammerConfig
   | SceneOnDoubleEdgeConfig
@@ -11668,6 +11685,11 @@ export function sceneOnTripleKickView(
       targetCenter: state.config.target.geometry.animationCenter,
     }),
   };
+}
+
+export function sceneOnCutView(state: SceneOnMovePresentationState): SceneOnCutView {
+  if (state.config.move !== "CUT") throw new Error(`expected CUT presentation, got ${state.config.move}`);
+  return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...cutAtDisplayAge(state.age) };
 }
 
 export function sceneOnDoubleSlapView(

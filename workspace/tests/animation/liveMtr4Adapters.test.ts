@@ -13,6 +13,7 @@ const MOVES: readonly Mtr4Move[] = [
   { name: "pound", id: 1, status: "MOVE_POUND", config: "DOUBLE_SLAP", rows: 34 },
   { name: "strength", id: 70, status: "MOVE_STRENGTH", config: "SECRET_POWER", rows: 102 },
   { name: "tackle", id: 33, status: "MOVE_TACKLE", config: "DOUBLE_SLAP", rows: 42 },
+  { name: "cut", id: 15, status: "MOVE_CUT", config: "CUT", rows: 43 },
 ];
 const hash = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 const request = (id: number, attacker: 0 | 1): BattleMoveAnimationRequest =>

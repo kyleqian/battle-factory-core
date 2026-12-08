@@ -1207,6 +1207,7 @@ import {
   sceneOnDoubleKickView,
   sceneOnTripleKickView,
   sceneOnDoubleSlapView,
+  sceneOnCutView,
   sceneOnCometPunchView,
   sceneOnThrashView,
   sceneOnThrashDisplayedTargetOffset,
@@ -55066,6 +55067,49 @@ export function renderSceneOnMovePresentation(
         99,
       );
     }
+    }
+    return;
+  }
+
+  if (state.config.move === "CUT") {
+    // mtr4: live-field only (METRONOME-only body; no staged acceptance pair).
+    if (!liveField) throw new Error("CUT is a live-field presentation");
+    const view = sceneOnCutView(state);
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const targetIdle = view.target.geometry.side === "opponent"
+      ? sceneOnBattlerFrontIdleRest(view.target)
+      : { x2: 0, y2: 0 };
+    drawTileBg(fb, battleBg.static.tileset, battleBg.static.tilemap, battleBg.palette);
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    drawSpriteSheet(
+      fb,
+      targetArt.tileset,
+      targetArt.palette,
+      view.target.geometry.spriteCorner.x + (state.age >= 15 ? 0 : targetIdle.x2), // monbg's copy drops the settled front-idle x2 (aerialAceTargetSpriteXAtAge)
+      view.target.geometry.spriteCorner.y + targetIdle.y2 + view.targetShakeY2,
+    );
+    drawSpriteSheet(
+      fb,
+      attackerArt.tileset,
+      attackerArt.palette,
+      view.attacker.geometry.spriteCorner.x,
+      view.attacker.geometry.spriteCorner.y,
+    );
+    if (view.slice) {
+      const sliceBase = aerialAceSliceBase(view.target.geometry.battlePositionCenter, view.target.geometry.side);
+      drawSpriteSheetBlendedOverFb(
+        fb,
+        cuttingSliceFrameTileset(view.slice.frame),
+        battleAnimCuttingSlice.palette,
+        sliceBase.x + view.slice.x2 - 16,
+        sliceBase.y + view.slice.y2 - 16,
+        12,
+        8,
+      );
     }
     return;
   }
