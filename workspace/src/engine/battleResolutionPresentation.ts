@@ -3485,6 +3485,13 @@ const BERRY_STAT_RAISE_AFTER_RAIN_CONTINUES_EXTRA_ROWS = 3;
  */
 const BERRY_STAT_RAISE_AFTER_WISH_PRINT_ROWS = 39;
 const BERRY_STAT_RAISE_AFTER_WHITE_HERB_PRINT_ROWS = 48;
+/**
+ * rcp11b (Scene OFF; ROM labs rcp11-bsr-sun-{plr,foe}-off, rcp11-bsr-fnt-plr-off; T2F s3870 d9 -43, T2Q s4333 d2 -36, T2F s5282 d6 -34): the same Pausex20 before the berry's raise when the predecessor is
+ * `BattleScript_SunlightContinues`'s print (a Sunny Day tick has no bar, like Rain's: 43 rows) or a fainted slot's replacement (`BattleScript_FaintedMonSendOutNew`'s `switchinanim`, then `BattleScript_FaintedMonEnd` and the
+ * end-turn ITEMEFFECT_NORMAL berry: 34 rows after the engine's raise, which the switch-in command had already ended).
+ */
+const BERRY_STAT_RAISE_AFTER_SUNLIGHT_PRINT_ROWS = 43;
+const BERRY_STAT_RAISE_AFTER_FAINT_SEND_OUT_ROWS = 34;
 function delayBerryRaiseAfterWeatherPrint(events: readonly BattleKernelSemanticEvent[], commands: BattleResolutionPresentationCommand[]): void {
   for (let index = 1; index < commands.length - 1; index += 1) {
     const stat = commands[index]!;
@@ -3495,9 +3502,12 @@ function delayBerryRaiseAfterWeatherPrint(events: readonly BattleKernelSemanticE
     if (raise?.provenance?.sourceLabel !== "BattleScript_BerryStatRaiseEnd2") continue;
     const whiteHerb = events[at - 1]?.provenance?.sourceLabel === "BattleScript_WhiteHerbRet" && events[at - 1]!.payload.kind === "set-battler-item";
     const tick = events[whiteHerb ? at - 2 : at - 1];
-    if (tick?.payload.kind !== "message") continue;
+    const sendOut = tick?.payload.kind === "switch-in-animation" && tick.provenance?.sourceLabel === "BattleScript_FaintedMonSendOutNew";
+    if (tick?.payload.kind !== "message" && !sendOut) continue;
     const label = tick.provenance?.sourceLabel;
-    const rows = label === "BattleScript_RainContinuesOrEnds" ? BERRY_STAT_RAISE_AFTER_RAIN_PRINT_ROWS + (weatherContinuesOffPauseRows(tick) > 0 ? BERRY_STAT_RAISE_AFTER_RAIN_CONTINUES_EXTRA_ROWS : 0)
+    const rows = sendOut ? BERRY_STAT_RAISE_AFTER_FAINT_SEND_OUT_ROWS
+      : label === "BattleScript_SunlightContinues" ? BERRY_STAT_RAISE_AFTER_SUNLIGHT_PRINT_ROWS
+      : label === "BattleScript_RainContinuesOrEnds" ? BERRY_STAT_RAISE_AFTER_RAIN_PRINT_ROWS + (weatherContinuesOffPauseRows(tick) > 0 ? BERRY_STAT_RAISE_AFTER_RAIN_CONTINUES_EXTRA_ROWS : 0)
       : label === "BattleScript_WishComesTrue" || label === "BattleScript_WishButFullHp" ? BERRY_STAT_RAISE_AFTER_WISH_PRINT_ROWS
       : label === "BattleScript_WhiteHerbRet" && whiteHerb ? BERRY_STAT_RAISE_AFTER_WHITE_HERB_PRINT_ROWS : 0;
     if (rows === 0) continue;
