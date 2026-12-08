@@ -12243,6 +12243,9 @@ export function lockedHandoffDigStrikeAfterTailDelta(previous: BattleResolutionS
  * slots Focus Punch) show no ex2 dwell between End2 and `FocusPunchSetUp+0x0` (the fpl2 pre-pass widening already stands on those rows); a mixed set is not labbed.
  * Scene ON only: the Scene OFF corpus rows disagree with the OFF labs (score9 rls1 vs rec11a, OFF tuning sum +93 with the rule in both scenes: T2M +58, T2X +28, T2S +22 against T2G -21, T2Q -12, T2I -12;
  * the ROM driver's every-17-frame A press absorbs part of the wait that the press-free labs show), so OFF keeps the fixed handoff.
+ * rls2: no AI script, no wait. `ChooseMoveOrAction_Singles` (battle_ai_script_commands.c:396-411) runs a script only per set bit of `aiFlags`, and a Factory battle takes them from
+ * `GetAiScriptsInBattleFactory` (battle_factory.c:889-911): 0 below challenge 2 (and in the Tent), so the foe's choice there is a single `Random() % numOfBestMoves` with no `AI_CalcDmg`.
+ * `aiScriptMask` is that source mask (`selectFactoryAiMask`); every score9 rls1 window the rule made worse in ON T2X / T2S / T2R / T2M / T2L / T2F was a challenge 0 / 1 battle.
  */
 const AI_CHOICE_LOCKED_TURN_ROWS_PER_DAMAGING_MOVE = 3;
 const AI_CHOICE_LOCKED_TURN_ROWS_OFFSET = 6;
@@ -12250,7 +12253,9 @@ export function lockedHandoffFoeAiChoiceDelta(
   playerLockedMove: number | undefined,
   foe: Readonly<{ moves: readonly number[]; pp: readonly number[]; status2: number }> | undefined,
   hitMarker: number,
+  aiScriptMask: number,
 ): number {
+  if (aiScriptMask === 0) return 0;
   if ((hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0) return 0;
   if (playerLockedMove === undefined || !TWO_TURN_MOVES.has(playerLockedMove) || foe === undefined) return 0;
   if ((foe.status2 & (BATTLE_SCRIPT_STATUS2_MASKS.STATUS2_MULTIPLETURNS | BATTLE_SCRIPT_STATUS2_MASKS.STATUS2_RECHARGE)) !== 0) return 0;
