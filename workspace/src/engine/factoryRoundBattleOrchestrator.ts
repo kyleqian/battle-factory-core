@@ -3553,7 +3553,6 @@ function advanceFactoryRoundBattleResolutionCore(
       + lockedHandoffFoeAiChoiceDelta(
         resolution.pendingBattle.rules.rulesContext.lockedMoves[0],
         resolution.pendingBattle.rules.rulesContext.battlers[1],
-        resolution.pendingBattle.rules.rulesContext.hitMarker,
         factoryAiScriptMask(state),
       )
     : resolution.sourceDecision.kind === "switch"
