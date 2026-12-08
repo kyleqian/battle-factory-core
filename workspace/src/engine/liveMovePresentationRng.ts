@@ -30,6 +30,9 @@ export const LIVE_MOVE_RANDOM2_PLANS: Readonly<Record<number, readonly Presentat
   // Move_DOUBLE_KICK (one body per hit): AnimFistOrFootRandomPos x, y, x sign, y sign
   // (battle_anim_fight.c:487-492; script arg2 = 1 skips the :478 draw).
   24: Object.freeze([Object.freeze({ ageOffset: 10, count: 4 })]),
+  // Move_MORNING_SUN (mtr3): 15 AnimGreenStar parents, one per 7 logic frames from 33 (the ROM's four lag rows 8, 9, 166, 167 run no logic, so the
+  // plan's per-frame advance counts logic frames, ROM-verified), one word each: the x offset (& 0x3F folded; battle_anim_effects_3.c AnimGreenStar).
+  234: Object.freeze(Array.from({ length: 15 }, (_, k) => Object.freeze({ ageOffset: 33 + 7 * k, count: 1 }))),
   // Move_ASTONISH: AnimSprayWaterDroplet x2 in one frame, (& 0x1ff, & 0x7f) per droplet (battle_anim_flying.c:1106-1107).
   310: Object.freeze([Object.freeze({ ageOffset: 31, count: 4 })]),
   // Move_THRASH: three AnimFistOrFootRandomPos sprites (args 1,10,0|1|3), 4 words each (battle_anim_fight.c:487-492).

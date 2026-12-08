@@ -74,7 +74,7 @@ describe("live inventory claim buckets", () => {
     const additional = Object.keys(status.additionalRequiredBodies);
     expect(additional).toEqual(["MOVE_STRUGGLE"]);
     const outside = Object.keys(status.outsideCatalogueLiveBodies); // clp1: Clamp 128, live and outside the 276 but not a required body
-    expect(outside).toEqual(["MOVE_CLAMP", "MOVE_EGG_BOMB", "MOVE_BONE_RUSH", "MOVE_BUBBLE", "MOVE_MUD_SPORT"]);
+    expect(outside).toEqual(["MOVE_CLAMP", "MOVE_EGG_BOMB", "MOVE_BONE_RUSH", "MOVE_BUBBLE", "MOVE_MUD_SPORT", "MOVE_BIDE"]);
     expect(status.implementedCount).toBe(236 + additional.length + outside.length);
     // Faithful-random adapters (liveMovePresentationRng.ts): the production list, nothing more.
     expect(status.faithfulRandomCount).toBe(LIVE_FAITHFUL_RANDOM_MOVE_ANIMATION_IDS.length);
@@ -105,7 +105,7 @@ describe("live inventory claim buckets", () => {
     expect(bulkUp.sourceFieldEvidence).toContain("../tools/integration/fixtures/fix74-live-receipt.json");
     // every accepted move is in exactly one of exact / faithful random / faithful timing / remaining (276)
     const census = JSON.parse(readFileSync(join(import.meta.dirname, "../../tools/integration/fixtures/remaining-adapters-census.json"), "utf8")).summary;
-    expect(status.implementedCount - additional.length - outside.length + status.faithfulRandomCount + status.faithfulTimingCount + census.remaining).toBe(276);
+    expect(status.implementedCount - additional.length - outside.length + status.faithfulRandomCount - Object.keys(status.outsideCatalogueFaithfulRandomBodies).length + status.faithfulTimingCount + census.remaining).toBe(276);
     expect(census.faithfulTiming).toBe(status.faithfulTimingCount);
     // Faithful random / timing add no exact coverage or Factory acceptance.
     expect(status.currentAcceptedFactoryMoves).toBe(276);
@@ -133,7 +133,7 @@ describe("live inventory claim buckets", () => {
       live: (status.implementedAdapters as { id: number }[]).filter((entry) => entry.id === 165).length,
     };
     expect(report).toEqual({ required: 1, accepted: 1, live: 1 });
-    expect(status.implementedCount).toBe(242); // 236 scoped exact (shp116: - Shadow Punch; tmr136: - Smokescreen) + Struggle + Clamp (clp1) + Egg Bomb (egb1) + Bone Rush (bnr1) + Bubble (mtr2) + Mud Sport (mtr2)
+    expect(status.implementedCount).toBe(243); // 236 scoped exact (shp116: - Shadow Punch; tmr136: - Smokescreen) + Struggle + Clamp (clp1) + Egg Bomb (egb1) + Bone Rush (bnr1) + Bubble (mtr2) + Mud Sport (mtr2) + Bide set-up (mtr3)
   });
 });
 

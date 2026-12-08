@@ -826,6 +826,7 @@ function lifetimeOf(cmd: Command, attackerSide: number, pic: PicContext, rollout
   if (sprite("gToxicBubbleSpriteTemplate")) return { exact: 20 };
   // AnimSpriteOnMonPos again, gHealingBlueStarAnimCmds (battle_anim_effects_1.c:1825-1836): 2 + 2 + 2 + 3 + 5 + 3 + 2 + 2 = 21 frames.
   if (sprite("gHealingBlueStarSpriteTemplate")) return { exact: 21 };
+  if (sprite("gGreenStarSpriteTemplate")) { const [a3, a4] = [intArg(args[3]), intArg(args[4])]; const n = a3 === null || a4 === null || a3 < 0 || a4 < 1 ? null : greenStarLifetime(a3, a4); return n === null ? null : { exact: n }; }
   // aud257: AnimAngel (battle_anim_effects_2.c:3516-3540) is the template callback itself (no init stage, gDummySpriteAffineAnimTable): data[0] counts every call and DestroyAnimSprite runs at
   // data[0] > 100. Cross-checked against the ROM Sweet Kiss rows: SE 226 (Attract) lands 50 frames after the third Heal Bell, i.e. gone = F + 99 (exact 99).
   if (sprite("gAngelSpriteTemplate")) return { exact: 99 };
@@ -913,6 +914,7 @@ function lifetimeOf(cmd: Command, attackerSide: number, pic: PicContext, rollout
   // animEnded at c + 32, the callback decrements data[6] and destroys at c + 33) and state 5 destroys the task in that same call c + 33. The state-0 calls are TORMENT_SE_CALLS (1, 26, 51, 66, 81, 96),
   // so the task is destroyed at call 96 + 33 = 129: gone 128 ticks after F.
   if (op === "createvisualtask" && args[0] === "AnimTask_TormentAttacker") return { exact: TORMENT_SE_CALLS[5] + 33 - 1 };
+  if (op === "createvisualtask" && args[0] === "AnimTask_MorningSunLightBeam") return { exact: MORNING_SUN_BEAM_LENGTH };
   // aud258: Shock Wave's charging particles, orb sprite (affine anim 2: a duration-0 frame at call 0, two 30-tick frames, END at call 61) and progressing bolt task (see electricChargingParticlesDestroyCall / shockWaveBoltShape).
   if (op === "createvisualtask" && args[0] === "AnimTask_ElectricChargingParticles" && SHOCK_WAVE_CHARGING_ARGS.join(",") === args.slice(3, 6).join(",")) {
     const [count, interval, per] = args.slice(3, 6).map(intArg);
@@ -1573,6 +1575,34 @@ const elevationClasses: number[] = [...new Set([0, ...Object.values(elevations)]
 // Lv 50 attacker: BattleScript_EffectLevelDamage runs `dmgtolevel` after `typecalc`, so gBattleMoveDamage = 50 when the animation starts, unless adjustsetdamage clamps it to hp - 1).
 const SHOCK_WAVE_CHARGING_ARGS = ["20", "0", "2"] as const;
 const TORMENT_SE_CALLS = [1, 26, 51, 66, 81, 96] as const;
+// mtr3: AnimTask_MorningSunLightBeam (battle_anim_effects_3.c:2375-2455) plays SE_M_MORNING_SUN (PlaySE12WithPanning, BattleAnimAdjustPanning(SOUND_PAN_ATTACKER)) in its entry (state 0, the creating
+// step) and again in state 3 of each later pass: state 1 raises BLDALPHA every second call (calls 1..24, eva 12), state 2 lowers it (25..36, eva 0) and sets the next BG1 x, state 3 waits four calls
+// (37..40) and plays the SE; so the plays are the entry and calls 40 / 80 / 120 (offsets 0 / 39 / 79 / 119 from the creating tick), the 4th pass's state 2 at call 156 installs state 4 and state 4
+// (call 157) destroys the task: gone 156 ticks after the creation tick.
+const MORNING_SUN_BEAM_SE_OFFSETS = [0, 39, 79, 119] as const;
+const MORNING_SUN_BEAM_LENGTH = 156;
+// mtr3: AnimGreenStar (battle_anim_effects_3.c:2463-2556, createsprite args a3 = data[1] 30, a4 = data[2] 640). Call 0 is the init (two child sprites are CreateSprite'd into the next free slots, so they run AFTER the
+// parent in each AnimateSprites pass); Step1 (calls 1..) rises y2 by (data[3] + a4) >> 8 per call, makes child 1 visible once y2 < -8 and child 2 once y2 < -16, and at --data[1] == -1 (call a3 + 1) installs Step2.
+// A visible child runs the same rise and counts its own data[1] down (--data[1] == -1 on its (a3 + 1)th visible call it goes to SpriteCallbackDummy); Step2 destroys the parent (and the children) on the first call
+// that sees both callbacks dummy, which the children only set later in the same pass: call K, gone K - 1 ticks after F (parent only: the children are not counted by gAnimVisualTaskCount).
+function greenStarLifetime(a3: number, a4: number): number | null {
+  let [y2, d3, d4, d1, step2] = [0, 0, 0, a3, false];
+  const children = [{ visible: false, d1: a3, dummy: false }, { visible: false, d1: a3, dummy: false }];
+  for (let call = 1; call < 4096; call += 1) {
+    if (step2) {
+      if (children.every((c) => c.dummy)) return call - 1;
+    } else {
+      y2 -= (d3 + a4) >> 8;
+      d3 = (d3 + a4) & 0xff;
+      if (d4 === 0 && y2 < -8) { children[0]!.visible = true; d4 = 1; }
+      if (d4 === 1 && y2 < -16) { children[1]!.visible = true; d4 = 2; }
+      d1 -= 1;
+      if (d1 === -1) step2 = true;
+    }
+    for (const c of children) if (c.visible && !c.dummy) { c.d1 -= 1; if (c.d1 === -1) c.dummy = true; }
+  }
+  return null;
+}
 /** AnimWillOWispOrb's Step translate count D (battle_anim_fire.c:1145-1160): |target X_2 - x|, x = the attacker's X plus the call-32 fold of Sin(124, +-4) (singles sBattlerCoords). */
 function willOWispOrbDuration(attackerSide: number): number {
   const x = BATTLER_X[attackerSide === 0 ? 0 : 1] + gbaSin(124, attackerSide === 0 ? -4 : 4);
@@ -1685,7 +1715,7 @@ function walk(bodyLabel: string, turn: number, attackerSide: number, pic: PicCon
     pc = [label, index + 1];
     if (soundWait !== null && (TIMED.has(op) || isCreation(op))) { soundWait = null; unresolved("waitsound"); pending = []; }
     if (isCreation(op)) {
-      if (creationMayPlaySound(cmd)) seUnknown = true;
+      if (creationMayPlaySound(cmd) && !(op === "createvisualtask" && args[0] === "AnimTask_MorningSunLightBeam")) seUnknown = true;
       // AnimTask_MetallicShine decompresses its tilemap and image and loads a palette in the creating step (battle_anim_dark.c:866-870): a measured
       // VBlank overrun (METALLIC_SHINE_LOAD_LAG; Metal Claw and Steel Wing, aud242d), like BG_LOAD_LAG.
       if ((op === "metallic_shine" || (op === "createvisualtask" && args[0] === "AnimTask_MetallicShine")) && frame !== null) {
@@ -1915,6 +1945,19 @@ function walk(bodyLabel: string, turn: number, attackerSide: number, pic: PicCon
           const shape = airCutterShape(attackerSide, intArg(args[2]), productArg(args[4]), intArg(args[5]));
           if (shape === null) { gate(); break; }
           for (const call of shape.createCalls) events.push({ op: "playsewithpan", frame: frame + shiftAt(frame) + call - 1, id: value("SE_M_BLIZZARD2"), pan: value("SOUND_PAN_ATTACKER") + 1, line });
+          break;
+        }
+        if (args[0] === "AnimTask_MorningSunLightBeam") {
+          if (frame === null) { gate(); break; }
+          for (const offset of MORNING_SUN_BEAM_SE_OFFSETS) events.push({ op: "playsewithpan", frame: frame + shiftAt(frame) + offset, id: value("SE_M_MORNING_SUN"), pan: value("SOUND_PAN_ATTACKER"), line });
+          // The four SEs restart the same song on one player, so only the last one's end is awaited (exact once the first starts after the previous SE's bound).
+          const beamBound = seBound("SE_M_MORNING_SUN");
+          const beamExact = seExact("SE_M_MORNING_SUN");
+          for (const offset of MORNING_SUN_BEAM_SE_OFFSETS) {
+            const at = frame + offset;
+            seExactEnd = beamExact !== null && (offset > 0 || seEnd <= at) ? at + beamExact : null;
+            if (beamBound === null) seUnknown = true; else seEnd = Math.max(seEnd, at + beamBound.frames);
+          }
           break;
         }
         if (args[0] === "AnimTask_TormentAttacker") {

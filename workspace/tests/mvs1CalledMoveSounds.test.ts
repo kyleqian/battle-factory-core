@@ -104,6 +104,13 @@ describe("the sound timing table (tools/extract/extract-anim-sound-timing.ts)", 
     expect(rows.filter((r) => r.endsWith(":175"))).toHaveLength(3);
     expect(rows.filter((r) => r.endsWith(":125"))).toHaveLength(10);
   });
+  it("Bide's set-up turn: SE_M_TAKE_DOWN x2, 9 apart (the unleash turn adds three SE_M_COMET_PUNCH rows)", () => {
+    expect(variantOf(117, 0, 1).map((op) => `${op.frame}:${op.id}`)).toEqual(["0:152"]);
+  });
+  it("Morning Sun: SE_M_MORNING_SUN at 6 / 45 / 85 / 125 and the heal's SE_M_ABSORB_2 at 202, both sides, ungated", () => {
+    for (const side of [0, 1] as const) expect(variantOf(234, 0, side).map((op) => `${op.frame}:${op.id}`)).toEqual(["6:228", "45:228", "85:228", "125:228", "202:179"]);
+    expect(timing.moves[234]!.gated.every((g) => g === 0)).toBe(true);
+  });
   it("Leech Life and Aeroblast (no adapter) keep their full script rows", () => {
     expect(variantOf(141, 0, 1).map((op) => `${op.frame}:${op.id}`)).toEqual(["35:180", "67:142", "73:142", "79:142", "85:142", "91:142", "97:142", "103:142", "109:142", "162:179"]);
     expect(variantOf(177, 0, 1).map((op) => `${op.frame}:${op.id}`)).toEqual([...Array.from({ length: 20 }, (_, i) => `${47 + 5 * i}:143`), "166:136"]);
@@ -159,6 +166,29 @@ describe("ROM labs: ours equals the ROM's SE rows", () => {
       const ours = seRows(ourLab(rom).events, ids);
       expect(rowsOf(ours)).toEqual(rowsOf(romRows));
       expect(ours.map((e) => e.frame - ours[0]!.frame)).toEqual(romRows.map((e) => e.frame - romRows[0]!.frame));
+      expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
+    });
+  }
+  // mtr3: Bide's set-up turn (METRONOME -> BIDE in T2E seed 9801 d110): the live adapter emits the body's two SE_M_TAKE_DOWN rows; the direct lab pins them to the ROM's frames and pans.
+  for (const side of ["player", "opp"] as const) {
+    it(`mvs1-bide-${side}-on: SE_M_TAKE_DOWN x2 on the ROM's pan and spacing`, () => {
+      const rom = fixture(`mvs1-bide-${side}-on`);
+      const romRows = seRows(rom.events, [152]);
+      expect(romRows).toHaveLength(2);
+      const ours = seRows(ourLab(rom).events, [152]);
+      expect(rowsOf(ours)).toEqual(rowsOf(romRows));
+      expect(ours.map((e) => e.frame - ours[0]!.frame)).toEqual(romRows.map((e) => e.frame - romRows[0]!.frame));
+      expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
+    });
+  }
+  // mtr3: Morning Sun (METRONOME -> MORNING SUN in T2E seed 9801 d90): the live adapter emits SE_M_MORNING_SUN x4 from the beam task and the heal's SE_M_ABSORB_2; the lab's user is damaged first by a faster Lv51 Seismic Toss.
+  for (const side of ["player", "opp"] as const) {
+    it(`mvs1-morningsun-${side}-on: SE_M_MORNING_SUN x4 and SE_M_ABSORB_2 on the ROM's frames and pans`, () => {
+      const rom = fixture(`mvs1-morningsun-${side}-on`);
+      const romRows = seRows(rom.events, [228, 179]);
+      expect(romRows.map((e) => e.id)).toEqual([228, 228, 228, 228, 179]);
+      const ours = seRows(ourLab(rom).events, [228, 179]);
+      expect(rowsOf(ours)).toEqual(rowsOf(romRows));
       expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
     });
   }
