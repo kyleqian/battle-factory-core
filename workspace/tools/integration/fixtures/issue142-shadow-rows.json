@@ -2,11 +2,11 @@
  "schema": "issue142-shadow-rows/v1",
  "generated": "tools/integration/issue142ShadowRows.ts",
  "summary": {
-  "rows": 262,
+  "rows": 264,
   "needsFix": 128,
   "wronglyDrawn": 6,
   "alreadyCorrect": 52,
-  "notInWindow": 82,
+  "notInWindow": 84,
   "unresolved": 0,
   "needsFixIds": [
    5,
@@ -10602,6 +10602,64 @@
     "windowKind": "denseWindow",
     "body": "normal",
     "added": "mtr4: Poison_Sting joins the table"
+   }
+  },
+  {
+   "id": 77,
+   "move": "POISON_POWDER",
+   "orientation": "player",
+   "duration": 190,
+   "activationFrame": 80,
+   "windowStart": 87,
+   "ageOffset": 0,
+   "shadowRow": -7,
+   "inWindow": false,
+   "offsetWindowStartMinusActivation": 7,
+   "drawnRows": [],
+   "partialRows": [],
+   "currentlyDrawn": null,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/poisonpowder-player-surskit-opponent-onix.json",
+    "activation": "mtr4 (docs/aud251-s11-scoreboard-refresh.md \"mtr4\"): idle lead 7 before the dense window",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "mtr4: Poison_Powder joins the table"
+   }
+  },
+  {
+   "id": 77,
+   "move": "POISON_POWDER",
+   "orientation": "opponent",
+   "duration": 190,
+   "activationFrame": 84,
+   "windowStart": 91,
+   "ageOffset": 0,
+   "shadowRow": -7,
+   "inWindow": false,
+   "offsetWindowStartMinusActivation": 7,
+   "drawnRows": [],
+   "partialRows": [],
+   "currentlyDrawn": null,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/poisonpowder-opponent-surskit-player-onix.json",
+    "activation": "mtr4 (docs/aud251-s11-scoreboard-refresh.md \"mtr4\"): idle lead 7 before the dense window",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "mtr4: Poison_Powder joins the table"
    }
   }
  ]

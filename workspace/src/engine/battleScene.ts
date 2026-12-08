@@ -2639,6 +2639,10 @@ const stunSporeArt = stunSporeAsset as {
 const sleepPowderArt = sleepPowderAsset as {
   powder: { tileset: Tileset; palette: RgbColor[] };
 };
+// graphics/battle_anims/sprites/poison_powder.gbapal, expanded as (v << 3) | (v >> 2).
+const POISON_POWDER_PALETTE: RgbColor[] = ([
+  0x7b00, 0x7fff, 0x7f5f, 0x7ebf, 0x7e1f, 0x7d7f, 0x7cff, 0x711a, 0x6555, 0x5d91, 0, 0, 0, 0, 0, 0,
+] as number[]).map((c) => ({ r: ((c & 31) << 3) | ((c & 31) >> 2), g: (((c >> 5) & 31) << 3) | (((c >> 5) & 31) >> 2), b: (((c >> 10) & 31) << 3) | (((c >> 10) & 31) >> 2) }));
 const hypnosisArt = hypnosisAsset as {
   goldRing: { tileset: Tileset; palette: RgbColor[] };
   politoedBack: { tileset: Tileset; palette: RgbColor[] };
@@ -37388,7 +37392,10 @@ export function renderSceneOnMovePresentation(
     || state.config.move === "SLEEP_POWDER"
   ) {
     const sleepPowder = state.config.move === "SLEEP_POWDER";
-    const powderState = state as
+    // mtr4: Poison Powder is the Sleep Powder particle script on the poison_powder palette, 3 frames longer
+    // (its extra loadspritegfx) and 3 frames later to start: body row 0 is Sleep Powder's age 4.
+    const poisonPowder = sleepPowder && (state.config as SceneOnSleepPowderConfig).poisonPowder === true;
+    const powderState = (poisonPowder ? { ...state, age: state.age + 4 } : state) as
       | SceneOnStunSporePresentationState
       | SceneOnSleepPowderPresentationState;
     const view = sleepPowder
@@ -37463,7 +37470,7 @@ export function renderSceneOnMovePresentation(
           (current?.animFrame ?? particle.animFrame) * 2,
           2,
         ),
-        (sleepPowder ? sleepPowderArt : stunSporeArt).powder.palette,
+        poisonPowder ? POISON_POWDER_PALETTE : (sleepPowder ? sleepPowderArt : stunSporeArt).powder.palette,
         particle.x + particle.x2 - 4,
         particle.y + particle.y2 - 8,
       );

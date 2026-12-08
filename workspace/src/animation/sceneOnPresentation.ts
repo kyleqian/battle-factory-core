@@ -3635,6 +3635,7 @@ export interface SceneOnStunSporeConfig {
 
 export interface SceneOnSleepPowderConfig {
   readonly move: "SLEEP_POWDER";
+  readonly poisonPowder?: true;
   readonly attacker: SceneOnPresentationBattler;
   readonly target: SceneOnPresentationBattler;
   readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;

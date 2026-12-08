@@ -311,6 +311,8 @@ export const LIVE_MOVE_ANIMATION_IDS = Object.freeze([
   70,
   // mtr4: Poison Sting 40 (the needle, hit splat animation 2, ShakeMon2 and six poison bubbles; METRONOME-only, outside the Factory catalogue).
   40,
+  // mtr4: Poison Powder 77 (the Sleep Powder particle body on the poison_powder palette after 7 idle rows; METRONOME-only, outside the Factory catalogue).
+  77,
   // mtr4: Horn Attack 30 (Headbutt's bow and impact with the Horn Hit sprite stretching the middle of the script; METRONOME-only, outside the Factory catalogue).
   30,
   // mtr3: Bide 117 set-up turn (red blend cycle and ShakeMon2 on the attacker; METRONOME-only, the T2E seed 9801 decision 110 body).
@@ -1394,6 +1396,7 @@ function liveMoveAnimationDurationOf(
     case 151: return ACID_ARMOR_FIRST_INACTIVE_AGE + 1;
     case 154: return FURY_SWIPES_LAST_BODY_AGE + 1;
     case 33: return 42; // mtr4: Tackle, window [A, E].
+    case 77: return 190; // mtr4: Poison Powder, S window (idle 7 + live 190 = the ROM's gAnimScriptActive length 196 + 1).
     case 40: return 113; // mtr4: Poison Sting, window [A, E] (script length 112 + 1).
     case 30: return 61; // mtr4: Horn Attack, window [A, E] (script length 60 + 1).
     case 15: return 43; // mtr4: Cut, window [A, E].
@@ -2387,6 +2390,7 @@ export function liveMoveAnimationPresentationProven(
     case 66: config = { move: "SUBMISSION", attacker, target, fieldProfile }; break;
     case 67: config = { move: "LOW_KICK", attacker, target, fieldProfile }; break;
     case 68: config = { move: "COUNTER", attacker, target, fieldProfile }; break;
+    case 77: config = { move: "SLEEP_POWDER", attacker, target, fieldProfile, poisonPowder: true as const }; break;
     case 78: config = { move: "STUN_SPORE", attacker, target, fieldProfile }; break;
     case 79: config = { move: "SLEEP_POWDER", attacker, target, fieldProfile }; break;
     case 83: config = { move: "FIRE_SPIN", attacker, target, fieldProfile, ...(request.turnTrapBody === true ? { body: "turn-trap" as const } : {}) }; break;
