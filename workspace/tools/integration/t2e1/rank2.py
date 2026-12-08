@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""t2e1: ranked leads over T2N + T2O + T2M + T2L + T2J + T2I (big3 tables) with the t2e1 exclusions. usage: rank2.py DIR SCENE [N=40] [--show-excluded] [--dump]
+"""t2e1: ranked leads over every fresh + tune corpus of the registry (big3 tables) with the t2e1 exclusions. usage: rank2.py DIR SCENE [N=40] [--show-excluded] [--dump]
 Drops (a) every window of a decision that has a Metronome window (cause / previous command: mtr1 is landing), (b) Hyper Beam windows (rcp6a), (c) the t2k27 classes (faint chain, Ingrain gen:142, Skill Swap, Sing, CHARM / gen:148, Double Team, Ice Ball / Rollout, bgm, T2R s2540, T2 s3738, T2W s5281 d2, T2L s6005 d1 Rollout chain), (d) rcp8 (T2L s1364 d16: crit print -> Uproar secondary print, recipe landing). rcp7(a) Wish-heal has no T2I/J/L/M/N/O window.
 Groups the rest by (cause, ecmd, previous-command kind) like rank.py kind; prints corpora (recurrence), windows, own + tail, steps and the top three windows."""
 import collections, os, re, sys
@@ -20,7 +20,10 @@ def t2k27(w):
     return (p.startswith("ctl-chain:16@faint") or k.startswith("cry:@faint") or k.startswith("ctl-chain:114") or k.startswith("ctl-chain:15@") or k == "gen:142" or k == "body:SKILL_SWAP" or k == "body:SING"
             or k in ("body:CHARM", "gen:148") or k == "body:DOUBLE_TEAM" or "ICE_BALL" in k or "ROLLOUT" in k or k.startswith("bgm")
             or (w["c"], w["seed"]) in (("t2r", "2540"), ("t2", "3738")) or (w["c"], w["seed"], w["d"]) in (("t2w", "5281", "2"), ("t2l", "6005", "1")))
-LANDING = {("on", "t2j", "9065", "6"): "cnf6", ("off", "t2j", "3431", "15"): "dgo1a", ("on", "t2n", "3143", "19"): "rfo2"}  # the five shapes being landed (rfo2 Roar, rcp10 a/b, cnf6, dgo1 A); rcp10 a/b and the rfo2 slide have no window in these corpora
+LANDING = {("on", "t2j", "9065", "6"): "cnf6", ("off", "t2j", "3431", "15"): "dgo1a", ("on", "t2n", "3143", "19"): "rfo2",
+           ("on", "t2f", "9241", "10"): "rcp11a", ("on", "t2f", "5404", "29"): "rcp12a", ("on", "t2m", "7921", "10"): "rcp12a", ("on", "t2f", "5669", "4"): "rcp12b1",
+           ("off", "t2f", "3870", "9"): "rcp11b", ("off", "t2f", "5282", "6"): "rcp11b", ("off", "t2q", "4333", "2"): "rcp11b",
+           ("on", "t2e", "7939", "5"): "rcp11a", ("on", "t2e", "7939", "9"): "rcp11a", ("on", "t2e", "7939", "17"): "rcp11a", ("off", "t2e", "559", "4"): "rcp11b"}  # t2e: the same Refresh +37 shape (7939 x3) and the Sun berry -43 (559 d4, OFF)  # rec10 shapes (rfo2 Roar, cnf6, dgo1 A) + the recipes being landed now: rcp11 a (ON Refresh cure hold), rcp11 b (OFF stat-berry Pausex20 after a Sun tick / faint replacement), rcp12 a (ON player Dig / Fly first charge behind a retained locked foe action), rcp12 b1 (Focus Punch pre-pass before a paralysed head). T2O 9300 d7 (OFF +5, stale cmp) is not covered by rcp11 b (T2O OFF +0 in rcp11b).
 def reason(w):
     k = LANDING.get((w["sc"], w["c"], w["seed"], w["d"]))
     if k: return k
