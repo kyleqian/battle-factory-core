@@ -990,3 +990,33 @@ PAPERCUT: `labCompare.sh` swallows engine stderr, so a debug `console.error` in 
 PAPERCUT: a fresh worktree has no `.integration`; the evidence has to be created and copied to the main checkout by hand.
 PAPERCUT: the score9 base `final-e059cef81` has no T2F cell; use `t2f1-t2f` for T2F.
 PAPERCUT: the census leaves ~872 MB `tree/` copies per arm unless `LSD194_FINAL=1`.
+
+## rcp12 - two sound-timing recipes from the t2f1 leads (S11, ISSUES #219; RECIPE, NOT APPLIED; base master `b40b5d499`)
+
+Both recipes are patches only. `git diff b40b5d499 -- src tests` is empty on this branch. Apply from the repo root, a then b (different functions of `src/engine/battleResolutionPresentation.ts`; `git apply --check` is clean for a, b, each test patch, and all four together; a+b stacked tests pass).
+
+| recipe | patches (`tools/integration/rcp12/`) | verdict |
+|---|---|---|
+| (a) t2f1 ON lead 2: `BattleScriptFirstChargingTurn+0x6` SE 175, -9 rows (player Dig / Fly first charge turn behind a retained locked foe action) | `a-recipe.patch`, `a-recipe-test.patch` (`tests/rcp12aChargeOpenerAfterLockedFoe.test.ts`) | READY (ON only; T2M ON -180 mass, T2F ON -132, every other cell +0, 0 missing / 0 extra) |
+| (b1) t2f1 ON lead 7: `BattleScript_MoveUsedIsParalyzed+0x8` SE 119, -4/-5, the Focus Punch pre-pass followed by a paralysed-head print | `b-recipe.patch`, `b-recipe-test.patch` (`tests/rcp12bFocusPunchPrePassParalysisHead.test.ts`) | READY on the lab and census evidence; score9 for rcp12b see below |
+
+**(a) rule.** In `sceneOnPlainHitContinuation`, a player charge-turn opener (`isChargeTurnOpener`) after a retained locked foe action is NOT an appended continuation, so it takes the confirm walk (+9). Labs (`mklabs.py` -> `tools/battle-lab/rcp12-{dig,fly}-{gr,pd,th}-{on,off}.json`), print mass before -> after: dig-pd 165 -> 102, dig-th 150 -> 87, fly-pd 90 -> 63 (SE mass 486 -> 306, 441 -> 261, 290 -> 272); the Petal Dance / Thrash gr labs and the OFF lab are unchanged. The test fails without the rule.
+
+**(b1) rule.** In `focusPunchPrePassMessageTiming` the "tightening focus" lead is `5 + u`, u the next print's `instructionExecution`; u was read only for `STRINGID_USEDMOVE`, now also for a `PARALYSIS_HEAD_SCRIPT` print. Labs (`mklabsb.py`, `rcp12-prp-s{1..4}-on.json`, `rcp12-prz-s{1,2,3}-on.json`): `rcp12-prp-s2-on` (ROM seed 2, engine seeds 6 / 16), paralysis head print -3 -> +0, SE 119 -3 -> +0, print mass 395 -> 383 / 375 -> 363; the prz labs (paralysed foe, foe Splash head u=2) are exact before and after. Corpus replay: T2F 5669 d4 SE 119 -4 -> 0, later SEs -5 -> -1 (`.integration/evidence/rcp12/b/p/on/`).
+
+**score9** (`--base final-e059cef81`, t2h never scored, temp commit objects `refs/rcp12/temp-{a,b}`):
+
+| run | tested commit / srcTree | result vs base |
+|---|---|---|
+| rcp12a | `cb21d2fb6308a1e5336adcf6c7634e1fee8c0a8d`, srcTree `d7595f6d957b3d2c45668e45dfdbdd62cbcb76c1` (snapshot 1e2f24ea6a8d1ef4) | T2M ON mass 2,861 -> 2,681 (-180, +10 exact); every other cell +0; 0 missing, 0 extra. T2F vs `t2f1-t2f`: ON 3,411 -> 3,279 (-132, +5 exact), OFF +0 (`totals-vs-t2f1-t2f.md`) |
+| rcp12b | `a636c010cd5e70fb9ef642478565f26fa9666aee`, srcTree `ef2e6f0241aa4c3948cc9a17c7a900aea6c1ef93` (snapshot 211648335226f0f6) | RESULT_B_PLACEHOLDER |
+
+- **Census** 0..199 vs `census-final/{on,off}-e059cef81`: (a) eventsDigest + error identical 200 / 200 ON and OFF (`census-a/`); (b) eventsDigest + error identical 200 / 200 ON and OFF, type-sequence changes 0, one battle with changed command timing in each scene (`census-b/`).
+- **Tests** (a+b applied): the two new tests, `sub157SceneOffSubstitute`, `iu120RowsMirror`, `animation/liveFaithfulTimingAdapters`, `sa125StatusAnimationCommand`, `sth1FoeLockedMissAfterDigChargeGap`: 7 files / 81 tests pass; `npm run typecheck` clean. Each new test fails without its rule. Full `npm test` / `npm run build` not run (worker rule).
+- **Not applied.** `git apply tools/integration/rcp12/a-recipe.patch tools/integration/rcp12/a-recipe-test.patch tools/integration/rcp12/b-recipe.patch tools/integration/rcp12/b-recipe-test.patch` from the repo root. Evidence (git-ignored): `.integration/evidence/rcp12/`, `.integration/evidence/score9/{rcp12a,rcp12b}`.
+
+**Left.** (1) b2: the confusion -> paralysis head (T2O 9077 d40, print -3 / SE -4) needs a paralysis-head case in `preMoveConfusionToUsedPrintRows` (about +3 rows); located, no fix or lab. (2) T2N 4057 d5 (faint after Ice Beam) unexplained. (3) `--match-damage` returns NOSEED for the (a) labs. (4) Temp refs `refs/rcp12/temp-a` and `refs/rcp12/temp-b` keep the tested commits alive; delete once landed.
+
+PAPERCUT: `score9.sh --wait` with a 590 s tool timeout still left the call running past the Bash cap once; a 240 s call was moved to the background by the harness.
+PAPERCUT: `rst197CensusDelta.py --digest` against a missing baseline dir prints "0/0 identical" instead of failing.
+PAPERCUT: `score9.sh --wait X --base B` overwrites `totals.md`; a second base needs a manual copy.
