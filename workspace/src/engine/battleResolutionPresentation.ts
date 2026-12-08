@@ -6619,6 +6619,12 @@ function chargeTurnStatTiming(
 }
 const STATUS_TIMING = Object.freeze({ minimumFrames: 32 } as const);
 /**
+ * rcp11a (ROM labs rcp11-refresh-{psn,brn,par}-{foe,plr}-on, aud261-refresh-*-on): Scene ON Refresh's `cureifburnedparalyzedorpoisoned` only writes the status and queues the
+ * controller transfer (battle_script_commands.c:9119-9133); `attackanimation` follows with no hold (the icon is `updatestatusicon` after the cure print), so the animation's first SE was
+ * 37 rows late behind the 32-row `status` hold (ROM: used print -> SE 239 = 36 rows).
+ */
+const REFRESH_CURE_STATUS_TIMING = Object.freeze({ minimumFrames: 1 } as const);
+/**
  * Cmd_updatestatusicon emits one controller request and waits for it
  * (battle_script_commands.c:7699-7730). Its player/opponent controller
  * handlers copy the healthbox status tile on that callback, then install the
@@ -10615,7 +10621,8 @@ export function projectBattleResolutionCommands(
         after: payload.status1,
         timing: sceneOffStatus !== null ? Object.freeze({ minimumFrames: sceneOffStatus + faintPoisonLead + synchronizeStatusLeadRows(events, index, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0) })
           : events[index + 1]?.payload.kind === "animation" && events[index + 1]!.provenance?.sourceLabel === BERRY_CURE_SLP_SCRIPT && berryCureAfterSleepIconExecutions(events, index + 1) === null
-            ? Object.freeze({ minimumFrames: BERRY_CURE_SLP_STATUS_FRAMES }) : STATUS_TIMING,
+            ? Object.freeze({ minimumFrames: BERRY_CURE_SLP_STATUS_FRAMES })
+            : event.provenance?.opcodeName === "B_SCR_OP_CUREIFBURNEDPARALYZEDORPOISONED" ? REFRESH_CURE_STATUS_TIMING : STATUS_TIMING,
       }));
       continue;
     }
