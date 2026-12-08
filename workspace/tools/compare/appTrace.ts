@@ -2045,12 +2045,14 @@ function snd3Stages(): Record<string, AppStage> {
   return stages;
 }
 
+/** The Seismic Toss side's level where it is not 25: Morning Sun's user must be damaged first (the foe is faster and survives the heal check). */
+const MVS1_FOE_LEVELS: Readonly<Record<string, number>> = { morningsun: 51 };
 // mvs1 (docs/mvs1-called-move-sounds.md): the Substitute and Transform bodies in both scenes (tools/battle-lab/mvs1-<move>-<side>-<scene>.json,
 // tools/integration/mvs1Labs.py): a Lv50 Rattata with the move x4 against a Lv25 Rattata with Seismic Toss x4 (`opp` = the foe's Rattata uses
 // the move). [move, scenes, kernel seed] (neither move draws on the kernel RNG before its body).
 const MVS1_MOVES: Readonly<Record<string, readonly [move: number, scenes: readonly ("on" | "off")[], seed: number]>> = {
   substitute: [164, ["on", "off"], 1], transform: [144, ["on", "off"], 1],
-  eggbomb: [121, ["on"], 1], bonerush: [198, ["on"], 1], bubble: [145, ["on"], 1], mudsport: [300, ["on"], 1], bide: [117, ["on"], 1],
+  eggbomb: [121, ["on"], 1], bonerush: [198, ["on"], 1], bubble: [145, ["on"], 1], mudsport: [300, ["on"], 1], bide: [117, ["on"], 1], morningsun: [234, ["on"], 1],
 };
 /**
  * mvs1: the player's Lv50 Rattata with METRONOME x4 against a Lv25 Rattata with Seismic Toss x4; the kernel `seed` picks the called move. An engine-only
@@ -2068,8 +2070,9 @@ function mvs1Stages(): Record<string, AppStage> {
   }
   for (const [name, [move, scenes, seed]] of Object.entries(MVS1_MOVES)) {
     for (const scene of scenes) {
-      stages[`mvs1-${name}-player-${scene}`] = (state) => aud241bStage(state, `mvs1-${name}-player-${scene}`, scene, 50, 25, move, undefined, false, 69, seed);
-      stages[`mvs1-${name}-opp-${scene}`] = (state) => aud241bStage(state, `mvs1-${name}-opp-${scene}`, scene, 25, 50, 69, undefined, false, move, seed);
+      const foeLevel = MVS1_FOE_LEVELS[name] ?? 25;
+      stages[`mvs1-${name}-player-${scene}`] = (state) => aud241bStage(state, `mvs1-${name}-player-${scene}`, scene, 50, foeLevel, move, undefined, false, 69, seed);
+      stages[`mvs1-${name}-opp-${scene}`] = (state) => aud241bStage(state, `mvs1-${name}-opp-${scene}`, scene, foeLevel, 50, 69, undefined, false, move, seed);
     }
   }
   return stages;
