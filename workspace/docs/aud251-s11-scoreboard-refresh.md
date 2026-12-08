@@ -954,3 +954,39 @@ PAPERCUT: `an9.sh` rewrites the shared `.run9.sh` / `.an9.sh` in its OUT dir, so
 PAPERCUT: `chunk.sh` has no per-seed timeout; one seed ran ~12 minutes and the foreground call outlived the 10-minute Bash cap.
 PAPERCUT: `firstrows.py` reads only `p/on`; `probe.sh` names OFF artefacts `*-on.*`.
 PAPERCUT: `rank2.py`'s `LANDING` table is per-window and hard-coded, so each landing needs a hand edit and the probes behind both lead tables go stale after every landing.
+
+## rcp11 - two sound-timing recipes from the t2f1 leads (S11, ISSUES #219; RECIPE, NOT APPLIED; base master `22bd41103`)
+
+Both recipes are saved as patches only. `git diff 22bd41103 -- src tests` is empty on this branch; the labs, generators and patches are committed. Apply from the repo root, a then b (independent: different functions of `src/engine/battleResolutionPresentation.ts`; each applies alone on master and both stack, `git apply --check` for a, b, and a+b all clean).
+
+| recipe | patches (`tools/integration/rcp11/`) | verdict |
+|---|---|---|
+| (a) t2f1 lead, Scene ON: `BattleScript_EffectRefresh+0x9` SE 239 +37 rows late | `a-recipe.patch` (src), `a-recipe-test.patch` (`tests/rcp11aRefreshCureNoHold.test.ts`) | READY (ON only; OFF unchanged by code path and in every lab; every score9 cell vs `final-e059cef81` +0) |
+| (b) t2f1 lead, Scene OFF: berry stat raise (`BerryStatRaiseEnd2` / `StatUp+0x7`) SE 239 plays 34..43 rows early | `b-recipe.patch` (src), `b-recipe-test.patch` (`tests/rcp11bBerryRaiseOffLeads.test.ts`, SE 239 at 536 / 2054 / 998) | READY (T2Q OFF -34 mass, T2F OFF -77, every other cell +0); the foe-side faint shape is corpus-proven (T2F 5282 d6), not lab-proven |
+
+**(a) rule.** A `status` command from a `B_SCR_OP_CUREIFBURNEDPARALYZEDORPOISONED` event (the Refresh cure) gets `REFRESH_CURE_STATUS_TIMING = { minimumFrames: 1 }` instead of the 32-row `STATUS_TIMING` hold, so the Refresh move animation starts one row after the cure like the ROM. Labs (`tools/integration/rcp11/mklabs.py` -> `tools/battle-lab/rcp11-refresh-{psn,brn,par}-{foe,plr}-{on,off}.json`; `labCompare.sh --match-damage`), mass before -> after: par-foe 103 -> 10, par-plr 103 -> 10, brn-plr 1326 -> 140, psn-plr 831 -> 176; psn-foe and brn-foe 103 -> 10 (their engine path differs from the ROM after the first hit, see Left); all six OFF labs unchanged at mass 0. Residual in the labs: SE 239 +6, SE 228 +2, SE 102 +2, print -2 rows (Refresh body table gaps, not fixed here).
+
+**(b) rule.** In `delayBerryRaiseAfterWeatherPrint` (Scene OFF only, `BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS`): the held-item `Pausex20` (33 rows) that precedes the berry raise is also held after a `BattleScript_SunlightContinues` tick message (43 rows, `BERRY_STAT_RAISE_AFTER_SUNLIGHT_PRINT_ROWS`) and after a faint replacement's `switch-in-animation` labelled `BattleScript_FaintedMonSendOutNew` (34 rows, `BERRY_STAT_RAISE_AFTER_FAINT_SEND_OUT_ROWS`), next to the existing Rain / White Herb rows. Labs (`mklabsb.py` -> `tools/battle-lab/rcp11-bsr-{sun,fnt}-{plr,foe}-{on,off}.json`), mass before -> after: sun-plr 43 -> 0, sun-foe 43 -> 0, fnt-plr 34 -> 0 (prints 35 -> 0); the ON labs are unchanged by code path. The foe-side fnt lab stalls at the party menu in the ROM and is left unproven.
+
+**score9** (`SCORE9_HELDOUT` default t2h, never scored; `--base final-e059cef81`; candidates are temp commit objects `refs/rcp11/temp-{a,b}`, not on any branch; 590 s `--wait` polls):
+
+| run | tested commit / srcTree | result vs base |
+|---|---|---|
+| rcp11a | `26ca333f7f7d9c34465567934df1b6d8032e2c14`, srcTree `b1febe5cc5f0b8d9a9d0c5efcaa63d0a3743bf20` (snapshot c19b4f6fc691726e) | every cell ON and OFF +0 mass / +0 exact, 0 missing, 0 extra. `final-e059cef81` has no T2F cell; against `t2f1-t2f`: T2F ON mass 3,411 -> 3,171 (-240), T2F OFF +0 |
+| rcp11b | `f5391bfe1f6dba240452f289a71e5e07285646b5`, srcTree `c6d0514ec6897d5408e10560afe3e6cd94df4527` (snapshot 04b1ec74e85b276f) | T2Q OFF mass 282 -> 248 (-34); T2F (vs `t2f1-t2f`) OFF 565 -> 488 (-77, +2 exact); every other cell +0, every ON cell +0; 0 missing, 0 extra; tuning incl. T2G OFF 4,765 -> 4,731 |
+
+No cell is worse. T2F is the corpus the leads came from (tuning-set gain); T2Q OFF -34 is a corpus that contains the Sunlight / berry shape independent of the labs.
+
+- **Census** (`lsd194Census.sh`, seeds 0..199, a+b worktree tree `0f10e650a6e6dd119d0e9d8fe85fbba21f39b1bd`, `.integration/evidence/rcp11/census/`, digests `census-digest-{on,off}.txt`): eventsDigest + error identical 200 / 200 on and off against `.integration/validation/sv-20261207/census-final/{on,off}-e059cef81`. ON sound digest 0 changed; OFF sound digest changed for seed 83 only; command type-sequence changes 0.
+- **Tests** (a+b applied): `rcp11aRefreshCureNoHold`, `rcp11bBerryRaiseOffLeads`, `sub157SceneOffSubstitute`, `iu120RowsMirror`, `animation/liveFaithfulTimingAdapters`, `sa125StatusAnimationCommand` and the neighbouring set: 10 files / 123 tests pass; `npm run typecheck` clean (`.integration/evidence/rcp11/typecheck.log`). The (a) test fails without recipe (a); the (b) test fails without recipe (b) (493 / 2011 / 964 against 536 / 2054 / 998). The full `npm test` / `npm run build` were not run (worker rule).
+- **Not applied.** Apply with `git apply tools/integration/rcp11/a-recipe.patch tools/integration/rcp11/a-recipe-test.patch tools/integration/rcp11/b-recipe.patch tools/integration/rcp11/b-recipe-test.patch` from the repo root. Evidence (git-ignored): `.integration/evidence/rcp11/` and `.integration/evidence/score9/{rcp11a,rcp11b}`.
+
+**Left.** (1) T2F ON moved only -240 of the 937-mass Refresh lead; the rest was not investigated. (2) Refresh body gaps SE 239 +6 / 228 +2 / 102 +2 / print -2. (3) psn-foe-on and brn-foe-on labs: `--match-damage` finds no engine seed whose hp path matches the ROM (a manual seed loop 0..15 also found none), so those two are proven only on the first hit (103 -> 10). (4) The foe-side faint berry-raise lab (fnt-foe) stalls at the ROM party menu. (5) Temp refs `refs/rcp11/temp-a` and `refs/rcp11/temp-b` keep the tested commits alive; delete once landed.
+
+PAPERCUT: `labCompare.sh --match-damage` does not search when the engine and ROM hp-change counts differ, and says nothing about it.
+PAPERCUT: lab JSON species ids are internal (Shedinja is 303; 292 gives a 72 HP non-faint mon), with no name lookup or validation.
+PAPERCUT: the ROM stalls at the faint print and the party-menu replacement unless the trace presses A repeatedly (`[A, W(120)]*14`).
+PAPERCUT: `labCompare.sh` swallows engine stderr, so a debug `console.error` in the engine never shows; run `b4mEngine.ts` directly.
+PAPERCUT: a fresh worktree has no `.integration`; the evidence has to be created and copied to the main checkout by hand.
+PAPERCUT: the score9 base `final-e059cef81` has no T2F cell; use `t2f1-t2f` for T2F.
+PAPERCUT: the census leaves ~872 MB `tree/` copies per arm unless `LSD194_FINAL=1`.
