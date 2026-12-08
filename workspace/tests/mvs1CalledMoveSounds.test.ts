@@ -104,6 +104,9 @@ describe("the sound timing table (tools/extract/extract-anim-sound-timing.ts)", 
     expect(rows.filter((r) => r.endsWith(":175"))).toHaveLength(3);
     expect(rows.filter((r) => r.endsWith(":125"))).toHaveLength(10);
   });
+  it("Bide's set-up turn: SE_M_TAKE_DOWN x2, 9 apart (the unleash turn adds three SE_M_COMET_PUNCH rows)", () => {
+    expect(variantOf(117, 0, 1).map((op) => `${op.frame}:${op.id}`)).toEqual(["0:152"]);
+  });
   it("Leech Life and Aeroblast (no adapter) keep their full script rows", () => {
     expect(variantOf(141, 0, 1).map((op) => `${op.frame}:${op.id}`)).toEqual(["35:180", "67:142", "73:142", "79:142", "85:142", "91:142", "97:142", "103:142", "109:142", "162:179"]);
     expect(variantOf(177, 0, 1).map((op) => `${op.frame}:${op.id}`)).toEqual([...Array.from({ length: 20 }, (_, i) => `${47 + 5 * i}:143`), "166:136"]);
@@ -157,6 +160,18 @@ describe("ROM labs: ours equals the ROM's SE rows", () => {
       const romRows = seRows(rom.events, ids);
       expect(romRows).toHaveLength(13);
       const ours = seRows(ourLab(rom).events, ids);
+      expect(rowsOf(ours)).toEqual(rowsOf(romRows));
+      expect(ours.map((e) => e.frame - ours[0]!.frame)).toEqual(romRows.map((e) => e.frame - romRows[0]!.frame));
+      expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
+    });
+  }
+  // mtr3: Bide's set-up turn (METRONOME -> BIDE in T2E seed 9801 d110): the live adapter emits the body's two SE_M_TAKE_DOWN rows; the direct lab pins them to the ROM's frames and pans.
+  for (const side of ["player", "opp"] as const) {
+    it(`mvs1-bide-${side}-on: SE_M_TAKE_DOWN x2 on the ROM's pan and spacing`, () => {
+      const rom = fixture(`mvs1-bide-${side}-on`);
+      const romRows = seRows(rom.events, [152]);
+      expect(romRows).toHaveLength(2);
+      const ours = seRows(ourLab(rom).events, [152]);
       expect(rowsOf(ours)).toEqual(rowsOf(romRows));
       expect(ours.map((e) => e.frame - ours[0]!.frame)).toEqual(romRows.map((e) => e.frame - romRows[0]!.frame));
       expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
