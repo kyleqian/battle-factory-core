@@ -8,6 +8,10 @@ report `PAPERCUT: <what>, ~<minutes lost>` in their final message.
 Delete an entry when its underlying friction is fixed; git preserves its
 history.
 
+## Worker / supervisor friction, 2026-12-08 run
+
+- **`triageRoundHunt.sh` re-drives in the live checkout for 20-30 min, so a sibling worker's `src/` edit lands mid-round** (rht8, 2026-12-08, ~25 min lost): the driver re-runs the engine once per battle and reported "not deterministic" when rec11 landed a timing rule in between. Supervisor practice: run it from a pinned worktree. Tool fix (editable): let the triage build a `git archive` snapshot of HEAD (node_modules / reference linked, ~20 s). The driver side (`romRoundDriver.py:504-510`, top layer's): record HEAD + a hash of `git diff HEAD -- src tools` before each `run_engine` and say "engine code changed under the run". Hits: 1.
+
 ## Worker / supervisor friction, 2026-12-05 run
 
 - **The launcher's generic closing line contradicts the step rules** ("npm test and npm run build green, PROGRESS.md updated" vs "NEVER the full npm test / build, no PROGRESS entry"): workers flag it every step (rht5, cnf3, cnf4, fbd1). Drop it for supervised steps or make it lane-aware. (2026-12-06: dig3, rfo2, cnf5, cnf6, imp1, rfo1 again.) Hits: 10.
