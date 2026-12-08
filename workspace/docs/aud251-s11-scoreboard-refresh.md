@@ -1173,3 +1173,54 @@ PAPERCUT: the lab schema has no PP override, so any `BattleScript_NoMovesLeft` w
 PAPERCUT: `tools/test/importers.sh run` batches over the 280 s default need `--retry-failed --timeout 520`, and a 600 s foreground call kills it mid-run (resumable, but undocumented).
 PAPERCUT: `score9.sh --wait` with `| tail` loses all output when `timeout` kills it (exit 124); write to a file instead.
 PAPERCUT: `lsd194Census.sh` leaves an 872 MB `tree/` copy per arm under the evidence dir.
+
+## mtr2: live Scene ON adapters for the METRONOME-called moves of T2E (Bubble 145, Mud Sport 300)
+
+Step: S11, Scene ON first. Presentation only: no battle rule, damage, RNG or event-order change. Base: master b1d87df61 (src tree `c21ebbbf8a47`). Code commits: 749650921 (Bubble adapter), 1e8517dba (Bubble SEs), be5f37539 (Mud Sport adapter), 4e16f834e (Mud Sport SEs), 19ed0bebf (asset-table repair), b85d2e25f (issue142 pin rows). Each adapter commit is the egb1 / bnr1 exception: `emitMoveAnimSounds` emits the table's script SEs only for a live move-animation command, so the SEs of Bubble and Mud Sport come out only through their live adapters; msp2's no-adapter static sound path stays reverted.
+
+### The 40 missing T2E ON sound rows, mapped
+
+| decision | called move | missing rows | ROM SEs | after mtr2 |
+|---|---|---:|---|---|
+| T2E 9842 d5 | Mud Sport 300 | 13 | SE 175 x3 (ROM 259 / 293 / 327), SE 125 x10 (360..395) | 0 |
+| T2E 9801 d90 | Morning Sun 234 | 5 | SE 228 x4 (425 / 464 / 504 / 544), SE 179 x1 (621) | 5 (Left) |
+| T2E 9801 d99 | Bubble 145 | 20 | SE 124 x6 (660..700), SE 125 x6 (760..800), SE 126 x8 (824..880) | 0 |
+| T2E 9801 d110 | Bide 117 (set-up turn) | 2 | SE 152 x2 (563, 572) | 2 (Left) |
+
+### Adapters
+
+- **Bubble 145** (`src/animation/bubble.ts`, 250 rows, idle lead 10): the Bubble Beam components with Bubble's own argument rows (six projectiles every 8 rows, `setalpha 12, 8`, eight pops). Dense framebuffer proof, both orientations, twice fresh: 250 / 250 rows at 0 px (`tools/integration/fixtures/mtr2-bubble-live-receipt.json`, fixtures `tools/compare/fixtures/bubble-{player,opponent}-surskit-*.json`). SEs: labs `mvs1-bubble-{player,opp}-on` equal the ROM's 20 rows on frames and pans.
+- **Mud Sport 300** (`src/animation/mudSport.ts`, 232 script rows, 230 presented, idle lead 3): `AnimTask_Splash` six hops of the attacker (affine + y2 compensation from the picture height: Surskit player 42, opponent 34), three rising clod pairs and ten falling clods (blinking on landing). Dense proof, both orientations, twice fresh: 230 / 230 rows at 0 px (`mtr2-mudsport-live-receipt.json`). The opponent orientation needed the clods drawn between the opponent and the player battlers (clod subpriority = attacker's - 2). SEs: labs `mvs1-mudsport-{player,opp}-on` equal the ROM's 13 rows. The generic sound clock put every SE 5 rows late (the script's kernel lead is shorter than the generic 7), so move 300 joined `SCRIPT_START_CLOCK_MOVE_IDS` (the Transform / Substitute / Will-O-Wisp clock); both labs are then exact.
+- Claim class: exact for the proved windows, not whole-playable arbitrary-history exactness. Neither move joined `LIVE_SPRITE_ALLOCATOR_NET_ZERO_MOVE_IDS`. `anim-asset-moves.json` was hand edited (the generator needs recordings): Mud Sport's `sand-tomb-mud-sand` is a static import, so it does not belong in `byMove` (19ed0bebf, caught by `dl4AnimAssets` in the importer run).
+
+### score9 (mtr2 = commit 4e16f834e, snapshot src `fd7ae41afd86`; all 21 default corpora, both scenes; T2H not scored)
+
+- **T2E ON: missing 40 -> 7 (the 7 are Morning Sun 5 + Bide 2, both Left); extra 0 in every cell.** T2E ON exact 6,184 -> 6,217 (+33), mass 6,082 -> 4,015 (-2,067); T2E OFF unchanged (1,066 / 252 / 0 / 0, mass 884). Base for T2E: `mtr2c` = score9 of b1d87df61 itself (`--corpora t2e --tree b1d87df61`). `t2e1-t2e` (srcTree `5f79c0b1`, an older engine) reads -2,346 mass / +33 exact for ON, -43 / +1 for OFF.
+- **rec11b is NOT master's engine.** Its snapshot srcTree is `c46e57a7` (commit c755f5acc, with a diff), while `git rev-parse b1d87df61:workspace/src` is `c21ebbbf8a47`: master carries hds1 (a) 54e1d6bab and (b) 73a5c57f7 on top of it. Against rec11b the table therefore shows hds1's gains (T2S ON -36 mass / +4 exact, T2Q ON -54 / +4, T2Q OFF -59 / +6, T2G ON -134 / +4, tuning sums ON -90, OFF -59) and two cells slightly worse: T2F ON d exact -4 (mass 3,007, base 3,013 is -6) and T2F OFF mass +2 (484 vs 482). `mtr2b` = score9 of b1d87df61 on T2F reads ON 3,007 / OFF 484: identical to mtr2, so those two cells are master's (hds1), not mtr2's. Every other cell: d mass +0, d exact +0 (T2 .. T2X, T2P, T2R, T2N, T2O, T2M, T2L, T2J, T2I).
+- Evidence: `.integration/evidence/score9/{mtr2,mtr2b,mtr2c}/`, `.integration/evidence/mtr2/score9-mtr2-totals-vs-rec11b.md`.
+
+### Census 0..199, both scenes (HEAD 19ed0bebf, vs `rec11/census/{on,off}-3a65dc15d`)
+
+`LSD194_CENSUS_JOBS=2`, output `.integration/evidence/mtr2/census/` (tree copies deleted). ON: eventsDigest + error identical 200 / 200, 0 type-sequence changes, 63,866 commands, 0 changed battles, byte-identical shards 2 / 2; soundDigest changed on 0 seeds. OFF: identical 200 / 200, 62,468 commands, 0 changed, soundDigest changed on 0 seeds (no seed in 0..199 reaches Bubble or Mud Sport through Metronome).
+
+### Tests
+
+- Pins re-counted after reading Received (each in the adapter commits): `liveStatusImplementedCount` (implementedCount 242, outsideCatalogueLiveBodies MOVE_MUD_SPORT, `docs/animation-integration-live-status.json`), `factoryAnimationInventory`, `shp116ShadowPunchTiming`, `land97IdleLeadRows` + `helpers/land97LeadAges`, `audioProbeFixtures` (four new fixtures), `tools/integration/fixtures/issue142-shadow-rows.json` (+4 rows, b85d2e25f, `liveShadowRows` was the failing test).
+- Importer set of all 42 changed files (`importers.sh run <42 files>`, 996 test files in 40 batches of 25): all 40 batches PASS after two repairs (`dl4AnimAssets` after 19ed0bebf, `liveShadowRows` after b85d2e25f; both re-run green; batches 0-18 ran before those two commits and touch neither file). `animationBoundaryRatchet` 3 / 3, `battleSoundTable.ts --check` (tools/bundle) current, `mvs1CalledMoveSounds` + `audioProbeFixtures` green, `npm run typecheck` rc 0, `npm run test:smoke` 8 files / 448 tests, `npm run test:gate` 361 files / 2,851 tests (HEAD b85d2e25f). No full `npm test` / build (forbidden by the brief).
+
+### METRONOME-reachable moves that still lack a live adapter (from data)
+
+`liveMoveAnimationDurationCaseMissing` (the engine's own "no adapter" test) over ids 1..354 minus the 18 moves of `sMovesForbiddenToCopy`: 336 reachable, **56 without a live adapter** (`.integration/evidence/mtr2/metronome-no-adapter.json`). Of the 264 reachable moves in the Factory rental catalogue (level50 + open-only) none lacks one; all 56 are outside the catalogue (reachable only by being called): POUND 1, SCRATCH 10, CUT 15, WING_ATTACK 17, VINE_WHIP 22, JUMP_KICK 26, HORN_ATTACK 30, FURY_ATTACK 31, TACKLE 33, POISON_STING 40, GROWL 45, MIST 54, STRENGTH 70, POISON_POWDER 77, STRING_SHOT 81, THUNDER_SHOCK 84, MEDITATE 96, RAGE 99, TELEPORT 100, BIDE 117, MIRROR_MOVE 119, BONE_CLUB 125, WATERFALL 127, SKULL_BASH 130, CONSTRICT 132, KINESIS 134, POISON_GAS 139, LEECH_LIFE 141, SPLASH 150, SHARPEN 159, CONVERSION 160, MIND_READER 170, AEROBLAST 177, POWDER_SNOW 181, LOCK_ON 199, SACRED_FIRE 221, VITAL_THROW 233, MORNING_SUN 234, TWISTER 239, NATURE_POWER 267, CHARGE 268, ASSIST 274, IMPRISON 286, ARM_THRUST 292, CAMOUFLAGE 293, SLACK_OFF 303, BLAST_BURN 307, HYDRO_CANNON 308, WEATHER_BALL 311, BULLET_SEED 331, ICICLE_SPEAR 333, FRENZY_PLANT 338, VOLT_TACKLE 344, WATER_SPORT 346, DOOM_DESIRE 353, PSYCHO_BOOST 354. (Some, like Leech Life and Transform, have script-driven sound paths of their own; the list is adapters, not SEs.)
+
+### Left
+
+- Morning Sun 234 (T2E 9801 d90, 5 rows: SE 228 x4, SE 179 x1): needs the adapter and a change to its gated, empty sound-table variant (extractor / table work, out of scope).
+- Bide 117 set-up turn (T2E 9801 d110, 2 rows: SE 152 x2): a two-turn first-turn body (`choosetwoturnanim BideSetUp`); sits next to rls1's two-turn release head, so not started.
+- These two are the 7 remaining T2E ON missing rows.
+
+PAPERCUT: `tools/test/importers.sh --changed REF` run from `workspace/` of a worktree gets repo-root-relative paths (`workspace/src/...`) from `git diff --name-only`, treats all of them as deleted and silently lists 798 test files instead of 996; `--relative` (or listing the files by hand) is the fix. About 25 minutes were spent on the wrong set.
+PAPERCUT: `.integration` is missing in a new worktree (it must be symlinked by hand), and `score9 --table` / `final.log` still do not name the missing rows (the 40-row map was derived by hand from the cmp rows).
+PAPERCUT: `rec11b`, named in the brief as master's engine, is a WORKTREE snapshot whose srcTree differs from master's by the hds1 commits; `score9.sh` has no check that a `--base` snapshot equals a given tree, so the comparison needs a second score9 of master on the changed corpora.
+PAPERCUT: `src/assets/gen/anim-asset-moves.json` is hand edited per move (the generator needs recordings), and `dl4AnimAssets` only flags a wrong `byMove` entry in the importer run, not in a move's own test.
+PAPERCUT: `tools/compare/poisonFangProbe.py` hardcodes the sprite template names per move id (one `if MOVE_ID == ...` per adapter) and returns an empty window instead of an error when the template is missing.
+PAPERCUT: harness commands that import `liveMoveAnimation.ts` through plain node/tsx are moved to the background after 120 s; `npx vitest run` with a log under `.integration/evidence/` and an explicit `timeout` parameter is the working form.

@@ -203,7 +203,9 @@ const MOVE_WILL_O_WISP = 261;
  * body is drawn on the ROM's rows: SE_M_ATTRACT 2 rows before the first shrink row on the ROM, 5 after on ours), Transform's 5 late and Will-O-Wisp's 1 early.
  */
 const SUBSTITUTE_SCENE_ON_SOUND_LATE_ROWS = 1;
-const SCRIPT_START_CLOCK_MOVE_IDS: ReadonlySet<number> = new Set([MOVE_TRANSFORM, MOVE_SUBSTITUTE, MOVE_WILL_O_WISP]);
+/** mtr2: Mud Sport (300) joins the script-start clock: its kernel lead is 5 rows shorter than the generic 7 (ROM labs mvs1-mudsport-{player,opp}-on: ours were uniformly 5 rows late on the generic clock). */
+const MOVE_MUD_SPORT = 300;
+const SCRIPT_START_CLOCK_MOVE_IDS: ReadonlySet<number> = new Set([MOVE_TRANSFORM, MOVE_SUBSTITUTE, MOVE_WILL_O_WISP, MOVE_MUD_SPORT]);
 /**
  * mxp1: Self-Destruct / Explosion present the ROM's gAnimScriptActive rise as body age 0 (window = A, no lead), so script row 0 is age 1 and the
  * table's frame is the SE row with no controller lag (ROM labs eqk1-{expl,sd}-{p,f}: the first SE is A + 4 = age 4 for the frame-3 op; the generic

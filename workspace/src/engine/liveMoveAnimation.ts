@@ -297,6 +297,10 @@ export const LIVE_MOVE_ANIMATION_IDS = Object.freeze([
   121,
   // bnr1: Bone Rush 198 (the spinning bone and hit splat; METRONOME-only, the T2M seed 4742 decision 12 body).
   198,
+  // mtr2: Bubble 145 (six water bubbles and eight pops; METRONOME-only, the T2E seed 9801 decision 99 body).
+  145,
+  // mtr2: Mud Sport 300 (the Splash hops and the thrown mud; METRONOME-only, the T2E seed 9842 decision 5 body).
+  300,
   // prep29 R1 (docs/next-adapters-prep29.md B.1): Bonemerang, both hit bodies (hit 1 first body, hit 2 after hit 1 through the lent order).
   155,
   // prep29 R1 (B.3): Rapid Spin (any known lend; the entry scanline is the constant S0 banks).
@@ -1312,6 +1316,8 @@ function liveMoveAnimationDurationOf(
     case 41: return 37; // Twineedle's two stingers through clearmonbg cleanup.
     case 42: return 93; // Pin Missile's complete source pointer body.
     case 43: return 70; // Leer source body through its last ShakeMon2 row.
+    case 145: return 250; // mtr2: first window row through the first inactive row; idle 10 + live 250 = the ROM's gAnimScriptActive length (259) + 1.
+    case 300: return 230; // mtr2: first window row through the first inactive row; idle 3 + live 230 = the ROM's gAnimScriptActive length (232) + 1.
     case 198: return 41; // bnr1: first bone row through the first inactive row; idle 10 + live 41 = the ROM's gAnimScriptActive length (50) + 1.
     case 121: return 97; // egb1: first egg row through the first inactive row; idle 7 + live 97 = the ROM's gAnimScriptActive length (103) + 1.
     case 128: return 28; // clp1: first jaw row through inactive cleanup; idle 10 + live 28 = the ROM's gAnimScriptActive length (37) + 1.
@@ -2231,8 +2237,8 @@ export function liveMoveAnimationPresentationProven(
     case 334:
       config = { move: "IRON_DEFENSE", attacker, target, fieldProfile, attackerSpriteCenter: attackerAnchors.spriteCenter };
       break;
-    case 56: case 61: case 341: {
-      const move = request.moveId === 56 ? "HYDRO_PUMP" : request.moveId === 61 ? "BUBBLE_BEAM" : "MUD_SHOT";
+    case 56: case 61: case 341: case 145: {
+      const move = request.moveId === 56 ? "HYDRO_PUMP" : request.moveId === 61 ? "BUBBLE_BEAM" : request.moveId === 145 ? "BUBBLE" : "MUD_SHOT";
       config = {
         move, attacker, target, fieldProfile,
         attackerPictureOffset: attackerAnchors.picOffsetPoint,
@@ -2273,6 +2279,10 @@ export function liveMoveAnimationPresentationProven(
     case 339:
       config = { move: "BULK_UP", attacker, target, fieldProfile,
         breathOrigin: attackerAnchors.picOffsetPoint, battlerHeight: attackerAnchors.pictureHeight };
+      break;
+    case 300:
+      config = { move: "MUD_SPORT", attacker, target, fieldProfile,
+        attackerPictureOffset: attackerAnchors.picOffsetPoint, battlerHeight: attackerAnchors.pictureHeight };
       break;
     case 250: config = { move: "WHIRLPOOL", attacker, target, fieldProfile, body: request.turnTrapBody === true ? "residual" : "main" }; break;
     case 76: {

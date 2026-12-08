@@ -1025,6 +1025,8 @@ import {
   sceneOnClampView,
   sceneOnEggBombView,
   sceneOnBoneRushView,
+  sceneOnBubbleView,
+  sceneOnMudSportView,
   sceneOnHeadbuttView,
   sceneOnSubmissionView,
   sceneOnDrillPeckView,
@@ -1319,6 +1321,8 @@ import {
   type SceneOnClampConfig,
   type SceneOnEggBombConfig,
   type SceneOnBoneRushConfig,
+  type SceneOnBubbleConfig,
+  type SceneOnMudSportConfig,
   type SceneOnHeadbuttConfig,
   type SceneOnSubmissionConfig,
   type SceneOnDrillPeckConfig,
@@ -23481,6 +23485,119 @@ export function renderSceneOnMovePresentation(
         99,
       );
     }
+    return;
+  }
+
+  if (state.config.move === "BUBBLE") {
+    const bubbleState = state as SceneOnMovePresentationState<SceneOnBubbleConfig>;
+    const view = sceneOnBubbleView(bubbleState);
+    // BuildOamBuffer precedes the animation callbacks: scanout shows the preceding row's software state.
+    const displayed = sceneOnBubbleView({ ...bubbleState, age: bubbleState.age - 1 });
+    if (!liveField) {
+      throw new Error("BUBBLE renders only on the live field");
+    }
+    drawTileBg(
+      fb,
+      battleBg.static.tileset,
+      battleBg.static.tilemap,
+      battleBg.palette,
+    );
+    const attackerIsOpponent = view.attacker.geometry.side === "opponent";
+    const opponentBattler = attackerIsOpponent ? view.attacker : view.target;
+    const playerBattler = attackerIsOpponent ? view.target : view.attacker;
+    const drawBattler = (target: Uint8Array, battler: typeof view.attacker) => {
+      const art = liveSceneOnBattlerArt(battler);
+      const offset = battler.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(battler) : { x2: 0, y2: 0 };
+      drawSpriteSheet(
+        target,
+        art.tileset,
+        art.palette,
+        battler.geometry.spriteCorner.x + offset.x2,
+        battler.geometry.spriteCorner.y + offset.y2,
+      );
+    };
+    // monbg: the alpha target-2 copy is the background plus the target battler alone.
+    const nonObjTarget2 = fb.slice();
+    drawBattler(nonObjTarget2, view.target);
+    drawBattler(fb, opponentBattler);
+    drawBattler(fb, playerBattler);
+    const unorderedEffects = [...displayed.projectiles, ...displayed.afterEffects];
+    const effects = displayed.painterOrder.flatMap((identity) => {
+      const sprite = unorderedEffects.find((item) => item.kind === identity.kind && item.spawnIndex === identity.spawnIndex);
+      return sprite ? [sprite] : [];
+    });
+    if (displayed.alpha) {
+      for (const sprite of effects) {
+        const art = sprite.kind === "projectile"
+          ? { tileset: subTileset(bubbleBeamArt.bubble.tileset, sprite.frame * 2, 2), palette: bubbleBeamArt.bubble.palette }
+          : { tileset: subTileset(bubbleBeamArt.smallBubbles.tileset, 0, 2), palette: bubbleBeamArt.smallBubbles.palette };
+        drawSpriteSheetAffineRotateBlendedOverFb(
+          fb,
+          nonObjTarget2,
+          art.tileset,
+          art.palette,
+          sprite.x + sprite.x2,
+          sprite.y + sprite.y2,
+          sprite.matrix,
+          0,
+          0,
+          sprite.matrix,
+          displayed.alpha.eva,
+          displayed.alpha.evb,
+          false,
+        );
+      }
+    }
+    return;
+  }
+
+  if (state.config.move === "MUD_SPORT") {
+    const mudState = state as SceneOnMovePresentationState<SceneOnMudSportConfig>;
+    const view = sceneOnMudSportView(mudState);
+    const displayed = sceneOnMudSportView({ ...mudState, age: mudState.age - 1 });
+    const affineDisplayed = sceneOnMudSportView({ ...mudState, age: mudState.age - 2 });
+    if (!liveField) {
+      throw new Error("MUD_SPORT renders only on the live field");
+    }
+    drawTileBg(
+      fb,
+      battleBg.static.tileset,
+      battleBg.static.tilemap,
+      battleBg.palette,
+    );
+    const attackerIsOpponent = view.attacker.geometry.side === "opponent";
+    const opponentBattler = attackerIsOpponent ? view.attacker : view.target;
+    const playerBattler = attackerIsOpponent ? view.target : view.attacker;
+    const drawBattler = (battler: typeof view.attacker) => {
+      const art = liveSceneOnBattlerArt(battler);
+      const offset = battler.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(battler) : { x2: 0, y2: 0 };
+      const x = battler.geometry.spriteCorner.x + offset.x2;
+      const y = battler.geometry.spriteCorner.y + offset.y2;
+      if (battler !== view.attacker) {
+        drawSpriteSheet(fb, art.tileset, art.palette, x, y);
+        return;
+      }
+      drawSpriteSheetAffineStretch(
+        fb, art.tileset, art.palette, x, y,
+        affineDisplayed.attackerScale.x, affineDisplayed.attackerScale.y, affineDisplayed.attackerY2,
+        { r: 0, g: 0, b: 0 }, 0,
+        affineDisplayed.attackerScale.x !== 256 || affineDisplayed.attackerScale.y !== 256,
+      );
+    };
+    const mudTileset = {
+      columns: 2, rows: 2,
+      tiles: sandTombMudSandArt.tileset.tiles.slice(1, 5),
+    };
+    const drawClods = () => {
+      for (const clod of displayed.clods) {
+        drawSpriteSheet(fb, mudTileset, sandTombMudSandArt.palette, clod.x - 8, clod.y + clod.y2 - 8);
+      }
+    };
+    // Same OBJ priority: the clods take the attacker's subpriority - 2 (opponent 40, player 30), lower draws in front.
+    drawBattler(opponentBattler);
+    if (attackerIsOpponent) drawClods();
+    drawBattler(playerBattler);
+    if (!attackerIsOpponent) drawClods();
     return;
   }
 
