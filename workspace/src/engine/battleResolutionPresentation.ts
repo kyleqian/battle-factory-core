@@ -33,7 +33,7 @@ import type {
   BattleScriptActionMessageSnapshot,
   BattleScriptSemanticEventPayload,
 } from "./battleScriptEvents.ts";
-import type { BattleScriptRulesContext } from "./battleScriptRulesContext.ts";
+import { resolveBattleScriptCurrentMovePower, type BattleScriptRulesContext } from "./battleScriptRulesContext.ts";
 import { aiReplacementChoiceExtraFrames, type BattleAiSwitchIntoWork } from "./battleAiSwitchInto.ts";
 import type { BattleScriptSelectionRejection } from "./battleScriptActionAdmission.ts";
 import {
@@ -12234,6 +12234,27 @@ export function lockedHandoffDigStrikeAfterTailDelta(previous: BattleResolutionS
   const sceneOff = (hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0;
   if (lastLabel === LEECH_SEED_TURN_PRINT_SCRIPT) return -(sceneOff ? DIG_STRIKE_AFTER_LEECH_SEED_TRIM_ROWS_SCENE_OFF : DIG_STRIKE_AFTER_LEECH_SEED_TRIM_ROWS);
   return 0;
+}
+/**
+ * rls1 (ROM labs sth1-chg-{growl,psychic}-on, rls1-chg-p{1g3,2g2,3g1}-on, sth1-psb-{growl,psychic}-on; T2G s7808 d11): the player's locked two-turn release (Solar Beam / Dig strike / Fly / Bounce: no action menu) runs the foe's
+ * move choice on the critical path. `HandleTurnActionSelectionState` -> the foe's `ChooseMoveOrAction_Singles` runs `AI_CalcDmg` + `TypeCalc` once per foe move whose power is above 1
+ * (`Cmd_if_can_faint`, battle_ai_script_commands.c:1743-1786; Mirror Coat / Counter have power 1 and skip it), and that CPU time is whole frames in the controller's exec flag (ex2, c0 4 -> 5): the ROM's
+ * wait is 1 / 1 / 2 / 5 / 8 rows for 0 / 1 / 2 / 3 / 4 such moves (3n - 4); the fixed handoff stands for two of them (the labs' first print: +0 / +3 / +6 rows for 2 / 3 / 4). A locked foe (STATUS2_MULTIPLETURNS / RECHARGE) runs no AI.
+ */
+const AI_CHOICE_LOCKED_TURN_ROWS_PER_DAMAGING_MOVE = 3;
+const AI_CHOICE_LOCKED_TURN_ROWS_OFFSET = 6;
+export function lockedHandoffFoeAiChoiceDelta(
+  playerLockedMove: number | undefined,
+  foe: Readonly<{ moves: readonly number[]; pp: readonly number[]; status2: number }> | undefined,
+): number {
+  if (playerLockedMove === undefined || !TWO_TURN_MOVES.has(playerLockedMove) || foe === undefined) return 0;
+  if ((foe.status2 & (BATTLE_SCRIPT_STATUS2_MASKS.STATUS2_MULTIPLETURNS | BATTLE_SCRIPT_STATUS2_MASKS.STATUS2_RECHARGE)) !== 0) return 0;
+  let damaging = 0;
+  for (let slot = 0; slot < 4; slot += 1) {
+    const move = foe.moves[slot] ?? 0;
+    if (move !== 0 && (foe.pp[slot] ?? 0) > 0 && resolveBattleScriptCurrentMovePower(move) > 1) damaging += 1;
+  }
+  return Math.max(0, AI_CHOICE_LOCKED_TURN_ROWS_PER_DAMAGING_MOVE * damaging - AI_CHOICE_LOCKED_TURN_ROWS_OFFSET);
 }
 function endsInWeatherDamage(previous: BattleResolutionSegment | undefined): boolean {
   let lastLabel: string | undefined;
