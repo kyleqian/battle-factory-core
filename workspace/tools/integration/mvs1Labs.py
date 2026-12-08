@@ -11,7 +11,7 @@ root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 tpl = json.load(open(os.path.join(root, "tools/battle-lab/hpf4m-firespin-on.json")))
 SEISMIC_TOSS = 69
 OTHER_LEVEL = 25
-MOVES = {"substitute": (164, ("on", "off")), "transform": (144, ("on", "off")), "eggbomb": (121, ("on",)), "bonerush": (198, ("on",)), "bubble": (145, ("on",))}
+MOVES = {"substitute": (164, ("on", "off")), "transform": (144, ("on", "off")), "eggbomb": (121, ("on",)), "bonerush": (198, ("on",)), "bubble": (145, ("on",)), "mudsport": (300, ("on",))}
 TURN = [{"frames": 2, "buttons": ["A"]}, {"frames": 18, "buttons": []}, {"frames": 2, "buttons": ["A"]}, {"frames": 1100, "buttons": []}]
 
 

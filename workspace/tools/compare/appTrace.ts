@@ -2050,7 +2050,7 @@ function snd3Stages(): Record<string, AppStage> {
 // the move). [move, scenes, kernel seed] (neither move draws on the kernel RNG before its body).
 const MVS1_MOVES: Readonly<Record<string, readonly [move: number, scenes: readonly ("on" | "off")[], seed: number]>> = {
   substitute: [164, ["on", "off"], 1], transform: [144, ["on", "off"], 1],
-  eggbomb: [121, ["on"], 1], bonerush: [198, ["on"], 1], bubble: [145, ["on"], 1],
+  eggbomb: [121, ["on"], 1], bonerush: [198, ["on"], 1], bubble: [145, ["on"], 1], mudsport: [300, ["on"], 1],
 };
 /**
  * mvs1: the player's Lv50 Rattata with METRONOME x4 against a Lv25 Rattata with Seismic Toss x4; the kernel `seed` picks the called move. An engine-only

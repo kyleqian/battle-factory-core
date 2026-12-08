@@ -99,6 +99,11 @@ describe("the sound timing table (tools/extract/extract-anim-sound-timing.ts)", 
     expect(rows.filter((r) => r.endsWith(":125"))).toHaveLength(6);
     expect(rows.filter((r) => r.endsWith(":126"))).toHaveLength(8);
   });
+  it("Mud Sport: SE_M_DIG x3 (34 apart, the clods' throws) and SE_M_BUBBLE2 x10 (the falling clods)", () => {
+    const rows = variantOf(300, 0, 1).map((op) => `${op.frame}:${op.id}`);
+    expect(rows.filter((r) => r.endsWith(":175"))).toHaveLength(3);
+    expect(rows.filter((r) => r.endsWith(":125"))).toHaveLength(10);
+  });
   it("Leech Life and Aeroblast (no adapter) keep their full script rows", () => {
     expect(variantOf(141, 0, 1).map((op) => `${op.frame}:${op.id}`)).toEqual(["35:180", "67:142", "73:142", "79:142", "85:142", "91:142", "97:142", "103:142", "109:142", "162:179"]);
     expect(variantOf(177, 0, 1).map((op) => `${op.frame}:${op.id}`)).toEqual([...Array.from({ length: 20 }, (_, i) => `${47 + 5 * i}:143`), "166:136"]);
@@ -138,6 +143,19 @@ describe("ROM labs: ours equals the ROM's SE rows", () => {
       const ids = [124, 125, 126];
       const romRows = seRows(rom.events, ids);
       expect(romRows).toHaveLength(20);
+      const ours = seRows(ourLab(rom).events, ids);
+      expect(rowsOf(ours)).toEqual(rowsOf(romRows));
+      expect(ours.map((e) => e.frame - ours[0]!.frame)).toEqual(romRows.map((e) => e.frame - romRows[0]!.frame));
+      expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
+    });
+  }
+  // mtr2: Mud Sport (METRONOME -> MUD SPORT in T2E seed 9842 d5): the live adapter now emits the body's 13 SEs; the direct lab pins them to the ROM's SE_M_DIG / BUBBLE2 rows and pans.
+  for (const side of ["player", "opp"] as const) {
+    it(`mvs1-mudsport-${side}-on: SE_M_DIG x3 and SE_M_BUBBLE2 x10 on the ROM's pans and spacing`, () => {
+      const rom = fixture(`mvs1-mudsport-${side}-on`);
+      const ids = [175, 125];
+      const romRows = seRows(rom.events, ids);
+      expect(romRows).toHaveLength(13);
       const ours = seRows(ourLab(rom).events, ids);
       expect(rowsOf(ours)).toEqual(rowsOf(romRows));
       expect(ours.map((e) => e.frame - ours[0]!.frame)).toEqual(romRows.map((e) => e.frame - romRows[0]!.frame));
