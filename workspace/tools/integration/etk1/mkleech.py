@@ -53,8 +53,23 @@ def make_wish(kind, level, scene, turns=4):
     picks = [0] + [1] * (turns - 1)
     lab["trace"]["segments"] = [{"frames": 2, "buttons": ["A"]}, {"frames": 18, "buttons": []}, {"frames": 2, "buttons": ["A"]}, {"frames": 1100, "buttons": []}] + sum((h.press(sl, 1100) for sl in picks[1:]), [])
     return lab
+# apl: the faster Leftovers Snorlax (Harden) is hit by the slower Togetic's Ancient Power (Serene Grace, 20%): when the all-stats secondary fires the turn's last move is followed by the Leftovers heal (T2E s6774 d15 / d24 / d25)
+TOGETIC, ANCIENT_POWER = 176, 246
+def make_ap(seed, scene, turns=4):
+    lab = json.loads(json.dumps(base)); lab["profile"] = f"battle-scene-{scene}"; lab["seed"] = seed
+    foe = dict(mon(50, [ANCIENT_POWER], 0, False), species=TOGETIC, abilitySlot=1)
+    lab["overrides"]["parties"] = {"player": [mon(50, [HARDEN], LEFTOVERS, True)] * 3, "opponent": [foe] * 3}
+    seg = []
+    for _ in range(turns):
+        seg += [{"frames": 2, "buttons": ["A"]}, {"frames": 18, "buttons": []}, {"frames": 2, "buttons": ["A"]}, {"frames": 1100, "buttons": []}]
+    seg[-1]["frames"] = 1800
+    lab["trace"]["segments"] = seg
+    return lab
 if __name__ == "__main__":
-    for name in sys.argv[1:] or [f"{k}-38-{s}" for k in KINDS for s in ("on", "off")]:
+    for name in [n for n in sys.argv[1:] if n.startswith("apl-")]:
+        _, seed, scene = name.split("-")
+        (LAB / f"etk1-{name}.json").write_text(json.dumps(make_ap(int(seed), scene))); print(name)
+    for name in [n for n in sys.argv[1:] if not n.startswith("apl-")] or ([] if sys.argv[1:] else None) or [f"{k}-38-{s}" for k in KINDS for s in ("on", "off")]:
         kind, level, scene = name.split("-")
         (LAB / f"etk1-{name}.json").write_text(json.dumps(make_wish(kind, int(level), scene) if kind in ("wsd", "wse", "wsf") else make_mirror(int(level), scene) if kind == "rnm" else make_weather(kind, int(level), scene) if kind in WEATHER else make(kind, int(level), scene)))
         print(name)
