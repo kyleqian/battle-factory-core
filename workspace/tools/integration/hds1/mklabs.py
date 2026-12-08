@@ -35,7 +35,8 @@ FOE_KINDS = {"icc": ([TACKLE] * 4, [0, 0, 0], [SOLAR] * 4, 36)}
 # sfq: the PLAYER rests (turn 1, after the faster foe's hit), then Focus Punch: pre-pass print, the foe's Earthquake, then the player's asleep head as the second action
 CONFUSE_RAY = 109
 # cfp: the foe's Confuse Ray confuses the PLAYER; the player's Tackle into a Static Pikachu paralyses it (30%, ROM seed): a confusion head then a paralysis head in one action
-SFQ = {"cfp": ([TACKLE] * 4, [0] * 5, [CONFUSE_RAY] * 4, 25, 100),
+SFQ = {"sef": ([SPORE, FOCUS_PUNCH, FOCUS_PUNCH, FOCUS_PUNCH], [1, 1, 1], [EARTHQUAKE] * 4, None, None),
+       "cfp": ([TACKLE] * 4, [0] * 5, [CONFUSE_RAY] * 4, 25, 100),
        "sfq": ([REST, FOCUS_PUNCH, FOCUS_PUNCH, FOCUS_PUNCH], [1, 1, 1], [EARTHQUAKE] * 4, 25, 40)}
 if __name__ == "__main__":
     for name in sys.argv[1:] or [f"{k}-{s}-{sc}" for k in KINDS for s in (1,) for sc in ("on", "off")]:

@@ -548,6 +548,12 @@ function focusPunchPrePassLaunchWaitsForMenuSe(events: readonly BattleKernelSema
 }
 
 /**
+ * hds1 (ROM labs hds1-sef-3-on Earthquake / hds1-slf-3-on Harden, T2M s2653 d13 Earthquake, T2L s8070 d10 Sandstorm: SE 197 +3 / +1 / +3 / +3 with the plain constant): an asleep head after the pre-pass
+ * opens 3 rows sooner than the used print's 5 + u; its u (instructionExecution) is the effect script's rows before the attackcanceler (2 Earthquake / Sandstorm, 4 Harden), so the lead is 2 + u.
+ */
+const FOCUS_PUNCH_PRE_PASS_ASLEEP_HEAD_LEAD_BASE_FRAMES = 2;
+const ASLEEP_HEAD_SCRIPT = "BattleScript_MoveUsedIsAsleep";
+/**
  * fpp150: a pre-pass print's timing. The empty box (printstring STRINGID_EMPTYSTRING3 + waitmessage 1) lasts one frame per
  * kernel interpreter execution to the script's next presented receipt plus waitmessage 1's controller row (the kernel does not
  * count the printer's busy row): Scene ON the playanimation (2 + 1: rows X - 3 .. X - 1, the general-animation command then
@@ -588,7 +594,9 @@ function focusPunchPrePassMessageTiming(
       const used = next?.payload.kind === "message" && (next.payload.messageId === "STRINGID_USEDMOVE" || next.provenance?.sourceLabel === PARALYSIS_HEAD_SCRIPT || next.provenance?.sourceLabel === IN_LOVE_HEAD_SCRIPT)
         ? next.provenance?.instructionExecution
         : undefined;
-      lead = used === undefined ? FOCUS_PUNCH_PRE_PASS_ACTION_LEAD_FRAMES + unheldPrePassRows(handoffHeld) : FOCUS_PUNCH_PRE_PASS_ACTION_LEAD_BASE_FRAMES + used;
+      const asleepHead = next?.payload.kind === "message" && next.provenance?.sourceLabel === ASLEEP_HEAD_SCRIPT ? next.provenance.instructionExecution : undefined;
+      lead = asleepHead !== undefined ? FOCUS_PUNCH_PRE_PASS_ASLEEP_HEAD_LEAD_BASE_FRAMES + asleepHead
+        : used === undefined ? FOCUS_PUNCH_PRE_PASS_ACTION_LEAD_FRAMES + unheldPrePassRows(handoffHeld) : FOCUS_PUNCH_PRE_PASS_ACTION_LEAD_BASE_FRAMES + used;
     }
     return Object.freeze({ minimumFrames: base.minimumFrames, holdFrames: base.holdFrames + lead });
   }
