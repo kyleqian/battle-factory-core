@@ -998,7 +998,7 @@ Both recipes are patches only. `git diff b40b5d499 -- src tests` is empty on thi
 | recipe | patches (`tools/integration/rcp12/`) | verdict |
 |---|---|---|
 | (a) t2f1 ON lead 2: `BattleScriptFirstChargingTurn+0x6` SE 175, -9 rows (player Dig / Fly first charge turn behind a retained locked foe action) | `a-recipe.patch`, `a-recipe-test.patch` (`tests/rcp12aChargeOpenerAfterLockedFoe.test.ts`) | READY (ON only; T2M ON -180 mass, T2F ON -132, every other cell +0, 0 missing / 0 extra) |
-| (b1) t2f1 ON lead 7: `BattleScript_MoveUsedIsParalyzed+0x8` SE 119, -4/-5, the Focus Punch pre-pass followed by a paralysed-head print | `b-recipe.patch`, `b-recipe-test.patch` (`tests/rcp12bFocusPunchPrePassParalysisHead.test.ts`) | READY on the lab and census evidence; score9 for rcp12b see below |
+| (b1) t2f1 ON lead 7: `BattleScript_MoveUsedIsParalyzed+0x8` SE 119, -4/-5, the Focus Punch pre-pass followed by a paralysed-head print | `b-recipe.patch`, `b-recipe-test.patch` (`tests/rcp12bFocusPunchPrePassParalysisHead.test.ts`) | DO NOT APPLY until score9 rcp12b finishes clean (lab + census evidence good: SE 119 / print -3 -> 0, eventsDigest identical 200/200) |
 
 **(a) rule.** In `sceneOnPlainHitContinuation`, a player charge-turn opener (`isChargeTurnOpener`) after a retained locked foe action is NOT an appended continuation, so it takes the confirm walk (+9). Labs (`mklabs.py` -> `tools/battle-lab/rcp12-{dig,fly}-{gr,pd,th}-{on,off}.json`), print mass before -> after: dig-pd 165 -> 102, dig-th 150 -> 87, fly-pd 90 -> 63 (SE mass 486 -> 306, 441 -> 261, 290 -> 272); the Petal Dance / Thrash gr labs and the OFF lab are unchanged. The test fails without the rule.
 
@@ -1009,7 +1009,7 @@ Both recipes are patches only. `git diff b40b5d499 -- src tests` is empty on thi
 | run | tested commit / srcTree | result vs base |
 |---|---|---|
 | rcp12a | `cb21d2fb6308a1e5336adcf6c7634e1fee8c0a8d`, srcTree `d7595f6d957b3d2c45668e45dfdbdd62cbcb76c1` (snapshot 1e2f24ea6a8d1ef4) | T2M ON mass 2,861 -> 2,681 (-180, +10 exact); every other cell +0; 0 missing, 0 extra. T2F vs `t2f1-t2f`: ON 3,411 -> 3,279 (-132, +5 exact), OFF +0 (`totals-vs-t2f1-t2f.md`) |
-| rcp12b | `a636c010cd5e70fb9ef642478565f26fa9666aee`, srcTree `ef2e6f0241aa4c3948cc9a17c7a900aea6c1ef93` (snapshot 211648335226f0f6) | RESULT_B_PLACEHOLDER |
+| rcp12b | `a636c010cd5e70fb9ef642478565f26fa9666aee`, srcTree `ef2e6f0241aa4c3948cc9a17c7a900aea6c1ef93` (snapshot 211648335226f0f6) | NOT FINISHED at the 04:55 hard stop (about 22 of 40 cells done when the session ended, 0 missing / 0 extra in every finished cell seen). Re-check with `tools/integration/score9/score9.sh --wait rcp12b --base final-e059cef81`; the driver keeps running and writes `.integration/evidence/score9/rcp12b/totals.md` |
 
 - **Census** 0..199 vs `census-final/{on,off}-e059cef81`: (a) eventsDigest + error identical 200 / 200 ON and OFF (`census-a/`); (b) eventsDigest + error identical 200 / 200 ON and OFF, type-sequence changes 0, one battle with changed command timing in each scene (`census-b/`).
 - **Tests** (a+b applied): the two new tests, `sub157SceneOffSubstitute`, `iu120RowsMirror`, `animation/liveFaithfulTimingAdapters`, `sa125StatusAnimationCommand`, `sth1FoeLockedMissAfterDigChargeGap`: 7 files / 81 tests pass; `npm run typecheck` clean. Each new test fails without its rule. Full `npm test` / `npm run build` not run (worker rule).
