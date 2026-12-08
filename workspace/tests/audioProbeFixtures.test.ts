@@ -331,6 +331,8 @@ describe("audio probe fixtures", () => {
       "mvs1-morningsun-player-on.json",
       "mvs1-mudsport-opp-on.json",
       "mvs1-mudsport-player-on.json",
+      "mvs1-pound-opp-on.json",
+      "mvs1-pound-player-on.json",
       "mvs1-substitute-opp-off.json",
       "mvs1-substitute-opp-on.json",
       "mvs1-substitute-player-off.json",
