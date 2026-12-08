@@ -27,7 +27,7 @@ def make(player_moves, trace, scene, seed, foe_moves=(HARDEN,) * 4, parties=None
     d["trace"]["segments"] = trace
     return d
 def snd_parties(p):
-    p["player"] = [mon(16, 5, [SPLASH] * 4), mon(16, 5, [SPLASH] * 4), mon(143, 50, [SPLASH] * 4)]
+    p["player"] = [mon(143, 30, [HARDEN] * 4), mon(143, 50, [HARDEN] * 4), mon(143, 50, [HARDEN] * 4)]
     p["opponent"] = [mon(206, 50, [THRASH] * 4)] * 3
 KINDS = {
     "wth": lambda sc, sd: make([HARDEN, THRASH, HARDEN, HARDEN], FIRST + press(0) + press(1) + LOCKED + [seg(1500)], sc, sd, foe_moves=(RAIN,) * 4),
@@ -35,7 +35,7 @@ KINDS = {
     "wfo": lambda sc, sd: make([RAIN, HARDEN, HARDEN, HARDEN], FIRST + press(1) + press(1) + press(1) + [seg(1500)], sc, sd, foe_moves=(THRASH,) * 4),
     "wfs": lambda sc, sd: make([SUN, HARDEN, HARDEN, HARDEN], FIRST + press(1) + press(1) + press(1) + [seg(1500)], sc, sd, foe_moves=(THRASH,) * 4),
     "wok": lambda sc, sd: make([SPORE, CONFUSE_RAY, SPLASH, SPLASH], FIRST + press(1) + press(2) + press(2) + press(2) + press(2) + [seg(1500)], sc, sd),
-    "snd": lambda sc, sd: make([SPLASH] * 4, FIRST + LOCKED + LOCKED + [seg(1500)], sc, sd, parties=snd_parties),
+    "snd": lambda sc, sd: make([HARDEN] * 4, FIRST + LOCKED + [seg(250), seg(2, "DOWN"), seg(18), seg(2, "A"), seg(28), seg(2, "A"), seg(1500)], sc, sd, parties=snd_parties),
 }
 if __name__ == "__main__":
     for name in sys.argv[1:]:

@@ -5847,13 +5847,15 @@ const SCENE_OFF_POISON_STATUS_EXTRA_ROWS = 2;
 const THRASH_CONFUSES_SCRIPT = "BattleScript_ThrashConfuses";
 const SYNCHRONIZE_ACTIVATES_SCRIPT = "BattleScript_SynchronizeActivates";
 const THRASH_CONFUSES_SE_LEAD_ROWS = 8;
+/** cnf9: a decision window can start at the forced send-in (T2M s4963 d16: the faint is the previous decision's), so the send-out script itself counts as the faint between the last hit and the animation. */
+const FAINTED_MON_SEND_OUT_SCRIPT = "BattleScript_FaintedMonSendOutNew";
 const THRASH_CONFUSES_PRINT_EXTRA_ROWS = 2;
 /** cnf5 (lab cnf5-thr-s2-on, T2M s4963 d16): a faint (its print, the send-in) between the last hit's hp change and the animation puts the ROM's launch on the script's own rows, not rcp2's + 8; a hit's own crit / effectiveness print keeps the 8 (T2S s6683, T2O s6299 / s7658). */
 function thrashConfusesAfterFaint(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
   for (let i = index - 1; i >= 0; i -= 1) {
     const kind = events[i]!.payload.kind;
     if (kind === "hp-change") return false;
-    if (kind === "faint-animation") return true;
+    if (kind === "faint-animation" || events[i]!.provenance?.sourceLabel === FAINTED_MON_SEND_OUT_SCRIPT) return true;
   }
   return false;
 }
