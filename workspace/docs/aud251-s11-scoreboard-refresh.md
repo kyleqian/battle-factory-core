@@ -1276,3 +1276,49 @@ Step rls2 (side lane, base rls1 `552dfa8d3`; S11 sound timing, ISSUES #219): exp
 **Left.** (1) The OFF handoff after a Leftovers End2 tail into a foe-first head (T2J 4456 OFF d3 +2, d7 +6 before rls2): its own rule, needs an OFF lab. (2) The +2 drift in the foe-woke-up-then-missed-the-digger path, ON (T2J 4456 d11). (3) Staged labs run the kernel AI at win streak 0 while the ROM lab runs its `challengeNum`. Using the real challenge moves 33 lab pins (AI RNG / rule R) and needs its own step. (4) rls1 Left (2) .. (6) still stand, except the OFF residual, which this step answers.
 
 PAPERCUT: `importers.sh run` over the three files is 849 test files (43 batches, about 100 s each under load), which takes several 600 s tool slices.
+
+## mtr3: live Scene ON adapters for the last two METRONOME-called moves of T2E (Morning Sun 234, Bide 117 set-up turn)
+
+Step: S11, Scene ON first. Presentation only: no battle rule, damage, RNG or event-order change. Base: master 74806f724. Code commits: e4601497c (Bide set-up adapter), 85e9058dd (Bide SEs, script-start clock for 117, labs `mvs1-bide-{player,opp}-on`), 37aa2beab (Morning Sun adapter), 0e75b7d12 (Morning Sun SEs, table variant ungated, labs `mvs1-morningsun-{player,opp}-on`), e4d872af5 (typecheck cast in the Morning Sun adapter test). Each adapter commit is the mtr2 / egb1 / bnr1 exception: the move's own script SEs come out only through the live adapter (msp2's reverted no-adapter static path stays out).
+
+### The 7 missing T2E ON sound rows, mapped
+
+| decision | called move | missing rows | ROM SEs | after mtr3 |
+|---|---|---:|---|---|
+| T2E 9801 d90 | Morning Sun 234 | 5 | SE 228 x4 (ROM 425 / 464 / 504 / 544), SE 179 x1 (621) | 0 |
+| T2E 9801 d110 | Bide 117 (set-up turn) | 2 | SE 152 x2 (563, 572) | 0 |
+
+### Adapters
+
+- **Bide 117, set-up turn** (`choosetwoturnanim BideSetUp`; 64-row body): dense framebuffer proof, both orientations, twice fresh: 64 / 64 rows at 0 px. The unleash turn is NOT adapted.
+- **Morning Sun 234** (`src/animation/morningSun.ts`, `assets/morning-sun.json`, 258 rows): BG1 light beam (four passes of 40 logic frames, the four ROM lag rows 8 / 9 / 166 / 167 modelled), palette blend to white, fifteen AnimGreenStar parents with two children each, HealingEffect blue stars from row 205. Faithful-random bucket: the 15 star x offsets are Random2 words from the presentation host (`outsideCatalogueFaithfulRandomBodies.MOVE_MORNING_SUN`, faithfulRandomCount 14). Dense proof, both orientations, twice fresh: 258 / 258 rows at 0 px (`tools/integration/fixtures/mtr3-morningsun-live-receipt.json`).
+- **Sound**: `tools/extract/extract-anim-sound-timing.ts` now resolves move 234's gate (the beam task's four same-song restarts are bounded and, for the last three, exact, so the `waitsound` resolves); table variant `6 / 45 / 85 / 125: SE 228, 202: SE 179`, gated 0. `SOUND_EXTRA_LAG_ROWS[234] = -2` and `SCRIPT_START_CLOCK_MOVE_IDS` gains 117 make the direct labs exact (ROM 444 / 483 / 523 / 563 / 640 for Morning Sun). `battle-sounds.json` regenerated (`battleSoundTable.ts --check` current).
+- Claim class: exact for the proved windows, not whole-playable arbitrary-history exactness.
+
+### score9 (all 21 default corpora, both scenes; T2H not scored)
+
+- **T2E ON: missing 7 -> 0, extra 0 in every cell.** T2E ON exact 6,377 (unchanged), offset 1,957 -> 1,964, mass 3,348 -> 3,362 (+14: the seven rows now exist and sit at an offset instead of being missing, see Left). T2E OFF unchanged (1,074 / 244 / 0 / 0, mass 860). Base for T2E: `mtr3base`. `mtr3e` = score9 of 0e75b7d12 (T2E only).
+- All-corpora run `mtr3` (snapshot HEAD = 0e75b7d12, srcTree `e3888f03a8d8`, the same src tree as the later e4d872af5) vs `--base final-74806f724`: **every other cell is +0 mass / +0 exact in both scenes**; the tuning-corpora totals are ON 79,710 exact / 20,755 offset / 0 missing / 0 extra, mass 33,820 vs 33,806 (+14, T2E only); OFF 15,704 / 2,770 / 0 / 0, mass 5,937 (+0).
+- Evidence: `.integration/evidence/score9/{mtr3base,mtr3e,mtr3}/`, `.integration/evidence/score9/mtr3/totals.md`.
+
+### Census 0..199, both scenes (0e75b7d12 vs 74806f724)
+
+`.integration/evidence/mtr3/census/` (tree copies deleted). ON: eventsDigest + error identical 200 / 200, 0 changed battles, 63,866 commands; OFF: identical 200 / 200, 62,468 commands, 0 changed; soundDigest changed on 0 seeds in both.
+
+### Tests
+
+- Pins re-counted after reading Received: `liveStatusImplementedCount`, `factoryAnimationInventory`, `shp116ShadowPunchTiming` (`[236, 14, 27]`), `land97IdleLeadRows` + `helpers/land97LeadAges` (`[234, 1]`), `audioProbeFixtures` (four new fixtures), `liveRandom2R1MoveAdapters`, plus the new `morningSun.test.ts`, `liveMorningSunAdapter.test.ts` and the `mvs1CalledMoveSounds` table and lab tests.
+- Importer set of all 53 changed files (`importers.ts run <53 files> --retry-failed --timeout 520`, 1,009 test files in 41 batches of 25): all 41 batches PASS (batch 21 needed a second resumed run; it passed in 471 s). `animationBoundaryRatchet` 3 / 3.
+- `npm run test:gate` on e4d872af5: 361 files / 2,851 tests pass. `npm run typecheck`: the only error left is `src/engine/battleResolutionPresentation.ts(6030,7) TS6133 'WISH_HEAL_AFTER_RECOIL_PRINT_LABELS' is declared but never read`, present in master 74806f724 (file untouched by mtr3, introduced by etk1 / lst3); mtr3's own TS2352 in `liveMorningSunAdapter.test.ts` is fixed in e4d872af5.
+- Tested code: commit e4d872af57dd, src tree `e3888f03a8d8` (identical to 0e75b7d12's).
+
+### Left
+
+- Bide 117 **unleash turn** is not adapted.
+- The Metronome-route residual: in T2E the engine's Morning Sun rows (with the lab-exact -2) and Bide's SE 152 rows sit at -2 vs ROM (offset +7 in T2E ON) although the direct labs are frame-exact; lead to check: `calledMoveUsedPrintAfterMetronomeLeadRows` / `METRONOME_TO_CALLED_PRINT_BASE_ROWS` in `battleResolutionPresentation.ts`.
+- The METRONOME-reachable moves without a live adapter listed in mtr2 (now 54 of 336).
+
+PAPERCUT: `src/engine/battleResolutionPresentation.ts` has an unused `WISH_HEAL_AFTER_RECOIL_PRINT_LABELS`, so `npm run typecheck` fails on master 74806f724 (TS6133).
+PAPERCUT: the Morning Sun direct lab needs a damaged user (level 51 foe / user setup in `mvs1Labs.py` `OTHER_LEVELS`), and its clock differs from the T2E Metronome route by 2 rows.
+PAPERCUT: `ANIM_SOUND_BLOCKERS_BY_MOVE` lists only unmodelled-lifetime blockers, not `waitsound` gates, so the reason a variant stays gated has to be read from the extractor.
+PAPERCUT: the importer set over 53 files is 1,009 test files (41 batches) and needs several 600 s tool slices; `importers --changed` from a worktree needs `--relative`.
