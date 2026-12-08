@@ -5,33 +5,18 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
-## 2026-12-07 — pz1 (ts worker, base `787387dd0`): t2g1 leads 1 and 7, three rules (`244b55e79` OFF Focus Band after a crit print, `69940f99e` full-HP Wish end-turn head, `f4d75fc3b` trap tick after the weather loop) + soak re-pins `fc514e719`
-- **State:** score9 `pz1` 0 missing / 0 extra, T2G OFF 762 -> 501, T2G ON -63, T2I ON -54 / OFF -11, T2M ON -10, T2O OFF -5, no cell worse; census 0..199 eventsDigest identical both scenes; soak, typecheck, test:gate green.
-- **Next:** Left in the `pz1` section of `docs/aud251-s11-scoreboard-refresh.md` (max HP < 48 trap gate +1, OFF Focus Band behind non-crit heads, Wrap / Fire Spin SE offset).
+## 2026-12-08 — CAX31 daily run (supervisor, Opus 5.5, 2026-12-07 13:30 -> 2026-12-08 05:30 UTC): wind-down: ~22 sound / print timing rules in both scenes (held-out T2H ON -9 %, tuning ON -9 %), T2H is now the held-out set, no battle-rule change, round hunt clean
 
----
-
-## 2026-12-07 — fpr1 (ts worker, base `dadc3106b`): t2g1 lead 3 + sth1 follow-up, two rules (fpr1a `ae30cdb46` Substitute-damaged print +1 row; fpr1b `bb49c7377` foe locked miss after a Sunlight tick, ON)
-- **State:** score9 `fpr1` 0 missing / 0 extra, T2Q ON -527, T2N ON -510, T2M ON -27 (sth1's +24 gone), OFF +0; census 0..199 identical, importer set, soak, typecheck, test:gate green.
-- **Next:** Left: T2N 7158 d3 (rfo1 dragged-out Roar offset), other weather ticks; details in the `fpr1` section of `docs/aud251-s11-scoreboard-refresh.md`.
-
----
-
-## 2026-12-07 — sth1 (ts worker, base `092fa31ba`): t2g1 lead 1 split, two rules (sth1a `49de18827` foe release after item-heal tail; sth1b `a3fcf63a0` foe locked miss at a digger, ON)
-- **State:** labs shellbell 49 -> 33, Thrash 157 -> 93, Rollout 100 -> 68; score9 `sth1` 0 missing / 0 extra, T2G ON -87, T2I ON -83, T2M ON +24 (explained: masked -8 print lead of a Petal Dance miss after a Sunlight tick), OFF +0; census 0..199 identical, importer set, soak, typecheck, test:gate green.
-- **Next:** narrow sth1b to previous = MoveEnd and add the lkc1 lead for `PrintMoveMissed` after a weather tick; Left (1)-(5) in the `sth1` section of `docs/aud251-s11-scoreboard-refresh.md`.
-
----
-
-## 2026-12-07 — cnf7 (ts worker, base `99a9a4b45`): confusion-head siblings, two rules (cnf7a `40022ed7f` player locked 2nd turn ON; cnf7b `ea5a6bd6a` foe locked 2nd turn OFF)
-- **State:** lab mass RW 360 -> 17 / Dig 127 -> 19 / Fly 178 -> 15 (ON player), OFF foe RW 10 -> 0 / Dig 14 -> 0; score9 `cnf7` neutral (0 missing / 0 extra, all cells +0), census 0..199 eventsDigest identical, importer set (310 files), soak, typecheck, test:gate green.
-- **Next:** Left (hurt head into next action, plain head around end-turn, Thrash after SideStatusWoreOff / OFF +13, second-in-turn measured exact) in the `cnf7` section of `docs/aud251-s11-scoreboard-refresh.md`.
-
----
-
-## 2026-12-07 — rec10 (ts worker, base `597a46267`): the five READY recipes landed, one commit each (rfo2 `677731454`, rcp10 b `9f36b539f`, rcp10 a `2e1623504`, cnf6 `bdece8ebe`, dgo1 A `56341c053`, hand-ported over cnf6)
-- **State:** score9 `rec10` ON tuning mass 24,883 -> 24,278 (-605), OFF -18, held-out T2Q ON -4, 0 missing / 0 extra, no cell worse; census 0..199 eventsDigest identical 200 / 200 both scenes; labs equal the recipe docs; importer set (610 files), soak, typecheck green.
-- **Next:** supervisor: full `npm test` / build, T2H, re-measure; Left lists in the `rec10` section of `docs/aud251-s11-scoreboard-refresh.md`.
+- **State:** master clean, no push. **No DEFERRED items.** Final engine `e059cef81` (later commits: tests / tools / docs only). **ENGINE_BUILD `eb-3381693f269c02ea`** (dist-lib of `8867aaefb`; tell the website).
+  Evidence `.integration/validation/sv-20261207/`; briefs + supervisor ledger `.integration/briefs/` (`supervisor-notes.txt`). Run start: master `597a46267` (no Mac delivery); oracles current; luck 20261207: nothing to run.
+- **Website (Mac):** no API change; no new audio files; **no battle-rule change** (census eventsDigest identical 200 / 200 both scenes vs `500c2a719`). **Play changes (older recorded games replay on their own build only):** ~22 ROM-measured sound / print timing rules (each shifts later presses): Roar slide length (ON), item-heal print after a charge turn, Rain / Sun line after a faint-replacement Spikes hit, confused two-turn second turns (both sides; OFF foe), Razor Wind miss at a digger (OFF), foe release after an item-heal tail and a locked miss at a digger, Yawn after a sandstorm tick, the Substitute-damaged print (+1 row), Dynamic Punch's hit tail and the effectiveness line before a confusion secondary (ON), Scene OFF Focus Band after a crit (60 rows shorter), full-HP Wish print and the weather tick after it, the trap tick after the weather loop, held-item heals after a paralysis icon / Wrap tick / White Herb / Ingrain, Curse's clamped-stat prints.
+- **Gameplay (day job + item 0d):** round hunt 20261207: 2,021 rounds, 2,003 match, 18 DIFFER; `triageRoundHunt.sh` (32 min): 9 stall, 5 cap artifact, 4 to rht7: 1 reader artifact (half-encrypted box, PP garbage), 1 late-entry Struggle stall, 2 replay-tool limit (`constructionCursor`): **no engine difference**; triage gains `tool-limit` and PP-based `reader-artifact`. Run-start replay on `597a46267` **44 / 44** (1,611 states) + **134 / 134** stages + Open **7 / 7** (`docs/replay-ledger.md`). No wind-down replay: no battle-rule change.
+- **Sound (S11):** **0 missing / 0 extra on all 20 corpora x 2 scenes.** Final `e059cef81` vs `final-500c2a719`: **held-out T2H ON 3,916 -> 3,571 (-9 %) / OFF 717 -> 697**; tuning (no T2G) ON 27,850 -> 25,352 / OFF 4,337 -> 4,264; T2Q 2,967 -> 2,033; T2N 3,473 -> 2,772; T2J 3,083 -> 2,689 / 592 -> 574; T2I 2,425 -> 2,253 / 374 -> 324; T2L -107; T2O -68 / -5; new **T2G** (t2g1, `Random(20261216)`) 3,627 -> 3,312 / 762 -> 501; no cell worse. Steps (sections of `docs/aud251-s11-scoreboard-refresh.md`): rec10 (rfo2, rcp10 a / b, cnf6, dgo1 A), cnf7, sth1, slp3, fpr1, cnf8, pz1, hic9; corpus t2g1 (+ held-out swap); post-freeze t2f1.
+- **Tooling / cleanup:** rht7 triage classes; `run-subagent.sh` finish requirement defers to the brief's gates (PAPERCUTS, 12 hits); cln30 (20 aud251 sections of 12-05 to `docs/archive/`); PROGRESS 12-05 entry and handoff 12-06 block archived; 30 score9 run dirs of 12-05 -> `score9/archive-20261205.tar.zst`, fbd2 / ywn1 / hic3 evidence compressed; `sv-20261204` deleted (three-run rule); disk 22 -> 38 GB free.
+- **Judgments (reversible):** held-out swap (T2H 40 seeds held out, T2Q tuning; `SCORE9_HELDOUT` default `t2h`); sth1 kept with T2M +24 (an unmasked error; fpr1 then fixed it); hic9 + pz1 both added the full-HP Wish 11-row lead: merged they stacked, so hic9's duplicate was dropped (`e059cef81`); cnf7's two rules kept though corpora +0 (lab-proven); hic9's T2U +5 is D4 noise; sa125's coverage guard 1/5 -> 1/4.5 for cnf8b's ON-only hold (`8867aaefb`).
+- **Gates (final engine `e059cef81`):** vanilla 0:20 OFF **20 / 20**, ON **20 / 20**; 0:60 default / winning / winning-swap **60 / 60** each; varied-RNG winning carry 0 / 14 / 28 + winning-swap carry 0 **100 / 100** each (0 crash / 0 hang). Full suite `e9bd2475c` **18,406 passed / 1 failed** (sa125 guard, fixed in `8867aaefb`, 11 / 11); mid-run `56341c053` 18,356 / 0. typecheck / build / build:lib 0. `play:random --minutes 10 --scene both --lobby-new-challenge`: ON 32 battles / 12 swaps, OFF 69 / 29; **0 page / console / contained errors, 0 overlays**, 0 Lobby / stall / crash restarts.
+- **After the freeze (engine unchanged):** t2f1 drew **T2F** (`Random(20261217)`, ON 3,411 / OFF 565, 0 / 0) and ranked all nine tuning corpora on the final engine (section "t2f1"); rcp11 (recipes only) was still running at this commit (see its section).
+- **Next:** handoff "Next work" status block: (00) land READY rcp11 recipes; (0) `triageRoundHunt.sh` on the newest round hunt; (1) a fresh corpus at run start (`Random(20261218)`); (2) t2f1's ranked leads (ON Dig first charge SE 175, release-head residual, paralysed head SE 119; OFF head after `Pausex20` in all 9 corpora); (3) `NoMovesLeft` / 0-PP shapes wait for a top-layer lab PP field.
 
 ---
 
