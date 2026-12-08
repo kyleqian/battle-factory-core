@@ -20,6 +20,7 @@ STRUGGLE_MIN_ROWS = 200
 NUM_SPECIES = 412            # SPECIES_EGG (include/constants/species.h:418): a stored species is 1..411
 MAX_PP = 64                  # the largest PP a move can hold: base 40 (battle_moves.h) with three PP Ups, 40 + 40 / 5 * 3
 TOOL_LIMIT_ERRORS = ("no RNG cursor produces personality",)  # soundCensusRomReplay.ts constructionCursor: a VBlank Random() landed between a personality's two words (round-hunt-20261205.md)
+MOVED_SRC_ERRORS = ("differently on a later run (not deterministic)",)  # romRoundDriver.py:504-510: the engine is re-run once per battle; src/ or tools/ edited under a multi-minute re-drive changes run N+1 (round-hunt-20261208.md)
 CLASSES = ("needs-worker", "still-differ", "tool-error", "stall", "tool-limit", "reader-artifact", "cap-artifact", "now-match")
 
 
@@ -164,6 +165,8 @@ def classify_redrive(cmp, drive, shape, cap):
         why = str(cmp.get("romError") or cmp.get("roundError") or "")
         if any(e in why for e in TOOL_LIMIT_ERRORS):
             return "tool-limit", {"why": why}
+        if any(e in why for e in MOVED_SRC_ERRORS) and all(x.get("matchExceptKnown", x.get("match")) for x in cmp.get("battles") or []):
+            return "tool-error", {"why": why, "movedSrc": True}
         return ("still-differ" if shape == "cap" else "needs-worker"), {"why": cmp.get("romError") or cmp.get("roundError")}
     later_ok = all(x.get("matchExceptKnown", x.get("match")) for x in cmp["battles"][cmp["battles"].index(b) + 1:])
     if later_ok and is_reader_artifact(b):
@@ -195,6 +198,9 @@ def evidence_note(cls, detail):
     if cls == "stall" and s:
         return (f"Struggle (165) is the only last move on {s['struggle']} of {s['rows']} rows ({s['share']:.0%}; last quarter {s['tailShare']:.0%}; both sides on {s['pair']}), "
                 f"tail HP {s.get('tailHp0')} / {s.get('tailHp1')}; {detail['matched']} of {detail['engineStates']} states match to the cap")
+    if cls == "tool-error" and detail.get("movedSrc"):
+        return (f"{detail['why']}; every battle before it MATCHes: the engine code changed under the re-drive (a sibling edit or checkout of src/ or tools/). "
+                f"Redo it on a quiet tree with --redo-errors (a repeat on an unchanged tree is a real engine non-determinism)")
     return ""
 
 
