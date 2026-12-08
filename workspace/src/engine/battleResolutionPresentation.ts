@@ -12115,6 +12115,9 @@ export function appendBattleResolutionContinuation(
   });
 }
 
+function isInLoveHeadPrint(event: BattleKernelSemanticEvent): boolean {
+  return event.payload.kind === "message" && event.payload.messageId === IN_LOVE_TRANSITION_PRINT && event.provenance?.sourceLabel === IN_LOVE_HEAD_SCRIPT;
+}
 function isAsleepPrintEvent(event: BattleKernelSemanticEvent | undefined): boolean {
   return event?.payload.kind === "message" && event.payload.messageId === "STRINGID_PKMNFASTASLEEP";
 }
@@ -12131,7 +12134,7 @@ function sceneOnPlainHitContinuation(events: readonly BattleKernelSemanticEvent[
     && (wakeUpPrintExecution(events, 0) !== null || isAsleepPrintEvent(events.find((event) => event.payload.kind !== "set-battler-status-data")))) return true;
   if (first?.payload.kind === "message" && first.payload.messageId === "STRINGID_PKMNMUSTRECHARGE") return true;
   if (first !== undefined && isChargeTurnOpener(first)) return first.payload.kind === "message" && first.payload.actionSnapshot?.attacker !== lockedAction.battler;
-  if (first === undefined || first.payload.kind !== "message" || first.payload.messageId !== "STRINGID_USEDMOVE") return false;
+  if (first === undefined || first.payload.kind !== "message" || (first.payload.messageId !== "STRINGID_USEDMOVE" && !isInLoveHeadPrint(first))) return false;
   const attacker = first.payload.actionSnapshot?.attacker;
   return attacker !== undefined && attacker !== lockedAction.battler;
 }
