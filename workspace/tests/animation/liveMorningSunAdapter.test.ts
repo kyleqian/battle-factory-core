@@ -38,7 +38,7 @@ describe("live Morning Sun (234) body adapter", () => {
     const f = JSON.parse(readFileSync(name, "utf8")) as Fixture;
     const view0 = liveView(f, 0);
     const request = (view0.effect as unknown as { request: BattleMoveAnimationRequest }).request;
-    const cfg = liveMoveAnimationPresentation(request, view0.field, 0, undefined, undefined, undefined, fixturePresentationRng(f, request))?.config as { move: string; starWords: number[] };
+    const cfg = liveMoveAnimationPresentation(request, view0.field, 0, undefined, undefined, undefined, fixturePresentationRng(f, request))?.config as unknown as { move: string; starWords: number[] };
     expect(cfg.move).toBe("MORNING_SUN");
     expect(cfg.starWords).toHaveLength(15);
     for (const [age, , residual, source, live] of receipt[name].frames as [number, number, number, string, string][]) {
