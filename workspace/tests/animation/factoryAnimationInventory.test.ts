@@ -105,7 +105,7 @@ describe("live inventory claim buckets", () => {
     expect(bulkUp.sourceFieldEvidence).toContain("../tools/integration/fixtures/fix74-live-receipt.json");
     // every accepted move is in exactly one of exact / faithful random / faithful timing / remaining (276)
     const census = JSON.parse(readFileSync(join(import.meta.dirname, "../../tools/integration/fixtures/remaining-adapters-census.json"), "utf8")).summary;
-    expect(status.implementedCount - additional.length - outside.length + status.faithfulRandomCount + status.faithfulTimingCount + census.remaining).toBe(276);
+    expect(status.implementedCount - additional.length - outside.length + status.faithfulRandomCount - Object.keys(status.outsideCatalogueFaithfulRandomBodies).length + status.faithfulTimingCount + census.remaining).toBe(276);
     expect(census.faithfulTiming).toBe(status.faithfulTimingCount);
     // Faithful random / timing add no exact coverage or Factory acceptance.
     expect(status.currentAcceptedFactoryMoves).toBe(276);

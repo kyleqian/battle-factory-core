@@ -34,6 +34,7 @@ import { eggBombEffectAtRow, type EggBombEffect } from "./eggBomb.ts";
 import { boneRushEffectAtRow, type BoneRushEffect } from "./boneRush.ts";
 import { bubbleAtAge, type BubbleState } from "./bubble.ts";
 import { bideSetUpAtAge, type BideSetUpState } from "./bide.ts";
+import { MORNING_SUN_ROW_DELTA, morningSunAtRow, type MorningSunState } from "./morningSun.ts";
 import { mudSportAtAge, type MudSportState } from "./mudSport.ts";
 import {
   substituteAtAge,
@@ -3106,6 +3107,19 @@ export interface SceneOnBubbleConfig {
   readonly targetPictureOffset: Readonly<{ x: number; y: number }>;
 }
 
+export interface SceneOnMorningSunConfig {
+  readonly move: "MORNING_SUN";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+  /** Attacker BATTLE_COORD_X / Y + 32: the AnimGreenStar spawn anchor. */
+  readonly starOrigin: Readonly<{ x: number; y: number }>;
+  /** Attacker X_2/Y_PIC_OFFSET: the HealingEffect blue-star anchor. */
+  readonly healCenter: Readonly<{ x: number; y: number }>;
+  /** The 15 presentation-host Random2 words of the green stars, in spawn order. */
+  readonly starWords: readonly number[];
+}
+
 export interface SceneOnBideConfig {
   readonly move: "BIDE";
   readonly attacker: SceneOnPresentationBattler;
@@ -4517,6 +4531,7 @@ export type SceneOnMoveConfig =
   | SceneOnBoneRushConfig
   | SceneOnBubbleConfig
   | SceneOnBideConfig
+  | SceneOnMorningSunConfig
   | SceneOnMudSportConfig
   | SceneOnHeadbuttConfig
   | SceneOnSubmissionConfig
@@ -4713,6 +4728,7 @@ export interface SceneOnMovePresentationState<
     | SceneOnBoneRushConfig
     | SceneOnBubbleConfig
     | SceneOnBideConfig
+  | SceneOnMorningSunConfig
     | SceneOnMudSportConfig
     = SceneOnMoveConfig,
 > {
@@ -5532,6 +5548,12 @@ export interface SceneOnBubbleBeamView extends BubbleBeamState {
 }
 
 export interface SceneOnBubbleView extends BubbleState {
+  readonly age: number;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+}
+
+export interface SceneOnMorningSunView extends MorningSunState {
   readonly age: number;
   readonly attacker: SceneOnPresentationBattler;
   readonly target: SceneOnPresentationBattler;
@@ -6802,6 +6824,7 @@ export function createSceneOnMovePresentation<
     | SceneOnBoneRushConfig
     | SceneOnBubbleConfig
     | SceneOnBideConfig
+  | SceneOnMorningSunConfig
     | SceneOnMudSportConfig
     | SceneOnHeadbuttConfig | SceneOnSubmissionConfig | SceneOnDrillPeckConfig | SceneOnApproxScriptConfig
   | SceneOnBodySlamConfig | SceneOnSlamConfig
@@ -9861,6 +9884,24 @@ export function sceneOnBubbleView(
 }
 
 /** `age=0` is BideSetUp's first accepted window row (the displayed row; no further display lag). */
+/** `age` is the ROM row after the first gAnimScriptActive row (A = 0). */
+export function sceneOnMorningSunView(
+  state: SceneOnMovePresentationState<SceneOnMorningSunConfig>,
+): SceneOnMorningSunView {
+  if (state.config.move !== "MORNING_SUN") {
+    throw new Error(`expected MORNING_SUN presentation, got ${state.config.move}`);
+  }
+  return {
+    age: state.age,
+    attacker: state.config.attacker,
+    target: state.config.target,
+    ...morningSunAtRow(
+      state.age + MORNING_SUN_ROW_DELTA, state.config.attacker.geometry.side,
+      state.config.starOrigin, state.config.healCenter, state.config.starWords,
+    ),
+  };
+}
+
 export function sceneOnBideView(
   state: SceneOnMovePresentationState<SceneOnBideConfig>,
 ): SceneOnBideView {

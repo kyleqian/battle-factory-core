@@ -78,94 +78,95 @@ import a74 from "../animation/assets/milk-drink.json" with { type: "json" };
 import a75 from "../animation/assets/mirror-coat.json" with { type: "json" };
 import a76 from "../animation/assets/mist-ball.json" with { type: "json" };
 import a77 from "../animation/assets/moonlight.json" with { type: "json" };
-import a78 from "../animation/assets/mud-shot.json" with { type: "json" };
-import a79 from "../animation/assets/needle-arm.json" with { type: "json" };
-import a80 from "../animation/assets/octazooka.json" with { type: "json" };
-import a81 from "../animation/assets/pain-split.json" with { type: "json" };
-import a82 from "../animation/assets/perish-song.json" with { type: "json" };
-import a83 from "../animation/assets/petal-dance.json" with { type: "json" };
-import a84 from "../animation/assets/poisonFang.json" with { type: "json" };
-import a85 from "../animation/assets/poisonSting.json" with { type: "json" };
-import a86 from "../animation/assets/poisonTail.json" with { type: "json" };
-import a87 from "../animation/assets/protect.json" with { type: "json" };
-import a88 from "../animation/assets/psych-up.json" with { type: "json" };
-import a89 from "../animation/assets/purple-flame.json" with { type: "json" };
-import a90 from "../animation/assets/rain-drops.json" with { type: "json" };
-import a91 from "../animation/assets/rapid-spin.json" with { type: "json" };
-import a92 from "../animation/assets/razor-wind.json" with { type: "json" };
-import a93 from "../animation/assets/razorLeaf.json" with { type: "json" };
-import a94 from "../animation/assets/recover.json" with { type: "json" };
-import a95 from "../animation/assets/recycle.json" with { type: "json" };
-import a96 from "../animation/assets/reflect.json" with { type: "json" };
-import a97 from "../animation/assets/rest.json" with { type: "json" };
-import a98 from "../animation/assets/revenge-purple-scratch-swipe.json" with { type: "json" };
-import a99 from "../animation/assets/reversal.json" with { type: "json" };
-import a100 from "../animation/assets/rollingKick.json" with { type: "json" };
-import a101 from "../animation/assets/safeguard.json" with { type: "json" };
-import a102 from "../animation/assets/sand-tomb-mud-sand.json" with { type: "json" };
-import a103 from "../animation/assets/sandstorm.json" with { type: "json" };
-import a104 from "../animation/assets/scary-face.json" with { type: "json" };
-import a105 from "../animation/assets/screech.json" with { type: "json" };
-import a106 from "../animation/assets/seismic-toss.json" with { type: "json" };
-import a107 from "../animation/assets/selfDestruct.json" with { type: "json" };
-import a108 from "../animation/assets/shadow-ball.json" with { type: "json" };
-import a109 from "../animation/assets/sheer-cold.json" with { type: "json" };
-import a110 from "../animation/assets/shock-wave.json" with { type: "json" };
-import a111 from "../animation/assets/signal-beam.json" with { type: "json" };
-import a112 from "../animation/assets/silver-wind.json" with { type: "json" };
-import a113 from "../animation/assets/sing.json" with { type: "json" };
-import a114 from "../animation/assets/skill-swap-bluegreen-orb.json" with { type: "json" };
-import a115 from "../animation/assets/sky-attack.json" with { type: "json" };
-import a116 from "../animation/assets/slam.json" with { type: "json" };
-import a117 from "../animation/assets/sleepPowder.json" with { type: "json" };
-import a118 from "../animation/assets/sludge.json" with { type: "json" };
-import a119 from "../animation/assets/sludgeBomb.json" with { type: "json" };
-import a120 from "../animation/assets/smelling-salt.json" with { type: "json" };
-import a121 from "../animation/assets/smog.json" with { type: "json" };
-import a122 from "../animation/assets/smokescreen.json" with { type: "json" };
-import a123 from "../animation/assets/snore.json" with { type: "json" };
-import a124 from "../animation/assets/soft-boiled.json" with { type: "json" };
-import a125 from "../animation/assets/solar-beam.json" with { type: "json" };
-import a126 from "../animation/assets/sonic-boom.json" with { type: "json" };
-import a127 from "../animation/assets/spider-web.json" with { type: "json" };
-import a128 from "../animation/assets/spike-cannon.json" with { type: "json" };
-import a129 from "../animation/assets/spikes.json" with { type: "json" };
-import a130 from "../animation/assets/spit-up-red-orb.json" with { type: "json" };
-import a131 from "../animation/assets/spore.json" with { type: "json" };
-import a132 from "../animation/assets/steel-wing.json" with { type: "json" };
-import a133 from "../animation/assets/stockpile-gray-orb.json" with { type: "json" };
-import a134 from "../animation/assets/stunSpore.json" with { type: "json" };
-import a135 from "../animation/assets/substitute.json" with { type: "json" };
-import a136 from "../animation/assets/sunny-day.json" with { type: "json" };
-import a137 from "../animation/assets/superpower-rock-orb-fire.json" with { type: "json" };
-import a138 from "../animation/assets/supersonic.json" with { type: "json" };
-import a139 from "../animation/assets/surf-wave.json" with { type: "json" };
-import a140 from "../animation/assets/swagger.json" with { type: "json" };
-import a141 from "../animation/assets/swallow.json" with { type: "json" };
-import a142 from "../animation/assets/sweet-kiss.json" with { type: "json" };
-import a143 from "../animation/assets/sweet-scent.json" with { type: "json" };
-import a144 from "../animation/assets/swift-yellow-star.json" with { type: "json" };
-import a145 from "../animation/assets/synthesis.json" with { type: "json" };
-import a146 from "../animation/assets/tail-glow.json" with { type: "json" };
-import a147 from "../animation/assets/taunt.json" with { type: "json" };
-import a148 from "../animation/assets/teeter-dance.json" with { type: "json" };
-import a149 from "../animation/assets/tendrils.json" with { type: "json" };
-import a150 from "../animation/assets/thunder.json" with { type: "json" };
-import a151 from "../animation/assets/thunderbolt.json" with { type: "json" };
-import a152 from "../animation/assets/tickle.json" with { type: "json" };
-import a153 from "../animation/assets/toxic.json" with { type: "json" };
-import a154 from "../animation/assets/tri-attack.json" with { type: "json" };
-import a155 from "../animation/assets/twineedle.json" with { type: "json" };
-import a156 from "../animation/assets/uproar.json" with { type: "json" };
-import a157 from "../animation/assets/water-gun.json" with { type: "json" };
-import a158 from "../animation/assets/water-orb.json" with { type: "json" };
-import a159 from "../animation/assets/water-pulse.json" with { type: "json" };
-import a160 from "../animation/assets/water-spout-glowy-blue-orb.json" with { type: "json" };
-import a161 from "../animation/assets/whirlwind.json" with { type: "json" };
-import a162 from "../animation/assets/will-o-wisp.json" with { type: "json" };
-import a163 from "../animation/assets/wish.json" with { type: "json" };
-import a164 from "../animation/assets/yawn.json" with { type: "json" };
-import a165 from "../animation/assets/zap-cannon.json" with { type: "json" };
+import a78 from "../animation/assets/morning-sun.json" with { type: "json" };
+import a79 from "../animation/assets/mud-shot.json" with { type: "json" };
+import a80 from "../animation/assets/needle-arm.json" with { type: "json" };
+import a81 from "../animation/assets/octazooka.json" with { type: "json" };
+import a82 from "../animation/assets/pain-split.json" with { type: "json" };
+import a83 from "../animation/assets/perish-song.json" with { type: "json" };
+import a84 from "../animation/assets/petal-dance.json" with { type: "json" };
+import a85 from "../animation/assets/poisonFang.json" with { type: "json" };
+import a86 from "../animation/assets/poisonSting.json" with { type: "json" };
+import a87 from "../animation/assets/poisonTail.json" with { type: "json" };
+import a88 from "../animation/assets/protect.json" with { type: "json" };
+import a89 from "../animation/assets/psych-up.json" with { type: "json" };
+import a90 from "../animation/assets/purple-flame.json" with { type: "json" };
+import a91 from "../animation/assets/rain-drops.json" with { type: "json" };
+import a92 from "../animation/assets/rapid-spin.json" with { type: "json" };
+import a93 from "../animation/assets/razor-wind.json" with { type: "json" };
+import a94 from "../animation/assets/razorLeaf.json" with { type: "json" };
+import a95 from "../animation/assets/recover.json" with { type: "json" };
+import a96 from "../animation/assets/recycle.json" with { type: "json" };
+import a97 from "../animation/assets/reflect.json" with { type: "json" };
+import a98 from "../animation/assets/rest.json" with { type: "json" };
+import a99 from "../animation/assets/revenge-purple-scratch-swipe.json" with { type: "json" };
+import a100 from "../animation/assets/reversal.json" with { type: "json" };
+import a101 from "../animation/assets/rollingKick.json" with { type: "json" };
+import a102 from "../animation/assets/safeguard.json" with { type: "json" };
+import a103 from "../animation/assets/sand-tomb-mud-sand.json" with { type: "json" };
+import a104 from "../animation/assets/sandstorm.json" with { type: "json" };
+import a105 from "../animation/assets/scary-face.json" with { type: "json" };
+import a106 from "../animation/assets/screech.json" with { type: "json" };
+import a107 from "../animation/assets/seismic-toss.json" with { type: "json" };
+import a108 from "../animation/assets/selfDestruct.json" with { type: "json" };
+import a109 from "../animation/assets/shadow-ball.json" with { type: "json" };
+import a110 from "../animation/assets/sheer-cold.json" with { type: "json" };
+import a111 from "../animation/assets/shock-wave.json" with { type: "json" };
+import a112 from "../animation/assets/signal-beam.json" with { type: "json" };
+import a113 from "../animation/assets/silver-wind.json" with { type: "json" };
+import a114 from "../animation/assets/sing.json" with { type: "json" };
+import a115 from "../animation/assets/skill-swap-bluegreen-orb.json" with { type: "json" };
+import a116 from "../animation/assets/sky-attack.json" with { type: "json" };
+import a117 from "../animation/assets/slam.json" with { type: "json" };
+import a118 from "../animation/assets/sleepPowder.json" with { type: "json" };
+import a119 from "../animation/assets/sludge.json" with { type: "json" };
+import a120 from "../animation/assets/sludgeBomb.json" with { type: "json" };
+import a121 from "../animation/assets/smelling-salt.json" with { type: "json" };
+import a122 from "../animation/assets/smog.json" with { type: "json" };
+import a123 from "../animation/assets/smokescreen.json" with { type: "json" };
+import a124 from "../animation/assets/snore.json" with { type: "json" };
+import a125 from "../animation/assets/soft-boiled.json" with { type: "json" };
+import a126 from "../animation/assets/solar-beam.json" with { type: "json" };
+import a127 from "../animation/assets/sonic-boom.json" with { type: "json" };
+import a128 from "../animation/assets/spider-web.json" with { type: "json" };
+import a129 from "../animation/assets/spike-cannon.json" with { type: "json" };
+import a130 from "../animation/assets/spikes.json" with { type: "json" };
+import a131 from "../animation/assets/spit-up-red-orb.json" with { type: "json" };
+import a132 from "../animation/assets/spore.json" with { type: "json" };
+import a133 from "../animation/assets/steel-wing.json" with { type: "json" };
+import a134 from "../animation/assets/stockpile-gray-orb.json" with { type: "json" };
+import a135 from "../animation/assets/stunSpore.json" with { type: "json" };
+import a136 from "../animation/assets/substitute.json" with { type: "json" };
+import a137 from "../animation/assets/sunny-day.json" with { type: "json" };
+import a138 from "../animation/assets/superpower-rock-orb-fire.json" with { type: "json" };
+import a139 from "../animation/assets/supersonic.json" with { type: "json" };
+import a140 from "../animation/assets/surf-wave.json" with { type: "json" };
+import a141 from "../animation/assets/swagger.json" with { type: "json" };
+import a142 from "../animation/assets/swallow.json" with { type: "json" };
+import a143 from "../animation/assets/sweet-kiss.json" with { type: "json" };
+import a144 from "../animation/assets/sweet-scent.json" with { type: "json" };
+import a145 from "../animation/assets/swift-yellow-star.json" with { type: "json" };
+import a146 from "../animation/assets/synthesis.json" with { type: "json" };
+import a147 from "../animation/assets/tail-glow.json" with { type: "json" };
+import a148 from "../animation/assets/taunt.json" with { type: "json" };
+import a149 from "../animation/assets/teeter-dance.json" with { type: "json" };
+import a150 from "../animation/assets/tendrils.json" with { type: "json" };
+import a151 from "../animation/assets/thunder.json" with { type: "json" };
+import a152 from "../animation/assets/thunderbolt.json" with { type: "json" };
+import a153 from "../animation/assets/tickle.json" with { type: "json" };
+import a154 from "../animation/assets/toxic.json" with { type: "json" };
+import a155 from "../animation/assets/tri-attack.json" with { type: "json" };
+import a156 from "../animation/assets/twineedle.json" with { type: "json" };
+import a157 from "../animation/assets/uproar.json" with { type: "json" };
+import a158 from "../animation/assets/water-gun.json" with { type: "json" };
+import a159 from "../animation/assets/water-orb.json" with { type: "json" };
+import a160 from "../animation/assets/water-pulse.json" with { type: "json" };
+import a161 from "../animation/assets/water-spout-glowy-blue-orb.json" with { type: "json" };
+import a162 from "../animation/assets/whirlwind.json" with { type: "json" };
+import a163 from "../animation/assets/will-o-wisp.json" with { type: "json" };
+import a164 from "../animation/assets/wish.json" with { type: "json" };
+import a165 from "../animation/assets/yawn.json" with { type: "json" };
+import a166 from "../animation/assets/zap-cannon.json" with { type: "json" };
 
 export const FULL_ANIM_ASSETS: Readonly<Record<string, object>> = {
   "absorb": a0,
@@ -246,92 +247,93 @@ export const FULL_ANIM_ASSETS: Readonly<Record<string, object>> = {
   "mirror-coat": a75,
   "mist-ball": a76,
   "moonlight": a77,
-  "mud-shot": a78,
-  "needle-arm": a79,
-  "octazooka": a80,
-  "pain-split": a81,
-  "perish-song": a82,
-  "petal-dance": a83,
-  "poisonFang": a84,
-  "poisonSting": a85,
-  "poisonTail": a86,
-  "protect": a87,
-  "psych-up": a88,
-  "purple-flame": a89,
-  "rain-drops": a90,
-  "rapid-spin": a91,
-  "razor-wind": a92,
-  "razorLeaf": a93,
-  "recover": a94,
-  "recycle": a95,
-  "reflect": a96,
-  "rest": a97,
-  "revenge-purple-scratch-swipe": a98,
-  "reversal": a99,
-  "rollingKick": a100,
-  "safeguard": a101,
-  "sand-tomb-mud-sand": a102,
-  "sandstorm": a103,
-  "scary-face": a104,
-  "screech": a105,
-  "seismic-toss": a106,
-  "selfDestruct": a107,
-  "shadow-ball": a108,
-  "sheer-cold": a109,
-  "shock-wave": a110,
-  "signal-beam": a111,
-  "silver-wind": a112,
-  "sing": a113,
-  "skill-swap-bluegreen-orb": a114,
-  "sky-attack": a115,
-  "slam": a116,
-  "sleepPowder": a117,
-  "sludge": a118,
-  "sludgeBomb": a119,
-  "smelling-salt": a120,
-  "smog": a121,
-  "smokescreen": a122,
-  "snore": a123,
-  "soft-boiled": a124,
-  "solar-beam": a125,
-  "sonic-boom": a126,
-  "spider-web": a127,
-  "spike-cannon": a128,
-  "spikes": a129,
-  "spit-up-red-orb": a130,
-  "spore": a131,
-  "steel-wing": a132,
-  "stockpile-gray-orb": a133,
-  "stunSpore": a134,
-  "substitute": a135,
-  "sunny-day": a136,
-  "superpower-rock-orb-fire": a137,
-  "supersonic": a138,
-  "surf-wave": a139,
-  "swagger": a140,
-  "swallow": a141,
-  "sweet-kiss": a142,
-  "sweet-scent": a143,
-  "swift-yellow-star": a144,
-  "synthesis": a145,
-  "tail-glow": a146,
-  "taunt": a147,
-  "teeter-dance": a148,
-  "tendrils": a149,
-  "thunder": a150,
-  "thunderbolt": a151,
-  "tickle": a152,
-  "toxic": a153,
-  "tri-attack": a154,
-  "twineedle": a155,
-  "uproar": a156,
-  "water-gun": a157,
-  "water-orb": a158,
-  "water-pulse": a159,
-  "water-spout-glowy-blue-orb": a160,
-  "whirlwind": a161,
-  "will-o-wisp": a162,
-  "wish": a163,
-  "yawn": a164,
-  "zap-cannon": a165,
+  "morning-sun": a78,
+  "mud-shot": a79,
+  "needle-arm": a80,
+  "octazooka": a81,
+  "pain-split": a82,
+  "perish-song": a83,
+  "petal-dance": a84,
+  "poisonFang": a85,
+  "poisonSting": a86,
+  "poisonTail": a87,
+  "protect": a88,
+  "psych-up": a89,
+  "purple-flame": a90,
+  "rain-drops": a91,
+  "rapid-spin": a92,
+  "razor-wind": a93,
+  "razorLeaf": a94,
+  "recover": a95,
+  "recycle": a96,
+  "reflect": a97,
+  "rest": a98,
+  "revenge-purple-scratch-swipe": a99,
+  "reversal": a100,
+  "rollingKick": a101,
+  "safeguard": a102,
+  "sand-tomb-mud-sand": a103,
+  "sandstorm": a104,
+  "scary-face": a105,
+  "screech": a106,
+  "seismic-toss": a107,
+  "selfDestruct": a108,
+  "shadow-ball": a109,
+  "sheer-cold": a110,
+  "shock-wave": a111,
+  "signal-beam": a112,
+  "silver-wind": a113,
+  "sing": a114,
+  "skill-swap-bluegreen-orb": a115,
+  "sky-attack": a116,
+  "slam": a117,
+  "sleepPowder": a118,
+  "sludge": a119,
+  "sludgeBomb": a120,
+  "smelling-salt": a121,
+  "smog": a122,
+  "smokescreen": a123,
+  "snore": a124,
+  "soft-boiled": a125,
+  "solar-beam": a126,
+  "sonic-boom": a127,
+  "spider-web": a128,
+  "spike-cannon": a129,
+  "spikes": a130,
+  "spit-up-red-orb": a131,
+  "spore": a132,
+  "steel-wing": a133,
+  "stockpile-gray-orb": a134,
+  "stunSpore": a135,
+  "substitute": a136,
+  "sunny-day": a137,
+  "superpower-rock-orb-fire": a138,
+  "supersonic": a139,
+  "surf-wave": a140,
+  "swagger": a141,
+  "swallow": a142,
+  "sweet-kiss": a143,
+  "sweet-scent": a144,
+  "swift-yellow-star": a145,
+  "synthesis": a146,
+  "tail-glow": a147,
+  "taunt": a148,
+  "teeter-dance": a149,
+  "tendrils": a150,
+  "thunder": a151,
+  "thunderbolt": a152,
+  "tickle": a153,
+  "toxic": a154,
+  "tri-attack": a155,
+  "twineedle": a156,
+  "uproar": a157,
+  "water-gun": a158,
+  "water-orb": a159,
+  "water-pulse": a160,
+  "water-spout-glowy-blue-orb": a161,
+  "whirlwind": a162,
+  "will-o-wisp": a163,
+  "wish": a164,
+  "yawn": a165,
+  "zap-cannon": a166,
 };

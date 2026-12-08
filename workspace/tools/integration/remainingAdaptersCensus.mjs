@@ -30,7 +30,9 @@ const PREP6_READY = []; // all landed
 const additionalBodies = new Set([...Object.keys(live.additionalRequiredBodies ?? {}), ...Object.keys(live.outsideCatalogueLiveBodies ?? {})]);
 const liveSet = new Set(live.implementedAdapters.map((x) => x.move).filter((m) => !additionalBodies.has(m)));
 // Faithful-random adapters (D3, docs/presentation-rng.md): a disjoint bucket, neither scoped-exact live nor remaining.
-const faithfulSet = new Set((live.faithfulRandomAdapters ?? []).map((x) => x.move));
+// mtr3: Morning Sun 234 is a faithful-random body outside the 276 (outsideCatalogueFaithfulRandomBodies); it is not one of the 276 buckets.
+const outsideFaithfulRandom = new Set(Object.keys(live.outsideCatalogueFaithfulRandomBodies ?? {}));
+const faithfulSet = new Set((live.faithfulRandomAdapters ?? []).map((x) => x.move).filter((m) => !outsideFaithfulRandom.has(m)));
 // Faithful-timing adapters (D4, docs/faithful-timing.md): a third disjoint bucket. A D3+D4 adapter (d3: true) is counted here only.
 const timingSet = new Set((live.faithfulTimingAdapters ?? []).map((x) => x.move));
 const inflight = new Map();
@@ -53,7 +55,7 @@ for (const m of faithfulSet) {
   if (!accepted.has(m)) throw new Error(`faithful-random adapter ${m} is not an accepted Factory move`);
   if (liveSet.has(m)) throw new Error(`faithful-random adapter ${m} is also scoped-exact live`);
 }
-if (faithfulIn.length !== (live.faithfulRandomCount ?? 0)) throw new Error(`faithful ${faithfulIn.length} != faithfulRandomCount ${live.faithfulRandomCount}`);
+if (faithfulIn.length !== (live.faithfulRandomCount ?? 0) - outsideFaithfulRandom.size) throw new Error(`faithful ${faithfulIn.length} != faithfulRandomCount ${live.faithfulRandomCount} - ${outsideFaithfulRandom.size} outside-catalogue faithful-random bodies`);
 for (const m of timingSet) {
   if (!accepted.has(m)) throw new Error(`faithful-timing adapter ${m} is not an accepted Factory move`);
   if (liveSet.has(m) || faithfulSet.has(m)) throw new Error(`faithful-timing adapter ${m} is also scoped-exact or faithful-random`);

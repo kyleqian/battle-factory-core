@@ -125,6 +125,7 @@ def main() -> None:
         if MOVE_ID == 300 else
         ("gFangSpriteTemplate",) if MOVE_ID == 158 else
         ("gBreathPuffSpriteTemplate", "gAngerMarkSpriteTemplate") if MOVE_ID == 207 else
+        ("gGreenStarSpriteTemplate", "gHealingBlueStarSpriteTemplate") if MOVE_ID == 234 else
         ("gFangSpriteTemplate", "gPoisonBubbleSpriteTemplate"))
     templates = {name: oracle.symbols[name] for name in template_names}
     task_names = ("AnimTask_ShakeMon", "AnimTask_ShakeMon_Step",
@@ -173,7 +174,7 @@ def main() -> None:
                 "subpriority":oracle.read_u8(base+0x43),"matrixNum":matrix_num,
                 **({"invisible":bool(oracle.read_u8(base+0x3e)&4),
                      "animNum":oracle.read_u8(base+0x2a),
-                     "animCmdIndex":oracle.read_u8(base+0x2b)} if MOVE_ID in (2, 226) else {}),
+                     "animCmdIndex":oracle.read_u8(base+0x2b)} if MOVE_ID in (2, 226, 234) else {}),
                 "matrix":{"a":s16(matrix),"b":s16(matrix+2),"c":s16(matrix+4),"d":s16(matrix+6)},
                 "hardwareMatrix":{"a":s16(hw_matrix),"b":s16(hw_matrix+8),"c":s16(hw_matrix+16),"d":s16(hw_matrix+24)},
                 "data":[s16(base+0x2e+i*2) for i in range(8)]}
@@ -238,7 +239,9 @@ def main() -> None:
                             "pan":s8(se1_tracks+i*0x50+0x14),
                             "panX":s8(se1_tracks+i*0x50+0x15)} for i in range(3)]},
           "dispcnt":u16(0x04000000),"bldcnt":u16(0x04000050),"bldalpha":u16(0x04000052),
-          "bldy":u16(0x04000054)})
+          "bldy":u16(0x04000054),
+          **({"rng2":oracle.read_u32(oracle.symbols["gRng2Value"]),
+              "bg1":{"hofs":u16(0x04000014),"vofs":u16(0x04000016),"cnt":u16(0x0400000A)}} if MOVE_ID == 234 else {})})
         if MOVE_ID in (2, 226) and not script_active:
             complete = True
     frame = 0

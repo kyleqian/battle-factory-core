@@ -68,12 +68,14 @@ describe("animation-integration live status count", () => {
     const timing = status.faithfulTimingAdapters as { id: number; move: string; policyVersion: string; d3: boolean; timingParameters: unknown[] }[];
     expect(status.faithfulTimingCount).toBe(timing.length);
     expect(timing.map((entry) => entry.id).sort((a, b) => a - b)).toEqual([...LIVE_FAITHFUL_TIMING_MOVE_ANIMATION_IDS].sort((a, b) => a - b));
-    const additional = new Set([...Object.keys(status.additionalRequiredBodies), ...Object.keys(status.outsideCatalogueLiveBodies)]);
-    expect(additional.size).toBe(7);
+    const outsideRandom = Object.keys(status.outsideCatalogueFaithfulRandomBodies); // mtr3: Morning Sun 234, a Random2 body outside the 276: faithful random, not implementedCount
+    expect(outsideRandom).toEqual(["MOVE_MORNING_SUN"]);
+    const additional = new Set([...Object.keys(status.additionalRequiredBodies), ...Object.keys(status.outsideCatalogueLiveBodies), ...outsideRandom]);
+    expect(additional.size).toBe(8);
     expect(accepted.has("MOVE_STRUGGLE")).toBe(false); // outside the catalogue: never one of the 276
     const buckets = {
       exact: (status.implementedAdapters as { move: string }[]).map((entry) => entry.move).filter((move) => !additional.has(move)),
-      faithfulRandom: (status.faithfulRandomAdapters as { move: string }[]).map((entry) => entry.move),
+      faithfulRandom: (status.faithfulRandomAdapters as { move: string }[]).map((entry) => entry.move).filter((move) => !outsideRandom.includes(move)),
       faithfulTiming: timing.map((entry) => entry.move),
     };
     const counted = Object.values(buckets).flat();

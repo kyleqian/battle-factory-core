@@ -605,6 +605,7 @@ import type slamAssetData from "../animation/assets/slam.json";
 import type astonishAssetData from "../animation/assets/astonish.json";
 import type aromatherapyAssetData from "../animation/assets/aromatherapy.json";
 import type synthesisAssetData from "../animation/assets/synthesis.json";
+import type morningSunAssetData from "../animation/assets/morning-sun.json";
 import type moonlightAssetData from "../animation/assets/moonlight.json";
 import type wishAssetData from "../animation/assets/wish.json";
 import type milkDrinkAssetData from "../animation/assets/milk-drink.json";
@@ -1027,6 +1028,7 @@ import {
   sceneOnBoneRushView,
   sceneOnBubbleView,
   sceneOnBideView,
+  sceneOnMorningSunView,
   sceneOnMudSportView,
   sceneOnHeadbuttView,
   sceneOnSubmissionView,
@@ -1324,6 +1326,7 @@ import {
   type SceneOnBoneRushConfig,
   type SceneOnBubbleConfig,
   type SceneOnBideConfig,
+  type SceneOnMorningSunConfig,
   type SceneOnMudSportConfig,
   type SceneOnHeadbuttConfig,
   type SceneOnSubmissionConfig,
@@ -1665,6 +1668,7 @@ const slamAsset = /* @__PURE__ */ lazyAnimAsset<typeof slamAssetData>("slam");
 const astonishAsset = /* @__PURE__ */ lazyAnimAsset<typeof astonishAssetData>("astonish");
 const aromatherapyAsset = /* @__PURE__ */ lazyAnimAsset<typeof aromatherapyAssetData>("aromatherapy");
 const synthesisAsset = /* @__PURE__ */ lazyAnimAsset<typeof synthesisAssetData>("synthesis");
+const morningSunAsset = /* @__PURE__ */ lazyAnimAsset<typeof morningSunAssetData>("morning-sun");
 const moonlightAsset = /* @__PURE__ */ lazyAnimAsset<typeof moonlightAssetData>("moonlight");
 const wishAsset = /* @__PURE__ */ lazyAnimAsset<typeof wishAssetData>("wish");
 const milkDrinkAsset = /* @__PURE__ */ lazyAnimAsset<typeof milkDrinkAssetData>("milk-drink");
@@ -2300,6 +2304,10 @@ const aromatherapyArt = aromatherapyAsset as {
   sparkle2: { tileset: Tileset; palette: RgbColor[] };
   thinRing: { tileset: Tileset; palette: RgbColor[] };
   cureBubbles: { tileset: Tileset; palette: RgbColor[]; tilemap: Tilemap };
+};
+const morningSunArt = morningSunAsset as {
+  greenStar: { tileset: Tileset; palette: RgbColor[] };
+  lightBeam: { tileset: Tileset; palette: RgbColor[]; tilemap: Tilemap };
 };
 const synthesisArt = synthesisAsset as {
   sparkle2: { tileset: Tileset; palette: RgbColor[] };
@@ -23548,6 +23556,77 @@ export function renderSceneOnMovePresentation(
           displayed.alpha.evb,
           false,
         );
+      }
+    }
+    return;
+  }
+
+  if (state.config.move === "MORNING_SUN") {
+    const view = sceneOnMorningSunView(state as SceneOnMovePresentationState<SceneOnMorningSunConfig>);
+    if (!liveField) {
+      throw new Error("MORNING_SUN renders only on the live field");
+    }
+    const white = { r: 255, g: 255, b: 255 };
+    const y = view.whiteBlend;
+    drawTileBg(
+      fb,
+      battleBg.static.tileset,
+      battleBg.static.tilemap,
+      blendPaletteBanksToward(battleBg.palette, white, y),
+    );
+    const attackerIsOpponent = view.attacker.geometry.side === "opponent";
+    const opponentBattler = attackerIsOpponent ? view.attacker : view.target;
+    const playerBattler = attackerIsOpponent ? view.target : view.attacker;
+    const drawBattler = (battler: typeof view.attacker) => {
+      const art = liveSceneOnBattlerArt(battler);
+      const offset = battler.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(battler) : { x2: 0, y2: 0 };
+      drawSpriteSheet(
+        fb,
+        art.tileset,
+        blendPaletteToward(art.palette, white, y),
+        battler.geometry.spriteCorner.x + offset.x2,
+        battler.geometry.spriteCorner.y + offset.y2,
+      );
+    };
+    drawBattler(opponentBattler);
+    drawBattler(playerBattler);
+    // Parents (subpriority 28) in front of their children (29); drawn back to front.
+    const starTiles = (frame: number): Tileset => ({ columns: 2, rows: 2, tiles: morningSunArt.greenStar.tileset.tiles.slice(frame * 4, frame * 4 + 4) });
+    const stars = [...view.stars].sort((x, y) => Number(x.parent) - Number(y.parent) || y.slot - x.slot);
+    for (const star of stars) {
+      drawSpriteSheet(fb, starTiles(star.frame), morningSunArt.greenStar.palette, star.x - 8, star.y - 8);
+    }
+    for (const star of view.healStars) {
+      drawSpriteSheet(
+        fb,
+        { columns: 4, rows: 4, tiles: synthesisArt.blueStar.tileset.tiles.slice(star.frame * 16, star.frame * 16 + 16) },
+        synthesisArt.blueStar.palette,
+        star.x - 16,
+        star.y - 16,
+      );
+    }
+    if (view.beamActive && view.beamEva > 0) {
+      const beam = morningSunArt.lightBeam;
+      const evb = 16 - view.beamEva;
+      for (let sy = 0; sy < 160; sy += 1) {
+        for (let sx = 0; sx < 240; sx += 1) {
+          const mx = (sx + view.beamHofs) & 255;
+          const my = sy & 255;
+          const entry = beam.tilemap.entries[(my >> 3) * beam.tilemap.width + (mx >> 3)];
+          if (!entry) continue;
+          const tile = beam.tileset.tiles[entry.tile];
+          if (!tile) continue;
+          const px = entry.hFlip ? 7 - (mx & 7) : mx & 7;
+          const py = entry.vFlip ? 7 - (my & 7) : my & 7;
+          const index = tile[py * 8 + px]!;
+          if (index === 0) continue;
+          const color = beam.palette[index];
+          if (!color) continue;
+          const o = (sy * 240 + sx) * 4;
+          fb[o] = blendChannel(color.r, fb[o]!, view.beamEva, evb);
+          fb[o + 1] = blendChannel(color.g, fb[o + 1]!, view.beamEva, evb);
+          fb[o + 2] = blendChannel(color.b, fb[o + 2]!, view.beamEva, evb);
+        }
       }
     }
     return;
