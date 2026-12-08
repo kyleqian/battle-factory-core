@@ -55098,7 +55098,7 @@ export function renderSceneOnMovePresentation(
     // Double Slap's own complete natural sequence pins basic hitsplat OAM,
     // its affine matrix, and ShakeMon at RAM+1. Later controller invocations
     // inherit the prior ShakeMon's zero overwrite, as in Triple Kick.
-    const targetX2 = state.age - 1 < 7
+    const targetX2 = state.age - 1 < (state.config.tackle === true ? 15 : 7) // mtr4: Tackle's ShakeMon starts on row 15
       ? (view.moveTurn === 0 ? targetIdle.x2 : 0)
       : displayed.targetX2;
     drawTileBg(fb, battleBg.static.tileset, battleBg.static.tilemap, battleBg.palette);
@@ -55118,7 +55118,7 @@ export function renderSceneOnMovePresentation(
       fb,
       poliwhirl.tileset,
       poliwhirl.palette,
-      view.attacker.geometry.spriteCorner.x,
+      view.attacker.geometry.spriteCorner.x + (displayed.attackerX2 ?? 0),
       view.attacker.geometry.spriteCorner.y,
     );
     if (displayed.hitsplat) {

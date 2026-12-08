@@ -2,10 +2,10 @@
  "schema": "issue142-shadow-rows/v1",
  "generated": "tools/integration/issue142ShadowRows.ts",
  "summary": {
-  "rows": 252,
+  "rows": 254,
   "needsFix": 128,
   "wronglyDrawn": 6,
-  "alreadyCorrect": 44,
+  "alreadyCorrect": 46,
   "notInWindow": 80,
   "unresolved": 0,
   "needsFixIds": [
@@ -10272,6 +10272,74 @@
     "windowKind": "denseWindow",
     "body": "normal",
     "added": "mtr4: Strength joins the table"
+   }
+  },
+  {
+   "id": 33,
+   "move": "TACKLE",
+   "orientation": "player",
+   "duration": 42,
+   "activationFrame": 71,
+   "windowStart": 71,
+   "ageOffset": 0,
+   "shadowRow": 0,
+   "inWindow": true,
+   "offsetWindowStartMinusActivation": 0,
+   "drawnRows": [
+    [
+     0,
+     200
+    ]
+   ],
+   "partialRows": [],
+   "currentlyDrawn": true,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/tackle-player-surskit-opponent-onix.json",
+    "activation": "mtr4 (docs/aud251-s11-scoreboard-refresh.md \"mtr4\"): window starts at the activation row (age 0)",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "mtr4: Tackle joins the table"
+   }
+  },
+  {
+   "id": 33,
+   "move": "TACKLE",
+   "orientation": "opponent",
+   "duration": 42,
+   "activationFrame": 75,
+   "windowStart": 75,
+   "ageOffset": 0,
+   "shadowRow": 0,
+   "inWindow": true,
+   "offsetWindowStartMinusActivation": 0,
+   "drawnRows": [
+    [
+     0,
+     200
+    ]
+   ],
+   "partialRows": [],
+   "currentlyDrawn": true,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/tackle-opponent-surskit-player-onix.json",
+    "activation": "mtr4 (docs/aud251-s11-scoreboard-refresh.md \"mtr4\"): window starts at the activation row (age 0)",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "mtr4: Tackle joins the table"
    }
   }
  ]

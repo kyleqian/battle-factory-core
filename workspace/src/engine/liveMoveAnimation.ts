@@ -301,6 +301,8 @@ export const LIVE_MOVE_ANIMATION_IDS = Object.freeze([
   145,
   // mtr4: Pound 1 (the Double Slap body with its hitsplat at x = 0; METRONOME-only, outside the Factory catalogue).
   1,
+  // mtr4: Tackle 33 (the Double Slap body behind a horizontal lunge; METRONOME-only, outside the Factory catalogue).
+  33,
   // mtr4: Strength 70 (Secret Power's Strength body, window [A, E]; METRONOME-only, outside the Factory catalogue).
   70,
   // mtr3: Bide 117 set-up turn (red blend cycle and ShakeMon2 on the attacker; METRONOME-only, the T2E seed 9801 decision 110 body).
@@ -473,7 +475,7 @@ export const LIVE_MOVE_OPPONENT_SHADOW_ROW: Readonly<Record<number, number>> = O
     // multihit batch (multihit-shadow-rows.json): every hit window starts at its own activation.
     3, 4, 167,
     // mtr4 (issue142-shadow-rows.json): window starts at the activation row.
-    1, 70,
+    1, 33, 70,
     // stg107 (docs/stg107-struggle.md): Struggle's window starts at activation (elevated GOLBAT target: 200 px at age 0 otherwise).
     165,
     // anchor4 batch (issue142-shadow-rows-extra.json): every window starts at activation (Earthquake: age 0 is the activation frame).
@@ -1382,6 +1384,7 @@ function liveMoveAnimationDurationOf(
     case 114: return 202; // Haze's FadeToBg/fog restore through cleanup.
     case 151: return ACID_ARMOR_FIRST_INACTIVE_AGE + 1;
     case 154: return FURY_SWIPES_LAST_BODY_AGE + 1;
+    case 33: return 42; // mtr4: Tackle, window [A, E].
     case 3: case 1: return 34; // Double Slap per-hit accepted window (mtr4: Pound's body is the same 34 rows).
     case 4: case 167: return 37; // Comet Punch / Triple Kick per-hit accepted window.
     case 156: return REST_FRAME_COUNT;
@@ -2441,6 +2444,7 @@ export function liveMoveAnimationPresentationProven(
     case 151: config = { move: "ACID_ARMOR", attacker, target, fieldProfile }; break;
     case 154: config = { move: "FURY_SWIPES", attacker, target, fieldProfile }; break;
     case 3: config = { move: "DOUBLE_SLAP", attacker, target, fieldProfile, moveTurn: request.turn }; break;
+    case 33: config = { move: "DOUBLE_SLAP", attacker, target, fieldProfile, moveTurn: 0, tackle: true }; break;
     case 1: config = { move: "DOUBLE_SLAP", attacker, target, fieldProfile, moveTurn: 0, hitOffsetX: 0 }; break;
     case 4:
       // cometPunchAtAge's opponent-route hitsplat offset (0, not the script's -8) is relative to
