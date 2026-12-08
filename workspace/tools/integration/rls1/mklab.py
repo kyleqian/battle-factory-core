@@ -22,3 +22,5 @@ if __name__ == "__main__":
         make("rls1-chg-p1g3", scene, [76] * 4, [94, 45, 45, 45])
         make("rls1-chg-p2g2", scene, [76] * 4, [94, 94, 45, 45])
         make("rls1-chg-p3g1", scene, [76] * 4, [94, 94, 94, 45])
+        make("rls1-semi-fly", scene, [19] * 4, [94] * 4)
+        make("rls1-semi-dig", scene, [91] * 4, [94] * 4)

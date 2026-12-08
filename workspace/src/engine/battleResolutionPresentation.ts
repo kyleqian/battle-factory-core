@@ -12239,7 +12239,8 @@ export function lockedHandoffDigStrikeAfterTailDelta(previous: BattleResolutionS
  * rls1 (ROM labs sth1-chg-{growl,psychic}-on, rls1-chg-p{1g3,2g2,3g1}-on, sth1-psb-{growl,psychic}-on; T2G s7808 d11): the player's locked two-turn release (Solar Beam / Dig strike / Fly / Bounce: no action menu) runs the foe's
  * move choice on the critical path. `HandleTurnActionSelectionState` -> the foe's `ChooseMoveOrAction_Singles` runs `AI_CalcDmg` + `TypeCalc` once per foe move whose power is above 1
  * (`Cmd_if_can_faint`, battle_ai_script_commands.c:1743-1786; Mirror Coat / Counter have power 1 and skip it), and that CPU time is whole frames in the controller's exec flag (ex2, c0 4 -> 5): the ROM's
- * wait is 1 / 1 / 2 / 5 / 8 rows for 0 / 1 / 2 / 3 / 4 such moves (3n - 4); the fixed handoff stands for two of them (the labs' first print: +0 / +3 / +6 rows for 2 / 3 / 4). A locked foe (STATUS2_MULTIPLETURNS / RECHARGE) runs no AI.
+ * wait is 1 / 1 / 2 / 5 / 8 rows for 0 / 1 / 2 / 3 / 4 such moves (3n - 4); the fixed handoff stands for two of them (the labs' first print: +0 / +3 / +6 rows for 2 / 3 / 4). A locked foe (STATUS2_MULTIPLETURNS / RECHARGE) runs no AI. A Focus Punch slot adds no wait: the ROM's focus-punch foe labs (hic7-fpbounce-on, fpl2-focuspunch-forced-{,leftovers-}on, all four
+ * slots Focus Punch) show no ex2 dwell between End2 and `FocusPunchSetUp+0x0` (the fpl2 pre-pass widening already stands on those rows); a mixed set is not labbed.
  */
 const AI_CHOICE_LOCKED_TURN_ROWS_PER_DAMAGING_MOVE = 3;
 const AI_CHOICE_LOCKED_TURN_ROWS_OFFSET = 6;
@@ -12252,7 +12253,7 @@ export function lockedHandoffFoeAiChoiceDelta(
   let damaging = 0;
   for (let slot = 0; slot < 4; slot += 1) {
     const move = foe.moves[slot] ?? 0;
-    if (move !== 0 && (foe.pp[slot] ?? 0) > 0 && resolveBattleScriptCurrentMovePower(move) > 1) damaging += 1;
+    if (move !== 0 && move !== MOVE_FOCUS_PUNCH && (foe.pp[slot] ?? 0) > 0 && resolveBattleScriptCurrentMovePower(move) > 1) damaging += 1;
   }
   return Math.max(0, AI_CHOICE_LOCKED_TURN_ROWS_PER_DAMAGING_MOVE * damaging - AI_CHOICE_LOCKED_TURN_ROWS_OFFSET);
 }

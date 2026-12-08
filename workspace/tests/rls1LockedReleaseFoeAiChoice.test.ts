@@ -26,7 +26,15 @@ describe("rls1: the locked release's foe AI move-choice wait", () => {
     expect(lockedHandoffFoeAiChoiceDelta(MOVE_SOLAR_BEAM, foe([94, 94, 94, 94], 0x0000_1000))).toBe(0);
     expect(lockedHandoffFoeAiChoiceDelta(37, foe([94, 94, 94, 94]))).toBe(0);
     expect(lockedHandoffFoeAiChoiceDelta(undefined, foe([94, 94, 94, 94]))).toBe(0);
+    expect(lockedHandoffFoeAiChoiceDelta(340, foe([264, 264, 264, 264]))).toBe(0);
   });
+
+  it("semi-invulnerable locks (labs rls1-semi-fly-on / rls1-semi-dig-on, Psychic x4 foe): the strike SE rows within 2 of ROM 415 (SE 135) / 591 (SE 141) (were 10 early)", () => {
+    const fly = run("rls1-semi-fly-on", "on").se.find(([frame, id]) => id === 135 && frame > 300)?.[0];
+    expect(Math.abs(fly! - 415)).toBeLessThanOrEqual(2);
+    const dig = run("rls1-semi-dig-on", "on").se.find(([frame, id]) => id === 141 && frame > 400)?.[0];
+    expect(Math.abs(dig! - 591)).toBeLessThanOrEqual(2);
+  }, 120000);
 
   it("Scene ON, four damaging foe moves: the release print on ROM row 547 (command 539 + lead 8) and its SE rows within 1 of ROM 620 / 817 (were 540 / 614 / 811)", () => {
     const data = run("sth1-chg-psychic-on", "on");
