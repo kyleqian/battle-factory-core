@@ -585,7 +585,7 @@ function focusPunchPrePassMessageTiming(
     if (next?.provenance?.sourceLabel === FOCUS_PUNCH_SETUP_SCRIPT) lead = FOCUS_PUNCH_PRE_PASS_NEXT_PRE_PASS_LEAD_FRAMES;
     else if (next?.provenance?.dispatcher === SYNTHESIZED_SWITCH_DISPATCHER) lead = FOCUS_PUNCH_PRE_PASS_SWITCH_RECALL_LEAD_FRAMES;
     else {
-      const used = next?.payload.kind === "message" && next.payload.messageId === "STRINGID_USEDMOVE"
+      const used = next?.payload.kind === "message" && (next.payload.messageId === "STRINGID_USEDMOVE" || next.provenance?.sourceLabel === PARALYSIS_HEAD_SCRIPT)
         ? next.provenance?.instructionExecution
         : undefined;
       lead = used === undefined ? FOCUS_PUNCH_PRE_PASS_ACTION_LEAD_FRAMES + unheldPrePassRows(handoffHeld) : FOCUS_PUNCH_PRE_PASS_ACTION_LEAD_BASE_FRAMES + used;
