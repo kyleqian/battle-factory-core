@@ -321,6 +321,8 @@ describe("audio probe fixtures", () => {
       "lowhp-window.json",
       "mvs1-bonerush-opp-on.json",
       "mvs1-bonerush-player-on.json",
+      "mvs1-bubble-opp-on.json",
+      "mvs1-bubble-player-on.json",
       "mvs1-eggbomb-opp-on.json",
       "mvs1-eggbomb-player-on.json",
       "mvs1-substitute-opp-off.json",
