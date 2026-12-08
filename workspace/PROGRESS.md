@@ -5,6 +5,12 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-12-08 — etk1 (ts lane worker): Truant loaf head + Wish heal after any message, 2 rules (`bde522020` `35f900ef0`, refinement `e6efaf0d2`), Scene ON / OFF sound timing only
+- **State:** labs exact after (etk1-tru / trs SE 234 -7 / -8 -> 0, wsf heal print / SE 180 -3 -> +1 / +0); score9 vs hds1: T2E ON -456, T2O -140, T2J -72, T2G -36, T2W -34, T2U +12 (explained: Wrap-print Wish heal, fixed by `e6efaf0d2`), 0 missing / 0 extra (T2E's 40 Metronome rows aside); census eventsDigest 200 / 200 both scenes; typecheck, named tests, `test:gate` green.
+- **Next:** section "etk1" of `docs/aud251-s11-scoreboard-refresh.md` (Left: weather -> Leftovers -> Leech drain +3, all of lead B needs a clamped-stat lab field).
+
+---
+
 ## 2026-12-08 — hds1 (ts lane worker): the immobilised head family, 4 rules (`54e1d6bab` `73a5c57f7` `8fafa52bd` `0f4f5414e`), Scene ON sound / print timing only
 - **State:** labs exact after (icc-3/6 and ilf-1/2/3 SE 212 -10 / -2 -> 0, cfp-2 head print -5 -> 0, sef-1 / slf-3 SE 197 +3 / +1 -> 0); score9 vs rec11b ON: T2G -134, T2O -68, T2L -56, T2Q -54, T2S -36, 0 missing / 0 extra (T2E's 40 Metronome rows aside); census eventsDigest 200 / 200 both scenes; typecheck, named tests, importers, `test:gate` green.
 - **Next:** NoMovesLeft heads (T2Q 8373, T2J 4456) need a PP override in the lab schema; details in section "hds1" of `docs/aud251-s11-scoreboard-refresh.md`.
