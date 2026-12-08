@@ -1140,3 +1140,36 @@ PAPERCUT: `chunk.sh` calls longer than 600 s are moved to the background by the 
 PAPERCUT: `score9.sh` reports `missing` but not what the missing rows are; the class table above was derived from the cmp rows by hand. A per-decision "missing by move" line in `final.log` would save it.
 PAPERCUT: `rank2.py` LANDING is a hand-edited tuple per (scene, corpus, seed, decision); every recurrence of a landed shape in a fresh corpus needs a new entry, and a missed one shows up as a false new lead.
 PAPERCUT: the t2k20 / an9 chain hardcodes `MAIN`, so a worktree run needs the `.integration` symlink and the corpus must exist in the main checkout's path; `tools/integration/t2e1/an9.sh` inherits that.
+
+
+## hds1 (ts lane worker, Scene ON :8012 / OFF :8014): the immobilised pre-move head family, rules (a)-(d), sound / print timing only
+
+**Rules** (each is a source mechanism in the lead chain of `src/engine/battleResolutionPresentation.ts`; no species, seed or window constant; presentation timing only, no battle-rule / damage / RNG / event-order change; Scene ON only).
+
+| rule | commit | mechanism | lab before -> after | corpora (ON) |
+|---|---|---|---|---|
+| (a) in-love head behind a retained locked foe action | `54e1d6bab` | `sceneOnPlainHitContinuation` treats the in-love head print like a USEDMOVE print, so the confirm walk applies | `hds1-icc-3/6`: print and SE 212 -10 -> 0; icc-3 exact 3 / offset 13 / mass 4846 -> 6 / 10 / 4816; icc-6 exact 0 / mass 4851 -> 3 / 4801 | T2G 6737 d12 -12 |
+| (b) Focus Punch pre-pass lead before an in-love head | `73a5c57f7` | the pre-pass lead is `5 + u` for the in-love head as for the used / paralysis heads | `hds1-ilf-1/2/3`: print + SE 212 -2 -> 0; ilf-3 exact 15 / offset 17 / mass 40 -> 24 / 8 / 14; ilf-1 exact 9 / mass 12651 -> 21 / 20 | T2Q 7170 d9 -3 |
+| (c) paralysis head after a confusion head | `8fafa52bd` | the confusion `status2animation; jumpifbyte; return` re-enters `attackcanceler`: `PRE_MOVE_CONFUSION_TO_PARALYSIS_HEAD_PRINT_ROWS = 5` | `hds1-cfp-2`: head print -5 -> 0 (its SE 119 is not pairable: the hand-set lab diverges in RNG, "no live body adapter" rows) | T2O 9077 d40 (was -3 print / -4 SE, predicted about +2 / +1, ROM window carries a +1 confusion-head offset from a Curse predecessor) |
+| (d) asleep head after the Focus Punch pre-pass | `0f4f5414e` | lead is `2 + u` (u = the effect script's rows before the attackcanceler: 2 Earthquake / Sandstorm, 4 Harden), not `5 + u` | `hds1-sef-1` SE 197 +3 -> 0, `hds1-slf-3` +1 -> 0 (slf-1/2 exact); sef-1 exact 17 / offset 13 / mass 49 -> 19 / 11 / 42; slf-3 exact 18 / 14 / 20 -> 19 / 13 / 22 (print keeps its -2 bias: sef-1 +1 -> -2, slf-3 -1 -> -2) | T2M 2653 d13 +3, T2L 8070 d10 +3 (SE) |
+
+Tier-1 tests (each fails without its rule): `tests/hds1aInLoveHeadBehindLockedFoe.test.ts`, `hds1bFocusPunchPrePassInLoveHead`, `hds1cConfusionToParalysisHead`, `hds1dAsleepHeadAfterFocusPunchPrePass` (all `labBackedStage` + `traceAdvances` over the committed labs). Labs and generator: `tools/integration/hds1/mklabs.py`, `tools/battle-lab/hds1-{icc,ilf,cfp,sef,slf}-*-on.json`; evidence `.integration/evidence/hds1/`.
+
+**Checks.** Census 0..199, both scenes: eventsDigest identical 200 / 200; ON sound digest changes on seeds 2 and 193 only, OFF unchanged; type-sequence changes 0. Importer set 314 files green (batch 05 needed `--timeout 520 --retry-failed`). The eight named tests: 16 files / 293 tests green. `npm run typecheck` clean. `npm run test:gate` 361 files / 2851 tests green.
+
+**score9 `hds1` (both scenes, snapshot of `0f4f5414e`, T2H held out, vs `rec11b`).** 0 missing / 0 extra on every corpus except the 40 Metronome missing rows of T2E ON that t2e1 recorded (T2E has no base). ON mass (delta vs rec11b): T2 -4, T2S -36, T2Q -54, T2O -68, T2L -56, T2G -134, T2F -6, rest +0; tuning ON incl. T2P..T2F 31,486 -> 31,128 (-358), exact +. Tuning ON without T2N / T2O 9,430 -> 9,336 (-94). Cells worse than before: T2M ON exact -5 at mass +0 (rows moved between exact and 1-2 off, no mass change), T2F ON exact -4 at mass -6, T2F OFF mass +2. OFF is not touched by any hds1 rule (census OFF digest unchanged); the OFF deltas (T2Q OFF -59, T2 OFF -3, T2M OFF -3, T2F OFF +2) come from the base: `rec11b` was scored at `c755f5acc`, before `3a65dc15d` (rcp12 b1) and the t2e1 tool commits that sit under the hds1 base `e89314aa1`. No cell is worse than 2 rows per window on a window an hds1 rule touches.
+
+**Left.**
+- Asleep heads after `BattleScript_NoMovesLeft` (T2Q 8373 d45 / d46, T2J 4456 d48-50) and the in-love T2Q 8373 d43 after it: the engine is late by about `10 - u` rows (+6 at u = 4, +8 at u = 2); `NO_MOVES_DISMISS_HOLD_FRAMES = 9` was fitted to used prints and ignores the head's u. No ROM lab: 0 PP cannot be staged (the lab schema has `ppUps` only, which raises PP).
+- T2J 4456 d26 and T2L 2144 d19: STALE in the t2f1 ranking.
+- The asleep head print's -2 bias (rule (d) fixes the SE only).
+- NoMore -> paralysis head (+1 in cfp-2) and T2N 4057 d5 (a NoMore predecessor): a different shape, untouched.
+- T2O 9077 d29 / d42: no probe.
+- Weather-move predecessor (T2L 8070 d10 Sandstorm) fits u = 2 by construction, slp1's Left note on weather predecessors still stands for the other move kinds.
+- `--match-damage` reports NOSEED on hand-set RNG-divergent labs (Cute Charm, Static, sfq); heads there were read directly. Untracked evidence-only labs: `hds1-cfp-4/5/6`, `hds1-sfq-1/2`, `hds1-slc-1`.
+
+PAPERCUT: `labCompare.sh --match-damage` reports NOSEED on every hand-set lab whose engine RNG diverges (Cute Charm / Static / Rest chains); a note in the script header would say it is a limit, not a failure.
+PAPERCUT: the lab schema has no PP override, so any `BattleScript_NoMovesLeft` window is unstageable; a `pp` field per move would unlock the largest remaining head family.
+PAPERCUT: `tools/test/importers.sh run` batches over the 280 s default need `--retry-failed --timeout 520`, and a 600 s foreground call kills it mid-run (resumable, but undocumented).
+PAPERCUT: `score9.sh --wait` with `| tail` loses all output when `timeout` kills it (exit 124); write to a file instead.
+PAPERCUT: `lsd194Census.sh` leaves an 872 MB `tree/` copy per arm under the evidence dir.
