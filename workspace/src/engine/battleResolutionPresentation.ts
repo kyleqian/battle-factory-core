@@ -3143,6 +3143,8 @@ function teeterDanceLoopTailRows(events: readonly BattleKernelSemanticEvent[], r
  * print itself (Wish: sceneOffNoHitPauseFrames), a print without that wait, a switch / faint / end of turn / pre-move print next)
  * stays unmeasured: null.
  */
+/** mix3 (ROM labs mix3-bide-direct-on, mtr1-s439-on: Bide's set-up turn, `BideSetUp` print-less animation, then the foe's action): the next used print follows the animation's last active row by 16 rows (waitanimation 1, MoveEnd +4, the next head +7, print +4); the lse4 release anchor alone left it 2 early. */
+const BIDE_SET_UP_NEXT_ACTION_EXTRA_ROWS = 2;
 function actionTransitionPauseFrames(
   events: readonly BattleKernelSemanticEvent[],
   receiptIndex: number,
@@ -3220,7 +3222,7 @@ function actionTransitionPauseFrames(
     // lse4: a lead-class Scene ON body that prints nothing after its animation (Wish): the release row is the animation's own, one row after its execution.
     if (kind === "animation" && event.payload.animationId === "MOVE_ANIMATION") {
       const presentedBody = commands.find((command) => command.type === "move-animation" && command.eventSequence === event.sequence);
-      if (presentedBody?.type !== "move-animation" || (presentedBody.timing.bodyLeadFrames ?? 0) <= 0) return null;
+      if (presentedBody?.type !== "move-animation" || ((presentedBody.timing.bodyLeadFrames ?? 0) <= 0 && !(sceneOn && presentedBody.animation?.moveId === 117))) return null;
       anchor = event;
       break;
     }
@@ -3231,6 +3233,7 @@ function actionTransitionPauseFrames(
   if (anchor.payload.kind === "animation" || anchor.payload.kind === "status-animation") anchorExecution += 1;
   // dgs1 (Scene ON; ROM lab dgs1-wish-dig-on): Wish's charge box after its print-less animation opens one row later than the lse4 release row (the used-print next action is exact there).
   if (anchor.payload.kind === "animation" && sceneOn && isChargeTurnOpener(usedEvent!)) anchorRows += WISH_CHARGE_OPENER_EXTRA_ROWS;
+  if (anchor.payload.kind === "animation" && sceneOn && commands.some((command) => command.type === "move-animation" && command.eventSequence === anchor.sequence && command.animation?.moveId === 117)) anchorRows += BIDE_SET_UP_NEXT_ACTION_EXTRA_ROWS;
   if (anchor.payload.kind === "switch-in-animation") anchorExecution += BATON_PASS_SWITCH_IN_ANCHOR_ROWS;
   if (anchor.payload.kind === "message") {
     if (anchor.payload.messageId === "STRINGID_USEDMOVE") return null;
