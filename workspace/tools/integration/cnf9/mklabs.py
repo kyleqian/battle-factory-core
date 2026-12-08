@@ -35,6 +35,7 @@ KINDS = {
     "wfo": lambda sc, sd: make([RAIN, HARDEN, HARDEN, HARDEN], FIRST + press(1) + press(1) + press(1) + [seg(1500)], sc, sd, foe_moves=(THRASH,) * 4),
     "wfs": lambda sc, sd: make([SUN, HARDEN, HARDEN, HARDEN], FIRST + press(1) + press(1) + press(1) + [seg(1500)], sc, sd, foe_moves=(THRASH,) * 4),
     "wok": lambda sc, sd: make([SPORE, CONFUSE_RAY, SPLASH, SPLASH], FIRST + press(1) + press(2) + press(2) + press(2) + press(2) + [seg(1500)], sc, sd),
+    "wcn": lambda sc, sd: make([SPORE, HARDEN, SPLASH, SPLASH], FIRST + press(1) + press(1) + press(1) + [seg(1500)], sc, sd),
     "snd": lambda sc, sd: make([HARDEN] * 4, FIRST + LOCKED + [seg(250), seg(2, "DOWN"), seg(18), seg(2, "A"), seg(28), seg(2, "A"), seg(1500)], sc, sd, parties=snd_parties),
 }
 if __name__ == "__main__":
