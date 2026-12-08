@@ -2627,6 +2627,13 @@ function isChargeTurnOpener(event: BattleKernelSemanticEvent): boolean {
  */
 const HEAL_BELL_TAIL_ROWS = 4;
 const HEAL_BELL_TAIL_ASLEEP_SCENE_ON_ROWS = 1;
+/**
+ * mix3 (ROM lab mix3-healbellhail-{on,off}, T2E s4180 d3 `BattleScript_DamagingWeatherContinues+0x5` -4): the end-turn Hail / Sandstorm tick after a Heal Bell is the same 4 rows behind the status icon anchor
+ * (`BattleScript_MoveEnd` -> the end-turn dispatch starts after the icon update's tail, as the next action's print does).
+ */
+function healBellTailRowsBeforeEndTurnTick(usedEvent: BattleKernelSemanticEvent): number {
+  return usedEvent.provenance?.sourceLabel === "BattleScript_DamagingWeatherContinues" ? HEAL_BELL_TAIL_ROWS : 0;
+}
 function healBellTailRows(nextPrint: string, sceneOn: boolean, iconSecondRow: number): number {
   if (nextPrint === "STRINGID_USEDMOVE" || nextPrint === "STRINGID_EMPTYSTRING3") return HEAL_BELL_TAIL_ROWS - (sceneOn ? iconSecondRow : 0);
   if (nextPrint === "STRINGID_PKMNINLOVE") return HEAL_BELL_TAIL_ROWS - iconSecondRow;
@@ -3255,7 +3262,7 @@ function actionTransitionPauseFrames(
   const loopTailRows = teeterDanceLoopTailRows(events, receiptIndex);
   const boundaryRows = usedEvent !== null && inSegmentTurnBoundary(events, receiptIndex, usedEvent) ? IN_SEGMENT_TURN_BOUNDARY_ROWS : 0;
   const healBellRows = anchor.provenance?.sourceLabel === "BattleScript_PartyHealEnd" && usedEvent !== null && usedEvent.payload.kind === "message"
-    ? healBellTailRows(usedEvent.payload.messageId, sceneOn, iconSecondRow) : 0;
+    ? healBellTailRows(usedEvent.payload.messageId, sceneOn, iconSecondRow) + healBellTailRowsBeforeEndTurnTick(usedEvent) : 0;
   const asleepRows = sceneOn && anchor.payload.kind === "status-animation" && anchor.provenance?.sourceLabel === "BattleScript_MoveUsedIsAsleep" ? ASLEEP_STATUS_ANIMATION_NEXT_ACTION_ROWS : 0;
   const asleepHeadRows = sceneOn && healBellRows === 0 && usedEvent !== null && usedEvent.payload.kind === "message" && usedEvent.payload.messageId === "STRINGID_PKMNFASTASLEEP" && anchor.payload.kind === "message" && !ASLEEP_HEAD_UNCHANGED_ANCHOR_LABELS.test(anchor.provenance?.sourceLabel ?? "") ? -(e1 - anchorExecution - 1)
     : sceneOn && healBellRows === 0 && usedEvent !== null && usedEvent.payload.kind === "message" && usedEvent.payload.messageId === "STRINGID_PKMNFASTASLEEP" && anchor.payload.kind === "message" && ASLEEP_HEAD_FAILURE_ANCHOR_LABELS.test(anchor.provenance?.sourceLabel ?? "") ? ASLEEP_HEAD_FAILURE_ANCHOR_ROWS : 0;
