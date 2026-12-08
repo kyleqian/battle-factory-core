@@ -19,14 +19,14 @@ const foe = (moves: number[], status2 = 0) => ({ moves, pp: moves.map(() => 10),
 
 describe("rls1: the locked release's foe AI move-choice wait", () => {
   it("rows: 3 per damaging foe move beyond two; Mirror Coat (power 1), a locked foe and a non-two-turn lock add none", () => {
-    expect(lockedHandoffFoeAiChoiceDelta(MOVE_SOLAR_BEAM, foe([94, 94, 94, 94]))).toBe(6);
-    expect(lockedHandoffFoeAiChoiceDelta(MOVE_SOLAR_BEAM, foe([94, 94, 94, 45]))).toBe(3);
-    expect(lockedHandoffFoeAiChoiceDelta(MOVE_SOLAR_BEAM, foe([94, 94, 45, 45]))).toBe(0);
-    expect(lockedHandoffFoeAiChoiceDelta(MOVE_SOLAR_BEAM, foe([94, 243, 243, 243]))).toBe(0);
-    expect(lockedHandoffFoeAiChoiceDelta(MOVE_SOLAR_BEAM, foe([94, 94, 94, 94], 0x0000_1000))).toBe(0);
-    expect(lockedHandoffFoeAiChoiceDelta(37, foe([94, 94, 94, 94]))).toBe(0);
-    expect(lockedHandoffFoeAiChoiceDelta(undefined, foe([94, 94, 94, 94]))).toBe(0);
-    expect(lockedHandoffFoeAiChoiceDelta(340, foe([264, 264, 264, 264]))).toBe(0);
+    expect(lockedHandoffFoeAiChoiceDelta(MOVE_SOLAR_BEAM, foe([94, 94, 94, 94]), 0)).toBe(6);
+    expect(lockedHandoffFoeAiChoiceDelta(MOVE_SOLAR_BEAM, foe([94, 94, 94, 45]), 0)).toBe(3);
+    expect(lockedHandoffFoeAiChoiceDelta(MOVE_SOLAR_BEAM, foe([94, 94, 45, 45]), 0)).toBe(0);
+    expect(lockedHandoffFoeAiChoiceDelta(MOVE_SOLAR_BEAM, foe([94, 243, 243, 243]), 0)).toBe(0);
+    expect(lockedHandoffFoeAiChoiceDelta(MOVE_SOLAR_BEAM, foe([94, 94, 94, 94], 0x0000_1000), 0)).toBe(0);
+    expect(lockedHandoffFoeAiChoiceDelta(37, foe([94, 94, 94, 94]), 0)).toBe(0);
+    expect(lockedHandoffFoeAiChoiceDelta(undefined, foe([94, 94, 94, 94]), 0)).toBe(0);
+    expect(lockedHandoffFoeAiChoiceDelta(340, foe([264, 264, 264, 264]), 0)).toBe(0);
   });
 
   it("semi-invulnerable locks (labs rls1-semi-fly-on / rls1-semi-dig-on, Psychic x4 foe): the strike SE rows within 2 of ROM 415 (SE 135) / 591 (SE 141) (were 10 early)", () => {
@@ -45,10 +45,11 @@ describe("rls1: the locked release's foe AI move-choice wait", () => {
     expect(Math.abs(se13! - 817)).toBeLessThanOrEqual(1);
   }, 120000);
 
-  it("Scene OFF (lab sth1-chg-psychic-off): the release's hit SE 13 within 1 row of ROM 575 (was 6 rows early)", () => {
+  it("Scene OFF keeps the fixed handoff (lab sth1-chg-psychic-off: hit SE 13 at 570, ROM 575; the OFF corpus rows disagree with the press-free OFF lab, see the doc comment)", () => {
+    expect(lockedHandoffFoeAiChoiceDelta(MOVE_SOLAR_BEAM, foe([94, 94, 94, 94]), 0x80)).toBe(0);
     const data = run("sth1-chg-psychic-off", "off");
     const se13 = data.se.filter(([frame, id]) => id === 13 && frame > 500).map(([frame]) => frame)[0];
-    expect(Math.abs(se13! - 575)).toBeLessThanOrEqual(1);
+    expect(se13).toBe(570);
   }, 120000);
 
   it("Scene ON, four non-damaging foe moves keep the fixed handoff (lab sth1-chg-growl-on: command 532)", () => {

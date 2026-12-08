@@ -12241,13 +12241,17 @@ export function lockedHandoffDigStrikeAfterTailDelta(previous: BattleResolutionS
  * (`Cmd_if_can_faint`, battle_ai_script_commands.c:1743-1786; Mirror Coat / Counter have power 1 and skip it), and that CPU time is whole frames in the controller's exec flag (ex2, c0 4 -> 5): the ROM's
  * wait is 1 / 1 / 2 / 5 / 8 rows for 0 / 1 / 2 / 3 / 4 such moves (3n - 4); the fixed handoff stands for two of them (the labs' first print: +0 / +3 / +6 rows for 2 / 3 / 4). A locked foe (STATUS2_MULTIPLETURNS / RECHARGE) runs no AI. A Focus Punch slot adds no wait: the ROM's focus-punch foe labs (hic7-fpbounce-on, fpl2-focuspunch-forced-{,leftovers-}on, all four
  * slots Focus Punch) show no ex2 dwell between End2 and `FocusPunchSetUp+0x0` (the fpl2 pre-pass widening already stands on those rows); a mixed set is not labbed.
+ * Scene ON only: the Scene OFF corpus rows disagree with the OFF labs (score9 rls1 vs rec11a, OFF tuning sum +93 with the rule in both scenes: T2M +58, T2X +28, T2S +22 against T2G -21, T2Q -12, T2I -12;
+ * the ROM driver's every-17-frame A press absorbs part of the wait that the press-free labs show), so OFF keeps the fixed handoff.
  */
 const AI_CHOICE_LOCKED_TURN_ROWS_PER_DAMAGING_MOVE = 3;
 const AI_CHOICE_LOCKED_TURN_ROWS_OFFSET = 6;
 export function lockedHandoffFoeAiChoiceDelta(
   playerLockedMove: number | undefined,
   foe: Readonly<{ moves: readonly number[]; pp: readonly number[]; status2: number }> | undefined,
+  hitMarker: number,
 ): number {
+  if ((hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0) return 0;
   if (playerLockedMove === undefined || !TWO_TURN_MOVES.has(playerLockedMove) || foe === undefined) return 0;
   if ((foe.status2 & (BATTLE_SCRIPT_STATUS2_MASKS.STATUS2_MULTIPLETURNS | BATTLE_SCRIPT_STATUS2_MASKS.STATUS2_RECHARGE)) !== 0) return 0;
   let damaging = 0;
