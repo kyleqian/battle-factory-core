@@ -1719,6 +1719,7 @@ const CONFUSION_OFF_USED_PRINT_TIMING = Object.freeze({
 const FROZEN_HEAD_SCRIPT = "BattleScript_MoveUsedIsFrozen";
 const CONFUSION_NO_MORE_HEAD_SCRIPT = "BattleScript_MoveUsedIsConfusedNoMore";
 const IN_LOVE_HEAD_SCRIPT = "BattleScript_MoveUsedIsInLove";
+const LOAFING_HEAD_SCRIPT = "BattleScript_MoveUsedLoafingAroundMsg";
 const CONFUSION_NO_MORE_OFF_USED_PRINT_TIMING = Object.freeze({
   minimumFrames: 0,
   holdFrames: WAITMESSAGE_LONG_HOLD_FRAMES + 5,
@@ -3038,6 +3039,21 @@ function endTurnChainLeadRows(events: readonly BattleKernelSemanticEvent[], inde
   return 0;
 }
 
+/**
+ * etk1 (ROM labs etk1-tru-1 / trs-1, Scene ON and OFF; T2E s2466 d1 / d3 / d9 / d11, T2J s9724 d9 / d11): a turn whose first action is a Truant loaf (`BattleScript_MoveUsedLoafingAround`: ppreduce, then the
+ * "loafing around" print). The head's print opens u - 2 rows early without a hold (u = the print's instructionExecution: Harden 5 -> -3, Shadow Ball 6 -> -4, both scenes), the way the asleep head
+ * did before sac2; unlike the asleep head the walk's later stages (action-dispatch .. accuracy-check) still run, so only the u - 2 hold is added.
+ */
+function turnOpensWithLoafingPrint(state: BattleResolutionPresentationState): boolean {
+  if (state.sourceDecision?.kind !== "use-move") return false;
+  const first = state.segments[state.segmentIndex]?.events.find((event) => event.payload.kind !== "set-battler-status-data");
+  return first?.payload.kind === "message" && first.payload.messageId === "STRINGID_PKMNLOAFING";
+}
+function turnOpensWithLoafingPrintHold(state: BattleResolutionPresentationState): number {
+  if (sceneOffOf(state) || !turnOpensWithLoafingPrint(state)) return 0;
+  const u = state.segments[state.segmentIndex]!.events.find((event) => event.payload.kind !== "set-battler-status-data")?.provenance?.instructionExecution;
+  return u === undefined || u < USED_MOVE_LEAD_MIN_U || u > USED_MOVE_LEAD_MAX_U ? 0 : u - USED_MOVE_LEAD_MIN_U;
+}
 /**
  * ohr2 (Scene OFF; ROM T2 s830 / s1415 / s2230 / s5063 / s6079 / s7682, 14 turn-opening asleep windows): the next action's first used print after a
  * turn-opening "is fast asleep!" print (print -> MoveEnd receipt -> HitFromAtkString / StatUpAfterAtkCanceler printstring) is 3 rows earlier than the
@@ -11587,7 +11603,7 @@ const HEAL_BODY_SOUND_EXTRA_LEAD: ReadonlyMap<number, number> = new Map([[105, 2
  * a head after a longer effect entry (SpeedDownHit u = 6, plain print row 12; confusion u = 5, ROM print row 11) starts u - 2 frames after the
  * stage walk's commit + 9, not on it. Asleep (walk ends on `before-turn`) and the wake-up (status command first) keep their own rules.
  */
-const OFF_HEAD_PRINT_LABELS: ReadonlySet<string> = new Set([CONFUSION_HEAD_SCRIPT, CONFUSION_NO_MORE_HEAD_SCRIPT, IN_LOVE_HEAD_SCRIPT]);
+const OFF_HEAD_PRINT_LABELS: ReadonlySet<string> = new Set([CONFUSION_HEAD_SCRIPT, CONFUSION_NO_MORE_HEAD_SCRIPT, IN_LOVE_HEAD_SCRIPT, LOAFING_HEAD_SCRIPT]);
 function usedMovePrintLeadU(state: BattleResolutionPresentationState, handoff: BattleResolutionConfirmHandoff, forHold = false): number | null {
   // ofh1 (T2O s9106 d7 / d9 both scenes): an Encore press walks the ordinary stages and its used print is the same `printstring` row at commit + 6 + u, so it takes the
   // plain turn's hold and sound leads (without them Paralyze-hit Spark / Mud-Slap, u = 6, printed and hit 4 / 3 rows early). A Struggle whose foe acts first takes the
@@ -11675,7 +11691,7 @@ function laterActionPrintU(state: BattleResolutionPresentationState): number | n
 // eqk2: the Earthquake-class body (L 11 / 12) is the only one whose later-action clock after an unprinted head is ROM-measured; L 5 / 8 bodies stay on the turn lead.
 const LONG_BODY_LEAD_MIN_L = 10;
 // lfo1: gFirstTurnOfTwoStringIds' non-semi-invulnerable rows (Razor Wind / Solar Beam / Skull Bash / Sky Attack): the charge turn's BattleScriptFirstChargingTurn prints no used message either, so a later action's body keeps the calibrated 7 - L clock (ROM labs lfo1-tx-sb-s1-on / lfo1-tx-ff-s1-on: Toxic after a Solar Beam charge, SE 148 3 rows early without it).
-const UNPRINTED_BODY_HEAD_MESSAGES: ReadonlySet<string> = new Set(["STRINGID_PKMNWOKEUP", "STRINGID_PKMNINLOVE", "STRINGID_PKMNISCONFUSED", "STRINGID_PKMNFASTASLEEP",
+const UNPRINTED_BODY_HEAD_MESSAGES: ReadonlySet<string> = new Set(["STRINGID_PKMNWOKEUP", "STRINGID_PKMNLOAFING", "STRINGID_PKMNINLOVE", "STRINGID_PKMNISCONFUSED", "STRINGID_PKMNFASTASLEEP",
   "STRINGID_PKMNWHIPPEDWHIRLWIND", "STRINGID_PKMNTOOKSUNLIGHT", "STRINGID_PKMNLOWEREDHEAD", "STRINGID_PKMNISGLOWING"]);
 function laterActionAfterUnprintedBody(state: BattleResolutionPresentationState): boolean {
   const segment = state.segments[0];
@@ -11743,7 +11759,7 @@ export function statsChangeSoundLeadOf(state: BattleResolutionPresentationState)
  */
 export function usedMoveHitSoundLeadOf(state: BattleResolutionPresentationState): number {
   if (state.usedMoveSoundLead !== undefined) return state.usedMoveSoundLead;
-  if (sceneOffOf(state) || state.segmentIndex !== 0 || !turnOpensWithAsleepPrint(state)) return 0;
+  if (sceneOffOf(state) || state.segmentIndex !== 0 || !(turnOpensWithAsleepPrint(state) || turnOpensWithLoafingPrint(state))) return 0;
   const command = state.segments[0]?.commands[state.commandIndex];
   return command !== undefined && "eventSequence" in command && laterActionAfterUnprintedBody(state) ? USED_MOVE_SOUND_LEAD : 0;
 }
@@ -11913,7 +11929,7 @@ export function advanceBattleResolutionConfirmHandoff(
     }
   }
   if (handoff.stage === "before-turn" && handoff.forced === undefined && handoff.focusPunchPrePass !== true) {
-    const hold = handoff.usedMoveLeadHold ?? turnOpensWithAsleepPrintHold(state);
+    const hold = handoff.usedMoveLeadHold ?? (turnOpensWithAsleepPrintHold(state) || turnOpensWithLoafingPrintHold(state));
     if (hold > 0) {
       return Object.freeze({
         ...state,
