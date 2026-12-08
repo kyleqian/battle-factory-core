@@ -2394,7 +2394,7 @@ function confuseResultMessageTailRows(events: readonly BattleKernelSemanticEvent
     let next = index + 1;
     while (events[next]?.provenance?.sourceLabel === "BattleScript_MoveEnd") next += 1;
     /** cnf9: a wake-up's attackcanceler status write is followed by the wake-up print, a transition print that counts these rows itself (labs cnf9-wok-1-on, T2M s7918 d31 +3, T2J s5641 d3 / d11). */
-    return events[next]?.payload.kind === "message" || wakeUpPrintExecution(events, next) !== null ? 0 : rows;
+    return events[next]?.payload.kind === "message" || (next < events.length && wakeUpPrintExecution(events, next) !== null) ? 0 : rows;
   }
   return 0;
 }
