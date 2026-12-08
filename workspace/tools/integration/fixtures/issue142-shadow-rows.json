@@ -2,10 +2,10 @@
  "schema": "issue142-shadow-rows/v1",
  "generated": "tools/integration/issue142ShadowRows.ts",
  "summary": {
-  "rows": 258,
+  "rows": 260,
   "needsFix": 128,
   "wronglyDrawn": 6,
-  "alreadyCorrect": 48,
+  "alreadyCorrect": 50,
   "notInWindow": 82,
   "unresolved": 0,
   "needsFixIds": [
@@ -10466,6 +10466,74 @@
     "windowKind": "denseWindow",
     "body": "normal",
     "added": "mtr4: Bone_Club joins the table"
+   }
+  },
+  {
+   "id": 30,
+   "move": "HORN_ATTACK",
+   "orientation": "player",
+   "duration": 61,
+   "activationFrame": 76,
+   "windowStart": 76,
+   "ageOffset": 0,
+   "shadowRow": 0,
+   "inWindow": true,
+   "offsetWindowStartMinusActivation": 0,
+   "drawnRows": [
+    [
+     0,
+     200
+    ]
+   ],
+   "partialRows": [],
+   "currentlyDrawn": true,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/hornattack-player-surskit-opponent-onix.json",
+    "activation": "mtr4 (docs/aud251-s11-scoreboard-refresh.md \"mtr4\"): window starts at the activation row (age 0)",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "mtr4: Horn_Attack joins the table"
+   }
+  },
+  {
+   "id": 30,
+   "move": "HORN_ATTACK",
+   "orientation": "opponent",
+   "duration": 61,
+   "activationFrame": 80,
+   "windowStart": 80,
+   "ageOffset": 0,
+   "shadowRow": 0,
+   "inWindow": true,
+   "offsetWindowStartMinusActivation": 0,
+   "drawnRows": [
+    [
+     0,
+     200
+    ]
+   ],
+   "partialRows": [],
+   "currentlyDrawn": true,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/hornattack-opponent-surskit-player-onix.json",
+    "activation": "mtr4 (docs/aud251-s11-scoreboard-refresh.md \"mtr4\"): window starts at the activation row (age 0)",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "mtr4: Horn_Attack joins the table"
    }
   }
  ]

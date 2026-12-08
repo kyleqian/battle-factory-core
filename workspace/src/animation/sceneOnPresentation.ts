@@ -2565,6 +2565,7 @@ export interface SceneOnEggBombConfig {
 
 export interface SceneOnHeadbuttConfig {
   readonly move: "HEADBUTT";
+  readonly hornAttack?: true;
   readonly attacker: SceneOnPresentationBattler;
   readonly target: SceneOnPresentationBattler;
   readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;

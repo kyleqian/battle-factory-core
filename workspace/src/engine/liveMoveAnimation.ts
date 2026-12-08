@@ -309,6 +309,8 @@ export const LIVE_MOVE_ANIMATION_IDS = Object.freeze([
   33,
   // mtr4: Strength 70 (Secret Power's Strength body, window [A, E]; METRONOME-only, outside the Factory catalogue).
   70,
+  // mtr4: Horn Attack 30 (Headbutt's bow and impact with the Horn Hit sprite stretching the middle of the script; METRONOME-only, outside the Factory catalogue).
+  30,
   // mtr3: Bide 117 set-up turn (red blend cycle and ShakeMon2 on the attacker; METRONOME-only, the T2E seed 9801 decision 110 body).
   117,
   // mtr2: Mud Sport 300 (the Splash hops and the thrown mud; METRONOME-only, the T2E seed 9842 decision 5 body).
@@ -479,7 +481,7 @@ export const LIVE_MOVE_OPPONENT_SHADOW_ROW: Readonly<Record<number, number>> = O
     // multihit batch (multihit-shadow-rows.json): every hit window starts at its own activation.
     3, 4, 167,
     // mtr4 (issue142-shadow-rows.json): window starts at the activation row.
-    1, 15, 33, 70,
+    1, 15, 30, 33, 70,
     // stg107 (docs/stg107-struggle.md): Struggle's window starts at activation (elevated GOLBAT target: 200 px at age 0 otherwise).
     165,
     // anchor4 batch (issue142-shadow-rows-extra.json): every window starts at activation (Earthquake: age 0 is the activation frame).
@@ -1390,6 +1392,7 @@ function liveMoveAnimationDurationOf(
     case 151: return ACID_ARMOR_FIRST_INACTIVE_AGE + 1;
     case 154: return FURY_SWIPES_LAST_BODY_AGE + 1;
     case 33: return 42; // mtr4: Tackle, window [A, E].
+    case 30: return 61; // mtr4: Horn Attack, window [A, E] (script length 60 + 1).
     case 15: return 43; // mtr4: Cut, window [A, E].
     case 3: case 1: return 34; // Double Slap per-hit accepted window (mtr4: Pound's body is the same 34 rows).
     case 4: case 167: return 37; // Comet Punch / Triple Kick per-hit accepted window.
@@ -2219,6 +2222,13 @@ export function liveMoveAnimationPresentationProven(
       // BowMon's affine center is the existing OBJ center; its hitsplat
       // independently uses the target picture-offset coordinate.
       config = { move: "HEADBUTT", attacker: { ...attacker, geometry: {
+        ...attacker.geometry, animationCenter: {
+          x: attacker.geometry.spriteCorner.x + 32, y: attacker.geometry.spriteCorner.y + 32,
+        },
+      } }, target, fieldProfile };
+      break;
+    case 30:
+      config = { move: "HEADBUTT", hornAttack: true, attacker: { ...attacker, geometry: {
         ...attacker.geometry, animationCenter: {
           x: attacker.geometry.spriteCorner.x + 32, y: attacker.geometry.spriteCorner.y + 32,
         },

@@ -15,6 +15,7 @@ const MOVES: readonly Mtr4Move[] = [
   { name: "tackle", id: 33, status: "MOVE_TACKLE", config: "DOUBLE_SLAP", rows: 42 },
   { name: "cut", id: 15, status: "MOVE_CUT", config: "CUT", rows: 43 },
   { name: "boneclub", id: 125, status: "MOVE_BONE_CLUB", config: "BONE_RUSH", rows: 34 },
+  { name: "hornattack", id: 30, status: "MOVE_HORN_ATTACK", config: "HEADBUTT", rows: 61 },
 ];
 const hash = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 const request = (id: number, attacker: 0 | 1): BattleMoveAnimationRequest =>

@@ -20855,8 +20855,16 @@ export function renderSceneOnMovePresentation(
   }
 
   if (state.config.move === "HEADBUTT") {
-    const headbuttState =
-      state as SceneOnMovePresentationState<SceneOnHeadbuttConfig>;
+    const hornAttack = (state.config as SceneOnHeadbuttConfig).hornAttack === true;
+    const rowAge = state.age;
+    // Horn Attack (mtr4): the Horn Hit sprite (10 steps) holds BowMon's second phase, so the ROM presents the Headbutt rows warped.
+    const headbuttAge = hornAttack
+      ? (rowAge <= 29 ? Math.max(0, rowAge - 3) : rowAge <= 34 ? 26 : rowAge - 6)
+      : rowAge;
+    const headbuttState = {
+      ...(state as SceneOnMovePresentationState<SceneOnHeadbuttConfig>),
+      age: headbuttAge,
+    };
     const view = sceneOnHeadbuttView(headbuttState);
     // BuildOamBuffer and palette transfer precede the callbacks represented
     // by the reducer, so battler affine state, shake offsets, and flashing
@@ -20905,15 +20913,15 @@ export function renderSceneOnMovePresentation(
     // display sequence for args (5,0,6,1): an initial single display,
     // followed by three two-display pulses.
     const targetShakeDisplayX2 =
-      state.age === 29
-      || (state.age >= 32 && state.age <= 37
-        && Math.floor((state.age - 32) / 2) % 2 === 0)
+      headbuttAge === 29
+      || (headbuttAge >= 32 && headbuttAge <= 37
+        && Math.floor((headbuttAge - 32) / 2) % 2 === 0)
         ? 5
         : 0;
     // The simultaneous ShakeMonInPlace task uses the same OAM-before-task
     // latch: args (2,0,4,1) display three two-frame signed pulses.
-    const attackerShakeDisplayX2 = state.age >= 29 && state.age <= 34
-      ? (Math.floor((state.age - 29) / 2) % 2 === 0 ? -2 : 2)
+    const attackerShakeDisplayX2 = headbuttAge >= 29 && headbuttAge <= 34
+      ? (Math.floor((headbuttAge - 29) / 2) % 2 === 0 ? -2 : 2)
       : displayed.attackerOffset.x2;
     drawSpriteSheet(
       fb,
@@ -20923,6 +20931,19 @@ export function renderSceneOnMovePresentation(
         + targetBaselineX2 + targetShakeDisplayX2,
       view.target.geometry.spriteCorner.y,
     );
+    const hornLocal = rowAge - 25;
+    if (hornAttack && hornLocal >= 0 && hornLocal <= 8) {
+      const side = view.attacker.geometry.side === "player" ? -1 : 1;
+      const target = view.target.geometry.animationCenter;
+      const startX = target.x + side * 40, startY = target.y - side * 20;
+      const dxQ7 = Math.trunc((-side * 0x1400) / 10), dyQ7 = Math.trunc((side * 0x0a00) / 10);
+      const hornX = hornLocal === 8 ? target.x : ((startX << 7) + dxQ7 * (hornLocal + 1)) >> 7;
+      const hornY = hornLocal === 8 ? target.y : ((startY << 7) + dyQ7 * (hornLocal + 1)) >> 7;
+      drawSpriteSheetFlipped(
+        fb, hornDrillArt.horn.tileset, hornDrillArt.horn.palette,
+        hornX - 16, hornY - 16, side === 1, side === 1,
+      );
+    }
     drawSpriteSheetAffineRotate(
       fb,
       zigzagoon.tileset,
@@ -20936,7 +20957,7 @@ export function renderSceneOnMovePresentation(
       displayed.attackerMatrix.c,
       displayed.attackerMatrix.d,
       undefined,
-      false,
+      hornAttack,
     );
     for (const impact of displayed.impacts) {
       if (impact.invisible) continue;
