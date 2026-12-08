@@ -4321,6 +4321,8 @@ export interface SceneOnDoubleSlapConfig {
   readonly target: SceneOnPresentationBattler;
   readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
   readonly moveTurn: DoubleSlapMoveTurn;
+  /** mtr4: Pound (1) is this body with a basic hitsplat at x = 0 (the script has no left / right branch). */
+  readonly hitOffsetX?: number;
 }
 
 /** The real multi-hit controller supplies moveTurn; this seam only selects its visual branch. */
@@ -11678,7 +11680,7 @@ export function sceneOnDoubleSlapView(
     ...doubleSlapAtAge(state.age, state.config.moveTurn, {
       attackerSide: state.config.attacker.geometry.side,
       targetCenter: state.config.target.geometry.animationCenter,
-    }),
+    }, state.config.hitOffsetX),
   };
 }
 

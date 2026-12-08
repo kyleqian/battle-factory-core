@@ -30,6 +30,7 @@ export function doubleSlapAtAge(
   age: number,
   moveTurn: DoubleSlapMoveTurn,
   geometry: DoubleSlapGeometry,
+  hitOffsetX?: number,
 ): DoubleSlapState {
   const active = age >= 0 && age < DOUBLE_SLAP_FRAME_COUNT - 1;
   const left = (moveTurn & 1) === 0;
@@ -48,7 +49,7 @@ export function doubleSlapAtAge(
     shakeTaskActive: effectActive && age < 17,
     hitsplat: hitsplatActive ? {
       slot: 3,
-      x: geometry.targetCenter.x + mirror * (left ? -8 : 8),
+      x: geometry.targetCenter.x + mirror * (hitOffsetX ?? (left ? -8 : 8)),
       y: geometry.targetCenter.y,
       matrix: 372,
     } : null,
