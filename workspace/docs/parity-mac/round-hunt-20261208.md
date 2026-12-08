@@ -75,7 +75,7 @@ the cap artifact), round 3 wins all seven (15 `roundComplete`). The day job's ow
 
 `tools/replay-hunt/triageRoundHunt.py` (test `tests/triageRoundHunt.test.ts`, `docs/parity-mac/round-replay.md` "Night triage tool"): a round-level `romError`
 "differently on a later run (not deterministic)" with every battle before it MATCHing is a `tool-error` with `detail.movedSrc`, and the row's note says to redo
-it on a quiet tree with `--redo-errors` (a repeat on an unchanged tree would be a real engine non-determinism). A differing battle keeps its usual class.
+it on a quiet tree with `--redo-errors` (a repeat on an unchanged tree would be a real engine non-determinism). The check looks only at the battles the ROM drove (`romStop` set): the compare also lists the engine's next battle, which the ROM never started, so a plain "all battles match" would have missed this round. A differing driven battle keeps its usual class.
 Re-judging 2050335's saved result gives `tool-error`, which `--redo-errors` re-drives, instead of a `still-differ` that asked for a worker.
 
 ## Follow-ups (report only)

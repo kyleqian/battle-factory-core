@@ -160,13 +160,15 @@ def classify_redrive(cmp, drive, shape, cap):
         return "tool-error", {"why": "no compare file"}
     if cmp.get("matchExceptKnown", cmp.get("match")):
         return ("cap-artifact" if shape == "cap" else "now-match"), {}
+    why_round = str(cmp.get("romError") or cmp.get("roundError") or "")
+    driven = [x for x in cmp.get("battles") or [] if x.get("romStop")]  # the compare also lists the engine's battle the ROM never started (romStop null)
+    if any(e in why_round for e in MOVED_SRC_ERRORS) and all(x.get("matchExceptKnown", x.get("match")) for x in driven):
+        return "tool-error", {"why": why_round, "movedSrc": True}
     b = first_bad_battle(cmp)
     if b is None:  # round-level romError/roundError only
         why = str(cmp.get("romError") or cmp.get("roundError") or "")
         if any(e in why for e in TOOL_LIMIT_ERRORS):
             return "tool-limit", {"why": why}
-        if any(e in why for e in MOVED_SRC_ERRORS) and all(x.get("matchExceptKnown", x.get("match")) for x in cmp.get("battles") or []):
-            return "tool-error", {"why": why, "movedSrc": True}
         return ("still-differ" if shape == "cap" else "needs-worker"), {"why": cmp.get("romError") or cmp.get("roundError")}
     later_ok = all(x.get("matchExceptKnown", x.get("match")) for x in cmp["battles"][cmp["battles"].index(b) + 1:])
     if later_ok and is_reader_artifact(b):

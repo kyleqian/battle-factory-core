@@ -83,9 +83,12 @@ out["otherEngineStop"] = cls(lim("the engine stopped before battle 3: battle 3: 
 bad = lim(e); bad["battles"][0]["match"] = bad["battles"][0]["matchExceptKnown"] = False; bad["battles"][0]["turns"]["divergence"] = {"engine": [100, 1, 2, 3, 4, 5]}; bad["battles"][0]["turns"]["matched"] = 5
 out["noCursorAfterADifferingBattle"] = cls(bad, None, "early", 80000)
 mv = "the engine replayed battle 0 differently on a later run (not deterministic)"
-out["movedSrc"] = cls(lim(mv), None, "cap", 260000)
-out["movedSrcNote"] = t.evidence_note(*t.classify_redrive(lim(mv), None, "cap", 260000))
-mvb = lim(mv); mvb["battles"][0]["match"] = mvb["battles"][0]["matchExceptKnown"] = False; mvb["battles"][0]["turns"]["divergence"] = {"engine": [100, 1, 2, 3, 4, 5]}; mvb["battles"][0]["turns"]["matched"] = 5
+undriven = {"battleIndex": 1, "romStop": None, "match": False, "matchExceptKnown": False, "turns": {"matched": 0, "engineStates": 14, "divergence": None, "wideDiffPoints": 0, "wideFirst": None}}
+mvu = lim(mv); mvu["battles"].append(undriven)
+out["movedSrc"] = cls(mvu, None, "cap", 260000)
+out["movedSrcNoTrailingBattle"] = cls(lim(mv), None, "cap", 260000)
+out["movedSrcNote"] = t.evidence_note(*t.classify_redrive(mvu, None, "cap", 260000))
+mvb = copy.deepcopy(mvu); mvb["battles"][0]["match"] = mvb["battles"][0]["matchExceptKnown"] = False; mvb["battles"][0]["turns"]["divergence"] = {"engine": [100, 1, 2, 3, 4, 5]}; mvb["battles"][0]["turns"]["matched"] = 5
 out["movedSrcAfterADifferingBattle"] = cls(mvb, None, "early", 80000)
 print(json.dumps(out))
 `;
@@ -157,6 +160,7 @@ describe("round-hunt triage classification", () => {
 
   it("a battle replayed differently on a later engine run after matching battles is a tool error to redo (src moved under the re-drive); with a differing battle it is not", () => {
     expect(out.movedSrc).toBe("tool-error"); // 2050335 (round hunt 20261208): battles 0..8 MATCH, the n=9 engine run saw rcp12 (a)'s edit of battleResolutionPresentation.ts
+    expect(out.movedSrcNoTrailingBattle).toBe("tool-error");
     expect(out.movedSrcNote).toContain("--redo-errors");
     expect(out.movedSrcAfterADifferingBattle).toBe("needs-worker");
   });
