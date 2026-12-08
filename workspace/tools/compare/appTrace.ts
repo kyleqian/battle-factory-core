@@ -2906,7 +2906,17 @@ export function labBackedStage(scenario: string, state: EngineState, rngSeed?: n
   const { options, playerBench, playerBenchHp } = labBackedStageOptions(json, lab);
   const staged = midBattleSwitchStage(state, lab, playerBench, playerBenchHp, rngSeed === undefined ? options : { ...options, rngSeed });
   const trainerId = (file as { readonly trainerId?: number }).trainerId;
-  return !romTrainer || trainerId === undefined ? staged : withOpponentTrainerId(staged, trainerId);
+  if (!romTrainer) return staged;
+  // rls2: the ROM lab's challenge picks the foe's AI scripts (GetAiScriptsInBattleFactory, battle_factory.c:889-911); only the locked release's AI-choice wait reads it.
+  const challengeNum = (file as { readonly challengeNum?: number }).challengeNum;
+  const withChallenge = challengeNum === undefined || staged.factoryRoundBattleOrchestrator === null ? staged : {
+    ...staged,
+    factoryRoundBattleOrchestrator: Object.freeze({
+      ...staged.factoryRoundBattleOrchestrator,
+      config: Object.freeze({ ...staged.factoryRoundBattleOrchestrator.config, stagedAiScriptChallengeNum: challengeNum }),
+    }),
+  };
+  return trainerId === undefined ? withChallenge : withOpponentTrainerId(withChallenge, trainerId);
 }
 
 /** The staged orchestrator draws its own opponent; naming the lab's (ROM) trainer keeps the class / name text (and so the print lengths) the ROM's. labBackedStage does it only for `romTrainer` (b4mEngine): the hand-written stages cln11 pins equivalent to it keep the drawn opponent. */

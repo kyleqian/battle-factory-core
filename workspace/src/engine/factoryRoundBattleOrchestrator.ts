@@ -108,6 +108,7 @@ import {
   lockedHandoffAfterFoeFaintReplacementDelta,
   lockedHandoffAfterTurnEndScriptDelta,
   lockedHandoffDigStrikeAfterTailDelta,
+  lockedHandoffFoeAiChoiceDelta,
   lockedHandoffAfterWeatherEndDelta,
   lockedHandoffAfterWishButFullHpDelta,
   endsInItemHealAfterMissNoAnimation,
@@ -236,7 +237,13 @@ import {
   type SwapDecision,
 } from "./roundController.ts";
 import type { BattlePresentationCompletion } from "./battlePresentation.ts";
-import { TRAINER_FRONTIER_BRAIN } from "./factoryAiMaskSelection.ts";
+import {
+  FACTORY_BATTLE_MODE_SINGLES,
+  FACTORY_LEVEL_MODE_50,
+  FACTORY_LEVEL_MODE_OPEN,
+  selectFactoryAiMask,
+  TRAINER_FRONTIER_BRAIN,
+} from "./factoryAiMaskSelection.ts";
 
 const EMPTY_PARTY_MEMBER: BattleScriptPartyMemberState = Object.freeze({
   species: 0,
@@ -390,6 +397,11 @@ export type FactoryRoundBattleOrchestratorConfig = Readonly<{
    * opponent and Frontier Brain party comes from the Open Level set rows, without the Level 50 high-tier guard, built at level 100.
    */
   lvlMode?: FactoryLvlMode;
+  /**
+   * rls2, staged labs only: the ROM lab's `challengeNum`, read by nothing but the locked release's foe AI-choice wait (`factoryAiScriptMask`). A staged
+   * lab keeps win streak 0 for its kernel AI policy; the ROM lab ran its own challenge's `GetAiScriptsInBattleFactory` scripts. Absent = from `factoryWinStreak`.
+   */
+  stagedAiScriptChallengeNum?: number;
   /**
    * `GetPlayerSymbolCountForFacility(FRONTIER_FACILITY_FACTORY)`, consumed by
    * `getFactoryFrontierBrainStatus` to decide whether an upcoming battle is
@@ -1948,6 +1960,20 @@ function appendDriveEvents(
     previous = event.sequence;
   }
   return Object.freeze([...events, ...appended]);
+}
+
+/** The foe's `aiFlags` this battle (battle_factory.c:889-911 `GetAiScriptsInBattleFactory`), from the same challenge input `submitLiveFactoryAiDecision` gets. */
+function factoryAiScriptMask(state: FactoryRoundBattleOrchestratorState): number {
+  const generation = state.opponentGenerations.at(-1);
+  if (generation === undefined) return 0;
+  return selectFactoryAiMask({
+    levelMode: state.config.lvlMode === "open" ? FACTORY_LEVEL_MODE_OPEN : FACTORY_LEVEL_MODE_50,
+    battleMode: FACTORY_BATTLE_MODE_SINGLES,
+    factoryWinStreak: state.config.stagedAiScriptChallengeNum === undefined
+      ? state.config.factoryWinStreak + state.round.rules.battleIndex
+      : state.config.stagedAiScriptChallengeNum * 7,
+    trainerOpponentId: generation.trainerId,
+  }).mask;
 }
 
 function driveTrainerBoundary(
@@ -3523,6 +3549,11 @@ function advanceFactoryRoundBattleResolutionCore(
         resolution.segments.at(-1),
         resolution.pendingBattle.rules.rulesContext.hitMarker,
         ((resolution.pendingBattle.rules.rulesContext.battlers[0]?.status3 ?? 0) & BATTLE_SCRIPT_STATUS3_UNDERGROUND) !== 0,
+      )
+      + lockedHandoffFoeAiChoiceDelta(
+        resolution.pendingBattle.rules.rulesContext.lockedMoves[0],
+        resolution.pendingBattle.rules.rulesContext.battlers[1],
+        factoryAiScriptMask(state),
       )
     : resolution.sourceDecision.kind === "switch"
       ? BATTLE_RESOLUTION_NEXT_COMMAND_HANDOFF_FRAMES - 1

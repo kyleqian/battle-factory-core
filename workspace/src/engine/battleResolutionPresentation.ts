@@ -33,7 +33,7 @@ import type {
   BattleScriptActionMessageSnapshot,
   BattleScriptSemanticEventPayload,
 } from "./battleScriptEvents.ts";
-import type { BattleScriptRulesContext } from "./battleScriptRulesContext.ts";
+import { resolveBattleScriptCurrentMovePower, type BattleScriptRulesContext } from "./battleScriptRulesContext.ts";
 import { aiReplacementChoiceExtraFrames, type BattleAiSwitchIntoWork } from "./battleAiSwitchInto.ts";
 import type { BattleScriptSelectionRejection } from "./battleScriptActionAdmission.ts";
 import {
@@ -12270,6 +12270,34 @@ export function lockedHandoffDigStrikeAfterTailDelta(previous: BattleResolutionS
   const sceneOff = (hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0;
   if (lastLabel === LEECH_SEED_TURN_PRINT_SCRIPT) return -(sceneOff ? DIG_STRIKE_AFTER_LEECH_SEED_TRIM_ROWS_SCENE_OFF : DIG_STRIKE_AFTER_LEECH_SEED_TRIM_ROWS);
   return 0;
+}
+/**
+ * rls1 (ROM labs sth1-chg-{growl,psychic}-on, rls1-chg-p{1g3,2g2,3g1}-on, sth1-psb-{growl,psychic}-on; T2G s7808 d11): the player's locked two-turn release (Solar Beam / Dig strike / Fly / Bounce: no action menu) runs the foe's
+ * move choice on the critical path. `HandleTurnActionSelectionState` -> the foe's `ChooseMoveOrAction_Singles` runs `AI_CalcDmg` + `TypeCalc` once per foe move whose power is above 1
+ * (`Cmd_if_can_faint`, battle_ai_script_commands.c:1743-1786; Mirror Coat / Counter have power 1 and skip it), and that CPU time is whole frames in the controller's exec flag (ex2, c0 4 -> 5): the ROM's
+ * wait is 1 / 1 / 2 / 5 / 8 rows for 0 / 1 / 2 / 3 / 4 such moves (3n - 4); the fixed handoff stands for two of them (the labs' first print: +0 / +3 / +6 rows for 2 / 3 / 4). A locked foe (STATUS2_MULTIPLETURNS / RECHARGE) runs no AI. A Focus Punch slot adds no wait: the ROM's focus-punch foe labs (hic7-fpbounce-on, fpl2-focuspunch-forced-{,leftovers-}on, all four
+ * slots Focus Punch) show no ex2 dwell between End2 and `FocusPunchSetUp+0x0` (the fpl2 pre-pass widening already stands on those rows); a mixed set is not labbed.
+ * Both scenes (the AI is scene-blind). rls2: no AI script, no wait. `ChooseMoveOrAction_Singles` (battle_ai_script_commands.c:396-411) runs a script only per set bit of `aiFlags`, and a Factory battle takes them from
+ * `GetAiScriptsInBattleFactory` (battle_factory.c:889-911): 0 below challenge 2 (and in the Tent), so the foe's choice there is a single `Random() % numOfBestMoves` with no `AI_CalcDmg`.
+ * `aiScriptMask` is that source mask (`selectFactoryAiMask`); every score9 rls1 window the rule made worse in ON T2X / T2S / T2R / T2M / T2L / T2F was a challenge 0 / 1 battle, and so was
+ * every OFF window that rls1's OFF exemption answered (OFF T2M +58, T2X +28, T2S +22 ...; the OFF challenge >= 2 windows sum -41), so OFF shares the rule (rls1 exempted it, commit 207e99de0).
+ */
+const AI_CHOICE_LOCKED_TURN_ROWS_PER_DAMAGING_MOVE = 3;
+const AI_CHOICE_LOCKED_TURN_ROWS_OFFSET = 6;
+export function lockedHandoffFoeAiChoiceDelta(
+  playerLockedMove: number | undefined,
+  foe: Readonly<{ moves: readonly number[]; pp: readonly number[]; status2: number }> | undefined,
+  aiScriptMask: number,
+): number {
+  if (aiScriptMask === 0) return 0;
+  if (playerLockedMove === undefined || !TWO_TURN_MOVES.has(playerLockedMove) || foe === undefined) return 0;
+  if ((foe.status2 & (BATTLE_SCRIPT_STATUS2_MASKS.STATUS2_MULTIPLETURNS | BATTLE_SCRIPT_STATUS2_MASKS.STATUS2_RECHARGE)) !== 0) return 0;
+  let damaging = 0;
+  for (let slot = 0; slot < 4; slot += 1) {
+    const move = foe.moves[slot] ?? 0;
+    if (move !== 0 && move !== MOVE_FOCUS_PUNCH && (foe.pp[slot] ?? 0) > 0 && resolveBattleScriptCurrentMovePower(move) > 1) damaging += 1;
+  }
+  return Math.max(0, AI_CHOICE_LOCKED_TURN_ROWS_PER_DAMAGING_MOVE * damaging - AI_CHOICE_LOCKED_TURN_ROWS_OFFSET);
 }
 function endsInWeatherDamage(previous: BattleResolutionSegment | undefined): boolean {
   let lastLabel: string | undefined;
