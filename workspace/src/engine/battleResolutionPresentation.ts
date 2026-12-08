@@ -6023,11 +6023,6 @@ const WISH_HEAL_AFTER_FAILED_PRINT_OFF_ROWS = 14;
 /** etk1 (A1, ROM lab etk1-wsf-{on,off}): a Wish heal behind ANY move's last print + MoveEnd (a stat-up / Leech Seed tail, T2O s5928 d20..d38 SE 180 -4 behind the heal) takes the recoil shape's 4 ON rows; Scene OFF's heal print is 9 rows late (the failed-print shape keeps its 14). */
 const WISH_HEAL_AFTER_MESSAGE_OFF_ROWS = 9;
 const WISH_HEAL_FAILED_PRINT_LABELS: ReadonlySet<string> = new Set(["BattleScript_ButItFailed"]);
-/**
- * lst3 (T2O s5928 d20 / d23 / d26 / d41 ROM rows): the same heal chain after a recoil print (`BattleScript_DoRecoil+0x10`, MoveEnd, MoveEnd, WishComesTrue) is the ROM's lst2-wish chain (SE 179 -> first heal print 83 rows
- * in both); the engine's 201 left it 4 rows short (Leech Seed tick SE 180 -4 after the heal), so the Scene ON command is 205 like the failed-print shape.
- */
-const WISH_HEAL_AFTER_RECOIL_PRINT_LABELS: ReadonlySet<string> = new Set(["BattleScript_ButItFailed", "BattleScript_DoRecoil"]);
 function wishHealAfterFailedPrint(events: readonly BattleKernelSemanticEvent[], index: number, labels: ReadonlySet<string> | null = WISH_HEAL_FAILED_PRINT_LABELS): boolean {
   if (events[index]?.provenance?.sourceLabel !== WISH_SCRIPT) return false;
   let before = index - 1;
