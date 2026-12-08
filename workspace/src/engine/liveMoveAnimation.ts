@@ -297,6 +297,8 @@ export const LIVE_MOVE_ANIMATION_IDS = Object.freeze([
   121,
   // bnr1: Bone Rush 198 (the spinning bone and hit splat; METRONOME-only, the T2M seed 4742 decision 12 body).
   198,
+  // mtr4: Bone Club 125 (Bone Rush's spinning bone with hit splat animation 1 and ShakeMon (0, 5, 5, 1); METRONOME-only, outside the Factory catalogue).
+  125,
   // mtr2: Bubble 145 (six water bubbles and eight pops; METRONOME-only, the T2E seed 9801 decision 99 body).
   145,
   // mtr4: Pound 1 (the Double Slap body with its hitsplat at x = 0; METRONOME-only, outside the Factory catalogue).
@@ -1331,6 +1333,7 @@ function liveMoveAnimationDurationOf(
     case 145: return 250; // mtr2: first window row through the first inactive row; idle 10 + live 250 = the ROM's gAnimScriptActive length (259) + 1.
     case 117: return (request.turn & 1) === 0 ? 64 : null; // mtr3: BideSetUp, first window row through the first inactive row; idle 1 + live 64 = the ROM's gAnimScriptActive length (64) + 1. The odd (unleash) turn is not adapted.
     case 300: return 230; // mtr2: first window row through the first inactive row; idle 3 + live 230 = the ROM's gAnimScriptActive length (232) + 1.
+    case 125: return 34; // mtr4: first bone row through the first inactive row; idle 10 + live 34 = the ROM's gAnimScriptActive length (43) + 1.
     case 198: return 41; // bnr1: first bone row through the first inactive row; idle 10 + live 41 = the ROM's gAnimScriptActive length (50) + 1.
     case 121: return 97; // egb1: first egg row through the first inactive row; idle 7 + live 97 = the ROM's gAnimScriptActive length (103) + 1.
     case 128: return 28; // clp1: first jaw row through inactive cleanup; idle 10 + live 28 = the ROM's gAnimScriptActive length (37) + 1.
@@ -2231,6 +2234,7 @@ export function liveMoveAnimationPresentationProven(
     case 44: config = { move: "BITE", attacker, target, fieldProfile }; break;
     case 121: config = { move: "EGG_BOMB", attacker, target, fieldProfile }; break;
     case 198: config = { move: "BONE_RUSH", attacker, target, fieldProfile, moveTurn: request.turn }; break;
+    case 125: config = { move: "BONE_RUSH", attacker, target, fieldProfile, moveTurn: request.turn, club: true }; break;
     case 128: config = { move: "CLAMP", attacker, target, fieldProfile }; break;
     case 47: config = { move: "SING", attacker, target, fieldProfile }; break;
     case 48: config = { move: "SUPERSONIC", attacker, target, fieldProfile }; break;

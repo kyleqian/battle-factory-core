@@ -2552,6 +2552,8 @@ export interface SceneOnBoneRushConfig {
   readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
   /** `gAnimMoveTurn`: the 0-based hit this body replays (every hit re-runs the whole script). */
   readonly moveTurn: number;
+  /** mtr4: Move_BONE_CLUB replays the Bone Rush body with hit splat animation 1 and ShakeMon (0, 5, 5, 1). */
+  readonly club?: true;
 }
 
 export interface SceneOnEggBombConfig {
@@ -8860,7 +8862,7 @@ export function sceneOnBoneRushView(
     moveTurn: state.config.moveTurn,
     attacker: state.config.attacker,
     target: state.config.target,
-    ...boneRushEffectAtRow(state.age, state.config.attacker.geometry.side, state.config.target.geometry.animationCenter),
+    ...boneRushEffectAtRow(state.age, state.config.attacker.geometry.side, state.config.target.geometry.animationCenter, state.config.club === true),
   };
 }
 

@@ -2,11 +2,11 @@
  "schema": "issue142-shadow-rows/v1",
  "generated": "tools/integration/issue142ShadowRows.ts",
  "summary": {
-  "rows": 256,
+  "rows": 258,
   "needsFix": 128,
   "wronglyDrawn": 6,
   "alreadyCorrect": 48,
-  "notInWindow": 80,
+  "notInWindow": 82,
   "unresolved": 0,
   "needsFixIds": [
    5,
@@ -10408,6 +10408,64 @@
     "windowKind": "denseWindow",
     "body": "normal",
     "added": "mtr4: Cut joins the table"
+   }
+  },
+  {
+   "id": 125,
+   "move": "BONE_CLUB",
+   "orientation": "player",
+   "duration": 34,
+   "activationFrame": 76,
+   "windowStart": 86,
+   "ageOffset": 0,
+   "shadowRow": -10,
+   "inWindow": false,
+   "offsetWindowStartMinusActivation": 10,
+   "drawnRows": [],
+   "partialRows": [],
+   "currentlyDrawn": null,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/boneclub-player-surskit-opponent-onix.json",
+    "activation": "mtr4 (docs/aud251-s11-scoreboard-refresh.md \"mtr4\"): idle lead 10 before the dense window",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "mtr4: Bone_Club joins the table"
+   }
+  },
+  {
+   "id": 125,
+   "move": "BONE_CLUB",
+   "orientation": "opponent",
+   "duration": 34,
+   "activationFrame": 80,
+   "windowStart": 90,
+   "ageOffset": 0,
+   "shadowRow": -10,
+   "inWindow": false,
+   "offsetWindowStartMinusActivation": 10,
+   "drawnRows": [],
+   "partialRows": [],
+   "currentlyDrawn": null,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/boneclub-opponent-surskit-player-onix.json",
+    "activation": "mtr4 (docs/aud251-s11-scoreboard-refresh.md \"mtr4\"): idle lead 10 before the dense window",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "mtr4: Bone_Club joins the table"
    }
   }
  ]

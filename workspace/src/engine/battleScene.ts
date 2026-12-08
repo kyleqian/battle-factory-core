@@ -30115,7 +30115,7 @@ export function renderSceneOnMovePresentation(
       fb,
       battleBg.static.tileset,
       battleBg.static.tilemap,
-      battleBg.palette,
+      displayed.darkened ? turn10BgDarkPalette() : battleBg.palette,
     );
     const drawBattler = (battler: typeof view.attacker, isTarget: boolean) => {
       const art = liveSceneOnBattlerArt(battler);
@@ -30127,7 +30127,7 @@ export function renderSceneOnMovePresentation(
       drawSpriteSheet(
         fb,
         art.tileset,
-        art.palette,
+        displayed.darkened ? darkenPaletteToward10(art.palette) : art.palette,
         battler.geometry.spriteCorner.x + offset.x2,
         battler.geometry.spriteCorner.y + offset.y2,
       );
