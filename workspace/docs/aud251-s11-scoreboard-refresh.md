@@ -1316,9 +1316,9 @@ Step: S11, Scene ON first. Presentation only: no battle rule, damage, RNG or eve
 
 - Bide 117 **unleash turn** is not adapted.
 - The Metronome-route residual: in T2E the engine's Morning Sun rows (with the lab-exact -2) and Bide's SE 152 rows sit at -2 vs ROM (offset +7 in T2E ON) although the direct labs are frame-exact; lead to check: `calledMoveUsedPrintAfterMetronomeLeadRows` / `METRONOME_TO_CALLED_PRINT_BASE_ROWS` in `battleResolutionPresentation.ts`.
-- The METRONOME-reachable moves without a live adapter listed in mtr2 (now 54 of 336).
+- The METRONOME-reachable moves without a live adapter listed in mtr2 (56, all outside the Factory catalogue; Morning Sun and the Bide set-up turn no longer count among the T2E gaps; not re-counted here).
 
 PAPERCUT: `src/engine/battleResolutionPresentation.ts` has an unused `WISH_HEAL_AFTER_RECOIL_PRINT_LABELS`, so `npm run typecheck` fails on master 74806f724 (TS6133).
-PAPERCUT: the Morning Sun direct lab needs a damaged user (level 51 foe / user setup in `mvs1Labs.py` `OTHER_LEVELS`), and its clock differs from the T2E Metronome route by 2 rows.
+PAPERCUT: the Morning Sun direct lab needs a damaged user (`OTHER_LEVELS = {"morningsun": 51}` in `mvs1Labs.py`), and its clock differs from the T2E Metronome route by 2 rows.
 PAPERCUT: `ANIM_SOUND_BLOCKERS_BY_MOVE` lists only unmodelled-lifetime blockers, not `waitsound` gates, so the reason a variant stays gated has to be read from the extractor.
 PAPERCUT: the importer set over 53 files is 1,009 test files (41 batches) and needs several 600 s tool slices; `importers --changed` from a worktree needs `--relative`.
