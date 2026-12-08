@@ -15,10 +15,11 @@ import { iu120Extra, iu120Post, iu120Pre } from "./helpers/iu120Rows.ts";
 // hit1: + Thunder Punch's 10 (idle94's measured lead; static on the frame catcher's ROM rows, docs/hit1-move-hit-timing.md).
 // bwf1: Fake Tears (313) left the table: its idle lead row is the presented S lead now.
 // clp1: + Clamp's 10 (28-row live body after 10 idle rows, dense ROM-exact: tools/integration/fixtures/clp1-live-receipt.json).
+// mtr2: + Bubble's 10 (250-row live body after 10 idle rows = gAnimScriptActive length 259 + 1, dense ROM-exact both orientations).
 // bnr1: + Bone Rush's 10 (41-row live body after 10 idle rows = gAnimScriptActive length 50 + 1, dense ROM-exact both orientations, 3 hits).
 // egb1: + Egg Bomb's 7 (97-row live body after 7 idle rows = the ROM's gAnimScriptActive length 103 + 1, dense ROM-exact both orientations).
 const LEAD: ReadonlyArray<readonly [number, number]> = [
-  [9, 10], [41, 10], [44, 10], [121, 7], [128, 10], [198, 10], [51, 7], [209, 9], [52, 4], [55, 10], [71, 10], [74, 1], [75, 13], [82, 7], [92, 7], [93, 5], [94, 5], [106, 1], [120, 4],
+  [9, 10], [41, 10], [44, 10], [121, 7], [128, 10], [198, 10], [145, 10], [51, 7], [209, 9], [52, 4], [55, 10], [71, 10], [74, 1], [75, 13], [82, 7], [92, 7], [93, 5], [94, 5], [106, 1], [120, 4],
   [53, 18], [124, 4], [136, 1], [146, 13], [153, 4], [158, 4], [184, 4], [188, 4], [204, 4], [207, 7], [225, 6], [232, 4], [247, 5], [248, 5],
   [269, 10], [282, 6], [294, 1], [299, 10], [305, 7], [325, 8], [334, 1], [337, 6], [339, 4], [342, 7], [343, 1], [347, 3],
 ];
@@ -35,9 +36,9 @@ const command = (animation: BattleMoveAnimationRequest) =>
   ({ type: "move-animation", animation, timing: { minimumFrames: 1 } }) as unknown as Parameters<typeof battleResolutionCommandDuration>[0];
 
 describe("land97 idle lead rows", () => {
-  it("covers the 40 idle94 ids, bwf2's Spark, liv2's Flamethrower, hit1's Thunder Punch, clp1's Clamp, egb1's Egg Bomb and bnr1's Bone Rush with their N, and nothing else", () => {
-    expect(LEAD).toHaveLength(45);
-    expect(new Set(LEAD.map(([id]) => id)).size).toBe(45);
+  it("covers the 40 idle94 ids, bwf2's Spark, liv2's Flamethrower, hit1's Thunder Punch, clp1's Clamp, egb1's Egg Bomb bnr1's Bone Rush and mtr2's Bubble with their N, and nothing else", () => {
+    expect(LEAD).toHaveLength(46);
+    expect(new Set(LEAD.map(([id]) => id)).size).toBe(46);
     const plain = field(false, false);
     for (const side of [0, 1] as const) {
       for (const [id, n] of LEAD) {
