@@ -126,6 +126,11 @@ Hydro Pump / Cosmic Power / Calm Mind / Encore / Hypnosis / Blizzard, ROM hp com
   target's x2), rcp10 a / b. Open (sections' "Left"): confusion heads `MoveUsedIsConfused` and Thrash confusion after `SideStatusWoreOff` / its OFF +13 (cnf5), White Herb -> stat berry (hic8; no ON lab),
   the Uproar later-turn tail +4 (rec9), Wish -> Future Sight landing -9 (fsg1), OFF ctl-hit shape B (Dig / Fly second turn) and shape A (forced-Struggle accept: needs the top layer's
   `soundCensusRomReplay.ts:529` change), T2N 3937 d13 / 3143 d6 heals, the Dig-charge Leftovers and rain-after-Spikes shapes (rcp10, ready).
+- **2026-12-07/08 run** (`docs/aud251-s11-scoreboard-refresh.md` "rec10" .. "hic9", rankings "t2g1" / "t2f1"): T2H is now THE held-out set (T2Q tuning); fresh T2G and T2F. Final engine `e059cef81`:
+  held-out T2H ON 3,916 -> 3,571 / OFF 717 -> 697, tuning (no T2G) ON 27,850 -> 25,352 / OFF 4,337 -> 4,264, T2Q 2,967 -> 2,033, T2N 3,473 -> 2,772, T2G 3,627 -> 3,312 / 762 -> 501 (0 missing / 0 extra on all
+  20 corpora). Open (sections' "Left" and t2f1's ranking): Dig / Fly first charge SE 175 -9, the two-turn release head residual, the OFF head after `Pausex20` (all 9 tuning corpora), paralysed head SE 119,
+  in-love head SE 212, the Refresh cure hold (rcp11), the OFF berry stat raise -34 .. -43 (rcp11), T2J 4456 d11 heal +7 after a stat-up, ThrashConfuses after FaintedMonEnd / SideStatusWoreOff (T2M),
+  the player's Solar Beam release after a foe-first charge (8 controller rows); `NoMovesLeft` / 0-PP shapes need a lab PP field (top layer's `oracle/battle_lab.py`).
 - **Bodies measured, not landed (lse3, docs/hpd1-hp-hold.md "lse3"):** Absorb +10, Mega Drain +8, Counter +5, Revenge +8, Recycle +4, Razor Wind charge / unleash +8 / +9 (+ ~5 turn-end rows of a
   locked continuation), Pound / Scratch / Tackle (+13 / +12 / +21; phy1m: outsideFactory, reachable only through Metronome; every Factory body is live in play, but 63.6 % of body commands have no audited lead, +6 .. +14 rows: `docs/phy1m-nonlive-bodies.md`), Wish (+14: the generic action-transition rows that `actionTransitionPauseFrames` drops in Scene ON
   when the anchor is the used print). hpf3 re-pinned Absorb / Revenge / Recycle / Razor Wind windows that these bodies now dominate.
