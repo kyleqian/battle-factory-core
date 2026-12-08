@@ -2,10 +2,10 @@
  "schema": "issue142-shadow-rows/v1",
  "generated": "tools/integration/issue142ShadowRows.ts",
  "summary": {
-  "rows": 250,
+  "rows": 252,
   "needsFix": 128,
   "wronglyDrawn": 6,
-  "alreadyCorrect": 42,
+  "alreadyCorrect": 44,
   "notInWindow": 80,
   "unresolved": 0,
   "needsFixIds": [
@@ -10204,6 +10204,74 @@
     "windowKind": "denseWindow",
     "body": "normal",
     "added": "mtr4: Pound joins the table"
+   }
+  },
+  {
+   "id": 70,
+   "move": "STRENGTH",
+   "orientation": "player",
+   "duration": 102,
+   "activationFrame": 73,
+   "windowStart": 73,
+   "ageOffset": 0,
+   "shadowRow": 0,
+   "inWindow": true,
+   "offsetWindowStartMinusActivation": 0,
+   "drawnRows": [
+    [
+     0,
+     200
+    ]
+   ],
+   "partialRows": [],
+   "currentlyDrawn": true,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/strength-player-surskit-opponent-onix.json",
+    "activation": "mtr4 (docs/aud251-s11-scoreboard-refresh.md \"mtr4\"): window starts at the activation row (age 0)",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "mtr4: Strength joins the table"
+   }
+  },
+  {
+   "id": 70,
+   "move": "STRENGTH",
+   "orientation": "opponent",
+   "duration": 102,
+   "activationFrame": 77,
+   "windowStart": 77,
+   "ageOffset": 0,
+   "shadowRow": 0,
+   "inWindow": true,
+   "offsetWindowStartMinusActivation": 0,
+   "drawnRows": [
+    [
+     0,
+     200
+    ]
+   ],
+   "partialRows": [],
+   "currentlyDrawn": true,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/strength-opponent-surskit-player-onix.json",
+    "activation": "mtr4 (docs/aud251-s11-scoreboard-refresh.md \"mtr4\"): window starts at the activation row (age 0)",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "mtr4: Strength joins the table"
    }
   }
  ]

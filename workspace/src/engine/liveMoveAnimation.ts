@@ -301,6 +301,8 @@ export const LIVE_MOVE_ANIMATION_IDS = Object.freeze([
   145,
   // mtr4: Pound 1 (the Double Slap body with its hitsplat at x = 0; METRONOME-only, outside the Factory catalogue).
   1,
+  // mtr4: Strength 70 (Secret Power's Strength body, window [A, E]; METRONOME-only, outside the Factory catalogue).
+  70,
   // mtr3: Bide 117 set-up turn (red blend cycle and ShakeMon2 on the attacker; METRONOME-only, the T2E seed 9801 decision 110 body).
   117,
   // mtr2: Mud Sport 300 (the Splash hops and the thrown mud; METRONOME-only, the T2E seed 9842 decision 5 body).
@@ -471,7 +473,7 @@ export const LIVE_MOVE_OPPONENT_SHADOW_ROW: Readonly<Record<number, number>> = O
     // multihit batch (multihit-shadow-rows.json): every hit window starts at its own activation.
     3, 4, 167,
     // mtr4 (issue142-shadow-rows.json): window starts at the activation row.
-    1,
+    1, 70,
     // stg107 (docs/stg107-struggle.md): Struggle's window starts at activation (elevated GOLBAT target: 200 px at age 0 otherwise).
     165,
     // anchor4 batch (issue142-shadow-rows-extra.json): every window starts at activation (Earthquake: age 0 is the activation frame).
@@ -1436,7 +1438,7 @@ function liveMoveAnimationDurationOf(
       return request.turn === 0
         ? BRICK_BREAK_NORMAL_FRAME_COUNT
         : BRICK_BREAK_SHATTERED_FRAME_COUNT;
-    case 290: return 102; // Factory Secret Power -> Strength complete body.
+    case 290: case 70: return 102; // Factory Secret Power -> Strength complete body (mtr4: Strength 70 is the same body).
     case 302: return NEEDLE_ARM_FRAME_COUNT;
     case 257: return 168; // Heat Wave source body through cleanup.
     case 281: return YAWN_CLEANUP_AGE + 1;
@@ -2562,7 +2564,7 @@ export function liveMoveAnimationPresentationProven(
         attacker, target, fieldProfile,
       };
       break;
-    case 290: config = { move: "SECRET_POWER", attacker, target, fieldProfile }; break;
+    case 290: case 70: config = { move: "SECRET_POWER", attacker, target, fieldProfile }; break;
     case 302: config = { move: "NEEDLE_ARM", attacker, target, fieldProfile }; break;
     case 281:
       config = {
