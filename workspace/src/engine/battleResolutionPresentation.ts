@@ -6027,7 +6027,10 @@ function wishHealAfterFailedPrint(events: readonly BattleKernelSemanticEvent[], 
   if (events[index]?.provenance?.sourceLabel !== WISH_SCRIPT) return false;
   let before = index - 1;
   while (before >= 0 && events[before]!.provenance?.sourceLabel === "BattleScript_MoveEnd") before -= 1;
-  return before >= 0 && before < index - 1 && events[before]!.payload.kind === "message" && (labels === null || labels.has(events[before]!.provenance?.sourceLabel ?? ""));
+  if (before < 0 || before >= index - 1 || events[before]!.payload.kind !== "message") return false;
+  if (labels !== null) return labels.has(events[before]!.provenance?.sourceLabel ?? "");
+  const hit = events[before - 1];
+  return !(hit?.payload.kind === "hp-change" && hit.provenance?.sourceLabel === "BattleScript_HitFromAtkAnimation");
 }
 function hpItemAnimationRows(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
   const event = events[index]!;
