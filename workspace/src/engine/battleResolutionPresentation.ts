@@ -5115,13 +5115,14 @@ const CHARGE_TURN_PLAYER_AFTER_ACTION_HOLD_ROWS = 3;
 /**
  * mix3 (Scene ON; lab mix3-dighail-plr-on, T2O 4669 d4): the hold above is the charge print's glyph -> `FirstTurnSemiInvulnerable+0x5` run into the next ACTION's used print. When the print is the turn's
  * last action the end-turn chain follows (`BattleScript_MoveEnd` + 8 rows -> `BattleScript_DamagingWeatherContinues+0x0`, pz1 / wtk1), which the ROM reaches 3 rows earlier than that action-to-action path
- * (print ROM 2399, engine 2402; SE 242 ROM 2520, engine 2523).
+ * (print ROM 2399, engine 2402; SE 242 ROM 2520, engine 2523). Only when no action follows the tick in the same segment (census seed 14: the foe's next action prints right after it, there is no next segment to take the rows).
  */
 function nextMessageIsDamagingWeatherTick(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
   for (let i = index + 1; i < events.length; i += 1) {
     const event = events[i]!;
     if (event.payload.kind !== "message") continue;
-    return event.provenance?.sourceLabel === "BattleScript_DamagingWeatherContinues";
+    if (event.provenance?.sourceLabel !== "BattleScript_DamagingWeatherContinues") return false;
+    return events.slice(i + 1).every((later) => later.payload.kind !== "message" || later.payload.messageId !== "STRINGID_USEDMOVE");
   }
   return false;
 }
