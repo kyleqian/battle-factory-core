@@ -1,4 +1,5 @@
 // cnf9 (rules 1 and 2): rule 2 = a decision window that starts at the forced send-in (the faint is the previous window's) drops the hit-tail 8 as cnf5's in-window faint does; labs cnf9-snd-{3,4}-on (SE 176 ROM 2277 = engine 2277; +8 without it; T2M s4963 d16 +9).
+// cnf10: the send-out counts only when it is the event right before the animation; T2G s7177 d17 (a Wish end-turn print between the send-in and ThrashConfuses) keeps the 8 (SE 176 -6 without it).
 // Rule 1: ThrashConfuses' SE gate right after the turn's weather tick (RAIN_CONTINUES / SUN_CONTINUES general-animation) is the tick's own rows, not rcp2's hit-tail 8.
 // ROM labs cnf9-wfo-{1,3}-on (rain), cnf9-wfs-1-on (sun): foe Thrash second, SE 176 minus the weather SE = 125 (rain) / 145 (sun) rows; T2M s6261 d4 (+3), s7921 d15 (+4).
 import { readFileSync } from "node:fs";
@@ -6,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import "../src/engine/monPicPixelsInstall.ts";
 import { createInitialState, tick } from "../src/engine/core.ts";
 import { traceAdvances } from "../tools/compare/traceReplay.ts";
+import { thrashConfusesAfterFaint } from "../src/engine/battleResolutionPresentation.ts";
 
 const appTracePath = "../tools/compare/appTrace.ts";
 const { labBackedStage } = (await import(/* @vite-ignore */ appTracePath)) as {
@@ -72,4 +74,20 @@ describe("cnf9: ThrashConfuses behind a forced send-in that opens the decision w
       expect(found).toEqual({ hpBefore: false, seGate: 0 });
     });
   }
+});
+
+// Event shapes of the corpus windows (payload kind, script label), read from the engine's semantic events.
+const event = (kind: string, sourceLabel: string) => ({ payload: { kind }, provenance: { sourceLabel } });
+const SEND_OUT = ["draw-party-status-summary", "switch", "message", "hide-party-status-summary", "switch-in-animation"].map((kind) => event(kind, "BattleScript_FaintedMonSendOutNew"));
+const THRASH = event("status-animation", "BattleScript_ThrashConfuses");
+
+describe("cnf10: the forced send-in counts as the faint only right before ThrashConfuses", () => {
+  it("T2M s4963 d16: send-in, then ThrashConfuses -> no hit-tail 8", () => {
+    const events = [...SEND_OUT, THRASH];
+    expect(thrashConfusesAfterFaint(events as never, events.length - 1)).toBe(true);
+  });
+  it("T2G s7177 d17: send-in, the field's Wish (BattleScript_WishButFullHp prints), then ThrashConfuses -> keeps the hit-tail 8", () => {
+    const events = [...SEND_OUT, event("message", "BattleScript_WishButFullHp"), event("message", "BattleScript_WishButFullHp"), THRASH];
+    expect(thrashConfusesAfterFaint(events as never, events.length - 1)).toBe(false);
+  });
 });
