@@ -31,13 +31,16 @@ S = {
     "dighail-foe": (19, [258, 28], 74, [91], [0, 1, 1]),
     "healbellhail": (19, [258, 215, 45], 25, [45], [0, 1, 2]),
     "sleepsand": (19, [201, 147, 45], 25, [45], [0, 1, 2]),
+    "herb-tw-foe": (19, [39, 28], 25, [45], [0, 0], 0, 180),
+    "herb-tw-plr": (19, [45, 28], 25, [39], [0, 0], 180, 0),
 }
 for name in sys.argv[1:] or list(S):
-    ps, pm, fs, fm, slots = S[name]
+    ps, pm, fs, fm, slots, *items = S[name]
+    pi, fi = items or (0, 0)
     for scene in ("on", "off"):
         lab = json.loads(json.dumps(base_on))
         lab["profile"] = f"battle-scene-{scene}"
-        lab["overrides"]["parties"] = {"player": [mon(ps, 50, pm)] * 3, "opponent": [mon(fs, 50, fm)] * 3}
+        lab["overrides"]["parties"] = {"player": [mon(ps, 50, pm, pi)] * 3, "opponent": [mon(fs, 50, fm, fi)] * 3}
         lab["trace"]["segments"] = [s for slot in slots for s in turn(slot, 1700)]
         json.dump(lab, open(LAB / f"mix3-{name}-{scene}.json", "w"))
     print("mix3-" + name)

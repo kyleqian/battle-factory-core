@@ -350,6 +350,8 @@ function intimidateTargetBattler(events: readonly BattleKernelSemanticEvent[], m
 }
 /** sid3 (ROM lab sid3-bp-lefto-on, T2O s8960 d17 / d20): an end-turn / MoveEnd heal item after the Trace print of a Baton Pass send-in starts on the script's exec row (exec -> SE 152 = 8, the engine's 15-row restart lead made it +15 late). */
 export const HELD_ITEM_EFFECT_AFTER_TRACE_PRINT_LEAD_FRAMES = 0;
+/** mix3 (ROM labs mix3-herb-tw-foe-on / mix3-herb-tw-plr-on, T2I s8561 d3 / s1185 d19, T2E s7662 d5): a White Herb restoring a stat-drop move's own drop (`BattleScript_StatDownPrintString` printfromtable + waitmessage -> StatDownEnd -> MoveEnd -> WhiteHerbRet) starts its SE 152 6 rows before the post-print formula's lead (held by either side). */
+export const HELD_ITEM_EFFECT_AFTER_STAT_DOWN_PRINT_WHITE_HERB_EARLY_ROWS = 6;
 export function heldItemEffectAfterNonPrintPredecessorLead(events: readonly BattleKernelSemanticEvent[], index: number, baseLead: number): number | null {
   const label = events[index]!.provenance?.sourceLabel;
   const heal = label === "BattleScript_ItemHealHP_Ret" || label === ITEM_HEAL_REMOVE_ITEM_SCRIPT;
@@ -377,6 +379,10 @@ export function heldItemEffectAfterNonPrintPredecessorLead(events: readonly Batt
   }
   if (label === "BattleScript_WhiteHerbRet" && previous.payload.kind === "message") {
     if (baseLead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && previousLabel === "BattleScript_SAtkDown2") return HELD_ITEM_EFFECT_AFTER_SATK_DOWN2_WHITE_HERB_LEAD_FRAMES;
+    if (previousLabel === "BattleScript_StatDownPrintString") {
+      const afterPrint = heldItemEffectAfterPrintLead(events, index);
+      if (afterPrint !== null) return afterPrint - HELD_ITEM_EFFECT_AFTER_STAT_DOWN_PRINT_WHITE_HERB_EARLY_ROWS;
+    }
     if (baseLead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES && before === index - 1 && previousLabel === "BattleScript_IntimidateActivatesLoop") {
       return intimidateTargetBattler(events, before) === 0 ? HELD_ITEM_EFFECT_AFTER_INTIMIDATE_PLAYER_WHITE_HERB_LEAD_FRAMES : HELD_ITEM_EFFECT_AFTER_INTIMIDATE_WHITE_HERB_LEAD_FRAMES;
     }
@@ -4454,12 +4460,13 @@ function heldItemEffectAfterIntimidatePlayerHealOffLead(events: readonly BattleK
  */
 const HELD_ITEM_AFTER_STAT_DROP_OFF_PAUSE_EARLY_ROWS = 5;
 const HELD_ITEM_AFTER_STAT_DROP_OFF_ITEM_SCRIPTS: ReadonlySet<string> = new Set(["BattleScript_WhiteHerbRet", "BattleScript_ItemHealHP_Ret"]);
-function heldItemAfterStatDropPrint(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
-  if (!HELD_ITEM_AFTER_STAT_DROP_OFF_ITEM_SCRIPTS.has(events[index]!.provenance?.sourceLabel ?? "")) return false;
+function heldItemAfterStatDropPrintOffEarlyRows(events: readonly BattleKernelSemanticEvent[], index: number): number {
+  if (!HELD_ITEM_AFTER_STAT_DROP_OFF_ITEM_SCRIPTS.has(events[index]!.provenance?.sourceLabel ?? "")) return 0;
   let before = index - 1;
   while (before >= 0 && events[before]!.provenance?.sourceLabel === "BattleScript_MoveEnd") before -= 1;
   const label = before >= 0 && events[before]!.payload.kind === "message" ? events[before]!.provenance?.sourceLabel : undefined;
-  return label === "BattleScript_SAtkDown2" || label === "BattleScript_StatDown";
+  if (label === "BattleScript_StatDownPrintString" && events[index]!.provenance?.sourceLabel === "BattleScript_WhiteHerbRet") return HELD_ITEM_EFFECT_AFTER_STAT_DOWN_PRINT_WHITE_HERB_EARLY_ROWS;
+  return label === "BattleScript_SAtkDown2" || label === "BattleScript_StatDown" ? HELD_ITEM_AFTER_STAT_DROP_OFF_PAUSE_EARLY_ROWS : 0;
 }
 /**
  * pz1 (ROM lab pz1-fbcrit-s2-off, T2G s7065 d7 Brick Break's own critmessage / s7943 d17; Scene OFF): a Focus Band activation right behind a critical-hit print (`critmessage; waitmessage LONG`, then Cmd_resultmessage's
@@ -10035,8 +10042,8 @@ export function projectBattleResolutionCommands(
         if (heldItemHold !== null && POISON_PRINT_CURE_BERRY_SCRIPTS.has(event.provenance?.sourceLabel ?? "") && poisonSecondaryPrintBefore(events, index)) {
           heldItemHold = Math.max(1, heldItemHold - berryCureOffPauseEarlyRows(events, index));
         }
-        if (heldItemHold !== null && heldItemEffectExecutionsAndLead(events, index).lead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && heldItemAfterStatDropPrint(events, index)) {
-          heldItemHold = Math.max(1, heldItemHold - HELD_ITEM_AFTER_STAT_DROP_OFF_PAUSE_EARLY_ROWS);
+        if (heldItemHold !== null && heldItemEffectExecutionsAndLead(events, index).lead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES && heldItemAfterStatDropPrintOffEarlyRows(events, index) > 0) {
+          heldItemHold = Math.max(1, heldItemHold - heldItemAfterStatDropPrintOffEarlyRows(events, index));
         }
         if (heldItemHold !== null && berryCureAfterSleepIconExecutions(events, index) !== null) {
           heldItemHold = Math.max(1, heldItemHold - BERRY_CURE_AFTER_SLEEP_OFF_PAUSE_EARLY_ROWS);
