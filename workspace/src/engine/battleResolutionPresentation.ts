@@ -12130,6 +12130,7 @@ function sceneOnPlainHitContinuation(events: readonly BattleKernelSemanticEvent[
   if (first !== undefined && first.payload.kind === "set-battler-status-data" && first.payload.battler !== lockedAction.battler && first.provenance?.opcodeName === "B_SCR_OP_ATTACKCANCELER"
     && (wakeUpPrintExecution(events, 0) !== null || isAsleepPrintEvent(events.find((event) => event.payload.kind !== "set-battler-status-data")))) return true;
   if (first?.payload.kind === "message" && first.payload.messageId === "STRINGID_PKMNMUSTRECHARGE") return true;
+  if (first !== undefined && isChargeTurnOpener(first)) return first.payload.kind === "message" && first.payload.actionSnapshot?.attacker !== lockedAction.battler;
   if (first === undefined || first.payload.kind !== "message" || first.payload.messageId !== "STRINGID_USEDMOVE") return false;
   const attacker = first.payload.actionSnapshot?.attacker;
   return attacker !== undefined && attacker !== lockedAction.battler;
