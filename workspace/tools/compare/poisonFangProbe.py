@@ -121,6 +121,8 @@ def main() -> None:
         if MOVE_ID == 198 else
         ("gWaterBubbleProjectileSpriteTemplate", "gWaterBubbleSpriteTemplate")
         if MOVE_ID == 145 else
+        ("gMudsportMudSpriteTemplate",)
+        if MOVE_ID == 300 else
         ("gFangSpriteTemplate",) if MOVE_ID == 158 else
         ("gBreathPuffSpriteTemplate", "gAngerMarkSpriteTemplate") if MOVE_ID == 207 else
         ("gFangSpriteTemplate", "gPoisonBubbleSpriteTemplate"))

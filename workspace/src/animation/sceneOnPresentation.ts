@@ -33,6 +33,7 @@ import { clampEffectAtAge, type ClampEffect } from "./clamp.ts";
 import { eggBombEffectAtRow, type EggBombEffect } from "./eggBomb.ts";
 import { boneRushEffectAtRow, type BoneRushEffect } from "./boneRush.ts";
 import { bubbleAtAge, type BubbleState } from "./bubble.ts";
+import { mudSportAtAge, type MudSportState } from "./mudSport.ts";
 import {
   substituteAtAge,
   type SubstituteState,
@@ -3104,6 +3105,17 @@ export interface SceneOnBubbleConfig {
   readonly targetPictureOffset: Readonly<{ x: number; y: number }>;
 }
 
+export interface SceneOnMudSportConfig {
+  readonly move: "MUD_SPORT";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+  /** Source X_2/Y_PIC_OFFSET anchor of the rising clods. */
+  readonly attackerPictureOffset: Readonly<{ x: number; y: number }>;
+  /** `MON_PIC_HEIGHT - 2 * y_offset` of the attacker (SetBattlerSpriteYOffsetFromYScale). */
+  readonly battlerHeight: number;
+}
+
 export interface SceneOnCrossChopConfig {
   readonly move: "CROSS_CHOP";
   readonly attacker: SceneOnPresentationBattler;
@@ -4496,6 +4508,7 @@ export type SceneOnMoveConfig =
   | SceneOnEggBombConfig
   | SceneOnBoneRushConfig
   | SceneOnBubbleConfig
+  | SceneOnMudSportConfig
   | SceneOnHeadbuttConfig
   | SceneOnSubmissionConfig
   | SceneOnDrillPeckConfig
@@ -4690,6 +4703,7 @@ export interface SceneOnMovePresentationState<
     | SceneOnEggBombConfig
     | SceneOnBoneRushConfig
     | SceneOnBubbleConfig
+    | SceneOnMudSportConfig
     = SceneOnMoveConfig,
 > {
   readonly age: number;
@@ -5508,6 +5522,12 @@ export interface SceneOnBubbleBeamView extends BubbleBeamState {
 }
 
 export interface SceneOnBubbleView extends BubbleState {
+  readonly age: number;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+}
+
+export interface SceneOnMudSportView extends MudSportState {
   readonly age: number;
   readonly attacker: SceneOnPresentationBattler;
   readonly target: SceneOnPresentationBattler;
@@ -6765,6 +6785,7 @@ export function createSceneOnMovePresentation<
     | SceneOnEggBombConfig
     | SceneOnBoneRushConfig
     | SceneOnBubbleConfig
+    | SceneOnMudSportConfig
     | SceneOnHeadbuttConfig | SceneOnSubmissionConfig | SceneOnDrillPeckConfig | SceneOnApproxScriptConfig
   | SceneOnBodySlamConfig | SceneOnSlamConfig
     | SceneOnSecretPowerConfig
@@ -9819,6 +9840,21 @@ export function sceneOnBubbleView(
       state.config.attackerPictureOffset,
       state.config.targetPictureOffset,
     ),
+  };
+}
+
+/** `age=0` is Move_MUD_SPORT's first accepted window row (software state; the renderer shifts to the displayed row). */
+export function sceneOnMudSportView(
+  state: SceneOnMovePresentationState<SceneOnMudSportConfig>,
+): SceneOnMudSportView {
+  if (state.config.move !== "MUD_SPORT") {
+    throw new Error(`expected MUD_SPORT presentation, got ${state.config.move}`);
+  }
+  return {
+    age: state.age,
+    attacker: state.config.attacker,
+    target: state.config.target,
+    ...mudSportAtAge(state.age, state.config.attackerPictureOffset, state.config.battlerHeight),
   };
 }
 

@@ -3656,6 +3656,18 @@
       "remaining": [
         "a later body with a non-zero idle rest or a different free-OAM-slot pool (the painter order is the reduced Bubble Beam seed pool), Substitute-doll cells, shiny battlers, and species other than the SURSKIT / ONIX pair"
       ]
+    },
+    {
+      "move": "MOVE_MUD_SPORT",
+      "id": 300,
+      "sourceFieldEvidence": "../tools/compare/fixtures/mudsport-player-surskit-opponent-onix.json",
+      "liveEvidence": [
+        "scope: outside the historical 276 (outsideCatalogueLiveBodies; docs/aud251-s11-scoreboard-refresh.md mtr2): src/animation/mudSport.ts (AnimTask_Splash's six hops with the SetBattlerSpriteYOffsetFromYScale compensation, three rising and ten falling AnimMudSportDirt clods), battleScene.ts MUD_SPORT branch (live field only; clods at the attacker's subpriority - 2), liveMoveAnimation.ts case 300 (230 rows, idle lead 3)",
+        "ROM: a SURSKIT carrier (all slots MUD_SPORT) against ONIX, both orientations, fresh direct-mGBA poisonFangProbe.py 300 twice (digests identical): tools/compare/fixtures/mudsport-{player-surskit-opponent-onix,opponent-surskit-player-onix}.json, 230 of 230 rows 0 px through the production live renderer (tools/integration/fixtures/mtr2-mudsport-live-receipt.json)"
+      ],
+      "remaining": [
+        "a later body with a non-zero idle rest of the attacker mid-hop, Substitute-doll cells, shiny battlers, and species other than the SURSKIT / ONIX pair"
+      ]
     }
   ],
   "fallback": "Unadapted MOVE_ANIMATION requests retain a bounded presentation pause, with no generic visual substitution and no playable-exact credit.",
@@ -3724,6 +3736,14 @@
     },
     "MOVE_BUBBLE": {
       "id": 145,
+      "required": false,
+      "state": "live",
+      "outsideCatalogue": true,
+      "requiredBy": "none: a METRONOME-only body made live (docs/aud251-s11-scoreboard-refresh.md mtr2); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
+      "note": "Live adapter outside the historical 276 accepted catalogue moves: in implementedAdapters / LIVE_MOVE_ANIMATION_IDS and implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
+    },
+    "MOVE_MUD_SPORT": {
+      "id": 300,
       "required": false,
       "state": "live",
       "outsideCatalogue": true,
@@ -3837,7 +3857,7 @@
     }
   },
   "newSnapshotReadiness": "animation-integration-merged-readiness.json",
-  "implementedCount": 241,
+  "implementedCount": 242,
   "playableExactCount": 0,
   "claimBoundary": "Implemented means the ordinary queue renders a current-field body and resumes. It does not grant whole-battle timing or arbitrary-history framebuffer exactness.",
   "faithfulRandomCount": 13,
