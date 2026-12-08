@@ -12,7 +12,7 @@ tpl = json.load(open(os.path.join(root, "tools/battle-lab/hpf4m-firespin-on.json
 SEISMIC_TOSS = 69
 OTHER_LEVEL = 25
 OTHER_LEVELS = {"morningsun": 51}
-MOVES = {"substitute": (164, ("on", "off")), "transform": (144, ("on", "off")), "eggbomb": (121, ("on",)), "bonerush": (198, ("on",)), "bubble": (145, ("on",)), "mudsport": (300, ("on",)), "bide": (117, ("on",)), "morningsun": (234, ("on",)), "pound": (1, ("on",)), "strength": (70, ("on",)), "tackle": (33, ("on",)), "cut": (15, ("on",)), "boneclub": (125, ("on",))}
+MOVES = {"substitute": (164, ("on", "off")), "transform": (144, ("on", "off")), "eggbomb": (121, ("on",)), "bonerush": (198, ("on",)), "bubble": (145, ("on",)), "mudsport": (300, ("on",)), "bide": (117, ("on",)), "morningsun": (234, ("on",)), "pound": (1, ("on",)), "strength": (70, ("on",)), "tackle": (33, ("on",)), "cut": (15, ("on",)), "boneclub": (125, ("on",)), "hornattack": (30, ("on",))}
 TURN = [{"frames": 2, "buttons": ["A"]}, {"frames": 18, "buttons": []}, {"frames": 2, "buttons": ["A"]}, {"frames": 1100, "buttons": []}]
 
 

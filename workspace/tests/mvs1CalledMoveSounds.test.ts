@@ -247,6 +247,17 @@ describe("ROM labs: ours equals the ROM's SE rows", () => {
       expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
     });
   }
+  // mtr4: Hornattack: the live adapter emits the body's own script SEs; the direct lab pins them to the ROM's frames and pans.
+  for (const side of ["player", "opp"] as const) {
+    it(`mvs1-hornattack-${side}-on: SE_M_HEADBUTT and SE_M_HORN_ATTACK on the ROM's frames and pans`, () => {
+      const rom = fixture(`mvs1-hornattack-${side}-on`);
+      const romRows = seRows(rom.events, [162,166]);
+      expect(romRows).toHaveLength(2);
+      const ours = seRows(ourLab(rom).events, [162,166]);
+      expect(rowsOf(ours)).toEqual(rowsOf(romRows));
+      expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
+    });
+  }
   for (const side of ["player", "opponent"] as const) {
     it(`aud260-willowisp-${side}: the body's 18 SEs (EMBER x2, the orb's FLAME_WHEEL x15, FLAME_WHEEL2) on the ROM's frames and pans`, () => {
       const rom = fixture(`aud260-willowisp-${side}`);
