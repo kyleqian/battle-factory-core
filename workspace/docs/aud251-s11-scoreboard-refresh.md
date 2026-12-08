@@ -855,3 +855,102 @@ Seed 21's seven-win trajectory frames 43,282 -> 43,262 (rule 1 alone: reverse-ap
 **Evidence** (git-ignored, in the main checkout through the `.integration/evidence` symlink): `.integration/evidence/hic9/` (labs `l-*`, `census/`, `importers/`, `score9-final.txt`, logs) and `.integration/evidence/score9/hic9final/`.
 
 PAPERCUT: `importers.sh run` prints nothing until a batch ends and dies silently under a 600 s tool timeout (resume works, but pipe the output to a file); a worktree's `.integration/evidence` is a symlink into the main checkout, so "copy the evidence into main" is already true and a copy would be a self-copy; `labCompare.sh --match-damage` does not search when the engine and ROM hp-change counts differ (a hand `--engine-seed` loop is needed); the oracle lab `picks` use uppercase button names and a wrong case fails with `KeyError: 'Right'`.
+
+## t2f1 (2026-12-08, integration lane, base `47b33dbd9`): T2F, an eighth fresh 28-seed tuning corpus; T2F totals on master's engine; ranked T2F + T2G + T2I + T2J + T2L + T2M + T2N + T2O + T2Q
+
+**Engine:** frozen. `git diff 47b33dbd9 -- src` is empty; srcTree `5f79c0b1ea641adc432b8ab2b7e4cc0a1d9f4aad`, identical to the supervisor's `final-e059cef81` snapshot (commit `e9bd2475c`, id `f42a4168f40e404c`). T2H stays held out (never drawn from, scored, ranked or probed).
+
+**Draw:** `tools/integration/t2f1/` is `tools/integration/t2g1/` re-keyed (`random.Random(20261217)`, t2g1->t2f1, T2G->T2F; `drawSeeds.py` also skips the 28 T2G seeds; `excluded-candidates.txt` regenerated, 1,122 -> 1,182 seeds). A diff against t2g1 shows only the re-key, the T2G set, the regenerated exclusion list and docstring wording. Seeds, identical for ON and OFF (1 reject: 6412 aligned OFF but hit the frame cap ON, so it left both lists):
+
+`1363 9241 5404 6443 876 4717 6170 2881 530 5282 642 1127 6394 8276 8794 4457 8232 3870 1850 7387 72 4111 3979 3031 5669 9374 1645 9137`
+
+Registered ONE line in `tools/integration/score9/corpora.tsv`: `t2f	t2f1/corpus	seeds	fresh` (`tests/score9CorpusRegistry.test.ts` + `score9Snapshot.test.ts`, 8 passed). Commit `e16db0572920a91f1967f88bedc340299b9ba47f`, tree `0a94c5c5357d5696bf6749e56d0dad36a7d98514`. Corpus: `.integration/evidence/t2f1/corpus` (513 MB, also copied into the main checkout because `t2k20/run.sh` hardcodes `MAIN`).
+
+### T2F totals (score9 `t2f1-t2f`, snapshot of `e16db0572`, id `93cd74fe20929019`, srcTree `5f79c0b1ea64...`)
+
+| scene | aligned | exact | offset | missing | extra | mass |
+|---|---:|---:|---:|---:|---:|---:|
+| ON | 28/28 | 5,506 | 1,791 | 0 | 0 | 3,411 |
+| OFF | 28/28 | 1,153 | 191 | 0 | 0 | 565 |
+
+**Parity rows: 0 missing / 0 extra in both scenes, so there is no missing/extra class table to give.** T2F ON is the largest mass of the corpora in this table (T2G 3,312 and T2O 3,242 on the same engine); one decision (s9241 d10, 937) is 27% of it.
+
+### Final run vs earlier runs (`final-e059cef81`, 38 cells, 0 missing / 0 extra everywhere)
+
+Mass now (delta vs `final-500c2a719`); no other corpus moved:
+
+| corpus | ON | OFF |
+|---|---|---|
+| T2 | 1,188 (-46) | 211 (+0) |
+| T2Z / T2V / T2U / T2T | 686 (-2) / 748 (-4) / 358 (-25) / 377 (-2) | +0 |
+| T2R | 1,007 (-40) | +0 |
+| T2Q | 2,033 (-934) | 282 (+0) |
+| T2N | 2,772 (-701) | 376 (+0) |
+| T2O | 3,242 (-68) | 433 (-5) |
+| T2M | 2,861 (-3) | 426 (+0) |
+| T2L | 2,025 (-107) | 524 (+0) |
+| T2J | 2,689 (-394) | 574 (-18) |
+| T2I | 2,253 (-172) | 324 (-50) |
+| T2G | 3,312 | 501 |
+
+T2G has no `final-500c2a719` row; against its `t2g1-t2g` run on 500c2a719 (ON 3,627 / OFF 762) it is ON -315 / OFF -261, against `base-ea5a6bd6a` ON -170 / OFF -261. Tuning sum (no T2P, no T2H): ON 9,441 (-1,053 vs final-500c), OFF 1,603 (+0). T2P+N+O+M+L+J+I: ON 25,352 (-2,498), OFF 4,264 (-73); against `base-ea5a6bd6a` ON 27,241 -> 25,352 (-1,889), OFF 4,319 -> 4,264 (-55). Same set plus T2G: ON 28,664, OFF 4,765. Tables: `.integration/evidence/t2f1/table-final-vs-500c.txt`, `table-final-vs-ea5a.txt`.
+
+### Ranked leads (T2F + T2G + T2I + T2J + T2L + T2M + T2N + T2O + T2Q)
+
+**Method:** `an9.sh` for T2F (from `t2f1-t2f`) and the eight others (from `final-e059cef81`), `rank2.py --dump` for windows, `firstrows2.py` for the FIRST changed row of every decision from the newest ROM probe `cmp.txt` (labelled by the ROM script label of that row; a decision's carried offsets are collapsed into it, so a lead's mass is the decision's whole kept-window mass), `leads.py` to group by label (`--by-cause` splits the generic damaging-move head by move). Probes: 18 ON + 24 OFF NEED decisions, then about 30 more (new or stale) in two further queues; 7 old cmps remain flagged STALE and the rest of the unprobed decisions are small (the pq queue was cut at the time limit). Windows already attributed to shapes that landed today (rec10 rfo2/rcp10/cnf6a/dgo1A, cnf7, sth1a/b, slp3, fpr1, cnf8, pz1, hic9) are excluded by `rank2.py`'s `LANDING` table where it carries them (ON: t2k27 3,195, metronome 427, rcp8 74, rfo2 93 excluded; 325 of 421 windows kept, 9,521 mass). **Caveat:** `LANDING` is per-window and was only partly updated for today's landings, so some "leads" below are the residuals those workers listed as Left; they are named as such. ON: 270 decisions, 183 (2,268 mass, 24%) have no probe because each is small (< 12 mass); OFF: 88 decisions, 40 (154 mass, 13%) unprobed. Every ROM row below is `SE id rom<row>@label`, delta = engine row minus ROM row of the first changed row (negative = the engine is early).
+
+**Scene ON (kept 9,521 mass)**
+
+| # | mass | first changed ROM row | decisions (corpus seed dN, step) | lab shape and site | expected delta | recurs |
+|---:|---:|---|---|---|---:|---:|
+| 1 | 937 | SE239 rom45 `BattleScript_EffectRefresh+0x9` | T2F 9241 d10 (+37) | the foe's Refresh (attacker 1) curing a status after a `DoTurnDmgEnd` turn tail: ROM goes `EffectRefresh+0x2` -> `+0x9` animation in ~12 rows, the engine holds the cure's `status` command (min 32) before the move animation, so every row of the window and the next three windows (-4/-5/-6, Petal Dance, Dragon Claw) carry +37. Lab: a poisoned/burned foe using Refresh behind a DoT tail (site `battleResolutionPresentation.ts` status-cure body) | up to 937 (one decision; the carried -4/-5/-6 follow-ups may remain) | 1/9 (T2F only, new) |
+| 2 | 719 | SE175 rom39 `BattleScriptFirstChargingTurn+0x6` | T2F 5404 d29 (-9, 433), T2M 7921 d10 (-9, 286) | the player's Dig first charge turn at the head of a turn (after a SandStorm end or a MoveEnd print): engine SE 175 at +30, ROM +39 (the charge animation starts 9 rows later), 5 repeats follow. Lab: player Dig as first action, any turn tail. chg161 / chg2 code is in `battleResolutionPresentation.ts` (`CHARGE_TURN_SCRIPT`) | 719 | 2/9 |
+| 3 | 598 | SE201/141/135 rom591/992/228 `BattleScript_HitFromAtkAnimation+0x1` | Solar Beam 254: T2M 3375 d0 (-6), T2Q 8490 d0 (-8), T2G 7808 d11 (-6); Dig 251: T2I 412 d14 (-6, 157), T2J 3431 d15 (-8), T2N 7298 d21, T2J 9065 d24 (-5/-6), T2I 2704 d5 (+11); Fly 93: T2Q 4333 d27 (+15) | sth1's Left list (Solar Beam release after a foe-first charge turn, Dig/Dive strike after a foe miss, Thrash-then-Dig); needs the head of the second-turn release | ~600 | 6/9 (G, I, J, M, N, Q) |
+| 4 | 537 | SE197 rom139..143 `BattleScript_MoveUsedIsAsleep+0x8` | T2Q 8373 d45/d46 (+3, 103 each), T2J 4456 d48/d49/d50 (+6/+8, 225 together) and d26, T2L 8070 d10, 2144 d19, T2M 2653 d13 (-12) | slp3's Left: `MoveUsedIsAsleep` after `NoMovesLeft` (0-PP) and after a sleeping head; labs cannot set PP, so the lab shape is a sleeping mon whose next action fails, no ROM-matching lab with >= 2 windows | up to 537 | 4/9 (J, L, M, Q) |
+| 5 | 499 | SE5 rom28/29 `BattleScript_NoMovesLeft+0x3` | T2G 7598 d59/d65/d71 (+17), T2G 2265 d92 (+17) | Struggle: all PP spent, `NoMovesLeft` print opens +17 rows late; OFF has the same head (T2M 3375 d44 100, T2J 5641 d64 17). Lab: needs a 0-PP mon (the labs cannot set PP), so this one needs a ROM-driven state | 499 ON + 117 OFF | 3/9 (G ON; J, M OFF) |
+| 6 | 272 | SE176 rom94/714/980 `BattleScript_MoveUsedIsConfused+0xc` | T2M 7918 d31 (+3), T2M 777 d5 (-3), T2F 1127 d10 (-9, after Paralyze) | cnf6/cnf8 Left lists (the hurt head, a confusion head behind a paralysis head) | ~272 | 2/9 (F, M) |
+| 7 | 256 | SE119 rom349/714/1027 `BattleScript_MoveUsedIsParalyzed+0x8` | T2F 5669 d4 (-4, 191, Thunder), T2O 9077 d40 (-5), T2N 4057 d5 (-5) | the "fully paralyzed" print/animation after a damaging head: engine 4-5 rows early. New. Lab: paralysed mon repeatedly attempting a move until the 25% | ~256 | 3/9 (F, N, O) |
+| 8 | 256 | SE212 rom118/149/341 `BattleScript_MoveUsedIsInLove+0xc` | T2G 6737 d12 (-12, 142), T2Q 7170 d9 (-3), T2Q 8373 d43 (+3) | the infatuation print (t2g1's "next" lead); Attract setup then the immobilised turn | ~256 | 2/9 (G, Q) |
+| 9 | 202 | SE242/219 rom617/1158/981 `BattleScript_DamagingWeatherContinues+0x12` | T2O 4669 d4 (+3, 123), T2L 1489 d13 (-3), T2J 4456 d5 (-3, SE 219) | pz1's weather tick, leftover +-3 | ~202 | 3/9 (J, L, O) |
+| 10 | 191 | SE176 rom222/329/899 `BattleScript_ThrashConfuses+0x7` | T2M 4963 d16 (+9, 104), T2M 7918 d7 (+4), T2M 6261 d4 (+3) | cnf8 Left: Thrash/Outrage ending in confusion | 191 | 1/9 (M only) |
+
+Next in line: Shadow Ball head 190 (T2I 1732 d10 +20, T2N 7298 d17 -7; 2/9), Petal Dance head 189 (T2F 9241 d6 / 1127 d8, T2M 7918 d6, T2O 6299 d0; steps -3/-3/+3/+10; 3/9), `EffectToxic+0x50` 160 (T2O 1034 d12, 9300 d12; -3), `WhiteHerbRet` 151 (T2I 8561 d3 +5), Snore head 144 (T2F 8794 d4), `DoHitAllWithUndergroundBonus` 136 (T2J 9724 d9 -8, T2M 4963 d6; 2/9), `ItemHealHP_Ret+0x7` 127 (T2F 3979 d3, T2N, T2Q; +3 each; 3/9, hic9's Left), `EffectRestoreHp+0xa` 124 (T2G, T2N). The other generic `HitFromAtkAnimation+0x1` heads (Wrap 127, Water Pulse 126, Iron Tail 70, Night Shade 64, Knock Off 51, Spark 42) are single windows with different signs (-17..+20), no common rule found. Nightmare (gen:121) T2J 5641 d38..d53 (-9..-13, 89) and the Leech Seed gen:180 T2O 5928 d20..d41 (-4 x7, 210) are still present in `rank2-on.txt` as windows, not first rows.
+
+**Scene OFF (kept 1,168 mass)**
+
+| # | mass | first changed ROM row | decisions | shape and site | expected delta | recurs |
+|---:|---:|---|---|---|---:|---:|
+| 1 | 517 | SE12/13/14 `BattleScript_HitFromAtkAnimation+0x1` after `Pausex20` | 27 decisions, steps -20..+8: T2J 3431 d19 (-12, 87), T2F 5404 d29/d21 (-11/-10), T2F 9241 d6 (+8), T2Q 8490 d0 (-8), T2L 5096 d21, T2F 72 d5/d13 (-9/-17), T2M 7921 d14 (-20), T2I 412 d14, 8561 d3, T2G 7808 d11 | pz1 landed only the +62..65 form of the OFF second animation; the smaller head steps remain. One rule if it exists is the OFF hit-animation head after a move-animation Pause (`battleResolutionPresentation.ts`) | up to 517 | 9/9 (F, G, I, J, L, M, N, O, Q) |
+| 2 | 117 | SE5 rom27/29 `BattleScript_NoMovesLeft+0x3` | T2M 3375 d44 (+17, 100), T2J 5641 d64 (+17) | Struggle head, same as ON #5 | 117 | 2/9 |
+| 3 | 117 | SE239 rom326/760/934/941 `BattleScript_StatUp+0x7` | T2F 3870 d9 (-43), T2Q 4333 d2 (-35, 36), T2F 5282 d6 (-34), T2O 9300 d7 (-38, stale cmp) | a berry's stat raise after `BerryStatRaiseEnd2`: the engine plays SE 239 34..43 rows early. New. Lab: a stat-raising berry eaten in OFF (not yet staged) | 117 | 3/9 (F, O, Q) |
+| 4 | 49 | SE239 `BattleScript_StatUpPrintString+0x0` | T2O 4669 d9 (-3), T2J 3431 d26 (-16), T2N 3143 d27 | stat-up print | 49 | 3/9 |
+| 5 | 48 | SE13 `BattleScript_DoSelfConfusionDmg+0x7` | T2L 4664 d11 (-10), T2L 1609 d4 (-5) | confusion self-hit | 48 | 1/9 |
+| 6 | 44 | SE5 `BattleScript_FaintTarget+0xc` | T2L 1364 d12 (-16) | the rcp8 shape (a faint print after a hit) | 44 | 1/9 |
+| 7 | 37 | SE239 `BattleScript_AllStatsUpAtk+0xa` | T2O 9106 d16 (-6) | | 37 | 1/9 |
+| 8 | 20 | SE90 `BattleScript_DoTurnDmg+0xd` | T2L 9558 d11, T2G 8135 d3 | | 20 | 2/9 |
+| 9 | 19 | SE5 `BattleScript_MoveEffectParalysis+0x7` | T2N 4314 d14 (-17) | | 19 | 1/9 |
+| 10 | 16 | SE13 `BattleScript_DoFutureAttackHit+0x0` | T2M 5824 d3, T2J 3431 d21 | | 16 | 2/9 |
+
+(Next: `SpeedBoostActivates+0x7` 14, T2J 4456 d19 +14.)
+
+### Which t2g1 leads still recur
+
+1. Two-turn release head: recurs; sth1 left it (ON #3, 6/9) and the charge-turn SE 175 shows up as ON #2 (2/9).
+2. Sleep family: `MoveUsedIsAsleep` recurs (ON #4, 4/9); `YawnMakesAsleep+0x2` is 93.
+3. First text print 16-17 rows early: fpr1 landed it; only T2N 3143 d26 -7 remains (OFF `StatUpPrintString` 49).
+4. Confusion SE 176: smaller, in T2F, T2M, T2L (ON #6, #10).
+5. NoMovesLeft Struggle (T2G): recurs (ON #5), and now also in OFF (T2J, T2M).
+6. Held-item heal SE 152: small, in `ItemHealHP_Ret`, `WhiteHerbRet`.
+7. Weather / wrap tick: ON #9, 202.
+8. Leech Seed gen:180 (T2O 5928): the 7 windows remain.
+OFF Pausex20: reduced to OFF #1 (517, 9/9). In-love SE 212 (t2g1's next lead): recurs (ON #8). New this run: Refresh +37 (ON #1), `MoveUsedIsParalyzed` head (ON #7), OFF berry `StatUp` (OFF #3).
+
+### Verification, tools and PAPERCUTs
+
+Tools committed in `tools/integration/t2f1/`: the t2g1 set re-keyed, plus `anloop.sh` (resumable an9 over several corpora of one score9 run), `pq.sh` (resumable probe queue with a time cut-off), `firstrows2.py` (the first changed row per decision for either scene, STALE flag for old cmps), `leads.py` (group by first-row label, `--by-cause`). Evidence (git-ignored): `.integration/evidence/t2f1/` (`an-*`, `rank2-{on,off}.txt`, `dump-*`, `firstrows-*`, `probes-*.log`, `table-*`) and `.integration/evidence/score9/t2f1-t2f`. `npx vitest run tests/score9CorpusRegistry.test.ts tests/score9Snapshot.test.ts`: 8 passed. No census, build, gate or full test was run.
+
+PAPERCUT: a fresh worktree has no `.integration`; score9/an9/rank need `SCORE9_EVIDENCE` plus per-entry symlinks to the main evidence, and `t2k20/run.sh` hardcodes `MAIN`, so the corpus must also be copied into the main checkout.
+PAPERCUT: `an9.sh` rewrites the shared `.run9.sh` / `.an9.sh` in its OUT dir, so two an9 runs cannot share one OUT.
+PAPERCUT: `chunk.sh` has no per-seed timeout; one seed ran ~12 minutes and the foreground call outlived the 10-minute Bash cap.
+PAPERCUT: `firstrows.py` reads only `p/on`; `probe.sh` names OFF artefacts `*-on.*`.
+PAPERCUT: `rank2.py`'s `LANDING` table is per-window and hard-coded, so each landing needs a hand edit and the probes behind both lead tables go stale after every landing.
