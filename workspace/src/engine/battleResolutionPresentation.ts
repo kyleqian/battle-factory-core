@@ -5411,9 +5411,10 @@ const REST_SOUND_LEAD_ROWS = 4;
  * the four body SEs are 2 rows early on the clock in the mechanic-focus-punch-*-on labs and T2 s1415 (every strike window -2).
  * ctr1: Mirror Coat 243 +1 (`Move_MIRROR_COAT`: setalpha, createsprite, `delay 10`, SE_M_REFLECT; its one body SE ran 1 row later than the ROM in dbk1-mc-{foe,plr}-on 371 / 379 and T2T s2882 d3).
  * mix2: Memento 262 +7 (`Move_MEMENTO`: `setalpha; delay 1; createvisualtask; delay 1; createvisualtask; playsewithpan SE_M_PSYBEAM`: the first SE is script row 2; the ROM puts SE 189 / 200 / 189 9 rows after the attackanimation row, the engine 16; aud262-memento*-on labs, T2W s1397 d54).
+ * dd1: Doom Desire 353 +2 (`Move_DOOM_DESIRE`'s one SE_M_PSYBEAM at script frame 19 with the no-pre-row window: dd1-dd-{on,opp-on} ROM 79, ENG 81 before).
  * btp1: Baton Pass 226 +4 (SE_M_BATON_PASS: attackstring -> ppreduce -> jumpifcantswitch -> attackanimation is a 3-instruction lead; every Baton Pass lab, either side: body SE ROM +0, was +4; T2U / T2V / T2X: 7 windows exactly +4).
  */
-const BODY_SOUND_LEAD_ROWS: ReadonlyMap<number, number> = new Map([[273, 5], [248, 5], [135, 5], [187, 4], [212, 3], [207, 3], [165, -2], [220, 4], [111, 4], [74, 4], [264, 2], [335, 3], [278, 5], [226, 4], [243, 1], [262, 7], [171, 2]]);
+const BODY_SOUND_LEAD_ROWS: ReadonlyMap<number, number> = new Map([[273, 5], [248, 5], [135, 5], [187, 4], [212, 3], [207, 3], [165, -2], [220, 4], [111, 4], [74, 4], [264, 2], [335, 3], [278, 5], [226, 4], [243, 1], [262, 7], [171, 2], [353, 2]]);
 /**
  * bdy1: Double Kick 24 / Comet Punch 4 hit 2+ body SE (`DoMultiHit`'s attackanimation after the previous loop box, no used-print anchor so no lead) played 2 rows after the ROM's
  * (labs mechanic-double-kick-*-on damage-matched: hit 1 body = hit SE offset, hit 2 body +2 against its hit SE; lead3-{doublekick,cometpunch}-player-on likewise once the hp bar length

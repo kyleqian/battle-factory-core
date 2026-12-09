@@ -1208,6 +1208,7 @@ import {
   sceneOnTripleKickView,
   sceneOnDoubleSlapView,
   sceneOnCutView,
+  sceneOnDoomDesireView,
   sceneOnCometPunchView,
   sceneOnThrashView,
   sceneOnThrashDisplayedTargetOffset,
@@ -55142,6 +55143,52 @@ export function renderSceneOnMovePresentation(
         sliceBase.y + view.slice.y2 - 16,
         12,
         8,
+      );
+    }
+    return;
+  }
+
+  if (state.config.move === "DOOM_DESIRE") {
+    if (!liveField) throw new Error("DOOM_DESIRE is a live-field presentation");
+    const view = sceneOnDoomDesireView(state);
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const targetIdle = view.target.geometry.side === "opponent"
+      ? sceneOnBattlerFrontIdleRest(view.target)
+      : { x2: 0, y2: 0 };
+    const bgPalette = view.bgBlackCoefficient === 0
+      ? battleBg.palette
+      : blendPaletteBanksToward(battleBg.palette, { r: 0, g: 0, b: 0 }, view.bgBlackCoefficient);
+    drawTileBg(fb, battleBg.static.tileset, battleBg.static.tilemap, bgPalette);
+    drawSpriteSheet(
+      fb,
+      targetArt.tileset,
+      view.targetGrayscale ? grayscalePalette(targetArt.palette) : targetArt.palette,
+      view.target.geometry.spriteCorner.x + targetIdle.x2,
+      view.target.geometry.spriteCorner.y + targetIdle.y2,
+    );
+    drawSpriteSheet(
+      fb,
+      attackerArt.tileset,
+      attackerArt.palette,
+      view.attacker.geometry.spriteCorner.x,
+      view.attacker.geometry.spriteCorner.y,
+    );
+    if (view.attackerScale.active) {
+      // monbg's frozen attacker copy stays beneath; the squeezed OBJ (objMode 1, setalpha 8, 8) blends over it.
+      drawSpriteSheetAffineStretchTintedBlend(
+        fb,
+        attackerArt.tileset,
+        attackerArt.palette,
+        view.attacker.geometry.spriteCorner.x,
+        view.attacker.geometry.spriteCorner.y,
+        view.attackerScale.xScale,
+        view.attackerScale.yScale,
+        { r: 255, g: 255, b: 255 },
+        0,
+        8,
+        8,
+        true,
       );
     }
     return;
