@@ -13,12 +13,14 @@ const { labBackedStage } = (await import(/* @vite-ignore */ appTracePath)) as {
   labBackedStage: (file: string, state: ReturnType<typeof createInitialState>, seed: number, scene: "on" | "off") => any;
 };
 
+// Slack Off: only the SE rows are exact; its heal message print (BattleScript_EffectRestoreHp+0x1b) is 5 rows early in the engine in both orientations (not pinned here).
 const MOVES: readonly { name: string; ids: readonly number[]; seeds: Readonly<Record<"player" | "opp", number>> }[] = [
   { name: "constrict", ids: [155, 170, 139, 13], seeds: { player: 0, opp: 0 } },
   { name: "scratch", ids: [155, 139, 13], seeds: { player: 21, opp: 8 } },
   { name: "vinewhip", ids: [143, 155, 139, 13], seeds: { player: 21, opp: 21 } },
   { name: "sharpen", ids: [194, 239, 139, 13], seeds: { player: 0, opp: 0 } },
   { name: "meditate", ids: [162, 152, 239, 139, 13], seeds: { player: 0, opp: 0 } },
+  { name: "slackoff", ids: [139, 13, 237, 179], seeds: { player: 111, opp: 15 } },
 ];
 
 function engineRows(lab: string, ids: readonly number[], seed: number): string[] {

@@ -263,6 +263,15 @@ function seismicTossDamageLevel(damage: number): 0 | 1 | 2 {
  */
 const MOVE_SHARPEN = 159;
 const SHARPEN_OPS: readonly TimedOp[] = [10, 28, 54, 88, 130, 180, 238].map((tick): TimedOp => ({ op: "playsewithpan", frame: tick, id: 194, pan: -64 }));
+/**
+ * mtr6: Slack Off (303): the table walk stops at the squish task's waitforvisualfinish, so HealingEffect's SE_M_ABSORB_2 is hand-written: SE_M_YAWN at
+ * the table's frame 3, the squish task's 56 ticks plus the script's one-row hand-off later the heal SE (ROM labs mvs1-slackoff-{player,opp}-on: 436 / 493 on both sides).
+ */
+const MOVE_SLACK_OFF = 303;
+const SLACK_OFF_OPS: readonly TimedOp[] = [
+  { op: "playsewithpan", frame: 3, id: 237, pan: -64 },
+  { op: "playsewithpan", frame: 60, id: 179, pan: -64 },
+];
 export interface VariantInputs {
   readonly picY?: (battler: 0 | 1) => number;
   readonly topY?: (battler: 0 | 1) => number;
@@ -275,6 +284,7 @@ export interface VariantInputs {
 }
 export function variantOf(move: number, turn: number, attackerSide: 0 | 1, { picY, topY, rolloutCounter, damage, attackerElevation, attackerHpQuarter }: VariantInputs = {}): readonly TimedOp[] {
   if (move === MOVE_SHARPEN) return SHARPEN_OPS;
+  if (move === MOVE_SLACK_OFF) return SLACK_OFF_OPS;
   const entry = timing.moves[move];
   if (entry === undefined) return [];
   const turnIndex = turn < timing.turns ? turn : timing.turns - 2 + (turn & 1);
