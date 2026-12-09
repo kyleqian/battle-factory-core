@@ -14,6 +14,7 @@ const rowsFor = (move: Mtr6Move, attacker: 0 | 1): number => (typeof move.rows =
 const MOVES: readonly Mtr6Move[] = [
   { name: "scratch", id: 10, status: "MOVE_SCRATCH", config: "SCRATCH", rows: 26 },
   { name: "vinewhip", id: 22, status: "MOVE_VINE_WHIP", config: "VINE_WHIP", rows: 28 },
+  { name: "slackoff", id: 303, status: "MOVE_SLACK_OFF", config: "SLACK_OFF", rows: 110 },
   { name: "meditate", id: 96, status: "MOVE_MEDITATE", config: "MEDITATE", rows: [118, 117] },
   { name: "sharpen", id: 159, status: "MOVE_SHARPEN", config: "SHARPEN", rows: 288 },
   { name: "constrict", id: 132, status: "MOVE_CONSTRICT", config: "CONSTRICT", rows: 79 },

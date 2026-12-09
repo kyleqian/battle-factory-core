@@ -1216,6 +1216,7 @@ import {
   sceneOnVineWhipView,
   sceneOnSharpenView,
   sceneOnMeditateView,
+  sceneOnSlackOffView,
   sceneOnCometPunchView,
   sceneOnThrashView,
   sceneOnThrashDisplayedTargetOffset,
@@ -55179,6 +55180,58 @@ export function renderSceneOnMovePresentation(
     } else {
       drawAttacker();
       drawTarget();
+    }
+    return;
+  }
+
+  if (state.config.move === "SLACK_OFF") {
+    // mtr6: live-field only (METRONOME-only body; no staged acceptance pair).
+    if (!liveField) throw new Error("SLACK_OFF is a live-field presentation");
+    const view = sceneOnSlackOffView(state);
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const idleOf = (b: typeof view.attacker) => b.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(b) : { x2: 0, y2: 0 };
+    const attackerIdle = idleOf(view.attacker);
+    const targetIdle = idleOf(view.target);
+    drawTileBg(fb, battleBg.static.tileset, battleBg.static.tilemap, battleBg.palette);
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    const drawTarget = (): void => {
+      drawSpriteSheet(
+        fb, targetArt.tileset, targetArt.palette,
+        view.target.geometry.spriteCorner.x + targetIdle.x2,
+        view.target.geometry.spriteCorner.y + targetIdle.y2,
+      );
+    };
+    const drawAttacker = (): void => {
+      const ax = view.attacker.geometry.spriteCorner.x + attackerIdle.x2;
+      const ay = view.attacker.geometry.spriteCorner.y + attackerIdle.y2;
+      if (view.squish) {
+        drawSpriteSheetAffineStretch(
+          fb, attackerArt.tileset, attackerArt.palette, ax, ay,
+          view.squish.xScale, view.squish.yScale, view.y2, { r: 0, g: 0, b: 0 }, 0, true, view.x2,
+        );
+      } else {
+        drawSpriteSheet(fb, attackerArt.tileset, attackerArt.palette, ax + view.x2, ay);
+      }
+    };
+    if (view.attacker.geometry.side === "player") {
+      drawTarget();
+      drawAttacker();
+    } else {
+      drawAttacker();
+      drawTarget();
+    }
+    for (const star of view.healStars) {
+      drawSpriteSheet(
+        fb,
+        { columns: 4, rows: 4, tiles: synthesisArt.blueStar.tileset.tiles.slice(star.frame * 16, star.frame * 16 + 16) },
+        synthesisArt.blueStar.palette,
+        star.x - 16,
+        star.y - 16,
+      );
     }
     return;
   }

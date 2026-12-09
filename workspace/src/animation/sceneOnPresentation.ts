@@ -891,6 +891,7 @@ import {
 } from "./doubleSlap.ts";
 import { cutAtDisplayAge, type CutState } from "./cut.ts";
 import { constrictAtAge, CONSTRICT_IDLE_LEAD_ROWS, type ConstrictState } from "./constrict.ts";
+import { slackOffAtAge, type SlackOffState } from "./slackOff.ts";
 import { sharpenAtAge, SHARPEN_IDLE_LEAD_ROWS, type SharpenState } from "./sharpen.ts";
 import {
   meditateAtAge,
@@ -4359,6 +4360,18 @@ export interface SceneOnMeditateConfig {
   readonly battlerHeight: number;
 }
 
+/** mtr6: Slack Off (303), a METRONOME-only body made live. */
+export interface SceneOnSlackOffConfig {
+  readonly move: "SLACK_OFF";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+  /** The attacker's `GetBattlerSpriteCoord(Y_PIC_OFFSET)` point (the HealingEffect blue stars' centre). */
+  readonly healCenter: Readonly<{ x: number; y: number }>;
+  /** Attacker `MON_PIC_HEIGHT - 2*yDelta` (SetBattlerSpriteYOffsetFromYScale's var). */
+  readonly battlerHeight: number;
+}
+
 /** mtr6: Vine Whip (22), a METRONOME-only body made live. */
 export interface SceneOnVineWhipConfig {
   readonly move: "VINE_WHIP";
@@ -4744,6 +4757,7 @@ export type SceneOnMoveConfig =
   | SceneOnVineWhipConfig
   | SceneOnSharpenConfig
   | SceneOnMeditateConfig
+  | SceneOnSlackOffConfig
   | SceneOnCometPunchConfig
   | SceneOnCrabHammerConfig
   | SceneOnDoubleEdgeConfig
@@ -6067,6 +6081,25 @@ export function sceneOnMeditateView(state: SceneOnMovePresentationState): SceneO
   };
 }
 
+export interface SceneOnSlackOffView extends SlackOffState {
+  readonly y2: number;
+  readonly age: number;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+}
+
+export function sceneOnSlackOffView(state: SceneOnMovePresentationState): SceneOnSlackOffView {
+  if (state.config.move !== "SLACK_OFF") throw new Error(`expected SLACK_OFF presentation, got ${state.config.move}`);
+  const slack = slackOffAtAge(state.age, state.config.attacker.geometry.side, state.config.healCenter);
+  return {
+    age: state.age,
+    attacker: state.config.attacker,
+    target: state.config.target,
+    ...slack,
+    y2: slack.squish ? meditateY2FromYScale(slack.squish.yScale, state.config.battlerHeight) : 0,
+  };
+}
+
 export interface SceneOnVineWhipView extends VineWhipState {
   readonly age: number;
   readonly attacker: SceneOnPresentationBattler;
@@ -7001,6 +7034,7 @@ export function createSceneOnMovePresentation<
   | SceneOnVineWhipConfig
   | SceneOnSharpenConfig
   | SceneOnMeditateConfig
+  | SceneOnSlackOffConfig
   | SceneOnCometPunchConfig
   | SceneOnCrabHammerConfig
   | SceneOnDoubleEdgeConfig

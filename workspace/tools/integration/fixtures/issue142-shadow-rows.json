@@ -2,11 +2,11 @@
  "schema": "issue142-shadow-rows/v1",
  "generated": "tools/integration/issue142ShadowRows.ts",
  "summary": {
-  "rows": 276,
+  "rows": 278,
   "needsFix": 128,
   "wronglyDrawn": 6,
   "alreadyCorrect": 52,
-  "notInWindow": 96,
+  "notInWindow": 98,
   "unresolved": 0,
   "needsFixIds": [
    5,
@@ -11008,6 +11008,64 @@
     "windowKind": "denseWindow",
     "body": "normal",
     "added": "mtr6: Move_Meditate joins the table"
+   }
+  },
+  {
+   "id": 303,
+   "move": "MOVE_SLACK_OFF",
+   "orientation": "player",
+   "duration": 110,
+   "activationFrame": 603,
+   "windowStart": 608,
+   "ageOffset": 0,
+   "shadowRow": -5,
+   "inWindow": false,
+   "offsetWindowStartMinusActivation": 5,
+   "drawnRows": [],
+   "partialRows": [],
+   "currentlyDrawn": null,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/slackoff-player-surskit-opponent-onix.json",
+    "activation": "mtr6 (docs/aud251-s11-scoreboard-refresh.md \"mtr6\"): idle lead 5 before the dense window",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "mtr6: Move_Slack_Off joins the table"
+   }
+  },
+  {
+   "id": 303,
+   "move": "MOVE_SLACK_OFF",
+   "orientation": "opponent",
+   "duration": 110,
+   "activationFrame": 607,
+   "windowStart": 612,
+   "ageOffset": 0,
+   "shadowRow": -5,
+   "inWindow": false,
+   "offsetWindowStartMinusActivation": 5,
+   "drawnRows": [],
+   "partialRows": [],
+   "currentlyDrawn": null,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/slackoff-opponent-surskit-player-onix.json",
+    "activation": "mtr6 (docs/aud251-s11-scoreboard-refresh.md \"mtr6\"): idle lead 5 before the dense window",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "mtr6: Move_Slack_Off joins the table"
    }
   }
  ]
