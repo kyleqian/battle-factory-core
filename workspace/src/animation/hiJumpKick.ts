@@ -8,8 +8,6 @@ import {
   type SlideMonBattlerSide,
 } from "./slideMon.ts";
 import { shakeMonInPlaceOffsetAtTick } from "./shakeMonInPlace.ts";
-import { shakeMonOffsetAtTick } from "./shakeMon.ts";
-import { horizontalLungeX2AtTick } from "./horizontalLunge.ts";
 
 /** The two legal Scene-ON orientations used by this acceptance unit. */
 export type HiJumpKickSide = SlideMonBattlerSide;
@@ -97,9 +95,8 @@ function sideSign(side: HiJumpKickSide): 1 | -1 {
 function footOffsetAtAge(
   age: number,
   targetSide: HiJumpKickSide,
-  footFirstAge = HI_JUMP_KICK_FOOT_FIRST_AGE,
 ): Readonly<{ x2: number; y2: number }> {
-  const callbacks = age - footFirstAge + 1;
+  const callbacks = age - HI_JUMP_KICK_FOOT_FIRST_AGE + 1;
   const horizontalDistance = targetSide === "player" ? -32 : 32;
   const verticalDistance = targetSide === "player" ? 16 : -16;
   return {
@@ -267,48 +264,5 @@ export function hiJumpKickAtAge(
       : age === HI_JUMP_KICK_CONTACT_AGE
         ? [{ age, song: "SE_M_VITAL_THROW2", panSide: targetSide }]
         : [],
-  };
-}
-
-/** mtr4: `Move_JUMP_KICK`'s first lunge tick is body age 0's displayed row 1; the foot is created at age 4 (`delay 3`), the contact at age 16. */
-export const JUMP_KICK_FOOT_FIRST_AGE = 5;
-export const JUMP_KICK_CONTACT_AGE = 17;
-export const JUMP_KICK_FRAME_COUNT = 44;
-
-/**
- * mtr4: `Move_JUMP_KICK` = `gHorizontalLungeSpriteTemplate (4, 4)`, the same `gJumpKickSpriteTemplate` foot as Hi Jump Kick,
- * its basic hitsplat and `AnimTask_ShakeMon (ANIM_TARGET, 5, 0, 7, 1)`. `age` is the displayed-row age (row - 1) of the
- * dense S window (the renderer's one-age OAM latch).
- */
-export function jumpKickAtAge(
-  age: number,
-  attackerSide: HiJumpKickSide,
-  targetSide: HiJumpKickSide,
-  targetCenter: Readonly<{ x: number; y: number }>,
-  targetInitialX2 = targetIdleX2(targetSide),
-): HiJumpKickState {
-  const footVisible = age >= JUMP_KICK_FOOT_FIRST_AGE && age < JUMP_KICK_FOOT_FIRST_AGE + 11;
-  const targetSign = targetSide === "player" ? 1 : -1;
-  const offset = footVisible ? footOffsetAtAge(age, targetSide, JUMP_KICK_FOOT_FIRST_AGE) : IDENTITY;
-  const active = age >= 0 && age < JUMP_KICK_FRAME_COUNT;
-  return {
-    active,
-    handsAndFeetLoaded: active,
-    impactLoaded: active,
-    targetOnMonBg: active,
-    alpha: active ? { eva: 12, evb: 8 } : null,
-    attackerOffset: { x2: active ? horizontalLungeX2AtTick(4, 4, attackerSide, age + 1) : 0, y2: 0 },
-    targetX2: age >= JUMP_KICK_CONTACT_AGE
-      ? shakeMonOffsetAtTick(5, 0, 7, 1, age - JUMP_KICK_CONTACT_AGE + 1).x2 : targetInitialX2,
-    slideToOffsetCount: 0,
-    slideToOriginalCount: 0,
-    shakeTaskActive: false,
-    foot: footVisible
-      ? { x: targetCenter.x + targetSign * 32, y: targetCenter.y + targetSign * -16, x2: offset.x2, y2: offset.y2, variant: 1 as const }
-      : null,
-    hitsplat: age >= JUMP_KICK_CONTACT_AGE && age < JUMP_KICK_CONTACT_AGE + 10
-      ? { x: targetCenter.x, y: targetCenter.y, animation: 1 as const }
-      : null,
-    soundEvents: [],
   };
 }

@@ -646,7 +646,6 @@ import {
 } from "./solarBeam.ts";
 import {
   hiJumpKickAtAge,
-  jumpKickAtAge,
   type HiJumpKickState,
 } from "./hiJumpKick.ts";
 import {
@@ -885,11 +884,9 @@ import {
 } from "./tripleKick.ts";
 import {
   doubleSlapAtAge,
-  tackleAtAge,
   type DoubleSlapMoveTurn,
   type DoubleSlapState,
 } from "./doubleSlap.ts";
-import { cutAtDisplayAge, type CutState } from "./cut.ts";
 import {
   cometPunchAtAge,
   type CometPunchMoveTurn,
@@ -2469,8 +2466,6 @@ export interface SceneOnHiJumpKickConfig {
   readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
   /** Settled front-sprite x2 before HJK's target movement task takes ownership. */
   readonly targetInitialX2?: number;
-  /** mtr4: Jump Kick (26), the same foot and hitsplat behind a horizontal lunge. */
-  readonly jumpKick?: true;
 }
 
 export interface SceneOnRollingKickConfig {
@@ -2555,8 +2550,6 @@ export interface SceneOnBoneRushConfig {
   readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
   /** `gAnimMoveTurn`: the 0-based hit this body replays (every hit re-runs the whole script). */
   readonly moveTurn: number;
-  /** mtr4: Move_BONE_CLUB replays the Bone Rush body with hit splat animation 1 and ShakeMon (0, 5, 5, 1). */
-  readonly club?: true;
 }
 
 export interface SceneOnEggBombConfig {
@@ -2568,7 +2561,6 @@ export interface SceneOnEggBombConfig {
 
 export interface SceneOnHeadbuttConfig {
   readonly move: "HEADBUTT";
-  readonly hornAttack?: true;
   readonly attacker: SceneOnPresentationBattler;
   readonly target: SceneOnPresentationBattler;
   readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
@@ -3638,7 +3630,6 @@ export interface SceneOnStunSporeConfig {
 
 export interface SceneOnSleepPowderConfig {
   readonly move: "SLEEP_POWDER";
-  readonly poisonPowder?: true;
   readonly attacker: SceneOnPresentationBattler;
   readonly target: SceneOnPresentationBattler;
   readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
@@ -4323,14 +4314,6 @@ export interface SceneOnTripleKickConfig {
   readonly moveTurn: TripleKickMoveTurn;
 }
 
-/** mtr4: Cut (15), a METRONOME-only body made live. */
-export interface SceneOnCutConfig {
-  readonly move: "CUT";
-  readonly attacker: SceneOnPresentationBattler;
-  readonly target: SceneOnPresentationBattler;
-  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
-}
-
 /** The real multi-hit controller supplies moveTurn; this seam only selects its visual branch. */
 export interface SceneOnDoubleSlapConfig {
   readonly move: "DOUBLE_SLAP";
@@ -4338,10 +4321,6 @@ export interface SceneOnDoubleSlapConfig {
   readonly target: SceneOnPresentationBattler;
   readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
   readonly moveTurn: DoubleSlapMoveTurn;
-  /** mtr4: Pound (1) is this body with a basic hitsplat at x = 0 (the script has no left / right branch). */
-  readonly hitOffsetX?: number;
-  /** mtr4: Tackle (33) is this body with a horizontal lunge on the attacker and the hitsplat 6 rows later. */
-  readonly tackle?: true;
 }
 
 /** The real multi-hit controller supplies moveTurn; this seam only selects its visual branch. */
@@ -4686,7 +4665,6 @@ export type SceneOnMoveConfig =
   | SceneOnDoubleKickConfig
   | SceneOnTripleKickConfig
   | SceneOnDoubleSlapConfig
-  | SceneOnCutConfig
   | SceneOnCometPunchConfig
   | SceneOnCrabHammerConfig
   | SceneOnDoubleEdgeConfig
@@ -5968,12 +5946,6 @@ export interface SceneOnTripleKickView extends TripleKickState {
   readonly target: SceneOnPresentationBattler;
 }
 
-export interface SceneOnCutView extends CutState {
-  readonly age: number;
-  readonly attacker: SceneOnPresentationBattler;
-  readonly target: SceneOnPresentationBattler;
-}
-
 export interface SceneOnDoubleSlapView extends DoubleSlapState {
   readonly age: number;
   readonly attacker: SceneOnPresentationBattler;
@@ -6874,7 +6846,6 @@ export function createSceneOnMovePresentation<
   | SceneOnDoubleKickConfig
   | SceneOnTripleKickConfig
   | SceneOnDoubleSlapConfig
-  | SceneOnCutConfig
   | SceneOnCometPunchConfig
   | SceneOnCrabHammerConfig
   | SceneOnDoubleEdgeConfig
@@ -8647,7 +8618,7 @@ export function sceneOnHiJumpKickView(
     age: state.age,
     attacker: state.config.attacker,
     target: state.config.target,
-    ...(state.config.jumpKick === true ? jumpKickAtAge : hiJumpKickAtAge)(
+    ...hiJumpKickAtAge(
       state.age,
       state.config.attacker.geometry.side,
       state.config.target.geometry.side,
@@ -8867,7 +8838,7 @@ export function sceneOnBoneRushView(
     moveTurn: state.config.moveTurn,
     attacker: state.config.attacker,
     target: state.config.target,
-    ...boneRushEffectAtRow(state.age, state.config.attacker.geometry.side, state.config.target.geometry.animationCenter, state.config.club === true),
+    ...boneRushEffectAtRow(state.age, state.config.attacker.geometry.side, state.config.target.geometry.animationCenter),
   };
 }
 
@@ -11694,11 +11665,6 @@ export function sceneOnTripleKickView(
   };
 }
 
-export function sceneOnCutView(state: SceneOnMovePresentationState): SceneOnCutView {
-  if (state.config.move !== "CUT") throw new Error(`expected CUT presentation, got ${state.config.move}`);
-  return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...cutAtDisplayAge(state.age) };
-}
-
 export function sceneOnDoubleSlapView(
   state: SceneOnMovePresentationState,
 ): SceneOnDoubleSlapView {
@@ -11709,13 +11675,10 @@ export function sceneOnDoubleSlapView(
     age: state.age,
     attacker: state.config.attacker,
     target: state.config.target,
-    ...(state.config.tackle === true ? tackleAtAge(state.age, {
+    ...doubleSlapAtAge(state.age, state.config.moveTurn, {
       attackerSide: state.config.attacker.geometry.side,
       targetCenter: state.config.target.geometry.animationCenter,
-    }) : doubleSlapAtAge(state.age, state.config.moveTurn, {
-      attackerSide: state.config.attacker.geometry.side,
-      targetCenter: state.config.target.geometry.animationCenter,
-    }, state.config.hitOffsetX)),
+    }),
   };
 }
 

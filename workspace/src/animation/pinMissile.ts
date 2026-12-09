@@ -84,7 +84,7 @@ function biosArcTan(value: number): number {
 }
 
 /** Exact integer transcription of GBA BIOS SWI 0x0a. */
-export function biosArcTan2(x: number, y: number): number {
+function biosArcTan2(x: number, y: number): number {
   if (y === 0) return x < 0 ? 0x8000 : 0;
   if (x === 0) return y < 0 ? 0xc000 : 0x4000;
   const scaledX = x << 14;
@@ -112,7 +112,7 @@ export function biosArcTan2(x: number, y: number): number {
 }
 
 /** `ArcTan2Neg(dx,dy)-0x4000` followed by `ObjAffineSet` at unit scale. */
-export function tangentMatrix(dx: number, dy: number) {
+function tangentMatrix(dx: number, dy: number) {
   const rotation = (-biosArcTan2(dx, dy) - 0x4000) & 0xffff;
   const turn = rotation >>> 8;
   const sin = GBA_SINE_TABLE_256[turn]!;

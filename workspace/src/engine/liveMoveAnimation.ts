@@ -297,26 +297,8 @@ export const LIVE_MOVE_ANIMATION_IDS = Object.freeze([
   121,
   // bnr1: Bone Rush 198 (the spinning bone and hit splat; METRONOME-only, the T2M seed 4742 decision 12 body).
   198,
-  // mtr4: Bone Club 125 (Bone Rush's spinning bone with hit splat animation 1 and ShakeMon (0, 5, 5, 1); METRONOME-only, outside the Factory catalogue).
-  125,
   // mtr2: Bubble 145 (six water bubbles and eight pops; METRONOME-only, the T2E seed 9801 decision 99 body).
   145,
-  // mtr4: Pound 1 (the Double Slap body with its hitsplat at x = 0; METRONOME-only, outside the Factory catalogue).
-  1,
-  // mtr4: Cut 15 (Aerial Ace's cutting slice and ShakeMon on the target; METRONOME-only, outside the Factory catalogue).
-  15,
-  // mtr4: Tackle 33 (the Double Slap body behind a horizontal lunge; METRONOME-only, outside the Factory catalogue).
-  33,
-  // mtr4: Strength 70 (Secret Power's Strength body, window [A, E]; METRONOME-only, outside the Factory catalogue).
-  70,
-  // mtr4: Poison Sting 40 (the needle, hit splat animation 2, ShakeMon2 and six poison bubbles; METRONOME-only, outside the Factory catalogue).
-  40,
-  // mtr4: Jump Kick 26 (the Hi Jump Kick foot and hitsplat behind a horizontal lunge, ShakeMon on the target; METRONOME-only, outside the Factory catalogue).
-  26,
-  // mtr4: Poison Powder 77 (the Sleep Powder particle body on the poison_powder palette after 7 idle rows; METRONOME-only, outside the Factory catalogue).
-  77,
-  // mtr4: Horn Attack 30 (Headbutt's bow and impact with the Horn Hit sprite stretching the middle of the script; METRONOME-only, outside the Factory catalogue).
-  30,
   // mtr3: Bide 117 set-up turn (red blend cycle and ShakeMon2 on the attacker; METRONOME-only, the T2E seed 9801 decision 110 body).
   117,
   // mtr2: Mud Sport 300 (the Splash hops and the thrown mud; METRONOME-only, the T2E seed 9842 decision 5 body).
@@ -486,8 +468,6 @@ export const LIVE_MOVE_OPPONENT_SHADOW_ROW: Readonly<Record<number, number>> = O
     76, 217, 236, 250,
     // multihit batch (multihit-shadow-rows.json): every hit window starts at its own activation.
     3, 4, 167,
-    // mtr4 (issue142-shadow-rows.json): window starts at the activation row.
-    1, 15, 30, 33, 40, 70,
     // stg107 (docs/stg107-struggle.md): Struggle's window starts at activation (elevated GOLBAT target: 200 px at age 0 otherwise).
     165,
     // anchor4 batch (issue142-shadow-rows-extra.json): every window starts at activation (Earthquake: age 0 is the activation frame).
@@ -1341,7 +1321,6 @@ function liveMoveAnimationDurationOf(
     case 145: return 250; // mtr2: first window row through the first inactive row; idle 10 + live 250 = the ROM's gAnimScriptActive length (259) + 1.
     case 117: return (request.turn & 1) === 0 ? 64 : null; // mtr3: BideSetUp, first window row through the first inactive row; idle 1 + live 64 = the ROM's gAnimScriptActive length (64) + 1. The odd (unleash) turn is not adapted.
     case 300: return 230; // mtr2: first window row through the first inactive row; idle 3 + live 230 = the ROM's gAnimScriptActive length (232) + 1.
-    case 125: return 34; // mtr4: first bone row through the first inactive row; idle 10 + live 34 = the ROM's gAnimScriptActive length (43) + 1.
     case 198: return 41; // bnr1: first bone row through the first inactive row; idle 10 + live 41 = the ROM's gAnimScriptActive length (50) + 1.
     case 121: return 97; // egb1: first egg row through the first inactive row; idle 7 + live 97 = the ROM's gAnimScriptActive length (103) + 1.
     case 128: return 28; // clp1: first jaw row through inactive cleanup; idle 10 + live 28 = the ROM's gAnimScriptActive length (37) + 1.
@@ -1397,13 +1376,7 @@ function liveMoveAnimationDurationOf(
     case 114: return 202; // Haze's FadeToBg/fog restore through cleanup.
     case 151: return ACID_ARMOR_FIRST_INACTIVE_AGE + 1;
     case 154: return FURY_SWIPES_LAST_BODY_AGE + 1;
-    case 33: return 42; // mtr4: Tackle, window [A, E].
-    case 26: return 44; // mtr4: Jump Kick, S window (idle 10 + live 44 = the ROM's gAnimScriptActive length 53 + 1).
-    case 77: return 190; // mtr4: Poison Powder, S window (idle 7 + live 190 = the ROM's gAnimScriptActive length 196 + 1).
-    case 40: return 113; // mtr4: Poison Sting, window [A, E] (script length 112 + 1).
-    case 30: return 61; // mtr4: Horn Attack, window [A, E] (script length 60 + 1).
-    case 15: return 43; // mtr4: Cut, window [A, E].
-    case 3: case 1: return 34; // Double Slap per-hit accepted window (mtr4: Pound's body is the same 34 rows).
+    case 3: return 34; // Double Slap per-hit accepted window.
     case 4: case 167: return 37; // Comet Punch / Triple Kick per-hit accepted window.
     case 156: return REST_FRAME_COUNT;
     case 158: return 107; // Hyper Fang restorebg fade through cleanup.
@@ -1459,7 +1432,7 @@ function liveMoveAnimationDurationOf(
       return request.turn === 0
         ? BRICK_BREAK_NORMAL_FRAME_COUNT
         : BRICK_BREAK_SHATTERED_FRAME_COUNT;
-    case 290: case 70: return 102; // Factory Secret Power -> Strength complete body (mtr4: Strength 70 is the same body).
+    case 290: return 102; // Factory Secret Power -> Strength complete body.
     case 302: return NEEDLE_ARM_FRAME_COUNT;
     case 257: return 168; // Heat Wave source body through cleanup.
     case 281: return YAWN_CLEANUP_AGE + 1;
@@ -2236,25 +2209,16 @@ export function liveMoveAnimationPresentationProven(
         },
       } }, target, fieldProfile };
       break;
-    case 30:
-      config = { move: "HEADBUTT", hornAttack: true, attacker: { ...attacker, geometry: {
-        ...attacker.geometry, animationCenter: {
-          x: attacker.geometry.spriteCorner.x + 32, y: attacker.geometry.spriteCorner.y + 32,
-        },
-      } }, target, fieldProfile };
-      break;
     case 34: config = { move: "BODY_SLAM", attacker, target, fieldProfile }; break;
     case 36: config = { move: "TAKE_DOWN", attacker, target, fieldProfile }; break;
     case 38: config = { move: "DOUBLE_EDGE", attacker, target, fieldProfile }; break;
     case 39: config = { move: "TAIL_WHIP", attacker, target, fieldProfile }; break;
-    case 40: config = { move: "POISON_STING", attacker, target, fieldProfile }; break;
     case 41: config = { move: "TWINEEDLE", attacker, target, fieldProfile }; break;
     case 42: config = { move: "PIN_MISSILE", attacker, target, fieldProfile }; break;
     case 43: config = { move: "LEER", attacker, target, fieldProfile }; break;
     case 44: config = { move: "BITE", attacker, target, fieldProfile }; break;
     case 121: config = { move: "EGG_BOMB", attacker, target, fieldProfile }; break;
     case 198: config = { move: "BONE_RUSH", attacker, target, fieldProfile, moveTurn: request.turn }; break;
-    case 125: config = { move: "BONE_RUSH", attacker, target, fieldProfile, moveTurn: request.turn, club: true }; break;
     case 128: config = { move: "CLAMP", attacker, target, fieldProfile }; break;
     case 47: config = { move: "SING", attacker, target, fieldProfile }; break;
     case 48: config = { move: "SUPERSONIC", attacker, target, fieldProfile }; break;
@@ -2393,7 +2357,6 @@ export function liveMoveAnimationPresentationProven(
     case 66: config = { move: "SUBMISSION", attacker, target, fieldProfile }; break;
     case 67: config = { move: "LOW_KICK", attacker, target, fieldProfile }; break;
     case 68: config = { move: "COUNTER", attacker, target, fieldProfile }; break;
-    case 77: config = { move: "SLEEP_POWDER", attacker, target, fieldProfile, poisonPowder: true as const }; break;
     case 78: config = { move: "STUN_SPORE", attacker, target, fieldProfile }; break;
     case 79: config = { move: "SLEEP_POWDER", attacker, target, fieldProfile }; break;
     case 83: config = { move: "FIRE_SPIN", attacker, target, fieldProfile, ...(request.turnTrapBody === true ? { body: "turn-trap" as const } : {}) }; break;
@@ -2460,12 +2423,6 @@ export function liveMoveAnimationPresentationProven(
     }
     case 122: config = { move: "LICK", attacker, target, fieldProfile }; break;
     case 131: config = { move: "SPIKE_CANNON", attacker, target, fieldProfile }; break;
-    case 26:
-      config = {
-        move: "HI_JUMP_KICK", attacker, target, fieldProfile, jumpKick: true as const,
-        targetInitialX2: liveBattlerAnchors(target.geometry.side, art, battlerX2Input).frontIdleRest.x2,
-      };
-      break;
     case 136:
       config = {
         move: "HI_JUMP_KICK", attacker, target, fieldProfile,
@@ -2478,9 +2435,6 @@ export function liveMoveAnimationPresentationProven(
     case 151: config = { move: "ACID_ARMOR", attacker, target, fieldProfile }; break;
     case 154: config = { move: "FURY_SWIPES", attacker, target, fieldProfile }; break;
     case 3: config = { move: "DOUBLE_SLAP", attacker, target, fieldProfile, moveTurn: request.turn }; break;
-    case 15: config = { move: "CUT", attacker, target, fieldProfile }; break;
-    case 33: config = { move: "DOUBLE_SLAP", attacker, target, fieldProfile, moveTurn: 0, tackle: true }; break;
-    case 1: config = { move: "DOUBLE_SLAP", attacker, target, fieldProfile, moveTurn: 0, hitOffsetX: 0 }; break;
     case 4:
       // cometPunchAtAge's opponent-route hitsplat offset (0, not the script's -8) is relative to
       // the unshifted OBJ center, not the player-side +8 Y_PIC_OFFSET point.
@@ -2603,7 +2557,7 @@ export function liveMoveAnimationPresentationProven(
         attacker, target, fieldProfile,
       };
       break;
-    case 290: case 70: config = { move: "SECRET_POWER", attacker, target, fieldProfile }; break;
+    case 290: config = { move: "SECRET_POWER", attacker, target, fieldProfile }; break;
     case 302: config = { move: "NEEDLE_ARM", attacker, target, fieldProfile }; break;
     case 281:
       config = {
