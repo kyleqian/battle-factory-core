@@ -8,10 +8,13 @@ import { liveView, type Fixture } from "../../tools/integration/liveAdapterFrame
 
 // mtr6: METRONOME-only live bodies outside the historical 276 (mtr6 additions). Dense ROM proof per move: tools/integration/fixtures/mtr6-<name>-live-receipt.json
 // (every row 0 px, both orientations, two fresh runs each).
-interface Mtr6Move { name: string; id: number; status: string; config: string; rows: number }
+interface Mtr6Move { name: string; id: number; status: string; config: string; rows: number | readonly [number, number] }
+/** `rows` is one count, or [player-attacker, opponent-attacker] when the body is one row longer on one side. */
+const rowsFor = (move: Mtr6Move, attacker: 0 | 1): number => (typeof move.rows === "number" ? move.rows : move.rows[attacker]);
 const MOVES: readonly Mtr6Move[] = [
   { name: "scratch", id: 10, status: "MOVE_SCRATCH", config: "SCRATCH", rows: 26 },
   { name: "vinewhip", id: 22, status: "MOVE_VINE_WHIP", config: "VINE_WHIP", rows: 28 },
+  { name: "meditate", id: 96, status: "MOVE_MEDITATE", config: "MEDITATE", rows: [118, 117] },
   { name: "sharpen", id: 159, status: "MOVE_SHARPEN", config: "SHARPEN", rows: 288 },
   { name: "constrict", id: 132, status: "MOVE_CONSTRICT", config: "CONSTRICT", rows: 79 },
 ];
@@ -25,7 +28,7 @@ describe.each(MOVES)("mtr6 live $name ($id) body adapter", (move) => {
 
   it("is registered, has the receipted duration on both sides and an outside-catalogue status entry", () => {
     expect(LIVE_MOVE_ANIMATION_IDS as readonly number[]).toContain(move.id);
-    for (const attacker of [0, 1] as const) expect(liveMoveAnimationDuration(request(move.id, attacker))).toBe(move.rows);
+    for (const attacker of [0, 1] as const) expect(liveMoveAnimationDuration(request(move.id, attacker))).toBe(rowsFor(move, attacker));
     const status = JSON.parse(readFileSync("docs/animation-integration-live-status.json", "utf8"));
     expect((status.implementedAdapters as { id: number }[]).map((e) => e.id)).toContain(move.id);
     expect(status.outsideCatalogueLiveBodies).toMatchObject({ [move.status]: { id: move.id, state: "live" } });
@@ -34,7 +37,8 @@ describe.each(MOVES)("mtr6 live $name ($id) body adapter", (move) => {
   it("covers both orientations with a clean two-fresh-run ROM receipt", () => {
     expect(FIXTURES).toHaveLength(2);
     for (const name of FIXTURES) {
-      expect(receipt[name]).toMatchObject({ rows: move.rows, exactRows: move.rows, residualPixels: 0, expectedDuration: move.rows, freshRuns: 2, identical: true });
+      const rows = rowsFor(move, name.includes("player-surskit-opponent-onix") ? 0 : 1);
+      expect(receipt[name]).toMatchObject({ rows, exactRows: rows, residualPixels: 0, expectedDuration: rows, freshRuns: 2, identical: true });
       expect(receipt[name].frames.every((f: unknown[]) => f[2] === 0)).toBe(true);
     }
   });

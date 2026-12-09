@@ -892,6 +892,12 @@ import {
 import { cutAtDisplayAge, type CutState } from "./cut.ts";
 import { constrictAtAge, CONSTRICT_IDLE_LEAD_ROWS, type ConstrictState } from "./constrict.ts";
 import { sharpenAtAge, SHARPEN_IDLE_LEAD_ROWS, type SharpenState } from "./sharpen.ts";
+import {
+  meditateAtAge,
+  meditateY2FromYScale,
+  MEDITATE_STRETCH_DISPLAY_LAG,
+  type MeditateState,
+} from "./meditate.ts";
 import { vineWhipAtAge, VINE_WHIP_IDLE_LEAD_ROWS, type VineWhipState } from "./vineWhip.ts";
 import { scratchAtAge, SCRATCH_IDLE_LEAD_ROWS, type ScratchState } from "./scratch.ts";
 import {
@@ -4343,6 +4349,16 @@ export interface SceneOnSharpenConfig {
   readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
 }
 
+/** mtr6: Meditate (96), a METRONOME-only body made live. */
+export interface SceneOnMeditateConfig {
+  readonly move: "MEDITATE";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+  /** Attacker `MON_PIC_HEIGHT - 2*yDelta` (SetBattlerSpriteYOffsetFromYScale's var). */
+  readonly battlerHeight: number;
+}
+
 /** mtr6: Vine Whip (22), a METRONOME-only body made live. */
 export interface SceneOnVineWhipConfig {
   readonly move: "VINE_WHIP";
@@ -4727,6 +4743,7 @@ export type SceneOnMoveConfig =
   | SceneOnScratchConfig
   | SceneOnVineWhipConfig
   | SceneOnSharpenConfig
+  | SceneOnMeditateConfig
   | SceneOnCometPunchConfig
   | SceneOnCrabHammerConfig
   | SceneOnDoubleEdgeConfig
@@ -6025,6 +6042,31 @@ export function sceneOnSharpenView(state: SceneOnMovePresentationState): SceneOn
   return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...sharpenAtAge(state.age + SHARPEN_IDLE_LEAD_ROWS) };
 }
 
+export interface SceneOnMeditateView extends MeditateState {
+  readonly age: number;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly displayedStretch: MeditateState["stretch"];
+  readonly displayedY2: number;
+  readonly displayedBgPaletteAge: number;
+}
+
+export function sceneOnMeditateView(state: SceneOnMovePresentationState): SceneOnMeditateView {
+  if (state.config.move !== "MEDITATE") throw new Error(`expected MEDITATE presentation, got ${state.config.move}`);
+  const playerAttacker = state.config.attacker.geometry.side === "player";
+  const age = state.age;
+  const displayedStretch = meditateAtAge(age - MEDITATE_STRETCH_DISPLAY_LAG, playerAttacker).stretch;
+  return {
+    age: state.age,
+    attacker: state.config.attacker,
+    target: state.config.target,
+    ...meditateAtAge(age, playerAttacker),
+    displayedStretch,
+    displayedY2: displayedStretch ? meditateY2FromYScale(displayedStretch.yScale, state.config.battlerHeight) : 0,
+    displayedBgPaletteAge: age - 1,
+  };
+}
+
 export interface SceneOnVineWhipView extends VineWhipState {
   readonly age: number;
   readonly attacker: SceneOnPresentationBattler;
@@ -6958,6 +7000,7 @@ export function createSceneOnMovePresentation<
   | SceneOnScratchConfig
   | SceneOnVineWhipConfig
   | SceneOnSharpenConfig
+  | SceneOnMeditateConfig
   | SceneOnCometPunchConfig
   | SceneOnCrabHammerConfig
   | SceneOnDoubleEdgeConfig

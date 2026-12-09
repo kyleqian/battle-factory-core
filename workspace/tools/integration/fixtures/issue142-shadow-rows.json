@@ -2,11 +2,11 @@
  "schema": "issue142-shadow-rows/v1",
  "generated": "tools/integration/issue142ShadowRows.ts",
  "summary": {
-  "rows": 274,
+  "rows": 276,
   "needsFix": 128,
   "wronglyDrawn": 6,
   "alreadyCorrect": 52,
-  "notInWindow": 94,
+  "notInWindow": 96,
   "unresolved": 0,
   "needsFixIds": [
    5,
@@ -10950,6 +10950,64 @@
     "windowKind": "denseWindow",
     "body": "normal",
     "added": "mtr6: Sharpen joins the table"
+   }
+  },
+  {
+   "id": 96,
+   "move": "MOVE_MEDITATE",
+   "orientation": "player",
+   "duration": 118,
+   "activationFrame": 71,
+   "windowStart": 73,
+   "ageOffset": 0,
+   "shadowRow": -2,
+   "inWindow": false,
+   "offsetWindowStartMinusActivation": 2,
+   "drawnRows": [],
+   "partialRows": [],
+   "currentlyDrawn": null,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/meditate-player-surskit-opponent-onix.json",
+    "activation": "mtr6 (docs/aud251-s11-scoreboard-refresh.md \"mtr6\"): idle lead 2 before the dense window",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "mtr6: Move_Meditate joins the table"
+   }
+  },
+  {
+   "id": 96,
+   "move": "MOVE_MEDITATE",
+   "orientation": "opponent",
+   "duration": 117,
+   "activationFrame": 75,
+   "windowStart": 77,
+   "ageOffset": 0,
+   "shadowRow": -2,
+   "inWindow": false,
+   "offsetWindowStartMinusActivation": 2,
+   "drawnRows": [],
+   "partialRows": [],
+   "currentlyDrawn": null,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/meditate-opponent-surskit-player-onix.json",
+    "activation": "mtr6 (docs/aud251-s11-scoreboard-refresh.md \"mtr6\"): idle lead 2 before the dense window",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "mtr6: Move_Meditate joins the table"
    }
   }
  ]
