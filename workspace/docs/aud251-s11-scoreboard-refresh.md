@@ -939,3 +939,46 @@ PAPERCUT: `src/engine/battleResolutionPresentation.ts` has an unused `WISH_HEAL_
 PAPERCUT: the Morning Sun direct lab needs a damaged user (`OTHER_LEVELS = {"morningsun": 51}` in `mvs1Labs.py`), and its clock differs from the T2E Metronome route by 2 rows.
 PAPERCUT: `ANIM_SOUND_BLOCKERS_BY_MOVE` lists only unmodelled-lifetime blockers, not `waitsound` gates, so the reason a variant stays gated has to be read from the extractor.
 PAPERCUT: the importer set over 53 files is 1,009 test files (41 batches) and needs several 600 s tool slices; `importers --changed` from a worktree needs `--relative`.
+
+## mix3 (ts lane worker, 2026-12-08): weather-tick residual, White Herb +5, Bide set-up next action; 4 rules, Scene ON / OFF presentation timing only
+
+Base `15e685e36`. Commits: `5532ab63f` (player charge-print hold -> locked strike turn lead; narrowed by `e7deaf409`), `aafca6b8a` (Heal Bell tail before the end-turn Hail tick), `4829de614` (White Herb after a stat-drop move's own print; Scene OFF half removed again by `cf4bf79ec`), `d5b29c54c` (Scene ON action after Bide's set-up turn). All four are scene-independent source mechanisms in the existing lead chains except the Bide one (ON only; the OFF direct lab was already within +-1).
+
+### Rules, ROM labs, before -> after (`labCompare.sh --match-damage`, mass = sum of |ENG - ROM| rows)
+
+| Rule | Lead | Source mechanism | Labs | Before -> after |
+|---|---|---|---|---|
+| Dig charge then Hail tick (`5532ab63f`, `e7deaf409`) | 9: T2O 4669 d4 (+3) | the charge print's 3-row after-action hold (`CHARGE_TURN_PLAYER_AFTER_ACTION_HOLD_ROWS`) belongs to the locked strike turn's lead, not before `BattleScript_DamagingWeatherContinues` | mix3-dighail-plr-on, -plr-ss-on (+ foe, OFF) | mass 47 -> 14, 56 -> 14 (tick row exact; the strike turn keeps -1, D4) |
+| Heal Bell then end-turn Hail tick (`aafca6b8a`) | 9: T2E 4180 d3 (-3) | `HEAL_BELL_TAIL_ROWS` = 4 (hbt1) also precedes the end-turn weather tick | mix3-healbellhail-on / -off | ON 48 -> 0, OFF 8 -> 0 |
+| White Herb after `BattleScript_StatDownPrintString` (`4829de614`) | 3: T2I 8561 d3, T2E 7662 d5 (+5) | `WhiteHerbRet` runs 6 rows (not 5) after the drop print; Scene OFF early rows 6 (`heldItemAfterStatDropPrintOffEarlyRows`) | mix3-herb-tw-foe-on/off, mix3-herb-tw-plr-on/off | ON foe 25 -> 0, ON plr 30 -> 0 (Scene OFF labs foe 6 -> 0, plr 18 -> 0 at `4829de614`, then reverted, see score9) |
+| Bide set-up turn, next action (`d5b29c54c`) | 2: Metronome-route residual | the action after Bide's set-up turn opens 16 rows after the animation (ON) | mix3-bide-direct-on, mtr1-s439-on (Metronome route, ROM seed 439) | print mass 56 -> 2 (direct), 43 -> 2 (route); the lab's SE 152 was already exact (243 / 252) |
+
+Tier-1 tests: `tests/mix3PlayerChargeTick.test.ts`, `mix3HealBellTick.test.ts`, `mix3StatDownWhiteHerb.test.ts`, `mix3BideNextAction.test.ts` (each pins the lead and its ROM row and fails without its rule). Labs built by `tools/integration/mix3/mklabs.py` (`tools/battle-lab/mix3-*.json`, `mtr1-s439-on.json`).
+
+`e7deaf409`: the census of `d5b29c54c` found seed 14 (ON, a message hold -3): the hold-skip fired when the Hail tick was followed by an in-segment next action (no next segment to receive the 3 rows). `nextMessageIsDamagingWeatherTick` now requires no later USEDMOVE message in the events, i.e. the tick ends the segment. Seed 14 is identical to base afterwards.
+
+### score9 (all 21 default corpora, both scenes, T2H not scored): `mix3` on `e7deaf409` vs `--base base-15e685e36`
+
+0 missing / 0 extra in every cell. Scene ON mass (all rest +0): T2E 3,362 -> 3,293 (-69), T2O -33, T2V -25, T2X -8, T2I -5, T2J -2; tuning total ON 33,808 -> 33,666 (-142, exact +~42). Scene OFF: T2E 666 -> 662 (-4, Heal Bell tail); **T2I OFF 312 -> 330 (+18) is the only worse cell**: seed 8561 alone (the cited T2I 8561 d3 window): the Scene OFF White Herb early-rows (6) moved the herb's print AND every row after it by -6 (SE 14 / cry 124 / SE 16 at engine 2544 / 2788 / 2854, ROM 2575 / 2819 / 2885, offset -25 -> -31) while the ROM's following rows do not move; the OFF labs only compare the print, so they did not show it. Narrowed in `cf4bf79ec`: the OFF branch for StatDownPrintString + WhiteHerbRet is removed (the function returns 0 again as on base, so T2I OFF is back to the base code path; **not re-scored**: the score9 run takes ~55 min and the session cap did not allow a second one; the removed branch is the only OFF difference). The Scene ON half stays (ON T2I -5, T2E -69 incl. the Bide rule).
+
+Evidence: `.integration/evidence/score9/mix3/` (snapshot `e7deaf409`, srcTree `e2e782d3b1d3f6f32ad2f56d1788af79dbca88a9`), `.integration/evidence/mix3/`.
+
+### Census 0..199, both scenes, final `cf4bf79ec` vs `15e685e36`
+
+`.integration/evidence/mix3/census/` (tree copies deleted). ON: eventsDigest + error identical 200 / 200, 0 changed battles, 63,866 commands; OFF: identical 200 / 200, 62,468 commands, 0 changed; soundDigest changed on 0 seeds in both. (The earlier run at `d5b29c54c` found ON seed 14 -3; fixed by `e7deaf409`.)
+
+### Tests
+
+- Named set (randomRoundSoak*, sub157, iu120, liveFaithfulTimingAdapters, sa125, land97IdleLeadRows, liveShadowRows, playableContactAnimationLifecycle + the four mix3 tests): 20 files / 302 tests pass on `e7deaf409`; the four mix3 tests + bsr3* + wbh1 re-run green on `cf4bf79ec` (20 tests).
+- Importer set `importers.sh run --changed 15e685e36` (319 files, 13 batches of 25): all PASS on `e7deaf409`; no trajectory pin needed re-pinning.
+- `npm run typecheck` clean (rc 0, the TS6133 papercut is gone); `npm run test:gate` 361 files / 2,851 tests pass; `npm run test:smoke` 8 files / 448 tests pass.
+
+### Left
+
+- T2J 4456 d5 (sleep icon then the Sandstorm tick: lab reproduces print -2 / tick -3; suspect `STATUS_ANIMATION_ADDED_ROWS.SLP`, not safely changeable) and T2L 1489 d13 (confusion head then the foe's Dig charge: no lab).
+- Scene OFF White Herb after a stat-drop print: print is +6 in the labs but the rows after the herb must not move; needs a lab that records the next action (the herb's own hold is 6 longer, not shorter) before any OFF rule.
+- T2I 1185 d19 (not separately verified), the Morning Sun route -2 (no ROM seed calling 234 in ~140 seeds scanned), Bubble / Mud Sport in T2E (no route labs), the Bide unleash turn and the remaining BideStoringEnergy +2 / +1, and Scene OFF for the Bide rule (direct lab within +-1).
+
+PAPERCUT: `importers.sh run` over 319 files needs ~25 min; the tool's 600 s foreground limit moves it to the background (the run continues, resumable with `--retry-failed`).
+PAPERCUT: `rst197CensusDelta.py` and `lsd194Census.sh` need the `<dir>/<scene>-<commit>` layout spelled out; no `--help` text names it.
+PAPERCUT: the lab comparator only checks the lab's own rows, so a rule that shifts the rows after a lab's last event (the OFF herb) is invisible until score9; a `--tail` check would catch it.
