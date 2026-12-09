@@ -86,6 +86,6 @@ describe("trn178: the Scene OFF action-transition pause", () => {
     const on = ["off108-bulk-up-ply-primeape-onix", "off108-sand-attack-ply-primeape-snorlax", "off108-protect-ply-primeape-onix",
       "off108-rest-ply-snorlax-onix"].map((name) => evaluate(name, "on").residual);
     // ont193 (docs/ont193-scene-on-tails.md): the script tail closes Bulk Up, Sand-Attack and Protect to 0; Rest (synthetic route) -3 -> -14 (hpf2, hpd1-hp-hold.md: the heal / hit hp lengths are the ROM's now, bars 15 rows here vs the ROM lab's 8; a model value, as in trn181ActionTransitionOn).
-    expect(on).toEqual([0, 0, 0, -1]); // fx1: -14 before mtr4 made the route's foe Tackle a live body (+13 rows)
+    expect(on).toEqual([0, 0, 0, 7]); // fx1: -14 before mtr4 made the route's foe Tackle a live body (+13 rows), -1 with it; mtr5: +8 (Tackle's shape-A hit tail) -> +7 = the route's 15-row hit bar against the ROM lab's 8
   });
 });
