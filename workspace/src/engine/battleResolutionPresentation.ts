@@ -4918,6 +4918,8 @@ const PRS1_SHAPE_A_MOVE_IDS: ReadonlySet<number> = new Set([217]);
 const RCP6_SHAPE_A_MOVE_IDS: ReadonlySet<number> = new Set([63]);
 // mtr5: the Metronome-reachable hit bodies of mtr4's live adapters join the plain-hit shape-A class (lead = the kernel counter, gap 4, hit tail 6 - pre - post): Pound 1, Cut 15, Tackle 33, Poison Sting 40, Strength 70, Bone Club 125, Horn Attack 30, Jump Kick 26.
 const MTR5_SHAPE_A_MOVE_IDS: ReadonlySet<number> = new Set([1, 15, 33, 40, 70, 125, 30, 26]);
+// mtr6: the Metronome-reachable hit bodies of mtr6's live adapters join the plain-hit shape-A class: Constrict 132.
+const MTR6_SHAPE_A_MOVE_IDS: ReadonlySet<number> = new Set([132]);
 /**
  * msc1: the shape-A multi-hit bodies (every hit) move their audible SEs with the presented lead: the table clock (calibrated on a 7-row lead) is shifted by `lead - 6`, so the SE is
  * emitted 1 tick after its stamped ROM row, as the hit / effectiveness SE is (`MHS1_BODY_SOUND_TICK_LEAD`, `USED_MOVE_SOUND_LEAD`). Before, the stamp alone carried the `lead - 7` and play heard
@@ -4966,7 +4968,7 @@ export function lse2BodySoundAgeShift(moveId: number, bodyLeadFrames: number | u
 export type BodyLeadRule = "lead-table" | "shape-a" | "status-tail" | "lse2" | "s-lead" | "gap-print" | "lead-only" | "c-lead";
 const BODY_LEAD_RULE: ReadonlyMap<number, BodyLeadRule> = new Map<number, BodyLeadRule>([
   ...HPD4_BODY_LEAD_MOVE_IDS.map((id): [number, BodyLeadRule] => [id, "lead-table"]),
-  ...[...HPD8_SHAPE_A_MOVE_IDS, ...LEAD2_SHAPE_A_MOVE_IDS, ...LEAD3_SHAPE_A_MOVE_IDS, ...LSE4_SHAPE_A_MOVE_IDS, ...HIT1_SHAPE_A_MOVE_IDS, ...HSW1_SHAPE_A_MOVE_IDS, ...MHS1_SHAPE_A_MOVE_IDS, ...WFB1_SHAPE_A_MOVE_IDS, ...RMP1_SHAPE_A_MOVE_IDS, ...FLC1_SHAPE_A_MOVE_IDS, ...PFT1_SHAPE_A_MOVE_IDS, ...PRS1_SHAPE_A_MOVE_IDS, ...RCP6_SHAPE_A_MOVE_IDS, ...MTR5_SHAPE_A_MOVE_IDS].map((id): [number, BodyLeadRule] => [id, "shape-a"]),
+  ...[...HPD8_SHAPE_A_MOVE_IDS, ...LEAD2_SHAPE_A_MOVE_IDS, ...LEAD3_SHAPE_A_MOVE_IDS, ...LSE4_SHAPE_A_MOVE_IDS, ...HIT1_SHAPE_A_MOVE_IDS, ...HSW1_SHAPE_A_MOVE_IDS, ...MHS1_SHAPE_A_MOVE_IDS, ...WFB1_SHAPE_A_MOVE_IDS, ...RMP1_SHAPE_A_MOVE_IDS, ...FLC1_SHAPE_A_MOVE_IDS, ...PFT1_SHAPE_A_MOVE_IDS, ...PRS1_SHAPE_A_MOVE_IDS, ...RCP6_SHAPE_A_MOVE_IDS, ...MTR5_SHAPE_A_MOVE_IDS, ...MTR6_SHAPE_A_MOVE_IDS].map((id): [number, BodyLeadRule] => [id, "shape-a"]),
   ...[...STA5_STATUS_BODY_TAIL_ROWS.keys()].map((id): [number, BodyLeadRule] => [id, "status-tail"]),
   ...[...LSE2_BODY_LEAD_MOVE_IDS].map((id): [number, BodyLeadRule] => [id, "lse2"]),
   ...[...LEAD4_S_LEAD_MOVE_IDS].map((id): [number, BodyLeadRule] => [id, "s-lead"]),

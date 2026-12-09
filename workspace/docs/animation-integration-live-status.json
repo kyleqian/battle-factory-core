@@ -3788,6 +3788,18 @@
       "remaining": [
         "Substitute-doll cells, shiny battlers, and species other than the SURSKIT / ONIX pair"
       ]
+    },
+    {
+      "move": "MOVE_CONSTRICT",
+      "id": 132,
+      "sourceFieldEvidence": "../tools/compare/fixtures/constrict-player-surskit-opponent-onix.json",
+      "liveEvidence": [
+        "Constrict 132 (METRONOME-only): the Status_BindWrap tendril x4 (two squeezes, restart gap 2) with ShakeMon2 on the target, S window after 4 idle lead rows, 79 rows; presentation only",
+        "ROM: a SURSKIT carrier (all slots CONSTRICT) against ONIX, both orientations, fresh direct-mGBA poisonFangProbe.py 132 twice (digests identical): tools/compare/fixtures/constrict-{player-surskit-opponent-onix,opponent-surskit-player-onix}.json, every row 0 px through the production live renderer (tools/integration/fixtures/mtr6-constrict-live-receipt.json)"
+      ],
+      "remaining": [
+        "none for the body; the script SEs play through the live adapter (mvs1-constrict-*-on)"
+      ]
     }
   ],
   "fallback": "Unadapted MOVE_ANIMATION requests retain a bounded presentation pause, with no generic visual substitution and no playable-exact credit.",
@@ -3949,6 +3961,14 @@
       "outsideCatalogue": true,
       "requiredBy": "none: a METRONOME-only body made live (docs/aud251-s11-scoreboard-refresh.md mtr4); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
       "note": "Live adapter outside the historical 276 accepted catalogue moves: in implementedAdapters / LIVE_MOVE_ANIMATION_IDS and implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
+    },
+    "MOVE_CONSTRICT": {
+      "id": 132,
+      "required": false,
+      "state": "live",
+      "outsideCatalogue": true,
+      "requiredBy": "none: a METRONOME-only body made live (docs/aud251-s11-scoreboard-refresh.md mtr6); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
+      "note": "Live adapter outside the historical 276 accepted catalogue moves: in implementedAdapters / LIVE_MOVE_ANIMATION_IDS and implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
     }
   },
   "outsideCatalogueFaithfulRandomBodies": {
@@ -4067,7 +4087,7 @@
     }
   },
   "newSnapshotReadiness": "animation-integration-merged-readiness.json",
-  "implementedCount": 252,
+  "implementedCount": 253,
   "playableExactCount": 0,
   "claimBoundary": "Implemented means the ordinary queue renders a current-field body and resumes. It does not grant whole-battle timing or arbitrary-history framebuffer exactness.",
   "faithfulRandomCount": 14,

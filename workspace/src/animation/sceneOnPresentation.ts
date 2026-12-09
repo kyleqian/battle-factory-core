@@ -890,6 +890,7 @@ import {
   type DoubleSlapState,
 } from "./doubleSlap.ts";
 import { cutAtDisplayAge, type CutState } from "./cut.ts";
+import { constrictAtAge, CONSTRICT_IDLE_LEAD_ROWS, type ConstrictState } from "./constrict.ts";
 import {
   cometPunchAtAge,
   type CometPunchMoveTurn,
@@ -4331,6 +4332,14 @@ export interface SceneOnCutConfig {
   readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
 }
 
+/** mtr6: Constrict (132), a METRONOME-only body made live. */
+export interface SceneOnConstrictConfig {
+  readonly move: "CONSTRICT";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+}
+
 /** The real multi-hit controller supplies moveTurn; this seam only selects its visual branch. */
 export interface SceneOnDoubleSlapConfig {
   readonly move: "DOUBLE_SLAP";
@@ -4687,6 +4696,7 @@ export type SceneOnMoveConfig =
   | SceneOnTripleKickConfig
   | SceneOnDoubleSlapConfig
   | SceneOnCutConfig
+  | SceneOnConstrictConfig
   | SceneOnCometPunchConfig
   | SceneOnCrabHammerConfig
   | SceneOnDoubleEdgeConfig
@@ -5974,6 +5984,12 @@ export interface SceneOnCutView extends CutState {
   readonly target: SceneOnPresentationBattler;
 }
 
+export interface SceneOnConstrictView extends ConstrictState {
+  readonly age: number;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+}
+
 export interface SceneOnDoubleSlapView extends DoubleSlapState {
   readonly age: number;
   readonly attacker: SceneOnPresentationBattler;
@@ -6875,6 +6891,7 @@ export function createSceneOnMovePresentation<
   | SceneOnTripleKickConfig
   | SceneOnDoubleSlapConfig
   | SceneOnCutConfig
+  | SceneOnConstrictConfig
   | SceneOnCometPunchConfig
   | SceneOnCrabHammerConfig
   | SceneOnDoubleEdgeConfig
@@ -11697,6 +11714,11 @@ export function sceneOnTripleKickView(
 export function sceneOnCutView(state: SceneOnMovePresentationState): SceneOnCutView {
   if (state.config.move !== "CUT") throw new Error(`expected CUT presentation, got ${state.config.move}`);
   return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...cutAtDisplayAge(state.age) };
+}
+
+export function sceneOnConstrictView(state: SceneOnMovePresentationState): SceneOnConstrictView {
+  if (state.config.move !== "CONSTRICT") throw new Error(`expected CONSTRICT presentation, got ${state.config.move}`);
+  return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...constrictAtAge(state.age + CONSTRICT_IDLE_LEAD_ROWS) };
 }
 
 export function sceneOnDoubleSlapView(

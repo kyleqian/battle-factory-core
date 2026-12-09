@@ -1208,6 +1208,7 @@ import {
   sceneOnTripleKickView,
   sceneOnDoubleSlapView,
   sceneOnCutView,
+  sceneOnConstrictView,
   sceneOnCometPunchView,
   sceneOnThrashView,
   sceneOnThrashDisplayedTargetOffset,
@@ -55100,6 +55101,40 @@ export function renderSceneOnMovePresentation(
         99,
       );
     }
+    }
+    return;
+  }
+
+  if (state.config.move === "CONSTRICT") {
+    // mtr6: live-field only (METRONOME-only body; no staged acceptance pair).
+    if (!liveField) throw new Error("CONSTRICT is a live-field presentation");
+    const view = sceneOnConstrictView(state);
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const targetIdle = view.target.geometry.side === "opponent"
+      ? sceneOnBattlerFrontIdleRest(view.target)
+      : { x2: 0, y2: 0 };
+    drawTileBg(fb, battleBg.static.tileset, battleBg.static.tilemap, battleBg.palette);
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    drawSpriteSheet(
+      fb, targetArt.tileset, targetArt.palette,
+      view.target.geometry.spriteCorner.x + (view.targetX2 ?? targetIdle.x2),
+      view.target.geometry.spriteCorner.y + targetIdle.y2,
+    );
+    drawSpriteSheet(
+      fb, attackerArt.tileset, attackerArt.palette,
+      view.attacker.geometry.spriteCorner.x,
+      view.attacker.geometry.spriteCorner.y,
+    );
+    for (const tendril of view.tendrils) {
+      drawSpriteSheetAffineRotate(
+        fb, subTileset(tendrilsArt.tendrils.tileset, tendril.frame * 4, 4), tendrilsArt.tendrils.palette,
+        view.target.geometry.battlePositionCenter.x, view.target.geometry.battlePositionCenter.y + tendril.dy,
+        tendril.pa, 0, 0, tendril.pd, undefined, false,
+      );
     }
     return;
   }

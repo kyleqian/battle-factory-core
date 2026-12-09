@@ -2,11 +2,11 @@
  "schema": "issue142-shadow-rows/v1",
  "generated": "tools/integration/issue142ShadowRows.ts",
  "summary": {
-  "rows": 266,
+  "rows": 268,
   "needsFix": 128,
   "wronglyDrawn": 6,
   "alreadyCorrect": 52,
-  "notInWindow": 86,
+  "notInWindow": 88,
   "unresolved": 0,
   "needsFixIds": [
    5,
@@ -10718,6 +10718,64 @@
     "windowKind": "denseWindow",
     "body": "normal",
     "added": "mtr4: Jump_Kick joins the table"
+   }
+  },
+  {
+   "id": 132,
+   "move": "CONSTRICT",
+   "orientation": "player",
+   "duration": 79,
+   "activationFrame": 76,
+   "windowStart": 80,
+   "ageOffset": 0,
+   "shadowRow": -4,
+   "inWindow": false,
+   "offsetWindowStartMinusActivation": 4,
+   "drawnRows": [],
+   "partialRows": [],
+   "currentlyDrawn": null,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/constrict-player-surskit-opponent-onix.json",
+    "activation": "mtr6 (docs/aud251-s11-scoreboard-refresh.md \"mtr6\"): idle lead 4 before the dense window",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "mtr6: Constrict joins the table"
+   }
+  },
+  {
+   "id": 132,
+   "move": "CONSTRICT",
+   "orientation": "opponent",
+   "duration": 79,
+   "activationFrame": 80,
+   "windowStart": 84,
+   "ageOffset": 0,
+   "shadowRow": -4,
+   "inWindow": false,
+   "offsetWindowStartMinusActivation": 4,
+   "drawnRows": [],
+   "partialRows": [],
+   "currentlyDrawn": null,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/constrict-opponent-surskit-player-onix.json",
+    "activation": "mtr6 (docs/aud251-s11-scoreboard-refresh.md \"mtr6\"): idle lead 4 before the dense window",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "mtr6: Constrict joins the table"
    }
   }
  ]
