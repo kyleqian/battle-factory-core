@@ -1207,6 +1207,7 @@ import {
   sceneOnDoubleKickView,
   sceneOnTripleKickView,
   sceneOnDoubleSlapView,
+  sceneOnCutView,
   sceneOnCometPunchView,
   sceneOnThrashView,
   sceneOnThrashDisplayedTargetOffset,
@@ -1338,6 +1339,7 @@ import {
   type SceneOnBodySlamConfig,
   type SceneOnSlamConfig,
   type SceneOnSecretPowerConfig,
+  type SceneOnSleepPowderConfig,
   type SceneOnTwineedleConfig,
   type SceneOnPoisonStingConfig,
   type SceneOnSpikeCannonConfig,
@@ -2638,6 +2640,10 @@ const stunSporeArt = stunSporeAsset as {
 const sleepPowderArt = sleepPowderAsset as {
   powder: { tileset: Tileset; palette: RgbColor[] };
 };
+// graphics/battle_anims/sprites/poison_powder.gbapal, expanded as (v << 3) | (v >> 2).
+const POISON_POWDER_PALETTE: RgbColor[] = ([
+  0x7b00, 0x7fff, 0x7f5f, 0x7ebf, 0x7e1f, 0x7d7f, 0x7cff, 0x711a, 0x6555, 0x5d91, 0, 0, 0, 0, 0, 0,
+] as number[]).map((c) => ({ r: ((c & 31) << 3) | ((c & 31) >> 2), g: (((c >> 5) & 31) << 3) | (((c >> 5) & 31) >> 2), b: (((c >> 10) & 31) << 3) | (((c >> 10) & 31) >> 2) }));
 const hypnosisArt = hypnosisAsset as {
   goldRing: { tileset: Tileset; palette: RgbColor[] };
   politoedBack: { tileset: Tileset; palette: RgbColor[] };
@@ -20854,8 +20860,16 @@ export function renderSceneOnMovePresentation(
   }
 
   if (state.config.move === "HEADBUTT") {
-    const headbuttState =
-      state as SceneOnMovePresentationState<SceneOnHeadbuttConfig>;
+    const hornAttack = (state.config as SceneOnHeadbuttConfig).hornAttack === true;
+    const rowAge = state.age;
+    // Horn Attack (mtr4): the Horn Hit sprite (10 steps) holds BowMon's second phase, so the ROM presents the Headbutt rows warped.
+    const headbuttAge = hornAttack
+      ? (rowAge <= 29 ? Math.max(0, rowAge - 3) : rowAge <= 34 ? 26 : rowAge - 6)
+      : rowAge;
+    const headbuttState = {
+      ...(state as SceneOnMovePresentationState<SceneOnHeadbuttConfig>),
+      age: headbuttAge,
+    };
     const view = sceneOnHeadbuttView(headbuttState);
     // BuildOamBuffer and palette transfer precede the callbacks represented
     // by the reducer, so battler affine state, shake offsets, and flashing
@@ -20904,15 +20918,15 @@ export function renderSceneOnMovePresentation(
     // display sequence for args (5,0,6,1): an initial single display,
     // followed by three two-display pulses.
     const targetShakeDisplayX2 =
-      state.age === 29
-      || (state.age >= 32 && state.age <= 37
-        && Math.floor((state.age - 32) / 2) % 2 === 0)
+      headbuttAge === 29
+      || (headbuttAge >= 32 && headbuttAge <= 37
+        && Math.floor((headbuttAge - 32) / 2) % 2 === 0)
         ? 5
         : 0;
     // The simultaneous ShakeMonInPlace task uses the same OAM-before-task
     // latch: args (2,0,4,1) display three two-frame signed pulses.
-    const attackerShakeDisplayX2 = state.age >= 29 && state.age <= 34
-      ? (Math.floor((state.age - 29) / 2) % 2 === 0 ? -2 : 2)
+    const attackerShakeDisplayX2 = headbuttAge >= 29 && headbuttAge <= 34
+      ? (Math.floor((headbuttAge - 29) / 2) % 2 === 0 ? -2 : 2)
       : displayed.attackerOffset.x2;
     drawSpriteSheet(
       fb,
@@ -20922,6 +20936,19 @@ export function renderSceneOnMovePresentation(
         + targetBaselineX2 + targetShakeDisplayX2,
       view.target.geometry.spriteCorner.y,
     );
+    const hornLocal = rowAge - 25;
+    if (hornAttack && hornLocal >= 0 && hornLocal <= 8) {
+      const side = view.attacker.geometry.side === "player" ? -1 : 1;
+      const target = view.target.geometry.animationCenter;
+      const startX = target.x + side * 40, startY = target.y - side * 20;
+      const dxQ7 = Math.trunc((-side * 0x1400) / 10), dyQ7 = Math.trunc((side * 0x0a00) / 10);
+      const hornX = hornLocal === 8 ? target.x : ((startX << 7) + dxQ7 * (hornLocal + 1)) >> 7;
+      const hornY = hornLocal === 8 ? target.y : ((startY << 7) + dyQ7 * (hornLocal + 1)) >> 7;
+      drawSpriteSheetFlipped(
+        fb, hornDrillArt.horn.tileset, hornDrillArt.horn.palette,
+        hornX - 16, hornY - 16, side === 1, side === 1,
+      );
+    }
     drawSpriteSheetAffineRotate(
       fb,
       zigzagoon.tileset,
@@ -20935,7 +20962,7 @@ export function renderSceneOnMovePresentation(
       displayed.attackerMatrix.c,
       displayed.attackerMatrix.d,
       undefined,
-      false,
+      hornAttack,
     );
     for (const impact of displayed.impacts) {
       if (impact.invisible) continue;
@@ -22276,14 +22303,14 @@ export function renderSceneOnMovePresentation(
     // BuildOamBuffer and palette transfer expose the preceding software state.
     const displayed = sceneOnPoisonStingView({ ...stingState, age: stingState.age - 1 });
     const playerToOpponent =
-      view.attacker.species === "WEEDLE"
+      (liveField || view.attacker.species === "WEEDLE")
       && view.attacker.geometry.side === "player"
-      && view.target.species === "ONIX"
+      && (liveField || view.target.species === "ONIX")
       && view.target.geometry.side === "opponent";
     const opponentToPlayer =
-      view.attacker.species === "WEEDLE"
+      (liveField || view.attacker.species === "WEEDLE")
       && view.attacker.geometry.side === "opponent"
-      && view.target.species === "ONIX"
+      && (liveField || view.target.species === "ONIX")
       && view.target.geometry.side === "player";
     if (!playerToOpponent && !opponentToPlayer) {
       throw new Error(
@@ -22293,20 +22320,24 @@ export function renderSceneOnMovePresentation(
     }
     const weedleSource = playerToOpponent
       ? poisonStingArt.weedleBack : poisonStingArt.weedleFront;
-    const weedle = playerToOpponent ? weedleSource : {
+    const weedle = liveField ? liveSceneOnBattlerArt(view.attacker) : playerToOpponent ? weedleSource : {
       ...weedleSource,
       tileset: subTileset(weedleSource.tileset, 0, 8),
     };
-    const onix = playerToOpponent ? onixFrontSprite : onixBackSprite;
+    const onix = liveField ? liveSceneOnBattlerArt(view.target) : playerToOpponent ? onixFrontSprite : onixBackSprite;
     drawTileBg(
       fb, battleBg.static.tileset, battleBg.static.tilemap, battleBg.palette,
     );
-    const targetBaselineX2 = playerToOpponent && displayed.age < 35 ? 1 : 0;
+    const targetBaseline = playerToOpponent && displayed.age < 35
+      ? (liveField ? sceneOnBattlerFrontIdleRest(view.target) : { x2: 1, y2: 0 })
+      : { x2: 0, y2: 0 };
+    const attackerIdle = liveField && opponentToPlayer
+      ? sceneOnBattlerFrontIdleRest(view.attacker) : { x2: 0, y2: 0 };
     drawSpriteSheet(
       fb, onix.tileset, onix.palette,
       view.target.geometry.spriteCorner.x
-        + targetBaselineX2 + displayed.targetOffset.x2,
-      view.target.geometry.spriteCorner.y + displayed.targetOffset.y2,
+        + targetBaseline.x2 + displayed.targetOffset.x2,
+      view.target.geometry.spriteCorner.y + targetBaseline.y2 + displayed.targetOffset.y2,
     );
     const nonObjTarget2 = fb.slice();
     const effects = displayed.sprites.slice().sort(
@@ -22326,8 +22357,8 @@ export function renderSceneOnMovePresentation(
     if (playerToOpponent) drawNeedle();
     drawSpriteSheet(
       fb, weedle.tileset, weedle.palette,
-      view.attacker.geometry.spriteCorner.x,
-      view.attacker.geometry.spriteCorner.y,
+      view.attacker.geometry.spriteCorner.x + attackerIdle.x2,
+      view.attacker.geometry.spriteCorner.y + attackerIdle.y2,
     );
     if (opponentToPlayer) drawNeedle();
     for (const sprite of effects.slice().reverse()) {
@@ -30114,7 +30145,7 @@ export function renderSceneOnMovePresentation(
       fb,
       battleBg.static.tileset,
       battleBg.static.tilemap,
-      battleBg.palette,
+      displayed.darkened ? turn10BgDarkPalette() : battleBg.palette,
     );
     const drawBattler = (battler: typeof view.attacker, isTarget: boolean) => {
       const art = liveSceneOnBattlerArt(battler);
@@ -30126,7 +30157,7 @@ export function renderSceneOnMovePresentation(
       drawSpriteSheet(
         fb,
         art.tileset,
-        art.palette,
+        displayed.darkened ? darkenPaletteToward10(art.palette) : art.palette,
         battler.geometry.spriteCorner.x + offset.x2,
         battler.geometry.spriteCorner.y + offset.y2,
       );
@@ -37362,7 +37393,10 @@ export function renderSceneOnMovePresentation(
     || state.config.move === "SLEEP_POWDER"
   ) {
     const sleepPowder = state.config.move === "SLEEP_POWDER";
-    const powderState = state as
+    // mtr4: Poison Powder is the Sleep Powder particle script on the poison_powder palette, 3 frames longer
+    // (its extra loadspritegfx) and 3 frames later to start: body row 0 is Sleep Powder's age 4.
+    const poisonPowder = sleepPowder && (state.config as SceneOnSleepPowderConfig).poisonPowder === true;
+    const powderState = (poisonPowder ? { ...state, age: state.age + 4 } : state) as
       | SceneOnStunSporePresentationState
       | SceneOnSleepPowderPresentationState;
     const view = sleepPowder
@@ -37437,7 +37471,7 @@ export function renderSceneOnMovePresentation(
           (current?.animFrame ?? particle.animFrame) * 2,
           2,
         ),
-        (sleepPowder ? sleepPowderArt : stunSporeArt).powder.palette,
+        poisonPowder ? POISON_POWDER_PALETTE : (sleepPowder ? sleepPowderArt : stunSporeArt).powder.palette,
         particle.x + particle.x2 - 4,
         particle.y + particle.y2 - 8,
       );
@@ -55070,6 +55104,49 @@ export function renderSceneOnMovePresentation(
     return;
   }
 
+  if (state.config.move === "CUT") {
+    // mtr4: live-field only (METRONOME-only body; no staged acceptance pair).
+    if (!liveField) throw new Error("CUT is a live-field presentation");
+    const view = sceneOnCutView(state);
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const targetIdle = view.target.geometry.side === "opponent"
+      ? sceneOnBattlerFrontIdleRest(view.target)
+      : { x2: 0, y2: 0 };
+    drawTileBg(fb, battleBg.static.tileset, battleBg.static.tilemap, battleBg.palette);
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    drawSpriteSheet(
+      fb,
+      targetArt.tileset,
+      targetArt.palette,
+      view.target.geometry.spriteCorner.x + (state.age >= 15 ? 0 : targetIdle.x2), // monbg's copy drops the settled front-idle x2 (aerialAceTargetSpriteXAtAge)
+      view.target.geometry.spriteCorner.y + targetIdle.y2 + view.targetShakeY2,
+    );
+    drawSpriteSheet(
+      fb,
+      attackerArt.tileset,
+      attackerArt.palette,
+      view.attacker.geometry.spriteCorner.x,
+      view.attacker.geometry.spriteCorner.y,
+    );
+    if (view.slice) {
+      const sliceBase = aerialAceSliceBase(view.target.geometry.battlePositionCenter, view.target.geometry.side);
+      drawSpriteSheetBlendedOverFb(
+        fb,
+        cuttingSliceFrameTileset(view.slice.frame),
+        battleAnimCuttingSlice.palette,
+        sliceBase.x + view.slice.x2 - 16,
+        sliceBase.y + view.slice.y2 - 16,
+        12,
+        8,
+      );
+    }
+    return;
+  }
+
   if (state.config.move === "DOUBLE_SLAP") {
     const view = sceneOnDoubleSlapView(state);
     const displayed = sceneOnDoubleSlapView({ ...state, age: state.age - 1 });
@@ -55098,7 +55175,7 @@ export function renderSceneOnMovePresentation(
     // Double Slap's own complete natural sequence pins basic hitsplat OAM,
     // its affine matrix, and ShakeMon at RAM+1. Later controller invocations
     // inherit the prior ShakeMon's zero overwrite, as in Triple Kick.
-    const targetX2 = state.age - 1 < 7
+    const targetX2 = state.age - 1 < (state.config.tackle === true ? 15 : 7) // mtr4: Tackle's ShakeMon starts on row 15
       ? (view.moveTurn === 0 ? targetIdle.x2 : 0)
       : displayed.targetX2;
     drawTileBg(fb, battleBg.static.tileset, battleBg.static.tilemap, battleBg.palette);
@@ -55118,7 +55195,7 @@ export function renderSceneOnMovePresentation(
       fb,
       poliwhirl.tileset,
       poliwhirl.palette,
-      view.attacker.geometry.spriteCorner.x,
+      view.attacker.geometry.spriteCorner.x + (displayed.attackerX2 ?? 0),
       view.attacker.geometry.spriteCorner.y,
     );
     if (displayed.hitsplat) {
