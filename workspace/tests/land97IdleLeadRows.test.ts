@@ -20,7 +20,7 @@ import { iu120Extra, iu120Post, iu120Pre } from "./helpers/iu120Rows.ts";
 // bnr1: + Bone Rush's 10 (41-row live body after 10 idle rows = gAnimScriptActive length 50 + 1, dense ROM-exact both orientations, 3 hits).
 // egb1: + Egg Bomb's 7 (97-row live body after 7 idle rows = the ROM's gAnimScriptActive length 103 + 1, dense ROM-exact both orientations).
 const LEAD: ReadonlyArray<readonly [number, number]> = [
-  [9, 10], [26, 10], [132, 4], [77, 7], [41, 10], [44, 10], [121, 7], [128, 10], [198, 10], [125, 10], [145, 10], [300, 3], [117, 1], [234, 1], [51, 7], [209, 9], [52, 4], [55, 10], [71, 10], [74, 1], [75, 13], [82, 7], [92, 7], [93, 5], [94, 5], [106, 1], [120, 4],
+  [9, 10], [26, 10], [132, 4], [10, 7], [77, 7], [41, 10], [44, 10], [121, 7], [128, 10], [198, 10], [125, 10], [145, 10], [300, 3], [117, 1], [234, 1], [51, 7], [209, 9], [52, 4], [55, 10], [71, 10], [74, 1], [75, 13], [82, 7], [92, 7], [93, 5], [94, 5], [106, 1], [120, 4],
   [53, 18], [124, 4], [136, 1], [146, 13], [153, 4], [158, 4], [184, 4], [188, 4], [204, 4], [207, 7], [225, 6], [232, 4], [247, 5], [248, 5],
   [269, 10], [282, 6], [294, 1], [299, 10], [305, 7], [325, 8], [334, 1], [337, 6], [339, 4], [342, 7], [343, 1], [347, 3],
 ];
@@ -38,8 +38,8 @@ const command = (animation: BattleMoveAnimationRequest) =>
 
 describe("land97 idle lead rows", () => {
   it("covers the 40 idle94 ids, bwf2's Spark, liv2's Flamethrower, hit1's Thunder Punch, clp1's Clamp, egb1's Egg Bomb bnr1's Bone Rush and mtr2's Bubble and Mud Sport and mtr3's Bide set-up and Morning Sun and mtr4's Bone Club and Poison Powder and Jump Kick and mtr6's Constrict with their N, and nothing else", () => {
-    expect(LEAD).toHaveLength(53);
-    expect(new Set(LEAD.map(([id]) => id)).size).toBe(53);
+    expect(LEAD).toHaveLength(54);
+    expect(new Set(LEAD.map(([id]) => id)).size).toBe(54);
     const plain = field(false, false);
     for (const side of [0, 1] as const) {
       for (const [id, n] of LEAD) {

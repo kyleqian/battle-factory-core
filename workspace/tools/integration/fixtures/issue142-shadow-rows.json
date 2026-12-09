@@ -2,11 +2,11 @@
  "schema": "issue142-shadow-rows/v1",
  "generated": "tools/integration/issue142ShadowRows.ts",
  "summary": {
-  "rows": 268,
+  "rows": 270,
   "needsFix": 128,
   "wronglyDrawn": 6,
   "alreadyCorrect": 52,
-  "notInWindow": 88,
+  "notInWindow": 90,
   "unresolved": 0,
   "needsFixIds": [
    5,
@@ -10776,6 +10776,64 @@
     "windowKind": "denseWindow",
     "body": "normal",
     "added": "mtr6: Constrict joins the table"
+   }
+  },
+  {
+   "id": 10,
+   "move": "SCRATCH",
+   "orientation": "player",
+   "duration": 26,
+   "activationFrame": 72,
+   "windowStart": 79,
+   "ageOffset": 0,
+   "shadowRow": -7,
+   "inWindow": false,
+   "offsetWindowStartMinusActivation": 7,
+   "drawnRows": [],
+   "partialRows": [],
+   "currentlyDrawn": null,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/scratch-player-surskit-opponent-onix.json",
+    "activation": "mtr6 (docs/aud251-s11-scoreboard-refresh.md \"mtr6\"): idle lead 7 before the dense window",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "mtr6: Scratch joins the table"
+   }
+  },
+  {
+   "id": 10,
+   "move": "SCRATCH",
+   "orientation": "opponent",
+   "duration": 26,
+   "activationFrame": 76,
+   "windowStart": 83,
+   "ageOffset": 0,
+   "shadowRow": -7,
+   "inWindow": false,
+   "offsetWindowStartMinusActivation": 7,
+   "drawnRows": [],
+   "partialRows": [],
+   "currentlyDrawn": null,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/scratch-opponent-surskit-player-onix.json",
+    "activation": "mtr6 (docs/aud251-s11-scoreboard-refresh.md \"mtr6\"): idle lead 7 before the dense window",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "mtr6: Scratch joins the table"
    }
   }
  ]

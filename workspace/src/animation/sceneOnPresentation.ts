@@ -891,6 +891,7 @@ import {
 } from "./doubleSlap.ts";
 import { cutAtDisplayAge, type CutState } from "./cut.ts";
 import { constrictAtAge, CONSTRICT_IDLE_LEAD_ROWS, type ConstrictState } from "./constrict.ts";
+import { scratchAtAge, SCRATCH_IDLE_LEAD_ROWS, type ScratchState } from "./scratch.ts";
 import {
   cometPunchAtAge,
   type CometPunchMoveTurn,
@@ -4332,6 +4333,14 @@ export interface SceneOnCutConfig {
   readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
 }
 
+/** mtr6: Scratch (10), a METRONOME-only body made live. */
+export interface SceneOnScratchConfig {
+  readonly move: "SCRATCH";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+}
+
 /** mtr6: Constrict (132), a METRONOME-only body made live. */
 export interface SceneOnConstrictConfig {
   readonly move: "CONSTRICT";
@@ -4697,6 +4706,7 @@ export type SceneOnMoveConfig =
   | SceneOnDoubleSlapConfig
   | SceneOnCutConfig
   | SceneOnConstrictConfig
+  | SceneOnScratchConfig
   | SceneOnCometPunchConfig
   | SceneOnCrabHammerConfig
   | SceneOnDoubleEdgeConfig
@@ -5984,6 +5994,17 @@ export interface SceneOnCutView extends CutState {
   readonly target: SceneOnPresentationBattler;
 }
 
+export interface SceneOnScratchView extends ScratchState {
+  readonly age: number;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+}
+
+export function sceneOnScratchView(state: SceneOnMovePresentationState): SceneOnScratchView {
+  if (state.config.move !== "SCRATCH") throw new Error(`expected SCRATCH presentation, got ${state.config.move}`);
+  return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...scratchAtAge(state.age + SCRATCH_IDLE_LEAD_ROWS) };
+}
+
 export interface SceneOnConstrictView extends ConstrictState {
   readonly age: number;
   readonly attacker: SceneOnPresentationBattler;
@@ -6892,6 +6913,7 @@ export function createSceneOnMovePresentation<
   | SceneOnDoubleSlapConfig
   | SceneOnCutConfig
   | SceneOnConstrictConfig
+  | SceneOnScratchConfig
   | SceneOnCometPunchConfig
   | SceneOnCrabHammerConfig
   | SceneOnDoubleEdgeConfig

@@ -10,6 +10,7 @@ import { liveView, type Fixture } from "../../tools/integration/liveAdapterFrame
 // (every row 0 px, both orientations, two fresh runs each).
 interface Mtr6Move { name: string; id: number; status: string; config: string; rows: number }
 const MOVES: readonly Mtr6Move[] = [
+  { name: "scratch", id: 10, status: "MOVE_SCRATCH", config: "SCRATCH", rows: 26 },
   { name: "constrict", id: 132, status: "MOVE_CONSTRICT", config: "CONSTRICT", rows: 79 },
 ];
 const hash = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
