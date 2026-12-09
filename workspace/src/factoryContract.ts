@@ -46,6 +46,14 @@ export type FactoryEvent =
   | { type: "result-screen"; reason: "loss" | "retire" | "round"; streak: number; frame: number }
   /** rc1, `lobby: "skip"` only, host-only like `result-screen`: the A / START that left a "round" hold; the next round's draft is on screen. */
   | { type: "round-continue"; frame: number }
+  /**
+   * dend1 (Kyle, 2026-12-09), only with the mount option `draftEvents: true`; host-only like `result-screen` (never part of what a server
+   * records; `FactorySession.tick` never returns it, so traces, digests and replays are unchanged). The player's YES on three rentals
+   * has finished closing and the draft hands off to the pre-battle room: the frame `prebattleRoom` is set from the draft screen
+   * (src/engine/core.ts, the accepting `confirmReveal` ending). Once per draft: the challenge's first, and each next round's. After a
+   * resume whose trace already passed a draft, reported once right after `ready`.
+   */
+  | { type: "draft-end"; frame: number }
   /** A contained presentation throw (the battle went on with that command drawn static). */
   | { type: "contained-error"; message: string; frame: number };
 
@@ -91,6 +99,8 @@ export interface FactoryGameOptions {
   frontier?: FactoryFrontierRecord;
   /** rc1 (additive): absent / "walk" = the Lobby after a round, "skip" = result holds instead (`FactoryLobbyMode`). A resume and `replayChallenge` must pass the same. */
   lobby?: FactoryLobbyMode;
+  /** dend1 (additive): report `draft-end` (the site's first-screen hint stays until it). Absent / false = never reported. */
+  draftEvents?: boolean;
   /** Fast-forward through these before the player gets control; `ready` follows. */
   resume?: TraceSegment[];
   onEvent?: (event: FactoryEvent) => void;
