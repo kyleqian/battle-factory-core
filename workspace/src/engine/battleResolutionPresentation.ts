@@ -5287,6 +5287,11 @@ const CHARGE_TURN_CHAIN_BASE_ROWS = 2;
  */
 const CHARGE_TURN_AFTER_CONFUSION_SOUND_LEAD_ROWS = 11;
 /**
+ * dig5 (Scene ON; T2C s3753 d22 Dig SE 175 +10, T2J s9065 d5 Fly SE 132 +10): the same detour through `BattleScript_MoveUsedIsConfusedNoMore` (the confusion ended on the charger's own turn,
+ * `return` to `FirstChargingTurn+0`) is presented as its own command too, so the opener's animation clock ran the generic 28 rows late instead of the ROM's +25 from that row; lead 10 puts both SEs on the ROM row.
+ */
+const CHARGE_TURN_AFTER_CONFUSION_ENDED_SOUND_LEAD_ROWS = 10;
+/**
  * dgt1 (Scene ON): the same detour after a wake-up / thaw (`BattleScript_MoveUsedWokeUp` returns to `FirstChargingTurn+0`; T2 s2230 d5, the only ROM window: SE 203 ROM 116 against
  * engine 129 after the commit, every later row of the turn within 1). The clock runs 13 rows late there.
  */
@@ -5385,6 +5390,7 @@ function chargeTurnSoundLead(events: readonly BattleKernelSemanticEvent[], index
       const before = events[i - 1];
       if (chargeOpenerDetourBefore(before, candidate) && before.provenance?.sourceLabel !== "BattleScript_MoveEnd") {
         if (before.provenance?.sourceLabel === CONFUSION_HEAD_SCRIPT) return { soundAgeLeadFrames: CHARGE_TURN_AFTER_CONFUSION_SOUND_LEAD_ROWS };
+        if (before.provenance?.sourceLabel === CONFUSION_ENDED_SCRIPT) return { soundAgeLeadFrames: CHARGE_TURN_AFTER_CONFUSION_ENDED_SOUND_LEAD_ROWS };
         return before.provenance?.sourceLabel === WAKE_UP_SCRIPT ? { soundAgeLeadFrames: CHARGE_TURN_AFTER_WAKE_UP_SOUND_LEAD_ROWS } : {};
       }
       return { soundAgeLeadFrames: CHARGE_TURN_SOUND_LEAD_BASE_ROWS - instructionExecutionOf(candidate) };
