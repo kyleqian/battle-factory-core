@@ -1585,7 +1585,7 @@ export const LIVE_MOVE_POST_ROW_SIDES: ReadonlyMap<number, number> = new Map([
 // Charm, Calm Mind, Scary Face. bwf1: Fake Tears 313 joins (trail -1) now that its live window is the ROM's (84 rows, was 87).
 // ztl1: Spikes 191 / Destiny Bond 194 (labs ztl1-spikes / destinybond), Foresight 193 and Feather Dance 297 join; Charm 204, Spikes 191 and Feather Dance 297 are trail 0 (their stats-change / print rows start one row later than the -1 trail's). The other zero-frame ont193 moves stay unknown (0 frames) until measured.
 export const LIVE_MOVE_SCRIPT_TAIL_TRAIL_ROWS: ReadonlyMap<number, number> = new Map([
-  [28, 0], [104, -1], [240, -1], [241, -1], [258, -1], [73, -1], [113, -1], [204, 0], [347, -1], [184, -1], [191, 0], [193, -1], [194, -1], [297, 0], [313, -1], [244, -1], [285, -1], [171, 0], [159, -1],
+  [28, 0], [104, -1], [240, -1], [241, -1], [258, -1], [73, -1], [113, -1], [204, 0], [347, -1], [184, -1], [191, 0], [193, -1], [194, -1], [297, 0], [313, -1], [244, -1], [285, -1], [171, 0], [159, -1], [96, 0],
 ]);
 // iu120: bodies live only after idle98's evidence (base 3dd2b74b9) whose rows it never measured (lead / trail unknown): Struggle
 // (stl109 / sdl119, incl. its doll cells) keeps 0 / 0.
@@ -1707,7 +1707,8 @@ export const LIVE_MOVE_LEADLESS_TAIL_ROWS: ReadonlyMap<number, number> = new Map
 const HPD8_SHAPE_A_ROWS_AROUND_BODY = 6;
 // dig1: Shadow Punch's live window (107 player / 106 opponent, sp103) ends on static inactive-display rows the ROM's script has already left for the hit
 // (ROM labs dig1-{player,foe}-shadowpunch-on, dig1-sp-{player,foe}-on: A end 175 -> hitanimation 179; hit SE 13, hit command and HP bar were +5 / +4 late).
-const LIVE_MOVE_STATIC_TRAIL_TRIM_ROWS: ReadonlyMap<number, readonly [player: number, opponent: number]> = new Map([[325, [5, 4]]]);
+// mtr6: Meditate (96): the opponent-attacker body is 117 rows but its tail runs one row longer than the player's 118-row body's (trail 0, trimmed on the player side; labs mtr6-meditate-next-{player,opp}-on).
+const LIVE_MOVE_STATIC_TRAIL_TRIM_ROWS: ReadonlyMap<number, readonly [player: number, opponent: number]> = new Map([[325, [5, 4]], [96, [1, 0]]]);
 export function liveMoveStaticTrailTrimRows(request: BattleMoveAnimationRequest, field: BattleResolutionDisplayedField): number {
   const trim = LIVE_MOVE_STATIC_TRAIL_TRIM_ROWS.get(request.moveId);
   return trim === undefined || liveSubstituteSwapApplies(request, field) === true ? 0 : trim[request.attacker === 0 ? 0 : 1];

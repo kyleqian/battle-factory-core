@@ -18,6 +18,7 @@ const MOVES: readonly { name: string; ids: readonly number[]; seeds: Readonly<Re
   { name: "scratch", ids: [155, 139, 13], seeds: { player: 21, opp: 8 } },
   { name: "vinewhip", ids: [143, 155, 139, 13], seeds: { player: 21, opp: 21 } },
   { name: "sharpen", ids: [194, 239, 139, 13], seeds: { player: 0, opp: 0 } },
+  { name: "meditate", ids: [162, 152, 239, 139, 13], seeds: { player: 0, opp: 0 } },
 ];
 
 function engineRows(lab: string, ids: readonly number[], seed: number): string[] {
