@@ -78,7 +78,7 @@ const SPECS: Record<string, Spec> = {
   "slash-opponent": { delta: 0 },
   "ember-player": { delta: 0 },
   "psybeam-player": { delta: 0 },
-  "agility-player": { delta: 0, romOnly: ["391:139:-63"] },
+  "agility-player": { delta: 0 }, // fx1: the later Tackle body (139 at 391) is live since mtr4 and sits on the ROM row
   "swordsdance-opponent": { delta: 0, rowDelta: { "406:238:0": 1, "526:214:63": 1, "544:131:63": 1 } },
 };
 
