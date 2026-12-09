@@ -1025,3 +1025,41 @@ Step cnf10 (side lane, base cnf9 `7eef82d0a`; S11 sound timing, ISSUES #219): ex
 **Left.** The ThrashConfuses lead after an end-turn print that follows a forced send-in (T2G 7177 d17 +2, T2M 7918 d7 +4): needs a lab with a Reflect / Wish end-turn print and a source count of the rows. cnf9's Left stands.
 
 PAPERCUT: the step brief's census line names `43c4cb8c3` (cnf9's commit) as the new arm; the cnf10 arm is the rule commit, and the base arms were reused from cnf9's census of the same commits.
+
+## mtr4: nine more Metronome-reachable live adapters plus their own script SEs
+
+Nine of the 54 remaining no-adapter Metronome-reachable moves (the mtr2 list minus Morning Sun and Bide) got a live Scene ON adapter (dense framebuffer ROM-exact in both orientations, twice fresh, receipts `tools/integration/fixtures/mtr4-*-live-receipt.json`) and then their own script SEs through the live adapter only (each SE commit is the same exception; msp2's no-adapter static sound path stays out). Cheapest first, ranked by reuse:
+
+| move | id | rows | reuse |
+|---|---|---|---|
+| Pound | 1 | Double Slap body | Double Slap reducer |
+| Strength | 70 | Secret Power body | Secret Power reducer |
+| Tackle | 33 | 42 | Double Slap hitsplat + ShakeMon behind a horizontal lunge |
+| Cut | 15 | Aerial Ace slice + shake (shake first age 17) | Aerial Ace reducer |
+| Bone Club | 125 | 10 idle lead rows | Bone Rush body + darkened-row palette blend |
+| Horn Attack | 30 | Headbutt reducer + Horn Hit overlay (double-size attacker affine box) | Headbutt |
+| Poison Sting | 40 | the staged reducer made live (needle matrix via `tangentMatrix`) | Twineedle/Poison Sting staged |
+| Poison Powder | 77 | 190, 7 idle lead rows | Sleep Powder particle body on the poison_powder palette (`POISON_POWDER_PALETTE`, age + 4) |
+| Jump Kick | 26 | 44, 10 idle lead rows | Hi Jump Kick foot and hitsplat behind a horizontal lunge + ShakeMon after contact |
+
+Lead tables: `[26, 10]` and `[77, 7]` (plus Bone Club's 10) in `LIVE_MOVE_IDLE_LEAD_ROWS`, `tests/helpers/land97LeadAges.ts` and `tests/land97IdleLeadRows.test.ts` (length 52). `[77, 3]` in `SOUND_EXTRA_LAG_ROWS` (the generic SE clock was 3 rows early: engine 72 vs ROM 75). Direct sound labs `mvs1-<move>-{player,opp}-on` for all nine: ROM == engine on frame and pan (poisonpowder: SE_M_POISON_POWDER x6 at 75/85/96/107/118/129 player, 79/89/100/111/122/133 opp).
+
+### Evidence
+
+- Census 0..199, both scenes, explicit commits `15e685e36` vs `258c888ea` (`.integration/evidence/mtr4/census/`, tree copies deleted, `census-digest.txt`): ON eventsDigest + error identical 200 / 200, 0 changed battles, 63,866 commands; OFF identical 200 / 200, 62,468 commands, 0 changed; soundDigest changed 0 seeds in both scenes.
+- score9 `mtr4 both` (snapshot id `b588e1947e40390f`, commit 258c888ea, no diff, 21 corpora, T2H held out) vs `--base base-15e685e36`: **0 missing / 0 extra in every cell, every cell +0 mass / +0 exact in both scenes** (all-tuning ON exact 79,710 / offset 20,755 / mass 33,808, OFF 15,706 / 2,768 / 5,743, all +0). No corpus reaches the nine moves. Totals: `.integration/evidence/score9/mtr4/totals.md`, `.integration/evidence/mtr4/score9-wait.txt`.
+- Tests passed on c7965f240: `animationBoundaryRatchet`, `liveStatusImplementedCount`, `factoryAnimationInventory`, `shp116ShadowPunchTiming`, `land97IdleLeadRows` + helper, `audioProbeFixtures`, `liveRandom2R1MoveAdapters`, `liveShadowRows` (issue142-shadow-rows.json), `dl4AnimAssets`, `mvs1CalledMoveSounds`, `liveMtr4Adapters`. Re-pinned after reading Received: the three count pins (ordinals "ninth" and "tenth"), land97 length 49 -> 52, `liveShadowRows` coverage (shadow.py rows for each new id).
+- `npm run typecheck` clean on c7965f240 (c7965f240 only removes an unused Tackle `mirror` local and adds a missing `SceneOnSleepPowderConfig` import; no behaviour change since the score9/census snapshot 258c888ea, src differs only in those two lines).
+- NOT run before the cap: the importer set (`importers.sh run --changed 15e685e36`) and `npm run test:gate`.
+
+### Left (45 of the 54, re-counted with `liveMoveAnimationDurationCaseMissing`)
+
+10 Scratch, 17 Wing Attack, 22 Vine Whip, 31 Fury Attack, 45 Growl, 54 Mist, 81 String Shot, 84 Thunder Shock, 96 Meditate, 99 Rage, 100 Teleport, 119 Mirror Move, 127 Waterfall, 130 Skull Bash, 132 Constrict, 134 Kinesis, 139 Poison Gas, 141 Leech Life, 150 Splash, 159 Sharpen, 160 Conversion, 170 Mind Reader, 177 Aeroblast, 181 Powder Snow, 199 Lock-On, 221 Sacred Fire, 233 Vital Throw, 239 Twister, 267 Nature Power, 268 Charge, 274 Assist, 286 Imprison, 292 Arm Thrust, 293 Camouflage, 303 Slack Off, 307 Blast Burn, 308 Hydro Cannon, 311 Weather Ball, 331 Bullet Seed, 333 Icicle Spear, 338 Frenzy Plant, 344 Volt Tackle, 346 Water Sport, 353 Doom Desire, 354 Psycho Boost.
+
+Judged too costly for the cap: Splash (3 hops of 38 rows, unclear y2/affine model), Vital Throw (Counter-like, 111 rows), Rage (damage-dependent shake), Growl (cries), Fury Attack and Wing Attack (turn-dependent two-turn anim choice), Thunder Shock.
+
+PAPERCUT: `liveShadowRows` requires every live id to be covered even for idle-lead moves, so `shadow.py`-style rows must be added for each new adapter; the failure does not say so.
+PAPERCUT: the debug scripts under `.integration` fail with a symlink realpath ENOENT, so they must live under `tools/integration/`.
+PAPERCUT: `npm run typecheck` caught two errors that the vitest pins did not (an unused local and a missing type import), so run typecheck before freezing the snapshot for score9.
+PAPERCUT: Pound going live broke the iu120UniversalRows "no live adapter: Pound" control; it was repointed to Mimic 102.
+PAPERCUT: score9 `both` starts the ON and OFF queues side by side, which does not fit well with a 2-ROM-job cap, and the full 21-corpus run outlasts the remaining cap if started with under an hour left.

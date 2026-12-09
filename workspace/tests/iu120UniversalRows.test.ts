@@ -142,10 +142,10 @@ describe("iu120 composition", () => {
     expect(swapped).toBeGreaterThan(5);
   });
 
-  it("a declined body keeps 0 / 0 and its minimum frames (no live adapter: move 1 Pound)", () => {
-    expect(liveMoveAnimationDuration(req(1, 0), field(false, false))).toBeNull();
-    expect(liveMoveUniversalRows(req(1, 0), field(false, false))).toEqual({ pre: 0, post: 0 });
-    expect(battleResolutionCommandDuration(command(req(1, 0)), field(false, false))).toBe(1);
+  it("a declined body keeps 0 / 0 and its minimum frames (no live adapter: move 102 Mimic)", () => {
+    expect(liveMoveAnimationDuration(req(102, 0), field(false, false))).toBeNull();
+    expect(liveMoveUniversalRows(req(102, 0), field(false, false))).toEqual({ pre: 0, post: 0 });
+    expect(battleResolutionCommandDuration(command(req(102, 0)), field(false, false))).toBe(1);
   });
 });
 

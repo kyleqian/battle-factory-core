@@ -12,6 +12,10 @@ export const BONE_RUSH_TRAVEL_CALLBACKS = 15;
 export const BONE_RUSH_SPLAT_FIRST_ROW = 14;
 export const BONE_RUSH_SPLAT_ROWS = 10;
 export const BONE_RUSH_SPLAT_MATRIX = 372;
+/** mtr4: Bone Club's basic hit splat is animation 1 (0xD8 scale), Bone Rush's animation 2 (0xB0). */
+export const BONE_CLUB_SPLAT_MATRIX = 303;
+export const BONE_CLUB_DARKEN_FIRST_ROW = 14;
+export const BONE_CLUB_DARKEN_ROWS = 5;
 export const BONE_RUSH_ALPHA = { eva: 12, evb: 8 } as const;
 const BONE_START = { x: 42, y: -25 } as const;
 
@@ -27,9 +31,11 @@ export interface BoneRushBone {
 
 export interface BoneRushEffect {
   readonly bone: BoneRushBone | null;
-  readonly splat: Readonly<{ x: number; y: number; matrix: typeof BONE_RUSH_SPLAT_MATRIX }> | null;
+  readonly splat: Readonly<{ x: number; y: number; matrix: number }> | null;
   readonly targetShake: Readonly<{ x2: number; y2: number }> | null;
   readonly alpha: typeof BONE_RUSH_ALPHA | null;
+  /** mtr4: Bone Club's complex_palette_blend (BG, attacker and target palettes toward black, coefficient 10, for 5 rows). */
+  readonly darkened: boolean;
 }
 
 /**
@@ -41,6 +47,7 @@ export function boneRushEffectAtRow(
   row: number,
   attackerSide: BoneRushSide,
   targetCenter: Readonly<{ x: number; y: number }>,
+  club = false,
 ): BoneRushEffect {
   let bone: BoneRushBone | null = null;
   if (row >= 0 && row < BONE_RUSH_BONE_ROWS) {
@@ -64,9 +71,10 @@ export function boneRushEffectAtRow(
   return {
     bone,
     splat: splatRow >= 0 && splatRow < BONE_RUSH_SPLAT_ROWS
-      ? { x: targetCenter.x, y: targetCenter.y, matrix: BONE_RUSH_SPLAT_MATRIX }
+      ? { x: targetCenter.x, y: targetCenter.y, matrix: club ? BONE_CLUB_SPLAT_MATRIX : BONE_RUSH_SPLAT_MATRIX }
       : null,
-    targetShake: splatRow >= 0 ? shakeMonOffsetAtTick(0, 3, 5, 1, shakeTick) : null,
+    targetShake: splatRow >= 0 ? shakeMonOffsetAtTick(0, club ? 5 : 3, 5, 1, shakeTick) : null,
     alpha: row >= 0 && row <= 24 ? BONE_RUSH_ALPHA : null,
+    darkened: club && row >= BONE_CLUB_DARKEN_FIRST_ROW && row < BONE_CLUB_DARKEN_FIRST_ROW + BONE_CLUB_DARKEN_ROWS,
   };
 }
