@@ -792,3 +792,31 @@ PAPERCUT: the t2k27 exclusion in `rank2.py` hides large new shapes (the T2D Meme
 PAPERCUT: `firstrows2.py` hardcodes the main checkout's evidence path.
 PAPERCUT: `score9Snapshot.test.ts` "--status" is timing-flaky under load (load average about 20).
 PAPERCUT: `score9.sh` still reports missing rows without classes (carried from t2e1).
+
+## mmt1 (2026-12-09, ts lane, base `a48a45011`, engine src == `f9b62813a`'s): Memento against a stat-drop-blocking ability: STOPPED, a battle-rule difference (the engine prints the block message twice); no `src/` change
+
+**Result: no rule landed.** The T2D 5544 d7 window (ON SE16 `FaintAttacker+0x7` +69, OFF +101) is not a timing rule. The engine emits a second `BattleScript_AbilityNoStatLoss` message that the ROM does not print, so every later row is late by one message hold. Removing it changes which prints appear (the kernel's message events and the census eventsDigest), which the brief reserves for the supervisor's explicit go.
+
+**Source.** `BattleScript_EffectMemento` (data/battle_scripts_1.s:2204) calls `statbuffchange STAT_CHANGE_ALLOW_PTR` twice on the target, Atk (`:2218`) then SpAtk (`:2226`). In `ChangeStatBuffs` (src/battle_script_commands.c:6992-7005, Clear Body / White Smoke; the Mist branch `:6967-6977` is the same shape) the first call pushes and runs `BattleScript_AbilityNoStatLoss` and sets `gSpecialStatuses[target].statLowered = 1`; the second call finds `statLowered` set and jumps silently to the pointer. So the ROM prints once. `src/engine/battleScriptStatBuffs.ts:25-29` documents that `statLowered` is not modeled ("every move this registration drives calls ChangeStatBuffs at most once"), which is false for Memento: the engine's second call (`blockedMessage("BattleScript_AbilityNoStatLoss")`, `:270`, also Mist `:256`) prints again. Only `ABILITY_KEEN_EYE` / `HYPER_CUTTER` (`AbilityNoSpecificStatLoss`) do not set `statLowered` in the C source: `:7006-7030`, not checked for the twice-called shape; the Hyper Cutter lab has no extra print because SpAtk then really drops.
+
+**Labs** (`mechanicLab`, `overrides.parties`, Lv50 Rattata with Memento x4 against a Splash x4 foe, generator `.integration/evidence/mmt1/mk.py`, labs `.integration/evidence/mmt1/labs/mmt1-*.json`, labCompare `--match-damage`, runs `lc0` / `lc1`; damage identical in all 16). Not committed (no rule to pin):
+
+| lab | scene | prints ROM / ENG | SE16 ENG - ROM | mass |
+|---|---|---|---:|---:|
+| player Memento into Tentacool (Clear Body) | ON / OFF | 3 / 4 | +73 / +105 | 73 / 105 |
+| player Memento into Torkoal (White Smoke) | ON / OFF | 3 / 4 | +72 / +104 | 72 / 104 |
+| foe Memento into player Tentacool (Clear Body) | ON / OFF | 3 / 4 | +69 / +101 | 69 / 101 |
+| unblocked control, Snorlax, player and foe | ON / OFF | 4 / 4 | exact (mass 4 / 2) | 4 / 2 |
+| player Memento into Krabby (Hyper Cutter: Atk blocked, SpAtk drops) | ON / OFF | 4 / 4 | no extra print; ON -37..-44 on every row | 78 / 9 |
+
+The foe-Memento labs reproduce T2D's +69 / +101 to the row. In every blocked lab the table shows `0.3 message` (the block print, ROM `AbilityNoStatLoss+0x6`) followed by `0.4 message` with no ROM print, then `0.5 faint`; OFF puts the second message's hold before `FaintAttacker`, ON after it.
+
+**Second finding (ON only, timing, independent of the above):** the ON block print after Memento's animation is 40 rows early (ROM 281 vs engine 241 in the Clear Body lab; Hyper Cutter -40 as well; OFF -1), so after the duplicate print goes, ON still has about -40 on the block print and its successors. The control (no block) is exact, so the animation length is right; the missing 40 is the `pause B_WAIT_TIME_SHORT` before the print in ON. Not touched: a fix in isolation would be overwritten by the rule fix's shift.
+
+**Other Memento windows.** One Factory set carries Memento (`battle_frontier_mons.h:3512`, Weezing: Memento / Sludge Bomb / Facade / Destiny Bond). Across the probed windows of the eleven corpora only T2D 5544 d7 contains `BattleScript_EffectMemento` (ROM logs under `.integration/evidence/t2d1/`); the per-seed rows of `final-f9b62813a` do not name moves, so unprobed windows could not be scanned.
+
+**Proposed rule (needs the supervisor's go):** model `statLowered` for the stat-drop prevention branches (Mist, Clear Body / White Smoke, and Keen Eye / Hyper Cutter if the source sets it there): a per-battler-per-move-action flag reset at `Cmd_attackcanceler`'s clear of `gSpecialStatuses`; the second `ALLOW_PTR` call jumps to the pointer without the push. Expected effect: Memento into a blocker prints once, which removes the +69..+105 and the OFF `0.4 message` hold; census eventsDigest will change for exactly the games that use Memento against a blocker (rare: one set). Then the ON -40 pause.
+
+Verification: engine unchanged (`git diff f9b62813a -- src` empty); no census, score9, importer set or `test:gate` run (nothing to measure).
+
+PAPERCUT: `labCompare.sh` / `b4mEngine.ts` read labs by name from `tools/battle-lab/` only, so scratch labs under `.integration/evidence/` need temporary symlinks there; ~3 minutes.

@@ -5,6 +5,13 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-12-09 — mmt1 (ts worker): Memento vs Clear Body / White Smoke: STOPPED, battle-rule difference, no src change
+
+- **State:** master + docs only. The T2D 5544 d7 window is a duplicated `BattleScript_AbilityNoStatLoss` print (Memento calls `statbuffchange` twice; ROM sets `statLowered` so prints once; engine `battleScriptStatBuffs.ts:25-29` does not model it): +69..+105 on SE16 in all four blocked labs, control exact.
+- **Next:** supervisor decides the `statLowered` rule (changes eventsDigest for Memento vs a blocker only), then the ON -40 pause; labs under `.integration/evidence/mmt1/labs/` (`mk.py`). Section "mmt1" in `docs/aud251-s11-scoreboard-refresh.md`.
+
+---
+
 ## 2026-12-09 — CAX31 daily run (supervisor, Opus 5.5, 2026-12-08 13:30 -> 2026-12-09 05:30 UTC): wind-down: ~20 sound / print timing rules in both scenes (tuning ON -5 %), four Metronome-only moves drawn and heard (sound parity on every corpus again), no battle-rule change, round hunt clean
 
 - **State:** master clean, no push. **No DEFERRED items.** Final engine `f9b62813a` (src == `fc582f720`). **ENGINE_BUILD `eb-69d5553ad98a5ca2`** (tell the website). Unmerged branch **`carry/mtr4-fx1`** (nine more Metronome-only adapters + fx1's diagnosis; next run's item (00)).
