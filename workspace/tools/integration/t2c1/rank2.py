@@ -37,6 +37,10 @@ for w in W:
     r = reason(w)
     if r: ex[r] += w["own"] + w["tail"]
     else: keep.append(w)
+if "--hidden" in sys.argv:  # the windows the t2k27 faint-chain / class exclusion hides, biggest first: own+tail corpus seed decision cause step prevc
+    hid = [w for w in W if reason(w) == "t2k27"]
+    for w in sorted(hid, key=lambda w: -(w["own"] + w["tail"]))[:N]: print(w["own"] + w["tail"], w["c"], w["seed"], w["d"], w["cause"], w["step"], w["prevc"])
+    sys.exit(0)
 if "--dump" in sys.argv:  # one kept window per line: own+tail corpus seed decision cause step (probe queue input)
     for w in sorted(keep, key=lambda w: -(w["own"] + w["tail"])): print(w["own"] + w["tail"], w["c"], w["seed"], w["d"], w["cause"], w["step"])
     sys.exit(0)

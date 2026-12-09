@@ -792,3 +792,105 @@ PAPERCUT: the t2k27 exclusion in `rank2.py` hides large new shapes (the T2D Meme
 PAPERCUT: `firstrows2.py` hardcodes the main checkout's evidence path.
 PAPERCUT: `score9Snapshot.test.ts` "--status" is timing-flaky under load (load average about 20).
 PAPERCUT: `score9.sh` still reports missing rows without classes (carried from t2e1).
+
+## t2c1 (2026-12-09, side lane, worktree of `88fdaeee1`, engine src == `f9b62813a`'s): T2C, an eleventh fresh 28-seed tuning corpus; T2C totals; T2C ranked alone
+
+**Engine:** frozen. `git rev-parse HEAD:workspace/src` == `f9b62813a:workspace/src` (tree `9748dc9757d0d7a020785da52f45abb348ab835e`), `git diff f9b62813a -- src` empty; no `src/` or `tests/` change. T2H stays held out (never drawn from, scored, ranked or probed). The other corpora were not re-ranked (their rows on `f9b62813a` equal `final-a2de8c112`, which t2d1 ranked).
+
+**Draw:** `tools/integration/t2c1/` is `tools/integration/t2d1/` re-keyed (`random.Random(20261220)`, t2d1->t2c1, T2D1->T2C1, T2D_DIR->T2C_DIR, an9 default corpus t2c; `drawSeeds.py` also skips the 28 T2D seeds; `excluded-candidates.txt` 1,893 -> 1,953 seeds = t2d1's file plus t2d1's first 60 candidates; every seed of every corpus dir, rejected / spare included, was already in it; `chunk.sh` busy threshold 4 -> 5 other ROM / mGBA jobs per the step's rule). Excluded: every seed of every `corpora.tsv` corpus (T2D-T2H included), their excluded candidates and the Brain seeds. **28/28 aligned in both scenes, identical ON and OFF lists, no rejected seed** (the first 28 candidates in draw order were all kept; 3827 was the 28th). Seeds:
+
+`255 397 1200 1471 1557 2033 2675 2775 2944 3710 3753 3827 3852 4058 4173 4752 4815 6340 7764 7958 8772 8884 8966 8977 9235 9880 9921 9955`
+
+Registered ONE line in `tools/integration/score9/corpora.tsv`: `t2c	t2c1/corpus	seeds	fresh` (`tests/score9CorpusRegistry.test.ts` + `score9Snapshot.test.ts`: 8/8 pass). Draw commit `a3972d8eb9ac3741d8399982961b78c6f88c4c76`. Corpus: `.integration/evidence/t2c1/corpus`.
+
+**Re-key check (t2d1 PAPERCUT):** `diff tools/integration/t2d1/rank2.py tools/integration/t2c1/rank2.py` is the docstring and `T2D1_CORPORA` -> `T2C1_CORPORA` only (plus the new `--hidden` mode below); every `LANDING` key is unchanged (no `t2d` key exists, the t2e / t2f / t2j / t2m / t2n / t2q keys are intact). The same diff over all other copied files shows only the re-key lines.
+
+### T2C totals (score9 `t2c1-t2c`, both scenes, `--corpora t2c --tree <this worktree>`, snapshot id `e106d0db8b860015`, srcTree `9748dc9757d0d7a020785da52f45abb348ab835e` = `f9b62813a`'s src tree, snapshot commit `a3972d8eb`)
+
+| scene | aligned | exact | offset | missing | extra | mass |
+|---|---:|---:|---:|---:|---:|---:|
+| ON | 28/28 | 4,920 | 1,412 | **9** | 0 | 6,319 |
+| OFF | 28/28 | 1,061 | 192 | 0 | 0 | 673 |
+
+ON by family (exact / offset / missing / mass): move-animation SE 4,058 / 1,021 / 9 / 3,907, battle-controller SE 611 / 282 / 0 / 1,648, cry 159 / 65 / 0 / 634, stat-change SE 86 / 41 / 0 / 126, bgm 6 / 3 / 0 / 4. OFF: battle-controller 762 / 131 / 0 / 476, cry 180 / 38 / 0 / 141, stat-change 107 / 20 / 0 / 39, bgm 6 / 3 / 0 / 17, move-animation 6 / 0 / 0 / 0. ON mass is high only because of one seed: 2675 alone is 1,977 (Doom Desire, below); 255 is 881, 3753 531, 3852 475. Evidence `.integration/evidence/score9/t2c1-t2c/totals.md`.
+
+### Event parity: 9 missing ON rows, 0 extra, OFF 0 / 0 (acceptance gate NOT met in ON)
+
+All nine are in ONE seed, T2C 2675, and are the same class as T2E's: Metronome called a move that has no live adapter, so the engine plays the move-animation commands but no SE. The move is **Doom Desire (353)**, one of the 56 no-adapter moves of the mtr2 list that neither mtr2 nor the nine mtr4 ids (`carry/mtr4-fx1`) cover. Doom Desire is delayed: the SEs of the use turn and of the hit two turns later are both missing.
+
+| class | seed / decision | missing rows | what the ROM plays | engine |
+|---|---|---:|---|---|
+| no-adapter body behind Metronome (Doom Desire first use) | 2675 d9 (player Raichu used Metronome 118, called 353) | 1 | SE 189 pan -64 at rel 251 | `move-animation` command with no SE |
+| delayed hit of the same Doom Desire | 2675 d11 (player Reflect; the hit lands at the turn end after a faint) | 8 | SE 196 x3 (rel 1137 / 1148 / 1159), SE 177 x5 (1186 .. 1218); chain `BattleScript_FutureAttackAnimate > BattleScript_FutureHitAnimDoomDesire > BattleScript_DoFutureAttackHit` | hit animation with no Doom Desire hit animation SE; the whole decision is -237 at SE13 `DoFutureAttackHit+0x0`, mass 1,425 (own 711 + tail 714) |
+
+So the fix is a live Doom Desire adapter covering BOTH the use animation and the delayed `FutureHitAnimDoomDesire` hit (the d11 half carries about 1,425 mass; d9 about 528). Nothing else is missing or extra in ON; OFF has no gap. The d9 window is excluded from the leads as `metronome` (528), the d11 window is not (its prev command is `gen:102`, the engine has no move id for the called move) and shows as the first row below; it is a parity item, not a timing lead.
+
+### Ranked leads (T2C alone, `final` engine `f9b62813a`)
+
+**Method:** `an9.sh t2c1-t2c t2c` (score9 run dir, about 4 min), `rank2.py --dump` (`T2C1_CORPORA=t2c`), 56 ROM probes (40 ON + 16 OFF kept decisions) plus the hidden-window decisions (66 queue lines in two queues, `nice -n 10`, paused while more than 5 other ROM jobs ran), `firstrows2.py`, `leads.py --by-cause`. Excluded as landed or recipe shapes: ON metronome 538, t2k27 519; OFF t2k27 219. Kept ON 4,540 in 40 decisions (unprobed 0), OFF 299 in 16 (unprobed 0). Evidence `.integration/evidence/t2c1/{big3-t2c,bigwin-t2c,dump-*,hidden-*,firstrows-*,leads-*}.txt`, probes `an-t2c/p/{on,off}/`, logs `probe{1,2}.log`. Recurrence: "t2d1 n/11" is the count of t2d1's ranked table, "-> n+1/12" adds T2C.
+
+**Scene ON (kept 4,540); row 0 is the parity item above**
+
+| # | mass | first changed ROM row | T2C decisions (seed dN, step) | in t2d1's ranked tables? | recurs |
+|---:|---:|---|---|---|---|
+| 0 | 1,425 | SE13 rom1294 `BattleScript_DoFutureAttackHit+0x0`, -237 | 2675 d11 | NEW; Doom Desire delayed hit, missing-adapter class (above) | 1/12 |
+| 1 | 684 | SE141 rom665 / rom922 `HitFromAtkAnimation+0x1`, Dig | 255 d20 (640 = own 26 + carried tail 614, -26), 255 d12 (44, -3) | yes, "Dig head 143" in t2d1's next-in-line (T2D 8085 d8 +13); the first-charge form `BattleScriptFirstChargingTurn+0x6` (T2C 3753 d22, SE175 rom143, +10, 90) is t2d1's "T2D 7048 d13 first charge SE175" at the opposite sign | Dig family: recurs (count not stated in t2d1) |
+| 2 | 507 | SE127 rom506 `RainContinuesOrEndsEnd+0x0` -3, then the Dive release -25 (SE178) | 397 d19 (rain tick, then the player's Dive 291 twice); 397 d7 (15, Dive +4) | no (no rain tick or Dive entry); Dive is the Fly / Dig two-turn family (t2d1 "Fly head 168") | 1/12 |
+| 3 | 450 | SE153 rom509 `HitFromAtkAnimation+0x1`, foe Blizzard (59), +30 | 3852 d10 (15 rows, prev `ctl-hit:13@move-animation`) | no | 1/12 |
+| 4 | 220 | SE152 `BattleScript_ItemHealHP_Ret+0x7` | 9955 d0 (195, -39), 3753 d19 (25, -3) | yes, t2d1 ON #3 (403, 6/11) | 6/11 -> 7/12 |
+| 5 | 177 | SE155 / SE165 / SE150 `BattleScript_WrapTurnDmg+0x7` | 8 decisions, steps -15..-4: 9880 d12 / d10 / d11, 2775 d2, 8772 d2 / d0, 9921 d55 / d39 | yes, "WrapTurnDmg 130" in t2d1's next-in-line | recurs (count not stated) |
+| 6 | 149 | SE201 `HitFromAtkAnimation+0x1`, Solar Beam release | 4173 d1 (94, -6), 9955 d3 (48, -5), 1200 d5 (7, -4) | yes, t2d1 ON #7 (210, 3/11) | 3/11 -> 4/12 |
+| 7 | 143 | SE202 rom556 `HitFromAtkAnimation+0x1`, Petal Dance after Fly (`EffectRampage2`) | 1471 d1 (-9) | yes, t2d1 ON #10 (189, 3/11) | 3/11 -> 4/12 |
+| 8 | 114 | SE242 rom831 `BattleScript_DamagingWeatherContinues+0x12`, +3 | 255 d16 (also a -6 Dig head) | yes, "DamagingWeatherContinues 118" in t2d1's next-in-line | recurs (count not stated) |
+| 9 | 104 | SE176 rom385 `BattleScript_MoveEffectConfusion+0x7`, -4 | 8977 d3 (Water Pulse confusion secondary, plus Minimize -3) | partly: t2d1 has the Water Pulse head (126) and the confusion head `MoveUsedIsConfused+0xc` (ON #4), not this label | new label (same SE176 family) |
+| 10 | 102 | SE140 `BattleScript_WishComesTrue+0xd`, -18 / -18 / +13 | 8977 d40 / d44 / d20 | no (t2d1 had only the OFF Wish -50, landed by pzw1) | 1/12 |
+
+Next in line, ON: `MoveUsedIsAsleep+0x8` 91 (3753 d55 +6 ICY WIND, d56 / d57 -3 Mirror Coat; **t2d1 ON #1's label, 5/11 -> 6/12**); `BattleScriptFirstChargingTurn+0x6` 90 (3753 d22, +10); `DamagingWeatherLoop+0x35` 84 (255 d10 +5, the same decision as the hidden -16 below); `DoSwitchOut` 55 (2033 d6, +5, Pursuit); Wrap tick SE155 49 and StatUpAttackAnim 34 (8977 d7 / d11 -3, t2d1 next-in-line 176).
+
+**Scene OFF (kept 299; only 9 leads exist)**
+
+| # | mass | first changed ROM row | T2C decisions | in t2d1's ranked tables? | recurs |
+|---:|---:|---|---|---|---|
+| 1 | 121 | SE12 `HitFromAtkAnimation+0x1` behind `Pausex20` | 397 d19 (112, -28), 1471 d1 (9, -9) | yes, t2d1 OFF #4 (SE12 head, 125, 6/11) | 6/11 -> 7/12 |
+| 2 | 93 | SE13 `HitFromAtkAnimation+0x1` behind `Pausex20` | 255 d20 (50, -25), 255 d12 / d16 (20 each, -10), 1200 d5 (+3) | yes, t2d1 OFF #1 (SE13 generic head, 252, 9/11) | 9/11 -> 10/12 |
+| 3 | 31 | SE14 `HitFromAtkAnimation+0x1` behind `Pausex20` | 9955 d3 (16, -4), 2775 d5 (15, +3) | label as t2d1 OFF #2 (SE14 head, 222, 5/11); its Flatter / Own Tempo shape was NOT checked here (the OFF engine commands carry no move ids) | 5/11 -> 6/12 by label only |
+| 4 | 22 | SE239 `BattleScript_StatUpPrintString+0x0`, -9 / -7 / -3 / -3 | 8977 d3 / d10 / d7 / d11 | yes, t2d1 OFF #7 (49, 3/11) | 3/11 -> 4/12 |
+| 5 | 12 | SE14 `DoHitAllWithUndergroundBonus+0xc`, +4 | 4752 d9 (Earthquake) | no | 1/12 |
+| 6 | 12 | SE90 `BattleScript_DoTurnDmg+0xd`, -12 behind `Pausex20` | 9921 d56 | yes, t2d1 OFF #10 (36, 5/11) | 5/11 -> 6/12 |
+| 7 | 4 | SE13 `DoSelfConfusionDmg+0x7`, -4 | 1200 d14 | yes, t2d1 OFF #5 (118, 3/11) | 3/11 -> 4/12 |
+| 8 | 4 | SE13 `HitFromAtkAnimation+0x1`, +4 | 3753 d55 | as #2 | |
+
+OFF has no ranked lead above 121; the whole kept pool is 299. The OFF leads are all t2d1's heads / StatUp leads recurring in small amounts, except the Earthquake `DoHitAllWithUndergroundBonus` row.
+
+### The faint-chain / class exclusion hides what (the t2k27 PAPERCUT, `rank2.py --hidden`)
+
+`rank2.py` now takes `--hidden [N]` (the biggest windows the `t2k27` class swallows: faint chains, CHARM `gen:148`, Sing, Double Team, Ice Ball / Rollout, bgm). The five biggest per scene in T2C, with the FIRST changed ROM row of the decision (ROM label from the newest probe; window step, mass own + tail):
+
+| scene | mass | window (corpus seed dN, cause, step) | first changed ROM row of the decision |
+|---|---:|---|---|
+| ON | 78 | 255 d10 `gen:148` -16 | the decision's first row is SE90 `DamagingWeatherLoop+0x35` +5 (kept lead above); the -16 is SE148 rom1057 `BattleScript_DoTurnDmg+0x0` (poison / burn turn damage message, `gen:148`) |
+| ON | 75 | 2033 d6 `ctl-chain:15@switch-out` +5 | SE15 rom681 `BattleScript_DoSwitchOut+0x9` +5 (a Pursuit switch-out, chain `ActionSwitch > PursuitSwitchDmgLoop > DoSwitchOut`) |
+| ON | 66 | 8884 d3 `gen:148` -11 | SE148 rom1379 `BattleScript_DoTurnDmg+0x0` -11 (poison turn damage after Stun Spore) |
+| ON | 63 + 54 | 3710 d0 `MEGA_KICK` -10 and `ctl-chain:114@party-summary` -9 | SE119 rom962 `BattleScript_MoveEffectParalysis+0x2` -9 (Mega Kick faints the target, then its paralysis secondary effect still runs: `FaintTarget > MoveEnd > ApplySecondaryEffect > MoveEffectParalysis`) |
+| ON (6th) | 50 | 3710 d1 `OVERHEAT` -9 | SE5 rom693 `BattleScript_FaintTarget+0xc` -16 |
+| OFF | 54 | 3710 d0 party-summary -18 | SE5 rom693 `MoveEffectParalysis+0x7` -17 (the same Mega Kick / paralysis-after-faint window as ON) |
+| OFF | 51 | 8966 d6 party-summary -16 | SE5 rom592 `BattleScript_FaintTarget+0xc` -16 behind `Pausex20` |
+| OFF | 35 | 9880 d12 `cry:@faint` -10 | SE16 rom642 `BattleScript_FaintAttacker+0x7` -10 (Wrap turn damage faints the attacker) |
+| OFF | 20 | 255 d10 `cry:@faint` -8 | SE16 rom871 `BattleScript_FaintAttacker+0x7` -8 (status turn damage faint) |
+| OFF | 20 | 2033 d6 switch-out +5 | SE15 rom551 `DoSwitchOut+0x9` +5 (Pursuit) |
+
+No hidden window is large this time (hidden ON total 519, OFF 219, biggest 78 / 54), unlike T2D's Memento self-faint (530 ON / 610 OFF); nothing here needs a lead of its own. New shapes worth a lab: a faint followed by `MoveEffectParalysis` after Mega Kick (ON -9, OFF -17, one seed), and the Pursuit switch-out `DoSwitchOut+0x9` +5 (both scenes).
+
+### Which t2d1 leads recur in T2C
+
+Recur: the asleep head (ON #1, now 6/12), `ItemHealHP_Ret` (ON #3, 7/12), Solar Beam release (ON #7, 4/12), Petal Dance head (ON #10, 4/12), the Dig / Wrap / weather ticks of t2d1's next-in-line; OFF generic SE12 / SE13 / SE14 heads (OFF #4 7/12, #1 10/12, #2 by label), `StatUpPrintString` (OFF #7), `DoTurnDmg` (OFF #10), `DoSelfConfusionDmg` (OFF #5). Not in T2C: t2d1 ON #2 (Struggle after PP), #4 (confusion head after a multi-turn move), #5 (Mud Slap / Own Tempo), #6 (Leech Seed), #8 / #9, the OFF `NoMovesLeft`, `StatUp+0x7` rcp11b and Mud Slap leads. New in T2C: Doom Desire (parity), Dive + rain tick, Blizzard head (+30), `WishComesTrue` (ON), Earthquake `DoHitAllWithUndergroundBonus` (OFF).
+
+### Verification
+
+`git diff f9b62813a -- src` empty and `HEAD:workspace/src` tree id equal to `f9b62813a`'s; `tests/score9CorpusRegistry.test.ts` + `tests/score9Snapshot.test.ts` pass (8/8). No `test:gate`, build, census or full `npm test`. The `.integration` symlink into the main checkout was removed before finishing. Tools commit: see `git log` ("t2c1").
+
+PAPERCUT: `chunk.sh` / `pq.sh` foreground calls need `timeout 600000` AND a CUT of about 250-420 s: a 400 s CUT plus a run-out seed exceeded the 10-minute limit twice and left a stale `lock-SEED-SCENE` dir (and a lost seed); `chunkwait.sh` / `pqboth.sh` in `tools/integration/t2c1/` wrap the busy-retry and the two queues.
+PAPERCUT: building `excluded-candidates.txt` with a recursive `glob('**')` over the main checkout's `.integration/evidence` runs for many minutes (the harness backgrounds it); glob only `*/corpus/*` and `*/*.seeds`.
+PAPERCUT: `score9.sh` reports missing rows only as `missing se:ID` counts; mapping them to a decision and a move needed `soundScoreboard.score_run` by hand plus the engine `cmds` (~15 min). A `--missing` listing (seed, segment, SE id, pan) in the scoreboard text would do it.
+PAPERCUT: the OFF engine `cmds` carry no move ids (`move-animation` with `moveId` is ON-only), so an OFF lead cannot be tied to a move without the ROM probe.
+PAPERCUT: `firstrows2.py` (carried) hardcodes the main checkout's evidence path; the hidden-window check needed a `hid/` directory with a symlinked `an-t2c` to reuse it.
