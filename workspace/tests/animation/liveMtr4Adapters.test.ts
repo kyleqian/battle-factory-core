@@ -18,6 +18,7 @@ const MOVES: readonly Mtr4Move[] = [
   { name: "hornattack", id: 30, status: "MOVE_HORN_ATTACK", config: "HEADBUTT", rows: 61 },
   { name: "poisonsting", id: 40, status: "MOVE_POISON_STING", config: "POISON_STING", rows: 113 },
   { name: "poisonpowder", id: 77, status: "MOVE_POISON_POWDER", config: "SLEEP_POWDER", rows: 190 },
+  { name: "jumpkick", id: 26, status: "MOVE_JUMP_KICK", config: "HI_JUMP_KICK", rows: 44 },
 ];
 const hash = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 const request = (id: number, attacker: 0 | 1): BattleMoveAnimationRequest =>

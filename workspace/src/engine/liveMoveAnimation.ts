@@ -311,6 +311,8 @@ export const LIVE_MOVE_ANIMATION_IDS = Object.freeze([
   70,
   // mtr4: Poison Sting 40 (the needle, hit splat animation 2, ShakeMon2 and six poison bubbles; METRONOME-only, outside the Factory catalogue).
   40,
+  // mtr4: Jump Kick 26 (the Hi Jump Kick foot and hitsplat behind a horizontal lunge, ShakeMon on the target; METRONOME-only, outside the Factory catalogue).
+  26,
   // mtr4: Poison Powder 77 (the Sleep Powder particle body on the poison_powder palette after 7 idle rows; METRONOME-only, outside the Factory catalogue).
   77,
   // mtr4: Horn Attack 30 (Headbutt's bow and impact with the Horn Hit sprite stretching the middle of the script; METRONOME-only, outside the Factory catalogue).
@@ -1396,6 +1398,7 @@ function liveMoveAnimationDurationOf(
     case 151: return ACID_ARMOR_FIRST_INACTIVE_AGE + 1;
     case 154: return FURY_SWIPES_LAST_BODY_AGE + 1;
     case 33: return 42; // mtr4: Tackle, window [A, E].
+    case 26: return 44; // mtr4: Jump Kick, S window (idle 10 + live 44 = the ROM's gAnimScriptActive length 53 + 1).
     case 77: return 190; // mtr4: Poison Powder, S window (idle 7 + live 190 = the ROM's gAnimScriptActive length 196 + 1).
     case 40: return 113; // mtr4: Poison Sting, window [A, E] (script length 112 + 1).
     case 30: return 61; // mtr4: Horn Attack, window [A, E] (script length 60 + 1).
@@ -2457,6 +2460,12 @@ export function liveMoveAnimationPresentationProven(
     }
     case 122: config = { move: "LICK", attacker, target, fieldProfile }; break;
     case 131: config = { move: "SPIKE_CANNON", attacker, target, fieldProfile }; break;
+    case 26:
+      config = {
+        move: "HI_JUMP_KICK", attacker, target, fieldProfile, jumpKick: true as const,
+        targetInitialX2: liveBattlerAnchors(target.geometry.side, art, battlerX2Input).frontIdleRest.x2,
+      };
+      break;
     case 136:
       config = {
         move: "HI_JUMP_KICK", attacker, target, fieldProfile,

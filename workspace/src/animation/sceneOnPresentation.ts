@@ -646,6 +646,7 @@ import {
 } from "./solarBeam.ts";
 import {
   hiJumpKickAtAge,
+  jumpKickAtAge,
   type HiJumpKickState,
 } from "./hiJumpKick.ts";
 import {
@@ -2468,6 +2469,8 @@ export interface SceneOnHiJumpKickConfig {
   readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
   /** Settled front-sprite x2 before HJK's target movement task takes ownership. */
   readonly targetInitialX2?: number;
+  /** mtr4: Jump Kick (26), the same foot and hitsplat behind a horizontal lunge. */
+  readonly jumpKick?: true;
 }
 
 export interface SceneOnRollingKickConfig {
@@ -8644,7 +8647,7 @@ export function sceneOnHiJumpKickView(
     age: state.age,
     attacker: state.config.attacker,
     target: state.config.target,
-    ...hiJumpKickAtAge(
+    ...(state.config.jumpKick === true ? jumpKickAtAge : hiJumpKickAtAge)(
       state.age,
       state.config.attacker.geometry.side,
       state.config.target.geometry.side,

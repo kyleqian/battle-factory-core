@@ -3776,6 +3776,18 @@
       "remaining": [
         "Substitute-doll cells, shiny battlers, and species other than the SURSKIT / ONIX pair"
       ]
+    },
+    {
+      "move": "MOVE_JUMP_KICK",
+      "id": 26,
+      "sourceFieldEvidence": "../tools/compare/fixtures/jumpkick-player-surskit-opponent-onix.json",
+      "liveEvidence": [
+        "the staged HI_JUMP_KICK foot/hitsplat renderer (src/animation/hiJumpKick.ts jumpKickAtAge: gHorizontalLungeSpriteTemplate (4, 4), the gJumpKickSpriteTemplate foot, basic hitsplat 1, AnimTask_ShakeMon (5, 0, 7, 1)) made live (battleScene.ts HI_JUMP_KICK branch, config jumpKick), liveMoveAnimation.ts case 26 (44 rows after 10 idle lead rows = gAnimScriptActive length 53 + 1)",
+        "ROM: a SURSKIT carrier (all slots JUMP_KICK) against ONIX, both orientations, fresh direct-mGBA poisonFangProbe.py 26 twice (digests identical): tools/compare/fixtures/jumpkick-{player-surskit-opponent-onix,opponent-surskit-player-onix}.json, every row 0 px through the production live renderer (tools/integration/fixtures/mtr4-jumpkick-live-receipt.json)"
+      ],
+      "remaining": [
+        "Substitute-doll cells, shiny battlers, and species other than the SURSKIT / ONIX pair"
+      ]
     }
   ],
   "fallback": "Unadapted MOVE_ANIMATION requests retain a bounded presentation pause, with no generic visual substitution and no playable-exact credit.",
@@ -3929,6 +3941,14 @@
       "outsideCatalogue": true,
       "requiredBy": "none: a METRONOME-only body made live (docs/aud251-s11-scoreboard-refresh.md mtr4); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
       "note": "Live adapter outside the historical 276 accepted catalogue moves: in implementedAdapters / LIVE_MOVE_ANIMATION_IDS and implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
+    },
+    "MOVE_JUMP_KICK": {
+      "id": 26,
+      "required": false,
+      "state": "live",
+      "outsideCatalogue": true,
+      "requiredBy": "none: a METRONOME-only body made live (docs/aud251-s11-scoreboard-refresh.md mtr4); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
+      "note": "Live adapter outside the historical 276 accepted catalogue moves: in implementedAdapters / LIVE_MOVE_ANIMATION_IDS and implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
     }
   },
   "outsideCatalogueFaithfulRandomBodies": {
@@ -4047,7 +4067,7 @@
     }
   },
   "newSnapshotReadiness": "animation-integration-merged-readiness.json",
-  "implementedCount": 251,
+  "implementedCount": 252,
   "playableExactCount": 0,
   "claimBoundary": "Implemented means the ordinary queue renders a current-field body and resumes. It does not grant whole-battle timing or arbitrary-history framebuffer exactness.",
   "faithfulRandomCount": 14,
