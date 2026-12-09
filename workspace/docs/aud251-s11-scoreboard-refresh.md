@@ -1063,3 +1063,27 @@ PAPERCUT: the debug scripts under `.integration` fail with a symlink realpath EN
 PAPERCUT: `npm run typecheck` caught two errors that the vitest pins did not (an unused local and a missing type import), so run typecheck before freezing the snapshot for score9.
 PAPERCUT: Pound going live broke the iu120UniversalRows "no live adapter: Pound" control; it was repointed to Mimic 102.
 PAPERCUT: score9 `both` starts the ON and OFF queues side by side, which does not fit well with a 2-ROM-job cap, and the full 21-corpus run outlasts the remaining cap if started with under an hour left.
+
+## fx1: post-freeze triage of the 12 tests mtr4 broke (a2de8c112)
+
+Method: ROM probes via `tools/integration/labCompare.sh` (oracle :8012; evidence `.integration/evidence/fx1/lc*`) on the current tree and on a throwaway worktree of `fc582f720` (the commit before the mtr4 merge, same ROM captures via `--rom-from`). Every nine-move body is ROM-exact in its own rows in these labs: Tackle SE 139 +0 on every turn, hit SE 13 -1 (the generic -1), Pound SE 134 +0. What changed is the rows AROUND those bodies.
+
+| test | class | evidence |
+|---|---|---|
+| apx210 (unscripted no-adapter control) | A, fixed | `req(1)` Pound -> Mimic 102 (still no duration case, no script body: `other:no-adapter-unscripted`) |
+| apx217 (transformed body without a case) | A, fixed | same repoint, `req(102, 0)` |
+| aud242a agility-player | improved, re-pinned | the later Tackle SE `391:139:-63` the test listed as ROM-only (declined body never emitted) is now emitted on exactly the ROM row; `romOnly` dropped |
+| fkt1 x4 (kols / kotoxic / kosand / fnt2-hit) | improved, re-pinned | labCompare, ROM vs engine SE 16 / faint box: kols 939 / 958 vs now 933 / 952 (was 920 / 939), kotoxic 907 / 926 vs 899 / 918 (was 886 / 905), kosand 1144 / 1163 vs 1136 / 1155 (was 1123 / 1142), fnt2-hit-lv50-on 319 / 336 vs 318 / 328 (was 305 / 315). The foe's Tackle is +13 rows; "SE 16 -> box 19 = ROM" still holds. Mass: kols 243 -> 87, fnt2-hit 28 -> 2. Residual -6 / -8 / -8 / box -8 is the missing hit tail (see B2) |
+| ont193 / trn178 / trn181 (Rest, synthetic route) | improved, re-pinned | the route's foe Tackle is live (+13): Rest anchorEnd -14 -> -1, anchorStart -22 -> -9. The "-14 = bars 15 rows vs the ROM lab's 8" attribution in the old comments was mostly the missing Tackle rows (13); only -1 is left |
+| ttb1 "after a placeholder body (Tackle)" | **B1, test left failing** | see below |
+| aud242p revenge-player (4 rows) | **B2, test left failing** | see below |
+
+### B1: ttb1 (ttf1-solarbeam-slowfoe-tackle-on), residual grew 5 -> 8 rows
+
+ROM SE 201 1288 / SE 13 1485. Engine before mtr4 1283 / 1481 (-5 / -4); now 1296 / 1494 (+8 / +9); the test pins 1283 / 1481. Rows: Tackle SE 139 1096 +0, SE 13 1125 vs 1124 (-1), then the foe's Solar Beam used print ROM 1211 vs ENG 1220 (+9). The span SE 13 -> next print is ROM 86, ENG 96, and it was 96 before mtr4 too (1111 -> 1207): the engine's 10-row excess is the press lead (`twoTurnSecondPrintLead`, `src/engine/battleResolutionPresentation.ts:5260`) that is still added because `previousActionBodyIsPlaceholder` (:5090) answers true for Tackle: `bodyLeadRuleApplies(33)` is false (`BODY_LEAD_RULE`, :4965, has none of the nine ids). The lead was cover for the placeholder's 14 missing rows; with the body's rows present it double counts. ROM-exact would drop the lead for Tackle (bht1 class: KC / Slash residual 0 / -2 / -3) -> ~1286. DAMAGE line of this lab differs (ROM -19 / ENG -20 on the first hit, no engine seed 0..63 matches), so this lab is an approximate timing witness only.
+
+### B2: aud242p revenge-player, the named +13 is now +8
+
+ROM SE 152 / 193 / 123 / 141 at 195 / 270 / 287 / 297; engine 187 / 262 / 279 / 289 (was ROM - 13; the test pins ROM - 13 and gets ROM - 8). labCompare (damage same, 2 hp changes): the foe's Pound is ROM-exact (print 32, SE 134 69, SE 13 97 vs 98), then the player's used print ROM 160 vs ENG 152 (-8): everything after is a constant -8 (SE 14 335 / 327, faint SE 16 580 / 572). So the hit-to-next-action hold after Pound's live body is 8 rows short: the nine moves are in no `*_SHAPE_A_MOVE_IDS` set (hit tail `6 - pre - post`, `liveMoveHitTailRows`; Pound's `pre` is 0), the same -8 as fkt1's Tackle -> end-turn print gap. The old test comment ("the 13 is the opponent's Pound body") was 5 rows right and 8 rows wrong.
+
+Next run: register the nine ids in the shape-a (and BODY_LEAD_RULE) tables with their lead / hit-tail rows, then re-check ttb1 (expect ~1286 / 1485), aud242p revenge (delta 0), fkt1 residuals (-6 / -8 -> 0). Until then B1 / B2 keep failing on master.
