@@ -5226,6 +5226,12 @@ function foeRazorWindMissPrintLeadSceneOff(
 function endsAtMoveEndItemHealTail(previous?: BattleKernelSemanticEvent): boolean {
   return previous?.payload.kind === "hp-change" && (previous.provenance?.sourceLabel === "BattleScript_ItemHealHP_Ret" || previous.provenance?.sourceLabel === ITEM_HEAL_REMOVE_ITEM_SCRIPT);
 }
+/**
+ * dig5 (Scene ON; labs dig5-eqmiss-{fly,bounce}-on, T2D s48 d10 / T2Q s4333 d27: the foe's Fly release print and every row after it +15 .. +16): a spread move that misses a semi-invulnerable target
+ * (`BattleScript_HitAllWithUndergroundBonusMissed`: `resultmessage; moveendto MOVEEND_NEXT_TARGET; end`) leaves no `BattleScript_MoveEnd` receipt, so the foe's locked release after it kept the press lead
+ * that the transition already carries after a MoveEnd (bht1); the ROM's miss print -> release print gap is 107, the engine's 123.
+ */
+const UNDERGROUND_BONUS_MISSED_SCRIPT = "BattleScript_HitAllWithUndergroundBonusMissed";
 function twoTurnSecondPrintLead(
   events: readonly BattleKernelSemanticEvent[],
   index: number,
@@ -5259,7 +5265,7 @@ function twoTurnSecondPrintLead(
   if (event.provenance?.sourceLabel === "BattleScript_PrintMoveMissed" && actionSnapshot!.attacker !== 1) return null;
   const exec = event.provenance.instructionExecution;
   // ttb1 / mmc1: the press lead is a locked continuation's (mmc1: for the foe's Dig / Fly / Bounce too, once the miss / status continuation runs the confirm walk; dgt1: for the player's too, its charge tail now carrying the rows); after another action's MoveEnd the transition already carries the print's ROM row (bht1: residual 0 after KC / Slash / super effective / asleep). A placeholder previous body (a move with no live adapter and no body-lead rule, e.g. Growl) is 21 .. 27 rows short and keeps the lead as cover; Tackle is a live body since mtr4 (mtr5: in `MTR5_SHAPE_A_MOVE_IDS`, so the lead is dropped: ttf1-solarbeam-slowfoe-tackle-on SE 201 ROM 1288, engine 1286).
-  if ((currentMove === MOVE_SOLAR_BEAM || actionSnapshot!.attacker === 1 || playerChargeTailMove(currentMove)) && (previous?.provenance?.sourceLabel === "BattleScript_MoveEnd" || endsAtMoveEndItemHealTail(previous)) && !previousActionBodyIsPlaceholder(events, index, true)) return null;
+  if ((currentMove === MOVE_SOLAR_BEAM || actionSnapshot!.attacker === 1 || playerChargeTailMove(currentMove)) && (previous?.provenance?.sourceLabel === "BattleScript_MoveEnd" || endsAtMoveEndItemHealTail(previous) || previous?.provenance?.sourceLabel === UNDERGROUND_BONUS_MISSED_SCRIPT) && !previousActionBodyIsPlaceholder(events, index, true)) return null;
   const afterConfusionPrint = previous?.payload.kind === "message" && previous.provenance?.sourceLabel === CONFUSION_ENDED_SCRIPT && previous.provenance.instructionExecution !== undefined
     ? previous.provenance.instructionExecution + (firstInTurnConfusionEndedHead ? TWO_TURN_AFTER_FIRST_CONFUSION_PRINT_ROWS : TWO_TURN_AFTER_CONFUSION_PRINT_ROWS) : 0;
   return { leadFrames: TWO_TURN_SECOND_PRINT_PRESS_ROWS - (actionSnapshot!.attacker === 0 ? TWO_TURN_PLAYER_NO_PRESS_ROWS : 0) + exec - afterConfusionPrint + (event.provenance.sourceLabel === "BattleScript_PrintMoveMissed" ? TWO_TURN_MISS_PRINT_EXTRA_ROWS : 0) };
