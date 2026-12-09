@@ -1089,3 +1089,100 @@ ROM SE 152 / 193 / 123 / 141 at 195 / 270 / 287 / 297; engine 187 / 262 / 279 / 
 Next run: register the nine ids in the shape-a (and BODY_LEAD_RULE) tables with their lead / hit-tail rows, then re-check ttb1 (expect ~1286 / 1485), aud242p revenge (delta 0), fkt1 residuals (-6 / -8 -> 0). Until then B1 / B2 keep failing on master.
 
 **mtr4 REVERTED from master (supervisor, 2026-12-09 02:45):** fx1 found two real divergences (ttb1: the second-turn print after a now-live Tackle +8 / +9 vs the ROM, was -5 / -4; aud242p revenge-player: the next used print after a live Pound -8) because the nine ids are in neither `BODY_LEAD_RULE` nor the shape-a hit-tail tables. The engine was frozen, so mtr4 (and fx1's re-pins) left master; the adapters + fx1's diagnosis are kept on branch `carry/mtr4-fx1` (tip `051391b1b`) for the next run: register the nine ids in those tables, re-check ttb1 / revenge-player / the fkt1 residuals, then merge. fx1's apx210 / apx217 control repoint (Pound -> Mimic 102) stays on master (valid either way).
+
+## t2d1 (2026-12-09, integration lane, base `a2de8c112`, engine src == `a2de8c112`'s): T2D, a tenth fresh 28-seed tuning corpus; T2D totals on the frozen engine; ranked T2D + T2E + T2F + T2G + T2I + T2J + T2L + T2M + T2N + T2O + T2Q
+
+**Engine:** frozen. `git diff a2de8c112 -- src` is empty; no `src/` or `tests/` change. T2H stays held out (never drawn from, scored, ranked or probed).
+
+**Draw:** `tools/integration/t2d1/` is `tools/integration/t2e1/` re-keyed (`random.Random(20261219)`, t2e1->t2d1, T2E1->T2D1, T2E_DIR->T2D_DIR, an9 default corpus t2d; `drawSeeds.py` also skips the 28 T2E seeds; `excluded-candidates.txt` regenerated, 1,242 -> 1,893 seeds, one per line; `chunk.sh` busy threshold 5 -> 4 other ROM/mGBA jobs per the step's rule). A diff against t2e1 shows only that. Excluded: every seed of every corpora.tsv corpus (T2E-T2H included), the excluded candidates and the Brain seeds. 28/28 aligned in both scenes, identical ON and OFF lists (seed 8773 was rejected in both scenes at the 80,000-frame cap, kept under `corpus/rejected/`; a 29th ON-only seed 8519 sits in `corpus/spare/`):
+
+`48 673 1221 1876 1925 2598 2648 2879 3251 3281 4034 4365 4670 5516 5544 6122 7048 7266 7340 7745 7899 8085 8165 8228 8829 8963 9234 9789`
+
+Registered ONE line in `tools/integration/score9/corpora.tsv`: `t2d	t2d1/corpus	seeds	fresh` (`tests/score9CorpusRegistry.test.ts` + `score9Snapshot.test.ts` pass; the `--status` test is timing-flaky under load, passes on a re-run). Tools commit `188764b9066a81ac13edbc9807d7a2baa8c72b6f`, tree `62d5fad78b47b057228f32beba7eb543f5d9d041`. Corpus: `.integration/evidence/t2d1/corpus`.
+
+### T2D totals (score9 `t2d1-t2d`, snapshot id `eb07cc3f47440e55`, srcTree `d69e703f63766c19f81da551a8f2ff2662f90ee5`)
+
+| scene | aligned | exact | offset | missing | extra | mass |
+|---|---:|---:|---:|---:|---:|---:|
+| ON | 28/28 | 4,353 | 1,125 | **0** | 0 | 2,857 |
+| OFF | 28/28 | 1,015 | 178 | 0 | 0 | 1,119 |
+
+### Event parity: 0 missing, 0 extra (T2D and all ten other corpora of `final-a2de8c112`), ON and OFF
+
+The 40 Metronome-called missing rows of T2E (t2e1) are gone (mtr2-mtr4 adapters). T2D has no parity gap, so nothing is mapped to moves.
+
+### Per-corpus final mass (`final-a2de8c112`)
+
+Base for the deltas is `final-e059cef81` (T2E / T2F: `t2e1-t2e` / `t2f1-t2f`). ON / OFF.
+
+| corpus | ON | ON delta | OFF | OFF delta |
+|---|---:|---|---:|---|
+| T2D | 2,857 | (new) | 1,119 | (new) |
+| T2E | 3,293 | -3,068 (vs 6,361) | 662 | -265 (vs 927) |
+| T2F | 2,980 | -431 (vs 3,411) | 487 | -78 (vs 565) |
+| T2G | 3,095 | -217 | 473 | -28 |
+| T2I | 2,094 | -159 | 312 | -12 |
+| T2J | 2,441 | -248 | 555 | -19 |
+| T2L | 1,969 | -56 | 524 | +0 |
+| T2M | 2,473 | -388 | 411 | -15 |
+| T2N | 2,760 | -12 | 376 | +0 |
+| T2O | 3,001 | -241 | 433 | +0 |
+| T2Q | 1,950 | -83 | 178 | -104 |
+| sum | 28,913 | | 5,530 | |
+
+### Ranked leads (the eleven corpora)
+
+**Method:** `an9.sh` per corpus on `final-a2de8c112` (about 120 new ROM probes, nice 10, two queues), `rank2.py --dump` (LANDING extended with the shapes landed today and the T2E recurrences of rcp11a / rcp11b), `firstrows2.py` for the FIRST changed ROM row per decision from the newest probe `cmp.txt` (carried offsets collapsed into their cause), `leads.py --by-cause`. Excluded as landed or recipe shapes: rcp11a / rcp11b, rcp12a / rcp12b1, rcp8, rfo2, metronome (431 ON), t2k27 (3,859 ON / 2,533 OFF). Kept ON 8,291 (unprobed 923 in 107 decisions), OFF 1,366 (unprobed 46 in 16). Evidence `.integration/evidence/t2d1/{rank2,firstrows,dump,leads}-{on,off}.txt`. Recurrence is out of the 11 corpora.
+
+**Scene ON (kept 8,291)**
+
+| # | mass | first changed ROM row | decisions (corpus seed dN, step in rows) | lab shape | recurs |
+|---:|---:|---|---|---|---|
+| 1 | 523 | SE197 rom139..143 `BattleScript_MoveUsedIsAsleep+0x8` | 13 decisions, steps -12..+8: T2Q 8373 d45/d46 (+6, 103 each), T2J 4456 d48/d49/d50 (67-91), d26 (18), T2L 4830 d2 / d10 / d27 / d39 (+4, 15 each; Brick Break, Hypnosis), T2L 2144 d19, T2M 2653 d13 | asleep head after a `NoMovesLeft` print is late by about 10 u; T2L 4830 d2 Brick Break and d10 Hypnosis are separate labbable asleep-head shapes (+4) | 5/11 (E, J, L, M, Q) |
+| 2 | 499 | SE5 rom28/29 `BattleScript_NoMovesLeft+0x3` | T2G 7598 d71 (193) / d59 (113) / d65 (85), T2G 2265 d92 (108); +17 each | Struggle after PP runs out; no PP override, so no lab (nearest `hic7-strug-foe/plr`) | 1/11 (G); OFF twin T2M 3375 d44 / T2J 5641 d64 |
+| 3 | 403 | SE152 `BattleScript_ItemHealHP_Ret+0x7` | 11 decisions: T2F 3979 d3 (97, +3), T2E 6774 d24 / d25 / d15 (80 / 60 / 36, -6), T2J 823 d6, T2N 7298 d1 / 3937 d13, T2F 530 d0, T2I 9371 d4, T2Q 4333 d26, T2J 4456 d20 | Leftovers / Sitrus heal after a clamped-stat secondary (etk1 B residual); nearest `apl-2`; a clamped foe cannot be staged | 6/11 (E, F, I, J, N, Q) |
+| 4 | 285 | SE176 `BattleScript_MoveUsedIsConfused+0xc` | T2E 2466 d22 (93, -6), T2M 777 d5 (84, -3, Thrash), T2F 1127 d10 (80, -9), T2O 8960 d1 (28) | confusion head after a multi-turn move | 4/11 |
+| 5 | 271 | SE159 rom630 `BattleScript_HitFromAtkAnimation+0x1`, -30 | T2D 673 d12 only (OFF -29, 56) | NEW: foe Mud Slap (mv189) after the player's Flatter (mv260) hit `BattleScript_OwnTempoPrevents`; the engine's Mud Slap animation SE is 30 rows early and the ability-prevent message runs earlier than the ROM's `OwnTempoPrevents+0x6` | 1/11 (D) |
+| 6 | 250 | SE180 `BattleScript_LeechSeedTurnDrain+0x7` | T2N 3143 d26 (70, -7), T2E 4570 d7 / d13 / d18 / d24 (30-36, +3), T2L 8070 d15, T2I 4993 d5 | etk1 A2 residual (+3 weather -> Leftovers -> drain chain) | 4/11 |
+| 7 | 210 | SE201 `HitFromAtkAnimation+0x1`, Solar Beam release | T2M 3375 d0 (166, -6), T2Q 8490 d0 (29, -8), T2F 3870 d7 (15) | rls1 / rls2 residual | 3/11 |
+| 8 | 192 | SE197 Snore head | T2F 8794 d4 (144, -3), T2G 7943 d31 / d35 (24 each) | | 2/11 |
+| 9 | 190 | SE168 Shadow Ball head | T2I 1732 d10 (141, +20), T2N 7298 d17 (49, -7) | | 2/11 |
+| 10 | 189 | SE202 Petal Dance head | T2F 9241 d6, T2M 7918 d6, T2F 1127 d8, T2O 6299 d0 | | 3/11 |
+
+Next in line, ON: FutureAttackAnimate+0x13 185 (T2D 7745 d5, 8829 d12 new, 3/11); StatUpAttackAnim 176 (T2D 8085 d25 +3, 4/11); Fly head 168 (T2D 48 d10 +15, T2Q 4333 d27); EffectRestoreHp 164; EffectToxic+0x50 160; MoveEffectParalysis 148; Dig head 143 (T2D 8085 d8 +13, probe has no changed row; T2D 7048 d13 first charge SE175 -10); WrapTurnDmg 130; Fissure 128 (T2E 4890 d5); Wrap head 127; Water Pulse head 126; PresentHealTarget 122; DamagingWeatherContinues 118.
+
+**Scene OFF (kept 1,366)**
+
+| # | mass | first changed ROM row | decisions | lab shape | recurs |
+|---:|---:|---|---|---|---|
+| 1 | 252 | SE13 `HitFromAtkAnimation+0x1`, generic head | 14 decisions, steps -13..+12: T2J 3431 d19 (87, -12), T2D 8085 d8 (36, +12), T2L 5096 d21 (30), T2J 4456 d3, ... | no common rule (steps -13..+12); split per move first | 9/11 (D, F, G, I, J, L, M, N, O) |
+| 2 | 222 | SE14 head | T2D 673 d12 (56, -29; the same Mud Slap / Flatter / Own Tempo window as ON #5), T2F 5404 d29 / d21 (33 / 30), T2F 9241 d6 (32), T2F 72 d5 (27), T2Q 8490 d0 (20), T2I 8561 d3 (18) | player `[260 Flatter]` vs foe with Own Tempo (Slowpoke / Lickitung / Spinda) using Mud Slap (mv189), 2-3 turns, ON and OFF | 5/11 (D, F, I, M, Q) |
+| 3 | 146 | SE239 `BattleScript_StatUp+0x7`, rcp11b residual | T2D 2598 d19 (81, -81; `BerryStatRaiseEnd2 > BerryStatRaiseDoStatUp > StatUp` after a Wish), T2D 7899 d4 (48, -48), T2E 7939 d35 (9), T2O 1739 d11, 9300 d7 | | 3/11 (D, E, O) |
+| 4 | 125 | SE12 head | 14 decisions (T2M 7921 d14 -20, T2F 72 d13 -17, ...) | | 6/11 (F, G, L, M, N, O) |
+| 5 | 118 | SE13 `BattleScript_DoSelfConfusionDmg+0x7` | T2D 2598 d11 (49, -49), T2L 4664 d11 (39, -10), T2E 2466 d22, T2L 1609 d4, T2E 3279 d7, T2D 8829 d25 | | 3/11 (D, E, L) |
+| 6 | 117 | SE5 `NoMovesLeft+0x3` | T2M 3375 d44 (100, +17), T2J 5641 d64 | as ON #2 | 2/11 (J, M) |
+| 7 | 49 | SE239 `StatUpPrintString+0x0` | T2O 4669 d9 (29), T2J 3431 d26 (16), T2N 3143 d27 (4) | | 3/11 |
+| 8 | 44 | SE5 `FaintTarget+0xc` | T2L 1364 d12 (-16) | | 1/11 |
+| 9 | 37 | SE239 `AllStatsUpAtk+0xa` | T2O 9106 d16 | | 1/11 |
+| 10 | 36 | SE90 `DoTurnDmg+0xd` | T2L 9558 d11, T2G 8135 d3, T2M 777 d13, T2I 5146 d10, T2E 4570 d24 | | 5/11 |
+
+### Finding outside the ranking: Memento self-faint (T2D 5544 d7)
+
+The t2k27 exclusion class (faint chains) swallowed the largest single window of the eleven corpora. Chain `BattleScript_EffectMemento > AbilityNoStatLoss > EffectMementoTrySpAtk > EffectMementoTryFaint > FaintAttacker`: the foe's ability blocks the stat drop. ON: SE16 rom768 `FaintAttacker+0x7`, engine +69 late (faint cry window 334 plus party-summary 196, step -3; later rows SE5 `FaintedMonEnd` -5, `MoveEnd` -10). OFF: SE16 rom471, +101 (engine too slow after a Pausex20; 502 plus party-summary 108; later rows -25, -9). About 530 ON and 610 OFF in one decision, larger than any ranked lead. Lab shape: Memento (mv262) vs a foe whose ability blocks stat loss (Clear Body 29 / White Smoke 73). A candidate first lead for the next run.
+
+### Which t2e1 leads still recur
+
+Still present: the asleep head after a NoMovesLeft print (ON #1, 5/11, a residual after hds1 d); NoMovesLeft (ON #2, OFF #6); release head (ON #7 Solar Beam; Dig heads in next-in-line); `ItemHealHP_Ret` (ON #3, 6/11); Leech Seed (ON #6); confusion (ON #4); in-love and weather tick (next-in-line, 118); OFF Pausex20 SE13 head (OFF #1, 9/11, now generic; the -50 Wish form is landed by pzw1); OFF berry `StatUp` (OFF #3, the rcp11b residual). Landed and gone: Metronome missing rows, Earthquake behind a Truant loaf (etk1 C), the asleep head after a Focus Punch pre-pass (hds1 d), the OFF Wish second animation (T2E 9801, pzw1).
+
+### Verification
+
+`git diff a2de8c112 -- src` empty; `tests/score9CorpusRegistry.test.ts` + `tests/score9Snapshot.test.ts` pass (retry once for the load-flaky `--status` test). No `test:gate`, build, census or full `npm test`. `rank2.py` carries a LANDING fix (the sed re-key had turned the T2E keys of the rcp11 entries into `t2d`).
+
+PAPERCUT: `chunk.sh` / `pq.sh` take over 120 s; the harness backgrounds a foreground call unless it is given `timeout: 600000`.
+PAPERCUT: `an9.sh` / `anloop.sh` need about 4-6 min per corpus (11 corpora about 55 min in two loops) and need the `.integration` symlink in a worktree.
+PAPERCUT: `anloop.sh` writes `.done` even when `an9.sh` fails (the pipe to `tail` hides the exit status).
+PAPERCUT: a sed re-key of a tool directory corrupts the corpus-keyed LANDING entries in `rank2.py` (T2E -> T2D); check the diff.
+PAPERCUT: the t2k27 exclusion in `rank2.py` hides large new shapes (the T2D Memento faint window, 530 ON / 610 OFF); list the biggest excluded windows in the dump header.
+PAPERCUT: `firstrows2.py` hardcodes the main checkout's evidence path.
+PAPERCUT: `score9Snapshot.test.ts` "--status" is timing-flaky under load (load average about 20).
+PAPERCUT: `score9.sh` still reports missing rows without classes (carried from t2e1).
