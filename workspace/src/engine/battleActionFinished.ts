@@ -13,11 +13,10 @@
  * - `gBattleCommunication[4]` (slots 0/1 and the MOVE_EFFECT_BYTE slot 3,
  *   `moveEffectByte`, are represented; `[3]` is cleared below, `[0]`/`[1]` are
  *   not cleared by this function in source either);
- * - `SpecialStatus::{statLowered,intimidatedMon,traced,
- *   faintedHasReplacement,physicalBattlerId,
+ * - `SpecialStatus::{faintedHasReplacement,physicalBattlerId,
  *   specialBattlerId}`. The represented `lightningRodRedirected`,
  *   `restoredBattlerSprite`, `ppNotAffectedByPressure`, `physicalDmg`, and
- *   `specialDmg` fields are cleared below.
+ *   `specialDmg` fields (and the optional `statLowered` / `intimidatedMon` / `traced` bits, by replacing the record) are cleared below.
  *
  * The Battle Script machine's `callStack` is the representation of
  * `gBattleResources->battleScriptsStack->size`, so resetting it belongs to

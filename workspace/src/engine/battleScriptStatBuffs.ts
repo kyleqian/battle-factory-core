@@ -18,16 +18,17 @@
  * Shield Dust structurally UNREACHABLE since ALLOW_PTR's bit is never one of
  * the three stripped bits).
  *
- * Two source nuances intentionally not modeled, both narrowed by this
- * registration's own scope (single-stat-change moves only; multi-stat chains
- * like Superpower/Close Combat stay deferred to Cmd_playstatchangeanimation,
- * per both docs' Slice C):
- * - `gSpecialStatuses[gActiveBattler].statLowered`: only matters when a
- *   second ChangeStatBuffs call targets the same battler later in the same
- *   move's script (skips the message on the second call). Every move this
- *   registration drives calls ChangeStatBuffs at most once, so statLowered
- *   is always freshly reset (FALSE) at entry -- the push+jump sub-branch
- *   (not the direct-jump-without-push sub-branch) always applies.
+ * `gSpecialStatuses[activeBattler].statLowered` (battle_script_commands.c:6962-7005)
+ * is modeled for exactly the two branches that use it, Mist and Clear Body /
+ * White Smoke, and only with flags == STAT_CHANGE_ALLOW_PTR: the first call
+ * pushes BS_ptr, runs the block message and sets the bit; a later call on the
+ * same battler before `SpecialStatusesClear` (HandleAction_ActionFinished,
+ * `battleActionFinished.ts`) jumps silently to BS_ptr (Memento's two
+ * `statbuffchange`s print once). Keen Eye / Hyper Cutter never touch it.
+ *
+ * Source nuances not modeled:
+ * - Multi-stat chains like Superpower/Close Combat stay deferred to
+ *   Cmd_playstatchangeanimation, per both docs' Slice C.
  * - `JumpIfMoveAffectedByProtect`'s internal `gLastLandedMoves`/
  *   `gLastHitByType` clear: real, but only observable by move-end states 14
  *   and 15 mirroring Cmd_accuracycheck's own equivalent clear
@@ -199,13 +200,42 @@ export function changeStatBuffs(
     return Object.freeze({ kind: "blocked-silent" as const, rulesContext });
   }
 
-  function blockedMessage(targetLabel: string): BattleScriptChangeStatBuffsOutcome {
+  function blockedMessageOnce(targetLabel: string): BattleScriptChangeStatBuffsOutcome {
+    if (input.jumpProgramCounter === null) {
+      throw new Error(`ChangeStatBuffs: ${targetLabel} block requires a resolved jumpProgramCounter`);
+    }
+    if (activeBattlerState.specialStatus.statLowered === 1) {
+      return Object.freeze({
+        kind: "resolved" as const,
+        transition: transitionBattleScriptCommand(
+          context,
+          Object.freeze({ kind: "jump" as const, programCounter: input.jumpProgramCounter }),
+          { rulesContext },
+        ),
+      });
+    }
+    return blockedMessage(targetLabel, true);
+  }
+
+  function blockedMessage(targetLabel: string, setStatLowered = false): BattleScriptChangeStatBuffsOutcome {
     if (input.jumpProgramCounter === null) {
       throw new Error(`ChangeStatBuffs: ${targetLabel} block requires a resolved jumpProgramCounter`);
     }
     const programCounter = resolveRequiredLabel(context.program, targetLabel);
     const messageRules = Object.freeze({
       ...rulesContext,
+      ...(setStatLowered
+        ? {
+          battlers: Object.freeze(rulesContext.battlers.map((candidate, index) =>
+            index === activeBattler
+              ? Object.freeze({
+                ...candidate,
+                specialStatus: Object.freeze({ ...candidate.specialStatus, statLowered: 1 as const }),
+              })
+              : candidate
+          )) as unknown as BattleScriptRulesContext["battlers"],
+        }
+        : {}),
       scriptingBattler: activeBattler,
       lastUsedAbility: activeBattlerState.ability,
     });
@@ -253,7 +283,7 @@ export function changeStatBuffs(
   if (direction === "decrease") {
     const side = activeBattlerState.side;
     if (rulesContext.mistTimers[side] !== 0 && !certain && currentMove !== MOVE_CURSE) {
-      return allowPtr ? blockedMessage("BattleScript_MistProtected") : blockedSilent();
+      return allowPtr ? blockedMessageOnce("BattleScript_MistProtected") : blockedSilent();
     }
     if (
       currentMove !== MOVE_CURSE
@@ -267,7 +297,7 @@ export function changeStatBuffs(
       && !certain
       && currentMove !== MOVE_CURSE
     ) {
-      return allowPtr ? blockedMessage("BattleScript_AbilityNoStatLoss") : blockedSilent();
+      return allowPtr ? blockedMessageOnce("BattleScript_AbilityNoStatLoss") : blockedSilent();
     }
     if (activeBattlerState.ability === ABILITY_KEEN_EYE && !certain && statId === STAT_ACC) {
       return allowPtr ? blockedMessage("BattleScript_AbilityNoSpecificStatLoss") : blockedSilent();

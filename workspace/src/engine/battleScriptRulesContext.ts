@@ -216,6 +216,12 @@ export type BattleScriptSpecialStatus = Readonly<{
    */
   intimidatedMon?: 0 | 1;
   traced?: 0 | 1;
+  /**
+   * Source `gSpecialStatuses[battler].statLowered` (battle_script_commands.c:6962-7005): set by the Mist and Clear Body /
+   * White Smoke branches of ChangeStatBuffs under STAT_CHANGE_ALLOW_PTR, read there to skip a repeated block message
+   * within one action; cleared by `SpecialStatusesClear` (HandleAction_ActionFinished). Absent = 0.
+   */
+  statLowered?: 0 | 1;
 }>;
 
 /** Modeled struct SideTimer fields, including Follow Me's timer/target (include/battle.h:149-174) -- see the field comment on BattleScriptRulesContext.sideTimers. */
@@ -492,6 +498,7 @@ export type BattleScriptRulesBattler = BattleScriptRulesBattlerBase & Readonly<{
     shellBellDmg?: number;
     intimidatedMon?: 0 | 1;
     traced?: 0 | 1;
+    statLowered?: 0 | 1;
   }>;
   chargingTurn?: 0 | 1;
   /** ProtectStruct bits read by WasUnableToUseMove but not by admission yet. */
@@ -1185,6 +1192,7 @@ function createBattleScriptSpecialStatus(
     ),
     ...(value?.intimidatedMon === 1 ? { intimidatedMon: 1 as const } : {}),
     ...(value?.traced === 1 ? { traced: 1 as const } : {}),
+    ...(value?.statLowered === 1 ? { statLowered: 1 as const } : {}),
   });
 }
 
