@@ -159,15 +159,16 @@ import a155 from "../animation/assets/toxic.json" with { type: "json" };
 import a156 from "../animation/assets/tri-attack.json" with { type: "json" };
 import a157 from "../animation/assets/twineedle.json" with { type: "json" };
 import a158 from "../animation/assets/uproar.json" with { type: "json" };
-import a159 from "../animation/assets/water-gun.json" with { type: "json" };
-import a160 from "../animation/assets/water-orb.json" with { type: "json" };
-import a161 from "../animation/assets/water-pulse.json" with { type: "json" };
-import a162 from "../animation/assets/water-spout-glowy-blue-orb.json" with { type: "json" };
-import a163 from "../animation/assets/whirlwind.json" with { type: "json" };
-import a164 from "../animation/assets/will-o-wisp.json" with { type: "json" };
-import a165 from "../animation/assets/wish.json" with { type: "json" };
-import a166 from "../animation/assets/yawn.json" with { type: "json" };
-import a167 from "../animation/assets/zap-cannon.json" with { type: "json" };
+import a159 from "../animation/assets/vine-whip.json" with { type: "json" };
+import a160 from "../animation/assets/water-gun.json" with { type: "json" };
+import a161 from "../animation/assets/water-orb.json" with { type: "json" };
+import a162 from "../animation/assets/water-pulse.json" with { type: "json" };
+import a163 from "../animation/assets/water-spout-glowy-blue-orb.json" with { type: "json" };
+import a164 from "../animation/assets/whirlwind.json" with { type: "json" };
+import a165 from "../animation/assets/will-o-wisp.json" with { type: "json" };
+import a166 from "../animation/assets/wish.json" with { type: "json" };
+import a167 from "../animation/assets/yawn.json" with { type: "json" };
+import a168 from "../animation/assets/zap-cannon.json" with { type: "json" };
 
 export const FULL_ANIM_ASSETS: Readonly<Record<string, object>> = {
   "absorb": a0,
@@ -329,13 +330,14 @@ export const FULL_ANIM_ASSETS: Readonly<Record<string, object>> = {
   "tri-attack": a156,
   "twineedle": a157,
   "uproar": a158,
-  "water-gun": a159,
-  "water-orb": a160,
-  "water-pulse": a161,
-  "water-spout-glowy-blue-orb": a162,
-  "whirlwind": a163,
-  "will-o-wisp": a164,
-  "wish": a165,
-  "yawn": a166,
-  "zap-cannon": a167,
+  "vine-whip": a159,
+  "water-gun": a160,
+  "water-orb": a161,
+  "water-pulse": a162,
+  "water-spout-glowy-blue-orb": a163,
+  "whirlwind": a164,
+  "will-o-wisp": a165,
+  "wish": a166,
+  "yawn": a167,
+  "zap-cannon": a168,
 };

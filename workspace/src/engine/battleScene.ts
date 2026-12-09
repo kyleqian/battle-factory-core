@@ -591,6 +591,7 @@ import type leafBladeAssetData from "../animation/assets/leaf-blade.json";
 import type focusEnergyAssetData from "../animation/assets/focus-energy.json";
 import type tendrilsAssetData from "../animation/assets/tendrils.json";
 import type scratchAssetData from "../animation/assets/scratch.json";
+import type vineWhipAssetData from "../animation/assets/vine-whip.json";
 import type endureAssetData from "../animation/assets/endure.json";
 import type reversalAssetData from "../animation/assets/reversal.json";
 import type swallowAssetData from "../animation/assets/swallow.json";
@@ -1211,6 +1212,7 @@ import {
   sceneOnCutView,
   sceneOnConstrictView,
   sceneOnScratchView,
+  sceneOnVineWhipView,
   sceneOnCometPunchView,
   sceneOnThrashView,
   sceneOnThrashDisplayedTargetOffset,
@@ -1660,6 +1662,7 @@ const focusEnergyAsset = /* @__PURE__ */ lazyAnimAsset<typeof focusEnergyAssetDa
 /** trp1: Status_BindWrap's ANIM_TAG_TENDRILS (gConstrictBindingSpriteTemplate; tools/extract/extract-turn-trap-tendrils.ts). */
 const tendrilsAsset = /* @__PURE__ */ lazyAnimAsset<typeof tendrilsAssetData>("tendrils");
 const scratchAsset = /* @__PURE__ */ lazyAnimAsset<typeof scratchAssetData>("scratch");
+const vineWhipAsset = /* @__PURE__ */ lazyAnimAsset<typeof vineWhipAssetData>("vine-whip");
 const endureAsset = /* @__PURE__ */ lazyAnimAsset<typeof endureAssetData>("endure");
 const reversalAsset = /* @__PURE__ */ lazyAnimAsset<typeof reversalAssetData>("reversal");
 const swallowAsset = /* @__PURE__ */ lazyAnimAsset<typeof swallowAssetData>("swallow");
@@ -2231,6 +2234,7 @@ const leafBladeArt = leafBladeAsset as {
 };
 const tendrilsArt = tendrilsAsset as { tendrils: { tileset: Tileset; palette: RgbColor[] } };
 const scratchArt = scratchAsset as { scratch: { tileset: Tileset; palette: RgbColor[] } };
+const vineWhipArt = vineWhipAsset as { whip: { tileset: Tileset; palette: RgbColor[] } };
 const focusEnergyArt = focusEnergyAsset as {
   focusEnergy: { tileset: Tileset; palette: RgbColor[] };
   taillowBack: { tileset: Tileset; palette: RgbColor[] };
@@ -55105,6 +55109,40 @@ export function renderSceneOnMovePresentation(
         99,
       );
     }
+    }
+    return;
+  }
+
+  if (state.config.move === "VINE_WHIP") {
+    // mtr6: live-field only (METRONOME-only body; no staged acceptance pair).
+    if (!liveField) throw new Error("VINE_WHIP is a live-field presentation");
+    const view = sceneOnVineWhipView(state);
+    const displayed = sceneOnVineWhipView({ ...state, age: state.age - 1 });
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const targetIdle = view.target.geometry.side === "opponent"
+      ? sceneOnBattlerFrontIdleRest(view.target)
+      : { x2: 0, y2: 0 };
+    drawTileBg(fb, battleBg.static.tileset, battleBg.static.tilemap, battleBg.palette);
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    drawSpriteSheet(
+      fb, targetArt.tileset, targetArt.palette,
+      view.target.geometry.spriteCorner.x + (view.targetX2 ?? targetIdle.x2),
+      view.target.geometry.spriteCorner.y + targetIdle.y2,
+    );
+    drawSpriteSheet(
+      fb, attackerArt.tileset, attackerArt.palette,
+      view.attacker.geometry.spriteCorner.x + displayed.attackerX2,
+      view.attacker.geometry.spriteCorner.y,
+    );
+    if (view.whip) {
+      (view.whip.hFlip ? drawSpriteSheetHFlip : drawSpriteSheet)(
+        fb, subTileset(vineWhipArt.whip.tileset, view.whip.sheetFrame * 4, 4), vineWhipArt.whip.palette,
+        view.target.geometry.animationCenter.x - 16, view.target.geometry.animationCenter.y - 16,
+      );
     }
     return;
   }

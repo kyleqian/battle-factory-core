@@ -74,7 +74,7 @@ describe("live inventory claim buckets", () => {
     const additional = Object.keys(status.additionalRequiredBodies);
     expect(additional).toEqual(["MOVE_STRUGGLE"]);
     const outside = Object.keys(status.outsideCatalogueLiveBodies); // clp1: Clamp 128, live and outside the 276 but not a required body
-    expect(outside).toEqual(["MOVE_CLAMP", "MOVE_EGG_BOMB", "MOVE_BONE_RUSH", "MOVE_BUBBLE", "MOVE_MUD_SPORT", "MOVE_BIDE", "MOVE_POUND", "MOVE_STRENGTH", "MOVE_TACKLE", "MOVE_CUT", "MOVE_BONE_CLUB", "MOVE_HORN_ATTACK", "MOVE_POISON_STING", "MOVE_POISON_POWDER", "MOVE_JUMP_KICK", "MOVE_CONSTRICT", "MOVE_SCRATCH"]);
+    expect(outside).toEqual(["MOVE_CLAMP", "MOVE_EGG_BOMB", "MOVE_BONE_RUSH", "MOVE_BUBBLE", "MOVE_MUD_SPORT", "MOVE_BIDE", "MOVE_POUND", "MOVE_STRENGTH", "MOVE_TACKLE", "MOVE_CUT", "MOVE_BONE_CLUB", "MOVE_HORN_ATTACK", "MOVE_POISON_STING", "MOVE_POISON_POWDER", "MOVE_JUMP_KICK", "MOVE_CONSTRICT", "MOVE_SCRATCH", "MOVE_VINE_WHIP"]);
     expect(status.implementedCount).toBe(236 + additional.length + outside.length);
     // Faithful-random adapters (liveMovePresentationRng.ts): the production list, nothing more.
     expect(status.faithfulRandomCount).toBe(LIVE_FAITHFUL_RANDOM_MOVE_ANIMATION_IDS.length);
@@ -133,7 +133,7 @@ describe("live inventory claim buckets", () => {
       live: (status.implementedAdapters as { id: number }[]).filter((entry) => entry.id === 165).length,
     };
     expect(report).toEqual({ required: 1, accepted: 1, live: 1 });
-    expect(status.implementedCount).toBe(254); // 236 scoped exact (shp116: - Shadow Punch; tmr136: - Smokescreen) + Struggle + Clamp (clp1) + Egg Bomb (egb1) + Bone Rush (bnr1) + Bubble (mtr2) + Mud Sport (mtr2) + Bide set-up (mtr3) + Pound (mtr4) + Strength (mtr4) + Tackle (mtr4) + Cut (mtr4) + Bone Club (mtr4) + Horn Attack (mtr4) + Poison Sting (mtr4) + Poison Powder (mtr4) + Jump Kick (mtr4) + Constrict (mtr6) + Scratch (mtr6)
+    expect(status.implementedCount).toBe(255); // 236 scoped exact (shp116: - Shadow Punch; tmr136: - Smokescreen) + Struggle + Clamp (clp1) + Egg Bomb (egb1) + Bone Rush (bnr1) + Bubble (mtr2) + Mud Sport (mtr2) + Bide set-up (mtr3) + Pound (mtr4) + Strength (mtr4) + Tackle (mtr4) + Cut (mtr4) + Bone Club (mtr4) + Horn Attack (mtr4) + Poison Sting (mtr4) + Poison Powder (mtr4) + Jump Kick (mtr4) + Constrict (mtr6) + Scratch (mtr6) + Vine Whip (mtr6)
   });
 });
 
