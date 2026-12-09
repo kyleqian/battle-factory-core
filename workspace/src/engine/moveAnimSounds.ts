@@ -223,7 +223,7 @@ const NO_SOUND_LAG_MOVE_IDS: ReadonlySet<number> = new Set([120, 153]);
  * mtr3: Morning Sun (234): all five SEs were 2 rows late on the generic clock (ROM labs mvs1-morningsun-{player,opp}-on: 444 / 483 / 523 / 563 / 640, ENG 446 / 485 / 525 / 565 / 642 with the body's 7-row lag).
  * mtr4: Poison Powder (77): the 6 SE_M_POISON_POWDER were 3 rows early on the generic clock (ROM labs mvs1-poisonpowder-{player,opp}-on: 75 / 85 / 96 / 107 / 118 / 129 and 79 / 89 / 100 / .. / 133, ENG 72 / .. / 126) after its 7 idle lead rows.
  */
-const SOUND_EXTRA_LAG_ROWS: ReadonlyMap<number, number> = new Map([[57, 3], [169, -3], [260, -3], [234, -2], [77, 3]]);
+const SOUND_EXTRA_LAG_ROWS: ReadonlyMap<number, number> = new Map([[57, 3], [169, -3], [260, -3], [234, -2]]);
 
 /** Called once per collected tick with the round's resolution presentation after the tick; emits the ops whose frame is this tick's. */
 export function emitMoveAnimSounds(after: BattleResolutionPresentationState | null, frontierBrain = false): void {
