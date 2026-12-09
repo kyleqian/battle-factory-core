@@ -1186,3 +1186,47 @@ PAPERCUT: the t2k27 exclusion in `rank2.py` hides large new shapes (the T2D Meme
 PAPERCUT: `firstrows2.py` hardcodes the main checkout's evidence path.
 PAPERCUT: `score9Snapshot.test.ts` "--status" is timing-flaky under load (load average about 20).
 PAPERCUT: `score9.sh` still reports missing rows without classes (carried from t2e1).
+
+## mtr5 (2026-12-09, integration lane, base `a48a45011`, engine src == `f9b62813a` + mtr4 re-applied): the nine live ids join the body-lead / hit-tail tables
+
+**Re-apply.** `git revert --no-edit f9b62813a` (b791bf825; the aud251 doc conflict kept both texts), then `edd82a979` (5948e8a67, fx1's re-pins). Engine src is then mtr4's.
+
+**Registration (presentation only; no rule, damage, RNG or event-order change).** `src/engine/battleResolutionPresentation.ts`:
+- `MTR5_SHAPE_A_MOVE_IDS` = Pound 1, Cut 15, Tackle 33, Poison Sting 40, Strength 70, Bone Club 125, Horn Attack 30, Jump Kick 26, spread into the `BODY_LEAD_RULE` shape-a list (lead = the kernel counter in front, gap 4, hit tail `6 - pre - post`, `liveMoveHitTailRows`). The same entry makes `previousActionBodyIsPlaceholder(33)` answer false, so `twoTurnSecondPrintLead` no longer adds the press lead after a live Tackle (the ttb1 +10 excess). The stale "placeholder body (Tackle / Growl, no adapter)" comment is rewritten: only Growl is still a placeholder.
+- Poison Powder 77 joins the c-lead class: lead 10 (the presented `bodyLeadFrames` of the Metronome-called lab), `C_LEAD_WINDOW_ADJUST` `[77, 2]`, and the `[77, 3]` entry is removed from `SOUND_EXTRA_LAG_ROWS` (`moveAnimSounds.ts`). With `[77, 0]` the status SEs after the body were +3 and the status animation -2; with `[77, 2]` and no lag all 22 mvs1 / mtr4 Poison Powder SEs are exact. Caveat: the lead 10 is measured only on the Metronome-called lab; there is no direct Poison Powder ROM lab (`mtr4-*` and `mvs1-*` only), so direct use is unverified.
+- `tests/helpers/iu120Rows.ts` (the test-side mirror, `iu120RowsMirror` / `iu120UniversalRows`) gains the same ids: eight in `SHAPE_A_RULE_IDS`, 77 in `C_LEAD_RULE_IDS` and `[77, cLead(10, 2)]` (6b6049804).
+
+**The two divergences (ROM rows; the tests pass at ROM values, not by re-pinning to the engine):**
+
+| lab | mtr4 (before) | mtr5 (after) |
+|---|---|---|
+| aud242p revenge-player (SE 152 / 193 / 123 / 141 at 195 / 270 / 287 / 297) | -8 on all four | 0 / 0 / 0 / 0 (8 of 8 SEs exact) |
+| ttb1 (ROM print 1211, SE 13 1485, SE 201 1288) | SE 201 +8 / SE 13 +9 | SE 201 1286 (-2), SE 13 1484 (-1) at the default roll; labCompare seed 202 (same damage roll as the ROM): print 1211 = ROM, SE 13 1485 = ROM, SE 201 1287 (-1). The default-roll -2 / -1 is the damage-roll difference (-20 vs ROM -19), not timing |
+
+**fkt1 residuals (ROM 939 / 907 / 1144 / 319; box 958 / 926 / 1163 / 336):**
+
+| lab | mtr4 | mtr5 |
+|---|---|---|
+| kotoxic SE 16 | 899 (-8) | 907 = ROM, box 926 = ROM |
+| kosand SE 16 | 1136 (-8) | 1144 = ROM, box 1163 = ROM |
+| fnt2-hit SE 16 / box | 318 / 328 | 319 / 336 = ROM |
+| kols SE 16 | 933 (-6) | 941 (+2 vs ROM 939), box 960 (+2) |
+
+kols +2 is a pre-existing Leech Seed drain (hp change -> print row) offset that the placeholder Tackle's missing rows were hiding; it is not caused by the registration. The test pins 941 / 960 with this comment.
+
+**Re-pins (each read from Received, with its ROM row):**
+- `ont193SceneOnTails`, `trn178ActionTransition`, `trn181ActionTransitionOn` (Rest, synthetic route): anchors `{ anchorStartDelta: -1, anchorEndDelta: 7 }`, residual list `[0, 0, 0, 7]`. The foe Tackle is live (-14 -> -1 under mtr4, fx1) and now carries Tackle's shape-A hit tail (+8): -1 -> +7. Inferred attribution: the route's 15-row hit bar vs the ROM lab's 8 (a +7 residual); no direct ROM row for the synthetic route.
+- `ttb1`: the Tackle case is renamed "after a live Tackle body (mtr5: shape-A hit tail, no press lead) the print sits within 2 rows of the ROM"; pins SE 201 1286, SE 13 1484 (ROM 1288 / 1485).
+- `aud242p`: revenge-player deltas `[0, 0, 0, 0]`. `fkt1`: kols 941 / 960, kotoxic 907 / 926, kosand 1144 / 1163, fnt2 { se16: 319, print: 336 }.
+
+**mvs1 direct sound labs** (`labCompare`, ROM vs engine, both orientations, 18 labs): pound, strength, cut, boneclub, hornattack, jumpkick and poisonpowder ROM == engine. tackle and poisonsting differ only by the hand-written lab stage's damage roll (not timing evidence; `--match-damage --max-seed` runs `md1` / `md2`). The recorded-fixture `mvs1CalledMoveSounds` passes 55 of 55. No-adapter control: apx210 / apx217 keep the fx1 repoint (Mimic 102, still without an adapter); the msp2 no-adapter body sounds (59865e22c) stay reverted.
+
+**Census 0..199, both scenes, explicit commits** (`f9b62813a` vs `202e0d226`; `lsd194Census.sh` + `rst197CensusDelta.py --digest --sound`, `LSD194_CENSUS_JOBS=2`): ON and OFF eventsDigest + error identical 200 of 200, type-sequence changes 0, 0 changed battles, soundDigest changed 0 seeds (ON 63,866 commands, OFF 62,468). `git diff 202e0d226 -- src` stays empty for the later commit (test helper only), so the census covers the final engine.
+
+**score9** (`score9.sh mtr5 both --tree <worktree>`, snapshot 202e0d226, `--base final-f9b62813a`): 0 missing / 0 extra, every cell +0 exact and +0 mass in 21 corpora x ON / OFF. T2D (28 seeds) has no base cell (the base run predates it). T2H held out. No corpus reaches the new rows differently from the ROM, so no cell moved; evidence `.integration/evidence/score9/mtr5/`.
+
+**Tests:** importer set of the 125 changed files (explicit file args) 1050 files in 42 batches, all pass (batch 27's `iu120RowsMirror` failed on the first pass, 3 tests, until the helper mirror was updated; re-run green). The 13 fx1 / ratchet files (apx210, apx217, aud242a, aud242p, fkt1, ont193, trn178, trn181, ttb1, factoryAnimationInventory, liveMtr4Adapters, shp116, animationBoundaryRatchet) 13 files / 111 tests pass. `npm run typecheck` clean. `npm run test:gate`: see the final message.
+
+PAPERCUT: `importers.sh --changed <rev>` run from a worktree lists `workspace/...` paths as "not on disk (deleted?)"; explicit file args from `git diff --relative` are the working form.
+PAPERCUT: the importer set runs past the tool's 600 s limit and is auto-backgrounded; `--retry-failed` resumes cleanly.
+PAPERCUT: `cd .integration/...` through the evidence symlink moves the shell into the main checkout, so `git log` there shows the main HEAD, not the worktree's.
