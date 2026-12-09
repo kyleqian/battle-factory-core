@@ -42,7 +42,7 @@ const classify = (request: BattleMoveAnimationRequest, field: BattleResolutionDi
 describe("apx210: decline reasons", () => {
   it("duration gates (a pure function of (command, field)): an unscripted no-adapter move, an unproven turn -> static, hold unchanged", () => {
     const cases: [BattleMoveAnimationRequest, BattleResolutionDisplayedField, string][] = [
-      [req(1), fieldOf(), "other:no-adapter-unscripted"], // Pound: no liveMoveAnimationDuration case and no script body (approxScript.ts)
+      [req(102), fieldOf(), "other:no-adapter-unscripted"], // Mimic: no liveMoveAnimationDuration case and no script body (approxScript.ts); Pound was live from mtr4
       [req(256), fieldOf(), "other:turn-0"], // Swallow at stockpile 0: a duration only at another turn
     ];
     for (const [request, field, reason] of cases) {
