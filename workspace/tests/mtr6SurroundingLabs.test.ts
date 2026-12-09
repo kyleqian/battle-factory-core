@@ -16,6 +16,7 @@ const { labBackedStage } = (await import(/* @vite-ignore */ appTracePath)) as {
 const MOVES: readonly { name: string; ids: readonly number[]; seeds: Readonly<Record<"player" | "opp", number>> }[] = [
   { name: "constrict", ids: [155, 170, 139, 13], seeds: { player: 0, opp: 0 } },
   { name: "scratch", ids: [155, 139, 13], seeds: { player: 21, opp: 8 } },
+  { name: "vinewhip", ids: [143, 155, 139, 13], seeds: { player: 21, opp: 21 } },
 ];
 
 function engineRows(lab: string, ids: readonly number[], seed: number): string[] {
