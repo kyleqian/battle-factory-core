@@ -305,6 +305,8 @@ export const LIVE_MOVE_ANIMATION_IDS = Object.freeze([
   1,
   // mtr6: Vine Whip 22 (the whip hit on the target after a HorizontalLunge, ShakeMon2; METRONOME-only, outside the Factory catalogue).
   22,
+  // mtr6: Sharpen 159 (the sphere-to-cube blink on the attacker; METRONOME-only, outside the Factory catalogue).
+  159,
   // mtr6: Scratch 10 (the ANIM_TAG_SCRATCH slash on the target and ShakeMon (3, 0, 6, 1); METRONOME-only, outside the Factory catalogue).
   10,
   // mtr6: Constrict 132 (the Status_BindWrap tendril x4 with two squeezes and ShakeMon2; METRONOME-only, outside the Factory catalogue).
@@ -1409,6 +1411,7 @@ function liveMoveAnimationDurationOf(
     case 40: return 113; // mtr4: Poison Sting, window [A, E] (script length 112 + 1).
     case 30: return 61; // mtr4: Horn Attack, window [A, E] (script length 60 + 1).
     case 15: return 43; // mtr4: Cut, window [A, E].
+    case 159: return 288; // mtr6: Sharpen, window [S, E] after 4 idle lead rows.
     case 22: return 28; // mtr6: Vine Whip, window [S, E] after 4 idle lead rows.
     case 10: return 26; // mtr6: Scratch, window [S, E] after 7 idle lead rows.
     case 132: return 79; // mtr6: Constrict, window [S, E] after 4 idle lead rows.
@@ -2488,6 +2491,7 @@ export function liveMoveAnimationPresentationProven(
     case 154: config = { move: "FURY_SWIPES", attacker, target, fieldProfile }; break;
     case 3: config = { move: "DOUBLE_SLAP", attacker, target, fieldProfile, moveTurn: request.turn }; break;
     case 15: config = { move: "CUT", attacker, target, fieldProfile }; break;
+    case 159: config = { move: "SHARPEN", attacker, target, fieldProfile }; break;
     case 22: config = { move: "VINE_WHIP", attacker, target, fieldProfile }; break;
     case 10: config = { move: "SCRATCH", attacker, target, fieldProfile }; break;
     case 132: config = { move: "CONSTRICT", attacker, target, fieldProfile }; break;

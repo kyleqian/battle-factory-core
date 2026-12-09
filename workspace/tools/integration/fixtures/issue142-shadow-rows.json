@@ -2,11 +2,11 @@
  "schema": "issue142-shadow-rows/v1",
  "generated": "tools/integration/issue142ShadowRows.ts",
  "summary": {
-  "rows": 272,
+  "rows": 274,
   "needsFix": 128,
   "wronglyDrawn": 6,
   "alreadyCorrect": 52,
-  "notInWindow": 92,
+  "notInWindow": 94,
   "unresolved": 0,
   "needsFixIds": [
    5,
@@ -10892,6 +10892,64 @@
     "windowKind": "denseWindow",
     "body": "normal",
     "added": "mtr6: Vine_Whip joins the table"
+   }
+  },
+  {
+   "id": 159,
+   "move": "SHARPEN",
+   "orientation": "player",
+   "duration": 288,
+   "activationFrame": 70,
+   "windowStart": 74,
+   "ageOffset": 0,
+   "shadowRow": -4,
+   "inWindow": false,
+   "offsetWindowStartMinusActivation": 4,
+   "drawnRows": [],
+   "partialRows": [],
+   "currentlyDrawn": null,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/sharpen-player-surskit-opponent-onix.json",
+    "activation": "mtr6 (docs/aud251-s11-scoreboard-refresh.md \"mtr6\"): idle lead 4 before the dense window",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "mtr6: Sharpen joins the table"
+   }
+  },
+  {
+   "id": 159,
+   "move": "SHARPEN",
+   "orientation": "opponent",
+   "duration": 288,
+   "activationFrame": 74,
+   "windowStart": 78,
+   "ageOffset": 0,
+   "shadowRow": -4,
+   "inWindow": false,
+   "offsetWindowStartMinusActivation": 4,
+   "drawnRows": [],
+   "partialRows": [],
+   "currentlyDrawn": null,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/sharpen-opponent-surskit-player-onix.json",
+    "activation": "mtr6 (docs/aud251-s11-scoreboard-refresh.md \"mtr6\"): idle lead 4 before the dense window",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "mtr6: Sharpen joins the table"
    }
   }
  ]

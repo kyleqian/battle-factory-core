@@ -891,6 +891,7 @@ import {
 } from "./doubleSlap.ts";
 import { cutAtDisplayAge, type CutState } from "./cut.ts";
 import { constrictAtAge, CONSTRICT_IDLE_LEAD_ROWS, type ConstrictState } from "./constrict.ts";
+import { sharpenAtAge, SHARPEN_IDLE_LEAD_ROWS, type SharpenState } from "./sharpen.ts";
 import { vineWhipAtAge, VINE_WHIP_IDLE_LEAD_ROWS, type VineWhipState } from "./vineWhip.ts";
 import { scratchAtAge, SCRATCH_IDLE_LEAD_ROWS, type ScratchState } from "./scratch.ts";
 import {
@@ -4334,6 +4335,14 @@ export interface SceneOnCutConfig {
   readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
 }
 
+/** mtr6: Sharpen (159), a METRONOME-only body made live. */
+export interface SceneOnSharpenConfig {
+  readonly move: "SHARPEN";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+}
+
 /** mtr6: Vine Whip (22), a METRONOME-only body made live. */
 export interface SceneOnVineWhipConfig {
   readonly move: "VINE_WHIP";
@@ -4717,6 +4726,7 @@ export type SceneOnMoveConfig =
   | SceneOnConstrictConfig
   | SceneOnScratchConfig
   | SceneOnVineWhipConfig
+  | SceneOnSharpenConfig
   | SceneOnCometPunchConfig
   | SceneOnCrabHammerConfig
   | SceneOnDoubleEdgeConfig
@@ -6004,6 +6014,17 @@ export interface SceneOnCutView extends CutState {
   readonly target: SceneOnPresentationBattler;
 }
 
+export interface SceneOnSharpenView extends SharpenState {
+  readonly age: number;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+}
+
+export function sceneOnSharpenView(state: SceneOnMovePresentationState): SceneOnSharpenView {
+  if (state.config.move !== "SHARPEN") throw new Error(`expected SHARPEN presentation, got ${state.config.move}`);
+  return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...sharpenAtAge(state.age + SHARPEN_IDLE_LEAD_ROWS) };
+}
+
 export interface SceneOnVineWhipView extends VineWhipState {
   readonly age: number;
   readonly attacker: SceneOnPresentationBattler;
@@ -6936,6 +6957,7 @@ export function createSceneOnMovePresentation<
   | SceneOnConstrictConfig
   | SceneOnScratchConfig
   | SceneOnVineWhipConfig
+  | SceneOnSharpenConfig
   | SceneOnCometPunchConfig
   | SceneOnCrabHammerConfig
   | SceneOnDoubleEdgeConfig

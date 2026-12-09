@@ -12,6 +12,7 @@ interface Mtr6Move { name: string; id: number; status: string; config: string; r
 const MOVES: readonly Mtr6Move[] = [
   { name: "scratch", id: 10, status: "MOVE_SCRATCH", config: "SCRATCH", rows: 26 },
   { name: "vinewhip", id: 22, status: "MOVE_VINE_WHIP", config: "VINE_WHIP", rows: 28 },
+  { name: "sharpen", id: 159, status: "MOVE_SHARPEN", config: "SHARPEN", rows: 288 },
   { name: "constrict", id: 132, status: "MOVE_CONSTRICT", config: "CONSTRICT", rows: 79 },
 ];
 const hash = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
