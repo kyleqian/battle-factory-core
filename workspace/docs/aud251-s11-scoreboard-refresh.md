@@ -820,3 +820,43 @@ The foe-Memento labs reproduce T2D's +69 / +101 to the row. In every blocked lab
 Verification: engine unchanged (`git diff f9b62813a -- src` empty); no census, score9, importer set or `test:gate` run (nothing to measure).
 
 PAPERCUT: `labCompare.sh` / `b4mEngine.ts` read labs by name from `tools/battle-lab/` only, so scratch labs under `.integration/evidence/` need temporary symlinks there; ~3 minutes.
+
+## mmt2 (2026-12-09, ts lane, base `ec213a286^` = `bd4f54cbe`, engine base `f9b62813a`): `SpecialStatus::statLowered` modelled; Memento / Tickle against Mist, Clear Body, White Smoke print the block once
+
+**Landed (`ec213a286`, one rule, shared engine so both scenes get it).** `battleScriptStatBuffs.ts` sets `gSpecialStatuses[battler].statLowered` only in the Mist branch and the Clear Body / White Smoke branch of `ChangeStatBuffs`, only with `STAT_CHANGE_ALLOW_PTR`, and reads it in the same two branches (set: jump silently to BS_ptr; clear: push, print the block message, set it). Keen Eye / Hyper Cutter are unchanged. The bit is cleared by `clearRepresentedSpecialStatus` (`battleActionFinished.ts`), which runs where `SpecialStatusesClear` does in the source (`battle_main.c:3041`, `:3902`, `battle_util.c:663`: battle start and after every action, not per turn). `BattleScriptSpecialStatus.statLowered?: 0 | 1` (`battleScriptRulesContext.ts`).
+
+**Tier-1** `tests/mmt2StatLowered.test.ts`: 8 tests (print count and jump per branch, second call silent, Keen Eye / Hyper Cutter unchanged, clear point after the action, no bit without ALLOW_PTR); 6 fail without the src change.
+
+**Labs** (`mechanicLab`, `.integration/evidence/mmt2/labs/`, generator `mk.py`, `labCompare.sh --match-damage`, both scenes, damage identical in all 24; before = `f9b62813a`, after = `ec213a286`). OFF mass, ROM == engine on print count and rows (the remaining 1 is the unblocked control's own -1 offset); ON mass:
+
+| lab | ON mass before -> after | OFF mass before -> after |
+|---|---:|---:|
+| player Memento into Clear Body (Tentacool) | 73 -> 33 | 105 -> 1 |
+| player Memento into White Smoke (Torkoal) | 72 -> 33 | 104 -> 1 |
+| foe Memento into a Clear Body player (= T2D 5544 d7) | 69 -> 33 | 101 -> 1 |
+| player Memento into a Mist side (Mist staged with the real move) | 909 -> 909 (see Left) | 94 -> 1 |
+| foe Memento into a Mist side | 909 -> 909 (see Left) | 90 -> 1 |
+| Tickle into Clear Body | 36 -> 36 (ON-only gap, see Left; one message row fewer) | 0 -> 0 |
+| clear-point control: Tail Whip x4 turns into Clear Body (one block print per action, `pw-cb`) | 0 -> 0 | 0 -> 0 |
+| its unblocked control (Tail Whip into Snorlax, `pw-ctl`) | 0 -> 0 | 0 -> 0 |
+| unblocked control (Snorlax) | 4 -> 4 | 2 -> 2 |
+| Hyper Cutter (Memento: Atk blocked, SpAtk drops; unchanged) | 78 -> 78 | 9 -> 9 |
+
+The table's `message` rows: before, every blocked Memento lab had a second `AbilityNoStatLoss` / `MistProtected` message the ROM did not print; after, ROM and engine print once. RNG draw counts identical (`state.rng.calls` asserted in the test; labs equal damage; census digests below).
+
+**T2D 5544 d7:** the foe-Memento lab reproduces the window (ON +69, OFF +101) and goes to ON 33 / OFF 1. Real T2D at `f9b62813a` vs `ec213a286` (score9 `mmt2d-base` vs `mmt2`): ON 2,857 -> 2,699 (-158), OFF 1,119 -> 625 (-494); only seed 5544 moves (cry 135 -> 71 / 202 -> 4, battle-controller SE 205 -> 111 / 303 -> 7); exact / offset / missing / extra are identical in every cell.
+
+**Census 0..199, both scenes** (`f9b62813a` vs `ec213a286`, `lsd194Census.sh` + `rst197CensusDelta.py --digest --sound`, jobs 2, `.integration/evidence/mmt2/census/`): eventsDigest and soundDigest identical on 200 / 200 seeds in ON and OFF, so **no changed seed to attribute** (no census seed meets Memento / Tickle / a multi-drop against Mist, Clear Body or White Smoke).
+
+**score9** (`mmt2` both scenes on `ec213a286`, `--base final-f9b62813a`): **0 missing / 0 extra on all 21 corpora x 2 scenes; every cell d mass +0 / d exact +0** except T2D (the base had no T2D cell; measured above). Held-out T2H not scored.
+
+**Tests:** importer set `--changed f9b62813a`: 210 files, 210 passed, 0 failed; `tests/randomRoundSoak*.test.ts` 9 files / 120 tests passed (no trajectory pin moved, none re-pinned); `npm run test:gate` 361 files / 2,851 tests passed; `npm run typecheck` clean.
+
+**Left.**
+- **ON block print after the Memento / Tickle animation is 40 / 41 rows early** (ROM: animation end + about 6 script instructions + `pause B_WAIT_TIME_SHORT` 32 rows before the print; engine starts the message at the animation end; Hyper Cutter shows the same -40 in ON, so it is not a blocker-rule effect). Not landed: Memento and Tickle differ by 1 row and the lead hook (`prePrintPause` chain, `battleResolutionPresentation.ts` ~10104) has no ROM-measured explanation for it yet. Labs `mmt2-pm-cb-on`, `-pm-ws-on`, `-fm-cb-on` (33 each) and `mmt2-pt-cb-on` (36) carry it.
+- **Scene ON does not play Mist's own animation sounds** (ROM 18 SE rows, engine 4 in `mmt2-*-mist-on`, mass 909, identical before and after): a separate sound-adapter item for the `Mist` move, not part of this rule.
+- The `pw` labs (Tail Whip x4) show ON `missing 3` (ROM sound rows the engine lacks, ROM 3 / ENG 0) before and after identically; mass 0, so it is an existing sound-adapter gap and not this rule. Tickle OFF is mass 0 in both states.
+
+PAPERCUT: `labCompare.sh` still reads labs from `tools/battle-lab/` only; the 24 scratch labs needed temporary symlinks there (removed).
+PAPERCUT: `score9.sh --wait` needs 8+ calls of about 500 s for a full run; a `--wait` with a timeout above its own 540 s cap would save the retyping.
+PAPERCUT: a score9 `--base` that lacks a corpus prints `-` for that cell with no hint; score the base for that corpus with `--tree <commit> --corpora <key>`.

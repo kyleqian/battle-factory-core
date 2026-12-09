@@ -5,10 +5,11 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
-## 2026-12-09 — mmt1 (ts worker): Memento vs Clear Body / White Smoke: STOPPED, battle-rule difference, no src change
+## 2026-12-09 — mmt2 (ts worker): `statLowered` modelled (Mist / Clear Body / White Smoke print the block once); landed `ec213a286`
 
-- **State:** master + docs only. The T2D 5544 d7 window is a duplicated `BattleScript_AbilityNoStatLoss` print (Memento calls `statbuffchange` twice; ROM sets `statLowered` so prints once; engine `battleScriptStatBuffs.ts:25-29` does not model it): +69..+105 on SE16 in all four blocked labs, control exact.
-- **Next:** supervisor decides the `statLowered` rule (changes eventsDigest for Memento vs a blocker only), then the ON -40 pause; labs under `.integration/evidence/mmt1/labs/` (`mk.py`). Section "mmt1" in `docs/aud251-s11-scoreboard-refresh.md`.
+- **State:** master + `ec213a286` (src: `battleScriptStatBuffs.ts`, `battleScriptRulesContext.ts`, comment in `battleActionFinished.ts`; test `tests/mmt2StatLowered.test.ts`). Labs OFF ROM == engine (Memento 101-105 -> 1); T2D 5544 d7 ON 2,857 -> 2,699 / OFF 1,119 -> 625 (only that seed); census eventsDigest / soundDigest identical 200 / 200 both scenes; score9 0 missing / 0 extra, all d mass +0; importers 210 / 210, soak 120, test:gate 2,851 passed.
+- **Did:** mmt1's finding resolved as a battle-rule fix (the rule is source-proven; Keen Eye / Hyper Cutter untouched). Section "mmt2" in `docs/aud251-s11-scoreboard-refresh.md`.
+- **Next:** the ON-only block print after Memento / Tickle's animation is 40 / 41 rows early (`pause B_WAIT_TIME_SHORT` + ~6 instructions; Memento / Tickle differ by 1 row, unexplained), not landed; Mist's own sounds are missing in ON (mass 909 in the Mist labs, unchanged). Labs `.integration/evidence/mmt2/labs/` (`mk.py`).
 
 ---
 
