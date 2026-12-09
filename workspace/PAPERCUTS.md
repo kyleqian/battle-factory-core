@@ -10,6 +10,12 @@ history.
 
 ## Worker / supervisor friction, 2026-12-08 run
 
+- **A worker that runs out of cap skips its importer set / `test:gate` and still reports success** (mtr4, 2026-12-09: nine adapters merged at the freeze broke 12 tests in 9 files; the merge was reverted, ~1 h of freeze gates redone). Supervisor rule: never merge an src branch whose importer set did not run; brief "stop adding work with >= 40 min left". Hits: 1.
+- **`importers.sh --changed REF` from a worktree** sees repo-root paths (`workspace/src/...`), treats them as deleted and silently lists a smaller set (mtr2: 798 vs 996 files, ~25 min); `--relative` is named in briefs but does not exist (cnf9). It should strip the `workspace/` prefix itself. Hits: 3.
+- **`lsd194Census.sh` resolves `HEAD` at call time**, so a supervisor merge mid-run gives a mixed arm (etk1); pass `<commit>:on <commit>:off`. Hits: 1.
+- **`score9.sh` reports `missing` counts but never which rows / moves** (t2e1, mtr2, mtr3 each mapped 40 rows by hand). Hits: 3.
+- **`rank2.py` LANDING is a hand-edited tuple per (scene, corpus, seed, decision)**: every recurrence of a landed shape is a false new lead, and a `sed` re-key of the copied tools turned T2E keys into T2D (t2e1, t2d1). Hits: 2.
+- **`npm run build` was OOM-killed (137) in `tsc -b` beside a full suite + soaks + score9** (2026-12-09 freeze); build alone. Hits: 1.
 - **`triageRoundHunt.sh` re-drives in the live checkout for 20-30 min, so a sibling worker's `src/` edit lands mid-round** (rht8, 2026-12-08, ~25 min lost): the driver re-runs the engine once per battle and reported "not deterministic" when rec11 landed a timing rule in between. Supervisor practice: run it from a pinned worktree. Tool fix (editable): let the triage build a `git archive` snapshot of HEAD (node_modules / reference linked, ~20 s). The driver side (`romRoundDriver.py:504-510`, top layer's): record HEAD + a hash of `git diff HEAD -- src tools` before each `run_engine` and say "engine code changed under the run". Hits: 1.
 
 ## Worker / supervisor friction, 2026-12-05 run
