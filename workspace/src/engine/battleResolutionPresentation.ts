@@ -4468,7 +4468,6 @@ function heldItemAfterStatDropPrintOffEarlyRows(events: readonly BattleKernelSem
   let before = index - 1;
   while (before >= 0 && events[before]!.provenance?.sourceLabel === "BattleScript_MoveEnd") before -= 1;
   const label = before >= 0 && events[before]!.payload.kind === "message" ? events[before]!.provenance?.sourceLabel : undefined;
-  if (label === "BattleScript_StatDownPrintString" && events[index]!.provenance?.sourceLabel === "BattleScript_WhiteHerbRet") return HELD_ITEM_EFFECT_AFTER_STAT_DOWN_PRINT_WHITE_HERB_EARLY_ROWS;
   return label === "BattleScript_SAtkDown2" || label === "BattleScript_StatDown" ? HELD_ITEM_AFTER_STAT_DROP_OFF_PAUSE_EARLY_ROWS : 0;
 }
 /**
