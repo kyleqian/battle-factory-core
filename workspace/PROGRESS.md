@@ -6,7 +6,7 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 ---
 
 ## 2026-12-09 — mix3 (ts lane worker): weather-tick / Heal Bell / White Herb / Bide set-up, 4 rules (`5532ab63f` `aafca6b8a` `4829de614` `d5b29c54c`, fixes `e7deaf409` `cf4bf79ec`), Scene ON mostly
-- **State:** labs exact after (dighail mass 47 / 56 -> 14, healbellhail ON 48 -> 0 / OFF 8 -> 0, herb-tw ON 25 / 30 -> 0, bide-direct 56 -> 2); score9 vs base-15e685e36: ON T2E -69, T2O -33, T2V -25, T2X -8, T2I -5, T2J -2, 0 missing / 0 extra; T2I OFF +18 (seed 8561, OFF herb half) removed in `cf4bf79ec`, not re-scored; census eventsDigest identical 200 / 200 both scenes at `cf4bf79ec`; gate / typecheck / importers green.
+- **State:** labs exact after (dighail mass 47 / 56 -> 14, healbellhail ON 48 -> 0 / OFF 8 -> 0, herb-tw ON 25 / 30 -> 0, bide-direct 56 -> 2); score9 vs base-15e685e36: ON T2E -69, T2O -33, T2V -25, T2X -8, T2I -5, T2J -2, 0 missing / 0 extra; T2I OFF +18 (seed 8561, OFF herb half) removed in `cf4bf79ec` (re-scored: T2I OFF 312, +0); census eventsDigest identical 200 / 200 both scenes at `cf4bf79ec`; gate / typecheck / importers green.
 - **Next:** section "mix3" of `docs/aud251-s11-scoreboard-refresh.md` (Left: OFF herb needs a next-action lab, T2J 4456 sleep -> Sandstorm, T2L 1489).
 
 ---
