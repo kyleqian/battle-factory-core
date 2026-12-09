@@ -982,3 +982,46 @@ Evidence: `.integration/evidence/score9/mix3/` (snapshot `e7deaf409`, srcTree `e
 PAPERCUT: `importers.sh run` over 319 files needs ~25 min; the tool's 600 s foreground limit moves it to the background (the run continues, resumable with `--retry-failed`).
 PAPERCUT: `rst197CensusDelta.py` and `lsd194Census.sh` need the `<dir>/<scene>-<commit>` layout spelled out; no `--help` text names it.
 PAPERCUT: the lab comparator only checks the lab's own rows, so a rule that shifts the rows after a lab's last event (the OFF herb) is invisible until score9; a `--tail` check would catch it.
+
+## cnf9
+
+Step cnf9 (side lane, base `74806f724`; S11 sound timing, ISSUES #219): the confusion-head family of t2e1's Scene ON ranking, (A) `BattleScript_MoveUsedIsConfused+0xc` SE 176 and (B) `BattleScript_ThrashConfuses+0x7` SE 176. Presentation / sound timing only; battle rules, damage and RNG untouched. Evidence `.integration/evidence/cnf9/` (`mklabs.py` in `tools/integration/cnf9/` generates the labs; runs r1..r17, `census/`, `importers.log`, `gate.log`).
+
+**Rules (one commit each).**
+1. `9a11bb46b` (B): ThrashConfuses' SE gate after the turn's weather tick is the tick's own rows, not the rcp2 hit-tail 8: RAIN_CONTINUES 5 (the engine's rain command ends 5 rows before the ROM's next exec row, lst3), SUN_CONTINUES 0. Labs cnf9-wfo-1-on / cnf9-wfo-3-on (rain) relative +3 -> exact, cnf9-wfs-1-on (sun) +8 -> exact. Corpus windows T2M 6261 d4 (+3) and 7921 d15 (+4).
+2. `db146c6f8` (B): a decision window opened by the forced send-in (`BattleScript_FaintedMonSendOutNew`) counts as cnf5's in-window faint, so the hit-tail 8 is dropped. Labs cnf9-snd-3-on / cnf9-snd-4-on +8 -> exact (SE 176 at ROM 2277). Corpus window T2M 4963 d16 (+9, 104 mass).
+3. `143ab02ea` + `43c4cb8c3` (A): Confuse Ray's confusion message does not hold the script tail rows when the next action opens with a wake-up print (the wake-up print counts them itself; `wakeUpPrintExecution`). The first commit read `events[next]` past the end of the events and made seed 2 of the Scene OFF census lose 36 commands (a type-sequence change); `43c4cb8c3` guards `next < events.length`, census type-sequence changes 0. Lab cnf9-wok-1-on (engine seeds 5 / 8): mass 27 (every row +3) -> 0. Corpus windows T2M 7918 d31 (+3, 108 mass), T2J 5641 d3 / d11 (+3, 20 each).
+
+**Tests (Tier 1, fail without the rule).** `tests/cnf9ThrashAfterWeatherTick.test.ts` (rules 1 and 2: seGate 5 / 0 and the status-animation start against the ROM rows of the labs), `tests/cnf9WokeUpAfterConfuseRay.test.ts` (rule 3: messages 1706 / 1796, SE 176 at 1887 .. 1957 on `b4mEngine cnf9-wok-1-on`, ENGINE_RNG_SEED=5). No trajectory pin changed.
+
+**Census** 0..199 both scenes, base `74806f724` vs `43c4cb8c3` (`lsd194Census.sh`, `LSD194_CENSUS_JOBS=2`, `rst197CensusDelta.py --digest --sound`): eventsDigest + error identical 200 / 200 in ON and OFF, type-sequence changes 0. ON 3 battles change command timing (seeds 139 and 179: Foe Gloom Petal Dance -8 = rule 2; seed 158: Umbreon Confuse Ray -3 x2 = rule 3), OFF 1 (seed 158). Sound digest changed: ON 139 158 179, OFF 158.
+
+**Other gates.** Importer set (`importers.sh run --changed 74806f724 --retry-failed --timeout 520`): 12 of 13 batches passed; batch 05 hit the 520 s cap and its 25 files pass in a 2-worker vitest run (506 tests). Named set (randomRoundSoak*, sub157SceneOffSubstitute, iu120RowsMirror, liveFaithfulTimingAdapters, sa125StatusAnimationCommand, land97IdleLeadRows / liveShadowRows / playableContactAnimationLifecycle, cnf5..cnf9): 23 files, 312 tests pass. `npm run test:gate`: 361 files / 2851 tests pass. `npm run typecheck`: one error, `WISH_HEAL_AFTER_RECOIL_PRINT_LABELS` declared but never read (battleResolutionPresentation.ts:6039), present at `74806f724` and not touched here.
+
+**Left.**
+- (A) T2F 1127 d10 (-9, 80 mass): the turn-opening confusion head on a Stun Spore turn. The engine's first message starts at commit 0, the ROM's print glyph at about commit + 9. The lab (cnf9-par-*, player confused using Stun Spore into a paralysed foe) never reproduced the ROM path: Confuse Ray's accuracy and the sleep / confusion counters diverge per RNG, so no ROM-matching lab: Left.
+- (A) T2M 777 d5 (-3, after a faint with Thrash locked), T2E 2466 d22 (-6, Solar Beam second turn; cnf7's charge-turn carry), T2O 8960 d1 (-4, 28 mass): no lab.
+- (B) T2M 7918 d7 (+4, `SideStatusWoreOff` before the Thrash animation): needs a Reflect setup lab. Weather-END shapes (SunlightFaded / RainStopped before ThrashConfuses) are not lab-proven.
+- Side observation: ThrashConfuses after the other mon's stat-raise print is a consistent -1 in labs (snd labs at L42, seeds 1 / 3 / 4 / 6), no corpus window.
+
+PAPERCUT: `importers.sh` has no `--relative` option (the step brief names it); run from `workspace/` it prints "not on disk" for every changed path and still lists the importers.
+PAPERCUT: `lsd194Census.sh` / `importers.sh` / a both-scene score9 each exceed a 600 s tool slice; a one-line `--status` with a done-count would save polling.
+PAPERCUT: `WISH_HEAL_AFTER_RECOIL_PRINT_LABELS` unused at base makes `npm run typecheck` fail on every branch.
+
+## cnf10
+
+Step cnf10 (side lane, base cnf9 `7eef82d0a`; S11 sound timing, ISSUES #219): explain T2G ON +34 (all in seed 7177) of score9 `cnf9` vs `final-74806f724`. Commit `b6942cbf0` (rule). Evidence `.integration/evidence/cnf10/` (`dbg/` engine replays of the windows, `census/`, `named.log`, `gate.log`, `typecheck.log`), score9 `.integration/evidence/score9/cnf10` (`totals-vs-cnf9.md`, `totals-vs-final-74806f724.md`).
+
+**Cause: rule 2 (`db146c6f8`).** T2G 7177 d17 (engine 17677, ROM switch press 17626): Petal Dance faints the player's Girafarig, the forced send-in (Wobbuffet) runs, then the turn end runs the field's `ENDTURN_WISH` (battle_util.c:1323-1328, `BattleScript_WishButFullHp`: two prints, `waitmessage B_WAIT_TIME_LONG`, `end2`) before the battler's `ENDTURN_THRASH`. The window's events are send-out x5, Wish message x2, ThrashConfuses. cnf9's walk back from the animation reached the send-out label (no hp change in between) and dropped the hit-tail 8. ROM rows: ball open 17773 -> SE 176 18080 (307). Engine at base: 17824 -> 18133 (309, +2). cnf9: 18125 (301, -6). Every later row of the seed was 8 rows early. In T2M 4963 d16 (the lab-proven window) the send-out's `switchinanim` / `waitstate` (battle_scripts_1.s:2890-2897) is the event right before the animation.
+
+**Narrowing.** `thrashConfusesAfterFaint`: the send-out counts as the faint only when it is the event right before the animation (`i === index - 1`). Another end-turn script in between, which ends on a print's `waitmessage`, keeps the 8. cnf5's in-window `faint-animation` walk is unchanged, and so are rules 1 and 3. The engine sound of 7177 is byte-identical to `final-74806f724`. T2M 4963 stays byte-identical to cnf9.
+
+**Score9 `cnf10` (b6942cbf0, T2G / T2M / T2J, both scenes).** 0 missing / 0 extra in every cell. vs `cnf9`: T2G ON 3,129 -> 3,095 (-34), T2M ON 2,463 -> 2,473 (+10), every other cell +0. vs `final-74806f724`: T2G ON +0 / OFF +0, T2M ON -202 (+6 exact), T2M OFF -3 (+1), T2J ON -38 (+12), T2J OFF -6 (+2). The T2M +10 vs cnf9 is all T2M 7918 d7, the same shape as 7177 (send-in, `BattleScript_SideStatusWoreOff` print, ThrashConfuses). ROM ball 9884 -> SE 176 10058 (174). Base / cnf10 178 (+4), cnf9 170 (-4): cnf9 flipped the sign of an offset it had listed under Left, and cnf10 returns it to base. A print between the send-in and the animation wants about 6 (7177) and 4 (7918) rows, not 8 or 0. With no C source for that count, it is not fitted.
+
+**Census** 0..199 both scenes, `b6942cbf0` vs cnf9's arms of `74806f724` and `43c4cb8c3` (the same commits, `.integration/evidence/cnf9/census/`; `delta.txt`). eventsDigest + error are identical 200 / 200 in ON and OFF, with 0 type-sequence changes. vs `74806f724`: sound digest changes in ON seeds 158 179 and OFF seed 158. vs `43c4cb8c3`: ON seed 139 only (one of cnf9's Petal Dance -8 battles, now back to base), OFF none.
+
+**Tests.** `tests/cnf9ThrashAfterWeatherTick.test.ts` gains the cnf10 cases on `thrashConfusesAfterFaint` (now exported). The event shapes are T2M 4963 d16 (true) and T2G 7177 d17 (false; fails without the narrowing). The named set (randomRoundSoak*, sub157SceneOffSubstitute, iu120RowsMirror, sa125StatusAnimationCommand, cnf5..cnf9) has 19 files / 169 tests passing. `npm run test:gate`: 361 files / 2,851 tests pass. `npm run typecheck`: only the pre-existing `WISH_HEAL_AFTER_RECOIL_PRINT_LABELS` error.
+
+**Left.** The ThrashConfuses lead after an end-turn print that follows a forced send-in (T2G 7177 d17 +2, T2M 7918 d7 +4): needs a lab with a Reflect / Wish end-turn print and a source count of the rows. cnf9's Left stands.
+
+PAPERCUT: the step brief's census line names `43c4cb8c3` (cnf9's commit) as the new arm; the cnf10 arm is the rule commit, and the base arms were reused from cnf9's census of the same commits.

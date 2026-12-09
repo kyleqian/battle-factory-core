@@ -2399,7 +2399,8 @@ function confuseResultMessageTailRows(events: readonly BattleKernelSemanticEvent
     for (pc += 1; instructions[pc]!.opcodeName !== "B_SCR_OP_GOTO"; pc += 1) rows += 1;
     let next = index + 1;
     while (events[next]?.provenance?.sourceLabel === "BattleScript_MoveEnd") next += 1;
-    return events[next]?.payload.kind === "message" ? 0 : rows;
+    /** cnf9: a wake-up's attackcanceler status write is followed by the wake-up print, a transition print that counts these rows itself (labs cnf9-wok-1-on, T2M s7918 d31 +3, T2J s5641 d3 / d11). */
+    return events[next]?.payload.kind === "message" || (next < events.length && wakeUpPrintExecution(events, next) !== null) ? 0 : rows;
   }
   return 0;
 }
@@ -5882,16 +5883,28 @@ const SCENE_OFF_POISON_STATUS_EXTRA_ROWS = 2;
 const THRASH_CONFUSES_SCRIPT = "BattleScript_ThrashConfuses";
 const SYNCHRONIZE_ACTIVATES_SCRIPT = "BattleScript_SynchronizeActivates";
 const THRASH_CONFUSES_SE_LEAD_ROWS = 8;
+/**
+ * cnf9: a decision window can start at the forced send-in (T2M s4963 d16: the faint is the previous decision's), so the send-out script itself counts as the faint between the last hit and the animation.
+ * cnf10: only when it is the script right before the animation (its `switchinanim` / `waitstate` end, battle_scripts_1.s:2890-2897). Another end-turn script in between (T2G s7177: the field's
+ * ENDTURN_WISH, battle_util.c:1323-1328, runs before the battler's ENDTURN_THRASH and `BattleScript_WishButFullHp` ends on a print's `waitmessage`) keeps the hit-tail 8.
+ */
+const FAINTED_MON_SEND_OUT_SCRIPT = "BattleScript_FaintedMonSendOutNew";
 const THRASH_CONFUSES_PRINT_EXTRA_ROWS = 2;
 /** cnf5 (lab cnf5-thr-s2-on, T2M s4963 d16): a faint (its print, the send-in) between the last hit's hp change and the animation puts the ROM's launch on the script's own rows, not rcp2's + 8; a hit's own crit / effectiveness print keeps the 8 (T2S s6683, T2O s6299 / s7658). */
-function thrashConfusesAfterFaint(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+export function thrashConfusesAfterFaint(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
   for (let i = index - 1; i >= 0; i -= 1) {
     const kind = events[i]!.payload.kind;
     if (kind === "hp-change") return false;
-    if (kind === "faint-animation") return true;
+    if (kind === "faint-animation" || (i === index - 1 && events[i]!.provenance?.sourceLabel === FAINTED_MON_SEND_OUT_SCRIPT)) return true;
   }
   return false;
 }
+/**
+ * cnf9 (labs cnf9-wfo-{1,3}-on rain, cnf9-wfs-1-on sun; T2M s6261 d4 +3, s7921 d15 +4): when the turn's weather tick (`RainContinuesOrEnds` / `SunlightContinues` end `playanimation`) is
+ * the presented command right before the ThrashConfuses animation, the rcp2 hit-tail 8 does not apply (the tick's own rows replace the MoveEnd rows). The ROM's SE 176 is the tick SE + 3 rows
+ * later than the engine's (rain: its RAIN_CONTINUES command ends 5 rows before the ROM's next exec row, lst3) so rain keeps 5 of the 8, sun (SUN_CONTINUES is exact) none.
+ */
+const THRASH_CONFUSES_AFTER_WEATHER_TICK_SE_LEAD_ROWS: Readonly<Record<string, number>> = Object.freeze({ RAIN_CONTINUES: 5, SUN_CONTINUES: 0 });
 const THRASH_CONFUSES_OWN_HIT_EXTRA_ROWS = -2;
 /**
  * sse1 (Scene OFF; T2X s4037 d6 / d20 / d29 / d33, s7289 d6; labs sse1-sb-* / sse1-bry-*): a hit's `datahpupdate`, the two MoveEnd rows, then a stat raise that is the turn's next script: Speed Boost's
@@ -10707,7 +10720,9 @@ export function projectBattleResolutionCommands(
       if (animation !== null) {
         const gate = statusAnimationSeGate(events, index);
         const thrashConfusesAnimation = event.provenance?.sourceLabel === THRASH_CONFUSES_SCRIPT;
-        const seGate = gate > 0 ? gate : yawnSleepAnimationLeadRows(event) + (thrashConfusesAnimation && !thrashConfusesAfterFaint(events, index) ? THRASH_CONFUSES_SE_LEAD_ROWS : 0) + cuteCharmAfterRecoilRows(events, index) + swaggerNoStatPrintConfusionRows(events, index);
+        const thrashPrevious = thrashConfusesAnimation ? commands[commands.length - 1] : undefined;
+        const thrashAfterWeatherTick = thrashPrevious?.type === "general-animation" ? THRASH_CONFUSES_AFTER_WEATHER_TICK_SE_LEAD_ROWS[thrashPrevious.animation] : undefined;
+        const seGate = gate > 0 ? gate : yawnSleepAnimationLeadRows(event) + (thrashConfusesAnimation ? (thrashAfterWeatherTick ?? (thrashConfusesAfterFaint(events, index) ? 0 : THRASH_CONFUSES_SE_LEAD_ROWS)) : 0) + cuteCharmAfterRecoilRows(events, index) + swaggerNoStatPrintConfusionRows(events, index);
         const faintPoison = event.provenance?.sourceLabel === "BattleScript_MoveEffectPoison" && endsAfterFaintPrint(commands);
         commands.push(Object.freeze({
           type: "status-animation",
