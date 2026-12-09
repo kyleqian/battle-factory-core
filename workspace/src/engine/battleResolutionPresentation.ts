@@ -203,6 +203,8 @@ export const HELD_ITEM_EFFECT_COMMAND_FRAMES = 214;
  */
 export const WISH_HEAL_COMMAND_FRAMES = 201;
 export const FUTURE_SIGHT_HIT_COMMAND_FRAMES = 172;
+/** dd1: General_DoomDesireHit (B_ANIM_DOOM_DESIRE_HIT), ROM hit command -> next row (lab dd1-dd-on / dd1-dd-opp-on). */
+export const DOOM_DESIRE_HIT_COMMAND_FRAMES = 238;
 // fbd1: 129 was measured at the lab's +8 pre-segment offset; the print now lands +4 late at 129 on the labs and on three corpus windows (ROM FocusBandActivates+0x7 ex2 -> print = 124 + SE gate), so 125.
 export const FOCUS_BAND_COMMAND_FRAMES = 125;
 /**
@@ -1378,7 +1380,7 @@ export type BattleResolutionPresentationCommand =
       type: "general-animation";
       eventSequence: number;
       battler: 0 | 1;
-      animation: "FOCUS_PUNCH_SETUP" | "HELD_ITEM_EFFECT" | "LEECH_SEED_DRAIN" | "CASTFORM_CHANGE" | "WISH_HEAL" | "FUTURE_SIGHT_HIT" | "FOCUS_BAND" | "ITEM_KNOCKOFF" | "ITEM_STEAL" | "INGRAIN_HEAL" | "TURN_TRAP" | "SKIPPED_BEHIND_SUBSTITUTE" | WeatherContinuesAnimation;
+      animation: "FOCUS_PUNCH_SETUP" | "HELD_ITEM_EFFECT" | "LEECH_SEED_DRAIN" | "CASTFORM_CHANGE" | "WISH_HEAL" | "FUTURE_SIGHT_HIT" | "DOOM_DESIRE_HIT" | "FOCUS_BAND" | "ITEM_KNOCKOFF" | "ITEM_STEAL" | "INGRAIN_HEAL" | "TURN_TRAP" | "SKIPPED_BEHIND_SUBSTITUTE" | WeatherContinuesAnimation;
       /** fpl3: a FOCUS_PUNCH_SETUP in an appended continuation segment (no handoff, so no pre-pass hold): its SE script age stays FOCUS_PUNCH_SETUP_UNHELD_SCRIPT_AGE. */
       unheldPrePass?: true;
       /** trp1: a TURN_TRAP's wrapped move (the animation event's argument; General_TurnTrap's branch follows it, turnTrapBranchOf). */
@@ -9985,7 +9987,7 @@ export function projectBattleResolutionCommands(
   const statsChanges: { at: number; battler: 0 | 1; sequence: number; argument: number; frames: number; seGate: number; extraHold: number }[] = [];
   let playerSendInEnd = -1;
   let foeSendInEnd = -1;
-  const heldItemEffects: { at: number; battler: 0 | 1; sequence: number; frames: number; afterStatus: boolean; berryCureSlp?: boolean; seGate?: number; trapMove?: number; animation: "HELD_ITEM_EFFECT" | "WISH_HEAL" | "FUTURE_SIGHT_HIT" | "FOCUS_BAND" | "ITEM_KNOCKOFF" | "ITEM_STEAL" | "INGRAIN_HEAL" | "TURN_TRAP" }[] = [];
+  const heldItemEffects: { at: number; battler: 0 | 1; sequence: number; frames: number; afterStatus: boolean; berryCureSlp?: boolean; seGate?: number; trapMove?: number; animation: "HELD_ITEM_EFFECT" | "WISH_HEAL" | "FUTURE_SIGHT_HIT" | "DOOM_DESIRE_HIT" | "FOCUS_BAND" | "ITEM_KNOCKOFF" | "ITEM_STEAL" | "INGRAIN_HEAL" | "TURN_TRAP" }[] = [];
 
   for (let index = 0; index < events.length; index += 1) {
     const event = events[index]!;
@@ -10438,13 +10440,13 @@ export function projectBattleResolutionCommands(
       });
       continue;
     }
-    if (payload.kind === "animation" && (payload.animationId === "WISH_HEAL" || payload.animationId === "FUTURE_SIGHT_HIT" || payload.animationId === "FOCUS_BAND" || payload.animationId === "INGRAIN_HEAL")) {
+    if (payload.kind === "animation" && (payload.animationId === "WISH_HEAL" || payload.animationId === "FUTURE_SIGHT_HIT" || payload.animationId === "DOOM_DESIRE_HIT" || payload.animationId === "FOCUS_BAND" || payload.animationId === "INGRAIN_HEAL")) {
       const bandGate = payload.animationId === "FOCUS_BAND" ? focusBandSeGate(events, index, currentField) : 0;
       heldItemEffects.push({
         at: commands.length, battler: singlesBattler(payload.battler ?? -1, "general animation"), sequence: event.sequence,
         frames: payload.animationId === "WISH_HEAL" ? WISH_HEAL_COMMAND_FRAMES - (hitWishHealFollows(events, index - 3) ? WISH_HEAL_AFTER_HIT_COMMAND_EARLY_ROWS : 0) + (wishHealAfterFailedPrint(events, index, null) ? WISH_HEAL_AFTER_FAILED_PRINT_ON_ROWS : 0)
           : payload.animationId === "INGRAIN_HEAL" ? INGRAIN_HEAL_COMMAND_FRAMES
-          : payload.animationId === "FUTURE_SIGHT_HIT" ? FUTURE_SIGHT_HIT_COMMAND_FRAMES : FOCUS_BAND_COMMAND_FRAMES + bandGate,
+          : payload.animationId === "FUTURE_SIGHT_HIT" ? FUTURE_SIGHT_HIT_COMMAND_FRAMES : payload.animationId === "DOOM_DESIRE_HIT" ? DOOM_DESIRE_HIT_COMMAND_FRAMES : FOCUS_BAND_COMMAND_FRAMES + bandGate,
         afterStatus: false, animation: payload.animationId, ...(bandGate > 0 ? { seGate: bandGate } : {}),
       });
       continue;
