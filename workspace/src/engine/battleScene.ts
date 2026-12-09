@@ -1339,6 +1339,7 @@ import {
   type SceneOnBodySlamConfig,
   type SceneOnSlamConfig,
   type SceneOnSecretPowerConfig,
+  type SceneOnSleepPowderConfig,
   type SceneOnTwineedleConfig,
   type SceneOnPoisonStingConfig,
   type SceneOnSpikeCannonConfig,

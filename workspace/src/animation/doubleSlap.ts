@@ -70,7 +70,6 @@ export const TACKLE_CLEAR_AGE = 26;
 /** mtr4: Move_TACKLE = the Double Slap hitsplat + ShakeMon after a gHorizontalLungeSpriteTemplate (4, 4) and a 6-row delay. */
 export function tackleAtAge(age: number, geometry: DoubleSlapGeometry): DoubleSlapState {
   const active = age >= 0 && age < TACKLE_FRAME_COUNT - 1;
-  const mirror = geometry.attackerSide === "player" ? 1 : -1;
   const effectActive = active && age >= TACKLE_EFFECT_AGE;
   const hitsplatActive = effectActive && age <= TACKLE_EFFECT_AGE + 9;
   const shakeTick = age - TACKLE_EFFECT_AGE + 1;
