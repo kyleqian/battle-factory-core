@@ -221,6 +221,7 @@ const NO_SOUND_LAG_MOVE_IDS: ReadonlySet<number> = new Set([120, 153]);
  * spiderweb fixtures' constant -3 offset, both sides): the script's `delay 0` + palette-blend `waitforvisualfinish` rows reach the first `loopsewithpan` 3 rows before the table's model. Mean Look (212, lab psm1-meanlook-foe-on) is exact.
  * fsw1: Flatter (260): all three SEs were 3 rows late after the table models the confetti step's 3-frame overrun (ROM 64 / 122 / 132, ENG 67 / 125 / 132 with the old 7-row gap; the STATS_CHANGE SE 239 at 286 and the prints are exact).
  * mtr3: Morning Sun (234): all five SEs were 2 rows late on the generic clock (ROM labs mvs1-morningsun-{player,opp}-on: 444 / 483 / 523 / 563 / 640, ENG 446 / 485 / 525 / 565 / 642 with the body's 7-row lag).
+ * mtr4: Poison Powder (77): the 6 SE_M_POISON_POWDER were 3 rows early on the generic clock (ROM labs mvs1-poisonpowder-{player,opp}-on: 75 / 85 / 96 / 107 / 118 / 129 and 79 / 89 / 100 / .. / 133, ENG 72 / .. / 126) after its 7 idle lead rows.
  */
 const SOUND_EXTRA_LAG_ROWS: ReadonlyMap<number, number> = new Map([[57, 3], [169, -3], [260, -3], [234, -2]]);
 

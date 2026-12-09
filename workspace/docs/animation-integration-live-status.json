@@ -3680,6 +3680,114 @@
       "remaining": [
         "the BideUnleash body (slide, ShakeMonInPlace, hitsplats), Substitute-doll cells, shiny battlers, and species other than the SURSKIT / ONIX pair"
       ]
+    },
+    {
+      "move": "MOVE_POUND",
+      "id": 1,
+      "sourceFieldEvidence": "../tools/compare/fixtures/pound-player-surskit-opponent-onix.json",
+      "liveEvidence": [
+        "scope: outside the historical 276 (outsideCatalogueLiveBodies; docs/aud251-s11-scoreboard-refresh.md mtr4): the Double Slap body with its basic hitsplat at x = 0 (src/animation/doubleSlap.ts hitOffsetX, battleScene.ts DOUBLE_SLAP branch), liveMoveAnimation.ts case 1 (34 rows, idle lead 0)",
+        "ROM: a SURSKIT carrier (all slots POUND) against ONIX, both orientations, fresh direct-mGBA poisonFangProbe.py 1 twice (digests identical): tools/compare/fixtures/pound-{player-surskit-opponent-onix,opponent-surskit-player-onix}.json, every row 0 px through the production live renderer (tools/integration/fixtures/mtr4-pound-live-receipt.json)"
+      ],
+      "remaining": [
+        "Substitute-doll cells, shiny battlers, and species other than the SURSKIT / ONIX pair"
+      ]
+    },
+    {
+      "move": "MOVE_STRENGTH",
+      "id": 70,
+      "sourceFieldEvidence": "../tools/compare/fixtures/strength-player-surskit-opponent-onix.json",
+      "liveEvidence": [
+        "scope: outside the historical 276 (outsideCatalogueLiveBodies; docs/aud251-s11-scoreboard-refresh.md mtr4): Secret Power's Strength body (src/animation/strength.ts, battleScene.ts SECRET_POWER branch), liveMoveAnimation.ts case 70 (102 rows, window [A, E], idle lead 0)",
+        "ROM: a SURSKIT carrier (all slots STRENGTH) against ONIX, both orientations, fresh direct-mGBA poisonFangProbe.py 70 twice (digests identical): tools/compare/fixtures/strength-{player-surskit-opponent-onix,opponent-surskit-player-onix}.json, every row 0 px through the production live renderer (tools/integration/fixtures/mtr4-strength-live-receipt.json)"
+      ],
+      "remaining": [
+        "Substitute-doll cells, shiny battlers, and species other than the SURSKIT / ONIX pair"
+      ]
+    },
+    {
+      "move": "MOVE_TACKLE",
+      "id": 33,
+      "sourceFieldEvidence": "../tools/compare/fixtures/tackle-player-surskit-opponent-onix.json",
+      "liveEvidence": [
+        "scope: outside the historical 276 (outsideCatalogueLiveBodies; docs/aud251-s11-scoreboard-refresh.md mtr4): the Double Slap hitsplat + ShakeMon body behind Tackle's gHorizontalLungeSpriteTemplate (src/animation/doubleSlap.ts tackleAtAge, battleScene.ts DOUBLE_SLAP branch), liveMoveAnimation.ts case 33 (42 rows, window [A, E], idle lead 0)",
+        "ROM: a SURSKIT carrier (all slots TACKLE) against ONIX, both orientations, fresh direct-mGBA poisonFangProbe.py 33 twice (digests identical): tools/compare/fixtures/tackle-{player-surskit-opponent-onix,opponent-surskit-player-onix}.json, every row 0 px through the production live renderer (tools/integration/fixtures/mtr4-tackle-live-receipt.json)"
+      ],
+      "remaining": [
+        "Substitute-doll cells, shiny battlers, and species other than the SURSKIT / ONIX pair"
+      ]
+    },
+    {
+      "move": "MOVE_CUT",
+      "id": 15,
+      "sourceFieldEvidence": "../tools/compare/fixtures/cut-player-surskit-opponent-onix.json",
+      "liveEvidence": [
+        "Cut (15): Aerial Ace's gCuttingSliceSpriteTemplate and ShakeMon behind monbg + blend 12/8 (a Metronome-reachable move), scoped-exact in both orientations.",
+        "ROM: a SURSKIT carrier (all slots CUT) against ONIX, both orientations, fresh direct-mGBA poisonFangProbe.py 15 twice (digests identical): tools/compare/fixtures/cut-{player-surskit-opponent-onix,opponent-surskit-player-onix}.json, every row 0 px through the production live renderer (tools/integration/fixtures/mtr4-cut-live-receipt.json)"
+      ],
+      "remaining": [
+        "none: Cut is live in the ROM-exact Scene ON route; the move's own script SE plays through the live adapter (mtr4 sound commit)."
+      ]
+    },
+    {
+      "move": "MOVE_BONE_CLUB",
+      "id": 125,
+      "sourceFieldEvidence": "../tools/compare/fixtures/boneclub-player-surskit-opponent-onix.json",
+      "liveEvidence": [
+        "Bone Club (125): Bone Rush's spinning bone with hit splat animation 1, ShakeMon (0, 5, 5, 1) and a 5-row black blend (coefficient 10) of the BG, attacker and target palettes (a Metronome-reachable move), scoped-exact in both orientations.",
+        "ROM: a SURSKIT carrier (all slots BONE_CLUB) against ONIX, both orientations, fresh direct-mGBA poisonFangProbe.py 125 twice (digests identical): tools/compare/fixtures/boneclub-{player-surskit-opponent-onix,opponent-surskit-player-onix}.json, every row 0 px through the production live renderer (tools/integration/fixtures/mtr4-boneclub-live-receipt.json)"
+      ],
+      "remaining": [
+        "none: Bone Club is live in the ROM-exact Scene ON route; the move's own script SEs play through the live adapter (mtr4 sound commit)."
+      ]
+    },
+    {
+      "move": "MOVE_HORN_ATTACK",
+      "id": 30,
+      "sourceFieldEvidence": "../tools/compare/fixtures/hornattack-player-surskit-opponent-onix.json",
+      "liveEvidence": [
+        "Headbutt's bow, ShakeMon and flashing hitsplat with the Horn Hit sprite (10 steps) holding BowMon's second phase: the rows are Headbutt's warped (src/engine/battleScene.ts HEADBUTT branch, hornAttack), double-size affine box, liveMoveAnimation.ts case 30 (61 rows, window [A, E], idle lead 0)",
+        "ROM: a SURSKIT carrier (all slots HORN_ATTACK) against ONIX, both orientations, fresh direct-mGBA poisonFangProbe.py 30 twice (digests identical): tools/compare/fixtures/hornattack-{player-surskit-opponent-onix,opponent-surskit-player-onix}.json, every row 0 px through the production live renderer (tools/integration/fixtures/mtr4-hornattack-live-receipt.json)"
+      ],
+      "remaining": [
+        "Substitute-doll cells, shiny battlers, and species other than the SURSKIT / ONIX pair"
+      ]
+    },
+    {
+      "move": "MOVE_POISON_STING",
+      "id": 40,
+      "sourceFieldEvidence": "../tools/compare/fixtures/poisonsting-player-surskit-opponent-onix.json",
+      "liveEvidence": [
+        "the staged POISON_STING reducer (src/animation/poisonSting.ts: stinger needle with its ArcTan2Neg rotation from the live geometry, hit splat animation 2, ShakeMon2, six poison bubbles) made live (battleScene.ts POISON_STING branch liveField), liveMoveAnimation.ts case 40 (113 rows, window [A, E], idle lead 0)",
+        "ROM: a SURSKIT carrier (all slots POISON_STING) against ONIX, both orientations, fresh direct-mGBA poisonFangProbe.py 40 twice (digests identical): tools/compare/fixtures/poisonsting-{player-surskit-opponent-onix,opponent-surskit-player-onix}.json, every row 0 px through the production live renderer (tools/integration/fixtures/mtr4-poisonsting-live-receipt.json)"
+      ],
+      "remaining": [
+        "Substitute-doll cells, shiny battlers, and species other than the SURSKIT / ONIX pair"
+      ]
+    },
+    {
+      "move": "MOVE_POISON_POWDER",
+      "id": 77,
+      "sourceFieldEvidence": "../tools/compare/fixtures/poisonpowder-player-surskit-opponent-onix.json",
+      "liveEvidence": [
+        "the staged SLEEP_POWDER particle reducer and renderer (src/animation/sleepPowder.ts) on the poison_powder.gbapal palette, body row 0 = Sleep Powder age 4 (battleScene.ts STUN_SPORE/SLEEP_POWDER branch, config poisonPowder), liveMoveAnimation.ts case 77 (190 rows after 7 idle lead rows = gAnimScriptActive length 196 + 1)",
+        "ROM: a SURSKIT carrier (all slots POISON_POWDER) against ONIX, both orientations, fresh direct-mGBA poisonFangProbe.py 77 twice (digests identical): tools/compare/fixtures/poisonpowder-{player-surskit-opponent-onix,opponent-surskit-player-onix}.json, every row 0 px through the production live renderer (tools/integration/fixtures/mtr4-poisonpowder-live-receipt.json)"
+      ],
+      "remaining": [
+        "Substitute-doll cells, shiny battlers, and species other than the SURSKIT / ONIX pair"
+      ]
+    },
+    {
+      "move": "MOVE_JUMP_KICK",
+      "id": 26,
+      "sourceFieldEvidence": "../tools/compare/fixtures/jumpkick-player-surskit-opponent-onix.json",
+      "liveEvidence": [
+        "the staged HI_JUMP_KICK foot/hitsplat renderer (src/animation/hiJumpKick.ts jumpKickAtAge: gHorizontalLungeSpriteTemplate (4, 4), the gJumpKickSpriteTemplate foot, basic hitsplat 1, AnimTask_ShakeMon (5, 0, 7, 1)) made live (battleScene.ts HI_JUMP_KICK branch, config jumpKick), liveMoveAnimation.ts case 26 (44 rows after 10 idle lead rows = gAnimScriptActive length 53 + 1)",
+        "ROM: a SURSKIT carrier (all slots JUMP_KICK) against ONIX, both orientations, fresh direct-mGBA poisonFangProbe.py 26 twice (digests identical): tools/compare/fixtures/jumpkick-{player-surskit-opponent-onix,opponent-surskit-player-onix}.json, every row 0 px through the production live renderer (tools/integration/fixtures/mtr4-jumpkick-live-receipt.json)"
+      ],
+      "remaining": [
+        "Substitute-doll cells, shiny battlers, and species other than the SURSKIT / ONIX pair"
+      ]
     }
   ],
   "fallback": "Unadapted MOVE_ANIMATION requests retain a bounded presentation pause, with no generic visual substitution and no playable-exact credit.",
@@ -3769,6 +3877,78 @@
       "outsideCatalogue": true,
       "requiredBy": "none: a METRONOME-only body made live (docs/aud251-s11-scoreboard-refresh.md mtr3); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
       "note": "Live adapter outside the historical 276 accepted catalogue moves (set-up turn only): in implementedAdapters / LIVE_MOVE_ANIMATION_IDS and implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
+    },
+    "MOVE_POUND": {
+      "id": 1,
+      "required": false,
+      "state": "live",
+      "outsideCatalogue": true,
+      "requiredBy": "none: a METRONOME-only body made live (docs/aud251-s11-scoreboard-refresh.md mtr4); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
+      "note": "Live adapter outside the historical 276 accepted catalogue moves: in implementedAdapters / LIVE_MOVE_ANIMATION_IDS and implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
+    },
+    "MOVE_STRENGTH": {
+      "id": 70,
+      "required": false,
+      "state": "live",
+      "outsideCatalogue": true,
+      "requiredBy": "none: a METRONOME-only body made live (docs/aud251-s11-scoreboard-refresh.md mtr4); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
+      "note": "Live adapter outside the historical 276 accepted catalogue moves: in implementedAdapters / LIVE_MOVE_ANIMATION_IDS and implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
+    },
+    "MOVE_TACKLE": {
+      "id": 33,
+      "required": false,
+      "state": "live",
+      "outsideCatalogue": true,
+      "requiredBy": "none: a METRONOME-only body made live (docs/aud251-s11-scoreboard-refresh.md mtr4); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
+      "note": "Live adapter outside the historical 276 accepted catalogue moves: in implementedAdapters / LIVE_MOVE_ANIMATION_IDS and implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
+    },
+    "MOVE_CUT": {
+      "id": 15,
+      "required": false,
+      "state": "live",
+      "outsideCatalogue": true,
+      "requiredBy": "none: a METRONOME-only body made live (docs/aud251-s11-scoreboard-refresh.md mtr4); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
+      "note": "Live adapter outside the historical 276 accepted catalogue moves: in implementedAdapters / LIVE_MOVE_ANIMATION_IDS and implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
+    },
+    "MOVE_BONE_CLUB": {
+      "id": 125,
+      "required": false,
+      "state": "live",
+      "outsideCatalogue": true,
+      "requiredBy": "none: a METRONOME-only body made live (docs/aud251-s11-scoreboard-refresh.md mtr4); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
+      "note": "Live adapter outside the historical 276 accepted catalogue moves: in implementedAdapters / LIVE_MOVE_ANIMATION_IDS and implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
+    },
+    "MOVE_HORN_ATTACK": {
+      "id": 30,
+      "required": false,
+      "state": "live",
+      "outsideCatalogue": true,
+      "requiredBy": "none: a METRONOME-only body made live (docs/aud251-s11-scoreboard-refresh.md mtr4); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
+      "note": "Live adapter outside the historical 276 accepted catalogue moves: in implementedAdapters / LIVE_MOVE_ANIMATION_IDS and implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
+    },
+    "MOVE_POISON_STING": {
+      "id": 40,
+      "required": false,
+      "state": "live",
+      "outsideCatalogue": true,
+      "requiredBy": "none: a METRONOME-only body made live (docs/aud251-s11-scoreboard-refresh.md mtr4); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
+      "note": "Live adapter outside the historical 276 accepted catalogue moves: in implementedAdapters / LIVE_MOVE_ANIMATION_IDS and implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
+    },
+    "MOVE_POISON_POWDER": {
+      "id": 77,
+      "required": false,
+      "state": "live",
+      "outsideCatalogue": true,
+      "requiredBy": "none: a METRONOME-only body made live (docs/aud251-s11-scoreboard-refresh.md mtr4); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
+      "note": "Live adapter outside the historical 276 accepted catalogue moves: in implementedAdapters / LIVE_MOVE_ANIMATION_IDS and implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
+    },
+    "MOVE_JUMP_KICK": {
+      "id": 26,
+      "required": false,
+      "state": "live",
+      "outsideCatalogue": true,
+      "requiredBy": "none: a METRONOME-only body made live (docs/aud251-s11-scoreboard-refresh.md mtr4); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
+      "note": "Live adapter outside the historical 276 accepted catalogue moves: in implementedAdapters / LIVE_MOVE_ANIMATION_IDS and implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
     }
   },
   "outsideCatalogueFaithfulRandomBodies": {
@@ -3887,7 +4067,7 @@
     }
   },
   "newSnapshotReadiness": "animation-integration-merged-readiness.json",
-  "implementedCount": 243,
+  "implementedCount": 252,
   "playableExactCount": 0,
   "claimBoundary": "Implemented means the ordinary queue renders a current-field body and resumes. It does not grant whole-battle timing or arbitrary-history framebuffer exactness.",
   "faithfulRandomCount": 14,

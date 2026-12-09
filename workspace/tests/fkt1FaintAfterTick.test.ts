@@ -1,6 +1,8 @@
 // fkt1: the Scene ON faint after an end-turn tick (Leech Seed drain, poison tick, sandstorm) has no controller lag: SE_FAINT is lead + 2 rows after the faint command and the
 // faint box follows 19 rows later, as the ROM (FaintAttacker+0 -> SE 16 67 rows, SE 16 -> print 19: labCompare fkt1-{kols,kotoxic,kosand}-on ROM 939 / 958, 907 / 926, 1144 / 1163).
 // The faint after a move hit keeps the lag (fnt2-hit-lv50-on: SE 16 -> print stays 10, the hit chain's early commands are carried by it).
+// (fx1 re-pin: the foe Tackle is a live body since mtr4, +13 rows; engine SE 16 933 / 899 / 1136 against the ROM 939 / 907 / 1144 and fnt2 318 against 319, was 19 .. 21 early.)
+// mtr5: Tackle joins the shape-A hit-tail class (+8 rows after the hit): kotoxic 907 / 926, kosand 1144 / 1163 and fnt2-hit 319 / 336 = ROM; kols 941 / 960 is ROM + 2 (the Leech Seed drain's hp -> print row, which the placeholder Tackle's missing rows had hidden: labCompare fkt1-kols-on, every SE up to the drain's last SE 179 627 is +0).
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import "../src/engine/monPicPixelsInstall.ts";
@@ -40,17 +42,17 @@ function faintRows(name: string): { se16: number; print: number } {
 
 describe("fkt1: Scene ON faint SE after an end-turn tick", () => {
   it.each([
-    ["fkt1-kols-on", 920, 939],
+    ["fkt1-kols-on", 941, 960],
     // tnl1: the Toxic status animation / print / icon rows are the ROM's (print 369, next print 484 exact): +4 over the old 883 / 902 (ROM 907 / 926: the lab's later -20 is the missing mv33 body, not this rule)
     // lnd1 (tkc1 recipe C: the poison tick print holds one row less, ROM gsp3-toxic-player-on print 810 -> tick SE 904): 887 / 906 -> 886 / 905; SE 16 -> box stays 19. ROM 907 / 926 (the lab's -21 is the missing mv33 body, as above, now one row wider)
-    ["fkt1-kotoxic-on", 886, 905],
-    ["fkt1-kosand-on", 1123, 1142],
+    ["fkt1-kotoxic-on", 907, 926],
+    ["fkt1-kosand-on", 1144, 1163],
   ])("%s: SE 16 %i, faint box %i (SE 16 -> box 19 = ROM)", (name, se16, print) => {
     const rows = faintRows(name);
     expect(rows).toEqual({ se16, print });
     expect(rows.print - rows.se16).toBe(19);
   });
-  it("a faint after a move hit keeps the controller lag (fnt2-hit-lv50-on: SE 16 305, box 315)", () => {
-    expect(faintRows("fnt2-hit-lv50-on")).toEqual({ se16: 305, print: 315 });
+  it("a faint after a move hit keeps the controller lag (fnt2-hit-lv50-on: SE 16 319, box 336 = ROM)", () => {
+    expect(faintRows("fnt2-hit-lv50-on")).toEqual({ se16: 319, print: 336 });
   });
 });
