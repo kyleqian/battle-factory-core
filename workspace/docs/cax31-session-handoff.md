@@ -1031,3 +1031,36 @@ keeps only its `ID.cmp.json`; a differing or failed round keeps everything.
   one PAPERCUTS line; it is not a game difference until a re-drive shows one.
 - All matching: one line in PROGRESS with the counts. Do not edit the ops scripts; ask in DEFERRED only if the job
   cannot work. Off switch (the user's or the top layer's): `touch /srv/pokebench/ops/round-hunt.off`.
+
+## Plan for 2026-12-10 .. 12-16: correctness first (Kyle, 2026-12-09)
+
+Set by the top layer on Kyle's word ("I'll take your box suggestions"); keep this section until 2026-12-17. It comes
+before the "Next work" order for these seven runs.
+
+**Why:** sound timing is near what players can hear. The t2l Scene ON scoreboard: 82 % of 6,119 sound rows frame-exact,
+the offset rows ~1.7 frames on average, p90 within 1 frame; held-out T2H moved -0.3 % on 2026-12-08.
+**Sound (S11): at most one step per run**, only leads that recur across corpora and move the held-out set.
+
+In order:
+1. **Memento vs Clear Body / White Smoke** (mmt1: the duplicate `BattleScript_AbilityNoStatLoss` print; the ROM's
+   `statLowered`): land it with the ROM labs and a Tier-1 test that fails without it; census changes only there.
+2. **Round hunt triage now runs in the day job.** `round-hunt.sh` calls `tools/replay-hunt/triageRoundHunt.sh DAY
+   --jobs 4 --budget-min 40 --timeout 1200` after the rounds; its counts line is appended to the day's `summary.md`
+   and the table is in `.integration/evidence/round-hunt-triage/<day>/triage.md`. Night: look only at `still-differ` /
+   `needs-worker`, finish what the budget left (the tool resumes), and fix the classifier if it misclassed anything.
+   Keep the tool's interface stable (the day job calls it). New in the day mix since 12-10: both Factory symbols held
+   (`REPLAY_SYMBOLS=2`: Noland's return battles at 21 / 42 / 63) and five-round chains.
+3. **Real players' games on the ROM:** `.integration/evidence/live-traces/20261209/` holds the 22 live-site challenges
+   (non-test players since 2026-11-20 with frames > 0; player ids left out) as admin-API traces, plus `manifest.json`
+   mapping each game's build stamp to its core commit (rebuilt and checked by the top layer). Run the frame catcher
+   (`tools/frame-catcher/run.sh`, `GAME=` an export of that commit as its README says) over all 22. A **gameplay**
+   difference (HP, damage, move or text order, party, anything RNG-dependent) is that run's main program. Presentation
+   differences: note only those still reachable on the current engine. Write the result as a doc table. The top layer
+   will deliver new exports now and then into `live-traces/<date>/`.
+4. **Widen the round replay** (tool work, `romRoundDriver.py` / `round-compare`, see `docs/parity-mac/round-replay.md`
+   "Not covered"): compare the round's end in the Lobby (Battle Points, symbols, streak record); drive RECORD, REST and
+   RETIRE choices (a policy or env option). When an option is ready and tested, name it in the handoff ("for the day
+   job") and the top layer adds it to the day mix; do not edit the ops scripts.
+5. **Filler:** `carry/mtr4-fx1`, then the Metronome-only moves still without an adapter.
+
+Not this week: Open Level in the round hunt (Kyle has not decided to show Open Level).
