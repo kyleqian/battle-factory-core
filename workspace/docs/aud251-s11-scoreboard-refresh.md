@@ -1114,7 +1114,7 @@ PAPERCUT: `ont193SceneOnTails` hard-codes "Scratch has no adapter" as a control;
 
 ## mtr8 (2026-12-10, integration lane, base `693fd23c9`): Arm Thrust and Vital Throw live Scene ON adapters, 2 of the 38
 
-Two Metronome-only moves landed, each as an adapter commit plus a script-SE commit (the mtr6 precedent); the other five cheapest candidates (Leech Life, Poison Gas, Waterfall, Water Sport, Powder Snow, Twister) were dropped, not attempted: every one is a many-sprite, palette-blend or task-driven body (bubble pairs and drifting bubbles, snowballs, twister leaves, AbsorbEffect + HealingEffect) that needs its own multi-hour dense-window proof, and the two landed moves used the time before the gates had to start.
+Two Metronome-only moves landed, each as an adapter commit plus a script-SE commit (the mtr6 precedent); the other six cheapest candidates (Leech Life, Poison Gas, Waterfall, Water Sport, Powder Snow, Twister) were dropped, not attempted: every one is a many-sprite, palette-blend or task-driven body (bubble pairs and drifting bubbles, snowballs, twister leaves, AbsorbEffect + HealingEffect) that needs its own multi-hour dense-window proof, and the two landed moves used the time before the gates had to start.
 
 | move (id) | live adapter | dense fixtures | script SEs |
 |---|---|---|---|
