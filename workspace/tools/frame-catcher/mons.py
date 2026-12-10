@@ -79,3 +79,19 @@ def with_personality(raw, personality, ot_id, two_abilities):
         word = struct.unpack_from("<I", misc, 4)[0]
         struct.pack_into("<I", misc, 4, (word & ~ABILITY_BIT & 0xFFFFFFFF) | ((personality & 1) << 31))
     return encrypt_mon(raw, [logical[0], logical[1], logical[2], bytes(misc)], personality, ot_id)
+
+
+def read_mon(raw):
+    """What the gameplay compare reads of a 100-byte struct Pokemon (fcl2): the unencrypted part (personality, status, level, HP) always;
+    species, held item, moves and PP (growth and attacks substructures) when the checksum holds. A record read while the game is inside
+    EncryptBoxMon / DecryptBoxMon (the frame ended there) fails its checksum: `readable` is False and those fields are None, a reader
+    artifact, not a game difference."""
+    logical, ok = decrypt_mon(raw)
+    rec = {"personality": struct.unpack_from("<I", raw, 0)[0], "status1": struct.unpack_from("<I", raw, 80)[0], "level": raw[84],
+           "hp": struct.unpack_from("<H", raw, 86)[0], "maxHP": struct.unpack_from("<H", raw, 88)[0], "readable": ok,
+           "species": None, "item": None, "moves": None, "pp": None}
+    if ok:
+        rec["species"], rec["item"] = struct.unpack_from("<HH", logical[0], 0)
+        rec["moves"] = list(struct.unpack_from("<4H", logical[1], 0))
+        rec["pp"] = list(logical[1][8:12])
+    return rec

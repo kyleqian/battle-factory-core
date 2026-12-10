@@ -16,6 +16,8 @@ tools/frame-catcher/run.sh OUTDIR TRACE.json [TRACE.json ...]
   frontier}, segments: [{frames, buttons}]}`): a live player's trace from the admin API, or one made by `makeTrace.mjs`.
 - `GAME=/path/to/workspace` plays another build's `src/` (for a site build: `git archive <core commit> workspace/src workspace/package.json
   | tar -x -C DIR` and link `node_modules` into `DIR/workspace`). Default: this workspace.
+- After the picture compare `run.sh` runs the gameplay and text checks ("Gameplay and text checks" below) and puts the gameplay verdict at the top
+  of each report.md and in summary.md; `GAMEPLAY=0` leaves them out.
 - `JOBS=N` battles at a time (default 3; each ROM run is one Python process). `KEEP=1` keeps the frame stores (needed by `peek.py`).
 - `CATCHER_WATCH=1` also logs, on each change after a ROM frame, `gAnimScriptActive`, `gAnimVisualTaskCount`, the SE1 / SE2 player
   status, `gBattlescriptCurrInstr`, `gBattleMainFunc` and `gBattleControllerExecFlags` to `rom/watch.json` (hit1,
@@ -156,15 +158,42 @@ through the same tiles at different moments (the first look at Kyle's Tuber pick
   (a false "ours plays SE_SELECT" in the draft). The engine's swap-screen picker counts as a menu while it still fades in, so the
   stretch lengths around it do not compare.
 
-## Gameplay and text checks (fcl1)
+## Gameplay and text checks (fcl1, widened in fcl2)
 
-The picture/sound compare says nothing about whether the battles went the same way. Two small checks do, on a run whose `rom/timeline.json` exists:
+The picture/sound compare says nothing about whether the battles went the same way. `run.sh` runs three checks after it (fcl2; `GAMEPLAY=0`
+switches them off): `engineStates.mjs` (the engine's state at each battle action menu), `gameplayCompare.py` and `textCompare.py`. The
+gameplay verdict is at the top of each `report.md` ("## Gameplay": identical, or the first differing menu and fields; also `gameplay.json`,
+`gameplay.txt`, `text.txt`, `states.json` in the run's directory) and in `summary.md` (one line per run, then the picture table).
 
 - `node --experimental-strip-types --no-warnings tools/frame-catcher/engineStates.mjs TRACE.json OUT.json [--game WORKSPACE]` replays the
   trace without drawing and writes the engine's state at every battle action menu (`OUT.json`) and the battle messages of each resolution
-  (`OUT.texts.json`). `python3 tools/frame-catcher/gameplayCompare.py OUT.json RUNDIR` sets the first against the ROM's `actionMenuStates`
-  (battle, turn number, species, HP, speed, stat stages, status1; RNG only noted) and prints the first differing menu per battle.
+  (`OUT.texts.json`).
+- `python3 tools/frame-catcher/gameplayCompare.py OUT.json RUNDIR [--json F] [--report-md REPORT.md]` sets those against the ROM's
+  `actionMenuStates` (`rom/timeline.json`; `romRun.py battle_state()` reads them on the frame the ROM's action menu opens). Compared at
+  each menu: the battle and turn number (gRandomTurnNumber); both active battlers' species, HP, speed, 8 stat stages, status1, four
+  moves, PP and held item (gBattleMons); both whole parties in order, bench included: personality, species, HP, status1, held item,
+  moves, PP (gPlayerParty / gEnemyParty, `mons.read_mon`, the substructures decrypted by `decrypt_mon`); the RNG (below).
+  Verdicts: identical; different (a field differs, or the ROM shows a menu the engine does not); partial (the ROM run stopped before the
+  engine's last menu: the menus it reached are compared, its driver stop is named); nothing compared (no battle menu).
+  Exit status 1 only for "different". The first differing menu of each battle is printed with every field that differs there.
+- A ROM party record is read with the checksum check. One that fails (the frame ended inside `EncryptBoxMon` / `DecryptBoxMon`, a reader
+  artifact) keeps its unencrypted fields (personality, HP, status1) and loses species, item, moves and PP for that menu; the count is
+  in the verdict line. The 7 live games of fcl2 had none. A party that is the same set in another order is "party order" (the mons are
+  then paired by personality, so an HP or PP difference still shows). The Factory's `gEnemyPartyCount` reads 0 at the menu, so the
+  parties are read as all six slots, an all-zero slot dropped.
+- **RNG.** The ROM's gRngValue at its menu cannot be set beside the engine's: the menu opens 6 to 7 frames after
+  `HandleTurnActionSelectionState` starts, and in those frames the foe's move choice (`OpponentHandleChooseMove` ->
+  `BattleAI_ChooseMoveOrAction`, `battle_controller_opponent.c:1567`) draws from it, while the engine draws it after the player's choice
+  (12 of 13 menus of one game read different values at the menu, the turn's start matched on all). So the ROM's value is read on the frame
+  `gBattleMainFunc` becomes `HandleTurnActionSelectionState` (`turnStart.rng`, before the AI's draws), against the engine's value at its
+  menu, which is that moment (the two agreed at all 155 compared menus of the 7 live games of fcl2). A battle's first turn is set by the driver (it writes the engine's value
+  on that frame), so those menus are not counted; every later turn is the ROM's own RNG chain from there, so one wrong or missing draw in
+  a turn shows as an RNG difference at the next menu. A return from the party menu to the action menu is not a new turn start
+  (the first version counted it; `romRun.py` keeps the turn start across BattleMainCB2 leaving).
 - `python3 tools/frame-catcher/textCompare.py OUT.json RUNDIR` sets the messages against the ROM's printed strings (`texts`) as word
   streams. Known noise: trainer speeches and the next battle's intro are only on one side, the last turn of a trace is cut on the ROM, a
-  menu rejection message ("can't use the same move in a row") is only on the ROM; `run.sh` does not run either check.
+  menu rejection message ("can't use the same move in a row") is only on the ROM. Its last line goes into the report's "Messages:" line.
 - A trace that never finishes the draft has nothing for the ROM to play; `run.sh` writes `skipped.txt` for it and goes on.
+- Tests: `tests/frameCatcherGameplayCompare.test.ts` (the compare on synthetic states, no emulator). The compare is only as wide as the
+  list above: not read on the ROM side: status2 / status3, volatile timers, the PP bonuses, the opponent's AI memory, the party mons'
+  experience / friendship.
