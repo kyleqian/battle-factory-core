@@ -7,9 +7,11 @@ Usage (cwd = workspace/): python3 tools/audio/romRoundFixture.py RUN NAME --note
 Kept: the run's options; per battle the setup fields the engine reads (`soundCensusRomReplay.ts round`: the snapshot's RNG, both active battlers' HP and
 status, both parties, the turn number, the opponent's reply and simulated AI RNG, the last moves, the round facts, battle 1's lab descriptor); per battle
 the ROM drive fields `round-compare` reads (the wide states, the final wide state, the stop reason, the outcome, the swap record) and, of the ROM timeline,
-the rows the recorded engine's turn states were found at (the turn compare looks the engine's states up in order: the ROM's state after every turn);
-the alignment k and the try of every battle (so the replay needs no search). The recording must match in every check but the known one (finding 47, fixed by fop1: none expected now).
-If the engine's timeline ever records finer states than one per turn change, record the fixture again from a fresh run.
+every row the turn compare could align an engine state to: the rows the recorded engine's turn states were found at plus every row between actions (currentMove 0: the
+ROM's state after each action and turn) and the last row (cdg1). `compareBattle` looks the engine's states up in order among the ROM rows and ignores ROM rows no engine state
+matches, so a fixture holding more ROM states than the engine shows is fine, and a later engine that shows one more real ROM state (dig5c: never-swap battle 5, the
+state held between a Dig charge and release) still finds it. The alignment k and the try of every battle are kept too (so the replay needs no search). The recording must match
+in every check but the known one (finding 47, fixed by fop1: none expected now). Fixtures made before cdg1 hold only the matched rows; they keep their bytes until re-recorded.
 """
 import gzip, json, sys
 from pathlib import Path
@@ -20,15 +22,22 @@ DRIVE_KEYS = ("wide", "finalWide", "stop", "outcome", "frames")
 
 def matched_rom_rows(engine_timeline, rom_timeline):
     key = lambda r: tuple(r[2:7])  # noqa: E731  (soundCensusRomReplay.ts compareBattle)
-    at, keep = 0, []
+    at, keep = 0, set()
     for row in engine_timeline[1:]:
         found = next((i for i in range(at, len(rom_timeline)) if key(rom_timeline[i]) == key(row)), None)
         if found is None:
             raise SystemExit(f"romRoundFixture: an engine state is not on the ROM timeline: {row}")
-        if not keep or keep[-1] != found:
-            keep.append(found)
+        keep.add(found)
         at = found
-    return [rom_timeline[i] for i in keep]
+    return keep
+
+
+def fixture_rom_rows(engine_timeline, rom_timeline):
+    keep = matched_rom_rows(engine_timeline, rom_timeline)
+    keep |= {i for i, r in enumerate(rom_timeline) if r[1] == 0}  # currentMove 0: the ROM between actions
+    if rom_timeline:
+        keep.add(len(rom_timeline) - 1)
+    return [rom_timeline[i] for i in sorted(keep)]
 
 
 def main():
@@ -53,7 +62,7 @@ def main():
             kept["descriptor"] = s["descriptor"]
         setups.append(kept)
         between = d.get("between") or {}
-        rom.append({"drive": {**{k: d["drive"][k] for k in DRIVE_KEYS}, "timeline": matched_rom_rows(b["timeline"], d["drive"]["timeline"])},
+        rom.append({"drive": {**{k: d["drive"][k] for k in DRIVE_KEYS}, "timeline": fixture_rom_rows(b["timeline"], d["drive"]["timeline"])},
                     "between": {k: between[k] for k in ("newRound", "swap", "swapPrompt", "brainTexts", "epilogue", "reachedDraft", "afterRound", "lobby", "goon") if k in between} or None})
     fixture = {
         "schema": "round-replay-fixture/v1", "name": name, "note": opt("--note", ""),

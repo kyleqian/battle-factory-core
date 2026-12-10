@@ -73,8 +73,15 @@ and symbol count. One known difference is named apart: the first trainer's roll 
 `tests/parityMacRoundReplayFixtures.test.ts` replays recorded real-ROM runs (`tests/fixtures/round-replay/*.json.gz`, seventeen files, about 270 KB in all) through
 `soundCensusRomReplay.ts round` and `round-compare`, and checks every battle start, every trainer and draft roll and every turn, as the ROM replay
 does; what each run is for is pinned on the ROM's own data. `tools/audio/romRoundFixture.py RUN NAME --note ...` makes a fixture from a run of
-`romRoundReplay.sh`: it keeps the setup fields the engine reads, the ROM drive fields the compare reads, and of the ROM timeline the rows the turn
-compare found the engine's states at (the ROM's state after every turn) and Noland's lines; it refuses a run that does not match. The fixtures:
+`romRoundReplay.sh`: it keeps the setup fields the engine reads, the ROM drive fields the compare reads, and of the ROM timeline every row the turn
+compare can align an engine state to (cdg1: the rows the recording engine matched, every between-action row with `currentMove` 0 and the last row) and Noland's lines;
+it refuses a run that does not match. `compareBattle` looks the engine's states up in order among the ROM rows and ignores ROM rows no engine state matches, so a
+fixture may hold more ROM states than the engine shows; before cdg1 only the matched rows were kept and a fixture failed as soon as the engine showed one more real ROM
+state (dig5c: never-swap battle 5, the state the ROM holds between a Dig charge and release; fixed by re-recording). Cost: a new fixture's timelines are ~3.5x longer (never-swap
+14.5 -> 20.2 KB). Fixtures made before cdg1 keep their bytes (matched rows only) until re-recorded; **re-record recipe** when one fails with "an engine state ... not on
+the ROM timeline" after a presentation change: `REPLAY_OUT=/abs/dir tools/audio/romRoundReplay.sh SEED POLICY SWAP [CHALLENGE]` with the fixture's own options (`options` in the
+fixture; the note names the run), then `python3 tools/audio/romRoundFixture.py /abs/dir/ID NAME --note TEXT [...same flags]`, and check the run still matches
+(`.cmp.json` `matchExceptKnown`). Test of the row selection: `tests/cdg1RomRoundFixtureRows.test.ts`. The fixtures:
 never swapping, swapping every win, cancel after YES, silver Noland holding the swapped-away set (fix 45), gold Noland (staged symbol), a draft
 rolled at 15 rents, a draft rolled at 256 rents (fix 46; the start count staged before battle 1), the unbroken 42-battle run below, and six with
 a staged Factory record: both symbols at battles 21, 42 and 63 (challenges 7 and 8 back to back), one symbol at battle 21, a heard silver speech
