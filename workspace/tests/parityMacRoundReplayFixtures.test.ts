@@ -81,6 +81,10 @@ const CASES: Array<{ name: string; covers: (f: Fixture, engine: any, cmp: any) =
     // fix 44: the draft is paid at the first win, nothing after
     expect(romRounds(f).map((r) => r.rentsCount)).toEqual([0, 1, 1, 1, 1, 1, 1]);
     expect(romRounds(f).map((r) => r.performedRentalSwap)).toEqual([1, 0, 0, 0, 0, 0, 0]);
+    // dig5c: battle 5's player Dig charge turn (the foe's locked Fly release) ends in a state the ROM holds for 341 frames (2606..2946) before the
+    // foe's AI draws for the Dig release turn; the first recording kept only the rows its engine matched and dropped it. Re-recorded from a fresh
+    // ROM run of the same round (one row added, every other field unchanged), so the engine may show it (a locked turn as its own segment) or not.
+    expect(f.rom[5].drive.timeline.map((r: number[]) => r.slice(2, 7))).toContainEqual([14, 81, 3285096879, 91, 19]);
   } },
   { name: "swap-every-win", covers: (f, engine) => {
     expect(engine.battles.slice(0, -1).every((b: any) => b.swapAfter?.type === "accept")).toBe(true);
