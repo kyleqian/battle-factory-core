@@ -272,6 +272,15 @@ const SLACK_OFF_OPS: readonly TimedOp[] = [
   { op: "playsewithpan", frame: 3, id: 237, pan: -64 },
   { op: "playsewithpan", frame: 60, id: 179, pan: -64 },
 ];
+/**
+ * mtr8: Arm Thrust (292): the table walk stops at the jab's waitforvisualfinish, so the second script SE (SE_M_DOUBLE_SLAP, with the hitsplat) is hand-written 15 rows
+ * after SE_M_SWAGGER's table frame 20 (ROM labs mvs1-armthrust-{player,opp}-on: 93 / 108 and 97 / 112).
+ */
+const MOVE_ARM_THRUST = 292;
+const ARM_THRUST_OPS: readonly TimedOp[] = [
+  { op: "playsewithpan", frame: 20, id: 193, pan: 63 },
+  { op: "playsewithpan", frame: 35, id: 134, pan: 63 },
+];
 export interface VariantInputs {
   readonly picY?: (battler: 0 | 1) => number;
   readonly topY?: (battler: 0 | 1) => number;
@@ -285,6 +294,7 @@ export interface VariantInputs {
 export function variantOf(move: number, turn: number, attackerSide: 0 | 1, { picY, topY, rolloutCounter, damage, attackerElevation, attackerHpQuarter }: VariantInputs = {}): readonly TimedOp[] {
   if (move === MOVE_SHARPEN) return SHARPEN_OPS;
   if (move === MOVE_SLACK_OFF) return SLACK_OFF_OPS;
+  if (move === MOVE_ARM_THRUST) return ARM_THRUST_OPS;
   const entry = timing.moves[move];
   if (entry === undefined) return [];
   const turnIndex = turn < timing.turns ? turn : timing.turns - 2 + (turn & 1);
