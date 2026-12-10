@@ -14,6 +14,10 @@ const IMPORT_RES = [
   new RegExp(String.raw`\bimport\s*` + SPECIFIER, "g"),
   new RegExp(String.raw`\b(?:import|require)\s*\(\s*` + SPECIFIER, "g"),
   new RegExp(String.raw`\bvi\s*\.\s*(?:mock|doMock|importActual|importMock|unmock)\s*\(\s*` + SPECIFIER, "g"),
+  // A test that runs a tools/ script in a child process (execFileSync(node, [new URL("../tools/x.ts", import.meta.url)...]))
+  // depends on everything that script imports; tests/parityMacRoundReplayFixtures.test.ts is the case that hid a round
+  // orchestrator regression from dig5's importer set (2026-12-10).
+  new RegExp(String.raw`\bnew\s+URL\s*\(\s*` + SPECIFIER + String.raw`\s*,\s*import\.meta\.url`, "g"),
 ];
 const TS_FILE = /\.(?:ts|tsx|mts|cts)$/;
 

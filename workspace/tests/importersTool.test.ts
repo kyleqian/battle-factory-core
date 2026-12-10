@@ -68,4 +68,12 @@ describe("importers tool", () => {
     expect(list).toContain("tests/animation/liveFaithfulTimingAdapters.test.ts");
     expect(list).toContain("tests/sub157SceneOffSubstitute.test.ts");
   });
+
+  it("follows a tools/ script a test runs by new URL(..., import.meta.url)", () => {
+    const text = 'const script = new URL("../tools/x.ts", import.meta.url).pathname;\nconst data = new URL("./fixtures/y.json.gz", import.meta.url);\n';
+    expect(importSpecifiers(text).sort()).toEqual(["../tools/x.ts", "./fixtures/y.json.gz"]);
+    // The round replay fixtures (ROM rounds replayed through soundCensusRomReplay.ts) hid a round orchestrator change on 2026-12-10.
+    const list = importersOf(buildGraph(process.cwd()), ["src/engine/factoryRoundBattleOrchestrator.ts"]);
+    expect(list).toContain("tests/parityMacRoundReplayFixtures.test.ts");
+  });
 });
