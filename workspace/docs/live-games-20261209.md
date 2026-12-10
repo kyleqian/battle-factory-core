@@ -101,3 +101,38 @@ python3 tools/frame-catcher/gameplayCompare.py $EV/states/<id8>.json $d
 python3 tools/frame-catcher/textCompare.py $EV/states/<id8>.json $d
 JOBS=2 nice -n 10 tools/frame-catcher/run.sh $EV/out3 $T/3b690b40....json $T/1b435195....json     # current engine
 ```
+
+## fcl2: the wider compare over the same 7 games
+
+`tools/frame-catcher/` now compares, at every battle action menu, more than fcl1 did (README, "Gameplay and text checks"): both sides' whole
+party with the bench (personality, species, HP, status1, held item, moves, PP), both active battlers' four moves, PP and item (gBattleMons),
+the turn number, and the RNG at the turn's start; and `run.sh` runs it (engineStates + gameplayCompare + textCompare) by default
+(`GAMEPLAY=0` off), with the verdict at the top of each `report.md` and in `summary.md`. Evidence: `.integration/evidence/fcl2/`
+(`out/<core commit>/<id>/report.md`, `gameplay.txt`, `text.txt`, `states.json`; `coverage.md`; `run-*.log`). The 7 games were re-run with the
+fcl1 exports, each at its own core commit.
+
+**Verdict: all 7 identical, 171 action menus, no gameplay difference** (the ROM run followed every engine menu in every game):
+
+| id | core | menus | RNG compared | gameplay | messages |
+|---|---|---|---|---|---|
+| 7ddf2aa0 | dfd34c432 | 14 | 11 | identical | 2 stretches, the fcl1 ones (speech, torment refusal) |
+| 8a026216 | 32c233e62 | 2 | 0 (the first turn only) | identical | none yet |
+| 1a174f5c | 32c233e62 | 38 | 35 | identical | 3, the fcl1 ones (2 speeches, cut last turn) |
+| e5e34e3f | 57c549323 | 23 | 20 | identical | 2, the fcl1 ones |
+| 3b690b40 | 9669044e4 | 14 | 13 | identical | 1, the fcl1 one |
+| 1b435195 | 9669044e4 | 32 | 31 | identical | 1, the fcl1 one |
+| 927742c7 | 9669044e4 | 48 | 45 | identical | 3, the fcl1 ones |
+
+The compare was not empty: in these games 299 menus had a bench mon below full HP, 44 a mon with status1, 8 a held item that changed (a berry
+eaten), 273 a PP change of some mon; 0 ROM party records failed the checksum (the EncryptBoxMon reader artifact did not occur). The message
+compare gives the same stretches as in fcl1 (same counts, same text).
+
+Not a game difference, found on the way (tool findings, fixed in `tools/frame-catcher/`):
+
+1. **The RNG at the ROM's menu is not the engine's, and cannot be read on the same frame**: the ROM's menu opens 6 to 7 frames after
+   `HandleTurnActionSelectionState` starts, and the foe's AI move choice draws in between (`battle_controller_opponent.c:1567`); 12 of 13
+   menus of 3b690b40 differ at the menu, and the ROM's value at the turn's start equals the engine's menu value on all of them. The compare
+   uses that turn-start value (155 menus over the 7 games, all equal); a battle's first turn is set by the driver, not counted.
+2. A first version of that read took the return from the party menu to the action menu as a new turn start (the ROM leaves `BattleMainCB2`
+   there), and showed a false RNG difference at menu 3 of 1a174f5c; fixed, the game is identical.
+3. `gEnemyPartyCount` reads 0 at a Factory battle's menu; the parties are read as all six slots.
