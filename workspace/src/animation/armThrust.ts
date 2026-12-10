@@ -35,6 +35,7 @@ export interface ArmThrustState {
   readonly hand: { readonly x2: number; readonly y2: number; readonly hFlip: boolean } | null;
   /** The hitsplat's signed x offset before the side mirror, or null while it is not drawn. */
   readonly hitsplatDx: number | null;
+  /** null = the species idle x2 (first hit only: the first ShakeMon zeroes it, so later hits rest at 0). */
   readonly targetX2: number | null;
 }
 
@@ -52,6 +53,6 @@ export function armThrustAtAge(
     attackerRotated: attackerSide === "player" && idx >= ROTATE_FIRST && idx <= ROTATE_LAST,
     hand: idx >= HAND_FIRST && idx <= HAND_LAST ? { x2: odd ? -10 : 10, y2: -8, hFlip: odd } : null,
     hitsplatDx: idx >= HIT_FIRST && idx <= HITSPLAT_LAST ? (hitOdd ? -8 : 8) : null,
-    targetX2: idx < HIT_FIRST ? null : shakeMonOffsetAtTick(4, 0, 6, 1, idx - HIT_FIRST).x2,
+    targetX2: idx < HIT_FIRST ? (moveTurn > 0 ? 0 : null) : shakeMonOffsetAtTick(4, 0, 6, 1, idx - HIT_FIRST).x2,
   };
 }
