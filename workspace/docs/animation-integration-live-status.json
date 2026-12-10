@@ -3800,6 +3800,78 @@
       "remaining": [
         "none for the use animation: its SE_M_PSYBEAM plays through the live adapter (dd1-dd-on / dd1-dd-opp-on ROM == engine). The delayed hit animation (General_DoomDesireHit) is a separate general-animation command."
       ]
+    },
+    {
+      "move": "MOVE_CONSTRICT",
+      "id": 132,
+      "sourceFieldEvidence": "../tools/compare/fixtures/constrict-player-surskit-opponent-onix.json",
+      "liveEvidence": [
+        "Constrict 132 (METRONOME-only): the Status_BindWrap tendril x4 (two squeezes, restart gap 2) with ShakeMon2 on the target, S window after 4 idle lead rows, 79 rows; presentation only",
+        "ROM: a SURSKIT carrier (all slots CONSTRICT) against ONIX, both orientations, fresh direct-mGBA poisonFangProbe.py 132 twice (digests identical): tools/compare/fixtures/constrict-{player-surskit-opponent-onix,opponent-surskit-player-onix}.json, every row 0 px through the production live renderer (tools/integration/fixtures/mtr6-constrict-live-receipt.json)"
+      ],
+      "remaining": [
+        "none for the body; the script SEs play through the live adapter (mvs1-constrict-*-on)"
+      ]
+    },
+    {
+      "move": "MOVE_SCRATCH",
+      "id": 10,
+      "sourceFieldEvidence": "../tools/compare/fixtures/scratch-player-surskit-opponent-onix.json",
+      "liveEvidence": [
+        "Scratch 10 (METRONOME-only): the ANIM_TAG_SCRATCH slash (five 4-tick cells, ObjBlend 12:8) on the target with ShakeMon (3, 0, 6, 1), S window after 7 idle lead rows, 26 rows; presentation only",
+        "ROM: a SURSKIT carrier (all slots SCRATCH) against ONIX, both orientations, fresh direct-mGBA poisonFangProbe.py 10 twice (digests identical): tools/compare/fixtures/scratch-{player-surskit-opponent-onix,opponent-surskit-player-onix}.json, every row 0 px through the production live renderer (tools/integration/fixtures/mtr6-scratch-live-receipt.json)"
+      ],
+      "remaining": [
+        "none for the body; the script SE plays through the live adapter (mvs1-scratch-*-on)"
+      ]
+    },
+    {
+      "move": "MOVE_VINE_WHIP",
+      "id": 22,
+      "sourceFieldEvidence": "../tools/compare/fixtures/vinewhip-player-surskit-opponent-onix.json",
+      "liveEvidence": [
+        "Vine Whip 22 (METRONOME-only): the slam_hit whip (four cells, hFlip for the player attacker) after a HorizontalLunge (4, 6) with ShakeMon2 (2, 0, 6, 1) on the target, S window after 4 idle lead rows, 28 rows; presentation only",
+        "ROM: a SURSKIT carrier (all slots VINE_WHIP) against ONIX, both orientations, fresh direct-mGBA poisonFangProbe.py 22 twice (digests identical): tools/compare/fixtures/vinewhip-{player-surskit-opponent-onix,opponent-surskit-player-onix}.json, every row 0 px through the production live renderer (tools/integration/fixtures/mtr6-vinewhip-live-receipt.json)"
+      ],
+      "remaining": [
+        "none for the body; the script SEs play through the live adapter (mvs1-vinewhip-*-on)"
+      ]
+    },
+    {
+      "move": "MOVE_SHARPEN",
+      "id": 159,
+      "sourceFieldEvidence": "../tools/compare/fixtures/sharpen-player-surskit-opponent-onix.json",
+      "liveEvidence": [
+        "Sharpen 159 (METRONOME-only): the ANIM_TAG_SPHERE_TO_CUBE sprite on the attacker, blinking with a growing interval (2, 2, 3, 3 ... ticks) through its 14-cell animation, S window after 4 idle lead rows, 288 rows; presentation only",
+        "ROM: a SURSKIT carrier (all slots SHARPEN) against ONIX, both orientations, fresh direct-mGBA poisonFangProbe.py 159 twice (digests identical): tools/compare/fixtures/sharpen-{player-surskit-opponent-onix,opponent-surskit-player-onix}.json, every row 0 px through the production live renderer (tools/integration/fixtures/mtr6-sharpen-live-receipt.json)"
+      ],
+      "remaining": [
+        "none for the body; the script SEs play through the live adapter (mvs1-sharpen-*-on)"
+      ]
+    },
+    {
+      "move": "MOVE_MEDITATE",
+      "id": 96,
+      "sourceFieldEvidence": "../tools/compare/fixtures/meditate-player-surskit-opponent-onix.json",
+      "liveEvidence": [
+        "Scene ON live adapter: the psychic background fade in and out (SetPsychicBackground/UnsetPsychicBackground) around the attacker's three-step affine stretch (AnimTask_MeditateStretchAttacker); METRONOME-only body",
+        "ROM: a SURSKIT carrier (all slots MEDITATE) against ONIX, both orientations, fresh direct-mGBA poisonFangProbe.py 96 twice (digests identical): tools/compare/fixtures/meditate-{player-surskit-opponent-onix,opponent-surskit-player-onix}.json, every row 0 px through the production live renderer (tools/integration/fixtures/mtr6-meditate-live-receipt.json)"
+      ],
+      "remaining": [
+        "SE_M_HEADBUTT / SE_M_TAKE_DOWN script SEs through the live adapter (next commit)"
+      ]
+    },
+    {
+      "move": "MOVE_SLACK_OFF",
+      "id": 303,
+      "sourceFieldEvidence": "../tools/compare/fixtures/slackoff-player-surskit-opponent-onix.json",
+      "liveEvidence": [
+        "mtr6: Slack Off (303), the attacker's affine squish (gSlackOffSquishAffineAnimCmds with the x2 shake) then the HealingEffect blue stars, 5 idle lead rows, 110 rows",
+        "ROM: a SURSKIT carrier (all slots SLACK_OFF) against ONIX, both orientations, fresh direct-mGBA poisonFangProbe.py 303 twice (digests identical): tools/compare/fixtures/slackoff-{player-surskit-opponent-onix,opponent-surskit-player-onix}.json, every row 0 px through the production live renderer (tools/integration/fixtures/mtr6-slackoff-live-receipt.json)"
+      ],
+      "remaining": [
+        "Script SEs (SE_M_YAWN, the HealingEffect SE_M_ABSORB_2) and the surrounding-timing labs are pinned by the SE commit"
+      ]
     }
   ],
   "fallback": "Unadapted MOVE_ANIMATION requests retain a bounded presentation pause, with no generic visual substitution and no playable-exact credit.",
@@ -3969,6 +4041,54 @@
       "outsideCatalogue": true,
       "requiredBy": "none: a METRONOME-reachable body made live (docs/aud251-s11-scoreboard-refresh.md dd1); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
       "note": "Live adapter outside the historical 276 accepted catalogue moves: in implementedAdapters / LIVE_MOVE_ANIMATION_IDS and implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
+    },
+        "MOVE_CONSTRICT": {
+      "id": 132,
+      "required": false,
+      "state": "live",
+      "outsideCatalogue": true,
+      "requiredBy": "none: a METRONOME-only body made live (docs/aud251-s11-scoreboard-refresh.md mtr6); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
+      "note": "Live adapter outside the historical 276 accepted catalogue moves: in implementedAdapters / LIVE_MOVE_ANIMATION_IDS and implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
+    },
+    "MOVE_SCRATCH": {
+      "id": 10,
+      "required": false,
+      "state": "live",
+      "outsideCatalogue": true,
+      "requiredBy": "none: a METRONOME-only body made live (docs/aud251-s11-scoreboard-refresh.md mtr6); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
+      "note": "Live adapter outside the historical 276 accepted catalogue moves: in implementedAdapters / LIVE_MOVE_ANIMATION_IDS and implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
+    },
+    "MOVE_VINE_WHIP": {
+      "id": 22,
+      "required": false,
+      "state": "live",
+      "outsideCatalogue": true,
+      "requiredBy": "none: a METRONOME-only body made live (docs/aud251-s11-scoreboard-refresh.md mtr6); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
+      "note": "Live adapter outside the historical 276 accepted catalogue moves: in implementedAdapters / LIVE_MOVE_ANIMATION_IDS and implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
+    },
+    "MOVE_SHARPEN": {
+      "id": 159,
+      "required": false,
+      "state": "live",
+      "outsideCatalogue": true,
+      "requiredBy": "none: a METRONOME-only body made live (docs/aud251-s11-scoreboard-refresh.md mtr6); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
+      "note": "Live adapter outside the historical 276 accepted catalogue moves: in implementedAdapters / LIVE_MOVE_ANIMATION_IDS and implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
+    },
+    "MOVE_MEDITATE": {
+      "id": 96,
+      "required": false,
+      "state": "live",
+      "outsideCatalogue": true,
+      "requiredBy": "none: a METRONOME-only body made live (docs/aud251-s11-scoreboard-refresh.md mtr6); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
+      "note": "Live adapter outside the historical 276 accepted catalogue moves: in implementedAdapters / LIVE_MOVE_ANIMATION_IDS and implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
+    },
+    "MOVE_SLACK_OFF": {
+      "id": 303,
+      "required": false,
+      "state": "live",
+      "outsideCatalogue": true,
+      "requiredBy": "none: a METRONOME-only body made live (docs/aud251-s11-scoreboard-refresh.md mtr6); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
+      "note": "Live adapter outside the historical 276 accepted catalogue moves: in implementedAdapters / LIVE_MOVE_ANIMATION_IDS and implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
     }
   },
   "outsideCatalogueFaithfulRandomBodies": {
@@ -4087,7 +4207,7 @@
     }
   },
   "newSnapshotReadiness": "animation-integration-merged-readiness.json",
-  "implementedCount": 253,
+  "implementedCount": 259,
   "playableExactCount": 0,
   "claimBoundary": "Implemented means the ordinary queue renders a current-field body and resumes. It does not grant whole-battle timing or arbitrary-history framebuffer exactness.",
   "faithfulRandomCount": 14,

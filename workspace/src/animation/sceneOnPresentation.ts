@@ -891,6 +891,17 @@ import {
 } from "./doubleSlap.ts";
 import { cutAtDisplayAge, type CutState } from "./cut.ts";
 import { doomDesireAtDisplayAge, type DoomDesireState } from "./doomDesire.ts";
+import { constrictAtAge, CONSTRICT_IDLE_LEAD_ROWS, type ConstrictState } from "./constrict.ts";
+import { slackOffAtAge, type SlackOffState } from "./slackOff.ts";
+import { sharpenAtAge, SHARPEN_IDLE_LEAD_ROWS, type SharpenState } from "./sharpen.ts";
+import {
+  meditateAtAge,
+  meditateY2FromYScale,
+  MEDITATE_STRETCH_DISPLAY_LAG,
+  type MeditateState,
+} from "./meditate.ts";
+import { vineWhipAtAge, VINE_WHIP_IDLE_LEAD_ROWS, type VineWhipState } from "./vineWhip.ts";
+import { scratchAtAge, SCRATCH_IDLE_LEAD_ROWS, type ScratchState } from "./scratch.ts";
 import {
   cometPunchAtAge,
   type CometPunchMoveTurn,
@@ -4332,6 +4343,60 @@ export interface SceneOnCutConfig {
   readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
 }
 
+/** mtr6: Sharpen (159), a METRONOME-only body made live. */
+export interface SceneOnSharpenConfig {
+  readonly move: "SHARPEN";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+}
+
+/** mtr6: Meditate (96), a METRONOME-only body made live. */
+export interface SceneOnMeditateConfig {
+  readonly move: "MEDITATE";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+  /** Attacker `MON_PIC_HEIGHT - 2*yDelta` (SetBattlerSpriteYOffsetFromYScale's var). */
+  readonly battlerHeight: number;
+}
+
+/** mtr6: Slack Off (303), a METRONOME-only body made live. */
+export interface SceneOnSlackOffConfig {
+  readonly move: "SLACK_OFF";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+  /** The attacker's `GetBattlerSpriteCoord(Y_PIC_OFFSET)` point (the HealingEffect blue stars' centre). */
+  readonly healCenter: Readonly<{ x: number; y: number }>;
+  /** Attacker `MON_PIC_HEIGHT - 2*yDelta` (SetBattlerSpriteYOffsetFromYScale's var). */
+  readonly battlerHeight: number;
+}
+
+/** mtr6: Vine Whip (22), a METRONOME-only body made live. */
+export interface SceneOnVineWhipConfig {
+  readonly move: "VINE_WHIP";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+}
+
+/** mtr6: Scratch (10), a METRONOME-only body made live. */
+export interface SceneOnScratchConfig {
+  readonly move: "SCRATCH";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+}
+
+/** mtr6: Constrict (132), a METRONOME-only body made live. */
+export interface SceneOnConstrictConfig {
+  readonly move: "CONSTRICT";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+}
+
 /** dd1: Doom Desire (353) use animation, a METRONOME-reachable body made live. */
 export interface SceneOnDoomDesireConfig {
   readonly move: "DOOM_DESIRE";
@@ -4697,6 +4762,12 @@ export type SceneOnMoveConfig =
   | SceneOnDoubleSlapConfig
   | SceneOnCutConfig
   | SceneOnDoomDesireConfig
+  | SceneOnConstrictConfig
+  | SceneOnScratchConfig
+  | SceneOnVineWhipConfig
+  | SceneOnSharpenConfig
+  | SceneOnMeditateConfig
+  | SceneOnSlackOffConfig
   | SceneOnCometPunchConfig
   | SceneOnCrabHammerConfig
   | SceneOnDoubleEdgeConfig
@@ -5984,6 +6055,89 @@ export interface SceneOnCutView extends CutState {
   readonly target: SceneOnPresentationBattler;
 }
 
+export interface SceneOnSharpenView extends SharpenState {
+  readonly age: number;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+}
+
+export function sceneOnSharpenView(state: SceneOnMovePresentationState): SceneOnSharpenView {
+  if (state.config.move !== "SHARPEN") throw new Error(`expected SHARPEN presentation, got ${state.config.move}`);
+  return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...sharpenAtAge(state.age + SHARPEN_IDLE_LEAD_ROWS) };
+}
+
+export interface SceneOnMeditateView extends MeditateState {
+  readonly age: number;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly displayedStretch: MeditateState["stretch"];
+  readonly displayedY2: number;
+  readonly displayedBgPaletteAge: number;
+}
+
+export function sceneOnMeditateView(state: SceneOnMovePresentationState): SceneOnMeditateView {
+  if (state.config.move !== "MEDITATE") throw new Error(`expected MEDITATE presentation, got ${state.config.move}`);
+  const playerAttacker = state.config.attacker.geometry.side === "player";
+  const age = state.age;
+  const displayedStretch = meditateAtAge(age - MEDITATE_STRETCH_DISPLAY_LAG, playerAttacker).stretch;
+  return {
+    age: state.age,
+    attacker: state.config.attacker,
+    target: state.config.target,
+    ...meditateAtAge(age, playerAttacker),
+    displayedStretch,
+    displayedY2: displayedStretch ? meditateY2FromYScale(displayedStretch.yScale, state.config.battlerHeight) : 0,
+    displayedBgPaletteAge: age - 1,
+  };
+}
+
+export interface SceneOnSlackOffView extends SlackOffState {
+  readonly y2: number;
+  readonly age: number;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+}
+
+export function sceneOnSlackOffView(state: SceneOnMovePresentationState): SceneOnSlackOffView {
+  if (state.config.move !== "SLACK_OFF") throw new Error(`expected SLACK_OFF presentation, got ${state.config.move}`);
+  const slack = slackOffAtAge(state.age, state.config.attacker.geometry.side, state.config.healCenter);
+  return {
+    age: state.age,
+    attacker: state.config.attacker,
+    target: state.config.target,
+    ...slack,
+    y2: slack.squish ? meditateY2FromYScale(slack.squish.yScale, state.config.battlerHeight) : 0,
+  };
+}
+
+export interface SceneOnVineWhipView extends VineWhipState {
+  readonly age: number;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+}
+
+export function sceneOnVineWhipView(state: SceneOnMovePresentationState): SceneOnVineWhipView {
+  if (state.config.move !== "VINE_WHIP") throw new Error(`expected VINE_WHIP presentation, got ${state.config.move}`);
+  return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...vineWhipAtAge(state.age + VINE_WHIP_IDLE_LEAD_ROWS, state.config.attacker.geometry.side) };
+}
+
+export interface SceneOnScratchView extends ScratchState {
+  readonly age: number;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+}
+
+export function sceneOnScratchView(state: SceneOnMovePresentationState): SceneOnScratchView {
+  if (state.config.move !== "SCRATCH") throw new Error(`expected SCRATCH presentation, got ${state.config.move}`);
+  return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...scratchAtAge(state.age + SCRATCH_IDLE_LEAD_ROWS) };
+}
+
+export interface SceneOnConstrictView extends ConstrictState {
+  readonly age: number;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+}
+
 export interface SceneOnDoomDesireView extends DoomDesireState {
   readonly age: number;
   readonly attacker: SceneOnPresentationBattler;
@@ -6892,6 +7046,12 @@ export function createSceneOnMovePresentation<
   | SceneOnDoubleSlapConfig
   | SceneOnCutConfig
   | SceneOnDoomDesireConfig
+  | SceneOnConstrictConfig
+  | SceneOnScratchConfig
+  | SceneOnVineWhipConfig
+  | SceneOnSharpenConfig
+  | SceneOnMeditateConfig
+  | SceneOnSlackOffConfig
   | SceneOnCometPunchConfig
   | SceneOnCrabHammerConfig
   | SceneOnDoubleEdgeConfig
@@ -11714,6 +11874,11 @@ export function sceneOnTripleKickView(
 export function sceneOnCutView(state: SceneOnMovePresentationState): SceneOnCutView {
   if (state.config.move !== "CUT") throw new Error(`expected CUT presentation, got ${state.config.move}`);
   return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...cutAtDisplayAge(state.age) };
+}
+
+export function sceneOnConstrictView(state: SceneOnMovePresentationState): SceneOnConstrictView {
+  if (state.config.move !== "CONSTRICT") throw new Error(`expected CONSTRICT presentation, got ${state.config.move}`);
+  return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...constrictAtAge(state.age + CONSTRICT_IDLE_LEAD_ROWS) };
 }
 
 export function sceneOnDoomDesireView(state: SceneOnMovePresentationState): SceneOnDoomDesireView {
