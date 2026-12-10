@@ -2,7 +2,9 @@
 # Frame catcher (tools/frame-catcher/README.md): engine run, ROM run and compare for each trace, JOBS at a time.
 #   tools/frame-catcher/run.sh OUTDIR TRACE.json [TRACE.json ...]
 # A trace whose draft never finishes (no rentals) is skipped after the engine run (OUTDIR/<name>/skipped.txt).
-# env: GAME=<workspace whose src/ is played> (default: this workspace), JOBS (default 3), KEEP=1 keeps the frame stores.
+# After the picture compare it runs the gameplay and text checks (fcl2: engineStates.mjs, gameplayCompare.py, textCompare.py) and puts the
+# gameplay verdict at the top of report.md and in summary.md; GAMEPLAY=0 switches that off.
+# env: GAME=<workspace whose src/ is played> (default: this workspace), JOBS (default 3), KEEP=1 keeps the frame stores, GAMEPLAY=0.
 # Run from workspace/. OUTDIR/<trace name>/report.md per battle, OUTDIR/summary.md over all of them.
 set -eu
 [ $# -ge 2 ] || { echo "usage: tools/frame-catcher/run.sh OUTDIR TRACE.json [TRACE.json ...]" >&2; exit 2; }
@@ -29,8 +31,18 @@ one() {
   r=$(date +%s)
   python3 "$HERE/compare.py" "$dir" --title "$name" ${KEEP:+--keep-stores} > "$dir/compare.log" 2>&1
   c=$(date +%s)
-  echo "{\"engineSeconds\": $((e - start)), \"romSeconds\": $((r - e)), \"compareSeconds\": $((c - r))}" > "$dir/times.json"
-  echo "$name: $(tail -1 "$dir/compare.log") ($((c - start)) s)"
+  gp=""
+  if [ "${GAMEPLAY:-1}" != 0 ]; then
+    node --experimental-strip-types --no-warnings "$HERE/engineStates.mjs" "$trace" "$dir/states.json" --game "$GAME" > "$dir/states.log" 2>&1 || true
+    if [ -f "$dir/states.json" ]; then
+      python3 "$HERE/textCompare.py" "$dir/states.json" "$dir" --line "$dir/text-line.txt" > "$dir/text.txt" 2>&1 || true
+      python3 "$HERE/gameplayCompare.py" "$dir/states.json" "$dir" --json "$dir/gameplay.json" --report-md "$dir/report.md" --text-line "$dir/text-line.txt" > "$dir/gameplay.txt" 2>&1 || true
+      gp="; $(grep '^gameplay:' "$dir/gameplay.txt" | head -1)"
+    else gp="; gameplay: engineStates failed (states.log)"; fi
+  fi
+  g=$(date +%s)
+  echo "{\"engineSeconds\": $((e - start)), \"romSeconds\": $((r - e)), \"compareSeconds\": $((c - r)), \"gameplaySeconds\": $((g - c))}" > "$dir/times.json"
+  echo "$name: $(tail -1 "$dir/compare.log")$gp ($((g - start)) s)"
 }
 if [ "${FRAME_CATCHER_ONE:-}" = 1 ]; then one "$1"; exit; fi
 for t in "$@"; do (cd "$(dirname "$t")" && echo "$(pwd)/$(basename "$t")"); done |

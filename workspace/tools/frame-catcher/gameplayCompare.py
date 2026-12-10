@@ -56,10 +56,12 @@ def diff_state(e, r):
     return out, unreadable
 
 
-def compare(eng, rom):
+def compare(eng, rom, stop=None):
+    """`stop`: why the ROM run ended (rom/timeline.json "stop"). A ROM that shows fewer menus than the engine is "partial" (its run stopped,
+    a driver limit: the menus it did show are compared); more menus than the engine, a menu the engine never shows, is "different"."""
     n = min(len(eng), len(rom))
     res = {"engineMenus": len(eng), "romMenus": len(rom), "compared": n, "differingMenus": 0, "unreadableRecords": 0, "rngCompared": 0,
-           "rngForced": 0, "battles": [], "menuCountsDiffer": len(eng) != len(rom)}
+           "rngForced": 0, "battles": [], "menuCountsDiffer": len(eng) != len(rom), "romStop": stop}
     seen = {}
     for i in range(n):
         e, r = eng[i], rom[i]
@@ -75,14 +77,19 @@ def compare(eng, rom):
             seen[e["battle"]] = {"menu": i, "battle": e["battle"], "oursFrame": e["frame"], "romFrame": r["frame"],
                                  "differences": [{"path": p, "ours": a, "rom": b} for p, a, b in diffs]}
             res["battles"].append(seen[e["battle"]])
-    res["verdict"] = "identical" if not res["differingMenus"] and not res["menuCountsDiffer"] else "different"
+    res["verdict"] = ("different" if res["differingMenus"] or len(rom) > len(eng) else "partial" if len(rom) < len(eng) else "identical" if n else "nothing compared")
     return res
 
 
 def headline(res):
+    if res["verdict"] == "nothing compared":
+        return "nothing compared (no battle action menu on either side)"
     if res["verdict"] == "identical":
         extra = f" ({res['unreadableRecords']} ROM party records unreadable at a menu, their species / item / moves / PP skipped)" if res["unreadableRecords"] else ""
         return f"identical at all {res['compared']} action menus{extra}"
+    if res["verdict"] == "partial":
+        return (f"identical at the {res['compared']} menus the ROM run reached, but it stopped before the engine's {res['engineMenus']} "
+                f"(driver stop: {res['romStop']}); the rest is not compared")
     if res["battles"]:
         f = res["battles"][0]
         d = f["differences"][0]
@@ -90,11 +97,13 @@ def headline(res):
                 f"{d['path']} ours {d['ours']} / ROM {d['rom']}"
                 + (f" (+{len(f['differences']) - 1} more fields)" if len(f["differences"]) > 1 else "")
                 + f"; {res['differingMenus']} of {res['compared']} menus differ")
-    return f"DIFFERENT: menu counts differ, ours {res['engineMenus']} / ROM {res['romMenus']}"
+    return f"DIFFERENT: the ROM shows a menu the engine does not (ours {res['engineMenus']} / ROM {res['romMenus']} menus)"
 
 
 def block(res, text_line=None):
     L = [MARK_BEGIN, "## Gameplay", "", f"**Gameplay: {headline(res)}.**", ""]
+    if res["verdict"] == "nothing compared":
+        return "\n".join(L + [MARK_END, ""])
     if text_line:
         L += [f"Messages: {text_line}", ""]
     L += [f"Compared at every battle action menu ({res['compared']} of ours {res['engineMenus']} / ROM {res['romMenus']}): both active battlers' species, HP, speed, "
@@ -122,8 +131,9 @@ def main():
     args = sys.argv[1:]
     opt = lambda name: args[args.index(name) + 1] if name in args else None
     eng = json.loads(Path(args[0]).read_text())
-    rom = json.loads((Path(args[1]) / "rom" / "timeline.json").read_text())["actionMenuStates"]
-    res = compare(eng, rom)
+    timeline = json.loads((Path(args[1]) / "rom" / "timeline.json").read_text())
+    rom = timeline["actionMenuStates"]
+    res = compare(eng, rom, timeline.get("stop"))
     print(f"{len(eng)} engine / {len(rom)} ROM action menus")
     print(f"gameplay: {headline(res)}")
     for f in res["battles"]:
@@ -135,7 +145,7 @@ def main():
     if opt("--report-md"):
         text_line = Path(opt("--text-line")).read_text().strip() if opt("--text-line") and Path(opt("--text-line")).exists() else None
         put_in_report(opt("--report-md"), block(res, text_line))
-    sys.exit(0 if res["verdict"] == "identical" else 1)
+    sys.exit(1 if res["verdict"] == "different" else 0)
 
 
 if __name__ == "__main__":

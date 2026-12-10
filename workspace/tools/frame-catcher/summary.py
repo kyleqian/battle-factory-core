@@ -7,15 +7,29 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from timing import share  # noqa: E402
+from gameplayCompare import headline  # noqa: E402
 
 out = Path(sys.argv[1])
-L = ["# Frame catcher summary", "", "| run | frames (engine / ROM) | menus followed | stretches: content / timing / identical | picture diffs | sound diffs | "
+runs = sorted(p for p in out.iterdir() if (p / "findings.json").exists())
+gameplay = {d.name: json.loads((d / "gameplay.json").read_text()) for d in runs if (d / "gameplay.json").exists()}
+L = ["# Frame catcher summary", ""]
+if gameplay:
+    bad = [n for n, g in gameplay.items() if g["verdict"] == "different"]
+    L += ["## Gameplay (every battle action menu: both parties, moves, PP, items, RNG; gameplayCompare.py)", "",
+          f"**{len(gameplay) - len(bad)} of {len(gameplay)} runs show no gameplay difference" + (f"; DIFFERENT: {', '.join(bad)}" if bad else "") + ".**", "",
+          "| run | gameplay |", "|---|---|"]
+    L += [f"| [{n}]({n}/report.md) | {headline(g)} |" for n, g in gameplay.items()]
+    part = [n for n, g in gameplay.items() if g["verdict"] == "partial"]
+    if part:
+        L += ["", f"Partial (the ROM run stopped early, only the menus it reached are compared): {', '.join(part)}."]
+    L.append("")
+L += ["## Runs", "", "| run | frames (engine / ROM) | menus followed | stretches: content / timing / identical | picture diffs | sound diffs | "
      "sound gaps: within 1 / off 6+ (game alone) | seconds (engine / ROM / compare) |",
      "|---|---|---|---|---|---|---|---|"]
 tops = []
 gaps = within = off6 = game_within = game_off6 = game_frames = battles = 0
 by = defaultdict(lambda: {"times": 0, "seen": 0, "frames": 0, "runs": []})
-for d in sorted(p for p in out.iterdir() if (p / "findings.json").exists()):
+for d in runs:
     f = json.loads((d / "findings.json").read_text())
     t = json.loads((d / "times.json").read_text()) if (d / "times.json").exists() else {}
     big = [x for x in f["pictureDifferences"] if x["pixels"] > 8]

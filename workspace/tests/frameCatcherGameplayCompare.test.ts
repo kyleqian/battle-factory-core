@@ -104,10 +104,20 @@ describe("frame catcher gameplay compare (fcl2)", () => {
     expect(r.res.battles[0].differences).toEqual([{ path: "opponent party[0] hp", ours: 100, rom: 99 }]);
   });
 
-  it("a different menu count is a difference even when the compared menus match", () => {
-    const r = run(two(), rom(two()).slice(0, 1));
+  it("a ROM run with fewer menus than the engine is partial (the menus it reached are compared), one with more is a difference", () => {
+    let r = run(two(), rom(two()).slice(0, 1));
+    expect(r.code).toBe(0);
+    expect(r.res.verdict).toBe("partial");
+    expect(r.out).toContain("identical at the 1 menus the ROM run reached, but it stopped before the engine's 2");
+    r = run(two().slice(0, 1), rom(two()));
     expect(r.code).toBe(1);
-    expect(r.out).toContain("DIFFERENT: menu counts differ, ours 2 / ROM 1");
+    expect(r.out).toContain("DIFFERENT: the ROM shows a menu the engine does not (ours 1 / ROM 2 menus)");
+  });
+
+  it("no menus on either side is 'nothing compared', not identical", () => {
+    const r = run([], []);
+    expect(r.res.verdict).toBe("nothing compared");
+    expect(r.out).toContain("gameplay: nothing compared");
   });
 
   it("--report-md puts the verdict under the report's title, once, replacing an earlier block", () => {
