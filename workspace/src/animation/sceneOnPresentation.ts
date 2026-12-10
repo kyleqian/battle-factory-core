@@ -901,6 +901,8 @@ import {
   type MeditateState,
 } from "./meditate.ts";
 import { vineWhipAtAge, VINE_WHIP_IDLE_LEAD_ROWS, type VineWhipState } from "./vineWhip.ts";
+import { armThrustAtAge, ARM_THRUST_IDLE_LEAD_ROWS, type ArmThrustState } from "./armThrust.ts";
+import { vitalThrowAtAge, VITAL_THROW_IDLE_LEAD_ROWS, type VitalThrowState } from "./vitalThrow.ts";
 import { scratchAtAge, SCRATCH_IDLE_LEAD_ROWS, type ScratchState } from "./scratch.ts";
 import {
   cometPunchAtAge,
@@ -4381,6 +4383,22 @@ export interface SceneOnVineWhipConfig {
   readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
 }
 
+/** mtr8: Arm Thrust (292), a METRONOME-only body made live. */
+export interface SceneOnVitalThrowConfig {
+  readonly move: "VITAL_THROW";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+}
+
+export interface SceneOnArmThrustConfig {
+  readonly move: "ARM_THRUST";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+  readonly moveTurn: number;
+}
+
 /** mtr6: Scratch (10), a METRONOME-only body made live. */
 export interface SceneOnScratchConfig {
   readonly move: "SCRATCH";
@@ -4765,6 +4783,8 @@ export type SceneOnMoveConfig =
   | SceneOnConstrictConfig
   | SceneOnScratchConfig
   | SceneOnVineWhipConfig
+  | SceneOnArmThrustConfig
+  | SceneOnVitalThrowConfig
   | SceneOnSharpenConfig
   | SceneOnMeditateConfig
   | SceneOnSlackOffConfig
@@ -6110,6 +6130,29 @@ export function sceneOnSlackOffView(state: SceneOnMovePresentationState): SceneO
   };
 }
 
+export interface SceneOnArmThrustView extends ArmThrustState {
+  readonly age: number;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+}
+
+export function sceneOnArmThrustView(state: SceneOnMovePresentationState): SceneOnArmThrustView {
+  if (state.config.move !== "ARM_THRUST") throw new Error(`expected ARM_THRUST presentation, got ${state.config.move}`);
+  return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...armThrustAtAge(state.age + ARM_THRUST_IDLE_LEAD_ROWS, state.config.attacker.geometry.side, state.config.moveTurn) };
+}
+
+/** mtr8: Vital Throw (292 -> 233), a METRONOME-only body made live. */
+export interface SceneOnVitalThrowView extends VitalThrowState {
+  readonly age: number;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+}
+
+export function sceneOnVitalThrowView(state: SceneOnMovePresentationState): SceneOnVitalThrowView {
+  if (state.config.move !== "VITAL_THROW") throw new Error(`expected VITAL_THROW presentation, got ${state.config.move}`);
+  return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...vitalThrowAtAge(state.age + VITAL_THROW_IDLE_LEAD_ROWS, state.config.attacker.geometry.side) };
+}
+
 export interface SceneOnVineWhipView extends VineWhipState {
   readonly age: number;
   readonly attacker: SceneOnPresentationBattler;
@@ -7049,6 +7092,8 @@ export function createSceneOnMovePresentation<
   | SceneOnConstrictConfig
   | SceneOnScratchConfig
   | SceneOnVineWhipConfig
+  | SceneOnArmThrustConfig
+  | SceneOnVitalThrowConfig
   | SceneOnSharpenConfig
   | SceneOnMeditateConfig
   | SceneOnSlackOffConfig

@@ -357,6 +357,29 @@ describe("ROM labs: ours equals the ROM's SE rows", () => {
       expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
     });
   }
+  // mtr8: Armthrust: the live adapter emits the body's own script SEs; the direct lab pins them to the ROM's frames and pans.
+  for (const side of ["player", "opp"] as const) {
+    it(`mvs1-armthrust-${side}-on: the script SEs (193, 134) and the hit SE 14 on the ROM's frames and pans`, () => {
+      const rom = fixture(`mvs1-armthrust-${side}-on`);
+      const romRows = seRows(rom.events, [193,134,14]);
+      expect(romRows).toHaveLength(3);
+      const ours = seRows(ourLab(rom).events, [193,134,14]);
+      expect(rowsOf(ours)).toEqual(rowsOf(romRows));
+      expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
+    });
+  }
+  // mtr8: Vital Throw: SE_M_VITAL_THROW at the lunge start, SE_M_VITAL_THROW2 with the hitsplat, the super-effective SE 14. The slower foe uses Vital Throw too (mvs1Labs.py OTHER_MOVE: priority -1),
+  // so only the first three rows (the user's body) are the move under test.
+  for (const side of ["player", "opp"] as const) {
+    it(`mvs1-vitalthrow-${side}-on: the script SEs (122, 123) and the hit SE 14 on the ROM's frames and pans`, () => {
+      const rom = fixture(`mvs1-vitalthrow-${side}-on`);
+      const romRows = seRows(rom.events, [122, 123, 14]).slice(0, 3);
+      expect(romRows.map((e) => e.id)).toEqual([122, 123, 14]);
+      const ours = seRows(ourLab(rom).events, [122, 123, 14]).slice(0, 3);
+      expect(rowsOf(ours)).toEqual(rowsOf(romRows));
+      expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
+    });
+  }
   for (const side of ["player", "opponent"] as const) {
     it(`aud260-willowisp-${side}: the body's 18 SEs (EMBER x2, the orb's FLAME_WHEEL x15, FLAME_WHEEL2) on the ROM's frames and pans`, () => {
       const rom = fixture(`aud260-willowisp-${side}`);

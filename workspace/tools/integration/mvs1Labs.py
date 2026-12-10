@@ -12,7 +12,8 @@ tpl = json.load(open(os.path.join(root, "tools/battle-lab/hpf4m-firespin-on.json
 SEISMIC_TOSS = 69
 OTHER_LEVEL = 25
 OTHER_LEVELS = {"morningsun": 51, "slackoff": 51}
-MOVES = {"substitute": (164, ("on", "off")), "transform": (144, ("on", "off")), "eggbomb": (121, ("on",)), "bonerush": (198, ("on",)), "bubble": (145, ("on",)), "mudsport": (300, ("on",)), "bide": (117, ("on",)), "morningsun": (234, ("on",)), "pound": (1, ("on",)), "strength": (70, ("on",)), "tackle": (33, ("on",)), "cut": (15, ("on",)), "boneclub": (125, ("on",)), "hornattack": (30, ("on",)), "poisonsting": (40, ("on",)), "poisonpowder": (77, ("on",)), "jumpkick": (26, ("on",)), "constrict": (132, ("on",)), "scratch": (10, ("on",)), "vinewhip": (22, ("on",)), "sharpen": (159, ("on",)), "meditate": (96, ("on",)), "slackoff": (303, ("on",))}
+OTHER_MOVE = {"vitalthrow": 233}  # priority -1: a Seismic Toss foe would go first, so the slower foe uses the same move and the user is still the first body
+MOVES = {"substitute": (164, ("on", "off")), "transform": (144, ("on", "off")), "eggbomb": (121, ("on",)), "bonerush": (198, ("on",)), "bubble": (145, ("on",)), "mudsport": (300, ("on",)), "bide": (117, ("on",)), "morningsun": (234, ("on",)), "pound": (1, ("on",)), "strength": (70, ("on",)), "tackle": (33, ("on",)), "cut": (15, ("on",)), "boneclub": (125, ("on",)), "hornattack": (30, ("on",)), "poisonsting": (40, ("on",)), "poisonpowder": (77, ("on",)), "jumpkick": (26, ("on",)), "constrict": (132, ("on",)), "scratch": (10, ("on",)), "vinewhip": (22, ("on",)), "armthrust": (292, ("on",)), "vitalthrow": (233, ("on",)), "sharpen": (159, ("on",)), "meditate": (96, ("on",)), "slackoff": (303, ("on",))}
 TURN = [{"frames": 2, "buttons": ["A"]}, {"frames": 18, "buttons": []}, {"frames": 2, "buttons": ["A"]}, {"frames": 1100, "buttons": []}]
 
 
@@ -24,7 +25,7 @@ def build(name: str, side: str, scene: str) -> str:
     user, other = ("player", "opponent") if side == "player" else ("opponent", "player")
     for mon in lab["overrides"]["parties"][user]:
         mon["moves"] = [MOVES[name][0]] * 4
-    lab["overrides"]["parties"][other][0]["moves"] = [SEISMIC_TOSS] * 4
+    lab["overrides"]["parties"][other][0]["moves"] = [OTHER_MOVE.get(name, SEISMIC_TOSS)] * 4
     lab["overrides"]["parties"][other][0]["level"] = OTHER_LEVELS.get(name, OTHER_LEVEL)
     lab["trace"]["segments"] = TURN
     json.dump(lab, open(os.path.join(root, f"tools/battle-lab/{sid}.json"), "w"))

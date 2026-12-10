@@ -2047,12 +2047,14 @@ function snd3Stages(): Record<string, AppStage> {
 
 /** The Seismic Toss side's level where it is not 25: Morning Sun's user must be damaged first (the foe is faster and survives the heal check). */
 const MVS1_FOE_LEVELS: Readonly<Record<string, number>> = { morningsun: 51, slackoff: 51 };
+/** mtr8: the slower side's move where it is not Seismic Toss: Vital Throw (priority -1) would let a Seismic Toss foe move first, so both sides use it (the faster Rattata moves first). */
+const MVS1_OTHER_MOVES: Readonly<Record<string, number>> = { vitalthrow: 233 };
 // mvs1 (docs/mvs1-called-move-sounds.md): the Substitute and Transform bodies in both scenes (tools/battle-lab/mvs1-<move>-<side>-<scene>.json,
 // tools/integration/mvs1Labs.py): a Lv50 Rattata with the move x4 against a Lv25 Rattata with Seismic Toss x4 (`opp` = the foe's Rattata uses
 // the move). [move, scenes, kernel seed] (neither move draws on the kernel RNG before its body).
 const MVS1_MOVES: Readonly<Record<string, readonly [move: number, scenes: readonly ("on" | "off")[], seed: number]>> = {
   substitute: [164, ["on", "off"], 1], transform: [144, ["on", "off"], 1],
-  eggbomb: [121, ["on"], 1], bonerush: [198, ["on"], 1], bubble: [145, ["on"], 1], mudsport: [300, ["on"], 1], bide: [117, ["on"], 1], morningsun: [234, ["on"], 1], pound: [1, ["on"], 1], strength: [70, ["on"], 1], tackle: [33, ["on"], 1], cut: [15, ["on"], 1], boneclub: [125, ["on"], 1], hornattack: [30, ["on"], 1], poisonsting: [40, ["on"], 1], poisonpowder: [77, ["on"], 1], jumpkick: [26, ["on"], 1], constrict: [132, ["on"], 1], scratch: [10, ["on"], 1], vinewhip: [22, ["on"], 1], sharpen: [159, ["on"], 1], meditate: [96, ["on"], 1], slackoff: [303, ["on"], 1],
+  eggbomb: [121, ["on"], 1], bonerush: [198, ["on"], 1], bubble: [145, ["on"], 1], mudsport: [300, ["on"], 1], bide: [117, ["on"], 1], morningsun: [234, ["on"], 1], pound: [1, ["on"], 1], strength: [70, ["on"], 1], tackle: [33, ["on"], 1], cut: [15, ["on"], 1], boneclub: [125, ["on"], 1], hornattack: [30, ["on"], 1], poisonsting: [40, ["on"], 1], poisonpowder: [77, ["on"], 1], jumpkick: [26, ["on"], 1], constrict: [132, ["on"], 1], scratch: [10, ["on"], 1], vinewhip: [22, ["on"], 1], armthrust: [292, ["on"], 1], vitalthrow: [233, ["on"], 1], sharpen: [159, ["on"], 1], meditate: [96, ["on"], 1], slackoff: [303, ["on"], 1],
 };
 /**
  * mvs1: the player's Lv50 Rattata with METRONOME x4 against a Lv25 Rattata with Seismic Toss x4; the kernel `seed` picks the called move. An engine-only
@@ -2071,8 +2073,9 @@ function mvs1Stages(): Record<string, AppStage> {
   for (const [name, [move, scenes, seed]] of Object.entries(MVS1_MOVES)) {
     for (const scene of scenes) {
       const foeLevel = MVS1_FOE_LEVELS[name] ?? 25;
-      stages[`mvs1-${name}-player-${scene}`] = (state) => aud241bStage(state, `mvs1-${name}-player-${scene}`, scene, 50, foeLevel, move, undefined, false, 69, seed);
-      stages[`mvs1-${name}-opp-${scene}`] = (state) => aud241bStage(state, `mvs1-${name}-opp-${scene}`, scene, foeLevel, 50, 69, undefined, false, move, seed);
+      const other = MVS1_OTHER_MOVES[name] ?? 69;
+      stages[`mvs1-${name}-player-${scene}`] = (state) => aud241bStage(state, `mvs1-${name}-player-${scene}`, scene, 50, foeLevel, move, undefined, false, other, seed);
+      stages[`mvs1-${name}-opp-${scene}`] = (state) => aud241bStage(state, `mvs1-${name}-opp-${scene}`, scene, foeLevel, 50, other, undefined, false, move, seed);
     }
   }
   return stages;
