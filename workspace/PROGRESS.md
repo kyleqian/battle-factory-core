@@ -5,6 +5,14 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-12-10 — dig5b (ts worker): dig5's rule A (`f61147fb4`, a fully locked turn is its own segment) kept; its two ON regressions fixed at their leads
+
+- **State:** master `cd713aeaf` (dvd1 miss lead after a chb2-presented charge: T2D s7048 d13) + `f638a101d` (no placeholder cover on a locked release after Baton Pass / Future Sight: T2J s3431 d19 / d1) + `1cb8b8a83` reverted by `dd987ec8a` (Speed Boost handoff trim: 9 early for locker-first turns). Final engine `dd987ec8a`; census eventsDigest / soundDigest identical 200 / 200 both scenes vs `4bd7e5f9b`.
+- **Numbers:** T2J ON 2,530 (dig5) -> **2,437** (base 2,441) / OFF 442; dig5's gains kept (T2C ON 5,440, T2D ON 2,500, T2F 2,889); full score9 `dig5b` vs `dig5base` in section "dig5b" of `docs/aud251-s11-scoreboard-refresh.md` (also the missing "dig5" section).
+- **Next / Left:** foe-first locked turn after a Speed Boost tail +9 (s3431 d1; lab `dig5b-sboost-dig-on` via `tools/integration/dig5b/mklabs.py`); foe-first locked turns start 4..6 early in every no-tail lab.
+
+---
+
 ## 2026-12-09 — mmt2 (ts worker): `statLowered` modelled (Mist / Clear Body / White Smoke print the block once); landed `ec213a286`
 
 - **State:** master + `ec213a286` (src: `battleScriptStatBuffs.ts`, `battleScriptRulesContext.ts`, comment in `battleActionFinished.ts`; test `tests/mmt2StatLowered.test.ts`). Labs OFF ROM == engine (Memento 101-105 -> 1); T2D 5544 d7 ON 2,857 -> 2,699 / OFF 1,119 -> 625 (only that seed); census eventsDigest / soundDigest identical 200 / 200 both scenes; score9 0 missing / 0 extra, all d mass +0; importers 210 / 210, soak 120, test:gate 2,851 passed.
