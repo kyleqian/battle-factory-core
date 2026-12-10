@@ -28,11 +28,19 @@ const session = new FactorySession({
 });
 const mon = (b) => [b.species, b.hp, b.speed, Array.from(b.statStages), b.status1];
 const states = [];
+const texts = []; // [frame, one resolution's battle text (each command's lines)] for the text compare
+let episode = null;
 let inAction = false;
 for (const seg of trace.segments) {
   const held = new Set(seg.buttons);
   for (let i = 0; i < seg.frames; i += 1) {
     session.tick(held);
+    const res = session.state.factoryRoundBattleOrchestrator?.battleResolutionPresentation ?? null;
+    if (res) {
+      const cmds = [];
+      for (const sg of res.segments ?? []) for (const cmd of sg.commands ?? []) if (cmd.lines) cmds.push(cmd.lines.join(" "));
+      if (episode === null) episode = [session.frame, cmds]; else episode[1] = cmds;
+    } else if (episode !== null) { texts.push(episode); episode = null; }
     const m = menuOf(session.state);
     const now = m !== null && m.kind === "battle.action";
     if (now && !inAction) {
@@ -44,5 +52,7 @@ for (const seg of trace.segments) {
     inAction = now;
   }
 }
+if (episode !== null) texts.push(episode);
 fs.writeFileSync(outPath, JSON.stringify(states));
+fs.writeFileSync(outPath.replace(/\.json$/, "") + ".texts.json", JSON.stringify(texts));
 console.log(`${states.length} action menus in ${session.frame} frames`);

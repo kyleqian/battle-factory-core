@@ -155,3 +155,16 @@ through the same tiles at different moments (the first look at Kyle's Tuber pick
   (`battle_factory_screen.c:1850`), so the driver reads NO, steers, and the comparator then drops the ROM's A click as a steer press
   (a false "ours plays SE_SELECT" in the draft). The engine's swap-screen picker counts as a menu while it still fades in, so the
   stretch lengths around it do not compare.
+
+## Gameplay and text checks (fcl1)
+
+The picture/sound compare says nothing about whether the battles went the same way. Two small checks do, on a run whose `rom/timeline.json` exists:
+
+- `node --experimental-strip-types --no-warnings tools/frame-catcher/engineStates.mjs TRACE.json OUT.json [--game WORKSPACE]` replays the
+  trace without drawing and writes the engine's state at every battle action menu (`OUT.json`) and the battle messages of each resolution
+  (`OUT.texts.json`). `python3 tools/frame-catcher/gameplayCompare.py OUT.json RUNDIR` sets the first against the ROM's `actionMenuStates`
+  (battle, turn number, species, HP, speed, stat stages, status1; RNG only noted) and prints the first differing menu per battle.
+- `python3 tools/frame-catcher/textCompare.py OUT.json RUNDIR` sets the messages against the ROM's printed strings (`texts`) as word
+  streams. Known noise: trainer speeches and the next battle's intro are only on one side, the last turn of a trace is cut on the ROM, a
+  menu rejection message ("can't use the same move in a row") is only on the ROM; `run.sh` does not run either check.
+- A trace that never finishes the draft has nothing for the ROM to play; `run.sh` writes `skipped.txt` for it and goes on.

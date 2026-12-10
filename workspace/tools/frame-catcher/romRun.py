@@ -71,7 +71,7 @@ FUNCS = {  # name -> object file of the copy we want (None = the only one)
     "FillFactoryBrainParty": None,  # the Factory Head's party (battle 21 / 42), built at battle start
     "VBlankIntr": None,
 }
-DATA = {"sFactorySelectScreen": None, "sFactorySwapScreen": None, "sMenu": "src/menu.o", "sSaveDialogCallback": None}
+DATA = {"sFactorySelectScreen": None, "sFactorySwapScreen": None, "sMenu": "src/menu.o", "sSaveDialogCallback": None, "sTextPrinters": None}
 TASK_MENUS = (  # live task function -> menu kind (first match wins: a summary opened from a menu keeps the menu's task alive)
     ("Task_HandleInput", "summary"), ("Task_HandleInput_MoveSelect", "summary"),
     ("Task_HandleSelectionMenuInput", "battle.partySub"), ("Task_HandleChooseMonInput", "battle.party"),
@@ -508,6 +508,7 @@ def run(engine_dir, out_dir, profile, max_frames):
     transitions = {int(k): v for k, v in (facts.get("transitions") or {}).items()}
     transitions["forced"] = set()
     sounds, menus, buttons_rle, action_states = [], [], [], []
+    texts, printer_was_active = [], 0  # fcl1: gDisplayedStringBattle (raw, hex) when the battle message window's printer starts
     last_menu, last_buttons = None, None
     roll = None  # {battle, value, start}: gRngValue is held at `value` from the GO ON answer until the ROM rolls the trainer
     cap = max_frames if max_frames else int(eng["frames"] * 1.6) + 6000
@@ -670,6 +671,10 @@ def run(engine_dir, out_dir, profile, max_frames):
                     staging.append({"what": "opponent party is not the engine's at battle start", "battle": g, "rom": rom_party, "engine": eng_party})
                 check_player_party(rom, want, staging, g)
                 rng_written.add(g)
+        printer_active = rom.u8(rom.d["sTextPrinters"] + 0x1B)  # struct TextPrinter.active, printer 0 = B_WIN_MSG
+        if printer_active and not printer_was_active and rom.in_battle():
+            texts.append([f, rom.read(s["gDisplayedStringBattle"], 160).hex()])
+        printer_was_active = printer_active
         m = rom.menu()
         mk = None if m is None else f"{m[0]}|{m[1]}"
         if mk != last_menu and m is not None and m[0] == "battle.action" and (last_menu or "").split("|")[0] != "battle.action":
@@ -687,7 +692,7 @@ def run(engine_dir, out_dir, profile, max_frames):
     result = {"side": "rom", "profile": profile, "start": start, "frames": o.frame, "engineFrames": eng["frames"], "seconds": round(time.time() - t0, 1),
               "sound": {"fast": sound.fast, "restepped": sound.restepped}, "staging": staging, "driverLog": log,
               "anchorsMatched": driver.ai, "anchorsTotal": len(plan.anchors), "anchorBinds": driver.binds, "stop": driver.stop_reason,
-              "steerFrames": driver.steer_frames, "pressReplays": driver.replays, "actionMenuStates": action_states, "rounds": rom_round + 1, "battleNumberBlips": len(rounds_seen.blips),
+              "steerFrames": driver.steer_frames, "pressReplays": driver.replays, "actionMenuStates": action_states, "texts": texts, "rounds": rom_round + 1, "battleNumberBlips": len(rounds_seen.blips),
               "deals": [{k: v for k, v in d.items() if k not in ("want", "first", "idsBefore")} for d in deals.values()],
               "sounds": sounds, "menus": menus, "buttons": buttons_rle}
     (out / "timeline.json").write_text(json.dumps(result))
