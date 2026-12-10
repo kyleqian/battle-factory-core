@@ -591,6 +591,9 @@ import crossChopAsset from "../animation/assets/cross-chop.json" with { type: "j
 import type leafBladeAssetData from "../animation/assets/leaf-blade.json";
 import type focusEnergyAssetData from "../animation/assets/focus-energy.json";
 import type tendrilsAssetData from "../animation/assets/tendrils.json";
+import type scratchAssetData from "../animation/assets/scratch.json";
+import type sharpenAssetData from "../animation/assets/sharpen.json";
+import type vineWhipAssetData from "../animation/assets/vine-whip.json";
 import type endureAssetData from "../animation/assets/endure.json";
 import type reversalAssetData from "../animation/assets/reversal.json";
 import type swallowAssetData from "../animation/assets/swallow.json";
@@ -1210,6 +1213,12 @@ import {
   sceneOnDoubleSlapView,
   sceneOnCutView,
   sceneOnDoomDesireView,
+  sceneOnConstrictView,
+  sceneOnScratchView,
+  sceneOnVineWhipView,
+  sceneOnSharpenView,
+  sceneOnMeditateView,
+  sceneOnSlackOffView,
   sceneOnCometPunchView,
   sceneOnThrashView,
   sceneOnThrashDisplayedTargetOffset,
@@ -1658,6 +1667,9 @@ const leafBladeAsset = /* @__PURE__ */ lazyAnimAsset<typeof leafBladeAssetData>(
 const focusEnergyAsset = /* @__PURE__ */ lazyAnimAsset<typeof focusEnergyAssetData>("focus-energy");
 /** trp1: Status_BindWrap's ANIM_TAG_TENDRILS (gConstrictBindingSpriteTemplate; tools/extract/extract-turn-trap-tendrils.ts). */
 const tendrilsAsset = /* @__PURE__ */ lazyAnimAsset<typeof tendrilsAssetData>("tendrils");
+const scratchAsset = /* @__PURE__ */ lazyAnimAsset<typeof scratchAssetData>("scratch");
+const sharpenAsset = /* @__PURE__ */ lazyAnimAsset<typeof sharpenAssetData>("sharpen");
+const vineWhipAsset = /* @__PURE__ */ lazyAnimAsset<typeof vineWhipAssetData>("vine-whip");
 const endureAsset = /* @__PURE__ */ lazyAnimAsset<typeof endureAssetData>("endure");
 const reversalAsset = /* @__PURE__ */ lazyAnimAsset<typeof reversalAssetData>("reversal");
 const swallowAsset = /* @__PURE__ */ lazyAnimAsset<typeof swallowAssetData>("swallow");
@@ -2228,6 +2240,9 @@ const leafBladeArt = leafBladeAsset as {
   crossImpact: { tileset: Tileset; palette: RgbColor[] };
 };
 const tendrilsArt = tendrilsAsset as { tendrils: { tileset: Tileset; palette: RgbColor[] } };
+const scratchArt = scratchAsset as { scratch: { tileset: Tileset; palette: RgbColor[] } };
+const sharpenArt = sharpenAsset as { sharpen: { tileset: Tileset; palette: RgbColor[] } };
+const vineWhipArt = vineWhipAsset as { whip: { tileset: Tileset; palette: RgbColor[] } };
 const focusEnergyArt = focusEnergyAsset as {
   focusEnergy: { tileset: Tileset; palette: RgbColor[] };
   taillowBack: { tileset: Tileset; palette: RgbColor[] };
@@ -55139,6 +55154,257 @@ export function renderSceneOnMovePresentation(
         99,
       );
     }
+    }
+    return;
+  }
+
+  if (state.config.move === "MEDITATE") {
+    // mtr6: live-field only (METRONOME-only body; no staged acceptance pair).
+    if (!liveField) throw new Error("MEDITATE is a live-field presentation");
+    const view = sceneOnMeditateView(state);
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const idleOf = (b: typeof view.attacker) => b.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(b) : { x2: 0, y2: 0 };
+    const attackerIdle = idleOf(view.attacker);
+    const targetIdle = idleOf(view.target);
+    const gpuDarken = (palette: readonly RgbColor[]) =>
+      palette.map((color) => {
+        const packed = mgbaDarkenColor(color.r | (color.g << 8) | (color.b << 16), view.bgBldy);
+        return { r: packed & 0xff, g: (packed >>> 8) & 0xff, b: (packed >>> 16) & 0xff };
+      });
+    if (view.bgIsPsychic) {
+      drawExtractedTileBg(fb, {
+        tileset: battleAnimPsychicBg.tileset,
+        tilemap: battleAnimPsychicBg.tilemap,
+        subpalettes: [gpuDarken(amnesiaBgPaletteRowAtAge(battleAnimPsychicBg.palette, view.displayedBgPaletteAge))],
+      });
+    } else {
+      drawExtractedTileBg(fb, {
+        tileset: battleBg.static.tileset,
+        tilemap: battleBg.static.tilemap,
+        subpalettes: battleBg.palette.map(gpuDarken),
+      });
+    }
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    const drawTarget = (): void => {
+      drawSpriteSheet(
+        fb, targetArt.tileset, targetArt.palette,
+        view.target.geometry.spriteCorner.x + targetIdle.x2,
+        view.target.geometry.spriteCorner.y + targetIdle.y2,
+      );
+    };
+    const drawAttacker = (): void => {
+      const stretch = view.displayedStretch;
+      if (stretch) {
+        drawSpriteSheetAffineStretch(
+          fb, attackerArt.tileset, attackerArt.palette,
+          view.attacker.geometry.spriteCorner.x + attackerIdle.x2,
+          view.attacker.geometry.spriteCorner.y + attackerIdle.y2,
+          stretch.xScale, stretch.yScale, view.displayedY2, { r: 0, g: 0, b: 0 }, 0, true,
+        );
+      } else {
+        drawSpriteSheet(
+          fb, attackerArt.tileset, attackerArt.palette,
+          view.attacker.geometry.spriteCorner.x + attackerIdle.x2,
+          view.attacker.geometry.spriteCorner.y + attackerIdle.y2,
+        );
+      }
+    };
+    if (view.attacker.geometry.side === "player") {
+      drawTarget();
+      drawAttacker();
+    } else {
+      drawAttacker();
+      drawTarget();
+    }
+    return;
+  }
+
+  if (state.config.move === "SLACK_OFF") {
+    // mtr6: live-field only (METRONOME-only body; no staged acceptance pair).
+    if (!liveField) throw new Error("SLACK_OFF is a live-field presentation");
+    const view = sceneOnSlackOffView(state);
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const idleOf = (b: typeof view.attacker) => b.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(b) : { x2: 0, y2: 0 };
+    const attackerIdle = idleOf(view.attacker);
+    const targetIdle = idleOf(view.target);
+    drawTileBg(fb, battleBg.static.tileset, battleBg.static.tilemap, battleBg.palette);
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    const drawTarget = (): void => {
+      drawSpriteSheet(
+        fb, targetArt.tileset, targetArt.palette,
+        view.target.geometry.spriteCorner.x + targetIdle.x2,
+        view.target.geometry.spriteCorner.y + targetIdle.y2,
+      );
+    };
+    const drawAttacker = (): void => {
+      const ax = view.attacker.geometry.spriteCorner.x + attackerIdle.x2;
+      const ay = view.attacker.geometry.spriteCorner.y + attackerIdle.y2;
+      if (view.squish) {
+        drawSpriteSheetAffineStretch(
+          fb, attackerArt.tileset, attackerArt.palette, ax, ay,
+          view.squish.xScale, view.squish.yScale, view.y2, { r: 0, g: 0, b: 0 }, 0, true, view.x2,
+        );
+      } else {
+        drawSpriteSheet(fb, attackerArt.tileset, attackerArt.palette, ax + view.x2, ay);
+      }
+    };
+    if (view.attacker.geometry.side === "player") {
+      drawTarget();
+      drawAttacker();
+    } else {
+      drawAttacker();
+      drawTarget();
+    }
+    for (const star of view.healStars) {
+      drawSpriteSheet(
+        fb,
+        { columns: 4, rows: 4, tiles: synthesisArt.blueStar.tileset.tiles.slice(star.frame * 16, star.frame * 16 + 16) },
+        synthesisArt.blueStar.palette,
+        star.x - 16,
+        star.y - 16,
+      );
+    }
+    return;
+  }
+
+  if (state.config.move === "SHARPEN") {
+    // mtr6: live-field only (METRONOME-only body; no staged acceptance pair).
+    if (!liveField) throw new Error("SHARPEN is a live-field presentation");
+    const view = sceneOnSharpenView(state);
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const idleOf = (b: typeof view.attacker) => b.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(b) : { x2: 0, y2: 0 };
+    const attackerIdle = idleOf(view.attacker);
+    const targetIdle = idleOf(view.target);
+    drawTileBg(fb, battleBg.static.tileset, battleBg.static.tilemap, battleBg.palette);
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    drawSpriteSheet(
+      fb, targetArt.tileset, targetArt.palette,
+      view.target.geometry.spriteCorner.x + targetIdle.x2,
+      view.target.geometry.spriteCorner.y + targetIdle.y2,
+    );
+    drawSpriteSheet(
+      fb, attackerArt.tileset, attackerArt.palette,
+      view.attacker.geometry.spriteCorner.x + attackerIdle.x2,
+      view.attacker.geometry.spriteCorner.y + attackerIdle.y2,
+    );
+    if (view.cell !== null) {
+      drawSpriteSheet(
+        fb, subTileset(sharpenArt.sharpen.tileset, view.cell * 4, 4), sharpenArt.sharpen.palette,
+        view.attacker.geometry.animationCenter.x - 16, view.attacker.geometry.animationCenter.y - 28,
+      );
+    }
+    return;
+  }
+
+  if (state.config.move === "VINE_WHIP") {
+    // mtr6: live-field only (METRONOME-only body; no staged acceptance pair).
+    if (!liveField) throw new Error("VINE_WHIP is a live-field presentation");
+    const view = sceneOnVineWhipView(state);
+    const displayed = sceneOnVineWhipView({ ...state, age: state.age - 1 });
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const targetIdle = view.target.geometry.side === "opponent"
+      ? sceneOnBattlerFrontIdleRest(view.target)
+      : { x2: 0, y2: 0 };
+    drawTileBg(fb, battleBg.static.tileset, battleBg.static.tilemap, battleBg.palette);
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    drawSpriteSheet(
+      fb, targetArt.tileset, targetArt.palette,
+      view.target.geometry.spriteCorner.x + (view.targetX2 ?? targetIdle.x2),
+      view.target.geometry.spriteCorner.y + targetIdle.y2,
+    );
+    drawSpriteSheet(
+      fb, attackerArt.tileset, attackerArt.palette,
+      view.attacker.geometry.spriteCorner.x + displayed.attackerX2,
+      view.attacker.geometry.spriteCorner.y,
+    );
+    if (view.whip) {
+      (view.whip.hFlip ? drawSpriteSheetHFlip : drawSpriteSheet)(
+        fb, subTileset(vineWhipArt.whip.tileset, view.whip.sheetFrame * 4, 4), vineWhipArt.whip.palette,
+        view.target.geometry.animationCenter.x - 16, view.target.geometry.animationCenter.y - 16,
+      );
+    }
+    return;
+  }
+
+  if (state.config.move === "SCRATCH") {
+    // mtr6: live-field only (METRONOME-only body; no staged acceptance pair).
+    if (!liveField) throw new Error("SCRATCH is a live-field presentation");
+    const view = sceneOnScratchView(state);
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const targetIdle = view.target.geometry.side === "opponent"
+      ? sceneOnBattlerFrontIdleRest(view.target)
+      : { x2: 0, y2: 0 };
+    drawTileBg(fb, battleBg.static.tileset, battleBg.static.tilemap, battleBg.palette);
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    drawSpriteSheet(
+      fb, targetArt.tileset, targetArt.palette,
+      view.target.geometry.spriteCorner.x + (view.targetX2 ?? targetIdle.x2),
+      view.target.geometry.spriteCorner.y + targetIdle.y2,
+    );
+    drawSpriteSheet(
+      fb, attackerArt.tileset, attackerArt.palette,
+      view.attacker.geometry.spriteCorner.x,
+      view.attacker.geometry.spriteCorner.y,
+    );
+    if (view.frame !== null) {
+      drawSpriteSheetBlendedOverFb(
+        fb, subTileset(scratchArt.scratch.tileset, view.frame * 4, 4), scratchArt.scratch.palette,
+        view.target.geometry.animationCenter.x - 16, view.target.geometry.animationCenter.y - 16, 12, 8,
+      );
+    }
+    return;
+  }
+
+  if (state.config.move === "CONSTRICT") {
+    // mtr6: live-field only (METRONOME-only body; no staged acceptance pair).
+    if (!liveField) throw new Error("CONSTRICT is a live-field presentation");
+    const view = sceneOnConstrictView(state);
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const targetIdle = view.target.geometry.side === "opponent"
+      ? sceneOnBattlerFrontIdleRest(view.target)
+      : { x2: 0, y2: 0 };
+    drawTileBg(fb, battleBg.static.tileset, battleBg.static.tilemap, battleBg.palette);
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    drawSpriteSheet(
+      fb, targetArt.tileset, targetArt.palette,
+      view.target.geometry.spriteCorner.x + (view.targetX2 ?? targetIdle.x2),
+      view.target.geometry.spriteCorner.y + targetIdle.y2,
+    );
+    drawSpriteSheet(
+      fb, attackerArt.tileset, attackerArt.palette,
+      view.attacker.geometry.spriteCorner.x,
+      view.attacker.geometry.spriteCorner.y,
+    );
+    for (const tendril of view.tendrils) {
+      drawSpriteSheetAffineRotate(
+        fb, subTileset(tendrilsArt.tendrils.tileset, tendril.frame * 4, 4), tendrilsArt.tendrils.palette,
+        view.target.geometry.battlePositionCenter.x, view.target.geometry.battlePositionCenter.y + tendril.dy,
+        tendril.pa, 0, 0, tendril.pd, undefined, false,
+      );
     }
     return;
   }

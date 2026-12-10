@@ -52,7 +52,7 @@ describe("shp116: Shadow Punch age-90 restore lag (D4)", () => {
     expect(LIVE_FAITHFUL_TIMING_MOVE_ANIMATION_IDS).toContain(325);
     const status = JSON.parse(readFileSync("docs/animation-integration-live-status.json", "utf8"));
     expect([status.implementedCount - Object.keys(status.additionalRequiredBodies).length - Object.keys(status.outsideCatalogueLiveBodies).length, status.faithfulRandomCount, status.faithfulTimingCount]).toEqual([236, 14, 27]);
-    expect(status.implementedCount).toBe(253);
+    expect(status.implementedCount).toBe(259);
     expect(status.implementedAdapters.some((e: { id: number }) => e.id === 325)).toBe(false);
     const entry = status.faithfulTimingAdapters.find((e: { id: number }) => e.id === 325);
     expect(entry.timingParameters).toEqual(LIVE_MOVE_TIMING_POLICY[325]!.parameters.map(({ evidence: _evidence, ...p }) => p));

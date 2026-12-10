@@ -303,6 +303,18 @@ export const LIVE_MOVE_ANIMATION_IDS = Object.freeze([
   145,
   // mtr4: Pound 1 (the Double Slap body with its hitsplat at x = 0; METRONOME-only, outside the Factory catalogue).
   1,
+  // mtr6: Vine Whip 22 (the whip hit on the target after a HorizontalLunge, ShakeMon2; METRONOME-only, outside the Factory catalogue).
+  22,
+  // mtr6: Sharpen 159 (the sphere-to-cube blink on the attacker; METRONOME-only, outside the Factory catalogue).
+  159,
+  // mtr6: Meditate 96 (the psychic background and the attacker's affine stretch; METRONOME-only, outside the Factory catalogue).
+  96,
+  // mtr6: Slack Off 303 (the attacker's affine squish with the x2 shake, then the HealingEffect blue stars; METRONOME-only, outside the Factory catalogue).
+  303,
+  // mtr6: Scratch 10 (the ANIM_TAG_SCRATCH slash on the target and ShakeMon (3, 0, 6, 1); METRONOME-only, outside the Factory catalogue).
+  10,
+  // mtr6: Constrict 132 (the Status_BindWrap tendril x4 with two squeezes and ShakeMon2; METRONOME-only, outside the Factory catalogue).
+  132,
   // mtr4: Cut 15 (Aerial Ace's cutting slice and ShakeMon on the target; METRONOME-only, outside the Factory catalogue).
   15,
   // dd1: Doom Desire 353 (grayscale target, darkened BG, attacker squeeze; METRONOME-reachable, outside the Factory catalogue).
@@ -1408,6 +1420,12 @@ function liveMoveAnimationDurationOf(
     case 30: return 61; // mtr4: Horn Attack, window [A, E] (script length 60 + 1).
     case 15: return 43; // mtr4: Cut, window [A, E].
     case 353: return 98; // dd1: Doom Desire use, window [A, E].
+    case 96: return request.attacker === 0 ? 118 : 117; // mtr6: Meditate, window [S, E] after 2 idle lead rows.
+    case 303: return 110; // mtr6: Slack Off, window [S, E] after 5 idle lead rows.
+    case 159: return 288; // mtr6: Sharpen, window [S, E] after 4 idle lead rows.
+    case 22: return 28; // mtr6: Vine Whip, window [S, E] after 4 idle lead rows.
+    case 10: return 26; // mtr6: Scratch, window [S, E] after 7 idle lead rows.
+    case 132: return 79; // mtr6: Constrict, window [S, E] after 4 idle lead rows.
     case 3: case 1: return 34; // Double Slap per-hit accepted window (mtr4: Pound's body is the same 34 rows).
     case 4: case 167: return 37; // Comet Punch / Triple Kick per-hit accepted window.
     case 156: return REST_FRAME_COUNT;
@@ -2485,6 +2503,12 @@ export function liveMoveAnimationPresentationProven(
     case 3: config = { move: "DOUBLE_SLAP", attacker, target, fieldProfile, moveTurn: request.turn }; break;
     case 15: config = { move: "CUT", attacker, target, fieldProfile }; break;
     case 353: config = { move: "DOOM_DESIRE", attacker, target, fieldProfile }; break;
+    case 96: config = { move: "MEDITATE", attacker, target, fieldProfile, battlerHeight: attackerAnchors.pictureHeight }; break;
+    case 303: config = { move: "SLACK_OFF", attacker, target, fieldProfile, healCenter: attackerAnchors.picOffsetPoint, battlerHeight: attackerAnchors.pictureHeight }; break;
+    case 159: config = { move: "SHARPEN", attacker, target, fieldProfile }; break;
+    case 22: config = { move: "VINE_WHIP", attacker, target, fieldProfile }; break;
+    case 10: config = { move: "SCRATCH", attacker, target, fieldProfile }; break;
+    case 132: config = { move: "CONSTRICT", attacker, target, fieldProfile }; break;
     case 33: config = { move: "DOUBLE_SLAP", attacker, target, fieldProfile, moveTurn: 0, tackle: true }; break;
     case 1: config = { move: "DOUBLE_SLAP", attacker, target, fieldProfile, moveTurn: 0, hitOffsetX: 0 }; break;
     case 4:
