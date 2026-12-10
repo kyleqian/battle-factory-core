@@ -9975,8 +9975,6 @@ export function projectBattleResolutionCommands(
   // off108: the opener print's event index and the command count after it.
   let chargeChainCarry: { rows: number; attacker: number | undefined; semiInvulnerable: boolean } | null = null;
   let chargeTailPresented = false;
-  // dig5b: the charger whose missing MoveEnd receipt the next used print owes (dvd1), kept whether or not chb2 presented the chain rows before the box (then `presented` of the 30 are already on the clock).
-  let chargeMissCharger: { attacker: number | undefined; presented: number } | null = null;
   let chargeBoxLeadRows = 0;
   let pauseOpenerIndex: number | null = null;
   let pauseOpenerCommands = 0;
@@ -10130,7 +10128,6 @@ export function projectBattleResolutionCommands(
       if (event.provenance?.sourceLabel === CHARGE_TURN_SCRIPT && (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0) {
         const rows = chargeTurnChainRows(events, index, actionSnapshot?.currentMove);
         if (rows > 0 && !chargeTailPresented) chargeChainCarry = { rows, attacker: actionSnapshot?.attacker, semiInvulnerable: SEMI_INVULNERABLE_STRIKE_MOVE_IDS.has(actionSnapshot?.currentMove ?? -1) };
-        if (rows > 0) chargeMissCharger = { attacker: actionSnapshot?.attacker, presented: chargeTailPresented ? rows : 0 };
         chargeTailPresented = false;
       }
       if (payload.messageId === "STRINGID_EMPTYSTRING3" && event.provenance?.sourceLabel === CHARGE_TURN_SCRIPT) {
@@ -10149,13 +10146,7 @@ export function projectBattleResolutionCommands(
       }
       const carriedRows = payload.messageId === "STRINGID_USEDMOVE" ? chargeChainCarry : null;
       if (carriedRows !== null) chargeChainCarry = null;
-      const missCharger = payload.messageId === "STRINGID_USEDMOVE" ? chargeMissCharger : null;
-      if (missCharger !== null) chargeMissCharger = null;
-      // dig5b (Scene ON; T2D s7048 d13: the foe's Dig charge opens the player's locked turn, chb2's 8 box-lead rows before it, the player's Dig release misses): with no carry (the rows were
-      // presented before the box) the miss print still owes dvd1's missing-receipt rows less those 8, unless its own locked press lead already carries them (the foe's, twoTurnSecondPrintLead).
-      const presentedChargeMissLead = carriedRows === null && missCharger !== null && missCharger.presented > 0 && missCharger.attacker !== actionSnapshot?.attacker
-        && chargeChainMissLeadApplies(events, index) && twoTurnSecondPrintLead(events, index, event, beforeRules, actionSnapshot, events[index - 1]) === null;
-      const chargeChainMissLead = (carriedRows !== null && carriedRows.attacker !== actionSnapshot?.attacker && chargeChainMissLeadApplies(events, index)) || presentedChargeMissLead;
+      const chargeChainMissLead = carriedRows !== null && carriedRows.attacker !== actionSnapshot?.attacker && chargeChainMissLeadApplies(events, index);
       const carryAbsorbedByMiss = carriedRows !== null && chargeChainCarryAbsorbedByMiss(carriedRows, events, index, actionSnapshot?.attacker);
       const carryAfterGlyph = !chargeChainMissLead && !carryAbsorbedByMiss && carriedRows !== null && carriedRows.attacker !== actionSnapshot?.attacker ? carriedRows.rows : 0;
       const carryBeforeGlyph = carriedRows !== null && carryAfterGlyph === 0 && !chargeChainMissLead && !carryAbsorbedByMiss ? carriedRows.rows : 0;
@@ -10185,7 +10176,7 @@ export function projectBattleResolutionCommands(
         ...(event.provenance?.sourceLabel === FOCUS_PUNCH_LOST_FOCUS_SCRIPT ? { leadFrames: focusPunchLostFocusPrePrintRows(commands, prePassHandoffHeld) } : {}),
         ...(playerChargePrintAfterModelledAction(events, index, beforeRules, actionSnapshot) || playerChargePrintAfterModelledAction(events, index, beforeRules, actionSnapshot, 1) ? { leadFrames: CHARGE_TURN_PLAYER_AFTER_ACTION_LEAD_ROWS } : {}),
         ...(prePassHandoffHeld && followsFocusPunchPrePassPrint(events, index) ? {} : twoTurnSecondPrintLead(events, index, event, beforeRules, actionSnapshot, events[index - 1]) ?? {}),
-        ...(chargeChainMissLead ? { leadFrames: CHARGE_CHAIN_SEMI_INVULNERABLE_MISS_LEAD_ROWS - (presentedChargeMissLead ? missCharger!.presented : 0) } : {}),
+        ...(chargeChainMissLead ? { leadFrames: CHARGE_CHAIN_SEMI_INVULNERABLE_MISS_LEAD_ROWS } : {}),
         ...(carryBeforeGlyph > 0 ? { leadFrames: (twoTurnSecondPrintLead(events, index, event, beforeRules, actionSnapshot, events[index - 1])?.leadFrames ?? 0) + carryBeforeGlyph } : {}),
         ...(endTurnChainLeadRows(events, index, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0, beforeRules.battlerByTurnOrder) > 0
           ? { leadFrames: endTurnChainLeadRows(events, index, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0, beforeRules.battlerByTurnOrder) } : {}),
