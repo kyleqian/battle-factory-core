@@ -8,6 +8,14 @@ report `PAPERCUT: <what>, ~<minutes lost>` in their final message.
 Delete an entry when its underlying friction is fixed; git preserves its
 history.
 
+## Worker / supervisor friction, 2026-12-10 run
+
+- **A usage-limit stop (exit 42) leaves the main tree dirty with the ts worker's half-made edit, and the next morning's day job then skips** ("skip: the checkout has changes", 2026-12-10: no round hunt / luck hunt that day). The 12-09 run had no chance to wind down. The next supervisor saved the diff as a patch and reset the file. Hits: 1.
+- **Tests that run a tools/ script in a child process were invisible to the importer set** (dig5 / dig5b, 2026-12-09/10: `parityMacRoundReplayFixtures` never-swap broke on a real-ROM round and both workers' importer sets passed). FIXED `8bc3fd3d5` (`new URL(..., import.meta.url)` edges); the 18-round test (~200 s) is still not in `test:gate`. Hits: 1.
+- **`score9.sh` has no stop command** (dig5b: killed its own run's process group by hand, ~5 min) and **`--table` shows still-running cells as FAILED** (~3 min); **no per-(seed, segment) diff of two score9 runs** (dig5b wrote `.integration/evidence/dig5b/segdiff.py`, ~10 min). Hits: 1.
+- **Frame catcher:** compare deletes `engine/frames.bin` unless `KEEP=1`, so a re-compare re-runs the engine (fcl1, ~5 min). Its SELECT move-swap desync and no-draft crash were fixed by fcl1 (`3c9cb0597`). Hits: 1.
+- **Round replay:** three static `sMenu` symbols in `pokeemerald.map` (pick `src/menu.o`'s); the lab's staged save sits at the 9999 BP cap, so the BP total cannot show an award (`cardBattlePointsAwarded` is the check); `global.h` struct comments are off after offset 0xDE2 (rwr1). Hits: 1.
+
 ## Worker / supervisor friction, 2026-12-08 run
 
 - **A worker that runs out of cap skips its importer set / `test:gate` and still reports success** (mtr4, 2026-12-09: nine adapters merged at the freeze broke 12 tests in 9 files; the merge was reverted, ~1 h of freeze gates redone). Supervisor rule: never merge an src branch whose importer set did not run; brief "stop adding work with >= 40 min left". Hits: 1.
