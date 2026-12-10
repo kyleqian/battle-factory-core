@@ -5,6 +5,13 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-12-10 — cdg1 (ts worker, tooling only): census logic verdict is a segmentation-blind flat digest; round fixtures keep every between-action ROM row
+
+- **State:** master `0002303aa` (`lsd194Census.ts` writes `flatEventsDigest` beside the unchanged `eventsDigest`; `rst197CensusDelta.py --digest`: "flat events identical n/N" = logic verdict, "segmentation" = old per-segment line, `flat events n/a` + `note:` for a baseline without the field) and `f1c933163` (`romRoundFixture.py` keeps matched + currentMove-0 + last rows; `compareBattle` ignores unmatched ROM rows). Proof `8bc3fd3d5` vs `07a428dbe`, seeds 0..199: ON and OFF flat 200/200, segmentation 199/200 (seed 50), `.integration/evidence/cdg1/`. Tests `cdg1CensusFlatDigest`, `cdg1RomRoundFixtureRows`; both fixture tests green; typecheck 0.
+- **Next / Left:** existing fixtures are still matched-rows-only (re-record on demand, recipe in `docs/parity-mac/round-replay.md`).
+
+---
+
 ## 2026-12-10 — dig5c (ts worker): dig5's locked-turn split was never a logic change; re-landed with a re-recorded never-swap ROM row, dig5b's two leads cherry-picked
 
 - **State:** master `ec6dc5756` (fixture: never-swap battle 5 keeps the ROM's state between the Dig charge and release turns, frame 2606), `07a428dbe` (dig5 split + kernel-sequence test), `de5e325a6` + `60b2cb505` (dig5b leads). Census events identical 200 / 200 both scenes per event (seed 50's per-segment digest changes only from the split itself).
