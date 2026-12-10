@@ -22,7 +22,7 @@ Two staging writes are added to the lab's. frontier.trainerIds[0] = the staged t
 battle 1's trainer in trainerIds[0] (GenerateOpponentMons, battle_factory.c:327-329) and never rolls it again in the round (:316-325); the checkpoint's own
 trainerIds[0] is the canonical draft's trainer. factoryRentsCount[0][0] = the request's rentalSwapCount: the lab writes it to the doubles count (SB2_FACTORY_RENTS).
 """
-import json, os, subprocess, sys, time
+import json, os, re, subprocess, sys, time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -37,6 +37,22 @@ SB2_BATTLE_NUM, SB2_TRAINER_IDS, SB2_FACTORY_STREAK, SB2_FACTORY_RENTS, SB2_RENT
 # battledBrainFlags (global.h 0xD00): the Factory's heard-speech bits, 1 << 8 silver, 1 << 9 gold (frontier_util.c:596-605).
 SB2_BATTLED_BRAIN_FLAGS, HEARD_SILVER_BIT, HEARD_GOLD_BIT = 0xD00, 1 << 8, 1 << 9
 FLAG_SYS_FACTORY_GOLD = 0x8CD
+# rwr1 (opt-in --lobby / --goon): the rest of the save's Frontier record, SaveBlock2 offsets (global.h struct BattleFrontier; the header's comments after
+# 0xDE2 are off by 8, the sums are not: factoryWinStreaks[2][2] 0xDE2, factoryRecordWinStreaks 0xDEA, factoryRentsCount 0xDF2, factoryRecordRentsCount 0xDFA).
+SB2_CHALLENGE_STATUS, SB2_LVL_MODE_BITS, SB2_WIN_STREAK_FLAGS, SB2_FACTORY_RECORD_STREAK, SB2_FACTORY_RECORD_RENTS, SB2_BATTLE_POINTS, SB2_CARD_BATTLE_POINTS = 0xCA8, 0xCA9, 0xCDC, 0xDEA, 0xDFA, 0xEB8, 0xEBA
+STREAK_FACTORY_SINGLES_50 = 1 << 8  # constants/frontier_util.h
+LOBBY_SCRIPT_RANGE = ("BattleFrontier_BattleFactoryLobby_EventScript_WonChallenge", "BattleFrontier_BattleFactoryLobby_EventScript_ResumeChallenge")
+LOBBY_TEXTS = tuple("BattleFrontier_BattleFactoryLobby_Text_" + t for t in ("ReturnMonsSaveResults", "CongratsSevenWins", "CongratsForDefeatingHead", "AwardBattlePoints", "ExchangeMonsAndSave",
+                                                                         "RecordLastMatch", "LookForwardToNextVisit")) + ("BattleFrontier_Text_ObtainedXBattlePoints",)
+# the GO ON menu's scripts (PreBattleRoom scripts.inc): [start, end) label pairs of each stage of the menu
+PRE = "BattleFrontier_BattleFactoryPreBattleRoom_EventScript_"
+GOON_RANGES = {"menu": (PRE + "AskReadyForRegularOpponent", PRE + "AskRecordBattle"), "record": (PRE + "AskRecordBattle", PRE + "RecordBattle"),
+               "rest": (PRE + "AskPauseChallenge", PRE + "AskRetireChallenge"), "retire": (PRE + "AskRetireChallenge", PRE + "AskSwapMon")}
+GOON_SCRIPT_RANGE = (PRE + "AskReadyForOpponent", PRE + "AskSwapMon")
+GOON_TEXTS = tuple("BattleFrontier_BattleFactoryPreBattleRoom_Text_" + t for t in ("RecordLatestBattle", "SaveAndQuitGame", "RetireFromChallenge"))
+LOBBY_TEXT_NAMES = tuple(t.split("_Text_")[-1] for t in LOBBY_TEXTS)
+STATIC_OBJECT = {"sMenu": "src/menu.o"}
+GOON_ITEMS = {"record": 1, "rest": 2, "retire": 3}  # MULTI_GO_ON_RECORD_REST_RETIRE; with the record disabled (GO ON, REST, RETIRE) the index is one less
 # Noland's lines in the battle room script (BattleFactoryBattleRoom scripts.inc:113-167), found by their text pointers in the script's bytecode.
 BRAIN_SCRIPT_RANGE = ("BattleFrontier_BattleFactoryBattleRoom_EventScript_BattleNoland", "BattleFrontier_BattleFactoryBattleRoom_Text_NolandImFactoryHead")
 BRAIN_TEXTS = ("NolandImFactoryHead", "ShakeOutKnowledgeBringItOn", "HarderLookThanLastTime", "AllRightBringItOn", "NolandLetsSeeFrontierPass",
@@ -56,7 +72,7 @@ PULSE = 16  # one press every 16 frames (the lab / driver idiom for message wait
 BETWEEN_FRAME_CAP = 30000
 STATIC_NAMES = ("sFactorySelectScreen", "Select_Task_HandleChooseMons", "Select_Task_HandleMenu", "Select_Task_HandleYesNo", "Select_Task_OpenSummaryScreen",
                 "sFactorySwapScreen", "sGlobalScriptContext", "sPerformedRentalSwap", "Swap_CB2", "Swap_HandleQuitSwappingResponse", "Swap_HandleAcceptMonResponse", "Swap_Task_HandleChooseMons", "Swap_Task_HandleMenu", "Swap_Task_HandleYesNo",
-                "Swap_Task_Exit", "Swap_TaskCantHaveSameMons", "Task_HandleYesNoInput", "CB2_Overworld", "BattleMainCB2")
+                "Swap_Task_Exit", "Swap_TaskCantHaveSameMons", "Task_HandleYesNoInput", "CB2_Overworld", "BattleMainCB2", "Task_HandleMultichoiceInput", "sMenu")
 # The swap prompt's YES/NO box: before an ordinary trainer (AskSwapMon) and before the Factory Head (AskSwapBeforeHead), as [start, end) label pairs.
 SWAP_PROMPT_LABELS = (("BattleFrontier_BattleFactoryPreBattleRoom_EventScript_AskSwapMon", "BattleFrontier_BattleFactoryPreBattleRoom_EventScript_SwapMons"),
                       ("BattleFrontier_BattleFactoryPreBattleRoom_EventScript_AskSwapBeforeHead", "BattleFrontier_BattleFactoryPreBattleRoom_EventScript_WalkToBattleRoomLv50"))
@@ -93,6 +109,12 @@ def statics():
     out = {}
     for name in STATIC_NAMES:
         addrs = nm.get(name, [])
+        if len(addrs) > 1 and name in STATIC_OBJECT:
+            # several files hold a static of this name: the one inside the named object's EWRAM block in the linker map
+            m = re.search(r"ewram_data\s+0x([0-9a-f]+)\s+0x([0-9a-f]+)\s+" + re.escape(STATIC_OBJECT[name]) + r"\s", (ref / "pokeemerald.map").read_text())
+            if m:
+                lo = int(m.group(1), 16)
+                addrs = [a for a in addrs if lo <= (a & ~1) < lo + int(m.group(2), 16)]
         if len(addrs) != 1:
             raise SystemExit(f"romRoundDriver: cannot resolve {name}: {addrs}")
         out[name] = addrs[0] & ~1
@@ -124,6 +146,34 @@ class Rom:
         ctx = self.st["sGlobalScriptContext"]
         depth = min(self.u8(ctx), 20)
         return [self.u32(ctx + 8)] + [self.u32(ctx + 0x0C + 4 * i) for i in range(depth)]
+
+    def script_text_sites(self, script_range, texts):
+        """brain_text_sites for any script range: {text: [end of each command that names it]}, texts by full symbol name."""
+        nm = romDecisionDriver.parse_nm(subprocess.run(["nm", str(sep.REF / "pokeemerald.elf")], check=True, capture_output=True, text=True).stdout)
+        lo, hi = (nm[n][0] for n in script_range)
+        code = bytes(self.u8(a) for a in range(lo, hi))
+        sites = {}
+        for text in texts:
+            ptr = nm[text][0].to_bytes(4, "little")
+            sites[text.split("_Text_")[-1]] = [lo + i + 4 for i in range(len(code) - 3) if code[i:i + 4] == ptr]
+        return sites
+
+    def frontier_facts(self):
+        """The save's Frontier record the Lobby's result script writes (opt-in --lobby): Battle Points, symbols, the Factory streak slots (singles, Level 50)."""
+        s2 = self.save2()
+        bits = self.u8(s2 + SB2_LVL_MODE_BITS)
+        return {"battlePoints": self.u16(s2 + SB2_BATTLE_POINTS), "cardBattlePoints": self.u16(s2 + SB2_CARD_BATTLE_POINTS),
+                "challengeStatus": self.u8(s2 + SB2_CHALLENGE_STATUS), "lvlMode": bits & 3, "recordDisabled": (bits >> 3) & 1,
+                "curChallengeBattleNum": self.u16(s2 + SB2_BATTLE_NUM), "factoryWinStreak": self.u16(s2 + SB2_FACTORY_STREAK),
+                "factoryRecordWinStreak": self.u16(s2 + SB2_FACTORY_RECORD_STREAK), "factoryRentsCount": self.u16(s2 + SB2_FACTORY_RENTS),
+                "factoryRecordRentsCount": self.u16(s2 + SB2_FACTORY_RECORD_RENTS),
+                "winStreakActive": int(bool(self.u32(s2 + SB2_WIN_STREAK_FLAGS) & STREAK_FACTORY_SINGLES_50)),
+                "symbols": self.lab._factory_symbol_count(), "heardBrainSpeech": self.heard_bits()}
+
+    def script_idle(self):
+        """No script runs (ScriptContext stackDepth 0, mode SCRIPT_MODE_STOPPED): the player has control."""
+        ctx = self.st["sGlobalScriptContext"]
+        return self.u8(ctx) == 0 and self.u8(ctx + 1) == 0
 
     def heard_bits(self):
         flags = self.u16(self.save2() + SB2_BATTLED_BRAIN_FLAGS)
@@ -300,7 +350,56 @@ class Rom:
         return [], None
 
 
-def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, draft_rule="first", stop_at_draft=False):
+def goon_buttons(rom, goon, frames):
+    """rwr1 (opt-in --goon): one frame at the GO ON menu and its prompts for goon["item"] (record | rest | retire). Returns (buttons, handled).
+    The menu (a multichoice task, the script inside AskReadyFor...Opponent) moves its cursor to the item and presses A; RECORD's and RETIRE's YES/NO
+    (multichoicedefault, cursor 1 = NO) is answered NO for RECORD, YES for RETIRE; REST's YES/NO (msgbox) is answered YES."""
+    st, o = rom.st, rom.o
+    live = dict(rom.tasks())
+    ip = rom.u32(st["sGlobalScriptContext"] + 8)
+    ret = rom.script_return_address()  # a msgbox YES/NO runs the std script: the item's own script is the return address
+    where = next((k for k, (a, b) in goon["ranges"].items() if a <= ip < b or (ret is not None and a <= ret < b)), None)
+    goon["frames"] = frames
+    if where is None:
+        return [], False
+    multichoice = st["Task_HandleMultichoiceInput"] in live
+    cursor = o.read_u8(st["sMenu"] + 2)
+    cursor = cursor - 256 if cursor > 127 else cursor
+    pulse = frames % 8 == 0
+    if where == "menu" and multichoice:
+        target = GOON_ITEMS[goon["item"]] - (1 if rom.frontier_facts()["recordDisabled"] else 0)
+        goon["menuCursor"], goon["menuTarget"] = cursor, target
+        if cursor != target:
+            return (["DOWN"] if cursor < target else ["UP"]) if pulse else [], True
+        if pulse:
+            goon["selected"] = goon["item"]
+            return ["A"], True
+        return [], True
+    if where == "record" and multichoice and goon["item"] == "record":
+        goon["recordPromptCursor"] = cursor
+        if pulse:
+            goon["answered"] = "no" if cursor == 1 else f"cursor {cursor}"
+            goon["done"] = True
+            return ["A"], True
+        return [], True
+    if where == "retire" and multichoice and goon["item"] == "retire":
+        if cursor != 0:
+            return ["UP"] if pulse else [], True
+        if pulse:
+            goon["answered"] = "yes"
+            goon["done"] = True
+            return ["A"], True
+        return [], True
+    if where == "rest" and st["Task_HandleYesNoInput"] in live and goon["item"] == "rest":
+        if pulse:
+            goon["answered"] = "yes"
+            goon["done"] = True
+            return ["A"], True
+        return [], True
+    return [], False
+
+
+def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, draft_rule="first", stop_at_draft=False, lobby=False, goon=None):
     """new_round: from the end of a round (a loss, or the seventh win) through the Lobby (the result text, the save, the record prompt), the
     attendant (the player stands facing him: A talks; take the challenge, Level 50, save YES), the walk, the new draft (the rental screen,
     driven by select_buttons with the draft rule) to the next round's first action menu. Every YES/NO there is answered A."""
@@ -317,12 +416,29 @@ def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, dra
     transitions = []
     swap_trace = progress.setdefault("swapTrace", [])
     progress["transitions"] = transitions
+    # rwr1, opt-in (--lobby: the Lobby's result script of a round's end; --goon: an item of the GO ON menu): passive reads, plus the menu's own buttons.
+    extra_sites, lobby_rec, goon_rec = None, None, None
+    if lobby or goon is not None:
+        extra_sites = {"lobby": rom.script_text_sites(LOBBY_SCRIPT_RANGE, LOBBY_TEXTS), "goon": rom.script_text_sites(GOON_SCRIPT_RANGE, GOON_TEXTS)}
+        progress["texts"] = []
+    if lobby:
+        lobby_rec = progress["lobby"] = {"before": rom.frontier_facts(), "freeControl": None}
+    if goon is not None:
+        goon_rec = progress["goon"] = {"item": goon, "ranges": {k: (rom.sym[a], rom.sym[b]) for k, (a, b) in GOON_RANGES.items()}, "selected": None, "answered": None, "done": False}
     while True:
         cb2 = rom.cb2()
         if cb2 == st["CB2_Overworld"]:
             seen_field = True
         if seen_field and rom.action_menu_ready():
             break
+        if extra_sites is not None:
+            for v in rom.script_positions():
+                for group in extra_sites.values():
+                    for text, ends in group.items():
+                        if any(e <= v <= e + 3 for e in ends) and (not progress["texts"] or progress["texts"][-1] != text):
+                            progress["texts"].append(text)
+            if lobby_rec is not None and lobby_rec["freeControl"] is None and "LookForwardToNextVisit" in progress["texts"] and seen_field and cb2 == st["CB2_Overworld"] and rom.script_idle():
+                lobby_rec["freeControl"] = {"frame": frames, "facts": rom.frontier_facts()}
         for v in rom.script_positions():
             for text, ends in rom.text_sites.items():
                 if any(e <= v <= e + 3 for e in ends) and (not brain_texts or brain_texts[-1] != text):
@@ -331,9 +447,15 @@ def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, dra
             raise RoundError(f"the screens between battles did not reach the next action menu in {cap} frames (last state {last})")
         live = dict(rom.tasks())
         buttons, state = [], "other"
+        goon_handled = False
+        if goon_rec is not None and not goon_rec["done"]:
+            goon_buttons_now, goon_handled = goon_buttons(rom, goon_rec, frames)
         select_live = rom.u32(st["sFactorySelectScreen"]) != 0 and any(f in live for f in (st["Select_Task_HandleChooseMons"], st["Select_Task_HandleMenu"],
                                                                                          st["Select_Task_HandleYesNo"], st["Select_Task_OpenSummaryScreen"]))
-        if select_live:
+        if goon_handled:
+            state = f"goon-{goon_rec['item']}"
+            buttons = goon_buttons_now
+        elif select_live:
             if not new_round:
                 raise RoundError("the rental screen opened between two battles of a round")
             if stop_at_draft:
@@ -373,6 +495,11 @@ def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, dra
             state = "yesno-lobby"
             phase_pulse = (phase_pulse + 1) % PULSE
             buttons = ["A"] if phase_pulse == 0 else []
+        elif goon_rec is not None and goon_rec["item"] == "rest" and goon_rec["done"] and not (
+                st["Task_HandleYesNoInput"] in live and (rom.script_return_address() or 0) and any(lo <= rom.script_return_address() < hi for lo, hi in labels)):
+            state = "rest-resume"
+            phase_pulse = (phase_pulse + 1) % PULSE
+            buttons = ["A"] if phase_pulse == 0 else []
         elif st["Task_HandleYesNoInput"] in live:
             state = "yesno"
             ret = rom.script_return_address()
@@ -408,6 +535,11 @@ def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, dra
     if rolls:
         c = rolls[-1]
         generation = {"frame": c["frame"], "rngBefore": c["rngBefore"], "rngAfter": c["rngAfter"], "draws": c["draws"], "rentalMonsAfter": c["rentalMonsAfter"]}
+    if lobby_rec is not None:
+        lobby_rec["texts"] = [t for t in progress["texts"] if t in LOBBY_TEXT_NAMES]
+    if goon_rec is not None:
+        goon_rec.pop("ranges")
+        goon_rec["texts"] = [t for t in progress["texts"] if t in ("RecordLatestBattle", "SaveAndQuitGame", "RetireFromChallenge")]
     progress.update({"frames": frames, "generation": generation, "watchChanges": changes[-6:], "swapPrompt": answered, "swapScreen": swap_screen,
                      "swap": {"decision": swap, "rom": exit_seen}, "transitions": transitions[-40:]})
     del progress["swapTrace"][:-12]
@@ -424,6 +556,10 @@ def run_engine(args, setup_paths, out_path, known_k=(), variants=()):
            f"--out={out_path}", "--events=1"]
     if args["frameBudget"]:
         cmd.append(f"--frame-budget={args['frameBudget']}")
+    if args["lobby"]:
+        cmd.append("--lobby=1")
+    if args["goon"] is not None:
+        cmd.append(f"--goon={args['goon'][0]}:{args['goon'][1]}")
     if known_k:
         cmd.append("--known-k=" + ",".join(str(k) for k in known_k))
     if variants:
@@ -447,7 +583,11 @@ def main():
             "challenge": None if opt("--challenge") in (None, "") else int(opt("--challenge")), "frameBudget": opt("--frame-budget"),
             "symbols": int(opt("--symbols", "0")), "draft": opt("--draft", "first"), "searchWins": int(opt("--search-wins", "0")),
             "stopOnLoss": "--stop-on-loss" in rest, "stageRents": None if opt("--stage-rents") in (None, "") else int(opt("--stage-rents")),
-            "heard": None if opt("--heard") in (None, "") else [int(x) for x in opt("--heard").split(",")]}
+            "heard": None if opt("--heard") in (None, "") else [int(x) for x in opt("--heard").split(",")],
+            # rwr1, both opt-in: --lobby 1 compares the Lobby's result of every round's end; --goon N:record|rest|retire takes that GO ON menu item after battle N
+            "lobby": opt("--lobby") == "1", "goon": None if opt("--goon") in (None, "") else (int(opt("--goon").split(":")[0]), opt("--goon").split(":")[1])}
+    if args["goon"] is not None and args["goon"][1] not in GOON_ITEMS:
+        raise SystemExit(f"romRoundDriver: --goon N:record|rest|retire, got {opt('--goon')}")
     # --prompt-delay K@N: wait K more frames at the swap prompt after battle N (0-based) before answering (genuine input timing: it moves the RNG cursor
     # of everything rolled after it, like a slower player). Battles 0..N are unchanged.
     delay_k, delay_at = (int(x) for x in opt("--prompt-delay", "0@-1").split("@"))
@@ -519,21 +659,28 @@ def main():
                 raise RoundError(f"engine error in battle {n}: {b['error']}")
             if drive["stop"] != "outcome":
                 raise RoundError(f"the ROM drive of battle {n} stopped: {drive['stop']}")
-            if drive["outcome"] == 1 and setup["round"]["battleNum"] < 6:
+            goon_item = args["goon"][1] if args["goon"] is not None and args["goon"][0] == n else None
+            retired = goon_item == "retire" and drive["outcome"] == 1 and setup["round"]["battleNum"] < 6
+            if drive["outcome"] == 1 and setup["round"]["battleNum"] < 6 and not retired:
                 entry["between"] = {}
-                drive_between(rom, b.get("swapAfter"), BETWEEN_FRAME_CAP, entry["between"], delay_k if n == delay_at else 0)
+                drive_between(rom, b.get("swapAfter"), BETWEEN_FRAME_CAP, entry["between"], delay_k if n == delay_at else 0, goon=goon_item)
                 generation = entry["between"]["generation"]
                 continue
+            if goon_item is not None and not retired:
+                result["goonNotApplied"] = {"battle": n, "item": goon_item, "why": "the battle was not won before a GO ON menu"}
             rounds_done += 1
+            lobby_args = {"lobby": True} if args["lobby"] or retired else {}
+            if retired:
+                lobby_args["goon"] = "retire"
             if rounds_done >= rounds or (args["stopOnLoss"] and not (drive["outcome"] == 1 and setup["round"]["battleNum"] == 6)):
                 # The epilogue: the screens after the run's last battle (Noland's symbol or none, the Lobby, the next challenge's start), driven to
                 # the next draft screen and recorded; then the save's symbols and heard bits.
                 entry["between"] = {"epilogue": True}
-                drive_between(rom, None, BETWEEN_FRAME_CAP, entry["between"], new_round=True, stop_at_draft=True)
+                drive_between(rom, None, BETWEEN_FRAME_CAP, entry["between"], new_round=True, stop_at_draft=True, **lobby_args)
                 entry["between"]["afterRound"] = {"factorySymbols": rom.lab._factory_symbol_count(), "heardBrainSpeech": rom.heard_bits()}
                 break
             entry["between"] = {"newRound": True}
-            drive_between(rom, None, BETWEEN_FRAME_CAP, entry["between"], new_round=True, draft_rule=args["draft"])
+            drive_between(rom, None, BETWEEN_FRAME_CAP, entry["between"], new_round=True, draft_rule=args["draft"], **lobby_args)
             generation = entry["between"]["generation"]
     except RoundError as e:
         result["error"] = str(e)
