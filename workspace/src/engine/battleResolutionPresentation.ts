@@ -12309,16 +12309,9 @@ export const LOCKED_CONTINUATION_AFTER_WISH_COMES_TRUE_TRIM_ROWS = 6;
 export const LOCKED_CONTINUATION_AFTER_WISH_CAST_ROWS_SCENE_OFF = 37;
 export const LOCKED_CONTINUATION_AFTER_WEATHER_TICK_TRIM_ROWS_SCENE_OFF = 2;
 /** The rain-stopped print (no animation, the SandStormHailEnds shape) is not measured and keeps the fixed handoff. ROM labs ibl1-{ib,ro}-{a,c}-sun-{on,off}: `BattleScript_SunlightContinues` (printstring, waitmessage, `B_ANIM_SUN_CONTINUES`, end2) is the same shape; Scene ON leaves 10 rows (9 foe first) per locked turn, Scene OFF 2 / 1 like the rain tick. */
-/**
- * dig5b (Scene ON; lab dig5b-sboost-dig-on, T2J s3431 d1): the locked turn right after `BattleScript_SpeedBoostActivates` (ENDTURN_ABILITIES: `statbuffchange`, `playanimation B_ANIM_STATS_CHANGE`,
- * `printstring STRINGID_PKMNSPEEDINCREASED`, `waitmessage B_WAIT_TIME_LONG`, `end3`). The turn-end hold after that print leaves the ROM's next turn 9 rows earlier than the fixed handoff (lab: Speed Boost
- * print ROM 3070 / engine 3072 -> the foe's first Dig charge SE 175 3223 / 3234; corpus: the foe's Baton Pass print 9 late). Scene OFF is not measured.
- */
-export const LOCKED_CONTINUATION_AFTER_SPEED_BOOST_TRIM_ROWS = 9;
 export function lockedHandoffAfterTurnEndScriptDelta(previous: BattleResolutionSegment | undefined, hitMarker: number): number {
   let lastLabel: string | undefined;
   for (const event of previous?.events ?? []) lastLabel = event.provenance?.sourceLabel ?? lastLabel;
-  if (lastLabel === "BattleScript_SpeedBoostActivates" && (hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0) return -LOCKED_CONTINUATION_AFTER_SPEED_BOOST_TRIM_ROWS;
   const rain = lastLabel === "BattleScript_RainContinuesOrEnds" || lastLabel === "BattleScript_RainContinuesOrEndsEnd";
   if (rain && !(previous?.events ?? []).some((event) => event.provenance?.sourceLabel === "BattleScript_RainContinuesOrEnds" && event.payload.kind === "message" && event.payload.messageId === "STRINGID_RAINCONTINUES")) return 0;
   if (lastLabel === "BattleScript_WishComesTrue") return -LOCKED_CONTINUATION_AFTER_WISH_COMES_TRUE_TRIM_ROWS;
