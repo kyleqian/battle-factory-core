@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest";
 
 type Fixture = {
   name: string; note: string;
-  options: { seed: number; scene: string; policy: string; swap: string; challenge: number; symbols: number; heard?: string; draft: string; swapOverride: string; lobby?: number };
+  options: { seed: number; scene: string; policy: string; swap: string; challenge: number; symbols: number; heard?: string; draft: string; swapOverride: string; lobby?: number; goon?: string };
   knownK: number[]; playerVariants: number[]; expect: { battles: number }; setups: any[]; rom: any[];
 };
 const script = new URL("../tools/integration/soundCensusRomReplay.ts", import.meta.url).pathname;
@@ -25,7 +25,7 @@ function replay(f: Fixture, edit?: (rom: any[]) => void) {
     ROM_REPLAY_SWAP_OVERRIDE: o.swapOverride, ROM_REPLAY_POLICY: o.policy, ROM_REPLAY_SWAP: o.swap, ROM_REPLAY_HEARD: o.heard ?? "" };
   const node = (args: string[]) => execFileSync("node", ["--experimental-strip-types", "--no-warnings", script, ...args], { stdio: "pipe", maxBuffer: 1 << 28, env });
   node(["round", `--seed=${o.seed}`, `--scene=${o.scene}`, "--round=1", `--setups=${setups.join(",")}`, `--swap=${o.swap}`, `--policy=${o.policy}`,
-    `--known-k=${f.knownK.join(",")}`, `--player-variants=${f.playerVariants.join(",")}`, ...(o.lobby ? ["--lobby=1"] : []),
+    `--known-k=${f.knownK.join(",")}`, `--player-variants=${f.playerVariants.join(",")}`, ...(o.lobby ? ["--lobby=1"] : []), ...(o.goon ? [`--goon=${o.goon}`] : []),
     `--out=${join(dir, "engine.json")}`]);
   const rom = structuredClone(f.rom); edit?.(rom);
   writeFileSync(join(dir, "drive.json"), JSON.stringify({ error: null, battles: rom }));
@@ -66,6 +66,25 @@ const CASES: Array<{ name: string; covers: (f: Fixture, engine: any, cmp: any) =
     // the Noland script does not set curChallengeBattleNum (DefeatedNoland): it stays 6 where a regular seventh win makes it 7
     expect(l.lobby.notModelled.curChallengeBattleNum).toEqual({ before: 6, after: 6 });
   } },
+  { name: "goon-retire-battle-2", covers: (_f, engine, cmp) => {
+    // RETIRE after battle 2: the ROM ends the round at the GO ON menu; the engine ends it as a loss-equivalent (no GO ON menu of its own)
+    expect(cmp.battles).toHaveLength(2);
+    expect(cmp.battles[1].goon).toMatchObject({ checked: true, match: true, item: "retire", applies: true, answered: { engine: "yes", rom: "yes" }, cursor: { target: 3, rom: 3 },
+      texts: { engine: ["RetireFromChallenge"], rom: ["RetireFromChallenge"] } });
+    const [l] = lobbies(cmp);
+    expect(l.battleIndex).toBe(1);
+    expect(l.lobby).toMatchObject({ checked: true, match: true, kind: { engine: "retired", rom: 1 }, bpAwarded: { engine: 0, rom: 0 }, winStreak: { engine: 0, rom: 0 }, rentsCount: { engine: 0, rom: 0 } });
+    expect(l.lobby.texts.rom).toEqual(LOSS_TEXTS);
+    expect(engine.battles[1].roundEnd.retired).toBe(true);
+  } },
+  { name: "goon-record-battle-1", covers: (_f, _engine, cmp) => {
+    expect(cmp.battles[0].goon).toMatchObject({ checked: true, match: true, item: "record", answered: { engine: "no", rom: "no", match: true }, cursor: { target: 1, rom: 1, match: true },
+      texts: { engine: ["RecordLatestBattle"], rom: ["RecordLatestBattle"], match: true } });
+  } },
+  { name: "goon-rest-battle-1", covers: (_f, _engine, cmp) => {
+    expect(cmp.battles[0].goon).toMatchObject({ checked: true, match: true, item: "rest", answered: { engine: "yes", rom: "yes", match: true }, cursor: { target: 2, rom: 2, match: true },
+      texts: { engine: ["SaveAndQuitGame"], rom: ["SaveAndQuitGame"], match: true } });
+  } },
   { name: "lobby-chain-two-rounds", covers: (_f, _engine, cmp) => {
     const ls = lobbies(cmp);
     expect(ls.map((b: any) => [b.battleIndex, b.lobby.match, b.lobby.kind.engine])).toEqual([[0, true, "lost"], [2, true, "lost"]]);
@@ -98,10 +117,23 @@ describe("round replay fixtures with the Lobby compared (REPLAY_LOBBY)", () => {
     expect(lobbies(noControl)[0].lobby).toMatchObject({ checked: false, match: false });
   });
 
+  it("a GO ON item the ROM did not take is reported", { timeout: 120_000 }, () => {
+    const f = load("goon-record-battle-1");
+    const wrongAnswer = replay(f, (rom) => { rom[0].between.goon.answered = "yes"; }).cmp;
+    expect(wrongAnswer.match).toBe(false);
+    expect(wrongAnswer.battles[0].goon.answered.match).toBe(false);
+    const wrongCursor = replay(f, (rom) => { rom[0].between.goon.menuCursor = 0; }).cmp;
+    expect(wrongCursor.match).toBe(false);
+    expect(wrongCursor.battles[0].goon.cursor.match).toBe(false);
+    const wrongText = replay(f, (rom) => { rom[0].between.goon.texts = []; }).cmp;
+    expect(wrongText.match).toBe(false);
+  });
+
   it("without the option nothing of it is in the compare (the default shape)", { timeout: 120_000 }, () => {
     const f = load("gold-noland"); // (never-swap fails at the base commit: its battle 5 turns drifted from the fixture)
     const { cmp } = replay(f);
     expect(cmp.match).toBe(true);
     for (const b of cmp.battles) expect(Object.keys(b)).not.toEqual(expect.arrayContaining(["lobby"]));
+    for (const b of cmp.battles) expect(Object.keys(b)).not.toContain("goon");
   });
 });

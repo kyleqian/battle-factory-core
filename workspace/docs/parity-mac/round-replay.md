@@ -29,6 +29,8 @@ python3 tools/audio/romRoundSummary.py /abs/outdir
   Nothing is staged between rounds. The ID gets `-rR`.
 - `REPLAY_LOBBY=1` (rwr1, off by default): also compare each round's end in the Lobby ("The Lobby" below). The ID gets `-lobby`. Without it every
   argument, output file and summary line is what it was.
+- `REPLAY_GOON=N:record|rest|retire` (rwr1, off by default): take that GO ON menu item after battle N (0-based over the run) and compare it ("The GO ON menu"
+  below). The ID gets `-gN-ITEM`. `retire` also compares the Lobby (as `REPLAY_LOBBY=1` does) and ends the round there.
 - `ROM_REPLAY_SWAP_OVERRIDE=N:player|enemy`: after battle N (0-based, over the whole run) cancel the swap instead (YES, then back out at that
   list). The swap policy `cancel` does this after every win.
 - `REPLAY_PROMPT_DELAY=K@N`: the ROM waits K more frames at the swap prompt after battle N (0-based) before answering, like a slower player.
@@ -150,6 +152,25 @@ Not modelled by the engine, reported in `lobby.notModelled` and never compared: 
 `tests/parityMacRoundLobbyFixtures.test.ts` replays four recordings (a loss, seven wins, gold Noland at 5 + 10 points and two symbols, two lost rounds
 back to back) without the emulator and checks that a changed ROM fact or line is reported.
 
+## The GO ON menu (rwr1, `REPLAY_GOON=N:record|rest|retire`)
+
+Off by default (nothing is added to any output without it). After a won battle N (0-based over the run; not the last battle of a round) the ROM shows the GO ON
+menu (GO ON, RECORD, REST, RETIRE; the cursor is `sMenu`'s s8, RECORD is dropped when the save disables recording). The driver moves the cursor to the item and answers
+its prompt; `cmp.json` gets `battles[N].goon` (and `screensMatch` includes it). Compared: the text line of the item (`RecordLatestBattle`, `SaveAndQuitGame`,
+`RetireFromChallenge`), the answer (RECORD **NO**, REST YES, RETIRE YES), and the cursor the ROM had at the press against the item's place in the menu. The engine has no
+GO ON menu: it takes the same choice as an event of its round orchestrator (`--goon=N:item`) and takes the text lines from its policy.
+
+- RECORD: the prompt is answered NO, nothing is saved, the round goes on and every later battle is compared as usual.
+- REST: the save and quit prompt is answered YES; `PauseChallenge` saves, `frontier_reset` soft-resets the game. The driver presses A through the title and Continue; the
+  resumed challenge shows the swap prompt again, and the next battle's trainer and sets are rolled again from the RNG the boot left (the engine takes that roll from the ROM
+  as for every battle, "What the engine takes from the ROM"). What is checked is that every following battle start and turn matches. Only a win followed by a GO ON menu can rest.
+- RETIRE: `RetireFromChallenge` YES; the round ends there, the Lobby's result is compared (kind `retired`: no award, streak and rents 0 as the next `factory_init` would
+  read them, raw values in `romRaw`; the texts `ReturnMonsSaveResults`, `RecordLastMatch`, `LookForwardToNextVisit`). The engine ends it as a loss
+  (`applyFactoryBrainRoundOutcome({outcome:"loss"})`, no engine change). A chain (`REPLAY_ROUNDS=R`) goes on to a new challenge.
+
+If the battle N was not won (or was the seventh), there is no GO ON menu: the compare then says `applies: false`, matches, and `drive.json` has `goonNotApplied`.
+`tests/parityMacRoundLobbyFixtures.test.ts` replays a RETIRE after battle 2, a RECORD and a REST after battle 1, and checks a wrong answer, cursor or text is reported.
+
 ## What the engine takes from the ROM, and why
 
 The overworld's VBlank handler draws one `Random()` every frame (`main.c`, VBlankIntr; it skips only during link, recorded and Frontier
@@ -225,7 +246,7 @@ did not MATCH:
   is compared with them, not a screen of the site's.
 - The look and timing of Noland's lines on the site (box by box, frames): the replay compares which lines play, not how they are drawn.
 - Return battles past 63 (84, 105, ...): the lab stages challenges 0..7; battle 63 is reached as the second round of a run from challenge 7.
-- On the screens: RECORD, REST and RETIRE at the GO ON menu; the summary screen from the swap and rental screens; the swap and rental
+- On the screens: the summary screen from the swap and rental screens; the swap and rental
   screens' same-species refusals (no policy picks a refused Pokemon). Cancel after YES is covered (policy `cancel`).
 - Open Level (level 100 sets 372..881): the lab and the replay are Level 50 only.
 - The Lobby's look and timing (the site shows none of its screens); its result is compared with `REPLAY_LOBBY=1` (above). The symbol and the other counters are
