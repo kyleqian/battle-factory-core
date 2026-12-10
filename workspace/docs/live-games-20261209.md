@@ -12,7 +12,7 @@ nothing to play). Gameplay: 7 identical, 0 different. No gameplay finding.** Pre
 | 2cc9c504 | 01c15b77 | aeac1cdcb | 272 | 0 | nothing to compare | none | never finished the draft; skipped (skipped.txt) |
 | f3e9a7e2 | 01c15b77 | aeac1cdcb | 357 | 0 | nothing to compare | none | never finished the draft; skipped (skipped.txt) |
 | 35fde257 | 01c15b77 | aeac1cdcb | 1187 | 0 | nothing to compare | none | never finished the draft; skipped (skipped.txt) |
-| 7ddf2aa0 | c3f7c43f | dfd34c432 | 24230 | 1 (14) | same: species, HP, speed, stages, status, turn at every menu; messages same | 46/29; 163 / 2; 83% of 230 | ROM refuses a TORMENTed move (menu message only the ROM prints) |
+| 7ddf2aa0 | c3f7c43f | dfd34c432 | 24230 | 1 (14) | same: species, HP, speed, stages, status, turn at every menu; messages same | 46/29; 163 / 2; 83% of 230 | a TORMENTed move refused on both sides; the refusal print is not in the engine message log the compare reads (below) |
 | b46ef24b | c3f7c43f | dfd34c432 | 544 | 0 | nothing to compare | none | never finished the draft; skipped (skipped.txt) |
 | e9b28d7a | c3f7c43f | dfd34c432 | 1132 | 0 | nothing to compare | none | never finished the draft; skipped (skipped.txt) |
 | f4416f65 | c3f7c43f | dfd34c432 | 374 | 0 | nothing to compare | none | never finished the draft; skipped (skipped.txt) |
