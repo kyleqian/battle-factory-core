@@ -685,9 +685,7 @@ def run(engine_dir, out_dir, profile, max_frames):
             if at_selection and not selection_was:
                 turn_start = {"frame": f, "rng": rom.u32(s["gRngValue"]), "turnNumber": rom.u16(s["gRandomTurnNumber"]), "forced": g not in turn_forced}
                 turn_forced.add(g)
-            selection_was = at_selection
-        else:
-            selection_was = False
+            selection_was = at_selection  # (not reset outside BattleMainCB2: the party menu from the action menu returns to the same selection)
         if mk != last_menu and m is not None and m[0] == "battle.action" and (last_menu or "").split("|")[0] != "battle.action":
             action_states.append(battle_state(rom, f, g, turn_start))
         if mk != last_menu:
