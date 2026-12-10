@@ -37,6 +37,14 @@ SB2_BATTLE_NUM, SB2_TRAINER_IDS, SB2_FACTORY_STREAK, SB2_FACTORY_RENTS, SB2_RENT
 # battledBrainFlags (global.h 0xD00): the Factory's heard-speech bits, 1 << 8 silver, 1 << 9 gold (frontier_util.c:596-605).
 SB2_BATTLED_BRAIN_FLAGS, HEARD_SILVER_BIT, HEARD_GOLD_BIT = 0xD00, 1 << 8, 1 << 9
 FLAG_SYS_FACTORY_GOLD = 0x8CD
+# rwr1 (opt-in --lobby): the rest of the save's Frontier record, SaveBlock2 offsets (global.h struct BattleFrontier; the header's comments after
+# 0xDE2 are off by 8, the sums are not: factoryWinStreaks[2][2] 0xDE2, factoryRecordWinStreaks 0xDEA, factoryRentsCount 0xDF2, factoryRecordRentsCount 0xDFA).
+SB2_CHALLENGE_STATUS, SB2_LVL_MODE_BITS, SB2_WIN_STREAK_FLAGS, SB2_FACTORY_RECORD_STREAK, SB2_FACTORY_RECORD_RENTS, SB2_BATTLE_POINTS, SB2_CARD_BATTLE_POINTS = 0xCA8, 0xCA9, 0xCDC, 0xDEA, 0xDFA, 0xEB8, 0xEBA
+STREAK_FACTORY_SINGLES_50 = 1 << 8  # constants/frontier_util.h
+LOBBY_SCRIPT_RANGE = ("BattleFrontier_BattleFactoryLobby_EventScript_WonChallenge", "BattleFrontier_BattleFactoryLobby_EventScript_ResumeChallenge")
+LOBBY_TEXTS = tuple("BattleFrontier_BattleFactoryLobby_Text_" + t for t in ("ReturnMonsSaveResults", "CongratsSevenWins", "CongratsForDefeatingHead", "AwardBattlePoints", "ExchangeMonsAndSave",
+                                                                         "RecordLastMatch", "LookForwardToNextVisit")) + ("BattleFrontier_Text_ObtainedXBattlePoints",)
+LOBBY_TEXT_NAMES = tuple(t.split("_Text_")[-1] for t in LOBBY_TEXTS)
 # Noland's lines in the battle room script (BattleFactoryBattleRoom scripts.inc:113-167), found by their text pointers in the script's bytecode.
 BRAIN_SCRIPT_RANGE = ("BattleFrontier_BattleFactoryBattleRoom_EventScript_BattleNoland", "BattleFrontier_BattleFactoryBattleRoom_Text_NolandImFactoryHead")
 BRAIN_TEXTS = ("NolandImFactoryHead", "ShakeOutKnowledgeBringItOn", "HarderLookThanLastTime", "AllRightBringItOn", "NolandLetsSeeFrontierPass",
@@ -124,6 +132,34 @@ class Rom:
         ctx = self.st["sGlobalScriptContext"]
         depth = min(self.u8(ctx), 20)
         return [self.u32(ctx + 8)] + [self.u32(ctx + 0x0C + 4 * i) for i in range(depth)]
+
+    def script_text_sites(self, script_range, texts):
+        """brain_text_sites for any script range: {text: [end of each command that names it]}, texts by full symbol name."""
+        nm = romDecisionDriver.parse_nm(subprocess.run(["nm", str(sep.REF / "pokeemerald.elf")], check=True, capture_output=True, text=True).stdout)
+        lo, hi = (nm[n][0] for n in script_range)
+        code = bytes(self.u8(a) for a in range(lo, hi))
+        sites = {}
+        for text in texts:
+            ptr = nm[text][0].to_bytes(4, "little")
+            sites[text.split("_Text_")[-1]] = [lo + i + 4 for i in range(len(code) - 3) if code[i:i + 4] == ptr]
+        return sites
+
+    def frontier_facts(self):
+        """The save's Frontier record the Lobby's result script writes (opt-in --lobby): Battle Points, symbols, the Factory streak slots (singles, Level 50)."""
+        s2 = self.save2()
+        bits = self.u8(s2 + SB2_LVL_MODE_BITS)
+        return {"battlePoints": self.u16(s2 + SB2_BATTLE_POINTS), "cardBattlePoints": self.u16(s2 + SB2_CARD_BATTLE_POINTS),
+                "challengeStatus": self.u8(s2 + SB2_CHALLENGE_STATUS), "lvlMode": bits & 3, "recordDisabled": (bits >> 3) & 1,
+                "curChallengeBattleNum": self.u16(s2 + SB2_BATTLE_NUM), "factoryWinStreak": self.u16(s2 + SB2_FACTORY_STREAK),
+                "factoryRecordWinStreak": self.u16(s2 + SB2_FACTORY_RECORD_STREAK), "factoryRentsCount": self.u16(s2 + SB2_FACTORY_RENTS),
+                "factoryRecordRentsCount": self.u16(s2 + SB2_FACTORY_RECORD_RENTS),
+                "winStreakActive": int(bool(self.u32(s2 + SB2_WIN_STREAK_FLAGS) & STREAK_FACTORY_SINGLES_50)),
+                "symbols": self.lab._factory_symbol_count(), "heardBrainSpeech": self.heard_bits()}
+
+    def script_idle(self):
+        """No script runs (ScriptContext stackDepth 0, mode SCRIPT_MODE_STOPPED): the player has control."""
+        ctx = self.st["sGlobalScriptContext"]
+        return self.u8(ctx) == 0 and self.u8(ctx + 1) == 0
 
     def heard_bits(self):
         flags = self.u16(self.save2() + SB2_BATTLED_BRAIN_FLAGS)
@@ -300,7 +336,7 @@ class Rom:
         return [], None
 
 
-def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, draft_rule="first", stop_at_draft=False):
+def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, draft_rule="first", stop_at_draft=False, lobby=False):
     """new_round: from the end of a round (a loss, or the seventh win) through the Lobby (the result text, the save, the record prompt), the
     attendant (the player stands facing him: A talks; take the challenge, Level 50, save YES), the walk, the new draft (the rental screen,
     driven by select_buttons with the draft rule) to the next round's first action menu. Every YES/NO there is answered A."""
@@ -317,12 +353,26 @@ def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, dra
     transitions = []
     swap_trace = progress.setdefault("swapTrace", [])
     progress["transitions"] = transitions
+    # rwr1, opt-in (--lobby: the Lobby's result script of a round's end): passive reads, the driver presses what it always pressed.
+    extra_sites, lobby_rec = None, None
+    if lobby:
+        extra_sites = {"lobby": rom.script_text_sites(LOBBY_SCRIPT_RANGE, LOBBY_TEXTS)}
+        progress["texts"] = []
+        lobby_rec = progress["lobby"] = {"before": rom.frontier_facts(), "freeControl": None}
     while True:
         cb2 = rom.cb2()
         if cb2 == st["CB2_Overworld"]:
             seen_field = True
         if seen_field and rom.action_menu_ready():
             break
+        if extra_sites is not None:
+            for v in rom.script_positions():
+                for group in extra_sites.values():
+                    for text, ends in group.items():
+                        if any(e <= v <= e + 3 for e in ends) and (not progress["texts"] or progress["texts"][-1] != text):
+                            progress["texts"].append(text)
+            if lobby_rec is not None and lobby_rec["freeControl"] is None and "LookForwardToNextVisit" in progress["texts"] and seen_field and cb2 == st["CB2_Overworld"] and rom.script_idle():
+                lobby_rec["freeControl"] = {"frame": frames, "facts": rom.frontier_facts()}
         for v in rom.script_positions():
             for text, ends in rom.text_sites.items():
                 if any(e <= v <= e + 3 for e in ends) and (not brain_texts or brain_texts[-1] != text):
@@ -408,6 +458,8 @@ def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, dra
     if rolls:
         c = rolls[-1]
         generation = {"frame": c["frame"], "rngBefore": c["rngBefore"], "rngAfter": c["rngAfter"], "draws": c["draws"], "rentalMonsAfter": c["rentalMonsAfter"]}
+    if lobby_rec is not None:
+        lobby_rec["texts"] = [t for t in progress["texts"] if t in LOBBY_TEXT_NAMES]
     progress.update({"frames": frames, "generation": generation, "watchChanges": changes[-6:], "swapPrompt": answered, "swapScreen": swap_screen,
                      "swap": {"decision": swap, "rom": exit_seen}, "transitions": transitions[-40:]})
     del progress["swapTrace"][:-12]
@@ -424,6 +476,8 @@ def run_engine(args, setup_paths, out_path, known_k=(), variants=()):
            f"--out={out_path}", "--events=1"]
     if args["frameBudget"]:
         cmd.append(f"--frame-budget={args['frameBudget']}")
+    if args["lobby"]:
+        cmd.append("--lobby=1")
     if known_k:
         cmd.append("--known-k=" + ",".join(str(k) for k in known_k))
     if variants:
@@ -447,7 +501,9 @@ def main():
             "challenge": None if opt("--challenge") in (None, "") else int(opt("--challenge")), "frameBudget": opt("--frame-budget"),
             "symbols": int(opt("--symbols", "0")), "draft": opt("--draft", "first"), "searchWins": int(opt("--search-wins", "0")),
             "stopOnLoss": "--stop-on-loss" in rest, "stageRents": None if opt("--stage-rents") in (None, "") else int(opt("--stage-rents")),
-            "heard": None if opt("--heard") in (None, "") else [int(x) for x in opt("--heard").split(",")]}
+            "heard": None if opt("--heard") in (None, "") else [int(x) for x in opt("--heard").split(",")],
+            # rwr1, opt-in: --lobby 1 compares the Lobby's result of every round's end
+            "lobby": opt("--lobby") == "1"}
     # --prompt-delay K@N: wait K more frames at the swap prompt after battle N (0-based) before answering (genuine input timing: it moves the RNG cursor
     # of everything rolled after it, like a slower player). Battles 0..N are unchanged.
     delay_k, delay_at = (int(x) for x in opt("--prompt-delay", "0@-1").split("@"))
@@ -525,15 +581,16 @@ def main():
                 generation = entry["between"]["generation"]
                 continue
             rounds_done += 1
+            lobby_args = {"lobby": True} if args["lobby"] else {}
             if rounds_done >= rounds or (args["stopOnLoss"] and not (drive["outcome"] == 1 and setup["round"]["battleNum"] == 6)):
                 # The epilogue: the screens after the run's last battle (Noland's symbol or none, the Lobby, the next challenge's start), driven to
                 # the next draft screen and recorded; then the save's symbols and heard bits.
                 entry["between"] = {"epilogue": True}
-                drive_between(rom, None, BETWEEN_FRAME_CAP, entry["between"], new_round=True, stop_at_draft=True)
+                drive_between(rom, None, BETWEEN_FRAME_CAP, entry["between"], new_round=True, stop_at_draft=True, **lobby_args)
                 entry["between"]["afterRound"] = {"factorySymbols": rom.lab._factory_symbol_count(), "heardBrainSpeech": rom.heard_bits()}
                 break
             entry["between"] = {"newRound": True}
-            drive_between(rom, None, BETWEEN_FRAME_CAP, entry["between"], new_round=True, draft_rule=args["draft"])
+            drive_between(rom, None, BETWEEN_FRAME_CAP, entry["between"], new_round=True, draft_rule=args["draft"], **lobby_args)
             generation = entry["between"]["generation"]
     except RoundError as e:
         result["error"] = str(e)

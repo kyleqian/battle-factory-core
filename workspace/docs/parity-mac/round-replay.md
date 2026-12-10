@@ -27,6 +27,8 @@ python3 tools/audio/romRoundSummary.py /abs/outdir
   the save, the record prompt), talks to the attendant (the player stands facing him), takes the challenge at Level 50, saves, walks in and
   plays the new draft (the rental screen, driven by RAM state: the first three rentals with no species twice, the rule the engine's player uses).
   Nothing is staged between rounds. The ID gets `-rR`.
+- `REPLAY_LOBBY=1` (rwr1, off by default): also compare each round's end in the Lobby ("The Lobby" below). The ID gets `-lobby`. Without it every
+  argument, output file and summary line is what it was.
 - `ROM_REPLAY_SWAP_OVERRIDE=N:player|enemy`: after battle N (0-based, over the whole run) cancel the swap instead (YES, then back out at that
   list). The swap policy `cancel` does this after every win.
 - `REPLAY_PROMPT_DELAY=K@N`: the ROM waits K more frames at the swap prompt after battle N (0-based) before answering, like a slower player.
@@ -119,6 +121,35 @@ make the team weaker; `strongest` drafts the three strongest rentals.
   when the engine's round outcome gives a symbol. After the run's last battle the ROM plays on to the next draft screen (the epilogue) and
   the save's symbols and heard bits there must be the engine's. The site itself shows no symbol scene (below).
 
+## The Lobby (rwr1, `REPLAY_LOBBY=1`)
+
+Off by default (a default run's `cmp.json`, `drive.json` shape and summary are byte-for-byte what they were: `REPLAY_LOBBY` unset adds no key anywhere).
+With it, the driver reads the save before the Lobby's result script runs and again at the first frame the player has control again (the script
+context idle, `CB2_Overworld`, after `LookForwardToNextVisit`), and records the result script's text lines in the order the script pointer reaches them
+(the same bytecode search as Noland's lines, over `LostChallenge` .. `ResumeChallenge`). Every round that ends is checked, a loss, a draw and a seventh win,
+in a single round (the epilogue) and in a chain (before the new draft). Per round end `cmp.json` gets `battles[n].lobby`
+(only then) and `screensMatch` includes it. The engine's side is its own pure rules, no engine change: `applyFactoryBrainRoundOutcome` (award, symbol),
+`advanceFactoryCarry` / `carryForNewChallengeAfterLobby` (streak, rents, symbols), `factory-ending-policy.json` (the lines and their order).
+
+| row | engine | ROM |
+|---|---|---|
+| `kind` | won / lost | the battle's outcome 1 / 2, 3 (draw) |
+| `bpAwarded`, `battlePointsTotal` | the award; the total as the ROM's own total before the Lobby plus the award, capped at 9999 | `frontier.battlePoints` (SaveBlock2 `+0xEB8`) |
+| `cardBattlePointsAwarded` | the same award | `frontier.cardBattlePoints` (`+0xEBA`), which `GiveBattlePoints` also raises (`frontier_util.c:1897-1909`) |
+| `symbols` | `newSymbolsCount` | `FLAG_SYS_FACTORY_SILVER` / `GOLD` |
+| `winStreakActive`, `winStreak`, `rentsCount` | 1 and the carried streak / rents after a win; 0, 0, 0 after a loss | the active bit (`winStreakActiveFlags` `+0xCDC`, `1 << 8`), `factoryWinStreaks` (`+0xDE2`), `factoryRentsCount` (`+0xDF2`), each read as 0 while the bit is clear |
+| `lvlMode` | 0 (Level 50) | `lvlMode` bits (`+0xCA9`) |
+| `texts` | the policy's order; the record prompt dropped when the save disables recording | the lines seen |
+
+The streak and the rents are compared as the next `factory_init` would see them: a loss or a retire clears the active flag but leaves the raw streak in
+the save (`LostChallenge`), and `InitFactoryChallenge` zeroes both when the flag is clear (`battle_factory.c:208-212`); the raw value is in `romRaw`.
+The lab's staged save sits at the 9999 point cap, so `battlePointsTotal` is marked `saturated` and cannot show an award: `cardBattlePointsAwarded` does.
+Not modelled by the engine, reported in `lobby.notModelled` and never compared: `factoryRecordWinStreak` / `factoryRecordRentsCount` (`frontier_checkairshow`,
+`frontier_util.c:1611-1614`, raises them when the streak passes the record, a lost round too: a loss at streak 36 leaves record 36), `curChallengeBattleNum`
+(7 after a regular seventh win; 6 after Noland's, whose `DefeatedNoland` script does not set it), `challengeStatus`, and the record-disabled bit.
+`tests/parityMacRoundLobbyFixtures.test.ts` replays four recordings (a loss, seven wins, gold Noland at 5 + 10 points and two symbols, two lost rounds
+back to back) without the emulator and checks that a changed ROM fact or line is reported.
+
 ## What the engine takes from the ROM, and why
 
 The overworld's VBlank handler draws one `Random()` every frame (`main.c`, VBlankIntr; it skips only during link, recorded and Frontier
@@ -197,4 +228,5 @@ did not MATCH:
 - On the screens: RECORD, REST and RETIRE at the GO ON menu; the summary screen from the swap and rental screens; the swap and rental
   screens' same-species refusals (no policy picks a refused Pokemon). Cancel after YES is covered (policy `cancel`).
 - Open Level (level 100 sets 372..881): the lab and the replay are Level 50 only.
-- The Lobby itself (Battle Points; the site has no use for them). The symbol and the other counters are compared at the next round's start.
+- The Lobby's look and timing (the site shows none of its screens); its result is compared with `REPLAY_LOBBY=1` (above). The symbol and the other counters are
+  also compared at the next round's start.

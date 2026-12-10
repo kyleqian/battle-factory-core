@@ -38,6 +38,8 @@ import { battleRoomStateForOpponent } from "../../src/engine/battleRoom.ts";
 import { adoptFactoryOpponentSchedule } from "../../src/engine/factoryOpponentGeneration.ts";
 import { adoptFactoryBrainOpponentSchedule } from "../../src/engine/factoryBrainOpponentGeneration.ts";
 import { getFactoryFrontierBrainStatus } from "../../src/engine/frontierBrainStatus.ts";
+import { applyFactoryBrainRoundOutcome } from "../../src/engine/factoryBrainRoundOutcome.ts";
+import factoryEndingPolicy from "../../src/data/gen/factory-ending-policy.json" with { type: "json" };
 import { advanceFactoryCarry, carryForNewChallengeAfterLobby, validateFactoryFrontierRecord, type FactoryCarry } from "../../src/engine/factoryRoundChaining.ts";
 import { generateFactoryOpponent } from "../../src/engine/factoryOpponentGeneration.ts";
 import { battleScriptIvsFromRandomWords, getFactoryRentalRange } from "../../src/engine/factoryRentalGeneration.ts";
@@ -114,6 +116,8 @@ const draftRule = (arg("draft") ?? process.env.ROM_REPLAY_DRAFT ?? "first") as "
 // what is compared is the outcome the engine computed.
 const SYMBOL_TEXTS = { 1: ["NolandLetsSeeFrontierPass", "ReceivedKnowledgeSymbol", "NextTimeNoHoldsBarred"],
   2: ["OutOfMyLeagueLetsSeePass", "KnowledgeSymbolTookGoldenShine", "LastTimeILoseToYou"] } as const;
+const LOBBY_TEXT_OF_POLICY: Record<string, string> = { regularText: "CongratsSevenWins", brainText: "CongratsForDefeatingHead", awardText: "AwardBattlePoints",
+  awardResultMessage: "ObtainedXBattlePoints", restoreAndSaveText: "ExchangeMonsAndSave", recordPrompt: "RecordLastMatch" };
 const SPEECH_TEXTS = ["NolandImFactoryHead", "ShakeOutKnowledgeBringItOn", "HarderLookThanLastTime", "AllRightBringItOn"];
 // The ROM party's set ids of the new round being built (engineNewRound -> draftPositions).
 let pendingRomParty: number[] | null = null;
@@ -1133,6 +1137,21 @@ function battleStartCheck(attempt: any, setup: any, battleIndex: number, between
   walk(engine, rom, "");
   return { checked: rr !== null, diffs, engine, rom };
 }
+// rwr1 (opt-in --lobby=1): what the engine says the Lobby shows and leaves at a round's end, from its own pure rules (the Brain/BP outcome, the
+// chaining carry, the ending policy's text order). The engine has no record streak, no curChallengeBattleNum and no GO ON menu: those are not modelled (reported).
+function engineLobbyFacts(kind: "won" | "lost", carryIn: FactoryCarry, state: any, outcome: { battlePointsAwarded: number; newSymbolsCount: 0 | 1 | 2 }, brain: boolean) {
+  const won = kind === "won";
+  const next = advanceFactoryCarry(carryIn, won, outcome as any, state.facilityState.rentsCount, state.facilityState.heardBrainSpeech);
+  const names = LOBBY_TEXT_OF_POLICY;
+  for (const key of Object.keys(names)) if (!(key in factoryEndingPolicy.seventhWin.lobby)) throw new Error(`factory-ending-policy.json has no seventhWin.lobby.${key}`);
+  const texts = won
+    ? [brain ? names.brainText : names.regularText, names.awardText, names.awardResultMessage, names.restoreAndSaveText, names.recordPrompt, "LookForwardToNextVisit"]
+    : ["ReturnMonsSaveResults", names.recordPrompt, "LookForwardToNextVisit"];
+  return { kind, bpAwarded: outcome.battlePointsAwarded, symbols: next.factorySymbolsCount, winStreak: next.factoryWinStreak, rentsCount: next.rentsCount, active: won ? 1 : 0,
+    lvlMode: 0, texts,
+    notModelled: ["factoryRecordWinStreak", "factoryRecordRentsCount", "curChallengeBattleNum", "challengeStatus"] };
+}
+
 function roundMode() {
   if (!roundReplay) throw new Error("round needs --round=1 (or ROM_REPLAY_ROUND=1): the round starts at battle number 0 of its challenge");
   const setups = arg("setups")!.split(",").map((f) => JSON.parse(readFileSync(f, "utf8")));
@@ -1143,6 +1162,7 @@ function roundMode() {
   const knownKs = (arg("known-k") ?? "").split(",");
   const variants = (arg("player-variants") ?? "").split(",");
   const searchWins = Number(arg("search-wins") ?? 0);
+  const lobbyOn = arg("lobby") === "1";
   const battles: any[] = []; let terminal: any = null; let roundError: string | null = null;
   // The site's chaining (factoryRoundChaining.ts, core.ts at the Lobby): the counters a round carries into the next one.
   let carry: FactoryCarry = Object.freeze({ factoryWinStreak: streak, factorySymbolsCount: symbols, battlePoints: 0,
@@ -1188,6 +1208,7 @@ function roundMode() {
       }
       const start = battleStartCheck(attempt, setup, n, between);
       const phase = attempt.state.round.rules.phase;
+      const lobbyOutcome: any = attempt.error !== null ? null : attempt.state.roundOutcome ?? applyFactoryBrainRoundOutcome({ outcome: "loss", factoryWinStreak: carry.factoryWinStreak, factorySymbolsCount: carry.factorySymbolsCount });
       const swapAfter = attempt.error === null && phase === "presentingBattleWin" ? (() => {
         const { player, opponent } = swapMonsOf(attempt.state); const choice = swapper.choose(player, opponent, n);
         // --swap-override=N:player|enemy (ROM_REPLAY_SWAP_OVERRIDE): after battle N (0-based, counted over the whole run) cancel the swap instead
@@ -1205,6 +1226,7 @@ function roundMode() {
         roundEnd: attempt.error === null && (phase === "roundComplete" || phase === "roundLost") ? {
           symbolGranted: attempt.state.roundOutcome?.symbolGranted ?? false, newSymbolsCount: attempt.state.roundOutcome?.newSymbolsCount ?? attempt.state.config.factorySymbolsCount ?? 0,
           heardBrainSpeech: attempt.state.facilityState?.heardBrainSpeech ?? { silver: false, gold: false },
+          ...(lobbyOn ? { lobby: engineLobbyFacts(phase === "roundComplete" ? "won" : "lost", carry, attempt.state, lobbyOutcome, attempt.state.round.rules.currentOpponent?.frontierBrain !== undefined) } : {}),
         } : undefined,
       }));
       terminal = attempt.state;
@@ -1213,6 +1235,35 @@ function roundMode() {
     } catch (e) { roundError = `battle ${n}: ${String(e)}`; break; }
   }
   writeFileSync(arg("out")!, JSON.stringify(withDrawCheck({ seed, scene, policy, swapPolicy: swapName, challengeNum: Math.floor(streak / 7), roundError, battles, swapStats: swapper.stats })));
+}
+// rwr1: the Lobby's end of a round, the engine's facts (engineLobbyFacts) against what the ROM's save and script showed (romRoundDriver.py frontier_facts, text order).
+// The ROM total is compared as its own total before the Lobby plus the engine's award (the engine's total starts at 0 each session), capped at 9999.
+function lobbyCompare(engine: any, rom: any, romOutcome: number | null) {
+  if (engine === null || rom === null) return { checked: false, match: false, why: engine === null ? "the engine recorded no end of round" : "the ROM drive recorded no Lobby", engine, rom };
+  const free = rom.freeControl;
+  if (free === null || free === undefined) return { checked: false, match: false, why: "the ROM did not reach free control in the Lobby", engine, rom: { before: rom.before, texts: rom.texts } };
+  const before = rom.before; const after = free.facts;
+  const kindOk = engine.kind === "won" ? romOutcome === 1 : romOutcome === 2 || romOutcome === 3;
+  const expectedTexts = (engine.texts as string[]).filter((t) => !(after.recordDisabled === 1 && t === "RecordLastMatch"));
+  const effective = (v: number) => (after.winStreakActive ? v : 0);
+  const rows = {
+    kind: { engine: engine.kind, rom: romOutcome, match: kindOk },
+    bpAwarded: { engine: engine.bpAwarded, rom: after.battlePoints - before.battlePoints, match: after.battlePoints === Math.min(9999, before.battlePoints + engine.bpAwarded) },
+    battlePointsTotal: { engine: Math.min(9999, before.battlePoints + engine.bpAwarded), rom: after.battlePoints, saturated: before.battlePoints >= 9999, match: after.battlePoints === Math.min(9999, before.battlePoints + engine.bpAwarded) },
+    // GiveBattlePoints also adds the award to the frontier card's own total (cardBattlePoints, u16 cap, frontier_util.c:1897-1909): it shows the award where the lab's staged save is already at the 9999 cap
+    cardBattlePointsAwarded: { engine: engine.bpAwarded, rom: after.cardBattlePoints - before.cardBattlePoints, match: after.cardBattlePoints === Math.min(0xFFFF, before.cardBattlePoints + engine.bpAwarded) },
+    symbols: { engine: engine.symbols, rom: after.symbols, match: engine.symbols === after.symbols },
+    winStreakActive: { engine: engine.active, rom: after.winStreakActive, match: engine.active === after.winStreakActive },
+    winStreak: { engine: engine.winStreak, rom: effective(after.factoryWinStreak), romRaw: after.factoryWinStreak, match: engine.winStreak === effective(after.factoryWinStreak) },
+    rentsCount: { engine: engine.rentsCount, rom: effective(after.factoryRentsCount), romRaw: after.factoryRentsCount, match: engine.rentsCount === effective(after.factoryRentsCount) },
+    lvlMode: { engine: engine.lvlMode, rom: after.lvlMode, match: engine.lvlMode === after.lvlMode },
+    texts: { engine: expectedTexts, rom: rom.texts, match: JSON.stringify(expectedTexts) === JSON.stringify(rom.texts) },
+  };
+  // not modelled by the engine: reported, never compared
+  const notModelled = { factoryRecordWinStreak: { before: before.factoryRecordWinStreak, after: after.factoryRecordWinStreak }, factoryRecordRentsCount: { before: before.factoryRecordRentsCount, after: after.factoryRecordRentsCount },
+    curChallengeBattleNum: { before: before.curChallengeBattleNum, after: after.curChallengeBattleNum },
+    challengeStatus: { before: before.challengeStatus, after: after.challengeStatus }, recordDisabled: after.recordDisabled, engineNotModelled: engine.notModelled };
+  return { checked: true, match: Object.values(rows).every((r) => r.match), ...rows, notModelled };
 }
 // `round-compare --engine=round-engine.json --drive=round-drive.json`: each battle's turn compare (compareBattle) on the ROM drive of that battle, with the
 // battle-start check and the trainer-roll check the engine wrote.
@@ -1245,14 +1296,16 @@ function roundCompareMode() {
         ? { factorySymbols: b.roundEnd.newSymbolsCount, heardBrainSpeech: { silver: Number(b.roundEnd.heardBrainSpeech.silver), gold: Number(b.roundEnd.heardBrainSpeech.gold) } } : {}) },
       rom: { texts: (romAfter.brainTexts as string[]).filter((t) => symbolTexts.includes(t)), ...(romAfter.afterRound ?? {}) },
     };
+    // rwr1 (opt-in, only when the drive recorded it): the round's end in the Lobby.
+    const lobby = romAfter?.lobby === undefined && b.roundEnd?.lobby === undefined ? null : lobbyCompare(b.roundEnd?.lobby ?? null, romAfter?.lobby ?? null, drive.battles?.[n]?.drive?.outcome ?? null);
     const screensMatch = (speech === null || speech.rom === null || JSON.stringify(speech.engine) === JSON.stringify(speech.rom))
-      && (symbol === null || JSON.stringify(symbol.engine) === JSON.stringify(symbol.rom));
+      && (symbol === null || JSON.stringify(symbol.engine) === JSON.stringify(symbol.rom)) && (lobby === null || lobby.match);
     return {
       battleIndex: n, engineError: b.error, roundPhase: b.roundPhase, swapAfter: b.swapAfter, romSwap: drive.battles?.[n]?.between?.swap ?? null,
       startDiffs: b.start?.diffs ?? null, selection: b.between?.selection ?? null,
       turns: cmp === null ? null : { matched: cmp.matched, engineStates: cmp.engineRows - 1, divergence: cmp.divergence, wideDiffPoints: (cmp.wide as any)?.diffPoints ?? null, wideFirst: (cmp.wide as any)?.first ?? null, wideFinal: (cmp.wide as any)?.final ?? null },
       alignment: b.alignment === undefined ? null : { k: b.engineDrawsBeforeActionMenu, path: b.alignment.path ?? null, strict: b.alignment.simulatedRngStrict ?? null, candidateKs: (b.alignment.candidates ?? []).map((c: any) => c.k), looseVerifiedKs: (b.alignment.candidates ?? []).filter((c: any) => c.verified).map((c: any) => c.k) },
-      romStop: d?.stop ?? null, romOutcome: d?.outcome ?? null, speech, symbol, screensMatch,
+      romStop: d?.stop ?? null, romOutcome: d?.outcome ?? null, speech, symbol, ...(lobby === null ? {} : { lobby }), screensMatch,
       match: turnsMatch && screensMatch && (b.start?.diffs?.length ?? 0) === 0 && (n === 0 || b.between?.selection?.matched === true),
       knownDifference: knownFirstTrainerOrder ? "first-trainer-order" : null,
       matchExceptKnown: turnsMatch && screensMatch && (b.start?.diffs?.length ?? 0) === 0 && (n === 0 || b.between?.selection?.matched === true || knownFirstTrainerOrder),

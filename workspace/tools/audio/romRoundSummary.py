@@ -104,3 +104,17 @@ print("coverage (matching rounds):")
 for k in sorted(cov):
     print(f"  {k}: {cov[k]}")
 
+# rwr1 (only when a batch used REPLAY_LOBBY / REPLAY_GOON): the Lobby and GO ON compares of the rounds' ends
+ends = Counter()
+for r in rows:
+    if "match" not in r:
+        continue
+    for b in json.loads((d / f"{r['id']}.cmp.json").read_text())["battles"]:
+        for key in ("lobby", "goon"):
+            if b.get(key) is not None:
+                kind = (b[key].get("kind", {}) or {}).get("engine") if key == "lobby" else b[key].get("item")
+                ends[(key, kind, "match" if b[key]["match"] else "DIFFERENT")] += 1
+if ends:
+    print("lobby / GO ON compares (kind of end or item taken):")
+    for (key, kind, verdict), n in sorted(ends.items(), key=str):
+        print(f"  {key} {kind}: {verdict} x{n}")
