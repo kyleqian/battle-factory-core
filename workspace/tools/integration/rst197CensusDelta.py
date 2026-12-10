@@ -5,7 +5,10 @@ Per battle: digest + error equal, same command count/types; changed commands his
 usage: rst197CensusDelta.py [--digest] <base-arm> <final-arm>      (arm = a tools/integration/lsd194Census.sh arm dir holding r0..r9.jsonl)
   --sound (sub2): also list the seeds whose recorded soundDigest differs (the "sound" field of each census row; with --digest, printed after the digest line).
   --digest (cln10): ONE line instead of the histogram: seeds compared, eventsDigest identical n/N, errors identical, commands equal / changed battles, byte-identical shards k/n
-  (the comparison the lsd194 / hcr1c / fsc1 steps wrote by hand). Exits 1 when any digest/error differs or a shard is missing.
+  (the comparison the lsd194 / hcr1c / fsc1 steps wrote by hand). Exits 1 when the logic verdict differs or a shard is missing.
+  cdg1: the logic verdict is `flat events` (flatEventsDigest: every kernel event hashed in order, blind to how presentation segments split the list) + errors; the old per-segment eventsDigest is reported beside it as
+  `segmentation` and does not fail the exit code. A census row that lacks flatEventsDigest on either side (a baseline from before cdg1) falls back to eventsDigest for that battle and the line says so
+  (note: such a battle's eventsDigest also changes when a presentation segment is split or merged, with no event changed).
   Works for any two census arms of the same scene; -h / --help prints this."""
 import glob, json, os, sys
 from collections import Counter, defaultdict
@@ -16,7 +19,7 @@ SOUND = "--sound" in sys.argv
 b_dir, f_dir = [a for a in sys.argv[1:] if a not in ("--digest", "--sound")][:2]
 load = lambda p: {r["seed"]: r for r in map(json.loads, filter(None, open(p).read().split("\n")))}
 soundChanged = []
-res = Counter(); classes = defaultdict(lambda: {"n": 0, "frames": 0, "deltas": Counter(), "examples": []}); bad = []
+res = Counter(); segDiff = []; classes = defaultdict(lambda: {"n": 0, "frames": 0, "deltas": Counter(), "examples": []}); bad = []
 missing = []
 for bp in sorted(glob.glob(os.path.join(b_dir, "r[0-9].jsonl"))):
     if not os.path.exists(os.path.join(f_dir, os.path.basename(bp))):
@@ -24,8 +27,12 @@ for bp in sorted(glob.glob(os.path.join(b_dir, "r[0-9].jsonl"))):
     B, F = load(bp), load(os.path.join(f_dir, os.path.basename(bp)))
     for s in sorted(B):
         b, f = B[s], F[s]; res["battles"] += 1
-        if b["eventsDigest"] != f["eventsDigest"] or b["error"] != f["error"]:
-            bad.append({"seed": s, "kind": "digest/error", "b": [b["eventsDigest"], b["error"]], "f": [f["eventsDigest"], f["error"]]}); continue
+        flat = b.get("flatEventsDigest") is not None and f.get("flatEventsDigest") is not None
+        res["flatRows" if flat else "fallbackRows"] += 1
+        if b["eventsDigest"] != f["eventsDigest"]: segDiff.append(s)
+        lb, lf = (b["flatEventsDigest"], f["flatEventsDigest"]) if flat else (b["eventsDigest"], f["eventsDigest"])
+        if lb != lf or b["error"] != f["error"]:
+            bad.append({"seed": s, "kind": "digest/error", "b": [lb, b["error"]], "f": [lf, f["error"]]}); continue
         bc, fc = b["commands"], f["commands"]
         if [c[0] for c in bc] != [c[0] for c in fc]:
             bad.append({"seed": s, "kind": "typeSequence"}); continue
@@ -48,12 +55,22 @@ if DIGEST:
     same = sum(1 for bp in shards if os.path.exists(os.path.join(f_dir, os.path.basename(bp)))
                and open(bp, "rb").read() == open(os.path.join(f_dir, os.path.basename(bp)), "rb").read())
     digest_bad = sum(1 for x in bad if x["kind"] == "digest/error")
-    n = res["battles"]
-    print(f"eventsDigest+error identical {n - digest_bad}/{n}, type-sequence changes {sum(1 for x in bad if x['kind'] == 'typeSequence')}, "
+    n = res["battles"]; nf = res["flatRows"]; nb = res["fallbackRows"]
+    if nb == 0:
+        logic = f"flat events identical {n - digest_bad}/{n}"
+    elif nf == 0:
+        logic = f"flat events n/a (no flatEventsDigest in the baseline or final rows), per-segment eventsDigest+error identical {n - digest_bad}/{n}"
+    else:
+        logic = f"flat events on {nf}/{n} battles ({nb} fell back to per-segment eventsDigest+error), logic-identical {n - digest_bad}/{n}"
+    seg = f"segmentation (per-segment eventsDigest) identical {n - len(segDiff)}/{n}" + ("" if not segDiff else f" (seeds {segDiff[:8]}{'...' if len(segDiff) > 8 else ''})")
+    print(f"{logic}, {seg}, type-sequence changes {sum(1 for x in bad if x['kind'] == 'typeSequence')}, "
           f"commands: {res['identicalBattles']} battles identical / {res['changedBattles']} changed ({res['commands']} commands), byte-identical shards {same}/{len(shards)}"
           + ("" if not missing else f", MISSING shards {missing}"))
+    if nb:
+        print(f"note: {nb}/{n} battles lack flatEventsDigest in a baseline (made before cdg1); their logic verdict is the per-segment eventsDigest, which also changes when a presentation segment is split or merged with no event changed. Re-run that arm with the current lsd194Census.sh for the flat verdict.")
     raise SystemExit(1 if (bad or missing) else 0)
 print(json.dumps(dict(res)))
+if segDiff: print("segmentation-only digest differences", len(segDiff), segDiff[:10])
 print("bad", len(bad), json.dumps(bad[:10]))
 for k, v in sorted(classes.items(), key=lambda kv: -kv[1]["n"]):
     print(v["n"], v["frames"], k, dict(v["deltas"]), "seeds", v["examples"])

@@ -2,7 +2,7 @@
 # lsd194 census (docs/lsd194-scene-on-tails.md; recipe of sub183Census.sh): lsd194Census.ts over seeds 0..999 in 100-seed shards on a git-archive copy of each <tree-ish>, several (tree-ish, scene) arms through one job pool capped at
 # LSD194_CENSUS_JOBS (default 4; the task caps it at 6). The same lsd194Census.ts is copied into every tree.
 #   sh tools/integration/lsd194Census.sh <fresh-root> <tree-ish>:<on|off>...    # arm dirs <root>/<scene>-<short sha>/r<i>.jsonl
-# Compare two arms of the same scene with `python3 tools/integration/rst197CensusDelta.py --digest <base-arm> <final-arm>` (one line: eventsDigest / error / command identity, byte-identical shards; exit 1 on any difference)
+# Compare two arms of the same scene with `python3 tools/integration/rst197CensusDelta.py --digest <base-arm> <final-arm>` (one line: flat events (flatEventsDigest, segmentation-blind = the logic verdict) / error / command identity, the per-segment eventsDigest as "segmentation", byte-identical shards; exit 1 on a flat / error / type-sequence difference; cdg1)
 # or, without --digest, the changed-command histogram. (There is no lsd194CensusDelta.py.)
 # The tree-ish `WORKTREE` (cln10) measures the UNCOMMITTED working tree: src/ tools/ package.json tsconfig.json (tracked and untracked-not-ignored) are snapshotted into a throwaway tree object through a temporary index
 # (the real index and HEAD are not touched), arm dir <root>/<scene>-wt-<short tree sha>. The tree sha is kept in <root>/worktree.tree so a resume re-uses it; rm that file to re-snapshot after further edits.

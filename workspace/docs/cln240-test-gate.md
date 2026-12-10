@@ -76,7 +76,7 @@ Do not widen the gate by hand-editing the list; change the generator (or the dur
 ## Candidate list: frame-pin tests the census may supersede (nothing deleted; a later step decides)
 
 Basis. The Scene ON and Scene OFF censuses (`tools/integration/lsd194Census.sh` over seeds 0..999, both scenes, with
-`rst197CensusDelta.py` comparing every battle's digest, command list and per-command frame fields against the previous
+`rst197CensusDelta.py` comparing every battle's flat events digest (cdg1: segmentation-blind, `docs/cln10-tooling-papercuts.md`), command list and per-command frame fields against the previous
 tree) already catch a changed frame count on any production command class, and they run on real random battles instead
 of hand-picked seeds. Evidence on record: ROADMAP "Current execution priority" (Scene ON census 0..999 has 0
 static-field commands; kernel digests identical in every census since Oct 14), `docs/cax31-session-handoff.md` (census

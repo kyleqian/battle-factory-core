@@ -83,6 +83,17 @@ $ python3 tools/integration/rst197CensusDelta.py --digest /tmp/cen/off-5dac05825
 eventsDigest+error identical 2/2, ... byte-identical shards 1/1
 ```
 
+### cdg1 (2026-12-10): the logic verdict is the flat digest, not the per-segment one
+
+`lsd194Census.ts` now also writes `flatEventsDigest` (every kernel event hashed one by one, in order), which does not change when a presentation segment is split or merged; `eventsDigest` (one JSON per segment's event list) is unchanged so old baselines still compare. `--digest` prints both and exits on the flat one:
+
+```
+$ python3 tools/integration/rst197CensusDelta.py --digest <base-arm> <final-arm>
+flat events identical 200/200, segmentation (per-segment eventsDigest) identical 199/200 (seeds [50]), type-sequence changes 1, commands: 199 battles identical / 0 changed (63450 commands), byte-identical shards 1/2
+```
+
+Read it as: **"flat events identical n/N" is the gameplay / RNG verdict** (a merge gate); "segmentation" only says the presentation split moved (dig5 `f61147fb4`: seed 50, Petal Dance; `8bc3fd3d5` vs `07a428dbe`: flat 200/200 both scenes, segmentation 199/200, `.integration/evidence/cdg1/`). Exit 1 = a flat digest / error / type-sequence difference or a missing shard; a segmentation-only difference exits 0. A baseline made before cdg1 has no `flatEventsDigest`: those battles fall back to the per-segment digest and the output says `flat events n/a` (or `flat events on k/N battles`) plus a `note:` line, never a flat "identical". To get the flat verdict against an old commit, re-run that arm with the current `lsd194Census.sh` (it copies the current `lsd194Census.ts` into every tree). Test: `tests/cdg1CensusFlatDigest.test.ts`.
+
 ## 4. `npm run compare -- <trace> --summary` printed only the tail line (`tools/compare/run.ts`, `diffRuns.ts`)
 
 `--summary` (alias `--quiet`) now replaces the per-frame lines with: the first differing capture (px, or `MISSING from app`), the count of contiguous diff runs and differing captures, one line per run (frames `a..b`, captures in the run, max px; at most 10 runs then `(+N more runs; full list in manifest.json)`), and the usual `matched/total` tail. A run is a stretch of adjacent differing captures in capture order (a matching capture ends it). All-match traces print only the tail. Per-frame detail is still in `manifest.json` and the PNGs; without `--summary` nothing changed. `tests/cln10CompareSummary.test.ts` pins the digest.

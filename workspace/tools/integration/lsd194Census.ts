@@ -1,3 +1,5 @@
+// cdg1: trailing field `flatEventsDigest` = sha256[:16] of every kernel event hashed one by one in order (JSON per event, newline-separated), so it does not change when a presentation segment is split or merged; `eventsDigest`
+// (one JSON per segment's event list) is unchanged so old baselines stay comparable. rst197CensusDelta.py --digest reports both; a baseline without the field falls back to eventsDigest with a note.
 // aud243a (docs/aud243a-sound-census.md): two more fields per seed, `sound` = every sound event of the battle as [frame, kind, id, pan] (+ mode for a cry; frame = 1-based census step, the value
 // FactorySession.frame has after the tick) and `soundDigest` (sha256[:16] of `sound`), plus `soundAnim` = one row per move-animation command that presented, [command index into `commands`, moveId, turn,
 // attacker battler, target battler, first presenting frame, last presenting frame, frame of body age 0 (null: no live body), 1 when the segment is HITMARKER_NO_ANIMATIONS, 1 for the Scene ON action-transition pause (command.actionTransition)] (the T1 attribution input of
@@ -78,7 +80,7 @@ if (level !== "50" && level !== "open") throw new Error(`lsd194Census: bad --lev
 const openLevel = level === "open" ? { lvlMode: "open" as const } : {};
 const lines: string[] = [];
 for (let seed = from!; seed <= to!; seed += 1) {
-  const commands: unknown[] = []; const events = createHash("sha256");
+  const commands: unknown[] = []; const events = createHash("sha256"); const flatEvents = createHash("sha256");
   let state = beginFactoryRoundBattleStartIntro(createFactoryRoundBattleOrchestrator({
     id: `live-share-census-${seed}-${(seed * 11) % 49}`, battleScene: scene,
     factoryWinStreak: (seed * 11) % 49, playerTrainerId: 416049562,
@@ -118,6 +120,7 @@ for (let seed = from!; seed <= to!; seed += 1) {
         if (seen.has(s)) continue;
         seen.add(s);
         events.update(JSON.stringify(s.events));
+        for (const e of s.events) flatEvents.update(`${JSON.stringify(e)}\n`);
         s.commands.forEach((c: any, i: number) => {
           if (c.type === "message" && c.lines.join("\n").includes(" used\n")) lastUsed = c.lines.join("\n");
           const prev = s.commands[i - 1]; const out = s.commands[i - 2];
@@ -238,6 +241,6 @@ for (let seed = from!; seed <= to!; seed += 1) {
   const extra = soundOn
     ? { sound, soundDigest: createHash("sha256").update(JSON.stringify(sound)).digest("hex").slice(0, 16), soundAnim: [...animRows.values()], soundCmd: [...cmdWin.values()], ...(soundLead.some((l) => l !== 0) ? { soundLead } : {}) }
     : { sound: null, soundDigest: null, soundAnim: null, soundCmd: null };
-  lines.push(JSON.stringify({ seed, scene, error, eventsDigest: events.digest("hex").slice(0, 16), commands, ...extra }));
+  lines.push(JSON.stringify({ seed, scene, error, eventsDigest: events.digest("hex").slice(0, 16), flatEventsDigest: flatEvents.digest("hex").slice(0, 16), commands, ...extra }));
 }
 writeFileSync(arg("out")!, lines.join("\n") + "\n");
