@@ -123,8 +123,7 @@ fcl1 exports, each at its own core commit.
 | 1b435195 | 9669044e4 | 32 | 31 | identical | 1, the fcl1 one |
 | 927742c7 | 9669044e4 | 48 | 45 | identical | 3, the fcl1 ones |
 
-The compare was not empty: in these games 299 menus had a bench mon below full HP, 44 a mon with status1, 8 a held item that changed (a berry
-eaten), 273 a PP change of some mon; 0 ROM party records failed the checksum (the EncryptBoxMon reader artifact did not occur). The message
+The compare was not empty: in these games 271 menus had a bench mon below full HP, 44 a mon with status1, 8 a held item that changed, 273 a PP change of some mon; 0 ROM party records failed the checksum (the EncryptBoxMon reader artifact did not occur). The message
 compare gives the same stretches as in fcl1 (same counts, same text).
 
 Not a game difference, found on the way (tool findings, fixed in `tools/frame-catcher/`):
