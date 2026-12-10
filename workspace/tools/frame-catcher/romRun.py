@@ -24,7 +24,7 @@ from emerald_core import EmeraldOracle  # noqa: E402
 from mgba import ffi  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from plan import Plan, Driver, RoundCounter, brain_build_draws, brain_build_state, brain_engine_rentals, brain_trap_wanted, deal_opponent_check, deal_own_order_check, deal_traps_wanted, go_on_roll, lcg, lcg_back, m4a_restarted  # noqa: E402
-from mons import POKEMON_SIZE, STAT_ORDER, ability_num, decrypt_mon, encrypt_mon, gender, species_of, with_personality  # noqa: E402
+from mons import POKEMON_SIZE, STAT_ORDER, ability_num, decrypt_mon, encrypt_mon, gender, read_mon, species_of, with_personality  # noqa: E402
 
 REF = (WORKSPACE / "reference/pokeemerald").resolve()
 PROFILES = {"on": "factory.json", "off": "factory-battle-scene-off.json"}
@@ -508,6 +508,7 @@ def run(engine_dir, out_dir, profile, max_frames):
     transitions = {int(k): v for k, v in (facts.get("transitions") or {}).items()}
     transitions["forced"] = set()
     sounds, menus, buttons_rle, action_states = [], [], [], []
+    turn_start, turn_forced, selection_was = None, set(), False
     texts, printer_was_active = [], 0  # fcl1: gDisplayedStringBattle (raw, hex) when the battle message window's printer starts
     last_menu, last_buttons = None, None
     roll = None  # {battle, value, start}: gRngValue is held at `value` from the GO ON answer until the ROM rolls the trainer
@@ -677,12 +678,18 @@ def run(engine_dir, out_dir, profile, max_frames):
         printer_was_active = printer_active
         m = rom.menu()
         mk = None if m is None else f"{m[0]}|{m[1]}"
+        if rom.in_battle():
+            # fcl2: the RNG on the frame the turn's action selection starts (HandleTurnActionSelectionState becomes the main function; it runs
+            # from the next frame, and its AI draws come before the player's menu is up), after the driver's write on a battle's first turn
+            at_selection = (rom.u32(s["gBattleMainFunc"]) & ~1) == rom.f["HandleTurnActionSelectionState"]
+            if at_selection and not selection_was:
+                turn_start = {"frame": f, "rng": rom.u32(s["gRngValue"]), "turnNumber": rom.u16(s["gRandomTurnNumber"]), "forced": g not in turn_forced}
+                turn_forced.add(g)
+            selection_was = at_selection
+        else:
+            selection_was = False
         if mk != last_menu and m is not None and m[0] == "battle.action" and (last_menu or "").split("|")[0] != "battle.action":
-            # the battle state the ROM chooses its turn in (compare: the engine's rulesContext at its action menu)
-            def bm(b):
-                base = s["gBattleMons"] + b * 0x58
-                return [rom.u16(base), rom.u16(base + 0x28), rom.u16(base + 6), [rom.u8(base + 0x18 + i) for i in range(8)], rom.u32(base + 0x4C)]
-            action_states.append([f, g, rom.u32(s["gRngValue"]), rom.u16(s["gRandomTurnNumber"]), bm(0), bm(1)])
+            action_states.append(battle_state(rom, f, g, turn_start))
         if mk != last_menu:
             menus.append([f, None if m is None else m[0], None if m is None else m[1]])
             last_menu = mk
@@ -1062,6 +1069,27 @@ def patch_select_mons(rom, rentals, staging):
         if ability_num(new) != r.get("abilitySlot", ability_num(new)):
             rec["engineAbilitySlot"] = r["abilitySlot"]  # the engine's slot is not the one the ROM gives this personality
         staging.append(rec)
+
+
+def battle_state(rom, frame, battle, turn_start):
+    """The ROM's state at a battle action menu, in the shape engineStates.mjs writes for the engine (gameplayCompare.py compares them):
+    gBattleMons of both sides, both whole parties (struct Pokemon, mons.read_mon), gRngValue now and at the turn's start."""
+    s = rom.s
+
+    def battler(b):
+        base = s["gBattleMons"] + b * 0x58
+        return {"species": rom.u16(base), "hp": rom.u16(base + 0x28), "speed": rom.u16(base + 6), "stages": [rom.u8(base + 0x18 + i) for i in range(8)],
+                "status1": rom.u32(base + 0x4C), "moves": [rom.u16(base + 0x0C + 2 * i) for i in range(4)], "pp": [rom.u8(base + 0x24 + i) for i in range(4)],
+                "item": rom.u16(base + 0x2E)}
+
+    def party(symbol):
+        # (all six slots; an empty one is all zero. gEnemyPartyCount reads 0 at a Factory battle's menu, so the count is not used)
+        mons = [read_mon(rom.read(s[symbol] + i * POKEMON_SIZE, POKEMON_SIZE)) for i in range(6)]
+        return [m for m in mons if m["personality"] or m["species"]]
+
+    return {"frame": frame, "battle": battle, "rng": rom.u32(s["gRngValue"]), "turnNumber": rom.u16(s["gRandomTurnNumber"]),
+            "turnStart": turn_start, "battlers": [battler(0), battler(1)],
+            "party": {"player": party("gPlayerParty"), "opponent": party("gEnemyParty")}}
 
 
 def check_player_party(rom, want, staging, bn):

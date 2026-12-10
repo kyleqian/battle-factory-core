@@ -1,10 +1,13 @@
-// Frame catcher, gameplay check (fcl1): the engine's battle state at each battle action menu, to set beside the ROM's
-// `actionMenuStates` (rom/timeline.json: romRun.py records them as [frame, battle, gRngValue, gRandomTurnNumber, mon0, mon1], a mon being
-// [species, HP, speed, stat stages, status1]). Replays the trace without drawing, so it takes a fraction of engineRun's time.
+// Frame catcher, gameplay check (fcl1, widened in fcl2): the engine's battle state at each battle action menu, to set beside the ROM's
+// `actionMenuStates` (rom/timeline.json, romRun.py battle_state()). Replays the trace without drawing, so it takes a fraction of
+// engineRun's time.
 //
 //   node --experimental-strip-types --no-warnings tools/frame-catcher/engineStates.mjs TRACE.json OUT.json [--game GAME_WORKSPACE]
 //
-// Writes OUT.json: [[frame, battleIndex, rng, randomTurnNumber, mon0, mon1, partyHp], ...] (partyHp: the HP of each side's party, in order).
+// Writes OUT.json: one object per menu {frame, battle, rng, turnNumber, battlers: [two active battlers], party: {player: [...], opponent: [...]}}.
+// A battler is {species, hp, speed, stages, status1, moves, pp, item}; a party member {personality, species, hp, maxHP, status1, item, moves, pp,
+// level, readable} (the shape of mons.py read_mon). `rng` is the battle RNG on the frame the menu appears: the frame the engine's action
+// selection starts (the engine draws nothing between), which the ROM's turnStart.rng is read on.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -26,7 +29,10 @@ const session = new FactorySession({
   battleScene: c.battleScene, gameplaySeed: c.gameplaySeed, presentationSeed: c.presentationSeed,
   start: c.start, frontier: c.frontier, challengeRequest: "hold",
 });
-const mon = (b) => [b.species, b.hp, b.speed, Array.from(b.statStages), b.status1];
+const battler = (b) => ({ species: b.species, hp: b.hp, speed: b.speed, stages: Array.from(b.statStages), status1: b.status1,
+  moves: Array.from(b.moves), pp: Array.from(b.pp), item: b.item });
+const member = (p) => ({ personality: p.personality >>> 0, species: p.species, hp: p.hp, maxHP: p.maxHP, status1: p.status1 >>> 0, item: p.item,
+  moves: Array.from(p.moves), pp: Array.from(p.pp), level: p.level, readable: true });
 const states = [];
 const texts = []; // [frame, one resolution's battle text (each command's lines)] for the text compare
 let episode = null;
@@ -46,8 +52,9 @@ for (const seg of trace.segments) {
     if (now && !inAction) {
       const orch = session.state.factoryRoundBattleOrchestrator;
       const rc = orch.battle.rules.rulesContext;
-      const party = (side) => (rc.party?.[side] ?? []).map((p) => p.hp);
-      states.push([session.frame, orch.round.rules.battleIndex, orch.battle.rng.value >>> 0, rc.randomTurnNumber, mon(rc.battlers[0]), mon(rc.battlers[1]), [party("player"), party("opponent")]]);
+      const party = (side) => (rc.party?.[side] ?? []).filter((p) => p.species).map(member);
+      states.push({ frame: session.frame, battle: orch.round.rules.battleIndex, rng: orch.battle.rng.value >>> 0, turnNumber: rc.randomTurnNumber,
+        battlers: [battler(rc.battlers[0]), battler(rc.battlers[1])], party: { player: party("player"), opponent: party("opponent") } });
     }
     inAction = now;
   }

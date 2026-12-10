@@ -33,13 +33,14 @@ def words(s):
 eng_texts = json.loads(Path(sys.argv[1].replace(".json", "") + ".texts.json").read_text())
 eng_states = json.loads(Path(sys.argv[1]).read_text())
 rom = json.loads((Path(sys.argv[2]) / "rom" / "timeline.json").read_text())
-rom_first = rom["actionMenuStates"][0][0] if rom["actionMenuStates"] else 0
+fr = lambda m: m["frame"] if isinstance(m, dict) else m[0]  # (fcl2: a state is an object; the fcl1 files held arrays)
+rom_first = fr(rom["actionMenuStates"][0]) if rom["actionMenuStates"] else 0
 # The engine's resolution keeps the lines of the turn before it when it is caught again, so an episode that begins with the one before it
 # is either a carry-over (only its tail is new) or a turn that happens to repeat the same lines. The ROM decides: the turn's window
 # (between its action menus) prints all the repeated lines again, in order, only when the turn is a repeat.
 import bisect
-menus = [m[0] for m in eng_states]
-rom_menus = [m[0] for m in rom["actionMenuStates"]]
+menus = [fr(m) for m in eng_states]
+rom_menus = [fr(m) for m in rom["actionMenuStates"]]
 rom_lines = [(f, decode(bytes.fromhex(h)).strip()) for f, h in rom["texts"]]
 
 
