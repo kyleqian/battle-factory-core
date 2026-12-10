@@ -5,6 +5,14 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-12-10 — dig5c (ts worker): dig5's locked-turn split was never a logic change; re-landed with a re-recorded never-swap ROM row, dig5b's two leads cherry-picked
+
+- **State:** master `ec6dc5756` (fixture: never-swap battle 5 keeps the ROM's state between the Dig charge and release turns, frame 2606), `07a428dbe` (dig5 split + kernel-sequence test), `de5e325a6` + `60b2cb505` (dig5b leads). Census events identical 200 / 200 both scenes per event (seed 50's per-segment digest changes only from the split itself).
+- **Numbers:** score9 `dig5c` vs `dig5cbase`: T2C ON -829 / OFF -152, T2J OFF -113, T2F -91 / -30, T2D ON -50, T2M -24 / -11, **T2J ON +16** (s3431 res1 +24, res19 +8); identical to `dig5b` in every cell. Section "dig5c" in `docs/aud251-s11-scoreboard-refresh.md`.
+- **Next / Left:** the foe-first locked turn after a Speed Boost tail (T2J s3431 d1): run the continuation's drive before the handoff ends (the Focus Punch pre-pass pattern) so the handoff can see the turn order.
+
+---
+
 ## 2026-12-10 — dig5b (ts worker): dig5's rule A (`f61147fb4`, a fully locked turn is its own segment) kept; its two ON regressions fixed at their leads
 
 - **State:** master `cd713aeaf` (dvd1 miss lead after a chb2-presented charge: T2D s7048 d13) + `f638a101d` (no placeholder cover on a locked release after Baton Pass / Future Sight: T2J s3431 d19 / d1) + `1cb8b8a83` reverted by `dd987ec8a` (Speed Boost handoff trim: 9 early for locker-first turns). Final engine `dd987ec8a`; census eventsDigest / soundDigest identical 200 / 200 both scenes vs `4bd7e5f9b`.
