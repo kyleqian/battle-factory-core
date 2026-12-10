@@ -17,7 +17,7 @@ import { animSoundPan2, emitSound } from "../audio/soundEvents.ts";
 import { battleResolutionCommandDuration, currentCommandField, LIVE_MOVE_LEADLESS_TAIL_ROWS, liveMoveHitTailRows, hitBodyLeadIsDurationNeutral, liveMoveSourceAge, moveBodyExtraRows, presentedMoveDurationOnSoundClock } from "./battleResolutionPresentationRender.ts";
 import type { BattleKernelSemanticEvent } from "./battleDecisionBoundary.ts";
 import { BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS } from "./battleScriptSourceConstants.ts";
-import { FUTURE_SIGHT_HIT_COMMAND_FRAMES, LEECH_SEED_DRAIN_SEEDED_HP_TIMING } from "./battleResolutionPresentation.ts";
+import { DOOM_DESIRE_HIT_COMMAND_FRAMES, FUTURE_SIGHT_HIT_COMMAND_FRAMES, LEECH_SEED_DRAIN_SEEDED_HP_TIMING } from "./battleResolutionPresentation.ts";
 import type {
   BattleResolutionPresentationCommand,
   BattleResolutionPresentationState,
@@ -140,20 +140,20 @@ export function emitBattleHitSounds(
     scheduleAfter(Math.max(0, end + SET_MON_DATA_AFTER_HEALTHBAR_DONE), () => handleLowHpMusicChange(to, maxHp));
     return;
   }
-  if (command.type === "general-animation" && command.animation === "FUTURE_SIGHT_HIT" && sceneLag(segment) > 0) {
+  if (command.type === "general-animation" && (command.animation === "FUTURE_SIGHT_HIT" || command.animation === "DOOM_DESIRE_HIT") && sceneLag(segment) > 0) {
     // hit2 (lab etp1-futuresight-on): BattleScript_DoFutureAttackHit's effectivenesssound is the row before the hitanimation row (ROM 3030, hit command 3031 on both sides),
     // the animation command's last row; the hit command's own anchor (the controller lag) put it 7 rows late.
     const next = segment.commands[segment.commands.indexOf(command) + 1];
     if (next?.type === "hit-animation") {
       const song = effectivenessSong(segment, next.eventSequence);
       const pan = next.battler === 0 ? SE_PAN_PLAYER : SE_PAN_OPPONENT;
-      if (song !== null) scheduleAfter(FUTURE_SIGHT_HIT_COMMAND_FRAMES, () => playPannedSe(song.song, pan));
+      if (song !== null) scheduleAfter(command.animation === "DOOM_DESIRE_HIT" ? DOOM_DESIRE_HIT_COMMAND_FRAMES : FUTURE_SIGHT_HIT_COMMAND_FRAMES, () => playPannedSe(song.song, pan));
     }
     return;
   }
   if (command.type === "hit-animation") {
     const previous = segment.commands[segment.commands.indexOf(command) - 1];
-    if (previous?.type === "general-animation" && previous.animation === "FUTURE_SIGHT_HIT" && sceneLag(segment) > 0) return;
+    if (previous?.type === "general-animation" && (previous.animation === "FUTURE_SIGHT_HIT" || previous.animation === "DOOM_DESIRE_HIT") && sceneLag(segment) > 0) return;
     if (previous?.type === "move-animation" && ((previous.timing.bodyLeadFrames ?? 0) > 0 || leadlessTailBodyOwnsHitSe(previous, after))) return;
     if (previous?.type === "move-animation" && EXPLOSION_FAMILY_MOVE_IDS.has(previous.animation?.moveId ?? -1) && sceneLag(segment) > 0) return;
     const song = effectivenessSong(segment, command.eventSequence);
@@ -229,7 +229,7 @@ function followsFutureSightHit(segment: BattleResolutionSegment, faint: BattleRe
   for (let at = segment.commands.indexOf(faint) - 1; at > 0; at -= 1) {
     if (segment.commands[at]!.type !== "hit-animation") continue;
     const before = segment.commands[at - 1]!;
-    return before.type === "general-animation" && before.animation === "FUTURE_SIGHT_HIT";
+    return before.type === "general-animation" && (before.animation === "FUTURE_SIGHT_HIT" || before.animation === "DOOM_DESIRE_HIT");
   }
   return false;
 }

@@ -1563,7 +1563,7 @@ export const LIVE_MOVE_POST_ROWS = 2;
 // Sides whose pre rows are NOT proven to be the age-0 frame: idle lead N != 0 outside idle94's 40 static-lead moves, or N unknown.
 // hit1: Thunder Punch (9) left the list with its static lead (LIVE_MOVE_IDLE_LEAD_ROWS).
 export const LIVE_MOVE_NO_PRE_ROW_SIDES: ReadonlyMap<number, number> = new Map([
-  [20, 3], [48, 3], [53, 3], [104, 3], [105, 3], [157, 1], [185, 3], [208, 3], [223, 3], [227, 3], [235, 3],
+  [20, 3], [48, 3], [53, 3], [104, 3], [105, 3], [157, 1], [185, 3], [208, 3], [223, 3], [227, 3], [235, 3], [353, 3],
 ]);
 // Sides whose trail is -1 (production's last row is the ROM's first inactive row): the post rows repeat it.
 export const LIVE_MOVE_POST_ROW_SIDES: ReadonlyMap<number, number> = new Map([

@@ -315,6 +315,8 @@ export const WISH_HEAL_SCRIPT_AGE = 6;
 export const WISH_HEAL_MESSAGE_TAIL_LEAD = 5;
 /** hit2: the ROM's gAnimScriptActive rises 6 rows after the command (lab etp1-futuresight-on: rise 2865, command 2859; the first SE is script row 3, 2868), as Wish's 6. */
 export const FUTURE_SIGHT_HIT_SCRIPT_AGE = 6;
+/** dd1: General_DoomDesireHit, as Future Sight Hit's 6 plus 1 (lab dd1-dd-on: first SE script frame 73 = command + 80). */
+export const DOOM_DESIRE_HIT_SCRIPT_AGE = 7;
 export const FOCUS_BAND_SCRIPT_AGE = 0;
 /**
  * ing1 (docs/fcp1-frame-catcher-pictures.md): command age -> script frame of General_IngrainHeal. ROM (soundEventProbe lab on
@@ -432,6 +434,8 @@ export function emitGeneralAnimSounds(after: BattleResolutionPresentationState |
         emitOpsAt(generalVariant("General_WishHeal", command.battler), { attackerSide: side, targetSide: other }, elapsed - (WISH_HEAL_SCRIPT_AGE + lead), true);
       } else if (command.animation === "FUTURE_SIGHT_HIT") {
         emitOpsAt(generalVariant("General_FutureSightHit", command.battler), { attackerSide: side, targetSide: other }, elapsed - FUTURE_SIGHT_HIT_SCRIPT_AGE, true);
+      } else if (command.animation === "DOOM_DESIRE_HIT") {
+        emitOpsAt(generalVariant("General_DoomDesireHit", command.battler), { attackerSide: side, targetSide: other }, elapsed - DOOM_DESIRE_HIT_SCRIPT_AGE, true);
       } else if (command.animation === "FOCUS_BAND") {
         emitOpsAt(generalVariant("General_FocusBand", command.battler), { attackerSide: side, targetSide: other }, elapsed - FOCUS_BAND_SCRIPT_AGE - (command.timing.seGateFrames ?? 0), true);
       } else if (command.animation === "INGRAIN_HEAL") {
