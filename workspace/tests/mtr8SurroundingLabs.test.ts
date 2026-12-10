@@ -17,6 +17,8 @@ const { labBackedStage } = (await import(/* @vite-ignore */ appTracePath)) as {
 // is shifted by the hp bar length and is not timing evidence. Only the first hit's three SE rows (193 / 134 / 14, +0 in both orientations) are pinned; the ROM labs run 900 frames to record the later hits and the foe's Tackle.
 const MOVES: readonly { name: string; ids: readonly number[]; seeds: Readonly<Record<"player" | "opp", number>> }[] = [
   { name: "armthrust", ids: [193, 134, 14], seeds: { player: 0, opp: 0 } },
+  // Vital Throw (priority -1) moves second after the faster Lv25 side's Tackle: ROM 213 / 280 / 327 (player) and 214 / 281 / 328 (opp), and the faint prints (labCompare: PRINTS exact 4 / 4, SE exact 5, +0).
+  { name: "vitalthrow", ids: [122, 123, 14], seeds: { player: 0, opp: 2 } },
 ];
 
 function engineRows(lab: string, ids: readonly number[], seed: number): string[] {
