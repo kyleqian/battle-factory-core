@@ -902,6 +902,7 @@ import {
 } from "./meditate.ts";
 import { vineWhipAtAge, VINE_WHIP_IDLE_LEAD_ROWS, type VineWhipState } from "./vineWhip.ts";
 import { armThrustAtAge, ARM_THRUST_IDLE_LEAD_ROWS, type ArmThrustState } from "./armThrust.ts";
+import { vitalThrowAtAge, VITAL_THROW_IDLE_LEAD_ROWS, type VitalThrowState } from "./vitalThrow.ts";
 import { scratchAtAge, SCRATCH_IDLE_LEAD_ROWS, type ScratchState } from "./scratch.ts";
 import {
   cometPunchAtAge,
@@ -4383,6 +4384,13 @@ export interface SceneOnVineWhipConfig {
 }
 
 /** mtr8: Arm Thrust (292), a METRONOME-only body made live. */
+export interface SceneOnVitalThrowConfig {
+  readonly move: "VITAL_THROW";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+}
+
 export interface SceneOnArmThrustConfig {
   readonly move: "ARM_THRUST";
   readonly attacker: SceneOnPresentationBattler;
@@ -4776,6 +4784,7 @@ export type SceneOnMoveConfig =
   | SceneOnScratchConfig
   | SceneOnVineWhipConfig
   | SceneOnArmThrustConfig
+  | SceneOnVitalThrowConfig
   | SceneOnSharpenConfig
   | SceneOnMeditateConfig
   | SceneOnSlackOffConfig
@@ -6132,6 +6141,18 @@ export function sceneOnArmThrustView(state: SceneOnMovePresentationState): Scene
   return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...armThrustAtAge(state.age + ARM_THRUST_IDLE_LEAD_ROWS, state.config.attacker.geometry.side, state.config.moveTurn) };
 }
 
+/** mtr8: Vital Throw (292 -> 233), a METRONOME-only body made live. */
+export interface SceneOnVitalThrowView extends VitalThrowState {
+  readonly age: number;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+}
+
+export function sceneOnVitalThrowView(state: SceneOnMovePresentationState): SceneOnVitalThrowView {
+  if (state.config.move !== "VITAL_THROW") throw new Error(`expected VITAL_THROW presentation, got ${state.config.move}`);
+  return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...vitalThrowAtAge(state.age + VITAL_THROW_IDLE_LEAD_ROWS, state.config.attacker.geometry.side) };
+}
+
 export interface SceneOnVineWhipView extends VineWhipState {
   readonly age: number;
   readonly attacker: SceneOnPresentationBattler;
@@ -7072,6 +7093,7 @@ export function createSceneOnMovePresentation<
   | SceneOnScratchConfig
   | SceneOnVineWhipConfig
   | SceneOnArmThrustConfig
+  | SceneOnVitalThrowConfig
   | SceneOnSharpenConfig
   | SceneOnMeditateConfig
   | SceneOnSlackOffConfig

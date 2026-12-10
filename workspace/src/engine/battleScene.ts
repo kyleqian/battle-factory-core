@@ -704,6 +704,7 @@ import battleAnimFlyBallAsset from "../assets/gen/battle-anim-fly-ball.json" wit
 import battleAnimSmallEmberAsset from "../assets/gen/battle-anim-small-ember.json" with { type: "json" };
 import battleAnimFirePlumeAsset from "../assets/gen/battle-anim-fire-plume.json" with { type: "json" };
 import { ARM_THRUST_PLAYER_MATRIX } from "../animation/armThrust.ts";
+import { VITAL_THROW_HITSPLAT_MATRIX } from "../animation/vitalThrow.ts";
 import battleAnimHandsAndFeetAsset from "../assets/gen/battle-anim-hands-and-feet.json" with { type: "json" };
 import battleAnimIceCrystalsAsset from "../assets/gen/battle-anim-ice-crystals.json" with { type: "json" };
 import battleAnimIceCubeAsset from "../assets/gen/battle-anim-ice-cube.json" with { type: "json" };
@@ -1218,6 +1219,7 @@ import {
   sceneOnScratchView,
   sceneOnVineWhipView,
   sceneOnArmThrustView,
+  sceneOnVitalThrowView,
   sceneOnSharpenView,
   sceneOnMeditateView,
   sceneOnSlackOffView,
@@ -55391,6 +55393,41 @@ export function renderSceneOnMovePresentation(
         view.target.geometry.animationCenter.x + (view.attacker.geometry.side === "player" ? 1 : -1) * view.hitsplatDx,
         view.target.geometry.animationCenter.y,
         372, 0, 0, 372, 12, 8, false,
+      );
+    }
+    return;
+  }
+
+  if (state.config.move === "VITAL_THROW") {
+    // mtr8: live-field only (METRONOME-only body; no staged acceptance pair). monbg keeps the target visible as a BG copy tracking its x2.
+    if (!liveField) throw new Error("VITAL_THROW is a live-field presentation");
+    const view = sceneOnVitalThrowView(state);
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const targetIdle = view.target.geometry.side === "opponent"
+      ? sceneOnBattlerFrontIdleRest(view.target)
+      : { x2: 0, y2: 0 };
+    drawTileBg(fb, battleBg.static.tileset, battleBg.static.tilemap, battleBg.palette);
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    drawSpriteSheet(
+      fb, targetArt.tileset, targetArt.palette,
+      view.target.geometry.spriteCorner.x + (view.targetX2 ?? targetIdle.x2),
+      view.target.geometry.spriteCorner.y + targetIdle.y2,
+    );
+    const effectBackdrop = fb.slice();
+    drawSpriteSheet(
+      fb, attackerArt.tileset, attackerArt.palette,
+      view.attacker.geometry.spriteCorner.x + view.attackerX2,
+      view.attacker.geometry.spriteCorner.y + view.attackerY2,
+    );
+    if (view.hitsplat) {
+      drawSpriteSheetAffineRotateBlendedOverFb(
+        fb, effectBackdrop, battleAnimHitsplat.tileset, battleAnimHitsplat.palette,
+        view.target.geometry.animationCenter.x, view.target.geometry.animationCenter.y,
+        VITAL_THROW_HITSPLAT_MATRIX, 0, 0, VITAL_THROW_HITSPLAT_MATRIX, 12, 8, false,
       );
     }
     return;

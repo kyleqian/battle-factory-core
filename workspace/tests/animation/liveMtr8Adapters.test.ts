@@ -13,6 +13,7 @@ interface Mtr8Move { name: string; id: number; status: string; config: string; r
 const rowsFor = (move: Mtr8Move, attacker: 0 | 1): number => (typeof move.rows === "number" ? move.rows : move.rows[attacker]);
 const MOVES: readonly Mtr8Move[] = [
   { name: "armthrust", id: 292, status: "MOVE_ARM_THRUST", config: "ARM_THRUST", rows: 55 },
+  { name: "vitalthrow", id: 233, status: "MOVE_VITAL_THROW", config: "VITAL_THROW", rows: 111 },
 ];
 const hash = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 const request = (id: number, attacker: 0 | 1): BattleMoveAnimationRequest =>
