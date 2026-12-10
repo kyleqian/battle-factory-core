@@ -5089,6 +5089,13 @@ const CONFUSION_ENDED_SCRIPT = "BattleScript_MoveUsedIsConfusedNoMore";
 export const TWO_TURN_AFTER_CONFUSION_PRINT_ROWS = 68;
 /** cnf4: the foe's confusion-ended head that opens the turn (no MoveEnd before it): the head itself now sits on its ROM row (+10), so the gap to the used print owes 6 rows more (lab dig2-confend-dig-on, both scenes). */
 export const TWO_TURN_AFTER_FIRST_CONFUSION_PRINT_ROWS = 74;
+/**
+ * dig5b (Scene ON; lab dig5b-bp-dig-on, T2J s3431 d1 / d19): bodies with no BODY_LEAD_RULE whose rows are already the ROM's up to the MoveEnd, so a locked release after them owes no placeholder
+ * cover (twoTurnSecondPrintLead): Baton Pass (its switch chain runs `goto BattleScript_MoveEnd`; lab: the player's Dig release print ROM 980 after the foe's second Baton Pass, engine 981 = the turn's
+ * own -5 start + the 7 cover rows -> 974 + 7 lead; turn-1 body rows -1 / +0) and Future Sight (lab dig5b-fs-dig-on turn 1: print, SE 189 / 184 and the next print exact; T2J s3431 d19 release print
+ * ROM 816: the cover put it and every later row 7 late).
+ */
+const RELEASE_PREVIOUS_MODELLED_BODIES: ReadonlySet<number> = new Set([226, 248]);
 function previousActionBodyIsPlaceholder(events: readonly BattleKernelSemanticEvent[], index: number, restIsModelled = false): boolean {
   let i = index - 1;
   while (i >= 0 && events[i]!.provenance?.sourceLabel === "BattleScript_MoveEnd") i -= 1;
@@ -5098,7 +5105,7 @@ function previousActionBodyIsPlaceholder(events: readonly BattleKernelSemanticEv
     const payload = e.payload;
     if (payload.kind === "animation" && payload.animationId === "MOVE_ANIMATION") {
       const previousMove = battleMoveAnimationRequest(singlesBattler(payload.battler ?? -1, "two-turn previous body"), payload.target, payload.arguments).moveId;
-      return !(restIsModelled && previousMove === MOVE_REST) && !bodyLeadRuleApplies(previousMove);
+      return !(restIsModelled && (previousMove === MOVE_REST || RELEASE_PREVIOUS_MODELLED_BODIES.has(previousMove))) && !bodyLeadRuleApplies(previousMove);
     }
   }
   return false;
