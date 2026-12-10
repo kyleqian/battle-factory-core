@@ -305,6 +305,8 @@ export const LIVE_MOVE_ANIMATION_IDS = Object.freeze([
   1,
   // mtr4: Cut 15 (Aerial Ace's cutting slice and ShakeMon on the target; METRONOME-only, outside the Factory catalogue).
   15,
+  // dd1: Doom Desire 353 (grayscale target, darkened BG, attacker squeeze; METRONOME-reachable, outside the Factory catalogue).
+  353,
   // mtr4: Tackle 33 (the Double Slap body behind a horizontal lunge; METRONOME-only, outside the Factory catalogue).
   33,
   // mtr4: Strength 70 (Secret Power's Strength body, window [A, E]; METRONOME-only, outside the Factory catalogue).
@@ -490,6 +492,8 @@ export const LIVE_MOVE_OPPONENT_SHADOW_ROW: Readonly<Record<number, number>> = O
     1, 15, 30, 33, 40, 70,
     // stg107 (docs/stg107-struggle.md): Struggle's window starts at activation (elevated GOLBAT target: 200 px at age 0 otherwise).
     165,
+    // dd1 (issue142-shadow-rows.json): Doom Desire's window starts at the activation row.
+    353,
     // anchor4 batch (issue142-shadow-rows-extra.json): every window starts at activation (Earthquake: age 0 is the activation frame).
     89, 90, 152, 345, 60, 133,
     // next5 (issue142-shadow-rows-extra.json): Glare/Teeter Dance/Soft-Boiled windows start at activation;
@@ -1403,6 +1407,7 @@ function liveMoveAnimationDurationOf(
     case 40: return 113; // mtr4: Poison Sting, window [A, E] (script length 112 + 1).
     case 30: return 61; // mtr4: Horn Attack, window [A, E] (script length 60 + 1).
     case 15: return 43; // mtr4: Cut, window [A, E].
+    case 353: return 98; // dd1: Doom Desire use, window [A, E].
     case 3: case 1: return 34; // Double Slap per-hit accepted window (mtr4: Pound's body is the same 34 rows).
     case 4: case 167: return 37; // Comet Punch / Triple Kick per-hit accepted window.
     case 156: return REST_FRAME_COUNT;
@@ -2479,6 +2484,7 @@ export function liveMoveAnimationPresentationProven(
     case 154: config = { move: "FURY_SWIPES", attacker, target, fieldProfile }; break;
     case 3: config = { move: "DOUBLE_SLAP", attacker, target, fieldProfile, moveTurn: request.turn }; break;
     case 15: config = { move: "CUT", attacker, target, fieldProfile }; break;
+    case 353: config = { move: "DOOM_DESIRE", attacker, target, fieldProfile }; break;
     case 33: config = { move: "DOUBLE_SLAP", attacker, target, fieldProfile, moveTurn: 0, tackle: true }; break;
     case 1: config = { move: "DOUBLE_SLAP", attacker, target, fieldProfile, moveTurn: 0, hitOffsetX: 0 }; break;
     case 4:

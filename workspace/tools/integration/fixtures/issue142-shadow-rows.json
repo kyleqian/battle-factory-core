@@ -2,10 +2,10 @@
  "schema": "issue142-shadow-rows/v1",
  "generated": "tools/integration/issue142ShadowRows.ts",
  "summary": {
-  "rows": 266,
+  "rows": 268,
   "needsFix": 128,
   "wronglyDrawn": 6,
-  "alreadyCorrect": 52,
+  "alreadyCorrect": 54,
   "notInWindow": 86,
   "unresolved": 0,
   "needsFixIds": [
@@ -10718,6 +10718,74 @@
     "windowKind": "denseWindow",
     "body": "normal",
     "added": "mtr4: Jump_Kick joins the table"
+   }
+  },
+  {
+   "id": 353,
+   "move": "DOOM_DESIRE",
+   "orientation": "player",
+   "duration": 98,
+   "activationFrame": 66,
+   "windowStart": 66,
+   "ageOffset": 0,
+   "shadowRow": 0,
+   "inWindow": true,
+   "offsetWindowStartMinusActivation": 0,
+   "drawnRows": [
+    [
+     0,
+     200
+    ]
+   ],
+   "partialRows": [],
+   "currentlyDrawn": true,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/doomdesire-player-surskit-opponent-onix.json",
+    "activation": "dd1 (docs/aud251-s11-scoreboard-refresh.md \"dd1\"): window starts at the activation row (age 0)",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "dd1: Doom_Desire joins the table"
+   }
+  },
+  {
+   "id": 353,
+   "move": "DOOM_DESIRE",
+   "orientation": "opponent",
+   "duration": 98,
+   "activationFrame": 70,
+   "windowStart": 70,
+   "ageOffset": 0,
+   "shadowRow": 0,
+   "inWindow": true,
+   "offsetWindowStartMinusActivation": 0,
+   "drawnRows": [
+    [
+     0,
+     200
+    ]
+   ],
+   "partialRows": [],
+   "currentlyDrawn": true,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/doomdesire-opponent-surskit-player-onix.json",
+    "activation": "dd1 (docs/aud251-s11-scoreboard-refresh.md \"dd1\"): window starts at the activation row (age 0)",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "dd1: Doom_Desire joins the table"
    }
   }
  ]

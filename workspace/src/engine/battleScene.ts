@@ -9,6 +9,7 @@ import { statsChangeParams, statsChangeRow } from "../animation/statsChange.ts";
 import { liveStatusAnimationRow, type LiveStatusAnimationSprite } from "../animation/statusAnimation.ts";
 import { focusPunchSetUpDisplayRow } from "../animation/focusPunchSetUp.ts";
 import { wishHealRowAtAge } from "../animation/wishHeal.ts";
+import { doomDesireHitAtAge } from "../animation/doomDesireHit.ts";
 import { ingrainHealAtCommandAge } from "../animation/ingrainHeal.ts";
 import { turnTrapBindWrapAtAge } from "../animation/turnTrapBindWrap.ts";
 import { turnTrapBranchOf } from "./turnTrapBranch.ts";
@@ -1208,6 +1209,7 @@ import {
   sceneOnTripleKickView,
   sceneOnDoubleSlapView,
   sceneOnCutView,
+  sceneOnDoomDesireView,
   sceneOnCometPunchView,
   sceneOnThrashView,
   sceneOnThrashDisplayedTargetOffset,
@@ -8210,6 +8212,8 @@ export type GeneralAnimationRenderView = Readonly<{
   ingrainHeal?: NonNullable<ReturnType<typeof ingrainHealAtCommandAge>>;
   /** trp1: General_TurnTrap's Status_BindWrap tendrils (src/animation/turnTrapBindWrap.ts), drawn over the battlers. */
   turnTrapBindWrap?: ReturnType<typeof turnTrapBindWrapAtAge>;
+  /** dd1: General_DoomDesireHit's white BG blend, BG1 light beam, target shake and explosions (doomDesireHit.ts). */
+  doomDesireHit?: ReturnType<typeof doomDesireHitAtAge>;
   /** wsh2: General_FutureSightHit's psychic BG and the target's alpha-blended scale + shake (futureSightHit.ts). */
   futureSightHit?: Readonly<{
     row: ReturnType<typeof futureSightHitRowAtAge>;
@@ -8243,6 +8247,7 @@ export function generalAnimationRenderView(view: BattleResolutionPresentationRen
   if (effect?.type === "general-animation" && effect.animation === "TURN_TRAP") return turnTrapRenderView(view, effect);
   if (effect?.type === "general-animation" && (effect.animation === "ITEM_KNOCKOFF" || effect.animation === "ITEM_STEAL")) return itemKnockoffRenderView(view, effect);
   if (effect?.type === "general-animation" && effect.animation === "FUTURE_SIGHT_HIT") return futureSightHitRenderView(view, effect);
+  if (effect?.type === "general-animation" && effect.animation === "DOOM_DESIRE_HIT") return doomDesireHitRenderView(view, effect);
   if (effect?.type !== "general-animation" || effect.animation !== "FOCUS_PUNCH_SETUP") return null;
   if (effect.age < 0) return null;
   const side = effect.battler === 0 ? "player" as const : "opponent" as const;
@@ -8488,6 +8493,40 @@ function itemKnockoffRenderView(
     sprites: Object.freeze([]),
     ...(bag === null ? {} : { itemKnockoff: bag }),
     ...(bag !== null && effect.animation === "ITEM_STEAL" && side === "player" ? { itemKnockoffBehindPlayer: true as const } : {}),
+  });
+}
+
+/**
+ * dd1: B_ANIM_DOOM_DESIRE_HIT's General_DoomDesireHit over the field as it is (src/animation/doomDesireHit.ts): the BG palettes fade to white,
+ * the BG1 light beam crosses the target, the target (the other side from the Doom Desire user's slot) shakes in place and five explosions
+ * burst on it. The opponent stands at its tracked front idle rest and its elevated shadow hides while the script runs (as wsh2's Future Sight).
+ */
+function doomDesireHitRenderView(
+  view: BattleResolutionPresentationRenderView,
+  effect: Extract<NonNullable<BattleResolutionPresentationRenderView["effect"]>, { type: "general-animation" }>,
+): GeneralAnimationRenderView | null {
+  if (effect.age < 0) return null;
+  const userSide = effect.battler === 0 ? "player" as const : "opponent" as const;
+  const targetSide = userSide === "player" ? "opponent" as const : "player" as const;
+  const center = liveBattlerAnchors(targetSide, view.fieldArt).battlePositionCenter;
+  const state = doomDesireHitAtAge(effect.age, userSide, center);
+  const rest = effect.battlerX2Input === undefined
+    ? { x2: 0, y2: 0 }
+    : liveBattlerAnchors("opponent", view.fieldArt, effect.battlerX2Input).frontIdleRest;
+  const place = (at: "player" | "opponent") => {
+    const art = view.fieldArt[at];
+    const base = at === "opponent" ? rest : { x2: 0, y2: 0 };
+    const x2 = base.x2 + (at === targetSide ? state.targetX2 : 0);
+    if (x2 === 0 && base.y2 === 0) return art;
+    return Object.freeze({ ...art, origin: Object.freeze({ x: art.origin.x + x2, y: art.origin.y + base.y2 }) });
+  };
+  const player = place("player"), opponent = place("opponent");
+  const fieldArt = player === view.fieldArt.player && opponent === view.fieldArt.opponent
+    ? view.fieldArt : Object.freeze({ ...view.fieldArt, player, opponent });
+  return Object.freeze({
+    view: Object.freeze({ ...view, fieldArt, postBodyShadowHidden: view.postBodyShadowHidden || userSide === "opponent" || targetSide === "opponent" }),
+    sprites: Object.freeze([]),
+    doomDesireHit: state,
   });
 }
 
@@ -55147,6 +55186,52 @@ export function renderSceneOnMovePresentation(
     return;
   }
 
+  if (state.config.move === "DOOM_DESIRE") {
+    if (!liveField) throw new Error("DOOM_DESIRE is a live-field presentation");
+    const view = sceneOnDoomDesireView(state);
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const targetIdle = view.target.geometry.side === "opponent"
+      ? sceneOnBattlerFrontIdleRest(view.target)
+      : { x2: 0, y2: 0 };
+    const bgPalette = view.bgBlackCoefficient === 0
+      ? battleBg.palette
+      : blendPaletteBanksToward(battleBg.palette, { r: 0, g: 0, b: 0 }, view.bgBlackCoefficient);
+    drawTileBg(fb, battleBg.static.tileset, battleBg.static.tilemap, bgPalette);
+    drawSpriteSheet(
+      fb,
+      targetArt.tileset,
+      view.targetGrayscale ? grayscalePalette(targetArt.palette) : targetArt.palette,
+      view.target.geometry.spriteCorner.x + targetIdle.x2,
+      view.target.geometry.spriteCorner.y + targetIdle.y2,
+    );
+    drawSpriteSheet(
+      fb,
+      attackerArt.tileset,
+      attackerArt.palette,
+      view.attacker.geometry.spriteCorner.x,
+      view.attacker.geometry.spriteCorner.y,
+    );
+    if (view.attackerScale.active) {
+      // monbg's frozen attacker copy stays beneath; the squeezed OBJ (objMode 1, setalpha 8, 8) blends over it.
+      drawSpriteSheetAffineStretchTintedBlend(
+        fb,
+        attackerArt.tileset,
+        attackerArt.palette,
+        view.attacker.geometry.spriteCorner.x,
+        view.attacker.geometry.spriteCorner.y,
+        view.attackerScale.xScale,
+        view.attackerScale.yScale,
+        { r: 255, g: 255, b: 255 },
+        0,
+        8,
+        8,
+        true,
+      );
+    }
+    return;
+  }
+
   if (state.config.move === "DOUBLE_SLAP") {
     const view = sceneOnDoubleSlapView(state);
     const displayed = sceneOnDoubleSlapView({ ...state, age: state.age - 1 });
@@ -56407,7 +56492,9 @@ export function renderBattleResolutionSceneOffView(
   // battleBg.palette row 2 = hardware bank 4 is outside the mask and stays.
   const midBattleFade = view.midBattleSwitchFade;
   const fadedFieldPalette = midBattleFade === null
-    ? generalAnimation?.wishHeal && generalAnimation.wishHeal.row.bgBlackCoeff > 0
+    ? generalAnimation?.doomDesireHit && generalAnimation.doomDesireHit.bgWhiteY > 0
+      ? blendPaletteBanksToward(battleBg.palette, { r: 255, g: 255, b: 255 }, generalAnimation.doomDesireHit.bgWhiteY)
+      : generalAnimation?.wishHeal && generalAnimation.wishHeal.row.bgBlackCoeff > 0
       ? blendPaletteBanksToward(battleBg.palette, { r: 0, g: 0, b: 0 }, generalAnimation.wishHeal.row.bgBlackCoeff)
       // ing1: General_IngrainHeal's simple_palette_blend F_PAL_BG toward RGB(13, 31, 12) (0x33ED -> (107, 255, 99)), as Move_ABSORB's.
       : generalAnimation?.ingrainHeal && generalAnimation.ingrainHeal.bgPaletteBlendY > 0
@@ -56508,6 +56595,10 @@ export function renderBattleResolutionSceneOffView(
   }
   // sad133: the status animation's priority-3 OAM (the confusion ducks' far half) behind the battlers.
   for (const sprite of statusAnimation?.sprites ?? []) if (sprite.behindBattlers) drawStatusAnimationSprite(fb, sprite);
+  // dd1: the explosions (subpriority behind the battlers) sit under both battler sprites; the BG1 beam below blends over the lot.
+  for (const explosion of [...(generalAnimation?.doomDesireHit?.explosions ?? [])].sort((a, b) => a.y - b.y || b.spawnIndex - a.spawnIndex)) {
+    drawSpriteSheet(fb, subTileset(selfDestructArt.explosion.tileset, explosion.frame * 4, 4), selfDestructArt.explosion.palette, explosion.x - 16, explosion.y - 16);
+  }
   if (view.visibility.opponent.sprite) {
     // ISSUES #147: the ordinary field draws an elevated opponent at the same
     // elevated origin and with the same generated shadow as the command menu
@@ -56649,6 +56740,31 @@ export function renderBattleResolutionSceneOffView(
       fb, subTileset(tendrilsArt.tendrils.tileset, tendril.frame * 4, 4), tendrilsArt.tendrils.palette, tendril.x, tendril.y,
       tendril.pa, 0, 0, tendril.pd, undefined, false,
     );
+  }
+  if (generalAnimation?.doomDesireHit) {
+    const { beam } = generalAnimation.doomDesireHit;
+    if (beam.active) {
+      // AnimTask_DoomDesireLightBeam: BG1 (priority 1, over the priority-2 battlers, under the OBJ healthboxes) in alpha 3 / evb.
+      const mask = morningSunArt.lightBeam;
+      for (let sy = 0; sy < 160; sy += 1) {
+        for (let sx = 0; sx < 240; sx += 1) {
+          const mx = (sx + beam.hofs) & 255;
+          const my = sy & 255;
+          const entry = mask.tilemap.entries[(my >> 3) * mask.tilemap.width + (mx >> 3)];
+          if (!entry) continue;
+          const tile = mask.tileset.tiles[entry.tile];
+          if (!tile) continue;
+          const index = tile[(entry.vFlip ? 7 - (my & 7) : my & 7) * 8 + (entry.hFlip ? 7 - (mx & 7) : mx & 7)]!;
+          if (index === 0) continue;
+          const color = mask.palette[index];
+          if (!color) continue;
+          const o = (sy * 240 + sx) * 4;
+          fb[o] = blendChannel(color.r, fb[o]!, 3, beam.evb);
+          fb[o + 1] = blendChannel(color.g, fb[o + 1]!, 3, beam.evb);
+          fb[o + 2] = blendChannel(color.b, fb[o + 2]!, 3, beam.evb);
+        }
+      }
+    }
   }
   if (generalAnimation?.wishHeal) {
     const { row, center, opponent } = generalAnimation.wishHeal;

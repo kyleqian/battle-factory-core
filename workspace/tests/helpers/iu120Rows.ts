@@ -12,7 +12,7 @@ export const IU120_PRE_ROWS = 3;
 export const IU120_POST_ROWS = 2;
 // hit1: Thunder Punch (9) left the masks with its static 10-row lead (LAND97_LEAD_ROWS).
 export const IU120_NO_PRE_ROW_SIDES: ReadonlyMap<number, number> = new Map([
-  [20, 3], [48, 3], [53, 3], [104, 3], [105, 3], [157, 1], [185, 3], [208, 3], [223, 3], [227, 3], [235, 3],
+  [20, 3], [48, 3], [53, 3], [104, 3], [105, 3], [157, 1], [185, 3], [208, 3], [223, 3], [227, 3], [235, 3], [353, 3],
 ]);
 /**
  * hit1 (docs/hit1-move-hit-timing.md): the test-side copy of Cmd_end's IsSEPlaying rows (production: liveMoveEndSeWaitRows) of the ordinary

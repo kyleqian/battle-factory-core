@@ -1,0 +1,186 @@
+{
+ "schema": "dd1-doomdesire-hit-receipt/v1",
+ "note": "General_DoomDesireHit (B_ANIM_DOOM_DESIRE_HIT) through the live Scene ON renderer: two fresh compare runs per orientation, per-frame residual pixels vs the ROM framebuffer. The opponent-target lab (dd1-dd-on) masks the foe's idle-bounce box (163,41,190,71): the compare route has no x2 history, the same pre-existing residual as wsh2.",
+ "dd1-hit-dense-on": {
+  "trace": "tools/compare/traces/dd1-hit-dense-on.json",
+  "mask": [
+   163,
+   41,
+   190,
+   71
+  ],
+  "frames": 250,
+  "firstFrame": 2062,
+  "lastFrame": 2311,
+  "exactFrames": 212,
+  "residualFrames": [
+   [
+    2201,
+    119
+   ],
+   [
+    2202,
+    119
+   ],
+   [
+    2203,
+    160
+   ],
+   [
+    2204,
+    160
+   ],
+   [
+    2205,
+    119
+   ],
+   [
+    2206,
+    119
+   ],
+   [
+    2207,
+    162
+   ],
+   [
+    2208,
+    162
+   ],
+   [
+    2209,
+    119
+   ],
+   [
+    2210,
+    119
+   ],
+   [
+    2211,
+    160
+   ],
+   [
+    2212,
+    160
+   ],
+   [
+    2213,
+    119
+   ],
+   [
+    2214,
+    119
+   ],
+   [
+    2215,
+    160
+   ],
+   [
+    2216,
+    160
+   ],
+   [
+    2217,
+    124
+   ],
+   [
+    2218,
+    124
+   ],
+   [
+    2219,
+    160
+   ],
+   [
+    2220,
+    160
+   ],
+   [
+    2221,
+    119
+   ],
+   [
+    2222,
+    119
+   ],
+   [
+    2223,
+    160
+   ],
+   [
+    2224,
+    160
+   ],
+   [
+    2225,
+    119
+   ],
+   [
+    2226,
+    120
+   ],
+   [
+    2227,
+    160
+   ],
+   [
+    2228,
+    160
+   ],
+   [
+    2229,
+    120
+   ],
+   [
+    2230,
+    120
+   ],
+   [
+    2231,
+    160
+   ],
+   [
+    2232,
+    160
+   ],
+   [
+    2233,
+    119
+   ],
+   [
+    2234,
+    119
+   ],
+   [
+    2235,
+    167
+   ],
+   [
+    2236,
+    167
+   ],
+   [
+    2237,
+    119
+   ],
+   [
+    2238,
+    119
+   ]
+  ],
+  "freshRuns": 2,
+  "digest": "a1c5bbe978e0ceb386168993cc189ee775aecad3188edd175225d0c11a3dfb95",
+  "identical": true
+ },
+ "dd1-hit-dense-opp-on": {
+  "trace": "tools/compare/traces/dd1-hit-dense-opp-on.json",
+  "mask": null,
+  "frames": 250,
+  "firstFrame": 2062,
+  "lastFrame": 2311,
+  "exactFrames": 250,
+  "residualFrames": [],
+  "freshRuns": 2,
+  "digest": "8b32ba0ef28011f04c1a69190d08af83735c796de2065452682bf97479fdde2f",
+  "identical": true
+ }
+}

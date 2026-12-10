@@ -8,7 +8,7 @@ import { liveView, type Fixture } from "../../tools/integration/liveAdapterFrame
 
 // mtr4: METRONOME-only live bodies outside the historical 276. Dense ROM proof per move: tools/integration/fixtures/mtr4-<name>-live-receipt.json
 // (every row 0 px, both orientations, two fresh runs each).
-interface Mtr4Move { name: string; id: number; status: string; config: string; rows: number }
+interface Mtr4Move { name: string; id: number; status: string; config: string; rows: number; receipt?: string }
 const MOVES: readonly Mtr4Move[] = [
   { name: "pound", id: 1, status: "MOVE_POUND", config: "DOUBLE_SLAP", rows: 34 },
   { name: "strength", id: 70, status: "MOVE_STRENGTH", config: "SECRET_POWER", rows: 102 },
@@ -19,13 +19,14 @@ const MOVES: readonly Mtr4Move[] = [
   { name: "poisonsting", id: 40, status: "MOVE_POISON_STING", config: "POISON_STING", rows: 113 },
   { name: "poisonpowder", id: 77, status: "MOVE_POISON_POWDER", config: "SLEEP_POWDER", rows: 190 },
   { name: "jumpkick", id: 26, status: "MOVE_JUMP_KICK", config: "HI_JUMP_KICK", rows: 44 },
+  { name: "doomdesire", id: 353, status: "MOVE_DOOM_DESIRE", config: "DOOM_DESIRE", rows: 98, receipt: "dd1-doomdesire" },
 ];
 const hash = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 const request = (id: number, attacker: 0 | 1): BattleMoveAnimationRequest =>
   ({ moveId: id, attacker, target: 1 - attacker, turn: 0, power: 40, damage: 20, friendship: 70, multihit: 0 }) as never;
 
 describe.each(MOVES)("mtr4 live $name ($id) body adapter", (move) => {
-  const receipt = JSON.parse(readFileSync(`tools/integration/fixtures/mtr4-${move.name}-live-receipt.json`, "utf8"));
+  const receipt = JSON.parse(readFileSync(`tools/integration/fixtures/${move.receipt ?? `mtr4-${move.name}`}-live-receipt.json`, "utf8"));
   const FIXTURES = Object.keys(receipt).filter((k) => k.endsWith(".json"));
 
   it("is registered, has the receipted duration on both sides and an outside-catalogue status entry", () => {

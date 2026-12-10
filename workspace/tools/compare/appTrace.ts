@@ -2565,6 +2565,7 @@ export const APP_STAGES: Readonly<Record<string, AppStage>> = {
   "wsh1b-wishsub-on": (state) => wsh1bWishDigStage(state, "wsh1b-wishsub-on", "on", 164),
   "wsh2-fb-opp-on": (state) => wsh2OppStage(state, "wsh2-fb-opp-on", 50, 20, 69, 196, 2),
   "wsh2-fs-opp-on": (state) => wsh2OppStage(state, "wsh2-fs-opp-on", 25, 50, 248, 0, 2),
+  "dd1-dd-opp-on": (state) => wsh2OppStage(state, "dd1-dd-opp-on", 25, 50, 353, 0, 2),
   "wsh2-wish-opp-on": (state) => aud241bStage(state, "wsh2-wish-opp-on", "on", 12, 50, 69, undefined, false, 273),
   // ing1 (docs/fcp1-frame-catcher-pictures.md): the wsh1 / wsh2 Wish windows with INGRAIN (275) in place of Wish: the Lv50 Rattata roots,
   // the Lv12 one's Seismic Toss hurts it, and the end of the turn heals it (BattleScript_IngrainTurnHeal).
@@ -2573,6 +2574,7 @@ export const APP_STAGES: Readonly<Record<string, AppStage>> = {
   "ing1-opp-on": (state) => aud241bStage(state, "ing1-opp-on", "on", 12, 50, 69, undefined, false, 275),
   "wsh1-fb-on": (state) => wsh1Stage(state, "wsh1-fb-on", "on", 20, 50, 69, 196, 2),
   "wsh1-fs-on": (state) => wsh1Stage(state, "wsh1-fs-on", "on", 50, 25, 248, 0, 2),
+  "dd1-dd-on": (state) => wsh1Stage(state, "dd1-dd-on", "on", 50, 25, 353, 0, 5),
   "wsh1-fs-off": (state) => wsh1Stage(state, "wsh1-fs-off", "off", 50, 25, 248, 0, 2),
   "wsh1-fb-off": (state) => wsh1Stage(state, "wsh1-fb-off", "off", 20, 50, 69, 196, 2),
   "aud242k-safeguard-player-on": (state) => aud241bStage(state, "aud242k-safeguard-player-on", "on", 50, 12, 219, undefined, false, 69),

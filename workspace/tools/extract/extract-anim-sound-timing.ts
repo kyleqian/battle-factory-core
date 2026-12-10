@@ -249,7 +249,7 @@ const INSTANT_STRAIGHT_LINE: readonly string[] = [
 const INSTANT_HAND_AUDITED: readonly string[] = [
   "AnimTask_CopyPalFadedToUnfaded", "AnimTask_CopyPalUnfadedFromBackup", "AnimTask_CopyPalUnfadedToBackup", "AnimTask_FreeMusicNotesPals",
   "AnimTask_LoadMusicNotesPals", "AnimTask_MusicNotesClearRainbowBlend", "AnimTask_MusicNotesRainbowBlend", "AnimTask_SetAllNonAttackersInvisiblity",
-  "AnimTask_SporeDoubleBattle", "AnimTask_StartSlidingBg", "AnimTask_PositionFissureBgOnBattler",
+  "AnimTask_SporeDoubleBattle", "AnimTask_StartSlidingBg", "AnimTask_PositionFissureBgOnBattler", "GetIsDoomDesireHitTurn",
 ];
 const INSTANT_TASKS = new Set<string>([...INSTANT_STRAIGHT_LINE, ...INSTANT_HAND_AUDITED]);
 function auditInstantTasks(): void {
@@ -1375,6 +1375,8 @@ function lifetimeOf(cmd: Command, attackerSide: number, pic: PicContext, rollout
   // (sprite.c:1055-1112, 1165-1178); AnimSpriteOnMonPos sees affineAnimEnded in call 32: gone 31 ticks after F.
   if (sprite("gThinRingExpandingSpriteTemplate") || sprite("gBlendThinRingExpandingSpriteTemplate")) return { exact: 31 };
   // AnimTask_InvertScreenColor (battle_anim_normal.c:759-778) inverts the palette buffer and destroys itself in the creating step: net 0 in gAnimVisualTaskCount (exact -1).
+  // dd1: set_grayscale_pal / set_original_pal expand to AnimTask_SetGrayscaleOrOriginalPal (battle_anim_dark.c:939-990): one switch / if, then DestroyAnimVisualTask in the creating step.
+  if (op === "set_grayscale_pal" || op === "set_original_pal") return { exact: -1 };
   if (op === "invert_screen_color" || (op === "createvisualtask" && args[0] === "AnimTask_InvertScreenColor")) return { exact: -1 };
 
   return null;

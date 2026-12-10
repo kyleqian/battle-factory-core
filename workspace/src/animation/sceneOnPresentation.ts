@@ -890,6 +890,7 @@ import {
   type DoubleSlapState,
 } from "./doubleSlap.ts";
 import { cutAtDisplayAge, type CutState } from "./cut.ts";
+import { doomDesireAtDisplayAge, type DoomDesireState } from "./doomDesire.ts";
 import {
   cometPunchAtAge,
   type CometPunchMoveTurn,
@@ -4331,6 +4332,14 @@ export interface SceneOnCutConfig {
   readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
 }
 
+/** dd1: Doom Desire (353) use animation, a METRONOME-reachable body made live. */
+export interface SceneOnDoomDesireConfig {
+  readonly move: "DOOM_DESIRE";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+}
+
 /** The real multi-hit controller supplies moveTurn; this seam only selects its visual branch. */
 export interface SceneOnDoubleSlapConfig {
   readonly move: "DOUBLE_SLAP";
@@ -4687,6 +4696,7 @@ export type SceneOnMoveConfig =
   | SceneOnTripleKickConfig
   | SceneOnDoubleSlapConfig
   | SceneOnCutConfig
+  | SceneOnDoomDesireConfig
   | SceneOnCometPunchConfig
   | SceneOnCrabHammerConfig
   | SceneOnDoubleEdgeConfig
@@ -5974,6 +5984,12 @@ export interface SceneOnCutView extends CutState {
   readonly target: SceneOnPresentationBattler;
 }
 
+export interface SceneOnDoomDesireView extends DoomDesireState {
+  readonly age: number;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+}
+
 export interface SceneOnDoubleSlapView extends DoubleSlapState {
   readonly age: number;
   readonly attacker: SceneOnPresentationBattler;
@@ -6875,6 +6891,7 @@ export function createSceneOnMovePresentation<
   | SceneOnTripleKickConfig
   | SceneOnDoubleSlapConfig
   | SceneOnCutConfig
+  | SceneOnDoomDesireConfig
   | SceneOnCometPunchConfig
   | SceneOnCrabHammerConfig
   | SceneOnDoubleEdgeConfig
@@ -11697,6 +11714,11 @@ export function sceneOnTripleKickView(
 export function sceneOnCutView(state: SceneOnMovePresentationState): SceneOnCutView {
   if (state.config.move !== "CUT") throw new Error(`expected CUT presentation, got ${state.config.move}`);
   return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...cutAtDisplayAge(state.age) };
+}
+
+export function sceneOnDoomDesireView(state: SceneOnMovePresentationState): SceneOnDoomDesireView {
+  if (state.config.move !== "DOOM_DESIRE") throw new Error(`expected DOOM_DESIRE presentation, got ${state.config.move}`);
+  return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...doomDesireAtDisplayAge(state.age) };
 }
 
 export function sceneOnDoubleSlapView(
