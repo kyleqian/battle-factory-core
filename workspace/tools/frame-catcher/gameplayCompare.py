@@ -108,7 +108,7 @@ def block(res, text_line=None):
         L += [f"Messages: {text_line}", ""]
     L += [f"Compared at every battle action menu ({res['compared']} of ours {res['engineMenus']} / ROM {res['romMenus']}): both active battlers' species, HP, speed, "
           "stat stages, status1, four moves, PP, held item; both whole parties (bench included) in order: personality, species, HP, status1, held item, moves, PP; "
-          f"the RNG at the turn's start ({res['rngCompared']} turns compared, {res['rngForced']} first turns forced equal by the driver).", ""]
+          f"the RNG at the turn's start ({res['rngCompared']} menus compared; {res['rngForced']} menus in a battle's first turn are not, the driver sets that RNG).", ""]
     for f in res["battles"]:
         L.append(f"- battle {f['battle']}, menu #{f['menu']} (ours frame {f['oursFrame']} / ROM frame {f['romFrame']}): "
                  + "; ".join(f"{d['path']} ours {d['ours']} / ROM {d['rom']}" for d in f["differences"][:12]))
