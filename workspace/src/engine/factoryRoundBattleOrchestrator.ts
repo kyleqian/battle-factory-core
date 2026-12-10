@@ -1985,13 +1985,8 @@ function driveTrainerBoundary(
   let nextBattle = transition.state;
   let nextHistory = history;
   let events = appendDriveEvents([], transition.events);
-  // dig5: a turn whose both slots were locked has no trainer boundary of its own, so the submit already ran it to the NEXT turn's foe command; the
-  // loop below would run that turn into the same segment (no turn-end hold or locked handoff between them). Keep it a separate locked continuation.
-  const completedTurnBeforeLoop = options.stopAtFollowupTrainerBoundary === true && state.battle !== null
-    && nextBattle.rules.rulesContext.battleTurnCounter > state.battle.rules.rulesContext.battleTurnCounter;
   while (
-    !completedTurnBeforeLoop
-    && nextBattle.boundary.kind === "decision-required"
+    nextBattle.boundary.kind === "decision-required"
     && nextBattle.boundary.request.kind === "command"
     && nextBattle.boundary.request.side === "trainer"
   ) {
