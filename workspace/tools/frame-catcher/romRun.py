@@ -56,6 +56,7 @@ SPECIES_INFO_SIZE, SPECIES_GENDER_RATIO, SPECIES_ABILITY_2 = 28, 0x10, 0x17  # s
 
 FUNCS = {  # name -> object file of the copy we want (None = the only one)
     "HandleInputChooseAction": "src/battle_controller_player.o", "HandleInputChooseMove": "src/battle_controller_player.o",
+    "HandleMoveSwitching": "src/battle_controller_player.o",
     "BattleMainCB2": None, "HandleTurnActionSelectionState": None, "TryDoEventsBeforeFirstTurn": None,
     "Task_BattleTransition": "src/battle_transition.o", "GetSpecialBattleTransition": None, "FillFactoryTrainerParty": None,
     "Task_StartBattleAfterTransition": None, "Random": None,
@@ -349,7 +350,9 @@ class Rom:
             func = self.u32(self.s["gBattlerControllerFuncs"]) & ~1
             if func == self.f["HandleInputChooseAction"]:
                 return "battle.action", str(self.u8(self.s["gActionSelectionCursor"]))
-            if func == self.f["HandleInputChooseMove"]:
+            # SELECT's "Switch which?" (HandleMoveSwitching) is still the engine's fight menu, whose cursor is the source slot (fcl1:
+            # without it the driver took the 7 frames of the switch for a closed menu and played the next turn's presses here)
+            if func in (self.f["HandleInputChooseMove"], self.f["HandleMoveSwitching"]):
                 return "battle.fight", str(self.u8(self.s["gMoveSelectionCursor"]))
         return None
 
