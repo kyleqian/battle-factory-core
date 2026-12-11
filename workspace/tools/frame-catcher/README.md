@@ -47,6 +47,31 @@ Look at any frames of a kept run: `python3 tools/frame-catcher/peek.py RUNDIR ou
 Time: about 1 to 2 minutes per two-battle trace (engine 10 to 35 s, ROM 40 to 80 s, compare 10 to 30 s); Kyle's 50,000-frame live
 round takes about 2 minutes. Five traces at once (`JOBS=5`) take as long as the slowest one. First findings: `docs/frame-catcher-2026-11-20.md`.
 
+## Live-game deliveries (lvb1)
+
+The top layer hands over real players' games now and then as `.integration/evidence/live-traces/<date>/` (the traces and a `manifest.json` that
+maps each game's build stamp to its core commit). One command plays the lot (fcl1 / fcl2 did it by hand for 2026-12-09):
+
+```sh
+nice -n 10 tools/frame-catcher/liveBatch.sh DELIVERY_DIR OUT_DIR [--jobs N] [--exports DIR] [--only ID...]
+```
+
+- Per core commit it makes (or reuses, when `exports/<commit>/workspace/` already holds `src/`, `package.json` and a working `node_modules`)
+  one export in `OUT_DIR/exports/<commit>/`: the `git archive <commit> workspace/src workspace/package.json` of the recipe above, with this
+  workspace's `node_modules` linked. A commit that is not in git stops the batch before anything runs (it names the commits). `--exports DIR`
+  looks for (and makes) the exports there instead, e.g. to share them between deliveries.
+- Then `run.sh` plays each commit's games on its own export (`GAME=`, `JOBS=N`, default 2; gameplay and text checks on), one commit after
+  the other. Runs: `OUT_DIR/runs/<commit>/<id>/` (report.md, gameplay.json, ...) and `runs/<commit>/summary.md`; the log of each commit:
+  `OUT_DIR/logs/<commit>.log`. A failing commit group does not stop the others; its games show as NOT RUN.
+- Resumable: a game whose run has `skipped.txt` (the draft never finished, nothing for the ROM to play) or `report.md` and `gameplay.json`
+  is kept; run the same command again after an interruption and only the others run. Delete a game's run directory to play it again.
+  `--only` takes id prefixes (several allowed).
+- `OUT_DIR/live-summary.md`: the verdict line, then one row per game (id, build, core commit, frames, battles reached with the action menus
+  in brackets, gameplay verdict, picture / sound stretch counts, tool notes incl. "never finished the draft"), gameplay differences first,
+  then partial runs, then identical, then the games that never finished the draft; the table of `docs/live-games-20261209.md`. It can be rebuilt
+  alone with `python3 tools/frame-catcher/liveBatch.py summary DELIVERY_DIR OUT_DIR`.
+- Tests: `tests/frameCatcherLiveBatch.test.ts` (grouping, resume, exports on a temporary git repo, the summary on synthetic runs; no emulator).
+
 ## How it works
 
 1. `engineRun.mjs` replays the trace on `FactorySession` and records every frame's picture (each distinct picture once), every sound
