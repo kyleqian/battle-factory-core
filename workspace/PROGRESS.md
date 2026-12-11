@@ -5,6 +5,11 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-12-12 — CAX31 daily run (supervisor, Opus 5.5, 2026-12-11 13:30 -> 05:30 UTC): IN PROGRESS (interim entry; the wind-down rewrites it)
+
+- **State (18:05):** master `1d64a25f8`+, clean apart from running workers. Landed: tlp1 triage fix (`a329c61fe`: the day job's triage hit a NameError and drove nothing; re-run: 11 DIFFER = 5 stall / 2 tool-limit / 4 cap-artifact, no engine difference); carry/mtr10 merged (test:gate 361 / 361); rcc1 (round replay past the "no RNG cursor" limit: 7 rounds now MATCH); rwr2 / rwr3 (round replay: swap-screen and rental-screen SUMMARY, staged same-species refusal); **dsr1: gameplay / RNG fix** (rental-screen summary return reads keys at B+57 like the ROM, was 53: 4 VBlank draws short; `docs/parity-mac/draft-summary-return.md`); rcl1 (sound: Struggle turn after the foe's asleep head, ON -468 / OFF -26, no cell worse); mtr11 (Camouflage, Mist, Conversion, Growl live; 30 Metronome-only left); cln34.
+- **Running:** mtr12 (integration), fla1 (side: fade / input-ready audit outside battle). Evidence `.integration/validation/sv-20261211/`, ledger `.integration/briefs/supervisor-notes.txt`.
+
 ## 2026-12-11 — CAX31 daily run (supervisor, Opus 5.5, 2026-12-10 13:30 -> 2026-12-11 05:30 UTC): wind-down: week plan items 3 + 4 done (22 live games: no gameplay difference; round replay drives the Lobby end and RECORD / REST / RETIRE), the 12-09 run's unfinished work landed, sound parity 0 / 0 on all 23 corpora, no battle-rule change
 
 - **State:** master clean, no push. **No DEFERRED items.** Final engine `f91ab866b` (later commits: docs only). **ENGINE_BUILD `eb-9d327cbc42e0f3af`** (tell the website). **READY carry branch `carry/mtr10`** (`96ed01c3b`, includes mtr9; base src `f91ab866b`): Poison Gas (mtr9) and Splash (mtr10) live in Scene ON; census identical; score9 +0 in all 46 cells (mtr9 vs `final-f91ab866b`, mtr10 vs mtr9); importer sets 1,071 / 0 and 1,070 / 0; test:gate run for mtr9, **not for mtr10** (run it after the merge). Merge it first next run.
