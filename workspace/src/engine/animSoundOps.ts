@@ -291,6 +291,12 @@ const POISON_GAS_OPS: readonly TimedOp[] = [
   { op: "loopsewithpan", frame: 85, id: 168, pan: 63, wait: 28, times: 5 },
   { op: "playsewithpan", frame: 231, id: 168, pan: 63 },
 ];
+/**
+ * mtr10: Splash (150): the table's one row (the attacker-pan SE_M_TAIL_WHIP loop, frame 10, wait 38, 3 plays) sits 6 rows after the ROM's (labs mvs1-splash-{player,opp}-on:
+ * 64 / 102 / 141 and 68 / 106 / 145), so the loop is written at frame 4 through the live adapter.
+ */
+const MOVE_SPLASH = 150;
+const SPLASH_OPS: readonly TimedOp[] = [{ op: "loopsewithpan", frame: 4, id: 167, pan: -64, wait: 38, times: 3 }];
 export interface VariantInputs {
   readonly picY?: (battler: 0 | 1) => number;
   readonly topY?: (battler: 0 | 1) => number;
@@ -306,6 +312,7 @@ export function variantOf(move: number, turn: number, attackerSide: 0 | 1, { pic
   if (move === MOVE_SLACK_OFF) return SLACK_OFF_OPS;
   if (move === MOVE_ARM_THRUST) return ARM_THRUST_OPS;
   if (move === MOVE_POISON_GAS) return POISON_GAS_OPS;
+  if (move === MOVE_SPLASH) return SPLASH_OPS;
   const entry = timing.moves[move];
   if (entry === undefined) return [];
   const turnIndex = turn < timing.turns ? turn : timing.turns - 2 + (turn & 1);
