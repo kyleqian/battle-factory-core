@@ -1,0 +1,8 @@
+{
+  "default": { "move": 69, "level": 25 },
+  "samePriorityBelow": 0,
+  "exceptions": {
+    "morningsun": { "level": 51 },
+    "slackoff": { "level": 51 }
+  }
+}

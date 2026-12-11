@@ -30,6 +30,7 @@ import {
 import frontierMonsData from "../../src/data/gen/battle-frontier-mons.json" with { type: "json" };
 import naturesData from "../../src/data/gen/natures.json" with { type: "json" };
 import { readFileSync } from "node:fs";
+import { mvs1OtherSide } from "../integration/mvs1OtherSide.ts";
 import type { PartySelectLabParty } from "../../src/engine/partySelect.ts";
 import { buildLabMon, type LabMon } from "./labMon.ts";
 import { createFactoryCorpusPartyMember } from "../../src/engine/factoryCorpusParty.ts";
@@ -2045,10 +2046,6 @@ function snd3Stages(): Record<string, AppStage> {
   return stages;
 }
 
-/** The Seismic Toss side's level where it is not 25: Morning Sun's user must be damaged first (the foe is faster and survives the heal check). */
-const MVS1_FOE_LEVELS: Readonly<Record<string, number>> = { morningsun: 51, slackoff: 51 };
-/** mtr8: the slower side's move where it is not Seismic Toss: Vital Throw (priority -1) would let a Seismic Toss foe move first, so both sides use it (the faster Rattata moves first). */
-const MVS1_OTHER_MOVES: Readonly<Record<string, number>> = { vitalthrow: 233 };
 // mvs1 (docs/mvs1-called-move-sounds.md): the Substitute and Transform bodies in both scenes (tools/battle-lab/mvs1-<move>-<side>-<scene>.json,
 // tools/integration/mvs1Labs.py): a Lv50 Rattata with the move x4 against a Lv25 Rattata with Seismic Toss x4 (`opp` = the foe's Rattata uses
 // the move). [move, scenes, kernel seed] (neither move draws on the kernel RNG before its body).
@@ -2072,8 +2069,7 @@ function mvs1Stages(): Record<string, AppStage> {
   }
   for (const [name, [move, scenes, seed]] of Object.entries(MVS1_MOVES)) {
     for (const scene of scenes) {
-      const foeLevel = MVS1_FOE_LEVELS[name] ?? 25;
-      const other = MVS1_OTHER_MOVES[name] ?? 69;
+      const { move: other, level: foeLevel } = mvs1OtherSide(name, move);
       stages[`mvs1-${name}-player-${scene}`] = (state) => aud241bStage(state, `mvs1-${name}-player-${scene}`, scene, 50, foeLevel, move, undefined, false, other, seed);
       stages[`mvs1-${name}-opp-${scene}`] = (state) => aud241bStage(state, `mvs1-${name}-opp-${scene}`, scene, foeLevel, 50, other, undefined, false, move, seed);
     }

@@ -52,6 +52,14 @@ The labs: `tools/integration/mvs1Labs.py` writes `tools/battle-lab/mvs1-<move>-<
 Lv25 Rattata with Seismic Toss x4). The app stages of the same names are `tools/compare/appTrace.ts` `mvs1Stages`, and the ROM fixtures are
 `tools/audio/fixtures/mvs1-*.json` (`soundEventProbe.py ... lab ... --frames 200 --compact`, stepping mode).
 
+**The other side (mvs2).** The slower side's move and level come from ONE source, `tools/integration/mvs1-other-side.json`, read by
+`mvs1Labs.py` and (through `tools/integration/mvs1OtherSide.ts`) by the `mvs1Stages` in `appTrace.ts`. Default: Lv25 with Seismic Toss. Derived: a
+called move whose priority in `src/data/gen/moves.json` is below `samePriorityBelow` (0) would be the turn's last body against a Seismic Toss foe,
+so the foe uses the same move (Vital Throw -1 today; Counter / Mirror Coat -5, Focus Punch -3, Roar / Whirlwind -6 on the same rule; +1 moves
+like Quick Attack need nothing: the user still moves first). `exceptions[<name>]` (`{move?, level?}`) holds the rest (Morning Sun / Slack Off:
+Lv51). A new adapter needs a JSON edit only when the derived foe is wrong. All 54 committed `mvs1-*` labs regenerate byte-identically;
+`tests/mvs1OtherSide.test.ts` pins the rule, an exception, and every committed lab's other side.
+
 ## The change
 
 - `tools/extract/extract-anim-sound-timing.ts`:

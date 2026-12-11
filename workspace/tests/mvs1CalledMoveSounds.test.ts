@@ -368,7 +368,7 @@ describe("ROM labs: ours equals the ROM's SE rows", () => {
       expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
     });
   }
-  // mtr8: Vital Throw: SE_M_VITAL_THROW at the lunge start, SE_M_VITAL_THROW2 with the hitsplat, the super-effective SE 14. The slower foe uses Vital Throw too (mvs1Labs.py OTHER_MOVE: priority -1),
+  // mtr8: Vital Throw: SE_M_VITAL_THROW at the lunge start, SE_M_VITAL_THROW2 with the hitsplat, the super-effective SE 14. The slower foe uses Vital Throw too (priority -1: mvs1-other-side.json derives the same-move foe),
   // so only the first three rows (the user's body) are the move under test.
   for (const side of ["player", "opp"] as const) {
     it(`mvs1-vitalthrow-${side}-on: the script SEs (122, 123) and the hit SE 14 on the ROM's frames and pans`, () => {

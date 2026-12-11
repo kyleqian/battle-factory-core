@@ -3,16 +3,28 @@
 Transform, in both scenes (Will-O-Wisp's are aud260's: tools/battle-lab/aud260-willowisp-<side>-on.json). Template =
 snd3's (hpf4m-firespin-on: Lv50 Rattata vs Lv50 Rattata, overrides.parties). `player` = the player's Lv50 Rattata uses the move (four slots);
 `opp` = the foe's Lv50 Rattata does. The other side's lead is a Lv25 Rattata with Seismic Toss x4 (always slower, so the move is the turn's
-first body). Morning Sun's foe is a Lv51 (faster), so its Seismic Toss damages the user first and the heal has HP to restore. One turn: A, A, 1100 frames. Writes tools/battle-lab/mvs1-<move>-<side>-<scene>.json; the app stages of the same names are
+first body). ONE source of truth for the other side, mvs1-other-side.json (read here and by tools/integration/mvs1OtherSide.ts for the appTrace
+stages): the default move/level, DERIVED: a move whose priority (src/data/gen/moves.json) is below `samePriorityBelow` (0) is the turn's last body
+against a Seismic Toss foe, so the slower foe uses the same move (Vital Throw -1; Counter / Mirror Coat / Focus Punch / Roar / Whirlwind would too);
+and `exceptions[<name>]` ({move?, level?}): Morning Sun's / Slack Off's foe is a Lv51 (faster), so its Seismic Toss damages the user first and the
+heal has HP to restore. Add a new exception there, never in this file or appTrace.ts. One turn: A, A, 1100 frames. Writes tools/battle-lab/mvs1-<move>-<side>-<scene>.json; the app stages of the same names are
 tools/compare/appTrace.ts mvs1Stages.  usage: mvs1Labs.py
 """
 import json, os
 root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 tpl = json.load(open(os.path.join(root, "tools/battle-lab/hpf4m-firespin-on.json")))
-SEISMIC_TOSS = 69
-OTHER_LEVEL = 25
-OTHER_LEVELS = {"morningsun": 51, "slackoff": 51}
-OTHER_MOVE = {"vitalthrow": 233}  # priority -1: a Seismic Toss foe would go first, so the slower foe uses the same move and the user is still the first body
+OTHER = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "mvs1-other-side.json")))
+PRIORITY = {m["id"]: m["priority"] for m in json.load(open(os.path.join(root, "src/data/gen/moves.json")))["moves"]}
+
+
+def other_side(name: str, move: int) -> tuple:
+    """(move, level) of the side that is not using the called move: the JSON default, the user's own move when its priority is below
+    samePriorityBelow (a Seismic Toss foe would go first), then the JSON's per-name exception (tools/integration/mvs1OtherSide.ts is the TS twin)."""
+    exc = OTHER["exceptions"].get(name, {})
+    derived = move if PRIORITY.get(move, 0) < OTHER["samePriorityBelow"] else OTHER["default"]["move"]
+    return exc.get("move", derived), exc.get("level", OTHER["default"]["level"])
+
+
 MOVES = {"substitute": (164, ("on", "off")), "transform": (144, ("on", "off")), "eggbomb": (121, ("on",)), "bonerush": (198, ("on",)), "bubble": (145, ("on",)), "mudsport": (300, ("on",)), "bide": (117, ("on",)), "morningsun": (234, ("on",)), "pound": (1, ("on",)), "strength": (70, ("on",)), "tackle": (33, ("on",)), "cut": (15, ("on",)), "boneclub": (125, ("on",)), "hornattack": (30, ("on",)), "poisonsting": (40, ("on",)), "poisonpowder": (77, ("on",)), "jumpkick": (26, ("on",)), "constrict": (132, ("on",)), "scratch": (10, ("on",)), "vinewhip": (22, ("on",)), "armthrust": (292, ("on",)), "vitalthrow": (233, ("on",)), "sharpen": (159, ("on",)), "meditate": (96, ("on",)), "slackoff": (303, ("on",))}
 TURN = [{"frames": 2, "buttons": ["A"]}, {"frames": 18, "buttons": []}, {"frames": 2, "buttons": ["A"]}, {"frames": 1100, "buttons": []}]
 
@@ -25,8 +37,9 @@ def build(name: str, side: str, scene: str) -> str:
     user, other = ("player", "opponent") if side == "player" else ("opponent", "player")
     for mon in lab["overrides"]["parties"][user]:
         mon["moves"] = [MOVES[name][0]] * 4
-    lab["overrides"]["parties"][other][0]["moves"] = [OTHER_MOVE.get(name, SEISMIC_TOSS)] * 4
-    lab["overrides"]["parties"][other][0]["level"] = OTHER_LEVELS.get(name, OTHER_LEVEL)
+    other_move, other_level = other_side(name, MOVES[name][0])
+    lab["overrides"]["parties"][other][0]["moves"] = [other_move] * 4
+    lab["overrides"]["parties"][other][0]["level"] = other_level
     lab["trace"]["segments"] = TURN
     json.dump(lab, open(os.path.join(root, f"tools/battle-lab/{sid}.json"), "w"))
     return sid
