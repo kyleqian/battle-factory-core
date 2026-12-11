@@ -47,3 +47,32 @@ describe("fla1 the swap screen's entry input gate", () => {
     for (const scene of ["off", "on"] as const) expect(firstA(swapEntry(scene))).toBe(64);
   });
 });
+
+describe("fla1 the beaten trainer's list after SWAP and after the accept prompt's B", () => {
+  /** The first advance t >= 1 at which RIGHT is taken from `st`. */
+  function firstRight(st: EngineState): number {
+    let cur = st;
+    for (let t = 1; t <= 400; t += 1) {
+      if (JSON.stringify(press(cur, "RIGHT").factorySwap?.controller.cursor) !== JSON.stringify(press(cur).factorySwap?.controller.cursor)) return t;
+      cur = press(cur);
+    }
+    throw new Error("RIGHT never taken");
+  }
+  const ready = (st: EngineState) => st.factorySwap?.controller.inputReady === true;
+  const waitFor = (st: EngineState, ok: (s: EngineState) => boolean): EngineState => {
+    let cur = st;
+    for (let i = 0; i < 800 && !ok(cur); i += 1) cur = press(cur);
+    return cur;
+  };
+  it("takes RIGHT 134 frames after the SWAP row's A and 68 after the accept prompt's B, as the ROM (was 133 and 67)", () => {
+    const entry = swapEntry("off");
+    const picker = waitFor(entry, (s) => ready(s) && s.factorySwap!.controller.phase === "playerPicker");
+    const popup = waitFor(press(picker, "A"), (s) => ready(s) && s.factorySwap!.controller.phase === "playerOptions");
+    const swapRow = waitFor(press(popup, "DOWN"), (s) => ready(s) && s.factorySwap!.controller.playerOptionCursor === 1);
+    const enemyA = press(swapRow, "A");
+    expect(firstRight(enemyA)).toBe(134);
+    const enemy = waitFor(enemyA, (s) => ready(s) && s.factorySwap!.controller.phase === "enemyPicker");
+    const accept = waitFor(press(enemy, "A"), (s) => ready(s) && s.factorySwap!.controller.phase === "acceptPrompt");
+    expect(firstRight(press(accept, "B"))).toBe(68);
+  });
+});
