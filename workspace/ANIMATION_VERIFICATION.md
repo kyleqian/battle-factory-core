@@ -196,3 +196,17 @@ required/pending work even before its dense body acceptance. The 276 accepted
 catalogue-body total does not prove S10A exhaustion or completion. Struggle
 must pass the same source/framebuffer, ordinary-route and gameplay/RNG gates;
 headline ordinary-play coverage includes it.
+
+## Blend probe (bld1)
+
+`tools/integration/blendProbe.py LAB.json OUT.json [--frames A:B] [--palettes bg|obj|both] [--slots N...] [--profile on|off]`, run as
+`python3 tools/run-mgba-probe.py OUT.json -- python3 tools/integration/blendProbe.py LAB.json OUT.json ...`, replays a battle-lab design
+(the same staging as `tools/audio/soundEventProbe.py lab`) and records, per frame, the buffered BLDCNT / BLDALPHA (EVA, EVB) / BLDY / WININ /
+WINOUT (`sGpuRegBuffer`; BLDY is write-only on hardware) and, per palette slot, the displayed 16 colours (`gPlttBufferFaded`) against the unfaded
+base (`gPlttBufferUnfaded`). Where a slot differs from its base it fits `base + (((target - base) * coeff) >> 4)` (`BlendPalette`) with one shared
+target colour per slot, so a body that blends palettes (Poison Gas's purple target cycle, Leech Life, Powder Snow) needs no framebuffer-diff
+recovery: read the per-frame `coeff` column and the `target` from `OUT.json` / `OUT.json.txt` (changed frames only; state holds until the next
+row). Proofs (evidence `.integration/evidence/bld1/`): Poison Gas (both orientations) gives target RGB(26, 0, 26) and coefficients 2/4/6/8/10 x 8
+frames, 12 x 14, 10/8/6/4/2 x 8, equal to `poisonGasTintAtRow` (carry/mtr9) on every frame; the Toxic lab's poison status cycle gives
+RGB(30, 0, 31) and 2..10 x 4, 12 x 10, 10..2 x 4, equal to `statusAnimation.ts` `blendColorCycleDelay2To12`. The fit has a no-emulator test:
+`python3 -m unittest tools.test_blend_probe` (python unittest, not vitest).
