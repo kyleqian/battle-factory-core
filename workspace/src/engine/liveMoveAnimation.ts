@@ -321,6 +321,8 @@ export const LIVE_MOVE_ANIMATION_IDS = Object.freeze([
   150,
   // mtr12: IcicleSpear 333 (Pin Missile's script with the 32x32 icicle sprite: three arcing icicles, three animation-2 hitsplats and ShakeMon2 on the target; METRONOME-only, outside the Factory catalogue).
   333,
+  // mtr13: Thundershock 84 (ElectricBolt, the target black blend and ElectricityEffect arcs; METRONOME-only, outside the Factory catalogue).
+  84,
   // mtr12: WingAttack 17 (Steel Wing's contact body: elliptical sway, two gust sprites with the rotating palette, slide out / back and two hitsplats; METRONOME-only, outside the Factory catalogue).
   17,
   // mtr12: FuryAttack 31 (AnimTask_RotateMonSpriteToSide (4, 256, 2), the Horn Hit sprite, a flashing hitsplat and ShakeMon (5, 0, 6, 1); METRONOME-only, outside the Factory catalogue).
@@ -1450,6 +1452,7 @@ function liveMoveAnimationDurationOf(
     case 150: return 114; // mtr10: Splash, window [S, E] after 2 idle lead rows.
     case 333: return 83; // mtr12: IcicleSpear, window [S, E] after 10 idle lead rows.
     case 17: return 87; // mtr12: WingAttack, window [S, E] after 10 idle lead rows.
+    case 84: return 141; // mtr13: Thundershock window [S, E] after 7 idle lead rows.
     case 31: return 37; // mtr12: FuryAttack, window [S, E] after 7 idle lead rows.
     case 99: return 71; // mtr12: Rage, window [S, E] after 10 idle lead rows.
     case 45: return GROWL_PLACEHOLDER_BODY_ROWS + growlCryWaitFrames(field === undefined ? 0 : request.attacker === 0 ? field.player.species : field.opponent.species); // mtr11: Growl, 49 drawn rows after 4 idle lead rows, then SoundTask_WaitForCry (sbs1).
@@ -3525,7 +3528,7 @@ export function liveMoveAnimationPresentationProven(
           battlerSpriteSlots: { player: 6, opponent: 8 }, spriteOrder: fullOrder } };
       break;
     }
-    case 218: case 69: case 32: case 62: case 253: case 85: case 254: case 192: {
+    case 218: case 69: case 32: case 62: case 253: case 85: case 84: case 254: case 192: {
       // prep8 s0/s3 (docs/next-adapters-prep8.md): the allocator-derived ids/slots below are the constants of the baseline
       // (matrix bitmap 0x6, no task, equal to the ROM plan at all 481 activations; docs/allocator-plan-v2-evidence.md), valid
       // only while the known-entry history holds, which is exactly when the host lends the tracked order: no lend -> null.
@@ -3605,6 +3608,16 @@ export function liveMoveAnimationPresentationProven(
               bolts: [3, 4, 5, 7, 9, 10, 11, 12, 3, 4, 5, 7, 9, 10, 11].map(slot => alloc(slot, 0)),
               orb: alloc(3, 0),
               flashes: [4, 5, 7, 9, 10, 11, 12, 13].map((slot, i) => alloc(slot, 3 + i)),
+              arcs: arcSlots.map((slot, i) => alloc(slot, arcMatrices[i]!)) } };
+          break;
+        }
+        case 84: {
+          const alloc = (slot: number, matrixNum: number) => ({ slot, matrixNum, order: orderIndex(slot) });
+          const arcSlots = [3, 4, 3, 4, 3, 4, 3, 4], arcMatrices = [0, 8, 16, 0, 8, 16, 0, 8];
+          config = { move: "THUNDER_SHOCK", attacker: attackerCentre, target: targetCentre, fieldProfile,
+            animationGeometry: { targetBattleCenter: targetAnchors.battlePositionCenter, targetPictureCenter: targetAnchors.picOffsetPoint },
+            animationProfile: {
+              bolts: [3, 4, 5, 7, 9].map(slot => alloc(slot, 0)),
               arcs: arcSlots.map((slot, i) => alloc(slot, arcMatrices[i]!)) } };
           break;
         }

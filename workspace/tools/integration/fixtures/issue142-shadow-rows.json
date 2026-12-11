@@ -2,11 +2,11 @@
  "schema": "issue142-shadow-rows/v1",
  "generated": "tools/integration/issue142ShadowRows.ts",
  "summary": {
-  "rows": 304,
+  "rows": 306,
   "needsFix": 128,
   "wronglyDrawn": 6,
   "alreadyCorrect": 54,
-  "notInWindow": 122,
+  "notInWindow": 124,
   "unresolved": 0,
   "needsFixIds": [
    5,
@@ -11830,6 +11830,64 @@
     "windowKind": "denseWindow",
     "body": "normal",
     "added": "mtr12: Icicle_Spear joins the table"
+   }
+  },
+  {
+   "id": 84,
+   "move": "MOVE_THUNDER_SHOCK",
+   "orientation": "player",
+   "duration": 141,
+   "activationFrame": 76,
+   "windowStart": 83,
+   "ageOffset": 0,
+   "shadowRow": -7,
+   "inWindow": false,
+   "offsetWindowStartMinusActivation": 7,
+   "drawnRows": [],
+   "partialRows": [],
+   "currentlyDrawn": null,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/thundershock-player-onix-opponent-surskit.json",
+    "activation": "mtr13 (docs/aud251-s11-scoreboard-refresh.md \"mtr13\"): idle lead 7 before the dense window",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "mtr13: Move_Thunder_Shock joins the table"
+   }
+  },
+  {
+   "id": 84,
+   "move": "MOVE_THUNDER_SHOCK",
+   "orientation": "opponent",
+   "duration": 141,
+   "activationFrame": 80,
+   "windowStart": 87,
+   "ageOffset": 0,
+   "shadowRow": -7,
+   "inWindow": false,
+   "offsetWindowStartMinusActivation": 7,
+   "drawnRows": [],
+   "partialRows": [],
+   "currentlyDrawn": null,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/thundershock-opponent-onix-player-surskit.json",
+    "activation": "mtr13 (docs/aud251-s11-scoreboard-refresh.md \"mtr13\"): idle lead 7 before the dense window",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "mtr13: Move_Thunder_Shock joins the table"
    }
   }
  ]

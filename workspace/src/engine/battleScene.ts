@@ -1093,6 +1093,7 @@ import {
   sceneOnTriAttackView,
   sceneOnHyperBeamView,
   sceneOnThunderboltView,
+  sceneOnThunderShockView,
   sceneOnZapCannonView,
   sceneOnSmokescreenView,
   sceneOnMudShotView,
@@ -1408,6 +1409,7 @@ import {
   type SceneOnTriAttackConfig,
   type SceneOnHyperBeamConfig,
   type SceneOnThunderboltConfig,
+  type SceneOnThunderShockConfig,
   type SceneOnZapCannonConfig,
   type SceneOnSmokescreenConfig,
   type SceneOnMudShotConfig,
@@ -28995,12 +28997,16 @@ export function renderSceneOnMovePresentation(
     return;
   }
 
-  if (state.config.move === "THUNDERBOLT") {
+  if (state.config.move === "THUNDERBOLT" || state.config.move === "THUNDER_SHOCK") {
     const boltState = state as SceneOnMovePresentationState<SceneOnThunderboltConfig>;
-    const view = sceneOnThunderboltView(boltState);
-    const preceding = sceneOnThunderboltView({ ...boltState,
-      age: Math.max(0, boltState.age - 1) });
-    const twoBack = sceneOnThunderboltView({ ...boltState,
+    const boltView = state.config.move === "THUNDER_SHOCK"
+      ? (s: typeof boltState) => sceneOnThunderShockView(s as unknown as SceneOnMovePresentationState<SceneOnThunderShockConfig>)
+      : sceneOnThunderboltView;
+    const view = boltView(boltState);
+    // Thundershock's black blend begins the row after the idle lead, so its first row displays the pre-activation palette (age -1).
+    const preceding = boltView({ ...boltState,
+      age: state.config.move === "THUNDER_SHOCK" ? boltState.age - 1 : Math.max(0, boltState.age - 1) });
+    const twoBack = boltView({ ...boltState,
       age: Math.max(0, boltState.age - 2) });
     if (view.attacker.geometry.side === view.target.geometry.side) {
       throw new Error("THUNDERBOLT presentation requires opposite battler sides");
@@ -29112,7 +29118,7 @@ export function renderSceneOnMovePresentation(
     drawText(fb, font, charmap,
       playerIsAttacker ? `${view.attacker.species} used` : `Foe ${view.attacker.species} used`,
       LINE1_ORIGIN.x, LINE1_ORIGIN.y, MESSAGE_PALETTE, MESSAGE_TEXT_COLORS);
-    drawText(fb, font, charmap, "THUNDERBOLT!", LINE2_ORIGIN.x, LINE2_ORIGIN.y,
+    drawText(fb, font, charmap, state.config.move === "THUNDER_SHOCK" ? "THUNDERSHOCK!" : "THUNDERBOLT!", LINE2_ORIGIN.x, LINE2_ORIGIN.y,
       MESSAGE_PALETTE, MESSAGE_TEXT_COLORS);
     return;
   }

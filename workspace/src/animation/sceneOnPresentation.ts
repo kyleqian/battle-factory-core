@@ -152,6 +152,7 @@ import {
   type ThunderboltProfile,
   type ThunderboltState,
 } from "./thunderbolt.ts";
+import { thunderShockAtAge, type ThunderShockProfile } from "./thunderShock.ts";
 import {
   zapCannonAtAge,
   type ZapCannonGeometry,
@@ -3054,6 +3055,16 @@ export interface SceneOnThunderboltConfig {
   readonly animationProfile: Readonly<ThunderboltProfile>;
 }
 
+/** Narrow presentation-only seam for Thundershock's complete source body. */
+export interface SceneOnThunderShockConfig {
+  readonly move: "THUNDER_SHOCK";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+  readonly animationGeometry: Readonly<ThunderboltGeometry>;
+  readonly animationProfile: Readonly<ThunderShockProfile>;
+}
+
 /** Narrow presentation-only seam for Zap Cannon's complete source body. */
 export interface SceneOnZapCannonConfig {
   readonly move: "ZAP_CANNON";
@@ -4782,6 +4793,7 @@ export type SceneOnMoveConfig =
   | SceneOnTriAttackConfig
   | SceneOnHyperBeamConfig
   | SceneOnThunderboltConfig
+  | SceneOnThunderShockConfig
   | SceneOnZapCannonConfig
   | SceneOnSmokescreenConfig
   | SceneOnOctazookaConfig
@@ -5578,6 +5590,11 @@ export interface SceneOnHyperBeamView extends HyperBeamState {
 }
 
 export interface SceneOnThunderboltView extends ThunderboltState {
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+}
+
+export interface SceneOnThunderShockView extends ThunderboltState {
   readonly attacker: SceneOnPresentationBattler;
   readonly target: SceneOnPresentationBattler;
 }
@@ -10172,6 +10189,20 @@ export function sceneOnThunderboltView(
   }
   return {
     ...thunderboltAtAge(state.age, state.config.target.geometry.side,
+      state.config.animationGeometry, state.config.animationProfile),
+    attacker: state.config.attacker, target: state.config.target,
+  };
+}
+
+/** `age=0` is Move_THUNDER_SHOCK's first source row. */
+export function sceneOnThunderShockView(
+  state: SceneOnMovePresentationState<SceneOnThunderShockConfig>,
+): SceneOnThunderShockView {
+  if (state.config.move !== "THUNDER_SHOCK") {
+    throw new Error(`expected THUNDER_SHOCK presentation, got ${state.config.move}`);
+  }
+  return {
+    ...thunderShockAtAge(state.age, state.config.target.geometry.side,
       state.config.animationGeometry, state.config.animationProfile),
     attacker: state.config.attacker, target: state.config.target,
   };

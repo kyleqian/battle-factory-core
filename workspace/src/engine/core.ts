@@ -200,6 +200,7 @@ import {
   type SceneOnTriAttackConfig,
   type SceneOnHyperBeamConfig,
   type SceneOnThunderboltConfig,
+  type SceneOnThunderShockConfig,
   type SceneOnSeismicTossConfig,
   type SceneOnSpiderWebConfig,
   type SceneOnPetalDanceConfig,
@@ -309,6 +310,10 @@ function renderSceneOnPresentationFrame(
   if (presentation.config.move === "THUNDERBOLT") {
     const thunderboltPresentation = presentation as SceneOnMovePresentationState<SceneOnThunderboltConfig>;
     renderSceneOnMovePresentation(framebuffer, thunderboltPresentation);
+    return;
+  }
+  if (presentation.config.move === "THUNDER_SHOCK") {
+    renderSceneOnMovePresentation(framebuffer, presentation as SceneOnMovePresentationState<SceneOnThunderShockConfig>);
     return;
   }
   if (presentation.config.move === "SEISMIC_TOSS") {
