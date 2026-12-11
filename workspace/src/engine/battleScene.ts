@@ -1225,6 +1225,7 @@ import {
   sceneOnMeditateView,
   sceneOnSlackOffView,
   sceneOnSplashView,
+  sceneOnFuryAttackView,
   sceneOnRageView,
   sceneOnGrowlView,
   sceneOnConversionView,
@@ -55546,6 +55547,63 @@ export function renderSceneOnMovePresentation(
         fb, targetBackdrop, battleAnimHitsplat.tileset, battleAnimHitsplat.palette,
         view.target.geometry.animationCenter.x, view.target.geometry.animationCenter.y,
         372, 0, 0, 372, 12, 8, false,
+      );
+    }
+    return;
+  }
+
+  if (state.config.move === "FURY_ATTACK") {
+    // mtr12: live-field only (METRONOME-only body; no staged acceptance pair).
+    if (!liveField) throw new Error("FURY_ATTACK is a live-field presentation");
+    const view = sceneOnFuryAttackView(state);
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const idleOf = (b: typeof view.attacker) => b.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(b) : { x2: 0, y2: 0 };
+    const attackerIdle = idleOf(view.attacker);
+    const targetIdle = idleOf(view.target);
+    drawTileBg(fb, battleBg.static.tileset, battleBg.static.tilemap, battleBg.palette);
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    drawSpriteSheet(
+      fb, targetArt.tileset, targetArt.palette,
+      view.target.geometry.spriteCorner.x + (view.targetX2 ?? targetIdle.x2),
+      view.target.geometry.spriteCorner.y + targetIdle.y2,
+    );
+    if (view.attackerMatrix !== null) {
+      const m = view.attackerMatrix;
+      drawSpriteSheetAffineRotate(
+        fb, attackerArt.tileset, attackerArt.palette,
+        view.attacker.geometry.spriteCorner.x + (attackerArt.tileset.columns * 8) / 2 + attackerIdle.x2,
+        view.attacker.geometry.spriteCorner.y + (attackerArt.tileset.rows * 8) / 2 + attackerIdle.y2 + view.attackerY2,
+        m.a, m.b, m.c, m.d, undefined, true,
+      );
+    } else {
+      drawSpriteSheet(
+        fb, attackerArt.tileset, attackerArt.palette,
+        view.attacker.geometry.spriteCorner.x + attackerIdle.x2,
+        view.attacker.geometry.spriteCorner.y + attackerIdle.y2,
+      );
+    }
+    if (view.horn) {
+      const side = view.attacker.geometry.side === "player" ? -1 : 1;
+      const target = view.target.geometry.animationCenter;
+      const endX = target.x + view.horn.dx, endY = target.y + view.horn.dx;
+      const startX = endX + side * 40, startY = endY - side * 20;
+      const dxQ7 = Math.trunc((-side * 0x1400) / 10), dyQ7 = Math.trunc((side * 0x0a00) / 10);
+      const hornX = view.horn.step >= 8 ? endX : ((startX << 7) + dxQ7 * (view.horn.step + 1)) >> 7;
+      const hornY = view.horn.step >= 8 ? endY : ((startY << 7) + dyQ7 * (view.horn.step + 1)) >> 7;
+      drawSpriteSheetFlipped(
+        fb, hornDrillArt.horn.tileset, hornDrillArt.horn.palette,
+        hornX - 16, hornY - 16, side === 1, side === 1,
+      );
+    }
+    if (view.hitsplat) {
+      drawSpriteSheetAffineRotate(
+        fb, battleAnimHitsplat.tileset, battleAnimHitsplat.palette,
+        view.target.geometry.animationCenter.x, view.target.geometry.animationCenter.y,
+        303, 0, 0, 303, undefined, false,
       );
     }
     return;
