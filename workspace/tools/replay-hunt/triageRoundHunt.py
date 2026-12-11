@@ -235,10 +235,16 @@ def write_reports(out, day, rows, args, started):
     return counts
 
 
+def default_triage_dir(daydir):
+    """Sibling of the round-hunt dir (`<parent>-triage/<day>`), the place the day job reads, wherever the tool runs."""
+    daydir = pathlib.Path(daydir).resolve()
+    return daydir.parent.with_name(daydir.parent.name + "-triage") / daydir.name
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Triage the DIFFER rounds of a round-hunt day dir.")
     ap.add_argument("daydir", help="e.g. .integration/evidence/round-hunt/20261204 (read only)")
-    ap.add_argument("--out", help="triage dir (default .integration/evidence/round-hunt-triage/<day>); never the day dir")
+    ap.add_argument("--out", help="triage dir (default <DAYDIR parent>-triage/<day>, e.g. .integration/evidence/round-hunt-triage/<day>, absolute); never the day dir")
     ap.add_argument("--jobs", type=int, default=int(os.environ.get("TRIAGE_JOBS", "3")))
     ap.add_argument("--frame-budget", type=int, default=int(os.environ.get("REPLAY_FRAME_BUDGET") or 260000))
     ap.add_argument("--drive-frames", type=int, default=int(os.environ.get("REPLAY_DRIVE_FRAMES") or 260000))
@@ -251,10 +257,9 @@ def main(argv=None):
     ap.add_argument("--dry-run", action="store_true", help="classify shapes only, no re-drive")
     args = ap.parse_args(argv)
 
-    ws = pathlib.Path(__file__).resolve().parents[2]
     daydir = pathlib.Path(args.daydir).resolve()
     day = daydir.name
-    out = pathlib.Path(args.out).resolve() if args.out else ws / ".integration/evidence/round-hunt-triage" / day
+    out = pathlib.Path(args.out).resolve() if args.out else default_triage_dir(daydir)
     if out == daydir or daydir in out.parents:
         sys.exit(f"refusing: triage dir {out} is inside the day dir {daydir}")
     rows = load_json(daydir / "rows.json")

@@ -1,5 +1,7 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
@@ -172,5 +174,22 @@ describe("round-hunt triage classification", () => {
     expect(out.noCmp).toBe("tool-error");
     expect(out.firstDiff).toContain("battle 2");
     expect(out.firstDiff).toContain("425/427 states");
+  });
+});
+
+describe("round-hunt triage default directory", () => {
+  it("lands next to the round-hunt dir (<parent>-triage/<day>), absolute, wherever the tool runs; --out still wins", () => {
+    const tmp = mkdtempSync(join(tmpdir(), "triage-default-"));
+    try {
+      const day = join(tmp, "evidence", "round-hunt", "20261299");
+      mkdirSync(day, { recursive: true });
+      writeFileSync(join(day, "rows.json"), "[]");
+      const run = (...extra: string[]) =>
+        execFileSync("python3", [`${root}tools/replay-hunt/triageRoundHunt.py`, day, "--dry-run", ...extra], { encoding: "utf8", cwd: tmp });
+      expect(run()).toContain(`triage dir ${join(tmp, "evidence", "round-hunt-triage", "20261299")}`);
+      expect(run("--out", join(tmp, "elsewhere"))).toContain(`triage dir ${join(tmp, "elsewhere")}`);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
   });
 });

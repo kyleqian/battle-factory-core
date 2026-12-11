@@ -225,7 +225,7 @@ The drive records the old values (`stagingFix`).
 
 `tools/replay-hunt/triageRoundHunt.sh .integration/evidence/round-hunt/YYYYMMDD` (any cwd; options `--jobs 3`, `--frame-budget 260000`,
 `--drive-frames 260000`, `--timeout 2400` per round, `--budget-min N`, `--only SEED`, `--redo-errors`, `--reclassify`, `--force`, `--dry-run`; `--out DIR`, default
-`.integration/evidence/round-hunt-triage/YYYYMMDD`, never the day dir). It reads `rows.json` and `rerun.txt` of the day job and takes every round that
+`<DAYDIR's parent>-triage/YYYYMMDD` = `.integration/evidence/round-hunt-triage/YYYYMMDD` next to the round-hunt dir, absolute, wherever the tool runs (the day job reads `$(dirname "$out")-triage/$day/triage.md`); never the day dir). It reads `rows.json` and `rerun.txt` of the day job and takes every round that
 did not MATCH:
 
 - **Shape.** *cap-shaped*: the engine error is "frame budget" or the ROM stop is "frame-cap", and the first divergence is at 90 % of the day job's
