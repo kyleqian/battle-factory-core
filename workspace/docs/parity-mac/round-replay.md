@@ -31,6 +31,11 @@ python3 tools/audio/romRoundSummary.py /abs/outdir
   argument, output file and summary line is what it was.
 - `REPLAY_GOON=N:record|rest|retire` (rwr1, off by default): take that GO ON menu item after battle N (0-based over the run) and compare it ("The GO ON menu"
   below). The ID gets `-gN-ITEM`. `retire` also compares the Lobby (as `REPLAY_LOBBY=1` does) and ends the round there.
+- `REPLAY_SUMMARY=N` (rwr2, off by default): after battle N (0-based over the run) open the SUMMARY of the own Pokemon the swap policy gives up, let the
+  summary screen run, close it, then decide ("The swap screen's SUMMARY and refusal" below). The ID gets `-sumN`.
+- `REPLAY_REFUSE=N[:stage]` (rwr2, off by default): after battle N try a pick the swap screen refuses first (the beaten trainer's Pokemon whose species a kept
+  Pokemon holds), take the ROM's refusal text, then make the policy's normal choice. The ID gets `-refN` (`-refN-stage`). Both options leave every argument, output
+  file and summary line what it was when unset; they need a swap policy that swaps (`weakest`, `random`), else the compare says why nothing was applied.
 - `ROM_REPLAY_SWAP_OVERRIDE=N:player|enemy`: after battle N (0-based, over the whole run) cancel the swap instead (YES, then back out at that
   list). The swap policy `cancel` does this after every win.
 - `REPLAY_PROMPT_DELAY=K@N`: the ROM waits K more frames at the swap prompt after battle N (0-based) before answering, like a slower player.
@@ -178,6 +183,42 @@ GO ON menu: it takes the same choice as an event of its round orchestrator (`--g
 If the battle N was not won (or was the seventh), there is no GO ON menu: the compare then says `applies: false`, matches, and `drive.json` has `goonNotApplied`.
 `tests/parityMacRoundLobbyFixtures.test.ts` replays a RETIRE after battle 2, a RECORD and a REST after battle 1, and checks a wrong answer, cursor or text is reported.
 
+## The swap screen's SUMMARY and refusal (rwr2, `REPLAY_SUMMARY=N`, `REPLAY_REFUSE=N[:stage]`)
+
+Off by default (a default run's `cmp.json`, `drive.json` shape and summary are byte-for-byte what they were; three 20261211 day-dir rounds re-driven without the options
+compare `cmp` identical). Each adds `battles[N].screens` to `cmp.json` (and to `screensMatch`) and `between.screens` to `drive.json`; the next battle's trainer roll and start
+state are compared as always, so a screen that leaves the game in another state shows there too. The engine has no frame model in the replay (it takes the RNG from the ROM),
+so the engine's side is its own swap screen measured once per compare (`tools/integration/swapScreenFrames.ts`: a `FactorySession` played to its first swap screen, the screen's
+pure `tick`), in frames from the press to the first advance that takes the next press; the decisions are the engine's species rule. All of it lives in
+`tools/integration/swapScreenReplay.ts` (pure, `tests/rwr2SwapScreenReplay.test.ts`) and the `ScreenScript` of `tools/audio/romRoundDriver.py`.
+
+- SUMMARY: only the own list's option popup has it (SUMMARY, SWAP, RECHOOSE). On the own Pokemon the policy swaps out the driver presses A on SUMMARY, waits for the summary
+  screen (the main callback is `CB2_InitSummaryScreen`, then its own `MainCB2`; `sMonSummaryScreen` is freed but not set to NULL, so it cannot tell open from closed), holds it 150
+  frames, presses B, and waits for `Swap_Task_HandleMenu` input again. Compared: it opened, the slot, the slot and menu cursor back, A to the summary's first input (the
+  fade-in's end: `gPaletteFade.active`, bit 7 of the byte at +7, falls; the srt1 number is 63) and B to the popup's first input (42). Needs a swap that is accepted (a kept
+  team or a cancelled swap opens no list: `applies: false` with the reason).
+- REFUSE: on the beaten trainer's list the driver moves the cursor to a Pokemon the ROM refuses (`Swap_AlreadyHasSameSpecies`: its species is one a kept own Pokemon holds)
+  and presses A; the ROM shows `gText_SamePkmnInPartyAlready` in `Swap_TaskCantHaveSameMons` (state 1 waits for A/B), the driver dismisses it, and the policy's own pick goes on.
+  Compared: the ROM refused (no YES/NO prompt), the pick and the own Pokemon chosen, the dismissal, the cursor back, A to the text's first input (engine 24) and the dismissal to the
+  picker's first input (engine 24). When the beaten trainer has no such Pokemon the compare says so (`applies: false`, "no pick to refuse") and the normal swap goes on.
+- `:stage`: **in a real round no such Pokemon exists.** `GenerateFactoryOpponent` draws the trainer's Pokemon to differ in species from all six `rentalMons` slots
+  (battle_factory.c:340-348), and a swap writes the beaten trainer's Pokemon into those slots, so the species rule (`Swap_AlreadyHasSameSpecies`) never fires; the 4 natural
+  `REPLAY_REFUSE` rounds that had a swap and a scan of 160 seeds' first battles (a trainer's species against the player's three) found none. `REPLAY_REFUSE=N:stage` makes the pick exist when there is none: the driver copies the beaten
+  trainer's first Pokemon (the whole 100-byte party struct, so its checksum holds) over the first kept own slot before the A, and puts the slot back when the picker is
+  back, before the policy decides. It is a staging write like the lab's ("Two staging writes"); the engine side says `staged: true`.
+
+Measured (2026-12-11, Battle Scene off and on, challenges 0..7, `power-v1` and `ai-v1` players, swap policy `weakest`/`random`; evidence under `.integration/evidence/rwr2/`):
+`REPLAY_SUMMARY` 15 rounds, 8 applied and every row MATCH (opened, slot, slot and cursor back, 63 and 42 frames, the next battle's start), 4 not applied, 3 ended before battle N.
+`REPLAY_REFUSE=N:stage` 9 applied rounds: the ROM refused every one (no YES/NO prompt), the pick, own Pokemon, dismissal and cursor back match, **the frames differ by one**: A to the
+text's first input is 25 on the ROM in 8 of 9 rounds (24 in one) against the engine's 24 (`FACTORY_SWAP_INPUT_DELAYS.duplicateSpecies`, factorySwapPresentation.ts), and the dismissal to the
+picker's first input is 23 on the ROM in 9 of 9 against 24. The first differing states: the ROM's `Swap_TaskCantHaveSameMons` reaches state 1 at +24/+25 after the A (A at 1147, state 1
+seen at 1172) and `Swap_Task_HandleChooseMons` reaches state 1 at +23 after the dismissing A (A at 1175, seen at 1198); the engine's `duplicateSpecies` takes a press from +24 and its
+`duplicateReturn` hands the picker input from +24. The pair adds up (48 frames A to picker in both) when the ROM is at 25, so the text appears one frame later and the return is one frame
+faster on the ROM. The engine is not changed here (a finding for the site's swap screen).
+
+Not applied (reported, a match): the round ended before battle N, the engine has no swap offer, the policy keeps the team or cancels. The rental screen's SUMMARY is not driven:
+only a `REPLAY_ROUNDS>1` run's next draft reaches it, and the swap screen's summary already covers the summary screen's own timing.
+
 ## What the engine takes from the ROM, and why
 
 The overworld's VBlank handler draws one `Random()` every frame (`main.c`, VBlankIntr; it skips only during link, recorded and Frontier
@@ -257,8 +298,8 @@ did not MATCH:
   is compared with them, not a screen of the site's.
 - The look and timing of Noland's lines on the site (box by box, frames): the replay compares which lines play, not how they are drawn.
 - Return battles past 63 (84, 105, ...): the lab stages challenges 0..7; battle 63 is reached as the second round of a run from challenge 7.
-- On the screens: the summary screen from the swap and rental screens; the swap and rental
-  screens' same-species refusals (no policy picks a refused Pokemon). Cancel after YES is covered (policy `cancel`).
+- On the screens: the summary screen from the rental screen (the swap screen's is `REPLAY_SUMMARY`); the rental screen's same-species refusal (the swap screen's is
+  `REPLAY_REFUSE`, only staged: a real trainer never has a Pokemon to refuse). Cancel after YES is covered (policy `cancel`).
 - Open Level (level 100 sets 372..881): the lab and the replay are Level 50 only.
 - The Lobby's look and timing (the site shows none of its screens); its result is compared with `REPLAY_LOBBY=1` (above). The symbol and the other counters are
   also compared at the next round's start.

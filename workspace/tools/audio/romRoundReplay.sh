@@ -13,6 +13,10 @@
 #   REPLAY_LOBBY=1: also compare the Lobby at the end of every round (BP awarded and total, symbols, streak and rents, text lines; not modelled ones reported); -lobby.
 #   REPLAY_GOON=N:record|rest|retire: take that GO ON menu item after battle N (0-based over the run; RECORD answers NO, REST answers the save and quit YES, the game soft-resets and
 #     the driver presses through the title and Continue to the resumed challenge, RETIRE ends the round and compares the Lobby); -gN-ITEM.
+#   REPLAY_SUMMARY=N: after battle N (0-based over the run) open the SUMMARY of the own Pokemon the swap policy gives up, close it, then decide; -sumN.
+#   REPLAY_REFUSE=N: after battle N first pick a beaten-trainer Pokemon whose species a kept Pokemon holds (the ROM refuses it), then make the policy's choice; -refN.
+#     REPLAY_REFUSE=N:stage: when no such pick exists (a real run's trainer Pokemon never match a rental), copy the trainer's first Pokemon over a kept slot for the refused pick, restore it after; -refN-stage.
+#     Both need a swap policy that swaps (weakest|random) and name no screen when there is none to use (the cmp says so).
 #   REPLAY_SYMBOLS=1|2: the player holds the silver (and gold) Factory symbol; the ID gets -gold / -sym2. REPLAY_HEARD=S,G: the heard-speech bits; -hS-G.
 # Writes OUTDIR/ID.cmp.json (ID = SEED-POLICY-SWAP[-cC][-on]), keeps OUTDIR/ID.drive.json and OUTDIR/ID.d/ (setups, engine.json), appends "ID rc=N" to done.txt.
 # rc: 11 request, 14 ROM round drive, 16 compare.
@@ -24,6 +28,7 @@ ID="$S-$P-$W"; [ -n "$C" ] && ID="$ID-c$C"; [ "$SC" = on ] && ID="$ID-on"; [ -n 
 [ -n "${REPLAY_DRAFT:-}" ] && ID="$ID-draft$REPLAY_DRAFT"; [ -n "${REPLAY_SEARCH:-}" ] && ID="$ID-s$REPLAY_SEARCH"; [ "${REPLAY_STOP_ON_LOSS:-0}" = 1 ] && ID="$ID-stop"
 [ -n "${REPLAY_STAGE_RENTS:-}" ] && ID="$ID-rents$REPLAY_STAGE_RENTS"
 [ "${REPLAY_LOBBY:-0}" = 1 ] && ID="$ID-lobby"; [ -n "${REPLAY_GOON:-}" ] && ID="$ID-g${REPLAY_GOON/:/-}"
+[ -n "${REPLAY_SUMMARY:-}" ] && ID="$ID-sum$REPLAY_SUMMARY"; [ -n "${REPLAY_REFUSE:-}" ] && ID="$ID-ref${REPLAY_REFUSE/:/-}"
 T="$D/$ID"
 export ROM_REPLAY_POLICY=$P ROM_REPLAY_SYMBOLS=$G ROM_REPLAY_ROUND=1 ROM_REPLAY_CHALLENGE=$C ROM_REPLAY_SWAP=$W
 NODE="node --experimental-strip-types --no-warnings tools/integration/soundCensusRomReplay.ts"
@@ -33,7 +38,7 @@ run() {
   ROM_REPLAY_DRAFT=${REPLAY_DRAFT:-first} $NODE request --seed="$S" --scene="$SC" --round=1 --out="$T.req.json" || return 11
   $PROBE "$T.drive.json" -- python3 tools/audio/romRoundDriver.py "$T.drive.json" "$T.req.json" --seed "$S" --profile "$SC" --policy "$P" --swap "$W" \
     --dir "$T.d" ${C:+--challenge "$C"} ${REPLAY_PROMPT_DELAY:+--prompt-delay "$REPLAY_PROMPT_DELAY"} --symbols "$G" ${REPLAY_HEARD:+--heard "$REPLAY_HEARD"} --rounds "$R" ${REPLAY_DRAFT:+--draft "$REPLAY_DRAFT"} ${REPLAY_SEARCH:+--search-wins "$REPLAY_SEARCH"} \
-    $([ "${REPLAY_STOP_ON_LOSS:-0}" = 1 ] && echo --stop-on-loss) ${REPLAY_STAGE_RENTS:+--stage-rents "$REPLAY_STAGE_RENTS"} $([ "${REPLAY_LOBBY:-0}" = 1 ] && echo --lobby 1) ${REPLAY_GOON:+--goon "$REPLAY_GOON"} ${REPLAY_DRIVE_FRAMES:+--frames "$REPLAY_DRIVE_FRAMES"} ${REPLAY_FRAME_BUDGET:+--frame-budget "$REPLAY_FRAME_BUDGET"} >/dev/null 2>&1 || return 14
+    $([ "${REPLAY_STOP_ON_LOSS:-0}" = 1 ] && echo --stop-on-loss) ${REPLAY_STAGE_RENTS:+--stage-rents "$REPLAY_STAGE_RENTS"} $([ "${REPLAY_LOBBY:-0}" = 1 ] && echo --lobby 1) ${REPLAY_GOON:+--goon "$REPLAY_GOON"} ${REPLAY_SUMMARY:+--summary "$REPLAY_SUMMARY"} ${REPLAY_REFUSE:+--refuse "$REPLAY_REFUSE"} ${REPLAY_DRIVE_FRAMES:+--frames "$REPLAY_DRIVE_FRAMES"} ${REPLAY_FRAME_BUDGET:+--frame-budget "$REPLAY_FRAME_BUDGET"} >/dev/null 2>&1 || return 14
   $NODE round-compare --seed="$S" --engine="$T.d/engine.json" --drive="$T.drive.json" --out="$T.cmp.json" >/dev/null || return 16
 }
 run 2> "$T.stderr"; rc=$?
