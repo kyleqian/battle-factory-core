@@ -1,9 +1,16 @@
 // Which tests/**/*.test.ts (transitively) import a changed file, and a resumable batched runner for them.
 //   node --experimental-strip-types tools/test/importers.ts list FILE... [--changed REF] [--src-hops N|--deep]
-//   node --experimental-strip-types tools/test/importers.ts run FILE... [--changed REF] [--src-hops N|--deep] [--batch 25] [--timeout 540] [--out DIR] [--retry-failed]
+//   node --experimental-strip-types tools/test/importers.ts run FILE... [--changed REF] [--src-hops N|--deep] [--batch 25] [--timeout 540] [--out DIR] [--retry-failed] [--budget SECONDS]
 // Wrapper: tools/test/importers.sh. Doc: docs/cln240-test-gate.md "Importer set".
+// Exit codes (run): 0 every batch passed; 1 a batch failed or timed out; 2 usage; 3 --budget reached with batches still to run
+//   (last line "BUDGET: k of n batches done; rerun the same command to resume"); 128+N when killed by signal N (below).
+// --budget SECONDS: start no new batch once that much wall time has passed since the run began (a running batch is never cut
+//   short; it can take up to --timeout more). Resume needs a fixed --out DIR; loop a tool call with
+//   `until importers.sh run FILE... --out DIR --budget 480; [ $? -ne 3 ]`. Do not wrap the run in `timeout`.
+// SIGTERM / SIGINT / SIGHUP: the runner kills the running batch's process group (the pid it spawned, also written to
+//   batch-NN/pid) and exits 143 / 130 / 129 without writing a result for that batch, so a resume re-runs it once.
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, normalize, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -124,7 +131,7 @@ export function importersOf(graph: ImportGraph, changed: string[], srcHops = 1):
 }
 
 function usage(message: string): never {
-  console.error(`importers: ${message}\nusage: importers.sh list|run FILE... [--changed REF] [--src-hops N|--deep] [--batch N] [--timeout SEC] [--out DIR] [--retry-failed]`);
+  console.error(`importers: ${message}\nusage: importers.sh list|run FILE... [--changed REF] [--src-hops N|--deep] [--batch N] [--timeout SEC] [--out DIR] [--retry-failed] [--budget SEC]`);
   process.exit(2);
 }
 
@@ -136,7 +143,22 @@ interface BatchResult {
   seconds: number;
 }
 
-function runBatch(root: string, files: string[], timeoutSec: number, jsonOut: string, logPath: string): Promise<{ timedOut: boolean; code: number | null }> {
+const BUDGET_EXIT = 3;
+let activeBatchPid: number | undefined;
+for (const [signal, code] of [["SIGTERM", 143], ["SIGINT", 130], ["SIGHUP", 129]] as const) {
+  process.on(signal, () => {
+    if (activeBatchPid !== undefined) {
+      try {
+        process.kill(-activeBatchPid, "SIGKILL");
+      } catch {
+        /* already gone */
+      }
+    }
+    process.exit(code);
+  });
+}
+
+function runBatch(root: string, files: string[], timeoutSec: number, jsonOut: string, logPath: string, pidPath: string): Promise<{ timedOut: boolean; code: number | null }> {
   const workers = process.env.POKEBENCH_VITEST_MAX_WORKERS || "2";
   // Absolute paths: vitest file args are substring filters, so a relative path can match a second file.
   const args = ["vitest", "run", "--no-watch", "--pool=forks", "--testTimeout=20000", "--reporter=json", `--outputFile=${jsonOut}`, ...files.map((f) => join(root, f))];
@@ -148,6 +170,8 @@ function runBatch(root: string, files: string[], timeoutSec: number, jsonOut: st
       env: { ...process.env, POKEBENCH_VITEST_MAX_WORKERS: workers, NODE_OPTIONS: process.env.NODE_OPTIONS ?? "--max-old-space-size=8192" },
       stdio: ["ignore", "pipe", "pipe"],
     });
+    activeBatchPid = child.pid;
+    writeFileSync(pidPath, `${child.pid}\n`);
     let timedOut = false;
     const timer = setTimeout(() => {
       timedOut = true;
@@ -161,16 +185,23 @@ function runBatch(root: string, files: string[], timeoutSec: number, jsonOut: st
     child.stderr.on("data", (d: Buffer) => log.push(d));
     child.on("close", (code) => {
       clearTimeout(timer);
+      activeBatchPid = undefined;
       writeFileSync(logPath, Buffer.concat(log).toString("utf8").slice(-200_000));
       done({ timedOut, code });
     });
   });
 }
 
-async function run(root: string, tests: string[], batchSize: number, timeoutSec: number, outDir: string, retryFailed: boolean): Promise<number> {
+async function run(root: string, tests: string[], batchSize: number, timeoutSec: number, outDir: string, retryFailed: boolean, budgetSec: number): Promise<number> {
   mkdirSync(outDir, { recursive: true });
+  const runStarted = Date.now();
   const batches: string[][] = [];
   for (let i = 0; i < tests.length; i += batchSize) batches.push(tests.slice(i, i + batchSize));
+  const doneCount = (): number =>
+    batches.filter((files, i) => {
+      const resultPath = join(outDir, `batch-${String(i).padStart(2, "0")}`, "result.json");
+      return existsSync(resultPath) && (JSON.parse(readFileSync(resultPath, "utf8")) as BatchResult).files.join("\n") === files.join("\n");
+    }).length;
   const failing: string[] = [];
   let bad = 0;
   for (let i = 0; i < batches.length; i++) {
@@ -190,9 +221,15 @@ async function run(root: string, tests: string[], batchSize: number, timeoutSec:
         continue;
       }
     }
+    if (Date.now() - runStarted >= budgetSec * 1000) {
+      if (bad) console.log(`FAIL so far: ${bad} batches did not pass; files: ${failing.join(" ")}`);
+      console.log(`BUDGET: ${doneCount()} of ${batches.length} batches done; rerun the same command to resume`);
+      return BUDGET_EXIT;
+    }
     const started = Date.now();
     const jsonOut = join(dir, "vitest.json");
-    const { timedOut, code } = await runBatch(root, batches[i], timeoutSec, jsonOut, join(dir, "log.txt"));
+    rmSync(jsonOut, { force: true });
+    const { timedOut, code } = await runBatch(root, batches[i], timeoutSec, jsonOut, join(dir, "log.txt"), join(dir, "pid"));
     const seconds = Math.round((Date.now() - started) / 1000);
     if (timedOut) {
       console.log(`${label}: TIMEOUT after ${timeoutSec}s (no result written; rerun resumes here)`);
@@ -240,6 +277,7 @@ async function main(): Promise<void> {
   let timeoutSec = 540;
   let outDir = "";
   let retryFailed = false;
+  let budgetSec = Infinity;
   let srcHops = 1;
   for (let i = 0; i < rest.length; i++) {
     const arg = rest[i];
@@ -248,12 +286,14 @@ async function main(): Promise<void> {
     else if (arg === "--timeout") timeoutSec = Number(rest[++i]);
     else if (arg === "--out") outDir = rest[++i] ?? usage("--out needs a DIR");
     else if (arg === "--retry-failed") retryFailed = true;
+    else if (arg === "--budget") budgetSec = Number(rest[++i]);
     else if (arg === "--src-hops") srcHops = Number(rest[++i]);
     else if (arg === "--deep") srcHops = Infinity;
     else if (arg.startsWith("--")) usage(`unknown option ${arg}`);
     else files.push(relative(root, resolve(root, arg)).split("\\").join("/"));
   }
   if (!(batchSize >= 1) || !(timeoutSec >= 1)) usage("--batch and --timeout must be positive numbers");
+  if (!(budgetSec > 0)) usage("--budget must be a positive number of seconds");
   if (changedRef) {
     const diff = spawnSync("git", ["diff", "--name-only", changedRef, "--", "src", "tools", "tests"], { cwd: root, encoding: "utf8" });
     if (diff.status !== 0) usage(`git diff failed: ${diff.stderr}`);
@@ -272,7 +312,7 @@ async function main(): Promise<void> {
     console.log("PASS: no importing tests");
     return;
   }
-  process.exit(await run(root, tests, batchSize, timeoutSec, outDir || join(root, ".integration", "importers", `run-${new Date().toISOString().replace(/[:.]/g, "-")}`), retryFailed));
+  process.exit(await run(root, tests, batchSize, timeoutSec, outDir || join(root, ".integration", "importers", `run-${new Date().toISOString().replace(/[:.]/g, "-")}`), retryFailed, budgetSec));
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();
