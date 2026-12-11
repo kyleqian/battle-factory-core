@@ -1,0 +1,60 @@
+// rwr3: the engine's own rental-screen SUMMARY timings and RNG draws, measured on the site's engine (the anchor draft of createInitialState, as tests/nmc1DraftNameColourAfterSummary.test.ts
+// plays it), for the pieces the round replay's ROM drive measures from RAM state (romRoundDriver.py DraftSummaryScript). Frames count from the press (advance 0) to the first advance that
+// takes a press ("taken": the engine state differs from the no-press one), as swapScreenFrames.ts does for the swap screen. The anchor draft has no rented ball, so this is the
+// `rents` = 0 view: the draws are the per-frame VBlank Random() alone.
+import "../../src/engine/monPicPixelsInstall.ts";
+import { createInitialState, tick, type EngineState } from "../../src/engine/core.ts";
+import { advanceRngValue } from "../../src/engine/rng.ts";
+import type { GbaButton } from "../../src/input.ts";
+import type { EngineDraftSummaryFrames } from "./draftSummaryReplay.ts";
+
+const NONE: ReadonlySet<GbaButton> = new Set();
+const press = (st: EngineState, b?: GbaButton) => tick(st, b ? new Set([b]) : NONE);
+const sig = (st: EngineState) => JSON.stringify([st.draftScreen.mode, st.draftScreen.menuCursorPos, st.draftScreen.cursorPos, st.summaryScreen.isOpen, st.summaryScreen.transition?.direction ?? null]);
+
+/** The first advance t >= 1 at which `probe` is taken from `st` (the state after the press at advance 0). */
+function firstTaken(st: EngineState, probe: GbaButton, max = 600): number {
+  let cur = st;
+  for (let t = 1; t <= max; t += 1) {
+    if (sig(press(cur, probe)) !== sig(press(cur))) return t;
+    cur = press(cur);
+  }
+  throw new Error(`the engine's draft screen never took ${probe} within ${max} frames`);
+}
+/** The state after `n` advances with `b` pressed on the first (n = 0: `st`). */
+function after(st: EngineState, b: GbaButton, n: number): EngineState {
+  if (n === 0) return st;
+  let cur = press(st, b);
+  for (let t = 1; t < n; t += 1) cur = press(cur);
+  return cur;
+}
+/** LCG steps from `a` to `b`, or null past `limit`. */
+function lcgDraws(a: number, b: number, limit = 20000): number | null {
+  let v = a >>> 0;
+  for (let i = 0; i <= limit; i += 1) {
+    if (v === b >>> 0) return i;
+    v = advanceRngValue(v);
+  }
+  return null;
+}
+
+/** `holdFrames`: the ROM drive's frames from its A on SUMMARY to its B (the summary screen stays open that long); the engine's B comes at the same advance. */
+export function measureEngineDraftSummary(holdFrames: number): EngineDraftSummaryFrames {
+  const idle = after(createInitialState(), "UP", 0);
+  let draft = idle;
+  for (let i = 0; i < 10; i += 1) draft = press(draft);
+  const slotAToMenuInput = firstTaken(press(draft, "A"), "DOWN");
+  const menu = after(draft, "A", slotAToMenuInput);
+  if (menu.draftScreen.mode !== "menu" || menu.draftScreen.menuCursorPos !== 0) throw new Error("the engine's draft menu does not start on SUMMARY");
+  const summaryA = press(menu, "A");
+  const summaryAToInput = firstTaken(summaryA, "B");
+  if (holdFrames < summaryAToInput) throw new Error(`the ROM held the summary ${holdFrames} frames, before the engine's input at ${summaryAToInput}`);
+  const beforeB = after(menu, "A", holdFrames);
+  const summaryBToMenuInput = firstTaken(press(beforeB, "B"), "DOWN");
+  const back = after(beforeB, "B", summaryBToMenuInput);
+  const total = holdFrames + summaryBToMenuInput;
+  const draws = lcgDraws(menu.rngValue, back.rngValue);
+  return { slotAToMenuInput, summaryAToInput, summaryBToMenuInput, hold: holdFrames, advances: total, draws, menuCursorBack: back.draftScreen.menuCursorPos, summaryClosed: !back.summaryScreen.isOpen, mode: back.draftScreen.mode };
+}
+
+if (process.argv[1]?.endsWith("draftSummaryFrames.ts")) console.log(JSON.stringify(measureEngineDraftSummary(Number(process.argv[2] ?? 150))));

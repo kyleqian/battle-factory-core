@@ -36,6 +36,10 @@ python3 tools/audio/romRoundSummary.py /abs/outdir
 - `REPLAY_REFUSE=N[:stage]` (rwr2, off by default): after battle N try a pick the swap screen refuses first (the beaten trainer's Pokemon whose species a kept
   Pokemon holds), take the ROM's refusal text, then make the policy's normal choice. The ID gets `-refN` (`-refN-stage`). Both options leave every argument, output
   file and summary line what it was when unset; they need a swap policy that swaps (`weakest`, `random`), else the compare says why nothing was applied.
+- `REPLAY_DRAFT_SUMMARY=R[:slot[:rents]]` (rwr3, off by default): in the draft of round R (1-based over the run, so `REPLAY_ROUNDS` >= R and R >= 2: only a chained run's next
+  draft is driven) open the SUMMARY of rental candidate `slot` (0..5, default 0) after `rents` rentals (0..2, default 0; with a ball rented its sprite rocks and rolls `Random()`),
+  hold it 150 frames, close it with B, close the menu with B, then draft as usual ("The rental screen's SUMMARY" below). The ID gets `-dsumR[-slot[-rents]]`. Unset, every argument,
+  output file and summary line is what it was (3 of 3 re-drives `cmp`-identical, below). Set, a view whose frames differ makes that battle's `match` false: it is a finding, not noise.
 - `ROM_REPLAY_SWAP_OVERRIDE=N:player|enemy`: after battle N (0-based, over the whole run) cancel the swap instead (YES, then back out at that
   list). The swap policy `cancel` does this after every win.
 - `REPLAY_PROMPT_DELAY=K@N`: the ROM waits K more frames at the swap prompt after battle N (0-based) before answering, like a slower player.
@@ -216,8 +220,46 @@ seen at 1172) and `Swap_Task_HandleChooseMons` reaches state 1 at +23 after the 
 `duplicateReturn` hands the picker input from +24. The pair adds up (48 frames A to picker in both) when the ROM is at 25, so the text appears one frame later and the return is one frame
 faster on the ROM. The engine is not changed here (a finding for the site's swap screen).
 
-Not applied (reported, a match): the round ended before battle N, the engine has no swap offer, the policy keeps the team or cancels. The rental screen's SUMMARY is not driven:
-only a `REPLAY_ROUNDS>1` run's next draft reaches it, and the swap screen's summary already covers the summary screen's own timing.
+Not applied (reported, a match): the round ended before battle N, the engine has no swap offer, the policy keeps the team or cancels. The rental screen's SUMMARY is `REPLAY_DRAFT_SUMMARY` (below).
+
+## The rental screen's SUMMARY (rwr3, `REPLAY_DRAFT_SUMMARY=R[:slot[:rents]]`)
+
+What it does, on the ROM (`romRoundDriver.py`, `DraftSummaryScript`, driven by RAM state, the same main-callback detection rwr2 uses for the summary screen): in round R's draft, once the
+choose task is at input (`CB2_SelectScreen`) and `rents` balls are taken, move the cursor to `slot` (LEFT/RIGHT), A (the menu opens), UP to the first item, A on SUMMARY, hold the
+summary 150 frames after it was first seen, B (back to the menu), B (closes the menu, back to the choose task), then the normal draft goes on. The engine does the same inputs on the
+same advances. What is compared: opened, slot, slot and menu cursor back (0), round and rents as asked, and the frames, counted from the press (advance 0) to the first advance that
+takes a press ("taken", as for the swap screen): A on the slot to the menu's first input, A on SUMMARY to the summary's first input, B to the menu's first input, and the LCG steps the
+RNG took over the view. The engine's numbers are measured once per recorded view on the anchor draft (`tools/integration/draftSummaryFrames.ts`; it has no rented ball, so with
+`rents` > 0 the draws row is left out and the ROM's surplus over one per frame is reported under `info`). The next battle starts from the ROM's RNG, so the trainer roll, rentals and start
+state match regardless; the draw count and the frames are the real check.
+
+Measured (2026-12-11, `nice -n 10`, at most 2 ROM jobs at once, Battle Scene off and on, challenges 0, 4, 5, 6, 7, `power-v1`/`ai-v1`/`random-v1`/`census` players, symbols 0/1/2,
+`REPLAY_ROUNDS` 2 and 3, slots 0..5, rents 0..2; evidence under `.integration/evidence/rwr3/opt/`): 13 rounds, 12 applied, 1 not applied (`2080029-...-gold-r3`: the run ends in a
+frame-cap in battle 2 with or without the option, as its round-hunt file says, so it never reaches round 2's draft). In all 12 every other battle of the round still matches. The
+view's rows:
+
+| Row | ROM | Engine | Result (12 applied) |
+|---|---|---|---|
+| opened, slot, slot back, menu cursor back, round, rents | as asked | as asked | MATCH 12/12 |
+| A on slot to the menu's first input | 25 | 25 | MATCH 12/12 |
+| A on SUMMARY to the summary's first input | 63 | 63 | MATCH 12/12 |
+| B to the menu's first input | 56 (2), 57 (10) | 53 | **DIFFERS 12/12, the engine is 3-4 frames early** |
+| LCG steps over the view (rents 0) | 232 or 233 = one per frame | 229 | DIFFERS 5/5 by the same 3-4 frames |
+| surplus draws over one per frame (rents 1 or 2) | 0 (5 rounds), 1 (2 rounds) | n/a | the engine has no ball to compare |
+
+**Finding (the site's engine is not changed here).** The only difference is the way back from the summary: the engine hands the menu's input 53 frames after the B, the ROM 56 or 57,
+and since every draft frame draws one VBlank `Random()` (main.c:365) the draw count is short by exactly the same 3-4. After the view the engine's RNG is thus 3-4 steps behind the
+ROM's; in the replay that does not show, as the engine takes the ROM's RNG at the next battle, but on the site every later draw is shifted. The ROM's way back (run 2081087, B at 2543):
+`CB2_InitSelectScreen` is entered +23 after the B, the menu task is in state 13 (`STATE_MENU_RESHOW`) at +35, 12 at +36 and `STATE_MENU_HANDLE_INPUT` (3) at +57; `Select_Task_HandleMenu`'s
+`STATE_MENU_REINIT` waits for `!gPaletteFade.active` (battle_factory_screen.c:1651). The engine's `toDraft` transition is `EXIT_FADE_OUT_TICKS` 18 + `EXIT_BLACK_HOLD_TICKS` 20 +
+`FADE_IN_TICKS` 15 = 53 (summaryScreen.ts `advanceTransition`) and gives the input back the tick it ends, while the way in adds `SUMMARY_FADE_FINISH_TICKS` 4 for the same
+`gPaletteFade.active` latency (summaryScreen.ts:31, "ROM measured: input at P+63 = 20 + 24 + 15 + 4"). The likely fix is the same 3-4 tick latency on the way back (`returnTarget` "draft"); the swap
+screen's way back is already 25 black ticks and is measured separately (rwr2, 42 frames, MATCH). Not tried: that is `src/`.
+
+Not applied (reported, a match): the run did not reach round R's draft (a frame-cap, a lost battle).
+
+Byte identity with the option off: `2080549-power-v1-cancel-c7-sym2-r2`, `2080236-random-v1-never-c7-r3` and `2080569-ai-v1-never-c4-on-r3` re-driven with no `REPLAY_DRAFT_SUMMARY` are
+`cmp`-identical to their `.integration/evidence/round-hunt/20261211/*.cmp.json`. Tier 1: `tests/rwr3DraftSummaryReplay.test.ts` (parsing, compare, the engine's frames, the plumbing).
 
 ## What the engine takes from the ROM, and why
 
@@ -298,7 +340,8 @@ did not MATCH:
   is compared with them, not a screen of the site's.
 - The look and timing of Noland's lines on the site (box by box, frames): the replay compares which lines play, not how they are drawn.
 - Return battles past 63 (84, 105, ...): the lab stages challenges 0..7; battle 63 is reached as the second round of a run from challenge 7.
-- On the screens: the summary screen from the rental screen (the swap screen's is `REPLAY_SUMMARY`); the rental screen's same-species refusal (the swap screen's is
+- On the screens: the summary screen from the rental screen is `REPLAY_DRAFT_SUMMARY` (round 2 onward only, one candidate, not between rents, not the other pages or a second view; round 1's draft is the
+  anchor draft the tests cover); the rental screen's same-species refusal (the swap screen's is
   `REPLAY_REFUSE`, only staged: a real trainer never has a Pokemon to refuse). Cancel after YES is covered (policy `cancel`).
 - Open Level (level 100 sets 372..881): the lab and the replay are Level 50 only.
 - The Lobby's look and timing (the site shows none of its screens); its result is compared with `REPLAY_LOBBY=1` (above). The symbol and the other counters are

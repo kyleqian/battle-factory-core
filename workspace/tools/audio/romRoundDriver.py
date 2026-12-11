@@ -66,6 +66,7 @@ STATE_CHOOSE_MONS_HANDLE_INPUT, STATE_MENU_HANDLE_INPUT, STATE_YESNO_HANDLE_INPU
 SWAP_MENU_SWAP = 1  # sSwap_MenuOptionFuncs: SUMMARY, SWAP, RECHOOSE
 # struct FactorySelectScreen (battle_factory_screen.c:102-123): mons[6] at +12, each struct FactorySelectableMon 108 bytes (selectedId at +4)
 SELECT_MENU_CURSOR, SELECT_CURSOR, SELECT_YESNO_CURSOR, SELECT_MONS, SELECT_MON_SIZE, SELECT_MON_SELECTED = 0, 3, 7, 12, 108, 4
+SELECT_MON_PIC_ANIMATING = 666  # SELECT_MONS + 6 * SELECT_MON_SIZE + 6 (monPics[3] of 2 bytes each)
 SELECT_MENU_RENT = 1  # sSelect_MenuOptionFuncs: SUMMARY, RENT / DESELECT, OTHERS
 STATE_CHOOSE_MONS_INVALID = 11
 PULSE = 16  # one press every 16 frames (the lab / driver idiom for message waits)
@@ -269,6 +270,146 @@ class ScreenScript:
         if self.refuse is not None:
             out["refuse"] = {"opponentPartyIndex": self.refuse["opponentPartyIndex"], "done": self.refuse["phase"] == "done", "phase": self.refuse["phase"], **self.refuse["events"]}
         return out
+
+
+# rwr3 (opt-in --draft-summary R[:slot[:rents]]): the SUMMARY of one rental candidate on the rental screen of round R's draft (R >= 2: only a chained run's next draft), driven by RAM state.
+DRAFT_STATIC_NAMES = ("CB2_InitSummaryScreen", "CB2_InitSelectScreen", "CB2_SelectScreen")
+
+
+class DraftSummaryScript:
+    """rwr3: on the rental screen, once `rents` rentals are taken (0: before the first), move the cursor to candidate `slot`, A (the menu), A on SUMMARY (its first item),
+    let the summary screen run, B, wait for the menu's input again, B (close the menu): then the draft policy goes on. `step` returns (buttons, what) for the frames it owns, None
+    for the policy's own; `pressed` is told which of its presses were really sent (one frame in four). The summary screen's callbacks are told from the select screen's own."""
+
+    def __init__(self, rom, round_number, slot, rents):
+        self.rom, self.round, self.slot, self.rents = rom, round_number, slot, rents
+        self.phase, self.ev, self.fade_changes = "pending", {}, []
+        self._fade, self._summary_cb2, self._trace, self._trace_last = None, None, [], None
+
+    def pressed(self, what, frames):
+        ev = self.ev
+        key = {"dsum-choose-A": ("choosing", "slotAFrame"), "dsum-summary-A": ("opening", "aFrame"), "dsum-summary-B": ("closing", "bFrame"), "dsum-menu-B": ("closingMenu", "menuBFrame")}.get(what)
+        if key is not None:
+            self.phase = key[0]
+            ev[key[1]] = frames
+            if what == "dsum-summary-A":
+                ev["rngAtA"] = self.rom.u32(self.rom.sym["gRngValue"])
+            elif what == "dsum-choose-A":
+                ev["rngAtSlotA"] = self.rom.u32(self.rom.sym["gRngValue"])
+
+    def step(self, live, frames, cb2):
+        rom, st, ev = self.rom, self.rom.st, self.ev
+        sx = rom.sx
+        ptr = rom.u32(st["sFactorySelectScreen"])
+        select_cbs = (sx["CB2_InitSelectScreen"], sx["CB2_SelectScreen"], 0)
+        if cb2 == sx["CB2_InitSummaryScreen"]:
+            self._summary_cb2 = sx["CB2_InitSummaryScreen"]
+        elif self._summary_cb2 == sx["CB2_InitSummaryScreen"] and cb2 not in select_cbs:
+            self._summary_cb2 = cb2  # the init's last step sets the summary screen's own MainCB2
+        open_ = cb2 == sx["CB2_InitSummaryScreen"] or (self._summary_cb2 is not None and self._summary_cb2 != sx["CB2_InitSummaryScreen"] and cb2 == self._summary_cb2)
+        if open_ and self.phase in ("opening", "open", "closing"):
+            fade = 1 if rom.u8(rom.sym["gPaletteFade"] + PALETTE_FADE_ACTIVE) & PALETTE_FADE_ACTIVE_BIT else 0
+            if fade != self._fade:
+                self._fade = fade
+                self.fade_changes.append([frames, fade])
+        if self.phase in ("choosing", "opening", "open", "closing", "menuBack", "closingMenu") and ptr:
+            # what the select screen's tasks and mon pic do around the two transitions the compare times (changes only, frames as the drive's advance counter)
+            now = (live.get(st["Select_Task_HandleMenu"]), live.get(st["Select_Task_HandleChooseMons"]), rom.u8(ptr + SELECT_MON_PIC_ANIMATING),
+                   "init" if cb2 == sx["CB2_InitSelectScreen"] else "select" if cb2 == sx["CB2_SelectScreen"] else "summary" if open_ else "other")
+            if now != self._trace_last and len(self._trace) < 60:
+                self._trace.append([frames, *now])
+            self._trace_last = now
+        if self.phase == "done":
+            return None
+        choose_ready = live.get(st["Select_Task_HandleChooseMons"]) == STATE_CHOOSE_MONS_HANDLE_INPUT
+        menu_ready = live.get(st["Select_Task_HandleMenu"]) == STATE_MENU_HANDLE_INPUT
+        if self.phase == "pending":
+            if not (ptr and cb2 == sx["CB2_SelectScreen"] and choose_ready):
+                return None
+            if sum(1 for i in range(6) if rom.u8(ptr + SELECT_MONS + i * SELECT_MON_SIZE + SELECT_MON_SELECTED)) != self.rents:
+                return None
+            ev["startFrame"] = frames
+            ev["rngAtStart"] = rom.u32(rom.sym["gRngValue"])
+            self.phase = "choose"
+        if self.phase == "choose":
+            cursor = rom.u8(ptr + SELECT_CURSOR)
+            if not choose_ready:
+                return [], "dsum-choose-wait"
+            if cursor != self.slot:
+                return (["RIGHT"] if cursor < self.slot else ["LEFT"]), "dsum-choose"
+            return ["A"], "dsum-choose-A"
+        if self.phase == "choosing":
+            if menu_ready:
+                ev.setdefault("menuInputFrame0", frames)
+                menu = rom.u8(ptr + SELECT_MENU_CURSOR)
+                ev["menuCursorAtA"] = menu
+                ev["slot"] = rom.u8(ptr + SELECT_CURSOR)
+                return (["UP"] if menu > 0 else ["A"]), ("dsum-menu" if menu > 0 else "dsum-summary-A")
+            if frames - ev["slotAFrame"] > 600:
+                raise RoundError("the rental screen's menu did not open for the summary view")
+            return [], "dsum-choosing"
+        if self.phase == "opening":
+            if open_:
+                self.phase = "open"
+                ev["openFrame"] = frames
+            elif frames - ev["aFrame"] > 600:
+                raise RoundError("the summary screen did not open from the rental screen")
+            else:
+                return [], "dsum-opening"
+        if self.phase == "open":
+            if not open_:
+                self.phase = "closing"
+                ev["closedFrame"] = frames
+            elif frames - ev["openFrame"] >= SUMMARY_VIEW_FRAMES:
+                return ["B"], "dsum-summary-B"
+            else:
+                return [], "dsum-open"
+        if self.phase == "closing":
+            if open_:
+                if frames - ev["bFrame"] > 40 and not rom.u8(rom.sym["gPaletteFade"] + PALETTE_FADE_ACTIVE) & PALETTE_FADE_ACTIVE_BIT:
+                    self.phase = "open"  # B was not taken: press it again
+                    ev["bRetries"] = ev.get("bRetries", 0) + 1
+                    return ["B"], "dsum-summary-B"
+                return [], "dsum-closing"
+            ev.setdefault("closedFrame", frames)
+            if cb2 == sx["CB2_SelectScreen"] and menu_ready:
+                ev["menuInputFrame"] = frames
+                ev["rngAtMenuBack"] = rom.u32(rom.sym["gRngValue"])
+                ev["menuCursorBack"] = rom.u8(ptr + SELECT_MENU_CURSOR)
+                ev["slotBack"] = rom.u8(ptr + SELECT_CURSOR)
+                self.phase = "menuBack"
+            else:
+                return [], "dsum-returning"
+        if self.phase == "menuBack":
+            return ["B"], "dsum-menu-B"
+        if self.phase == "closingMenu":
+            if cb2 == sx["CB2_SelectScreen"] and choose_ready and not menu_ready:
+                ev["chooseInputFrame"] = frames
+                ev["cursorBack"] = rom.u8(ptr + SELECT_CURSOR)
+                self.phase = "done"
+                return None
+            if frames - ev["menuBFrame"] > 600:
+                raise RoundError("the rental screen's menu did not close after the summary view")
+            return [], "dsum-closing-menu"
+        return None
+
+    def record(self):
+        ev = self.ev
+        out = {"round": self.round, "slot": self.slot, "rents": self.rents, "done": self.phase == "done", "phase": self.phase, **ev, "fadeChanges": self.fade_changes[:12], "trace": self._trace}
+        if "rngAtA" in ev and "rngAtMenuBack" in ev:
+            out["draws"] = lcg_distance(ev["rngAtA"], ev["rngAtMenuBack"])
+        return out
+
+
+def parse_draft_summary(value):
+    """`R[:slot[:rents]]` -> (round, slot, rents): the 1-based round (>= 2) whose draft shows the SUMMARY, the candidate 0..5 (default 0) and the rentals taken first (0..2, default 0)."""
+    parts = value.split(":")
+    if len(parts) > 3 or not all(x.isdigit() for x in parts):
+        raise SystemExit(f"romRoundDriver: --draft-summary R[:slot[:rents]], got {value}")
+    out = (int(parts[0]), int(parts[1]) if len(parts) > 1 else 0, int(parts[2]) if len(parts) > 2 else 0)
+    if out[0] < 2 or out[1] > 5 or out[2] > 2:
+        raise SystemExit(f"romRoundDriver: --draft-summary wants round >= 2, slot 0..5, rents 0..2, got {value}")
+    return out
 
 
 class Rom:
@@ -549,7 +690,7 @@ def goon_buttons(rom, goon, frames):
     return [], False
 
 
-def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, draft_rule="first", stop_at_draft=False, lobby=False, goon=None, screens=None):
+def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, draft_rule="first", stop_at_draft=False, lobby=False, goon=None, screens=None, draft_summary=None):
     """new_round: from the end of a round (a loss, or the seventh win) through the Lobby (the result text, the save, the record prompt), the
     attendant (the player stands facing him: A talks; take the challenge, Level 50, save YES), the walk, the new draft (the rental screen,
     driven by select_buttons with the draft rule) to the next round's first action menu. Every YES/NO there is answered A."""
@@ -599,6 +740,7 @@ def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, dra
         buttons, state = [], "other"
         goon_handled = False
         screen_step = screens.step(live, frames, cb2) if screens is not None else None
+        draft_step = draft_summary.step(live, frames, cb2) if draft_summary is not None and new_round and not stop_at_draft else None
         if goon_rec is not None and not goon_rec["done"]:
             goon_buttons_now, goon_handled = goon_buttons(rom, goon_rec, frames)
         select_live = rom.u32(st["sFactorySelectScreen"]) != 0 and any(f in live for f in (st["Select_Task_HandleChooseMons"], st["Select_Task_HandleMenu"],
@@ -606,6 +748,14 @@ def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, dra
         if goon_handled:
             state = f"goon-{goon_rec['item']}"
             buttons = goon_buttons_now
+        elif draft_step is not None:
+            # rwr3 (opt-in): the summary view of one rental candidate, ahead of the draft policy
+            phase_pulse = (phase_pulse + 1) % 4
+            pressed, what = draft_step
+            state = f"select-{what}"
+            buttons = pressed if phase_pulse == 0 else []
+            if buttons:
+                draft_summary.pressed(what, frames)
         elif select_live:
             if not new_round:
                 raise RoundError("the rental screen opened between two battles of a round")
@@ -699,6 +849,8 @@ def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, dra
         lobby_rec["texts"] = [t for t in progress["texts"] if t in LOBBY_TEXT_NAMES]
     if screens is not None:
         progress["screens"] = screens.record()
+    if draft_summary is not None:
+        progress["draftSummary"] = draft_summary.record()
     if goon_rec is not None:
         goon_rec.pop("ranges")
         goon_rec["texts"] = [t for t in progress["texts"] if t in ("RecordLatestBattle", "SaveAndQuitGame", "RetireFromChallenge")]
@@ -768,7 +920,9 @@ def main():
             "lobby": opt("--lobby") == "1", "goon": None if opt("--goon") in (None, "") else (int(opt("--goon").split(":")[0]), opt("--goon").split(":")[1]),
             # rwr2, both opt-in: --summary N opens the SUMMARY of an own Pokemon on the swap screen after battle N; --refuse N tries a refused pick there first
             "summary": None if opt("--summary") in (None, "") else int(opt("--summary")), "refuse": None if opt("--refuse") in (None, "") else int(opt("--refuse").split(":")[0]),
-            "refuseStage": (opt("--refuse") or "").endswith(":stage")}
+            "refuseStage": (opt("--refuse") or "").endswith(":stage"),
+            # rwr3, opt-in: --draft-summary R[:slot[:rents]] opens the SUMMARY of rental candidate `slot` on the rental screen of round R's draft (R >= 2) once `rents` rentals are taken
+            "draftSummary": None if opt("--draft-summary") in (None, "") else parse_draft_summary(opt("--draft-summary"))}
     if args["goon"] is not None and args["goon"][1] not in GOON_ITEMS:
         raise SystemExit(f"romRoundDriver: --goon N:record|rest|retire, got {opt('--goon')}")
     # --prompt-delay K@N: wait K more frames at the swap prompt after battle N (0-based) before answering (genuine input timing: it moves the RNG cursor
@@ -793,6 +947,8 @@ def main():
     rom = Rom(oracle, lab)
     if args["summary"] is not None or args["refuse"] is not None:
         rom.sx = statics(SCREEN_STATIC_NAMES)
+    if args["draftSummary"] is not None:
+        rom.sx = statics(DRAFT_STATIC_NAMES)
     s2 = rom.save2()
     staging_fix = {"trainerIds0Before": rom.u16(s2 + SB2_TRAINER_IDS), "trainerIds0": request["trainerId"],
                    "rentsCountBefore": rom.u16(s2 + SB2_FACTORY_RENTS), "rentsCount": request["rentalSwapCount"]}
@@ -866,7 +1022,9 @@ def main():
                 entry["between"]["afterRound"] = {"factorySymbols": rom.lab._factory_symbol_count(), "heardBrainSpeech": rom.heard_bits()}
                 break
             entry["between"] = {"newRound": True}
-            drive_between(rom, None, BETWEEN_FRAME_CAP, entry["between"], new_round=True, draft_rule=args["draft"], **lobby_args)
+            ds = args["draftSummary"]
+            draft_summary = DraftSummaryScript(rom, ds[0], ds[1], ds[2]) if ds is not None and ds[0] == rounds_done + 1 else None
+            drive_between(rom, None, BETWEEN_FRAME_CAP, entry["between"], new_round=True, draft_rule=args["draft"], draft_summary=draft_summary, **lobby_args)
             generation = entry["between"]["generation"]
     except RoundError as e:
         result["error"] = str(e)
