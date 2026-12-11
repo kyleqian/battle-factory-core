@@ -24,6 +24,7 @@
 //   Open Level (opl3, docs/opl3-open-level-rom-replay.md): --level=open (or the environment variable ROM_REPLAY_LEVEL=open) on `request` / `replay` / `compare` /
 //     `native`: the census battle of the seed at Open Level (the deal and the orchestrator's lvlMode, as lsd194Census.ts --level=open), a `level: 100` lab request
 //     (the lab stages frontier.lvlMode 1 and the ROM builds both parties at 100), and the engine battle rebuilt from the ROM at level 100. Absent = Level 50, unchanged.
+import { engineScreens, screenOptionBattle, screenOptionStage, screensCompare, type EngineScreenFrames } from "./swapScreenReplay.ts";
 import { censusDeal, censusRentals } from "./censusRound.ts";
 import "../../src/engine/monPicPixelsInstall.ts";
 import { writeFileSync, readFileSync } from "node:fs";
@@ -661,7 +662,7 @@ if (mode === "request" && stage !== null) {
 } else if (mode === "round") {
   roundMode();
 } else if (mode === "round-compare") {
-  roundCompareMode();
+  await roundCompareMode();
 } else if (mode === "compare") {
   // aud243c: engine timeline rows [frame, currentMove, hp0, hp1, rng, last0, last1] against romStateTimeline.py rows of the same shape. The engine resolves a turn at its
   // commit, so each engine state (hp0, hp1, rng, last0, last1) must appear among the ROM's states in order; the first that does not is the divergence.
@@ -1160,6 +1161,8 @@ function roundMode() {
   const searchWins = Number(arg("search-wins") ?? 0);
   const lobbyOn = arg("lobby") === "1";
   const [goonAtText, goonItem] = (arg("goon") ?? "").split(":"); const goonAt = goonAtText === "" ? -1 : Number(goonAtText);
+  // rwr2 (opt-in --summary=N / --refuse=N): the battle whose swap screen shows an own Pokemon's SUMMARY / is first asked for a pick it refuses (-1: off)
+  const summaryAt = screenOptionBattle(arg("summary")); const refuseAt = screenOptionBattle(arg("refuse")); const refuseStage = screenOptionStage(arg("refuse"));
   let retiredOutcome: any = null;
   const battles: any[] = []; let terminal: any = null; let roundError: string | null = null;
   // The site's chaining (factoryRoundChaining.ts, core.ts at the Lobby): the counters a round carries into the next one.
@@ -1218,6 +1221,9 @@ function roundMode() {
         const [overrideAt, overrideList] = (arg("swap-override") ?? process.env.ROM_REPLAY_SWAP_OVERRIDE ?? "").split(":");
         return overrideAt !== "" && Number(overrideAt) === n ? { type: "cancel" as const, at: overrideList as "player" | "enemy", playerPartyIndex: 0 } : choice;
       })() : null;
+      const screens = n !== summaryAt && n !== refuseAt ? undefined
+        : swapAfter === null ? engineScreens(n, summaryAt, refuseAt, null, [], [])
+        : (() => { const { player, opponent } = swapMonsOf(attempt.state); return engineScreens(n, summaryAt, refuseAt, swapAfter, player, opponent, refuseStage); })();
       battles.push(result(attempt, {
         battleIndex: n, romRngAtActionMenu: target, romRandomTurnNumber: turnNumber, romOpponentReply: setup.opponentReply ?? null,
         engineDrawsBeforeActionMenu: chosen.k, romOpponentDrawsBeforeActionMenu: chosen.j,
@@ -1231,6 +1237,7 @@ function roundMode() {
           ...(retired ? { retired: true } : {}),
           ...(lobbyOn || retired ? { lobby: engineLobbyFacts(retired ? "retired" : phase === "roundComplete" ? "won" : "lost", carry, attempt.state, lobbyOutcome, attempt.state.round.rules.currentOpponent?.frontierBrain !== undefined) } : {}),
         } : undefined,
+        ...(screens === undefined ? {} : { screens }),
         ...(goonItem !== undefined && goonAt === n ? { goon: { item: goonItem, texts: [GOON_TEXT[goonItem]!], answer: GOON_ANSWER[goonItem], applies: phase === "presentingBattleWin" } } : {}),
       }));
       if (retired) retiredOutcome = lobbyOutcome;
@@ -1284,9 +1291,12 @@ function goonCompare(engine: any, rom: any) {
 }
 // `round-compare --engine=round-engine.json --drive=round-drive.json`: each battle's turn compare (compareBattle) on the ROM drive of that battle, with the
 // battle-start check and the trainer-roll check the engine wrote.
-function roundCompareMode() {
+async function roundCompareMode() {
   const engine = JSON.parse(readFileSync(arg("engine")!, "utf8"));
   const drive = JSON.parse(readFileSync(arg("drive")!, "utf8"));
+  // rwr2 (opt-in): the engine's own swap-screen timings, measured once, only when a battle's screen extras apply (swapScreenFrames.ts plays a session to a swap screen)
+  const screenFrames: EngineScreenFrames | null = (engine.battles as any[]).some((b) => b.screens?.summary?.applies === true || b.screens?.refuse?.applies === true)
+    ? (await import("./swapScreenFrames.ts")).measureEngineSwapScreen() : null;
   const battles = (engine.battles as any[]).map((b, n) => {
     const d = drive.battles?.[n]?.drive ?? null;
     const cmp = d === null ? null : compareBattle(b, d, d.timeline);
@@ -1316,20 +1326,22 @@ function roundCompareMode() {
     // rwr1 (opt-in, only when the drive recorded it): the round's end in the Lobby and the GO ON menu item taken after the battle.
     const lobby = romAfter?.lobby === undefined && b.roundEnd?.lobby === undefined ? null : lobbyCompare(b.roundEnd?.lobby ?? null, romAfter?.lobby ?? null, drive.battles?.[n]?.drive?.outcome ?? null);
     const goon = romAfter?.goon === undefined && b.goon === undefined ? null : goonCompare(b.goon ?? null, romAfter?.goon ?? null);
-    const screensMatch = (speech === null || speech.rom === null || JSON.stringify(speech.engine) === JSON.stringify(speech.rom))
+    const screens = romAfter?.screens === undefined && b.screens === undefined ? null : screensCompare(b.screens, romAfter?.screens, screenFrames);
+    const screensMatch = (screens === null || screens.match) && (speech === null || speech.rom === null || JSON.stringify(speech.engine) === JSON.stringify(speech.rom))
       && (symbol === null || JSON.stringify(symbol.engine) === JSON.stringify(symbol.rom)) && (lobby === null || lobby.match) && (goon === null || goon.match);
     return {
       battleIndex: n, engineError: b.error, roundPhase: b.roundPhase, swapAfter: b.swapAfter, romSwap: drive.battles?.[n]?.between?.swap ?? null,
       startDiffs: b.start?.diffs ?? null, selection: b.between?.selection ?? null,
       turns: cmp === null ? null : { matched: cmp.matched, engineStates: cmp.engineRows - 1, divergence: cmp.divergence, wideDiffPoints: (cmp.wide as any)?.diffPoints ?? null, wideFirst: (cmp.wide as any)?.first ?? null, wideFinal: (cmp.wide as any)?.final ?? null },
       alignment: b.alignment === undefined ? null : { k: b.engineDrawsBeforeActionMenu, path: b.alignment.path ?? null, strict: b.alignment.simulatedRngStrict ?? null, candidateKs: (b.alignment.candidates ?? []).map((c: any) => c.k), looseVerifiedKs: (b.alignment.candidates ?? []).filter((c: any) => c.verified).map((c: any) => c.k) },
-      romStop: d?.stop ?? null, romOutcome: d?.outcome ?? null, speech, symbol, ...(lobby === null ? {} : { lobby }), ...(goon === null ? {} : { goon }), screensMatch,
+      romStop: d?.stop ?? null, romOutcome: d?.outcome ?? null, speech, symbol, ...(lobby === null ? {} : { lobby }), ...(goon === null ? {} : { goon }), ...(screens === null ? {} : { screens }), screensMatch,
       match: turnsMatch && screensMatch && (b.start?.diffs?.length ?? 0) === 0 && (n === 0 || b.between?.selection?.matched === true),
       knownDifference: knownFirstTrainerOrder ? "first-trainer-order" : null,
       matchExceptKnown: turnsMatch && screensMatch && (b.start?.diffs?.length ?? 0) === 0 && (n === 0 || b.between?.selection?.matched === true || knownFirstTrainerOrder),
     };
   });
   const out = { seed: engine.seed, scene: engine.scene, policy: engine.policy, swapPolicy: engine.swapPolicy, challengeNum: engine.challengeNum, roundError: engine.roundError ?? null,
+    ...(screenFrames === null ? {} : { engineScreenFrames: screenFrames }),
     romError: drive.error ?? null, romBattles: drive.battles?.length ?? 0, battles, match: engine.roundError === null && !drive.error && battles.length > 0 && battles.every((b) => b.match),
     matchExceptKnown: engine.roundError === null && !drive.error && battles.length > 0 && battles.every((b) => b.matchExceptKnown),
     rounds: 1 + battles.filter((b) => (b.selection as any)?.newRound === true || b.knownDifference !== null).length };

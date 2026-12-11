@@ -94,7 +94,7 @@ def lcg_distance(a, b, limit=200000):
     return None
 
 
-def statics():
+def statics(names=None):
     """Addresses of file-static symbols (absent from the linker map) from the ELF's symbol table."""
     ref = sep.REF
     for tool in ("arm-none-eabi-nm", "nm"):
@@ -107,7 +107,7 @@ def statics():
         raise SystemExit("romRoundDriver: no nm available to read the ELF")
     nm = romDecisionDriver.parse_nm(text)
     out = {}
-    for name in STATIC_NAMES:
+    for name in (STATIC_NAMES if names is None else names):
         addrs = nm.get(name, [])
         if len(addrs) > 1 and name in STATIC_OBJECT:
             # several files hold a static of this name: the one inside the named object's EWRAM block in the linker map
@@ -119,6 +119,156 @@ def statics():
             raise SystemExit(f"romRoundDriver: cannot resolve {name}: {addrs}")
         out[name] = addrs[0] & ~1
     return out
+
+
+# rwr2 (opt-in --summary N / --refuse N): the swap screen's SUMMARY view of an own Pokemon and the refusal of a same-species pick, driven by RAM state.
+SCREEN_STATIC_NAMES = ("CB2_InitSummaryScreen",)  # the summary screen frees (does not NULL) sMonSummaryScreen: it is open while the main callback is its init or its own MainCB2
+SUMMARY_VIEW_FRAMES = 150  # the summary stays open this long after it was first seen (well past its fade-in) before B closes it
+PALETTE_FADE_ACTIVE, PALETTE_FADE_ACTIVE_BIT = 7, 0x80  # gPaletteFade `active`: bit 7 of the byte at +7 (measured: set while a fade runs; the bitfield word at +6 holds y, targetY, blendCnt, active)
+PARTY_MON_SIZE = 100
+TASK_CANT_HAVE_SAME_INPUT_STATE = 1  # Swap_TaskCantHaveSameMons state 1 waits for A / B (battle_factory_screen.c:4134-4142)
+
+
+class ScreenScript:
+    """rwr2: what the player does on the swap screen besides the policy's choice.
+    summary {"slot": p}: on the own list, choose slot p, A, then A on SUMMARY (the menu's first item), let the summary screen run, B, back to the menu.
+    refuse {"opponentPartyIndex": r}: on the beaten trainer's list, A on Pokemon r (a species a kept own Pokemon holds) before the policy's pick, A to dismiss.
+    `step` returns (buttons, what) for the frames it owns, None for the policy's own; `pressed` is told which of its presses were really sent (one frame in four)."""
+
+    def __init__(self, rom, summary=None, refuse=None):
+        self.rom = rom
+        self.summary = None if summary is None else {"slot": summary["slot"], "phase": "pending", "events": {}, "fadeChanges": []}
+        self.refuse = None if refuse is None else {"opponentPartyIndex": refuse["opponentPartyIndex"], "stage": refuse.get("stage", False), "phase": "pending", "events": {}}
+        self._staged = None
+        self._fade = None
+        self._summary_cb2 = None
+
+    def pressed(self, what, frames):
+        s, r = self.summary, self.refuse
+        if what == "summary-A":
+            s["phase"], s["events"]["aFrame"] = "opening", frames
+        elif what == "summary-B":
+            s["phase"], s["events"]["bFrame"] = "closing", frames
+        elif what == "refuse-A":
+            r["phase"], r["events"]["aFrame"] = "pressed", frames
+        elif what == "refuse-dismiss":
+            r["phase"], r["events"]["dismissFrame"] = "dismissed", frames
+        elif what == "refuse-decline":
+            r["phase"], r["events"]["declineFrame"] = "declined", frames
+
+    def step(self, live, frames, cb2):
+        rom, st = self.rom, self.rom.st
+        ptr = rom.u32(st["sFactorySwapScreen"])
+        s, r = self.summary, self.refuse
+        if s is not None and s["phase"] != "done":
+            ev = s["events"]
+            init = rom.sx["CB2_InitSummaryScreen"]
+            if cb2 == init:
+                self._summary_cb2 = init
+            elif self._summary_cb2 == init and cb2 not in (st["Swap_CB2"], 0):
+                self._summary_cb2 = cb2  # the init's last step sets the summary screen's own MainCB2
+            open_ = cb2 == init or (self._summary_cb2 is not None and cb2 == self._summary_cb2)
+            if open_:
+                fade = 1 if rom.u8(rom.sym["gPaletteFade"] + PALETTE_FADE_ACTIVE) & PALETTE_FADE_ACTIVE_BIT else 0
+                if fade != self._fade:
+                    self._fade = fade
+                    s["fadeChanges"].append([frames, fade])
+            if s["phase"] == "pending":
+                if ptr and cb2 == st["Swap_CB2"] and live.get(st["Swap_Task_HandleMenu"]) == STATE_MENU_HANDLE_INPUT and not rom.u8(ptr + SWAP_IN_ENEMY):
+                    ev["menuCursorAtA"] = rom.u8(ptr + SWAP_MENU_CURSOR)
+                    ev["slot"] = rom.u8(ptr + SWAP_CURSOR)
+                    menu = ev["menuCursorAtA"]
+                    return (["UP"] if menu > 0 else ["A"]), ("summary-menu" if menu > 0 else "summary-A")
+            elif s["phase"] == "opening":
+                if open_:
+                    s["phase"], ev["openFrame"] = "open", frames
+                else:
+                    return [], "summary-opening"
+            if s["phase"] == "open":
+                if not open_:
+                    s["phase"], ev["closedFrame"] = "closing", frames
+                elif frames - ev["openFrame"] >= SUMMARY_VIEW_FRAMES:
+                    return ["B"], "summary-B"
+                else:
+                    return [], "summary-open"
+            if s["phase"] == "closing":
+                if open_:
+                    if frames - ev["bFrame"] > 40 and not rom.u8(rom.sym["gPaletteFade"] + PALETTE_FADE_ACTIVE) & PALETTE_FADE_ACTIVE_BIT:
+                        s["phase"] = "open"  # B was not taken: press it again
+                        ev["bRetries"] = ev.get("bRetries", 0) + 1
+                        return ["B"], "summary-B"
+                    return [], "summary-closing"
+                ev.setdefault("closedFrame", frames)
+                if cb2 == st["Swap_CB2"] and live.get(st["Swap_Task_HandleMenu"]) == STATE_MENU_HANDLE_INPUT:
+                    ev["menuInputFrame"] = frames
+                    ev["menuCursorBack"] = rom.u8(ptr + SWAP_MENU_CURSOR)
+                    ev["slotBack"] = rom.u8(ptr + SWAP_CURSOR)
+                    s["phase"] = "done"
+                    return None
+                return [], "summary-returning"
+            if s["phase"] == "opening":
+                return [], "summary-opening"
+        if r is not None and r["phase"] != "done":
+            ev = r["events"]
+            choose_ready = live.get(st["Swap_Task_HandleChooseMons"]) == STATE_CHOOSE_MONS_HANDLE_INPUT
+            if r["phase"] == "pending":
+                if ptr and cb2 == st["Swap_CB2"] and choose_ready and rom.u8(ptr + SWAP_IN_ENEMY):
+                    cursor, target = rom.u8(ptr + SWAP_CURSOR), r["opponentPartyIndex"]
+                    if cursor != target:
+                        return (["RIGHT"] if cursor < target else ["LEFT"]), "refuse-choose"
+                    ev["playerMonId"] = rom.u8(ptr + SWAP_PLAYER_MON)
+                    if r["stage"] and self._staged is None:
+                        self.stage(ev["playerMonId"], target)
+                        ev["stagedSlot"] = self._staged[0]
+                    return ["A"], "refuse-A"
+                return None
+            if r["phase"] == "pressed":
+                if st["Swap_TaskCantHaveSameMons"] in live:
+                    ev.setdefault("refusedFrame", frames)
+                    if live[st["Swap_TaskCantHaveSameMons"]] == TASK_CANT_HAVE_SAME_INPUT_STATE:
+                        ev.setdefault("inputFrame", frames)
+                        return ["A"], "refuse-dismiss"
+                    return [], "refuse-refused"
+                if st["Swap_Task_HandleYesNo"] in live and live[st["Swap_Task_HandleYesNo"]] == STATE_YESNO_HANDLE_INPUT:
+                    # the ROM did not refuse: it asks to accept the Pokemon; NO, and the policy goes on
+                    ev["notRefused"] = True
+                    return ["B"], "refuse-decline"
+                if frames - ev["aFrame"] > 600:
+                    raise RoundError("the swap screen neither refused nor asked to accept the Pokemon chosen to be refused")
+                return [], "refuse-waiting"
+            if r["phase"] in ("dismissed", "declined"):
+                if cb2 == st["Swap_CB2"] and choose_ready and st["Swap_TaskCantHaveSameMons"] not in live and (frames - ev.get("dismissFrame", ev.get("declineFrame", frames))) > 0:
+                    ev["chooseInputFrame"] = frames
+                    ev["cursorBack"] = rom.u8(ptr + SWAP_CURSOR)
+                    r["phase"] = "done"
+                    self.unstage()
+                    return None
+                return [], "refuse-returning"
+        return None
+
+    def stage(self, player_mon, target):
+        """--refuse N:stage: the beaten trainer's Pokemon `target` is copied over the first kept own slot (a whole 100-byte party Pokemon, so its checksum holds) for the refused pick."""
+        rom = self.rom
+        slot = next(i for i in range(3) if i != player_mon)
+        dst, src = rom.sym["gPlayerParty"] + slot * PARTY_MON_SIZE, rom.sym["gEnemyParty"] + target * PARTY_MON_SIZE
+        self._staged = (slot, dst, bytes(rom.u8(dst + i) for i in range(PARTY_MON_SIZE)))
+        for i in range(PARTY_MON_SIZE):
+            rom.o.write_u8(dst + i, rom.u8(src + i))
+
+    def unstage(self):
+        if self._staged is not None:
+            _, dst, saved = self._staged
+            for i, b in enumerate(saved):
+                self.rom.o.write_u8(dst + i, b)
+            self._staged = None
+
+    def record(self):
+        out = {}
+        if self.summary is not None:
+            out["summary"] = {"slot": self.summary["slot"], "done": self.summary["phase"] == "done", "phase": self.summary["phase"], **self.summary["events"], "fadeChanges": self.summary["fadeChanges"][:12]}
+        if self.refuse is not None:
+            out["refuse"] = {"opponentPartyIndex": self.refuse["opponentPartyIndex"], "done": self.refuse["phase"] == "done", "phase": self.refuse["phase"], **self.refuse["events"]}
+        return out
 
 
 class Rom:
@@ -399,7 +549,7 @@ def goon_buttons(rom, goon, frames):
     return [], False
 
 
-def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, draft_rule="first", stop_at_draft=False, lobby=False, goon=None):
+def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, draft_rule="first", stop_at_draft=False, lobby=False, goon=None, screens=None):
     """new_round: from the end of a round (a loss, or the seventh win) through the Lobby (the result text, the save, the record prompt), the
     attendant (the player stands facing him: A talks; take the challenge, Level 50, save YES), the walk, the new draft (the rental screen,
     driven by select_buttons with the draft rule) to the next round's first action menu. Every YES/NO there is answered A."""
@@ -448,6 +598,7 @@ def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, dra
         live = dict(rom.tasks())
         buttons, state = [], "other"
         goon_handled = False
+        screen_step = screens.step(live, frames, cb2) if screens is not None else None
         if goon_rec is not None and not goon_rec["done"]:
             goon_buttons_now, goon_handled = goon_buttons(rom, goon_rec, frames)
         select_live = rom.u32(st["sFactorySelectScreen"]) != 0 and any(f in live for f in (st["Select_Task_HandleChooseMons"], st["Select_Task_HandleMenu"],
@@ -474,6 +625,15 @@ def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, dra
             pressed, what = rom.select_buttons(draft_positions) if draft_positions is not None else ([], None)
             state = f"select-{what}"
             buttons = pressed if phase_pulse == 0 else []
+        elif screen_step is not None:
+            # rwr2 (opt-in): the summary view / the refused pick, ahead of the policy's own choice
+            swap_screen = True
+            phase_pulse = (phase_pulse + 1) % 4
+            pressed, what = screen_step
+            state = f"swap-{what}"
+            buttons = pressed if phase_pulse == 0 else []
+            if buttons:
+                screens.pressed(what, frames)
         elif cb2 == st["Swap_CB2"]:
             swap_screen, state = True, "swap"
             if decline:
@@ -537,6 +697,8 @@ def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, dra
         generation = {"frame": c["frame"], "rngBefore": c["rngBefore"], "rngAfter": c["rngAfter"], "draws": c["draws"], "rentalMonsAfter": c["rentalMonsAfter"]}
     if lobby_rec is not None:
         lobby_rec["texts"] = [t for t in progress["texts"] if t in LOBBY_TEXT_NAMES]
+    if screens is not None:
+        progress["screens"] = screens.record()
     if goon_rec is not None:
         goon_rec.pop("ranges")
         goon_rec["texts"] = [t for t in progress["texts"] if t in ("RecordLatestBattle", "SaveAndQuitGame", "RetireFromChallenge")]
@@ -544,6 +706,20 @@ def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, dra
                      "swap": {"decision": swap, "rom": exit_seen}, "transitions": transitions[-40:]})
     del progress["swapTrace"][:-12]
     return progress
+
+
+def screen_script(rom, args, n, battle):
+    """rwr2: the ScreenScript for battle n's swap screen, or None (no option for this battle, or no screen opens: the policy keeps the team or cancels).
+    The summary views the own Pokemon the policy swaps out; the refused pick is the engine's (`screens.refuse`, from the species rule)."""
+    want_summary, want_refuse = args["summary"] == n, args["refuse"] == n
+    if not (want_summary or want_refuse):
+        return None
+    swap = battle.get("swapAfter") or {}
+    if swap.get("type") != "accept":
+        return None
+    refuse = (battle.get("screens") or {}).get("refuse") or {}
+    return ScreenScript(rom, {"slot": swap["playerPartyIndex"]} if want_summary else None,
+                        {"opponentPartyIndex": refuse["opponentPartyIndex"], "stage": bool(refuse.get("staged"))} if want_refuse and refuse.get("applies") else None)
 
 
 def run_engine(args, setup_paths, out_path, known_k=(), variants=()):
@@ -560,6 +736,10 @@ def run_engine(args, setup_paths, out_path, known_k=(), variants=()):
         cmd.append("--lobby=1")
     if args["goon"] is not None:
         cmd.append(f"--goon={args['goon'][0]}:{args['goon'][1]}")
+    if args["summary"] is not None:
+        cmd.append(f"--summary={args['summary']}")
+    if args["refuse"] is not None:
+        cmd.append(f"--refuse={args['refuse']}" + (":stage" if args["refuseStage"] else ""))
     if known_k:
         cmd.append("--known-k=" + ",".join(str(k) for k in known_k))
     if variants:
@@ -585,7 +765,10 @@ def main():
             "stopOnLoss": "--stop-on-loss" in rest, "stageRents": None if opt("--stage-rents") in (None, "") else int(opt("--stage-rents")),
             "heard": None if opt("--heard") in (None, "") else [int(x) for x in opt("--heard").split(",")],
             # rwr1, both opt-in: --lobby 1 compares the Lobby's result of every round's end; --goon N:record|rest|retire takes that GO ON menu item after battle N
-            "lobby": opt("--lobby") == "1", "goon": None if opt("--goon") in (None, "") else (int(opt("--goon").split(":")[0]), opt("--goon").split(":")[1])}
+            "lobby": opt("--lobby") == "1", "goon": None if opt("--goon") in (None, "") else (int(opt("--goon").split(":")[0]), opt("--goon").split(":")[1]),
+            # rwr2, both opt-in: --summary N opens the SUMMARY of an own Pokemon on the swap screen after battle N; --refuse N tries a refused pick there first
+            "summary": None if opt("--summary") in (None, "") else int(opt("--summary")), "refuse": None if opt("--refuse") in (None, "") else int(opt("--refuse").split(":")[0]),
+            "refuseStage": (opt("--refuse") or "").endswith(":stage")}
     if args["goon"] is not None and args["goon"][1] not in GOON_ITEMS:
         raise SystemExit(f"romRoundDriver: --goon N:record|rest|retire, got {opt('--goon')}")
     # --prompt-delay K@N: wait K more frames at the swap prompt after battle N (0-based) before answering (genuine input timing: it moves the RNG cursor
@@ -608,6 +791,8 @@ def main():
     lab = sep.BattleLab(oracle, profile)
     descriptor = {k: v for k, v in lab.prepare(request).items() if k != "preCheckpointCaptures"}
     rom = Rom(oracle, lab)
+    if args["summary"] is not None or args["refuse"] is not None:
+        rom.sx = statics(SCREEN_STATIC_NAMES)
     s2 = rom.save2()
     staging_fix = {"trainerIds0Before": rom.u16(s2 + SB2_TRAINER_IDS), "trainerIds0": request["trainerId"],
                    "rentsCountBefore": rom.u16(s2 + SB2_FACTORY_RENTS), "rentsCount": request["rentalSwapCount"]}
@@ -663,7 +848,8 @@ def main():
             retired = goon_item == "retire" and drive["outcome"] == 1 and setup["round"]["battleNum"] < 6
             if drive["outcome"] == 1 and setup["round"]["battleNum"] < 6 and not retired:
                 entry["between"] = {}
-                drive_between(rom, b.get("swapAfter"), BETWEEN_FRAME_CAP, entry["between"], delay_k if n == delay_at else 0, goon=goon_item)
+                screens = screen_script(rom, args, n, b)
+                drive_between(rom, b.get("swapAfter"), BETWEEN_FRAME_CAP, entry["between"], delay_k if n == delay_at else 0, goon=goon_item, screens=screens)
                 generation = entry["between"]["generation"]
                 continue
             if goon_item is not None and not retired:
