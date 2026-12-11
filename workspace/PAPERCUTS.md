@@ -17,7 +17,7 @@ history.
 - **Round replay:** three static `sMenu` symbols in `pokeemerald.map` (pick `src/menu.o`'s); the lab's staged save sits at the 9999 BP cap, so the BP total cannot show an award (`cardBattlePointsAwarded` is the check); `global.h` struct comments are off after offset 0xDE2 (rwr1). Hits: 1.
 - **Tests that start `score9.sh` left detached `--drive` loops running forever** (two orphan process groups, 42 h old, found 2026-12-10): FIXED by tlp1 `7a442258a` (`tests/score9Snapshot.test.ts` stops its runs in `afterEach`). Remove this line next run if none reappear.
 - **`triageRoundHunt.sh` run from a pinned worktree wrote its triage into that worktree's `.integration`** (lost on removal; copied by hand 2026-12-11): FIXED by tlp1 `27f12e87b` (default = `<round-hunt dir>-triage/<day>`, where the day job reads). Hits: 1.
-- **The launcher's closing line ("PROGRESS.md updated") contradicts briefs that forbid PROGRESS edits** (tlp1: hit 11; see the 2026-12-05 entry).
+- **The launcher's closing line ("PROGRESS.md updated") contradicted briefs that forbid PROGRESS edits** (hit 11): FIXED 2026-12-11 (the brief wins, `tools/run-subagent.sh` MAIN_OWNERSHIP / MAIN_FINISH_REQUIREMENT); delete with the 2026-12-05 entry if no worker flags it again.
 
 ## Worker / supervisor friction, 2026-12-08 run
 
