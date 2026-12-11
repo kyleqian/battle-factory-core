@@ -362,13 +362,13 @@ if [[ "$READ_ONLY" == "1" ]]; then
 else
   SESSION_OPENING="Follow AGENTS.md. You are one bounded worker session with a hard ${CAP_MINUTES}-minute cap — you can be stopped at any moment, so commit after every green step."
   WORKTREE_OWNERSHIP="Work only inside this worktree and commit only to this branch. Do NOT edit PROGRESS.md or ISSUES.md (reading them is fine): shared docs for this lane belong to the supervisor, who folds them in when merging your branch — report your results fully in your final message instead."
-  MAIN_OWNERSHIP="Keep the top entry of PROGRESS.md current as you go."
+  MAIN_OWNERSHIP="Keep the top entry of PROGRESS.md current as you go, unless your step brief forbids PROGRESS.md edits (the brief wins)."
   if [[ "$LANE" == "integration" ]]; then
     WORKTREE_FINISH_REQUIREMENT="Before finishing: follow ANIMATION_VERIFICATION.md. Evidence/test/tooling-only steps use all affected verifier/test and boundary/inventory gates; production/configuration changes additionally require full npm test and npm run build unless your step brief forbids them. Record the tested code commit/tree and outcomes, and commit on ${WT_BRANCH}. Docs-only steps need diff/ledger checks."
   else
     WORKTREE_FINISH_REQUIREMENT="Before finishing: the acceptance gates your step brief names are green (the full npm test / npm run build only when the brief asks for them; a brief's NEVER rule wins), work committed on ${WT_BRANCH}."
   fi
-  MAIN_FINISH_REQUIREMENT="Before finishing: the acceptance gates your step brief names are green (the full npm test / npm run build only when the brief asks for them; a brief's NEVER rule wins), work committed, PROGRESS.md updated."
+  MAIN_FINISH_REQUIREMENT="Before finishing: the acceptance gates your step brief names are green (the full npm test / npm run build only when the brief asks for them; a brief's NEVER rule wins), work committed, PROGRESS.md updated unless your brief forbids it."
 fi
 
 if [[ "$IS_WORKTREE" == "1" ]]; then
