@@ -54,6 +54,7 @@ import { collectSoundTick } from "../../src/audio/soundEvents.ts";
 import { beginScreenSoundTick, runScheduledScreenSounds } from "../../src/engine/screenSounds.ts";
 import { emitTickSounds } from "../../src/engine/tickSounds.ts";
 import { advanceRngValue } from "../../src/engine/rng.ts";
+import { adoptRomPersonalities, constructionCursor, lcgInverse } from "./constructionCursor.ts";
 import { chooseAlignment, engineTurn1AiSims, simsLookVerified, strictSims, type AlignCandidate, type AlignPath } from "./romReplayAlignment.ts";
 import frontierMonsData from "../../src/data/gen/battle-frontier-mons.json" with { type: "json" };
 import naturesData from "../../src/data/gen/natures.json" with { type: "json" };
@@ -171,8 +172,6 @@ if (lvlMode === "open" && (mode === "round" || mode === "round-compare")) throw 
 
 // The lab stages the Tower streak at challengeNum * 7 (the stock bug reads it for opponent IVs); the census engine uses 0. Equal for challengeNum 0 (streak < 7).
 const towerStreak = Math.floor(streak / 7) * 7;
-const LCG_INV = 0xeeb9eb65;
-const lcgInverse = (x: number) => Math.imul((x - 0x6073) >>> 0, LCG_INV | 0) >>> 0;
 const natureByName = new Map(naturesData.natures.map((row) => [row.name, row.index]));
 const heldItemByTableId = new Map<number, number>((frontierHeldItemsData as any).entries.map((row: any) => [row.itemTableId, row.itemId]));
 
@@ -198,16 +197,6 @@ function romRecord(mon: any, level: number = monLevel) {
 // opl3: the level of a stage's hand-built player member (stage `parties.player[i].level`, 50 or 100); else the battle's level. The engine builds a record at
 // either Factory level (factoryCorpusParty.ts), so the player's side can stand at the other level than the foes'; the foes are built at the battle's level.
 const stagePlayerLevel = (i: number): number => stage?.parties?.player?.[i]?.level ?? monLevel;
-
-// The two Random() words the ROM's personality loop spent on `personality`: the cursor c with top16(lcg(c)) = low and top16(lcg(lcg(c))) = high.
-function constructionCursor(personality: number): number {
-  const low = personality & 0xffff; const high = personality >>> 16;
-  for (let t = 0; t < 0x10000; t += 1) {
-    const s1 = ((low << 16) | t) >>> 0;
-    if ((advanceRngValue(s1) >>> 16) === high) return lcgInverse(s1);
-  }
-  throw new Error(`no RNG cursor produces personality ${personality}`);
-}
 
 // parity-mac (docs/parity-mac/brain-replay-seam.md). The lab's Brain descriptor has no set ids (the ROM's FillFactoryBrainParty rolled the party): find each member's
 // Frontier set in the challenge's GetFactoryMonId range by what the ROM built (species, the four moves with SetMonMoveAvoidReturn's Return -> Frustration, held item,
@@ -272,11 +261,12 @@ function brainOrchestrator(setup: any, freshBattleRngValue: number) {
   const playerTrainerId = playerRecords[0].otId as number;
   // The dice taken from the ROM: which three sets, and each member's personality (as the cursor of its accepted Random32 pair). The ROM's roll is not one clean
   // cursor: VBlankIntr's Random() (main.c:365-366) lands between FillFactoryBrainParty's draws (8 and 10 such draws between the members of ROM seed 1209).
-  const generation = adoptFactoryBrainOpponentSchedule({
+  const generation0 = adoptFactoryBrainOpponentSchedule({
     factoryWinStreak: brainStreak, playerRentalSetIds: saved.map((r: any) => r.setId), playerTrainerId, ...openLevel,
     setIds: opponent.slice(0, 3).map((m) => brainSetId(m, descriptor.challengeNum)) as [number, number, number],
     constructionRngValues: opponent.slice(0, 3).map((m) => constructionCursor(m.personality >>> 0)) as [number, number, number],
   });
+  const generation = adoptRomPersonalities(generation0, opponent.slice(0, 3).map((m) => m.personality >>> 0));
   // The lab sets the silver symbol for a challenge-5 request and none for challenge 2 (oracle/battle_lab.py prepare).
   const state = createFactoryRoundBattleOrchestrator({
     id: `rom-replay-${seed}`, rngValue: 0, battleScene: scene, factoryWinStreak: brainStreak, factorySymbolsCount: descriptor.challengeNum === 5 ? 1 : 0,
@@ -314,11 +304,12 @@ function adoptedOrchestrator(setup: any, freshBattleRngValue: number) {
   draw({ phase: "trainer-selection", purpose: "trainer-candidate", attempt: 1, trainerId: descriptor.trainerId, trainerOutcome: "accepted" });
   const setRange = lvlMode === "open" ? getFactoryRentalRange(Math.floor(streak / 7), false, lvlMode) : { start: 110, end: 199 };
   setIds.forEach((id, opponentIndex) => draw({ phase: "set-selection", purpose: "set-candidate", opponentIndex, range: { start: setRange.start, end: setRange.end }, candidateSetId: id, selectionOutcome: "accepted" }));
-  const generation = adoptFactoryOpponentSchedule({
+  const generation0 = adoptFactoryOpponentSchedule({
     factoryWinStreak: streak, battleIndex: 0, storedTrainerIds: [], savedRentalSetIds: [...player3.map((r: any) => r.setId), ...fillers.map((r: any) => r.setId)],
     playerTrainerId: playerRecords[0].otId, battleTowerLevel50WinStreak: towerStreak, trainerId: descriptor.trainerId, setIds, selectionDrawLedger: ledger,
     constructionRngValues: opponent.slice(0, 3).map((m) => constructionCursor(m.personality >>> 0)) as [number, number, number], ...openLevel,
   });
+  const generation = adoptRomPersonalities(generation0, opponent.slice(0, 3).map((m) => m.personality >>> 0));
   generation.opponents.forEach((o, i) => {
     const r = romRecord(opponent[i]);
     if (o.personality !== r.personality || o.otId !== r.otId || o.abilitySlot !== r.abilitySlot || o.ivs.attack !== r.fixedIv) {
@@ -872,7 +863,7 @@ function engineBetweenBattles(state: any, decision: any, setup: any, battleIndex
   const rules = state.round.rules;
   const previous = state.opponentGenerations.at(-1);
   const opponent = setup.snapshot.parties.opponent as any[];
-  const generation = adoptFactoryOpponentSchedule({
+  const generation0 = adoptFactoryOpponentSchedule({
     factoryWinStreak: state.config.factoryWinStreak + battleIndex, battleIndex,
     storedTrainerIds: previous.storedTrainerIds,
     savedRentalSetIds: [...rules.playerRentalRecords.map((r: any) => r.setId), ...rules.currentOpponent.rentalRecords.map((r: any) => r.setId)],
@@ -880,6 +871,7 @@ function engineBetweenBattles(state: any, decision: any, setup: any, battleIndex
     trainerId: found !== null ? found.pending.trainerId : rr.trainerId, setIds: (found !== null ? found.pending.generation.opponents.map((o: any) => o.setId) : romSetIds) as [number, number, number],
     selectionDrawLedger: ledger, constructionRngValues: opponent.slice(0, 3).map((m) => memberConstructionCursor(m, gen?.rngBefore ?? null)) as [number, number, number],
   });
+  const generation = adoptRomPersonalities(generation0, opponent.slice(0, 3).map((m) => m.personality >>> 0));
   // 3. The round flow: GO ON (pre-generation), the battle-won result, the swap offer, the decision, the swap result, the next battle's start command.
   let s: any = Object.freeze({ ...state, config: Object.freeze({ ...state.config, adoptedNextOpponent: Object.freeze({ generation, battleIndex }) }) });
   s = preGenerateFactoryRoundNextOpponent(s);
@@ -1030,12 +1022,13 @@ function engineNewRound(previous: any, carry: FactoryCarry, setup: any, n: numbe
     romSetIds.forEach((id, opponentIndex) => draw({ phase: "set-selection", purpose: "set-candidate", opponentIndex, candidateSetId: id, selectionOutcome: "accepted" }));
     return rows;
   })();
-  const generation = adoptFactoryOpponentSchedule({
+  const generation0 = adoptFactoryOpponentSchedule({
     factoryWinStreak: carry.factoryWinStreak, battleIndex: 0, storedTrainerIds: [], savedRentalSetIds: draftRecords.map((r) => r.setId),
     playerTrainerId: carry.playerTrainerId, battleTowerLevel50WinStreak: previous.config.battleTowerLevel50WinStreak,
     trainerId: found !== null ? found.first.trainerId : rr.trainerId, setIds: (found !== null ? found.first.generation.opponents.map((o: any) => o.setId) : romSetIds) as [number, number, number],
     selectionDrawLedger: ledger, constructionRngValues: opponent.slice(0, 3).map((m) => memberConstructionCursor(m, gen.rngBefore)) as [number, number, number],
   });
+  const generation = adoptRomPersonalities(generation0, opponent.slice(0, 3).map((m) => m.personality >>> 0));
   const makeState = (fresh: number) => beginFactoryRoundBattleStartIntro(createFactoryRoundBattleOrchestrator({
     ...config(0), rentals: { type: "currentRecords", playerRentalRecords: playerRecords as any, savedRentalRecords: savedRentalRecords as any },
     adoptedInitialOpponent: { generation, freshBattleRngValue: fresh, preCommandRngCalls: 0 },
@@ -1061,10 +1054,10 @@ function brainBetweenBattles(state: any, decision: any, setup: any, battleIndex:
   const rules = s.round.rules;
   const engineList = [...rules.playerRentalRecords.map((r: any) => r.setId), ...rules.currentOpponent.rentalRecords.map((r: any) => r.setId)];
   const romList = (rr.rentalMons as any[]).map((r) => r.monId);
-  const adopt = (list: number[]) => adoptFactoryBrainOpponentSchedule({
+  const adopt = (list: number[]) => adoptRomPersonalities(adoptFactoryBrainOpponentSchedule({
     factoryWinStreak: state.config.factoryWinStreak + battleIndex, playerRentalSetIds: list, playerTrainerId: state.config.playerTrainerId, setIds,
     constructionRngValues: opponent.slice(0, 3).map((m) => memberConstructionCursor(m, rr.generation?.rngBefore ?? null)) as [number, number, number],
-  });
+  }), opponent.slice(0, 3).map((m) => m.personality >>> 0));
   let generation: any;
   try {
     generation = adopt(engineList);

@@ -19,7 +19,7 @@ STRUGGLE_TAIL_SHARE = 0.70   # ... over its last quarter (stalls 0.74..1.00)
 STRUGGLE_MIN_ROWS = 200
 NUM_SPECIES = 412            # SPECIES_EGG (include/constants/species.h:418): a stored species is 1..411
 MAX_PP = 64                  # the largest PP a move can hold: base 40 (battle_moves.h) with three PP Ups, 40 + 40 / 5 * 3
-TOOL_LIMIT_ERRORS = ("no RNG cursor produces personality",)  # soundCensusRomReplay.ts constructionCursor: a VBlank Random() landed between a personality's two words (round-hunt-20261205.md)
+TOOL_LIMIT_ERRORS = ("no RNG cursor produces personality",)  # FIXED by rcc1 (constructionCursor.ts stand-in cursor); kept so day dirs written before it still classify: a VBlank Random() landed between a personality's two words (round-hunt-20261205.md)
 MOVED_SRC_ERRORS = ("differently on a later run (not deterministic)",)  # romRoundDriver.py:504-510: the engine is re-run once per battle; src/ or tools/ edited under a multi-minute re-drive changes run N+1 (round-hunt-20261208.md)
 CLASSES = ("needs-worker", "still-differ", "tool-error", "stall", "tool-limit", "reader-artifact", "cap-artifact", "now-match")
 
@@ -227,7 +227,7 @@ def write_reports(out, day, rows, args, started):
          "Counts: " + (", ".join(f"{k} {counts[k]}" for k in CLASSES if k in counts) or "none"), "",
          "Early-shaped rounds are listed first and never auto-dismissed; `needs-worker` / `still-differ` are the rounds to look at; `stall` = Struggle loop, engine = ROM up to the cap; "
          "`reader-artifact` = every state matches and the only wide diff is a party box the ROM reader mis-decoded (impossible ROM species or PP; `docs/parity-mac/round-hunt-20261206.md`); "
-         "`tool-limit` = every battle before the engine stopped matches and the stop is a known replay-tool limit (`no RNG cursor produces personality`, `constructionCursor`; `docs/parity-mac/round-hunt-20261205.md`); `cap-artifact` = MATCH once the caps are raised; `now-match` = early-shaped, MATCH on a re-drive with the exact line (fixed since the day job).", "",
+         "`tool-limit` = every battle before the engine stopped matches and the stop is a replay-tool limit that no longer exists (`no RNG cursor produces personality`, fixed by rcc1; rounds from before it become `now-match` on the re-drive; `docs/parity-mac/round-hunt-20261205.md`); `cap-artifact` = MATCH once the caps are raised; `now-match` = early-shaped, MATCH on a re-drive with the exact line (fixed since the day job).", "",
          "| id | shape | class | first diff / evidence | evidence path |", "|---|---|---|---|---|"]
     for r in rows:
         L.append(f"| {r['id']} | {r['shape']} ({md_cell(r['shapeReason'])}) | {r['class']} | {md_cell(r.get('note') or r['firstDiff'])[:420]} | {md_cell(r.get('evidence', '').replace(str(out) + '/', ''))} |")

@@ -187,7 +187,11 @@ therefore takes three cursors from the ROM, each found by search, never by readi
 1. the RNG cursor before the trainer roll: the search above, over the draws of the one ROM frame that rolled the trainer (the VBlank draw
    comes first; the engine's match is found at offset 1);
 2. the cursors of the three personality loops (the opponent's party is built at battle start, with VBlank draws between the members), as
-   for battle 1 (`constructionCursor`);
+   for battle 1 (`constructionCursor`, `tools/integration/constructionCursor.ts`). The engine draws a personality's two words consecutively; when the
+   VBlank draw fell between them no cursor gives the personality (it stopped round hunts 12-05..12-11 with `no RNG cursor produces personality`). rcc1: the
+   tool then uses a stand-in cursor (same low word and nature, accepted first try) and `adoptRomPersonalities` writes the ROM's personality, ability slot and
+   member into the adopted schedule; a personality that has a cursor resolves exactly as before. The stand-in's IV words are not the ROM's: a rolled-IV
+   spread (challenge 8) with a split personality is not covered (the compare would show the IV difference);
 3. the battle RNG at the first action menu, as for battle 1 (`alignedPlay`: the engine's `gRandomTurnNumber` and the opponent AI's
    simulated RNG must fit the ROM's). rht3: the sims are checked strictly. A k is accepted when the engine's own turn-1 sims (its switch-policy
    draws, then four `100 - Random() % 16` draws from its action-menu RNG; `tools/integration/romReplayAlignment.ts`) equal the setup's
