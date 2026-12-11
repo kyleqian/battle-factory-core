@@ -894,6 +894,7 @@ import { doomDesireAtDisplayAge, type DoomDesireState } from "./doomDesire.ts";
 import { constrictAtAge, CONSTRICT_IDLE_LEAD_ROWS, type ConstrictState } from "./constrict.ts";
 import { slackOffAtAge, type SlackOffState } from "./slackOff.ts";
 import { splashAtAge, type SplashState } from "./splash.ts";
+import { rageAtAge, RAGE_IDLE_LEAD_ROWS, type RageState } from "./rage.ts";
 import { growlAtRow, type GrowlState } from "./growl.ts";
 import { conversionAtRow, type ConversionState } from "./conversion.ts";
 import { mistAtRow, type MistState } from "./mist.ts";
@@ -4423,6 +4424,15 @@ export interface SceneOnGrowlConfig {
   readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
 }
 
+/** mtr12: Rage (99), a METRONOME-only body made live. */
+export interface SceneOnRageConfig {
+  readonly move: "RAGE";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+  readonly shakeAmplitude: number;
+}
+
 /** mtr6: Vine Whip (22), a METRONOME-only body made live. */
 export interface SceneOnVineWhipConfig {
   readonly move: "VINE_WHIP";
@@ -4846,6 +4856,7 @@ export type SceneOnMoveConfig =
   | SceneOnMeditateConfig
   | SceneOnSlackOffConfig
   | SceneOnSplashConfig
+  | SceneOnRageConfig
   | SceneOnGrowlConfig
   | SceneOnConversionConfig
   | SceneOnMistConfig
@@ -6291,6 +6302,17 @@ export function sceneOnGrowlView(state: SceneOnMovePresentationState): SceneOnGr
   return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...growlAtRow(state.age, state.config.attacker.geometry.side, state.config.attacker.geometry.battlePositionCenter) };
 }
 
+export interface SceneOnRageView extends RageState {
+  readonly age: number;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+}
+
+export function sceneOnRageView(state: SceneOnMovePresentationState): SceneOnRageView {
+  if (state.config.move !== "RAGE") throw new Error(`expected RAGE presentation, got ${state.config.move}`);
+  return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...rageAtAge(state.age + RAGE_IDLE_LEAD_ROWS, state.config.attacker.geometry.side, state.config.attacker.geometry.animationCenter, state.config.shakeAmplitude) };
+}
+
 export interface SceneOnVineWhipView extends VineWhipState {
   readonly age: number;
   readonly attacker: SceneOnPresentationBattler;
@@ -7237,6 +7259,7 @@ export function createSceneOnMovePresentation<
   | SceneOnMeditateConfig
   | SceneOnSlackOffConfig
   | SceneOnSplashConfig
+  | SceneOnRageConfig
   | SceneOnGrowlConfig
   | SceneOnConversionConfig
   | SceneOnMistConfig

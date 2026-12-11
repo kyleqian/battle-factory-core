@@ -346,6 +346,17 @@ describe("ROM labs: ours equals the ROM's SE rows", () => {
       expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
     });
   }
+  // mtr12: Rage: two SE_M_SWAGGER2 at the attacker's pan (one per anger mark) and SE_M_VITAL_THROW2 at the target's pan, through the live adapter only.
+  for (const side of ["player", "opp"] as const) {
+    it(`mvs1-rage-${side}-on: two SE_M_SWAGGER2 and one SE_M_VITAL_THROW2 on the ROM's frames and pans`, () => {
+      const rom = fixture(`mvs1-rage-${side}-on`);
+      const romRows = seRows(rom.events, [194, 123]);
+      expect(romRows).toHaveLength(3);
+      const ours = seRows(ourLab(rom).events, [194, 123]);
+      expect(rowsOf(ours)).toEqual(rowsOf(romRows));
+      expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
+    });
+  }
   // mtr4: Jumpkick: the live adapter emits the body's own script SEs; the direct lab pins them to the ROM's frames and pans.
   for (const side of ["player", "opp"] as const) {
     it(`mvs1-jumpkick-${side}-on: SE_M_JUMP_KICK and SE_M_COMET_PUNCH on the ROM's frames and pans`, () => {

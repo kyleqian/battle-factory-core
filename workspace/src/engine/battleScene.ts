@@ -1225,6 +1225,7 @@ import {
   sceneOnMeditateView,
   sceneOnSlackOffView,
   sceneOnSplashView,
+  sceneOnRageView,
   sceneOnGrowlView,
   sceneOnConversionView,
   sceneOnMistView,
@@ -55501,6 +55502,50 @@ export function renderSceneOnMovePresentation(
       drawSpriteSheetFlipped(
         fb, subTileset(howlArt.noiseLine.tileset, line.frame * 4, 4), howlArt.noiseLine.palette,
         line.centerX - 16, line.centerY - 16, line.hFlip, line.vFlip,
+      );
+    }
+    return;
+  }
+
+  if (state.config.move === "RAGE") {
+    // mtr12: live-field only (METRONOME-only body; no staged acceptance pair). monbg keeps the target a BG copy under the alpha-blended hitsplat.
+    if (!liveField) throw new Error("RAGE is a live-field presentation");
+    const view = sceneOnRageView(state);
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const idleOf = (b: typeof view.attacker) => b.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(b) : { x2: 0, y2: 0 };
+    const attackerIdle = idleOf(view.attacker);
+    const targetIdle = idleOf(view.target);
+    const attackerPalette = blendPaletteToward(attackerArt.palette, { r: 248, g: 0, b: 0 }, view.attackerBlend);
+    const targetX2 = view.targetShakeEnded ? 0 : targetIdle.x2 + (view.targetShakeDx ?? 0);
+    drawTileBg(fb, battleBg.static.tileset, battleBg.static.tilemap, battleBg.palette);
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    drawSpriteSheet(
+      fb, targetArt.tileset, targetArt.palette,
+      view.target.geometry.spriteCorner.x + targetX2,
+      view.target.geometry.spriteCorner.y + targetIdle.y2,
+    );
+    const targetBackdrop = fb.slice();
+    drawSpriteSheet(
+      fb, attackerArt.tileset, attackerPalette,
+      view.attacker.geometry.spriteCorner.x + attackerIdle.x2 + view.attackerX2,
+      view.attacker.geometry.spriteCorner.y + attackerIdle.y2,
+    );
+    for (const mark of view.angerMarks) {
+      const matrix = Math.trunc(0x10000 / mark.xScale);
+      drawSpriteSheetAffineRotate(
+        fb, swaggerArt.anger.tileset, swaggerArt.anger.palette,
+        mark.x, mark.y, matrix, 0, 0, matrix, undefined, false,
+      );
+    }
+    if (view.hitsplat) {
+      drawSpriteSheetAffineRotateBlendedOverFb(
+        fb, targetBackdrop, battleAnimHitsplat.tileset, battleAnimHitsplat.palette,
+        view.target.geometry.animationCenter.x, view.target.geometry.animationCenter.y,
+        372, 0, 0, 372, 12, 8, false,
       );
     }
     return;
