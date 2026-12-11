@@ -126,7 +126,17 @@ a FILE through static / `export from` / dynamic `import()` / `vi.mock` specifier
 `tools/**` modules freely and through at most `--src-hops N` chained `src/` importers (default 1; `--deep` = full closure).
 A test that only reads a FILE by path (`join("src", "engine", "x.ts")`) is also listed. Sizes for
 `src/engine/battleResolutionPresentation.ts`: hops 0 = 333, default 831 (contains all 409 of rec9's hand-built `all2.txt`), `--deep` 1254.
-`importers.sh run FILE... [--batch 25] [--timeout 540] [--out DIR] [--retry-failed]` runs the set with `npx vitest run` in batches
+`importers.sh run FILE... [--batch 25] [--timeout 540] [--out DIR] [--retry-failed] [--budget SECONDS]` runs the set with `npx vitest run` in batches
 of exact absolute file paths (vitest file args are substring filters), `POKEBENCH_VITEST_MAX_WORKERS` default 2, one summary
 line per batch and a final PASS / FAIL with the failing files; a batch with a `result.json` under `--out` (default
 `.integration/importers/run-<ts>/`) is skipped on rerun, a timed-out batch writes none. Exit 0 only if every batch passed.
+
+**Long sets (tlp2).** A ~1,000-file set takes far longer than one shell tool call, and a `timeout N` wrapper kills only the node
+runner, not the detached vitest batch (a resume then ran the same batch twice). Do not wrap `run` in `timeout`. Pass a fixed
+`--out DIR` and `--budget SECONDS` (e.g. 480): no new batch starts once that much wall time has passed (a running batch is never
+cut short, so allow up to `--timeout` more), and the run ends with exit code **3** and the last line
+`BUDGET: k of n batches done; rerun the same command to resume`. Loop it in one call or across calls:
+`until tools/test/importers.sh run FILE... --out DIR --budget 480 >> DIR.log; [ $? -ne 3 ]; do :; done`. Exit codes: 0 all pass,
+1 a batch failed / timed out, 2 usage, 3 budget reached, 143 / 130 / 129 killed by SIGTERM / SIGINT / SIGHUP. On those signals the
+runner kills the running batch's process group (the pid it spawned, also written to `batch-NN/pid`; no pattern kill) and writes no
+`result.json` for it, so the resume re-runs that batch once and nothing is left running. Tests: `tests/importersRunBudget.test.ts`.

@@ -173,7 +173,7 @@ top entry of `PROGRESS.md` — uncommitted work is lost work.
   part of `npm test`; run it manually/densely while building.
 - **When you fix or add pure engine logic, pin it with a Tier-1 test** — reserve
   Tier 2 for parity that genuinely needs the emulator or exact pixels.
-- **Which tests does a src change reach?** `tools/test/importers.sh list FILE...` / `run FILE...` (importer set, resumable batches; `docs/cln240-test-gate.md` "Importer set").
+- **Which tests does a src change reach?** `tools/test/importers.sh list FILE...` / `run FILE...` (importer set, resumable batches; for a big set use a fixed `--out DIR --budget 480` and loop while the exit code is 3, never `timeout`; `docs/cln240-test-gate.md` "Importer set").
 - **Typecheck with `npm run typecheck`, never bare `tsc`/`npx tsc --noEmit`.**
   Typechecking this project peaks at ~4.5 GB — over Node's 4 GB default heap —
   so a bare invocation dies with a confusing out-of-memory crash. The script
