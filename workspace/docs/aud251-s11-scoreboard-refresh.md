@@ -596,3 +596,36 @@ Evidence: `.integration/evidence/mtr10/` (cen/ jsonl shards, delta-{on,off}.txt,
 PAPERCUT: this branch's `tools/test/importers.ts` predates `--budget` (the main checkout has it), so the brief's `importers.sh run --budget 480` fails with "unknown option" here; the runner file had to be copied over by hand.
 PAPERCUT: a ~1,000-file importer set (43 batches) plus a detached score9 on the same 8 cores slow each other ~5x (one batch 37 s alone, 411 s next to score9); neither fits inside one 90-minute cap together.
 PAPERCUT: `soundEventProbe.py --frames 300` silently drops every SE after frame 300, so a surrounding lab pinned from it shows only the body's SEs; the labCompare table (500 frames) showed the foe's Tackle rows the fixture lacked.
+
+## rcl1 (2026-12-11, main / ts lane, base `17aa852f4`): the asleep head that opens a Struggle turn (t2d1 ON #1, re-checked on `mtr10`)
+
+**Lead re-check (no new ranking probes):** `.integration/evidence/rcl1/recheck.py` reads the t2d1 decisions' windows from the score9 per-seed files of `final-f9b62813a` and `mtr10` (= base engine). Every cited window still has the same mass on `mtr10`:
+
+| t2d1 lead | decisions (windows) | mass f9b62813a -> mtr10 | corpora with a window >= 10 |
+|---|---|---:|---|
+| ON #1 asleep head `MoveUsedIsAsleep+0x8` | 12 | 529 -> 529 | J, L, M, Q |
+| ON #3 `ItemHealHP_Ret+0x7` | 11 | 403 -> 403 | E, F, I, J, N, Q |
+| ON #4 confusion head | 4 | 288 -> 288 | E, F, M, O |
+| ON #6 `LeechSeedTurnDrain+0x7` | 7 | 267 -> 267 | E, I, L, N |
+| ON #7 Solar Beam release | 3 | 210 -> 210 | F, M, Q |
+| ON #10 Petal Dance head | 4 | 197 -> 197 | F, M, O |
+| OFF #2 Flatter / Own Tempo | 7 | 161 -> 188 (T2D added) | D, F, I, Q |
+| OFF #5 `DoSelfConfusionDmg+0x7` | 6 | 67 -> 120 (T2D added) | D, E, L |
+
+ON #1 is not one shape: by the t2d1 first rows (`firstrows-on.txt`) 431 of its 529 are the asleep head as the turn's **first** action after the player's "has no moves left!" box (T2Q s8373 d45 / d46, T2J s4456 d48-50); the rest are a locked Dig continuation (T2L s4830, 60), a Focus Punch pre-pass (T2M s2653) and a Swords Dance second action (T2J d26). A scan of all 23 `mtr10` corpora (`scan.py`: decisions whose player moves all have 0 PP, foe sleep counter > 0) finds the Struggle + asleep-foe-first shape in **3 corpora, 6 decisions**: T2C s3753 d55 (67), T2J s4456 d48 / d49 / d50 (67 / 91 / 67), T2Q s8373 d45 / d46 (103 / 103): **ON 498**, OFF 4 + 4 + 6 + 4 + 4 + 4 = 26. Every row of the window is late by the same amount: ON 11 - u, OFF 9 - u (u = the asleep print's instructionExecution: Hit 3, PoisonHit / SpecialDefenseDownHit 5). The player-first variant (Struggle, then the asleep foe: T2C d56 / d57, T2W s5281 d73 / d74, +1 / -2, 72) is another shape and is left.
+
+**Mechanism:** `struggleOpensResolution` decides the dismissed box's hold from the turn's first **used** print. The asleep head prints none (attackcanceler jumps to `BattleScript_MoveUsedIsAsleep`), so the player's later Struggle print counted as the opener and the turn took Struggle's own dismiss hold (`NO_MOVES_DISMISS_HOLD_FRAMES` 9 ON / 8 OFF, enc276 / hse2: Struggle's `EffectRecoil` -> `HitFromAtkString` rows). In the ROM the asleep battler's script starts 7 rows after the box and prints on row u, the same as on a plain turn.
+
+**Rule** (`ca0d4ec4b`, `src/engine/battleResolutionPresentation.ts` `struggleTurnAsleepHeadHold`): when the Struggle turn's first non-status-write event is `STRINGID_PKMNFASTASLEEP`, the hold is the plain asleep head's (`turnOpensWithAsleepPrintHold`: ON u - 2, OFF u - 1). Both scenes, presentation only.
+
+**Labs** (`tools/battle-lab/rcl1-strug-rest-{on,off}.json`, damage-free: a Lv5 Rattata with Endeavor only against a faster Lv100 Pressure Aerodactyl with Rest only; Endeavor's 5 PP go in 3 turns, the foe Rests on turn 2, turn 4 is the Struggle with the foe asleep, u = 2): labCompare before -> after: ON SE 197 +9 -> 0, Struggle SE 13 +9 -> 0, mass 58 -> 5 (Struggle's body SEs 162 x 4 / 141 stay -1: before the rule they were also 1 row less late than the head, a pre-existing body-clock residual of this shape, not this rule's); OFF SE 13 +7 -> 0, mass 7 -> 0; the asleep print ROM 4019 vs ENG 4017 ON / 4018 OFF (the plain asleep turn's -2 / -1). Two first tries were RNG-bound (Spore + Tackle / Sludge Bomb: the engine's sleep turns and damage differ from the ROM's, --match-damage found no seed) and were deleted. `tests/rcl1StruggleAsleepHead.test.ts` pins the ROM rows (ON SE 197 4116, SE 13 4370; OFF SE 13 4192) and fails without the rule (4125 / 4199).
+
+| gate | result |
+|---|---|
+| `npm run typecheck` (before the score9 snapshot) | exit 0 |
+| census 0..199 both scenes (`17aa852f4:on 17aa852f4:off 2f4dd74cb:on 2f4dd74cb:off`, `LSD194_CENSUS_JOBS=2`, `rst197CensusDelta.py --digest --sound`) | ON and OFF: flat events identical 200 / 200, segmentation identical 200 / 200, 0 changed battles (63,867 / 62,469 commands), soundDigest changed 0, byte-identical shards 2 / 2 |
+| score9 `rcl1` (`2f4dd74cb` snapshot) vs `mtr10`, 23 corpora x 2 (T2H held out) | **0 missing / 0 extra** in all 46 cells; 40 cells +0; T2Q ON **-196** / OFF -8, T2J ON **-210** / OFF -14, T2C ON **-62** / OFF -4; total 46,000 -> 45,506 (**-494**); no cell worse |
+
+segdiff `mtr10 rcl1` (the only windows that moved): T2Q s8373 res45 / res46 103 -> 5 each (first row SE 197 +6 -> 0), OFF 4 -> 0 (SE 13 +4 -> 0); T2J s4456 res49 91 -> 5 (SE 197 +8 -> 0), res48 / res50 67 -> 5, OFF 6 / 4 / 4 -> 0; T2C s3753 res55 67 -> 5, OFF 4 -> 0. The 5 left per ON window is the Struggle body's -1 (five SEs), as in the lab.
+
+Evidence: `.integration/evidence/rcl1/` (recheck.py / recheck-mass.txt, scan.py / struggle-decisions.txt, rows.py, lab1..lab4 labCompare runs, census/ + census-delta.txt, score9-*.txt, segdiff.txt, importers/, typecheck.log), `.integration/evidence/score9/rcl1/`.
