@@ -4911,8 +4911,8 @@ const RCP6_SHAPE_A_MOVE_IDS: ReadonlySet<number> = new Set([63]);
 const MTR5_SHAPE_A_MOVE_IDS: ReadonlySet<number> = new Set([1, 15, 33, 40, 70, 125, 30, 26]);
 // mtr6: the Metronome-reachable hit bodies of mtr6's live adapters join the plain-hit shape-A class: Constrict 132, Scratch 10, Vine Whip 22.
 const MTR6_SHAPE_A_MOVE_IDS: ReadonlySet<number> = new Set([132, 10, 22]);
-// mtr8: the Metronome-reachable hit bodies of mtr8's live adapters join the plain-hit shape-A class: Arm Thrust 292, Vital Throw 233; mtr12: Rage 99, Fury Attack 31, Wing Attack 17.
-const MTR8_SHAPE_A_MOVE_IDS: ReadonlySet<number> = new Set([292, 233, 99, 31, 17]);
+// mtr8: the Metronome-reachable hit bodies of mtr8's live adapters join the plain-hit shape-A class: Arm Thrust 292, Vital Throw 233; mtr12: Rage 99, Fury Attack 31, Wing Attack 17, Icicle Spear 333.
+const MTR8_SHAPE_A_MOVE_IDS: ReadonlySet<number> = new Set([292, 233, 99, 31, 17, 333]);
 /**
  * msc1: the shape-A multi-hit bodies (every hit) move their audible SEs with the presented lead: the table clock (calibrated on a 7-row lead) is shifted by `lead - 6`, so the SE is
  * emitted 1 tick after its stamped ROM row, as the hit / effectiveness SE is (`MHS1_BODY_SOUND_TICK_LEAD`, `USED_MOVE_SOUND_LEAD`). Before, the stamp alone carried the `lead - 7` and play heard

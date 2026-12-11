@@ -2,11 +2,11 @@
  "schema": "issue142-shadow-rows/v1",
  "generated": "tools/integration/issue142ShadowRows.ts",
  "summary": {
-  "rows": 302,
+  "rows": 304,
   "needsFix": 128,
   "wronglyDrawn": 6,
   "alreadyCorrect": 54,
-  "notInWindow": 120,
+  "notInWindow": 122,
   "unresolved": 0,
   "needsFixIds": [
    5,
@@ -11772,6 +11772,64 @@
     "windowKind": "denseWindow",
     "body": "normal",
     "added": "mtr12: Move_Wing_Attack joins the table"
+   }
+  },
+  {
+   "id": 333,
+   "move": "ICICLE_SPEAR",
+   "orientation": "player",
+   "duration": 83,
+   "activationFrame": 86,
+   "windowStart": 96,
+   "ageOffset": 0,
+   "shadowRow": -10,
+   "inWindow": false,
+   "offsetWindowStartMinusActivation": 10,
+   "drawnRows": [],
+   "partialRows": [],
+   "currentlyDrawn": null,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/iciclespear-player-surskit-opponent-onix.json",
+    "activation": "mtr12 (docs/aud251-s11-scoreboard-refresh.md \"mtr12\"): idle lead 10 before the dense window",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "mtr12: Icicle_Spear joins the table"
+   }
+  },
+  {
+   "id": 333,
+   "move": "ICICLE_SPEAR",
+   "orientation": "opponent",
+   "duration": 83,
+   "activationFrame": 90,
+   "windowStart": 100,
+   "ageOffset": 0,
+   "shadowRow": -10,
+   "inWindow": false,
+   "offsetWindowStartMinusActivation": 10,
+   "drawnRows": [],
+   "partialRows": [],
+   "currentlyDrawn": null,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/iciclespear-opponent-surskit-player-onix.json",
+    "activation": "mtr12 (docs/aud251-s11-scoreboard-refresh.md \"mtr12\"): idle lead 10 before the dense window",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "mtr12: Icicle_Spear joins the table"
    }
   }
  ]

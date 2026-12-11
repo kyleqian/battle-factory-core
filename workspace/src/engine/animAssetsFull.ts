@@ -136,6 +136,7 @@ import a132 from "../animation/assets/spikes.json" with { type: "json" };
 import a133 from "../animation/assets/spit-up-red-orb.json" with { type: "json" };
 import a134 from "../animation/assets/spore.json" with { type: "json" };
 import a135 from "../animation/assets/steel-wing.json" with { type: "json" };
+import a170 from "../animation/assets/icicle-spear.json" with { type: "json" };
 import a136 from "../animation/assets/stockpile-gray-orb.json" with { type: "json" };
 import a137 from "../animation/assets/stunSpore.json" with { type: "json" };
 import a138 from "../animation/assets/substitute.json" with { type: "json" };
@@ -308,6 +309,7 @@ export const FULL_ANIM_ASSETS: Readonly<Record<string, object>> = {
   "spit-up-red-orb": a133,
   "spore": a134,
   "steel-wing": a135,
+  "icicle-spear": a170,
   "stockpile-gray-orb": a136,
   "stunSpore": a137,
   "substitute": a138,

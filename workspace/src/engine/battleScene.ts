@@ -557,6 +557,8 @@ import type clampAssetData from "../animation/assets/clamp.json";
 import type eggBombAssetData from "../animation/assets/egg-bomb.json";
 import substituteAsset from "../animation/assets/substitute.json" with { type: "json" };
 import type twineedleAssetData from "../animation/assets/twineedle.json";
+import type icicleSpearAssetData from "../animation/assets/icicle-spear.json";
+import { ICICLE_SPEAR_IDLE_LEAD_ROWS } from "../animation/icicleSpear.ts";
 import type poisonStingAssetData from "../animation/assets/poisonSting.json";
 import type spikeCannonAssetData from "../animation/assets/spike-cannon.json";
 import type sonicBoomAssetData from "../animation/assets/sonic-boom.json";
@@ -1225,6 +1227,7 @@ import {
   sceneOnMeditateView,
   sceneOnSlackOffView,
   sceneOnSplashView,
+  sceneOnIcicleSpearView,
   sceneOnWingAttackView,
   sceneOnFuryAttackView,
   sceneOnRageView,
@@ -1651,6 +1654,7 @@ const biteAsset = /* @__PURE__ */ lazyAnimAsset<typeof biteAssetData>("bite");
 const clampAsset = /* @__PURE__ */ lazyAnimAsset<typeof clampAssetData>("clamp");
 const eggBombAsset = /* @__PURE__ */ lazyAnimAsset<typeof eggBombAssetData>("egg-bomb");
 const twineedleAsset = /* @__PURE__ */ lazyAnimAsset<typeof twineedleAssetData>("twineedle");
+const icicleSpearAsset = /* @__PURE__ */ lazyAnimAsset<typeof icicleSpearAssetData>("icicle-spear");
 const poisonStingAsset = /* @__PURE__ */ lazyAnimAsset<typeof poisonStingAssetData>("poisonSting");
 const spikeCannonAsset = /* @__PURE__ */ lazyAnimAsset<typeof spikeCannonAssetData>("spike-cannon");
 const sonicBoomAsset = /* @__PURE__ */ lazyAnimAsset<typeof sonicBoomAssetData>("sonic-boom");
@@ -2117,6 +2121,7 @@ const twineedleArt = twineedleAsset as {
   beedrillBack: { tileset: Tileset; palette: RgbColor[] };
   beedrillFront: { tileset: Tileset; palette: RgbColor[] };
 };
+const icicleSpearArt = icicleSpearAsset as { icicle: { tileset: Tileset; palette: RgbColor[] } };
 const poisonStingArt = poisonStingAsset as {
   weedleBack: { tileset: Tileset; palette: RgbColor[] };
   weedleFront: { tileset: Tileset; palette: RgbColor[] };
@@ -55654,6 +55659,64 @@ export function renderSceneOnMovePresentation(
       drawSpriteSheetAffineStretchBlendedOverFb(
         fb, steelWingArt.impact.tileset, steelWingArt.impact.palette,
         hit.x - 16, hit.y - 16, 303, 303, 12, 8, false, target2Backdrop,
+      );
+    }
+    return;
+  }
+
+  if (state.config.move === "ICICLE_SPEAR") {
+    // mtr12: live-field only (METRONOME-only body; no staged acceptance pair).
+    if (!liveField) throw new Error("ICICLE_SPEAR is a live-field presentation");
+    const view = sceneOnIcicleSpearView(state);
+    const displayed = sceneOnIcicleSpearView({ ...state, age: state.age - 1 });
+    const teardownDisplayed = sceneOnIcicleSpearView({ ...state, age: state.age - 2 });
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const idleOf = (b: typeof view.attacker) => b.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(b) : { x2: 0, y2: 0 };
+    const attackerIdle = idleOf(view.attacker);
+    const targetIdle = displayed.age + ICICLE_SPEAR_IDLE_LEAD_ROWS < 33 ? idleOf(view.target) : { x2: 0, y2: 0 };
+    const missileAlive = (sprite: typeof displayed.sprites[number]) =>
+      view.sprites.some((current) => current.kind === sprite.kind && current.oamSlot === sprite.oamSlot);
+    const drawMissile = (sprite: typeof displayed.sprites[number]) => {
+      drawSpriteSheetAffineRotate(
+        fb, icicleSpearArt.icicle.tileset, icicleSpearArt.icicle.palette,
+        sprite.x + sprite.x2, sprite.y + sprite.y2,
+        sprite.matrix.a, sprite.matrix.b, sprite.matrix.c, sprite.matrix.d,
+        undefined, false,
+      );
+    };
+    drawTileBg(fb, battleBg.static.tileset, battleBg.static.tilemap, battleBg.palette);
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    drawSpriteSheet(
+      fb, targetArt.tileset, targetArt.palette,
+      view.target.geometry.spriteCorner.x + targetIdle.x2 + displayed.targetOffset.x2,
+      view.target.geometry.spriteCorner.y + targetIdle.y2 + displayed.targetOffset.y2,
+    );
+    const target2Backdrop = fb.slice();
+    drawSpriteSheet(
+      fb, attackerArt.tileset, attackerArt.palette,
+      view.attacker.geometry.spriteCorner.x + attackerIdle.x2,
+      view.attacker.geometry.spriteCorner.y + attackerIdle.y2,
+    );
+    const effects = displayed.sprites.slice().sort((left, right) => right.oamSlot - left.oamSlot);
+    for (const sprite of effects) {
+      if (sprite.kind !== "missile" || !missileAlive(sprite)) continue;
+      drawMissile(sprite);
+    }
+    for (const sprite of teardownDisplayed.sprites) {
+      const wasPresent = displayed.sprites.some((prior) => prior.kind === sprite.kind && prior.oamSlot === sprite.oamSlot);
+      if (sprite.kind !== "missile" || !wasPresent || missileAlive(sprite)) continue;
+      drawMissile(sprite);
+    }
+    for (const sprite of effects) {
+      if (sprite.kind !== "impact" || !view.alpha) continue;
+      drawSpriteSheetAffineRotateBlendedOverFb(
+        fb, target2Backdrop, battleAnimHitsplat.tileset, battleAnimHitsplat.palette,
+        sprite.x, sprite.y, sprite.matrix.a, sprite.matrix.b, sprite.matrix.c, sprite.matrix.d,
+        view.alpha.eva, view.alpha.evb, false,
       );
     }
     return;
