@@ -324,6 +324,17 @@ describe("ROM labs: ours equals the ROM's SE rows", () => {
       expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
     });
   }
+  // mtr11: Conversion: four SE_M_SWIFT and one SE_M_BARRIER at the attacker's pan, through the live adapter only (the lab's user is a Surskit: a Normal user fails against the lab's environment).
+  for (const side of ["player", "opp"] as const) {
+    it(`mvs1-conversion-${side}-on: four SE_M_SWIFT and one SE_M_BARRIER on the ROM's frames and pans`, () => {
+      const rom = fixture(`mvs1-conversion-${side}-on`);
+      const romRows = seRows(rom.events, [206, 208]);
+      expect(romRows).toHaveLength(5);
+      const ours = seRows(ourLab(rom).events, [206, 208]);
+      expect(rowsOf(ours)).toEqual(rowsOf(romRows));
+      expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
+    });
+  }
   // mtr4: Jumpkick: the live adapter emits the body's own script SEs; the direct lab pins them to the ROM's frames and pans.
   for (const side of ["player", "opp"] as const) {
     it(`mvs1-jumpkick-${side}-on: SE_M_JUMP_KICK and SE_M_COMET_PUNCH on the ROM's frames and pans`, () => {

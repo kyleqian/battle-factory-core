@@ -894,6 +894,7 @@ import { doomDesireAtDisplayAge, type DoomDesireState } from "./doomDesire.ts";
 import { constrictAtAge, CONSTRICT_IDLE_LEAD_ROWS, type ConstrictState } from "./constrict.ts";
 import { slackOffAtAge, type SlackOffState } from "./slackOff.ts";
 import { splashAtAge, type SplashState } from "./splash.ts";
+import { conversionAtRow, type ConversionState } from "./conversion.ts";
 import { mistAtRow, type MistState } from "./mist.ts";
 import { camouflageAtAge, type CamouflageState } from "./camouflage.ts";
 import { sharpenAtAge, SHARPEN_IDLE_LEAD_ROWS, type SharpenState } from "./sharpen.ts";
@@ -4405,6 +4406,14 @@ export interface SceneOnMistConfig {
   readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
 }
 
+/** mtr11: Conversion (160), a METRONOME-only body made live. */
+export interface SceneOnConversionConfig {
+  readonly move: "CONVERSION";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+}
+
 /** mtr6: Vine Whip (22), a METRONOME-only body made live. */
 export interface SceneOnVineWhipConfig {
   readonly move: "VINE_WHIP";
@@ -4828,6 +4837,7 @@ export type SceneOnMoveConfig =
   | SceneOnMeditateConfig
   | SceneOnSlackOffConfig
   | SceneOnSplashConfig
+  | SceneOnConversionConfig
   | SceneOnMistConfig
   | SceneOnCamouflageConfig
   | SceneOnCometPunchConfig
@@ -6249,6 +6259,17 @@ export function sceneOnMistView(state: SceneOnMovePresentationState): SceneOnMis
   return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...mistAtRow(state.age, { attackerSide: state.config.attacker.geometry.side, attacker: { x: state.config.attacker.geometry.battlePositionCenter.x, y: state.config.attacker.geometry.battlePositionCenter.y }, attackerBgPriority: state.config.attacker.geometry.side === "opponent" ? 1 : 2 }) };
 }
 
+export interface SceneOnConversionView extends ConversionState {
+  readonly age: number;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+}
+
+export function sceneOnConversionView(state: SceneOnMovePresentationState): SceneOnConversionView {
+  if (state.config.move !== "CONVERSION") throw new Error(`expected CONVERSION presentation, got ${state.config.move}`);
+  return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...conversionAtRow(state.age, { attacker: { x: state.config.attacker.geometry.battlePositionCenter.x, y: state.config.attacker.geometry.battlePositionCenter.y } }) };
+}
+
 export interface SceneOnVineWhipView extends VineWhipState {
   readonly age: number;
   readonly attacker: SceneOnPresentationBattler;
@@ -7195,6 +7216,7 @@ export function createSceneOnMovePresentation<
   | SceneOnMeditateConfig
   | SceneOnSlackOffConfig
   | SceneOnSplashConfig
+  | SceneOnConversionConfig
   | SceneOnMistConfig
   | SceneOnCamouflageConfig
   | SceneOnCometPunchConfig

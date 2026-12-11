@@ -18,6 +18,8 @@ const MOVES: readonly { name: string; ids: readonly number[]; rows: number; seed
   { name: "camouflage", ids: [190, 139, 13], rows: 3, seeds: { player: 3, opp: 0 } },
   // Mist: the fifteen looped SE_M_MIST rows (wait 20), then the foe's Tackle SEs (139 / 13); labCompare.sh --match-damage reads every print and SE row of both labs at +0 (SUMMARY exact 17, PRINTS exact 3).
   { name: "mist", ids: [168, 139, 13], rows: 17, seeds: { player: 0, opp: 0 } },
+  // Conversion (a Surskit user: a Normal user fails against the lab's environment): four SE_M_SWIFT, SE_M_BARRIER, the "changed type" print, then the foe's Tackle SEs (139 / 13); the engine seed that hits like the ROM's Tackle is 1 (labCompare.sh --match-damage: SUMMARY exact 7 / offset 0, PRINTS exact 3 / offset 0, DAMAGE same on both labs).
+  { name: "conversion", ids: [206, 208, 139, 13], rows: 7, seeds: { player: 1, opp: 1 } },
 ];
 
 function engineRows(lab: string, ids: readonly number[], seed: number): string[] {

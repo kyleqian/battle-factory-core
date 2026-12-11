@@ -1225,6 +1225,7 @@ import {
   sceneOnMeditateView,
   sceneOnSlackOffView,
   sceneOnSplashView,
+  sceneOnConversionView,
   sceneOnMistView,
   sceneOnCamouflageView,
   sceneOnCometPunchView,
@@ -55418,6 +55419,46 @@ export function renderSceneOnMovePresentation(
     layers.sort((l, r) => r.depth - l.depth);
     fb.set(fieldBackdrop);
     for (const layer of layers) layer.draw();
+    return;
+  }
+
+  if (state.config.move === "CONVERSION") {
+    // mtr11: live-field only (METRONOME-only body; no staged acceptance pair). monbg keeps the attacker visible as a BG copy; the tiles are ObjBlend sprites over it.
+    if (!liveField) throw new Error("CONVERSION is a live-field presentation");
+    const view = sceneOnConversionView(state);
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const idleOf = (b: typeof view.attacker) => b.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(b) : { x2: 0, y2: 0 };
+    const attackerIdle = idleOf(view.attacker);
+    const targetIdle = idleOf(view.target);
+    const sheet = approxScriptSheet("conversion");
+    const flashPacked = mgbaColorFromBgr555(0x37ff);
+    const tilePalette = blendPaletteToward(sheet.palette, {
+      r: flashPacked & 0xff,
+      g: flashPacked >>> 8 & 0xff,
+      b: flashPacked >>> 16 & 0xff,
+    }, view.flash);
+    drawTileBg(fb, battleBg.static.tileset, battleBg.static.tilemap, battleBg.palette);
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    drawSpriteSheet(
+      fb, attackerArt.tileset, attackerArt.palette,
+      view.attacker.geometry.spriteCorner.x + attackerIdle.x2,
+      view.attacker.geometry.spriteCorner.y + attackerIdle.y2,
+    );
+    drawSpriteSheet(
+      fb, targetArt.tileset, targetArt.palette,
+      view.target.geometry.spriteCorner.x + targetIdle.x2,
+      view.target.geometry.spriteCorner.y + targetIdle.y2,
+    );
+    for (const sprite of view.sprites) {
+      drawSpriteSheetAffineStretchBlendedOverFb(
+        fb, subTileset(sheet.tileset, sprite.tile, 1), tilePalette, sprite.x - 4, sprite.y - 4, 128, 128,
+        view.eva, 16 - view.eva, true, "live",
+      );
+    }
     return;
   }
 

@@ -317,6 +317,8 @@ export const LIVE_MOVE_ANIMATION_IDS = Object.freeze([
   96,
   // mtr10: Splash 150 (the attacker's three affine hops, AnimTask_Splash; METRONOME-only, outside the Factory catalogue).
   150,
+  // mtr11: Conversion 160 (sixteen ObjBlend tiles over the attacker's monbg and the BLDALPHA fade-out; METRONOME-only, outside the Factory catalogue).
+  160,
   // mtr11: Mist 54 (seven swirling ObjBlend clouds over the attacker's monbg and its white palette cycle; METRONOME-only, outside the Factory catalogue).
   54,
   // mtr11: Camouflage 293 (the attacker's palette blend and alpha fade out and back in; METRONOME-only, outside the Factory catalogue).
@@ -1434,6 +1436,7 @@ function liveMoveAnimationDurationOf(
     case 353: return 98; // dd1: Doom Desire use, window [A, E].
     case 96: return request.attacker === 0 ? 118 : 117; // mtr6: Meditate, window [S, E] after 2 idle lead rows.
     case 150: return 114; // mtr10: Splash, window [S, E] after 2 idle lead rows.
+    case 160: return 178; // mtr11: Conversion, window [S, E] after 9 idle lead rows.
     case 54: return 320; // mtr11: Mist, window [S, E] after 7 idle lead rows.
     case 293: return 139; // mtr11: Camouflage, window [S, E] after 10 idle lead rows.
     case 303: return 110; // mtr6: Slack Off, window [S, E] after 5 idle lead rows.
@@ -2524,6 +2527,7 @@ export function liveMoveAnimationPresentationProven(
     case 96: config = { move: "MEDITATE", attacker, target, fieldProfile, battlerHeight: attackerAnchors.pictureHeight }; break;
     case 303: config = { move: "SLACK_OFF", attacker, target, fieldProfile, healCenter: attackerAnchors.picOffsetPoint, battlerHeight: attackerAnchors.pictureHeight }; break;
     case 150: config = { move: "SPLASH", attacker, target, fieldProfile, battlerHeight: attackerAnchors.pictureHeight }; break;
+    case 160: config = { move: "CONVERSION", attacker, target, fieldProfile }; break;
     case 54: config = { move: "MIST", attacker, target, fieldProfile }; break;
     case 293: config = { move: "CAMOUFLAGE", attacker, target, fieldProfile }; break;
     case 159: config = { move: "SHARPEN", attacker, target, fieldProfile }; break;
