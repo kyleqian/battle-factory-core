@@ -3394,7 +3394,7 @@ function tickEngineState(state: EngineState, buttons: ReadonlySet<GbaButton>): E
       } else if (newKeys.has("B")) {
         playSelectSe(); // :1633
         draftScreen = { ...draftScreen, mode: "cursor" };
-        monPic = closeMonPic(monPic.variant);
+        monPic = closeMonPic(monPic.variant, true);
         // battle_factory_screen.c:1636 - B-close resumes the breathe.
         speciesNameFade = activateSpeciesNameFade(speciesNameFade);
       } else if (newKeys.has("A") && draftScreen.menuCursorPos === MENU_OPTION_SUMMARY) {
@@ -3439,7 +3439,7 @@ function tickEngineState(state: EngineState, buttons: ReadonlySet<GbaButton>): E
         // Select_OptionOthers: closes the popup with no selection change,
         // identical to B.
         draftScreen = { ...draftScreen, mode: "cursor" };
-        monPic = closeMonPic(monPic.variant);
+        monPic = closeMonPic(monPic.variant, true);
         speciesNameFade = activateSpeciesNameFade(speciesNameFade);
       }
     }

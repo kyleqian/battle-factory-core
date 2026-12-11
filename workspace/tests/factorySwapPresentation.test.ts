@@ -100,7 +100,7 @@ function canonicalAcceptPromptReady(): FactorySwapPresentationState {
   state = advance(state, 58);
   state = handleFactorySwapPresentationInput(state, "DOWN");
   state = handleFactorySwapPresentationInput(state, "A");
-  state = advance(state, 133);
+  state = advance(state, 134);
   state = handleFactorySwapPresentationInput(state, "A");
   return advance(state, 64);
 }
@@ -120,7 +120,7 @@ function canonicalEnemyPickerReady(): FactorySwapPresentationState {
   state = handleFactorySwapPresentationInput(state, "DOWN");
   state = advance(state, 2);
   state = handleFactorySwapPresentationInput(state, "A");
-  return advance(state, 133);
+  return advance(state, 134);
 }
 
 function canonicalEnemyQuitPromptReady(): FactorySwapPresentationState {
@@ -370,7 +370,7 @@ describe("live Factory swap presentation adapter", () => {
     presentation = advance(presentation, 58);
     presentation = handleFactorySwapPresentationInput(presentation, "DOWN");
     presentation = handleFactorySwapPresentationInput(presentation, "A");
-    presentation = advance(presentation, 133);
+    presentation = advance(presentation, 134);
     presentation = handleFactorySwapPresentationInput(presentation, "A");
     presentation = advance(presentation, 64);
     presentation = handleFactorySwapPresentationInput(presentation, "A");
@@ -878,14 +878,18 @@ describe("live Factory swap presentation adapter", () => {
     expect(state.phaseElapsed).toBe(132);
     expect(handleFactorySwapPresentationInput(state, "RIGHT")).toBe(state);
     state = advance(state, 1);
+    // fla1: the handoff frame itself still ignores keys; the ROM takes the first one a frame later (A+134)
     expect(state).toMatchObject({
       phaseElapsed: 0,
       controller: {
         phase: "enemyPicker",
         actionsCount: 5,
-        inputReady: true,
+        inputReady: false,
       },
     });
+    expect(handleFactorySwapPresentationInput(state, "RIGHT")).toBe(state);
+    state = advance(state, 1);
+    expect(state.controller.inputReady).toBe(true);
     state = handleFactorySwapPresentationInput(state, "RIGHT");
     expect(state.controller).toMatchObject({
       cursor: 1,
@@ -900,7 +904,7 @@ describe("live Factory swap presentation adapter", () => {
     });
     state = advance(state, 1);
     expect(state.controller.displayCursor).toBe(1);
-    expect(state.selectedBallClock).toBe((selectedBallClock ?? 0) + 135);
+    expect(state.selectedBallClock).toBe((selectedBallClock ?? 0) + 136);
   });
 
   it("gates player B/CANCEL and the quit prompt on their first source-accepted edges", () => {
@@ -1142,6 +1146,9 @@ describe("live Factory swap presentation adapter", () => {
     expect(handleFactorySwapPresentationInput(state, "A")).toBe(state);
 
     state = advance(state, 1);
+    expect(state.controller).toMatchObject({ phase: "enemyPicker", inputReady: false, cursor: 0 });
+    expect(handleFactorySwapPresentationInput(state, "A")).toBe(state);
+    state = advance(state, 1);
     expect(state.controller).toMatchObject({
       phase: "enemyPicker",
       inputReady: true,
@@ -1214,7 +1221,7 @@ describe("live Factory swap presentation adapter", () => {
     state = advance(state, 58);
     state = handleFactorySwapPresentationInput(state, "DOWN");
     state = handleFactorySwapPresentationInput(state, "A");
-    state = advance(state, 133);
+    state = advance(state, 134);
     state = {
       ...state,
       loadedDisplaySpecies: state.controller.enemyParty[0].species,
@@ -1282,11 +1289,9 @@ describe("live Factory swap presentation adapter", () => {
     state = advance(state, 22);
     expect(state.loadedDisplaySpecies).toBe("GROVYLE");
     expect(handleFactorySwapPresentationInput(state, "RIGHT")).toBe(state);
+    // fla1: the handoff tick (+23 after the dismissing press) takes the first picker press, as the ROM
     state = advance(state, 1);
-    expect(state.controller).toMatchObject({ phase: "enemyPicker", inputReady: false, cursor: 0 });
-    expect(handleFactorySwapPresentationInput(state, "RIGHT")).toBe(state);
-    state = advance(state, 1);
-    expect(state.controller.inputReady).toBe(true);
+    expect(state.controller).toMatchObject({ phase: "enemyPicker", inputReady: true, cursor: 0 });
     state = handleFactorySwapPresentationInput(state, "RIGHT");
     expect(state.controller.cursor).toBe(1);
     expect(state.controller.playerParty).toEqual(before.playerParty);
@@ -1304,7 +1309,7 @@ describe("live Factory swap presentation adapter", () => {
     state = handleFactorySwapPresentationInput(state, "DOWN");
     state = advance(state, 2);
     state = handleFactorySwapPresentationInput(state, "A");
-    state = advance(state, 133);
+    state = advance(state, 134);
     state = handleFactorySwapPresentationInput(state, "A");
     state = advance(state, 63);
 
@@ -1430,6 +1435,9 @@ describe("live Factory swap presentation adapter", () => {
       expect(factorySwapAcceptReturnMechanism(66))
         .toBe("Swap_Task_ScreenInfoTransitionIn");
 
+      state = advance(state, 1);
+      expect(state.controller).toMatchObject({ phase: "enemyPicker", inputReady: false });
+      expect(handleFactorySwapPresentationInput(state, "RIGHT")).toBe(state);
       state = advance(state, 1);
       expect(state).toMatchObject({
         controller: {

@@ -82,6 +82,8 @@ export interface FactorySwapPresentationState {
   readonly returnedFromSummary: boolean;
   /** The duplicate-error task rebuilt the enemy picker on the prior frame. */
   readonly returnedFromDuplicate?: boolean;
+  /** fla1: the enemy picker rebuilt by a switch / accept-return handoff takes input once phaseElapsed reaches this (one frame after the handoff). */
+  readonly pickerReadyAt?: number;
   /**
    * Species whose graphics/window text were already loaded before a staged
    * logical roster change. Real picker tasks own this separately from party
@@ -233,7 +235,9 @@ export const CANONICAL_SWAP_ENEMY_PARTY: FactorySwapParty = [
   offeredMon("pidgeotto", "PIDGEOTTO", 5),
 ];
 
-export const FACTORY_SWAP_ENTRY_READY_DELAY = 99;
+// fla1: the ROM's first picker input after the swap prompt's YES (key-poll, Battle Scene off): Swap_Task_HandleChooseMons reaches STATE_CHOOSE_MONS_HANDLE_INPUT
+// at +63 (the same edge as the species-name activation below), so +64 is the first press it takes. This was 99, the gap to the recorded traces' own A at +100.
+export const FACTORY_SWAP_ENTRY_READY_DELAY = 64;
 // Swap_Task_HandleChooseMons' STATE_CHOOSE_MONS_INIT activates the species-name
 // breathe when `!gPaletteFade.active` (battle_factory_screen.c:2638-2643). The
 // fade's visual settle (bgY 0 at elapsed 58, the FADE_IN math above) is NOT
@@ -591,14 +595,12 @@ function advanceFactorySwapPresentationClocks(
     fieldHandoff = "CB2_ReturnToFieldContinueScript";
   }
   if (controller.phase === "acceptReturn" && phaseElapsed >= 67) {
-    controller = acknowledgeFactorySwapPresentation({
-      ...controller,
-      phase: "enemyPicker",
-    });
+    controller = { ...controller, phase: "enemyPicker", inputReady: false };
     return {
       controller,
       ballAnims: state.ballAnims,
       elapsed,
+      pickerReadyAt: 3,
       // Unlike the enemy-screen switch, this handoff has already restored
       // the cursor/species windows in transition state 7/8. Render it as the
       // settled picker while still accepting the same physical edge.
@@ -618,11 +620,11 @@ function advanceFactorySwapPresentationClocks(
   // Swap_TaskCantHaveSameMons states 2..4: wait for CloseMonPic, restore the
   // instruction, restore the species window, then install HandleChooseMons.
   if (controller.phase === "duplicateReturn" && phaseElapsed >= 23) {
-    controller = {
+    // fla1: Swap_Task_HandleChooseMons takes its first press 23 frames after the dismissing A on the ROM (rwr2, 9 of 9 rounds), the handoff tick itself.
+    controller = acknowledgeFactorySwapPresentation({
       ...controller,
       phase: "enemyPicker",
-      inputReady: false,
-    };
+    });
     returnedFromDuplicate = true;
     return {
       controller,
@@ -667,15 +669,13 @@ function advanceFactorySwapPresentationClocks(
     };
   }
   if (controller.phase === "enemySwitch" && phaseElapsed >= 133) {
-    controller = acknowledgeFactorySwapPresentation({
-      ...controller,
-      phase: "enemyPicker",
-    });
+    controller = { ...controller, phase: "enemyPicker", inputReady: false };
     return {
       controller,
       ballAnims: state.ballAnims,
       elapsed,
       phaseElapsed: 0,
+      pickerReadyAt: 1,
       selectedBallClock,
       selectedBallIndex: state.selectedBallIndex,
       speciesNameFade: {
@@ -788,6 +788,7 @@ function advanceFactorySwapPresentationClocks(
     summaryReturnClock,
     loadedDisplaySpecies,
     ...(state.summaryOpenedInReturnFade ? { summaryOpenedInReturnFade: true } : {}),
+    ...(state.pickerReadyAt !== undefined && controller.phase === "enemyPicker" && !controller.inputReady ? { pickerReadyAt: state.pickerReadyAt } : {}),
   };
   const delay = readyDelay(advanced);
   // swi1: only the popup CB2_InitSwapScreen rebuilt after a summary skips OpenMonPic (Swap_Task_HandleMenu STATE_MENU_INIT,
@@ -800,7 +801,9 @@ function advanceFactorySwapPresentationClocks(
       ? 1
       : controller.phase === "enemyPicker" && returnedFromDuplicate
         ? 1
-        : delay;
+        : controller.phase === "enemyPicker" && state.pickerReadyAt !== undefined
+          ? state.pickerReadyAt
+          : delay;
   if (effectiveDelay !== null && phaseElapsed >= effectiveDelay) {
     controller = acknowledgeFactorySwapPresentation(controller);
   }

@@ -69,6 +69,8 @@ export interface MonPicState {
    * flash phase of the session's very first-ever open.
    */
   blended: boolean;
+  /** fla1: a close that changed no selection (B, OTHERS) hands the cursor input back one tick before its last table row; RENT/DESELECT's one tick later. */
+  cursorInputEarly?: true;
 }
 
 export interface MonPicVisual {
@@ -324,8 +326,10 @@ export function openMonPic(hasActed: boolean, hasOpenedBefore: boolean): MonPicS
  * blended: a close can only follow an open, which always configures BLDCNT
  * first.
  */
-export function closeMonPic(variant: Variant): MonPicState {
-  return { phase: "closing", elapsed: 0, variant, blended: true };
+export function closeMonPic(variant: Variant, selectionUnchanged = false): MonPicState {
+  return selectionUnchanged
+    ? { phase: "closing", elapsed: 0, variant, blended: true, cursorInputEarly: true }
+    : { phase: "closing", elapsed: 0, variant, blended: true };
 }
 
 /** Advance by one tick; call before applying this tick's input (open/closeMonPic override the result). */
@@ -394,5 +398,6 @@ export function isMonPicInputReady(state: MonPicState): boolean {
  * of the menu-mode one.
  */
 export function isCursorInputReady(state: MonPicState): boolean {
+  if (state.phase === "closing" && state.cursorInputEarly) return state.elapsed >= closeTableFor(state.variant).length - 1;
   return state.phase === "closed";
 }

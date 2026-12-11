@@ -37,8 +37,8 @@ const ROM_PICKER_AFTER_CLOSE = 56;
 const ROM_IN_FADE_SUMMARY_FIRST_INPUT = 101;
 /** ROM: a SUMMARY after the fade (the normal open): the summary's first input 63 frames after the A. */
 const ROM_SUMMARY_OPEN_INPUT = 63;
-/** The engine's enemy picker takes its first input 133 frames after SWAP (the ROM's: 134, for every SWAP; not srt1's). */
-const ENGINE_SWAP_TO_ENEMY_PICKER = 133;
+/** ROM (fla1; srt1 had it as "seen, not fixed", engine 133): the enemy picker takes its first input 134 frames after SWAP, for every SWAP. */
+const ROM_SWAP_TO_ENEMY_PICKER = 134;
 
 /** [case, frame from the summary B, sha256 of the ROM frame with the balls' row zeroed]. */
 type Pin = readonly [string, number, string];
@@ -219,9 +219,9 @@ describe("srt1: the popup rebuilt after a swap-screen summary takes input inside
     }
   });
 
-  it("SWAP inside the fade: the enemy picker's first input is as long after the A as after the fade", () => {
+  it("SWAP inside the fade: the enemy picker takes its first input 134 frames after the A, as the ROM (fla1; was 133), inside the fade as after it", () => {
     for (const k of [43, 57, 63]) {
-      expect(firstTaken(before, [[42, "DOWN"], [k, "A"]], k, "RIGHT"), `SWAP +${k}`).toBe(k + ENGINE_SWAP_TO_ENEMY_PICKER);
+      expect(firstTaken(before, [[42, "DOWN"], [k, "A"]], k, "RIGHT"), `SWAP +${k}`).toBe(k + ROM_SWAP_TO_ENEMY_PICKER);
     }
   });
 
