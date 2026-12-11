@@ -297,6 +297,12 @@ const POISON_GAS_OPS: readonly TimedOp[] = [
  */
 const MOVE_SPLASH = 150;
 const SPLASH_OPS: readonly TimedOp[] = [{ op: "loopsewithpan", frame: 4, id: 167, pan: -64, wait: 38, times: 3 }];
+/**
+ * mtr12: Fury Attack (31): the table walk is gated at choosetwoturnanim, so the horn's SE_M_HORN_ATTACK (after the Horn Hit sprite's waitforvisualfinish, with the hitsplat) is
+ * hand-written at table frame 16 (ROM labs mvs1-furyattack-{player,opp}-on: 90 and 94, the Arm Thrust frame-20 offsets).
+ */
+const MOVE_FURY_ATTACK = 31;
+const FURY_ATTACK_OPS: readonly TimedOp[] = [{ op: "playsewithpan", frame: 16, id: 166, pan: 63 }];
 export interface VariantInputs {
   readonly picY?: (battler: 0 | 1) => number;
   readonly topY?: (battler: 0 | 1) => number;
@@ -313,6 +319,7 @@ export function variantOf(move: number, turn: number, attackerSide: 0 | 1, { pic
   if (move === MOVE_ARM_THRUST) return ARM_THRUST_OPS;
   if (move === MOVE_POISON_GAS) return POISON_GAS_OPS;
   if (move === MOVE_SPLASH) return SPLASH_OPS;
+  if (move === MOVE_FURY_ATTACK) return FURY_ATTACK_OPS;
   const entry = timing.moves[move];
   if (entry === undefined) return [];
   const turnIndex = turn < timing.turns ? turn : timing.turns - 2 + (turn & 1);

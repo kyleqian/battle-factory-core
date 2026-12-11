@@ -54,10 +54,11 @@ describe("ont193 A: Scene ON live no-hit bodies carry the source-derived script 
     }
   });
 
-  it("control: a hit body (Wing Attack, no live adapter) has no script tail and keeps its 32-row ON body", () => {
-    expect(body("PRIMEAPE", 17, "ONIX", "on")).toEqual({ frames: 32, tailRows: undefined, tailFrames: 0 });
+  it("control: a hit body (Thief, no live adapter) has no script tail and keeps its 32-row ON body", () => {
+    expect(body("PRIMEAPE", 168, "ONIX", "on")).toEqual({ frames: 32, tailRows: undefined, tailFrames: 0 });
   });
 
+  // mtr12: Wing Attack (17) became a live adapter, so the control moved to Thief (168).
   // mtr7: Scratch (10) became a live adapter in mtr6 (26 rows after 7 idle lead rows, shape-A hit tail), so it left the generic 32-row control above.
   it("Scratch's live adapter body is 44 rows with no script tail", () => {
     expect(body("PRIMEAPE", 10, "ONIX", "on")).toEqual({ frames: 44, tailRows: undefined, tailFrames: 0 });

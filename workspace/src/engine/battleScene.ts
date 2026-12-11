@@ -557,6 +557,8 @@ import type clampAssetData from "../animation/assets/clamp.json";
 import type eggBombAssetData from "../animation/assets/egg-bomb.json";
 import substituteAsset from "../animation/assets/substitute.json" with { type: "json" };
 import type twineedleAssetData from "../animation/assets/twineedle.json";
+import type icicleSpearAssetData from "../animation/assets/icicle-spear.json";
+import { ICICLE_SPEAR_IDLE_LEAD_ROWS } from "../animation/icicleSpear.ts";
 import type poisonStingAssetData from "../animation/assets/poisonSting.json";
 import type spikeCannonAssetData from "../animation/assets/spike-cannon.json";
 import type sonicBoomAssetData from "../animation/assets/sonic-boom.json";
@@ -1225,6 +1227,10 @@ import {
   sceneOnMeditateView,
   sceneOnSlackOffView,
   sceneOnSplashView,
+  sceneOnIcicleSpearView,
+  sceneOnWingAttackView,
+  sceneOnFuryAttackView,
+  sceneOnRageView,
   sceneOnGrowlView,
   sceneOnConversionView,
   sceneOnMistView,
@@ -1648,6 +1654,7 @@ const biteAsset = /* @__PURE__ */ lazyAnimAsset<typeof biteAssetData>("bite");
 const clampAsset = /* @__PURE__ */ lazyAnimAsset<typeof clampAssetData>("clamp");
 const eggBombAsset = /* @__PURE__ */ lazyAnimAsset<typeof eggBombAssetData>("egg-bomb");
 const twineedleAsset = /* @__PURE__ */ lazyAnimAsset<typeof twineedleAssetData>("twineedle");
+const icicleSpearAsset = /* @__PURE__ */ lazyAnimAsset<typeof icicleSpearAssetData>("icicle-spear");
 const poisonStingAsset = /* @__PURE__ */ lazyAnimAsset<typeof poisonStingAssetData>("poisonSting");
 const spikeCannonAsset = /* @__PURE__ */ lazyAnimAsset<typeof spikeCannonAssetData>("spike-cannon");
 const sonicBoomAsset = /* @__PURE__ */ lazyAnimAsset<typeof sonicBoomAssetData>("sonic-boom");
@@ -2114,6 +2121,7 @@ const twineedleArt = twineedleAsset as {
   beedrillBack: { tileset: Tileset; palette: RgbColor[] };
   beedrillFront: { tileset: Tileset; palette: RgbColor[] };
 };
+const icicleSpearArt = icicleSpearAsset as { icicle: { tileset: Tileset; palette: RgbColor[] } };
 const poisonStingArt = poisonStingAsset as {
   weedleBack: { tileset: Tileset; palette: RgbColor[] };
   weedleFront: { tileset: Tileset; palette: RgbColor[] };
@@ -55501,6 +55509,214 @@ export function renderSceneOnMovePresentation(
       drawSpriteSheetFlipped(
         fb, subTileset(howlArt.noiseLine.tileset, line.frame * 4, 4), howlArt.noiseLine.palette,
         line.centerX - 16, line.centerY - 16, line.hFlip, line.vFlip,
+      );
+    }
+    return;
+  }
+
+  if (state.config.move === "RAGE") {
+    // mtr12: live-field only (METRONOME-only body; no staged acceptance pair). monbg keeps the target a BG copy under the alpha-blended hitsplat.
+    if (!liveField) throw new Error("RAGE is a live-field presentation");
+    const view = sceneOnRageView(state);
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const idleOf = (b: typeof view.attacker) => b.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(b) : { x2: 0, y2: 0 };
+    const attackerIdle = idleOf(view.attacker);
+    const targetIdle = idleOf(view.target);
+    const attackerPalette = blendPaletteToward(attackerArt.palette, { r: 248, g: 0, b: 0 }, view.attackerBlend);
+    const targetX2 = view.targetShakeEnded ? 0 : targetIdle.x2 + (view.targetShakeDx ?? 0);
+    drawTileBg(fb, battleBg.static.tileset, battleBg.static.tilemap, battleBg.palette);
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    drawSpriteSheet(
+      fb, targetArt.tileset, targetArt.palette,
+      view.target.geometry.spriteCorner.x + targetX2,
+      view.target.geometry.spriteCorner.y + targetIdle.y2,
+    );
+    const targetBackdrop = fb.slice();
+    drawSpriteSheet(
+      fb, attackerArt.tileset, attackerPalette,
+      view.attacker.geometry.spriteCorner.x + attackerIdle.x2 + view.attackerX2,
+      view.attacker.geometry.spriteCorner.y + attackerIdle.y2,
+    );
+    for (const mark of view.angerMarks) {
+      const matrix = Math.trunc(0x10000 / mark.xScale);
+      drawSpriteSheetAffineRotate(
+        fb, swaggerArt.anger.tileset, swaggerArt.anger.palette,
+        mark.x, mark.y, matrix, 0, 0, matrix, undefined, false,
+      );
+    }
+    if (view.hitsplat) {
+      drawSpriteSheetAffineRotateBlendedOverFb(
+        fb, targetBackdrop, battleAnimHitsplat.tileset, battleAnimHitsplat.palette,
+        view.target.geometry.animationCenter.x, view.target.geometry.animationCenter.y,
+        372, 0, 0, 372, 12, 8, false,
+      );
+    }
+    return;
+  }
+
+  if (state.config.move === "FURY_ATTACK") {
+    // mtr12: live-field only (METRONOME-only body; no staged acceptance pair).
+    if (!liveField) throw new Error("FURY_ATTACK is a live-field presentation");
+    const view = sceneOnFuryAttackView(state);
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const idleOf = (b: typeof view.attacker) => b.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(b) : { x2: 0, y2: 0 };
+    const attackerIdle = idleOf(view.attacker);
+    const targetIdle = idleOf(view.target);
+    drawTileBg(fb, battleBg.static.tileset, battleBg.static.tilemap, battleBg.palette);
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    drawSpriteSheet(
+      fb, targetArt.tileset, targetArt.palette,
+      view.target.geometry.spriteCorner.x + (view.targetX2 ?? targetIdle.x2),
+      view.target.geometry.spriteCorner.y + targetIdle.y2,
+    );
+    if (view.attackerMatrix !== null) {
+      const m = view.attackerMatrix;
+      drawSpriteSheetAffineRotate(
+        fb, attackerArt.tileset, attackerArt.palette,
+        view.attacker.geometry.spriteCorner.x + (attackerArt.tileset.columns * 8) / 2 + attackerIdle.x2,
+        view.attacker.geometry.spriteCorner.y + (attackerArt.tileset.rows * 8) / 2 + attackerIdle.y2 + view.attackerY2,
+        m.a, m.b, m.c, m.d, undefined, true,
+      );
+    } else {
+      drawSpriteSheet(
+        fb, attackerArt.tileset, attackerArt.palette,
+        view.attacker.geometry.spriteCorner.x + attackerIdle.x2,
+        view.attacker.geometry.spriteCorner.y + attackerIdle.y2,
+      );
+    }
+    if (view.horn) {
+      const side = view.attacker.geometry.side === "player" ? -1 : 1;
+      const target = view.target.geometry.animationCenter;
+      const endX = target.x + view.horn.dx, endY = target.y + view.horn.dx;
+      const startX = endX + side * 40, startY = endY - side * 20;
+      const dxQ7 = Math.trunc((-side * 0x1400) / 10), dyQ7 = Math.trunc((side * 0x0a00) / 10);
+      const hornX = view.horn.step >= 8 ? endX : ((startX << 7) + dxQ7 * (view.horn.step + 1)) >> 7;
+      const hornY = view.horn.step >= 8 ? endY : ((startY << 7) + dyQ7 * (view.horn.step + 1)) >> 7;
+      drawSpriteSheetFlipped(
+        fb, hornDrillArt.horn.tileset, hornDrillArt.horn.palette,
+        hornX - 16, hornY - 16, side === 1, side === 1,
+      );
+    }
+    if (view.hitsplat) {
+      drawSpriteSheetAffineRotate(
+        fb, battleAnimHitsplat.tileset, battleAnimHitsplat.palette,
+        view.target.geometry.animationCenter.x, view.target.geometry.animationCenter.y,
+        303, 0, 0, 303, undefined, false,
+      );
+    }
+    return;
+  }
+
+  if (state.config.move === "WING_ATTACK") {
+    // mtr12: live-field only (METRONOME-only body; no staged acceptance pair).
+    if (!liveField) throw new Error("WING_ATTACK is a live-field presentation");
+    const view = sceneOnWingAttackView(state);
+    const displayed = sceneOnWingAttackView({ ...state, age: state.age - 1 });
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const idleOf = (b: typeof view.attacker) => b.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(b) : { x2: 0, y2: 0 };
+    const attackerIdle = idleOf(view.attacker);
+    const targetIdle = idleOf(view.target);
+    const rotatedGustPalette = steelWingArt.gust.palette.slice();
+    for (let rotation = 0; rotation < displayed.gustPaletteRotation % 8; rotation += 1) {
+      const last = rotatedGustPalette[8]!;
+      for (let index = 8; index > 1; index -= 1) rotatedGustPalette[index] = rotatedGustPalette[index - 1]!;
+      rotatedGustPalette[1] = last;
+    }
+    drawTileBg(fb, battleBg.static.tileset, battleBg.static.tilemap, battleBg.palette);
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    drawSpriteSheet(
+      fb, targetArt.tileset, targetArt.palette,
+      view.target.geometry.spriteCorner.x + targetIdle.x2,
+      view.target.geometry.spriteCorner.y + targetIdle.y2,
+    );
+    const target2Backdrop = fb.slice();
+    drawSpriteSheet(
+      fb, attackerArt.tileset, attackerArt.palette,
+      view.attacker.geometry.spriteCorner.x + attackerIdle.x2 + displayed.attackerX2,
+      view.attacker.geometry.spriteCorner.y + attackerIdle.y2 + displayed.attackerY2,
+    );
+    const gustDrawOrder = view.attacker.geometry.side === "player" ? displayed.gusts : [...displayed.gusts].reverse();
+    for (const gust of gustDrawOrder) {
+      drawSpriteSheetAffineRotate(
+        fb, steelWingArt.gust.tileset, rotatedGustPalette,
+        gust.x, gust.y, Math.trunc(0x10000 / gust.xScale), 0, 0, 256,
+        undefined, false,
+      );
+    }
+    for (const hit of displayed.hitsplats) {
+      drawSpriteSheetAffineStretchBlendedOverFb(
+        fb, steelWingArt.impact.tileset, steelWingArt.impact.palette,
+        hit.x - 16, hit.y - 16, 303, 303, 12, 8, false, target2Backdrop,
+      );
+    }
+    return;
+  }
+
+  if (state.config.move === "ICICLE_SPEAR") {
+    // mtr12: live-field only (METRONOME-only body; no staged acceptance pair).
+    if (!liveField) throw new Error("ICICLE_SPEAR is a live-field presentation");
+    const view = sceneOnIcicleSpearView(state);
+    const displayed = sceneOnIcicleSpearView({ ...state, age: state.age - 1 });
+    const teardownDisplayed = sceneOnIcicleSpearView({ ...state, age: state.age - 2 });
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const idleOf = (b: typeof view.attacker) => b.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(b) : { x2: 0, y2: 0 };
+    const attackerIdle = idleOf(view.attacker);
+    const targetIdle = displayed.age + ICICLE_SPEAR_IDLE_LEAD_ROWS < 33 ? idleOf(view.target) : { x2: 0, y2: 0 };
+    const missileAlive = (sprite: typeof displayed.sprites[number]) =>
+      view.sprites.some((current) => current.kind === sprite.kind && current.oamSlot === sprite.oamSlot);
+    const drawMissile = (sprite: typeof displayed.sprites[number]) => {
+      drawSpriteSheetAffineRotate(
+        fb, icicleSpearArt.icicle.tileset, icicleSpearArt.icicle.palette,
+        sprite.x + sprite.x2, sprite.y + sprite.y2,
+        sprite.matrix.a, sprite.matrix.b, sprite.matrix.c, sprite.matrix.d,
+        undefined, false,
+      );
+    };
+    drawTileBg(fb, battleBg.static.tileset, battleBg.static.tilemap, battleBg.palette);
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    drawSpriteSheet(
+      fb, targetArt.tileset, targetArt.palette,
+      view.target.geometry.spriteCorner.x + targetIdle.x2 + displayed.targetOffset.x2,
+      view.target.geometry.spriteCorner.y + targetIdle.y2 + displayed.targetOffset.y2,
+    );
+    const target2Backdrop = fb.slice();
+    drawSpriteSheet(
+      fb, attackerArt.tileset, attackerArt.palette,
+      view.attacker.geometry.spriteCorner.x + attackerIdle.x2,
+      view.attacker.geometry.spriteCorner.y + attackerIdle.y2,
+    );
+    const effects = displayed.sprites.slice().sort((left, right) => right.oamSlot - left.oamSlot);
+    for (const sprite of effects) {
+      if (sprite.kind !== "missile" || !missileAlive(sprite)) continue;
+      drawMissile(sprite);
+    }
+    for (const sprite of teardownDisplayed.sprites) {
+      const wasPresent = displayed.sprites.some((prior) => prior.kind === sprite.kind && prior.oamSlot === sprite.oamSlot);
+      if (sprite.kind !== "missile" || !wasPresent || missileAlive(sprite)) continue;
+      drawMissile(sprite);
+    }
+    for (const sprite of effects) {
+      if (sprite.kind !== "impact" || !view.alpha) continue;
+      drawSpriteSheetAffineRotateBlendedOverFb(
+        fb, target2Backdrop, battleAnimHitsplat.tileset, battleAnimHitsplat.palette,
+        sprite.x, sprite.y, sprite.matrix.a, sprite.matrix.b, sprite.matrix.c, sprite.matrix.d,
+        view.alpha.eva, view.alpha.evb, false,
       );
     }
     return;

@@ -3968,6 +3968,54 @@
       "remaining": [
         "The double cry (a cry row, not a script SE) is not pinned by the SE labs"
       ]
+    },
+    {
+      "move": "MOVE_RAGE",
+      "id": 99,
+      "sourceFieldEvidence": "../tools/compare/fixtures/rage-player-surskit-opponent-onix.json",
+      "liveEvidence": [
+        "mtr12: Rage (99), BlendMonInAndOut red (10, 0, 2), two anger marks, HorizontalLunge (4, 6), basic hitsplat (affine anim 2) and ShakeTargetBasedOnMovePowerOrDmg (damage), 10 idle lead rows, 71 rows",
+        "ROM: a SURSKIT carrier (all slots RAGE) against ONIX, both orientations, fresh direct-mGBA poisonFangProbe.py 99 twice (digests identical): tools/compare/fixtures/rage-{player-surskit-opponent-onix,opponent-surskit-player-onix}.json, receipt tools/integration/fixtures/mtr12-rage-live-receipt.json"
+      ],
+      "remaining": [
+        "Script SEs (SE_M_SWAGGER2 x2, SE_M_VITAL_THROW2) and the surrounding-timing labs are pinned by the SE commit"
+      ]
+    },
+    {
+      "move": "MOVE_FURY_ATTACK",
+      "id": 31,
+      "sourceFieldEvidence": "../tools/compare/fixtures/furyAttack-player-surskit-opponent-onix.json",
+      "liveEvidence": [
+        "mtr12: Fury Attack (31), RotateMonSpriteToSide 4 / 256 / both ways, gHornHitSpriteTemplate (choosetwoturnanim by gAnimMoveTurn), flashing hitsplat and ShakeMon (5, 0, 6, 1) on the target, 7 idle lead rows, 37 rows",
+        "ROM: a SURSKIT carrier (all slots FURY ATTACK) against ONIX, both orientations, fresh direct-mGBA poisonFangProbe.py 31 twice: tools/compare/fixtures/furyattack-{player-surskit-opponent-onix,opponent-surskit-player-onix}.json, receipt tools/integration/fixtures/mtr12-furyattack-live-receipt.json"
+      ],
+      "remaining": [
+        "Script SE (SE_M_HORN_ATTACK) and the surrounding-timing labs are pinned by the SE commit"
+      ]
+    },
+    {
+      "move": "MOVE_WING_ATTACK",
+      "id": 17,
+      "sourceFieldEvidence": "../tools/compare/fixtures/wingAttack-player-surskit-opponent-onix.json",
+      "liveEvidence": [
+        "mtr12: Wing Attack (17), TranslateMonElliptical 12 / 4, two gGustToTarget sprites, AnimateGustTornadoPalette, SlideMonToOffset / OriginalPos and two animation-1 hitsplats, 10 idle lead rows, 87 rows",
+        "ROM: a SURSKIT carrier (all slots WING ATTACK) against ONIX, both orientations, fresh direct-mGBA poisonFangProbe.py 17 twice: tools/compare/fixtures/wingattack-{player-surskit-opponent-onix,opponent-surskit-player-onix}.json, receipt tools/integration/fixtures/mtr12-wingattack-live-receipt.json"
+      ],
+      "remaining": [
+        "Script SEs (SE_M_WING_ATTACK x2, SE_M_DOUBLE_SLAP x3) and the surrounding-timing labs are pinned by the SE commit"
+      ]
+    },
+    {
+      "move": "MOVE_ICICLE_SPEAR",
+      "id": 333,
+      "sourceFieldEvidence": "../tools/compare/fixtures/icicleSpear-player-surskit-opponent-onix.json",
+      "liveEvidence": [
+        "mtr12: Icicle Spear (333), three AnimMissileArc icicles (Pin Missile's arguments), three animation-2 hitsplats over the monbg target and ShakeMon2 x3, 10 idle lead rows, 83 rows",
+        "ROM: a SURSKIT carrier (all slots ICICLE SPEAR) against ONIX, both orientations, fresh direct-mGBA poisonFangProbe.py 333 twice: tools/compare/fixtures/iciclespear-{player-surskit-opponent-onix,opponent-surskit-player-onix}.json, receipt tools/integration/fixtures/mtr12-iciclespear-live-receipt.json"
+      ],
+      "remaining": [
+        "Script SEs (SE_M_ICY_WIND, SE_M_HORN_ATTACK x3) and the surrounding-timing labs are pinned by the SE commit"
+      ]
     }
   ],
   "fallback": "Unadapted MOVE_ANIMATION requests retain a bounded presentation pause, with no generic visual substitution and no playable-exact credit.",
@@ -4249,6 +4297,38 @@
       "outsideCatalogue": true,
       "requiredBy": "none: a METRONOME-only body made live (docs/aud251-s11-scoreboard-refresh.md mtr11); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
       "note": "Live adapter outside the historical 276 accepted catalogue moves: in implementedAdapters / LIVE_MOVE_ANIMATION_IDS and implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
+    },
+    "MOVE_RAGE": {
+      "id": 99,
+      "required": false,
+      "state": "live",
+      "outsideCatalogue": true,
+      "requiredBy": "none: a METRONOME-only body made live (docs/aud251-s11-scoreboard-refresh.md mtr12); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
+      "note": "Live adapter outside the historical 276 accepted catalogue moves: in implementedAdapters / LIVE_MOVE_ANIMATION_IDS and implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
+    },
+    "MOVE_FURY_ATTACK": {
+      "id": 31,
+      "required": false,
+      "state": "live",
+      "outsideCatalogue": true,
+      "requiredBy": "none: a METRONOME-only body made live (docs/aud251-s11-scoreboard-refresh.md mtr12); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
+      "note": "Live adapter outside the historical 276 accepted catalogue moves: in implementedAdapters / LIVE_MOVE_ANIMATION_IDS and implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
+    },
+    "MOVE_WING_ATTACK": {
+      "id": 17,
+      "required": false,
+      "state": "live",
+      "outsideCatalogue": true,
+      "requiredBy": "none: a METRONOME-only body made live (docs/aud251-s11-scoreboard-refresh.md mtr12); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
+      "note": "Live adapter outside the historical 276 accepted catalogue moves: in implementedAdapters / LIVE_MOVE_ANIMATION_IDS and implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
+    },
+    "MOVE_ICICLE_SPEAR": {
+      "id": 333,
+      "required": false,
+      "state": "live",
+      "outsideCatalogue": true,
+      "requiredBy": "none: a METRONOME-only body made live (docs/aud251-s11-scoreboard-refresh.md mtr12); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
+      "note": "Live adapter outside the historical 276 accepted catalogue moves: in implementedAdapters / LIVE_MOVE_ANIMATION_IDS and implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
     }
   },
   "outsideCatalogueFaithfulRandomBodies": {
@@ -4367,7 +4447,7 @@
     }
   },
   "newSnapshotReadiness": "animation-integration-merged-readiness.json",
-  "implementedCount": 267,
+  "implementedCount": 271,
   "playableExactCount": 0,
   "claimBoundary": "Implemented means the ordinary queue renders a current-field body and resumes. It does not grant whole-battle timing or arbitrary-history framebuffer exactness.",
   "faithfulRandomCount": 14,

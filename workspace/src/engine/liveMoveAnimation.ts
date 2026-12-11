@@ -79,6 +79,7 @@ import {
 import { ACID_ARMOR_FIRST_INACTIVE_AGE } from "../animation/acidArmor.ts";
 import { ATTRACT_FRAME_COUNT } from "../animation/attract.ts";
 import { CHARM_BODY_FRAME_COUNT } from "../animation/charm.ts";
+import { rageShakeAmplitude } from "../animation/rage.ts";
 import { COTTON_SPORE_FRAME_COUNT } from "../animation/cottonSpore.ts";
 import { DISABLE_WINDOW_FRAMES } from "../animation/disable.ts";
 import { ENCORE_END_AGE } from "../animation/encore.ts";
@@ -318,6 +319,14 @@ export const LIVE_MOVE_ANIMATION_IDS = Object.freeze([
   96,
   // mtr10: Splash 150 (the attacker's three affine hops, AnimTask_Splash; METRONOME-only, outside the Factory catalogue).
   150,
+  // mtr12: IcicleSpear 333 (Pin Missile's script with the 32x32 icicle sprite: three arcing icicles, three animation-2 hitsplats and ShakeMon2 on the target; METRONOME-only, outside the Factory catalogue).
+  333,
+  // mtr12: WingAttack 17 (Steel Wing's contact body: elliptical sway, two gust sprites with the rotating palette, slide out / back and two hitsplats; METRONOME-only, outside the Factory catalogue).
+  17,
+  // mtr12: FuryAttack 31 (AnimTask_RotateMonSpriteToSide (4, 256, 2), the Horn Hit sprite, a flashing hitsplat and ShakeMon (5, 0, 6, 1); METRONOME-only, outside the Factory catalogue).
+  31,
+  // mtr12: Rage 99 (AnimTask_BlendMonInAndOut red, two AngerMarks, HorizontalLunge, a basic hitsplat and the damage-based target shake; METRONOME-only, outside the Factory catalogue).
+  99,
   // mtr11: Growl 45 (RoarEffect's noise lines and the target's ShakeMon2; METRONOME-only, outside the Factory catalogue).
   45,
   // mtr11: Conversion 160 (sixteen ObjBlend tiles over the attacker's monbg and the BLDALPHA fade-out; METRONOME-only, outside the Factory catalogue).
@@ -1439,6 +1448,10 @@ function liveMoveAnimationDurationOf(
     case 353: return 98; // dd1: Doom Desire use, window [A, E].
     case 96: return request.attacker === 0 ? 118 : 117; // mtr6: Meditate, window [S, E] after 2 idle lead rows.
     case 150: return 114; // mtr10: Splash, window [S, E] after 2 idle lead rows.
+    case 333: return 83; // mtr12: IcicleSpear, window [S, E] after 10 idle lead rows.
+    case 17: return 87; // mtr12: WingAttack, window [S, E] after 10 idle lead rows.
+    case 31: return 37; // mtr12: FuryAttack, window [S, E] after 7 idle lead rows.
+    case 99: return 71; // mtr12: Rage, window [S, E] after 10 idle lead rows.
     case 45: return GROWL_PLACEHOLDER_BODY_ROWS + growlCryWaitFrames(field === undefined ? 0 : request.attacker === 0 ? field.player.species : field.opponent.species); // mtr11: Growl, 49 drawn rows after 4 idle lead rows, then SoundTask_WaitForCry (sbs1).
     case 160: return 178; // mtr11: Conversion, window [S, E] after 9 idle lead rows.
     case 54: return 320; // mtr11: Mist, window [S, E] after 7 idle lead rows.
@@ -2531,6 +2544,10 @@ export function liveMoveAnimationPresentationProven(
     case 96: config = { move: "MEDITATE", attacker, target, fieldProfile, battlerHeight: attackerAnchors.pictureHeight }; break;
     case 303: config = { move: "SLACK_OFF", attacker, target, fieldProfile, healCenter: attackerAnchors.picOffsetPoint, battlerHeight: attackerAnchors.pictureHeight }; break;
     case 150: config = { move: "SPLASH", attacker, target, fieldProfile, battlerHeight: attackerAnchors.pictureHeight }; break;
+    case 333: config = { move: "ICICLE_SPEAR", attacker, target, fieldProfile }; break;
+    case 17: config = { move: "WING_ATTACK", attacker, target, fieldProfile }; break;
+    case 31: config = { move: "FURY_ATTACK", attacker, target, fieldProfile, moveTurn: request.turn }; break;
+    case 99: config = { move: "RAGE", attacker, target, fieldProfile, shakeAmplitude: rageShakeAmplitude(request.damage) }; break;
     case 45: config = { move: "GROWL", attacker, target, fieldProfile }; break;
     case 160: config = { move: "CONVERSION", attacker, target, fieldProfile }; break;
     case 54: config = { move: "MIST", attacker, target, fieldProfile }; break;

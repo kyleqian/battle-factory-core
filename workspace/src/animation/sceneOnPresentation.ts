@@ -894,6 +894,10 @@ import { doomDesireAtDisplayAge, type DoomDesireState } from "./doomDesire.ts";
 import { constrictAtAge, CONSTRICT_IDLE_LEAD_ROWS, type ConstrictState } from "./constrict.ts";
 import { slackOffAtAge, type SlackOffState } from "./slackOff.ts";
 import { splashAtAge, type SplashState } from "./splash.ts";
+import { icicleSpearAtAge, ICICLE_SPEAR_IDLE_LEAD_ROWS, type IcicleSpearState } from "./icicleSpear.ts";
+import { wingAttackAtAge, WING_ATTACK_IDLE_LEAD_ROWS, type WingAttackState } from "./wingAttack.ts";
+import { furyAttackAtAge, FURY_ATTACK_IDLE_LEAD_ROWS, type FuryAttackState } from "./furyAttack.ts";
+import { rageAtAge, RAGE_IDLE_LEAD_ROWS, type RageState } from "./rage.ts";
 import { growlAtRow, type GrowlState } from "./growl.ts";
 import { conversionAtRow, type ConversionState } from "./conversion.ts";
 import { mistAtRow, type MistState } from "./mist.ts";
@@ -4423,6 +4427,40 @@ export interface SceneOnGrowlConfig {
   readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
 }
 
+/** mtr12: Rage (99), a METRONOME-only body made live. */
+export interface SceneOnRageConfig {
+  readonly move: "RAGE";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+  readonly shakeAmplitude: number;
+}
+
+/** mtr12: FuryAttack (31), a METRONOME-only body made live. */
+export interface SceneOnFuryAttackConfig {
+  readonly move: "FURY_ATTACK";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+  readonly moveTurn: number;
+}
+
+/** mtr12: WingAttack (17), a METRONOME-only body made live. */
+export interface SceneOnWingAttackConfig {
+  readonly move: "WING_ATTACK";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+}
+
+/** mtr12: IcicleSpear (333), a METRONOME-only body made live. */
+export interface SceneOnIcicleSpearConfig {
+  readonly move: "ICICLE_SPEAR";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+}
+
 /** mtr6: Vine Whip (22), a METRONOME-only body made live. */
 export interface SceneOnVineWhipConfig {
   readonly move: "VINE_WHIP";
@@ -4846,6 +4884,10 @@ export type SceneOnMoveConfig =
   | SceneOnMeditateConfig
   | SceneOnSlackOffConfig
   | SceneOnSplashConfig
+  | SceneOnIcicleSpearConfig
+  | SceneOnWingAttackConfig
+  | SceneOnFuryAttackConfig
+  | SceneOnRageConfig
   | SceneOnGrowlConfig
   | SceneOnConversionConfig
   | SceneOnMistConfig
@@ -6291,6 +6333,50 @@ export function sceneOnGrowlView(state: SceneOnMovePresentationState): SceneOnGr
   return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...growlAtRow(state.age, state.config.attacker.geometry.side, state.config.attacker.geometry.battlePositionCenter) };
 }
 
+export interface SceneOnRageView extends RageState {
+  readonly age: number;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+}
+
+export function sceneOnRageView(state: SceneOnMovePresentationState): SceneOnRageView {
+  if (state.config.move !== "RAGE") throw new Error(`expected RAGE presentation, got ${state.config.move}`);
+  return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...rageAtAge(state.age + RAGE_IDLE_LEAD_ROWS, state.config.attacker.geometry.side, state.config.attacker.geometry.animationCenter, state.config.shakeAmplitude) };
+}
+
+export interface SceneOnFuryAttackView extends FuryAttackState {
+  readonly age: number;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+}
+
+export function sceneOnFuryAttackView(state: SceneOnMovePresentationState): SceneOnFuryAttackView {
+  if (state.config.move !== "FURY_ATTACK") throw new Error(`expected FURY_ATTACK presentation, got ${state.config.move}`);
+  return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...furyAttackAtAge(state.age + FURY_ATTACK_IDLE_LEAD_ROWS, state.config.attacker.geometry.side, state.config.moveTurn) };
+}
+
+export interface SceneOnWingAttackView extends WingAttackState {
+  readonly age: number;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+}
+
+export function sceneOnWingAttackView(state: SceneOnMovePresentationState): SceneOnWingAttackView {
+  if (state.config.move !== "WING_ATTACK") throw new Error(`expected WING_ATTACK presentation, got ${state.config.move}`);
+  return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...wingAttackAtAge(state.age + WING_ATTACK_IDLE_LEAD_ROWS, state.config.attacker.geometry.side, state.config.attacker.geometry.animationCenter, state.config.target.geometry.animationCenter) };
+}
+
+export interface SceneOnIcicleSpearView extends IcicleSpearState {
+  readonly age: number;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+}
+
+export function sceneOnIcicleSpearView(state: SceneOnMovePresentationState): SceneOnIcicleSpearView {
+  if (state.config.move !== "ICICLE_SPEAR") throw new Error(`expected ICICLE_SPEAR presentation, got ${state.config.move}`);
+  return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...icicleSpearAtAge(state.age + ICICLE_SPEAR_IDLE_LEAD_ROWS, state.config.attacker.geometry.side, state.config.attacker.geometry.animationCenter, state.config.target.geometry.animationCenter) };
+}
+
 export interface SceneOnVineWhipView extends VineWhipState {
   readonly age: number;
   readonly attacker: SceneOnPresentationBattler;
@@ -7237,6 +7323,10 @@ export function createSceneOnMovePresentation<
   | SceneOnMeditateConfig
   | SceneOnSlackOffConfig
   | SceneOnSplashConfig
+  | SceneOnIcicleSpearConfig
+  | SceneOnWingAttackConfig
+  | SceneOnFuryAttackConfig
+  | SceneOnRageConfig
   | SceneOnGrowlConfig
   | SceneOnConversionConfig
   | SceneOnMistConfig
