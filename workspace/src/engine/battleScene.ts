@@ -739,6 +739,7 @@ import type fissureAssetData from "../animation/assets/fissure.json";
 import { fissureDirtPainterOrder } from "../animation/fissure.ts";
 import battleAnimPsychicBgAsset from "../assets/gen/battle-anim-psychic-bg.json" with { type: "json" };
 import type amnesiaAssetData from "../animation/assets/amnesia.json";
+import type kinesisAssetData from "../animation/assets/kinesis.json";
 import { amnesiaBgPaletteRowAtAge } from "../animation/amnesia.ts";
 import type dragonDanceAssetData from "../animation/assets/dragon-dance.json";
 import type sunnyDayAssetData from "../animation/assets/sunny-day.json";
@@ -1227,6 +1228,7 @@ import {
   sceneOnPoisonGasView,
   sceneOnSharpenView,
   sceneOnMeditateView,
+  sceneOnKinesisView,
   sceneOnSlackOffView,
   sceneOnSplashView,
   sceneOnIcicleSpearView,
@@ -1673,6 +1675,7 @@ const smokescreenAsset = /* @__PURE__ */ lazyAnimAsset<typeof smokescreenAssetDa
 const octazookaAsset = /* @__PURE__ */ lazyAnimAsset<typeof octazookaAssetData>("octazooka");
 const hailAsset = /* @__PURE__ */ lazyAnimAsset<typeof hailAssetData>("hail");
 const spikesAsset = /* @__PURE__ */ lazyAnimAsset<typeof spikesAssetData>("spikes");
+const kinesisAsset = /* @__PURE__ */ lazyAnimAsset<typeof kinesisAssetData>("kinesis");
 const spiderWebAsset = /* @__PURE__ */ lazyAnimAsset<typeof spiderWebAssetData>("spider-web");
 const petalDanceAsset = /* @__PURE__ */ lazyAnimAsset<typeof petalDanceAssetData>("petal-dance");
 const bonemerangAsset = /* @__PURE__ */ lazyAnimAsset<typeof bonemerangAssetData>("bonemerang");
@@ -55203,6 +55206,78 @@ export function renderSceneOnMovePresentation(
       );
     }
     }
+    return;
+  }
+
+  if (state.config.move === "KINESIS") {
+    // mtr13: live-field only (METRONOME-only body; no staged acceptance pair).
+    if (!liveField) throw new Error("KINESIS is a live-field presentation");
+    const view = sceneOnKinesisView(state);
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const idleOf = (b: typeof view.attacker) => b.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(b) : { x2: 0, y2: 0 };
+    const attackerIdle = idleOf(view.attacker);
+    const targetIdle = idleOf(view.target);
+    const gpuDarken = (palette: readonly RgbColor[]) =>
+      palette.map((color) => {
+        const packed = mgbaDarkenColor(color.r | (color.g << 8) | (color.b << 16), view.bgBldy);
+        return { r: packed & 0xff, g: (packed >>> 8) & 0xff, b: (packed >>> 16) & 0xff };
+      });
+    if (view.bgIsPsychic) {
+      drawExtractedTileBg(fb, {
+        tileset: battleAnimPsychicBg.tileset,
+        tilemap: battleAnimPsychicBg.tilemap,
+        subpalettes: [gpuDarken(amnesiaBgPaletteRowAtAge(battleAnimPsychicBg.palette, view.displayedBgPaletteAge))],
+      });
+    } else {
+      drawExtractedTileBg(fb, {
+        tileset: battleBg.static.tileset,
+        tilemap: battleBg.static.tilemap,
+        subpalettes: battleBg.palette.map(gpuDarken),
+      });
+    }
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    const playerAttacker = view.attacker.geometry.side === "player";
+    const drawSprites = (): void => {
+      const point = view.spritePoint;
+      if (view.zapFrame !== null) {
+        const sheet = subTileset(kinesisAsset.zap.tileset, view.zapFrame * 2, 2);
+        const zapX = point.x + (playerAttacker ? 32 : -32) - 16;
+        drawSpriteSheetFlipped(fb, sheet, kinesisAsset.zap.palette, zapX, point.y - 8 - 8, playerAttacker, false);
+        drawSpriteSheetFlipped(fb, sheet, kinesisAsset.zap.palette, zapX, point.y + 16 - 8, playerAttacker, true);
+      }
+      if (view.spoonTile !== null) {
+        drawSpriteSheetFlipped(
+          fb, subTileset(kinesisAsset.spoon.tileset, view.spoonTile / 2, 4), kinesisAsset.spoon.palette,
+          point.x + (playerAttacker ? 40 : -40) - 8, point.y + (playerAttacker ? -10 : 10) - 16, playerAttacker, false,
+        );
+      }
+    };
+    const drawTarget = (): void => {
+      drawSpriteSheet(
+        fb, targetArt.tileset, targetArt.palette,
+        view.target.geometry.spriteCorner.x + targetIdle.x2,
+        view.target.geometry.spriteCorner.y + targetIdle.y2,
+      );
+    };
+    const drawAttacker = (): void => {
+      drawSpriteSheet(
+        fb, attackerArt.tileset, attackerArt.palette,
+        view.attacker.geometry.spriteCorner.x + attackerIdle.x2,
+        view.attacker.geometry.spriteCorner.y + attackerIdle.y2,
+      );
+    };
+    if (view.attacker.geometry.side === "player") {
+      drawTarget();
+      drawAttacker();
+    } else {
+      drawAttacker();
+      drawTarget();
+    }
+    drawSprites();
     return;
   }
 

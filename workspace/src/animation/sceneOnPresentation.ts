@@ -910,6 +910,7 @@ import {
   MEDITATE_STRETCH_DISPLAY_LAG,
   type MeditateState,
 } from "./meditate.ts";
+import { kinesisAtAge, type KinesisState } from "./kinesis.ts";
 import { vineWhipAtAge, VINE_WHIP_IDLE_LEAD_ROWS, type VineWhipState } from "./vineWhip.ts";
 import { armThrustAtAge, ARM_THRUST_IDLE_LEAD_ROWS, type ArmThrustState } from "./armThrust.ts";
 import { vitalThrowAtAge, VITAL_THROW_IDLE_LEAD_ROWS, type VitalThrowState } from "./vitalThrow.ts";
@@ -4396,6 +4397,16 @@ export interface SceneOnMeditateConfig {
   readonly battlerHeight: number;
 }
 
+/** mtr13: Kinesis (134), a METRONOME-only body made live. */
+export interface SceneOnKinesisConfig {
+  readonly move: "KINESIS";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+  /** The attacker's `GetBattlerSpriteCoord(X_2 / Y_PIC_OFFSET)` point (the spoon and the zap sprites' origin). */
+  readonly spritePoint: Readonly<{ x: number; y: number }>;
+}
+
 /** mtr6: Slack Off (303), a METRONOME-only body made live. */
 export interface SceneOnSlackOffConfig {
   readonly move: "SLACK_OFF";
@@ -4906,6 +4917,7 @@ export type SceneOnMoveConfig =
   | SceneOnPoisonGasConfig
   | SceneOnSharpenConfig
   | SceneOnMeditateConfig
+  | SceneOnKinesisConfig
   | SceneOnSlackOffConfig
   | SceneOnSplashConfig
   | SceneOnIcicleSpearConfig
@@ -6245,6 +6257,26 @@ export function sceneOnMeditateView(state: SceneOnMovePresentationState): SceneO
   };
 }
 
+export interface SceneOnKinesisView extends KinesisState {
+  readonly age: number;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly spritePoint: Readonly<{ x: number; y: number }>;
+  readonly displayedBgPaletteAge: number;
+}
+
+export function sceneOnKinesisView(state: SceneOnMovePresentationState): SceneOnKinesisView {
+  if (state.config.move !== "KINESIS") throw new Error(`expected KINESIS presentation, got ${state.config.move}`);
+  return {
+    age: state.age,
+    attacker: state.config.attacker,
+    target: state.config.target,
+    spritePoint: state.config.spritePoint,
+    ...kinesisAtAge(state.age),
+    displayedBgPaletteAge: state.age - 1,
+  };
+}
+
 export interface SceneOnSlackOffView extends SlackOffState {
   readonly y2: number;
   readonly age: number;
@@ -7356,6 +7388,7 @@ export function createSceneOnMovePresentation<
   | SceneOnPoisonGasConfig
   | SceneOnSharpenConfig
   | SceneOnMeditateConfig
+  | SceneOnKinesisConfig
   | SceneOnSlackOffConfig
   | SceneOnSplashConfig
   | SceneOnIcicleSpearConfig

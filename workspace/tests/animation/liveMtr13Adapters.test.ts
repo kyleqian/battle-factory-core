@@ -14,6 +14,7 @@ const rowsFor = (move: Mtr13Move, attacker: 0 | 1): number => (typeof move.rows 
 const MOVES: readonly Mtr13Move[] = [
   { name: "thundershock", id: 84, status: "MOVE_THUNDER_SHOCK", config: "THUNDER_SHOCK", rows: 141 },
   { name: "stringshot", id: 81, status: "MOVE_STRING_SHOT", config: "STRING_SHOT", rows: 214 },
+  { name: "kinesis", id: 134, status: "MOVE_KINESIS", config: "KINESIS", rows: 266 },
 ];
 const hash = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 const request = (id: number, attacker: 0 | 1): BattleMoveAnimationRequest =>

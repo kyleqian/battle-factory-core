@@ -2,11 +2,11 @@
  "schema": "issue142-shadow-rows/v1",
  "generated": "tools/integration/issue142ShadowRows.ts",
  "summary": {
-  "rows": 308,
+  "rows": 310,
   "needsFix": 128,
   "wronglyDrawn": 6,
   "alreadyCorrect": 54,
-  "notInWindow": 126,
+  "notInWindow": 128,
   "unresolved": 0,
   "needsFixIds": [
    5,
@@ -11946,6 +11946,64 @@
     "windowKind": "denseWindow",
     "body": "normal",
     "added": "mtr13: Move_String_Shot joins the table"
+   }
+  },
+  {
+   "id": 134,
+   "move": "MOVE_KINESIS",
+   "orientation": "player",
+   "duration": 266,
+   "activationFrame": 69,
+   "windowStart": 77,
+   "ageOffset": 0,
+   "shadowRow": -8,
+   "inWindow": false,
+   "offsetWindowStartMinusActivation": 8,
+   "drawnRows": [],
+   "partialRows": [],
+   "currentlyDrawn": null,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/kinesis-player-onix-opponent-surskit.json",
+    "activation": "mtr13 (docs/aud251-s11-scoreboard-refresh.md \"mtr13\"): idle lead 8 before the dense window",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "mtr13: Move_Kinesis joins the table"
+   }
+  },
+  {
+   "id": 134,
+   "move": "MOVE_KINESIS",
+   "orientation": "opponent",
+   "duration": 266,
+   "activationFrame": 73,
+   "windowStart": 81,
+   "ageOffset": 0,
+   "shadowRow": -8,
+   "inWindow": false,
+   "offsetWindowStartMinusActivation": 8,
+   "drawnRows": [],
+   "partialRows": [],
+   "currentlyDrawn": null,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/kinesis-opponent-onix-player-surskit.json",
+    "activation": "mtr13 (docs/aud251-s11-scoreboard-refresh.md \"mtr13\"): idle lead 8 before the dense window",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "mtr13: Move_Kinesis joins the table"
    }
   }
  ]
