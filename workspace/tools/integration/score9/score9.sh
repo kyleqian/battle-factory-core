@@ -4,6 +4,9 @@
 #   score9.sh --wait NAME [SECONDS] [--base-json FILE | --base NAME]   poll (<= 540 s): exit 0 done, 1 failed / dead, 2 still running (call it again); on done / failed prints the mass table (with a base: the delta table)
 #   score9.sh --status NAME              non-blocking (returns at once, exit 0; 1 = unknown NAME): state, driver alive/dead, per-cell done / running / FAILED / DEAD / pending;  score9.sh --table NAME [--base-json FILE | --base NAME]  re-render the totals table (a cell still running under a live driver shows "running", not FAILED)
 #   score9.sh --stop NAME                stop that run: SIGTERM (then SIGKILL after 10 s) to the process group of the driver pid recorded in OUT/driver.pid (the driver, its cell jobs and their children share it; no pattern kill; refused if the pid is not that run's `--drive NAME`), in-flight cells -> "stopped (was ...)", OUT/state = "stopped <time>" so --status / --wait say so; a finished run is left alone. Re-running the same NAME resumes (finished cells are kept).
+#   --wait / --status also print one "cells: N of M done" line (M = the planned corpora x scenes, plus any cell with a status file) right after the cell grid; --status keeps its older "cells: N done, ... (of M); driver ..." line as well.
+#   score9.sh is not the diff tool: tools/integration/score9/segdiff.py RUN_A RUN_B [--corpora t2,t2d,...] [--scene on|off|both] [--top N] [--min-delta K] [--json] diffs two FINISHED runs (a run dir or a NAME as --base) per (corpus, scene):
+#     the cell's mass A -> B (delta = B - A, + = B worse) and the top-N windows (seed, segment menuK / resK, mass A -> B, delta, the first differing ROM row) ranked by |delta|; a cell missing / not done in one run is a message. Reads OUT/cells and OUT/<scene>/<corpus>-<scene>/<seed>-<scene>.{engine,drive,snd}.json only (no scoring, no ROM).
 # --base NAME = .integration/evidence/score9/NAME/totals.json (this tree first, then the main checkout's); without a base flag, --wait reuses the base the run was started with.
 # SNAPSHOT (sc9t): at start the scored code is frozen into OUT/snapshot/ (git archive of src/ tools/audio tools/integration minus fixtures/ + package.json tsconfig.json, ~70 MB; node_modules and reference/ are symlinked, corpora are
 #   never copied) and every cell runs there, so editing src/ or committing while the run goes cannot leak in. --tree REF picks the code: a commit-ish, a worktree PATH (its HEAD commit, via git -C PATH rev-parse HEAD; uncommitted edits there are not scored), or WORKTREE (the default: HEAD plus the uncommitted / untracked changes of those
@@ -92,7 +95,8 @@ case "${1:-}" in
   while [ $# -gt 0 ]; do case $1 in --base-json) [ -f "${2:?}" ] || { echo "base json not found: $2" >&2; exit 2; }; WB=(--base-json "$2"); shift 2 ;; *[!0-9]*) echo "unknown arg $1" >&2; exit 2 ;; *) T=$1; shift ;; esac; done
   [ ${#WB[@]} = 0 ] && { b=$(sed -n 's/.* base=\([^ ]*\) .*/\1/p' "$O/args" 2>/dev/null); [ -n "$b" ] && [ "$b" != none ] && [ -f "$b" ] && WB=(--base-json "$b"); }
   [ "$T" -gt 540 ] && T=540
-  show() { python3 $HERE/table.py status "$O"; echo; SCORE9_HELDOUT=${SCORE9_HELDOUT:-} python3 $HERE/table.py final "$O" "${WB[@]}" 2>&1 | grep -v '^$' | head -200; python3 $HERE/table.py manifest "$O"; }
+  prog() { python3 $HERE/table.py status "$O"; python3 $HERE/table.py progress "$O"; }
+  show() { prog; echo; SCORE9_HELDOUT=${SCORE9_HELDOUT:-} python3 $HERE/table.py final "$O" "${WB[@]}" 2>&1 | grep -v '^$' | head -200; python3 $HERE/table.py manifest "$O"; }
   end=$((SECONDS + T))
   while :; do
     s=$(cat "$O/state" 2>/dev/null || echo none)
@@ -102,14 +106,14 @@ case "${1:-}" in
       stopped*) show; echo "SCORE9 STOPPED ($s): stopped with --stop; re-run the same command to resume (finished cells are kept)"; exit 1 ;;
       none) echo "SCORE9: no run named $N ($O/state missing)"; exit 1 ;;
     esac
-    if ! alive "$O/driver.pid"; then python3 $HERE/table.py status "$O"; echo "SCORE9 DEAD: the driver exited without finishing (re-run the same command to resume; finished cells are kept)"; exit 1; fi
-    [ $SECONDS -ge $end ] && { python3 $HERE/table.py status "$O"; echo "SCORE9 still running; call --wait $N again"; exit 2; }
+    if ! alive "$O/driver.pid"; then prog; echo "SCORE9 DEAD: the driver exited without finishing (re-run the same command to resume; finished cells are kept)"; exit 1; fi
+    [ $SECONDS -ge $end ] && { prog; echo "SCORE9 still running; call --wait $N again"; exit 2; }
     sleep "${SCORE9_POLL:-15}"
   done ;;
 --status)  # non-blocking, exits at once: 0 for an existing run (even dead / failed: read the "driver" and "state" lines), 1 for an unknown NAME
   O=$(out "${2:?NAME}"); [ -f "$O/state" ] || { echo "SCORE9: no run named $2 ($O/state missing)"; exit 1; }
   if alive "$O/driver.pid"; then D=alive; else D=dead; fi
-  echo "score9 $2: state=$(cat "$O/state") driver=$D"; python3 $HERE/table.py status "$O" --driver $D; python3 $HERE/table.py manifest "$O"; exit 0 ;;
+  echo "score9 $2: state=$(cat "$O/state") driver=$D"; python3 $HERE/table.py status "$O" --driver $D; python3 $HERE/table.py progress "$O"; python3 $HERE/table.py manifest "$O"; exit 0 ;;
 --table) O=$(out "${2:?NAME}"); shift 2; xlat_base "$@"; if alive "$O/driver.pid"; then D=alive; else D=dead; fi
   SCORE9_HELDOUT=${SCORE9_HELDOUT:-} python3 $HERE/table.py final "$O" "${XARGS[@]}" --driver $D; exit $? ;;
 --stop)  # stop the run's driver and everything it started, by the recorded pid / its process group

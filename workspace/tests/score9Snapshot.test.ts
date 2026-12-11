@@ -137,14 +137,18 @@ describe("score9 frozen snapshot", () => {
     expect(r.status, r.stderr).toBe(0);
     expect(r.stdout).toContain("state=running driver=alive");
     expect(r.stdout).toMatch(/cells: 0 done, 1 running, 0 FAILED, 0 DEAD, 1 pending \(of 2\)/);
+    expect(r.stdout).toMatch(/^cells: 0 of 2 done$/m);
     expect(r.stdout).toMatch(/^t2 +ON: running \(running since /m);
     expect(r.stdout).toMatch(/^t2x +ON: pending/m);
     writeFileSync(repo.gate, "");
-    expect(score9(repo, "--wait st1 60").status).toBe(1); // t2x: the fake scorer aligns 25 seeds, T2X expects 12
+    const w = score9(repo, "--wait st1 60");
+    expect(w.stdout).toMatch(/^cells: 1 of 2 done$/m);
+    expect(w.status).toBe(1); // t2x: the fake scorer aligns 25 seeds, T2X expects 12
     r = score9(repo, "--status st1");
     expect(r.status).toBe(0);
     expect(r.stdout).toContain("driver=dead");
     expect(r.stdout).toMatch(/cells: 1 done, 0 running, 1 FAILED, 0 DEAD, 0 pending/);
+    expect(r.stdout).toMatch(/^cells: 1 of 2 done$/m);
     // a driver that died mid-cell: state still "running", a stale "running since" cell, no live pid
     writeFileSync(join(out("st1"), "state"), "running\n");
     writeFileSync(join(out("st1"), "cells/t2-on.status"), "running since 00:00:00Z\n");

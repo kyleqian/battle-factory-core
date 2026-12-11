@@ -90,6 +90,20 @@ def status(out, driver=None):
     print("\n".join(lines))
 
 
+def progress(out):
+    """one line 'cells: N of M done': M = the planned cells (corpora x scenes in OUT/args) plus any cell that has a status file."""
+    cells = cells_present(out)
+    try:
+        args = open(f"{out}/args").read()
+    except OSError:
+        args = ""
+    pc = re.search(r"corpora=(\S+)", args)
+    ps = re.search(r"scenes=(\S+)", args)
+    planned = {(c, sc) for c in (pc.group(1).split(",") if pc else []) for sc in (ps.group(1).split(",") if ps else [])} | cells
+    done = sum(1 for c, sc in cells if (cell_status(out, c, sc) or "").startswith("done"))
+    print(f"cells: {done} of {len(planned)} done")
+
+
 def base_mass(path):
     d = json.load(open(path))
     if "mass" in d:
@@ -210,6 +224,8 @@ if __name__ == "__main__":
     a = sys.argv[1:]
     if a[0] == "status":
         status(a[1], a[a.index("--driver") + 1] if "--driver" in a else None)
+    elif a[0] == "progress":
+        progress(a[1])
     elif a[0] == "manifest":
         sys.exit(manifest(a[1], a[2:]))
     else:
