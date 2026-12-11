@@ -2,7 +2,8 @@
 # tl1 score9: score the T2 corpora (t2 .. t2s, t2p, t2r, t2q, t2n, t2o, t2m, t2l, t2j, t2i) on a frozen snapshot of the tree, detached, one command.
 #   score9.sh NAME [on|off|both] [--corpora t2,t2x,...] [--base-json FILE | --base NAME] [--fresh] [--tree REF | --live]   start (returns at once; both = ON and OFF queues side by side)
 #   score9.sh --wait NAME [SECONDS] [--base-json FILE | --base NAME]   poll (<= 540 s): exit 0 done, 1 failed / dead, 2 still running (call it again); on done / failed prints the mass table (with a base: the delta table)
-#   score9.sh --status NAME              non-blocking (returns at once, exit 0; 1 = unknown NAME): state, driver alive/dead, per-cell done / running / FAILED / DEAD / pending;  score9.sh --table NAME [--base-json FILE | --base NAME]  re-render the totals table
+#   score9.sh --status NAME              non-blocking (returns at once, exit 0; 1 = unknown NAME): state, driver alive/dead, per-cell done / running / FAILED / DEAD / pending;  score9.sh --table NAME [--base-json FILE | --base NAME]  re-render the totals table (a cell still running under a live driver shows "running", not FAILED)
+#   score9.sh --stop NAME                stop that run: SIGTERM (then SIGKILL after 10 s) to the process group of the driver pid recorded in OUT/driver.pid (the driver, its cell jobs and their children share it; no pattern kill; refused if the pid is not that run's `--drive NAME`), in-flight cells -> "stopped (was ...)", OUT/state = "stopped <time>" so --status / --wait say so; a finished run is left alone. Re-running the same NAME resumes (finished cells are kept).
 # --base NAME = .integration/evidence/score9/NAME/totals.json (this tree first, then the main checkout's); without a base flag, --wait reuses the base the run was started with.
 # SNAPSHOT (sc9t): at start the scored code is frozen into OUT/snapshot/ (git archive of src/ tools/audio tools/integration minus fixtures/ + package.json tsconfig.json, ~70 MB; node_modules and reference/ are symlinked, corpora are
 #   never copied) and every cell runs there, so editing src/ or committing while the run goes cannot leak in. --tree REF picks the code: a commit-ish, a worktree PATH (its HEAD commit, via git -C PATH rev-parse HEAD; uncommitted edits there are not scored), or WORKTREE (the default: HEAD plus the uncommitted / untracked changes of those
@@ -98,6 +99,7 @@ case "${1:-}" in
     case $s in
       done) show; echo "SCORE9 DONE: $O/totals.md"; exit 0 ;;
       failed*) show; echo "SCORE9 FAILED ($s): see $O/driver.log and the FAILED cells above"; exit 1 ;;
+      stopped*) show; echo "SCORE9 STOPPED ($s): stopped with --stop; re-run the same command to resume (finished cells are kept)"; exit 1 ;;
       none) echo "SCORE9: no run named $N ($O/state missing)"; exit 1 ;;
     esac
     if ! alive "$O/driver.pid"; then python3 $HERE/table.py status "$O"; echo "SCORE9 DEAD: the driver exited without finishing (re-run the same command to resume; finished cells are kept)"; exit 1; fi
@@ -108,7 +110,30 @@ case "${1:-}" in
   O=$(out "${2:?NAME}"); [ -f "$O/state" ] || { echo "SCORE9: no run named $2 ($O/state missing)"; exit 1; }
   if alive "$O/driver.pid"; then D=alive; else D=dead; fi
   echo "score9 $2: state=$(cat "$O/state") driver=$D"; python3 $HERE/table.py status "$O" --driver $D; python3 $HERE/table.py manifest "$O"; exit 0 ;;
---table) O=$(out "${2:?NAME}"); shift 2; xlat_base "$@"; SCORE9_HELDOUT=${SCORE9_HELDOUT:-} python3 $HERE/table.py final "$O" "${XARGS[@]}"; exit $? ;;
+--table) O=$(out "${2:?NAME}"); shift 2; xlat_base "$@"; if alive "$O/driver.pid"; then D=alive; else D=dead; fi
+  SCORE9_HELDOUT=${SCORE9_HELDOUT:-} python3 $HERE/table.py final "$O" "${XARGS[@]}" --driver $D; exit $? ;;
+--stop)  # stop the run's driver and everything it started, by the recorded pid / its process group
+  N=${2:?NAME}; O=$(out "$N"); [ -f "$O/state" ] || { echo "SCORE9: no run named $N ($O/state missing)"; exit 1; }
+  s=$(cat "$O/state"); case $s in done|failed*|stopped*) echo "score9 $N: already finished (state=$s); nothing to stop"; exit 0 ;; esac
+  dp=$(cat "$O/driver.pid" 2>/dev/null || echo 0)
+  if alive "$O/driver.pid"; then
+    cl=$(tr '\0' ' ' < "/proc/$dp/cmdline" 2>/dev/null)
+    case $cl in *"--drive $N "*) ;; *) echo "score9 $N: pid $dp is not this run's driver ('${cl:0:80}'); not touching it (stale driver.pid)" >&2; exit 1 ;; esac
+    pg=$(ps -o pgid= -p "$dp" 2>/dev/null | tr -d ' ')
+    if [ "$pg" = "$dp" ]; then
+      grp() { ps -eo pgid=,stat= 2>/dev/null | awk -v g="$dp" '$1 == g && $2 !~ /^Z/ {n++} END {exit !n}'; }  # live (non-zombie) members of the group
+      kill -TERM -- "-$dp" 2>/dev/null; for _ in $(seq 50); do grp || break; sleep 0.2; done
+      grp && { kill -KILL -- "-$dp" 2>/dev/null; sleep 0.3; }
+    else  # not its own group leader (started some other way): walk the driver's children
+      all=$dp; new=$dp; while [ -n "$new" ]; do nx=""; for q in $new; do nx="$nx $(ps -o pid= --ppid "$q" 2>/dev/null)"; done; new=$(echo $nx); all="$all $new"; done
+      kill -TERM $all 2>/dev/null; sleep 2; kill -KILL $all 2>/dev/null
+    fi
+    case $(ps -o stat= -p "$dp" 2>/dev/null) in ""|Z*) ;; *) echo "score9 $N: driver pid $dp survived SIGKILL" >&2; exit 1 ;; esac
+    how="driver pid $dp and its process group stopped"
+  else how="driver already gone (pid $dp)"; fi
+  for f in "$O"/cells/*.status; do [ -f "$f" ] && grep -q '^running' "$f" && echo "stopped (was $(cat "$f"))" > "$f"; done
+  echo "stopped $(date -u +%FT%TZ)" > "$O/state"; echo "$(date -u +%FT%TZ) stopped by --stop" >> "$O/driver.log"; snap_drop "$O/snapshot"
+  echo "score9 $N stopped ($how)"; exit 0 ;;
 --cell)  # internal: --cell NAME SCENE CORPUS FRESH
   O=$(out "$2"); sc=$3; c=$4; cs=$O/cells/$c-$sc.status; mkdir -p "$O/$sc" "$O/cells"
   if [ "$5" != 1 ] && grep -q '^done' "$cs" 2>/dev/null; then exit 0; fi

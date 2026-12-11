@@ -1,8 +1,8 @@
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 // Hermetic: a throwaway git repo (workspace/ subdir, like the real layout) with the real score9.sh / table.py and a fake t2u1/score.sh whose "mass" is
 // the content of src/marker.txt, read only after a gate file appears, so the test controls when the scored code is read.
@@ -10,8 +10,22 @@ const SRC = join(process.cwd(), "tools/integration/score9");
 const sh = (cmd: string, cwd: string, env: Record<string, string> = {}) =>
   spawnSync("bash", ["-c", cmd], { cwd, encoding: "utf8", env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t", ...env } });
 
+// score9.sh starts a detached driver (setsid) whose fake scorer polls a gate file: a test that fails before opening the gate used to leave it polling for
+// good (found 42 h later, ppid 1, its tmp dir gone). Every repo made here is cleaned up: each run is stopped by its recorded pid (--stop), then the dir removed.
+const madeRepos: string[] = [];
+afterEach(() => {
+  for (const root of madeRepos.splice(0)) {
+    const w = join(root, "workspace");
+    const runs = join(w, ".integration/evidence/score9");
+    for (const name of existsSync(runs) ? readdirSync(runs) : [])
+      sh(`bash tools/integration/score9/score9.sh --stop ${name}`, w, { SCORE9_EVIDENCE: join(root, "evidence") });
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 function makeRepo() {
   const root = mkdtempSync(join(tmpdir(), "score9-snap-"));
+  madeRepos.push(root);
   const w = join(root, "workspace");
   for (const d of ["tools/integration/score9", "tools/integration/t2u1", "tools/audio", "src", "node_modules"]) mkdirSync(join(w, d), { recursive: true });
   copyFileSync(join(SRC, "score9.sh"), join(w, "tools/integration/score9/score9.sh"));

@@ -69,15 +69,15 @@ def status(out, driver=None):
     pc = re.search(r"corpora=(\S+)", args)
     ps = re.search(r"scenes=(\S+)", args)
     planned = {(c, sc) for c in (pc.group(1).split(",") if pc else []) for sc in (ps.group(1).split(",") if ps else [])}
-    counts = {"done": 0, "running": 0, "FAILED": 0, "DEAD": 0, "pending": 0}
+    counts = {"done": 0, "running": 0, "FAILED": 0, "DEAD": 0, "pending": 0, "stopped": 0}
     lines = []
     for c in ORDER:
         row = []
         for sc in ("on", "off"):
             if (c, sc) in cells:
                 st = cell_status(out, c, sc) or ""
-                kind = "done" if st.startswith("done") else "FAILED" if st.startswith("FAILED") else ("running" if driver == "alive" else "DEAD")
-                label = st[:70] if kind in ("done", "FAILED") else (f"{kind} ({st[:50]})" if st else kind)
+                kind = "done" if st.startswith("done") else "FAILED" if st.startswith("FAILED") else "stopped" if st.startswith("stopped") else ("running" if driver == "alive" else "DEAD")
+                label = st[:70] if kind in ("done", "FAILED", "stopped") else (f"{kind} ({st[:50]})" if st else kind)
             elif (c, sc) in planned:
                 kind, label = "pending", "pending"
             else:
@@ -86,7 +86,7 @@ def status(out, driver=None):
             row.append(f"{sc.upper()}: {label}")
         if row:
             lines.append(f"{c:4} " + " | ".join(row))
-    print("cells: " + ", ".join(f"{n} {k}" for k, n in counts.items()) + f" (of {sum(counts.values())}); driver {driver}")
+    print("cells: " + ", ".join(f"{n} {k}" for k, n in counts.items() if n or k != "stopped") + f" (of {sum(counts.values())}); driver {driver}")
     print("\n".join(lines))
 
 
@@ -131,7 +131,7 @@ def manifest(out, argv):
     return 0
 
 
-def final(out, base_path):
+def final(out, base_path, driver=None):
     held = heldout_mode(out)
     reserved = "t2q" if held == "t2r" else None  # in t2q mode T2R is a tuning corpus
     cells = sorted(cells_present(out), key=lambda k: (ORDER.index(k[0]), k[1] != "on"))
@@ -155,7 +155,9 @@ def final(out, base_path):
     for c, sc in cells:
         r = data.get(c, {}).get(sc)
         if r is None:
-            lines.append(f"| {c.upper()} | {sc.upper()} | FAILED | | | | |" + (" | |" + (" |" if has_exact else "") if base else ""))
+            st = cell_status(out, c, sc) or ""
+            label = "running" if driver == "alive" and st.startswith("running") else "stopped" if st.startswith("stopped") else "FAILED"
+            lines.append(f"| {c.upper()} | {sc.upper()} | {label} | | | | |" + (" | |" + (" |" if has_exact else "") if base else ""))
             continue
         s = f"{c.upper()} ({r['seeds']}{'' if r['seeds'] == expected(out, c, sc) else ' != ' + str(expected(out, c, sc))})" + (" held out" if c == held or c in HELDX else " reserved (totals only)" if c == reserved else " tuning" if c == TUNE_ONE or c in FRESH or (c == "t2r" and held != "t2r") or (c == "t2q" and held == "t2h") else "")
         row = f"| {s} | {sc.upper()} | {r['exact']:,} | {r['offset']:,} | {r['missing']} | {r['extra']} | {r['mass']:,} |"
@@ -212,4 +214,4 @@ if __name__ == "__main__":
         sys.exit(manifest(a[1], a[2:]))
     else:
         bp = a[a.index("--base-json") + 1] if "--base-json" in a else None
-        sys.exit(final(a[1], bp))
+        sys.exit(final(a[1], bp, a[a.index("--driver") + 1] if "--driver" in a else None))
