@@ -64,8 +64,9 @@ describe("rwr3 the compare with the ROM drive", () => {
 describe("rwr3 the engine's own rental-screen frames", () => {
   it("measures the menu, the summary's fade-in and the way back, one RNG draw per frame", () => {
     const f = measureEngineDraftSummary(160);
-    expect(f).toMatchObject({ slotAToMenuInput: 25, summaryAToInput: 63, summaryBToMenuInput: 53, hold: 160, menuCursorBack: 0, summaryClosed: true, mode: "menu" });
-    expect(f.advances).toBe(160 + 53);
+    // dsr1: the way back waits STATE_MENU_REINIT's !gPaletteFade.active (57, was 53; tests/dsr1DraftSummaryReturn.test.ts)
+    expect(f).toMatchObject({ slotAToMenuInput: 25, summaryAToInput: 63, summaryBToMenuInput: 57, hold: 160, menuCursorBack: 0, summaryClosed: true, mode: "menu" });
+    expect(f.advances).toBe(160 + 57);
     expect(f.draws).toBe(f.advances);
   });
   it("refuses a hold shorter than the summary's own fade-in", () => {
