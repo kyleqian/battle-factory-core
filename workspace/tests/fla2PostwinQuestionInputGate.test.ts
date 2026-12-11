@@ -45,3 +45,33 @@ describe("fla2: the question's input gate (ROM 72 / 63 from the select A)", () =
     });
   }
 });
+
+describe("fla2: the re-asked GO ON menu's first input (ROM 44 from the dismiss A)", () => {
+  const dismiss = EDGE + POSTWIN_QUESTION_INPUT_READY_DELAYS.record - 1;
+  // the menu is drawn (and the question cleared) at dismiss + 44 canonical; the stored dismiss is the accept frame - 1, so the first taken tick is dismiss + 45
+  const reasked = (ticksPastDismiss: number): EngineState => ({
+    ...createInitialState(),
+    postwin: {
+      ...INITIAL_POSTWIN_STATE,
+      elapsed: dismiss + ticksPastDismiss,
+      healDismissElapsed: 2_000,
+      continuationCursorPos: 1,
+      continuationCursorDisplayPos: 1,
+      question: { kind: "record", edgeElapsed: EDGE },
+      questionDismissElapsed: dismiss,
+    },
+  });
+
+  it("an A on the tick the menu is drawn is ignored; the next tick takes it", () => {
+    const early = tick(reasked(43), A);
+    expect(early.postwin!.question).toBeNull();
+    expect(early.postwin!.continuationConfirmElapsed).toBeNull();
+    const taken = tick(tick(reasked(43), new Set()), A);
+    expect(taken.postwin!.continuationConfirmElapsed).toBe(dismiss + 45);
+  });
+
+  it("the cursor does not move on the drawn tick either, and moves on the next", () => {
+    expect(tick(reasked(43), DOWN).postwin!.continuationCursorPos).toBe(0);
+    expect(tick(tick(reasked(43), new Set()), DOWN).postwin!.continuationCursorPos).toBe(1);
+  });
+});

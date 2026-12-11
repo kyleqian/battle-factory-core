@@ -2111,6 +2111,9 @@ function tickEngineState(state: EngineState, buttons: ReadonlySet<GbaButton>): E
       nextPostwin = acceptPostwinRecordedMessageDismiss(nextPostwin);
     } else if (
       nextPostwin.question === null &&
+      // fla2: the re-asked menu draws on the tick the question clears (canonical edge) and takes its first input one tick later (ROM key-poll
+      // from the question's dismiss A: 44; the stored edge is the accept frame - 1, so the clearing tick would be 43).
+      postwin.question === null &&
       postwinContinuationInputReady(nextPostwin)
     ) {
       // MULTI_GO_ON_RECORD_REST_RETIRE / MULTI_GO_ON_REST_RETIRE (script_menu.c, ignoreBPress = TRUE,

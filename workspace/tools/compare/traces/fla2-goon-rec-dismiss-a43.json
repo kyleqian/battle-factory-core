@@ -1,0 +1,107 @@
+{
+ "appRoute": "canonical-recorded",
+ "sourceTrace": "battle1-postwin-heal.json",
+ "sourceSegmentCount": 136,
+ "appendSegments": [
+  {
+   "frames": 1,
+   "buttons": [
+    "A"
+   ]
+  },
+  {
+   "frames": 260,
+   "buttons": []
+  },
+  {
+   "frames": 1,
+   "buttons": [
+    "DOWN"
+   ]
+  },
+  {
+   "frames": 12,
+   "buttons": []
+  },
+  {
+   "frames": 1,
+   "buttons": [
+    "A"
+   ]
+  },
+  {
+   "frames": 160,
+   "buttons": []
+  },
+  {
+   "frames": 1,
+   "buttons": [
+    "A"
+   ]
+  },
+  {
+   "frames": 42,
+   "buttons": []
+  },
+  {
+   "frames": 1,
+   "buttons": [
+    "A"
+   ]
+  },
+  {
+   "frames": 100,
+   "buttons": []
+  }
+ ],
+ "oracleProfile": "battle-scene-on",
+ "captureFrames": [
+  26278,
+  26279,
+  26280,
+  26281,
+  26282,
+  26283,
+  26284,
+  26285,
+  26286,
+  26287,
+  26288,
+  26289,
+  26290,
+  26291,
+  26292,
+  26293,
+  26294,
+  26295,
+  26296,
+  26297,
+  26298,
+  26299,
+  26300,
+  26301,
+  26302,
+  26303,
+  26304,
+  26305,
+  26306,
+  26307,
+  26308,
+  26309,
+  26310,
+  26311,
+  26312,
+  26313,
+  26314,
+  26315,
+  26316,
+  26317,
+  26318,
+  26319,
+  26320,
+  26321,
+  26322,
+  26323,
+  26324
+ ]
+}

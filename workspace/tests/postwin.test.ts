@@ -1126,18 +1126,19 @@ describe("S8 Battle-1 postwin transition", () => {
         },
       };
 
-      // tick() first advances onto the source's re-asked menu-ready frame,
-      // resets its cursor to GO ON, then must consume this genuine JOY_NEW(A)
-      // edge as AskSwapMon. Retaining the resolved question here strands the
+      // tick() first advances onto the source's re-asked menu-ready frame and resets its cursor to GO ON; the menu takes input one tick later
+      // (fla2), and that genuine JOY_NEW(A) edge must then be consumed as AskSwapMon. Retaining the resolved question here strands the
       // production controller forever on dialoguePage 0.
-      const advanced = tick(engine, new Set(["A"]));
+      const early = tick(engine, new Set(["A"]));
+      expect(early.postwin).toMatchObject({ elapsed: firstReadyAge, question: null, continuationCursorPos: 0, continuationConfirmElapsed: null, dialoguePage: 0 });
+      const advanced = tick(tick(engine, new Set()), new Set(["A"]));
       expect(advanced.postwin).toMatchObject({
-        elapsed: firstReadyAge,
+        elapsed: firstReadyAge + 1,
         question: null,
         continuationCursorPos: 0,
-        continuationConfirmElapsed: firstReadyAge,
+        continuationConfirmElapsed: firstReadyAge + 1,
         dialoguePage: 1,
-        dialoguePageEdgeElapsed: firstReadyAge,
+        dialoguePageEdgeElapsed: firstReadyAge + 1,
       });
     });
 
