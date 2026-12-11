@@ -818,6 +818,14 @@ def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, dra
             if answered is None:
                 answered = "no" if decline else "yes"
                 prompt_open = frames
+                state_path = os.environ.get("ROM_REPLAY_SAVE_PROMPT_STATE")
+                if state_path and not progress.get("promptStateSaved"):
+                    # fla2 (opt-in): the raw ROM state with the swap prompt's YES/NO box open, a prefix for tools/probe/romKeyPoll.py --state
+                    from mgba._pylib import ffi
+                    Path(state_path).write_bytes(bytes(ffi.buffer(o.core.save_raw_state())))
+                    progress["promptStateSaved"] = frames
+                    if os.environ.get("ROM_REPLAY_SAVE_PROMPT_STATE_STOP") == "1":
+                        raise RoundError(f"fla2: prompt state saved to {state_path} (stop requested)")
             phase_pulse = (phase_pulse + 1) % PULSE
             # --prompt-delay: the player waits at the prompt (overworld frames: one VBlank Random() each), then answers.
             waiting = frames - prompt_open < prompt_delay
