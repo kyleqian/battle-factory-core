@@ -1225,6 +1225,7 @@ import {
   sceneOnMeditateView,
   sceneOnSlackOffView,
   sceneOnSplashView,
+  sceneOnWingAttackView,
   sceneOnFuryAttackView,
   sceneOnRageView,
   sceneOnGrowlView,
@@ -55604,6 +55605,55 @@ export function renderSceneOnMovePresentation(
         fb, battleAnimHitsplat.tileset, battleAnimHitsplat.palette,
         view.target.geometry.animationCenter.x, view.target.geometry.animationCenter.y,
         303, 0, 0, 303, undefined, false,
+      );
+    }
+    return;
+  }
+
+  if (state.config.move === "WING_ATTACK") {
+    // mtr12: live-field only (METRONOME-only body; no staged acceptance pair).
+    if (!liveField) throw new Error("WING_ATTACK is a live-field presentation");
+    const view = sceneOnWingAttackView(state);
+    const displayed = sceneOnWingAttackView({ ...state, age: state.age - 1 });
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const idleOf = (b: typeof view.attacker) => b.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(b) : { x2: 0, y2: 0 };
+    const attackerIdle = idleOf(view.attacker);
+    const targetIdle = idleOf(view.target);
+    const rotatedGustPalette = steelWingArt.gust.palette.slice();
+    for (let rotation = 0; rotation < displayed.gustPaletteRotation % 8; rotation += 1) {
+      const last = rotatedGustPalette[8]!;
+      for (let index = 8; index > 1; index -= 1) rotatedGustPalette[index] = rotatedGustPalette[index - 1]!;
+      rotatedGustPalette[1] = last;
+    }
+    drawTileBg(fb, battleBg.static.tileset, battleBg.static.tilemap, battleBg.palette);
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    drawSpriteSheet(
+      fb, targetArt.tileset, targetArt.palette,
+      view.target.geometry.spriteCorner.x + targetIdle.x2,
+      view.target.geometry.spriteCorner.y + targetIdle.y2,
+    );
+    const target2Backdrop = fb.slice();
+    drawSpriteSheet(
+      fb, attackerArt.tileset, attackerArt.palette,
+      view.attacker.geometry.spriteCorner.x + attackerIdle.x2 + displayed.attackerX2,
+      view.attacker.geometry.spriteCorner.y + attackerIdle.y2 + displayed.attackerY2,
+    );
+    const gustDrawOrder = view.attacker.geometry.side === "player" ? displayed.gusts : [...displayed.gusts].reverse();
+    for (const gust of gustDrawOrder) {
+      drawSpriteSheetAffineRotate(
+        fb, steelWingArt.gust.tileset, rotatedGustPalette,
+        gust.x, gust.y, Math.trunc(0x10000 / gust.xScale), 0, 0, 256,
+        undefined, false,
+      );
+    }
+    for (const hit of displayed.hitsplats) {
+      drawSpriteSheetAffineStretchBlendedOverFb(
+        fb, steelWingArt.impact.tileset, steelWingArt.impact.palette,
+        hit.x - 16, hit.y - 16, 303, 303, 12, 8, false, target2Backdrop,
       );
     }
     return;

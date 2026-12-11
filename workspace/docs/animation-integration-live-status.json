@@ -3992,6 +3992,18 @@
       "remaining": [
         "Script SE (SE_M_HORN_ATTACK) and the surrounding-timing labs are pinned by the SE commit"
       ]
+    },
+    {
+      "move": "MOVE_WING_ATTACK",
+      "id": 17,
+      "sourceFieldEvidence": "../tools/compare/fixtures/wingAttack-player-surskit-opponent-onix.json",
+      "liveEvidence": [
+        "mtr12: Wing Attack (17), TranslateMonElliptical 12 / 4, two gGustToTarget sprites, AnimateGustTornadoPalette, SlideMonToOffset / OriginalPos and two animation-1 hitsplats, 10 idle lead rows, 87 rows",
+        "ROM: a SURSKIT carrier (all slots WING ATTACK) against ONIX, both orientations, fresh direct-mGBA poisonFangProbe.py 17 twice: tools/compare/fixtures/wingattack-{player-surskit-opponent-onix,opponent-surskit-player-onix}.json, receipt tools/integration/fixtures/mtr12-wingattack-live-receipt.json"
+      ],
+      "remaining": [
+        "Script SEs (SE_M_WING_ATTACK x2, SE_M_DOUBLE_SLAP x3) and the surrounding-timing labs are pinned by the SE commit"
+      ]
     }
   ],
   "fallback": "Unadapted MOVE_ANIMATION requests retain a bounded presentation pause, with no generic visual substitution and no playable-exact credit.",
@@ -4289,6 +4301,14 @@
       "outsideCatalogue": true,
       "requiredBy": "none: a METRONOME-only body made live (docs/aud251-s11-scoreboard-refresh.md mtr12); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
       "note": "Live adapter outside the historical 276 accepted catalogue moves: in implementedAdapters / LIVE_MOVE_ANIMATION_IDS and implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
+    },
+    "MOVE_WING_ATTACK": {
+      "id": 17,
+      "required": false,
+      "state": "live",
+      "outsideCatalogue": true,
+      "requiredBy": "none: a METRONOME-only body made live (docs/aud251-s11-scoreboard-refresh.md mtr12); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
+      "note": "Live adapter outside the historical 276 accepted catalogue moves: in implementedAdapters / LIVE_MOVE_ANIMATION_IDS and implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
     }
   },
   "outsideCatalogueFaithfulRandomBodies": {
@@ -4407,7 +4427,7 @@
     }
   },
   "newSnapshotReadiness": "animation-integration-merged-readiness.json",
-  "implementedCount": 269,
+  "implementedCount": 270,
   "playableExactCount": 0,
   "claimBoundary": "Implemented means the ordinary queue renders a current-field body and resumes. It does not grant whole-battle timing or arbitrary-history framebuffer exactness.",
   "faithfulRandomCount": 14,

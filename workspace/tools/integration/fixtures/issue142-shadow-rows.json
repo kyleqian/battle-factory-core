@@ -2,11 +2,11 @@
  "schema": "issue142-shadow-rows/v1",
  "generated": "tools/integration/issue142ShadowRows.ts",
  "summary": {
-  "rows": 300,
+  "rows": 302,
   "needsFix": 128,
   "wronglyDrawn": 6,
   "alreadyCorrect": 54,
-  "notInWindow": 118,
+  "notInWindow": 120,
   "unresolved": 0,
   "needsFixIds": [
    5,
@@ -11714,6 +11714,64 @@
     "windowKind": "denseWindow",
     "body": "normal",
     "added": "mtr12: Move_Fury_Attack joins the table"
+   }
+  },
+  {
+   "id": 17,
+   "move": "MOVE_WING_ATTACK",
+   "orientation": "player",
+   "duration": 87,
+   "activationFrame": 76,
+   "windowStart": 86,
+   "ageOffset": 0,
+   "shadowRow": -10,
+   "inWindow": false,
+   "offsetWindowStartMinusActivation": 10,
+   "drawnRows": [],
+   "partialRows": [],
+   "currentlyDrawn": null,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/wingattack-player-surskit-opponent-onix.json",
+    "activation": "mtr12 (docs/aud251-s11-scoreboard-refresh.md \"mtr12\"): idle lead 10 before the dense window",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "mtr12: Move_Wing_Attack joins the table"
+   }
+  },
+  {
+   "id": 17,
+   "move": "MOVE_WING_ATTACK",
+   "orientation": "opponent",
+   "duration": 87,
+   "activationFrame": 80,
+   "windowStart": 90,
+   "ageOffset": 0,
+   "shadowRow": -10,
+   "inWindow": false,
+   "offsetWindowStartMinusActivation": 10,
+   "drawnRows": [],
+   "partialRows": [],
+   "currentlyDrawn": null,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/wingattack-opponent-surskit-player-onix.json",
+    "activation": "mtr12 (docs/aud251-s11-scoreboard-refresh.md \"mtr12\"): idle lead 10 before the dense window",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "mtr12: Move_Wing_Attack joins the table"
    }
   }
  ]

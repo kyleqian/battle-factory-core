@@ -319,6 +319,8 @@ export const LIVE_MOVE_ANIMATION_IDS = Object.freeze([
   96,
   // mtr10: Splash 150 (the attacker's three affine hops, AnimTask_Splash; METRONOME-only, outside the Factory catalogue).
   150,
+  // mtr12: WingAttack 17 (Steel Wing's contact body: elliptical sway, two gust sprites with the rotating palette, slide out / back and two hitsplats; METRONOME-only, outside the Factory catalogue).
+  17,
   // mtr12: FuryAttack 31 (AnimTask_RotateMonSpriteToSide (4, 256, 2), the Horn Hit sprite, a flashing hitsplat and ShakeMon (5, 0, 6, 1); METRONOME-only, outside the Factory catalogue).
   31,
   // mtr12: Rage 99 (AnimTask_BlendMonInAndOut red, two AngerMarks, HorizontalLunge, a basic hitsplat and the damage-based target shake; METRONOME-only, outside the Factory catalogue).
@@ -1444,6 +1446,7 @@ function liveMoveAnimationDurationOf(
     case 353: return 98; // dd1: Doom Desire use, window [A, E].
     case 96: return request.attacker === 0 ? 118 : 117; // mtr6: Meditate, window [S, E] after 2 idle lead rows.
     case 150: return 114; // mtr10: Splash, window [S, E] after 2 idle lead rows.
+    case 17: return 87; // mtr12: WingAttack, window [S, E] after 10 idle lead rows.
     case 31: return 37; // mtr12: FuryAttack, window [S, E] after 7 idle lead rows.
     case 99: return 71; // mtr12: Rage, window [S, E] after 10 idle lead rows.
     case 45: return GROWL_PLACEHOLDER_BODY_ROWS + growlCryWaitFrames(field === undefined ? 0 : request.attacker === 0 ? field.player.species : field.opponent.species); // mtr11: Growl, 49 drawn rows after 4 idle lead rows, then SoundTask_WaitForCry (sbs1).
@@ -2538,6 +2541,7 @@ export function liveMoveAnimationPresentationProven(
     case 96: config = { move: "MEDITATE", attacker, target, fieldProfile, battlerHeight: attackerAnchors.pictureHeight }; break;
     case 303: config = { move: "SLACK_OFF", attacker, target, fieldProfile, healCenter: attackerAnchors.picOffsetPoint, battlerHeight: attackerAnchors.pictureHeight }; break;
     case 150: config = { move: "SPLASH", attacker, target, fieldProfile, battlerHeight: attackerAnchors.pictureHeight }; break;
+    case 17: config = { move: "WING_ATTACK", attacker, target, fieldProfile }; break;
     case 31: config = { move: "FURY_ATTACK", attacker, target, fieldProfile, moveTurn: request.turn }; break;
     case 99: config = { move: "RAGE", attacker, target, fieldProfile, shakeAmplitude: rageShakeAmplitude(request.damage) }; break;
     case 45: config = { move: "GROWL", attacker, target, fieldProfile }; break;
