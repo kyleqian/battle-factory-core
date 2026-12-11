@@ -280,6 +280,17 @@ describe("ROM labs: ours equals the ROM's SE rows", () => {
       expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
     });
   }
+  // mtr9: Poison Gas: six SE_M_MIST at the attacker's pan (one per cloud) then the looped SE_M_MIST x6 at the target's pan, through the live adapter only.
+  for (const side of ["player", "opp"] as const) {
+    it(`mvs1-poisongas-${side}-on: twelve SE_M_MIST (6 attacker pan, 6 target pan) on the ROM's frames and pans`, () => {
+      const rom = fixture(`mvs1-poisongas-${side}-on`);
+      const romRows = seRows(rom.events, [168]);
+      expect(romRows).toHaveLength(12);
+      const ours = seRows(ourLab(rom).events, [168]);
+      expect(rowsOf(ours)).toEqual(rowsOf(romRows));
+      expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
+    });
+  }
   // mtr4: Jumpkick: the live adapter emits the body's own script SEs; the direct lab pins them to the ROM's frames and pans.
   for (const side of ["player", "opp"] as const) {
     it(`mvs1-jumpkick-${side}-on: SE_M_JUMP_KICK and SE_M_COMET_PUNCH on the ROM's frames and pans`, () => {

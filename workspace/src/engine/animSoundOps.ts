@@ -281,6 +281,16 @@ const ARM_THRUST_OPS: readonly TimedOp[] = [
   { op: "playsewithpan", frame: 20, id: 193, pan: 63 },
   { op: "playsewithpan", frame: 35, id: 134, pan: 63 },
 ];
+/**
+ * mtr9: Poison Gas (139): the table's six attacker-pan SE_M_MIST rows are the ROM's; its looped SE_M_MIST (wait 28, 6 plays) is ROM 152 / 180 / 209 / 238 / 267 / 298
+ * (labs mvs1-poisongas-{player,opp}-on): the sixth play is 2 rows later than the loop's own 29-row spacing, so it is written as its own row.
+ */
+const MOVE_POISON_GAS = 139;
+const POISON_GAS_OPS: readonly TimedOp[] = [
+  ...[13, 19, 25, 31, 37, 43].map((frame): TimedOp => ({ op: "playsewithpan", frame, id: 168, pan: -64 })),
+  { op: "loopsewithpan", frame: 85, id: 168, pan: 63, wait: 28, times: 5 },
+  { op: "playsewithpan", frame: 231, id: 168, pan: 63 },
+];
 export interface VariantInputs {
   readonly picY?: (battler: 0 | 1) => number;
   readonly topY?: (battler: 0 | 1) => number;
@@ -295,6 +305,7 @@ export function variantOf(move: number, turn: number, attackerSide: 0 | 1, { pic
   if (move === MOVE_SHARPEN) return SHARPEN_OPS;
   if (move === MOVE_SLACK_OFF) return SLACK_OFF_OPS;
   if (move === MOVE_ARM_THRUST) return ARM_THRUST_OPS;
+  if (move === MOVE_POISON_GAS) return POISON_GAS_OPS;
   const entry = timing.moves[move];
   if (entry === undefined) return [];
   const turnIndex = turn < timing.turns ? turn : timing.turns - 2 + (turn & 1);
