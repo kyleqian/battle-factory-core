@@ -7,6 +7,7 @@ import { FACTORY_SWAP_ENTRY_READY_DELAY } from "../src/engine/factorySwapPresent
 import { FactorySession } from "../src/factorySession.ts";
 import type { GbaButton } from "../src/input.ts";
 import { ActionLog, RandomPlayer, Rng } from "../tools/soak/randomRoundSoakDriver.ts";
+import { measureEngineSwapScreen } from "../tools/integration/swapScreenFrames.ts";
 
 const NONE: ReadonlySet<GbaButton> = new Set();
 const mix = (v: number) => {
@@ -75,4 +76,10 @@ describe("fla1 the beaten trainer's list after SWAP and after the accept prompt'
     const accept = waitFor(press(enemy, "A"), (s) => ready(s) && s.factorySwap!.controller.phase === "acceptPrompt");
     expect(firstRight(press(accept, "B"))).toBe(68);
   });
+});
+
+describe("fla1 the refusal's dismissal", () => {
+  it("hands the beaten trainer's list its input 23 frames after the dismissing A, as the ROM (rwr2, 9 of 9 rounds; was 24)", () => {
+    expect(measureEngineSwapScreen().refuseDismissToPicker).toBe(23);
+  }, 60_000);
 });

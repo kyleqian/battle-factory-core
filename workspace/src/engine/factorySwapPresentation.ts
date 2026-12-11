@@ -620,11 +620,11 @@ function advanceFactorySwapPresentationClocks(
   // Swap_TaskCantHaveSameMons states 2..4: wait for CloseMonPic, restore the
   // instruction, restore the species window, then install HandleChooseMons.
   if (controller.phase === "duplicateReturn" && phaseElapsed >= 23) {
-    controller = {
+    // fla1: Swap_Task_HandleChooseMons takes its first press 23 frames after the dismissing A on the ROM (rwr2, 9 of 9 rounds), the handoff tick itself.
+    controller = acknowledgeFactorySwapPresentation({
       ...controller,
       phase: "enemyPicker",
-      inputReady: false,
-    };
+    });
     returnedFromDuplicate = true;
     return {
       controller,

@@ -7,7 +7,7 @@ import { engineScreens, refusedSwapTargets, romSummaryInputFrame, screenOptionBa
 import { measureEngineSwapScreen } from "../tools/integration/swapScreenFrames.ts";
 
 const mon = (species: number, statTotal = 300) => ({ species, statTotal });
-const FRAMES: EngineScreenFrames = { summaryAToInput: 63, summaryBToMenuInput: 42, refuseAToInput: 24, refuseDismissToPicker: 24 };
+const FRAMES: EngineScreenFrames = { summaryAToInput: 63, summaryBToMenuInput: 42, refuseAToInput: 24, refuseDismissToPicker: 23 };
 
 describe("rwr2 option parsing", () => {
   it("reads a battle number, nothing when absent", () => {
@@ -104,10 +104,10 @@ describe("rwr2 compare", () => {
   });
   it("compares the refusal's pick, the kept slot, the dismissal and the frames", () => {
     const engine = { refuse: { applies: true, staged: true, playerPartyIndex: 1, opponentPartyIndex: 0, species: 9, refused: [0] } };
-    const rom = { refuse: { opponentPartyIndex: 0, done: true, playerMonId: 1, stagedSlot: 0, aFrame: 1147, refusedFrame: 1148, inputFrame: 1171, dismissFrame: 1175, chooseInputFrame: 1198, cursorBack: 0 } };
+    const rom = { refuse: { opponentPartyIndex: 0, done: true, playerMonId: 1, stagedSlot: 0, aFrame: 1147, refusedFrame: 1148, inputFrame: 1172, dismissFrame: 1175, chooseInputFrame: 1198, cursorBack: 0 } };
     const out = screensCompare(engine, rom, FRAMES);
     expect(out.refuse).toMatchObject({ checked: true, refused: { match: true }, pick: { match: true }, staged: { match: true }, dismissed: { match: true }, cursorBack: { match: true },
-      aToInput: { engine: 24, rom: 24, match: true }, dismissToPicker: { engine: 24, rom: 23, match: false } });
+      aToInput: { engine: 24, rom: 25, match: false }, dismissToPicker: { engine: 23, rom: 23, match: true } });
     expect(out.match).toBe(false);
     expect(screensCompare(engine, { refuse: { ...rom.refuse, notRefused: true } }, FRAMES).refuse.refused.match).toBe(false);
   });

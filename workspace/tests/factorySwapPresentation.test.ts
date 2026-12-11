@@ -1289,11 +1289,9 @@ describe("live Factory swap presentation adapter", () => {
     state = advance(state, 22);
     expect(state.loadedDisplaySpecies).toBe("GROVYLE");
     expect(handleFactorySwapPresentationInput(state, "RIGHT")).toBe(state);
+    // fla1: the handoff tick (+23 after the dismissing press) takes the first picker press, as the ROM
     state = advance(state, 1);
-    expect(state.controller).toMatchObject({ phase: "enemyPicker", inputReady: false, cursor: 0 });
-    expect(handleFactorySwapPresentationInput(state, "RIGHT")).toBe(state);
-    state = advance(state, 1);
-    expect(state.controller.inputReady).toBe(true);
+    expect(state.controller).toMatchObject({ phase: "enemyPicker", inputReady: true, cursor: 0 });
     state = handleFactorySwapPresentationInput(state, "RIGHT");
     expect(state.controller.cursor).toBe(1);
     expect(state.controller.playerParty).toEqual(before.playerParty);
