@@ -72,7 +72,7 @@ export function romSummaryInputFrame(summary: any): number | null {
 
 /** The compare of one battle's swap-screen extras. Not applied on the engine (no swap, nothing to refuse): the ROM must not have recorded one either; that is a match
  * that says so. `frames` null (no engine measurement, a recorded fixture): the timing rows are left out and `timed` is false. */
-export function screensCompare(engine: EngineScreens | null | undefined, rom: RomScreens | null | undefined, frames: EngineScreenFrames | null) {
+export function screensCompare(engine: EngineScreens | null | undefined, rom: RomScreens | null | undefined, frames: EngineScreenFrames | null): Record<string, any> {
   const out: Record<string, any> = {};
   let match = true;
   if (engine?.summary !== undefined || rom?.summary !== undefined) {
