@@ -541,3 +541,30 @@ Evidence: `.integration/evidence/mtr8/` (census/, census-delta.txt, score9-compa
 PAPERCUT: the mvs1 lab generator assumes a Seismic Toss foe that moves second; a negative-priority move (Vital Throw, -1) needs both sides to use it, which `mvs1Labs.py` and `appTrace.ts` had no knob for (two ad-hoc override tables added).
 PAPERCUT: a multi-hit move's surrounding lab cannot be ROM-exact (the engine's RNG draws never reproduce the ROM's hit count / damage; `labCompare --match-damage` returns NOSEED), so only the first hit can be pinned.
 PAPERCUT: `importers.sh run` batches go ~4x slower once the set contains the big presentation tests (about 70 s / batch early, ~5 min / batch late); a ~1,000-file importer set no longer fits next to adapter work in a 170-minute cap, and a killed `timeout` leaves the detached vitest child running.
+
+## mtr9 (2026-12-11, integration lane, base `f91ab866b`): Poison Gas live Scene ON adapter, 1 of the 36
+
+One Metronome-only move landed (adapter commit `a5d4909c0` + script-SE commit `dbac1198b`, the mtr6 precedent). The other candidates probed were dropped, not committed: each one needs RNG-driven sprites or several unsolved sprite-order / palette-blend plans, and a hand-guessed approximation would break the dense ROM-exact bar.
+
+| move (id) | live adapter | dense fixtures | script SEs |
+|---|---|---|---|
+| Poison Gas (139) | `src/animation/poisonGas.ts`: six `gPoisonGasCloudSpriteTemplate` clouds (64-tick sine-wobbled run, 80-tick drift behind / in front of the monbg target, exit run) alpha-blended over the BG-only backdrop with the target's BG layer depth-sorted against them, then the target's purple blend cycle; 14 idle lead rows; `C_LEAD_WINDOW_ADJUST` `[139, 2]` | 245 rows, both orientations, ROM-exact 245/245, twice fresh (`tools/integration/fixtures/mtr9-poisongas-live-receipt.json`) | `POISON_GAS_OPS` hand-written in `animSoundOps.ts`: six SE_M_MIST playsewithpan (pan -64), the looped `loopsewithpan` written as its own row, last SE pan +63; direct labs `mvs1-poisongas-{player,opp}-on` and `mtr9-poisongas-next-{player,opp}-on` ROM == engine (12 SE rows, both orientations) |
+
+Surrounding-timing labs (`labCompare --scene on`, engine seed 10 makes Poison Gas hit and reproduce the ROM damage): prints 4/4 and SE rows 26/26 exact at +0 (20 SE rows pinned in `mtr9SurroundingLabs.test.ts`).
+
+Dropped, with the reason found by probing: Waterfall (127; RNG-drifting bubbles and the rising-water hit, plus sprite-order words), Twister (239; random-position hitsplats), Water Sport (346; RNG droplet task), Powder Snow (181; 288 rows, 14 snowballs, a BG|battlers palette blend, ice-crystal hits with affine / slot order), Leech Life (141; needle + AbsorbEffect + HealingEffect sprite-order plans + BG blend).
+
+| gate | result |
+|---|---|
+| `npm run typecheck` (before the score9 snapshot) | exit 0 (4 m 36 s) |
+| census 0..199, both scenes (`f91ab866b` vs `dbac1198b`, `LSD194_CENSUS_JOBS=2`, explicit commits, `rst197CensusDelta.py --digest --sound`) | ON flat events + segmentation (eventsDigest) identical 200 / 200, 0 changed battles (63,867 commands), soundDigest changed 0; OFF identical 200 / 200, 0 changed (62,469 commands), soundDigest changed 0 |
+| score9, both scenes, 23 corpora (T2H held out), `dbac1198b` snapshot (`srcTree f9117060e495`, diff none) vs `final-f91ab866b` | **0 missing / 0 extra**, **+0** in every cell (46 / 46) and every cumulative tuning row (ON 89,067 exact / 39,278 mass, OFF 17,796 / 6,722) |
+| importers of every file changed vs `f91ab866b` (50 explicit `git diff --relative --name-only` paths, 1,071 test files, 43 batches of 25) | **1,071 files run, 1,071 passed, 0 failed** (10,588 tests: 10,569 passed, 0 failed, the rest skipped) |
+| pins (`liveStatusImplementedCount`, `factoryAnimationInventory`, `land97IdleLeadRows`, `audioProbeFixtures`, `liveShadowRows`, `dl4AnimAssets`, `mvs1CalledMoveSounds`, `iu120RowsMirror`, `shp116ShadowPunchTiming`, `fsn1FirstUseSounds`, `liveMtr9Adapters`, `mtr9SurroundingLabs`) + `animationBoundaryRatchet` | pass (inside the importer set) |
+
+Remaining Metronome-only moves without a live adapter: **35** (36 - Poison Gas): 17 Wing Attack, 31 Fury Attack, 45 Growl, 54 Mist, 81 String Shot, 84 Thundershock, 99 Rage, 100 Teleport, 119 Mirror Move, 127 Waterfall, 130 Skull Bash, 134 Kinesis, 141 Leech Life, 150 Splash, 160 Conversion, 170 Mind Reader, 177 Aeroblast, 181 Powder Snow, 199 Lock-On, 221 Sacred Fire, 239 Twister, 267 Nature Power, 268 Charge, 274 Assist, 286 Imprison, 293 Camouflage, 307 Blast Burn, 308 Hydro Cannon, 311 Weather Ball, 331 Bullet Seed, 333 Icicle Spear, 338 Frenzy Plant, 344 Volt Tackle, 346 Water Sport, 354 Psycho Boost. The five probed-and-dropped moves above (127, 141, 181, 239, 346) are the expensive ones; the not-yet-probed single-sprite or palette-only bodies (Growl, Mist, Teleport, Splash, Conversion, Mind Reader, Lock-On, Camouflage, Imprison, Charge) look cheaper next.
+
+Evidence: `.integration/evidence/mtr9/` (cen/ jsonl shards, delta-{on,off}.txt, score9-compare.txt, importers/, lc1-3 labCompare outputs, typecheck.log), `.integration/evidence/score9/mtr9/`.
+
+PAPERCUT: `importers.sh run` batches still run past a single 600 s tool call for a ~1,000-file set (43 batches, ~50 min wall), and every outer `timeout` kill leaves the in-flight vitest batch orphaned and unrecorded, so the next call re-runs it; the runner could take a `--budget SECONDS` that stops between batches.
+PAPERCUT: the Poison Gas tint probe needed a per-row palette-coefficient table recovered by hand from framebuffer diffs (`poisonGasTintAtRow`); a probe that prints the BlendPalettes coefficient per row from the ROM's palette RAM would have skipped that.
