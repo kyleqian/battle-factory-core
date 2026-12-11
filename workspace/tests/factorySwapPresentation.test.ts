@@ -1001,7 +1001,7 @@ describe("live Factory swap presentation adapter", () => {
       expect(factorySwapEnemyQuitReturnCancelButtonX(15)).toBe(234);
       expect(factorySwapEnemyQuitReturnActionFadeY(24)).toBe(16);
 
-      state = advance(state, 48);
+      state = advance(state, 49);
       expect(handleFactorySwapPresentationInput(state, "RIGHT")).toBe(state);
       state = advance(state, 1);
       expect(state.controller).toMatchObject({
@@ -1112,7 +1112,7 @@ describe("live Factory swap presentation adapter", () => {
       expect(state.controller.playerParty).toEqual(partyBefore);
       expect(state.controller.rentalMons).toEqual(rentalsBefore);
 
-      state = advance(state, 37);
+      state = advance(state, 38);
       expect(handleFactorySwapPresentationInput(state, "RIGHT")).toBe(state);
       state = advance(state, 1);
       expect(state.controller).toMatchObject({

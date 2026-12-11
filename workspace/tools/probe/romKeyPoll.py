@@ -3,7 +3,7 @@
   python3 tools/run-mgba-probe.py OUT.json -- python3 tools/probe/romKeyPoll.py OUT.json [--profile off|on] \
       (--prefix-trace TRACE.json [--prefix-frames N] | --state FILE) \
       [--chain NAME=BASE:STEPS ...] --place NAME=SNAPSHOT:TRIGGER:PROBE ... [--kmax 260] [--window 5] \
-      [--struct SYMBOL[:LO-HI] ...] [--task-data 1] [--dump] [--timeline N[:SNAPSHOT]] [--save-state SNAPSHOT=FILE ...]
+      [--struct SYMBOL[:LO-HI] ...] [--task-data 1] [--dump] [--timeline N[:SNAPSHOT]] [--prefix-timeline FROM-TO] [--prefix-snap FRAME=NAME ...] [--save-state SNAPSHOT=FILE ...]
 
 Prefix: `--prefix-trace` replays a trace's segments ({"segments":[{"frames":n,"buttons":[..]}]}, e.g. tools/compare/traces-groundtruth/battle1-swapyes-a.json
 reaches the post-win screens at 29600 frames) from `new_session`; `--state` loads a raw mGBA state (a round replay's own snapshot, `--save-state`).
@@ -12,6 +12,8 @@ until:cb2=Swap_CB2:600, until:task=Select_Task_HandleMenu) and keeps the result 
 Place: `NAME=SNAPSHOT:TRIGGER:PROBE`, TRIGGER buttons joined by '+' ('-' = none): from SNAPSHOT press the trigger (advance 0), then find the smallest k >= 1 whose
 probe button, pressed alone at advance k, changes the signature against the no-press run. Signature = main callback, task list (function, first --task-data
 data words), and every --struct range (a pointer symbol is dereferenced: SYMBOL:LO-HI reads *SYMBOL + LO .. HI; a non-pointer needs `@SYMBOL:LO-HI`).
+Prefix: `--prefix-timeline FROM-TO` prints the callback / task-set changes of the prefix's own frames FROM..TO (to find a place inside a long recorded run),
+`--prefix-snap FRAME=NAME` keeps the state after FRAME prefix frames as snapshot NAME (FRAME may exceed --prefix-frames up to the trace's end).
 Timeline: `--timeline N[:SNAPSHOT]` prints every advance (up to N from SNAPSHOT, default start) where the callback or the task function set changes, to find places.
 The key-poll is Battle Scene independent unless the screen has a scene branch; run it with both profiles for those. Run with `nice -n 10`, one ROM job at a time.
 Variants: the spread over the dwell before the trigger is the caller's (re-run the chain with another idle), as the audit does."""
@@ -145,6 +147,7 @@ def timeline(machine, n):
 
 
 m = Rom()
+PREFIX_SNAPS = {}
 if "--state" in args:
     o.new_session()
     m.restore(Path(opt("--state")).read_bytes())
@@ -152,13 +155,28 @@ else:
     o.new_session()
     trace = json.loads(Path(opt("--prefix-trace")).read_text())["segments"]
     limit, done = int(opt("--prefix-frames", "1000000000")), 0
+    snap_at = {int(a.split("=")[0]): a.split("=")[1] for a in opts("--prefix-snap")}
+    lo, _, hi = opt("--prefix-timeline", "0-0").partition("-")
+    watch_prev = None
+    last_snap = max(snap_at, default=-1)
     for s in trace:
         for _ in range(s["frames"]):
-            if done >= limit:
+            if done >= limit and done > last_snap:
                 break
+            if int(lo) <= done < int(hi):
+                w = where()
+                key = (w["cb2"], tuple(t[1] for t in w["tasks"]))
+                if key != watch_prev:
+                    print(json.dumps(dict(frame=done, **w)), file=sys.stderr)
+                    watch_prev = key
             m.advance(s["buttons"])
             done += 1
+            if done in snap_at:
+                PREFIX_SNAPS[snap_at[done]] = m.snapshot()
+            if done == limit:
+                PREFIX_SNAPS["start"] = m.snapshot()
 snaps = {"start": m.snapshot()}
+snaps.update(PREFIX_SNAPS)
 print(json.dumps(dict(at="start", **where())), file=sys.stderr)
 for spec in opts("--chain"):
     name, _, rest = spec.partition("=")

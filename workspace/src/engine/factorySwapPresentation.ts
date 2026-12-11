@@ -82,7 +82,7 @@ export interface FactorySwapPresentationState {
   readonly returnedFromSummary: boolean;
   /** The duplicate-error task rebuilt the enemy picker on the prior frame. */
   readonly returnedFromDuplicate?: boolean;
-  /** fla1: the enemy picker rebuilt by a switch / accept-return handoff takes input once phaseElapsed reaches this (one frame after the handoff). */
+  /** fla1 / fla2: the picker rebuilt by a switch / accept-return / quit-return handoff takes input once phaseElapsed reaches this (one frame after the handoff). */
   readonly pickerReadyAt?: number;
   /**
    * Species whose graphics/window text were already loaded before a staged
@@ -561,15 +561,18 @@ function advanceFactorySwapPresentationClocks(
     controller.quitReturnPhase === "enemyPicker" ? 49 : 38;
   if (controller.phase === "quitReturn" && phaseElapsed >= quitReturnReady) {
     const returnPhase = controller.quitReturnPhase ?? "playerPicker";
-    controller = acknowledgeFactorySwapPresentation({
+    // fla2: the list's HandleChooseMons takes its first press one frame after the handoff (ROM B+39 / B+50, was 38 / 49).
+    controller = {
       ...controller,
       phase: returnPhase,
       quitReturnPhase: null,
-    });
+      inputReady: false,
+    };
     return {
       controller,
       ballAnims: state.ballAnims,
       elapsed,
+      pickerReadyAt: 3,
       phaseElapsed: 2,
       selectedBallClock,
       selectedBallIndex: state.selectedBallIndex,
@@ -788,7 +791,7 @@ function advanceFactorySwapPresentationClocks(
     summaryReturnClock,
     loadedDisplaySpecies,
     ...(state.summaryOpenedInReturnFade ? { summaryOpenedInReturnFade: true } : {}),
-    ...(state.pickerReadyAt !== undefined && controller.phase === "enemyPicker" && !controller.inputReady ? { pickerReadyAt: state.pickerReadyAt } : {}),
+    ...(state.pickerReadyAt !== undefined && (controller.phase === "enemyPicker" || controller.phase === "playerPicker") && !controller.inputReady ? { pickerReadyAt: state.pickerReadyAt } : {}),
   };
   const delay = readyDelay(advanced);
   // swi1: only the popup CB2_InitSwapScreen rebuilt after a summary skips OpenMonPic (Swap_Task_HandleMenu STATE_MENU_INIT,
@@ -801,7 +804,7 @@ function advanceFactorySwapPresentationClocks(
       ? 1
       : controller.phase === "enemyPicker" && returnedFromDuplicate
         ? 1
-        : controller.phase === "enemyPicker" && state.pickerReadyAt !== undefined
+        : (controller.phase === "enemyPicker" || controller.phase === "playerPicker") && state.pickerReadyAt !== undefined
           ? state.pickerReadyAt
           : delay;
   if (effectiveDelay !== null && phaseElapsed >= effectiveDelay) {

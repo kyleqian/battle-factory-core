@@ -1148,7 +1148,8 @@ describe("Milestone M-B step 2: effectiveness-aware winning policy", () => {
       // + ofp1 (Scene OFF Speed Boost after a print-ended action: a pause before its stats-change; player Splash body pause): 41955 -> 41841 (turn 25, battle 2 / depth 1 / OK / roundLost unchanged; a trajectory pin, not a ROM frame).
       // spb2 (Speed Boost after a missed head, Scene OFF turn end -6 rows once in this trajectory): 41841 -> 41833 (turn 25, battle 2 / depth 1 / OK / roundLost unchanged; a trajectory pin, not a ROM frame).
       // fla1 (the swap screen takes its first picker input 64 frames after the swap prompt's YES, was 99, and the enemy picker's first input a frame after the SWAP / accept-B handoff; the exploring policy's presses there land on new frames): frames only, 41833 -> 42426; same battle 2 / depth 1 / turn 25 / OK / roundLost.
-      frames: 42426,
+      // fla2 (the lists take their first input a frame after the quit prompt NO handoff, ROM 39 / 50): frames only, 42426 -> 42428; same battle 2 / depth 1 / turn 25 / OK / roundLost.
+      frames: 42428,
       outcome: "OK",
       endState: "roundLost",
       maxBattleDepth: 1,
@@ -1234,7 +1235,8 @@ describe("Milestone M-B step 2: effectiveness-aware winning policy", () => {
       // fsk1 (the Taunt-blocked print's trailing hold +2 rows after the press, ROM labs tnt1-taunt-sand-foe-{on,off}): frames only, 41756 -> 41762; same battle 2 / depth 1 / turn 23 / roundLost.
       // sid1 (Scene OFF opponent send-in of a statused / yellow-bar mon waits for its CRY_MODE_WEAK cry, CRY_WEAK_FRAMES): frames only, 41762 -> 41725; same battle 2 / depth 1 / turn 23 / roundLost. A trajectory pin, not a ROM frame.
       // fla1 (swap entry gate 64, was 99, and the enemy picker's first input a frame after the SWAP / accept-B handoff): frames only, 41725 -> 41693; same battle 2 / depth 1 / turn 23 / roundLost.
-      frames: 41693,
+      // fla2 (the lists take their first input a frame after the quit prompt NO handoff): frames only, 41693 -> 41695; same battle 2 / depth 1 / turn 23 / roundLost.
+      frames: 41695,
       outcome: "OK",
       endState: "roundLost",
       maxBattleDepth: 1,
