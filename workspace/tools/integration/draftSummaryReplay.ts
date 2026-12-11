@@ -31,7 +31,7 @@ export function romHoldFrames(rom: any): number | null {
 /** The compare of one round's draft SUMMARY view. `frames` null (no engine measurement): the timing and draw rows are left out and `timed` is false.
  * Draws: the ROM's LCG steps between the A on SUMMARY and the menu's first input against the engine's over the same advances; the engine draws one per frame in the draft, so with
  * `rents` > 0 (a rented ball sprite rolls Random() % 5 on its own cooldown, which the anchor draft has no ball for) the engine row is left out and the ROM's surplus is reported. */
-export function draftSummaryCompare(option: DraftSummaryOption, rom: any, frames: EngineDraftSummaryFrames | null) {
+export function draftSummaryCompare(option: DraftSummaryOption, rom: any, frames: EngineDraftSummaryFrames | null): Record<string, any> {
   if (rom === undefined || rom === null) return { checked: false, applies: false, match: true, why: `the run did not reach the draft of round ${option.round}` };
   const done = rom.done === true && rom.openFrame !== undefined;
   const rows: Record<string, any> = {
