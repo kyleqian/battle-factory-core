@@ -74,6 +74,8 @@ export const ONT193_SCRIPT_TAIL_FRAMES: ReadonlyMap<number, number> = new Map(Ob
   159: 3,
   // mtr6: Meditate 96 (S-lead, trail -1; labs mtr6-meditate-next-{player,opp}-on).
   96: 3,
+  // mtr10: Splash 150 (S-lead, trail -1; labs mtr10-splash-next-{player,opp}-on).
+  150: 5,
   // ztl1: Spikes 191 / Foresight 193 / Destiny Bond 194 / Feather Dance 297 (S-lead bodies; Charm 204, Spikes and Feather Dance are trail 0).
   191: 5, 193: 5, 194: 5, 297: 6,
   // cnf3: Nightmare 171 (trail 0): BattleScript_NightmareWorked's waitanimation; setbyte; seteffectprimary; printstring tail is presented (10 rows).
@@ -105,12 +107,12 @@ const shapeA = (id: number): Iu120BodyRule => ({ lead: SHAPE_A_LEADS.get(id) ?? 
 // holds (lead included) shrinks by it: the row total is unchanged, so `hpd4BodyRows` adds nothing for them.
 export const S_LEAD_RULE_IDS: ReadonlySet<number> = new Set([
   104, 182, 113, 240, 184, 108, 201, 204, 219, 266, 28, 241, 213, 97, 334, 230, 151, 133, 258, 14, 203, 197, 349, 254, 215, 107, 281, 180, 288, 195, 115, 103,
-  277, 178, 43, 39, 148, 106, 275, 112, 321, 259, 319, 271, 339, 294, 272, 50, 269, 116, 191, 193, 194, 297, 313, 244, 285, 45, 159, 96,
+  277, 178, 43, 39, 148, 106, 275, 112, 321, 259, 319, 271, 339, 294, 272, 50, 269, 116, 191, 193, 194, 297, 313, 244, 285, 45, 159, 96, 150,
 ]);
 // b4l c-lead (test-side copy of production's C_LEAD_WINDOW_ADJUST + the kernel lead L = A0 - R - 3, ROM-measured by b4m / b4l): the lead rows are presented in front of the body, the window adjust
 // (ROM next command - engine next command) after it. Thunder Wave 86 / Stun Spore 78 / Sleep Powder 79 (9 / 9 / 7, +0), Sing 47 (7, +3), Grasswhistle 320 (7, -2), Confuse Ray 109 (6, +2),
 // Curse 174 (4, +4; its Ghost branch 6 / +4: ROM A1 430 -> first command 433 is the engine's 433), Lovely Kiss 142 (7, +3), Will-O-Wisp 261 (8, +2), Glare 137 (9, +2), Brick Break 280 (7, +3).
-export const C_LEAD_RULE_IDS: ReadonlySet<number> = new Set([86, 78, 79, 47, 320, 109, 174, 142, 261, 137, 280, 48, 298, 77]);
+export const C_LEAD_RULE_IDS: ReadonlySet<number> = new Set([86, 78, 79, 47, 320, 109, 174, 142, 261, 137, 280, 48, 298, 77, 139]);
 const cLead = (lead: number, tail: number): Iu120BodyRule => ({ defaultLead: lead, tail });
 export const IU120_BODY_RULES: ReadonlyMap<number, Iu120BodyRule> = new Map<number, Iu120BodyRule>([
   // hpd4 lead-table bodies (explicit tails)
@@ -132,6 +134,8 @@ export const IU120_BODY_RULES: ReadonlyMap<number, Iu120BodyRule> = new Map<numb
   // tdb1: Teeter Dance 298 (lead 17 = the loop rows from the attackstring release 55 to attackanimation 72, window adjust 3; labs tdb1-teeterdance-*)
   [298, cLead(17, 3)],
   [77, cLead(10, 2)],
+  // mtr9: Poison Gas 139 (poison status c-lead like Poison Powder; mtr9-poisongas-next-* labs: window adjust 2)
+  [139, cLead(10, 2)],
 ]);
 export const HPD4_BODY_LEAD_ROWS: ReadonlyMap<number, number> = new Map([...IU120_BODY_RULES].filter(([, r]) => r.lead !== undefined).map(([id, r]): [number, number] => [id, r.lead!]));
 // liv2 / mxp1: Self-Destruct and Explosion have no body lead (their hp command carries it) but a 9-row hit tail after the live window; the age holds the last body row there.

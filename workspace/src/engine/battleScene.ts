@@ -1220,9 +1220,11 @@ import {
   sceneOnVineWhipView,
   sceneOnArmThrustView,
   sceneOnVitalThrowView,
+  sceneOnPoisonGasView,
   sceneOnSharpenView,
   sceneOnMeditateView,
   sceneOnSlackOffView,
+  sceneOnSplashView,
   sceneOnCometPunchView,
   sceneOnThrashView,
   sceneOnThrashDisplayedTargetOffset,
@@ -55279,6 +55281,49 @@ export function renderSceneOnMovePresentation(
     return;
   }
 
+  if (state.config.move === "SPLASH") {
+    // mtr10: live-field only (METRONOME-only body; no staged acceptance pair).
+    if (!liveField) throw new Error("SPLASH is a live-field presentation");
+    const view = sceneOnSplashView(state);
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const idleOf = (b: typeof view.attacker) => b.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(b) : { x2: 0, y2: 0 };
+    const attackerIdle = idleOf(view.attacker);
+    const targetIdle = idleOf(view.target);
+    drawTileBg(fb, battleBg.static.tileset, battleBg.static.tilemap, battleBg.palette);
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    const drawTarget = (): void => {
+      drawSpriteSheet(
+        fb, targetArt.tileset, targetArt.palette,
+        view.target.geometry.spriteCorner.x + targetIdle.x2,
+        view.target.geometry.spriteCorner.y + targetIdle.y2,
+      );
+    };
+    const drawAttacker = (): void => {
+      const ax = view.attacker.geometry.spriteCorner.x + attackerIdle.x2;
+      const ay = view.attacker.geometry.spriteCorner.y + attackerIdle.y2;
+      if (view.affine) {
+        drawSpriteSheetAffineStretch(
+          fb, attackerArt.tileset, attackerArt.palette, ax, ay,
+          view.affine.xScale, view.affine.yScale, view.y2, { r: 0, g: 0, b: 0 }, 0, true,
+        );
+      } else {
+        drawSpriteSheet(fb, attackerArt.tileset, attackerArt.palette, ax, ay);
+      }
+    };
+    if (view.attacker.geometry.side === "player") {
+      drawTarget();
+      drawAttacker();
+    } else {
+      drawAttacker();
+      drawTarget();
+    }
+    return;
+  }
+
   if (state.config.move === "SHARPEN") {
     // mtr6: live-field only (METRONOME-only body; no staged acceptance pair).
     if (!liveField) throw new Error("SHARPEN is a live-field presentation");
@@ -55395,6 +55440,65 @@ export function renderSceneOnMovePresentation(
         372, 0, 0, 372, 12, 8, false,
       );
     }
+    return;
+  }
+
+  if (state.config.move === "POISON_GAS") {
+    // mtr9: live-field only (METRONOME-only body; no staged acceptance pair). monbg keeps the target visible as a BG copy; the clouds are ObjBlend sprites.
+    if (!liveField) throw new Error("POISON_GAS is a live-field presentation");
+    const view = sceneOnPoisonGasView(state);
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const targetIdle = view.target.geometry.side === "opponent"
+      ? sceneOnBattlerFrontIdleRest(view.target)
+      : { x2: 0, y2: 0 };
+    const tintPacked = mgbaColorFromBgr555(26650);
+    const targetPalette = blendPaletteToward(targetArt.palette, {
+      r: tintPacked & 0xff,
+      g: tintPacked >>> 8 & 0xff,
+      b: tintPacked >>> 16 & 0xff,
+    }, view.tint);
+    drawTileBg(fb, battleBg.static.tileset, battleBg.static.tilemap, battleBg.palette);
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    const fieldBackdrop = fb.slice();
+    const bgPriority = view.target.geometry.side === "opponent" ? 1 : 2;
+    const drawTarget = () => drawSpriteSheet(
+      fb, targetArt.tileset, targetPalette,
+      view.target.geometry.spriteCorner.x + targetIdle.x2,
+      view.target.geometry.spriteCorner.y + targetIdle.y2,
+    );
+    drawTarget();
+    const monbgBackdrop = fb.slice();
+    // Draw far to near: a BG layer loses to an OBJ of the same priority; battler OBJs sit at priority 2 (subpriority 30 player / 40 opponent) and a cloud takes the target's subpriority.
+    const layers: { depth: number; draw: () => void }[] = [
+      { depth: bgPriority * 2 + 1, draw: drawTarget },
+      {
+        depth: 4,
+        draw: () => drawSpriteSheet(
+          fb, attackerArt.tileset, attackerArt.palette,
+          view.attacker.geometry.spriteCorner.x,
+          view.attacker.geometry.spriteCorner.y,
+        ),
+      },
+    ];
+    for (let i = view.clouds.length - 1; i >= 0; i -= 1) {
+      const cloud = view.clouds[i]!;
+      const tie = cloud.priority === 2 ? (view.attacker.geometry.side === "opponent" ? -0.5 : 0.5) : 0;
+      layers.push({
+        depth: cloud.priority * 2 + tie - i * 1e-6,
+        draw: () => drawSpriteSheetBlendedOverBackdrop(
+          fb, cloud.priority <= bgPriority ? monbgBackdrop : fieldBackdrop,
+          subTileset(smogArt.purpleGasCloud.tileset, cloud.frame * 2, 2), smogArt.purpleGasCloud.palette,
+          cloud.x - 16, cloud.y - 8, 12, 8,
+        ),
+      });
+    }
+    layers.sort((l, r) => r.depth - l.depth);
+    fb.set(fieldBackdrop);
+    for (const layer of layers) layer.draw();
     return;
   }
 

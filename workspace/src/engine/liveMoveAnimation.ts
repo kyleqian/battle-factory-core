@@ -305,6 +305,8 @@ export const LIVE_MOVE_ANIMATION_IDS = Object.freeze([
   1,
   // mtr8: Arm Thrust 292 (the player-side rotation, HorizontalLunge, the hands-and-feet jab, the basic hitsplat and ShakeMon; METRONOME-only, outside the Factory catalogue).
   292,
+  // mtr9: Poison Gas 139 (six ObjBlend gas clouds attacker -> target -> off screen, the target's palette cycled toward purple; METRONOME-only, outside the Factory catalogue).
+  139,
   // mtr8: Vital Throw 233 (the elliptical lunge, SlideMonToOffset / SlideMonToOriginalPos on both battlers, the basic hitsplat; METRONOME-only, outside the Factory catalogue).
   233,
   // mtr6: Vine Whip 22 (the whip hit on the target after a HorizontalLunge, ShakeMon2; METRONOME-only, outside the Factory catalogue).
@@ -313,6 +315,8 @@ export const LIVE_MOVE_ANIMATION_IDS = Object.freeze([
   159,
   // mtr6: Meditate 96 (the psychic background and the attacker's affine stretch; METRONOME-only, outside the Factory catalogue).
   96,
+  // mtr10: Splash 150 (the attacker's three affine hops, AnimTask_Splash; METRONOME-only, outside the Factory catalogue).
+  150,
   // mtr6: Slack Off 303 (the attacker's affine squish with the x2 shake, then the HealingEffect blue stars; METRONOME-only, outside the Factory catalogue).
   303,
   // mtr6: Scratch 10 (the ANIM_TAG_SCRATCH slash on the target and ShakeMon (3, 0, 6, 1); METRONOME-only, outside the Factory catalogue).
@@ -1425,8 +1429,10 @@ function liveMoveAnimationDurationOf(
     case 15: return 43; // mtr4: Cut, window [A, E].
     case 353: return 98; // dd1: Doom Desire use, window [A, E].
     case 96: return request.attacker === 0 ? 118 : 117; // mtr6: Meditate, window [S, E] after 2 idle lead rows.
+    case 150: return 114; // mtr10: Splash, window [S, E] after 2 idle lead rows.
     case 303: return 110; // mtr6: Slack Off, window [S, E] after 5 idle lead rows.
     case 159: return 288; // mtr6: Sharpen, window [S, E] after 4 idle lead rows.
+    case 139: return 245; // mtr9: Poison Gas, window [S, E] after 14 idle lead rows.
     case 233: return 111; // mtr8: Vital Throw, window [S, E] after 8 idle lead rows.
     case 292: return 55; // mtr8: Arm Thrust, window [S, E] after 8 idle lead rows.
     case 22: return 28; // mtr6: Vine Whip, window [S, E] after 4 idle lead rows.
@@ -2511,8 +2517,10 @@ export function liveMoveAnimationPresentationProven(
     case 353: config = { move: "DOOM_DESIRE", attacker, target, fieldProfile }; break;
     case 96: config = { move: "MEDITATE", attacker, target, fieldProfile, battlerHeight: attackerAnchors.pictureHeight }; break;
     case 303: config = { move: "SLACK_OFF", attacker, target, fieldProfile, healCenter: attackerAnchors.picOffsetPoint, battlerHeight: attackerAnchors.pictureHeight }; break;
+    case 150: config = { move: "SPLASH", attacker, target, fieldProfile, battlerHeight: attackerAnchors.pictureHeight }; break;
     case 159: config = { move: "SHARPEN", attacker, target, fieldProfile }; break;
     case 22: config = { move: "VINE_WHIP", attacker, target, fieldProfile }; break;
+    case 139: config = { move: "POISON_GAS", attacker, target, fieldProfile }; break;
     case 233: config = { move: "VITAL_THROW", attacker, target, fieldProfile }; break;
     case 292: config = { move: "ARM_THRUST", attacker, target, fieldProfile, moveTurn: request.turn }; break;
     case 10: config = { move: "SCRATCH", attacker, target, fieldProfile }; break;
