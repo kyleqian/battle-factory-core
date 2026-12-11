@@ -568,3 +568,29 @@ Evidence: `.integration/evidence/mtr9/` (cen/ jsonl shards, delta-{on,off}.txt, 
 
 PAPERCUT: `importers.sh run` batches still run past a single 600 s tool call for a ~1,000-file set (43 batches, ~50 min wall), and every outer `timeout` kill leaves the in-flight vitest batch orphaned and unrecorded, so the next call re-runs it; the runner could take a `--budget SECONDS` that stops between batches.
 PAPERCUT: the Poison Gas tint probe needed a per-row palette-coefficient table recovered by hand from framebuffer diffs (`poisonGasTintAtRow`); a probe that prints the BlendPalettes coefficient per row from the ROM's palette RAM would have skipped that.
+
+## mtr10 (2026-12-11, integration lane, base `a768dc522`): Splash live Scene ON adapter, 1 of the 35
+
+One Metronome-only move landed (adapter commit `252324563` + script-SE / surrounding-timing commit `55a797f46`, the mtr6 / mtr9 precedent). Splash was the cheapest of the not-yet-probed single-sprite bodies: no sprites, only the attacker's three affine hops.
+
+| move (id) | live adapter | dense fixtures | script SEs |
+|---|---|---|---|
+| Splash (150) | `src/animation/splash.ts`: the attacker's three `AnimTask_Splash` hops (`gSplashEffectAffineAnimCmds`, y2 from the y scale plus the hop velocity, END resets y2 and the matrix); 2 idle lead rows, 114 rows | 114 rows, both orientations, ROM-exact 114/114, twice fresh (`tools/integration/fixtures/mtr10-splash-live-receipt.json`) | `SPLASH_OPS` hand-written in `animSoundOps.ts`: one `loopsewithpan` SE_M_TAIL_WHIP at frame 4 (wait 38, times 3, pan -64); the table-derived loop was 6 rows late; direct labs `mvs1-splash-{player,opp}-on` ROM == engine (64 / 102 / 141 and 68 / 106 / 145) |
+
+Surrounding-timing labs (`labCompare --scene on --match-damage`, Splash then the foe's Tackle): without a registration the "But nothing happened!" print and every later row were 5 rows early. The cause was the tail detector rejecting Splash's `incrementgamestat` between `waitanimation` and `printstring`; allowing it for Splash (`SPLASH_BETWEEN_OPCODES`), plus the S-lead class (trail -1, sound clock lead 1) mirrored in `tests/helpers/iu120Rows.ts`, puts all 3 prints and all 5 SE rows at +0 in both orientations (pinned in `mtr10SurroundingLabs.test.ts`, seed 0).
+
+| gate | result |
+|---|---|
+| `npm run typecheck` (before the score9 snapshot) | exit 0 (4 m 35 s) |
+| census 0..199, both scenes (`a768dc522` vs `55a797f46`, `LSD194_CENSUS_JOBS=2`, explicit commits, `rst197CensusDelta.py --digest --sound`) | ON flat events + segmentation (eventsDigest) identical 200 / 200, 0 changed battles (63,867 commands), soundDigest changed 0; OFF identical 200 / 200, 0 changed (62,469 commands), soundDigest changed 0 |
+| score9, both scenes, 23 corpora (T2H held out), `55a797f46` snapshot vs `mtr9` | **INCOMPLETE at the 90-minute cap**: 44 of 46 cells done (T2D ON still running, T2C ON not started when the cap hit): every finished cell **0 missing / 0 extra / +0 mass / +0 exact** against `mtr9` (`.integration/evidence/mtr10/table.log`); the two unfinished cells and the totals row were not read |
+| importers of every file changed vs `a768dc522` (35 explicit `git diff --relative --name-only` paths, 43 batches of 25) | **INCOMPLETE**: 19 of 43 batches (475 of the 1,071-file set) ran, all 19 passed, 0 failed; batches 19..42 were not run (cap). The pin tests above were run directly instead, `npm run test:gate` was NOT run |
+| pins (`liveStatusImplementedCount`, `factoryAnimationInventory`, `land97IdleLeadRows`, `audioProbeFixtures`, `iu120RowsMirror`, `iu120UniversalRows`, `ont193SceneOnTails`, `mvs1CalledMoveSounds`, `trn178`, `trn181`, `ttb1`, `aud242p`, `fkt1`, `liveMtr10Adapters`, `mtr10SurroundingLabs`) | pass when run directly |
+
+Remaining Metronome-only moves without a live adapter: **34** (35 - Splash): 17 Wing Attack, 31 Fury Attack, 45 Growl, 54 Mist, 81 String Shot, 84 Thundershock, 99 Rage, 100 Teleport, 119 Mirror Move, 127 Waterfall, 130 Skull Bash, 134 Kinesis, 141 Leech Life, 160 Conversion, 170 Mind Reader, 177 Aeroblast, 181 Powder Snow, 199 Lock-On, 221 Sacred Fire, 239 Twister, 267 Nature Power, 268 Charge, 274 Assist, 286 Imprison, 293 Camouflage, 307 Blast Burn, 308 Hydro Cannon, 311 Weather Ball, 331 Bullet Seed, 333 Icicle Spear, 338 Frenzy Plant, 344 Volt Tackle, 346 Water Sport, 354 Psycho Boost.
+
+Evidence: `.integration/evidence/mtr10/` (cen/ jsonl shards, delta-{on,off}.txt, importers/, lc1-5 labCompare outputs, typecheck.log), `.integration/evidence/score9/mtr10/`.
+
+PAPERCUT: this branch's `tools/test/importers.ts` predates `--budget` (the main checkout has it), so the brief's `importers.sh run --budget 480` fails with "unknown option" here; the runner file had to be copied over by hand.
+PAPERCUT: a ~1,000-file importer set (43 batches) plus a detached score9 on the same 8 cores slow each other ~5x (one batch 37 s alone, 411 s next to score9); neither fits inside one 90-minute cap together.
+PAPERCUT: `soundEventProbe.py --frames 300` silently drops every SE after frame 300, so a surrounding lab pinned from it shows only the body's SEs; the labCompare table (500 frames) showed the foe's Tackle rows the fixture lacked.
