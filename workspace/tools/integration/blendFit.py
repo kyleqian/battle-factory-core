@@ -75,10 +75,12 @@ def fit_series(frames: list[tuple[list[int], list[int]]]) -> dict:
             continue
         ok = sorted(k for k, s in cand.items() if all(s[i] & shared[i] for i in range(CHANNELS)))
         out.append({"coeff": ok[0] if ok else None, "alt": ok[1:]})
+    if not any(f["coeff"] for f in out):  # no frame differs from its base through a blend: there is no target to report
+        return {"target": None, "targetColor": None, "frames": out}
     unique = [sorted(s) for s in shared]
     determined = all(len(u) == 1 for u in unique)
     return {
-        "target": [u[0] if len(u) == 1 else u for u in unique],
+        "target": [u[0] if len(u) == 1 else ("any" if len(u) == 32 else u) for u in unique],
         "targetColor": join(*(u[0] for u in unique)) if determined else None,
         "frames": out,
     }

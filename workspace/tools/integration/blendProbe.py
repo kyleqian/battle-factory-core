@@ -1,6 +1,6 @@
 """Blend probe: the ROM's per-frame blend registers and palette blends over a battle-lab trace window (bld1).
 
-  python3 tools/run-mgba-probe.py OUT.json -- python3 tools/integration/blendProbe.py LAB.json OUT.json [--frames A:B] [--palettes bg|obj|both] [--slots N...] [--profile on|off] [--table-only-changes]
+  python3 tools/run-mgba-probe.py OUT.json -- python3 tools/integration/blendProbe.py LAB.json OUT.json [--frames A:B] [--palettes bg|obj|both] [--slots N...] [--profile on|off]
 
 Why: a live Scene ON adapter whose body blends palettes (Poison Gas's purple target cycle, Leech Life, Powder Snow, ...) needs the per-frame
 blend coefficients. The ROM already knows them; this reads them instead of recovering them from framebuffer diffs.
@@ -18,7 +18,7 @@ inside the window). Where a slot's displayed colours differ from its unfaded bas
 across the window with ONE shared target colour per slot: `coeff` is the per-frame blend coefficient (None = not a uniform blend of that target,
 `alt` lists other coefficients that also fit when the base colours do not pin it), `target` the blend colour (a list of values for a channel the
 data does not pin down). OUT.json keeps only the frames where any register or any listed slot changes (state holds until the next entry).
-A compact table of the same rows is printed to stdout. The fit needs the unfaded base to be the source of the blend, as it is for every
+A compact table of the same rows is printed to stdout (the wrapper sends that to OUT.json.log) and written to OUT.json.txt. The fit needs the unfaded base to be the source of the blend, as it is for every
 BlendPalette / BlendPalettes / fade task; palette writes of any other kind show up as coeff None.
 
 Tests: tools/test_blend_probe.py (python unittest, no emulator: synthetic colours through the fit; run `python3 -m unittest tools.test_blend_probe`).
@@ -161,16 +161,21 @@ def main():
         "rows": rows, "seconds": round(time.time() - t0, 1),
     }
     out.write_text(json.dumps(result, separators=(",", ":")) + "\n")
-    print_table(result, watched)
+    table = format_table(result, watched)
+    out.with_name(out.name + ".txt").write_text(table + "\n")
+    print(table)
 
 
-def print_table(result, watched):
-    print(f"# {result['lab']} profile={result['profile']} frames {result['window'][0]}..{result['window'][1]} ({len(result['rows'])} change rows)")
+def format_table(result, watched):
+    lines = [f"# {result['lab']} profile={result['profile']} frames {result['window'][0]}..{result['window'][1]} ({len(result['rows'])} change rows)"]
     for key, info in result["slots"].items():
         tc = info["targetColor"]
-        print(f"# {key}: blend target {info['target']}" + (f" = 0x{tc:04x}" if tc is not None else " (under-determined)"))
+        if info["target"] is None:
+            lines.append(f"# {key}: no blend (colours change without a coefficient: palette loads / non-uniform writes)")
+        else:
+            lines.append(f"# {key}: blend target RGB5 {info['target']}" + (f" = 0x{tc:04x}" if tc is not None else " (under-determined)"))
     names = [f"{b}{s}" for b, s in watched]
-    print("frame  mode      first->second          EVA EVB BLDY  WININ WINOUT  " + "  ".join(f"{n:>9}" for n in names))
+    lines.append("frame  mode      first->second          EVA EVB BLDY  WININ WINOUT  " + "  ".join(f"{n:>9}" for n in names))
     for r in result["rows"]:
         cells = []
         for n in names:
@@ -180,7 +185,8 @@ def print_table(result, watched):
                 cell += "~" + ",".join(map(str, e["alt"]))
             cells.append(f"{cell:>9}")
         layers = ",".join(r["first"]) + ">" + ",".join(r["second"])
-        print(f"{r['frame']:5d}  {r['mode']:8s}  {layers:20s}  {r['EVA']:3d} {r['EVB']:3d} {r['BLDY']:4d}  {r['WININ']:04x}  {r['WINOUT']:04x}   " + "  ".join(cells))
+        lines.append(f"{r['frame']:5d}  {r['mode']:8s}  {layers:20s}  {r['EVA']:3d} {r['EVB']:3d} {r['BLDY']:4d}  {r['WININ']:04x}  {r['WINOUT']:04x}   " + "  ".join(cells))
+    return "\n".join(lines)
 
 
 if __name__ == "__main__":
