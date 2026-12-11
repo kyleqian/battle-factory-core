@@ -243,8 +243,8 @@ view's rows:
 | opened, slot, slot back, menu cursor back, round, rents | as asked | as asked | MATCH 12/12 |
 | A on slot to the menu's first input | 25 | 25 | MATCH 12/12 |
 | A on SUMMARY to the summary's first input | 63 | 63 | MATCH 12/12 |
-| B to the menu's first input | 56 (2), 57 (10) | 53 | **DIFFERS 12/12, the engine is 3-4 frames early** |
-| LCG steps over the view (rents 0) | 232 or 233 = one per frame | 229 | DIFFERS 5/5 by the same 3-4 frames |
+| B to the menu's first input | 56 (2), 57 (10) | 53, dsr1: 57 | rwr3 DIFFERS 12/12; dsr1 MATCH 10/12 (the 2 ROM 56 views: a CPU-time lag frame, below) |
+| LCG steps over the view (rents 0) | 232 or 233 = one per frame | 229, dsr1: 233 | rwr3 DIFFERS 5/5; dsr1 MATCH 3/5 (the same 2 views) |
 | surplus draws over one per frame (rents 1 or 2) | 0 (5 rounds), 1 (2 rounds) | n/a | the engine has no ball to compare |
 
 **Finding (the site's engine is not changed here).** The only difference is the way back from the summary: the engine hands the menu's input 53 frames after the B, the ROM 56 or 57,
@@ -255,6 +255,13 @@ ROM's; in the replay that does not show, as the engine takes the ROM's RNG at th
 `FADE_IN_TICKS` 15 = 53 (summaryScreen.ts `advanceTransition`) and gives the input back the tick it ends, while the way in adds `SUMMARY_FADE_FINISH_TICKS` 4 for the same
 `gPaletteFade.active` latency (summaryScreen.ts:31, "ROM measured: input at P+63 = 20 + 24 + 15 + 4"). The likely fix is the same 3-4 tick latency on the way back (`returnTarget` "draft"); the swap
 screen's way back is already 25 black ticks and is measured separately (rwr2, 42 frames, MATCH). Not tried: that is `src/`.
+
+**dsr1 (fixed; `draft-summary-return.md`).** `STATE_MENU_REINIT` waits for `!gPaletteFade.active`, the same `SUMMARY_FADE_FINISH_TICKS` (4) latency
+as the way in: the engine now gives the menu its input 57 frames after the B (`SUMMARY_DRAFT_RETURN_INPUT_TICKS`), 233 draws for rwr3's hold.
+The 12 rounds re-driven (`.integration/evidence/dsr1/opt/`): 10 MATCH in every row. The ROM's 56 is a lag frame that is sometimes absent:
+`CB2_InitSelectScreen` state 0 (the VRAM clear and `InitWindows`) ends a few scanlines before VBlank or just after it, depending on the
+VBlank handler's (sound mixer's) cost that frame; the canonical draft gives 57 on every slot, but 56 on 11 of 51 hold lengths. The engine does
+not model CPU time, so `2080020-...-c0-r3-dsum2-2-0` and `2080281-...-c7-r3-dsum3-2` stay 57 / 56, 233 / 232.
 
 Not applied (reported, a match): the run did not reach round R's draft (a frame-cap, a lost battle).
 
