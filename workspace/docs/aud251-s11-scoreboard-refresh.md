@@ -453,3 +453,41 @@ Evidence: `.integration/evidence/mtr11/` (census/ shards, delta-{on,off}.txt, im
 PAPERCUT: the Camouflage commit shipped a typecheck error (`appTrace.ts` `species: species!`, fixed in the Mist commit) and Growl's moved helper left an unused import: no per-commit typecheck is cheap enough (about 5 minutes) to run on each move commit.
 PAPERCUT: `soundEventProbe.py --frames 300` silently drops every SE after frame 300; surrounding labs need `--frames 900`.
 PAPERCUT: the mvs1 direct labs fail for type-changing moves with a Normal user (Camouflage, Conversion); the carrier has to be a Surskit (`mvs1-other-side.json`).
+
+## mtr12 (2026-12-11, integration lane, base `c5438a26c` = master with mtr11 merged): Rage, Fury Attack, Wing Attack and Icicle Spear live Scene ON adapters, 4 of the 30
+
+Ranking: cheapest first, by how much of the script is a recombination of ported parts. (1) Rage 99: the Swagger anger marks, Horizontal Lunge, BlendMonInAndOut and ShakeTargetBasedOnMovePowerOrDmg are all ported; no new art. (2) Fury Attack 31: Horn Attack's horn art, Headbutt's attacker rotation and flashing hitsplat, ShakeMon. (3) Wing Attack 17: Steel Wing's contact body (elliptical sway, two gusts, slide out and back) without the metallic shine; no new art. (4) Icicle Spear 333: Pin Missile's arc reducer (`pinMissileEffectAtAge`) with one new 32x32 icicle sprite. Not attempted after those (nothing left looked like it would be dense ROM-exact inside the 35-minute rule): Bullet Seed (Random2 per seed, the faithful-random plan class), Thundershock (the lab foe Onix is Ground-type, so the move fails; a new foe needs new target-geometry fixtures), and the heavier moves listed below.
+
+| move | commit | live rows | dense framebuffer (both orientations, two fresh ROM runs each) | direct labs `mvs1-<move>-{player,opp}-on` | surrounding labs `mtr12-<move>-next-*` (move, then the foe's Tackle) |
+|---|---|---|---|---|---|
+| Rage 99 | `d914543ec` | 71 | 71 / 71 rows 0 px | SE_M_SWAGGER2 x2 + SE_M_VITAL_THROW2 ROM == engine | 6 SE rows ROM == engine; the Tackle print +0 (the later "Rage is building" print is +5, see PAPERCUT) |
+| Fury Attack 31 | `65574f042` | 37 | 37 / 37 rows 0 px | SE_M_HORN_ATTACK ROM == engine | Tackle, first hit and print +0; the second hit's SE 166 is +2 (PAPERCUT) |
+| Wing Attack 17 | `b1e5081fe` | 87 | 87 / 87 rows 0 px | SE_M_WING_ATTACK x2 + SE_M_DOUBLE_SLAP x2 ROM == engine | 7 SE rows, both prints +0 |
+| Icicle Spear 333 | `59b3777b3` | 83 | 83 / 83 rows 0 px | SE_M_ICY_WIND + SE_M_HORN_ATTACK x3 ROM == engine | 7 SE rows on the first turn +0; the second use is +4 (PAPERCUT) |
+
+Receipts: `tools/integration/fixtures/mtr12-{rage,furyattack,wingattack,iciclespear}-live-receipt.json` (`mtr12Receipt.ts`, SURSKIT carrier vs ONIX). All four joined shape-A (`MTR8_SHAPE_A_MOVE_IDS` / `SHAPE_A_RULE_IDS`: 292, 233, 99, 31, 17, 333), the `iu120Rows` mirror and the issue142 shadow rows in the same commit. Script SEs come through the live adapters only; the Icicle Spear SE table frames (9, 32, 49, 65) are correct once shape-A is registered, no hand-written ops. `ont193SceneOnTails` control moved from Wing Attack to Thief 168 (still 32 rows). `811ff622c` regenerates `animAssetsFull.ts` with its generator (the hand-added icicle entry broke `tests/dl4AnimAssets.test.ts`; the importer run caught it; contents unchanged, only import numbering).
+
+Dropped / not attempted (none of the four above were dropped):
+- **Bullet Seed 331**: Random2 per seed, the faithful-random plan class (`outsideCatalogueFaithfulRandomBodies`); not attempted.
+- **Thundershock 84**: the lab foe Onix is Ground-type, so the move fails against it; a new foe needs new target-geometry fixtures; not attempted.
+- **Kinesis 134, Aeroblast 177, Sacred Fire 221, String Shot 81, Hydro Cannon 308, Skull Bash 130, Weather Ball 311, Psycho Boost 354, Volt Tackle 344, Blast Burn 307, Frenzy Plant 338**: new art, backgrounds, screen inversion or multi-sheet sprites; not started. Mirror Move 119, Assist 274 and Nature Power 267 call other moves.
+- Teleport (unreachable), the five mtr9 drops, Lock-On, Charge, Imprison and Mind Reader were skipped as the brief says.
+
+| gate | result |
+|---|---|
+| `npm run typecheck` | exit 0 on `811ff622c` (final HEAD, 4 m 46 s); also exit 0 on `59b3777b3` (4 m 30 s) |
+| census 0..199, both scenes (`c5438a26c` vs `59b3777b3`, explicit commits, `rst197CensusDelta.py --digest --sound`) | ON flat events and segmentation identical 200 / 200, 0 type-sequence changes, 63,867 commands identical, soundDigest changed 0; OFF identical 200 / 200, 62,469 commands |
+| score9, both scenes, 23 corpora (T2H held out), `59b3777b3` snapshot vs `m1-c5438a26c` | all 46 cells done: **0 missing / 0 extra / +0 mass / +0 exact in every table row**; `.integration/evidence/score9/mtr12/totals.md` (the snapshot predates `811ff622c`, which only reorders `animAssetsFull.ts` imports) |
+| importers of every file changed vs `c5438a26c` (81 changed paths -> 639 test files, 26 batches of 25) | **COMPLETE**: 26 of 26 batches ran; batch 14 failed once (`dl4AnimAssets`, fixed in `811ff622c`) and passed on the re-run; every other batch passed first time; `.integration/evidence/mtr12/importers/` |
+| `npm run test:gate` (`--maxWorkers=2`, run on `59b3777b3`; `811ff622c` changes only the generated file) | 361 files / 2,851 tests passed, 0 failed (1 m 40 s) |
+
+Remaining Metronome-only moves without a live adapter: **26** (30 - Rage, Fury Attack, Wing Attack, Icicle Spear): 81 String Shot, 84 Thundershock, 100 Teleport (unreachable), 119 Mirror Move, 127 Waterfall, 130 Skull Bash, 134 Kinesis, 141 Leech Life, 170 Mind Reader, 177 Aeroblast, 181 Powder Snow, 199 Lock-On, 221 Sacred Fire, 239 Twister, 267 Nature Power, 268 Charge, 274 Assist, 286 Imprison, 307 Blast Burn, 308 Hydro Cannon, 311 Weather Ball, 331 Bullet Seed, 338 Frenzy Plant, 344 Volt Tackle, 346 Water Sport, 354 Psycho Boost.
+
+Evidence: `.integration/evidence/mtr12/` (census/, importers/, gate.log, typecheck2.log, per-move probes and labs), `.integration/evidence/score9/mtr12/`.
+
+PAPERCUT: after Rage the engine's "Rage is building" print is +5 on both surrounding labs (not pinned).
+PAPERCUT: multi-hit hits beyond the first are unpinned: Fury Attack's second-hit SE 166 is +2, and after Icicle Spear's first turn the engine prints an extra multi-hit message and the second use is +4 on both labs.
+PAPERCUT: `steelWing.ts`'s Wingull-pair Y_PIC_OFFSET constants are not generic; `wingAttack.ts` cancels them for the Surskit carrier.
+PAPERCUT: a hand-edit of the generated `animAssetsFull.ts` is only caught by `tests/dl4AnimAssets.test.ts`, which is outside the per-move test set; run `node --experimental-strip-types tools/build/generateAnimAssetsFull.ts` after adding an asset.
+PAPERCUT: `tsc --noEmit` runs out of heap; use `npm run typecheck` (8 GB, flock, `tsc -b`, about 5 minutes).
+PAPERCUT: a Thundershock lab needs a non-Ground foe (the shared Onix lab foe blocks Electric moves).
