@@ -257,6 +257,7 @@ def main(argv=None):
     ap.add_argument("--dry-run", action="store_true", help="classify shapes only, no re-drive")
     args = ap.parse_args(argv)
 
+    ws = pathlib.Path(__file__).resolve().parents[2]  # the re-drive scripts run from this tool's own checkout
     daydir = pathlib.Path(args.daydir).resolve()
     day = daydir.name
     out = pathlib.Path(args.out).resolve() if args.out else default_triage_dir(daydir)

@@ -192,4 +192,20 @@ describe("round-hunt triage default directory", () => {
       rmSync(tmp, { recursive: true, force: true });
     }
   });
+  it("re-drives a round with its rerun.txt line from the tool's own checkout (a real, non-dry run; 2026-12-11 day job: NameError, nothing driven)", () => {
+    const tmp = mkdtempSync(join(tmpdir(), "triage-drive-"));
+    try {
+      const day = join(tmp, "round-hunt", "20261299");
+      mkdirSync(day, { recursive: true });
+      writeFileSync(join(day, "rows.json"), JSON.stringify([{ id: "1234567-power-v1-cancel-c1", rc: 16 }]));
+      writeFileSync(join(day, "rerun.txt"), "REPLAY_SCENE=off /bin/true 1234567 power-v1 cancel 1\n");
+      const log = execFileSync("python3", [`${root}tools/replay-hunt/triageRoundHunt.py`, day, "--jobs", "1"], { encoding: "utf8", cwd: tmp });
+      expect(log).not.toContain("internal error");
+      const res = JSON.parse(readFileSync(join(tmp, "round-hunt-triage", "20261299", "results", "1234567.json"), "utf8"));
+      expect(res.redriveRc).toBe(0);
+      expect(res.class).toBe("tool-error"); // /bin/true writes no compare
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
 });
