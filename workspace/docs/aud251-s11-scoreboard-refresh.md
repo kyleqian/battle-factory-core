@@ -596,3 +596,39 @@ Evidence: `.integration/evidence/mtr10/` (cen/ jsonl shards, delta-{on,off}.txt,
 PAPERCUT: this branch's `tools/test/importers.ts` predates `--budget` (the main checkout has it), so the brief's `importers.sh run --budget 480` fails with "unknown option" here; the runner file had to be copied over by hand.
 PAPERCUT: a ~1,000-file importer set (43 batches) plus a detached score9 on the same 8 cores slow each other ~5x (one batch 37 s alone, 411 s next to score9); neither fits inside one 90-minute cap together.
 PAPERCUT: `soundEventProbe.py --frames 300` silently drops every SE after frame 300, so a surrounding lab pinned from it shows only the body's SEs; the labCompare table (500 frames) showed the foe's Tackle rows the fixture lacked.
+
+## mtr11 (2026-12-11, integration lane, base `17aa852f4` = carry/mtr10 merged): Camouflage, Mist, Conversion and Growl live Scene ON adapters, 4 of the 34
+
+Ranking: cheapest first, by what the script needs that the tree does not have yet: (1) an art asset or a task already ported (Mist's clouds and palette cycle, Camouflage's BG-alpha fade, Conversion's sixteen ObjBlend tiles, Growl's RoarEffect lines reused from Howl's `roarEffectWaveAt`), (2) a move reachable from a trainer battle at all (Teleport is not), (3) new art extraction plus a whole-scene palette operation (Lock-On), (4) a task with hundreds of rows of particles plus affine orbs (Charge), a new psychic-background orb task (Imprison) or three new sprite sheets (Mind Reader). The order tried was Teleport (dropped), Camouflage, Mist, Conversion, Lock-On (dropped), Growl.
+
+| move | commit | live rows | dense framebuffer (both orientations, two fresh ROM runs each) | direct labs `mvs1-<move>-{player,opp}-on` | surrounding labs `mtr11-<move>-next-*` (move, then the foe's Tackle) |
+|---|---|---|---|---|---|
+| Camouflage 293 | `06ddc4906` | 139 | 139 / 139 rows 0 px | SE_M_FAINT_ATTACK ROM == engine | every print and SE row +0 |
+| Mist 54 | `54de1b2e1` | 320 | 320 / 320 rows 0 px | 15 looped SE_M_MIST ROM == engine | 17 SE rows and 3 prints +0 |
+| Conversion 160 | `02bcfa3a8` | 178 | 178 / 178 rows 0 px | 4 SE_M_SWIFT + SE_M_BARRIER ROM == engine | 7 SE rows and 3 prints +0 (engine seed 1) |
+| Growl 45 | `b11e557b7` | 49 drawn + the cry wait | 49 / 49 rows 0 px | SE_M_STAT_DECREASE ROM == engine, cry rows GROWL_1 / GROWL_2 and the restore ROM == engine (`cry1CryTasks`) | 3 SE rows and 3 prints +0 (engine seed 1) |
+
+Receipts: `tools/integration/fixtures/mtr11-{camouflage,mist,conversion,growl}-live-receipt.json` (`mtr11Receipt.ts`: SURSKIT carrier, all four slots the move, vs ONIX). Types: Camouflage and Conversion need a Surskit user (a Normal user fails against the lab environment).
+
+Growl specifics: the attacker's GROWL_1 / GROWL_2 cry task rows (script frames 3 and 19, the restore after GROWL_2 + its length; `cryModeFrames.ts` gained the generated `CRY_GROWL_2_FRAMES` table, `genCryModeFrames.py` one MODES entry) and sbs1's SoundTask_WaitForCry hold (`growlCryWaitFrames`, now in `growl.ts`) are part of the live duration: 20 body rows + max(29, min(99, cry)), S-lead class (trail -1), so the sbs1 labs stay within 1 row. The target's ShakeMon2 replaces its idle x2 from its first tick and leaves it at 0.
+
+Dropped:
+- **Teleport 100**: unreachable in a trainer battle (`BattleScript_ButItFailed` runs before `attackanimation`), so no ROM window exists to match.
+- **Lock-On 199** (about 20 minutes in, then deferred): needs a new `lock_on.png` art extraction (32x40, a 32x32 target plus 16x16 corners), a multi-step sprite state machine and a whole-scene white palette flash; it did not fit.
+- **Charge 268, Imprison 286, Mind Reader 170**: not started. Charge is about 250 script rows (60 charging particles with linear translations and per-particle anim frames, a growing affine orb, a BG blend and monbg alpha); Imprison needs the psychic background plus `AnimTask_ImprisonOrbs`; Mind Reader needs three sheets (teal alert, opening eye, round halo) that are not extracted. The 15:28 cutoff left no room for any of them inside the 35-minute drop rule.
+
+| gate | result |
+|---|---|
+| `npm run typecheck` (before the score9 snapshot) | exit 0 (4 m 46 s) on `6499916b2`; the first run caught an unused import in `battleResolutionPresentation.ts` (fixed in `6499916b2`) |
+| census 0..199, both scenes (`17aa852f4` vs `6499916b2`, `LSD194_CENSUS_JOBS=2`, explicit commits, `rst197CensusDelta.py --digest --sound`) | ON flat events + segmentation (eventsDigest) identical 200 / 200, 0 changed battles (63,867 commands), soundDigest changed 0; OFF identical 200 / 200, 0 changed (62,469 commands), soundDigest changed 0 (no battle in 0..199 reaches a new move) |
+| score9, both scenes, 23 corpora (T2H held out), `6499916b2` snapshot vs `mtr10` | all 46 cells done (T2C included): **0 missing / 0 extra / +0 mass / +0 exact in every one of the 72 table rows** (cells, sums); `.integration/evidence/score9/mtr11/totals.md` |
+| importers of every file changed vs `17aa852f4` (85 explicit `git diff --relative --name-only` paths -> 1,085 test files, 44 batches of 25) | **INCOMPLETE**: 18 of 44 batches (450 of 1,085 files) ran, all 18 passed, 0 failed; the rest did not fit the 180-minute cap (score9 took until 16:11) |
+| `npm run test:gate` (`--maxWorkers=2`, last) | 361 files / 2,851 tests passed, 0 failed (1 m 30 s) |
+
+Remaining Metronome-only moves without a live adapter: **30** (34 - Camouflage, Mist, Conversion, Growl): 17 Wing Attack, 31 Fury Attack, 81 String Shot, 84 Thundershock, 99 Rage, 100 Teleport (unreachable), 119 Mirror Move, 127 Waterfall, 130 Skull Bash, 134 Kinesis, 141 Leech Life, 170 Mind Reader, 177 Aeroblast, 181 Powder Snow, 199 Lock-On, 221 Sacred Fire, 239 Twister, 267 Nature Power, 268 Charge, 274 Assist, 286 Imprison, 307 Blast Burn, 308 Hydro Cannon, 311 Weather Ball, 331 Bullet Seed, 333 Icicle Spear, 338 Frenzy Plant, 344 Volt Tackle, 346 Water Sport, 354 Psycho Boost. The five mtr9 drops (Waterfall, Twister, Water Sport, Powder Snow, Leech Life) are in that list but are not candidates.
+
+Evidence: `.integration/evidence/mtr11/` (census/ shards, delta-{on,off}.txt, importers/, typecheck.log, lc-growl-*), `.integration/evidence/score9/mtr11/`.
+
+PAPERCUT: the Camouflage commit shipped a typecheck error (`appTrace.ts` `species: species!`, fixed in the Mist commit) and Growl's moved helper left an unused import: no per-commit typecheck is cheap enough (about 5 minutes) to run on each move commit.
+PAPERCUT: `soundEventProbe.py --frames 300` silently drops every SE after frame 300; surrounding labs need `--frames 900`.
+PAPERCUT: the mvs1 direct labs fail for type-changing moves with a Normal user (Camouflage, Conversion); the carrier has to be a Surskit (`mvs1-other-side.json`).
