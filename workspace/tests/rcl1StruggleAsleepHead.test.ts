@@ -20,7 +20,7 @@ function seFrames(lab: string, scene: "on" | "off", after: number): Array<[numbe
     if (advance.frame > total) break;
     const result = collectSoundTick(state.frame + 1, () => tick(state, advance.buttons));
     state = result.result;
-    for (const event of result.events) if (event.kind === "se" && event.id !== 5 && event.frame > after) out.push([event.id, event.frame]);
+    for (const event of result.events) if (event.kind === "se" && event.id !== 5 && event.frame > after) out.push([event.id ?? -1, event.frame]);
   }
   return out;
 }
