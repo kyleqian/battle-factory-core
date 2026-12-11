@@ -2,11 +2,11 @@
  "schema": "issue142-shadow-rows/v1",
  "generated": "tools/integration/issue142ShadowRows.ts",
  "summary": {
-  "rows": 284,
+  "rows": 286,
   "needsFix": 128,
   "wronglyDrawn": 6,
   "alreadyCorrect": 54,
-  "notInWindow": 102,
+  "notInWindow": 104,
   "unresolved": 0,
   "needsFixIds": [
    5,
@@ -11250,6 +11250,64 @@
     "windowKind": "denseWindow",
     "body": "normal",
     "added": "mtr8: Vital_Throw joins the table"
+   }
+  },
+  {
+   "id": 139,
+   "move": "MOVE_POISON_GAS",
+   "orientation": "player",
+   "duration": 245,
+   "activationFrame": 78,
+   "windowStart": 92,
+   "ageOffset": 0,
+   "shadowRow": -14,
+   "inWindow": false,
+   "offsetWindowStartMinusActivation": 14,
+   "drawnRows": [],
+   "partialRows": [],
+   "currentlyDrawn": null,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/poisongas-player-surskit-opponent-onix.json",
+    "activation": "mtr9 (docs/aud251-s11-scoreboard-refresh.md \"mtr9\"): idle lead 14 before the dense window",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "mtr9: Move_Poison_Gas joins the table"
+   }
+  },
+  {
+   "id": 139,
+   "move": "MOVE_POISON_GAS",
+   "orientation": "opponent",
+   "duration": 245,
+   "activationFrame": 82,
+   "windowStart": 96,
+   "ageOffset": 0,
+   "shadowRow": -14,
+   "inWindow": false,
+   "offsetWindowStartMinusActivation": 14,
+   "drawnRows": [],
+   "partialRows": [],
+   "currentlyDrawn": null,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/poisongas-opponent-surskit-player-onix.json",
+    "activation": "mtr9 (docs/aud251-s11-scoreboard-refresh.md \"mtr9\"): idle lead 14 before the dense window",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "mtr9: Move_Poison_Gas joins the table"
    }
   }
  ]

@@ -903,6 +903,7 @@ import {
 import { vineWhipAtAge, VINE_WHIP_IDLE_LEAD_ROWS, type VineWhipState } from "./vineWhip.ts";
 import { armThrustAtAge, ARM_THRUST_IDLE_LEAD_ROWS, type ArmThrustState } from "./armThrust.ts";
 import { vitalThrowAtAge, VITAL_THROW_IDLE_LEAD_ROWS, type VitalThrowState } from "./vitalThrow.ts";
+import { poisonGasAtRow, type PoisonGasState } from "./poisonGas.ts";
 import { scratchAtAge, SCRATCH_IDLE_LEAD_ROWS, type ScratchState } from "./scratch.ts";
 import {
   cometPunchAtAge,
@@ -4384,6 +4385,14 @@ export interface SceneOnVineWhipConfig {
 }
 
 /** mtr8: Arm Thrust (292), a METRONOME-only body made live. */
+/** mtr9: Poison Gas (139), a METRONOME-only body made live. */
+export interface SceneOnPoisonGasConfig {
+  readonly move: "POISON_GAS";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+}
+
 export interface SceneOnVitalThrowConfig {
   readonly move: "VITAL_THROW";
   readonly attacker: SceneOnPresentationBattler;
@@ -4785,6 +4794,7 @@ export type SceneOnMoveConfig =
   | SceneOnVineWhipConfig
   | SceneOnArmThrustConfig
   | SceneOnVitalThrowConfig
+  | SceneOnPoisonGasConfig
   | SceneOnSharpenConfig
   | SceneOnMeditateConfig
   | SceneOnSlackOffConfig
@@ -6141,6 +6151,27 @@ export function sceneOnArmThrustView(state: SceneOnMovePresentationState): Scene
   return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...armThrustAtAge(state.age + ARM_THRUST_IDLE_LEAD_ROWS, state.config.attacker.geometry.side, state.config.moveTurn) };
 }
 
+/** mtr9: Poison Gas (139), a METRONOME-only body made live. */
+export interface SceneOnPoisonGasView extends PoisonGasState {
+  readonly age: number;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+}
+
+export function sceneOnPoisonGasView(state: SceneOnMovePresentationState): SceneOnPoisonGasView {
+  if (state.config.move !== "POISON_GAS") throw new Error(`expected POISON_GAS presentation, got ${state.config.move}`);
+  const { attacker, target } = state.config;
+  return {
+    age: state.age, attacker, target,
+    ...poisonGasAtRow(state.age, {
+      attackerSide: attacker.geometry.side,
+      attacker: { x: attacker.geometry.battlePositionCenter.x, y: attacker.geometry.animationCenter.y },
+      target: { x: target.geometry.battlePositionCenter.x, y: target.geometry.battlePositionCenter.y },
+      targetBgPriority: target.geometry.side === "opponent" ? 1 : 2,
+    }),
+  };
+}
+
 /** mtr8: Vital Throw (292 -> 233), a METRONOME-only body made live. */
 export interface SceneOnVitalThrowView extends VitalThrowState {
   readonly age: number;
@@ -7094,6 +7125,7 @@ export function createSceneOnMovePresentation<
   | SceneOnVineWhipConfig
   | SceneOnArmThrustConfig
   | SceneOnVitalThrowConfig
+  | SceneOnPoisonGasConfig
   | SceneOnSharpenConfig
   | SceneOnMeditateConfig
   | SceneOnSlackOffConfig
