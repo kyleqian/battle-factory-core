@@ -11471,7 +11471,8 @@ export function createBattleResolutionPresentation(
             : input.confirmHandoff!.forced === "struggle"
               ? {
                 forced: (() => {
-                  const holdTotal = struggleOpensResolution(events) ? (input.beforeRules.rulesContext.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 ? NO_MOVES_DISMISS_HOLD_OFF_FRAMES : NO_MOVES_DISMISS_HOLD_FRAMES
+                  const sceneOff = (input.beforeRules.rulesContext.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0;
+                  const holdTotal = struggleOpensResolution(events) ? struggleTurnAsleepHeadHold(events, sceneOff) ?? (sceneOff ? NO_MOVES_DISMISS_HOLD_OFF_FRAMES : NO_MOVES_DISMISS_HOLD_FRAMES)
                     : NO_MOVES_OTHER_FIRST_ACTION_HOLD_FRAMES;
                   return Object.freeze({ kind: "struggle" as const, holdRemaining: holdTotal, holdTotal, waitCursorAge: input.confirmHandoff!.forcedWaitCursorAge ?? 0 });
                 })(),
@@ -11499,6 +11500,19 @@ export function struggleOpensResolution(events: readonly BattleKernelSemanticEve
     if (event.payload.kind === "message" && event.payload.messageId === "STRINGID_USEDMOVE") return event.payload.actionSnapshot === undefined || event.payload.actionSnapshot.currentMove === MOVE_STRUGGLE_ID;
   }
   return true;
+}
+/**
+ * rcl1 (ROM labs rcl1-strug-rest-{on,off}; T2Q s8373 d45 / d46, T2J s4456 d48-50, T2C s3753 d55, Scene ON +6..+9, OFF +4..+7): the other side's asleep head
+ * (`BattleScript_MoveUsedIsAsleep`, no used print) opens a Struggle turn, so `struggleOpensResolution` (the first used print is the Struggle) gave it the Struggle's
+ * own dismiss hold. The ROM runs that battler's attackcanceler first and prints on its row u after the box, as on a plain turn: the hold is the plain asleep head's
+ * (`turnOpensWithAsleepPrintHold`: Scene ON u - 2, OFF u - 1), every row of the turn then ROM-exact (lab u = 2: SE 197 ON +9 -> 0, Struggle SE 13 OFF +7 -> 0).
+ */
+function struggleTurnAsleepHeadHold(events: readonly BattleKernelSemanticEvent[], sceneOff: boolean): number | null {
+  const first = events.find((event) => event.payload.kind !== "set-battler-status-data");
+  if (first?.payload.kind !== "message" || first.payload.messageId !== "STRINGID_PKMNFASTASLEEP") return null;
+  const u = first.provenance?.instructionExecution;
+  if (u === undefined || u < USED_MOVE_LEAD_MIN_U || u > USED_MOVE_LEAD_MAX_U) return null;
+  return sceneOff ? u - 1 : u - USED_MOVE_LEAD_MIN_U;
 }
 /**
  * pic9: Cmd_hpthresholds2 (battle_script_commands.c:6286-6306), the hpScale of STRINGID_RETURNMON's player branch
