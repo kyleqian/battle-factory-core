@@ -14,8 +14,10 @@ const { labBackedStage } = (await import(/* @vite-ignore */ appTracePath)) as {
 };
 
 // Camouflage (a Surskit user: a Normal type fails against the lab's environment): its SE_M_FAINT_ATTACK row, the "changed type" print, then the foe's Tackle SEs (139 / 13), with the engine seed that reproduces the ROM's damage.
-const MOVES: readonly { name: string; ids: readonly number[]; seeds: Readonly<Record<"player" | "opp", number>> }[] = [
-  { name: "camouflage", ids: [190, 139, 13], seeds: { player: 3, opp: 0 } },
+const MOVES: readonly { name: string; ids: readonly number[]; rows: number; seeds: Readonly<Record<"player" | "opp", number>> }[] = [
+  { name: "camouflage", ids: [190, 139, 13], rows: 3, seeds: { player: 3, opp: 0 } },
+  // Mist: the fifteen looped SE_M_MIST rows (wait 20), then the foe's Tackle SEs (139 / 13); labCompare.sh --match-damage reads every print and SE row of both labs at +0 (SUMMARY exact 17, PRINTS exact 3).
+  { name: "mist", ids: [168, 139, 13], rows: 17, seeds: { player: 0, opp: 0 } },
 ];
 
 function engineRows(lab: string, ids: readonly number[], seed: number): string[] {
@@ -32,12 +34,12 @@ function engineRows(lab: string, ids: readonly number[], seed: number): string[]
   return out;
 }
 
-describe.each(MOVES)("mtr11 $name: the surrounding timing lab", ({ name, ids, seeds }) => {
+describe.each(MOVES)("mtr11 $name: the surrounding timing lab", ({ name, ids, rows, seeds }) => {
   it.each(["player", "opp"] as const)("%s: every SE row is the ROM's frame and pan", (side) => {
     const lab = `mtr11-${name}-next-${side}-on`;
     const rom = JSON.parse(readFileSync(new URL(`../tools/audio/fixtures/${lab}.json`, import.meta.url), "utf8")) as { events: { frame: number; kind: string; id: number | null; pan: number | null }[] };
-    const romRows = rom.events.filter((e) => e.kind === "se" && e.id !== null && ids.includes(e.id)).map((e) => `${e.frame}:${e.id}:${e.pan}`).slice(0, 3);
-    expect(romRows.length).toBe(3);
-    expect(engineRows(lab, ids, seeds[side]).slice(0, 3)).toEqual(romRows);
+    const romRows = rom.events.filter((e) => e.kind === "se" && e.id !== null && ids.includes(e.id)).map((e) => `${e.frame}:${e.id}:${e.pan}`).slice(0, rows);
+    expect(romRows.length).toBe(rows);
+    expect(engineRows(lab, ids, seeds[side]).slice(0, rows)).toEqual(romRows);
   }, 120000);
 });

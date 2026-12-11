@@ -894,6 +894,7 @@ import { doomDesireAtDisplayAge, type DoomDesireState } from "./doomDesire.ts";
 import { constrictAtAge, CONSTRICT_IDLE_LEAD_ROWS, type ConstrictState } from "./constrict.ts";
 import { slackOffAtAge, type SlackOffState } from "./slackOff.ts";
 import { splashAtAge, type SplashState } from "./splash.ts";
+import { mistAtRow, type MistState } from "./mist.ts";
 import { camouflageAtAge, type CamouflageState } from "./camouflage.ts";
 import { sharpenAtAge, SHARPEN_IDLE_LEAD_ROWS, type SharpenState } from "./sharpen.ts";
 import {
@@ -4396,6 +4397,14 @@ export interface SceneOnCamouflageConfig {
   readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
 }
 
+/** mtr11: Mist (54), a METRONOME-only body made live. */
+export interface SceneOnMistConfig {
+  readonly move: "MIST";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+}
+
 /** mtr6: Vine Whip (22), a METRONOME-only body made live. */
 export interface SceneOnVineWhipConfig {
   readonly move: "VINE_WHIP";
@@ -4819,6 +4828,7 @@ export type SceneOnMoveConfig =
   | SceneOnMeditateConfig
   | SceneOnSlackOffConfig
   | SceneOnSplashConfig
+  | SceneOnMistConfig
   | SceneOnCamouflageConfig
   | SceneOnCometPunchConfig
   | SceneOnCrabHammerConfig
@@ -6228,6 +6238,17 @@ export function sceneOnCamouflageView(state: SceneOnMovePresentationState): Scen
   return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...camouflageAtAge(state.age) };
 }
 
+export interface SceneOnMistView extends MistState {
+  readonly age: number;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+}
+
+export function sceneOnMistView(state: SceneOnMovePresentationState): SceneOnMistView {
+  if (state.config.move !== "MIST") throw new Error(`expected MIST presentation, got ${state.config.move}`);
+  return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...mistAtRow(state.age, { attackerSide: state.config.attacker.geometry.side, attacker: { x: state.config.attacker.geometry.battlePositionCenter.x, y: state.config.attacker.geometry.battlePositionCenter.y }, attackerBgPriority: state.config.attacker.geometry.side === "opponent" ? 1 : 2 }) };
+}
+
 export interface SceneOnVineWhipView extends VineWhipState {
   readonly age: number;
   readonly attacker: SceneOnPresentationBattler;
@@ -7174,6 +7195,7 @@ export function createSceneOnMovePresentation<
   | SceneOnMeditateConfig
   | SceneOnSlackOffConfig
   | SceneOnSplashConfig
+  | SceneOnMistConfig
   | SceneOnCamouflageConfig
   | SceneOnCometPunchConfig
   | SceneOnCrabHammerConfig

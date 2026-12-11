@@ -317,6 +317,8 @@ export const LIVE_MOVE_ANIMATION_IDS = Object.freeze([
   96,
   // mtr10: Splash 150 (the attacker's three affine hops, AnimTask_Splash; METRONOME-only, outside the Factory catalogue).
   150,
+  // mtr11: Mist 54 (seven swirling ObjBlend clouds over the attacker's monbg and its white palette cycle; METRONOME-only, outside the Factory catalogue).
+  54,
   // mtr11: Camouflage 293 (the attacker's palette blend and alpha fade out and back in; METRONOME-only, outside the Factory catalogue).
   293,
   // mtr6: Slack Off 303 (the attacker's affine squish with the x2 shake, then the HealingEffect blue stars; METRONOME-only, outside the Factory catalogue).
@@ -1432,6 +1434,7 @@ function liveMoveAnimationDurationOf(
     case 353: return 98; // dd1: Doom Desire use, window [A, E].
     case 96: return request.attacker === 0 ? 118 : 117; // mtr6: Meditate, window [S, E] after 2 idle lead rows.
     case 150: return 114; // mtr10: Splash, window [S, E] after 2 idle lead rows.
+    case 54: return 320; // mtr11: Mist, window [S, E] after 7 idle lead rows.
     case 293: return 139; // mtr11: Camouflage, window [S, E] after 10 idle lead rows.
     case 303: return 110; // mtr6: Slack Off, window [S, E] after 5 idle lead rows.
     case 159: return 288; // mtr6: Sharpen, window [S, E] after 4 idle lead rows.
@@ -2521,6 +2524,7 @@ export function liveMoveAnimationPresentationProven(
     case 96: config = { move: "MEDITATE", attacker, target, fieldProfile, battlerHeight: attackerAnchors.pictureHeight }; break;
     case 303: config = { move: "SLACK_OFF", attacker, target, fieldProfile, healCenter: attackerAnchors.picOffsetPoint, battlerHeight: attackerAnchors.pictureHeight }; break;
     case 150: config = { move: "SPLASH", attacker, target, fieldProfile, battlerHeight: attackerAnchors.pictureHeight }; break;
+    case 54: config = { move: "MIST", attacker, target, fieldProfile }; break;
     case 293: config = { move: "CAMOUFLAGE", attacker, target, fieldProfile }; break;
     case 159: config = { move: "SHARPEN", attacker, target, fieldProfile }; break;
     case 22: config = { move: "VINE_WHIP", attacker, target, fieldProfile }; break;

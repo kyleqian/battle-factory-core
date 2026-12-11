@@ -313,6 +313,17 @@ describe("ROM labs: ours equals the ROM's SE rows", () => {
       expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
     });
   }
+  // mtr11: Mist: the looped SE_M_MIST (wait 20, 15 plays) at the attacker's pan, through the live adapter only.
+  for (const side of ["player", "opp"] as const) {
+    it(`mvs1-mist-${side}-on: fifteen SE_M_MIST on the ROM's frames and pan`, () => {
+      const rom = fixture(`mvs1-mist-${side}-on`);
+      const romRows = seRows(rom.events, [168]);
+      expect(romRows).toHaveLength(15);
+      const ours = seRows(ourLab(rom).events, [168]);
+      expect(rowsOf(ours)).toEqual(rowsOf(romRows));
+      expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
+    });
+  }
   // mtr4: Jumpkick: the live adapter emits the body's own script SEs; the direct lab pins them to the ROM's frames and pans.
   for (const side of ["player", "opp"] as const) {
     it(`mvs1-jumpkick-${side}-on: SE_M_JUMP_KICK and SE_M_COMET_PUNCH on the ROM's frames and pans`, () => {

@@ -1225,6 +1225,7 @@ import {
   sceneOnMeditateView,
   sceneOnSlackOffView,
   sceneOnSplashView,
+  sceneOnMistView,
   sceneOnCamouflageView,
   sceneOnCometPunchView,
   sceneOnThrashView,
@@ -55357,6 +55358,66 @@ export function renderSceneOnMovePresentation(
     } else if (view.eva > 0) {
       drawSpriteSheetBlendedOverFb(fb, attackerArt.tileset, attackerPalette, ax, ay, view.eva, view.evb);
     }
+    return;
+  }
+
+  if (state.config.move === "MIST") {
+    // mtr11: live-field only (METRONOME-only body; no staged acceptance pair). monbg keeps the attacker visible as a BG copy that cycles toward white; the clouds are ObjBlend sprites.
+    if (!liveField) throw new Error("MIST is a live-field presentation");
+    const view = sceneOnMistView(state);
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const idleOf = (b: typeof view.attacker) => b.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(b) : { x2: 0, y2: 0 };
+    const attackerIdle = idleOf(view.attacker);
+    const targetIdle = idleOf(view.target);
+    const tintPacked = mgbaColorFromBgr555(0x7fff);
+    const attackerPalette = blendPaletteToward(attackerArt.palette, {
+      r: tintPacked & 0xff,
+      g: tintPacked >>> 8 & 0xff,
+      b: tintPacked >>> 16 & 0xff,
+    }, view.tint);
+    const mistPalette = smogArt.purpleGasCloud.palette.map((c, i) => i === 8 ? { ...c, r: 255, g: 255, b: 255 } : c);
+    drawTileBg(fb, battleBg.static.tileset, battleBg.static.tilemap, battleBg.palette);
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    const fieldBackdrop = fb.slice();
+    const bgPriority = view.attacker.geometry.side === "opponent" ? 1 : 2;
+    const drawAttacker = () => drawSpriteSheet(
+      fb, attackerArt.tileset, attackerPalette,
+      view.attacker.geometry.spriteCorner.x + attackerIdle.x2,
+      view.attacker.geometry.spriteCorner.y + attackerIdle.y2,
+    );
+    drawAttacker();
+    const monbgBackdrop = fb.slice();
+    // Draw far to near: a BG layer loses to an OBJ of the same priority; the target OBJ sits at priority 2 and a cloud ties it by battler subpriority.
+    const layers: { depth: number; draw: () => void }[] = [
+      { depth: bgPriority * 2 + 1, draw: drawAttacker },
+      {
+        depth: 4,
+        draw: () => drawSpriteSheet(
+          fb, targetArt.tileset, targetArt.palette,
+          view.target.geometry.spriteCorner.x + targetIdle.x2,
+          view.target.geometry.spriteCorner.y + targetIdle.y2,
+        ),
+      },
+    ];
+    for (let i = view.clouds.length - 1; i >= 0; i -= 1) {
+      const cloud = view.clouds[i]!;
+      const tie = cloud.priority === 2 ? (view.attacker.geometry.side === "opponent" ? 0.5 : -0.5) : 0;
+      layers.push({
+        depth: cloud.priority * 2 + tie - i * 1e-6,
+        draw: () => drawSpriteSheetBlendedOverBackdrop(
+          fb, cloud.priority <= bgPriority ? monbgBackdrop : fieldBackdrop,
+          subTileset(smogArt.purpleGasCloud.tileset, cloud.frame * 2, 2), mistPalette,
+          cloud.x - 16, cloud.y - 8, 12, 8,
+        ),
+      });
+    }
+    layers.sort((l, r) => r.depth - l.depth);
+    fb.set(fieldBackdrop);
+    for (const layer of layers) layer.draw();
     return;
   }
 

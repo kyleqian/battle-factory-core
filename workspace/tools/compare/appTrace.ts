@@ -1122,7 +1122,7 @@ function carrierAtLevel(level: number, moveId: number, species?: number): Factor
   const hp = stat(carrier.base[0], true);
   return Object.freeze({
     ...rattata,
-    species,
+    species: species!,
     types: carrier.types as unknown as FactoryFullTurnBattlerConfig["types"],
     ability: carrier.ability,
     attack: stat(carrier.base[1]),
@@ -2082,7 +2082,7 @@ function snd3Stages(): Record<string, AppStage> {
 // the move). [move, scenes, kernel seed] (neither move draws on the kernel RNG before its body).
 const MVS1_MOVES: Readonly<Record<string, readonly [move: number, scenes: readonly ("on" | "off")[], seed: number]>> = {
   substitute: [164, ["on", "off"], 1], transform: [144, ["on", "off"], 1],
-  eggbomb: [121, ["on"], 1], bonerush: [198, ["on"], 1], bubble: [145, ["on"], 1], mudsport: [300, ["on"], 1], bide: [117, ["on"], 1], morningsun: [234, ["on"], 1], pound: [1, ["on"], 1], strength: [70, ["on"], 1], tackle: [33, ["on"], 1], cut: [15, ["on"], 1], boneclub: [125, ["on"], 1], hornattack: [30, ["on"], 1], poisonsting: [40, ["on"], 1], poisonpowder: [77, ["on"], 1], jumpkick: [26, ["on"], 1], constrict: [132, ["on"], 1], scratch: [10, ["on"], 1], vinewhip: [22, ["on"], 1], armthrust: [292, ["on"], 1], vitalthrow: [233, ["on"], 1], poisongas: [139, ["on"], 10], sharpen: [159, ["on"], 1], meditate: [96, ["on"], 1], slackoff: [303, ["on"], 1], splash: [150, ["on"], 1], camouflage: [293, ["on"], 1],
+  eggbomb: [121, ["on"], 1], bonerush: [198, ["on"], 1], bubble: [145, ["on"], 1], mudsport: [300, ["on"], 1], bide: [117, ["on"], 1], morningsun: [234, ["on"], 1], pound: [1, ["on"], 1], strength: [70, ["on"], 1], tackle: [33, ["on"], 1], cut: [15, ["on"], 1], boneclub: [125, ["on"], 1], hornattack: [30, ["on"], 1], poisonsting: [40, ["on"], 1], poisonpowder: [77, ["on"], 1], jumpkick: [26, ["on"], 1], constrict: [132, ["on"], 1], scratch: [10, ["on"], 1], vinewhip: [22, ["on"], 1], armthrust: [292, ["on"], 1], vitalthrow: [233, ["on"], 1], poisongas: [139, ["on"], 10], sharpen: [159, ["on"], 1], meditate: [96, ["on"], 1], slackoff: [303, ["on"], 1], splash: [150, ["on"], 1], camouflage: [293, ["on"], 1], mist: [54, ["on"], 1],
 };
 /**
  * mvs1: the player's Lv50 Rattata with METRONOME x4 against a Lv25 Rattata with Seismic Toss x4; the kernel `seed` picks the called move. An engine-only
