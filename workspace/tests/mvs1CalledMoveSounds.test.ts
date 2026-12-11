@@ -302,6 +302,50 @@ describe("ROM labs: ours equals the ROM's SE rows", () => {
       expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
     });
   }
+  // mtr11: Camouflage: SE_M_FAINT_ATTACK at the attacker's pan after the 16-row blend delay, through the live adapter only (the lab's user is a Surskit: a Normal type fails against the lab's environment).
+  for (const side of ["player", "opp"] as const) {
+    it(`mvs1-camouflage-${side}-on: one SE_M_FAINT_ATTACK on the ROM's frame and pan`, () => {
+      const rom = fixture(`mvs1-camouflage-${side}-on`);
+      const romRows = seRows(rom.events, [190]);
+      expect(romRows).toHaveLength(1);
+      const ours = seRows(ourLab(rom).events, [190]);
+      expect(rowsOf(ours)).toEqual(rowsOf(romRows));
+      expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
+    });
+  }
+  // mtr11: Mist: the looped SE_M_MIST (wait 20, 15 plays) at the attacker's pan, through the live adapter only.
+  for (const side of ["player", "opp"] as const) {
+    it(`mvs1-mist-${side}-on: fifteen SE_M_MIST on the ROM's frames and pan`, () => {
+      const rom = fixture(`mvs1-mist-${side}-on`);
+      const romRows = seRows(rom.events, [168]);
+      expect(romRows).toHaveLength(15);
+      const ours = seRows(ourLab(rom).events, [168]);
+      expect(rowsOf(ours)).toEqual(rowsOf(romRows));
+      expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
+    });
+  }
+  // mtr11: Conversion: four SE_M_SWIFT and one SE_M_BARRIER at the attacker's pan, through the live adapter only (the lab's user is a Surskit: a Normal user fails against the lab's environment).
+  for (const side of ["player", "opp"] as const) {
+    it(`mvs1-conversion-${side}-on: four SE_M_SWIFT and one SE_M_BARRIER on the ROM's frames and pans`, () => {
+      const rom = fixture(`mvs1-conversion-${side}-on`);
+      const romRows = seRows(rom.events, [206, 208]);
+      expect(romRows).toHaveLength(5);
+      const ours = seRows(ourLab(rom).events, [206, 208]);
+      expect(rowsOf(ours)).toEqual(rowsOf(romRows));
+      expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
+    });
+  }
+  // mtr11: Growl: the double cry (GROWL_1 / GROWL_2 task rows, cry1CryTasks) leads the battle script's SE_M_STAT_DECREASE; through the live adapter only.
+  for (const side of ["player", "opp"] as const) {
+    it(`mvs1-growl-${side}-on: the SE_M_STAT_DECREASE after the double cry on the ROM's frame and pan`, () => {
+      const rom = fixture(`mvs1-growl-${side}-on`);
+      const romRows = seRows(rom.events, [245]);
+      expect(romRows).toHaveLength(1);
+      const ours = seRows(ourLab(rom).events, [245]);
+      expect(rowsOf(ours)).toEqual(rowsOf(romRows));
+      expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
+    });
+  }
   // mtr4: Jumpkick: the live adapter emits the body's own script SEs; the direct lab pins them to the ROM's frames and pans.
   for (const side of ["player", "opp"] as const) {
     it(`mvs1-jumpkick-${side}-on: SE_M_JUMP_KICK and SE_M_COMET_PUNCH on the ROM's frames and pans`, () => {

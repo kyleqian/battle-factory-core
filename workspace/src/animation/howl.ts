@@ -125,8 +125,16 @@ function noiseWaveAtAge(
   side: HowlSide,
   attackerCoord: Readonly<{ x: number; y: number }>,
 ): HowlNoiseLine[] {
-  const start = wave === 0 ? HOWL_FIRST_WAVE_AGE : HOWL_SECOND_WAVE_AGE;
-  const localAge = age - start;
+  return roarEffectWaveAt(age - (wave === 0 ? HOWL_FIRST_WAVE_AGE : HOWL_SECOND_WAVE_AGE), wave, side, attackerCoord);
+}
+
+/** One RoarEffect wave (three gRoarNoiseLineSpriteTemplate lines) `localAge` rows after its createsprite row. */
+export function roarEffectWaveAt(
+  localAge: number,
+  wave: 0 | 1,
+  side: HowlSide,
+  attackerCoord: Readonly<{ x: number; y: number }>,
+): HowlNoiseLine[] {
   if (localAge < 0 || localAge >= HOWL_NOISE_LINE_LIFETIME) return [];
   const callbackCount = localAge + 1;
   const horizontalDirection = side === "player" ? 1 : -1;

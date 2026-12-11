@@ -1534,7 +1534,7 @@ export const LIVE_MOVE_IDLE_LEAD_ROWS: ReadonlyMap<number, number> = new Map([
   [9, 10], [26, 10], [132, 4], [10, 7], [22, 4], [159, 4], [96, 2], [303, 5], [77, 7],
   [41, 10], [44, 10], [121, 7], [128, 10], [198, 10], [125, 10], [145, 10], [300, 3], [117, 1], [234, 1], [51, 7], [209, 9], [52, 4], [55, 10], [71, 10], [74, 1], [75, 13], [82, 7], [92, 7], [93, 5], [94, 5], [106, 1], [120, 4],
   [53, 18], [124, 4], [136, 1], [146, 13], [153, 4], [158, 4], [184, 4], [188, 4], [204, 4], [207, 7], [225, 6], [232, 4], [247, 5], [248, 5],
-  [269, 10], [282, 6], [294, 1], [299, 10], [305, 7], [325, 8], [334, 1], [337, 6], [339, 4], [342, 7], [343, 1], [347, 3], [292, 8], [233, 8], [139, 14], [150, 2],
+  [269, 10], [282, 6], [294, 1], [299, 10], [305, 7], [325, 8], [334, 1], [337, 6], [339, 4], [342, 7], [343, 1], [347, 3], [292, 8], [233, 8], [139, 14], [150, 2], [45, 4], [160, 9], [54, 7], [293, 10],
 ]);
 
 /**
@@ -1585,7 +1585,7 @@ export const LIVE_MOVE_POST_ROW_SIDES: ReadonlyMap<number, number> = new Map([
 // Charm, Calm Mind, Scary Face. bwf1: Fake Tears 313 joins (trail -1) now that its live window is the ROM's (84 rows, was 87).
 // ztl1: Spikes 191 / Destiny Bond 194 (labs ztl1-spikes / destinybond), Foresight 193 and Feather Dance 297 join; Charm 204, Spikes 191 and Feather Dance 297 are trail 0 (their stats-change / print rows start one row later than the -1 trail's). The other zero-frame ont193 moves stay unknown (0 frames) until measured.
 export const LIVE_MOVE_SCRIPT_TAIL_TRAIL_ROWS: ReadonlyMap<number, number> = new Map([
-  [28, 0], [104, -1], [240, -1], [241, -1], [258, -1], [73, -1], [113, -1], [204, 0], [347, -1], [184, -1], [191, 0], [193, -1], [194, -1], [297, 0], [313, -1], [244, -1], [285, -1], [171, 0], [159, -1], [96, 0], [150, -1],
+  [28, 0], [104, -1], [240, -1], [241, -1], [258, -1], [73, -1], [113, -1], [204, 0], [347, -1], [184, -1], [191, 0], [193, -1], [194, -1], [297, 0], [313, -1], [244, -1], [285, -1], [171, 0], [159, -1], [96, 0], [150, -1], [293, -1], [54, -1], [160, -1], [45, -1],
 ]);
 // iu120: bodies live only after idle98's evidence (base 3dd2b74b9) whose rows it never measured (lead / trail unknown): Struggle
 // (stl109 / sdl119, incl. its doll cells) keeps 0 / 0.

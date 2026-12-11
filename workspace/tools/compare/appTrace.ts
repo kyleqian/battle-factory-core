@@ -30,7 +30,7 @@ import {
 import frontierMonsData from "../../src/data/gen/battle-frontier-mons.json" with { type: "json" };
 import naturesData from "../../src/data/gen/natures.json" with { type: "json" };
 import { readFileSync } from "node:fs";
-import { mvs1OtherSide } from "../integration/mvs1OtherSide.ts";
+import { mvs1Carrier, mvs1OtherSide } from "../integration/mvs1OtherSide.ts";
 import type { PartySelectLabParty } from "../../src/engine/partySelect.ts";
 import { buildLabMon, type LabMon } from "./labMon.ts";
 import { createFactoryCorpusPartyMember } from "../../src/engine/factoryCorpusParty.ts";
@@ -1088,6 +1088,8 @@ function aud241bStage(
   opponentMoveId = 69,
   rngSeed = 1,
   firstTurn = false,
+  playerSpecies?: number,
+  trainerSpecies?: number,
 ): EngineState {
   return midBattleSwitchStage(state, id, [RATTATA_LV50_BENCH, RATTATA_LV50_BENCH], [105, 105], {
     rngSeed,
@@ -1097,10 +1099,39 @@ function aud241bStage(
     ...(frontierBrain ? { frontierBrain } : {}),
     trainerBench: [RATTATA_LV50_SEISMIC_BENCH, RATTATA_LV50_SEISMIC_BENCH],
     battleScene: scene,
-    player: rattataAtLevel(playerLevel, playerMoveId),
-    trainer: rattataAtLevel(opponentLevel, opponentMoveId),
+    player: carrierAtLevel(playerLevel, playerMoveId, playerSpecies),
+    trainer: carrierAtLevel(opponentLevel, opponentMoveId, trainerSpecies),
     usedMessageHoldFrames: 0,
     sceneOffNoAnimations: scene === "off",
+  });
+}
+
+// mvs1 carriers (mvs1-other-side.json `carriers`): the Rattata config with another species' base stats, types and ability (Surskit: a Normal
+// Camouflage user fails against the lab's Normal environment type).
+const MVS1_CARRIERS: Readonly<Record<number, { base: readonly [hp: number, atk: number, def: number, spa: number, spd: number, spe: number]; types: readonly [string, string]; ability: number }>> = {
+  311: { base: [40, 30, 32, 50, 52, 65], types: ["TYPE_BUG", "TYPE_WATER"], ability: 33 },
+};
+function carrierAtLevel(level: number, moveId: number, species?: number): FactoryFullTurnBattlerConfig {
+  const rattata = rattataAtLevel(level, moveId);
+  const carrier = species === undefined ? undefined : MVS1_CARRIERS[species];
+  if (carrier === undefined) return rattata;
+  const stat = (base: number, hp = false): number => {
+    const raw = Math.floor(((2 * base + 31) * level) / 100);
+    return hp ? raw + level + 10 : raw + 5;
+  };
+  const hp = stat(carrier.base[0], true);
+  return Object.freeze({
+    ...rattata,
+    species: species!,
+    types: carrier.types as unknown as FactoryFullTurnBattlerConfig["types"],
+    ability: carrier.ability,
+    attack: stat(carrier.base[1]),
+    defense: stat(carrier.base[2]),
+    spAttack: stat(carrier.base[3]),
+    spDefense: stat(carrier.base[4]),
+    speed: stat(carrier.base[5]),
+    hp,
+    maxHp: hp,
   });
 }
 
@@ -2051,7 +2082,7 @@ function snd3Stages(): Record<string, AppStage> {
 // the move). [move, scenes, kernel seed] (neither move draws on the kernel RNG before its body).
 const MVS1_MOVES: Readonly<Record<string, readonly [move: number, scenes: readonly ("on" | "off")[], seed: number]>> = {
   substitute: [164, ["on", "off"], 1], transform: [144, ["on", "off"], 1],
-  eggbomb: [121, ["on"], 1], bonerush: [198, ["on"], 1], bubble: [145, ["on"], 1], mudsport: [300, ["on"], 1], bide: [117, ["on"], 1], morningsun: [234, ["on"], 1], pound: [1, ["on"], 1], strength: [70, ["on"], 1], tackle: [33, ["on"], 1], cut: [15, ["on"], 1], boneclub: [125, ["on"], 1], hornattack: [30, ["on"], 1], poisonsting: [40, ["on"], 1], poisonpowder: [77, ["on"], 1], jumpkick: [26, ["on"], 1], constrict: [132, ["on"], 1], scratch: [10, ["on"], 1], vinewhip: [22, ["on"], 1], armthrust: [292, ["on"], 1], vitalthrow: [233, ["on"], 1], poisongas: [139, ["on"], 10], sharpen: [159, ["on"], 1], meditate: [96, ["on"], 1], slackoff: [303, ["on"], 1], splash: [150, ["on"], 1],
+  eggbomb: [121, ["on"], 1], bonerush: [198, ["on"], 1], bubble: [145, ["on"], 1], mudsport: [300, ["on"], 1], bide: [117, ["on"], 1], morningsun: [234, ["on"], 1], pound: [1, ["on"], 1], strength: [70, ["on"], 1], tackle: [33, ["on"], 1], cut: [15, ["on"], 1], boneclub: [125, ["on"], 1], hornattack: [30, ["on"], 1], poisonsting: [40, ["on"], 1], poisonpowder: [77, ["on"], 1], jumpkick: [26, ["on"], 1], constrict: [132, ["on"], 1], scratch: [10, ["on"], 1], vinewhip: [22, ["on"], 1], armthrust: [292, ["on"], 1], vitalthrow: [233, ["on"], 1], poisongas: [139, ["on"], 10], sharpen: [159, ["on"], 1], meditate: [96, ["on"], 1], slackoff: [303, ["on"], 1], splash: [150, ["on"], 1], camouflage: [293, ["on"], 1], mist: [54, ["on"], 1], conversion: [160, ["on"], 1], growl: [45, ["on"], 1],
 };
 /**
  * mvs1: the player's Lv50 Rattata with METRONOME x4 against a Lv25 Rattata with Seismic Toss x4; the kernel `seed` picks the called move. An engine-only
@@ -2070,8 +2101,9 @@ function mvs1Stages(): Record<string, AppStage> {
   for (const [name, [move, scenes, seed]] of Object.entries(MVS1_MOVES)) {
     for (const scene of scenes) {
       const { move: other, level: foeLevel } = mvs1OtherSide(name, move);
-      stages[`mvs1-${name}-player-${scene}`] = (state) => aud241bStage(state, `mvs1-${name}-player-${scene}`, scene, 50, foeLevel, move, undefined, false, other, seed);
-      stages[`mvs1-${name}-opp-${scene}`] = (state) => aud241bStage(state, `mvs1-${name}-opp-${scene}`, scene, foeLevel, 50, other, undefined, false, move, seed);
+      const carrier = mvs1Carrier(name);
+      stages[`mvs1-${name}-player-${scene}`] = (state) => aud241bStage(state, `mvs1-${name}-player-${scene}`, scene, 50, foeLevel, move, undefined, false, other, seed, false, carrier);
+      stages[`mvs1-${name}-opp-${scene}`] = (state) => aud241bStage(state, `mvs1-${name}-opp-${scene}`, scene, foeLevel, 50, other, undefined, false, move, seed, false, undefined, carrier);
     }
   }
   return stages;

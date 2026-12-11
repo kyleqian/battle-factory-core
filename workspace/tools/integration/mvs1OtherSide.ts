@@ -14,3 +14,8 @@ export function mvs1OtherSide(
   const derived = priorityOf(move) < otherSide.samePriorityBelow ? move : otherSide.default.move;
   return { move: exception.move ?? derived, level: exception.level ?? otherSide.default.level };
 }
+
+/** The species of the side using the move when a Normal-type Rattata cannot (Camouflage fails against a Normal environment type), else undefined. */
+export function mvs1Carrier(name: string): number | undefined {
+  return (otherSide as { carriers?: Readonly<Record<string, number>> }).carriers?.[name];
+}

@@ -1225,6 +1225,10 @@ import {
   sceneOnMeditateView,
   sceneOnSlackOffView,
   sceneOnSplashView,
+  sceneOnGrowlView,
+  sceneOnConversionView,
+  sceneOnMistView,
+  sceneOnCamouflageView,
   sceneOnCometPunchView,
   sceneOnThrashView,
   sceneOnThrashDisplayedTargetOffset,
@@ -55320,6 +55324,184 @@ export function renderSceneOnMovePresentation(
     } else {
       drawAttacker();
       drawTarget();
+    }
+    return;
+  }
+
+  if (state.config.move === "CAMOUFLAGE") {
+    // mtr11: live-field only (METRONOME-only body; no staged acceptance pair). The attacker is a BG layer alpha-blended over what is behind it.
+    if (!liveField) throw new Error("CAMOUFLAGE is a live-field presentation");
+    const view = sceneOnCamouflageView(state);
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const idleOf = (b: typeof view.attacker) => b.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(b) : { x2: 0, y2: 0 };
+    const attackerIdle = idleOf(view.attacker);
+    const targetIdle = idleOf(view.target);
+    const tintPacked = mgbaColorFromBgr555(0x7fff);
+    const attackerPalette = blendPaletteToward(attackerArt.palette, {
+      r: tintPacked & 0xff,
+      g: tintPacked >>> 8 & 0xff,
+      b: tintPacked >>> 16 & 0xff,
+    }, view.tint);
+    drawTileBg(fb, battleBg.static.tileset, battleBg.static.tilemap, battleBg.palette);
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    drawSpriteSheet(
+      fb, targetArt.tileset, targetArt.palette,
+      view.target.geometry.spriteCorner.x + targetIdle.x2,
+      view.target.geometry.spriteCorner.y + targetIdle.y2,
+    );
+    const ax = view.attacker.geometry.spriteCorner.x + attackerIdle.x2;
+    const ay = view.attacker.geometry.spriteCorner.y + attackerIdle.y2;
+    if (view.eva >= 16) {
+      drawSpriteSheet(fb, attackerArt.tileset, attackerPalette, ax, ay);
+    } else if (view.eva > 0) {
+      drawSpriteSheetBlendedOverFb(fb, attackerArt.tileset, attackerPalette, ax, ay, view.eva, view.evb);
+    }
+    return;
+  }
+
+  if (state.config.move === "MIST") {
+    // mtr11: live-field only (METRONOME-only body; no staged acceptance pair). monbg keeps the attacker visible as a BG copy that cycles toward white; the clouds are ObjBlend sprites.
+    if (!liveField) throw new Error("MIST is a live-field presentation");
+    const view = sceneOnMistView(state);
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const idleOf = (b: typeof view.attacker) => b.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(b) : { x2: 0, y2: 0 };
+    const attackerIdle = idleOf(view.attacker);
+    const targetIdle = idleOf(view.target);
+    const tintPacked = mgbaColorFromBgr555(0x7fff);
+    const attackerPalette = blendPaletteToward(attackerArt.palette, {
+      r: tintPacked & 0xff,
+      g: tintPacked >>> 8 & 0xff,
+      b: tintPacked >>> 16 & 0xff,
+    }, view.tint);
+    const mistPalette = smogArt.purpleGasCloud.palette.map((c, i) => i === 8 ? { ...c, r: 255, g: 255, b: 255 } : c);
+    drawTileBg(fb, battleBg.static.tileset, battleBg.static.tilemap, battleBg.palette);
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    const fieldBackdrop = fb.slice();
+    const bgPriority = view.attacker.geometry.side === "opponent" ? 1 : 2;
+    const drawAttacker = () => drawSpriteSheet(
+      fb, attackerArt.tileset, attackerPalette,
+      view.attacker.geometry.spriteCorner.x + attackerIdle.x2,
+      view.attacker.geometry.spriteCorner.y + attackerIdle.y2,
+    );
+    drawAttacker();
+    const monbgBackdrop = fb.slice();
+    // Draw far to near: a BG layer loses to an OBJ of the same priority; the target OBJ sits at priority 2 and a cloud ties it by battler subpriority.
+    const layers: { depth: number; draw: () => void }[] = [
+      { depth: bgPriority * 2 + 1, draw: drawAttacker },
+      {
+        depth: 4,
+        draw: () => drawSpriteSheet(
+          fb, targetArt.tileset, targetArt.palette,
+          view.target.geometry.spriteCorner.x + targetIdle.x2,
+          view.target.geometry.spriteCorner.y + targetIdle.y2,
+        ),
+      },
+    ];
+    for (let i = view.clouds.length - 1; i >= 0; i -= 1) {
+      const cloud = view.clouds[i]!;
+      const tie = cloud.priority === 2 ? (view.attacker.geometry.side === "opponent" ? 0.5 : -0.5) : 0;
+      layers.push({
+        depth: cloud.priority * 2 + tie - i * 1e-6,
+        draw: () => drawSpriteSheetBlendedOverBackdrop(
+          fb, cloud.priority <= bgPriority ? monbgBackdrop : fieldBackdrop,
+          subTileset(smogArt.purpleGasCloud.tileset, cloud.frame * 2, 2), mistPalette,
+          cloud.x - 16, cloud.y - 8, 12, 8,
+        ),
+      });
+    }
+    layers.sort((l, r) => r.depth - l.depth);
+    fb.set(fieldBackdrop);
+    for (const layer of layers) layer.draw();
+    return;
+  }
+
+  if (state.config.move === "CONVERSION") {
+    // mtr11: live-field only (METRONOME-only body; no staged acceptance pair). monbg keeps the attacker visible as a BG copy; the tiles are ObjBlend sprites over it.
+    if (!liveField) throw new Error("CONVERSION is a live-field presentation");
+    const view = sceneOnConversionView(state);
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const idleOf = (b: typeof view.attacker) => b.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(b) : { x2: 0, y2: 0 };
+    const attackerIdle = idleOf(view.attacker);
+    const targetIdle = idleOf(view.target);
+    const sheet = approxScriptSheet("conversion");
+    const flashPacked = mgbaColorFromBgr555(0x37ff);
+    const tilePalette = blendPaletteToward(sheet.palette, {
+      r: flashPacked & 0xff,
+      g: flashPacked >>> 8 & 0xff,
+      b: flashPacked >>> 16 & 0xff,
+    }, view.flash);
+    drawTileBg(fb, battleBg.static.tileset, battleBg.static.tilemap, battleBg.palette);
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    drawSpriteSheet(
+      fb, attackerArt.tileset, attackerArt.palette,
+      view.attacker.geometry.spriteCorner.x + attackerIdle.x2,
+      view.attacker.geometry.spriteCorner.y + attackerIdle.y2,
+    );
+    drawSpriteSheet(
+      fb, targetArt.tileset, targetArt.palette,
+      view.target.geometry.spriteCorner.x + targetIdle.x2,
+      view.target.geometry.spriteCorner.y + targetIdle.y2,
+    );
+    for (const sprite of view.sprites) {
+      drawSpriteSheetAffineStretchBlendedOverFb(
+        fb, subTileset(sheet.tileset, sprite.tile, 1), tilePalette, sprite.x - 4, sprite.y - 4, 128, 128,
+        view.eva, 16 - view.eva, true, "live",
+      );
+    }
+    return;
+  }
+
+  if (state.config.move === "GROWL") {
+    // mtr11: live-field only (METRONOME-only body; no staged acceptance pair). RoarEffect's noise lines (Howl / Roar's) and the target's ShakeMon2.
+    if (!liveField) throw new Error("GROWL is a live-field presentation");
+    const view = sceneOnGrowlView(state);
+    // RunTasks writes software sprite state after BuildOamBuffer: the effect sprites lag by one age.
+    const displayed = sceneOnGrowlView({ ...state, age: state.age - 1 });
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const idleOf = (b: typeof view.attacker) => b.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(b) : { x2: 0, y2: 0 };
+    const attackerIdle = idleOf(view.attacker);
+    const targetIdle = idleOf(view.target);
+    drawTileBg(fb, battleBg.static.tileset, battleBg.static.tilemap, battleBg.palette);
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    const drawAttacker = () => drawSpriteSheet(
+      fb, attackerArt.tileset, attackerArt.palette,
+      view.attacker.geometry.spriteCorner.x + attackerIdle.x2,
+      view.attacker.geometry.spriteCorner.y + attackerIdle.y2,
+    );
+    const drawTarget = () => drawSpriteSheet(
+      fb, targetArt.tileset, targetArt.palette,
+      view.target.geometry.spriteCorner.x + (view.targetX2 ?? targetIdle.x2),
+      view.target.geometry.spriteCorner.y + targetIdle.y2,
+    );
+    if (view.attacker.geometry.side === "player") {
+      drawTarget();
+      drawAttacker();
+    } else {
+      drawAttacker();
+      drawTarget();
+    }
+    // The newest allocation (line 2) is the lowest hardware OBJ index, so it paints last.
+    for (const line of displayed.noiseLines) {
+      drawSpriteSheetFlipped(
+        fb, subTileset(howlArt.noiseLine.tileset, line.frame * 4, 4), howlArt.noiseLine.palette,
+        line.centerX - 16, line.centerY - 16, line.hFlip, line.vFlip,
+      );
     }
     return;
   }
