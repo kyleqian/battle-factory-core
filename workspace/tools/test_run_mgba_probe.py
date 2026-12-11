@@ -10,6 +10,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 import importlib.util
@@ -136,6 +137,76 @@ class RunMgbaProbeTests(unittest.TestCase):
 
             self.assertEqual(result.returncode, 2)
             self.assertFalse(marker.exists())
+
+    def wrapper_run(self, *argv: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [sys.executable, str(WRAPPER), *argv],
+            capture_output=True, check=False, text=True, timeout=20,
+        )
+
+    def test_force_overwrites_existing_output_and_usage_names_it(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            output = Path(temp_dir) / "result.json"
+            output.write_text('{"stale":true}')
+            code = "import pathlib, sys; pathlib.Path(sys.argv[1]).write_text('{\"fresh\":true}')"
+            refused = self.wrapper_run(str(output), "--", sys.executable, "-c", code, str(output))
+            self.assertEqual(refused.returncode, 2)
+            self.assertIn("--force", refused.stderr)
+            self.assertEqual(json.loads(output.read_text()), {"stale": True})
+
+            forced = self.wrapper_run("--force", str(output), "--", sys.executable, "-c", code, str(output))
+            self.assertEqual(forced.returncode, 0, forced.stderr)
+            self.assertEqual(json.loads(output.read_text()), {"fresh": True})
+        self.assertIn("--force", self.wrapper_run("--help").stdout)
+
+    def test_force_does_not_accept_a_probe_that_wrote_nothing(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            output = Path(temp_dir) / "result.json"
+            output.write_text('{"stale":true}')
+            result = self.wrapper_run("--force", str(output), "--", sys.executable, "-c", "pass")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertFalse(output.exists())
+
+    def test_timeout_kills_the_probe_process_group(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            output = Path(temp_dir) / "result.json"
+            child_pid = Path(temp_dir) / "child.pid"
+            code = (
+                "import pathlib, subprocess, sys, time\n"
+                "c = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])\n"
+                "pathlib.Path(sys.argv[1]).write_text(str(c.pid))\n"
+                "pathlib.Path(sys.argv[2]).write_text('{}')\n"
+                "time.sleep(60)\n"
+            )
+            result = self.wrapper_run(
+                "--timeout", "1", str(output), "--",
+                sys.executable, "-c", code, str(child_pid), str(output),
+            )
+            self.assertEqual(result.returncode, 124, result.stderr)
+            self.assertIn("timed out after 1s", result.stderr)
+            self.assertIn("result.json.log", result.stderr)
+            pid = int(child_pid.read_text())
+            for _ in range(50):
+                try:
+                    os.kill(pid, 0)
+                except ProcessLookupError:
+                    break
+                time.sleep(0.1)
+            else:
+                os.kill(pid, signal.SIGKILL)
+                self.fail("the probe's child outlived --timeout")
+
+    def test_timeout_does_not_disturb_a_probe_that_finishes_in_time(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            output = Path(temp_dir) / "result.json"
+            code = "import pathlib, sys; pathlib.Path(sys.argv[1]).write_text('{}')"
+            result = self.wrapper_run("--timeout", "30", str(output), "--", sys.executable, "-c", code, str(output))
+            self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_timeout_must_be_positive(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            result = self.wrapper_run("--timeout", "0", str(Path(temp_dir) / "o.json"), "--", sys.executable, "-c", "pass")
+            self.assertEqual(result.returncode, 2)
 
     def test_bounds_debug_log_and_retains_its_tail(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:

@@ -21,6 +21,9 @@ opponent controller reply gBattleBufferB[1][0..3]) before the window runs.
 (soundCensusRomReplay.ts `decisions`) by menu state until gBattleOutcome != 0 (or --frames N, or the no-progress watchdog, which aborts with a state dump), at full speed with no sound hooks. The result's `drive` key
 carries the executed run-length segments, per-decision ROM anchors, the ROM state timeline and the stop reason; --drive-out FILE also writes the request with trace.segments = the executed segments (the frozen,
 open-loop trace for romStateTimeline.py / a sound pass of `lab`).
+--frames N caps the logged window: every frame after it is NOT run, so a sound later in the lab is silently absent from the log. The result's `cut` key records it:
+{"frames": N or null, "stillRunning": bool, "remainingFrames": scheduled frames left unrun (null under --drive)}; stillRunning true means N cut a lab that had more frames to play,
+and the probe prints one `soundEventProbe: WARNING` line to stderr (under run-mgba-probe.py that line lands in OUT.json.log). Without --frames, `cut.frames` is null (--drive: its own cap).
 --profile selects the Scene ON (default) or Scene OFF oracle bootstrap.
 --fast is the hybrid mode: frames run at full speed and a frame is re-stepped (from the
 saved pre-frame state) only when the m4a RAM signature changed during it. Plain stepping
@@ -211,6 +214,20 @@ def drive_lab(oracle, funcs, decisions, cap=None, lab=None):
             "segments": romDecisionDriver.rle(frames), "anchors": driver.anchors, "timeline": timeline, "outcome": oracle.read_u8(sym["gBattleOutcome"]),
             "transitions": driver.trace, "lastObs": {k: v for k, v in obs.items() if k != "sig"},
             **({} if lab is None else {"wide": wide, "finalWide": wide_state(oracle, lab)})}
+
+
+def cut_record(limit, remaining):
+    """The `cut` result key: the frame limit and whether it stopped a lab that still had frames to run."""
+    return {"frames": limit, "stillRunning": bool(remaining), "remainingFrames": remaining}
+
+
+def cut_warning(cut, label):
+    """One stderr line when --frames cut a running lab, else None."""
+    if not cut["stillRunning"] or cut["frames"] is None:
+        return None
+    left = "" if cut["remainingFrames"] is None else f" ({cut['remainingFrames']} scheduled frames never ran)"
+    return (f"soundEventProbe: WARNING: --frames {cut['frames']} cut {label} while it was still running{left}; "
+            "sounds after that frame are missing from the log (raise --frames)")
 
 
 def main():
@@ -504,6 +521,15 @@ def main():
             else:
                 advance(seg.get("buttons", []))
             done += 1
+    if drive_result is not None:
+        cut = {"frames": frames_cap, "stillRunning": drive_result["stop"] == "frame-cap", "remainingFrames": None}
+        if cut["stillRunning"] and frames_cap is None:
+            cut["frames"] = DRIVE_FRAME_CAP
+    else:
+        cut = cut_record(frames_cap, sum(seg["frames"] for seg in segments) - done)
+    warning = cut_warning(cut, label)
+    if warning:
+        print(warning, file=sys.stderr)
     if fast:  # the fast path cannot see no-op calls; a no-op that shares a re-stepped frame is dropped too, so the log is "effective rows only"
         events, calls = [e for e in events if not e.get("noop")], [c for c in calls if not c.get("noop")]
     result = {
@@ -511,7 +537,7 @@ def main():
         "hooks": {n: f"0x{oracle.symbols[n]:08x}" for n in hooks}, "mode": "hybrid" if fast else "step",
         "steps": state["steps"], "hybrid": {**{k: state[k] for k in ("fast", "restepped", "state_mismatch")}, "mismatches": mismatches},
         "seconds": round(time.time() - t0, 1), "windowSeconds": round(time.time() - t_window, 1),
-        "events": events, "calls": calls,
+        "events": events, "calls": calls, "cut": cut,
     }
     if replay_trace is not None:
         result["trace"] = replay_trace

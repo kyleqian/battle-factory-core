@@ -6,6 +6,13 @@ after a probe has fully written its JSON result. This wrapper accepts that
 specific exit only when the requested output did not exist before launch and
 the newly written file parses as JSON. Process output goes to a bounded tail
 log by default so emulator debug spew cannot create multi-megabyte artifacts.
+
+  python3 tools/run-mgba-probe.py [--force] [--timeout SECONDS] [--rm-log-on-success] OUT.json -- COMMAND...
+
+An existing OUT.json is refused (exit 2) so a stale file cannot pass as this run's
+result; --force deletes it first and overwrites. --timeout SECONDS (default: none)
+kills the probe's whole process group once that much wall-clock time has passed and
+exits 124 with a "timed out" message and the log path, even if OUT.json exists.
 """
 
 from __future__ import annotations
@@ -17,8 +24,10 @@ from pathlib import Path
 import signal
 import subprocess
 import sys
+import threading
 
 DEFAULT_MAX_LOG_BYTES = 2 * 1024 * 1024
+TIMEOUT_EXIT = 124
 BARE_PYTHON_COMMANDS = frozenset(("python", "python3"))
 MGBA_BINDING_EXTENSION = Path("mgba") / "_pylib.abi3.so"
 
@@ -126,15 +135,32 @@ def run_with_bounded_log(
     log_path: Path,
     max_bytes: int,
     environment: dict[str, str] | None = None,
-) -> int:
+    timeout: float | None = None,
+) -> tuple[int, bool]:
+    """Run command, log its bounded output; returns (returncode, timed_out)."""
     process = subprocess.Popen(
         command,
         env=environment,
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
+        start_new_session=timeout is not None,
     )
     assert process.stdout is not None
+    timed_out = threading.Event()
+    timer = None
+    if timeout is not None:
+
+        def kill_group() -> None:
+            timed_out.set()
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+
+        timer = threading.Timer(timeout, kill_group)
+        timer.daemon = True
+        timer.start()
     tail = bytearray()
     total = 0
     with log_path.open("wb") as log:
@@ -154,7 +180,10 @@ def run_with_bounded_log(
                     f"retaining final {len(tail)} bytes]\n".encode()
                 )
             log.write(tail)
-    return process.wait()
+    returncode = process.wait()
+    if timer is not None:
+        timer.cancel()
+    return returncode, timed_out.is_set()
 
 
 def main() -> int:
@@ -189,6 +218,15 @@ def main() -> int:
         action="store_true",
         help="delete an existing OUTPUT before launching instead of refusing it",
     )
+    parser.add_argument(
+        "--timeout",
+        type=float,
+        metavar="SECONDS",
+        help=(
+            "kill the probe's process group after this much wall-clock time and "
+            f"exit {TIMEOUT_EXIT} (default: no limit)"
+        ),
+    )
     parser.add_argument("output", type=Path, help="JSON file the probe will write")
     parser.add_argument(
         "command",
@@ -204,6 +242,8 @@ def main() -> int:
         parser.error("a probe command is required after OUTPUT and --")
     if args.max_log_bytes < 0:
         parser.error("--max-log-bytes must be >= 0")
+    if args.timeout is not None and args.timeout <= 0:
+        parser.error("--timeout must be > 0")
     if args.mgba_python is not None:
         if not args.mgba_python.is_file() or not os.access(args.mgba_python, os.X_OK):
             parser.error(f"--mgba-python is not an executable file: {args.mgba_python}")
@@ -229,12 +269,20 @@ def main() -> int:
 
     log_path: Path = args.log or output.with_name(f"{output.name}.log")
     log_path.parent.mkdir(parents=True, exist_ok=True)
-    returncode = run_with_bounded_log(
+    returncode, timed_out = run_with_bounded_log(
         command,
         log_path,
         args.max_log_bytes,
         probe_environment(command),
+        args.timeout,
     )
+    if timed_out:
+        print(
+            f"run-mgba-probe: timed out after {args.timeout:g}s; killed the probe's "
+            f"process group; exit {TIMEOUT_EXIT}; log: {log_path}",
+            file=sys.stderr,
+        )
+        return TIMEOUT_EXIT
 
     valid_output = parses_as_json(output)
     status = normalized_status(returncode)

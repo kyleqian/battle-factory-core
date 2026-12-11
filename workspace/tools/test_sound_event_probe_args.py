@@ -45,5 +45,36 @@ class ExtraHooksTest(unittest.TestCase):
             self.probe.extra_hook_names(["--extra-hooks"], {})
 
 
+class CutRecordTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.probe = load_probe()
+
+    def test_cut_while_frames_remain_is_still_running_and_warns_once(self):
+        cut = self.probe.cut_record(300, 120)
+        self.assertEqual(cut, {"frames": 300, "stillRunning": True, "remainingFrames": 120})
+        warning = self.probe.cut_warning(cut, "lab x.json")
+        self.assertIn("--frames 300", warning)
+        self.assertIn("lab x.json", warning)
+        self.assertIn("120 scheduled frames", warning)
+        self.assertNotIn("\n", warning)
+
+    def test_limit_at_or_past_the_schedule_end_is_silent(self):
+        cut = self.probe.cut_record(500, 0)
+        self.assertEqual(cut, {"frames": 500, "stillRunning": False, "remainingFrames": 0})
+        self.assertIsNone(self.probe.cut_warning(cut, "lab"))
+
+    def test_no_limit_never_warns(self):
+        cut = self.probe.cut_record(None, 0)
+        self.assertEqual(cut, {"frames": None, "stillRunning": False, "remainingFrames": 0})
+        self.assertIsNone(self.probe.cut_warning(cut, "lab"))
+
+    def test_drive_cut_has_unknown_remainder_but_still_warns(self):
+        cut = {"frames": 80000, "stillRunning": True, "remainingFrames": None}
+        warning = self.probe.cut_warning(cut, "lab")
+        self.assertIn("--frames 80000", warning)
+        self.assertNotIn("scheduled frames", warning)
+
+
 if __name__ == "__main__":
     unittest.main()
