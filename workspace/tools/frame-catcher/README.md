@@ -18,12 +18,25 @@ tools/frame-catcher/run.sh OUTDIR TRACE.json [TRACE.json ...]
   | tar -x -C DIR` and link `node_modules` into `DIR/workspace`). Default: this workspace.
 - After the picture compare `run.sh` runs the gameplay and text checks ("Gameplay and text checks" below) and puts the gameplay verdict at the top
   of each report.md and in summary.md; `GAMEPLAY=0` leaves them out.
-- `JOBS=N` battles at a time (default 3; each ROM run is one Python process). `KEEP=1` keeps the frame stores (needed by `peek.py`).
+- `JOBS=N` battles at a time (default 3; each ROM run is one Python process). The frame stores stay after the compare (needed by `peek.py` and `RECOMPARE=1`); `KEEP=0` deletes them (`KEEP=1` is the default).
+- `RECOMPARE=1 tools/frame-catcher/run.sh OUTDIR TRACE.json` (fcp3) re-runs only the compare, the gameplay and the text checks on an existing
+  `OUTDIR/<name>/` whose `engine/` and `rom/` both still hold their frame store (`rundir.py stores`); otherwise it runs the full pipeline. Use it
+  after a fix to `compare.py`, `gameplayCompare.py` or `textCompare.py`. Short live game 8a026216 (7946 frames): full run 80 s (engine 24, ROM 45,
+  compare 9, gameplay 3), recompare 12.5 s. The engine and ROM outputs are hard-linked into the new run directory, so the old result is untouched until
+  the new one is in place. `engineStates.mjs` still replays the trace (seconds); it needs `GAME=` the same build as the first run.
+- Disk: the two stores of that game are 12.5 + 13.0 MB (distinct pictures, zlib), ~3.2 KB per frame, so one 60k-frame game costs about 190 MB, a
+  hundred such games about 19 GB. A game whose stores together exceed `KEEP_MAX_MB` (default 400) loses them anyway; for a big batch you will not
+  re-compare, set `KEEP=0`. The rest of a run directory (images, logs, `done.json.log`) is a few MB.
+- Atomic result (fcp3): each trace runs in `OUTDIR/.<name>.tmp.<pid>` and is renamed over `OUTDIR/<name>` only when the run finished (`rundir.py swap`;
+  the old directory is removed after the rename). An interrupted run (SIGTERM / SIGINT / SIGHUP to `run.sh`: every step runs in its own session and is
+  stopped, the temp directory is removed) or a failed engine run / compare leaves the earlier complete `OUTDIR/<name>` as it was, so `liveBatch.sh`'s
+  resume rule (`report.md` + `gameplay.json`) never sees a half-written game. Stale `.<name>.tmp.*` from a hard-killed run (SIGKILL) are removed
+  at the start of the next run of that trace. Kill `run.sh` by its own pid; do not use `pkill`.
 - `CATCHER_WATCH=1` also logs, on each change after a ROM frame, `gAnimScriptActive`, `gAnimVisualTaskCount`, the SE1 / SE2 player
   status, `gBattlescriptCurrInstr`, `gBattleMainFunc` and `gBattleControllerExecFlags` to `rom/watch.json` (hit1,
   `docs/hit1-move-hit-timing.md`: when a move's script falls and its SEs end; tdr1: where a battle's end spends its frames).
 - Writes `OUTDIR/<trace name>/report.md` (the sound timing, then ranked differences with ROM | ours | diff pictures), `findings.json`, `images/`, and
-  `OUTDIR/summary.md` over all traces. Without `KEEP=1` only the differing frames stay on disk.
+  `OUTDIR/summary.md` over all traces. With `KEEP=0` only the differing frames stay on disk.
 
 Make traces to run (the soak's seeded test player plays a fresh challenge; `full` explores menus, switches and cancels,
 `winning-swap` plays to win and swaps):
