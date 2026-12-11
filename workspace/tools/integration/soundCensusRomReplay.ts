@@ -24,6 +24,7 @@
 //   Open Level (opl3, docs/opl3-open-level-rom-replay.md): --level=open (or the environment variable ROM_REPLAY_LEVEL=open) on `request` / `replay` / `compare` /
 //     `native`: the census battle of the seed at Open Level (the deal and the orchestrator's lvlMode, as lsd194Census.ts --level=open), a `level: 100` lab request
 //     (the lab stages frontier.lvlMode 1 and the ROM builds both parties at 100), and the engine battle rebuilt from the ROM at level 100. Absent = Level 50, unchanged.
+import { draftSummaryCompare, parseDraftSummary, romHoldFrames, type EngineDraftSummaryFrames } from "./draftSummaryReplay.ts";
 import { engineScreens, screenOptionBattle, screenOptionStage, screensCompare, type EngineScreenFrames } from "./swapScreenReplay.ts";
 import { censusDeal, censusRentals } from "./censusRound.ts";
 import "../../src/engine/monPicPixelsInstall.ts";
@@ -1297,6 +1298,16 @@ async function roundCompareMode() {
   // rwr2 (opt-in): the engine's own swap-screen timings, measured once, only when a battle's screen extras apply (swapScreenFrames.ts plays a session to a swap screen)
   const screenFrames: EngineScreenFrames | null = (engine.battles as any[]).some((b) => b.screens?.summary?.applies === true || b.screens?.refuse?.applies === true)
     ? (await import("./swapScreenFrames.ts")).measureEngineSwapScreen() : null;
+  // rwr3 (opt-in --draft-summary=R[:slot[:rents]]): the rental screen's SUMMARY in round R's draft, the engine's own timings measured once per recorded view (draftSummaryFrames.ts)
+  const draftSummary = parseDraftSummary(arg("draft-summary"));
+  const draftSummaryOf = (n: number) => draftSummary === null ? null : drive.battles?.[n]?.between?.draftSummary ?? null;
+  const draftFrames = new Map<number, EngineDraftSummaryFrames | string>();
+  for (let n = 0; draftSummary !== null && n < (drive.battles?.length ?? 0); n += 1) {
+    const rom = draftSummaryOf(n); const hold = rom?.done === true ? romHoldFrames(rom) : null;
+    if (hold !== null) {
+      try { draftFrames.set(n, (await import("./draftSummaryFrames.ts")).measureEngineDraftSummary(hold)); } catch (e) { draftFrames.set(n, String((e as Error).message)); }
+    }
+  }
   const battles = (engine.battles as any[]).map((b, n) => {
     const d = drive.battles?.[n]?.drive ?? null;
     const cmp = d === null ? null : compareBattle(b, d, d.timeline);
@@ -1327,14 +1338,17 @@ async function roundCompareMode() {
     const lobby = romAfter?.lobby === undefined && b.roundEnd?.lobby === undefined ? null : lobbyCompare(b.roundEnd?.lobby ?? null, romAfter?.lobby ?? null, drive.battles?.[n]?.drive?.outcome ?? null);
     const goon = romAfter?.goon === undefined && b.goon === undefined ? null : goonCompare(b.goon ?? null, romAfter?.goon ?? null);
     const screens = romAfter?.screens === undefined && b.screens === undefined ? null : screensCompare(b.screens, romAfter?.screens, screenFrames);
-    const screensMatch = (screens === null || screens.match) && (speech === null || speech.rom === null || JSON.stringify(speech.engine) === JSON.stringify(speech.rom))
+    const dsRom = draftSummaryOf(n);
+    const draftSummaryRow = dsRom === null ? null : draftSummaryCompare(draftSummary!, dsRom, typeof draftFrames.get(n) === "object" ? draftFrames.get(n) as EngineDraftSummaryFrames : null);
+    if (draftSummaryRow !== null && typeof draftFrames.get(n) === "string") (draftSummaryRow as any).engineError = draftFrames.get(n);
+    const screensMatch = (screens === null || screens.match) && (draftSummaryRow === null || draftSummaryRow.match) && (speech === null || speech.rom === null || JSON.stringify(speech.engine) === JSON.stringify(speech.rom))
       && (symbol === null || JSON.stringify(symbol.engine) === JSON.stringify(symbol.rom)) && (lobby === null || lobby.match) && (goon === null || goon.match);
     return {
       battleIndex: n, engineError: b.error, roundPhase: b.roundPhase, swapAfter: b.swapAfter, romSwap: drive.battles?.[n]?.between?.swap ?? null,
       startDiffs: b.start?.diffs ?? null, selection: b.between?.selection ?? null,
       turns: cmp === null ? null : { matched: cmp.matched, engineStates: cmp.engineRows - 1, divergence: cmp.divergence, wideDiffPoints: (cmp.wide as any)?.diffPoints ?? null, wideFirst: (cmp.wide as any)?.first ?? null, wideFinal: (cmp.wide as any)?.final ?? null },
       alignment: b.alignment === undefined ? null : { k: b.engineDrawsBeforeActionMenu, path: b.alignment.path ?? null, strict: b.alignment.simulatedRngStrict ?? null, candidateKs: (b.alignment.candidates ?? []).map((c: any) => c.k), looseVerifiedKs: (b.alignment.candidates ?? []).filter((c: any) => c.verified).map((c: any) => c.k) },
-      romStop: d?.stop ?? null, romOutcome: d?.outcome ?? null, speech, symbol, ...(lobby === null ? {} : { lobby }), ...(goon === null ? {} : { goon }), ...(screens === null ? {} : { screens }), screensMatch,
+      romStop: d?.stop ?? null, romOutcome: d?.outcome ?? null, speech, symbol, ...(lobby === null ? {} : { lobby }), ...(goon === null ? {} : { goon }), ...(screens === null ? {} : { screens }), ...(draftSummaryRow === null ? {} : { draftSummary: draftSummaryRow }), screensMatch,
       match: turnsMatch && screensMatch && (b.start?.diffs?.length ?? 0) === 0 && (n === 0 || b.between?.selection?.matched === true),
       knownDifference: knownFirstTrainerOrder ? "first-trainer-order" : null,
       matchExceptKnown: turnsMatch && screensMatch && (b.start?.diffs?.length ?? 0) === 0 && (n === 0 || b.between?.selection?.matched === true || knownFirstTrainerOrder),
@@ -1342,6 +1356,7 @@ async function roundCompareMode() {
   });
   const out = { seed: engine.seed, scene: engine.scene, policy: engine.policy, swapPolicy: engine.swapPolicy, challengeNum: engine.challengeNum, roundError: engine.roundError ?? null,
     ...(screenFrames === null ? {} : { engineScreenFrames: screenFrames }),
+    ...(draftSummary === null ? {} : { draftSummaryOption: { ...draftSummary, applied: battles.some((b) => (b as any).draftSummary !== undefined), ...(battles.some((b) => (b as any).draftSummary !== undefined) ? {} : { why: draftSummaryCompare(draftSummary, null, null).why }) } }),
     romError: drive.error ?? null, romBattles: drive.battles?.length ?? 0, battles, match: engine.roundError === null && !drive.error && battles.length > 0 && battles.every((b) => b.match),
     matchExceptKnown: engine.roundError === null && !drive.error && battles.length > 0 && battles.every((b) => b.matchExceptKnown),
     rounds: 1 + battles.filter((b) => (b.selection as any)?.newRound === true || b.knownDifference !== null).length };

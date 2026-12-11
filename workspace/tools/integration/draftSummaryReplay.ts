@@ -1,0 +1,56 @@
+// rwr3 (docs/parity-mac/round-replay.md, "The rental screen's SUMMARY"): the pure half of the opt-in round-replay option REPLAY_DRAFT_SUMMARY=R[:slot[:rents]]
+// (--draft-summary): the option's parsing and the compare of what the engine's rental screen does with what the ROM's did (romRoundDriver.py DraftSummaryScript).
+// No emulator and no engine import: tests/rwr3DraftSummaryReplay.test.ts. The engine's own measurement is draftSummaryFrames.ts.
+import { romSummaryInputFrame } from "./swapScreenReplay.ts";
+
+export type DraftSummaryOption = { round: number; slot: number; rents: number };
+
+/** `--draft-summary=R[:slot[:rents]]`: the 1-based round (>= 2: only a chained run's next draft) whose draft shows the SUMMARY of candidate `slot` (0..5, default 0) once `rents` rentals
+ * (0..2, default 0) are taken; null when the option is absent. */
+export function parseDraftSummary(value: string | undefined): DraftSummaryOption | null {
+  if (value === undefined || value === "") return null;
+  const m = /^(\d+)(?::(\d+))?(?::(\d+))?$/.exec(value);
+  const bad = () => new Error(`the draft-summary option wants R[:slot[:rents]] with round >= 2, slot 0..5, rents 0..2, got "${value}"`);
+  if (m === null) throw bad();
+  const out = { round: Number(m[1]), slot: m[2] === undefined ? 0 : Number(m[2]), rents: m[3] === undefined ? 0 : Number(m[3]) };
+  if (out.round < 2 || out.slot > 5 || out.rents > 2) throw bad();
+  return out;
+}
+
+/** The engine's own rental-screen timings (draftSummaryFrames.ts), in frames from the press (advance 0) to the first advance that takes a press, and the LCG steps its RNG took over the view. */
+export type EngineDraftSummaryFrames = { slotAToMenuInput: number; summaryAToInput: number; summaryBToMenuInput: number; hold: number; advances: number; draws: number | null; menuCursorBack: number; summaryClosed: boolean; mode: string };
+
+const row = (engine: unknown, rom: unknown) => ({ engine, rom, match: JSON.stringify(engine) === JSON.stringify(rom) });
+const diff = (a: number | undefined, b: number | undefined) => (a === undefined || b === undefined ? null : a - b);
+
+/** The ROM's frames from its A on SUMMARY to its B: how long the summary screen stayed open, which the engine is held to. */
+export function romHoldFrames(rom: any): number | null {
+  return diff(rom?.bFrame, rom?.aFrame);
+}
+
+/** The compare of one round's draft SUMMARY view. `frames` null (no engine measurement): the timing and draw rows are left out and `timed` is false.
+ * Draws: the ROM's LCG steps between the A on SUMMARY and the menu's first input against the engine's over the same advances; the engine draws one per frame in the draft, so with
+ * `rents` > 0 (a rented ball sprite rolls Random() % 5 on its own cooldown, which the anchor draft has no ball for) the engine row is left out and the ROM's surplus is reported. */
+export function draftSummaryCompare(option: DraftSummaryOption, rom: any, frames: EngineDraftSummaryFrames | null) {
+  if (rom === undefined || rom === null) return { checked: false, applies: false, match: true, why: `the run did not reach the draft of round ${option.round}` };
+  const done = rom.done === true && rom.openFrame !== undefined;
+  const rows: Record<string, any> = {
+    opened: row(true, done),
+    slot: row(option.slot, rom.slot),
+    slotBack: row(option.slot, rom.slotBack),
+    menuCursorBack: row(0, rom.menuCursorBack),
+    round: row(option.round, rom.round),
+    rents: row(option.rents, rom.rents),
+  };
+  const romAdvances = diff(rom.menuInputFrame, rom.aFrame);
+  const info: Record<string, any> = { romAdvances, romDraws: rom.draws ?? null, romDrawsMinusAdvances: rom.draws === undefined || romAdvances === null ? null : rom.draws - romAdvances };
+  if (frames !== null) {
+    rows.slotAToMenuInput = row(frames.slotAToMenuInput, diff(rom.menuInputFrame0, rom.slotAFrame));
+    rows.aToInput = row(frames.summaryAToInput, romSummaryInputFrame(rom));
+    rows.bToMenuInput = row(frames.summaryBToMenuInput, diff(rom.menuInputFrame, rom.bFrame));
+    rows.menuAndClosed = row([0, true], [frames.menuCursorBack, frames.summaryClosed]);
+    if (option.rents === 0) rows.draws = row(frames.draws, rom.draws ?? null);
+  }
+  const match = Object.values(rows).every((x) => x.match);
+  return { checked: true, applies: true, timed: frames !== null, ...rows, info, match };
+}
