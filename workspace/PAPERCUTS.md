@@ -18,6 +18,7 @@ history.
 - **Tests that start `score9.sh` left detached `--drive` loops running forever** (two orphan process groups, 42 h old, found 2026-12-10): FIXED by tlp1 `7a442258a` (`tests/score9Snapshot.test.ts` stops its runs in `afterEach`). Remove this line next run if none reappear.
 - **`triageRoundHunt.sh` run from a pinned worktree wrote its triage into that worktree's `.integration`** (lost on removal; copied by hand 2026-12-11): FIXED by tlp1 `27f12e87b` (default = `<round-hunt dir>-triage/<day>`, where the day job reads). Hits: 1.
 - **The launcher's closing line ("PROGRESS.md updated") contradicted briefs that forbid PROGRESS edits** (hit 11): FIXED 2026-12-11 (the brief wins, `tools/run-subagent.sh` MAIN_OWNERSHIP / MAIN_FINISH_REQUIREMENT); delete with the 2026-12-05 entry if no worker flags it again.
+- **`importers.sh run` could not finish a ~1,000-file set in one tool call, and a `timeout` kill orphaned the running vitest batch** (mtr8, mtr9; a re-run then ran it twice): FIXED 2026-12-11 by tlp2 (`b0b476fc2`): `--budget SECONDS` stops between batches with exit 3 (loop while 3, same `--out`), and SIGTERM / SIGINT / SIGHUP kill the batch the runner spawned. Briefs: say `--budget 480` loop, not `timeout`. Hits: 2.
 
 ## Worker / supervisor friction, 2026-12-08 run
 
