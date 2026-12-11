@@ -1497,12 +1497,21 @@ export function beginPostwinQuestion(
   };
 }
 
+/**
+ * fla2: the question's first input is one frame after the window's canonical draw edge (ROM key-poll from the select A: record 72, retire 63;
+ * the stored edge is the accept frame - 1, so the edge-relative delay is the window's own + 1).
+ */
+export const POSTWIN_QUESTION_INPUT_READY_DELAYS: Readonly<Record<PostwinQuestionKind, number>> = {
+  record: POSTWIN_QUESTION_WINDOW_DELAYS.record + 1,
+  retire: POSTWIN_QUESTION_WINDOW_DELAYS.retire + 1,
+};
+
 /** Earliest age (this state's relative clock) the YES/NO window accepts input. */
 export function postwinQuestionInputReadyAge(state: PostwinState): number {
   const question = state.question;
   if (question === null) return Number.POSITIVE_INFINITY;
   return question.edgeElapsed +
-    POSTWIN_QUESTION_WINDOW_DELAYS[question.kind];
+    POSTWIN_QUESTION_INPUT_READY_DELAYS[question.kind];
 }
 
 export function movePostwinQuestionCursor(
@@ -1581,7 +1590,7 @@ export function acceptPostwinQuestionDismiss(
   if (
     state.questionDismissElapsed !== null ||
     state.questionYesElapsed !== null ||
-    delay < POSTWIN_QUESTION_WINDOW_DELAYS[state.question.kind]
+    delay < POSTWIN_QUESTION_INPUT_READY_DELAYS[state.question.kind]
   ) return state;
   return {
     ...state,

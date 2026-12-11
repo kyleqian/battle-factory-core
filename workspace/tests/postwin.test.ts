@@ -122,6 +122,7 @@ import {
   POSTWIN_QUESTION_RETIRE_TEXT,
   POSTWIN_QUESTION_TEXT_TOTAL,
   POSTWIN_QUESTION_WINDOW_DELAYS,
+  POSTWIN_QUESTION_INPUT_READY_DELAYS,
   POSTWIN_QUESTION_LAST_GLYPH_DELAY,
   POSTWIN_QUESTION_WINDOW_CLEAR_DELAY,
   POSTWIN_RECORDED_BOX_CLEAR_DELAY,
@@ -1064,7 +1065,7 @@ describe("S8 Battle-1 postwin transition", () => {
         elapsed: edge,
         question: { kind: "record" as const, edgeElapsed: edge },
       };
-      const windowDelay = POSTWIN_QUESTION_WINDOW_DELAYS.record;
+      const windowDelay = POSTWIN_QUESTION_INPUT_READY_DELAYS.record;
       // A before the window draw is ignored (the YES/NO default NO is
       // unreachable early).
       expect(acceptPostwinQuestionDismiss(base).questionDismissElapsed).toBeNull();
@@ -1079,7 +1080,7 @@ describe("S8 Battle-1 postwin transition", () => {
 
     it("re-asks via the dismiss-A boundary: box clear, reprint, and a fresh GO ON menu", () => {
       const edge = 6_639;
-      const windowDelay = POSTWIN_QUESTION_WINDOW_DELAYS.record;
+      const windowDelay = POSTWIN_QUESTION_INPUT_READY_DELAYS.record;
       const dismiss = edge + windowDelay - 1;
       const dismissed = {
         ...INITIAL_POSTWIN_STATE,
@@ -1142,7 +1143,7 @@ describe("S8 Battle-1 postwin transition", () => {
 
     it("ignores UP+A after the dismiss (the YES answer is unreachable)", () => {
       const edge = 6_639;
-      const windowDelay = POSTWIN_QUESTION_WINDOW_DELAYS.record;
+      const windowDelay = POSTWIN_QUESTION_INPUT_READY_DELAYS.record;
       const dismiss = edge + windowDelay - 1;
       const dismissed = {
         ...INITIAL_POSTWIN_STATE,
@@ -1198,7 +1199,7 @@ describe("S8 Battle-1 postwin transition", () => {
 
     it("moves the YES/NO question cursor UP at the edge and copies it to the window one tick later", () => {
       const edge = 6_639;
-      const windowDelay = POSTWIN_QUESTION_WINDOW_DELAYS.record;
+      const windowDelay = POSTWIN_QUESTION_INPUT_READY_DELAYS.record;
       const holdAge = edge + windowDelay;
       const base = {
         ...INITIAL_POSTWIN_STATE,
@@ -1223,7 +1224,7 @@ describe("S8 Battle-1 postwin transition", () => {
 
     it("routes A-on-YES RECORD into the save/recorded phase and keeps NO on the dismiss path", () => {
       const edge = 6_639;
-      const windowDelay = POSTWIN_QUESTION_WINDOW_DELAYS.record;
+      const windowDelay = POSTWIN_QUESTION_INPUT_READY_DELAYS.record;
       const holdAge = edge + windowDelay;
       const base = {
         ...INITIAL_POSTWIN_STATE,
@@ -1261,7 +1262,7 @@ describe("S8 Battle-1 postwin transition", () => {
       expect(POSTWIN_RETIRE_BLACK_AGE_DELAY).toBe(19);
       expect(POSTWIN_RETIRE_FADE_IN_DELAY).toBe(38);
       const edge = 6_639;
-      const windowDelay = POSTWIN_QUESTION_WINDOW_DELAYS.retire;
+      const windowDelay = POSTWIN_QUESTION_INPUT_READY_DELAYS.retire;
       const holdAge = edge + windowDelay;
       const base = {
         ...INITIAL_POSTWIN_STATE,
@@ -1281,7 +1282,7 @@ describe("S8 Battle-1 postwin transition", () => {
 
     it("sets the disableRecordBattle flag on RECORD-YES only, never on RETIRE-YES or NO dismisses", () => {
       const edge = 6_639;
-      const windowDelay = POSTWIN_QUESTION_WINDOW_DELAYS.record;
+      const windowDelay = POSTWIN_QUESTION_INPUT_READY_DELAYS.record;
       const holdAge = edge + windowDelay;
       const recordBase = {
         ...INITIAL_POSTWIN_STATE,
@@ -1312,7 +1313,7 @@ describe("S8 Battle-1 postwin transition", () => {
 
     it("drops the re-asked continuation menu to the 3-option GO ON/REST/RETIRE variant once the flag is set", () => {
       const edge = 6_639;
-      const windowDelay = POSTWIN_QUESTION_WINDOW_DELAYS.record;
+      const windowDelay = POSTWIN_QUESTION_INPUT_READY_DELAYS.record;
       const holdAge = edge + windowDelay;
       const flagState = {
         ...INITIAL_POSTWIN_STATE,
@@ -1347,7 +1348,7 @@ describe("S8 Battle-1 postwin transition", () => {
 
     it("routes the recorded-message dismiss-A back to the re-ask with the flag set and the flag NOT set for RETIRE/plain re-asks", () => {
       const edge = 6_639;
-      const windowDelay = POSTWIN_QUESTION_WINDOW_DELAYS.record;
+      const windowDelay = POSTWIN_QUESTION_INPUT_READY_DELAYS.record;
       const holdAge = edge + windowDelay;
       const yes = acceptPostwinQuestionYes({
         ...INITIAL_POSTWIN_STATE,

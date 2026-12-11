@@ -28,7 +28,7 @@ import {
 import {
   INITIAL_POSTWIN_STATE,
   POSTWIN_HEAL_INPUT_READY_AGE,
-  POSTWIN_QUESTION_WINDOW_DELAYS,
+  POSTWIN_QUESTION_INPUT_READY_DELAYS,
   POSTWIN_RECORDED_INPUT_READY_DELAY,
   advancePostwin,
   postwinContinuationInputReady,
@@ -174,7 +174,7 @@ describe("lbb1: the postwin's boxes take B on the frame A is taken", () => {
   for (const kind of ["record", "retire"] as const) {
     it(`B on the ${kind.toUpperCase()} question is NO, wherever the cursor is, with one SE_SELECT, from the window's first frame`, () => {
       const edge = 6_639;
-      const window = POSTWIN_QUESTION_WINDOW_DELAYS[kind];
+      const window = POSTWIN_QUESTION_INPUT_READY_DELAYS[kind];
       const at = (elapsed: number, cursor: 0 | 1): EngineState => ({
         ...createInitialState(),
         postwin: {
@@ -207,7 +207,7 @@ describe("lbb1: the postwin's boxes take B on the frame A is taken", () => {
 
   it("'{PLAYER}'s battle was recorded' (MSGBOX_DEFAULT) takes B at its A gate", () => {
     const edge = 6_639;
-    const window = POSTWIN_QUESTION_WINDOW_DELAYS.record;
+    const window = POSTWIN_QUESTION_INPUT_READY_DELAYS.record;
     const onYes: EngineState = {
       ...createInitialState(),
       postwin: {
