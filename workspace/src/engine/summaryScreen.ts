@@ -29,6 +29,15 @@ import { playSelectSe } from "./screenSounds.ts";
  * the keys stay ignored this many more ticks; ROM measured: input and the open cry both at P+63 = 20 + 24 + 15 + 4.
  */
 export const SUMMARY_FADE_FINISH_TICKS = 4;
+/**
+ * dsr1: the way back to the rental screen has the same latency. CB2_InitSelectScreen's BeginNormalPaletteFade (battle_factory_screen.c:1215)
+ * is waited on by Select_Task_HandleMenu's STATE_MENU_REINIT (`!gPaletteFade.active`, :1651) before STATE_MENU_HANDLE_INPUT, so the
+ * draft menu ignores keys SUMMARY_FADE_FINISH_TICKS more ticks after the visible fade-in: ROM measured B to menu input 57 on the canonical
+ * draft (12 / 12 views, both scenes) and in 10 of 12 next-round drafts (docs/parity-mac/draft-summary-return.md). The other ROM
+ * value, 56, is a CPU-time lag frame the engine does not model: CB2_InitSelectScreen case 0 (the VRAM clear + InitWindows) ends a few
+ * scanlines before VBlank or just after it. The engine's 53-tick visible timeline is the lag-frame one the summary compare traces pin.
+ */
+export const SUMMARY_DRAFT_RETURN_INPUT_TICKS = EXIT_FADE_OUT_TICKS + EXIT_BLACK_HOLD_TICKS + FADE_IN_TICKS + SUMMARY_FADE_FINISH_TICKS;
 /** Ticks from the accepted A (open) to the first tick Task_HandleInput reads keys: P+63. */
 export const SUMMARY_INPUT_READY_TICKS =
   ENTRY_FADE_OUT_TICKS + ENTRY_BLACK_HOLD_TICKS + FADE_IN_TICKS + SUMMARY_FADE_FINISH_TICKS;
@@ -601,14 +610,13 @@ export function advanceSummaryScreen(state: SummaryScreenState): SummaryScreenSt
   }
   const t = state.transition;
   if (!t) {
-    return state.isOpen
-      ? {
-          ...state,
-          inputLockTicks: Math.max(0, state.inputLockTicks - 1),
-          openElapsed: state.openElapsed + 1,
-          monAnimClock: state.monAnimClock === null ? null : state.monAnimClock + 1,
-        }
-      : state;
+    if (!state.isOpen) return state.inputLockTicks > 0 ? { ...state, inputLockTicks: state.inputLockTicks - 1 } : state;
+    return {
+      ...state,
+      inputLockTicks: Math.max(0, state.inputLockTicks - 1),
+      openElapsed: state.openElapsed + 1,
+      monAnimClock: state.monAnimClock === null ? null : state.monAnimClock + 1,
+    };
   }
   const elapsed = t.elapsed + 1;
 
@@ -641,7 +649,7 @@ export function advanceSummaryScreen(state: SummaryScreenState): SummaryScreenSt
       transition: null,
       isOpen,
       onInfoPage: isOpen && state.page === "info",
-      inputLockTicks: isOpen ? SUMMARY_FADE_FINISH_TICKS : 0,
+      inputLockTicks: isOpen || state.returnTarget === "draft" ? SUMMARY_FADE_FINISH_TICKS : 0,
     };
   }
   return { ...state, transition: { ...t, elapsed } };

@@ -3377,6 +3377,9 @@ function tickEngineState(state: EngineState, buttons: ReadonlySet<GbaButton>): E
         monPic = closeMonPic(monPic.variant);
         speciesNameFade = activateSpeciesNameFade(speciesNameFade);
       }
+    } else if (draftScreen.mode === "menu" && summaryScreen.inputLockTicks > 0) {
+      // dsr1: back from the summary, Select_Task_HandleMenu sits in STATE_MENU_REINIT until !gPaletteFade.active
+      // (battle_factory_screen.c:1651); no key is read (SUMMARY_DRAFT_RETURN_INPUT_TICKS).
     } else if (isMonPicInputReady(monPic)) {
       // Select_Task_HandleMenu's STATE_MENU_HANDLE_INPUT: only reachable once
       // the mon pic finishes opening (see monPic.ts).
