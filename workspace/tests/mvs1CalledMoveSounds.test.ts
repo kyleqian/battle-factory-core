@@ -302,6 +302,17 @@ describe("ROM labs: ours equals the ROM's SE rows", () => {
       expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
     });
   }
+  // mtr11: Camouflage: SE_M_FAINT_ATTACK at the attacker's pan after the 16-row blend delay, through the live adapter only (the lab's user is a Surskit: a Normal type fails against the lab's environment).
+  for (const side of ["player", "opp"] as const) {
+    it(`mvs1-camouflage-${side}-on: one SE_M_FAINT_ATTACK on the ROM's frame and pan`, () => {
+      const rom = fixture(`mvs1-camouflage-${side}-on`);
+      const romRows = seRows(rom.events, [190]);
+      expect(romRows).toHaveLength(1);
+      const ours = seRows(ourLab(rom).events, [190]);
+      expect(rowsOf(ours)).toEqual(rowsOf(romRows));
+      expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
+    });
+  }
   // mtr4: Jumpkick: the live adapter emits the body's own script SEs; the direct lab pins them to the ROM's frames and pans.
   for (const side of ["player", "opp"] as const) {
     it(`mvs1-jumpkick-${side}-on: SE_M_JUMP_KICK and SE_M_COMET_PUNCH on the ROM's frames and pans`, () => {

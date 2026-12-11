@@ -2,11 +2,11 @@
  "schema": "issue142-shadow-rows/v1",
  "generated": "tools/integration/issue142ShadowRows.ts",
  "summary": {
-  "rows": 288,
+  "rows": 290,
   "needsFix": 128,
   "wronglyDrawn": 6,
   "alreadyCorrect": 54,
-  "notInWindow": 106,
+  "notInWindow": 108,
   "unresolved": 0,
   "needsFixIds": [
    5,
@@ -11366,6 +11366,64 @@
     "windowKind": "denseWindow",
     "body": "normal",
     "added": "mtr10: Move_Splash joins the table"
+   }
+  },
+  {
+   "id": 293,
+   "move": "MOVE_CAMOUFLAGE",
+   "orientation": "player",
+   "duration": 139,
+   "activationFrame": 70,
+   "windowStart": 80,
+   "ageOffset": 0,
+   "shadowRow": -10,
+   "inWindow": false,
+   "offsetWindowStartMinusActivation": 10,
+   "drawnRows": [],
+   "partialRows": [],
+   "currentlyDrawn": null,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/camouflage-player-surskit-opponent-onix.json",
+    "activation": "mtr11 (docs/aud251-s11-scoreboard-refresh.md \"mtr11\"): idle lead 10 before the dense window",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "mtr11: Move_Camouflage joins the table"
+   }
+  },
+  {
+   "id": 293,
+   "move": "MOVE_CAMOUFLAGE",
+   "orientation": "opponent",
+   "duration": 139,
+   "activationFrame": 74,
+   "windowStart": 84,
+   "ageOffset": 0,
+   "shadowRow": -10,
+   "inWindow": false,
+   "offsetWindowStartMinusActivation": 10,
+   "drawnRows": [],
+   "partialRows": [],
+   "currentlyDrawn": null,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/camouflage-opponent-surskit-player-onix.json",
+    "activation": "mtr11 (docs/aud251-s11-scoreboard-refresh.md \"mtr11\"): idle lead 10 before the dense window",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "mtr11: Move_Camouflage joins the table"
    }
   }
  ]

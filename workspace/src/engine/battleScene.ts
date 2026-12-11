@@ -1225,6 +1225,7 @@ import {
   sceneOnMeditateView,
   sceneOnSlackOffView,
   sceneOnSplashView,
+  sceneOnCamouflageView,
   sceneOnCometPunchView,
   sceneOnThrashView,
   sceneOnThrashDisplayedTargetOffset,
@@ -55320,6 +55321,41 @@ export function renderSceneOnMovePresentation(
     } else {
       drawAttacker();
       drawTarget();
+    }
+    return;
+  }
+
+  if (state.config.move === "CAMOUFLAGE") {
+    // mtr11: live-field only (METRONOME-only body; no staged acceptance pair). The attacker is a BG layer alpha-blended over what is behind it.
+    if (!liveField) throw new Error("CAMOUFLAGE is a live-field presentation");
+    const view = sceneOnCamouflageView(state);
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const idleOf = (b: typeof view.attacker) => b.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(b) : { x2: 0, y2: 0 };
+    const attackerIdle = idleOf(view.attacker);
+    const targetIdle = idleOf(view.target);
+    const tintPacked = mgbaColorFromBgr555(0x7fff);
+    const attackerPalette = blendPaletteToward(attackerArt.palette, {
+      r: tintPacked & 0xff,
+      g: tintPacked >>> 8 & 0xff,
+      b: tintPacked >>> 16 & 0xff,
+    }, view.tint);
+    drawTileBg(fb, battleBg.static.tileset, battleBg.static.tilemap, battleBg.palette);
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    drawSpriteSheet(
+      fb, targetArt.tileset, targetArt.palette,
+      view.target.geometry.spriteCorner.x + targetIdle.x2,
+      view.target.geometry.spriteCorner.y + targetIdle.y2,
+    );
+    const ax = view.attacker.geometry.spriteCorner.x + attackerIdle.x2;
+    const ay = view.attacker.geometry.spriteCorner.y + attackerIdle.y2;
+    if (view.eva >= 16) {
+      drawSpriteSheet(fb, attackerArt.tileset, attackerPalette, ax, ay);
+    } else if (view.eva > 0) {
+      drawSpriteSheetBlendedOverFb(fb, attackerArt.tileset, attackerPalette, ax, ay, view.eva, view.evb);
     }
     return;
   }

@@ -894,6 +894,7 @@ import { doomDesireAtDisplayAge, type DoomDesireState } from "./doomDesire.ts";
 import { constrictAtAge, CONSTRICT_IDLE_LEAD_ROWS, type ConstrictState } from "./constrict.ts";
 import { slackOffAtAge, type SlackOffState } from "./slackOff.ts";
 import { splashAtAge, type SplashState } from "./splash.ts";
+import { camouflageAtAge, type CamouflageState } from "./camouflage.ts";
 import { sharpenAtAge, SHARPEN_IDLE_LEAD_ROWS, type SharpenState } from "./sharpen.ts";
 import {
   meditateAtAge,
@@ -4387,6 +4388,14 @@ export interface SceneOnSplashConfig {
   readonly battlerHeight: number;
 }
 
+/** mtr11: Camouflage (293), a METRONOME-only body made live. */
+export interface SceneOnCamouflageConfig {
+  readonly move: "CAMOUFLAGE";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+}
+
 /** mtr6: Vine Whip (22), a METRONOME-only body made live. */
 export interface SceneOnVineWhipConfig {
   readonly move: "VINE_WHIP";
@@ -4810,6 +4819,7 @@ export type SceneOnMoveConfig =
   | SceneOnMeditateConfig
   | SceneOnSlackOffConfig
   | SceneOnSplashConfig
+  | SceneOnCamouflageConfig
   | SceneOnCometPunchConfig
   | SceneOnCrabHammerConfig
   | SceneOnDoubleEdgeConfig
@@ -6207,6 +6217,17 @@ export function sceneOnSplashView(state: SceneOnMovePresentationState): SceneOnS
   return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...splashAtAge(state.age, state.config.battlerHeight) };
 }
 
+export interface SceneOnCamouflageView extends CamouflageState {
+  readonly age: number;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+}
+
+export function sceneOnCamouflageView(state: SceneOnMovePresentationState): SceneOnCamouflageView {
+  if (state.config.move !== "CAMOUFLAGE") throw new Error(`expected CAMOUFLAGE presentation, got ${state.config.move}`);
+  return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...camouflageAtAge(state.age) };
+}
+
 export interface SceneOnVineWhipView extends VineWhipState {
   readonly age: number;
   readonly attacker: SceneOnPresentationBattler;
@@ -7153,6 +7174,7 @@ export function createSceneOnMovePresentation<
   | SceneOnMeditateConfig
   | SceneOnSlackOffConfig
   | SceneOnSplashConfig
+  | SceneOnCamouflageConfig
   | SceneOnCometPunchConfig
   | SceneOnCrabHammerConfig
   | SceneOnDoubleEdgeConfig
