@@ -893,6 +893,7 @@ import { cutAtDisplayAge, type CutState } from "./cut.ts";
 import { doomDesireAtDisplayAge, type DoomDesireState } from "./doomDesire.ts";
 import { constrictAtAge, CONSTRICT_IDLE_LEAD_ROWS, type ConstrictState } from "./constrict.ts";
 import { slackOffAtAge, type SlackOffState } from "./slackOff.ts";
+import { splashAtAge, type SplashState } from "./splash.ts";
 import { sharpenAtAge, SHARPEN_IDLE_LEAD_ROWS, type SharpenState } from "./sharpen.ts";
 import {
   meditateAtAge,
@@ -4376,6 +4377,16 @@ export interface SceneOnSlackOffConfig {
   readonly battlerHeight: number;
 }
 
+/** mtr10: Splash (150), a METRONOME-only body made live. */
+export interface SceneOnSplashConfig {
+  readonly move: "SPLASH";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+  /** Attacker `MON_PIC_HEIGHT - 2*yDelta` (SetBattlerSpriteYOffsetFromYScale's var). */
+  readonly battlerHeight: number;
+}
+
 /** mtr6: Vine Whip (22), a METRONOME-only body made live. */
 export interface SceneOnVineWhipConfig {
   readonly move: "VINE_WHIP";
@@ -4798,6 +4809,7 @@ export type SceneOnMoveConfig =
   | SceneOnSharpenConfig
   | SceneOnMeditateConfig
   | SceneOnSlackOffConfig
+  | SceneOnSplashConfig
   | SceneOnCometPunchConfig
   | SceneOnCrabHammerConfig
   | SceneOnDoubleEdgeConfig
@@ -6184,6 +6196,17 @@ export function sceneOnVitalThrowView(state: SceneOnMovePresentationState): Scen
   return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...vitalThrowAtAge(state.age + VITAL_THROW_IDLE_LEAD_ROWS, state.config.attacker.geometry.side) };
 }
 
+export interface SceneOnSplashView extends SplashState {
+  readonly age: number;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+}
+
+export function sceneOnSplashView(state: SceneOnMovePresentationState): SceneOnSplashView {
+  if (state.config.move !== "SPLASH") throw new Error(`expected SPLASH presentation, got ${state.config.move}`);
+  return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...splashAtAge(state.age, state.config.battlerHeight) };
+}
+
 export interface SceneOnVineWhipView extends VineWhipState {
   readonly age: number;
   readonly attacker: SceneOnPresentationBattler;
@@ -7129,6 +7152,7 @@ export function createSceneOnMovePresentation<
   | SceneOnSharpenConfig
   | SceneOnMeditateConfig
   | SceneOnSlackOffConfig
+  | SceneOnSplashConfig
   | SceneOnCometPunchConfig
   | SceneOnCrabHammerConfig
   | SceneOnDoubleEdgeConfig

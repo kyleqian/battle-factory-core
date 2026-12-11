@@ -1224,6 +1224,7 @@ import {
   sceneOnSharpenView,
   sceneOnMeditateView,
   sceneOnSlackOffView,
+  sceneOnSplashView,
   sceneOnCometPunchView,
   sceneOnThrashView,
   sceneOnThrashDisplayedTargetOffset,
@@ -55276,6 +55277,49 @@ export function renderSceneOnMovePresentation(
         star.x - 16,
         star.y - 16,
       );
+    }
+    return;
+  }
+
+  if (state.config.move === "SPLASH") {
+    // mtr10: live-field only (METRONOME-only body; no staged acceptance pair).
+    if (!liveField) throw new Error("SPLASH is a live-field presentation");
+    const view = sceneOnSplashView(state);
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const idleOf = (b: typeof view.attacker) => b.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(b) : { x2: 0, y2: 0 };
+    const attackerIdle = idleOf(view.attacker);
+    const targetIdle = idleOf(view.target);
+    drawTileBg(fb, battleBg.static.tileset, battleBg.static.tilemap, battleBg.palette);
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    const drawTarget = (): void => {
+      drawSpriteSheet(
+        fb, targetArt.tileset, targetArt.palette,
+        view.target.geometry.spriteCorner.x + targetIdle.x2,
+        view.target.geometry.spriteCorner.y + targetIdle.y2,
+      );
+    };
+    const drawAttacker = (): void => {
+      const ax = view.attacker.geometry.spriteCorner.x + attackerIdle.x2;
+      const ay = view.attacker.geometry.spriteCorner.y + attackerIdle.y2;
+      if (view.affine) {
+        drawSpriteSheetAffineStretch(
+          fb, attackerArt.tileset, attackerArt.palette, ax, ay,
+          view.affine.xScale, view.affine.yScale, view.y2, { r: 0, g: 0, b: 0 }, 0, true,
+        );
+      } else {
+        drawSpriteSheet(fb, attackerArt.tileset, attackerArt.palette, ax, ay);
+      }
+    };
+    if (view.attacker.geometry.side === "player") {
+      drawTarget();
+      drawAttacker();
+    } else {
+      drawAttacker();
+      drawTarget();
     }
     return;
   }

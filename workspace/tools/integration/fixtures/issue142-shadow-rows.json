@@ -2,11 +2,11 @@
  "schema": "issue142-shadow-rows/v1",
  "generated": "tools/integration/issue142ShadowRows.ts",
  "summary": {
-  "rows": 286,
+  "rows": 288,
   "needsFix": 128,
   "wronglyDrawn": 6,
   "alreadyCorrect": 54,
-  "notInWindow": 104,
+  "notInWindow": 106,
   "unresolved": 0,
   "needsFixIds": [
    5,
@@ -11308,6 +11308,64 @@
     "windowKind": "denseWindow",
     "body": "normal",
     "added": "mtr9: Move_Poison_Gas joins the table"
+   }
+  },
+  {
+   "id": 150,
+   "move": "MOVE_SPLASH",
+   "orientation": "player",
+   "duration": 114,
+   "activationFrame": 65,
+   "windowStart": 67,
+   "ageOffset": 0,
+   "shadowRow": -2,
+   "inWindow": false,
+   "offsetWindowStartMinusActivation": 2,
+   "drawnRows": [],
+   "partialRows": [],
+   "currentlyDrawn": null,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/splash-player-surskit-opponent-onix.json",
+    "activation": "mtr10 (docs/aud251-s11-scoreboard-refresh.md \"mtr10\"): idle lead 2 before the dense window",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "mtr10: Move_Splash joins the table"
+   }
+  },
+  {
+   "id": 150,
+   "move": "MOVE_SPLASH",
+   "orientation": "opponent",
+   "duration": 114,
+   "activationFrame": 69,
+   "windowStart": 71,
+   "ageOffset": 0,
+   "shadowRow": -2,
+   "inWindow": false,
+   "offsetWindowStartMinusActivation": 2,
+   "drawnRows": [],
+   "partialRows": [],
+   "currentlyDrawn": null,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/splash-opponent-surskit-player-onix.json",
+    "activation": "mtr10 (docs/aud251-s11-scoreboard-refresh.md \"mtr10\"): idle lead 2 before the dense window",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "mtr10: Move_Splash joins the table"
    }
   }
  ]
