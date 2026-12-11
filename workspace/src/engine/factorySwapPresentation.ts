@@ -233,7 +233,9 @@ export const CANONICAL_SWAP_ENEMY_PARTY: FactorySwapParty = [
   offeredMon("pidgeotto", "PIDGEOTTO", 5),
 ];
 
-export const FACTORY_SWAP_ENTRY_READY_DELAY = 99;
+// fla1: the ROM's first picker input after the swap prompt's YES (key-poll, Battle Scene off): Swap_Task_HandleChooseMons reaches STATE_CHOOSE_MONS_HANDLE_INPUT
+// at +63 (the same edge as the species-name activation below), so +64 is the first press it takes. This was 99, the gap to the recorded traces' own A at +100.
+export const FACTORY_SWAP_ENTRY_READY_DELAY = 64;
 // Swap_Task_HandleChooseMons' STATE_CHOOSE_MONS_INIT activates the species-name
 // breathe when `!gPaletteFade.active` (battle_factory_screen.c:2638-2643). The
 // fade's visual settle (bgY 0 at elapsed 58, the FADE_IN math above) is NOT
