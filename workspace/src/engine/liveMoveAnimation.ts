@@ -53,6 +53,7 @@ import {
 } from "../animation/struggle.ts";
 import { DOUBLE_EDGE_FRAME_COUNT } from "../animation/doubleEdge.ts";
 import { speciesFrontIdleRestOffsetOrZero } from "../animation/speciesIdleAnim.ts";
+import { GROWL_PLACEHOLDER_BODY_ROWS, growlCryWaitFrames } from "../animation/growl.ts";
 import {
   LIVE_TRANSFORM_MOVE_ID, LIVE_TRANSFORM_ROWS, liveTransformBodyDeclineReason, liveTransformedBattlerDeclines,
 } from "./liveTransform.ts";
@@ -317,6 +318,8 @@ export const LIVE_MOVE_ANIMATION_IDS = Object.freeze([
   96,
   // mtr10: Splash 150 (the attacker's three affine hops, AnimTask_Splash; METRONOME-only, outside the Factory catalogue).
   150,
+  // mtr11: Growl 45 (RoarEffect's noise lines and the target's ShakeMon2; METRONOME-only, outside the Factory catalogue).
+  45,
   // mtr11: Conversion 160 (sixteen ObjBlend tiles over the attacker's monbg and the BLDALPHA fade-out; METRONOME-only, outside the Factory catalogue).
   160,
   // mtr11: Mist 54 (seven swirling ObjBlend clouds over the attacker's monbg and its white palette cycle; METRONOME-only, outside the Factory catalogue).
@@ -1436,6 +1439,7 @@ function liveMoveAnimationDurationOf(
     case 353: return 98; // dd1: Doom Desire use, window [A, E].
     case 96: return request.attacker === 0 ? 118 : 117; // mtr6: Meditate, window [S, E] after 2 idle lead rows.
     case 150: return 114; // mtr10: Splash, window [S, E] after 2 idle lead rows.
+    case 45: return GROWL_PLACEHOLDER_BODY_ROWS + growlCryWaitFrames(field === undefined ? 0 : request.attacker === 0 ? field.player.species : field.opponent.species); // mtr11: Growl, 49 drawn rows after 4 idle lead rows, then SoundTask_WaitForCry (sbs1).
     case 160: return 178; // mtr11: Conversion, window [S, E] after 9 idle lead rows.
     case 54: return 320; // mtr11: Mist, window [S, E] after 7 idle lead rows.
     case 293: return 139; // mtr11: Camouflage, window [S, E] after 10 idle lead rows.
@@ -2527,6 +2531,7 @@ export function liveMoveAnimationPresentationProven(
     case 96: config = { move: "MEDITATE", attacker, target, fieldProfile, battlerHeight: attackerAnchors.pictureHeight }; break;
     case 303: config = { move: "SLACK_OFF", attacker, target, fieldProfile, healCenter: attackerAnchors.picOffsetPoint, battlerHeight: attackerAnchors.pictureHeight }; break;
     case 150: config = { move: "SPLASH", attacker, target, fieldProfile, battlerHeight: attackerAnchors.pictureHeight }; break;
+    case 45: config = { move: "GROWL", attacker, target, fieldProfile }; break;
     case 160: config = { move: "CONVERSION", attacker, target, fieldProfile }; break;
     case 54: config = { move: "MIST", attacker, target, fieldProfile }; break;
     case 293: config = { move: "CAMOUFLAGE", attacker, target, fieldProfile }; break;

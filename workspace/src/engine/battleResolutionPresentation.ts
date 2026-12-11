@@ -56,6 +56,7 @@ import { recordContainedPresentationError } from "./presentationContainment.ts";
 import { substituteFadeCommandRows } from "./liveSubstituteFade.ts";
 import { statsChangeParams, statsChangeSpan } from "../animation/statsChange.ts";
 import { GENERAL_RAIN_SCRIPT_ROWS } from "../animation/rainDance.ts";
+import { growlCryWaitFrames } from "../animation/growl.ts";
 import { liveMoveAnimationDuration } from "./liveMoveAnimation.ts";
 import {
   battleResolutionCommandDuration, battleResolutionFieldBeforeCommand, MID_BATTLE_SWITCH_HEALTHBOX_SLIDE_ELAPSED,
@@ -2503,17 +2504,6 @@ function hitTargetSpriteInvisible(
 /** BattleScript_Pausex20's `pause B_WAIT_TIME_SHORT`. */
 const SCENE_OFF_MOVE_PAUSE_FRAMES = 32;
 const MOVE_GROWL = 45;
-/**
- * sbs1 (Scene ON, labs sbs1-growl-s*, pml1-sb-pstat / -ostat): Move_GROWL ends with SoundTask_WaitForCry after SoundTask_PlayDoubleCry (GROWL_2 length 100),
- * so the STATS_CHANGE `playanimation` starts max(27, min(97, cry - 2)) rows after the 32-row placeholder body; cry = the attacker's CRY_MODE_NORMAL frames.
- */
-const GROWL_CRY_WAIT_FLOOR_FRAMES = 29;
-const GROWL_CRY_WAIT_CAP_FRAMES = 99;
-const GROWL_CRY_WAIT_SHORT_FRAMES = 0;
-function growlCryWaitFrames(species: number): number {
-  const cry = SEND_IN_TAIL_OFF_CRY_FRAMES[species] ?? 0;
-  return Math.max(GROWL_CRY_WAIT_FLOOR_FRAMES, Math.min(GROWL_CRY_WAIT_CAP_FRAMES, cry - GROWL_CRY_WAIT_SHORT_FRAMES));
-}
 const EXPLOSION_OFF_BODY_ROWS = 1;
 
 /**

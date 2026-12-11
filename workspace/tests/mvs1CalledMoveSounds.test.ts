@@ -335,6 +335,17 @@ describe("ROM labs: ours equals the ROM's SE rows", () => {
       expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
     });
   }
+  // mtr11: Growl: the double cry (GROWL_1 / GROWL_2 task rows, cry1CryTasks) leads the battle script's SE_M_STAT_DECREASE; through the live adapter only.
+  for (const side of ["player", "opp"] as const) {
+    it(`mvs1-growl-${side}-on: the SE_M_STAT_DECREASE after the double cry on the ROM's frame and pan`, () => {
+      const rom = fixture(`mvs1-growl-${side}-on`);
+      const romRows = seRows(rom.events, [245]);
+      expect(romRows).toHaveLength(1);
+      const ours = seRows(ourLab(rom).events, [245]);
+      expect(rowsOf(ours)).toEqual(rowsOf(romRows));
+      expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
+    });
+  }
   // mtr4: Jumpkick: the live adapter emits the body's own script SEs; the direct lab pins them to the ROM's frames and pans.
   for (const side of ["player", "opp"] as const) {
     it(`mvs1-jumpkick-${side}-on: SE_M_JUMP_KICK and SE_M_COMET_PUNCH on the ROM's frames and pans`, () => {

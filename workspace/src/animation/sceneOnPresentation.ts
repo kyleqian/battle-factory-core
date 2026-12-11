@@ -894,6 +894,7 @@ import { doomDesireAtDisplayAge, type DoomDesireState } from "./doomDesire.ts";
 import { constrictAtAge, CONSTRICT_IDLE_LEAD_ROWS, type ConstrictState } from "./constrict.ts";
 import { slackOffAtAge, type SlackOffState } from "./slackOff.ts";
 import { splashAtAge, type SplashState } from "./splash.ts";
+import { growlAtRow, type GrowlState } from "./growl.ts";
 import { conversionAtRow, type ConversionState } from "./conversion.ts";
 import { mistAtRow, type MistState } from "./mist.ts";
 import { camouflageAtAge, type CamouflageState } from "./camouflage.ts";
@@ -4414,6 +4415,14 @@ export interface SceneOnConversionConfig {
   readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
 }
 
+/** mtr11: Growl (45), a METRONOME-only body made live. */
+export interface SceneOnGrowlConfig {
+  readonly move: "GROWL";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+}
+
 /** mtr6: Vine Whip (22), a METRONOME-only body made live. */
 export interface SceneOnVineWhipConfig {
   readonly move: "VINE_WHIP";
@@ -4837,6 +4846,7 @@ export type SceneOnMoveConfig =
   | SceneOnMeditateConfig
   | SceneOnSlackOffConfig
   | SceneOnSplashConfig
+  | SceneOnGrowlConfig
   | SceneOnConversionConfig
   | SceneOnMistConfig
   | SceneOnCamouflageConfig
@@ -6270,6 +6280,17 @@ export function sceneOnConversionView(state: SceneOnMovePresentationState): Scen
   return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...conversionAtRow(state.age, { attacker: { x: state.config.attacker.geometry.battlePositionCenter.x, y: state.config.attacker.geometry.battlePositionCenter.y } }) };
 }
 
+export interface SceneOnGrowlView extends GrowlState {
+  readonly age: number;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+}
+
+export function sceneOnGrowlView(state: SceneOnMovePresentationState): SceneOnGrowlView {
+  if (state.config.move !== "GROWL") throw new Error(`expected GROWL presentation, got ${state.config.move}`);
+  return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...growlAtRow(state.age, state.config.attacker.geometry.side, state.config.attacker.geometry.battlePositionCenter) };
+}
+
 export interface SceneOnVineWhipView extends VineWhipState {
   readonly age: number;
   readonly attacker: SceneOnPresentationBattler;
@@ -7216,6 +7237,7 @@ export function createSceneOnMovePresentation<
   | SceneOnMeditateConfig
   | SceneOnSlackOffConfig
   | SceneOnSplashConfig
+  | SceneOnGrowlConfig
   | SceneOnConversionConfig
   | SceneOnMistConfig
   | SceneOnCamouflageConfig

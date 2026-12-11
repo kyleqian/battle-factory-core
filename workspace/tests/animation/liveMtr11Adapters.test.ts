@@ -14,6 +14,7 @@ const rowsFor = (move: Mtr11Move, attacker: 0 | 1): number => (typeof move.rows 
 const MOVES: readonly Mtr11Move[] = [
   { name: "camouflage", id: 293, status: "MOVE_CAMOUFLAGE", config: "CAMOUFLAGE", rows: 139 },
   { name: "mist", id: 54, status: "MOVE_MIST", config: "MIST", rows: 320 },
+  { name: "growl", id: 45, status: "MOVE_GROWL", config: "GROWL", rows: 49 },
   { name: "conversion", id: 160, status: "MOVE_CONVERSION", config: "CONVERSION", rows: 178 },
 ];
 const hash = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");

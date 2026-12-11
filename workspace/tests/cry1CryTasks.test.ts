@@ -22,7 +22,7 @@ const { APP_STAGES } = (await import(/* @vite-ignore */ appTracePath)) as {
   APP_STAGES: Record<string, (state: ReturnType<typeof createInitialState>) => ReturnType<typeof createInitialState>>;
 };
 const load = (name: string): Fixture => JSON.parse(readFileSync(new URL(`../tools/audio/fixtures/${name}.json`, import.meta.url), "utf8")) as Fixture;
-const MOVES = [46, 336, 304];
+const MOVES = [46, 336, 304, 45];
 const BGM = 476;
 
 /** The engine's cry / duck rows of the window, with the first frame the cry move's animation command presents. */
@@ -45,7 +45,7 @@ function replay(rom: Fixture): { rows: string[]; commandStart: number } {
 const describe_ = (frame: number, kind: string, id: number | null, pan: number | null, mode: number | undefined, volume: number | undefined): string =>
   kind === "duck" ? `duck@${frame}:${volume}` : kind === "stop" ? `stop@${frame}` : `cry@${frame}:${id}:${pan}:${mode}`;
 
-const MODE_ID: Record<string, number> = { HIGH_PITCH: 3, ECHO_START: 4, ECHO_END: 6, ROAR_1: 7, ROAR_2: 8 };
+const MODE_ID: Record<string, number> = { HIGH_PITCH: 3, ECHO_START: 4, ECHO_END: 6, ROAR_1: 7, ROAR_2: 8, GROWL_1: 9, GROWL_2: 10 };
 /** First cry rows of the ROM window: the effective BGM duck (85) and the cry (noop duck rows are ROM log noise: the BGM is already at 85). */
 function romFirstCry(rom: Fixture): { duck: number; cry: FixtureEvent } {
   const cry = rom.events.find((e) => e.kind === "cry" && e.mode !== undefined && e.mode in MODE_ID)!;
@@ -61,6 +61,8 @@ const SITES = [
   { name: "cry1-howl-jynx-player-on", species: 124, pan: -64, mode: "HIGH_PITCH", rom: 87, drift: 4, commandStart: 48 },
   { name: "cry1-hypervoice-pidgey-player-on", species: 16, pan: -64, mode: "ECHO_START", rom: 69, drift: 0, commandStart: 55 },
   { name: "cry1-hypervoice-jynx-player-on", species: 124, pan: -64, mode: "ECHO_START", rom: 67, drift: 0, commandStart: 53 },
+  { name: "mvs1-growl-player-on", species: 19, pan: -64, mode: "GROWL_1", rom: 62, drift: 0, commandStart: 54 },
+  { name: "mvs1-growl-opp-on", species: 19, pan: 63, mode: "GROWL_1", rom: 66, drift: 0, commandStart: 58 },
 ] as const;
 
 describe("cry-task first cries (cry1, Scene ON)", () => {
@@ -78,8 +80,8 @@ describe("cry-task first cries (cry1, Scene ON)", () => {
     });
   }
 
-  it("the first cry is at the animation command start + 11 + script frame: Roar 6, Howl 34, Hyper Voice 5 (engine frames, drift-free offsets)", () => {
-    expect(SITES.map((s) => s.rom + s.drift - s.commandStart)).toEqual([17, 17, 17, 43, 14, 14]);
+  it("the first cry is at the animation command start + 11 + script frame: Roar 6, Howl 34, Hyper Voice 5, Growl 3 (engine frames, drift-free offsets)", () => {
+    expect(SITES.map((s) => s.rom + s.drift - s.commandStart)).toEqual([17, 17, 17, 43, 14, 14, 8, 8]);
   });
 
   it("ROM facts the second cries build on: ROAR_2 is ROAR_1 + 11, and Hyper Voice's first stop (a ROM no-op, nothing playing) is 2 frames before ECHO_START", () => {

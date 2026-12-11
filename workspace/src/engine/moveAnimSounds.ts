@@ -5,8 +5,8 @@ import { TURN_TRAP_SCRIPT_LABEL, turnTrapBranchOf, type TurnTrapBranch } from ".
 import { animSoundPan, animSoundPan2, emitSound, type AnimPanContext } from "../audio/soundEvents.ts";
 import { moveAnimOpRows, timing, variantOf, type OpRow, type TimedOp, type VariantInputs } from "./animSoundOps.ts";
 export { moveAnimOpRows, variantOf, type OpRow, type TimedOp, type VariantInputs };
-import { scheduleAfter, CRY_MODE_ECHO_END, CRY_MODE_ECHO_START, CRY_MODE_HIGH_PITCH, CRY_MODE_ROAR_1, CRY_MODE_ROAR_2, playAnimTaskCry, scheduleAnimTaskBgmRestore, stopAnimTaskCry } from "./screenSounds.ts";
-import { CRY_ECHO_END_FRAMES, CRY_ECHO_START_FRAMES, CRY_HIGH_PITCH_FRAMES, CRY_ROAR_2_FRAMES } from "../data/cryModeFrames.ts";
+import { scheduleAfter, CRY_MODE_ECHO_END, CRY_MODE_ECHO_START, CRY_MODE_GROWL_1, CRY_MODE_GROWL_2, CRY_MODE_HIGH_PITCH, CRY_MODE_ROAR_1, CRY_MODE_ROAR_2, playAnimTaskCry, scheduleAnimTaskBgmRestore, stopAnimTaskCry } from "./screenSounds.ts";
+import { CRY_ECHO_END_FRAMES, CRY_ECHO_START_FRAMES, CRY_GROWL_2_FRAMES, CRY_HIGH_PITCH_FRAMES, CRY_ROAR_2_FRAMES } from "../data/cryModeFrames.ts";
 import { factoryBattleBgm } from "./battleStartSounds.ts";
 import { BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS } from "./battleScriptSourceConstants.ts";
 import type { BattleResolutionPresentationState } from "./battleResolutionPresentation.ts";
@@ -62,11 +62,12 @@ function emitOpsAt(ops: readonly TimedOp[], context: AnimPanContext, scriptRow: 
   for (const row of due) if (row.task === true) emitSound(row.emission);
 }
 
+const MOVE_GROWL = 45;
 const MOVE_ROAR = 46;
 const MOVE_HOWL = 336;
 const MOVE_HYPER_VOICE = 304;
 
-const CRY_TASK_FRAMES = { ECHO_START: CRY_ECHO_START_FRAMES, ECHO_END: CRY_ECHO_END_FRAMES, ROAR_2: CRY_ROAR_2_FRAMES, HIGH_PITCH: CRY_HIGH_PITCH_FRAMES } as const;
+const CRY_TASK_FRAMES = { ECHO_START: CRY_ECHO_START_FRAMES, ECHO_END: CRY_ECHO_END_FRAMES, ROAR_2: CRY_ROAR_2_FRAMES, GROWL_2: CRY_GROWL_2_FRAMES, HIGH_PITCH: CRY_HIGH_PITCH_FRAMES } as const;
 
 /** Frames from a cry task's PlayCry call to the frame IsCryPlaying turns false: the derived cry length + 1. */
 function cryTaskLength(mode: keyof typeof CRY_TASK_FRAMES, species: number): number | undefined {
@@ -92,6 +93,13 @@ function cryTaskRows(move: number, species: number): readonly CryTaskRow[] | und
     const second = cryTaskLength("ROAR_2", species);
     if (second === undefined) return rows;
     rows.push({ at: 17, row: "cry", mode: CRY_MODE_ROAR_2, duck: false }, { at: 17 + second, row: "restore" });
+    return rows;
+  }
+  if (move === MOVE_GROWL) {
+    const rows: CryTaskRow[] = [{ at: 3, row: "cry", mode: CRY_MODE_GROWL_1, duck: true }];
+    const second = cryTaskLength("GROWL_2", species);
+    if (second === undefined) return rows;
+    rows.push({ at: 19, row: "cry", mode: CRY_MODE_GROWL_2, duck: false }, { at: 19 + second, row: "restore" });
     return rows;
   }
   if (move === MOVE_HOWL) {

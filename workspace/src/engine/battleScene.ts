@@ -1225,6 +1225,7 @@ import {
   sceneOnMeditateView,
   sceneOnSlackOffView,
   sceneOnSplashView,
+  sceneOnGrowlView,
   sceneOnConversionView,
   sceneOnMistView,
   sceneOnCamouflageView,
@@ -55457,6 +55458,49 @@ export function renderSceneOnMovePresentation(
       drawSpriteSheetAffineStretchBlendedOverFb(
         fb, subTileset(sheet.tileset, sprite.tile, 1), tilePalette, sprite.x - 4, sprite.y - 4, 128, 128,
         view.eva, 16 - view.eva, true, "live",
+      );
+    }
+    return;
+  }
+
+  if (state.config.move === "GROWL") {
+    // mtr11: live-field only (METRONOME-only body; no staged acceptance pair). RoarEffect's noise lines (Howl / Roar's) and the target's ShakeMon2.
+    if (!liveField) throw new Error("GROWL is a live-field presentation");
+    const view = sceneOnGrowlView(state);
+    // RunTasks writes software sprite state after BuildOamBuffer: the effect sprites lag by one age.
+    const displayed = sceneOnGrowlView({ ...state, age: state.age - 1 });
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const idleOf = (b: typeof view.attacker) => b.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(b) : { x2: 0, y2: 0 };
+    const attackerIdle = idleOf(view.attacker);
+    const targetIdle = idleOf(view.target);
+    drawTileBg(fb, battleBg.static.tileset, battleBg.static.tilemap, battleBg.palette);
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    const drawAttacker = () => drawSpriteSheet(
+      fb, attackerArt.tileset, attackerArt.palette,
+      view.attacker.geometry.spriteCorner.x + attackerIdle.x2,
+      view.attacker.geometry.spriteCorner.y + attackerIdle.y2,
+    );
+    const drawTarget = () => drawSpriteSheet(
+      fb, targetArt.tileset, targetArt.palette,
+      view.target.geometry.spriteCorner.x + (view.targetX2 ?? targetIdle.x2),
+      view.target.geometry.spriteCorner.y + targetIdle.y2,
+    );
+    if (view.attacker.geometry.side === "player") {
+      drawTarget();
+      drawAttacker();
+    } else {
+      drawAttacker();
+      drawTarget();
+    }
+    // The newest allocation (line 2) is the lowest hardware OBJ index, so it paints last.
+    for (const line of displayed.noiseLines) {
+      drawSpriteSheetFlipped(
+        fb, subTileset(howlArt.noiseLine.tileset, line.frame * 4, 4), howlArt.noiseLine.palette,
+        line.centerX - 16, line.centerY - 16, line.hFlip, line.vFlip,
       );
     }
     return;

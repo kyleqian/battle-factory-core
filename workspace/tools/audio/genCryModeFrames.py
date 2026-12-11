@@ -15,6 +15,7 @@ ref = root / "reference/pokeemerald"
 MODES = {  # mode name -> (TS const, CRY_MODE_* constant in PlayCryInternal)
     "NORMAL": "CRY_MODE_NORMAL", "WEAK": "CRY_MODE_WEAK", "FAINT": "CRY_MODE_FAINT", "ECHO_START": "CRY_MODE_ECHO_START",
     "ECHO_END": "CRY_MODE_ECHO_END", "ROAR_2": "CRY_MODE_ROAR_2", "HIGH_PITCH": "CRY_MODE_HIGH_PITCH",
+    "GROWL_2": "CRY_MODE_GROWL_2",
 }
 
 

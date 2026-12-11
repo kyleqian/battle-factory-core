@@ -34,6 +34,8 @@ export const CRY_MODE_FAINT = 5;
 export const CRY_MODE_ECHO_END = 6;
 export const CRY_MODE_ROAR_1 = 7;
 export const CRY_MODE_ROAR_2 = 8;
+export const CRY_MODE_GROWL_1 = 9;
+export const CRY_MODE_GROWL_2 = 10;
 export const CRY_MODE_WEAK = 11;
 /** m4aMPlayVolumeControl(&gMPlayInfo_BGM, TRACKS_ALL, volume): PlayCryInternal's duck and the restore. */
 export const BGM_DUCK_VOLUME = 85;
