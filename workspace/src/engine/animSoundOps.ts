@@ -303,6 +303,12 @@ const SPLASH_OPS: readonly TimedOp[] = [{ op: "loopsewithpan", frame: 4, id: 167
  */
 const MOVE_FURY_ATTACK = 31;
 const FURY_ATTACK_OPS: readonly TimedOp[] = [{ op: "playsewithpan", frame: 16, id: 166, pan: 63 }];
+/**
+ * mtr13: String Shot (81): the table walk is gated at its waitforvisualfinish after the 18 threads, so SE_M_STRING_SHOT2 (playsewithpan, SOUND_PAN_TARGET) is
+ * hand-written 94 rows after the loop's first SE (ROM labs mvs1-stringshot-{player,opp}-on: SE 129 at 103 / 107, SE 130 at 197 / 201).
+ */
+const MOVE_STRING_SHOT = 81;
+const STRING_SHOT_OPS: readonly TimedOp[] = [{ op: "loopsewithpan", frame: 38, id: 129, pan: -64, wait: 9, times: 6 }, { op: "playsewithpan", frame: 132, id: 130, pan: 63 }];
 export interface VariantInputs {
   readonly picY?: (battler: 0 | 1) => number;
   readonly topY?: (battler: 0 | 1) => number;
@@ -320,6 +326,7 @@ export function variantOf(move: number, turn: number, attackerSide: 0 | 1, { pic
   if (move === MOVE_POISON_GAS) return POISON_GAS_OPS;
   if (move === MOVE_SPLASH) return SPLASH_OPS;
   if (move === MOVE_FURY_ATTACK) return FURY_ATTACK_OPS;
+  if (move === MOVE_STRING_SHOT) return STRING_SHOT_OPS;
   const entry = timing.moves[move];
   if (entry === undefined) return [];
   const turnIndex = turn < timing.turns ? turn : timing.turns - 2 + (turn & 1);

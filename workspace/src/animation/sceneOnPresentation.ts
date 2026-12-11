@@ -974,6 +974,7 @@ import {
   type SpiderWebFrame,
   type SpiderWebLiveInputs,
 } from "./spiderWeb.ts";
+import { stringShotAtAge, type StringShotFrame, type StringShotLiveInputs } from "./stringShot.ts";
 import {
   petalDanceAtAge,
   type PetalDanceLiveInputs,
@@ -4003,6 +4004,17 @@ export interface SceneOnSpiderWebConfig {
       | "attackerCenter" | "targetCenter">>;
 }
 
+/** Narrow Scene-ON seam for String Shot (Spider Web's thread loop plus the three string-wrap sprites). */
+export interface SceneOnStringShotConfig {
+  readonly move: "STRING_SHOT";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+  readonly animationInputs: Readonly<Omit<StringShotLiveInputs,
+    "attackerSide" | "targetSide" | "attackerSpecies" | "targetSpecies"
+      | "attackerCenter" | "targetCenter">>;
+}
+
 /** Narrow Scene-ON seam for Petal Dance's source-relative sprite/task body. */
 export interface SceneOnPetalDanceConfig {
   readonly move: "PETAL_DANCE";
@@ -4915,6 +4927,7 @@ export type SceneOnMoveConfig =
   | SceneOnRapidSpinConfig
   | SceneOnForesightConfig
   | SceneOnSpiderWebConfig
+  | SceneOnStringShotConfig
   | SceneOnPetalDanceConfig
   | SceneOnSkyUppercutConfig
   | SceneOnDestinyBondConfig
@@ -6581,6 +6594,11 @@ export interface SceneOnRapidSpinView extends RapidSpinFrame {
 }
 
 export interface SceneOnForesightView extends ForesightFrame {
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+}
+
+export interface SceneOnStringShotView extends StringShotFrame {
   readonly attacker: SceneOnPresentationBattler;
   readonly target: SceneOnPresentationBattler;
 }
@@ -12500,6 +12518,29 @@ export function sceneOnSpiderWebView(
   const { attacker, target, animationInputs } = state.config;
   return {
     ...spiderWebAtAge(state.age, {
+      ...animationInputs,
+      attackerSide: attacker.geometry.side,
+      targetSide: target.geometry.side,
+      attackerSpecies: attacker.species,
+      targetSpecies: target.species,
+      attackerCenter: attacker.geometry.animationCenter,
+      targetCenter: target.geometry.animationCenter,
+    }),
+    attacker,
+    target,
+  };
+}
+
+/** `age=0` is Move_STRING_SHOT's first dense-window row. */
+export function sceneOnStringShotView(
+  state: SceneOnMovePresentationState<SceneOnStringShotConfig>,
+): SceneOnStringShotView {
+  if (state.config.move !== "STRING_SHOT") {
+    throw new Error(`expected STRING_SHOT presentation, got ${state.config.move}`);
+  }
+  const { attacker, target, animationInputs } = state.config;
+  return {
+    ...stringShotAtAge(state.age, {
       ...animationInputs,
       attackerSide: attacker.geometry.side,
       targetSide: target.geometry.side,

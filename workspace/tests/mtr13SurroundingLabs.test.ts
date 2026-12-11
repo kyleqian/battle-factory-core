@@ -15,8 +15,10 @@ const { labBackedStage } = (await import(/* @vite-ignore */ appTracePath)) as {
 
 const MOVES: readonly { name: string; ids: readonly number[]; rows: number; seeds: Readonly<Record<"player" | "opp", number>> }[] = [
   { name: "thundershock", ids: [118, 119, 13, 139], rows: 5, seeds: { player: 21, opp: 21 } },
+  { name: "stringshot", ids: [129, 130, 245, 139, 13], rows: 10, seeds: { player: 2, opp: 2 } },
 ];
 // Thundershock: SE_M_THUNDERBOLT, SE_M_THUNDERBOLT2 and the hit SE, then the slower foe's Tackle (139 / 13): seed 21, labCompare.sh --match-damage --max-seed 255: SUMMARY exact 5 / offset 0 on both labs, both prints +0.
+// String Shot: SE_M_STRING_SHOT x6, SE_M_STRING_SHOT2, the Speed-down stat SE 245, then the slower foe's Tackle (139 / 13): seed 2, S-lead class (lead 15, trail -1): SUMMARY exact 10 / offset 0 and PRINTS exact 3 / offset 0 on both labs.
 
 function engineRows(lab: string, ids: readonly number[], seed: number): string[] {
   const json = JSON.parse(readFileSync(new URL(`../tools/battle-lab/${lab}.json`, import.meta.url), "utf8"));

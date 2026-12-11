@@ -1143,6 +1143,7 @@ import {
   sceneOnRapidSpinView,
   sceneOnForesightView,
   sceneOnSpiderWebView,
+  sceneOnStringShotView,
   sceneOnPetalDanceView,
   sceneOnSkyUppercutView,
   sceneOnDestinyBondView,
@@ -1442,6 +1443,7 @@ import {
   type SceneOnIngrainConfig,
   type SceneOnMeanLookConfig,
   type SceneOnSpiderWebConfig,
+  type SceneOnStringShotConfig,
   type SceneOnPetalDanceConfig,
   type SceneOnSkyUppercutConfig,
   type SceneOnDestinyBondConfig,
@@ -2188,6 +2190,7 @@ const spikesArt = spikesAsset as {
 const spiderWebArt = spiderWebAsset as {
   spiderWeb: { tileset: Tileset; palette: RgbColor[] };
   webThread: { tileset: Tileset; palette: RgbColor[] };
+  string: { tileset: Tileset; palette: RgbColor[] };
 };
 const petalDanceArt = petalDanceAsset as {
   flower: { tileset: Tileset; palette: RgbColor[] };
@@ -38475,13 +38478,15 @@ export function renderSceneOnMovePresentation(
     return;
   }
 
-  if (state.config.move === "SPIDER_WEB") {
+  if (state.config.move === "SPIDER_WEB" || state.config.move === "STRING_SHOT") {
+    const isString = state.config.move === "STRING_SHOT";
     const spiderWebState = state as SceneOnMovePresentationState<SceneOnSpiderWebConfig>;
-    const view = sceneOnSpiderWebView(spiderWebState);
-    const displayed = sceneOnSpiderWebView({
-      ...spiderWebState,
-      age: spiderWebState.age - 1,
-    });
+    const stringShotState = state as SceneOnMovePresentationState<SceneOnStringShotConfig>;
+    const viewAt = (age: number) => isString
+      ? sceneOnStringShotView({ ...stringShotState, age })
+      : sceneOnSpiderWebView({ ...spiderWebState, age });
+    const view = viewAt(state.age);
+    const displayed = viewAt(state.age - 1);
     if (view.attacker.geometry.side === view.target.geometry.side) {
       throw new Error("SPIDER_WEB presentation requires battlers on opposite sides");
     }
@@ -38515,7 +38520,15 @@ export function renderSceneOnMovePresentation(
     // `simple_palette_blend F_PAL_BG ... 0 -> 9` advances in two 5-bit
     // levels every four source rows after its two-row delay.  The same
     // source-relative schedule is used for the return blend.
+    const stringShotBlackCoefficient = (age: number): number => {
+      if (age < 0) return 0;
+      if (age < 16) return 2 + 2 * Math.floor(age / 4);
+      if (age < 189) return 9;
+      if (age < 205) return 7 - 2 * Math.floor((age - 189) / 4);
+      return 0;
+    };
     const paletteBlackCoefficient = (age: number): number => {
+      if (isString) return stringShotBlackCoefficient(age);
       if (age < 15) return 0;
       if (age < 19) return 2;
       if (age < 23) return 4;
@@ -38591,7 +38604,7 @@ export function renderSceneOnMovePresentation(
     // The target OBJ is hidden while its copied BG layer is active.  The
     // clear task exposes the ordinary target again before the copy is freed;
     // painting both copies in that handoff row mirrors the hardware stack.
-    if (!targetIsDisplayedMonBg || view.monbg.clearActive || view.age >= 178) {
+    if (!targetIsDisplayedMonBg || view.monbg.clearActive || view.age >= (isString ? 182 : 178)) {
       addBattler(
         view.target,
         targetArt,
@@ -38607,9 +38620,11 @@ export function renderSceneOnMovePresentation(
       view.attacker.geometry.side === "player" ? 6 : 8,
       playerAttacker ? 30 : 40,
     );
-    for (const thread of displayed.threads) {
-      const threadIndex = spiderWebState.config.animationInputs.threadSpriteSlots.indexOf(thread.slot);
-      const threadStartAge = 39 + threadIndex * 3;
+    for (const [threadEntry, thread] of displayed.threads.entries()) {
+      const threadIndex = isString
+        ? (displayed as { threadIndices?: readonly number[] }).threadIndices![threadEntry]!
+        : spiderWebState.config.animationInputs.threadSpriteSlots.indexOf(thread.slot);
+      const threadStartAge = isString ? 24 + threadIndex * 3 : 39 + threadIndex * 3;
       // Creation writes the first thread's OAM after the current transfer;
       // its source-age zero row first reaches the display on the following
       // callback row. Existing threads use the predecessor state above.
@@ -38618,7 +38633,7 @@ export function renderSceneOnMovePresentation(
       entries.push({
         slot: thread.slot,
         subpriority: thread.subpriority,
-        order: playerAttacker ? -painterOrder(thread.slot) : threadIndex,
+        order: isString ? -threadIndex : playerAttacker ? -painterOrder(thread.slot) : threadIndex,
         draw: () => drawSpriteSheet(
           fb,
           spiderWebArt.webThread.tileset,
@@ -38626,6 +38641,15 @@ export function renderSceneOnMovePresentation(
           thread.x + thread.x2 - 4,
           thread.y + thread.y2 - 4,
         ),
+      });
+    }
+    for (const wrap of (displayed as { wraps?: readonly { slot: number; x: number; y: number; subpriority: number; visible: boolean }[] }).wraps ?? []) {
+      if (!wrap.visible || !displayed.painterSlots.includes(wrap.slot)) continue;
+      entries.push({
+        slot: wrap.slot,
+        subpriority: wrap.subpriority,
+        order: -painterOrder(wrap.slot),
+        draw: () => drawSpriteSheet(fb, spiderWebArt.string.tileset, spiderWebArt.string.palette, wrap.x - 32, wrap.y - 16),
       });
     }
     const web = displayed.web;
@@ -38683,7 +38707,7 @@ export function renderSceneOnMovePresentation(
     drawMessageTextLines(
       fb,
       playerAttacker ? `${view.attacker.species} used` : `Foe ${view.attacker.species} used`,
-      "SPIDER WEB!",
+      isString ? "STRING SHOT!" : "SPIDER WEB!",
       99,
     );
     return;

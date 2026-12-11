@@ -30,8 +30,10 @@ writeFileSync(out, `${JSON.stringify({
   source: {
     spiderWeb: "graphics/battle_anims/sprites/spider_web.png; gSpiderWebSpriteTemplate; ANIM_TAG_SPIDER_WEB",
     webThread: "graphics/battle_anims/sprites/web_thread.png; gWebThreadSpriteTemplate; ANIM_TAG_WEB_THREAD",
+    string: "graphics/battle_anims/sprites/string.png; gStringWrapSpriteTemplate; ANIM_TAG_STRING",
   },
   spiderWeb: extract("graphics/battle_anims/sprites/spider_web.png"),
   webThread: extract("graphics/battle_anims/sprites/web_thread.png"),
+  string: { ...extract("graphics/battle_anims/sprites/string.png"), palette: extract("graphics/battle_anims/sprites/web_thread.png").palette },
 })}\n`);
 console.log(`wrote ${out}`);

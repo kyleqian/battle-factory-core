@@ -203,6 +203,7 @@ import {
   type SceneOnThunderShockConfig,
   type SceneOnSeismicTossConfig,
   type SceneOnSpiderWebConfig,
+  type SceneOnStringShotConfig,
   type SceneOnPetalDanceConfig,
   type SceneOnSkyUppercutConfig,
   type SceneOnDestinyBondConfig,
@@ -324,6 +325,10 @@ function renderSceneOnPresentationFrame(
   if (presentation.config.move === "SPIDER_WEB") {
     const spiderWebPresentation = presentation as SceneOnMovePresentationState<SceneOnSpiderWebConfig>;
     renderSceneOnMovePresentation(framebuffer, spiderWebPresentation);
+    return;
+  }
+  if (presentation.config.move === "STRING_SHOT") {
+    renderSceneOnMovePresentation(framebuffer, presentation as SceneOnMovePresentationState<SceneOnStringShotConfig>);
     return;
   }
   if (presentation.config.move === "PETAL_DANCE") {
