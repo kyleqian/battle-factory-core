@@ -20,6 +20,7 @@ history.
 - **The launcher's closing line ("PROGRESS.md updated") contradicted briefs that forbid PROGRESS edits** (hit 11): FIXED 2026-12-11 (the brief wins, `tools/run-subagent.sh` MAIN_OWNERSHIP / MAIN_FINISH_REQUIREMENT); delete with the 2026-12-05 entry if no worker flags it again.
 - **`importers.sh run` could not finish a ~1,000-file set in one tool call, and a `timeout` kill orphaned the running vitest batch** (mtr8, mtr9; a re-run then ran it twice): FIXED 2026-12-11 by tlp2 (`b0b476fc2`): `--budget SECONDS` stops between batches with exit 3 (loop while 3, same `--out`), and SIGTERM / SIGINT / SIGHUP kill the batch the runner spawned. Briefs: say `--budget 480` loop, not `timeout`. Hits: 2.
 - **The mvs1 called-move lab generator assumed a Seismic Toss foe moving second** (mtr8: Vital Throw needed two hand-synced override tables): FIXED 2026-12-11 by mvs2 (`28e930d94`: priority < 0 -> same-move foe, exceptions in `tools/integration/mvs1-other-side.json` read by `mvs1Labs.py` and `appTrace.ts`). Multi-hit surrounding labs still pin only the first hit (NOSEED). Hits: 1.
+- **Palette-blend coefficients of a new adapter were recovered by hand from framebuffer diffs** (mtr9, Poison Gas): FIXED 2026-12-11 by bld1 (`tools/integration/blendProbe.py`, `ANIMATION_VERIFICATION.md` "Blend probe"). `run-mgba-probe.py` puts a probe's stdout in `OUT.json.log` with the emulator spew: write tables to a sidecar. Hits: 1.
 
 ## Worker / supervisor friction, 2026-12-08 run
 
