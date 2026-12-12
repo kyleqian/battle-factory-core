@@ -235,7 +235,7 @@ const NO_SOUND_LAG_MOVE_IDS: ReadonlySet<number> = new Set([120, 153]);
  * mtr6: Meditate (96): its SE_M_HEADBUTT / SE_M_TAKE_DOWN were 4 rows late on the generic clock (ROM labs mvs1-meditate-{player,opp}-on: 98 / 116 and 102 / 120, ENG 102 / 120 and 106 / 124).
  * mtr14: Assist (274): its 4 SE_M_SCRATCH were 6 rows late on the generic clock (ROM labs mvs1-assist-{player,opp}-on: 61 / 65 / 69 / 73 and 65 / 69 / 73 / 77).
  */
-const SOUND_EXTRA_LAG_ROWS: ReadonlyMap<number, number> = new Map([[57, 3], [169, -3], [260, -3], [234, -2], [159, -2], [96, -4], [303, -5], [274, -6]]);
+const SOUND_EXTRA_LAG_ROWS: ReadonlyMap<number, number> = new Map([[57, 3], [169, -3], [260, -3], [234, -2], [159, -2], [96, -4], [303, -5], [274, -6], [286, -5]]);
 
 /** Called once per collected tick with the round's resolution presentation after the tick; emits the ops whose frame is this tick's. */
 export function emitMoveAnimSounds(after: BattleResolutionPresentationState | null, frontierBrain = false): void {

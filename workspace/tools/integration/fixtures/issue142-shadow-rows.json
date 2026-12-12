@@ -2,11 +2,11 @@
  "schema": "issue142-shadow-rows/v1",
  "generated": "tools/integration/issue142ShadowRows.ts",
  "summary": {
-  "rows": 312,
+  "rows": 314,
   "needsFix": 128,
   "wronglyDrawn": 6,
   "alreadyCorrect": 54,
-  "notInWindow": 130,
+  "notInWindow": 132,
   "unresolved": 0,
   "needsFixIds": [
    5,
@@ -12062,6 +12062,64 @@
     "windowKind": "denseWindow",
     "body": "normal",
     "added": "mtr14: Move_Assist joins the table"
+   }
+  },
+  {
+   "id": 286,
+   "move": "IMPRISON",
+   "orientation": "player",
+   "duration": 174,
+   "activationFrame": 65,
+   "windowStart": 73,
+   "ageOffset": 0,
+   "shadowRow": -8,
+   "inWindow": false,
+   "offsetWindowStartMinusActivation": 8,
+   "drawnRows": [],
+   "partialRows": [],
+   "currentlyDrawn": null,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/imprison-player-onix-opponent-surskit.json",
+    "activation": "mtr14 (docs/aud251-s11-scoreboard-refresh.md \"mtr14\"): idle lead 8 before the dense window",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "mtr14: Imprison joins the table"
+   }
+  },
+  {
+   "id": 286,
+   "move": "IMPRISON",
+   "orientation": "opponent",
+   "duration": 174,
+   "activationFrame": 69,
+   "windowStart": 77,
+   "ageOffset": 0,
+   "shadowRow": -8,
+   "inWindow": false,
+   "offsetWindowStartMinusActivation": 8,
+   "drawnRows": [],
+   "partialRows": [],
+   "currentlyDrawn": null,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/imprison-opponent-onix-player-surskit.json",
+    "activation": "mtr14 (docs/aud251-s11-scoreboard-refresh.md \"mtr14\"): idle lead 8 before the dense window",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "mtr14: Imprison joins the table"
    }
   }
  ]

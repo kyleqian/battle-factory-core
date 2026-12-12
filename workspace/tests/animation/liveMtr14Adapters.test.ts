@@ -13,6 +13,7 @@ interface Mtr14Move { name: string; id: number; status: string; config: string; 
 const rowsFor = (move: Mtr14Move, attacker: 0 | 1): number => (typeof move.rows === "number" ? move.rows : move.rows[attacker]);
 const MOVES: readonly Mtr14Move[] = [
   { name: "assist", id: 274, status: "MOVE_ASSIST", config: "ASSIST", rows: 55 },
+  { name: "imprison", id: 286, status: "MOVE_IMPRISON", config: "IMPRISON", rows: 174 },
 ];
 const hash = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 const request = (id: number, attacker: 0 | 1): BattleMoveAnimationRequest =>
@@ -33,7 +34,7 @@ describe.each(MOVES)("mtr14 live $name ($id) body adapter", (move) => {
   it("covers both orientations with a clean two-fresh-run ROM receipt", () => {
     expect(FIXTURES).toHaveLength(2);
     for (const name of FIXTURES) {
-      const rows = rowsFor(move, name.includes("assist-player-") ? 0 : 1);
+      const rows = rowsFor(move, name.includes(`/${move.name}-player-`) ? 0 : 1);
       expect(receipt[name]).toMatchObject({ rows, exactRows: rows, residualPixels: 0, expectedDuration: rows, freshRuns: 2, identical: true });
       expect(receipt[name].frames.every((f: unknown[]) => f[2] === 0)).toBe(true);
     }

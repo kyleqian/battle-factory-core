@@ -30,7 +30,7 @@ import {
 import frontierMonsData from "../../src/data/gen/battle-frontier-mons.json" with { type: "json" };
 import naturesData from "../../src/data/gen/natures.json" with { type: "json" };
 import { readFileSync } from "node:fs";
-import { mvs1Carrier, mvs1OtherSide } from "../integration/mvs1OtherSide.ts";
+import { mvs1Carrier, mvs1OtherLastMove, mvs1OtherSide, mvs1SharedMove } from "../integration/mvs1OtherSide.ts";
 import type { PartySelectLabParty } from "../../src/engine/partySelect.ts";
 import { buildLabMon, type LabMon } from "./labMon.ts";
 import { createFactoryCorpusPartyMember } from "../../src/engine/factoryCorpusParty.ts";
@@ -1090,7 +1090,10 @@ function aud241bStage(
   firstTurn = false,
   playerSpecies?: number,
   trainerSpecies?: number,
+  sharedMove?: { readonly side: "player" | "trainer"; readonly move: number; readonly otherMove?: number },
 ): EngineState {
+  const withShared = (side: "player" | "trainer", config: FactoryFullTurnBattlerConfig): FactoryFullTurnBattlerConfig =>
+    sharedMove === undefined ? config : Object.freeze({ ...config, moves: [config.moves[0], config.moves[1], config.moves[2], sharedMove.side === side ? sharedMove.move : sharedMove.otherMove ?? config.moves[3]] as const });
   return midBattleSwitchStage(state, id, [RATTATA_LV50_BENCH, RATTATA_LV50_BENCH], [105, 105], {
     rngSeed,
     ...(firstTurn ? { firstTurn } : {}),
@@ -1099,8 +1102,8 @@ function aud241bStage(
     ...(frontierBrain ? { frontierBrain } : {}),
     trainerBench: [RATTATA_LV50_SEISMIC_BENCH, RATTATA_LV50_SEISMIC_BENCH],
     battleScene: scene,
-    player: carrierAtLevel(playerLevel, playerMoveId, playerSpecies),
-    trainer: carrierAtLevel(opponentLevel, opponentMoveId, trainerSpecies),
+    player: withShared("player", carrierAtLevel(playerLevel, playerMoveId, playerSpecies)),
+    trainer: withShared("trainer", carrierAtLevel(opponentLevel, opponentMoveId, trainerSpecies)),
     usedMessageHoldFrames: 0,
     sceneOffNoAnimations: scene === "off",
   });
@@ -2082,7 +2085,7 @@ function snd3Stages(): Record<string, AppStage> {
 // the move). [move, scenes, kernel seed] (neither move draws on the kernel RNG before its body).
 const MVS1_MOVES: Readonly<Record<string, readonly [move: number, scenes: readonly ("on" | "off")[], seed: number]>> = {
   substitute: [164, ["on", "off"], 1], transform: [144, ["on", "off"], 1],
-  assist: [274, ["on"], 1], eggbomb: [121, ["on"], 1], bonerush: [198, ["on"], 1], bubble: [145, ["on"], 1], mudsport: [300, ["on"], 1], bide: [117, ["on"], 1], morningsun: [234, ["on"], 1], pound: [1, ["on"], 1], strength: [70, ["on"], 1], tackle: [33, ["on"], 1], cut: [15, ["on"], 1], boneclub: [125, ["on"], 1], hornattack: [30, ["on"], 1], poisonsting: [40, ["on"], 1], poisonpowder: [77, ["on"], 1], jumpkick: [26, ["on"], 1], constrict: [132, ["on"], 1], scratch: [10, ["on"], 1], vinewhip: [22, ["on"], 1], armthrust: [292, ["on"], 1], vitalthrow: [233, ["on"], 1], poisongas: [139, ["on"], 10], sharpen: [159, ["on"], 1], meditate: [96, ["on"], 1], slackoff: [303, ["on"], 1], splash: [150, ["on"], 1], camouflage: [293, ["on"], 1], rage: [99, ["on"], 1], furyattack: [31, ["on"], 1], wingattack: [17, ["on"], 1], iciclespear: [333, ["on"], 1], thundershock: [84, ["on"], 1], stringshot: [81, ["on"], 1], kinesis: [134, ["on"], 1], mist: [54, ["on"], 1], conversion: [160, ["on"], 1], growl: [45, ["on"], 1],
+  assist: [274, ["on"], 1], imprison: [286, ["on"], 1], eggbomb: [121, ["on"], 1], bonerush: [198, ["on"], 1], bubble: [145, ["on"], 1], mudsport: [300, ["on"], 1], bide: [117, ["on"], 1], morningsun: [234, ["on"], 1], pound: [1, ["on"], 1], strength: [70, ["on"], 1], tackle: [33, ["on"], 1], cut: [15, ["on"], 1], boneclub: [125, ["on"], 1], hornattack: [30, ["on"], 1], poisonsting: [40, ["on"], 1], poisonpowder: [77, ["on"], 1], jumpkick: [26, ["on"], 1], constrict: [132, ["on"], 1], scratch: [10, ["on"], 1], vinewhip: [22, ["on"], 1], armthrust: [292, ["on"], 1], vitalthrow: [233, ["on"], 1], poisongas: [139, ["on"], 10], sharpen: [159, ["on"], 1], meditate: [96, ["on"], 1], slackoff: [303, ["on"], 1], splash: [150, ["on"], 1], camouflage: [293, ["on"], 1], rage: [99, ["on"], 1], furyattack: [31, ["on"], 1], wingattack: [17, ["on"], 1], iciclespear: [333, ["on"], 1], thundershock: [84, ["on"], 1], stringshot: [81, ["on"], 1], kinesis: [134, ["on"], 1], mist: [54, ["on"], 1], conversion: [160, ["on"], 1], growl: [45, ["on"], 1],
 };
 /**
  * mvs1: the player's Lv50 Rattata with METRONOME x4 against a Lv25 Rattata with Seismic Toss x4; the kernel `seed` picks the called move. An engine-only
@@ -2102,8 +2105,9 @@ function mvs1Stages(): Record<string, AppStage> {
     for (const scene of scenes) {
       const { move: other, level: foeLevel } = mvs1OtherSide(name, move);
       const carrier = mvs1Carrier(name);
-      stages[`mvs1-${name}-player-${scene}`] = (state) => aud241bStage(state, `mvs1-${name}-player-${scene}`, scene, 50, foeLevel, move, undefined, false, other, seed, false, carrier);
-      stages[`mvs1-${name}-opp-${scene}`] = (state) => aud241bStage(state, `mvs1-${name}-opp-${scene}`, scene, foeLevel, 50, other, undefined, false, move, seed, false, undefined, carrier);
+      const shared = mvs1SharedMove(name);
+      stages[`mvs1-${name}-player-${scene}`] = (state) => aud241bStage(state, `mvs1-${name}-player-${scene}`, scene, 50, foeLevel, move, undefined, false, other, seed, false, carrier, undefined, shared === undefined ? undefined : { side: "player", move: shared, otherMove: mvs1OtherLastMove(name) });
+      stages[`mvs1-${name}-opp-${scene}`] = (state) => aud241bStage(state, `mvs1-${name}-opp-${scene}`, scene, foeLevel, 50, other, undefined, false, move, seed, false, undefined, carrier, shared === undefined ? undefined : { side: "trainer", move: shared, otherMove: mvs1OtherLastMove(name) });
     }
   }
   return stages;

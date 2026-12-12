@@ -309,6 +309,12 @@ const FURY_ATTACK_OPS: readonly TimedOp[] = [{ op: "playsewithpan", frame: 16, i
  */
 const MOVE_STRING_SHOT = 81;
 const STRING_SHOT_OPS: readonly TimedOp[] = [{ op: "loopsewithpan", frame: 38, id: 129, pan: -64, wait: 9, times: 6 }, { op: "playsewithpan", frame: 132, id: 130, pan: 63 }];
+/**
+ * mtr14: Imprison (286): the table walk is gated at the orbs' waitforvisualfinish, so the X's SE_M_HYPER_BEAM (attacker pan, after delay 4 and the red X sprite) is
+ * hand-written 75 rows after the orbs' first SE_M_HORN_ATTACK (ROM labs mvs1-imprison-{player,opp}-on: 114 .. 149 and 189, 118 .. 153 and 193).
+ */
+const MOVE_IMPRISON = 286;
+const IMPRISON_OPS: readonly TimedOp[] = [{ op: "loopsewithpan", frame: 57, id: 166, pan: -64, wait: 8, times: 5 }, { op: "playsewithpan", frame: 132, id: 215, pan: -64 }];
 export interface VariantInputs {
   readonly picY?: (battler: 0 | 1) => number;
   readonly topY?: (battler: 0 | 1) => number;
@@ -327,6 +333,7 @@ export function variantOf(move: number, turn: number, attackerSide: 0 | 1, { pic
   if (move === MOVE_SPLASH) return SPLASH_OPS;
   if (move === MOVE_FURY_ATTACK) return FURY_ATTACK_OPS;
   if (move === MOVE_STRING_SHOT) return STRING_SHOT_OPS;
+  if (move === MOVE_IMPRISON) return IMPRISON_OPS;
   const entry = timing.moves[move];
   if (entry === undefined) return [];
   const turnIndex = turn < timing.turns ? turn : timing.turns - 2 + (turn & 1);

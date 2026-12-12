@@ -740,8 +740,10 @@ import { fissureDirtPainterOrder } from "../animation/fissure.ts";
 import battleAnimPsychicBgAsset from "../assets/gen/battle-anim-psychic-bg.json" with { type: "json" };
 import type amnesiaAssetData from "../animation/assets/amnesia.json";
 import type kinesisAssetData from "../animation/assets/kinesis.json";
+import type imprisonAssetData from "../animation/assets/imprison.json";
 import type assistAssetData from "../animation/assets/assist.json";
 import { amnesiaBgPaletteRowAtAge } from "../animation/amnesia.ts";
+import { imprisonOrbOffset } from "../animation/imprison.ts";
 import type dragonDanceAssetData from "../animation/assets/dragon-dance.json";
 import type sunnyDayAssetData from "../animation/assets/sunny-day.json";
 import type uproarAssetData from "../animation/assets/uproar.json";
@@ -1230,6 +1232,7 @@ import {
   sceneOnSharpenView,
   sceneOnMeditateView,
   sceneOnKinesisView,
+  sceneOnImprisonView,
   sceneOnAssistView,
   sceneOnSlackOffView,
   sceneOnSplashView,
@@ -1678,6 +1681,7 @@ const octazookaAsset = /* @__PURE__ */ lazyAnimAsset<typeof octazookaAssetData>(
 const hailAsset = /* @__PURE__ */ lazyAnimAsset<typeof hailAssetData>("hail");
 const spikesAsset = /* @__PURE__ */ lazyAnimAsset<typeof spikesAssetData>("spikes");
 const kinesisAsset = /* @__PURE__ */ lazyAnimAsset<typeof kinesisAssetData>("kinesis");
+const imprisonAsset = /* @__PURE__ */ lazyAnimAsset<typeof imprisonAssetData>("imprison");
 const assistAsset = /* @__PURE__ */ lazyAnimAsset<typeof assistAssetData>("assist");
 const spiderWebAsset = /* @__PURE__ */ lazyAnimAsset<typeof spiderWebAssetData>("spider-web");
 const petalDanceAsset = /* @__PURE__ */ lazyAnimAsset<typeof petalDanceAssetData>("petal-dance");
@@ -55253,6 +55257,85 @@ export function renderSceneOnMovePresentation(
     }
     // OAM order: the paw lower on screen (larger y) takes the lower slot and is drawn on top.
     for (const paw of [...view.paws].sort((a, b) => a.y - b.y)) drawSpriteSheet(fb, assistAsset.pawPrint.tileset, assistAsset.pawPrint.palette, paw.x, paw.y);
+    return;
+  }
+
+  if (state.config.move === "IMPRISON") {
+    // mtr14: live-field only (METRONOME-only body; no staged acceptance pair).
+    if (!liveField) throw new Error("IMPRISON is a live-field presentation");
+    const view = sceneOnImprisonView(state);
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const idleOf = (b: typeof view.attacker) => b.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(b) : { x2: 0, y2: 0 };
+    const attackerIdle = idleOf(view.attacker);
+    const targetIdle = idleOf(view.target);
+    const gpuDarken = (palette: readonly RgbColor[]) =>
+      palette.map((color) => {
+        const packed = mgbaDarkenColor(color.r | (color.g << 8) | (color.b << 16), view.bgBldy);
+        return { r: packed & 0xff, g: (packed >>> 8) & 0xff, b: (packed >>> 16) & 0xff };
+      });
+    if (view.bgIsPsychic) {
+      drawExtractedTileBg(fb, {
+        tileset: battleAnimPsychicBg.tileset,
+        tilemap: battleAnimPsychicBg.tilemap,
+        subpalettes: [gpuDarken(psychicBgRingPaletteAtCount(battleAnimPsychicBg.palette, view.bgRotationCount))],
+      });
+    } else {
+      drawExtractedTileBg(fb, {
+        tileset: battleBg.static.tileset,
+        tilemap: battleBg.static.tilemap,
+        subpalettes: battleBg.palette.map(gpuDarken),
+      });
+    }
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    const drawTarget = (): void => {
+      drawSpriteSheet(
+        fb, targetArt.tileset, targetArt.palette,
+        view.target.geometry.spriteCorner.x + (view.shakeWritesX2 ? 0 : targetIdle.x2) + view.battlerX2,
+        view.target.geometry.spriteCorner.y + targetIdle.y2,
+      );
+    };
+    const drawAttacker = (): void => {
+      drawSpriteSheet(
+        fb, attackerArt.tileset, attackerArt.palette,
+        view.attacker.geometry.spriteCorner.x + (view.shakeWritesX2 ? 0 : attackerIdle.x2) + view.battlerX2,
+        view.attacker.geometry.spriteCorner.y + attackerIdle.y2,
+      );
+    };
+    if (view.attacker.geometry.side === "player") {
+      drawTarget();
+      drawAttacker();
+    } else {
+      drawAttacker();
+      drawTarget();
+    }
+    const point = view.spritePoint;
+    for (const index of view.orbs) {
+      const orb = imprisonOrbOffset(index, view.attackerPictureSize);
+      const tiles = imprisonAsset.hollowOrb.tileset;
+      for (let ty = 0; ty < tiles.rows; ty += 1) {
+        for (let tx = 0; tx < tiles.columns; tx += 1) {
+          const tile = tiles.tiles[ty * tiles.columns + tx]!;
+          for (let py = 0; py < 8; py += 1) {
+            for (let px = 0; px < 8; px += 1) {
+              const color = imprisonAsset.hollowOrb.palette[tile[py * 8 + px]!];
+              const x = point.x + orb.dx + tx * 8 + px;
+              const y = point.y + orb.dy + ty * 8 + py;
+              if (!color || tile[py * 8 + px] === 0 || x < 0 || x >= 240 || y < 0 || y >= 160) continue;
+              const o = (y * 240 + x) * 4;
+              fb[o] = blendChannel(color.r, fb[o]!, view.orbEva, view.orbEvb);
+              fb[o + 1] = blendChannel(color.g, fb[o + 1]!, view.orbEva, view.orbEvb);
+              fb[o + 2] = blendChannel(color.b, fb[o + 2]!, view.orbEva, view.orbEvb);
+              fb[o + 3] = 255;
+            }
+          }
+        }
+      }
+    }
+    if (view.xVisible) drawSpriteSheet(fb, imprisonAsset.xSign.tileset, imprisonAsset.xSign.palette, point.x - 32, point.y - 32);
     return;
   }
 

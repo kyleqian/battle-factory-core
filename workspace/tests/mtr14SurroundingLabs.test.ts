@@ -15,7 +15,9 @@ const { labBackedStage } = (await import(/* @vite-ignore */ appTracePath)) as {
 
 const MOVES: readonly { name: string; ids: readonly number[]; rows: number; seeds: Readonly<Record<"player" | "opp", number>> }[] = [
   { name: "assist", ids: [155, 139, 13, 16], rows: 7, seeds: { player: 1, opp: 0 } },
+  { name: "imprison", ids: [166, 215, 139, 13], rows: 8, seeds: { player: 0, opp: 0 } },
 ];
+// Imprison: SE 166 x5 (the orbs), 215 (the X), then the other side's Tackle 139 / 13; shape-A class, idle lead 8, body tail 3 (mvs1 labs: the user carries Imprison x4, the other side Tackle x3 + Imprison, which Imprison seals).
 // Assist: SE 155 x4 from its own paw script, then the called Tackle (139 / 13) and 16; shape-A class, idle lead 4, body tail 9. labCompare.sh --match-damage: SUMMARY exact 7 / offset 0 and PRINTS exact 3 / offset 0 on both labs.
 
 function engineRows(lab: string, ids: readonly number[], seed: number): string[] {

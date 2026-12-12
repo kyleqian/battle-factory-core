@@ -424,6 +424,17 @@ describe("ROM labs: ours equals the ROM's SE rows", () => {
       expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
     });
   }
+  // mtr14: Imprison: SE_M_HORN_ATTACK x5 (the orbs) and SE_M_HYPER_BEAM (the X) from the script, through the live adapter only; the user carries Imprison x4 and the other side Seismic Toss x3 + Imprison (Imprison fails without a shared move); only the body's own rows are compared (the other side's later choice is AI-random).
+  for (const side of ["player", "opp"] as const) {
+    it(`mvs1-imprison-${side}-on: the Imprison script SEs on the ROM's frames and pans`, () => {
+      const rom = fixture(`mvs1-imprison-${side}-on`);
+      const romRows = seRows(rom.events, [166, 215]);
+      expect(romRows).toHaveLength(6);
+      const ours = seRows(ourLab(rom).events, [166, 215]);
+      expect(rowsOf(ours)).toEqual(rowsOf(romRows));
+      expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
+    });
+  }
   // mtr13: Kinesis: SE_M_PSYBEAM, SE_M_CONFUSE_RAY x2, SE_M_DIZZY_PUNCH x3 and SE_M_SWAGGER2 from the script, through the live adapter only.
   for (const side of ["player", "opp"] as const) {
     it(`mvs1-kinesis-${side}-on: the Kinesis script SEs on the ROM's frames and pans`, () => {

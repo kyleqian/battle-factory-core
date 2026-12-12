@@ -18,7 +18,7 @@ describe("animation-integration live status count", () => {
     expect(Object.values(status.additionalRequiredBodies as Record<string, { id: number }>).map(entry => entry.id)).toEqual([165]);
     expect(ids).toContain(165);
     // clp1: Clamp 128 is a live adapter outside the 276 that is NOT a required body (outsideCatalogueLiveBodies); it is in implementedAdapters / implementedCount.
-    expect(Object.values(status.outsideCatalogueLiveBodies as Record<string, { id: number }>).map(entry => entry.id)).toEqual([128, 121, 198, 145, 300, 117, 1, 70, 33, 15, 125, 30, 40, 77, 26, 353, 132, 10, 22, 159, 96, 303, 292, 233, 139, 150, 293, 54, 160, 45, 99, 31, 17, 333, 84, 81, 134, 274]);
+    expect(Object.values(status.outsideCatalogueLiveBodies as Record<string, { id: number }>).map(entry => entry.id)).toEqual([128, 121, 198, 145, 300, 117, 1, 70, 33, 15, 125, 30, 40, 77, 26, 353, 132, 10, 22, 159, 96, 303, 292, 233, 139, 150, 293, 54, 160, 45, 99, 31, 17, 333, 84, 81, 134, 274, 286]);
     expect(ids).toContain(128);
     expect(ids).toContain(121); // egb1: Egg Bomb 121, the second outside-catalogue live body
     expect(ids).toContain(198); // bnr1: Bone Rush 198, the third outside-catalogue live body
@@ -55,6 +55,7 @@ describe("animation-integration live status count", () => {
     expect(ids).toContain(333); // mtr12: Icicle Spear 333, the fourth
     expect(ids).toContain(84); // mtr13: Thunder Shock 84, the first of mtr13
     expect(ids).toContain(81); // mtr13: String Shot 81, the second
+    expect(ids).toContain(286); // mtr14: Imprison 286, the second mtr14 body
     expect(status.implementedCount).toBe(ids.length);
     expect([...ids].sort((a, b) => a - b)).toEqual([...LIVE_MOVE_ANIMATION_IDS].sort((a, b) => a - b));
   });
@@ -101,7 +102,7 @@ describe("animation-integration live status count", () => {
     const outsideRandom = Object.keys(status.outsideCatalogueFaithfulRandomBodies); // mtr3: Morning Sun 234, a Random2 body outside the 276: faithful random, not implementedCount
     expect(outsideRandom).toEqual(["MOVE_MORNING_SUN"]);
     const additional = new Set([...Object.keys(status.additionalRequiredBodies), ...Object.keys(status.outsideCatalogueLiveBodies), ...outsideRandom]);
-    expect(additional.size).toBe(40);
+    expect(additional.size).toBe(41);
     expect(accepted.has("MOVE_STRUGGLE")).toBe(false); // outside the catalogue: never one of the 276
     const buckets = {
       exact: (status.implementedAdapters as { move: string }[]).map((entry) => entry.move).filter((move) => !additional.has(move)),
