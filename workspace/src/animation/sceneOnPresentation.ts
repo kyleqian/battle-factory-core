@@ -911,6 +911,8 @@ import {
   type MeditateState,
 } from "./meditate.ts";
 import { kinesisAtAge, type KinesisState } from "./kinesis.ts";
+import { assistAtAge, type AssistState } from "./assist.ts";
+import { imprisonAtAge, type ImprisonState } from "./imprison.ts";
 import { vineWhipAtAge, VINE_WHIP_IDLE_LEAD_ROWS, type VineWhipState } from "./vineWhip.ts";
 import { armThrustAtAge, ARM_THRUST_IDLE_LEAD_ROWS, type ArmThrustState } from "./armThrust.ts";
 import { vitalThrowAtAge, VITAL_THROW_IDLE_LEAD_ROWS, type VitalThrowState } from "./vitalThrow.ts";
@@ -4397,6 +4399,25 @@ export interface SceneOnMeditateConfig {
   readonly battlerHeight: number;
 }
 
+/** mtr14: Assist (274), a METRONOME-only body made live. */
+export interface SceneOnAssistConfig {
+  readonly move: "ASSIST";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+}
+
+/** mtr14: Imprison (286), a METRONOME-only body made live. */
+export interface SceneOnImprisonConfig {
+  readonly move: "IMPRISON";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+  /** The attacker's `GetBattlerSpriteCoord(X_2 / Y_PIC_OFFSET)` point (the orbs' and the X's origin). */
+  readonly spritePoint: Readonly<{ x: number; y: number }>;
+  readonly attackerPictureSize: Readonly<{ width: number; height: number }>;
+}
+
 /** mtr13: Kinesis (134), a METRONOME-only body made live. */
 export interface SceneOnKinesisConfig {
   readonly move: "KINESIS";
@@ -4918,6 +4939,8 @@ export type SceneOnMoveConfig =
   | SceneOnSharpenConfig
   | SceneOnMeditateConfig
   | SceneOnKinesisConfig
+  | SceneOnAssistConfig
+  | SceneOnImprisonConfig
   | SceneOnSlackOffConfig
   | SceneOnSplashConfig
   | SceneOnIcicleSpearConfig
@@ -6257,6 +6280,37 @@ export function sceneOnMeditateView(state: SceneOnMovePresentationState): SceneO
   };
 }
 
+export interface SceneOnAssistView extends AssistState {
+  readonly age: number;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+}
+
+export function sceneOnAssistView(state: SceneOnMovePresentationState): SceneOnAssistView {
+  if (state.config.move !== "ASSIST") throw new Error(`expected ASSIST presentation, got ${state.config.move}`);
+  return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...assistAtAge(state.age) };
+}
+
+export interface SceneOnImprisonView extends ImprisonState {
+  readonly age: number;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly spritePoint: Readonly<{ x: number; y: number }>;
+  readonly attackerPictureSize: Readonly<{ width: number; height: number }>;
+}
+
+export function sceneOnImprisonView(state: SceneOnMovePresentationState): SceneOnImprisonView {
+  if (state.config.move !== "IMPRISON") throw new Error(`expected IMPRISON presentation, got ${state.config.move}`);
+  return {
+    age: state.age,
+    attacker: state.config.attacker,
+    target: state.config.target,
+    spritePoint: state.config.spritePoint,
+    attackerPictureSize: state.config.attackerPictureSize,
+    ...imprisonAtAge(state.age),
+  };
+}
+
 export interface SceneOnKinesisView extends KinesisState {
   readonly age: number;
   readonly attacker: SceneOnPresentationBattler;
@@ -7389,6 +7443,8 @@ export function createSceneOnMovePresentation<
   | SceneOnSharpenConfig
   | SceneOnMeditateConfig
   | SceneOnKinesisConfig
+  | SceneOnAssistConfig
+  | SceneOnImprisonConfig
   | SceneOnSlackOffConfig
   | SceneOnSplashConfig
   | SceneOnIcicleSpearConfig

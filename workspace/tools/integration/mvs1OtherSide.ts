@@ -19,3 +19,13 @@ export function mvs1OtherSide(
 export function mvs1Carrier(name: string): number | undefined {
   return (otherSide as { carriers?: Readonly<Record<string, number>> }).carriers?.[name];
 }
+
+/** The move that fills the 4th slot of the side using the called move (Imprison fails without a move shared with the foe). */
+export function mvs1SharedMove(name: string): number | undefined {
+  return (otherSide as { sharedMove?: Readonly<Record<string, number>> }).sharedMove?.[name];
+}
+
+/** The 4th move of the side NOT using the called move, when it must differ from the other three (the foe of Imprison needs one move the attacker does not share). */
+export function mvs1OtherLastMove(name: string): number | undefined {
+  return (otherSide as { otherLastMove?: Readonly<Record<string, number>> }).otherLastMove?.[name];
+}

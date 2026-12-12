@@ -25,7 +25,7 @@ def other_side(name: str, move: int) -> tuple:
     return exc.get("move", derived), exc.get("level", OTHER["default"]["level"])
 
 
-MOVES = {"substitute": (164, ("on", "off")), "transform": (144, ("on", "off")), "eggbomb": (121, ("on",)), "bonerush": (198, ("on",)), "bubble": (145, ("on",)), "mudsport": (300, ("on",)), "bide": (117, ("on",)), "morningsun": (234, ("on",)), "pound": (1, ("on",)), "strength": (70, ("on",)), "tackle": (33, ("on",)), "cut": (15, ("on",)), "boneclub": (125, ("on",)), "hornattack": (30, ("on",)), "poisonsting": (40, ("on",)), "poisonpowder": (77, ("on",)), "jumpkick": (26, ("on",)), "constrict": (132, ("on",)), "scratch": (10, ("on",)), "vinewhip": (22, ("on",)), "armthrust": (292, ("on",)), "vitalthrow": (233, ("on",)), "poisongas": (139, ("on",)), "sharpen": (159, ("on",)), "meditate": (96, ("on",)), "slackoff": (303, ("on",)), "splash": (150, ("on",)), "camouflage": (293, ("on",)), "mist": (54, ("on",)), "conversion": (160, ("on",)), "growl": (45, ("on",)), "rage": (99, ("on",)), "furyattack": (31, ("on",)), "wingattack": (17, ("on",)), "iciclespear": (333, ("on",)), "thundershock": (84, ("on",)), "stringshot": (81, ("on",)), "kinesis": (134, ("on",))}
+MOVES = {"substitute": (164, ("on", "off")), "transform": (144, ("on", "off")), "eggbomb": (121, ("on",)), "bonerush": (198, ("on",)), "bubble": (145, ("on",)), "mudsport": (300, ("on",)), "assist": (274, ("on",)), "imprison": (286, ("on",)), "bide": (117, ("on",)), "morningsun": (234, ("on",)), "pound": (1, ("on",)), "strength": (70, ("on",)), "tackle": (33, ("on",)), "cut": (15, ("on",)), "boneclub": (125, ("on",)), "hornattack": (30, ("on",)), "poisonsting": (40, ("on",)), "poisonpowder": (77, ("on",)), "jumpkick": (26, ("on",)), "constrict": (132, ("on",)), "scratch": (10, ("on",)), "vinewhip": (22, ("on",)), "armthrust": (292, ("on",)), "vitalthrow": (233, ("on",)), "poisongas": (139, ("on",)), "sharpen": (159, ("on",)), "meditate": (96, ("on",)), "slackoff": (303, ("on",)), "splash": (150, ("on",)), "camouflage": (293, ("on",)), "mist": (54, ("on",)), "conversion": (160, ("on",)), "growl": (45, ("on",)), "rage": (99, ("on",)), "furyattack": (31, ("on",)), "wingattack": (17, ("on",)), "iciclespear": (333, ("on",)), "thundershock": (84, ("on",)), "stringshot": (81, ("on",)), "kinesis": (134, ("on",))}
 TURN = [{"frames": 2, "buttons": ["A"]}, {"frames": 18, "buttons": []}, {"frames": 2, "buttons": ["A"]}, {"frames": 1100, "buttons": []}]
 
 
@@ -35,12 +35,19 @@ def build(name: str, side: str, scene: str) -> str:
     lab["profile"] = "battle-scene-on" if scene == "on" else "battle-scene-off"
     lab["seed"] = 1
     user, other = ("player", "opponent") if side == "player" else ("opponent", "player")
-    for mon in lab["overrides"]["parties"][user]:
+    for index, mon in enumerate(lab["overrides"]["parties"][user]):
         mon["moves"] = [MOVES[name][0]] * 4
+        if index == 0 and name in OTHER.get("sharedMove", {}):
+            mon["moves"][3] = OTHER["sharedMove"][name]
+        teammate = OTHER.get("teammates", {}).get(name, {}).get(user)
+        if index > 0 and teammate is not None:
+            mon["moves"] = [teammate] * 4
         if name in OTHER.get("carriers", {}):
             mon["species"] = OTHER["carriers"][name]
     other_move, other_level = other_side(name, MOVES[name][0])
     lab["overrides"]["parties"][other][0]["moves"] = [other_move] * 4
+    if name in OTHER.get("otherLastMove", {}):
+        lab["overrides"]["parties"][other][0]["moves"][3] = OTHER["otherLastMove"][name]
     lab["overrides"]["parties"][other][0]["level"] = other_level
     lab["trace"]["segments"] = TURN
     json.dump(lab, open(os.path.join(root, f"tools/battle-lab/{sid}.json"), "w"))
