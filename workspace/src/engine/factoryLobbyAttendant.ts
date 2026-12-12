@@ -175,6 +175,11 @@ export const ATTENDANT_TIMING = Object.freeze({
   /** The save dialog's own YES/NO (drawn with the save-info window) follows the last glyph this fast. */
   saveDialogMenuDelay: 1,
   /**
+   * fla4 (ROM key-poll, dwell-independent): the save dialog's YES/NO takes input the frame it first draws, one earlier than the other menus
+   * (start_menu.c SaveYesNoCallback / SaveConfirmOverwriteCallback draw it and the next callback run reads it; there is no sProcessInputDelay).
+   */
+  saveDialogInputLead: 1,
+  /**
    * fla4: the save question is a script `yesnobox` (scrcmd.c ScrCmd_yesnobox -> script_menu.c Task_HandleYesNoInput), which ignores its first 5
    * task runs (`tRight < 5`); a multichoice's InitMultichoiceCheckWrap delay is 2 and already inside `menuDelayAfterText`. 5 - 2 = 3 more frames.
    */
@@ -285,11 +290,12 @@ export function attendantMenuAppearAge(screen: AttendantScreenId): number | null
   return attendantLastGlyphAge(screen, def.pages.length - 1) + delay;
 }
 
-/** Age at which the menu first takes a key (the draw age, except the script yesnobox waits longer). */
+/** Age at which the menu first takes a key (the draw age, except the script yesnobox waits longer and the save dialog's YES/NO takes it early). */
 export function attendantMenuInputAge(screen: AttendantScreenId): number | null {
   const appear = attendantMenuAppearAge(screen);
   if (appear === null) return null;
   const def = ATTENDANT_SCREENS[screen];
+  if (def.saveWindow) return appear - ATTENDANT_TIMING.saveDialogInputLead;
   return def.menu === "yesNo" ? appear + ATTENDANT_TIMING.yesNoBoxExtraInputDelay : appear;
 }
 

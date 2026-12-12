@@ -70,6 +70,27 @@ describe("fla4: the save question is a script yesnobox (Task_HandleYesNoInput wa
   });
 });
 
+describe("fla4: the save dialog's YES / NO takes its first key on its draw frame (no sProcessInputDelay)", () => {
+  it("YES at the save question -> the save dialog's A / B / DOWN first taken at 41 (was 42)", () => {
+    const after = trigger(reach("saveQuestion"));
+    expect(firstTaken(after, A)).toBe(41);
+    expect(firstTaken(after, B)).toBe(41);
+    expect(firstTaken(after, DOWN)).toBe(41);
+  });
+
+  it("YES at the save dialog -> the overwrite question's A / B / DOWN first taken at 60 (was 61)", () => {
+    const after = trigger(reach("saveInfo"));
+    expect(firstTaken(after, A)).toBe(60);
+    expect(firstTaken(after, B)).toBe(60);
+    expect(firstTaken(after, DOWN)).toBe(60);
+  });
+
+  it("the save dialog's menus take input one frame before they draw; the draw age is unchanged", () => {
+    expect(attendantMenuInputAge("saveInfo")! - attendantMenuAppearAge("saveInfo")!).toBe(-1);
+    expect(attendantMenuInputAge("overwrite")! - attendantMenuAppearAge("overwrite")!).toBe(-1);
+  });
+});
+
 describe("fla4: untouched gates stay at the ROM numbers", () => {
   it("welcome pages, ask, level and the farewells after ask / level / save question", () => {
     const open = createFactoryLobbyAttendantState(0);
