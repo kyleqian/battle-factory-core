@@ -1,0 +1,74 @@
+{
+ "appRoute": "generated-orchestrator",
+ "oracleProfile": "battle-scene-off",
+ "appStage": {
+  "id": "factory-round-battle7-noland-postwin-askready-menu-open-off",
+  "frame": 0
+ },
+ "oracleBattleLab": {
+  "scenario": "../../battle-lab/factory-brain-silver-walkup-askready-menu-record-off.json"
+ },
+ "segments": [
+  {
+   "frames": 120,
+   "buttons": []
+  },
+  {
+   "frames": 2,
+   "buttons": [
+    "DOWN"
+   ]
+  },
+  {
+   "frames": 60,
+   "buttons": []
+  },
+  {
+   "frames": 2,
+   "buttons": [
+    "A"
+   ]
+  },
+  {
+   "frames": 300,
+   "buttons": []
+  },
+  {
+   "frames": 1,
+   "buttons": [
+    "A"
+   ]
+  },
+  {
+   "frames": 70,
+   "buttons": []
+  },
+  {
+   "frames": 1,
+   "buttons": [
+    "A"
+   ]
+  },
+  {
+   "frames": 120,
+   "buttons": []
+  }
+ ],
+ "captureFrames": [
+  552,
+  553,
+  554,
+  555,
+  556,
+  557,
+  558,
+  559,
+  560,
+  561,
+  562,
+  563,
+  564,
+  565,
+  566
+ ]
+}
