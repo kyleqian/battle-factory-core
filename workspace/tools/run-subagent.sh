@@ -441,6 +441,9 @@ echo "$$ $agent_pid" > "$LANE_FILE"
   wait "$wd_sleep" || exit 0
   kill -KILL "$agent_pid" 2>/dev/null ) &
 watchdog_pid=$!
+# A TERM / INT / HUP to this launcher must not orphan its worker (2026-12-12: killing a
+# launcher PID left the claude worker running): forward it, stop the watchdog, exit.
+trap 'kill -TERM "$agent_pid" 2>/dev/null; kill "$watchdog_pid" 2>/dev/null; exit 143' TERM INT HUP
 
 status=0
 wait "$agent_pid" || status=$?

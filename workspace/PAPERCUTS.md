@@ -8,6 +8,14 @@ report `PAPERCUT: <what>, ~<minutes lost>` in their final message.
 Delete an entry when its underlying friction is fixed; git preserves its
 history.
 
+## Worker / supervisor friction, 2026-12-12 run
+
+- **An expired OAuth session stopped the 12-11 run at ~21:31 with no wind-down** ("Failed to authenticate: OAuth session expired"); the supervisor and both
+  live workers died mid-verification (mtr13 before its importer set, fla2 before typecheck / `test:gate`). The main tree was clean, so the 12-12 day job
+  still ran; the next run finished both verifications from the worktrees. Hits: 1.
+- **Killing a `run-subagent.sh` launcher PID left its claude worker running** (2026-12-12, a relaunch with a corrected brief: the orphan kept working in the
+  removed lane until killed by PID). FIXED 2026-12-12: the launcher forwards TERM / INT / HUP to its worker and stops the watchdog. Hits: 1.
+
 ## Worker / supervisor friction, 2026-12-10 run
 
 - **A usage-limit stop (exit 42) leaves the main tree dirty with the ts worker's half-made edit, and the next morning's day job then skips** ("skip: the checkout has changes", 2026-12-10: no round hunt / luck hunt that day). The 12-09 run had no chance to wind down. The next supervisor saved the diff as a patch and reset the file. Hits: 1.
