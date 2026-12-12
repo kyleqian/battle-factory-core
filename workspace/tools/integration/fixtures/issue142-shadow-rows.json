@@ -2,11 +2,11 @@
  "schema": "issue142-shadow-rows/v1",
  "generated": "tools/integration/issue142ShadowRows.ts",
  "summary": {
-  "rows": 316,
+  "rows": 318,
   "needsFix": 128,
   "wronglyDrawn": 6,
   "alreadyCorrect": 54,
-  "notInWindow": 134,
+  "notInWindow": 136,
   "unresolved": 0,
   "needsFixIds": [
    5,
@@ -12178,6 +12178,64 @@
     "windowKind": "denseWindow",
     "body": "normal",
     "added": "mtr15: Psycho Boost joins the table"
+   }
+  },
+  {
+   "id": 170,
+   "move": "MIND_READER",
+   "orientation": "player",
+   "duration": 106,
+   "activationFrame": 73,
+   "windowStart": 86,
+   "ageOffset": 0,
+   "shadowRow": -13,
+   "inWindow": false,
+   "offsetWindowStartMinusActivation": 13,
+   "drawnRows": [],
+   "partialRows": [],
+   "currentlyDrawn": null,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/mindreader-player-surskit-opponent-onix.json",
+    "activation": "mtr15 (docs/aud251-s11-scoreboard-refresh.md \"mtr15\"): idle lead 13 before the dense window",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "mtr15: Mind Reader joins the table"
+   }
+  },
+  {
+   "id": 170,
+   "move": "MIND_READER",
+   "orientation": "opponent",
+   "duration": 106,
+   "activationFrame": 77,
+   "windowStart": 90,
+   "ageOffset": 0,
+   "shadowRow": -13,
+   "inWindow": false,
+   "offsetWindowStartMinusActivation": 13,
+   "drawnRows": [],
+   "partialRows": [],
+   "currentlyDrawn": null,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/mindreader-opponent-surskit-player-onix.json",
+    "activation": "mtr15 (docs/aud251-s11-scoreboard-refresh.md \"mtr15\"): idle lead 13 before the dense window",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "mtr15: Mind Reader joins the table"
    }
   }
  ]

@@ -741,6 +741,7 @@ import battleAnimPsychicBgAsset from "../assets/gen/battle-anim-psychic-bg.json"
 import type amnesiaAssetData from "../animation/assets/amnesia.json";
 import type kinesisAssetData from "../animation/assets/kinesis.json";
 import type imprisonAssetData from "../animation/assets/imprison.json";
+import type mindReaderAssetData from "../animation/assets/mindReader.json";
 import type assistAssetData from "../animation/assets/assist.json";
 import { amnesiaBgPaletteRowAtAge } from "../animation/amnesia.ts";
 import { imprisonOrbOffset } from "../animation/imprison.ts";
@@ -1234,6 +1235,7 @@ import {
   sceneOnKinesisView,
   sceneOnImprisonView,
   sceneOnPsychoBoostView,
+  sceneOnMindReaderView,
   sceneOnAssistView,
   sceneOnSlackOffView,
   sceneOnSplashView,
@@ -1683,6 +1685,7 @@ const hailAsset = /* @__PURE__ */ lazyAnimAsset<typeof hailAssetData>("hail");
 const spikesAsset = /* @__PURE__ */ lazyAnimAsset<typeof spikesAssetData>("spikes");
 const kinesisAsset = /* @__PURE__ */ lazyAnimAsset<typeof kinesisAssetData>("kinesis");
 const imprisonAsset = /* @__PURE__ */ lazyAnimAsset<typeof imprisonAssetData>("imprison");
+const mindReaderAsset = /* @__PURE__ */ lazyAnimAsset<typeof mindReaderAssetData>("mindReader");
 const assistAsset = /* @__PURE__ */ lazyAnimAsset<typeof assistAssetData>("assist");
 const spiderWebAsset = /* @__PURE__ */ lazyAnimAsset<typeof spiderWebAssetData>("spider-web");
 const petalDanceAsset = /* @__PURE__ */ lazyAnimAsset<typeof petalDanceAssetData>("petal-dance");
@@ -55337,6 +55340,73 @@ export function renderSceneOnMovePresentation(
       }
     }
     if (view.xVisible) drawSpriteSheet(fb, imprisonAsset.xSign.tileset, imprisonAsset.xSign.palette, point.x - 32, point.y - 32);
+    return;
+  }
+
+  if (state.config.move === "MIND_READER") {
+    // mtr15: live-field only (METRONOME-only body; no staged acceptance pair).
+    if (!liveField) throw new Error("MIND_READER is a live-field presentation");
+    const view = sceneOnMindReaderView(state);
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const idleOf = (b: typeof view.attacker) => b.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(b) : { x2: 0, y2: 0 };
+    const attackerIdle = idleOf(view.attacker);
+    const targetIdle = idleOf(view.target);
+    const black = { r: 0, g: 0, b: 0 };
+    drawExtractedTileBg(fb, {
+      tileset: battleBg.static.tileset,
+      tilemap: battleBg.static.tilemap,
+      subpalettes: battleBg.palette.map((palette) => blendPaletteToward(palette, black, view.bgCycleY)),
+    });
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    const drawTarget = (): void => {
+      drawSpriteSheet(fb, targetArt.tileset, targetArt.palette, view.target.geometry.spriteCorner.x + targetIdle.x2, view.target.geometry.spriteCorner.y + targetIdle.y2);
+    };
+    const drawAttacker = (): void => {
+      drawSpriteSheet(fb, attackerArt.tileset, attackerArt.palette, view.attacker.geometry.spriteCorner.x + attackerIdle.x2, view.attacker.geometry.spriteCorner.y + attackerIdle.y2);
+    };
+    if (view.attacker.geometry.side === "player") {
+      drawTarget();
+      drawAttacker();
+    } else {
+      drawAttacker();
+      drawTarget();
+    }
+    const point = view.spritePoint;
+    // The alerts sit under the halo: where its opaque pixels are the alerts are hidden and the halo blends with what is below the alerts.
+    const haloMask = new Uint8Array(240 * 160);
+    if (view.haloEva !== null) {
+      drawSpriteSheetBlendedOverFb(fb, mindReaderAsset.whiteHalo.tileset, mindReaderAsset.whiteHalo.palette, point.x - 32, point.y - 32, view.haloEva, 16 - view.haloEva);
+      const halo = mindReaderAsset.whiteHalo;
+      for (let py = 0; py < 64; py += 1) {
+        for (let px = 0; px < 64; px += 1) {
+          const x = point.x - 32 + px;
+          const y = point.y - 32 + py;
+          if (x < 0 || x >= 240 || y < 0 || y >= 160) continue;
+          if (halo.tileset.tiles[(py >> 3) * halo.tileset.columns + (px >> 3)]![(py & 7) * 8 + (px & 7)] !== 0) haloMask[y * 240 + x] = 1;
+        }
+      }
+    }
+    if (view.alerts.length > 0) {
+      const withAlerts = fb.slice();
+      for (const alert of view.alerts) {
+        drawSpriteSheetAffineRotate(withAlerts, mindReaderAsset.tealAlert.tileset, mindReaderAsset.tealAlert.palette, alert.x, alert.y, alert.pa, alert.pb, alert.pc, alert.pd, undefined, false);
+      }
+      for (let p = 0; p < 240 * 160; p += 1) {
+        if (haloMask[p]) continue;
+        const o = p * 4;
+        fb[o] = withAlerts[o]!;
+        fb[o + 1] = withAlerts[o + 1]!;
+        fb[o + 2] = withAlerts[o + 2]!;
+        fb[o + 3] = withAlerts[o + 3]!;
+      }
+    }
+    if (view.eyeTileRow !== null) {
+      drawSpriteSheet(fb, subTileset(mindReaderAsset.openingEye.tileset, view.eyeTileRow, 4), mindReaderAsset.openingEye.palette, point.x - 16, point.y - 16);
+    }
     return;
   }
 

@@ -4088,6 +4088,18 @@
       "remaining": [
         "The own BattleScript_SAtkDown2 stat-fall rows after the body carry the engine-wide Overheat residual (SE 245 +1, the Sp. Atk fell print -1; lab ark1-ohdrop2-on is the same); the SEs of the move itself and the foe's following Tackle hp deltas are exact"
       ]
+    },
+    {
+      "move": "MOVE_MIND_READER",
+      "id": 170,
+      "sourceFieldEvidence": "../tools/compare/fixtures/mindreader-player-surskit-opponent-onix.json",
+      "liveEvidence": [
+        "mtr15: Mind Reader (170), the opening eye and the white halo (OBJ-blended over the target) at the target's picOffsetPoint, the black blend-colour cycle on the BG, 18 rotated teal alerts in three groups of six translating onto the target (hidden under the halo, behind the battlers), 13 idle lead rows, 106 rows",
+        "ROM: a SURSKIT attacker against an ONIX, both orientations, fresh direct-mGBA poisonFangProbe.py 170 twice: tools/compare/fixtures/mindreader-{player-surskit-opponent-onix,opponent-surskit-player-onix}.json, receipt tools/integration/fixtures/mtr15-mindreader-live-receipt.json"
+      ],
+      "remaining": [
+        "The Mind Reader lock-on effect itself (BattleScript_EffectLockOn's accuracy bypass) is the engine's, unchanged; the surrounding lab (the move, then the foe's Tackle) is exact on every SE row and print on both sides"
+      ]
     }
   ],
   "fallback": "Unadapted MOVE_ANIMATION requests retain a bounded presentation pause, with no generic visual substitution and no playable-exact credit.",
@@ -4449,6 +4461,14 @@
       "outsideCatalogue": true,
       "requiredBy": "none: a METRONOME-only body made live (docs/aud251-s11-scoreboard-refresh.md mtr15); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
       "note": "Live adapter outside the historical 276 accepted catalogue moves: in implementedAdapters / LIVE_MOVE_ANIMATION_IDS and implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
+    },
+    "MOVE_MIND_READER": {
+      "id": 170,
+      "required": false,
+      "state": "live",
+      "outsideCatalogue": true,
+      "requiredBy": "none: a METRONOME-only body made live (docs/aud251-s11-scoreboard-refresh.md mtr15); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
+      "note": "Live adapter outside the historical 276 accepted catalogue moves: in implementedAdapters / LIVE_MOVE_ANIMATION_IDS and implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
     }
   },
   "outsideCatalogueFaithfulRandomBodies": {
@@ -4567,7 +4587,7 @@
     }
   },
   "newSnapshotReadiness": "animation-integration-merged-readiness.json",
-  "implementedCount": 277,
+  "implementedCount": 278,
   "playableExactCount": 0,
   "claimBoundary": "Implemented means the ordinary queue renders a current-field body and resumes. It does not grant whole-battle timing or arbitrary-history framebuffer exactness.",
   "faithfulRandomCount": 14,

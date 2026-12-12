@@ -326,6 +326,12 @@ const PSYCHO_BOOST_OPS: readonly TimedOp[] = [
   { op: "playsewithpan", frame: 269, id: 203, pan: -64 },
   { op: "playsewithpan", frame: 310, id: 192, pan: 63 },
 ];
+/**
+ * mtr15: Mind Reader (170): the table walk is gated at the alerts' waitforvisualfinish, so SE_M_CONFUSE_RAY (target pan) and, after delay 40 and the eye / halo sprites, SE_M_LEER
+ * (target pan) are hand-written from the ROM labs mvs1-mindreader-{player,opp}-on (74 / 116 and 78 / 120).
+ */
+const MOVE_MIND_READER = 170;
+const MIND_READER_OPS: readonly TimedOp[] = [{ op: "playsewithpan", frame: 12, id: 196, pan: 63 }, { op: "playsewithpan", frame: 54, id: 192, pan: 63 }];
 export interface VariantInputs {
   readonly picY?: (battler: 0 | 1) => number;
   readonly topY?: (battler: 0 | 1) => number;
@@ -346,6 +352,7 @@ export function variantOf(move: number, turn: number, attackerSide: 0 | 1, { pic
   if (move === MOVE_STRING_SHOT) return STRING_SHOT_OPS;
   if (move === MOVE_IMPRISON) return IMPRISON_OPS;
   if (move === MOVE_PSYCHO_BOOST) return PSYCHO_BOOST_OPS;
+  if (move === MOVE_MIND_READER) return MIND_READER_OPS;
   const entry = timing.moves[move];
   if (entry === undefined) return [];
   const turnIndex = turn < timing.turns ? turn : timing.turns - 2 + (turn & 1);

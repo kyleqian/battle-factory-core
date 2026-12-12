@@ -914,6 +914,7 @@ import { kinesisAtAge, type KinesisState } from "./kinesis.ts";
 import { assistAtAge, type AssistState } from "./assist.ts";
 import { imprisonAtAge, type ImprisonState } from "./imprison.ts";
 import { psychoBoostAtAge, type PsychoBoostState } from "./psychoBoost.ts";
+import { mindReaderAtAge, type MindReaderState } from "./mindReader.ts";
 import { vineWhipAtAge, VINE_WHIP_IDLE_LEAD_ROWS, type VineWhipState } from "./vineWhip.ts";
 import { armThrustAtAge, ARM_THRUST_IDLE_LEAD_ROWS, type ArmThrustState } from "./armThrust.ts";
 import { vitalThrowAtAge, VITAL_THROW_IDLE_LEAD_ROWS, type VitalThrowState } from "./vitalThrow.ts";
@@ -4419,6 +4420,16 @@ export interface SceneOnImprisonConfig {
   readonly attackerPictureSize: Readonly<{ width: number; height: number }>;
 }
 
+/** mtr15: Mind Reader (170), a METRONOME-only body made live. */
+export interface SceneOnMindReaderConfig {
+  readonly move: "MIND_READER";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+  /** The target's `GetBattlerSpriteCoord(X_2 / Y_PIC_OFFSET)` point (every Mind Reader sprite is created, or closes, there). */
+  readonly spritePoint: Readonly<{ x: number; y: number }>;
+}
+
 /** mtr15: Psycho Boost (354), a METRONOME-only body made live. */
 export interface SceneOnPsychoBoostConfig {
   readonly move: "PSYCHO_BOOST";
@@ -4953,6 +4964,7 @@ export type SceneOnMoveConfig =
   | SceneOnAssistConfig
   | SceneOnImprisonConfig
   | SceneOnPsychoBoostConfig
+  | SceneOnMindReaderConfig
   | SceneOnSlackOffConfig
   | SceneOnSplashConfig
   | SceneOnIcicleSpearConfig
@@ -6303,6 +6315,18 @@ export function sceneOnAssistView(state: SceneOnMovePresentationState): SceneOnA
   return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...assistAtAge(state.age) };
 }
 
+export interface SceneOnMindReaderView extends MindReaderState {
+  readonly age: number;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly spritePoint: Readonly<{ x: number; y: number }>;
+}
+
+export function sceneOnMindReaderView(state: SceneOnMovePresentationState): SceneOnMindReaderView {
+  if (state.config.move !== "MIND_READER") throw new Error(`expected MIND_READER presentation, got ${state.config.move}`);
+  return { age: state.age, attacker: state.config.attacker, target: state.config.target, spritePoint: state.config.spritePoint, ...mindReaderAtAge(state.age, state.config.spritePoint, state.config.attacker.geometry.side === "opponent") };
+}
+
 export interface SceneOnPsychoBoostView extends PsychoBoostState {
   readonly age: number;
   readonly attacker: SceneOnPresentationBattler;
@@ -7470,6 +7494,7 @@ export function createSceneOnMovePresentation<
   | SceneOnAssistConfig
   | SceneOnImprisonConfig
   | SceneOnPsychoBoostConfig
+  | SceneOnMindReaderConfig
   | SceneOnSlackOffConfig
   | SceneOnSplashConfig
   | SceneOnIcicleSpearConfig
