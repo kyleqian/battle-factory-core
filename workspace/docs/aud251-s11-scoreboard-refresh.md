@@ -491,3 +491,26 @@ PAPERCUT: `steelWing.ts`'s Wingull-pair Y_PIC_OFFSET constants are not generic; 
 PAPERCUT: a hand-edit of the generated `animAssetsFull.ts` is only caught by `tests/dl4AnimAssets.test.ts`, which is outside the per-move test set; run `node --experimental-strip-types tools/build/generateAnimAssetsFull.ts` after adding an asset.
 PAPERCUT: `tsc --noEmit` runs out of heap; use `npm run typecheck` (8 GB, flock, `tsc -b`, about 5 minutes).
 PAPERCUT: a Thundershock lab needs a non-Ground foe (the shared Onix lab foe blocks Electric moves).
+
+## mtr13 (2026-12-11, integration lane, base `230b40fcc` = master with mtr12 merged): Thundershock, String Shot and Kinesis live Scene ON adapters, 3 of the 26
+
+Written by the supervisor at the 2026-12-12 fold: the worker stopped on an expired login (the 12-11 run's end) after its score9 and before this section.
+
+| move | commit | dense rows (both orientations, two fresh runs) | script SEs |
+|---|---|---|---|
+| Thundershock 84 | `2e2050366` | 141 / 141 rows 0 px (ElectricBolt's five sprites, target + background black blends, eight ElectricityEffect arcs) | 118, 119, hit 13 |
+| String Shot 81 | `d99258b92` | 214 / 214 (Spider Web's thread task with 18 recycled threads, monbg + background black blend, three string-wrap sprites) | 129 x6, 130 |
+| Kinesis 134 | `7c8f0e43d` | 266 / 266 (Psychic background fade, the bent-spoon sprite, the alert zap sprites) | 189, 196 x2, 176 x3, 194 |
+
+Each move's Tackle surrounding lab is +0. Receipts: `tools/integration/fixtures/mtr13-{thundershock,stringshot,kinesis}-live-receipt.json` (`mtr13Receipt.ts`). Dropped: Weather Ball 311 (its
+script branches on battle weather; the live adapter path could not see the weather, so only the no-weather case would be exact).
+
+Gates: score9 `mtr13` vs `mtr12` +0 in all 46 cells, 0 missing / 0 extra (worker). Supervisor, on the merge with master `1cd2abb1c` (`9dc07f0a3`, src == the fold `018424822`): importer set of the 14
+changed src files 1,088 files / 44 batches, 0 failed; `test:gate` 361 files / 2,851 tests; census 0..199 vs `1cd2abb1c`: flat events, segmentation, commands and soundDigest identical 200 / 200 in both scenes
+(byte-identical shards).
+
+Remaining Metronome-only moves without a live adapter: **23** (26 - Thundershock, String Shot, Kinesis): 100 Teleport (unreachable), 119 Mirror Move, 127 Waterfall, 130 Skull Bash, 141 Leech Life,
+170 Mind Reader, 177 Aeroblast, 181 Powder Snow, 199 Lock-On, 221 Sacred Fire, 239 Twister, 267 Nature Power, 268 Charge, 274 Assist, 286 Imprison, 307 Blast Burn, 308 Hydro Cannon, 311 Weather Ball,
+331 Bullet Seed, 338 Frenzy Plant, 344 Volt Tackle, 346 Water Sport, 354 Psycho Boost.
+
+PAPERCUT: a Thundershock lab needs a non-Ground foe (the shared Onix lab foe blocks Electric moves).
