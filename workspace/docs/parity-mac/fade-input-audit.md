@@ -145,6 +145,9 @@ fla4 checks: the existing lbra / lbrb / lbw9 / retire compare traces (38) are un
 savedlgno, overwriteno, lbw9-save-held / none, wrap2-saveq / savedlg) have the same counts on the base and after, all full except `lbra-forfeit-on` 805/1050 (the same before and after, a Scene-on trace outside this step);
 6 `REPLAY_LOBBY=1` round re-drives (seeds 7300002, 7300003, 2080005, 2080102, 2080232, 2080508) all `match`; census seeds 0..199, both scenes, base 591316fab against 4e517cedc: flat events and segmentation identical
 200/200, 0 type-sequence changes, 0 sound digests changed, byte-identical shards 2/2 each; `tests/parityMacRoundReplayFixtures.test.ts` (18) and `tests/parityMacRoundLobbyFixtures.test.ts` (10) pass.
+Importers of `src/engine/factoryLobbyAttendant.ts` (484 files in 20 batches): the first run had 483 pass and 1 fail, `tests/randomRoundSoak.test.ts` ("ISSUES #89" Baton Pass pin: the fixes move the Lobby walk's press phases, so seed 1 no
+longer commits Baton Pass; the census flat events are identical, so this is the usual exploring-policy re-roll, not a behaviour change). Re-scanned seeds 0..39 (`tools/soak/batonPassSearch.ts --seeds 0:40 --parallel 4`): candidates 15, 32, 33;
+the pin is 1 -> 15 (commit baa5558e6). After it all 484 files pass, 0 fail. `npm run typecheck` clean; `npm run test:gate` once at the end: 361 files, 2851 tests, all pass.
 
 ## Seen, not fixed
 
