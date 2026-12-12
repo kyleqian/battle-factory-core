@@ -57,7 +57,17 @@ state. Both sides use this one convention (`tools/integration/swapScreenFrames.t
 | L1b | RECORD / RETIRE select A (A on RECORD / RETIRE) to the question's first A | **72 / 63** | 0 | 71 / 62 | **72 / 63** | rule, fixed (fla2 commit 2) |
 | L1c | the question's dismiss A (NO) to the re-asked GO ON menu's first A | **44** (RECORD and RETIRE) | 0 (Scene on and off) | 43 | **44** | rule, fixed (fla2 commit 3); DOWN changed none of the polled state (cursor not in the signature) |
 | L2 | swap prompt YES/NO box (A on the prompt text to the first A / B) | 70 | 0 | 70 | 70 | match |
-| L3 | Lobby record / save prompts | - | - | - | - | not measured; see "Not measured" |
+| L3a | Lobby (loss route): record question's releasing A to the YES/NO box's first UP / A / B | **24** | 0 (5 dwell variants 64..90) | 25 | **24** | rule, fixed (fla3 fix 1) |
+| L3a' | Lobby (won route, seventh win): the same | 24 | 0 (2 variants) | 24 | 24 | match |
+| L3b | Lobby (loss route): NO / B choice A to the farewell's first A / B | **41** | 0 (3 variants) | 39 | **41** | rule, fixed (fla3 fix 2) |
+| L3b' | Lobby (won route): the same | 41 | 0 (2 variants) | 41 | 41 | match |
+| L3c | Lobby (loss route): YES choice A to the "battle was recorded" message's first A / B | **73** | 0 (3 variants) | 70 | **73** | rule, fixed (fla3 fix 2) |
+| L3c' | Lobby (won route): the same | **73** | 0 (2 variants) | 74 | **73** | rule, fixed (fla3 fix 2; the lbrd2a "74" was a probe one frame late) |
+| L3d | Lobby (both routes): the recorded message's dismiss A to the farewell's first A | 41 | 0 (2 variants each) | 39 (loss) / 41 (won) | 41 | loss fixed with L3b, won match |
+| L3e | GO ON menu RECORD-YES (battle 1 postwin): YES A to the "battle was recorded" message's first A / B | 73 | 0 (ROM Scene off, one dwell; the compare pair is Scene on) | 73 | 73 | match (compare pair `fla3-goon-rec-save-k72/k73` 15/15 on the base) |
+| L3f | GO ON menu RECORD-YES: the message's dismiss A to the re-asked GO ON menu's first A | 44 | 0 | 44 | 44 | match (same gate as L1c; `fla3-goon-rec-reask-k43/k44` 15/15) |
+| L3g | brain route (Noland, REPLAY_SYMBOLS=1, challenge 5): RECORD question NO A to the re-asked AskReadyForHead menu's first A / B | 71 | 0 (dwell 100 / 130 / 170; A and B) | 71 | 71 | match: the head message is longer than the ordinary re-ask's (71 against 44) and the engine's brain re-ask already takes 71 (`fla3-brain-reask-k70/k71` 15/15 on the base) |
+| L3h | Lobby attendant's YES/NO save prompt, the save dialog's overwrite box and the post-result menus | - | - | - | - | not measured (see "Not measured") |
 
 Fixes, one commit per place (each with a Tier-1 test that fails without it):
 
@@ -75,6 +85,22 @@ key-poll, tested in `tests/fla2KeyPollCore.test.ts`):
 7. re-asked GO ON menu's first input 43 -> 44 (`e249d9577`): `tests/fla2PostwinQuestionInputGate.test.ts` (L1c). The gate is in `core.ts`: the menu is still drawn on the
    clearing tick (the canonical edge), only the input waits one tick. The RECORD-YES recorded-message dismiss and the brain route's AskReadyForHead re-ask
    run the same clearing tick and take the same gate; they were not key-polled themselves.
+
+fla3 fixes, one commit per place (Tier-1 tests in `tests/fla3LobbyInputGates.test.ts`, which fail on the base; the ROM numbers come from `tools/probe/romKeyPoll.py` run
+with `--script` on the Lobby's round-end state `ROM_REPLAY_SAVE_LOBBY_STATE` of a REPLAY_LOBBY round (loss: seed 7300003 ai-v1 random c5; seventh win: seed 7300002 power-v1 never c1),
+driven through the Lobby's boxes by `mash:A:16:...` steps):
+
+8. record YES/NO box (`Task_HandleMultichoiceInput` after `multichoicedefault 20, 8, MULTI_YESNO, 1, FALSE`, script_menu.c; the box's own task takes UP / A / B 24 frames after the
+   question's releasing A) on the loss route 25 -> 24 (`a1543e6d2`; `FACTORY_LOSS_TERMINAL_PROFILE.recordMenuInputDelay`; the won profile was already 24). Compare pair
+   `fla3-loss-record-menu-k23` (ignored) / `-k24` (taken): the k24 trace was 5/15 on the base, 15/15 after.
+9. the farewell and the recorded message (`msgbox ..., MSGBOX_DEFAULT` = message + waitmessage + `waitbuttonpress` = `WaitForAorBPress`, scrcmd.c:1323-1330): loss `declineInputDelay` 39 -> 41 and
+   `recordSavedInputDelay` 70 -> 73, won `recordSavedInputDelay` 74 -> 73 (`b3130a25f`). Compare pairs `fla3-loss-decline-k40/k41`, `fla3-loss-saved-k72/k73`, `fla3-loss-farewell-k40/k41`
+   (after the recorded message's dismiss), `fla3-won-saved-k72/k73`: the early presses (k40 / k72) were taken by the base engine and failed: decline 7/15, loss-saved 8/15, farewell 7/15 and the won k73 failed
+   (7/15); every pair is 15/15 after. `fla3-won-decline-k40/k41` pins the already-matching won gate. The tests that pinned the old numbers moved: `tests/factoryTerminalPresentation.test.ts`,
+   `tests/factoryTerminalRecordIssue104.test.ts`, `tests/lbrd.test.ts`; `tests/randomRoundSoak.test.ts` seed 0 frames only 42428 -> 42447 (+19, same battle 2 / depth 1 / turn 25 / OK / roundLost).
+
+The loss profile's 39 / 70 were derived from the oracle's text cadence (the last glyph + 1) rather than from a first-input probe, and the won profile's 74 came from a probe pressed one frame
+late; the key-poll (one press per advance from a snapshot) puts both routes at the same 41 / 73, and the existing `loss-terminal-*` / `lbrd-won-*` traces (press far from the gate) stay 80/80 .. 201/201.
 
 The fla2 compare traces (`tools/compare/traces/fla2-*`) press the probe one frame before and at the ROM's first-taken frame: `fla2-swap-yesno-a69/a70`
 (swap prompt, 70), `fla2-goon-menu-a206/a207` (207), `fla2-goon-rec-select-a71/a72`, `fla2-goon-ret-select-a62/a63`, `fla2-goon-rec-dismiss-a43/a44`. The early
@@ -105,12 +131,15 @@ presses of the fixed places matched 3/47 before and match 47/47 now; the rest we
 
 ## Not measured
 
-- **L3 Lobby record / save prompts** (`REPLAY_LOBBY`). The Lobby's own YES/NO boxes are reached only inside a replayed round, and the round driver's catcher
-  presses every 16 frames, which hides a one-frame effect; a key-poll needs a snapshot ring just before the A. Indirect evidence only: the Lobby
-  recordings of `tests/parityMacRoundLobbyFixtures.test.ts` and the `REPLAY_GOON` / `REPLAY_LOBBY` re-drives under `.integration/evidence/fla2/rd/`.
+- **L3h the Lobby attendant's own prompts** (the "I need to save the game" YES/NO box after a round, the save dialog's overwrite box and the post-result multichoice menus; the engine's
+  `ATTENDANT_TIMING`, `menuInputDelay: 0`): reaching them needs the player to walk to the attendant and talk (an overworld route whose own frame count moves the VBlank `Random()`), which did
+  not fit the 40-minute allowance after the Lobby's own boxes took the time. Not key-polled; the REPLAY_LOBBY re-drives (below) cover the texts and the save, not the one-frame gate.
+- The GO ON route's recorded message typing (Scene on): `fla3-goon-rec-save` frames 26290..26314 (the message's own typing, 34..50 px) differ from the ROM on both sides of the
+  probe; the traces capture from 26315 on and are about the gate only. Seen, not fixed (not an input gate).
 - The rental screen's invalid-species close (the "can't pick" message path; staging-only, `iss216`) and the draft exit (the party-confirm fade out, which takes
   no key) were not probed.
-- The RECORD-YES save path and the brain route's re-ask (see fix 7).
+- RECORD-YES's own B variant on the GO ON route (the ROM takes A and B at the same 73; the engine's reducer takes both) and the brain route's RECORD-YES save (the brain's GO ON menu was probed
+  up to the question's NO only).
 
 ## Evidence
 
@@ -118,3 +147,7 @@ fla2: `.integration/evidence/fla2/` (not in git): `swap-*.json`, `goon-*.json`, 
 
 fla1: all under `.integration/evidence/fla1/` (not in git): `gates-*.json` and `sw-s3-*.json` / `swap-off.json` (ROM), `cmp/`, `cmp2/` (compare before / after), the
 census output, `importers/`.
+
+fla3: `.integration/evidence/fla3/` (not in git): `a*.json`, `b*.json`, `w1.json`, `r1.json`, `g1.json` (ROM key-polls: Lobby loss / won, GO ON RECORD-YES, brain re-ask), `lobby-loss.state`, `lobby-won.state`,
+`goon-brain.state` (states from the opt-in driver saves `ROM_REPLAY_SAVE_LOBBY_STATE` / `ROM_REPLAY_SAVE_GOON_STATE`, each with `..._STOP=1` to end the replay right after), `gen*.py` / `q.sh` / `recbatch.sh`
+(trace generators and the key-poll invocations), `cmp/`, `rd/` (8 round re-drives, all `match`), `census/` (seeds 0..199, both scenes, base acb999994 against the final tree), `importers2/`.
