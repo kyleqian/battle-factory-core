@@ -1092,8 +1092,11 @@ function aud241bStage(
   trainerSpecies?: number,
   sharedMove?: { readonly side: "player" | "trainer"; readonly move: number; readonly otherMove?: number },
 ): EngineState {
-  const withShared = (side: "player" | "trainer", config: FactoryFullTurnBattlerConfig): FactoryFullTurnBattlerConfig =>
-    sharedMove === undefined ? config : Object.freeze({ ...config, moves: [config.moves[0], config.moves[1], config.moves[2], sharedMove.side === side ? sharedMove.move : sharedMove.otherMove ?? config.moves[3]] as const });
+  const withShared = (side: "player" | "trainer", config: FactoryFullTurnBattlerConfig): FactoryFullTurnBattlerConfig => {
+    if (sharedMove === undefined) return config;
+    const [m0, m1, m2, m3] = config.moves ?? [config.moveId, config.moveId, config.moveId, config.moveId];
+    return Object.freeze({ ...config, moves: [m0, m1, m2, sharedMove.side === side ? sharedMove.move : sharedMove.otherMove ?? m3] as const });
+  };
   return midBattleSwitchStage(state, id, [RATTATA_LV50_BENCH, RATTATA_LV50_BENCH], [105, 105], {
     rngSeed,
     ...(firstTurn ? { firstTurn } : {}),
