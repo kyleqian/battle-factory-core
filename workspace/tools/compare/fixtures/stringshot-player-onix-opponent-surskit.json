@@ -1,0 +1,66 @@
+{
+ "schema": "scene-on-portable-evidence/v2",
+ "oracleProfile": "battle-scene-on",
+ "scenario": "tools/battle-lab/mtr13-stringshot-player-onix-opponent-surskit.json",
+ "probe": "tools/compare/poisonFangProbe.py",
+ "probeMoveId": 81,
+ "pair": "ONIX (STRING SHOT on all slots) player-side -> Factory SURSKIT opponent-side (non-Ground foe)",
+ "orientation": "player-to-opponent",
+ "move": "STRING_SHOT",
+ "denseWindow": {
+  "startFrame": 88,
+  "endFrame": 301
+ },
+ "targetSide": "opponent",
+ "targetCenter": {
+  "x": 176,
+  "y": 55
+ },
+ "attacker": {
+  "species": "ONIX",
+  "geometry": {
+   "side": "player",
+   "spriteCorner": {
+    "x": 40,
+    "y": 48
+   },
+   "animationCenter": {
+    "x": 72,
+    "y": 88
+   },
+   "battlePositionCenter": {
+    "x": 72,
+    "y": 80
+   }
+  }
+ },
+ "target": {
+  "species": "SURSKIT",
+  "geometry": {
+   "side": "opponent",
+   "spriteCorner": {
+    "x": 144,
+    "y": 23
+   },
+   "animationCenter": {
+    "x": 176,
+    "y": 55
+   },
+   "battlePositionCenter": {
+    "x": 176,
+    "y": 40
+   }
+  }
+ },
+ "fieldProfile": {
+  "playerHp": 110,
+  "playerMaxHp": 110,
+  "opponentHp": 115,
+  "opponentMaxHp": 115,
+  "playerGender": "male",
+  "opponentGender": "male"
+ },
+ "requestFields": {
+  "turn": 0
+ }
+}

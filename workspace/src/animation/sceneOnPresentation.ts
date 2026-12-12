@@ -152,6 +152,7 @@ import {
   type ThunderboltProfile,
   type ThunderboltState,
 } from "./thunderbolt.ts";
+import { thunderShockAtAge, type ThunderShockProfile } from "./thunderShock.ts";
 import {
   zapCannonAtAge,
   type ZapCannonGeometry,
@@ -909,6 +910,7 @@ import {
   MEDITATE_STRETCH_DISPLAY_LAG,
   type MeditateState,
 } from "./meditate.ts";
+import { kinesisAtAge, type KinesisState } from "./kinesis.ts";
 import { vineWhipAtAge, VINE_WHIP_IDLE_LEAD_ROWS, type VineWhipState } from "./vineWhip.ts";
 import { armThrustAtAge, ARM_THRUST_IDLE_LEAD_ROWS, type ArmThrustState } from "./armThrust.ts";
 import { vitalThrowAtAge, VITAL_THROW_IDLE_LEAD_ROWS, type VitalThrowState } from "./vitalThrow.ts";
@@ -973,6 +975,7 @@ import {
   type SpiderWebFrame,
   type SpiderWebLiveInputs,
 } from "./spiderWeb.ts";
+import { stringShotAtAge, type StringShotFrame, type StringShotLiveInputs } from "./stringShot.ts";
 import {
   petalDanceAtAge,
   type PetalDanceLiveInputs,
@@ -3054,6 +3057,16 @@ export interface SceneOnThunderboltConfig {
   readonly animationProfile: Readonly<ThunderboltProfile>;
 }
 
+/** Narrow presentation-only seam for Thundershock's complete source body. */
+export interface SceneOnThunderShockConfig {
+  readonly move: "THUNDER_SHOCK";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+  readonly animationGeometry: Readonly<ThunderboltGeometry>;
+  readonly animationProfile: Readonly<ThunderShockProfile>;
+}
+
 /** Narrow presentation-only seam for Zap Cannon's complete source body. */
 export interface SceneOnZapCannonConfig {
   readonly move: "ZAP_CANNON";
@@ -3992,6 +4005,17 @@ export interface SceneOnSpiderWebConfig {
       | "attackerCenter" | "targetCenter">>;
 }
 
+/** Narrow Scene-ON seam for String Shot (Spider Web's thread loop plus the three string-wrap sprites). */
+export interface SceneOnStringShotConfig {
+  readonly move: "STRING_SHOT";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+  readonly animationInputs: Readonly<Omit<StringShotLiveInputs,
+    "attackerSide" | "targetSide" | "attackerSpecies" | "targetSpecies"
+      | "attackerCenter" | "targetCenter">>;
+}
+
 /** Narrow Scene-ON seam for Petal Dance's source-relative sprite/task body. */
 export interface SceneOnPetalDanceConfig {
   readonly move: "PETAL_DANCE";
@@ -4371,6 +4395,16 @@ export interface SceneOnMeditateConfig {
   readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
   /** Attacker `MON_PIC_HEIGHT - 2*yDelta` (SetBattlerSpriteYOffsetFromYScale's var). */
   readonly battlerHeight: number;
+}
+
+/** mtr13: Kinesis (134), a METRONOME-only body made live. */
+export interface SceneOnKinesisConfig {
+  readonly move: "KINESIS";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+  /** The attacker's `GetBattlerSpriteCoord(X_2 / Y_PIC_OFFSET)` point (the spoon and the zap sprites' origin). */
+  readonly spritePoint: Readonly<{ x: number; y: number }>;
 }
 
 /** mtr6: Slack Off (303), a METRONOME-only body made live. */
@@ -4782,6 +4816,7 @@ export type SceneOnMoveConfig =
   | SceneOnTriAttackConfig
   | SceneOnHyperBeamConfig
   | SceneOnThunderboltConfig
+  | SceneOnThunderShockConfig
   | SceneOnZapCannonConfig
   | SceneOnSmokescreenConfig
   | SceneOnOctazookaConfig
@@ -4882,6 +4917,7 @@ export type SceneOnMoveConfig =
   | SceneOnPoisonGasConfig
   | SceneOnSharpenConfig
   | SceneOnMeditateConfig
+  | SceneOnKinesisConfig
   | SceneOnSlackOffConfig
   | SceneOnSplashConfig
   | SceneOnIcicleSpearConfig
@@ -4903,6 +4939,7 @@ export type SceneOnMoveConfig =
   | SceneOnRapidSpinConfig
   | SceneOnForesightConfig
   | SceneOnSpiderWebConfig
+  | SceneOnStringShotConfig
   | SceneOnPetalDanceConfig
   | SceneOnSkyUppercutConfig
   | SceneOnDestinyBondConfig
@@ -5582,6 +5619,11 @@ export interface SceneOnThunderboltView extends ThunderboltState {
   readonly target: SceneOnPresentationBattler;
 }
 
+export interface SceneOnThunderShockView extends ThunderboltState {
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+}
+
 export interface SceneOnZapCannonView extends ZapCannonState {
   readonly attacker: SceneOnPresentationBattler;
   readonly target: SceneOnPresentationBattler;
@@ -6215,6 +6257,26 @@ export function sceneOnMeditateView(state: SceneOnMovePresentationState): SceneO
   };
 }
 
+export interface SceneOnKinesisView extends KinesisState {
+  readonly age: number;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly spritePoint: Readonly<{ x: number; y: number }>;
+  readonly displayedBgPaletteAge: number;
+}
+
+export function sceneOnKinesisView(state: SceneOnMovePresentationState): SceneOnKinesisView {
+  if (state.config.move !== "KINESIS") throw new Error(`expected KINESIS presentation, got ${state.config.move}`);
+  return {
+    age: state.age,
+    attacker: state.config.attacker,
+    target: state.config.target,
+    spritePoint: state.config.spritePoint,
+    ...kinesisAtAge(state.age),
+    displayedBgPaletteAge: state.age - 1,
+  };
+}
+
 export interface SceneOnSlackOffView extends SlackOffState {
   readonly y2: number;
   readonly age: number;
@@ -6564,6 +6626,11 @@ export interface SceneOnRapidSpinView extends RapidSpinFrame {
 }
 
 export interface SceneOnForesightView extends ForesightFrame {
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+}
+
+export interface SceneOnStringShotView extends StringShotFrame {
   readonly attacker: SceneOnPresentationBattler;
   readonly target: SceneOnPresentationBattler;
 }
@@ -7321,6 +7388,7 @@ export function createSceneOnMovePresentation<
   | SceneOnPoisonGasConfig
   | SceneOnSharpenConfig
   | SceneOnMeditateConfig
+  | SceneOnKinesisConfig
   | SceneOnSlackOffConfig
   | SceneOnSplashConfig
   | SceneOnIcicleSpearConfig
@@ -10177,6 +10245,20 @@ export function sceneOnThunderboltView(
   };
 }
 
+/** `age=0` is Move_THUNDER_SHOCK's first source row. */
+export function sceneOnThunderShockView(
+  state: SceneOnMovePresentationState<SceneOnThunderShockConfig>,
+): SceneOnThunderShockView {
+  if (state.config.move !== "THUNDER_SHOCK") {
+    throw new Error(`expected THUNDER_SHOCK presentation, got ${state.config.move}`);
+  }
+  return {
+    ...thunderShockAtAge(state.age, state.config.target.geometry.side,
+      state.config.animationGeometry, state.config.animationProfile),
+    attacker: state.config.attacker, target: state.config.target,
+  };
+}
+
 /** `age=0` is Move_ZAP_CANNON's retained pre-load source row. */
 export function sceneOnZapCannonView(
   state: SceneOnMovePresentationState<SceneOnZapCannonConfig>,
@@ -12469,6 +12551,29 @@ export function sceneOnSpiderWebView(
   const { attacker, target, animationInputs } = state.config;
   return {
     ...spiderWebAtAge(state.age, {
+      ...animationInputs,
+      attackerSide: attacker.geometry.side,
+      targetSide: target.geometry.side,
+      attackerSpecies: attacker.species,
+      targetSpecies: target.species,
+      attackerCenter: attacker.geometry.animationCenter,
+      targetCenter: target.geometry.animationCenter,
+    }),
+    attacker,
+    target,
+  };
+}
+
+/** `age=0` is Move_STRING_SHOT's first dense-window row. */
+export function sceneOnStringShotView(
+  state: SceneOnMovePresentationState<SceneOnStringShotConfig>,
+): SceneOnStringShotView {
+  if (state.config.move !== "STRING_SHOT") {
+    throw new Error(`expected STRING_SHOT presentation, got ${state.config.move}`);
+  }
+  const { attacker, target, animationInputs } = state.config;
+  return {
+    ...stringShotAtAge(state.age, {
       ...animationInputs,
       attackerSide: attacker.geometry.side,
       targetSide: target.geometry.side,

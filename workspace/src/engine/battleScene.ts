@@ -739,6 +739,7 @@ import type fissureAssetData from "../animation/assets/fissure.json";
 import { fissureDirtPainterOrder } from "../animation/fissure.ts";
 import battleAnimPsychicBgAsset from "../assets/gen/battle-anim-psychic-bg.json" with { type: "json" };
 import type amnesiaAssetData from "../animation/assets/amnesia.json";
+import type kinesisAssetData from "../animation/assets/kinesis.json";
 import { amnesiaBgPaletteRowAtAge } from "../animation/amnesia.ts";
 import type dragonDanceAssetData from "../animation/assets/dragon-dance.json";
 import type sunnyDayAssetData from "../animation/assets/sunny-day.json";
@@ -1093,6 +1094,7 @@ import {
   sceneOnTriAttackView,
   sceneOnHyperBeamView,
   sceneOnThunderboltView,
+  sceneOnThunderShockView,
   sceneOnZapCannonView,
   sceneOnSmokescreenView,
   sceneOnMudShotView,
@@ -1142,6 +1144,7 @@ import {
   sceneOnRapidSpinView,
   sceneOnForesightView,
   sceneOnSpiderWebView,
+  sceneOnStringShotView,
   sceneOnPetalDanceView,
   sceneOnSkyUppercutView,
   sceneOnDestinyBondView,
@@ -1225,6 +1228,7 @@ import {
   sceneOnPoisonGasView,
   sceneOnSharpenView,
   sceneOnMeditateView,
+  sceneOnKinesisView,
   sceneOnSlackOffView,
   sceneOnSplashView,
   sceneOnIcicleSpearView,
@@ -1408,6 +1412,7 @@ import {
   type SceneOnTriAttackConfig,
   type SceneOnHyperBeamConfig,
   type SceneOnThunderboltConfig,
+  type SceneOnThunderShockConfig,
   type SceneOnZapCannonConfig,
   type SceneOnSmokescreenConfig,
   type SceneOnMudShotConfig,
@@ -1440,6 +1445,7 @@ import {
   type SceneOnIngrainConfig,
   type SceneOnMeanLookConfig,
   type SceneOnSpiderWebConfig,
+  type SceneOnStringShotConfig,
   type SceneOnPetalDanceConfig,
   type SceneOnSkyUppercutConfig,
   type SceneOnDestinyBondConfig,
@@ -1669,6 +1675,7 @@ const smokescreenAsset = /* @__PURE__ */ lazyAnimAsset<typeof smokescreenAssetDa
 const octazookaAsset = /* @__PURE__ */ lazyAnimAsset<typeof octazookaAssetData>("octazooka");
 const hailAsset = /* @__PURE__ */ lazyAnimAsset<typeof hailAssetData>("hail");
 const spikesAsset = /* @__PURE__ */ lazyAnimAsset<typeof spikesAssetData>("spikes");
+const kinesisAsset = /* @__PURE__ */ lazyAnimAsset<typeof kinesisAssetData>("kinesis");
 const spiderWebAsset = /* @__PURE__ */ lazyAnimAsset<typeof spiderWebAssetData>("spider-web");
 const petalDanceAsset = /* @__PURE__ */ lazyAnimAsset<typeof petalDanceAssetData>("petal-dance");
 const bonemerangAsset = /* @__PURE__ */ lazyAnimAsset<typeof bonemerangAssetData>("bonemerang");
@@ -2186,6 +2193,7 @@ const spikesArt = spikesAsset as {
 const spiderWebArt = spiderWebAsset as {
   spiderWeb: { tileset: Tileset; palette: RgbColor[] };
   webThread: { tileset: Tileset; palette: RgbColor[] };
+  string: { tileset: Tileset; palette: RgbColor[] };
 };
 const petalDanceArt = petalDanceAsset as {
   flower: { tileset: Tileset; palette: RgbColor[] };
@@ -28995,12 +29003,16 @@ export function renderSceneOnMovePresentation(
     return;
   }
 
-  if (state.config.move === "THUNDERBOLT") {
+  if (state.config.move === "THUNDERBOLT" || state.config.move === "THUNDER_SHOCK") {
     const boltState = state as SceneOnMovePresentationState<SceneOnThunderboltConfig>;
-    const view = sceneOnThunderboltView(boltState);
-    const preceding = sceneOnThunderboltView({ ...boltState,
-      age: Math.max(0, boltState.age - 1) });
-    const twoBack = sceneOnThunderboltView({ ...boltState,
+    const boltView = state.config.move === "THUNDER_SHOCK"
+      ? (s: typeof boltState) => sceneOnThunderShockView(s as unknown as SceneOnMovePresentationState<SceneOnThunderShockConfig>)
+      : sceneOnThunderboltView;
+    const view = boltView(boltState);
+    // Thundershock's black blend begins the row after the idle lead, so its first row displays the pre-activation palette (age -1).
+    const preceding = boltView({ ...boltState,
+      age: state.config.move === "THUNDER_SHOCK" ? boltState.age - 1 : Math.max(0, boltState.age - 1) });
+    const twoBack = boltView({ ...boltState,
       age: Math.max(0, boltState.age - 2) });
     if (view.attacker.geometry.side === view.target.geometry.side) {
       throw new Error("THUNDERBOLT presentation requires opposite battler sides");
@@ -29112,7 +29124,7 @@ export function renderSceneOnMovePresentation(
     drawText(fb, font, charmap,
       playerIsAttacker ? `${view.attacker.species} used` : `Foe ${view.attacker.species} used`,
       LINE1_ORIGIN.x, LINE1_ORIGIN.y, MESSAGE_PALETTE, MESSAGE_TEXT_COLORS);
-    drawText(fb, font, charmap, "THUNDERBOLT!", LINE2_ORIGIN.x, LINE2_ORIGIN.y,
+    drawText(fb, font, charmap, state.config.move === "THUNDER_SHOCK" ? "THUNDERSHOCK!" : "THUNDERBOLT!", LINE2_ORIGIN.x, LINE2_ORIGIN.y,
       MESSAGE_PALETTE, MESSAGE_TEXT_COLORS);
     return;
   }
@@ -38469,13 +38481,15 @@ export function renderSceneOnMovePresentation(
     return;
   }
 
-  if (state.config.move === "SPIDER_WEB") {
+  if (state.config.move === "SPIDER_WEB" || state.config.move === "STRING_SHOT") {
+    const isString = state.config.move === "STRING_SHOT";
     const spiderWebState = state as SceneOnMovePresentationState<SceneOnSpiderWebConfig>;
-    const view = sceneOnSpiderWebView(spiderWebState);
-    const displayed = sceneOnSpiderWebView({
-      ...spiderWebState,
-      age: spiderWebState.age - 1,
-    });
+    const stringShotState = state as SceneOnMovePresentationState<SceneOnStringShotConfig>;
+    const viewAt = (age: number) => isString
+      ? sceneOnStringShotView({ ...stringShotState, age })
+      : sceneOnSpiderWebView({ ...spiderWebState, age });
+    const view = viewAt(state.age);
+    const displayed = viewAt(state.age - 1);
     if (view.attacker.geometry.side === view.target.geometry.side) {
       throw new Error("SPIDER_WEB presentation requires battlers on opposite sides");
     }
@@ -38509,7 +38523,15 @@ export function renderSceneOnMovePresentation(
     // `simple_palette_blend F_PAL_BG ... 0 -> 9` advances in two 5-bit
     // levels every four source rows after its two-row delay.  The same
     // source-relative schedule is used for the return blend.
+    const stringShotBlackCoefficient = (age: number): number => {
+      if (age < 0) return 0;
+      if (age < 16) return 2 + 2 * Math.floor(age / 4);
+      if (age < 189) return 9;
+      if (age < 205) return 7 - 2 * Math.floor((age - 189) / 4);
+      return 0;
+    };
     const paletteBlackCoefficient = (age: number): number => {
+      if (isString) return stringShotBlackCoefficient(age);
       if (age < 15) return 0;
       if (age < 19) return 2;
       if (age < 23) return 4;
@@ -38585,7 +38607,7 @@ export function renderSceneOnMovePresentation(
     // The target OBJ is hidden while its copied BG layer is active.  The
     // clear task exposes the ordinary target again before the copy is freed;
     // painting both copies in that handoff row mirrors the hardware stack.
-    if (!targetIsDisplayedMonBg || view.monbg.clearActive || view.age >= 178) {
+    if (!targetIsDisplayedMonBg || view.monbg.clearActive || view.age >= (isString ? 182 : 178)) {
       addBattler(
         view.target,
         targetArt,
@@ -38601,9 +38623,11 @@ export function renderSceneOnMovePresentation(
       view.attacker.geometry.side === "player" ? 6 : 8,
       playerAttacker ? 30 : 40,
     );
-    for (const thread of displayed.threads) {
-      const threadIndex = spiderWebState.config.animationInputs.threadSpriteSlots.indexOf(thread.slot);
-      const threadStartAge = 39 + threadIndex * 3;
+    for (const [threadEntry, thread] of displayed.threads.entries()) {
+      const threadIndex = isString
+        ? (displayed as { threadIndices?: readonly number[] }).threadIndices![threadEntry]!
+        : spiderWebState.config.animationInputs.threadSpriteSlots.indexOf(thread.slot);
+      const threadStartAge = isString ? 24 + threadIndex * 3 : 39 + threadIndex * 3;
       // Creation writes the first thread's OAM after the current transfer;
       // its source-age zero row first reaches the display on the following
       // callback row. Existing threads use the predecessor state above.
@@ -38612,7 +38636,7 @@ export function renderSceneOnMovePresentation(
       entries.push({
         slot: thread.slot,
         subpriority: thread.subpriority,
-        order: playerAttacker ? -painterOrder(thread.slot) : threadIndex,
+        order: isString ? -threadIndex : playerAttacker ? -painterOrder(thread.slot) : threadIndex,
         draw: () => drawSpriteSheet(
           fb,
           spiderWebArt.webThread.tileset,
@@ -38620,6 +38644,15 @@ export function renderSceneOnMovePresentation(
           thread.x + thread.x2 - 4,
           thread.y + thread.y2 - 4,
         ),
+      });
+    }
+    for (const wrap of (displayed as { wraps?: readonly { slot: number; x: number; y: number; subpriority: number; visible: boolean }[] }).wraps ?? []) {
+      if (!wrap.visible || !displayed.painterSlots.includes(wrap.slot)) continue;
+      entries.push({
+        slot: wrap.slot,
+        subpriority: wrap.subpriority,
+        order: -painterOrder(wrap.slot),
+        draw: () => drawSpriteSheet(fb, spiderWebArt.string.tileset, spiderWebArt.string.palette, wrap.x - 32, wrap.y - 16),
       });
     }
     const web = displayed.web;
@@ -38677,7 +38710,7 @@ export function renderSceneOnMovePresentation(
     drawMessageTextLines(
       fb,
       playerAttacker ? `${view.attacker.species} used` : `Foe ${view.attacker.species} used`,
-      "SPIDER WEB!",
+      isString ? "STRING SHOT!" : "SPIDER WEB!",
       99,
     );
     return;
@@ -55173,6 +55206,78 @@ export function renderSceneOnMovePresentation(
       );
     }
     }
+    return;
+  }
+
+  if (state.config.move === "KINESIS") {
+    // mtr13: live-field only (METRONOME-only body; no staged acceptance pair).
+    if (!liveField) throw new Error("KINESIS is a live-field presentation");
+    const view = sceneOnKinesisView(state);
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const idleOf = (b: typeof view.attacker) => b.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(b) : { x2: 0, y2: 0 };
+    const attackerIdle = idleOf(view.attacker);
+    const targetIdle = idleOf(view.target);
+    const gpuDarken = (palette: readonly RgbColor[]) =>
+      palette.map((color) => {
+        const packed = mgbaDarkenColor(color.r | (color.g << 8) | (color.b << 16), view.bgBldy);
+        return { r: packed & 0xff, g: (packed >>> 8) & 0xff, b: (packed >>> 16) & 0xff };
+      });
+    if (view.bgIsPsychic) {
+      drawExtractedTileBg(fb, {
+        tileset: battleAnimPsychicBg.tileset,
+        tilemap: battleAnimPsychicBg.tilemap,
+        subpalettes: [gpuDarken(amnesiaBgPaletteRowAtAge(battleAnimPsychicBg.palette, view.displayedBgPaletteAge))],
+      });
+    } else {
+      drawExtractedTileBg(fb, {
+        tileset: battleBg.static.tileset,
+        tilemap: battleBg.static.tilemap,
+        subpalettes: battleBg.palette.map(gpuDarken),
+      });
+    }
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    const playerAttacker = view.attacker.geometry.side === "player";
+    const drawSprites = (): void => {
+      const point = view.spritePoint;
+      if (view.zapFrame !== null) {
+        const sheet = subTileset(kinesisAsset.zap.tileset, view.zapFrame * 2, 2);
+        const zapX = point.x + (playerAttacker ? 32 : -32) - 16;
+        drawSpriteSheetFlipped(fb, sheet, kinesisAsset.zap.palette, zapX, point.y - 8 - 8, playerAttacker, false);
+        drawSpriteSheetFlipped(fb, sheet, kinesisAsset.zap.palette, zapX, point.y + 16 - 8, playerAttacker, true);
+      }
+      if (view.spoonTile !== null) {
+        drawSpriteSheetFlipped(
+          fb, subTileset(kinesisAsset.spoon.tileset, view.spoonTile / 2, 4), kinesisAsset.spoon.palette,
+          point.x + (playerAttacker ? 40 : -40) - 8, point.y + (playerAttacker ? -10 : 10) - 16, playerAttacker, false,
+        );
+      }
+    };
+    const drawTarget = (): void => {
+      drawSpriteSheet(
+        fb, targetArt.tileset, targetArt.palette,
+        view.target.geometry.spriteCorner.x + targetIdle.x2,
+        view.target.geometry.spriteCorner.y + targetIdle.y2,
+      );
+    };
+    const drawAttacker = (): void => {
+      drawSpriteSheet(
+        fb, attackerArt.tileset, attackerArt.palette,
+        view.attacker.geometry.spriteCorner.x + attackerIdle.x2,
+        view.attacker.geometry.spriteCorner.y + attackerIdle.y2,
+      );
+    };
+    if (view.attacker.geometry.side === "player") {
+      drawTarget();
+      drawAttacker();
+    } else {
+      drawAttacker();
+      drawTarget();
+    }
+    drawSprites();
     return;
   }
 

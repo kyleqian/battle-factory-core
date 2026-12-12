@@ -4875,7 +4875,7 @@ const LSE2_SOUND_CLOCK_LEADS: ReadonlyMap<number, number> = new Map([[73, 7], [3
  */
 const LEAD4_S_LEAD_MOVE_IDS: ReadonlySet<number> = new Set([
   104, 182, 113, 240, 184, 108, 201, 204, 219, 266, 28, 241, 213, 97, 334, 230, 151, 133, 258, 14, 203, 197, 349, 254, 215, 107, 281, 180, 288, 195, 115, 103,
-  277, 178, 43, 39, 148, 106, 275, 112, 321, 259, 319, 271, 339, 294, 272, 50, 269, 116, 191, 193, 194, 297, 313, 244, 285, 45, 159, 96, 150, 293, 54, 160,
+  277, 178, 43, 39, 148, 106, 275, 112, 321, 259, 319, 271, 339, 294, 272, 50, 269, 116, 191, 193, 194, 297, 313, 244, 285, 45, 81, 134, 159, 96, 150, 293, 54, 160,
 ]);
 /**
  * lse4 (docs/hpd1-hp-hold.md lse3 table): Revenge 279 and Absorb 71 join the shape-A class (lead 5, gap 4). Absorb's accepted window is 2 rows short of the ROM's len + 1 (`LSE4_WINDOW_SHORT_ROWS`).
@@ -4911,8 +4911,8 @@ const RCP6_SHAPE_A_MOVE_IDS: ReadonlySet<number> = new Set([63]);
 const MTR5_SHAPE_A_MOVE_IDS: ReadonlySet<number> = new Set([1, 15, 33, 40, 70, 125, 30, 26]);
 // mtr6: the Metronome-reachable hit bodies of mtr6's live adapters join the plain-hit shape-A class: Constrict 132, Scratch 10, Vine Whip 22.
 const MTR6_SHAPE_A_MOVE_IDS: ReadonlySet<number> = new Set([132, 10, 22]);
-// mtr8: the Metronome-reachable hit bodies of mtr8's live adapters join the plain-hit shape-A class: Arm Thrust 292, Vital Throw 233; mtr12: Rage 99, Fury Attack 31, Wing Attack 17, Icicle Spear 333.
-const MTR8_SHAPE_A_MOVE_IDS: ReadonlySet<number> = new Set([292, 233, 99, 31, 17, 333]);
+// mtr8: the Metronome-reachable hit bodies of mtr8's live adapters join the plain-hit shape-A class: Arm Thrust 292, Vital Throw 233; mtr12: Rage 99, Fury Attack 31, Wing Attack 17, Icicle Spear 333; mtr13: Thundershock 84.
+const MTR8_SHAPE_A_MOVE_IDS: ReadonlySet<number> = new Set([292, 233, 99, 31, 17, 333, 84]);
 /**
  * msc1: the shape-A multi-hit bodies (every hit) move their audible SEs with the presented lead: the table clock (calibrated on a 7-row lead) is shifted by `lead - 6`, so the SE is
  * emitted 1 tick after its stamped ROM row, as the hit / effectiveness SE is (`MHS1_BODY_SOUND_TICK_LEAD`, `USED_MOVE_SOUND_LEAD`). Before, the stamp alone carried the `lead - 7` and play heard

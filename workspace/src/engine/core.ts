@@ -200,8 +200,10 @@ import {
   type SceneOnTriAttackConfig,
   type SceneOnHyperBeamConfig,
   type SceneOnThunderboltConfig,
+  type SceneOnThunderShockConfig,
   type SceneOnSeismicTossConfig,
   type SceneOnSpiderWebConfig,
+  type SceneOnStringShotConfig,
   type SceneOnPetalDanceConfig,
   type SceneOnSkyUppercutConfig,
   type SceneOnDestinyBondConfig,
@@ -311,6 +313,10 @@ function renderSceneOnPresentationFrame(
     renderSceneOnMovePresentation(framebuffer, thunderboltPresentation);
     return;
   }
+  if (presentation.config.move === "THUNDER_SHOCK") {
+    renderSceneOnMovePresentation(framebuffer, presentation as SceneOnMovePresentationState<SceneOnThunderShockConfig>);
+    return;
+  }
   if (presentation.config.move === "SEISMIC_TOSS") {
     const seismicPresentation = presentation as SceneOnMovePresentationState<SceneOnSeismicTossConfig>;
     renderSceneOnMovePresentation(framebuffer, seismicPresentation);
@@ -319,6 +325,10 @@ function renderSceneOnPresentationFrame(
   if (presentation.config.move === "SPIDER_WEB") {
     const spiderWebPresentation = presentation as SceneOnMovePresentationState<SceneOnSpiderWebConfig>;
     renderSceneOnMovePresentation(framebuffer, spiderWebPresentation);
+    return;
+  }
+  if (presentation.config.move === "STRING_SHOT") {
+    renderSceneOnMovePresentation(framebuffer, presentation as SceneOnMovePresentationState<SceneOnStringShotConfig>);
     return;
   }
   if (presentation.config.move === "PETAL_DANCE") {

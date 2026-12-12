@@ -390,6 +390,40 @@ describe("ROM labs: ours equals the ROM's SE rows", () => {
       expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
     });
   }
+  // mtr13: Thundershock: SE_M_THUNDERBOLT at the attacker's pan, SE_M_THUNDERBOLT2 at the target's pan and the hit SE, through the live adapter only.
+  for (const side of ["player", "opp"] as const) {
+    it(`mvs1-thundershock-${side}-on: SE_M_THUNDERBOLT, SE_M_THUNDERBOLT2 and the hit SE on the ROM's frames and pans`, () => {
+      const rom = fixture(`mvs1-thundershock-${side}-on`);
+      const romRows = seRows(rom.events, [118, 119, 13]);
+      expect(romRows).toHaveLength(3);
+      const ours = seRows(ourLab(rom).events, [118, 119, 13]);
+      expect(rowsOf(ours)).toEqual(rowsOf(romRows));
+      expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
+    });
+  }
+
+  // mtr13: String Shot: SE_M_STRING_SHOT at the attacker's pan (six loop repeats), SE_M_STRING_SHOT2 at the target's pan, through the live adapter only.
+  for (const side of ["player", "opp"] as const) {
+    it(`mvs1-stringshot-${side}-on: SE_M_STRING_SHOT and SE_M_STRING_SHOT2 on the ROM's frames and pans`, () => {
+      const rom = fixture(`mvs1-stringshot-${side}-on`);
+      const romRows = seRows(rom.events, [129, 130]);
+      expect(romRows).toHaveLength(7);
+      const ours = seRows(ourLab(rom).events, [129, 130]);
+      expect(rowsOf(ours)).toEqual(rowsOf(romRows));
+      expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
+    });
+  }
+  // mtr13: Kinesis: SE_M_PSYBEAM, SE_M_CONFUSE_RAY x2, SE_M_DIZZY_PUNCH x3 and SE_M_SWAGGER2 from the script, through the live adapter only.
+  for (const side of ["player", "opp"] as const) {
+    it(`mvs1-kinesis-${side}-on: the Kinesis script SEs on the ROM's frames and pans`, () => {
+      const rom = fixture(`mvs1-kinesis-${side}-on`);
+      const romRows = seRows(rom.events, [189, 196, 176, 194]);
+      expect(romRows).toHaveLength(7);
+      const ours = seRows(ourLab(rom).events, [189, 196, 176, 194]);
+      expect(rowsOf(ours)).toEqual(rowsOf(romRows));
+      expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
+    });
+  }
   // mtr4: Jumpkick: the live adapter emits the body's own script SEs; the direct lab pins them to the ROM's frames and pans.
   for (const side of ["player", "opp"] as const) {
     it(`mvs1-jumpkick-${side}-on: SE_M_JUMP_KICK and SE_M_COMET_PUNCH on the ROM's frames and pans`, () => {

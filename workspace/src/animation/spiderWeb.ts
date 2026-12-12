@@ -225,8 +225,10 @@ function threadAtAge(
   age: number,
   index: number,
   input: Readonly<SpiderWebLiveInputs>,
+  slot: number = input.threadSpriteSlots[index]!,
+  firstStartAge = 39,
 ): SpiderWebThread | null {
-  const startAge = 39 + index * 3;
+  const startAge = firstStartAge + index * 3;
   const localAge = age - startAge;
   if (localAge < 0) return null;
   const dx = input.targetCenter.x - input.threadOrigin.x;
@@ -241,7 +243,7 @@ function threadAtAge(
   const yAccumulated = n * yStep;
   const phaseBeforeStep = (localAge * 13) & 0xff;
   return {
-    kind: "thread", slot: input.threadSpriteSlots[index]!,
+    kind: "thread", slot,
     template: "gWebThreadSpriteTemplate", callback: "AnimTranslateWebThread_Step",
     x: input.threadOrigin.x, y: input.threadOrigin.y,
     x2: signedOffset(xStep, xAccumulated)
@@ -251,6 +253,17 @@ function threadAtAge(
     data: [duration - n, xStep, yStep, xAccumulated, yAccumulated, 20,
       (n * 13) & 0xff, 0],
   };
+}
+
+/** One thread of a script that runs the `SpiderWebThread` loop on its own clock (String Shot). */
+export function spiderWebThreadAtAge(
+  age: number,
+  index: number,
+  input: Readonly<SpiderWebLiveInputs>,
+  slot: number,
+  firstStartAge: number,
+): SpiderWebThread | null {
+  return threadAtAge(age, index, input, slot, firstStartAge);
 }
 
 function webAtAge(age: number, input: Readonly<SpiderWebLiveInputs>): SpiderWebOverlay | null {
