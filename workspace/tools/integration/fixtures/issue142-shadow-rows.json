@@ -2,11 +2,11 @@
  "schema": "issue142-shadow-rows/v1",
  "generated": "tools/integration/issue142ShadowRows.ts",
  "summary": {
-  "rows": 310,
+  "rows": 312,
   "needsFix": 128,
   "wronglyDrawn": 6,
   "alreadyCorrect": 54,
-  "notInWindow": 128,
+  "notInWindow": 130,
   "unresolved": 0,
   "needsFixIds": [
    5,
@@ -12004,6 +12004,64 @@
     "windowKind": "denseWindow",
     "body": "normal",
     "added": "mtr13: Move_Kinesis joins the table"
+   }
+  },
+  {
+   "id": 274,
+   "move": "MOVE_ASSIST",
+   "orientation": "player",
+   "duration": 55,
+   "activationFrame": 65,
+   "windowStart": 69,
+   "ageOffset": 0,
+   "shadowRow": -4,
+   "inWindow": false,
+   "offsetWindowStartMinusActivation": 4,
+   "drawnRows": [],
+   "partialRows": [],
+   "currentlyDrawn": null,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/assist-player-surskit-opponent-onix.json",
+    "activation": "mtr14 (docs/aud251-s11-scoreboard-refresh.md \"mtr14\"): idle lead 4 before the dense window",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "mtr14: Move_Assist joins the table"
+   }
+  },
+  {
+   "id": 274,
+   "move": "MOVE_ASSIST",
+   "orientation": "opponent",
+   "duration": 55,
+   "activationFrame": 69,
+   "windowStart": 73,
+   "ageOffset": 0,
+   "shadowRow": -4,
+   "inWindow": false,
+   "offsetWindowStartMinusActivation": 4,
+   "drawnRows": [],
+   "partialRows": [],
+   "currentlyDrawn": null,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/assist-opponent-surskit-player-onix.json",
+    "activation": "mtr14 (docs/aud251-s11-scoreboard-refresh.md \"mtr14\"): idle lead 4 before the dense window",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "mtr14: Move_Assist joins the table"
    }
   }
  ]

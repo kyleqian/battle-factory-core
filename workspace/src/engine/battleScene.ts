@@ -740,6 +740,7 @@ import { fissureDirtPainterOrder } from "../animation/fissure.ts";
 import battleAnimPsychicBgAsset from "../assets/gen/battle-anim-psychic-bg.json" with { type: "json" };
 import type amnesiaAssetData from "../animation/assets/amnesia.json";
 import type kinesisAssetData from "../animation/assets/kinesis.json";
+import type assistAssetData from "../animation/assets/assist.json";
 import { amnesiaBgPaletteRowAtAge } from "../animation/amnesia.ts";
 import type dragonDanceAssetData from "../animation/assets/dragon-dance.json";
 import type sunnyDayAssetData from "../animation/assets/sunny-day.json";
@@ -1229,6 +1230,7 @@ import {
   sceneOnSharpenView,
   sceneOnMeditateView,
   sceneOnKinesisView,
+  sceneOnAssistView,
   sceneOnSlackOffView,
   sceneOnSplashView,
   sceneOnIcicleSpearView,
@@ -1676,6 +1678,7 @@ const octazookaAsset = /* @__PURE__ */ lazyAnimAsset<typeof octazookaAssetData>(
 const hailAsset = /* @__PURE__ */ lazyAnimAsset<typeof hailAssetData>("hail");
 const spikesAsset = /* @__PURE__ */ lazyAnimAsset<typeof spikesAssetData>("spikes");
 const kinesisAsset = /* @__PURE__ */ lazyAnimAsset<typeof kinesisAssetData>("kinesis");
+const assistAsset = /* @__PURE__ */ lazyAnimAsset<typeof assistAssetData>("assist");
 const spiderWebAsset = /* @__PURE__ */ lazyAnimAsset<typeof spiderWebAssetData>("spider-web");
 const petalDanceAsset = /* @__PURE__ */ lazyAnimAsset<typeof petalDanceAssetData>("petal-dance");
 const bonemerangAsset = /* @__PURE__ */ lazyAnimAsset<typeof bonemerangAssetData>("bonemerang");
@@ -55206,6 +55209,50 @@ export function renderSceneOnMovePresentation(
       );
     }
     }
+    return;
+  }
+
+  if (state.config.move === "ASSIST") {
+    // mtr14: live-field only (METRONOME-only body; no staged acceptance pair).
+    if (!liveField) throw new Error("ASSIST is a live-field presentation");
+    const view = sceneOnAssistView(state);
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const idleOf = (b: typeof view.attacker) => b.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(b) : { x2: 0, y2: 0 };
+    const attackerIdle = idleOf(view.attacker);
+    const targetIdle = idleOf(view.target);
+    drawExtractedTileBg(fb, {
+      tileset: battleBg.static.tileset,
+      tilemap: battleBg.static.tilemap,
+      subpalettes: battleBg.palette,
+    });
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    const drawTarget = (): void => {
+      drawSpriteSheet(
+        fb, targetArt.tileset, targetArt.palette,
+        view.target.geometry.spriteCorner.x + targetIdle.x2,
+        view.target.geometry.spriteCorner.y + targetIdle.y2,
+      );
+    };
+    const drawAttacker = (): void => {
+      drawSpriteSheet(
+        fb, attackerArt.tileset, attackerArt.palette,
+        view.attacker.geometry.spriteCorner.x + attackerIdle.x2,
+        view.attacker.geometry.spriteCorner.y + attackerIdle.y2,
+      );
+    };
+    if (view.attacker.geometry.side === "player") {
+      drawTarget();
+      drawAttacker();
+    } else {
+      drawAttacker();
+      drawTarget();
+    }
+    // OAM order: the paw lower on screen (larger y) takes the lower slot and is drawn on top.
+    for (const paw of [...view.paws].sort((a, b) => a.y - b.y)) drawSpriteSheet(fb, assistAsset.pawPrint.tileset, assistAsset.pawPrint.palette, paw.x, paw.y);
     return;
   }
 

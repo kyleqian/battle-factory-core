@@ -321,6 +321,8 @@ export const LIVE_MOVE_ANIMATION_IDS = Object.freeze([
   150,
   // mtr12: IcicleSpear 333 (Pin Missile's script with the 32x32 icicle sprite: three arcing icicles, three animation-2 hitsplats and ShakeMon2 on the target; METRONOME-only, outside the Factory catalogue).
   333,
+  // mtr14: Assist 274 (five paw-print sprites on fast linear translations; METRONOME-only, outside the Factory catalogue).
+  274,
   // mtr13: Kinesis 134 (the psychic background, the bent spoon and two zap sprites; METRONOME-only, outside the Factory catalogue).
   134,
   // mtr13: StringShot 81 (Spider Web's thread loop and monbg with the three string-wrap sprites instead of the web; METRONOME-only, outside the Factory catalogue).
@@ -1456,6 +1458,7 @@ function liveMoveAnimationDurationOf(
     case 150: return 114; // mtr10: Splash, window [S, E] after 2 idle lead rows.
     case 333: return 83; // mtr12: IcicleSpear, window [S, E] after 10 idle lead rows.
     case 17: return 87; // mtr12: WingAttack, window [S, E] after 10 idle lead rows.
+    case 274: return 55; // mtr14: Assist window [S, E] after 4 idle lead rows.
     case 134: return 266; // mtr13: Kinesis window [S, E] after 8 idle lead rows.
     case 81: return 214; // mtr13: String Shot window [S, E] after 15 idle lead rows.
     case 84: return 141; // mtr13: Thundershock window [S, E] after 7 idle lead rows.
@@ -2550,6 +2553,7 @@ export function liveMoveAnimationPresentationProven(
     case 3: config = { move: "DOUBLE_SLAP", attacker, target, fieldProfile, moveTurn: request.turn }; break;
     case 15: config = { move: "CUT", attacker, target, fieldProfile }; break;
     case 353: config = { move: "DOOM_DESIRE", attacker, target, fieldProfile }; break;
+    case 274: config = { move: "ASSIST", attacker, target, fieldProfile }; break;
     case 134: config = { move: "KINESIS", attacker, target, fieldProfile, spritePoint: attackerAnchors.picOffsetPoint }; break;
     case 96: config = { move: "MEDITATE", attacker, target, fieldProfile, battlerHeight: attackerAnchors.pictureHeight }; break;
     case 303: config = { move: "SLACK_OFF", attacker, target, fieldProfile, healCenter: attackerAnchors.picOffsetPoint, battlerHeight: attackerAnchors.pictureHeight }; break;

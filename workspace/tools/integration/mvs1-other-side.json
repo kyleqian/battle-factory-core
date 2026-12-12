@@ -5,5 +5,6 @@
     "morningsun": { "level": 51 },
     "slackoff": { "level": 51 }
   },
-  "carriers": { "camouflage": 311, "conversion": 311 }
+  "carriers": { "camouflage": 311, "conversion": 311 },
+  "teammates": { "assist": { "player": 150, "opponent": 69 } }
 }
