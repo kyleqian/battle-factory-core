@@ -174,6 +174,16 @@ export const ATTENDANT_TIMING = Object.freeze({
   menuDelayAfterText: Object.freeze({ challenge: 4, level: 4, yesNo: 3 }),
   /** The save dialog's own YES/NO (drawn with the save-info window) follows the last glyph this fast. */
   saveDialogMenuDelay: 1,
+  /**
+   * fla4 (ROM key-poll, dwell-independent): the save dialog's YES/NO takes input the frame it first draws, one earlier than the other menus
+   * (start_menu.c SaveYesNoCallback / SaveConfirmOverwriteCallback draw it and the next callback run reads it; there is no sProcessInputDelay).
+   */
+  saveDialogInputLead: 1,
+  /**
+   * fla4: the save question is a script `yesnobox` (scrcmd.c ScrCmd_yesnobox -> script_menu.c Task_HandleYesNoInput), which ignores its first 5
+   * task runs (`tRight < 5`); a multichoice's InitMultichoiceCheckWrap delay is 2 and already inside `menuDelayAfterText`. 5 - 2 = 3 more frames.
+   */
+  yesNoBoxExtraInputDelay: 3,
   /** Ticks after the final A that the box closes over the bare field. */
   boxCloseTick: 3,
   /**
@@ -280,6 +290,15 @@ export function attendantMenuAppearAge(screen: AttendantScreenId): number | null
   return attendantLastGlyphAge(screen, def.pages.length - 1) + delay;
 }
 
+/** Age at which the menu first takes a key (the draw age, except the script yesnobox waits longer and the save dialog's YES/NO takes it early). */
+export function attendantMenuInputAge(screen: AttendantScreenId): number | null {
+  const appear = attendantMenuAppearAge(screen);
+  if (appear === null) return null;
+  const def = ATTENDANT_SCREENS[screen];
+  if (def.saveWindow) return appear - ATTENDANT_TIMING.saveDialogInputLead;
+  return def.menu === "yesNo" ? appear + ATTENDANT_TIMING.yesNoBoxExtraInputDelay : appear;
+}
+
 function startScreen(
   state: FactoryLobbyAttendantState,
   screen: AttendantScreenId,
@@ -341,7 +360,7 @@ export function attendantAcceptsInput(state: FactoryLobbyAttendantState): boolea
   const def = ATTENDANT_SCREENS[state.screen];
   const last = def.pages.length - 1;
   const typed = attendantLastGlyphAge(state.screen, state.page);
-  if (def.menu !== null && state.page === last) return state.age >= (attendantMenuAppearAge(state.screen) ?? Infinity);
+  if (def.menu !== null && state.page === last) return state.age >= (attendantMenuInputAge(state.screen) ?? Infinity);
   if (def.autoHold !== null || state.screen === "saved") return false;
   // abs1 (ROM scans, docs/abs1-ab-text-speedup.md): a `\p` / `\l` wait takes A / B from the last glyph's own frame; a message's end
   // (waitmessage, waitbuttonpress) from two frames after it.

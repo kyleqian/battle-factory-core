@@ -759,7 +759,9 @@ describe("random round soak driver (green milestone pin)", () => {
     // pz1 (Scene OFF Focus Band after a crit print: the Pausex20 hold 97 -> 37 rows and the next print -5; ROM labs pz1-fbcrit-s2-off print 1031 -> next 1153, wsh1-fb-off print 226 -> 343; the exploring presses land on new phases):
     // seed 14 no longer commits Baton Pass. Re-scanned full-policy seeds 0..39 (tools/soak/batonPassSearch.ts --seeds 0:40 --parallel 2): candidates 1, 26. Seed 1 is the lowest (Baton Pass commits 1, first commit 74415,
     // halt 74630 on AIPOM in battleIndex 0, three Lobby new challenges). Pin 14 -> 1.
-    const result = runSeed(1, {
+    // fla4 (the attendant's YES / NO boxes take their first key 3 frames later and the save dialog's 1 frame earlier, so the Lobby walk's presses land on new phases):
+    // seed 1 no longer commits Baton Pass. Re-scanned full-policy seeds 0..39 (tools/soak/batonPassSearch.ts --seeds 0:40 --parallel 4): candidates 15, 32, 33. Seed 15 is the lowest. Pin 1 -> 15.
+    const result = runSeed(15, {
       maxFrames: 80_000,
       renderEvery: 0,
       coverage: observer as never,
