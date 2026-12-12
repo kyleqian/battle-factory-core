@@ -2,11 +2,11 @@
  "schema": "issue142-shadow-rows/v1",
  "generated": "tools/integration/issue142ShadowRows.ts",
  "summary": {
-  "rows": 318,
+  "rows": 320,
   "needsFix": 128,
   "wronglyDrawn": 6,
   "alreadyCorrect": 54,
-  "notInWindow": 136,
+  "notInWindow": 138,
   "unresolved": 0,
   "needsFixIds": [
    5,
@@ -12236,6 +12236,64 @@
     "windowKind": "denseWindow",
     "body": "normal",
     "added": "mtr15: Mind Reader joins the table"
+   }
+  },
+  {
+   "id": 268,
+   "move": "CHARGE",
+   "orientation": "player",
+   "duration": 290,
+   "activationFrame": 66,
+   "windowStart": 82,
+   "ageOffset": 0,
+   "shadowRow": -16,
+   "inWindow": false,
+   "offsetWindowStartMinusActivation": 16,
+   "drawnRows": [],
+   "partialRows": [],
+   "currentlyDrawn": null,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/charge-player-surskit-opponent-onix.json",
+    "activation": "mtr15 (docs/aud251-s11-scoreboard-refresh.md \"mtr15\"): idle lead 16 before the dense window",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "mtr15: Charge joins the table"
+   }
+  },
+  {
+   "id": 268,
+   "move": "CHARGE",
+   "orientation": "opponent",
+   "duration": 290,
+   "activationFrame": 70,
+   "windowStart": 86,
+   "ageOffset": 0,
+   "shadowRow": -16,
+   "inWindow": false,
+   "offsetWindowStartMinusActivation": 16,
+   "drawnRows": [],
+   "partialRows": [],
+   "currentlyDrawn": null,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/charge-opponent-surskit-player-onix.json",
+    "activation": "mtr15 (docs/aud251-s11-scoreboard-refresh.md \"mtr15\"): idle lead 16 before the dense window",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "mtr15: Charge joins the table"
    }
   }
  ]

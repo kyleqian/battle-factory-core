@@ -742,6 +742,7 @@ import type amnesiaAssetData from "../animation/assets/amnesia.json";
 import type kinesisAssetData from "../animation/assets/kinesis.json";
 import type imprisonAssetData from "../animation/assets/imprison.json";
 import type mindReaderAssetData from "../animation/assets/mindReader.json";
+import type chargeAssetData from "../animation/assets/charge.json";
 import type assistAssetData from "../animation/assets/assist.json";
 import { amnesiaBgPaletteRowAtAge } from "../animation/amnesia.ts";
 import { imprisonOrbOffset } from "../animation/imprison.ts";
@@ -1236,6 +1237,7 @@ import {
   sceneOnImprisonView,
   sceneOnPsychoBoostView,
   sceneOnMindReaderView,
+  sceneOnChargeView,
   sceneOnAssistView,
   sceneOnSlackOffView,
   sceneOnSplashView,
@@ -1686,6 +1688,7 @@ const spikesAsset = /* @__PURE__ */ lazyAnimAsset<typeof spikesAssetData>("spike
 const kinesisAsset = /* @__PURE__ */ lazyAnimAsset<typeof kinesisAssetData>("kinesis");
 const imprisonAsset = /* @__PURE__ */ lazyAnimAsset<typeof imprisonAssetData>("imprison");
 const mindReaderAsset = /* @__PURE__ */ lazyAnimAsset<typeof mindReaderAssetData>("mindReader");
+const chargeAsset = /* @__PURE__ */ lazyAnimAsset<typeof chargeAssetData>("charge");
 const assistAsset = /* @__PURE__ */ lazyAnimAsset<typeof assistAssetData>("assist");
 const spiderWebAsset = /* @__PURE__ */ lazyAnimAsset<typeof spiderWebAssetData>("spider-web");
 const petalDanceAsset = /* @__PURE__ */ lazyAnimAsset<typeof petalDanceAssetData>("petal-dance");
@@ -55340,6 +55343,55 @@ export function renderSceneOnMovePresentation(
       }
     }
     if (view.xVisible) drawSpriteSheet(fb, imprisonAsset.xSign.tileset, imprisonAsset.xSign.palette, point.x - 32, point.y - 32);
+    return;
+  }
+
+  if (state.config.move === "CHARGE") {
+    // mtr15: live-field only (METRONOME-only body; no staged acceptance pair).
+    if (!liveField) throw new Error("CHARGE is a live-field presentation");
+    const view = sceneOnChargeView(state);
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const idleOf = (b: typeof view.attacker) => b.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(b) : { x2: 0, y2: 0 };
+    const attackerIdle = idleOf(view.attacker);
+    const targetIdle = idleOf(view.target);
+    const black = { r: 0, g: 0, b: 0 };
+    drawExtractedTileBg(fb, {
+      tileset: battleBg.static.tileset,
+      tilemap: battleBg.static.tilemap,
+      subpalettes: battleBg.palette.map((palette) => blendPaletteToward(palette, black, view.bgY)),
+    });
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    const drawTarget = (): void => {
+      drawSpriteSheet(fb, targetArt.tileset, targetArt.palette, view.target.geometry.spriteCorner.x + targetIdle.x2, view.target.geometry.spriteCorner.y + targetIdle.y2);
+    };
+    const drawAttacker = (): void => {
+      drawSpriteSheet(fb, attackerArt.tileset, attackerArt.palette, view.attacker.geometry.spriteCorner.x + attackerIdle.x2, view.attacker.geometry.spriteCorner.y + attackerIdle.y2);
+    };
+    if (view.attacker.geometry.side === "player") {
+      drawTarget();
+      drawAttacker();
+    } else {
+      drawAttacker();
+      drawTarget();
+    }
+    const point = view.spritePoint;
+    if (view.orb) {
+      const nonObjTarget2 = fb.slice();
+      drawSpriteSheetAffineRotateBlendedOverFb(
+        fb, nonObjTarget2, tailGlowArt.circleOfLight.tileset, tailGlowArt.circleOfLight.palette,
+        point.x, point.y, view.orb.pa, 0, 0, view.orb.pd, view.orb.eva, view.orb.evb, false,
+      );
+    }
+    for (const particle of [...view.particles].reverse()) {
+      drawSpriteSheet(fb, subTileset(shockWaveArt.electricOrbs.tileset, particle.tile, 1), shockWaveArt.electricOrbs.palette, particle.x, particle.y);
+    }
+    for (const puff of view.puffs) {
+      drawSpriteSheet(fb, subTileset(chargeAsset.electricity.tileset, puff.frameRow, 4), chargeAsset.electricity.palette, point.x + puff.dx, point.y + puff.dy);
+    }
     return;
   }
 

@@ -332,6 +332,21 @@ const PSYCHO_BOOST_OPS: readonly TimedOp[] = [
  */
 const MOVE_MIND_READER = 170;
 const MIND_READER_OPS: readonly TimedOp[] = [{ op: "playsewithpan", frame: 12, id: 196, pan: 63 }, { op: "playsewithpan", frame: 54, id: 192, pan: 63 }];
+/**
+ * mtr15: Charge (268): the table walk is gated at the charging orbs' waitforvisualfinish, so the six SE_M_CHARGE (delays 30 / 30 / 25 / 20 / 15), the 5-shot loop and, after the two
+ * electric puffs, SE_M_THUNDERBOLT2 (all attacker pan) are hand-written from the ROM labs mvs1-charge-{player,opp}-on (82 .. 259 and 324, 86 .. 263 and 328).
+ */
+const MOVE_CHARGE = 268;
+const CHARGE_OPS: readonly TimedOp[] = [
+  { op: "playsewithpan", frame: 22, id: 213, pan: -64 },
+  { op: "playsewithpan", frame: 54, id: 213, pan: -64 },
+  { op: "playsewithpan", frame: 86, id: 213, pan: -64 },
+  { op: "playsewithpan", frame: 113, id: 213, pan: -64 },
+  { op: "playsewithpan", frame: 135, id: 213, pan: -64 },
+  { op: "playsewithpan", frame: 152, id: 213, pan: -64 },
+  { op: "loopsewithpan", frame: 172, id: 213, pan: -64, wait: 6, times: 5 },
+  { op: "playsewithpan", frame: 264, id: 119, pan: -64 },
+];
 export interface VariantInputs {
   readonly picY?: (battler: 0 | 1) => number;
   readonly topY?: (battler: 0 | 1) => number;
@@ -353,6 +368,7 @@ export function variantOf(move: number, turn: number, attackerSide: 0 | 1, { pic
   if (move === MOVE_IMPRISON) return IMPRISON_OPS;
   if (move === MOVE_PSYCHO_BOOST) return PSYCHO_BOOST_OPS;
   if (move === MOVE_MIND_READER) return MIND_READER_OPS;
+  if (move === MOVE_CHARGE) return CHARGE_OPS;
   const entry = timing.moves[move];
   if (entry === undefined) return [];
   const turnIndex = turn < timing.turns ? turn : timing.turns - 2 + (turn & 1);
