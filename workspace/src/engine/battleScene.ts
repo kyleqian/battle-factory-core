@@ -1233,6 +1233,7 @@ import {
   sceneOnMeditateView,
   sceneOnKinesisView,
   sceneOnImprisonView,
+  sceneOnPsychoBoostView,
   sceneOnAssistView,
   sceneOnSlackOffView,
   sceneOnSplashView,
@@ -55336,6 +55337,70 @@ export function renderSceneOnMovePresentation(
       }
     }
     if (view.xVisible) drawSpriteSheet(fb, imprisonAsset.xSign.tileset, imprisonAsset.xSign.palette, point.x - 32, point.y - 32);
+    return;
+  }
+
+  if (state.config.move === "PSYCHO_BOOST") {
+    // mtr15: live-field only (METRONOME-only body; no staged acceptance pair).
+    if (!liveField) throw new Error("PSYCHO_BOOST is a live-field presentation");
+    const view = sceneOnPsychoBoostView(state);
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const idleOf = (b: typeof view.attacker) => b.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(b) : { x2: 0, y2: 0 };
+    const attackerIdle = idleOf(view.attacker);
+    const targetIdle = idleOf(view.target);
+    const black = { r: 0, g: 0, b: 0 };
+    const gpuDarken = (palette: readonly RgbColor[]) =>
+      palette.map((color) => {
+        const packed = mgbaDarkenColor(color.r | (color.g << 8) | (color.b << 16), view.bgBldy);
+        return { r: packed & 0xff, g: (packed >>> 8) & 0xff, b: (packed >>> 16) & 0xff };
+      });
+    if (view.bgIsPsychic) {
+      drawExtractedTileBg(fb, {
+        tileset: battleAnimPsychicBg.tileset,
+        tilemap: battleAnimPsychicBg.tilemap,
+        subpalettes: [gpuDarken(blendPaletteToward(psychicBgRingPaletteAtCount(battleAnimPsychicBg.palette, view.bgRotationCount), black, view.bgCycleY))],
+      });
+    } else {
+      drawExtractedTileBg(fb, {
+        tileset: battleBg.static.tileset,
+        tilemap: battleBg.static.tilemap,
+        subpalettes: battleBg.palette.map(gpuDarken),
+      });
+    }
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    const drawTarget = (): void => {
+      drawSpriteSheet(
+        fb, targetArt.tileset, targetArt.palette,
+        view.target.geometry.spriteCorner.x + (view.targetShakeWrites ? view.targetX2 : targetIdle.x2),
+        view.target.geometry.spriteCorner.y + (view.targetShakeWrites ? view.targetY2 : targetIdle.y2),
+      );
+    };
+    const drawAttacker = (): void => {
+      drawSpriteSheet(
+        fb, attackerArt.tileset, attackerArt.palette,
+        view.attacker.geometry.spriteCorner.x + (view.attackerShakeWrites ? view.attackerX2 : attackerIdle.x2),
+        view.attacker.geometry.spriteCorner.y + attackerIdle.y2,
+      );
+    };
+    if (view.attacker.geometry.side === "player") {
+      drawTarget();
+      drawAttacker();
+    } else {
+      drawAttacker();
+      drawTarget();
+    }
+    if (view.orb) {
+      const nonObjTarget2 = fb.slice();
+      drawSpriteSheetAffineRotateBlendedOverFb(
+        fb, nonObjTarget2, tailGlowArt.circleOfLight.tileset, tailGlowArt.circleOfLight.palette,
+        view.spritePoint.x, view.spritePoint.y + view.orb.y2,
+        view.orb.pa, 0, 0, view.orb.pd, view.orb.eva, view.orb.evb, true,
+      );
+    }
     return;
   }
 

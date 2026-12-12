@@ -4076,6 +4076,18 @@
       "remaining": [
         "The Sealed print after the body, the foe's sealed-move refusals and the Struggle that follows when every foe move is sealed are not staged by the engine (the surrounding lab keeps one unsealed foe move)"
       ]
+    },
+    {
+      "move": "MOVE_PSYCHO_BOOST",
+      "id": 354,
+      "sourceFieldEvidence": "../tools/compare/fixtures/psychoboost-player-surskit-opponent-onix.json",
+      "liveEvidence": [
+        "mtr15: Psycho Boost (354), the Psychic background with its fade and the black blend-colour cycle, the 64x64 pulsing orb at the attacker's battle-position centre that squeezes into a rising line, ShakeMon on the attacker and ShakeMon2 on the target, 8 idle lead rows, 386 rows (387 for an opponent attacker, whose closing fade holds one row longer)",
+        "ROM: a SURSKIT attacker against an ONIX, both orientations, fresh direct-mGBA poisonFangProbe.py 354 twice: tools/compare/fixtures/psychoboost-{player-surskit-opponent-onix,opponent-surskit-player-onix}.json, receipt tools/integration/fixtures/mtr15-psychoboost-live-receipt.json"
+      ],
+      "remaining": [
+        "The own BattleScript_SAtkDown2 stat-fall rows after the body carry the engine-wide Overheat residual (SE 245 +1, the Sp. Atk fell print -1; lab ark1-ohdrop2-on is the same); the SEs of the move itself and the foe's following Tackle hp deltas are exact"
+      ]
     }
   ],
   "fallback": "Unadapted MOVE_ANIMATION requests retain a bounded presentation pause, with no generic visual substitution and no playable-exact credit.",
@@ -4429,6 +4441,14 @@
       "outsideCatalogue": true,
       "requiredBy": "none: a METRONOME-only body made live (docs/aud251-s11-scoreboard-refresh.md mtr14); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
       "note": "Live adapter outside the historical 276 accepted catalogue moves: in implementedAdapters / LIVE_MOVE_ANIMATION_IDS and implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
+    },
+    "MOVE_PSYCHO_BOOST": {
+      "id": 354,
+      "required": false,
+      "state": "live",
+      "outsideCatalogue": true,
+      "requiredBy": "none: a METRONOME-only body made live (docs/aud251-s11-scoreboard-refresh.md mtr15); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
+      "note": "Live adapter outside the historical 276 accepted catalogue moves: in implementedAdapters / LIVE_MOVE_ANIMATION_IDS and implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
     }
   },
   "outsideCatalogueFaithfulRandomBodies": {
@@ -4547,7 +4567,7 @@
     }
   },
   "newSnapshotReadiness": "animation-integration-merged-readiness.json",
-  "implementedCount": 276,
+  "implementedCount": 277,
   "playableExactCount": 0,
   "claimBoundary": "Implemented means the ordinary queue renders a current-field body and resumes. It does not grant whole-battle timing or arbitrary-history framebuffer exactness.",
   "faithfulRandomCount": 14,

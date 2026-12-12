@@ -913,6 +913,7 @@ import {
 import { kinesisAtAge, type KinesisState } from "./kinesis.ts";
 import { assistAtAge, type AssistState } from "./assist.ts";
 import { imprisonAtAge, type ImprisonState } from "./imprison.ts";
+import { psychoBoostAtAge, type PsychoBoostState } from "./psychoBoost.ts";
 import { vineWhipAtAge, VINE_WHIP_IDLE_LEAD_ROWS, type VineWhipState } from "./vineWhip.ts";
 import { armThrustAtAge, ARM_THRUST_IDLE_LEAD_ROWS, type ArmThrustState } from "./armThrust.ts";
 import { vitalThrowAtAge, VITAL_THROW_IDLE_LEAD_ROWS, type VitalThrowState } from "./vitalThrow.ts";
@@ -4418,6 +4419,16 @@ export interface SceneOnImprisonConfig {
   readonly attackerPictureSize: Readonly<{ width: number; height: number }>;
 }
 
+/** mtr15: Psycho Boost (354), a METRONOME-only body made live. */
+export interface SceneOnPsychoBoostConfig {
+  readonly move: "PSYCHO_BOOST";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+  /** The attacker's `GetBattlerSpriteCoord(X_2 / Y_PIC_OFFSET)` point (the orb's origin). */
+  readonly spritePoint: Readonly<{ x: number; y: number }>;
+}
+
 /** mtr13: Kinesis (134), a METRONOME-only body made live. */
 export interface SceneOnKinesisConfig {
   readonly move: "KINESIS";
@@ -4941,6 +4952,7 @@ export type SceneOnMoveConfig =
   | SceneOnKinesisConfig
   | SceneOnAssistConfig
   | SceneOnImprisonConfig
+  | SceneOnPsychoBoostConfig
   | SceneOnSlackOffConfig
   | SceneOnSplashConfig
   | SceneOnIcicleSpearConfig
@@ -6291,6 +6303,18 @@ export function sceneOnAssistView(state: SceneOnMovePresentationState): SceneOnA
   return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...assistAtAge(state.age) };
 }
 
+export interface SceneOnPsychoBoostView extends PsychoBoostState {
+  readonly age: number;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly spritePoint: Readonly<{ x: number; y: number }>;
+}
+
+export function sceneOnPsychoBoostView(state: SceneOnMovePresentationState): SceneOnPsychoBoostView {
+  if (state.config.move !== "PSYCHO_BOOST") throw new Error(`expected PSYCHO_BOOST presentation, got ${state.config.move}`);
+  return { age: state.age, attacker: state.config.attacker, target: state.config.target, spritePoint: state.config.spritePoint, ...psychoBoostAtAge(state.age, state.config.attacker.geometry.side === "opponent") };
+}
+
 export interface SceneOnImprisonView extends ImprisonState {
   readonly age: number;
   readonly attacker: SceneOnPresentationBattler;
@@ -7445,6 +7469,7 @@ export function createSceneOnMovePresentation<
   | SceneOnKinesisConfig
   | SceneOnAssistConfig
   | SceneOnImprisonConfig
+  | SceneOnPsychoBoostConfig
   | SceneOnSlackOffConfig
   | SceneOnSplashConfig
   | SceneOnIcicleSpearConfig

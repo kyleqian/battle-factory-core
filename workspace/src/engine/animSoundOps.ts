@@ -315,6 +315,17 @@ const STRING_SHOT_OPS: readonly TimedOp[] = [{ op: "loopsewithpan", frame: 38, i
  */
 const MOVE_IMPRISON = 286;
 const IMPRISON_OPS: readonly TimedOp[] = [{ op: "loopsewithpan", frame: 57, id: 166, pan: -64, wait: 8, times: 5 }, { op: "playsewithpan", frame: 132, id: 215, pan: -64 }];
+/**
+ * mtr15: Psycho Boost (354): the table walk is gated at the orb's waitforvisualfinish, so the whole script is hand-written from the ROM labs mvs1-psychoboost-{player,opp}-on
+ * (SE 200 loops at 134 / 138 and 246 / 250, SE 203 at the attacker's pan 332 / 336, SE 192 at the target's pan 373 / 377); the frames are the ROM's script frames calibrated with SOUND_EXTRA_LAG_ROWS -5 (moveAnimSounds.ts).
+ */
+const MOVE_PSYCHO_BOOST = 354;
+const PSYCHO_BOOST_OPS: readonly TimedOp[] = [
+  { op: "loopsewithpan", frame: 71, id: 200, pan: -64, wait: 14, times: 10 },
+  { op: "loopsewithpan", frame: 183, id: 200, pan: -64, wait: 7, times: 10 },
+  { op: "playsewithpan", frame: 269, id: 203, pan: -64 },
+  { op: "playsewithpan", frame: 310, id: 192, pan: 63 },
+];
 export interface VariantInputs {
   readonly picY?: (battler: 0 | 1) => number;
   readonly topY?: (battler: 0 | 1) => number;
@@ -334,6 +345,7 @@ export function variantOf(move: number, turn: number, attackerSide: 0 | 1, { pic
   if (move === MOVE_FURY_ATTACK) return FURY_ATTACK_OPS;
   if (move === MOVE_STRING_SHOT) return STRING_SHOT_OPS;
   if (move === MOVE_IMPRISON) return IMPRISON_OPS;
+  if (move === MOVE_PSYCHO_BOOST) return PSYCHO_BOOST_OPS;
   const entry = timing.moves[move];
   if (entry === undefined) return [];
   const turnIndex = turn < timing.turns ? turn : timing.turns - 2 + (turn & 1);
