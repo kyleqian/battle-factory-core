@@ -2605,7 +2605,7 @@ const SCENE_OFF_SEMI_INVULNERABLE_HIDE_LEAD = 2;
  * attackcanceler jumps there like MoveUsedIsConfused) instead of the used print, so it is the next action's first print after the MoveEnd receipts: the engine opened it 12 rows before the ROM's first glyph
  * and the press that closes the box (`\p`) landed 17 frames early in the corpus.
  */
-export const ACTION_TRANSITION_NEXT_PRINTS: ReadonlySet<string> = new Set(["STRINGID_USEDMOVE", "STRINGID_PKMNISCONFUSED", "STRINGID_PKMNFASTASLEEP", "STRINGID_PKMNINLOVE", "STRINGID_PKMNHEALEDCONFUSION", "STRINGID_PKMNISPARALYZED", "STRINGID_PKMNISFROZEN", "STRINGID_PKMNLOAFING", "STRINGID_PKMNFLINCHED", "STRINGID_PKMNCANTUSEMOVETAUNT", "STRINGID_PKMNMOVEISDISABLED"]);
+export const ACTION_TRANSITION_NEXT_PRINTS: ReadonlySet<string> = new Set(["STRINGID_USEDMOVE", "STRINGID_PKMNISCONFUSED", "STRINGID_PKMNFASTASLEEP", "STRINGID_PKMNINLOVE", "STRINGID_PKMNHEALEDCONFUSION", "STRINGID_PKMNISPARALYZED", "STRINGID_PKMNISFROZEN", "STRINGID_PKMNLOAFING", "STRINGID_PKMNFLINCHED", "STRINGID_PKMNCANTUSEMOVETAUNT", "STRINGID_PKMNCANTUSEMOVESEALED", "STRINGID_PKMNMOVEISDISABLED"]);
 /**
  * chg4 (ROM labs chg4-dig-lightscreen-{on,off}; docs/aud251-s11-scoreboard-refresh.md "chg4"): the first charging turn of Dig / Fly / Solar Beam ... that follows another
  * action in the same turn is a transition print too. Its empty box (BattleScriptFirstChargingTurn's STRINGID_EMPTYSTRING3, u = its execution) is placed as the used print:
@@ -7244,9 +7244,9 @@ export function messageCommandVisibleCharacters(command: MessageCommand, age: nu
  * fsk1 lead B / cnp1 (ROM labs tnt1-taunt-sand-foe-{on,off}, dit1-dis-sand-plr-{on,off}; tnt1 Left 1): `BattleScript_MoveUsedIsTaunted` / `BattleScript_MoveUsedIsDisabled` print a string that ends in `\p`, so the `waitmessage B_WAIT_TIME_LONG` starts after the press: the ROM's
  * printer releases 2 rows after the press-accept before the 64-row wait (press SE 5 exact 3065; the weather tick print ROM 3142 / ENG 3140 for Taunt, ROM 3122 / ENG 3120 for Disabled, SE 219 -2, both scenes).
  * sbc1: `BattleScript_SubstituteFade`'s FADED print (`...SUBSTITUTE faded!\p`) has the same release (ROM gate -> `return` 2 rows later than the engine's in every rsb1 / sbc1 lab and T2R s5211 d11 / d15). Torment is a menu-selection reject
- * (no canceler print); Sealed (Imprison) shares the shape (ROM press -> tick print 78 vs Taunt's 77) but the engine cannot stage it (dead carrier, no resolver), so it is not listed.
+ * (no canceler print); Sealed (Imprison) shares the shape (ROM press -> tick print 78 vs Taunt's 77) and is listed (imp1: Imprison is Metronome-reachable; cnp1-imprison-sand-foe-off ROM rows 1745 / 3143).
  */
-const PRESS_RELEASE_BLOCKED_PRINT_IDS: ReadonlySet<string> = new Set(["STRINGID_PKMNCANTUSEMOVETAUNT", "STRINGID_PKMNMOVEISDISABLED", "STRINGID_PKMNSUBSTITUTEFADED"]);
+const PRESS_RELEASE_BLOCKED_PRINT_IDS: ReadonlySet<string> = new Set(["STRINGID_PKMNCANTUSEMOVETAUNT", "STRINGID_PKMNCANTUSEMOVESEALED", "STRINGID_PKMNMOVEISDISABLED", "STRINGID_PKMNSUBSTITUTEFADED"]);
 const BLOCKED_PRINT_PRESS_RELEASE_ROWS = 2;
 /** fpr1: rows from the hit's hp-bar start to the first glyph of the `STRINGID_SUBSTITUTEDAMAGED` print (ROM print 383 vs engine 382 in hpf4m-subhit-off, the accept 420 vs 419). */
 const SUBSTITUTE_DAMAGED_PRINT_LEAD_ROWS = 1;
@@ -7452,11 +7452,9 @@ function factoryItemDisplayName(itemId: number): string {
  * surfaced as `rejectionReasonBySlot` in `battleCommandPresentation.ts`) can
  * render source-exact flavor text for a greyed-out slot directly, without
  * threading a synthetic kernel event through the whole resolution pipeline.
- * `STRINGID_PKMNCANTUSEMOVESEALED` (Imprison) is deliberately absent -- DEAD
- * carrier, same RALTS-below-floor gate as its AtkCanceler-side sibling
- * (ISSUES #72) -- the completeness guard below stays fatal for it precisely
- * because it should never actually be reached (user decision 2026-08-03: no
- * fallbacks).
+ * `STRINGID_PKMNCANTUSEMOVESEALED` (Imprison) is absent here: it is not a menu-selection
+ * rejection (the seal blocks at CANCELER_IMPRISONED, resolved in the message-id branch
+ * below; imp1).
  */
 export function resolveMoveSelectionRejectionMessageLines(
   rejection: BattleScriptSelectionRejection,
@@ -7849,6 +7847,20 @@ function messageLines(
     // like STRINGID_PKMNRAISEDDEF's {B_CURRENT_MOVE} above. {B_ACTIVE_NAME_
     // WITH_PREFIX} reads gActiveBattler == gBattlerAttacker at this print
     // (battle_message.c:2447), the taunted battler picking the blocked move.
+    if (actionSnapshot === null) {
+      throw new Error(`battle resolution ${messageId} message has no preceding action snapshot`);
+    }
+    const battler = singlesBattler(actionSnapshot.attacker, `${messageId.toLowerCase()} action snapshot`);
+    return resolveBattleStringLines(messageId, {
+      B_ACTIVE_NAME_WITH_PREFIX: nameWithPrefixResolver(field, battler),
+      B_CURRENT_MOVE: () => resolveMoveName(actionSnapshot.currentMove),
+    });
+  }
+  if (messageId === "STRINGID_PKMNCANTUSEMOVESEALED") {
+    // BattleScript_MoveUsedIsImprisoned (battle_scripts_1.s:3649-3652), reached from
+    // advanceBattleScriptAttackCancelerImprisoned's CANCELER_IMPRISONED phase instead of
+    // STRINGID_USEDMOVE; the same action-snapshot sourcing as STRINGID_PKMNCANTUSEMOVETAUNT
+    // (imp1: Imprison is Metronome-reachable, so this is live, not a dead carrier).
     if (actionSnapshot === null) {
       throw new Error(`battle resolution ${messageId} message has no preceding action snapshot`);
     }
@@ -9638,7 +9650,7 @@ function messageLines(
   // rental (absent from every extracted frontier trainer mon set), so the
   // completeness guard below stays fatal for them precisely because they
   // should never actually be reached (same DEAD-carrier precedent as
-  // STRINGID_PKMNCANTUSEMOVESEALED above).
+  // the Kyogre/Groudon-only carriers of those two ids).
   if (messageId === "STRINGID_PKMNRAGEBUILDING") {
     // BattleScript_RageIsBuilding (data/battle_scripts_1.s:3349-3352):
     // executeRage's own moveend check (battleScriptMoveEndOpcode.ts) calls
