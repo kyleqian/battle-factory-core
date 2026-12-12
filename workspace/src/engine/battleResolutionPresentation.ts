@@ -708,8 +708,8 @@ const MULTI_HIT_LOOP_BOX_EXTRA_ROWS: ReadonlyMap<string, number> = new Map([["Ba
  * hit 2+ SEs exact), and the box is `to - from + 1` (no extra rows). The final hit's box lasts to the PrintStrings print's execution (+1): the script's own rows to `PrintStrings`, 14 / 15 for a completed loop and 52 on a missed last hit (pause B_WAIT_TIME_SHORT).
  */
 const MULTI_HIT_LOOP_LEAD_TRIM_ROWS: ReadonlyMap<string, number> = new Map([["BattleScript_DoMultiHit", 5], ["BattleScript_DoTripleKickAttack", 8]]);
-/** mhl1 (mhm1): Twineedle 41 / Pin Missile 42 / Rock Blast 350 hits 2+ fit trim 7 on the DoMultiHit loop (labs mhm1-*: per-hit step +0..+-1; trim 5 drifts +2 per hit); Bonemerang 155 keeps 5. */
-const MULTI_HIT_LOOP_LEAD_TRIM_7_MOVE_IDS: ReadonlySet<number> = new Set([41, 42, 350, 154]);
+/** mhl1 (mhm1): Twineedle 41 / Pin Missile 42 / Rock Blast 350 hits 2+ fit trim 7 on the DoMultiHit loop (labs mhm1-*: per-hit step +0..+-1; trim 5 drifts +2 per hit); Bonemerang 155 keeps 5. mhm1: Fury Attack 31 / Icicle Spear 333 joined (mtr12 labs). */
+const MULTI_HIT_LOOP_LEAD_TRIM_7_MOVE_IDS: ReadonlySet<number> = new Set([41, 42, 350, 154, 31, 333]);
 /** bdy1: Spike Cannon 131 fits trim 7 on the plain loop (mechanic-spike-cannon-*, mhs1-spikecannon-pfirst-on, T2R s384 / s2540: trim 5 drifts +2 per hit); behind any other script's receipts between the hits (the item-heal chain, an ability's General_*) trim 5 stays (T2X s5654: hits exact with it, 2 rows early per hit with 7). */
 const MULTI_HIT_LOOP_PLAIN_TRIM_7_MOVE_IDS: ReadonlySet<number> = new Set([131]);
 function multiHitLoopMoveId(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
@@ -904,6 +904,8 @@ function multiHitLoopEndsInFaint(events: readonly BattleKernelSemanticEvent[], i
 }
 /** rcp2: Fury Swipes 154 (labs rcp2-fsp-on-s{3,5,6}, T2Y s2736 d1) closes its loop 2 rows sooner than the other shape-A moves (ROM box -> HITXTIMES print 15 rows, Pin Missile 17). */
 const MULTI_HIT_SHAPE_A_FINAL_BOX_TRIM_ROWS: ReadonlyMap<number, number> = new Map([[154, 2], [167, 2]]);
+/** mhm1: every other shape-A DoMultiHit move closes its Scene ON loop 2 rows sooner than the 17 the engine ran (ROM box -> HITXTIMES print 15: labs mhs1-{pinmissile,rockblast,spikecannon,twineedle,bonemerang}-pfirst-on, mtr12-{iciclespear,furyattack}-next-*-on: +2 every row after the print). */
+const MULTI_HIT_SHAPE_A_FINAL_BOX_ON_TRIM_ROWS = 2;
 export function hitAllLoopEmptyBoxTiming(events: readonly BattleKernelSemanticEvent[], index: number): BattleMessageTiming | null {
   const event = events[index];
   const label = event?.provenance?.sourceLabel ?? "";
@@ -940,7 +942,7 @@ export function hitAllLoopEmptyBoxTiming(events: readonly BattleKernelSemanticEv
     const print = events.slice(index + 1).find((e) => e.payload.kind === "message");
     const printExecution = print?.provenance?.instructionExecution;
     if (print?.provenance?.sourceLabel !== label.replace("DoTripleKickAttack", "TripleKickPrintStrings").replace("DoMultiHit", "MultiHitPrintStrings") || printExecution === undefined || printExecution <= from) return null;
-    const finalTrim = shapeA && !offFinal ? MULTI_HIT_SHAPE_A_FINAL_BOX_TRIM_ROWS.get(multiHitLoopMoveId(events, index) ?? -1) ?? 0 : 0;
+    const finalTrim = shapeA && !offFinal ? MULTI_HIT_SHAPE_A_FINAL_BOX_TRIM_ROWS.get(multiHitLoopMoveId(events, index) ?? -1) ?? (multiHitLoopSceneOff(events, index) ? 0 : MULTI_HIT_SHAPE_A_FINAL_BOX_ON_TRIM_ROWS) : 0;
     return Object.freeze({ minimumFrames: printExecution - from + (offFinal ? -1 : 1) + (onFinal ? MULTI_HIT_FINAL_BOX_PLAIN_BODY_ROWS : 0) - finalTrim, holdFrames: 0 });
   }
   return Object.freeze({ minimumFrames: Math.max(1, to - from + 1 + extra), holdFrames: 0 });
@@ -4894,8 +4896,8 @@ const HIT1_SHAPE_A_MOVE_IDS: ReadonlySet<number> = new Set([9, 264]);
 // = the shape-A signature (lead 5 in front + hit tail 1 close it exactly).
 // Then Night Shade (101), Superpower (276), Luster Purge (295), Mist Ball (296), Silver Wind (318), Signal Beam (324): hp start -7..-9 -> 0 / -1 (Luster Purge, Signal Beam were -1: their body is 1 row short of A + 1, now carried as 1 short row in LSE4_WINDOW_SHORT_ROWS: lpm1 / mhl1). bwf2: Spark (209) / Dragon Breath (225) joined once their bodies were fixed to the ROM length (windows 117 / 87).
 const HSW1_SHAPE_A_MOVE_IDS: ReadonlySet<number> = new Set([2, 5, 11, 16, 88, 265, 302, 341, 342, 343, 101, 276, 295, 296, 318, 324, 209, 225, 218, 216, 340, 291]);
-// mhs1: Triple Kick (167), Bonemerang (155), Spike Cannon (131): hit 1 of the DoMultiHit / DoTripleKickAttack loops is shape A (labs mhs1-*-pfirst-on, aud242r spikecannon-player ROM trace). mhl1 (mhm1): Twineedle (41), Pin Missile (42), Rock Blast (350) joined (labs mhm1-*-pfirst-on, trim 7). Fury Attack, Bullet Seed, Icicle Spear stay out.
-const MHS1_SHAPE_A_MOVE_IDS: ReadonlySet<number> = new Set([167, 155, 131, 42, 350, 41, 154]);
+// mhs1: Triple Kick (167), Bonemerang (155), Spike Cannon (131): hit 1 of the DoMultiHit / DoTripleKickAttack loops is shape A (labs mhs1-*-pfirst-on, aud242r spikecannon-player ROM trace). mhl1 (mhm1): Twineedle (41), Pin Missile (42), Rock Blast (350) joined (labs mhm1-*-pfirst-on, trim 7). mhm1: Fury Attack (31) and Icicle Spear (333) joined (labs mtr12-{furyattack,iciclespear}-next-*-on: hit 2 SEs +0 with trim 7). Bullet Seed stays out (no live adapter).
+const MHS1_SHAPE_A_MOVE_IDS: ReadonlySet<number> = new Set([167, 155, 131, 42, 350, 41, 154, 31, 333]);
 // wfb1: the trapping moves' first hit (Bind 20, Wrap 35, Fire Spin 83, Whirlpool 250, Sand Tomb 328, Clamp 128 (clp1: its live adapter's window is the ROM's len + 1, no window term)).
 const WFB1_SHAPE_A_MOVE_IDS: ReadonlySet<number> = new Set([20, 35, 83, 250, 328, 128]);
 const RMP1_SHAPE_A_MOVE_IDS: ReadonlySet<number> = new Set([37, 80, 200]);
