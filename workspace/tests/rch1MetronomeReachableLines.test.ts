@@ -57,7 +57,7 @@ describe("rch1: print ids only Metronome reaches resolve in a full Factory turn"
     expect(lines).toContain(line);
   });
 
-  it.each([["Conversion 2", MOVE.CONVERSION_2, false], ["Camouflage", MOVE.CAMOUFLAGE, true]])("%s resolves without a guard error", (_name, moveId, self) => {
+  it.each([["Conversion 2", MOVE.CONVERSION_2, true], ["Camouflage", MOVE.CAMOUFLAGE, true]])("%s resolves without a guard error", (_name, moveId, self) => {
     expect(playerTurn(moveId, self).errors).toEqual([]);
   });
 });
