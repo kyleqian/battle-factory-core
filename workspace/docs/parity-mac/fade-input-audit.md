@@ -67,7 +67,15 @@ state. Both sides use this one convention (`tools/integration/swapScreenFrames.t
 | L3e | GO ON menu RECORD-YES (battle 1 postwin): YES A to the "battle was recorded" message's first A / B | 73 | 0 (ROM Scene off, one dwell; the compare pair is Scene on) | 73 | 73 | match (compare pair `fla3-goon-rec-save-k72/k73` 15/15 on the base) |
 | L3f | GO ON menu RECORD-YES: the message's dismiss A to the re-asked GO ON menu's first A | 44 | 0 | 44 | 44 | match (same gate as L1c; `fla3-goon-rec-reask-k43/k44` 15/15) |
 | L3g | brain route (Noland, REPLAY_SYMBOLS=1, challenge 5): RECORD question NO A to the re-asked AskReadyForHead menu's first A / B | 71 | 0 (dwell 100 / 130 / 170; A and B) | 71 | 71 | match: the head message is longer than the ordinary re-ask's (71 against 44) and the engine's brain re-ask already takes 71 (`fla3-brain-reask-k70/k71` 15/15 on the base) |
-| L3h | Lobby attendant's YES/NO save prompt, the save dialog's overwrite box and the post-result menus | - | - | - | - | not measured (see "Not measured") |
+| L3h1 | Lobby attendant, free roam after a round (loss route, Scene off): the opening A at the attendant to the first welcome page's first A / B | 58 | 0 | 58 | 58 | match |
+| L3h2 | attendant welcome pages 1 / 2 / 3 (each page's A to the next page's first A) | 32 / 56 / 63 | 0 | 32 / 56 / 63 | 32 / 56 / 63 | match (page 3's DOWN / B: 63) |
+| L3h3 | welcome page 4's A to the ask menu's first key, and the ask menu's A (CHALLENGE) to the level menu's first A / B | 63 / 68 | 0 | 63 / 68 | 63 / 68 | match (DOWN at the ask menu: 68) |
+| L3h4 | LV. 50 / OPEN LEVEL menu: A (LV. 50) to the save question's first A / B / DOWN | **80** | 0 (dwell 20 / 60 / 100 / 140; loss and won state) | 77 | **80** | rule, fixed (fla4 fix 10) |
+| L3h5 | save question YES/NO (script `yesnobox`): YES to the save dialog's first A / B / DOWN | **41** | 0 (dwell 20 / 60 / 100 / 140; loss and won state) | 42 | **41** | rule, fixed (fla4 fix 11) |
+| L3h6 | save dialog's YES/NO: YES to the overwrite question's first A / B / DOWN | **60** | 0 (dwell 60 / 100 / 105 / 150 / 200; loss and won state) | 61 | **60** | rule, fixed (fla4 fix 11) |
+| L3h7 | farewell after the ask / level / save question B or NO: A to the farewell's first A | 41 | 0 (FA1..FA3) | 41 | 41 | match |
+| L3h8 | farewell after the save dialog's B (FA4) / the overwrite question's B (FA5) | 41 or 42 | **1: it depends on the dwell** (FA4 loss state: 42 at dwell 60 / 80 / 90 / 120..160, 41 at 100 / 101 / 102 / 110; won state 41; FA5 loss state 42 at dwell 90 / 100 / 150 / 200, won state 41; compare trace `fla4-fa4-k41` 4/19 on the base, `fla4-fa5-k41` 19/19) | 41 | 41 | not a rule: the ROM's first-taken moves with the context, the engine's 41 is one of its two values; left alone |
+| L3h9 | INFO (ask menu DOWN, A): the first explain page's first A (EX1) and the last page's A (EX9) | 73 / 63 | 0 | 73 / 63 | 73 / 63 | match (DOWN at EX9: 63) |
 
 Fixes, one commit per place (each with a Tier-1 test that fails without it):
 
@@ -119,6 +127,25 @@ presses of the fixed places matched 3/47 before and match 47/47 now; the rest we
 - **S13.** The ROM's `Swap_Task_HandleChooseMons` takes the first press 23 frames after the dismissing A in 9 of 9 rounds (round-replay.md, rwr2);
   the engine's handoff frame now takes it (the visuals are unchanged).
 
+fla4 fixes, one commit per rule (Tier-1 tests in `tests/fla4AttendantInputGates.test.ts`, which fail on the base; the ROM numbers come from `tools/probe/romKeyPoll.py` run with `--script`,
+`--struct @sTextPrinters:0-143 --struct @sMenu:0-12 --struct @sSaveDialogCallback:0-3 --struct @sSaveDialogTimer:0-0` (the text printer, the menu and the save dialog are static symbols, not in the
+task list) on the Lobby's round-end state of a REPLAY_LOBBY round, mashed through the first conversation to each prompt; every place was re-run with 4 dwell variants and on the won-route state):
+
+10. the save question's `yesnobox` (scrcmd.c ScrCmd_yesnobox -> script_menu.c `Task_HandleYesNoInput`, which ignores its first 5 task runs: `tRight < 5`; a multichoice's delay is 2 and already inside
+    `menuDelayAfterText`): the level menu's A to the first key 77 -> 80 (`44c780f63`, `attendantMenuInputAge`, `ATTENDANT_TIMING.yesNoBoxExtraInputDelay`). Only the input gate moves; the draw age is unchanged.
+    Compare pair `fla4-q2-k79` (ignored) / `-k80` (taken): k79 was 5/19 on the base, 19/19 after; k80 19/19 both.
+11. the save dialog's YES/NO (start_menu.c `SaveYesNoCallback` / `SaveConfirmOverwriteCallback` draw the box; the next callback run reads it, no `sProcessInputDelay`): YES at the save question to the
+    dialog's first key 42 -> 41, YES at the dialog to the overwrite question's first key 61 -> 60 (`4e517cedc`, `ATTENDANT_TIMING.saveDialogInputLead`). Compare pairs `fla4-y1-k40/k41` and
+    `fla4-sd1-k59/k60`: k41 and k60 were 5/19 on the base (the engine ignored a key the ROM takes), 19/19 after; k40 / k59 19/19 both.
+
+Every compare trace is the lbrb-overwriteno prefix (the player walks to the attendant, 4988 frames) plus the attendant's presses at fixed offsets (`.integration/evidence/fla4/gen.py`); it ends at the probe + 15 frames.
+The first version of the pair stopped one stage early (the probe was the ask menu's A), so both k matched on the base: a pair is only worth committing once its k-1 passes and its k fails on the base.
+
+fla4 checks: the existing lbra / lbrb / lbw9 / retire compare traces (38) are unchanged by the two fixes: the 19 that press at the changed prompts (lbra-forfeit / loss / retire, lbrb-happy-a..f, saveno, saveb,
+savedlgno, overwriteno, lbw9-save-held / none, wrap2-saveq / savedlg) have the same counts on the base and after, all full except `lbra-forfeit-on` 805/1050 (the same before and after, a Scene-on trace outside this step);
+6 `REPLAY_LOBBY=1` round re-drives (seeds 7300002, 7300003, 2080005, 2080102, 2080232, 2080508) all `match`; census seeds 0..199, both scenes, base 591316fab against 4e517cedc: flat events and segmentation identical
+200/200, 0 type-sequence changes, 0 sound digests changed, byte-identical shards 2/2 each; `tests/parityMacRoundReplayFixtures.test.ts` (18) and `tests/parityMacRoundLobbyFixtures.test.ts` (10) pass.
+
 ## Seen, not fixed
 
 - **An early A on the swap screen opens the popup on both sides but the first ball sprite's tiles differ.** With A at +64 / +80 / +90 after the YES
@@ -129,13 +156,18 @@ presses of the fixed places matched 3/47 before and match 47/47 now; the rest we
 - The compare traces that fail before the fixes still fail the same way: `rent-slot1` 125/139, `rent-3picks` 157/190, `confirm-flow` 79/95,
   `abs1-draft-mash-a-on` 34/38, `sum259-swap-summary-mon-change` 208/242, `rsw1-swap-return-room-off` 482/488, `iss216-same-species-off` 1/2.
 
+- **FA4 / FA5: the farewell after the save dialog's B / the overwrite question's B takes its first A at 41 or 42 depending on context** (L3h8). On the loss state FA4 is 42 at dwell 60 / 80 / 90 / 120..160 and 41
+  at 100 / 101 / 102 / 110; FA5 is 42 at dwell 90 / 100 / 150 / 200; on the won state both are 41; the Scene-on compare traces agree with whichever the context gives (`fla4-fa4-k41` 4/19 and `-k42` 18/19, 5877 one capture of
+  9 px before the probe; `fla4-fa5-k41` and `-k42` both 19/19). The engine's 41 is one of the two ROM values and no dwell-independent rule was found, so it was not changed. Not committed: those traces.
+- **The GO ON route's recorded message typing (Scene on), `fla3-goon-rec-save` frames 26276..26314, explained**: the engine's whole message is one frame late (one glyph behind the ROM). The ROM clears the question box 22 frames
+  after the YES A when the YES frame is odd and 23 frames after it when the frame is even (seven variants of the dwell before the YES, 26243 .. 26256: odd 26243 / 26245 / 26251 differ from the engine, even 26244 / 26246 / 26248 / 26256 are
+  15/15 or 16/16), and the first glyph and every later glyph follow that clear. The engine uses +23 (`POSTWIN_RECORDED_BOX_CLEAR_DELAY`), the even-frame value. The ROM varies on a one-frame sound / save timing that depends on
+  the YES frame's parity, not on a gate a rule can name, and the end of the message (the A gate, L3e 73) is the same at both parities, so no change. Evidence: `.integration/evidence/fla4/` (not kept in git).
+
 ## Not measured
 
-- **L3h the Lobby attendant's own prompts** (the "I need to save the game" YES/NO box after a round, the save dialog's overwrite box and the post-result multichoice menus; the engine's
-  `ATTENDANT_TIMING`, `menuInputDelay: 0`): reaching them needs the player to walk to the attendant and talk (an overworld route whose own frame count moves the VBlank `Random()`), which did
-  not fit the 40-minute allowance after the Lobby's own boxes took the time. Not key-polled; the REPLAY_LOBBY re-drives (below) cover the texts and the save, not the one-frame gate.
-- The GO ON route's recorded message typing (Scene on): `fla3-goon-rec-save` frames 26290..26314 (the message's own typing, 34..50 px) differ from the ROM on both sides of the
-  probe; the traces capture from 26315 on and are about the gate only. Seen, not fixed (not an input gate).
+- **L3h: the attendant's "step" message and the "saved" message** (the post-save `SaveReturnSuccessCallback` / "Now, step this way" prompts) after the save: the save wait (lbw9) is a timer and the step message was not key-polled. The Scene-on
+  key-poll of the attendant prompts was not run (the prompts are Scene independent: the Lobby has no battle). The Lobby attendant's own prompts after a *win* (seventh win) were polled for Q2 / Y1 / SD1 / FA3..FA5 only.
 - The rental screen's invalid-species close (the "can't pick" message path; staging-only, `iss216`) and the draft exit (the party-confirm fade out, which takes
   no key) were not probed.
 - RECORD-YES's own B variant on the GO ON route (the ROM takes A and B at the same 73; the engine's reducer takes both) and the brain route's RECORD-YES save (the brain's GO ON menu was probed
@@ -151,3 +183,7 @@ census output, `importers/`.
 fla3: `.integration/evidence/fla3/` (not in git): `a*.json`, `b*.json`, `w1.json`, `r1.json`, `g1.json` (ROM key-polls: Lobby loss / won, GO ON RECORD-YES, brain re-ask), `lobby-loss.state`, `lobby-won.state`,
 `goon-brain.state` (states from the opt-in driver saves `ROM_REPLAY_SAVE_LOBBY_STATE` / `ROM_REPLAY_SAVE_GOON_STATE`, each with `..._STOP=1` to end the replay right after), `gen*.py` / `q.sh` / `recbatch.sh`
 (trace generators and the key-poll invocations), `cmp/`, `rd/` (8 round re-drives, all `match`), `census/` (seeds 0..199, both scenes, base acb999994 against the final tree), `importers2/`.
+
+fla4: `.integration/evidence/fla4/` (not in git): `kp.sh` / `chain.sh` (the key-poll invocation and the chain that reaches each prompt), `p*.json`, `v*.json`, `won1.json` (ROM key-polls), `gen.py` (compare trace generator), `engGatesW.ts` (the engine first-taken table;
+point it at the worktree's src: `.integration` is a symlink to the main checkout, a relative import resolves there), `lobby-loss.state` / `lobby-won.state`, `after.txt` / `before1.txt` / `before2.txt` (compare counts), `rd/` (6 round re-drives),
+`census/` (seeds 0..199, both scenes, base 591316fab against 4e517cedc), `importers/`.
