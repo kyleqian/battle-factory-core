@@ -331,8 +331,8 @@ describe("lbrd: the won terminal shows the BP the round awards (3 / 4 / 5, +10 f
     expect(FACTORY_ROUND_WON_TERMINAL_PROFILE.getPoints[0]).toBe(`${PLAYER_NAME} obtained 3 Battle Point(s).`);
   });
 
-  it("the won farewell input gates are the ROM's (docs/lbrd2a-won-tail-rom.md): 41 after the farewell text, 74 after the recorded message", () => {
+  it("the won farewell input gates are the ROM's (docs/lbrd2a-won-tail-rom.md; fla3 re-measured the recorded message at 73): 41 after the farewell text, 73 after the recorded message", () => {
     expect(FACTORY_ROUND_WON_TERMINAL_PROFILE.declineInputDelay).toBe(41);
-    expect(FACTORY_ROUND_WON_TERMINAL_PROFILE.recordSavedInputDelay).toBe(74);
+    expect(FACTORY_ROUND_WON_TERMINAL_PROFILE.recordSavedInputDelay).toBe(73);
   });
 });

@@ -54,3 +54,46 @@ describe("fla3: the record question's YES / NO box takes its first key like the 
     expect(firstTaken(released, { pressedUp: true }, (s) => s.recordMenuCursor, 1)).toBe(24);
   });
 });
+
+function choose<T extends FactoryTerminalPresentationState>(released: T, cursorUp: boolean): T {
+  let s = idleTo(released, released.age + 23);
+  if (cursorUp) {
+    s = advanceFactoryTerminalPresentation(s, { pressedUp: true }) as T;
+    s = idleTo(s, s.age + 4);
+  }
+  return advanceFactoryTerminalPresentation(s, { pressedA: true }) as T;
+}
+
+describe("fla3: the loss route's farewell and recorded message take their first key like the ROM", () => {
+  const released = () => pressUntil(createFactoryTerminalLossPresentation(LOSS), { pressedA: true }, (s) => s.recordPromptReleaseAge !== null);
+
+  it("NO: the farewell's A / B is first taken 41 frames after the choice (was 39)", () => {
+    const chosen = choose(released(), false);
+    expect(chosen.recordChoice).toBe("no");
+    expect(firstTaken(chosen, { pressedA: true }, (s) => s.declineDismissAge, 1)).toBe(41);
+    expect(firstTaken(chosen, { pressedB: true }, (s) => s.declineDismissAge, 1)).toBe(41);
+  });
+
+  it("YES: the recorded message is first taken at 73 (was 70), then the farewell at 41 after its dismiss", () => {
+    const chosen = choose(released(), true);
+    expect(chosen.recordChoice).toBe("yes");
+    expect(firstTaken(chosen, { pressedA: true }, (s) => s.recordSavedDismissAge, 1)).toBe(73);
+    const dismissed = advanceFactoryTerminalPresentation(idleTo(chosen, chosen.age + 89), { pressedA: true });
+    expect(dismissed.recordSavedDismissAge).not.toBeNull();
+    expect(firstTaken(dismissed, { pressedA: true }, (s) => s.declineDismissAge, 1)).toBe(41);
+  });
+});
+
+describe("fla3: the won route's tail matches the same ROM gates", () => {
+  const released = () => pressUntil(createFactoryTerminalRoundWonPresentation(WON), { pressedA: true }, (s) => s.recordPromptReleaseAge !== null);
+
+  it("NO farewell 41; YES recorded message 73 (was 74), then the farewell at 41", () => {
+    const no = choose(released(), false);
+    expect(firstTaken(no, { pressedA: true }, (s) => s.declineDismissAge, 1)).toBe(41);
+    const yes = choose(released(), true);
+    expect(firstTaken(yes, { pressedA: true }, (s) => s.recordSavedDismissAge, 1)).toBe(73);
+    const dismissed = advanceFactoryTerminalPresentation(idleTo(yes, yes.age + 89), { pressedA: true });
+    expect(firstTaken(dismissed, { pressedA: true }, (s) => s.declineDismissAge, 1)).toBe(41);
+  });
+});
+
