@@ -199,7 +199,7 @@ export const FACTORY_LOSS_TERMINAL_PROFILE: FactoryTerminalLossProfile =
     recordThirdLineDelay: 7,
     recordMenuDrawDelay: 23,
     recordMenuVisibleDelay: 23,
-    recordMenuInputDelay: 25,
+    recordMenuInputDelay: 24,
     declineMenuClearDelay: 1,
     declineTextClearDelay: 3,
     declineTextFirstDelay: 4,
