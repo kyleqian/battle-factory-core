@@ -58,7 +58,9 @@ function run(seed: number | undefined): { cmds: unknown[][]; se: unknown[][]; so
       // rcp1: a 3-line message is two engine `message` commands (the second repeats the first's last line); the ROM prints it once (the scroll is the same printer), so labCompare skips the second page.
       const scrollPage = key !== "" && cmd.type === "message" && lastLines !== null && lastLines.length > 1 && cmd.lines[0] === lastLines[lastLines.length - 1];
       if (key !== "") lastLines = cmd.type === "message" ? cmd.lines : null;
-      if (key !== "") cmds.push([state.frame, res.segmentIndex, res.commandIndex, cmd.type, cmd.battler ?? null, cmd.animation?.moveId ?? cmd.animation ?? null, cmd.type === "message" && (cmd.leadFrames || scrollPage) ? { ...cmd.timing, ...(cmd.leadFrames ? { msgLead: cmd.leadFrames } : {}), ...(scrollPage ? { scrollPage: true } : {}) } : cmd.timing ?? null, null]);
+      // mhm1: the loop's EMPTYSTRING3 box (printstring "" + waitmessage 1) is a 1-frame printer pulse in the ROM, which rom_prints drops; labCompare skips it too.
+      const emptyBox = key !== "" && cmd.type === "message" && cmd.lines.every((l: string) => l.trim() === "");
+      if (key !== "") cmds.push([state.frame, res.segmentIndex, res.commandIndex, cmd.type, cmd.battler ?? null, cmd.animation?.moveId ?? cmd.animation ?? null, cmd.type === "message" && (cmd.leadFrames || scrollPage || emptyBox) ? { ...cmd.timing, ...(cmd.leadFrames ? { msgLead: cmd.leadFrames } : {}), ...(scrollPage ? { scrollPage: true } : {}), ...(emptyBox ? { emptyBox: true } : {}) } : cmd.timing ?? null, null]);
       if (key !== "" && cmd.type === "move-animation" && cmd.animation !== undefined && liveMoveAnimationDurationCaseMissing(cmd.animation, currentCommandField(res))) noBody.push([state.frame, cmd.animation.moveId]);
       if (key !== "" && cmd.type === "message" && cmd.lines.some((l: string) => /flinched/.test(l))) flinched = true;
       if (wantText !== undefined && key !== "" && cmd.type === "message" && cmd.lines.some((l: string) => wantText.test(l))) textSeen = true;

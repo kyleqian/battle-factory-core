@@ -216,7 +216,7 @@ def main():
     prints_line = None
     if "--no-prints" not in rest:
         rp = rom_prints(rom)
-        ep = [(c[0] + ((c[6] or {}).get("msgLead", 0)), f"{c[1]}.{c[2]} message") for c in eng["cmds"] if c[3] == "message" and not (c[6] or {}).get("scrollPage")]
+        ep = [(c[0] + ((c[6] or {}).get("msgLead", 0)), f"{c[1]}.{c[2]} message") for c in eng["cmds"] if c[3] == "message" and not (c[6] or {}).get("scrollPage") and not (c[6] or {}).get("emptyBox")]
         if rp is None:
             out.append((-10**9, "  print: no sTextPrinters data in this ROM capture (probed before cln13; re-probe without --reuse-rom)"))
         else:
