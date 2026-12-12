@@ -514,3 +514,32 @@ Remaining Metronome-only moves without a live adapter: **23** (26 - Thundershock
 331 Bullet Seed, 338 Frenzy Plant, 344 Volt Tackle, 346 Water Sport, 354 Psycho Boost.
 
 PAPERCUT: a Thundershock lab needs a non-Ground foe (the shared Onix lab foe blocks Electric moves).
+
+## mtr14 (2026-12-12, integration lane, base `6196bf5d8`): Assist and Imprison live Scene ON adapters, 2 of the 23
+
+| move | commit | dense rows (both orientations, two fresh runs) | script SEs | surrounding lab (the move, then the other side's Tackle) |
+|---|---|---|---|---|
+| Assist 274 | `0938eb809` | 55 / 55 rows 0 px (five paw prints, static sprites on the plain battle background), idle lead 4 | SE_M_SCRATCH x4 | SUMMARY exact 7 / offset 0, PRINTS exact 3 / offset 0 |
+| Imprison 286 | `6fa1ddcc5` | 174 / 174 rows 0 px (Psychic background and its palette rotation with the 2-tick pause, five hollow orbs, red X sign, HorizontalShake of both mons), idle lead 8 | SE_M_HORN_ATTACK x5 (8 / 9 / 9 / 9 apart), SE_M_HYPER_BEAM | SUMMARY exact 8 / offset 0, PRINTS exact 3 / offset 0 (opponent lab), the player lab's SE rows ROM == engine (seed 0) |
+
+Receipts: `tools/integration/fixtures/mtr14-{assist,imprison}-live-receipt.json` (`mtr14Receipt.ts`). Both are shape-A class (Assist: HPD4 body tail 9; Imprison: tail 3); `iu120Rows` / `land97LeadAges` mirrors and the
+`issue142-shadow-rows.json` rows are registered in the same commits. Direct sound labs `mvs1-{assist,imprison}-{player,opp}-on` are ROM == engine on every row of the move's own script.
+
+Ranking (cheapest first, by what the script needs that the tree does not have): (1) Assist, only static sprites; (2) Imprison, which reuses the Psychic background (`psychicBackground.ts`), the Earthquake
+HorizontalShake and one new asset (hollow orb + X sign). Not started, heavier: Charge (about 250 rows of linear-translated particles and a growing affine orb), Mind Reader and Lock-On (white palette flash and
+reload), Psycho Boost, Water Sport (AnimTask_WaterSport), Bullet Seed, Skull Bash (a two-turn double body), Weather Ball (the script branches on the weather), and the Pokemon-type finishers Blast Burn, Hydro Cannon,
+Frenzy Plant, Volt Tackle, Aeroblast, Sacred Fire, Twister. Mirror Move 119 and Nature Power 267 have no animation of their own (they jump to the called move's script), Teleport 100 is unreachable.
+
+Imprison details worth keeping: the hollow orbs are semi-transparent OBJs, so on the GBA they blend with the pixel beneath them, which is the mon pixel where the mon is opaque (a BG-only blend left 159 px per row);
+`AnimTask_HorizontalShake` with MAX_BATTLERS_COUNT writes `sprite->x2` of the visible battlers directly, which drops the opponent's front-idle x2; Gen 3 Imprison fails (no animation) unless the attacker shares a move
+with the foe, so the mvs1 labs give the user Imprison x4 and the other side Seismic Toss x3 + Imprison (`mvs1-other-side.json` `sharedMove` / `otherLastMove`; the appTrace stages follow it).
+
+Not claimed for Imprison: the engine does not present the Sealed print after the body, nor a foe that picks a sealed move (or Struggles when every foe move is sealed): the whole turn then has no presentation, so the labs
+keep one unsealed foe move; in the mvs1 player lab the ROM's foe AI picks the sealed slot while the engine's picks Seismic Toss, so only the body's own six SE rows are compared there.
+
+Remaining Metronome-only moves without a live adapter: **21** (23 - Assist - Imprison): 100 Teleport (unreachable), 119 Mirror Move, 127 Waterfall, 130 Skull Bash, 141 Leech Life, 170 Mind Reader,
+177 Aeroblast, 181 Powder Snow, 199 Lock-On, 221 Sacred Fire, 239 Twister, 267 Nature Power, 268 Charge, 307 Blast Burn, 308 Hydro Cannon, 311 Weather Ball, 331 Bullet Seed, 338 Frenzy Plant,
+344 Volt Tackle, 346 Water Sport, 354 Psycho Boost.
+
+PAPERCUT: Imprison's lab needs a shared move or the ROM plays no animation at all (a first probe captured nothing); `jumptocalledmove` bodies (Assist) need the bench to carry a non-banned move.
+PAPERCUT: `tests/mvs1CalledMoveSounds.test.ts` `ourLab` fails with `APP_STAGES[...] is not a function` for a new mvs1 lab until its `MVS1_MOVES` entry exists in `tools/compare/appTrace.ts`.
