@@ -1,0 +1,219 @@
+{
+ "name": "imp1-c2-shared",
+ "why": "Challenge 2, hand-built lab parties. mvs1 lab parties: the user's Imprison x4 seals the foe's one Imprison slot; the foe picks among Seismic Toss x3 and the sealed slot",
+ "seed": 90101,
+ "challengeNum": 2,
+ "battleNum": 0,
+ "trainerId": 110,
+ "playerSetIds": [
+  274,
+  354,
+  338
+ ],
+ "opponentSetIds": [
+  349,
+  339,
+  327
+ ],
+ "parties": {
+  "player": [
+   {
+    "species": 36,
+    "level": 50,
+    "nature": 0,
+    "ivs": {
+     "hp": 9,
+     "attack": 9,
+     "defense": 9,
+     "speed": 9,
+     "spAttack": 9,
+     "spDefense": 9
+    },
+    "evs": {
+     "hp": 255,
+     "attack": 0,
+     "defense": 255,
+     "speed": 0,
+     "spAttack": 0,
+     "spDefense": 0
+    },
+    "moves": [
+     286,
+     286,
+     286,
+     286
+    ],
+    "item": 0,
+    "abilitySlot": 0,
+    "friendship": 0
+   },
+   {
+    "species": 40,
+    "level": 50,
+    "nature": 0,
+    "ivs": {
+     "hp": 9,
+     "attack": 9,
+     "defense": 9,
+     "speed": 9,
+     "spAttack": 9,
+     "spDefense": 9
+    },
+    "evs": {
+     "hp": 255,
+     "attack": 0,
+     "defense": 255,
+     "speed": 0,
+     "spAttack": 0,
+     "spDefense": 0
+    },
+    "moves": [
+     150,
+     150,
+     150,
+     150
+    ],
+    "item": 0,
+    "abilitySlot": 0,
+    "friendship": 0
+   },
+   {
+    "species": 242,
+    "level": 50,
+    "nature": 0,
+    "ivs": {
+     "hp": 9,
+     "attack": 9,
+     "defense": 9,
+     "speed": 9,
+     "spAttack": 9,
+     "spDefense": 9
+    },
+    "evs": {
+     "hp": 255,
+     "attack": 0,
+     "defense": 255,
+     "speed": 0,
+     "spAttack": 0,
+     "spDefense": 0
+    },
+    "moves": [
+     150,
+     150,
+     150,
+     150
+    ],
+    "item": 0,
+    "abilitySlot": 0,
+    "friendship": 0
+   }
+  ],
+  "opponent": [
+   {
+    "species": 143,
+    "level": 50,
+    "nature": 0,
+    "ivs": {
+     "hp": 9,
+     "attack": 9,
+     "defense": 9,
+     "speed": 9,
+     "spAttack": 9,
+     "spDefense": 9
+    },
+    "evs": {
+     "hp": 255,
+     "attack": 0,
+     "defense": 255,
+     "speed": 0,
+     "spAttack": 0,
+     "spDefense": 0
+    },
+    "moves": [
+     69,
+     69,
+     69,
+     286
+    ],
+    "item": 0,
+    "abilitySlot": 0,
+    "friendship": 0
+   },
+   {
+    "species": 80,
+    "level": 50,
+    "nature": 0,
+    "ivs": {
+     "hp": 9,
+     "attack": 9,
+     "defense": 9,
+     "speed": 9,
+     "spAttack": 9,
+     "spDefense": 9
+    },
+    "evs": {
+     "hp": 255,
+     "attack": 0,
+     "defense": 255,
+     "speed": 0,
+     "spAttack": 0,
+     "spDefense": 0
+    },
+    "moves": [
+     150,
+     150,
+     150,
+     150
+    ],
+    "item": 0,
+    "abilitySlot": 0,
+    "friendship": 0
+   },
+   {
+    "species": 55,
+    "level": 50,
+    "nature": 0,
+    "ivs": {
+     "hp": 9,
+     "attack": 9,
+     "defense": 9,
+     "speed": 9,
+     "spAttack": 9,
+     "spDefense": 9
+    },
+    "evs": {
+     "hp": 255,
+     "attack": 0,
+     "defense": 255,
+     "speed": 0,
+     "spAttack": 0,
+     "spDefense": 0
+    },
+    "moves": [
+     150,
+     150,
+     150,
+     150
+    ],
+    "item": 0,
+    "abilitySlot": 0,
+    "friendship": 0
+   }
+  ]
+ },
+ "script": {
+  "actions": [
+   {
+    "move": 0
+   },
+   {
+    "move": 0
+   },
+   {
+    "move": 0
+   }
+  ],
+  "then": "census"
+ },
+ "expect": []
+}
