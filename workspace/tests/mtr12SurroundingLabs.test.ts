@@ -23,7 +23,7 @@ const MOVES: readonly { name: string; ids: readonly number[]; rows: number; seed
 // Fury Attack: the faster foe's Tackle first (Lv35 vs the Lv30 Fury user), then the first Fury hit (SE_M_HORN_ATTACK 166, hit SE 13); labCompare.sh --match-damage --max-seed 255: seed 66, SUMMARY exact 5 / offset 1 on both labs, both prints +0.
 // Wing Attack: the faster foe's Tackle first (Lv35 vs the Lv30 Wing Attack user), then two SE_M_WING_ATTACK, two SE_M_DOUBLE_SLAP and the hit SE: seed 21, SUMMARY exact 7 / offset 0 on both labs, both prints +0.
 // Icicle Spear: the faster foe's Tackle first (Lv35 vs the Lv30 Icicle Spear user), then SE_M_ICY_WIND, three SE_M_HORN_ATTACK and the hit SE: labCompare.sh --match-damage --max-seed 255: seed 66, the first turn exact 7 / +0 on both labs. The engine prints an extra multi-hit message after the first turn and the second use is +4 on both labs (PAPERCUT in the mtr12 scoreboard section).
-// The multi-hit pin is the first hit only: the second hit's 166 is +2 on both labs (PAPERCUT in the mtr12 scoreboard section).
+// The multi-hit pin is the first hit only; the later hits are exact since mhm1 (tests/mhm1MultiHitLaterHitSound.test.ts).
 
 function engineRows(lab: string, ids: readonly number[], seed: number): string[] {
   const json = JSON.parse(readFileSync(new URL(`../tools/battle-lab/${lab}.json`, import.meta.url), "utf8"));
