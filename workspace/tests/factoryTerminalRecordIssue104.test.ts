@@ -123,11 +123,11 @@ describe("ISSUES #104: record prompt reducer -- YES/B-cancel continue like NO", 
     expect(factoryTerminalRecordSavedBoxClearAge(terminal)).toBe(1757 + 21);
     expect(factoryTerminalRecordSavedTextFirstAge(terminal)).toBe(1757 + 22);
 
-    // A press before the message's own input-ready gate (edge + 70, the
+    // A press before the message's own input-ready gate (edge + 73, ROM first taken (fla3); the
     // "input accepted exactly on the tick the last glyph draws" rule this
     // file's farewell already follows) does nothing -- the message is still
     // the active page.
-    let held = advanceTo(terminal, 1825);
+    let held = advanceTo(terminal, 1828);
     held = advanceFactoryTerminalPresentation(held, { pressedA: true });
     expect(held.recordSavedDismissAge).toBeNull();
     expect(factoryTerminalRecordSavedMessageActive(held)).toBe(true);
@@ -136,11 +136,11 @@ describe("ISSUES #104: record prompt reducer -- YES/B-cancel continue like NO", 
     // -- the farewell's own (unchanged) typing/dismiss mechanics now drive
     // the real EndRecordBattle text starting here, one message-cycle later
     // than NO/cancel's edge.
-    let recorded = advanceTo(held, 1826);
+    let recorded = advanceTo(held, 1829);
     recorded = advanceFactoryTerminalPresentation(recorded, { pressedA: true });
     expect(recorded).toMatchObject({
-      recordSavedDismissAge: 1827,
-      declineFarewellReleaseAge: 1827,
+      recordSavedDismissAge: 1830,
+      declineFarewellReleaseAge: 1830,
     });
     // The dismissed message stays the active page for declineTextClearDelay
     // more ticks (oracle-measured: the farewell's own box-clear, not an
@@ -148,20 +148,20 @@ describe("ISSUES #104: record prompt reducer -- YES/B-cancel continue like NO", 
     // wipes.
     expect(factoryTerminalRecordSavedMessageActive(recorded)).toBe(true);
     const farewellBoxClearAge =
-      1827 + FACTORY_LOSS_TERMINAL_PROFILE.declineTextClearDelay;
+      1830 + FACTORY_LOSS_TERMINAL_PROFILE.declineTextClearDelay;
     let atFarewellBoxClear = advanceTo(recorded, farewellBoxClearAge);
     expect(factoryTerminalRecordSavedMessageActive(atFarewellBoxClear)).toBe(false);
-    expect(factoryTerminalDeclineEdgeAge(recorded)).toBe(1827);
-    expect(factoryTerminalDeclineTextFirstAge(recorded)).toBe(1827 + 4);
+    expect(factoryTerminalDeclineEdgeAge(recorded)).toBe(1830);
+    expect(factoryTerminalDeclineTextFirstAge(recorded)).toBe(1830 + 4);
 
     // Farewell dismiss/box-gone chain uses the SAME declineInputDelay/
     // declineReleaseClearDelay constants NO's own pin uses, just relative to
     // this later (re-armed) edge instead of the original confirm tick.
-    let dismissed = advanceTo(recorded, 1865);
+    let dismissed = advanceTo(recorded, 1870);
     dismissed = advanceFactoryTerminalPresentation(dismissed, { pressedA: true });
-    expect(dismissed.declineDismissAge).toBe(1866);
+    expect(dismissed.declineDismissAge).toBe(1871);
     expect(factoryTerminalDeclineBoxGoneAge(dismissed)).toBe(
-      1866 + FACTORY_LOSS_TERMINAL_PROFILE.declineReleaseClearDelay,
+      1871 + FACTORY_LOSS_TERMINAL_PROFILE.declineReleaseClearDelay,
     );
   });
 

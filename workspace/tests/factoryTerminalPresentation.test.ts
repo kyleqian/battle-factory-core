@@ -256,7 +256,7 @@ describe("Factory Scene-OFF loss terminal adapter", () => {
     expect(engine.roundController!.rules.rngValue).toBe(0x89abcdef);
   });
 
-  it("draws the shared default-NO record menu at release +23 and samples input at +25", () => {
+  it("draws the shared default-NO record menu at release +23 and samples input at +24", () => {
     const command = lossController().presentation!.command;
     if (command.type !== "roundLost") throw new Error("expected roundLost");
     let terminal = createFactoryTerminalLossPresentation(command);
@@ -278,9 +278,6 @@ describe("Factory Scene-OFF loss terminal adapter", () => {
     expect(factoryTerminalRecordMenuInputReady(terminal)).toBe(false);
     terminal = advanceFactoryTerminalPresentation(terminal, { pressedA: true });
     expect(terminal.age).toBe(548);
-    expect(terminal.recordChoice).toBeNull();
-    terminal = advanceFactoryTerminalPresentation(terminal, { pressedA: true });
-    expect(terminal.age).toBe(549);
     expect(factoryTerminalRecordMenuInputReady(terminal)).toBe(true);
     expect(terminal.recordChoice).toBe("no");
   });

@@ -199,11 +199,11 @@ export const FACTORY_LOSS_TERMINAL_PROFILE: FactoryTerminalLossProfile =
     recordThirdLineDelay: 7,
     recordMenuDrawDelay: 23,
     recordMenuVisibleDelay: 23,
-    recordMenuInputDelay: 25,
+    recordMenuInputDelay: 24,
     declineMenuClearDelay: 1,
     declineTextClearDelay: 3,
     declineTextFirstDelay: 4,
-    declineInputDelay: 39,
+    declineInputDelay: 41,
     declineReleaseClearDelay: 2,
     declineFarewell: Object.freeze([
       "We look forward to your next visit.",
@@ -211,7 +211,7 @@ export const FACTORY_LOSS_TERMINAL_PROFILE: FactoryTerminalLossProfile =
     ] as const),
     recordSavedTextClearDelay: 21,
     recordSavedTextFirstDelay: 22,
-    recordSavedInputDelay: 70,
+    recordSavedInputDelay: 73,
     recordSavedMessage: Object.freeze([
       `${PLAYER_NAME}’s battle was recorded`,
       "on the FRONTIER PASS.",
@@ -271,7 +271,7 @@ export const FACTORY_ROUND_WON_TERMINAL_PROFILE: FactoryTerminalRoundWonProfile 
     declineMenuClearDelay: 1,
     declineTextClearDelay: 3,
     declineTextFirstDelay: 4,
-    // lbr-d1: input gates measured on the won tail (docs/lbrd2a-won-tail-rom.md): ROM 41 / 74 (the loss profile's 39 / 70 stay).
+    // lbr-d1 / fla3: input gates measured on the won tail (docs/lbrd2a-won-tail-rom.md, docs/parity-mac/fade-input-audit.md L3): ROM 41 / 73, the loss route's are the same.
     declineInputDelay: 41,
     declineReleaseClearDelay: 2,
     declineFarewell: Object.freeze([
@@ -280,7 +280,7 @@ export const FACTORY_ROUND_WON_TERMINAL_PROFILE: FactoryTerminalRoundWonProfile 
     ] as const),
     recordSavedTextClearDelay: 21,
     recordSavedTextFirstDelay: 22,
-    recordSavedInputDelay: 74,
+    recordSavedInputDelay: 73,
     recordSavedMessage: Object.freeze([
       `${PLAYER_NAME}’s battle was recorded`,
       "on the FRONTIER PASS.",

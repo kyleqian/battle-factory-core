@@ -44,6 +44,14 @@ describe("fla2 key-poll core", () => {
     ]);
   });
 
+  it("fla3: parses the mash step, counted and conditional", () => {
+    expect(py(`print(json.dumps([c.parse_steps("mash:A:16:30"), c.parse_steps("mash:A:16:task=Task_X:3000"), c.parse_steps("mash:B:8:native=Fn")]))`)).toEqual([
+      [["mash", "A", 16, null, 30]],
+      [["mash", "A", 16, "task=Task_X", 3000]],
+      [["mash", "B", 8, "native=Fn", expect.any(Number)]],
+    ]);
+  });
+
   it("rejects an unknown button or a malformed place", () => {
     expect(() => py(`c.parse_steps("press:Z")`)).toThrow();
     expect(() => py(`c.parse_place("nospec")`)).toThrow();

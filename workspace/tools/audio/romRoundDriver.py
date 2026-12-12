@@ -47,7 +47,8 @@ LOBBY_TEXTS = tuple("BattleFrontier_BattleFactoryLobby_Text_" + t for t in ("Ret
 # the GO ON menu's scripts (PreBattleRoom scripts.inc): [start, end) label pairs of each stage of the menu
 PRE = "BattleFrontier_BattleFactoryPreBattleRoom_EventScript_"
 GOON_RANGES = {"menu": (PRE + "AskReadyForRegularOpponent", PRE + "AskRecordBattle"), "record": (PRE + "AskRecordBattle", PRE + "RecordBattle"),
-               "rest": (PRE + "AskPauseChallenge", PRE + "AskRetireChallenge"), "retire": (PRE + "AskRetireChallenge", PRE + "AskSwapMon")}
+               "rest": (PRE + "AskPauseChallenge", PRE + "AskRetireChallenge"), "retire": (PRE + "AskRetireChallenge", PRE + "AskSwapMon"),
+               "headmenu": (PRE + "AskReadyForHead", PRE + "AskSwapBeforeHead")}  # fla3: the menu before the Factory Head (Noland's battle): the same items, its own script
 GOON_SCRIPT_RANGE = (PRE + "AskReadyForOpponent", PRE + "AskSwapMon")
 GOON_TEXTS = tuple("BattleFrontier_BattleFactoryPreBattleRoom_Text_" + t for t in ("RecordLatestBattle", "SaveAndQuitGame", "RetireFromChallenge"))
 LOBBY_TEXT_NAMES = tuple(t.split("_Text_")[-1] for t in LOBBY_TEXTS)
@@ -657,7 +658,7 @@ def goon_buttons(rom, goon, frames):
     cursor = o.read_u8(st["sMenu"] + 2)
     cursor = cursor - 256 if cursor > 127 else cursor
     pulse = frames % 8 == 0
-    if where == "menu" and multichoice:
+    if where in ("menu", "headmenu") and multichoice:
         target = GOON_ITEMS[goon["item"]] - (1 if rom.frontier_facts()["recordDisabled"] else 0)
         goon["menuCursor"], goon["menuTarget"] = cursor, target
         if cursor != target:
@@ -668,6 +669,14 @@ def goon_buttons(rom, goon, frames):
         return [], True
     if where == "record" and multichoice and goon["item"] == "record":
         goon["recordPromptCursor"] = cursor
+        goon_state_path = os.environ.get("ROM_REPLAY_SAVE_GOON_STATE")
+        if goon_state_path and not goon.get("stateSaved"):
+            # fla3 (opt-in): the raw ROM state with the RECORD question's YES/NO box open (before the answer), a prefix for tools/probe/romKeyPoll.py --state
+            from mgba._pylib import ffi
+            Path(goon_state_path).write_bytes(bytes(ffi.buffer(o.core.save_raw_state())))
+            goon["stateSaved"] = frames
+            if os.environ.get("ROM_REPLAY_SAVE_GOON_STATE_STOP") == "1":
+                raise RoundError(f"fla3: GO ON record-question state saved to {goon_state_path} (stop requested)")
         if pulse:
             goon["answered"] = "no" if cursor == 1 else f"cursor {cursor}"
             goon["done"] = True
@@ -722,6 +731,13 @@ def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, dra
             seen_field = True
         if seen_field and rom.action_menu_ready():
             break
+        lobby_state_path = os.environ.get("ROM_REPLAY_SAVE_LOBBY_STATE") if new_round and frames == 0 else None
+        if lobby_state_path:
+            # fla3 (opt-in): the raw ROM state at the end of a round (before the Lobby's result script), a prefix for tools/probe/romKeyPoll.py --state
+            from mgba._pylib import ffi
+            Path(lobby_state_path).write_bytes(bytes(ffi.buffer(o.core.save_raw_state())))
+            if os.environ.get("ROM_REPLAY_SAVE_LOBBY_STATE_STOP") == "1":
+                raise RoundError(f"fla3: round-end state saved to {lobby_state_path} (stop requested)")
         if extra_sites is not None:
             for v in rom.script_positions():
                 for group in extra_sites.values():
