@@ -3,12 +3,12 @@
   python3 tools/run-mgba-probe.py OUT.json -- python3 tools/probe/romKeyPoll.py OUT.json [--profile off|on] \
       (--prefix-trace TRACE.json [--prefix-frames N] | --state FILE) \
       [--chain NAME=BASE:STEPS ...] --place NAME=SNAPSHOT:TRIGGER:PROBE ... [--kmax 260] [--window 5] \
-      [--struct SYMBOL[:LO-HI] ...] [--task-data 1] [--dump] [--timeline N[:SNAPSHOT]] [--prefix-timeline FROM-TO] [--prefix-snap FRAME=NAME ...] [--save-state SNAPSHOT=FILE ...]
+      [--struct SYMBOL[:LO-HI] ...] [--task-data 1] [--script] [--dump] [--timeline N[:SNAPSHOT] [--timeline-mash BUTTON:PERIOD]] [--prefix-timeline FROM-TO] [--prefix-snap FRAME=NAME ...] [--save-state SNAPSHOT=FILE ...]
 
 Prefix: `--prefix-trace` replays a trace's segments ({"segments":[{"frames":n,"buttons":[..]}]}, e.g. tools/compare/traces-groundtruth/battle1-swapyes-a.json
 reaches the post-win screens at 29600 frames) from `new_session`; `--state` loads a raw mGBA state (a round replay's own snapshot, `--save-state`).
 Chain: each `--chain NAME=BASE:STEPS` restores snapshot BASE ('start' = the prefix end), plays STEPS (keyPollCore.parse_steps: press:A, hold:DOWN:3, idle:160,
-until:cb2=Swap_CB2:600, until:task=Select_Task_HandleMenu) and keeps the result as snapshot NAME.
+until:cb2=Swap_CB2:600, until:task=Select_Task_HandleMenu, mash:A:16:task=Task_HandleMultichoiceInput:3000) and keeps the result as snapshot NAME.
 Place: `NAME=SNAPSHOT:TRIGGER:PROBE`, TRIGGER buttons joined by '+' ('-' = none): from SNAPSHOT press the trigger (advance 0), then find the smallest k >= 1 whose
 probe button, pressed alone at advance k, changes the signature against the no-press run. Signature = main callback, task list (function, first --task-data
 data words), and every --struct range (a pointer symbol is dereferenced: SYMBOL:LO-HI reads *SYMBOL + LO .. HI; a non-pointer needs `@SYMBOL:LO-HI`).
@@ -55,6 +55,8 @@ for line in subprocess.run(["nm", str(REF / "pokeemerald.elf")], check=True, cap
 sym = o.symbols
 rev = {v & ~1: k for k, v in nm.items()}
 TASK_DATA = int(opt("--task-data", "1"))
+SCRIPT = "--script" in args  # the signature and the timeline also carry the script context's native function, mode and stack depth (field scripts: the Lobby's boxes)
+SCTX = nm["sGlobalScriptContext"]
 STRUCTS = []  # (address getter, lo, hi)
 for spec in opts("--struct"):
     name, _, rng = spec.partition(":")
@@ -77,6 +79,8 @@ class Rom:
 
     def sig(self):
         cb2 = o.read_u32(sym["gMain"] + 4) & ~1
+        if SCRIPT:
+            cb2 = (cb2, o.read_u32(SCTX + 4) & ~1, o.read_u8(SCTX + 1), o.read_u8(SCTX))
         struct = []
         for addr, raw, lo, hi in STRUCTS:
             base = addr if raw else o.read_u32(addr)
@@ -95,12 +99,21 @@ def tasks():
 
 def where():
     cb2 = o.read_u32(sym["gMain"] + 4) & ~1
-    return dict(cb2=rev.get(cb2, hex(cb2)), tasks=[(i, rev.get(f, hex(f)), *d) for i, f, *d in tasks()])
+    w = dict(cb2=rev.get(cb2, hex(cb2)), tasks=[(i, rev.get(f, hex(f)), *d) for i, f, *d in tasks()])
+    if SCRIPT:
+        native = o.read_u32(SCTX + 4) & ~1
+        w["script"] = (rev.get(native, hex(native)) if native else None, o.read_u8(SCTX + 1), o.read_u8(SCTX), hex(o.read_u32(SCTX + 8)))
+    return w
 
 
 def holds(cond):
-    """cb2=NAME | task=NAME | !task=NAME | u8:SYMBOL+OFF=VAL | u8*:SYMBOL+OFF=VAL (through the pointer in SYMBOL)."""
+    """native=NAME (the script context's native function, e.g. WaitForAorBPress) | script-idle=1 | cb2=NAME | task=NAME | !task=NAME | u8:SYMBOL+OFF=VAL | u8*:SYMBOL+OFF=VAL (through the pointer in SYMBOL)."""
     lhs, _, rhs = cond.partition("=")
+    if lhs == "native":
+        n = o.read_u32(SCTX + 4) & ~1
+        return (rev.get(n) if n else None) == (rhs or None)
+    if lhs == "script-idle":
+        return (o.read_u8(SCTX) == 0 and o.read_u8(SCTX + 1) == 0) == (rhs != "0")
     if lhs == "cb2":
         return rev.get(o.read_u32(sym["gMain"] + 4) & ~1) == rhs
     if lhs in ("task", "!task"):
@@ -124,6 +137,15 @@ def play(machine, steps):
         elif step[0] == "idle":
             for _ in range(step[1]):
                 machine.advance([])
+        elif step[0] == "mash":
+            _, button, period, cond, cap = step
+            for n in range(cap):
+                if cond is not None and holds(cond):
+                    break
+                machine.advance([button] if n % period == 0 else [])
+            else:
+                if cond is not None:
+                    raise SystemExit(f"romKeyPoll: `mash:{cond}` not reached in {cap} advances ({where()})")
         else:
             n = 0
             while not holds(step[1]):
@@ -133,16 +155,16 @@ def play(machine, steps):
                 n += 1
 
 
-def timeline(machine, n):
+def timeline(machine, n, mash=None):
     prev, rows = None, []
     for f in range(n + 1):
         w = where()
-        key = (w["cb2"], tuple(t[1] for t in w["tasks"]))
+        key = (w["cb2"], tuple(t[1] for t in w["tasks"]), tuple(w.get("script", ())[:3]))
         if key != prev:
             rows.append(dict(advance=f, **w))
             print(json.dumps(rows[-1]), file=sys.stderr)
             prev = key
-        machine.advance([])
+        machine.advance([mash[0]] if mash and f % mash[1] == 0 else [])
     return rows
 
 
@@ -165,7 +187,7 @@ else:
                 break
             if int(lo) <= done < int(hi):
                 w = where()
-                key = (w["cb2"], tuple(t[1] for t in w["tasks"]))
+                key = (w["cb2"], tuple(t[1] for t in w["tasks"]), tuple(w.get("script", ())[:3]))
                 if key != watch_prev:
                     print(json.dumps(dict(frame=done, **w)), file=sys.stderr)
                     watch_prev = key
@@ -193,7 +215,8 @@ result = {"timeline": None, "places": []}
 if "--timeline" in args:
     n, _, snap = opt("--timeline").partition(":")
     m.restore(snaps[snap or "start"])
-    result["timeline"] = timeline(m, int(n))
+    mash = opt("--timeline-mash")  # BUTTON:PERIOD, e.g. A:16
+    result["timeline"] = timeline(m, int(n), (mash.split(":")[0], int(mash.split(":")[1])) if mash else None)
 for spec in opts("--place"):
     name, snap, trigger, probe = core.parse_place(spec)
     r = dict(place=name, snapshot=snap, trigger=trigger, probe=probe, **core.poll_place(m, snaps[snap], trigger, probe, int(opt("--kmax", "260")), int(opt("--window", "5"))))

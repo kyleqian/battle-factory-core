@@ -722,6 +722,13 @@ def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, dra
             seen_field = True
         if seen_field and rom.action_menu_ready():
             break
+        lobby_state_path = os.environ.get("ROM_REPLAY_SAVE_LOBBY_STATE") if new_round and frames == 0 else None
+        if lobby_state_path:
+            # fla3 (opt-in): the raw ROM state at the end of a round (before the Lobby's result script), a prefix for tools/probe/romKeyPoll.py --state
+            from mgba._pylib import ffi
+            Path(lobby_state_path).write_bytes(bytes(ffi.buffer(o.core.save_raw_state())))
+            if os.environ.get("ROM_REPLAY_SAVE_LOBBY_STATE_STOP") == "1":
+                raise RoundError(f"fla3: round-end state saved to {lobby_state_path} (stop requested)")
         if extra_sites is not None:
             for v in rom.script_positions():
                 for group in extra_sites.values():
