@@ -554,11 +554,12 @@ console.log(JSON.stringify({ fixed: run(true), old: run(false) }));
                 self.assertEqual([(e["buttons"], e["leaves"]) for e in reask["effects"]], [("A", True)])
                 self.assertEqual(reask["effects"][0]["engineFrame"], fixed["goOnFrame"])
                 self.assertGreater(reask["effects"][0]["offset"], 0)
-                # without the game's predicates (an older build) the menu asked again had no anchor, nor the question when its first press
-                # left it (on YES the first press is UP, which keeps the question: its anchor starts there, without the UP)
+                # without the game's predicates (an older build) the menu asked again has no anchor. Since fla2 (1cd2abb1c) the question takes
+                # its first press one frame after its window's edge, like the ROM, so the question now waits one frame before that press even
+                # without the predicates and keeps its own anchor (sig q1) on every route; before fla2 it had one only on YES (sig q0).
                 old_plan = fc.Plan({"frames": old["frames"], "menus": old["menus"], "buttons": old["buttons"]})
                 self.assertEqual([(a["kind"], a["sig"]) for a in old_plan.anchors],
-                                 [("field.multichoice", "0")] + ([("field.multichoice", "q0")] if route == "yes" else []))
+                                 [("field.multichoice", "0"), ("field.multichoice", "q1")])
 
 
 class MonRecordTest(unittest.TestCase):
