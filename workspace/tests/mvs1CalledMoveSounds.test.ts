@@ -523,6 +523,17 @@ describe("ROM labs: ours equals the ROM's SE rows", () => {
       expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
     });
   }
+  // mtr17: Aeroblast: twenty SE_M_JUMP_KICK (5-row pitch, on the attacker) and SE_M_RAZOR_WIND on the target from the script, through the live adapter only.
+  for (const side of ["player", "opp"] as const) {
+    it(`mvs1-aeroblast-${side}-on: the Aeroblast script SEs on the ROM's frames and pans`, () => {
+      const rom = fixture(`mvs1-aeroblast-${side}-on`);
+      const romRows = seRows(rom.events, [143, 136]);
+      expect(romRows).toHaveLength(21);
+      const ours = seRows(ourLab(rom).events, [143, 136]);
+      expect(rowsOf(ours)).toEqual(rowsOf(romRows));
+      expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
+    });
+  }
   // mtr15: Charge: SE_M_CHARGE x11 and SE_M_THUNDERBOLT2 on the attacker from the script, through the live adapter only.
   for (const side of ["player", "opp"] as const) {
     it(`mvs1-charge-${side}-on: the Charge script SEs on the ROM's frames and pans`, () => {

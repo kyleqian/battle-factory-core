@@ -895,6 +895,7 @@ import { doomDesireAtDisplayAge, type DoomDesireState } from "./doomDesire.ts";
 import { constrictAtAge, CONSTRICT_IDLE_LEAD_ROWS, type ConstrictState } from "./constrict.ts";
 import { slackOffAtAge, type SlackOffState } from "./slackOff.ts";
 import { splashAtAge, type SplashState } from "./splash.ts";
+import { aeroblastAtAge, type AeroblastState } from "./aeroblast.ts";
 import { leechLifeAtAge, type LeechLifeState } from "./leechLife.ts";
 import { frenzyPlantAtAge, type FrenzyPlantState } from "./frenzyPlant.ts";
 import { hydroCannonAtAge, type HydroCannonState } from "./hydroCannon.ts";
@@ -4610,6 +4611,15 @@ export interface SceneOnLeechLifeConfig {
   readonly geometry: import("./leechLife.ts").LeechLifeGeometry;
 }
 
+/** mtr17: Aeroblast (177), a METRONOME-only body made live. */
+export interface SceneOnAeroblastConfig {
+  readonly move: "AEROBLAST";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+  readonly geometry: import("./aeroblast.ts").AeroblastGeometry;
+}
+
 /** mtr6: Vine Whip (22), a METRONOME-only body made live. */
 export interface SceneOnVineWhipConfig {
   readonly move: "VINE_WHIP";
@@ -5041,6 +5051,7 @@ export type SceneOnMoveConfig =
   | SceneOnChargeConfig
   | SceneOnSlackOffConfig
   | SceneOnSplashConfig
+  | SceneOnAeroblastConfig
   | SceneOnLeechLifeConfig
   | SceneOnFrenzyPlantConfig
   | SceneOnHydroCannonConfig
@@ -6698,6 +6709,17 @@ export function sceneOnLeechLifeView(state: SceneOnMovePresentationState): Scene
   return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...leechLifeAtAge(state.age, state.config.geometry) };
 }
 
+export interface SceneOnAeroblastView extends AeroblastState {
+  readonly age: number;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+}
+
+export function sceneOnAeroblastView(state: SceneOnMovePresentationState): SceneOnAeroblastView {
+  if (state.config.move !== "AEROBLAST") throw new Error(`expected AEROBLAST presentation, got ${state.config.move}`);
+  return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...aeroblastAtAge(state.age, state.config.geometry) };
+}
+
 export interface SceneOnVineWhipView extends VineWhipState {
   readonly age: number;
   readonly attacker: SceneOnPresentationBattler;
@@ -7655,6 +7677,7 @@ export function createSceneOnMovePresentation<
   | SceneOnChargeConfig
   | SceneOnSlackOffConfig
   | SceneOnSplashConfig
+  | SceneOnAeroblastConfig
   | SceneOnLeechLifeConfig
   | SceneOnFrenzyPlantConfig
   | SceneOnHydroCannonConfig

@@ -1243,6 +1243,7 @@ import {
   sceneOnAssistView,
   sceneOnSlackOffView,
   sceneOnSplashView,
+  sceneOnAeroblastView,
   sceneOnLeechLifeView,
   sceneOnFrenzyPlantView,
   sceneOnHydroCannonView,
@@ -56482,6 +56483,68 @@ export function renderSceneOnMovePresentation(
         },
       });
     });
+    entries.sort((left, right) => right.subpriority - left.subpriority || left.y - right.y || right.order - left.order);
+    for (const entry of entries) entry.draw();
+    return;
+  }
+
+  if (state.config.move === "AEROBLAST") {
+    // mtr17: live-field only (METRONOME-only body; no staged acceptance pair).
+    if (!liveField) throw new Error("AEROBLAST is a live-field presentation");
+    const view = sceneOnAeroblastView(state);
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const idleOf = (b: typeof view.attacker) => b.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(b) : { x2: 0, y2: 0 };
+    const attackerIdle = idleOf(view.attacker);
+    const targetIdle = idleOf(view.target);
+    const darken = (palette: readonly RgbColor[]): RgbColor[] => view.fade === 0
+      ? palette.slice()
+      : palette.map((color) => {
+        const packed = mgbaDarkenColor(color.r | color.g << 8 | color.b << 16, view.fade);
+        return { r: packed & 0xff, g: packed >>> 8 & 0xff, b: packed >>> 16 & 0xff };
+      });
+    if (view.skyStep !== null) {
+      const scrollDirection = view.attacker.geometry.side === "player" ? -1 : 1;
+      drawScrolledTileBg(fb, hornDrillArt.drill.tileset, hornDrillArt.drill.tilemap, [darken(skyAttackArt.skyPalette)],
+        scrollDirection * 9 * view.skyStep & 0x1ff, -scrollDirection * 3 * view.skyStep & 0x1ff);
+    } else {
+      drawExtractedTileBg(fb, {
+        tileset: battleBg.static.tileset,
+        tilemap: battleBg.static.tilemap,
+        subpalettes: battleBg.palette.map(darken),
+      });
+    }
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    const targetX2 = view.targetX2 ?? targetIdle.x2;
+    const targetY2 = view.targetX2 === null ? targetIdle.y2 : 0;
+    const entries: Array<{ subpriority: number; y: number; order: number; draw: () => void }> = [
+      {
+        subpriority: view.attacker.geometry.side === "player" ? 30 : 40, y: view.attacker.geometry.spriteCorner.y, order: -2,
+        draw: () => drawSpriteSheet(fb, attackerArt.tileset, attackerArt.palette, view.attacker.geometry.spriteCorner.x + attackerIdle.x2, view.attacker.geometry.spriteCorner.y + attackerIdle.y2),
+      },
+      {
+        subpriority: 255, y: view.target.geometry.spriteCorner.y, order: -1,
+        draw: () => drawSpriteSheet(fb, targetArt.tileset, targetArt.palette, view.target.geometry.spriteCorner.x + targetX2, view.target.geometry.spriteCorner.y + targetY2),
+      },
+    ];
+    for (const sprite of view.sprites) {
+      entries.push({
+        subpriority: sprite.subpriority, y: sprite.y, order: sprite.order,
+        draw: () => {
+          if (sprite.kind === "crescent") {
+            drawSpriteSheetFlipped(fb, razorWindArt.airWave2.tileset, razorWindArt.airWave2.palette, sprite.x - 16, sprite.y - 8, sprite.hFlip, sprite.vFlip);
+            return;
+          }
+          drawSpriteSheetAffineRotateBlendedOverFb(
+            fb, fb.slice(), battleAnimHitsplat.tileset, battleAnimHitsplat.palette, sprite.x, sprite.y,
+            256, 0, 0, 256, 12, 8, false,
+          );
+        },
+      });
+    }
     entries.sort((left, right) => right.subpriority - left.subpriority || left.y - right.y || right.order - left.order);
     for (const entry of entries) entry.draw();
     return;

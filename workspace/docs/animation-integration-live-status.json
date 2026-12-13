@@ -4179,6 +4179,17 @@
       "remaining": [
         "The surrounding lab (the move, then the foe's Tackle) is checked on every SE row and print on both sides."
       ]
+    },
+    {
+      "move": "MOVE_AEROBLAST",
+      "id": 177,
+      "sourceFieldEvidence": "../tools/compare/fixtures/aeroblast-player-surskit-opponent-onix.json",
+      "liveEvidence": [
+        "mtr17: Aeroblast (177), the SetSkyBg fade to the sliding sky BG and back, five AeroblastBeam calls of four crescent pairs (15-tick linear translations, flipping 4-cell animation), the target ShakeMon and the basic hitsplat; simulated row by row (src/animation/aeroblast.ts); 209 dense window rows."
+      ],
+      "remaining": [
+        "The surrounding lab (the move, then the foe's Tackle) is checked on every SE row and print on both sides."
+      ]
     }
   ],
   "fallback": "Unadapted MOVE_ANIMATION requests retain a bounded presentation pause, with no generic visual substitution and no playable-exact credit.",
@@ -4604,6 +4615,14 @@
       "outsideCatalogue": true,
       "requiredBy": "none: a METRONOME-only body made live (docs/aud251-s11-scoreboard-refresh.md mtr17); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
       "note": "Live adapter outside the historical 276 accepted catalogue moves: in implementedAdapters / LIVE_MOVE_ANIMATION_IDS and implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
+    },
+    "MOVE_AEROBLAST": {
+      "id": 177,
+      "required": false,
+      "state": "live",
+      "outsideCatalogue": true,
+      "requiredBy": "none: a METRONOME-only body made live (docs/aud251-s11-scoreboard-refresh.md mtr17); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
+      "note": "Live adapter outside the historical 276 accepted catalogue moves: in implementedAdapters / LIVE_MOVE_ANIMATION_IDS and implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
     }
   },
   "outsideCatalogueFaithfulRandomBodies": {
@@ -4722,7 +4741,7 @@
     }
   },
   "newSnapshotReadiness": "animation-integration-merged-readiness.json",
-  "implementedCount": 285,
+  "implementedCount": 286,
   "playableExactCount": 0,
   "claimBoundary": "Implemented means the ordinary queue renders a current-field body and resumes. It does not grant whole-battle timing or arbitrary-history framebuffer exactness.",
   "faithfulRandomCount": 14,
