@@ -1246,6 +1246,8 @@ import {
   sceneOnAssistView,
   sceneOnSlackOffView,
   sceneOnSplashView,
+  sceneOnVoltTackleView,
+  sceneOnPowderSnowView,
   sceneOnAeroblastView,
   sceneOnLeechLifeView,
   sceneOnFrenzyPlantView,
@@ -2941,6 +2943,11 @@ const battleAnimIceCrystalLarge: Tileset = {
   columns: 1,
   rows: 2,
   tiles: battleAnimIceCrystals.tileset.tiles.slice(4, 6),
+};
+const battleAnimIceSnowball: Tileset = {
+  columns: 1,
+  rows: 1,
+  tiles: battleAnimIceCrystals.tileset.tiles.slice(7, 8),
 };
 const battleAnimIceCrystalSmall: Tileset = {
   columns: 1,
@@ -56452,6 +56459,107 @@ export function renderSceneOnMovePresentation(
     }
     entries.sort((left, right) => right.subpriority - left.subpriority || left.y - right.y || right.order - left.order);
     for (const entry of entries) entry.draw();
+    return;
+  }
+
+  if (state.config.move === "VOLT_TACKLE") {
+    // mtr18: live-field only (METRONOME-only body; no staged acceptance pair).
+    if (!liveField) throw new Error("VOLT_TACKLE is a live-field presentation");
+    const view = sceneOnVoltTackleView(state);
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const idleOf = (b: typeof view.attacker) => b.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(b) : { x2: 0, y2: 0 };
+    const attackerIdle = idleOf(view.attacker);
+    const targetIdle = idleOf(view.target);
+    const black = { r: 0, g: 0, b: 0 };
+    drawExtractedTileBg(fb, {
+      tileset: battleBg.static.tileset,
+      tilemap: battleBg.static.tilemap,
+      subpalettes: battleBg.palette.map((palette) => blendPaletteToward(palette, black, view.bgY)),
+    });
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    const drawTarget = (): void => {
+      drawSpriteSheet(fb, targetArt.tileset, targetArt.palette, view.target.geometry.spriteCorner.x + targetIdle.x2 + view.targetShake, view.target.geometry.spriteCorner.y + targetIdle.y2);
+    };
+    const drawAttacker = (): void => {
+      if (view.attackerHidden) return;
+      drawSpriteSheet(fb, attackerArt.tileset, attackerArt.palette, view.attacker.geometry.spriteCorner.x + (view.attackerIdleXLost ? 0 : attackerIdle.x2) + view.attackerX2 + view.attackerShake, view.attacker.geometry.spriteCorner.y + attackerIdle.y2);
+    };
+    const drawOrb = (nonObjTarget2: Uint8Array): void => {
+      if (!view.orb) return;
+      drawSpriteSheetAffineRotateBlendedOverFb(
+        fb, nonObjTarget2, tailGlowArt.circleOfLight.tileset, tailGlowArt.circleOfLight.palette,
+        view.orb.x, view.orb.y, view.orb.pa, 0, 0, view.orb.pd, 12, 8, false,
+      );
+    };
+    // The player's battler sprite sits above the animation sprites; the opponent's sits below them.
+    const targetOnTop = view.target.geometry.side === "player";
+    if (view.attackerOnBg) {
+      drawAttacker();
+      const bgOnly = fb.slice();
+      if (!targetOnTop) drawTarget();
+      drawOrb(bgOnly);
+      if (targetOnTop) drawTarget();
+    } else if (view.attacker.geometry.side === "player") {
+      drawTarget();
+      drawAttacker();
+    } else {
+      drawAttacker();
+    }
+    for (const bolt of [...view.bolts].reverse()) {
+      drawSpriteSheetAffineRotate(fb, subTileset(shockWaveArt.spark.tileset, 0, 2), shockWaveArt.spark.palette, bolt.x, bolt.y, 0, -0x100, 0x100, 0, undefined, true);
+    }
+    for (const puff of view.puffs) {
+      const anchor = puff.onTarget ? view.targetPoint : view.spritePoint;
+      drawSpriteSheet(fb, subTileset(chargeAsset.electricity.tileset, puff.frameRow, 4), chargeAsset.electricity.palette, anchor.x + puff.dx - 16, anchor.y + puff.dy - 16);
+    }
+    if (!view.attackerOnBg && targetOnTop) drawTarget();
+    return;
+  }
+
+  if (state.config.move === "POWDER_SNOW") {
+    // mtr18: live-field only (METRONOME-only body; no staged acceptance pair).
+    if (!liveField) throw new Error("POWDER_SNOW is a live-field presentation");
+    const view = sceneOnPowderSnowView(state);
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const idleOf = (b: typeof view.attacker) => b.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(b) : { x2: 0, y2: 0 };
+    const attackerIdle = idleOf(view.attacker);
+    const targetIdle = idleOf(view.target);
+    const black = { r: 0, g: 0, b: 0 };
+    drawExtractedTileBg(fb, {
+      tileset: battleBg.static.tileset,
+      tilemap: battleBg.static.tilemap,
+      subpalettes: battleBg.palette.map((palette) => blendPaletteToward(palette, black, view.bgY)),
+    });
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    const bgOnly = fb.slice();
+    const drawSnowballs = (): void => {
+      for (const particle of [...view.particles].reverse()) {
+        drawSpriteSheet(fb, battleAnimIceSnowball, battleAnimIceCrystals.palette, particle.x - 4, particle.y - 4);
+      }
+    };
+    const drawCrystals = (): void => {
+      for (const crystal of [...view.crystals].reverse()) {
+        drawSpriteSheetAffineRotateBlendedOverFb(
+          fb, bgOnly, crystal.large ? battleAnimIceCrystalLarge : battleAnimIceCrystalSmall, battleAnimIceCrystals.palette,
+          crystal.x, crystal.y, crystal.pa, 0, 0, crystal.pa, 16, 0, false,
+        );
+      }
+    };
+    const drawBattler = (battler: typeof view.attacker, art: typeof attackerArt, idle: { x2: number; y2: number }): void => {
+      drawSpriteSheet(fb, art.tileset, blendPaletteToward(art.palette, black, view.battlerY), battler.geometry.spriteCorner.x + idle.x2, battler.geometry.spriteCorner.y + idle.y2);
+    };
+    drawBattler(view.target, targetArt, targetIdle);
+    drawBattler(view.attacker, attackerArt, attackerIdle);
+    drawSnowballs();
+    drawCrystals();
     return;
   }
 

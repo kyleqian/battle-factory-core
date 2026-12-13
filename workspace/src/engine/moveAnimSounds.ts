@@ -259,7 +259,7 @@ export function emitMoveAnimSounds(after: BattleResolutionPresentationState | nu
   // sws1: Scene ON Substitute's body SEs (SE_M_ATTRACT, the two 125s) are 1 row early on the script clock (ROM labs dlk1-jynx-bodies-player-on, jyx1-jynx-doll-player-on); Scene OFF's mvs1 start is exact.
   const start = scriptStart !== null && request.moveId === MOVE_SUBSTITUTE && (after.segments[0]?.beforeRules.rulesContext.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 ? scriptStart + SUBSTITUTE_SCENE_ON_SOUND_LATE_ROWS : scriptStart;
   const scriptRow = start === null ? genericRow : after.lifecycle.phaseElapsed - (command.timing.seGateFrames ?? 0) - start;
-  const ops = variantOf(request.moveId, request.turn, request.attacker === 0 ? 0 : 1, { picY: source.picOffsetY, topY: source.topY, rolloutCounter: request.rolloutCounter, damage: request.damage, attackerElevation: source.attackerElevation, attackerHpQuarter: source.attackerHpQuarter });
+  const ops = variantOf(request.moveId, request.turn, request.attacker === 0 ? 0 : 1, { picY: source.picOffsetY, topY: source.topY, rolloutCounter: request.rolloutCounter, damage: request.damage, attackerElevation: source.attackerElevation, attackerHpQuarter: source.attackerHpQuarter, powderSnowLast: source.powderSnowLast });
   emitQuietBgmRows(request.moveId, source.singBodyRows, scriptRow, frontierBrain);
   emitOpsAt(ops, context, scriptRow);
   if (scriptRow === 0) scheduleMoveAnimationTail(ops, context, lastAge - FIRST_COMMAND_AGE - soundLag + scriptRow - genericRow);

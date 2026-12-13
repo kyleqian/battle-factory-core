@@ -326,3 +326,28 @@ PAPERCUT: a charge-turn command's sound clock (Skull Bash) cannot emit the first
 PAPERCUT: the HPD4 table has no effect for leadless bodies.
 PAPERCUT: the generic sound table is one row late through the live adapter for a body that is not yet in `MTR8_SHAPE_A_MOVE_IDS`; register shape-A before calibrating hand-written ops (Leech Life needed +1 afterwards).
 PAPERCUT: `monbg` on the target (Aeroblast, as in Blast Burn) makes it a BG mon that draws behind every OBJ in both orientations; the same note as in mtr16, found again by a 96 / 209 opponent-orientation row count.
+
+## mtr18 (2026-12-13, integration lane, base `606b21d47`): Volt Tackle and Powder Snow live Scene ON adapters, 2 of the 11
+
+Order given: 239 Twister, 130 Skull Bash (only with a sound clock rule found in 30 minutes), 311 Weather Ball (only if the live path sees the weather cheaply), then Random2 127 / 331 / 346 as D3. Volt Tackle and Powder Snow (done first: no Random2, all-deterministic scripts) landed. One commit per move, each with the mtr16 / mtr17 registrations.
+
+| move | commit | dense rows (both orientations, two fresh runs) | script SEs | surrounding lab (the move, then the other side's Tackle) |
+|---|---|---|---|---|
+| Volt Tackle 344 | `b902d8dc7` | 273 / 274 rows 0 px | `mvs1-volttackle-{player,opp}-on` ROM == engine | every SE row and print +0 |
+| Powder Snow 181 | `511ebae40` | 288 / 290 rows 0 px (the length follows the last snowball's death row, which moves with the target / attacker pic Y) | `powderSnowOps(last)`: 11 ICY WIND SEs every 6 rows from last + 8; `mvs1-powdersnow-{player,opp}-on` ROM == engine | every SE row and print +0 (player lab was +3 until the crystal start, blend close, window and SE frames were made functions of the last snowball row) |
+
+Receipts: `tools/integration/fixtures/mtr18-{volttackle,powdersnow}-live-receipt.json`.
+
+Not landed (nothing committed in src):
+- 311 Weather Ball: `BattleResolutionDisplayedField` (the live path's only field input) carries two battlers and no weather, so the script's `AnimTask_GetWeather` branch (Normal / Fire / Water / Sandstorm / Ice, five different bodies) cannot be chosen; a no-weather-only body would draw the wrong art under any active weather. Needs the displayed weather threaded into the live request first.
+- 130 Skull Bash: not retried; the blocker found in mtr17 (the charge-turn command's sound clock cannot emit the first SE without a catch-up) is unchanged and no rule was found; archive `.integration/evidence/mtr17/dropped-skullbash`.
+- 239 Twister: eleven AnimMoveTwisterParticle leaves, three rocks and two `create_random_pos_hitsplat_sprite` (Random2): a D3 faithful-random body with pinned-word proofs; not started inside the window.
+- 127 Waterfall, 331 Bullet Seed, 346 Water Sport: D3 faithful-random bodies (Random2 bubbles, seeds, `AnimTask_WaterSport`), not started.
+
+Remaining Metronome-only moves without a live adapter: **9** (11 - Volt Tackle - Powder Snow): 100 Teleport (unreachable), 119 Mirror Move (unreachable), 267 Nature Power (unreachable), 127 Waterfall, 130 Skull Bash, 239 Twister, 311 Weather Ball, 331 Bullet Seed, 346 Water Sport. Six of them are reachable.
+
+PAPERCUT: the live path's displayed field has no weather, so every weather-dependent body (Weather Ball) is unreachable for an exact adapter until it is threaded through.
+PAPERCUT: a script whose length depends on pic Y (Powder Snow: the snowballs leave the screen at a species-dependent row) needs its SE ops built from the computed last-particle row, not a fixed table; a table calibrated on one species is +3 on another.
+PAPERCUT: a generated mvs1 surrounding lab where the foe's follow-up move reuses an SE id (Seismic Toss reuses 137) makes the `mvs1` test's row count too long; slice to the move's own rows.
+
+mtr18 acceptance: `npm run typecheck` clean (after the last src commit `8890ac720`); score9 `mtr18` (both scenes, 23 corpora, 46 cells, commit `8a778672d`, src identical to `511ebae40`) against `wfb2m`: 0 missing / 0 extra, every cell +0 mass and +0 exact; a one-corpus spot check `mtr18b` (t2p, both scenes) on `8890ac720` equals the base (ON 306 / 57 / 0, OFF 63 / 4 / 0). `tests/ldt1DeferredData.test.ts` 7 / 7. Importer set (8 src files + `tests/liveShadowRows.test.ts`, 44 batches): 24 of 44 batches done inside the cap, all pass except batch-00's stale `animationBoundaryRatchet` failure from before `8890ac720` (re-run: 3 / 3 pass); batches 24-43 and `npm run test:gate` not run (the 210-minute cap).
