@@ -4076,6 +4076,54 @@
       "remaining": [
         "The Sealed print after the body, the foe's sealed-move refusals and the Struggle that follows when every foe move is sealed are not staged by the engine (the surrounding lab keeps one unsealed foe move)"
       ]
+    },
+    {
+      "move": "MOVE_PSYCHO_BOOST",
+      "id": 354,
+      "sourceFieldEvidence": "../tools/compare/fixtures/psychoboost-player-surskit-opponent-onix.json",
+      "liveEvidence": [
+        "mtr15: Psycho Boost (354), the Psychic background with its fade and the black blend-colour cycle, the 64x64 pulsing orb at the attacker's battle-position centre that squeezes into a rising line, ShakeMon on the attacker and ShakeMon2 on the target, 8 idle lead rows, 386 rows (387 for an opponent attacker, whose closing fade holds one row longer)",
+        "ROM: a SURSKIT attacker against an ONIX, both orientations, fresh direct-mGBA poisonFangProbe.py 354 twice: tools/compare/fixtures/psychoboost-{player-surskit-opponent-onix,opponent-surskit-player-onix}.json, receipt tools/integration/fixtures/mtr15-psychoboost-live-receipt.json"
+      ],
+      "remaining": [
+        "The own BattleScript_SAtkDown2 stat-fall rows after the body carry the engine-wide Overheat residual (SE 245 +1, the Sp. Atk fell print -1; lab ark1-ohdrop2-on is the same); the SEs of the move itself and the foe's following Tackle hp deltas are exact"
+      ]
+    },
+    {
+      "move": "MOVE_MIND_READER",
+      "id": 170,
+      "sourceFieldEvidence": "../tools/compare/fixtures/mindreader-player-surskit-opponent-onix.json",
+      "liveEvidence": [
+        "mtr15: Mind Reader (170), the opening eye and the white halo (OBJ-blended over the target) at the target's picOffsetPoint, the black blend-colour cycle on the BG, 18 rotated teal alerts in three groups of six translating onto the target (hidden under the halo, behind the battlers), 13 idle lead rows, 106 rows",
+        "ROM: a SURSKIT attacker against an ONIX, both orientations, fresh direct-mGBA poisonFangProbe.py 170 twice: tools/compare/fixtures/mindreader-{player-surskit-opponent-onix,opponent-surskit-player-onix}.json, receipt tools/integration/fixtures/mtr15-mindreader-live-receipt.json"
+      ],
+      "remaining": [
+        "The Mind Reader lock-on effect itself (BattleScript_EffectLockOn's accuracy bypass) is the engine's, unchanged; the surrounding lab (the move, then the foe's Tackle) is exact on every SE row and print on both sides"
+      ]
+    },
+    {
+      "move": "MOVE_CHARGE",
+      "id": 268,
+      "sourceFieldEvidence": "../tools/compare/fixtures/charge-player-surskit-opponent-onix.json",
+      "liveEvidence": [
+        "mtr15: Charge (268), the black blend-colour ramp on the BG (monbg attacker), 60 converging 8x8 electric particles every 3 rows, the 64x64 OBJ-blended orb pulsing through sAffineAnim_GrowingElectricOrb_0 and the two 32x32 electric puffs, at the attacker's picOffsetPoint; 290 dense window rows.",
+        "ROM: a SURSKIT attacker against an ONIX, both orientations, fresh direct-mGBA poisonFangProbe.py 268 twice: tools/compare/fixtures/charge-{player-surskit-opponent-onix,opponent-surskit-player-onix}.json, receipt tools/integration/fixtures/mtr15-charge-live-receipt.json (290/290 rows 0 px on both, digests identical across the two runs)."
+      ],
+      "remaining": [
+        "The Special Defense raise itself (BattleScript_EffectCharge) is the engine's, unchanged; the surrounding lab (the move, then the foe's Tackle) is exact on every SE row and print on both sides (body tail 3)."
+      ]
+    },
+    {
+      "move": "MOVE_LOCK_ON",
+      "id": 199,
+      "sourceFieldEvidence": "../tools/compare/fixtures/lockon-player-surskit-opponent-onix.json",
+      "liveEvidence": [
+        "mtr15: Lock-On (199), the 32x32 reticle and four flipped 16x16 corners created on the target, hopping through the four AnimLockOnTarget inclines, the corners closing to +-8 of the target, the BlendPalettes white flash of the field and both battlers (0 -> 16 -> 0 in steps of 3) with the sprite palette's green reloaded as red, then the 8-toggle flicker; the callback chain is simulated tick by tick (src/animation/lockOn.ts); 161 dense window rows.",
+        "ROM: a SURSKIT attacker against an ONIX, both orientations, fresh direct-mGBA poisonFangProbe.py 199 twice: tools/compare/fixtures/lockon-{player-surskit-opponent-onix,opponent-surskit-player-onix}.json, receipt tools/integration/fixtures/mtr15-lockon-live-receipt.json (161/161 rows 0 px on both, digests identical across the two runs)."
+      ],
+      "remaining": [
+        "The Lock-On lock itself (BattleScript_EffectLockOn's accuracy bypass) is the engine's, unchanged; the surrounding lab (the move, then the foe's Tackle) is exact on every SE row and print on both sides (no body tail)."
+      ]
     }
   ],
   "fallback": "Unadapted MOVE_ANIMATION requests retain a bounded presentation pause, with no generic visual substitution and no playable-exact credit.",
@@ -4429,6 +4477,38 @@
       "outsideCatalogue": true,
       "requiredBy": "none: a METRONOME-only body made live (docs/aud251-s11-scoreboard-refresh.md mtr14); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
       "note": "Live adapter outside the historical 276 accepted catalogue moves: in implementedAdapters / LIVE_MOVE_ANIMATION_IDS and implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
+    },
+    "MOVE_PSYCHO_BOOST": {
+      "id": 354,
+      "required": false,
+      "state": "live",
+      "outsideCatalogue": true,
+      "requiredBy": "none: a METRONOME-only body made live (docs/aud251-s11-scoreboard-refresh.md mtr15); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
+      "note": "Live adapter outside the historical 276 accepted catalogue moves: in implementedAdapters / LIVE_MOVE_ANIMATION_IDS and implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
+    },
+    "MOVE_MIND_READER": {
+      "id": 170,
+      "required": false,
+      "state": "live",
+      "outsideCatalogue": true,
+      "requiredBy": "none: a METRONOME-only body made live (docs/aud251-s11-scoreboard-refresh.md mtr15); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
+      "note": "Live adapter outside the historical 276 accepted catalogue moves: in implementedAdapters / LIVE_MOVE_ANIMATION_IDS and implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
+    },
+    "MOVE_CHARGE": {
+      "id": 268,
+      "required": false,
+      "state": "live",
+      "outsideCatalogue": true,
+      "requiredBy": "none: a METRONOME-only body made live (docs/aud251-s11-scoreboard-refresh.md mtr15); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
+      "note": "Live adapter outside the historical 276 accepted catalogue moves: in implementedAdapters / LIVE_MOVE_ANIMATION_IDS and implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
+    },
+    "MOVE_LOCK_ON": {
+      "id": 199,
+      "required": false,
+      "state": "live",
+      "outsideCatalogue": true,
+      "requiredBy": "none: a METRONOME-only body made live (docs/aud251-s11-scoreboard-refresh.md mtr15); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
+      "note": "Live adapter outside the historical 276 accepted catalogue moves: in implementedAdapters / LIVE_MOVE_ANIMATION_IDS and implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
     }
   },
   "outsideCatalogueFaithfulRandomBodies": {
@@ -4547,7 +4627,7 @@
     }
   },
   "newSnapshotReadiness": "animation-integration-merged-readiness.json",
-  "implementedCount": 276,
+  "implementedCount": 280,
   "playableExactCount": 0,
   "claimBoundary": "Implemented means the ordinary queue renders a current-field body and resumes. It does not grant whole-battle timing or arbitrary-history framebuffer exactness.",
   "faithfulRandomCount": 14,

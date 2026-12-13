@@ -325,6 +325,14 @@ export const LIVE_MOVE_ANIMATION_IDS = Object.freeze([
   274,
   // mtr14: Imprison 286 (the psychic background, five hollow orbs blended away, the red X and a horizontal shake of both mons; METRONOME-only, outside the Factory catalogue).
   286,
+  // mtr15: Psycho Boost 354 (the psychic background with blend_color_cycle, a pulsing affine orb squeezed into a rising line, ShakeMon / ShakeMon2; METRONOME-only, outside the Factory catalogue).
+  354,
+  // mtr15: Charge 268 (monbg, charging orbs converging, the growing orb, two electric puffs; METRONOME-only, outside the Factory catalogue).
+  268,
+  // mtr15: Lock-On 199 (the reticle and four corners closing on the target, the white blend and the red flicker; METRONOME-only, outside the Factory catalogue).
+  199,
+  // mtr15: Mind Reader 170 (the opening eye and the white halo on the target, the teal alerts closing in; METRONOME-only, outside the Factory catalogue).
+  170,
   // mtr13: Kinesis 134 (the psychic background, the bent spoon and two zap sprites; METRONOME-only, outside the Factory catalogue).
   134,
   // mtr13: StringShot 81 (Spider Web's thread loop and monbg with the three string-wrap sprites instead of the web; METRONOME-only, outside the Factory catalogue).
@@ -1461,6 +1469,10 @@ function liveMoveAnimationDurationOf(
     case 333: return 83; // mtr12: IcicleSpear, window [S, E] after 10 idle lead rows.
     case 17: return 87; // mtr12: WingAttack, window [S, E] after 10 idle lead rows.
     case 286: return 174; // mtr14: Imprison window [S, E] after 8 idle lead rows.
+    case 268: return 290; // mtr15: Charge window [S, E] after 16 idle lead rows (both orientations).
+    case 199: return 161; // mtr15: Lock-On window [S, E] after 4 idle lead rows (both orientations).
+    case 170: return 106; // mtr15: Mind Reader window [S, E] after 13 idle lead rows (both orientations).
+    case 354: return request.attacker === 1 ? 387 : 386; // mtr15: Psycho Boost window [S, E] after 8 idle lead rows (opponent attacker 91..477).
     case 274: return 55; // mtr14: Assist window [S, E] after 4 idle lead rows.
     case 134: return 266; // mtr13: Kinesis window [S, E] after 8 idle lead rows.
     case 81: return 214; // mtr13: String Shot window [S, E] after 15 idle lead rows.
@@ -2558,6 +2570,10 @@ export function liveMoveAnimationPresentationProven(
     case 353: config = { move: "DOOM_DESIRE", attacker, target, fieldProfile }; break;
     case 274: config = { move: "ASSIST", attacker, target, fieldProfile }; break;
     case 286: config = { move: "IMPRISON", attacker, target, fieldProfile, spritePoint: attackerAnchors.picOffsetPoint, attackerPictureSize: { width: art[attacker.geometry.side].coords.width, height: art[attacker.geometry.side].coords.height } }; break;
+    case 268: config = { move: "CHARGE", attacker, target, fieldProfile, spritePoint: attackerAnchors.picOffsetPoint }; break;
+    case 199: config = { move: "LOCK_ON", attacker, target, fieldProfile, spritePoint: liveBattlerAnchors(target.geometry.side, art, battlerX2Input).picOffsetPoint }; break;
+    case 170: config = { move: "MIND_READER", attacker, target, fieldProfile, spritePoint: liveBattlerAnchors(target.geometry.side, art, battlerX2Input).picOffsetPoint }; break;
+    case 354: config = { move: "PSYCHO_BOOST", attacker, target, fieldProfile, spritePoint: attackerAnchors.battlePositionCenter }; break;
     case 134: config = { move: "KINESIS", attacker, target, fieldProfile, spritePoint: attackerAnchors.picOffsetPoint }; break;
     case 96: config = { move: "MEDITATE", attacker, target, fieldProfile, battlerHeight: attackerAnchors.pictureHeight }; break;
     case 303: config = { move: "SLACK_OFF", attacker, target, fieldProfile, healCenter: attackerAnchors.picOffsetPoint, battlerHeight: attackerAnchors.pictureHeight }; break;

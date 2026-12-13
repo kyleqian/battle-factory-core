@@ -431,3 +431,29 @@ Remaining Metronome-only moves without a live adapter: **21** (23 - Assist - Imp
 
 PAPERCUT: Imprison's lab needs a shared move or the ROM plays no animation at all (a first probe captured nothing); `jumptocalledmove` bodies (Assist) need the bench to carry a non-banned move.
 PAPERCUT: `tests/mvs1CalledMoveSounds.test.ts` `ourLab` fails with `APP_STAGES[...] is not a function` for a new mvs1 lab until its `MVS1_MOVES` entry exists in `tools/compare/appTrace.ts`.
+
+## mtr15 (2026-12-13, integration lane, base `a09e2ba54`): Psycho Boost, Mind Reader, Charge and Lock-On live Scene ON adapters, 4 of the 21
+
+| move | commit | dense rows (both orientations, two fresh runs) | script SEs | surrounding lab (the move, then the other side's Tackle) |
+|---|---|---|---|---|
+| Psycho Boost 354 | `566de12cb` | 386 rows (player attacker) and 387 rows (opponent attacker, whose closing fade holds one row longer), 0 px on every row, idle lead 8 | SE 200 x20, 203, 192 | surrounding lab ROM == engine (see its commit; the engine-wide SAtkDown2 stat-drop residual is Psycho Boost's own rows only) |
+| Mind Reader 170 | `4596528d6` | 106 / 106 rows 0 px (opening eye, OBJ-blended halo, black colour cycle, 18 rotated alerts), idle lead 13 | SE 196, 192 | every SE row and print +0 |
+| Charge 268 | `c6dc2e12b` | 290 / 290 rows 0 px (black ramp on the BG, 60 converging particles, 64x64 blended pulsing orb, two puffs), idle lead 16, HPD4 body tail 3 | SE 213 x11, 119 | every SE row and print +0 |
+| Lock-On 199 | `3aa0f1300` | 161 / 161 rows 0 px (reticle and four corners hopping onto the target, white flash of the field and both battlers with the red palette reload, 8-toggle flicker), idle lead 4, no body tail | SE 210 x20, 192 | every SE row and print +0 |
+
+Receipts: `tools/integration/fixtures/mtr15-{psychoboost,mindreader,charge,lockon}-live-receipt.json` (`mtr15Receipt.ts`). All four are shape-A class; `iu120Rows` / `land97LeadAges` mirrors and the `issue142-shadow-rows.json` rows are registered in the
+same commits. Direct sound labs `mvs1-<move>-{player,opp}-on` are ROM == engine on every row of the move's own script (the SE frames are hand-written `TimedOp` lists calibrated against the ROM labs).
+
+Remaining Metronome-only moves without a live adapter: **17** (21 - Psycho Boost - Mind Reader - Charge - Lock-On):
+- blocked on the unported `invert_screen_color`: 221 Sacred Fire, 307 Blast Burn, 308 Hydro Cannon;
+- skipped, Random2 in the script: 127 Waterfall, 331 Bullet Seed, 346 Water Sport;
+- skipped, `AnimTask_GetWeather`: 311 Weather Ball;
+- unreachable, no `attackanimation` of their own: 100 Teleport, 119 Mirror Move, 267 Nature Power;
+- not started (past the 00:07 cutoff for starting a move): 141 Leech Life, 177 Aeroblast, 181 Powder Snow, 239 Twister, 130 Skull Bash (two-turn double body), 344 Volt Tackle, 338 Frenzy Plant (not examined, likely heavy).
+
+PAPERCUT: `soundEventProbe.py --frames 300` drops the later SEs of a move plus the foe's Tackle; surrounding labs need `--frames 900`.
+PAPERCUT: `liveAdapterFramebuffer.ts` deletes its scratch dir and has no live-frame dump, so tuning a dense render against the probe frames needs a scratch script.
+PAPERCUT: a hand-edited `animAssetsFull.ts` is caught only by `tests/dl4AnimAssets.test.ts`; regenerate it with `tools/build/generateAnimAssetsFull.ts`.
+PAPERCUT: `tests/audioProbeFixtures.test.ts` holds a sorted fixture-name list, so a new fixture must be inserted in sorted position.
+PAPERCUT: `mknext.py` with a level argument makes speed ties for non-damaging moves; for damaging moves that KO the foe use a lower foe level.
+PAPERCUT: `npm run typecheck` takes about 4.5 min, longer than most tool timeouts; run it in the background to a file.

@@ -741,6 +741,9 @@ import battleAnimPsychicBgAsset from "../assets/gen/battle-anim-psychic-bg.json"
 import type amnesiaAssetData from "../animation/assets/amnesia.json";
 import type kinesisAssetData from "../animation/assets/kinesis.json";
 import type imprisonAssetData from "../animation/assets/imprison.json";
+import type mindReaderAssetData from "../animation/assets/mindReader.json";
+import type lockOnAssetData from "../animation/assets/lockOn.json";
+import type chargeAssetData from "../animation/assets/charge.json";
 import type assistAssetData from "../animation/assets/assist.json";
 import { amnesiaBgPaletteRowAtAge } from "../animation/amnesia.ts";
 import { imprisonOrbOffset } from "../animation/imprison.ts";
@@ -1233,6 +1236,10 @@ import {
   sceneOnMeditateView,
   sceneOnKinesisView,
   sceneOnImprisonView,
+  sceneOnPsychoBoostView,
+  sceneOnMindReaderView,
+  sceneOnChargeView,
+  sceneOnLockOnView,
   sceneOnAssistView,
   sceneOnSlackOffView,
   sceneOnSplashView,
@@ -1682,6 +1689,9 @@ const hailAsset = /* @__PURE__ */ lazyAnimAsset<typeof hailAssetData>("hail");
 const spikesAsset = /* @__PURE__ */ lazyAnimAsset<typeof spikesAssetData>("spikes");
 const kinesisAsset = /* @__PURE__ */ lazyAnimAsset<typeof kinesisAssetData>("kinesis");
 const imprisonAsset = /* @__PURE__ */ lazyAnimAsset<typeof imprisonAssetData>("imprison");
+const mindReaderAsset = /* @__PURE__ */ lazyAnimAsset<typeof mindReaderAssetData>("mindReader");
+const lockOnAsset = /* @__PURE__ */ lazyAnimAsset<typeof lockOnAssetData>("lockOn");
+const chargeAsset = /* @__PURE__ */ lazyAnimAsset<typeof chargeAssetData>("charge");
 const assistAsset = /* @__PURE__ */ lazyAnimAsset<typeof assistAssetData>("assist");
 const spiderWebAsset = /* @__PURE__ */ lazyAnimAsset<typeof spiderWebAssetData>("spider-web");
 const petalDanceAsset = /* @__PURE__ */ lazyAnimAsset<typeof petalDanceAssetData>("petal-dance");
@@ -55336,6 +55346,228 @@ export function renderSceneOnMovePresentation(
       }
     }
     if (view.xVisible) drawSpriteSheet(fb, imprisonAsset.xSign.tileset, imprisonAsset.xSign.palette, point.x - 32, point.y - 32);
+    return;
+  }
+
+  if (state.config.move === "CHARGE") {
+    // mtr15: live-field only (METRONOME-only body; no staged acceptance pair).
+    if (!liveField) throw new Error("CHARGE is a live-field presentation");
+    const view = sceneOnChargeView(state);
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const idleOf = (b: typeof view.attacker) => b.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(b) : { x2: 0, y2: 0 };
+    const attackerIdle = idleOf(view.attacker);
+    const targetIdle = idleOf(view.target);
+    const black = { r: 0, g: 0, b: 0 };
+    drawExtractedTileBg(fb, {
+      tileset: battleBg.static.tileset,
+      tilemap: battleBg.static.tilemap,
+      subpalettes: battleBg.palette.map((palette) => blendPaletteToward(palette, black, view.bgY)),
+    });
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    const drawTarget = (): void => {
+      drawSpriteSheet(fb, targetArt.tileset, targetArt.palette, view.target.geometry.spriteCorner.x + targetIdle.x2, view.target.geometry.spriteCorner.y + targetIdle.y2);
+    };
+    const drawAttacker = (): void => {
+      drawSpriteSheet(fb, attackerArt.tileset, attackerArt.palette, view.attacker.geometry.spriteCorner.x + attackerIdle.x2, view.attacker.geometry.spriteCorner.y + attackerIdle.y2);
+    };
+    if (view.attacker.geometry.side === "player") {
+      drawTarget();
+      drawAttacker();
+    } else {
+      drawAttacker();
+      drawTarget();
+    }
+    const point = view.spritePoint;
+    if (view.orb) {
+      const nonObjTarget2 = fb.slice();
+      drawSpriteSheetAffineRotateBlendedOverFb(
+        fb, nonObjTarget2, tailGlowArt.circleOfLight.tileset, tailGlowArt.circleOfLight.palette,
+        point.x, point.y, view.orb.pa, 0, 0, view.orb.pd, view.orb.eva, view.orb.evb, false,
+      );
+    }
+    for (const particle of [...view.particles].reverse()) {
+      drawSpriteSheet(fb, subTileset(shockWaveArt.electricOrbs.tileset, particle.tile, 1), shockWaveArt.electricOrbs.palette, particle.x, particle.y);
+    }
+    for (const puff of view.puffs) {
+      drawSpriteSheet(fb, subTileset(chargeAsset.electricity.tileset, puff.frameRow, 4), chargeAsset.electricity.palette, point.x + puff.dx, point.y + puff.dy);
+    }
+    return;
+  }
+
+  if (state.config.move === "LOCK_ON") {
+    // mtr15: live-field only (METRONOME-only body; no staged acceptance pair).
+    if (!liveField) throw new Error("LOCK_ON is a live-field presentation");
+    const view = sceneOnLockOnView(state);
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const idleOf = (b: typeof view.attacker) => b.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(b) : { x2: 0, y2: 0 };
+    const attackerIdle = idleOf(view.attacker);
+    const targetIdle = idleOf(view.target);
+    const white = { r: 255, g: 255, b: 255 };
+    drawExtractedTileBg(fb, {
+      tileset: battleBg.static.tileset,
+      tilemap: battleBg.static.tilemap,
+      subpalettes: battleBg.palette.map((palette) => blendPaletteToward(palette, white, view.whiteY)),
+    });
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    const drawTarget = (): void => {
+      drawSpriteSheet(fb, targetArt.tileset, blendPaletteToward(targetArt.palette, white, view.whiteY), view.target.geometry.spriteCorner.x + targetIdle.x2, view.target.geometry.spriteCorner.y + targetIdle.y2);
+    };
+    const drawAttacker = (): void => {
+      drawSpriteSheet(fb, attackerArt.tileset, blendPaletteToward(attackerArt.palette, white, view.whiteY), view.attacker.geometry.spriteCorner.x + attackerIdle.x2, view.attacker.geometry.spriteCorner.y + attackerIdle.y2);
+    };
+    if (view.attacker.geometry.side === "player") {
+      drawTarget();
+      drawAttacker();
+    } else {
+      drawAttacker();
+      drawTarget();
+    }
+    const sheet = lockOnAsset.lockOn;
+    const palette = sheet.palette.map((color, index) => (view.red && (index === 1 || index === 2) ? sheet.palette[index + 7]! : color));
+    const corner = { columns: 2, rows: 2, tiles: [16, 17, 18, 19].map((tile) => sheet.tileset.tiles[tile]!) };
+    for (const sprite of [...view.sprites].reverse()) {
+      if (sprite.kind === 0) drawSpriteSheet(fb, subTileset(sheet.tileset, 0, 4), palette, sprite.x - 16, sprite.y - 16);
+      else drawSpriteSheetFlipped(fb, corner, palette, sprite.x - 8, sprite.y - 8, sprite.hFlip, sprite.vFlip);
+    }
+    return;
+  }
+
+  if (state.config.move === "MIND_READER") {
+    // mtr15: live-field only (METRONOME-only body; no staged acceptance pair).
+    if (!liveField) throw new Error("MIND_READER is a live-field presentation");
+    const view = sceneOnMindReaderView(state);
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const idleOf = (b: typeof view.attacker) => b.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(b) : { x2: 0, y2: 0 };
+    const attackerIdle = idleOf(view.attacker);
+    const targetIdle = idleOf(view.target);
+    const black = { r: 0, g: 0, b: 0 };
+    drawExtractedTileBg(fb, {
+      tileset: battleBg.static.tileset,
+      tilemap: battleBg.static.tilemap,
+      subpalettes: battleBg.palette.map((palette) => blendPaletteToward(palette, black, view.bgCycleY)),
+    });
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    const drawTarget = (): void => {
+      drawSpriteSheet(fb, targetArt.tileset, targetArt.palette, view.target.geometry.spriteCorner.x + targetIdle.x2, view.target.geometry.spriteCorner.y + targetIdle.y2);
+    };
+    const drawAttacker = (): void => {
+      drawSpriteSheet(fb, attackerArt.tileset, attackerArt.palette, view.attacker.geometry.spriteCorner.x + attackerIdle.x2, view.attacker.geometry.spriteCorner.y + attackerIdle.y2);
+    };
+    if (view.attacker.geometry.side === "player") {
+      drawTarget();
+      drawAttacker();
+    } else {
+      drawAttacker();
+      drawTarget();
+    }
+    const point = view.spritePoint;
+    // The alerts sit under the halo: where its opaque pixels are the alerts are hidden and the halo blends with what is below the alerts.
+    const haloMask = new Uint8Array(240 * 160);
+    if (view.haloEva !== null) {
+      drawSpriteSheetBlendedOverFb(fb, mindReaderAsset.whiteHalo.tileset, mindReaderAsset.whiteHalo.palette, point.x - 32, point.y - 32, view.haloEva, 16 - view.haloEva);
+      const halo = mindReaderAsset.whiteHalo;
+      for (let py = 0; py < 64; py += 1) {
+        for (let px = 0; px < 64; px += 1) {
+          const x = point.x - 32 + px;
+          const y = point.y - 32 + py;
+          if (x < 0 || x >= 240 || y < 0 || y >= 160) continue;
+          if (halo.tileset.tiles[(py >> 3) * halo.tileset.columns + (px >> 3)]![(py & 7) * 8 + (px & 7)] !== 0) haloMask[y * 240 + x] = 1;
+        }
+      }
+    }
+    if (view.alerts.length > 0) {
+      const withAlerts = fb.slice();
+      for (const alert of view.alerts) {
+        drawSpriteSheetAffineRotate(withAlerts, mindReaderAsset.tealAlert.tileset, mindReaderAsset.tealAlert.palette, alert.x, alert.y, alert.pa, alert.pb, alert.pc, alert.pd, undefined, false);
+      }
+      for (let p = 0; p < 240 * 160; p += 1) {
+        if (haloMask[p]) continue;
+        const o = p * 4;
+        fb[o] = withAlerts[o]!;
+        fb[o + 1] = withAlerts[o + 1]!;
+        fb[o + 2] = withAlerts[o + 2]!;
+        fb[o + 3] = withAlerts[o + 3]!;
+      }
+    }
+    if (view.eyeTileRow !== null) {
+      drawSpriteSheet(fb, subTileset(mindReaderAsset.openingEye.tileset, view.eyeTileRow, 4), mindReaderAsset.openingEye.palette, point.x - 16, point.y - 16);
+    }
+    return;
+  }
+
+  if (state.config.move === "PSYCHO_BOOST") {
+    // mtr15: live-field only (METRONOME-only body; no staged acceptance pair).
+    if (!liveField) throw new Error("PSYCHO_BOOST is a live-field presentation");
+    const view = sceneOnPsychoBoostView(state);
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const idleOf = (b: typeof view.attacker) => b.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(b) : { x2: 0, y2: 0 };
+    const attackerIdle = idleOf(view.attacker);
+    const targetIdle = idleOf(view.target);
+    const black = { r: 0, g: 0, b: 0 };
+    const gpuDarken = (palette: readonly RgbColor[]) =>
+      palette.map((color) => {
+        const packed = mgbaDarkenColor(color.r | (color.g << 8) | (color.b << 16), view.bgBldy);
+        return { r: packed & 0xff, g: (packed >>> 8) & 0xff, b: (packed >>> 16) & 0xff };
+      });
+    if (view.bgIsPsychic) {
+      drawExtractedTileBg(fb, {
+        tileset: battleAnimPsychicBg.tileset,
+        tilemap: battleAnimPsychicBg.tilemap,
+        subpalettes: [gpuDarken(blendPaletteToward(psychicBgRingPaletteAtCount(battleAnimPsychicBg.palette, view.bgRotationCount), black, view.bgCycleY))],
+      });
+    } else {
+      drawExtractedTileBg(fb, {
+        tileset: battleBg.static.tileset,
+        tilemap: battleBg.static.tilemap,
+        subpalettes: battleBg.palette.map(gpuDarken),
+      });
+    }
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    const drawTarget = (): void => {
+      drawSpriteSheet(
+        fb, targetArt.tileset, targetArt.palette,
+        view.target.geometry.spriteCorner.x + (view.targetShakeWrites ? view.targetX2 : targetIdle.x2),
+        view.target.geometry.spriteCorner.y + (view.targetShakeWrites ? view.targetY2 : targetIdle.y2),
+      );
+    };
+    const drawAttacker = (): void => {
+      drawSpriteSheet(
+        fb, attackerArt.tileset, attackerArt.palette,
+        view.attacker.geometry.spriteCorner.x + (view.attackerShakeWrites ? view.attackerX2 : attackerIdle.x2),
+        view.attacker.geometry.spriteCorner.y + attackerIdle.y2,
+      );
+    };
+    if (view.attacker.geometry.side === "player") {
+      drawTarget();
+      drawAttacker();
+    } else {
+      drawAttacker();
+      drawTarget();
+    }
+    if (view.orb) {
+      const nonObjTarget2 = fb.slice();
+      drawSpriteSheetAffineRotateBlendedOverFb(
+        fb, nonObjTarget2, tailGlowArt.circleOfLight.tileset, tailGlowArt.circleOfLight.palette,
+        view.spritePoint.x, view.spritePoint.y + view.orb.y2,
+        view.orb.pa, 0, 0, view.orb.pd, view.orb.eva, view.orb.evb, true,
+      );
+    }
     return;
   }
 

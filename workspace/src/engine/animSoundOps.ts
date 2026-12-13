@@ -315,6 +315,66 @@ const STRING_SHOT_OPS: readonly TimedOp[] = [{ op: "loopsewithpan", frame: 38, i
  */
 const MOVE_IMPRISON = 286;
 const IMPRISON_OPS: readonly TimedOp[] = [{ op: "loopsewithpan", frame: 57, id: 166, pan: -64, wait: 8, times: 5 }, { op: "playsewithpan", frame: 132, id: 215, pan: -64 }];
+/**
+ * mtr15: Psycho Boost (354): the table walk is gated at the orb's waitforvisualfinish, so the whole script is hand-written from the ROM labs mvs1-psychoboost-{player,opp}-on
+ * (SE 200 loops at 134 / 138 and 246 / 250, SE 203 at the attacker's pan 332 / 336, SE 192 at the target's pan 373 / 377); the frames are the ROM's script frames calibrated with SOUND_EXTRA_LAG_ROWS -5 (moveAnimSounds.ts).
+ */
+const MOVE_PSYCHO_BOOST = 354;
+const PSYCHO_BOOST_OPS: readonly TimedOp[] = [
+  { op: "loopsewithpan", frame: 71, id: 200, pan: -64, wait: 14, times: 10 },
+  { op: "loopsewithpan", frame: 183, id: 200, pan: -64, wait: 7, times: 10 },
+  { op: "playsewithpan", frame: 269, id: 203, pan: -64 },
+  { op: "playsewithpan", frame: 310, id: 192, pan: 63 },
+];
+/**
+ * mtr15: Mind Reader (170): the table walk is gated at the alerts' waitforvisualfinish, so SE_M_CONFUSE_RAY (target pan) and, after delay 40 and the eye / halo sprites, SE_M_LEER
+ * (target pan) are hand-written from the ROM labs mvs1-mindreader-{player,opp}-on (74 / 116 and 78 / 120).
+ */
+const MOVE_MIND_READER = 170;
+const MIND_READER_OPS: readonly TimedOp[] = [{ op: "playsewithpan", frame: 12, id: 196, pan: 63 }, { op: "playsewithpan", frame: 54, id: 192, pan: 63 }];
+/**
+ * mtr15: Lock-On (199): the reticle and the four corners each play SE_M_LOCK_ON (target pan) on every hop (five identical rows on 27 / 41 / 55 / 69 after the ROM labs
+ * mvs1-lockon-{player,opp}-on's 85 / 99 / 113 / 127, opp 89 ..), then the reticle's SE_M_LEER once at its white peak (159, opp 163; engine 101).
+ */
+const MOVE_LOCK_ON = 199;
+const LOCK_ON_OPS: readonly TimedOp[] = [
+  { op: "playsewithpan", frame: 27, id: 210, pan: 63 },
+  { op: "playsewithpan", frame: 27, id: 210, pan: 63 },
+  { op: "playsewithpan", frame: 27, id: 210, pan: 63 },
+  { op: "playsewithpan", frame: 27, id: 210, pan: 63 },
+  { op: "playsewithpan", frame: 27, id: 210, pan: 63 },
+  { op: "playsewithpan", frame: 41, id: 210, pan: 63 },
+  { op: "playsewithpan", frame: 41, id: 210, pan: 63 },
+  { op: "playsewithpan", frame: 41, id: 210, pan: 63 },
+  { op: "playsewithpan", frame: 41, id: 210, pan: 63 },
+  { op: "playsewithpan", frame: 41, id: 210, pan: 63 },
+  { op: "playsewithpan", frame: 55, id: 210, pan: 63 },
+  { op: "playsewithpan", frame: 55, id: 210, pan: 63 },
+  { op: "playsewithpan", frame: 55, id: 210, pan: 63 },
+  { op: "playsewithpan", frame: 55, id: 210, pan: 63 },
+  { op: "playsewithpan", frame: 55, id: 210, pan: 63 },
+  { op: "playsewithpan", frame: 69, id: 210, pan: 63 },
+  { op: "playsewithpan", frame: 69, id: 210, pan: 63 },
+  { op: "playsewithpan", frame: 69, id: 210, pan: 63 },
+  { op: "playsewithpan", frame: 69, id: 210, pan: 63 },
+  { op: "playsewithpan", frame: 69, id: 210, pan: 63 },
+  { op: "playsewithpan", frame: 101, id: 192, pan: 63 },
+];
+/**
+ * mtr15: Charge (268): the table walk is gated at the charging orbs' waitforvisualfinish, so the six SE_M_CHARGE (delays 30 / 30 / 25 / 20 / 15), the 5-shot loop and, after the two
+ * electric puffs, SE_M_THUNDERBOLT2 (all attacker pan) are hand-written from the ROM labs mvs1-charge-{player,opp}-on (82 .. 259 and 324, 86 .. 263 and 328).
+ */
+const MOVE_CHARGE = 268;
+const CHARGE_OPS: readonly TimedOp[] = [
+  { op: "playsewithpan", frame: 22, id: 213, pan: -64 },
+  { op: "playsewithpan", frame: 54, id: 213, pan: -64 },
+  { op: "playsewithpan", frame: 86, id: 213, pan: -64 },
+  { op: "playsewithpan", frame: 113, id: 213, pan: -64 },
+  { op: "playsewithpan", frame: 135, id: 213, pan: -64 },
+  { op: "playsewithpan", frame: 152, id: 213, pan: -64 },
+  { op: "loopsewithpan", frame: 172, id: 213, pan: -64, wait: 6, times: 5 },
+  { op: "playsewithpan", frame: 264, id: 119, pan: -64 },
+];
 export interface VariantInputs {
   readonly picY?: (battler: 0 | 1) => number;
   readonly topY?: (battler: 0 | 1) => number;
@@ -334,6 +394,10 @@ export function variantOf(move: number, turn: number, attackerSide: 0 | 1, { pic
   if (move === MOVE_FURY_ATTACK) return FURY_ATTACK_OPS;
   if (move === MOVE_STRING_SHOT) return STRING_SHOT_OPS;
   if (move === MOVE_IMPRISON) return IMPRISON_OPS;
+  if (move === MOVE_PSYCHO_BOOST) return PSYCHO_BOOST_OPS;
+  if (move === MOVE_MIND_READER) return MIND_READER_OPS;
+  if (move === MOVE_CHARGE) return CHARGE_OPS;
+  if (move === MOVE_LOCK_ON) return LOCK_ON_OPS;
   const entry = timing.moves[move];
   if (entry === undefined) return [];
   const turnIndex = turn < timing.turns ? turn : timing.turns - 2 + (turn & 1);

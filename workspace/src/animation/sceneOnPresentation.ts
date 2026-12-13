@@ -913,6 +913,10 @@ import {
 import { kinesisAtAge, type KinesisState } from "./kinesis.ts";
 import { assistAtAge, type AssistState } from "./assist.ts";
 import { imprisonAtAge, type ImprisonState } from "./imprison.ts";
+import { psychoBoostAtAge, type PsychoBoostState } from "./psychoBoost.ts";
+import { mindReaderAtAge, type MindReaderState } from "./mindReader.ts";
+import { lockOnAtAge, type LockOnState } from "./lockOn.ts";
+import { chargeAtAge, type ChargeState } from "./charge.ts";
 import { vineWhipAtAge, VINE_WHIP_IDLE_LEAD_ROWS, type VineWhipState } from "./vineWhip.ts";
 import { armThrustAtAge, ARM_THRUST_IDLE_LEAD_ROWS, type ArmThrustState } from "./armThrust.ts";
 import { vitalThrowAtAge, VITAL_THROW_IDLE_LEAD_ROWS, type VitalThrowState } from "./vitalThrow.ts";
@@ -4418,6 +4422,46 @@ export interface SceneOnImprisonConfig {
   readonly attackerPictureSize: Readonly<{ width: number; height: number }>;
 }
 
+/** mtr15: Charge (268), a METRONOME-only body made live. */
+export interface SceneOnChargeConfig {
+  readonly move: "CHARGE";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+  /** The attacker's `GetBattlerSpriteCoord(X_2 / Y_PIC_OFFSET)` point (the particles converge on it; the orb and puffs sit there). */
+  readonly spritePoint: Readonly<{ x: number; y: number }>;
+}
+
+/** mtr15: Mind Reader (170), a METRONOME-only body made live. */
+export interface SceneOnMindReaderConfig {
+  readonly move: "MIND_READER";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+  /** The target's `GetBattlerSpriteCoord(X_2 / Y_PIC_OFFSET)` point (every Mind Reader sprite is created, or closes, there). */
+  readonly spritePoint: Readonly<{ x: number; y: number }>;
+}
+
+/** mtr15: Lock-On (199), a METRONOME-only body made live. */
+export interface SceneOnLockOnConfig {
+  readonly move: "LOCK_ON";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+  /** The target's `GetBattlerSpriteCoord(X_2 / Y_PIC_OFFSET)` point (every Lock-On sprite is created there). */
+  readonly spritePoint: Readonly<{ x: number; y: number }>;
+}
+
+/** mtr15: Psycho Boost (354), a METRONOME-only body made live. */
+export interface SceneOnPsychoBoostConfig {
+  readonly move: "PSYCHO_BOOST";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+  /** The attacker's `GetBattlerSpriteCoord(X_2 / Y_PIC_OFFSET)` point (the orb's origin). */
+  readonly spritePoint: Readonly<{ x: number; y: number }>;
+}
+
 /** mtr13: Kinesis (134), a METRONOME-only body made live. */
 export interface SceneOnKinesisConfig {
   readonly move: "KINESIS";
@@ -4941,6 +4985,10 @@ export type SceneOnMoveConfig =
   | SceneOnKinesisConfig
   | SceneOnAssistConfig
   | SceneOnImprisonConfig
+  | SceneOnPsychoBoostConfig
+  | SceneOnMindReaderConfig
+  | SceneOnLockOnConfig
+  | SceneOnChargeConfig
   | SceneOnSlackOffConfig
   | SceneOnSplashConfig
   | SceneOnIcicleSpearConfig
@@ -6291,6 +6339,53 @@ export function sceneOnAssistView(state: SceneOnMovePresentationState): SceneOnA
   return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...assistAtAge(state.age) };
 }
 
+export interface SceneOnChargeView extends ChargeState {
+  readonly age: number;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly spritePoint: Readonly<{ x: number; y: number }>;
+}
+
+export function sceneOnChargeView(state: SceneOnMovePresentationState): SceneOnChargeView {
+  if (state.config.move !== "CHARGE") throw new Error(`expected CHARGE presentation, got ${state.config.move}`);
+  return { age: state.age, attacker: state.config.attacker, target: state.config.target, spritePoint: state.config.spritePoint, ...chargeAtAge(state.age, state.config.spritePoint) };
+}
+
+export interface SceneOnLockOnView extends LockOnState {
+  readonly age: number;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+}
+
+export function sceneOnLockOnView(state: SceneOnMovePresentationState): SceneOnLockOnView {
+  if (state.config.move !== "LOCK_ON") throw new Error(`expected LOCK_ON presentation, got ${state.config.move}`);
+  return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...lockOnAtAge(state.age, state.config.spritePoint) };
+}
+
+export interface SceneOnMindReaderView extends MindReaderState {
+  readonly age: number;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly spritePoint: Readonly<{ x: number; y: number }>;
+}
+
+export function sceneOnMindReaderView(state: SceneOnMovePresentationState): SceneOnMindReaderView {
+  if (state.config.move !== "MIND_READER") throw new Error(`expected MIND_READER presentation, got ${state.config.move}`);
+  return { age: state.age, attacker: state.config.attacker, target: state.config.target, spritePoint: state.config.spritePoint, ...mindReaderAtAge(state.age, state.config.spritePoint, state.config.attacker.geometry.side === "opponent") };
+}
+
+export interface SceneOnPsychoBoostView extends PsychoBoostState {
+  readonly age: number;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly spritePoint: Readonly<{ x: number; y: number }>;
+}
+
+export function sceneOnPsychoBoostView(state: SceneOnMovePresentationState): SceneOnPsychoBoostView {
+  if (state.config.move !== "PSYCHO_BOOST") throw new Error(`expected PSYCHO_BOOST presentation, got ${state.config.move}`);
+  return { age: state.age, attacker: state.config.attacker, target: state.config.target, spritePoint: state.config.spritePoint, ...psychoBoostAtAge(state.age, state.config.attacker.geometry.side === "opponent") };
+}
+
 export interface SceneOnImprisonView extends ImprisonState {
   readonly age: number;
   readonly attacker: SceneOnPresentationBattler;
@@ -7445,6 +7540,9 @@ export function createSceneOnMovePresentation<
   | SceneOnKinesisConfig
   | SceneOnAssistConfig
   | SceneOnImprisonConfig
+  | SceneOnPsychoBoostConfig
+  | SceneOnMindReaderConfig
+  | SceneOnChargeConfig
   | SceneOnSlackOffConfig
   | SceneOnSplashConfig
   | SceneOnIcicleSpearConfig
