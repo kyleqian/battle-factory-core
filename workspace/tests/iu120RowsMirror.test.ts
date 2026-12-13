@@ -109,7 +109,7 @@ describe("iu120Rows mirror: script tails and body rules", () => {
   });
 
   it("rule classes: shape-a / s-lead / c-lead / status-tail membership", () => {
-    const helperShapeA = new Set([...IU120_BODY_RULES].filter(([, rule]) => rule.tail === "shape-a").map(([id]) => id).concat([59, 274, 286, 354, 170, 268, 199, 221, 307, 308, 338, 141, 177]));
+    const helperShapeA = new Set([...IU120_BODY_RULES].filter(([, rule]) => rule.tail === "shape-a").map(([id]) => id).concat([59, 274, 286, 354, 170, 268, 199, 221, 307, 308, 338, 141, 177, 344]));
     const classes: ReadonlyArray<readonly [string, ReadonlySet<number>, (id: number) => boolean]> = [
       ["IU120_BODY_RULES (tail \"shape-a\")", helperShapeA, bodyHitTailRuleApplies],
       ["S_LEAD_RULE_IDS", S_LEAD_RULE_IDS, bodySLeadRuleApplies],

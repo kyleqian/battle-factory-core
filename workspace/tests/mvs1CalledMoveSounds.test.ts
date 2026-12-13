@@ -534,6 +534,17 @@ describe("ROM labs: ours equals the ROM's SE rows", () => {
       expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
     });
   }
+  // mtr18: Volt Tackle: SE_M_CHARGE, five SE_M_THUNDERBOLT bolt sweeps (pans attacker / target alternating), SE_M_SELF_DESTRUCT on the target and SE_M_THUNDERBOLT2 on the attacker from the script, through the live adapter only.
+  for (const side of ["player", "opp"] as const) {
+    it(`mvs1-volttackle-${side}-on: the Volt Tackle script SEs on the ROM's frames and pans`, () => {
+      const rom = fixture(`mvs1-volttackle-${side}-on`);
+      const romRows = seRows(rom.events, [213, 118, 177, 119]);
+      expect(romRows).toHaveLength(8);
+      const ours = seRows(ourLab(rom).events, [213, 118, 177, 119]);
+      expect(rowsOf(ours)).toEqual(rowsOf(romRows));
+      expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
+    });
+  }
   // mtr15: Charge: SE_M_CHARGE x11 and SE_M_THUNDERBOLT2 on the attacker from the script, through the live adapter only.
   for (const side of ["player", "opp"] as const) {
     it(`mvs1-charge-${side}-on: the Charge script SEs on the ROM's frames and pans`, () => {

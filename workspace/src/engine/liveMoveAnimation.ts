@@ -319,6 +319,8 @@ export const LIVE_MOVE_ANIMATION_IDS = Object.freeze([
   96,
   // mtr10: Splash 150 (the attacker's three affine hops, AnimTask_Splash; METRONOME-only, outside the Factory catalogue).
   150,
+  // mtr17: VoltTackle 344 (orb slide, five bolt sweeps, reappear; METRONOME-only, outside the Factory catalogue).
+  344,
   // mtr17: Aeroblast 177 (the sky BG fade, twenty crescent pairs, the target shake and the hitsplat; METRONOME-only, outside the Factory catalogue).
   177,
   // mtr17: LeechLife 141 (the needle onto the target, then Absorb's hitsplat, shake, orbs and healing stars under a black BG fade; METRONOME-only, outside the Factory catalogue).
@@ -1478,6 +1480,7 @@ function liveMoveAnimationDurationOf(
     case 353: return 98; // dd1: Doom Desire use, window [A, E].
     case 96: return request.attacker === 0 ? 118 : 117; // mtr6: Meditate, window [S, E] after 2 idle lead rows.
     case 150: return 114; // mtr10: Splash, window [S, E] after 2 idle lead rows.
+    case 344: return request.attacker === 1 ? 274 : 273; // mtr17: VoltTackle, window [S, E] after 13 idle lead rows.
     case 177: return 209; // mtr17: Aeroblast, window [S, E] after 11 idle lead rows.
     case 141: return 214; // mtr17: LeechLife, window [S, E] after 22 idle lead rows.
     case 338: return 172; // mtr17: FrenzyPlant, window [S, E] after 13 idle lead rows.
@@ -2596,6 +2599,7 @@ export function liveMoveAnimationPresentationProven(
     case 96: config = { move: "MEDITATE", attacker, target, fieldProfile, battlerHeight: attackerAnchors.pictureHeight }; break;
     case 303: config = { move: "SLACK_OFF", attacker, target, fieldProfile, healCenter: attackerAnchors.picOffsetPoint, battlerHeight: attackerAnchors.pictureHeight }; break;
     case 150: config = { move: "SPLASH", attacker, target, fieldProfile, battlerHeight: attackerAnchors.pictureHeight }; break;
+    case 344: config = { move: "VOLT_TACKLE", attacker, target, fieldProfile, spritePoint: attackerAnchors.picOffsetPoint, targetPoint: liveBattlerAnchors(target.geometry.side, art, battlerX2Input).picOffsetPoint }; break;
     case 177: config = { move: "AEROBLAST", attacker, target, fieldProfile, geometry: { attackerSide: attacker.geometry.side, attackerPoint: liveBattlerAnchors(attacker.geometry.side, art, battlerX2Input).picOffsetPoint, targetPoint: liveBattlerAnchors(target.geometry.side, art, battlerX2Input).picOffsetPoint, attackerSubpriority: attacker.geometry.side === "player" ? 30 : 40 } }; break;
     case 141: config = { move: "LEECH_LIFE", attacker, target, fieldProfile, geometry: { attackerSide: attacker.geometry.side, needleTarget: liveBattlerAnchors(target.geometry.side, art, battlerX2Input).picOffsetPoint, targetCenter: target.geometry.animationCenter, attackerCenter: liveBattlerAnchors(attacker.geometry.side, art, battlerX2Input).picOffsetPoint } }; break;
     case 338: config = { move: "FRENZY_PLANT", attacker, target, fieldProfile, geometry: { attackerSide: attacker.geometry.side, attackerPoint: liveBattlerAnchors(attacker.geometry.side, art, battlerX2Input).picOffsetPoint, targetPoint: liveBattlerAnchors(target.geometry.side, art, battlerX2Input).picOffsetPoint, attackerSubpriority: attacker.geometry.side === "player" ? 30 : 40 } }; break;

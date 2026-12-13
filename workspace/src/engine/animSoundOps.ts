@@ -429,6 +429,19 @@ const CHARGE_OPS: readonly TimedOp[] = [
   { op: "loopsewithpan", frame: 172, id: 213, pan: -64, wait: 6, times: 5 },
   { op: "playsewithpan", frame: 264, id: 119, pan: -64 },
 ];
+/**
+ * mtr18: Volt Tackle (344): the table walk is gated at the orb's waitforvisualfinish, so SE_M_THUNDERBOLT for each of the five bolt sweeps (pan attacker / target alternating), SE_M_SELF_DESTRUCT
+ * (target) with the target shake and SE_M_THUNDERBOLT2 (attacker) with the attacker shake are hand-written from the ROM labs mvs1-volttackle-{player,opp}-on (87 CHARGE, 156 / 175 / 197 / 219 / 241 /
+ * 251 / 316; opp 91, 161 / 180 / 202 / 224 / 246 / 256 / 321); on the opponent every SE after the CHARGE is one row later than the 4-row lead difference.
+ */
+const MOVE_VOLT_TACKLE = 344;
+const volttackleOps = (late: number): readonly TimedOp[] => [
+  { op: "playsewithpan", frame: 20, id: 213, pan: -64 },
+  ...[[89, -64], [108, 63], [130, -64], [152, 63], [174, -64]].map(([frame, pan]): TimedOp => ({ op: "playsewithpan", frame: frame! + late, id: 118, pan: pan! })),
+  { op: "playsewithpan", frame: 184 + late, id: 177, pan: 63 },
+  { op: "playsewithpan", frame: 249 + late, id: 119, pan: -64 },
+];
+const VOLT_TACKLE_OPS: readonly (readonly TimedOp[])[] = [volttackleOps(0), volttackleOps(1)];
 export interface VariantInputs {
   readonly picY?: (battler: 0 | 1) => number;
   readonly topY?: (battler: 0 | 1) => number;
@@ -451,6 +464,7 @@ export function variantOf(move: number, turn: number, attackerSide: 0 | 1, { pic
   if (move === MOVE_PSYCHO_BOOST) return PSYCHO_BOOST_OPS;
   if (move === MOVE_MIND_READER) return MIND_READER_OPS;
   if (move === MOVE_CHARGE) return CHARGE_OPS;
+  if (move === MOVE_VOLT_TACKLE) return VOLT_TACKLE_OPS[attackerSide]!;
   if (move === MOVE_LOCK_ON) return LOCK_ON_OPS;
   if (move === MOVE_SACRED_FIRE) return SACRED_FIRE_OPS;
   if (move === MOVE_BLAST_BURN) return BLAST_BURN_OPS;
