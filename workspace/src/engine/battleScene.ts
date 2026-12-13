@@ -1243,6 +1243,8 @@ import {
   sceneOnAssistView,
   sceneOnSlackOffView,
   sceneOnSplashView,
+  sceneOnBlastBurnView,
+  sceneOnSacredFireView,
   sceneOnIcicleSpearView,
   sceneOnWingAttackView,
   sceneOnFuryAttackView,
@@ -56186,6 +56188,107 @@ export function renderSceneOnMovePresentation(
         view.alpha.eva, view.alpha.evb, false,
       );
     }
+    return;
+  }
+
+  if (state.config.move === "SACRED_FIRE") {
+    // mtr16: live-field only (METRONOME-only body; no staged acceptance pair).
+    if (!liveField) throw new Error("SACRED_FIRE is a live-field presentation");
+    const view = sceneOnSacredFireView(state);
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const idleOf = (b: typeof view.attacker) => b.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(b) : { x2: 0, y2: 0 };
+    const attackerIdle = idleOf(view.attacker);
+    const targetIdle = idleOf(view.target);
+    const invert = (palette: readonly RgbColor[]): RgbColor[] => view.inverted
+      ? palette.map((color) => ({ r: 255 - color.r, g: 255 - color.g, b: 255 - color.b }))
+      : palette.slice();
+    drawExtractedTileBg(fb, {
+      tileset: battleBg.static.tileset,
+      tilemap: battleBg.static.tilemap,
+      subpalettes: battleBg.palette.map(invert),
+    });
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    const entries: Array<{ subpriority: number; y: number; order: number; draw: () => void }> = [
+      {
+        subpriority: view.attacker.geometry.side === "player" ? 30 : 40, y: view.attacker.geometry.spriteCorner.y, order: -2,
+        draw: () => drawSpriteSheet(fb, attackerArt.tileset, invert(attackerArt.palette), view.attacker.geometry.spriteCorner.x + attackerIdle.x2, view.attacker.geometry.spriteCorner.y + attackerIdle.y2),
+      },
+      {
+        subpriority: view.target.geometry.side === "player" ? 30 : 40, y: view.target.geometry.spriteCorner.y, order: -1,
+        draw: () => drawSpriteSheet(fb, targetArt.tileset, invert(targetArt.palette), view.target.geometry.spriteCorner.x + targetIdle.x2, view.target.geometry.spriteCorner.y + targetIdle.y2),
+      },
+    ];
+    for (const sprite of view.sprites) {
+      entries.push({
+        subpriority: sprite.subpriority, y: sprite.y, order: sprite.order,
+        draw: sprite.kind === "plume"
+          ? () => drawSpriteSheet(fb, subTileset(battleAnimFirePlume.tileset, sprite.frame * 4, 4), battleAnimFirePlume.palette, sprite.x - 16, sprite.y - 16)
+          : sprite.kind === "flame"
+            ? () => drawSpriteSheetAffineRotate(fb, subTileset(triAttackArt.fire.tileset, sprite.frame * 4, 4), triAttackArt.fire.palette, sprite.x, sprite.y, Math.trunc(0x10000 / sprite.xScale), 0, 0, 0x100, undefined, false)
+            : () => drawSpriteSheet(fb, subTileset(triAttackArt.fire.tileset, sprite.frame * 4, 4), triAttackArt.fire.palette, sprite.x - 16, sprite.y - 16),
+      });
+    }
+    entries.sort((left, right) => right.subpriority - left.subpriority || left.y - right.y || right.order - left.order);
+    for (const entry of entries) entry.draw();
+    return;
+  }
+
+  if (state.config.move === "BLAST_BURN") {
+    // mtr16: live-field only (METRONOME-only body; no staged acceptance pair).
+    if (!liveField) throw new Error("BLAST_BURN is a live-field presentation");
+    const view = sceneOnBlastBurnView(state);
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const idleOf = (b: typeof view.attacker) => b.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(b) : { x2: 0, y2: 0 };
+    const attackerIdle = idleOf(view.attacker);
+    const targetIdle = idleOf(view.target);
+    const invertWhen = (on: boolean) => (palette: readonly RgbColor[]): RgbColor[] => on
+      ? palette.map((color) => ({ r: 255 - color.r, g: 255 - color.g, b: 255 - color.b }))
+      : palette.slice();
+    const invertAttacker = invertWhen(view.attackerInverted);
+    const invertTarget = invertWhen(view.targetInverted);
+    const targetX2 = view.targetX2 ?? targetIdle.x2;
+    const targetY2 = view.targetX2 === null ? targetIdle.y2 : 0;
+    if (view.platformX !== 0) {
+      drawStaticBgShiftedX(fb, view.platformX, battleBg.palette.map(invertWhen(view.inverted)));
+    } else {
+      drawExtractedTileBg(fb, {
+        tileset: battleBg.static.tileset,
+        tilemap: battleBg.static.tilemap,
+        subpalettes: battleBg.palette.map(invertWhen(view.inverted)),
+      });
+    }
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    const entries: Array<{ subpriority: number; y: number; order: number; draw: () => void }> = [
+      {
+        subpriority: view.attacker.geometry.side === "player" ? 30 : 40, y: view.attacker.geometry.spriteCorner.y, order: -2,
+        draw: () => drawSpriteSheet(fb, attackerArt.tileset, invertAttacker(attackerArt.palette), view.attacker.geometry.spriteCorner.x + attackerIdle.x2, view.attacker.geometry.spriteCorner.y + attackerIdle.y2),
+      },
+      {
+        subpriority: 255, y: view.target.geometry.spriteCorner.y, order: -1,
+        draw: () => drawSpriteSheet(fb, targetArt.tileset, invertTarget(targetArt.palette), view.target.geometry.spriteCorner.x + targetX2, view.target.geometry.spriteCorner.y + targetY2),
+      },
+    ];
+    for (const sprite of view.sprites) {
+      entries.push({
+        subpriority: sprite.subpriority, y: sprite.y, order: sprite.order,
+        draw: sprite.kind === "plume"
+          ? () => drawSpriteSheet(fb, subTileset(battleAnimFirePlume.tileset, sprite.frame * 4, 4), battleAnimFirePlume.palette, sprite.x - 16, sprite.y - 16)
+          : () => {
+            const backdrop = fb.slice();
+            drawSpriteSheetAffineRotateBlendedOverFb(fb, backdrop, battleAnimHitsplat.tileset, battleAnimHitsplat.palette, sprite.x, sprite.y, 0x100, 0, 0, 0x100, 12, 8, false);
+          },
+      });
+    }
+    entries.sort((left, right) => right.subpriority - left.subpriority || left.y - right.y || right.order - left.order);
+    for (const entry of entries) entry.draw();
     return;
   }
 
