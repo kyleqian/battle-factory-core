@@ -18,7 +18,9 @@
  * #70's scope and are already closed), then classify each by whether
  * `battleResolutionPresentation.ts`'s `messageLines` can resolve every
  * placeholder its template references: either an explicit
- * `messageId === "STRINGID_X"` branch exists, or every placeholder token is
+ * resolution site exists (`messageId ===` in messageLines, `stringId ===` in the
+ * menu-selection rejection resolvers, or a literal `resolveBattleStringLines("STRINGID_X"` call;
+ * see printstringResolutionSites.ts), or every placeholder token is
  * in the generic fallback's fixed supply set
  * (`B_ATK_NAME_WITH_PREFIX`/`B_EFF_NAME_WITH_PREFIX`/
  * `B_SCR_ACTIVE_NAME_WITH_PREFIX`/`B_LAST_ITEM`). This is a syntactic
@@ -32,9 +34,10 @@
  * Output: docs/printstring-literal-census.md (deterministic for an
  * unchanged tree).
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { findResolutionSites, PRESENTATION_FILE } from "./printstringResolutionSites.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -60,19 +63,24 @@ const program = JSON.parse(
 const templates = JSON.parse(
   readFileSync(join(ROOT, "src/data/gen/battle-message-templates.json"), "utf8"),
 ) as TemplatesFile;
-const presentationSource = readFileSync(
-  join(ROOT, "src/engine/battleResolutionPresentation.ts"),
-  "utf8",
+const ENGINE_DIR = join(ROOT, "src/engine");
+const engineSources = new Map<string, string>(
+  readdirSync(ENGINE_DIR)
+    .filter((name) => name.endsWith(".ts"))
+    .sort()
+    .map((name) => [name, readFileSync(join(ENGINE_DIR, name), "utf8")] as const),
 );
+if (!engineSources.has(PRESENTATION_FILE)) throw new Error(`${PRESENTATION_FILE} missing`);
 
 const TEMPLATE_BY_SYMBOL = new Map<string, TemplateEntry>(
   [...templates.stringTable, templates.usedMove].map((entry) => [entry.symbol, entry]),
 );
 
-// Every id explicitly branched in messageLines (`messageId === "STRINGID_X"`).
-const EXPLICIT_IDS = new Set<string>(
-  [...presentationSource.matchAll(/messageId === "(STRINGID_[A-Z0-9_]+)"/g)].map((m) => m[1]!),
-);
+// Every id with an explicit resolution site: a messageLines `messageId ===` branch, a
+// `stringId ===` branch of the menu-selection rejection resolvers, or a literal
+// `resolveBattleStringLines("STRINGID_X", ...)` call (printstringResolutionSites.ts).
+const RESOLUTION_SITES = findResolutionSites(engineSources);
+const EXPLICIT_IDS = new Set<string>(RESOLUTION_SITES.keys());
 
 // The generic fallback (battleResolutionPresentation.ts's tail of
 // messageLines) only ever supplies these four tokens, each conditional on a
@@ -172,7 +180,7 @@ lines.push("");
 lines.push(
   `**Totals:** ${rows.length} unique STRINGID literal \`printstring\` operands in the parsed program `
     + `(${occurrences.length} raw occurrences across ${new Set(occurrences.map((o) => o.label)).size} script labels). `
-    + `${explicit.length} already explicitly branched in messageLines, ${genericOk.length} resolvable by the generic `
+    + `${explicit.length} already have an explicit resolution site (messageLines branch, selection-rejection branch or direct resolveBattleStringLines call), ${genericOk.length} resolvable by the generic `
     + `fallback's fixed token set, **${unresolved.length} UNRESOLVED** (would hit battleStringResolver's completeness `
     + `guard the moment a non-barriered path reaches their printstring).`,
 );
