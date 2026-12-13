@@ -8,6 +8,9 @@ ENGINE_SIG_TO_ROM = {("battle.party", "cancel"): "7"}  # the party menu's CANCEL
 PARTY_ORDER = ["0", "1", "2", "7"]
 STEER_MAX = 10  # cursor presses at most to bring the ROM's cursor to the engine's before one replayed press
 MENU_PRESS_SES = {5, 32}  # SE_SELECT, SE_FAILURE (include/constants/songs.h)
+# Menus the ROM opens before the engine's menu is ready (the draft summary is a menu on the ROM from its fade-in, on the engine only once its
+# page switch is over): a free press the engine accepted (menu sound on its frame) before such an anchor is still made, inside the ROM's menu.
+KEEP_FREE_PRESS_KINDS = {"summary"}
 
 
 def rom_sig(kind, engine_sig):
@@ -111,7 +114,8 @@ class Plan:
                     length = 1
                     while f + length <= n and held[f + length] == held[f]:
                         length += 1
-                    frees.append({"offset": f - gap_start, "buttons": new_buttons(held[f - 1], held[f]), "frames": min(length, 30), "engineFrame": f})
+                    frees.append({"offset": f - gap_start, "buttons": new_buttons(held[f - 1], held[f]), "frames": min(length, 30), "engineFrame": f,
+                                  "accepted": f in sound_frames or f + 1 in sound_frames})
                 f += 1
                 continue
             self.free[gap_index] = frees
@@ -194,6 +198,7 @@ class Driver:
                 if self.hold and self.hold_free:
                     self.hold = [[], 1]  # release now, one empty frame
                 self.bind(f, kind, menu[1])
+                self.keep_gap_presses(f)
         self.prev_menu = menu
         if self.hold and self.hold[1] > 0:
             self.hold[1] -= 1
@@ -235,9 +240,28 @@ class Driver:
                 return
         self.note("unplanned-rom-menu", kind=kind, sig=sig, nextEngine=None if self.ai >= len(self.p.anchors) else [self.p.anchors[self.ai]["kind"], self.p.anchors[self.ai]["start"]])
 
+    def keep_gap_presses(self, f):
+        """The ROM menu bound at `f` came sooner than the engine's: free presses of the gap before it that the engine accepted are made in it,
+        at their offsets from the gap start, and the anchor's own presses count from the engine's anchor start (t8312, fcs1 finding 3)."""
+        b = self.bound
+        if b is None or b["anchor"]["kind"] not in KEEP_FREE_PRESS_KINDS or b["index"] != self.gap_index:
+            return
+        frees = self.p.free.get(self.gap_index, [])
+        keep = [e for e in frees[self.free_i:] if e.get("accepted") and e["offset"] >= f - self.gap_start - 60]
+        if not keep:
+            return
+        prev_end = self.p.anchors[b["index"] - 1]["end"] if b["index"] > 0 else -1
+        b["keep"] = keep
+        b["start"] = max(f, self.gap_start + b["anchor"]["start"] - prev_end - 1)
+        self.note("kept-free-presses", anchor=b["index"], kind=b["anchor"]["kind"], presses=[e["engineFrame"] for e in keep], effectsFrom=b["start"])
+
     def menu_step(self, f, menu, rom):
         b = self.bound
         a = b["anchor"]
+        if b.get("keep") and f - self.gap_start >= b["keep"][0]["offset"]:
+            e = b["keep"].pop(0)
+            self.press(e["buttons"], max(1, e["frames"] - 1), f, free=True, src=e["engineFrame"])
+            return self.hold[0]
         if b["i"] >= len(a["effects"]):
             if b["index"] == len(self.p.anchors) - 1 and f - b["start"] >= self.p.n - a["start"]:
                 self.stop_reason = "engine-trace-end"  # the trace ends at this menu
