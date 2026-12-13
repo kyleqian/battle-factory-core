@@ -433,3 +433,111 @@ frames. The four first-press misses (t9966 b3, t9758 b3 and t9856 b6 are in batt
 
 - `.integration/evidence/fcs4/`: `traces/` and `more/` (json, lines.txt), `catcher/` (8), `catcher2/` (4), `catcher3/` (2), `catcher4/` (2), `catcher-keep/t9966-off-full-3b/` (frame
   stores kept), `scan/` (the seven scans), `winpress1-3.txt`, `rows.json`, `collect.py` / `menufaint.py` (helpers, not committed), `game/` (the pinned export), `run*.log`.
+
+# fcs5: the same check after tbd1 / prs1 / mtr18 / tst1, on trap-residual battles (2026-12-13)
+
+Fifth gameplay check on fresh synthetic games, mostly Scene OFF. Since fcs4 (engine 3dc55505d) master gained tbd1 (a trap residual after a message print holds +10 script
+rows in Scene OFF and after a hidden Dig / Fly charge turn in Scene ON: Scene OFF battle lengths with trap residuals moved, so the post-battle VBlank RNG of such rounds
+moved; docs/tbd1-trap-residual-after-charge.md), prs1 (double Perish faint rows), mtr18 (Volt Tackle / Powder Snow in Scene ON) and tst1 (render memo caches, summary tilemaps
+built once, the `fadeRender` tile path: draft / swap fades and summaries). Question: does the ROM still agree at every action menu, above all over a trap-residual
+battle and the swap and battle after it; and are fcs4's t9856 b6 +8 / +14 / +19 gaps gone? No `src/` change, no tool change.
+
+- Engine under test: master **bd0a26be17d69fdce529877ad902d9df5f955770**, `git archive HEAD src tools/soak tools/compare package.json tsconfig.json` to
+  `.integration/evidence/fcs5/game` (`GAME=`, `node_modules` linked). ROM: pokeemerald 83df84e40 via mGBA.
+- Run: `GAME=... JOBS=2 KEEP=0 nice -n 10 tools/frame-catcher/run.sh .integration/evidence/fcs5/catcher TRACE TRACE` (four calls of two traces; JOBS=2 beside wbl1 and the
+  make-up hunt, load 6-10). One KEEP=1 + `CATCHER_WATCH=1` re-run of t9856 (`catcher-keep`, JOBS=1).
+- Seeds: not `--scan-only` (its `trapEff` is only a wrap print right after an effectiveness line). The traces of 10001-10060 (OFF winning-swap, 5 b), 10201-10240 (OFF full, 4 b),
+  10101-10125 (ON winning-swap, 4 b) and 10301-10320 (ON coverage-fight, 4 b) were made (about 5 s each, `scanmk.sh`) and their `.lines.txt` grepped for "is hurt by
+  BIND / WRAP / FIRE SPIN / WHIRLPOOL / CLAMP / SAND TOMB!" (`trapscan.py`; all in `.integration/evidence/fcs5/`, not committed): 15 of 60 OFF winning-swap games, 9 of 40
+  OFF full, 3 of 25 ON winning-swap and 4 of 20 ON coverage-fight had a residual; 5 games also had a Dig / Fly turn in a battle with a
+  residual (10045 OFF winning-swap, 10235 OFF full, 10305 and 10313 ON coverage-fight, 10125 ON winning-swap; the grep is per battle, not per turn). Residuals seen: Bind, Wrap, Fire Spin, Whirlpool (no Clamp or Sand Tomb again). The picked traces are those made.
+- **t9856 is a re-make, not fcs4's file**: the same seed on today's engine (`--seed 9856 --scene off --policy winning-swap --battles 6 --max-frames 90000`; the default
+  max-frames 60000 would cut it in battle 5). It plays the same six battles as in fcs4 (same text lines, Bind residual after Dig in b6, Wrap in b5).
+
+## Traces and verdicts
+
+Resid = battle (turns with the print are from the `.lines.txt`; "dig" = a Dig / Fly turn in the same battle). Menus = action menus compared (RNG compared + the driver-set
+first turns); every run followed all its menus to `engine-trace-end`. Wall = seconds, engine + ROM + compare of the run (two at a time).
+
+| Trace | Seed | Scene | Policy | Outcomes | Frames (engine / ROM) | Trap residual (battle, move) | A swap and a later battle after it | Menus (RNG + forced) | Followed | Gameplay verdict | Wall (s) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| t9856-off-ws-6b | 9856 | off | winning-swap | w w w w w w | 74,027 / 77,539 | b5 Wrap; **b6 Bind after Dig (2 turns), the fcs4 case** | b5 -> b6 | 113 (105+8) | 277 | identical | 428 |
+| t10045-off-ws-4b | 10045 | off | winning-swap | w w w w | 60,000 / 62,439 (max-frames) | b2 Bind (+ Fly in b2) | b2 -> b3, b4 | 144 (139+5) | 289 | identical | 371 |
+| t10016-off-ws-4b | 10016 | off | winning-swap | w w w w | 60,000 / 63,006 (max-frames) | b1 Bind, b2 Fire Spin | b1 -> b2 -> b3, b4 | 142 (137+5) | 308 | identical | 377 |
+| t10044-off-ws-5b | 10044 | off | winning-swap | w w w w w | 56,603 / 59,091 | b1 Whirlpool, b5 Whirlpool | b1 -> b2..b5 | 117 (109+8) | 253 | identical | 331 |
+| t10235-off-full-2b | 10235 | off | full | w l | 40,282 / 41,869 | b1 Bind (+ Dig / Fly in b1) | b1 -> b2 (lost) | 69 (67+2) | 224 | identical | 276 |
+| t10208-off-full-3b | 10208 | off | full | w w l | 50,053 / 52,383 | b1 Fire Spin, b3 Wrap | b1 -> b2, b3 | 113 (108+5) | 288 | identical | 347 |
+| t10305-on-cf-3b | 10305 | on | coverage-fight | w w w | 60,000 / 61,859 (max-frames) | b2 Wrap (+ Dig / Fly in b2), b4 Wrap (b4 begun, cut by max-frames) | b2 -> b3 | 103 (96+7) | 206 | identical | 498 |
+| t10107-on-ws-4b | 10107 | on | winning-swap | w w w w | 59,522 / 61,545 | b2 Wrap | b2 -> b3, b4 | 99 (85+14) | 215 | identical | 422 |
+
+- **No gameplay difference, no ROM desync, no driver stop**: 8 traces, **900 action menus** (both parties incl. bench, moves, PP, items; RNG compared at 846, set by the driver
+  at 54), all followed to the end of the engine trace (2,060 menus incl. draft / swap / GO ON); 31 battles (29 won, 2 lost). Scene OFF 6 traces / 698 menus, ON 2 / 202.
+  Policies winning-swap (5), full (2), coverage-fight (1); battle counts 2-6; the two `full` traces (draft summaries, swap screens, `battle.party` / `partySub` browsing:
+  t10235 had 138 party-menu and 46 party-submenu menus) exercise tst1's summary / fade paths.
+- **tbd1 holds on whole games**: 13 residual battles in these games (Bind 4, Wrap 5, Fire Spin 2, Whirlpool 2; 5 with a Dig / Fly turn in the same battle), a swap and
+  later battles follow a residual battle in all 8 traces (t9856 b6, t10044 b5 and t10305 b4 are last); the RNG at every later menu is the ROM's. The out-of-battle VBlank draws after the longer
+  battles agree.
+- Text check: the differing stretches are the README's known noise (trainer speeches, the next battle's intro, the cut last turn) plus two classes also present in fcs4
+  (`.integration/evidence/fcs4/catcher2/t9837`, `t9717`): ours-only "paralyzed X!" after "X's STATIC paralyzed ..." (t10045, t10044, t10208) and ours-only "... is disabled!"
+  (t10305); not new.
+- Picture / sound classes as fcs1-fcs4: 95-275 large picture differences per run (+ small; t10305 ON coverage-fight 1,226, its many animations), content 60-129 stretches,
+  timing 138-211, 0 identical; **0 sound differences in all 8 runs** (no draft summary-peek trio this time, nor the YES/NO SE_SELECT); sound gaps (3,284 in 37 battles)
+  90.0 % within 1 frame, 1.8 % off by 6+ (scene ON 89-94 %, OFF 86-90 %). Driver events: `rescue-a` once in t9856 and twice in t10305; `cursor-differs` once in t10235 (a
+  `battle.party` steer, driver only).
+
+## t9856 b6 (Bind after Dig): the +8 / +14 / +19 gaps
+
+Method: the catcher's gap list (`timing.gaps` per stretch, `allgaps.py`) on this run and on fcs4's `catcher4/t9856-off-ws-6b`, the three Dig charge turns of battle 6 (the
+stretches that end in "hurt by BIND!": menus 265, 267, 269 of the anchor list; engine frames 68,077 / 69,564 / 70,690). Game part of "menu battle.fight / previous sound -> next
+sound", ROM minus ours:
+
+| Turn | fcs4 (3dc55505d) | fcs5 (bd0a26be1) |
+|---|---|---|
+| Bind turn 1 (charge print -> residual -> next turn's first sound) | +8 | **-3** |
+| Dig turn 2 (DRAGONBREATH missed -> residual -> ...) | +13 | **+3** |
+| Dig turn 3 (DRAGONBREATH missed -> "The sandstorm rages." -> residual -> hit) | +18 | **+18** |
+
+- **Two of the three are gone** (-3 and +3 are within the usual few frames; the second SE of the first turn now lands -2 frames from the ROM's against +9 before): tbd1 works
+  on the charge print -> residual and "missed" -> residual turns.
+- **The third is not: +18 remains** (the Dig hit SE at engine +628 / ROM +648 from the fight menu, the same +20 as in fcs4; the turn's end then +24 at the next SE 9). **Localized**
+  (KEEP=1 re-run, deterministic, same numbers; contact sheets `peek-a/b/c/d.png`): from the menu the engine and the ROM agree up to "The sandstorm rages." (text start engine
+  +324 / ROM +324..+328, glyphs visible engine 71,014 / ROM 74,338); then **"PUPITAR is hurt by BIND!" starts 122 frames after the sandstorm print on the engine (71,136) and 138
+  on the ROM (74,476)**: the ROM's sandstorm -> trap-residual gap is 16-20 frames longer, scene OFF. The ROM's own gaps from a print to the residual: charge print -> residual 131,
+  "attack missed!" -> residual 133, "The sandstorm rages." -> residual 138 (text-start frames from `rom/timeline.json` texts, turns of menus 265 / 267 / 269). The turn of menu 267
+  has the same shape at its end ("Foe ONIX used SANDSTORM! | A sandstorm brewed! | The sandstorm rages. | hurt by BIND!"): sandstorm -> residual about 118 (engine, 15-frame
+  sampling) against 138 (ROM), and that stretch is still +24 frames longer on the ROM (it was +34). So **a trap residual that directly follows the weather residual print
+  ("The sandstorm rages.", Pupitar takes no damage) is still about 16-20 frames short on the engine, Scene OFF**; tbd1's `messageBeforeTurnTrapTick` /
+  hold list names the charge print, the Dig / Fly hit print and the trapping move's own print, not a weather print. Not checked: Hail ("pelted"), buffeting sandstorm damage
+  before a residual, Scene ON. No lab row for it in `tools/battle-lab/tbd1-*.json`. Candidate follow-up (presentation timing only, a +16..+20 frame hold).
+- Win tail of b6: press 1 / 2 / 3 all "other" (the ROM took the replay of an earlier engine press: engine +40 / +101 / +189, ROM +47 / +103 / +194), i.e. the ROM's faint
+  is about 6-7 frames later relative to the replayed presses, which is the +18 / +24 chain above after the faint's own offset; the other five wins of the trace: the same press at +2 / +4 / +1 / +7 / ... (b1-b2 +2, b3 +4, b4 +1, b5 +7 on all three presses).
+- No other trace shows a gap that large on a trap-residual turn: the game-part gaps of 6 or more in the other seven runs are t10045 b2 +8 (menu -> SE_NOT_EFFECTIVE on a Fly turn
+  in b2 after "The sandstorm subsided." and Static; not a residual turn), t10016 b5 +38 (SE_NOT_EFFECTIVE -> SE_M_STAT_INCREASE, a battle without residual), t10305 b1 +8 and b3
+  -6 (ON, SE_M_BIND -> SE_M_HAZE), t10107 b1 +10 / -10 (SE_EFFECTIVE -> SE_M_VITAL_THROW2 -> SE_NOT_EFFECTIVE, one move), t10044 b1 -7, and the fade / ball-tray / victory-music classes. Residual turns of Bind
+  after Dig / Fly (t10045 b2, t10235 b1, t10305 b2 ON), Fire Spin, Whirlpool and Wrap (both scenes) show no gap of 6 or more. Whether t10016 b5's +38 is a new class was not looked at. t9856 b5 (the Dig turn with "hurt by poison!" before the winning hit, not a trap residual) has menu -> SE_EFFECTIVE -6 and
+  win presses +7: the same numbers in fcs4 (-6 at the same stretch), so tbd1 did not change it; a poison residual after a Dig charge is a possible sibling of the trap case (not looked at).
+
+## The win tails (press identity)
+
+`winPress.py` over the 8 runs (29 won battles, all direct kills; the three presses after the last faint: box, "Player defeated", speech): the ROM took the replay of the
+same engine press in **28 / 29 first, 28 / 29 second, 25 / 29 third**; the constants are the usual +2 (OFF), +1..+2 (ON). The exceptions: t9856 b6 (above: presses 1, 2, 3); press 3
+only: t10045 b4 (ROM -16 frames), t10016 b1 (-18), t10107 b4 ON (-14): the known "via another press" class of fcs2-fcs4. No end-of-turn or Future Sight win in these traces
+(`winPress.txt`).
+
+## Findings
+
+- **Gameplay: none.** 900 action menus identical on the tbd1 / prs1 / mtr18 / tst1 engine, both scenes, three policies, 13 trap-residual battles (Bind, Wrap, Fire Spin,
+  Whirlpool) with swaps and further battles after them, two `full` traces through the draft / swap summaries and fades. tbd1's moved Scene OFF battle lengths are confirmed on
+  whole games (no RNG drift at any later menu).
+- **No ROM desync, no driver stop, no tool failure.**
+- **fcs4's t9856 +8 / +14 / +19: two of three gone; one +18 remains, localized** to the gap from "The sandstorm rages." to "hurt by BIND!" (engine 122, ROM 138 frames; scene OFF;
+  a weather print before the residual is not in tbd1's list). Presentation timing, not gameplay; **not fixed here** (no `src/` change).
+- Not covered again: Metronome, Clamp, Sand Tomb, Hail / Scene ON weather before a residual, a trap residual that is a crit-message or after a faint; mtr18's Volt Tackle /
+  Powder Snow and prs1's double Perish did not appear in any `.lines.txt` of the 8 traces (`grep -i "volt tackle|powder snow|perish"`, not run on the other ~145 made games).
+- Wall: 354-505 s per 40-74k-frame trace at JOBS=2 beside two other lanes; the step 23:03-00:0x UTC; the seed scans (5 s per trace, 3 at a time) ran 23:05-23:15.
+
+## Evidence (fcs5)
+
+- `.integration/evidence/fcs5/`: `traces/` (the eight traces, json + lines.txt), `catcher/` (reports, summary.md), `catcher-keep/t9856-off-ws-6b/` (frame stores kept),
+  `peek-a.png` .. `peek-d.png` (contact sheets of the b6 turns 3 and 2), `scan/` (the 145 made scan traces), `winpress.txt`, `scanmk.sh` / `trapscan.py` / `allgaps.py` / `gaps.py` /
+  `textstarts.py` (helpers, not committed), `game/` (the pinned export), `run1..5.log`.
