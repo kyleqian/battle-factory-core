@@ -1066,3 +1066,27 @@ In order:
 5. **Filler:** `carry/mtr4-fx1`, then the Metronome-only moves still without an adapter.
 
 Not this week: Open Level in the round hunt (Kyle has not decided to show Open Level).
+
+## From the Mac, 2026-12-12 (top layer): fold mac/dend1, phone load time
+
+Keep this section until both items are done, then fold it into PROGRESS.
+
+1. **Fold `refs/remotes/mac/dend1` at run start (before other work):** one commit `9ab012e8a` on `a48a45011`, the site's
+   first-screen hint needs it and the live site already runs it (website build `eb-8706033257631e29`). "dend1: host-only
+   draft-end event": mount option `draftEvents`; `FactorySession.draftsDone` counts drafts whose accepting confirm reveal closes
+   into the pre-battle room; `src/lib.ts` `reportDraftEnd` emits `{ type: "draft-end", frame }` per draft and once after `ready`
+   when a resume passed a draft; `tick()` never returns it (traces, digests, event lists unchanged); `lib-types/index.d.ts`;
+   `tests/dend1DraftEnd.test.ts` (4). Merge it (`git merge refs/remotes/mac/dend1`), resolve any conflict in `src/lib.ts` /
+   `src/factorySession.ts` / `src/factoryContract.ts` / `lib-types`, run typecheck + `npm run test:gate` + the importer set of
+   those files, and keep it in every later wind-down build (the site needs `draftEvents`). On the Mac it passed test:gate
+   361 / 2,851 and its importer set 41 / 41.
+2. **New task for this week: phone load time.** Live site, simulated phone (393 x 659, 4G / slow 4G, CPU x4): about 2 MB
+   compressed is downloaded before the game is playable, 8.5-13 s (a real iPhone 15 visit: 7.2 s; desktop 3.1 s). Before
+   `ready`: engine `factory-core` 898 KB, `factory-assets-gen` (move animations) 461 KB, `factory-data-gen` 255 KB,
+   `factory-data-battle-script` 204 KB, `factory-audio-data` 127 KB. The first screen is the draft. Make the library start on
+   what the draft shows and fetch battle scripts, move animations and sound data during the draft, holding at the battle's
+   start if they have not arrived (as the per-species pictures already do, dl3); no change to ticks, traces or replays.
+   Measure time-to-ready before / after under the same throttling (Playwright CDP `Network.emulateNetworkConditions` +
+   `Emulation.setCPUThrottlingRate`, against a build served compressed). Splitting the engine itself is a later, separate step.
+3. **Day job, since 12-14:** the round hunt now also runs `REPLAY_LOBBY=1` (about a quarter of rounds) and
+   `REPLAY_GOON=N:record|rest|retire` (about a tenth); three test rounds on the box matched.
