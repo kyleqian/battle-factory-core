@@ -73,17 +73,17 @@ Outcome: **one engine fix** (`42f54ebc5`, Future Sight) and pins for four cases 
 
 | lab | ROM | before | after |
 |---|---|---|---|
-| hail OFF | 57 | 33 (etk2 `c66d718a7^`) | 57 |
-| hail ON | 49 | 25 | 49 |
-| perish OFF | 47 | 23 | 47 |
-| perish ON | 47 | 23 | 47 |
+| hail OFF | 57 | 31 (etk2 `c66d718a7^`) | 57 |
+| hail ON | 49 | 23 | 49 |
+| perish OFF | 47 | 24 | 47 |
+| perish ON | 47 | 24 | 47 |
 | burn OFF (engine seed 0) | 50 | 26 | 50 |
 | burn ON (engine seed 0) | 46 | 22 | 46 |
 | fsight OFF (engine seed 4) | 57 | 28 | 57 |
 | fsight ON (engine seed 4) | 59 | 29 | 58 |
-| wrap OFF (engine seed 0) | 58 | n/a | 50 |
+| wrap OFF (engine seed 0) | 58 | 26 | 50 |
 
-hail, burn and Perish Song were etk2's "source only" cases: etk2's rule already matched them (the "before" column is the engine before etk2, not before etk3). The victory BGM is 4 rows before the print in the OFF labs (pinned).
+hail, burn and Perish Song were etk2's "source only" cases: etk2's rule already matched them (the "before" column is the engine at `c66d718a7^`, before etk2, measured with `etk3Win.ts` on a git-archive copy; the fsight before is the engine at `741bb02e8`). The victory BGM is 4 rows before the print in the OFF labs (pinned).
 
 - **fsight (the fix).** The hit's KO runs `BattleScript_DoFutureAttackHit` -> `BattleScript_FaintTarget` (`STRINGID_TARGETFAINTED`, not ATTACKERFAINTED), then `checkteamslost` and `FutureAttackEnd`'s rows (ROM rows +0, +6, +9, +0xf, +0x12, +0x18): k = 7. The engine had no hold for this caller (28 / 29 frames early). `endTurnWinHoldFrames` now accepts either faint message and `END_TURN_WIN_SCRIPT_ROWS.BattleScript_DoFutureAttackHit = 7`. ON: the engine's win print is on the ROM frame (6330); the engine's faint print is 1 frame late (the hit SE 13 is +1 upstream), so its gap is 58 against the ROM's 59. That +1 is upstream, not the tail.
 - **wrap (a pin).** ROM gap 58 against the engine's 50 is the press phase: the last "fainted!" box released 8 frames later in the ROM (the faint print -> `DoTurnDmg+0x14` is 38 rows there against burn's 30). Release -> win print is 20 rows in both (`DoTurnDmg+0x14` 3118 -> `FrontierTrainerBattleWon+0x1f` 3138; burn 2398 -> 2418). The engine's caller `sourceLabel` is `BattleScript_DoTurnDmg` and the inserted hold is 24 = 22 + 2.
