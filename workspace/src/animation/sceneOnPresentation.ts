@@ -895,6 +895,10 @@ import { doomDesireAtDisplayAge, type DoomDesireState } from "./doomDesire.ts";
 import { constrictAtAge, CONSTRICT_IDLE_LEAD_ROWS, type ConstrictState } from "./constrict.ts";
 import { slackOffAtAge, type SlackOffState } from "./slackOff.ts";
 import { splashAtAge, type SplashState } from "./splash.ts";
+import { aeroblastAtAge, type AeroblastState } from "./aeroblast.ts";
+import { leechLifeAtAge, type LeechLifeState } from "./leechLife.ts";
+import { frenzyPlantAtAge, type FrenzyPlantState } from "./frenzyPlant.ts";
+import { hydroCannonAtAge, type HydroCannonState } from "./hydroCannon.ts";
 import { blastBurnAtAge, type BlastBurnState } from "./blastBurn.ts";
 import { sacredFireAtAge, type SacredFireState } from "./sacredFire.ts";
 import { icicleSpearAtAge, ICICLE_SPEAR_IDLE_LEAD_ROWS, type IcicleSpearState } from "./icicleSpear.ts";
@@ -4580,6 +4584,42 @@ export interface SceneOnBlastBurnConfig {
   readonly geometry: import("./blastBurn.ts").BlastBurnGeometry;
 }
 
+/** mtr17: HydroCannon (308), a METRONOME-only body made live. */
+export interface SceneOnHydroCannonConfig {
+  readonly move: "HYDRO_CANNON";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+  readonly geometry: import("./hydroCannon.ts").HydroCannonGeometry;
+}
+
+/** mtr17: FrenzyPlant (338), a METRONOME-only body made live. */
+export interface SceneOnFrenzyPlantConfig {
+  readonly move: "FRENZY_PLANT";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+  readonly geometry: import("./frenzyPlant.ts").FrenzyPlantGeometry;
+}
+
+/** mtr17: LeechLife (141), a METRONOME-only body made live. */
+export interface SceneOnLeechLifeConfig {
+  readonly move: "LEECH_LIFE";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+  readonly geometry: import("./leechLife.ts").LeechLifeGeometry;
+}
+
+/** mtr17: Aeroblast (177), a METRONOME-only body made live. */
+export interface SceneOnAeroblastConfig {
+  readonly move: "AEROBLAST";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+  readonly geometry: import("./aeroblast.ts").AeroblastGeometry;
+}
+
 /** mtr6: Vine Whip (22), a METRONOME-only body made live. */
 export interface SceneOnVineWhipConfig {
   readonly move: "VINE_WHIP";
@@ -5011,6 +5051,10 @@ export type SceneOnMoveConfig =
   | SceneOnChargeConfig
   | SceneOnSlackOffConfig
   | SceneOnSplashConfig
+  | SceneOnAeroblastConfig
+  | SceneOnLeechLifeConfig
+  | SceneOnFrenzyPlantConfig
+  | SceneOnHydroCannonConfig
   | SceneOnBlastBurnConfig
   | SceneOnSacredFireConfig
   | SceneOnIcicleSpearConfig
@@ -6632,6 +6676,50 @@ export function sceneOnBlastBurnView(state: SceneOnMovePresentationState): Scene
   return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...blastBurnAtAge(state.age, state.config.geometry) };
 }
 
+export interface SceneOnHydroCannonView extends HydroCannonState {
+  readonly age: number;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+}
+
+export function sceneOnHydroCannonView(state: SceneOnMovePresentationState): SceneOnHydroCannonView {
+  if (state.config.move !== "HYDRO_CANNON") throw new Error(`expected HYDRO_CANNON presentation, got ${state.config.move}`);
+  return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...hydroCannonAtAge(state.age, state.config.geometry) };
+}
+
+export interface SceneOnFrenzyPlantView extends FrenzyPlantState {
+  readonly age: number;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+}
+
+export function sceneOnFrenzyPlantView(state: SceneOnMovePresentationState): SceneOnFrenzyPlantView {
+  if (state.config.move !== "FRENZY_PLANT") throw new Error(`expected FRENZY_PLANT presentation, got ${state.config.move}`);
+  return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...frenzyPlantAtAge(state.age, state.config.geometry) };
+}
+
+export interface SceneOnLeechLifeView extends LeechLifeState {
+  readonly age: number;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+}
+
+export function sceneOnLeechLifeView(state: SceneOnMovePresentationState): SceneOnLeechLifeView {
+  if (state.config.move !== "LEECH_LIFE") throw new Error(`expected LEECH_LIFE presentation, got ${state.config.move}`);
+  return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...leechLifeAtAge(state.age, state.config.geometry) };
+}
+
+export interface SceneOnAeroblastView extends AeroblastState {
+  readonly age: number;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+}
+
+export function sceneOnAeroblastView(state: SceneOnMovePresentationState): SceneOnAeroblastView {
+  if (state.config.move !== "AEROBLAST") throw new Error(`expected AEROBLAST presentation, got ${state.config.move}`);
+  return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...aeroblastAtAge(state.age, state.config.geometry) };
+}
+
 export interface SceneOnVineWhipView extends VineWhipState {
   readonly age: number;
   readonly attacker: SceneOnPresentationBattler;
@@ -7589,6 +7677,10 @@ export function createSceneOnMovePresentation<
   | SceneOnChargeConfig
   | SceneOnSlackOffConfig
   | SceneOnSplashConfig
+  | SceneOnAeroblastConfig
+  | SceneOnLeechLifeConfig
+  | SceneOnFrenzyPlantConfig
+  | SceneOnHydroCannonConfig
   | SceneOnBlastBurnConfig
   | SceneOnSacredFireConfig
   | SceneOnIcicleSpearConfig

@@ -490,6 +490,50 @@ describe("ROM labs: ours equals the ROM's SE rows", () => {
       expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
     });
   }
+  // mtr17: Hydro Cannon: SE_M_SURF, then SE_M_HYDRO_PUMP on the swept pan, from the script, through the live adapter only.
+  for (const side of ["player", "opp"] as const) {
+    it(`mvs1-hydrocannon-${side}-on: the Hydro Cannon script SEs on the ROM's frames and pans`, () => {
+      const rom = fixture(`mvs1-hydrocannon-${side}-on`);
+      const romRows = seRows(rom.events, [163, 164]);
+      expect(romRows).toHaveLength(2);
+      const ours = seRows(ourLab(rom).events, [163, 164]);
+      expect(rowsOf(ours)).toEqual(rowsOf(romRows));
+      expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
+    });
+  }
+  // mtr17: Frenzy Plant: nine SE_M_SCRATCH roots and six SE_M_DOUBLE_SLAP hit splats from the script, through the live adapter only.
+  for (const side of ["player", "opp"] as const) {
+    it(`mvs1-frenzyplant-${side}-on: the Frenzy Plant script SEs on the ROM's frames and pans`, () => {
+      const rom = fixture(`mvs1-frenzyplant-${side}-on`);
+      const romRows = seRows(rom.events, [155, 134]);
+      expect(romRows).toHaveLength(15);
+      const ours = seRows(ourLab(rom).events, [155, 134]);
+      expect(rowsOf(ours)).toEqual(rowsOf(romRows));
+      expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
+    });
+  }
+  // mtr17: Leech Life: SE_M_ABSORB, eight SE_M_CRABHAMMER absorption orbs and SE_M_ABSORB_2 from the script, through the live adapter only.
+  for (const side of ["player", "opp"] as const) {
+    it(`mvs1-leechlife-${side}-on: the Leech Life script SEs on the ROM's frames and pans`, () => {
+      const rom = fixture(`mvs1-leechlife-${side}-on`);
+      const romRows = seRows(rom.events, [180, 142, 179]);
+      expect(romRows).toHaveLength(10);
+      const ours = seRows(ourLab(rom).events, [180, 142, 179]);
+      expect(rowsOf(ours)).toEqual(rowsOf(romRows));
+      expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
+    });
+  }
+  // mtr17: Aeroblast: twenty SE_M_JUMP_KICK (5-row pitch, on the attacker) and SE_M_RAZOR_WIND on the target from the script, through the live adapter only.
+  for (const side of ["player", "opp"] as const) {
+    it(`mvs1-aeroblast-${side}-on: the Aeroblast script SEs on the ROM's frames and pans`, () => {
+      const rom = fixture(`mvs1-aeroblast-${side}-on`);
+      const romRows = seRows(rom.events, [143, 136]);
+      expect(romRows).toHaveLength(21);
+      const ours = seRows(ourLab(rom).events, [143, 136]);
+      expect(rowsOf(ours)).toEqual(rowsOf(romRows));
+      expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
+    });
+  }
   // mtr15: Charge: SE_M_CHARGE x11 and SE_M_THUNDERBOLT2 on the attacker from the script, through the live adapter only.
   for (const side of ["player", "opp"] as const) {
     it(`mvs1-charge-${side}-on: the Charge script SEs on the ROM's frames and pans`, () => {

@@ -480,3 +480,30 @@ Remaining Metronome-only moves without a live adapter: **15** (17 - Sacred Fire 
 PAPERCUT: after a recharge move (Blast Burn), the player-orientation surrounding lab's `BattleScript_MoveUsedMustRecharge` print and the rows after it land 2 rows early in the engine (ROM 447 vs engine 445); the move and the foe's Tackle are exact.
 PAPERCUT: `monbg` on the target makes it a BG mon: it draws behind every OBJ, so a live render that draws the target as an ordinary sprite sorts wrongly in the opponent orientation (fix: subpriority 255).
 PAPERCUT: the ROM-to-engine frame offset for hand-written script SEs is move-dependent (Blast Burn: ROM minus 65; Sacred Fire: ROM minus 67); calibrate against the mvs1 lab, never reuse another move's offset.
+
+## mtr17 (2026-12-13, integration lane, base `91c039f2e`): Hydro Cannon, Frenzy Plant, Leech Life and Aeroblast live Scene ON adapters, 4 of the 15
+
+Order given: 308 Hydro Cannon, 338 Frenzy Plant, 130 Skull Bash, 177 Aeroblast, 344 Volt Tackle, 141 Leech Life, 181 Powder Snow, 239 Twister, 311 Weather Ball, then Random2 (127, 331, 346). Leech Life was done out of the listed order (third, after Frenzy Plant): its script was the cheapest of the rest (a needle, eight absorb orbs and the heal stars, all existing art). One commit per move, each with the mtr16 registrations (shape-A, `iu120Rows` + mirror, `liveShadowRows` rows, idle lead rows, pins, fixtures).
+
+| move | commit | dense rows (both orientations, two fresh runs) | script SEs | surrounding lab (the move, then the other side's Tackle) |
+|---|---|---|---|---|
+| Hydro Cannon 308 | `95370dd01` | 167 / 167 rows 0 px | hand-written ops; `mvs1-hydrocannon-{player,opp}-on` ROM == engine | every SE row and print +0; the player lab's recharge-turn rows after the Tackle are 2 rows early (not pinned) |
+| Frenzy Plant 338 | `f551423d3` | 172 / 172 rows 0 px | `mvs1-frenzyplant-{player,opp}-on` ROM == engine | every SE row and print +0; the player lab's recharge-turn rows 2 rows early (not pinned) |
+| Leech Life 141 | `8c7f0cfb6` | 214 / 214 rows 0 px | `LEECH_LIFE_OPS` (SE 180, eight 142, 179) | every SE row and print +0 |
+| Aeroblast 177 | `90ff384b8` | 209 / 209 rows 0 px, idle lead 11 (sky BG with hardware-BLDY fades, twenty crescent pairs, the BG-mon target shake, the blended hitsplat) | generic table (20 x SE 143 on the attacker, SE 136 on the target) already exact | 24 / 24 SE rows and both prints +0 (engine seed 21) |
+
+Receipts: `tools/integration/fixtures/mtr17-{hydrocannon,frenzyplant,leechlife,aeroblast}-live-receipt.json` (where each exists).
+
+Dropped (nothing committed in src):
+- 130 Skull Bash: dense 113 / 113 rows exact in both orientations, dropped because the sounds cannot be made exact: the charge-turn command's sound clock cannot emit the first SE without a catch-up, and the foe's Tackle SE 139 / 13 after it cannot also be exact. Work archived in `.integration/evidence/mtr17/dropped-skullbash` (not committed).
+
+Not started (past the 100-minutes-left cutoff for starting a move, after Aeroblast): 344 Volt Tackle (custom tasks: bolt, attacker disappear / reappear, orb slide), 181 Powder Snow, 239 Twister, 311 Weather Ball (needs the live path to read the weather; nothing cheap found), and Random2 127 Waterfall, 331 Bullet Seed, 346 Water Sport (D3, last).
+
+Remaining Metronome-only moves without a live adapter: **11** (15 - Hydro Cannon - Frenzy Plant - Leech Life - Aeroblast): 100 Teleport (unreachable), 119 Mirror Move (unreachable), 127 Waterfall, 130 Skull Bash (dropped, above), 181 Powder Snow, 239 Twister, 267 Nature Power (unreachable), 311 Weather Ball, 331 Bullet Seed, 344 Volt Tackle, 346 Water Sport. Eight of them are reachable.
+
+PAPERCUT: `mknext.py`'s level argument sets every party's level (a speed tie for the foe); for a damaging move that KOs the Lv25 foe, patch only the foe party's level in the generated lab (Aeroblast: foe Lv40).
+PAPERCUT: after a recharge move (Hydro Cannon, Frenzy Plant) the player-orientation surrounding lab's recharge-turn rows after the Tackle are 2 rows early in the engine; the move and the Tackle are exact.
+PAPERCUT: a charge-turn command's sound clock (Skull Bash) cannot emit the first SE without a catch-up, and the next turn's Tackle spacing is 29 vs the ROM's 30.
+PAPERCUT: the HPD4 table has no effect for leadless bodies.
+PAPERCUT: the generic sound table is one row late through the live adapter for a body that is not yet in `MTR8_SHAPE_A_MOVE_IDS`; register shape-A before calibrating hand-written ops (Leech Life needed +1 afterwards).
+PAPERCUT: `monbg` on the target (Aeroblast, as in Blast Burn) makes it a BG mon that draws behind every OBJ in both orientations; the same note as in mtr16, found again by a 96 / 209 opponent-orientation row count.

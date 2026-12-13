@@ -387,6 +387,34 @@ const BLAST_BURN_OPS: readonly TimedOp[] = [
   { op: "playsewithpan", frame: 65, id: 145, pan: -64 },
 ];
 /**
+ * mtr17: Hydro Cannon (308): SE_M_SURF at the start, then SE_M_HYDRO_PUMP swept from the attacker to the target pan (panse +2), hand-written from the ROM labs mvs1-hydrocannon-{player,opp}-on
+ * (76 / 120; opp 80 / 124), calibrated against the ROM frame minus 67.
+ */
+const MOVE_HYDRO_CANNON = 308;
+const HYDRO_CANNON_OPS: readonly TimedOp[] = [
+  { op: "playsewithpan", frame: 9, id: 163, pan: -64 },
+  { op: "panse", frame: 53, id: 164, pan: -64, target: 63, inc: 2, wait: 0 },
+];
+/**
+ * mtr17: Frenzy Plant (338): nine SE_M_SCRATCH roots (7-row pitch, pan swept attacker -> target) then six SE_M_DOUBLE_SLAP hit splats on the target pan (63 / 68 / 73 / 78 / 82 / 86 rows after the first root),
+ * hand-written from the ROM labs mvs1-frenzyplant-{player,opp}-on (95 .. 181; opp 99 .. 185), calibrated against the ROM frame minus 67.
+ */
+const MOVE_FRENZY_PLANT = 338;
+const FRENZY_PLANT_OPS: readonly TimedOp[] = [
+  ...[-64, -43, -22, 0, 21, 42, 63, 63, 63].map((pan, index): TimedOp => ({ op: "playsewithpan", frame: 28 + 7 * index, id: 155, pan })),
+  ...[63, 68, 73, 78, 82, 86].map((offset): TimedOp => ({ op: "playsewithpan", frame: 28 + offset, id: 134, pan: 63 })),
+];
+/**
+ * mtr17: Leech Life (141): SE_M_ABSORB at the hitsplat, eight SE_M_CRABHAMMER absorption orbs (6-row pitch) and SE_M_ABSORB_2 at the healing stars; the generic table row
+ * is one row late through the live adapter, so the ROM labs mvs1-leechlife-{player,opp}-on (98 / 130 .. 172 / 225, opp +4) are matched by the table minus one.
+ */
+const MOVE_LEECH_LIFE = 141;
+const LEECH_LIFE_OPS: readonly TimedOp[] = [
+  { op: "playsewithpan", frame: 35, id: 180, pan: 63 },
+  ...[0, 1, 2, 3, 4, 5, 6, 7].map((index): TimedOp => ({ op: "playsewithpan", frame: 67 + 6 * index, id: 142, pan: 63 })),
+  { op: "playsewithpan", frame: 162, id: 179, pan: -64 },
+];
+/**
  * mtr15: Charge (268): the table walk is gated at the charging orbs' waitforvisualfinish, so the six SE_M_CHARGE (delays 30 / 30 / 25 / 20 / 15), the 5-shot loop and, after the two
  * electric puffs, SE_M_THUNDERBOLT2 (all attacker pan) are hand-written from the ROM labs mvs1-charge-{player,opp}-on (82 .. 259 and 324, 86 .. 263 and 328).
  */
@@ -426,6 +454,9 @@ export function variantOf(move: number, turn: number, attackerSide: 0 | 1, { pic
   if (move === MOVE_LOCK_ON) return LOCK_ON_OPS;
   if (move === MOVE_SACRED_FIRE) return SACRED_FIRE_OPS;
   if (move === MOVE_BLAST_BURN) return BLAST_BURN_OPS;
+  if (move === MOVE_HYDRO_CANNON) return HYDRO_CANNON_OPS;
+  if (move === MOVE_FRENZY_PLANT) return FRENZY_PLANT_OPS;
+  if (move === MOVE_LEECH_LIFE) return LEECH_LIFE_OPS;
   const entry = timing.moves[move];
   if (entry === undefined) return [];
   const turnIndex = turn < timing.turns ? turn : timing.turns - 2 + (turn & 1);
