@@ -130,7 +130,7 @@ nice -n 10 tools/frame-catcher/liveBatch.sh DELIVERY_DIR OUT_DIR [--jobs N] [--e
    Then the ROM is driven by the engine's choices. Every menu where the engine waited for the player is an anchor: when the ROM opens
    the same kind of menu, the engine's presses there are made again at the same frame offset from the menu's first frame, each
    checked against the engine's cursor (a press without effect is repeated; a cursor elsewhere is first steered to the engine's
-   entry). Between menus the engine's presses are made again at the same offset from the last menu, never at a ROM menu. A ROM that
+   entry). Between menus the engine's presses are made again at the same offset from the last menu, never at a ROM menu. One exception (tlp5): the ROM's draft `summary` menu opens before the engine's; while a press the engine accepted (menu sound on its frame) is still to come before that anchor, the ROM's summary is not bound and the press is made at its offset (`Driver.summary_peek`). A ROM that
    waits at a text the engine's presses missed gets an A after the engine's own gap plus 4 seconds ("rescue"). Sounds come from
    `tools/audio/soundEventProbe.py`'s hybrid stepping (a frame is stepped instruction by instruction only when the music RAM changed).
 3. `compare.py` cuts both runs at the matched menus into stretches and classes each one:

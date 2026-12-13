@@ -86,8 +86,8 @@ Every trace except the two below: **identical at all compared action menus** (no
      its rule "never press at a ROM menu" dropped the replayed DOWN (about ROM frame 111). The ROM
      cursor stayed at 2: `cursor-differs-before-press` (ROM frame 201, rom 2 / engine 3), then
      `press-without-effect` (368) and `stuck-at-menu` (1261).
-   - A press on the first ready frame of a menu is the same class as the README's lbb1 note. Not
-     fixed here (catcher change, not a game change). Replaced by t8308 (identical at 115 menus).
+   - A press on the first ready frame of a menu is the same class as the README's lbb1 note. Fixed afterwards by tlp5 (below); t8308
+     (identical at 115 menus) had replaced it.
 
 ## Findings
 
@@ -98,10 +98,19 @@ Every trace except the two below: **identical at all compared action menus** (no
   input gate off by a frame would shift later live play. It stayed identical across the full
   draft, swap, GO ON and round-2 draft paths.
 - **Tool findings (fixed, committed):** the round-keying bug and the REST-A trace bug above.
-- **Tool finding (open):** the driver's "never press at a ROM menu" drops a press that the engine
-  accepts on the first ready frame of the draft summary (t8312). Candidates: press at the ROM's
-  menu-ready frame when the engine would also accept it, or key off engine menu timing. Low priority:
-  it only blocks 1 in about 15 traces and a different seed passes.
+- **Tool finding (fixed by tlp5):** the driver's "never press at a ROM menu" dropped a press that the engine accepts on the first ready
+  frame of the draft summary (t8312). Cause: the ROM binds its `summary` menu from the fade-in (frame 89), the engine's `summary` menu
+  starts only after the page switch (123), so the gap before that anchor holds the presses (B at 100 ignored by the lock, DOWN at 103
+  accepted) and the ROM's bind turned the gap's free presses off. Fix (`tools/frame-catcher/plan.py` `Driver.summary_peek`, kinds in
+  `KEEP_FREE_PRESS_KINDS` = summary only): while the next anchor is a `summary` and a free press of its gap has a menu sound
+  (SE_SELECT / SE_FAILURE) on its frame, the ROM's summary is not bound; the gap's accepted presses are made at their offsets from the
+  gap start (the ignored B is not), and the anchor binds when the ROM's summary shows again after the page switch. Offline over the 15
+  fcs1 traces' timelines this changes only t8312 (no other free press the engine accepted precedes a summary anchor). Test:
+  `python3 -m unittest tools.test_frame_catcher.SummaryPeekTest` (venv python; 2 tests). **Re-run of t8312** (JOBS=1, `.integration/
+  evidence/tlp5/`): gameplay **identical at all 179 action menus** (the ROM follows to `engine-trace-end`, 382 / 382 anchors; one
+  `summary-peek` at ROM frame 89, 3 `rescue-a`); the RNG column matches; picture / sound classes as the other traces (109 content, 272
+  timing stretches, 0 sound differences). The first attempt (keeping the press inside the bound menu) got DOWN accepted but lost the
+  anchor, because the ROM's menu reads as none during the page switch; hence not binding early.
 - **Known deliberate divergence re-confirmed on the ROM:** REST on the GO ON menu opens "save and
   quit?" on the ROM and is unselectable in the engine (docs/lbb1-lobby-b-press.md:62,
   docs/factory-lobby-freeroam-ground-truth.md:263).
