@@ -6412,6 +6412,19 @@ const DREAM_EATER_HEAL_PC = ((): number => {
 })();
 const HP_DREAM_EATER_LEAD_ROWS = 4;
 const WRAP_SECONDARY_PC = BATTLE_SCRIPT_PROGRAM.labelEntries["BattleScript_MoveEffectWrap"]!.programCounter;
+/**
+ * wfb2 (ROM labs wfb2-{firespin-nve,firespin-se,wrap-nve,whirlpool-nve}-{on,off}; wsd1 (a), T2U ON s2058 d9): the hit's effectiveness line (`resultmessage` of BattleScript_HitFromAtkAnimation) before the trapping move's
+ * `BattleScript_MoveEffectWrap` print holds 3 rows more than the plain wait, both scenes (print -> print ROM 91 NVE / 88 SE, engine 88 / 85): the ROM's `waitmessage` completes, `seteffectwithchance`
+ * pushes `MoveEffectWrap`, and its `printfromtable` starts the new print, the same text + 64 + 3 rows as dbk1's print -> print. A neutral hit has no line and goes hp -> print through WRAP_SECONDARY_TAIL_FRAMES (exact).
+ */
+export const RESULT_MESSAGE_TO_WRAP_SECONDARY_ROWS = 3;
+function resultMessageBeforeWrapSecondaryRows(events: readonly BattleKernelSemanticEvent[], index: number): number {
+  const event = events[index]!;
+  if (event.payload.kind !== "message" || event.provenance?.sourceLabel !== "BattleScript_HitFromAtkAnimation") return 0;
+  if (event.payload.messageId !== "STRINGID_SUPEREFFECTIVE" && event.payload.messageId !== "STRINGID_NOTVERYEFFECTIVE") return 0;
+  const next = events[index + 1];
+  return next?.payload.kind === "message" && next.provenance?.programCounter === WRAP_SECONDARY_PC ? RESULT_MESSAGE_TO_WRAP_SECONDARY_ROWS : 0;
+}
 const UPROAR_SECONDARY_PC = BATTLE_SCRIPT_PROGRAM.labelEntries["BattleScript_MoveEffectUproar"]!.programCounter;
 const UPROAR_SECONDARY_TAIL_FRAMES = 7;
 type HpTick = "turn-damage" | "weather";
@@ -10329,6 +10342,8 @@ export function projectBattleResolutionCommands(
                 if (confuseTail > 0) return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + confuseTail });
                 const resultToConfusion = (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 ? resultMessageBeforeConfusionSecondaryRows(events, index) : 0;
                 if (resultToConfusion > 0) return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + resultToConfusion });
+                const resultToWrap = resultMessageBeforeWrapSecondaryRows(events, index);
+                if (resultToWrap > 0) return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + resultToWrap });
                 const noMoreToInLove = (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 ? confusedNoMoreToInLoveHeadRows(events, index) : 0;
                 if (noMoreToInLove > 0) return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + noMoreToInLove });
                 if (payload.messageId === "STRINGID_THEWALLSHATTERED") {
