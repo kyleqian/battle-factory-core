@@ -6,6 +6,7 @@
 // Paths are relative to src/.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { BATTLE_CODE_MODULE } from "./battleCode.ts";
 
 export const DEFERRED_JSON: readonly string[] = [
   "assets/gen/action-box.json",
@@ -106,6 +107,7 @@ export function deferredDataPlugin(options: { enabled: boolean; root?: string })
       if (id === LOADERS_RESOLVED) {
         if (!options.enabled) return "export default null;";
         const entries = DEFERRED_JSON.map((rel) => `${JSON.stringify(rel)}: () => import(${JSON.stringify(`/src/${rel}${DEFERRED_REAL_QUERY}`)})`);
+        entries.push(`${JSON.stringify(BATTLE_CODE_MODULE)}: () => import(${JSON.stringify(BATTLE_CODE_MODULE)})`); // esp1: the battle-side code (tools/build/battleCode.ts), bound before the data counts as loaded
         return `export default {\n${entries.join(",\n")}\n};`;
       }
       if (!id.startsWith(STUB_PREFIX)) return null;

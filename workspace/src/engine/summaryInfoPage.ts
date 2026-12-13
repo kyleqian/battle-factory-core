@@ -22,7 +22,7 @@ import {
   type TextColors,
 } from "./font.ts";
 import { drawSpriteFaded, drawTextFaded, drawTileBgFaded, drawTilePatchFaded, fadeColor } from "./fadeRender.ts";
-import { drawSpriteSheetAffineRotate } from "./battleScene.ts";
+import { drawSpriteSheetAffineRotate } from "./spriteAffine.ts";
 import type {
   SummaryMonTransition,
   SummaryMoveSelectState,

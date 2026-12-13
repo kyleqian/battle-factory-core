@@ -10,6 +10,7 @@ import { cpSync, mkdirSync, readFileSync } from "node:fs";
 import { basename } from "node:path";
 import { defineConfig } from "vite";
 import { assetsInlineLimit, engineBuildDefine, manualChunks } from "./vite.config.ts";
+import { battleCodePlugin } from "./tools/build/battleCode.ts";
 import { deferredDataPlugin } from "./tools/build/deferredData.ts";
 import { monPicFilesPlugin } from "./tools/build/monPicFiles.ts";
 
@@ -41,6 +42,7 @@ export default defineConfig(async () => ({
   plugins: [
     monPicFilesPlugin(),
     deferredDataPlugin({ enabled: true }),
+    battleCodePlugin({ enabled: true }),
     {
       // Vite inlines every asset in lib mode (the player chunk would carry ~15 MB of base64). The audio files are emitted as
       // real files next to the chunks and referenced with new URL(..., import.meta.url), so the host bundler / CDN serves them.

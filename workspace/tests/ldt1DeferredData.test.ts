@@ -12,6 +12,7 @@ import { createDeferredDataStore, resetSharedDeferredDataStore, sharedDeferredDa
 import { FactorySession } from "../src/factorySession.ts";
 import { mountFactoryGameInternal } from "../src/lib.ts";
 import { assetsInlineLimit, manualChunks } from "../vite.config.ts";
+import { BATTLE_CODE_IMPORTERS, BATTLE_CODE_MODULE, BATTLE_CODE_ROOTS, battleCodePlugin } from "../tools/build/battleCode.ts";
 import { deferredDataPlugin, DEFERRED_JSON } from "../tools/build/deferredData.ts";
 import { monPicFilesPlugin } from "../tools/build/monPicFiles.ts";
 import { ActionLog, RandomPlayer, Rng } from "../tools/soak/randomRoundSoakDriver.ts";
@@ -279,7 +280,7 @@ describe("ldt1: the library build's pre-ready import graph", () => {
       configFile: false,
       logLevel: "silent",
       define: { __POKEBENCH_ENGINE_BUILD__: JSON.stringify("test"), __POKEBENCH_SPRITE_FILES__: "true", __POKEBENCH_SPRITE_FULL__: "false" },
-      plugins: [monPicFilesPlugin(), deferredDataPlugin({ enabled: true })],
+      plugins: [monPicFilesPlugin(), deferredDataPlugin({ enabled: true }), battleCodePlugin({ enabled: true })],
       build: {
         write: false,
         target: "es2022",
@@ -326,5 +327,27 @@ describe("ldt1: the library build's pre-ready import graph", () => {
     // Nothing else loads before `ready` that should not: the audio player and its data, the deferred stand-ins' source, the lazy store.
     expect(syncIds.filter((id) => /\/src\/audio\/(player|playerAssets)\.ts$|\/assets\/gen\/audio\//.test(id))).toEqual([]);
     expect(syncIds.some((id) => id.endsWith("/src/engine/deferredData.ts"))).toBe(true);
+
+    // esp1: the battle-side engine code (tools/build/battleCode.ts). Its three roots, and so everything only they reach, are in one chunk that only the
+    // loaders module imports dynamically; no pre-ready chunk holds a root. A new importer of a root fails here (the root would be pulled into `index`).
+    const battleChunks = chunks.filter((chunk) => /^chunks\/_virtual_pokebench-battle-code-/.test(chunk.fileName));
+    expect(battleChunks).toHaveLength(1);
+    const battleChunk = battleChunks[0]!;
+    expect(sync.has(battleChunk.fileName)).toBe(false);
+    expect(loaders.dynamicImports).toContain(battleChunk.fileName);
+    expect(loaders.code).toContain(BATTLE_CODE_MODULE);
+    const inBattle = Object.keys(battleChunk.modules).map(norm);
+    for (const rel of BATTLE_CODE_ROOTS) {
+      expect(inBattle.some((id) => id.endsWith(`/src/${rel}`)), `${rel} is in the battle-code chunk`).toBe(true);
+      expect(syncIds.some((id) => id.endsWith(`/src/${rel}`)), `${rel} must not be in a pre-ready chunk`).toBe(false);
+    }
+    expect(inBattle.length).toBeGreaterThan(300); // the roots' private subgraph came along (407 modules when measured)
+    // Each importer is pre-ready itself (not itself behind the hold) and imports a stub, never the real root.
+    for (const rel of BATTLE_CODE_IMPORTERS) {
+      expect(syncIds.some((id) => id.endsWith(`/src/${rel}`)), `${rel} is a pre-ready importer`).toBe(true);
+      expect(inBattle.some((id) => id.endsWith(`/src/${rel}`)), `${rel} must not be in the battle-code chunk`).toBe(false);
+    }
+    // The draft's own pixel helpers stay out of the battle scene module.
+    expect(syncIds.some((id) => id.endsWith("/src/engine/spriteAffine.ts"))).toBe(true);
   }, 300_000);
 });
