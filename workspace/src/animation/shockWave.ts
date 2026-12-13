@@ -624,9 +624,26 @@ function hardwarePaletteAtAge(age: number, input: Readonly<ShockWaveLiveInputs>,
 
 function signedOamY(value: number): number { const byte = value & 0xff; return byte >= 160 ? byte - 256 : byte; }
 const painterOrderCache = new WeakMap<object, number[][]>();
-function painterOrderAtAge(age: number, input: Readonly<ShockWaveLiveInputs>): readonly number[] {
+const painterOrderByValue = new Map<string, number[][]>();
+// The live adapter rebuilds equal inputs for every age, so the per-object cache alone never hits across ages.
+function painterOrdersFor(input: Readonly<ShockWaveLiveInputs>): number[][] {
   let orders = painterOrderCache.get(input);
-  if (!orders) { orders = []; painterOrderCache.set(input, orders); }
+  if (orders) return orders;
+  let key: string | undefined;
+  try { key = JSON.stringify(input); } catch { key = undefined; }
+  orders = key === undefined ? undefined : painterOrderByValue.get(key);
+  if (!orders) {
+    orders = [];
+    if (key !== undefined) {
+      if (painterOrderByValue.size >= 8) painterOrderByValue.clear();
+      painterOrderByValue.set(key, orders);
+    }
+  }
+  painterOrderCache.set(input, orders);
+  return orders;
+}
+function painterOrderAtAge(age: number, input: Readonly<ShockWaveLiveInputs>): readonly number[] {
+  const orders = painterOrdersFor(input);
   let order = orders.at(-1)?.slice() ?? input.allocator.spriteOrder.slice();
   const external = input.allocator.initialLiveSprites.filter((entry) => entry.slot !== input.attackerSprite.slot && entry.slot !== input.targetSprite.slot);
   for (let tick = orders.length; tick <= age; tick += 1) {

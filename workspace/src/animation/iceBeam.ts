@@ -686,9 +686,19 @@ function frameAt(age: number, profile: Readonly<IceBeamAnimationProfile>, events
 
 const TIMELINE_CACHE = new WeakMap<Readonly<IceBeamAnimationProfile>, IceBeamTimeline>();
 
+const TIMELINE_BY_VALUE = new Map<string, IceBeamTimeline>();
+// Frames hold `immutableGameplayState` by reference, so only profiles without one are shared by value.
+function timelineValueKey(profile: Readonly<IceBeamAnimationProfile>): string | undefined {
+  if (profile.immutableGameplayState !== undefined) return undefined;
+  try { return JSON.stringify(profile); } catch { return undefined; }
+}
+
 export function iceBeamTimeline(profile: Readonly<IceBeamAnimationProfile>): IceBeamTimeline {
   const cached = TIMELINE_CACHE.get(profile);
   if (cached) return cached;
+  const key = timelineValueKey(profile);
+  const byValue = key === undefined ? undefined : TIMELINE_BY_VALUE.get(key);
+  if (byValue) { TIMELINE_CACHE.set(profile, byValue); return byValue; }
   assertProfile(profile);
   const events = allocateEvents(profile);
   let order = [...(profile.spriteOrder?.initialOrder ?? INITIAL_ORDER)];
@@ -700,6 +710,10 @@ export function iceBeamTimeline(profile: Readonly<IceBeamAnimationProfile>): Ice
   }
   const timeline = { frames, endAge: profile.endAge };
   TIMELINE_CACHE.set(profile, timeline);
+  if (key !== undefined) {
+    if (TIMELINE_BY_VALUE.size >= 8) TIMELINE_BY_VALUE.clear();
+    TIMELINE_BY_VALUE.set(key, timeline);
+  }
   return timeline;
 }
 
