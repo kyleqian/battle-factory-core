@@ -15,7 +15,7 @@ const HIT_AGE_OFFSET = 1;
 const ORB_AGE_OFFSET = -13;
 const MONBG_END = 209;
 
-export interface LeechLifeSprite extends AbsorbSprite {
+export interface LeechLifeSprite extends Omit<AbsorbSprite, "kind"> {
   readonly kind: "needle" | "hitsplat" | "orb" | "star";
   /** The needle's affine matrix (a, b, c, d). */
   readonly matrix?: readonly [number, number, number, number];
