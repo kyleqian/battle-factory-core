@@ -479,6 +479,17 @@ describe("ROM labs: ours equals the ROM's SE rows", () => {
       expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
     });
   }
+  // mtr16: Blast Burn: SE 149 and SE 145 x2 on the attacker pan from the script, through the live adapter only.
+  for (const side of ["player", "opp"] as const) {
+    it(`mvs1-blastburn-${side}-on: the Blast Burn script SEs on the ROM's frames and pans`, () => {
+      const rom = fixture(`mvs1-blastburn-${side}-on`);
+      const romRows = seRows(rom.events, [149, 145]);
+      expect(romRows).toHaveLength(3);
+      const ours = seRows(ourLab(rom).events, [149, 145]);
+      expect(rowsOf(ours)).toEqual(rowsOf(romRows));
+      expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
+    });
+  }
   // mtr15: Charge: SE_M_CHARGE x11 and SE_M_THUNDERBOLT2 on the attacker from the script, through the live adapter only.
   for (const side of ["player", "opp"] as const) {
     it(`mvs1-charge-${side}-on: the Charge script SEs on the ROM's frames and pans`, () => {

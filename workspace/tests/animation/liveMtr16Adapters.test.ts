@@ -13,6 +13,7 @@ interface Mtr16Move { name: string; id: number; status: string; config: string; 
 const rowsFor = (move: Mtr16Move, attacker: 0 | 1): number => (typeof move.rows === "number" ? move.rows : move.rows[attacker]);
 const MOVES: readonly Mtr16Move[] = [
   { name: "sacredfire", id: 221, status: "MOVE_SACRED_FIRE", config: "SACRED_FIRE", rows: 233 },
+  { name: "blastburn", id: 307, status: "MOVE_BLAST_BURN", config: "BLAST_BURN", rows: 106 },
 ];
 const hash = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 const request = (id: number, attacker: 0 | 1): BattleMoveAnimationRequest =>

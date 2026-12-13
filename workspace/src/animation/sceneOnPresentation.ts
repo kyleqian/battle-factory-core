@@ -895,6 +895,7 @@ import { doomDesireAtDisplayAge, type DoomDesireState } from "./doomDesire.ts";
 import { constrictAtAge, CONSTRICT_IDLE_LEAD_ROWS, type ConstrictState } from "./constrict.ts";
 import { slackOffAtAge, type SlackOffState } from "./slackOff.ts";
 import { splashAtAge, type SplashState } from "./splash.ts";
+import { blastBurnAtAge, type BlastBurnState } from "./blastBurn.ts";
 import { sacredFireAtAge, type SacredFireState } from "./sacredFire.ts";
 import { icicleSpearAtAge, ICICLE_SPEAR_IDLE_LEAD_ROWS, type IcicleSpearState } from "./icicleSpear.ts";
 import { wingAttackAtAge, WING_ATTACK_IDLE_LEAD_ROWS, type WingAttackState } from "./wingAttack.ts";
@@ -4570,6 +4571,15 @@ export interface SceneOnSacredFireConfig {
   readonly geometry: import("./sacredFire.ts").SacredFireGeometry;
 }
 
+/** mtr15: BlastBurn (307), a METRONOME-only body made live. */
+export interface SceneOnBlastBurnConfig {
+  readonly move: "BLAST_BURN";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+  readonly geometry: import("./blastBurn.ts").BlastBurnGeometry;
+}
+
 /** mtr6: Vine Whip (22), a METRONOME-only body made live. */
 export interface SceneOnVineWhipConfig {
   readonly move: "VINE_WHIP";
@@ -5001,6 +5011,7 @@ export type SceneOnMoveConfig =
   | SceneOnChargeConfig
   | SceneOnSlackOffConfig
   | SceneOnSplashConfig
+  | SceneOnBlastBurnConfig
   | SceneOnSacredFireConfig
   | SceneOnIcicleSpearConfig
   | SceneOnWingAttackConfig
@@ -6610,6 +6621,17 @@ export function sceneOnSacredFireView(state: SceneOnMovePresentationState): Scen
   return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...sacredFireAtAge(state.age, state.config.geometry) };
 }
 
+export interface SceneOnBlastBurnView extends BlastBurnState {
+  readonly age: number;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+}
+
+export function sceneOnBlastBurnView(state: SceneOnMovePresentationState): SceneOnBlastBurnView {
+  if (state.config.move !== "BLAST_BURN") throw new Error(`expected BLAST_BURN presentation, got ${state.config.move}`);
+  return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...blastBurnAtAge(state.age, state.config.geometry) };
+}
+
 export interface SceneOnVineWhipView extends VineWhipState {
   readonly age: number;
   readonly attacker: SceneOnPresentationBattler;
@@ -7567,6 +7589,7 @@ export function createSceneOnMovePresentation<
   | SceneOnChargeConfig
   | SceneOnSlackOffConfig
   | SceneOnSplashConfig
+  | SceneOnBlastBurnConfig
   | SceneOnSacredFireConfig
   | SceneOnIcicleSpearConfig
   | SceneOnWingAttackConfig

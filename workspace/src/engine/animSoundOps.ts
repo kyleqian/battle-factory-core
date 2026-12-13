@@ -377,6 +377,16 @@ const SACRED_FIRE_OPS: readonly TimedOp[] = [
   { op: "playsewithpan", frame: 187, id: 145, pan: 63 },
 ];
 /**
+ * mtr16: Blast Burn (307): SE 149 at the start, then SE 145 at each of the two later plume groups (28 rows apart; all attacker pan), hand-written from the ROM labs mvs1-blastburn-{player,opp}-on
+ * (74 / 102 / 130; opp 78 / 106 / 134), calibrated against the ROM frame minus 65.
+ */
+const MOVE_BLAST_BURN = 307;
+const BLAST_BURN_OPS: readonly TimedOp[] = [
+  { op: "playsewithpan", frame: 9, id: 149, pan: -64 },
+  { op: "playsewithpan", frame: 37, id: 145, pan: -64 },
+  { op: "playsewithpan", frame: 65, id: 145, pan: -64 },
+];
+/**
  * mtr15: Charge (268): the table walk is gated at the charging orbs' waitforvisualfinish, so the six SE_M_CHARGE (delays 30 / 30 / 25 / 20 / 15), the 5-shot loop and, after the two
  * electric puffs, SE_M_THUNDERBOLT2 (all attacker pan) are hand-written from the ROM labs mvs1-charge-{player,opp}-on (82 .. 259 and 324, 86 .. 263 and 328).
  */
@@ -415,6 +425,7 @@ export function variantOf(move: number, turn: number, attackerSide: 0 | 1, { pic
   if (move === MOVE_CHARGE) return CHARGE_OPS;
   if (move === MOVE_LOCK_ON) return LOCK_ON_OPS;
   if (move === MOVE_SACRED_FIRE) return SACRED_FIRE_OPS;
+  if (move === MOVE_BLAST_BURN) return BLAST_BURN_OPS;
   const entry = timing.moves[move];
   if (entry === undefined) return [];
   const turnIndex = turn < timing.turns ? turn : timing.turns - 2 + (turn & 1);

@@ -78,7 +78,7 @@ export function sacredFireAtAge(age: number, geometry: SacredFireGeometry): Sacr
 }
 
 /** Back-to-front position of each sprite (keyed by creation order). */
-function rankSprites(sprites: readonly SacredFireSprite[], previous: ReadonlyMap<number, number>): Map<number, number> {
+export function rankSprites<T extends { readonly subpriority: number; readonly y: number; readonly order: number }>(sprites: readonly T[], previous: ReadonlyMap<number, number>): Map<number, number> {
   const sorted = sprites.slice().sort((left, right) => right.subpriority - left.subpriority || left.y - right.y
     || (previous.get(left.order) ?? -1 - left.order) - (previous.get(right.order) ?? -1 - right.order));
   return new Map(sorted.map((sprite, position) => [sprite.order, position] as const));

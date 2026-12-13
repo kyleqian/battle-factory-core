@@ -15,7 +15,9 @@ const { labBackedStage } = (await import(/* @vite-ignore */ appTracePath)) as {
 
 const MOVES: readonly { name: string; ids: readonly number[]; rows: number; seeds: Readonly<Record<"player" | "opp", number>> }[] = [
   { name: "sacredfire", ids: [149, 150, 145, 139, 13], rows: 12, seeds: { player: 21, opp: 21 } },
+  { name: "blastburn", ids: [149, 145, 139, 13], rows: 6, seeds: { player: 532, opp: 126 } },
 ];
+// Blast Burn: SE 149, 145 x2, the move's own hit 13, then the foe's (Lv45 Snorlax, slower) Tackle 139 / 13 and both prints at +0 on both sides; the player lab's recharge-turn rows after the Tackle (BattleScript_MoveUsedMustRecharge print and later) are 2 rows early and not pinned.
 // Sacred Fire: SE 149 x5, 150 x3, 145, the move's own hit 13, then the foe's (Lv45) Tackle 139 / 13; shape-A class, idle lead 7, no body tail needed: all twelve SE rows and both prints are +0 on both sides (labCompare.sh --match-damage --max-seed 2047, seed 21).
 
 function engineRows(lab: string, ids: readonly number[], seed: number): string[] {
