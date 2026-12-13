@@ -268,6 +268,10 @@ class RomMenuReadyTest(unittest.TestCase):
         for state, menu in ((10, None), (4, None), (5, "draft.yesno")):
             self.assertEqual((self.rom([(0x200, state)]).menu() or (None,))[0], menu, state)
 
+    def test_the_summary_is_a_menu_from_its_main_callback_and_a_finished_fade(self):
+        for cb2, active, menu in ((0x999, 0, None), (0x100, 1 << 31, None), (0x100, 0, "summary")):
+            self.assertEqual((self.rom([(0x202, 0)], [(4, active)], cb2=cb2).menu() or (None,))[0], menu, (cb2, active))
+
 
 class M4aRestartTest(unittest.TestCase):
     """Rollout's SE_M_HEADBUTT is started again on 10 frames in a row; the frame-end m4a RAM of frames 2-10 is the same."""

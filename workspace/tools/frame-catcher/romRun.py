@@ -51,8 +51,11 @@ RENTAL_MON_SIZE, TASK_SIZE, TASK_COUNT = 12, 40, 16
 # sps1: a menu task is alive before its screen takes input. The draft / swap YES/NO task runs STATE_YESNO_SHOW_MONS (draft only), then
 # STATE_YESNO_SHOW(_OPTIONS), which resets yesNoCursorPos to 0 and draws the box, and takes keys from STATE_YESNO_HANDLE_INPUT (data[0] == 5)
 # on; before that its cursor byte is stale (fcs2 t9047: the driver steered a cursor that was never shown, and its last steer's sound
-# swallowed the ROM's real A).
-YESNO_HANDLE_INPUT_STATE, TASK_DATA0 = 5, 8
+# swallowed the ROM's real A). The summary's Task_HandleInput is created at init state 22 but runs only under the summary's MainCB2, and
+# takes keys once !gPaletteFade.active (pokemon_summary_screen.c; the open fade begins at init state 24, so the fade flag alone is 0 for a
+# few frames before it): the first input is up to 63 frames after the A, and SpriteCB_Pokemon plays the cry on the same condition (fcs3
+# t9605: the ROM's B from its early anchor landed on the first input frame and suppressed the cry the engine played).
+YESNO_HANDLE_INPUT_STATE, TASK_DATA0, PALETTE_FADE_ACTIVE_WORD, PALETTE_FADE_ACTIVE_BIT = 5, 8, 4, 31
 # struct FactorySelectScreen / FactorySwapScreen fields (battle_factory_screen.c:102-159; tools/audio/romRoundDriver.py has the same)
 SELECT_MENU_CURSOR, SELECT_CURSOR, SELECT_YESNO_CURSOR = 0, 3, 7
 SWAP_MENU_CURSOR, SWAP_CURSOR, SWAP_YESNO_CURSOR = 0, 3, 22
@@ -61,7 +64,7 @@ SPECIES_INFO_SIZE, SPECIES_GENDER_RATIO, SPECIES_ABILITY_2 = 28, 0x10, 0x17  # s
 
 FUNCS = {  # name -> object file of the copy we want (None = the only one)
     "HandleInputChooseAction": "src/battle_controller_player.o", "HandleInputChooseMove": "src/battle_controller_player.o",
-    "HandleMoveSwitching": "src/battle_controller_player.o",
+    "HandleMoveSwitching": "src/battle_controller_player.o", "MainCB2": "src/pokemon_summary_screen.o",
     "BattleMainCB2": None, "HandleTurnActionSelectionState": None, "TryDoEventsBeforeFirstTurn": None,
     "Task_BattleTransition": "src/battle_transition.o", "GetSpecialBattleTransition": None, "FillFactoryTrainerParty": None,
     "Task_StartBattleAfterTransition": None, "Random": None,
@@ -345,6 +348,9 @@ class Rom:
         """False while the menu's task is alive but its screen does not take input yet (see YESNO_HANDLE_INPUT_STATE)."""
         if kind in ("draft.yesno", "swap.yesno"):
             return self.task_state(func) == YESNO_HANDLE_INPUT_STATE
+        if kind == "summary":
+            fading = (self.u32(self.s["gPaletteFade"] + PALETTE_FADE_ACTIVE_WORD) >> PALETTE_FADE_ACTIVE_BIT) & 1  # bit 31 of the word at +4
+            return self.cb2() == self.f["MainCB2"] and not fading
         return True
 
     def live_tasks(self):
