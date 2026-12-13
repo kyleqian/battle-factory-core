@@ -18,6 +18,12 @@ declare module "virtual:pokebench-anim-asset-files" {
   export default files;
 }
 
+// ldt1: tools/build/deferredData.ts. Path under src/ -> loader of the deferred JSON file in a library build; null elsewhere.
+declare module "virtual:pokebench-deferred-loaders" {
+  const loaders: Readonly<Record<string, () => Promise<{ default: object }>>> | null;
+  export default loaders;
+}
+
 // dl3: injected by the vite configs. SPRITE_FILES: the picture files exist (any build). SPRITE_FULL: the full-table chunk is bundled
 // (the app build and the dev server, not the library build).
 declare const __POKEBENCH_SPRITE_FILES__: boolean | undefined;

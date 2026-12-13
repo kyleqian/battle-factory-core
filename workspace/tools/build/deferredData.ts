@@ -1,0 +1,111 @@
+// ldt1: the generated JSON the browser library does not load before `ready` (docs/ldt1-phone-load-time.md). Each file below is read only once a
+// battle-side screen is up (prebattle entry onward), never at import and never in the draft: tools/perf/deferredReadProbe.mjs logs the first read
+// of every src JSON per play stage, and a file is listed when all its observed reads were in those later stages (plus the battle-only art no probe
+// run reached: battle-anim-*, menu-*, party-menu-*). In a library build the plugin below replaces each import of one of these with a lazy stub
+// (src/engine/deferredData.ts) and moves the files into one `deferred-data` chunk the lib fetches right after `ready`.
+// Paths are relative to src/.
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+export const DEFERRED_JSON: readonly string[] = [
+  "assets/gen/action-box.json",
+  "assets/gen/battle-anim-apx222.json",
+  "assets/gen/battle-anim-cutting-slice.json",
+  "assets/gen/battle-anim-fire-plume.json",
+  "assets/gen/battle-anim-fly-ball.json",
+  "assets/gen/battle-anim-ghost-bg.json",
+  "assets/gen/battle-anim-hands-and-feet.json",
+  "assets/gen/battle-anim-hitsplat.json",
+  "assets/gen/battle-anim-ice-cube.json",
+  "assets/gen/battle-anim-item-heal.json",
+  "assets/gen/battle-anim-leer.json",
+  "assets/gen/battle-anim-lick.json",
+  "assets/gen/battle-anim-lightning.json",
+  "assets/gen/battle-anim-movement-waves.json",
+  "assets/gen/battle-anim-mud-sand.json",
+  "assets/gen/battle-anim-particles.json",
+  "assets/gen/battle-anim-psychic-bg.json",
+  "assets/gen/battle-anim-rocks.json",
+  "assets/gen/battle-anim-slash-slice.json",
+  "assets/gen/battle-anim-small-ember.json",
+  "assets/gen/battle-anim-spark-2.json",
+  "assets/gen/battle-anim-spark.json",
+  "assets/gen/battle-anim-sweat-drop.json",
+  "assets/gen/battle-anim-sword.json",
+  "assets/gen/battle-anim-white-feather.json",
+  "assets/gen/battle-interface-ball-display.json",
+  "assets/gen/battle-pic-geometry.json",
+  "assets/gen/battle-room-npcs.json",
+  "assets/gen/battle-room-tileset.json",
+  "assets/gen/battle-sprite-palettes.json",
+  "assets/gen/battle-transition-frontier-logo.json",
+  "assets/gen/battle-yesno-frame.json",
+  "assets/gen/factory-terminal-down-arrow.json",
+  "assets/gen/menu-healthbox-player.json",
+  "assets/gen/menu-idle-base.json",
+  "assets/gen/menu-idle-blank.json",
+  "assets/gen/menu-idle-healthbox-bounce.json",
+  "assets/gen/menu-idle-onix-bounce.json",
+  "assets/gen/party-menu-chrome.json",
+  "assets/gen/party-menu-content.json",
+  "assets/gen/party-menu-gender-glyphs.json",
+  "assets/gen/party-menu-held-item.json",
+  "assets/gen/party-menu-pokeball.json",
+  "assets/gen/party-menu-source.json",
+  "assets/gen/party-menu-sprite-coords.json",
+  "assets/gen/party-menu-status-overlay-magby.json",
+  "assets/gen/party-menu-status-overlay.json",
+  "assets/gen/party-mon-icons.json",
+  "data/gen/anim-sound-timing.json",
+  "data/gen/dt60-mon-anim-data3.json",
+  "data/gen/enemy-mon-elevations.json",
+  "data/gen/font-narrow.json",
+  "data/gen/mon-pic-coords.json",
+];
+
+export const DEFERRED_LOADERS_MODULE = "virtual:pokebench-deferred-loaders";
+const LOADERS_RESOLVED = `\0${DEFERRED_LOADERS_MODULE}`;
+const STUB_PREFIX = "\0pokebench-deferred:";
+// The stub id must not end in `.json`, or vite's JSON plugin would try to parse it.
+const STUB_SUFFIX = ".js";
+/** The query that names the real JSON module the loaders import (manualChunks sends it to `deferred-data`). */
+export const DEFERRED_REAL_QUERY = "?deferred-real";
+
+function isArrayFile(root: string, rel: string): boolean {
+  return readFileSync(resolve(root, "src", rel), "utf8").trimStart().startsWith("[");
+}
+
+// Structurally typed, like monPicFilesPlugin: vitest's vite and the app's vite are two versions.
+/** `enabled` only in the library build; elsewhere the loaders module is `null` and every JSON import stays a plain import. */
+export function deferredDataPlugin(options: { enabled: boolean; root?: string }) {
+  const root = resolve(options.root ?? ".");
+  const srcRoot = `${resolve(root, "src")}/`;
+  const listed = new Set(DEFERRED_JSON);
+  return {
+    name: "pokebench-deferred-data",
+    enforce: "pre" as const,
+    resolveId(source: string, importer: string | undefined) {
+      if (source === DEFERRED_LOADERS_MODULE) return LOADERS_RESOLVED;
+      if (!options.enabled) return null;
+      if (source.endsWith(DEFERRED_REAL_QUERY)) {
+        const path = source.slice(0, -DEFERRED_REAL_QUERY.length);
+        return `${path.startsWith("/src/") ? resolve(root, path.slice(1)) : path}${DEFERRED_REAL_QUERY}`;
+      }
+      if (importer === undefined || importer.startsWith("\0") || !source.endsWith(".json") || !source.startsWith(".")) return null;
+      const absolute = resolve(importer.replace(/\?.*$/, ""), "..", source).replaceAll("\\", "/");
+      if (!absolute.startsWith(srcRoot)) return null;
+      const rel = absolute.slice(srcRoot.length);
+      return listed.has(rel) ? `${STUB_PREFIX}${rel}${STUB_SUFFIX}` : null;
+    },
+    load(id: string) {
+      if (id === LOADERS_RESOLVED) {
+        if (!options.enabled) return "export default null;";
+        const entries = DEFERRED_JSON.map((rel) => `${JSON.stringify(rel)}: () => import(${JSON.stringify(`/src/${rel}${DEFERRED_REAL_QUERY}`)})`);
+        return `export default {\n${entries.join(",\n")}\n};`;
+      }
+      if (!id.startsWith(STUB_PREFIX)) return null;
+      const rel = id.slice(STUB_PREFIX.length, -STUB_SUFFIX.length);
+      return `import { deferredJson } from "/src/engine/deferredData.ts";\nexport default deferredJson(${JSON.stringify(rel)}, ${isArrayFile(root, rel)});`;
+    },
+  };
+}

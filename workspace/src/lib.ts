@@ -10,6 +10,9 @@ import { activeMonPicSpriteStore, createMonPicSpriteStore, sharedMonPicSpriteSto
 import { AnimAssetPending, installAnimAssets, installedAnimAssets } from "./engine/animAssets.ts";
 import { neededAnimAssets } from "./engine/animAssetNeeds.ts";
 import { activeAnimAssetStore, createAnimAssetStore, sharedAnimAssetStore, type AnimAssetStore } from "./engine/animAssetStore.ts";
+import { DeferredDataPending, installDeferredData, installedDeferredData } from "./engine/deferredData.ts";
+import { activeDeferredDataStore, createDeferredDataStore, sharedDeferredDataStore, type DeferredDataStore } from "./engine/deferredDataStore.ts";
+import { battleDataNeeded } from "./engine/battleDataNeeds.ts";
 import animAssetMoves from "./assets/gen/anim-asset-moves.json" with { type: "json" };
 import { render, SCREEN_HEIGHT, SCREEN_WIDTH } from "./engine/core.ts";
 import type { FactoryAudioState, FactoryEvent, FactoryGame, FactoryGameOptions, TraceSegment } from "./factoryContract.ts";
@@ -81,6 +84,21 @@ async function openAnimAssetStore(spriteBase: string | undefined): Promise<AnimA
         const response = await fetch(url);
         if (!response.ok) throw new Error(`${response.status} for ${url}`);
         return response.text();
+      },
+    }),
+  );
+}
+
+// ldt1: the JSON that only the battle side reads (tools/build/deferredData.ts) is one chunk, fetched right after `ready`. Absent (undefined) in a
+// build without it: the dev server, vitest and the app build keep every JSON import plain.
+async function openDeferredDataStore(): Promise<DeferredDataStore | undefined> {
+  const loaders = (await import("virtual:pokebench-deferred-loaders")).default;
+  if (loaders === null) return undefined;
+  return sharedDeferredDataStore(() =>
+    createDeferredDataStore({
+      load: async () => {
+        const entries = await Promise.all(Object.entries(loaders).map(async ([file, load]) => [file, (await load()).default] as const));
+        return Object.fromEntries(entries);
       },
     }),
   );
@@ -167,6 +185,8 @@ export function mountFactoryGameInternal(options: MountInternalOptions): Factory
   // dl4: the same for the move-animation asset files (Scene ON only; Scene OFF names none).
   let animStore: AnimAssetStore | undefined = activeAnimAssetStore(installedAnimAssets());
   const extraAnim = new Set<string>();
+  // ldt1: the battle side's JSON. The draft runs without it; the first tick of anything past the draft waits for it (hold), the same way a tick waits for a picture.
+  let deferred: DeferredDataStore | undefined = activeDeferredDataStore(installedDeferredData());
   function animWanted(): Set<string> {
     const wanted = neededAnimAssets(session.state, animAssetMoves, animStore!.has);
     for (const name of extraAnim) wanted.add(name);
@@ -180,6 +200,10 @@ export function mountFactoryGameInternal(options: MountInternalOptions): Factory
       if (store.pending(wanted).length > 0) ready = false;
     }
     if (animStore !== undefined && animStore.pending(animWanted()).length > 0) ready = false;
+    if (deferred !== undefined && !deferred.loaded && battleDataNeeded(session.state)) {
+      deferred.start();
+      ready = false;
+    }
     return ready;
   }
   const preparePixels = async (): Promise<void> => {
@@ -189,10 +213,10 @@ export function mountFactoryGameInternal(options: MountInternalOptions): Factory
         await import("./engine/monPicPixelsInstall.ts").then((module) => module.installBundledMonPicPixels());
         return;
       }
-      store = await openSpriteStore(options.spriteBase);
+      [store, animStore, deferred] = await Promise.all([openSpriteStore(options.spriteBase), openAnimAssetStore(options.spriteBase), openDeferredDataStore()]);
       installMonPicPixels(store.tables);
-      animStore = await openAnimAssetStore(options.spriteBase);
       installAnimAssets(animStore.source);
+      if (deferred !== undefined) installDeferredData(deferred.source);
     }
     if (store !== undefined) {
       const wanted = neededMonPics(session.state, store.has);
@@ -222,6 +246,8 @@ export function mountFactoryGameInternal(options: MountInternalOptions): Factory
   let audio: AudioPlayer | null = null;
   let audioLoading = false;
   let audioFailed = false;
+  // ldt1: the player and its sound data load after `ready` (after the fast-forward on a resume), not before it; the sink collects events meanwhile.
+  let audioStartPending = options.audio !== undefined;
   // The tracker keeps the music state of the live frame (live ticks and the resume fast-forward); a player that starts late, or after a
   // fast-forward, is brought to that state by `restore` instead of waiting for the next music event. It is always attached: write-only.
   const music = new MusicTracker(initialMusicEvents(options.start));
@@ -243,6 +269,7 @@ export function mountFactoryGameInternal(options: MountInternalOptions): Factory
     }
   }
   function loadAudio(): void {
+    audioStartPending = false;
     if (audio || audioLoading || audioFailed || destroyed) return;
     audioLoading = true;
     void import("./audio/player.ts").then(
@@ -270,7 +297,9 @@ export function mountFactoryGameInternal(options: MountInternalOptions): Factory
   /** Renders and presents the frame; false (nothing presented) when it read an animation asset that has not arrived, even if the renderer swallowed the throw. */
   function drawFrame(): boolean {
     animStore?.takeMissed(); // reads while pending outside a draw (a swallowed tick-side read) must not hold this frame
+    deferred?.takeMissed();
     const pixels = render(session.state);
+    if (deferred?.takeMissed()) return false;
     if (animStore !== undefined) {
       const missed = animStore.takeMissed();
       if (missed.length > 0) {
@@ -296,6 +325,10 @@ export function mountFactoryGameInternal(options: MountInternalOptions): Factory
       if (error instanceof MonPicPending && store !== undefined) {
         extraWanted.add(error.species);
         store.pending([error.species]);
+        return false;
+      }
+      if (error instanceof DeferredDataPending && deferred !== undefined) {
+        deferred.start();
         return false;
       }
       if (error instanceof AnimAssetPending && animStore !== undefined) {
@@ -378,6 +411,7 @@ export function mountFactoryGameInternal(options: MountInternalOptions): Factory
     }
     session.preloadTrace(resuming.segments);
     resuming = null;
+    if (audioStartPending) loadAudio(); // a resumed mount starts its audio when the fast-forward ends (the BGM position is known by then)
     audio?.restore(speed === 1 ? music.events() : [], session.frame);
     prefetchBattleSounds();
     return true;
@@ -385,10 +419,15 @@ export function mountFactoryGameInternal(options: MountInternalOptions): Factory
 
   function loop(time: number): void {
     if (destroyed || crashed) return;
-    const failure = store?.failure ?? animStore?.failure;
+    const failure = store?.failure ?? animStore?.failure ?? deferred?.failure;
     if (failure) {
       failPictures(failure);
       return;
+    }
+    if (resuming && deferred !== undefined && !deferred.loaded) {
+      // A resume replays ticks without the per-tick hold and may end anywhere: it needs the battle side's data before the first one.
+      deferred.start();
+      return hold(time);
     }
     if (resuming) {
       try {
@@ -408,6 +447,9 @@ export function mountFactoryGameInternal(options: MountInternalOptions): Factory
     if (!readySent) {
       readySent = true;
       emit({ type: "ready", frame: session.frame });
+      // ldt1: prefetch the battle side's data and load the audio now; the draft is still ahead.
+      deferred?.start();
+      if (audioStartPending) loadAudio();
       // rc1: a resume that ended inside a result hold reported nothing on the way (the fast-forward is silent): say it now.
       const screen = session.resultScreen();
       if (screen !== null) emit({ type: "result-screen", ...screen, frame: session.frame });
@@ -463,7 +505,6 @@ export function mountFactoryGameInternal(options: MountInternalOptions): Factory
       },
     );
   }
-  if (options.audio) loadAudio();
 
   return {
     get engine() {
@@ -496,7 +537,7 @@ export function mountFactoryGameInternal(options: MountInternalOptions): Factory
       return {
         enabled: audioWanted.enabled,
         volume: audioWanted.volume,
-        state: audio ? audio.state() : audioFailed ? "unsupported" : audioLoading ? "loading" : "off",
+        state: audio ? audio.state() : audioFailed ? "unsupported" : audioLoading || audioStartPending ? "loading" : "off",
       };
     },
     setSpeed(value) {

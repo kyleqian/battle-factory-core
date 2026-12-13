@@ -2,6 +2,7 @@ import { execSync } from "node:child_process";
 import { availableParallelism } from "node:os";
 import { defineConfig, configDefaults } from "vitest/config";
 import { computeEngineBuild, ENGINE_BUILD_DEFINE } from "./tools/build/engineBuild.ts";
+import { deferredDataPlugin, DEFERRED_REAL_QUERY } from "./tools/build/deferredData.ts";
 import { monPicFilesPlugin } from "./tools/build/monPicFiles.ts";
 
 // How many OTHER vitest runs are live right now.
@@ -80,6 +81,7 @@ export function buildStamp(): string {
 // JSON is grouped into named chunks, each well under 20 MB. Shared by the app
 // build and the library build (vite.lib.config.ts).
 export function manualChunks(id: string): string | undefined {
+  if (id.endsWith(DEFERRED_REAL_QUERY)) return "deferred-data"; // ldt1: the library's after-`ready` JSON (tools/build/deferredData.ts), one dynamically imported chunk
   if (!id.endsWith(".json")) return undefined;
   const at = id.indexOf("/src/");
   if (at === -1) return undefined;
@@ -122,7 +124,7 @@ export default defineConfig(async ({ command, mode }) => ({
     __POKEBENCH_SPRITE_FILES__: JSON.stringify(command === "build"),
     __POKEBENCH_SPRITE_FULL__: "true",
   },
-  plugins: [monPicFilesPlugin()],
+  plugins: [monPicFilesPlugin(), deferredDataPlugin({ enabled: false })],
   build: {
     outDir: "dist",
     target: "es2022",
