@@ -37,7 +37,12 @@ function installFakes(): void {
     fetched.push(String(url));
     return { ok: true, arrayBuffer: async () => new ArrayBuffer(8) };
   };
-  g.requestAnimationFrame = () => 0;
+  // ldt1: the audio starts at `ready`, which the loop's first frame emits: run exactly that one frame (time 0, no tick).
+  let frames = 0;
+  g.requestAnimationFrame = (callback: (time: number) => void) => {
+    if (frames++ === 0) setTimeout(() => callback(0), 0);
+    return 0;
+  };
   g.cancelAnimationFrame = () => undefined;
 }
 const canvas = (): HTMLCanvasElement => {
