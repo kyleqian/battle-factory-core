@@ -450,11 +450,12 @@ arrive, with a Tier-1 pin.
 `HandleWishPerishSongOnTurnEnd` (`battle_util.c:1785-1888`) `return TRUE`s after
 each Future Sight/Perish Song script and re-enters via `BattleTurnPassed`,
 so a second delayed KO in the same turn takes its own `HandleFaintedMonActions`
-round-trip; the port runs the remaining battlers inline. Equivalent now that
-the `wishPerishSongState`/`wishPerishSongBattlerId` cursor persists
-(`tests/endTurnResumeCursorIssue102.test.ts`), and unreachable in singles
-(one delayed hit per side per turn) — pin it when doubles arrive.
-
+round-trip; the port runs the remaining battlers inline.
+**2026-12-13 (prs1, `docs/prs1-double-perish-faint.md`):** the "unreachable in singles" premise was wrong: two Perish Song
+faints in one end turn happen in singles (score9 T2E seed 643). 16 ROM labs (win / loss / draw / both continue, both turn
+orders, both scenes): outcome, faint / send-in order and sounds already match the ROM; prs1 fixed the presentation rows (second
+count print, the no-recall loss slide). Open: only the doubles-era structure itself (two delayed hits on one side) and prs1's
+"Left open" rows (a-ff victory BGM -11, b-pf second faint print +30).
 
 ## #71 — Send-out intro animations: banked front reducers are not wired into the live send-out seam; main-lane share of the dispatcher work
 
