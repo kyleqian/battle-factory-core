@@ -873,4 +873,21 @@ function writeJson(path: string, data: unknown): void {
   });
 }
 
+// --- WEATHER_BALL's ball sheet ----------------------------------------------
+//
+// weather_ball.png: 32x32px = 4x4 tiles (ANIM_TAG_WEATHER_BALL, src/graphics.c:1065-1066), the 32x32 OBJ of gWeatherBallUp / NormalDown.
+{
+  const image = decodeIndexedPng(join(REF, "graphics", "battle_anims", "sprites", "weather_ball.png"));
+  const { columns, rows, tiles } = sliceTiles(image);
+  if (columns !== 4 || rows !== 4) {
+    throw new Error(`weather_ball.png: expected 4x4 tiles, got ${columns}x${rows}`);
+  }
+  writeJson(join(ASSETS_GEN, "battle-anim-weather-ball.json"), {
+    source: "graphics/battle_anims/sprites/weather_ball.png (src/graphics.c:1065-1066, ANIM_TAG_WEATHER_BALL)",
+    tileset: { columns, rows, tiles: tiles.map((tile) => [...tile.pixels]) },
+    palette: image.palette,
+    oam: { shape: "32x32", size: "32x32", affine: false },
+  });
+}
+
 console.log("extraction complete");

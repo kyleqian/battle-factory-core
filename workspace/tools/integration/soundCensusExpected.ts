@@ -3,6 +3,7 @@
 // Out: { "move,turn,attacker,target": { rows: [[offset from script frame 0, kind, id, pan, task 0|1]...], gated, ends } | null } using the table's own variant walk (moveAnimOpRows
 // with the request's attacker / target sides), independently of the age clock emitMoveAnimSounds runs on. Frame of a row = (frame of body age 0) + 8 + offset (1 + 7, moveAnimSounds.ts).
 import { powderSnowLastParticleAge } from "../../src/animation/powderSnow.ts";
+import { weatherBallBlendAge } from "../../src/animation/weatherBall.ts";
 import { readFileSync, writeFileSync } from "node:fs";
 import timing from "../../src/data/gen/anim-sound-timing.json" with { type: "json" };
 import { moveAnimOpRows, STATUS_ANIMATION_SCRIPT_AGE, variantOf, type TimedOp } from "../../src/engine/moveAnimSounds.ts";
@@ -81,6 +82,7 @@ for (const [move, turn, attacker, target, pic, counter, dim] of keys) {
     powderSnowLast: move === 181 && pic
       ? powderSnowLastParticleAge({ x: side === 0 ? 72 : 176, y: side === 0 ? playerY! : opponentY! }, { x: side === 0 ? 176 : 72, y: side === 0 ? opponentY! : playerY! }, side === 0 ? 1 : -1)
       : undefined,
+    weatherBallBlend: move === 311 && pic ? weatherBallBlendAge({ x: side === 0 ? 72 : 176, y: side === 0 ? playerY! : opponentY! }, side === 0 ? 1 : -1) : undefined,
   });
   for (const op of variantOps) {
     for (const row of moveAnimOpRows(op, context)) rows.push([op.frame + row.offset, row.emission.kind, row.emission.id, row.emission.pan, row.task === true ? 1 : 0]);

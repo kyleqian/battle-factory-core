@@ -712,6 +712,7 @@ import { ARM_THRUST_PLAYER_MATRIX } from "../animation/armThrust.ts";
 import { VITAL_THROW_HITSPLAT_MATRIX } from "../animation/vitalThrow.ts";
 import battleAnimHandsAndFeetAsset from "../assets/gen/battle-anim-hands-and-feet.json" with { type: "json" };
 import battleAnimIceCrystalsAsset from "../assets/gen/battle-anim-ice-crystals.json" with { type: "json" };
+import battleAnimWeatherBallAsset from "../assets/gen/battle-anim-weather-ball.json" with { type: "json" };
 import battleAnimIceCubeAsset from "../assets/gen/battle-anim-ice-cube.json" with { type: "json" };
 import battleAnimLightningAsset from "../assets/gen/battle-anim-lightning.json" with { type: "json" };
 import battleAnimSpark2Asset from "../assets/gen/battle-anim-spark-2.json" with { type: "json" };
@@ -1248,6 +1249,7 @@ import {
   sceneOnSplashView,
   sceneOnVoltTackleView,
   sceneOnPowderSnowView,
+  sceneOnWeatherBallView,
   sceneOnAeroblastView,
   sceneOnLeechLifeView,
   sceneOnFrenzyPlantView,
@@ -2821,6 +2823,7 @@ const battleAnimFirePlume = battleAnimFirePlumeAsset as { tileset: Tileset; pale
 const battleAnimHandsAndFeet = battleAnimHandsAndFeetAsset as { tileset: Tileset; palette: RgbColor[] };
 const batonPassArt = batonPassAsset as { pokeball: { tileset: Tileset; palette: RgbColor[] } };
 const battleAnimIceCrystals = battleAnimIceCrystalsAsset as { tileset: Tileset; palette: RgbColor[] };
+const battleAnimWeatherBall = battleAnimWeatherBallAsset as { tileset: Tileset; palette: RgbColor[] };
 const battleAnimIceCube = battleAnimIceCubeAsset as {
   palette: RgbColor[];
   pieces: readonly {
@@ -56560,6 +56563,42 @@ export function renderSceneOnMovePresentation(
     drawBattler(view.attacker, attackerArt, attackerIdle);
     drawSnowballs();
     drawCrystals();
+    return;
+  }
+
+  if (state.config.move === "WEATHER_BALL") {
+    // wbl1: live-field only (METRONOME-only body; no staged acceptance pair).
+    if (!liveField) throw new Error("WEATHER_BALL is a live-field presentation");
+    const view = sceneOnWeatherBallView(state);
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const idleOf = (b: typeof view.attacker) => b.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(b) : { x2: 0, y2: 0 };
+    const attackerIdle = idleOf(view.attacker);
+    const targetIdle = idleOf(view.target);
+    const white = { r: 255, g: 255, b: 255 };
+    const blendY = view.whiteBlend ? 10 : 0;
+    drawExtractedTileBg(fb, {
+      tileset: battleBg.static.tileset,
+      tilemap: battleBg.static.tilemap,
+      subpalettes: battleBg.palette.map((palette) => blendPaletteToward(palette, white, blendY)),
+    });
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    const drawBattler = (battler: typeof view.attacker, art: typeof attackerArt, x2: number, y2: number): void => {
+      drawSpriteSheet(fb, art.tileset, blendPaletteToward(art.palette, white, blendY), battler.geometry.spriteCorner.x + x2, battler.geometry.spriteCorner.y + y2);
+    };
+    drawBattler(view.target, targetArt, view.targetY2 === null ? targetIdle.x2 : 0, view.targetY2 ?? targetIdle.y2);
+    drawBattler(view.attacker, attackerArt, attackerIdle.x2, attackerIdle.y2 + view.attackerY2);
+    for (const ball of [view.ballUp, view.ballDown]) {
+      if (ball) drawSpriteSheet(fb, battleAnimWeatherBall.tileset, battleAnimWeatherBall.palette, ball.x - 16, ball.y - 16);
+    }
+    if (view.hitsplat) {
+      drawSpriteSheetAffineRotate(
+        fb, battleAnimHitsplat.tileset, battleAnimHitsplat.palette, view.hitsplat.x, view.hitsplat.y, 372, 0, 0, 372, undefined, false,
+      );
+    }
     return;
   }
 

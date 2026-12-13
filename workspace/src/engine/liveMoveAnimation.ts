@@ -1,4 +1,5 @@
 import { powderSnowWindowRows } from "../animation/powderSnow.ts";
+import { weatherBallImplemented, weatherBallWindowRows } from "../animation/weatherBall.ts";
 import monPicCoordsData from "../data/gen/mon-pic-coords.json" with { type: "json" };
 import monAnimData3 from "../data/gen/dt60-mon-anim-data3.json" with { type: "json" };
 import sendOutAnimSelectorTables from "../data/gen/send-out-anim-selector-tables.json" with { type: "json" };
@@ -6,7 +7,7 @@ import type { LiveMovePaletteInput } from "./liveMoveAnimationPalette.ts";
 import { prepareLiveMoveSpriteAllocator, type LiveMoveSpriteAllocatorInput, type LiveMoveSpriteOrderInput } from "./liveMoveSpriteAllocator.ts";
 import { createKnownEntrySpriteAllocatorProvider } from "./knownEntrySpriteAllocator.ts";
 import { liveSubstituteSwapApplies, liveSubstituteSwapProven, substituteSwapBodyField, substituteSwapBodyFraming, substituteSwapCompositeDuration } from "./liveSubstituteSwap.ts";
-import type { BattleMoveAnimationRequest } from "./battleMoveAnimation.ts";
+import { battleAnimWeatherOf, type BattleMoveAnimationRequest } from "./battleMoveAnimation.ts";
 import { LIVE_MOVE_APPROXIMATE_POLICY, liveMoveReasonIsApproximate, type LiveMoveDeclineReason } from "./liveMovePlayback.ts";
 import { recordContainedPresentationError } from "./presentationContainment.ts";
 import { battleCommandFieldSpeciesSpriteOrigin, battleCommandFieldSpriteOrigin, createBattleCommandFieldArtView } from "./battleCommandFieldArt.ts";
@@ -324,6 +325,8 @@ export const LIVE_MOVE_ANIMATION_IDS = Object.freeze([
   344,
   // mtr18: Powder Snow 181 (blend, fourteen snowballs, ice crystal hits; METRONOME-only, outside the Factory catalogue).
   181,
+  // wbl1: Weather Ball 311 (dip, rising ball, white blend, then the body AnimTask_GetWeather picks from the request's weather; only the implemented kinds are live; METRONOME-only, outside the Factory catalogue).
+  311,
   // mtr17: Aeroblast 177 (the sky BG fade, twenty crescent pairs, the target shake and the hitsplat; METRONOME-only, outside the Factory catalogue).
   177,
   // mtr17: LeechLife 141 (the needle onto the target, then Absorb's hitsplat, shake, orbs and healing stars under a black BG fade; METRONOME-only, outside the Factory catalogue).
@@ -1068,6 +1071,14 @@ function livePowderSnowDuration(field: BattleResolutionDisplayedField | undefine
   return powderSnowWindowRows(liveBattlerAnchors(side, art).picOffsetPoint, liveBattlerAnchors(side === "player" ? "opponent" : "player", art).picOffsetPoint, side === "player" ? 1 : -1);
 }
 
+/** wbl1: Weather Ball's window rows follow the rising ball's death row, which the attacker's pic Y moves (ROM labs wbl1). Without a field: the Onix / Surskit fixtures (165 / 142). */
+function liveWeatherBallDuration(request: BattleMoveAnimationRequest, field: BattleResolutionDisplayedField | undefined): number | null {
+  if (!weatherBallImplemented(battleAnimWeatherOf(request.weather))) return null;
+  const side = request.attacker === 0 ? "player" : "opponent";
+  if (field === undefined) return side === "player" ? 165 : 142;
+  return weatherBallWindowRows(liveBattlerAnchors(side, createBattleCommandFieldArtView(field)).picOffsetPoint, side === "player" ? 1 : -1);
+}
+
 /** Free OBJ slots over the known-entry in-use set [0,1,2,6,8,60..63] (prep13 s1.2 launchSpriteSlots), ascending. */
 const KNOWN_ENTRY_FREE_SPRITE_SLOTS: readonly number[] = Object.freeze(
   Array.from({ length: 64 }, (_, slot) => slot).filter(slot => ![0, 1, 2, 6, 8, 60, 61, 62, 63].includes(slot)));
@@ -1490,6 +1501,7 @@ function liveMoveAnimationDurationOf(
     case 353: return 98; // dd1: Doom Desire use, window [A, E].
     case 96: return request.attacker === 0 ? 118 : 117; // mtr6: Meditate, window [S, E] after 2 idle lead rows.
     case 150: return 114; // mtr10: Splash, window [S, E] after 2 idle lead rows.
+    case 311: return liveWeatherBallDuration(request, field); // wbl1: Weather Ball, window [S, E] after 4 idle lead rows.
     case 181: return livePowderSnowDuration(field, request.attacker === 0 ? "player" : "opponent"); // mtr18: Powder Snow, window [S, E] after 9 idle lead rows.
     case 344: return request.attacker === 1 ? 274 : 273; // mtr17: VoltTackle, window [S, E] after 13 idle lead rows.
     case 177: return 209; // mtr17: Aeroblast, window [S, E] after 11 idle lead rows.
@@ -2611,6 +2623,7 @@ export function liveMoveAnimationPresentationProven(
     case 303: config = { move: "SLACK_OFF", attacker, target, fieldProfile, healCenter: attackerAnchors.picOffsetPoint, battlerHeight: attackerAnchors.pictureHeight }; break;
     case 150: config = { move: "SPLASH", attacker, target, fieldProfile, battlerHeight: attackerAnchors.pictureHeight }; break;
     case 344: config = { move: "VOLT_TACKLE", attacker, target, fieldProfile, spritePoint: attackerAnchors.picOffsetPoint, targetPoint: liveBattlerAnchors(target.geometry.side, art, battlerX2Input).picOffsetPoint }; break;
+    case 311: config = { move: "WEATHER_BALL", attacker, target, fieldProfile, weather: request.weather ?? 0, spritePoint: attackerAnchors.picOffsetPoint, targetPoint: liveBattlerAnchors(target.geometry.side, art, battlerX2Input).picOffsetPoint }; break;
     case 181: config = { move: "POWDER_SNOW", attacker, target, fieldProfile, spritePoint: attackerAnchors.picOffsetPoint, targetPoint: liveBattlerAnchors(target.geometry.side, art, battlerX2Input).picOffsetPoint }; break;
     case 177: config = { move: "AEROBLAST", attacker, target, fieldProfile, geometry: { attackerSide: attacker.geometry.side, attackerPoint: liveBattlerAnchors(attacker.geometry.side, art, battlerX2Input).picOffsetPoint, targetPoint: liveBattlerAnchors(target.geometry.side, art, battlerX2Input).picOffsetPoint, attackerSubpriority: attacker.geometry.side === "player" ? 30 : 40 } }; break;
     case 141: config = { move: "LEECH_LIFE", attacker, target, fieldProfile, geometry: { attackerSide: attacker.geometry.side, needleTarget: liveBattlerAnchors(target.geometry.side, art, battlerX2Input).picOffsetPoint, targetCenter: target.geometry.animationCenter, attackerCenter: liveBattlerAnchors(attacker.geometry.side, art, battlerX2Input).picOffsetPoint } }; break;
