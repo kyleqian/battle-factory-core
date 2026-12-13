@@ -44,6 +44,11 @@ describe("etk3: a win by an end-of-turn KO of the foe's last Pokemon", () => {
   // faint print is 1 frame late (the hit SE 13 is +1 upstream), so the engine's gap is 58 against the ROM's 59.
   const CASES: readonly (readonly [string, "on" | "off", number | undefined, number])[] = [
     ["etk3-fsight-off", "off", 4, 57], ["etk3-fsight-on", "on", 4, 58],
+    ["etk3-hail-off", "off", undefined, 57], ["etk3-hail-on", "on", undefined, 49],
+    ["etk3-perish-off", "off", undefined, 47], ["etk3-perish-on", "on", undefined, 47],
+    ["etk3-burn-off", "off", 0, 50], ["etk3-burn-on", "on", 0, 46],
+    // Wrap's tick kills through BattleScript_DoTurnDmg (k = 2, as burn). The ROM lab's print gap is 58: its last "fainted!" box released 8 frames later (press phase); release -> win is 20 rows in both.
+    ["etk3-wrap15s0-off", "off", 0, 50],
   ];
   for (const [lab, scene, seed, gap] of CASES) {
     it(`${lab}: faint print -> "Player defeated" ${gap} frames, the victory BGM 4 rows before it`, () => {

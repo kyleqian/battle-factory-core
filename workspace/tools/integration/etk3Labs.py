@@ -11,7 +11,7 @@ base = json.load(open(LAB / "wtl1-rain-player-on.json"))
 IV = {k: 31 for k in ("hp", "attack", "defense", "speed", "spAttack", "spDefense")}
 EV = {k: 0 for k in IV}
 RATTATA, SHEDINJA, VOLTORB = 19, 303, 100
-SPLASH, SEISMIC, HAIL, WISP, PERISH, FUTURE = 150, 69, 258, 261, 195, 248
+SPLASH, SEISMIC, HAIL, WISP, PERISH, FUTURE, WRAP = 150, 69, 258, 261, 195, 248, 35
 
 
 def mon(species, level, move, *rest):
@@ -33,6 +33,11 @@ CASES = {
 SEEDS = {"burn": 2}  # lab seed whose ROM accuracy rolls land every Will-O-Wisp on its first cast
 if __name__ == "__main__":
     for name in sys.argv[1:] or list(CASES):
+        if name.startswith("wrap"):  # wrap<L>[s<seed>]: player Wrap vs three Rattata L<L>; a trap tick that kills needs the hit to leave 1..maxHP/16
+            lv, _, sd = name[4:].partition("s")
+            CASES[name] = ([mon(RATTATA, 50, WRAP)] * 3, [mon(RATTATA, int(lv), SPLASH)] * 3)
+            PRESSES[name] = (300, 500)
+            if sd: SEEDS[name] = int(sd)
         plr, foe = CASES[name]
         for scene in ("on", "off"):
             lab = json.loads(json.dumps(base))
