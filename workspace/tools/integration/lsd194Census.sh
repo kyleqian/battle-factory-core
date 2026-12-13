@@ -7,7 +7,14 @@
 # The tree-ish `WORKTREE` (cln10) measures the UNCOMMITTED working tree: src/ tools/ package.json tsconfig.json (tracked and untracked-not-ignored) are snapshotted into a throwaway tree object through a temporary index
 # (the real index and HEAD are not touched), arm dir <root>/<scene>-wt-<short tree sha>. The tree sha is kept in <root>/worktree.tree so a resume re-uses it; rm that file to re-snapshot after further edits.
 #   sh tools/integration/lsd194Census.sh /tmp/cen WORKTREE:off HEAD:off
+# --budget SECONDS (or env LSD194_BUDGET; tlp4; the option wins), like tools/test/importers.sh run --budget: start no new job once that much wall time has passed since the job pool started (a running job is never cut; the first job of a call
+# always runs, so every call makes progress). Jobs left over: the call prints "BUDGET: ..." and exits 3 (not 1) = resume with the SAME command / root / LSD194_SPLIT / LSD194_SHARD_SEEDS; a finished part is never re-run, so several budgeted calls
+# give the same r<i>.jsonl as one uninterrupted call. A job that really failed (a "FAIL" line) still ends in exit 1. Usable from a 600 s tool call:
+#   until sh tools/integration/lsd194Census.sh --budget 480 /tmp/cen HEAD:off; [ $? -ne 3 ]; do :; done     (one call per loop turn; each call's output is its own)
 set -eu
+BUDGET=${LSD194_BUDGET:-}
+if [ "${1:-}" = --budget ]; then BUDGET=${2:-}; shift 2 || { echo "lsd194Census: --budget needs SECONDS" >&2; exit 2; }; fi
+case "$BUDGET" in ''|0) BUDGET="" ;; *[!0-9]*) echo "lsd194Census: --budget / LSD194_BUDGET must be a positive whole number of seconds (got '$BUDGET')" >&2; exit 2 ;; esac
 T=tools/integration
 ROOT=$1; shift
 # Final merge (always reached, including a pure-resume call with no jobs left): after the job pool drains, each shard whose parts p0..p(SPLIT-1) all exist is concatenated into r<i>.jsonl; if any shard in LSD194_SHARDS is still unmerged (a "FAIL" line above, or the call was killed before this point -- e.g. a tool timeout during xargs)
@@ -41,7 +48,7 @@ outdir() {
   R=$(resolve "${1%:*}"); S=${1##*:}
   if [ "${1%:*}" = WORKTREE ]; then echo "$ROOT/$S-wt-$(git rev-parse --short "$R")"; else echo "$ROOT/$S-$(git rev-parse --short "$R")"; fi
 }
-: > "$ROOT/jobs"
+: > "$ROOT/jobs"; rm -f "$ROOT/budget.skipped" "$ROOT/budget.ran" "$ROOT/fails"
 for arm in "$@"; do
   REV=$(resolve "${arm%:*}"); SCENE=${arm##*:}; OUT=$(outdir "$arm")
   if [ ! -d "$OUT/tree" ]; then
@@ -61,11 +68,12 @@ done
 SPLIT=${LSD194_SPLIT:-1}
 SEEDS=${LSD194_SHARD_SEEDS:-100}
 [ $((SEEDS % SPLIT)) = 0 ] || { echo "lsd194Census: LSD194_SHARD_SEEDS=$SEEDS is not divisible by LSD194_SPLIT=$SPLIT" >&2; exit 2; }
-export SPLIT SEEDS
+DEADLINE=""; [ -z "$BUDGET" ] || DEADLINE=$(($(date +%s) + BUDGET))
+export SPLIT SEEDS DEADLINE ROOT
 # An empty job list must skip xargs: GNU xargs still runs the command once with no arguments, exits 123, and set -e then aborted the script before the merge/cleanup below (the "final merge did not run" papercut).
-[ ! -s "$ROOT/jobs" ] || xargs -P "${LSD194_CENSUS_JOBS:-4}" -L 1 sh -c 'w=$((SEEDS / SPLIT)); a=$(($1 * SEEDS + $3 * w)); b=$((a + w - 1)); cd "$0/tree" && node --max-old-space-size=4096 \
+[ ! -s "$ROOT/jobs" ] || xargs -P "${LSD194_CENSUS_JOBS:-4}" -L 1 sh -c 'if [ -n "$DEADLINE" ] && [ "$(date +%s)" -ge "$DEADLINE" ] && [ -e "$ROOT/budget.ran" ]; then echo "$0 r$1 p$3" >> "$ROOT/budget.skipped"; exit 0; fi; : > "$ROOT/budget.ran"; w=$((SEEDS / SPLIT)); a=$(($1 * SEEDS + $3 * w)); b=$((a + w - 1)); cd "$0/tree" && node --max-old-space-size=4096 \
   --experimental-strip-types --no-warnings tools/integration/lsd194Census.ts --seeds=$a..$b --scene="$2" \
-  --out="$0/r$1.p$3.jsonl" > "$0/r$1.p$3.log" 2>&1 || echo "FAIL $0 r$1 p$3"' < "$ROOT/jobs"
+  --out="$0/r$1.p$3.jsonl" > "$0/r$1.p$3.log" 2>&1 || { echo "FAIL $0 r$1 p$3"; echo "$0 r$1 p$3" >> "$ROOT/fails"; }' < "$ROOT/jobs"
 MISSING=0
 for arm in "$@"; do
   SCENE=${arm##*:}; OUT=$(outdir "$arm")
@@ -79,6 +87,9 @@ for arm in "$@"; do
     fi
   done
 done
+if [ "$MISSING" != 0 ] && [ -s "$ROOT/budget.skipped" ] && [ ! -s "$ROOT/fails" ]; then
+  echo "BUDGET: $MISSING shard(s) unmerged, $(wc -l < "$ROOT/budget.skipped" | tr -d ' ') job(s) not started; rerun the same command (same root / LSD194_SPLIT / LSD194_SHARD_SEEDS) to resume" >&2; exit 3
+fi
 if [ "$MISSING" != 0 ]; then echo "INCOMPLETE: $MISSING shard(s) unmerged; trees kept; re-invoke with the same root/LSD194_SPLIT/LSD194_SHARD_SEEDS to resume" >&2; exit 1; fi
 if [ "${LSD194_FINAL:-0}" = 1 ]; then
   for arm in "$@"; do
