@@ -895,6 +895,7 @@ import { doomDesireAtDisplayAge, type DoomDesireState } from "./doomDesire.ts";
 import { constrictAtAge, CONSTRICT_IDLE_LEAD_ROWS, type ConstrictState } from "./constrict.ts";
 import { slackOffAtAge, type SlackOffState } from "./slackOff.ts";
 import { splashAtAge, type SplashState } from "./splash.ts";
+import { hydroCannonAtAge, type HydroCannonState } from "./hydroCannon.ts";
 import { blastBurnAtAge, type BlastBurnState } from "./blastBurn.ts";
 import { sacredFireAtAge, type SacredFireState } from "./sacredFire.ts";
 import { icicleSpearAtAge, ICICLE_SPEAR_IDLE_LEAD_ROWS, type IcicleSpearState } from "./icicleSpear.ts";
@@ -4580,6 +4581,15 @@ export interface SceneOnBlastBurnConfig {
   readonly geometry: import("./blastBurn.ts").BlastBurnGeometry;
 }
 
+/** mtr17: HydroCannon (308), a METRONOME-only body made live. */
+export interface SceneOnHydroCannonConfig {
+  readonly move: "HYDRO_CANNON";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+  readonly geometry: import("./hydroCannon.ts").HydroCannonGeometry;
+}
+
 /** mtr6: Vine Whip (22), a METRONOME-only body made live. */
 export interface SceneOnVineWhipConfig {
   readonly move: "VINE_WHIP";
@@ -5011,6 +5021,7 @@ export type SceneOnMoveConfig =
   | SceneOnChargeConfig
   | SceneOnSlackOffConfig
   | SceneOnSplashConfig
+  | SceneOnHydroCannonConfig
   | SceneOnBlastBurnConfig
   | SceneOnSacredFireConfig
   | SceneOnIcicleSpearConfig
@@ -6632,6 +6643,17 @@ export function sceneOnBlastBurnView(state: SceneOnMovePresentationState): Scene
   return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...blastBurnAtAge(state.age, state.config.geometry) };
 }
 
+export interface SceneOnHydroCannonView extends HydroCannonState {
+  readonly age: number;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+}
+
+export function sceneOnHydroCannonView(state: SceneOnMovePresentationState): SceneOnHydroCannonView {
+  if (state.config.move !== "HYDRO_CANNON") throw new Error(`expected HYDRO_CANNON presentation, got ${state.config.move}`);
+  return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...hydroCannonAtAge(state.age, state.config.geometry) };
+}
+
 export interface SceneOnVineWhipView extends VineWhipState {
   readonly age: number;
   readonly attacker: SceneOnPresentationBattler;
@@ -7589,6 +7611,7 @@ export function createSceneOnMovePresentation<
   | SceneOnChargeConfig
   | SceneOnSlackOffConfig
   | SceneOnSplashConfig
+  | SceneOnHydroCannonConfig
   | SceneOnBlastBurnConfig
   | SceneOnSacredFireConfig
   | SceneOnIcicleSpearConfig

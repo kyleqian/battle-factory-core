@@ -1243,6 +1243,7 @@ import {
   sceneOnAssistView,
   sceneOnSlackOffView,
   sceneOnSplashView,
+  sceneOnHydroCannonView,
   sceneOnBlastBurnView,
   sceneOnSacredFireView,
   sceneOnIcicleSpearView,
@@ -56285,6 +56286,62 @@ export function renderSceneOnMovePresentation(
             const backdrop = fb.slice();
             drawSpriteSheetAffineRotateBlendedOverFb(fb, backdrop, battleAnimHitsplat.tileset, battleAnimHitsplat.palette, sprite.x, sprite.y, 0x100, 0, 0, 0x100, 12, 8, false);
           },
+      });
+    }
+    entries.sort((left, right) => right.subpriority - left.subpriority || left.y - right.y || right.order - left.order);
+    for (const entry of entries) entry.draw();
+    return;
+  }
+
+  if (state.config.move === "HYDRO_CANNON") {
+    // mtr17: live-field only (METRONOME-only body; no staged acceptance pair).
+    if (!liveField) throw new Error("HYDRO_CANNON is a live-field presentation");
+    const view = sceneOnHydroCannonView(state);
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const idleOf = (b: typeof view.attacker) => b.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(b) : { x2: 0, y2: 0 };
+    const attackerIdle = idleOf(view.attacker);
+    const targetIdle = idleOf(view.target);
+    const invert = (palette: readonly RgbColor[]): RgbColor[] => view.inverted
+      ? palette.map((color) => ({ r: 255 - color.r, g: 255 - color.g, b: 255 - color.b }))
+      : palette.slice();
+    drawExtractedTileBg(fb, {
+      tileset: battleBg.static.tileset,
+      tilemap: battleBg.static.tilemap,
+      subpalettes: battleBg.palette.map(invert),
+    });
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    const nonObjTarget2 = fb.slice();
+    const targetX2 = view.targetX2 ?? targetIdle.x2;
+    const targetY2 = view.targetX2 === null ? targetIdle.y2 : 0;
+    const entries: Array<{ subpriority: number; y: number; order: number; draw: () => void }> = [
+      {
+        subpriority: view.attacker.geometry.side === "player" ? 30 : 40, y: view.attacker.geometry.spriteCorner.y, order: -2,
+        draw: () => drawSpriteSheet(fb, attackerArt.tileset, invert(attackerArt.palette), view.attacker.geometry.spriteCorner.x + attackerIdle.x2, view.attacker.geometry.spriteCorner.y + attackerIdle.y2),
+      },
+      {
+        subpriority: 255, y: view.target.geometry.spriteCorner.y, order: -1,
+        draw: () => {
+          drawSpriteSheet(nonObjTarget2, targetArt.tileset, invert(targetArt.palette), view.target.geometry.spriteCorner.x + targetX2, view.target.geometry.spriteCorner.y + targetY2);
+          drawSpriteSheet(fb, targetArt.tileset, invert(targetArt.palette), view.target.geometry.spriteCorner.x + targetX2, view.target.geometry.spriteCorner.y + targetY2);
+        },
+      },
+    ];
+    for (const sprite of view.sprites) {
+      entries.push({
+        subpriority: sprite.subpriority, y: sprite.y, order: sprite.order,
+        draw: () => {
+          const art = sprite.kind === "splat"
+            ? hydroPumpArt.waterImpact
+            : { tileset: subTileset(hydroPumpArt.waterOrb.tileset, sprite.frame * 2, 2), palette: hydroPumpArt.waterOrb.palette };
+          drawSpriteSheetAffineRotateBlendedOverFb(
+            fb, nonObjTarget2, art.tileset, art.palette, sprite.x, sprite.y,
+            sprite.matrix[0], sprite.matrix[1], sprite.matrix[2], sprite.matrix[3], 12, 8, true,
+          );
+        },
       });
     }
     entries.sort((left, right) => right.subpriority - left.subpriority || left.y - right.y || right.order - left.order);

@@ -2,11 +2,11 @@
  "schema": "issue142-shadow-rows/v1",
  "generated": "tools/integration/issue142ShadowRows.ts",
  "summary": {
-  "rows": 326,
+  "rows": 328,
   "needsFix": 128,
   "wronglyDrawn": 6,
   "alreadyCorrect": 54,
-  "notInWindow": 144,
+  "notInWindow": 146,
   "unresolved": 0,
   "needsFixIds": [
    5,
@@ -12468,6 +12468,64 @@
     "windowKind": "denseWindow",
     "body": "normal",
     "added": "mtr16: joins the table (supervisor, 2026-12-13; liveShadowRows coverage)"
+   }
+  },
+  {
+   "id": 308,
+   "move": "HYDRO_CANNON",
+   "orientation": "player",
+   "duration": 167,
+   "activationFrame": 78,
+   "windowStart": 88,
+   "ageOffset": 0,
+   "shadowRow": -10,
+   "inWindow": false,
+   "offsetWindowStartMinusActivation": 10,
+   "drawnRows": [],
+   "partialRows": [],
+   "currentlyDrawn": null,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/hydrocannon-player-surskit-opponent-onix.json",
+    "activation": "mtr17 (docs/aud251-s11-scoreboard-refresh.md \"mtr17\"): idle lead 10 before the dense window",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "mtr17: joins the table (liveShadowRows coverage)"
+   }
+  },
+  {
+   "id": 308,
+   "move": "HYDRO_CANNON",
+   "orientation": "opponent",
+   "duration": 167,
+   "activationFrame": 82,
+   "windowStart": 92,
+   "ageOffset": 0,
+   "shadowRow": -10,
+   "inWindow": false,
+   "offsetWindowStartMinusActivation": 10,
+   "drawnRows": [],
+   "partialRows": [],
+   "currentlyDrawn": null,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/hydrocannon-opponent-surskit-player-onix.json",
+    "activation": "mtr17 (docs/aud251-s11-scoreboard-refresh.md \"mtr17\"): idle lead 10 before the dense window",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "mtr17: joins the table (liveShadowRows coverage)"
    }
   }
  ]
