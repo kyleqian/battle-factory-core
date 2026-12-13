@@ -648,11 +648,12 @@ class ScanOnlyTest(unittest.TestCase):
         import json
         import subprocess
 
-        lines = WinPressTest.LINES + ["600 :: A used METRONOME! | A waggled a finger"]
+        lines = WinPressTest.LINES + ["600 :: A used METRONOME! | A waggled a finger",
+                                      "650 :: Foe F used FIRE SPIN! | It\u2019s not very effective\u2026 | G was trapped in the vortex!"]
         code = ("import { scanLines } from './tools/frame-catcher/scanLines.mjs';"
                 f"console.log(JSON.stringify(scanLines({json.dumps(lines)})));")
         out = subprocess.run(self.NODE + ["--input-type=module", "-e", code], cwd=self.ROOT, capture_output=True, text=True, check=True)
-        self.assertEqual(json.loads(out.stdout), {"metronome": True, "futureSightHit": True, "futureSightWin": True, "eotWin": True})
+        self.assertEqual(json.loads(out.stdout), {"metronome": True, "futureSightHit": True, "futureSightWin": True, "eotWin": True, "trapEff": True})
         code = code.replace(json.dumps(lines), json.dumps(lines[:2]))
         out = subprocess.run(self.NODE + ["--input-type=module", "-e", code], cwd=self.ROOT, capture_output=True, text=True, check=True)
         self.assertEqual(set(json.loads(out.stdout).values()), {False})
@@ -668,7 +669,7 @@ class ScanOnlyTest(unittest.TestCase):
             self.assertEqual(__import__("os").listdir(d), [])
         rows = out.stdout.strip().splitlines()
         self.assertEqual(len(rows), 2)
-        self.assertRegex(rows[0], r"^seed 3: metronome=(yes|no) futureSightHit=(yes|no) futureSightWin=(yes|no) eotWin=(yes|no) frames=\d+ battles=\d+$")
+        self.assertRegex(rows[0], r"^seed 3: metronome=(yes|no) futureSightHit=(yes|no) futureSightWin=(yes|no) eotWin=(yes|no) trapEff=(yes|no) frames=\d+ battles=\d+$")
         self.assertTrue(rows[1].startswith("seed 4: "))
 
 
