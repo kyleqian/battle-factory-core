@@ -104,7 +104,8 @@ interface WonLobby {
 // etk2 (a win by an end-of-turn KO of the foe's last Pokemon waits 22 + k rows before "Player defeated", about 24 frames later; the soak player's presses land on new phases): 13's two Scene OFF continuation cases lose (Received "loss" / playOn never stops)
 // and 2's challenge-2 loss case no longer plays out (it never loses before the stop condition). A scan of 0..11 with the seed in both roles (scratch copies of this file) found 10 passing all 15 (0 / 4 fail the two continuation cases, 2 the loss case only,
 // 1 / 3 / 5..9 fail the loss, 6 Scene OFF and 4 Scene ON cases), so WIN_TWO_SEED = WIN_THEN_LOSE_SEED = 10; RETIRE_SEED keeps 0.
-const WIN_TWO_SEED = 10;
+// tbd1 (Scene OFF trap residual after a message print carries its 10 script rows: every OFF soak trajectory with a trap shifts): 10's Scene OFF continuation loses (two cases). A scan of 0..20 on the Scene OFF continuation describe (scratch copies of this file) found 2, 14 and 17 passing all its cases, so WIN_TWO_SEED = 2 (WIN_THEN_LOSE_SEED and RETIRE_SEED unchanged).
+const WIN_TWO_SEED = 2;
 // prz2 (BattleScript_MoveUsedIsParalyzed head hold 64 + 1 Scene ON, PKMNISPARALYZED a transition print, ROM rows T2 ON s165 si41 / s3738 si93; docs/aud251-s11-scoreboard-refresh.md "prz2"): 10's retire case now loses
 // its continuation before the retire prompt (Received "loss"); a scan of 0..15 on a scratch copy of the retire case found 0, 2, 4, 13 and 14 passing it, so RETIRE_SEED = 0 (the other two roles keep 0).
 const RETIRE_SEED = 0;
