@@ -181,49 +181,62 @@ class SummaryPeekTest(unittest.TestCase):
         eng["sounds"] = sounds
         return eng
 
-    def run_driver(self, eng, frames=160):
-        """The ROM: its draft menu from frame 12 until an A, 15 frames of nothing, then its summary until a B. Returns (onsets [frame, button], notes, driver, summary frame)."""
+    def run_driver(self, eng, frames=200):
+        """The ROM: its draft menu from frame 12 until an A, 15 frames of nothing, its summary until a DOWN, 20 frames of page switch with no
+        menu, the summary again until a B. Returns (press onsets [frame, button], notes, driver, frame of the first summary, frame of the second)."""
         notes = []
         d = fc.Driver(fc.Plan(eng), lambda what, **kw: notes.append((what, kw)))
-        presses, phase, left_at, summary_at = [], "draft", None, None
+        presses, phase, since, firsts = [], "draft", 0, {}
         for f in range(frames):
-            if phase == "draft" and f >= 12:
-                menu = ("draft.menu", "0")
-            elif phase == "gap" and f >= left_at + 15:
-                phase, summary_at, menu = "summary", f, ("summary", "?")
-            elif phase == "summary":
+            if phase == "draft":
+                menu = ("draft.menu", "0") if f >= 12 else None
+            elif phase == "gap":
+                menu = None
+                if f >= since + 15:
+                    phase, since = "summary1", f
+            elif phase == "switch":
+                menu = None
+                if f >= since + 20:
+                    phase, since = "summary2", f
+            if phase in ("summary1", "summary2"):
                 menu = ("summary", "?")
-            else:
+                firsts.setdefault(phase, f)
+            if phase == "closed":
                 menu = None
             b = d.step(f, menu, None)
             if b is None:
                 break
             presses.append(b)
-            if b and (len(presses) < 2 or presses[-2] != b):
+            if b and (f == 0 or presses[f - 1] != b):
                 if phase == "draft" and b == ["A"]:
-                    phase, left_at = "gap", f
-                elif phase == "summary" and b == ["B"]:
+                    phase, since = "gap", f
+                elif phase == "summary1" and b == ["DOWN"]:
+                    phase, since = "switch", f
+                elif phase in ("summary1", "summary2") and b == ["B"]:
                     phase = "closed"
         onsets = [[f, p[0]] for f, p in enumerate(presses) if p and (f == 0 or presses[f - 1] != p)]
-        return onsets, notes, d, summary_at
+        return onsets, notes, d, firsts.get("summary1"), firsts.get("summary2")
 
     def test_the_accepted_down_is_made_inside_the_roms_summary_and_the_ignored_b_is_not(self):
         eng = self.eng([[43, {"kind": "se", "id": 5}]])
         self.assertEqual([(f["buttons"], f["accepted"]) for f in fc.Plan(eng).free[1]], [("B", False), ("DOWN", True)])
-        onsets, notes, d, summary_at = self.run_driver(eng)
+        onsets, notes, d, summary1, summary2 = self.run_driver(eng)
         first_a = next(f for f, b in onsets if b == "A")
-        after = [[f, b] for f, b in onsets if f >= summary_at]
-        self.assertEqual([b for _, b in after], ["DOWN", "B"])  # nothing for the ignored B at engine frame 40
+        after = [[f, b] for f, b in onsets if f >= summary1]
+        self.assertEqual([b for _, b in after], ["DOWN", "B"])  # the engine's B at frame 40 (ignored by the lock, no sound) is not made
         (down_at, _), (b_at, _) = after
-        self.assertEqual(down_at - first_a, 1 + (43 - 20))  # the engine's offset 23 from the end of its menu, counted from the ROM menu's close (the frame after the A)
-        self.assertEqual(b_at - down_at, 61 - 43)  # and the anchor's own B keeps the engine's DOWN-to-B spacing
-        self.assertEqual([n[1]["presses"] for n in notes if n[0] == "kept-free-presses"], [[43]])
+        self.assertEqual(down_at - first_a, 1 + (43 - 20))  # the engine's offset 23 from the end of its menu, counted from the ROM menu's close
+        self.assertGreater(down_at, summary1)  # a press made inside the first summary segment, which was not bound as the anchor
+        self.assertEqual(b_at, summary2 + 1)  # the anchor binds at the second segment: its B at the engine's offset 1
+        self.assertEqual(d.ai, 2)
+        self.assertEqual([n[1]["pending"] for n in notes if n[0] == "summary-peek"], [[43]])
+        self.assertFalse([n for n in notes if n[0] in ("anchor-left-early", "unplanned-rom-menu")])
         self.assertIn(43, [r[1] for r in d.replays])
 
-    def test_without_a_menu_sound_the_press_is_still_dropped(self):
-        onsets, notes, d, summary_at = self.run_driver(self.eng([]))
-        self.assertEqual([b for f, b in onsets if f >= summary_at], ["B"])
-        self.assertFalse([n for n in notes if n[0] == "kept-free-presses"])
+    def test_without_a_menu_sound_the_first_summary_is_the_anchor_as_before(self):
+        onsets, notes, d, summary1, summary2 = self.run_driver(self.eng([]))
+        self.assertEqual([b for f, b in onsets if f >= summary1], ["B"])
+        self.assertFalse([n for n in notes if n[0] == "summary-peek"])
 
 
 class M4aRestartTest(unittest.TestCase):
