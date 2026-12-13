@@ -204,6 +204,7 @@ async function run(root: string, tests: string[], batchSize: number, timeoutSec:
     }).length;
   const failing: string[] = [];
   let bad = 0;
+  let retried = 0;
   for (let i = 0; i < batches.length; i++) {
     const name = `batch-${String(i).padStart(2, "0")}`;
     const dir = join(outDir, name);
@@ -220,9 +221,10 @@ async function run(root: string, tests: string[], batchSize: number, timeoutSec:
         }
         continue;
       }
+      if (prior.files.join("\n") === batches[i].join("\n") && prior.status === "fail") retried++;
     }
     if (Date.now() - runStarted >= budgetSec * 1000) {
-      if (bad) console.log(`FAIL so far: ${bad} batches did not pass; files: ${failing.join(" ")}`);
+      if (bad) console.log(`FAIL so far: ${bad} batches failed; files: ${failing.join(" ")}`);
       console.log(`BUDGET: ${doneCount()} of ${batches.length} batches done; rerun the same command to resume`);
       return BUDGET_EXIT;
     }
@@ -262,8 +264,9 @@ async function run(root: string, tests: string[], batchSize: number, timeoutSec:
       failing.push(...failedFiles);
     }
   }
-  if (bad === 0) console.log(`PASS: ${tests.length} files in ${batches.length} batches (results in ${outDir})`);
-  else console.log(`FAIL: ${bad} of ${batches.length} batches did not pass; files: ${failing.join(" ")}`);
+  const retriedNote = retried ? `, ${retried} previously failed batch${retried === 1 ? "" : "es"} re-run` : "";
+  if (bad === 0) console.log(`PASS: ${tests.length} files in ${batches.length} batches, 0 failed${retriedNote} (results in ${outDir})`);
+  else console.log(`FAIL: ${bad} of ${batches.length} batches failed${retriedNote}; files: ${failing.join(" ")}`);
   return bad === 0 ? 0 : 1;
 }
 

@@ -28,6 +28,11 @@ function runTool(args: string[], onSpawn?: (child: ReturnType<typeof spawn>) => 
   });
 }
 
+writeFileSync(
+  join(root, "tests/flaky.test.ts"),
+  `import { it, expect } from "vitest";\nimport { existsSync } from "node:fs";\nit("needs the fix marker", () => expect(existsSync(${JSON.stringify(join(root, "fixed"))})).toBe(true));\n`,
+);
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 describe("importers run --budget and signals", () => {
@@ -77,4 +82,28 @@ describe("importers run --budget and signals", () => {
     expect(alive).toBe(false);
     expect(existsSync(join(out, "batch-00", "result.json"))).toBe(false);
   }, 60_000);
+});
+
+describe("importers run --retry-failed", () => {
+  it("a resume skips a failed batch by default, --retry-failed re-runs it, and the last line counts failed batches", async () => {
+    const out = join(root, "out-retry");
+    const set = ["tests/a.test.ts", "tests/flaky.test.ts"];
+    const first = await runTool([...set, "--batch", "1", "--out", out]);
+    expect(first.code).toBe(1);
+    expect(first.out).toContain("FAIL: 1 of 2 batches failed;");
+    expect(first.out).toContain("tests/flaky.test.ts");
+
+    writeFileSync(join(root, "fixed"), "1");
+    const plain = await runTool([...set, "--batch", "1", "--out", out]);
+    expect(plain.code).toBe(1);
+    expect(plain.out).toContain("batch-01 (1 files): FAIL (resumed");
+    expect(plain.out).toContain("FAIL: 1 of 2 batches failed;");
+    expect(plain.out).not.toContain("re-run");
+
+    const retry = await runTool([...set, "--batch", "1", "--out", out, "--retry-failed"]);
+    expect(retry.code).toBe(0);
+    expect(retry.out).toContain("batch-00 (1 files): PASS (resumed");
+    expect(retry.out).toMatch(/batch-01 \(1 files\): PASS \(\d+s\)/);
+    expect(retry.out).toContain("PASS: 2 files in 2 batches, 0 failed, 1 previously failed batch re-run");
+  }, 120_000);
 });
