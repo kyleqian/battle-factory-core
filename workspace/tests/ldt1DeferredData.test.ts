@@ -273,6 +273,9 @@ describe("ldt1: the mount loop holds past the draft until the deferred data has 
   }, 120_000);
 });
 
+// esp2: the opponent AI is one subgraph behind factoryAiLiveDriver (a root); its decision policy and viability checker are reached only through it.
+const ESP2_MOVED_WITH_ROOTS: readonly string[] = ["engine/factoryAiDecisionPolicy.ts", "engine/factoryAiCheckViability.ts"];
+
 describe("ldt1: the library build's pre-ready import graph", () => {
   it("none of the deferred JSON is in a synchronously imported chunk; it is one chunk behind dynamic imports, and the audio player stays out too", async () => {
     const result = await build({
@@ -346,6 +349,11 @@ describe("ldt1: the library build's pre-ready import graph", () => {
     for (const rel of BATTLE_CODE_IMPORTERS) {
       expect(syncIds.some((id) => id.endsWith(`/src/${rel}`)), `${rel} is a pre-ready importer`).toBe(true);
       expect(inBattle.some((id) => id.endsWith(`/src/${rel}`)), `${rel} must not be in the battle-code chunk`).toBe(false);
+    }
+    // esp2: modules that are not roots but only reachable through one move with it (checked by name: the chunk-split stays pinned if an eager importer sneaks in).
+    for (const rel of ESP2_MOVED_WITH_ROOTS) {
+      expect(inBattle.some((id) => id.endsWith(`/src/${rel}`)), `${rel} is in the battle-code chunk`).toBe(true);
+      expect(syncIds.some((id) => id.endsWith(`/src/${rel}`)), `${rel} must not be in a pre-ready chunk`).toBe(false);
     }
     // The draft's own pixel helpers stay out of the battle scene module.
     expect(syncIds.some((id) => id.endsWith("/src/engine/spriteAffine.ts"))).toBe(true);

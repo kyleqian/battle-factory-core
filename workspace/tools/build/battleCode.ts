@@ -1,13 +1,19 @@
-// esp1: the battle-side engine code the browser library does not load before `ready` (docs/esp1-engine-split.md). Three modules and everything only they
-// reach (about 480 KiB gzip) run only once a battle-side stage field is set (tools/perf/deferredCodeProbe.mjs: no function of them is called in the draft).
-// In a library build each import of one of these three ROOTS from a module listed below becomes an import of a stub: the same named exports as live
+// esp1: the battle-side engine code the browser library does not load before `ready` (docs/esp1-engine-split.md). The ROOT modules below and everything only they
+// reach (about 480 KiB gzip with the first three; esp2 adds more) run only once a battle-side stage field is set (tools/perf/deferredCodeProbe.mjs: no function of them is called in the draft; tools/perf/stubModuleScopeReads.ts: no importer reads a stubbed name at module scope).
+// In a library build each import of one of these ROOTS from a module listed below becomes an import of a stub: the same named exports as live
 // bindings, undefined until `virtual:pokebench-battle-code` (a dynamic entry the deferred loaders list) has loaded the real modules and bound them.
 // The lib's loop already holds past the draft until the deferred store has loaded, so nothing calls a stub before it is bound. Rollup then places the
 // roots and their private subgraph in the dynamic chunk. App, headless and test builds never see the plugin.
 // Paths are relative to src/.
 import { resolve } from "node:path";
 
-export const BATTLE_CODE_ROOTS: readonly string[] = ["engine/battleScene.ts", "engine/liveMoveAnimation.ts", "animation/sceneOnPresentation.ts"];
+export const BATTLE_CODE_ROOTS: readonly string[] = [
+  "engine/battleScene.ts",
+  "engine/liveMoveAnimation.ts",
+  "animation/sceneOnPresentation.ts",
+  // esp2: the opponent AI (the live driver; its decision policy and viability checker are private to it, so they move too).
+  "engine/factoryAiLiveDriver.ts",
+];
 
 /** The only modules that import a root and are reachable without one. Another one fails tests/ldt1DeferredData.test.ts (a root would land in `index`). */
 export const BATTLE_CODE_IMPORTERS: readonly string[] = [
