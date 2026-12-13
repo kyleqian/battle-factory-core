@@ -56,6 +56,7 @@ import { collectSoundTick } from "../../src/audio/soundEvents.ts";
 import { beginScreenSoundTick, runScheduledScreenSounds } from "../../src/engine/screenSounds.ts";
 import { emitTickSounds } from "../../src/engine/tickSounds.ts";
 import { advanceRngValue } from "../../src/engine/rng.ts";
+import { brainSetId as romBrainSetId } from "./romBrainSetId.ts";
 import { adoptRomPersonalities, constructionCursor, lcgInverse } from "./constructionCursor.ts";
 import { chooseAlignment, engineTurn1AiSims, simsLookVerified, strictSims, type AlignCandidate, type AlignPath } from "./romReplayAlignment.ts";
 import frontierMonsData from "../../src/data/gen/battle-frontier-mons.json" with { type: "json" };
@@ -175,7 +176,6 @@ if (lvlMode === "open" && (mode === "round" || mode === "round-compare")) throw 
 // The lab stages the Tower streak at challengeNum * 7 (the stock bug reads it for opponent IVs); the census engine uses 0. Equal for challengeNum 0 (streak < 7).
 const towerStreak = Math.floor(streak / 7) * 7;
 const natureByName = new Map(naturesData.natures.map((row) => [row.name, row.index]));
-const heldItemByTableId = new Map<number, number>((frontierHeldItemsData as any).entries.map((row: any) => [row.itemTableId, row.itemId]));
 
 // The census battle of the seed (fop1: censusRound.ts, the battle the census seed has always had; a chained round below is the game's own deal).
 const nativeRentals = () => censusRentals({ seed, factoryWinStreak: streak, ...openLevel });
@@ -203,20 +203,7 @@ const stagePlayerLevel = (i: number): number => stage?.parties?.player?.[i]?.lev
 // parity-mac (docs/parity-mac/brain-replay-seam.md). The lab's Brain descriptor has no set ids (the ROM's FillFactoryBrainParty rolled the party): find each member's
 // Frontier set in the challenge's GetFactoryMonId range by what the ROM built (species, the four moves with SetMonMoveAvoidReturn's Return -> Frustration, held item,
 // nature). Exactly one set must fit.
-const MOVE_RETURN = 216; const MOVE_FRUSTRATION = 218;
-const moveIdByName = new Map<string, number>((movesData as any).moves.map((m: any) => [m.move, m.id]));
-const speciesIdByName = new Map<string, number>((speciesNamesData as any).species.map((r: any, i: number) => [r.species, i]));
-function brainSetId(mon: any, challengeNum: number): number {
-  const range = getFactoryRentalRange(challengeNum, false, lvlMode); const rows = (frontierMonsData as any).entries as any[]; const hits: number[] = [];
-  for (let id = range.start; id <= range.end; id += 1) {
-    const row = rows[id];
-    const moves = (row.moves as string[]).map((name) => { const m = name === "MOVE_NONE" ? 0 : moveIdByName.get(name); if (m === undefined) throw new Error(`unknown move ${name}`); return m === MOVE_RETURN ? MOVE_FRUSTRATION : m; });
-    if (speciesIdByName.get(row.species) === mon.species && natureByName.get(row.nature) === mon.nature && heldItemByTableId.get(row.itemTableId) === mon.item
-      && moves.join() === (mon.moves as number[]).join()) hits.push(id);
-  }
-  if (hits.length !== 1) throw new Error(`ROM Brain member species ${mon.species} moves ${mon.moves} item ${mon.item} nature ${mon.nature} fits ${hits.length} Frontier sets in ${range.start}..${range.end}`);
-  return hits[0]!;
-}
+const brainSetId = (mon: any, challengeNum: number): number => romBrainSetId(mon, challengeNum, lvlMode);
 
 const IV_KEYS = ["hp", "attack", "defense", "speed", "spAttack", "spDefense"] as const;
 // A party member's construction cursor. A personality alone fits more than one cursor (constructionCursor takes the first), which is enough
