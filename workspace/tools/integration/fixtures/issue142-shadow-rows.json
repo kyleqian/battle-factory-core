@@ -2,11 +2,11 @@
  "schema": "issue142-shadow-rows/v1",
  "generated": "tools/integration/issue142ShadowRows.ts",
  "summary": {
-  "rows": 320,
+  "rows": 322,
   "needsFix": 128,
   "wronglyDrawn": 6,
   "alreadyCorrect": 54,
-  "notInWindow": 138,
+  "notInWindow": 140,
   "unresolved": 0,
   "needsFixIds": [
    5,
@@ -12294,6 +12294,64 @@
     "windowKind": "denseWindow",
     "body": "normal",
     "added": "mtr15: Charge joins the table"
+   }
+  },
+  {
+   "id": 199,
+   "move": "LOCK_ON",
+   "orientation": "player",
+   "duration": 161,
+   "activationFrame": 69,
+   "windowStart": 73,
+   "ageOffset": 0,
+   "shadowRow": -4,
+   "inWindow": false,
+   "offsetWindowStartMinusActivation": 4,
+   "drawnRows": [],
+   "partialRows": [],
+   "currentlyDrawn": null,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/lockon-player-surskit-opponent-onix.json",
+    "activation": "mtr15 (docs/aud251-s11-scoreboard-refresh.md \"mtr15\"): idle lead 4 before the dense window",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "mtr15: Lock-On joins the table"
+   }
+  },
+  {
+   "id": 199,
+   "move": "LOCK_ON",
+   "orientation": "opponent",
+   "duration": 161,
+   "activationFrame": 73,
+   "windowStart": 77,
+   "ageOffset": 0,
+   "shadowRow": -4,
+   "inWindow": false,
+   "offsetWindowStartMinusActivation": 4,
+   "drawnRows": [],
+   "partialRows": [],
+   "currentlyDrawn": null,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/lockon-opponent-surskit-player-onix.json",
+    "activation": "mtr15 (docs/aud251-s11-scoreboard-refresh.md \"mtr15\"): idle lead 4 before the dense window",
+    "windowKind": "denseWindow",
+    "body": "normal",
+    "added": "mtr15: Lock-On joins the table"
    }
   }
  ]

@@ -742,6 +742,7 @@ import type amnesiaAssetData from "../animation/assets/amnesia.json";
 import type kinesisAssetData from "../animation/assets/kinesis.json";
 import type imprisonAssetData from "../animation/assets/imprison.json";
 import type mindReaderAssetData from "../animation/assets/mindReader.json";
+import type lockOnAssetData from "../animation/assets/lockOn.json";
 import type chargeAssetData from "../animation/assets/charge.json";
 import type assistAssetData from "../animation/assets/assist.json";
 import { amnesiaBgPaletteRowAtAge } from "../animation/amnesia.ts";
@@ -1238,6 +1239,7 @@ import {
   sceneOnPsychoBoostView,
   sceneOnMindReaderView,
   sceneOnChargeView,
+  sceneOnLockOnView,
   sceneOnAssistView,
   sceneOnSlackOffView,
   sceneOnSplashView,
@@ -1688,6 +1690,7 @@ const spikesAsset = /* @__PURE__ */ lazyAnimAsset<typeof spikesAssetData>("spike
 const kinesisAsset = /* @__PURE__ */ lazyAnimAsset<typeof kinesisAssetData>("kinesis");
 const imprisonAsset = /* @__PURE__ */ lazyAnimAsset<typeof imprisonAssetData>("imprison");
 const mindReaderAsset = /* @__PURE__ */ lazyAnimAsset<typeof mindReaderAssetData>("mindReader");
+const lockOnAsset = /* @__PURE__ */ lazyAnimAsset<typeof lockOnAssetData>("lockOn");
 const chargeAsset = /* @__PURE__ */ lazyAnimAsset<typeof chargeAssetData>("charge");
 const assistAsset = /* @__PURE__ */ lazyAnimAsset<typeof assistAssetData>("assist");
 const spiderWebAsset = /* @__PURE__ */ lazyAnimAsset<typeof spiderWebAssetData>("spider-web");
@@ -55391,6 +55394,48 @@ export function renderSceneOnMovePresentation(
     }
     for (const puff of view.puffs) {
       drawSpriteSheet(fb, subTileset(chargeAsset.electricity.tileset, puff.frameRow, 4), chargeAsset.electricity.palette, point.x + puff.dx, point.y + puff.dy);
+    }
+    return;
+  }
+
+  if (state.config.move === "LOCK_ON") {
+    // mtr15: live-field only (METRONOME-only body; no staged acceptance pair).
+    if (!liveField) throw new Error("LOCK_ON is a live-field presentation");
+    const view = sceneOnLockOnView(state);
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const idleOf = (b: typeof view.attacker) => b.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(b) : { x2: 0, y2: 0 };
+    const attackerIdle = idleOf(view.attacker);
+    const targetIdle = idleOf(view.target);
+    const white = { r: 255, g: 255, b: 255 };
+    drawExtractedTileBg(fb, {
+      tileset: battleBg.static.tileset,
+      tilemap: battleBg.static.tilemap,
+      subpalettes: battleBg.palette.map((palette) => blendPaletteToward(palette, white, view.whiteY)),
+    });
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    const drawTarget = (): void => {
+      drawSpriteSheet(fb, targetArt.tileset, blendPaletteToward(targetArt.palette, white, view.whiteY), view.target.geometry.spriteCorner.x + targetIdle.x2, view.target.geometry.spriteCorner.y + targetIdle.y2);
+    };
+    const drawAttacker = (): void => {
+      drawSpriteSheet(fb, attackerArt.tileset, blendPaletteToward(attackerArt.palette, white, view.whiteY), view.attacker.geometry.spriteCorner.x + attackerIdle.x2, view.attacker.geometry.spriteCorner.y + attackerIdle.y2);
+    };
+    if (view.attacker.geometry.side === "player") {
+      drawTarget();
+      drawAttacker();
+    } else {
+      drawAttacker();
+      drawTarget();
+    }
+    const sheet = lockOnAsset.lockOn;
+    const palette = sheet.palette.map((color, index) => (view.red && (index === 1 || index === 2) ? sheet.palette[index + 7]! : color));
+    const corner = { columns: 2, rows: 2, tiles: [16, 17, 18, 19].map((tile) => sheet.tileset.tiles[tile]!) };
+    for (const sprite of [...view.sprites].reverse()) {
+      if (sprite.kind === 0) drawSpriteSheet(fb, subTileset(sheet.tileset, 0, 4), palette, sprite.x - 16, sprite.y - 16);
+      else drawSpriteSheetFlipped(fb, corner, palette, sprite.x - 8, sprite.y - 8, sprite.hFlip, sprite.vFlip);
     }
     return;
   }

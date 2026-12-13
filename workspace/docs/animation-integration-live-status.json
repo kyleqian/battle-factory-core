@@ -4112,6 +4112,18 @@
       "remaining": [
         "The Special Defense raise itself (BattleScript_EffectCharge) is the engine's, unchanged; the surrounding lab (the move, then the foe's Tackle) is exact on every SE row and print on both sides (body tail 3)."
       ]
+    },
+    {
+      "move": "MOVE_LOCK_ON",
+      "id": 199,
+      "sourceFieldEvidence": "../tools/compare/fixtures/lockon-player-surskit-opponent-onix.json",
+      "liveEvidence": [
+        "mtr15: Lock-On (199), the 32x32 reticle and four flipped 16x16 corners created on the target, hopping through the four AnimLockOnTarget inclines, the corners closing to +-8 of the target, the BlendPalettes white flash of the field and both battlers (0 -> 16 -> 0 in steps of 3) with the sprite palette's green reloaded as red, then the 8-toggle flicker; the callback chain is simulated tick by tick (src/animation/lockOn.ts); 161 dense window rows.",
+        "ROM: a SURSKIT attacker against an ONIX, both orientations, fresh direct-mGBA poisonFangProbe.py 199 twice: tools/compare/fixtures/lockon-{player-surskit-opponent-onix,opponent-surskit-player-onix}.json, receipt tools/integration/fixtures/mtr15-lockon-live-receipt.json (161/161 rows 0 px on both, digests identical across the two runs)."
+      ],
+      "remaining": [
+        "The Lock-On lock itself (BattleScript_EffectLockOn's accuracy bypass) is the engine's, unchanged; the surrounding lab (the move, then the foe's Tackle) is exact on every SE row and print on both sides (no body tail)."
+      ]
     }
   ],
   "fallback": "Unadapted MOVE_ANIMATION requests retain a bounded presentation pause, with no generic visual substitution and no playable-exact credit.",
@@ -4489,6 +4501,14 @@
       "outsideCatalogue": true,
       "requiredBy": "none: a METRONOME-only body made live (docs/aud251-s11-scoreboard-refresh.md mtr15); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
       "note": "Live adapter outside the historical 276 accepted catalogue moves: in implementedAdapters / LIVE_MOVE_ANIMATION_IDS and implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
+    },
+    "MOVE_LOCK_ON": {
+      "id": 199,
+      "required": false,
+      "state": "live",
+      "outsideCatalogue": true,
+      "requiredBy": "none: a METRONOME-only body made live (docs/aud251-s11-scoreboard-refresh.md mtr15); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
+      "note": "Live adapter outside the historical 276 accepted catalogue moves: in implementedAdapters / LIVE_MOVE_ANIMATION_IDS and implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
     }
   },
   "outsideCatalogueFaithfulRandomBodies": {
@@ -4607,7 +4627,7 @@
     }
   },
   "newSnapshotReadiness": "animation-integration-merged-readiness.json",
-  "implementedCount": 279,
+  "implementedCount": 280,
   "playableExactCount": 0,
   "claimBoundary": "Implemented means the ordinary queue renders a current-field body and resumes. It does not grant whole-battle timing or arbitrary-history framebuffer exactness.",
   "faithfulRandomCount": 14,

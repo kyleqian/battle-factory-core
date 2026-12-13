@@ -17,7 +17,9 @@ const MOVES: readonly { name: string; ids: readonly number[]; rows: number; seed
   { name: "psychoboost", ids: [200, 203, 192, 13], rows: 23, seeds: { player: 284, opp: 301 } },
   { name: "mindreader", ids: [196, 192, 139, 13], rows: 4, seeds: { player: 2, opp: 1 } },
   { name: "charge", ids: [213, 119, 139, 13], rows: 14, seeds: { player: 1, opp: 1 } },
+  { name: "lockon", ids: [210, 192, 139, 13], rows: 23, seeds: { player: 2, opp: 1 } },
 ];
+// Lock-On: SE 210 x20 (five sprites on four hops), 192 and the foe's Tackle 139 / 13 after it; shape-A class, idle lead 4, no body tail needed: every SE row and the three prints are +0 on both sides.
 // Charge: SE 213 x11, 119 and the foe's Tackle 139 / 13 after it (the move is the turn's first body, Lv50 against a Lv25 Tackle foe); shape-A class, idle lead 16, body tail 3: every SE row and the three prints are +0 on both sides.
 // Mind Reader: SE 196 / 192 and the foe's Tackle 139 / 13 after it (the move is the turn's first body, Lv50 against a Lv25 Tackle foe); shape-A class, idle lead 13, no body tail needed: all four SE rows and the two prints are +0 on both sides.
 // Psycho Boost: SE 200 x20 (the two loops), 203, 192, the hit's 13, on both sides; shape-A class, idle lead 8, body tail 3, opponent trail trim 1. labCompare.sh --match-damage --max-seed 2047

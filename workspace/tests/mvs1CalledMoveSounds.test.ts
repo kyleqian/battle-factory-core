@@ -457,6 +457,17 @@ describe("ROM labs: ours equals the ROM's SE rows", () => {
       expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
     });
   }
+  // mtr15: Lock-On: SE_M_LOCK_ON x20 (five sprites on four hops) and SE_M_LEER on the target pan from the sprites' callbacks, through the live adapter only.
+  for (const side of ["player", "opp"] as const) {
+    it(`mvs1-lockon-${side}-on: the Lock-On sprite SEs on the ROM's frames and pans`, () => {
+      const rom = fixture(`mvs1-lockon-${side}-on`);
+      const romRows = seRows(rom.events, [210, 192]);
+      expect(romRows).toHaveLength(21);
+      const ours = seRows(ourLab(rom).events, [210, 192]);
+      expect(rowsOf(ours)).toEqual(rowsOf(romRows));
+      expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
+    });
+  }
   // mtr15: Charge: SE_M_CHARGE x11 and SE_M_THUNDERBOLT2 on the attacker from the script, through the live adapter only.
   for (const side of ["player", "opp"] as const) {
     it(`mvs1-charge-${side}-on: the Charge script SEs on the ROM's frames and pans`, () => {
