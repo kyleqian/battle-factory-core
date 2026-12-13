@@ -35,6 +35,9 @@ state. Both sides use this one convention (`tools/integration/swapScreenFrames.t
 | R7 | rent YES/NO box, B or NO, probe RIGHT | 20 | 0 | 20 | 20 | match |
 | R8 | rental SUMMARY: A on SUMMARY to B / RIGHT (page) / DOWN (mon change) | 63 / 63 / 63 | 0 | 63 / 63 / 63 | 63 / 63 / 63 | match (page and mon changes use the open gate) |
 | R9 | rental SUMMARY back to the menu (B to the first key) | 57 | 0 (10 of 12 views, 233 draws; dsr1) | 53 | 57 | rule, fixed by dsr1 |
+| R10 | final draft YES/NO (sps1): third rent's A to the first DOWN / B; the ROM's box is drawn after 44 advances with yesNoCursorPos 0 | 45 / 45 | 0 (dwell 45 / 60 / 90, Scene on and off; the task is alive from advance 1, `data[0]` 10, and takes keys from `data[0]` 5) | 45 / 45, box shown 45, cursor 0 | 45 / 45 | match (the frame catcher's extra SE_SELECT at fcs2 t9047, fcs3 t9416, fcs4 t9916 was the driver: it read the stale cursor of the earlier YES/NO before the box was drawn) |
+| R11 | rental / swap SUMMARY, B (or A) on the first input advance (A + 63, or + 43 after a summary return) | SE_SELECT only: no cry, duck, stop or restore (the ROM's B runs before the sprite callback that plays the cry) | 0 (draft, Scene on and off; swap, Scene on and off) | same (aud240b `screenSounds.ts` close rule) | same | match (the catcher's cry / duck / stop rows at fcs3 t9605, fcs4 t9823, t9965 were the driver, which pressed the engine's late B from the ROM's early task anchor) |
+| R11b | the same SUMMARY, B one advance later (A + 64) | duck, cry (A + 63), SE_SELECT (A + 64), stop and restore duck at B + 22 | 0 | same | same | match |
 | S1 | swap screen opened (swap prompt YES to the first A / RIGHT / B) | **64** | 0 | 99 | **64** | rule, fixed (commit 2) |
 | S2 | swap picker A (option popup) to DOWN | 58 | 0 | 58 | 58 | match |
 | S3 | popup SWAP, A to the beaten trainer's list (RIGHT probe) | **134** | 0 (7 / 19 / 31-frame dwell) | 133 | **134** | rule, fixed (commit 3); srt1 had it as "seen, not fixed" |
@@ -148,6 +151,10 @@ savedlgno, overwriteno, lbw9-save-held / none, wrap2-saveq / savedlg) have the s
 Importers of `src/engine/factoryLobbyAttendant.ts` (484 files in 20 batches): the first run had 483 pass and 1 fail, `tests/randomRoundSoak.test.ts` ("ISSUES #89" Baton Pass pin: the fixes move the Lobby walk's press phases, so seed 1 no
 longer commits Baton Pass; the census flat events are identical, so this is the usual exploring-policy re-roll, not a behaviour change). Re-scanned seeds 0..39 (`tools/soak/batonPassSearch.ts --seeds 0:40 --parallel 4`): candidates 15, 32, 33;
 the pin is 1 -> 15 (commit baa5558e6). After it all 484 files pass, 0 fail. `npm run typecheck` clean; `npm run test:gate` once at the end: 361 files, 2851 tests, all pass.
+
+sps1 (no engine change; `docs/sps1-draft-yesno-summary-cry.md`): the frame catcher's recurring extra SE_SELECT at the draft's final YES/NO and the extra summary cry / duck / stop on our side were
+two driver artifacts (R10, R11, R11b above); the ROM and the engine agree on the gates and on the B-on-the-first-input-frame rule. Fixed in `tools/frame-catcher/romRun.py` (a ROM menu counts from the frame
+its screen takes input).
 
 ## Seen, not fixed
 
