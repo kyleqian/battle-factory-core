@@ -45,6 +45,8 @@ Make traces to run (the soak's seeded test player plays a fresh challenge; `full
 node --experimental-strip-types --no-warnings tools/frame-catcher/makeTrace.mjs /abs/t5.json --seed 5 --scene off --policy full --battles 2
 ```
 
+Scan seeds without writing traces (tlp6): `makeTrace.mjs --scan-only --seeds 1-200 --scene off --policy winning-swap --battles 7` prints one line per seed: `metronome=`, `futureSightHit=`, `futureSightWin=`, `eotWin=` yes/no (from the same text `.lines.txt` gets), frames and battles; then make the traces of the seeds wanted.
+
 `t5.lines.txt` next to it holds the battle text, to pick traces that show what you want (faints, Protect, berries, weather, ...).
 
 Pick rounds: `pickTraces.py make` plays many seeds on the engine alone (about a second a round; `--battles 21 --lobby-tail 120`

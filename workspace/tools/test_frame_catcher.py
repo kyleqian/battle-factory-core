@@ -640,5 +640,37 @@ class WinPressTest(unittest.TestCase):
         self.assertIn("other", winPress.press_identity(e, r, 1005)[0][2])
 
 
+class ScanOnlyTest(unittest.TestCase):
+    NODE = ["node", "--experimental-strip-types", "--no-warnings"]
+    ROOT = Path(__file__).resolve().parent.parent
+
+    def test_scan_lines_names_what_the_text_shows(self):
+        import json
+        import subprocess
+
+        lines = WinPressTest.LINES + ["600 :: A used METRONOME! | A waggled a finger"]
+        code = ("import { scanLines } from './tools/frame-catcher/scanLines.mjs';"
+                f"console.log(JSON.stringify(scanLines({json.dumps(lines)})));")
+        out = subprocess.run(self.NODE + ["--input-type=module", "-e", code], cwd=self.ROOT, capture_output=True, text=True, check=True)
+        self.assertEqual(json.loads(out.stdout), {"metronome": True, "futureSightHit": True, "futureSightWin": True, "eotWin": True})
+        code = code.replace(json.dumps(lines), json.dumps(lines[:2]))
+        out = subprocess.run(self.NODE + ["--input-type=module", "-e", code], cwd=self.ROOT, capture_output=True, text=True, check=True)
+        self.assertEqual(set(json.loads(out.stdout).values()), {False})
+
+    def test_scan_only_prints_one_line_per_seed_and_writes_no_trace(self):
+        import subprocess
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as d:
+            out = subprocess.run(self.NODE + ["tools/frame-catcher/makeTrace.mjs", "--scan-only", "--seeds", "3-4", "--scene", "off",
+                                              "--battles", "1", "--max-frames", "3000"], cwd=self.ROOT, capture_output=True, text=True,
+                                 check=True, env={**__import__("os").environ, "TMPDIR": d})
+            self.assertEqual(__import__("os").listdir(d), [])
+        rows = out.stdout.strip().splitlines()
+        self.assertEqual(len(rows), 2)
+        self.assertRegex(rows[0], r"^seed 3: metronome=(yes|no) futureSightHit=(yes|no) futureSightWin=(yes|no) eotWin=(yes|no) frames=\d+ battles=\d+$")
+        self.assertTrue(rows[1].startswith("seed 4: "))
+
+
 if __name__ == "__main__":
     unittest.main()
