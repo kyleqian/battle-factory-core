@@ -1103,7 +1103,7 @@ export type BattleTurnEndTiming = Readonly<{ minimumFrames: number; blankTailFra
  */
 export type BattleTrainerSlideTiming = Readonly<{
   minimumFrames: 38;
-  leadFrames?: typeof WIN_TAIL_TRAINER_SLIDE_LEAD_FRAMES;
+  leadFrames?: typeof WIN_TAIL_TRAINER_SLIDE_LEAD_FRAMES | typeof LOSS_TAIL_NO_RECALL_SLIDE_LEAD_FRAMES;
   holdFrames?: typeof LOSS_TRAINER_SLIDE_PRINT_GAP_FRAMES;
 }>;
 
@@ -2843,6 +2843,14 @@ const PERISH_AFTER_CAST_PRINT_ROWS = 17;
 const PERISH_SECOND_BATTLER_ROWS = 5;
 const PERISH_AFTER_PARALYSIS_PRINT_ROWS = 5;
 const PERISH_AFTER_BUT_IT_FAILED_ROWS = 12;
+/**
+ * prs1 (ROM labs prs1-{a-ff,b-pf,c-pf,c-ff}-{on,off}, docs/prs1-double-perish-faint.md): the second Perish tick of a double faint. `HandleWishPerishSongOnTurnEnd` runs
+ * `BattleScript_PerishSongTakesLife` for ONE battler; after its "X fainted!" box releases, `HandleFaintedMonActions` (GiveExp, HandleFaintedMon, FaintedMonEnd) runs,
+ * `BattleTurnPassed` re-enters the end-turn state machine and the next battler's TakesLife print follows: 19 rows after the release (ROM, press 14164 -> glyph 14184, press
+ * phases shifted by 7 and 23 frames give the same), not the 10 of a move's last print (engine was 9 rows short in four shapes x both scenes). A forced party menu in between
+ * (a send-in) is a different chain and is left to its own rows.
+ */
+const PERISH_AFTER_FAINT_PRINT_ROWS = 19;
 function perishCountChainLeadRows(events: readonly BattleKernelSemanticEvent[], index: number): number {
   const event = events[index]!;
   const label = event.provenance?.sourceLabel;
@@ -2854,6 +2862,7 @@ function perishCountChainLeadRows(events: readonly BattleKernelSemanticEvent[], 
     const previousLabel = previous.provenance?.sourceLabel;
     if (previousLabel === "BattleScript_PerishSongCountGoesDown" || previousLabel === "BattleScript_PerishSongTakesLife") return PERISH_SECOND_BATTLER_ROWS;
     if (previous.payload.messageId === "STRINGID_FAINTINTHREE") return PERISH_AFTER_CAST_PRINT_ROWS;
+    if (label === "BattleScript_PerishSongTakesLife" && previousLabel === "BattleScript_FaintAttacker" && previous.payload.messageId === "STRINGID_ATTACKERFAINTED") return PERISH_AFTER_FAINT_PRINT_ROWS;
     if (previous.payload.messageId === "STRINGID_PKMNISPARALYZED") return PERISH_AFTER_PARALYSIS_PRINT_ROWS;
     return previous.payload.messageId === "STRINGID_BUTITFAILED" ? PERISH_AFTER_BUT_IT_FAILED_ROWS : PERISH_AFTER_MOVE_PRINT_ROWS;
   }
@@ -7106,6 +7115,24 @@ function lossRecallSwitchOut(events: readonly BattleKernelSemanticEvent[], index
 }
 const LOSS_TAIL_TRAINER_SLIDE_TIMING = Object.freeze({ minimumFrames: 38, holdFrames: LOSS_TRAINER_SLIDE_PRINT_GAP_FRAMES } as const);
 /**
+ * prs1 (ROM labs prs1-{b-pf,c-pf,c-ff}-{on,off}): a lost / drawn battle whose foe's active Pokemon already fainted (the double Perish Song faint): `returnopponentmon1toball`
+ * is skipped (the opponent has no HP), so the loss tail has no recall receipt and no recall lead. The rows from the last "fainted!" box's release are GiveExp,
+ * HandleFaintedMon x2, FaintedMonEnd x2 (the second faint's HandleFaintedActions), LocalBattleLost (+30) and the script's rows to the slide's el 0 (+18): the first glyph
+ * is 89 rows after the release, the engine's slide sat 3 rows after it (41 to the glyph): 48 rows more.
+ */
+export const LOSS_TAIL_NO_RECALL_SLIDE_LEAD_FRAMES = 48;
+const LOSS_TAIL_NO_RECALL_TRAINER_SLIDE_TIMING = Object.freeze({
+  minimumFrames: 38, leadFrames: LOSS_TAIL_NO_RECALL_SLIDE_LEAD_FRAMES, holdFrames: LOSS_TRAINER_SLIDE_PRINT_GAP_FRAMES,
+} as const);
+function lossTailHasRecall(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  for (let back = index - 1; back >= 0; back -= 1) {
+    const event = events[back]!;
+    if (event.provenance?.sourceLabel !== LOSS_TAIL_SCRIPT_LABEL) return false;
+    if (event.payload.kind === "set-battler-sprite-visibility" && event.payload.invisible && event.payload.battler === 1) return true;
+  }
+  return false;
+}
+/**
  * wtl1 (docs/wtl1-win-tail-timing.md): the win tail, `BattleScript_FrontierTrainerBattleWon` (battle_scripts_1.s:3027-3048).
  * - "Player defeated ...!" itself is the box's wtl1 (WIN_TAIL_PRE_RECEIPT_ROWS / WIN_TAIL_POST_RECEIPT_ROWS, winTailHoldRows): P + 26, which
  *   is also the frame catcher's victory BGM + 4.
@@ -10392,7 +10419,7 @@ export function projectBattleResolutionCommands(
         // lrc1: the loss tail's printstring shows 3 rows after the slide settles (LOSS_TRAINER_SLIDE_PRINT_GAP_FRAMES). wtl1: the win
         // tail's slide (BattleScript_FrontierTrainerBattleWon_LoseTexts) has the same 3 rows and a 14-row lead from the press.
         timing: payload.kind === "trainer-slide-in" && event.provenance?.sourceLabel === LOSS_TAIL_SCRIPT_LABEL
-          ? LOSS_TAIL_TRAINER_SLIDE_TIMING
+          ? (lossTailHasRecall(events, index) ? LOSS_TAIL_TRAINER_SLIDE_TIMING : LOSS_TAIL_NO_RECALL_TRAINER_SLIDE_TIMING)
           : payload.kind === "trainer-slide-in" && event.provenance?.sourceLabel === WIN_TAIL_SCRIPT_LABEL
             ? WIN_TAIL_TRAINER_SLIDE_TIMING
             : TRAINER_SLIDE_TIMING,
