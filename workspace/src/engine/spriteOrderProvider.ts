@@ -225,7 +225,19 @@ export function knownEntryPrePromptSpriteOrderState(route: "ordinary-factory" | 
   return knownEntryStateThrough(route, 2);
 }
 
+// The state is frozen and a function of (route, dropLast) alone, so each is built once.
+const knownEntryStates = new Map<string, SpriteOrderState>();
+
 function knownEntryStateThrough(route: "ordinary-factory" | "battle-lab-ordinary-singles", dropLast: number): SpriteOrderState {
+  const key = `${route}:${dropLast}`;
+  const built = knownEntryStates.get(key);
+  if (built !== undefined) return built;
+  const state = buildKnownEntryStateThrough(route, dropLast);
+  knownEntryStates.set(key, state);
+  return state;
+}
+
+function buildKnownEntryStateThrough(route: "ordinary-factory" | "battle-lab-ordinary-singles", dropLast: number): SpriteOrderState {
   if (route !== "battle-lab-ordinary-singles" && route !== "ordinary-factory") {
     return invalidateSpriteOrderState(initSpriteOrderState());
   }

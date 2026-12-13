@@ -78,6 +78,17 @@ function destroyBallParticles(host: LiveSpriteAllocatorHost, side: BattleSide): 
 export function createKnownEntrySpriteAllocatorProvider(
   route: KnownEntryRoute,
 ): KnownEntrySpriteAllocatorProvider {
+  const built = providers.get(route);
+  if (built !== undefined) return built;
+  const provider = buildKnownEntrySpriteAllocatorProvider(route);
+  providers.set(route, provider);
+  return provider;
+}
+
+// The result is a deep-frozen function of the route alone, so it is built once per route.
+const providers = new Map<KnownEntryRoute, KnownEntrySpriteAllocatorProvider>();
+
+function buildKnownEntrySpriteAllocatorProvider(route: KnownEntryRoute): KnownEntrySpriteAllocatorProvider {
   let host = createLiveSpriteAllocatorHost(); // ResetSpriteData
   host = createHealthbox(host, "player");
   host = createHealthbox(host, "opponent");
