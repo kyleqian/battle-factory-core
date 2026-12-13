@@ -22,7 +22,6 @@ export const BATTLE_CODE_IMPORTERS: readonly string[] = [
   "engine/liveSubstituteSwap.ts",
   "engine/midBattleOpponentPartySummary.ts",
   "engine/stagedBattleTurn.ts",
-  "engine/summaryInfoPage.ts",
 ];
 
 export const BATTLE_CODE_MODULE = "virtual:pokebench-battle-code";
