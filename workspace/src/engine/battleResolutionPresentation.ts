@@ -292,6 +292,23 @@ function turnTrapAfterPrintLeadRows(events: readonly BattleKernelSemanticEvent[]
   }
   return 0;
 }
+/**
+ * tbd1 (docs/tbd1-trap-residual-after-charge.md): the end-turn `BattleScript_WrapTurnDmg` tick whose print directly follows a message (the charge turn's
+ * "X dug a hole!", a hit's effectiveness line, the Wrap-apply print; only the MoveEnd visibility receipts in between) with no `TURN_TRAP` animation
+ * receipt: Scene OFF (Cmd_playanimation's Pausex20 branch) and a hidden semi-invulnerable trapped battler in Scene ON. The ROM spends the
+ * MoveEnd -> End2 -> WrapTurnDmg rows (TURN_TRAP_AFTER_PRINT_LEAD_ROWS = 10, the same rows Scene ON's animation command carries) before the pause / print; a hold
+ * that follows an hp bar already carries them in the bar's tail. Null when the print follows anything else.
+ */
+export const TURN_TRAP_OFF_AFTER_CHARGE_PRINT_EXTRA_ROWS = 1;
+function messageBeforeTurnTrapTick(events: readonly BattleKernelSemanticEvent[], index: number): BattleKernelSemanticEvent | null {
+  for (let back = index - 1; back >= 0; back -= 1) {
+    const previous = events[back]!;
+    if (previous.payload.kind === "set-battler-sprite-visibility" && previous.provenance?.opcodeName === "B_SCR_OP_MOVEEND") continue;
+    if (previous.payload.kind === "status-icon-update") continue;
+    return previous.payload.kind === "message" ? previous : null;
+  }
+  return null;
+}
 export const HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES = 15;
 /** etk2 (T2Y s3887 d84-d90, ROM SE 152 trio against the engine's, 7 windows x 5 rows): the second held-item heal of an end turn (its animation directly follows the first heal's `ItemHealHP_Ret` hp bar) launches 6 rows before the restart lead. */
 export const HELD_ITEM_EFFECT_AFTER_ITEM_HEAL_LEAD_ROWS = 6;
@@ -10186,6 +10203,10 @@ export function projectBattleResolutionCommands(
         if (heldItemHold !== null && playanimationBeforePrint(events, index) === "B_ANIM_TURN_TRAP" && turnTrapAfterWeatherHit(events, index)) {
           heldItemHold += TURN_TRAP_OFF_AFTER_WEATHER_HIT_LATE_ROWS;
         }
+        if (heldItemHold !== null && playanimationBeforePrint(events, index) === "B_ANIM_TURN_TRAP") {
+          const before = messageBeforeTurnTrapTick(events, index);
+          if (before !== null) heldItemHold += TURN_TRAP_AFTER_PRINT_LEAD_ROWS + (before.provenance?.sourceLabel === CHARGE_TURN_SCRIPT ? TURN_TRAP_OFF_AFTER_CHARGE_PRINT_EXTRA_ROWS : 0);
+        }
         if (heldItemHold !== null && wishHealAfterFailedPrint(events, index)) {
           heldItemHold += WISH_HEAL_AFTER_FAILED_PRINT_OFF_ROWS;
         } else if (heldItemHold !== null && wishHealAfterFailedPrint(events, index, null)) {
@@ -10206,6 +10227,15 @@ export function projectBattleResolutionCommands(
             timing: Object.freeze({ minimumFrames: heldItemHold }),
           }));
         }
+      }
+      if ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 && playanimationBeforePrint(events, index) === "B_ANIM_TURN_TRAP" && messageBeforeTurnTrapTick(events, index) !== null) {
+        commands.push(Object.freeze({
+          type: "move-animation",
+          actionTransition: true as const,
+          eventSequence: event.sequence,
+          battler: lastMoveAttacker ?? 0,
+          timing: Object.freeze({ minimumFrames: TURN_TRAP_AFTER_PRINT_LEAD_ROWS }),
+        }));
       }
       const selfConfusionOff = payload.messageId === SELF_CONFUSION_HIT_MESSAGE_ID && (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0;
       const yawnOffLead = (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 ? yawnSleepOffPrintLeadFrames(event) + (yawnSleepOffPrintLeadFrames(event) > 0 ? yawnSleepOffUndamagedIterationRows(events, index, beforeRules.battlerByTurnOrder) : 0) : 0;

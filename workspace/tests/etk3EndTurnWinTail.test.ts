@@ -47,8 +47,8 @@ describe("etk3: a win by an end-of-turn KO of the foe's last Pokemon", () => {
     ["etk3-hail-off", "off", undefined, 57], ["etk3-hail-on", "on", undefined, 49],
     ["etk3-perish-off", "off", undefined, 47], ["etk3-perish-on", "on", undefined, 47],
     ["etk3-burn-off", "off", 0, 50], ["etk3-burn-on", "on", 0, 46],
-    // Wrap's tick kills through BattleScript_DoTurnDmg (k = 2, as burn). The ROM lab's print gap is 58: its last "fainted!" box released 8 frames later (press phase); release -> win is 20 rows in both.
-    ["etk3-wrap15s0-off", "off", 0, 50],
+    // Wrap's tick kills through BattleScript_DoTurnDmg (k = 2, as burn). The ROM lab's print gap is 58: its last "fainted!" box released 8 frames later (press phase); release -> win is 20 rows in both. tbd1 (the residual after the wrap print carries its 10 script rows) moved the engine's press phase onto the ROM's: 50 -> 58, equal to the ROM gap.
+    ["etk3-wrap15s0-off", "off", 0, 58],
   ];
   for (const [lab, scene, seed, gap] of CASES) {
     it(`${lab}: faint print -> "Player defeated" ${gap} frames, the victory BGM 4 rows before it`, () => {
