@@ -3,7 +3,6 @@
 // IsSEPlaying wait, animEndSeWait.ts) reads it without importing the sound emitters, which import the presentation modules back.
 import timingData from "../data/gen/anim-sound-timing.json" with { type: "json" };
 import { animSoundPan, animSoundPan2, calculatePanIncrement, keepPanInRange, type AnimPanContext, type SoundEmission } from "../audio/soundEvents.ts";
-import { POWDER_SNOW_ICY_WIND_AFTER_LAST, powderSnowLastParticleAge } from "../animation/powderSnow.ts";
 
 export interface TimedOp {
   readonly op: "playsewithpan" | "playse" | "waitplaysewithpan" | "loopsewithpan" | "panse" | "panse_adjustnone" | "panse_adjustall" | "setpan" | "soundtask_loopse" | "soundtask_fireblast" | "soundtask_se1" | "soundtask_se2" | "sprite_confuseray_ball" | "task_rollout" | "task_shockwave_bolt" | "sprite_willowisp_orb";
@@ -449,19 +448,17 @@ const VOLT_TACKLE_OPS: readonly (readonly TimedOp[])[] = [volttackleOps(0), volt
  * the attacker and target move (powderSnowLastParticleAge; ICY_WIND of the first crystal = GUST + last - 11 on both orientations): Rattata -> Rattata 230 / opp 233, Rattata -> Snorlax 227 / opp 233.
  */
 const MOVE_POWDER_SNOW = 181;
+const POWDER_SNOW_ICY_WIND_AFTER_LAST = 8;
 const powderSnowOps = (last: number): readonly TimedOp[] => [
   { op: "panse", frame: 19, id: 132, pan: -64, target: 63, inc: 2, wait: 0 },
   { op: "playsewithpan", frame: 89, id: 133, pan: 63 },
   ...Array.from({ length: 11 }, (_, k): TimedOp => ({ op: "playsewithpan", frame: last + POWDER_SNOW_ICY_WIND_AFTER_LAST + 6 * k, id: 137, pan: 63 })),
 ];
-const powderSnowOpsFor = (attackerSide: 0 | 1, picY: ((battler: 0 | 1) => number) | undefined): readonly TimedOp[] => {
-  if (picY === undefined) return powderSnowOps(attackerSide === 0 ? 152 : 154);
-  const attacker = { x: attackerSide === 0 ? 72 : 176, y: picY(attackerSide) };
-  const target = { x: attackerSide === 0 ? 176 : 72, y: picY(attackerSide === 0 ? 1 : 0) };
-  return powderSnowOps(powderSnowLastParticleAge(attacker, target, attackerSide === 0 ? 1 : -1));
-};
+const powderSnowOpsFor = (attackerSide: 0 | 1, last: number | undefined): readonly TimedOp[] => powderSnowOps(last ?? (attackerSide === 0 ? 152 : 154));
 export interface VariantInputs {
   readonly picY?: (battler: 0 | 1) => number;
+  /** powderSnowLastParticleAge of the live attacker / target (computed where the animation modules may be read: battleResolutionPresentationRender.ts). */
+  readonly powderSnowLast?: number;
   readonly topY?: (battler: 0 | 1) => number;
   readonly rolloutCounter?: number;
   readonly damage?: number;
@@ -470,7 +467,7 @@ export interface VariantInputs {
   /** GetWaterSpoutPowerForAnim of the attacker (0..3): which quarter of max HP its current HP is in. */
   readonly attackerHpQuarter?: number;
 }
-export function variantOf(move: number, turn: number, attackerSide: 0 | 1, { picY, topY, rolloutCounter, damage, attackerElevation, attackerHpQuarter }: VariantInputs = {}): readonly TimedOp[] {
+export function variantOf(move: number, turn: number, attackerSide: 0 | 1, { picY, topY, rolloutCounter, damage, attackerElevation, attackerHpQuarter, powderSnowLast }: VariantInputs = {}): readonly TimedOp[] {
   if (move === MOVE_SHARPEN) return SHARPEN_OPS;
   if (move === MOVE_SLACK_OFF) return SLACK_OFF_OPS;
   if (move === MOVE_ARM_THRUST) return ARM_THRUST_OPS;
@@ -483,7 +480,7 @@ export function variantOf(move: number, turn: number, attackerSide: 0 | 1, { pic
   if (move === MOVE_MIND_READER) return MIND_READER_OPS;
   if (move === MOVE_CHARGE) return CHARGE_OPS;
   if (move === MOVE_VOLT_TACKLE) return VOLT_TACKLE_OPS[attackerSide]!;
-  if (move === MOVE_POWDER_SNOW) return powderSnowOpsFor(attackerSide, picY);
+  if (move === MOVE_POWDER_SNOW) return powderSnowOpsFor(attackerSide, powderSnowLast);
   if (move === MOVE_LOCK_ON) return LOCK_ON_OPS;
   if (move === MOVE_SACRED_FIRE) return SACRED_FIRE_OPS;
   if (move === MOVE_BLAST_BURN) return BLAST_BURN_OPS;

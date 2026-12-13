@@ -99,6 +99,7 @@ import { natureFromPersonality } from "./opponentGen.ts";
 import { OPPONENT_SUMMARY_FADE_DELAY_FRAMES, OPPONENT_SUMMARY_FADE_FRAMES } from "./midBattleOpponentPartySummaryTiming.ts";
 import { frontSendOutSpriteFrameAtTick } from "../animation/sendOutSpriteFrame.ts";
 import { statsChangeParams } from "../animation/statsChange.ts";
+import { powderSnowLastParticleAge } from "../animation/powderSnow.ts";
 import { SUBSTITUTE_FADE_LEAD_ROWS } from "./liveSubstituteFade.ts";
 
 export const BATTLE_RESOLUTION_NEXT_COMMAND_HANDOFF_FRAMES =
@@ -1644,7 +1645,7 @@ function liveMoveEndSeWaitRowsOf(
   const inputs = moveSourceFieldInputs(request, field);
   const ops = variantOf(request.moveId, request.turn, request.attacker === 0 ? 0 : 1, {
     picY: inputs.picOffsetY, topY: inputs.topY, rolloutCounter: request.rolloutCounter, damage: request.damage,
-    attackerElevation: inputs.attackerElevation, attackerHpQuarter: inputs.attackerHpQuarter,
+    attackerElevation: inputs.attackerElevation, attackerHpQuarter: inputs.attackerHpQuarter, powderSnowLast: inputs.powderSnowLast,
   });
   const context = { attackerSide: request.attacker === 0 ? "player" : "opponent", targetSide: request.target === 0 ? "player" : "opponent" } as const;
   return cmdEndSeWaitRows(liveMoveIdleLeadRows(request, field) + live, animScriptSeStopRow(ops, context));
@@ -1812,7 +1813,7 @@ export function presentedMoveDurationOnSoundClock(state: BattleResolutionPresent
  */
 export function liveMoveSourceAge(
   state: BattleResolutionPresentationState,
-): Readonly<{ request: BattleMoveAnimationRequest; age: number; lastAge: number; attackerSpecies: number; attackerElevation: number; attackerHpQuarter: number; picOffsetY: (battler: 0 | 1) => number; topY: (battler: 0 | 1) => number; singBodyRows: () => number | null; swapInRows: number }> | null {
+): Readonly<{ request: BattleMoveAnimationRequest; age: number; lastAge: number; attackerSpecies: number; attackerElevation: number; attackerHpQuarter: number; powderSnowLast: number | undefined; picOffsetY: (battler: 0 | 1) => number; topY: (battler: 0 | 1) => number; singBodyRows: () => number | null; swapInRows: number }> | null {
   const segment = state.segments[state.segmentIndex];
   const command = segment?.commands[state.commandIndex];
   if (command === undefined || command.type !== "move-animation" || command.animation === undefined) return null;
@@ -1843,7 +1844,7 @@ export function liveMoveSourceAge(
 
 /** The live battler geometry the sound timing table's variants read (picY / topY grids, elevation, Water Spout's HP quarter) and the attacker's species. */
 function moveSourceFieldInputs(request: BattleMoveAnimationRequest, field: BattleResolutionDisplayedField): Readonly<{
-  attackerSpecies: number; attackerElevation: number; attackerHpQuarter: number; picOffsetY: (battler: 0 | 1) => number; topY: (battler: 0 | 1) => number;
+  attackerSpecies: number; attackerElevation: number; attackerHpQuarter: number; powderSnowLast: number | undefined; picOffsetY: (battler: 0 | 1) => number; topY: (battler: 0 | 1) => number;
 }> {
   // aud242l: BATTLER_COORD_Y_PIC_OFFSET (GetBattlerSpriteFinal_Y(..., TRUE)) of the live battler, read only by the pic-dependent sprite lifetimes of the sound timing table.
   const picOffsetY = (battler: 0 | 1): number => liveBattlerAnchors(battler === 0 ? "player" : "opponent", createBattleCommandFieldArtView(field)).picOffsetPoint.y;
@@ -1858,7 +1859,11 @@ function moveSourceFieldInputs(request: BattleMoveAnimationRequest, field: Battl
   const attackerMon = fieldBattler(field, request.attacker);
   const quarterHp = Math.trunc(attackerMon.maxHP / 4);
   const attackerHpQuarter = [0, 1, 2].find((i) => attackerMon.hp < quarterHp * (i + 1)) ?? 3;
-  return { attackerSpecies: attackerMon.species, attackerElevation, attackerHpQuarter, picOffsetY, topY };
+  // mtr18: Powder Snow's script SEs follow the last snowball's death row (the pic Y of both battlers move it).
+  const powderSnowLast = request.moveId === 181
+    ? powderSnowLastParticleAge({ x: request.attacker === 0 ? 72 : 176, y: picOffsetY(request.attacker) }, { x: request.attacker === 0 ? 176 : 72, y: picOffsetY(request.attacker === 0 ? 1 : 0) }, request.attacker === 0 ? 1 : -1)
+    : undefined;
+  return { attackerSpecies: attackerMon.species, attackerElevation, attackerHpQuarter, powderSnowLast, picOffsetY, topY };
 }
 
 /**
