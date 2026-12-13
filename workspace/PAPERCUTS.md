@@ -16,6 +16,17 @@ history.
 - **Killing a `run-subagent.sh` launcher PID left its claude worker running** (2026-12-12, a relaunch with a corrected brief: the orphan kept working in the
   removed lane until killed by PID). FIXED 2026-12-12: the launcher forwards TERM / INT / HUP to its worker and stops the watchdog. Hits: 1.
 
+- **Long tools vs the 600 s tool call:** `lsd194Census.sh` and `importers.sh run` outlive one call (fla3, mhm1, mtr14: workers looped by hand; the
+  harness also backgrounds calls over ~120 s). FIXED in part 2026-12-13 by tlp4 (`b2d3f2dce`: `lsd194Census.sh --budget SECONDS`, exit 3 = resume, like
+  `importers.sh run --budget`). Still costly: an importer set of `battleResolutionPresentation.ts` is ~36-44 batches (~40 min under load) and a score9 run
+  ~66 min, so a 2-move integration step does not fit its gates in 180 min (mtr14); the supervisor finishes them from the worktree. Hits: 3.
+- **Small tool gaps found by today's workers, FIXED 2026-12-13 by tlp4:** `printstring-literal-census.ts` saw only `messageId ===` branches (Torment listed
+  UNRESOLVED; `b0bdfdd63`); `labCompare --out` truncated `summary.txt` per call (`b02cd2e06`); `romKeyPoll.py` had no named text-printer / menu / save-dialog
+  RAM (`09c1fd09e`, `--ram`). Remove next run.
+- **Open:** the stage validators' constraints (all six EVs, per-challenge IVs, foe level = battle level, set / trainer ranges, distinct items) are not written
+  down (imp1, ~10 min); lab files copied from `cnp1-imprison-*` carry nature 13, and nature 0 makes speed ties random (rch1, ~15 min); a worktree's
+  `.integration` symlink makes relative imports in scratch scripts measure the MAIN tree's `src` (fla4: a wrong first table). Hits: 1 each.
+
 ## Worker / supervisor friction, 2026-12-10 run
 
 - **A usage-limit stop (exit 42) leaves the main tree dirty with the ts worker's half-made edit, and the next morning's day job then skips** ("skip: the checkout has changes", 2026-12-10: no round hunt / luck hunt that day). The 12-09 run had no chance to wind down. The next supervisor saved the diff as a patch and reset the file. Hits: 1.
