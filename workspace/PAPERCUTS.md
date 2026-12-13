@@ -27,6 +27,18 @@ history.
   down (imp1, ~10 min); lab files copied from `cnp1-imprison-*` carry nature 13, and nature 0 makes speed ties random (rch1, ~15 min); a worktree's
   `.integration` symlink makes relative imports in scratch scripts measure the MAIN tree's `src` (fla4: a wrong first table). Hits: 1 each.
 
+- **Python tool tests were outside `npm test`** (fla2 left `tools.test_frame_catcher` red 2026-12-12 .. 13): FIXED by `tests/pythonToolUnittests.test.ts`
+  (full suite; not in `test:gate`, whose list is generated). Remove next run.
+- **Integration steps' gates outgrow their cap** (mtr14 importer set 9 / 44, mtr16 23 / 44; mtr15 fit with "stop adding moves at >= 100 min left"): score9 ~66-77 min +
+  a 44-batch importer set (~5x slower beside score9) + gate. The supervisor finished them; mtr16's unrun batch hid a `liveShadowRows` failure until the final full suite
+  (new adapter ids must join `tools/integration/fixtures/issue142-shadow-rows.json`). Hits: 2.
+- **Workers stop their turn "waiting for a notification"** while a background job runs (etk3 at importer batch 25 / 37): the launcher then reports the lane done.
+  The supervisor resumes the job from the worktree. Hits: 1.
+- **Lab staging traps** (rch1, wsd1, etk2): `mechanicLab` needs exactly 3 mons per side (no 1-mon foe; both-last-mon labs risk a draw); hand-written labs get NOSEED
+  from `labCompare --match-damage` (damage may differ by 1 hp: only print-to-print gaps are evidence); end-of-battle labs need `--frames N` raised by hand. Hits: 1 each.
+- **Catcher helpers** `pressid.py` / `eotwin.py` lived only in `.integration/evidence/fcs2/` (fcs3 copied and sed-edited them); `makeTrace.mjs` has no scan mode
+  (fcs3 grepped 100 seeds' `.lines.txt`). tlp6 (2026-12-13) moves / adds them if it landed. Hits: 2.
+
 ## Worker / supervisor friction, 2026-12-10 run
 
 - **A usage-limit stop (exit 42) leaves the main tree dirty with the ts worker's half-made edit, and the next morning's day job then skips** ("skip: the checkout has changes", 2026-12-10: no round hunt / luck hunt that day). The 12-09 run had no chance to wind down. The next supervisor saved the diff as a patch and reset the file. Hits: 1.
