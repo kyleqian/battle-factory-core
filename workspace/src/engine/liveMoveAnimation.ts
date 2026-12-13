@@ -319,6 +319,8 @@ export const LIVE_MOVE_ANIMATION_IDS = Object.freeze([
   96,
   // mtr10: Splash 150 (the attacker's three affine hops, AnimTask_Splash; METRONOME-only, outside the Factory catalogue).
   150,
+  // mtr15: SacredFire 221 (eight fire plumes with the screen colour inversion, three growing large flames and eight scattering flames on the target; METRONOME-only, outside the Factory catalogue).
+  221,
   // mtr12: IcicleSpear 333 (Pin Missile's script with the 32x32 icicle sprite: three arcing icicles, three animation-2 hitsplats and ShakeMon2 on the target; METRONOME-only, outside the Factory catalogue).
   333,
   // mtr14: Assist 274 (five paw-print sprites on fast linear translations; METRONOME-only, outside the Factory catalogue).
@@ -1466,6 +1468,7 @@ function liveMoveAnimationDurationOf(
     case 353: return 98; // dd1: Doom Desire use, window [A, E].
     case 96: return request.attacker === 0 ? 118 : 117; // mtr6: Meditate, window [S, E] after 2 idle lead rows.
     case 150: return 114; // mtr10: Splash, window [S, E] after 2 idle lead rows.
+    case 221: return 233; // mtr15: SacredFire, window [S, E] after 7 idle lead rows.
     case 333: return 83; // mtr12: IcicleSpear, window [S, E] after 10 idle lead rows.
     case 17: return 87; // mtr12: WingAttack, window [S, E] after 10 idle lead rows.
     case 286: return 174; // mtr14: Imprison window [S, E] after 8 idle lead rows.
@@ -2578,6 +2581,7 @@ export function liveMoveAnimationPresentationProven(
     case 96: config = { move: "MEDITATE", attacker, target, fieldProfile, battlerHeight: attackerAnchors.pictureHeight }; break;
     case 303: config = { move: "SLACK_OFF", attacker, target, fieldProfile, healCenter: attackerAnchors.picOffsetPoint, battlerHeight: attackerAnchors.pictureHeight }; break;
     case 150: config = { move: "SPLASH", attacker, target, fieldProfile, battlerHeight: attackerAnchors.pictureHeight }; break;
+    case 221: config = { move: "SACRED_FIRE", attacker, target, fieldProfile, geometry: { attackerSide: attacker.geometry.side, attackerPoint: attackerAnchors.picOffsetPoint, targetPoint: liveBattlerAnchors(target.geometry.side, art, battlerX2Input).picOffsetPoint, attackerSubpriority: attacker.geometry.side === "player" ? 30 : 40, targetSubpriority: target.geometry.side === "player" ? 30 : 40 } }; break;
     case 333: config = { move: "ICICLE_SPEAR", attacker, target, fieldProfile }; break;
     case 17: config = { move: "WING_ATTACK", attacker, target, fieldProfile }; break;
     case 31: config = { move: "FURY_ATTACK", attacker, target, fieldProfile, moveTurn: request.turn }; break;

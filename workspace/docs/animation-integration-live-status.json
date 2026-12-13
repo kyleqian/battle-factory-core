@@ -4124,6 +4124,17 @@
       "remaining": [
         "The Lock-On lock itself (BattleScript_EffectLockOn's accuracy bypass) is the engine's, unchanged; the surrounding lab (the move, then the foe's Tackle) is exact on every SE row and print on both sides (no body tail)."
       ]
+    },
+    {
+      "move": "MOVE_SACRED_FIRE",
+      "id": 221,
+      "sourceFieldEvidence": "../tools/compare/fixtures/sacredfire-player-surskit-opponent-onix.json",
+      "liveEvidence": [
+        "mtr16: Sacred Fire (221), eight AnimFirePlume plumes on the attacker (3-row pitch), the invert_screen_color toggles of the scenery and both battlers, three growing affine large flames on the target (12-row pitch) and eight scattering large flames; the callback chain is simulated row by row (src/animation/sacredFire.ts); 233 dense window rows."
+      ],
+      "remaining": [
+        "The burn status (BattleScript_EffectBurn side) is the engine's, unchanged; the surrounding lab (the move, then the foe's Tackle) is checked on every SE row and print on both sides."
+      ]
     }
   ],
   "fallback": "Unadapted MOVE_ANIMATION requests retain a bounded presentation pause, with no generic visual substitution and no playable-exact credit.",
@@ -4509,6 +4520,14 @@
       "outsideCatalogue": true,
       "requiredBy": "none: a METRONOME-only body made live (docs/aud251-s11-scoreboard-refresh.md mtr15); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
       "note": "Live adapter outside the historical 276 accepted catalogue moves: in implementedAdapters / LIVE_MOVE_ANIMATION_IDS and implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
+    },
+    "MOVE_SACRED_FIRE": {
+      "id": 221,
+      "required": false,
+      "state": "live",
+      "outsideCatalogue": true,
+      "requiredBy": "none: a METRONOME-only body made live (docs/aud251-s11-scoreboard-refresh.md mtr15); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
+      "note": "Live adapter outside the historical 276 accepted catalogue moves: in implementedAdapters / LIVE_MOVE_ANIMATION_IDS and implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
     }
   },
   "outsideCatalogueFaithfulRandomBodies": {
@@ -4627,7 +4646,7 @@
     }
   },
   "newSnapshotReadiness": "animation-integration-merged-readiness.json",
-  "implementedCount": 280,
+  "implementedCount": 281,
   "playableExactCount": 0,
   "claimBoundary": "Implemented means the ordinary queue renders a current-field body and resumes. It does not grant whole-battle timing or arbitrary-history framebuffer exactness.",
   "faithfulRandomCount": 14,
