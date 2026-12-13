@@ -36,6 +36,7 @@ const called = new Map();
 const totals = new Map();
 async function take(phase, runKey) {
   const { result } = await post("Profiler.takePreciseCoverage");
+  const perFile = new Map(); // this take only: file -> functions called (esp2: per-run SUMMARY-view evidence)
   for (const script of result) {
     if (!script.url.startsWith("file://") || !script.url.includes("/src/") || script.url.endsWith(".json") || script.url.includes("?")) continue;
     const file = fileURLToPath(script.url).replace(/^.*\/src\//, "src/");
@@ -50,10 +51,14 @@ async function take(phase, runKey) {
       const r = fn.ranges[0];
       if (r.startOffset === 0 && r.endOffset === length) continue; // the module-scope function
       n += 1;
-      if (r.count > 0) set.add(`${fn.functionName || "(anon)"}@${r.startOffset}`);
+      if (r.count > 0) {
+        set.add(`${fn.functionName || "(anon)"}@${r.startOffset}`);
+        perFile.set(file, (perFile.get(file) ?? 0) + 1);
+      }
     }
     totals.set(file, Math.max(totals.get(file) ?? 0, n));
   }
+  return perFile;
 }
 
 const { FactorySession } = await import("../../src/factorySession.ts");
@@ -73,6 +78,7 @@ for (const scene of scenes) {
     if (policy === "full") player.summaryExplore = true;
     const goOn = policy === policies[0] && battleSeeds.includes(seed);
     let phase = "draft";
+    let summaryFns = 0;
     let draftFrames = 0;
     let battles = 0;
     let lastRound = null;
@@ -80,7 +86,8 @@ for (const scene of scenes) {
     for (; i < (goOn ? battleFrames : 100000); i += 1) {
       const state = s.state;
       if (phase === "draft" && battleDataNeeded(state)) {
-        await take("draft");
+        const drafted = await take("draft");
+        summaryFns = (drafted.get("src/engine/summaryInfoPage.ts") ?? 0) + (drafted.get("src/engine/summaryFrontAnimation.ts") ?? 0);
         phase = "battle";
         if (!goOn) break;
       }
@@ -93,9 +100,10 @@ for (const scene of scenes) {
       lastRound = id;
       if (battles >= 3 && s.state.factoryRoundBattleOrchestrator?.round.rules.battleIndex >= 2) break;
     }
-    await take(phase === "draft" ? "draft" : "battle");
-    runs.push({ scene, policy, seed, frames: i, draftFrames, battles });
-    console.log(`scene ${scene} ${policy} seed ${seed}: ${i} frames, draft ${draftFrames} frames, battles ${battles}`);
+    const last = await take(phase === "draft" ? "draft" : "battle");
+    if (phase === "draft") summaryFns = (last.get("src/engine/summaryInfoPage.ts") ?? 0) + (last.get("src/engine/summaryFrontAnimation.ts") ?? 0);
+    runs.push({ scene, policy, seed, frames: i, draftFrames, battles, summaryFns });
+    console.log(`scene ${scene} ${policy} seed ${seed}: ${i} frames, draft ${draftFrames} frames, battles ${battles}, SUMMARY-screen functions called in the draft ${summaryFns}`);
   }
  }
 }

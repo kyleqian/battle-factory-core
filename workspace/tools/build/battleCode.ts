@@ -15,22 +15,32 @@ export const BATTLE_CODE_ROOTS: readonly string[] = [
   "engine/factoryAiLiveDriver.ts",
   // esp2: the send-out animation dispatcher (speciesIdleAnim is reached only through it, besides the other roots).
   "animation/sendOutDispatcher.ts",
+  // esp2: the battle resolution presentation (the biggest single module of the lib chunk; 12 eager importer files go through stubs).
+  "engine/battleResolutionPresentation.ts",
 ];
 
 /** The only modules that import a root and are reachable without one. Another one fails tests/ldt1DeferredData.test.ts (a root would land in `index`). */
 export const BATTLE_CODE_IMPORTERS: readonly string[] = [
-  "engine/battleResolutionPresentation.ts",
+  "engine/battleCommandPresentationRender.ts",
+  "engine/battleHitSounds.ts",
   "engine/battleResolutionPresentationRender.ts",
   "engine/battleStartSounds.ts",
   "engine/core.ts",
+  "engine/factoryBattleStartEntry.ts",
   "engine/factoryBattleStartIntro.ts",
   "engine/factoryRoundBattleOrchestrator.ts",
+  "engine/heldItemFaintSeGate.ts",
   "engine/liveMovePlayback.ts",
   "engine/liveSubstituteFade.ts",
   "engine/liveSubstituteSwap.ts",
   "engine/midBattleOpponentPartySummary.ts",
+  "engine/moveAnimSounds.ts",
+  "engine/sceneOffPresentation.ts",
   "engine/stagedBattleTurn.ts",
   "engine/switchInTail.ts",
+  "engine/tickSounds.ts",
+  "engine/turn15FlyResolutionAdapter.ts",
+  "engine/turn16FirePunchResolutionAdapter.ts",
 ];
 
 export const BATTLE_CODE_MODULE = "virtual:pokebench-battle-code";

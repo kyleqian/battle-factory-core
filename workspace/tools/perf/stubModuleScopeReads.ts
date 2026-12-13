@@ -5,7 +5,7 @@
 // Static analysis of direct reads only; module-scope CALLS of local functions that read a stub are covered by tools/perf/deferredCodeProbe.mjs
 // (no function of a moved module runs at import / construct / draft).
 //   node --experimental-strip-types tools/perf/stubModuleScopeReads.ts [--quiet]
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import ts from "typescript";
 import { BATTLE_CODE_IMPORTERS, BATTLE_CODE_ROOTS } from "../build/battleCode.ts";
@@ -46,8 +46,17 @@ function isNonReference(identifier: ts.Identifier): boolean {
   if (ts.isQualifiedName(parent) && parent.right === identifier) return true;
   if ((ts.isPropertyAssignment(parent) || ts.isPropertyDeclaration(parent) || ts.isMethodDeclaration(parent) || ts.isPropertySignature(parent) || ts.isEnumMember(parent)) && parent.name === identifier) return true;
   if (ts.isImportSpecifier(parent) || ts.isImportClause(parent) || ts.isNamespaceImport(parent)) return true;
+  if (ts.isExportSpecifier(parent) && parent.parent.parent.moduleSpecifier === undefined) return true; // `export { name }` of an imported binding: a live re-export, handled below
   return false;
 }
+
+function srcFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const path = resolve(dir, name);
+    return statSync(path).isDirectory() ? srcFiles(path) : path.endsWith(".ts") ? [path] : [];
+  });
+}
+const allSrc = srcFiles(src);
 
 let importersChecked = 0;
 let namesTotal = 0;
@@ -87,6 +96,12 @@ for (const rel of BATTLE_CODE_IMPORTERS) {
   const refs = new Map<string, { fn: number; bad: string[] }>();
   for (const name of stubbed.keys()) refs.set(name, { fn: 0, bad: [] });
   const visit = (node: ts.Node): void => {
+    if (ts.isExportSpecifier(node) && node.parent.parent.moduleSpecifier === undefined && refs.has((node.propertyName ?? node.name).text)) {
+      // A live re-export of a stubbed name: fine by itself, but every consumer of the re-export must not read it at module scope either.
+      const local = (node.propertyName ?? node.name).text;
+      const consumers = allSrc.filter((other) => other !== file && new RegExp(`\\b${node.name.text}\\b`).test(readFileSync(other, "utf8")));
+      reexports.push(`export { ${node.name.text} } (stub ${local}); other src files naming it: ${consumers.map((c) => c.slice(src.length + 1)).join(", ") || "none"}`);
+    }
     if (ts.isIdentifier(node) && refs.has(node.text) && !isNonReference(node) && !inTypePosition(node)) {
       const entry = refs.get(node.text)!;
       const where = atModuleScope(node);
