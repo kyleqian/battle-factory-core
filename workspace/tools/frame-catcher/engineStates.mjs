@@ -37,6 +37,9 @@ const states = [];
 const texts = []; // [frame, one resolution's battle text (each command's lines)] for the text compare
 let episode = null;
 let inAction = false;
+// Rounds (fcr2): each round's orchestrator brings its own initialRentalGeneration; a battle is keyed round * 7 + battleIndex, as the ROM side's
+// (romRun.py counts rounds by curChallengeBattleNum going back to 0). fcs1: unkeyed, every round-2 menu differed only in `battle`.
+let lastGeneration = null; let round = -1;
 for (const seg of trace.segments) {
   const held = new Set(seg.buttons);
   for (let i = 0; i < seg.frames; i += 1) {
@@ -47,13 +50,15 @@ for (const seg of trace.segments) {
       for (const sg of res.segments ?? []) for (const cmd of sg.commands ?? []) if (cmd.lines) cmds.push(cmd.lines.join(" "));
       if (episode === null) episode = [session.frame, cmds]; else episode[1] = cmds;
     } else if (episode !== null) { texts.push(episode); episode = null; }
+    const gen = session.state.factoryRoundBattleOrchestrator?.initialRentalGeneration;
+    if (gen && gen !== lastGeneration) { lastGeneration = gen; round += 1; }
     const m = menuOf(session.state);
     const now = m !== null && m.kind === "battle.action";
     if (now && !inAction) {
       const orch = session.state.factoryRoundBattleOrchestrator;
       const rc = orch.battle.rules.rulesContext;
       const party = (side) => (rc.party?.[side] ?? []).filter((p) => p.species).map(member);
-      states.push({ frame: session.frame, battle: orch.round.rules.battleIndex, rng: orch.battle.rng.value >>> 0, turnNumber: rc.randomTurnNumber,
+      states.push({ frame: session.frame, battle: Math.max(0, round) * 7 + orch.round.rules.battleIndex, rng: orch.battle.rng.value >>> 0, turnNumber: rc.randomTurnNumber,
         battlers: [battler(rc.battlers[0]), battler(rc.battlers[1])], party: { player: party("player"), opponent: party("opponent") } });
     }
     inAction = now;

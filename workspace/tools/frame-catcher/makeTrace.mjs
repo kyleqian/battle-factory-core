@@ -14,6 +14,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { isGuardedRestPress } from "./traceFilters.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -59,7 +60,9 @@ let prevRes = null, prevKey = null, battlesEnded = 0, wasPostwin = false, stop =
 let challengeRequest = false;
 let lobbyAt = null, round = 1, wasDraft = true;
 for (let f = 0; f < maxFrames; f += 1) {
-  const buttons = player.decide(session.state);
+  const decided = player.decide(session.state);
+  // fcs1: an A on the engine's unselectable REST is dropped (tools/frame-catcher/traceFilters.mjs)
+  const buttons = isGuardedRestPress(session.state.postwin, decided) ? new Set([...decided].filter((x) => x !== "A")) : decided;
   const b = [...buttons].sort();
   const last = segments.at(-1);
   if (last && last.buttons.join("+") === b.join("+") && last.frames < 600) last.frames += 1;
