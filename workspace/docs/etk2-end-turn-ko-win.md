@@ -54,7 +54,8 @@ The first A "Player defeated" takes (engine: tools/integration/etk2Accept.ts): s
 
 - `tests/etk2EndTurnWinTail.test.ts` (Tier 1; fails without the fix: the gaps are 25 / 30 / 34): constants, and the eight labs' faint -> def gaps (both scenes) plus the BGM 4 rows before the print (OFF).
 - `tests/wtl1WinTailTiming.test.ts`, `tests/fnt1FaintedBoxClear.test.ts`, `tests/lha1VictoryBgmLowHpAlarm.test.ts`, `tests/parityMacRoundReplayFixtures.test.ts`: pass.
-- Importers of the two src files, typecheck, `npm run test:gate`: see the final message.
+- Importers of `battleResolutionPresentation.ts` and `battleEndSounds.ts`: 902 test files in 37 batches. 35 batches passed at once; two failed on soak pins that moved by outcome, not only in frames (the soak player's presses land on new phases after the end-of-turn win tail's 24 frames): `tests/lbrd.test.ts` (WIN_TWO_SEED 13 -> 10 and WIN_THEN_LOSE_SEED 2 -> 10, scan 0..11: only 10 passes all 15; RETIRE_SEED keeps 0) and `tests/randomRoundSoak.test.ts` (the carry-14 chain seed 19 -> 2, scan 0..29: 2 and 17 chain two round wins). Both re-pinned (commits `2f44e297a`, `f9394f1b7`); the 50 files of the two failed batches then pass (470 tests).
+- `npm run typecheck`: clean. `npm run test:gate`: 361 files / 2851 tests pass.
 
 ## What stays open
 
