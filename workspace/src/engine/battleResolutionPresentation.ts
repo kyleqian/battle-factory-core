@@ -2694,8 +2694,10 @@ function winTailHoldRows(events: readonly BattleKernelSemanticEvent[], receiptIn
  * BattleScript_GiveExp / BattleScript_HandleFaintedMon / HandleEndTurn_BattleWon (the same 16 + 4 rows as wtl1) and the printstring executes at
  * P + 22 + k (+ 1 for the first glyph, as wtl1's P + 26 = the direct hit's own k). k: BattleScript_DoTurnDmg (poison, burn, Curse, Nightmare:
  * checkteamslost, end2) and BattleScript_LeechSeedTurnPrintAndUpdateHp (tryfaintmon BS_TARGET, end2) 2 -> the glyph at P + 24 (labs psn / leech); the weather
- * loop (checkteamslost, jumpifbyte -> DamagingWeatherContinuesEnd's bicword, end2) 4 -> P + 26 (lab sand); BattleScript_PerishSongTakesLife (end2) 1 -> P + 23 (source
- * only, no lab). The victory BGM plays 4 rows before the print (HandleEndTurn_BattleWon), P + 20 / P + 22.
+ * loop (checkteamslost, jumpifbyte -> DamagingWeatherContinuesEnd's bicword, end2) 4 -> P + 26 (labs sand, hail); BattleScript_PerishSongTakesLife (end2) 1 -> P + 23 (etk3 lab perish).
+ * etk3: a Future Sight / Doom Desire hit (BattleScript_DoFutureAttackHit) prints STRINGID_TARGETFAINTED from BattleScript_FaintTarget (not ATTACKERFAINTED); after its `return`
+ * the ROM runs checkteamslost and BattleScript_FutureAttackEnd (moveendcase, moveendfromto, setbyte, end2 = 6 rows) = 7 -> P + 29 (lab etk3-fsight: the print executes 28 rows
+ * after the release). The victory BGM plays 4 rows before the print (HandleEndTurn_BattleWon), P + 20 / P + 22.
  */
 export const END_TURN_WIN_TAIL_BASE_ROWS = 22;
 export const END_TURN_WIN_SCRIPT_ROWS: Readonly<Record<string, number>> = Object.freeze({
@@ -2703,14 +2705,17 @@ export const END_TURN_WIN_SCRIPT_ROWS: Readonly<Record<string, number>> = Object
   BattleScript_LeechSeedTurnPrintAndUpdateHp: 2,
   BattleScript_DamagingWeatherLoop: 4,
   BattleScript_PerishSongTakesLife: 1,
+  BattleScript_DoFutureAttackHit: 7,
 });
 
 /** etk2: rows from the release of the last "fainted!" box to "Player defeated ...!" when the foe's last Pokemon fainted to an end-of-turn script, else null. */
 function endTurnWinHoldFrames(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
   const faint = events[index - 1];
-  if (faint === undefined || faint.payload.kind !== "message" || faint.payload.messageId !== "STRINGID_ATTACKERFAINTED") return null;
+  if (faint === undefined || faint.payload.kind !== "message") return null;
+  const faintLabel = faint.payload.messageId === "STRINGID_ATTACKERFAINTED" ? "BattleScript_FaintAttacker" : faint.payload.messageId === "STRINGID_TARGETFAINTED" ? "BattleScript_FaintTarget" : null;
+  if (faintLabel === null) return null;
   let caller = index - 2;
-  while (caller >= 0 && events[caller]!.provenance?.sourceLabel === "BattleScript_FaintAttacker") caller -= 1;
+  while (caller >= 0 && events[caller]!.provenance?.sourceLabel === faintLabel) caller -= 1;
   const rows = caller < 0 ? undefined : END_TURN_WIN_SCRIPT_ROWS[events[caller]!.provenance?.sourceLabel ?? ""];
   return rows === undefined ? null : END_TURN_WIN_TAIL_BASE_ROWS + rows;
 }
