@@ -55,6 +55,8 @@ For round 2 and later, play on through the Lobby and stop a little into it after
 `docs/fcr2-catcher-round2.md`): `--policy winning-swap --battles 14 --lobby-tail 120 --max-frames 260000` (21 reaches the Factory Head when
 the seed wins that far; seed 2 Scene OFF does).
 
+Press identity after a won battle (fcs2 / fcs3, tlp6): `python3 tools/frame-catcher/winPress.py [--catcher DIR] [--traces DIR] [--kind eot,future-sight,direct] [--detail] NAME...` takes each win's kind (end-of-turn KO, Future Sight / Doom Desire, direct) from `NAME.lines.txt` and prints whether the ROM took the replay of the engine's same SELECT press after the last faint.
+
 Look at any frames of a kept run: `python3 tools/frame-catcher/peek.py RUNDIR out.png engine:17480-17740/52 rom:18420-18680/52`.
 
 Time: about 1 to 2 minutes per two-battle trace (engine 10 to 35 s, ROM 40 to 80 s, compare 10 to 30 s); Kyle's 50,000-frame live

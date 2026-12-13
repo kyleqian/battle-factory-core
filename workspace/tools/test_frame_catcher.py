@@ -608,5 +608,37 @@ class MonRecordTest(unittest.TestCase):
         self.assertEqual([mons.gender(7, r) for r in (0, 0xFE, 0xFF)], ["male", "female", "genderless"])
 
 
+class WinPressTest(unittest.TestCase):
+    LINES = [
+        "100 :: Foe A used TACKLE! | Foe A fainted! | Player defeated X! | bye",
+        "150 :: -- battle 1 ended (won)",
+        "200 :: B was hurt by poison! | Foe B fainted! | Player defeated Y! | bye",
+        "250 :: -- battle 2 ended (won)",
+        "300 :: Foe C took the FUTURE SIGHT attack! | Foe C fainted! | Player defeated Z! | bye",
+        "350 :: -- battle 3 ended (won)",
+        "400 :: Foe D used X! | Player is out",
+        "450 :: -- battle 4 ended (lost)",
+        "500 :: Foe E took the DOOM DESIRE attack! | Foe E fainted! | Player defeated W! | bye",
+        "550 :: -- battle 5 ended (won)",
+    ]
+
+    def test_win_kind_from_lines(self):
+        import winPress
+
+        self.assertEqual([(w[0], w[1], w[2]) for w in winPress.wins(self.LINES)],
+                         [(150, 100, "direct"), (250, 200, "eot"), (350, 300, "future-sight"), (550, 500, "future-sight")])
+
+    def test_press_identity_matches_replayed_press(self):
+        import winPress
+
+        snd = lambda f, i, k="se": [f, {"id": i, "kind": k}]
+        e = {"sounds": [snd(1000, 16), snd(1040, 5), snd(1060, 469, "bgm")], "buttons": [], "pressReplays": []}
+        r = {"sounds": [snd(2000, 16), snd(2042, 5), snd(2060, 469, "bgm")], "buttons": [],
+             "pressReplays": [[2041, 1040]]}
+        self.assertEqual(winPress.press_identity(e, r, 1005), [(40, 42, "same")])
+        r["pressReplays"] = [[2041, 1039]]
+        self.assertIn("other", winPress.press_identity(e, r, 1005)[0][2])
+
+
 if __name__ == "__main__":
     unittest.main()
