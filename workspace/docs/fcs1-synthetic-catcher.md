@@ -239,3 +239,85 @@ Seed scans: 6 s per 8-battle trace (about 3 minutes per 60 seeds at 3 in paralle
 - `.integration/evidence/fcs2/`: `traces/` (json, lines.txt), `catcher/` (reports, summary.md; `summary-batch1.md` for the first four),
   `catcher-keep/t9162-on-ws-2b/` (frame stores kept), `peek-9162-a.png`, `scan/` (scans), `eotwin.py`, `pressid.py`, `wins.py`, `winstats.py`,
   `rowstats.py` (helper scripts, not committed). `game/` is the pinned engine export.
+
+# fcs3: the same check on the run's final engine (mtr15 / mtr16 / etk2 / etk3), 2026-12-13
+
+Third gameplay check on fresh synthetic games, on the engine that closes the run. Since fcs2 (53a866099) master gained mtr16 (Sacred Fire /
+Blast Burn live in Scene ON) and etk3 (a win by a Future Sight KO waits for checkteamslost + FutureAttackEnd); etk2 / mtr15 were already in
+fcs2. No `src/` change, no tool change.
+
+- Engine under test: master HEAD **c02dc7b51dc53914093a85b865672055c3da282f** (its `src/` is identical to the final-engine merge 4de93260d;
+  the commits above it are docs), exported with `git archive HEAD src tools/soak tools/compare package.json tsconfig.json` to
+  `.integration/evidence/fcs3/game` (`GAME=`, `node_modules` linked).
+- Run: `GAME=... JOBS=1 KEEP=0 nice -n 10 tools/frame-catcher/run.sh .integration/evidence/fcs3/catcher TRACE...`, one trace at a time.
+- Seeds: scanned with makeTrace alone (about 5 s per trace; scene ON winning-swap 9401-9475 and coverage-fight 9500-9515, scene OFF full
+  9601-9606). Picked by `.lines.txt`. **No Metronome user in any of the 100 scanned games** (grep "metronome"), so Metronome is not covered here.
+  Future Sight appeared in about a third of the scene ON games (Kadabra / Abra line); a win by a Future Sight KO: seed 9432 b1 only. Scene OFF
+  `full` loses in battle 1 in 5 of 6 seeds (9605 won two).
+
+## Traces and verdicts
+
+Menus = action menus compared (all followed to `engine-trace-end`; "followed" = all menus incl. draft / swap / GO ON). Wall = whole run, seconds.
+
+| Trace | Seed | Scene | Policy | Battles | Outcomes | Frames (engine / ROM) | Notable | Menus (followed) | Gameplay verdict | Wall (s) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| t9432-on-ws-3b | 9432 | on | winning-swap | 3 | w w l | 43,203 / 44,607 | b1 won by a Future Sight KO (Omanyte) | 74 (173) | identical | 335 |
+| t9504-on-cf-2b | 9504 | on | coverage-fight | 2 | w w | 37,406 / 38,668 | b1 won by poison at end of turn (Ledian) | 58 (125) | identical | 350 |
+| t9414-on-ws-3b | 9414 | on | winning-swap | 3 | w w w | 40,033 / 41,322 | Future Sight cast 3 battles (Kadabra), sandstorm | 57 (141) | identical | 389 |
+| t9416-on-ws-4b | 9416 | on | winning-swap | 4 | w w w w | 52,174 / 53,984 | Future Sight, a poison KO mid-battle, Flame Body | 85 (191) | identical | 398 |
+| t9605-off-full-2b | 9605 | off | full | 2 (cut at max-frames 60,000) | w w | 60,000 / 62,442 | draft peeks, swaps, cancels | 130 (341) | identical | 370 |
+| t9416-on-ws-2b (KEEP=1 re-run, below) | 9416 | on | winning-swap | 2 | w w | 27,115 | - | 50 | identical | 221 |
+
+- **No gameplay difference, no ROM desync**: 5 traces, **404 action menus** (both parties incl. bench, moves, PP, items, RNG; RNG compared at
+  377, forced at 27), plus 50 on the re-run; 14 battles (13 won), 0 unreadable records. Menus followed 100 %. Scene ON 4 traces / 274 menus,
+  scene OFF 1 trace / 130.
+- Picture / sound classes as fcs1 / fcs2: 236-1,084 picture differences per run (content 53-102 stretches, timing 71-238, 0 identical;
+  t9504 has the most, 495 large + 589 of at most 8 px, a coverage-fight trace with many move animations). Sound gaps within 1 frame 85-93 %
+  (all runs 90.5 % of 2,317 gaps), 1.7 % off by 6+.
+- Sound differences (a sound on one side only): t9605: 3, all at the draft summary peek after battle 1 (engine 24668 / 24712: duck, cry
+  Masquerain, stop; the ROM played none there; scene OFF, a peek of a `full` policy, not a gameplay matter); t9416: 1, an extra SE_SELECT on our
+  side at the draft YES/NO at engine frame 428 (the same class as fcs2's t9047 at frame 313). Not investigated further (draft, presentation only).
+
+## The newest win tails (etk2 / etk3) on the ROM
+
+Method as fcs2 (`pressid.py`, from `rom/timeline.json` `pressReplays`; the two scripts are copied to `.integration/evidence/fcs3/`): the first
+three accepted presses (SE_SELECT) after the last SE_FAINT, engine / ROM offsets from the faint, and whether the ROM's press is the replay of
+the same engine press.
+
+| Win | Press 1 (faint box) | Press 2 ("Player defeated") | Press 3 (speech) |
+|---|---|---|---|
+| t9432 b1, **Future Sight KO** (on) | 39 / 41 same | 101 / 103 same | 191 / 193 same |
+| t9504 b1, **poison EOT KO** (on) | 41 / 43 same | 108 / 110 same | 211 / 213 same |
+
+- **etk3 (Future Sight KO win) holds on the ROM**: the ROM took the replay of the same press at +2 / +2 / +2 frames, the constant of every direct
+  win and of fcs2's scene OFF end-of-turn wins. The etk2 poison win in Scene ON (t9504) is also +2 / +2 / +2 (fcs2's two scene ON cases had a
+  berry stat-up before the status damage; this one has the Safeguard-ended message, and no lag).
+- The other 11 wins in the five traces (direct): all three presses the same (+1..+3, scene OFF +2) in 9 of 11; t9432 b2 differs at press 3 only (ROM -14 frames, an earlier press: the known "via another press" class of fcs2); the other is below.
+- **t9416 b2 (scene ON, direct win by Fire Punch on Grovyle after Flame Body had burned it): the ROM took a later press at all three boxes**
+  (press 1 at +56 against ours +40, press 2 +122 / +98, press 3 +197 / +167). Localized with a KEEP=1 re-run of the first two battles
+  (`catcher-keep/t9416-on-ws-2b`, deterministic, same press table; contact sheet `peek-9416-a.png`): the sound sequence from the action menu to
+  the faint is the same within 1 frame (SE 147 at -392 / -393, SE 14 at -339, cry -66, FAINT 0), and the faint box is identical relative to the
+  FAINT: "fainted!" complete at +39 and the arrow at +43 on both sides (engine 24488 / 24492, ROM 25179 / 25183). The engine accepted the B at
+  engine frame 24489 (+40); the ROM's replay of it landed at ROM frame 25176 (**+36**, 4 frames earlier relative to the faint, before the text was
+  complete), was not taken, and the ROM took the next press (+55, SE_SELECT at +56). So the replayed press landed 4 frames early relative to the
+  faint: **the ROM takes 4 more frames from the fight menu to the faint than ours in Scene ON** (the same class as fcs2's 8-9 frames, there
+  after a berry stat-up; here after a Flame Body burn on contact, Fury Cutter then Fire Punch). Not a press-gate difference. Presses 2 and 3 are the
+  chain from that first miss. Not checked: where the 4 frames are (the SE sequence has no sound between the menu and the faint to place them).
+  Candidate follow-up (presentation timing, Scene ON, a contact-ability status before the KO turn).
+
+## Findings
+
+- **Gameplay: none.** 404 menus identical on mtr15 / mtr16 / etk2 / etk3 engine (scene ON 4 traces, OFF 1; policies winning-swap,
+  coverage-fight, full; Future Sight and end-of-turn KO wins among them).
+- **No ROM desync**, no driver stop, no tool failure in the five runs.
+- **etk2 / etk3 confirmed at the press level** on one Future Sight win and one poison win (+2 / +2 / +2).
+- **Presentation (not gameplay):** one more instance of the Scene ON "ROM takes a few frames longer from the menu to the faint" class (t9416 b2,
+  4 frames); the draft sound-only differences above; otherwise the fcs1 / fcs2 classes.
+- **Not covered:** Metronome (no user in 100 scanned games; the Sacred Fire / Blast Burn Scene ON adapters of mtr16 were not seen in a scanned
+  game either: grep "sacred fire|blast burn|lock-on|mind reader" found none).
+- Wall times: 335-398 s per 40-52k-frame scene ON trace, 370 s for the 60k scene OFF one (JOBS=1 nice 10 beside wsd1). Run 07:31-08:03 UTC.
+
+## Evidence (fcs3)
+
+- `.integration/evidence/fcs3/`: `traces/` (json, lines.txt), `catcher/` (reports, summary.md), `catcher-keep/t9416-on-ws-2b/` (frame stores
+  kept), `peek-9416-a.png`, `scan/` (scan traces and logs), `pressid.py` / `eotwin.py` (helpers, not committed), `game/` (pinned engine export).
