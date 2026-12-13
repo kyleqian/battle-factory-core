@@ -1,0 +1,73 @@
+/**
+ * ldt1: which generated JSON files does a play-through read, and WHEN? Loads src/ with every `src/**\/*.json` behind a recording Proxy
+ * (probeHooks.mjs), imports the engine, then plays the soak's `winning-swap` policy through the draft and the first battles, rendering every
+ * 3rd frame. For each file it reports: read while the modules were imported (module scope), or the first frame / stage / tick-or-render that read it.
+ * A file nobody read at import and first read inside a battle can sit behind a lazy load that must arrive before the draft ends.
+ *   node --experimental-strip-types tools/perf/deferredReadProbe.mjs [--scene on|off] [--frames 60000] [--seed 1] [--out FILE]
+ */
+import { register } from "node:module";
+import { writeFileSync } from "node:fs";
+
+const args = process.argv.slice(2);
+const flag = (name, fallback) => (args.includes(`--${name}`) ? args[args.indexOf(`--${name}`) + 1] : fallback);
+const scene = flag("scene", "on");
+const maxFrames = Number(flag("frames", "60000"));
+const seed = Number(flag("seed", "1"));
+const policy = flag("policy", "winning-swap");
+const out = flag("out", null);
+const start = flag("start", undefined);
+
+const probe = {
+  phase: "import",
+  frame: 0,
+  where: "import",
+  stage: "",
+  reads: new Map(),
+  read(name) {
+    if (this.reads.has(name)) return;
+    const stack = new Error().stack.split("\n").filter((line) => line.includes("/src/") && !/\.json:\d+:\d+\)?$/.test(line.trim())).slice(0, 3).map((line) => line.trim().replace(/^at /, "").replace(/\(?file:\/\/.*\/src\//, "src/"));
+    this.reads.set(name, { phase: this.phase, frame: this.frame, where: this.where, stage: this.stage, stack });
+  },
+};
+globalThis.__LDT1_PROBE__ = probe;
+register("./probeHooks.mjs", import.meta.url);
+
+const { FactorySession } = await import("../../src/factorySession.ts");
+const { render } = await import("../../src/engine/core.ts");
+const { ActionLog, RandomPlayer, Rng } = await import("../soak/randomRoundSoakDriver.ts");
+probe.phase = "run";
+
+const STAGE_FIELDS = ["prebattleEntry", "prebattleRoom", "battleRoom", "battleScene", "postwin", "battleSetup", "roundController", "stagedBattleTurn", "sceneOnPresentation", "factorySwap", "swapReturn", "factoryTerminal", "factoryRoundBattleOrchestrator", "lobbyFreeRoam", "lobbyAttendant", "lobbyNpcs"];
+const stageOf = (state) => STAGE_FIELDS.filter((key) => state[key] !== null && state[key] !== undefined).join("+") || "draft";
+
+const session = new FactorySession({ battleScene: scene, gameplaySeed: 0x1234abcd + seed, presentationSeed: seed, challengeRequest: "continue", ...(start ? { start } : {}) });
+const player = new RandomPlayer(new Rng(seed), new ActionLog(false), policy);
+const stages = [];
+let battles = 0;
+let lastRound = null;
+for (let i = 0; i < maxFrames; i += 1) {
+  const state = session.state;
+  const stage = stageOf(state);
+  if (stages.length === 0 || stages[stages.length - 1].stage !== stage) stages.push({ stage, frame: state.frame });
+  probe.frame = state.frame;
+  probe.stage = stage;
+  const wanted = player.decide(state);
+  probe.where = "tick";
+  session.tick(new Set(wanted), 0);
+  if (i % 3 === 0) {
+    probe.where = "render";
+    probe.frame = session.state.frame;
+    probe.stage = stageOf(session.state);
+    render(session.state);
+  }
+  const id = session.state.factoryRoundBattleOrchestrator?.config?.id ?? null;
+  if (id !== null && id !== lastRound) battles += 1;
+  lastRound = id;
+  if (battles >= 3 && session.state.factoryRoundBattleOrchestrator?.round.rules.battleIndex >= 2) break;
+}
+const rows = [...probe.reads.entries()].map(([name, r]) => ({ name, ...r }));
+rows.sort((a, b) => (a.phase === "import" ? -1 : 0) - (b.phase === "import" ? -1 : 0) || a.frame - b.frame);
+const draftEnd = stages.find((s) => s.stage !== "draft" && s.stage !== "");
+console.log(`scene ${scene} start ${start ?? "default"} seed ${seed} policy ${policy}: ${session.state.frame} frames, rounds built ${battles}, first non-draft stage "${draftEnd?.stage}" at frame ${draftEnd?.frame}; ${rows.length} json files read`);
+for (const r of rows) console.log(`${r.phase === "import" ? "IMPORT" : "      "} ${String(r.frame).padStart(6)} ${r.where.padEnd(6)} ${r.name.padEnd(62)} ${r.phase === "import" ? "" : r.stage}${r.phase === "import" ? `   <- ${r.stack[0] ?? ""}` : ""}`);
+if (out) writeFileSync(out, JSON.stringify({ scene, seed, frames: session.state.frame, stages, rows }, null, 1));
