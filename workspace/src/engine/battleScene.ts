@@ -1,4 +1,5 @@
 import { partyMessageLines } from "./partyMenuMessage.ts";
+import { lazyOnce } from "./lazyOnce.ts";
 import {
   LIVE_MOVE_NO_HIDDEN_SIDES, liveMoveAnimationPresentation, liveMoveHiddenSides, liveMoveOpponentShadowRow, liveMoveOpponentShadowReturn,
   type LiveMoveHiddenSides,
@@ -1989,16 +1990,14 @@ const battleEnemyShadow = battleEnemyShadowAsset as Readonly<{
 const elevatedEnemyShadowSpecies = new Set(battleEnemyShadow.elevatedSpecies);
 export const statAnimBanner = statAnimBannerAsset as StatAnimBannerAsset;
 export const battleWindow = battleWindowAsset as BattleWindowAsset;
-const frontierTrainerPics = [
+const frontierTrainerPicBySymbol = lazyOnce(() => new Map([
   ...(frontierTrainerPicsAsset as { entries: FrontierTrainerPicAsset[] }).entries,
   // The Frontier Brain (Noland) is presentation-routed outside the ordinary
   // 300-trainer corpus (frontier-trainer-pics.json's own scope) -- see that
   // catalog's extractor comment and docs/noland-brain-staging-design.md §2.3.
   ...(frontierBrainTrainerPicAsset as { entries: FrontierTrainerPicAsset[] }).entries,
-];
-const frontierTrainerPicBySymbol = new Map(
-  frontierTrainerPics.map((asset) => [asset.symbol, asset]),
-);
+].map((asset): [string, FrontierTrainerPicAsset] => [asset.symbol, asset])));
+
 export const brendan = brendanAsset as BrendanAsset;
 export const ballDisplay = ballDisplayAsset as BallDisplayAsset;
 const downArrow = downArrowAsset as DownArrowAsset;
@@ -13821,7 +13820,7 @@ export function introTrainer(
 export function resolveFrontierTrainerPic(
   trainerPicSymbol: string,
 ): Readonly<FrontierTrainerPicAsset> {
-  const asset = frontierTrainerPicBySymbol.get(trainerPicSymbol);
+  const asset = frontierTrainerPicBySymbol().get(trainerPicSymbol);
   if (asset === undefined) {
     throw new Error(`missing extracted Frontier trainer picture ${trainerPicSymbol}`);
   }

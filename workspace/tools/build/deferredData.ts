@@ -41,6 +41,7 @@ export const DEFERRED_JSON: readonly string[] = [
   "assets/gen/battle-transition-frontier-logo.json",
   "assets/gen/battle-yesno-frame.json",
   "assets/gen/factory-terminal-down-arrow.json",
+  "assets/gen/frontier-trainer-pics.json",
   "assets/gen/menu-healthbox-player.json",
   "assets/gen/menu-idle-base.json",
   "assets/gen/menu-idle-blank.json",
