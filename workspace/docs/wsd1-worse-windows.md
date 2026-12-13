@@ -105,6 +105,8 @@ Pass condition: the effectiveness print to wrap print gap is 91 (NVE) / 88 (SE) 
 
 Lab-confirmed on three effectiveness cases. The only open point is whether the real seed's effectiveness print is NVE (the lab numbers are the same for NVE and SE).
 
+Fixed by wfb2: see docs/wfb2-wrap-after-effectiveness.md (+3 rows after an effectiveness line, both scenes, ROM-exact).
+
 ---
 
 ## (b) T2E seed 643 res16: victory BGM #412 at ROM f18556 ON / f12742 OFF (base -42, etk2m -45)
