@@ -1,3 +1,4 @@
+import { powderSnowWindowRows } from "../animation/powderSnow.ts";
 import monPicCoordsData from "../data/gen/mon-pic-coords.json" with { type: "json" };
 import monAnimData3 from "../data/gen/dt60-mon-anim-data3.json" with { type: "json" };
 import sendOutAnimSelectorTables from "../data/gen/send-out-anim-selector-tables.json" with { type: "json" };
@@ -321,6 +322,8 @@ export const LIVE_MOVE_ANIMATION_IDS = Object.freeze([
   150,
   // mtr17: VoltTackle 344 (orb slide, five bolt sweeps, reappear; METRONOME-only, outside the Factory catalogue).
   344,
+  // mtr18: Powder Snow 181 (blend, fourteen snowballs, ice crystal hits; METRONOME-only, outside the Factory catalogue).
+  181,
   // mtr17: Aeroblast 177 (the sky BG fade, twenty crescent pairs, the target shake and the hitsplat; METRONOME-only, outside the Factory catalogue).
   177,
   // mtr17: LeechLife 141 (the needle onto the target, then Absorb's hitsplat, shake, orbs and healing stars under a black BG fade; METRONOME-only, outside the Factory catalogue).
@@ -1058,6 +1061,13 @@ function liveBlizzardDuration(field: BattleResolutionDisplayedField | undefined,
 }
 const blizzardDurationCache = new Map<string, number>();
 
+/** mtr18: Powder Snow's window rows follow the last snowball's death row, which the attacker's and target's pic Y move (ROM labs mtr18-powdersnow-next-*). Without a field: the Onix / Surskit fixtures (288 / 290). */
+function livePowderSnowDuration(field: BattleResolutionDisplayedField | undefined, side: "player" | "opponent"): number {
+  if (field === undefined) return side === "player" ? 288 : 290;
+  const art = createBattleCommandFieldArtView(field);
+  return powderSnowWindowRows(liveBattlerAnchors(side, art).picOffsetPoint, liveBattlerAnchors(side === "player" ? "opponent" : "player", art).picOffsetPoint, side === "player" ? 1 : -1);
+}
+
 /** Free OBJ slots over the known-entry in-use set [0,1,2,6,8,60..63] (prep13 s1.2 launchSpriteSlots), ascending. */
 const KNOWN_ENTRY_FREE_SPRITE_SLOTS: readonly number[] = Object.freeze(
   Array.from({ length: 64 }, (_, slot) => slot).filter(slot => ![0, 1, 2, 6, 8, 60, 61, 62, 63].includes(slot)));
@@ -1480,6 +1490,7 @@ function liveMoveAnimationDurationOf(
     case 353: return 98; // dd1: Doom Desire use, window [A, E].
     case 96: return request.attacker === 0 ? 118 : 117; // mtr6: Meditate, window [S, E] after 2 idle lead rows.
     case 150: return 114; // mtr10: Splash, window [S, E] after 2 idle lead rows.
+    case 181: return livePowderSnowDuration(field, request.attacker === 0 ? "player" : "opponent"); // mtr18: Powder Snow, window [S, E] after 9 idle lead rows.
     case 344: return request.attacker === 1 ? 274 : 273; // mtr17: VoltTackle, window [S, E] after 13 idle lead rows.
     case 177: return 209; // mtr17: Aeroblast, window [S, E] after 11 idle lead rows.
     case 141: return 214; // mtr17: LeechLife, window [S, E] after 22 idle lead rows.
@@ -2600,6 +2611,7 @@ export function liveMoveAnimationPresentationProven(
     case 303: config = { move: "SLACK_OFF", attacker, target, fieldProfile, healCenter: attackerAnchors.picOffsetPoint, battlerHeight: attackerAnchors.pictureHeight }; break;
     case 150: config = { move: "SPLASH", attacker, target, fieldProfile, battlerHeight: attackerAnchors.pictureHeight }; break;
     case 344: config = { move: "VOLT_TACKLE", attacker, target, fieldProfile, spritePoint: attackerAnchors.picOffsetPoint, targetPoint: liveBattlerAnchors(target.geometry.side, art, battlerX2Input).picOffsetPoint }; break;
+    case 181: config = { move: "POWDER_SNOW", attacker, target, fieldProfile, spritePoint: attackerAnchors.picOffsetPoint, targetPoint: liveBattlerAnchors(target.geometry.side, art, battlerX2Input).picOffsetPoint }; break;
     case 177: config = { move: "AEROBLAST", attacker, target, fieldProfile, geometry: { attackerSide: attacker.geometry.side, attackerPoint: liveBattlerAnchors(attacker.geometry.side, art, battlerX2Input).picOffsetPoint, targetPoint: liveBattlerAnchors(target.geometry.side, art, battlerX2Input).picOffsetPoint, attackerSubpriority: attacker.geometry.side === "player" ? 30 : 40 } }; break;
     case 141: config = { move: "LEECH_LIFE", attacker, target, fieldProfile, geometry: { attackerSide: attacker.geometry.side, needleTarget: liveBattlerAnchors(target.geometry.side, art, battlerX2Input).picOffsetPoint, targetCenter: target.geometry.animationCenter, attackerCenter: liveBattlerAnchors(attacker.geometry.side, art, battlerX2Input).picOffsetPoint } }; break;
     case 338: config = { move: "FRENZY_PLANT", attacker, target, fieldProfile, geometry: { attackerSide: attacker.geometry.side, attackerPoint: liveBattlerAnchors(attacker.geometry.side, art, battlerX2Input).picOffsetPoint, targetPoint: liveBattlerAnchors(target.geometry.side, art, battlerX2Input).picOffsetPoint, attackerSubpriority: attacker.geometry.side === "player" ? 30 : 40 } }; break;

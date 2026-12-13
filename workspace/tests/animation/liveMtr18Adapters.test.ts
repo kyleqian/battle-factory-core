@@ -13,6 +13,7 @@ interface Mtr18Move { name: string; id: number; status: string; config: string; 
 const rowsFor = (move: Mtr18Move, attacker: 0 | 1): number => (typeof move.rows === "number" ? move.rows : move.rows[attacker]);
 const MOVES: readonly Mtr18Move[] = [
   { name: "volttackle", id: 344, status: "MOVE_VOLT_TACKLE", config: "VOLT_TACKLE", rows: [273, 274] },
+  { name: "powdersnow", id: 181, status: "MOVE_POWDER_SNOW", config: "POWDER_SNOW", rows: [288, 290] },
 ];
 const hash = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 const request = (id: number, attacker: 0 | 1): BattleMoveAnimationRequest =>

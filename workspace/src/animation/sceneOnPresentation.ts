@@ -896,6 +896,7 @@ import { constrictAtAge, CONSTRICT_IDLE_LEAD_ROWS, type ConstrictState } from ".
 import { slackOffAtAge, type SlackOffState } from "./slackOff.ts";
 import { splashAtAge, type SplashState } from "./splash.ts";
 import { voltTackleAtAge, type VoltTackleState } from "./volttackle.ts";
+import { powderSnowAtAge, type PowderSnowState } from "./powderSnow.ts";
 import { aeroblastAtAge, type AeroblastState } from "./aeroblast.ts";
 import { leechLifeAtAge, type LeechLifeState } from "./leechLife.ts";
 import { frenzyPlantAtAge, type FrenzyPlantState } from "./frenzyPlant.ts";
@@ -4632,6 +4633,17 @@ export interface SceneOnVoltTackleConfig {
   readonly targetPoint: Readonly<{ x: number; y: number }>;
 }
 
+/** mtr18: Powder Snow (181), a METRONOME-only body made live. */
+export interface SceneOnPowderSnowConfig {
+  readonly move: "POWDER_SNOW";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+  /** The attacker's and target's `GetBattlerSpriteCoord(X_2 / Y_PIC_OFFSET)` points. */
+  readonly spritePoint: Readonly<{ x: number; y: number }>;
+  readonly targetPoint: Readonly<{ x: number; y: number }>;
+}
+
 /** mtr6: Vine Whip (22), a METRONOME-only body made live. */
 export interface SceneOnVineWhipConfig {
   readonly move: "VINE_WHIP";
@@ -5064,6 +5076,7 @@ export type SceneOnMoveConfig =
   | SceneOnSlackOffConfig
   | SceneOnSplashConfig
   | SceneOnVoltTackleConfig
+  | SceneOnPowderSnowConfig
   | SceneOnAeroblastConfig
   | SceneOnLeechLifeConfig
   | SceneOnFrenzyPlantConfig
@@ -6746,6 +6759,19 @@ export function sceneOnVoltTackleView(state: SceneOnMovePresentationState): Scen
   return { age: state.age, spritePoint: state.config.spritePoint, targetPoint: state.config.targetPoint, attacker: state.config.attacker, target: state.config.target, ...voltTackleAtAge(state.age, state.config.spritePoint, state.config.targetPoint, state.config.attacker.geometry.side === "player" ? 1 : -1) };
 }
 
+export interface SceneOnPowderSnowView extends PowderSnowState {
+  readonly age: number;
+  readonly spritePoint: Readonly<{ x: number; y: number }>;
+  readonly targetPoint: Readonly<{ x: number; y: number }>;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+}
+
+export function sceneOnPowderSnowView(state: SceneOnMovePresentationState): SceneOnPowderSnowView {
+  if (state.config.move !== "POWDER_SNOW") throw new Error(`expected POWDER_SNOW presentation, got ${state.config.move}`);
+  return { age: state.age, spritePoint: state.config.spritePoint, targetPoint: state.config.targetPoint, attacker: state.config.attacker, target: state.config.target, ...powderSnowAtAge(state.age, state.config.spritePoint, state.config.targetPoint, state.config.attacker.geometry.side === "player" ? 1 : -1) };
+}
+
 export interface SceneOnVineWhipView extends VineWhipState {
   readonly age: number;
   readonly attacker: SceneOnPresentationBattler;
@@ -7704,6 +7730,7 @@ export function createSceneOnMovePresentation<
   | SceneOnSlackOffConfig
   | SceneOnSplashConfig
   | SceneOnVoltTackleConfig
+  | SceneOnPowderSnowConfig
   | SceneOnAeroblastConfig
   | SceneOnLeechLifeConfig
   | SceneOnFrenzyPlantConfig

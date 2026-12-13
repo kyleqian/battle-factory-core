@@ -545,6 +545,17 @@ describe("ROM labs: ours equals the ROM's SE rows", () => {
       expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
     });
   }
+  // mtr18: Powder Snow: SE_M_GUST swept from the attacker to the target, SE_M_GUST2 and eleven SE_M_ICY_WIND on the target from the script, through the live adapter only.
+  for (const side of ["player", "opp"] as const) {
+    it(`mvs1-powdersnow-${side}-on: the Powder Snow script SEs on the ROM's frames and pans`, () => {
+      const rom = fixture(`mvs1-powdersnow-${side}-on`);
+      const romRows = seRows(rom.events, [132, 133, 137]).slice(0, 13); // the foe's own Seismic Toss reuses id 137 later in the turn
+      expect(romRows).toHaveLength(13);
+      const ours = seRows(ourLab(rom).events, [132, 133, 137]).slice(0, 13);
+      expect(rowsOf(ours)).toEqual(rowsOf(romRows));
+      expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
+    });
+  }
   // mtr15: Charge: SE_M_CHARGE x11 and SE_M_THUNDERBOLT2 on the attacker from the script, through the live adapter only.
   for (const side of ["player", "opp"] as const) {
     it(`mvs1-charge-${side}-on: the Charge script SEs on the ROM's frames and pans`, () => {

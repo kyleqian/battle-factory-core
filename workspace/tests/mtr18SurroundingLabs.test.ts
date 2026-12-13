@@ -15,6 +15,7 @@ const { labBackedStage } = (await import(/* @vite-ignore */ appTracePath)) as {
 
 const MOVES: readonly { name: string; ids: readonly number[]; rows: number; seeds: Readonly<Record<"player" | "opp", number>> }[] = [
   { name: "volttackle", ids: [213, 118, 177, 119, 13, 139], rows: 11, seeds: { player: 126, opp: 126 } },
+  { name: "powdersnow", ids: [132, 133, 137, 13, 139], rows: 16, seeds: { player: 21, opp: 21 } },
 ];
 // Volt Tackle: SE 213, five 118, 177, 119, the move's own hit 13, then the foe's (Lv45 Snorlax, slower) Tackle 139 / 13; the recoil, the foe's Tackle and both prints are at +0 on both sides.
 
