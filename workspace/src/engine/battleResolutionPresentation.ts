@@ -10231,7 +10231,7 @@ export function projectBattleResolutionCommands(
       if ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 && playanimationBeforePrint(events, index) === "B_ANIM_TURN_TRAP" && messageBeforeTurnTrapTick(events, index) !== null) {
         commands.push(Object.freeze({
           type: "move-animation",
-          timingPause: true as const,
+          actionTransition: true as const,
           eventSequence: event.sequence,
           battler: lastMoveAttacker ?? 0,
           timing: Object.freeze({ minimumFrames: TURN_TRAP_AFTER_PRINT_LEAD_ROWS }),
