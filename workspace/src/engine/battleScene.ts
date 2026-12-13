@@ -1243,6 +1243,7 @@ import {
   sceneOnAssistView,
   sceneOnSlackOffView,
   sceneOnSplashView,
+  sceneOnFrenzyPlantView,
   sceneOnHydroCannonView,
   sceneOnBlastBurnView,
   sceneOnSacredFireView,
@@ -56340,6 +56341,72 @@ export function renderSceneOnMovePresentation(
           drawSpriteSheetAffineRotateBlendedOverFb(
             fb, nonObjTarget2, art.tileset, art.palette, sprite.x, sprite.y,
             sprite.matrix[0], sprite.matrix[1], sprite.matrix[2], sprite.matrix[3], 12, 8, true,
+          );
+        },
+      });
+    }
+    entries.sort((left, right) => right.subpriority - left.subpriority || left.y - right.y || right.order - left.order);
+    for (const entry of entries) entry.draw();
+    return;
+  }
+
+  if (state.config.move === "FRENZY_PLANT") {
+    // mtr17: live-field only (METRONOME-only body; no staged acceptance pair).
+    if (!liveField) throw new Error("FRENZY_PLANT is a live-field presentation");
+    const view = sceneOnFrenzyPlantView(state);
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const idleOf = (b: typeof view.attacker) => b.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(b) : { x2: 0, y2: 0 };
+    const attackerIdle = idleOf(view.attacker);
+    const targetIdle = idleOf(view.target);
+    const darken = (palette: readonly RgbColor[]): RgbColor[] => view.blackBlend === 0
+      ? palette.slice()
+      : palette.map((color) => {
+        const channel = (value: number): number => {
+          const five = value >> 3;
+          const out = five + ((-five * view.blackBlend) >> 4);
+          return (out << 3) | (out >> 2);
+        };
+        return { r: channel(color.r), g: channel(color.g), b: channel(color.b) };
+      });
+    drawExtractedTileBg(fb, {
+      tileset: battleBg.static.tileset,
+      tilemap: battleBg.static.tilemap,
+      subpalettes: battleBg.palette.map(darken),
+    });
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    const nonObjTarget2 = fb.slice();
+    const targetBg = !view.targetIsObj;
+    const targetX2 = view.targetX2 ?? targetIdle.x2;
+    const targetY2 = view.targetX2 === null ? targetIdle.y2 : 0;
+    const entries: Array<{ subpriority: number; y: number; order: number; draw: () => void }> = [
+      {
+        subpriority: view.attacker.geometry.side === "player" ? 30 : 40, y: view.attacker.geometry.spriteCorner.y, order: -2,
+        draw: () => drawSpriteSheet(fb, attackerArt.tileset, attackerArt.palette, view.attacker.geometry.spriteCorner.x + attackerIdle.x2, view.attacker.geometry.spriteCorner.y + attackerIdle.y2),
+      },
+      {
+        subpriority: targetBg ? 255 : (view.target.geometry.side === "player" ? 30 : 40), y: view.target.geometry.spriteCorner.y, order: -1,
+        draw: () => {
+          if (targetBg) drawSpriteSheet(nonObjTarget2, targetArt.tileset, targetArt.palette, view.target.geometry.spriteCorner.x + targetX2, view.target.geometry.spriteCorner.y + targetY2);
+          drawSpriteSheet(fb, targetArt.tileset, targetArt.palette, view.target.geometry.spriteCorner.x + targetX2, view.target.geometry.spriteCorner.y + targetY2);
+        },
+      },
+    ];
+    for (const sprite of view.sprites) {
+      entries.push({
+        subpriority: sprite.subpriority, y: sprite.sortY, order: sprite.order,
+        draw: () => {
+          if (sprite.kind === "root") {
+            const frame = subTileset(ingrainArt.roots.tileset, sprite.cell / ingrainArt.roots.tileset.columns, 4);
+            (sprite.hFlip ? drawSpriteSheetHFlip : drawSpriteSheet)(fb, frame, ingrainArt.roots.palette, sprite.x - 16, sprite.y - 16);
+            return;
+          }
+          drawSpriteSheetAffineRotateBlendedOverFb(
+            fb, nonObjTarget2, battleAnimHitsplat.tileset, battleAnimHitsplat.palette, sprite.x, sprite.y,
+            sprite.scale, 0, 0, sprite.scale, 12, 8, false,
           );
         },
       });

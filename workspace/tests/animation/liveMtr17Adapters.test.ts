@@ -13,6 +13,7 @@ interface Mtr17Move { name: string; id: number; status: string; config: string; 
 const rowsFor = (move: Mtr17Move, attacker: 0 | 1): number => (typeof move.rows === "number" ? move.rows : move.rows[attacker]);
 const MOVES: readonly Mtr17Move[] = [
   { name: "hydrocannon", id: 308, status: "MOVE_HYDRO_CANNON", config: "HYDRO_CANNON", rows: 167 },
+  { name: "frenzyplant", id: 338, status: "MOVE_FRENZY_PLANT", config: "FRENZY_PLANT", rows: 172 },
 ];
 const hash = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 const request = (id: number, attacker: 0 | 1): BattleMoveAnimationRequest =>

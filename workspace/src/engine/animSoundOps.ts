@@ -396,6 +396,15 @@ const HYDRO_CANNON_OPS: readonly TimedOp[] = [
   { op: "panse", frame: 53, id: 164, pan: -64, target: 63, inc: 2, wait: 0 },
 ];
 /**
+ * mtr17: Frenzy Plant (338): nine SE_M_SCRATCH roots (7-row pitch, pan swept attacker -> target) then six SE_M_DOUBLE_SLAP hit splats on the target pan (63 / 68 / 73 / 78 / 82 / 86 rows after the first root),
+ * hand-written from the ROM labs mvs1-frenzyplant-{player,opp}-on (95 .. 181; opp 99 .. 185), calibrated against the ROM frame minus 67.
+ */
+const MOVE_FRENZY_PLANT = 338;
+const FRENZY_PLANT_OPS: readonly TimedOp[] = [
+  ...[-64, -43, -22, 0, 21, 42, 63, 63, 63].map((pan, index): TimedOp => ({ op: "playsewithpan", frame: 28 + 7 * index, id: 155, pan })),
+  ...[63, 68, 73, 78, 82, 86].map((offset): TimedOp => ({ op: "playsewithpan", frame: 28 + offset, id: 134, pan: 63 })),
+];
+/**
  * mtr15: Charge (268): the table walk is gated at the charging orbs' waitforvisualfinish, so the six SE_M_CHARGE (delays 30 / 30 / 25 / 20 / 15), the 5-shot loop and, after the two
  * electric puffs, SE_M_THUNDERBOLT2 (all attacker pan) are hand-written from the ROM labs mvs1-charge-{player,opp}-on (82 .. 259 and 324, 86 .. 263 and 328).
  */
@@ -436,6 +445,7 @@ export function variantOf(move: number, turn: number, attackerSide: 0 | 1, { pic
   if (move === MOVE_SACRED_FIRE) return SACRED_FIRE_OPS;
   if (move === MOVE_BLAST_BURN) return BLAST_BURN_OPS;
   if (move === MOVE_HYDRO_CANNON) return HYDRO_CANNON_OPS;
+  if (move === MOVE_FRENZY_PLANT) return FRENZY_PLANT_OPS;
   const entry = timing.moves[move];
   if (entry === undefined) return [];
   const turnIndex = turn < timing.turns ? turn : timing.turns - 2 + (turn & 1);

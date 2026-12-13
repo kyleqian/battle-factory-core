@@ -319,6 +319,8 @@ export const LIVE_MOVE_ANIMATION_IDS = Object.freeze([
   96,
   // mtr10: Splash 150 (the attacker's three affine hops, AnimTask_Splash; METRONOME-only, outside the Factory catalogue).
   150,
+  // mtr17: FrenzyPlant 338 (nine roots between the battlers, the BG fade to black, six hitsplats with the target shake; METRONOME-only, outside the Factory catalogue).
+  338,
   // mtr17: HydroCannon 308 (a growing rotating water orb, the screen colour inversion, six calls of five orb beams with hitsplats, and the target shake; METRONOME-only, outside the Factory catalogue).
   308,
   // mtr15: BlastBurn 307 (three groups of eight fire plumes with the screen colour inversion, target shakes, a hitsplat and a platform shake; METRONOME-only, outside the Factory catalogue).
@@ -1472,6 +1474,7 @@ function liveMoveAnimationDurationOf(
     case 353: return 98; // dd1: Doom Desire use, window [A, E].
     case 96: return request.attacker === 0 ? 118 : 117; // mtr6: Meditate, window [S, E] after 2 idle lead rows.
     case 150: return 114; // mtr10: Splash, window [S, E] after 2 idle lead rows.
+    case 338: return 172; // mtr17: FrenzyPlant, window [S, E] after 13 idle lead rows.
     case 308: return 167; // mtr17: HydroCannon, window [S, E] after 10 idle lead rows.
     case 307: return 106; // mtr15: BlastBurn, window [S, E] after 11 idle lead rows.
     case 221: return 233; // mtr15: SacredFire, window [S, E] after 7 idle lead rows.
@@ -2587,6 +2590,7 @@ export function liveMoveAnimationPresentationProven(
     case 96: config = { move: "MEDITATE", attacker, target, fieldProfile, battlerHeight: attackerAnchors.pictureHeight }; break;
     case 303: config = { move: "SLACK_OFF", attacker, target, fieldProfile, healCenter: attackerAnchors.picOffsetPoint, battlerHeight: attackerAnchors.pictureHeight }; break;
     case 150: config = { move: "SPLASH", attacker, target, fieldProfile, battlerHeight: attackerAnchors.pictureHeight }; break;
+    case 338: config = { move: "FRENZY_PLANT", attacker, target, fieldProfile, geometry: { attackerSide: attacker.geometry.side, attackerPoint: liveBattlerAnchors(attacker.geometry.side, art, battlerX2Input).picOffsetPoint, targetPoint: liveBattlerAnchors(target.geometry.side, art, battlerX2Input).picOffsetPoint, attackerSubpriority: attacker.geometry.side === "player" ? 30 : 40 } }; break;
     case 308: config = { move: "HYDRO_CANNON", attacker, target, fieldProfile, geometry: { attackerSide: attacker.geometry.side, attackerCoord: attacker.geometry.battlePositionCenter, targetCoord: target.geometry.battlePositionCenter, targetPoint: liveBattlerAnchors(target.geometry.side, art, battlerX2Input).picOffsetPoint, attackerSubpriority: attacker.geometry.side === "player" ? 30 : 40, targetSubpriority: target.geometry.side === "player" ? 30 : 40 } }; break;
     case 307: config = { move: "BLAST_BURN", attacker, target, fieldProfile, geometry: { attackerSide: attacker.geometry.side, attackerPoint: attackerAnchors.picOffsetPoint, attackerSubpriority: attacker.geometry.side === "player" ? 30 : 40, targetPoint: liveBattlerAnchors(target.geometry.side, art, battlerX2Input).picOffsetPoint, targetSubpriority: target.geometry.side === "player" ? 30 : 40 } }; break;
     case 221: config = { move: "SACRED_FIRE", attacker, target, fieldProfile, geometry: { attackerSide: attacker.geometry.side, attackerPoint: attackerAnchors.picOffsetPoint, targetPoint: liveBattlerAnchors(target.geometry.side, art, battlerX2Input).picOffsetPoint, attackerSubpriority: attacker.geometry.side === "player" ? 30 : 40, targetSubpriority: target.geometry.side === "player" ? 30 : 40 } }; break;
