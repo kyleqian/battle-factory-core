@@ -26,16 +26,20 @@ I = lambda n: {"frames": n, "buttons": []}
 DOWN = {"frames": 2, "buttons": ["DOWN"]}
 TURN = [A(), I(18), A()]  # open Fight, pick slot 0 (all four slots are the same move)
 WAIT = 1500
-KILL = 3000  # a turn that ends in a foe faint + AI send-in
-TAIL = [I(900), A(), I(600), A(), I(2000), A(), I(2000)]  # the last turn's faint text(s) wait for A
+KILL = [I(900), A(), I(2800)]  # a turn that ends in one foe faint + AI send-in; "X fainted!" waits for A
+MASH = [I(1500)] + [A(), I(500)] * 12 + [I(2500)]  # after the decisive turn: advance every remaining text
 
 
-def replace(downs):
-    """forced party menu after a player faint: cursor starts on the fainted slot 0; `downs` DOWN presses, A (select), A (send out)."""
-    seg = [I(900), A(), I(300)]  # "X fainted!" waits for A; the party menu opens ~150 frames later
+def menu(downs, lead):
+    """a forced party menu after a player faint: `lead` frames until the menu is open (the "X fainted!" prints are dismissed first), DOWN presses from the fainted slot 0, A (pick), A (send out)."""
+    seg = lead
     for _ in range(downs):
-        seg += [DOWN, I(18)]
-    return seg + [A(), I(28), A()]
+        seg = seg + [DOWN, I(30)]
+    return seg + [A(), I(60), A()]
+
+
+MUTUAL = [I(900), A(), I(300), A(), I(1200)]  # both mons fainted: two "fainted!" prints, then the menu
+SOLO = [I(900), A(), I(500)]  # one "fainted!" print, then the menu
 
 
 # Speeds (IV 31, EV 0): Rattata L50 92, Rattata L24 47, Snorlax L30 32, Snorlax L25 27, Shuckle 15-25. The engine's end-of-battle check (roundController
@@ -44,7 +48,7 @@ def case_a(pf):
     # P1 Seismic Toss (dmg = level 24) x4 slots kills the two L5 foes, then 4 more Tosses (96) on the foe's last mon, which uses Perish Song.
     player = [mon(RATTATA if pf else SHUCKLE, 24, SEISMIC), mon(RATTATA, 50, SPLASH), mon(RATTATA, 50, SPLASH)]
     foe = [mon(RATTATA, 5, SPLASH), mon(RATTATA, 5, SPLASH), mon(SNORLAX, 30, PERISH) if pf else mon(RATTATA, 50, PERISH)]
-    return player, foe, (TURN + [I(KILL)]) * 2 + (TURN + [I(WAIT)]) * 3 + TURN + TAIL
+    return player, foe, (TURN + KILL) * 2 + (TURN + [I(WAIT)]) * 3 + TURN + ([I(800), A(), I(1300)] + menu(1, []) if pf else [I(700)] + [A(), I(450)] * 4) + MASH
 
 
 def last_mon(pf):  # (player Perish mon, foe's active mon)
@@ -55,21 +59,21 @@ def case_b(pf):
     p3, fs, fl = last_mon(pf)
     player = [mon(RATTATA, 10, EXPLOSION), mon(RATTATA, 10, EXPLOSION), p3]
     foe = [mon(fs, fl, INGRAIN) for _ in range(3)]
-    return player, foe, TURN + replace(1) + [I(WAIT)] + TURN + replace(2) + [I(WAIT)] + (TURN + [I(WAIT)]) * 3 + TURN + TAIL
+    return player, foe, TURN + menu(1, SOLO) + [I(WAIT)] + TURN + menu(2, SOLO) + [I(WAIT)] + (TURN + [I(WAIT)]) * 3 + TURN + MASH
 
 
 def case_c(pf):
     p3, fs, fl = last_mon(pf)
     player = [mon(RATTATA, 10, EXPLOSION), mon(RATTATA, 10, EXPLOSION), p3]
     foe = [mon(RATTATA, 10, EXPLOSION), mon(RATTATA, 10, EXPLOSION), mon(fs, fl, SPLASH)]
-    return player, foe, TURN + replace(1) + [I(WAIT)] + TURN + replace(2) + [I(WAIT)] + (TURN + [I(WAIT)]) * 3 + TURN + TAIL
+    return player, foe, TURN + menu(1, MUTUAL) + [I(WAIT)] + TURN + menu(2, MUTUAL) + [I(WAIT)] + (TURN + [I(WAIT)]) * 3 + TURN + MASH
 
 
 def case_d(pf):
     p3, fs, fl = last_mon(pf)
     player = [p3, mon(RATTATA, 50, SPLASH), mon(RATTATA, 50, SPLASH)]
     foe = [mon(fs, fl, INGRAIN) for _ in range(3)]
-    return player, foe, (TURN + [I(WAIT)]) * 3 + TURN + replace(1) + [I(2500)]
+    return player, foe, (TURN + [I(WAIT)]) * 3 + TURN + [I(800), A(), I(1300)] + menu(1, []) + MASH
 
 
 CASES = {}
