@@ -127,7 +127,10 @@ const summarySpindaTilesets = new Map<number, TileGrid>();
 const summaryRentalShiny = rentalShiny;
 
 /** SetMonPicBackgroundPalette(TRUE): SetBgTilemapPalette(3, 1, 4, 8, 8, 5) recolours the portrait frame's 8x8 BG3 tiles with palette 5. */
+const shinyPortraitFrames = new WeakMap<SummaryTilemap, SummaryTilemap>();
 function withShinyPortraitFrame(tilemap: SummaryTilemap): SummaryTilemap {
+  const built = shinyPortraitFrames.get(tilemap);
+  if (built !== undefined) return built;
   const entries = tilemap.entries.slice();
   for (let y = 4; y < 12; y += 1) {
     for (let x = 1; x < 9; x += 1) {
@@ -135,7 +138,9 @@ function withShinyPortraitFrame(tilemap: SummaryTilemap): SummaryTilemap {
       entries[index] = { ...entries[index]!, palette: 5 };
     }
   }
-  return { ...tilemap, entries };
+  const frame = { ...tilemap, entries };
+  shinyPortraitFrames.set(tilemap, frame);
+  return frame;
 }
 
 /**
@@ -258,7 +263,10 @@ function tilemapWithOverrides(
 
 // DrawPagination copies the four two-tile dots into fixed BG3 while
 // preserving the Info tilemap's palette/flip bits.
+const paginatedInfoBgs = new Map<SummaryPage, SummaryTilemap>();
 function infoBgWithPagination(page: SummaryPage): SummaryTilemap {
+  const built = paginatedInfoBgs.get(page);
+  if (built !== undefined) return built;
   const pageIndex = ["info", "skills", "battleMoves", "contestMoves"].indexOf(page);
   const overrides: Array<{ x: number; y: number; tile: number }> = [];
   for (let i = 0; i < 4; i += 1) {
@@ -274,7 +282,9 @@ function infoBgWithPagination(page: SummaryPage): SummaryTilemap {
       { x: 12 + i * 2, y: 1, tile: top[1]! + 0x10 },
     );
   }
-  return tilemapWithOverrides(summaryBg.pages.info, overrides);
+  const paginated = tilemapWithOverrides(summaryBg.pages.info, overrides);
+  paginatedInfoBgs.set(page, paginated);
+  return paginated;
 }
 
 // SetDefaultTilemaps -> PositionPowerAccSlidingWindow(0, 0xFF) replaces the
@@ -332,7 +342,10 @@ const MARKINGS_SHEET: SpriteSheet = { tileset: markings.tileset };
 const A_BUTTON_SHEET: SpriteSheet = { tileset: buttons.a.tileset };
 const MOVE_SELECTOR_SHEET: SpriteSheet = { tileset: moveSelector.tileset };
 
+const movesSelectTilemaps = new Map<"battleMoves" | "contestMoves", SummaryTilemap>();
 function movesSelectTilemap(page: "battleMoves" | "contestMoves"): SummaryTilemap {
+  const built = movesSelectTilemaps.get(page);
+  if (built !== undefined) return built;
   const base =
     page === "battleMoves" ? BATTLE_MOVES_CLOSED_TILEMAP : CONTEST_MOVES_CLOSED_TILEMAP;
   const entries = base.entries.slice();
@@ -351,7 +364,9 @@ function movesSelectTilemap(page: "battleMoves" | "contestMoves"): SummaryTilema
       palette,
     };
   }
-  return { ...base, entries };
+  const tilemap = { ...base, entries };
+  movesSelectTilemaps.set(page, tilemap);
+  return tilemap;
 }
 
 function moveEffectPatch(

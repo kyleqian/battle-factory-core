@@ -13,37 +13,69 @@ import type { RgbColor, TileBg } from "./bg.ts";
 import type { SpriteSheet } from "./sprites.ts";
 import { drawText, type FontData, type TextColors } from "./font.ts";
 import { blendComponentToBlack } from "./paletteFade.ts";
+import { drawCompiledTileBg } from "./tileBgCache.ts";
 
 export function fadeColor(c: RgbColor, y: number): RgbColor {
   if (y <= 0) return c;
   return { r: blendComponentToBlack(c.r, y), g: blendComponentToBlack(c.g, y), b: blendComponentToBlack(c.b, y) };
 }
 
+// The faded raster does not wrap, so an unscrolled map that covers the whole screen draws exactly like tileBgCache.ts's wrapping raster.
 export function drawTileBgFaded(fb: Uint8Array, bg: TileBg, y: number, scrollX = 0, scrollY = 0): void {
+  if (scrollX === 0 && scrollY === 0 && bg.tilemap.width >= 30 && bg.tilemap.height >= 20) {
+    const faded = y <= 0 ? bg.subpalettes : bg.subpalettes.map((row) => row?.map((color) => (color ? fadeColor(color, y) : color)));
+    if (drawCompiledTileBg(fb, bg.tileset, bg.tilemap, faded, {
+      width: bg.tilemap.width * 8, height: bg.tilemap.height * 8, scrollX: 0, scrollY: 0, fallbackRow0: true,
+    })) return;
+  }
   const tilesPerRow = bg.tilemap.width;
+  const entries = bg.tilemap.entries;
+  const tiles = bg.tileset.tiles;
+  const subpalettes = bg.subpalettes;
+  // Faded colours are looked up per (subpalette, colour index) once per call, not rebuilt per pixel.
+  const fadedPalettes: Array<Array<RgbColor | undefined> | undefined> = [];
   for (let screenY = 0; screenY < 160; screenY += 1) {
     const mapY = screenY + scrollY;
     if (mapY < 0) continue;
     const tileRow = Math.floor(mapY / 8);
     const inTileY = mapY % 8;
+    let cachedTileCol = Number.NaN;
+    let entry: (typeof entries)[number] | undefined;
+    let tile: number[] | undefined;
+    let faded: Array<RgbColor | undefined> | undefined;
+    let subpalette: RgbColor[] | undefined;
+    let rowBase = 0;
     for (let screenX = 0; screenX < 240; screenX += 1) {
       const mapX = screenX + scrollX;
       if (mapX < 0) continue;
       const tileCol = Math.floor(mapX / 8);
+      if (tileCol !== cachedTileCol) {
+        cachedTileCol = tileCol;
+        entry = entries[tileRow * tilesPerRow + tileCol];
+        tile = entry ? tiles[entry.tile] : undefined;
+        if (entry && tile) {
+          const paletteIndex = subpalettes[entry.palette] != null ? entry.palette : 0;
+          subpalette = subpalettes[paletteIndex]!;
+          faded = fadedPalettes[paletteIndex] ??= [];
+          const sy = entry.vFlip ? 7 - inTileY : inTileY;
+          rowBase = sy * 8;
+        }
+      }
+      if (!entry || !tile) continue;
       const inTileX = mapX % 8;
-      const entry = bg.tilemap.entries[tileRow * tilesPerRow + tileCol];
-      if (!entry) continue;
-      const tile = bg.tileset.tiles[entry.tile];
-      if (!tile) continue;
-      const sx = entry.hFlip ? 7 - inTileX : inTileX;
-      const sy = entry.vFlip ? 7 - inTileY : inTileY;
-      const colorIndex = tile[sy * 8 + sx]!;
+      const colorIndex = tile[rowBase + (entry.hFlip ? 7 - inTileX : inTileX)]!;
       if (colorIndex === 0) continue;
-      const subpalette = bg.subpalettes[entry.palette] ?? bg.subpalettes[0]!;
-      const color = subpalette[colorIndex];
-      if (!color) continue;
-      const faded = fadeColor(color, y);
-      setPixel(fb, screenX, screenY, faded.r, faded.g, faded.b);
+      let color = faded![colorIndex];
+      if (color === undefined) {
+        const base = subpalette![colorIndex];
+        if (!base) continue;
+        color = faded![colorIndex] = fadeColor(base, y);
+      }
+      const offset = (screenY * 240 + screenX) * 4;
+      fb[offset] = color.r;
+      fb[offset + 1] = color.g;
+      fb[offset + 2] = color.b;
+      fb[offset + 3] = 255;
     }
   }
 }
