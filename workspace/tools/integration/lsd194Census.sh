@@ -20,7 +20,8 @@ ROOT=$1; shift
 # Final merge (always reached, including a pure-resume call with no jobs left): after the job pool drains, each shard whose parts p0..p(SPLIT-1) all exist is concatenated into r<i>.jsonl; if any shard in LSD194_SHARDS is still unmerged (a "FAIL" line above, or the call was killed before this point -- e.g. a tool timeout during xargs)
 # the script prints "INCOMPLETE", exits 1 and keeps the trees even with LSD194_FINAL=1; re-invoke with the same root, the same LSD194_SPLIT and LSD194_SHARD_SEEDS to resume (a finished shard is never re-run, the merge always re-runs).
 # LSD194_SHARD_SEEDS=2 (default 100, must be divisible by LSD194_SPLIT) shrinks a shard for smoke runs: LSD194_SHARDS=0 LSD194_SHARD_SEEDS=2 covers seeds 0..1.
-# LSD194_SHARDS="0 1 2" runs only those 100-seed shards (default all ten); re-invoke with the same root to resume (LSD194_FINAL=1 on the last call removes the trees).
+# LSD194_SHARDS="0 1 2" runs only those 100-seed shards (default all ten); re-invoke with the same root to resume. Once every requested shard is merged the git-archive
+# trees (~0.9 GB per arm) are removed (default since 2026-12-13: leftover trees filled the disk; LSD194_FINAL=0 keeps them, e.g. to add shards later without re-archiving).
 SHARDS=${LSD194_SHARDS:-0 1 2 3 4 5 6 7 8 9}
 # The default (no LSD194_SHARDS) is ALL ten shards = seeds 0..999 (~10+ min per arm); the briefs want seeds 0..199, i.e. LSD194_SHARDS="0 1" (shard i = seeds i*100..i*100+99). The call prints one stderr line at start with the seed range and shard count.
 #   LSD194_SHARDS="0 1" sh tools/integration/lsd194Census.sh /tmp/cen HEAD:off     # seeds 0..199
@@ -91,7 +92,7 @@ if [ "$MISSING" != 0 ] && [ -s "$ROOT/budget.skipped" ] && [ ! -s "$ROOT/fails" 
   echo "BUDGET: $MISSING shard(s) unmerged, $(wc -l < "$ROOT/budget.skipped" | tr -d ' ') job(s) not started; rerun the same command (same root / LSD194_SPLIT / LSD194_SHARD_SEEDS) to resume" >&2; exit 3
 fi
 if [ "$MISSING" != 0 ]; then echo "INCOMPLETE: $MISSING shard(s) unmerged; trees kept; re-invoke with the same root/LSD194_SPLIT/LSD194_SHARD_SEEDS to resume" >&2; exit 1; fi
-if [ "${LSD194_FINAL:-0}" = 1 ]; then
+if [ "${LSD194_FINAL:-1}" = 1 ]; then
   for arm in "$@"; do
     OUT=$(outdir "$arm")
     rm "$OUT/tree/node_modules"; rm -rf "$OUT/tree"
