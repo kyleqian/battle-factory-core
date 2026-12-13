@@ -1156,6 +1156,8 @@ export type BattleResolutionPresentationCommand =
       timingPause?: true;
       /** trp1: Scene OFF's BattleScript_Pausex20 for B_ANIM_TURN_TRAP before "X is hurt by Y!" (draw-nothing, as every OFF hold). */
       turnTrapHold?: true;
+      /** etk2: the draw-nothing rows between the press on an end-of-turn win's last "fainted!" box and "Player defeated ...!" (endTurnWinHoldFrames; battleEndSounds reads it for the victory BGM). */
+      endTurnWinHold?: true;
       eventSequence: number;
       battler: 0 | 1;
       timing: BattleMoveAnimationTiming;
@@ -2684,6 +2686,33 @@ function winTailHoldRows(events: readonly BattleKernelSemanticEvent[], receiptIn
     before: isReceipt(events[receiptIndex - 1]) ? 0 : WIN_TAIL_PRE_RECEIPT_ROWS,
     after: end === receiptIndex ? WIN_TAIL_POST_RECEIPT_ROWS : 0,
   });
+}
+
+/**
+ * etk2 (ROM labs etk2-{sand,psn,leech}-{off,on}; P = the press on the foe's last "fainted!", Q = P + 2 the controller's completion): a win by an end-of-turn KO
+ * has no MoveEnd receipts: after BattleScript_FaintAttacker's `return` the caller script runs to its `end2` (k rows), then HandleAction_TryFinish /
+ * BattleScript_GiveExp / BattleScript_HandleFaintedMon / HandleEndTurn_BattleWon (the same 16 + 4 rows as wtl1) and the printstring executes at
+ * P + 22 + k (+ 1 for the first glyph, as wtl1's P + 26 = the direct hit's own k). k: BattleScript_DoTurnDmg (poison, burn, Curse, Nightmare:
+ * checkteamslost, end2) and BattleScript_LeechSeedTurnPrintAndUpdateHp (tryfaintmon BS_TARGET, end2) 2 -> the glyph at P + 24 (labs psn / leech); the weather
+ * loop (checkteamslost, jumpifbyte -> DamagingWeatherContinuesEnd's bicword, end2) 4 -> P + 26 (lab sand); BattleScript_PerishSongTakesLife (end2) 1 -> P + 23 (source
+ * only, no lab). The victory BGM plays 4 rows before the print (HandleEndTurn_BattleWon), P + 20 / P + 22.
+ */
+export const END_TURN_WIN_TAIL_BASE_ROWS = 22;
+export const END_TURN_WIN_SCRIPT_ROWS: Readonly<Record<string, number>> = Object.freeze({
+  BattleScript_DoTurnDmg: 2,
+  BattleScript_LeechSeedTurnPrintAndUpdateHp: 2,
+  BattleScript_DamagingWeatherLoop: 4,
+  BattleScript_PerishSongTakesLife: 1,
+});
+
+/** etk2: rows from the release of the last "fainted!" box to "Player defeated ...!" when the foe's last Pokemon fainted to an end-of-turn script, else null. */
+function endTurnWinHoldFrames(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
+  const faint = events[index - 1];
+  if (faint === undefined || faint.payload.kind !== "message" || faint.payload.messageId !== "STRINGID_ATTACKERFAINTED") return null;
+  let caller = index - 2;
+  while (caller >= 0 && events[caller]!.provenance?.sourceLabel === "BattleScript_FaintAttacker") caller -= 1;
+  const rows = caller < 0 ? undefined : END_TURN_WIN_SCRIPT_ROWS[events[caller]!.provenance?.sourceLabel ?? ""];
+  return rows === undefined ? null : END_TURN_WIN_TAIL_BASE_ROWS + rows;
 }
 
 /**
@@ -10147,6 +10176,17 @@ export function projectBattleResolutionCommands(
           eventSequence: event.sequence,
           battler: lastMoveAttacker ?? 0,
           timing: Object.freeze({ minimumFrames: prePrintPause }),
+        }));
+      }
+      const endTurnWinHold = payload.messageId === "STRINGID_PLAYERDEFEATEDTRAINER1" ? endTurnWinHoldFrames(events, index) : null;
+      if (endTurnWinHold !== null) {
+        commands.push(Object.freeze({
+          type: "move-animation",
+          endTurnWinHold: true as const,
+          ...((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 ? { actionTransition: true as const } : {}),
+          eventSequence: event.sequence,
+          battler: lastMoveAttacker ?? 0,
+          timing: Object.freeze({ minimumFrames: endTurnWinHold }),
         }));
       }
       if (event.provenance?.sourceLabel === CHARGE_TURN_SCRIPT && (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0) {

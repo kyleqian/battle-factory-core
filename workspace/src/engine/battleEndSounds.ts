@@ -38,6 +38,8 @@ const PLAYER_DEFEATED_MESSAGE_ID = "STRINGID_PLAYERDEFEATEDTRAINER1";
  *   Scene OFF battles 10 and 11, seed 10 Scene ON battle 10: the bar's last change + 18 on the ROM, our hp command ends 4 ticks after it).
  */
 export const VICTORY_BGM_AFTER_FAINT_DISMISS = 22;
+/** wtl1 / etk2: HandleEndTurn_BattleWon's PlayBGM comes 4 rows before the win print's first glyph. */
+const WIN_PRINT_AFTER_BGM_ROWS = 4;
 export const VICTORY_BGM_AFTER_AUTOMATIC_MESSAGE = 19;
 export const VICTORY_BGM_AFTER_CONTROLLER_COMMAND = 14;
 // The loss's `returnopponentmon1toball` SE_BALL_OPEN (aud241c: 22 ticks after the first tick of its command on the Explosion path; lrm1: 26 on a target / end-of-turn faint) is the recall `switch-out`'s own
@@ -90,6 +92,7 @@ export function victoryBgmAnchor(
     // Walk back from the print, across segment starts, over the sprite-visibility receipts and the win tail's draw-nothing holds (wtl1).
     let s = segmentIndex;
     let c = start - 1;
+    let endTurnHold = 0;
     while (s >= from) {
       if (c < 0) {
         s -= 1;
@@ -98,10 +101,12 @@ export function victoryBgmAnchor(
       }
       const command = segments[s]!.commands[c]!;
       const winTailRow = command.type === "sprite-visibility" || (command.type === "move-animation" && !command.animation);
+      if (command.type === "move-animation" && command.endTurnWinHold) endTurnHold = command.timing.minimumFrames;
       if (!winTailRow) {
         const delay = command.type !== "message"
           ? VICTORY_BGM_AFTER_CONTROLLER_COMMAND
-          : command.advance === "button" ? VICTORY_BGM_AFTER_FAINT_DISMISS : VICTORY_BGM_AFTER_AUTOMATIC_MESSAGE;
+          : command.advance !== "button" ? VICTORY_BGM_AFTER_AUTOMATIC_MESSAGE
+            : endTurnHold > 0 ? endTurnHold - WIN_PRINT_AFTER_BGM_ROWS : VICTORY_BGM_AFTER_FAINT_DISMISS;
         return Object.freeze({ segmentIndex: s, commandIndex: c, delay });
       }
       c -= 1;
