@@ -895,6 +895,7 @@ import { doomDesireAtDisplayAge, type DoomDesireState } from "./doomDesire.ts";
 import { constrictAtAge, CONSTRICT_IDLE_LEAD_ROWS, type ConstrictState } from "./constrict.ts";
 import { slackOffAtAge, type SlackOffState } from "./slackOff.ts";
 import { splashAtAge, type SplashState } from "./splash.ts";
+import { leechLifeAtAge, type LeechLifeState } from "./leechLife.ts";
 import { frenzyPlantAtAge, type FrenzyPlantState } from "./frenzyPlant.ts";
 import { hydroCannonAtAge, type HydroCannonState } from "./hydroCannon.ts";
 import { blastBurnAtAge, type BlastBurnState } from "./blastBurn.ts";
@@ -4600,6 +4601,15 @@ export interface SceneOnFrenzyPlantConfig {
   readonly geometry: import("./frenzyPlant.ts").FrenzyPlantGeometry;
 }
 
+/** mtr17: LeechLife (141), a METRONOME-only body made live. */
+export interface SceneOnLeechLifeConfig {
+  readonly move: "LEECH_LIFE";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+  readonly geometry: import("./leechLife.ts").LeechLifeGeometry;
+}
+
 /** mtr6: Vine Whip (22), a METRONOME-only body made live. */
 export interface SceneOnVineWhipConfig {
   readonly move: "VINE_WHIP";
@@ -5031,6 +5041,7 @@ export type SceneOnMoveConfig =
   | SceneOnChargeConfig
   | SceneOnSlackOffConfig
   | SceneOnSplashConfig
+  | SceneOnLeechLifeConfig
   | SceneOnFrenzyPlantConfig
   | SceneOnHydroCannonConfig
   | SceneOnBlastBurnConfig
@@ -6676,6 +6687,17 @@ export function sceneOnFrenzyPlantView(state: SceneOnMovePresentationState): Sce
   return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...frenzyPlantAtAge(state.age, state.config.geometry) };
 }
 
+export interface SceneOnLeechLifeView extends LeechLifeState {
+  readonly age: number;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+}
+
+export function sceneOnLeechLifeView(state: SceneOnMovePresentationState): SceneOnLeechLifeView {
+  if (state.config.move !== "LEECH_LIFE") throw new Error(`expected LEECH_LIFE presentation, got ${state.config.move}`);
+  return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...leechLifeAtAge(state.age, state.config.geometry) };
+}
+
 export interface SceneOnVineWhipView extends VineWhipState {
   readonly age: number;
   readonly attacker: SceneOnPresentationBattler;
@@ -7633,6 +7655,7 @@ export function createSceneOnMovePresentation<
   | SceneOnChargeConfig
   | SceneOnSlackOffConfig
   | SceneOnSplashConfig
+  | SceneOnLeechLifeConfig
   | SceneOnFrenzyPlantConfig
   | SceneOnHydroCannonConfig
   | SceneOnBlastBurnConfig

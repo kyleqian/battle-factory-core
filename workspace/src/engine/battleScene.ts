@@ -1243,6 +1243,7 @@ import {
   sceneOnAssistView,
   sceneOnSlackOffView,
   sceneOnSplashView,
+  sceneOnLeechLifeView,
   sceneOnFrenzyPlantView,
   sceneOnHydroCannonView,
   sceneOnBlastBurnView,
@@ -56411,6 +56412,76 @@ export function renderSceneOnMovePresentation(
         },
       });
     }
+    entries.sort((left, right) => right.subpriority - left.subpriority || left.y - right.y || right.order - left.order);
+    for (const entry of entries) entry.draw();
+    return;
+  }
+
+  if (state.config.move === "LEECH_LIFE") {
+    // mtr17: live-field only (METRONOME-only body; no staged acceptance pair).
+    if (!liveField) throw new Error("LEECH_LIFE is a live-field presentation");
+    const view = sceneOnLeechLifeView(state);
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const idleOf = (b: typeof view.attacker) => b.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(b) : { x2: 0, y2: 0 };
+    const attackerIdle = idleOf(view.attacker);
+    const targetIdle = idleOf(view.target);
+    const darken = (palette: readonly RgbColor[]): RgbColor[] => view.blackBlend === 0
+      ? palette.slice()
+      : palette.map((color) => {
+        const channel = (value: number): number => {
+          const five = value >> 3;
+          const out = five + ((-five * view.blackBlend) >> 4);
+          return (out << 3) | (out >> 2);
+        };
+        return { r: channel(color.r), g: channel(color.g), b: channel(color.b) };
+      });
+    drawExtractedTileBg(fb, {
+      tileset: battleBg.static.tileset,
+      tilemap: battleBg.static.tilemap,
+      subpalettes: battleBg.palette.map(darken),
+    });
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    const nonObjTarget2 = fb.slice();
+    const targetBg = view.targetOnMonBg;
+    const targetX2 = view.targetPoseOwned ? view.targetX2 : targetIdle.x2;
+    const targetY2 = (view.targetPoseOwned ? 0 : targetIdle.y2) + view.targetY2;
+    const entries: Array<{ subpriority: number; y: number; order: number; draw: () => void }> = [
+      {
+        subpriority: view.attacker.geometry.side === "player" ? 30 : 40, y: view.attacker.geometry.spriteCorner.y, order: -2,
+        draw: () => drawSpriteSheet(fb, attackerArt.tileset, attackerArt.palette, view.attacker.geometry.spriteCorner.x + attackerIdle.x2, view.attacker.geometry.spriteCorner.y + attackerIdle.y2),
+      },
+      {
+        subpriority: targetBg ? 255 : (view.target.geometry.side === "player" ? 30 : 40), y: view.target.geometry.spriteCorner.y, order: -1,
+        draw: () => {
+          if (targetBg) drawSpriteSheet(nonObjTarget2, targetArt.tileset, targetArt.palette, view.target.geometry.spriteCorner.x + targetX2, view.target.geometry.spriteCorner.y + targetY2);
+          drawSpriteSheet(fb, targetArt.tileset, targetArt.palette, view.target.geometry.spriteCorner.x + targetX2, view.target.geometry.spriteCorner.y + targetY2);
+        },
+      },
+    ];
+    view.sprites.forEach((sprite, index) => {
+      entries.push({
+        subpriority: 20, y: 0, order: 100 - index,
+        draw: () => {
+          if (sprite.kind === "needle") {
+            const [a, b, c, d] = sprite.matrix!;
+            drawSpriteSheetAffineRotate(fb, twineedleArt.needle.tileset, twineedleArt.needle.palette, sprite.x + sprite.x2, sprite.y + sprite.y2, a, b, c, d, undefined, false);
+          } else if (sprite.kind === "hitsplat" || sprite.kind === "orb") {
+            drawSpriteSheetAffineRotateBlendedOverFb(
+              fb, nonObjTarget2, sprite.kind === "hitsplat" ? absorbArt.impact.tileset : ABSORB_ORB_TILESET,
+              sprite.kind === "hitsplat" ? absorbArt.impact.palette : absorbArt.orbs.palette, sprite.x + sprite.x2, sprite.y + sprite.y2,
+              sprite.xScale, 0, 0, sprite.yScale, 12, 8, false,
+            );
+          } else {
+            drawSpriteSheet(fb, { columns: 4, rows: 4, tiles: absorbArt.blueStar.tileset.tiles.slice(sprite.frame * 16, sprite.frame * 16 + 16) },
+              absorbArt.blueStar.palette, sprite.x - 16, sprite.y - 16);
+          }
+        },
+      });
+    });
     entries.sort((left, right) => right.subpriority - left.subpriority || left.y - right.y || right.order - left.order);
     for (const entry of entries) entry.draw();
     return;

@@ -405,6 +405,16 @@ const FRENZY_PLANT_OPS: readonly TimedOp[] = [
   ...[63, 68, 73, 78, 82, 86].map((offset): TimedOp => ({ op: "playsewithpan", frame: 28 + offset, id: 134, pan: 63 })),
 ];
 /**
+ * mtr17: Leech Life (141): SE_M_ABSORB at the hitsplat, eight SE_M_CRABHAMMER absorption orbs (6-row pitch) and SE_M_ABSORB_2 at the healing stars; the generic table row
+ * is one row late through the live adapter, so the ROM labs mvs1-leechlife-{player,opp}-on (98 / 130 .. 172 / 225, opp +4) are matched by the table minus one.
+ */
+const MOVE_LEECH_LIFE = 141;
+const LEECH_LIFE_OPS: readonly TimedOp[] = [
+  { op: "playsewithpan", frame: 35, id: 180, pan: 63 },
+  ...[0, 1, 2, 3, 4, 5, 6, 7].map((index): TimedOp => ({ op: "playsewithpan", frame: 67 + 6 * index, id: 142, pan: 63 })),
+  { op: "playsewithpan", frame: 162, id: 179, pan: -64 },
+];
+/**
  * mtr15: Charge (268): the table walk is gated at the charging orbs' waitforvisualfinish, so the six SE_M_CHARGE (delays 30 / 30 / 25 / 20 / 15), the 5-shot loop and, after the two
  * electric puffs, SE_M_THUNDERBOLT2 (all attacker pan) are hand-written from the ROM labs mvs1-charge-{player,opp}-on (82 .. 259 and 324, 86 .. 263 and 328).
  */
@@ -446,6 +456,7 @@ export function variantOf(move: number, turn: number, attackerSide: 0 | 1, { pic
   if (move === MOVE_BLAST_BURN) return BLAST_BURN_OPS;
   if (move === MOVE_HYDRO_CANNON) return HYDRO_CANNON_OPS;
   if (move === MOVE_FRENZY_PLANT) return FRENZY_PLANT_OPS;
+  if (move === MOVE_LEECH_LIFE) return LEECH_LIFE_OPS;
   const entry = timing.moves[move];
   if (entry === undefined) return [];
   const turnIndex = turn < timing.turns ? turn : timing.turns - 2 + (turn & 1);

@@ -512,6 +512,17 @@ describe("ROM labs: ours equals the ROM's SE rows", () => {
       expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
     });
   }
+  // mtr17: Leech Life: SE_M_ABSORB, eight SE_M_CRABHAMMER absorption orbs and SE_M_ABSORB_2 from the script, through the live adapter only.
+  for (const side of ["player", "opp"] as const) {
+    it(`mvs1-leechlife-${side}-on: the Leech Life script SEs on the ROM's frames and pans`, () => {
+      const rom = fixture(`mvs1-leechlife-${side}-on`);
+      const romRows = seRows(rom.events, [180, 142, 179]);
+      expect(romRows).toHaveLength(10);
+      const ours = seRows(ourLab(rom).events, [180, 142, 179]);
+      expect(rowsOf(ours)).toEqual(rowsOf(romRows));
+      expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
+    });
+  }
   // mtr15: Charge: SE_M_CHARGE x11 and SE_M_THUNDERBOLT2 on the attacker from the script, through the live adapter only.
   for (const side of ["player", "opp"] as const) {
     it(`mvs1-charge-${side}-on: the Charge script SEs on the ROM's frames and pans`, () => {

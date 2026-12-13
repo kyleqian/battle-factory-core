@@ -4168,6 +4168,17 @@
       "remaining": [
         "The surrounding lab (the move, then the foe's Tackle) is checked on every SE row and print on both sides."
       ]
+    },
+    {
+      "move": "MOVE_LEECH_LIFE",
+      "id": 141,
+      "sourceFieldEvidence": "../tools/compare/fixtures/leechlife-player-surskit-opponent-onix.json",
+      "liveEvidence": [
+        "mtr17: Leech Life (141), the AnimLeechLifeNeedle needle sliding 12 ticks onto the target, then the Absorb hitsplat / ShakeMon / absorption orbs / healing stars under the black BG palette fade (0 -> 7 -> 0); simulated row by row (src/animation/leechLife.ts over absorb.ts); 214 dense window rows."
+      ],
+      "remaining": [
+        "The surrounding lab (the move, then the foe's Tackle) is checked on every SE row and print on both sides."
+      ]
     }
   ],
   "fallback": "Unadapted MOVE_ANIMATION requests retain a bounded presentation pause, with no generic visual substitution and no playable-exact credit.",
@@ -4585,6 +4596,14 @@
       "outsideCatalogue": true,
       "requiredBy": "none: a METRONOME-only body made live (docs/aud251-s11-scoreboard-refresh.md mtr17); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
       "note": "Live adapter outside the historical 276 accepted catalogue moves: in implementedAdapters / LIVE_MOVE_ANIMATION_IDS and implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
+    },
+    "MOVE_LEECH_LIFE": {
+      "id": 141,
+      "required": false,
+      "state": "live",
+      "outsideCatalogue": true,
+      "requiredBy": "none: a METRONOME-only body made live (docs/aud251-s11-scoreboard-refresh.md mtr17); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
+      "note": "Live adapter outside the historical 276 accepted catalogue moves: in implementedAdapters / LIVE_MOVE_ANIMATION_IDS and implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
     }
   },
   "outsideCatalogueFaithfulRandomBodies": {
@@ -4703,7 +4722,7 @@
     }
   },
   "newSnapshotReadiness": "animation-integration-merged-readiness.json",
-  "implementedCount": 284,
+  "implementedCount": 285,
   "playableExactCount": 0,
   "claimBoundary": "Implemented means the ordinary queue renders a current-field body and resumes. It does not grant whole-battle timing or arbitrary-history framebuffer exactness.",
   "faithfulRandomCount": 14,

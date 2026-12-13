@@ -16,6 +16,7 @@ const { labBackedStage } = (await import(/* @vite-ignore */ appTracePath)) as {
 const MOVES: readonly { name: string; ids: readonly number[]; rows: number; seeds: Readonly<Record<"player" | "opp", number>> }[] = [
   { name: "hydrocannon", ids: [163, 164, 139, 13], rows: 5, seeds: { player: 532, opp: 126 } },
   { name: "frenzyplant", ids: [155, 134, 139, 13], rows: 18, seeds: { player: 532, opp: 126 } },
+  { name: "leechlife", ids: [180, 142, 179, 13, 139], rows: 13, seeds: { player: 532, opp: 126 } },
 ];
 // Hydro Cannon: SE 163, 164, the move's own hit 13, then the foe's (Lv45 Snorlax, slower) Tackle 139 / 13 and both prints at +0 on both sides; the player lab's recharge-turn rows after the Tackle (BattleScript_MoveUsedMustRecharge print and later) are 2 rows early and not pinned.
 // Frenzy Plant: nine SE 155, six SE 134, the move's own hit 13, then the foe's (Lv45 Snorlax, slower) Tackle 139 / 13 and both prints at +0 on both sides; the player lab's recharge-turn rows (print and later) are 2 rows early and not pinned.
