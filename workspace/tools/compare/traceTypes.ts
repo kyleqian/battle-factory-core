@@ -41,6 +41,8 @@ export interface Trace {
     readonly frame: number;
     /** The lab's `trainerId` (ROM opponent) when the stage's own orchestrator draw differs; drives the post-battle room sprite. */
     readonly opponentTrainerId?: number;
+    /** etk2: appStage "lab" only; stage the lab's challengeNum (the ROM trainer's AI scripts), as tools/integration/b4mEngine.ts does. */
+    readonly romTrainer?: boolean;
     /** "lab" stages only (cln11): the staged battle's RNG value instead of the lab `seed` (the ROM's `gRngValue` at the first menu, `captures[0].state.rngValue`, is the seed advanced by ~1600 LCG steps). */
     readonly rngSeed?: number;
   };
