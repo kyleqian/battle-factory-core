@@ -48,6 +48,11 @@ SB2_WIN_STREAK_ACTIVE_FLAGS, STREAK_FACTORY_SINGLES = 0xCDC, (1 << 8, 1 << 9)
 SB1_FLAGS, FLAG_SYS_FACTORY_SILVER, FLAG_SYS_FACTORY_GOLD = 0x1270, 0x8CC, 0x8CD
 SB2_BATTLED_BRAIN_FLAGS, FACTORY_HEARD_SPEECH = 0xD00, (1 << 8, 1 << 9)
 RENTAL_MON_SIZE, TASK_SIZE, TASK_COUNT = 12, 40, 16
+# sps1: a menu task is alive before its screen takes input. The draft / swap YES/NO task runs STATE_YESNO_SHOW_MONS (draft only), then
+# STATE_YESNO_SHOW(_OPTIONS), which resets yesNoCursorPos to 0 and draws the box, and takes keys from STATE_YESNO_HANDLE_INPUT (data[0] == 5)
+# on; before that its cursor byte is stale (fcs2 t9047: the driver steered a cursor that was never shown, and its last steer's sound
+# swallowed the ROM's real A).
+YESNO_HANDLE_INPUT_STATE, TASK_DATA0 = 5, 8
 # struct FactorySelectScreen / FactorySwapScreen fields (battle_factory_screen.c:102-159; tools/audio/romRoundDriver.py has the same)
 SELECT_MENU_CURSOR, SELECT_CURSOR, SELECT_YESNO_CURSOR = 0, 3, 7
 SWAP_MENU_CURSOR, SWAP_CURSOR, SWAP_YESNO_CURSOR = 0, 3, 22
@@ -329,6 +334,19 @@ class Rom:
         for i, b in enumerate(data):
             self.o.write_u8(a + i, b)
 
+    def task_state(self, func):
+        t = self.s["gTasks"]
+        for i in range(TASK_COUNT):
+            if self.u8(t + i * TASK_SIZE + 4) and (self.u32(t + i * TASK_SIZE) & ~1) == func:
+                return self.u16(t + i * TASK_SIZE + TASK_DATA0)
+        return None
+
+    def menu_ready(self, kind, func):
+        """False while the menu's task is alive but its screen does not take input yet (see YESNO_HANDLE_INPUT_STATE)."""
+        if kind in ("draft.yesno", "swap.yesno"):
+            return self.task_state(func) == YESNO_HANDLE_INPUT_STATE
+        return True
+
     def live_tasks(self):
         t = self.s["gTasks"]
         return [self.u32(t + i * TASK_SIZE) & ~1 for i in range(TASK_COUNT) if self.u8(t + i * TASK_SIZE + 4)]
@@ -341,7 +359,7 @@ class Rom:
         tasks = set(self.live_tasks())
         for func, kind in self.task_menu:
             if func in tasks:
-                return kind, self.menu_sig(kind)
+                return (kind, self.menu_sig(kind)) if self.menu_ready(kind, func) else None
         # the Lobby save dialog before a new challenge (Common_EventScript_SaveGame -> SaveGame): its "Would you like to save the game?" and
         # "There is already a saved file." YES/NO run under SaveGameTask, not a script menu task (start_menu.c:996-1075)
         if self.f["SaveGameTask"] in tasks and (self.u32(self.d["sSaveDialogCallback"]) & ~1) in (self.f["SaveConfirmInputCallback"], self.f["SaveOverwriteInputCallback"]):

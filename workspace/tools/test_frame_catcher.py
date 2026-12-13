@@ -239,6 +239,36 @@ class SummaryPeekTest(unittest.TestCase):
         self.assertFalse([n for n in notes if n[0] == "summary-peek"])
 
 
+class RomMenuReadyTest(unittest.TestCase):
+    """sps1: a ROM menu task that is alive but whose screen takes no input yet is not a menu (fcs2 t9047 / fcs3 t9605 catcher artifacts)."""
+
+    def rom(self, tasks, words=(), cb2=0x100):
+        try:
+            import romRun
+        except ImportError:
+            self.skipTest("romRun needs the mgba venv")
+        rom, mem, base = object.__new__(romRun.Rom), bytearray(0x400), 0x20
+        for i, (func, data0) in enumerate(tasks):
+            mem[base + i * 40:base + i * 40 + 4] = struct.pack("<I", func | 1)
+            mem[base + i * 40 + 4] = 1
+            mem[base + i * 40 + 8:base + i * 40 + 10] = struct.pack("<H", data0)
+        for at, value in words:
+            mem[at:at + 4] = struct.pack("<I", value)
+        rom.s = {"gTasks": base, "gPaletteFade": 0x00, "gMain": 0x00}
+        rom.f = {"MainCB2": 0x100, "BattleMainCB2": 0x300, "SaveGameTask": 0x400}
+        rom.d = {"sFactorySelectScreen": 0x00}
+        rom.task_menu = [(0x202, "summary"), (0x200, "draft.yesno")]
+        rom.u8 = lambda a: mem[a]
+        rom.u16 = lambda a: struct.unpack_from("<H", mem, a)[0]
+        rom.u32 = lambda a: struct.unpack_from("<I", mem, a)[0]
+        rom.cb2 = lambda: cb2
+        return rom
+
+    def test_the_yes_no_is_a_menu_from_its_handle_input_state(self):
+        for state, menu in ((10, None), (4, None), (5, "draft.yesno")):
+            self.assertEqual((self.rom([(0x200, state)]).menu() or (None,))[0], menu, state)
+
+
 class M4aRestartTest(unittest.TestCase):
     """Rollout's SE_M_HEADBUTT is started again on 10 frames in a row; the frame-end m4a RAM of frames 2-10 is the same."""
     PLAYER, TRACKS = 0x3007000, 0x3006000
