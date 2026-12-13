@@ -321,3 +321,115 @@ the same engine press.
 
 - `.integration/evidence/fcs3/`: `traces/` (json, lines.txt), `catcher/` (reports, summary.md), `catcher-keep/t9416-on-ws-2b/` (frame stores
   kept), `peek-9416-a.png`, `scan/` (scan traces and logs), `pressid.py` / `eotwin.py` (helpers, not committed), `game/` (pinned engine export).
+
+# fcs4: the same check after wfb2 / mtr17 / ldt1 / esp1, on trapping-move battles (2026-12-13)
+
+Fourth gameplay check on fresh synthetic games. Since fcs3 (engine 4de93260d) master gained wfb2 (a trapping move's wrap print holds
+3 rows more after an effectiveness line, both scenes: a battle's length changes, so the VBlank RNG drawn outside battle after it moves; docs/wfb2-wrap-after-effectiveness.md),
+mtr17 (Hydro Cannon / Frenzy Plant / Leech Life / Aeroblast live in Scene ON) and ldt1 / esp1 (library lazy loading; the catcher's `GAME=`
+export is the app / headless path). Question: does the ROM still agree at every action menu, above all after a battle that holds a trapping move's
+effectiveness line + wrap print, and over the swap and next battle that follow? No `src/` change.
+
+- Engine under test: master **3dc55505d9981cc5ad863dba9729cc76c86ae55b**, `git archive 3dc55505d src tools/soak tools/compare package.json tsconfig.json`
+  to `.integration/evidence/fcs4/game` (`GAME=`, `node_modules` linked). ROM: pokeemerald 83df84e40 via mGBA.
+- Run: `GAME=... JOBS=2 KEEP=0 nice -n 10 tools/frame-catcher/run.sh .integration/evidence/fcs4/catcherN TRACE...` (JOBS=2 beside prs1, mtr18, score9 and a
+  hunt; load 9-12). One KEEP=1 re-run (`catcher-keep`, JOBS=1).
+- Tool change (commit `350b21a2c`): `makeTrace.mjs --scan-only` prints a new column `trapEff=yes|no` (`scanLines.mjs`: a trapping move's wrap print, "was
+  squeezed by / WRAPPED by / trapped in the vortex / CLAMPED / trapped by SAND TOMB", directly after "It's super effective!" or "It's not very effective…");
+  `tools/test_frame_catcher.py` (`WinPressTest`, `ScanOnlyTest`) pins the key and the line format. It does not say which move or battle; read the `.lines.txt`.
+- Seeds (all fresh; scan = `--scan-only`, about 5 s per seed): scene ON winning-swap 9701-9740 (5 battles) 5 with trapEff, 9731-9760 (6 b) 3; scene OFF
+  winning-swap 9801-9840 (5 b) 4, 9841-9870 (6 b) 2; ON coverage-fight 9901-9930 (4 b) 4; OFF full 9951-9985 (4 b) 4; ON full 9601-9625 (4 b) 1. Of the 230
+  scanned games 23 had one; trapEff games were preferred, then the traces made and checked in `.lines.txt` (which move, which battle). **No Metronome user
+  in the 230** (still not covered).
+
+## Traces and verdicts
+
+Swaps = swap YES/NO screens, peeks = summary peeks, Trap = battle number, move, effectiveness line before the wrap print (from `.lines.txt`).
+Menus = action menus compared (RNG compared + forced = first turns the driver sets); every run followed all its menus to `engine-trace-end`.
+Wall = seconds for the run (2 at a time).
+
+| Trace | Seed | Scene | Policy | Outcomes | Frames (engine / ROM) | Swaps | Peeks | Trap (battle, move, line) | Menus (RNG + forced) | Gameplay verdict | Wall (s) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| t9726-on-ws-4b | 9726 | on | winning-swap | w w w w | 59,324 / 61,873 | 4 | 0 | b2 Wrap NVE | 86 (76+10) | identical | 505 |
+| t9720-on-ws-4b | 9720 | on | winning-swap | w w l | 43,403 / 44,985 | 2 | 0 | b2 Whirlpool NVE | 79 (76+3) | identical | 317 |
+| t9733-on-ws-3b | 9733 | on | winning-swap | w w w | 43,800 / 45,309 | 3 | 0 | b1 Whirlpool NVE | 66 (58+8) | identical | 316 |
+| t9717-on-ws-3b | 9717 | on | winning-swap | w w w | 53,856 / 55,873 | 3 | 0 | b1 Wrap NVE | 107 (100+7) | identical | 369 |
+| t9758-on-ws-6b | 9758 | on | winning-swap | w w w w w w | 76,117 / 78,745 | 6 | 0 | b3 Fire Spin SE | 134 (122+12) | identical | 609 |
+| t9614-on-full-2b | 9614 | on | full | w w | 53,310 / 54,964 | 2 | 0 | b1 Fire Spin SE | 86 (77+9) | identical | 400 |
+| t9916-on-cf-4b | 9916 | on | coverage-fight | w l | 47,199 / 48,331 | 0 | 0 | b2 Fire Spin SE | 75 (69+6) | identical | 443 |
+| t9914-on-cf-3b | 9914 | on | coverage-fight | w w w | 39,866 / 40,737 | 0 | 1 | b1 Fire Spin SE; b3 Fire Spin NVE | 78 (70+8) | identical | 270 |
+| t9823-off-ws-5b | 9823 | off | winning-swap | w w w w w | 50,531 / 52,504 | 5 | 1 | b1 Fire Spin SE | 90 (81+9) | identical | 299 |
+| t9834-off-ws-5b | 9834 | off | winning-swap | w w w w w | 49,252 / 50,908 | 5 | 0 | b3 Fire Spin SE | 105 (96+9) | identical | 289 |
+| t9837-off-ws-5b | 9837 | off | winning-swap | w w w w w | 59,754 / 62,422 | 5 | 0 | b2 Fire Spin SE | 119 (109+10) | identical | 359 |
+| t9811-off-ws-4b | 9811 | off | winning-swap | w w w w | 55,559 / 57,627 | 4 | 1 | b2 Fire Spin SE | 96 (89+7) | identical | 293 |
+| t9843-off-ws-6b (cut at max-frames 60,000) | 9843 | off | winning-swap | w w w w w w | 60,000 / 62,768 | 6 | 2 | b5 Fire Spin NVE + SE | 103 (94+9) | identical | 365 |
+| t9856-off-ws-6b | 9856 | off | winning-swap | w w w w w w | 74,010 / 77,411 | 6 | 0 | b6 Bind NVE (twice) | 113 (105+8) | identical | 420 |
+| t9966-off-full-4b | 9966 | off | full | w w w l | 58,728 / 60,653 | 2 | 0 | b3 Wrap NVE | 113 (107+6) | identical | 359 |
+| t9965-off-full-3b | 9965 | off | full | w w w | 64,157 / 66,826 | 5 | 11 | b3 Fire Spin SE | 133 (120+13) | identical | 435 |
+| t9966-off-full-3b (KEEP=1 re-run, below) | 9966 | off | full | w w w | 48,163 / 49,795 | 2 | 0 | b3 Wrap NVE | 95 (91+4) | identical | 303 |
+
+- **No gameplay difference, no ROM desync, no driver stop**: 16 traces, **1,583 action menus** (both parties incl. bench, moves, PP, items; RNG compared
+  at 1,449, forced at 134), plus 95 on the re-run; scene ON 8 traces / 711 menus, scene OFF 8 / 872; 64 battles (61 won, 3 lost), 0 unreadable records.
+  Policies winning-swap (11), full (3), coverage-fight (2); battle counts 2-6.
+- **Trapping moves: 19 wrap prints after an effectiveness line** (Fire Spin 12: 10 SE + 2 NVE; Wrap 3 NVE; Whirlpool 2 NVE; Bind 2 NVE [t9856 b6 twice]; so
+  SE 10, NVE 9; scene ON 9, OFF 10), by both sides' moves (our Fire Spin and the foe's Wrap / Whirlpool / Bind / Fire Spin). **No Clamp or Sand Tomb**
+  in any of the games. In 11 traces a swap screen and at least one more battle follow the trap battle (t9823 b1, t9834 b3, t9837 b2, t9811 b2, t9726 b2,
+  t9733 b1, t9717 b1, t9758 b3, t9843 b5, t9614 b1, t9720 b2 [then a lost b3]; in t9965 b3 and t9856 b6 the trap battle is the last one): the RNG at every later menu is the
+  ROM's, so the out-of-battle VBlank draws after the longer battle agree: **wfb2's +3 rows hold on whole games, both scenes**, with no menu to the end of
+  the trace after a trap battle differing.
+- Picture / sound classes as fcs1-fcs3: 107-542 picture differences per run (content 41-126 stretches, timing 96-253, 0 identical); sound gaps within 1 frame
+  80-94 % (scene ON 86-94 %), 1.2-6.2 % off by 6+ (the two `full` OFF traces are the low ones: t9965 80.3 % / 6.2 %, t9966 85.6 % / 2.7 %).
+- Sound differences (a sound on one side only): **t9823** 3 (draft summary peek, engine frame 107: duck x2, cry MASQUERAIN, and a stop at 143 that the ROM did not
+  play; the same trio as fcs3's t9605, also a Masquerain draft peek); **t9965** 3 (the swap screen's summary after battle 2, engine 39686: duck x2 + cry 355 only
+  ours, a stop only on the ROM at 41521); **t9916** 1 (an extra SE_SELECT at the draft YES/NO at engine 319, the fcs2 t9047 / fcs3 t9416 class). All three are
+  draft / swap-screen summary or YES/NO sounds, none in a battle, none with a gameplay difference. A third repeat of the summary-peek trio (fcs3 t9605, fcs4 t9823,
+  t9965): a candidate for a look at the ROM's summary cry / duck on the first peek of a screen; not investigated here.
+
+## The win tails after trapping battles (press identity)
+
+`winPress.py --kind direct,eot,future-sight` over the 16 runs (61 won battles; the three presses after the last faint: faint box, "Player defeated", the trainer's
+speech): the ROM took the replay of the same engine press in **57 / 61 first, 54 / 61 second, 45 / 61 third** presses; the constants are the usual +2 (OFF) / +1..+2 (ON)
+frames. The four first-press misses (t9966 b3, t9758 b3 and t9856 b6 are in battles that hold a trap line, but only t9856 b6's last turn contains the Bind residual):
+
+- t9726 b4 (ON, a Petal Dance KO after Wish): ROM press 6 frames earlier than ours (+42 / +48). The sound sequence from the fight menu to the faint matches
+  within 1 frame (faint at menu +2810 ours / +2809 ROM): the ROM's faint is 1 frame earlier than the replayed press, and our press 37 frames after the faint was one frame
+  short of the box's ready edge (+38) where the ROM's landed on it. A 1-frame edge, not a gate difference.
+- **t9966 b3 (OFF, `full`, Dig turn with the foe's two Agility stat-ups): ROM press 17 earlier (+41 / +58), press 2 14 earlier.** Localized with a KEEP=1 re-run
+  (`catcher-keep/t9966-off-full-3b`, deterministic, same press table): from our last menu A (engine 45045 / ROM 46692) the sounds are SE 239 (Agility) at +225 /
+  +224, the second SE 239 at +500 / +496, faint +986 / +982 (no press in between): **the ROM takes 4 frames fewer from the fight menu to the faint (1 before the
+  first Agility, 3 between the two Agility stat-ups, i.e. across the Dig charge turn into its hit turn)**; the faint box itself then lands 4 frames earlier relative to the
+  replayed presses, so the ROM took a press at +41 that ours (a press at +36) missed, the faint box being ready at about +38. Presentation timing, a two-turn move,
+  scene OFF; not placed more finely (no sound between).
+- t9758 b3 (ON, Water Pulse crit confuses the foe, then its confusion KO): the ROM's faint is 5 frames later than ours from the menu (+1107 / +1102; +4 in the
+  gap from SE 13 at +223 to the first SE 176 at +474 / +479, +1 more later), so the ROM took a press at +47 against ours +40. The same class as fcs2 / fcs3's Scene ON
+  "ROM a few frames longer to the faint", on a confusion turn; not placed more finely.
+- **t9856 b6 (OFF, Bind residual after a Dig charge turn): the one finding that touches trapping-move presentation.** Our press table and the ROM's differ at all
+  three presses (the ROM's faint is later). Localized from the catcher's gap table (`catcher4/t9856-off-ws-6b/report.md`, "menu battle.fight -> SE_SUPER_EFFECTIVE
+  5/21, +8", "SE_NOT_EFFECTIVE -> SE_SUPER_EFFECTIVE +8 at battle 6"): from the fight menu to the next sound the ROM is **+8 / +14 / +19 frames later on the three
+  Dig charge turns that end in "hurt by BIND!"**, and -1 (the usual) on the turn of the same battle that has no Bind residual. So the residual-damage turn of a
+  trapping move costs the ROM 8-19 more frames than ours with scene OFF, growing with each Bind turn. Not placed on a frame or print; **not checked** whether Fire Spin /
+  Wrap residual turns do the same (no other trace here has a residual turn ending a faint-less stretch with a measured gap this large). Gameplay is unaffected (RNG at
+  every later menu identical).
+- Press 2 (the "Player defeated" box) only: t9837 b1 (OFF, faint at the same offset +397 both sides, but the ROM's VICTORY music starts 4 frames later after the
+  first press and the ROM took the engine press 6 frames later at +117 against ours +109), t9837 b4 / t9843 b2 / t9965 b2 (-1 / +1 / 0: edge cases). Press 3 (the speech
+  box): 16 / 61 differ, ROM earlier in 14 (-7..-21) — the known "via another press" class of fcs2 / fcs3.
+- The three end-of-turn KO wins in the runs (t9914 b2 scene ON, t9843 b5 OFF, t9965 b3 OFF): press 1 and 2 the same as the constants (t9843 b5 +0 / +0).
+- Apart from t9856 b6 (above), nothing in the win tails singles out the trap battles; press 3 differs in the same "via another press" way as elsewhere.
+
+## Findings
+
+- **Gameplay: none.** 1,583 action menus identical on the wfb2 / mtr17 / ldt1 / esp1 engine, 19 trapping-move wrap prints after an effectiveness line
+  (Fire Spin, Wrap, Whirlpool, Bind; both scenes) with swaps and further battles after them. wfb2 is confirmed on whole games: nothing after a trap battle drifted.
+- **No ROM desync, no driver stop, no tool failure.**
+- **Presentation (not gameplay)**: two more instances of the "a few frames more / fewer from the fight menu to the faint" class, one in each direction (t9966 b3
+  scene OFF Dig turn, ROM 4 frames fewer; t9758 b3 scene ON confusion turn, ROM 5 more); **t9856 b6 (OFF): ROM +8 / +14 / +19 frames after Dig charge turns
+  that end in the Bind residual** (above), the only trapping-move presentation difference found; the summary-peek sound trio (third time: t9605, t9823, t9965); otherwise the
+  fcs1-fcs3 classes.
+- **Not covered**: Metronome (none in 230 scanned games), Clamp and Sand Tomb (no game), a crit message before the wrap print (wfb2's own "not measured"), Hydro
+  Cannon / Frenzy Plant / Leech Life / Aeroblast of mtr17 (none appears in any `.lines.txt`).
+- Wall: 270-609 s per 40-76k-frame trace at JOBS=2 beside four other lanes; the whole step 18:28-19:45 UTC.
+
+## Evidence (fcs4)
+
+- `.integration/evidence/fcs4/`: `traces/` and `more/` (json, lines.txt), `catcher/` (8), `catcher2/` (4), `catcher3/` (2), `catcher4/` (2), `catcher-keep/t9966-off-full-3b/` (frame
+  stores kept), `scan/` (the seven scans), `winpress1-3.txt`, `rows.json`, `collect.py` / `menufaint.py` (helpers, not committed), `game/` (the pinned export), `run*.log`.
