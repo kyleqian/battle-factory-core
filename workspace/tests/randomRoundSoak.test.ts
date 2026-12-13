@@ -1862,7 +1862,9 @@ describe("ISSUES #104 (driver): continuous-play outcome semantics retuned -- OK 
     // rec5 (prs1 / ovh1 / dit1: the Present hit body, the White Herb next used print and the Disabled-blocked print shift the soak's press phases; ROM labs prs1-presentslash-s{2,3}-on, ovh1-overheat-herb-crosschop-{on,off}, dit1-dis-plr-{on,off}): seed 0 now carries 7;
     // re-scanned seeds 0..29 under the same options (--seeds 0:30 --parallel 2): seeds 16 and 19 chain two round wins (carry 14), so the lowest (16) is pinned.
     // pz1 (the Focus Band after-crit Scene OFF hold, ROM labs pz1-fbcrit-s2-off / wsh1-fb-off; the soak's press phases move): seed 16 now carries 7; re-scanned seeds 0..29 under the same options (--seeds 0:30 --parallel 2): only seed 19 chains two round wins (carry 14), so 19 is pinned.
-    const result = runSeed(19, {
+    // etk2 (a win by an end-of-turn KO of the foe's last Pokemon waits 22 + k rows before "Player defeated"; the soak's press phases move): seed 19 now carries 7; re-scanned seeds 0..29 under the same options
+    // (--seeds 0:30 --parallel 2): seeds 2 and 17 chain two round wins (carry 14), so the lowest (2) is pinned.
+    const result = runSeed(2, {
       policy: "winning",
       maxRounds: 3,
       renderEvery: 0,
