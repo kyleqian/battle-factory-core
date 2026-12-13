@@ -26,7 +26,7 @@ I = lambda n: {"frames": n, "buttons": []}
 DOWN = {"frames": 2, "buttons": ["DOWN"]}
 TURN = [A(), I(18), A()]  # open Fight, pick slot 0 (all four slots are the same move)
 WAIT = 1500
-KILL = 2100  # a turn that ends in a foe faint + AI send-in
+KILL = 3000  # a turn that ends in a foe faint + AI send-in
 TAIL = [I(900), A(), I(600), A(), I(2000), A(), I(2000)]  # the last turn's faint text(s) wait for A
 
 
