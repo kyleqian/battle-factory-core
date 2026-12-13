@@ -61,3 +61,36 @@ The first A "Player defeated" takes (engine: tools/integration/etk2Accept.ts): s
 
 - Perish Song, burn, Curse, hail: rows from the source (k = 1 / 2 / 2 / 4) and one census battle, no lab.
 - The psn / leech / ctl-OFF constant offsets above.
+
+## etk3: the other end-of-turn KOs (hail, burn, Perish Song, Wrap, Future Sight)
+
+Outcome: **one engine fix** (`42f54ebc5`, Future Sight) and pins for four cases that already matched after etk2. Labs: `tools/integration/etk3Labs.py` -> `tools/battle-lab/etk3-<case>-{on,off}.json` (same shape as etk2: three Rattata A-spamming, a foe party whose last Pokemon dies at the end of the turn). Scratch tools: `etk3SeedScan.sh` (ROM-only seed scan, first frame of each script label), `etk3Win.ts` (engine faint / win frames per engine seed), `etk3Events.ts` (the segment's events and commands before the win).
+
+- `hail`: player Hail, three Shedinja foes (hail kills one per turn). `burn`: Will-O-Wisp on Shedinja, lab seed 2 / engine seed 0 (same accuracy rolls). `perish`: Perish Song vs Rattata L10 x2 (killed by Seismic Toss) and a last Shedinja; three Shedinja never reach count 0 because the Factory AI switches at count 1, and Voltorb (Soundproof) skips the move. `fsight`: Future Sight, the hit KOs the last foe (engine seeds 4 / 6 only reach it).
+- `wrap15s0`: Wrap (35) vs three Rattata L15 (Shedinja is immune to Wrap), lab seed 0; the last foe dies on a Wrap tick (ROM labels `BattleScript_WrapTurnDmg` -> `BattleScript_DoTurnDmg` -> `BattleScript_FaintAttacker`). No engine seed in 0..31 reproduces its seven hp changes, so the engine cannot be compared hit for hit; the compare below is the release -> win tail.
+
+### Numbers (frames; faint print -> first glyph of "Player defeated"; ROM / engine before / after)
+
+| lab | ROM | before | after |
+|---|---|---|---|
+| hail OFF | 57 | 31 (etk2 `c66d718a7^`) | 57 |
+| hail ON | 49 | 23 | 49 |
+| perish OFF | 47 | 24 | 47 |
+| perish ON | 47 | 24 | 47 |
+| burn OFF (engine seed 0) | 50 | 26 | 50 |
+| burn ON (engine seed 0) | 46 | 22 | 46 |
+| fsight OFF (engine seed 4) | 57 | 28 | 57 |
+| fsight ON (engine seed 4) | 59 | 29 | 58 |
+| wrap OFF (engine seed 0) | 58 | 26 | 50 |
+
+hail, burn and Perish Song were etk2's "source only" cases: etk2's rule already matched them (the "before" column is the engine at `c66d718a7^`, before etk2, measured with `etk3Win.ts` on a git-archive copy; the fsight before is the engine at `741bb02e8`). The victory BGM is 4 rows before the print in the OFF labs (pinned).
+
+- **fsight (the fix).** The hit's KO runs `BattleScript_DoFutureAttackHit` -> `BattleScript_FaintTarget` (`STRINGID_TARGETFAINTED`, not ATTACKERFAINTED), then `checkteamslost` and `FutureAttackEnd`'s rows (ROM rows +0, +6, +9, +0xf, +0x12, +0x18): k = 7. The engine had no hold for this caller (28 / 29 frames early). `endTurnWinHoldFrames` now accepts either faint message and `END_TURN_WIN_SCRIPT_ROWS.BattleScript_DoFutureAttackHit = 7`. ON: the engine's win print is on the ROM frame (6330); the engine's faint print is 1 frame late (the hit SE 13 is +1 upstream), so its gap is 58 against the ROM's 59. That +1 is upstream, not the tail.
+- **wrap (a pin).** ROM gap 58 against the engine's 50 is the press phase: the last "fainted!" box released 8 frames later in the ROM (the faint print -> `DoTurnDmg+0x14` is 38 rows there against burn's 30). Release -> win print is 20 rows in both (`DoTurnDmg+0x14` 3118 -> `FrontierTrainerBattleWon+0x1f` 3138; burn 2398 -> 2418). The engine's caller `sourceLabel` is `BattleScript_DoTurnDmg` and the inserted hold is 24 = 22 + 2.
+- **Curse and Nightmare: not labbed.** Both `goto BattleScript_DoTurnDmg` in `data/battle_scripts_1.s` (CurseTurnDmg, NightmareTurnDmg), the same as Wrap and burn, so the tail after the release is the measured k = 2. A lab needs the user's half-HP payment (Curse) or a sleeping target (Nightmare) with no menu navigation; not worth the time here. Fire Spin is the Wrap path (`BattleScript_WrapTurnDmg`) with another message.
+
+### Tests and checks
+
+- `tests/etk3EndTurnWinTail.test.ts` (Tier 1): the k = 7 constant, and the gap table above for fsight, hail, perish, burn (both scenes) and wrap (OFF) with the BGM rule. The two fsight cases fail without the fix (gap 28 / 29). `tests/etk2EndTurnWinTail.test.ts`'s row-table pin now includes `DoFutureAttackHit: 7`.
+- Census 0..199, both scenes (`741bb02e8` vs `42f54ebc5`, `rst197CensusDelta.py --digest --sound`): flat events 200/200 identical, segmentation 200/200 identical, sound digest unchanged, commands 200 battles identical / 0 changed (62,479 commands OFF, 63,877 ON). No census battle ends on a Future Sight hit, so no command timing moved.
+- `tests/parityMacRoundReplayFixtures.test.ts`, `tests/etk2EndTurnWinTail.test.ts`, `tests/wtl1WinTailTiming.test.ts`, `tests/fnt1FaintedBoxClear.test.ts`, `tests/lha1VictoryBgmLowHpAlarm.test.ts`: pass.
