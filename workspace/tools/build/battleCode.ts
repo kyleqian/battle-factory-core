@@ -13,6 +13,8 @@ export const BATTLE_CODE_ROOTS: readonly string[] = [
   "animation/sceneOnPresentation.ts",
   // esp2: the opponent AI (the live driver; its decision policy and viability checker are private to it, so they move too).
   "engine/factoryAiLiveDriver.ts",
+  // esp2: the send-out animation dispatcher (speciesIdleAnim is reached only through it, besides the other roots).
+  "animation/sendOutDispatcher.ts",
 ];
 
 /** The only modules that import a root and are reachable without one. Another one fails tests/ldt1DeferredData.test.ts (a root would land in `index`). */
@@ -28,6 +30,7 @@ export const BATTLE_CODE_IMPORTERS: readonly string[] = [
   "engine/liveSubstituteSwap.ts",
   "engine/midBattleOpponentPartySummary.ts",
   "engine/stagedBattleTurn.ts",
+  "engine/switchInTail.ts",
 ];
 
 export const BATTLE_CODE_MODULE = "virtual:pokebench-battle-code";

@@ -274,7 +274,8 @@ describe("ldt1: the mount loop holds past the draft until the deferred data has 
 });
 
 // esp2: the opponent AI is one subgraph behind factoryAiLiveDriver (a root); its decision policy and viability checker are reached only through it.
-const ESP2_MOVED_WITH_ROOTS: readonly string[] = ["engine/factoryAiDecisionPolicy.ts", "engine/factoryAiCheckViability.ts"];
+// speciesIdleAnim is reached from the three older roots and from the send-out dispatcher (a root).
+const ESP2_MOVED_WITH_ROOTS: readonly string[] = ["engine/factoryAiDecisionPolicy.ts", "engine/factoryAiCheckViability.ts", "animation/speciesIdleAnim.ts"];
 
 describe("ldt1: the library build's pre-ready import graph", () => {
   it("none of the deferred JSON is in a synchronously imported chunk; it is one chunk behind dynamic imports, and the audio player stays out too", async () => {
