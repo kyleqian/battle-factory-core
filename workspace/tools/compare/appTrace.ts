@@ -2989,7 +2989,7 @@ function withOpponentTrainerId(staged: EngineState, trainerId: number): EngineSt
 export function applyTraceStage(trace: Trace, state: EngineState): EngineState {
   const stageId = trace.appStage!.id;
   const stage: AppStage | undefined = stageId === "lab" && trace.oracleBattleLab
-    ? (s) => labBackedStage(trace.oracleBattleLab!.scenario, s, trace.appStage!.rngSeed)
+    ? (s) => labBackedStage(trace.oracleBattleLab!.scenario, s, trace.appStage!.rngSeed, undefined, trace.appStage!.romTrainer === true)
     : APP_STAGES[stageId];
   if (!stage) throw new Error(`unknown app stage ${stageId}${stageId === "lab" ? " (appStage \"lab\" needs oracleBattleLab.scenario)" : ""}`);
   const staged = stage(state);

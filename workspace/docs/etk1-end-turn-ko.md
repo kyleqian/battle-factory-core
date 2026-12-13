@@ -33,7 +33,7 @@ Lab-stage limit: the engine lab stage throws "max HP does not match rental recor
 
 ## What stays open
 
-- (B) win by an end-of-turn KO: the oracle lab needs exactly three foe Pokemon, so the last one has to be poisoned after two others are KO'd (Seismic Toss, then Toxic + Toss on the third: needs a 4-turn trace with the opponent's replacement prompts); not built. The wtl1 `winTailHoldRows` rule only covers a MoveEnd receipt run followed by `STRINGID_PLAYERDEFEATEDTRAINER1`.
+- (B) win by an end-of-turn KO: **closed by etk2** (docs/etk2-end-turn-ko-win.md): the labs use three Shedinja, the ROM runs the caller script's rows to `end2` after the last "fainted!" box (22 + k rows) before the win print, and the engine now does.
 - Perish Song cast -> first end-turn count print: ROM 128 rows after the FAINTINTHREE print, engine 111 (-17, both scenes). etp1 already found "Perish Song label +1 / second-battler +5" and withdrew it because it moved ais2 windows by 258 / 219 frames (docs/etp1-end-turn-prints.md); not re-attempted here.
 - Splash "But nothing happened!" (-39 OFF) and Growl stat-drop (-29 ON) second-message offsets seen while building the labs.
 - Engine lab stage cannot run past a player faint accept (rental-record max HP check).

@@ -1,0 +1,62 @@
+# etk2: a win by an end-of-turn KO of the foe's last Pokemon
+
+Outcome: **engine fix** (`c66d718a7`). A win by poison / Toxic, Leech Seed, sandstorm (hail, burn, Curse, Nightmare take the same paths) printed "Player defeated" about 24 frames early in both scenes. The engine now waits for the caller script's rows to `end2` after the last "fainted!" box releases, then the shared win rows. etk1's open item (B) is closed.
+
+## Labs (tools/integration/etk2Labs.py -> tools/battle-lab/etk2-<case>-{on,off}.json)
+
+Shedinja (HP 1) is the foe, so any end-of-turn tick kills it; the player is three Rattata (Splash / Toxic / Leech Seed / Seismic Toss) pressing A every 18 frames (2 on, 16 off), so no menu navigation is needed. The foe has three, so the lab reaches the last one by itself.
+
+- `sand`: foe Sandstorm x3, the tick kills Shedinja one per turn (230 presses in OFF, 420 in ON, which is longer).
+- `psn`: player Toxic, lab seed 2 (every Toxic lands on its first cast); the engine needs `--engine-seed 0` for the same accuracy rolls.
+- `leech`: player Leech Seed, lab seed 2.
+- `ctl`: control, a direct hit (Seismic Toss on a Lv12 Rattata) in the same spam.
+
+Perish Song, burn, Curse: not built (source only, below).
+
+## ROM timeline
+
+P = the release of the last "fainted!" box (text printer state 513 -> 1). The caller script's remaining rows (`tryfaintmon` returned through `BattleScript_FaintAttacker`) then run to `end2`, `HandleEndTurn_BattleWon` -> `BattleScript_FrontierTrainerBattleWon` (`playbgm`, then 4 rows) -> the win `printstring`. The win printstring executes at P + 22 + k and its first glyph is one frame later; the victory BGM is 4 rows before it (P + 20 / P + 22 in the labs). A direct hit has no caller rows left: that is wtl1's P + 26 and the two draw-nothing hold runs (5 / 19).
+
+k = the caller script's rows left to `end2` (battle_scripts.s): `BattleScript_DoTurnDmg` (poison, burn, curse, nightmare) 2, `BattleScript_LeechSeedTurnPrintAndUpdateHp` 2, `BattleScript_DamagingWeatherLoop` (sandstorm, hail) 4, `BattleScript_PerishSongTakesLife` 1 (source only).
+
+## Rule
+
+`END_TURN_WIN_TAIL_BASE_ROWS = 22`, `END_TURN_WIN_SCRIPT_ROWS` (above). In `battleResolutionPresentation.ts`, before a `STRINGID_PLAYERDEFEATEDTRAINER1` message that directly follows the `STRINGID_ATTACKERFAINTED` of a `BattleScript_FaintAttacker` run whose caller `sourceLabel` is in that table, the presentation inserts a draw-nothing `move-animation` (`endTurnWinHold`, `minimumFrames` = 22 + k, `actionTransition` in Scene ON). `victoryBgmAnchor` (`battleEndSounds.ts`) times the BGM from the same hold: hold - 4 after the faint release instead of VICTORY_BGM_AFTER_FAINT_DISMISS (22). No battle rule, damage, RNG or event order changes.
+
+## Numbers (frames; faint print = first glyph of the last "fainted!", def = first glyph of "Player defeated")
+
+faint -> def (ROM / engine before / engine after; the ENG - ROM gap) and the lose text after def (ROM / engine after):
+
+| lab | ROM | before | after | gap before -> after | lose text after def |
+|---|---|---|---|---|---|
+| sand OFF | +51 | +25 | +51 | -26 -> 0 | +101 / +101 |
+| psn OFF | +49 | +25 | +49 | -24 -> 0 | +103 / +103 |
+| leech OFF | +49 | +25 | +49 | -24 -> 0 | +103 / +103 |
+| ctl OFF (direct hit) | +60 | +60 | +60 | 0 -> 0 | +101 / +101 |
+| sand ON | +51 | +25 | +51 | -26 -> 0 | +101 / +101 |
+| psn ON | +54 | +30 | +54 | -24 -> 0 | +103 / +103 (engine seed 0) |
+| leech ON | +58 | +34 | +58 | -24 -> 0 | (not in the table) |
+| ctl ON (direct hit) | +61 | +61 | +61 | 0 -> 0 | +101 / +101 |
+
+The engine's lose text used to come 10-12 frames early after def (+91 / +91 vs ROM +101 / +103) because the whole tail was 24 frames early; that is gone too. Victory BGM (Scene OFF, sound rows, bgm 412): ROM = engine in the sand lab (3227 / 3227, 4 rows before the print); in psn / leech the BGM keeps the same constant ROM - engine offset as the print (-36, below). Scene ON's labCompare tables carry `se` rows only (no BGM rows), so the ON BGM is pinned by the print gap and the 4-row rule, not measured against the ROM.
+
+The psn / leech OFF labs sit a constant 36 frames (psn, leech) before the ROM from the press phase of an earlier message (the same offset on the faint print, before and after this fix); ctl OFF sits 18 before. Those are other timing families, not this step. Gap 0 is the comparison that counts: the tail from the faint print on is exact.
+
+## Accepted press (k-1 / k compare traces, tools/compare/traces/etk2-*-p<frame>.json, tools/integration/etk2Traces.py)
+
+The first A "Player defeated" takes (engine: tools/integration/etk2Accept.ts): sand OFF frame 3265 (print 3231, first glyph + 34), sand ON 4453 (print 4419), ctl ON 2257 (print 2223). The pair p = k - 1 / k, replayed against the ROM, matches 3/3 frames in both traces of each pair (the slide, the lose text first glyph at p + 55, the box idle for the ignored press), so the ROM takes the press on the same frame as the engine (k - 1 ignored, k starts the trainer slide and the lose text at p + 55 = ROM). ctl OFF and the psn / leech labs are not bracketed this way: their engine frames sit 18 / 36 frames before the ROM's (earlier press phase), so one absolute press cannot bracket both; their lose-text offset after the print (table) carries the same fact at press granularity (18). `appStage.romTrainer` (new, opt-in, tools/compare/appTrace.ts) stages the lab's `challengeNum` for these traces; without it the generic lab stage is ~35 frames early at the AI-choice wait.
+
+## Census 0..199, both scenes (f4a7c5c8a vs c66d718a7)
+
+`rst197CensusDelta.py --digest --sound`: flat events identical 200/200 and segmentation identical 200/200 in both scenes (presentation timing only). 190 of 200 battles are command-identical; 10 battles (seeds 34, 80, 94, 97, 136, 147, 150, 161, 165, 179) gain one inserted pause command before the win print, the same 10 in both scenes: 24 rows in nine (poison / Leech Seed: DoTurnDmg / Leech Seed) and 23 in seed 34 (Perish Song: the first census battle that ends on one). Those are the battles whose last foe dies at the end of the turn; their later commands and the sound digest move by the inserted frames only. No sandstorm in the census.
+
+## Tests and checks
+
+- `tests/etk2EndTurnWinTail.test.ts` (Tier 1; fails without the fix: the gaps are 25 / 30 / 34): constants, and the eight labs' faint -> def gaps (both scenes) plus the BGM 4 rows before the print (OFF).
+- `tests/wtl1WinTailTiming.test.ts`, `tests/fnt1FaintedBoxClear.test.ts`, `tests/lha1VictoryBgmLowHpAlarm.test.ts`, `tests/parityMacRoundReplayFixtures.test.ts`: pass.
+- Importers of the two src files, typecheck, `npm run test:gate`: see the final message.
+
+## What stays open
+
+- Perish Song, burn, Curse, hail: rows from the source (k = 1 / 2 / 2 / 4) and one census battle, no lab.
+- The psn / leech / ctl-OFF constant offsets above.
