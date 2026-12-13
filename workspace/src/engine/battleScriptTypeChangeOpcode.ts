@@ -19,6 +19,7 @@ import {
 } from "./battleScriptRulesContext.ts";
 import typeEffectivenessData from "../data/gen/type-effectiveness.json" with { type: "json" };
 import topologyData from "../data/gen/battle-script-topology.json" with { type: "json" };
+import { lazyOnce } from "./lazyOnce.ts";
 
 const TYPE_NAMES = Object.freeze([
   "TYPE_NORMAL", "TYPE_FIGHTING", "TYPE_FLYING", "TYPE_POISON", "TYPE_GROUND",
@@ -32,11 +33,11 @@ type TypeRow = Readonly<{
   multiplierTenths: number;
 }>;
 const TYPE_EFFECTIVENESS = typeEffectivenessData.typeEffectiveness as readonly TypeRow[];
-const EFFECT_NAME_BY_ID = new Map(
+const EFFECT_NAME_BY_ID = lazyOnce(() => new Map(
   (topologyData.effects as readonly Readonly<{ id: number; effect: string }>[]).map(
     ({ id, effect }) => [id, effect],
   ),
-);
+));
 const TWO_TURN_EFFECTS = new Set([
   "EFFECT_SKULL_BASH", "EFFECT_RAZOR_WIND", "EFFECT_SKY_ATTACK",
   "EFFECT_SOLAR_BEAM", "EFFECT_SEMI_INVULNERABLE", "EFFECT_BIDE",
@@ -139,7 +140,7 @@ function createConversion2Handler(): BattleScriptOpcodeHandler<BattleScriptRules
     if (lastMove === 0 || lastMove === 0xffff) return jumpToFailure(context);
     const source = rules.moveHistory.lastHitBy[attacker]!;
     if (
-      TWO_TURN_EFFECTS.has(EFFECT_NAME_BY_ID.get(resolveBattleScriptCurrentMoveEffect(lastMove)) ?? "")
+      TWO_TURN_EFFECTS.has(EFFECT_NAME_BY_ID().get(resolveBattleScriptCurrentMoveEffect(lastMove)) ?? "")
       && (rules.battlers[source]!.status2 & (1 << 12)) !== 0
     ) {
       return jumpToFailure(context);

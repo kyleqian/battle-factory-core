@@ -25,6 +25,7 @@ import { BATTLE_SCRIPT_STATUS2_TRANSFORMED } from "./battleScriptSourceConstants
 import { resolveDynamicMoveTarget } from "./battleScriptSleepTalkOpcode.ts";
 import movesData from "../data/gen/moves.json" with { type: "json" };
 import topologyData from "../data/gen/battle-script-topology.json" with { type: "json" };
+import { lazyOnce } from "./lazyOnce.ts";
 
 type MoveRow = Readonly<{ id: number; move: string; pp: number }>;
 const MOVE_BY_NAME = new Map(
@@ -40,9 +41,9 @@ const MOVE_SKETCH = 166;
 const HITMARKER_ATTACKSTRING_PRINTED = 1 << 10;
 
 type EffectRow = Readonly<{ id: number; entryScript: string }>;
-const EFFECT_ENTRY_BY_ID = new Map(
+const EFFECT_ENTRY_BY_ID = lazyOnce(() => new Map(
   (topologyData.effects as readonly EffectRow[]).map(({ id, entryScript }) => [id, entryScript]),
-);
+));
 
 function requireMove(name: string): number {
   const move = MOVE_BY_NAME.get(name);
@@ -224,7 +225,7 @@ function createMirrorMoveHandler(
     }
 
     const effect = resolveBattleScriptCurrentMoveEffect(selected);
-    const entryName = EFFECT_ENTRY_BY_ID.get(effect);
+    const entryName = EFFECT_ENTRY_BY_ID().get(effect);
     const entry = entryName ? resolveBattleScriptLabel(program, entryName) : undefined;
     if (!entry) {
       throw new Error(`Cmd_trymirrormove: move ${selected} effect ${effect} has no script entry`);

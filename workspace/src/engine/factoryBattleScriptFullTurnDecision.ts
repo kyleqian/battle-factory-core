@@ -99,7 +99,7 @@ import {
   type BattleScriptSchedulerState,
 } from "./battleScriptMachine.ts";
 import {
-  loadBattleScriptProgram,
+  lazyBattleScriptProgram,
   resolveBattleScriptLabel,
   type BattleScriptInstruction,
   type BattleScriptProgram,
@@ -153,6 +153,7 @@ import frontierHeldItemsData from "../data/gen/battle-frontier-held-items.json" 
 import abilityItemHooksData from "../data/gen/ability-item-hooks.json" with { type: "json" };
 import summaryInfoData from "../data/gen/summary-info.json" with { type: "json" };
 import { resolveSingleBattlePosition } from "./battleScriptBattlerPositions.ts";
+import { lazyOnce } from "./lazyOnce.ts";
 
 const ADAPTER = "factory-full-turn/v1";
 const B_WAIT_TIME_LONG = 64;
@@ -172,9 +173,9 @@ type TopologyMoveRow = Readonly<{ id: number; entryScript: string }>;
 const MOVES_BY_ID = new Map(
   (movesData.moves as readonly MoveRow[]).map((move) => [move.id, move]),
 );
-const TOPOLOGY_BY_MOVE = new Map(
+const TOPOLOGY_BY_MOVE = lazyOnce(() => new Map(
   (topologyData.moves as readonly TopologyMoveRow[]).map((move) => [move.id, move]),
-);
+));
 const FACTORY_ITEM_NAME_BY_ID = new Map(
   (frontierHeldItemsData.entries as readonly Readonly<{ itemId: number; displayName: string }>[]).map(
     ({ itemId, displayName }) => [itemId, displayName],
@@ -198,7 +199,7 @@ export function resolveFactoryAbilityDisplayName(ability: number): string {
   }
   return name;
 }
-const PROGRAM = loadBattleScriptProgram();
+const PROGRAM = lazyBattleScriptProgram;
 const NEUTRAL_STAT_STAGES = Object.freeze([6, 6, 6, 6, 6, 6, 6, 6] as const);
 const ZERO_STAT_STAGES = Object.freeze([0, 0, 0, 0, 0, 0, 0, 0] as const);
 const ZERO_IVS = uniformBattleScriptIvs(0);
@@ -1876,7 +1877,7 @@ function runMoveAction(
     : chosenMoveChanged
     ? actionRules.battlers[mover]!.moves[moveSlot]!
     : moveId;
-  const topology = TOPOLOGY_BY_MOVE.get(executedMoveId);
+  const topology = TOPOLOGY_BY_MOVE().get(executedMoveId);
   if (!topology) throw new Error(`move ${executedMoveId} has no source Battle Script entry`);
   const actionState: MachineState = encore === null
     ? priorState

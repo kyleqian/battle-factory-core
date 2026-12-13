@@ -49,7 +49,7 @@ import {
   type BattleScriptRulesBattler,
   type BattleScriptStatusRulesExternalPorts,
 } from "./battleScriptRulesContext.ts";
-import { loadBattleScriptProgram } from "./battleScriptProgram.ts";
+import { lazyBattleScriptProgram } from "./battleScriptProgram.ts";
 import {
   acknowledgeBattleScriptMachineController,
   stepBattleScriptMachine,
@@ -71,7 +71,7 @@ function speciesDisplayName(speciesId: number): string {
   return entry.name;
 }
 
-const PROGRAM = loadBattleScriptProgram();
+const PROGRAM = lazyBattleScriptProgram;
 const ENTRY_LABEL = "BattleScript_HitFromAtkCanceler";
 const B_WAIT_TIME_LONG = 64;
 /** src/data/gen/moves.json MOVE_STRENGTH -- staged in place of ROCK_SLIDE, see module doc. */

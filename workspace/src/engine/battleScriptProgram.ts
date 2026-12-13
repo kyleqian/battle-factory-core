@@ -375,6 +375,21 @@ export function loadBattleScriptProgram(): BattleScriptProgram {
   return cachedProgram;
 }
 
+/**
+ * ldt1: `loadBattleScriptProgram()` on first access, so a module can name the program at module scope without compiling it (and without reading
+ * the ~5 MB of catalogs) at import. Every read forwards to the one cached program; the browser library fetches the catalogs after `ready`.
+ */
+export const lazyBattleScriptProgram: BattleScriptProgram = new Proxy({} as BattleScriptProgram, {
+  get: (_unused, key) => Reflect.get(loadBattleScriptProgram(), key),
+  has: (_unused, key) => Reflect.has(loadBattleScriptProgram(), key),
+  ownKeys: () => Reflect.ownKeys(loadBattleScriptProgram()),
+  getOwnPropertyDescriptor: (_unused, key) => {
+    const real = loadBattleScriptProgram();
+    const descriptor = Reflect.getOwnPropertyDescriptor(real, key);
+    return descriptor === undefined ? undefined : { value: Reflect.get(real, key), writable: true, enumerable: descriptor.enumerable, configurable: true };
+  },
+});
+
 const instructionsByOpcodeName = new WeakMap<BattleScriptProgram, Map<string, readonly BattleScriptInstruction[]>>();
 const NO_INSTRUCTIONS: readonly BattleScriptInstruction[] = Object.freeze([]);
 

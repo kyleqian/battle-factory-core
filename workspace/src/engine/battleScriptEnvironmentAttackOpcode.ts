@@ -29,6 +29,7 @@ import {
 } from "./battleScriptRulesContext.ts";
 import movesData from "../data/gen/moves.json" with { type: "json" };
 import topologyData from "../data/gen/battle-script-topology.json" with { type: "json" };
+import { lazyOnce } from "./lazyOnce.ts";
 
 /** include/constants/abilities.h. */
 const ABILITY_CLOUD_NINE = 13;
@@ -54,12 +55,12 @@ type EffectRow = Readonly<{ id: number; entryScript: string }>;
 const MOVE_ID_BY_NAME = new Map(
   (movesData.moves as readonly MoveRow[]).map(({ id, move }) => [move, id]),
 );
-const EFFECT_ENTRY_BY_ID = new Map(
+const EFFECT_ENTRY_BY_ID = lazyOnce(() => new Map(
   (topologyData.effects as readonly EffectRow[]).map(({ id, entryScript }) => [
     id,
     entryScript,
   ]),
-);
+));
 
 function requireMoveId(moveName: string): number {
   const move = MOVE_ID_BY_NAME.get(moveName);
@@ -126,7 +127,7 @@ function createCallenvironmentattackHandler(
       throw new Error(`Cmd_callenvironmentattack invalid gBattleEnvironment ${rules.gBattleEnvironment}`);
     }
     const effect = resolveBattleScriptCurrentMoveEffect(move);
-    const entryName = EFFECT_ENTRY_BY_ID.get(effect);
+    const entryName = EFFECT_ENTRY_BY_ID().get(effect);
     const selectedEntry = entryName
       ? resolveBattleScriptLabel(program, entryName)
       : undefined;

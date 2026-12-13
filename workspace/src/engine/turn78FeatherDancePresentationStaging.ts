@@ -77,7 +77,7 @@ import {
   type BattleScriptRulesBattler,
   type BattleScriptStatusRulesExternalPorts,
 } from "./battleScriptRulesContext.ts";
-import { loadBattleScriptProgram } from "./battleScriptProgram.ts";
+import { lazyBattleScriptProgram } from "./battleScriptProgram.ts";
 import {
   acknowledgeBattleScriptMachineController,
   stepBattleScriptMachine,
@@ -114,7 +114,7 @@ function statFellBuff2(from: number, to: number): string {
   return magnitude >= 2 ? "harshly fell!" : "fell!";
 }
 
-const PROGRAM = loadBattleScriptProgram();
+const PROGRAM = lazyBattleScriptProgram;
 /** `reference/pokeemerald/data/battle_scripts_1.s:958-960` -- FEATHER_DANCE's own EFFECT_ATTACK_DOWN_2 dispatch-table entry point, the SAME label turn6/turn11's own modules enter at (both turns 7/8 are repeat uses of the same move). */
 const ENTRY_LABEL = "BattleScript_EffectAttackDown2";
 /** src/data/gen/moves.json MOVE_FEATHER_DANCE -- the real move both windows use. */

@@ -35,7 +35,7 @@ describe("ldt1: the deferred file list", () => {
     for (const rel of DEFERRED_JSON) {
       expect(existsSync(resolve(root, "src", rel)), rel).toBe(true);
       expect(rel, rel).toMatch(/^(assets|data)\/gen\//);
-      expect(rel, rel).not.toMatch(/\/audio\/|battle-sounds|battle-script-/);
+      expect(rel, rel).not.toMatch(/\/audio\/|battle-sounds/);
       expect(text.includes(`/${rel.split("/").pop()}"`), `${rel} is imported by src`).toBe(true);
     }
     expect(DEFERRED_JSON.reduce((sum, rel) => sum + statSync(resolve(root, "src", rel)).size, 0)).toBeGreaterThan(5_000_000);
@@ -96,7 +96,7 @@ describe("ldt1: the lazy stand-in and the store", () => {
       expect([...list]).toEqual([10, 20, 30]);
       expect(Object.keys(list)).toEqual(["0", "1", "2"]);
       expect(JSON.stringify(list)).toBe("[10,20,30]");
-      expect(() => deferredJson("missing.json").anything).toThrow(/not in the loaded set/);
+      expect(() => (deferredJson("missing.json") as Record<string, unknown>).anything).toThrow(/not in the loaded set/);
     } finally {
       if (saved !== undefined) installDeferredData(saved);
     }

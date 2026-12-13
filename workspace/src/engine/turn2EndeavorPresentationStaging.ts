@@ -63,7 +63,7 @@ import {
   type BattleScriptRulesBattler,
   type BattleScriptStatusRulesExternalPorts,
 } from "./battleScriptRulesContext.ts";
-import { loadBattleScriptProgram } from "./battleScriptProgram.ts";
+import { lazyBattleScriptProgram } from "./battleScriptProgram.ts";
 import {
   acknowledgeBattleScriptMachineController,
   stepBattleScriptMachine,
@@ -85,7 +85,7 @@ function speciesDisplayName(speciesId: number): string {
   return entry.name;
 }
 
-const PROGRAM = loadBattleScriptProgram();
+const PROGRAM = lazyBattleScriptProgram;
 /** ENDEAVOR's own real entry label -- NOT the generic BattleScript_HitFromAtkCanceler every non-ENDEAVOR sibling module uses, see module doc. */
 const ENTRY_LABEL = "BattleScript_EffectEndeavor";
 const B_WAIT_TIME_LONG = 64;

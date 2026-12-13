@@ -19,7 +19,7 @@ import {
   type BattleScriptMachineState,
 } from "./battleScriptMachine.ts";
 import {
-  loadBattleScriptProgram,
+  lazyBattleScriptProgram,
   resolveBattleScriptLabel,
 } from "./battleScriptProgram.ts";
 import {
@@ -33,6 +33,7 @@ import {
   type BattleScriptRulesContext,
 } from "./battleScriptRulesContext.ts";
 import { resolveSingleBattlePosition } from "./battleScriptBattlerPositions.ts";
+import { lazyOnce } from "./lazyOnce.ts";
 
 const ADAPTER = "factory-asleep-move/v1";
 const PLAYER_SET_ID = 15;
@@ -76,10 +77,10 @@ const FRONTIER_HELD_ITEMS_BY_TABLE_ID = new Map(
 const MOVES_BY_SYMBOL = new Map(
   (movesData.moves as readonly MoveRow[]).map((move) => [move.move, move]),
 );
-const TOPOLOGY_BY_MOVE = new Map(
+const TOPOLOGY_BY_MOVE = lazyOnce(() => new Map(
   (topologyData.moves as readonly TopologyMoveRow[]).map((move) => [move.id, move]),
-);
-const PROGRAM = loadBattleScriptProgram();
+));
+const PROGRAM = lazyBattleScriptProgram;
 const NEUTRAL_STAT_STAGES = Object.freeze([6, 6, 6, 6, 6, 6, 6, 6] as const);
 const ZERO_STAT_STAGES = Object.freeze([0, 0, 0, 0, 0, 0, 0, 0] as const);
 const ZERO_IVS = uniformBattleScriptIvs(0);
@@ -584,7 +585,7 @@ BattleDecisionReducer<FactoryBattleScriptDecisionRules> = (
   if (moveId === 0 || rules.rulesContext.battlers[attacker].pp[moveSlot] === 0) {
     throw new Error(`Factory move slot ${moveSlot} is not usable`);
   }
-  const topology = TOPOLOGY_BY_MOVE.get(moveId);
+  const topology = TOPOLOGY_BY_MOVE().get(moveId);
   if (!topology) throw new Error(`move ${moveId} has no source Battle Script entry`);
   const moveEntry = resolveBattleScriptLabel(PROGRAM, topology.entryScript);
   const attackCanceler = moveEntry

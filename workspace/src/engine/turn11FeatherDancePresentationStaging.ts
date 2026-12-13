@@ -81,7 +81,7 @@ import {
   type BattleScriptRulesBattler,
   type BattleScriptStatusRulesExternalPorts,
 } from "./battleScriptRulesContext.ts";
-import { loadBattleScriptProgram } from "./battleScriptProgram.ts";
+import { lazyBattleScriptProgram } from "./battleScriptProgram.ts";
 import {
   acknowledgeBattleScriptMachineController,
   stepBattleScriptMachine,
@@ -112,7 +112,7 @@ function statDisplayName(stat: string): string {
   return entry.name;
 }
 
-const PROGRAM = loadBattleScriptProgram();
+const PROGRAM = lazyBattleScriptProgram;
 /** `reference/pokeemerald/data/battle_scripts_1.s:958-960` -- FEATHER_DANCE's own EFFECT_ATTACK_DOWN_2 dispatch-table entry point, same entry turn 6's own module uses (this is turn 11's own REPEAT use of the same move). */
 const ENTRY_LABEL = "BattleScript_EffectAttackDown2";
 /** src/data/gen/moves.json MOVE_FEATHER_DANCE -- the real move this window's own kickoff phase uses. */

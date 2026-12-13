@@ -1,13 +1,13 @@
 // stk1 (docs/aud251-s11-scoreboard-refresh.md "stk1"): a no-menu locked turn after a weather tick that hit only the battler AHEAD in the loop order runs the ROM's undamaged
 // iteration of BattleScript_DamagingWeatherLoop (6 rows) before the next turn (ROM lab stk1-hhsand-dig-on: every row of the strike turn -4 / -6 without it; T2X s1328 d16 SE 141 -4).
 import { describe, expect, it } from "vitest";
-import { WEATHER_DAMAGE_PC, lockedTurnAfterWeatherLoopLead } from "../src/engine/battleResolutionPresentation";
+import { weatherDamagePc, lockedTurnAfterWeatherLoopLead } from "../src/engine/battleResolutionPresentation";
 
 const message = (sequence: number, attacker: number, messageId = "STRINGID_USEDMOVE") => ({
   sequence, payload: { kind: "message", messageId, actionSnapshot: { attacker } }, provenance: { sourceLabel: "BattleScript_EffectHelpingHand" },
 });
 const tick = (sequence: number, battler: number) => ({
-  sequence, payload: { kind: "hp-change", battler, from: 100, to: 94 }, provenance: { sourceLabel: "BattleScript_DamagingWeatherLoop", programCounter: WEATHER_DAMAGE_PC },
+  sequence, payload: { kind: "hp-change", battler, from: 100, to: 94 }, provenance: { sourceLabel: "BattleScript_DamagingWeatherLoop", programCounter: weatherDamagePc() },
 });
 const segment = (events: unknown[], hitMarker = 0) => ({ events, commands: [], beforeRules: { rulesContext: { hitMarker, battlerByTurnOrder: [0, 1, 2, 3] } } }) as never;
 

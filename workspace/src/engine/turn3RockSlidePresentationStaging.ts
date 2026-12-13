@@ -72,7 +72,7 @@ import {
   type BattleScriptRulesBattler,
   type BattleScriptStatusRulesExternalPorts,
 } from "./battleScriptRulesContext.ts";
-import { loadBattleScriptProgram } from "./battleScriptProgram.ts";
+import { lazyBattleScriptProgram } from "./battleScriptProgram.ts";
 import {
   acknowledgeBattleScriptMachineController,
   stepBattleScriptMachine,
@@ -85,7 +85,7 @@ import {
   type RockSlidePresentationWindowContent,
 } from "./presentationEventWindowBridge.ts";
 
-const PROGRAM = loadBattleScriptProgram();
+const PROGRAM = lazyBattleScriptProgram;
 const ENTRY_LABEL = "BattleScript_HitFromAtkCanceler";
 /** src/data/gen/moves.json MOVE_ROCK_SLIDE -- the real move this window uses, not a substitute. */
 const MOVE_ROCK_SLIDE = 157;

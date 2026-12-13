@@ -134,6 +134,7 @@ import {
 import topologyData from "../data/gen/battle-script-topology.json" with { type: "json" };
 import itemHoldEffectsData from "../data/gen/item-hold-effects.json" with { type: "json" };
 import movesData from "../data/gen/moves.json" with { type: "json" };
+import { lazyOnce } from "./lazyOnce.ts";
 
 export const BATTLE_SCRIPT_NUM_BATTLE_STATS = 8;
 export const BATTLE_SCRIPT_ITEM_ENIGMA_BERRY = 175;
@@ -1252,11 +1253,11 @@ const BATTLE_SCRIPT_MOVE_TYPE_NAMES = Object.freeze(
     .map(([name]) => name),
 );
 
-const GENERATED_MOVE_EFFECTS = new Map<number, number>(
+const GENERATED_MOVE_EFFECTS = lazyOnce(() => new Map<number, number>(
   (topologyData.moves as readonly GeneratedMoveEffectRow[]).map(
     ({ id, effectId }) => [id, effectId],
   ),
-);
+));
 
 const GENERATED_MOVE_POWERS = new Map<number, number>(
   (movesData.moves as readonly GeneratedMovePowerRow[]).map(
@@ -1331,7 +1332,7 @@ const GENERATED_MOVE_BASE_PP = new Map<number, number>(
  * move name, battle number, turn number, or presentation tick.
  */
 export function resolveBattleScriptCurrentMoveEffect(currentMove: number): number {
-  const effect = GENERATED_MOVE_EFFECTS.get(currentMove);
+  const effect = GENERATED_MOVE_EFFECTS().get(currentMove);
   if (effect === undefined) {
     throw new Error(
       `currentMove ${currentMove} has no source-derived gBattleMoves effect`,

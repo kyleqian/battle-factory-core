@@ -52,7 +52,7 @@ import {
   type BattleScriptRulesContextInput,
   type BattleScriptStatusRulesExternalPorts,
 } from "./battleScriptRulesContext.ts";
-import { loadBattleScriptProgram, type BattleScriptProgram } from "./battleScriptProgram.ts";
+import { lazyBattleScriptProgram, type BattleScriptProgram } from "./battleScriptProgram.ts";
 import {
   acknowledgeBattleScriptMachineController,
   stepBattleScriptMachine,
@@ -75,7 +75,7 @@ function speciesDisplayName(speciesId: number): string {
   return entry.name;
 }
 
-const PROGRAM = loadBattleScriptProgram();
+const PROGRAM = lazyBattleScriptProgram;
 const ENTRY_LABEL = "BattleScript_HitFromAtkCanceler";
 const B_WAIT_TIME_LONG = 64;
 /** `include/constants/battle.h:326` -- ISSUES #39 rank-4 slice 5: BIND's own miss branch (`BattleScript_MoveMissedPause`) is the first player-attacker chain to reach a `pause B_WAIT_TIME_SHORT` step; every pre-existing caller's own script only ever reaches `B_WAIT_TIME_LONG` waits, so this is additive. */

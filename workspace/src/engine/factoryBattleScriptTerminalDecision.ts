@@ -49,7 +49,7 @@ import {
   type BattleScriptMachineState,
   type BattleScriptSchedulerState,
 } from "./battleScriptMachine.ts";
-import { loadBattleScriptProgram } from "./battleScriptProgram.ts";
+import { lazyBattleScriptProgram } from "./battleScriptProgram.ts";
 import {
   resumeBattleScriptFaintedActionsAfterPlayerChoice,
   runBattleScriptFaintedActionsOrchestration,
@@ -79,7 +79,7 @@ const B_OUTCOME_WON = 1;
 const B_OUTCOME_LOST = 2;
 const B_OUTCOME_DREW = 3;
 
-const PROGRAM = loadBattleScriptProgram();
+const PROGRAM = lazyBattleScriptProgram;
 const NEUTRAL_STAT_STAGES = Object.freeze([6, 6, 6, 6, 6, 6, 6, 6] as const);
 const ZERO_STAT_STAGES = Object.freeze([0, 0, 0, 0, 0, 0, 0, 0] as const);
 const ZERO_IVS = uniformBattleScriptIvs(0);

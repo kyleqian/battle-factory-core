@@ -22,11 +22,20 @@ const probe = {
   frame: 0,
   where: "import",
   stage: "",
+  key: "import",
+  /** file -> (where:stage -> first read there). */
   reads: new Map(),
+  mark(where, stage) {
+    this.where = where;
+    this.stage = stage;
+    this.key = `${where}:${stage}`;
+  },
   read(name) {
-    if (this.reads.has(name)) return;
-    const stack = new Error().stack.split("\n").filter((line) => line.includes("/src/") && !/\.json:\d+:\d+\)?$/.test(line.trim())).slice(0, 3).map((line) => line.trim().replace(/^at /, "").replace(/\(?file:\/\/.*\/src\//, "src/"));
-    this.reads.set(name, { phase: this.phase, frame: this.frame, where: this.where, stage: this.stage, stack });
+    let uses = this.reads.get(name);
+    if (uses === undefined) this.reads.set(name, (uses = new Map()));
+    if (uses.has(this.key)) return;
+    const stack = new Error().stack.split("\n").filter((line) => line.includes("/src/") && !/\.json:\d+:\d+\)?$/.test(line.trim())).slice(0, Number(flag("depth", "3"))).map((line) => line.trim().replace(/^at /, "").replace(/\(?file:\/\/.*\/src\//, "src/"));
+    uses.set(this.key, { phase: this.phase, frame: this.frame, where: this.where, stage: this.stage, stack });
   },
 };
 globalThis.__LDT1_PROBE__ = probe;
@@ -36,6 +45,7 @@ const { FactorySession } = await import("../../src/factorySession.ts");
 const { render } = await import("../../src/engine/core.ts");
 const { ActionLog, RandomPlayer, Rng } = await import("../soak/randomRoundSoakDriver.ts");
 probe.phase = "run";
+probe.mark("run", "");
 
 const STAGE_FIELDS = ["prebattleEntry", "prebattleRoom", "battleRoom", "battleScene", "postwin", "battleSetup", "roundController", "stagedBattleTurn", "sceneOnPresentation", "factorySwap", "swapReturn", "factoryTerminal", "factoryRoundBattleOrchestrator", "lobbyFreeRoam", "lobbyAttendant", "lobbyNpcs"];
 const stageOf = (state) => STAGE_FIELDS.filter((key) => state[key] !== null && state[key] !== undefined).join("+") || "draft";
@@ -50,14 +60,12 @@ for (let i = 0; i < maxFrames; i += 1) {
   const stage = stageOf(state);
   if (stages.length === 0 || stages[stages.length - 1].stage !== stage) stages.push({ stage, frame: state.frame });
   probe.frame = state.frame;
-  probe.stage = stage;
   const wanted = player.decide(state);
-  probe.where = "tick";
+  probe.mark("tick", stage);
   session.tick(new Set(wanted), 0);
   if (i % 3 === 0) {
-    probe.where = "render";
     probe.frame = session.state.frame;
-    probe.stage = stageOf(session.state);
+    probe.mark("render", stageOf(session.state));
     render(session.state);
   }
   const id = session.state.factoryRoundBattleOrchestrator?.config?.id ?? null;
@@ -65,7 +73,12 @@ for (let i = 0; i < maxFrames; i += 1) {
   lastRound = id;
   if (battles >= 3 && session.state.factoryRoundBattleOrchestrator?.round.rules.battleIndex >= 2) break;
 }
-const rows = [...probe.reads.entries()].map(([name, r]) => ({ name, ...r }));
+// One row per file: its first read (the old shape) plus `uses`, every distinct (where:stage) it was read in.
+const rows = [...probe.reads.entries()].map(([name, uses]) => {
+  const list = [...uses.values()];
+  const imported = list.find((use) => use.phase === "import");
+  return { name, ...(imported ?? list[0]), uses: list.map((use) => ({ phase: use.phase, where: use.where, stage: use.stage, frame: use.frame, stack: use.stack })) };
+});
 rows.sort((a, b) => (a.phase === "import" ? -1 : 0) - (b.phase === "import" ? -1 : 0) || a.frame - b.frame);
 const draftEnd = stages.find((s) => s.stage !== "draft" && s.stage !== "");
 console.log(`scene ${scene} start ${start ?? "default"} seed ${seed} policy ${policy}: ${session.state.frame} frames, rounds built ${battles}, first non-draft stage "${draftEnd?.stage}" at frame ${draftEnd?.frame}; ${rows.length} json files read`);

@@ -18,7 +18,8 @@ import {
   type BattleScriptMachineState,
 } from "./battleScriptMachine.ts";
 import { recordBattleScriptAbilityReveal } from "./battleScriptAiReveal.ts";
-import { loadBattleScriptProgram } from "./battleScriptProgram.ts";
+import { lazyBattleScriptProgram } from "./battleScriptProgram.ts";
+import { lazyOnce } from "./lazyOnce.ts";
 import {
   BATTLE_SCRIPT_BATTLE_ENVIRONMENT_BUILDING,
   createBattleScriptStatusRulesExecution,
@@ -53,21 +54,23 @@ const INTIMIDATE_ID = 22;
 const TRACE_ID = 36;
 const STATUS3_INTIMIDATE_POKES = 1 << 19;
 const STATUS3_TRACE = 1 << 20;
-const program = loadBattleScriptProgram();
+const program = lazyBattleScriptProgram;
 // `switchineffects BS_FAINTED` (BattleScript_FaintedMonSendOutNew, battle_scripts_1.s:2893): the dispatch below names its
 // battler through the `fainted` selector role. The program's FIRST switchineffects is Baton Pass's `BS_ATTACKER` one
 // (:1713), and the fresh context's attacker role is 0 (BattleStartClearSetData), so picking it ran every dispatch on the
 // player's lead: an opponent lead's hook ability did nothing, and the opcode's own Truant line (`truantCounter = 1`,
 // battle_script_commands.c:5260-5261, which TryDoEventsBeforeFirstTurn never runs) hit the player's lead instead --
 // a lead Slaking loafed on turn 1 against a Cloud Nine lead (ROM seed 3704, docs/parity-mac/battle-start-switchin-battler.md).
-const switchineffectsProgramCounter = program.instructions.find(
-  (instruction) => instruction.opcodeName === "B_SCR_OP_SWITCHINEFFECTS"
-    && instruction.operands[0]?.expression === "BS_FAINTED",
-)?.programCounter;
-if (switchineffectsProgramCounter === undefined) {
-  throw new Error("committed Battle Script program has no B_SCR_OP_SWITCHINEFFECTS BS_FAINTED");
-}
-const SWITCHINEFFECTS_PC: number = switchineffectsProgramCounter;
+const switchineffectsPc = lazyOnce<number>(() => {
+  const programCounter = program.instructions.find(
+    (instruction) => instruction.opcodeName === "B_SCR_OP_SWITCHINEFFECTS"
+      && instruction.operands[0]?.expression === "BS_FAINTED",
+  )?.programCounter;
+  if (programCounter === undefined) {
+    throw new Error("committed Battle Script program has no B_SCR_OP_SWITCHINEFFECTS BS_FAINTED");
+  }
+  return programCounter;
+});
 
 type SpeciesStatsRow = Readonly<{ id: number; abilities: readonly [string, string] }>;
 type SpeciesTypesRow = Readonly<{ types: readonly [string, string] }>;
@@ -318,7 +321,7 @@ function runSharedOnSwitchinDispatch(
   );
   let state: BattleScriptMachineState<BattleScriptRulesContext> = Object.freeze({
     ...execution.state,
-    programCounter: SWITCHINEFFECTS_PC,
+    programCounter: switchineffectsPc(),
   });
   for (let budget = 0; budget < 2_000; budget += 1) {
     const result = stepBattleScriptMachine(program, state, execution.handlers);
@@ -351,7 +354,7 @@ function runSharedOnSwitchinDispatch(
       throw new Error(`battle-start ON_SWITCHIN dispatch stopped at ${JSON.stringify(result.state.haltReason)}`);
     }
     state = result.state;
-    if (state.programCounter === SWITCHINEFFECTS_PC + 1 && state.callStack.length === 0) {
+    if (state.programCounter === switchineffectsPc() + 1 && state.callStack.length === 0) {
       if (state.rng.calls !== 0) {
         throw new Error("battle-start ON_SWITCHIN dispatch unexpectedly consumed battle RNG");
       }

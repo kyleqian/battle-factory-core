@@ -33,6 +33,7 @@ import { scanBattleScriptImprisonedMoves } from "./battleScriptActionAdmission.t
 import type { BattleScriptBattlerId } from "./battleScriptEvents.ts";
 import movesData from "../data/gen/moves.json" with { type: "json" };
 import topologyData from "../data/gen/battle-script-topology.json" with { type: "json" };
+import { lazyOnce } from "./lazyOnce.ts";
 
 type MoveRow = Readonly<{
   id: number;
@@ -48,9 +49,9 @@ type EffectRow = Readonly<{
 const MOVE_ROWS = movesData.moves as readonly MoveRow[];
 const MOVE_BY_NAME = new Map(MOVE_ROWS.map((row) => [row.move, row.id]));
 const MOVE_EFFECT_NAME_BY_ID = new Map(MOVE_ROWS.map((row) => [row.id, row.effect]));
-const EFFECT_ENTRY_BY_ID = new Map(
+const EFFECT_ENTRY_BY_ID = lazyOnce(() => new Map(
   (topologyData.effects as readonly EffectRow[]).map((row) => [row.id, row.entryScript]),
-);
+));
 
 function requireMoveId(name: string): number {
   const id = MOVE_BY_NAME.get(name);
@@ -460,7 +461,7 @@ function createJumpToCalledMoveHandler(
 
     const rules = context.state.rulesContext;
     const effect = resolveBattleScriptCurrentMoveEffect(rules.calledMove);
-    const entryName = EFFECT_ENTRY_BY_ID.get(effect);
+    const entryName = EFFECT_ENTRY_BY_ID().get(effect);
     const entry = entryName === undefined
       ? undefined
       : resolveBattleScriptLabel(program, entryName);

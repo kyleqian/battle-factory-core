@@ -67,7 +67,7 @@ import {
   type BattleScriptRulesBattler,
   type BattleScriptStatusRulesExternalPorts,
 } from "./battleScriptRulesContext.ts";
-import { loadBattleScriptProgram } from "./battleScriptProgram.ts";
+import { lazyBattleScriptProgram } from "./battleScriptProgram.ts";
 import {
   acknowledgeBattleScriptMachineController,
   stepBattleScriptMachine,
@@ -89,7 +89,7 @@ function speciesDisplayName(speciesId: number): string {
   return entry.name;
 }
 
-const PROGRAM = loadBattleScriptProgram();
+const PROGRAM = lazyBattleScriptProgram;
 /**
  * `reference/pokeemerald/data/battle_scripts_1.s:487-494` -- EFFECT_EVASION_UP's
  * OWN dispatch-table entry point, not `BattleScript_HitFromAtkCanceler` (the

@@ -1,3 +1,4 @@
+import { lazyOnce } from "./lazyOnce.ts";
 import { turnTrapBranchOf, type TurnTrapBranch } from "./turnTrapBranch.ts";
 import type { LiveMovePaletteInput } from "./liveMoveAnimationPalette.ts";
 import type { LiveMoveSpriteAllocatorInput, LiveMoveSpriteOrderInput } from "./liveMoveSpriteAllocator.ts";
@@ -51,7 +52,7 @@ import {
   BATTLE_INTRO_STRINGS,
   type BattleIntroStringEntry,
 } from "../data/battleIntroStrings.ts";
-import { loadBattleScriptProgram } from "./battleScriptProgram.ts";
+import { lazyBattleScriptProgram } from "./battleScriptProgram.ts";
 import { recordContainedPresentationError } from "./presentationContainment.ts";
 import { substituteFadeCommandRows } from "./liveSubstituteFade.ts";
 import { statsChangeParams, statsChangeSpan } from "../animation/statsChange.ts";
@@ -2014,7 +2015,7 @@ export const WAITMESSAGE_LONG_MESSAGE_IDS: ReadonlySet<string> = new Set([
   "STRINGID_BUTNOTHINGHAPPENED",
 ]);
 
-const BATTLE_SCRIPT_PROGRAM = loadBattleScriptProgram();
+const BATTLE_SCRIPT_PROGRAM = lazyBattleScriptProgram;
 
 /**
  * sta3 (docs/aud249-general-anim-sounds.md, ROM windows aud242c / aud242f / aud242g, step-mode `gBattlescriptCurrInstr` per frame): a
@@ -2332,7 +2333,7 @@ export function critMessageBeforeUproarSecondary(events: readonly BattleKernelSe
   for (let following = index + 1; following < events.length; following += 1) {
     const next = events[following]!;
     if (next.payload.kind === "set-battler-pp-data" || next.payload.kind === "game-stat-increment" || next.payload.kind === "hp-change") continue;
-    return next.payload.kind === "message" && next.provenance?.programCounter === UPROAR_SECONDARY_PC;
+    return next.payload.kind === "message" && next.provenance?.programCounter === uproarSecondaryPc();
   }
   return false;
 }
@@ -3698,12 +3699,15 @@ export const NO_EFFECT_ATTACKANIMATION_HOLD_LABELS = Object.freeze([
   "BattleScript_EffectStockpile",
   "BattleScript_DoLeechSeed",
 ] as const);
-const NO_EFFECT_ATTACKANIMATION_HOLD_PCS: ReadonlySet<number> = new Set(
-  NO_EFFECT_ATTACKANIMATION_HOLD_LABELS.map((label) => {
-    let programCounter = BATTLE_SCRIPT_PROGRAM.labelEntries[label]!.programCounter;
-    while (BATTLE_SCRIPT_PROGRAM.instructions[programCounter]!.opcodeName !== "B_SCR_OP_ATTACKANIMATION") programCounter += 1;
-    return programCounter;
-  }),
+const noEffectAttackanimationHoldPcs = lazyOnce<ReadonlySet<number>>(
+  () =>
+    new Set(
+      NO_EFFECT_ATTACKANIMATION_HOLD_LABELS.map((label) => {
+        let programCounter = BATTLE_SCRIPT_PROGRAM.labelEntries[label]!.programCounter;
+        while (BATTLE_SCRIPT_PROGRAM.instructions[programCounter]!.opcodeName !== "B_SCR_OP_ATTACKANIMATION") programCounter += 1;
+        return programCounter;
+      }),
+    ),
 );
 /**
  * off108 (ISSUES #167): a `pause B_WAIT_TIME_SHORT` between the attack string
@@ -3758,7 +3762,7 @@ function sourcePauseUsedMoveHoldFrames(
       // receipt took Cmd_attackanimation's MOVE_RESULT_NO_EFFECT branch, which
       // pushes BattleScript_Pausex20 in BOTH scenes (battle_script_commands.c:
       // 1793-1797): the failed set* / protect-like / stockpile / setseeded print.
-      if (NO_EFFECT_ATTACKANIMATION_HOLD_PCS.has(programCounter - back)) return next - used + 1;
+      if (noEffectAttackanimationHoldPcs().has(programCounter - back)) return next - used + 1;
     }
     // eqk1 (s1914 seg21, labs eqk1-eq-imm / eqk1-tackle-imm): a damaging move's `resultmessage` ("It doesn't affect X!") reached with no
     // animation receipt took the same NO_EFFECT branch (Pausex20 in both scenes) at the `attackanimation` 9 instructions back, behind
@@ -4737,11 +4741,11 @@ function statusAnimationSeGate(events: readonly BattleKernelSemanticEvent[], ind
 }
 
 /** rcl1: the `playstatchangeanimation` of BattleScript_AllStatsUpAtk (the first of the five per-stat blocks; Ancient Power / Silver Wind / Ominous Wind). */
-const ALL_STATS_UP_ANIMATION_PC = (() => {
+const allStatsUpAnimationPc = lazyOnce<number>(() => {
   let programCounter = BATTLE_SCRIPT_PROGRAM.labelEntries["BattleScript_AllStatsUpAtk"]!.programCounter;
   while (BATTLE_SCRIPT_PROGRAM.instructions[programCounter]!.opcodeName !== "B_SCR_OP_PLAYSTATCHANGEANIMATION") programCounter += 1;
   return programCounter;
-})();
+});
 /** rcl1: effectivenesssound row -> the stat-animation request's first poll = 45 + the bar's rows (|from - to| + 1) = 46 + |from - to|: lab 23 HP / 24-row bar 69 rows, T2 s7295 d0 98 HP / 99 rows 144 rows; both scenes. */
 const ALL_STATS_UP_SE_FIXED_ROWS = 46;
 const SPEED_BOOST_SE_FIXED_ROWS_OFF = 55;
@@ -4809,7 +4813,7 @@ function sgs134RequestSeGate(events: readonly BattleKernelSemanticEvent[], index
     if (previous?.kind === "stat-stage-change"
       && (nextId === "STRINGID_DEFENDERSSTATFELL" || nextId === "STRINGID_ATTACKERSSTATROSE")) fixedRows = 44;
     // rcl1: AllStatsUp's own `playstatchangeanimation` straight after the hit's `datahpupdate` (no stat change in front of it): 46 + the bar's |from - to| (rca1-ap-*-on, both scenes: SE row to the exec row 69 for a 23-HP bar).
-    else if (previous?.kind === "hp-change" && events[index]!.provenance?.programCounter === ALL_STATS_UP_ANIMATION_PC) fixedRows = ALL_STATS_UP_SE_FIXED_ROWS;
+    else if (previous?.kind === "hp-change" && events[index]!.provenance?.programCounter === allStatsUpAnimationPc()) fixedRows = ALL_STATS_UP_SE_FIXED_ROWS;
     // sse1: Speed Boost's `playanimation` after the last hit's MoveEnd rows, Scene OFF (labs sse1-sb-hit-*: SE 13 -> the script's exec row 55 + the bar's rows).
     else if (sceneOff && events[index]!.provenance?.sourceLabel === "BattleScript_SpeedBoostActivates" && previous?.kind === "set-battler-sprite-visibility") fixedRows = SPEED_BOOST_SE_FIXED_ROWS_OFF;
   } else if (request.animationId === "ITEM_KNOCKOFF" || request.animationId === "ITEM_STEAL") {
@@ -5824,7 +5828,7 @@ function satkDown2AfterResultMessage(events: readonly BattleKernelSemanticEvent[
   return precededByResultMessage(events, index);
 }
 function allStatsUpAfterResultMessage(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
-  if (events[index]!.provenance?.programCounter !== ALL_STATS_UP_ANIMATION_PC) return false;
+  if (events[index]!.provenance?.programCounter !== allStatsUpAnimationPc()) return false;
   return precededByResultMessage(events, index);
 }
 function precededByResultMessage(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
@@ -6098,7 +6102,7 @@ const HP_END_TURN_PRINT_LEAD_ROWS = 8;
  * `datahpupdate` is bar + 2 after the bar row and the Focus Band script's first row 3 later, so the 28-row floor held the next command 15 rows late.
  * The tail is the stat-next convention (the next command starts on the script's `playanimation` / Pausex20 row).
  */
-const FOCUS_BAND_PC = BATTLE_SCRIPT_PROGRAM.labelEntries["BattleScript_FocusBandActivates"]!.programCounter;
+const focusBandPc = lazyOnce<number>(() => BATTLE_SCRIPT_PROGRAM.labelEntries["BattleScript_FocusBandActivates"]!.programCounter);
 const FOCUS_BAND_SCRIPT_ROWS = 12;
 /**
  * hpb3: a hit whose attacker's Shell Bell heals right after it (`BattleScript_ItemHealHP_Ret`; T2 ON s97 d11 / d12 / d13 and hie1-shellbell-on, ROM): `datahpupdate` is the bar + 2 after the bar row,
@@ -6107,7 +6111,7 @@ const FOCUS_BAND_SCRIPT_ROWS = 12;
  * the engine's HELD_ITEM_EFFECT command leads its script row (its first SE is at command + 17, the ROM's at the script row + 8: hie3 / hie1-shellbell-on, a 40-row bar: ROM SE 766 = command 758 + 8).
  */
 const HP_ITEM_ANIMATION_COMMAND_LEAD_ROWS = 9;
-const ITEM_HEAL_RET_PC = BATTLE_SCRIPT_PROGRAM.labelEntries["BattleScript_ItemHealHP_Ret"]!.programCounter;
+const itemHealRetPc = lazyOnce<number>(() => BATTLE_SCRIPT_PROGRAM.labelEntries["BattleScript_ItemHealHP_Ret"]!.programCounter);
 const ITEM_HEAL_RET_SCRIPT_ROWS = 10;
 const HP_WISH_ANIMATION_TAIL_ROWS = 10;
 const HP_WISH_SE_FIXED_ROWS = 55;
@@ -6148,7 +6152,7 @@ function hpItemAnimationRows(events: readonly BattleKernelSemanticEvent[], index
   const programCounter = animation?.provenance?.programCounter;
   const wish = hitWishHealFollows(events, index);
   if (first?.provenance?.opcodeName !== "B_SCR_OP_MOVEEND" || second?.provenance?.opcodeName !== "B_SCR_OP_MOVEEND" || (animation?.payload.kind !== "animation" && animation?.payload.kind !== "message")
-    || programCounter === undefined || (!wish && (programCounter < ITEM_HEAL_RET_PC || programCounter >= ITEM_HEAL_RET_PC + ITEM_HEAL_RET_SCRIPT_ROWS))) return null;
+    || programCounter === undefined || (!wish && (programCounter < itemHealRetPc() || programCounter >= itemHealRetPc() + ITEM_HEAL_RET_SCRIPT_ROWS))) return null;
   if (wish) return HP_WISH_ANIMATION_TAIL_ROWS;
   const execution = animation.provenance?.instructionExecution;
   return execution === undefined || execution - hpExecution - 1 <= HP_ITEM_ANIMATION_COMMAND_LEAD_ROWS ? null : execution - hpExecution - 1 - HP_ITEM_ANIMATION_COMMAND_LEAD_ROWS;
@@ -6161,7 +6165,7 @@ function hpItemRestartAfterHit(events: readonly BattleKernelSemanticEvent[], ind
   if (hpExecution === undefined || BATTLE_SCRIPT_PROGRAM.instructions[event.provenance?.programCounter ?? -1]?.opcodeName !== "B_SCR_OP_DATAHPUPDATE") return false;
   const animation = events[index + 3];
   return events[index + 1]?.provenance?.opcodeName === "B_SCR_OP_MOVEEND" && events[index + 2]?.provenance?.opcodeName === "B_SCR_OP_MOVEEND"
-    && animation?.payload.kind === "animation" && (animation.provenance?.programCounter === ITEM_HEAL_RET_PC || (animation.provenance?.sourceLabel !== undefined && HIT_ITEM_RESTART_SCRIPTS.has(animation.provenance.sourceLabel)))
+    && animation?.payload.kind === "animation" && (animation.provenance?.programCounter === itemHealRetPc() || (animation.provenance?.sourceLabel !== undefined && HIT_ITEM_RESTART_SCRIPTS.has(animation.provenance.sourceLabel)))
     && (animation.provenance?.instructionExecution ?? Infinity) <= hpExecution;
 }
 /**
@@ -6304,7 +6308,7 @@ function hitSeDrainLaunchLag(songId: number | null, hitAnimationRows: number, ba
 }
 function focusBandNext(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
   const programCounter = events[index + 1]?.provenance?.programCounter;
-  return programCounter !== undefined && programCounter >= FOCUS_BAND_PC && programCounter < FOCUS_BAND_PC + FOCUS_BAND_SCRIPT_ROWS;
+  return programCounter !== undefined && programCounter >= focusBandPc() && programCounter < focusBandPc() + FOCUS_BAND_SCRIPT_ROWS;
 }
 function hpMessageLeadRows(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
   const event = events[index]!;
@@ -6369,21 +6373,21 @@ const BERRY_STAT_RAISE_PRINT_HOLD_ROWS = 1;
 /** ofb2 (Scene ON): the print after a berry raise on the ROM row is one row later than the command's hold (labs ofb1-sw{p,f}-*-on: ROM SE 239 -> print 74, engine 73). */
 const BERRY_STAT_RAISE_PRINT_HOLD_ROWS_ON = 1;
 const WRAP_SECONDARY_TAIL_FRAMES = 8;
-const TURN_DAMAGE_PC = datahpupdatePcAfter("BattleScript_DoTurnDmg");
-export const WEATHER_DAMAGE_PC = datahpupdatePcAfter("BattleScript_DamagingWeatherLoop");
+const turnDamagePc = lazyOnce<number>(() => datahpupdatePcAfter("BattleScript_DoTurnDmg"));
+export const weatherDamagePc = lazyOnce<number>(() => datahpupdatePcAfter("BattleScript_DamagingWeatherLoop"));
 /** hpf5 T2: `BattleScript_MoveEffectWrap`'s `printfromtable` is the wrap hit's secondary message (E + 8 after the hit's bar once the hit command starts on the ROM row (wfb1: the trp1 / etp1 labs), E 8..17 by move). */
 /**
  * hcr3: `BattleScript_DoRecoil` after the hit's effectiveness / crit print (aud252 seed 2230, Double-Edge, ROM): the print's `waitmessage` ends 7 script rows before the recoil bar
  * (`MoveEffectRecoil`, `DoRecoil`'s `orword`; the print's box stays up), and the bar's `healthbarupdate` -> the recoil print is E + 1 rows (E = bar + 1; messageRows - 1), with no 28-row floor.
  */
-const RECOIL_PC = datahpupdatePcAfter("BattleScript_DoRecoil");
+const recoilPc = lazyOnce<number>(() => datahpupdatePcAfter("BattleScript_DoRecoil"));
 const HP_RECOIL_LEAD_ROWS = 7;
 /**
  * psm1 (ROM labs psm1-roughskin-foe-on / -off, T2U s5084 d0 held out): `BattleScript_RoughSkinActivates`'s `healthbarupdate; datahpupdate` (the passive-hp recoil, no 28-row floor): the hp
  * command starts 7 rows before the bar (MoveEnd -> RoughSkinActivates+0xb, ROM 383 -> 390), the bar is E rows (390 -> 397) and the "is hurt by" print's first glyph follows E + 3 rows
  * (printstring +0x10, 399 -> 400): E + 10 from the command start where the generic 28-row floor made it 11 rows late.
  */
-const ROUGH_SKIN_PC = datahpupdatePcAfter("BattleScript_RoughSkinActivates");
+const roughSkinPc = lazyOnce<number>(() => datahpupdatePcAfter("BattleScript_RoughSkinActivates"));
 const HP_ROUGH_SKIN_TAIL_ROWS = 10;
 /** rsk1 (labs flc1-hb-rough-pl-s1-{on,off}): right after the hit's own bar (no effectiveness / crit print between) the hit's tail already ends on `RoughSkinActivates+0xb`, so the 7-row lead above is spent: the print follows the bar by E + 3 from the command start. */
 const ROUGH_SKIN_AFTER_HIT_BAR_LEAD_ROWS = 7;
@@ -6392,7 +6396,7 @@ const ROUGH_SKIN_AFTER_HIT_BAR_LEAD_ROWS = 7;
  * effectiveness / crit print. The print's `waitmessage` ends and the script runs `resultmessage` 's tail `negativedamage; orword; jumpifability; setbyte; goto` + the
  * `healthbarupdate` row before the bar: 6 rows the print's box stays up (the recoil's 7 above, same shape). A neutral hit has no print and the target bar's `bars` tail already holds them.
  */
-const DRAIN_PC = datahpupdatePcAfter("BattleScript_AbsorbUpdateHp");
+const drainPc = lazyOnce<number>(() => datahpupdatePcAfter("BattleScript_AbsorbUpdateHp"));
 const HP_DRAIN_LEAD_ROWS = 6;
 /**
  * chn1 (ROM lab chn1-abs-sub-on, T2R s5211 d20: Absorb into the foe's Substitute, then its Recover; ON): the drain's heal bar after the hit's "The SUBSTITUTE took damage" print, a `\p` button piece (a hold added to it is
@@ -6405,19 +6409,19 @@ const HP_DRAIN_AFTER_SUBSTITUTE_DAMAGED_HOLD_ROWS = 12;
  * effectiveness print is the drain shape (the print's box stays up through `negativedamage; orword`, then the bar), 4 rows (the drain's 6 are 2 late here); the heal
  * bar of a full-hp user (from == to) is not a floor-28 bar: the "dreams were eaten" print follows it by the drain's messageRows, like the neutral-hit lab.
  */
-const DREAM_EATER_HEAL_PC = ((): number => {
+const dreamEaterHealPc = lazyOnce<number>(() => {
   let programCounter = datahpupdatePcAfter("BattleScript_DreamEaterWorked") + 1;
   while (BATTLE_SCRIPT_PROGRAM.instructions[programCounter]!.opcodeName !== "B_SCR_OP_DATAHPUPDATE") programCounter += 1;
   return programCounter;
-})();
+});
 const HP_DREAM_EATER_LEAD_ROWS = 4;
-const WRAP_SECONDARY_PC = BATTLE_SCRIPT_PROGRAM.labelEntries["BattleScript_MoveEffectWrap"]!.programCounter;
-const UPROAR_SECONDARY_PC = BATTLE_SCRIPT_PROGRAM.labelEntries["BattleScript_MoveEffectUproar"]!.programCounter;
+const wrapSecondaryPc = lazyOnce<number>(() => BATTLE_SCRIPT_PROGRAM.labelEntries["BattleScript_MoveEffectWrap"]!.programCounter);
+const uproarSecondaryPc = lazyOnce<number>(() => BATTLE_SCRIPT_PROGRAM.labelEntries["BattleScript_MoveEffectUproar"]!.programCounter);
 const UPROAR_SECONDARY_TAIL_FRAMES = 7;
 type HpTick = "turn-damage" | "weather";
 function hpTickKind(event: BattleKernelSemanticEvent): HpTick | null {
   const programCounter = event.provenance?.programCounter;
-  return programCounter === TURN_DAMAGE_PC ? "turn-damage" : programCounter === WEATHER_DAMAGE_PC ? "weather" : null;
+  return programCounter === turnDamagePc() ? "turn-damage" : programCounter === weatherDamagePc() ? "weather" : null;
 }
 function hpAfterSubstituteDamagedPrint(events: readonly BattleKernelSemanticEvent[], healthSequence: number): boolean {
   const message = events[events.findIndex((candidate) => candidate.sequence === healthSequence) - 1]?.payload;
@@ -6723,20 +6727,20 @@ function datahpupdatePcAfter(label: string): number {
   while (BATTLE_SCRIPT_PROGRAM.instructions[programCounter]!.opcodeName !== "B_SCR_OP_DATAHPUPDATE") programCounter += 1;
   return programCounter;
 }
-const LEECH_SEED_DRAIN_SEEDED_PC = datahpupdatePcAfter("BattleScript_LeechSeedTurnDrain");
-const LEECH_SEED_DRAIN_RECEIVER_PC = datahpupdatePcAfter("BattleScript_LeechSeedTurnPrintAndUpdateHp");
+const leechSeedDrainSeededPc = lazyOnce<number>(() => datahpupdatePcAfter("BattleScript_LeechSeedTurnDrain"));
+const leechSeedDrainReceiverPc = lazyOnce<number>(() => datahpupdatePcAfter("BattleScript_LeechSeedTurnPrintAndUpdateHp"));
 /** The drain role of the hp-change at events[index], or null (not a measured ordinary drain). */
 function leechSeedDrainRole(events: readonly BattleKernelSemanticEvent[], index: number): "seeded" | "receiver" | null {
   const event = events[index]!;
   const pc = event.provenance?.programCounter;
-  if (pc === LEECH_SEED_DRAIN_RECEIVER_PC) {
+  if (pc === leechSeedDrainReceiverPc()) {
     const seeded = events.slice(0, index).reverse().find((e) => e.payload.kind === "hp-change");
-    return seeded?.provenance?.programCounter === LEECH_SEED_DRAIN_SEEDED_PC
+    return seeded?.provenance?.programCounter === leechSeedDrainSeededPc()
       && event.provenance!.instructionExecution! - seeded.provenance.instructionExecution! === LEECH_SEED_DRAIN_SEEDED_TAIL ? "receiver" : null;
   }
-  if (pc !== LEECH_SEED_DRAIN_SEEDED_PC) return null;
+  if (pc !== leechSeedDrainSeededPc()) return null;
   const receiver = events.slice(index + 1).find((e) => e.payload.kind === "hp-change");
-  return receiver?.provenance?.programCounter === LEECH_SEED_DRAIN_RECEIVER_PC
+  return receiver?.provenance?.programCounter === leechSeedDrainReceiverPc()
     && receiver.provenance.instructionExecution! - event.provenance!.instructionExecution! === LEECH_SEED_DRAIN_SEEDED_TAIL ? "seeded" : null;
 }
 export const LEECH_SEED_DRAIN_SEEDED_HP_TIMING = Object.freeze({ minimumFrames: 0, tailFrames: LEECH_SEED_DRAIN_SEEDED_TAIL } as const);
@@ -10000,7 +10004,7 @@ export function projectBattleResolutionCommands(
   const pendingHealth = new Map<0 | 1, { eventSequence: number; healthValue: number; instructionExecution: number | undefined }>();
   const hpLeadRows = new Map<number, HpLeadRows>();
   let leechDrainAnimated = false;
-  const seedDrainInSegment = events.some((e) => e.provenance?.programCounter === LEECH_SEED_DRAIN_SEEDED_PC && e.payload.kind === "hp-change");
+  const seedDrainInSegment = events.some((e) => e.provenance?.programCounter === leechSeedDrainSeededPc() && e.payload.kind === "hp-change");
   const pendingSwitch = new Map<
     0 | 1,
     { eventSequence: number; fromPartyIndex: BattlePartyIndex; toPartyIndex: BattlePartyIndex }
@@ -10737,7 +10741,7 @@ export function projectBattleResolutionCommands(
       const messageRows = drainRole === null ? hpMessageLeadRows(events, index) : null;
       const faintNext = drainRole === null && hpFaintNext(events, index);
       const hitEffectMessage = HP_HIT_EFFECT_OPCODES.has(events[index + 1]?.provenance?.opcodeName ?? "") || events[index + 1]?.provenance?.sourceLabel === ENDURED_MSG_SCRIPT || events[index + 1]?.provenance?.sourceLabel === COLOR_CHANGE_ACTIVATES_SCRIPT || events[index + 1]?.provenance?.sourceLabel === RAGE_IS_BUILDING_SCRIPT || hitAllLoopEmptyBoxTiming(events, index + 1) !== null;
-      hpLeadRows.set(health.eventSequence, { selfConfusionKo: faintNext && event.provenance?.sourceLabel === "BattleScript_DoSelfConfusionDmg", tick: hpTickKind(event), wrapSecondary: events[index + 1]?.provenance?.programCounter === WRAP_SECONDARY_PC, uproarSecondary: events[index + 1]?.provenance?.programCounter === UPROAR_SECONDARY_PC, moveEndRows, messageRows, faintNext, hitEffectMessage, barExecution: health.instructionExecution, recoil: event.provenance?.programCounter === RECOIL_PC, roughSkin: event.provenance?.programCounter === ROUGH_SKIN_PC, drain: event.provenance?.programCounter === DRAIN_PC || event.provenance?.programCounter === DREAM_EATER_HEAL_PC, dreamEater: event.provenance?.programCounter === DREAM_EATER_HEAL_PC, drainAfterSubstituteDamaged: event.provenance?.programCounter === DRAIN_PC && hpAfterSubstituteDamagedPrint(events, health.eventSequence), focusBand: focusBandNext(events, index), allStatsUpNext: events[index + 1]?.provenance?.programCounter === ALL_STATS_UP_ANIMATION_PC, moveEndStatRaise: hpMoveEndStatRaise(events, index), berryStatRaiseNext: hpBerryStatRaiseNext(events, index), weatherTickBefore: hpTickKind(event) === "weather" && events.slice(0, index).some((earlier) => hpTickKind(earlier) === "weather" && earlier.payload.kind === "hp-change" && earlier.payload.battler !== battler), confusionSecondaryNext: events[index + 1]?.payload.kind === "status-animation" && events[index + 1]!.provenance?.sourceLabel === MOVE_EFFECT_CONFUSION_SCRIPT, cuteCharmNext: events[index + 1]?.payload.kind === "status-animation" && events[index + 1]!.provenance?.sourceLabel === CUTE_CHARM_SCRIPT, thrashConfusesNext: events.slice(index + 1, index + 8).some((next) => next.payload.kind === "status-animation" && next.provenance?.sourceLabel === THRASH_CONFUSES_SCRIPT), paralysisSecondaryNext: events.slice(index + 1, index + 3).some((next) => next.payload.kind === "status-animation" && next.provenance?.sourceLabel === "BattleScript_MoveEffectParalysis"), poisonContactAbilityNext: events.slice(index + 1, index + 6).some((next) => next.payload.kind === "message" && next.payload.messageId === "STRINGID_PKMNPOISONEDBY"), statusIconSecondaryNext: events.slice(index + 1, index + 4).some((next) => (next.payload.kind === "status-animation" || next.payload.kind === "message") && isMoveInflictedStatusIconScript(next)), poisonSecondaryNext: events.slice(index + 1, index + 4).some((next) => (next.payload.kind === "status-animation" || next.payload.kind === "message") && (next.provenance?.sourceLabel === "BattleScript_MoveEffectPoison" || next.provenance?.sourceLabel === "BattleScript_MoveEffectToxic")), burnFreezeSecondaryNext: events.slice(index + 1, index + 3).some((next) => next.payload.kind === "status-animation" && (next.provenance?.sourceLabel === "BattleScript_MoveEffectBurn" || next.provenance?.sourceLabel === "BattleScript_MoveEffectFreeze")), itemAnimationRows: drainRole === null ? hpItemAnimationRows(events, index) : null, wishHealNext: hitWishHealFollows(events, index), itemAnimationSeGate: drainRole === null ? hpItemAnimationSeGate(events, index) : 0, itemRestartAfterHit: drainRole === null && hpItemRestartAfterHit(events, index), contactCheckRows: moveEndRows === MOVEEND_PLAIN_RECEIPT_ROWS + SILENT_CONTACT_CHECK_ROWS && CONTACT_CHECK_ABILITIES.has(beforeRules.battlers[battler]?.ability ?? -1) ? SILENT_CONTACT_CHECK_ROWS : 0, pendingSeSong: drainRole === null ? pendingBattleSeSong(events, index) : null, weatherIterationsAfter: hpTickKind(event) === "weather" ? Math.max(0, singlesBattlerCount - 1 - beforeRules.battlerByTurnOrder.indexOf(battler)) : 0, yawnNext: events[index + 1]?.payload.kind === "status-animation" && events[index + 1]!.provenance?.sourceLabel === YAWN_MAKES_ASLEEP_SCRIPT, weatherBarFrames: hpTickKind(event) === "weather" ? battleHealthBarAnimationFrames({ maxHp: (battler === 0 ? currentField.player : currentField.opponent).maxHP, from: payload.from, to: payload.to }) : 0, barRows: seedDrainInSegment ? battleHealthBarAnimationFrames({ maxHp: (battler === 0 ? currentField.player : currentField.opponent).maxHP, from: payload.from, to: payload.to }) + 1 : 0, sceneOff: (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 });
+      hpLeadRows.set(health.eventSequence, { selfConfusionKo: faintNext && event.provenance?.sourceLabel === "BattleScript_DoSelfConfusionDmg", tick: hpTickKind(event), wrapSecondary: events[index + 1]?.provenance?.programCounter === wrapSecondaryPc(), uproarSecondary: events[index + 1]?.provenance?.programCounter === uproarSecondaryPc(), moveEndRows, messageRows, faintNext, hitEffectMessage, barExecution: health.instructionExecution, recoil: event.provenance?.programCounter === recoilPc(), roughSkin: event.provenance?.programCounter === roughSkinPc(), drain: event.provenance?.programCounter === drainPc() || event.provenance?.programCounter === dreamEaterHealPc(), dreamEater: event.provenance?.programCounter === dreamEaterHealPc(), drainAfterSubstituteDamaged: event.provenance?.programCounter === drainPc() && hpAfterSubstituteDamagedPrint(events, health.eventSequence), focusBand: focusBandNext(events, index), allStatsUpNext: events[index + 1]?.provenance?.programCounter === allStatsUpAnimationPc(), moveEndStatRaise: hpMoveEndStatRaise(events, index), berryStatRaiseNext: hpBerryStatRaiseNext(events, index), weatherTickBefore: hpTickKind(event) === "weather" && events.slice(0, index).some((earlier) => hpTickKind(earlier) === "weather" && earlier.payload.kind === "hp-change" && earlier.payload.battler !== battler), confusionSecondaryNext: events[index + 1]?.payload.kind === "status-animation" && events[index + 1]!.provenance?.sourceLabel === MOVE_EFFECT_CONFUSION_SCRIPT, cuteCharmNext: events[index + 1]?.payload.kind === "status-animation" && events[index + 1]!.provenance?.sourceLabel === CUTE_CHARM_SCRIPT, thrashConfusesNext: events.slice(index + 1, index + 8).some((next) => next.payload.kind === "status-animation" && next.provenance?.sourceLabel === THRASH_CONFUSES_SCRIPT), paralysisSecondaryNext: events.slice(index + 1, index + 3).some((next) => next.payload.kind === "status-animation" && next.provenance?.sourceLabel === "BattleScript_MoveEffectParalysis"), poisonContactAbilityNext: events.slice(index + 1, index + 6).some((next) => next.payload.kind === "message" && next.payload.messageId === "STRINGID_PKMNPOISONEDBY"), statusIconSecondaryNext: events.slice(index + 1, index + 4).some((next) => (next.payload.kind === "status-animation" || next.payload.kind === "message") && isMoveInflictedStatusIconScript(next)), poisonSecondaryNext: events.slice(index + 1, index + 4).some((next) => (next.payload.kind === "status-animation" || next.payload.kind === "message") && (next.provenance?.sourceLabel === "BattleScript_MoveEffectPoison" || next.provenance?.sourceLabel === "BattleScript_MoveEffectToxic")), burnFreezeSecondaryNext: events.slice(index + 1, index + 3).some((next) => next.payload.kind === "status-animation" && (next.provenance?.sourceLabel === "BattleScript_MoveEffectBurn" || next.provenance?.sourceLabel === "BattleScript_MoveEffectFreeze")), itemAnimationRows: drainRole === null ? hpItemAnimationRows(events, index) : null, wishHealNext: hitWishHealFollows(events, index), itemAnimationSeGate: drainRole === null ? hpItemAnimationSeGate(events, index) : 0, itemRestartAfterHit: drainRole === null && hpItemRestartAfterHit(events, index), contactCheckRows: moveEndRows === MOVEEND_PLAIN_RECEIPT_ROWS + SILENT_CONTACT_CHECK_ROWS && CONTACT_CHECK_ABILITIES.has(beforeRules.battlers[battler]?.ability ?? -1) ? SILENT_CONTACT_CHECK_ROWS : 0, pendingSeSong: drainRole === null ? pendingBattleSeSong(events, index) : null, weatherIterationsAfter: hpTickKind(event) === "weather" ? Math.max(0, singlesBattlerCount - 1 - beforeRules.battlerByTurnOrder.indexOf(battler)) : 0, yawnNext: events[index + 1]?.payload.kind === "status-animation" && events[index + 1]!.provenance?.sourceLabel === YAWN_MAKES_ASLEEP_SCRIPT, weatherBarFrames: hpTickKind(event) === "weather" ? battleHealthBarAnimationFrames({ maxHp: (battler === 0 ? currentField.player : currentField.opponent).maxHP, from: payload.from, to: payload.to }) : 0, barRows: seedDrainInSegment ? battleHealthBarAnimationFrames({ maxHp: (battler === 0 ? currentField.player : currentField.opponent).maxHP, from: payload.from, to: payload.to }) + 1 : 0, sceneOff: (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 });
       commands.push(Object.freeze({
         type: "hp",
         eventSequence: health.eventSequence,

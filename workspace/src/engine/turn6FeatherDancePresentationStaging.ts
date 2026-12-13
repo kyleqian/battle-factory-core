@@ -63,7 +63,7 @@ import {
   type BattleScriptRulesBattler,
   type BattleScriptStatusRulesExternalPorts,
 } from "./battleScriptRulesContext.ts";
-import { loadBattleScriptProgram } from "./battleScriptProgram.ts";
+import { lazyBattleScriptProgram } from "./battleScriptProgram.ts";
 import {
   acknowledgeBattleScriptMachineController,
   stepBattleScriptMachine,
@@ -114,7 +114,7 @@ function statFellBuff2(from: number, to: number): string {
   return magnitude >= 2 ? "harshly fell!" : "fell!";
 }
 
-const PROGRAM = loadBattleScriptProgram();
+const PROGRAM = lazyBattleScriptProgram;
 /**
  * `reference/pokeemerald/data/battle_scripts_1.s:958-960` -- FEATHER_DANCE's
  * own EFFECT_ATTACK_DOWN_2 dispatch-table entry point (see this module's own
