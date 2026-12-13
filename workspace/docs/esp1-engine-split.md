@@ -14,6 +14,13 @@ Base: master 92c33d35a (after ldt1). Follow-up of `docs/ldt1-phone-load-time.md`
 - `tools/perf/libBattleSmoke.mjs`: the BUILT `dist-lib` in headless Chromium: records a seeded play in node (draft plus 1500 battle frames), mounts the lib with
   it as `resume` (the fast-forward waits for the deferred chunks), then mashes A at 8x for N seconds. Fails on any onError / pageerror / console error /
   blank canvas. This is the only check that runs the real stubs and the real chunk.
+- `tools/perf/libFrameCheck.mjs` (esp2, from the supervisor's brief): the pixel check of the BUILT `dist-lib` against the headless engine. Per case `scene:seed:frames`
+  it records a seeded winning-swap trace headless, resumes it in the built lib in Chromium, lets it idle about 3 s, then synchronously takes frame + trace + canvas pixels and
+  destroys; the returned trace is replayed headless to the same frame and every pixel must be equal (no pageerror / console error / onError either). The check that
+  the stubs, the real chunk and the hold produce the headless picture, up to 40,000 frames:
+  `node --experimental-strip-types tools/perf/libFrameCheck.mjs --dist dist-lib --cases on:3:8000,off:4:8000,on:5:15000,off:6:15000,on:9:40000,off:10:40000`.
+- `tools/perf/stubModuleScopeReads.ts` (esp2): TypeScript-AST scan of every importer in `BATTLE_CODE_IMPORTERS`: lists each stubbed name and every reference, and fails
+  if one is read at module scope (class `extends`, static members count). See the esp2 section.
 
 ## Measurement: the `index` chunk before esp1 (771 modules, 7,939 KiB rendered, 947.0 KiB gz est, 796.0 KiB br est)
 
@@ -150,3 +157,53 @@ Measured on the eager `lib` chunk (461.0 KiB; 68.1 KiB of it is draft-executing 
 `factoryAiLiveDriver` 21.5 (1 edge), `factoryAiDecisionPolicy` 14.1 (1), `sendOutDispatcher` 12.0 (2), `factoryAiCheckViability` 10.7 (1), `speciesIdleAnim` 10.0 (1), `battleResolutionPresentation` 44.8 (12),
 `battleScriptHitChainOpcode` 12.7 (69, not worth it). The single-edge ones overlap (the AI files are one subgraph); about 60 KiB for four importer files. The floor is the 68 KiB the draft runs plus the
 shared base. `data-gen` / `assets-gen` (320 KiB of draft-time data) are the other half of what stays before `ready` (ldt1 note). The 12-importer allow-list means each further root is one line in `battleCode.ts`.
+
+## esp2: the AI, the send-out dispatcher and the resolution presentation move too
+
+Base: master c557beb17. Same mechanism as esp1 (`tools/build/battleCode.ts`); no `src/` file changed. The lib build only: three more roots, nine more stubbed importer files.
+
+| group | commit | new root(s) | moves with it (private subgraph) | importer files (new) | gz est moved |
+|---|---|---|---|---|---|
+| AI | 962eb1e37 | `engine/factoryAiLiveDriver.ts` | `factoryAiDecisionPolicy`, `factoryAiCheckViability`, `factoryAiCheckBadMove`, `factoryAiTryToFaint` | none (`factoryRoundBattleOrchestrator` was already one) | 22.0 KiB |
+| send-out | 181b498c3 | `animation/sendOutDispatcher.ts` | `speciesIdleAnim`, `rainDance`, `howl`, `growl`, `shakeMon2` | `switchInTail` (`battleResolutionPresentationRender` already) | 14.8 KiB |
+| resolution | 6b0c161f2 | `engine/battleResolutionPresentation.ts` | `data/battleIntroStrings`, `seg127StatusSeGate` | `factoryBattleStartEntry`, `turn15FlyResolutionAdapter`, `turn16FirePunchResolutionAdapter`, `battleCommandPresentationRender`, `tickSounds`, `sceneOffPresentation`, `battleHitSounds`, `moveAnimSounds`, `heldItemFaintSeGate` (it left the importer list: it is a root now) | 43.3 KiB |
+
+All three went through the stub plugin with a root line plus importer lines and nothing else. 14 modules, 80 KiB gz est, left the `lib` chunk (`chunkModules.mjs` before / after, `.integration/evidence/esp2/chunks-{base,after}.json`). The importer list is now 20 files, the root list 6. The stubs carry 164 named exports in all (the scan below).
+
+### Module-scope reads (the `undefined`-captured-forever risk)
+
+`node --experimental-strip-types tools/perf/stubModuleScopeReads.ts` (add `--quiet` for the summary line): for each importer it parses the file with the TypeScript compiler, takes every named non-type import of a root (default and namespace imports and `export *` would fail), and walks the AST for every
+reference to the local name outside type positions, import / export specifiers and property names. A reference is "module scope" when no function-like ancestor (function, arrow, method, constructor, accessor, instance field initializer) lies between it and the file; class `extends` clauses, static fields and static blocks count as module scope.
+Result: **20 importers, 164 stubbed names, 283 value references, 0 module-scope reads** (all references are inside functions). One live re-export exists, `export { ENTRY_SCRIPT_END_HELD_ROWS }` in `factoryBattleStartEntry`: a re-exported live binding is fine, and no eager file reads it (the only other src file naming it is the root itself). The scanner was checked against a deliberate violation (a `const x = [stubbedName]` appended to `core.ts` and `midBattleOpponentPartySummary.ts`: 2 violations reported, change reverted).
+It sees direct reads only. A module-scope CALL of a local function that reads a stub would also throw at load, which `libFrameCheck` / `libBattleSmoke` (they load the built chunk and run it) would show as a load error: none.
+
+### Draft probe
+
+`node --experimental-strip-types tools/perf/deferredCodeProbe.mjs --seeds 1,2,3,4,5,6 --out .integration/evidence/esp2/probe-all.json`: 24 runs (scenes on / off x policies winning-swap / full x seeds 1-6; seed 1 of winning-swap plays 20,000 frames into its first battle). For every moved module and all six roots, functions called in `construct` and `draft`: **0**
+(`battleScene` 0 / 0, `liveMoveAnimation` 0 / 0, `sceneOnPresentation` 0 / 0, `factoryAiLiveDriver` 0 / 0, `factoryAiDecisionPolicy` 0 / 0, `factoryAiCheckViability` 0 / 0, `sendOutDispatcher` 0 / 0, `speciesIdleAnim` 0 / 0, `battleResolutionPresentation` 0 / 0). Functions that run at import only (module scope of the moved module building its tables; in the lib this now happens when the chunk loads, off the pre-ready path):
+`speciesIdleAnim` 239, `battleScene` 18, `battleResolutionPresentation` 11, `liveMoveAnimation` 9.
+SUMMARY views: the "full" policy opens them in 4 of the 6 seeds in both scenes (seeds 2, 4, 5, 6: 47 / 63 / 64 / 33 functions of `summaryInfoPage` + `summaryFrontAnimation` called in the draft with the scene on, 29 / 46 / 45 / 28 off; seeds 1 and 3 never open one), so 8 of the 12 "full" drafts contain SUMMARY views. The probe now prints this per run (`SUMMARY-screen functions called in the draft`).
+
+### Result
+
+`loadTime.mjs --runs 3 --codec gzip --settle 20 --profiles 4g,slow4g` (medians of 3, CPU x4), both builds measured in one session (base = master c557beb17 built with `build:lib`, copy at `/tmp/esp2-dist-base`; evidence `loadTime-esp2-{base,after}.json`):
+
+| profile | | before (c557beb17) | esp2 |
+|---|---|---|---|
+| 4g | ready | 2988 ms | 2576 ms (-14%) |
+| 4g | first frame | 2967 ms | 2563 ms |
+| 4g | mount to ready | 575 ms | 585 ms |
+| slow4g | ready | 6032 ms | 5467 ms (-9%) |
+| slow4g | first frame | 6015 ms | 5454 ms |
+| slow4g | mount to ready | 584 ms | 577 ms |
+| both | bytes before ready (gzip) | 835 KiB | 744 KiB |
+
+Per chunk before ready (KiB gzip): `lib` 461.3 -> 369.3; data-gen 224.0 -> 225.0; assets-gen 97.9 -> 98.0; the rest unchanged. After `ready`: `battle-code` 497.8 -> 597.7 KiB (done +1348 -> +1673 ms at 4g), `deferred-data` 663.7 (done +1613 -> +1755 ms). The draft now sits in front of about 1.26 MB instead of 1.16 MB after `ready`; the hold behaves as in esp1.
+(Against esp1's own table: 1320 KiB -> 834 KiB, ready 3218 -> 2465 ms at 4g was measured on a different day / load; compare within a table only.) ENGINE_BUILD is `eb-9cd0013572e62f6f` before and after (no `src/` file changed).
+
+Checks (final tree; evidence `.integration/evidence/esp2/`): `npm run compare:differential -- abs1-draft-mash-a-on abs1-tackle-mash-a-off abs1-tackle-mash-a-on --base c557beb17` PASS, 376 captures byte-identical; `tests/ldt1DeferredData.test.ts` extended (the new roots are in the one battle-code chunk and in no pre-ready chunk because `BATTLE_CODE_ROOTS` is looped; `ESP2_MOVED_WITH_ROOTS` pins `factoryAiDecisionPolicy`, `factoryAiCheckViability` and `speciesIdleAnim` as moved with a root, and the 20 importers as pre-ready);
+`libFrameCheck` on:3:8000, off:4:8000, on:5:15000, off:6:15000, on:9:40000, off:10:40000: 6 / 6 OK, 0 differing pixels, 0 errors; `libBattleSmoke` scene on (resumed 1,733 frames, 20 s at 8x to frame 11,367) and off (1,729 -> 11,325): onError 0, page problems 0; `npm run typecheck` clean; importer set of the changed `.ts` files (`tools/build/battleCode.ts`, `tools/perf/stubModuleScopeReads.ts`, `tests/ldt1DeferredData.test.ts`): 2 test files, PASS.
+
+### What remains (eager `lib` chunk, 369 KiB gz est)
+
+Top remaining modules (gz est): `battleScriptHitChainOpcode` 12.2 (69 importer edges, still not worth it), `core` 12.1 (draft), `battleResolutionPresentationRender` 11.3 (no function runs in the draft; 7 eager importers: `core`, `factoryBattleStartEntry`, `factoryRoundBattleOrchestrator`, `tickSounds`, `heldItemFaintSeGate`, `battleHitSounds`, `moveAnimSounds`, all already stubbed importers, so the next root is cheap; note `tickSounds` runs one function in the draft, an eager importer calling into a stub on a draft path must be checked first), `factoryRoundBattleOrchestrator` 10.2 (constructed with the session), `factoryBattleScriptFullTurnDecision` 7.7, `battleScriptRulesContext` 7.0, `backSendOutAnim` 6.6, `battleEndTurnOrchestration` 6.6, `battleScriptActionAdmission` 6.4. The floor is still the 68 KiB the draft runs plus the shared base; `data-gen` / `assets-gen` (323 KiB) are the other half of what stays before `ready`.
