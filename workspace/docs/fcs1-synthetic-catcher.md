@@ -202,7 +202,7 @@ offsets from the faint in frames, engine / ROM, and whether the ROM's press is t
 
 - **The first two boxes (the ones etk2 changed): the ROM took the same press in 6 of 7 wins, at +2 (off) / +1 (on) frames, the
   same constant as every direct win** (fcs1's pre-etk2 engine, same measurement over 2 incidental EOT wins in its traces: press 1 or 2 off in
-  both: t8520 [+1, +19], t8540 [-3, +33]; the 87 direct wins there: delta of press 1 or 2 off in about a quarter, mostly scene ON).
+  both: t8520 [+1, +19], t8540 [-3, +33]; the 89 direct wins there: delta of press 1 or 2 off in about a quarter, mostly scene ON).
   Scene OFF: 4 of 4 exactly +2 / +2 now.
 - **t9244 / t9162 (scene ON, burn / poison KO right after a berry's stat-up): the faint comes 6-7 frames later on the ROM than ours
   relative to the replayed presses** (driver replays at the engine's offsets from the action menu). Localized on t9162 with a KEEP=1
