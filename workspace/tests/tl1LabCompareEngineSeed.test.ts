@@ -20,7 +20,7 @@ function makeTree() {
       'elif a[0] == "rom-hps": print("[]")',
       'elif a[0] == "table":',
       '    seed = json.load(open(f"{a[1]}/{a[2]}.eng.json"))["seed"]',
-      '    print(f"ROW seed={seed}"); print(f"DAMAGE {a[2]}: DIFFERS hit 1" if seed != "5" else f"DAMAGE {a[2]}: ok"); print(f"SUMMARY seed={seed}")',
+      '    print(f"ROW seed={seed}"); print(f"DAMAGE {a[2]}: DIFFERS hit 1" if seed != "5" else f"DAMAGE {a[2]}: ok"); print(f"SUMMARY {a[2]}: seed={seed}")',
     ].join("\n") + "\n",
   );
   writeFileSync(
@@ -46,14 +46,14 @@ describe("labCompare.sh --engine-seed (tl1)", () => {
     const root = makeTree();
     let r = run(root, "x");
     expect(r.status, r.stderr).toBe(0);
-    expect(readFileSync(join(root, "out/summary.txt"), "utf8")).toContain("SUMMARY seed=unset");
+    expect(readFileSync(join(root, "out/summary.txt"), "utf8")).toContain("SUMMARY x.on: seed=unset");
     r = run(root, "--engine-seed 5 x");
-    expect(readFileSync(join(root, "out/summary.txt"), "utf8")).toBe("SUMMARY seed=5\n");
+    expect(readFileSync(join(root, "out/summary.txt"), "utf8")).toBe("SUMMARY x.on: seed=5\n");
     const viaOption = readFileSync(join(root, "out/x.on.table.txt"), "utf8");
     r = run(root, "x", { ENGINE_RNG_SEED: "5" });
     expect(readFileSync(join(root, "out/x.on.table.txt"), "utf8")).toBe(viaOption);
     r = run(root, "--engine-seed 7 x", { ENGINE_RNG_SEED: "5" });
-    expect(readFileSync(join(root, "out/summary.txt"), "utf8")).toBe("SUMMARY seed=7\n");
+    expect(readFileSync(join(root, "out/summary.txt"), "utf8")).toBe("SUMMARY x.on: seed=7\n");
     r = run(root, "--engine-seed abc x");
     expect(r.status).toBe(2);
     expect(r.stderr).toContain("--engine-seed needs a non-negative integer");

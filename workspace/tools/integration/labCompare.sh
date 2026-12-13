@@ -13,6 +13,7 @@
 #   DAMAGE line (pcf1; per lab, after PRINTS, in DIR/damage.txt and the closing "-- damage" block, not in summary.txt): the ROM's per-hit hp deltas vs the engine's. "DAMAGE ... DIFFERS hit K" means the engine rolled different damage, so every later print / SE row is
 #     shifted by the hp bar length difference (not timing evidence). --match-damage: for such a lab, search ENGINE_RNG_SEED 0..M (--max-seed M, default 63; engine-only, early-exit per seed) for the first seed whose hp changes equal the ROM's,
 #     re-run the engine with it and print the table for it (hand-written APP_STAGES labs ignore the seed: reported as NOSEED). An ENGINE_RNG_SEED already in the environment is used as the starting engine run.
+#   --out DIR on an existing run dir keeps summary.txt / damage.txt (tlp4): a re-run of a lab replaces only that lab's lines, so `for L in ...; do labCompare.sh --out DIR $L; done` ends with every lab's lines.
 #   summary.txt / damage.txt are appended lab by lab as each lab finishes (and each lab prints one "labCompare: K done: SUMMARY ..." line), so a caller's timeout that kills the run still leaves every finished lab's lines in DIR.
 #   --resume DIR: continue an interrupted pass in DIR (implies --out DIR, which must exist; summary.txt / damage.txt are kept, not truncated): a lab whose DIR/<lab>.<scene>.table.txt already has its SUMMARY line is skipped, so a long pass
 #     splits over several calls (same command + --resume DIR; the closing "-- summary" block then lists every lab done so far). A table without a SUMMARY line (killed mid-lab) is redone; add --reuse-rom to reuse its ROM capture.
@@ -60,11 +61,14 @@ mkdir -p "$OUT" || exit 2
 MAIN_LABCMP=""
 COMMON=$(git rev-parse --git-common-dir 2>/dev/null) && [ -d "$COMMON/../workspace/.integration/evidence/labcmp" ] && MAIN_LABCMP="$(cd "$COMMON/.." && pwd)/workspace/.integration/evidence/labcmp"
 echo "labCompare: run dir $OUT${RESUME:+ (resuming)}"
-if [ -z "$RESUME" ]; then : > "$OUT/summary.txt"; : > "$OUT/damage.txt"; else touch "$OUT/summary.txt" "$OUT/damage.txt"; fi
+touch "$OUT/summary.txt" "$OUT/damage.txt"
 FAIL=0
 sync_lines() {  # $1 table, $2 grep pattern, $3 file: append the table's matching lines the file lacks (a run killed between the table write and the appends)
   local line
   grep "$2" "$1" | while IFS= read -r line; do grep -qxF -- "$line" "$3" || printf '%s\n' "$line" >> "$3"; done
+}
+drop_key() {  # $1 file, $2 lab.scene key: remove that key's PRINTS / SUMMARY / DAMAGE lines (a re-run of a lab replaces its own lines; the other labs' stay)
+  awk -v p="PRINTS $2:" -v s="SUMMARY $2:" -v d="DAMAGE $2:" 'index($0, p) != 1 && index($0, s) != 1 && index($0, d) != 1' "$1" > "$1.tmp" && mv "$1.tmp" "$1"
 }
 for L in "${LABS[@]}"; do
   [ -f "$L" ] || L="tools/battle-lab/${L%.json}.json"
@@ -79,6 +83,7 @@ for L in "${LABS[@]}"; do
       sync_lines "$F.table.txt" '^\(PRINTS\|SUMMARY\)' "$OUT/summary.txt"; sync_lines "$F.table.txt" '^DAMAGE' "$OUT/damage.txt"
       echo "labCompare: $K: skipped (--resume: $F.table.txt exists)"; continue
     fi
+    drop_key "$OUT/summary.txt" "$K"; drop_key "$OUT/damage.txt" "$K"
     FP="$(python3 tools/integration/labCompare.py fingerprint "$L"):f$FRAMES"
     SRC=""
     if [ -n "$REUSE" ]; then
