@@ -436,8 +436,8 @@ PAPERCUT: `tests/mvs1CalledMoveSounds.test.ts` `ourLab` fails with `APP_STAGES[.
 
 | move | commit | dense rows (both orientations, two fresh runs) | script SEs | surrounding lab (the move, then the other side's Tackle) |
 |---|---|---|---|---|
-| Psycho Boost 354 | `566de12cb` | 386 / 387 rows 0 px (the opponent attacker holds its closing fade one row longer); the one residual row is the engine-wide SAtkDown2 (Overheat class) stat-drop row | SE 200 x20, 203, 192 | every SE row and print +0 |
-| Mind Reader 170 | `4596528d6` | 106 / 106 rows 0 px (opening eye, OBJ-blended halo, black colour cycle, 18 rotated alerts), idle lead 8 | SE 196, 192 | every SE row and print +0 |
+| Psycho Boost 354 | `566de12cb` | 386 rows (player attacker) and 387 rows (opponent attacker, whose closing fade holds one row longer), 0 px on every row, idle lead 8 | SE 200 x20, 203, 192 | surrounding lab ROM == engine (see its commit; the engine-wide SAtkDown2 stat-drop residual is Psycho Boost's own rows only) |
+| Mind Reader 170 | `4596528d6` | 106 / 106 rows 0 px (opening eye, OBJ-blended halo, black colour cycle, 18 rotated alerts), idle lead 13 | SE 196, 192 | every SE row and print +0 |
 | Charge 268 | `c6dc2e12b` | 290 / 290 rows 0 px (black ramp on the BG, 60 converging particles, 64x64 blended pulsing orb, two puffs), idle lead 16, HPD4 body tail 3 | SE 213 x11, 119 | every SE row and print +0 |
 | Lock-On 199 | `3aa0f1300` | 161 / 161 rows 0 px (reticle and four corners hopping onto the target, white flash of the field and both battlers with the red palette reload, 8-toggle flicker), idle lead 4, no body tail | SE 210 x20, 192 | every SE row and print +0 |
 
