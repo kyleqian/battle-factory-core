@@ -95,8 +95,82 @@ def poll_place(machine, start, trigger, probe, kmax, window=5):
 
 def sig_diff(cur, base):
     """Which field of a (cb2, tasks, struct) signature differs first, for the report."""
-    names = ("cb2", "tasks", "struct")
+    names = ("cb2", "tasks", "struct", "ram")
     for n, a, b in zip(names, cur, base):
         if a != b:
             return n
     return None
+
+
+# Named RAM helpers (`romKeyPoll.py --ram NAME[:ARG]`, fla4): the text printers, the menu cursor and the save dialog's callback by name, so a key-poll signature does not need
+# raw symbol lookups. Several objects define a static `sMenu` (menu.o's is the generic one; mon_markings.o / use_pokeblock.o have their own), so a helper names the object
+# file its symbol lives in, resolved from the ELF's FILE-scoped local symbols (`readelf -sW`), not from `nm`'s flat name -> address map.
+# fields: label -> (byte offset, width); the signature reads every selected field.
+NAMED_RAM = {
+    # src/text.c `struct TextPrinter sTextPrinters[NUM_WINDOWS]` (32 windows x 0x24 bytes): `active` (0x1B) is 1 while the window prints, `state` (0x1C) the printer's phase
+    "textPrinters": dict(symbol="sTextPrinters", obj="text", stride=0x24, count=32, fields={"active": (0x1B, 1), "state": (0x1C, 1)}),
+    # src/menu.c `static struct Menu sMenu` (12 bytes): left, top, cursorPos, minCursorPos, maxCursorPos, windowId, fontId, optionWidth, optionHeight, columns, rows, APressMuted
+    "menu": dict(symbol="sMenu", obj="menu", stride=0, count=1, fields={n: (i, 1) for i, n in enumerate(
+        ("left", "top", "cursorPos", "minCursorPos", "maxCursorPos", "windowId", "fontId", "optionWidth", "optionHeight", "columns", "rows", "APressMuted"))}),
+    # src/start_menu.c `static u8 (*sSaveDialogCallback)(void)`: the save dialog's current step function (the pointer, thumb bit included)
+    "saveDialog": dict(symbol="sSaveDialogCallback", obj="start_menu", stride=0, count=1, fields={"callback": (0, 4)}),
+}
+
+
+def parse_readelf_locals(text):
+    """`readelf -sW` output -> {(object stem, symbol): address} for the LOCAL symbols, each attributed to the FILE symbol before it ('menu.o' / 'menu.c' -> 'menu')."""
+    out, cur = {}, None
+    for line in text.splitlines():
+        p = line.split()
+        if len(p) < 8 or not p[0].endswith(":"):
+            continue
+        if p[3] == "FILE":
+            cur = p[7].rsplit("/", 1)[-1].rsplit(".", 1)[0]
+        elif p[4] == "LOCAL" and cur is not None and p[3] in ("OBJECT", "NOTYPE"):
+            out.setdefault((cur, p[7]), int(p[1], 16))
+    return out
+
+
+def parse_ram(text):
+    """'textPrinters' | 'textPrinters:3' (one window) | 'menu' | 'menu:cursorPos,maxCursorPos' | 'saveDialog' -> (name, selection), selection = window numbers for textPrinters,
+    field names otherwise (None = all)."""
+    name, _, arg = text.partition(":")
+    if name not in NAMED_RAM:
+        raise ValueError(f"unknown --ram helper {name!r} (one of {', '.join(sorted(NAMED_RAM))})")
+    spec = NAMED_RAM[name]
+    if not arg:
+        return name, None
+    if spec["count"] > 1:
+        picked = [int(x) for x in arg.split(",")]
+        bad = [w for w in picked if not 0 <= w < spec["count"]]
+        if bad:
+            raise ValueError(f"--ram {name}: window {bad[0]} outside 0..{spec['count'] - 1}")
+        return name, picked
+    picked = arg.split(",")
+    bad = [f for f in picked if f not in spec["fields"]]
+    if bad:
+        raise ValueError(f"--ram {name}: unknown field {bad[0]!r} (one of {', '.join(spec['fields'])})")
+    return name, picked
+
+
+def ram_reads(name, selection=None):
+    """The (label, byte offset from the symbol, width) reads one parsed --ram helper takes, in a stable order."""
+    spec = NAMED_RAM[name]
+    if spec["count"] > 1:
+        return [(f"{name}[{w}].{f}", w * spec["stride"] + off, width)
+                for w in (range(spec["count"]) if selection is None else selection) for f, (off, width) in spec["fields"].items()]
+    return [(f"{name}.{f}", off, width) for f, (off, width) in spec["fields"].items() if selection is None or f in selection]
+
+
+def ram_address(name, locals_):
+    spec = NAMED_RAM[name]
+    key = (spec["obj"], spec["symbol"])
+    if key not in locals_:
+        have = sorted(o for o, sy in locals_ if sy == spec["symbol"])
+        raise KeyError(f"--ram {name}: no local symbol {spec['symbol']} in {spec['obj']}.o (defined in: {', '.join(have) or 'nowhere'})")
+    return locals_[key]
+
+
+def read_ram(reads, base, read_u8, read_u32):
+    """The signature part of one helper: a tuple of the raw values at `base` + each read's offset."""
+    return tuple(read_u32(base + off) if width == 4 else read_u8(base + off) for _label, off, width in reads)

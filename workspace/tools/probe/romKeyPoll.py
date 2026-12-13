@@ -3,12 +3,15 @@
   python3 tools/run-mgba-probe.py OUT.json -- python3 tools/probe/romKeyPoll.py OUT.json [--profile off|on] \
       (--prefix-trace TRACE.json [--prefix-frames N] | --state FILE) \
       [--chain NAME=BASE:STEPS ...] --place NAME=SNAPSHOT:TRIGGER:PROBE ... [--kmax 260] [--window 5] \
-      [--struct SYMBOL[:LO-HI] ...] [--task-data 1] [--script] [--dump] [--timeline N[:SNAPSHOT] [--timeline-mash BUTTON:PERIOD]] [--prefix-timeline FROM-TO] [--prefix-snap FRAME=NAME ...] [--save-state SNAPSHOT=FILE ...]
+      [--struct SYMBOL[:LO-HI] ...] [--ram textPrinters[:WINDOW,..]|menu[:FIELD,..]|saveDialog ...] [--task-data 1] [--script] [--dump] [--timeline N[:SNAPSHOT] [--timeline-mash BUTTON:PERIOD]] [--prefix-timeline FROM-TO] [--prefix-snap FRAME=NAME ...] [--save-state SNAPSHOT=FILE ...]
 
 Prefix: `--prefix-trace` replays a trace's segments ({"segments":[{"frames":n,"buttons":[..]}]}, e.g. tools/compare/traces-groundtruth/battle1-swapyes-a.json
 reaches the post-win screens at 29600 frames) from `new_session`; `--state` loads a raw mGBA state (a round replay's own snapshot, `--save-state`).
 Chain: each `--chain NAME=BASE:STEPS` restores snapshot BASE ('start' = the prefix end), plays STEPS (keyPollCore.parse_steps: press:A, hold:DOWN:3, idle:160,
 until:cb2=Swap_CB2:600, until:task=Select_Task_HandleMenu, mash:A:16:task=Task_HandleMultichoiceInput:3000) and keeps the result as snapshot NAME.
+`--ram NAME[:ARG]` (fla4) adds a named RAM helper to the signature without symbol lookups: `textPrinters` (every window's `active` + `state`, or `textPrinters:0,2` for those windows),
+`menu` (src/menu.o's sMenu: the 12 bytes, or `menu:cursorPos,maxCursorPos`) and `saveDialog` (sSaveDialogCallback, src/start_menu.o's pointer; --dump shows its function name). The names and offsets are
+keyPollCore.NAMED_RAM; a static symbol is looked up by its object file (readelf FILE scope), so `menu` is not mon_markings.o's or use_pokeblock.o's sMenu.
 Place: `NAME=SNAPSHOT:TRIGGER:PROBE`, TRIGGER buttons joined by '+' ('-' = none): from SNAPSHOT press the trigger (advance 0), then find the smallest k >= 1 whose
 probe button, pressed alone at advance k, changes the signature against the no-press run. Signature = main callback, task list (function, first --task-data
 data words), and every --struct range (a pointer symbol is dereferenced: SYMBOL:LO-HI reads *SYMBOL + LO .. HI; a non-pointer needs `@SYMBOL:LO-HI`).
@@ -66,6 +69,15 @@ for spec in opts("--struct"):
     STRUCTS.append((nm[name], raw, int(lo), int(hi)))
 
 
+RAMS = []  # (name, base address, reads)
+if opts("--ram"):
+    _readelf = "arm-none-eabi-readelf" if subprocess.run(["which", "arm-none-eabi-readelf"], capture_output=True).returncode == 0 else "readelf"
+    _locals = core.parse_readelf_locals(subprocess.run([_readelf, "-sW", str(REF / "pokeemerald.elf")], check=True, capture_output=True, text=True).stdout)
+    for spec in opts("--ram"):
+        _name, _sel = core.parse_ram(spec)
+        RAMS.append((_name, core.ram_address(_name, _locals), core.ram_reads(_name, _sel)))
+
+
 class Rom:
     def advance(self, buttons):
         o.advance(list(buttons))
@@ -85,7 +97,8 @@ class Rom:
         for addr, raw, lo, hi in STRUCTS:
             base = addr if raw else o.read_u32(addr)
             struct.append(tuple(o.read_u8(base + i) for i in range(lo, hi + 1)) if base else ())
-        return (cb2, tuple(tasks()), tuple(struct))
+        sig = (cb2, tuple(tasks()), tuple(struct))
+        return sig + (tuple(core.read_ram(reads, base, o.read_u8, o.read_u32) for _n, base, reads in RAMS),) if RAMS else sig
 
 
 def tasks():
@@ -100,6 +113,9 @@ def tasks():
 def where():
     cb2 = o.read_u32(sym["gMain"] + 4) & ~1
     w = dict(cb2=rev.get(cb2, hex(cb2)), tasks=[(i, rev.get(f, hex(f)), *d) for i, f, *d in tasks()])
+    for _n, base, reads in RAMS:
+        vals = core.read_ram(reads, base, o.read_u8, o.read_u32)
+        w.setdefault("ram", {}).update({label: (rev.get(v & ~1, hex(v)) if width == 4 and v else v) for (label, _off, width), v in zip(reads, vals)})
     if SCRIPT:
         native = o.read_u32(SCTX + 4) & ~1
         w["script"] = (rev.get(native, hex(native)) if native else None, o.read_u8(SCTX + 1), o.read_u8(SCTX), hex(o.read_u32(SCTX + 8)))
