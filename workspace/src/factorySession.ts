@@ -204,6 +204,11 @@ export class FactorySession {
   private requestSent = false;
   /** rc1: the result hold's kind as of the last tick (`lobby: "skip"` only). */
   private prevHold: "end" | "round" | null = null;
+  /**
+   * dend1: drafts that have handed off to the pre-battle room so far (YES on three rentals, its closing finished), live or replayed.
+   * Read by the library mount for its host-only `draft-end` (option `draftEvents`); never an event of `tick` itself.
+   */
+  draftsDone = 0;
   private soundSink: SoundSink | null = null;
 
   // No parameter properties: tools import src/ under node --experimental-strip-types, which cannot transform them.
@@ -312,6 +317,7 @@ export class FactorySession {
     this.wonLobbyPending = false;
     this.requestSent = false;
     this.prevHold = null;
+    this.draftsDone = 0;
     this.hash = new Sha256();
     this.hashed = new WeakSet();
     this.containedSeen = 0;
@@ -338,6 +344,8 @@ export class FactorySession {
   }
 
   private step(buttons: ReadonlySet<GbaButton>, sink: SoundSink | null = null): FactoryEvent[] {
+    // dend1: the draft's accepting confirm reveal closing on this tick is core.ts's hand-off to the pre-battle room.
+    const accepting = this.state.draftScreen.confirmReveal?.phase === "closing" && this.state.draftScreen.confirmReveal.accepting === true;
     if (this.ended !== null && !this.state.attendantRequestHold && (this.options.challengeRequest ?? "hold") === "hold") {
       this.state = { ...this.state, attendantRequestHold: true };
     }
@@ -356,6 +364,7 @@ export class FactorySession {
       }
     }
     const frame = this.state.frame;
+    if (accepting && this.state.draftScreen.confirmReveal === null && this.state.prebattleRoom !== null) this.draftsDone += 1;
     const events: FactoryEvent[] = [];
     const orchestrator = this.state.factoryRoundBattleOrchestrator;
     const lastBattle = orchestrator?.round.rules.lastBattle ?? null;

@@ -34,6 +34,11 @@ export type FactoryEvent =
   | { type: "result-screen"; reason: "loss" | "retire" | "round"; streak: number; frame: number }
   /** rc1, `lobby: "skip"` only, host-only like `result-screen`: the A / START that left a "round" hold; the next round's draft is on screen. */
   | { type: "round-continue"; frame: number }
+  /**
+   * dend1, only with the mount option `draftEvents: true`; host-only like `result-screen`. The player's YES on three rentals has finished
+   * closing and the draft hands off to the pre-battle room. Once per draft; after a resume that already passed a draft, once right after `ready`.
+   */
+  | { type: "draft-end"; frame: number }
   | { type: "contained-error"; message: string; frame: number };
 
 /**
@@ -79,6 +84,8 @@ export interface FactoryGameOptions {
   /** rc1 (additive): absent / "walk" = the Lobby after a round, "skip" = result holds instead (`FactoryLobbyMode`). A resume and `replayChallenge` must pass the same. */
   lobby?: FactoryLobbyMode;
   /** Fast-forward through these before the player gets control; `ready` follows. */
+  /** dend1 (additive): report `draft-end`. Absent / false = never reported. */
+  draftEvents?: boolean;
   resume?: TraceSegment[];
   onEvent?: (event: FactoryEvent) => void;
   /** An engine throw stops the game (the frame stays on screen); absent = logged only. */

@@ -154,6 +154,8 @@ export function mountFactoryGameInternal(options: MountInternalOptions): Factory
     lobby: options.lobby,
   };
   let session = new FactorySession(sessionOptions);
+  /** dend1: drafts already reported as `draft-end` (option `draftEvents`). */
+  let draftsReported = 0;
   // bnd257d / dl3: the battle pictures are not in the first chunk. mountFactoryGame still returns synchronously; the first draw, the loop and
   // `ready` wait for the pictures the first screen shows, and press() is dropped until then. A provider installed before the mount (vitest
   // setup, render tools) keeps everything synchronous. With per-species files (the library default) the loop also HOLDS (no tick, no draw)
@@ -328,6 +330,14 @@ export function mountFactoryGameInternal(options: MountInternalOptions): Factory
   function tickOnce(): void {
     const events = session.tick(sample(), Math.round(now() - mountedAt));
     for (const event of events) emit(event);
+    reportDraftEnd();
+  }
+
+  /** dend1: the host-only `draft-end` for each draft that handed off since the last report (one per draft; after a resume, one in all). */
+  function reportDraftEnd(): void {
+    if (!options.draftEvents || session.draftsDone === draftsReported) return;
+    draftsReported = session.draftsDone;
+    emit({ type: "draft-end", frame: session.frame });
   }
 
   function crash(error: unknown): void {
@@ -401,6 +411,8 @@ export function mountFactoryGameInternal(options: MountInternalOptions): Factory
       // rc1: a resume that ended inside a result hold reported nothing on the way (the fast-forward is silent): say it now.
       const screen = session.resultScreen();
       if (screen !== null) emit({ type: "result-screen", ...screen, frame: session.frame });
+      // dend1: a resume that passed a draft says so once (the fast-forward reports no events).
+      reportDraftEnd();
     }
     if (last === null) last = time;
     accumulator = Math.min(accumulator + (time - last) * speed, FRAME_MS * 8 * speed);
@@ -516,6 +528,7 @@ export function mountFactoryGameInternal(options: MountInternalOptions): Factory
       latched.clear();
       resuming = null;
       readySent = false;
+      draftsReported = 0;
       drawOrHold();
     },
     draw,
