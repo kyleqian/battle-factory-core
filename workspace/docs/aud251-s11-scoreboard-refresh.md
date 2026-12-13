@@ -457,3 +457,26 @@ PAPERCUT: a hand-edited `animAssetsFull.ts` is caught only by `tests/dl4AnimAsse
 PAPERCUT: `tests/audioProbeFixtures.test.ts` holds a sorted fixture-name list, so a new fixture must be inserted in sorted position.
 PAPERCUT: `mknext.py` with a level argument makes speed ties for non-damaging moves; for damaging moves that KO the foe use a lower foe level.
 PAPERCUT: `npm run typecheck` takes about 4.5 min, longer than most tool timeouts; run it in the background to a file.
+
+## mtr16 (2026-12-13, integration lane, base `960cb41c7`): Sacred Fire and Blast Burn live Scene ON adapters, 2 of the 17
+
+Ranking: cheapest first by what the ROM script needs that the engine does not already draw. Sacred Fire first (it brings the one new piece of machinery, `invert_screen_color`, plus the fire plumes and large flames from existing art), then Blast Burn (reuses the plumes, the invert and the hitsplat), then the rest only if a probe looked cheap.
+
+| move | commit | dense rows (both orientations, two fresh runs) | script SEs | surrounding lab (the move, then the other side's Tackle) |
+|---|---|---|---|---|
+| Sacred Fire 221 | `64cca739e` | 233 / 233 rows 0 px, idle lead 7 (eight plumes with the front/behind sprite sort, three screen inversions, three affine flames, eight scatter flames) | see `SACRED_FIRE_OPS` | every SE row and print +0 |
+| Blast Burn 307 | `fa7906112` | 106 / 106 rows 0 px, idle lead 11 (plumes, inverted BG with the BG3 platform shake, the target as a BG mon drawn behind every sprite, blended hitsplats) | SE 149, 145, 145 | six SE rows and both prints through the foe's Tackle +0; the recharge-turn print after it is 2 rows early in the player lab (not pinned) |
+
+Receipts: `tools/integration/fixtures/mtr16-{sacredfire,blastburn}-live-receipt.json`. Both are shape-A class; the `iu120Rows` / `land97LeadAges` mirrors are registered in the same commits. Direct sound labs `mvs1-<move>-{player,opp}-on` are ROM == engine.
+
+Dropped or not attempted (nothing committed in src for any of them):
+- 181 Powder Snow: probed (288 / 290 rows, idle lead 9); needs the BG-and-battler palette blend, 14 wiggling particle snowballs, ice crystal hits with affine and blend and a Blizzard-class OAM order plan. Too large for the window.
+- 130 Skull Bash: probed (Metronome plays the 113-row attack half, idle lead 1); needs a rotated attacker battler with the rotation-derived y offset, a white BG palette flash, two shakes in place and a flashing hitsplat: four new mechanisms.
+- 338 Frenzy Plant, 308 Hydro Cannon, 177 Aeroblast, 344 Volt Tackle, 141 Leech Life, 239 Twister: read from their scripts, each needs new art and/or palette / sprite-order machinery (not started).
+- Random2 in the script: 127 Waterfall, 331 Bullet Seed, 346 Water Sport; `AnimTask_GetWeather`: 311 Weather Ball; unreachable: 100 Teleport, 119 Mirror Move, 267 Nature Power.
+
+Remaining Metronome-only moves without a live adapter: **15** (17 - Sacred Fire - Blast Burn): 100 Teleport (unreachable), 119 Mirror Move (unreachable), 127 Waterfall, 130 Skull Bash, 141 Leech Life, 177 Aeroblast, 181 Powder Snow, 239 Twister, 267 Nature Power (unreachable), 308 Hydro Cannon, 311 Weather Ball, 331 Bullet Seed, 338 Frenzy Plant, 344 Volt Tackle, 346 Water Sport.
+
+PAPERCUT: after a recharge move (Blast Burn), the player-orientation surrounding lab's `BattleScript_MoveUsedMustRecharge` print and the rows after it land 2 rows early in the engine (ROM 447 vs engine 445); the move and the foe's Tackle are exact.
+PAPERCUT: `monbg` on the target makes it a BG mon: it draws behind every OBJ, so a live render that draws the target as an ordinary sprite sorts wrongly in the opponent orientation (fix: subpriority 255).
+PAPERCUT: the ROM-to-engine frame offset for hand-written script SEs is move-dependent (Blast Burn: ROM minus 65; Sacred Fire: ROM minus 67); calibrate against the mvs1 lab, never reuse another move's offset.
