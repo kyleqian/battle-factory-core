@@ -41,7 +41,7 @@ describe("etk2: a win by an end-of-turn KO of the foe's last Pokemon", () => {
   it("the rows: 22 after the release, plus the caller script's rows to end2", () => {
     expect(END_TURN_WIN_TAIL_BASE_ROWS).toBe(22);
     expect(END_TURN_WIN_SCRIPT_ROWS).toEqual({
-      BattleScript_DoTurnDmg: 2, BattleScript_LeechSeedTurnPrintAndUpdateHp: 2, BattleScript_DamagingWeatherLoop: 4, BattleScript_PerishSongTakesLife: 1,
+      BattleScript_DoTurnDmg: 2, BattleScript_LeechSeedTurnPrintAndUpdateHp: 2, BattleScript_DamagingWeatherLoop: 4, BattleScript_PerishSongTakesLife: 1, BattleScript_DoFutureAttackHit: 7,
     });
   });
 
