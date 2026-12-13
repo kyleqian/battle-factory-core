@@ -2309,7 +2309,10 @@ function createAttackanimationOpcodeHandler(
                 ? [String((rulesContext.rolloutTimerStartValues[attacker] ?? 0) - attackerBattler.rolloutTimer)]
                 // Presentation-only furyCutterCounter 1..5 after Cmd_furycuttercalc (Move_FURY_CUTTER's AnimTask_GetFuryCutterHitCount /
                 // AnimTask_IsFuryCutterHitRight read gDisableStructs[attacker]; the sprite-order host keys its plan by it, plans54).
-                : move === 210 ? [String(attackerBattler.furyCutterCounter)] : []),
+                : move === 210 ? [String(attackerBattler.furyCutterCounter)]
+                // Presentation-only gBattleWeather (BtlController_EmitMoveAnimation bytes 12-13: gBattleWeather when WEATHER_HAS_EFFECT2, else 0), which
+                // AnimTask_GetWeather reads through gWeatherMoveAnim; only Weather Ball's script branches on it. Read-only: no rule reads this argument.
+                : move === 311 ? [String(weatherHasEffectForBaseDamage(rulesContext) ? rulesContext.weather & 0xffff : 0)] : []),
             ]),
           }),
         ]),
