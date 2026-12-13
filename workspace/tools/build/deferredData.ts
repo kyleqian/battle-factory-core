@@ -83,7 +83,7 @@ function isArrayFile(root: string, rel: string): boolean {
 
 // Structurally typed, like monPicFilesPlugin: vitest's vite and the app's vite are two versions.
 /** `enabled` only in the library build; elsewhere the loaders module is `null` and every JSON import stays a plain import. */
-export function deferredDataPlugin(options: { enabled: boolean; root?: string }) {
+export function deferredDataPlugin(options: { enabled: boolean; /** also list the battle-code module (tools/build/battleCode.ts; its plugin must be installed) */ battleCode?: boolean; root?: string }) {
   const root = resolve(options.root ?? ".");
   const srcRoot = `${resolve(root, "src")}/`;
   const listed = new Set(DEFERRED_JSON);
@@ -107,7 +107,7 @@ export function deferredDataPlugin(options: { enabled: boolean; root?: string })
       if (id === LOADERS_RESOLVED) {
         if (!options.enabled) return "export default null;";
         const entries = DEFERRED_JSON.map((rel) => `${JSON.stringify(rel)}: () => import(${JSON.stringify(`/src/${rel}${DEFERRED_REAL_QUERY}`)})`);
-        entries.push(`${JSON.stringify(BATTLE_CODE_MODULE)}: () => import(${JSON.stringify(BATTLE_CODE_MODULE)})`); // esp1: the battle-side code (tools/build/battleCode.ts), bound before the data counts as loaded
+        if (options.battleCode === true) entries.push(`${JSON.stringify(BATTLE_CODE_MODULE)}: () => import(${JSON.stringify(BATTLE_CODE_MODULE)})`); // esp1: the battle-side code (tools/build/battleCode.ts), bound before the data counts as loaded
         return `export default {\n${entries.join(",\n")}\n};`;
       }
       if (!id.startsWith(STUB_PREFIX)) return null;

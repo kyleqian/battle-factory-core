@@ -41,7 +41,7 @@ export default defineConfig(async () => ({
   },
   plugins: [
     monPicFilesPlugin(),
-    deferredDataPlugin({ enabled: true }),
+    deferredDataPlugin({ enabled: true, battleCode: true }),
     battleCodePlugin({ enabled: true }),
     {
       // Vite inlines every asset in lib mode (the player chunk would carry ~15 MB of base64). The audio files are emitted as

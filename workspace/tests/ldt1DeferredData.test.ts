@@ -280,7 +280,7 @@ describe("ldt1: the library build's pre-ready import graph", () => {
       configFile: false,
       logLevel: "silent",
       define: { __POKEBENCH_ENGINE_BUILD__: JSON.stringify("test"), __POKEBENCH_SPRITE_FILES__: "true", __POKEBENCH_SPRITE_FULL__: "false" },
-      plugins: [monPicFilesPlugin(), deferredDataPlugin({ enabled: true }), battleCodePlugin({ enabled: true })],
+      plugins: [monPicFilesPlugin(), deferredDataPlugin({ enabled: true, battleCode: true }), battleCodePlugin({ enabled: true })],
       build: {
         write: false,
         target: "es2022",
