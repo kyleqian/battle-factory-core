@@ -142,3 +142,50 @@ cut short, so allow up to `--timeout` more), and the run ends with exit code **3
 1 a batch failed / timed out, 2 usage, 3 budget reached, 143 / 130 / 129 killed by SIGTERM / SIGINT / SIGHUP. On those signals the
 runner kills the running batch's process group (the pid it spawned, also written to `batch-NN/pid`; no pattern kill) and writes no
 `result.json` for it, so the resume re-runs that batch once and nothing is left running. Tests: `tests/importersRunBudget.test.ts`.
+
+## tst1: cutting the slowest test files (finish-plan Cleanup item 5, second half)
+
+**Method.** `npx vitest run FILE --poolOptions.forks.execArgv=--cpu-prof --poolOptions.forks.execArgv=--cpu-prof-dir=DIR` with one
+worker (`POKEBENCH_VITEST_MAX_WORKERS=1`), then aggregate self / inclusive time per function from the `.cpuprofile`. The time was
+repeated work, not assertions: the same tilemaps / allocator / timelines rebuilt on every age or every call. No assertion, test
+name or test count was changed; nothing was skipped or deleted. Each fix keeps the original result byte-for-byte.
+
+**Fixes (one commit each).**
+
+- `src/engine/fadeRender.ts` `drawTileBgFaded` draws unscrolled >= 30x20 maps through the compiled tile layer (`drawCompiledTileBg`,
+  faded subpalettes built per call) and otherwise through a tighter per-pixel raster; `src/engine/summaryInfoPage.ts` memoizes the
+  shiny-portrait frame, the paginated info tilemap and the moves-select tilemap (fresh tilemap objects per call defeated
+  `tileBgCache`). New `tests/fadeRenderTileBgFaded.test.ts` keeps the original per-pixel loop inline and compares it byte-for-byte
+  (200 random cases x 8 repeats: scroll, flips, palette holes, fade levels, wrap sizes). Importers of `fadeRender.ts` run green.
+- `src/engine/knownEntrySpriteAllocator.ts` / `spriteOrderProvider.ts`: `createKnownEntrySpriteAllocatorProvider(route)` and
+  `knownEntryStateThrough(route, dropLast)` are memoized per route (both are frozen / immutable). Importer set (4 batches) green.
+- `src/animation/iceBeam.ts` (`iceBeamTimeline`) and `shockWave.ts` (`painterOrderAtAge`): the timeline / painter-order caches were
+  keyed by object identity, but the live adapter rebuilds an equal profile / inputs for every age, so they never hit and each age
+  recomputed the whole timeline up to it. They now also hit by value (JSON key, 8 entries; an Ice Beam profile carrying
+  `immutableGameplayState` is still identity-only because frames return it by reference). Importer set green.
+
+**Table** (single worker, machine under load average ~9-10; "before" is the full-suite `full.log` figure, "after" is the file's own
+run, test time in ms; test counts equal before and after).
+
+| File | Tests | Before | After |
+|---|---|---|---|
+| summaryAllFactorySpecies | 6 / 6 | 203,595 | 41,220 |
+| substituteDollDefenderLive | 60 / 60 | 99,816 | 40,020 |
+| animation/shockWaveActualCore | 1 / 1 | 71,862 | 16,040 |
+| animation/liveLsbzBlizzard | 4 / 4 | 56,236 | 33,470 |
+| fam1MoveAnimationReads4 | 70 / 70 | 171,744 | 132,730 |
+| fam1MoveAnimationReads1 | 71 / 71 | 118,517 | 110,230 |
+| fam1MoveAnimationReads2 | 70 / 70 | 147,675 | 156,130 (noise; no gain claimed) |
+| fam1MoveAnimationReads3 | 70 / 70 | 160,417 | 165,230 (noise; no gain claimed) |
+| fadeRenderTileBgFaded (new) | 1 | - | 4,980 |
+
+Summed saving on the files that improved: about 163 s + 60 s + 56 s + 23 s + 39 s + 8 s = about 350 s of the summed file time.
+The suite figure stays far above the < 15 min target, so the target is **not met** by this step.
+
+**What remains.** `fam1MoveAnimationReads1-4` (about 570 s together) spend their time in `renderSceneOnMovePresentation`
+(`battleScene.ts`) and `liveMoveAnimationPresentation`, rendering every age of every move once; a faster live-move path or fewer
+repeated ages needs a `src/engine/liveMoveAnimation.ts` change whose importer set is most of the suite. Not touched:
+`parityMacRoundReplayFixtures` / `parityMacRoundLobbyFixtures` (child `node --experimental-strip-types` spawns pay about 1.3-2.5 s of
+TypeScript stripping each; a compile cache gave only about 10%), `pic3DrawnFieldCheck` (diffuse rendering, no single hot spot),
+`rng244OutcomeRates`, `rc1ResultHold`, `contain213CommandsThrow`, `ofs1StatusSecondaryOff` (not profiled). Config: `vite.config.ts`
+already uses `pool=forks`, `isolate:false` and an env-capped worker count; no further global change was measured safe.
