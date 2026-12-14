@@ -405,3 +405,5 @@ PAPERCUT: `labCompare --match-damage` can pick an engine seed whose roll is a cr
 PAPERCUT: the full `extract` run rewrites the rocks and scripts assets; revert them before committing.
 PAPERCUT: a scenario trace edited in the same shell command as a blocked `rm -rf $var` is silently not applied; do the trace edit in its own command with literal paths.
 PAPERCUT: the rocks of the Sandstorm scatter use `GetBattlerSpriteCoord` (the battle position), not the pic-offset point the falling sprites use.
+
+wbl2 acceptance: `npm run typecheck` clean after the last src commit `dfbdb2c16` (tree `4ceca3666`, workspace src tree `08bedc824`); score9 `wbl2` (both scenes, 23 corpora, 46 cells, 71 table rows, commit `dfbdb2c16`) against `m1214` (the supervisor's run of `72d92bd55`): 0 missing / 0 extra in every cell, every cell +0 mass and +0 exact (no corpus reaches Weather Ball). The importer set (the 8 src files changed since `72d92bd55` + `tests/liveShadowRows.test.ts`, 1051 files in 43 batches): 1051 passed, 0 failed. `npm run test:gate`: 2851 / 2851 passed (exit 0). T2H was never scored.
