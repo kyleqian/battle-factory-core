@@ -208,5 +208,5 @@ Three rules, one commit each, tests in `tests/tbd5HiddenLeftoversAfterEarthquake
 ## tbd5 results and gates (last src commit `0700adbda`)
 
 - score9 `tbd5` (`--tree` the worktree, base `m1214b` = master 5fa3edd26 before tbd4): tuning corpora (no T2H) ON 37,622 vs 37,900 (-278), OFF 6,475 vs 6,510 (-35); 0 missing / 0 extra in all 46 cells. `--table tbd5 --base tbd4a`: every one of the 46 cells is +0 (the corpora hold no window of the three rules; no cell worse). T2H was not scored.
-- Census 0..199 against `55f51f0f7`, both scenes: flat events identical 200/200, segmentation identical 200/200, type-sequence changes 0 (ON 199 battles' commands identical / 1 changed, OFF 199 / 1: the Ingrain / berry windows).
+- Census 0..199 against `55f51f0f7`, both scenes: flat events identical 200/200, segmentation identical 200/200, type-sequence changes 0 (commands: ON 199 battles identical / 1 changed, OFF 199 / 1; flat events are the logic verdict).
 - Tier-1 tests (tbd1 / tbd2 / tbd3 / tbd3b / tbd4 / tbd5 / dig3 / wfb2 / hpf5 / rcp3 / trp1 / etk2 / etk3 / lbrd / chg4 / chg5 / sth1 / parityMacRoundReplayFixtures): 21 files, 175 tests pass. Importer set of `battleResolutionPresentation.ts`: 960 files in 39 batches, 0 failed. `npm run typecheck` exit 0 (4 m 39 s); `npm run test:gate` 361 files / 2851 tests pass.
