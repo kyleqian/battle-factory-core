@@ -620,6 +620,26 @@ function replayAiDraws<RulesState extends FactoryAiLiveRules>(
   };
 }
 
+
+/**
+ * AI_TypeCalc's ModulateDmgByType2 leaves its scratch in gBattleMoveDamage after AI_TrySwitchOrUseItem
+ * (battle_script_commands.c:1502-1505). With AI mask 0 nothing overwrites it before the action phase, so a
+ * later ITEMEFFECT_KINGSROCK_SHELLBELL check (battle_util.c:3769) can see it non-zero.
+ */
+function withSwitchPrecheckDamageScratch<S extends { rules: { rulesContext: { battleMoveDamage: number } } }>(
+  state: S,
+  battleMoveDamage: number,
+): S {
+  if (battleMoveDamage === state.rules.rulesContext.battleMoveDamage) return state;
+  return Object.freeze({
+    ...state,
+    rules: Object.freeze({
+      ...state.rules,
+      rulesContext: Object.freeze({ ...state.rules.rulesContext, battleMoveDamage }),
+    }),
+  }) as S;
+}
+
 export function submitLiveFactoryAiDecision<
   RulesState extends FactoryAiLiveRules,
 >(
@@ -697,7 +717,7 @@ export function submitLiveFactoryAiDecision<
       decision: moveDecisions[0]!,
     });
     const transition = submitBattleDecision(
-      state,
+      withSwitchPrecheckDamageScratch(state, switchPolicy.battleMoveDamage),
       submission,
       replayAiDraws(switchPolicy.draws, reducer),
     );
@@ -752,7 +772,9 @@ export function submitLiveFactoryAiDecision<
       mask === 7,
     );
   const decisionState = ruleR === null
-    ? state
+    ? mask === 0
+      ? withSwitchPrecheckDamageScratch(state, switchPolicy.battleMoveDamage)
+      : state
     : (Object.freeze({
       ...state,
       rules: Object.freeze({

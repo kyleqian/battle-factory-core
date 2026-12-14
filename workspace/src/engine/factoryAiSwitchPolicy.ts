@@ -139,6 +139,8 @@ export type FactoryAiSwitchPolicyResult = Readonly<{
   /** AI_TrySwitchOrUseItem's final concrete switch id, or null on no-switch. */
   selectedPartyIndex: number | null;
   rng: BattleRngState;
+  /** `gBattleMoveDamage` after the precheck's AI_TypeCalc scratch writes (ModulateDmgByType2). */
+  battleMoveDamage: number;
   draws: readonly FactoryAiSwitchDraw[];
   branches: readonly FactoryAiSwitchBranch[];
 }>;
@@ -185,8 +187,17 @@ function typeMultiplier(attackingType: string, defendingTypes: BattleAiSwitchTyp
   return multiplier;
 }
 
-/** `AI_TypeCalc`, narrowed to the three flags ShouldSwitch reads. */
-function aiTypeCalc(moveId: number, targetSpecies: number, targetAbility: number): TypeFlags {
+/**
+ * `AI_TypeCalc`, narrowed to the three flags ShouldSwitch reads. It also runs `ModulateDmgByType2` on the
+ * `gBattleMoveDamage` scratch (battle_script_commands.c:1502-1505): `g = g * mult / 10`, floored to 1 unless
+ * the multiplier is 0, one chart row at a time in table order (type1 match, then type2 when distinct).
+ */
+function aiTypeCalc(
+  moveId: number,
+  targetSpecies: number,
+  targetAbility: number,
+  scratch: { battleMoveDamage: number },
+): TypeFlags {
   const move = MOVES_BY_ID.get(moveId);
   if (!move || moveId === 165) {
     return { superEffective: false, notVeryEffective: false, doesNotAffect: false };
@@ -194,7 +205,18 @@ function aiTypeCalc(moveId: number, targetSpecies: number, targetAbility: number
   if (targetAbility === LEVITATE && move.type === "TYPE_GROUND") {
     return { superEffective: false, notVeryEffective: false, doesNotAffect: true };
   }
-  const multiplier = typeMultiplier(move.type, speciesTypes(targetSpecies));
+  const [type1, type2] = speciesTypes(targetSpecies);
+  for (const row of TYPE_EFFECTIVENESS) {
+    if (row.attackingType !== move.type) continue;
+    const hits = (row.defendingType === type1 ? 1 : 0)
+      + (row.defendingType === type2 && type1 !== type2 ? 1 : 0);
+    for (let i = 0; i < hits; i += 1) {
+      let damage = Math.trunc((scratch.battleMoveDamage * row.multiplierTenths) / 10);
+      if (damage === 0 && row.multiplierTenths !== 0) damage = 1;
+      scratch.battleMoveDamage = damage;
+    }
+  }
+  const multiplier = typeMultiplier(move.type, [type1, type2]);
   const superEffective = move.power !== 0 && multiplier > 10;
   const notVeryEffective = move.power !== 0 && multiplier > 0 && multiplier < 10;
   const wonderGuard = targetAbility === WONDER_GUARD && move.power !== 0 && !superEffective;
@@ -341,11 +363,13 @@ export function evaluateFactoryAiSwitchPolicy(
     return succeeded;
   };
 
+  const scratch = { battleMoveDamage: rules.battleMoveDamage };
   const noSwitch = (): FactoryAiSwitchPolicyResult => Object.freeze({
     schema: "factory-ai-switch-policy/v1",
     choice: currentChoice(),
     selectedPartyIndex: null,
     rng,
+    battleMoveDamage: scratch.battleMoveDamage,
     draws: Object.freeze(draws),
     branches: Object.freeze(branches),
   });
@@ -393,7 +417,7 @@ export function evaluateFactoryAiSwitchPolicy(
     if (
       target.ability === WONDER_GUARD
       && !active.moves.some((moveId) =>
-        moveId !== MOVE_NONE && aiTypeCalc(moveId, target.species, target.ability).superEffective
+        moveId !== MOVE_NONE && aiTypeCalc(moveId, target.species, target.ability, scratch).superEffective
       )
     ) {
       partyLoop:
@@ -410,7 +434,7 @@ export function evaluateFactoryAiSwitchPolicy(
           const moveId = member.moves[moveSlot]!;
           if (
             moveId !== MOVE_NONE
-            && aiTypeCalc(moveId, target.species, target.ability).superEffective
+            && aiTypeCalc(moveId, target.species, target.ability, scratch).superEffective
             && draw(
               "wonder-guard-candidate",
               `wonder-guard-party-${partyIndex}-move-${moveSlot}`,
@@ -433,7 +457,7 @@ export function evaluateFactoryAiSwitchPolicy(
 
   const activeHasSuperEffectiveMove = (): boolean =>
     active.moves.some((moveId) =>
-      moveId !== MOVE_NONE && aiTypeCalc(moveId, target.species, target.ability).superEffective
+      moveId !== MOVE_NONE && aiTypeCalc(moveId, target.species, target.ability, scratch).superEffective
     );
 
   // FindMonThatAbsorbsOpponentsMove.
@@ -527,7 +551,7 @@ export function evaluateFactoryAiSwitchPolicy(
         partyIndex === rules.battlers[battlerIn1]!.partyIndex
         || partyIndex === rules.monToSwitchIntoId[battlerIn1]
       ) continue;
-      const flags = aiTypeCalc(lastMoveId, member.species, partyAbility(member));
+      const flags = aiTypeCalc(lastMoveId, member.species, partyAbility(member), scratch);
       const matches = wanted === "immune" ? flags.doesNotAffect : flags.notVeryEffective;
       if (!matches) continue;
       battlerIn1 = lastHitBy as 0 | 1 | 2 | 3;
@@ -535,7 +559,7 @@ export function evaluateFactoryAiSwitchPolicy(
         const moveId = member.moves[moveSlot]!;
         if (
           moveId !== MOVE_NONE
-          && aiTypeCalc(moveId, opponent.species, opponent.ability).superEffective
+          && aiTypeCalc(moveId, opponent.species, opponent.ability, scratch).superEffective
           && draw(
             kind,
             `${wanted}-party-${partyIndex}-move-${moveSlot}`,
@@ -623,7 +647,7 @@ export function evaluateFactoryAiSwitchPolicy(
       const moveId = active.moves[moveSlot]!;
       if (
         moveId !== MOVE_NONE
-        && aiTypeCalc(moveId, target.species, target.ability).superEffective
+        && aiTypeCalc(moveId, target.species, target.ability, scratch).superEffective
         && draw(
           "active-super-effective",
           `active-super-effective-move-${moveSlot}`,
@@ -718,6 +742,7 @@ export function evaluateFactoryAiSwitchPolicy(
     choice: helperChoice,
     selectedPartyIndex,
     rng,
+    battleMoveDamage: scratch.battleMoveDamage,
     draws: Object.freeze(draws),
     branches: Object.freeze(branches),
   });

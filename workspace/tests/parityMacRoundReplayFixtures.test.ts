@@ -76,6 +76,11 @@ const CASES: Array<{ name: string; covers: (f: Fixture, engine: any, cmp: any) =
   { name: "future-sight-hit-turn-passed-damage", covers: (f) => {
     expect([f.options.seed, f.options.scene]).toEqual([2020053, "on"]);
   } },
+  // rhd1 (docs/parity-mac/round-hunt-20261214.md): after AI_TrySwitchOrUseItem, gBattleMoveDamage holds AI_TypeCalc's ModulateDmgByType2 scratch (battle_script_commands.c:1502);
+  // with AI mask 0 (battle 19, streak 10) it is still 1 when Detect's King's Rock check runs behind a stale Future Sight hit. Reverting the scratch fails battle 19 (one draw early).
+  { name: "rhd1-switch-precheck-damage-scratch", covers: (f) => {
+    expect([f.options.seed, f.options.policy, f.options.swap, f.options.challenge, f.rom.length]).toEqual([2111177, "power-v1", "weakest", 4, 20]);
+  } },
   { name: "never-swap", covers: (f, engine) => {
     expect(engine.battles.slice(0, -1).every((b: any) => b.swapAfter?.type === "decline")).toBe(true);
     // fix 44: the draft is paid at the first win, nothing after
