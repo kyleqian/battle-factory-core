@@ -445,3 +445,5 @@ PAPERCUT: lower OAM priority bits draw on top, so a sprite with priority 1 (Twis
 PAPERCUT: a sprite that dies on a frame frees its OAM slot only after that frame's creations, so a same-frame creation cannot reuse it; the persistent-slot tie order depends on it.
 PAPERCUT: Twister's sound-op frames are the ROM sound frame minus 64 (not 63) for the player lab, and the same engine frames serve the opponent lab (ROM +4); pin them against the `mvs1-*` labs first.
 PAPERCUT: `npx tsc --noEmit -p .` runs out of heap; use `npm run typecheck` (8 GB, flock-serialised, 5 to 7 minutes when another session holds the lock).
+
+mtr20 acceptance (code tree `85cf8fac4`, src identical to the docs snapshot `c5055affe`): `npm run typecheck` exit 0 after each src commit; ldt1 8 passed (Waterfall commit); score9 `mtr20` vs `m1214b` 46 cells, 0 missing / 0 extra, +0 mass / +0 exact in every cell (T2H not scored); importer set 1063 files in 43 batches, PASS, 0 failed; `npm run test:gate` 361 files, 2851 passed / 0 failed (the gate6 Levitate manifest was regenerated since mtr19).
