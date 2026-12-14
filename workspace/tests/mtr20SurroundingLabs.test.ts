@@ -15,7 +15,9 @@ const { labBackedStage } = (await import(/* @vite-ignore */ appTracePath)) as {
 
 const MOVES: readonly { name: string; ids: readonly number[]; rows: number; seeds: Readonly<Record<"player" | "opp", number>> }[] = [
   { name: "waterfall", ids: [142, 216, 13, 139], rows: 12, seeds: { player: 21, opp: 21 } },
+  { name: "twister", ids: [235, 139, 13], rows: 8, seeds: { player: 21, opp: 21 } },
 ];
+// Twister: SE_M_TWISTER, four SE_M_COMET_PUNCH, the hit SE (13), then the slower foe's Tackle (SE 139, hit 13) after the print after the body; labCompare.sh --match-damage --max-seed 2047: seed 21, the eight SE rows and both prints +0 on both labs (LIVE_MOVE_LEADLESS_TAIL_ROWS 239: 8 held rows).
 // Waterfall: the eight SE_M_CRABHAMMER, SE_M_WATERFALL and the hit SE (13), then the slower foe's Tackle (SE 139, hit 13) after the print after the body; labCompare.sh --match-damage --max-seed 2047: seed 21, the twelve SE rows and both prints +0 on both labs (LIVE_MOVE_LEADLESS_TAIL_ROWS 127: 8 held rows).
 
 function engineRows(lab: string, ids: readonly number[], seed: number): string[] {
