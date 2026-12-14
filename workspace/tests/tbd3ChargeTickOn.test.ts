@@ -40,6 +40,8 @@ function gaps(name: string, scene: "on" | "off"): [number, number] {
 
 // [lab, ROM charge print -> tick print, ROM tick print -> next print] glyph-row gaps; the charge message command starts CHARGE_PRINT_LEAD frames before its glyph row, the tick / next ones on it
 const CHARGE_PRINT_LEAD = 8;
+// Fly's opener is execution 7 (Dig 10): its after-action lead is 3 frames shorter, the glyph row 3 earlier (ROM tbd1-bind-fly-on Bind print -> charge print 181, was 184)
+const FLY_CHARGE_PRINT_LEAD = 5;
 const CASES: [string, number, number][] = [
   ["psn-dig", 96, 117],
   ["psn-fly", 97, 121],
@@ -51,7 +53,7 @@ const CASES: [string, number, number][] = [
 describe("tbd3: poison / burn tick after the player's Dig / Fly charge print (Scene ON)", () => {
   for (const [lab, chargeToTick, tickToNext] of CASES) {
     it(`tbd2-${lab}-on: charge -> tick ${chargeToTick}, tick -> next ${tickToNext}`, { timeout: 180_000 }, () => {
-      expect(gaps(`tbd2-${lab}-on`, "on")).toEqual([chargeToTick + CHARGE_PRINT_LEAD, tickToNext]);
+      expect(gaps(`tbd2-${lab}-on`, "on")).toEqual([chargeToTick + (lab.endsWith("fly") ? FLY_CHARGE_PRINT_LEAD : CHARGE_PRINT_LEAD), tickToNext]);
     });
   }
   it("control tbd2-psn-sb-on (Solar Beam charge): charge -> tick 103 unchanged", { timeout: 180_000 }, () => {

@@ -47,7 +47,7 @@ const CASES: [string, "on" | "off", string, string, number][] = [
   ["firespin-dig", "off", "0.11", "0.15", 129],
   ["firespin-dig", "on", "0.11", "0.14", 103],
   ["bind-fly", "off", "0.10", "0.14", 132],
-  ["bind-fly", "on", "0.10", "0.13", 106],
+  ["bind-fly", "on", "0.10", "0.13", 103],
   ["bind-digneu", "off", "0.10", "0.14", 130],
   ["bind-digneu", "on", "0.10", "0.13", 104],
   // Dig hit turn: result message -> residual (ROM print rows 132 OFF / 165 ON)

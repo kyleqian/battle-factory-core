@@ -5207,6 +5207,18 @@ function previousActionBodyIsPlaceholder(events: readonly BattleKernelSemanticEv
 // nve1: 10 -> 8 with the opener's 2 rows moved back to the ROM (chg4-dig-lightscreen-on: glyph 476, strike-turn SE 141 808 / 1756, SE 13 846 / 1794 all exact).
 const CHARGE_TURN_PLAYER_AFTER_ACTION_LEAD_ROWS = 8;
 const CHARGE_TURN_PLAYER_AFTER_ACTION_HOLD_ROWS = 3;
+/** tbd3: the 8-row lead is Dig's (opener execution 10); the glyph row sits E rows after the effect script start, so a shorter opener (Fly 7) opens the print that many rows earlier and the hold carries them. */
+const CHARGE_TURN_AFTER_ACTION_LEAD_OPENER_EXECUTION = 10;
+function nextMessageIsWrapTick(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  for (let i = index + 1; i < events.length; i += 1) {
+    if (events[i]!.payload.kind === "message") return events[i]!.provenance?.sourceLabel === "BattleScript_WrapTurnDmg";
+  }
+  return false;
+}
+function chargeAfterActionOpenerShortfall(events: readonly BattleKernelSemanticEvent[], index: number): number {
+  const opener = chargeTurnOpenerExecution(events, index);
+  return opener === null ? 0 : Math.max(0, CHARGE_TURN_AFTER_ACTION_LEAD_OPENER_EXECUTION - opener);
+}
 /**
  * mix3 (Scene ON; lab mix3-dighail-plr-on, T2O 4669 d4): the hold above is the charge print's glyph -> `FirstTurnSemiInvulnerable+0x5` run into the next ACTION's used print. When the print is the turn's
  * last action the end-turn chain follows (`BattleScript_MoveEnd` + 8 rows -> `BattleScript_DamagingWeatherContinues+0x0`, pz1 / wtk1), which the ROM reaches 3 rows earlier than that action-to-action path
@@ -10364,7 +10376,7 @@ export function projectBattleResolutionCommands(
         advance: "automatic",
         ...(selfConfusionOff ? { leadFrames: SELF_CONFUSION_OFF_PRE_PRINT_ROWS } : {}),
         ...(event.provenance?.sourceLabel === FOCUS_PUNCH_LOST_FOCUS_SCRIPT ? { leadFrames: focusPunchLostFocusPrePrintRows(commands, prePassHandoffHeld) } : {}),
-        ...(playerChargePrintAfterModelledAction(events, index, beforeRules, actionSnapshot) || playerChargePrintAfterModelledAction(events, index, beforeRules, actionSnapshot, 1) ? { leadFrames: CHARGE_TURN_PLAYER_AFTER_ACTION_LEAD_ROWS } : {}),
+        ...(playerChargePrintAfterModelledAction(events, index, beforeRules, actionSnapshot) || playerChargePrintAfterModelledAction(events, index, beforeRules, actionSnapshot, 1) ? { leadFrames: CHARGE_TURN_PLAYER_AFTER_ACTION_LEAD_ROWS - chargeAfterActionOpenerShortfall(events, index) } : {}),
         ...(prePassHandoffHeld && followsFocusPunchPrePassPrint(events, index) ? {} : twoTurnSecondPrintLead(events, index, event, beforeRules, actionSnapshot, events[index - 1]) ?? {}),
         ...(chargeChainMissLead ? { leadFrames: CHARGE_CHAIN_SEMI_INVULNERABLE_MISS_LEAD_ROWS - (presentedChargeMissLead ? missCharger!.presented : 0) } : {}),
         ...(carryBeforeGlyph > 0 ? { leadFrames: (twoTurnSecondPrintLead(events, index, event, beforeRules, actionSnapshot, events[index - 1])?.leadFrames ?? 0) + carryBeforeGlyph } : {}),
@@ -10451,7 +10463,7 @@ export function projectBattleResolutionCommands(
                   return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + BRICK_BREAK_WALL_PRINT_TAIL_ROWS });
                 }
                 if (actionSnapshot?.attacker === 0 && playerChargePrintAfterModelledAction(events, index, beforeRules, actionSnapshot) && !nextMessageIsDamagingWeatherTick(events, index) && !nextMessageIsStatusTick(events, index)) {
-                  return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + CHARGE_TURN_PLAYER_AFTER_ACTION_HOLD_ROWS });
+                  return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + CHARGE_TURN_PLAYER_AFTER_ACTION_HOLD_ROWS + (nextMessageIsWrapTick(events, index) ? 0 : chargeAfterActionOpenerShortfall(events, index)) });
                 }
                 if ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0) {
                   const weatherPause = weatherContinuesOffPauseRows(event);
