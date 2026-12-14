@@ -1,8 +1,14 @@
 """Round replay fixture (docs/parity-mac/round-replay.md, tests/parityMacRoundReplayFixtures.test.ts): one recorded real-ROM run, kept small enough for git.
 
-Usage (cwd = workspace/): python3 tools/audio/romRoundFixture.py RUN NAME --note TEXT [--symbols 0|1|2] [--heard S,G] [--draft first|strongest] [--swap-override N:LIST] [--lobby 1] [--goon N:ITEM]
+Usage (cwd = workspace/): python3 tools/audio/romRoundFixture.py RUN NAME --note TEXT [--symbols 0|1|2] [--heard S,G] [--draft first|strongest] [--swap-override N:LIST] [--lobby 1] [--goon N:ITEM] [--battle 0]
   RUN is a tools/audio/romRoundReplay.sh output prefix (RUN.drive.json, RUN.d/setup-N.json, RUN.d/engine.json, RUN.cmp.json).
   Writes tests/fixtures/round-replay/NAME.json.gz.
+
+--battle N (tlp7): cut the fixture to ONE battle of the run (index N) so a one-battle regression does not pay for the whole round. Only N = 0 is
+expressible: the consumer builds battle 0 from its lab `descriptor` (setup 0 alone carries one), but every later battle comes out of the engine's own round flow
+from the end state of the battle before it (swap record, rentals, excluded trainer ids, rent count, the round orchestrator's schedule), so a battle k > 0 has no
+start state to replay without battles 0..k-1 (a prefix cut would keep them anyway). N > 0 therefore exits with an error; keep the whole-round fixture
+(rhd1's battle 19 is a battle-3-of-round-5 case and stays a 20-battle fixture). The cut records `recordedFrom.battle`; the consumer needs no change.
 
 Kept: the run's options; per battle the setup fields the engine reads (`soundCensusRomReplay.ts round`: the snapshot's RNG, both active battlers' HP and
 status, both parties, the turn number, the opponent's reply and simulated AI RNG, the last moves, the round facts, battle 1's lab descriptor); per battle
@@ -51,6 +57,11 @@ def main():
     battles = engine["battles"]
     if len(battles) != len(drive["battles"]):
         raise SystemExit("romRoundFixture: engine and ROM battle counts differ")
+    only = opt("--battle")
+    if only is not None:
+        if only != "0":
+            raise SystemExit("romRoundFixture: --battle N: only N = 0 can be cut out (a later battle is built from the engine's state after the one before it; see --help); keep the whole-round fixture")
+        battles, cmp = battles[:1], {**cmp, "battles": cmp["battles"][:1]}
     setups, rom = [], []
     for n, (b, d) in enumerate(zip(battles, drive["battles"])):
         s = json.loads(Path(f"{run}.d/setup-{n}.json").read_text())
@@ -66,7 +77,7 @@ def main():
                     "between": {k: between[k] for k in ("newRound", "swap", "swapPrompt", "brainTexts", "epilogue", "reachedDraft", "afterRound", "lobby", "goon") if k in between} or None})
     fixture = {
         "schema": "round-replay-fixture/v1", "name": name, "note": opt("--note", ""),
-        "recordedFrom": {"run": Path(run).name, "engineSeconds": None},
+        "recordedFrom": {"run": Path(run).name, "engineSeconds": None, **({"battle": 0} if only is not None else {})},
         "options": {"seed": drive["seed"], "scene": drive["scene"], "policy": drive["policy"], "swap": drive["swap"], "challenge": drive["challenge"],
                     "symbols": int(opt("--symbols", "0")), "heard": opt("--heard", ""), "draft": opt("--draft", "first"), "swapOverride": opt("--swap-override", ""),
                     # rwr1: only when the run used them (REPLAY_LOBBY / REPLAY_GOON), so the older fixtures keep their bytes
