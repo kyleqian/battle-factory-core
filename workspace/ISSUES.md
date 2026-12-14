@@ -13,6 +13,17 @@ defects are all authorized in the finish-up mission (`docs/factory-finish-scope.
 gameplay / RNG when proved against source; use main-lane ownership and gameplay gates. Historical presentation-only
 exclusions are superseded. Unrelated expansions stay parked.
 
+## #243 — Audio assets: low-bitrate AAC twins, recorder drift, unrecorded pans (aac1 / cfs1, 2026-12-14)
+
+- The AAC twins (Safari's fallback) are 56 kbps transcodes of the Vorbis -0.1 Ogg: SE AAC-vs-Ogg SNR median 12.0 dB, 137 / 380 under
+  10 dB; against the lossless recording Ogg 14.2 dB, AAC 10.7 dB (`docs/aac1-aac-quality.md`). Timing is exact (lag = manifest bias).
+  Re-encoding needs an AAC encoder (the Mac); tier-1 A/B list (58 files) in the doc. Kyle's "confusion sound seemed off" (iPhone) is
+  probably this: the game's sound events match the ROM (`docs/cfs1-kyle-confusion-sound.md`).
+- A fresh recorder run differs from the aud244a raw WAVs for 111 / 183 SEs (82 under 20 dB aligned SNR) and 10 / 20 cries, while two
+  fresh runs agree: find which recording is the ROM's before any re-encode.
+- 160 played (id, pan) tuples have no recorded asset (3.9 % of SE starts, e.g. `se:148:-64`, 1,818 starts over 1,600 census games); the
+  player plays the nearest pan.
+
 ## #225 — Frontier battle transitions: open remainder (Kyle, 2026-11-19: low priority)
 
 All twelve transitions are drawn from source and ROM-checked in both scenes (`docs/trn225-frontier-transitions.md`, trn226 for LOGO_WIGGLE and
