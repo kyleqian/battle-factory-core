@@ -4,6 +4,8 @@
 // Wrapper: tools/test/importers.sh. Doc: docs/cln240-test-gate.md "Importer set".
 // Exit codes (run): 0 every batch passed; 1 a batch failed or timed out; 2 usage; 3 --budget reached with batches still to run
 //   (last line "BUDGET: k of n batches done; rerun the same command to resume"); 128+N when killed by signal N (below).
+// Resume (same --out): a recorded PASS batch is skipped; a recorded FAIL batch is RE-RUN (so fix + the same command turns it green);
+//   a batch with no result (killed or timed out mid-run) is re-run. --retry-failed is accepted as a no-op alias (the default now).
 // --budget SECONDS: start no new batch once that much wall time has passed since the run began (a running batch is never cut
 //   short; it can take up to --timeout more). Resume needs a fixed --out DIR; loop a tool call with
 //   `until importers.sh run FILE... --out DIR --budget 480; [ $? -ne 3 ]`. Do not wrap the run in `timeout`.
@@ -131,7 +133,7 @@ export function importersOf(graph: ImportGraph, changed: string[], srcHops = 1):
 }
 
 function usage(message: string): never {
-  console.error(`importers: ${message}\nusage: importers.sh list|run FILE... [--changed REF] [--src-hops N|--deep] [--batch N] [--timeout SEC] [--out DIR] [--retry-failed] [--budget SEC]`);
+  console.error(`importers: ${message}\nusage: importers.sh list|run FILE... [--changed REF] [--src-hops N|--deep] [--batch N] [--timeout SEC] [--out DIR] [--budget SEC] [--retry-failed (no-op: a resume always re-runs FAILed batches)]`);
   process.exit(2);
 }
 
@@ -192,7 +194,7 @@ function runBatch(root: string, files: string[], timeoutSec: number, jsonOut: st
   });
 }
 
-async function run(root: string, tests: string[], batchSize: number, timeoutSec: number, outDir: string, retryFailed: boolean, budgetSec: number): Promise<number> {
+async function run(root: string, tests: string[], batchSize: number, timeoutSec: number, outDir: string, budgetSec: number): Promise<number> {
   mkdirSync(outDir, { recursive: true });
   const runStarted = Date.now();
   const batches: string[][] = [];
@@ -213,15 +215,12 @@ async function run(root: string, tests: string[], batchSize: number, timeoutSec:
     const label = `${name} (${batches[i].length} files)`;
     if (existsSync(resultPath)) {
       const prior = JSON.parse(readFileSync(resultPath, "utf8")) as BatchResult;
-      if (prior.files.join("\n") === batches[i].join("\n") && (prior.status === "pass" || !retryFailed)) {
-        console.log(`${label}: ${prior.status.toUpperCase()} (resumed, ${prior.seconds}s)`);
-        if (prior.status === "fail") {
-          bad++;
-          failing.push(...prior.failedFiles);
-        }
+      const same = prior.files.join("\n") === batches[i].join("\n");
+      if (same && prior.status === "pass") {
+        console.log(`${label}: PASS (resumed, ${prior.seconds}s)`);
         continue;
       }
-      if (prior.files.join("\n") === batches[i].join("\n") && prior.status === "fail") retried++;
+      if (same) retried++;
     }
     if (Date.now() - runStarted >= budgetSec * 1000) {
       if (bad) console.log(`FAIL so far: ${bad} batches failed; files: ${failing.join(" ")}`);
@@ -279,7 +278,6 @@ async function main(): Promise<void> {
   let batchSize = 25;
   let timeoutSec = 540;
   let outDir = "";
-  let retryFailed = false;
   let budgetSec = Infinity;
   let srcHops = 1;
   for (let i = 0; i < rest.length; i++) {
@@ -288,7 +286,7 @@ async function main(): Promise<void> {
     else if (arg === "--batch") batchSize = Number(rest[++i]);
     else if (arg === "--timeout") timeoutSec = Number(rest[++i]);
     else if (arg === "--out") outDir = rest[++i] ?? usage("--out needs a DIR");
-    else if (arg === "--retry-failed") retryFailed = true;
+    else if (arg === "--retry-failed") continue; // no-op alias: a resume always re-runs FAILed batches
     else if (arg === "--budget") budgetSec = Number(rest[++i]);
     else if (arg === "--src-hops") srcHops = Number(rest[++i]);
     else if (arg === "--deep") srcHops = Infinity;
@@ -315,7 +313,7 @@ async function main(): Promise<void> {
     console.log("PASS: no importing tests");
     return;
   }
-  process.exit(await run(root, tests, batchSize, timeoutSec, outDir || join(root, ".integration", "importers", `run-${new Date().toISOString().replace(/[:.]/g, "-")}`), retryFailed, budgetSec));
+  process.exit(await run(root, tests, batchSize, timeoutSec, outDir || join(root, ".integration", "importers", `run-${new Date().toISOString().replace(/[:.]/g, "-")}`), budgetSec));
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();

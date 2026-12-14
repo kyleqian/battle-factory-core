@@ -129,8 +129,7 @@ A test that only reads a FILE by path (`join("src", "engine", "x.ts")`) is also 
 `importers.sh run FILE... [--batch 25] [--timeout 540] [--out DIR] [--retry-failed] [--budget SECONDS]` runs the set with `npx vitest run` in batches
 of exact absolute file paths (vitest file args are substring filters), `POKEBENCH_VITEST_MAX_WORKERS` default 2, one summary
 line per batch and a final PASS / FAIL with the failing files; a batch with a `result.json` under `--out` (default
-`.integration/importers/run-<ts>/`) is skipped on rerun (a FAILED batch too, so a worker who fixed a test must pass `--retry-failed`
-to re-run the failed batches of that `--out` and continue; tlp5), a timed-out batch writes none. The last line counts failed batches
+`.integration/importers/run-<ts>/`) is skipped on rerun only if it PASSed; a FAILed batch is re-run on resume (so fix + the same command turns it green; `--retry-failed` is a no-op alias since tlp7), and so is a batch with no result (killed or timed out mid-run; a timed-out batch writes none). The last line counts failed batches
 (`PASS: n files in m batches, 0 failed, 1 previously failed batch re-run` / `FAIL: k of m batches failed; files: ...`). Exit 0 only if every batch passed.
 
 **Long sets (tlp2).** A ~1,000-file set takes far longer than one shell tool call, and a `timeout N` wrapper kills only the node

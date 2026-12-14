@@ -84,26 +84,38 @@ describe("importers run --budget and signals", () => {
   }, 60_000);
 });
 
-describe("importers run --retry-failed", () => {
-  it("a resume skips a failed batch by default, --retry-failed re-runs it, and the last line counts failed batches", async () => {
+describe("importers run resume", () => {
+  it("a resume re-runs a FAILed batch without --retry-failed, keeps PASS batches resumed, and re-runs a batch with no result", async () => {
     const out = join(root, "out-retry");
     const set = ["tests/a.test.ts", "tests/flaky.test.ts"];
+    rmSync(join(root, "fixed"), { force: true });
     const first = await runTool([...set, "--batch", "1", "--out", out]);
     expect(first.code).toBe(1);
     expect(first.out).toContain("FAIL: 1 of 2 batches failed;");
     expect(first.out).toContain("tests/flaky.test.ts");
 
+    const still = await runTool([...set, "--batch", "1", "--out", out]);
+    expect(still.code).toBe(1);
+    expect(still.out).toMatch(/batch-01 \(1 files\): FAIL \(\d+s\)/);
+    expect(still.out).not.toContain("FAIL (resumed");
+
     writeFileSync(join(root, "fixed"), "1");
     const plain = await runTool([...set, "--batch", "1", "--out", out]);
-    expect(plain.code).toBe(1);
-    expect(plain.out).toContain("batch-01 (1 files): FAIL (resumed");
-    expect(plain.out).toContain("FAIL: 1 of 2 batches failed;");
-    expect(plain.out).not.toContain("re-run");
+    expect(plain.code).toBe(0);
+    expect(plain.out).toContain("batch-00 (1 files): PASS (resumed");
+    expect(plain.out).toMatch(/batch-01 \(1 files\): PASS \(\d+s\)/);
+    expect(plain.out).toContain("PASS: 2 files in 2 batches, 0 failed, 1 previously failed batch re-run");
 
-    const retry = await runTool([...set, "--batch", "1", "--out", out, "--retry-failed"]);
-    expect(retry.code).toBe(0);
-    expect(retry.out).toContain("batch-00 (1 files): PASS (resumed");
-    expect(retry.out).toMatch(/batch-01 \(1 files\): PASS \(\d+s\)/);
-    expect(retry.out).toContain("PASS: 2 files in 2 batches, 0 failed, 1 previously failed batch re-run");
-  }, 120_000);
+    // --retry-failed stays accepted (no-op alias)
+    const alias = await runTool([...set, "--batch", "1", "--out", out, "--retry-failed"]);
+    expect(alias.code).toBe(0);
+    expect(alias.out).toContain("batch-01 (1 files): PASS (resumed");
+
+    // a batch killed mid-run left a pid but no result.json: it re-runs
+    rmSync(join(out, "batch-01", "result.json"));
+    const killed = await runTool([...set, "--batch", "1", "--out", out]);
+    expect(killed.code).toBe(0);
+    expect(killed.out).toContain("batch-00 (1 files): PASS (resumed");
+    expect(killed.out).toMatch(/batch-01 \(1 files\): PASS \(\d+s\)/);
+  }, 180_000);
 });
