@@ -2945,6 +2945,8 @@ const END_TURN_TICK_AFTER_ITEM_HEAL_ROWS = 9;
 const END_TURN_TICK_AFTER_BERRY_HEAL_ROWS = 9;
 const END_TURN_TICK_AFTER_TICK_ROWS = 10;
 const END_TURN_TICK_AFTER_WRAP_ROWS = 11;
+/** tbd5 (ROM labs tbd5-ingrain-psn{,2}-s1-{on,off}): the poison tick's print behind `IngrainTurnHeal`'s hp bar opens 8 rows after the engine's bar ends, both scenes (heal print -> tick print ROM 124, engine 116). */
+const END_TURN_POISON_TICK_AFTER_INGRAIN_HEAL_ROWS = 8;
 /** etk2 (T2Y s2736 d16, ROM SE 148 x6 at 1164..1234 against the engine's 1155..1225): the next battler's tick right after the end-turn faint's `ATTACKERFAINTED` print (FaintAttacker -> the end-turn state machine) opens 9 rows later than the engine's print end. */
 const END_TURN_TICK_AFTER_FAINT_PRINT_ROWS = 9;
 /**
@@ -2968,6 +2970,7 @@ function endTurnTickAfterHpLeadRows(events: readonly BattleKernelSemanticEvent[]
       return END_TURN_TICK_AFTER_ITEM_HEAL_ROWS;
     }
     if (hpLabel === "BattleScript_ItemHealHP_RemoveItem") return END_TURN_TICK_AFTER_BERRY_HEAL_ROWS;
+    if (hpLabel === "BattleScript_IngrainTurnHeal") return label === "BattleScript_PoisonTurnDmg" ? END_TURN_POISON_TICK_AFTER_INGRAIN_HEAL_ROWS : 0;
     if (hpLabel !== "BattleScript_DoTurnDmg") return 0;
     let front = back - 1;
     while (front >= 0 && events[front]!.provenance?.sourceLabel === "BattleScript_DoTurnDmg") front -= 1;
@@ -4094,9 +4097,9 @@ function berryCureAfterConfusePrintRows(events: readonly BattleKernelSemanticEve
 }
 // ark1 (labs ark1-eqleft-on, T2Y s3887 d40-42 / s9709 d11): a hit-all loop ends on printstring EMPTYSTRING3 + waitmessage 1 then its own MoveEnd; the item heal that follows starts 3 rows earlier than the named-wait formula gives.
 const HELD_ITEM_AFTER_EMPTY_BOX_ROWS = 3;
-function heldItemEffectAfterPrintLead(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
+function heldItemEffectAfterPrintLead(events: readonly BattleKernelSemanticEvent[], index: number, undergroundMissTail = false): number | null {
   let print = index - 1;
-  while (print >= 0 && events[print]!.provenance?.sourceLabel === "BattleScript_MoveEnd") print -= 1;
+  while (print >= 0 && (events[print]!.provenance?.sourceLabel === "BattleScript_MoveEnd" || (undergroundMissTail && isUndergroundMissSpriteReceipt(events[print]!)))) print -= 1;
   const ownMoveEnd = print >= 0 && print === index - 1 && events[print]!.provenance?.opcodeName === "B_SCR_OP_MOVEEND" ? events[print]!.provenance!.sourceLabel : undefined;
   if (ownMoveEnd !== undefined) {
     while (print >= 0 && events[print]!.provenance?.sourceLabel === ownMoveEnd && events[print]!.provenance?.opcodeName === "B_SCR_OP_MOVEEND") print -= 1;
@@ -4522,13 +4525,15 @@ function itemHealAfterHitAllLoop(events: readonly BattleKernelSemanticEvent[], i
  * restart lead is `heldItemEffectAfterPrintLead` (the same T the Scene ON hie5 chain leads by) less one. It replaces the per-script rules for recoil (lfo1), Leech Seed (lsk1), a hit
  * effectiveness message (lfl1) and a miss print (bcm1): each was this lead for its own T (recoil 11, Leech Seed 9, a hit message 10); Curse, Swords Dance, Yawn and Sonic Boom-free chains need nothing of their own.
  */
+/** tbd5 (Scene OFF, lab tbd5-lefty-psn-s1-off): after Earthquake's own miss print (`HitAllWithUndergroundBonusMissed`, its sprite-visibility receipt instead of MoveEnd's) the heal print is 1 row later than the MoveEnd chain's: ROM miss print 2524 -> heal print 2657, 133 rows. */
+const ITEM_HEAL_AFTER_UNDERGROUND_MISS_OFF_EXTRA_ROWS = 1;
 function itemHealAfterMessageMoveEndOffLead(events: readonly BattleKernelSemanticEvent[], itemIndex: number): number | null {
   if (events[itemIndex]!.provenance?.sourceLabel !== "BattleScript_ItemHealHP_Ret") return null;
   let before = itemIndex - 1;
-  while (before >= 0 && events[before]!.provenance?.sourceLabel === "BattleScript_MoveEnd") before -= 1;
+  while (before >= 0 && (events[before]!.provenance?.sourceLabel === "BattleScript_MoveEnd" || isUndergroundMissSpriteReceipt(events[before]!))) before -= 1;
   if (before < 0 || before === itemIndex - 1 || events[before]!.payload.kind !== "message") return null;
-  const afterPrint = heldItemEffectAfterPrintLead(events, itemIndex);
-  return afterPrint === null ? null : afterPrint - 1;
+  const afterPrint = heldItemEffectAfterPrintLead(events, itemIndex, true);
+  return afterPrint === null ? null : afterPrint - 1 + (isUndergroundMissSpriteReceipt(events[itemIndex - 1]!) ? ITEM_HEAL_AFTER_UNDERGROUND_MISS_OFF_EXTRA_ROWS : 0);
 }
 /** lfo2 (Scene OFF, lab lsk1-leechuse-foe-on): the end-turn print -> waitmessage -> end2 shape of the Scene ON hih1 rule; ROM `ItemHealHP_Ret+0xa` glyph is 42 rows after the wait ends, one more than the ON lead's 5. */
 function itemHealAfterEnd2PrintOffLead(events: readonly BattleKernelSemanticEvent[], itemIndex: number): number | null {
@@ -5996,15 +6001,29 @@ function itemHealPrintAfterChargeRows(events: readonly BattleKernelSemanticEvent
   }
   return 0;
 }
-function itemHealPrintAfterMissNoAnimationRows(events: readonly BattleKernelSemanticEvent[], index: number): number {
+/** `HitAllWithUndergroundBonusMissed`'s own sprite-visibility receipt (the miss script's `moveendto` tail), the MoveEnd receipts' stand-in. */
+function isUndergroundMissSpriteReceipt(event: BattleKernelSemanticEvent): boolean {
+  return event.payload.kind === "set-battler-sprite-visibility" && event.provenance?.sourceLabel === UNDERGROUND_BONUS_MISSED_SCRIPT;
+}
+function itemHealPrintPreviousMessageLabel(events: readonly BattleKernelSemanticEvent[], index: number): string | undefined {
   const event = events[index]!;
-  if (event.payload.kind !== "message" || event.provenance?.sourceLabel !== "BattleScript_ItemHealHP_Ret") return 0;
+  if (event.payload.kind !== "message" || event.provenance?.sourceLabel !== "BattleScript_ItemHealHP_Ret") return undefined;
   let before = index - 1;
-  while (before >= 0 && events[before]!.provenance?.sourceLabel === "BattleScript_MoveEnd") before -= 1;
-  if (before < 0 || before === index - 1) return 0;
-  if (events[before]!.payload.kind !== "message") return 0;
-  const label = events[before]!.provenance?.sourceLabel;
+  while (before >= 0 && (events[before]!.provenance?.sourceLabel === "BattleScript_MoveEnd" || isUndergroundMissSpriteReceipt(events[before]!))) before -= 1;
+  if (before < 0 || before === index - 1) return undefined;
+  if (events[before]!.payload.kind !== "message") return undefined;
+  return events[before]!.provenance?.sourceLabel;
+}
+function itemHealPrintAfterMissNoAnimationRows(events: readonly BattleKernelSemanticEvent[], index: number): number {
+  const label = itemHealPrintPreviousMessageLabel(events, index);
   return label === "BattleScript_MoveMissed" ? ITEM_HEAL_PRINT_AFTER_MISS_NO_ANIMATION_ROWS : label === "BattleScriptFirstChargingTurn" ? itemHealPrintAfterChargeRows(events, index) : 0;
+}
+/**
+ * tbd5 (Scene ON; ROM lab tbd5-lefty-psn-s1-on, fcs7 t13611 b3): the same animation-less heal of a hidden holder (the foe's Dive charge turn) after the player's Earthquake / Magnitude misses it
+ * (`HitAllWithUndergroundBonusMissed`, its own miss print, not `MoveMissed`): glyph ROM 2707 = miss print 2607 + 100, the engine's 88.
+ */
+function itemHealPrintAfterUndergroundMissNoAnimationRows(events: readonly BattleKernelSemanticEvent[], index: number): number {
+  return itemHealPrintPreviousMessageLabel(events, index) === UNDERGROUND_BONUS_MISSED_SCRIPT ? ITEM_HEAL_PRINT_AFTER_MISS_NO_ANIMATION_ROWS : 0;
 }
 /**
  * tbd3b (ROM lab tbd3b-dd-dive-psnfoe-bd-lefty-on, T2G s3356 d4): the animation-less Leftovers print of a hidden (Dive / Dig / Fly charge turn) holder directly behind a poison / Toxic tick's
@@ -6942,14 +6961,15 @@ function leechDrainFollowsIcon(events: readonly BattleKernelSemanticEvent[], ico
   }
   return false;
 }
-function berryCureSlpIconFrames(events: readonly BattleKernelSemanticEvent[], iconIndex: number): number {
+function berryCureSlpIconFrames(events: readonly BattleKernelSemanticEvent[], iconIndex: number, sceneOff: boolean): number {
   let next = iconIndex + 1;
   while (events[next]?.payload.kind === "set-battler-item") next += 1;
   const event = events[next];
   if (leechDrainFollowsIcon(events, iconIndex)) return BERRY_CURE_SLP_ICON_BEFORE_LEECH_DRAIN_FRAMES;
   const used = event?.provenance?.instructionExecution;
   const icon = events[iconIndex]!.provenance?.instructionExecution;
-  if (event?.payload.kind !== "message" || event.payload.messageId !== "STRINGID_USEDMOVE" || used === undefined || icon === undefined || used >= icon) return BERRY_CURE_SLP_ICON_FRAMES;
+  // tbd5 (lab tbd4-rest-dive-off): Scene OFF's charge-turn empty box is the next action's used print here too (icon -> box 17 rows, the engine's fixed 12 opened it 5 early).
+  if (event?.payload.kind !== "message" || (event.payload.messageId !== "STRINGID_USEDMOVE" && !(sceneOff && isChargeTurnOpener(event))) || used === undefined || icon === undefined || used >= icon) return BERRY_CURE_SLP_ICON_FRAMES;
   return 1 + 1 + ACTION_TRANSITION_ROWS + BERRY_CURE_SLP_ICON_NEXT_USED_PRINT_U_EXTRA_ROWS + used;
 }
 function moveInflictedStatusIconTiming(events: readonly BattleKernelSemanticEvent[], iconIndex: number, sceneOff: boolean) {
@@ -6960,7 +6980,7 @@ function moveInflictedStatusIconTiming(events: readonly BattleKernelSemanticEven
   if (
     events[iconIndex]!.provenance?.sourceLabel === BERRY_CURE_SLP_SCRIPT
     && events[iconIndex - 1]?.payload.kind === "message" && events[iconIndex - 1]!.provenance?.sourceLabel === BERRY_CURE_SLP_SCRIPT
-  ) return Object.freeze({ minimumFrames: berryCureSlpIconFrames(events, iconIndex) } as const);
+  ) return Object.freeze({ minimumFrames: berryCureSlpIconFrames(events, iconIndex, sceneOff) } as const);
   const moveInflicted = events[iconIndex]!.provenance?.sourceLabel === "BattleScript_UpdateEffectStatusIconRet"
     && events[iconIndex - 1]?.payload.kind === "message" && isMoveInflictedStatusIconScript(events[iconIndex - 1]);
   if (!moveInflicted) return null;
@@ -10433,6 +10453,7 @@ export function projectBattleResolutionCommands(
           ? { leadFrames: endTurnChainLeadRows(events, index, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0, beforeRules.battlerByTurnOrder) } : {}),
         ...((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 && cuteCharmAfterRecoilRows(events, index, true) > 0 ? { leadFrames: cuteCharmAfterRecoilRows(events, index, true) } : {}),
         ...((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 && itemHealPrintAfterMissNoAnimationRows(events, index) > 0 ? { leadFrames: itemHealPrintAfterMissNoAnimationRows(events, index) } : {}),
+        ...((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 && itemHealPrintAfterUndergroundMissNoAnimationRows(events, index) > 0 ? { leadFrames: itemHealPrintAfterUndergroundMissNoAnimationRows(events, index) } : {}),
         ...((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 && itemHealPrintAfterPoisonTickNoAnimationRows(events, index) > 0 ? { leadFrames: itemHealPrintAfterPoisonTickNoAnimationRows(events, index) } : {}),
         ...((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 && sideStatusWoreOffPrintAfterSleepIconRows(events, index) > 0 ? { leadFrames: sideStatusWoreOffPrintAfterSleepIconRows(events, index) } : {}),
         ...(usedPrintAfterConfusionCureBerryLeadRows(events, index) > 0 ? { leadFrames: usedPrintAfterConfusionCureBerryLeadRows(events, index) } : {}),
