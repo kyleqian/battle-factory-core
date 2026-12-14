@@ -606,14 +606,17 @@ class Player implements AudioPlayer {
   }
 
   /**
-   * fsn1: the files a battle request names, in the order the battle needs them: the send-out cries, the parties' move SEs (each side's own
-   * pans; under Battle Scene OFF only the moves that animate there) and cry-task cries, the abilities' bodies, a called move's SEs (either
-   * side), the common battle SEs, and the battle music last (the largest file). Each SE resolves to the recording `startSong` would play.
+   * fsn1: the files a battle request names, in the order the battle needs them: the battle music first (bgo1: the transition starts it
+   * before any cry; queued last, behind some 80 SEs, it arrived seconds after the transition and joined late), then the send-out cries, the
+   * parties' move SEs (each side's own pans; under Battle Scene OFF only the moves that animate there) and cry-task cries, the abilities'
+   * bodies, a called move's SEs (either side) and the common battle SEs. Each SE resolves to the recording `startSong` would play.
    */
   private battleFiles(request: BattleSoundRequest): string[] {
     const table = this.assets.battleSounds;
     const { sounds } = this.assets.manifest;
     const files = new Set<string>();
+    const bgm = sounds[`bgm:${request.bgm}`];
+    if (bgm) files.add(bgm.file);
     const cry = (species: number, mode: string): void => {
       const sound = sounds[`cry:${species}:${mode}`];
       if (sound) files.add(sound.file);
@@ -638,8 +641,6 @@ class Player implements AudioPlayer {
       ses(table.common);
       if (on) ses(table.commonSceneOn);
     }
-    const bgm = sounds[`bgm:${request.bgm}`];
-    if (bgm) files.add(bgm.file);
     return [...files];
   }
 

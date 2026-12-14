@@ -80,8 +80,15 @@ export class BattleSoundNeeds {
    */
   update(state: EngineState): boolean {
     const rules = state.factoryRoundBattleOrchestrator?.round?.rules;
-    if (rules === undefined || (rules.phase !== "presentingBattleStart" && rules.phase !== "battleActive")) return false;
     const scene = state.battleSceneMode === "on" ? "on" : "off";
+    if (rules === undefined || (rules.phase !== "presentingBattleStart" && rules.phase !== "battleActive")) {
+      // bgo1: the rules name the battle only once its presentation starts, a few frames before the transition starts the battle music.
+      // The walk to the Battle Room before it (prebattleRoom, then battleRoom: about 7 s) already means a battle, and every battle that is
+      // not a Frontier Brain's plays the same music, so the first one asks for that music alone there; the full request follows as before.
+      if (this.request !== null || (!state.prebattleRoom && !state.battleRoom)) return false;
+      this.request = { scene, mons: Object.freeze([]), calledMoves: Object.freeze([]), bgm: factoryBattleBgm(false) };
+      return true;
+    }
     let { request } = this;
     if (rules !== this.rules) {
       this.rules = rules;

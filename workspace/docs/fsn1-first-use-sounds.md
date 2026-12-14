@@ -20,9 +20,15 @@ session; ticks, traces and digests are unchanged).
 - `src/lib.ts` calls it after every live tick, at the end of a resume and after `advance`, and hands a changed request to
   `AudioPlayer.prefetch` (a player created later gets the current one). A throw there is caught: sounds then load on first use.
 - `AudioPlayer.prefetch(request)` keeps the latest request; once audio is live it queues (4 parallel fetches, after the unchanged start-up
-  set) the send-out cries, each member's move SEs at its own side's pans (Scene OFF: only Transform / Substitute, which animate there), the
-  cry-task recordings of Roar / Howl / Hyper Voice users, the abilities' bodies, a called move's SEs (both sides), the common battle SEs, and
-  the battle music last. Each SE resolves through `sfxSound`, the recording `startSong` will play. Loaded or queued files are skipped.
+  set) the battle music, the send-out cries, each member's move SEs at its own side's pans (Scene OFF: only Transform / Substitute, which
+  animate there), the cry-task recordings of Roar / Howl / Hyper Voice users, the abilities' bodies, a called move's SEs (both sides) and the
+  common battle SEs. Each SE resolves through `sfxSound`, the recording `startSong` will play. Loaded or queued files are skipped.
+  bgo1 (2026-12-14, Kyle on the Mac: "the battle music didn't start immediately"): the music was queued last, behind about 80 SEs and cries;
+  mashing through a draft on the live site it was requested 7.5 s after the draft ended, arrived 0.9 s after the transition had started it and
+  joined at 0.96 s in. Two causes: the rules name the battle only after the transition has started the music (seed 4: music at frame 710,
+  parties at 881), and the music was the last file of that request. `BattleSoundNeeds` now asks for the music alone (a request with no
+  parties, `factoryBattleBgm(false)`) once the walk to the Battle Room starts (`prebattleRoom` / `battleRoom`; frame 232 on seed 4, about 8 s
+  ahead), and the player queues the music first in every battle request.
   Counters: `battleRequests`, `battlePrefetched` (part of `prefetched`).
 
 ### The table: `src/assets/gen/battle-sounds.json`
