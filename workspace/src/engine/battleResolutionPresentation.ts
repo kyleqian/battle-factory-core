@@ -4094,9 +4094,9 @@ function berryCureAfterConfusePrintRows(events: readonly BattleKernelSemanticEve
 }
 // ark1 (labs ark1-eqleft-on, T2Y s3887 d40-42 / s9709 d11): a hit-all loop ends on printstring EMPTYSTRING3 + waitmessage 1 then its own MoveEnd; the item heal that follows starts 3 rows earlier than the named-wait formula gives.
 const HELD_ITEM_AFTER_EMPTY_BOX_ROWS = 3;
-function heldItemEffectAfterPrintLead(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
+function heldItemEffectAfterPrintLead(events: readonly BattleKernelSemanticEvent[], index: number, undergroundMissTail = false): number | null {
   let print = index - 1;
-  while (print >= 0 && events[print]!.provenance?.sourceLabel === "BattleScript_MoveEnd") print -= 1;
+  while (print >= 0 && (events[print]!.provenance?.sourceLabel === "BattleScript_MoveEnd" || (undergroundMissTail && isUndergroundMissSpriteReceipt(events[print]!)))) print -= 1;
   const ownMoveEnd = print >= 0 && print === index - 1 && events[print]!.provenance?.opcodeName === "B_SCR_OP_MOVEEND" ? events[print]!.provenance!.sourceLabel : undefined;
   if (ownMoveEnd !== undefined) {
     while (print >= 0 && events[print]!.provenance?.sourceLabel === ownMoveEnd && events[print]!.provenance?.opcodeName === "B_SCR_OP_MOVEEND") print -= 1;
@@ -4522,13 +4522,15 @@ function itemHealAfterHitAllLoop(events: readonly BattleKernelSemanticEvent[], i
  * restart lead is `heldItemEffectAfterPrintLead` (the same T the Scene ON hie5 chain leads by) less one. It replaces the per-script rules for recoil (lfo1), Leech Seed (lsk1), a hit
  * effectiveness message (lfl1) and a miss print (bcm1): each was this lead for its own T (recoil 11, Leech Seed 9, a hit message 10); Curse, Swords Dance, Yawn and Sonic Boom-free chains need nothing of their own.
  */
+/** tbd5 (Scene OFF, lab tbd5-lefty-psn-s1-off): after Earthquake's own miss print (`HitAllWithUndergroundBonusMissed`, its sprite-visibility receipt instead of MoveEnd's) the heal print is 1 row later than the MoveEnd chain's: ROM miss print 2524 -> heal print 2657, 133 rows. */
+const ITEM_HEAL_AFTER_UNDERGROUND_MISS_OFF_EXTRA_ROWS = 1;
 function itemHealAfterMessageMoveEndOffLead(events: readonly BattleKernelSemanticEvent[], itemIndex: number): number | null {
   if (events[itemIndex]!.provenance?.sourceLabel !== "BattleScript_ItemHealHP_Ret") return null;
   let before = itemIndex - 1;
-  while (before >= 0 && events[before]!.provenance?.sourceLabel === "BattleScript_MoveEnd") before -= 1;
+  while (before >= 0 && (events[before]!.provenance?.sourceLabel === "BattleScript_MoveEnd" || isUndergroundMissSpriteReceipt(events[before]!))) before -= 1;
   if (before < 0 || before === itemIndex - 1 || events[before]!.payload.kind !== "message") return null;
-  const afterPrint = heldItemEffectAfterPrintLead(events, itemIndex);
-  return afterPrint === null ? null : afterPrint - 1;
+  const afterPrint = heldItemEffectAfterPrintLead(events, itemIndex, true);
+  return afterPrint === null ? null : afterPrint - 1 + (isUndergroundMissSpriteReceipt(events[itemIndex - 1]!) ? ITEM_HEAL_AFTER_UNDERGROUND_MISS_OFF_EXTRA_ROWS : 0);
 }
 /** lfo2 (Scene OFF, lab lsk1-leechuse-foe-on): the end-turn print -> waitmessage -> end2 shape of the Scene ON hih1 rule; ROM `ItemHealHP_Ret+0xa` glyph is 42 rows after the wait ends, one more than the ON lead's 5. */
 function itemHealAfterEnd2PrintOffLead(events: readonly BattleKernelSemanticEvent[], itemIndex: number): number | null {
@@ -5996,12 +5998,15 @@ function itemHealPrintAfterChargeRows(events: readonly BattleKernelSemanticEvent
   }
   return 0;
 }
+/** `HitAllWithUndergroundBonusMissed`'s own sprite-visibility receipt (the miss script's `moveendto` tail), the MoveEnd receipts' stand-in. */
+function isUndergroundMissSpriteReceipt(event: BattleKernelSemanticEvent): boolean {
+  return event.payload.kind === "set-battler-sprite-visibility" && event.provenance?.sourceLabel === UNDERGROUND_BONUS_MISSED_SCRIPT;
+}
 function itemHealPrintPreviousMessageLabel(events: readonly BattleKernelSemanticEvent[], index: number): string | undefined {
   const event = events[index]!;
   if (event.payload.kind !== "message" || event.provenance?.sourceLabel !== "BattleScript_ItemHealHP_Ret") return undefined;
   let before = index - 1;
-  while (before >= 0 && (events[before]!.provenance?.sourceLabel === "BattleScript_MoveEnd"
-    || (events[before]!.payload.kind === "set-battler-sprite-visibility" && events[before]!.provenance?.sourceLabel === UNDERGROUND_BONUS_MISSED_SCRIPT))) before -= 1;
+  while (before >= 0 && (events[before]!.provenance?.sourceLabel === "BattleScript_MoveEnd" || isUndergroundMissSpriteReceipt(events[before]!))) before -= 1;
   if (before < 0 || before === index - 1) return undefined;
   if (events[before]!.payload.kind !== "message") return undefined;
   return events[before]!.provenance?.sourceLabel;

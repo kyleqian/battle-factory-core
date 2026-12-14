@@ -1,4 +1,4 @@
-// tbd5 (Scene ON): the animation-less Leftovers print of a Dive-hidden foe after the player's Earthquake misses it (docs/tbd1-trap-residual-after-charge.md "tbd5"). ROM lab tbd5-lefty-psn-s1-on (fcs7 t13611 b3): miss print -> heal print 100 rows.
+// tbd5 (Scene ON and OFF): the animation-less Leftovers print of a Dive-hidden foe after the player's Earthquake misses it (docs/tbd1-trap-residual-after-charge.md "tbd5"). ROM lab tbd5-lefty-psn-s1-on (fcs7 t13611 b3): miss print -> heal print 100 rows.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import "../src/engine/monPicPixelsInstall.ts";
@@ -30,12 +30,20 @@ function messageStarts(name: string, scene: "on" | "off"): { text: string; start
   return rows;
 }
 
-describe("tbd5: hidden holder's Leftovers print after Earthquake's own miss (Scene ON)", () => {
+describe("tbd5: hidden holder's Leftovers print after Earthquake's own miss", () => {
   it("tbd5-lefty-psn-s1-on: Earthquake miss print -> Leftovers print is the ROM's 100 rows", { timeout: 240_000 }, () => {
     const rows = messageStarts("tbd5-lefty-psn-s1-on", "on");
     const heals = rows.map((row, i) => (/restored/.test(row.text) ? i : -1)).filter((i) => i > 0);
     const heal = heals[heals.length - 1]!;
     expect(rows[heal - 1]!.text).toMatch(/avoided|missed/i);
     expect(rows[heal]!.start - rows[heal - 1]!.start).toBe(100);
+  });
+
+  it("tbd5-lefty-psn-s1-off: Earthquake miss print -> Leftovers print is the ROM's 133 rows", { timeout: 240_000 }, () => {
+    const rows = messageStarts("tbd5-lefty-psn-s1-off", "off");
+    const heals = rows.map((row, i) => (/restored/.test(row.text) ? i : -1)).filter((i) => i > 0);
+    const heal = heals[heals.length - 1]!;
+    expect(rows[heal - 1]!.text).toMatch(/avoided|missed/i);
+    expect(rows[heal]!.start - rows[heal - 1]!.start).toBe(133);
   });
 });
