@@ -109,9 +109,9 @@ publish step exists.
 ### The cost
 
 The battle side is complete about 0.8 s later after `ready` on 4G (+2384 ms against +1541 ms): one round trip for the code after the data, and 66 KiB more data ahead of it. A live
-player is in the draft for much longer than that, so nothing holds. A resume (or `start: "after-save"`) waits at the draft's end for both and starts that much later; on 4G that cancels
-the win on `ready` for a resumed game, on slow 4G it is about even. The brief accepted the data-first order only where needed; every moved file here has a module-scope reader in battle-code,
-so loading in parallel again would need those reads made lazy (not done).
+player is in the draft for much longer than that, so nothing holds. A resume (or `start: "after-save"`) waits at the draft's end for both and starts that much later. The time to
+the first battle frame of a resumed game was not measured end to end; from the finish times above it is later on 4G by roughly the 0.8 s, which is more than the 0 ms gained on `ready`.
+Loading data and code in parallel again would need the module-scope reads in battle-code made lazy (not done; not checked file by file which of the 27 need the order).
 
 ### What stays, and why
 
