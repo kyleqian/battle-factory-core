@@ -38,15 +38,10 @@ history.
   harness also backgrounds calls over ~120 s). FIXED in part 2026-12-13 by tlp4 (`b2d3f2dce`: `lsd194Census.sh --budget SECONDS`, exit 3 = resume, like
   `importers.sh run --budget`). Still costly: an importer set of `battleResolutionPresentation.ts` is ~36-44 batches (~40 min under load) and a score9 run
   ~66 min, so a 2-move integration step does not fit its gates in 180 min (mtr14); the supervisor finishes them from the worktree. Hits: 3.
-- **Small tool gaps found by today's workers, FIXED 2026-12-13 by tlp4:** `printstring-literal-census.ts` saw only `messageId ===` branches (Torment listed
-  UNRESOLVED; `b0bdfdd63`); `labCompare --out` truncated `summary.txt` per call (`b02cd2e06`); `romKeyPoll.py` had no named text-printer / menu / save-dialog
-  RAM (`09c1fd09e`, `--ram`). Remove next run.
 - **Open:** the stage validators' constraints (all six EVs, per-challenge IVs, foe level = battle level, set / trainer ranges, distinct items) are not written
   down (imp1, ~10 min); lab files copied from `cnp1-imprison-*` carry nature 13, and nature 0 makes speed ties random (rch1, ~15 min); a worktree's
   `.integration` symlink makes relative imports in scratch scripts measure the MAIN tree's `src` (fla4: a wrong first table). Hits: 1 each.
 
-- **Python tool tests were outside `npm test`** (fla2 left `tools.test_frame_catcher` red 2026-12-12 .. 13): FIXED by `tests/pythonToolUnittests.test.ts`
-  (full suite; not in `test:gate`, whose list is generated). Remove next run.
 - **Integration steps' gates outgrow their cap** (mtr14 importer set 9 / 44, mtr16 23 / 44; mtr15 fit with "stop adding moves at >= 100 min left"): score9 ~66-77 min +
   a 44-batch importer set (~5x slower beside score9) + gate. The supervisor finished them; mtr16's unrun batch hid a `liveShadowRows` failure until the final full suite
   (new adapter ids must join `tools/integration/fixtures/issue142-shadow-rows.json`). Hits: 2.
