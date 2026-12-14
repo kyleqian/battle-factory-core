@@ -593,7 +593,7 @@ describe("ROM labs: ours equals the ROM's SE rows", () => {
   for (const side of ["player", "opp"] as const) {
     it(`mvs1-weatherballsandstorm-${side}-on: the Weather Ball Sandstorm script SEs on the ROM's frames and pans`, () => {
       const rom = fixture(`mvs1-weatherballsandstorm-${side}-on`);
-      const fromSwagger = <T extends { id: number }>(rows: readonly T[]) => rows.slice(rows.map((e) => e.id).lastIndexOf(193)).slice(0, 6);
+      const fromSwagger = <T extends { id: number | null }>(rows: readonly T[]) => rows.slice(rows.map((e) => e.id).lastIndexOf(193)).slice(0, 6);
       const romRows = fromSwagger(seRows(rom.events, [193, 209, 131, 214]));
       expect(romRows.map((e) => e.id)).toEqual([193, 209, 131, 131, 131, 214]);
       const ours = fromSwagger(seRows(ourLab(rom).events, [193, 209, 131, 214]));
@@ -605,7 +605,7 @@ describe("ROM labs: ours equals the ROM's SE rows", () => {
   for (const side of ["player", "opp"] as const) {
     it(`mvs1-weatherballice-${side}-on: the Weather Ball Ice script SEs on the ROM's frames and pans`, () => {
       const rom = fixture(`mvs1-weatherballice-${side}-on`);
-      const fromSwagger = <T extends { id: number }>(rows: readonly T[]) => rows.slice(rows.map((e) => e.id).lastIndexOf(193)).slice(0, 13);
+      const fromSwagger = <T extends { id: number | null }>(rows: readonly T[]) => rows.slice(rows.map((e) => e.id).lastIndexOf(193)).slice(0, 13);
       const romRows = fromSwagger(seRows(rom.events, [193, 209, 242, 137]));
       expect(romRows.map((e) => e.id)).toEqual([193, 209, 242, 242, 242, 137, 137, 137, 137, 137, 137, 137, 137]);
       const ours = fromSwagger(seRows(ourLab(rom).events, [193, 209, 242, 137]));
