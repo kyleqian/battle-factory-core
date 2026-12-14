@@ -1,18 +1,13 @@
 // rls1 (docs/aud251-s11-scoreboard-refresh.md "rls1"; t2f1 lead 3, T2G s7808 d11): the player's locked Solar Beam release (no action menu) waits for the foe's move choice,
 // whose AI runs AI_CalcDmg + TypeCalc once per foe move with power > 1 (Cmd_if_can_faint, battle_ai_script_commands.c:1743-1786). ROM rows of lab sth1-chg-psychic-on
 // (the foe's four moves are Psychic): turn 2's used print glyph 547, SE 201 on the release animation 620, its hit SE 13 at 817; sth1-chg-growl-on (Growl x4, no AI damage calc) stays on the fixed handoff. No emulator.
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { runB4mEngine } from "./helpers/b4mEngine.ts";
 import { lockedHandoffFoeAiChoiceDelta } from "../src/engine/battleResolutionPresentation.ts";
 
 type Engine = { se: Array<[number, number, number]>; cmds: Array<[number, number, number, string, ...unknown[]]> };
 function run(lab: string, scene: "on" | "off"): Engine {
-  const out = join(mkdtempSync(join(tmpdir(), "rls1-")), "eng.json");
-  execFileSync("node", ["--experimental-strip-types", "--no-warnings", "tools/integration/b4mEngine.ts", lab, out, "--scene", scene], { stdio: "pipe" });
-  return JSON.parse(readFileSync(out, "utf8")) as Engine;
+  return runB4mEngine(lab, undefined, scene) as Engine;
 }
 const MOVE_SOLAR_BEAM = 76;
 // GetAiScriptsInBattleFactory (battle_factory.c:889-911): challenge 2-3 -> AI_SCRIPT_CHECK_BAD_MOVE (the labs' challengeNum 2), 4+ -> 7, 0-1 -> 0.

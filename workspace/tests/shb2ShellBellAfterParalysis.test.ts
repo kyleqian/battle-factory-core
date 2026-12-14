@@ -2,18 +2,11 @@
 // ROM labs tools/battle-lab/shb2-{bslf,dbrf,bslp}-*.json (Body Slam / Dragon Breath paralyzes the Shell Bell holder's target, Dragonite L50, Zapdos Dragon Rage opens; the engine seeds
 // below reproduce the ROM's hp changes AND its paralysis roll, tools/integration/shb2/seekPar.sh). The ROM keeps SE 119 (status animation) -> SE 152 (first Shell Bell tick) 166 rows
 // apart (ItemHealHP_Ret+0x7 after MoveEffectParalysis+0x2) and the paralysis message -> heal message 155 rows apart in Scene OFF; before shb2 the engine put the chain +3 / +4 rows late.
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { runB4mEngine } from "./helpers/b4mEngine.ts";
 
 function engine(lab: string, seed: number, scene: "on" | "off"): { se: number[][]; cmds: unknown[][] } {
-  const out = join(mkdtempSync(join(tmpdir(), "shb2-")), "eng.json");
-  execFileSync("node", ["--experimental-strip-types", "--no-warnings", "tools/integration/b4mEngine.ts", lab, out, "--scene", scene], {
-    env: { ...process.env, ENGINE_RNG_SEED: String(seed) }, stdio: "pipe",
-  });
-  return JSON.parse(readFileSync(out, "utf8"));
+  return runB4mEngine(lab, seed, scene);
 }
 
 function onGaps(lab: string, seed: number): { chain: number[] } {

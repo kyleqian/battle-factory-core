@@ -1,17 +1,12 @@
 // fpr1 (docs/aud251-s11-scoreboard-refresh.md "fpr1"; t2g1 lead 3, T2Q s5977 d8 / T2N s3143 d26): the hit's "The SUBSTITUTE took damage" print comes from Cmd_healthbarupdate, so its first glyph
 // (and the `\p` accept that follows it) is one row after the engine's old message start. ROM labs hpf4m-subhit-off (print 383, A accept 420) and fpr1-subeq-n0-on (print 568, accept 605).
 // Engine replay through b4mEngine.ts. No emulator.
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { runB4mEngine } from "./helpers/b4mEngine.ts";
 
 type Row = [number, number, number, string, unknown, unknown, { msgLead?: number } | null, unknown];
 function messages(lab: string, scene: "on" | "off"): Row[] {
-  const out = join(mkdtempSync(join(tmpdir(), "fpr1-")), "eng.json");
-  execFileSync("node", ["--experimental-strip-types", "--no-warnings", "tools/integration/b4mEngine.ts", lab, out, "--scene", scene], { stdio: "pipe" });
-  return (JSON.parse(readFileSync(out, "utf8")) as { cmds: Row[] }).cmds.filter((row) => row[1] === 0 && row[3] === "message");
+  return (runB4mEngine(lab, undefined, scene) as { cmds: Row[] }).cmds.filter((row) => row[1] === 0 && row[3] === "message");
 }
 
 describe("fpr1: the Substitute-damaged print starts one row after the hp-bar start (ROM labs)", () => {

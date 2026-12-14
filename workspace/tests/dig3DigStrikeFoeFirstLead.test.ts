@@ -1,17 +1,12 @@
 // dig3 / dig4 (docs/aud251-s11-scoreboard-refresh.md "dig3", "dig4"): the two kept Dig strike-turn rules (Leech Seed tail, Spikes at a digging foe). dig3's rule 1 (the player's Dig strike
 // turn with the foe first, labs dig1-player-*) was dropped in dig4: every corpus window it fired on was already exact or near it (T2U s2058 OFF +63, T2V s3871 ON +20 / OFF +12, T2R s1333,
 // T2J s9065 OFF). ROM rows of the labs below, engine replay through b4mEngine.ts. No emulator.
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { runB4mEngine } from "./helpers/b4mEngine.ts";
 
 type Engine = { se: Array<[number, number, number]>; cmds: Array<[number, number, number, string, ...unknown[]]> };
 function run(lab: string, scene: "on" | "off", seed?: number): Engine {
-  const out = join(mkdtempSync(join(tmpdir(), "dig3-")), "eng.json");
-  execFileSync("node", ["--experimental-strip-types", "--no-warnings", "tools/integration/b4mEngine.ts", lab, out, "--scene", scene], { stdio: "pipe", env: seed === undefined ? process.env : { ...process.env, ENGINE_RNG_SEED: String(seed) } });
-  return JSON.parse(readFileSync(out, "utf8")) as Engine;
+  return runB4mEngine(lab, seed, scene) as Engine;
 }
 const strikeSe = (data: Engine) => data.se.find(([, id]) => id === 141)?.[0];
 const turn2Se13 = (data: Engine) => data.se.filter(([row, id]) => id === 13 && row > 1500)[0]?.[0];

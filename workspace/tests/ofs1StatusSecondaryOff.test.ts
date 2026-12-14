@@ -3,15 +3,15 @@
 // (+3): 9 rows (shb2-*-off 357 -> 366, cbr1-flame-rawst-off / bslam-cheri-off the same chain). The engine had a 2-row status command and no seteffectwithchance tail: the print was 7 rows early.
 // Engine seeds reproduce the ROM's damage and status roll (shb2 seekPar.sh, cbr1 seekEng.sh).
 import { describe, expect, it } from "vitest";
-import { runB4mEngine } from "./helpers/b4mEngine.ts";
+import { runB4mEngine, type B4mEngineOutput } from "./helpers/b4mEngine.ts";
 
 function messageStarts(lab: string, seed: number): number[] {
-  const { cmds } = runB4mEngine(lab, seed, "off");
+  const { cmds } = runB4mEngine(lab, seed, "off") as B4mEngineOutput;
   return cmds.filter((cmd) => cmd[3] === "message").map((cmd) => cmd[0] as number);
 }
 
 function statusMessageStart(lab: string, seed: number): number {
-  const { cmds } = runB4mEngine(lab, seed, "off");
+  const { cmds } = runB4mEngine(lab, seed, "off") as B4mEngineOutput;
   const status = cmds.findIndex((cmd) => cmd[3] === "status");
   return cmds.slice(status).find((cmd) => cmd[3] === "message")![0] as number;
 }

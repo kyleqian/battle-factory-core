@@ -2,17 +2,12 @@
 // ROM labs pz1-wishsand-{on,off} (Wish turn 1, Sandstorm turn 2, a Splashing foe): the first `WishButFullHp+0x3` print is 11 rows after the last MoveEnd
 // row's controller (it was 11 early) and the weather tick after the HP-full print's `waitmessage; end2` starts 5 rows later (ptc1; it was 5 early).
 // Engine replay through b4mEngine.ts. No emulator.
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { runB4mEngine } from "./helpers/b4mEngine.ts";
 
 type Row = [number, number, number, string, unknown, unknown, { minimumFrames?: number; msgLead?: number } | null, unknown];
 function run(scene: "on" | "off"): { cmds: Row[]; se: Array<[number, number, number]> } {
-  const out = join(mkdtempSync(join(tmpdir(), "pz1-")), "eng.json");
-  execFileSync("node", ["--experimental-strip-types", "--no-warnings", "tools/integration/b4mEngine.ts", `pz1-wishsand-${scene}`, out, "--scene", scene], { stdio: "pipe" });
-  return JSON.parse(readFileSync(out, "utf8")) as { cmds: Row[]; se: Array<[number, number, number]> };
+  return runB4mEngine(`pz1-wishsand-${scene}`, undefined, scene) as { cmds: Row[]; se: Array<[number, number, number]> };
 }
 
 describe("pz1: Wish on a full-HP mon, then the weather tick", () => {

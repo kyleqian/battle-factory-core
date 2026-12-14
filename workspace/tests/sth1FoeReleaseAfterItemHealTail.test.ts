@@ -1,17 +1,12 @@
 // sth1 (docs/aud251-s11-scoreboard-refresh.md "sth1"; t2g1 lead 1, T2G s2594 d14): the foe's Solar Beam release after the player's MoveEnd held-item heal (Shell Bell,
 // BattleScript_ItemHealHP_Ret -> MoveEnd+0x6 -> EffectSolarBeam) prints on its ROM row; the twoTurnSecondPrintLead press lead (18 rows) belongs to the locked continuation, not to this transition.
 // ROM rows of lab sth1-sbeam-shellbell-on (turn 2: used print glyph 1977, SE 201 on the release animation 2054). Engine replay through b4mEngine.ts. No emulator.
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { runB4mEngine } from "./helpers/b4mEngine.ts";
 
 type Engine = { se: Array<[number, number, number]>; cmds: Array<[number, number, number, string, ...unknown[]]> };
 function run(lab: string, scene: "on" | "off"): Engine {
-  const out = join(mkdtempSync(join(tmpdir(), "sth1-")), "eng.json");
-  execFileSync("node", ["--experimental-strip-types", "--no-warnings", "tools/integration/b4mEngine.ts", lab, out, "--scene", scene], { stdio: "pipe" });
-  return JSON.parse(readFileSync(out, "utf8")) as Engine;
+  return runB4mEngine(lab, undefined, scene) as Engine;
 }
 
 describe("sth1: the foe's Solar Beam release after a Shell Bell heal tail (ROM lab)", () => {

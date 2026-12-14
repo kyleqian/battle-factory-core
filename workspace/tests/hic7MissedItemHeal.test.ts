@@ -1,20 +1,15 @@
 // hic7 (docs/aud251-s11-scoreboard-refresh.md "hic7", T2 s1415): the Leftovers heal of a semi-invulnerable Bounce holder after the foe's MoveMissed print (no HELD_ITEM_EFFECT
 // animation) starts 12 rows after MoveEnd (heal glyph ROM 2343 = cmd 2331 + 12), and the foe's Focus Punch pre-pass of the next menu-less turn then sits on the ROM rows (SE 171 2489,
 // the tightening print 2609, the Bounce print 2725). ROM labs hic7-fpbounce-on (engine seed 2) and bcm1-bounce-leftovers-plr-on (seed 0: heal glyph 1612, the next print 1757). No emulator.
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { runB4mEngine } from "./helpers/b4mEngine.ts";
 import {
   endsInItemHealAfterMissNoAnimation, FOCUS_PUNCH_PRE_PASS_FORCED_AFTER_ITEM_HEAL_ROWS, FOCUS_PUNCH_SETUP_SCRIPT, forcedTurnPrePassAfterItemHeal,
 } from "../src/engine/battleResolutionPresentation.ts";
 
 type Eng = { se: Array<[number, number, number]>; cmds: Array<[number, number, number, string, unknown, unknown, Record<string, number>, unknown]> };
 const run = (lab: string, seed: string, scene = "on"): Eng => {
-  const out = join(mkdtempSync(join(tmpdir(), "hic7-")), "eng.json");
-  execFileSync("node", ["--experimental-strip-types", "--no-warnings", "tools/integration/b4mEngine.ts", lab, out, "--scene", scene], { stdio: "pipe", env: { ...process.env, ENGINE_RNG_SEED: seed } });
-  return JSON.parse(readFileSync(out, "utf8")) as Eng;
+  return runB4mEngine(lab, Number(seed), scene as "on" | "off") as Eng;
 };
 const glyph = (data: Eng, frame: number): number => {
   const row = data.cmds.find((cmd) => cmd[0] === frame && cmd[3] === "message")!;

@@ -1,19 +1,12 @@
 // shb1 (docs/aud251-s11-scoreboard-refresh.md "shb1"): the Shell Bell chain (SE 152 x3, 228, 102) after a recoil / drain effect message starts on the ROM's rows.
 // ROM labs tools/battle-lab/t2k16-{recoil,drain}-on.json (damage-matched engine seeds 101 / 26; the ROM frames below are the lab probe's SE rows); the same chain after a
 // hit-effectiveness message (t13a) is HELD_ITEM_AFTER_MESSAGE_LEAD_DELTA_ON; this one is the script's own T rows after the wait (HELD_ITEM_AFTER_EFFECT_MESSAGE_LEAD_ROWS).
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { runB4mEngine } from "./helpers/b4mEngine.ts";
 import { HELD_ITEM_AFTER_EFFECT_MESSAGE_LEAD_ROWS, HELD_ITEM_AFTER_MIRROR_COAT_LEAD_ROWS } from "../src/engine/battleResolutionPresentation.ts";
 
 function seRows(lab: string, seed: number, scene: "on" | "off"): number[][] {
-  const out = join(mkdtempSync(join(tmpdir(), "shb1-")), "eng.json");
-  execFileSync("node", ["--experimental-strip-types", "--no-warnings", "tools/integration/b4mEngine.ts", lab, out, "--scene", scene], {
-    env: { ...process.env, ENGINE_RNG_SEED: String(seed) }, stdio: "pipe",
-  });
-  return JSON.parse(readFileSync(out, "utf8")).se as number[][];
+  return runB4mEngine(lab, seed, scene).se as number[][];
 }
 
 describe("shb1: Shell Bell chain after an effect message", () => {

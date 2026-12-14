@@ -2,17 +2,12 @@
 // turn). Neither move has a BODY_LEAD_RULE, so twoTurnSecondPrintLead kept its 7-row placeholder cover, but both bodies already sit on the ROM's rows up to the MoveEnd: the release print and every
 // later row of the turn were 7 rows late. ROM lab dig5b-bp-dig-on (Slowpoke L100 Dig vs Rattata L50 Baton Pass x4; tools/integration/dig5b/mklabs.py): the second Baton Pass's send-in SE 15 829,
 // the release's SE 141 1037 (gap 208; engine 215 with the cover). Engine replay through b4mEngine.ts. No emulator.
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { runB4mEngine } from "./helpers/b4mEngine.ts";
 
 type Engine = { se: Array<[number, number, number]> };
 function run(lab: string): Engine {
-  const out = join(mkdtempSync(join(tmpdir(), "dig5b-")), "eng.json");
-  execFileSync("node", ["--experimental-strip-types", "--no-warnings", "tools/integration/b4mEngine.ts", lab, out, "--scene", "on"], { stdio: "pipe" });
-  return JSON.parse(readFileSync(out, "utf8")) as Engine;
+  return runB4mEngine(lab, undefined, "on") as Engine;
 }
 
 describe("dig5b: no placeholder cover on a locked release after Baton Pass", () => {

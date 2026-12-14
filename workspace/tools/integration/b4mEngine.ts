@@ -20,7 +20,7 @@ const wantFlinch = flags.includes("--want-flinch");
 // --want-text REGEX (sdn1): the run must also print a message line matching REGEX (a secondary stat drop: the ROM lab's roll is its own RNG, the engine's seed has to reproduce it too).
 const wantText = flags.indexOf("--want-text") >= 0 ? new RegExp(flags[flags.indexOf("--want-text") + 1]!) : undefined;
 const seedMax = flags.indexOf("--seeds") >= 0 ? Number(flags[flags.indexOf("--seeds") + 1]) : 63;
-const { hasAppStage, run } = prepareB4mEngine(arg, { scene: sceneFlag, romHps, wantFlinch, wantText });
+const { hasAppStage, run } = prepareB4mEngine(arg, { scene: sceneFlag, romHps, wantText });
 
 if (romHps !== undefined) {
   if (hasAppStage) { console.log("NOSEED (hand-written APP_STAGES entry: ENGINE_RNG_SEED is ignored)"); process.exit(0); }

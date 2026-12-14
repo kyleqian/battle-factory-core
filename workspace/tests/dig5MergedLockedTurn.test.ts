@@ -9,15 +9,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
+import { runB4mEngine } from "./helpers/b4mEngine.ts";
 
 type Engine = { se: Array<[number, number, number]>; cmds: Array<[number, number, number, string, ...unknown[]]> };
 function run(lab: string, scene: "on" | "off", seed?: number): Engine {
-  const out = join(mkdtempSync(join(tmpdir(), "dig5-")), "eng.json");
-  execFileSync("node", ["--experimental-strip-types", "--no-warnings", "tools/integration/b4mEngine.ts", lab, out, "--scene", scene], {
-    stdio: "pipe",
-    env: seed === undefined ? process.env : { ...process.env, ENGINE_RNG_SEED: String(seed) },
-  });
-  return JSON.parse(readFileSync(out, "utf8")) as Engine;
+  return runB4mEngine(lab, seed, scene) as Engine;
 }
 
 describe("dig5: a fully locked turn after a tail print is its own segment", () => {

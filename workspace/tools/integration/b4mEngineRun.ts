@@ -10,10 +10,10 @@ import { traceAdvances } from "../compare/traceReplay.ts";
 const { APP_STAGES, labBackedStage } = (await import("../compare/appTrace.ts")) as any;
 
 export type B4mRunResult = { cmds: unknown[][]; se: unknown[][]; sounds: unknown[][]; noBody: number[][]; hps: number[][]; hpMismatch: boolean; flinched: boolean; textSeen: boolean };
-export type B4mOptions = { scene?: "on" | "off"; romHps?: [number, number][]; wantFlinch?: boolean; wantText?: RegExp };
+export type B4mOptions = { scene?: "on" | "off"; romHps?: [number, number][]; wantText?: RegExp };
 
 export function prepareB4mEngine(arg: string, options: B4mOptions = {}): { hasAppStage: boolean; run: (seed: number | undefined) => B4mRunResult } {
-  const { scene: sceneFlag, romHps, wantFlinch = false, wantText } = options;
+  const { scene: sceneFlag, romHps, wantText } = options;
   const name = arg.split("/").pop()!.replace(/\.json$/, "");
   const lab = JSON.parse(readFileSync(new URL(`../battle-lab/${name}.json`, import.meta.url), "utf8"));
   const scene: "on" | "off" = sceneFlag ?? (lab.profile === "battle-scene-on" ? "on" : "off");
