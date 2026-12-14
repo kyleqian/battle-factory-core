@@ -5207,7 +5207,7 @@ function previousActionBodyIsPlaceholder(events: readonly BattleKernelSemanticEv
 // nve1: 10 -> 8 with the opener's 2 rows moved back to the ROM (chg4-dig-lightscreen-on: glyph 476, strike-turn SE 141 808 / 1756, SE 13 846 / 1794 all exact).
 const CHARGE_TURN_PLAYER_AFTER_ACTION_LEAD_ROWS = 8;
 const CHARGE_TURN_PLAYER_AFTER_ACTION_HOLD_ROWS = 3;
-/** tbd3: the 8-row lead is Dig's (opener execution 10); the glyph row sits E rows after the effect script start, so a shorter opener (Fly 7) opens the print that many rows earlier and the hold carries them. */
+/** tbd3: the 8-row lead is Dig's (opener execution 10); the glyph row sits E rows after the effect script start, so a shorter opener (Fly 7) opens the player's print that many rows earlier and the hold carries them (the foe's print has no ROM lab for it: unchanged). */
 const CHARGE_TURN_AFTER_ACTION_LEAD_OPENER_EXECUTION = 10;
 function nextMessageIsWrapTick(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
   for (let i = index + 1; i < events.length; i += 1) {
@@ -10376,7 +10376,7 @@ export function projectBattleResolutionCommands(
         advance: "automatic",
         ...(selfConfusionOff ? { leadFrames: SELF_CONFUSION_OFF_PRE_PRINT_ROWS } : {}),
         ...(event.provenance?.sourceLabel === FOCUS_PUNCH_LOST_FOCUS_SCRIPT ? { leadFrames: focusPunchLostFocusPrePrintRows(commands, prePassHandoffHeld) } : {}),
-        ...(playerChargePrintAfterModelledAction(events, index, beforeRules, actionSnapshot) || playerChargePrintAfterModelledAction(events, index, beforeRules, actionSnapshot, 1) ? { leadFrames: CHARGE_TURN_PLAYER_AFTER_ACTION_LEAD_ROWS - chargeAfterActionOpenerShortfall(events, index) } : {}),
+        ...(playerChargePrintAfterModelledAction(events, index, beforeRules, actionSnapshot) || playerChargePrintAfterModelledAction(events, index, beforeRules, actionSnapshot, 1) ? { leadFrames: CHARGE_TURN_PLAYER_AFTER_ACTION_LEAD_ROWS - (actionSnapshot?.attacker === 0 ? chargeAfterActionOpenerShortfall(events, index) : 0) } : {}),
         ...(prePassHandoffHeld && followsFocusPunchPrePassPrint(events, index) ? {} : twoTurnSecondPrintLead(events, index, event, beforeRules, actionSnapshot, events[index - 1]) ?? {}),
         ...(chargeChainMissLead ? { leadFrames: CHARGE_CHAIN_SEMI_INVULNERABLE_MISS_LEAD_ROWS - (presentedChargeMissLead ? missCharger!.presented : 0) } : {}),
         ...(carryBeforeGlyph > 0 ? { leadFrames: (twoTurnSecondPrintLead(events, index, event, beforeRules, actionSnapshot, events[index - 1])?.leadFrames ?? 0) + carryBeforeGlyph } : {}),
@@ -12649,7 +12649,7 @@ function playerChargeTickHandoffRows(previous: BattleResolutionSegment | undefin
     const event = events[i]!;
     if (event.payload.kind !== "message" || event.provenance?.sourceLabel !== CHARGE_TURN_SCRIPT || event.payload.messageId === "STRINGID_EMPTYSTRING3") continue;
     const snapshot = event.payload.actionSnapshot;
-    if (snapshot?.attacker === 0 && playerChargePrintAfterModelledAction(events, i, previous!.beforeRules.rulesContext, snapshot) && nextMessageIsDamagingWeatherTick(events, i)) return CHARGE_TURN_PLAYER_AFTER_ACTION_HOLD_ROWS;
+    if (snapshot?.attacker === 0 && playerChargePrintAfterModelledAction(events, i, previous!.beforeRules.rulesContext, snapshot) && nextMessageIsDamagingWeatherTick(events, i)) return CHARGE_TURN_PLAYER_AFTER_ACTION_HOLD_ROWS + chargeAfterActionOpenerShortfall(events, i);
   }
   return 0;
 }
