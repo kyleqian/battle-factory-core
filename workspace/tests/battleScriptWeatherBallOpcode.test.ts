@@ -4,6 +4,7 @@ import {
   stepBattleScriptMachine,
   type BattleScriptMachineState,
 } from "../src/engine/battleScriptMachine.ts";
+import { battleAnimWeatherOf, battleMoveAnimationRequest } from "../src/engine/battleMoveAnimation.ts";
 import { loadBattleScriptProgram } from "../src/engine/battleScriptProgram.ts";
 import {
   createBattleScriptRulesContext,
@@ -208,5 +209,40 @@ describe("source-complete B_SCR_OP_SETWEATHERBALLTYPE / EFFECT_WEATHER_BALL", ()
     const replay = run(input);
     expect(first.rulesContext.dynamicMoveType).toBe(0x8b);
     expect(replay).toEqual(first);
+  });
+
+  // wbl1: AnimTask_GetWeather reads gWeatherMoveAnim = bytes 12-13 of the controller's MOVE_ANIMATION buffer = gBattleWeather when WEATHER_HAS_EFFECT2.
+  const animationRequest = (context: BattleScriptRulesContext) => {
+    const moveAnimations = run(context).events.filter(
+      (payload) => payload.kind === "animation" && payload.animationId === "MOVE_ANIMATION");
+    expect(moveAnimations).toHaveLength(1);
+    const payload = moveAnimations[0]! as { battler: 0 | 1; target: number; arguments: readonly string[] };
+    return battleMoveAnimationRequest(payload.battler, payload.target, payload.arguments);
+  };
+  it.each([
+    ["none", 0, "none"],
+    ["rain temporary", B_WEATHER_RAIN_TEMPORARY, "rain"],
+    ["rain permanent (Drizzle)", B_WEATHER_RAIN_PERMANENT, "rain"],
+    ["sandstorm temporary", B_WEATHER_SANDSTORM_TEMPORARY, "sandstorm"],
+    ["sandstorm permanent (Sand Stream)", B_WEATHER_SANDSTORM_PERMANENT, "sandstorm"],
+    ["sun temporary", B_WEATHER_SUN_TEMPORARY, "sun"],
+    ["sun permanent (Drought)", B_WEATHER_SUN_PERMANENT, "sun"],
+    ["hail", B_WEATHER_HAIL, "hail"],
+  ] as const)("the Weather Ball MOVE_ANIMATION request under %s carries the weather the script branches on", (_label, weather, kind) => {
+    const request = animationRequest(rules(weather));
+    expect(request.moveId).toBe(WEATHER_BALL);
+    expect(request.weather).toBe(weather);
+    expect(request.rolloutCounter).toBeUndefined();
+    expect(battleAnimWeatherOf(request.weather)).toBe(kind);
+  });
+  it.each([["Cloud Nine", ABILITY_CLOUD_NINE], ["Air Lock", ABILITY_AIR_LOCK]])("%s zeroes the weather the animation reads, as WEATHER_HAS_EFFECT2 does", (_name, ability) => {
+    const request = animationRequest(rules(B_WEATHER_SUN_TEMPORARY, ability));
+    expect(request.weather).toBe(0);
+    expect(battleAnimWeatherOf(request.weather)).toBe("none");
+  });
+  it("AnimTask_GetWeather's first match wins in the order sun, rain, sandstorm, hail", () => {
+    expect(battleAnimWeatherOf(B_WEATHER_SUN_TEMPORARY | B_WEATHER_RAIN_TEMPORARY | B_WEATHER_HAIL)).toBe("sun");
+    expect(battleAnimWeatherOf(B_WEATHER_RAIN_TEMPORARY | B_WEATHER_HAIL)).toBe("rain");
+    expect(battleAnimWeatherOf(B_WEATHER_SANDSTORM_TEMPORARY | B_WEATHER_HAIL)).toBe("sandstorm");
   });
 });

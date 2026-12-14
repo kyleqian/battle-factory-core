@@ -10,6 +10,11 @@ export interface BattleMoveAnimationRequest {
   readonly multihit: number;
   /** Presentation-only Rollout counter (1..5), present only for MOVE_ROLLOUT (205). */
   readonly rolloutCounter?: number;
+  /**
+   * Presentation-only gBattleWeather as the controller buffer carried it (bytes 12-13: 0 when Cloud Nine / Air Lock suppress it), present only for
+   * MOVE_WEATHER_BALL (311), whose script branches on AnimTask_GetWeather (gWeatherMoveAnim).
+   */
+  readonly weather?: number;
   /** Presentation-only: the body runs from Task_ClearBitWhenBattleTableAnimDone (a general animation that jumps into a move body), not the controller. */
   readonly taskHostedScript?: true;
   /**
@@ -24,6 +29,8 @@ export interface BattleMoveAnimationRequest {
    */
   readonly generalRain?: true;
 }
+
+const MOVE_WEATHER_BALL = 311;
 
 export function battleMoveAnimationRequest(
   attacker: 0 | 1, target: number | undefined, args: readonly string[],
@@ -42,6 +49,18 @@ export function battleMoveAnimationRequest(
   return Object.freeze({
     moveId: moveId!, attacker, target,
     turn: turn!, power: power!, damage: damage!, friendship: friendship!, multihit: multihit!,
-    ...(rolloutCounter === undefined ? {} : { rolloutCounter }),
+    ...(rolloutCounter === undefined || moveId === MOVE_WEATHER_BALL ? {} : { rolloutCounter }),
+    ...(rolloutCounter === undefined || moveId !== MOVE_WEATHER_BALL ? {} : { weather: rolloutCounter }),
   });
+}
+
+/** AnimTask_GetWeather (battle_anim_effects_3.c): gWeatherMoveAnim's first match in the order sun, rain, sandstorm, hail (ANIM_WEATHER_*). */
+export type BattleAnimWeather = "none" | "sun" | "rain" | "sandstorm" | "hail";
+export function battleAnimWeatherOf(weather: number | undefined): BattleAnimWeather {
+  const w = weather ?? 0;
+  if ((w & ((1 << 5) | (1 << 6))) !== 0) return "sun";
+  if ((w & ((1 << 0) | (1 << 1) | (1 << 2))) !== 0) return "rain";
+  if ((w & ((1 << 3) | (1 << 4))) !== 0) return "sandstorm";
+  if ((w & (1 << 7)) !== 0) return "hail";
+  return "none";
 }

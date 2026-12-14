@@ -3,10 +3,12 @@
   "samePriorityBelow": 0,
   "exceptions": {
     "morningsun": { "level": 51 },
-    "slackoff": { "level": 51 }
+    "slackoff": { "level": 51 },
+    "weatherballfire": { "level": 49 }
   },
   "carriers": { "camouflage": 311, "conversion": 311 },
   "sharedMove": { "imprison": 286 },
   "otherLastMove": { "imprison": 286 },
-  "teammates": { "assist": { "player": 150, "opponent": 69 } }
+  "teammates": { "assist": { "player": 150, "opponent": 69 } },
+  "weatherSetters": { "weatherballfire": 241 }
 }

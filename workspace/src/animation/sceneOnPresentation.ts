@@ -897,6 +897,7 @@ import { slackOffAtAge, type SlackOffState } from "./slackOff.ts";
 import { splashAtAge, type SplashState } from "./splash.ts";
 import { voltTackleAtAge, type VoltTackleState } from "./volttackle.ts";
 import { powderSnowAtAge, type PowderSnowState } from "./powderSnow.ts";
+import { weatherBallAtAge, type WeatherBallKind, type WeatherBallState } from "./weatherBall.ts";
 import { aeroblastAtAge, type AeroblastState } from "./aeroblast.ts";
 import { leechLifeAtAge, type LeechLifeState } from "./leechLife.ts";
 import { frenzyPlantAtAge, type FrenzyPlantState } from "./frenzyPlant.ts";
@@ -4644,6 +4645,21 @@ export interface SceneOnPowderSnowConfig {
   readonly targetPoint: Readonly<{ x: number; y: number }>;
 }
 
+/** wbl1: Weather Ball (311), a METRONOME-only body made live; the body is the one AnimTask_GetWeather picks from the request's weather. */
+export interface SceneOnWeatherBallConfig {
+  readonly move: "WEATHER_BALL";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+  /** The attacker's and target's `GetBattlerSpriteCoord(X_2 / Y_PIC_OFFSET)` points. */
+  readonly spritePoint: Readonly<{ x: number; y: number }>;
+  readonly targetPoint: Readonly<{ x: number; y: number }>;
+  /** gWeatherMoveAnim (gBattleWeather when WEATHER_HAS_EFFECT2, else 0). */
+  readonly weather: number;
+  /** The kind AnimTask_GetWeather picks from it (the engine derives it with battleAnimWeatherOf). */
+  readonly weatherKind: WeatherBallKind;
+}
+
 /** mtr6: Vine Whip (22), a METRONOME-only body made live. */
 export interface SceneOnVineWhipConfig {
   readonly move: "VINE_WHIP";
@@ -5077,6 +5093,7 @@ export type SceneOnMoveConfig =
   | SceneOnSplashConfig
   | SceneOnVoltTackleConfig
   | SceneOnPowderSnowConfig
+  | SceneOnWeatherBallConfig
   | SceneOnAeroblastConfig
   | SceneOnLeechLifeConfig
   | SceneOnFrenzyPlantConfig
@@ -6772,6 +6789,20 @@ export function sceneOnPowderSnowView(state: SceneOnMovePresentationState): Scen
   return { age: state.age, spritePoint: state.config.spritePoint, targetPoint: state.config.targetPoint, attacker: state.config.attacker, target: state.config.target, ...powderSnowAtAge(state.age, state.config.spritePoint, state.config.targetPoint, state.config.attacker.geometry.side === "player" ? 1 : -1) };
 }
 
+export interface SceneOnWeatherBallView extends WeatherBallState {
+  readonly age: number;
+  readonly weather: number;
+  readonly spritePoint: Readonly<{ x: number; y: number }>;
+  readonly targetPoint: Readonly<{ x: number; y: number }>;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+}
+
+export function sceneOnWeatherBallView(state: SceneOnMovePresentationState): SceneOnWeatherBallView {
+  if (state.config.move !== "WEATHER_BALL") throw new Error(`expected WEATHER_BALL presentation, got ${state.config.move}`);
+  return { age: state.age, weather: state.config.weather, spritePoint: state.config.spritePoint, targetPoint: state.config.targetPoint, attacker: state.config.attacker, target: state.config.target, ...weatherBallAtAge(state.age, state.config.spritePoint, state.config.targetPoint, state.config.attacker.geometry.side === "player" ? 1 : -1, state.config.weatherKind) };
+}
+
 export interface SceneOnVineWhipView extends VineWhipState {
   readonly age: number;
   readonly attacker: SceneOnPresentationBattler;
@@ -7731,6 +7762,7 @@ export function createSceneOnMovePresentation<
   | SceneOnSplashConfig
   | SceneOnVoltTackleConfig
   | SceneOnPowderSnowConfig
+  | SceneOnWeatherBallConfig
   | SceneOnAeroblastConfig
   | SceneOnLeechLifeConfig
   | SceneOnFrenzyPlantConfig

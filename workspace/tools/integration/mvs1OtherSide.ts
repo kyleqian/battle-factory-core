@@ -29,3 +29,8 @@ export function mvs1SharedMove(name: string): number | undefined {
 export function mvs1OtherLastMove(name: string): number | undefined {
   return (otherSide as { otherLastMove?: Readonly<Record<string, number>> }).otherLastMove?.[name];
 }
+
+/** The weather move in the PLAYER's 4th slot of a two-turn lab (turn 1: the player sets the weather; turn 2: the move runs under it), either orientation. */
+export function mvs1WeatherSetter(name: string): number | undefined {
+  return (otherSide as { weatherSetters?: Readonly<Record<string, number>> }).weatherSetters?.[name];
+}
