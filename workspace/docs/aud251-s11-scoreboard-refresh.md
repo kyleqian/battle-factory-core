@@ -425,3 +425,7 @@ PAPERCUT: `labCompare --match-damage` reports "same" (no seed) for a lab whose d
 PAPERCUT: when a ROM sprite is born on frame k its OAM entry first appears on row k + 1 (callbacks run before the task, the OAM is built before the creation); rendering it on row k is one row early on every creation row.
 PAPERCUT: `tests/audioProbeFixtures.test.ts` pins an alphabetical list, so a new `mvs1-*` fixture goes where it sorts (after `mvs1-volttackle`), not next to the previous move's.
 
+
+mtr19 acceptance (code tree 016c8caec, identical src to the docs snapshot): `npm run typecheck` exit 0 after each src commit; ldt1 7 passed; score9 vs `m1214` 46 cells, 0 missing / 0 extra, +0 mass / +0 exact everywhere (T2H not scored); importer set 1056 files in 43 batches, PASS, 0 failed; `npm run test:gate` 2850 passed / 1 failed (361 files, 360 passed). The one failure is `tests/gate6CoverageManifest.test.ts` (regenerated manifest differs only by `ability:ABILITY_LEVITATE` `engineReferenceCount` 14 vs 15), unrelated to mtr19 (no Levitate reference changed since b0edeead5; the census sites last moved in 82ca6d2af) and left for the owner of that manifest.
+PAPERCUT: the committed gate6 coverage manifest is stale against the Levitate census (14 committed vs 15 regenerated); `test:gate` is red on a clean mtr19 tree until it is regenerated.
+PAPERCUT: a docs commit made from the main checkout path (`cd .../workspace` instead of the worktree) landed on `master`; it was undone by a compare-and-swap `update-ref` (master back at fa23a308b) and re-applied in the worktree.
