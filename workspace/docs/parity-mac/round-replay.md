@@ -337,6 +337,13 @@ did not MATCH:
   and 70 % of its last quarter every side that has a last move has move 165 (a side that is paralysed or flinched shows 65535, so the (165, 165) pair
   alone is too strict: 2000086 has it on 16 % of its rows). Stalls 39-90 % / 74-100 % (2041272 enters its loop late: 39 % / 89 %), finite long battles 0-25 %. The row quotes the shares
   and the HP band of the last quarter. A stall is "engine = ROM up to the cap", not a proof that nothing differs after it.
+- **trg1 (2026-12-14): a cut last state is a `cap-artifact`.** 2100857-ai-v1-cancel-c3-on (hunt 20261213) was `still-differ`: first divergence at frame 79,612 in the day job (cap about 80,000), and 258 of 259 engine states
+  matching in the triage re-drive (budget 260,000) with the only differing state the engine's LAST one, at frame 257,859, engineError `frame budget`, romStop `frame-cap`. A second re-drive at budget 180,000
+  (`.integration/evidence/trg1/`) gave 186 of 187 with the last state, at 179,275, differing: the divergence moves with the budget, so it is the budget cutting the engine mid-turn, not a difference. Rule
+  (`classify_redrive`): cap-shaped, engineError `frame budget`, `matched == engineStates - 1`, the divergence at 95 % of the raised cap or later, every earlier battle and every driven later battle MATCH, no `startDiffs`,
+  no wide difference point -> `stall` if the Struggle rule holds, else `cap-artifact` (the row says so; the evidence line is not "MATCH"). Any divergence before the last state, two or more unmatched states without Struggle,
+  a missing budget error, or a last state short of 95 % of the cap stays `still-differ`. 2100857 is not a stall (Struggle 36 % of the rows, 64 % of the last quarter, under the 70 % bar). Reclassified 20261213:
+  still-differ 1 -> 0, cap-artifact 2 -> 3 (20261212 unchanged). `tests/fixtures/round-hunt-triage/cut-at-budget.json` has the cut compares of both re-drives.
 - The classification helpers are pure (`tools/replay-hunt/triageRoundHunt.py`); `tests/triageRoundHunt.test.ts` pins them on trimmed rows of the 2026-12-03 and
   2026-12-04 hunts. `--reclassify` re-judges the saved re-drive files without driving (after a threshold change). Measured on the box at load about 8: a cap-shaped re-drive takes 1.5-5 minutes, 12 cap rounds + 1 early took 13.5 minutes and 16 cap + 2 early took 20.5 minutes at 3 jobs (`round-hunt-20261204.md`, "Night triage tool").
 
