@@ -5996,15 +5996,26 @@ function itemHealPrintAfterChargeRows(events: readonly BattleKernelSemanticEvent
   }
   return 0;
 }
-function itemHealPrintAfterMissNoAnimationRows(events: readonly BattleKernelSemanticEvent[], index: number): number {
+function itemHealPrintPreviousMessageLabel(events: readonly BattleKernelSemanticEvent[], index: number): string | undefined {
   const event = events[index]!;
-  if (event.payload.kind !== "message" || event.provenance?.sourceLabel !== "BattleScript_ItemHealHP_Ret") return 0;
+  if (event.payload.kind !== "message" || event.provenance?.sourceLabel !== "BattleScript_ItemHealHP_Ret") return undefined;
   let before = index - 1;
-  while (before >= 0 && events[before]!.provenance?.sourceLabel === "BattleScript_MoveEnd") before -= 1;
-  if (before < 0 || before === index - 1) return 0;
-  if (events[before]!.payload.kind !== "message") return 0;
-  const label = events[before]!.provenance?.sourceLabel;
+  while (before >= 0 && (events[before]!.provenance?.sourceLabel === "BattleScript_MoveEnd"
+    || (events[before]!.payload.kind === "set-battler-sprite-visibility" && events[before]!.provenance?.sourceLabel === UNDERGROUND_BONUS_MISSED_SCRIPT))) before -= 1;
+  if (before < 0 || before === index - 1) return undefined;
+  if (events[before]!.payload.kind !== "message") return undefined;
+  return events[before]!.provenance?.sourceLabel;
+}
+function itemHealPrintAfterMissNoAnimationRows(events: readonly BattleKernelSemanticEvent[], index: number): number {
+  const label = itemHealPrintPreviousMessageLabel(events, index);
   return label === "BattleScript_MoveMissed" ? ITEM_HEAL_PRINT_AFTER_MISS_NO_ANIMATION_ROWS : label === "BattleScriptFirstChargingTurn" ? itemHealPrintAfterChargeRows(events, index) : 0;
+}
+/**
+ * tbd5 (Scene ON; ROM lab tbd5-lefty-psn-s1-on, fcs7 t13611 b3): the same animation-less heal of a hidden holder (the foe's Dive charge turn) after the player's Earthquake / Magnitude misses it
+ * (`HitAllWithUndergroundBonusMissed`, its own miss print, not `MoveMissed`): glyph ROM 2707 = miss print 2607 + 100, the engine's 88.
+ */
+function itemHealPrintAfterUndergroundMissNoAnimationRows(events: readonly BattleKernelSemanticEvent[], index: number): number {
+  return itemHealPrintPreviousMessageLabel(events, index) === UNDERGROUND_BONUS_MISSED_SCRIPT ? ITEM_HEAL_PRINT_AFTER_MISS_NO_ANIMATION_ROWS : 0;
 }
 /**
  * tbd3b (ROM lab tbd3b-dd-dive-psnfoe-bd-lefty-on, T2G s3356 d4): the animation-less Leftovers print of a hidden (Dive / Dig / Fly charge turn) holder directly behind a poison / Toxic tick's
@@ -10433,6 +10444,7 @@ export function projectBattleResolutionCommands(
           ? { leadFrames: endTurnChainLeadRows(events, index, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0, beforeRules.battlerByTurnOrder) } : {}),
         ...((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 && cuteCharmAfterRecoilRows(events, index, true) > 0 ? { leadFrames: cuteCharmAfterRecoilRows(events, index, true) } : {}),
         ...((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 && itemHealPrintAfterMissNoAnimationRows(events, index) > 0 ? { leadFrames: itemHealPrintAfterMissNoAnimationRows(events, index) } : {}),
+        ...((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 && itemHealPrintAfterUndergroundMissNoAnimationRows(events, index) > 0 ? { leadFrames: itemHealPrintAfterUndergroundMissNoAnimationRows(events, index) } : {}),
         ...((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 && itemHealPrintAfterPoisonTickNoAnimationRows(events, index) > 0 ? { leadFrames: itemHealPrintAfterPoisonTickNoAnimationRows(events, index) } : {}),
         ...((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 && sideStatusWoreOffPrintAfterSleepIconRows(events, index) > 0 ? { leadFrames: sideStatusWoreOffPrintAfterSleepIconRows(events, index) } : {}),
         ...(usedPrintAfterConfusionCureBerryLeadRows(events, index) > 0 ? { leadFrames: usedPrintAfterConfusionCureBerryLeadRows(events, index) } : {}),
