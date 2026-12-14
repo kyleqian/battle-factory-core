@@ -703,7 +703,7 @@ class ScanOnlyTest(unittest.TestCase):
             self.assertEqual(__import__("os").listdir(d), [])
         rows = out.stdout.strip().splitlines()
         self.assertEqual(len(rows), 2)
-        self.assertRegex(rows[0], r"^seed 3: metronome=(yes|no) futureSightHit=(yes|no) futureSightWin=(yes|no) eotWin=(yes|no) trapEff=(yes|no) frames=\d+ battles=\d+$")
+        self.assertRegex(rows[0], r"^seed 3: metronome=(yes|no) futureSightHit=(yes|no) futureSightWin=(yes|no) eotWin=(yes|no) trapEff=(yes|no) kingsRock=(no|player|foe|both) shellBell=(no|player|foe|both) frames=\d+ battles=\d+$")
         self.assertTrue(rows[1].startswith("seed 4: "))
 
 
