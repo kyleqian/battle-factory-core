@@ -541,3 +541,78 @@ only: t10045 b4 (ROM -16 frames), t10016 b1 (-18), t10107 b4 ON (-14): the known
 - `.integration/evidence/fcs5/`: `traces/` (the eight traces, json + lines.txt), `catcher/` (reports, summary.md), `catcher-keep/t9856-off-ws-6b/` (frame stores kept),
   `peek-a.png` .. `peek-d.png` (contact sheets of the b6 turns 3 and 2), `scan/` (the 145 made scan traces), `winpress.txt`, `scanmk.sh` / `trapscan.py` / `allgaps.py` / `gaps.py` /
   `textstarts.py` (helpers, not committed), `game/` (the pinned export), `run1..5.log`.
+
+# fcs6: the same check after rhd1 / rhd2 (gBattleMoveDamage left by the AI), on later challenges (2026-12-14)
+
+Sixth gameplay check on fresh synthetic games, now on **later challenges** (the AI flags depend on the win streak). Since fcs5 (engine bd0a26be1) master gained rhd1
+(the switch precheck's `AI_TypeCalc` scratch reaches the action phase at AI mask 0) and rhd2 (the AI scripts' `AI_CalcDmg` / type-probe scratch reaches it at masks 1 and 7):
+a King's Rock check after a stale damage flag (a Future Sight hit the turn before) draws `Random()` like the ROM, and the Scene ON status-move animation damage argument
+carries the scratch (`docs/parity-mac/round-hunt-20261214.md`). Question: does the ROM still agree at every action menu, above all on challenges 2-4 (mask 1 / mask 7)
+and over Future Sight turns? No `src/` change; one tool fix (below).
+
+- Engine under test: master **82ca6d2af** (`git archive 82ca6d2af src tools/soak tools/compare package.json tsconfig.json` to `.integration/evidence/fcs6/game`, `GAME=`,
+  `node_modules` linked). ROM: pokeemerald 83df84e40 via mGBA.
+- Run: `GAME=... JOBS=2 KEEP=0 nice -n 10 tools/frame-catcher/run.sh .integration/evidence/fcs6/catcherN TRACE...` (four calls of 4, 7, 2 and 2 traces; JOBS=2 beside wbl2, tbd3b
+  and the supervisor's pinned ROM replay; load average 7-17).
+- **Challenge / streak options exist**: `makeTrace.mjs --start-streak N` (a multiple of 7; opl) starts the Level 50 round with that active win streak and the catcher writes it to
+  the ROM's save (`romRun.py` "start streak" set-up line), so no 21-battle climb is needed. The AI mask is `challengeNum = streak / 7` (`battle_factory.c:889-911`):
+  streak 14 = challenge 2 and 21 = challenge 3 (mask 1), 28 = challenge 4 (mask 7); the Factory Head (battle 7 at streak 14) also runs mask 7. A streak-N game keeps that
+  streak for its whole first round. Policies: winning-swap (ws), full, coverage-fight (cf).
+
+## Tool fix: `engineStates.mjs` ignored the trace's start streak
+
+First run (`catcher1`, t11234 / t11275 at streak 21): **both "DIFFERENT" at menu 0, every menu** (ours species 281 / ROM 372, different parties, turnNumber 64557 / 6704). Not a game
+difference: `engineStates.mjs` built its `FactorySession` without `startStreak` (and without `level` / `openLevel`), i.e. it replayed a fresh challenge-0 game; `engineRun.mjs` (the
+picture run, and the ROM's staging) had them since opl. The set-up list of the same run already read "engineTurnNumber 6704" = the ROM side's. Fixed in `tools/frame-catcher/engineStates.mjs`
+(the three options, as in `engineRun.mjs`), commit **de54a7e95**; the fixed tool agrees with the ROM on all 15 traces below. **Any earlier gameplay verdict of a
+start-streak / Open Level trace from `run.sh` was a false "DIFFERENT" for the same reason** (not checked which, if any, were made). No test pins it (a test run is outside this step's rules).
+
+## Traces and verdicts
+
+Seeds from `--scan-only` scans (`scan/A..F.txt`: OFF ws streak 14 / 21 / 28, ON ws streak 28 / 14; `futureSightHit=yes` in 5 of 100 streak-21 and 2 of 100 ON streak-28 games, 1 of 24 and 0 of 100 in OFF streak-28 games, none in the 24 OFF streak-14 and the 100 ON streak-14 games), plus a hunt (`hunt/krhunt.sh`, seeds 11701-11800 at streak 21: King's Rock holders per side from the engine's party dump, Future Sight text from `.lines.txt`): t11713 / t11722 are
+from it (Future Sight hits, a foe King's Rock holder on the bench or active); the last four are short extras for coverage of the policies and the Head. King's Rock = item 187 (Shell Bell 219
+is a different case: a Future Sight hit sets `shellBellDmg = IGNORE_SHELL_BELL`, no draw).
+
+| Trace | Seed | Scene | Policy | Streak (challenge, mask) | Outcomes | Future Sight lines ("took the FUTURE SIGHT") | King's Rock holders (party; active at some menu) | Menus compared (RNG + driver-set) | Menus followed | Gameplay verdict | Sound diffs | Wall (s) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| t11234-off-ws-s21-5b | 11234 | off | ws | 21 (3, 1) | w w w w w | 1 (b5, foe Xatu on Blastoise) | none (Shell Bells only) | 138 (117+21) | 285 | identical | 0 | 400 |
+| t11275-off-ws-s21-5b | 11275 | off | ws | 21 (3, 1) | w w w w l | 1 (b3, foe Xatu) | foe Crobat, player Breloom: both active | 89 (77+12) | 208 | identical | 0 | 317 |
+| t11258-off-ws-s21-3b | 11258 | off | ws | 21 (3, 1) | w w l | 3 (b2, foe Xatu, Exeggutor / Venusaur) | none | 189 (186+3) | 375 | identical | **2** | 469 |
+| t11713-off-ws-s21-5b | 11713 | off | ws | 21 (3, 1) | w w w w w | 3 (b2, foe Xatu x3 incl. Wish turns) | foe Aerodactyl, foe Breloom (active) | 84 (77+7) | 199 | identical | 0 | 358 |
+| t11722-off-ws-s21-5b | 11722 | off | ws | 21 (3, 1) | w w w w w | 1 (b5, foe Xatu on Flareon) | foe + player Aerodactyl (active) | 78 (70+8) | 207 | identical | 0 | 329 |
+| t11104-off-ws-s28-3b | 11104 | off | ws | 28 (4, 7) | w w l | 1 (b1, foe Whiscash) | player Dodrio (active) | 59 (54+5) | 146 | identical | 0 | 229 |
+| t11901-off-full-s28-4b | 11901 | off | full | 28 (4, 7) | l | 0 | none | 23 (21+2) | 69 | identical | 0 | 117 |
+| t12101-off-full-s21-4b | 12101 | off | full | 21 (3, 1) | l | 0 | - | 30 (28+2) | 77 | identical | 0 | 113 |
+| t12102-off-cf-s28-3b | 12102 | off | cf | 28 (4, 7) | l | 0 | - | 67 (66+1) | 130 | identical | 0 | 175 |
+| t11002-off-ws-s14-7b | 11002 | off | ws | 14 (2, 1) | w w w w w l | 0 | none | 114 (104+10) | 280 | identical | 0 | 381 |
+| t11009-off-ws-s14-7b | 11009 | off | ws | 14 (2, 1; b7 = Factory Head, mask 7) | w w w w w w w | 0 | none | 85 (77+8) | 221 | identical | 0 | 386 |
+| t11510-on-ws-s28-4b | 11510 | on | ws | 28 (4, 7) | w w w w | 2 (b3, foe Whiscash on Salamence, which fainted) | none | 122 (113+9) | 262 | identical | 0 | 693 |
+| t11564-on-ws-s28-3b | 11564 | on | ws | 28 (4, 7) | w w l | 1 (b2, foe Whiscash) | none | 34 (30+4) | 104 | identical | 0 | 361 |
+| t11911-on-ws-s21-4b | 11911 | on | ws | 21 (3, 1) | w w l | 0 | none | 74 (67+7) | 164 | identical | 0 | 445 |
+| t11951-on-cf-s14-3b | 11951 | on | cf | 14 (2, 1) | w w w | 0 | foe Hitmonchan (active) | 78 (72+6) | 167 | identical | 0 | 482 |
+
+Menus compared = action menus (both parties incl. bench, moves, PP, items, status, stat stages, RNG at the turn's start); menus followed = every menu the ROM driver followed to `engine-trace-end`
+(draft, swap, GO ON, battle). Wall = engine + ROM + compare of the run. "Menus compared (RNG + driver-set)": RNG compared / set by the driver on a battle's first turn.
+
+## Findings
+
+- **Gameplay: no difference.** 15 traces (OFF 11, ON 4; winning-swap 11, full 2, coverage-fight 2), 55 battles (46 won, 9 lost), **1,264 action menus identical** (RNG compared at 1,159, set by the driver at
+  105), 2,894 menus followed to the end, no ROM desync, no driver stop. Mask 1 (challenges 2 and 3): 10 traces; mask 7 (challenge 4): 5 traces, plus the Factory Head (mask 7) in t11009 b7, which that game won.
+  70 ROM party records were unreadable at a menu (mid-encryption reader artifact, the README's note; their species / item / moves / PP skipped at that menu only).
+- **The new rule itself was not exercised by any whole game.** What rhd1 / rhd2 change needs a King's Rock holder as the *first action of a turn* using a move that deals no damage (Detect, a
+  status move) at a target whose special-status damage flag is stale from a Future Sight hit the turn before. In the 8 Future Sight games the first actor after each hit (read from `.lines.txt`: Heracross,
+  Exeggutor, Ludicolo, Exploud, Metagross, Xatu, Golem, Nidoking, Fearow, Electabuzz, ...) was never a King's Rock holder (t11713 / t11722 had foe holders, active in other turns). A second hunt (`hunt/krhunt2.py`, OFF ws streak 21,
+  seeds 12001-12061, 5 battles, first actor after a hit checked against the party's King's Rock species) found 6 Future Sight hits with a next first actor and none a holder. So this check **neither confirms
+  nor contradicts** rhd1 / rhd2 on whole games: their proof stays the ROM labs and round replays of those steps. It shows that nothing around the change (mask 1 / 7 turns, the
+  precheck scratch, Scene ON status moves in 4 traces, a Future Sight turn in 8 games) broke an ordinary battle's RNG chain: the RNG at every later menu is the ROM's.
+- **Tool bug found and fixed** (above): `engineStates.mjs` dropped `startStreak` / `level` / `openLevel`.
+- Sound / picture: only the known classes (content and timing stretches, 0 identical, as fcs1-fcs5; ON t11564 1,900 picture differences, its animations). **Sound
+  differences: 2 in 15 runs**, both in t11258 b2: the ROM ducks MUS_VS_TRAINER in the `battle.fight` stretch (ROM frame 39495) where ours does it in the following `battle.party` stretch (engine frame 38735): the same
+  duck on the other side of a fight -> party menu change in a battle that holds a long Future Sight turn string; not looked at further (presentation timing around a menu, no gameplay effect). Sound gaps 74.7-94.9 % within 1 frame, 0.3-5.9 % off by 6+ per run (small traces vary most).
+- Not covered: a King's Rock holder acting first after a Future Sight hit (needs a targeted hunt or a catcher on a mechanic-lab start); mask 7 beyond 3 battles (the winning-swap policy mostly loses to challenge-4 teams: 11510 won 4, the others lost in 1-3); Doom Desire; Shell Bell with Future Sight (no draw).
+
+## Evidence (fcs6)
+
+- `.integration/evidence/fcs6/`: `traces/` (the 15 traces, json + lines.txt; t11241 / t11296 were made, checked and not run), `catcher1/` (the two false "DIFFERENT" runs before the tool fix, kept as the evidence of it), `catcher2..5/` (reports, summary.md; the 15 valid runs),
+  `scan/` (A..F), `hunt/` (`krhunt.sh`, `krhunt2.py` logs, candidate games), `st/`, `collect.py` / `fsnext.py` (helpers, not committed), `game/` (the pinned export), `run1..5.log`.
+- Step times: 16:26-17:40 UTC.
