@@ -47,3 +47,13 @@ describe("tbd5: hidden holder's Leftovers print after Earthquake's own miss", ()
     expect(rows[heal]!.start - rows[heal - 1]!.start).toBe(133);
   });
 });
+
+describe("tbd5: Dive charge print after a foe's Rest + Chesto Berry cure (Scene OFF)", () => {
+  it("tbd4-rest-dive-off: berry message -> the charge print is the ROM's 174 rows", { timeout: 240_000 }, () => {
+    const rows = messageStarts("tbd4-rest-dive-off", "off");
+    const berry = rows.findIndex((row) => /Chesto|woke|cured/i.test(row.text));
+    expect(berry).toBeGreaterThan(0);
+    expect(rows[berry + 1]!.text).toMatch(/hid/i);
+    expect(rows[berry + 1]!.start - rows[berry]!.start).toBe(174);
+  });
+});

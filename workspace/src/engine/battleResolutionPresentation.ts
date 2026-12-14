@@ -6958,14 +6958,15 @@ function leechDrainFollowsIcon(events: readonly BattleKernelSemanticEvent[], ico
   }
   return false;
 }
-function berryCureSlpIconFrames(events: readonly BattleKernelSemanticEvent[], iconIndex: number): number {
+function berryCureSlpIconFrames(events: readonly BattleKernelSemanticEvent[], iconIndex: number, sceneOff: boolean): number {
   let next = iconIndex + 1;
   while (events[next]?.payload.kind === "set-battler-item") next += 1;
   const event = events[next];
   if (leechDrainFollowsIcon(events, iconIndex)) return BERRY_CURE_SLP_ICON_BEFORE_LEECH_DRAIN_FRAMES;
   const used = event?.provenance?.instructionExecution;
   const icon = events[iconIndex]!.provenance?.instructionExecution;
-  if (event?.payload.kind !== "message" || event.payload.messageId !== "STRINGID_USEDMOVE" || used === undefined || icon === undefined || used >= icon) return BERRY_CURE_SLP_ICON_FRAMES;
+  // tbd5 (lab tbd4-rest-dive-off): Scene OFF's charge-turn empty box is the next action's used print here too (icon -> box 17 rows, the engine's fixed 12 opened it 5 early).
+  if (event?.payload.kind !== "message" || (event.payload.messageId !== "STRINGID_USEDMOVE" && !(sceneOff && isChargeTurnOpener(event))) || used === undefined || icon === undefined || used >= icon) return BERRY_CURE_SLP_ICON_FRAMES;
   return 1 + 1 + ACTION_TRANSITION_ROWS + BERRY_CURE_SLP_ICON_NEXT_USED_PRINT_U_EXTRA_ROWS + used;
 }
 function moveInflictedStatusIconTiming(events: readonly BattleKernelSemanticEvent[], iconIndex: number, sceneOff: boolean) {
@@ -6976,7 +6977,7 @@ function moveInflictedStatusIconTiming(events: readonly BattleKernelSemanticEven
   if (
     events[iconIndex]!.provenance?.sourceLabel === BERRY_CURE_SLP_SCRIPT
     && events[iconIndex - 1]?.payload.kind === "message" && events[iconIndex - 1]!.provenance?.sourceLabel === BERRY_CURE_SLP_SCRIPT
-  ) return Object.freeze({ minimumFrames: berryCureSlpIconFrames(events, iconIndex) } as const);
+  ) return Object.freeze({ minimumFrames: berryCureSlpIconFrames(events, iconIndex, sceneOff) } as const);
   const moveInflicted = events[iconIndex]!.provenance?.sourceLabel === "BattleScript_UpdateEffectStatusIconRet"
     && events[iconIndex - 1]?.payload.kind === "message" && isMoveInflictedStatusIconScript(events[iconIndex - 1]);
   if (!moveInflicted) return null;
