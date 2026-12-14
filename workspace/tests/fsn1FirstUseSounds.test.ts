@@ -215,6 +215,32 @@ describe("fsn1: BattleSoundNeeds names the coming battle", () => {
     expect(needs.update(session.state)).toBe(false);
   });
 
+  it("bgo1: the battle music alone from the walk to the Battle Room, seconds before the transition starts it (the parties come after it)", () => {
+    const session = new FactorySession({ battleScene: "on", gameplaySeed: 4 });
+    const player = new RandomPlayer(new Rng(4), new ActionLog(false), "winning");
+    const events: SoundEvent[] = [];
+    session.attachSoundSink({ push: (event) => events.push(event) });
+    const needs = new BattleSoundNeeds();
+    let musicOnly = 0;
+    let parties = 0;
+    let battleBgm = 0;
+    for (let frame = 1; frame <= 12000 && (battleBgm === 0 || parties === 0); frame += 1) {
+      session.tick(player.decide(session.state), frame);
+      if (needs.update(session.state)) {
+        if (needs.current!.mons.length === 0 && musicOnly === 0) musicOnly = frame;
+        if (needs.current!.mons.length > 0 && parties === 0) parties = frame;
+      }
+      if (battleBgm === 0 && events.some((event) => event.frame === frame && event.kind === "bgm" && event.id === 476)) battleBgm = frame;
+    }
+    expect(musicOnly).toBeGreaterThan(0);
+    expect(battleBgm).toBeGreaterThan(0);
+    // Seed 4: the walk asks for the music at frame 232, the transition starts it at 710, the rules name the parties at 881. Before bgo1 the
+    // first request was that one at 881, about 3 s after the music should have started, so the music always joined late.
+    expect(battleBgm - musicOnly).toBeGreaterThan(240);
+    expect(parties).toBeGreaterThan(battleBgm);
+    expect(needs.current!.bgm).toBe(476);
+  });
+
   it("adds a move the presentation names that no party member knows (a called move), and says Scene OFF", () => {
     const rules = { phase: "battleActive", playerKernelParty: [{ species: 25, ability: 9, moves: [118] }], currentOpponent: { rentalRecords: [{ member: { species: 8, ability: 67, moves: [44] } }] } };
     const state = (presentation: unknown, scene = "on", phase = "battleActive") =>
@@ -253,20 +279,19 @@ const PLAYTEST_BATTLE_2: BattleSoundRequest = {
 };
 
 describe("fsn1: the player fetches a battle request ahead", () => {
-  it("cries, each side's own move pans, the common battle SEs, and the battle music last", async () => {
+  it("the battle music first (bgo1), then cries, each side's own move pans and the common battle SEs", async () => {
     const h = harness();
     await flush();
     const startup = h.fetched.length;
     h.player.prefetch({ scene: "on", bgm: 476, calledMoves: [], mons: [{ side: 0, species: 159, ability: 0, moves: [44] }, { side: 1, species: 8, ability: 0, moves: [44] }] });
     await flush();
     const files = h.fetched.slice(startup);
-    expect(files.slice(0, 2)).toEqual(["cry-159.ogg", "cry-008.ogg"]);
+    expect(files.slice(0, 3)).toEqual(["bgm-476.ogg", "cry-159.ogg", "cry-008.ogg"]);
     // Bite plays SE_M_BITE at the target's pan: 63 when the player bites, -63 when the foe does.
     expect(files).toContain("se-161-panp63.ogg");
     expect(files).toContain("se-161-panm63.ogg");
     expect(files.filter((file) => file.startsWith("se-161-"))).toHaveLength(2);
     for (const file of ["se-013-panm64.ogg", "se-016-panp63.ogg", "se-239-panp64.ogg", "se-245-panm64.ogg", "se-102-panp63.ogg", "se-148-panm63.ogg"]) expect(files).toContain(file);
-    expect(files.at(-1)).toBe("bgm-476.ogg");
     expect(new Set(files).size).toBe(files.length);
     expect(h.player.stats().battlePrefetched).toBe(files.length);
     expect(h.player.stats().prefetched).toBe(startup + files.length);
