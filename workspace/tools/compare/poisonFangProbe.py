@@ -128,6 +128,8 @@ def main() -> None:
         ("gGreenStarSpriteTemplate", "gHealingBlueStarSpriteTemplate") if MOVE_ID == 234 else
         ("gBulletSeedSpriteTemplate",) if MOVE_ID == 331 else
         ("gSmallWaterOrbSpriteTemplate",) if MOVE_ID == 346 else
+        ("gSmallBubblePairSpriteTemplate", "gWaterHitSplatSpriteTemplate", "gSmallDriftingBubblesSpriteTemplate", "gHorizontalLungeSpriteTemplate") if MOVE_ID == 127 else
+        ("gTwisterLeafSpriteTemplate", "gTwisterRockSpriteTemplate", "gBasicHitSplatSpriteTemplate", "gRandomPosHitSplatSpriteTemplate") if MOVE_ID == 239 else
         ("gFangSpriteTemplate", "gPoisonBubbleSpriteTemplate"))
     templates = {name: oracle.symbols[name] for name in template_names}
     task_names = ("AnimTask_ShakeMon", "AnimTask_ShakeMon_Step",
@@ -216,7 +218,7 @@ def main() -> None:
             base = sprites + slot * 0x44
             if oracle.read_u8(base+0x3e) & 1:
                 item = sprite(slot)
-                if item["template"] in templates.values(): active.append(item)
+                if item["template"] in templates.values() or MOVE_ID in (127, 239): active.append(item)
         rgb = oracle.screen_rgb()
         (RGB_DIR / f"{frame:05d}.rgb").write_bytes(rgb)
         rows.append({"frame":frame,"sha256":hashlib.sha256(rgb).hexdigest(),

@@ -501,6 +501,12 @@ const WATER_SPORT_OPS: readonly TimedOp[] = [
   { op: "playsewithpan", frame: 100, id: 163, pan: -64 },
   { op: "panse", frame: 146, id: 163, pan: -64, target: 63, inc: 2, wait: 0 },
 ];
+/** mtr20: Waterfall (127): eight SE_M_CRABHAMMER on the attacker's pan six rows apart, then SE_M_WATERFALL on the target's pan, from the ROM labs mvs1-waterfall-{player,opp}-on (82 + 6k / 170; opp +4), the same frames for both sides (engine frame = ROM frame - 63). */
+const MOVE_WATERFALL = 127;
+const WATERFALL_OPS: readonly TimedOp[] = [
+  ...Array.from({ length: 8 }, (_, k): TimedOp => ({ op: "playsewithpan", frame: 19 + 6 * k, id: 142, pan: -64 })),
+  { op: "playsewithpan", frame: 107, id: 216, pan: 63 },
+];
 export interface VariantInputs {
   readonly picY?: (battler: 0 | 1) => number;
   /** powderSnowLastParticleAge of the live attacker / target (computed where the animation modules may be read: battleResolutionPresentationRender.ts). */
@@ -532,6 +538,7 @@ export function variantOf(move: number, turn: number, attackerSide: 0 | 1, { pic
   if (move === MOVE_VOLT_TACKLE) return VOLT_TACKLE_OPS[attackerSide]!;
   if (move === MOVE_BULLET_SEED) return BULLET_SEED_OPS[attackerSide]!;
   if (move === MOVE_WATER_SPORT) return WATER_SPORT_OPS;
+  if (move === MOVE_WATERFALL) return WATERFALL_OPS;
   if (move === MOVE_POWDER_SNOW) return powderSnowOpsFor(attackerSide, powderSnowLast);
   if (move === MOVE_WEATHER_BALL) return weatherBallOps(attackerSide, weatherBallBlend, weatherBallKind);
   if (move === MOVE_LOCK_ON) return LOCK_ON_OPS;

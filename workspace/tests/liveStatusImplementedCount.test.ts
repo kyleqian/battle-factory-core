@@ -113,9 +113,9 @@ describe("animation-integration live status count", () => {
     expect(status.faithfulTimingCount).toBe(timing.length);
     expect(timing.map((entry) => entry.id).sort((a, b) => a - b)).toEqual([...LIVE_FAITHFUL_TIMING_MOVE_ANIMATION_IDS].sort((a, b) => a - b));
     const outsideRandom = Object.keys(status.outsideCatalogueFaithfulRandomBodies); // mtr3: Morning Sun 234, a Random2 body outside the 276: faithful random, not implementedCount
-    expect(outsideRandom).toEqual(["MOVE_MORNING_SUN", "MOVE_BULLET_SEED", "MOVE_WATER_SPORT"]);
+    expect(outsideRandom).toEqual(["MOVE_MORNING_SUN", "MOVE_BULLET_SEED", "MOVE_WATER_SPORT", "MOVE_WATERFALL"]);
     const additional = new Set([...Object.keys(status.additionalRequiredBodies), ...Object.keys(status.outsideCatalogueLiveBodies), ...outsideRandom]);
-    expect(additional.size).toBe(56);
+    expect(additional.size).toBe(57);
     expect(accepted.has("MOVE_STRUGGLE")).toBe(false); // outside the catalogue: never one of the 276
     const buckets = {
       exact: (status.implementedAdapters as { move: string }[]).map((entry) => entry.move).filter((move) => !additional.has(move)),

@@ -501,6 +501,17 @@ describe("ROM labs: ours equals the ROM's SE rows", () => {
       expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
     });
   }
+  // mtr20: Waterfall: eight SE_M_CRABHAMMER on the attacker's pan, then SE_M_WATERFALL on the target's, from the script, through the live adapter only.
+  for (const side of ["player", "opp"] as const) {
+    it(`mvs1-waterfall-${side}-on: the Waterfall script SEs on the ROM's frames and pans`, () => {
+      const rom = fixture(`mvs1-waterfall-${side}-on`);
+      const romRows = seRows(rom.events, [142, 216]);
+      expect(romRows).toHaveLength(9);
+      const ours = seRows(ourLab(rom).events, [142, 216]);
+      expect(rowsOf(ours)).toEqual(rowsOf(romRows));
+      expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
+    });
+  }
   // mtr19: Water Sport: three SE_M_SURF on the attacker's pan, then the swept fourth, from the script, through the live adapter only.
   for (const side of ["player", "opp"] as const) {
     it(`mvs1-watersport-${side}-on: the Water Sport script SEs on the ROM's frames and pans`, () => {

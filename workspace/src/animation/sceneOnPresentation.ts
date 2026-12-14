@@ -898,6 +898,7 @@ import { splashAtAge, type SplashState } from "./splash.ts";
 import { voltTackleAtAge, type VoltTackleState } from "./volttackle.ts";
 import { powderSnowAtAge, type PowderSnowState } from "./powderSnow.ts";
 import { bulletSeedAtRow, type BulletSeedState } from "./bulletSeed.ts";
+import { waterfallAtRow, type WaterfallState } from "./waterfall.ts";
 import { waterSportAtRow, type WaterSportOrb } from "./waterSport.ts";
 import { weatherBallAtAge, type WeatherBallKind, type WeatherBallState } from "./weatherBall.ts";
 import { aeroblastAtAge, type AeroblastState } from "./aeroblast.ts";
@@ -4672,6 +4673,19 @@ export interface SceneOnWaterSportConfig {
   readonly dropletWords: readonly number[];
 }
 
+/** mtr20: Waterfall (127), a METRONOME-only Random2 body (D3 faithful-random: nine groups of two drifting bubbles, two presentation-host words each). */
+export interface SceneOnWaterfallConfig {
+  readonly move: "WATERFALL";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+  /** The attacker's and target's `GetBattlerSpriteCoord(X_2 / Y_PIC_OFFSET)` points. */
+  readonly spritePoint: Readonly<{ x: number; y: number }>;
+  readonly targetPoint: Readonly<{ x: number; y: number }>;
+  /** The 36 presentation-host Random2 words (two per drifting bubble), in creation order. */
+  readonly driftWords: readonly number[];
+}
+
 /** wbl1: Weather Ball (311), a METRONOME-only body made live; the body is the one AnimTask_GetWeather picks from the request's weather. */
 export interface SceneOnWeatherBallConfig {
   readonly move: "WEATHER_BALL";
@@ -5121,6 +5135,7 @@ export type SceneOnMoveConfig =
   | SceneOnVoltTackleConfig
   | SceneOnPowderSnowConfig
   | SceneOnBulletSeedConfig
+  | SceneOnWaterfallConfig
   | SceneOnWaterSportConfig
   | SceneOnWeatherBallConfig
   | SceneOnAeroblastConfig
@@ -6847,6 +6862,23 @@ export function sceneOnWaterSportView(state: SceneOnMovePresentationState): Scen
   };
 }
 
+export interface SceneOnWaterfallView extends WaterfallState {
+  readonly age: number;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+}
+
+export function sceneOnWaterfallView(state: SceneOnMovePresentationState): SceneOnWaterfallView {
+  if (state.config.move !== "WATERFALL") throw new Error(`expected WATERFALL presentation, got ${state.config.move}`);
+  return {
+    age: state.age, attacker: state.config.attacker, target: state.config.target,
+    ...waterfallAtRow(state.age, {
+      attackerSide: state.config.attacker.geometry.side, attackerPoint: state.config.spritePoint, targetPoint: state.config.targetPoint,
+      attackerSubpriority: state.config.attacker.geometry.side === "player" ? 30 : 40, words: state.config.driftWords,
+    }),
+  };
+}
+
 export interface SceneOnWeatherBallView extends WeatherBallState {
   readonly age: number;
   readonly weather: number;
@@ -7822,6 +7854,7 @@ export function createSceneOnMovePresentation<
   | SceneOnVoltTackleConfig
   | SceneOnPowderSnowConfig
   | SceneOnBulletSeedConfig
+  | SceneOnWaterfallConfig
   | SceneOnWaterSportConfig
   | SceneOnWeatherBallConfig
   | SceneOnAeroblastConfig

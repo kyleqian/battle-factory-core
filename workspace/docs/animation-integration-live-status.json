@@ -4713,6 +4713,14 @@
       "outsideCatalogue": true,
       "requiredBy": "none: a METRONOME-only body made live (docs/aud251-s11-scoreboard-refresh.md mtr19); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
       "note": "Live adapter outside the historical 276 accepted catalogue moves with a Random2 plan (91 droplets, three words each: the scatter x / y and the arc height): in faithfulRandomAdapters / faithfulRandomCount, never in implementedAdapters / LIVE_MOVE_ANIMATION_IDS / implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
+    },
+    "MOVE_WATERFALL": {
+      "id": 127,
+      "required": false,
+      "state": "live-faithful-random",
+      "outsideCatalogue": true,
+      "requiredBy": "none: a METRONOME-only body made live (docs/aud251-s11-scoreboard-refresh.md mtr20); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
+      "note": "Live adapter outside the historical 276 accepted catalogue moves with a Random2 plan (nine groups of two drifting bubbles, two words each: the bubbles' x speed and y drift): in faithfulRandomAdapters / faithfulRandomCount, never in implementedAdapters / LIVE_MOVE_ANIMATION_IDS / implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
     }
   },
   "generalAnimations": {
@@ -4824,7 +4832,7 @@
   "implementedCount": 289,
   "playableExactCount": 0,
   "claimBoundary": "Implemented means the ordinary queue renders a current-field body and resumes. It does not grant whole-battle timing or arbitrary-history framebuffer exactness.",
-  "faithfulRandomCount": 16,
+  "faithfulRandomCount": 17,
   "faithfulRandomAdapters": [
     {
       "id": 24,
@@ -5010,6 +5018,16 @@
       "provenance": "pinned",
       "pinnedProofs": [
         "tools/integration/fixtures/mtr19-watersport-live-receipt.json"
+      ],
+      "surrogateRoutes": []
+    },
+    {
+      "id": 127,
+      "move": "MOVE_WATERFALL",
+      "policy": "presentation-rng.v1.frame-step.no-lag.battle-stride-2^20",
+      "provenance": "pinned",
+      "pinnedProofs": [
+        "tools/integration/fixtures/mtr20-waterfall-live-receipt.json"
       ],
       "surrogateRoutes": []
     }

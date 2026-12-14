@@ -36,6 +36,9 @@ export const LIVE_MOVE_RANDOM2_PLANS: Readonly<Record<number, readonly Presentat
   // Move_BULLET_SEED (mtr19): ten AnimBulletSeed sprites, one per 7 logic frames from 25 (the 21st tick after each creation: Step1), two words each
   // (data[6] from the first & 7, data[7] from the second % 0xA0; battle_anim_effects_2.c AnimBulletSeed_Step1); no lag rows in the window, ROM-measured.
   331: Object.freeze(Array.from({ length: 10 }, (_, k) => Object.freeze({ ageOffset: 25 + 7 * k, count: 2 }))),
+  // Move_WATERFALL (mtr20): RisingWaterHitEffect's nine groups, one per 4 logic frames from 108, each two AnimSmallDriftingBubbles of two words (data[1] from the
+  // first & 0xFF | 0x100, data[2] from the second & 0x1FF, folded; battle_anim_water.c); no lag rows in the window, ROM-measured.
+  127: Object.freeze(Array.from({ length: 9 }, (_, g) => Object.freeze({ ageOffset: 108 + 4 * g, count: 4 }))),
   // Move_WATER_SPORT (mtr19): 91 AnimWaterSportDroplet, one per 2 logic frames from 22 (the 17th callback after each creation draws), three words each
   // (x scatter & 0x1F, y scatter & 0x1F, arc height & 7; battle_anim_water.c AnimWaterSportDroplet); the task's phases never depend on the words,
   // so both sides share the plan (RAM-measured, waterSport.ts waterSportDrawFrames).
