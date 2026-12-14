@@ -1071,11 +1071,13 @@ function livePowderSnowDuration(field: BattleResolutionDisplayedField | undefine
   return powderSnowWindowRows(liveBattlerAnchors(side, art).picOffsetPoint, liveBattlerAnchors(side === "player" ? "opponent" : "player", art).picOffsetPoint, side === "player" ? 1 : -1);
 }
 
-/** wbl1: Weather Ball's window rows follow the rising ball's death row, which the attacker's pic Y moves (ROM labs wbl1). Without a field: the Onix / Surskit fixtures (165 / 142 Normal, 204 / 181 Fire). */
+/** Player-attacker / opponent-attacker window rows of the fixture Surskit / Onix pair, per weather body. */
+const WEATHER_BALL_FIXTURE_ROWS: Readonly<Partial<Record<string, readonly [number, number]>>> = { none: [165, 142], sun: [204, 181], rain: [181, 158] };
+/** wbl1: Weather Ball's window rows follow the rising ball's death row, which the attacker's pic Y moves (ROM labs wbl1). Without a field: the Onix / Surskit fixtures (165 / 142 Normal, 204 / 181 Fire, 181 / 159 Water). */
 function liveWeatherBallDuration(request: BattleMoveAnimationRequest, field: BattleResolutionDisplayedField | undefined): number | null {
   if (!weatherBallImplemented(battleAnimWeatherOf(request.weather))) return null;
   const side = request.attacker === 0 ? "player" : "opponent";
-  if (field === undefined) return battleAnimWeatherOf(request.weather) === "sun" ? (side === "player" ? 204 : 181) : side === "player" ? 165 : 142;
+  if (field === undefined) return WEATHER_BALL_FIXTURE_ROWS[battleAnimWeatherOf(request.weather)]![side === "player" ? 0 : 1];
   return weatherBallWindowRows(liveBattlerAnchors(side, createBattleCommandFieldArtView(field)).picOffsetPoint, side === "player" ? 1 : -1, battleAnimWeatherOf(request.weather));
 }
 

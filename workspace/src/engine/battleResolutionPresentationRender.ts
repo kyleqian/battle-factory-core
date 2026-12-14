@@ -1646,7 +1646,7 @@ function liveMoveEndSeWaitRowsOf(
   const inputs = moveSourceFieldInputs(request, field);
   const ops = variantOf(request.moveId, request.turn, request.attacker === 0 ? 0 : 1, {
     picY: inputs.picOffsetY, topY: inputs.topY, rolloutCounter: request.rolloutCounter, damage: request.damage,
-    attackerElevation: inputs.attackerElevation, attackerHpQuarter: inputs.attackerHpQuarter, powderSnowLast: inputs.powderSnowLast, weatherBallBlend: inputs.weatherBallBlend, weatherBallFire: inputs.weatherBallFire,
+    attackerElevation: inputs.attackerElevation, attackerHpQuarter: inputs.attackerHpQuarter, powderSnowLast: inputs.powderSnowLast, weatherBallBlend: inputs.weatherBallBlend, weatherBallKind: inputs.weatherBallKind,
   });
   const context = { attackerSide: request.attacker === 0 ? "player" : "opponent", targetSide: request.target === 0 ? "player" : "opponent" } as const;
   return cmdEndSeWaitRows(liveMoveIdleLeadRows(request, field) + live, animScriptSeStopRow(ops, context));
@@ -1814,7 +1814,7 @@ export function presentedMoveDurationOnSoundClock(state: BattleResolutionPresent
  */
 export function liveMoveSourceAge(
   state: BattleResolutionPresentationState,
-): Readonly<{ request: BattleMoveAnimationRequest; age: number; lastAge: number; attackerSpecies: number; attackerElevation: number; attackerHpQuarter: number; powderSnowLast: number | undefined; weatherBallBlend: number | undefined; weatherBallFire: boolean; picOffsetY: (battler: 0 | 1) => number; topY: (battler: 0 | 1) => number; singBodyRows: () => number | null; swapInRows: number }> | null {
+): Readonly<{ request: BattleMoveAnimationRequest; age: number; lastAge: number; attackerSpecies: number; attackerElevation: number; attackerHpQuarter: number; powderSnowLast: number | undefined; weatherBallBlend: number | undefined; weatherBallKind: string; picOffsetY: (battler: 0 | 1) => number; topY: (battler: 0 | 1) => number; singBodyRows: () => number | null; swapInRows: number }> | null {
   const segment = state.segments[state.segmentIndex];
   const command = segment?.commands[state.commandIndex];
   if (command === undefined || command.type !== "move-animation" || command.animation === undefined) return null;
@@ -1845,7 +1845,7 @@ export function liveMoveSourceAge(
 
 /** The live battler geometry the sound timing table's variants read (picY / topY grids, elevation, Water Spout's HP quarter) and the attacker's species. */
 function moveSourceFieldInputs(request: BattleMoveAnimationRequest, field: BattleResolutionDisplayedField): Readonly<{
-  attackerSpecies: number; attackerElevation: number; attackerHpQuarter: number; powderSnowLast: number | undefined; weatherBallBlend: number | undefined; weatherBallFire: boolean; picOffsetY: (battler: 0 | 1) => number; topY: (battler: 0 | 1) => number;
+  attackerSpecies: number; attackerElevation: number; attackerHpQuarter: number; powderSnowLast: number | undefined; weatherBallBlend: number | undefined; weatherBallKind: string; picOffsetY: (battler: 0 | 1) => number; topY: (battler: 0 | 1) => number;
 }> {
   // aud242l: BATTLER_COORD_Y_PIC_OFFSET (GetBattlerSpriteFinal_Y(..., TRUE)) of the live battler, read only by the pic-dependent sprite lifetimes of the sound timing table.
   const picOffsetY = (battler: 0 | 1): number => liveBattlerAnchors(battler === 0 ? "player" : "opponent", createBattleCommandFieldArtView(field)).picOffsetPoint.y;
@@ -1866,8 +1866,8 @@ function moveSourceFieldInputs(request: BattleMoveAnimationRequest, field: Battl
     : undefined;
   // wbl1: Weather Ball's SE_M_DETECT / hit SEs follow the rising ball's death row (the attacker's pic Y moves it).
   const weatherBallBlend = request.moveId === 311 ? weatherBallBlendAge({ x: request.attacker === 0 ? 72 : 176, y: picOffsetY(request.attacker) }, request.attacker === 0 ? 1 : -1) : undefined;
-  const weatherBallFire = request.moveId === 311 && battleAnimWeatherOf(request.weather) === "sun";
-  return { attackerSpecies: attackerMon.species, attackerElevation, attackerHpQuarter, powderSnowLast, weatherBallBlend, weatherBallFire, picOffsetY, topY };
+  const weatherBallKind = request.moveId === 311 ? battleAnimWeatherOf(request.weather) : "none";
+  return { attackerSpecies: attackerMon.species, attackerElevation, attackerHpQuarter, powderSnowLast, weatherBallBlend, weatherBallKind, picOffsetY, topY };
 }
 
 /**

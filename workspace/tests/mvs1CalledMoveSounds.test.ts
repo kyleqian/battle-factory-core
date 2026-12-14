@@ -578,6 +578,17 @@ describe("ROM labs: ours equals the ROM's SE rows", () => {
       expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
     });
   }
+  // wbl2: Weather Ball (Water body, turn 2 under the rain a Rain Dance set): SE_M_SWAGGER, SE_M_DETECT, three SE_M_CRABHAMMER drops and SE_M_GIGA_DRAIN on the target, through the live adapter only.
+  for (const side of ["player", "opp"] as const) {
+    it(`mvs1-weatherballwater-${side}-on: the Weather Ball Water script SEs on the ROM's frames and pans`, () => {
+      const rom = fixture(`mvs1-weatherballwater-${side}-on`);
+      const romRows = seRows(rom.events, [193, 209, 142, 199]).slice(-6);
+      expect(romRows.map((e) => e.id)).toEqual([193, 209, 142, 142, 142, 199]);
+      const ours = seRows(ourLab(rom).events, [193, 209, 142, 199]).slice(-6);
+      expect(rowsOf(ours)).toEqual(rowsOf(romRows));
+      expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
+    });
+  }
   // mtr15: Charge: SE_M_CHARGE x11 and SE_M_THUNDERBOLT2 on the attacker from the script, through the live adapter only.
   for (const side of ["player", "opp"] as const) {
     it(`mvs1-charge-${side}-on: the Charge script SEs on the ROM's frames and pans`, () => {
