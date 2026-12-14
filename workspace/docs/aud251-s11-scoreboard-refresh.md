@@ -351,3 +351,33 @@ PAPERCUT: a script whose length depends on pic Y (Powder Snow: the snowballs lea
 PAPERCUT: a generated mvs1 surrounding lab where the foe's follow-up move reuses an SE id (Seismic Toss reuses 137) makes the `mvs1` test's row count too long; slice to the move's own rows.
 
 mtr18 acceptance: `npm run typecheck` clean (after the last src commit `8890ac720`); score9 `mtr18` (both scenes, 23 corpora, 46 cells, commit `8a778672d`, src identical to `511ebae40`) against `wfb2m`: 0 missing / 0 extra, every cell +0 mass and +0 exact; a one-corpus spot check `mtr18b` (t2p, both scenes) on `8890ac720` equals the base (ON 306 / 57 / 0, OFF 63 / 4 / 0). `tests/ldt1DeferredData.test.ts` 7 / 7. Importer set (8 src files + `tests/liveShadowRows.test.ts`, 44 batches): 24 of 44 batches done inside the cap, all pass except batch-00's stale `animationBoundaryRatchet` failure from before `8890ac720` (re-run: 3 / 3 pass); batches 24-43 and `npm run test:gate` not run (the 210-minute cap).
+
+## wbl1 (2026-12-14, integration lane, base `bd0a26be1`): Weather Ball 311, weather threaded into the live request, Normal and Fire bodies live; Water, Sandstorm and Ice not started
+
+Order given: (1) thread the battle's weather into the live move-animation request (read-only); (2) one commit per Weather Ball body (Normal / Fire / Water / Sandstorm / Ice, chosen by `AnimTask_GetWeather`), each with its dense proof, direct sound labs and surrounding lab.
+
+Mechanism (`f798d086d`): `AnimTask_GetWeather` reads `gWeatherMoveAnim`, bytes 12-13 of the controller's MOVE_ANIMATION buffer = `gBattleWeather` when `WEATHER_HAS_EFFECT2` (Cloud Nine / Air Lock zero it). The `BattleMoveAnimationRequest` now carries `weather` (the hit-chain opcode passes the 7th argument; `battleAnimWeatherOf` maps it to none / sun / rain / sandstorm / hail in the script's own match order sun, rain, sandstorm, hail). Nothing in rules, damage, RNG or event order changed. `tests/battleScriptWeatherBallOpcode.test.ts` (23 tests) pins rain / sun / sandstorm / hail / none, permanent vs temporary bits and the two suppressing abilities.
+
+| body | commit (tree) | dense rows (both orientations, two fresh runs, 0 px) | script SEs | surrounding lab (the move, then the other side's Tackle) |
+|---|---|---|---|---|
+| Normal (no weather) | `8776c2666` (`ee6faf9b3`) | 165 / 142 | SE_M_SWAGGER, SE_M_DETECT, SE_M_MEGA_KICK2: `mvs1-weatherballnormal-{player,opp}-on` ROM == engine | every SE row and print +0 |
+| Fire (sun) | `5d9143929` (`f2da0c4e1`) | 204 / 181 | SE_M_SWAGGER, SE_M_DETECT, SE_M_FLAME_WHEEL x3, SE_M_FLAME_WHEEL2: `mvs1-weatherballfire-{player,opp}-on` (turn 2 under a real Sunny Day) ROM == engine | every SE row and print +0 (13 / 15 SE rows, 7 / 9 prints; ENGINE_RNG_SEED 52) |
+
+Fire details: three `gWeatherBallFireDownSpriteTemplate` embers (SMALL_EMBER frames, 4 ticks each) born 18 / 30 / 42 rows after the white blend start, 25-tick linear fall onto the target, the target's ShakeMon 28 rows after the last birth; no hitsplat. The opponent-orientation dense proof and test run with `POKEBENCH_LIVE_ORDER_INPUT=none`: the production sprite-order tracker has no plan unit for the preceding Weather Ball body (the adapter does not consume the order). Staging: turn 1 the other side sets the sun with a real Sunny Day (`weatherSetters` in `tools/integration/mvs1-other-side.json`); turn 2's Weather Ball takes the Fire body. Rain, sandstorm and hail requests still decline to the no-adapter pause (`WEATHER_BALL_IMPLEMENTED_KINDS`, `tests/animation/liveMtr18Adapters.test.ts`).
+
+Receipts: `tools/integration/fixtures/mtr18-weatherball{normal,fire}-live-receipt.json`.
+
+Not started (past the cutoff for starting a body; each needs its own sprite template assets, effect body, weather staging with Rain Dance 240 / Sandstorm 201 / Hail 258, a dense ROM proof and two sound labs):
+- Water (rain): `WaterDown` x3, SE_M_CRABHAMMER, SE_M_GIGA_DRAIN.
+- Sandstorm: `RockDown` x3, SE_M_ROCK_THROW, SE_M_STRENGTH, the scatter and ShakeMon2.
+- Ice (hail): `IceDown` x3, SE_M_HAIL, ShakeMon2, SE_M_ICY_WIND and IceCrystalEffectShort.
+Weather Ball therefore stays adapted for the none and sun weathers only; a battle under rain, sandstorm or hail still gets the bounded pause.
+
+Remaining Metronome-only moves without a live adapter: **9** by move id (Weather Ball is now partly adapted, so it stays on the list until its other three bodies land): 100 Teleport (unreachable), 119 Mirror Move (unreachable), 267 Nature Power (unreachable), 127 Waterfall, 130 Skull Bash, 239 Twister, 311 Weather Ball (Normal and Fire only), 331 Bullet Seed, 346 Water Sport. Six of them are reachable; 311 has two of its five bodies.
+
+PAPERCUT: the production sprite-order tracker (`fixtureSpriteOrder`) has no plan unit for body 311, so an opponent-orientation dense proof that has a Weather Ball as the preceding body needs `POKEBENCH_LIVE_ORDER_INPUT=none`.
+PAPERCUT: a two-turn weather lab leaves the move-menu cursor on the weather setter's slot; the second turn's trace needs LEFT / UP before A or the move never runs (the mvs1 opponent lab's second-turn move silently failed that way and only the Weather Ball rows were compared).
+PAPERCUT: a Lv25 foe is KO'd by the Lv50 Weather Ball, so the mvs1 weather labs need a foe level exception (49) and the surrounding opponent lab needs a resisting target (ONIX) to survive two Weather Balls and still Tackle.
+PAPERCUT: the dense window of a fixture can run one row past the effect's end (the last rows are the idle field); a labCompare on the next print finds it (Fire opponent 182 -> 181).
+
+wbl1 acceptance: `npm run typecheck` clean (exit 0, 4 m 27 s) after the last src commit `5d9143929`; score9 `wbl1` (both scenes, 23 corpora, 46 cells, commit `5d9143929`, src tree `191e7b997`) against `tbd1m` (the supervisor's run of `bd0a26be1`): 0 missing / 0 extra in every cell, every cell +0 mass and +0 exact (no corpus reaches Weather Ball). `tests/ldt1DeferredData.test.ts` 7 / 7. The importer set (the 11 src files changed since `bd0a26be1` + `tests/liveShadowRows.test.ts`, 54 batches) was 25 of 54 batches done with 0 failures when the 180-minute cap came; the rest, and `npm run test:gate`, were not run (score9 took 57 minutes of the budget).
