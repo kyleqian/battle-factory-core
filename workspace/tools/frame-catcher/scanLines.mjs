@@ -24,8 +24,25 @@ export function scanLines(lines) {
   return r;
 }
 
-export function scanLine(seed, lines, frames, battles) {
+// tlp7: which sides held a King's Rock / Shell Bell at a battle's action menu. `held` is {kingsRock: Set<"player"|"foe">, shellBell: Set<...>}
+// (makeTrace.mjs fills it from the orchestrator's kernel parties with noteHeldItems).
+export function newHeldItems() {
+  return { kingsRock: new Set(), shellBell: new Set() };
+}
+
+export function noteHeldItems(held, playerParty, foeParty) {
+  for (const [side, party] of [["player", playerParty], ["foe", foeParty]]) {
+    for (const m of party ?? []) {
+      if (m?.itemName === "ITEM_KINGS_ROCK") held.kingsRock.add(side);
+      else if (m?.itemName === "ITEM_SHELL_BELL") held.shellBell.add(side);
+    }
+  }
+}
+
+const sides = (set) => (set.size === 2 ? "both" : set.size === 1 ? [...set][0] : "no");
+
+export function scanLine(seed, lines, frames, battles, held = newHeldItems()) {
   const r = scanLines(lines);
   const yn = (b) => (b ? "yes" : "no");
-  return `seed ${seed}: metronome=${yn(r.metronome)} futureSightHit=${yn(r.futureSightHit)} futureSightWin=${yn(r.futureSightWin)} eotWin=${yn(r.eotWin)} trapEff=${yn(r.trapEff)} frames=${frames} battles=${battles}`;
+  return `seed ${seed}: metronome=${yn(r.metronome)} futureSightHit=${yn(r.futureSightHit)} futureSightWin=${yn(r.futureSightWin)} eotWin=${yn(r.eotWin)} trapEff=${yn(r.trapEff)} kingsRock=${sides(held.kingsRock)} shellBell=${sides(held.shellBell)} frames=${frames} battles=${battles}`;
 }

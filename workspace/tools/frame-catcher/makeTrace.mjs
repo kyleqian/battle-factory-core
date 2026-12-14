@@ -16,7 +16,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { isGuardedRestPress } from "./traceFilters.mjs";
-import { scanLine } from "./scanLines.mjs";
+import { newHeldItems, noteHeldItems, scanLine } from "./scanLines.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -61,7 +61,8 @@ async function play(seed) {
   const lines = [];
   let prevRes = null, prevKey = null, battlesEnded = 0, wasPostwin = false, stop = "max-frames";
   let challengeRequest = false;
-  let lobbyAt = null, round = 1, wasDraft = true;
+  let lobbyAt = null, round = 1, wasDraft = true, wasMenu = false;
+  const held = newHeldItems();
   for (let f = 0; f < maxFrames; f += 1) {
     const decided = player.decide(session.state);
     // fcs1: an A on the engine's unselectable REST is dropped (tools/frame-catcher/traceFilters.mjs)
@@ -82,6 +83,13 @@ async function play(seed) {
       if (key !== prevKey) { lines.push(`${session.frame} :: ${key}`); prevKey = key; }
       prevRes = res;
     }
+    // tlp7: --scan-only's held-item columns: both sides' kernel parties each time a battle's action menu opens
+    const atMenu = o?.battleCommandPresentation?.lifecycle.phase === "action-menu";
+    if (atMenu && !wasMenu) {
+      const rules = o.round?.rules;
+      noteHeldItems(held, rules?.playerKernelParty, o.opponentGenerations?.[rules?.battleIndex]?.generation?.opponents?.map((x) => x.member));
+    }
+    wasMenu = atMenu;
     const postwin = st.postwin !== null || st.factoryTerminal !== null;
     if (postwin && !wasPostwin) {
       battlesEnded += 1;
@@ -100,16 +108,16 @@ async function play(seed) {
     if (battlesEnded >= battlesWanted && o?.battleCommandPresentation?.lifecycle.phase === "action-menu") { stop = "battles"; break; }
     if (challengeRequest) { stop = "round-over"; break; }
   }
-  return { challenge, session, segments, lines, stop, battlesEnded, round, lobbyAt };
+  return { challenge, session, segments, lines, stop, battlesEnded, round, lobbyAt, held };
 }
 
 if (args.includes("--scan-only")) {
   // tlp6: --scan-only --seeds A-B: one line per seed (does it reach a Metronome user, a Future Sight / Doom Desire hit, an end-of-turn or
-  // Future Sight KO win), the trace not written. Plays the same games --seed A..B would.
+  // Future Sight KO win, a King's Rock / Shell Bell holder on either side: tlp7), the trace not written. Plays the same games --seed A..B would.
   const [lo, hi] = opt("--seeds", String(seed)).split("-").map(Number);
   for (let sd = lo; sd <= (hi ?? lo); sd += 1) {
     const g = await play(sd);
-    console.log(scanLine(sd, g.lines, g.session.frame, g.battlesEnded));
+    console.log(scanLine(sd, g.lines, g.session.frame, g.battlesEnded, g.held));
   }
   process.exit(0);
 }
