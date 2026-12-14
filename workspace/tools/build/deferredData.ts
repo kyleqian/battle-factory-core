@@ -70,10 +70,11 @@ export const DEFERRED_JSON: readonly string[] = [
 ];
 
 /**
- * ldt3 (was the head of DEFERRED_JSON in ldt2): assets / data read only by the battle scene, the pre-battle room, the swap screen and the Lobby terminal (never in the
+ * ldt3 (was the head of DEFERRED_JSON in ldt2): assets / data read only by the battle scene, the pre-battle room, the swap screen (never in the
  * draft: tools/perf/deferredReadProbe.mjs over both scenes, both policies, `start: "after-save"`, and tools/perf/libLiveHold.mjs with the chunk withheld). Several are read at module scope
  * of a battle-code module (battleScene.ts), so they cannot sit in the `deferred-data` chunk (it is a second download the code would have to wait for). They are static imports of the
  * battle-code chunk itself, ahead of the roots (`EARLY_DATA_MODULE`, tools/build/battleCode.ts): one download, and the JSON modules evaluate, and publish themselves to the store, before any root.
+ * The three factory-lobby-terminal files are NOT here: the Lobby's first frame (`start: "after-save"`) reads them, and while they are pending that frame is discarded.
  */
 export const BATTLE_CODE_JSON: readonly string[] = [
   "assets/gen/action-highlight.json",
@@ -88,8 +89,6 @@ export const BATTLE_CODE_JSON: readonly string[] = [
   "assets/gen/battle-healthbox.json",
   "assets/gen/battle-interface-down-arrow.json",
   "assets/gen/battle-window.json",
-  "assets/gen/factory-lobby-terminal-npcs.json",
-  "assets/gen/factory-lobby-terminal-tileset.json",
   "assets/gen/fight-submenu-window.json",
   "assets/gen/frontier-brain-trainer-pic.json",
   "assets/gen/prebattle-room-npcs.json",
@@ -102,7 +101,6 @@ export const BATTLE_CODE_JSON: readonly string[] = [
   "data/gen/battle-anim-tables.json",
   "data/gen/battle-move-anim-scripts.json",
   "data/gen/cry-durations.json",
-  "data/gen/factory-lobby-terminal-layout.json",
 ];
 
 export const DEFERRED_LOADERS_MODULE = "virtual:pokebench-deferred-loaders";
