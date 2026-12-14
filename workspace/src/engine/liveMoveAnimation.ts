@@ -1777,6 +1777,8 @@ function liveMoveAnimationDurationOf(
     case 273: return 271; // Wish accepted window (65..335 / 69..339).
     case 346: return 245; // mtr19: Water Sport (faithful-random: 91 droplets x 3 words), window [S, E] after 6 idle lead rows.
     case 331: return 111; // mtr19: Bullet Seed (faithful-random: 10 seeds x 2 words), window [S, E] after 4 idle lead rows.
+    case 239: return 187; // mtr20: Twister (faithful-random: 2 random hit splats x 2 words), window [S, E] after 13 idle lead rows.
+    case 127: return 158; // mtr20: Waterfall (faithful-random: 18 drifting bubbles x 2 words), window [S, E] after 13 idle lead rows.
     case 234: return 258; // mtr3: Morning Sun first window row through the first inactive row (faithful-random: 15 green-star words); idle 1 + live 258 = the ROM's gAnimScriptActive length (258) + 1.
     // Dig (prep18 s1.1): setup 195 rows / unleash 68 rows, both from the activation (the turn bit selects the body like Fly/Bounce).
     case 91: return (request.turn & 1) === 0 ? 195 : 68;
@@ -2464,6 +2466,20 @@ export function liveMoveAnimationPresentationProven(
       if (words === undefined || words.length !== 20) return null;
       config = { move: "BULLET_SEED", attacker, target, fieldProfile, spritePoint: attackerAnchors.picOffsetPoint,
         targetPoint: liveBattlerAnchors(target.geometry.side, art, battlerX2Input).picOffsetPoint, seedWords: words };
+      break;
+    }
+    case 127: {
+      const words = liveMovePresentationRngWords(presentationRngInput)?.words;
+      if (words === undefined || words.length !== 36) return null;
+      config = { move: "WATERFALL", attacker, target, fieldProfile, spritePoint: attackerAnchors.picOffsetPoint,
+        targetPoint: liveBattlerAnchors(target.geometry.side, art, battlerX2Input).picOffsetPoint, driftWords: words };
+      break;
+    }
+    case 239: {
+      const words = liveMovePresentationRngWords(presentationRngInput)?.words;
+      if (words === undefined || words.length !== 4) return null;
+      config = { move: "TWISTER", attacker, target, fieldProfile,
+        targetPoint: liveBattlerAnchors(target.geometry.side, art, battlerX2Input).picOffsetPoint, hitWords: words };
       break;
     }
     case 346: {

@@ -1252,6 +1252,8 @@ import {
   sceneOnVoltTackleView,
   sceneOnPowderSnowView,
   sceneOnBulletSeedView,
+  sceneOnWaterfallView,
+  sceneOnTwisterView,
   sceneOnWaterSportView,
   sceneOnWeatherBallView,
   sceneOnAeroblastView,
@@ -56525,6 +56527,109 @@ export function renderSceneOnMovePresentation(
       drawSpriteSheet(fb, subTileset(chargeAsset.electricity.tileset, puff.frameRow, 4), chargeAsset.electricity.palette, anchor.x + puff.dx - 16, anchor.y + puff.dy - 16);
     }
     if (!view.attackerOnBg && targetOnTop) drawTarget();
+    return;
+  }
+
+  if (state.config.move === "WATERFALL") {
+    // mtr20: live-field only (METRONOME-only Random2 body; no staged acceptance pair).
+    if (!liveField) throw new Error("WATERFALL is a live-field presentation");
+    const view = sceneOnWaterfallView(state);
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const idleOf = (b: typeof view.attacker) => b.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(b) : { x2: 0, y2: 0 };
+    const attackerIdle = idleOf(view.attacker);
+    const targetIdle = idleOf(view.target);
+    drawExtractedTileBg(fb, {
+      tileset: battleBg.static.tileset,
+      tilemap: battleBg.static.tilemap,
+      subpalettes: battleBg.palette,
+    });
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    const targetX2 = view.targetX2 ?? targetIdle.x2;
+    const targetY2 = view.targetX2 === null ? targetIdle.y2 : 0;
+    const targetDraw = (): void => drawSpriteSheet(fb, targetArt.tileset, targetArt.palette, view.target.geometry.spriteCorner.x + targetX2, view.target.geometry.spriteCorner.y + targetY2);
+    if (view.targetMonbg) targetDraw();
+    const nonObj = fb.slice();
+    const attackerSubpriority = view.attacker.geometry.side === "player" ? 30 : 40;
+    const entries: Array<{ subpriority: number; y: number; order: number; draw: () => void }> = [
+      {
+        subpriority: attackerSubpriority, y: view.attacker.geometry.spriteCorner.y, order: -2,
+        draw: () => drawSpriteSheet(fb, attackerArt.tileset, attackerArt.palette,
+          view.attacker.geometry.spriteCorner.x + attackerIdle.x2 + view.attackerX2, view.attacker.geometry.spriteCorner.y + attackerIdle.y2 + view.attackerY2),
+      },
+    ];
+    if (!view.targetMonbg) entries.push({ subpriority: view.target.geometry.side === "player" ? 30 : 40, y: view.target.geometry.spriteCorner.y, order: -1, draw: targetDraw });
+    const cellOf = (tileset: Tileset, index: number): Tileset => ({ columns: 1, rows: 1, tiles: [tileset.tiles[index]!] });
+    for (const sprite of view.sprites) {
+      entries.push({
+        subpriority: sprite.subpriority, y: sprite.y, order: sprite.order,
+        draw: () => {
+          if (sprite.kind === "splat") {
+            drawSpriteSheetAffineRotateBlendedOverFb(
+              fb, nonObj, diveArt.waterImpact.tileset, diveArt.waterImpact.palette, sprite.x, sprite.y,
+              303, 0, 0, 303, 12, 8, false,
+            );
+            return;
+          }
+          const cell = sprite.kind === "pair" ? cellOf(battleAnimIceCrystals.tileset, sprite.cell) : cellOf(diveArt.smallBubbles.tileset, sprite.cell);
+          const palette = sprite.kind === "pair" ? battleAnimIceCrystals.palette : diveArt.smallBubbles.palette;
+          drawSpriteSheet(fb, cell, palette, sprite.x - 4, sprite.y - 4);
+        },
+      });
+    }
+    entries.sort((left, right) => right.subpriority - left.subpriority || left.y - right.y || right.order - left.order);
+    for (const entry of entries) entry.draw();
+    return;
+  }
+
+  if (state.config.move === "TWISTER") {
+    // mtr20: live-field only (METRONOME-only Random2 body; no staged acceptance pair).
+    if (!liveField) throw new Error("TWISTER is a live-field presentation");
+    const view = sceneOnTwisterView(state);
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const idleOf = (b: typeof view.attacker) => b.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(b) : { x2: 0, y2: 0 };
+    const attackerIdle = idleOf(view.attacker);
+    const targetIdle = idleOf(view.target);
+    drawExtractedTileBg(fb, {
+      tileset: battleBg.static.tileset,
+      tilemap: battleBg.static.tilemap,
+      subpalettes: battleBg.palette,
+    });
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    const targetSubpriority = view.target.geometry.side === "player" ? 30 : 40;
+    const entries: Array<{ priority: number; subpriority: number; y: number; order: number; draw: () => void }> = [
+      {
+        priority: 2, subpriority: view.attacker.geometry.side === "player" ? 30 : 40, y: view.attacker.geometry.spriteCorner.y, order: -2,
+        draw: () => drawSpriteSheet(fb, attackerArt.tileset, attackerArt.palette, view.attacker.geometry.spriteCorner.x + attackerIdle.x2, view.attacker.geometry.spriteCorner.y + attackerIdle.y2),
+      },
+      {
+        priority: 2, subpriority: targetSubpriority, y: view.target.geometry.spriteCorner.y, order: -1,
+        draw: () => drawSpriteSheet(fb, targetArt.tileset, targetArt.palette, view.target.geometry.spriteCorner.x + targetIdle.x2 + view.targetShakeX2, view.target.geometry.spriteCorner.y + targetIdle.y2),
+      },
+    ];
+    for (const sprite of view.sprites) {
+      entries.push({
+        priority: sprite.priority, subpriority: sprite.subpriority, y: sprite.top, order: sprite.order,
+        draw: () => {
+          if (sprite.kind === "hit") {
+            drawSpriteSheetAffineRotate(fb, battleAnimHitsplat.tileset, battleAnimHitsplat.palette, sprite.x, sprite.y, 512, 0, 0, 512, undefined, false);
+          } else if (sprite.kind === "leaf") {
+            drawSpriteSheet(fb, subTileset(razorLeafArt.leaf.tileset, sprite.cell / razorLeafArt.leaf.tileset.columns, 2), razorLeafArt.leaf.palette, sprite.x - 8, sprite.y - 8);
+          } else {
+            drawSpriteSheet(fb, subTileset(battleAnimRocks.tileset, 16, 4), battleAnimRocks.palette, sprite.x - 16, sprite.y - 16);
+          }
+        },
+      });
+    }
+    entries.sort((left, right) => right.priority - left.priority || right.subpriority - left.subpriority || left.y - right.y || right.order - left.order);
+    for (const entry of entries) entry.draw();
     return;
   }
 
