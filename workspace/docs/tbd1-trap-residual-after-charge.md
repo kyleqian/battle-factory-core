@@ -120,3 +120,22 @@ Tick print -> foe's print, ROM / engine before / after: bind-dig-off 126 / 130 /
 
 - Tier-1: tbd1, tbd2 (2 files), tbd3 (2 files), wfb2, hpf5, rcp3, trp1, etk2, etk3, lbrd, parityMacRoundReplayFixtures and the charge pins (chg4, chg5, dgs1, dgt1, dig5b, dvd1, nve1, t13b, ttb1, lnd1): green.
 - Census 0..199 both scenes (base 72d92bd55 vs the fix, `rst197CensusDelta.py --digest`): flat events identical 200 / 200 in both scenes. ON: 199 battles identical / 1 changed (seed 72: a poison tick after the player's charge print, hold -3), type sequences unchanged; OFF: 199 identical commands, 1 battle with a type-sequence change (seed 50: a locked-turn lead of <= 4 rows becomes 0 and its `move-animation` disappears). `.integration/evidence/tbd3/`.
+
+# tbd3b: the two cells tbd3 made worse (score9 tbd3 584116c1a vs m1214 72d92bd55)
+
+Both were single windows; neither was (a) / (c) over-applying.
+
+## T2M ON +64 (seed 4963, res21): an unintended constant change in (b), fixed
+
+`32f8d4b21` (tbd3 (b), Scene OFF) set `DIG_STRIKE_AFTER_LEECH_SEED_TRIM_ROWS` from 4 to 0 by mistake. That constant is dig3's lab-exact Leech Seed trim of the Dig strike behind the foe's first print (ON 4, `_SCENE_OFF` 3; T2M s4963 d21 is dig3's own window: strike SE #141 +1 -> +5). `tests/dig3DigStrikeFoeFirstLead.test.ts` was red on the tbd3 tip (1906 against 1902). Restored in `7d9af7ced`; the window is back to its m1214 mass (11).
+
+## T2G ON +16 (seed 3356, res4): (a) and (c) are right; a hidden -12 sat behind the old +4
+
+The window: the foe's Dragon Dance, the player's Dive charge print (shortfall 1, rule (c)), the foe's poison tick (rule (a)), the player's Leftovers heal, then a foe-first locked Dive turn (the foe's Rest). m1214 had the 6 tick SEs at +4 and every later row at -6; tbd3 moved the tick to 0 (correct: ROM labs `tbd3b-psn-dive-on` / `-lefty-on` show Dive's charge and tick prints at the same +1 old constant as the Fly and Dig labs) and left the later rows at -10, so the 5-SE Leftovers trio, the Rest SE and every later row grew in |offset|. The -10 was already in m1214 (hidden by the +4).
+
+Source of the -10: the Leftovers heal of a hidden (Dive) holder has no HELD_ITEM_EFFECT animation event, and its print directly behind the tick's `DoTurnDmg` bar opens 12 rows after the engine's command. ROM lab `tbd3b-dd-dive-psnfoe-bd-lefty-on` (Cloyster Belly Drum to be below max HP, Leftovers, Toxic on a Gyarados that Dragon Dances, then Dive; 3 complete mons per side, Scene ON): tick print 3786 exact, heal print ROM 3985 / engine 3973 (-12), the next turn's prints -10. Same with a level 45 foe (heal print ROM 3983 / ENG 3971 -> 197 rows after the tick). After the fix: tick +0, heal print +0 in both labs, the next turn +2 (the remaining 2 rows are the hidden heal's own hp bar -> turn end, left as is). Rule: `itemHealPrintAfterPoisonTickNoAnimationRows` (`ITEM_HEAL_PRINT_AFTER_POISON_TICK_NO_ANIMATION_ROWS` = 12, Scene ON, `ItemHealHP_Ret` print whose previous event is a poison / Toxic `DoTurnDmg` hp-change); it deliberately leaves `itemHealPrintAfterMissNoAnimationRows` (and its `endsInItemHealAfterMissNoAnimation` pre-pass handoff) alone. Pinned by `tests/tbd3bHiddenLeftoversAfterPoisonTick.test.ts` (tick print -> heal print 199 / 197 rows; 187 / 185 without the rule).
+
+## Measured, not fixed
+
+- A tick -> next-SE gap that is 7 to 16 rows short in the engine exists in 12 other windows of the tbd3 and m1214 runs (t2c s255 / s2775 / s8772 / s9880 x3, t2d s9234, t2e s7939, t2f s1850, t2i s5146 x2: next SE offset -7 .. -16 behind a poison tick at 0 / +1); unchanged by tbd3 and not part of this step.
+- After the hidden Leftovers print the next turn is +2 (lab above).
