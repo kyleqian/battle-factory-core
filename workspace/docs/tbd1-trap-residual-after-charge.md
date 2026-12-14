@@ -148,3 +148,46 @@ Effect on the T2G window (score9 tbd3b): the Rest SE and the Leftovers trio go f
 score9 `tbd3b` (last src commit 63741a489) against `m1214`: tuning corpora ON 37,900 vs 37,987 (-87; tbd3 alone was -23), OFF 6,510 vs 6,510 (+0); 0 missing / 0 extra in every cell. The only cell worse than m1214 is T2G ON +16 (3,076 vs 3,060), the unlabbed +7 strike-turn offset above (brief item 3: an old offset hiding behind another; no ROM lab proves the +7, so nothing was forced). T2M ON is back to +0 (2,345 vs 2,345). T2L -41, T2S -60.
 
 Gates: Tier-1 set (tbd1 / tbd2 / tbd3 / wfb2 / hpf5 / rcp3 / trp1 / etk2 / etk3 / lbrd / chg4 / chg5 + new tbd3b test) 16 files / 142 tests green; parityMacRoundReplayFixtures 18/18; `npm run typecheck` clean; `npm run test:gate` 361 files / 2851 tests green. Importers: partial, 25 of 37 batches PASS, 0 failed, not completed in the cap. Census 0..199 Scene ON: not run (time).
+
+# tbd4: the tick -> next-SE shortfall windows (score9 `tbd4a` on 457cbee62)
+
+## (1) The windows, classified
+
+Scene ON scan of the tbd3b run (tick SE 148 -> the next non-tick SE, offset jump 7 .. 16 rows short; the T2G one is +7 long):
+
+| window | tick | next | class |
+|---|---|---|---|
+| t2c s2775 res2, s9880 res11 / res12, t2i s5146 res1 / res2 (5) | poison / Toxic | TURN_TRAP SE 155, -9 | wrap tick right behind the status tick's bar (rule 1) |
+| t2c s9880 res10, s8772 res2 (2) | poison, tick on b0 | TURN_TRAP of the other battler, -14 / -15 | rule 1 (the same -9) plus a small-bar term / cross-battler residual (-5 / -6 left) |
+| t2c s255 res10 / res16 | tick after SE 90 | next SE | not labbed (the -16 starts behind a non-tick SE) |
+| t2d s9234 res12 | poison on b0 | foe's Ingrain heal (SE 142), -7 | not labbed (Ingrain heal on the other battler, an AI-chosen move) |
+| t2e s7939 res24 | tick | next turn's first SE 14, -10 | not labbed (tick, then the turn end) |
+| t2f s1850 res3 | tick | faint cry, -12 | not labbed |
+| t2g s3356 res4 | poison tick, Leftovers, then the foe's Rest + berry | the player's Dive strike, +7 | rule 2 (Rest turn's Chesto cure -> locked strike print) |
+
+Hidden battler: T2G s3356 (the Dive user) is the only window where the strike's attacker is semi-invulnerable; the others were not checked for it. All 13 were scanned in Scene ON; none moves in OFF except T2C s9880 res12 (OFF cry -10 -> -1, rule 1's OFF half).
+
+## (2) ROM labs (Scene ON and OFF, `mechanicLab` `overrides.parties`, 3 complete mons a side; `tools/battle-lab/tbd4_gen.py`)
+
+- `tbd4-wt-{psn,toxic,brn}-{on,off}` (+ `-l20` variants, `tw-toxic`): Wrap, then a status move; the wrap tick behind the status tick. ROM: the status tick's last SE -> TURN_TRAP SE and (OFF) tick print -> "is hurt by WRAP" print are 9 rows longer than the engine's for poison, burn and Toxic counter 2+, 10 for Toxic's first 1/16 bar (ON gate: the animation also waits for the tick's last SE: lead = max(9, 25 - bar rows), the eti1 shape). `tw-toxic` (Toxic first) has a damage difference and is not timing evidence.
+- `tbd4-rest-dive-{on,off}`: foe Rest + Chesto Berry (damaged by a poison tick first), the player's Poison Powder then Dive. ON: Rest, berry SEs and the Dive charge SEs exact (+0 / +1). OFF: the charge print after the berry cure is -6 and the next turn's prints -7 (measured, not fixed).
+- `tbd4-sand-rest-dive-{on,off}`: the player's Sandstorm then Rest + Chesto Berry (damaged by the sand), the foe's locked Dive. ON: berry message -> the foe's strike print ROM 130, engine 147 (leadFrames 17); OFF exact.
+
+Labs before / after: the TURN_TRAP SE (ON) and the wrap print (OFF) behind the status tick were -9 (psn, burn, Toxic counter 2+) / -10 (Toxic's first bar) before and are +0 after in all of wt-psn / wt-brn / wt-toxic ON and wt-psn / wt-toxic OFF (labCompare after: ON 41 / 38 / 49 exact SEs, 3 offset each = the first wrap tick's +1, which has no status tick before it; OFF prints 16 exact, 1 offset = the same first wrap print). sand-rest-dive ON: the strike print and its SEs +17 before, +0 after.
+
+## (3) Rules (one commit each, tests in `tests/tbd4StatusTickTurnTrap.test.ts`, both fail without the rule)
+
+1. `8095dbff2` (ON + OFF): the wrap tick (`WrapTurnDmg`'s TURN_TRAP animation, OFF: its print behind the Pausex20) behind a poison / Toxic / burn tick's `DoTurnDmg` bar opens 9 rows after the engine's command (`TURN_TRAP_AFTER_STATUS_TICK_LEAD_ROWS`); ON also `max(9, 25 - bar rows)` (`TURN_TRAP_AFTER_STATUS_TICK_SE_GATE_ROWS`). Source: the `DoTurnDmg` tail (tryfaintmon, checkteamslost, End2), then the end-turn loop's step to the wrap case (battle_util.c `DoBattlerEndTurnEffects`).
+2. `457cbee62` (ON): the locked Dive strike's used print right after a Rest turn's Chesto Berry cure (`BattleScript_BerryCureSlpRet`, a MoveEnd item effect whose `removeitem` is the action's last event) keeps no press lead, like the item-heal tail (`endsAtMoveEndSleepCureBerryTail`).
+
+## Measured, not fixed
+
+- OFF: the player's Dive charge print after a foe's Rest + berry cure is -6 (lab `tbd4-rest-dive-off`, ROM 1684 / ENG 1678), the next turn -7.
+- Cross-battler status tick -> the other battler's wrap tick keeps about -5 / -6 (T2C s8772 res2, s9880 res10), and the Ingrain heal behind a poison tick -7 (s9234): no lab of either (the Ingrain user is the AI-picked foe).
+- ON, labs `tbd4-wt-*`: the first wrap tick (no status tick before it) is +1 in ENG (a separate constant, untouched).
+
+## tbd4 results and gates
+
+score9 run `tbd4a` on 457cbee62 (the last src commit; the run was started on it, the tree was not changed afterwards, so it is the `tbd4` run) against `m1214`: tuning corpora (no T2H) ON 37,622 vs 37,987 (-365), OFF 6,475 vs 6,510 (-35); against `tbd3b`: ON -278 (37,900 -> 37,622), OFF -35 (6,510 -> 6,475); 0 missing / 0 extra in every cell, no cell worse than m1214 (T2G ON 3,020 vs 3,060: the +16 of tbd3b becomes -40; s3356 res4 84 -> 28). Moved cells: T2C ON -152 / OFF -35, T2S -60, T2I -54, T2L -41, T2G -40, T2Q -9, T2F -9. T2H was not scored or probed.
+
+Gates: Tier-1 (tbd1, tbd2 x2, tbd3 x2, tbd3b, tbd4, dig3, wfb2, hpf5, rcp3, trp1, etk2, etk3, lbrd, chg4, chg5, sth1, parityMacRoundReplayFixtures) 20 files / 169 tests green; `npm run typecheck` clean; `npm run test:gate` 361 files / 2851 tests green; importers of `battleResolutionPresentation.ts`: 37 / 37 batches PASS (924 files). Census 0..199 (`.integration/evidence/tbd4/census`, 457cbee62 vs `census-rhd1` 72d92bd55): ON flat events identical 200/200, 196 battles identical / 4 changed, type sequences unchanged; OFF flat events identical 200/200, 197 identical / 2 changed, 1 type-sequence change (the tbd3 locked-turn lead trim, seed 50; the base predates tbd3).
