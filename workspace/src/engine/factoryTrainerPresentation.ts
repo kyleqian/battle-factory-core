@@ -167,11 +167,23 @@ export function getFrontierBrainPresentation(
   return FRONTIER_BRAIN_PRESENTATIONS[frontierBrainSymbolTier(status)];
 }
 
+const ORDINARY_PRESENTATIONS = new Map<number, FactoryTrainerPresentation>();
+
 export function getFactoryTrainerPresentation(
   trainerId: number,
   frontierBrainStatus: Exclude<FrontierBrainStatus, "not-ready"> = "silver",
 ): FactoryTrainerPresentation {
   if (trainerId === TRAINER_FRONTIER_BRAIN) return getFrontierBrainPresentation(frontierBrainStatus);
+  // The result is deeply frozen and a pure function of the id; the live round asks for it on every tick.
+  let presentation = ORDINARY_PRESENTATIONS.get(trainerId);
+  if (presentation === undefined) {
+    presentation = ordinaryTrainerPresentation(trainerId);
+    ORDINARY_PRESENTATIONS.set(trainerId, presentation);
+  }
+  return presentation;
+}
+
+function ordinaryTrainerPresentation(trainerId: number): FactoryTrainerPresentation {
   const trainer = TRAINERS[trainerId];
   if (trainer === undefined || trainer.id !== trainerId) {
     throw new Error(`missing Battle Frontier trainer ${trainerId}`);
