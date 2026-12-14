@@ -126,6 +126,7 @@ def main() -> None:
         ("gFangSpriteTemplate",) if MOVE_ID == 158 else
         ("gBreathPuffSpriteTemplate", "gAngerMarkSpriteTemplate") if MOVE_ID == 207 else
         ("gGreenStarSpriteTemplate", "gHealingBlueStarSpriteTemplate") if MOVE_ID == 234 else
+        ("gBulletSeedSpriteTemplate",) if MOVE_ID == 331 else
         ("gFangSpriteTemplate", "gPoisonBubbleSpriteTemplate"))
     templates = {name: oracle.symbols[name] for name in template_names}
     task_names = ("AnimTask_ShakeMon", "AnimTask_ShakeMon_Step",
@@ -241,7 +242,7 @@ def main() -> None:
           "dispcnt":u16(0x04000000),"bldcnt":u16(0x04000050),"bldalpha":u16(0x04000052),
           "bldy":u16(0x04000054),
           **({"rng2":oracle.read_u32(oracle.symbols["gRng2Value"]),
-              "bg1":{"hofs":u16(0x04000014),"vofs":u16(0x04000016),"cnt":u16(0x0400000A)}} if MOVE_ID == 234 else {})})
+              "bg1":{"hofs":u16(0x04000014),"vofs":u16(0x04000016),"cnt":u16(0x0400000A)}} if MOVE_ID in (234, 239, 127, 331, 346) else {})})
         if MOVE_ID in (2, 226) and not script_active:
             complete = True
     frame = 0

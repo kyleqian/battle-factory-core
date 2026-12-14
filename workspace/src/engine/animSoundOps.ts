@@ -489,6 +489,10 @@ const weatherBallOps = (attackerSide: 0 | 1, blend: number | undefined, kind: st
     { op: "playsewithpan", frame: at + WEATHER_BALL_HIT_AFTER_BLEND, id: 141, pan: 63 },
   ];
 };
+/** mtr19: Bullet Seed (331): the script's SE_M_HORN_ATTACK on the target, one per seed, every 7 rows (the seeds' creation period), from the ROM labs mvs1-bulletseed-{player,opp}-on. */
+const MOVE_BULLET_SEED = 331;
+const bulletSeedOps = (first: number): readonly TimedOp[] => Array.from({ length: 10 }, (_, k): TimedOp => ({ op: "playsewithpan", frame: first + 7 * k, id: 166, pan: 63 }));
+const BULLET_SEED_OPS: readonly (readonly TimedOp[])[] = [bulletSeedOps(33), bulletSeedOps(33)];
 export interface VariantInputs {
   readonly picY?: (battler: 0 | 1) => number;
   /** powderSnowLastParticleAge of the live attacker / target (computed where the animation modules may be read: battleResolutionPresentationRender.ts). */
@@ -518,6 +522,7 @@ export function variantOf(move: number, turn: number, attackerSide: 0 | 1, { pic
   if (move === MOVE_MIND_READER) return MIND_READER_OPS;
   if (move === MOVE_CHARGE) return CHARGE_OPS;
   if (move === MOVE_VOLT_TACKLE) return VOLT_TACKLE_OPS[attackerSide]!;
+  if (move === MOVE_BULLET_SEED) return BULLET_SEED_OPS[attackerSide]!;
   if (move === MOVE_POWDER_SNOW) return powderSnowOpsFor(attackerSide, powderSnowLast);
   if (move === MOVE_WEATHER_BALL) return weatherBallOps(attackerSide, weatherBallBlend, weatherBallKind);
   if (move === MOVE_LOCK_ON) return LOCK_ON_OPS;

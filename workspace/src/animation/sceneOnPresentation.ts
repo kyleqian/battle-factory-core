@@ -897,6 +897,7 @@ import { slackOffAtAge, type SlackOffState } from "./slackOff.ts";
 import { splashAtAge, type SplashState } from "./splash.ts";
 import { voltTackleAtAge, type VoltTackleState } from "./volttackle.ts";
 import { powderSnowAtAge, type PowderSnowState } from "./powderSnow.ts";
+import { bulletSeedAtRow, type BulletSeedState } from "./bulletSeed.ts";
 import { weatherBallAtAge, type WeatherBallKind, type WeatherBallState } from "./weatherBall.ts";
 import { aeroblastAtAge, type AeroblastState } from "./aeroblast.ts";
 import { leechLifeAtAge, type LeechLifeState } from "./leechLife.ts";
@@ -4645,6 +4646,19 @@ export interface SceneOnPowderSnowConfig {
   readonly targetPoint: Readonly<{ x: number; y: number }>;
 }
 
+/** mtr19: Bullet Seed (331), a METRONOME-only Random2 body (D3 faithful-random: ten seeds, two presentation-host words each). */
+export interface SceneOnBulletSeedConfig {
+  readonly move: "BULLET_SEED";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+  /** The attacker's and target's `GetBattlerSpriteCoord(X_2 / Y_PIC_OFFSET)` points. */
+  readonly spritePoint: Readonly<{ x: number; y: number }>;
+  readonly targetPoint: Readonly<{ x: number; y: number }>;
+  /** The 20 presentation-host Random2 words (Step1's two draws per seed), in creation order. */
+  readonly seedWords: readonly number[];
+}
+
 /** wbl1: Weather Ball (311), a METRONOME-only body made live; the body is the one AnimTask_GetWeather picks from the request's weather. */
 export interface SceneOnWeatherBallConfig {
   readonly move: "WEATHER_BALL";
@@ -5093,6 +5107,7 @@ export type SceneOnMoveConfig =
   | SceneOnSplashConfig
   | SceneOnVoltTackleConfig
   | SceneOnPowderSnowConfig
+  | SceneOnBulletSeedConfig
   | SceneOnWeatherBallConfig
   | SceneOnAeroblastConfig
   | SceneOnLeechLifeConfig
@@ -6789,6 +6804,20 @@ export function sceneOnPowderSnowView(state: SceneOnMovePresentationState): Scen
   return { age: state.age, spritePoint: state.config.spritePoint, targetPoint: state.config.targetPoint, attacker: state.config.attacker, target: state.config.target, ...powderSnowAtAge(state.age, state.config.spritePoint, state.config.targetPoint, state.config.attacker.geometry.side === "player" ? 1 : -1) };
 }
 
+export interface SceneOnBulletSeedView extends BulletSeedState {
+  readonly age: number;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+}
+
+export function sceneOnBulletSeedView(state: SceneOnMovePresentationState): SceneOnBulletSeedView {
+  if (state.config.move !== "BULLET_SEED") throw new Error(`expected BULLET_SEED presentation, got ${state.config.move}`);
+  return {
+    age: state.age, attacker: state.config.attacker, target: state.config.target,
+    ...bulletSeedAtRow(state.age, { attackerSide: state.config.attacker.geometry.side, attackerPoint: state.config.spritePoint, targetPoint: state.config.targetPoint, words: state.config.seedWords }),
+  };
+}
+
 export interface SceneOnWeatherBallView extends WeatherBallState {
   readonly age: number;
   readonly weather: number;
@@ -7763,6 +7792,7 @@ export function createSceneOnMovePresentation<
   | SceneOnSplashConfig
   | SceneOnVoltTackleConfig
   | SceneOnPowderSnowConfig
+  | SceneOnBulletSeedConfig
   | SceneOnWeatherBallConfig
   | SceneOnAeroblastConfig
   | SceneOnLeechLifeConfig

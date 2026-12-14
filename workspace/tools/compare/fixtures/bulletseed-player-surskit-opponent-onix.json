@@ -1,0 +1,70 @@
+{
+ "schema": "scene-on-portable-evidence/v2",
+ "oracleProfile": "battle-scene-on",
+ "scenario": "tools/battle-lab/mtr19-bulletseed-player-surskit-opponent-onix.json",
+ "probe": "tools/compare/poisonFangProbe.py",
+ "probeMoveId": 331,
+ "pair": "Factory SURSKIT carrier (all slots BULLET SEED) player-back -> ONIX opponent-front",
+ "orientation": "player-to-opponent",
+ "move": "BULLET_SEED",
+ "denseWindow": {
+  "startFrame": 89,
+  "endFrame": 199
+ },
+ "targetSide": "opponent",
+ "targetCenter": {
+  "x": 176,
+  "y": 42
+ },
+ "attacker": {
+  "species": "SURSKIT",
+  "geometry": {
+   "side": "player",
+   "spriteCorner": {
+    "x": 40,
+    "y": 59
+   },
+   "animationCenter": {
+    "x": 72,
+    "y": 91
+   },
+   "battlePositionCenter": {
+    "x": 72,
+    "y": 80
+   }
+  }
+ },
+ "target": {
+  "species": "ONIX",
+  "geometry": {
+   "side": "opponent",
+   "spriteCorner": {
+    "x": 144,
+    "y": 10
+   },
+   "animationCenter": {
+    "x": 176,
+    "y": 42
+   },
+   "battlePositionCenter": {
+    "x": 176,
+    "y": 40
+   }
+  }
+ },
+ "fieldProfile": {
+  "playerHp": 115,
+  "playerMaxHp": 115,
+  "opponentHp": 110,
+  "opponentMaxHp": 110,
+  "playerGender": "male",
+  "opponentGender": "male"
+ },
+ "requestFields": {
+  "turn": 0
+ },
+ "presentationRngActivation": {
+  "value": 1614213648,
+  "source": "gRng2Value at the activation row (probe frame 85), poisonFangProbe.py rng2"
+ }
+}

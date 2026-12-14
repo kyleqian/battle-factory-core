@@ -1251,6 +1251,7 @@ import {
   sceneOnSplashView,
   sceneOnVoltTackleView,
   sceneOnPowderSnowView,
+  sceneOnBulletSeedView,
   sceneOnWeatherBallView,
   sceneOnAeroblastView,
   sceneOnLeechLifeView,
@@ -56523,6 +56524,52 @@ export function renderSceneOnMovePresentation(
       drawSpriteSheet(fb, subTileset(chargeAsset.electricity.tileset, puff.frameRow, 4), chargeAsset.electricity.palette, anchor.x + puff.dx - 16, anchor.y + puff.dy - 16);
     }
     if (!view.attackerOnBg && targetOnTop) drawTarget();
+    return;
+  }
+
+  if (state.config.move === "BULLET_SEED") {
+    // mtr19: live-field only (METRONOME-only Random2 body; no staged acceptance pair).
+    if (!liveField) throw new Error("BULLET_SEED is a live-field presentation");
+    const view = sceneOnBulletSeedView(state);
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const idleOf = (b: typeof view.attacker) => b.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(b) : { x2: 0, y2: 0 };
+    const attackerIdle = idleOf(view.attacker);
+    const targetIdle = idleOf(view.target);
+    drawExtractedTileBg(fb, {
+      tileset: battleBg.static.tileset,
+      tilemap: battleBg.static.tilemap,
+      subpalettes: battleBg.palette,
+    });
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    const targetSubpriority = view.target.geometry.side === "player" ? 30 : 40;
+    const targetX2 = view.targetX2 ?? targetIdle.x2;
+    const targetY2 = view.targetY2 ?? targetIdle.y2;
+    const entries: Array<{ subpriority: number; y: number; order: number; draw: () => void }> = [
+      {
+        subpriority: view.attacker.geometry.side === "player" ? 30 : 40, y: view.attacker.geometry.spriteCorner.y, order: -2,
+        draw: () => drawSpriteSheet(fb, attackerArt.tileset, attackerArt.palette, view.attacker.geometry.spriteCorner.x + attackerIdle.x2, view.attacker.geometry.spriteCorner.y + attackerIdle.y2),
+      },
+      {
+        subpriority: targetSubpriority, y: view.target.geometry.spriteCorner.y, order: -1,
+        draw: () => drawSpriteSheet(fb, targetArt.tileset, targetArt.palette, view.target.geometry.spriteCorner.x + targetX2, view.target.geometry.spriteCorner.y + targetY2),
+      },
+    ];
+    const seedTileset: Tileset = { columns: 2, rows: 2, tiles: leechSeedArt.seed.tileset.tiles.slice(0, 4) };
+    for (const seed of view.seeds) {
+      entries.push({
+        subpriority: targetSubpriority - 2, y: seed.y + seed.y2, order: seed.index,
+        draw: () => {
+          const [a, b, c, d] = seed.matrix;
+          drawSpriteSheetAffineRotate(fb, seedTileset, leechSeedArt.seed.palette, seed.x + seed.x2, seed.y + seed.y2, a, b, c, d, undefined, false);
+        },
+      });
+    }
+    entries.sort((left, right) => right.subpriority - left.subpriority || left.y - right.y || left.order - right.order);
+    for (const entry of entries) entry.draw();
     return;
   }
 

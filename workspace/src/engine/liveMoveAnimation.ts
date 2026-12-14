@@ -1775,6 +1775,7 @@ function liveMoveAnimationDurationOf(
     // Flail accepted windows (209..322 / 210..323; natural-HP tiers 114 rows each); power = gBattleMovePower.
     case 175: return FLAIL_POWERS.includes(request.power as FlailPower) ? 114 : null;
     case 273: return 271; // Wish accepted window (65..335 / 69..339).
+    case 331: return 111; // mtr19: Bullet Seed (faithful-random: 10 seeds x 2 words), window [S, E] after 4 idle lead rows.
     case 234: return 258; // mtr3: Morning Sun first window row through the first inactive row (faithful-random: 15 green-star words); idle 1 + live 258 = the ROM's gAnimScriptActive length (258) + 1.
     // Dig (prep18 s1.1): setup 195 rows / unleash 68 rows, both from the activation (the turn bit selects the body like Fly/Bounce).
     case 91: return (request.turn & 1) === 0 ? 195 : 68;
@@ -2457,6 +2458,13 @@ export function liveMoveAnimationPresentationProven(
     case 117:
       config = { move: "BIDE", attacker, target, fieldProfile };
       break;
+    case 331: {
+      const words = liveMovePresentationRngWords(presentationRngInput)?.words;
+      if (words === undefined || words.length !== 20) return null;
+      config = { move: "BULLET_SEED", attacker, target, fieldProfile, spritePoint: attackerAnchors.picOffsetPoint,
+        targetPoint: liveBattlerAnchors(target.geometry.side, art, battlerX2Input).picOffsetPoint, seedWords: words };
+      break;
+    }
     case 234: {
       const words = liveMovePresentationRngWords(presentationRngInput)?.words;
       if (words === undefined || words.length !== 15) return null;

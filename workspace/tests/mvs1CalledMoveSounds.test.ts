@@ -613,6 +613,17 @@ describe("ROM labs: ours equals the ROM's SE rows", () => {
       expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
     });
   }
+  // mtr19: Bullet Seed: ten SE_M_HORN_ATTACK on the target, one per seed, from the script, through the live adapter only.
+  for (const side of ["player", "opp"] as const) {
+    it(`mvs1-bulletseed-${side}-on: the Bullet Seed script SEs on the ROM's frames and pans`, () => {
+      const rom = fixture(`mvs1-bulletseed-${side}-on`);
+      const romRows = seRows(rom.events, [166]).slice(0, 10);
+      expect(romRows).toHaveLength(10);
+      const ours = seRows(ourLab(rom).events, [166]).slice(0, 10);
+      expect(rowsOf(ours)).toEqual(rowsOf(romRows));
+      expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
+    });
+  }
   // mtr15: Charge: SE_M_CHARGE x11 and SE_M_THUNDERBOLT2 on the attacker from the script, through the live adapter only.
   for (const side of ["player", "opp"] as const) {
     it(`mvs1-charge-${side}-on: the Charge script SEs on the ROM's frames and pans`, () => {

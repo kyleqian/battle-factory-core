@@ -26,7 +26,7 @@ export const IU120_NO_PRE_ROW_SIDES: ReadonlyMap<number, number> = new Map([
  */
 export const HIT1_CMD_END_SE_WAIT_ROWS: ReadonlyMap<number | string, number> = new Map<number | string, number>([
   [7, 1], [9, 22], [16, 44], [41, 17], [52, 3], [64, 14], [74, 20], [75, 20], [105, 15], [124, 6], [158, 2], [176, 3], [179, 1],
-  [184, 14], [190, 1], [200, 1], [206, 13], [208, 17], [223, 46], [235, 10], [299, 9], [316, 63], [342, 4], [343, 21],
+  [184, 14], [190, 1], [200, 1], [206, 13], [208, 17], [223, 46], [235, 10], [299, 9], [316, 63], [331, 9], [342, 4], [343, 21],
   [350, 1], [143, 1], ["143@180", 0], ["184@190", 12],
 ]);
 export function hit1SeWaitRows(id: number, _side: Iu120Side = "player", duration?: number): number {
