@@ -466,6 +466,7 @@ const WEATHER_BALL_FALL_FIRST_AFTER_DETECT = 19;
 const WEATHER_BALL_FALL_SOUNDS: Readonly<Record<string, { readonly drop: number; readonly births: readonly number[]; readonly hit: number; readonly hitAfterDetect: number }>> = {
   sun: { drop: 144, births: [0, 12, 24], hit: 145, hitAfterDetect: 70 },
   rain: { drop: 142, births: [0, 10, 25], hit: 199, hitAfterDetect: 71 },
+  sandstorm: { drop: 131, births: [0, 7, 23], hit: 214, hitAfterDetect: 69 },
 };
 const weatherBallOps = (attackerSide: 0 | 1, blend: number | undefined, kind: string | undefined): readonly TimedOp[] => {
   const lead = attackerSide === 0 ? 2 : 1;

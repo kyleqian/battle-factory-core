@@ -6801,7 +6801,7 @@ export interface SceneOnWeatherBallView extends WeatherBallState {
 
 export function sceneOnWeatherBallView(state: SceneOnMovePresentationState): SceneOnWeatherBallView {
   if (state.config.move !== "WEATHER_BALL") throw new Error(`expected WEATHER_BALL presentation, got ${state.config.move}`);
-  return { age: state.age, weather: state.config.weather, weatherKind: state.config.weatherKind, spritePoint: state.config.spritePoint, targetPoint: state.config.targetPoint, attacker: state.config.attacker, target: state.config.target, ...weatherBallAtAge(state.age, state.config.spritePoint, state.config.targetPoint, state.config.attacker.geometry.side === "player" ? 1 : -1, state.config.weatherKind) };
+  return { age: state.age, weather: state.config.weather, weatherKind: state.config.weatherKind, spritePoint: state.config.spritePoint, targetPoint: state.config.targetPoint, attacker: state.config.attacker, target: state.config.target, ...weatherBallAtAge(state.age, state.config.spritePoint, state.config.targetPoint, state.config.attacker.geometry.side === "player" ? 1 : -1, state.config.weatherKind, state.config.target.geometry.battlePositionCenter) };
 }
 
 export interface SceneOnVineWhipView extends VineWhipState {

@@ -9,6 +9,7 @@ import { LIVE_TRANSFORM_MOVE_ID, LIVE_TRANSFORM_ROWS, LIVE_TRANSFORM_SWAP_ROW, l
 import { statsChangeParams, statsChangeRow } from "../animation/statsChange.ts";
 import { liveStatusAnimationRow, type LiveStatusAnimationSprite } from "../animation/statusAnimation.ts";
 import { focusPunchSetUpDisplayRow } from "../animation/focusPunchSetUp.ts";
+import { weatherBallRockMatrix } from "../animation/weatherBall.ts";
 import { wishHealRowAtAge } from "../animation/wishHeal.ts";
 import { doomDesireHitAtAge } from "../animation/doomDesireHit.ts";
 import { ingrainHealAtCommandAge } from "../animation/ingrainHeal.ts";
@@ -56591,7 +56592,7 @@ export function renderSceneOnMovePresentation(
     const drawBattler = (battler: typeof view.attacker, art: typeof attackerArt, x2: number, y2: number): void => {
       drawSpriteSheet(fb, art.tileset, blendPaletteToward(art.palette, white, blendY), battler.geometry.spriteCorner.x + x2, battler.geometry.spriteCorner.y + y2);
     };
-    drawBattler(view.target, targetArt, view.targetY2 === null ? targetIdle.x2 : 0, view.targetY2 ?? targetIdle.y2);
+    drawBattler(view.target, targetArt, view.targetX2 ?? (view.targetY2 === null ? targetIdle.x2 : 0), view.targetY2 ?? targetIdle.y2);
     drawBattler(view.attacker, attackerArt, attackerIdle.x2, attackerIdle.y2 + view.attackerY2);
     for (const ball of [view.ballUp, view.ballDown]) {
       if (ball) drawSpriteSheet(fb, battleAnimWeatherBall.tileset, battleAnimWeatherBall.palette, ball.x - 16, ball.y - 16);
@@ -56603,8 +56604,16 @@ export function renderSceneOnMovePresentation(
         drawSpriteSheetAffineRotate(fb, { columns: 2, rows: 2, tiles } as Tileset, battleAnimSmallBubbles.palette, faller.x, faller.y, 195, 0, 0, 195, undefined, false);
         continue;
       }
+      if (view.weatherKind === "sandstorm") {
+        // gWeatherBallRockDownSpriteTemplate: BasicRock cell 2, 32x32 affine OBJ rotating -5 per tick.
+        drawSpriteSheetAffineRotate(fb, subTileset(battleAnimRocks.tileset, 8, 4), battleAnimRocks.palette, faller.x, faller.y, ...weatherBallRockMatrix(faller.step + 1), undefined, false);
+        continue;
+      }
       const tiles = battleAnimSmallEmber.tileset.tiles.slice(faller.frame * 16, faller.frame * 16 + 16);
       drawSpriteSheet(fb, { columns: 4, rows: 4, tiles } as Tileset, battleAnimSmallEmber.palette, faller.x - 16, faller.y - 16);
+    }
+    for (const rock of view.scatter) {
+      drawSpriteSheetAffineRotate(fb, subTileset(battleAnimRocks.tileset, rock.cell * 4, 4), battleAnimRocks.palette, rock.x, rock.y, ...weatherBallRockMatrix(rock.step), undefined, false);
     }
     if (view.hitsplat) {
       drawSpriteSheetAffineRotate(

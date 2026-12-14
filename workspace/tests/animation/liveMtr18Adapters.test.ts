@@ -16,6 +16,7 @@ const MOVES: readonly Mtr18Move[] = [
   { name: "powdersnow", id: 181, status: "MOVE_POWDER_SNOW", config: "POWDER_SNOW", rows: [288, 290] },
   { name: "weatherballnormal", id: 311, status: "MOVE_WEATHER_BALL", config: "WEATHER_BALL", rows: [165, 142] },
   { name: "weatherballfire", id: 311, status: "MOVE_WEATHER_BALL", config: "WEATHER_BALL", rows: [204, 181], weather: 32, noOrderInput: true },
+  { name: "weatherballsandstorm", id: 311, status: "MOVE_WEATHER_BALL", config: "WEATHER_BALL", rows: [179, 156], weather: 8, noOrderInput: true },
   { name: "weatherballwater", id: 311, status: "MOVE_WEATHER_BALL", config: "WEATHER_BALL", rows: [181, 158], weather: 1, noOrderInput: true },
 ];
 const hash = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
@@ -23,8 +24,8 @@ const request = (id: number, attacker: 0 | 1, weather?: number): BattleMoveAnima
   ({ moveId: id, attacker, target: 1 - attacker, turn: 0, power: 40, damage: 20, friendship: 70, multihit: 0, ...(weather === undefined ? {} : { weather }) }) as never;
 
 describe("wbl1 Weather Ball weather bodies", () => {
-  it("declines the bodies that are not adapted (sandstorm, hail) and adapts none, sun and rain", () => {
-    for (const [weather, rows] of [[0, [165, 142]], [32, [204, 181]], [64, [204, 181]], [1, [181, 158]], [4, [181, 158]], [2, [181, 158]], [8, null], [16, null], [128, null]] as const) {
+  it("declines the hail body, which is not adapted, and adapts none, sun, rain and sandstorm", () => {
+    for (const [weather, rows] of [[0, [165, 142]], [32, [204, 181]], [64, [204, 181]], [1, [181, 158]], [4, [181, 158]], [2, [181, 158]], [8, [179, 156]], [16, [179, 156]], [128, null]] as const) {
       for (const attacker of [0, 1] as const) expect(liveMoveAnimationDuration(request(311, attacker, weather)), `weather ${weather}`).toBe(rows === null ? null : rows[attacker]);
     }
   });
