@@ -651,6 +651,10 @@ if (mode === "request" && stage !== null) {
   roundMode();
 } else if (mode === "round-compare") {
   await roundCompareMode();
+} else if (mode === "round-and-compare") {
+  // round, then round-compare of its own --out against --drive, writing --cmp-out: one process instead of two (the module load is ~3 s)
+  roundMode();
+  await roundCompareMode(arg("cmp-out")!, arg("out")!);
 } else if (mode === "compare") {
   // aud243c: engine timeline rows [frame, currentMove, hp0, hp1, rng, last0, last1] against romStateTimeline.py rows of the same shape. The engine resolves a turn at its
   // commit, so each engine state (hp0, hp1, rng, last0, last1) must appear among the ROM's states in order; the first that does not is the divergence.
@@ -1279,8 +1283,8 @@ function goonCompare(engine: any, rom: any) {
 }
 // `round-compare --engine=round-engine.json --drive=round-drive.json`: each battle's turn compare (compareBattle) on the ROM drive of that battle, with the
 // battle-start check and the trainer-roll check the engine wrote.
-async function roundCompareMode() {
-  const engine = JSON.parse(readFileSync(arg("engine")!, "utf8"));
+async function roundCompareMode(outPath: string | undefined = arg("out"), enginePath: string = arg("engine")!) {
+  const engine = JSON.parse(readFileSync(enginePath, "utf8"));
   const drive = JSON.parse(readFileSync(arg("drive")!, "utf8"));
   // rwr2 (opt-in): the engine's own swap-screen timings, measured once, only when a battle's screen extras apply (swapScreenFrames.ts plays a session to a swap screen)
   const screenFrames: EngineScreenFrames | null = (engine.battles as any[]).some((b) => b.screens?.summary?.applies === true || b.screens?.refuse?.applies === true)
@@ -1348,5 +1352,5 @@ async function roundCompareMode() {
     matchExceptKnown: engine.roundError === null && !drive.error && battles.length > 0 && battles.every((b) => b.matchExceptKnown),
     rounds: 1 + battles.filter((b) => (b.selection as any)?.newRound === true || b.knownDifference !== null).length };
   console.log(JSON.stringify({ seed: out.seed, match: out.match, battles: battles.length }));
-  if (arg("out")) writeFileSync(arg("out")!, JSON.stringify(out));
+  if (outPath) writeFileSync(outPath, JSON.stringify(out));
 }

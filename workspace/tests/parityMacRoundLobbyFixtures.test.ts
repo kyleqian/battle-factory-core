@@ -1,7 +1,7 @@
 // Round replay, the Lobby at a round's end (rwr1, docs/parity-mac/round-replay.md "The Lobby and the GO ON menu"). Each fixture is a run recorded on the real ROM
 // with REPLAY_LOBBY=1 (tools/audio/romRoundReplay.sh, kept by tools/audio/romRoundFixture.py --lobby 1): besides the battles, the Frontier record the ROM's
 // result script left (Battle Points, symbols, streak, rents, active flag) read where the player has control again, and the text lines it showed. The test
-// replays it through the engine's round orchestrator and `round-compare` and checks what the tool checks about the round's end. No emulator.
+// replays it through the engine's round orchestrator and `round-compare` (one `round-and-compare` process) and checks what the tool checks about the round's end. No emulator.
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -24,12 +24,11 @@ function replay(f: Fixture, edit?: (rom: any[]) => void) {
   const env = { ...process.env, ROM_REPLAY_ROUND: "1", ROM_REPLAY_CHALLENGE: String(o.challenge), ROM_REPLAY_SYMBOLS: String(o.symbols), ROM_REPLAY_DRAFT: o.draft,
     ROM_REPLAY_SWAP_OVERRIDE: o.swapOverride, ROM_REPLAY_POLICY: o.policy, ROM_REPLAY_SWAP: o.swap, ROM_REPLAY_HEARD: o.heard ?? "" };
   const node = (args: string[]) => execFileSync("node", ["--experimental-strip-types", "--no-warnings", script, ...args], { stdio: "pipe", maxBuffer: 1 << 28, env });
-  node(["round", `--seed=${o.seed}`, `--scene=${o.scene}`, "--round=1", `--setups=${setups.join(",")}`, `--swap=${o.swap}`, `--policy=${o.policy}`,
-    `--known-k=${f.knownK.join(",")}`, `--player-variants=${f.playerVariants.join(",")}`, ...(o.lobby ? ["--lobby=1"] : []), ...(o.goon ? [`--goon=${o.goon}`] : []),
-    `--out=${join(dir, "engine.json")}`]);
   const rom = structuredClone(f.rom); edit?.(rom);
   writeFileSync(join(dir, "drive.json"), JSON.stringify({ error: null, battles: rom }));
-  node(["round-compare", `--seed=${o.seed}`, `--engine=${join(dir, "engine.json")}`, `--drive=${join(dir, "drive.json")}`, `--out=${join(dir, "cmp.json")}`]);
+  node(["round-and-compare", `--seed=${o.seed}`, `--scene=${o.scene}`, "--round=1", `--setups=${setups.join(",")}`, `--swap=${o.swap}`, `--policy=${o.policy}`,
+    `--known-k=${f.knownK.join(",")}`, `--player-variants=${f.playerVariants.join(",")}`, ...(o.lobby ? ["--lobby=1"] : []), ...(o.goon ? [`--goon=${o.goon}`] : []),
+    `--out=${join(dir, "engine.json")}`, `--drive=${join(dir, "drive.json")}`, `--cmp-out=${join(dir, "cmp.json")}`]);
   return { engine: JSON.parse(readFileSync(join(dir, "engine.json"), "utf8")), cmp: JSON.parse(readFileSync(join(dir, "cmp.json"), "utf8")) };
 }
 
