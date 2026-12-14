@@ -57,3 +57,14 @@ describe("tbd5: Dive charge print after a foe's Rest + Chesto Berry cure (Scene 
     expect(rows[berry + 1]!.start - rows[berry]!.start).toBe(174);
   });
 });
+
+describe("tbd5: the poison tick print behind an Ingrain heal", () => {
+  for (const scene of ["on", "off"] as const) {
+    it(`tbd5-ingrain-psn-s1-${scene}: Ingrain heal print -> poison tick print is the ROM's 124 rows`, { timeout: 240_000 }, () => {
+      const rows = messageStarts(`tbd5-ingrain-psn-s1-${scene}`, scene);
+      const heal = rows.map((row, i) => (/nutrients/i.test(row.text) ? i : -1)).filter((i) => i >= 0).pop()!;
+      expect(rows[heal + 1]!.text).toMatch(/hurt by poison/i);
+      expect(rows[heal + 1]!.start - rows[heal]!.start).toBe(124);
+    });
+  }
+});

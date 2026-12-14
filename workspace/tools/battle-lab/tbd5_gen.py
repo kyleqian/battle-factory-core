@@ -17,9 +17,12 @@ FILLER = (19, [2], 2)
 QWILFISH, MACHAMP = 211, 68
 MACHPUNCH, EARTHQUAKE, SPLASH, DIVE = 183, 89, 150, 291
 LEFTOVERS = 200
+TENTACRUEL, RATTATA, POISONPOWDER, INGRAIN, SNORLAX = 73, 19, 77, 275, 143
 LABS = {
     # name: (player lead, opponent lead, player move slot per turn)
     "lefty-psn": ((MACHAMP, [MACHPUNCH, EARTHQUAKE, SPLASH], 50, 0, 0), (QWILFISH, [DIVE], 50, LEFTOVERS, 0), [0, 2, 1]),
+    "ingrain-psn2": ((MACHAMP, [INGRAIN, MACHPUNCH], 50, 0, 0), (SNORLAX, [POISONPOWDER], 50, 0, 0), [0, 1, 1]),
+    "ingrain-psn": ((TENTACRUEL, [POISONPOWDER, SPLASH], 50), (RATTATA, [INGRAIN], 50), [0, 1, 1]),
 }
 
 

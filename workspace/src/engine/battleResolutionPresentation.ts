@@ -2945,6 +2945,8 @@ const END_TURN_TICK_AFTER_ITEM_HEAL_ROWS = 9;
 const END_TURN_TICK_AFTER_BERRY_HEAL_ROWS = 9;
 const END_TURN_TICK_AFTER_TICK_ROWS = 10;
 const END_TURN_TICK_AFTER_WRAP_ROWS = 11;
+/** tbd5 (ROM labs tbd5-ingrain-psn{,2}-s1-{on,off}): the poison tick's print behind `IngrainTurnHeal`'s hp bar opens 8 rows after the engine's bar ends, both scenes (heal print -> tick print ROM 124, engine 116). */
+const END_TURN_POISON_TICK_AFTER_INGRAIN_HEAL_ROWS = 8;
 /** etk2 (T2Y s2736 d16, ROM SE 148 x6 at 1164..1234 against the engine's 1155..1225): the next battler's tick right after the end-turn faint's `ATTACKERFAINTED` print (FaintAttacker -> the end-turn state machine) opens 9 rows later than the engine's print end. */
 const END_TURN_TICK_AFTER_FAINT_PRINT_ROWS = 9;
 /**
@@ -2968,6 +2970,7 @@ function endTurnTickAfterHpLeadRows(events: readonly BattleKernelSemanticEvent[]
       return END_TURN_TICK_AFTER_ITEM_HEAL_ROWS;
     }
     if (hpLabel === "BattleScript_ItemHealHP_RemoveItem") return END_TURN_TICK_AFTER_BERRY_HEAL_ROWS;
+    if (hpLabel === "BattleScript_IngrainTurnHeal") return label === "BattleScript_PoisonTurnDmg" ? END_TURN_POISON_TICK_AFTER_INGRAIN_HEAL_ROWS : 0;
     if (hpLabel !== "BattleScript_DoTurnDmg") return 0;
     let front = back - 1;
     while (front >= 0 && events[front]!.provenance?.sourceLabel === "BattleScript_DoTurnDmg") front -= 1;
