@@ -86,6 +86,8 @@ import {
 } from "./factoryAiSwitchPolicy.ts";
 import { battlerMoveSelectionIsForced } from "./factoryBattleScriptFullTurnDecision.ts";
 import {
+  factoryAiCheckBadMoveWritesNothing,
+  factoryAiFullMaskDamageScratch,
   factoryAiLastCalcMovePower,
   type FactoryAiTryToFaintBattler,
   type FactoryAiTryToFaintTarget,
@@ -640,6 +642,19 @@ function withSwitchPrecheckDamageScratch<S extends { rules: { rulesContext: { ba
   }) as S;
 }
 
+function simulatedRngFromDraws(
+  draws: readonly Readonly<{ kind: string }>[],
+): readonly [number, number, number, number] {
+  const simulated: [number, number, number, number] = [0, 0, 0, 0];
+  for (const draw of draws) {
+    if (draw.kind === "setup-simulated-rng") {
+      const setup = draw as unknown as Readonly<{ moveSlot: 0 | 1 | 2 | 3; simulatedRng: number }>;
+      simulated[setup.moveSlot] = setup.simulatedRng;
+    }
+  }
+  return simulated;
+}
+
 export function submitLiveFactoryAiDecision<
   RulesState extends FactoryAiLiveRules,
 >(
@@ -771,17 +786,31 @@ export function submitLiveFactoryAiDecision<
       view.moves,
       mask === 7,
     );
-  const decisionState = ruleR === null
-    ? mask === 0
-      ? withSwitchPrecheckDamageScratch(state, switchPolicy.battleMoveDamage)
-      : state
-    : (Object.freeze({
-      ...state,
-      rules: Object.freeze({
-        ...state.rules,
-        rulesContext: Object.freeze({ ...state.rules.rulesContext, battleMovePower: ruleR }),
-      }),
-    }) as typeof state);
+  const consideredSlots = view.moves.map((moveId, slot) =>
+    moveId !== 0 && (view.attacker.movePp?.[slot] ?? 1) !== 0) as unknown as readonly [boolean, boolean, boolean, boolean];
+  const scriptsDamage = mask === 7
+    ? factoryAiFullMaskDamageScratch({
+      attacker: view.attacker as FactoryAiTryToFaintBattler,
+      target: view.target as FactoryAiTryToFaintTarget,
+      moveset: view.moves,
+      simulatedRng: simulatedRngFromDraws(policyResult.trace.draws),
+      considered: consideredSlots,
+    })
+    : mask === 1 && factoryAiCheckBadMoveWritesNothing(view.moves, consideredSlots)
+      ? switchPolicy.battleMoveDamage
+      : null;
+  const decisionState = withSwitchPrecheckDamageScratch(
+    ruleR === null
+      ? state
+      : (Object.freeze({
+        ...state,
+        rules: Object.freeze({
+          ...state.rules,
+          rulesContext: Object.freeze({ ...state.rules.rulesContext, battleMovePower: ruleR }),
+        }),
+      }) as typeof state),
+    mask === 1 ? scriptsDamage ?? state.rules.rulesContext.battleMoveDamage : scriptsDamage ?? switchPolicy.battleMoveDamage,
+  );
   const transition = submitBattleDecision(
     decisionState,
     policyResult.submission,

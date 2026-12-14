@@ -176,8 +176,12 @@ describe("live Factory AI decision hands the precheck scratch to the action phas
     legalDecisions: ([0, 1, 2, 3] as const).map((moveSlot) => ({ kind: "use-move" as const, moveSlot, targetBattler: 0 as const })),
   });
 
-  function seenByActionPhase(factoryWinStreak: number): number {
-    const rulesContext = staging(ALAKAZAM, PSYCHIC_TYPES, FOUR_FIGHTING);
+  function seenByActionPhase(
+    factoryWinStreak: number,
+    target: { species: number; types: readonly [string, string] } = { species: ALAKAZAM, types: PSYCHIC_TYPES },
+    moves: readonly [number, number, number, number] = FOUR_FIGHTING,
+  ): number {
+    const rulesContext = staging(target.species, target.types, moves);
     const state: BattleState<FactoryAiLiveRules> = createBattleState({
       rules: { rulesContext } as FactoryAiLiveRules,
       rngSeed: 5,
@@ -199,5 +203,35 @@ describe("live Factory AI decision hands the precheck scratch to the action phas
 
   it("mask 0 (streak 10): the action phase starts with gBattleMoveDamage = 1", () => {
     expect(seenByActionPhase(10)).toBe(1);
+  });
+
+  // rhd2: with AI flags != 0 the scripts' AI_CalcDmg / AI_TypeCalc writes replace the precheck scratch (ROM labs: mechanicLab c7,
+  // Hitmonchan [Detect x4 | KarateChop,Submission,MachPunch,Detect] vs a Future Sight lead -> Alakazam 20/20, Gengar 0/0 at the action phase).
+  const GHOST_POISON = { species: 94, types: ["TYPE_GHOST", "TYPE_POISON"] as const };
+  const FOUR_DETECT = [DETECT, DETECT, DETECT, DETECT] as const;
+  const FOUR_KARATE = [KARATE_CHOP, KARATE_CHOP, KARATE_CHOP, KARATE_CHOP] as const;
+
+  it("mask 7 (streak 49): Detect x4 into Psychic leaves if_type_effectiveness's probe value 20 (STAB 60 x 1/2 -> 30 -> 20)", () => {
+    expect(seenByActionPhase(49, undefined, FOUR_DETECT)).toBe(20);
+  });
+
+  it("mask 7 (streak 49): a mixed Fighting moveset into Psychic also ends at the probe value 20", () => {
+    expect(seenByActionPhase(49)).toBe(20);
+  });
+
+  it("mask 7 controls: Fighting moves into a Ghost/Poison target end at 0", () => {
+    expect(seenByActionPhase(49, GHOST_POISON, FOUR_DETECT)).toBe(0);
+    expect(seenByActionPhase(49, GHOST_POISON, FOUR_KARATE)).toBe(0);
+  });
+
+  it("mask 0 (streak 10) keeps the precheck scratch for the Ghost control too", () => {
+    expect(seenByActionPhase(10, GHOST_POISON, FOUR_KARATE)).toBe(0);
+  });
+
+  // Mask 1 (challenge 2-3, streak 14..27) runs only AI_CheckBadMove; a Detect-only moveset reaches no get_how_powerful_move_is /
+  // if_type_effectiveness writer, so the precheck scratch survives (ROM labs c2: Alakazam lead 1, Gengar lead 0).
+  it("mask 1 (streak 14): Detect x4 keeps the precheck scratch (Psychic 1, Ghost/Poison 0)", () => {
+    expect(seenByActionPhase(14, undefined, FOUR_DETECT)).toBe(1);
+    expect(seenByActionPhase(14, GHOST_POISON, FOUR_DETECT)).toBe(0);
   });
 });

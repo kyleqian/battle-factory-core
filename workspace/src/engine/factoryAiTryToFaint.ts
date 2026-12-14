@@ -163,6 +163,18 @@ export function estimateDamage(
   moveId: number,
   simulatedRngPercent: number,
 ): number {
+  let damage = aiCalcDmgTypeCalc(attacker, defender, moveId);
+  damage = Math.trunc((damage * simulatedRngPercent) / 100);
+  if (damage === 0) damage = 1;
+  return damage;
+}
+
+/** `AI_CalcDmg` + `TypeCalc` on `gBattleMoveDamage`, before the caller's `simulatedRNG` scaling. */
+function aiCalcDmgTypeCalc(
+  attacker: FactoryAiTryToFaintBattler,
+  defender: FactoryAiTryToFaintTarget,
+  moveId: number,
+): number {
   const move = MOVES_BY_ID.get(moveId);
   if (!move) throw new Error(`factory-ai-try-to-faint: unknown move ${moveId}`);
 
@@ -171,8 +183,6 @@ export function estimateDamage(
   if (!(defender.ability === "ABILITY_LEVITATE" && move.type === "TYPE_GROUND")) {
     damage = applyTypeEffectiveness(damage, move.type, defender.types, TYPE_EFFECTIVENESS, defender.isForesighted === true).damage;
   }
-  damage = Math.trunc((damage * simulatedRngPercent) / 100);
-  if (damage === 0) damage = 1;
   return damage;
 }
 
@@ -208,7 +218,7 @@ function isQuadrupleEffective(
 }
 
 /** `Cmd_get_how_powerful_move_is` (`:1174-1234`). */
-function computeMostPowerful(
+export function computeMostPowerful(
   attacker: FactoryAiTryToFaintBattler,
   defender: FactoryAiTryToFaintTarget,
   moveset: readonly [number, number, number, number],
@@ -341,4 +351,125 @@ export function factoryAiLastCalcMovePower(
     return calculateBaseDamageWithPower(aiDamageCalcInput(attacker, defender, MOVES_BY_ID.get(moveset[slot]!)!)).movePower;
   }
   return null;
+}
+
+/**
+ * `gBattleMoveDamage` after `Cmd_if_type_effectiveness`'s own probe (`battle_ai_script_commands.c:1515-1554`): 40 through STAB and the
+ * type table, then the AI's constant remap (120 -> 80, 240 -> 160, 30 -> 20, 15 -> 10). The Levitate / Ground case skips the table
+ * but not STAB, so a STAB Ground move leaves the unmapped 60. `gMoveResultFlags` is never assigned from `TypeCalc` here (non-`BUGFIX`
+ * build), so an immune row leaves the 0 that `ModulateDmgByType2` wrote.
+ */
+export function aiTypeEffectivenessProbeDamage(
+  attackerTypes: readonly [string, string],
+  moveType: string,
+  defender: Pick<FactoryAiTryToFaintTarget, "types" | "ability" | "isForesighted">,
+): number {
+  let value = applyStab(40, attackerTypes, moveType);
+  if (!(defender.ability === "ABILITY_LEVITATE" && moveType === "TYPE_GROUND")) {
+    value = applyTypeEffectiveness(value, moveType, defender.types, TYPE_EFFECTIVENESS, defender.isForesighted === true).damage;
+  }
+  if (value === 120) value = 80;
+  if (value === 240) value = 160;
+  if (value === 30) value = 20;
+  if (value === 15) value = 10;
+  return value;
+}
+
+/** `AI_CheckViability` handlers whose first commands are `if_type_effectiveness` (`data/battle_ai_scripts.s`, `if_effect` chain at :652-780). */
+const CHECK_VIABILITY_TYPE_PROBE_EFFECTS: ReadonlySet<string> = new Set([
+  "EFFECT_ABSORB",
+  "EFFECT_DREAM_EATER",
+  "EFFECT_RAZOR_WIND",
+  "EFFECT_HIGH_CRITICAL",
+  "EFFECT_SKY_ATTACK",
+  "EFFECT_RECHARGE",
+  "EFFECT_SKULL_BASH",
+  "EFFECT_SOLAR_BEAM",
+  "EFFECT_FOCUS_PUNCH",
+  "EFFECT_SUPERPOWER",
+  "EFFECT_ERUPTION",
+  "EFFECT_BLAZE_KICK",
+  "EFFECT_OVERHEAT",
+  "EFFECT_POISON_TAIL",
+]);
+
+/**
+ * What the full AI flag set (mask 7: CheckBadMove, TryToFaint, CheckViability; the scripts run one `aiLogicId` at a time over
+ * movesetIndex 0..3, `battle_ai_script_commands.c:405-415`) leaves in `gBattleMoveDamage` for the action phase; `null` when no
+ * considered slot ran a writer (the switch precheck's value then survives).
+ *
+ * The last writer wins. CheckViability writes only through the type-probe handlers above (every write inside one handler is the same
+ * 40-based probe). Failing that, every considered slot writes in TryToFaint: `Cmd_if_can_faint` leaves the scaled estimate when the
+ * move can faint the target; otherwise `get_how_powerful_move_is` leaves the unscaled estimate of the last slot with `power > 1` (any
+ * PP), and the x4 probe `if_type_effectiveness` that follows overwrites it unless the move was not the most powerful (then
+ * `Score_Minus1` ends the script first). CheckBadMove always runs before and is overwritten by TryToFaint.
+ */
+export function factoryAiFullMaskDamageScratch(input: Readonly<{
+  attacker: FactoryAiTryToFaintBattler;
+  target: FactoryAiTryToFaintTarget;
+  moveset: readonly [number, number, number, number];
+  simulatedRng: readonly [number, number, number, number];
+  considered: readonly [boolean, boolean, boolean, boolean];
+}>): number | null {
+  const { attacker, target, moveset, simulatedRng, considered } = input;
+  let viability: number | null = null;
+  let tryToFaint: number | null = null;
+  for (let slot = 0; slot < 4; slot += 1) {
+    if (!considered[slot]) continue;
+    const moveId = moveset[slot]!;
+    const move = MOVES_BY_ID.get(moveId);
+    if (!move) throw new Error(`factory-ai-try-to-faint: unknown move ${moveId}`);
+    if (CHECK_VIABILITY_TYPE_PROBE_EFFECTS.has(move.effect)) {
+      viability = aiTypeEffectivenessProbeDamage(attacker.types, move.type, target);
+    }
+    const estimated = move.power >= 2 ? estimateDamage(attacker, target, moveId, simulatedRng[slot]!) : 0;
+    if (move.power >= 2 && target.hp <= estimated) {
+      tryToFaint = estimated;
+      continue;
+    }
+    const mostPowerful = computeMostPowerful(attacker, target, moveset, simulatedRng, slot as 0 | 1 | 2 | 3);
+    if (mostPowerful === "not-most-powerful") {
+      let lastRaw = 0;
+      for (let i = 0; i < 4; i += 1) {
+        const other = moveset[i] === 0 ? undefined : MOVES_BY_ID.get(moveset[i]!);
+        if (other !== undefined && other.power > 1 && !IGNORED_POWERFUL_MOVE_EFFECTS.has(other.effect)) {
+          lastRaw = aiCalcDmgTypeCalc(attacker, target, moveset[i]!);
+        }
+      }
+      tryToFaint = lastRaw;
+    } else {
+      tryToFaint = aiTypeEffectivenessProbeDamage(attacker.types, move.type, target);
+    }
+  }
+  return viability ?? tryToFaint;
+}
+
+/** `AI_CheckBadMove` handlers that run `if_type_effectiveness` (`data/battle_ai_scripts.s:106-206` dispatch to :224-:410 handlers). */
+const CHECK_BAD_MOVE_TYPE_PROBE_EFFECTS: ReadonlySet<string> = new Set([
+  "EFFECT_EXPLOSION", "EFFECT_DREAM_EATER", "EFFECT_OHKO", "EFFECT_PARALYZE", "EFFECT_SPIT_UP", "EFFECT_SWALLOW", "EFFECT_WILL_O_WISP",
+  "EFFECT_BIDE", "EFFECT_RAZOR_WIND", "EFFECT_SUPER_FANG", "EFFECT_RECHARGE", "EFFECT_LEVEL_DAMAGE", "EFFECT_PSYWAVE", "EFFECT_COUNTER",
+  "EFFECT_FLAIL", "EFFECT_RETURN", "EFFECT_PRESENT", "EFFECT_FRUSTRATION", "EFFECT_SONICBOOM", "EFFECT_MIRROR_COAT", "EFFECT_SKULL_BASH",
+  "EFFECT_FOCUS_PUNCH", "EFFECT_SUPERPOWER", "EFFECT_ENDEAVOR", "EFFECT_LOW_KICK",
+]);
+
+/**
+ * True when `AI_CheckBadMove` (mask 1) cannot write `gBattleMoveDamage` for any considered slot: no move reaches the preamble's
+ * `get_how_powerful_move_is` / `if_type_effectiveness` writers (power <= 1 or an ignored effect, and not Fissure / Horn Drill) and
+ * none dispatches to a handler with a type probe. The switch precheck's scratch then survives to the action phase.
+ */
+export function factoryAiCheckBadMoveWritesNothing(
+  moveset: readonly [number, number, number, number],
+  considered: readonly [boolean, boolean, boolean, boolean],
+): boolean {
+  const FISSURE = 90;
+  const HORN_DRILL = 32;
+  for (let slot = 0; slot < 4; slot += 1) {
+    if (!considered[slot]) continue;
+    const moveId = moveset[slot]!;
+    const move = MOVES_BY_ID.get(moveId);
+    if (!move || moveId === FISSURE || moveId === HORN_DRILL) return false;
+    if (move.power > 1 && !IGNORED_POWERFUL_MOVE_EFFECTS.has(move.effect)) return false;
+    if (CHECK_BAD_MOVE_TYPE_PROBE_EFFECTS.has(move.effect)) return false;
+  }
+  return true;
 }
