@@ -6792,6 +6792,7 @@ export function sceneOnPowderSnowView(state: SceneOnMovePresentationState): Scen
 export interface SceneOnWeatherBallView extends WeatherBallState {
   readonly age: number;
   readonly weather: number;
+  readonly weatherKind: WeatherBallKind;
   readonly spritePoint: Readonly<{ x: number; y: number }>;
   readonly targetPoint: Readonly<{ x: number; y: number }>;
   readonly attacker: SceneOnPresentationBattler;
@@ -6800,7 +6801,7 @@ export interface SceneOnWeatherBallView extends WeatherBallState {
 
 export function sceneOnWeatherBallView(state: SceneOnMovePresentationState): SceneOnWeatherBallView {
   if (state.config.move !== "WEATHER_BALL") throw new Error(`expected WEATHER_BALL presentation, got ${state.config.move}`);
-  return { age: state.age, weather: state.config.weather, spritePoint: state.config.spritePoint, targetPoint: state.config.targetPoint, attacker: state.config.attacker, target: state.config.target, ...weatherBallAtAge(state.age, state.config.spritePoint, state.config.targetPoint, state.config.attacker.geometry.side === "player" ? 1 : -1, state.config.weatherKind) };
+  return { age: state.age, weather: state.config.weather, weatherKind: state.config.weatherKind, spritePoint: state.config.spritePoint, targetPoint: state.config.targetPoint, attacker: state.config.attacker, target: state.config.target, ...weatherBallAtAge(state.age, state.config.spritePoint, state.config.targetPoint, state.config.attacker.geometry.side === "player" ? 1 : -1, state.config.weatherKind, state.config.target.geometry.battlePositionCenter) };
 }
 
 export interface SceneOnVineWhipView extends VineWhipState {

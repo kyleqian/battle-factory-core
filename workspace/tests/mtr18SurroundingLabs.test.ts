@@ -18,6 +18,9 @@ const MOVES: readonly { name: string; ids: readonly number[]; rows: number; rows
   { name: "powdersnow", ids: [132, 133, 137, 13, 139], rows: 16, seeds: { player: 21, opp: 21 } },
   { name: "weatherballnormal", ids: [193, 209, 141, 13, 139], rows: 6, seeds: { player: 6, opp: 6 } },
   { name: "weatherballfire", ids: [193, 209, 141, 144, 145, 12, 13, 139, 202], rows: 13, rowsBySide: { player: 13, opp: 15 }, seeds: { player: 52, opp: 52 } },
+  { name: "weatherballsandstorm", ids: [193, 209, 141, 131, 214, 13, 16, 139], rows: 13, rowsBySide: { player: 13, opp: 14 }, seeds: { player: 1505, opp: 32 } },
+  { name: "weatherballice", ids: [193, 209, 137, 13, 139], rows: 16, rowsBySide: { player: 17, opp: 16 }, seeds: { player: 1505, opp: 67 } },
+  { name: "weatherballwater", ids: [193, 209, 141, 142, 199, 12, 13, 14, 16, 139], rows: 9, rowsBySide: { player: 9, opp: 12 }, seeds: { player: 52, opp: 6 } },
 ];
 // Volt Tackle: SE 213, five 118, 177, 119, the move's own hit 13, then the foe's (Lv45 Snorlax, slower) Tackle 139 / 13; the recoil, the foe's Tackle and both prints are at +0 on both sides.
 

@@ -4,11 +4,15 @@
   "exceptions": {
     "morningsun": { "level": 51 },
     "slackoff": { "level": 51 },
-    "weatherballfire": { "level": 49 }
+    "weatherballfire": { "level": 49 },
+    "weatherballwater": { "level": 49 },
+    "weatherballsandstorm": { "level": 49 },
+    "weatherballice": { "level": 49 }
   },
   "carriers": { "camouflage": 311, "conversion": 311 },
   "sharedMove": { "imprison": 286 },
   "otherLastMove": { "imprison": 286 },
   "teammates": { "assist": { "player": 150, "opponent": 69 } },
-  "weatherSetters": { "weatherballfire": 241 }
+  "weatherSetters": { "weatherballfire": 241, "weatherballwater": 240, "weatherballsandstorm": 201, "weatherballice": 258 },
+  "weatherTurn1Frames": { "weatherballsandstorm": 1400, "weatherballice": 1400 }
 }

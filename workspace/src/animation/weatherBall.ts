@@ -5,10 +5,13 @@
  */
 import { linearTranslationDeltaQ8, linearTranslationOffsetAfterCallbacks } from "./animLinearTranslation.ts";
 import { shakeMonOffsetAtTick } from "./shakeMon.ts";
+import { shakeMon2OffsetAtTick } from "./shakeMon2.ts";
+import { ICE_PUNCH_HIT_FIRST_AGE, icePunchHitCrystals, type IcePunchHitCrystal } from "./icePunch.ts";
+import { GBA_SINE_TABLE_256 } from "../engine/battleMenu.ts";
 
 /** The weather kinds the adapter implements (the live adapter declines the others). */
 export type WeatherBallKind = "none" | "sun" | "rain" | "sandstorm" | "hail";
-export const WEATHER_BALL_IMPLEMENTED_KINDS: readonly WeatherBallKind[] = ["none", "sun"];
+export const WEATHER_BALL_IMPLEMENTED_KINDS: readonly WeatherBallKind[] = ["none", "sun", "rain", "sandstorm", "hail"];
 export const weatherBallImplemented = (kind: WeatherBallKind): boolean => WEATHER_BALL_IMPLEMENTED_KINDS.includes(kind);
 
 const DIP_FIRST_AGE = 1;
@@ -24,14 +27,36 @@ const WINDOW_AFTER_BLEND = 81;
 const windowAfterBlend = (side: 1 | -1): number => (side === 1 ? WINDOW_AFTER_BLEND : WINDOW_AFTER_BLEND - 1);
 
 export interface WeatherBallPoint { readonly x: number; readonly y: number }
-export interface WeatherBallEmber extends WeatherBallPoint { readonly frame: number }
+export interface WeatherBallEmber extends WeatherBallPoint { readonly frame: number; readonly step: number }
+/** gRockScatterSpriteTemplate sprite: BasicRock cell and the affine-anim tick it is displayed on. */
+export interface WeatherBallScatterRock extends WeatherBallPoint { readonly cell: number; readonly step: number }
 
-/** WeatherBallFire: three gWeatherBallFireDownSpriteTemplate embers (args x, y: 40/10, -40/20, 0/0), the script's own delays between them. */
-const FIRE_OFFSETS: readonly (readonly [number, number])[] = [[40, 10], [-40, 20], [0, 0]];
-const FIRE_BIRTH_AFTER_BLEND = 18;
-const FIRE_BIRTH_SPACING = 12;
-const FIRE_HIT_AFTER_LAST_BIRTH = 28;
-const FIRE_WINDOW_AFTER_BLEND = 120;
+/**
+ * The bodies that drop three AnimWeatherBallDown sprites onto the target (args x, y) and then ShakeMon it: `births` are the rows after the first birth (the script's own delays + 2),
+ * `hitAfterLast` the rows from the last birth to the ShakeMon, `window` the rows from the blend start to the end of the window (opponent attacker: `windowOpp`).
+ * WeatherBallFire: gWeatherBallFireDownSpriteTemplate embers. WeatherBallWater: gWeatherBallWaterDownSpriteTemplate drops (SMALL_BUBBLES tiles 4..7, affine 0x150).
+ */
+interface FallBody { readonly offsets: readonly (readonly [number, number])[]; readonly births: readonly number[]; readonly hitAfterLast: number; readonly window: number; readonly windowOpp: number; /** Extra rows before the first birth (the second loadspritegfx of WeatherBallIce). */ readonly lead?: number }
+const BIRTH_AFTER_BLEND = 18;
+const FALL_BODIES: Readonly<Partial<Record<WeatherBallKind, FallBody>>> = {
+  sun: { offsets: [[40, 10], [-40, 20], [0, 0]], births: [0, 12, 24], hitAfterLast: 28, window: 120, windowOpp: 119 },
+  rain: { offsets: [[50, 10], [-20, 20], [0, 0]], births: [0, 10, 25], hitAfterLast: 28, window: 97, windowOpp: 96 },
+  sandstorm: { offsets: [[30, 0], [-40, 20], [0, 0]], births: [0, 7, 23], hitAfterLast: 28, window: 95, windowOpp: 94 },
+  hail: { offsets: [[-40, 20], [40, 0], [0, 0]], births: [0, 12, 24], hitAfterLast: 28, window: 147, windowOpp: 146, lead: 3 },
+};
+/** WeatherBallSandstorm: gRockScatterSpriteTemplate args (x, y, amplitude, BasicRock cell) at GetBattlerSpriteCoord(target, BATTLER_COORD_X / _Y) (the battle position, not the pic-offset point). */
+const ROCK_SCATTER: readonly (readonly [number, number, number, number])[] = [[-12, 27, 2, 3], [8, 28, 3, 4], [-4, 30, 2, 3], [12, 25, 4, 4]];
+const ROCK_SCATTER_LAST_STEP = 16;
+
+/** AnimRockScatter_Step after `n` callbacks: x2 += (data[3] += argX) / 40, y2 -= Sin(data[0] += 8, amplitude). */
+function rockScatterOffset(argX: number, amplitude: number, n: number): WeatherBallPoint {
+  let x2 = 0, y2 = 0;
+  for (let k = 1; k <= n; k += 1) {
+    x2 += Math.trunc((argX * k) / 40);
+    y2 -= (amplitude * GBA_SINE_TABLE_256[(8 * k) & 0xff]!) >> 8;
+  }
+  return { x: x2, y: y2 };
+}
 
 export interface WeatherBallState {
   readonly attackerY2: number;
@@ -40,7 +65,13 @@ export interface WeatherBallState {
   readonly ballDown: WeatherBallPoint | null;
   readonly hitsplat: WeatherBallPoint | null;
   readonly targetY2: number | null;
-  readonly embers: readonly WeatherBallEmber[];
+  /** The ShakeMon2 x2 of the Sandstorm / Ice bodies (null otherwise). */
+  readonly targetX2: number | null;
+  readonly scatter: readonly WeatherBallScatterRock[];
+  /** WeatherBallIce: the seven IceCrystalEffectShort sprites after the ShakeMon2. */
+  readonly crystals: readonly IcePunchHitCrystal[];
+  /** The AnimWeatherBallDown sprites in flight (Fire: ember frame; Water: one frame). */
+  readonly fallers: readonly WeatherBallEmber[];
 }
 
 function dipY2(age: number): number {
@@ -83,7 +114,8 @@ export function weatherBallBlendAge(attacker: WeatherBallPoint, side: 1 | -1): n
 
 /** The window length (rows [S, E]) of the body for these battlers. */
 export function weatherBallWindowRows(attacker: WeatherBallPoint, side: 1 | -1, kind: WeatherBallKind = "none"): number {
-  return weatherBallBlendAge(attacker, side) + (kind === "sun" ? FIRE_WINDOW_AFTER_BLEND - (side === 1 ? 0 : 1) : windowAfterBlend(side));
+  const body = FALL_BODIES[kind];
+  return weatherBallBlendAge(attacker, side) + (body ? (side === 1 ? body.window : body.windowOpp) : windowAfterBlend(side));
 }
 
 /** AnimWeatherBallDown: the sprite starts (x + args[4] -/+ 30, args[5] - 80/-20) and ends at its spawn point + (args[4], args[5]) after `ticks`. */
@@ -105,7 +137,9 @@ export function weatherBallAtAge(
   target: WeatherBallPoint,
   side: 1 | -1,
   kind: WeatherBallKind = "none",
+  targetCoord: WeatherBallPoint = target,
 ): WeatherBallState {
+  const body = FALL_BODIES[kind];
   const up = ballUpTrack(attacker, side);
   const upStep = age - BALL_UP_FIRST_AGE;
   const ballUp = upStep >= 1 && upStep < up.lastVisible ? up.points[upStep]! : null;
@@ -114,7 +148,7 @@ export function weatherBallAtAge(
   const birth = blend + DOWN_BIRTH_AFTER_BLEND;
   let ballDown: WeatherBallPoint | null = null;
   const downStep = age - birth;
-  if (kind === "none" && downStep >= 0 && downStep <= DOWN_TICKS + 1) {
+  if (!body && downStep >= 0 && downStep <= DOWN_TICKS + 1) {
     // AnimWeatherBallDown: from the off-screen start (x -/+30 of the target, y -80 / -20) to the target point.
     const targetIsPlayer = side === -1;
     const startX = target.x + (targetIsPlayer ? 30 : -30);
@@ -124,22 +158,43 @@ export function weatherBallAtAge(
       y: startY + linearTranslationOffsetAfterCallbacks(linearTranslationDeltaQ8(target.y - startY, DOWN_TICKS), Math.min(downStep, DOWN_TICKS), DOWN_TICKS),
     };
   }
-  const embers: WeatherBallEmber[] = [];
-  if (kind === "sun") {
-    FIRE_OFFSETS.forEach(([argX, argY], i) => {
-      const step = age - (blend + FIRE_BIRTH_AFTER_BLEND + i * FIRE_BIRTH_SPACING);
-      if (step >= 1 && step <= DOWN_TICKS + 1) embers.push({ ...weatherBallDownAt(step, target, side, argX, argY), frame: Math.floor(step / 4) % 5 });
+  const fallers: WeatherBallEmber[] = [];
+  if (body) {
+    body.offsets.forEach(([argX, argY], i) => {
+      const step = age - (blend + BIRTH_AFTER_BLEND + (body.lead ?? 0) + body.births[i]!);
+      if (step >= 1 && step <= DOWN_TICKS + 1) fallers.push({ ...weatherBallDownAt(step, target, side, argX, argY), frame: Math.floor(step / 4) % 5, step });
     });
   }
-  const hitAge = kind === "sun" ? blend + FIRE_BIRTH_AFTER_BLEND + 2 * FIRE_BIRTH_SPACING + FIRE_HIT_AFTER_LAST_BIRTH : blend + HIT_AFTER_BLEND;
+  const hitAge = body ? blend + BIRTH_AFTER_BLEND + (body.lead ?? 0) + body.births[2]! + body.hitAfterLast : blend + HIT_AFTER_BLEND;
   const hitTick = age - hitAge;
+  const scatter: WeatherBallScatterRock[] = [];
+  if (kind === "sandstorm" && hitTick >= 0 && hitTick <= ROCK_SCATTER_LAST_STEP) {
+    // OAM order: the lower-slot (later-drawn, on top) sprite is the one with the larger y; ties keep creation order on top.
+    for (const [argX, argY, amplitude, cell] of ROCK_SCATTER) {
+      const offset = rockScatterOffset(argX, amplitude, hitTick + 1);
+      scatter.push({ x: targetCoord.x + argX + offset.x, y: targetCoord.y + argY + offset.y, cell, step: hitTick + 2 });
+    }
+    scatter.sort((a, b) => a.y - b.y);
+  }
+  const shake2 = (kind === "sandstorm" || kind === "hail") && hitTick >= 0 ? shakeMon2OffsetAtTick(2, 0, 8, 1, hitTick) : null;
   return {
     attackerY2: dipY2(age),
     whiteBlend,
     ballUp,
     ballDown,
-    embers,
-    hitsplat: kind === "none" && hitTick >= 0 && hitTick < 10 ? { x: target.x + (side === 1 ? -10 : 10), y: target.y } : null,
-    targetY2: hitTick >= 0 ? shakeMonOffsetAtTick(0, 3, 8, 1, hitTick).y2 : null,
+    fallers,
+    hitsplat: !body && hitTick >= 0 && hitTick < 10 ? { x: target.x + (side === 1 ? -10 : 10), y: target.y } : null,
+    scatter,
+    crystals: kind === "hail" && hitTick >= 0 ? icePunchHitCrystals(hitTick + ICE_PUNCH_HIT_FIRST_AGE, target, side) : [],
+    targetX2: shake2 ? shake2.x2 : null,
+    targetY2: shake2 ? shake2.y2 : hitTick >= 0 ? shakeMonOffsetAtTick(0, 3, 8, 1, hitTick).y2 : null,
   };
+}
+
+/** sAffineAnim_BasicRock_0 (-5 rotation per tick) after `step` ticks, as the Rock Blast player-side matrix. */
+export function weatherBallRockMatrix(step: number): readonly [number, number, number, number] {
+  const angle = (step * 5) & 0xff;
+  const sine = GBA_SINE_TABLE_256[angle]!;
+  const cosine = GBA_SINE_TABLE_256[(angle + 64) & 0xff]!;
+  return [cosine, sine, -sine, cosine];
 }

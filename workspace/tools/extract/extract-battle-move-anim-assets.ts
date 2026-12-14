@@ -890,4 +890,21 @@ function writeJson(path: string, data: unknown): void {
   });
 }
 
+// --- WEATHER_BALL's rain drop sheet -------------------------------------------
+//
+// small_bubbles.png: 16x40px = 2x5 tiles (ANIM_TAG_SMALL_BUBBLES, src/graphics.c:516), whose tiles 4..7 are the 16x16 gWeatherBallWaterDown frame (sAnim_WeatherBallWaterDown, ANIMCMD_FRAME(4, 1)).
+{
+  const image = decodeIndexedPng(join(REF, "graphics", "battle_anims", "sprites", "small_bubbles.png"));
+  const { columns, rows, tiles } = sliceTiles(image);
+  if (columns !== 2 || rows !== 5) {
+    throw new Error(`small_bubbles.png: expected 2x5 tiles, got ${columns}x${rows}`);
+  }
+  writeJson(join(ASSETS_GEN, "battle-anim-small-bubbles.json"), {
+    source: "graphics/battle_anims/sprites/small_bubbles.png (src/graphics.c:516, ANIM_TAG_SMALL_BUBBLES)",
+    tileset: { columns, rows, tiles: tiles.map((tile) => [...tile.pixels]) },
+    palette: image.palette,
+    oam: { shape: "16x16", size: "16x16", affine: true },
+  });
+}
+
 console.log("extraction complete");

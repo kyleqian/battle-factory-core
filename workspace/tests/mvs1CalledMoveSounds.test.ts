@@ -578,6 +578,41 @@ describe("ROM labs: ours equals the ROM's SE rows", () => {
       expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
     });
   }
+  // wbl2: Weather Ball (Water body, turn 2 under the rain a Rain Dance set): SE_M_SWAGGER, SE_M_DETECT, three SE_M_CRABHAMMER drops and SE_M_GIGA_DRAIN on the target, through the live adapter only.
+  for (const side of ["player", "opp"] as const) {
+    it(`mvs1-weatherballwater-${side}-on: the Weather Ball Water script SEs on the ROM's frames and pans`, () => {
+      const rom = fixture(`mvs1-weatherballwater-${side}-on`);
+      const romRows = seRows(rom.events, [193, 209, 142, 199]).slice(-6);
+      expect(romRows.map((e) => e.id)).toEqual([193, 209, 142, 142, 142, 199]);
+      const ours = seRows(ourLab(rom).events, [193, 209, 142, 199]).slice(-6);
+      expect(rowsOf(ours)).toEqual(rowsOf(romRows));
+      expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
+    });
+  }
+  // wbl2: Weather Ball (Sandstorm body, turn 2 under the sandstorm the other side's Sandstorm set): SE_M_SWAGGER, SE_M_DETECT, three SE_M_ROCK_THROW rocks and SE_M_STRENGTH on the target, through the live adapter only.
+  for (const side of ["player", "opp"] as const) {
+    it(`mvs1-weatherballsandstorm-${side}-on: the Weather Ball Sandstorm script SEs on the ROM's frames and pans`, () => {
+      const rom = fixture(`mvs1-weatherballsandstorm-${side}-on`);
+      const fromSwagger = <T extends { id: number | null }>(rows: readonly T[]) => rows.slice(rows.map((e) => e.id).lastIndexOf(193)).slice(0, 6);
+      const romRows = fromSwagger(seRows(rom.events, [193, 209, 131, 214]));
+      expect(romRows.map((e) => e.id)).toEqual([193, 209, 131, 131, 131, 214]);
+      const ours = fromSwagger(seRows(ourLab(rom).events, [193, 209, 131, 214]));
+      expect(rowsOf(ours)).toEqual(rowsOf(romRows));
+      expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
+    });
+  }
+  // wbl2: Weather Ball (Ice body, turn 2 under the hail the other side's Hail set): SE_M_SWAGGER, SE_M_DETECT, three SE_M_HAIL and the eight SE_M_ICY_WIND (the ShakeMon2 and IceCrystalEffectShort), through the live adapter only.
+  for (const side of ["player", "opp"] as const) {
+    it(`mvs1-weatherballice-${side}-on: the Weather Ball Ice script SEs on the ROM's frames and pans`, () => {
+      const rom = fixture(`mvs1-weatherballice-${side}-on`);
+      const fromSwagger = <T extends { id: number | null }>(rows: readonly T[]) => rows.slice(rows.map((e) => e.id).lastIndexOf(193)).slice(0, 13);
+      const romRows = fromSwagger(seRows(rom.events, [193, 209, 242, 137]));
+      expect(romRows.map((e) => e.id)).toEqual([193, 209, 242, 242, 242, 137, 137, 137, 137, 137, 137, 137, 137]);
+      const ours = fromSwagger(seRows(ourLab(rom).events, [193, 209, 242, 137]));
+      expect(rowsOf(ours)).toEqual(rowsOf(romRows));
+      expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
+    });
+  }
   // mtr15: Charge: SE_M_CHARGE x11 and SE_M_THUNDERBOLT2 on the attacker from the script, through the live adapter only.
   for (const side of ["player", "opp"] as const) {
     it(`mvs1-charge-${side}-on: the Charge script SEs on the ROM's frames and pans`, () => {

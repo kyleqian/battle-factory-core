@@ -9,6 +9,7 @@ import { LIVE_TRANSFORM_MOVE_ID, LIVE_TRANSFORM_ROWS, LIVE_TRANSFORM_SWAP_ROW, l
 import { statsChangeParams, statsChangeRow } from "../animation/statsChange.ts";
 import { liveStatusAnimationRow, type LiveStatusAnimationSprite } from "../animation/statusAnimation.ts";
 import { focusPunchSetUpDisplayRow } from "../animation/focusPunchSetUp.ts";
+import { weatherBallRockMatrix } from "../animation/weatherBall.ts";
 import { wishHealRowAtAge } from "../animation/wishHeal.ts";
 import { doomDesireHitAtAge } from "../animation/doomDesireHit.ts";
 import { ingrainHealAtCommandAge } from "../animation/ingrainHeal.ts";
@@ -713,6 +714,7 @@ import battleAnimHandsAndFeetAsset from "../assets/gen/battle-anim-hands-and-fee
 import battleAnimIceCrystalsAsset from "../assets/gen/battle-anim-ice-crystals.json" with { type: "json" };
 import battleAnimWeatherBallAsset from "../assets/gen/battle-anim-weather-ball.json" with { type: "json" };
 import battleAnimSmallEmberAsset from "../assets/gen/battle-anim-small-ember.json" with { type: "json" };
+import battleAnimSmallBubblesAsset from "../assets/gen/battle-anim-small-bubbles.json" with { type: "json" };
 import battleAnimIceCubeAsset from "../assets/gen/battle-anim-ice-cube.json" with { type: "json" };
 import battleAnimLightningAsset from "../assets/gen/battle-anim-lightning.json" with { type: "json" };
 import battleAnimSpark2Asset from "../assets/gen/battle-anim-spark-2.json" with { type: "json" };
@@ -2819,6 +2821,7 @@ const seismicTossArt = seismicTossAsset as {
 /** S7/S8 turn 14 (docs/turn14-notes.md's worktree-lane addendum): `gFlyBallUpSpriteTemplate`'s "round shadow" ball sprite (`ANIM_TAG_ROUND_SHADOW`, `round_shadow.png`, 64x64) - see `tools/extract/extract-fly-ball.ts`. */
 export const battleAnimFlyBall = battleAnimFlyBallAsset as { tileset: Tileset; palette: RgbColor[] };
 const battleAnimSmallEmber = battleAnimSmallEmberAsset as { tileset: Tileset; palette: RgbColor[] };
+const battleAnimSmallBubbles = battleAnimSmallBubblesAsset as { tileset: Tileset; palette: RgbColor[] };
 const battleAnimFirePlume = battleAnimFirePlumeAsset as { tileset: Tileset; palette: RgbColor[] };
 const battleAnimHandsAndFeet = battleAnimHandsAndFeetAsset as { tileset: Tileset; palette: RgbColor[] };
 const batonPassArt = batonPassAsset as { pokeball: { tileset: Tileset; palette: RgbColor[] } };
@@ -56589,14 +56592,41 @@ export function renderSceneOnMovePresentation(
     const drawBattler = (battler: typeof view.attacker, art: typeof attackerArt, x2: number, y2: number): void => {
       drawSpriteSheet(fb, art.tileset, blendPaletteToward(art.palette, white, blendY), battler.geometry.spriteCorner.x + x2, battler.geometry.spriteCorner.y + y2);
     };
-    drawBattler(view.target, targetArt, view.targetY2 === null ? targetIdle.x2 : 0, view.targetY2 ?? targetIdle.y2);
+    drawBattler(view.target, targetArt, view.targetX2 ?? (view.targetY2 === null ? targetIdle.x2 : 0), view.targetY2 ?? targetIdle.y2);
     drawBattler(view.attacker, attackerArt, attackerIdle.x2, attackerIdle.y2 + view.attackerY2);
     for (const ball of [view.ballUp, view.ballDown]) {
       if (ball) drawSpriteSheet(fb, battleAnimWeatherBall.tileset, battleAnimWeatherBall.palette, ball.x - 16, ball.y - 16);
     }
-    for (const ember of view.embers) {
-      const tiles = battleAnimSmallEmber.tileset.tiles.slice(ember.frame * 16, ember.frame * 16 + 16);
-      drawSpriteSheet(fb, { columns: 4, rows: 4, tiles } as Tileset, battleAnimSmallEmber.palette, ember.x - 16, ember.y - 16);
+    for (const faller of view.fallers) {
+      if (view.weatherKind === "rain") {
+        // gWeatherBallWaterDownSpriteTemplate: SMALL_BUBBLES tiles 4..7 as a 16x16 normal-box affine OBJ at scale 0x150 (matrix 0x10000 / 0x150).
+        const tiles = battleAnimSmallBubbles.tileset.tiles.slice(4, 8);
+        drawSpriteSheetAffineRotate(fb, { columns: 2, rows: 2, tiles } as Tileset, battleAnimSmallBubbles.palette, faller.x, faller.y, 195, 0, 0, 195, undefined, false);
+        continue;
+      }
+      if (view.weatherKind === "hail") {
+        // gWeatherBallIceDownSpriteTemplate: the hail particle (16x16 normal box) affine at scale 0x150.
+        drawSpriteSheetAffineRotate(fb, hailArt.particle.tileset, hailArt.particle.palette, faller.x, faller.y, 195, 0, 0, 195, undefined, false);
+        continue;
+      }
+      if (view.weatherKind === "sandstorm") {
+        // gWeatherBallRockDownSpriteTemplate: BasicRock cell 2, 32x32 affine OBJ rotating -5 per tick.
+        drawSpriteSheetAffineRotate(fb, subTileset(battleAnimRocks.tileset, 8, 4), battleAnimRocks.palette, faller.x, faller.y, ...weatherBallRockMatrix(faller.step + 1), undefined, false);
+        continue;
+      }
+      const tiles = battleAnimSmallEmber.tileset.tiles.slice(faller.frame * 16, faller.frame * 16 + 16);
+      drawSpriteSheet(fb, { columns: 4, rows: 4, tiles } as Tileset, battleAnimSmallEmber.palette, faller.x - 16, faller.y - 16);
+    }
+    for (const crystal of view.crystals) {
+      if (!crystal.visible) continue;
+      // BLDCNT is clear through the Weather Ball script, so the OBJ-blend crystals draw opaque.
+      drawSpriteSheetAffineRotate(
+        fb, crystal.kind === "large" ? battleAnimIceCrystalLarge : battleAnimIceCrystalSmall, battleAnimIceCrystals.palette,
+        crystal.centerX, crystal.centerY, crystal.pa, crystal.pb, crystal.pc, crystal.pd, undefined, false,
+      );
+    }
+    for (const rock of view.scatter) {
+      drawSpriteSheetAffineRotate(fb, subTileset(battleAnimRocks.tileset, rock.cell * 4, 4), battleAnimRocks.palette, rock.x, rock.y, ...weatherBallRockMatrix(rock.step), undefined, false);
     }
     if (view.hitsplat) {
       drawSpriteSheetAffineRotate(
