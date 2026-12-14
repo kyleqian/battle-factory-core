@@ -5,6 +5,15 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-12-15 — CAX31 daily run (supervisor, Opus 5.5, 2026-12-14 13:30 -> 2026-12-15 05:30 UTC): INTERIM (run in progress)
+
+- **State:** master `b0edeead5`+ (no push). **No DEFERRED items.** Evidence `.integration/validation/sv-20261214/`; briefs + supervisor ledger `.integration/briefs/` (`supervisor-notes.txt`).
+- **Run start:** master `c3b2834a3` clean; oracles current. Folded `mac/bgo1` (late battle music, `e64e4bb57`) and `carry/wbl1-m` (`72d92bd55`): typecheck 0, fsn1 + aud* + ldt1 + Weather Ball 60 files / 3,158 tests, smoke 448. Round hunt 20261214: 1,608 rounds, 1,595 match, 13 DIFFER (triage: 1 needs-worker, 5 stall, 7 cap-artifact); luck hunt: every design covered.
+- **Gameplay / RNG fixes (battle rules):** rhd1 (`4ce624977`): with AI mask 0 the switch precheck's `AI_TypeCalc` leaves its `ModulateDmgByType2` scratch in `gBattleMoveDamage`, so a King's Rock check on Detect after a Future Sight hit draws `Random()` (round 2111177 battle 19 now MATCH 20 / 20, supervisor re-drive); rhd2 (`d6b897ccd`): the same scratch left by the AI scripts for masks 1 / 7 (5 ROM labs). Census 0..199: OFF byte-identical; ON draw commands and sound identical in all 200 battles (event data only: the status-move animation damage argument).
+- **Kyle's confusion sound (Mac 12-14 section):** cfs1 (`docs/cfs1-kyle-confusion-sound.md`): his game `ee79763f` is identical to the ROM at all 40 action menus and every confusion sound row has the ROM's id / pan / order (chick loop SE 176 x6 frame-exact). Not a game-event bug. Likely playback quality: the AAC twins (Safari's fallback) are 56 kbps transcodes of the already low-bitrate Ogg (two lossy steps, 9-14 dB SNR against the Ogg). Suggestion for the top layer: re-encode the SE AAC set from the lossless recordings (no AAC encoder on this box) and A/B `aac/se-176-panp63.m4a` on the iPhone.
+- **Animations:** wbl2: Weather Ball Water / Sandstorm / Ice live (dense ROM-exact; Weather Ball now complete); census byte-identical; score9 +0.
+- **Running:** tbd3 follow-up (tbd3b), fcs6 synthetic catcher, mtr19 (Twister + Random2 three), ROM replay on `82ca6d2af`.
+
 ## 2026-12-14 — CAX31 daily run (supervisor, Opus 5.5, 2026-12-13 13:30 -> 2026-12-14 05:30 UTC): wind-down: phone load time cut by a third (2,050 -> 744 KiB before `ready`), six trapping / Perish / weather timing rules, six Metronome-only moves drawn, 24 synthetic games and a make-up round hunt identical to the ROM, no battle-rule change
 
 - **State:** master clean, no push. **No DEFERRED items.** Final engine `61f70982b` (later commits: docs only). **ENGINE_BUILD `eb-3f9f2b2e06fea2fe`** (tell the website). **READY carry branch `carry/wbl1-m`** (`d7e6603d0` = `61f70982b` + `carry/wbl1`): Weather Ball's weather input + Normal / Fire bodies; verified after the freeze (importer set 1,333 / 0, test:gate, census byte-identical, score9 +0); not folded because the wind-down gates ran on `61f70982b`: merge it first next run.
