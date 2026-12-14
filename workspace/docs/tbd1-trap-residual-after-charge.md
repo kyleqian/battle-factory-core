@@ -53,3 +53,38 @@ Pixel-matched captures of 255, before -> after: bind-dig OFF 152 -> 211, ON 161 
 ## Left
 
 The hand-written Dig damage differs from the ROM at later hits, so a damage-matched ROM lab of the whole Dig turn pair (and Fire Spin's neutral hit rows) is not measured; the fly ON charge print is +3 on its own (not this step).
+
+# tbd2: the weather loop in front of a trap tick, and the poison / burn tick in front of a locked turn
+
+Two more presentation-timing gaps from t9856 (fcs5). No rule, damage, RNG or event order changed. Labs `tools/battle-lab/tbd2-*.json` (generator `tbd2_gen.py`, overrides.parties, 3 mons a side, both scenes).
+
+## (a) "X is hurt by BIND!" after "The sandstorm rages."
+
+Source rule: `BattleScript_DamagingWeatherLoop` visits both battlers; an undamaged iteration is 6 rows, a hit adds the hp bar. The wrap tick follows the loop, but the engine only counted the loop when an hp bar preceded the tick. Scene OFF event order is message / animation (DamagingWeatherContinues) -> message (WrapTurnDmg), or hp-change (DamagingWeatherLoop) -> message (WrapTurnDmg). The loop order is `[firstActor, 1 - firstActor]` taken from the first message's `actionSnapshot.attacker` (`beforeRules.battlerByTurnOrder` is only the turn-start default).
+
+Fix: `turnTrapWeatherLoopTailRows` (`battleResolutionPresentation.ts`): after a hit, 6 rows per battler still to visit (Scene OFF only; ON already exact); with no hit, 6 rows per battler plus 7 rows (OFF) / 2 rows (ON) (`TURN_TRAP_NO_WEATHER_HIT_{OFF,ON}_EXTRA_ROWS`). Added to the OFF TURN_TRAP hold and to the ON trap lead.
+
+Engine minus ROM, before -> after (frames, from the weather print): imm OFF -19 -> 0 (turns 1 and 2, ROM gap 138), imm ON -14 -> 0 (ROM 338), ty (hit by the foe, wrap print) OFF -6 -> 0 (ROM 297), mach / rock OFF offset 1 -> 0. Unchanged: ty ON, mach ON, rock ON, rain-bind both scenes (its own damage-differs offsets), the controls. Pinned by `tests/tbd2WeatherTrap.test.ts` (7 cases).
+
+## (b) Poison / burn tick, then a no-menu locked turn (the Dig / Fly charge turn)
+
+Source rule: after an end turn that ends on the poison / burn tick (`BattleScript_PoisonTurnDmg` / `BattleScript_BurnTurnDmg`), a Scene OFF locked turn whose foe moves first started 2 rows late in the engine. The locker-first turn and Scene ON are exact; the charge print -> tick gap was already exact; controls with a menu next (psn-tackle / brn-tackle) are unchanged.
+
+Fix: `LOCKED_TURN_FOE_FIRST_AFTER_STATUS_TICK_OFF_TRIM_ROWS` = 2 in `lockedTurnPrintLead` (`endsInStatusTick(previous)`; the lead command disappears, so the next print key is 1.0). Engine minus ROM, tick -> next print: +2 in all 8 foe-first cases (psn / brn / pp, dig / fly / sb, turns 1 and 3) -> 0. Pinned by `tests/tbd2StatusTickLockedTurn.test.ts` (ROM gaps psn-dig 117, psn-fly 121, brn-dig 124, brn-fly 132, psn-sb 121, control psn-sb-lf 130).
+
+The t9856 b5 "-6" (menu -> SE_EFFECTIVE) is not fully reproduced by the labs: they show the +2 component only.
+
+## Compare traces (`tools/compare/traces/tbd2-*.json`, oracleProfile explicit, 255 captures)
+
+Matched captures before -> after: sand-bind-imm OFF 183 -> 244, ON 130 -> 244 (the 11 left are the hp bar), sand-bind-ty OFF 141 -> 194, psn-dig OFF 180 -> 186 (the rest is the lab's damage / hp bar and the pre-existing +1 charge print).
+
+## Gates
+
+- Tier-1: tbd2 (2 files), tbd1, wfb2, hpf5, rcp3, trp1, etk2, etk3, lbrd and `parityMacRoundReplayFixtures` pass; lbrd not re-pinned.
+- Census 0..199 both scenes (base d7d94e063 vs the fix, `rst197CensusDelta.py --digest`): flat events identical 200 / 200 in both; ON 198 identical / 2 changed battles, OFF 196 / 4 (the TURN_TRAP hold lengthened where a weather tick precedes a trap, seeds 36, 90, 134, 196), type sequences unchanged 0. `.integration/evidence/tbd2/census-*`.
+- Importer set of `battleResolutionPresentation.ts`: 920 files in 37 batches, 0 failed.
+- `npm run typecheck`: no errors.
+
+## Left
+
+Scene ON poison tick on a charge turn is +3 late (charge print -> tick 96 vs 99 in psn-dig-on); the wrap tick -> foe-first print after a Bind-missed print is +4 in tbd1-bind-dig-off; the OFF charge print +1 is pre-existing.
