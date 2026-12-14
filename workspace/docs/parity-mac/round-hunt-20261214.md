@@ -32,3 +32,43 @@ Not modelled (follow-up): with a nonzero mask, `AI_CalcDmg` in the scripts also 
   scratch stays 0 and Detect draws no King's Rock roll even with the same stale status. Both now match the engine's model.
 - Tier-1: `tests/rhd1SwitchPrecheckDamageScratch.test.ts` (fails without the fix). Round fixture `rhd1-switch-precheck-damage-scratch` (the whole 20-battle run: `romRoundFixture.py` has
   no per-battle cut; fails at battle 19 without the fix).
+
+# rhd2: gBattleMoveDamage left by the AI scripts (masks 1 and 7)
+
+rhd1 modelled only the switch precheck's scratch (mask 0). With nonzero AI flags the scripts overwrite it before the action phase, so the King's Rock / Shell Bell
+check (`battle_util.c:3769-3786`, `if (gBattleMoveDamage)`) saw 0 in the engine where the ROM holds a value (and a stale Future Sight damage flag then spends a `Random()`).
+
+## Source
+
+- Mask selection `battle_factory.c:889-911`: challenge < 2 -> 0, < 4 -> 1 (CheckBadMove), else 7 (CheckBadMove | TryToFaint | CheckViability). `ChooseMoveOrAction_Singles`
+  (`battle_ai_script_commands.c:396-415`) runs one script at a time over slots 0..3; PP 0 / empty slots are skipped; only AI battler 1 runs in singles.
+- Writers: `Cmd_get_how_powerful_move_is` (:1174-1234, raw unscaled `AI_CalcDmg` of the last slot with power > 1 and a non-ignored effect), `Cmd_if_can_faint` (:1743-1770,
+  scaled estimate x simulatedRNG/100), `Cmd_if_type_effectiveness` (:1515-1554, a 40-based `AI_TypeCalc` probe with remap 120->80, 240->160, 30->20, 15->10; STAB applies even
+  for Levitate/Ground; immune rows leave the 0 `ModulateDmgByType2` wrote because `gMoveResultFlags` is never set in the non-BUGFIX build).
+- TryToFaint (`battle_ai_scripts.s:2616`) writes for every considered slot (even non-damaging ones, via the x4 probe); a not-most-powerful move jumps to `Score_Minus1` first and
+  leaves the raw value. CheckViability (:652) writes only through 14 type-probe effect handlers. CheckBadMove (:51) writes through its preamble for moves with power > 1 and
+  through probe handlers (Explosion, Dream Eater, OHKO, Paralyze, Spit Up/Swallow, Will-O-Wisp and the HighRiskForDamage effects).
+
+## Change
+
+`factoryAiFullMaskDamageScratch` (`src/engine/factoryAiTryToFaint.ts`) models the last-writer value for mask 7; `factoryAiCheckBadMoveWritesNothing` lets mask 1 keep the
+precheck scratch when no considered move can reach a CheckBadMove writer (e.g. Detect-only). Threaded through `withSwitchPrecheckDamageScratch` in `submitLiveFactoryAiDecision`
+(`factoryAiLiveDriver.ts`). Not modelled: mask 1 with damaging / probe-effect moves (keeps the state's previous value as before).
+
+## Labs (mechanicLab, battle-scene-off, Hitmonchan with King's Rock vs a Future Sight lead; `.integration/evidence/rhd2/lab/`)
+
+| mask | opponent moves | lead | ROM gBattleMoveDamage at action phase | engine before | engine after |
+|---|---|---|---|---|---|
+| 7 (c7) | Detect x4 | Alakazam | 20 (+ King's Rock `Random()` at `ItemBattleEffects+0x1249`) | 0 | 20 |
+| 7 | KarateChop, Submission, MachPunch, Detect | Alakazam | 20 | 0 | 20 |
+| 7 | Detect x4 / mixed | Gengar (control) | 0, no King's Rock draw | 0 | 0 |
+| 1 (c2) | Detect x4 | Alakazam | 1 | 0 | 1 |
+| 1 | Detect x4 | Gengar (control) | 0 | 0 | 0 |
+
+## Other readers of a stale gBattleMoveDamage (audit)
+
+`HandleAction_ActionFinished` (`battle_util.c:671`) and `BattleTurnPassed` (`battle_main.c:3982`) zero it, so only the first action of a turn can see the AI value. Nearly all
+`if (gBattleMoveDamage ...)` sites in `battle_script_commands.c` (:1324, 1505, 2638, 2845, 5243, 6623, 6749, 6914-6928, 7580-7634, 7822, 8478, 8632, 8797, 8877, 9312) assign it
+first. Readers that can see the stale value in Factory singles: (1) the King's Rock / Shell Bell check (battle_util.c:3769, only a visible effect with a stale
+`gSpecialStatuses` damage flag, i.e. Future Sight); (2) the status-move animation argument (scene ON, already handled for mask 0 by rhd1 and now masks 1/7); (3) `Cmd_healthbarupdate` (:3940) /
+exp paths are reached only after a damage assignment. `battle_ai_switch_items.c:775-783` assigns before reading.
