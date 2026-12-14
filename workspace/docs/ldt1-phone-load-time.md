@@ -126,3 +126,62 @@ Loading data and code in parallel again would need the module-scope reads in bat
 ### Checks
 
 `libLiveHold` (on seed 1, off seed 2, 150 A taps): held at 541 / 540, 0 px, 0 errors. `libFrameCheck` on:3:8000 off:4:8000 on:5:15000 off:6:15000 on:9:40000 off:10:40000: 0 px, 0 errors.
+
+## ldt3: the 27 files without the round trip
+
+ldt2 loaded the 27 files first, published them, and only then `import()`ed the battle-code chunk (data, then code: two sequential downloads). ldt3 removes the sequence and keeps the byte saving.
+
+Options, chosen by measurement. (a) A parallel warm-up cannot work: a module-scope read in battle-code needs the data published before that module evaluates, and a second chunk cannot order itself before a sibling chunk's evaluation. (b) Lazy module-scope reads is a reader-by-reader change of battleScene and the move animations (not provable in this step, and a reader change risks presentation). (c, taken) The JSON is a static import of the battle-code chunk, ahead of the roots.
+
+### Mechanism
+
+- `tools/build/deferredData.ts`: the 27 files moved to `BATTLE_CODE_JSON` (`?deferred-early` ids, no `manualChunks` rule, so they stay in their only importer's chunk). A virtual module `EARLY_DATA_MODULE` (`tools/build/battleCode.ts`) imports them and calls `publishEarlyDeferredData({...})` (`src/engine/deferredDataStore.ts`).
+- The battle-code binder imports `EARLY_DATA_MODULE` first. ESM evaluates imports depth-first in order, so the data is published before any root evaluates: one download, no round trip. `source.get` reads the early files first, then the loaded `deferred-data` files. `resetSharedDeferredDataStore` clears them.
+- `loadDeferredFiles` and its publish step are gone; `lib.ts` loads the two chunks in one `Promise.all` again.
+- Resume and `start: "after-save"` mounts (`options.resume` set, or `battleDataNeeded(session.state)` true at mount) start the deferred fetch at once, beside the picture files, instead of at `ready`. A live draft still starts it at `ready`.
+- Three of the 27 went back to the eager chunks: `factory-lobby-terminal-{layout, tileset, npcs}` (9 KiB gz). The `after-save` Lobby's very first frame reads them, so with ldt2 / the first ldt3 cut that frame was discarded while they were pending and the first visible frame came only with `ready` (see the table). The probe (`deferredReadProbe.mjs --start after-save`) shows them read at frame 1. The remaining 24 are read only in battle, the swap screen or the pre-battle room.
+- Pinned in `tests/ldt1DeferredData.test.ts`: the early files are in the battle-code chunk, in neither a pre-ready nor the `deferred-data` chunk, the early module precedes every root in the chunk's module order, and `publishEarlyDeferredData` is readable before `load`, survives it and is cleared by reset.
+
+### Measured (one session, interleaved, medians of 3, gzip, phone profile, CPU x4; `tools/perf/loadTime.mjs`)
+
+parent = 133c66fa3 (before ldt2), head = 13eea8b6d's parent (ldt2), d3 = this commit. Evidence in `.integration/evidence/ldt3/` (ignored). Noise between sessions is large (sibling workers on the machine): compare only inside one table.
+
+Normal live mount (ready; bytes before ready; battle-code / deferred-data finish after `ready`, 4G):
+
+| | parent | head (ldt2) | ldt3 |
+| --- | --- | --- | --- |
+| bytes before ready (KiB gz) | 749 | 689 | 697 |
+| 4G ready | 2605 ms | 2567 ms | 2547 ms |
+| slow 4G ready | 5536 ms | 5216 ms | 5250 ms |
+| battle-code done after ready (4G) | +1595 ms | +2384 ms (earlier session) | +1777 ms |
+| deferred-data done after ready (4G) | +2012 ms | +1205 ms (earlier session) | +1695 ms |
+
+The battle side is complete at +1777 ms against +2384 ms with ldt2 (the 0.8 s round trip is gone, the code chunk grew 600 to 658 KiB with the data in it); parent finishes its last chunk at +2012 ms (deferred-data), ldt3 at +1777 ms. The pre-ready saving over parent stays (-52 KiB; ldt2 was -60, the lobby files give back 8).
+
+Resume path, mount to `ready` (the first interactive frame after the fast-forward). The `draft` trace is 1500 frames into the battle side (`tools/perf/makeResumeTrace.mjs`); `after-save` is the Lobby start:
+
+| case | profile | parent | head (ldt2) | ldt3 |
+| --- | --- | --- | --- | --- |
+| `after-save` (no trace) | 4G | 4635 ms | 4337 ms | 4402 ms |
+| `after-save` (no trace) | slow 4G | 12482 ms | 12688 ms | 12818 ms |
+| `after-save` + 1500 frames | 4G | 4957 ms | 5135 ms | 4724 ms |
+| `after-save` + 1500 frames | slow 4G | 13154 ms | 13210 ms | 13228 ms |
+| draft + 1500 battle frames | 4G | 6480 ms | n/m | 6958 / 6788 / 7111 ms |
+| draft + 1500 battle frames | slow 4G | 14494 ms | n/m | 15087 ms |
+
+(The 4G column for head in this session was measured as the d2 cut, which is the ldt3 mechanism without the three lobby files: 4337 / 5135 / 6383 / 6298 / 6884 ms; an earlier session, same tools, measured head itself at 4457 / 5221 / 6724 ms against parent 4072 / 5011 / 6241 ms.)
+
+Reading the table honestly: on `after-save` at 4G ldt3 is ahead of parent (-233 ms and -233 ms across two cases) and ahead of head; at slow 4G it is level with parent within the noise (+60 to +340 ms, parent run-to-run spread was larger). On the draft-then-battle resume ldt3 is NOT ahead of parent in this session: +0.3 to +0.6 s at 4G, +0.6 s at slow 4G, and 4 ldt3 / d2 runs against 1 parent run does not make that tighter than the spread (d2 alone ranged 6298 to 6884 ms). That resume is dominated by the CPU-bound replay of the 1500 battle frames (about 2.5 s at CPU x4) and the picture-file fetch after it, neither of which this step touches; the byte saving before `ready` does not shorten it. Against head (ldt2) ldt3 is better in the one session that measured both (earlier: d2 6145 vs head 6724 at 4G; 4683 vs 5221 for `after-save` + trace).
+
+First visible frame of a plain `after-save` start (4G / slow 4G): parent 2511 / 5365 ms, head (cut without the lobby files) 4397 / 12769 ms, ldt3 2707 / 5362 ms. This is the regression ldt2 had introduced and nobody had measured: the Lobby's first frame was held until `ready`. It is fixed by moving the three lobby files back (the table above).
+
+### Checks
+
+- `npm run build:lib` 0, `npm run build` 0 (alone). `npm run typecheck` 0.
+- `tools/perf/libLiveHold.mjs --cases on:1:150,off:2:150`: held at 541 / 542, 0 px, 0 errors. `libFrameCheck` on:3:8000 off:4:8000 on:5:15000 off:6:15000 on:9:40000 off:10:40000: 0 px, 0 errors.
+- `tests/ldt1DeferredData.test.ts`, `tests/audioHeadlessBoundary.test.ts`: 11 / 11.
+- Importers of `src/engine/deferredDataStore.ts` and `src/lib.ts`: 21 files, 0 failed. `npm run test:gate`: 361 files, 2851 tests, 0 failed.
+
+### Recommendation
+
+Keep ldt2 with ldt3: it keeps the pre-ready saving (749 to 697 KiB, ready 4G -58 ms, slow 4G -286 ms in this session), removes ldt2's 0.8 s battle-side delay (+2384 to +1777 ms), fixes the `after-save` first frame (4.4 s / 12.8 s back to 2.7 s / 5.4 s) and gains about 0.2 s on the `after-save` resume at 4G. It does not improve the draft-then-battle resume (CPU-bound; a wash within noise and possibly +0.3 s); a revert of ldt2 would not be needed for that. The remaining cost is a larger battle-code chunk (658 KiB, still after `ready`).
