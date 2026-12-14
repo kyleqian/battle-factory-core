@@ -1,4 +1,4 @@
-// tbd4: the wrap tick behind a poison / Toxic / burn tick's DoTurnDmg bar (ROM labs tbd4-wt-{toxic,psn,brn}-{on,off}): tick print -> the Wrap print gap.
+// tbd4: (1) the wrap tick behind a poison / Toxic / burn tick's DoTurnDmg bar (ROM labs tbd4-wt-{toxic,psn,brn}-{on,off}): tick print -> the Wrap print gap.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import "../src/engine/monPicPixelsInstall.ts";
@@ -10,10 +10,10 @@ const { labBackedStage } = (await import(/* @vite-ignore */ appTracePath)) as {
   labBackedStage: (file: string, state: ReturnType<typeof createInitialState>, seed: number | undefined, scene: "on" | "off", romTrainer: boolean) => any;
 };
 
-function messageStarts(name: string, scene: "on" | "off"): { text: string; start: number }[] {
+function messageStarts(name: string, scene: "on" | "off"): { text: string; start: number; glyph: number }[] {
   const lab = JSON.parse(readFileSync(new URL(`../tools/battle-lab/${name}.json`, import.meta.url), "utf8"));
   let state = labBackedStage(`${name}.json`, createInitialState({ appRoute: "generated-orchestrator", battleScene: scene }), 1, scene, true);
-  const rows: { text: string; start: number }[] = [];
+  const rows: { text: string; start: number; glyph: number }[] = [];
   let last = "";
   for (const advance of traceAdvances(lab.trace.segments)) {
     state = tick(state, advance.buttons);
@@ -22,7 +22,7 @@ function messageStarts(name: string, scene: "on" | "off"): { text: string; start
     const key = command === undefined ? "" : `${res.segmentIndex}.${res.commandIndex}`;
     if (key !== last) {
       last = key;
-      if (command?.type === "message" && command.lines.some((line: string) => line.trim() !== "")) rows.push({ text: command.lines.join(" "), start: state.frame });
+      if (command?.type === "message" && command.lines.some((line: string) => line.trim() !== "")) rows.push({ text: command.lines.join(" "), start: state.frame, glyph: state.frame + (command.leadFrames ?? 0) });
     }
     if (rows.length >= 40) break;
   }
@@ -56,4 +56,14 @@ describe("tbd4: Wrap tick behind a poison / Toxic / burn tick", () => {
       expect(tickToWrapGaps(lab, scene)).toEqual(expected);
     });
   }
+});
+
+// (2) Scene ON: a Rest turn's Chesto Berry cure, then the foe's locked Dive strike's used print: ROM berry message glyph -> used print glyph 130 rows (lab tbd4-sand-rest-dive-on, 1738 -> 1868; the engine's was 147)
+describe("tbd4: locked strike print after a Rest turn's Chesto Berry cure (Scene ON)", () => {
+  it("tbd4-sand-rest-dive-on: berry message -> the strike's used print 130", { timeout: 180_000 }, () => {
+    const rows = messageStarts("tbd4-sand-rest-dive-on", "on");
+    const berry = rows.findIndex((row) => /woke it from its sleep/.test(row.text));
+    const used = rows.findIndex((row, i) => i > berry && /used DIVE/.test(row.text));
+    expect(rows[used]!.glyph - rows[berry]!.glyph).toBe(130);
+  });
 });

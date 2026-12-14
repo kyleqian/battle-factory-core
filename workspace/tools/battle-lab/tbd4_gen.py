@@ -16,6 +16,7 @@ def mon(species, moves, level=50, item=0, slot=1):
 FILLER = (19, [2], 2)
 TENTACRUEL, SNORLAX, PIDGEOT, MACHOP = 73, 143, 18, 66
 WRAP, TOXIC, POISONPOWDER, WISP, SPLASH, BIND, TACKLE = 35, 92, 77, 261, 150, 20, 33
+DIVE, REST, CHESTO, RATTATA, SANDSTORM = 291, 156, 134, 19, 201
 # name: (player lead, opponent lead, player move slot per turn)
 LABS = {
     "wt-toxic": ((TENTACRUEL, [WRAP, TOXIC], 50), (SNORLAX, [SPLASH], 50), [0, 1, 1]),
@@ -24,6 +25,8 @@ LABS = {
     "tw-toxic": ((TENTACRUEL, [TOXIC, WRAP], 50), (SNORLAX, [SPLASH], 50), [0, 1, 1]),
     "wt-toxic-l20": ((TENTACRUEL, [WRAP, TOXIC], 50), (SNORLAX, [SPLASH], 20), [0, 1, 1]),
     "wt-psn-l20": ((TENTACRUEL, [WRAP, POISONPOWDER], 50), (SNORLAX, [SPLASH], 20), [0, 1, 1]),
+    "sand-rest-dive": ((RATTATA, [SANDSTORM, REST], 50, CHESTO), (TENTACRUEL, [DIVE], 20), [0, 1, 1]),
+    "rest-dive": ((TENTACRUEL, [POISONPOWDER, DIVE], 20), (RATTATA, [REST], 50, CHESTO), [0, 1, 1]),
 }
 
 

@@ -5366,7 +5366,15 @@ function foeRazorWindMissPrintLeadSceneOff(
  * BattleScript_MoveEnd, whose `MoveEnd+0x6` runs before the next effect script) is the action's last event, so the release print is the one that follows another action's MoveEnd and already sits on its ROM row.
  */
 function endsAtMoveEndItemHealTail(previous?: BattleKernelSemanticEvent): boolean {
-  return previous?.payload.kind === "hp-change" && (previous.provenance?.sourceLabel === "BattleScript_ItemHealHP_Ret" || previous.provenance?.sourceLabel === ITEM_HEAL_REMOVE_ITEM_SCRIPT);
+  return (previous?.payload.kind === "hp-change" && (previous.provenance?.sourceLabel === "BattleScript_ItemHealHP_Ret" || previous.provenance?.sourceLabel === ITEM_HEAL_REMOVE_ITEM_SCRIPT))
+    || endsAtMoveEndSleepCureBerryTail(previous);
+}
+/**
+ * tbd4 (Scene ON; ROM lab tbd4-sand-rest-dive-on, T2G s3356 res4: a Rest turn's Chesto Berry cure, then the locked Dive strike's used print): the berry cure (`BattleScript_BerryCureSlpRet`, MoveEnd's item
+ * effect, its `removeitem` the action's last event) is the same MoveEnd tail as the item heal above: the strike's print sat on its ROM row (ROM message -> print 130 rows, the engine's 147: the press lead 17 not owed after another action).
+ */
+function endsAtMoveEndSleepCureBerryTail(previous?: BattleKernelSemanticEvent): boolean {
+  return previous?.payload.kind === "set-battler-item" && previous.provenance?.sourceLabel === BERRY_CURE_SLP_SCRIPT;
 }
 /**
  * dig5 (Scene ON; labs dig5-eqmiss-{fly,bounce}-on, T2D s48 d10 / T2Q s4333 d27: the foe's Fly release print and every row after it +15 .. +16): a spread move that misses a semi-invulnerable target
