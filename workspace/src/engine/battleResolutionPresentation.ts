@@ -5976,6 +5976,23 @@ function itemHealPrintAfterMissNoAnimationRows(events: readonly BattleKernelSema
   return label === "BattleScript_MoveMissed" ? ITEM_HEAL_PRINT_AFTER_MISS_NO_ANIMATION_ROWS : label === "BattleScriptFirstChargingTurn" ? itemHealPrintAfterChargeRows(events, index) : 0;
 }
 /**
+ * tbd3b (ROM lab tbd3b-dd-dive-psnfoe-bd-lefty-on, T2G s3356 d4): the animation-less Leftovers print of a hidden (Dive / Dig / Fly charge turn) holder directly behind a poison / Toxic tick's
+ * `DoTurnDmg` bar: ROM glyph 3985 against the engine command 3973 (the tick print and its bar are exact), so the print opens 12 rows after the engine's command, as after a MoveMissed above.
+ */
+const ITEM_HEAL_PRINT_AFTER_POISON_TICK_NO_ANIMATION_ROWS = 12;
+function itemHealPrintAfterPoisonTickNoAnimationRows(events: readonly BattleKernelSemanticEvent[], index: number): number {
+  const event = events[index]!;
+  if (event.payload.kind !== "message" || event.provenance?.sourceLabel !== "BattleScript_ItemHealHP_Ret" || index < 1) return 0;
+  const previous = events[index - 1]!;
+  if (previous.payload.kind !== "hp-change" || previous.provenance?.sourceLabel !== "BattleScript_DoTurnDmg") return 0;
+  for (let back = index - 2; back >= Math.max(0, index - 5); back -= 1) {
+    const label = events[back]!.provenance?.sourceLabel;
+    if (label === "BattleScript_PoisonTurnDmg") return ITEM_HEAL_PRINT_AFTER_POISON_TICK_NO_ANIMATION_ROWS;
+    if (label !== "BattleScript_DoTurnDmg" && label !== "BattleScript_DoStatusTurnDmg") return 0;
+  }
+  return 0;
+}
+/**
  * hic7 (Scene ON; ROM lab hic7-sleepwo-plr-on, T2O s8960 d32): a screen's turn-end expiry print (`BattleScript_SideStatusWoreOff`) directly after a sleep move's `UpdateEffectStatusIconRet` chain starts 16 rows
  * after the icon's row (icon 5329 -> `MoveEnd+0x0` 5334 -> `SideStatusWoreOff+0x0` 5343 -> glyph 5345); the engine's icon, tail and two sprite commands give 15.
  */
@@ -10384,6 +10401,7 @@ export function projectBattleResolutionCommands(
           ? { leadFrames: endTurnChainLeadRows(events, index, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0, beforeRules.battlerByTurnOrder) } : {}),
         ...((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 && cuteCharmAfterRecoilRows(events, index, true) > 0 ? { leadFrames: cuteCharmAfterRecoilRows(events, index, true) } : {}),
         ...((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 && itemHealPrintAfterMissNoAnimationRows(events, index) > 0 ? { leadFrames: itemHealPrintAfterMissNoAnimationRows(events, index) } : {}),
+        ...((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 && itemHealPrintAfterPoisonTickNoAnimationRows(events, index) > 0 ? { leadFrames: itemHealPrintAfterPoisonTickNoAnimationRows(events, index) } : {}),
         ...((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 && sideStatusWoreOffPrintAfterSleepIconRows(events, index) > 0 ? { leadFrames: sideStatusWoreOffPrintAfterSleepIconRows(events, index) } : {}),
         ...(usedPrintAfterConfusionCureBerryLeadRows(events, index) > 0 ? { leadFrames: usedPrintAfterConfusionCureBerryLeadRows(events, index) } : {}),
         ...((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 && calledMoveUsedPrintAfterMetronomeLeadRows(events, index) > 0 ? { leadFrames: calledMoveUsedPrintAfterMetronomeLeadRows(events, index) } : {}),
