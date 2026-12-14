@@ -27,7 +27,7 @@ import {
   SOLAR_BEAM_UNLEASH_IDLE_ROWS,
 } from "./liveMoveAnimation.ts";
 import { liveMoveTimingBodyOf, type LiveMoveTimingBody } from "./liveMoveTimingPolicy.ts";
-import type { BattleMoveAnimationRequest } from "./battleMoveAnimation.ts";
+import { battleAnimWeatherOf, type BattleMoveAnimationRequest } from "./battleMoveAnimation.ts";
 import {
   BATTLE_COMMAND_ACTION_ENTER_DELAY,
   type BattleCommandFieldBattler,
@@ -100,6 +100,7 @@ import { OPPONENT_SUMMARY_FADE_DELAY_FRAMES, OPPONENT_SUMMARY_FADE_FRAMES } from
 import { frontSendOutSpriteFrameAtTick } from "../animation/sendOutSpriteFrame.ts";
 import { statsChangeParams } from "../animation/statsChange.ts";
 import { powderSnowLastParticleAge } from "../animation/powderSnow.ts";
+import { weatherBallBlendAge } from "../animation/weatherBall.ts";
 import { SUBSTITUTE_FADE_LEAD_ROWS } from "./liveSubstituteFade.ts";
 
 export const BATTLE_RESOLUTION_NEXT_COMMAND_HANDOFF_FRAMES =
@@ -1535,7 +1536,7 @@ export const LIVE_MOVE_IDLE_LEAD_ROWS: ReadonlyMap<number, number> = new Map([
   [9, 10], [26, 10], [132, 4], [10, 7], [22, 4], [159, 4], [96, 2], [303, 5], [77, 7],
   [41, 10], [44, 10], [121, 7], [128, 10], [198, 10], [125, 10], [145, 10], [300, 3], [117, 1], [234, 1], [51, 7], [209, 9], [52, 4], [55, 10], [71, 10], [74, 1], [75, 13], [82, 7], [92, 7], [93, 5], [94, 5], [106, 1], [120, 4],
   [53, 18], [124, 4], [136, 1], [146, 13], [153, 4], [158, 4], [184, 4], [188, 4], [204, 4], [207, 7], [225, 6], [232, 4], [247, 5], [248, 5],
-  [269, 10], [282, 6], [294, 1], [299, 10], [305, 7], [325, 8], [334, 1], [337, 6], [339, 4], [342, 7], [343, 1], [347, 3], [292, 8], [233, 8], [139, 14], [150, 2], [344, 13], [181, 9], [177, 11], [141, 22], [338, 13], [308, 10], [307, 11], [221, 7], [84, 7], [81, 15], [134, 8], [274, 4], [286, 8], [354, 8], [170, 13], [268, 16], [199, 4], [333, 10], [17, 10], [31, 7], [99, 10], [45, 4], [160, 9], [54, 7], [293, 10],
+  [269, 10], [282, 6], [294, 1], [299, 10], [305, 7], [325, 8], [334, 1], [337, 6], [339, 4], [342, 7], [343, 1], [347, 3], [292, 8], [233, 8], [139, 14], [150, 2], [344, 13], [311, 4], [181, 9], [177, 11], [141, 22], [338, 13], [308, 10], [307, 11], [221, 7], [84, 7], [81, 15], [134, 8], [274, 4], [286, 8], [354, 8], [170, 13], [268, 16], [199, 4], [333, 10], [17, 10], [31, 7], [99, 10], [45, 4], [160, 9], [54, 7], [293, 10],
 ]);
 
 /**
@@ -1645,7 +1646,7 @@ function liveMoveEndSeWaitRowsOf(
   const inputs = moveSourceFieldInputs(request, field);
   const ops = variantOf(request.moveId, request.turn, request.attacker === 0 ? 0 : 1, {
     picY: inputs.picOffsetY, topY: inputs.topY, rolloutCounter: request.rolloutCounter, damage: request.damage,
-    attackerElevation: inputs.attackerElevation, attackerHpQuarter: inputs.attackerHpQuarter, powderSnowLast: inputs.powderSnowLast,
+    attackerElevation: inputs.attackerElevation, attackerHpQuarter: inputs.attackerHpQuarter, powderSnowLast: inputs.powderSnowLast, weatherBallBlend: inputs.weatherBallBlend, weatherBallFire: inputs.weatherBallFire,
   });
   const context = { attackerSide: request.attacker === 0 ? "player" : "opponent", targetSide: request.target === 0 ? "player" : "opponent" } as const;
   return cmdEndSeWaitRows(liveMoveIdleLeadRows(request, field) + live, animScriptSeStopRow(ops, context));
@@ -1813,7 +1814,7 @@ export function presentedMoveDurationOnSoundClock(state: BattleResolutionPresent
  */
 export function liveMoveSourceAge(
   state: BattleResolutionPresentationState,
-): Readonly<{ request: BattleMoveAnimationRequest; age: number; lastAge: number; attackerSpecies: number; attackerElevation: number; attackerHpQuarter: number; powderSnowLast: number | undefined; picOffsetY: (battler: 0 | 1) => number; topY: (battler: 0 | 1) => number; singBodyRows: () => number | null; swapInRows: number }> | null {
+): Readonly<{ request: BattleMoveAnimationRequest; age: number; lastAge: number; attackerSpecies: number; attackerElevation: number; attackerHpQuarter: number; powderSnowLast: number | undefined; weatherBallBlend: number | undefined; weatherBallFire: boolean; picOffsetY: (battler: 0 | 1) => number; topY: (battler: 0 | 1) => number; singBodyRows: () => number | null; swapInRows: number }> | null {
   const segment = state.segments[state.segmentIndex];
   const command = segment?.commands[state.commandIndex];
   if (command === undefined || command.type !== "move-animation" || command.animation === undefined) return null;
@@ -1844,7 +1845,7 @@ export function liveMoveSourceAge(
 
 /** The live battler geometry the sound timing table's variants read (picY / topY grids, elevation, Water Spout's HP quarter) and the attacker's species. */
 function moveSourceFieldInputs(request: BattleMoveAnimationRequest, field: BattleResolutionDisplayedField): Readonly<{
-  attackerSpecies: number; attackerElevation: number; attackerHpQuarter: number; powderSnowLast: number | undefined; picOffsetY: (battler: 0 | 1) => number; topY: (battler: 0 | 1) => number;
+  attackerSpecies: number; attackerElevation: number; attackerHpQuarter: number; powderSnowLast: number | undefined; weatherBallBlend: number | undefined; weatherBallFire: boolean; picOffsetY: (battler: 0 | 1) => number; topY: (battler: 0 | 1) => number;
 }> {
   // aud242l: BATTLER_COORD_Y_PIC_OFFSET (GetBattlerSpriteFinal_Y(..., TRUE)) of the live battler, read only by the pic-dependent sprite lifetimes of the sound timing table.
   const picOffsetY = (battler: 0 | 1): number => liveBattlerAnchors(battler === 0 ? "player" : "opponent", createBattleCommandFieldArtView(field)).picOffsetPoint.y;
@@ -1863,7 +1864,10 @@ function moveSourceFieldInputs(request: BattleMoveAnimationRequest, field: Battl
   const powderSnowLast = request.moveId === 181
     ? powderSnowLastParticleAge({ x: request.attacker === 0 ? 72 : 176, y: picOffsetY(request.attacker) }, { x: request.attacker === 0 ? 176 : 72, y: picOffsetY(request.attacker === 0 ? 1 : 0) }, request.attacker === 0 ? 1 : -1)
     : undefined;
-  return { attackerSpecies: attackerMon.species, attackerElevation, attackerHpQuarter, powderSnowLast, picOffsetY, topY };
+  // wbl1: Weather Ball's SE_M_DETECT / hit SEs follow the rising ball's death row (the attacker's pic Y moves it).
+  const weatherBallBlend = request.moveId === 311 ? weatherBallBlendAge({ x: request.attacker === 0 ? 72 : 176, y: picOffsetY(request.attacker) }, request.attacker === 0 ? 1 : -1) : undefined;
+  const weatherBallFire = request.moveId === 311 && battleAnimWeatherOf(request.weather) === "sun";
+  return { attackerSpecies: attackerMon.species, attackerElevation, attackerHpQuarter, powderSnowLast, weatherBallBlend, weatherBallFire, picOffsetY, topY };
 }
 
 /**
