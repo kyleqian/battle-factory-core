@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { build, type Rollup } from "vite";
 import { battleDataNeeded } from "../src/engine/battleDataNeeds.ts";
 import { DeferredDataPending, deferredJson, installDeferredData, installedDeferredData } from "../src/engine/deferredData.ts";
-import { createDeferredDataStore, resetSharedDeferredDataStore, sharedDeferredDataStore, type DeferredDataStore } from "../src/engine/deferredDataStore.ts";
+import { createDeferredDataStore, loadDeferredFiles, resetSharedDeferredDataStore, sharedDeferredDataStore, type DeferredDataStore } from "../src/engine/deferredDataStore.ts";
 import { FactorySession } from "../src/factorySession.ts";
 import { mountFactoryGameInternal } from "../src/lib.ts";
 import { assetsInlineLimit, manualChunks } from "../vite.config.ts";
@@ -106,7 +106,7 @@ describe("ldt1: the lazy stand-in and the store", () => {
   it("retries a failed load once, then holds a sticky failure", async () => {
     let attempts = 0;
     const flaky = createDeferredDataStore({
-      load: async () => {
+      load: async (_publish) => {
         attempts += 1;
         if (attempts === 1) throw new Error("boom");
         return {};
@@ -117,7 +117,7 @@ describe("ldt1: the lazy stand-in and the store", () => {
     expect(flaky.failure).toBeNull();
 
     const broken = createDeferredDataStore({
-      load: async () => {
+      load: async (_publish) => {
         attempts += 1;
         throw new Error("404");
       },
@@ -126,6 +126,33 @@ describe("ldt1: the lazy stand-in and the store", () => {
     expect(broken.failure).not.toBeNull();
     expect(() => broken.source.get("a.json")).toThrow(DeferredDataPending);
     expect(attempts).toBe(4); // 2 + 2; a read after the failure does not start another load
+  });
+
+  it("ldt2: the battle-side code (the `virtual:` entries) is loaded only after every JSON file has arrived, so its module-scope reads find the data", async () => {
+    const log: string[] = [];
+    const slow = (name: string, ms: number) => async () => {
+      await new Promise((done) => setTimeout(done, ms));
+      log.push(`done ${name}`);
+      return { default: { name } };
+    };
+    let store: DeferredDataStore | undefined;
+    const loaders = {
+      "virtual:pokebench-battle-code": async () => {
+        log.push("code start");
+        // what a battle-code module does at module scope: the data is readable, but the store is not `loaded` (the loop keeps holding)
+        expect(store?.source.get("a.json")).toEqual({ name: "a" });
+        expect(store?.loaded).toBe(false);
+        return { default: {} };
+      },
+      "a.json": slow("a", 20),
+      "b.json": slow("b", 5),
+    };
+    store = createDeferredDataStore({ load: (publish) => loadDeferredFiles(loaders, publish) });
+    expect(() => store?.source.get("a.json")).toThrow(DeferredDataPending);
+    await store.whenLoaded();
+    expect(log).toEqual(["done b", "done a", "code start"]);
+    expect(store.loaded).toBe(true);
+    expect(store.source.get("virtual:pokebench-battle-code")).toEqual({});
   });
 
   it("the draft is the only stage that needs no deferred data", () => {

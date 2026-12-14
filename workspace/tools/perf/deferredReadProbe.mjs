@@ -16,6 +16,7 @@ const seed = Number(flag("seed", "1"));
 const policy = flag("policy", "winning-swap");
 const out = flag("out", null);
 const start = flag("start", undefined);
+const allImportReaders = args.includes("--import-readers");
 
 const probe = {
   phase: "import",
@@ -33,9 +34,12 @@ const probe = {
   read(name) {
     let uses = this.reads.get(name);
     if (uses === undefined) this.reads.set(name, (uses = new Map()));
-    if (uses.has(this.key)) return;
+    if (uses.has(this.key) && !allImportReaders) return;
     const stack = new Error().stack.split("\n").filter((line) => line.includes("/src/") && !/\.json:\d+:\d+\)?$/.test(line.trim())).slice(0, Number(flag("depth", "3"))).map((line) => line.trim().replace(/^at /, "").replace(/\(?file:\/\/.*\/src\//, "src/"));
-    uses.set(this.key, { phase: this.phase, frame: this.frame, where: this.where, stage: this.stage, stack });
+    // ldt2 --import-readers: one entry per reading MODULE while the modules are imported (the default keeps only the first reader per stage).
+    const key = allImportReaders && this.phase === "import" ? `${this.key}:${(stack[0] ?? "").replace(/:\d+:\d+\)?$/, "")}` : this.key;
+    if (uses.has(key)) return;
+    uses.set(key, { phase: this.phase, frame: this.frame, where: this.where, stage: this.stage, stack });
   },
 };
 globalThis.__LDT1_PROBE__ = probe;

@@ -11,7 +11,7 @@ import { AnimAssetPending, installAnimAssets, installedAnimAssets } from "./engi
 import { neededAnimAssets } from "./engine/animAssetNeeds.ts";
 import { activeAnimAssetStore, createAnimAssetStore, sharedAnimAssetStore, type AnimAssetStore } from "./engine/animAssetStore.ts";
 import { DeferredDataPending, installDeferredData, installedDeferredData } from "./engine/deferredData.ts";
-import { activeDeferredDataStore, createDeferredDataStore, sharedDeferredDataStore, type DeferredDataStore } from "./engine/deferredDataStore.ts";
+import { activeDeferredDataStore, createDeferredDataStore, loadDeferredFiles, sharedDeferredDataStore, type DeferredDataStore } from "./engine/deferredDataStore.ts";
 import { battleDataNeeded } from "./engine/battleDataNeeds.ts";
 import animAssetMoves from "./assets/gen/anim-asset-moves.json" with { type: "json" };
 import { render, SCREEN_HEIGHT, SCREEN_WIDTH } from "./engine/core.ts";
@@ -96,10 +96,7 @@ async function openDeferredDataStore(): Promise<DeferredDataStore | undefined> {
   if (loaders === null) return undefined;
   return sharedDeferredDataStore(() =>
     createDeferredDataStore({
-      load: async () => {
-        const entries = await Promise.all(Object.entries(loaders).map(async ([file, load]) => [file, (await load()).default] as const));
-        return Object.fromEntries(entries);
-      },
+      load: (publish) => loadDeferredFiles(loaders, publish),
     }),
   );
 }

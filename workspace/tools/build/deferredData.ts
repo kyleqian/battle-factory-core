@@ -9,6 +9,36 @@ import { resolve } from "node:path";
 import { BATTLE_CODE_MODULE } from "./battleCode.ts";
 
 export const DEFERRED_JSON: readonly string[] = [
+  // ldt2: assets / data read only by the battle scene, the pre-battle room, the swap screen and the Lobby terminal (never in the draft: tools/perf/deferredReadProbe.mjs
+  // over both scenes, both policies, `start: "after-save"`, and tools/perf/libLiveHold.mjs with the chunk withheld). Several are read at module scope of a battle-code
+  // module (battleScene.ts): those are safe because the lib evaluates the battle-code chunk only after all of this JSON has arrived (src/lib.ts openDeferredDataStore).
+  "assets/gen/action-highlight.json",
+  "assets/gen/battle-anim-ball-open.json",
+  "assets/gen/battle-anim-bg-dark.json",
+  "assets/gen/battle-anim-extreme-speed.json",
+  "assets/gen/battle-anim-ice-crystals.json",
+  "assets/gen/battle-anim-small-bubbles.json",
+  "assets/gen/battle-anim-weather-ball.json",
+  "assets/gen/battle-bg.json",
+  "assets/gen/battle-enemy-shadow.json",
+  "assets/gen/battle-healthbox.json",
+  "assets/gen/battle-interface-down-arrow.json",
+  "assets/gen/battle-window.json",
+  "assets/gen/factory-lobby-terminal-npcs.json",
+  "assets/gen/factory-lobby-terminal-tileset.json",
+  "assets/gen/fight-submenu-window.json",
+  "assets/gen/frontier-brain-trainer-pic.json",
+  "assets/gen/prebattle-room-npcs.json",
+  "assets/gen/prebattle-room-tileset.json",
+  "assets/gen/shiny-stars.json",
+  "assets/gen/stat-anim-banner.json",
+  "assets/gen/trainer-pic-brendan-back.json",
+  "assets/gen/turn15-field-ppu-20302.json",
+  "assets/gen/turn15-party-exit-obj.json",
+  "data/gen/battle-anim-tables.json",
+  "data/gen/battle-move-anim-scripts.json",
+  "data/gen/cry-durations.json",
+  "data/gen/factory-lobby-terminal-layout.json",
   "assets/gen/action-box.json",
   "assets/gen/battle-anim-apx222.json",
   "assets/gen/battle-anim-cutting-slice.json",
