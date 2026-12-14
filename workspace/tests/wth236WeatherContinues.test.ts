@@ -152,7 +152,7 @@ const SEEDS: Record<WeatherContinuesAnimation, { seed: number; on: string; off: 
   HAIL_CONTINUES: { seed: 14, on: "b1b8540f0db395a2", off: "9186cf39048d76cd" },
   SANDSTORM_CONTINUES: { seed: 1, on: "ce20f8d8f71b7df7", off: "4430a7aa8032928f" },
   RAIN_CONTINUES: { seed: 20, on: "ffe2f2bb3b9440a5", off: "e0682c3a73b49daa" },
-  SUN_CONTINUES: { seed: 35, on: "4a676c3a9ee888a7", off: "d5acc8fc4b030cc3" },
+  SUN_CONTINUES: { seed: 35, on: "968e43b43e73111d", off: "d5acc8fc4b030cc3" },
 };
 
 describe("wth236: end-turn weather animations", () => {

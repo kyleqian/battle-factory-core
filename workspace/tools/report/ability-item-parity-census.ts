@@ -417,8 +417,9 @@ const EXPECTED_RECOVERED_STRING_SITES = [
   "src/engine/factoryAiCheckViability.ts:4737 ABILITY_RAIN_DISH",
   "src/engine/factoryAiCheckViability.ts:8579 ABILITY_NONE",
   "src/engine/factoryAiCheckViability.ts:8585 ABILITY_NONE",
-  "src/engine/factoryAiTryToFaint.ts:171 ABILITY_LEVITATE",
-  "src/engine/factoryAiTryToFaint.ts:200 ABILITY_LEVITATE",
+  "src/engine/factoryAiTryToFaint.ts:183 ABILITY_LEVITATE",
+  "src/engine/factoryAiTryToFaint.ts:210 ABILITY_LEVITATE",
+  "src/engine/factoryAiTryToFaint.ts:368 ABILITY_LEVITATE",
   "src/engine/factorySwapPresentation.ts:134 ABILITY_NONE",
 ].sort();
 check(
