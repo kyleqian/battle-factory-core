@@ -282,7 +282,10 @@ background a command and never use ScheduleWakeup, Monitor, or any
 wait-for-notification pattern — a backgrounded verification dies with your
 turn and the step is lost even if the work is complete on disk. Run every
 command in the foreground and block until it completes, including the final
-full-suite/build verification. For mid-step sanity checks prefer
+full-suite/build verification. If the tool harness moves a long command to
+the background anyway (calls near 600 s), do not end your turn: poll its
+output / exit file in bounded foreground loops (each under ~540 s) until it
+finishes, then continue. For mid-step sanity checks prefer
 'npm run test:smoke' (~25 s curated subset); it never substitutes for the
 full 'npm test' where your finish requirement demands one."
 

@@ -8,6 +8,18 @@ report `PAPERCUT: <what>, ~<minutes lost>` in their final message.
 Delete an entry when its underlying friction is fixed; git preserves its
 history.
 
+## Worker / supervisor friction, 2026-12-14 run
+
+- **Workers still stop their turn "waiting for the completion notice"** when the harness moves a long call (~600 s) to the background (rhd2 at importer
+  batch 4 / 15, after etk3 on 12-12): the launcher reports the lane done and the supervisor finishes the gates. The launcher's execution-discipline
+  clause now says how to poll such a job instead of ending the turn (`tools/run-subagent.sh`). Hits: 2.
+- **`importers.sh --out` reports a FAILed batch as "resumed" after the fix** (rhd1: deleted the batch dir by hand; see the 12-13 entry). Hits: 4.
+- **`romRoundFixture.py` cannot cut a single battle**, so a one-battle regression costs a whole-round fixture (rhd1: 20 battles, 36 KB, ~12 s a run). Hits: 1.
+- **A side worktree has no `.integration/`** (live traces, the catcher's Chromium under `.integration/browser`): cfs1 copied the trace in and pointed at the
+  main checkout's browser by hand. Hits: 1 (the briefs' "symlink .integration" line covers it when present).
+- **The AI-mask lab probes are hard-wired to mask 7** and print interleaved mGBA logs; `run-mgba-probe` refuses a stale output path (rhd1 wrote its own
+  `probe_state.py`). Hits: 1.
+
 ## Worker / supervisor friction, 2026-12-13 run
 
 - **The disk filled up mid-run (2026-12-13 ~21:35, 80 MB free):** 17 leftover census tree copies (`*/on-*/tree`, `*/off-*/tree`, ~0.9 GB each, 15 GB in all)
