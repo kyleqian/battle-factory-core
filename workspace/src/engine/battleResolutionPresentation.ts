@@ -282,6 +282,29 @@ function turnTrapAfterWeatherHit(events: readonly BattleKernelSemanticEvent[], i
   }
   return false;
 }
+/**
+ * tbd4 (ROM labs tbd4-{wt-toxic,wt-psn,wt-brn}-{on,off}; T2C s2775 / s9880 d10-12 / s8772, T2I s5146): the wrap tick behind a poison / Toxic / burn tick's `DoTurnDmg` bar. The bar carries no tail,
+ * so `WrapTurnDmg`'s `playanimation` (Scene ON: the first TURN_TRAP SE; Scene OFF: the Pausex20 before "is hurt by") opens 9 rows after the engine's command (ENG - ROM -9 for psn / burn / Toxic
+ * counter 2+, -10 for Toxic's first 1/16 bar, both scenes): the `DoTurnDmg` tail (tryfaintmon, checkteamslost, End2) and the end-turn loop's step to the wrap case.
+ */
+export const TURN_TRAP_AFTER_STATUS_TICK_LEAD_ROWS = 9;
+/** Scene ON: the trap animation's launch also waits for the tick animation's last SE 148 / 144 (the eti1 rule): lead >= 25 - E, E = the tick's hp command rows (a small bar: the first Toxic tick, ROM 29 rows after the SE against the exec rule's 28). */
+export const TURN_TRAP_AFTER_STATUS_TICK_SE_GATE_ROWS = 25;
+function statusTickBeforeTurnTrap(events: readonly BattleKernelSemanticEvent[], index: number): Extract<BattleKernelSemanticEvent["payload"], { kind: "hp-change" }> | null {
+  let back = index - 1;
+  while (back >= 0 && ((events[back]!.payload.kind === "set-battler-sprite-visibility" && events[back]!.provenance?.opcodeName === "B_SCR_OP_MOVEEND") || events[back]!.payload.kind === "status-icon-update")) back -= 1;
+  const tick = back < 1 ? undefined : events[back]!.payload;
+  if (tick === undefined || tick.kind !== "hp-change" || events[back]!.provenance?.sourceLabel !== "BattleScript_DoTurnDmg") return null;
+  for (let earlier = back - 1; earlier >= Math.max(0, back - 4); earlier -= 1) {
+    const label = events[earlier]!.provenance?.sourceLabel;
+    if (label === "BattleScript_PoisonTurnDmg" || label === "BattleScript_BurnTurnDmg") return tick;
+    if (label !== "BattleScript_DoTurnDmg" && label !== "BattleScript_DoStatusTurnDmg") return null;
+  }
+  return null;
+}
+function turnTrapAfterStatusTick(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  return statusTickBeforeTurnTrap(events, index) !== null;
+}
 function turnTrapAfterPrintLeadRows(events: readonly BattleKernelSemanticEvent[], index: number): number {
   for (let back = index - 1; back >= 0; back -= 1) {
     const previous = events[back]!;
@@ -10274,6 +10297,7 @@ export function projectBattleResolutionCommands(
         if (heldItemHold !== null && playanimationBeforePrint(events, index) === "B_ANIM_TURN_TRAP") {
           const before = messageBeforeTurnTrapTick(events, index);
           if (before !== null) heldItemHold += TURN_TRAP_AFTER_PRINT_LEAD_ROWS + (before.provenance?.sourceLabel === CHARGE_TURN_SCRIPT ? TURN_TRAP_OFF_AFTER_CHARGE_PRINT_EXTRA_ROWS : 0);
+          else if (turnTrapAfterStatusTick(events, index)) heldItemHold += TURN_TRAP_AFTER_STATUS_TICK_LEAD_ROWS;
           heldItemHold += turnTrapWeatherLoopTailRows(events, index, beforeRules.battlerByTurnOrder, true);
         }
         if (heldItemHold !== null && wishHealAfterFailedPrint(events, index)) {
@@ -10688,7 +10712,12 @@ export function projectBattleResolutionCommands(
       // Scene OFF's Pausex20 is the WSH1_OFF_HOLD_LEAD hold on the print). Behind a Substitute the ROM skips it (the insert below).
       const trapMove = Number(payload.arguments[0] ?? 0);
       const trapGate = sgs134RequestSeGate(events, index, false, turnTrapSilentCheckRows(events, index, beforeRules));
-      const trapLead = turnTrapAfterPrintLeadRows(events, index) + turnTrapWeatherLoopTailRows(events, index, beforeRules.battlerByTurnOrder, false);
+      const statusTick = statusTickBeforeTurnTrap(events, index);
+      const statusTickLead = statusTick === null ? 0 : Math.max(
+        TURN_TRAP_AFTER_STATUS_TICK_LEAD_ROWS,
+        TURN_TRAP_AFTER_STATUS_TICK_SE_GATE_ROWS - 1 - battleHealthBarAnimationFrames({ maxHp: (statusTick.battler === 0 ? currentField.player : currentField.opponent).maxHP, from: statusTick.from, to: statusTick.to }),
+      );
+      const trapLead = (statusTick === null ? turnTrapAfterPrintLeadRows(events, index) : statusTickLead) + turnTrapWeatherLoopTailRows(events, index, beforeRules.battlerByTurnOrder, false);
       const trapLaunchRows = trapGate > 0 && turnTrapAfterWeatherHit(events, index) ? Math.max(trapLead, trapGate + TURN_TRAP_AFTER_WEATHER_HIT_SCRIPT_ROWS) : trapGate + trapLead;
       heldItemEffects.push({
         at: commands.length, battler: singlesBattler(payload.battler ?? -1, "turn trap animation"), sequence: event.sequence,
