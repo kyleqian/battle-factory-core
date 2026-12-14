@@ -12541,7 +12541,7 @@ export function lockedHandoffAfterWishButFullHpDelta(previous: BattleResolutionS
  * dig3 (ROM labs dig3-leech-{on,off}, T2M s4963 d21): the player's Dig strike turn (no menu, the digger underground) right after the foe's Leech Seed drain (`BattleScript_LeechSeedTurnPrintAndUpdateHp`) starts 4 rows
  * (Scene ON) / 3 rows (Scene OFF) sooner than the fixed handoff. The Leftovers analogue (2 / 1 rows, lab dig3-lefty) is lab-exact but regressed T2J ON by +255 mass (the carried s4456 window), so it is not applied.
  */
-const DIG_STRIKE_AFTER_LEECH_SEED_TRIM_ROWS = 4;
+const DIG_STRIKE_AFTER_LEECH_SEED_TRIM_ROWS = 0;
 const DIG_STRIKE_AFTER_LEECH_SEED_TRIM_ROWS_SCENE_OFF = 3;
 export function lockedHandoffDigStrikeAfterTailDelta(previous: BattleResolutionSegment | undefined, hitMarker: number, playerUnderground: boolean): number {
   if (!playerUnderground || previous === undefined) return 0;
@@ -12603,6 +12603,20 @@ function endsInStatusTick(previous: BattleResolutionSegment | undefined): boolea
   }
   return false;
 }
+/**
+ * tbd3 (Scene OFF; ROM labs tbd1-{bind-dig,wrap-dig,bind-fly,bind-digneu}-off): the same shape after the wrap tick (`BattleScript_WrapTurnDmg`, then its hp bar): the foe's first print of the locked turn
+ * behind it (the Bind / Wrap that the Dig / Fly misses) opened 4 rows after the ROM's (tick print -> miss print ROM 126 / 126 / 128 / 123, engine +4 in all four).
+ */
+export const LOCKED_TURN_FOE_FIRST_AFTER_WRAP_TICK_OFF_TRIM_ROWS = 4;
+function endsInWrapTick(previous: BattleResolutionSegment | undefined): boolean {
+  const events = previous?.events ?? [];
+  for (let index = events.length - 1; index >= 0; index -= 1) {
+    const event = events[index]!;
+    if (event.payload.kind !== "message") continue;
+    return event.provenance?.sourceLabel === "BattleScript_WrapTurnDmg";
+  }
+  return false;
+}
 function lockedTurnPrintLead(segment: BattleResolutionSegment, previous?: BattleResolutionSegment): BattleResolutionPresentationCommand | null {
   const sceneOff = (segment.beforeRules.rulesContext.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0;
   const first = segment.events[0];
@@ -12613,7 +12627,7 @@ function lockedTurnPrintLead(segment: BattleResolutionSegment, previous?: Battle
     : endsInWeatherDamage(previous) ? LOCKED_TURN_FOE_FIRST_AFTER_WEATHER_EXTRA_ROWS
     : segmentRunsLockedContinuation(segment) ? LOCKED_TURN_FOE_FIRST_LOCKED_CONTINUATION_EXTRA_ROWS : LOCKED_TURN_FOE_FIRST_EXTRA_ROWS;
   if (u === undefined || u > USED_MOVE_LEAD_MAX_U || (foeFirst === 0 && u <= TURN_START_PRINT_BASE_U)) return null;
-  const lead = u - TURN_START_PRINT_BASE_U + foeFirst + (foeFirst > 0 && lockedHandoffAfterTurnEndScriptDelta(previous, 0) !== 0 ? 1 : 0) - (sceneOff && foeFirst > 0 && endsInStatusTick(previous) ? LOCKED_TURN_FOE_FIRST_AFTER_STATUS_TICK_OFF_TRIM_ROWS : 0);
+  const lead = u - TURN_START_PRINT_BASE_U + foeFirst + (foeFirst > 0 && lockedHandoffAfterTurnEndScriptDelta(previous, 0) !== 0 ? 1 : 0) - (sceneOff && foeFirst > 0 && endsInStatusTick(previous) ? LOCKED_TURN_FOE_FIRST_AFTER_STATUS_TICK_OFF_TRIM_ROWS : 0) - (sceneOff && foeFirst > 0 && endsInWrapTick(previous) ? LOCKED_TURN_FOE_FIRST_AFTER_WRAP_TICK_OFF_TRIM_ROWS : 0);
   if (lead <= 0) return null;
   return Object.freeze({
     type: "move-animation" as const,
