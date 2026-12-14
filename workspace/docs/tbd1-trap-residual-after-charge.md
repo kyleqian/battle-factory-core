@@ -142,3 +142,9 @@ Effect on the T2G window (score9 tbd3b): the Rest SE and the Leftovers trio go f
 - T2G s3356 res4 after this step: Rest +2, Leftovers trio +2, strike turn +9 (see above); the +7 between the Rest turn's end and the strike turn is unlabbed.
 - A tick -> next-SE gap that is 7 to 16 rows short in the engine exists in 12 other windows of the tbd3 and m1214 runs (t2c s255 / s2775 / s8772 / s9880 x3, t2d s9234, t2e s7939, t2f s1850, t2i s5146 x2: next SE offset -7 .. -16 behind a poison tick at 0 / +1); unchanged by tbd3 and not part of this step.
 - After the hidden Leftovers print the next turn is +2 (lab above).
+
+## tbd3b results and gates
+
+score9 `tbd3b` (last src commit 63741a489) against `m1214`: tuning corpora ON 37,900 vs 37,987 (-87; tbd3 alone was -23), OFF 6,510 vs 6,510 (+0); 0 missing / 0 extra in every cell. The only cell worse than m1214 is T2G ON +16 (3,076 vs 3,060), the unlabbed +7 strike-turn offset above (brief item 3: an old offset hiding behind another; no ROM lab proves the +7, so nothing was forced). T2M ON is back to +0 (2,345 vs 2,345). T2L -41, T2S -60.
+
+Gates: Tier-1 set (tbd1 / tbd2 / tbd3 / wfb2 / hpf5 / rcp3 / trp1 / etk2 / etk3 / lbrd / chg4 / chg5 + new tbd3b test) 16 files / 142 tests green; parityMacRoundReplayFixtures 18/18; `npm run typecheck` clean; `npm run test:gate` 361 files / 2851 tests green. Importers: partial, 17 of 37 batches PASS, 0 failed, not completed in the cap. Census 0..199 Scene ON: not run (time).
