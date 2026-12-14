@@ -12541,7 +12541,7 @@ export function lockedHandoffAfterWishButFullHpDelta(previous: BattleResolutionS
  * dig3 (ROM labs dig3-leech-{on,off}, T2M s4963 d21): the player's Dig strike turn (no menu, the digger underground) right after the foe's Leech Seed drain (`BattleScript_LeechSeedTurnPrintAndUpdateHp`) starts 4 rows
  * (Scene ON) / 3 rows (Scene OFF) sooner than the fixed handoff. The Leftovers analogue (2 / 1 rows, lab dig3-lefty) is lab-exact but regressed T2J ON by +255 mass (the carried s4456 window), so it is not applied.
  */
-const DIG_STRIKE_AFTER_LEECH_SEED_TRIM_ROWS = 0;
+const DIG_STRIKE_AFTER_LEECH_SEED_TRIM_ROWS = 4;
 const DIG_STRIKE_AFTER_LEECH_SEED_TRIM_ROWS_SCENE_OFF = 3;
 export function lockedHandoffDigStrikeAfterTailDelta(previous: BattleResolutionSegment | undefined, hitMarker: number, playerUnderground: boolean): number {
   if (!playerUnderground || previous === undefined) return 0;
