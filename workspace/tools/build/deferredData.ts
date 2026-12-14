@@ -6,39 +6,9 @@
 // Paths are relative to src/.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { BATTLE_CODE_MODULE } from "./battleCode.ts";
+import { BATTLE_CODE_MODULE, EARLY_DATA_MODULE } from "./battleCode.ts";
 
 export const DEFERRED_JSON: readonly string[] = [
-  // ldt2: assets / data read only by the battle scene, the pre-battle room, the swap screen and the Lobby terminal (never in the draft: tools/perf/deferredReadProbe.mjs
-  // over both scenes, both policies, `start: "after-save"`, and tools/perf/libLiveHold.mjs with the chunk withheld). Several are read at module scope of a battle-code
-  // module (battleScene.ts): those are safe because the lib evaluates the battle-code chunk only after all of this JSON has arrived (src/lib.ts openDeferredDataStore).
-  "assets/gen/action-highlight.json",
-  "assets/gen/battle-anim-ball-open.json",
-  "assets/gen/battle-anim-bg-dark.json",
-  "assets/gen/battle-anim-extreme-speed.json",
-  "assets/gen/battle-anim-ice-crystals.json",
-  "assets/gen/battle-anim-small-bubbles.json",
-  "assets/gen/battle-anim-weather-ball.json",
-  "assets/gen/battle-bg.json",
-  "assets/gen/battle-enemy-shadow.json",
-  "assets/gen/battle-healthbox.json",
-  "assets/gen/battle-interface-down-arrow.json",
-  "assets/gen/battle-window.json",
-  "assets/gen/factory-lobby-terminal-npcs.json",
-  "assets/gen/factory-lobby-terminal-tileset.json",
-  "assets/gen/fight-submenu-window.json",
-  "assets/gen/frontier-brain-trainer-pic.json",
-  "assets/gen/prebattle-room-npcs.json",
-  "assets/gen/prebattle-room-tileset.json",
-  "assets/gen/shiny-stars.json",
-  "assets/gen/stat-anim-banner.json",
-  "assets/gen/trainer-pic-brendan-back.json",
-  "assets/gen/turn15-field-ppu-20302.json",
-  "assets/gen/turn15-party-exit-obj.json",
-  "data/gen/battle-anim-tables.json",
-  "data/gen/battle-move-anim-scripts.json",
-  "data/gen/cry-durations.json",
-  "data/gen/factory-lobby-terminal-layout.json",
   "assets/gen/action-box.json",
   "assets/gen/battle-anim-apx222.json",
   "assets/gen/battle-anim-cutting-slice.json",
@@ -99,6 +69,42 @@ export const DEFERRED_JSON: readonly string[] = [
   "data/gen/mon-pic-coords.json",
 ];
 
+/**
+ * ldt3 (was the head of DEFERRED_JSON in ldt2): assets / data read only by the battle scene, the pre-battle room, the swap screen and the Lobby terminal (never in the
+ * draft: tools/perf/deferredReadProbe.mjs over both scenes, both policies, `start: "after-save"`, and tools/perf/libLiveHold.mjs with the chunk withheld). Several are read at module scope
+ * of a battle-code module (battleScene.ts), so they cannot sit in the `deferred-data` chunk (it is a second download the code would have to wait for). They are static imports of the
+ * battle-code chunk itself, ahead of the roots (`EARLY_DATA_MODULE`, tools/build/battleCode.ts): one download, and the JSON modules evaluate, and publish themselves to the store, before any root.
+ */
+export const BATTLE_CODE_JSON: readonly string[] = [
+  "assets/gen/action-highlight.json",
+  "assets/gen/battle-anim-ball-open.json",
+  "assets/gen/battle-anim-bg-dark.json",
+  "assets/gen/battle-anim-extreme-speed.json",
+  "assets/gen/battle-anim-ice-crystals.json",
+  "assets/gen/battle-anim-small-bubbles.json",
+  "assets/gen/battle-anim-weather-ball.json",
+  "assets/gen/battle-bg.json",
+  "assets/gen/battle-enemy-shadow.json",
+  "assets/gen/battle-healthbox.json",
+  "assets/gen/battle-interface-down-arrow.json",
+  "assets/gen/battle-window.json",
+  "assets/gen/factory-lobby-terminal-npcs.json",
+  "assets/gen/factory-lobby-terminal-tileset.json",
+  "assets/gen/fight-submenu-window.json",
+  "assets/gen/frontier-brain-trainer-pic.json",
+  "assets/gen/prebattle-room-npcs.json",
+  "assets/gen/prebattle-room-tileset.json",
+  "assets/gen/shiny-stars.json",
+  "assets/gen/stat-anim-banner.json",
+  "assets/gen/trainer-pic-brendan-back.json",
+  "assets/gen/turn15-field-ppu-20302.json",
+  "assets/gen/turn15-party-exit-obj.json",
+  "data/gen/battle-anim-tables.json",
+  "data/gen/battle-move-anim-scripts.json",
+  "data/gen/cry-durations.json",
+  "data/gen/factory-lobby-terminal-layout.json",
+];
+
 export const DEFERRED_LOADERS_MODULE = "virtual:pokebench-deferred-loaders";
 const LOADERS_RESOLVED = `\0${DEFERRED_LOADERS_MODULE}`;
 const STUB_PREFIX = "\0pokebench-deferred:";
@@ -106,6 +112,9 @@ const STUB_PREFIX = "\0pokebench-deferred:";
 const STUB_SUFFIX = ".js";
 /** The query that names the real JSON module the loaders import (manualChunks sends it to `deferred-data`). */
 export const DEFERRED_REAL_QUERY = "?deferred-real";
+/** ldt3: the query of the BATTLE_CODE_JSON modules (no manualChunks rule: they stay in the battle-code chunk, their only importer). */
+export const DEFERRED_EARLY_QUERY = "?deferred-early";
+const EARLY_RESOLVED = `\0${EARLY_DATA_MODULE}`;
 
 function isArrayFile(root: string, rel: string): boolean {
   return readFileSync(resolve(root, "src", rel), "utf8").trimStart().startsWith("[");
@@ -116,16 +125,18 @@ function isArrayFile(root: string, rel: string): boolean {
 export function deferredDataPlugin(options: { enabled: boolean; /** also list the battle-code module (tools/build/battleCode.ts; its plugin must be installed) */ battleCode?: boolean; root?: string }) {
   const root = resolve(options.root ?? ".");
   const srcRoot = `${resolve(root, "src")}/`;
-  const listed = new Set(DEFERRED_JSON);
+  const listed = new Set([...DEFERRED_JSON, ...BATTLE_CODE_JSON]);
   return {
     name: "pokebench-deferred-data",
     enforce: "pre" as const,
     resolveId(source: string, importer: string | undefined) {
       if (source === DEFERRED_LOADERS_MODULE) return LOADERS_RESOLVED;
+      if (source === EARLY_DATA_MODULE) return EARLY_RESOLVED;
       if (!options.enabled) return null;
-      if (source.endsWith(DEFERRED_REAL_QUERY)) {
-        const path = source.slice(0, -DEFERRED_REAL_QUERY.length);
-        return `${path.startsWith("/src/") ? resolve(root, path.slice(1)) : path}${DEFERRED_REAL_QUERY}`;
+      for (const query of [DEFERRED_REAL_QUERY, DEFERRED_EARLY_QUERY]) {
+        if (!source.endsWith(query)) continue;
+        const path = source.slice(0, -query.length);
+        return `${path.startsWith("/src/") ? resolve(root, path.slice(1)) : path}${query}`;
       }
       if (importer === undefined || importer.startsWith("\0") || !source.endsWith(".json") || !source.startsWith(".")) return null;
       const absolute = resolve(importer.replace(/\?.*$/, ""), "..", source).replaceAll("\\", "/");
@@ -139,6 +150,12 @@ export function deferredDataPlugin(options: { enabled: boolean; /** also list th
         const entries = DEFERRED_JSON.map((rel) => `${JSON.stringify(rel)}: () => import(${JSON.stringify(`/src/${rel}${DEFERRED_REAL_QUERY}`)})`);
         if (options.battleCode === true) entries.push(`${JSON.stringify(BATTLE_CODE_MODULE)}: () => import(${JSON.stringify(BATTLE_CODE_MODULE)})`); // esp1: the battle-side code (tools/build/battleCode.ts), bound before the data counts as loaded
         return `export default {\n${entries.join(",\n")}\n};`;
+      }
+      if (id === EARLY_RESOLVED) {
+        if (!options.enabled) return "export {};";
+        const imports = BATTLE_CODE_JSON.map((rel, at) => `import early${at} from ${JSON.stringify(`/src/${rel}${DEFERRED_EARLY_QUERY}`)};`);
+        const files = BATTLE_CODE_JSON.map((rel, at) => `  ${JSON.stringify(rel)}: early${at},`);
+        return `import { publishEarlyDeferredData } from "/src/engine/deferredDataStore.ts";\n${imports.join("\n")}\npublishEarlyDeferredData({\n${files.join("\n")}\n});\n`;
       }
       if (!id.startsWith(STUB_PREFIX)) return null;
       const rel = id.slice(STUB_PREFIX.length, -STUB_SUFFIX.length);

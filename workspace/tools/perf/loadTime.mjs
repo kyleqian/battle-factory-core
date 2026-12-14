@@ -31,6 +31,12 @@ const codec = flag("codec", "br");
 const settleSeconds = Number(flag("settle", "30"));
 const profileNames = flag("profiles", "4g,slow4g").split(",");
 const outFile = resolve(flag("out", `.integration/evidence/ldt1/loadTime-${label}.json`));
+// ldt3: the resume path. --trace FILE (a JSON array of {frames, buttons}, from tools/perf/makeResumeTrace.mjs, recorded with seed 1) is passed as `resume`;
+// --start after-save and --scene on|off must match the recording.
+const traceFile = flag("trace", null);
+const startOption = flag("start", "draft");
+const sceneOption = flag("scene", "on");
+const traceBody = traceFile === null ? null : readFileSync(resolve(traceFile));
 const MBPS = 1_000_000 / 8;
 const PROFILES = {
   none: null,
@@ -74,13 +80,16 @@ const mark = (name, extra) => window.__mark(name, performance.now(), extra ?? nu
 const put = CanvasRenderingContext2D.prototype.putImageData;
 let drew = false;
 CanvasRenderingContext2D.prototype.putImageData = function (...a) { if (!drew) { drew = true; mark("firstFrame"); } return put.apply(this, a); };
+const resume = ${traceBody === null ? "undefined" : 'await (await fetch("/trace.json")).json()'};
 const { mountFactoryGame } = await import("/lib/index.js");
 mark("mount");
-const game = mountFactoryGame({ canvas: document.getElementById("c"), battleScene: "on", gameplaySeed: 12345, presentationSeed: 1, audio: { enabled: false },
+const game = mountFactoryGame({ canvas: document.getElementById("c"), battleScene: ${JSON.stringify(sceneOption)}, gameplaySeed: ${traceBody === null ? 12345 : 1}, presentationSeed: 1, audio: { enabled: false },
+  ...(${JSON.stringify(startOption)} === "after-save" ? { start: "after-save" } : {}), ...(resume ? { resume } : {}),
   onEvent: (event) => { if (event.type === "ready") mark("ready", { engine: game.engine }); }, onError: (error) => mark("error", error) });
 window.__game = game;
 </script>`;
 staged.set("/", { type: MIME[".html"], encoding: null, body: Buffer.from(page) });
+if (traceBody !== null) staged.set("/trace.json", { type: "application/json", encoding: null, body: traceBody });
 const server = createServer((request, response) => {
   const path = normalize(new URL(request.url, "http://x").pathname);
   const file = staged.get(path);
@@ -158,6 +167,8 @@ async function oneRun(profileName) {
     await new Promise((done) => setTimeout(done, 200));
   }
   const readyAt = marks.ready.at;
+  const doneAt = {};
+  for (const r of requests.values()) if (r.finishedAt !== null) doneAt[r.group] = Math.max(doneAt[r.group] ?? 0, Math.round(r.finishedAt));
   const before = {};
   const after = {};
   let beforeTotal = 0;
@@ -182,6 +193,7 @@ async function oneRun(profileName) {
     mountToReadyMs: marks.mount ? Math.round(marks.ready.at - marks.mount.at) : null,
     engine: marks.ready.extra?.engine ?? null,
     bytesBeforeReady: beforeTotal,
+    doneAt,
     before,
     after,
     problems,
@@ -236,6 +248,6 @@ const mid = first[Math.floor(first.length / 2)];
 for (const g of groups.sort((a, b) => (mid.before[b] ?? 0) - (mid.before[a] ?? 0))) {
   const b = mid.before[g] ?? 0;
   const a = mid.after[g];
-  console.log(`  ${g.padEnd(40)} ${(b / 1024).toFixed(1).padStart(8)} | ${a ? `${(a.bytes / 1024).toFixed(1).padStart(8)} (${a.files} files, done +${a.doneAfterReadyMs} ms)` : ""}`);
+  console.log(`  ${g.padEnd(40)} ${(b / 1024).toFixed(1).padStart(8)} | ${a ? `${(a.bytes / 1024).toFixed(1).padStart(8)} (${a.files} files, done +${a.doneAfterReadyMs} ms)` : ""}  [done at ${mid.doneAt[g] ?? "-"} ms]`);
 }
 console.log(`wrote ${outFile}`);

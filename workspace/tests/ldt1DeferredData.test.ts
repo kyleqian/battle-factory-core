@@ -8,12 +8,12 @@ import { afterEach, describe, expect, it } from "vitest";
 import { build, type Rollup } from "vite";
 import { battleDataNeeded } from "../src/engine/battleDataNeeds.ts";
 import { DeferredDataPending, deferredJson, installDeferredData, installedDeferredData } from "../src/engine/deferredData.ts";
-import { createDeferredDataStore, loadDeferredFiles, resetSharedDeferredDataStore, sharedDeferredDataStore, type DeferredDataStore } from "../src/engine/deferredDataStore.ts";
+import { createDeferredDataStore, publishEarlyDeferredData, resetSharedDeferredDataStore, sharedDeferredDataStore, type DeferredDataStore } from "../src/engine/deferredDataStore.ts";
 import { FactorySession } from "../src/factorySession.ts";
 import { mountFactoryGameInternal } from "../src/lib.ts";
 import { assetsInlineLimit, manualChunks } from "../vite.config.ts";
-import { BATTLE_CODE_IMPORTERS, BATTLE_CODE_MODULE, BATTLE_CODE_ROOTS, battleCodePlugin } from "../tools/build/battleCode.ts";
-import { deferredDataPlugin, DEFERRED_JSON } from "../tools/build/deferredData.ts";
+import { BATTLE_CODE_IMPORTERS, BATTLE_CODE_MODULE, BATTLE_CODE_ROOTS, EARLY_DATA_MODULE, battleCodePlugin } from "../tools/build/battleCode.ts";
+import { BATTLE_CODE_JSON, deferredDataPlugin, DEFERRED_JSON } from "../tools/build/deferredData.ts";
 import { monPicFilesPlugin } from "../tools/build/monPicFiles.ts";
 import { ActionLog, RandomPlayer, Rng } from "../tools/soak/randomRoundSoakDriver.ts";
 
@@ -22,7 +22,8 @@ const sleep = (): Promise<void> => new Promise((done) => setTimeout(done, 0));
 
 describe("ldt1: the deferred file list", () => {
   it("names real, distinct generated JSON files that src imports, none of them audio", () => {
-    expect(new Set(DEFERRED_JSON).size).toBe(DEFERRED_JSON.length);
+    const listed = [...DEFERRED_JSON, ...BATTLE_CODE_JSON];
+    expect(new Set(listed).size).toBe(listed.length);
     const sources: string[] = [];
     const walk = (dir: string): void => {
       for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -33,7 +34,7 @@ describe("ldt1: the deferred file list", () => {
     };
     walk(resolve(root, "src"));
     const text = sources.join("\n");
-    for (const rel of DEFERRED_JSON) {
+    for (const rel of listed) {
       expect(existsSync(resolve(root, "src", rel)), rel).toBe(true);
       expect(rel, rel).toMatch(/^(assets|data)\/gen\//);
       expect(rel, rel).not.toMatch(/\/audio\/|battle-sounds/);
@@ -106,7 +107,7 @@ describe("ldt1: the lazy stand-in and the store", () => {
   it("retries a failed load once, then holds a sticky failure", async () => {
     let attempts = 0;
     const flaky = createDeferredDataStore({
-      load: async (_publish) => {
+      load: async () => {
         attempts += 1;
         if (attempts === 1) throw new Error("boom");
         return {};
@@ -117,7 +118,7 @@ describe("ldt1: the lazy stand-in and the store", () => {
     expect(flaky.failure).toBeNull();
 
     const broken = createDeferredDataStore({
-      load: async (_publish) => {
+      load: async () => {
         attempts += 1;
         throw new Error("404");
       },
@@ -128,31 +129,29 @@ describe("ldt1: the lazy stand-in and the store", () => {
     expect(attempts).toBe(4); // 2 + 2; a read after the failure does not start another load
   });
 
-  it("ldt2: the battle-side code (the `virtual:` entries) is loaded only after every JSON file has arrived, so its module-scope reads find the data", async () => {
-    const log: string[] = [];
-    const slow = (name: string, ms: number) => async () => {
-      await new Promise((done) => setTimeout(done, ms));
-      log.push(`done ${name}`);
-      return { default: { name } };
-    };
-    let store: DeferredDataStore | undefined;
-    const loaders = {
-      "virtual:pokebench-battle-code": async () => {
-        log.push("code start");
-        // what a battle-code module does at module scope: the data is readable, but the store is not `loaded` (the loop keeps holding)
-        expect(store?.source.get("a.json")).toEqual({ name: "a" });
-        expect(store?.loaded).toBe(false);
-        return { default: {} };
+  it("ldt3: JSON published by the battle-code chunk is readable at once (before the store has loaded), survives the load, and is forgotten by the reset", async () => {
+    let release = (): void => undefined;
+    const arrived = new Promise<void>((done) => (release = done));
+    const store = createDeferredDataStore({
+      load: async () => {
+        await arrived;
+        return { "b.json": { name: "b" } };
       },
-      "a.json": slow("a", 20),
-      "b.json": slow("b", 5),
-    };
-    store = createDeferredDataStore({ load: (publish) => loadDeferredFiles(loaders, publish) });
-    expect(() => store?.source.get("a.json")).toThrow(DeferredDataPending);
+    });
+    expect(() => store.source.get("a.json")).toThrow(DeferredDataPending);
+    // what the first module of the battle-code chunk does, before any module of the chunk reads at module scope
+    publishEarlyDeferredData({ "a.json": { name: "a" } });
+    expect(store.source.get("a.json")).toEqual({ name: "a" });
+    expect(store.loaded).toBe(false);
+    expect(() => store.source.get("b.json")).toThrow(DeferredDataPending);
+    release();
     await store.whenLoaded();
-    expect(log).toEqual(["done b", "done a", "code start"]);
-    expect(store.loaded).toBe(true);
-    expect(store.source.get("virtual:pokebench-battle-code")).toEqual({});
+    expect(store.source.get("a.json")).toEqual({ name: "a" });
+    expect(store.source.get("b.json")).toEqual({ name: "b" });
+    expect(() => store.source.get("c.json")).toThrow("is not in the loaded set");
+    resetSharedDeferredDataStore();
+    const fresh = createDeferredDataStore({ load: async () => ({}) });
+    expect(() => fresh.source.get("a.json")).toThrow(DeferredDataPending);
   });
 
   it("the draft is the only stage that needs no deferred data", () => {
@@ -382,6 +381,21 @@ describe("ldt1: the library build's pre-ready import graph", () => {
     for (const rel of ESP2_MOVED_WITH_ROOTS) {
       expect(inBattle.some((id) => id.endsWith(`/src/${rel}`)), `${rel} is in the battle-code chunk`).toBe(true);
       expect(syncIds.some((id) => id.endsWith(`/src/${rel}`)), `${rel} must not be in a pre-ready chunk`).toBe(false);
+    }
+    // ldt3: the JSON the roots read at module scope is in the battle-code chunk itself (one download), as the `?deferred-early` module, in no other chunk, and evaluates (publishes)
+    // before every root (module execution order of the chunk).
+    expect(battleChunk.moduleIds.some((id) => norm(id).includes(EARLY_DATA_MODULE))).toBe(true);
+    for (const rel of BATTLE_CODE_JSON) {
+      expect(inBattle.some((id) => id.endsWith(`/src/${rel}?deferred-early`)), `${rel} is in the battle-code chunk`).toBe(true);
+      expect(syncIds.some((id) => id.split("?")[0]!.endsWith(`/src/${rel}`)), `${rel} must not be in a pre-ready chunk`).toBe(false);
+      expect(inDeferred.some((id) => id.split("?")[0]!.endsWith(`/src/${rel}`)), `${rel} must not be in the deferred-data chunk`).toBe(false);
+    }
+    const publishAt = battleChunk.code.indexOf("publishEarlyDeferredData({");
+    expect(publishAt).toBeGreaterThan(0);
+    const order = battleChunk.moduleIds.map(norm);
+    const publisherAt = order.findIndex((id) => id.includes(EARLY_DATA_MODULE));
+    for (const rel of BATTLE_CODE_ROOTS) {
+      expect(order.findIndex((id) => id.endsWith(`/src/${rel}`)), `${rel} evaluates after the early data`).toBeGreaterThan(publisherAt);
     }
     // The draft's own pixel helpers stay out of the battle scene module.
     expect(syncIds.some((id) => id.endsWith("/src/engine/spriteAffine.ts"))).toBe(true);

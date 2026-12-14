@@ -11,7 +11,7 @@ import { AnimAssetPending, installAnimAssets, installedAnimAssets } from "./engi
 import { neededAnimAssets } from "./engine/animAssetNeeds.ts";
 import { activeAnimAssetStore, createAnimAssetStore, sharedAnimAssetStore, type AnimAssetStore } from "./engine/animAssetStore.ts";
 import { DeferredDataPending, installDeferredData, installedDeferredData } from "./engine/deferredData.ts";
-import { activeDeferredDataStore, createDeferredDataStore, loadDeferredFiles, sharedDeferredDataStore, type DeferredDataStore } from "./engine/deferredDataStore.ts";
+import { activeDeferredDataStore, createDeferredDataStore, sharedDeferredDataStore, type DeferredDataStore } from "./engine/deferredDataStore.ts";
 import { battleDataNeeded } from "./engine/battleDataNeeds.ts";
 import animAssetMoves from "./assets/gen/anim-asset-moves.json" with { type: "json" };
 import { render, SCREEN_HEIGHT, SCREEN_WIDTH } from "./engine/core.ts";
@@ -96,7 +96,10 @@ async function openDeferredDataStore(): Promise<DeferredDataStore | undefined> {
   if (loaders === null) return undefined;
   return sharedDeferredDataStore(() =>
     createDeferredDataStore({
-      load: (publish) => loadDeferredFiles(loaders, publish),
+      load: async () => {
+        const entries = await Promise.all(Object.entries(loaders).map(async ([file, load]) => [file, (await load()).default] as const));
+        return Object.fromEntries(entries);
+      },
     }),
   );
 }
@@ -213,7 +216,12 @@ export function mountFactoryGameInternal(options: MountInternalOptions): Factory
       [store, animStore, deferred] = await Promise.all([openSpriteStore(options.spriteBase), openAnimAssetStore(options.spriteBase), openDeferredDataStore()]);
       installMonPicPixels(store.tables);
       installAnimAssets(animStore.source);
-      if (deferred !== undefined) installDeferredData(deferred.source);
+      if (deferred !== undefined) {
+        installDeferredData(deferred.source);
+        // ldt3: a resume (replayed without the per-tick hold) and a mount that starts on a battle-side screen ("after-save") cannot run before the data is in:
+        // fetch it beside the pictures instead of after them.
+        if ((options.resume?.length ?? 0) > 0 || battleDataNeeded(session.state)) deferred.start();
+      }
     }
     if (store !== undefined) {
       const wanted = neededMonPics(session.state, store.has);

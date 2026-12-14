@@ -17,39 +17,29 @@ export interface DeferredDataStore {
 }
 
 export interface DeferredDataStoreOptions {
-  /** Every listed file, parsed, by path relative to src/. `publish` makes a part of them readable early (see loadDeferredFiles). */
-  load(publish: (early: Record<string, object>) => void): Promise<Record<string, object>>;
+  /** Every listed file, parsed, by path relative to src/. */
+  load(): Promise<Record<string, object>>;
 }
 
+let earlyFiles: Record<string, object> = {};
+
 /**
- * ldt2: loads every entry of the loaders module (tools/build/deferredData.ts). The JSON files arrive first and in parallel and are published (readable, though the
- * store is not `loaded` yet); only then are the `virtual:` entries (the battle-side code) imported: its modules read some of the JSON at module scope, so its chunk
- * must not be evaluated before the data is readable.
+ * ldt3: called by the first module of the battle-code chunk (virtual:pokebench-battle-early-data, tools/build/deferredData.ts) with the JSON that chunk's modules read at
+ * module scope. It runs before any of them evaluates and from the same download, so the data is readable (the store is not `loaded`, so the loop still holds) without a
+ * second fetch that the code would have to wait for.
  */
-export async function loadDeferredFiles(
-  loaders: Readonly<Record<string, () => Promise<{ default: object }>>>,
-  publish: (early: Record<string, object>) => void,
-): Promise<Record<string, object>> {
-  const entries = Object.entries(loaders);
-  const loadAll = (list: typeof entries) => Promise.all(list.map(async ([file, load]) => [file, (await load()).default] as const));
-  const data = await loadAll(entries.filter(([file]) => !file.startsWith("virtual:")));
-  publish(Object.fromEntries(data));
-  const code = await loadAll(entries.filter(([file]) => file.startsWith("virtual:")));
-  return Object.fromEntries([...data, ...code]);
+export function publishEarlyDeferredData(files: Record<string, object>): void {
+  earlyFiles = { ...earlyFiles, ...files };
 }
 
 export function createDeferredDataStore(options: DeferredDataStoreOptions): DeferredDataStore {
   let files: Record<string, object> | undefined;
-  let early: Record<string, object> | undefined;
   let promise: Promise<void> | undefined;
   let missed = false;
   let failure: Error | null = null;
 
   function attempt(count: number): Promise<void> {
-    early = undefined;
-    return options.load((part) => {
-      early = part;
-    }).then(
+    return options.load().then(
       (loaded) => {
         files = loaded;
       },
@@ -72,7 +62,7 @@ export function createDeferredDataStore(options: DeferredDataStoreOptions): Defe
   return {
     source: {
       get(file) {
-        const value = files?.[file] ?? early?.[file];
+        const value = files?.[file] ?? earlyFiles[file];
         if (value !== undefined) return value;
         if (files !== undefined) throw new Error(`deferred data ${file} is not in the loaded set`);
         missed = true;
@@ -114,4 +104,5 @@ export function activeDeferredDataStore(source: DeferredDataSource | undefined):
 /** Test seam: forget the shared store. */
 export function resetSharedDeferredDataStore(): void {
   current = undefined;
+  earlyFiles = {};
 }

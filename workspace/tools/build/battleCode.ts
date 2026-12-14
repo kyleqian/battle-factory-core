@@ -44,6 +44,8 @@ export const BATTLE_CODE_IMPORTERS: readonly string[] = [
 ];
 
 export const BATTLE_CODE_MODULE = "virtual:pokebench-battle-code";
+/** ldt3: the first import of the entry: the BATTLE_CODE_JSON files, published to the store before any root evaluates (tools/build/deferredData.ts provides it). */
+export const EARLY_DATA_MODULE = "virtual:pokebench-battle-early-data";
 const BINDER_RESOLVED = `\0${BATTLE_CODE_MODULE}`;
 const STUB_PREFIX = "\0pokebench-battle-stub:";
 const STUB_SUFFIX = ".js";
@@ -76,7 +78,8 @@ export function battleCodePlugin(options: { enabled: boolean; root?: string }) {
       if (id === BINDER_RESOLVED) {
         const imports = BATTLE_CODE_ROOTS.map((rel, at) => `import * as real${at} from ${JSON.stringify(`${srcRoot}${rel}`)};\nimport { __bind as bind${at} } from ${JSON.stringify(`${STUB_PREFIX}${rel}${STUB_SUFFIX}`)};`);
         const binds = BATTLE_CODE_ROOTS.map((_rel, at) => `bind${at}(real${at});`);
-        return `${imports.join("\n")}\n${binds.join("\n")}\nexport default {};`;
+        // ldt3: the JSON the roots read at module scope comes first (a static import evaluates before the roots below, in this one chunk's download).
+        return `import ${JSON.stringify(EARLY_DATA_MODULE)};\n${imports.join("\n")}\n${binds.join("\n")}\nexport default {};`;
       }
       if (!id.startsWith(STUB_PREFIX)) return null;
       const rel = id.slice(STUB_PREFIX.length, -STUB_SUFFIX.length);
