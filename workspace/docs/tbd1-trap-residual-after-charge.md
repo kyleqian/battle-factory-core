@@ -165,7 +165,7 @@ Scene ON scan of the tbd3b run (tick SE 148 -> the next non-tick SE, offset jump
 | t2f s1850 res3 | tick | faint cry, -12 | not labbed |
 | t2g s3356 res4 | poison tick, Leftovers, then the foe's Rest + berry | the player's Dive strike, +7 | rule 2 (Rest turn's Chesto cure -> locked strike print) |
 
-Hidden battler: only T2G s3356 (the Dive user). All 13 are Scene ON; none moves in OFF except T2C s9880 res12 (OFF cry -10 -> -1, rule 1's OFF half).
+Hidden battler: T2G s3356 (the Dive user) is the only window where the strike's attacker is semi-invulnerable; the others were not checked for it. All 13 were scanned in Scene ON; none moves in OFF except T2C s9880 res12 (OFF cry -10 -> -1, rule 1's OFF half).
 
 ## (2) ROM labs (Scene ON and OFF, `mechanicLab` `overrides.parties`, 3 complete mons a side; `tools/battle-lab/tbd4_gen.py`)
 
@@ -173,7 +173,7 @@ Hidden battler: only T2G s3356 (the Dive user). All 13 are Scene ON; none moves 
 - `tbd4-rest-dive-{on,off}`: foe Rest + Chesto Berry (damaged by a poison tick first), the player's Poison Powder then Dive. ON: Rest, berry SEs and the Dive charge SEs exact (+0 / +1). OFF: the charge print after the berry cure is -6 and the next turn's prints -7 (measured, not fixed).
 - `tbd4-sand-rest-dive-{on,off}`: the player's Sandstorm then Rest + Chesto Berry (damaged by the sand), the foe's locked Dive. ON: berry message -> the foe's strike print ROM 130, engine 147 (leadFrames 17); OFF exact.
 
-Labs before / after (ON, labCompare exact / offset): wt-psn 38 -> 41 exact, wt-brn 35 -> 38, wt-toxic 46 -> 49 (the 3 left are the first wrap tick's +1, which has no status tick before it); OFF print rows exact after the rule; sand-rest-dive ON strike print and SEs +17 -> +0.
+Labs before / after: the TURN_TRAP SE (ON) and the wrap print (OFF) behind the status tick were -9 (psn, burn, Toxic counter 2+) / -10 (Toxic's first bar) before and are +0 after in all of wt-psn / wt-brn / wt-toxic ON and wt-psn / wt-toxic OFF (labCompare after: ON 41 / 38 / 49 exact SEs, 3 offset each = the first wrap tick's +1, which has no status tick before it; OFF prints 16 exact, 1 offset = the same first wrap print). sand-rest-dive ON: the strike print and its SEs +17 before, +0 after.
 
 ## (3) Rules (one commit each, tests in `tests/tbd4StatusTickTurnTrap.test.ts`, both fail without the rule)
 
