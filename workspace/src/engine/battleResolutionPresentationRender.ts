@@ -1534,7 +1534,7 @@ export const LIVE_MOVE_IDLE_LEAD_ROWS: ReadonlyMap<number, number> = new Map([
   // hit1: Thunder Punch 10 (idle94's table measured it, but its template scenario had no body; the frame catcher's ROM runs show the 10
   // rows as the field before the body, the same picture as production's age-0 frame: docs/hit1-move-hit-timing.md).
   [9, 10], [26, 10], [132, 4], [10, 7], [22, 4], [159, 4], [96, 2], [303, 5], [77, 7],
-  [41, 10], [44, 10], [121, 7], [128, 10], [198, 10], [125, 10], [145, 10], [300, 3], [117, 1], [234, 1], [331, 4], [51, 7], [209, 9], [52, 4], [55, 10], [71, 10], [74, 1], [75, 13], [82, 7], [92, 7], [93, 5], [94, 5], [106, 1], [120, 4],
+  [41, 10], [44, 10], [121, 7], [128, 10], [198, 10], [125, 10], [145, 10], [300, 3], [117, 1], [234, 1], [331, 4], [346, 6], [51, 7], [209, 9], [52, 4], [55, 10], [71, 10], [74, 1], [75, 13], [82, 7], [92, 7], [93, 5], [94, 5], [106, 1], [120, 4],
   [53, 18], [124, 4], [136, 1], [146, 13], [153, 4], [158, 4], [184, 4], [188, 4], [204, 4], [207, 7], [225, 6], [232, 4], [247, 5], [248, 5],
   [269, 10], [282, 6], [294, 1], [299, 10], [305, 7], [325, 8], [334, 1], [337, 6], [339, 4], [342, 7], [343, 1], [347, 3], [292, 8], [233, 8], [139, 14], [150, 2], [344, 13], [311, 4], [181, 9], [177, 11], [141, 22], [338, 13], [308, 10], [307, 11], [221, 7], [84, 7], [81, 15], [134, 8], [274, 4], [286, 8], [354, 8], [170, 13], [268, 16], [199, 4], [333, 10], [17, 10], [31, 7], [99, 10], [45, 4], [160, 9], [54, 7], [293, 10],
 ]);
@@ -1702,9 +1702,10 @@ export const LSE2_BODY_TAIL_ROWS: ReadonlyMap<number, number> = new Map([[322, 4
 // health" print was +19 / +5 / +4 / +21 with hie5's 25 / 10 / 8 / 27, now +0 with 6 / 5 / 4 / 6).
 const HIE5_RESTORE_HP_BODY_TAIL_ROWS: ReadonlyMap<number, number> = new Map([[105, 6], [135, 5], [208, 6], [236, 4], [235, 7]]);
 // rhp1: Rest (156, 4 rows) holds the animation clear so the `hp` command starts on the ROM's `datahpupdate` (rst1-pl-dig-s1-on: 1424; the heal print then follows at the ROM's +121).
+// mtr19: Water Sport (346, 5 rows): the script ends 5 rows past its 245-row window on its last SE_M_SURF's song (ROM labs mtr19-watersport-next-{player,opp}-on: the print after was -5).
 // psm1: Spider Web (169, 9 rows, lab psm1-spiderweb-foe-on: the "can no longer escape" print was 9 rows early after the last SE 130, ROM 342 -> 433, ENG 326 -> 408; Mean Look's 7 is exact).
 // stm1 / ssl1: Belly Drum (187) holds its animation clear 3 rows so the hp command starts on the ROM's `healthbarupdate` (stm1-bd-rockslide-on: hp 172 -> 175).
-export const LIVE_MOVE_LEADLESS_TAIL_ROWS: ReadonlyMap<number, number> = new Map([[120, 9], [153, 9], [187, 3], [18, 6], [46, 6], [220, 6], [212, 7], [335, 7], [169, 9], [156, 4], [243, 5], [223, 9], ...HIE5_RESTORE_HP_BODY_TAIL_ROWS]);
+export const LIVE_MOVE_LEADLESS_TAIL_ROWS: ReadonlyMap<number, number> = new Map([[120, 9], [153, 9], [187, 3], [18, 6], [46, 6], [220, 6], [212, 7], [335, 7], [169, 9], [156, 4], [243, 5], [223, 9], [346, 5], ...HIE5_RESTORE_HP_BODY_TAIL_ROWS]);
 // hpd8: the shape-A bodies' tail is whatever the 3 pre + 3 post rows of the ROM span (lead + 3 + len + 4) leave over: 6 - pre - post (T 1 / 3 / 6 in hpd7).
 const HPD8_SHAPE_A_ROWS_AROUND_BODY = 6;
 // dig1: Shadow Punch's live window (107 player / 106 opponent, sp103) ends on static inactive-display rows the ROM's script has already left for the hit

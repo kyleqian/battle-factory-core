@@ -1252,6 +1252,7 @@ import {
   sceneOnVoltTackleView,
   sceneOnPowderSnowView,
   sceneOnBulletSeedView,
+  sceneOnWaterSportView,
   sceneOnWeatherBallView,
   sceneOnAeroblastView,
   sceneOnLeechLifeView,
@@ -56566,6 +56567,45 @@ export function renderSceneOnMovePresentation(
           const [a, b, c, d] = seed.matrix;
           drawSpriteSheetAffineRotate(fb, seedTileset, leechSeedArt.seed.palette, seed.x + seed.x2, seed.y + seed.y2, a, b, c, d, undefined, false);
         },
+      });
+    }
+    entries.sort((left, right) => right.subpriority - left.subpriority || left.y - right.y || left.order - right.order);
+    for (const entry of entries) entry.draw();
+    return;
+  }
+
+  if (state.config.move === "WATER_SPORT") {
+    // mtr19: live-field only (METRONOME-only Random2 body; no staged acceptance pair).
+    if (!liveField) throw new Error("WATER_SPORT is a live-field presentation");
+    const view = sceneOnWaterSportView(state);
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const idleOf = (b: typeof view.attacker) => b.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(b) : { x2: 0, y2: 0 };
+    const attackerIdle = idleOf(view.attacker);
+    const targetIdle = idleOf(view.target);
+    drawExtractedTileBg(fb, {
+      tileset: battleBg.static.tileset,
+      tilemap: battleBg.static.tilemap,
+      subpalettes: battleBg.palette,
+    });
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    const entries: Array<{ subpriority: number; y: number; order: number; draw: () => void }> = [
+      {
+        subpriority: view.attacker.geometry.side === "player" ? 30 : 40, y: view.attacker.geometry.spriteCorner.y, order: -2,
+        draw: () => drawSpriteSheet(fb, attackerArt.tileset, attackerArt.palette, view.attacker.geometry.spriteCorner.x + attackerIdle.x2, view.attacker.geometry.spriteCorner.y + attackerIdle.y2),
+      },
+      {
+        subpriority: view.target.geometry.side === "player" ? 30 : 40, y: view.target.geometry.spriteCorner.y, order: -1,
+        draw: () => drawSpriteSheet(fb, targetArt.tileset, targetArt.palette, view.target.geometry.spriteCorner.x + targetIdle.x2, view.target.geometry.spriteCorner.y + targetIdle.y2),
+      },
+    ];
+    for (const orb of view.orbs) {
+      entries.push({
+        subpriority: 10, y: orb.y + orb.y2, order: orb.order,
+        draw: () => drawSpriteSheet(fb, waterSpoutOrbArt.tileset, waterSpoutOrbArt.palette, orb.x + orb.x2 - 4, orb.y + orb.y2 - 4),
       });
     }
     entries.sort((left, right) => right.subpriority - left.subpriority || left.y - right.y || left.order - right.order);

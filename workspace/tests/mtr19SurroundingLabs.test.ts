@@ -15,9 +15,11 @@ const { labBackedStage } = (await import(/* @vite-ignore */ appTracePath)) as {
 
 const MOVES: readonly { name: string; ids: readonly number[]; rows: number; seeds: Readonly<Record<"player" | "opp", number>> }[] = [
   { name: "bulletseed", ids: [139, 166, 13], rows: 13, seeds: { player: 66, opp: 66 } },
+  { name: "watersport", ids: [139, 13, 163], rows: 6, seeds: { player: 21, opp: 1 } },
 ];
 // Bullet Seed: the faster foe's Tackle first (Lv35 vs the Lv30 Bullet Seed user: SE 139, hit 13), then the first hit's ten SE_M_HORN_ATTACK (one per seed, 7 rows apart) and the hit SE:
 // labCompare.sh --match-damage --max-seed 255: seed 66, the first turn exact 13 / +0 on both labs, both orientations. The multi-hit pin is the first hit only (the second use is +4, as Icicle Spear's).
+// Water Sport: the faster foe's Tackle first (SE 139, hit 13), then the four SE_M_SURF; labCompare.sh --match-damage --max-seed 255: seed 21 (player) / the lab's own seed 1 (opp), the six SE rows and the print after the body +0 on both labs (the 5 held rows: LIVE_MOVE_LEADLESS_TAIL_ROWS 346).
 
 function engineRows(lab: string, ids: readonly number[], seed: number): string[] {
   const json = JSON.parse(readFileSync(new URL(`../tools/battle-lab/${lab}.json`, import.meta.url), "utf8"));

@@ -127,6 +127,7 @@ def main() -> None:
         ("gBreathPuffSpriteTemplate", "gAngerMarkSpriteTemplate") if MOVE_ID == 207 else
         ("gGreenStarSpriteTemplate", "gHealingBlueStarSpriteTemplate") if MOVE_ID == 234 else
         ("gBulletSeedSpriteTemplate",) if MOVE_ID == 331 else
+        ("gSmallWaterOrbSpriteTemplate",) if MOVE_ID == 346 else
         ("gFangSpriteTemplate", "gPoisonBubbleSpriteTemplate"))
     templates = {name: oracle.symbols[name] for name in template_names}
     task_names = ("AnimTask_ShakeMon", "AnimTask_ShakeMon_Step",
