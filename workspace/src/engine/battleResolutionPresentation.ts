@@ -5221,6 +5221,20 @@ function nextMessageIsDamagingWeatherTick(events: readonly BattleKernelSemanticE
   }
   return false;
 }
+/**
+ * tbd3 (Scene ON; ROM labs tbd2-{psn,brn,pp}-{dig,fly}-on): the same 3 rows are absent before the poison / burn tick that ends the turn (charge print -> tick print ROM 96 / 97, the hold gave 99 / 100). Unlike the
+ * weather tick the locked turn behind it starts 3 rows earlier too (print -> next print unchanged, 117 / 121 / 124), so no handoff rows come back.
+ */
+function nextMessageIsStatusTick(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  for (let i = index + 1; i < events.length; i += 1) {
+    const event = events[i]!;
+    if (event.payload.kind !== "message") continue;
+    const label = event.provenance?.sourceLabel;
+    if (label !== "BattleScript_PoisonTurnDmg" && label !== "BattleScript_BurnTurnDmg") return false;
+    return events.slice(i + 1).every((later) => later.payload.kind !== "message" || later.payload.messageId !== "STRINGID_USEDMOVE");
+  }
+  return false;
+}
 function playerChargeTailMove(moveId: number | undefined): boolean {
   return moveId !== undefined && TWO_TURN_MOVES.has(moveId) && moveId !== MOVE_SOLAR_BEAM && !bodyGapPrintRuleApplies(moveId);
 }
@@ -10436,7 +10450,7 @@ export function projectBattleResolutionCommands(
                 if (payload.messageId === "STRINGID_THEWALLSHATTERED") {
                   return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + BRICK_BREAK_WALL_PRINT_TAIL_ROWS });
                 }
-                if (actionSnapshot?.attacker === 0 && playerChargePrintAfterModelledAction(events, index, beforeRules, actionSnapshot) && !nextMessageIsDamagingWeatherTick(events, index)) {
+                if (actionSnapshot?.attacker === 0 && playerChargePrintAfterModelledAction(events, index, beforeRules, actionSnapshot) && !nextMessageIsDamagingWeatherTick(events, index) && !nextMessageIsStatusTick(events, index)) {
                   return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + CHARGE_TURN_PLAYER_AFTER_ACTION_HOLD_ROWS });
                 }
                 if ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0) {
