@@ -28,6 +28,10 @@ const c = trace.challenge;
 const session = new FactorySession({
   battleScene: c.battleScene, gameplaySeed: c.gameplaySeed, presentationSeed: c.presentationSeed,
   start: c.start, frontier: c.frontier, challengeRequest: "hold",
+  // fcs6: the same options as engineRun.mjs (a start-streak / Open Level trace replayed as a fresh Level 50 challenge differed at every menu)
+  ...(c.level === "open" ? { level: "open" } : {}),
+  ...(c.startStreak ? { startStreak: c.startStreak } : {}),
+  ...(c.openLevel !== undefined ? { openLevel: c.openLevel } : {}),
 });
 const battler = (b) => ({ species: b.species, hp: b.hp, speed: b.speed, stages: Array.from(b.statStages), status1: b.status1,
   moves: Array.from(b.moves), pp: Array.from(b.pp), item: b.item });
