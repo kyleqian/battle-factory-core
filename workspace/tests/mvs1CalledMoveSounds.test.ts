@@ -501,6 +501,17 @@ describe("ROM labs: ours equals the ROM's SE rows", () => {
       expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
     });
   }
+  // mtr19: Water Sport: three SE_M_SURF on the attacker's pan, then the swept fourth, from the script, through the live adapter only.
+  for (const side of ["player", "opp"] as const) {
+    it(`mvs1-watersport-${side}-on: the Water Sport script SEs on the ROM's frames and pans`, () => {
+      const rom = fixture(`mvs1-watersport-${side}-on`);
+      const romRows = seRows(rom.events, [163]);
+      expect(romRows).toHaveLength(4);
+      const ours = seRows(ourLab(rom).events, [163]);
+      expect(rowsOf(ours)).toEqual(rowsOf(romRows));
+      expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
+    });
+  }
   // mtr17: Frenzy Plant: nine SE_M_SCRATCH roots and six SE_M_DOUBLE_SLAP hit splats from the script, through the live adapter only.
   for (const side of ["player", "opp"] as const) {
     it(`mvs1-frenzyplant-${side}-on: the Frenzy Plant script SEs on the ROM's frames and pans`, () => {
@@ -609,6 +620,17 @@ describe("ROM labs: ours equals the ROM's SE rows", () => {
       const romRows = fromSwagger(seRows(rom.events, [193, 209, 242, 137]));
       expect(romRows.map((e) => e.id)).toEqual([193, 209, 242, 242, 242, 137, 137, 137, 137, 137, 137, 137, 137]);
       const ours = fromSwagger(seRows(ourLab(rom).events, [193, 209, 242, 137]));
+      expect(rowsOf(ours)).toEqual(rowsOf(romRows));
+      expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
+    });
+  }
+  // mtr19: Bullet Seed: ten SE_M_HORN_ATTACK on the target, one per seed, from the script, through the live adapter only.
+  for (const side of ["player", "opp"] as const) {
+    it(`mvs1-bulletseed-${side}-on: the Bullet Seed script SEs on the ROM's frames and pans`, () => {
+      const rom = fixture(`mvs1-bulletseed-${side}-on`);
+      const romRows = seRows(rom.events, [166]).slice(0, 10);
+      expect(romRows).toHaveLength(10);
+      const ours = seRows(ourLab(rom).events, [166]).slice(0, 10);
       expect(rowsOf(ours)).toEqual(rowsOf(romRows));
       expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
     });

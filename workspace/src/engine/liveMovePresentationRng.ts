@@ -33,6 +33,13 @@ export const LIVE_MOVE_RANDOM2_PLANS: Readonly<Record<number, readonly Presentat
   // Move_MORNING_SUN (mtr3): 15 AnimGreenStar parents, one per 7 logic frames from 33 (the ROM's four lag rows 8, 9, 166, 167 run no logic, so the
   // plan's per-frame advance counts logic frames, ROM-verified), one word each: the x offset (& 0x3F folded; battle_anim_effects_3.c AnimGreenStar).
   234: Object.freeze(Array.from({ length: 15 }, (_, k) => Object.freeze({ ageOffset: 33 + 7 * k, count: 1 }))),
+  // Move_BULLET_SEED (mtr19): ten AnimBulletSeed sprites, one per 7 logic frames from 25 (the 21st tick after each creation: Step1), two words each
+  // (data[6] from the first & 7, data[7] from the second % 0xA0; battle_anim_effects_2.c AnimBulletSeed_Step1); no lag rows in the window, ROM-measured.
+  331: Object.freeze(Array.from({ length: 10 }, (_, k) => Object.freeze({ ageOffset: 25 + 7 * k, count: 2 }))),
+  // Move_WATER_SPORT (mtr19): 91 AnimWaterSportDroplet, one per 2 logic frames from 22 (the 17th callback after each creation draws), three words each
+  // (x scatter & 0x1F, y scatter & 0x1F, arc height & 7; battle_anim_water.c AnimWaterSportDroplet); the task's phases never depend on the words,
+  // so both sides share the plan (RAM-measured, waterSport.ts waterSportDrawFrames).
+  346: Object.freeze(Array.from({ length: 91 }, (_, k) => Object.freeze({ ageOffset: 22 + 2 * k, count: 3 }))),
   // Move_ASTONISH: AnimSprayWaterDroplet x2 in one frame, (& 0x1ff, & 0x7f) per droplet (battle_anim_flying.c:1106-1107).
   310: Object.freeze([Object.freeze({ ageOffset: 31, count: 4 })]),
   // Move_THRASH: three AnimFistOrFootRandomPos sprites (args 1,10,0|1|3), 4 words each (battle_anim_fight.c:487-492).

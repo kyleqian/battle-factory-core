@@ -489,6 +489,18 @@ const weatherBallOps = (attackerSide: 0 | 1, blend: number | undefined, kind: st
     { op: "playsewithpan", frame: at + WEATHER_BALL_HIT_AFTER_BLEND, id: 141, pan: 63 },
   ];
 };
+/** mtr19: Bullet Seed (331): the script's SE_M_HORN_ATTACK on the target, one per seed, every 7 rows (the seeds' creation period), from the ROM labs mvs1-bulletseed-{player,opp}-on. */
+const MOVE_BULLET_SEED = 331;
+const bulletSeedOps = (first: number): readonly TimedOp[] => Array.from({ length: 10 }, (_, k): TimedOp => ({ op: "playsewithpan", frame: first + 7 * k, id: 166, pan: 63 }));
+const BULLET_SEED_OPS: readonly (readonly TimedOp[])[] = [bulletSeedOps(33), bulletSeedOps(33)];
+/** mtr19: Water Sport (346): three SE_M_SURF on the attacker's pan 46 rows apart, then the fourth swept attacker -> target (panse +2), from the ROM labs mvs1-watersport-{player,opp}-on (73 / 119 / 165 / 211; opp +4), the same frames for both sides (engine frame = ROM frame - 65). */
+const MOVE_WATER_SPORT = 346;
+const WATER_SPORT_OPS: readonly TimedOp[] = [
+  { op: "playsewithpan", frame: 8, id: 163, pan: -64 },
+  { op: "playsewithpan", frame: 54, id: 163, pan: -64 },
+  { op: "playsewithpan", frame: 100, id: 163, pan: -64 },
+  { op: "panse", frame: 146, id: 163, pan: -64, target: 63, inc: 2, wait: 0 },
+];
 export interface VariantInputs {
   readonly picY?: (battler: 0 | 1) => number;
   /** powderSnowLastParticleAge of the live attacker / target (computed where the animation modules may be read: battleResolutionPresentationRender.ts). */
@@ -518,6 +530,8 @@ export function variantOf(move: number, turn: number, attackerSide: 0 | 1, { pic
   if (move === MOVE_MIND_READER) return MIND_READER_OPS;
   if (move === MOVE_CHARGE) return CHARGE_OPS;
   if (move === MOVE_VOLT_TACKLE) return VOLT_TACKLE_OPS[attackerSide]!;
+  if (move === MOVE_BULLET_SEED) return BULLET_SEED_OPS[attackerSide]!;
+  if (move === MOVE_WATER_SPORT) return WATER_SPORT_OPS;
   if (move === MOVE_POWDER_SNOW) return powderSnowOpsFor(attackerSide, powderSnowLast);
   if (move === MOVE_WEATHER_BALL) return weatherBallOps(attackerSide, weatherBallBlend, weatherBallKind);
   if (move === MOVE_LOCK_ON) return LOCK_ON_OPS;
