@@ -463,10 +463,11 @@ const MOVE_WEATHER_BALL = 311;
 const WEATHER_BALL_HIT_AFTER_BLEND = 46;
 const WEATHER_BALL_FALL_FIRST_AFTER_DETECT = 19;
 /** The bodies that drop three sprites: the sound per drop, the rows between the drops (the script's delays + 2) and the hit sound / its row after SE_M_DETECT. */
-const WEATHER_BALL_FALL_SOUNDS: Readonly<Record<string, { readonly drop: number; readonly births: readonly number[]; readonly hit: number; readonly hitAfterDetect: number }>> = {
+const WEATHER_BALL_FALL_SOUNDS: Readonly<Record<string, { readonly drop: number; readonly births: readonly number[]; readonly hit: number; readonly hitAfterDetect: number; readonly crystalSounds?: number; readonly lead?: number }>> = {
   sun: { drop: 144, births: [0, 12, 24], hit: 145, hitAfterDetect: 70 },
   rain: { drop: 142, births: [0, 10, 25], hit: 199, hitAfterDetect: 71 },
   sandstorm: { drop: 131, births: [0, 7, 23], hit: 214, hitAfterDetect: 69 },
+  hail: { drop: 242, births: [0, 12, 24], hit: 137, hitAfterDetect: 73, crystalSounds: 7, lead: 3 },
 };
 const weatherBallOps = (attackerSide: 0 | 1, blend: number | undefined, kind: string | undefined): readonly TimedOp[] => {
   const lead = attackerSide === 0 ? 2 : 1;
@@ -476,8 +477,10 @@ const weatherBallOps = (attackerSide: 0 | 1, blend: number | undefined, kind: st
     return [
       { op: "playsewithpan", frame: 13, id: 193, pan: -64 },
       { op: "playsewithpan", frame: at, id: 209, pan: 0 },
-      ...fall.births.map((b) => ({ op: "playsewithpan" as const, frame: at + WEATHER_BALL_FALL_FIRST_AFTER_DETECT + b, id: fall.drop, pan: 63 })),
+      ...fall.births.map((b) => ({ op: "playsewithpan" as const, frame: at + WEATHER_BALL_FALL_FIRST_AFTER_DETECT + (fall.lead ?? 0) + b, id: fall.drop, pan: 63 })),
       { op: "playsewithpan", frame: at + fall.hitAfterDetect, id: fall.hit, pan: 63 },
+      // IceCrystalEffectShort: one SE_M_ICY_WIND per crystal, delay 4 (= 6 rows) apart.
+      ...Array.from({ length: fall.crystalSounds ?? 0 }, (_, k): TimedOp => ({ op: "playsewithpan", frame: at + fall.hitAfterDetect + 6 * k, id: fall.hit, pan: 63 })),
     ];
   }
   return [

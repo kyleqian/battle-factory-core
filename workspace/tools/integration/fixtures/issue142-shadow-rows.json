@@ -2,11 +2,11 @@
  "schema": "issue142-shadow-rows/v1",
  "generated": "tools/integration/issue142ShadowRows.ts",
  "summary": {
-  "rows": 346,
+  "rows": 348,
   "needsFix": 128,
   "wronglyDrawn": 6,
   "alreadyCorrect": 54,
-  "notInWindow": 164,
+  "notInWindow": 166,
   "unresolved": 0,
   "needsFixIds": [
    5,
@@ -13066,6 +13066,70 @@
    },
    "requestFields": {
     "weather": 8
+   }
+  },
+  {
+   "id": 311,
+   "move": "MOVE_WEATHER_BALL",
+   "orientation": "player",
+   "duration": 231,
+   "activationFrame": 79,
+   "windowStart": 83,
+   "ageOffset": 0,
+   "shadowRow": -4,
+   "inWindow": false,
+   "offsetWindowStartMinusActivation": 4,
+   "drawnRows": [],
+   "partialRows": [],
+   "currentlyDrawn": null,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/weatherballice-player-surskit-opponent-onix.json",
+    "activation": "wbl1 (docs/aud251-s11-scoreboard-refresh.md \"wbl1\"): idle lead 4 before the dense window",
+    "windowKind": "denseWindow",
+    "body": "ice",
+    "added": "wbl2: Ice body joins the table (liveShadowRows coverage)"
+   },
+   "requestFields": {
+    "weather": 128
+   }
+  },
+  {
+   "id": 311,
+   "move": "MOVE_WEATHER_BALL",
+   "orientation": "opponent",
+   "duration": 208,
+   "activationFrame": 83,
+   "windowStart": 87,
+   "ageOffset": 0,
+   "shadowRow": -4,
+   "inWindow": false,
+   "offsetWindowStartMinusActivation": 4,
+   "drawnRows": [],
+   "partialRows": [],
+   "currentlyDrawn": null,
+   "needsFix": false,
+   "cleanupFrame": null,
+   "tailFirstAge": null,
+   "tailDrawnRows": [],
+   "tailMissingRows": 0,
+   "wronglyDrawnRows": [],
+   "wronglyDrawn": false,
+   "sources": {
+    "fixture": "tools/compare/fixtures/weatherballice-opponent-surskit-player-onix.json",
+    "activation": "wbl1 (docs/aud251-s11-scoreboard-refresh.md \"wbl1\"): idle lead 4 before the dense window",
+    "windowKind": "denseWindow",
+    "body": "ice",
+    "added": "wbl2: Ice body joins the table (liveShadowRows coverage)"
+   },
+   "requestFields": {
+    "weather": 128
    }
   }
  ]

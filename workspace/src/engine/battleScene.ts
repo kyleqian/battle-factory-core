@@ -56604,6 +56604,11 @@ export function renderSceneOnMovePresentation(
         drawSpriteSheetAffineRotate(fb, { columns: 2, rows: 2, tiles } as Tileset, battleAnimSmallBubbles.palette, faller.x, faller.y, 195, 0, 0, 195, undefined, false);
         continue;
       }
+      if (view.weatherKind === "hail") {
+        // gWeatherBallIceDownSpriteTemplate: the hail particle (16x16 normal box) affine at scale 0x150.
+        drawSpriteSheetAffineRotate(fb, hailArt.particle.tileset, hailArt.particle.palette, faller.x, faller.y, 195, 0, 0, 195, undefined, false);
+        continue;
+      }
       if (view.weatherKind === "sandstorm") {
         // gWeatherBallRockDownSpriteTemplate: BasicRock cell 2, 32x32 affine OBJ rotating -5 per tick.
         drawSpriteSheetAffineRotate(fb, subTileset(battleAnimRocks.tileset, 8, 4), battleAnimRocks.palette, faller.x, faller.y, ...weatherBallRockMatrix(faller.step + 1), undefined, false);
@@ -56611,6 +56616,14 @@ export function renderSceneOnMovePresentation(
       }
       const tiles = battleAnimSmallEmber.tileset.tiles.slice(faller.frame * 16, faller.frame * 16 + 16);
       drawSpriteSheet(fb, { columns: 4, rows: 4, tiles } as Tileset, battleAnimSmallEmber.palette, faller.x - 16, faller.y - 16);
+    }
+    for (const crystal of view.crystals) {
+      if (!crystal.visible) continue;
+      // BLDCNT is clear through the Weather Ball script, so the OBJ-blend crystals draw opaque.
+      drawSpriteSheetAffineRotate(
+        fb, crystal.kind === "large" ? battleAnimIceCrystalLarge : battleAnimIceCrystalSmall, battleAnimIceCrystals.palette,
+        crystal.centerX, crystal.centerY, crystal.pa, crystal.pb, crystal.pc, crystal.pd, undefined, false,
+      );
     }
     for (const rock of view.scatter) {
       drawSpriteSheetAffineRotate(fb, subTileset(battleAnimRocks.tileset, rock.cell * 4, 4), battleAnimRocks.palette, rock.x, rock.y, ...weatherBallRockMatrix(rock.step), undefined, false);
