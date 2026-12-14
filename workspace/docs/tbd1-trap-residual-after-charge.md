@@ -88,3 +88,63 @@ Matched captures before -> after: sand-bind-imm OFF 183 -> 244, ON 130 -> 244 (t
 ## Left
 
 Scene ON poison tick on a charge turn is +3 late (charge print -> tick 96 vs 99 in psn-dig-on); the wrap tick -> foe-first print after a Bind-missed print is +4 in tbd1-bind-dig-off; the OFF charge print +1 is pre-existing.
+
+# tbd3: the tbd2 leftovers (poison / burn tick on a charge turn, Fly charge print, wrap tick -> foe-first print)
+
+Presentation timing only; no rule, damage, RNG or event order changed. Labs: the existing `tools/battle-lab/tbd1-*` / `tbd2-*` (overrides.parties, 3 mons a side), measured with `labCompare.sh` (print rows) before and after.
+
+## (a) Scene ON: the poison / burn tick after the player's Dig / Fly charge print was +3 late
+
+Source rule: the 3 hold rows after the player's charge print (`CHARGE_TURN_PLAYER_AFTER_ACTION_HOLD_ROWS`, dgt1) are absent in the ROM when the next message is the poison / burn tick that ends the turn (`BattleScript_PoisonTurnDmg` / `BurnTurnDmg`; the weather tick already had the same exemption, mix3). Unlike the weather tick, the locked turn behind a status tick also starts 3 rows earlier (print -> next print unchanged), so no handoff rows come back. `nextMessageIsStatusTick`.
+
+Charge print -> tick print, ROM / engine before / after: psn-dig 96 / 99 / 96, brn-dig 96 / 99 / 96, pp-dig 96 / 99 / 96, psn-fly 97 / 100 / 97, brn-fly 97 / 100 / 97; tick -> next print (117 / 124 / 121 / 121 / 132) exact before and after; control tbd2-psn-sb-on 103 unchanged. Pinned by `tests/tbd3ChargeTickOn.test.ts`.
+
+## (c) Scene ON: the Fly charge print after another action was +3 late (it did NOT share (a)'s cause)
+
+Source rule: the 8-row lead before the player's charge print (`CHARGE_TURN_PLAYER_AFTER_ACTION_LEAD_ROWS`) was fitted on Dig, whose opener (`STRINGID_EMPTYSTRING3`) is instruction execution 10; the glyph row sits E rows after the effect script's start, so Fly (E = 7) opens 3 rows earlier and Sky Attack / Razor Wind / Skull Bash (E = 6) 4 rows. The lead becomes 8 - (10 - E) and the hold after the glyph carries the rows (`chargeAfterActionOpenerShortfall`), so everything after the glyph stays where it was (SE rows, the next action). Where the hold does not apply (the status tick: see (a); a wrap tick) the rows are not carried; with the weather-tick handoff they come back through `playerChargeTickHandoffRows`. Player only: the foe's charge print has no ROM lab for E < 10 (the census showed the foe's Fly prints moving, so the shortfall was restricted to attacker 0).
+
+Charge print engine - ROM: tbd1-bind-fly-on +3 -> 0, tbd2-psn-fly-on +4 -> +1, tbd2-brn-fly-on +4 -> +1 (the remaining +1 is the old constant of those labs), chg5-skyattack-foefirst-wg-on +6 -> +2 (the next print +3 unchanged). Dig labs (chg4-dig-lightscreen-on 15 / 15 exact, tbd2-psn-dig-on, tbd1-bind-dig-on) and the Solar Beam control tbd2-psn-sb-on unchanged. tbd1-bind-fly-on's wrap tick is now exact too (+3 -> 0). The command-start pins moved with the lead: `tests/tbd1TrapResidualAfterCharge.test.ts` bind-fly-on 106 -> 103 (print-to-print unchanged 98), `tests/tbd3ChargeTickOn.test.ts` fly cases use lead 5. chg5-skullbash-foefirst-wg-on is a lab with 7 missing SE rows (a separate, existing mismatch); its print moved 4 rows earlier.
+
+## (b) Scene OFF: the foe-first print behind the wrap tick was +4 late
+
+Source rule: after the wrap tick (`BattleScript_WrapTurnDmg`, its hp bar) the no-menu locked turn's foe-first print (the Bind / Wrap that the Dig / Fly misses) opens 4 rows after the ROM's: `LOCKED_TURN_FOE_FIRST_AFTER_WRAP_TICK_OFF_TRIM_ROWS` = 4 in `lockedTurnPrintLead` (the same place as tbd2's status-tick trim).
+
+Tick print -> foe's print, ROM / engine before / after: bind-dig-off 126 / 130 / 126, wrap-dig-off 126 / 130 / 126, bind-fly-off 128 / 132 / 128, bind-digneu-off 123 / 127 / 123 (the 4 following prints exact; digneu keeps its carried -1). Pinned by `tests/tbd3WrapTickLockedTurnOff.test.ts`. Not matched: tbd1-firespin-dig-off (ROM 139, engine 135 -> 131): its tick -> print gap is 13 rows longer than the Bind / Wrap labs' in the ROM against 5 in the engine (a longer tick text / hp bar of that lab), an existing -8 that the +4 had been hiding as -4; that lab was already misaligned later (exact 0).
+
+## Measured, not fixed
+
+- Scene ON, the same wrap tick -> foe-first print behind a hidden (Dig / Fly) battler is -3 early (tbd1-bind-dig-on 126 / 123, bind-fly-on 128 / 125); it is the same in Dig and Fly, unchanged by this step.
+- The OFF charge print is +1 (pre-existing).
+
+## Gates
+
+- Tier-1: tbd1, tbd2 (2 files), tbd3 (2 files), wfb2, hpf5, rcp3, trp1, etk2, etk3, lbrd, parityMacRoundReplayFixtures and the charge pins (chg4, chg5, dgs1, dgt1, dig5b, dvd1, nve1, t13b, ttb1, lnd1): green.
+- Census 0..199 both scenes (base 72d92bd55 vs the fix, `rst197CensusDelta.py --digest`): flat events identical 200 / 200 in both scenes. ON: 199 battles identical / 1 changed (seed 72: a poison tick after the player's charge print, hold -3), type sequences unchanged; OFF: 199 identical commands, 1 battle with a type-sequence change (seed 50: a locked-turn lead of <= 4 rows becomes 0 and its `move-animation` disappears). `.integration/evidence/tbd3/`.
+
+# tbd3b: the two cells tbd3 made worse (score9 tbd3 584116c1a vs m1214 72d92bd55)
+
+Both were single windows; neither was (a) / (c) over-applying.
+
+## T2M ON +64 (seed 4963, res21): an unintended constant change in (b), fixed
+
+`32f8d4b21` (tbd3 (b), Scene OFF) set `DIG_STRIKE_AFTER_LEECH_SEED_TRIM_ROWS` from 4 to 0 by mistake. That constant is dig3's lab-exact Leech Seed trim of the Dig strike behind the foe's first print (ON 4, `_SCENE_OFF` 3; T2M s4963 d21 is dig3's own window: strike SE #141 +1 -> +5). `tests/dig3DigStrikeFoeFirstLead.test.ts` was red on the tbd3 tip (1906 against 1902). Restored in `7d9af7ced`; the window is back to its m1214 mass (11).
+
+## T2G ON +16 (seed 3356, res4): (a) and (c) are right; a hidden -12 sat behind the old +4
+
+The window: the foe's Dragon Dance, the player's Dive charge print (shortfall 1, rule (c)), the foe's poison tick (rule (a)), the player's Leftovers heal, then a foe-first locked Dive turn (the foe's Rest). m1214 had the 6 tick SEs at +4 and every later row at -6; tbd3 moved the tick to 0 (correct: ROM labs `tbd3b-psn-dive-on` / `-lefty-on` show Dive's charge and tick prints at the same +1 old constant as the Fly and Dig labs) and left the later rows at -10, so the 5-SE Leftovers trio, the Rest SE and every later row grew in |offset|. The -10 was already in m1214 (hidden by the +4).
+
+Source of the -10: the Leftovers heal of a hidden (Dive) holder has no HELD_ITEM_EFFECT animation event, and its print directly behind the tick's `DoTurnDmg` bar opens 12 rows after the engine's command. ROM lab `tbd3b-dd-dive-psnfoe-bd-lefty-on` (Cloyster Belly Drum to be below max HP, Leftovers, Toxic on a Gyarados that Dragon Dances, then Dive; 3 complete mons per side, Scene ON): tick print 3786 exact, heal print ROM 3985 / engine 3973 (-12), the next turn's prints -10. Same with a level 45 foe (heal print ROM 3983 / ENG 3971 -> 197 rows after the tick). After the fix: tick +0, heal print +0 in both labs, the next turn +2 (the remaining 2 rows are the hidden heal's own hp bar -> turn end, left as is). Rule: `itemHealPrintAfterPoisonTickNoAnimationRows` (`ITEM_HEAL_PRINT_AFTER_POISON_TICK_NO_ANIMATION_ROWS` = 12, Scene ON, `ItemHealHP_Ret` print whose previous event is a poison / Toxic `DoTurnDmg` hp-change); it deliberately leaves `itemHealPrintAfterMissNoAnimationRows` (and its `endsInItemHealAfterMissNoAnimation` pre-pass handoff) alone. Pinned by `tests/tbd3bHiddenLeftoversAfterPoisonTick.test.ts` (tick print -> heal print 199 / 197 rows; 187 / 185 without the rule).
+
+Effect on the T2G window (score9 tbd3b): the Rest SE and the Leftovers trio go from -10 to +2, but the strike turn's SEs go from -3 to +9, so the window mass stays 84 (m1214 68): a third offset, +7 between the Rest turn's Leftovers and the Dive strike turn (the foe asleep from Rest; no lab of it staged: the foe's Rest needs an AI-chosen move), was cancelling the -12 in m1214 and tbd3. The cell is still +16 against m1214 in this one window; the rule above is lab-exact in its own right and moves no other cell.
+
+## Measured, not fixed
+
+- T2G s3356 res4 after this step: Rest +2, Leftovers trio +2, strike turn +9 (see above); the +7 between the Rest turn's end and the strike turn is unlabbed.
+- A tick -> next-SE gap that is 7 to 16 rows short in the engine exists in 12 other windows of the tbd3 and m1214 runs (t2c s255 / s2775 / s8772 / s9880 x3, t2d s9234, t2e s7939, t2f s1850, t2i s5146 x2: next SE offset -7 .. -16 behind a poison tick at 0 / +1); unchanged by tbd3 and not part of this step.
+- After the hidden Leftovers print the next turn is +2 (lab above).
+
+## tbd3b results and gates
+
+score9 `tbd3b` (last src commit 63741a489) against `m1214`: tuning corpora ON 37,900 vs 37,987 (-87; tbd3 alone was -23), OFF 6,510 vs 6,510 (+0); 0 missing / 0 extra in every cell. The only cell worse than m1214 is T2G ON +16 (3,076 vs 3,060), the unlabbed +7 strike-turn offset above (brief item 3: an old offset hiding behind another; no ROM lab proves the +7, so nothing was forced). T2M ON is back to +0 (2,345 vs 2,345). T2L -41, T2S -60.
+
+Gates: Tier-1 set (tbd1 / tbd2 / tbd3 / wfb2 / hpf5 / rcp3 / trp1 / etk2 / etk3 / lbrd / chg4 / chg5 + new tbd3b test) 16 files / 142 tests green; parityMacRoundReplayFixtures 18/18; `npm run typecheck` clean; `npm run test:gate` 361 files / 2851 tests green. Importers: partial, 25 of 37 batches PASS, 0 failed, not completed in the cap. Census 0..199 Scene ON: not run (time).

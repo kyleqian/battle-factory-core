@@ -5207,6 +5207,18 @@ function previousActionBodyIsPlaceholder(events: readonly BattleKernelSemanticEv
 // nve1: 10 -> 8 with the opener's 2 rows moved back to the ROM (chg4-dig-lightscreen-on: glyph 476, strike-turn SE 141 808 / 1756, SE 13 846 / 1794 all exact).
 const CHARGE_TURN_PLAYER_AFTER_ACTION_LEAD_ROWS = 8;
 const CHARGE_TURN_PLAYER_AFTER_ACTION_HOLD_ROWS = 3;
+/** tbd3: the 8-row lead is Dig's (opener execution 10); the glyph row sits E rows after the effect script start, so a shorter opener (Fly 7) opens the player's print that many rows earlier and the hold carries them (the foe's print has no ROM lab for it: unchanged). */
+const CHARGE_TURN_AFTER_ACTION_LEAD_OPENER_EXECUTION = 10;
+function nextMessageIsWrapTick(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  for (let i = index + 1; i < events.length; i += 1) {
+    if (events[i]!.payload.kind === "message") return events[i]!.provenance?.sourceLabel === "BattleScript_WrapTurnDmg";
+  }
+  return false;
+}
+function chargeAfterActionOpenerShortfall(events: readonly BattleKernelSemanticEvent[], index: number): number {
+  const opener = chargeTurnOpenerExecution(events, index);
+  return opener === null ? 0 : Math.max(0, CHARGE_TURN_AFTER_ACTION_LEAD_OPENER_EXECUTION - opener);
+}
 /**
  * mix3 (Scene ON; lab mix3-dighail-plr-on, T2O 4669 d4): the hold above is the charge print's glyph -> `FirstTurnSemiInvulnerable+0x5` run into the next ACTION's used print. When the print is the turn's
  * last action the end-turn chain follows (`BattleScript_MoveEnd` + 8 rows -> `BattleScript_DamagingWeatherContinues+0x0`, pz1 / wtk1), which the ROM reaches 3 rows earlier than that action-to-action path
@@ -5217,6 +5229,20 @@ function nextMessageIsDamagingWeatherTick(events: readonly BattleKernelSemanticE
     const event = events[i]!;
     if (event.payload.kind !== "message") continue;
     if (event.provenance?.sourceLabel !== "BattleScript_DamagingWeatherContinues") return false;
+    return events.slice(i + 1).every((later) => later.payload.kind !== "message" || later.payload.messageId !== "STRINGID_USEDMOVE");
+  }
+  return false;
+}
+/**
+ * tbd3 (Scene ON; ROM labs tbd2-{psn,brn,pp}-{dig,fly}-on): the same 3 rows are absent before the poison / burn tick that ends the turn (charge print -> tick print ROM 96 / 97, the hold gave 99 / 100). Unlike the
+ * weather tick the locked turn behind it starts 3 rows earlier too (print -> next print unchanged, 117 / 121 / 124), so no handoff rows come back.
+ */
+function nextMessageIsStatusTick(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  for (let i = index + 1; i < events.length; i += 1) {
+    const event = events[i]!;
+    if (event.payload.kind !== "message") continue;
+    const label = event.provenance?.sourceLabel;
+    if (label !== "BattleScript_PoisonTurnDmg" && label !== "BattleScript_BurnTurnDmg") return false;
     return events.slice(i + 1).every((later) => later.payload.kind !== "message" || later.payload.messageId !== "STRINGID_USEDMOVE");
   }
   return false;
@@ -5948,6 +5974,23 @@ function itemHealPrintAfterMissNoAnimationRows(events: readonly BattleKernelSema
   if (events[before]!.payload.kind !== "message") return 0;
   const label = events[before]!.provenance?.sourceLabel;
   return label === "BattleScript_MoveMissed" ? ITEM_HEAL_PRINT_AFTER_MISS_NO_ANIMATION_ROWS : label === "BattleScriptFirstChargingTurn" ? itemHealPrintAfterChargeRows(events, index) : 0;
+}
+/**
+ * tbd3b (ROM lab tbd3b-dd-dive-psnfoe-bd-lefty-on, T2G s3356 d4): the animation-less Leftovers print of a hidden (Dive / Dig / Fly charge turn) holder directly behind a poison / Toxic tick's
+ * `DoTurnDmg` bar: ROM glyph 3985 against the engine command 3973 (the tick print and its bar are exact), so the print opens 12 rows after the engine's command, as after a MoveMissed above.
+ */
+const ITEM_HEAL_PRINT_AFTER_POISON_TICK_NO_ANIMATION_ROWS = 12;
+function itemHealPrintAfterPoisonTickNoAnimationRows(events: readonly BattleKernelSemanticEvent[], index: number): number {
+  const event = events[index]!;
+  if (event.payload.kind !== "message" || event.provenance?.sourceLabel !== "BattleScript_ItemHealHP_Ret" || index < 1) return 0;
+  const previous = events[index - 1]!;
+  if (previous.payload.kind !== "hp-change" || previous.provenance?.sourceLabel !== "BattleScript_DoTurnDmg") return 0;
+  for (let back = index - 2; back >= Math.max(0, index - 5); back -= 1) {
+    const label = events[back]!.provenance?.sourceLabel;
+    if (label === "BattleScript_PoisonTurnDmg") return ITEM_HEAL_PRINT_AFTER_POISON_TICK_NO_ANIMATION_ROWS;
+    if (label !== "BattleScript_DoTurnDmg" && label !== "BattleScript_DoStatusTurnDmg") return 0;
+  }
+  return 0;
 }
 /**
  * hic7 (Scene ON; ROM lab hic7-sleepwo-plr-on, T2O s8960 d32): a screen's turn-end expiry print (`BattleScript_SideStatusWoreOff`) directly after a sleep move's `UpdateEffectStatusIconRet` chain starts 16 rows
@@ -10350,7 +10393,7 @@ export function projectBattleResolutionCommands(
         advance: "automatic",
         ...(selfConfusionOff ? { leadFrames: SELF_CONFUSION_OFF_PRE_PRINT_ROWS } : {}),
         ...(event.provenance?.sourceLabel === FOCUS_PUNCH_LOST_FOCUS_SCRIPT ? { leadFrames: focusPunchLostFocusPrePrintRows(commands, prePassHandoffHeld) } : {}),
-        ...(playerChargePrintAfterModelledAction(events, index, beforeRules, actionSnapshot) || playerChargePrintAfterModelledAction(events, index, beforeRules, actionSnapshot, 1) ? { leadFrames: CHARGE_TURN_PLAYER_AFTER_ACTION_LEAD_ROWS } : {}),
+        ...(playerChargePrintAfterModelledAction(events, index, beforeRules, actionSnapshot) || playerChargePrintAfterModelledAction(events, index, beforeRules, actionSnapshot, 1) ? { leadFrames: CHARGE_TURN_PLAYER_AFTER_ACTION_LEAD_ROWS - (actionSnapshot?.attacker === 0 ? chargeAfterActionOpenerShortfall(events, index) : 0) } : {}),
         ...(prePassHandoffHeld && followsFocusPunchPrePassPrint(events, index) ? {} : twoTurnSecondPrintLead(events, index, event, beforeRules, actionSnapshot, events[index - 1]) ?? {}),
         ...(chargeChainMissLead ? { leadFrames: CHARGE_CHAIN_SEMI_INVULNERABLE_MISS_LEAD_ROWS - (presentedChargeMissLead ? missCharger!.presented : 0) } : {}),
         ...(carryBeforeGlyph > 0 ? { leadFrames: (twoTurnSecondPrintLead(events, index, event, beforeRules, actionSnapshot, events[index - 1])?.leadFrames ?? 0) + carryBeforeGlyph } : {}),
@@ -10358,6 +10401,7 @@ export function projectBattleResolutionCommands(
           ? { leadFrames: endTurnChainLeadRows(events, index, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0, beforeRules.battlerByTurnOrder) } : {}),
         ...((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 && cuteCharmAfterRecoilRows(events, index, true) > 0 ? { leadFrames: cuteCharmAfterRecoilRows(events, index, true) } : {}),
         ...((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 && itemHealPrintAfterMissNoAnimationRows(events, index) > 0 ? { leadFrames: itemHealPrintAfterMissNoAnimationRows(events, index) } : {}),
+        ...((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 && itemHealPrintAfterPoisonTickNoAnimationRows(events, index) > 0 ? { leadFrames: itemHealPrintAfterPoisonTickNoAnimationRows(events, index) } : {}),
         ...((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 && sideStatusWoreOffPrintAfterSleepIconRows(events, index) > 0 ? { leadFrames: sideStatusWoreOffPrintAfterSleepIconRows(events, index) } : {}),
         ...(usedPrintAfterConfusionCureBerryLeadRows(events, index) > 0 ? { leadFrames: usedPrintAfterConfusionCureBerryLeadRows(events, index) } : {}),
         ...((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 && calledMoveUsedPrintAfterMetronomeLeadRows(events, index) > 0 ? { leadFrames: calledMoveUsedPrintAfterMetronomeLeadRows(events, index) } : {}),
@@ -10436,8 +10480,8 @@ export function projectBattleResolutionCommands(
                 if (payload.messageId === "STRINGID_THEWALLSHATTERED") {
                   return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + BRICK_BREAK_WALL_PRINT_TAIL_ROWS });
                 }
-                if (actionSnapshot?.attacker === 0 && playerChargePrintAfterModelledAction(events, index, beforeRules, actionSnapshot) && !nextMessageIsDamagingWeatherTick(events, index)) {
-                  return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + CHARGE_TURN_PLAYER_AFTER_ACTION_HOLD_ROWS });
+                if (actionSnapshot?.attacker === 0 && playerChargePrintAfterModelledAction(events, index, beforeRules, actionSnapshot) && !nextMessageIsDamagingWeatherTick(events, index) && !nextMessageIsStatusTick(events, index)) {
+                  return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + CHARGE_TURN_PLAYER_AFTER_ACTION_HOLD_ROWS + (nextMessageIsWrapTick(events, index) ? 0 : chargeAfterActionOpenerShortfall(events, index)) });
                 }
                 if ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0) {
                   const weatherPause = weatherContinuesOffPauseRows(event);
@@ -12577,6 +12621,20 @@ function endsInStatusTick(previous: BattleResolutionSegment | undefined): boolea
   }
   return false;
 }
+/**
+ * tbd3 (Scene OFF; ROM labs tbd1-{bind-dig,wrap-dig,bind-fly,bind-digneu}-off): the same shape after the wrap tick (`BattleScript_WrapTurnDmg`, then its hp bar): the foe's first print of the locked turn
+ * behind it (the Bind / Wrap that the Dig / Fly misses) opened 4 rows after the ROM's (tick print -> miss print ROM 126 / 126 / 128 / 123, engine +4 in all four).
+ */
+export const LOCKED_TURN_FOE_FIRST_AFTER_WRAP_TICK_OFF_TRIM_ROWS = 4;
+function endsInWrapTick(previous: BattleResolutionSegment | undefined): boolean {
+  const events = previous?.events ?? [];
+  for (let index = events.length - 1; index >= 0; index -= 1) {
+    const event = events[index]!;
+    if (event.payload.kind !== "message") continue;
+    return event.provenance?.sourceLabel === "BattleScript_WrapTurnDmg";
+  }
+  return false;
+}
 function lockedTurnPrintLead(segment: BattleResolutionSegment, previous?: BattleResolutionSegment): BattleResolutionPresentationCommand | null {
   const sceneOff = (segment.beforeRules.rulesContext.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0;
   const first = segment.events[0];
@@ -12587,7 +12645,7 @@ function lockedTurnPrintLead(segment: BattleResolutionSegment, previous?: Battle
     : endsInWeatherDamage(previous) ? LOCKED_TURN_FOE_FIRST_AFTER_WEATHER_EXTRA_ROWS
     : segmentRunsLockedContinuation(segment) ? LOCKED_TURN_FOE_FIRST_LOCKED_CONTINUATION_EXTRA_ROWS : LOCKED_TURN_FOE_FIRST_EXTRA_ROWS;
   if (u === undefined || u > USED_MOVE_LEAD_MAX_U || (foeFirst === 0 && u <= TURN_START_PRINT_BASE_U)) return null;
-  const lead = u - TURN_START_PRINT_BASE_U + foeFirst + (foeFirst > 0 && lockedHandoffAfterTurnEndScriptDelta(previous, 0) !== 0 ? 1 : 0) - (sceneOff && foeFirst > 0 && endsInStatusTick(previous) ? LOCKED_TURN_FOE_FIRST_AFTER_STATUS_TICK_OFF_TRIM_ROWS : 0);
+  const lead = u - TURN_START_PRINT_BASE_U + foeFirst + (foeFirst > 0 && lockedHandoffAfterTurnEndScriptDelta(previous, 0) !== 0 ? 1 : 0) - (sceneOff && foeFirst > 0 && endsInStatusTick(previous) ? LOCKED_TURN_FOE_FIRST_AFTER_STATUS_TICK_OFF_TRIM_ROWS : 0) - (sceneOff && foeFirst > 0 && endsInWrapTick(previous) ? LOCKED_TURN_FOE_FIRST_AFTER_WRAP_TICK_OFF_TRIM_ROWS : 0);
   if (lead <= 0) return null;
   return Object.freeze({
     type: "move-animation" as const,
@@ -12609,7 +12667,7 @@ function playerChargeTickHandoffRows(previous: BattleResolutionSegment | undefin
     const event = events[i]!;
     if (event.payload.kind !== "message" || event.provenance?.sourceLabel !== CHARGE_TURN_SCRIPT || event.payload.messageId === "STRINGID_EMPTYSTRING3") continue;
     const snapshot = event.payload.actionSnapshot;
-    if (snapshot?.attacker === 0 && playerChargePrintAfterModelledAction(events, i, previous!.beforeRules.rulesContext, snapshot) && nextMessageIsDamagingWeatherTick(events, i)) return CHARGE_TURN_PLAYER_AFTER_ACTION_HOLD_ROWS;
+    if (snapshot?.attacker === 0 && playerChargePrintAfterModelledAction(events, i, previous!.beforeRules.rulesContext, snapshot) && nextMessageIsDamagingWeatherTick(events, i)) return CHARGE_TURN_PLAYER_AFTER_ACTION_HOLD_ROWS + chargeAfterActionOpenerShortfall(events, i);
   }
   return 0;
 }
