@@ -15,6 +15,7 @@ FILLER = [(19, 2), (19, 2)]
 TENTACRUEL, TYRANITAR, PUPITAR, POLITOED, MACHOP, DIGLETT, PIDGEOT = 73, 248, 247, 186, 66, 50, 18
 SANDSTORM, RAINDANCE = 201, 240
 BIND, DIG, FLY, TACKLE, SEISMIC, TOXIC, POISONPOWDER, WISP = 20, 91, 19, 33, 69, 92, 77, 261
+EXEGGCUTE, SOLARBEAM, SNORLAX = 102, 76, 143
 # name: (player lead, opponent lead); (species, move, level)
 LABS = {
     "sand-bind-ty": ((PUPITAR, SANDSTORM, 50), (TENTACRUEL, BIND, 50)),
@@ -25,6 +26,9 @@ LABS = {
     "psn-dig": ((DIGLETT, DIG, 40), (TENTACRUEL, TOXIC, 50)),
     "psn-fly": ((PIDGEOT, FLY, 40), (TENTACRUEL, TOXIC, 50)),
     "psn-tackle": ((DIGLETT, TACKLE, 40), (TENTACRUEL, TOXIC, 50)),
+    "psn-sb": ((EXEGGCUTE, SOLARBEAM, 40), (TENTACRUEL, TOXIC, 50)),
+    "psn-sb-lf": ((EXEGGCUTE, SOLARBEAM, 40), (SNORLAX, TOXIC, 20)),
+    "brn-sb-lf": ((EXEGGCUTE, SOLARBEAM, 40), (SNORLAX, WISP, 20)),
     "pp-dig": ((DIGLETT, DIG, 40), (TENTACRUEL, POISONPOWDER, 50)),
     "brn-dig": ((DIGLETT, DIG, 40), (TENTACRUEL, WISP, 50)),
     "brn-fly": ((PIDGEOT, FLY, 40), (TENTACRUEL, WISP, 50)),

@@ -12562,6 +12562,21 @@ function endsInWeatherDamage(previous: BattleResolutionSegment | undefined): boo
  * chg1: the player's locked action (no command menu) unleashing in Scene OFF: the app's turn start stands for a first print on row
  * `TURN_START_PRINT_BASE_U` (as a wake-up print's), so a first print on a later row u waits u - 3 frames more (ROM probes, Dig / Fly / ...).
  */
+/**
+ * tbd2 (ROM labs tbd2-{psn,brn}-{dig,fly,sb}-off, tbd2-psn-sb-lf-off): Scene OFF, a no-menu locked turn right after an end turn that ends on the poison / burn tick
+ * (`BattleScript_PoisonTurnDmg` / `BattleScript_BurnTurnDmg`, then its hp bar). The locker's own first print is exact, the foe's first print (the foe is faster) opens 2 rows after the ROM's
+ * (engine - ROM +2 in all 8 foe-first turns, Dig / Fly / Solar Beam locks, poison and burn; the locker-first Solar Beam lab is exact).
+ */
+export const LOCKED_TURN_FOE_FIRST_AFTER_STATUS_TICK_OFF_TRIM_ROWS = 2;
+function endsInStatusTick(previous: BattleResolutionSegment | undefined): boolean {
+  const events = previous?.events ?? [];
+  for (let index = events.length - 1; index >= 0; index -= 1) {
+    const event = events[index]!;
+    if (event.payload.kind !== "message") continue;
+    return event.provenance?.sourceLabel === "BattleScript_PoisonTurnDmg" || event.provenance?.sourceLabel === "BattleScript_BurnTurnDmg";
+  }
+  return false;
+}
 function lockedTurnPrintLead(segment: BattleResolutionSegment, previous?: BattleResolutionSegment): BattleResolutionPresentationCommand | null {
   const sceneOff = (segment.beforeRules.rulesContext.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0;
   const first = segment.events[0];
@@ -12572,7 +12587,7 @@ function lockedTurnPrintLead(segment: BattleResolutionSegment, previous?: Battle
     : endsInWeatherDamage(previous) ? LOCKED_TURN_FOE_FIRST_AFTER_WEATHER_EXTRA_ROWS
     : segmentRunsLockedContinuation(segment) ? LOCKED_TURN_FOE_FIRST_LOCKED_CONTINUATION_EXTRA_ROWS : LOCKED_TURN_FOE_FIRST_EXTRA_ROWS;
   if (u === undefined || u > USED_MOVE_LEAD_MAX_U || (foeFirst === 0 && u <= TURN_START_PRINT_BASE_U)) return null;
-  const lead = u - TURN_START_PRINT_BASE_U + foeFirst + (foeFirst > 0 && lockedHandoffAfterTurnEndScriptDelta(previous, 0) !== 0 ? 1 : 0);
+  const lead = u - TURN_START_PRINT_BASE_U + foeFirst + (foeFirst > 0 && lockedHandoffAfterTurnEndScriptDelta(previous, 0) !== 0 ? 1 : 0) - (sceneOff && foeFirst > 0 && endsInStatusTick(previous) ? LOCKED_TURN_FOE_FIRST_AFTER_STATUS_TICK_OFF_TRIM_ROWS : 0);
   if (lead <= 0) return null;
   return Object.freeze({
     type: "move-animation" as const,
