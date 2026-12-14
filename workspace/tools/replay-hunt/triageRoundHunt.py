@@ -192,6 +192,11 @@ def classify_redrive(cmp, drive, shape, cap):
     detail = {"struggle": stats, "matched": m, "engineStates": n, "divergenceFrame": frame, "cap": cap}
     if capped and agree and prior_ok and struggle:
         return "stall", detail
+    later_ok_driven = all(x.get("matchExceptKnown", x.get("match")) for x in cmp["battles"][cmp["battles"].index(b) + 1:] if x.get("romStop"))
+    cut_last = ("frame budget" in str(b.get("engineError") or "") and d is not None and n >= 1 and m == n - 1 and frame is not None
+                and frame >= STALL_TAIL_FRAMES * cap and prior_ok and later_ok_driven and not b.get("startDiffs") and not t.get("wideDiffPoints"))
+    if cut_last:  # the only differing state is the engine's last one, recorded where the frame budget cut it (trg1: 2100857, 258 of 259 states matched; the divergence moves with the budget)
+        return "cap-artifact", detail | {"cutAtBudget": True}
     return "still-differ", detail
 
 
@@ -200,6 +205,9 @@ def evidence_note(cls, detail):
     if cls == "stall" and s:
         return (f"Struggle (165) is the only last move on {s['struggle']} of {s['rows']} rows ({s['share']:.0%}; last quarter {s['tailShare']:.0%}; both sides on {s['pair']}), "
                 f"tail HP {s.get('tailHp0')} / {s.get('tailHp1')}; {detail['matched']} of {detail['engineStates']} states match to the cap")
+    if cls == "cap-artifact" and detail.get("cutAtBudget"):
+        return (f"{detail['matched']} of {detail['engineStates']} engine states match; the only differing one is the engine's last, at frame {detail['divergenceFrame']} where the "
+                f"frame budget cut it (cap {detail['cap']}); the divergence moves with the budget (docs/parity-mac/round-replay.md, trg1)")
     if cls == "tool-error" and detail.get("movedSrc"):
         return (f"{detail['why']}; every battle before it MATCHes: the engine code changed under the re-drive (a sibling edit or checkout of src/ or tools/). "
                 f"Redo it on a quiet tree with --redo-errors (a repeat on an unchanged tree is a real engine non-determinism)")
@@ -308,7 +316,7 @@ def main(argv=None):
             rec["firstDiff"] = f"re-drive rc={rc}" + (" (per-round timeout)" if rc in (124, 137) else "")
         else:
             cls, detail = classify_redrive(cmp, drive, t["shape"], cap)
-            rec["firstDiff"] = first_diff_summary(cmp) if cls not in ("cap-artifact", "now-match") else "MATCH " + f"{sum((b.get('turns') or {}).get('engineStates') or 0 for b in cmp['battles'])} engine states, {len(cmp['battles'])} battles"
+            rec["firstDiff"] = first_diff_summary(cmp) if cls not in ("cap-artifact", "now-match") or detail.get("cutAtBudget") else "MATCH " + f"{sum((b.get('turns') or {}).get('engineStates') or 0 for b in cmp['battles'])} engine states, {len(cmp['battles'])} battles"
         rec.update({"class": cls, "detail": detail, "note": evidence_note(cls, detail), "seconds": round(time.time() - t0),
                     "evidence": str(out / "redrive" / rid) + ".{cmp.json,drive.json,d/}", "redriveRc": rc, "cap": cap, "line": (t["cmd"] or {}).get("line")})
 

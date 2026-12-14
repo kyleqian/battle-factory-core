@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 // 15th / 4th row). No ROM and no re-drive.
 const root = fileURLToPath(new URL("..", import.meta.url));
 const fixture = `${root}tests/fixtures/round-hunt-triage/cases.json`;
+const cutFixture = `${root}tests/fixtures/round-hunt-triage/cut-at-budget.json`;
 
 const script = `
 import json, sys, copy
@@ -92,12 +93,34 @@ out["movedSrcNoTrailingBattle"] = cls(lim(mv), None, "cap", 260000)
 out["movedSrcNote"] = t.evidence_note(*t.classify_redrive(mvu, None, "cap", 260000))
 mvb = copy.deepcopy(mvu); mvb["battles"][0]["match"] = mvb["battles"][0]["matchExceptKnown"] = False; mvb["battles"][0]["turns"]["divergence"] = {"engine": [100, 1, 2, 3, 4, 5]}; mvb["battles"][0]["turns"]["matched"] = 5
 out["movedSrcAfterADifferingBattle"] = cls(mvb, None, "early", 80000)
+cb = json.load(open(sys.argv[3]))
+c260, c180, d260 = cb["cmp260k"], cb["cmp180k"], cb["drive260k"]
+out["cutBudget260"] = t.classify_redrive(c260, d260, "cap", 260000)
+out["cutBudget180"] = cls(c180, None, "cap", 180000)
+out["cutBudgetNote"] = t.evidence_note(*t.classify_redrive(c260, d260, "cap", 260000))
+out["cutBudgetEarlyShape"] = cls(c260, d260, "early", 80000)
+out["cutBudgetCapTooLarge"] = cls(c260, d260, "cap", 400000)
+def mut(f):
+    c = copy.deepcopy(c260); f(c["battles"][0]); return cls(c, d260, "cap", 260000)
+def earlier(b): b["turns"]["matched"] = 200; b["turns"]["divergence"]["engine"][0] = 100000
+out["cutBudgetEarlierDivergence"] = mut(earlier)
+def twoStates(b): b["turns"]["matched"] = 257
+out["cutBudgetTwoUnmatched"] = mut(twoStates)
+def noErr(b): b["engineError"] = None
+out["cutBudgetNoBudgetError"] = mut(noErr)
+def wide(b): b["turns"]["wideDiffPoints"] = 1
+out["cutBudgetWideDiff"] = mut(wide)
+def start(b): b["startDiffs"] = [{"path": "parties.0.0.hp"}]
+out["cutBudgetStartDiff"] = mut(start)
+prior_b = copy.deepcopy(c260); prior_b["battles"].insert(0, {"battleIndex": 0, "romStop": "outcome", "match": False, "matchExceptKnown": False, "turns": {"matched": 3, "engineStates": 9, "divergence": {"engine": [50, 1, 2, 3, 4, 5]}}})
+prior_b["battles"][1]["battleIndex"] = 1
+out["cutBudgetPriorBattleDiffers"] = cls(prior_b, d260, "cap", 260000)
 print(json.dumps(out))
 `;
 
 describe("round-hunt triage classification", () => {
   const cases = JSON.parse(readFileSync(fixture, "utf8"));
-  const out = JSON.parse(execFileSync("python3", ["-c", script, root, fixture], { encoding: "utf8" }));
+  const out = JSON.parse(execFileSync("python3", ["-c", script, root, fixture, cutFixture], { encoding: "utf8" }));
 
   it("calls a first divergence at the frame cap cap-shaped and everything else early", () => {
     expect(out.shapes).toEqual({
@@ -134,6 +157,22 @@ describe("round-hunt triage classification", () => {
     expect(out.stallNotCapped).toBe("still-differ");
     expect(out.stallEarlyDivergence).toBe("still-differ");
     expect(out.stallPriorBattleDiffers).toBe("still-differ");
+  });
+
+  it("a round whose only differing state is the engine's last one, cut by the frame budget, is a cap artifact; a divergence before it stays a difference (trg1)", () => {
+    expect(out.cutBudget260[0]).toBe("cap-artifact"); // 2100857 (round hunt 20261213): 258 of 259 states match, the last at frame 257,859 of a 260,000 budget; Struggle share 36 %, last quarter 64 %: not a stall
+    expect(out.cutBudget260[1]).toMatchObject({ matched: 258, engineStates: 259, divergenceFrame: 257859, cutAtBudget: true });
+    expect(out.cutBudget180).toBe("cap-artifact"); // the same round at a 180,000 budget: 186 of 187, the divergence moved to frame 179,275
+    expect(out.cutBudgetNote).toContain("258 of 259");
+    expect(out.cutBudgetNote).toContain("moves with the budget");
+    expect(out.cutBudgetEarlyShape).toBe("needs-worker");
+    expect(out.cutBudgetCapTooLarge).toBe("still-differ"); // the last state is not within 95 % of the cap
+    expect(out.cutBudgetEarlierDivergence).toBe("still-differ");
+    expect(out.cutBudgetTwoUnmatched).toBe("still-differ");
+    expect(out.cutBudgetNoBudgetError).toBe("still-differ");
+    expect(out.cutBudgetWideDiff).toBe("still-differ");
+    expect(out.cutBudgetStartDiff).toBe("still-differ");
+    expect(out.cutBudgetPriorBattleDiffers).toBe("still-differ");
   });
 
   it("a wide party-box difference with an impossible ROM species is a reader artifact; anything else in the round stays needs-worker", () => {
