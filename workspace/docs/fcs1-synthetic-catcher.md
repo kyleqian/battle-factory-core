@@ -616,3 +616,80 @@ Menus compared = action menus (both parties incl. bench, moves, PP, items, statu
 - `.integration/evidence/fcs6/`: `traces/` (the 15 traces, json + lines.txt; t11241 / t11296 were made, checked and not run), `catcher1/` (the two false "DIFFERENT" runs before the tool fix, kept as the evidence of it), `catcher2..5/` (reports, summary.md; the 15 valid runs),
   `scan/` (A..F), `hunt/` (`krhunt.sh`, `krhunt2.py` logs, candidate games), `st/`, `collect.py` / `fsnext.py` (helpers, not committed), `game/` (the pinned export), `run1..5.log`.
 - Step times: 16:26-17:40 UTC.
+
+# fcs7: the same check after tbd3 / tbd3b / tbd4 (battle-length presentation rules), 2026-12-14
+
+Seventh gameplay check on fresh synthetic games. Since fcs6 (engine 82ca6d2af) master gained presentation-timing rules that change battle lengths (`docs/tbd1-trap-residual-after-charge.md`
+sections tbd3, tbd3b, tbd4): Scene OFF foe-first print behind a wrap tick (-4 rows), Scene ON poison / burn tick after a player's charge print (-3), the Fly / Sky Attack charge-print lead, a hidden
+holder's Leftovers print behind a foe poison tick (+12), the wrap tick behind a poison / Toxic / burn tick (+9, both scenes), the locked Dive strike print after a Rest + Chesto Berry turn. Battle length moves
+the post-battle VBlank RNG. Question: does the ROM still agree at every action menu, above all in the battles that follow a battle with those turns? No `src/` change, no tool change.
+
+- Engine under test: master **55f51f0f7** (`git archive 55f51f0f7 src tools/soak tools/compare package.json tsconfig.json` to `.integration/evidence/fcs7/game`, `GAME=`). ROM: pokeemerald 83df84e40 via mGBA.
+- Run: `GAME=... JOBS=2 KEEP=0 nice -n 10 tools/frame-catcher/run.sh .integration/evidence/fcs7/catcher TRACE...` (four calls; the load average was 11-14 from other lanes and JOBS=2 was briefly exceeded when a call was added).
+- **Menus compared are the same as fcs6**: at every battle action menu both parties (incl. bench), moves, PP, items, status, stat stages and RNG; the driver sets gRngValue at a battle's first turn
+  ("forced"), so a post-battle RNG drift from a length difference is masked at that menu and only shows at a later non-first turn (RNG compared there). This is mainly a timing check of the rule turns
+  plus RNG at the later turns.
+
+## Traces and verdicts
+
+Seeds from `--scan-only` scans (`scan/`, about 300 made traces; 105 scans at streak 0, 65 at streak 14 / 28), classified turn by turn from the `.lines.txt` text (`classes.py`: tick>trap, charge>tick, charge>trap, trap>later move,
+tick>leftovers). A turn with a poisoned *and* trapped mon (tbd4) is rare: a hunt (OFF seeds 14001-14070, ON 14101-14160) found t14015 and t14110. Leftovers appears only from streak 14 (the scan column was swapped
+to Leftovers in a scratch copy). Policies: winning-swap (ws), full, coverage-fight (cf). More traces than the brief's ~10 were run (7 OFF, 9 ON; 4 at streak 14 / 28): the ON poison / Leftovers shapes are thin.
+
+| Trace | Seed | Scene | Policy | Outcomes | Frames (ours / ROM) | Menus compared (RNG + driver-set) | Menus followed | Gameplay verdict | Sound diffs | Why chosen |
+|---|---|---|---|---|---|---|---|---|---|---|
+| t13028-off-winning-swap-s0-5b | 13028 | off | winning | w w w w l | 75,185 / 78,406 | 170 (163+7) | 338 | identical | 0 | scan seed (trapping move + poison / burn columns); no rule-shaped turn occurred (ordinary OFF path, 5 battles) |
+| t13035-off-winning-swap-s0-5b | 13035 | off | winning | w w w w w | 62,919 / 65,342 | 119 (110+9) | 259 | identical | 0 | Dig + Whirlpool (charge>trap x5, trap>later move x3); b4 rule turns, then b5 |
+| t13042-off-winning-swap-s0-5b | 13042 | off | winning | w w l | 30,608 / 32,147 | 52 (48+4) | 130 | identical | 0 | Dig + Wrap (charge>trap x4, trap>later move x2) in b1, then b2 / b3; Rest + Chesto |
+| t13111-off-full-s0-5b | 13111 | off | full | w l | 31,576 / 32,406 | 74 (72+2) | 150 | identical | 0 | full policy; foe Rest + Chesto, Fly (Murkrow, b1) ; no tick/trap turn |
+| t13419-off-winning-swap-s14-5b | 13419 | off | winning | w w w w w | 43,733 / 45,791 | 79 (71+8) | 183 | identical | 0 | streak 14; a Croconaw / Masquerain Intimidate KO stretch (text matched charge>tick) |
+| t13502-off-winning-swap-s28-5b | 13502 | off | winning | w w w w w | 50,301 / 52,596 | 71 (59+12) | 201 | identical | 0 | streak 28; Shuckle Dig + burn + Leftovers (charge>tick, tick>leftovers) |
+| t14015-off-winning-swap-s0-5b | 14015 | off | winning | w w w w w | 65,437 / 69,821 | 133 (122+11) | 291 | identical | 0 | hunt: poisoned Magby under Tentacool Wrap (tick>trap x4) + Dive / Fire Spin + burn |
+| t13215-on-winning-swap-s0-4b | 13215 | on | winning | w w w w | 72,580 / 74,661 | 112 (107+5) | 253 | identical | 0 | ON ws scan seed; no rule turn occurred |
+| t13308-on-coverage-fight-s0-4b | 13308 | on | coverage-fight | w w l | 79,669 / 81,644 | 132 (119+13) | 258 | identical | 0 | ON cf: Clamperl Dive + foe poison (charge>tick x3), Rest + Chesto |
+| t13309-on-coverage-fight-s0-4b | 13309 | on | coverage-fight | w w w | 90,000 / 92,668 | 189 (185+4) | 354 | identical | 1 | ON cf: Masquerain Intimidate then poison tick (charge>tick text) |
+| t13315-on-coverage-fight-s0-4b | 13315 | on | coverage-fight | w w l | 48,759 / 50,154 | 70 (65+5) | 148 | identical | 0 | ON cf scan seed; no rule turn |
+| t13611-on-winning-swap-s14-4b | 13611 | on | winning | w w w l | 73,679 / 76,052 | 107 (102+5) | 238 | identical | 2 | ON streak 14: foe Cloyster Dive + Leftovers + player poison tick |
+| t13632-on-winning-swap-s14-4b | 13632 | on | winning | l | 22,840 / 23,547 | 39 (33+6) | 88 | identical | 0 | ON streak 14: poison tick then Leftovers (tick>leftovers x3) + Dive |
+| t14110-on-winning-swap-s0-4b | 14110 | on | winning | w w w w | 60,609 / 63,226 | 107 (100+7) | 235 | identical | 0 | hunt ON: Furret poisoned and WRAPPED by Tentacool (tick>trap x2) |
+| t13313-on-coverage-fight-s0-4b | 13313 | on | coverage-fight | l | 22,001 / 22,740 | 44 (43+1) | 94 | identical | 0 | ON cf scan seed; no rule turn (lost b1) |
+| t14121-on-winning-swap-s0-4b | 14121 | on | winning | w w w l | 58,365 / 60,258 | 101 (95+6) | 220 | identical | 0 | ON hunt seed; no rule turn; Rest + Chesto |
+
+Totals: 16 traces (OFF 7, ON 9), 57 battles (48 won, 9 lost), **1,599 action menus identical** (RNG compared at 1,494, set by the driver at 105), 3,440 menus followed to the end, no ROM desync, no driver stop.
+Streak 14 / 28 traces: t13419, t13611, t13632 (14), t13502 (28). Rule-shaped turns (text) in a battle that was followed by a swap and a later battle: t13035 (b4, then b5), t13042 (b1), t14015 (b1, b2), t13502 (b1),
+t13308 (b1, b2), t13611 (b3, then b4), t14110 (b2, then b3 / b4), t13419 (b2): all later menus identical, RNG compared at their non-first turns.
+
+## Rule turns and the sound rows around them
+
+`tickturns.py` lists each text-classified turn with its stretch's length (ours / ROM), the sum of the sound gaps in it ("net", ROM minus ours, game + driver parts) and its largest gap. From `tickturns-all.txt` / `gaps6-all.txt`
+(gaps of 6+ frames; every other gap at these turns is within 5):
+
+- **tbd4, wrap tick behind a poison tick, OFF (t14015 b2, 4 turns)**: stretch lengths differ by +1 / +1 / +302 (a KO stretch, the known press-identity class) / -4, net +0 / +0 / +1 / +1, largest gap -1 or 0. Exact.
+- **tbd4, ON (t14110 b2)**: Furret poisoned and WRAPPED: the turn net +6 with the +6 at SE_EFFECTIVE -> SE_M_TOXIC (a critical-hit SE before the tick; ROM later), then the KO / swap stretch net +1. The wrap tick itself is within 5.
+- **tbd3b, Leftovers behind a foe poison tick, ON (t13632 b1, 3 turns)**: nets +2 / +1 / +4, largest gap +4 / -1 / -2. Exact. **OFF with burn (t13502 b1, Shuckle dig + burn + Leftovers)**: net +7, largest gap +5 (SE_EFFECTIVE -> SE_SUPER_EFFECTIVE, before the tick); the stretch +9 frames.
+- **tbd3, tick after a charge print**: ON t13308 b1 net +2 (largest -2); t13308 b2 net +19 / +16 at SE_FAINT -> SE_BALL_TRAY_ENTER (a KO stretch through another press, the known class); OFF t14015 b1 Dive + burn net +0 (largest -1).
+- **tbd1 / trap-after-charge (OFF, t13035 / t13042 / t14015)**: nets -1 .. +5, largest gaps -2 .. +4 (+19 at one SE_FAINT -> SE_BALL_TRAY_ENTER KO stretch, known).
+- **Fly (t13111 b1, Murkrow, OFF)**: no gap of 6+ in the Fly turn. **Sky Attack**: not in any trace. **Rest + Chesto**: foe Rest + Chesto turns occurred in 5 traces (t13042, t13111, t13308, t13611, t14121), all
+  identical; I did not isolate a locked-Dive-strike-after-it turn (none read), so that rule is not covered by this check.
+- Known classes seen again, unchanged: SE_FAINT -> SE_BALL_TRAY_ENTER through another press (t13308 b2 +16, t14015 b1 +19, t13419 b2 -15), +302 KO stretches, multi-hit and draft / swap-screen fade gaps.
+
+## Findings
+
+- **Gameplay: no difference.** All 16 traces identical at every menu; the RNG at every later non-first menu is the ROM's, including after the battles whose length the new rules changed.
+- **One timing gap in a turn shape the new rules do not cover: t13611 b3 (Scene ON, streak 14), turn at engine frame 47087 (stretch 147, ROM 48498-49599).** The foe's Cloyster dives ("hid underwater!"), the player's poisoned Wailmer
+  attacks (EARTHQUAKE misses), then **"Foe CLOYSTER's LEFTOVERS restored its HP a little!" comes BEFORE "WAILMER is hurt by poison!"** (the hidden foe heals first; the player's tick second) and Wailmer faints. SE_M_DIVE -> SE_M_TOXIC (SE 233
+  at engine 47169 / ROM 48582, then the poison tick SE 148 x6 at engine 47706 / ROM 49131): our gap is **537 frames, the ROM's 549: ROM +12** (game part, no press involved). The sounds before it match within 1 frame (SE 162 at +31 / +32 from the stretch start). Same shape in
+  t13632 b1 (frame 20403: Dive, then the tick, then Leftovers) is exact (-1), so the +12 is specific to the order Leftovers (hidden foe holder) -> the *player's* poison tick: the tbd3b rule models tick -> Leftovers; this is its mirror, ROM later by the same 12. No
+  press, no RNG: a presentation gap of the same size as tbd3b's +12. Not fixed (outside this step). Visible-holder turns in the same trace (frames 44484, 45823: Leftovers then the player's tick, foe not hidden) have no gap of 6+.
+- **t13309 b2 (ON, streak 0), frame 44842**: the same kind of sound-only gap at SE_M_STAT_DECREASE (Masquerain's Intimidate on drag-in) -> SE_M_TOXIC (the poison tick) **ROM +15 frames** (engine 45704 / ROM 47042 vs the sound before it -4); the stretch +13 net. Its text matched `charge>tick` only through the cumulative text of a locked
+  turn; the shape is "Intimidate print, then the switch-in mon's own poison tick". It did not recur in the other 15 traces (t13419 b2 has Intimidate on a KO stretch: SE_FAINT -> SE_BALL_TRAY_ENTER -15 via another press).
+- Sound differences: 3 in 16 runs. t13309: one missing YES / NO SE_SELECT (SE 5) at `field.yesno` after battle 3 (ROM only, frame 85575; not looked at further). t13611: the BGM duck (id 476, fainted Wailmer's cry) the ROM undoes in the `battle.fight`
+  stretch (ROM frame 49310) and ours in the following `battle.party` stretch (frame 47886): the same 97 frames after the cry in both, only the stretch boundary differs (the KO stretch +302, press identity class), as fcs6 t11258.
+- Sound gaps 85.5-94.4 % within 1 frame per run, 0-13 gaps off by 6+; 0 identical stretches (the known picture / timing classes, as fcs1-fcs6).
+- Not covered: Sky Attack, a locked Dive strike after a Rest + Chesto turn, and any rule turn in a battle that is followed by a battle beyond 5. The two gaps above are the open items.
+
+## Evidence (fcs7)
+
+- `.integration/evidence/fcs7/`: `traces/` (the 16 traces, json + lines.txt), `catcher/` (reports, summary.md, per trace gameplay.json / findings.json / engine+rom timeline.json), `scan/` (about 300 made scan traces, S1..S5 scan-only outputs), `game/` (the pinned export), `mt/` (Leftovers scan copy),
+  `run1..4.log`, helpers (`classes.py`, `tickturns.py`, `tickgaps.py`, `table.py`, `collect.py`, `scanall.sh`, `grepscan.py`; not committed), `tickturns-all.txt`, `gaps6-all.txt`, `table.txt`.
+- Step times: 20:41-22:00 UTC (fcs7).
