@@ -309,6 +309,31 @@ function messageBeforeTurnTrapTick(events: readonly BattleKernelSemanticEvent[],
   }
   return null;
 }
+/**
+ * tbd2 (ROM labs tbd2-sand-bind-{ty,imm}-{on,off}): the trap tick behind the end-turn damaging-weather loop. The loop's undamaged iterations after the last hit (6 rows each, a battler that
+ * takes no sand / hail damage) delay `WrapTurnDmg` too: Scene OFF's tick after a hit by a battler that is not last in the turn order is 6 rows per iteration still to visit late (ty: 97 vs 91);
+ * with no hit at all (the weather print straight into the tick, both battlers immune) the whole loop's iterations plus a fixed 7 (OFF) / 2 (ON) rows are missing (imm: ROM 138 vs 119, ON SE 938 vs 924).
+ */
+export const TURN_TRAP_NO_WEATHER_HIT_OFF_EXTRA_ROWS = 7;
+export const TURN_TRAP_NO_WEATHER_HIT_ON_EXTRA_ROWS = 2;
+function turnTrapWeatherLoopTailRows(events: readonly BattleKernelSemanticEvent[], index: number, turnOrder: readonly number[], sceneOff: boolean): number {
+  for (let back = index - 1; back >= 0; back -= 1) {
+    const previous = events[back]!;
+    if (previous.payload.kind === "set-battler-sprite-visibility" && previous.provenance?.opcodeName === "B_SCR_OP_MOVEEND") continue;
+    if (previous.payload.kind === "status-icon-update") continue;
+    if (previous.payload.kind === "hp-change" && previous.provenance?.sourceLabel === "BattleScript_DamagingWeatherLoop") {
+      if (!sceneOff) return 0;
+      const firstActor = events.flatMap((event) => (event.payload.kind === "message" && event.payload.actionSnapshot != null ? [event.payload.actionSnapshot.attacker] : []))[0];
+      const order = firstActor === undefined ? turnOrder : [firstActor, 1 - firstActor];
+      return WEATHER_LOOP_UNDAMAGED_ITERATION_ROWS * Math.max(0, singlesBattlerCount - 1 - order.indexOf(previous.payload.battler));
+    }
+    if ((previous.payload.kind === "message" || previous.payload.kind === "animation") && previous.provenance?.sourceLabel === "BattleScript_DamagingWeatherContinues") {
+      return WEATHER_LOOP_UNDAMAGED_ITERATION_ROWS * singlesBattlerCount + (sceneOff ? TURN_TRAP_NO_WEATHER_HIT_OFF_EXTRA_ROWS : TURN_TRAP_NO_WEATHER_HIT_ON_EXTRA_ROWS);
+    }
+    return 0;
+  }
+  return 0;
+}
 export const HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES = 15;
 /** etk2 (T2Y s3887 d84-d90, ROM SE 152 trio against the engine's, 7 windows x 5 rows): the second held-item heal of an end turn (its animation directly follows the first heal's `ItemHealHP_Ret` hp bar) launches 6 rows before the restart lead. */
 export const HELD_ITEM_EFFECT_AFTER_ITEM_HEAL_LEAD_ROWS = 6;
@@ -10206,6 +10231,7 @@ export function projectBattleResolutionCommands(
         if (heldItemHold !== null && playanimationBeforePrint(events, index) === "B_ANIM_TURN_TRAP") {
           const before = messageBeforeTurnTrapTick(events, index);
           if (before !== null) heldItemHold += TURN_TRAP_AFTER_PRINT_LEAD_ROWS + (before.provenance?.sourceLabel === CHARGE_TURN_SCRIPT ? TURN_TRAP_OFF_AFTER_CHARGE_PRINT_EXTRA_ROWS : 0);
+          heldItemHold += turnTrapWeatherLoopTailRows(events, index, beforeRules.battlerByTurnOrder, true);
         }
         if (heldItemHold !== null && wishHealAfterFailedPrint(events, index)) {
           heldItemHold += WISH_HEAL_AFTER_FAILED_PRINT_OFF_ROWS;
@@ -10618,7 +10644,7 @@ export function projectBattleResolutionCommands(
       // Scene OFF's Pausex20 is the WSH1_OFF_HOLD_LEAD hold on the print). Behind a Substitute the ROM skips it (the insert below).
       const trapMove = Number(payload.arguments[0] ?? 0);
       const trapGate = sgs134RequestSeGate(events, index, false, turnTrapSilentCheckRows(events, index, beforeRules));
-      const trapLead = turnTrapAfterPrintLeadRows(events, index);
+      const trapLead = turnTrapAfterPrintLeadRows(events, index) + turnTrapWeatherLoopTailRows(events, index, beforeRules.battlerByTurnOrder, false);
       const trapLaunchRows = trapGate > 0 && turnTrapAfterWeatherHit(events, index) ? Math.max(trapLead, trapGate + TURN_TRAP_AFTER_WEATHER_HIT_SCRIPT_ROWS) : trapGate + trapLead;
       heldItemEffects.push({
         at: commands.length, battler: singlesBattler(payload.battler ?? -1, "turn trap animation"), sequence: event.sequence,
