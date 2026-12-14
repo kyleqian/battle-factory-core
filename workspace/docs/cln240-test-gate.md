@@ -188,3 +188,44 @@ repeated ages needs a `src/engine/liveMoveAnimation.ts` change whose importer se
 TypeScript stripping each; a compile cache gave only about 10%), `pic3DrawnFieldCheck` (diffuse rendering, no single hot spot),
 `rng244OutcomeRates`, `rc1ResultHold`, `contain213CommandsThrow`, `ofs1StatusSecondaryOff` (not profiled). Config: `vite.config.ts`
 already uses `pool=forks`, `isolate:false` and an env-capped worker count; no further global change was measured safe.
+
+## tst2: the slow files tst1 left (finish-plan Cleanup item 5, test speed)
+
+**Method.** As tst1: per-file `--cpu-prof` profiles with `POKEBENCH_VITEST_MAX_WORKERS=1`, self / inclusive time aggregated, and per-file
+durations from `--reporter=json`. "Before" figures come from the same file at the parent commit (changed files stashed), "after" from the
+file as committed. No assertion, test name or test count changed; every table row has equal counts before and after.
+
+**Fixes (one commit each).**
+- `0d13a9dac` `src/engine/factoryTrainerPresentation.ts`: `getFactoryTrainerPresentation` memoized per ordinary trainer id (the result is pure
+  and deeply frozen; the live round asked for it every tick). The brain path and the throwing checks are untouched.
+- `8109aa1c1`, `7c55a496f`, `4f36b66f2`, `52464339b`: `tools/integration/b4mEngine.ts` is now a thin CLI over the importable
+  `tools/integration/b4mEngineRun.ts` (`prepareB4mEngine(...).run(seed)`, byte-identical output); 37 lab-replay tests call it in-process through
+  `tests/helpers/b4mEngine.ts` (`runB4mEngine`, a JSON round trip of the result) instead of spawning one `node --experimental-strip-types` per lab
+  (each spawn paid the ~3 s module load).
+- `492096cc8` `tools/integration/soundCensusRomReplay.ts` has a new mode `round-and-compare` (`round`, then `round-compare` of its own `--out` against
+  `--drive`, written to `--cmp-out`); `tests/helpers/roundReplayFixture.ts` and `tests/parityMacRoundLobbyFixtures.test.ts` use it, so each case pays the
+  ~3.5 s module load once instead of twice. `engine.json` and `cmp.json` were compared byte for byte against the two-process run on four fixtures
+  (never-swap, lobby-seven-wins, swap-every-win, goon-record-battle-1): identical.
+
+**Table** (single worker, other sessions running, so absolute numbers move by 10-20 %; seconds per file).
+
+| File | Tests | Before | After |
+|---|---|---|---|
+| 37 b4mEngine lab-replay files (cnf2/3/4/5/9, dgo1, dig2/3/5/5b, fpc1, fpr1, hic7, lfo2, lsk1, mix3, mtr1, ofs1, prz3, pz1, pzw1, rls1, shb1/2, slp2, sth1; dig5MergedLockedTurn keeps one soundCensus spawn) | 108 / 108 | 379.8 (summed) | 30.9 (summed) |
+| parityMacRoundLobbyFixtures | 10 / 10 | 136.8 | 77.7 |
+| parityMacRoundReplayFixtures | 19 / 19 | 197.7 | 138.7 |
+| rc1ResultHold | equal | about 52 | about 35 (memo) |
+
+The 37-file "before" sum includes `ofs1StatusSecondaryOff` at 1.1 s as reported by the JSON run, which I do not trust (it spawned 14 children); the
+real before is higher, so the saving is understated. Summed saving: about 350 s (labs) + 119 s (round fixtures) + about 17 s (rc1) = about 485 s.
+
+**No safe hot spot (looked at, left alone).**
+- `rng244OutcomeRates`: diffuse battle-script stepping; a src change would have a 377-file importer set and a test-side change would alter what is asserted.
+- `contain213CommandsThrow` (2 tests, 51 s): 54 % of the time is `render` (`renderBattleResolutionPresentation`, `drawSpriteSheet`, `drawText`) called once
+  per step of the battle by the test itself; the per-frame rendering is the test's subject.
+- `pic3DrawnFieldCheck` (7 tests, 151 s): the soak tests render and check every frame of whole rounds (86 s + 50 s + 15 s); diffuse rendering, as tst1 said.
+- `fam1MoveAnimationReads1-4` (about 570 s): not touched. A memo in `liveMoveAnimation.ts` / `battleScene.ts` would need its full importer set and a
+  `compare:differential` run, and no value-keyed, immutable-input cache was clearly safe in the time left.
+
+**What remains.** The whole-suite figure is still far above the < 15 min target; the render-bound files above (fam1 x4, pic3, contain213, rc1,
+rng244) are what is left, and each needs either a src render-path change or a change to what the test renders.
