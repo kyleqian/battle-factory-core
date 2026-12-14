@@ -1071,12 +1071,12 @@ function livePowderSnowDuration(field: BattleResolutionDisplayedField | undefine
   return powderSnowWindowRows(liveBattlerAnchors(side, art).picOffsetPoint, liveBattlerAnchors(side === "player" ? "opponent" : "player", art).picOffsetPoint, side === "player" ? 1 : -1);
 }
 
-/** wbl1: Weather Ball's window rows follow the rising ball's death row, which the attacker's pic Y moves (ROM labs wbl1). Without a field: the Onix / Surskit fixtures (165 / 142). */
+/** wbl1: Weather Ball's window rows follow the rising ball's death row, which the attacker's pic Y moves (ROM labs wbl1). Without a field: the Onix / Surskit fixtures (165 / 142 Normal, 204 / 181 Fire). */
 function liveWeatherBallDuration(request: BattleMoveAnimationRequest, field: BattleResolutionDisplayedField | undefined): number | null {
   if (!weatherBallImplemented(battleAnimWeatherOf(request.weather))) return null;
   const side = request.attacker === 0 ? "player" : "opponent";
-  if (field === undefined) return side === "player" ? 165 : 142;
-  return weatherBallWindowRows(liveBattlerAnchors(side, createBattleCommandFieldArtView(field)).picOffsetPoint, side === "player" ? 1 : -1);
+  if (field === undefined) return battleAnimWeatherOf(request.weather) === "sun" ? (side === "player" ? 204 : 181) : side === "player" ? 165 : 142;
+  return weatherBallWindowRows(liveBattlerAnchors(side, createBattleCommandFieldArtView(field)).picOffsetPoint, side === "player" ? 1 : -1, battleAnimWeatherOf(request.weather));
 }
 
 /** Free OBJ slots over the known-entry in-use set [0,1,2,6,8,60..63] (prep13 s1.2 launchSpriteSlots), ascending. */
@@ -2623,7 +2623,7 @@ export function liveMoveAnimationPresentationProven(
     case 303: config = { move: "SLACK_OFF", attacker, target, fieldProfile, healCenter: attackerAnchors.picOffsetPoint, battlerHeight: attackerAnchors.pictureHeight }; break;
     case 150: config = { move: "SPLASH", attacker, target, fieldProfile, battlerHeight: attackerAnchors.pictureHeight }; break;
     case 344: config = { move: "VOLT_TACKLE", attacker, target, fieldProfile, spritePoint: attackerAnchors.picOffsetPoint, targetPoint: liveBattlerAnchors(target.geometry.side, art, battlerX2Input).picOffsetPoint }; break;
-    case 311: config = { move: "WEATHER_BALL", attacker, target, fieldProfile, weather: request.weather ?? 0, spritePoint: attackerAnchors.picOffsetPoint, targetPoint: liveBattlerAnchors(target.geometry.side, art, battlerX2Input).picOffsetPoint }; break;
+    case 311: config = { move: "WEATHER_BALL", attacker, target, fieldProfile, weather: request.weather ?? 0, weatherKind: battleAnimWeatherOf(request.weather), spritePoint: attackerAnchors.picOffsetPoint, targetPoint: liveBattlerAnchors(target.geometry.side, art, battlerX2Input).picOffsetPoint }; break;
     case 181: config = { move: "POWDER_SNOW", attacker, target, fieldProfile, spritePoint: attackerAnchors.picOffsetPoint, targetPoint: liveBattlerAnchors(target.geometry.side, art, battlerX2Input).picOffsetPoint }; break;
     case 177: config = { move: "AEROBLAST", attacker, target, fieldProfile, geometry: { attackerSide: attacker.geometry.side, attackerPoint: liveBattlerAnchors(attacker.geometry.side, art, battlerX2Input).picOffsetPoint, targetPoint: liveBattlerAnchors(target.geometry.side, art, battlerX2Input).picOffsetPoint, attackerSubpriority: attacker.geometry.side === "player" ? 30 : 40 } }; break;
     case 141: config = { move: "LEECH_LIFE", attacker, target, fieldProfile, geometry: { attackerSide: attacker.geometry.side, needleTarget: liveBattlerAnchors(target.geometry.side, art, battlerX2Input).picOffsetPoint, targetCenter: target.geometry.animationCenter, attackerCenter: liveBattlerAnchors(attacker.geometry.side, art, battlerX2Input).picOffsetPoint } }; break;

@@ -8,17 +8,26 @@ import { liveView, type Fixture } from "../../tools/integration/liveAdapterFrame
 
 // mtr18: METRONOME-only live bodies outside the historical 276. Dense ROM proof per move: tools/integration/fixtures/mtr18-<name>-live-receipt.json
 // (every row 0 px, both orientations, two fresh runs each).
-interface Mtr18Move { name: string; id: number; status: string; config: string; rows: number | readonly [number, number] }
+interface Mtr18Move { name: string; id: number; status: string; config: string; rows: number | readonly [number, number]; weather?: number; noOrderInput?: boolean }
 /** `rows` is one count, or [player-attacker, opponent-attacker] when the body is one row longer on one side. */
 const rowsFor = (move: Mtr18Move, attacker: 0 | 1): number => (typeof move.rows === "number" ? move.rows : move.rows[attacker]);
 const MOVES: readonly Mtr18Move[] = [
   { name: "volttackle", id: 344, status: "MOVE_VOLT_TACKLE", config: "VOLT_TACKLE", rows: [273, 274] },
   { name: "powdersnow", id: 181, status: "MOVE_POWDER_SNOW", config: "POWDER_SNOW", rows: [288, 290] },
   { name: "weatherballnormal", id: 311, status: "MOVE_WEATHER_BALL", config: "WEATHER_BALL", rows: [165, 142] },
+  { name: "weatherballfire", id: 311, status: "MOVE_WEATHER_BALL", config: "WEATHER_BALL", rows: [204, 181], weather: 32, noOrderInput: true },
 ];
 const hash = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
-const request = (id: number, attacker: 0 | 1): BattleMoveAnimationRequest =>
-  ({ moveId: id, attacker, target: 1 - attacker, turn: 0, power: 40, damage: 20, friendship: 70, multihit: 0 }) as never;
+const request = (id: number, attacker: 0 | 1, weather?: number): BattleMoveAnimationRequest =>
+  ({ moveId: id, attacker, target: 1 - attacker, turn: 0, power: 40, damage: 20, friendship: 70, multihit: 0, ...(weather === undefined ? {} : { weather }) }) as never;
+
+describe("wbl1 Weather Ball weather bodies", () => {
+  it("declines the bodies that are not adapted (rain, sandstorm, hail) and adapts none and sun", () => {
+    for (const [weather, rows] of [[0, [165, 142]], [32, [204, 181]], [64, [204, 181]], [1, null], [4, null], [8, null], [16, null], [128, null]] as const) {
+      for (const attacker of [0, 1] as const) expect(liveMoveAnimationDuration(request(311, attacker, weather)), `weather ${weather}`).toBe(rows === null ? null : rows[attacker]);
+    }
+  });
+});
 
 describe.each(MOVES)("mtr18 live $name ($id) body adapter", (move) => {
   const receipt = JSON.parse(readFileSync(`tools/integration/fixtures/mtr18-${move.name}-live-receipt.json`, "utf8"));
@@ -26,7 +35,7 @@ describe.each(MOVES)("mtr18 live $name ($id) body adapter", (move) => {
 
   it("is registered, has the receipted duration on both sides and an outside-catalogue status entry", () => {
     expect(LIVE_MOVE_ANIMATION_IDS as readonly number[]).toContain(move.id);
-    for (const attacker of [0, 1] as const) expect(liveMoveAnimationDuration(request(move.id, attacker))).toBe(rowsFor(move, attacker));
+    for (const attacker of [0, 1] as const) expect(liveMoveAnimationDuration(request(move.id, attacker, move.weather))).toBe(rowsFor(move, attacker));
     const status = JSON.parse(readFileSync("docs/animation-integration-live-status.json", "utf8"));
     expect((status.implementedAdapters as { id: number }[]).map((e) => e.id)).toContain(move.id);
     expect(status.outsideCatalogueLiveBodies).toMatchObject({ [move.status]: { id: move.id, state: "live" } });
@@ -43,6 +52,9 @@ describe.each(MOVES)("mtr18 live $name ($id) body adapter", (move) => {
 
   it.each(FIXTURES)("%s: every dense row renders through the live renderer to the receipted ROM frame hash", (name) => {
     const f = JSON.parse(readFileSync(name, "utf8")) as Fixture;
+    // wbl1: the production sprite-order tracker has no plan unit for the preceding Weather Ball body; the adapter does not consume the order.
+    if (move.noOrderInput) process.env.POKEBENCH_LIVE_ORDER_INPUT = "none";
+    try {
     const view0 = liveView(f, 0);
     const cfg = liveMoveAnimationPresentation((view0.effect as unknown as { request: BattleMoveAnimationRequest }).request, view0.field, 0)!.config as { move: string };
     expect(cfg.move).toBe(move.config);
@@ -53,5 +65,6 @@ describe.each(MOVES)("mtr18 live $name ($id) body adapter", (move) => {
       expect(hash(fb), `age ${age}`).toBe(receipt[name].frames[age][4]);
       expect(source).toBe(receipt[name].frames[age][3]);
     }
+    } finally { delete process.env.POKEBENCH_LIVE_ORDER_INPUT; }
   });
 });

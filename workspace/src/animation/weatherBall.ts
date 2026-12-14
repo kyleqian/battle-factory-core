@@ -8,7 +8,7 @@ import { shakeMonOffsetAtTick } from "./shakeMon.ts";
 
 /** The weather kinds the adapter implements (the live adapter declines the others). */
 export type WeatherBallKind = "none" | "sun" | "rain" | "sandstorm" | "hail";
-export const WEATHER_BALL_IMPLEMENTED_KINDS: readonly WeatherBallKind[] = ["none"];
+export const WEATHER_BALL_IMPLEMENTED_KINDS: readonly WeatherBallKind[] = ["none", "sun"];
 export const weatherBallImplemented = (kind: WeatherBallKind): boolean => WEATHER_BALL_IMPLEMENTED_KINDS.includes(kind);
 
 const DIP_FIRST_AGE = 1;
@@ -24,6 +24,14 @@ const WINDOW_AFTER_BLEND = 81;
 const windowAfterBlend = (side: 1 | -1): number => (side === 1 ? WINDOW_AFTER_BLEND : WINDOW_AFTER_BLEND - 1);
 
 export interface WeatherBallPoint { readonly x: number; readonly y: number }
+export interface WeatherBallEmber extends WeatherBallPoint { readonly frame: number }
+
+/** WeatherBallFire: three gWeatherBallFireDownSpriteTemplate embers (args x, y: 40/10, -40/20, 0/0), the script's own delays between them. */
+const FIRE_OFFSETS: readonly (readonly [number, number])[] = [[40, 10], [-40, 20], [0, 0]];
+const FIRE_BIRTH_AFTER_BLEND = 18;
+const FIRE_BIRTH_SPACING = 12;
+const FIRE_HIT_AFTER_LAST_BIRTH = 28;
+const FIRE_WINDOW_AFTER_BLEND = 120;
 
 export interface WeatherBallState {
   readonly attackerY2: number;
@@ -32,6 +40,7 @@ export interface WeatherBallState {
   readonly ballDown: WeatherBallPoint | null;
   readonly hitsplat: WeatherBallPoint | null;
   readonly targetY2: number | null;
+  readonly embers: readonly WeatherBallEmber[];
 }
 
 function dipY2(age: number): number {
@@ -73,8 +82,21 @@ export function weatherBallBlendAge(attacker: WeatherBallPoint, side: 1 | -1): n
 }
 
 /** The window length (rows [S, E]) of the body for these battlers. */
-export function weatherBallWindowRows(attacker: WeatherBallPoint, side: 1 | -1): number {
-  return weatherBallBlendAge(attacker, side) + windowAfterBlend(side);
+export function weatherBallWindowRows(attacker: WeatherBallPoint, side: 1 | -1, kind: WeatherBallKind = "none"): number {
+  return weatherBallBlendAge(attacker, side) + (kind === "sun" ? FIRE_WINDOW_AFTER_BLEND - (side === 1 ? 0 : 1) : windowAfterBlend(side));
+}
+
+/** AnimWeatherBallDown: the sprite starts (x + args[4] -/+ 30, args[5] - 80/-20) and ends at its spawn point + (args[4], args[5]) after `ticks`. */
+function weatherBallDownAt(step: number, target: WeatherBallPoint, side: 1 | -1, argX: number, argY: number): WeatherBallPoint {
+  const targetIsPlayer = side === -1;
+  const startX = target.x + argX + (targetIsPlayer ? 30 : -30);
+  const startY = argY + (targetIsPlayer ? -20 : -80);
+  const endX = target.x + argX, endY = target.y + argY;
+  const at = Math.min(step, DOWN_TICKS);
+  return {
+    x: startX + linearTranslationOffsetAfterCallbacks(linearTranslationDeltaQ8(endX - startX, DOWN_TICKS), at, DOWN_TICKS),
+    y: startY + linearTranslationOffsetAfterCallbacks(linearTranslationDeltaQ8(endY - startY, DOWN_TICKS), at, DOWN_TICKS),
+  };
 }
 
 export function weatherBallAtAge(
@@ -82,6 +104,7 @@ export function weatherBallAtAge(
   attacker: WeatherBallPoint,
   target: WeatherBallPoint,
   side: 1 | -1,
+  kind: WeatherBallKind = "none",
 ): WeatherBallState {
   const up = ballUpTrack(attacker, side);
   const upStep = age - BALL_UP_FIRST_AGE;
@@ -91,7 +114,7 @@ export function weatherBallAtAge(
   const birth = blend + DOWN_BIRTH_AFTER_BLEND;
   let ballDown: WeatherBallPoint | null = null;
   const downStep = age - birth;
-  if (downStep >= 0 && downStep <= DOWN_TICKS + 1) {
+  if (kind === "none" && downStep >= 0 && downStep <= DOWN_TICKS + 1) {
     // AnimWeatherBallDown: from the off-screen start (x -/+30 of the target, y -80 / -20) to the target point.
     const targetIsPlayer = side === -1;
     const startX = target.x + (targetIsPlayer ? 30 : -30);
@@ -101,14 +124,22 @@ export function weatherBallAtAge(
       y: startY + linearTranslationOffsetAfterCallbacks(linearTranslationDeltaQ8(target.y - startY, DOWN_TICKS), Math.min(downStep, DOWN_TICKS), DOWN_TICKS),
     };
   }
-  const hitAge = blend + HIT_AFTER_BLEND;
+  const embers: WeatherBallEmber[] = [];
+  if (kind === "sun") {
+    FIRE_OFFSETS.forEach(([argX, argY], i) => {
+      const step = age - (blend + FIRE_BIRTH_AFTER_BLEND + i * FIRE_BIRTH_SPACING);
+      if (step >= 1 && step <= DOWN_TICKS + 1) embers.push({ ...weatherBallDownAt(step, target, side, argX, argY), frame: Math.floor(step / 4) % 5 });
+    });
+  }
+  const hitAge = kind === "sun" ? blend + FIRE_BIRTH_AFTER_BLEND + 2 * FIRE_BIRTH_SPACING + FIRE_HIT_AFTER_LAST_BIRTH : blend + HIT_AFTER_BLEND;
   const hitTick = age - hitAge;
   return {
     attackerY2: dipY2(age),
     whiteBlend,
     ballUp,
     ballDown,
-    hitsplat: hitTick >= 0 && hitTick < 10 ? { x: target.x + (side === 1 ? -10 : 10), y: target.y } : null,
+    embers,
+    hitsplat: kind === "none" && hitTick >= 0 && hitTick < 10 ? { x: target.x + (side === 1 ? -10 : 10), y: target.y } : null,
     targetY2: hitTick >= 0 ? shakeMonOffsetAtTick(0, 3, 8, 1, hitTick).y2 : null,
   };
 }

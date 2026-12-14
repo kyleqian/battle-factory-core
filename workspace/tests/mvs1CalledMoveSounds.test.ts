@@ -567,6 +567,17 @@ describe("ROM labs: ours equals the ROM's SE rows", () => {
       expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
     });
   }
+  // wbl1: Weather Ball (Fire body, turn 2 under the sun the other side's Sunny Day set): SE_M_SWAGGER, SE_M_DETECT, three SE_M_FLAME_WHEEL embers and SE_M_FLAME_WHEEL2 on the target, through the live adapter only.
+  for (const side of ["player", "opp"] as const) {
+    it(`mvs1-weatherballfire-${side}-on: the Weather Ball Fire script SEs on the ROM's frames and pans`, () => {
+      const rom = fixture(`mvs1-weatherballfire-${side}-on`);
+      const romRows = seRows(rom.events, [193, 209, 144, 145]).slice(-6);
+      expect(romRows.map((e) => e.id)).toEqual([193, 209, 144, 144, 144, 145]);
+      const ours = seRows(ourLab(rom).events, [193, 209, 144, 145]).slice(-6);
+      expect(rowsOf(ours)).toEqual(rowsOf(romRows));
+      expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
+    });
+  }
   // mtr15: Charge: SE_M_CHARGE x11 and SE_M_THUNDERBOLT2 on the attacker from the script, through the live adapter only.
   for (const side of ["player", "opp"] as const) {
     it(`mvs1-charge-${side}-on: the Charge script SEs on the ROM's frames and pans`, () => {

@@ -461,9 +461,20 @@ const powderSnowOpsFor = (attackerSide: 0 | 1, last: number | undefined): readon
  */
 const MOVE_WEATHER_BALL = 311;
 const WEATHER_BALL_HIT_AFTER_BLEND = 46;
-const weatherBallOps = (attackerSide: 0 | 1, blend: number | undefined): readonly TimedOp[] => {
+const WEATHER_BALL_FIRE_FIRST_AFTER_DETECT = 19;
+const WEATHER_BALL_FIRE_SPACING = 12;
+const WEATHER_BALL_FIRE_HIT_AFTER_DETECT = 70;
+const weatherBallOps = (attackerSide: 0 | 1, blend: number | undefined, fire: boolean | undefined): readonly TimedOp[] => {
   const lead = attackerSide === 0 ? 2 : 1;
   const at = (blend ?? (attackerSide === 0 ? 84 : 62)) + lead;
+  if (fire) {
+    return [
+      { op: "playsewithpan", frame: 13, id: 193, pan: -64 },
+      { op: "playsewithpan", frame: at, id: 209, pan: 0 },
+      ...[0, 1, 2].map((i) => ({ op: "playsewithpan" as const, frame: at + WEATHER_BALL_FIRE_FIRST_AFTER_DETECT + i * WEATHER_BALL_FIRE_SPACING, id: 144, pan: 63 })),
+      { op: "playsewithpan", frame: at + WEATHER_BALL_FIRE_HIT_AFTER_DETECT, id: 145, pan: 63 },
+    ];
+  }
   return [
     { op: "playsewithpan", frame: 13, id: 193, pan: -64 },
     { op: "playsewithpan", frame: at, id: 209, pan: 0 },
@@ -476,6 +487,8 @@ export interface VariantInputs {
   readonly powderSnowLast?: number;
   /** weatherBallBlendAge of the live attacker (computed where the animation modules may be read: battleResolutionPresentationRender.ts). */
   readonly weatherBallBlend?: number;
+  /** The battle's weather is sun (AnimTask_GetWeather picks WeatherBallFire); computed engine-side from the request. */
+  readonly weatherBallFire?: boolean;
   readonly topY?: (battler: 0 | 1) => number;
   readonly rolloutCounter?: number;
   readonly damage?: number;
@@ -484,7 +497,7 @@ export interface VariantInputs {
   /** GetWaterSpoutPowerForAnim of the attacker (0..3): which quarter of max HP its current HP is in. */
   readonly attackerHpQuarter?: number;
 }
-export function variantOf(move: number, turn: number, attackerSide: 0 | 1, { picY, topY, rolloutCounter, damage, attackerElevation, attackerHpQuarter, powderSnowLast, weatherBallBlend }: VariantInputs = {}): readonly TimedOp[] {
+export function variantOf(move: number, turn: number, attackerSide: 0 | 1, { picY, topY, rolloutCounter, damage, attackerElevation, attackerHpQuarter, powderSnowLast, weatherBallBlend, weatherBallFire }: VariantInputs = {}): readonly TimedOp[] {
   if (move === MOVE_SHARPEN) return SHARPEN_OPS;
   if (move === MOVE_SLACK_OFF) return SLACK_OFF_OPS;
   if (move === MOVE_ARM_THRUST) return ARM_THRUST_OPS;
@@ -498,7 +511,7 @@ export function variantOf(move: number, turn: number, attackerSide: 0 | 1, { pic
   if (move === MOVE_CHARGE) return CHARGE_OPS;
   if (move === MOVE_VOLT_TACKLE) return VOLT_TACKLE_OPS[attackerSide]!;
   if (move === MOVE_POWDER_SNOW) return powderSnowOpsFor(attackerSide, powderSnowLast);
-  if (move === MOVE_WEATHER_BALL) return weatherBallOps(attackerSide, weatherBallBlend);
+  if (move === MOVE_WEATHER_BALL) return weatherBallOps(attackerSide, weatherBallBlend, weatherBallFire);
   if (move === MOVE_LOCK_ON) return LOCK_ON_OPS;
   if (move === MOVE_SACRED_FIRE) return SACRED_FIRE_OPS;
   if (move === MOVE_BLAST_BURN) return BLAST_BURN_OPS;

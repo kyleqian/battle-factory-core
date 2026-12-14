@@ -706,13 +706,13 @@ import battleAnimCuttingSliceAsset from "../assets/gen/battle-anim-cutting-slice
 import battleAnimSlashSliceAsset from "../assets/gen/battle-anim-slash-slice.json" with { type: "json" };
 import battleAnimLickAsset from "../assets/gen/battle-anim-lick.json" with { type: "json" };
 import battleAnimFlyBallAsset from "../assets/gen/battle-anim-fly-ball.json" with { type: "json" };
-import battleAnimSmallEmberAsset from "../assets/gen/battle-anim-small-ember.json" with { type: "json" };
 import battleAnimFirePlumeAsset from "../assets/gen/battle-anim-fire-plume.json" with { type: "json" };
 import { ARM_THRUST_PLAYER_MATRIX } from "../animation/armThrust.ts";
 import { VITAL_THROW_HITSPLAT_MATRIX } from "../animation/vitalThrow.ts";
 import battleAnimHandsAndFeetAsset from "../assets/gen/battle-anim-hands-and-feet.json" with { type: "json" };
 import battleAnimIceCrystalsAsset from "../assets/gen/battle-anim-ice-crystals.json" with { type: "json" };
 import battleAnimWeatherBallAsset from "../assets/gen/battle-anim-weather-ball.json" with { type: "json" };
+import battleAnimSmallEmberAsset from "../assets/gen/battle-anim-small-ember.json" with { type: "json" };
 import battleAnimIceCubeAsset from "../assets/gen/battle-anim-ice-cube.json" with { type: "json" };
 import battleAnimLightningAsset from "../assets/gen/battle-anim-lightning.json" with { type: "json" };
 import battleAnimSpark2Asset from "../assets/gen/battle-anim-spark-2.json" with { type: "json" };
@@ -56593,6 +56593,10 @@ export function renderSceneOnMovePresentation(
     drawBattler(view.attacker, attackerArt, attackerIdle.x2, attackerIdle.y2 + view.attackerY2);
     for (const ball of [view.ballUp, view.ballDown]) {
       if (ball) drawSpriteSheet(fb, battleAnimWeatherBall.tileset, battleAnimWeatherBall.palette, ball.x - 16, ball.y - 16);
+    }
+    for (const ember of view.embers) {
+      const tiles = battleAnimSmallEmber.tileset.tiles.slice(ember.frame * 16, ember.frame * 16 + 16);
+      drawSpriteSheet(fb, { columns: 4, rows: 4, tiles } as Tileset, battleAnimSmallEmber.palette, ember.x - 16, ember.y - 16);
     }
     if (view.hitsplat) {
       drawSpriteSheetAffineRotate(
