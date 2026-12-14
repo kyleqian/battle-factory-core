@@ -1,23 +1,12 @@
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { runB4mEngine } from "./helpers/b4mEngine.ts";
 
 // slp2 (docs/aud251-s11-scoreboard-refresh.md "slp2", ISSUES #219 t2i1 leads 6 / 8): (1) Scene ON, the asleep head after a weather move's message (Hail / Sandstorm, `BattleScript_MoveWeatherChange`)
 // opened 9 rows early (SE 197); (2) the end-turn Nightmare tick after the sleeper's asleep head opened 10 rows early ON (SE 121) / 8 OFF (print). ROM rows: labCompare --match-damage on
 // tools/battle-lab/slp2-{wxhead,nmtick}-{on,off}.json (tools/integration/slp2/mklabs.py), engine seeds 1 (wxhead) / 31 (nmtick).
 function engine(lab: string, seed: number, scene: "on" | "off"): { sounds: Array<readonly [number, number]>; hps: number[] } {
-  const dir = mkdtempSync(join(tmpdir(), "slp2-"));
-  try {
-    const out = join(dir, "eng.json");
-    execFileSync("node", ["--experimental-strip-types", "--no-warnings", "tools/integration/b4mEngine.ts", lab, out, "--scene", scene],
-      { stdio: "ignore", env: { ...process.env, ENGINE_RNG_SEED: String(seed) } });
-    const json = JSON.parse(readFileSync(out, "utf8")) as { sounds: Array<[number, string, number]>; hps: Array<[number, number, number, number]> };
-    return { sounds: json.sounds.filter(([, kind, id]) => kind === "se" && id !== 5).map(([row, , id]) => [row, id] as const), hps: json.hps.map(([row]) => row) };
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  const json = runB4mEngine(lab, seed, scene) as { sounds: Array<[number, string, number]>; hps: Array<[number, number, number, number]> };
+  return { sounds: json.sounds.filter(([, kind, id]) => kind === "se" && id !== 5).map(([row, , id]) => [row, id] as const), hps: json.hps.map(([row]) => row) };
 }
 
 describe("slp2 asleep head after a weather move (Scene ON)", () => {

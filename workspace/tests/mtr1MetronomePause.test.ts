@@ -1,8 +1,5 @@
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { runB4mEngine } from "./helpers/b4mEngine.ts";
 
 // mtr1 (ISSUES #219 lead 1 + 2): BattleScript_EffectMetronome is `attackstring; pause B_WAIT_TIME_SHORT; attackanimation; waitanimation; setbyte; setbyte; metronome`,
 // so in Scene ON the Metronome animation starts one 32-row pause after the print (the engine used to start it on the print: every Metronome SE 25 rows early),
@@ -10,16 +7,8 @@ import { describe, expect, it } from "vitest";
 // (Metronome user vs Seismic Toss foe, the lab seed picks the called move), engine seeds from the called-move map in the mtr1 doc section.
 const METRONOME_SES: ReadonlyArray<readonly [number, number]> = [[94, 186], [128, 167], [150, 167], [173, 167]];
 function engineSounds(lab: string, seed: number, scene: "on" | "off"): Array<readonly [number, number]> {
-  const dir = mkdtempSync(join(tmpdir(), "mtr1-"));
-  try {
-    const out = join(dir, "eng.json");
-    execFileSync("node", ["--experimental-strip-types", "--no-warnings", "tools/integration/b4mEngine.ts", lab, out, "--scene", scene],
-      { stdio: "ignore", env: { ...process.env, ENGINE_RNG_SEED: String(seed) } });
-    const { sounds } = JSON.parse(readFileSync(out, "utf8")) as { sounds: Array<[number, string, number]> };
-    return sounds.filter(([, kind, id]) => kind === "se" && id !== 5).map(([row, , id]) => [row, id] as const);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  const { sounds } = runB4mEngine(lab, seed, scene) as { sounds: Array<[number, string, number]> };
+  return sounds.filter(([, kind, id]) => kind === "se" && id !== 5).map(([row, , id]) => [row, id] as const);
 }
 
 describe("mtr1 Metronome pause (Scene ON)", () => {
