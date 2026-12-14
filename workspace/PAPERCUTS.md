@@ -8,6 +8,24 @@ report `PAPERCUT: <what>, ~<minutes lost>` in their final message.
 Delete an entry when its underlying friction is fixed; git preserves its
 history.
 
+## Worker / supervisor friction, 2026-12-13 run
+
+- **The disk filled up mid-run (2026-12-13 ~21:35, 80 MB free):** 17 leftover census tree copies (`*/on-*/tree`, `*/off-*/tree`, ~0.9 GB each, 15 GB in all)
+  plus the 12-12 score9 step dirs (5.4 GB). It killed a census, a score9 run (45 cells DEAD) and an importer set + gate (empty logs, no rc) silently, and
+  4 round-hunt rounds (rc 11 / 14). FIXED in part: `lsd194Census.sh` now removes its trees once every requested shard is merged (`7eb5e3082`,
+  `LSD194_FINAL=0` keeps them). Check `df -h /` before long gates; archive score9 step dirs every run. Hits: 1.
+- **`importers.sh` must run under bash** (`set -o pipefail`; `sh tools/test/importers.sh` fails at once: tbd1, ~2 min) and a fixed FAIL batch stays
+  "FAIL (resumed)" until `--retry-failed` or moving the batch dir (esp1, mtr18, ldt1). Hits: 3.
+- **Foreground calls near 600 s are moved to the background by the harness** (ldt1, esp1, fcs4, fcs5, mtr18, tbd1, sps1: importer loops, catcher batches);
+  use `--budget 400` and explicit `timeout`. Hits: 7.
+- **Integration steps still outgrow their cap at the importer set** (mtr17 8 / 44, mtr18 24 / 44 batches at a 200-210 min cap): the supervisor finished both
+  from the worktree (~45 min each). Hits: 4 (with mtr14 / mtr16).
+- **Small tool gaps (one hit each):** `tools/perf/loadTime.mjs` always writes under `.integration/evidence/ldt1/` (esp2); `makeTrace.mjs` takes the out path
+  first and defaults `--max-frames 60000`, which cuts long `--battles` runs (fcs4, fcs5); `winPress.py` prints nothing by default (`--kind` defaults to
+  eot,future-sight); `lbrd.test.ts` needs a seed rescan after most Scene OFF timing changes (tbd1, ~10 min); the catcher's report does not say which engine
+  event ends a gap (fcs4); `labCompare` cannot compare the ROM RNG cursor with the engine's battle RNG (prs1); Powder Snow-like bodies need computed SE rows
+  (pic-Y dependent length, mtr18); the live displayed field carries no weather (mtr18; wbl1 threads it).
+
 ## Worker / supervisor friction, 2026-12-12 run
 
 - **An expired OAuth session stopped the 12-11 run at ~21:31 with no wind-down** ("Failed to authenticate: OAuth session expired"); the supervisor and both
