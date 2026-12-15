@@ -904,6 +904,7 @@ import { waterSportAtRow, type WaterSportOrb } from "./waterSport.ts";
 import { weatherBallAtAge, type WeatherBallKind, type WeatherBallState } from "./weatherBall.ts";
 import { aeroblastAtAge, type AeroblastState } from "./aeroblast.ts";
 import { leechLifeAtAge, type LeechLifeState } from "./leechLife.ts";
+import { skullBashAtAge, type SkullBashState } from "./skullBash.ts";
 import { frenzyPlantAtAge, type FrenzyPlantState } from "./frenzyPlant.ts";
 import { hydroCannonAtAge, type HydroCannonState } from "./hydroCannon.ts";
 import { blastBurnAtAge, type BlastBurnState } from "./blastBurn.ts";
@@ -4714,6 +4715,14 @@ export interface SceneOnWeatherBallConfig {
   readonly weatherKind: WeatherBallKind;
 }
 
+/** mtr17: SkullBash (130), a METRONOME-only body made live. */
+export interface SceneOnSkullBashConfig {
+  readonly move: "SKULL_BASH";
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+  readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+}
+
 /** mtr6: Vine Whip (22), a METRONOME-only body made live. */
 export interface SceneOnVineWhipConfig {
   readonly move: "VINE_WHIP";
@@ -5154,6 +5163,7 @@ export type SceneOnMoveConfig =
   | SceneOnWeatherBallConfig
   | SceneOnAeroblastConfig
   | SceneOnLeechLifeConfig
+  | SceneOnSkullBashConfig
   | SceneOnFrenzyPlantConfig
   | SceneOnHydroCannonConfig
   | SceneOnBlastBurnConfig
@@ -6926,6 +6936,17 @@ export function sceneOnWeatherBallView(state: SceneOnMovePresentationState): Sce
   return { age: state.age, weather: state.config.weather, weatherKind: state.config.weatherKind, spritePoint: state.config.spritePoint, targetPoint: state.config.targetPoint, attacker: state.config.attacker, target: state.config.target, ...weatherBallAtAge(state.age, state.config.spritePoint, state.config.targetPoint, state.config.attacker.geometry.side === "player" ? 1 : -1, state.config.weatherKind, state.config.target.geometry.battlePositionCenter) };
 }
 
+export interface SceneOnSkullBashView extends SkullBashState {
+  readonly age: number;
+  readonly attacker: SceneOnPresentationBattler;
+  readonly target: SceneOnPresentationBattler;
+}
+
+export function sceneOnSkullBashView(state: SceneOnMovePresentationState): SceneOnSkullBashView {
+  if (state.config.move !== "SKULL_BASH") throw new Error(`expected SKULL_BASH presentation, got ${state.config.move}`);
+  return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...skullBashAtAge(state.age, state.config.attacker.geometry.side) };
+}
+
 export interface SceneOnVineWhipView extends VineWhipState {
   readonly age: number;
   readonly attacker: SceneOnPresentationBattler;
@@ -7892,6 +7913,7 @@ export function createSceneOnMovePresentation<
   | SceneOnWeatherBallConfig
   | SceneOnAeroblastConfig
   | SceneOnLeechLifeConfig
+  | SceneOnSkullBashConfig
   | SceneOnFrenzyPlantConfig
   | SceneOnHydroCannonConfig
   | SceneOnBlastBurnConfig

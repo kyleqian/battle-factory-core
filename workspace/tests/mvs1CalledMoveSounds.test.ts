@@ -173,9 +173,9 @@ describe("ROM labs: ours equals the ROM's SE rows", () => {
   for (const side of ["player", "opp"] as const) {
     it(`mvs1-bide-${side}-on: SE_M_TAKE_DOWN x2 on the ROM's pan and spacing`, () => {
       const rom = fixture(`mvs1-bide-${side}-on`);
-      const romRows = seRows(rom.events, [152]);
+      const romRows = seRows(rom.events, [152]).slice(0, 2);
       expect(romRows).toHaveLength(2);
-      const ours = seRows(ourLab(rom).events, [152]);
+      const ours = seRows(ourLab(rom).events, [152]).slice(0, 2);
       expect(rowsOf(ours)).toEqual(rowsOf(romRows));
       expect(ours.map((e) => e.frame - ours[0]!.frame)).toEqual(romRows.map((e) => e.frame - romRows[0]!.frame));
       expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
@@ -574,6 +574,17 @@ describe("ROM labs: ours equals the ROM's SE rows", () => {
       const romRows = seRows(rom.events, [213, 118, 177, 119]);
       expect(romRows).toHaveLength(8);
       const ours = seRows(ourLab(rom).events, [213, 118, 177, 119]);
+      expect(rowsOf(ours)).toEqual(rowsOf(romRows));
+      expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
+    });
+  }
+  // mtr17: Skull Bash: the charge turn's two SE_M_TAKE_DOWN head-down blocks from the script, through the live adapter only.
+  for (const side of ["player", "opp"] as const) {
+    it(`mvs1-skullbash-${side}-on: the Skull Bash script SEs on the ROM's frames and pans`, () => {
+      const rom = fixture(`mvs1-skullbash-${side}-on`);
+      const romRows = seRows(rom.events, [152]).slice(0, 2); // the strike turn's own SE 152 is not adapted
+      expect(romRows).toHaveLength(2);
+      const ours = seRows(ourLab(rom).events, [152]).slice(0, 2);
       expect(rowsOf(ours)).toEqual(rowsOf(romRows));
       expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
     });

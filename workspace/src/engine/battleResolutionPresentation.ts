@@ -160,7 +160,7 @@ export type BattleHpTiming = Readonly<{ minimumFrames: 28 | 0; tailFrames?: numb
  * `BattleMessageTiming`. Usually 2; a `stat` between two prints presents the
  * ROM's single-row instructions up to the next print (lsd196).
  */
-export type BattleStatTiming = Readonly<{ minimumFrames: number }>;
+export type BattleStatTiming = Readonly<{ minimumFrames: number; /** sbs1: the `stat` row after a first charging turn's box (Scene ON): the stats-change SE after it carries no used-print tick lead. */ chargeBox?: true }>;
 /**
  * 32 frames; Scene OFF: the frames to the next print (off121, `sceneOffStatusFrames`); Scene ON, when a status animation of
  * the same execution follows: the same frames (sa125 SA3, `sceneOnStatusFrames`).
@@ -5031,7 +5031,7 @@ const MTR5_SHAPE_A_MOVE_IDS: ReadonlySet<number> = new Set([1, 15, 33, 40, 70, 1
 // mtr6: the Metronome-reachable hit bodies of mtr6's live adapters join the plain-hit shape-A class: Constrict 132, Scratch 10, Vine Whip 22.
 const MTR6_SHAPE_A_MOVE_IDS: ReadonlySet<number> = new Set([132, 10, 22]);
 // mtr8: the Metronome-reachable hit bodies of mtr8's live adapters join the plain-hit shape-A class: Arm Thrust 292, Vital Throw 233; mtr12: Rage 99, Fury Attack 31, Wing Attack 17, Icicle Spear 333; mtr13: Thundershock 84.
-const MTR8_SHAPE_A_MOVE_IDS: ReadonlySet<number> = new Set([292, 233, 99, 31, 17, 333, 84, 274, 286, 354, 170, 268, 199, 221, 307, 308, 338, 141, 177, 344, 181, 311]);
+const MTR8_SHAPE_A_MOVE_IDS: ReadonlySet<number> = new Set([292, 233, 99, 31, 17, 333, 84, 274, 286, 354, 170, 268, 199, 221, 307, 308, 338, 141, 177, 344, 181, 311, 130]);
 /**
  * msc1: the shape-A multi-hit bodies (every hit) move their audible SEs with the presented lead: the table clock (calibrated on a 7-row lead) is shifted by `lead - 6`, so the SE is
  * emitted 1 tick after its stamped ROM row, as the hit / effectiveness SE is (`MHS1_BODY_SOUND_TICK_LEAD`, `USED_MOVE_SOUND_LEAD`). Before, the stamp alone carried the `lead - 7` and play heard
@@ -6920,6 +6920,13 @@ export const LEECH_SEED_DRAIN_SEEDED_HP_TIMING = Object.freeze({ minimumFrames: 
 const LEECH_SEED_DRAIN_RECEIVER_HP_TIMING = Object.freeze({ minimumFrames: 0, tailFrames: HP_PRINT_TAIL_FRAMES } as const);
 const STAT_TIMING = Object.freeze({ minimumFrames: 2 } as const);
 /**
+ * sbs1 (Scene ON; ROM labs mtr17-skullbash-next-{player,opp}-on): Skull Bash's Defense boost after its charge box. The stats animation's A0 is 5 rows after the script reaches
+ * setgraphicalstatchangevalues (the generic stat row is 2 and the stats-change command starts on A0 + 1 with its SE on age 3): the `stat` row is 3 (the box's typed rows run 1 short
+ * of the ROM's), and the print after the animation is the ROM's A1 + 3 only with STATS_CHANGE_AFTER_CHARGE_BOX_HOLD_ROWS more rows (the generic command ends 4 earlier here).
+ */
+const CHARGE_TURN_STAT_ON_TIMING = Object.freeze({ minimumFrames: 3, chargeBox: true as const });
+const STATS_CHANGE_AFTER_CHARGE_BOX_HOLD_ROWS = 4;
+/**
  * chg1: Skull Bash's Defense boost after its charge box (Scene OFF): STATS_CHANGE's `playanimation` executes on row A, the box's
  * print on row P with its waitmessage's 64 rows after it; the animation's first drawn frame is A - P - 63 frames after the held box (fitted on
  * the Skull Bash lab, 7 frames; the generic 2-frame stat command is 5 short: setstatchanger .. playanimation).
@@ -6928,12 +6935,13 @@ function chargeTurnStatTiming(
   events: readonly BattleKernelSemanticEvent[],
   index: number,
   beforeRules: BattleScriptRulesContext,
-): Readonly<{ minimumFrames: number }> | null {
-  if ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0) return null;
+): BattleStatTiming | null {
+  const sceneOn = (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0;
   const box = events[index - 1];
   const animation = events[index + 1];
   if (box === undefined || animation === undefined || box.payload.kind !== "message" || box.provenance?.sourceLabel !== CHARGE_TURN_SCRIPT) return null;
   if (animation.payload.kind !== "animation" || animation.payload.animationId !== "STATS_CHANGE") return null;
+  if (sceneOn) return CHARGE_TURN_STAT_ON_TIMING;
   const printExecution = box.provenance?.instructionExecution;
   const animationExecution = animation.provenance?.instructionExecution;
   if (printExecution === undefined || animationExecution === undefined) return null;
@@ -10553,7 +10561,7 @@ export function projectBattleResolutionCommands(
                 if (payload.messageId === "STRINGID_THEWALLSHATTERED") {
                   return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + BRICK_BREAK_WALL_PRINT_TAIL_ROWS });
                 }
-                if (actionSnapshot?.attacker === 0 && playerChargePrintAfterModelledAction(events, index, beforeRules, actionSnapshot) && !nextMessageIsDamagingWeatherTick(events, index) && !nextMessageIsStatusTick(events, index)) {
+                if (actionSnapshot?.attacker === 0 && playerChargePrintAfterModelledAction(events, index, beforeRules, actionSnapshot) && chargeTurnStatTiming(events, index + 1, beforeRules)?.chargeBox !== true && !nextMessageIsDamagingWeatherTick(events, index) && !nextMessageIsStatusTick(events, index)) {
                   return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + CHARGE_TURN_PLAYER_AFTER_ACTION_HOLD_ROWS + (nextMessageIsWrapTick(events, index) ? 0 : chargeAfterActionOpenerShortfall(events, index)) });
                 }
                 if ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0) {
@@ -10672,11 +10680,12 @@ export function projectBattleResolutionCommands(
         const satkDown2Crit = satkDown2AfterCritMessage(events, index);
         const resultLead = afterResult ? ALL_STATS_UP_AFTER_RESULT_MESSAGE_EXEC_ROWS - execLead : satkDown2 ? SATK_DOWN2_AFTER_RESULT_SE_ROWS : satkDown2Crit ? SATK_DOWN2_AFTER_CRIT_ROWS : 0;
         const seGate = sgs134RequestSeGate(events, index, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0) + resultLead;
+        const afterChargeBox = chargeTurnStatTiming(events, index - 1, beforeRules)?.chargeBox === true;
         statsChanges.push({
           at: commands.length, battler: singlesBattler(payload.battler ?? -1, "stats change"), sequence: event.sequence,
           argument: params.animArg, frames: seGate + statsChangeSpan(params).addedRows, seGate,
           extraHold: afterResult ? ALL_STATS_UP_PRINT_EXTRA_HOLD_ROWS + execLead : satkDown2 ? SATK_DOWN2_AFTER_RESULT_PRINT_ROWS - SATK_DOWN2_AFTER_RESULT_SE_ROWS
-            : event.provenance?.sourceLabel === "BattleScript_StatDown" ? ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 ? STAT_DOWN_SECONDARY_PRINT_HOLD_ROWS : STAT_DOWN_SECONDARY_PRINT_HOLD_ROWS_OFF) : 0,
+            : event.provenance?.sourceLabel === "BattleScript_StatDown" ? ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 ? STAT_DOWN_SECONDARY_PRINT_HOLD_ROWS : STAT_DOWN_SECONDARY_PRINT_HOLD_ROWS_OFF) : afterChargeBox ? STATS_CHANGE_AFTER_CHARGE_BOX_HOLD_ROWS : 0,
         });
       }
       continue;
@@ -12128,6 +12137,7 @@ export function statsChangeSoundLeadOf(state: BattleResolutionPresentationState)
   if (sceneOffOf(state)) return lead;
   const commands = state.segments[state.segmentIndex]?.commands ?? [];
   const previous = commands[state.commandIndex - 1];
+  if (current?.type === "stats-change" && previous?.type === "stat" && previous.timing.chargeBox === true) return 0;
   // ofb2: a berry raise's stats-change follows the held-item animation (the `stat` row between): the held-item animation's own lead, not the action's used-print lead.
   if (commands[state.commandIndex]?.type === "stats-change" && isBerryRaiseStatsChange(commands, state.commandIndex)) return state.usedMoveScriptSoundLead ?? 0;
   if (commands[state.commandIndex]?.type !== "stats-change" || previous?.type !== "move-animation" || previous.animation === undefined
@@ -12140,9 +12150,35 @@ export function statsChangeSoundLeadOf(state: BattleResolutionPresentationState)
  */
 export function usedMoveHitSoundLeadOf(state: BattleResolutionPresentationState): number {
   if (state.usedMoveSoundLead !== undefined) return state.usedMoveSoundLead;
-  if (sceneOffOf(state) || state.segmentIndex !== 0 || !(turnOpensWithAsleepPrint(state) || turnOpensWithLoafingPrint(state))) return 0;
+  if (sceneOffOf(state) || state.segmentIndex !== 0) return 0;
+  if (turnOpensWithSkullBashCharge(state)) return laterActionAfterSkullBashCharge(state) ? USED_MOVE_SOUND_LEAD : 0;
+  if (!(turnOpensWithAsleepPrint(state) || turnOpensWithLoafingPrint(state))) return 0;
   const command = state.segments[0]?.commands[state.commandIndex];
   return command !== undefined && "eventSequence" in command && laterActionAfterUnprintedBody(state) ? USED_MOVE_SOUND_LEAD : 0;
+}
+const MOVE_SKULL_BASH_ID = 130;
+/**
+ * sbs1 (Scene ON; ROM labs mtr17-skullbash-next-{player,opp}-on): a turn that opens with Skull Bash's charge box has no used print, so no turn-level lead; the foe's Tackle after it hits
+ * on the ROM's used-print rhythm (SE 13 29 rows after SE 139, engine 30 without the one-tick hit lead). Dig-class charge turns keep their measured rows (no lead).
+ */
+function turnOpensWithSkullBashCharge(state: BattleResolutionPresentationState): boolean {
+  if (state.sourceDecision?.kind !== "use-move") return false;
+  const events = state.segments[0]?.events;
+  const first = events?.find((event) => event.payload.kind !== "set-battler-pp-data");
+  if (events === undefined || first === undefined || first.payload.kind !== "message" || first.payload.messageId !== "STRINGID_EMPTYSTRING3" || first.provenance?.sourceLabel !== CHARGE_TURN_SCRIPT) return false;
+  const animation = events.find((event) => event.payload.kind === "animation" && event.payload.animationId === "MOVE_ANIMATION");
+  return animation !== undefined && animation.payload.kind === "animation" && battleMoveAnimationRequest(singlesBattler(animation.payload.battler ?? -1, "charge turn"), animation.payload.target, animation.payload.arguments).moveId === MOVE_SKULL_BASH_ID;
+}
+function laterActionAfterSkullBashCharge(state: BattleResolutionPresentationState): boolean {
+  const segment = state.segments[0];
+  const command = segment?.commands[state.commandIndex];
+  if (segment === undefined || command === undefined || !("eventSequence" in command)) return false;
+  const at = segment.events.findIndex((event) => event.sequence === command.eventSequence);
+  for (let i = at - 1; i >= 0; i -= 1) {
+    const payload = segment.events[i]!.payload;
+    if (payload.kind === "message" && payload.messageId === "STRINGID_USEDMOVE") return true;
+  }
+  return false;
 }
 // ceh1 (Scene ON; ROM labs dtm1-rockslide-confendfirst-s3-on, ceh1-{eq,cr,ib,bs}-confendfirst-s*-on): a turn whose first action opens with BattleScript_MoveUsedIsConfusedNoMore keeps no used-print sound lead
 // (`usedMovePrintU` unset), but the body's SEs still run the plain 7 - L clock of every other turn: Rock Slide, Crunch, Ice Beam, Body Slam +2 late, Earthquake (L 11) 3 early without it, exact with it.

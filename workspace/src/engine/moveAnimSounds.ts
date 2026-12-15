@@ -2,7 +2,7 @@
 // animation, at the frame the decoded script command executes. Write-only presentation (src/audio/soundEvents.ts): reads the resolution
 // presentation, never changes it. Data: src/data/gen/anim-sound-timing.json (tools/extract/extract-anim-sound-timing.ts). docs/aud242-move-anim-sounds.md.
 import { TURN_TRAP_SCRIPT_LABEL, turnTrapBranchOf, type TurnTrapBranch } from "./turnTrapBranch.ts";
-import { animSoundPan, animSoundPan2, emitSound, type AnimPanContext } from "../audio/soundEvents.ts";
+import { animSoundPan, animSoundPan2, emitSound, getSoundTickLead, setSoundTickLead, type AnimPanContext } from "../audio/soundEvents.ts";
 import { moveAnimOpRows, timing, variantOf, type OpRow, type TimedOp, type VariantInputs } from "./animSoundOps.ts";
 export { moveAnimOpRows, variantOf, type OpRow, type TimedOp, type VariantInputs };
 import { scheduleAfter, CRY_MODE_ECHO_END, CRY_MODE_ECHO_START, CRY_MODE_GROWL_1, CRY_MODE_GROWL_2, CRY_MODE_HIGH_PITCH, CRY_MODE_ROAR_1, CRY_MODE_ROAR_2, playAnimTaskCry, scheduleAnimTaskBgmRestore, stopAnimTaskCry } from "./screenSounds.ts";
@@ -15,6 +15,7 @@ import { ITEM_STEAL_SE_ROWS, bodyCLeadRuleApplies, bodyStatusTailRuleApplies, FO
 
 /** Body age of the script's first command (script frame 0). */
 const FIRST_COMMAND_AGE = 1;
+const CHARGE_TURN_CATCH_UP_MOVE_IDS: ReadonlySet<number> = new Set([130]);
 /** Scene ON controller lag between the script's sound call and the session tick (the ROM windows, tests/aud242aMoveAnimSounds.test.ts; same 7 as battleHitSounds SCENE_ON_LAG). */
 const AGE_TO_SOUND_ROWS = 7;
 
@@ -261,6 +262,16 @@ export function emitMoveAnimSounds(after: BattleResolutionPresentationState | nu
   const scriptRow = start === null ? genericRow : after.lifecycle.phaseElapsed - (command.timing.seGateFrames ?? 0) - start;
   const ops = variantOf(request.moveId, request.turn, request.attacker === 0 ? 0 : 1, { picY: source.picOffsetY, topY: source.topY, rolloutCounter: request.rolloutCounter, damage: request.damage, attackerElevation: source.attackerElevation, attackerHpQuarter: source.attackerHpQuarter, powderSnowLast: source.powderSnowLast, weatherBallBlend: source.weatherBallBlend, weatherBallKind: source.weatherBallKind });
   emitQuietBgmRows(request.moveId, source.singBodyRows, scriptRow, frontierBrain);
+  // sbs1: Skull Bash's charge-turn command starts on script row > 0 (the charge box carries the rows to A0), so the ops before that row play on this first presented tick, stamped as many ticks earlier as the ROM ran them.
+  if (CHARGE_TURN_CATCH_UP_MOVE_IDS.has(request.moveId) && after.lifecycle.phaseElapsed === 0 && scriptRow > 0) {
+    for (const op of ops) {
+      if (op.frame < 0 || op.frame >= scriptRow) continue;
+      const lead = getSoundTickLead();
+      setSoundTickLead(lead + scriptRow - op.frame);
+      emitOpsAt([op], context, op.frame);
+      setSoundTickLead(lead);
+    }
+  }
   emitOpsAt(ops, context, scriptRow);
   if (scriptRow === 0) scheduleMoveAnimationTail(ops, context, lastAge - FIRST_COMMAND_AGE - soundLag + scriptRow - genericRow);
   emitCryTaskRows(request.moveId, source.attackerSpecies, context.attackerSide, scriptRow, frontierBrain);
