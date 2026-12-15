@@ -460,3 +460,26 @@ mtr20 acceptance (code tree `85cf8fac4`, src identical to the docs snapshot `c50
 
 PAPERCUT: `labCompare.sh` hides `console.error` from the engine run, so a debug line in `src/` never shows; a scratch vitest (`npx vitest run FILE --maxWorkers=1`) printing the ops is the quick way to see a body clock.
 PAPERCUT: `tar xzf` fails in this shell; `tar -xzf` works.
+
+## sbs2 (2026-12-15, integration lane, base `81622c75f`): the sbs1 T2J ON +6 explained and fixed; Skull Bash's stat chain is Skull Bash's only
+
+**Cause.** sbs1 gave the charge turn's own stat change (Skull Bash's DEFENSE up, `battle_scripts_1.s:1811-1822`) a Scene ON timing (`chargeBox`: stat row 3, SE lead 0, stats-change hold 4). The gate was "a STATS_CHANGE that follows a charge-script message", so it also caught the foe's end-of-turn Speed Boost (`BattleScript_SpeedBoostActivates`) after the player's Dig charge print. In seed 4456 res19 and seed 3431 res1 (a Ninjask / Sableye foe faster than the player's Dig) it moved SE 239 three rows earlier (towards the ROM, by accident) but also put the Speed Boost print and everything after it one row later (+4 on the print), so the window grew 9 -> 13 and 56 -> 58.
+
+**Older error under it, also fixed.** The player's charge print after a foe action keeps `CHARGE_TURN_PLAYER_AFTER_ACTION_HOLD_ROWS` (3). The ROM has no such hold when an end-turn chain follows (weather tick, poison / burn tick, already exempt); Speed Boost is the same chain (`BattleScript_SpeedBoostActivates` is the end-turn ability tick), so it now joins them (`nextMessageIsSpeedBoostTick`, in the hold condition and in `playerChargeTickHandoffRows`).
+
+**Fix** (`battleResolutionPresentation.ts`, presentation only): `chargeTurnStatTiming` returns the `chargeBox` timing only when the animation's source label is `BattleScript_EffectSkullBash`; the Speed Boost tick drops the 3-row hold. No rule, damage, RNG or event-order change; Scene OFF untouched.
+
+**Lab** `sbs2-digfoefirst-speedboost-{on,off}` (`tools/integration/sbs2/genLabs.py`; player Rattata L40 [Dig], foe Ninjask L50 [Slash], 2 turns), ROM vs engine (`--match-damage`, engine seed 21): SE 175 x5 at 260 .. 396, SE 239 at 543 and the Speed Boost print at 617, all exact with the fix. Unfixed sbs1 gave SE 239 543 (exact by accident) and print 621 (+4); the pre-sbs1 code gave 546 / 620 (+3). Tier-1: `tests/sbs2DigSpeedBoostAfterFoe.test.ts` (fails on the committed pre-fix source, passes with the fix).
+
+**Windows** (engine replay, `aud249Rescore.sh`): seed 4456 res19 9 (tbd6) / 13 (sbs1) -> 6; seed 3431 res1 56 / 58 -> 53; first-row SE 239 offset +5 / +4 (tbd6) -> +2 / +1. Residual +2 / +1: the ROM's SE 175 -> SE 239 gap varies by window (147 in the lab, 148 and 146 in the two real ones) while the engine's is 147 / 150 / 148; not explained, left.
+
+**Latent, not touched.** The Scene OFF path has the same loose "after a charge message" shape for stat timing; Scene OFF is +0 everywhere and no OFF corpus reaches it, so it was left.
+
+**score9** (`sbs2 both --tree <worktree>`, commit `586c16949`) vs `tbd6`: 46 of 46 cells, 0 missing / 0 extra, every cell +0 mass / +0 exact except T2J ON -6 mass (2,217 -> 2,211); no corpus that reaches Skull Bash moved. Scene OFF +0 in every cell. Tuning sums (no T2P, no T2H): ON 8,723 (+0), OFF 1,454 (+0); with every tuning corpus ON 37,378 vs 37,384 (-6). T2H not scored.
+
+**Checks.** `npm run typecheck` exit 0 (586c16949); Tier-1 set (chg4 / chg5 / dgt1 / mix3 / mtr17 / mvs1 / sbr2 / sbs1 / tbd1-6 / liveShadowRows / liveStatusImplementedCount + the new test) 24 files, 356 tests; importers for `battleResolutionPresentation.ts`: 965 files in 39 batches, 0 failed; `npm run test:gate` 361 files, 2,851 tests, exit 0.
+
+PAPERCUT: `labCompare.sh` hides the engine's `console.error` and a damage mismatch only shows as a "DAMAGE differs" warning; `--match-damage` finds the engine seed (21 here).
+PAPERCUT: engine-only replay (`tools/audio/aud249Rescore.sh FROM TO SEED on`, ~9 s a seed) is the fast way to iterate on a score9 window; a full `score9 both` is ~80 minutes.
+PAPERCUT: `exec`-ing another lab generator (`genLabs.py`) fails with `NameError: __file__`; load its helpers by splitting the source at its `for n, d in labs.items():` loop and exec with `__file__` set.
+PAPERCUT: `workspace/.integration` does not exist in a fresh worktree; the evidence / corpora paths need a symlink to the main checkout's `workspace/.integration` (removed again before finishing).
