@@ -1,8 +1,10 @@
 import { GBA_SINE_TABLE_256 } from "../engine/battleMenu.ts";
+import { LruMemo, numberKey } from "./memoKey.ts";
 import {
   createSpriteOrderState,
   sortSpriteOrder,
   spriteOwnersBackToFront,
+  type SpriteOrderState,
 } from "./spriteOrder.ts";
 
 export type RolloutCounter = 1 | 2 | 3 | 4 | 5;
@@ -297,7 +299,20 @@ function particlePosition(
   };
 }
 
+// The slot map is a pure function of (counter, integer age); the cached Map is only ever read.
+const PARTICLE_SLOT_MEMO_LIMIT = 1024;
+const particleSlotMemo = new LruMemo<ReadonlyMap<number, number>>(PARTICLE_SLOT_MEMO_LIMIT);
+
 function particleSlotsAtAge(
+  counter: RolloutCounter,
+  age: number,
+): ReadonlyMap<number, number> {
+  if (!Number.isInteger(age)) return computeParticleSlotsAtAge(counter, age);
+  const key = `${counter}:${age}`;
+  return particleSlotMemo.get(key) ?? particleSlotMemo.set(key, computeParticleSlotsAtAge(counter, age));
+}
+
+function computeParticleSlotsAtAge(
   counter: RolloutCounter,
   age: number,
 ): ReadonlyMap<number, number> {
@@ -362,6 +377,60 @@ function particleAtAge(
   return rows.sort((left, right) => left.slot - right.slot);
 }
 
+interface RolloutPainterTrack {
+  order: SpriteOrderState;
+  /** `byAge[k]` is the painter-order output at source age k. */
+  readonly byAge: (readonly RolloutParticle[])[];
+}
+
+const ROLLOUT_PAINTER_TRACK_LIMIT = 16;
+/** Ages past this are folded on a throwaway track, so a stray huge age cannot grow a cached one. */
+const ROLLOUT_PAINTER_CACHED_AGES = 512;
+// The painter order at age N is a pure fold over the source ages 0..N of (counter, attackerStart, targetEnd): the only geometry
+// fields particleAtAge reads. A fractional age folds the same ticks (every schedule entry is an integer), so it reads floor(age).
+const rolloutPainterTracks = new LruMemo<RolloutPainterTrack>(ROLLOUT_PAINTER_TRACK_LIMIT);
+
+function newRolloutPainterTrack(): RolloutPainterTrack {
+  return {
+    order: createSpriteOrderState(
+      PARTICLE_SLOT_POOL,
+      ROLLOUT_SPRITE_ORDER_SEED.filter((slot) => PARTICLE_SLOT_POOL.includes(slot)),
+    ),
+    byAge: [],
+  };
+}
+
+function extendRolloutPainterTrack(
+  track: RolloutPainterTrack,
+  counter: RolloutCounter,
+  geometry: RolloutGeometry,
+  lastAge: number,
+): void {
+  for (let sourceAge = track.byAge.length; sourceAge <= lastAge; sourceAge += 1) {
+    const current = particleAtAge(counter, sourceAge, geometry);
+    const creationBySlot = particleSlotsAtAge(counter, sourceAge);
+    track.order = sortSpriteOrder({
+      ...track.order,
+      occupants: current.map((particle) => ({
+        owner: creationBySlot.get(particle.slot)!,
+        slot: particle.slot,
+        priority: 2,
+        subpriority: particle.subpriority,
+        oamY: particle.y + particle.y2 - (particle.template === "gRolloutMudSpriteTemplate" ? 4 : 16),
+      })),
+    });
+    const byOwner = new Map(current.map((particle) => [creationBySlot.get(particle.slot)!, particle] as const));
+    track.byAge.push(spriteOwnersBackToFront(track.order).flatMap((owner) => {
+      const particle = byOwner.get(owner);
+      return particle === undefined ? [] : [particle];
+    }));
+  }
+}
+
+function cloneRolloutParticle(particle: RolloutParticle): RolloutParticle {
+  return { ...particle, data: [...particle.data] };
+}
+
 /** Back-to-front output of the source's persistent stable `SortSprites`
  * pass. Owner identity is the source creation index rather than the reused
  * allocator slot, so a destroyed particle cannot donate its stable order to
@@ -371,40 +440,19 @@ export function rolloutParticlesInPainterOrderAtAge(
   counter: RolloutCounter,
   geometry: RolloutGeometry,
 ): readonly RolloutParticle[] {
-  let order = createSpriteOrderState(
-    PARTICLE_SLOT_POOL,
-    ROLLOUT_SPRITE_ORDER_SEED.filter((slot) => PARTICLE_SLOT_POOL.includes(slot)),
-  );
-  let current: readonly RolloutParticle[] = [];
-  for (let sourceAge = 0; sourceAge <= age; sourceAge += 1) {
-    current = particleAtAge(counter, sourceAge, geometry);
-    const creationBySlot = new Map(
-      [...particleSlotsAtAge(counter, sourceAge)].map(([slot, creationIndex]) => [
-        slot,
-        creationIndex,
-      ] as const),
-    );
-    order = sortSpriteOrder({
-      ...order,
-      occupants: current.map((particle) => ({
-        owner: creationBySlot.get(particle.slot)!,
-        slot: particle.slot,
-        priority: 2,
-        subpriority: particle.subpriority,
-        oamY: particle.y + particle.y2 - (particle.template === "gRolloutMudSpriteTemplate" ? 4 : 16),
-      })),
-    });
+  if (!(age >= 0)) return [];
+  const lastAge = Math.floor(age);
+  let track: RolloutPainterTrack;
+  if (lastAge > ROLLOUT_PAINTER_CACHED_AGES) {
+    track = newRolloutPainterTrack();
+  } else {
+    const key = `${counter}|${numberKey([
+      geometry.attackerStart.x, geometry.attackerStart.y, geometry.targetEnd.x, geometry.targetEnd.y,
+    ])}`;
+    track = rolloutPainterTracks.get(key) ?? rolloutPainterTracks.set(key, newRolloutPainterTrack());
   }
-  const byOwner = new Map(
-    current.map((particle) => [
-      particleSlotsAtAge(counter, age).get(particle.slot)!,
-      particle,
-    ] as const),
-  );
-  return spriteOwnersBackToFront(order).flatMap((owner) => {
-    const particle = byOwner.get(owner);
-    return particle === undefined ? [] : [particle];
-  });
+  extendRolloutPainterTrack(track, counter, geometry, lastAge);
+  return track.byAge[lastAge]!.map(cloneRolloutParticle);
 }
 
 function taskInitialData(counter: RolloutCounter, geometry: RolloutGeometry): number[] {
