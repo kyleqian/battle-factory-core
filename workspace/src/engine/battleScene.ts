@@ -3783,28 +3783,8 @@ function staticBgPixel(mapX: number, mapY: number, paletteOverride?: RgbColor[][
   return (paletteOverride ?? battleBg.palette)[entry.palette]?.[idx] ?? null;
 }
 
-/** BG1's own period: `entrySlide`'s `gBattleBgTemplates[1].screenSize = 2` (`BGCNT_TXT256x512`, vertically-stacked blocks) - genuinely 256px wide, unlike BG3's `static` above (`screenSize = 1`, 512px). `entrySlide`'s own JSON is a single 32x32 block (one screen block, per `extract-battle-bg.ts`'s header note), so no second-block row offset is needed here. */
+/** BG1's own period: `entrySlide`'s `gBattleBgTemplates[1].screenSize = 2` (`BGCNT_TXT256x512`, vertically-stacked blocks) - genuinely 256px wide, unlike BG3's `static` above (`screenSize = 1`, 512px). `entrySlide`'s own JSON is a single 32x32 block, so no second-block row offset is needed (`drawSlideBg1Blend`). */
 const BG1_PERIOD = battleBg.entrySlide.tilemap.width * 8;
-
-/** `entrySlide` (BG1) pixel at map coords - same lookup shape as `staticBgPixel`, no vertical wrap needed since `gBattle_BG1_Y` never moves from 0 in this window (source-confirmed: `DrawBattleEntryBackground`'s Frontier branch never touches it). */
-function entrySlidePixel(mapX: number, mapY: number): RgbColor | null {
-  const tilemap = battleBg.entrySlide.tilemap;
-  const tileRow = Math.floor(mapY / 8);
-  if (tileRow < 0 || tileRow >= tilemap.height) return null;
-  const inTileY = ((mapY % 8) + 8) % 8;
-  const wrappedX = (((mapX % BG1_PERIOD) + BG1_PERIOD) % BG1_PERIOD);
-  const tileCol = Math.floor(wrappedX / 8);
-  const inTileX = wrappedX % 8;
-  const entry = tilemap.entries[tileRow * tilemap.width + tileCol];
-  if (!entry) return null;
-  const tile = battleBg.entrySlide.tileset.tiles[entry.tile];
-  if (!tile) return null;
-  const sx = entry.hFlip ? 7 - inTileX : inTileX;
-  const sy = entry.vFlip ? 7 - inTileY : inTileY;
-  const idx = tile[sy * 8 + sx]!;
-  if (idx === 0) return null;
-  return battleBg.palette[entry.palette]?.[idx] ?? null;
-}
 
 /** Trace tick `gBattle_BG1_X` starts incrementing (RAM-confirmed this session, `tools/probe/ram-probe.py` on `gBattle_BG1_X`: reads 0 through tick 1072, 8 at tick 1073, +8/tick after - matches `battle_intro.c`'s unconditional `gBattle_BG1_X += 8` in `BattleIntroSlide3`, task first alive this tick per module doc). */
 const BG1_X_START_TICK = 1073;
@@ -13908,6 +13888,84 @@ function drawSettledScene(
  */
 
 
+/** `entrySlidePixel(x + shift, y)` blended over `tgt2` (or `tgt2` raw where BG1 is transparent) for rows `win.top..win.bottom`, with the asset lookups hoisted out of the pixel loop (integer shifts look the tile up once per 8-pixel run). */
+function drawSlideBg1Blend(
+  fb: Uint8Array,
+  tgt2: Uint8Array,
+  win: { top: number; bottom: number },
+  shift: number,
+  eva: number,
+  evb: number,
+): void {
+  const slide = battleBg.entrySlide;
+  const tilemap = slide.tilemap;
+  const entries = tilemap.entries;
+  const mapWidth = tilemap.width;
+  const mapHeight = tilemap.height;
+  const tiles = slide.tileset.tiles;
+  const palettes = battleBg.palette;
+  const integerShift = Number.isInteger(shift);
+  const put = (o: number, c: RgbColor | null | undefined): void => {
+    if (c) {
+      fb[o] = blendChannel(c.r, tgt2[o]!, eva, evb);
+      fb[o + 1] = blendChannel(c.g, tgt2[o + 1]!, eva, evb);
+      fb[o + 2] = blendChannel(c.b, tgt2[o + 2]!, eva, evb);
+      fb[o + 3] = 255;
+    } else if (tgt2[o + 3] !== 0) {
+      fb[o] = tgt2[o]!;
+      fb[o + 1] = tgt2[o + 1]!;
+      fb[o + 2] = tgt2[o + 2]!;
+      fb[o + 3] = 255;
+    }
+  };
+  for (let y = win.top; y < win.bottom; y += 1) {
+    const tileRow = Math.floor(y / 8);
+    const rowInRange = tileRow >= 0 && tileRow < mapHeight;
+    const inTileY = ((y % 8) + 8) % 8;
+    if (integerShift && Number.isInteger(y)) {
+      let wrappedX = (((shift % BG1_PERIOD) + BG1_PERIOD) % BG1_PERIOD);
+      for (let x = 0; x < 240;) {
+        const inTileX = wrappedX & 7;
+        const run = Math.min(8 - inTileX, 240 - x);
+        const entry = rowInRange ? entries[tileRow * mapWidth + (wrappedX >> 3)] : undefined;
+        const tile = entry ? tiles[entry.tile] : undefined;
+        if (entry && tile) {
+          const row = palettes[entry.palette];
+          const rowOffset = (entry.vFlip ? 7 - inTileY : inTileY) * 8;
+          const hFlip = entry.hFlip;
+          for (let k = 0; k < run; k += 1) {
+            const idx = tile[rowOffset + (hFlip ? 7 - (inTileX + k) : inTileX + k)]!;
+            put((y * 240 + x + k) * 4, idx === 0 ? null : row?.[idx]);
+          }
+        } else {
+          for (let k = 0; k < run; k += 1) put((y * 240 + x + k) * 4, null);
+        }
+        x += run;
+        wrappedX += run;
+        if (wrappedX === BG1_PERIOD) wrappedX = 0;
+      }
+      continue;
+    }
+    for (let x = 0; x < 240; x += 1) {
+      const o = (y * 240 + x) * 4;
+      if (!rowInRange) {
+        put(o, null);
+        continue;
+      }
+      const wrappedX = ((((x + shift) % BG1_PERIOD) + BG1_PERIOD) % BG1_PERIOD);
+      const entry = entries[tileRow * mapWidth + Math.floor(wrappedX / 8)];
+      const tile = entry ? tiles[entry.tile] : undefined;
+      if (!entry || !tile) {
+        put(o, null);
+        continue;
+      }
+      const inTileX = wrappedX % 8;
+      const idx = tile[(entry.vFlip ? 7 - inTileY : inTileY) * 8 + (entry.hFlip ? 7 - inTileX : inTileX)]!;
+      put(o, idx === 0 ? null : palettes[entry.palette]?.[idx]);
+    }
+  }
+}
+
 /**
  * Render of the BattleIntroSlide3 reveal, ticks
  * FIRST_VISIBLE_TICK..SLIDE_END_TICK-1. RAM/source-confirmed compositing
@@ -13963,34 +14021,13 @@ function drawSlideScene(
   // (priority 2, in front of BG3) drawn raw on top wherever opaque - see
   // module doc above.
   const tgt2 = new Uint8Array(240 * 160 * 4);
-  for (let y = win.top; y < win.bottom; y += 1) {
-    const shift = y < 80 ? shiftTop(t) : shiftBottom(t);
-    for (let x = 0; x < 240; x += 1) {
-      const c = staticBgPixel(x + shift, y);
-      if (c) setPixel(tgt2, x, y, c);
-    }
-  }
+  drawStaticBgShiftedXRows(tgt2, shiftTop(t), undefined, win.top, Math.min(win.bottom, 80));
+  drawStaticBgShiftedXRows(tgt2, shiftBottom(t), undefined, Math.max(win.top, 80), win.bottom);
   drawSpriteSheetWindowed(tgt2, trainer.tileset, trainer.palette, OPPONENT_CORNER.x - objShift, OPPONENT_CORNER.y, win);
   drawSpriteSheetWindowed(tgt2, brendanSettledTileset, brendan.palette, PLAYER_CORNER.x + objShift, PLAYER_CORNER.y, win);
 
   // TGT1: BG1 (`entrySlide`), uniformly shifted. Blend where opaque, else raw TGT2.
-  for (let y = win.top; y < win.bottom; y += 1) {
-    for (let x = 0; x < 240; x += 1) {
-      const o = (y * 240 + x) * 4;
-      const bg1c = entrySlidePixel(x + bg1Shift, y);
-      if (bg1c) {
-        fb[o] = blendChannel(bg1c.r, tgt2[o]!, eva, evb);
-        fb[o + 1] = blendChannel(bg1c.g, tgt2[o + 1]!, eva, evb);
-        fb[o + 2] = blendChannel(bg1c.b, tgt2[o + 2]!, eva, evb);
-        fb[o + 3] = 255;
-      } else if (tgt2[o + 3] !== 0) {
-        fb[o] = tgt2[o]!;
-        fb[o + 1] = tgt2[o + 1]!;
-        fb[o + 2] = tgt2[o + 2]!;
-        fb[o + 3] = 255;
-      }
-    }
-  }
+  drawSlideBg1Blend(fb, tgt2, win, bg1Shift, eva, evb);
 
   // BG0 (window frame): not a blend target, drawn raw on top, unshifted.
   const windowTmp = new Uint8Array(240 * 160 * 4);
