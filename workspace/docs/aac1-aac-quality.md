@@ -217,3 +217,70 @@ for SEs, or ffmpeg; re-measure `leadSamples` after any encoder change, `tools/ex
 
 `.integration/evidence/aac1/`: `decodeAll.mjs` / `decodeOld.mjs` (Chromium decode), `analyze.py`, `perFile.json` (every file: lengths, lags, SNRs, segmental SNRs), `tally.py` / `tally.json` (play frequency), `report.py` / `report.json` / `tables.md`,
 `reproducibility.json`, `summary.py`, `rawse/` `rawse2/` (fresh SE recordings, two runs), `rawcry/` (20 fresh cries), `dec/` (decoded float32), `makeDoc.py` (this doc's tables).
+
+## arc1: why a fresh recording differs from the aud244a raw, and which source set to encode from (2026-12-15)
+
+**Answer.** A `soundRecorder.py` recording is not a function of the ROM sound alone. It also depends on emulator audio state that mGBA does not put in a
+savestate and that therefore survives `load_raw_state` from one recording to the next inside a process: the resampler / blip-buffer phase (`GBAAudio.clock`)
+and the last mixed sample (`lastLeft` / `lastRight`; src/gba/audio.c, vendor/mgba-src, not in the state struct). So each recording depends on **what was
+recorded before it in the same process** (order and frame count of the preceding sounds) and on the **RTC start** the bootstrap runs under. Two fresh runs
+agree because they replay the same order under the same pinned clock; aud244a differs because it ran in another order and, being pre-rtc1, under the process
+start time. I did not isolate which single variable carries the state (the source reading is "consistent with" the measurements, not proved by a patched
+emulator). Every recording is still real ROM output; there is no "wrong" one, only a different resampler phase, which is audible only on the noise channel
+(its waveform is chaotic enough that a sub-sample phase change moves every later sample) and in cries (below).
+
+**Refuted: the noise LFSR.** `ch4.lfsr` is serialised in the state and reset on the NR44 trigger, and cries (DirectSound only, no PSG) drift too.
+
+Probe: `tools/audio/recorderClockProbe.py` (boots the recorder's own `Recorder`, optionally sets `emerald_core.RTC_START`, records keys in chosen order
+after chosen histories, compares with the aud244a raw: bit-exact or best aligned SNR within +-64 samples). Evidence in `.integration/evidence/arc1/` (not in git).
+
+| Test | Result |
+|---|---|
+| Same SE after different histories in one session (7 keys: 5 SE, 2 cries; reversed order, repeat after others, 1 / 2 / 5 idle frames, 0..N extra frames before the load) | the sha changes with history; one-shots on a fresh boot with `pre` extra frames fall in two classes with a repeating pattern in `pre` (a phase effect, not noise) |
+| Replay the **old asset list in the old order** (commit 2dc772a95) under a non-pinned clock | **183 / 183 SE and 1128 / 1128 cries bit-exact vs aud244a** |
+| Same old list and order, RTC pinned to 2026-11-22 12:00 (rtc1) | 158 / 183 exact (25 SE move) |
+| Current 380-SE list (the order aac1 used), pinned clock / non-pinned clock | 72 / 183 and 81 / 183 exact |
+| Clock sweep (other dates and times) | only the pinned 2026-11-22 midday alters the old-order replay; other clocks reproduce it |
+| snd1 raws (187 tuples) regenerated under a non-11-22 clock | 183 / 187 identical (se:15:+-63, se:238:+-64 differ) |
+| Manifest fingerprint (`sounds[key]` lengthSamples / onsetSamples / peak / rms vs the old-order replay) | 181 / 183 identical, so the replay is the recording the committed Oggs were encoded from |
+| Cries, 20 species (aac1 `--only` run vs the 1128-cry aud244a run) | 10 / 20 differ by the same effect (each of 20 recordings starts from a different history than inside the full run); the old-order full run is bit-exact |
+
+**Consequence for the re-encode.** Both are real ROM output, so the choice is about consistency, not truth. The Oggs in git were encoded from the aud244a raw
+(or snd1 / snd3 raws for the later tuples), so the AAC twin must come from the same waveform or an Ogg-vs-AAC A/B differs by more than the codec.
+Source set for the Mac, in order of preference:
+
+1. Regenerate the aud244a raw bit-exactly: `soundRecorder.py` on the **old** asset list (`git show 2dc772a95:tools/audio/aud244a-asset-list.json`), old order, with the
+   RTC left at the process start time (no `RTC_START` pin; any date except 2026-11-22 midday). Verify with the manifest fingerprint (lengthSamples / onsetSamples / peak / rms of
+   `sounds[key]`: 181 / 183 match) before using it. If the raw WAVs still exist on the Mac, use those directly.
+2. For the 197 later tuples (snd1 / snd3 and these arc1 pans) use the list-order batch recipe in `docs/snd3-pan-recordings.md` section 4 under the pinned clock.
+3. Do **not** re-record `--only` subsets for a re-encode: the result depends on the subset (cries 10 / 20, SE se-200-panm33 below).
+4. If a canonical, history-free source is wanted instead, re-record **every** sound and re-encode **both** Ogg and AAC from it, one process per sound
+   (`--only KEY`, about 3 s per boot). That changes all 380 SE Oggs (82 audibly, noise-channel) and is a separate decision; not done here.
+
+**The 160 arc1 recordings** (`tools/audio/arc1-extra-se.json`, below) are one batch in list order under the pinned clock; two runs were byte-identical. A solo
+`--only` re-recording of 8 of them (every 20th row): 7 / 8 bit-identical, 1 (`se:200:-33`, noise channel) differs by 2 samples of length, 22 dB aligned SNR. So they are
+as reproducible as the aud244a set: exact within the recipe, a different noise phase outside it.
+
+## arc1: the 160 unrecorded pans
+
+The census (1600 games, 306,915 SE starts) plays 160 (id, pan) tuples with no asset: 12,093 starts, 3.9 %. They are now recorded with the existing recorder
+(`PlaySE12WithPanning`, 26758 Hz, `--kinds se`, list `tools/audio/arc1-extra-se.json`, none capped or silent) and encoded like the existing SEs (`add-audio-recordings.ts`: Vorbis -0.1,
+pinned serial) and added to `manifest.json`: 1788 sounds in 970 files.
+
+| | before | after | delta |
+|---|---|---|---|
+| Ogg SE bytes | 3,659,009 | 4,916,444 | **+1,257,435** (160 files, 7.9 KB mean) |
+| Ogg total | 10,351,721 | 11,609,156 | +1,257,435 |
+| AAC total | 10,127,867 | 10,127,867 | +0 now; about +1.0 MB when the twins exist (SE AAC / Ogg = 0.794 in the current set) |
+
+**AAC twins: pending, the Mac's step.** This host has no AAC encoder (the only ffmpeg here is Playwright's, no `aac`). The 160 Oggs are listed in `manifest.alt.pending`.
+The player does not use a pending sound in AAC format (it plays the nearest pan that has a twin, exactly as before, and the start-up prefetch skips it), so Safari
+listeners lose nothing and gain nothing until the twins exist. Ogg listeners hear the exact pan now. On the Mac:
+
+```
+FFMPEG=/path/to/ffmpeg-with-aac node --experimental-strip-types tools/extract/add-audio-recordings.ts --keys <the 160 keys of tools/audio/arc1-extra-se.json> --raw RAW
+```
+
+with `RAW` the 160 WAVs (record them with `soundRecorder.py tools/audio/arc1-extra-se.json RAW --kinds se --rate 26758` under the pinned clock; the tool refuses to continue
+if the re-encoded Ogg is not byte-identical to the committed one). It then writes the `.m4a`, measures `leadSamples`, empties `alt.pending`
+and updates the AAC totals. `tests/aud245AudioFallback.test.ts` pins "one .m4a per .ogg except the pending ones" and passes with the pending list empty.
