@@ -204,6 +204,14 @@ function blendPalette(unfaded: readonly number[], baseFaded: readonly number[], 
   });
 }
 
+/** `paletteAtAge(age, profile).faded` without building the hardware chain of the ages below it. */
+function fadedPaletteAtAge(age: number, profile: HailProfile): number[] {
+  if (age === 0) return [...profile.fadedPaletteBeforeLoad];
+  const unfaded = age < 4 ? profile.unfadedPaletteAfterHailLoad : profile.unfadedPaletteAfterCrystalLoad;
+  const baseFaded = age < 4 ? profile.fadedPaletteAfterHailLoad : profile.fadedPaletteAfterCrystalLoad;
+  return blendPalette(unfaded, baseFaded, hailBlendCoefficientAtAge(age));
+}
+
 function paletteAtAge(age: number, profile: HailProfile): HailPaletteState {
   const unfaded = age < 1
     ? profile.unfadedPaletteBeforeLoad
@@ -215,7 +223,7 @@ function paletteAtAge(age: number, profile: HailProfile): HailPaletteState {
   const hardwareCoefficient = age > 0 ? hailBlendCoefficientAtAge(age - 1) : 0;
   const hardware = age === 0
     ? [...profile.hardwarePaletteAtAge0]
-    : paletteAtAge(age - 1, profile).faded;
+    : fadedPaletteAtAge(age - 1, profile);
   return {
     selectedPalettes: HAIL_SELECTED_PALETTES,
     coefficient,
@@ -397,17 +405,19 @@ export function hailAtAge(age: number, profile: HailProfile): HailState {
   ];
   if (lengths.some((palette) => palette.length !== 512)) throw new Error("Hail palette profiles must contain 512 colors");
   if (profile.targets.length !== 10) throw new Error("Hail target table must contain ten entries");
-  const sprites = simulate(age, profile).map((sprite) => toPublic(sprite, age));
-  const priorSprites = age > 0 ? simulate(age - 1, profile).map((sprite) => toPublic(sprite, age - 1)) : [];
+  const simulated = simulate(age, profile);
+  const sprites = simulated.map((sprite) => toPublic(sprite, age));
+  const simulatedPrior = age > 0 ? simulate(age - 1, profile) : [];
+  const priorSprites = age > 0 ? simulatedPrior.map((sprite) => toPublic(sprite, age - 1)) : [];
   const softwareMatrices = Array.from({ length: 32 }, (_, index) => {
-    const sprite = simulate(age, profile).find((candidate) => candidate.matrixNum === index);
+    const sprite = simulated.find((candidate) => candidate.matrixNum === index);
     const value = sprite === undefined ? 256 : matrixAtAge(sprite, age);
     return [value, 0, 0, value] as const;
   });
   const hardwareMatrices = age === 0
     ? (profile.hardwareMatricesAtAge0 ? profile.hardwareMatricesAtAge0.map((matrix) => [...matrix] as const) : Array.from({ length: 32 }, () => NEUTRAL_MATRIX))
     : Array.from({ length: 32 }, (_, index) => {
-      const sprite = simulate(age - 1, profile).find((candidate) => candidate.matrixNum === index);
+      const sprite = simulatedPrior.find((candidate) => candidate.matrixNum === index);
       const value = sprite === undefined ? 256 : matrixAtAge(sprite, age - 1);
       return [value, 0, 0, value] as const;
     });
