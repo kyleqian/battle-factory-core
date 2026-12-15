@@ -176,3 +176,59 @@ bash tools/test/vt.sh tests/frameTimeStats.test.ts
 ```
 
 Raw run JSON (per-frame cost/tick/render/blit and state label) is under `.integration/evidence/pft2/runs/` (not committed; traces in `.../traces/`). Use `--out` / `--trace-dir` to move them.
+
+## rsp4: battle intro and the rock moves (presentation-neutral)
+
+Commits: `36f255006` (intro slide scene), `25263a561` (`drawStaticBgShiftedY`), `5d305b863` (type declaration so typecheck is green again; pft2's test had left TS7016). Only `src/engine/battleScene.ts` changed in `src/`.
+
+**Cause.** In the built lib every top-level property read of a JSON asset (`battleBg.static`, `battleBg.palette`, `battleBg.entrySlide`) goes through the `deferredJson` Proxy. The intro slide scene and `drawStaticBgShiftedY` re-read those per pixel, so the same code that costs ~1.5 ms/frame in node cost ~28 ms/frame at x4 in the browser.
+
+**Change (same pattern as rsp3).**
+- Intro slide scene: BG3 goes through the existing `drawStaticBgShiftedXRows`; BG1 blend is a new `drawSlideBg1Blend` that hoists the tilemap, tiles and palettes and walks 8-pixel runs on integer shifts, with the old per-pixel formulas as the fallback for non-integer shifts. `entrySlidePixel` is gone (unused).
+- `drawStaticBgShiftedY`: integer shifts use a packed `Uint32Array` word path (little-endian, aligned, full-size fb only); everything else runs the old loop.
+
+**Rock Tomb / Rock Slide.** Their cost was in the same Proxy-per-pixel background shift, and dropped with the `drawStaticBgShiftedY` change (commit `25263a561`; I did not separately attribute it per commit). Rock Tomb had already fallen from ~75 ms (pft2) to ~11.7 ms render at x4 on the launch HEAD (rsp3), and is now 3.7 ms; Rock Slide went 78.6 -> 4.9 ms.
+
+### Proof
+
+| Check | Result |
+|---|---|
+| Whole-run frame hashes, 12 runs x 4500 frames (scene on/off, 6 seeds), first fix | identical |
+| `drawStaticBgShiftedY` equivalence harness (old vs new, incl. fade, palette override, non-integer and negative shifts) | 3,304 cases, 0 mismatches |
+| `compare:differential`, `--base 5fa62022a`, 5 traces (sendout, s6-acceptance, sta6m-intro-both-off, sta6m-intro-both-on, battle2-turn1-rockslide) | PASS, 2,677 captures byte-identical |
+| rsp1 dump harness, 277 moves, 4 parts | byte-identical to `rsp1/after0..3.json` |
+| `npm run typecheck` | green |
+| importer set of `src/engine/battleScene.ts` | 796 files / 32 batches, 0 failed |
+| `npm run test:gate` | 361 files, 2,851 tests, all pass |
+
+### Frame time (built lib, phone viewport, CPU x4, same traces)
+
+Before = launch HEAD `5fa62022a`; after = `25263a561`. Broad set: seeds 1,2,3,4,7,8 x 4500 frames, 27,128 frames per run, median over 2 runs per side (the brief asked for 3; the 150-minute cap allowed 2).
+
+| Scene | Build | mean ms/frame | p95 | p99 | frames over 16.7 ms | over-budget time |
+|---|---|---|---|---|---|---|
+| ON | before | 8.59 | 25.55 | 119.2 | 1816 (6.70 %) | 88,954 ms |
+| ON | after | 5.11 | 11.65 | 30.6 | 855 (3.15 %) | 12,501 ms |
+| OFF | before | 7.07 | 25.55 | 112.7 | 1582 (5.83 %) | 81,771 ms |
+| OFF | after | 4.15 | 8.70 | 30.6 | 713 (2.63 %) | 12,485 ms |
+
+Per state (ms/frame is render+rest+tick+blit, render alone in parentheses):
+
+| State | Scene | before | after | frames over 16.7 ms before -> after |
+|---|---|---|---|---|
+| battle:intro | ON | 30.04 (29.46) | 4.24 (3.72) | 878 -> 8 |
+| battle:intro | OFF | 29.02 (28.49) | 3.87 (3.36) | 866 -> 5 |
+| move ROCK TOMB (317), seed 2 ON | ON | 13.03 (11.66) | 4.78 (3.73) | 34 -> 1 |
+| move ROCK SLIDE (157), seeds 23,19,42 x 6000, 1 run | ON | 79.88 (78.57) | 6.13 (4.86) | 150 -> 2 |
+| battle:command | ON | 8.74 | 8.61 | 404 -> 402 |
+| battle:command | OFF | 7.55 | 7.68 | 501 -> 498 |
+
+What is left over 16.7 ms is no longer the intro: the remaining over-budget time after the change is `battle:command` (~4.7 s of 12.5 s ON), `room` (~3.8 s), `cmd:message` (a single ~490 ms outlier plus a long tail), `phase:forced-party-handoff`, `cmd:party-summary`, and the wind/dig moves (SILVER WIND 318, ICY WIND 196, DIG 91, 12-14 ms/frame, unchanged). `battle:command` at ~8 ms/frame is the next target. The remaining ranking in "Ranked remaining targets" above still applies with battle:intro, ROCK TOMB and ROCK SLIDE removed.
+
+### Not done
+
+- `battle:command`, `room` and the wind moves were not touched (out of scope for rsp4; none was changed, so nothing is claimed for them).
+- The BG0 window-frame pass of the slide scene was left as is: it was not part of the profile and I did not want to risk it without a proof for it.
+- Browser render numbers are x4 with 2 runs per side (Rock Slide: 1 run per side, targeted set); the Rock Slide before/after gap (about 16x) is far outside noise.
+
+Raw runs: `.integration/evidence/rsp4/ft/` (not committed).
