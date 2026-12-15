@@ -4230,6 +4230,18 @@
       "remaining": [
         "Script SEs (SE_M_SWAGGER, SE_M_DETECT, SE_M_MEGA_KICK2) are hand-written in animSoundOps.ts and equal the ROM labs mvs1-weatherballnormal-{player,opp}-on frame for frame; the surrounding lab (the move, then a Lv25 Snorlax's Tackle) is +0 on every SE and print row (tools/audio/fixtures/mtr18-weatherballnormal-next-{player,opp}-on.json); the Fire body's script SEs (SE_M_FLAME_WHEEL x3, SE_M_FLAME_WHEEL2) equal the ROM labs mvs1-weatherballfire-{player,opp}-on (the second-turn Weather Ball under the sun a Sunny Day set) and its surrounding lab (the move, then Tackle) is +0 on every SE and print row (tools/audio/fixtures/mtr18-weatherballfire-next-{player,opp}-on.json); the Water body's script SEs (SE_M_CRABHAMMER x3, SE_M_GIGA_DRAIN) equal the ROM labs mvs1-weatherballwater-{player,opp}-on (the second-turn Weather Ball under the rain a Rain Dance set) and its surrounding lab is +0 on every SE and print row (tools/audio/fixtures/mtr18-weatherballwater-next-{player,opp}-on.json); the Sandstorm body's script SEs (SE_M_ROCK_THROW x3, SE_M_STRENGTH) equal the ROM labs mvs1-weatherballsandstorm-{player,opp}-on (the second-turn Weather Ball under the sandstorm a Sandstorm set) and its surrounding lab is +0 on every SE and print row (tools/audio/fixtures/mtr18-weatherballsandstorm-next-{player,opp}-on.json; engine seeds 1505 / 32); the Ice body's script SEs (SE_M_HAIL x3, SE_M_ICY_WIND x8) equal the ROM labs mvs1-weatherballice-{player,opp}-on (the second-turn Weather Ball under the hail a Hail set) and its surrounding lab is +0 on every SE and print row (tools/audio/fixtures/mtr18-weatherballice-next-{player,opp}-on.json; engine seeds 1505 / 67); every Weather Ball body is adapted"
       ]
+    },
+    {
+      "move": "MOVE_SKULL_BASH",
+      "id": 130,
+      "sourceFieldEvidence": "../tools/compare/fixtures/skullbash-player-surskit-opponent-onix.json",
+      "liveEvidence": [
+        "sbs1: Skull Bash (130), the charge turn only (the strike turn declines to the bounded pause): twice the attacker's slide 24 px away, the RotateMonSpriteToSide rotation up and back, and the slide home; simulated row by row (src/animation/skullBash.ts); 1 idle lead row, 113 dense window rows.",
+        "ROM: an ONIX target and a SURSKIT attacker (all slots SKULL_BASH), both orientations, fresh direct-mGBA poisonFangProbe.py 130 twice: tools/compare/fixtures/skullbash-{player-surskit-opponent-onix,opponent-surskit-player-onix}.json, receipt tools/integration/fixtures/mtr17-skullbash-live-receipt.json"
+      ],
+      "remaining": [
+        "Script SEs (two SE_M_CHARGE-class sounds, id 152, pan -64) are hand-written in animSoundOps.ts and equal the ROM labs mvs1-skullbash-{player,opp}-on frame for frame; the surrounding lab (the charge turn, then the foe's Tackle) is +0 on every SE and print row (tools/audio/fixtures/mtr17-skullbash-next-{player,opp}-on.json). The strike turn is not adapted."
+      ]
     }
   ],
   "fallback": "Unadapted MOVE_ANIMATION requests retain a bounded presentation pause, with no generic visual substitution and no playable-exact credit.",
@@ -4687,6 +4699,14 @@
       "outsideCatalogue": true,
       "requiredBy": "none: a METRONOME-only body made live (docs/aud251-s11-scoreboard-refresh.md wbl1); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
       "note": "Live adapter outside the historical 276 accepted catalogue moves: in implementedAdapters / LIVE_MOVE_ANIMATION_IDS and implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
+    },
+    "MOVE_SKULL_BASH": {
+      "id": 130,
+      "required": false,
+      "state": "live",
+      "outsideCatalogue": true,
+      "requiredBy": "none: a METRONOME-only body made live (docs/aud251-s11-scoreboard-refresh.md sbs1); not in ANIMATION_COVERAGE.json additionalRequiredBodies",
+      "note": "Live adapter outside the historical 276 accepted catalogue moves: in implementedAdapters / LIVE_MOVE_ANIMATION_IDS and implementedCount, never in currentAcceptedFactoryMoves or the exact / faithful-random / faithful-timing / remaining identity, and not a required body."
     }
   },
   "outsideCatalogueFaithfulRandomBodies": {
@@ -4837,7 +4857,7 @@
     }
   },
   "newSnapshotReadiness": "animation-integration-merged-readiness.json",
-  "implementedCount": 289,
+  "implementedCount": 290,
   "playableExactCount": 0,
   "claimBoundary": "Implemented means the ordinary queue renders a current-field body and resumes. It does not grant whole-battle timing or arbitrary-history framebuffer exactness.",
   "faithfulRandomCount": 18,

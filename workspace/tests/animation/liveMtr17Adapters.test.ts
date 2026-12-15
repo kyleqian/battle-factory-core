@@ -16,6 +16,7 @@ const MOVES: readonly Mtr17Move[] = [
   { name: "frenzyplant", id: 338, status: "MOVE_FRENZY_PLANT", config: "FRENZY_PLANT", rows: 172 },
   { name: "aeroblast", id: 177, status: "MOVE_AEROBLAST", config: "AEROBLAST", rows: 209 },
   { name: "leechlife", id: 141, status: "MOVE_LEECH_LIFE", config: "LEECH_LIFE", rows: 214 },
+  { name: "skullbash", id: 130, status: "MOVE_SKULL_BASH", config: "SKULL_BASH", rows: 113 },
 ];
 const hash = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 const request = (id: number, attacker: 0 | 1): BattleMoveAnimationRequest =>

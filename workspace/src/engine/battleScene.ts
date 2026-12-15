@@ -1258,6 +1258,7 @@ import {
   sceneOnWeatherBallView,
   sceneOnAeroblastView,
   sceneOnLeechLifeView,
+  sceneOnSkullBashView,
   sceneOnFrenzyPlantView,
   sceneOnHydroCannonView,
   sceneOnBlastBurnView,
@@ -56339,6 +56340,44 @@ export function renderSceneOnMovePresentation(
     for (const entry of entries) entry.draw();
     return;
   }
+
+  if (state.config.move === "SKULL_BASH") {
+    // mtr17: live-field only (METRONOME-only body; no staged acceptance pair).
+    if (!liveField) throw new Error("SKULL_BASH is a live-field presentation");
+    const view = sceneOnSkullBashView(state);
+    const attackerArt = liveSceneOnBattlerArt(view.attacker);
+    const targetArt = liveSceneOnBattlerArt(view.target);
+    const idleOf = (b: typeof view.attacker) => b.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(b) : { x2: 0, y2: 0 };
+    const attackerIdle = idleOf(view.attacker);
+    const targetIdle = idleOf(view.target);
+    drawTileBg(fb, battleBg.static.tileset, battleBg.static.tilemap, battleBg.palette);
+    if (state.age === 0) {
+      const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
+      drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
+    }
+    drawSpriteSheet(
+      fb, targetArt.tileset, targetArt.palette,
+      view.target.geometry.spriteCorner.x + targetIdle.x2,
+      view.target.geometry.spriteCorner.y + targetIdle.y2,
+    );
+    if (view.attackerMatrix !== null) {
+      const m = view.attackerMatrix;
+      drawSpriteSheetAffineRotate(
+        fb, attackerArt.tileset, attackerArt.palette,
+        view.attacker.geometry.spriteCorner.x + (attackerArt.tileset.columns * 8) / 2 + view.attackerX2,
+        view.attacker.geometry.spriteCorner.y + (attackerArt.tileset.rows * 8) / 2 + attackerIdle.y2 + view.attackerY2,
+        m.a, m.b, m.c, m.d, undefined, true,
+      );
+    } else {
+      drawSpriteSheet(
+        fb, attackerArt.tileset, attackerArt.palette,
+        view.attacker.geometry.spriteCorner.x + view.attackerX2,
+        view.attacker.geometry.spriteCorner.y + attackerIdle.y2,
+      );
+    }
+    return;
+  }
+
 
   if (state.config.move === "LEECH_LIFE") {
     // mtr17: live-field only (METRONOME-only body; no staged acceptance pair).

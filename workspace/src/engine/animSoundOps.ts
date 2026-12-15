@@ -415,6 +415,15 @@ const LEECH_LIFE_OPS: readonly TimedOp[] = [
   { op: "playsewithpan", frame: 162, id: 179, pan: -64 },
 ];
 /**
+ * mtr17: Skull Bash (130): the charge turn's two head-down blocks (56 rows apart) each play SE_M_TAKE_DOWN on the attacker pan, hand-written from the ROM labs
+ * mvs1-skullbash-{player,opp}-on (39 / 95 in both), calibrated against the ROM frame minus 39.
+ */
+const MOVE_SKULL_BASH = 130;
+const SKULL_BASH_OPS: readonly TimedOp[] = [
+  { op: "playsewithpan", frame: 0, id: 152, pan: -64 },
+  { op: "playsewithpan", frame: 56, id: 152, pan: -64 },
+];
+/**
  * mtr15: Charge (268): the table walk is gated at the charging orbs' waitforvisualfinish, so the six SE_M_CHARGE (delays 30 / 30 / 25 / 20 / 15), the 5-shot loop and, after the two
  * electric puffs, SE_M_THUNDERBOLT2 (all attacker pan) are hand-written from the ROM labs mvs1-charge-{player,opp}-on (82 .. 259 and 324, 86 .. 263 and 328).
  */
@@ -554,6 +563,7 @@ export function variantOf(move: number, turn: number, attackerSide: 0 | 1, { pic
   if (move === MOVE_HYDRO_CANNON) return HYDRO_CANNON_OPS;
   if (move === MOVE_FRENZY_PLANT) return FRENZY_PLANT_OPS;
   if (move === MOVE_LEECH_LIFE) return LEECH_LIFE_OPS;
+  if (move === MOVE_SKULL_BASH) return SKULL_BASH_OPS;
   const entry = timing.moves[move];
   if (entry === undefined) return [];
   const turnIndex = turn < timing.turns ? turn : timing.turns - 2 + (turn & 1);
