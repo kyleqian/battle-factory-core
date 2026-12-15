@@ -20,6 +20,9 @@
 #   --engine-seed N (tl1): the same as env ENGINE_RNG_SEED=N (the engine run, and the start run of --match-damage, uses seed N; the env var keeps working; the option wins when both are set). To try many seeds by hand:
 #     for n in 0 1 2 3; do tools/integration/labCompare.sh --engine-seed $n --reuse-rom --out DIR$n LAB; done. When --match-damage finds no seed, the DAMAGE line says which seeds it tried and repeats this hint.
 #   env LABCMP_WANT_TEXT=REGEX (frz1): with --match-damage the engine seed search also requires a message matching REGEX (a ROM freeze / secondary effect is its own roll).
+#   --match-procs (tlp8; with --match-damage): a seed that matches the hp changes can still differ from the ROM in a roll that changes no hp (a contact-ability proc: Static / Effect Spore status, a missed secondary effect). The search then lists up to 8
+#     matching seeds, builds the table for each and keeps the one with the fewest missing + extra print / SE rows (then the least offset mass; a tie keeps the lowest seed, the plain --match-damage answer). A NOSEED line names the closest seed and
+#     the first hp change that differed (damage roll vs a tick / proc that did not happen); widen with --max-seed M.
 #   --engine-stderr (tlp8) / env LABCOMPARE_ENGINE_STDERR=1: pass the engine run's stderr (console.error / a debug line in src) through to this script's stderr and keep it in DIR/<lab>.<scene>.eng.stderr; default: hidden except the first 3 "Error" lines, output unchanged.
 #   --no-prints: hide the print first-glyph rows and the PRINTS line (default: shown; ROM sTextPrinters[0] vs the engine's message commands).
 if [ -z "${BASH_VERSION:-}" ]; then  # `sh labCompare.sh` (dash): pipefail / arrays / ${BASH_SOURCE} need bash
@@ -28,7 +31,7 @@ if [ -z "${BASH_VERSION:-}" ]; then  # `sh labCompare.sh` (dash): pipefail / arr
 fi
 set -uo pipefail
 cd "$(dirname "$0")/../.."
-SCENE=auto OUT="" RESUME="" SPAN="" KINDS=se IGNORE=5 FRAMES="" ROWS="" REUSE="" NOPRINTS="" MATCHDMG="" MAXSEED=63 ENGSTDERR=${LABCOMPARE_ENGINE_STDERR:+1} ROMFROM=() LABS=()
+SCENE=auto OUT="" RESUME="" SPAN="" KINDS=se IGNORE=5 FRAMES="" ROWS="" REUSE="" NOPRINTS="" MATCHDMG="" MATCHPROCS="" MAXSEED=63 ENGSTDERR=${LABCOMPARE_ENGINE_STDERR:+1} ROMFROM=() LABS=()
 while [ $# -gt 0 ]; do
   case "$1" in
     --scene) SCENE=$2; shift 2 ;;
@@ -42,6 +45,7 @@ while [ $# -gt 0 ]; do
     --reuse-rom) REUSE=1; shift ;;
     --no-prints) NOPRINTS=1; shift ;;
     --match-damage) MATCHDMG=1; shift ;;
+    --match-procs) MATCHPROCS=1; shift ;;
     --max-seed) MAXSEED=$2; shift 2 ;;
     --engine-stderr) ENGSTDERR=1; shift ;;
     --engine-seed) case "${2:-}" in ''|*[!0-9]*) echo "labCompare: --engine-seed needs a non-negative integer (got '${2:-}')" >&2; exit 2 ;; esac; export ENGINE_RNG_SEED=$2; shift 2 ;;
@@ -124,8 +128,17 @@ for L in "${LABS[@]}"; do
     engine_table "" || { echo "labCompare: engine run failed: $K" >&2; FAIL=1; continue; }
     if [ -n "$MATCHDMG" ] && grep -q "^DAMAGE .*: DIFFERS" "$F.table.txt"; then
       python3 tools/integration/labCompare.py rom-hps "$F.rom.json" > "$F.romhps.json"
-      SEEK=$(node --experimental-strip-types --no-warnings tools/integration/b4mEngine.ts "$N" - --scene "$S" --seek-damage "$F.romhps.json" --seeds "$MAXSEED" ${LABCMP_WANT_TEXT:+--want-text "$LABCMP_WANT_TEXT"} 2>&1 | grep -m1 '^\(SEED\|NOSEED\)')
+      SEEK=$(node --experimental-strip-types --no-warnings tools/integration/b4mEngine.ts "$N" - --scene "$S" --seek-damage "$F.romhps.json" --seeds "$MAXSEED" ${MATCHPROCS:+--all-seeds} ${LABCMP_WANT_TEXT:+--want-text "$LABCMP_WANT_TEXT"} 2>&1 | grep -m1 '^\(SEED\|SEEDS\|NOSEED\)')
       case "$SEEK" in
+        "SEEDS "*) BEST=""; BESTSCORE=""
+          for CAND in $(echo "${SEEK#SEEDS }" | tr , ' '); do
+            engine_table "$CAND" || continue
+            SCORE=$(awk '/^(PRINTS|SUMMARY) / { for (i = 1; i < NF; i++) { v = $(i+1); gsub(/[^0-9]/, "", v); if ($i == "missing" || $i == "extra") m += v; if ($i == "mass") s += v } } END { print m * 100000 + s }' "$F.table.txt")
+            if [ -z "$BESTSCORE" ] || [ "$SCORE" -lt "$BESTSCORE" ]; then BEST=$CAND; BESTSCORE=$SCORE; fi
+          done
+          [ -n "$BEST" ] || { echo "labCompare: engine re-run failed for every candidate seed (${SEEK#SEEDS }): $K" >&2; FAIL=1; continue; }
+          engine_table "$BEST" || { echo "labCompare: engine re-run with ENGINE_RNG_SEED=$BEST failed: $K" >&2; FAIL=1; continue; }
+          echo "DAMAGE $K: --match-damage --match-procs: ENGINE_RNG_SEED=$BEST reproduces the ROM's hp changes and has the fewest missing / extra print / SE rows of the hp-matching seeds ${SEEK#SEEDS } (score $BESTSCORE = (missing + extra) * 100000 + mass); this table is the engine run with that seed (an engine-only workaround of the ROM lab's own seed)" >> "$F.table.txt" ;;
         "SEED "*) SEED=${SEEK#SEED }
           engine_table "$SEED" || { echo "labCompare: engine re-run with ENGINE_RNG_SEED=$SEED failed: $K" >&2; FAIL=1; continue; }
           echo "DAMAGE $K: --match-damage: ENGINE_RNG_SEED=$SEED reproduces the ROM's hp changes; this table is the engine run with that seed (an engine-only workaround of the ROM lab's own seed)" >> "$F.table.txt" ;;
