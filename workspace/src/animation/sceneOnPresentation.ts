@@ -904,7 +904,7 @@ import { waterSportAtRow, type WaterSportOrb } from "./waterSport.ts";
 import { weatherBallAtAge, type WeatherBallKind, type WeatherBallState } from "./weatherBall.ts";
 import { aeroblastAtAge, type AeroblastState } from "./aeroblast.ts";
 import { leechLifeAtAge, type LeechLifeState } from "./leechLife.ts";
-import { skullBashAtAge, skullBashStrikeAtAge, type SkullBashState, type SkullBashStrikeState } from "./skullBash.ts";
+import { skullBashAtAge, skullBashStrikeAtAge, type SkullBashStrikeState } from "./skullBash.ts";
 import { frenzyPlantAtAge, type FrenzyPlantState } from "./frenzyPlant.ts";
 import { hydroCannonAtAge, type HydroCannonState } from "./hydroCannon.ts";
 import { blastBurnAtAge, type BlastBurnState } from "./blastBurn.ts";
