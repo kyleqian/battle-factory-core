@@ -1069,32 +1069,3 @@ In order:
 5. **Filler:** `carry/mtr4-fx1`, then the Metronome-only moves still without an adapter.
 
 Not this week: Open Level in the round hunt (Kyle has not decided to show Open Level).
-
-## From the Mac, 2026-12-14 (top layer): the confusion sound on Kyle's iPhone
-
-Kyle (2026-12-14): "the confusion chick sound effect seemed off in one of my recent battles". He plays on his iPhone 15
-(Safari, Scene ON). His recent games are in `.integration/evidence/live-traces/20261214-kyle-iphone/` (admin-API traces,
-player id left out, `manifest.json`): `ee79763f…` is the one with battles (build `eb-8706033257631e29` = core `9ab012e8a`,
-55,013 frames, 3 wins). Do as one step of the run, before sound-corpus work:
-1. Run the frame catcher (`tools/frame-catcher/run.sh`, `GAME=` an export of `9ab012e8a`) over `ee79763f…`; list every
-   confusion moment (the confused head and its birds animation, "snapped out of confusion", a self-hit, Confuse Ray /
-   Supersonic / Swagger / Flatter / Teeter Dance and secondary confusion) with the ROM vs engine sound rows (id, pan, frame).
-2. Any engine difference in those rows: fix it like any sound step (ROM lab, a test that fails without it).
-3. If they all match the ROM, the difference is in what the browser plays, not in the game's sound events: check that
-   SE's recording (`dist-lib/audio`, its length / pitch / pan against the ROM's channel output) and how the player schedules
-   it on Safari (two SEs at once, a cut-off by the next SE), and say what you found in PROGRESS for the top layer.
-Keep this section until it is answered, then fold it into PROGRESS.
-
-## From the Mac, 2026-12-14 (top layer): fold mac/bgo1, the late battle music
-
-Kyle (2026-12-14, Chrome on his Mac, build `eb-3f9f2b2e06fea2fe`): "the battle music didn't start immediately when the
-battle started". Found and fixed on the Mac: the fsn1 battle prefetch asked for the battle music only once the round's rules
-named the battle, which is after the transition has started it (seed 4: music at frame 710, request at 881), and queued it
-last behind about 80 cries and SEs; live it was requested 7.5 s after the draft and joined 0.96 s in. Audio only (not in the
-headless graph, `ENGINE_BUILD` unchanged).
-
-**Fold `refs/remotes/mac/bgo1` at run start (before other work):** one commit `b9f2bfbb0` on `c307dcc98`, "bgo1: the battle
-music is fetched from the walk to the Battle Room, and first in every battle request" (`src/audio/battleSoundNeeds.ts`,
-`src/audio/player.ts`, `tests/fsn1FirstUseSounds.test.ts`, `docs/fsn1-first-use-sounds.md`). Merge it (a conflict with your
-own work: keep both, the bgo1 test must pass), run `tests/fsn1FirstUseSounds.test.ts` and the aud* tests. Then fold this
-section into PROGRESS.
