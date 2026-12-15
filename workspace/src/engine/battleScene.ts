@@ -4814,20 +4814,65 @@ function drawScrolledTileBg(
 ): void {
   const widthPx = tilemap.width * 8;
   const heightPx = tilemap.height * 8;
+  const entries = tilemap.entries;
+  const mapWidth = tilemap.width;
+  let tiles: number[][] | undefined;
+  // Integer scrolls and an 8-aligned map width: the entry / tile / flip / sub-palette lookups change only at a tile boundary (every 8 pixels).
+  const integerScroll = Number.isInteger(hofs) && Number.isInteger(vofs) && Number.isInteger(widthPx) && widthPx > 0 && widthPx % 8 === 0;
   for (let screenY = 0; screenY < 160; screenY += 1) {
     const sourceY = ((screenY + vofs) % heightPx + heightPx) % heightPx;
+    const rowBase = Math.floor(sourceY / 8) * mapWidth;
+    const sourceYInTile = sourceY % 8;
+    if (integerScroll) {
+      let sourceX = ((hofs % widthPx) + widthPx) % widthPx;
+      let tile: number[] | undefined;
+      let hFlip = false;
+      let subpalette: RgbColor[] | undefined;
+      let rowOffset = 0;
+      for (let screenX = 0; screenX < 240; screenX += 1) {
+        const inTileX = sourceX % 8;
+        if (screenX === 0 || inTileX === 0) {
+          const entry = entries[rowBase + Math.floor(sourceX / 8)];
+          tile = undefined;
+          if (entry) {
+            tiles ??= tileset.tiles;
+            tile = tiles[entry.tile];
+            if (tile) {
+              hFlip = entry.hFlip;
+              rowOffset = (entry.vFlip ? 7 - sourceYInTile : sourceYInTile) * 8;
+              subpalette = subpalettes[entry.palette];
+            }
+          }
+        }
+        sourceX += 1;
+        if (sourceX === widthPx) sourceX = 0;
+        if (!tile) continue;
+        const color = subpalette?.[tile[rowOffset + (hFlip ? 7 - inTileX : inTileX)]!];
+        if (!color) continue;
+        const o = (screenY * 240 + screenX) * 4;
+        fb[o] = color.r;
+        fb[o + 1] = color.g;
+        fb[o + 2] = color.b;
+        fb[o + 3] = 255;
+      }
+      continue;
+    }
     for (let screenX = 0; screenX < 240; screenX += 1) {
       const sourceX = ((screenX + hofs) % widthPx + widthPx) % widthPx;
-      const entry = tilemap.entries[
-        Math.floor(sourceY / 8) * tilemap.width + Math.floor(sourceX / 8)
-      ];
+      const entry = entries[rowBase + Math.floor(sourceX / 8)];
       if (!entry) continue;
-      const tile = tileset.tiles[entry.tile];
+      tiles ??= tileset.tiles;
+      const tile = tiles[entry.tile];
       if (!tile) continue;
       const px = entry.hFlip ? 7 - sourceX % 8 : sourceX % 8;
-      const py = entry.vFlip ? 7 - sourceY % 8 : sourceY % 8;
+      const py = entry.vFlip ? 7 - sourceYInTile : sourceYInTile;
       const color = subpalettes[entry.palette]?.[tile[py * 8 + px]!];
-      if (color) setPixel(fb, screenX, screenY, color);
+      if (!color) continue;
+      const o = (screenY * 240 + screenX) * 4;
+      fb[o] = color.r;
+      fb[o + 1] = color.g;
+      fb[o + 2] = color.b;
+      fb[o + 3] = 255;
     }
   }
 }
@@ -13662,10 +13707,74 @@ function drawStaticBgShiftedXRows(
   startY: number,
   endY: number,
 ): void {
+  // Same lookups as `staticBgPixel(screenX + shiftX, screenY, paletteOverride)` + `setPixel`, with the loop invariants hoisted (plain JSON, no proxy).
+  const staticBg = battleBg.static;
+  const tilemap = staticBg.tilemap;
+  const entries = tilemap.entries;
+  const mapWidth = tilemap.width;
+  const tiles = staticBg.tileset.tiles;
+  const palettes = paletteOverride ?? battleBg.palette;
+  const blockWidth = mapWidth * 8;
+  // An integer shift walks the map one pixel at a time, so the entry / tile / flip / sub-palette lookups change only at a tile boundary (every 8 pixels).
+  const integerShift = Number.isInteger(shiftX) && Number.isInteger(startY);
   for (let screenY = startY; screenY < endY; screenY += 1) {
+    if (screenY < 0 || screenY >= 160) continue;
+    const mapY = screenY;
+    const inTileY = ((mapY % 8) + 8) % 8;
+    const tileRow0 = Math.floor(mapY / 8);
+    if (integerShift) {
+      let wrappedX = ((shiftX % BG_PERIOD) + BG_PERIOD) % BG_PERIOD;
+      let tile: number[] | undefined;
+      let hFlip = false;
+      let subpalette: RgbColor[] | undefined;
+      let rowOffset = 0;
+      for (let screenX = 0; screenX < 240; screenX += 1) {
+        const block = wrappedX >= blockWidth ? 1 : 0;
+        const localX = wrappedX - block * blockWidth;
+        const inTileX = localX & 7;
+        if (screenX === 0 || inTileX === 0) {
+          const entry = entries[(tileRow0 + block * 32) * mapWidth + (localX >> 3)];
+          tile = entry ? tiles[entry.tile] : undefined;
+          if (entry && tile) {
+            hFlip = entry.hFlip;
+            rowOffset = (entry.vFlip ? 7 - inTileY : inTileY) * 8;
+            subpalette = palettes[entry.palette];
+          }
+        }
+        wrappedX += 1;
+        if (wrappedX === BG_PERIOD) wrappedX = 0;
+        if (!tile) continue;
+        const idx = tile[rowOffset + (hFlip ? 7 - inTileX : inTileX)]!;
+        if (idx === 0) continue;
+        const c = subpalette?.[idx];
+        if (!c) continue;
+        const o = (screenY * 240 + screenX) * 4;
+        fb[o] = c.r;
+        fb[o + 1] = c.g;
+        fb[o + 2] = c.b;
+        fb[o + 3] = 255;
+      }
+      continue;
+    }
     for (let screenX = 0; screenX < 240; screenX += 1) {
-      const c = staticBgPixel(screenX + shiftX, screenY, paletteOverride);
-      if (c) setPixel(fb, screenX, screenY, c);
+      const wrappedX = ((((screenX + shiftX) % BG_PERIOD) + BG_PERIOD) % BG_PERIOD);
+      const block = wrappedX >= blockWidth ? 1 : 0;
+      const localX = wrappedX % blockWidth;
+      const tileRow = tileRow0 + block * 32;
+      const entry = entries[tileRow * mapWidth + Math.floor(localX / 8)];
+      if (!entry) continue;
+      const tile = tiles[entry.tile];
+      if (!tile) continue;
+      const inTileX = localX % 8;
+      const idx = tile[(entry.vFlip ? 7 - inTileY : inTileY) * 8 + (entry.hFlip ? 7 - inTileX : inTileX)]!;
+      if (idx === 0) continue;
+      const c = palettes[entry.palette]?.[idx];
+      if (!c) continue;
+      const o = (screenY * 240 + screenX) * 4;
+      fb[o] = c.r;
+      fb[o + 1] = c.g;
+      fb[o + 2] = c.b;
+      fb[o + 3] = 255;
     }
   }
 }
@@ -18849,21 +18958,26 @@ function renderSceneOn_HEAT_WAVE(fb: Uint8Array, state: SceneOnMovePresentationS
         { r: 248, g: 0, b: 0 },
         displayed.backgroundRedCoefficient,
       );
-      const mapWidth = sandstormArt.background.tilemap.width * 8;
-      const mapHeight = sandstormArt.background.tilemap.height * 8;
+      const background = sandstormArt.background;
+      const mapWidth = background.tilemap.width * 8;
+      const mapHeight = background.tilemap.height * 8;
+      const entries = background.tilemap.entries;
+      const mapColumns = background.tilemap.width;
+      const tiles = background.tileset.tiles;
+      const eva = view.blend.eva;
+      const evb = view.blend.evb;
+      const scrollX = displayed.bgScroll.x;
       for (let y = 0; y < 160; y += 1) {
         const mapY = (y + displayed.bgScroll.y) % mapHeight;
+        const rowBase = Math.floor(mapY / 8) * mapColumns;
+        const inTileY = ((mapY % 8) + 8) % 8;
         for (let x = 0; x < 240; x += 1) {
-          const mapX = (x + displayed.bgScroll.x) % mapWidth;
-          const entry = sandstormArt.background.tilemap.entries[
-            Math.floor(mapY / 8) * sandstormArt.background.tilemap.width
-              + Math.floor(mapX / 8)
-          ];
+          const mapX = (x + scrollX) % mapWidth;
+          const entry = entries[rowBase + Math.floor(mapX / 8)];
           if (!entry) continue;
-          const tile = sandstormArt.background.tileset.tiles[entry.tile];
+          const tile = tiles[entry.tile];
           if (!tile) continue;
           const inTileX = ((mapX % 8) + 8) % 8;
-          const inTileY = ((mapY % 8) + 8) % 8;
           const sx = entry.hFlip ? 7 - inTileX : inTileX;
           const sy = entry.vFlip ? 7 - inTileY : inTileY;
           const index = tile[sy * 8 + sx]!;
@@ -18871,9 +18985,9 @@ function renderSceneOn_HEAT_WAVE(fb: Uint8Array, state: SceneOnMovePresentationS
           const color = backgroundPalette[index];
           if (!color) continue;
           const offset = (y * 240 + x) * 4;
-          fb[offset] = blendChannel(color.r, fb[offset]!, view.blend.eva, view.blend.evb);
-          fb[offset + 1] = blendChannel(color.g, fb[offset + 1]!, view.blend.eva, view.blend.evb);
-          fb[offset + 2] = blendChannel(color.b, fb[offset + 2]!, view.blend.eva, view.blend.evb);
+          fb[offset] = blendChannel(color.r, fb[offset]!, eva, evb);
+          fb[offset + 1] = blendChannel(color.g, fb[offset + 1]!, eva, evb);
+          fb[offset + 2] = blendChannel(color.b, fb[offset + 2]!, eva, evb);
         }
       }
     }
@@ -19012,44 +19126,35 @@ function renderSceneOn_SANDSTORM(fb: Uint8Array, state: SceneOnMovePresentationS
     // BG1 is priority 1 and alpha-composites over the priority-2 field and
     // battlers. Its palette is deliberately the FLYING_DIRT OBJ palette.
     if (view.backgroundLoaded && view.blend.eva > 0) {
-      const mapWidth = sandstormArt.background.tilemap.width * 8;
-      const mapHeight = sandstormArt.background.tilemap.height * 8;
+      const background = sandstormArt.background;
+      const mapWidth = background.tilemap.width * 8;
+      const mapHeight = background.tilemap.height * 8;
+      const entries = background.tilemap.entries;
+      const mapColumns = background.tilemap.width;
+      const tiles = background.tileset.tiles;
+      const backgroundPalette = background.palette;
+      const eva = view.blend.eva;
+      const evb = view.blend.evb;
+      const scrollX = view.bgScroll.x;
       for (let y = 0; y < 160; y += 1) {
         const mapY = (y + view.bgScroll.y) % mapHeight;
+        const rowBase = Math.floor(mapY / 8) * mapColumns;
         for (let x = 0; x < 240; x += 1) {
-          const mapX = (x + view.bgScroll.x) % mapWidth;
-          const entry = sandstormArt.background.tilemap.entries[
-            Math.floor(mapY / 8) * sandstormArt.background.tilemap.width
-              + Math.floor(mapX / 8)
-          ];
+          const mapX = (x + scrollX) % mapWidth;
+          const entry = entries[rowBase + Math.floor(mapX / 8)];
           if (!entry) continue;
-          const tile = sandstormArt.background.tileset.tiles[entry.tile];
+          const tile = tiles[entry.tile];
           if (!tile) continue;
           const sx = entry.hFlip ? 7 - (mapX % 8) : mapX % 8;
           const sy = entry.vFlip ? 7 - (mapY % 8) : mapY % 8;
           const index = tile[sy * 8 + sx]!;
           if (index === 0) continue;
-          const color = sandstormArt.background.palette[index];
+          const color = backgroundPalette[index];
           if (!color) continue;
           const offset = (y * 240 + x) * 4;
-          fb[offset] = blendChannel(
-            color.r,
-            fb[offset]!,
-            view.blend.eva,
-            view.blend.evb,
-          );
-          fb[offset + 1] = blendChannel(
-            color.g,
-            fb[offset + 1]!,
-            view.blend.eva,
-            view.blend.evb,
-          );
-          fb[offset + 2] = blendChannel(
-            color.b,
-            fb[offset + 2]!,
-            view.blend.eva,
-            view.blend.evb,
-          );
+          fb[offset] = blendChannel(color.r, fb[offset]!, eva, evb);
+          fb[offset + 1] = blendChannel(color.g, fb[offset + 1]!, eva, evb);
+          fb[offset + 2] = blendChannel(color.b, fb[offset + 2]!, eva, evb);
         }
       }
     }
@@ -37050,39 +37155,29 @@ function renderSceneOn_ATTRACT(fb: Uint8Array, state: SceneOnMovePresentationSta
       && view.heartsBackground.eva > 0
     ) {
       const map = attractArt.background.tilemap;
+      const entries = map.entries;
+      const mapColumns = map.width;
+      const tiles = attractArt.background.tileset.tiles;
+      const backgroundPalette = attractArt.background.palette;
+      const eva = view.heartsBackground.eva;
+      const evb = view.heartsBackground.evb;
       for (let y = 0; y < 160; y += 1) {
+        const rowBase = Math.floor(y / 8) * mapColumns;
         for (let x = 0; x < 240; x += 1) {
-          const entry = map.entries[
-            Math.floor(y / 8) * map.width + Math.floor(x / 8)
-          ];
+          const entry = entries[rowBase + Math.floor(x / 8)];
           if (!entry) continue;
-          const tile = attractArt.background.tileset.tiles[entry.tile];
+          const tile = tiles[entry.tile];
           if (!tile) continue;
           const sx = entry.hFlip ? 7 - (x % 8) : x % 8;
           const sy = entry.vFlip ? 7 - (y % 8) : y % 8;
           const index = tile[sy * 8 + sx]!;
           if (index === 0) continue;
-          const color = attractArt.background.palette[index];
+          const color = backgroundPalette[index];
           if (!color) continue;
           const offset = (y * 240 + x) * 4;
-          fb[offset] = blendChannel(
-            color.r,
-            fb[offset]!,
-            view.heartsBackground.eva,
-            view.heartsBackground.evb,
-          );
-          fb[offset + 1] = blendChannel(
-            color.g,
-            fb[offset + 1]!,
-            view.heartsBackground.eva,
-            view.heartsBackground.evb,
-          );
-          fb[offset + 2] = blendChannel(
-            color.b,
-            fb[offset + 2]!,
-            view.heartsBackground.eva,
-            view.heartsBackground.evb,
-          );
+          fb[offset] = blendChannel(color.r, fb[offset]!, eva, evb);
+          fb[offset + 1] = blendChannel(color.g, fb[offset + 1]!, eva, evb);
+          fb[offset + 2] = blendChannel(color.b, fb[offset + 2]!, eva, evb);
         }
       }
     }
