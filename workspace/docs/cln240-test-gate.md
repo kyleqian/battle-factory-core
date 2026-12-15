@@ -327,5 +327,4 @@ The all-moves hash dump (4 renders per frame, 4 parallel processes) summed per-m
 logs in `.integration/evidence/rsp1/trace_opt_*.log`. Before, `renderSceneOnMovePresentation` itself was never optimized (tst3).
 
 **What remains.** The fam1 shards are still dominated by the timeline replays (Fire Blast, Rollout, Blizzard, Dive, Hyper Beam: tst3's second item), and by
-`liveMoveAnimationPresentation`; those are the next presentation-path steps. The 8 Scene ON `renderSceneOn_*` functions with `liveSceneOnBattlerArt` take the
-lookup as a parameter, so a block that later wants a context object can change one signature without touching bodies.
+`liveMoveAnimationPresentation`; those are the next presentation-path steps. The prelude locals are passed as parameters (only the ones a block names), not a context object: the same values, built once per call in the dispatcher.
