@@ -15944,25 +15944,10 @@ function liveSceneOnBattlerSheet(battler: { species: string; geometry: { side: "
   };
 }
 
-export function renderSceneOnMovePresentation(
-  fb: Uint8Array,
-  state: SceneOnMovePresentationState,
-  liveField = false,
-  /** hide66: the live view's hidden battler sides (renderBattleResolutionLiveView, liveMoveHiddenSides); default none. */
-  hiddenSides: LiveMoveHiddenSides = LIVE_MOVE_NO_HIDDEN_SIDES,
-): void {
-  // Every live branch reads its battler sheets through this lookup or the two species maps (the player side draws only from the
-  // back sheets, the opponent side only from the front sheets), so a battler the view hides is drawn transparent either way.
-  const liveSceneOnBattlerArt = (battler: { species: string; geometry: { side: "player" | "opponent" } }) => {
-    const art = liveSceneOnBattlerSheet(battler);
-    return hiddenSides[battler.geometry.side] ? liveHiddenBattlerArt(art) : art;
-  };
-  const battleBackSpritesAsset = hiddenSides.player
-    ? liveHiddenBattlerSheets(liveShownFormSheets(battlerBackSheets, "player"))
-    : liveShownFormSheets(battlerBackSheets, "player");
-  const opponentFrontSpritesAsset = hiddenSides.opponent
-    ? liveHiddenBattlerSheets(liveShownFormSheets(battlerFrontSheets, "opponent"))
-    : liveShownFormSheets(battlerFrontSheets, "opponent");
+/** The live branches' battler-sheet lookup (renderSceneOnMovePresentation builds one per call). */
+type SceneOnBattlerArtLookup = (battler: { species: string; geometry: { side: "player" | "opponent" } }) => ReturnType<typeof liveSceneOnBattlerSheet>;
+
+function renderSceneOn_WATER_SPOUT(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "WATER_SPOUT") {
     const waterSpoutState = state as SceneOnMovePresentationState<SceneOnWaterSpoutConfig>;
     const view = sceneOnWaterSpoutView(waterSpoutState);
@@ -16085,6 +16070,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
+
+function renderSceneOn_SAND_TOMB(fb: Uint8Array, state: SceneOnMovePresentationState, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "SAND_TOMB") {
     const sandTombState = state as SceneOnMovePresentationState<SceneOnSandTombConfig>;
     const view = sceneOnSandTombView(sandTombState);
@@ -16190,6 +16178,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
+
+function renderSceneOn_TRICK(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "TRICK") {
     const trickState = state as SceneOnMovePresentationState<SceneOnTrickConfig>;
     const view = sceneOnTrickView(trickState);
@@ -16391,6 +16382,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
+
+function renderSceneOn_ROCK_BLAST(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "ROCK_BLAST") {
     const rockBlastState = state as SceneOnMovePresentationState<SceneOnRockBlastConfig>;
     const view = sceneOnRockBlastView(rockBlastState);
@@ -16547,6 +16541,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
+
+function renderSceneOn_SWIFT(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "SWIFT") {
     const swiftState = state as SceneOnMovePresentationState<SceneOnSwiftConfig>;
     const view = sceneOnSwiftView(swiftState);
@@ -16628,6 +16625,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
+
+function renderSceneOn_ERUPTION(fb: Uint8Array, state: SceneOnMovePresentationState, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "ERUPTION") {
     const eruptionState = state as SceneOnMovePresentationState<SceneOnEruptionConfig>;
     const view = sceneOnEruptionView(eruptionState);
@@ -16779,6 +16779,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
+
+function renderSceneOn_ICE_BEAM(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "ICE_BEAM") {
     const iceBeamState = state as SceneOnMovePresentationState<SceneOnIceBeamConfig>;
     const view = sceneOnIceBeamView(iceBeamState);
@@ -16931,6 +16934,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
+
+function renderSceneOn_INGRAIN(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "INGRAIN") {
     const ingrainState = state as SceneOnMovePresentationState<SceneOnIngrainConfig>;
     const view = sceneOnIngrainView(ingrainState);
@@ -17056,7 +17062,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_SAFEGUARD(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "SAFEGUARD") {
     const safeguardState = state as SceneOnMovePresentationState<SceneOnSafeguardConfig>;
     const view = sceneOnSafeguardView(safeguardState);
@@ -17180,7 +17188,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_GRUDGE(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "GRUDGE") {
     const grudgeState = state as SceneOnMovePresentationState<SceneOnGrudgeConfig>;
     const view = sceneOnGrudgeView(grudgeState);
@@ -17302,7 +17312,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_HIDDEN_POWER(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "HIDDEN_POWER") {
     const hiddenState = state as SceneOnMovePresentationState<SceneOnHiddenPowerConfig>;
     const view = sceneOnHiddenPowerView(hiddenState);
@@ -17439,7 +17451,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_MEAN_LOOK(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "MEAN_LOOK") {
     const meanState = state as SceneOnMovePresentationState<SceneOnMeanLookConfig>;
     const view = sceneOnMeanLookView(meanState);
@@ -17567,7 +17581,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_RECYCLE(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "RECYCLE") {
     const recycleState = state as SceneOnMovePresentationState<SceneOnRecycleConfig>;
     const view = sceneOnRecycleView(recycleState);
@@ -17677,7 +17693,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_DEFENSE_CURL(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "DEFENSE_CURL") {
     const curlState = state as SceneOnMovePresentationState<SceneOnDefenseCurlConfig>;
     const view = sceneOnDefenseCurlView(curlState);
@@ -17809,7 +17827,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_SWEET_SCENT(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "SWEET_SCENT") {
     const sweetState = state as SceneOnMovePresentationState<SceneOnSweetScentConfig>;
     const view = sceneOnSweetScentView(sweetState);
@@ -17922,7 +17942,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_BLIZZARD(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "BLIZZARD") {
     const blizzardState = state as SceneOnBlizzardPresentationState;
     const view = sceneOnBlizzardView(blizzardState);
@@ -18190,6 +18212,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
+
+function renderSceneOn_ICY_WIND(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "ICY_WIND") {
     const icyState = state as SceneOnIcyWindPresentationState;
     const view = sceneOnIcyWindView(icyState);
@@ -18420,6 +18445,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
+
+function renderSceneOn_LUSTER_PURGE(fb: Uint8Array, state: SceneOnMovePresentationState, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "LUSTER_PURGE") {
     const lusterState = state as SceneOnLusterPurgePresentationState;
     const view = sceneOnLusterPurgeView(lusterState);
@@ -18651,7 +18679,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_MIST_BALL(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "MIST_BALL") {
     const mistState = state as SceneOnMistBallPresentationState;
     const view = sceneOnMistBallView(mistState);
@@ -18753,7 +18783,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_HEAT_WAVE(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "HEAT_WAVE") {
     const heatState = state as SceneOnHeatWavePresentationState;
     const view = sceneOnHeatWaveView(heatState);
@@ -18901,7 +18933,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_SANDSTORM(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "SANDSTORM") {
     const sandState = state as SceneOnSandstormPresentationState;
     const view = sceneOnSandstormView(sandState);
@@ -19085,7 +19119,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_SURF_MUDDY_WATER(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "SURF" || state.config.move === "MUDDY_WATER") {
     const surfState = state as SceneOnSurfPresentationState;
     const muddy = state.config.move === "MUDDY_WATER";
@@ -19271,7 +19307,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_THUNDER_WAVE(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "THUNDER_WAVE") {
     const waveState = state as SceneOnThunderWavePresentationState;
     const view = sceneOnThunderWaveView(waveState);
@@ -19460,7 +19498,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_ASTONISH(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "ASTONISH") {
     const astonishState =
       state as SceneOnMovePresentationState<SceneOnAstonishConfig>;
@@ -19611,7 +19651,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_SUBSTITUTE(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "SUBSTITUTE") {
     const substituteState =
       state as SceneOnMovePresentationState<SceneOnSubstituteConfig>;
@@ -19745,7 +19787,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_FAKE_OUT(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "FAKE_OUT") {
     const fakeOutState =
       state as SceneOnMovePresentationState<SceneOnFakeOutConfig>;
@@ -19895,7 +19939,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_SECRET_POWER(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "SECRET_POWER") {
     const strengthState =
       state as SceneOnMovePresentationState<SceneOnSecretPowerConfig>;
@@ -20053,7 +20099,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_SLAM(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "SLAM") {
     const slamState =
       state as SceneOnMovePresentationState<SceneOnSlamConfig>;
@@ -20205,7 +20253,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_WHIRLWIND(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "WHIRLWIND") {
     const whirlwindState =
       state as SceneOnMovePresentationState<SceneOnWhirlwindConfig>;
@@ -20360,7 +20410,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_BLOCK(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "BLOCK") {
     const blockState =
       state as SceneOnMovePresentationState<SceneOnBlockConfig>;
@@ -20473,7 +20525,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_ROCK_TOMB(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "ROCK_TOMB") {
     const rockState =
       state as SceneOnMovePresentationState<SceneOnRockTombConfig>;
@@ -20614,7 +20668,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_BODY_SLAM(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "BODY_SLAM") {
     const bodyState =
       state as SceneOnMovePresentationState<SceneOnBodySlamConfig>;
@@ -20757,7 +20813,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_SUBMISSION(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "SUBMISSION") {
     const submissionState =
       state as SceneOnMovePresentationState<SceneOnSubmissionConfig>;
@@ -20884,7 +20942,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_HEADBUTT(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "HEADBUTT") {
     const hornAttack = (state.config as SceneOnHeadbuttConfig).hornAttack === true;
     const rowAge = state.age;
@@ -21047,7 +21107,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_DRILL_PECK(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "DRILL_PECK") {
     const drillPeckState =
       state as SceneOnMovePresentationState<SceneOnDrillPeckConfig>;
@@ -21210,7 +21272,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_APPROX_SCRIPT(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "APPROX_SCRIPT") {
     // apx222: an approximate script body (src/animation/approxScript.ts); live field only (the field art, hidden sides and idle rests).
     if (!liveField) throw new Error("APPROX_SCRIPT is a live-field body");
@@ -21294,7 +21358,9 @@ export function renderSceneOnMovePresentation(
     for (const part of view.sprites) drawPart(part);
     return;
   }
+}
 
+function renderSceneOn_DIZZY_PUNCH(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "DIZZY_PUNCH") {
     const punchState =
       state as SceneOnMovePresentationState<SceneOnDizzyPunchConfig>;
@@ -21469,7 +21535,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_FURY_SWIPES(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "FURY_SWIPES") {
     const furyState = state as SceneOnMovePresentationState<SceneOnFurySwipesConfig>;
     const view = sceneOnFurySwipesView(furyState);
@@ -21607,7 +21675,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_FLAIL(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "FLAIL") {
     const flailState = state as SceneOnMovePresentationState<SceneOnFlailConfig>;
     const view = sceneOnFlailView(flailState);
@@ -21736,7 +21806,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_TAIL_GLOW(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "TAIL_GLOW") {
     const tailState =
       state as SceneOnMovePresentationState<SceneOnTailGlowConfig>;
@@ -21864,7 +21936,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_TAIL_WHIP(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "TAIL_WHIP") {
     const whipState =
       state as SceneOnMovePresentationState<SceneOnTailWhipConfig>;
@@ -21958,7 +22032,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_AGILITY(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "AGILITY") {
     const agilityState = state as SceneOnAgilityPresentationState;
     const view = sceneOnAgilityView(agilityState);
@@ -22127,7 +22203,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_LEER(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "LEER") {
     const leerState = state as SceneOnMovePresentationState<SceneOnLeerConfig>;
     const view = sceneOnLeerView(leerState);
@@ -22229,7 +22307,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_SWORDS_DANCE(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "SWORDS_DANCE") {
     const view = sceneOnSwordsDanceView(state);
     // The ellipse, affine blade, and palette all traverse the ordinary
@@ -22321,7 +22401,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_POISON_STING(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "POISON_STING") {
     const stingState =
       state as SceneOnMovePresentationState<SceneOnPoisonStingConfig>;
@@ -22438,7 +22520,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_TWINEEDLE(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "TWINEEDLE") {
     const needleState =
       state as SceneOnMovePresentationState<SceneOnTwineedleConfig>;
@@ -22593,7 +22677,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_REVERSAL(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "REVERSAL") {
     const reversalState =
       state as SceneOnMovePresentationState<SceneOnReversalConfig>;
@@ -22785,7 +22871,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_STOCKPILE(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "STOCKPILE") {
     const stockpileState = state as SceneOnMovePresentationState<SceneOnStockpileConfig>;
     const view = sceneOnStockpileView(stockpileState);
@@ -22917,7 +23005,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_SWALLOW(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "SWALLOW") {
     const swallowState =
       state as SceneOnMovePresentationState<SceneOnSwallowConfig>;
@@ -23079,7 +23169,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_MUD_SHOT(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "MUD_SHOT") {
     const mudState =
       state as SceneOnMovePresentationState<SceneOnMudShotConfig>;
@@ -23221,7 +23313,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_HYDRO_PUMP(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "HYDRO_PUMP") {
     const hydroState =
       state as SceneOnMovePresentationState<SceneOnHydroPumpConfig>;
@@ -23397,7 +23491,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_WHIRLPOOL(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "WHIRLPOOL") {
     const whirlpoolState =
       state as SceneOnMovePresentationState<SceneOnWhirlpoolConfig>;
@@ -23554,7 +23650,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_BUBBLE(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "BUBBLE") {
     const bubbleState = state as SceneOnMovePresentationState<SceneOnBubbleConfig>;
     const view = sceneOnBubbleView(bubbleState);
@@ -23617,7 +23715,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_MORNING_SUN(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "MORNING_SUN") {
     const view = sceneOnMorningSunView(state as SceneOnMovePresentationState<SceneOnMorningSunConfig>);
     if (!liveField) {
@@ -23688,7 +23788,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_BIDE(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "BIDE") {
     const view = sceneOnBideView(state as SceneOnMovePresentationState<SceneOnBideConfig>);
     if (!liveField) {
@@ -23719,7 +23821,9 @@ export function renderSceneOnMovePresentation(
     drawBattler(playerBattler);
     return;
   }
+}
 
+function renderSceneOn_MUD_SPORT(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "MUD_SPORT") {
     const mudState = state as SceneOnMovePresentationState<SceneOnMudSportConfig>;
     const view = sceneOnMudSportView(mudState);
@@ -23769,7 +23873,9 @@ export function renderSceneOnMovePresentation(
     if (!attackerIsOpponent) drawClods();
     return;
   }
+}
 
+function renderSceneOn_BUBBLE_BEAM(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "BUBBLE_BEAM") {
     const beamState =
       state as SceneOnMovePresentationState<SceneOnBubbleBeamConfig>;
@@ -23923,7 +24029,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_CROSS_CHOP(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "CROSS_CHOP") {
     const chopState =
       state as SceneOnMovePresentationState<SceneOnCrossChopConfig>;
@@ -24070,7 +24178,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_LEAF_BLADE(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "LEAF_BLADE") {
     const leafState =
       state as SceneOnMovePresentationState<SceneOnLeafBladeConfig>;
@@ -24268,7 +24378,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_FOCUS_ENERGY_ENDURE(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (
     state.config.move === "FOCUS_ENERGY"
     || state.config.move === "ENDURE"
@@ -24441,7 +24553,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_SMOKESCREEN(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "SMOKESCREEN") {
     const smokeState =
       state as SceneOnMovePresentationState<SceneOnSmokescreenConfig>;
@@ -24597,7 +24711,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_OCTAZOOKA(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "OCTAZOOKA") {
     const octazookaState = state as SceneOnOctazookaPresentationState;
     const view = sceneOnOctazookaView(octazookaState);
@@ -24738,7 +24854,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_SONIC_BOOM(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "SONIC_BOOM") {
     const sonicState =
       state as SceneOnMovePresentationState<SceneOnSonicBoomConfig>;
@@ -24893,7 +25011,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_AIR_CUTTER(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "AIR_CUTTER") {
     const cutterState = state as SceneOnMovePresentationState<SceneOnAirCutterConfig>;
     const view = sceneOnAirCutterView(cutterState);
@@ -25039,7 +25159,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_SHEER_COLD(fb: Uint8Array, state: SceneOnMovePresentationState, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "SHEER_COLD") {
     const sheerState = state as SceneOnMovePresentationState<SceneOnSheerColdConfig>;
     const view = sceneOnSheerColdView(sheerState);
@@ -25194,7 +25316,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_SMOG(fb: Uint8Array, state: SceneOnMovePresentationState, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "SMOG") {
     const smogState = state as SceneOnMovePresentationState<SceneOnSmogConfig>;
     const view = sceneOnSmogView(smogState);
@@ -25358,7 +25482,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_BONEMERANG(fb: Uint8Array, state: SceneOnMovePresentationState, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "BONEMERANG") {
     const moveState = state as SceneOnMovePresentationState<SceneOnBonemerangConfig>;
     const view = sceneOnBonemerangView(moveState);
@@ -25500,7 +25626,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_PSYCH_UP(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "PSYCH_UP") {
     const moveState = state as SceneOnMovePresentationState<SceneOnPsychUpConfig>;
     const view = sceneOnPsychUpView(moveState);
@@ -25687,7 +25815,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_SHOCK_WAVE(fb: Uint8Array, state: SceneOnMovePresentationState, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "SHOCK_WAVE") {
     const moveState = state as SceneOnMovePresentationState<SceneOnShockWaveConfig>;
     const view = sceneOnShockWaveView(moveState);
@@ -25837,7 +25967,9 @@ export function renderSceneOnMovePresentation(
       "SHOCK WAVE!", 99);
     return;
   }
+}
 
+function renderSceneOn_NIGHTMARE(fb: Uint8Array, state: SceneOnMovePresentationState, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "NIGHTMARE") {
     const moveState = state as SceneOnMovePresentationState<SceneOnNightmareConfig>;
     const view = sceneOnNightmareView(moveState);
@@ -25996,7 +26128,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_SKILL_SWAP(fb: Uint8Array, state: SceneOnMovePresentationState, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "SKILL_SWAP") {
     const moveState = state as SceneOnMovePresentationState<SceneOnSkillSwapConfig>;
     const view = sceneOnSkillSwapView(moveState);
@@ -26083,7 +26217,9 @@ export function renderSceneOnMovePresentation(
       "SKILL SWAP!", 99);
     return;
   }
+}
 
+function renderSceneOn_PSYWAVE(fb: Uint8Array, state: SceneOnMovePresentationState, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "PSYWAVE") {
     const moveState = state as SceneOnMovePresentationState<SceneOnPsywaveConfig>;
     const view = sceneOnPsywaveView(moveState);
@@ -26185,7 +26321,9 @@ export function renderSceneOnMovePresentation(
       "PSYWAVE!", 99);
     return;
   }
+}
 
+function renderSceneOn_SPIT_UP(fb: Uint8Array, state: SceneOnMovePresentationState, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "SPIT_UP") {
     const moveState = state as SceneOnMovePresentationState<SceneOnSpitUpConfig>;
     const view = sceneOnSpitUpView(moveState), plan = spitUpDisplayPlan(view);
@@ -26290,7 +26428,9 @@ export function renderSceneOnMovePresentation(
       : `Foe ${view.battlers.attacker.art.displaySpecies} used`, "SPIT UP!", 99);
     return;
   }
+}
 
+function renderSceneOn_FURY_CUTTER(fb: Uint8Array, state: SceneOnMovePresentationState, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "FURY_CUTTER") {
     const moveState = state as SceneOnMovePresentationState<SceneOnFuryCutterConfig>;
     const view = sceneOnFuryCutterView(moveState), plan = furyCutterDisplayPlan(view);
@@ -26396,7 +26536,9 @@ export function renderSceneOnMovePresentation(
       : `Foe ${view.battlers.attacker.art.displaySpecies} used`, "FURY CUTTER!", 99);
     return;
   }
+}
 
+function renderSceneOn_ICE_BALL(fb: Uint8Array, state: SceneOnMovePresentationState, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "ICE_BALL") {
     const moveState = state as SceneOnMovePresentationState<SceneOnIceBallConfig>;
     const view = sceneOnIceBallView(moveState), plan = iceBallDisplayPlan(view);
@@ -26496,7 +26638,9 @@ export function renderSceneOnMovePresentation(
       : `Foe ${view.battlers.attacker.art.displaySpecies} used`, "ICE BALL!", 99);
     return;
   }
+}
 
+function renderSceneOn_CURSE(fb: Uint8Array, state: SceneOnMovePresentationState, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "CURSE") {
     const moveState = state as SceneOnMovePresentationState<SceneOnCurseConfig>;
     const view = sceneOnCurseView(moveState), plan = curseDisplayPlan(view);
@@ -26653,7 +26797,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_REVENGE(fb: Uint8Array, state: SceneOnMovePresentationState, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "REVENGE") {
     const moveState=state as SceneOnMovePresentationState<SceneOnRevengeConfig>;
     const view=sceneOnRevengeView(moveState),plan=revengeDisplayPlan(view);
@@ -26710,7 +26856,9 @@ export function renderSceneOnMovePresentation(
     drawMessageTextLines(fb,view.attacker.geometry.side==="player"?`${view.battlers.attacker.art.displaySpecies} used`:
       `Foe ${view.battlers.attacker.art.displaySpecies} used`,"REVENGE!",99);return;
   }
+}
 
+function renderSceneOn_SUPERPOWER(fb: Uint8Array, state: SceneOnMovePresentationState, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "SUPERPOWER") {
     const moveState=state as SceneOnMovePresentationState<SceneOnSuperpowerConfig>;
     const view=sceneOnSuperpowerView(moveState),plan=superpowerDisplayPlan(view);
@@ -26769,7 +26917,9 @@ export function renderSceneOnMovePresentation(
     drawMessageTextLines(fb,view.attacker.geometry.side==="player"?`${view.battlers.attacker.art.displaySpecies} used`:
       `Foe ${view.battlers.attacker.art.displaySpecies} used`,"SUPERPOWER!",99);return;
   }
+}
 
+function renderSceneOn_MEGAHORN(fb: Uint8Array, state: SceneOnMovePresentationState, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "MEGAHORN") {
     const moveState = state as SceneOnMovePresentationState<SceneOnMegaHornConfig>;
     const view = sceneOnMegaHornView(moveState), plan = megaHornDisplayPlan(view);
@@ -26836,7 +26986,9 @@ export function renderSceneOnMovePresentation(
       `Foe ${view.battlers.attacker.art.displaySpecies} used`,"MEGAHORN!",99);
     return;
   }
+}
 
+function renderSceneOn_WILL_O_WISP(fb: Uint8Array, state: SceneOnMovePresentationState, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "WILL_O_WISP") {
     const moveState = state as SceneOnMovePresentationState<SceneOnWillOWispConfig>;
     const view = sceneOnWillOWispView(moveState), plan = willOWispDisplayPlan(view);
@@ -26913,7 +27065,9 @@ export function renderSceneOnMovePresentation(
       : `Foe ${view.battlers.attacker.art.displaySpecies} used`, "WILL-O-WISP!", 99);
     return;
   }
+}
 
+function renderSceneOn_EXTRASENSORY(fb: Uint8Array, state: SceneOnMovePresentationState, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "EXTRASENSORY") {
     const moveState = state as SceneOnMovePresentationState<SceneOnExtrasensoryConfig>;
     const view = sceneOnExtrasensoryView(moveState);
@@ -27026,7 +27180,9 @@ export function renderSceneOnMovePresentation(
       "EXTRASENSORY!", 99);
     return;
   }
+}
 
+function renderSceneOn_PURSUIT(fb: Uint8Array, state: SceneOnMovePresentationState, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "PURSUIT") {
     const moveState = state as SceneOnMovePresentationState<SceneOnPursuitConfig>;
     const view = sceneOnPursuitView(moveState);
@@ -27141,7 +27297,9 @@ export function renderSceneOnMovePresentation(
       "PURSUIT!", 99);
     return;
   }
+}
 
+function renderSceneOn_RETURN(fb: Uint8Array, state: SceneOnMovePresentationState, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "RETURN") {
     const moveState = state as SceneOnMovePresentationState<SceneOnReturnConfig>;
     const view = sceneOnReturnView(moveState);
@@ -27258,7 +27416,9 @@ export function renderSceneOnMovePresentation(
       "RETURN!", 99);
     return;
   }
+}
 
+function renderSceneOn_STRUGGLE(fb: Uint8Array, state: SceneOnMovePresentationState, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "STRUGGLE") {
     // stg107: Move_STRUGGLE (src/animation/struggle.ts): the RETURN branch's monbg / OAM / blended-hitsplat composition plus the two
     // 32x32 ObjNormal gMovementWavesSpriteTemplate sprites (frame = tile offset / 16, hFlip from attr1).
@@ -27339,7 +27499,9 @@ export function renderSceneOnMovePresentation(
     drawMessageTextLines(fb, attacker.geometry.side === "player" ? `${attackerSpecies} used` : `Foe ${attackerSpecies} used`, "STRUGGLE!", 99);
     return;
   }
+}
 
+function renderSceneOn_FLATTER(fb: Uint8Array, state: SceneOnMovePresentationState, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "FLATTER") {
     const moveState = state as SceneOnMovePresentationState<SceneOnFlatterConfig>;
     const view = sceneOnFlatterView(moveState);
@@ -27544,7 +27706,9 @@ export function renderSceneOnMovePresentation(
       "FLATTER!", 99);
     return;
   }
+}
 
+function renderSceneOn_SILVER_WIND(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "SILVER_WIND") {
     const moveState = state as SceneOnMovePresentationState<SceneOnSilverWindConfig>;
     const view = sceneOnSilverWindView(moveState);
@@ -27728,7 +27892,9 @@ export function renderSceneOnMovePresentation(
       "SILVER WIND!", 99);
     return;
   }
+}
 
+function renderSceneOn_OVERHEAT(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "OVERHEAT") {
     const moveState = state as SceneOnMovePresentationState<SceneOnOverheatConfig>;
     const view = sceneOnOverheatView(moveState);
@@ -27869,7 +28035,9 @@ export function renderSceneOnMovePresentation(
       "OVERHEAT!", 99);
     return;
   }
+}
 
+function renderSceneOn_OUTRAGE(fb: Uint8Array, state: SceneOnMovePresentationState, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "OUTRAGE") {
     const moveState = state as SceneOnMovePresentationState<SceneOnOutrageConfig>;
     const view = sceneOnOutrageView(moveState);
@@ -28019,7 +28187,9 @@ export function renderSceneOnMovePresentation(
       "OUTRAGE!", 99);
     return;
   }
+}
 
+function renderSceneOn_HYPER_VOICE(fb: Uint8Array, state: SceneOnMovePresentationState, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "HYPER_VOICE") {
     const moveState = state as SceneOnMovePresentationState<SceneOnHyperVoiceConfig>;
     const view = sceneOnHyperVoiceView(moveState);
@@ -28187,7 +28357,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_SNORE(fb: Uint8Array, state: SceneOnMovePresentationState, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "SNORE") {
     const moveState = state as SceneOnMovePresentationState<SceneOnSnoreConfig>;
     const view = sceneOnSnoreView(moveState);
@@ -28364,7 +28536,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_SKY_ATTACK(fb: Uint8Array, state: SceneOnMovePresentationState, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "SKY_ATTACK") {
     const moveState = state as SceneOnMovePresentationState<SceneOnSkyAttackConfig>;
     const view = sceneOnSkyAttackView(moveState);
@@ -28529,7 +28703,9 @@ export function renderSceneOnMovePresentation(
       "SKY ATTACK!", 99);
     return;
   }
+}
 
+function renderSceneOn_MACH_PUNCH(fb: Uint8Array, state: SceneOnMovePresentationState, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "MACH_PUNCH") {
     const moveState = state as SceneOnMovePresentationState<SceneOnMachPunchConfig>;
     const view = sceneOnMachPunchView(moveState);
@@ -28726,7 +28902,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_SIGNAL_BEAM(fb: Uint8Array, state: SceneOnMovePresentationState, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "SIGNAL_BEAM") {
     const moveState = state as SceneOnMovePresentationState<SceneOnSignalBeamConfig>;
     const view = sceneOnSignalBeamView(moveState);
@@ -28847,7 +29025,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_ZAP_CANNON(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "ZAP_CANNON") {
     const zapState = state as SceneOnMovePresentationState<SceneOnZapCannonConfig>;
     const view = sceneOnZapCannonView(zapState);
@@ -28948,7 +29128,9 @@ export function renderSceneOnMovePresentation(
       MESSAGE_PALETTE, MESSAGE_TEXT_COLORS);
     return;
   }
+}
 
+function renderSceneOn_THUNDERBOLT_THUNDER_SHOCK(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "THUNDERBOLT" || state.config.move === "THUNDER_SHOCK") {
     const boltState = state as SceneOnMovePresentationState<SceneOnThunderboltConfig>;
     const boltView = state.config.move === "THUNDER_SHOCK"
@@ -29074,7 +29256,9 @@ export function renderSceneOnMovePresentation(
       MESSAGE_PALETTE, MESSAGE_TEXT_COLORS);
     return;
   }
+}
 
+function renderSceneOn_HYPER_BEAM(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "HYPER_BEAM") {
     const hyperState = state as SceneOnMovePresentationState<SceneOnHyperBeamConfig>;
     const view = sceneOnHyperBeamView(hyperState);
@@ -29210,7 +29394,9 @@ export function renderSceneOnMovePresentation(
       MESSAGE_PALETTE, MESSAGE_TEXT_COLORS);
     return;
   }
+}
 
+function renderSceneOn_AURORA_BEAM(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "AURORA_BEAM") {
     const auroraState = state as SceneOnMovePresentationState<SceneOnAuroraBeamConfig>;
     const view = sceneOnAuroraBeamView(auroraState);
@@ -29337,7 +29523,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_TRI_ATTACK(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "TRI_ATTACK") {
     const triState = state as SceneOnMovePresentationState<SceneOnTriAttackConfig>;
     const view = sceneOnTriAttackView(triState);
@@ -29456,7 +29644,9 @@ export function renderSceneOnMovePresentation(
       "TRI ATTACK!", 99);
     return;
   }
+}
 
+function renderSceneOn_HORN_DRILL(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "HORN_DRILL") {
     const hornState = state as SceneOnMovePresentationState<SceneOnHornDrillConfig>;
     const view = sceneOnHornDrillView(hornState);
@@ -29619,7 +29809,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_RAZOR_WIND(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "RAZOR_WIND") {
     const razorState =
       state as SceneOnMovePresentationState<SceneOnRazorWindConfig>;
@@ -29760,7 +29952,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_SPIKE_CANNON(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "SPIKE_CANNON") {
     const spikeState =
       state as SceneOnMovePresentationState<SceneOnSpikeCannonConfig>;
@@ -29927,7 +30121,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_PIN_MISSILE(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "PIN_MISSILE") {
     const pinState =
       state as SceneOnMovePresentationState<SceneOnPinMissileConfig>;
@@ -30101,7 +30297,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_EGG_BOMB(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "EGG_BOMB") {
     const eggState = state as SceneOnMovePresentationState<SceneOnEggBombConfig>;
     const view = sceneOnEggBombView(eggState);
@@ -30163,7 +30361,9 @@ export function renderSceneOnMovePresentation(
     if (!opponentIsTarget) drawEffects();
     return;
   }
+}
 
+function renderSceneOn_BONE_RUSH(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "BONE_RUSH") {
     const boneState = state as SceneOnMovePresentationState<SceneOnBoneRushConfig>;
     const view = sceneOnBoneRushView(boneState);
@@ -30221,7 +30421,9 @@ export function renderSceneOnMovePresentation(
     drawEffects();
     return;
   }
+}
 
+function renderSceneOn_CLAMP(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "CLAMP") {
     const clampState = state as SceneOnMovePresentationState<SceneOnClampConfig>;
     const view = sceneOnClampView(clampState);
@@ -30286,7 +30488,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_BITE(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "BITE") {
     const biteState = state as SceneOnMovePresentationState<SceneOnBiteConfig>;
     const view = sceneOnBiteView(biteState);
@@ -30426,7 +30630,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_BRICK_BREAK(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "BRICK_BREAK") {
     const brickState = state as SceneOnBrickBreakPresentationState;
     const view = sceneOnBrickBreakView(brickState);
@@ -30613,7 +30819,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_REFLECT(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "REFLECT") {
     const reflectState = state as SceneOnReflectPresentationState;
     const view = sceneOnReflectView(reflectState);
@@ -30766,6 +30974,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
+
+function renderSceneOn_MIRROR_COAT(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "MIRROR_COAT") {
     const mirrorCoatState = state as SceneOnMirrorCoatPresentationState;
     const view = sceneOnMirrorCoatView(mirrorCoatState);
@@ -30914,6 +31125,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
+
+function renderSceneOn_NIGHT_SHADE(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "NIGHT_SHADE") {
     const nightState = state as SceneOnNightShadePresentationState;
     const view = sceneOnNightShadeView(nightState);
@@ -31023,6 +31237,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
+
+function renderSceneOn_MEMENTO(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "MEMENTO") {
     const mementoState = state as SceneOnMementoPresentationState;
     const view = sceneOnMementoView(mementoState);
@@ -31123,6 +31340,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
+
+function renderSceneOn_SPITE(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "SPITE") {
     const spiteState = state as SceneOnSpitePresentationState;
     const view = sceneOnSpiteView(spiteState);
@@ -31239,6 +31459,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
+
+function renderSceneOn_HAZE(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "HAZE") {
     const hazeState = state as SceneOnHazePresentationState;
     const view = sceneOnHazeView(hazeState);
@@ -31334,6 +31557,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
+
+function renderSceneOn_DISABLE(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "DISABLE") {
     const disableState = state as SceneOnMovePresentationState<SceneOnDisableConfig>;
     const view = sceneOnDisableView(disableState);
@@ -31480,6 +31706,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
+
+function renderSceneOn_PROTECT(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "PROTECT") {
     const protectState = state as SceneOnProtectPresentationState;
     const view = sceneOnProtectView(protectState);
@@ -31576,6 +31805,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
+
+function renderSceneOn_BARRIER_MAGIC_COAT(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "BARRIER" || state.config.move === "MAGIC_COAT") {
     const magic = state.config.move === "MAGIC_COAT";
     const wallState = state as
@@ -31701,6 +31933,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
+
+function renderSceneOn_LIGHT_SCREEN(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "LIGHT_SCREEN") {
     const lightScreenState = state as SceneOnLightScreenPresentationState;
     const view = sceneOnLightScreenView(lightScreenState);
@@ -31888,6 +32123,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
+
+function renderSceneOn_KNOCK_OFF(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "KNOCK_OFF") {
     // Task/sprite callbacks update RAM after this frame's OAM and palette
     // transfer. The complete move body therefore reaches the framebuffer
@@ -32038,7 +32276,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_EXTREME_SPEED(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "EXTREME_SPEED") {
     const view = sceneOnExtremeSpeedView(state);
     // Battler task mutations miss the OAM buffer already built for this
@@ -32225,7 +32465,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_BIND(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "BIND") {
     // RunTasks mutates battler x2/affine state after this frame's OAM buffer
     // has already been built; the live framebuffer therefore trails the
@@ -32335,7 +32577,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_WRAP(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "WRAP") {
     // The elliptical task and the shared squeeze tasks mutate battler
     // x2/affine state after this frame's OAM buffer has already been built,
@@ -32437,7 +32681,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_GROWTH(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "GROWTH") {
     const view = sceneOnGrowthView(state);
     const playerToOpponent =
@@ -32539,7 +32785,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_TOXIC(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "TOXIC") {
     const view = sceneOnToxicView(state);
     // Sprite RAM is copied into hardware OAM on the following VBlank.
@@ -32662,7 +32910,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_POISON_TAIL(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "POISON_TAIL") {
     const view = sceneOnPoisonTailView(state);
     // Task, sprite, and palette RAM is transferred through the shared
@@ -32814,7 +33064,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_IRON_TAIL(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "IRON_TAIL") {
     const view = sceneOnIronTailView(state);
     // Task, sprite, and palette RAM transfers through the shared
@@ -32959,7 +33211,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_STEEL_WING(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "STEEL_WING") {
     const view = sceneOnSteelWingView(state);
     // RunTasks/BuildOamBuffer and palette DMA expose callback writes on the
@@ -33098,7 +33352,9 @@ export function renderSceneOnMovePresentation(
     drawMessageTextLines(fb, playerToOpponent ? "WINGULL used" : "Foe WINGULL used", "STEEL WING!", 99);
     return;
   }
+}
 
+function renderSceneOn_HYPER_FANG(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "HYPER_FANG") {
     const view = sceneOnHyperFangView(state);
     const displayed = sceneOnHyperFangView({ ...state, age: state.age - 1 });
@@ -33253,7 +33509,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_SUPER_FANG(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "SUPER_FANG") {
     const view = sceneOnSuperFangView(state);
     // Sprite callbacks and palette writes are transferred on the following
@@ -33383,7 +33641,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_MEGA_PUNCH_MEGA_KICK(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "MEGA_PUNCH" || state.config.move === "MEGA_KICK") {
     const isMegaKick = state.config.move === "MEGA_KICK";
     const view = isMegaKick ? sceneOnMegaKickView(state) : sceneOnMegaPunchView(state);
@@ -33564,7 +33824,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_SOLAR_BEAM(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "SOLAR_BEAM") {
     const solarState = state as SceneOnMovePresentationState<SceneOnSolarBeamConfig>;
     const view = sceneOnSolarBeamView(solarState);
@@ -33728,7 +33990,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_FOCUS_PUNCH(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "FOCUS_PUNCH") {
     const focusState = state as SceneOnMovePresentationState<SceneOnFocusPunchConfig>;
     const view = sceneOnFocusPunchView(focusState);
@@ -33899,7 +34163,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_HI_JUMP_KICK(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "HI_JUMP_KICK") {
     const hiJumpKickState =
       state as SceneOnMovePresentationState<SceneOnHiJumpKickConfig>;
@@ -34026,7 +34292,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_ROLLING_KICK(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "ROLLING_KICK") {
     const view = sceneOnRollingKickView(state);
     // RunTasks/AnimateSprites update software state after the current OAM
@@ -34147,7 +34415,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_LOW_KICK(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "LOW_KICK") {
     const view = sceneOnLowKickView(state);
     const displayed = sceneOnLowKickView({ ...state, age: state.age - 1 });
@@ -34272,7 +34542,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_BATON_PASS(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "BATON_PASS") {
     const batonState = state as SceneOnMovePresentationState<SceneOnBatonPassConfig>;
     const view = sceneOnBatonPassView(batonState);
@@ -34367,7 +34639,9 @@ export function renderSceneOnMovePresentation(
     drawMessageTextLines(fb, playerToOpponent ? "AIPOM used" : "Foe AIPOM used", "BATON PASS!", 99);
     return;
   }
+}
 
+function renderSceneOn_ROLE_PLAY(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "ROLE_PLAY") {
     const roleState = state as SceneOnMovePresentationState<SceneOnRolePlayConfig>;
     const view = sceneOnRolePlayView(roleState);
@@ -34464,7 +34738,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_KARATE_CHOP(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "KARATE_CHOP") {
     const karateState = state as SceneOnMovePresentationState<SceneOnKarateChopConfig>;
     const view = sceneOnKarateChopView(karateState);
@@ -34589,7 +34865,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_STOMP(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "STOMP") {
     const stompState = state as SceneOnMovePresentationState<SceneOnStompConfig>;
     const view = sceneOnStompView(stompState);
@@ -34694,7 +34972,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_VICE_GRIP(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "VICE_GRIP") {
     const viceState = state as SceneOnMovePresentationState<SceneOnViceGripConfig>;
     const view = sceneOnViceGripView(viceState);
@@ -34787,7 +35067,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_GUILLOTINE(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "GUILLOTINE") {
     const guillotineState =
       state as SceneOnMovePresentationState<SceneOnGuillotineConfig>;
@@ -34974,7 +35256,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_SCARY_FACE(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "SCARY_FACE") {
     const scaryState = state as SceneOnScaryFacePresentationState;
     const view = sceneOnScaryFaceView(scaryState);
@@ -35120,7 +35404,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_GLARE(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "GLARE") {
     const glareState = state as SceneOnGlarePresentationState;
     const view = sceneOnGlareView(glareState);
@@ -35298,7 +35584,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_SPARK(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "SPARK") {
     const sparkState = state as SceneOnSparkPresentationState;
     const view = sceneOnSparkView(sparkState);
@@ -35519,7 +35807,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_FAKE_TEARS(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "FAKE_TEARS") {
     const fakeState = state as SceneOnFakeTearsPresentationState;
     const view = sceneOnFakeTearsView(fakeState);
@@ -35701,7 +35991,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_METRONOME(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "METRONOME") {
     const metronomeState = state as SceneOnMetronomePresentationState;
     const view = sceneOnMetronomeView(metronomeState);
@@ -35814,7 +36106,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_FOLLOW_ME(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "FOLLOW_ME") {
     const followMeState = state as SceneOnFollowMePresentationState;
     const view = sceneOnFollowMeView(followMeState);
@@ -35927,7 +36221,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_REST(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "REST") {
     const restState = state as SceneOnRestPresentationState;
     const view = sceneOnRestView(restState);
@@ -36055,7 +36351,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_SLEEP_TALK(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "SLEEP_TALK") {
     const sleepTalkState = state as SceneOnSleepTalkPresentationState;
     const view = sceneOnSleepTalkView(sleepTalkState);
@@ -36193,7 +36491,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_HEAL_BELL(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "HEAL_BELL") {
     const healState = state as SceneOnMovePresentationState<SceneOnHealBellConfig>;
     const view = sceneOnHealBellView(healState);
@@ -36380,7 +36680,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_PERISH_SONG(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "PERISH_SONG") {
     const perishState = state as SceneOnPerishSongPresentationState;
     const view = sceneOnPerishSongView(perishState);
@@ -36529,7 +36831,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_PRESENT(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "PRESENT") {
     const presentState = state as SceneOnPresentPresentationState;
     const view = sceneOnPresentView(presentState);
@@ -36693,7 +36997,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_ATTRACT(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "ATTRACT") {
     const attractState = state as SceneOnAttractPresentationState;
     const view = sceneOnAttractView(attractState);
@@ -36877,7 +37183,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_SWEET_KISS(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "SWEET_KISS") {
     const sweetKissState = state as SceneOnSweetKissPresentationState;
     const view = sceneOnSweetKissView(sweetKissState);
@@ -37000,7 +37308,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_LOVELY_KISS(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "LOVELY_KISS") {
     const lovelyState = state as SceneOnLovelyKissPresentationState;
     const view = sceneOnLovelyKissView(lovelyState);
@@ -37135,7 +37445,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_SPORE(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "SPORE") {
     const sporeState = state as SceneOnSporePresentationState;
     const view = sceneOnSporeView(sporeState);
@@ -37283,7 +37595,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_COTTON_SPORE(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "COTTON_SPORE") {
     const cottonState = state as SceneOnCottonSporePresentationState;
     const view = sceneOnCottonSporeView(cottonState);
@@ -37417,7 +37731,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_STUN_SPORE_SLEEP_POWDER(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (
     state.config.move === "STUN_SPORE"
     || state.config.move === "SLEEP_POWDER"
@@ -37588,7 +37904,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_SUNNY_DAY(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "SUNNY_DAY") {
     const sunnyState = state as SceneOnSunnyDayPresentationState;
     const view = sceneOnSunnyDayView(sunnyState);
@@ -37705,7 +38023,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_UPROAR(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "UPROAR") {
     const uproarState = state as SceneOnUproarPresentationState;
     const view = sceneOnUproarView(uproarState);
@@ -37796,7 +38116,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_FORESIGHT(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "FORESIGHT") {
     const foresightState = state as SceneOnForesightPresentationState;
     const view = sceneOnForesightView(foresightState);
@@ -37870,7 +38192,9 @@ export function renderSceneOnMovePresentation(
       "FORESIGHT!", 99);
     return;
   }
+}
 
+function renderSceneOn_SKY_UPPERCUT(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "SKY_UPPERCUT") {
     const skyState = state as SceneOnMovePresentationState<SceneOnSkyUppercutConfig>;
     const view = sceneOnSkyUppercutView(skyState);
@@ -38035,7 +38359,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_DESTINY_BOND(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "DESTINY_BOND") {
     const destinyState = state as SceneOnMovePresentationState<SceneOnDestinyBondConfig>;
     const view = sceneOnDestinyBondView(destinyState);
@@ -38145,7 +38471,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_WATER_PULSE(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "WATER_PULSE") {
     const pulseState = state as SceneOnMovePresentationState<SceneOnWaterPulseConfig>;
     const view = sceneOnWaterPulseView(pulseState);
@@ -38247,7 +38575,9 @@ export function renderSceneOnMovePresentation(
       "WATER PULSE!", 99);
     return;
   }
+}
 
+function renderSceneOn_DIG(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "DIG") {
     const digState = state as SceneOnMovePresentationState<SceneOnDigConfig>;
     const view = sceneOnDigView(digState);
@@ -38426,7 +38756,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_SPIDER_WEB_STRING_SHOT(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "SPIDER_WEB" || state.config.move === "STRING_SHOT") {
     const isString = state.config.move === "STRING_SHOT";
     const spiderWebState = state as SceneOnMovePresentationState<SceneOnSpiderWebConfig>;
@@ -38661,7 +38993,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_PETAL_DANCE(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "PETAL_DANCE") {
     const petalState = state as SceneOnMovePresentationState<SceneOnPetalDanceConfig>;
     const view = sceneOnPetalDanceView(petalState);
@@ -38846,7 +39180,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_RAPID_SPIN(fb: Uint8Array, state: SceneOnMovePresentationState, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "RAPID_SPIN") {
     const rapidState = state as SceneOnRapidSpinPresentationState;
     const view = sceneOnRapidSpinView(rapidState);
@@ -38975,7 +39311,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_DRAGON_DANCE(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "DRAGON_DANCE") {
     const dragonState = state as SceneOnDragonDancePresentationState;
     const view = sceneOnDragonDanceView(dragonState);
@@ -39059,7 +39397,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_AMNESIA(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "AMNESIA") {
     const amnesiaState = state as SceneOnAmnesiaPresentationState;
     const view = sceneOnAmnesiaView(amnesiaState);
@@ -39162,7 +39502,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_HYPNOSIS(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "HYPNOSIS") {
     const hypnosisState = state as SceneOnHypnosisPresentationState;
     const view = sceneOnHypnosisView(hypnosisState);
@@ -39322,7 +39664,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_RAIN_DANCE_GENERAL_RAIN(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "RAIN_DANCE" || state.config.move === "GENERAL_RAIN") {
     // rnc1: General_Rain (B_ANIM_RAIN_CONTINUES) is drawn by this compositor from its own reducer (rainDance.ts generalRainAtAge):
     // the same selector (F_PAL_BG | F_PAL_BATTLERS_2), art and drop program, its own blend rows and drop words.
@@ -39492,7 +39836,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_HAIL(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "HAIL") {
     const hailState =
       state as SceneOnMovePresentationState<SceneOnHailConfig>;
@@ -39646,7 +39992,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_SPIKES(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "SPIKES") {
     const spikesState = state as SceneOnSpikesPresentationState;
     const view = sceneOnSpikesView(spikesState);
@@ -39772,7 +40120,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_PSYBEAM(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "PSYBEAM") {
     const psybeamState = state as SceneOnPsybeamPresentationState;
     const view = sceneOnPsybeamView(psybeamState);
@@ -39938,7 +40288,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_HOWL(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "HOWL") {
     const howlState = state as SceneOnHowlPresentationState;
     const view = sceneOnHowlView(howlState);
@@ -40070,7 +40422,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_YAWN(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "YAWN") {
     const yawnState = state as SceneOnYawnPresentationState;
     const view = sceneOnYawnView(yawnState);
@@ -40218,7 +40572,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_ROAR(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "ROAR") {
     const roarState = state as SceneOnRoarPresentationState;
     const view = sceneOnRoarView(roarState);
@@ -40346,7 +40702,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_NEEDLE_ARM(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "NEEDLE_ARM") {
     const needleState = state as SceneOnNeedleArmPresentationState;
     const view = sceneOnNeedleArmView(needleState);
@@ -40498,7 +40856,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_TICKLE(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "TICKLE") {
     const tickleState = state as SceneOnTicklePresentationState;
     const view = sceneOnTickleView(tickleState);
@@ -40640,7 +41000,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_CHARM_COVET(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "CHARM" || state.config.move === "COVET") {
     const isCovet = state.config.move === "COVET";
     const charmState = state as
@@ -40799,7 +41161,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_RAZOR_LEAF(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "RAZOR_LEAF") {
     const view = sceneOnRazorLeafView(state);
     // Effect callbacks update software OAM after the current buffer transfer.
@@ -40957,7 +41321,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_THUNDER(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "THUNDER") {
     const thunderState = state as SceneOnThunderPresentationState;
     const view = sceneOnThunderView(thunderState);
@@ -41167,7 +41533,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_MAGICAL_LEAF(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "MAGICAL_LEAF") {
     const view = sceneOnMagicalLeafView(state);
     // The particle, cutter, hitsplat, palette-cycle, and ShakeMon2 writes all
@@ -41368,7 +41736,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_DYNAMIC_PUNCH(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "DYNAMIC_PUNCH") {
     const view = sceneOnDynamicPunchView(state);
     // Source sprite callbacks write software OAM after the current hardware
@@ -41505,7 +41875,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_SELF_DESTRUCT(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "SELF_DESTRUCT") {
     const view = sceneOnSelfDestructView(state);
     // Age zero begins after the first transfer; later palette writes reach
@@ -41631,7 +42003,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_EXPLOSION(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "EXPLOSION") {
     const view = sceneOnExplosionView(state);
     const paletteDisplayed = sceneOnExplosionView({
@@ -41756,7 +42130,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_SEISMIC_TOSS(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "SEISMIC_TOSS") {
     const seismicState = state as SceneOnMovePresentationState<SceneOnSeismicTossConfig>;
     const view = sceneOnSeismicTossView(seismicState);
@@ -41831,7 +42207,9 @@ export function renderSceneOnMovePresentation(
       "SEISMIC TOSS!", 99);
     return;
   }
+}
 
+function renderSceneOn_DIVE(fb: Uint8Array, state: SceneOnMovePresentationState, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "DIVE") {
     const diveState = state as SceneOnMovePresentationState<SceneOnDiveConfig>;
     const view = sceneOnDiveView(diveState);
@@ -41952,7 +42330,9 @@ export function renderSceneOnMovePresentation(
       "DIVE!", 99);
     return;
   }
+}
 
+function renderSceneOn_FRUSTRATION(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "FRUSTRATION") {
     const frustrationState = state as SceneOnMovePresentationState<SceneOnFrustrationConfig>;
     const view = sceneOnFrustrationView(frustrationState);
@@ -42037,7 +42417,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_SWAGGER(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "SWAGGER") {
     const view = sceneOnSwaggerView(state);
     const displayed = sceneOnSwaggerView({ ...state, age: state.age - 1 });
@@ -42175,7 +42557,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_BULK_UP(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "BULK_UP") {
     const view = sceneOnBulkUpView(state);
     const displayed = sceneOnBulkUpView({ ...state, age: state.age - 1 });
@@ -42294,7 +42678,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_TAUNT(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "TAUNT") {
     const view = sceneOnTauntView(state);
     // Sprite callbacks mutate software OAM after the current buffer transfer;
@@ -42436,7 +42822,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_TORMENT(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "TORMENT") {
     const view = sceneOnTormentView(state);
     // Sprite callbacks/palette writes mutate software OAM after the current
@@ -42609,7 +42997,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_DETECT(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "DETECT") {
     const view = sceneOnDetectView(state);
     // The reducer's `bgBlendY`/`attackerPaletteY`/`sparkle` are already the
@@ -42745,7 +43135,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_POISON_FANG(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "POISON_FANG") {
     const view = sceneOnPoisonFangView(state);
     const displayed = sceneOnPoisonFangView({ ...state, age: state.age - 1 });
@@ -42880,7 +43272,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_SLUDGE_SLUDGE_BOMB(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "SLUDGE" || state.config.move === "SLUDGE_BOMB") {
     const isBomb = state.config.move === "SLUDGE_BOMB";
     const view = isBomb ? sceneOnSludgeBombView(state) : sceneOnSludgeView(state);
@@ -43050,7 +43444,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_ACID(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "ACID") {
     const view = sceneOnAcidView(state);
     // OAM and faded OBJ palette writes become visible on the following
@@ -43197,7 +43593,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_WATER_GUN(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "WATER_GUN") {
     const view = sceneOnWaterGunView(state);
     // Sprite OAM reaches the displayed framebuffer one VBlank after RAM.
@@ -43367,7 +43765,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_SUPERSONIC(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "SUPERSONIC") {
     const view = sceneOnSupersonicView(state);
     // Captured OAM is transferred to the framebuffer one VBlank later.
@@ -43514,7 +43914,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_METAL_SOUND(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "METAL_SOUND") {
     const metalSoundState = {
       ...state,
@@ -43653,7 +44055,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_SCREECH(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "SCREECH") {
     const screechState = {
       ...state,
@@ -43804,7 +44208,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_SMELLING_SALT(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "SMELLING_SALT") {
     const saltState = {
       ...state,
@@ -43978,7 +44384,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_HARDEN(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "HARDEN") {
     const view = sceneOnHardenView(state);
     const displayed = sceneOnHardenView({ ...state, age: state.age - 1 });
@@ -44096,7 +44504,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_IRON_DEFENSE(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "IRON_DEFENSE") {
     const view = sceneOnIronDefenseView(state);
     // OAM/palette/register writes become visible on the following display
@@ -44219,7 +44629,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_FLASH(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "FLASH") {
     const view = sceneOnFlashView(state);
     // Palette writes become visible on the following display latch, so the
@@ -44328,7 +44740,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_FACADE(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "FACADE") {
     const view = sceneOnFacadeView(state);
     // The squish affine matrix renders two displays behind the RAM state (the
@@ -44496,7 +44910,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_ACID_ARMOR(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "ACID_ARMOR") {
     const view = sceneOnAcidArmorView(state);
     const playerToOpponent =
@@ -44579,7 +44995,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_MINIMIZE(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "MINIMIZE") {
     const view = sceneOnMinimizeView(state);
     // The clones need TWO render lags at once: the two-display matrix lag for
@@ -44741,7 +45159,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_CALM_MIND(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "CALM_MIND") {
     const view = sceneOnCalmMindView(state);
     // OAM/palette writes become visible on the following display latch.
@@ -44876,7 +45296,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_BELLY_DRUM(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "BELLY_DRUM") {
     const bellyState = state as SceneOnMovePresentationState<SceneOnBellyDrumConfig>;
     const view = sceneOnBellyDrumView(bellyState);
@@ -45015,7 +45437,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_TEETER_DANCE(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "TEETER_DANCE") {
     const teeterState = state as SceneOnMovePresentationState<SceneOnTeeterDanceConfig>;
     const view = sceneOnTeeterDanceView(teeterState);
@@ -45163,7 +45587,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_SING(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "SING") {
     const view = sceneOnSingView(state);
     const displayed = sceneOnSingView({ ...state, age: state.age - 1 });
@@ -45344,7 +45770,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_GRASS_WHISTLE(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "GRASS_WHISTLE") {
     const view = sceneOnGrassWhistleView(state);
     // Sprites (notes) latch one display frame behind their RAM writes; the
@@ -45480,7 +45908,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_SHADOW_BALL(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "SHADOW_BALL") {
     const view = sceneOnShadowBallView(state);
     const displayed = sceneOnShadowBallView({ ...state, age: state.age - 1 });
@@ -45664,7 +46094,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_CONFUSE_RAY(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "CONFUSE_RAY") {
     const view = sceneOnConfuseRayView(state);
     const displayed = sceneOnConfuseRayView({ ...state, age: state.age - 1 });
@@ -45834,7 +46266,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_ENCORE(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "ENCORE") {
     const view = sceneOnEncoreView(state);
     const displayed = sceneOnEncoreView({ ...state, age: state.age - 1 });
@@ -46074,7 +46508,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_LEECH_SEED(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "LEECH_SEED") {
     const leechState = state as SceneOnLeechSeedPresentationState;
     const view = sceneOnLeechSeedView(leechState);
@@ -46260,7 +46696,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_ABSORB(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "ABSORB") {
     const absorbState = state as SceneOnAbsorbPresentationState;
     const view = sceneOnAbsorbView(absorbState);
@@ -46429,7 +46867,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_MEGA_DRAIN(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "MEGA_DRAIN") {
     const megaDrainState = state as SceneOnMegaDrainPresentationState;
     const view = sceneOnMegaDrainView(megaDrainState);
@@ -46626,7 +47066,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_GIGA_DRAIN(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "GIGA_DRAIN") {
     const gigaDrainState = state as SceneOnGigaDrainPresentationState;
     const view = sceneOnGigaDrainView(gigaDrainState);
@@ -46795,7 +47237,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_PAIN_SPLIT(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "PAIN_SPLIT") {
     const painState = state as SceneOnPainSplitPresentationState;
     const view = sceneOnPainSplitView(painState);
@@ -46918,7 +47362,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_DREAM_EATER(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "DREAM_EATER") {
     const dreamState = state as SceneOnDreamEaterPresentationState;
     const view = sceneOnDreamEaterView(dreamState);
@@ -47143,7 +47589,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_AROMATHERAPY(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "AROMATHERAPY") {
     const view = sceneOnAromatherapyView(state);
     const paletteView = sceneOnAromatherapyView({
@@ -47385,7 +47833,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_SYNTHESIS(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "SYNTHESIS") {
     const view = sceneOnSynthesisView(state);
     const displayed = sceneOnSynthesisView({ ...state, age: state.age - 1 });
@@ -47517,7 +47967,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_MOONLIGHT(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "MOONLIGHT") {
     const view = sceneOnMoonlightView(state);
     const displayed = sceneOnMoonlightView({ ...state, age: state.age - 1 });
@@ -47727,7 +48179,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_COSMIC_POWER(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "COSMIC_POWER") {
     const cosmicState = state as SceneOnMovePresentationState<SceneOnCosmicPowerConfig>;
     const view = sceneOnCosmicPowerView(cosmicState);
@@ -47875,7 +48329,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_ANCIENT_POWER(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "ANCIENT_POWER") {
     const ancientState = state as SceneOnMovePresentationState<SceneOnAncientPowerConfig>;
     const view = sceneOnAncientPowerView(ancientState);
@@ -47959,7 +48415,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_WISH(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "WISH") {
     const view = sceneOnWishView(state);
     const displayed = sceneOnWishView({ ...state, age: state.age - 1 });
@@ -48106,7 +48564,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_METEOR_MASH(fb: Uint8Array, state: SceneOnMovePresentationState, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "METEOR_MASH") {
     const meteorState = state as SceneOnMovePresentationState<SceneOnMeteorMashConfig>;
     const view = sceneOnMeteorMashView(meteorState);
@@ -48301,7 +48761,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_RECOVER(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "RECOVER") {
     const view = sceneOnRecoverView(state);
     const displayed = sceneOnRecoverView({ ...state, age: state.age - 1 });
@@ -48438,7 +48900,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_SOFT_BOILED(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "SOFT_BOILED") {
     const softBoiledState = state as SceneOnMovePresentationState<SceneOnSoftBoiledConfig>;
     const view = sceneOnSoftBoiledView(softBoiledState);
@@ -48620,7 +49084,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_MILK_DRINK(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "MILK_DRINK") {
     const view = sceneOnMilkDrinkView(state);
     const displayed = sceneOnMilkDrinkView({ ...state, age: state.age - 1 });
@@ -48790,7 +49256,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_REFRESH(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "REFRESH") {
     const view = sceneOnRefreshView(state);
     // Sprites (stars/ring) and the mask's scroll/alpha latch one display
@@ -48980,7 +49448,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_FUTURE_SIGHT(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "FUTURE_SIGHT") {
     const view = sceneOnFutureSightView(state);
     const playerToOpponent =
@@ -49170,7 +49640,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_CONFUSION(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "CONFUSION") {
     const view = sceneOnConfusionView(state);
     // `monbg ANIM_DEF_PARTNER`'s frozen copy is repanned by its OWN task
@@ -49358,7 +49830,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_PSYCHIC(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "PSYCHIC") {
     // Byte-for-byte the same script shape as MOVE_CONFUSION (psychic.ts's
     // own module doc), differing only in the attacker blend's tint color
@@ -49537,7 +50011,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_FIRE_BLAST(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "FIRE_BLAST") {
     const fireState = state as SceneOnMovePresentationState<SceneOnFireBlastConfig>;
     const live = sceneOnFireBlastView(fireState);
@@ -49658,7 +50134,9 @@ export function renderSceneOnMovePresentation(
       MESSAGE_PALETTE, MESSAGE_TEXT_COLORS);
     return;
   }
+}
 
+function renderSceneOn_ROLLOUT(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "ROLLOUT") {
     const rolloutState =
       state as SceneOnMovePresentationState<SceneOnRolloutConfig>;
@@ -49843,7 +50321,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_FLAME_WHEEL(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "FLAME_WHEEL") {
     const view = sceneOnFlameWheelView(state);
     // All participating callbacks/tasks write after the current OAM/palette
@@ -49929,7 +50409,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_BLAZE_KICK(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "BLAZE_KICK") {
     // Sprite callback/affine state reaches the displayed OAM one frame after
     // the probe-visible reducer state. Palette writes have one additional
@@ -50118,7 +50600,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_THUNDER_PUNCH(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "THUNDER_PUNCH") {
     const view = sceneOnThunderPunchView(state);
     const displayedView = sceneOnThunderPunchView({
@@ -50285,7 +50769,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_FLAMETHROWER(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "FLAMETHROWER") {
     // Sprite callbacks reach OAM one display after their RAM state, while
     // the battler shake task mutates before the next OAM build.
@@ -50389,7 +50875,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_DRAGON_BREATH(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "DRAGON_BREATH") {
     // The portable reducer intentionally exposes the callback/OAM state read
     // after each emulated advance. The framebuffer captured by that same
@@ -50534,7 +51022,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_QUICK_ATTACK(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "QUICK_ATTACK") {
     const view = sceneOnQuickAttackView(state);
     const { attacker, target } = view;
@@ -50750,7 +51240,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_FEATHER_DANCE(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "FEATHER_DANCE") {
     const view = sceneOnFeatherDanceView(state);
     const { attacker, target } = view;
@@ -50897,7 +51389,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_ICE_PUNCH(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "ICE_PUNCH") {
     const view = sceneOnIcePunchView(state);
     const { attacker, target, overlay } = view;
@@ -51263,7 +51757,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_ENDEAVOR(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "ENDEAVOR") {
     const view = sceneOnEndeavorView(state);
     const { attacker, target, animationProfile } = view;
@@ -51417,7 +51913,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_DOUBLE_TEAM(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "DOUBLE_TEAM") {
     const view = sceneOnDoubleTeamView(state);
     const { attacker, target } = view;
@@ -51522,7 +52020,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_ROCK_SLIDE(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "ROCK_SLIDE") {
     const view = sceneOnRockSlideView(state);
     const { attacker, target } = view;
@@ -51603,7 +52103,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_ROCK_THROW(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "ROCK_THROW") {
     const view = sceneOnRockThrowView(state);
     const { attacker, target } = view;
@@ -51708,7 +52210,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_FAINT_ATTACK(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "FAINT_ATTACK") {
     const view = sceneOnFaintAttackView(state);
     const { attacker, target } = view;
@@ -51847,7 +52351,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_MUD_SLAP(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "MUD_SLAP") {
     const view = sceneOnMudSlapView(state);
     const { attacker, target } = view;
@@ -51997,7 +52503,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_SAND_ATTACK(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "SAND_ATTACK") {
     const view = sceneOnSandAttackView(state);
     const { attacker, target } = view;
@@ -52144,7 +52652,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_AERIAL_ACE(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "AERIAL_ACE") {
     const view = sceneOnAerialAceView(state);
     const { attacker, target } = view;
@@ -52369,7 +52879,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_FLY(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "FLY") {
     const view = sceneOnFlyView(state);
     const { attacker, target } = view;
@@ -52558,7 +53070,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_BOUNCE(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "BOUNCE") {
     const view = sceneOnBounceView(state);
     const { attacker, target } = view;
@@ -52739,7 +53253,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_EMBER(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "EMBER") {
     // Sprite callbacks/OAM reach the captured framebuffer one display after
     // their RAM state (same lag DRAGON_BREATH/FLAMETHROWER already pin).
@@ -52858,7 +53374,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_DRAGON_RAGE(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "DRAGON_RAGE") {
     // Per-mechanism framebuffer capture lag (ANIMATION_PROGRESS.md's
     // 2026-07-25 rung 5 remainder): `AnimTask_ShakeMon` (both battlers) and
@@ -53003,7 +53521,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_SHADOW_PUNCH(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "SHADOW_PUNCH") {
     const view = sceneOnShadowPunchView(state);
     // Live fields use the source callback clock.  The accepted staged move
@@ -53222,7 +53742,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_FISSURE(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "FISSURE") {
     const fissureState = state as SceneOnMovePresentationState<SceneOnFissureConfig>;
     const view = sceneOnFissureView(fissureState);
@@ -53354,7 +53876,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_MAGNITUDE(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "MAGNITUDE") {
     const magnitudeState = state as SceneOnMovePresentationState<SceneOnMagnitudeConfig>;
     const view = sceneOnMagnitudeView(magnitudeState);
@@ -53421,7 +53945,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_EARTHQUAKE(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "EARTHQUAKE") {
     const view = sceneOnEarthquakeView(state);
     // BG3HOFS, OAM x2, and faded palette RAM are transferred at the next
@@ -53518,7 +54044,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_DRAGON_CLAW(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "DRAGON_CLAW") {
     const view = sceneOnDragonClawView(state);
     const displayed = sceneOnDragonClawView({ ...state, age: state.age - 1 });
@@ -53704,7 +54232,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_FIRE_SPIN(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "FIRE_SPIN") {
     const view = sceneOnFireSpinView(state);
     // Sprite callbacks and task OAM writes latch on the next displayed
@@ -53818,7 +54348,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_METAL_CLAW(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "METAL_CLAW") {
     const view = sceneOnMetalClawView(state);
     // OAM/palette/register writes become visible on the following display
@@ -53969,7 +54501,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_CRUSH_CLAW(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "CRUSH_CLAW") {
     const view = sceneOnCrushClawView(state);
     // OAM/BLDCNT writes become visible on the following display latch, so the
@@ -54122,7 +54656,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_TAKE_DOWN(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "TAKE_DOWN") {
     const view = sceneOnTakeDownView(state);
     // Display latches are split: the WindUpLunge x2/y2 are written by the
@@ -54275,7 +54811,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_CRUNCH(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "CRUNCH") {
     const view = sceneOnCrunchView(state);
     // One-age display latch (uniform across the move — no TAKE_DOWN-style
@@ -54446,7 +54984,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_LICK(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "LICK") {
     const view = sceneOnLickView(state);
     // Display latches are split. The lick sprite is sprite-driven and renders
@@ -54569,7 +55109,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_SLASH(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "SLASH") {
     const view = sceneOnSlashView(state);
     // Display latches are split. The slices are sprite-driven and render ONE
@@ -54702,7 +55244,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_CRABHAMMER(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "CRABHAMMER") {
     const crabState = state as SceneOnMovePresentationState<SceneOnCrabHammerConfig>;
     const view = sceneOnCrabHammerView(crabState);
@@ -54858,7 +55402,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_COUNTER(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "COUNTER") {
     const view = sceneOnCounterView(state);
     // The display latch is split THREE ways (measured, change-map confirmed,
@@ -55023,7 +55569,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_COMET_PUNCH(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "COMET_PUNCH") {
     const view = sceneOnCometPunchView(state);
     const displayed = sceneOnCometPunchView({ ...state, age: state.age - 1 });
@@ -55154,7 +55702,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_ASSIST(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "ASSIST") {
     // mtr14: live-field only (METRONOME-only body; no staged acceptance pair).
     if (!liveField) throw new Error("ASSIST is a live-field presentation");
@@ -55198,7 +55748,9 @@ export function renderSceneOnMovePresentation(
     for (const paw of [...view.paws].sort((a, b) => a.y - b.y)) drawSpriteSheet(fb, assistAsset.pawPrint.tileset, assistAsset.pawPrint.palette, paw.x, paw.y);
     return;
   }
+}
 
+function renderSceneOn_IMPRISON(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "IMPRISON") {
     // mtr14: live-field only (METRONOME-only body; no staged acceptance pair).
     if (!liveField) throw new Error("IMPRISON is a live-field presentation");
@@ -55277,7 +55829,9 @@ export function renderSceneOnMovePresentation(
     if (view.xVisible) drawSpriteSheet(fb, imprisonAsset.xSign.tileset, imprisonAsset.xSign.palette, point.x - 32, point.y - 32);
     return;
   }
+}
 
+function renderSceneOn_CHARGE(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "CHARGE") {
     // mtr15: live-field only (METRONOME-only body; no staged acceptance pair).
     if (!liveField) throw new Error("CHARGE is a live-field presentation");
@@ -55326,7 +55880,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_LOCK_ON(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "LOCK_ON") {
     // mtr15: live-field only (METRONOME-only body; no staged acceptance pair).
     if (!liveField) throw new Error("LOCK_ON is a live-field presentation");
@@ -55368,7 +55924,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_MIND_READER(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "MIND_READER") {
     // mtr15: live-field only (METRONOME-only body; no staged acceptance pair).
     if (!liveField) throw new Error("MIND_READER is a live-field presentation");
@@ -55435,7 +55993,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_PSYCHO_BOOST(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "PSYCHO_BOOST") {
     // mtr15: live-field only (METRONOME-only body; no staged acceptance pair).
     if (!liveField) throw new Error("PSYCHO_BOOST is a live-field presentation");
@@ -55499,7 +56059,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_KINESIS(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "KINESIS") {
     // mtr13: live-field only (METRONOME-only body; no staged acceptance pair).
     if (!liveField) throw new Error("KINESIS is a live-field presentation");
@@ -55571,7 +56133,9 @@ export function renderSceneOnMovePresentation(
     drawSprites();
     return;
   }
+}
 
+function renderSceneOn_MEDITATE(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "MEDITATE") {
     // mtr6: live-field only (METRONOME-only body; no staged acceptance pair).
     if (!liveField) throw new Error("MEDITATE is a live-field presentation");
@@ -55636,7 +56200,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_SLACK_OFF(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "SLACK_OFF") {
     // mtr6: live-field only (METRONOME-only body; no staged acceptance pair).
     if (!liveField) throw new Error("SLACK_OFF is a live-field presentation");
@@ -55688,7 +56254,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_SPLASH(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "SPLASH") {
     // mtr10: live-field only (METRONOME-only body; no staged acceptance pair).
     if (!liveField) throw new Error("SPLASH is a live-field presentation");
@@ -55731,7 +56299,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_CAMOUFLAGE(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "CAMOUFLAGE") {
     // mtr11: live-field only (METRONOME-only body; no staged acceptance pair). The attacker is a BG layer alpha-blended over what is behind it.
     if (!liveField) throw new Error("CAMOUFLAGE is a live-field presentation");
@@ -55766,7 +56336,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_MIST(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "MIST") {
     // mtr11: live-field only (METRONOME-only body; no staged acceptance pair). monbg keeps the attacker visible as a BG copy that cycles toward white; the clouds are ObjBlend sprites.
     if (!liveField) throw new Error("MIST is a live-field presentation");
@@ -55826,7 +56398,9 @@ export function renderSceneOnMovePresentation(
     for (const layer of layers) layer.draw();
     return;
   }
+}
 
+function renderSceneOn_CONVERSION(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "CONVERSION") {
     // mtr11: live-field only (METRONOME-only body; no staged acceptance pair). monbg keeps the attacker visible as a BG copy; the tiles are ObjBlend sprites over it.
     if (!liveField) throw new Error("CONVERSION is a live-field presentation");
@@ -55866,7 +56440,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_GROWL(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "GROWL") {
     // mtr11: live-field only (METRONOME-only body; no staged acceptance pair). RoarEffect's noise lines (Howl / Roar's) and the target's ShakeMon2.
     if (!liveField) throw new Error("GROWL is a live-field presentation");
@@ -55909,7 +56485,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_RAGE(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "RAGE") {
     // mtr12: live-field only (METRONOME-only body; no staged acceptance pair). monbg keeps the target a BG copy under the alpha-blended hitsplat.
     if (!liveField) throw new Error("RAGE is a live-field presentation");
@@ -55953,7 +56531,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_FURY_ATTACK(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "FURY_ATTACK") {
     // mtr12: live-field only (METRONOME-only body; no staged acceptance pair).
     if (!liveField) throw new Error("FURY_ATTACK is a live-field presentation");
@@ -56010,7 +56590,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_WING_ATTACK(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "WING_ATTACK") {
     // mtr12: live-field only (METRONOME-only body; no staged acceptance pair).
     if (!liveField) throw new Error("WING_ATTACK is a live-field presentation");
@@ -56059,7 +56641,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_ICICLE_SPEAR(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "ICICLE_SPEAR") {
     // mtr12: live-field only (METRONOME-only body; no staged acceptance pair).
     if (!liveField) throw new Error("ICICLE_SPEAR is a live-field presentation");
@@ -56117,7 +56701,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_SACRED_FIRE(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "SACRED_FIRE") {
     // mtr16: live-field only (METRONOME-only body; no staged acceptance pair).
     if (!liveField) throw new Error("SACRED_FIRE is a live-field presentation");
@@ -56163,7 +56749,9 @@ export function renderSceneOnMovePresentation(
     for (const entry of entries) entry.draw();
     return;
   }
+}
 
+function renderSceneOn_BLAST_BURN(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "BLAST_BURN") {
     // mtr16: live-field only (METRONOME-only body; no staged acceptance pair).
     if (!liveField) throw new Error("BLAST_BURN is a live-field presentation");
@@ -56218,7 +56806,9 @@ export function renderSceneOnMovePresentation(
     for (const entry of entries) entry.draw();
     return;
   }
+}
 
+function renderSceneOn_HYDRO_CANNON(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "HYDRO_CANNON") {
     // mtr17: live-field only (METRONOME-only body; no staged acceptance pair).
     if (!liveField) throw new Error("HYDRO_CANNON is a live-field presentation");
@@ -56274,7 +56864,9 @@ export function renderSceneOnMovePresentation(
     for (const entry of entries) entry.draw();
     return;
   }
+}
 
+function renderSceneOn_FRENZY_PLANT(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "FRENZY_PLANT") {
     // mtr17: live-field only (METRONOME-only body; no staged acceptance pair).
     if (!liveField) throw new Error("FRENZY_PLANT is a live-field presentation");
@@ -56340,7 +56932,9 @@ export function renderSceneOnMovePresentation(
     for (const entry of entries) entry.draw();
     return;
   }
+}
 
+function renderSceneOn_SKULL_BASH(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "SKULL_BASH") {
     // mtr17: live-field only (METRONOME-only body; no staged acceptance pair).
     if (!liveField) throw new Error("SKULL_BASH is a live-field presentation");
@@ -56377,8 +56971,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
-
+function renderSceneOn_LEECH_LIFE(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "LEECH_LIFE") {
     // mtr17: live-field only (METRONOME-only body; no staged acceptance pair).
     if (!liveField) throw new Error("LEECH_LIFE is a live-field presentation");
@@ -56448,7 +57043,9 @@ export function renderSceneOnMovePresentation(
     for (const entry of entries) entry.draw();
     return;
   }
+}
 
+function renderSceneOn_AEROBLAST(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "AEROBLAST") {
     // mtr17: live-field only (METRONOME-only body; no staged acceptance pair).
     if (!liveField) throw new Error("AEROBLAST is a live-field presentation");
@@ -56510,7 +57107,9 @@ export function renderSceneOnMovePresentation(
     for (const entry of entries) entry.draw();
     return;
   }
+}
 
+function renderSceneOn_VOLT_TACKLE(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "VOLT_TACKLE") {
     // mtr18: live-field only (METRONOME-only body; no staged acceptance pair).
     if (!liveField) throw new Error("VOLT_TACKLE is a live-field presentation");
@@ -56568,7 +57167,9 @@ export function renderSceneOnMovePresentation(
     if (!view.attackerOnBg && targetOnTop) drawTarget();
     return;
   }
+}
 
+function renderSceneOn_WATERFALL(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "WATERFALL") {
     // mtr20: live-field only (METRONOME-only Random2 body; no staged acceptance pair).
     if (!liveField) throw new Error("WATERFALL is a live-field presentation");
@@ -56623,7 +57224,9 @@ export function renderSceneOnMovePresentation(
     for (const entry of entries) entry.draw();
     return;
   }
+}
 
+function renderSceneOn_TWISTER(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "TWISTER") {
     // mtr20: live-field only (METRONOME-only Random2 body; no staged acceptance pair).
     if (!liveField) throw new Error("TWISTER is a live-field presentation");
@@ -56671,7 +57274,9 @@ export function renderSceneOnMovePresentation(
     for (const entry of entries) entry.draw();
     return;
   }
+}
 
+function renderSceneOn_BULLET_SEED(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "BULLET_SEED") {
     // mtr19: live-field only (METRONOME-only Random2 body; no staged acceptance pair).
     if (!liveField) throw new Error("BULLET_SEED is a live-field presentation");
@@ -56717,7 +57322,9 @@ export function renderSceneOnMovePresentation(
     for (const entry of entries) entry.draw();
     return;
   }
+}
 
+function renderSceneOn_WATER_SPORT(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "WATER_SPORT") {
     // mtr19: live-field only (METRONOME-only Random2 body; no staged acceptance pair).
     if (!liveField) throw new Error("WATER_SPORT is a live-field presentation");
@@ -56756,7 +57363,9 @@ export function renderSceneOnMovePresentation(
     for (const entry of entries) entry.draw();
     return;
   }
+}
 
+function renderSceneOn_POWDER_SNOW(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "POWDER_SNOW") {
     // mtr18: live-field only (METRONOME-only body; no staged acceptance pair).
     if (!liveField) throw new Error("POWDER_SNOW is a live-field presentation");
@@ -56799,7 +57408,9 @@ export function renderSceneOnMovePresentation(
     drawCrystals();
     return;
   }
+}
 
+function renderSceneOn_WEATHER_BALL(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "WEATHER_BALL") {
     // wbl1: live-field only (METRONOME-only body; no staged acceptance pair).
     if (!liveField) throw new Error("WEATHER_BALL is a live-field presentation");
@@ -56866,7 +57477,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_SHARPEN(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "SHARPEN") {
     // mtr6: live-field only (METRONOME-only body; no staged acceptance pair).
     if (!liveField) throw new Error("SHARPEN is a live-field presentation");
@@ -56899,7 +57512,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_VINE_WHIP(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "VINE_WHIP") {
     // mtr6: live-field only (METRONOME-only body; no staged acceptance pair).
     if (!liveField) throw new Error("VINE_WHIP is a live-field presentation");
@@ -56933,7 +57548,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_ARM_THRUST(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "ARM_THRUST") {
     // mtr8: live-field only (METRONOME-only body; no staged acceptance pair).
     if (!liveField) throw new Error("ARM_THRUST is a live-field presentation");
@@ -56985,7 +57602,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_POISON_GAS(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "POISON_GAS") {
     // mtr9: live-field only (METRONOME-only body; no staged acceptance pair). monbg keeps the target visible as a BG copy; the clouds are ObjBlend sprites.
     if (!liveField) throw new Error("POISON_GAS is a live-field presentation");
@@ -57044,7 +57663,9 @@ export function renderSceneOnMovePresentation(
     for (const layer of layers) layer.draw();
     return;
   }
+}
 
+function renderSceneOn_VITAL_THROW(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "VITAL_THROW") {
     // mtr8: live-field only (METRONOME-only body; no staged acceptance pair). monbg keeps the target visible as a BG copy tracking its x2.
     if (!liveField) throw new Error("VITAL_THROW is a live-field presentation");
@@ -57079,7 +57700,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_SCRATCH(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "SCRATCH") {
     // mtr6: live-field only (METRONOME-only body; no staged acceptance pair).
     if (!liveField) throw new Error("SCRATCH is a live-field presentation");
@@ -57112,7 +57735,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_CONSTRICT(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "CONSTRICT") {
     // mtr6: live-field only (METRONOME-only body; no staged acceptance pair).
     if (!liveField) throw new Error("CONSTRICT is a live-field presentation");
@@ -57146,7 +57771,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_CUT(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "CUT") {
     // mtr4: live-field only (METRONOME-only body; no staged acceptance pair).
     if (!liveField) throw new Error("CUT is a live-field presentation");
@@ -57189,7 +57816,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_DOOM_DESIRE(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "DOOM_DESIRE") {
     if (!liveField) throw new Error("DOOM_DESIRE is a live-field presentation");
     const view = sceneOnDoomDesireView(state);
@@ -57235,7 +57864,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_DOUBLE_SLAP(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "DOUBLE_SLAP") {
     const view = sceneOnDoubleSlapView(state);
     const displayed = sceneOnDoubleSlapView({ ...state, age: state.age - 1 });
@@ -57341,7 +57972,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_TRIPLE_KICK(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "TRIPLE_KICK") {
     const view = sceneOnTripleKickView(state);
     const displayed = sceneOnTripleKickView({ ...state, age: state.age - 1 });
@@ -57461,7 +58094,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
 
+function renderSceneOn_DOUBLE_KICK(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "DOUBLE_KICK") {
     const view = sceneOnDoubleKickView(state);
     const displayed = sceneOnDoubleKickView({ ...state, age: state.age - 1 });
@@ -57572,7 +58207,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_THRASH(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "THRASH") {
     const view = sceneOnThrashView(state);
     // Live field (faithful-random adapter): any displayed pair, art from the live species.
@@ -57700,7 +58337,9 @@ export function renderSceneOnMovePresentation(
     );
     return;
   }
+}
 
+function renderSceneOn_DOUBLE_EDGE(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "DOUBLE_EDGE") {
     const view = sceneOnDoubleEdgeView(state);
     // Display latches are split per task, measured from this move's own change
@@ -57916,6 +58555,9 @@ export function renderSceneOnMovePresentation(
     }
     return;
   }
+}
+
+function renderSceneOnFirePunchDefault(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
 
   const view = sceneOnFirePunchView(
     state as SceneOnMovePresentationState<SceneOnFirePunchConfig>,
@@ -58062,6 +58704,997 @@ export function renderSceneOnMovePresentation(
       Math.min(line1.length + line2.length, view.age - textStartAge + 1),
     );
   }
+}
+
+export function renderSceneOnMovePresentation(
+  fb: Uint8Array,
+  state: SceneOnMovePresentationState,
+  liveField = false,
+  /** hide66: the live view's hidden battler sides (renderBattleResolutionLiveView, liveMoveHiddenSides); default none. */
+  hiddenSides: LiveMoveHiddenSides = LIVE_MOVE_NO_HIDDEN_SIDES,
+): void {
+  // Every live branch reads its battler sheets through this lookup or the two species maps (the player side draws only from the
+  // back sheets, the opponent side only from the front sheets), so a battler the view hides is drawn transparent either way.
+  const liveSceneOnBattlerArt = (battler: { species: string; geometry: { side: "player" | "opponent" } }) => {
+    const art = liveSceneOnBattlerSheet(battler);
+    return hiddenSides[battler.geometry.side] ? liveHiddenBattlerArt(art) : art;
+  };
+  const battleBackSpritesAsset = hiddenSides.player
+    ? liveHiddenBattlerSheets(liveShownFormSheets(battlerBackSheets, "player"))
+    : liveShownFormSheets(battlerBackSheets, "player");
+  const opponentFrontSpritesAsset = hiddenSides.opponent
+    ? liveHiddenBattlerSheets(liveShownFormSheets(battlerFrontSheets, "opponent"))
+    : liveShownFormSheets(battlerFrontSheets, "opponent");
+  switch (state.config.move) {
+    case "WATER_SPOUT":
+      renderSceneOn_WATER_SPOUT(fb, state, liveField, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "SAND_TOMB":
+      renderSceneOn_SAND_TOMB(fb, state, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "TRICK":
+      renderSceneOn_TRICK(fb, state, liveField, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "ROCK_BLAST":
+      renderSceneOn_ROCK_BLAST(fb, state, liveField, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "SWIFT":
+      renderSceneOn_SWIFT(fb, state, liveField, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "ERUPTION":
+      renderSceneOn_ERUPTION(fb, state, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "ICE_BEAM":
+      renderSceneOn_ICE_BEAM(fb, state, liveField, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "INGRAIN":
+      renderSceneOn_INGRAIN(fb, state, liveField, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "SAFEGUARD":
+      renderSceneOn_SAFEGUARD(fb, state, liveField, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "GRUDGE":
+      renderSceneOn_GRUDGE(fb, state, liveField, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "HIDDEN_POWER":
+      renderSceneOn_HIDDEN_POWER(fb, state, liveField, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "MEAN_LOOK":
+      renderSceneOn_MEAN_LOOK(fb, state, liveField, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "RECYCLE":
+      renderSceneOn_RECYCLE(fb, state, liveField, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "DEFENSE_CURL":
+      renderSceneOn_DEFENSE_CURL(fb, state, liveField, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "SWEET_SCENT":
+      renderSceneOn_SWEET_SCENT(fb, state, liveField, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "BLIZZARD":
+      renderSceneOn_BLIZZARD(fb, state, liveField, liveSceneOnBattlerArt, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "ICY_WIND":
+      renderSceneOn_ICY_WIND(fb, state, liveField, liveSceneOnBattlerArt, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "LUSTER_PURGE":
+      renderSceneOn_LUSTER_PURGE(fb, state, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "MIST_BALL":
+      renderSceneOn_MIST_BALL(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "HEAT_WAVE":
+      renderSceneOn_HEAT_WAVE(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "SANDSTORM":
+      renderSceneOn_SANDSTORM(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "SURF":
+    case "MUDDY_WATER":
+      renderSceneOn_SURF_MUDDY_WATER(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "THUNDER_WAVE":
+      renderSceneOn_THUNDER_WAVE(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "ASTONISH":
+      renderSceneOn_ASTONISH(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "SUBSTITUTE":
+      renderSceneOn_SUBSTITUTE(fb, state, liveField, liveSceneOnBattlerArt, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "FAKE_OUT":
+      renderSceneOn_FAKE_OUT(fb, state, liveField, liveSceneOnBattlerArt, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "SECRET_POWER":
+      renderSceneOn_SECRET_POWER(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "SLAM":
+      renderSceneOn_SLAM(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "WHIRLWIND":
+      renderSceneOn_WHIRLWIND(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "BLOCK":
+      renderSceneOn_BLOCK(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "ROCK_TOMB":
+      renderSceneOn_ROCK_TOMB(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "BODY_SLAM":
+      renderSceneOn_BODY_SLAM(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "SUBMISSION":
+      renderSceneOn_SUBMISSION(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "HEADBUTT":
+      renderSceneOn_HEADBUTT(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "DRILL_PECK":
+      renderSceneOn_DRILL_PECK(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "APPROX_SCRIPT":
+      renderSceneOn_APPROX_SCRIPT(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "DIZZY_PUNCH":
+      renderSceneOn_DIZZY_PUNCH(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "FURY_SWIPES":
+      renderSceneOn_FURY_SWIPES(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "FLAIL":
+      renderSceneOn_FLAIL(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "TAIL_GLOW":
+      renderSceneOn_TAIL_GLOW(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "TAIL_WHIP":
+      renderSceneOn_TAIL_WHIP(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "AGILITY":
+      renderSceneOn_AGILITY(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "LEER":
+      renderSceneOn_LEER(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "SWORDS_DANCE":
+      renderSceneOn_SWORDS_DANCE(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "POISON_STING":
+      renderSceneOn_POISON_STING(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "TWINEEDLE":
+      renderSceneOn_TWINEEDLE(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "REVERSAL":
+      renderSceneOn_REVERSAL(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "STOCKPILE":
+      renderSceneOn_STOCKPILE(fb, state, liveField, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "SWALLOW":
+      renderSceneOn_SWALLOW(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "MUD_SHOT":
+      renderSceneOn_MUD_SHOT(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "HYDRO_PUMP":
+      renderSceneOn_HYDRO_PUMP(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "WHIRLPOOL":
+      renderSceneOn_WHIRLPOOL(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "BUBBLE":
+      renderSceneOn_BUBBLE(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "MORNING_SUN":
+      renderSceneOn_MORNING_SUN(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "BIDE":
+      renderSceneOn_BIDE(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "MUD_SPORT":
+      renderSceneOn_MUD_SPORT(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "BUBBLE_BEAM":
+      renderSceneOn_BUBBLE_BEAM(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "CROSS_CHOP":
+      renderSceneOn_CROSS_CHOP(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "LEAF_BLADE":
+      renderSceneOn_LEAF_BLADE(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "FOCUS_ENERGY":
+    case "ENDURE":
+      renderSceneOn_FOCUS_ENERGY_ENDURE(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "SMOKESCREEN":
+      renderSceneOn_SMOKESCREEN(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "OCTAZOOKA":
+      renderSceneOn_OCTAZOOKA(fb, state, liveField, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "SONIC_BOOM":
+      renderSceneOn_SONIC_BOOM(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "AIR_CUTTER":
+      renderSceneOn_AIR_CUTTER(fb, state, liveField, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "SHEER_COLD":
+      renderSceneOn_SHEER_COLD(fb, state, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "SMOG":
+      renderSceneOn_SMOG(fb, state, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "BONEMERANG":
+      renderSceneOn_BONEMERANG(fb, state, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "PSYCH_UP":
+      renderSceneOn_PSYCH_UP(fb, state, liveField, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "SHOCK_WAVE":
+      renderSceneOn_SHOCK_WAVE(fb, state, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "NIGHTMARE":
+      renderSceneOn_NIGHTMARE(fb, state, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "SKILL_SWAP":
+      renderSceneOn_SKILL_SWAP(fb, state, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "PSYWAVE":
+      renderSceneOn_PSYWAVE(fb, state, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "SPIT_UP":
+      renderSceneOn_SPIT_UP(fb, state, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "FURY_CUTTER":
+      renderSceneOn_FURY_CUTTER(fb, state, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "ICE_BALL":
+      renderSceneOn_ICE_BALL(fb, state, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "CURSE":
+      renderSceneOn_CURSE(fb, state, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "REVENGE":
+      renderSceneOn_REVENGE(fb, state, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "SUPERPOWER":
+      renderSceneOn_SUPERPOWER(fb, state, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "MEGAHORN":
+      renderSceneOn_MEGAHORN(fb, state, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "WILL_O_WISP":
+      renderSceneOn_WILL_O_WISP(fb, state, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "EXTRASENSORY":
+      renderSceneOn_EXTRASENSORY(fb, state, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "PURSUIT":
+      renderSceneOn_PURSUIT(fb, state, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "RETURN":
+      renderSceneOn_RETURN(fb, state, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "STRUGGLE":
+      renderSceneOn_STRUGGLE(fb, state, liveSceneOnBattlerArt);
+      return;
+    case "FLATTER":
+      renderSceneOn_FLATTER(fb, state, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "SILVER_WIND":
+      renderSceneOn_SILVER_WIND(fb, state, liveField, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "OVERHEAT":
+      renderSceneOn_OVERHEAT(fb, state, liveField, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "OUTRAGE":
+      renderSceneOn_OUTRAGE(fb, state, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "HYPER_VOICE":
+      renderSceneOn_HYPER_VOICE(fb, state, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "SNORE":
+      renderSceneOn_SNORE(fb, state, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "SKY_ATTACK":
+      renderSceneOn_SKY_ATTACK(fb, state, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "MACH_PUNCH":
+      renderSceneOn_MACH_PUNCH(fb, state, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "SIGNAL_BEAM":
+      renderSceneOn_SIGNAL_BEAM(fb, state, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "ZAP_CANNON":
+      renderSceneOn_ZAP_CANNON(fb, state, liveField, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "THUNDERBOLT":
+    case "THUNDER_SHOCK":
+      renderSceneOn_THUNDERBOLT_THUNDER_SHOCK(fb, state, liveField, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "HYPER_BEAM":
+      renderSceneOn_HYPER_BEAM(fb, state, liveField, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "AURORA_BEAM":
+      renderSceneOn_AURORA_BEAM(fb, state, liveField, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "TRI_ATTACK":
+      renderSceneOn_TRI_ATTACK(fb, state, liveField, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "HORN_DRILL":
+      renderSceneOn_HORN_DRILL(fb, state, liveField, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "RAZOR_WIND":
+      renderSceneOn_RAZOR_WIND(fb, state, liveField, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "SPIKE_CANNON":
+      renderSceneOn_SPIKE_CANNON(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "PIN_MISSILE":
+      renderSceneOn_PIN_MISSILE(fb, state, liveField, liveSceneOnBattlerArt, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "EGG_BOMB":
+      renderSceneOn_EGG_BOMB(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "BONE_RUSH":
+      renderSceneOn_BONE_RUSH(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "CLAMP":
+      renderSceneOn_CLAMP(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "BITE":
+      renderSceneOn_BITE(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "BRICK_BREAK":
+      renderSceneOn_BRICK_BREAK(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "REFLECT":
+      renderSceneOn_REFLECT(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "MIRROR_COAT":
+      renderSceneOn_MIRROR_COAT(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "NIGHT_SHADE":
+      renderSceneOn_NIGHT_SHADE(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "MEMENTO":
+      renderSceneOn_MEMENTO(fb, state, liveField, liveSceneOnBattlerArt, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "SPITE":
+      renderSceneOn_SPITE(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "HAZE":
+      renderSceneOn_HAZE(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "DISABLE":
+      renderSceneOn_DISABLE(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "PROTECT":
+      renderSceneOn_PROTECT(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "BARRIER":
+    case "MAGIC_COAT":
+      renderSceneOn_BARRIER_MAGIC_COAT(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "LIGHT_SCREEN":
+      renderSceneOn_LIGHT_SCREEN(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "KNOCK_OFF":
+      renderSceneOn_KNOCK_OFF(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "EXTREME_SPEED":
+      renderSceneOn_EXTREME_SPEED(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "BIND":
+      renderSceneOn_BIND(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "WRAP":
+      renderSceneOn_WRAP(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "GROWTH":
+      renderSceneOn_GROWTH(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "TOXIC":
+      renderSceneOn_TOXIC(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "POISON_TAIL":
+      renderSceneOn_POISON_TAIL(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "IRON_TAIL":
+      renderSceneOn_IRON_TAIL(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "STEEL_WING":
+      renderSceneOn_STEEL_WING(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "HYPER_FANG":
+      renderSceneOn_HYPER_FANG(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "SUPER_FANG":
+      renderSceneOn_SUPER_FANG(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "MEGA_PUNCH":
+    case "MEGA_KICK":
+      renderSceneOn_MEGA_PUNCH_MEGA_KICK(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "SOLAR_BEAM":
+      renderSceneOn_SOLAR_BEAM(fb, state, liveField, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "FOCUS_PUNCH":
+      renderSceneOn_FOCUS_PUNCH(fb, state, liveField, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "HI_JUMP_KICK":
+      renderSceneOn_HI_JUMP_KICK(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "ROLLING_KICK":
+      renderSceneOn_ROLLING_KICK(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "LOW_KICK":
+      renderSceneOn_LOW_KICK(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "BATON_PASS":
+      renderSceneOn_BATON_PASS(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "ROLE_PLAY":
+      renderSceneOn_ROLE_PLAY(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "KARATE_CHOP":
+      renderSceneOn_KARATE_CHOP(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "STOMP":
+      renderSceneOn_STOMP(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "VICE_GRIP":
+      renderSceneOn_VICE_GRIP(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "GUILLOTINE":
+      renderSceneOn_GUILLOTINE(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "SCARY_FACE":
+      renderSceneOn_SCARY_FACE(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "GLARE":
+      renderSceneOn_GLARE(fb, state, liveField, liveSceneOnBattlerArt, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "SPARK":
+      renderSceneOn_SPARK(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "FAKE_TEARS":
+      renderSceneOn_FAKE_TEARS(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "METRONOME":
+      renderSceneOn_METRONOME(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "FOLLOW_ME":
+      renderSceneOn_FOLLOW_ME(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "REST":
+      renderSceneOn_REST(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "SLEEP_TALK":
+      renderSceneOn_SLEEP_TALK(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "HEAL_BELL":
+      renderSceneOn_HEAL_BELL(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "PERISH_SONG":
+      renderSceneOn_PERISH_SONG(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "PRESENT":
+      renderSceneOn_PRESENT(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "ATTRACT":
+      renderSceneOn_ATTRACT(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "SWEET_KISS":
+      renderSceneOn_SWEET_KISS(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "LOVELY_KISS":
+      renderSceneOn_LOVELY_KISS(fb, state, liveField, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "SPORE":
+      renderSceneOn_SPORE(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "COTTON_SPORE":
+      renderSceneOn_COTTON_SPORE(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "STUN_SPORE":
+    case "SLEEP_POWDER":
+      renderSceneOn_STUN_SPORE_SLEEP_POWDER(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "SUNNY_DAY":
+      renderSceneOn_SUNNY_DAY(fb, state, liveField, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "UPROAR":
+      renderSceneOn_UPROAR(fb, state, liveField, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "FORESIGHT":
+      renderSceneOn_FORESIGHT(fb, state, liveField, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "SKY_UPPERCUT":
+      renderSceneOn_SKY_UPPERCUT(fb, state, liveField, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "DESTINY_BOND":
+      renderSceneOn_DESTINY_BOND(fb, state, liveField, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "WATER_PULSE":
+      renderSceneOn_WATER_PULSE(fb, state, liveField, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "DIG":
+      renderSceneOn_DIG(fb, state, liveField, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "SPIDER_WEB":
+    case "STRING_SHOT":
+      renderSceneOn_SPIDER_WEB_STRING_SHOT(fb, state, liveField, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "PETAL_DANCE":
+      renderSceneOn_PETAL_DANCE(fb, state, liveField, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "RAPID_SPIN":
+      renderSceneOn_RAPID_SPIN(fb, state, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "DRAGON_DANCE":
+      renderSceneOn_DRAGON_DANCE(fb, state, liveField, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "AMNESIA":
+      renderSceneOn_AMNESIA(fb, state, liveField, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "HYPNOSIS":
+      renderSceneOn_HYPNOSIS(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "RAIN_DANCE":
+    case "GENERAL_RAIN":
+      renderSceneOn_RAIN_DANCE_GENERAL_RAIN(fb, state, liveField, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "HAIL":
+      renderSceneOn_HAIL(fb, state, liveField, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "SPIKES":
+      renderSceneOn_SPIKES(fb, state, liveField, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "PSYBEAM":
+      renderSceneOn_PSYBEAM(fb, state, liveField, liveSceneOnBattlerArt, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "HOWL":
+      renderSceneOn_HOWL(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "YAWN":
+      renderSceneOn_YAWN(fb, state, liveField, liveSceneOnBattlerArt, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "ROAR":
+      renderSceneOn_ROAR(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "NEEDLE_ARM":
+      renderSceneOn_NEEDLE_ARM(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "TICKLE":
+      renderSceneOn_TICKLE(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "CHARM":
+    case "COVET":
+      renderSceneOn_CHARM_COVET(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "RAZOR_LEAF":
+      renderSceneOn_RAZOR_LEAF(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "THUNDER":
+      renderSceneOn_THUNDER(fb, state, liveField, liveSceneOnBattlerArt, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "MAGICAL_LEAF":
+      renderSceneOn_MAGICAL_LEAF(fb, state, liveField, liveSceneOnBattlerArt, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "DYNAMIC_PUNCH":
+      renderSceneOn_DYNAMIC_PUNCH(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "SELF_DESTRUCT":
+      renderSceneOn_SELF_DESTRUCT(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "EXPLOSION":
+      renderSceneOn_EXPLOSION(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "SEISMIC_TOSS":
+      renderSceneOn_SEISMIC_TOSS(fb, state, liveField, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "DIVE":
+      renderSceneOn_DIVE(fb, state, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "FRUSTRATION":
+      renderSceneOn_FRUSTRATION(fb, state, liveField, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "SWAGGER":
+      renderSceneOn_SWAGGER(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "BULK_UP":
+      renderSceneOn_BULK_UP(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "TAUNT":
+      renderSceneOn_TAUNT(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "TORMENT":
+      renderSceneOn_TORMENT(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "DETECT":
+      renderSceneOn_DETECT(fb, state, liveField, liveSceneOnBattlerArt, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "POISON_FANG":
+      renderSceneOn_POISON_FANG(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "SLUDGE":
+    case "SLUDGE_BOMB":
+      renderSceneOn_SLUDGE_SLUDGE_BOMB(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "ACID":
+      renderSceneOn_ACID(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "WATER_GUN":
+      renderSceneOn_WATER_GUN(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "SUPERSONIC":
+      renderSceneOn_SUPERSONIC(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "METAL_SOUND":
+      renderSceneOn_METAL_SOUND(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "SCREECH":
+      renderSceneOn_SCREECH(fb, state, liveField, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "SMELLING_SALT":
+      renderSceneOn_SMELLING_SALT(fb, state, liveField, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "HARDEN":
+      renderSceneOn_HARDEN(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "IRON_DEFENSE":
+      renderSceneOn_IRON_DEFENSE(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "FLASH":
+      renderSceneOn_FLASH(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "FACADE":
+      renderSceneOn_FACADE(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "ACID_ARMOR":
+      renderSceneOn_ACID_ARMOR(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "MINIMIZE":
+      renderSceneOn_MINIMIZE(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "CALM_MIND":
+      renderSceneOn_CALM_MIND(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "BELLY_DRUM":
+      renderSceneOn_BELLY_DRUM(fb, state, liveField, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "TEETER_DANCE":
+      renderSceneOn_TEETER_DANCE(fb, state, liveField, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "SING":
+      renderSceneOn_SING(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "GRASS_WHISTLE":
+      renderSceneOn_GRASS_WHISTLE(fb, state, liveField, liveSceneOnBattlerArt, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "SHADOW_BALL":
+      renderSceneOn_SHADOW_BALL(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "CONFUSE_RAY":
+      renderSceneOn_CONFUSE_RAY(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "ENCORE":
+      renderSceneOn_ENCORE(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "LEECH_SEED":
+      renderSceneOn_LEECH_SEED(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "ABSORB":
+      renderSceneOn_ABSORB(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "MEGA_DRAIN":
+      renderSceneOn_MEGA_DRAIN(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "GIGA_DRAIN":
+      renderSceneOn_GIGA_DRAIN(fb, state, liveField, liveSceneOnBattlerArt, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "PAIN_SPLIT":
+      renderSceneOn_PAIN_SPLIT(fb, state, liveField, liveSceneOnBattlerArt, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "DREAM_EATER":
+      renderSceneOn_DREAM_EATER(fb, state, liveField, liveSceneOnBattlerArt, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "AROMATHERAPY":
+      renderSceneOn_AROMATHERAPY(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "SYNTHESIS":
+      renderSceneOn_SYNTHESIS(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "MOONLIGHT":
+      renderSceneOn_MOONLIGHT(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "COSMIC_POWER":
+      renderSceneOn_COSMIC_POWER(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "ANCIENT_POWER":
+      renderSceneOn_ANCIENT_POWER(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "WISH":
+      renderSceneOn_WISH(fb, state, liveField, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "METEOR_MASH":
+      renderSceneOn_METEOR_MASH(fb, state, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "RECOVER":
+      renderSceneOn_RECOVER(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "SOFT_BOILED":
+      renderSceneOn_SOFT_BOILED(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "MILK_DRINK":
+      renderSceneOn_MILK_DRINK(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "REFRESH":
+      renderSceneOn_REFRESH(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "FUTURE_SIGHT":
+      renderSceneOn_FUTURE_SIGHT(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "CONFUSION":
+      renderSceneOn_CONFUSION(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "PSYCHIC":
+      renderSceneOn_PSYCHIC(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "FIRE_BLAST":
+      renderSceneOn_FIRE_BLAST(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "ROLLOUT":
+      renderSceneOn_ROLLOUT(fb, state, liveField, liveSceneOnBattlerArt, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "FLAME_WHEEL":
+      renderSceneOn_FLAME_WHEEL(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "BLAZE_KICK":
+      renderSceneOn_BLAZE_KICK(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "THUNDER_PUNCH":
+      renderSceneOn_THUNDER_PUNCH(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "FLAMETHROWER":
+      renderSceneOn_FLAMETHROWER(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "DRAGON_BREATH":
+      renderSceneOn_DRAGON_BREATH(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "QUICK_ATTACK":
+      renderSceneOn_QUICK_ATTACK(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "FEATHER_DANCE":
+      renderSceneOn_FEATHER_DANCE(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "ICE_PUNCH":
+      renderSceneOn_ICE_PUNCH(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "ENDEAVOR":
+      renderSceneOn_ENDEAVOR(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "DOUBLE_TEAM":
+      renderSceneOn_DOUBLE_TEAM(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "ROCK_SLIDE":
+      renderSceneOn_ROCK_SLIDE(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "ROCK_THROW":
+      renderSceneOn_ROCK_THROW(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "FAINT_ATTACK":
+      renderSceneOn_FAINT_ATTACK(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "MUD_SLAP":
+      renderSceneOn_MUD_SLAP(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "SAND_ATTACK":
+      renderSceneOn_SAND_ATTACK(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "AERIAL_ACE":
+      renderSceneOn_AERIAL_ACE(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "FLY":
+      renderSceneOn_FLY(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "BOUNCE":
+      renderSceneOn_BOUNCE(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "EMBER":
+      renderSceneOn_EMBER(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "DRAGON_RAGE":
+      renderSceneOn_DRAGON_RAGE(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "SHADOW_PUNCH":
+      renderSceneOn_SHADOW_PUNCH(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "FISSURE":
+      renderSceneOn_FISSURE(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "MAGNITUDE":
+      renderSceneOn_MAGNITUDE(fb, state, liveField, liveSceneOnBattlerArt, battleBackSpritesAsset, opponentFrontSpritesAsset);
+      return;
+    case "EARTHQUAKE":
+      renderSceneOn_EARTHQUAKE(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "DRAGON_CLAW":
+      renderSceneOn_DRAGON_CLAW(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "FIRE_SPIN":
+      renderSceneOn_FIRE_SPIN(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "METAL_CLAW":
+      renderSceneOn_METAL_CLAW(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "CRUSH_CLAW":
+      renderSceneOn_CRUSH_CLAW(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "TAKE_DOWN":
+      renderSceneOn_TAKE_DOWN(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "CRUNCH":
+      renderSceneOn_CRUNCH(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "LICK":
+      renderSceneOn_LICK(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "SLASH":
+      renderSceneOn_SLASH(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "CRABHAMMER":
+      renderSceneOn_CRABHAMMER(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "COUNTER":
+      renderSceneOn_COUNTER(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "COMET_PUNCH":
+      renderSceneOn_COMET_PUNCH(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "ASSIST":
+      renderSceneOn_ASSIST(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "IMPRISON":
+      renderSceneOn_IMPRISON(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "CHARGE":
+      renderSceneOn_CHARGE(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "LOCK_ON":
+      renderSceneOn_LOCK_ON(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "MIND_READER":
+      renderSceneOn_MIND_READER(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "PSYCHO_BOOST":
+      renderSceneOn_PSYCHO_BOOST(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "KINESIS":
+      renderSceneOn_KINESIS(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "MEDITATE":
+      renderSceneOn_MEDITATE(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "SLACK_OFF":
+      renderSceneOn_SLACK_OFF(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "SPLASH":
+      renderSceneOn_SPLASH(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "CAMOUFLAGE":
+      renderSceneOn_CAMOUFLAGE(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "MIST":
+      renderSceneOn_MIST(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "CONVERSION":
+      renderSceneOn_CONVERSION(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "GROWL":
+      renderSceneOn_GROWL(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "RAGE":
+      renderSceneOn_RAGE(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "FURY_ATTACK":
+      renderSceneOn_FURY_ATTACK(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "WING_ATTACK":
+      renderSceneOn_WING_ATTACK(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "ICICLE_SPEAR":
+      renderSceneOn_ICICLE_SPEAR(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "SACRED_FIRE":
+      renderSceneOn_SACRED_FIRE(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "BLAST_BURN":
+      renderSceneOn_BLAST_BURN(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "HYDRO_CANNON":
+      renderSceneOn_HYDRO_CANNON(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "FRENZY_PLANT":
+      renderSceneOn_FRENZY_PLANT(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "SKULL_BASH":
+      renderSceneOn_SKULL_BASH(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "LEECH_LIFE":
+      renderSceneOn_LEECH_LIFE(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "AEROBLAST":
+      renderSceneOn_AEROBLAST(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "VOLT_TACKLE":
+      renderSceneOn_VOLT_TACKLE(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "WATERFALL":
+      renderSceneOn_WATERFALL(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "TWISTER":
+      renderSceneOn_TWISTER(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "BULLET_SEED":
+      renderSceneOn_BULLET_SEED(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "WATER_SPORT":
+      renderSceneOn_WATER_SPORT(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "POWDER_SNOW":
+      renderSceneOn_POWDER_SNOW(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "WEATHER_BALL":
+      renderSceneOn_WEATHER_BALL(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "SHARPEN":
+      renderSceneOn_SHARPEN(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "VINE_WHIP":
+      renderSceneOn_VINE_WHIP(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "ARM_THRUST":
+      renderSceneOn_ARM_THRUST(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "POISON_GAS":
+      renderSceneOn_POISON_GAS(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "VITAL_THROW":
+      renderSceneOn_VITAL_THROW(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "SCRATCH":
+      renderSceneOn_SCRATCH(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "CONSTRICT":
+      renderSceneOn_CONSTRICT(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "CUT":
+      renderSceneOn_CUT(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "DOOM_DESIRE":
+      renderSceneOn_DOOM_DESIRE(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "DOUBLE_SLAP":
+      renderSceneOn_DOUBLE_SLAP(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "TRIPLE_KICK":
+      renderSceneOn_TRIPLE_KICK(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "DOUBLE_KICK":
+      renderSceneOn_DOUBLE_KICK(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "THRASH":
+      renderSceneOn_THRASH(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+    case "DOUBLE_EDGE":
+      renderSceneOn_DOUBLE_EDGE(fb, state, liveField, liveSceneOnBattlerArt);
+      return;
+  }
+  renderSceneOnFirePunchDefault(fb, state, liveField, liveSceneOnBattlerArt);
 }
 
 export interface SceneOffTurnView {
