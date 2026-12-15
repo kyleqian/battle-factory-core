@@ -6302,6 +6302,16 @@ function ingrainHealAfterPrint(events: readonly BattleKernelSemanticEvent[], ind
   if (events[before - 1]?.payload.kind === "hp-change") return null;
   return events[before]!.provenance?.sourceLabel === "BattleScript_ButItFailed" ? "failed" : "message";
 }
+/**
+ * tbd7 (ROM labs tbd7-faint-ingrain-s1-off, tbd7-faint-ingrain-atk-s10-off; fcs8 t15024 / t15013 / t15081, 6 turns): `BattleScript_IngrainTurnHeal` as the first print after a faint replacement's
+ * `BattleScript_FaintedMonSendOutNew` (`switchinanim`, the end of "X fainted! | Go for it, Y!") prints 12 rows after the engine's command in the ROM: SE ball 15 -> heal print ROM 89 rows, engine 77.
+ * Scene OFF only here (the heal's Pausex20 hold; Scene ON's INGRAIN_HEAL animation is a separate measurement).
+ */
+const INGRAIN_HEAL_AFTER_SEND_OUT_OFF_ROWS = 12;
+function ingrainHealAfterSendOut(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  return events[index]?.provenance?.sourceLabel === INGRAIN_HEAL_SCRIPT && events[index]?.payload.kind === "message"
+    && events[index - 1]?.payload.kind === "switch-in-animation" && events[index - 1]?.provenance?.sourceLabel === "BattleScript_FaintedMonSendOutNew";
+}
 function hpItemAnimationRows(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
   const event = events[index]!;
   const hpExecution = event.provenance?.instructionExecution;
@@ -10352,6 +10362,7 @@ export function projectBattleResolutionCommands(
         if (heldItemHold !== null) {
           const ingrainAfter = ingrainHealAfterPrint(events, index);
           if (ingrainAfter !== null) heldItemHold += ingrainAfter === "failed" ? WISH_HEAL_AFTER_FAILED_PRINT_OFF_ROWS : WISH_HEAL_AFTER_MESSAGE_OFF_ROWS;
+          else if (ingrainHealAfterSendOut(events, index)) heldItemHold += INGRAIN_HEAL_AFTER_SEND_OUT_OFF_ROWS;
         }
         if (heldItemHold !== null && berryCureSlpAfterRestHealPrint(events, index)) {
           heldItemHold = Math.max(1, heldItemHold - BERRY_CURE_SLP_AFTER_REST_HEAL_OFF_PAUSE_EARLY_ROWS);
