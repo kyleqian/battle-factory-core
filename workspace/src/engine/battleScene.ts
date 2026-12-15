@@ -56944,14 +56944,18 @@ function renderSceneOn_SKULL_BASH(fb: Uint8Array, state: SceneOnMovePresentation
     const idleOf = (b: typeof view.attacker) => b.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(b) : { x2: 0, y2: 0 };
     const attackerIdle = idleOf(view.attacker);
     const targetIdle = idleOf(view.target);
-    drawTileBg(fb, battleBg.static.tileset, battleBg.static.tilemap, battleBg.palette);
+    drawTileBg(
+      fb, battleBg.static.tileset, battleBg.static.tilemap,
+      view.backgroundBlend === null ? battleBg.palette
+        : blendPaletteBanksToward(battleBg.palette, view.backgroundBlend === "black" ? { r: 0, g: 0, b: 0 } : { r: 255, g: 255, b: 255 }, 14),
+    );
     if (state.age === 0) {
       const opponent = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
       drawSourceOpponentEnemyShadow(fb, opponent.species, opponent.geometry.battlePositionCenter);
     }
     drawSpriteSheet(
       fb, targetArt.tileset, targetArt.palette,
-      view.target.geometry.spriteCorner.x + targetIdle.x2,
+      view.target.geometry.spriteCorner.x + targetIdle.x2 + view.targetShakeX2,
       view.target.geometry.spriteCorner.y + targetIdle.y2,
     );
     if (view.attackerMatrix !== null) {
@@ -56967,6 +56971,11 @@ function renderSceneOn_SKULL_BASH(fb: Uint8Array, state: SceneOnMovePresentation
         fb, attackerArt.tileset, attackerArt.palette,
         view.attacker.geometry.spriteCorner.x + view.attackerX2,
         view.attacker.geometry.spriteCorner.y + attackerIdle.y2,
+      );
+    }
+    if (view.hitSplatVisible) {
+      drawSpriteSheetAffineRotate(
+        fb, battleAnimHitsplat.tileset, battleAnimHitsplat.palette, view.targetPoint.x, view.targetPoint.y, 256, 0, 0, 256, undefined, false,
       );
     }
     return;

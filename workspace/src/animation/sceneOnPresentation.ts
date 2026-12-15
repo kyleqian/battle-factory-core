@@ -904,7 +904,7 @@ import { waterSportAtRow, type WaterSportOrb } from "./waterSport.ts";
 import { weatherBallAtAge, type WeatherBallKind, type WeatherBallState } from "./weatherBall.ts";
 import { aeroblastAtAge, type AeroblastState } from "./aeroblast.ts";
 import { leechLifeAtAge, type LeechLifeState } from "./leechLife.ts";
-import { skullBashAtAge, type SkullBashState } from "./skullBash.ts";
+import { skullBashAtAge, skullBashStrikeAtAge, type SkullBashState, type SkullBashStrikeState } from "./skullBash.ts";
 import { frenzyPlantAtAge, type FrenzyPlantState } from "./frenzyPlant.ts";
 import { hydroCannonAtAge, type HydroCannonState } from "./hydroCannon.ts";
 import { blastBurnAtAge, type BlastBurnState } from "./blastBurn.ts";
@@ -4721,6 +4721,10 @@ export interface SceneOnSkullBashConfig {
   readonly attacker: SceneOnPresentationBattler;
   readonly target: SceneOnPresentationBattler;
   readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
+  /** sbs3: the strike turn (gAnimMoveTurn bit 0 set: SkullBashAttack); the charge turn otherwise. */
+  readonly strike: boolean;
+  /** The target's picture-offset point (InitSpritePosToAnimTarget): the flashing hit splat's centre. */
+  readonly targetPoint: Readonly<{ x: number; y: number }>;
 }
 
 /** mtr6: Vine Whip (22), a METRONOME-only body made live. */
@@ -6936,15 +6940,22 @@ export function sceneOnWeatherBallView(state: SceneOnMovePresentationState): Sce
   return { age: state.age, weather: state.config.weather, weatherKind: state.config.weatherKind, spritePoint: state.config.spritePoint, targetPoint: state.config.targetPoint, attacker: state.config.attacker, target: state.config.target, ...weatherBallAtAge(state.age, state.config.spritePoint, state.config.targetPoint, state.config.attacker.geometry.side === "player" ? 1 : -1, state.config.weatherKind, state.config.target.geometry.battlePositionCenter) };
 }
 
-export interface SceneOnSkullBashView extends SkullBashState {
+export interface SceneOnSkullBashView extends SkullBashStrikeState {
   readonly age: number;
   readonly attacker: SceneOnPresentationBattler;
   readonly target: SceneOnPresentationBattler;
+  readonly strike: boolean;
+  readonly targetPoint: Readonly<{ x: number; y: number }>;
 }
 
 export function sceneOnSkullBashView(state: SceneOnMovePresentationState): SceneOnSkullBashView {
   if (state.config.move !== "SKULL_BASH") throw new Error(`expected SKULL_BASH presentation, got ${state.config.move}`);
-  return { age: state.age, attacker: state.config.attacker, target: state.config.target, ...skullBashAtAge(state.age, state.config.attacker.geometry.side) };
+  const { strike, targetPoint } = state.config;
+  const side = state.config.attacker.geometry.side;
+  const body: SkullBashStrikeState = strike
+    ? skullBashStrikeAtAge(state.age, side)
+    : { ...skullBashAtAge(state.age, side), targetShakeX2: 0, backgroundBlend: null, hitSplatVisible: false };
+  return { age: state.age, attacker: state.config.attacker, target: state.config.target, strike, targetPoint, ...body };
 }
 
 export interface SceneOnVineWhipView extends VineWhipState {

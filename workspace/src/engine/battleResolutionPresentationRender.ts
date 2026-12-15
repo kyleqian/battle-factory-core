@@ -1530,6 +1530,9 @@ function currentSegment(state: BattleResolutionPresentationState) {
  * window row 0 (live age 0) on both sides (tools/integration/fixtures/idle94/lead-scan, r1 == r2), so the command presents N more
  * rows showing its age-0 frame before the accepted body. Presentation timing only.
  */
+/** sbs3: the Skull Bash strike turn's idle lead (the charge turn's is the table's 1). */
+const SKULL_BASH_STRIKE_IDLE_ROWS = 5;
+
 export const LIVE_MOVE_IDLE_LEAD_ROWS: ReadonlyMap<number, number> = new Map([
   // hit1: Thunder Punch 10 (idle94's table measured it, but its template scenario had no body; the frame catcher's ROM runs show the 10
   // rows as the field before the body, the same picture as production's age-0 frame: docs/hit1-move-hit-timing.md).
@@ -1546,7 +1549,8 @@ export const LIVE_MOVE_IDLE_LEAD_ROWS: ReadonlyMap<number, number> = new Map([
  * presents that row with `preActivationRow` (the shadow drawn).
  */
 export function liveMoveIdleLeadRows(request: BattleMoveAnimationRequest, field: BattleResolutionDisplayedField): number {
-  const lead = request.moveId === 76 ? ((request.turn & 1) === 1 ? SOLAR_BEAM_UNLEASH_IDLE_ROWS : 0) : LIVE_MOVE_IDLE_LEAD_ROWS.get(request.moveId) ?? 0;
+  const lead = request.moveId === 76 ? ((request.turn & 1) === 1 ? SOLAR_BEAM_UNLEASH_IDLE_ROWS : 0)
+    : request.moveId === 130 && (request.turn & 1) === 1 ? SKULL_BASH_STRIKE_IDLE_ROWS : LIVE_MOVE_IDLE_LEAD_ROWS.get(request.moveId) ?? 0;
   if (lead === 0 || liveSubstituteSwapApplies(request, field) === true || liveMoveAnimationDuration(request, field) === null) return 0;
   return lead;
 }

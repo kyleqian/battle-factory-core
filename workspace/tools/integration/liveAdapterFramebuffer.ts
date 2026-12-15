@@ -88,7 +88,9 @@ export interface Fixture {
    * `stat-animation` event (plan key `0:any`; no battler x2 effect, liveBattlerX2History KEEP_ANIMATIONS). `statusAnimation` (e.g. "SLP") marks an
    * InitAndLaunchChosenStatusAnimation unit (moveId 0), fed as the production `status-animation` event (prep28: Snore after Sleep Powder).
    */
-  precedingBodies?: { moveId: number; side: "player" | "opponent"; statAnimation?: number; statusAnimation?: string }[];
+  precedingBodies?: { moveId: number; side: "player" | "opponent"; statAnimation?: number; statusAnimation?: string; turn?: number }[];
+  /** The production order host lends nothing at this body (spriteOrderTrackerLend null): an order-independent adapter renders without a spriteOrderInput. */
+  orderUnlent?: boolean;
   /**
    * Post-KO bodies (docs/postko-consumer-audit.md §4): the scenario's recorded semantic event history, one turn per action
    * prompt, ending with this body. The harness replays it through the PRODUCTION live hosts (postkoHostReplay.ts:
@@ -413,7 +415,7 @@ export function fixtureBattlerX2Input(f: Fixture): LiveMoveBattlerX2Input | unde
   } else {
     for (const unit of f.precedingBodies ?? []) {
       if (unit.statAnimation !== undefined || unit.statusAnimation !== undefined) continue;
-      history = applyLiveBattlerX2Event(history, { kind: "move-body", moveId: unit.moveId, attackerSide: unit.side });
+      history = applyLiveBattlerX2Event(history, { kind: "move-body", moveId: unit.moveId, attackerSide: unit.side, ...(unit.turn === undefined ? {} : { turn: unit.turn }) });
     }
   }
   return liveMoveBattlerX2Input(history);
@@ -499,7 +501,7 @@ export function liveView(f: Fixture, age: number): BattleResolutionPresentationR
       // Every fixture body is the scenario's first move body after the known entry: supply the order exactly as
       // production does there (known-entry F, checked against the allocator occupancy), never from capture rows.
       // POKEBENCH_LIVE_ORDER_INPUT=none withholds it (order-independent adapters must stay exact without a host order).
-      spriteOrderInput: process.env.POKEBENCH_LIVE_ORDER_INPUT === "none" ? undefined
+      spriteOrderInput: process.env.POKEBENCH_LIVE_ORDER_INPUT === "none" || f.orderUnlent ? undefined
         : f.wordsChain ? fixtureWordsChain(f).spriteOrderInput
         : f.iceBallChain ? fixtureIceBallChain(f, request).spriteOrderInput
         : postKo ? postKo.spriteOrderInput
