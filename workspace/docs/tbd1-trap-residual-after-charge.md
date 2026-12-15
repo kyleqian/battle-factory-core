@@ -253,3 +253,10 @@ Condition (C source): `BattleScript_IngrainTurnHeal` opens with `playanimation B
 Rule: Scene ON `ingrainHealAfterPoisonTick` gate = `max(2, 17 - tick)` rows (tick = `from - to` of the `BattleScript_DoTurnDmg` hp-change right before the heal). Scene OFF keeps the constant +9 hold: the ROM OFF tick print -> heal print gap is `135 + tick` at ticks 9, 10, 12, 15, 20, 24 (labs tbd7-psn-ingrain-s2-off, tbd7b-psn{25,30,36,50}-s2-off), no floor.
 
 Labs: `tbd7b-psn{25,30,40,60}-s2-on` (Machamp level 25 / 30 / 40 / 60 Mach Punch vs the rooted Poison Point Qwilfish; ticks 10 / 12 / 16 / 24; ROM tick print -> heal print 377 / 377 / 378 / 386, engine before 378 / 380 / 384 / 392) and `tbd7b-psn60-s2-off` (159). Tick 15 (psn33) is 1 row early (376 vs 377), tick 9 (the tbd7 lab) stays exact. Test: `tests/tbd7IngrainHealAfterPoisonTick.test.ts` (4 new ON cases fail without the narrowing, 1 OFF control).
+
+## tbd7b results and gates (last src commit `4aee5af34`; later commits are doc)
+
+- score9 `tbd7b` (`--tree` the worktree, `--wait tbd7b --base tbd6`): 0 missing / 0 extra in all 46 cells; every OFF cell +0; ON: T2S -54 (rule (a), unchanged), T2D -164 vs tbd6 (tbd7 was +72; res12 stays improved, res13-15 now at or better than tbd6 with the constant-2 floor), every other cell +0; tuning corpora incl. T2C (no T2H) ON mass 37,166 vs 37,384 (-218), OFF 6,475 (+0).
+- Tier-1 (chg4 / chg5 / hic9 / sbs1 / tbd1 / tbd2 / tbd2w / tbd3 / tbd3b / tbd4 / tbd5 / tbd6 / tbd7 x2 / parityMacRoundReplayFixtures): 16 files / 121 tests pass. `npm run typecheck` exit 0. `npm run test:gate` 361 files / 2851 tests pass.
+- Census 0..199 both scenes (`4aee5af34`) against tbd6 `b3bc2776e`: flat events identical 200/200 and segmentation identical 200/200 in both scenes, type-sequence changes 0; commands 198 battles identical / 2 changed in both (the same two as tbd7).
+- Importer set of `battleResolutionPresentation.ts`: 966 files in 39 batches, 0 failed.
