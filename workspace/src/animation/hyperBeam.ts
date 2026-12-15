@@ -1,5 +1,6 @@
 /** Pure source-age port of Move_HYPER_BEAM and AnimHyperBeamOrb. */
 import { GBA_SINE_TABLE_256 } from "../engine/battleMenu.ts";
+import { LruMemo, numberKey } from "./memoKey.ts";
 import { shakeMonOffsetAtTick, type ShakeMonOffset } from "./shakeMon.ts";
 import { shakeMon2OffsetAtTick } from "./shakeMon2.ts";
 
@@ -88,18 +89,76 @@ function advanceOrb(orb: MutableOrb, baseSubpriority: number): void {
   orb.phase = (orb.phase + 24) & 0xff;
 }
 
-function orbAtAge(
-  index: number,
-  age: number,
+interface HyperBeamOrbSnapshot {
+  readonly x: number;
+  readonly y: number;
+  readonly x2: number;
+  readonly y2: number;
+  readonly subpriority: number;
+  readonly destroyed: boolean;
+}
+
+interface HyperBeamOrbTrack {
+  readonly orb: MutableOrb;
+  /** `snaps[k]` is the orb after k callbacks; the last one is the destroyed one once the orb dies. */
+  readonly snaps: HyperBeamOrbSnapshot[];
+}
+
+interface HyperBeamTrack {
+  readonly orbs: (HyperBeamOrbTrack | undefined)[];
+  /** The persistent hardware order after the last folded source age (state of `orbPainterOrderAtAge`). */
+  hardwareOrder: HyperBeamOrb[];
+  /** `painterByAge[k]` is the back-to-front slot order at source age 110 + k. */
+  readonly painterByAge: (readonly number[])[];
+}
+
+const HYPER_BEAM_ORB_COUNT = 52;
+const HYPER_BEAM_FIRST_SOURCE_AGE = 110;
+const HYPER_BEAM_TRACK_LIMIT = 8;
+/** Painter ages past this fold on a throwaway track, so a stray huge age cannot grow a cached one. */
+const HYPER_BEAM_CACHED_PAINTER_AGES = 1024;
+// An orb's state after k callbacks is a pure fold from its creation, and the orb set is a pure function of (side, the two picture
+// centers, the target subpriority, the orb randoms), so one track per value key serves every age and both callers; extending it
+// costs one callback per new age instead of a replay from the creation.
+const hyperBeamTracks = new LruMemo<HyperBeamTrack>(HYPER_BEAM_TRACK_LIMIT);
+
+function hyperBeamTrackKey(
   side: HyperBeamSide,
   geometry: Readonly<HyperBeamGeometry>,
   profile: Readonly<HyperBeamProfile>,
-): HyperBeamOrb | null {
-  const random = profile.orbs[index];
-  if (!random) return null;
-  const sourceCreationAge = 110 + Math.floor(index / 2) * 3;
-  const localAge = age - sourceCreationAge;
-  if (localAge < 0) return null;
+): string {
+  const orbs = profile.orbs.slice(0, HYPER_BEAM_ORB_COUNT);
+  return `${side}|${numberKey([
+    geometry.attackerPictureCenter.x, geometry.attackerPictureCenter.y,
+    geometry.targetPictureCenter.x, geometry.targetPictureCenter.y,
+    profile.targetSubpriority, orbs.length,
+    ...orbs.flatMap((orb) => [orb.animation, orb.speed, orb.phase, orb.slot, orb.persistentOrder]),
+  ])}`;
+}
+
+function newHyperBeamTrack(): HyperBeamTrack {
+  return { orbs: [], hardwareOrder: [], painterByAge: [] };
+}
+
+function hyperBeamTrackFor(
+  side: HyperBeamSide,
+  geometry: Readonly<HyperBeamGeometry>,
+  profile: Readonly<HyperBeamProfile>,
+): HyperBeamTrack {
+  const key = hyperBeamTrackKey(side, geometry, profile);
+  return hyperBeamTracks.get(key) ?? hyperBeamTracks.set(key, newHyperBeamTrack());
+}
+
+function snapshotOrb(orb: MutableOrb): HyperBeamOrbSnapshot {
+  return { x: orb.x, y: orb.y, x2: orb.x2, y2: orb.y2, subpriority: orb.subpriority, destroyed: orb.destroyed };
+}
+
+function createOrbTrack(
+  random: HyperBeamOrbRandom,
+  side: HyperBeamSide,
+  geometry: Readonly<HyperBeamGeometry>,
+  profile: Readonly<HyperBeamProfile>,
+): HyperBeamOrbTrack {
   const x = geometry.attackerPictureCenter.x + (side === "player" ? 20 : -20);
   const y = geometry.attackerPictureCenter.y;
   const xDiff = geometry.targetPictureCenter.x - x;
@@ -111,35 +170,69 @@ function orbAtAge(
     accX: 0, accY: 0, phase: random.phase & 0xff,
     subpriority: profile.targetSubpriority - 2, destroyed: false,
   };
+  return { orb, snaps: [snapshotOrb(orb)] };
+}
+
+function orbAtAge(
+  track: HyperBeamTrack,
+  index: number,
+  age: number,
+  side: HyperBeamSide,
+  geometry: Readonly<HyperBeamGeometry>,
+  profile: Readonly<HyperBeamProfile>,
+): HyperBeamOrb | null {
+  const random = profile.orbs[index];
+  if (!random) return null;
+  const sourceCreationAge = 110 + Math.floor(index / 2) * 3;
+  const localAge = age - sourceCreationAge;
+  if (localAge < 0) return null;
+  const orbTrack = track.orbs[index] ?? (track.orbs[index] = createOrbTrack(random, side, geometry, profile));
+  const { orb, snaps } = orbTrack;
   // CreateSpriteAndAnimate invokes the callback once, then AnimateSprites
   // invokes it again later in the same retained source row.
-  for (let tick = 0; tick < localAge + 2 && !orb.destroyed; tick += 1) {
+  const callbacks = localAge + 2;
+  while (snaps.length - 1 < callbacks && !orb.destroyed) {
     advanceOrb(orb, profile.targetSubpriority - 2);
+    snaps.push(snapshotOrb(orb));
   }
-  if (orb.destroyed) return null;
+  const snap = snaps[Math.min(snaps.length - 1, callbacks > 0 ? Math.ceil(callbacks) : 0)]!;
+  if (snap.destroyed) return null;
   return {
     index, group: Math.floor(index / 2), sourceCreationAge, localAge,
     slot: random.slot, persistentOrder: random.persistentOrder,
-    animation: random.animation & 7, x: orb.x, y: orb.y,
-    x2: orb.x2, y2: orb.y2, subpriority: orb.subpriority,
+    animation: random.animation & 7, x: snap.x, y: snap.y,
+    x2: snap.x2, y2: snap.y2, subpriority: snap.subpriority,
     matrix: [256, 0, 0, 256],
   };
 }
 
+function orbsAtAge(
+  track: HyperBeamTrack,
+  age: number,
+  side: HyperBeamSide,
+  geometry: Readonly<HyperBeamGeometry>,
+  profile: Readonly<HyperBeamProfile>,
+): HyperBeamOrb[] {
+  return Array.from({ length: HYPER_BEAM_ORB_COUNT }, (_, index) =>
+    orbAtAge(track, index, age, side, geometry, profile)).filter(
+      (orb): orb is HyperBeamOrb => orb !== null,
+    );
+}
+
 function orbPainterOrderAtAge(
+  track: HyperBeamTrack,
   age: number,
   side: HyperBeamSide,
   geometry: Readonly<HyperBeamGeometry>,
   profile: Readonly<HyperBeamProfile>,
 ): readonly number[] {
-  let hardwareOrder: HyperBeamOrb[] = [];
-  for (let sourceAge = 110; sourceAge <= age; sourceAge += 1) {
-    const current = Array.from({ length: 52 }, (_, index) =>
-      orbAtAge(index, sourceAge, side, geometry, profile)).filter(
-        (orb): orb is HyperBeamOrb => orb !== null,
-      );
+  if (!(age >= HYPER_BEAM_FIRST_SOURCE_AGE)) return [];
+  const lastAge = Math.floor(age);
+  const first = HYPER_BEAM_FIRST_SOURCE_AGE;
+  for (let sourceAge = first + track.painterByAge.length; sourceAge <= lastAge; sourceAge += 1) {
+    const current = orbsAtAge(track, sourceAge, side, geometry, profile);
     const currentSlots = new Set(current.map((orb) => orb.slot));
-    hardwareOrder = hardwareOrder.filter((orb) => currentSlots.has(orb.slot));
+    let hardwareOrder = track.hardwareOrder.filter((orb) => currentSlots.has(orb.slot));
     const known = new Set(hardwareOrder.map((orb) => orb.slot));
     for (const orb of [...current].sort((left, right) =>
       left.persistentOrder - right.persistentOrder)) {
@@ -150,8 +243,10 @@ function orbPainterOrderAtAge(
       (left, right) => left.subpriority - right.subpriority
         || right.y + right.y2 - (left.y + left.y2),
     );
+    track.hardwareOrder = hardwareOrder;
+    track.painterByAge.push([...hardwareOrder].reverse().map((orb) => orb.slot));
   }
-  return hardwareOrder.reverse().map((orb) => orb.slot);
+  return track.painterByAge[lastAge - first]!.slice();
 }
 
 function backgroundBlendY(age: number): number {
@@ -195,13 +290,13 @@ export function hyperBeamAtAge(
   geometry: Readonly<HyperBeamGeometry>,
   profile: Readonly<HyperBeamProfile>,
 ): HyperBeamState {
-  const orbs = Array.from({ length: 52 }, (_, index) =>
-    orbAtAge(index, age, attackerSide, geometry, profile)).filter(
-      (orb): orb is HyperBeamOrb => orb !== null,
-    );
+  const track = hyperBeamTrackFor(attackerSide, geometry, profile);
+  const orbs = orbsAtAge(track, age, attackerSide, geometry, profile);
   return {
     age, active: age >= 0 && age < 279, attackerSide, orbs,
-    painterOrder: orbPainterOrderAtAge(age, attackerSide, geometry, profile),
+    painterOrder: orbPainterOrderAtAge(
+      age - HYPER_BEAM_FIRST_SOURCE_AGE > HYPER_BEAM_CACHED_PAINTER_AGES ? newHyperBeamTrack() : track,
+      age, attackerSide, geometry, profile),
     attackerOffset: attackerOffset(age), targetOffset: targetOffset(age),
     backgroundBlendY: backgroundBlendY(age), orbPalette: orbPalette(age),
     targetPaletteBlendY: targetPaletteBlendY(age),
