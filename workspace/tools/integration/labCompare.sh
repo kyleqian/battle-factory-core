@@ -20,6 +20,7 @@
 #   --engine-seed N (tl1): the same as env ENGINE_RNG_SEED=N (the engine run, and the start run of --match-damage, uses seed N; the env var keeps working; the option wins when both are set). To try many seeds by hand:
 #     for n in 0 1 2 3; do tools/integration/labCompare.sh --engine-seed $n --reuse-rom --out DIR$n LAB; done. When --match-damage finds no seed, the DAMAGE line says which seeds it tried and repeats this hint.
 #   env LABCMP_WANT_TEXT=REGEX (frz1): with --match-damage the engine seed search also requires a message matching REGEX (a ROM freeze / secondary effect is its own roll).
+#   --engine-stderr (tlp8) / env LABCOMPARE_ENGINE_STDERR=1: pass the engine run's stderr (console.error / a debug line in src) through to this script's stderr and keep it in DIR/<lab>.<scene>.eng.stderr; default: hidden except the first 3 "Error" lines, output unchanged.
 #   --no-prints: hide the print first-glyph rows and the PRINTS line (default: shown; ROM sTextPrinters[0] vs the engine's message commands).
 if [ -z "${BASH_VERSION:-}" ]; then  # `sh labCompare.sh` (dash): pipefail / arrays / ${BASH_SOURCE} need bash
   command -v bash >/dev/null 2>&1 && exec bash "$0" "$@"
@@ -27,7 +28,7 @@ if [ -z "${BASH_VERSION:-}" ]; then  # `sh labCompare.sh` (dash): pipefail / arr
 fi
 set -uo pipefail
 cd "$(dirname "$0")/../.."
-SCENE=auto OUT="" RESUME="" SPAN="" KINDS=se IGNORE=5 FRAMES="" ROWS="" REUSE="" NOPRINTS="" MATCHDMG="" MAXSEED=63 ROMFROM=() LABS=()
+SCENE=auto OUT="" RESUME="" SPAN="" KINDS=se IGNORE=5 FRAMES="" ROWS="" REUSE="" NOPRINTS="" MATCHDMG="" MAXSEED=63 ENGSTDERR=${LABCOMPARE_ENGINE_STDERR:+1} ROMFROM=() LABS=()
 while [ $# -gt 0 ]; do
   case "$1" in
     --scene) SCENE=$2; shift 2 ;;
@@ -42,6 +43,7 @@ while [ $# -gt 0 ]; do
     --no-prints) NOPRINTS=1; shift ;;
     --match-damage) MATCHDMG=1; shift ;;
     --max-seed) MAXSEED=$2; shift 2 ;;
+    --engine-stderr) ENGSTDERR=1; shift ;;
     --engine-seed) case "${2:-}" in ''|*[!0-9]*) echo "labCompare: --engine-seed needs a non-negative integer (got '${2:-}')" >&2; exit 2 ;; esac; export ENGINE_RNG_SEED=$2; shift 2 ;;
     --rom-from) ROMFROM+=("$2"); shift 2 ;;
     -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
@@ -110,7 +112,12 @@ for L in "${LABS[@]}"; do
     engine_table() {  # $1 = ENGINE_RNG_SEED ("" = the environment's / the lab's own)
       rm -f "$F.eng.json"
       local seed=${1:-${ENGINE_RNG_SEED-}}
-      env ${seed:+ENGINE_RNG_SEED=$seed} node --experimental-strip-types --no-warnings tools/integration/b4mEngine.ts "$N" "$F.eng.json" --scene "$S" 2>&1 | grep -m3 Error
+      if [ -n "$ENGSTDERR" ]; then
+        env ${seed:+ENGINE_RNG_SEED=$seed} node --experimental-strip-types --no-warnings tools/integration/b4mEngine.ts "$N" "$F.eng.json" --scene "$S" 2> "$F.eng.stderr" | grep -m3 Error
+        cat "$F.eng.stderr" >&2
+      else
+        env ${seed:+ENGINE_RNG_SEED=$seed} node --experimental-strip-types --no-warnings tools/integration/b4mEngine.ts "$N" "$F.eng.json" --scene "$S" 2>&1 | grep -m3 Error
+      fi
       [ -s "$F.eng.json" ] || return 1
       python3 tools/integration/labCompare.py table "$OUT" "$K" --kinds "$KINDS" --ignore-ids "$IGNORE" ${SPAN:+--span "$SPAN"} ${ROWS:+--rows} ${NOPRINTS:+--no-prints} > "$F.table.txt"
     }
