@@ -5275,6 +5275,19 @@ function nextMessageIsStatusTick(events: readonly BattleKernelSemanticEvent[], i
   }
   return false;
 }
+/**
+ * sbs2 (Scene ON; ROM lab sbs2-digfoefirst-speedboost-on, score9 T2J ON seeds 4456 res19 / 3431 res1): a Speed Boost activation that ends the turn after the player's charge print is the same end-turn chain
+ * as the weather tick: the ROM's `SpeedBoostActivates+0x7` SE 239 is 3 rows earlier than the action-to-action hold put it (ROM 543, engine 546), and the locked strike turn behind it starts on the same row.
+ */
+function nextMessageIsSpeedBoostTick(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  for (let i = index + 1; i < events.length; i += 1) {
+    const event = events[i]!;
+    if (event.payload.kind !== "message") continue;
+    if (event.provenance?.sourceLabel !== "BattleScript_SpeedBoostActivates") return false;
+    return events.slice(i + 1).every((later) => later.payload.kind !== "message" || later.payload.messageId !== "STRINGID_USEDMOVE");
+  }
+  return false;
+}
 function playerChargeTailMove(moveId: number | undefined): boolean {
   return moveId !== undefined && TWO_TURN_MOVES.has(moveId) && moveId !== MOVE_SOLAR_BEAM && !bodyGapPrintRuleApplies(moveId);
 }
@@ -6927,6 +6940,12 @@ const STAT_TIMING = Object.freeze({ minimumFrames: 2 } as const);
 const CHARGE_TURN_STAT_ON_TIMING = Object.freeze({ minimumFrames: 3, chargeBox: true as const });
 const STATS_CHANGE_AFTER_CHARGE_BOX_HOLD_ROWS = 4;
 /**
+ * sbs2: the Defense raise after the charge box is Skull Bash's own (battle_scripts_1.s:1811-1822: `call BattleScriptFirstChargingTurn` returns into BattleScript_EffectSkullBash, whose
+ * `playanimation B_ANIM_STATS_CHANGE` is the next STATS_CHANGE). Any other STATS_CHANGE after a charge box (Dig's "dug a hole" then the end-of-turn Speed Boost, BattleScript_SpeedBoostActivates)
+ * is not that chain; sbs1's gate matched only the preceding charge-script message and gave T2J ON seeds 4456 res19 / 3431 res1 the Skull Bash rows (+6 mass).
+ */
+const SKULL_BASH_EFFECT_SCRIPT = "BattleScript_EffectSkullBash";
+/**
  * chg1: Skull Bash's Defense boost after its charge box (Scene OFF): STATS_CHANGE's `playanimation` executes on row A, the box's
  * print on row P with its waitmessage's 64 rows after it; the animation's first drawn frame is A - P - 63 frames after the held box (fitted on
  * the Skull Bash lab, 7 frames; the generic 2-frame stat command is 5 short: setstatchanger .. playanimation).
@@ -6941,7 +6960,7 @@ function chargeTurnStatTiming(
   const animation = events[index + 1];
   if (box === undefined || animation === undefined || box.payload.kind !== "message" || box.provenance?.sourceLabel !== CHARGE_TURN_SCRIPT) return null;
   if (animation.payload.kind !== "animation" || animation.payload.animationId !== "STATS_CHANGE") return null;
-  if (sceneOn) return CHARGE_TURN_STAT_ON_TIMING;
+  if (sceneOn) return animation.provenance?.sourceLabel === SKULL_BASH_EFFECT_SCRIPT ? CHARGE_TURN_STAT_ON_TIMING : null;
   const printExecution = box.provenance?.instructionExecution;
   const animationExecution = animation.provenance?.instructionExecution;
   if (printExecution === undefined || animationExecution === undefined) return null;
@@ -10561,7 +10580,7 @@ export function projectBattleResolutionCommands(
                 if (payload.messageId === "STRINGID_THEWALLSHATTERED") {
                   return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + BRICK_BREAK_WALL_PRINT_TAIL_ROWS });
                 }
-                if (actionSnapshot?.attacker === 0 && playerChargePrintAfterModelledAction(events, index, beforeRules, actionSnapshot) && chargeTurnStatTiming(events, index + 1, beforeRules)?.chargeBox !== true && !nextMessageIsDamagingWeatherTick(events, index) && !nextMessageIsStatusTick(events, index)) {
+                if (actionSnapshot?.attacker === 0 && playerChargePrintAfterModelledAction(events, index, beforeRules, actionSnapshot) && chargeTurnStatTiming(events, index + 1, beforeRules)?.chargeBox !== true && !nextMessageIsDamagingWeatherTick(events, index) && !nextMessageIsStatusTick(events, index) && !nextMessageIsSpeedBoostTick(events, index)) {
                   return Object.freeze({ minimumFrames: timing.minimumFrames, holdFrames: timing.holdFrames + CHARGE_TURN_PLAYER_AFTER_ACTION_HOLD_ROWS + (nextMessageIsWrapTick(events, index) ? 0 : chargeAfterActionOpenerShortfall(events, index)) });
                 }
                 if ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0) {
@@ -12782,7 +12801,7 @@ function playerChargeTickHandoffRows(previous: BattleResolutionSegment | undefin
     const event = events[i]!;
     if (event.payload.kind !== "message" || event.provenance?.sourceLabel !== CHARGE_TURN_SCRIPT || event.payload.messageId === "STRINGID_EMPTYSTRING3") continue;
     const snapshot = event.payload.actionSnapshot;
-    if (snapshot?.attacker === 0 && playerChargePrintAfterModelledAction(events, i, previous!.beforeRules.rulesContext, snapshot) && nextMessageIsDamagingWeatherTick(events, i)) return CHARGE_TURN_PLAYER_AFTER_ACTION_HOLD_ROWS + chargeAfterActionOpenerShortfall(events, i);
+    if (snapshot?.attacker === 0 && playerChargePrintAfterModelledAction(events, i, previous!.beforeRules.rulesContext, snapshot) && (nextMessageIsDamagingWeatherTick(events, i) || nextMessageIsSpeedBoostTick(events, i))) return CHARGE_TURN_PLAYER_AFTER_ACTION_HOLD_ROWS + chargeAfterActionOpenerShortfall(events, i);
   }
   return 0;
 }
