@@ -308,11 +308,31 @@ interface DiveOrderTrack {
 const DIVE_ORDER_TRACK_LIMIT = 32;
 const diveOrderTracks = new Map<string, DiveOrderTrack>();
 
+const diveAllocationKey = (a: Readonly<DiveAllocation> | undefined): string => `${a?.slot},${a?.matrixNum},${a?.persistentOrder}`;
+const divePointKey = (p: Readonly<{ x: number; y: number }> | undefined): string => `${p?.x},${p?.y}`;
+
+// Every field `diveAtAgeRaw` / `allocatedSlots` read, as one string (a missing nested object keys as `undefined`, it never throws here).
+function diveOrderKey(body: DiveBody, attackerSide: DiveSide, geometry: Readonly<DiveGeometry>, profile: Readonly<DiveProfile>): string {
+  let key = `${body}|${attackerSide}|${divePointKey(geometry.attackerPictureOffset)}|${divePointKey(geometry.targetPictureOffset)}`
+    + `|${divePointKey(geometry.attackerBallOffset)}|${divePointKey(geometry.targetImpactOffset)}`
+    + `|${geometry.attackerRestOffset?.x2},${geometry.attackerRestOffset?.y2}|${geometry.targetRestOffset?.x2},${geometry.targetRestOffset?.y2}`
+    + `|${profile.firstInactiveAge},${profile.attackerSubpriority},${profile.targetSubpriority}`
+    + `|${diveAllocationKey(profile.ball)}|${diveAllocationKey(profile.splash)}|d${profile.droplets.length}`;
+  for (const d of profile.droplets) key += `;${diveAllocationKey(d)},${d.velocityX},${d.velocityY},${d.direction}`;
+  key += `|i${profile.impacts.length}`;
+  for (const i of profile.impacts) {
+    key += `;${diveAllocationKey(i)}`;
+    for (const b of i.bubbles) key += `,${diveAllocationKey(b)},${b.velocityX},${b.velocityY}`;
+    key += `,b${i.bubbles.length}`;
+  }
+  return `${key}|s${profile.spriteOrderSeed.join(",")}`;
+}
+
 // The order at age N is a pure fold over the raw frames of ages first..N, and those frames depend only on (body, side, geometry, profile),
-// all plain data, so the JSON digest is a complete key. Extending a track by one age costs one raw frame + one sort.
+// all plain data, so the string of every field they read is a complete key. Extending a track by one age costs one raw frame + one sort.
 function diveOrderTrack(body: DiveBody, attackerSide: DiveSide, geometry: Readonly<DiveGeometry>,
   profile: Readonly<DiveProfile>): DiveOrderTrack {
-  const key = JSON.stringify([body, attackerSide, geometry, profile]);
+  const key = diveOrderKey(body, attackerSide, geometry, profile);
   const cached = diveOrderTracks.get(key);
   if (cached) {
     diveOrderTracks.delete(key);

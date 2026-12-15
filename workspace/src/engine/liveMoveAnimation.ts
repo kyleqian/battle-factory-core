@@ -157,6 +157,7 @@ import type iceBallAssetData from "../animation/assets/ice-ball.json";
 import type icyWindAssetData from "../animation/assets/icy-wind.json";
 import { liveIceBallEnd, liveIceBallInputs } from "./liveIceBallInputs.ts";
 import { diveAtAge, type DiveGeometry, type DiveProfile } from "../animation/dive.ts";
+import { LruMemo } from "../animation/memoKey.ts";
 import { linearTranslationDeltaQ8, linearTranslationOffsetAfterCallbacks } from "../animation/animLinearTranslation.ts";
 import { lazyAnimAsset } from "./animAssets.ts";
 const octazookaAsset = /* @__PURE__ */ lazyAnimAsset<typeof octazookaAssetData>("octazooka");
@@ -1064,7 +1065,7 @@ function liveBlizzardDuration(field: BattleResolutionDisplayedField | undefined,
   if (duration === undefined) blizzardDurationCache.set(key, duration = blizzardImpactStartAge(side, geometry) + BLIZZARD_IMPACT_TO_WINDOW_END);
   return duration;
 }
-const blizzardDurationCache = new Map<string, number>();
+const blizzardDurationCache = new LruMemo<number>(256);
 
 /** mtr18: Powder Snow's window rows follow the last snowball's death row, which the attacker's and target's pic Y move (ROM labs mtr18-powdersnow-next-*). Without a field: the Onix / Surskit fixtures (288 / 290). */
 function livePowderSnowDuration(field: BattleResolutionDisplayedField | undefined, side: "player" | "opponent"): number {
