@@ -13,12 +13,24 @@ history.
 - **Workers still stop their turn "waiting for the completion notice"** when the harness moves a long call (~600 s) to the background (rhd2 at importer
   batch 4 / 15, after etk3 on 12-12): the launcher reports the lane done and the supervisor finishes the gates. The launcher's execution-discipline
   clause now says how to poll such a job instead of ending the turn (`tools/run-subagent.sh`). Hits: 2.
-- **`importers.sh --out` reports a FAILed batch as "resumed" after the fix** (rhd1: deleted the batch dir by hand; see the 12-13 entry). Hits: 4.
-- **`romRoundFixture.py` cannot cut a single battle**, so a one-battle regression costs a whole-round fixture (rhd1: 20 battles, 36 KB, ~12 s a run). Hits: 1.
+- **`importers.sh --out` reports a FAILed batch as "resumed" after the fix** (rhd1: deleted the batch dir by hand; see the 12-13 entry): FIXED 2026-12-14 by tlp7 (`38207d88a`: a resume re-runs FAILed and result-less batches; `--retry-failed` is a no-op alias). Hits: 4.
+- **`romRoundFixture.py` cannot cut a single battle**, so a one-battle regression costs a whole-round fixture (rhd1: 20 battles, 36 KB, ~12 s a run): PARTLY FIXED by tlp7 (`--battle 0` only; later battles are built from the previous battle's engine state, so N > 0 is refused with the reason). Hits: 1.
 - **A side worktree has no `.integration/`** (live traces, the catcher's Chromium under `.integration/browser`): cfs1 copied the trace in and pointed at the
   main checkout's browser by hand. Hits: 1 (the briefs' "symlink .integration" line covers it when present).
 - **The AI-mask lab probes are hard-wired to mask 7** and print interleaved mGBA logs; `run-mgba-probe` refuses a stale output path (rhd1 wrote its own
   `probe_state.py`). Hits: 1.
+- **Editing `tools/run-subagent.sh` while launchers run breaks them at exit** (the supervisor's 15:5x clause edit: tbd3 / wbl2 launchers printed
+  "syntax error near unexpected token" after their workers finished; bash reads a script as it runs). Edit it only with no launcher alive. Hits: 1.
+- **A rule fix that adds a code site goes stale in two generated docs** (rhd2: `docs/ability-item-parity-census.md` pinned line sites and
+  `docs/gate6-coverage-manifest.json` reference counts), each caught by a separate `test:gate` failure hours apart. Hits: 1.
+- **`rst197CensusDelta.py --digest` "commands: N identical / M changed" counts only the flat-identical battles**, so a flat-events change hides
+  whether draw commands / sound moved (rhd1 / rhd2: compared per battle by hand). Hits: 1.
+- **`tests/score9Snapshot.test.ts` "--wait ... delta table" failed once under load** (final full suite beside the soaks: the stub driver reported
+  DEAD; alone 3 / 3 pass). Hits: 1.
+- **Worker papercuts (one hit each):** `labCompare --match-damage` cannot match a contact-ability roll (Poison Point; tbd5);
+  `labCompare.sh --scene both` with explicit `-on` / `-off` lab names runs them in the wrong scene (tbd4); `libLiveHold.mjs` has no `--help`
+  and defaults to a ~13-minute 6000-tap run (ldt2, ldt3); `pgrep -af "vite build"` matches its own shell (ldt2); `soundCensusRomReplay.ts`
+  is a CLI with module-level side effects, not importable (tst2); the recorder no longer reproduces the aud244a WAVs (aac1, ISSUES #243).
 
 ## Worker / supervisor friction, 2026-12-13 run
 
