@@ -1084,3 +1084,17 @@ player id left out, `manifest.json`): `ee79763f…` is the one with battles (bui
    SE's recording (`dist-lib/audio`, its length / pitch / pan against the ROM's channel output) and how the player schedules
    it on Safari (two SEs at once, a cut-off by the next SE), and say what you found in PROGRESS for the top layer.
 Keep this section until it is answered, then fold it into PROGRESS.
+
+## From the Mac, 2026-12-14 (top layer): fold mac/bgo1, the late battle music
+
+Kyle (2026-12-14, Chrome on his Mac, build `eb-3f9f2b2e06fea2fe`): "the battle music didn't start immediately when the
+battle started". Found and fixed on the Mac: the fsn1 battle prefetch asked for the battle music only once the round's rules
+named the battle, which is after the transition has started it (seed 4: music at frame 710, request at 881), and queued it
+last behind about 80 cries and SEs; live it was requested 7.5 s after the draft and joined 0.96 s in. Audio only (not in the
+headless graph, `ENGINE_BUILD` unchanged).
+
+**Fold `refs/remotes/mac/bgo1` at run start (before other work):** one commit `b9f2bfbb0` on `c307dcc98`, "bgo1: the battle
+music is fetched from the walk to the Battle Room, and first in every battle request" (`src/audio/battleSoundNeeds.ts`,
+`src/audio/player.ts`, `tests/fsn1FirstUseSounds.test.ts`, `docs/fsn1-first-use-sounds.md`). Merge it (a conflict with your
+own work: keep both, the bgo1 test must pass), run `tests/fsn1FirstUseSounds.test.ts` and the aud* tests. Then fold this
+section into PROGRESS.
