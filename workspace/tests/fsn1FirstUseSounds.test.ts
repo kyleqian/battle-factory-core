@@ -291,7 +291,7 @@ describe("fsn1: the player fetches a battle request ahead", () => {
     expect(files).toContain("se-161-panp63.ogg");
     expect(files).toContain("se-161-panm63.ogg");
     expect(files.filter((file) => file.startsWith("se-161-"))).toHaveLength(2);
-    for (const file of ["se-013-panm64.ogg", "se-016-panp63.ogg", "se-239-panp64.ogg", "se-245-panm64.ogg", "se-102-panp63.ogg", "se-148-panm63.ogg"]) expect(files).toContain(file);
+    for (const file of ["se-013-panm64.ogg", "se-016-panp63.ogg", "se-239-panp64.ogg", "se-245-panm64.ogg", "se-102-panp63.ogg", "se-148-panm64.ogg"]) expect(files).toContain(file);
     expect(new Set(files).size).toBe(files.length);
     expect(h.player.stats().battlePrefetched).toBe(files.length);
     expect(h.player.stats().prefetched).toBe(startup + files.length);
