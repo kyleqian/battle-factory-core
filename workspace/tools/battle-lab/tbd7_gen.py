@@ -22,10 +22,12 @@ REPLACE = [{"frames": 900, "buttons": []}, {"frames": 2, "buttons": ["A"]}, {"fr
            {"frames": 2, "buttons": ["A"]}, {"frames": 90, "buttons": []}, {"frames": 2, "buttons": ["A"]}, {"frames": 1500, "buttons": []}]
 FIGHT_SPLASH = A(18) + A(1100)
 FIGHT_TACKLE = A(18) + A(1100)
+PULSES = [{"frames": 2, "buttons": ["A"]}, {"frames": 2, "buttons": []}] * 275
 FIGHT_EXPL = A(18) + RIGHT + A(1)
 LABS = {
     "faint-ingrain-atk": ((100, [TACKLE], 12), (LILEEP, [INGRAIN, TACKLE], 40, 0, 0, True), FIGHT_TACKLE + FIGHT_TACKLE + FIGHT_TACKLE + REPLACE),
     "psn-ingrain": ((68, [183], 20), (211, [INGRAIN], 50, 0, 0), FIGHT_TACKLE * 4),
+    "eqmiss-lefty-p": ((68, [89], 40), (211, [291], 60, 200, 1), PULSES * 3),
     "faint-ingrain": ((GEODUDE, [SPLASH, EXPLOSION], 20), (LILEEP, [INGRAIN], 60), FIGHT_SPLASH + FIGHT_EXPL + REPLACE),
 }
 
