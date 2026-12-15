@@ -6305,11 +6305,12 @@ function ingrainHealAfterPrint(events: readonly BattleKernelSemanticEvent[], ind
 /**
  * tbd7 (ROM labs tbd7-faint-ingrain-s1-off, tbd7-faint-ingrain-atk-s10-off; fcs8 t15024 / t15013 / t15081, 6 turns): `BattleScript_IngrainTurnHeal` as the first print after a faint replacement's
  * `BattleScript_FaintedMonSendOutNew` (`switchinanim`, the end of "X fainted! | Go for it, Y!") prints 12 rows after the engine's command in the ROM: SE ball 15 -> heal print ROM 89 rows, engine 77.
- * Scene OFF only here (the heal's Pausex20 hold; Scene ON's INGRAIN_HEAL animation is a separate measurement).
+ * Scene OFF: the heal's Pausex20 hold gets those 12 rows. Scene ON (same labs): the INGRAIN_HEAL animation (its SEs and its print) is 8 rows LATER in the engine, so its launch gate is -8.
  */
 const INGRAIN_HEAL_AFTER_SEND_OUT_OFF_ROWS = 12;
+const INGRAIN_HEAL_AFTER_SEND_OUT_ON_ROWS = -8;
 function ingrainHealAfterSendOut(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
-  return events[index]?.provenance?.sourceLabel === INGRAIN_HEAL_SCRIPT && events[index]?.payload.kind === "message"
+  return events[index]?.provenance?.sourceLabel === INGRAIN_HEAL_SCRIPT
     && events[index - 1]?.payload.kind === "switch-in-animation" && events[index - 1]?.provenance?.sourceLabel === "BattleScript_FaintedMonSendOutNew";
 }
 function hpItemAnimationRows(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
@@ -10758,13 +10759,15 @@ export function projectBattleResolutionCommands(
     }
     if (payload.kind === "animation" && (payload.animationId === "WISH_HEAL" || payload.animationId === "FUTURE_SIGHT_HIT" || payload.animationId === "DOOM_DESIRE_HIT" || payload.animationId === "FOCUS_BAND" || payload.animationId === "INGRAIN_HEAL")) {
       const bandGate = payload.animationId === "FOCUS_BAND" ? focusBandSeGate(events, index, currentField) : 0;
-      const ingrainHealOnGate = payload.animationId === "INGRAIN_HEAL" && ingrainHealAfterPrint(events, index) !== null ? INGRAIN_HEAL_AFTER_PRINT_ON_ROWS : 0;
+      const ingrainHealOnGate = payload.animationId !== "INGRAIN_HEAL" ? 0
+        : ingrainHealAfterPrint(events, index) !== null ? INGRAIN_HEAL_AFTER_PRINT_ON_ROWS
+        : ingrainHealAfterSendOut(events, index) ? INGRAIN_HEAL_AFTER_SEND_OUT_ON_ROWS : 0;
       heldItemEffects.push({
         at: commands.length, battler: singlesBattler(payload.battler ?? -1, "general animation"), sequence: event.sequence,
         frames: payload.animationId === "WISH_HEAL" ? WISH_HEAL_COMMAND_FRAMES - (hitWishHealFollows(events, index - 3) ? WISH_HEAL_AFTER_HIT_COMMAND_EARLY_ROWS : 0) + (wishHealAfterFailedPrint(events, index, null) ? WISH_HEAL_AFTER_FAILED_PRINT_ON_ROWS : 0)
           : payload.animationId === "INGRAIN_HEAL" ? INGRAIN_HEAL_COMMAND_FRAMES + ingrainHealOnGate
           : payload.animationId === "FUTURE_SIGHT_HIT" ? FUTURE_SIGHT_HIT_COMMAND_FRAMES : payload.animationId === "DOOM_DESIRE_HIT" ? DOOM_DESIRE_HIT_COMMAND_FRAMES : FOCUS_BAND_COMMAND_FRAMES + bandGate,
-        afterStatus: false, animation: payload.animationId, ...(bandGate + ingrainHealOnGate > 0 ? { seGate: bandGate + ingrainHealOnGate } : {}),
+        afterStatus: false, animation: payload.animationId, ...(bandGate + ingrainHealOnGate !== 0 ? { seGate: bandGate + ingrainHealOnGate } : {}),
       });
       continue;
     }

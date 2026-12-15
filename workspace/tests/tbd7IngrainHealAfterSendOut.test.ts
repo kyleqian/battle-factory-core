@@ -48,3 +48,18 @@ describe("tbd7: Ingrain heal print after a faint replacement's send-out (Scene O
     expect(heals[0]!.start).toBe(1558);
   });
 });
+
+describe("tbd7: Ingrain heal print after a faint replacement's send-out (Scene ON)", () => {
+  it("tbd7-faint-ingrain-atk-s10-on: the heal print is ROM frame 4945 (4953 without the rule)", { timeout: 240_000 }, () => {
+    expect(lastHeal(messageStarts("tbd7-faint-ingrain-atk-s10-on", "on", 3)).start).toBe(4945);
+  });
+
+  it("tbd7-faint-ingrain-s1-on: the heal print is ROM frame 2744 (ROM 2752 without the rule)", { timeout: 240_000 }, () => {
+    expect(lastHeal(messageStarts("tbd7-faint-ingrain-s1-on", "on", 23)).start).toBe(2744);
+  });
+
+  it("control: the turn-2 heal of atk-s10-on keeps its place (ROM 1858)", { timeout: 240_000 }, () => {
+    const heals = messageStarts("tbd7-faint-ingrain-atk-s10-on", "on", 3).filter((row) => /nutrients/i.test(row.text));
+    expect(heals[0]!.start).toBe(1858);
+  });
+});
