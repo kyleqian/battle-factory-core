@@ -10,7 +10,7 @@
 #   RECOMPARE=1 reuses OUTDIR/<name>/engine and rom when both hold a complete frame store and re-runs only the compare and the gameplay / text checks.
 # A run is written into OUTDIR/.<name>.tmp.<pid> and renamed over OUTDIR/<name> only when it finished; an interrupted or failed run leaves the
 # earlier complete OUTDIR/<name> as it was (SIGTERM / SIGINT / SIGHUP stop the run's process groups and remove the temp directory).
-# Run from workspace/. OUTDIR/<trace name>/report.md per battle, OUTDIR/summary.md over all of them.
+# Run from workspace/. OUTDIR/<trace name>/report.md per battle, OUTDIR/summary.md over all of them; the last lines are one `verdict <trace>: gameplay ...; menus compared; sound differences ...` per trace (tlp8, also OUTDIR/verdicts.txt).
 set -eu
 [ $# -ge 2 ] || { echo "usage: tools/frame-catcher/run.sh OUTDIR TRACE.json [TRACE.json ...]" >&2; exit 2; }
 OUT=$(cd "$(dirname "$1")" && pwd)/$(basename "$1"); shift
@@ -93,4 +93,5 @@ pool=$!
 trap 'kill -s TERM -- "-$pool" 2> /dev/null || true; wait "$pool" || true; exit 143' TERM INT HUP
 status=0; wait "$pool" || status=$?
 python3 "$HERE/summary.py" "$OUT"
+python3 "$HERE/verdicts.py" "$OUT"  # tlp8: one verdict line per trace, also in OUTDIR/verdicts.txt
 exit "$status"

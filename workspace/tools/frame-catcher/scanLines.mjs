@@ -24,10 +24,13 @@ export function scanLines(lines) {
   return r;
 }
 
-// tlp7: which sides held a King's Rock / Shell Bell at a battle's action menu. `held` is {kingsRock: Set<"player"|"foe">, shellBell: Set<...>}
-// (makeTrace.mjs fills it from the orchestrator's kernel parties with noteHeldItems).
+// tlp7: which sides held a King's Rock / Shell Bell at a battle's action menu. `held` is {kingsRock: Set<"player"|"foe">, shellBell: Set<...>, ...}
+// (makeTrace.mjs fills it from the orchestrator's kernel parties with noteHeldItems). tlp8: the same for Leftovers holders, Ingrain / Earthquake / Dive-or-Sky-Attack
+// users (a move in a mon's four moves) and Rest + Chesto Berry (one mon with both).
+const MOVE_EARTHQUAKE = 89, MOVE_SKY_ATTACK = 143, MOVE_REST = 156, MOVE_INGRAIN = 275, MOVE_DIVE = 291;
+
 export function newHeldItems() {
-  return { kingsRock: new Set(), shellBell: new Set() };
+  return { kingsRock: new Set(), shellBell: new Set(), leftovers: new Set(), ingrain: new Set(), earthquake: new Set(), diveSky: new Set(), restChesto: new Set() };
 }
 
 export function noteHeldItems(held, playerParty, foeParty) {
@@ -35,6 +38,12 @@ export function noteHeldItems(held, playerParty, foeParty) {
     for (const m of party ?? []) {
       if (m?.itemName === "ITEM_KINGS_ROCK") held.kingsRock.add(side);
       else if (m?.itemName === "ITEM_SHELL_BELL") held.shellBell.add(side);
+      else if (m?.itemName === "ITEM_LEFTOVERS") held.leftovers.add(side);
+      const moves = m?.moves ?? [];
+      if (moves.includes(MOVE_INGRAIN)) held.ingrain.add(side);
+      if (moves.includes(MOVE_EARTHQUAKE)) held.earthquake.add(side);
+      if (moves.includes(MOVE_DIVE) || moves.includes(MOVE_SKY_ATTACK)) held.diveSky.add(side);
+      if (m?.itemName === "ITEM_CHESTO_BERRY" && moves.includes(MOVE_REST)) held.restChesto.add(side);
     }
   }
 }
@@ -44,5 +53,5 @@ const sides = (set) => (set.size === 2 ? "both" : set.size === 1 ? [...set][0] :
 export function scanLine(seed, lines, frames, battles, held = newHeldItems()) {
   const r = scanLines(lines);
   const yn = (b) => (b ? "yes" : "no");
-  return `seed ${seed}: metronome=${yn(r.metronome)} futureSightHit=${yn(r.futureSightHit)} futureSightWin=${yn(r.futureSightWin)} eotWin=${yn(r.eotWin)} trapEff=${yn(r.trapEff)} kingsRock=${sides(held.kingsRock)} shellBell=${sides(held.shellBell)} frames=${frames} battles=${battles}`;
+  return `seed ${seed}: metronome=${yn(r.metronome)} futureSightHit=${yn(r.futureSightHit)} futureSightWin=${yn(r.futureSightWin)} eotWin=${yn(r.eotWin)} trapEff=${yn(r.trapEff)} kingsRock=${sides(held.kingsRock)} shellBell=${sides(held.shellBell)} leftovers=${sides(held.leftovers)} ingrain=${sides(held.ingrain)} earthquake=${sides(held.earthquake)} diveSky=${sides(held.diveSky)} restChesto=${sides(held.restChesto)} frames=${frames} battles=${battles}`;
 }

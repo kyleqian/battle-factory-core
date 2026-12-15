@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "frame-catcher"))
 
 import plan as fc  # noqa: E402
 import mons  # noqa: E402
+import verdicts  # noqa: E402
 import struct  # noqa: E402
 
 
@@ -703,8 +704,35 @@ class ScanOnlyTest(unittest.TestCase):
             self.assertEqual(__import__("os").listdir(d), [])
         rows = out.stdout.strip().splitlines()
         self.assertEqual(len(rows), 2)
-        self.assertRegex(rows[0], r"^seed 3: metronome=(yes|no) futureSightHit=(yes|no) futureSightWin=(yes|no) eotWin=(yes|no) trapEff=(yes|no) kingsRock=(no|player|foe|both) shellBell=(no|player|foe|both) frames=\d+ battles=\d+$")
+        self.assertRegex(rows[0], r"^seed 3: metronome=(yes|no) futureSightHit=(yes|no) futureSightWin=(yes|no) eotWin=(yes|no) trapEff=(yes|no) kingsRock=(no|player|foe|both) shellBell=(no|player|foe|both) leftovers=(no|player|foe|both) ingrain=(no|player|foe|both) earthquake=(no|player|foe|both) diveSky=(no|player|foe|both) restChesto=(no|player|foe|both) frames=\d+ battles=\d+$")
         self.assertTrue(rows[1].startswith("seed 4: "))
+
+
+class VerdictLines(unittest.TestCase):
+    """tlp8: tools/frame-catcher/verdicts.py, the one line per trace at the end of run.sh."""
+
+    def test_one_line_per_trace_with_gameplay_menus_and_sound_differences(self):
+        import json
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            for name, gp, sounds in (("a", {"verdict": "identical", "compared": 5, "engineMenus": 5, "differingMenus": 0}, []),
+                                     ("b", {"verdict": "different", "compared": 6, "engineMenus": 7, "differingMenus": 2}, [1, 2, 3])):
+                (root / name).mkdir()
+                (root / name / "findings.json").write_text(json.dumps({"soundDifferences": sounds, "pictureDifferences": [{"pixels": 9}, {"pixels": 3}], "driver": {"anchors": [6, 7]}}))
+                (root / name / "gameplay.json").write_text(json.dumps(gp))
+            (root / "c").mkdir()
+            (root / "c" / "skipped.txt").write_text("no draft finished\n")
+            (root / "d").mkdir()
+            (root / "d" / "failed.txt").write_text("engine run failed (engine.log)\n")
+            (root / ".e.tmp.1").mkdir()
+            self.assertEqual(verdicts.verdict_lines(root), [
+                "verdict a: gameplay identical; 5/5 menus compared; sound differences 0; picture diffs 1",
+                "verdict b: gameplay DIFFERENT (2 differing); 6/7 menus compared; sound differences 3; picture diffs 1",
+                "verdict c: skipped (no draft finished)",
+                "verdict d: FAILED (engine run failed (engine.log))",
+            ])
 
 
 if __name__ == "__main__":

@@ -22,14 +22,28 @@ const wantText = flags.indexOf("--want-text") >= 0 ? new RegExp(flags[flags.inde
 const seedMax = flags.indexOf("--seeds") >= 0 ? Number(flags[flags.indexOf("--seeds") + 1]) : 63;
 const { hasAppStage, run } = prepareB4mEngine(arg, { scene: sceneFlag, romHps, wantText });
 
+// --all-seeds (tlp8): list every matching seed in 0..K (up to --limit, default 8) as "SEEDS a,b,c" so labCompare can pick the one whose prints / sounds also agree (a contact-ability proc, a status roll). A NOSEED line names the closest seed.
+const allSeeds = flags.includes("--all-seeds");
+const seedLimit = flags.indexOf("--limit") >= 0 ? Number(flags[flags.indexOf("--limit") + 1]) : 8;
 if (romHps !== undefined) {
   if (hasAppStage) { console.log("NOSEED (hand-written APP_STAGES entry: ENGINE_RNG_SEED is ignored)"); process.exit(0); }
-  let found: number | undefined;
-  for (let seed = 0; seed <= seedMax && found === undefined; seed += 1) {
+  const found: number[] = [];
+  let best = { seed: -1, matched: -1, why: "" };
+  for (let seed = 0; seed <= seedMax && found.length < (allSeeds ? seedLimit : 1); seed += 1) {
     const r = run(seed);
-    if (!r.hpMismatch && r.hps.filter((h) => h[3] !== h[2]).length === romHps.length && (!wantFlinch || r.flinched) && (wantText === undefined || r.textSeen)) found = seed;
+    const changes = r.hps.filter((h) => h[3] !== h[2]);
+    if (!r.hpMismatch && changes.length === romHps.length && (!wantFlinch || r.flinched) && (wantText === undefined || r.textSeen)) { found.push(seed); continue; }
+    // matched = the hp changes equal to the ROM's before the first difference (a hit that differs breaks the run: hpMismatch)
+    const matched = r.hpMismatch ? changes.length - 1 : Math.min(changes.length, romHps.length);
+    if (matched > best.matched) {
+      const why = r.hpMismatch ? `hit ${matched + 1} rolled ${changes[changes.length - 1]![3]! - changes[changes.length - 1]![2]!} (battler ${changes[changes.length - 1]![1]}) vs the ROM's ${romHps[matched]?.[1] === undefined ? "none" : `${romHps[matched]![1]!} (battler ${romHps[matched]![0]})`}`
+        : changes.length < romHps.length ? `the run ended after ${changes.length} hp changes (a roll that adds a tick / proc / hit did not happen; the ROM has ${romHps.length})`
+        : wantText !== undefined && !r.textSeen ? "the wanted message never printed" : "a wanted flinch never printed";
+      best = { seed, matched, why };
+    }
   }
-  console.log(found === undefined ? `NOSEED (no ENGINE_RNG_SEED in 0..${seedMax} reproduces the ROM's ${romHps.length} hp changes)` : `SEED ${found}`);
+  if (found.length > 0) console.log(allSeeds ? `SEEDS ${found.join(",")}` : `SEED ${found[0]}`);
+  else console.log(`NOSEED (no ENGINE_RNG_SEED in 0..${seedMax} reproduces the ROM's ${romHps.length} hp changes; closest: seed ${best.seed} matched ${best.matched} of ${romHps.length}, then ${best.why})`);
   process.exit(0);
 }
 const r = run(process.env.ENGINE_RNG_SEED === undefined ? undefined : Number(process.env.ENGINE_RNG_SEED));
