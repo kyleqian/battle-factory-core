@@ -1,0 +1,178 @@
+# pft2: phone frame time of the built browser library
+
+Measurement step, tools + docs only (no `src/` change). Tool: `tools/perf/frameTime.mjs` (pure helpers in `tools/perf/frameTimeStats.mjs`, pinned by `tests/frameTimeStats.test.ts`).
+
+## Question
+
+rsp1/rsp2/rsp3 cut renderer cost for specific moves. Does a player on a phone feel it? Metric: the cost of one game-frame callback of the built library (`session.tick` + `render` + `putImageData`) during real play, per frame, and the share of frames over the 16.7 ms display budget.
+
+## Method
+
+- Build: `npm run build:lib` in a `git archive` of each commit (`dist-lib`, readable output). The tool serves `dist-lib` from a local http server and minifies each file with esbuild, like the website's Vite build.
+- Page: Playwright Chromium (headless 1248, aarch64), viewport 393x659 (phone profile), CDP `Emulation.setCPUThrottlingRate` x4 (x1 = unthrottled). One browser at a time, `nice -n 10`.
+- Game: `mountFactoryGameInternal` from `dist-lib/index.js`. `requestAnimationFrame` is replaced by a MessageChannel pump with a synthetic 60 Hz clock, so each callback runs exactly one game frame back to back (no real-time pacing; cost per frame is measured, not waited out). Wrappers on `session.tick`, `CanvasRenderingContext2D.prototype.putImageData` and `Uint8ClampedArray.prototype.set` split a frame into tick / render+rest / blit; the total is the whole callback measured with `performance.now()`. Frames the library "holds" (assets not loaded) are excluded and counted separately.
+- Inputs: the soak `RandomPlayer` ("winning-swap", `tools/soak/randomRoundSoakDriver.ts`) generates a run-length button trace per (scene, seed, frames) node-side; the page replays it keyed on `game.frame`, and the trace the page actually played is checked against the input (`traceOk`). Same traces for every build, so before/after play identical frames (all runs `trace ok`, 0 errors).
+- Broad set: seeds 1,2,3,4,7,8 x 4500 frames = 27128 measured frames per run, Scene ON and OFF. Targeted set (ON only): seeds 42,23,19 x 6000 frames = 18085 frames; chosen because they reach ATTRACT (213), SANDSTORM (201), ROCK SLIDE (157), DIVE (291), which rsp1-rsp3 optimized and which random play seldom reaches.
+- State label of a frame: from `state.factoryRoundBattleOrchestrator.battleResolutionPresentation` (`move:<id>` while a `move-animation` command runs, else `cmd:<type>`), otherwise `battle:intro`, `battle:command`, `room`, `prebattle`, `phase:*`, `draft/other`.
+- Over budget: cost > 16.7 ms. Over-budget time = sum of (cost - 16.7) over those frames; the ranking is by that. Tables are medians across runs (3 runs for x4, 1 run for x1; head-t 2 runs).
+- Builds: **before** = `0fdbb75d3` (before rsp1), **after** = master `5d411ee75` (rsp1+rsp2), **head** = `10363fc8d` (rsp3 on top, bonus, targeted set only).
+- Host: aarch64 Neoverse-N1, 8 CPUs, Node 22.22.3. Absolute numbers depend on the host; x4 is an emulation of a low-end phone, not a phone. Run-to-run noise on shares is about +-0.3 points, on over-budget time about +-5 %.
+
+## Headline
+
+Share of frames over 16.7 ms, CPU x4, **Scene ON**:
+
+| set | before 0fdbb75d3 | after 5d411ee75 (rsp1+rsp2) | head 10363fc8d (+rsp3) |
+|---|---|---|---|
+| broad (27128 frames) | 8.04 % (2182) | 7.94 % (2153) | not run |
+| targeted (18085 frames) | 11.11 % (2009) | 11.12 % (2011) | 5.78 % (1046) |
+
+Reading: on broad random play rsp1+rsp2 do not move the share (within noise); p99 116 -> 112 ms, over-budget time 107.5 -> 102.9 s. On the targeted set rsp1+rsp2 cut the p95 from 108.7 to 48.9 ms and the over-budget time from 135.6 to 76.4 s but the *count* of slow frames stays the same (those frames just got cheaper but are still > 16.7 ms at x4); rsp3 then halves the count (11.1 % -> 5.8 %). In both sets the biggest remaining cost is not a move: it is `battle:intro` (below).
+
+## Summary tables
+
+| scene | build | CPU | runs | frames | mean ms | p50 | p95 | p99 | max | over 16.7 | share | over-budget time |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| ON | before | x4 | 3 | 27128 | 9.55 | 4.10 | 34.1 | 116.1 | 488 | 2182 | 8.04 % | 107.5 s |
+| ON | after | x4 | 3 | 27128 | 9.21 | 4.10 | 34.5 | 112.2 | 492 | 2153 | 7.94 % | 102.9 s |
+| OFF | before | x4 | 3 | 27128 | 7.28 | 3.20 | 25.5 | 114.9 | 517 | 1593 | 5.87 % | 82.8 s |
+| OFF | after | x4 | 3 | 27128 | 7.39 | 3.20 | 25.6 | 119.2 | 503 | 1591 | 5.86 % | 85.6 s |
+| ON | before | x1 | 1 | 27128 | 2.05 | 0.60 | 9.1 | 27.6 | 112 | 1082 | 3.99 % | 8.2 s |
+| ON | after | x1 | 1 | 27128 | 2.07 | 0.60 | 8.4 | 27.9 | 105 | 1083 | 3.99 % | 9.0 s |
+| OFF | before | x1 | 1 | 27128 | 1.55 | 0.50 | 6.1 | 27.2 | 104 | 698 | 2.57 % | 7.0 s |
+| OFF | after | x1 | 1 | 27128 | 1.63 | 0.50 | 6.2 | 27.8 | 107 | 715 | 2.64 % | 8.0 s |
+| ON, targeted | before-t | x4 | 3 | 18085 | 13.41 | 4.20 | 108.7 | 125.3 | 508 | 2009 | 11.11 % | 135.6 s |
+| ON, targeted | after-t | x4 | 3 | 18085 | 10.15 | 4.30 | 48.9 | 116.8 | 519 | 2011 | 11.12 % | 76.4 s |
+| ON, targeted | head-t | x4 | 2 | 18085 | 8.13 | 3.95 | 21.8 | 113.9 | 462 | 1046 | 5.78 % | 49.9 s |
+
+Scene ON costs more than OFF mainly through the battle-scene move animations (below); the frame-cost distribution outside battles is the same. The x1 rows show the problem is a phone problem: unthrottled, p95 is 8-9 ms and 4 % of frames are over budget, 87 % of the over-budget time is `battle:intro` (697 of its 3418 frames), 11 % ROCK TOMB.
+
+## Top 10 states by over-budget time (Scene ON, CPU x4, broad set)
+
+Columns: frames in the state, frames over 16.7 ms, total over-budget time, share of all over-budget time, p95 / max cost, mean tick / render+rest / blit ms.
+
+### after (5d411ee75)
+
+| # | state | frames | over | over-budget time | share | p95 ms | max ms | tick / render+rest / blit |
+|---|---|---|---|---|---|---|---|---|
+| 1 | battle:intro | 3418 | 869 | 68.12 s | 66.2 % | 116.0 | 164 | 0.20 / 26.77 / 0.35 |
+| 2 | move ROCK TOMB (317) | 372 | 372 | 22.23 s | 21.6 % | 88.9 | 118 | 0.94 / 75.43 / 0.41 |
+| 3 | battle:command | 1917 | 400 | 4.50 s | 4.4 % | 30.8 | 87 | 0.29 / 7.91 / 0.32 |
+| 4 | room | 2600 | 123 | 3.62 s | 3.5 % | 15.8 | 72 | 0.14 / 5.26 / 0.30 |
+| 5 | cmd:message | 5293 | 27 | 1.49 s | 1.4 % | 6.0 | 492 | 0.73 / 2.69 / 0.30 |
+| 6 | phase:forced-party-handoff | 88 | 24 | 0.64 s | 0.6 % | 56.8 | 65 | 0.50 / 13.91 / 0.34 |
+| 7 | cmd:party-summary | 620 | 17 | 0.58 s | 0.6 % | 9.3 | 75 | 0.65 / 4.41 / 0.33 |
+| 8 | move SILVER WIND (318) | 410 | 135 | 0.57 s | 0.6 % | 22.2 | 147 | 1.19 / 12.34 / 0.40 |
+| 9 | move ICY WIND (196) | 299 | 6 | 0.22 s | 0.2 % | 13.8 | 211 | 1.17 / 9.20 / 0.37 |
+| 10 | move DIG (91) | 279 | 48 | 0.19 s | 0.2 % | 21.0 | 27 | 0.97 / 10.87 / 0.36 |
+
+### before (0fdbb75d3)
+
+| # | state | frames | over | over-budget time | share | p95 ms | max ms | tick / render+rest / blit |
+|---|---|---|---|---|---|---|---|---|
+| 1 | battle:intro | 3418 | 871 | 70.38 s | 65.5 % | 119.1 | 179 | 0.20 / 27.36 / 0.35 |
+| 2 | move ROCK TOMB (317) | 372 | 372 | 23.31 s | 21.7 % | 88.9 | 109 | 0.87 / 76.47 / 0.40 |
+| 3 | battle:command | 1917 | 400 | 4.58 s | 4.3 % | 30.3 | 95 | 0.30 / 7.85 / 0.30 |
+| 4 | room | 2600 | 123 | 3.71 s | 3.5 % | 16.0 | 73 | 0.14 / 5.24 / 0.29 |
+| 5 | cmd:message | 5293 | 25 | 1.39 s | 1.3 % | 6.1 | 488 | 0.74 / 2.71 / 0.30 |
+| 6 | phase:forced-party-handoff | 88 | 25 | 0.72 s | 0.7 % | 56.4 | 74 | 0.42 / 14.85 / 0.37 |
+| 7 | cmd:party-summary | 620 | 18 | 0.64 s | 0.6 % | 9.6 | 82 | 0.68 / 4.70 / 0.34 |
+| 8 | move SILVER WIND (318) | 410 | 137 | 0.51 s | 0.5 % | 21.2 | 162 | 1.04 / 12.21 / 0.39 |
+| 9 | move ICY WIND (196) | 299 | 17 | 0.50 s | 0.5 % | 18.8 | 425 | 1.12 / 12.78 / 0.37 |
+| 10 | move DIG (91) | 279 | 72 | 0.25 s | 0.2 % | 22.0 | 40 | 1.00 / 12.13 / 0.40 |
+
+## Top states, Scene OFF, CPU x4, broad set (after)
+
+| # | state | frames | over | over-budget time | share | p95 ms | max ms | tick / render+rest / blit |
+|---|---|---|---|---|---|---|---|---|
+| 1 | battle:intro | 3163 | 869 | 73.08 s | 85.4 % | 124.2 | 194 | 0.20 / 29.98 / 0.35 |
+| 2 | battle:command | 2750 | 496 | 5.39 s | 6.3 % | 29.8 | 83 | 0.27 / 7.06 / 0.32 |
+| 3 | room | 2600 | 122 | 3.77 s | 4.4 % | 16.1 | 68 | 0.15 / 5.29 / 0.30 |
+| 4 | cmd:message | 6743 | 34 | 1.77 s | 2.1 % | 5.8 | 503 | 0.64 / 2.45 / 0.30 |
+| 5 | phase:forced-party-handoff | 86 | 23 | 0.66 s | 0.8 % | 55.4 | 65 | 0.49 / 13.93 / 0.40 |
+| 6 | cmd:party-summary | 1102 | 18 | 0.57 s | 0.7 % | 5.9 | 58 | 0.40 / 3.18 / 0.31 |
+| 7 | cmd:move-animation | 2473 | 4 | 0.12 s | 0.1 % | 4.9 | 58 | 0.41 / 2.35 / 0.30 |
+| 8 | prebattle | 1230 | 13 | 0.06 s | 0.1 % | 12.1 | 32 | 0.14 / 5.44 / 0.35 |
+| 9 | draft/other | 1515 | 7 | 0.05 s | 0.1 % | 9.0 | 45 | 0.25 / 3.09 / 0.33 |
+| 10 | cmd:switch-in | 533 | 1 | 0.01 s | 0.0 % | 7.0 | 28 | 0.40 / 3.56 / 0.34 |
+
+Before (OFF) has the same ranking and the same shares within noise (battle:intro 84.7 %, battle:command 6.6 %, room 4.6 %).
+
+## Targeted set (Scene ON, x4): where rsp1-rsp3 show up
+
+before-t (0fdbb75d3):
+
+| # | state | frames | over | over-budget time | share | p95 ms | max ms | tick / render+rest / blit |
+|---|---|---|---|---|---|---|---|---|
+| 1 | cmd:general-animation | 721 | 462 | 48.11 s | 35.5 % | 129.9 | 179 | 0.57 / 78.32 / 0.38 |
+| 2 | battle:intro | 1796 | 439 | 35.32 s | 26.1 % | 114.6 | 173 | 0.24 / 26.93 / 0.36 |
+| 3 | move ATTRACT (213) | 446 | 267 | 21.71 s | 16.0 % | 105.1 | 347 | 0.96 / 57.91 / 0.38 |
+| 4 | move SANDSTORM (201) | 178 | 154 | 16.03 s | 11.8 % | 143.6 | 167 | 0.85 / 104.98 / 0.38 |
+| 5 | move ROCK SLIDE (157) | 150 | 150 | 9.13 s | 6.7 % | 85.6 | 169 | 1.00 / 76.45 / 0.41 |
+| 6 | battle:command | 1049 | 285 | 3.44 s | 2.5 % | 31.1 | 107 | 0.38 / 9.99 / 0.32 |
+
+after-t (5d411ee75):
+
+| # | state | frames | over | over-budget time | share | p95 ms | max ms | tick / render+rest / blit |
+|---|---|---|---|---|---|---|---|---|
+| 1 | battle:intro | 1796 | 443 | 36.92 s | 48.3 % | 122.8 | 185 | 0.26 / 27.11 / 0.37 |
+| 2 | cmd:general-animation | 721 | 462 | 15.10 s | 19.8 % | 53.2 | 78 | 0.59 / 32.12 / 0.38 |
+| 3 | move ROCK SLIDE (157) | 150 | 150 | 9.26 s | 12.1 % | 84.6 | 164 | 0.99 / 80.14 / 0.39 |
+| 4 | move SANDSTORM (201) | 178 | 154 | 5.18 s | 6.8 % | 60.2 | 71 | 0.91 / 42.60 / 0.41 |
+| 5 | move ATTRACT (213) | 446 | 267 | 3.42 s | 4.5 % | 33.8 | 87 | 1.08 / 18.33 / 0.37 |
+| 6 | battle:command | 1049 | 280 | 3.38 s | 4.4 % | 30.8 | 90 | 0.36 / 9.97 / 0.33 |
+
+head-t (10363fc8d, rsp3):
+
+| # | state | frames | over | over-budget time | share | p95 ms | max ms | tick / render+rest / blit |
+|---|---|---|---|---|---|---|---|---|
+| 1 | battle:intro | 1796 | 437 | 35.31 s | 70.8 % | 115.4 | 154 | 0.23 / 26.70 / 0.34 |
+| 2 | move ROCK SLIDE (157) | 150 | 150 | 8.82 s | 17.7 % | 82.3 | 161 | 0.97 / 74.14 / 0.38 |
+| 3 | battle:command | 1049 | 284.5 | 3.46 s | 6.9 % | 31.2 | 92 | 0.35 / 9.97 / 0.33 |
+| 4 | cmd:message | 5089 | 19 | 1.23 s | 2.5 % | 5.2 | 462 | 0.71 / 2.78 / 0.32 |
+| 5 | move DIVE (291) | 680 | 112.5 | 0.54 s | 1.1 % | 19.7 | 95 | 0.96 / 9.42 / 0.35 |
+| 6 | move ICY WIND (196) | 299 | 8.5 | 0.15 s | 0.3 % | 13.8 | 133 | 1.28 / 9.52 / 0.39 |
+
+(`cmd:general-animation` is the general-animation command state, not a move id; it is where the Sandstorm / Attract work outside the `move:` label shows up (not split further here). It is absent from head-t's list.) rsp1+rsp2 cut Attract 21.7 -> 3.4 s and Sandstorm 16.0 -> 5.2 s of over-budget time (render+rest 58 -> 18 ms and 105 -> 43 ms per frame at x4); the frame *count* over budget stays because the frames are still 20-60 ms at x4. rsp3 removes them from the list. Almost all cost is in "render+rest"; tick is about 1 ms and blit about 0.4 ms in every state, so tick and `putImageData` are not targets.
+
+## Ranked remaining targets (next optimization candidates)
+
+Ranked by over-budget time, Scene ON, CPU x4, build 5d411ee75 (broad set), with the head-t result where it applies.
+
+1. **`battle:intro`** (battle start: pre-send-out, slide scene, player/opponent release). 66 % of all over-budget time ON, 85 % OFF, ~560 frames per battle, 869 of 3418 frames over budget, render+rest mean 26.8 ms at x4 (6.7 ms unthrottled). Scene-independent, so it is the single biggest item for every phone player, and rsp1-rsp3 do not touch it. Not JIT warm-up (same cost across seeds and later battles). A node cpu profile of the intro frames points at `renderGeneratedBattleStartPreSendOut` (`src/engine/battleScene.ts` ~5331), `drawSlideScene` (~13940), `renderGeneratedBattleStartPlayerRelease` (~6186), `drawGeneratedOpponentRelease` (~5765) and `sendOutDispatcher.lastWritten`. Lines are from this commit; re-grep before use.
+2. **move ROCK TOMB (317)**, Scene ON only: 22.2 s (21.6 %), 372/372 frames over budget, render+rest 75 ms mean at x4 (p95 89 ms). The only broad-set move that is over budget on every frame. Not yet optimized by rsp1-rsp3.
+3. **move ROCK SLIDE (157)** (targeted set): 150/150 frames over budget, 74-80 ms render+rest mean at x4 in all three builds, 8.8-9.3 s. Unchanged by rsp1-rsp3, so it is the biggest move target after ROCK TOMB. Same family as ROCK TOMB: probably a shared falling-rock sprite path.
+4. **`battle:command`** (command menu): 4.5 s, 400 of 1917 frames over, p95 31 ms, render+rest ~8 ms mean at x4 (OFF has the same). A steady-state cost on a frame that is shown for a long time, so likely a cheap win for the share metric (it needs to drop below ~17 ms at x4, about 2x).
+5. **`room`**: 3.6 s, 123 of 2600 frames over (p95 15.8 ms): spikes on entry rather than steady cost.
+6. **`cmd:message`**: 1.5 s total, but 27 rare outliers up to ~500 ms at x4 (also 460-519 ms in all builds). Probably one-time work (asset decode/first draw); worth a look as a hitch, not as a share.
+7. **`phase:forced-party-handoff`**: 0.64 s, 24 of 88 frames over, render+rest 14 ms mean at x4.
+8. **`cmd:party-summary`**: 0.58 s, 17 of 620 over.
+9. **move SILVER WIND (318)**: 0.57 s, 135 of 410 over, 12 ms render+rest mean; max 147 ms.
+10. **move ICY WIND (196)** (0.22 s after, 0.15 s head; max 133-211 ms: one hitch) and **move DIG (91)** (0.19 s, 48 of 279 over). Also **move DIVE (291)** 0.54 s in head-t (112 of 680 over, 9.4 ms mean).
+
+Order of leverage for "share of frames over 16.7 ms at x4, Scene ON": battle:intro (437-869 frames, depends on set) >> ROCK TOMB / ROCK SLIDE (372 / 150 frames) > battle:command (400). The move-specific work (rsp1-rsp3) is already worth less than the intro: even a perfect fix of every move leaves about 7 % of broad-set frames over budget.
+
+## Caveats
+
+- Random play is not human play: it reaches a different mix of moves and spends more time in `battle:intro` than a player who skips ahead would. Shares depend on the input set; compare builds on the same traces, not across sets.
+- The synthetic clock removes real-time pacing. A real browser drops a frame when a callback overruns, then catches up with several ticks in one callback (the library's accumulator); this tool measures cost per game frame, which is the quantity that decides it.
+- CDP x4 throttling scales JS main-thread CPU only; it does not model a phone GPU, memory or thermal throttling.
+- Broad-set before/after differences below ~0.3 points of share or ~5 % of over-budget time are noise (3 runs). x1 rows are single runs.
+- head-t is a bonus (2 runs, targeted set only; no broad-set head run).
+- Not whole-playable arbitrary-history exactness: this is a cost measurement over replayed traces, not a behaviour check.
+
+## Reproduce
+
+```
+# build each commit's lib (build:lib only), then:
+nice -n 10 node --experimental-strip-types tools/perf/frameTime.mjs \
+  --dist /path/to/dist-lib --label after --scene on,off \
+  --seeds 1,2,3,4,7,8 --frames 4500 --runs 3 --cpu 4
+nice -n 10 node --experimental-strip-types tools/perf/frameTime.mjs \
+  --dist /path/to/dist-lib --label after-t --scene on \
+  --seeds 42,23,19 --frames 6000 --runs 3 --cpu 4
+node --experimental-strip-types tools/perf/frameTime.mjs --report .integration/evidence/pft2/runs/after-on-cpu4-run*.json
+bash tools/test/vt.sh tests/frameTimeStats.test.ts
+```
+
+Raw run JSON (per-frame cost/tick/render/blit and state label) is under `.integration/evidence/pft2/runs/` (not committed; traces in `.../traces/`). Use `--out` / `--trace-dir` to move them.
