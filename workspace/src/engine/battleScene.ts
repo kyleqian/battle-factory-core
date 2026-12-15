@@ -13641,15 +13641,20 @@ const BG3_VERTICAL_PERIOD = 256;
 /** `staticBgPixel` (BG3, `battleBg.static`) sampled with a vertical scroll offset - `gBattle_BG3_Y`'s own real hardware semantics (`BG3VOFS`, a VERTICAL OFFSET added to the sampled map row for a given screen row), wrapped to BG3's own real vertical period. */
 /** `fadeY` (0..16, `blendComponentToWhite`) optionally blends every opaque pixel toward white first - see `TURN5_BG_FADE_Y` for the switch-in materialize window's own literal table (S7 slice L-3, pixel-sampled directly, same mechanism/unfaded swatch `SENDOUT_BG_FADE_Y` already established for S6). */
 export function drawStaticBgShiftedY(fb: Uint8Array, shiftY: number, fadeY = 0, paletteOverride?: RgbColor[][]): void {
-  for (let screenY = 0; screenY < 160; screenY += 1) {
-    for (let screenX = 0; screenX < 240; screenX += 1) {
-      const mapY = ((screenY + shiftY) % BG3_VERTICAL_PERIOD + BG3_VERTICAL_PERIOD) % BG3_VERTICAL_PERIOD;
-      const c = staticBgPixel(screenX, mapY, paletteOverride);
-      if (!c) continue;
-      if (fadeY > 0) {
-        setPixel(fb, screenX, screenY, { r: blendComponentToWhite(c.r, fadeY), g: blendComponentToWhite(c.g, fadeY), b: blendComponentToWhite(c.b, fadeY) });
-      } else {
-        setPixel(fb, screenX, screenY, c);
+  const words = Number.isInteger(shiftY) ? framebufferWords(fb) : null;
+  if (words) {
+    drawStaticBgShiftedYWords(words, shiftY, fadeY, paletteOverride);
+  } else {
+    for (let screenY = 0; screenY < 160; screenY += 1) {
+      for (let screenX = 0; screenX < 240; screenX += 1) {
+        const mapY = ((screenY + shiftY) % BG3_VERTICAL_PERIOD + BG3_VERTICAL_PERIOD) % BG3_VERTICAL_PERIOD;
+        const c = staticBgPixel(screenX, mapY, paletteOverride);
+        if (!c) continue;
+        if (fadeY > 0) {
+          setPixel(fb, screenX, screenY, { r: blendComponentToWhite(c.r, fadeY), g: blendComponentToWhite(c.g, fadeY), b: blendComponentToWhite(c.b, fadeY) });
+        } else {
+          setPixel(fb, screenX, screenY, c);
+        }
       }
     }
   }
@@ -13657,6 +13662,47 @@ export function drawStaticBgShiftedY(fb: Uint8Array, shiftY: number, fadeY = 0, 
     const species = liveOpponentShadow.species;
     liveOpponentShadow.species = null;
     drawSourceOpponentEnemyShadow(fb, species, { x: 176, y: 40 }, true);
+  }
+}
+
+/** The integer-shift, aligned-framebuffer path of `drawStaticBgShiftedY`: the same `staticBgPixel(screenX, mapY)` samples with the lookups hoisted (one entry / tile / sub-palette lookup per 8-pixel run) and one RGBA word written per pixel. */
+function drawStaticBgShiftedYWords(words: Uint32Array, shiftY: number, fadeY: number, paletteOverride: RgbColor[][] | undefined): void {
+  const staticBg = battleBg.static;
+  const tilemap = staticBg.tilemap;
+  const entries = tilemap.entries;
+  const mapWidth = tilemap.width;
+  const tiles = staticBg.tileset.tiles;
+  const palettes = paletteOverride ?? battleBg.palette;
+  const blockWidth = mapWidth * 8;
+  const fade = fadeY > 0;
+  const packedRows: (Uint32Array | undefined)[] = [];
+  for (let screenY = 0; screenY < 160; screenY += 1) {
+    const mapY = ((screenY + shiftY) % BG3_VERTICAL_PERIOD + BG3_VERTICAL_PERIOD) % BG3_VERTICAL_PERIOD;
+    const inTileY = ((mapY % 8) + 8) % 8;
+    const tileRow0 = Math.floor(mapY / 8);
+    const rowStart = screenY * 240;
+    let wrappedX = 0;
+    for (let screenX = 0; screenX < 240;) {
+      const block = wrappedX >= blockWidth ? 1 : 0;
+      const localX = wrappedX - block * blockWidth;
+      const inTileX = localX & 7;
+      const run = Math.min(8 - inTileX, 240 - screenX);
+      const entry = entries[(tileRow0 + block * 32) * mapWidth + (localX >> 3)];
+      const tile = entry ? tiles[entry.tile] : undefined;
+      if (entry && tile) {
+        let packed = packedRows[entry.palette];
+        if (packed === undefined) packed = packedRows[entry.palette] = packedPaletteRow(palettes[entry.palette], 1, fade ? fadeY : 0);
+        const rowOffset = (entry.vFlip ? 7 - inTileY : inTileY) * 8;
+        const hFlip = entry.hFlip;
+        for (let k = 0; k < run; k += 1) {
+          const word = packed[tile[rowOffset + (hFlip ? 7 - (inTileX + k) : inTileX + k)]!];
+          if (word) words[rowStart + screenX + k] = word;
+        }
+      }
+      screenX += run;
+      wrappedX += run;
+      if (wrappedX === BG_PERIOD) wrappedX = 0;
+    }
   }
 }
 
@@ -13684,12 +13730,16 @@ function framebufferWords(fb: Uint8Array): Uint32Array | null {
 }
 
 /** A sub-palette row as RGBA words (alpha 255): the byte store of `setPixel`'s `r, g, b, 255` as one word; 0 for a missing colour and for indices below `firstIndex` (the static BG skips index 0). */
-function packedPaletteRow(row: readonly RgbColor[] | undefined, firstIndex = 1): Uint32Array {
+function packedPaletteRow(row: readonly RgbColor[] | undefined, firstIndex = 1, fadeToWhite = 0): Uint32Array {
   const words = new Uint32Array(row ? row.length : 0);
   if (row) {
     for (let index = firstIndex; index < row.length; index += 1) {
       const c = row[index];
-      if (c) words[index] = ((c.r & 255) | ((c.g & 255) << 8) | ((c.b & 255) << 16) | 0xff000000) >>> 0;
+      if (!c) continue;
+      const r = fadeToWhite > 0 ? blendComponentToWhite(c.r, fadeToWhite) : c.r;
+      const g = fadeToWhite > 0 ? blendComponentToWhite(c.g, fadeToWhite) : c.g;
+      const b = fadeToWhite > 0 ? blendComponentToWhite(c.b, fadeToWhite) : c.b;
+      words[index] = ((r & 255) | ((g & 255) << 8) | ((b & 255) << 16) | 0xff000000) >>> 0;
     }
   }
   return words;
