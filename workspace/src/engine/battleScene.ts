@@ -4819,41 +4819,36 @@ function drawScrolledTileBg(
   let tiles: number[][] | undefined;
   // Integer scrolls and an 8-aligned map width: the entry / tile / flip / sub-palette lookups change only at a tile boundary (every 8 pixels).
   const integerScroll = Number.isInteger(hofs) && Number.isInteger(vofs) && Number.isInteger(widthPx) && widthPx > 0 && widthPx % 8 === 0;
+  const words = integerScroll ? framebufferWords(fb) : null;
+  const packedRows: (Uint32Array | undefined)[] = [];
   for (let screenY = 0; screenY < 160; screenY += 1) {
     const sourceY = ((screenY + vofs) % heightPx + heightPx) % heightPx;
     const rowBase = Math.floor(sourceY / 8) * mapWidth;
     const sourceYInTile = sourceY % 8;
-    if (integerScroll) {
+    if (integerScroll && words) {
+      const rowStart = screenY * 240;
       let sourceX = ((hofs % widthPx) + widthPx) % widthPx;
-      let tile: number[] | undefined;
-      let hFlip = false;
-      let subpalette: RgbColor[] | undefined;
-      let rowOffset = 0;
-      for (let screenX = 0; screenX < 240; screenX += 1) {
+      for (let screenX = 0; screenX < 240;) {
         const inTileX = sourceX % 8;
-        if (screenX === 0 || inTileX === 0) {
-          const entry = entries[rowBase + Math.floor(sourceX / 8)];
-          tile = undefined;
-          if (entry) {
-            tiles ??= tileset.tiles;
-            tile = tiles[entry.tile];
-            if (tile) {
-              hFlip = entry.hFlip;
-              rowOffset = (entry.vFlip ? 7 - sourceYInTile : sourceYInTile) * 8;
-              subpalette = subpalettes[entry.palette];
+        const run = Math.min(8 - inTileX, 240 - screenX);
+        const entry = entries[rowBase + Math.floor(sourceX / 8)];
+        if (entry) {
+          tiles ??= tileset.tiles;
+          const tile = tiles[entry.tile];
+          if (tile) {
+            let packed = packedRows[entry.palette];
+            if (packed === undefined) packed = packedRows[entry.palette] = packedPaletteRow(subpalettes[entry.palette], 0);
+            const rowOffset = (entry.vFlip ? 7 - sourceYInTile : sourceYInTile) * 8;
+            const hFlip = entry.hFlip;
+            for (let k = 0; k < run; k += 1) {
+              const word = packed[tile[rowOffset + (hFlip ? 7 - (inTileX + k) : inTileX + k)]!];
+              if (word) words[rowStart + screenX + k] = word;
             }
           }
         }
-        sourceX += 1;
+        screenX += run;
+        sourceX += run;
         if (sourceX === widthPx) sourceX = 0;
-        if (!tile) continue;
-        const color = subpalette?.[tile[rowOffset + (hFlip ? 7 - inTileX : inTileX)]!];
-        if (!color) continue;
-        const o = (screenY * 240 + screenX) * 4;
-        fb[o] = color.r;
-        fb[o + 1] = color.g;
-        fb[o + 2] = color.b;
-        fb[o + 3] = 255;
       }
       continue;
     }
@@ -13700,6 +13695,26 @@ function drawStaticBgShiftedX(
   }
 }
 
+const HOST_LITTLE_ENDIAN = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
+
+/** The 240x160 framebuffer as one RGBA word per pixel (little-endian hosts, aligned full-size buffers); null otherwise. */
+function framebufferWords(fb: Uint8Array): Uint32Array | null {
+  if (!HOST_LITTLE_ENDIAN || fb.byteOffset % 4 !== 0 || fb.byteLength < 240 * 160 * 4) return null;
+  return new Uint32Array(fb.buffer, fb.byteOffset, 240 * 160);
+}
+
+/** A sub-palette row as RGBA words (alpha 255): the byte store of `setPixel`'s `r, g, b, 255` as one word; 0 for a missing colour and for indices below `firstIndex` (the static BG skips index 0). */
+function packedPaletteRow(row: readonly RgbColor[] | undefined, firstIndex = 1): Uint32Array {
+  const words = new Uint32Array(row ? row.length : 0);
+  if (row) {
+    for (let index = firstIndex; index < row.length; index += 1) {
+      const c = row[index];
+      if (c) words[index] = ((c.r & 255) | ((c.g & 255) << 8) | ((c.b & 255) << 16) | 0xff000000) >>> 0;
+    }
+  }
+  return words;
+}
+
 function drawStaticBgShiftedXRows(
   fb: Uint8Array,
   shiftX: number,
@@ -13715,44 +13730,38 @@ function drawStaticBgShiftedXRows(
   const tiles = staticBg.tileset.tiles;
   const palettes = paletteOverride ?? battleBg.palette;
   const blockWidth = mapWidth * 8;
-  // An integer shift walks the map one pixel at a time, so the entry / tile / flip / sub-palette lookups change only at a tile boundary (every 8 pixels).
+  // An integer shift walks the map one pixel at a time, so the entry / tile / flip / sub-palette lookups change only at a tile boundary (every 8 pixels); the fast path writes one RGBA word per pixel.
   const integerShift = Number.isInteger(shiftX) && Number.isInteger(startY);
+  const words = integerShift ? framebufferWords(fb) : null;
+  const packedRows: (Uint32Array | undefined)[] = [];
   for (let screenY = startY; screenY < endY; screenY += 1) {
     if (screenY < 0 || screenY >= 160) continue;
     const mapY = screenY;
     const inTileY = ((mapY % 8) + 8) % 8;
     const tileRow0 = Math.floor(mapY / 8);
-    if (integerShift) {
+    if (integerShift && words) {
+      const rowStart = screenY * 240;
       let wrappedX = ((shiftX % BG_PERIOD) + BG_PERIOD) % BG_PERIOD;
-      let tile: number[] | undefined;
-      let hFlip = false;
-      let subpalette: RgbColor[] | undefined;
-      let rowOffset = 0;
-      for (let screenX = 0; screenX < 240; screenX += 1) {
+      for (let screenX = 0; screenX < 240;) {
         const block = wrappedX >= blockWidth ? 1 : 0;
         const localX = wrappedX - block * blockWidth;
         const inTileX = localX & 7;
-        if (screenX === 0 || inTileX === 0) {
-          const entry = entries[(tileRow0 + block * 32) * mapWidth + (localX >> 3)];
-          tile = entry ? tiles[entry.tile] : undefined;
-          if (entry && tile) {
-            hFlip = entry.hFlip;
-            rowOffset = (entry.vFlip ? 7 - inTileY : inTileY) * 8;
-            subpalette = palettes[entry.palette];
+        const run = Math.min(8 - inTileX, 240 - screenX);
+        const entry = entries[(tileRow0 + block * 32) * mapWidth + (localX >> 3)];
+        const tile = entry ? tiles[entry.tile] : undefined;
+        if (entry && tile) {
+          let packed = packedRows[entry.palette];
+          if (packed === undefined) packed = packedRows[entry.palette] = packedPaletteRow(palettes[entry.palette]);
+          const rowOffset = (entry.vFlip ? 7 - inTileY : inTileY) * 8;
+          const hFlip = entry.hFlip;
+          for (let k = 0; k < run; k += 1) {
+            const word = packed[tile[rowOffset + (hFlip ? 7 - (inTileX + k) : inTileX + k)]!];
+            if (word) words[rowStart + screenX + k] = word;
           }
         }
-        wrappedX += 1;
+        screenX += run;
+        wrappedX += run;
         if (wrappedX === BG_PERIOD) wrappedX = 0;
-        if (!tile) continue;
-        const idx = tile[rowOffset + (hFlip ? 7 - inTileX : inTileX)]!;
-        if (idx === 0) continue;
-        const c = subpalette?.[idx];
-        if (!c) continue;
-        const o = (screenY * 240 + screenX) * 4;
-        fb[o] = c.r;
-        fb[o + 1] = c.g;
-        fb[o + 2] = c.b;
-        fb[o + 3] = 255;
       }
       continue;
     }
