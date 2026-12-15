@@ -229,3 +229,47 @@ real before is higher, so the saving is understated. Summed saving: about 350 s 
 
 **What remains.** The whole-suite figure is still far above the < 15 min target; the render-bound files above (fam1 x4, pic3, contain213, rc1,
 rng244) are what is left, and each needs either a src render-path change or a change to what the test renders.
+
+## tst3: fam1MoveAnimationReads1-4 (finish-plan Cleanup item 5, test speed): no safe gain, nothing changed
+
+**Result.** No code or test change was committed: every tools-side idea either gave nothing on the whole move set or made it slower. This section records
+the profile and the measurements so the next step starts from them. The per-shard before / after table is therefore a baseline only (no "after").
+
+**Method.** As tst1 / tst2 (`--cpu-prof`, self / inclusive time per function), but run through plain `node --experimental-strip-types` on a scratch dump
+script instead of vitest, so the recorded output could be diffed. Equivalence baseline: `recordMoveAnimationReads(id)` (moveId, reads, requests, rows,
+fields, errors, undrawn) for all 277 ids of `factoryMoveIds()`, written to `.integration/evidence/tst3/before.json` (md5 `ebd1647ca7b68b4303346714db52013f`;
+276,807 rows over 2,076 requests, 0 errors, 24 undrawn requests). Every candidate below was diffed against it (or against the same subset) and was
+byte-identical; none was kept.
+
+**Baseline** (node, one process per half, load average 3 at the time): 485 s summed over the 277 moves, about 1.75 s per move, 1.75 ms per drawn row.
+Heaviest: 201 52.9 s, 213 33.4, 257 22.1, 59 21.7, 222 21.4, 258 20.0, 260 16.0, 205 15.7, 126 14.5, 69 14.5 (the top ten are half the total; the rest is a long tail).
+
+| Shard (vitest, single worker) | Tests | Time |
+|---|---|---|
+| fam1MoveAnimationReads1 / 2 / 3 / 4 | 71 / 70 / 70 / 70 | unchanged: 110 / 156 / 165 / 133 s (tst1 table) |
+
+**Where the time goes.**
+- A broad sample (every 9th move, 31 moves, 41 s): `renderSceneOnMovePresentation` (`battleScene.ts`, the whole raster, with `drawTileBg`, `drawSpriteSheet`,
+  `compositeGbaObjScanlines` inlined) 69 %, `liveMoveAnimationPresentation` 16 %, GC 8 %, the recording source a few %.
+- The heaviest moves are per-pixel loops written inline in the render function, each pixel going through the `lazyAnimAsset` proxy and so through the
+  recording source (Sandstorm's BG1 loop `battleScene.ts:18985-18997`, Attract's hearts loop `:36749-36758`).
+- Mid-weight moves (Fire Blast 126, Rollout 205, Blizzard 59, Dive, Hyper Beam) spend it in timelines replayed from age 0 for every age
+  (`fireBlast.ts allocateSprites` / `ringAtAge`, `rollout.ts particleSlotsAtAge`, `blizzard.ts blizzardImpactStartAge`, `dive.ts diveOrderTrack`,
+  `hyperBeam.ts orbPainterOrderAtAge`): the tst1 pattern again, but one module per move family and each only 2-20 s of the 485.
+
+**Tried (tools side), measured, dropped.**
+1. *Skip a render whose state equals one already rendered* (JSON key of the state, so variants that read a field but draw the same frames are not
+   re-rendered): hits were 0 on 213, 257, 222, 260, 205, 126; only 258 (50 %) and 69 (91 %). Too rare to pay for the extra rule.
+2. *Map cache in the recording source* (first read of a name records, later reads are a Map hit): 213 went 32.5 -> 28.1 s, the 31-move sample 44.2 -> 44.1 s
+   (two runs each). No gain on the set; dropped.
+3. *V8 `--max-optimized-bytecode-size`*: the render function is about 1.2 MB of bytecode (a limit of 1,000,000 changes nothing, 1,500,000 does), far over
+   V8's 60 KB default, so TurboFan never touches it and the per-pixel loops run unoptimized. With the limit raised, 213 went 32 -> 12.7 s, 257 19 -> 9 s,
+   201 52 -> 28 s, with identical output. But on the 31-move sample it is **slower** (44.1 / 44.6 s -> 58.3 / 58.3 s) and RSS goes 0.8 -> 2.2 GB:
+   every move's first run of a new branch deoptimizes the function and the whole 1.2 MB is recompiled (12 compiles in 3 moves), and the compile threads'
+   malloc arenas keep each compile's memory (about 400 MB per move; 4.2 GB after 10 moves, 13.5 GB over a 139-move half, one dump process was OOM-killed).
+   `--no-concurrent-recompilation` stops the growth but only as a process-start flag (`v8.setFlagsFromString` after start does nothing for it), and
+   vitest 2.1.9 cannot give one test file its own `execArgv`. A child process per shard would work for memory and still lose on the broad sample.
+
+**What would work (not done: src, importer set is most of the suite, plus `compare:differential`).** Splitting `renderSceneOnMovePresentation` into one
+function per move (each under 60 KB, so V8 optimizes the ones that are hot, and a deopt recompiles one move's branch instead of 1.2 MB), and
+value-keyed timeline memos in the five animation modules above. Either is a presentation-path change that needs its own step.
