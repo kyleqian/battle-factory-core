@@ -428,6 +428,22 @@ describe("Ogg -> AAC fallback", () => {
     expect(h.player.stats().format).toBe("aac");
   });
 
+  it("plays an AAC-pending pan (arc1) as itself in Ogg and as the nearest pan with a twin in AAC", async () => {
+    expect(bundledAssets.manifest.alt!.pending).toContain("se-148-panm64.ogg");
+    const ogg = harness();
+    await flush();
+    ogg.player.push(ev("se", 1, { id: 148, pan: -64 }));
+    await flush();
+    expect(ogg.fetched.some((u) => u.includes("se-148-panm64.ogg"))).toBe(true);
+    const aac = harness({ canPlayOgg: () => false });
+    await flush();
+    aac.player.push(ev("se", 1, { id: 148, pan: -64 }));
+    await flush();
+    expect(aac.fetched.some((u) => u.includes("se-148-panm63.m4a"))).toBe(true);
+    expect(aac.fetched.filter((u) => u.includes("se-148-panm64"))).toEqual([]);
+    expect(aac.player.stats().missing).toBe(0);
+  });
+
   it("falls back to AAC for good when an Ogg decode fails", async () => {
     const h = harness();
     h.ctx.decodeFails = () => (h.fetched.at(-1) ?? "").endsWith(".ogg");

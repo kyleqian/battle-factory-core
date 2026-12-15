@@ -246,6 +246,8 @@ class Player implements AudioPlayer {
   private readonly gestureTarget: Pick<EventTarget, "addEventListener" | "removeEventListener"> | null;
   private readonly createContext: () => AudioContextLike | null;
   private readonly soundsBySong = new Map<number, { pan: number | null; key: string }[]>();
+  /** Oggs with no AAC twin yet (manifest.alt.pending): an AAC-only listener plays the nearest pan that has one. */
+  private readonly aacPending: ReadonlySet<string>;
   private enabled: boolean;
   private level: number;
   private format: "ogg" | "aac";
@@ -325,6 +327,7 @@ class Player implements AudioPlayer {
         const Ctor = g.AudioContext ?? g.webkitAudioContext;
         return Ctor ? new Ctor() : null;
       });
+    this.aacPending = new Set(this.assets.manifest.alt?.pending ?? []);
     this.format = (options.canPlayOgg ?? defaultCanPlayOgg)() || this.assets.manifest.alt === undefined ? "ogg" : "aac";
     for (const [key, sound] of Object.entries(this.assets.manifest.sounds)) {
       if (!key.startsWith("se:")) continue;
@@ -570,6 +573,7 @@ class Player implements AudioPlayer {
       const { sounds } = this.assets.manifest;
       for (const [key, sound] of Object.entries(sounds)) {
         const [kind, id] = key.split(":");
+        if (this.format === "aac" && this.aacPending.has(sound.file)) continue;
         if ((kind === "bgm" && PREFETCH_BGM.includes(Number(id))) || (kind === "se" && PREFETCH_SE.includes(Number(id)))) files.add(sound.file);
       }
       this.enqueue(files, false);
@@ -709,10 +713,11 @@ class Player implements AudioPlayer {
 
   private sfxSound(id: number, pan: number | null): PlayerSound | undefined {
     const sounds = this.assets.manifest.sounds;
-    const exact = sounds[`se:${id}:${pan === null ? "none" : pan}`] ?? sounds[`fanfare:${id}`] ?? sounds[`bgm:${id}`];
+    const usable = (sound: PlayerSound | undefined): PlayerSound | undefined => (sound !== undefined && this.format === "aac" && this.aacPending.has(sound.file) ? undefined : sound);
+    const exact = usable(sounds[`se:${id}:${pan === null ? "none" : pan}`]) ?? sounds[`fanfare:${id}`] ?? sounds[`bgm:${id}`];
     if (exact) return exact;
-    const variants = this.soundsBySong.get(id);
-    if (!variants) return undefined;
+    const variants = this.soundsBySong.get(id)?.filter((v) => usable(sounds[v.key]) !== undefined);
+    if (!variants || variants.length === 0) return undefined;
     const want = pan ?? 0;
     let best = variants[0]!;
     for (const variant of variants) if (Math.abs((variant.pan ?? 0) - want) < Math.abs((best.pan ?? 0) - want)) best = variant;

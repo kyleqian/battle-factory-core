@@ -7,6 +7,9 @@
 // RAW_DIR: soundRecorder.py --kinds se output (26758 Hz). CUT_DIR: loopCut.py output for looping SEs (32768 Hz). Keys found in CUT_DIR are
 // looping SEs. --check encodes without writing and compares with the committed entry (method check on a key that already exists).
 // FFMPEG must have the native `aac` encoder (see extract-audio-aac.ts).
+// --no-aac (a host without that encoder, arc1): encodes only the Ogg and lists the file in manifest.alt.pending (the Oggs with no AAC twin yet).
+// The same keys without --no-aac on a host with the encoder finish them: the Ogg is re-encoded and must equal the committed one, the twin is
+// made and measured, and the file leaves alt.pending.
 
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
@@ -28,6 +31,7 @@ const KEYS = opt("--keys").split(",").filter(Boolean);
 const RAW = abs(opt("--raw", ".integration/evidence/aud244a/raw"));
 const LOOPS = opt("--loops") ? abs(opt("--loops")) : "";
 const CHECK = argv.includes("--check");
+const NO_AAC = argv.includes("--no-aac");
 const FFMPEG = process.env.FFMPEG ?? "ffmpeg";
 const QUALITY = -0.1;
 const SE_BITRATE = 56000;
@@ -38,7 +42,7 @@ interface Sound { file: string; kind: string; channels: number; [k: string]: unk
 interface FileMeta { bytes: number; sha256: string; leadSamples?: number }
 const manifest = JSON.parse(readFileSync(join(OUT, "manifest.json"), "utf8")) as {
   sounds: Record<string, Sound>; files: Record<string, FileMeta>; totals: Record<string, number>;
-  alt: { files: Record<string, FileMeta>; totals: Record<string, number> };
+  alt: { files: Record<string, FileMeta>; totals: Record<string, number>; pending?: string[] };
 };
 
 function readWav(path: string): { channels: number; rate: number; samples: Int16Array } {
@@ -145,6 +149,21 @@ for (const key of KEYS) {
   writeFileSync(oggPath, ogg);
   const m4aName = `aac/${base}.m4a`;
   const m4aPath = join(scratch, `${base}.m4a`);
+  const finishing = !NO_AAC && !CHECK && (manifest.alt.pending ?? []).includes(oggName);
+  if (finishing && manifest.files[oggName]?.sha256 !== sha(ogg)) throw new Error(`${key}: the re-encoded Ogg differs from the committed ${oggName}; not finishing its AAC twin`);
+  if (NO_AAC && CHECK) throw new Error("--no-aac with --check: nothing to compare");
+  if (NO_AAC) {
+    if (manifest.sounds[key] || manifest.files[oggName]) throw new Error(`${key} already exists; refusing to overwrite`);
+    const meta: FileMeta = { bytes: ogg.length, sha256: sha(ogg) };
+    writeFileSync(join(OUT, oggName), ogg);
+    manifest.sounds[key] = { file: oggName, kind: "se", via: m.via, sampleRate: rate, channels: 2, offsetSamples: 0, lengthSamples: m.lengthSamples, lengthFrames: m.lengthFrames, onsetSamples: m.onsetSamples, peak: m.peak, rms: m.rms, id: m.id, name: m.name, pan: key.endsWith(":none") ? null : Number(key.split(":")[2]) } as Sound;
+    manifest.files[oggName] = meta;
+    (manifest.alt.pending ??= []).push(oggName);
+    manifest.totals.seBytes! += ogg.length;
+    added.push(key);
+    console.log(`${key}: ${oggName} ${ogg.length} B (AAC twin pending)`);
+    continue;
+  }
   execFileSync(FFMPEG, ["-v", "error", "-y", "-i", oggPath, "-vn", "-ac", "2", "-ar", String(AAC_RATE), "-c:a", "aac", "-profile:a", "aac_low", "-b:a", String(SE_BITRATE), "-movflags", "+faststart", m4aPath], { stdio: ["ignore", "inherit", "inherit"] });
   const m4a = readFileSync(m4aPath);
   const lead = measureLead(oggPath, m4aPath, AAC_RATE);
@@ -175,13 +194,18 @@ for (const key of KEYS) {
     console.log(`check ${key}: ogg ${manifest.files[oggName]?.sha256 === oggMeta.sha256 ? "identical" : "DIFFERENT"}, m4a ${manifest.alt.files[m4aName]?.sha256 === m4aMeta.sha256 ? "identical" : "DIFFERENT"}, lead ${lead} (committed ${manifest.alt.files[m4aName]?.leadSamples}), entry ${JSON.stringify(old) === JSON.stringify(entry) ? "identical" : "DIFFERENT"}; ${same ? "OK" : "not byte-identical"}`);
     continue;
   }
-  if (manifest.sounds[key] || manifest.files[oggName]) throw new Error(`${key} already exists; refusing to overwrite`);
-  writeFileSync(join(OUT, oggName), ogg);
+  if (!finishing && (manifest.sounds[key] || manifest.files[oggName])) throw new Error(`${key} already exists; refusing to overwrite`);
   writeFileSync(join(OUT, m4aName), m4a);
-  manifest.sounds[key] = entry as unknown as Sound;
-  manifest.files[oggName] = oggMeta;
+  if (finishing) {
+    manifest.alt.pending = manifest.alt.pending!.filter((f) => f !== oggName);
+    if (manifest.alt.pending.length === 0) delete manifest.alt.pending;
+  } else {
+    writeFileSync(join(OUT, oggName), ogg);
+    manifest.sounds[key] = entry as unknown as Sound;
+    manifest.files[oggName] = oggMeta;
+    manifest.totals.seBytes! += ogg.length;
+  }
   manifest.alt.files[m4aName] = m4aMeta;
-  manifest.totals.seBytes! += ogg.length;
   manifest.alt.totals.seBytes! += m4a.length;
   added.push(key);
   console.log(`${key}: ${oggName} ${ogg.length} B, ${m4aName} ${m4a.length} B, lead ${lead}${loopJson ? `, loop [${m.loopStartSamples}, ${m.loopEndSamples})` : ""}`);

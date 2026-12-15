@@ -15,7 +15,8 @@ const AUDIO = join(ROOT, "src/assets/gen/audio");
 // cry2 adds the 112 cry-task cries (46 `cry-NNN-task.ogg`, +369,586 B).
 // snd1: + 187 SE recordings the move animations emitted without an asset (tools/audio/snd1-extra-se.json, +1.9 MB Ogg; fetched on first use).
 // snd3: + 10 SE recordings (tools/audio/snd3-extra-se.json: SE_M_BLIZZARD x2 and SE_M_GUST -64 loops, seven centred one-shots; +126,591 B Ogg).
-const BUDGET = { se: 3_700_000, cry: 5_000_000, song: 1_850_000, total: 10_400_000 };
+// arc1 raised se / total by the 160 census pans (1.26 MB of Ogg): se 3_700_000 -> 4_950_000, total 10_400_000 -> 11_650_000.
+const BUDGET = { se: 4_950_000, cry: 5_000_000, song: 1_850_000, total: 11_650_000 };
 
 interface Sound {
   file: string; kind: "se" | "cry" | "bgm" | "fanfare"; via: string; sampleRate: number; channels: number; offsetSamples: number; lengthSamples: number;
@@ -33,6 +34,7 @@ interface AssetList {
 
 const manifest = JSON.parse(readFileSync(join(AUDIO, "manifest.json"), "utf8")) as Manifest;
 const assetList = JSON.parse(readFileSync(join(ROOT, "tools/audio/aud244a-asset-list.json"), "utf8")) as AssetList;
+const arc1List = JSON.parse(readFileSync(join(ROOT, "tools/audio/arc1-extra-se.json"), "utf8")) as { se: { id: number; pan: number | null }[] };
 const CRY_TASK_SOUNDS = 112;
 const seKey = (id: number, pan: number | null): string => `se:${id}:${pan ?? "none"}`;
 
@@ -121,7 +123,9 @@ describe("aud244a/b audio manifest", () => {
     for (const r of assetList.songs) expect(manifest.sounds[`${r.kind}:${r.id}`], `${r.kind}:${r.id}`).toBeDefined();
     expect(Object.values(manifest.sounds).filter((s) => s.kind === "bgm" || s.kind === "fanfare").length).toBe(assetList.songs.length);
     expect(Object.values(manifest.sounds).filter((s) => s.kind === "cry").length).toBe(assetList.cry.length);
-    expect(Object.values(manifest.sounds).filter((s) => s.kind === "se").length).toBe(assetList.se.length);
+    expect(arc1List.se.length).toBe(160);
+    for (const r of arc1List.se) expect(manifest.sounds[seKey(r.id, r.pan)], seKey(r.id, r.pan)).toBeDefined();
+    expect(Object.values(manifest.sounds).filter((s) => s.kind === "se").length).toBe(assetList.se.length + arc1List.se.length);
   });
 
   it("records the cry-task modes (cry2) only for species that can use Roar / Howl / Hyper Voice", () => {

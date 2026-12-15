@@ -27,6 +27,7 @@ export interface PlayerManifest {
     readonly dir?: string;
     readonly sampleRates: Readonly<Record<"se" | "cry" | "song", number>>;
     readonly files: Readonly<Record<string, { readonly leadSamples: number }>>;
+    readonly pending?: readonly string[];
   };
 }
 

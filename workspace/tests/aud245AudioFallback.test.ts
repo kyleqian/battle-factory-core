@@ -13,6 +13,7 @@ type Alt = {
   bitrates: Record<string, number>;
   totals: { files: number; bytes: number };
   files: Record<string, { bytes: number; sha256: string; leadSamples: number }>;
+  pending?: string[];
 };
 const manifest = JSON.parse(readFileSync(join(AUDIO, "manifest.json"), "utf8")) as {
   files: Record<string, { bytes: number }>;
@@ -27,9 +28,21 @@ const songPlayers = JSON.parse(readFileSync(join(AUDIO, "song-players.json"), "u
 };
 
 describe("AAC fallback set", () => {
-  it("has one .m4a per .ogg, on disk, with matching size and hash", () => {
-    expect(readdirSync(join(AUDIO, "aac")).sort()).toEqual(Object.keys(manifest.files).map((f) => f.replace(/\.ogg$/, ".m4a")).sort());
-    expect(Object.keys(manifest.alt.files).sort()).toEqual(Object.keys(manifest.files).map((f) => `aac/${f.replace(/\.ogg$/, ".m4a")}`).sort());
+  // arc1: the 160 census pans were recorded on a host with no AAC encoder; their Oggs are in manifest.alt.pending until the Mac makes the twins
+  // (add-audio-recordings.ts, same keys, no --no-aac). The player does not use a pending sound in AAC format (it takes the nearest pan, as before).
+  const pending = manifest.alt.pending ?? [];
+  const withTwin = Object.keys(manifest.files).filter((f) => !pending.includes(f));
+
+  it("lists exactly the arc1 census pans as AAC-pending, each an Ogg in the manifest", () => {
+    const arc1 = JSON.parse(readFileSync(join(__dirname, "..", "tools", "audio", "arc1-extra-se.json"), "utf8")) as { se: { id: number; pan: number | null }[] };
+    const want = arc1.se.map((r) => (manifest.sounds[`se:${r.id}:${r.pan ?? "none"}`] ?? { file: "MISSING" }).file);
+    expect([...pending].sort()).toEqual(want.sort());
+    for (const f of pending) expect(manifest.files[f], f).toBeDefined();
+  });
+
+  it("has one .m4a per .ogg (bar the pending ones), on disk, with matching size and hash", () => {
+    expect(readdirSync(join(AUDIO, "aac")).sort()).toEqual(withTwin.map((f) => f.replace(/\.ogg$/, ".m4a")).sort());
+    expect(Object.keys(manifest.alt.files).sort()).toEqual(withTwin.map((f) => `aac/${f.replace(/\.ogg$/, ".m4a")}`).sort());
     let total = 0;
     for (const [path, meta] of Object.entries(manifest.alt.files)) {
       const data = readFileSync(join(AUDIO, path));
@@ -37,7 +50,7 @@ describe("AAC fallback set", () => {
       expect(createHash("sha256").update(data).digest("hex"), path).toBe(meta.sha256);
       total += meta.bytes;
     }
-    expect(manifest.alt.totals).toMatchObject({ files: Object.keys(manifest.files).length, bytes: total });
+    expect(manifest.alt.totals).toMatchObject({ files: withTwin.length, bytes: total });
   });
 
   it("is AAC-LC in MP4 at sample rates AAC has, with a measured decoder lead", () => {
@@ -54,8 +67,9 @@ describe("AAC fallback set", () => {
   });
 
   it("is about the size of the Ogg set (the size impact is documented in docs/aud245-audio-player.md)", () => {
-    expect(manifest.alt.totals.bytes).toBeLessThan(manifest.totals.bytes * 1.2);
-    expect(manifest.alt.totals.bytes).toBeGreaterThan(manifest.totals.bytes * 0.8);
+    const pendingOggBytes = pending.reduce((n, f) => n + manifest.files[f]!.bytes, 0);
+    expect(manifest.alt.totals.bytes).toBeLessThan((manifest.totals.bytes - pendingOggBytes) * 1.2);
+    expect(manifest.alt.totals.bytes).toBeGreaterThan((manifest.totals.bytes - pendingOggBytes) * 0.8);
     expect(existsSync(join(AUDIO, "aac"))).toBe(true);
     expect(statSync(join(AUDIO, "aac")).isDirectory()).toBe(true);
   });
