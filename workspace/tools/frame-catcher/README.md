@@ -45,7 +45,7 @@ Make traces to run (the soak's seeded test player plays a fresh challenge; `full
 node --experimental-strip-types --no-warnings tools/frame-catcher/makeTrace.mjs /abs/t5.json --seed 5 --scene off --policy full --battles 2
 ```
 
-Scan seeds without writing traces (tlp6): `makeTrace.mjs --scan-only --seeds 1-200 --scene off --policy winning-swap --battles 7` prints one line per seed: `metronome=`, `futureSightHit=`, `futureSightWin=`, `eotWin=` yes/no (from the same text `.lines.txt` gets), `kingsRock=` / `shellBell=` no|player|foe|both (a holder in either kernel party at any battle's action menu, tlp7), frames and battles; then make the traces of the seeds wanted.
+Scan seeds without writing traces (tlp6): `makeTrace.mjs --scan-only --seeds 1-200 --scene off --policy winning-swap --battles 7` prints one line per seed: `metronome=`, `futureSightHit=`, `futureSightWin=`, `eotWin=` yes/no (from the same text `.lines.txt` gets), `kingsRock=` / `shellBell=` no|player|foe|both (a holder in either kernel party at any battle's action menu, tlp7), `leftovers=` (holder), `ingrain=` / `earthquake=` / `diveSky=` (a mon with Ingrain / Earthquake / Dive or Sky Attack among its moves), `restChesto=` (one mon with Rest and a Chesto Berry), all no|player|foe|both (tlp8), frames and battles; then make the traces of the seeds wanted.
 
 `t5.lines.txt` next to it holds the battle text, to pick traces that show what you want (faints, Protect, berries, weather, ...).
 
