@@ -6315,6 +6315,41 @@ function ingrainHealAfterPrint(events: readonly BattleKernelSemanticEvent[], ind
   if (events[before - 1]?.payload.kind === "hp-change") return null;
   return events[before]!.provenance?.sourceLabel === "BattleScript_ButItFailed" ? "failed" : "message";
 }
+/**
+ * tbd7 (ROM labs tbd7-faint-ingrain-s1-off, tbd7-faint-ingrain-atk-s10-off; fcs8 t15024 / t15013 / t15081, 6 turns): `BattleScript_IngrainTurnHeal` as the first print after a faint replacement's
+ * `BattleScript_FaintedMonSendOutNew` (`switchinanim`, the end of "X fainted! | Go for it, Y!") prints 12 rows after the engine's command in the ROM: SE ball 15 -> heal print ROM 89 rows, engine 77.
+ * Scene OFF: the heal's Pausex20 hold gets those 12 rows. Scene ON (same labs): the INGRAIN_HEAL animation (its SEs and its print) is 8 rows LATER in the engine, so its launch gate is -8.
+ */
+const INGRAIN_HEAL_AFTER_SEND_OUT_OFF_ROWS = 12;
+const INGRAIN_HEAL_AFTER_SEND_OUT_ON_ROWS = -8;
+function ingrainHealAfterSendOut(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  return events[index]?.provenance?.sourceLabel === INGRAIN_HEAL_SCRIPT
+    && events[index - 1]?.payload.kind === "switch-in-animation" && events[index - 1]?.provenance?.sourceLabel === "BattleScript_FaintedMonSendOutNew";
+}
+/**
+ * tbd7 (ROM labs tbd7-psn-ingrain-s2-off / -s4-off; fcs8 t15449 st296 / st298): `BattleScript_IngrainTurnHeal` right behind a poison tick (the other battler's `BattleScript_PoisonTurnDmg` hp bar)
+ * prints 144 rows after the tick's print in the ROM, 135 in the engine (-9): Scene OFF's Pausex20 hold gets those rows. Scene ON (tbd7-psn-ingrain-s2-on): the animation and its print are 8 rows early, +8.
+ */
+const INGRAIN_HEAL_AFTER_POISON_TICK_OFF_ROWS = 9;
+/**
+ * tbd7b (ROM labs tbd7b-psn{25,30,33,40,60}-s2-on, tick 10..24; T2D s9234 res12-15, tick 10 / 20 / 30 / 40): the `playanimation` launch (PlayerHandleBattleAnimation) first waits for the tick's last SE 148 to
+ * end (IsBattleSEPlaying), so the SE 148 -> first SE 142 gap is max(53, 38 + tick) in the ROM against 36 + tick in the engine: the early-launch rows are 17 - tick while the tick's bar (tick + 1 rows) is shorter
+ * than that wait (tick 9 -> 8, tick 10 -> 7), and a constant 2 once the bar dominates (the ROM gap is 38 + tick, the engine 36 + tick). OFF has no such floor (ROM gap 135 + tick at tick 9..20) and keeps the constant hold.
+ */
+const INGRAIN_HEAL_AFTER_POISON_TICK_SE_WAIT_ROWS = 17;
+const INGRAIN_HEAL_AFTER_POISON_TICK_BAR_FLOOR_ROWS = 2;
+function ingrainHealAfterPoisonTickOnRows(events: readonly BattleKernelSemanticEvent[], index: number): number {
+  const tick = statusTickBeforeTurnTrap(events, index);
+  return tick === null ? 0 : Math.max(INGRAIN_HEAL_AFTER_POISON_TICK_BAR_FLOOR_ROWS, INGRAIN_HEAL_AFTER_POISON_TICK_SE_WAIT_ROWS - Math.max(0, tick.from - tick.to));
+}
+function ingrainHealAfterPoisonTick(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  if (events[index]?.provenance?.sourceLabel !== INGRAIN_HEAL_SCRIPT || statusTickBeforeTurnTrap(events, index) === null) return false;
+  for (let back = index - 1; back >= Math.max(0, index - 8); back -= 1) {
+    if (events[back]!.provenance?.sourceLabel === "BattleScript_PoisonTurnDmg") return true;
+    if (events[back]!.provenance?.sourceLabel === "BattleScript_BurnTurnDmg") return false;
+  }
+  return false;
+}
 function hpItemAnimationRows(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
   const event = events[index]!;
   const hpExecution = event.provenance?.instructionExecution;
@@ -10379,6 +10414,8 @@ export function projectBattleResolutionCommands(
         if (heldItemHold !== null) {
           const ingrainAfter = ingrainHealAfterPrint(events, index);
           if (ingrainAfter !== null) heldItemHold += ingrainAfter === "failed" ? WISH_HEAL_AFTER_FAILED_PRINT_OFF_ROWS : WISH_HEAL_AFTER_MESSAGE_OFF_ROWS;
+          else if (ingrainHealAfterSendOut(events, index)) heldItemHold += INGRAIN_HEAL_AFTER_SEND_OUT_OFF_ROWS;
+          else if (ingrainHealAfterPoisonTick(events, index)) heldItemHold += INGRAIN_HEAL_AFTER_POISON_TICK_OFF_ROWS;
         }
         if (heldItemHold !== null && berryCureSlpAfterRestHealPrint(events, index)) {
           heldItemHold = Math.max(1, heldItemHold - BERRY_CURE_SLP_AFTER_REST_HEAL_OFF_PAUSE_EARLY_ROWS);
@@ -10775,13 +10812,16 @@ export function projectBattleResolutionCommands(
     }
     if (payload.kind === "animation" && (payload.animationId === "WISH_HEAL" || payload.animationId === "FUTURE_SIGHT_HIT" || payload.animationId === "DOOM_DESIRE_HIT" || payload.animationId === "FOCUS_BAND" || payload.animationId === "INGRAIN_HEAL")) {
       const bandGate = payload.animationId === "FOCUS_BAND" ? focusBandSeGate(events, index, currentField) : 0;
-      const ingrainHealOnGate = payload.animationId === "INGRAIN_HEAL" && ingrainHealAfterPrint(events, index) !== null ? INGRAIN_HEAL_AFTER_PRINT_ON_ROWS : 0;
+      const ingrainHealOnGate = payload.animationId !== "INGRAIN_HEAL" ? 0
+        : ingrainHealAfterPrint(events, index) !== null ? INGRAIN_HEAL_AFTER_PRINT_ON_ROWS
+        : ingrainHealAfterSendOut(events, index) ? INGRAIN_HEAL_AFTER_SEND_OUT_ON_ROWS
+        : ingrainHealAfterPoisonTick(events, index) ? ingrainHealAfterPoisonTickOnRows(events, index) : 0;
       heldItemEffects.push({
         at: commands.length, battler: singlesBattler(payload.battler ?? -1, "general animation"), sequence: event.sequence,
         frames: payload.animationId === "WISH_HEAL" ? WISH_HEAL_COMMAND_FRAMES - (hitWishHealFollows(events, index - 3) ? WISH_HEAL_AFTER_HIT_COMMAND_EARLY_ROWS : 0) + (wishHealAfterFailedPrint(events, index, null) ? WISH_HEAL_AFTER_FAILED_PRINT_ON_ROWS : 0)
           : payload.animationId === "INGRAIN_HEAL" ? INGRAIN_HEAL_COMMAND_FRAMES + ingrainHealOnGate
           : payload.animationId === "FUTURE_SIGHT_HIT" ? FUTURE_SIGHT_HIT_COMMAND_FRAMES : payload.animationId === "DOOM_DESIRE_HIT" ? DOOM_DESIRE_HIT_COMMAND_FRAMES : FOCUS_BAND_COMMAND_FRAMES + bandGate,
-        afterStatus: false, animation: payload.animationId, ...(bandGate + ingrainHealOnGate > 0 ? { seGate: bandGate + ingrainHealOnGate } : {}),
+        afterStatus: false, animation: payload.animationId, ...(bandGate + ingrainHealOnGate !== 0 ? { seGate: bandGate + ingrainHealOnGate } : {}),
       });
       continue;
     }
