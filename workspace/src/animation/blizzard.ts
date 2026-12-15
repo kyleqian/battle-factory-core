@@ -1,4 +1,5 @@
 import { GBA_SINE_TABLE_256 } from "../engine/battleMenu.ts";
+import { LruMemo, numberKey } from "./memoKey.ts";
 import {
   createOrderedSprite,
   createSpriteOrderState,
@@ -342,6 +343,59 @@ const BLIZZARD_LARGE_CRYSTAL_Y = [0, -10, 10, -20, 15, -20, 20, 0, -10, 10, -20,
 type BlizzardSlotOf = (owner: number) => number;
 const NO_SLOT: BlizzardSlotOf = () => -1;
 
+interface BlizzardParticleSnapshot {
+  readonly callback: MutableFastParticle["callback"];
+  readonly x: number;
+  readonly y: number;
+  readonly x2: number;
+  readonly y2: number;
+  readonly data: readonly number[];
+  readonly destroyed: boolean;
+}
+
+interface BlizzardParticleTrack {
+  readonly sprite: MutableFastParticle;
+  /** `snaps[k]` is the particle after k callbacks; the last one is the destroyed one once the particle dies. */
+  readonly snaps: BlizzardParticleSnapshot[];
+}
+
+const BLIZZARD_PARTICLE_TRACK_LIMIT = 256;
+// A particle's state after k callbacks is a pure fold from its creation, and creation reads only (call index, side, attacker /
+// target centers), so one track per value key serves every age and every caller; extending it costs one callback per new age.
+const blizzardParticleTracks = new LruMemo<BlizzardParticleTrack>(BLIZZARD_PARTICLE_TRACK_LIMIT);
+
+function snapshotParticle(sprite: MutableFastParticle): BlizzardParticleSnapshot {
+  return {
+    callback: sprite.callback, x: sprite.x, y: sprite.y, x2: sprite.x2, y2: sprite.y2,
+    data: sprite.data.slice(), destroyed: sprite.destroyed,
+  };
+}
+
+/** The particle after `localAge` callbacks (fewer when it destroyed itself first, which is then the returned, destroyed snapshot). */
+function blizzardParticleAfter(
+  kind: "snowball" | "traveling",
+  callIndex: number,
+  localAge: number,
+  side: BlizzardAttackerSide,
+  geometry: BlizzardGeometry,
+): BlizzardParticleSnapshot {
+  const key = `${kind}|${callIndex}|${side}|${numberKey([
+    geometry.attackerCenter.x, geometry.attackerCenter.y, geometry.targetCenter.x, geometry.targetCenter.y,
+  ])}`;
+  let track = blizzardParticleTracks.get(key);
+  if (!track) {
+    const sprite = kind === "snowball" ? createSnowball(callIndex, geometry) : createLargeCrystal(callIndex, geometry);
+    track = blizzardParticleTracks.set(key, { sprite, snaps: [snapshotParticle(sprite)] });
+  }
+  const { sprite, snaps } = track;
+  while (snaps.length - 1 < localAge && !sprite.destroyed) {
+    if (kind === "snowball") advanceSnowball(sprite, side);
+    else advanceLargeCrystal(sprite);
+    snaps.push(snapshotParticle(sprite));
+  }
+  return snaps[Math.min(snaps.length - 1, localAge > 0 ? Math.ceil(localAge) : 0)]!;
+}
+
 function snowballAtAge(
   callIndex: number,
   age: number,
@@ -351,15 +405,14 @@ function snowballAtAge(
 ): BlizzardSnowballState | null {
   const localAge = age - BLIZZARD_SNOWBALL_CALLS[callIndex]!.sourceAge;
   if (localAge < 0) return null;
-  const sprite = createSnowball(callIndex, geometry);
-  for (let tick = 0; tick < localAge && !sprite.destroyed; tick += 1) advanceSnowball(sprite, side);
+  const sprite = blizzardParticleAfter("snowball", callIndex, localAge, side, geometry);
   if (sprite.destroyed) return null;
   return {
     callIndex,
     oamSlot: slotOf(blizzardEffectOwner("snowball", callIndex)),
     callback: sprite.callback as BlizzardSnowballCallback,
     x: sprite.x, y: sprite.y, x2: sprite.x2, y2: sprite.y2,
-    data: sprite.data as unknown as BlizzardSnowballState["data"],
+    data: sprite.data.slice() as unknown as BlizzardSnowballState["data"],
   };
 }
 
@@ -412,21 +465,20 @@ function advanceLargeCrystal(sprite: MutableFastParticle): void {
 function largeCrystalAtAge(
   callIndex: number,
   age: number,
-  _side: BlizzardAttackerSide,
+  side: BlizzardAttackerSide,
   geometry: BlizzardGeometry,
   slotOf: BlizzardSlotOf = NO_SLOT,
 ): BlizzardLargeCrystalState | null {
   const localAge = age - BLIZZARD_SNOWBALL_CALLS[callIndex]!.sourceAge;
   if (localAge < 0) return null;
-  const sprite = createLargeCrystal(callIndex, geometry);
-  for (let tick = 0; tick < localAge && !sprite.destroyed; tick += 1) advanceLargeCrystal(sprite);
+  const sprite = blizzardParticleAfter("traveling", callIndex, localAge, side, geometry);
   if (sprite.destroyed) return null;
   return {
     callIndex,
     oamSlot: slotOf(blizzardEffectOwner("traveling", callIndex)),
     callback: "AnimWiggleParticleTowardsTarget",
     x: sprite.x, y: sprite.y, x2: sprite.x2, y2: sprite.y2,
-    data: sprite.data as unknown as BlizzardLargeCrystalState["data"],
+    data: sprite.data.slice() as unknown as BlizzardLargeCrystalState["data"],
   };
 }
 
@@ -604,7 +656,7 @@ interface BlizzardOamOrderCache {
   readonly slots: Map<number, number>;
 }
 
-const blizzardOamOrderCache = new Map<string, BlizzardOamOrderCache>();
+const blizzardOamOrderCache = new LruMemo<BlizzardOamOrderCache>(16);
 
 function impactCrystalAtAge(
   callIndex: number,
@@ -646,15 +698,22 @@ export function blizzardImpactStartAge(
   side: BlizzardAttackerSide,
   geometry: BlizzardGeometry,
 ): number {
+  const key = `${side}|${numberKey([
+    geometry.attackerCenter.x, geometry.attackerCenter.y, geometry.targetCenter.x, geometry.targetCenter.y,
+  ])}`;
+  const known = blizzardImpactStartMemo.get(key);
+  if (known !== undefined) return known;
   for (let age = 115; age < 400; age += 1) {
     const snowballs = BLIZZARD_SNOWBALL_CALLS.some((_, index) =>
       snowballAtAge(index, age, side, geometry) !== null);
     const largeCrystals = BLIZZARD_SNOWBALL_CALLS.some((_, index) =>
       largeCrystalAtAge(index, age, side, geometry) !== null);
-    if (!snowballs && !largeCrystals) return age + 1;
+    if (!snowballs && !largeCrystals) return blizzardImpactStartMemo.set(key, age + 1);
   }
   throw new Error("Blizzard traveling particles did not clean up");
 }
+
+const blizzardImpactStartMemo = new LruMemo<number>(256);
 
 function backgroundBlendY(age: number, impactStartAge: number): number {
   if (age >= 9 && age <= 24) return age - 8;
