@@ -36,7 +36,7 @@ tools/frame-catcher/run.sh OUTDIR TRACE.json [TRACE.json ...]
   status, `gBattlescriptCurrInstr`, `gBattleMainFunc` and `gBattleControllerExecFlags` to `rom/watch.json` (hit1,
   `docs/hit1-move-hit-timing.md`: when a move's script falls and its SEs end; tdr1: where a battle's end spends its frames).
 - Writes `OUTDIR/<trace name>/report.md` (the sound timing, then ranked differences with ROM | ours | diff pictures), `findings.json`, `images/`, and
-  `OUTDIR/summary.md` over all traces. With `KEEP=0` only the differing frames stay on disk.
+  `OUTDIR/summary.md` over all traces. With `KEEP=0` only the differing frames stay on disk. The run's last lines (and `OUTDIR/verdicts.txt`, tlp8) are one `verdict <trace>: gameplay identical|partial|DIFFERENT; N/M menus compared; sound differences K; picture diffs P` per trace (a skipped / failed trace says so), so a batch reads without a hand table.
 
 Make traces to run (the soak's seeded test player plays a fresh challenge; `full` explores menus, switches and cancels,
 `winning-swap` plays to win and swaps):
