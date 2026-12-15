@@ -273,3 +273,59 @@ Heaviest: 201 52.9 s, 213 33.4, 257 22.1, 59 21.7, 222 21.4, 258 20.0, 260 16.0,
 **What would work (not done: src, importer set is most of the suite, plus `compare:differential`).** Splitting `renderSceneOnMovePresentation` into one
 function per move (each under 60 KB, so V8 optimizes the ones that are hot, and a deopt recompiles one move's branch instead of 1.2 MB), and
 value-keyed timeline memos in the five animation modules above. Either is a presentation-path change that needs its own step.
+
+## rsp1: `renderSceneOnMovePresentation` split into one function per move block (commit `49977de9f`)
+
+**Change.** `src/engine/battleScene.ts` only. The ~42,000-line function (1.2 MB of bytecode, never optimized by V8, see tst3) is now 319 module-level
+functions `renderSceneOn_<MOVE>[_<MOVE>...]` (one per top-level `if (state.config.move === "X" [|| ...]) { ... }` block), `renderSceneOnFirePunchDefault`
+(the 31 statements after the last block: the Fire Punch staging every move without a block falls to), and a thin `renderSceneOnMovePresentation` (same
+export, same signature and defaults) that builds the three prelude locals exactly as before (`liveSceneOnBattlerArt`, `battleBackSpritesAsset`,
+`opponentFrontSpritesAsset`, eagerly, in the original order, before any dispatch) and `switch`es on `state.config.move`. Each block's `if` statement moved
+byte-for-byte, with its original condition and indentation (so TypeScript narrowing is unchanged); each function takes only the parameters its block names
+(`fb`, `state`, `liveField`, `hiddenSides`, and the three prelude locals; `noUnusedParameters` is on).
+
+**Why it is the same program.**
+- Every one of the 319 blocks is `if (...) { ... }` with no `else`, its last statement a `return` or `throw`, so no block falls through; the only code between
+  blocks is the three prelude `const`s before the first and the tail after the last (no comments or `var`s between). First match wins in the original, so a
+  `switch` over the same string literals is the same dispatch: all 329 move names occur once (no duplicate name, so nothing is shadowed), and a name with no
+  block reaches the tail as before.
+- `.integration/evidence/rsp1/verify.mjs` re-parses the original and the new file and asserts: all 319 block statements and the 31-statement tail are
+  textually identical, every move name of every original condition maps to its own function, and the text outside the function is byte-identical.
+  `transform.mjs` (the AST-slicing script) is next to it; it is a one-off (it hard-codes this function), so it is not under `tools/`.
+
+**Proof.**
+| Check | Result |
+|---|---|
+| tst3 reads dump, 277 `factoryMoveIds()` | identical: md5 `ebd1647ca7b68b4303346714db52013f` (276,807 rows, 2,076 requests, 0 errors, 24 undrawn) |
+| framebuffer hash after every rendered age, all 277 moves, both attackers, every field variant (276,807 frames) | before (master `0fdbb75d3`) vs after: byte-identical files, 4 parts |
+| the same frames re-rendered with `liveField=false`, hidden player side, hidden opponent side (3 more fb hashes per move, errors hashed) | byte-identical |
+| `compare:differential --base 0fdbb75d3` on `presentation-rng-playable-live-bodies-seeded-on`, `lse1-blizzard-player-on`, `hpd8-surf-on`, `lead3-firepunch-on` | 190 + 780 + 1023 + 1023 = 3016 captures byte-identical |
+| `npm run typecheck` | green (twice, 4.5 min) |
+| importer set of `src/engine/battleScene.ts` (`tools/test/importers.sh`, `--budget 400` loop) | 792 files in 32 batches, 0 failed |
+| `npm run test:gate` | 361 files, 2,851 tests passed |
+
+The harness is `.integration/evidence/rsp1/dump.ts` + `reads.ts` (a copy of `tools/bundle/animAssetMoveReads.ts` that also hashes `fb` after each render; the
+"before" side imports a verbatim copy of the old `battleScene.ts` under another name in the same directory, so both sides ran the same code state otherwise).
+The Scene ON orientations are the harness's two attackers (0 and 1) on both fields.
+
+**Before / after** (single worker, `vitest run --maxWorkers=1`, one shard at a time, load average 4-5 from other lanes, so +-10 % noise):
+
+| Shard | Tests | Before | After |
+|---|---|---|---|
+| fam1MoveAnimationReads1 | 71 / 71 | 108 s | 107 s |
+| fam1MoveAnimationReads2 | 70 / 70 | 152 s | 134 s |
+| fam1MoveAnimationReads3 | 70 / 70 | 166 s | 113 s |
+| fam1MoveAnimationReads4 | 70 / 70 | 126 s | 100 s |
+| **sum** | 281 / 281 | **552 s** | **454 s** (-18 %) |
+
+Render micro-benchmark (`dump.ts --only`, one process, main render only, Scene ON live): Attract (213) 33.5 -> 13.0 s, Heat Wave (257) 24.6 -> 10.4 s,
+Blizzard (59) 22.3 -> 21.4 s, Fire Blast (126) 14.2 -> 13.3 s (4 moves 94.6 -> 58.0 s). The last two spend their time in the timeline modules the tst3 section
+named (`blizzard.ts`, `fireBlast.ts`), not in the raster, so the split cannot help them; the moves whose time was in an inline per-pixel loop gain 2-3x.
+The all-moves hash dump (4 renders per frame, 4 parallel processes) summed per-move times 2,325 s before -> 1,715 s after (-26 %).
+
+**Optimization confirmed** (`node --trace-opt`): Attract (213) optimizes `renderSceneOn_ATTRACT` (5 compiles) and Heat Wave (257) `renderSceneOn_HEAT_WAVE` (9);
+logs in `.integration/evidence/rsp1/trace_opt_*.log`. Before, `renderSceneOnMovePresentation` itself was never optimized (tst3).
+
+**What remains.** The fam1 shards are still dominated by the timeline replays (Fire Blast, Rollout, Blizzard, Dive, Hyper Beam: tst3's second item), and by
+`liveMoveAnimationPresentation`; those are the next presentation-path steps. The 8 Scene ON `renderSceneOn_*` functions with `liveSceneOnBattlerArt` take the
+lookup as a parameter, so a block that later wants a context object can change one signature without touching bodies.
