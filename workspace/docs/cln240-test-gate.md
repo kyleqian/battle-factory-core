@@ -328,3 +328,65 @@ logs in `.integration/evidence/rsp1/trace_opt_*.log`. Before, `renderSceneOnMove
 
 **What remains.** The fam1 shards are still dominated by the timeline replays (Fire Blast, Rollout, Blizzard, Dive, Hyper Beam: tst3's second item), and by
 `liveMoveAnimationPresentation`; those are the next presentation-path steps. The prelude locals are passed as parameters (only the ones a block names), not a context object: the same values, built once per call in the dispatcher.
+
+## rsp2: value-keyed timeline memos for Rollout, Blizzard, Fire Blast, Hyper Beam (commits `c058dc892`, `8382a34bf`, `c85306170`, `ec5e8665d`)
+
+**Change.** One commit per module, presentation-neutral. rsp1 left the per-age timeline replays as the cost of these moves: every age re-folded the timeline
+from tick 0, so a move of N ages cost O(N^2). Each module now keeps a **value-keyed incremental track**: a pure fold over ticks `0..N`, cached under a key made
+of the exact numbers that determine the timeline (never object identity), extended one tick at a time, with a per-tick snapshot kept. Every returned object
+is a fresh copy (or a clone of the snapshot), so a caller that mutates a result cannot corrupt the cache.
+- New `src/animation/memoKey.ts`: `numberKey(values)` (comma-joined, `-0` kept distinct) and `LruMemo<V>` (bounded, hit moves to newest end, oldest evicted).
+- `rollout.ts`: `particleSlotsAtAge` in `LruMemo(1024)` keyed `counter:age`; painter order in a track (`LruMemo(16)`, key = counter + attacker start / target end).
+- `blizzard.ts`: snowball and large-crystal particles via per-key incremental `advanceSnowball` / `advanceLargeCrystal` snapshots (`LruMemo(256)`);
+  `blizzardImpactStartAge` memoized (`LruMemo(256)`, a throw is not cached); the OAM-order cache is now an `LruMemo(16)`, not an unbounded `Map`.
+- `fireBlast.ts`: sprite-allocation track and painter-order track (`LruMemo(16)` each, key = attacker + target picture centres).
+- `hyperBeam.ts`: per-orb incremental snapshots plus painter order per source age (`LruMemo(8)`, key = side, centres, target subpriority and 5 numbers per orb).
+- Bounds: tracks cache ages up to 512 (Hyper Beam 110 + 1024); a larger age folds on a throwaway track. Fractional ages equal `floor(age)` (schedules are
+  integers); NaN and negative ages give empty results exactly as before.
+- **Dive is left unchanged.** `dive.ts` already has a tst1-style value-keyed `diveOrderTrack` (LRU 32). Its remaining cost is the `JSON.stringify` key
+  (about 18 % of the Dive 291 render), which is not an O(N) replay; a numeric key would be a separate, tiny step.
+
+**Why it is the same program.** `eq_*.ts` in `.integration/evidence/rsp2/` runs the old module (verbatim copy under `old/`) and the new one side by side
+over many synthetic geometries, counters, sides and ages (including fractional, negative, NaN, out-of-order and repeated ages, and the cases where the old
+code throws "sprite allocation pool is full"): 0 mismatches, errors compared as strings.
+
+**Proof.**
+| Check | Result |
+|---|---|
+| rsp1-style reads dump, 277 `factoryMoveIds()`, both attackers, every field variant, plus `liveField=false` and both hidden-side variants | byte-identical to `.integration/evidence/rsp1/after0-3.json` (`cmp`, 4 parts) |
+| `compare:differential --base 06e4a0752`: `presentation-rng-playable-live-bodies-seeded-on`, `lse1-blizzard-player-on`, `hpd8-surf-on`, `lead3-firepunch-on`, plus Scene ON `hpd8-fireblast-on`, `rol1-rollout5-on`, `fsc1-dive-surf-on` | 190 + 780 + 1023 + 1023 + 1023 + 3001 + 499 = 7539 captures byte-identical |
+| `npm run typecheck` (timeout 900) | green (4 min 19 s) |
+| importer set of the 5 changed files (`tools/test/importers.sh`, `--budget 400` loop) | 535 files in 22 batches, 0 failed |
+| `npm run test:gate` | 361 files, 2,851 tests passed |
+
+No Scene ON trace uses Hyper Beam; it is covered by the 277-move framebuffer dump and the `eq_hyperBeam` comparison.
+
+**Before / after** (single worker, `vitest run --maxWorkers=1`, one shard at a time; before = a `git archive` of `06e4a0752` run back to back with the after
+runs under the same load from other lanes, which was heavy, so +-15 % noise):
+
+| Shard | Tests | Before | After |
+|---|---|---|---|
+| fam1MoveAnimationReads1 | 71 / 71 | 121 s | 87 s |
+| fam1MoveAnimationReads2 | 70 / 70 | 153 s | 135 s |
+| fam1MoveAnimationReads3 | 70 / 70 | 140 s | 116 s |
+| fam1MoveAnimationReads4 | 70 / 70 | 130 s | 121 s |
+| **sum** | 281 / 281 | **544 s** | **459 s** (-16 %) |
+
+Render micro-benchmark (`dump.ts --only`, one process, main render only, Scene ON live, same machine and load, before then after):
+
+| Move | Before | After |
+|---|---|---|
+| Attract (213) | 38.1 s | 38.3 s (code unchanged) |
+| Heat Wave (257) | 33.7 s | 31.9 s (code unchanged) |
+| Blizzard (59) | 64.5 s | 8.0 s |
+| Fire Blast (126) | 40.3 s | 1.8 s |
+| Rollout (205) | 51.4 s | 22.1 s |
+| Dive (291) | 11.1 s | 11.4 s (code unchanged) |
+| Hyper Beam (63) | 13.0 s | 3.3 s |
+
+(The machine was far busier than during the rsp1 bench: Attract / Heat Wave took 13.0 / 10.4 s there. Only the before/after pairs above are comparable.)
+
+**What remains.** The timeline modules are no longer the cost of those five moves. The shards are now bound by raster per-pixel loops that run through the
+lazy-asset proxy (for example `drawStaticBgShiftedXRows` in `battleScene.ts` for Magnitude 222, and moves 258, 201, 69, 213, 257), then by
+`liveMoveAnimationPresentation`. Rollout's remaining 22 s is raster too. `liveMoveAnimation`'s `blizzardDurationCache` is still an unbounded keyed cache; it
+was left alone as outside the five modules.
