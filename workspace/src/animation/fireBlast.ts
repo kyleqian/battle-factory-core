@@ -3,6 +3,7 @@ import {
   linearTranslationDeltaQ8,
   linearTranslationOffsetAfterCallbacks,
 } from "./animLinearTranslation.ts";
+import { LruMemo, numberKey } from "./memoKey.ts";
 import {
   createSpriteOrderState,
   sortSpriteOrder,
@@ -254,54 +255,108 @@ function crossAtAge(
   };
 }
 
-function allocateSprites(
-  age: number,
-  geometry: FireBlastGeometry,
-): { rings: FireBlastRing[]; crosses: FireBlastCross[] } {
-  const active = new Map<number, FireBlastRing | FireBlastCross>();
+type FireBlastSprite = FireBlastRing | FireBlastCross;
+interface FireBlastAllocation { readonly rings: FireBlastRing[]; readonly crosses: FireBlastCross[] }
+
+const FIRE_BLAST_CREATIONS = [
+  ...FIRE_BLAST_RING_STARTS.flatMap((startAge, group) =>
+    FIRE_BLAST_RING_PHASES.map((_phase, index) =>
+      ({ kind: "ring" as const, startAge, group, index }))),
+  ...FIRE_BLAST_CROSS_STARTS.flatMap((startAge, group) =>
+    FIRE_BLAST_CROSS_VECTORS.map((_vector, index) =>
+      ({ kind: "cross" as const, startAge, group, index }))),
+].sort((a, b) => a.startAge - b.startAge || a.index - b.index);
+
+interface FireBlastAllocationTrack {
+  readonly active: Map<number, FireBlastSprite>;
+  /** `snaps[k]` is the allocation after source tick k. */
+  readonly snaps: FireBlastAllocation[];
+}
+
+const FIRE_BLAST_TRACK_LIMIT = 16;
+/** Ages past this fold on a throwaway track, so a stray huge age cannot grow a cached one. */
+const FIRE_BLAST_CACHED_AGES = 512;
+// The allocation after tick N is a pure fold over ticks 0..N of the two picture centers (the only geometry fields ringAtAge /
+// crossAtAge read), so one track per value key serves every age; a fractional age folds the same ticks as its floor.
+const fireBlastAllocationTracks = new LruMemo<FireBlastAllocationTrack>(FIRE_BLAST_TRACK_LIMIT);
+
+function fireBlastGeometryKey(geometry: FireBlastGeometry): string {
+  return numberKey([
+    geometry.attackerPictureCenter.x, geometry.attackerPictureCenter.y,
+    geometry.targetPictureCenter.x, geometry.targetPictureCenter.y,
+  ]);
+}
+
+function stepFireBlastAllocation(track: FireBlastAllocationTrack, tick: number, geometry: FireBlastGeometry): void {
+  const { active } = track;
   const nextSlot = (): number => {
     for (let slot = 0; slot < 60; slot += 1) {
       if (!RESERVED_SPRITE_SLOTS.has(slot) && !active.has(slot)) return slot;
     }
     throw new Error("Fire Blast exhausted sprite slots");
   };
-  const creations = [
-    ...FIRE_BLAST_RING_STARTS.flatMap((startAge, group) =>
-      FIRE_BLAST_RING_PHASES.map((_phase, index) =>
-        ({ kind: "ring" as const, startAge, group, index }))),
-    ...FIRE_BLAST_CROSS_STARTS.flatMap((startAge, group) =>
-      FIRE_BLAST_CROSS_VECTORS.map((_vector, index) =>
-        ({ kind: "cross" as const, startAge, group, index }))),
-  ].sort((a, b) => a.startAge - b.startAge || a.index - b.index);
-  for (let tick = 0; tick <= age; tick += 1) {
-    for (const [slot, sprite] of active) {
-      const current = sprite.kind === "ring"
-        ? ringAtAge(tick, FIRE_BLAST_RING_STARTS[sprite.group]!,
-          sprite.group, sprite.index, slot, geometry)
-        : crossAtAge(tick, FIRE_BLAST_CROSS_STARTS[sprite.group]!,
-          sprite.group, sprite.index, slot, geometry);
-      if (current === null) active.delete(slot);
-      else active.set(slot, current);
-    }
-    for (const creation of creations.filter((entry) => entry.startAge === tick)) {
-      const slot = nextSlot();
-      const sprite = creation.kind === "ring"
-        ? ringAtAge(tick, creation.startAge, creation.group,
-          creation.index, slot, geometry)
-        : crossAtAge(tick, creation.startAge, creation.group,
-          creation.index, slot, geometry);
-      if (sprite) active.set(slot, sprite);
-    }
+  for (const [slot, sprite] of active) {
+    const current = sprite.kind === "ring"
+      ? ringAtAge(tick, FIRE_BLAST_RING_STARTS[sprite.group]!,
+        sprite.group, sprite.index, slot, geometry)
+      : crossAtAge(tick, FIRE_BLAST_CROSS_STARTS[sprite.group]!,
+        sprite.group, sprite.index, slot, geometry);
+    if (current === null) active.delete(slot);
+    else active.set(slot, current);
   }
-  return {
+  for (const creation of FIRE_BLAST_CREATIONS) {
+    if (creation.startAge !== tick) continue;
+    const slot = nextSlot();
+    const sprite = creation.kind === "ring"
+      ? ringAtAge(tick, creation.startAge, creation.group,
+        creation.index, slot, geometry)
+      : crossAtAge(tick, creation.startAge, creation.group,
+        creation.index, slot, geometry);
+    if (sprite) active.set(slot, sprite);
+  }
+  track.snaps.push({
     rings: [...active.values()].filter((sprite): sprite is FireBlastRing =>
       sprite.kind === "ring").sort((a, b) => a.slot - b.slot),
     crosses: [...active.values()].filter((sprite): sprite is FireBlastCross =>
       sprite.kind === "cross").sort((a, b) => a.slot - b.slot),
-  };
+  });
 }
 
-type FireBlastSprite = FireBlastRing | FireBlastCross;
+/** The allocation track for these picture centers, folded through tick `lastAge` (shared snapshots: read, never mutate). */
+function fireBlastAllocationTrack(geometry: FireBlastGeometry, lastAge: number): FireBlastAllocationTrack {
+  let track: FireBlastAllocationTrack;
+  if (lastAge > FIRE_BLAST_CACHED_AGES) {
+    track = { active: new Map(), snaps: [] };
+  } else {
+    const key = fireBlastGeometryKey(geometry);
+    track = fireBlastAllocationTracks.get(key)
+      ?? fireBlastAllocationTracks.set(key, { active: new Map(), snaps: [] });
+  }
+  for (let tick = track.snaps.length; tick <= lastAge; tick += 1) stepFireBlastAllocation(track, tick, geometry);
+  return track;
+}
+
+function cloneFireBlastRing(ring: FireBlastRing): FireBlastRing {
+  return { ...ring, data: [...ring.data], matrix: [256, 0, 0, 256] };
+}
+
+function cloneFireBlastCross(cross: FireBlastCross): FireBlastCross {
+  return { ...cross, data: [...cross.data], matrix: [256, 0, 0, 256] };
+}
+
+function cloneFireBlastSprite(sprite: FireBlastSprite): FireBlastSprite {
+  return sprite.kind === "ring" ? cloneFireBlastRing(sprite) : cloneFireBlastCross(sprite);
+}
+
+function allocateSprites(
+  age: number,
+  geometry: FireBlastGeometry,
+): FireBlastAllocation {
+  if (!(age >= 0)) return { rings: [], crosses: [] };
+  const lastAge = Math.floor(age);
+  const snap = fireBlastAllocationTrack(geometry, lastAge).snaps[lastAge]!;
+  return { rings: snap.rings.map(cloneFireBlastRing), crosses: snap.crosses.map(cloneFireBlastCross) };
+}
 
 function fireBlastSpriteOwner(sprite: FireBlastSprite): number {
   return sprite.kind === "ring"
@@ -309,21 +364,38 @@ function fireBlastSpriteOwner(sprite: FireBlastSprite): number {
     : 15 + sprite.group * FIRE_BLAST_CROSS_VECTORS.length + sprite.index;
 }
 
+interface FireBlastPainterTrack {
+  order: SpriteOrderState;
+  /** `byAge[k]` is the painter-order output at source tick k. */
+  readonly byAge: (readonly FireBlastSprite[])[];
+}
+
+const fireBlastPainterTracks = new LruMemo<FireBlastPainterTrack>(FIRE_BLAST_TRACK_LIMIT);
+
+function newFireBlastPainterTrack(): FireBlastPainterTrack {
+  return { order: createSpriteOrderState(FIRE_BLAST_SPRITE_SLOTS, FIRE_BLAST_ORDER_SEED), byAge: [] };
+}
+
 /** Back-to-front output of the source's persistent stable SortSprites pass. */
 export function fireBlastSpritesInPainterOrderAtAge(
   age: number,
   geometry: FireBlastGeometry,
 ): readonly FireBlastSprite[] {
-  let order: SpriteOrderState = createSpriteOrderState(
-    FIRE_BLAST_SPRITE_SLOTS,
-    FIRE_BLAST_ORDER_SEED,
-  );
-  let current: FireBlastSprite[] = [];
-  for (let tick = 0; tick <= age; tick += 1) {
-    const sprites = allocateSprites(tick, geometry);
-    current = [...sprites.rings, ...sprites.crosses];
-    order = sortSpriteOrder({
-      ...order,
+  if (!(age >= 0)) return [];
+  const lastAge = Math.floor(age);
+  const allocation = fireBlastAllocationTrack(geometry, lastAge);
+  let track: FireBlastPainterTrack;
+  if (lastAge > FIRE_BLAST_CACHED_AGES) {
+    track = newFireBlastPainterTrack();
+  } else {
+    const key = fireBlastGeometryKey(geometry);
+    track = fireBlastPainterTracks.get(key) ?? fireBlastPainterTracks.set(key, newFireBlastPainterTrack());
+  }
+  for (let tick = track.byAge.length; tick <= lastAge; tick += 1) {
+    const snap = allocation.snaps[tick]!;
+    const current: FireBlastSprite[] = [...snap.rings, ...snap.crosses];
+    track.order = sortSpriteOrder({
+      ...track.order,
       occupants: current.map((sprite) => ({
         owner: fireBlastSpriteOwner(sprite),
         slot: sprite.slot,
@@ -332,11 +404,12 @@ export function fireBlastSpritesInPainterOrderAtAge(
         oamY: sprite.y + sprite.y2 - 16,
       })),
     });
+    const byOwner = new Map(current.map((sprite) => [
+      fireBlastSpriteOwner(sprite), sprite,
+    ]));
+    track.byAge.push(spriteOwnersBackToFront(track.order).map((owner) => byOwner.get(owner)!));
   }
-  const byOwner = new Map(current.map((sprite) => [
-    fireBlastSpriteOwner(sprite), sprite,
-  ]));
-  return spriteOwnersBackToFront(order).map((owner) => byOwner.get(owner)!);
+  return track.byAge[lastAge]!.map(cloneFireBlastSprite);
 }
 
 function paletteTaskAtAge(
