@@ -582,9 +582,9 @@ describe("ROM labs: ours equals the ROM's SE rows", () => {
   for (const side of ["player", "opp"] as const) {
     it(`mvs1-skullbash-${side}-on: the Skull Bash script SEs on the ROM's frames and pans`, () => {
       const rom = fixture(`mvs1-skullbash-${side}-on`);
-      const romRows = seRows(rom.events, [152]).slice(0, 2); // the strike turn's own SE 152 is not adapted
-      expect(romRows).toHaveLength(2);
-      const ours = seRows(ourLab(rom).events, [152]).slice(0, 2);
+      const romRows = seRows(rom.events, [152, 20, 141]);
+      expect(romRows).toHaveLength(side === "player" ? 7 : 2); // sbs3: the strike turn's SE 152, SE_BANG and three SE 141 (player lab only; the opp lab ends before turn 2)
+      const ours = seRows(ourLab(rom).events, [152, 20, 141]);
       expect(rowsOf(ours)).toEqual(rowsOf(romRows));
       expect(ours.map((e) => e.frame)).toEqual(romRows.map((e) => e.frame));
     });

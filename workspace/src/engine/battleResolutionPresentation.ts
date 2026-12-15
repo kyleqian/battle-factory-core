@@ -5400,6 +5400,13 @@ function endsAtMoveEndSleepCureBerryTail(previous?: BattleKernelSemanticEvent): 
  * that the transition already carries after a MoveEnd (bht1); the ROM's miss print -> release print gap is 107, the engine's 123.
  */
 const UNDERGROUND_BONUS_MISSED_SCRIPT = "BattleScript_HitAllWithUndergroundBonusMissed";
+/**
+ * sbs3 (Scene ON; ROM lab mtr17-skullbash-next-player-on): the player's Skull Bash strike print (`BattleScript_HitFromAtkString+0x1`, no menu press) opens 2 rows after the ROM's with the generic 6 - 10 + u lead
+ * (print 590 against the engine's 592); every SE of the strike turn follows it.
+ */
+const SKULL_BASH_STRIKE_PRINT_TRIM_ROWS = 2;
+/** sbs3 (ROM lab chg5-skullbash-foefirst-wg-on): the strike's print after the foe's action (its MoveEnd) is 1 row later than the transition puts it (ROM 916, engine 915). */
+const SKULL_BASH_STRIKE_AFTER_ACTION_LEAD_ROWS = 1;
 function twoTurnSecondPrintLead(
   events: readonly BattleKernelSemanticEvent[],
   index: number,
@@ -5433,10 +5440,11 @@ function twoTurnSecondPrintLead(
   if (event.provenance?.sourceLabel === "BattleScript_PrintMoveMissed" && actionSnapshot!.attacker !== 1) return null;
   const exec = event.provenance.instructionExecution;
   // ttb1 / mmc1: the press lead is a locked continuation's (mmc1: for the foe's Dig / Fly / Bounce too, once the miss / status continuation runs the confirm walk; dgt1: for the player's too, its charge tail now carrying the rows); after another action's MoveEnd the transition already carries the print's ROM row (bht1: residual 0 after KC / Slash / super effective / asleep). A placeholder previous body (a move with no live adapter and no body-lead rule, e.g. Growl) is 21 .. 27 rows short and keeps the lead as cover; Tackle is a live body since mtr4 (mtr5: in `MTR5_SHAPE_A_MOVE_IDS`, so the lead is dropped: ttf1-solarbeam-slowfoe-tackle-on SE 201 ROM 1288, engine 1286).
+  if (currentMove === MOVE_SKULL_BASH_ID && actionSnapshot!.attacker === 0 && previous?.provenance?.sourceLabel === "BattleScript_MoveEnd" && !previousActionBodyIsPlaceholder(events, index, true)) return { leadFrames: SKULL_BASH_STRIKE_AFTER_ACTION_LEAD_ROWS };
   if ((currentMove === MOVE_SOLAR_BEAM || actionSnapshot!.attacker === 1 || playerChargeTailMove(currentMove)) && (previous?.provenance?.sourceLabel === "BattleScript_MoveEnd" || endsAtMoveEndItemHealTail(previous) || previous?.provenance?.sourceLabel === UNDERGROUND_BONUS_MISSED_SCRIPT) && !previousActionBodyIsPlaceholder(events, index, true)) return null;
   const afterConfusionPrint = previous?.payload.kind === "message" && previous.provenance?.sourceLabel === CONFUSION_ENDED_SCRIPT && previous.provenance.instructionExecution !== undefined
     ? previous.provenance.instructionExecution + (firstInTurnConfusionEndedHead ? TWO_TURN_AFTER_FIRST_CONFUSION_PRINT_ROWS : TWO_TURN_AFTER_CONFUSION_PRINT_ROWS) : 0;
-  return { leadFrames: TWO_TURN_SECOND_PRINT_PRESS_ROWS - (actionSnapshot!.attacker === 0 ? TWO_TURN_PLAYER_NO_PRESS_ROWS : 0) + exec - afterConfusionPrint + (event.provenance.sourceLabel === "BattleScript_PrintMoveMissed" ? TWO_TURN_MISS_PRINT_EXTRA_ROWS : 0) };
+  return { leadFrames: TWO_TURN_SECOND_PRINT_PRESS_ROWS - (actionSnapshot!.attacker === 0 ? TWO_TURN_PLAYER_NO_PRESS_ROWS : 0) + exec - afterConfusionPrint + (event.provenance.sourceLabel === "BattleScript_PrintMoveMissed" ? TWO_TURN_MISS_PRINT_EXTRA_ROWS : 0) - (currentMove === MOVE_SKULL_BASH_ID && actionSnapshot!.attacker === 0 ? SKULL_BASH_STRIKE_PRINT_TRIM_ROWS : 0) };
 }
 /**
  * chg2 (Scene ON; generalizes bdt1's Dig value): a charge-turn body (BattleScriptFirstChargingTurn) plays its sounds on the ROM's own script rows, but the
@@ -12209,6 +12217,7 @@ export function statsChangeSoundLeadOf(state: BattleResolutionPresentationState)
  */
 export function usedMoveHitSoundLeadOf(state: BattleResolutionPresentationState): number {
   if (state.usedMoveSoundLead !== undefined) return state.usedMoveSoundLead;
+  if (!sceneOffOf(state) && state.segmentIndex !== 0 && segmentRunsSkullBashStrike(state.segments[state.segmentIndex]!)) return USED_MOVE_SOUND_LEAD;
   if (sceneOffOf(state) || state.segmentIndex !== 0) return 0;
   if (turnOpensWithSkullBashCharge(state)) return laterActionAfterSkullBashCharge(state) ? USED_MOVE_SOUND_LEAD : 0;
   if (!(turnOpensWithAsleepPrint(state) || turnOpensWithLoafingPrint(state))) return 0;
@@ -12289,6 +12298,8 @@ export function usedMoveBodySoundLeadOf(state: BattleResolutionPresentationState
   const u = state.usedMovePrintU;
   const commands = state.segments[state.segmentIndex]?.commands ?? [];
   const command = commands[state.commandIndex];
+  // sbs3: the Skull Bash strike's SEs are placed on the ROM's script rows (animSoundOps' strike table), whatever print the turn-level lead came from (chg5: the foe's Water Gun u in front of it).
+  if (command?.type === "move-animation" && command.animation?.moveId === MOVE_SKULL_BASH_ID && state.segmentIndex !== 0) return 0;
   // eqk1: a turn whose first action has no used print (a charge turn, a locked strike: `usedMovePrintU` unset) still runs a later action's body on the ROM-calibrated
   // body clock (ROM lab fsc1-dig-eq-on: the player's Earthquake after the foe's Dig charge, body lead 12, SE 234 ROM 383 / engine 378 without it; T2X s4827 d1 after the Dig strike).
   if (u === undefined && command?.type === "move-animation" && command.animation !== undefined && plainBodySoundClockApplies(command.animation.moveId, command.timing.bodyLeadFrames ?? 0) && ownActionOpensWithConfusionEndHead(state)) {
@@ -12809,10 +12820,45 @@ function endsInWrapTick(previous: BattleResolutionSegment | undefined): boolean 
   }
   return false;
 }
+/**
+ * sbs3 (Scene ON; ROM lab chg5-skullbash-foefirst-wg-on): the foe's first print of the player's Skull Bash strike turn (the foe is faster) opens 5 rows before the ROM's (684 against 679, every row of the turn after it
+ * too): the fixed locked handoff stands for the Dig / Fly / Sky Attack strike turns' measured length, the Skull Bash charge turn's tail (the Defense rise) ends 5 rows earlier.
+ */
+const SKULL_BASH_STRIKE_FOE_FIRST_LEAD_ROWS = 5;
+/**
+ * sbs3 (Scene ON; ROM labs mvs1-skullbash-player-on against mtr17-skullbash-next-player-on): after the foe's Seismic Toss (`BattleScript_EffectLevelDamage`, hp bar 25) the player's strike print is 3 rows
+ * later than the generic strike print puts it (ROM 790, engine 787; after the foe's Tackle the same print is exact): the level-damage action's tail to the turn end is longer than the hit script's.
+ */
+const SKULL_BASH_STRIKE_AFTER_LEVEL_DAMAGE_ROWS = 3;
+function previousEndsInLevelDamage(previous: BattleResolutionSegment | undefined): boolean {
+  return previous?.events.some((event) => event.provenance?.sourceLabel === "BattleScript_EffectLevelDamage") === true;
+}
+function segmentRunsSkullBashStrike(segment: BattleResolutionSegment): boolean {
+  return segment.events.some((event) => event.payload.kind === "message" && event.payload.messageId === "STRINGID_USEDMOVE"
+    && event.payload.actionSnapshot?.attacker === 0 && event.payload.actionSnapshot.currentMove === MOVE_SKULL_BASH_ID);
+}
 function lockedTurnPrintLead(segment: BattleResolutionSegment, previous?: BattleResolutionSegment): BattleResolutionPresentationCommand | null {
   const sceneOff = (segment.beforeRules.rulesContext.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0;
   const first = segment.events[0];
   if (first === undefined || first.payload.kind !== "message" || first.payload.messageId !== "STRINGID_USEDMOVE") return null;
+  if (!sceneOff && first.payload.actionSnapshot?.attacker === 1 && segmentRunsSkullBashStrike(segment)) {
+    return Object.freeze({
+      type: "move-animation" as const,
+      timingPause: true as const,
+      eventSequence: first.sequence,
+      battler: 0 as const,
+      timing: Object.freeze({ minimumFrames: SKULL_BASH_STRIKE_FOE_FIRST_LEAD_ROWS }),
+    });
+  }
+  if (!sceneOff && first.payload.actionSnapshot?.attacker === 0 && segmentRunsSkullBashStrike(segment) && previousEndsInLevelDamage(previous)) {
+    return Object.freeze({
+      type: "move-animation" as const,
+      timingPause: true as const,
+      eventSequence: first.sequence,
+      battler: 0 as const,
+      timing: Object.freeze({ minimumFrames: SKULL_BASH_STRIKE_AFTER_LEVEL_DAMAGE_ROWS }),
+    });
+  }
   if (!sceneOff && (first.payload.actionSnapshot?.attacker !== 1 || !segmentRunsLockedContinuation(segment))) return null;
   const u = first.provenance?.instructionExecution;
   const foeFirst = first.payload.actionSnapshot?.attacker !== 1 ? 0

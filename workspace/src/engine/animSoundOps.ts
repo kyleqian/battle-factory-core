@@ -424,6 +424,17 @@ const SKULL_BASH_OPS: readonly TimedOp[] = [
   { op: "playsewithpan", frame: 56, id: 152, pan: -64 },
 ];
 /**
+ * sbs3: Skull Bash's strike turn (SkullBashAttack): SE_M_TAKE_DOWN on the attacker pan two rows after the generic clock's row 0 (the strike's script start), then at the impact (52 rows later) SE_BANG and three SE_M_MEGA_KICK2
+ * (loopsewithpan 8, 3) on the target pan, hand-written from the ROM labs mvs1-skullbash-player-on (825 / 877 / 877, 885, 894) and mtr17-skullbash-next-player-on (625 / 677 / 677, 685, 694).
+ */
+const SKULL_BASH_STRIKE_OPS: readonly TimedOp[] = [
+  { op: "playsewithpan", frame: 1, id: 152, pan: -64 },
+  { op: "playse", frame: 53, id: 20, pan: null },
+  { op: "playsewithpan", frame: 53, id: 141, pan: 63 },
+  { op: "playsewithpan", frame: 61, id: 141, pan: 63 },
+  { op: "playsewithpan", frame: 70, id: 141, pan: 63 },
+];
+/**
  * mtr15: Charge (268): the table walk is gated at the charging orbs' waitforvisualfinish, so the six SE_M_CHARGE (delays 30 / 30 / 25 / 20 / 15), the 5-shot loop and, after the two
  * electric puffs, SE_M_THUNDERBOLT2 (all attacker pan) are hand-written from the ROM labs mvs1-charge-{player,opp}-on (82 .. 259 and 324, 86 .. 263 and 328).
  */
@@ -563,7 +574,7 @@ export function variantOf(move: number, turn: number, attackerSide: 0 | 1, { pic
   if (move === MOVE_HYDRO_CANNON) return HYDRO_CANNON_OPS;
   if (move === MOVE_FRENZY_PLANT) return FRENZY_PLANT_OPS;
   if (move === MOVE_LEECH_LIFE) return LEECH_LIFE_OPS;
-  if (move === MOVE_SKULL_BASH) return SKULL_BASH_OPS;
+  if (move === MOVE_SKULL_BASH) return (turn & 1) === 1 ? SKULL_BASH_STRIKE_OPS : SKULL_BASH_OPS;
   const entry = timing.moves[move];
   if (entry === undefined) return [];
   const turnIndex = turn < timing.turns ? turn : timing.turns - 2 + (turn & 1);
