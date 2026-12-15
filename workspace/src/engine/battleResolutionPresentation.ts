@@ -6292,6 +6292,8 @@ function wishHealAfterFailedPrint(events: readonly BattleKernelSemanticEvent[], 
  * MoveEnd -> heal print is 44 rows in the ROM, the engine's Pausex20 hold gave 35 (-9) after a status print and 30 (-14) after `ButItFailed`. Scene OFF only here.
  */
 const INGRAIN_HEAL_SCRIPT = "BattleScript_IngrainTurnHeal";
+/** tbd6 (Scene ON, labs hic9-ingr-plr-on, tbd5-ingrain-psn-s1-on): the same shape opens the heal animation (SE 142 x7, 179) and its print 2 rows after the engine's command; the after-a-hit labs (ing1, etp1) are exact. */
+const INGRAIN_HEAL_AFTER_PRINT_ON_ROWS = 2;
 function ingrainHealAfterPrint(events: readonly BattleKernelSemanticEvent[], index: number): "failed" | "message" | null {
   if (events[index]?.provenance?.sourceLabel !== INGRAIN_HEAL_SCRIPT) return null;
   let before = index - 1;
@@ -10745,12 +10747,13 @@ export function projectBattleResolutionCommands(
     }
     if (payload.kind === "animation" && (payload.animationId === "WISH_HEAL" || payload.animationId === "FUTURE_SIGHT_HIT" || payload.animationId === "DOOM_DESIRE_HIT" || payload.animationId === "FOCUS_BAND" || payload.animationId === "INGRAIN_HEAL")) {
       const bandGate = payload.animationId === "FOCUS_BAND" ? focusBandSeGate(events, index, currentField) : 0;
+      const ingrainHealOnGate = payload.animationId === "INGRAIN_HEAL" && ingrainHealAfterPrint(events, index) !== null ? INGRAIN_HEAL_AFTER_PRINT_ON_ROWS : 0;
       heldItemEffects.push({
         at: commands.length, battler: singlesBattler(payload.battler ?? -1, "general animation"), sequence: event.sequence,
         frames: payload.animationId === "WISH_HEAL" ? WISH_HEAL_COMMAND_FRAMES - (hitWishHealFollows(events, index - 3) ? WISH_HEAL_AFTER_HIT_COMMAND_EARLY_ROWS : 0) + (wishHealAfterFailedPrint(events, index, null) ? WISH_HEAL_AFTER_FAILED_PRINT_ON_ROWS : 0)
-          : payload.animationId === "INGRAIN_HEAL" ? INGRAIN_HEAL_COMMAND_FRAMES
+          : payload.animationId === "INGRAIN_HEAL" ? INGRAIN_HEAL_COMMAND_FRAMES + ingrainHealOnGate
           : payload.animationId === "FUTURE_SIGHT_HIT" ? FUTURE_SIGHT_HIT_COMMAND_FRAMES : payload.animationId === "DOOM_DESIRE_HIT" ? DOOM_DESIRE_HIT_COMMAND_FRAMES : FOCUS_BAND_COMMAND_FRAMES + bandGate,
-        afterStatus: false, animation: payload.animationId, ...(bandGate > 0 ? { seGate: bandGate } : {}),
+        afterStatus: false, animation: payload.animationId, ...(bandGate + ingrainHealOnGate > 0 ? { seGate: bandGate + ingrainHealOnGate } : {}),
       });
       continue;
     }

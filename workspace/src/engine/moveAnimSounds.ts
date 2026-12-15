@@ -451,7 +451,7 @@ export function emitGeneralAnimSounds(after: BattleResolutionPresentationState |
       } else if (command.animation === "FOCUS_BAND") {
         emitOpsAt(generalVariant("General_FocusBand", command.battler), { attackerSide: side, targetSide: other }, elapsed - FOCUS_BAND_SCRIPT_AGE - (command.timing.seGateFrames ?? 0), true);
       } else if (command.animation === "INGRAIN_HEAL") {
-        emitOpsAt(generalVariant("General_IngrainHeal", command.battler), { attackerSide: side, targetSide: side }, elapsed - INGRAIN_HEAL_SCRIPT_AGE, true);
+        emitOpsAt(generalVariant("General_IngrainHeal", command.battler), { attackerSide: side, targetSide: side }, elapsed - INGRAIN_HEAL_SCRIPT_AGE - (command.timing.seGateFrames ?? 0), true);
       } else if (command.animation === "TURN_TRAP") {
         const branch = turnTrapBranchOf(command.trapMove ?? 0);
         const launch = TURN_TRAP_SCRIPT_AGE + (command.timing.seGateFrames ?? 0);

@@ -1,4 +1,5 @@
-// tbd6 (docs/tbd1-trap-residual-after-charge.md "tbd6"): the Ingrain heal print behind a non-hit move's last print + MoveEnd, Scene OFF.
+// tbd6 (docs/tbd1-trap-residual-after-charge.md "tbd6"): the Ingrain heal print behind a non-hit move's last print + MoveEnd, both scenes.
+// Scene ON: hic9-ingr-plr-on / tbd5-ingrain-psn-s1-on ROM print -> heal print 291 / 290 / 279 and 279 / 279; the heal's SEs (142 x7, 179) move with it.
 // ROM labs hic9-ingr-plr-off (planted roots 135, Focus Energy 134, ButItFailed 123 rows to the heal print), tbd5-ingrain-psn-s1-off (ButItFailed 123), tbd5-ingrain-psn2-s1-off (AlreadyPoisoned 137).
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
@@ -62,5 +63,20 @@ describe("tbd6: Ingrain heal print behind a non-hit move's print (Scene OFF)", (
     const rows = messageStarts("ing1-player-off", "off");
     const heal = rows.find((row) => /nutrients/i.test(row.text))!;
     expect(heal.start).toBe(363);
+  });
+});
+
+describe("tbd6: Ingrain heal print behind a non-hit move's print (Scene ON)", () => {
+  it("hic9-ingr-plr-on: planted roots 291, Focus Energy 290, ButItFailed 279", { timeout: 240_000 }, () => {
+    expect(healGaps("hic9-ingr-plr-on", "on").map(([, rows]) => rows)).toEqual([291, 290, 279]);
+  });
+
+  it("tbd5-ingrain-psn-s1-on: ButItFailed -> heal print 279 (both turns)", { timeout: 240_000 }, () => {
+    expect(healGaps("tbd5-ingrain-psn-s1-on", "on").map(([, rows]) => rows)).toEqual([279, 279]);
+  });
+
+  it("control ing1-player-on: the heal behind a damaging move keeps its place (ROM heal print 849)", { timeout: 240_000 }, () => {
+    const heal = messageStarts("ing1-player-on", "on").find((row) => /nutrients/i.test(row.text))!;
+    expect(heal.start).toBe(849);
   });
 });
