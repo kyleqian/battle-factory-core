@@ -400,3 +400,63 @@ Five small tool fixes, one commit each (tools + tests + docs, no `src/`):
 3. **`makeTrace.mjs --scan-only`** columns after `shellBell=`: `leftovers=` (holder), `ingrain=` / `earthquake=` / `diveSky=` (a mon with that move; Dive or Sky Attack), `restChesto=` (one mon with Rest and a Chesto Berry), each `no|player|foe|both`. Tests `tests/frameCatcherScanLine.test.ts`, `tools/test_frame_catcher.py` (scan-line regex).
 4. **`tools/frame-catcher/run.sh`** ends with one `verdict <trace>: gameplay identical|partial|DIFFERENT; N/M menus compared; sound differences K; picture diffs P` line per trace (skipped / failed traces say so), also written to `OUTDIR/verdicts.txt` (`verdicts.py OUTDIR` rebuilds it from any finished run dir). Test `tools.test_frame_catcher` `VerdictLines`.
 5. **`tools/test/vt.sh FILE... [-- vitest opts]`**: `npx vitest run` on exactly those files; exit 2 for an empty list / empty name / a directory (`tests/`) / a name that is not a file, so `vt.sh $(grep ...)` with an empty expansion can no longer run the whole suite. One line in `AGENTS.md` "Tests". Test `tests/tlp8VtGuard.test.ts`.
+
+## rsp3: BG raster hoists and packed-word writes, Dive key, bounded Blizzard cache, Hail single simulation (commits `8381868ac`, `c4101829f`, `10363fc8d`, `47dcbc76f`)
+
+Presentation-neutral: not one pixel, event or sound changes. One commit per fix group, found by `--cpu-prof` over moves 222, 258, 201, 69, 213, 257, 205.
+
+**Change.**
+1. `8381868ac` `battleScene.ts` raster loops: the asset / tile / palette / tileset lookups inside the per-pixel loops of `drawStaticBgShiftedXRows`,
+   `drawScrolledTileBg`, the Sandstorm and Heat Wave BG1 loops and Attract's BG loop are read once per row or tile instead of once per pixel (each name goes
+   through the lazy-asset proxy). The first read of each asset stays where the loop's first read was, before any pixel write, so a missing asset throws / is
+   recorded at the same point and the `animAssetMoveReads` dump is unchanged. With an integer scroll the entry / tile / flip / sub-palette lookups happen once per 8-pixel run.
+2. `c4101829f` `dive.ts`: the `diveOrderTrack` memo key is a field string (`diveOrderKey`, same fields as the old `JSON.stringify` key) instead of
+   `JSON.stringify`. `liveMoveAnimation.ts`: `blizzardDurationCache` is a 256-entry `LruMemo` (rsp2's), values unchanged.
+3. `10363fc8d` `hail.ts`: `hailAtAge` simulates `age` and `age - 1` once each and reuses them (it simulated each age 66 times); the hardware palette's faded
+   colours come from `fadedPaletteAtAge`, which no longer recurses through every lower age. Move 258 went from 88.8 s to 5.4 s.
+4. `47dcbc76f` `battleScene.ts`: for integer scrolls the two BG raster functions write one RGBA word per pixel into a `Uint32Array` view of `fb`, from sub-palette
+   rows packed once per run (`packedPaletteRow`). Only used on a little-endian host with a 4-byte-aligned, full-size `fb`; anything else takes the old per-pixel byte path.
+
+**Why identical.** `r & 255 | (g & 255) << 8 | (b & 255) << 16 | 0xff000000` is exactly what the byte stores `fb[o] = r; ... fb[o + 3] = 255` leave in memory
+(ToUint8 is `& 255` for any number, including fractional, NaN and out-of-range), and the write order and skip rules (missing colour, missing tile / entry, index 0 in the
+static BG only) are unchanged. `eq_raster.ts`, `eq_dive.ts`, `eq_hail.ts` in `.integration/evidence/rsp3/` run the old function (verbatim from `5d411ee75`) and the new one on
+random inputs: 800 BG draws (shifts 0, +-1, 7, 8, 255..257, 511..513, 1000, 1e9+3, 2.5, -0.5, NaN, Infinity; holes in the palettes, fractional channels, a short fb, a
+fb view at byte offset 1..3, y ranges out of 0..160), all byte-equal; Dive keys and Hail results equal as well. (The first run of `eq_raster` caught that
+`drawScrolledTileBg` draws palette index 0 while the static BG does not; `packedPaletteRow` takes a first index, and that bug never reached a commit.)
+
+**Proof.**
+| Check | Result |
+|---|---|
+| rsp1-style reads dump, 277 moves, every variant | byte-identical to `.integration/evidence/rsp1/after0-3.json` (`cmp`, 4 parts, hashes and reads) |
+| `compare:differential --base 5d411ee75`: `presentation-rng-playable-live-bodies-seeded-on`, `lse1-blizzard-player-on`, `hpd8-surf-on`, `lead3-firepunch-on`, `hpd8-fireblast-on`, `rol1-rollout5-on`, `fsc1-dive-surf-on` | 7,539 captures byte-identical across 7 traces |
+| `npm run typecheck` (timeout 900) | green |
+| importer set of `battleScene.ts`, `dive.ts`, `hail.ts`, `liveMoveAnimation.ts` (`--budget 400` loop) | 1,094 files in 44 batches, 0 failed |
+| `npm run test:gate` | 361 files, 2,851 tests passed |
+
+**Before / after** (single worker per shard, `vitest run --maxWorkers=1`; before = a `git archive` of `5d411ee75`, run back to back with the after run):
+
+| Shard | Tests | Before | After |
+|---|---|---|---|
+| fam1MoveAnimationReads1 | 71 / 71 | 86.9 s | 70.4 s |
+| fam1MoveAnimationReads2 | 70 / 70 | 134.1 s | 85.6 s |
+| fam1MoveAnimationReads3 | 70 / 70 | 118.9 s | 87.3 s |
+| fam1MoveAnimationReads4 | 70 / 70 | 118.0 s | 98.5 s |
+| **sum** | 281 / 281 | **457.9 s** | **341.8 s** (-25 %) |
+
+Render bench (`dump.ts --only`, two processes in parallel, main render plus md5 of every age; before and after each measured once, so +-15 % noise):
+
+| Move | Before | After |
+|---|---|---|
+| Magnitude (222) | 92.6 s | 29.9 s |
+| Hail (258) | 88.8 s | 5.4 s |
+| Sandstorm (201) | 55.7 s | 12.5 s |
+| Attract (213) | 42.3 s | 7.1 s |
+| Heat Wave (257) | 40.5 s | 6.7 s |
+| (69) | 82.4 s | 31.8 s |
+| Rollout (205) | 30.3 s | 24.0 s |
+| Dive (291) | 11.0 s | 10.3 s |
+
+**What remains.** In a profile of 222 + 69 after these commits about a third of the time is the harness's own md5 (`crypto update`, not shipped code), then
+`drawStaticBgShiftedXRows` (13 s) and `drawScrolledTileBg` (10 s), which are now the per-pixel word writes themselves; going further means caching the composed BG
+per scroll (the `tileBgCache.ts` compiled layers were considered and rejected: too much to prove identical for the shifted / blocked BG). Rollout's 24 s is about half
+harness md5. No Scene OFF / ON playback number was taken.
