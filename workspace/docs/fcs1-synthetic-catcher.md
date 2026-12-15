@@ -693,3 +693,74 @@ t13308 (b1, b2), t13611 (b3, then b4), t14110 (b2, then b3 / b4), t13419 (b2): a
 - `.integration/evidence/fcs7/`: `traces/` (the 16 traces, json + lines.txt), `catcher/` (reports, summary.md, per trace gameplay.json / findings.json / engine+rom timeline.json), `scan/` (about 300 made scan traces, S1..S5 scan-only outputs), `game/` (the pinned export), `mt/` (Leftovers scan copy),
   `run1..4.log`, helpers (`classes.py`, `tickturns.py`, `tickgaps.py`, `table.py`, `collect.py`, `scanall.sh`, `grepscan.py`; not committed), `tickturns-all.txt`, `gaps6-all.txt`, `table.txt`.
 - Step times: 20:41-22:00 UTC (fcs7).
+
+# fcs8: the same check after tbd5 / tbd6 (Earthquake-miss Leftovers, Rest + Chesto Dive, Ingrain heal rows), 2026-12-15
+
+Eighth gameplay check on fresh synthetic games. Since fcs7 (55f51f0f7) master gained tbd5 (a hidden holder's Leftovers print after its own Earthquake miss, ON +12 / OFF -6; the OFF Dive charge print after a foe's Rest + Chesto;
+the poison tick behind an Ingrain heal, +8, both scenes) and tbd6 (the Ingrain heal after a non-hit move's print: OFF +14 rows after ButItFailed, +9 after other prints; ON the INGRAIN_HEAL animation 2 rows later), all in
+`docs/tbd1-trap-residual-after-charge.md`. Battle length moves the post-battle VBlank RNG. Question: does the ROM still agree at every action menu, above all in the battles that follow a battle with those turns? No `src/` change, no tool change.
+
+- Engine under test: master **4f2e402c4** (`git archive 4f2e402c4 src tools/soak tools/compare package.json tsconfig.json` to `.integration/evidence/fcs8/game`, `GAME=`). ROM: pokeemerald 83df84e40 via mGBA.
+- Run: `GAME=... JOBS=2 KEEP=0 nice -n 10 tools/frame-catcher/run.sh .integration/evidence/fcs8/catcher TRACE...` (two calls, 10 + 5 traces; 348-666 s per trace).
+- **Menus compared are the same as fcs6 / fcs7**: at every battle action menu both parties (incl. bench), moves, PP, items, status, stat stages and RNG; the driver sets gRngValue at a battle's first turn, so a post-battle RNG drift from a
+  length difference is masked at that menu and shows only at a later non-first turn (RNG compared there). Mainly a timing check of the rule turns plus the RNG at the later turns.
+
+## Traces and verdicts
+
+Seeds from about 700 `--scan-only` seeds (12 scans; `scan/`), with a scratch copy of `scanLines.mjs` adding per-battle columns (Ingrain user / Ingrain heal / Ingrain with a failing move / poison / Toxic / Leftovers holder /
+Earthquake user / Earthquake miss before Leftovers / Dive / Sky Attack / Chesto / Rest + Dive), then each made trace's `.lines.txt` was classified turn by turn (`classes.py`). Policies: winning-swap (ws), full, coverage-fight (cf).
+Streaks 0 / 14 / 28. More traces than the brief's ~10 were run (15: 10 OFF, 5 ON; 13 reached a swap and a later battle after a rule-shaped battle; 9 at streak 14 / 28).
+
+| Trace | Seed | Scene | Policy | Streak | Outcomes | Frames (ours / ROM) | Menus compared (RNG + driver-set) | Menus followed | Gameplay verdict | Sound diffs | Why chosen |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| t15013-off-winning-swap-s0-5b | 15013 | off | ws | 0 | w w w w w | 69,920 / 73,050 | 158 (149+9) | 326 | identical | 0 | Lileep Ingrain (heal after prints and after ButItFailed) vs a confused Fly user |
+| t15024-off-winning-swap-s0-5b | 15024 | off | ws | 0 | w w w w w | 59,550 / 62,360 | 137 (127+10) | 279 | identical | 0 | Lileep Ingrain heal after prints (3) and a failing move; poison |
+| t15081-off-winning-swap-s0-5b | 15081 | off | ws | 0 | w w w w w | 71,396 / 74,545 | 150 (133+17) | 309 | identical | 0 | the most Ingrain-heal turns (32: 20 after prints, 12 after failed moves), a confused Fly user |
+| t15218-off-winning-swap-s14-5b | 15218 | off | ws | 14 | w w w w w | 73,638 / 76,009 | 119 (106+13) | 262 | identical | 0 | b3: Earthquake miss then Leftovers (4) and foe Rest + Chesto + Dive (tbd5b) |
+| t15250-off-winning-swap-s14-5b | 15250 | off | ws | 14 | w w w w w | 86,049 / 89,294 | 186 (180+6) | 374 | identical | 0 | Dive + Chesto + Leftovers (20 dive+lefty turns) |
+| t15279-off-winning-swap-s14-5b | 15279 | off | ws | 14 | w w w w w | 55,602 / 58,367 | 101 (92+9) | 247 | identical | 0 | b4: the player's Earthquake misses a hidden Leftovers holder (tbd5a OFF) |
+| t15285-off-winning-swap-s14-5b | 15285 | off | ws | 14 | w w w w w | 69,568 / 72,672 | 104 (97+7) | 263 | identical | 0 | b3: two Earthquake-miss > Leftovers turns, then b4 / b5 |
+| t15449-off-coverage-fight-s28-5b | 15449 | off | cf | 28 | w w w w l | 82,764 / 85,708 | 173 (166+7) | 354 | identical | 2 | streak 28; b4 poison tick then Ingrain heal (tbd5c), Leftovers |
+| t15518-off-full-s14-4b | 15518 | off | full | 14 | w w w l | 74,227 / 77,338 | 144 (135+9) | 378 | identical | 0 | full policy, streak 14; Ingrain / poison / Toxic scan seed |
+| t15609-on-winning-swap-s14-4b | 15609 | on | ws | 14 | w w w w | 63,776 / 65,347 | 97 (90+7) | 213 | identical | 0 | ON streak 14, Leftovers / poison / Toxic scan seed |
+| t15621-on-winning-swap-s14-4b | 15621 | on | ws | 14 | w w l | 61,269 / 63,142 | 83 (78+5) | 196 | identical | 0 | ON streak 14, Earthquake users and stat drops |
+| t15627-on-winning-swap-s14-4b | 15627 | on | ws | 14 | w w w w | 76,967 / 78,888 | 95 (85+10) | 215 | identical | 0 | ON streak 14: Cloyster Dive + Leftovers vs Kingler (20 dive+lefty turns), Piloswine Earthquake |
+| t15720-on-coverage-fight-s0-4b | 15720 | on | cf | 0 | w l | 59,288 / 61,403 | 116 (112+4) | 236 | identical | 0 | ON Ingrain heal after prints / failed moves (6) and the poison tick behind it (tbd5c, 4) |
+| t16213-on-winning-swap-s14-4b | 16213 | on | ws | 14 | w w w l | 73,740 / 76,274 | 98 (94+4) | 222 | identical | 0 | ON: Earthquake miss > Leftovers (8), tick > Leftovers (20), Dive + Leftovers (14), b1 and b4 |
+| t16268-on-winning-swap-s14-4b | 16268 | on | ws | 14 | w w w w | 53,797 / 55,583 | 81 (66+15) | 185 | identical | 0 | ON: Earthquake miss > Leftovers (2, tbd5a ON +12) in b2, then b3 / b4 |
+
+Totals: 15 traces (OFF 9, ON 6; the table's 15 rows), 63 battles, **1,842 action menus identical** (RNG compared at 1,710, set by the driver at 132), 4,059 menus followed to the end, no ROM desync, no driver stop, no menu unreadable on both sides.
+Streak 14 / 28 traces: t15218, t15250, t15279, t15285, t15518, t15609, t15621, t15627, t16213, t16268 (14), t15449 (28). Rule-shaped battles followed by a swap and a later battle: t15218 b3, t15279 b4, t15285 b3 (then b4 / b5), t15449 b4,
+t16213 b1 / b4, t16268 b2 (then b3 / b4), t15081 b1 (then b2..b5), t15013 b2, t15024 b1. All later menus identical, RNG compared at their non-first turns.
+
+## Rule turns and the sound rows around them
+
+`turns8.py` lists each text-classified turn (stretch length ours / ROM, SE count, first-SE gap, the tail from the last matched SE to the stretch's end, ROM minus ours); `tickgaps8.py` the SE gaps of 6+ frames. Classes below are by turn text.
+
+- **tbd5a, the player's Earthquake miss then the hidden holder's Leftovers.** OFF t15279 b4 st177 (frames 39419-40054, ROM 41375-42001): length 504 / 504, exact. In t15285 b3 (st161 / st175): +0 / +0, exact. ON t16268 b2 (st35 / st43): +2 / +2, the first-SE gaps +2 / +3, the tails -1: exact for the +12 rule. ON t16213 (b1 st29 / st35, b4 st163 / st167 / st169 / st179): +0 / +1 / +1 / -4 / +2 / +1, tails -1 .. +5; the two +61 stretches (st31, st165) are KO stretches through another press (the known class). **Exact in 8 turns of 4 traces.**
+- **EQ + Leftovers OFF where Earthquake is the foe's / the turn has another print: a tail shorter on the ROM.** t15279 b4 st179 (ours 39419+, stretch 635 / 626): d -9, SEs 3 / 3 with the first and last SE gaps 0, **tail -9** (ours longer after the last SE; the Leftovers print and its post-text wait: 68 vs 76 frames in the pictures, `pf.py`). t15218 b3 st137 (ours 39102-40097 / ROM 40240-41220): d -15, SE gaps -4, tail -11; st143 (42389-43746 / 43527-44866): d -18, SE gap -1, **tail -17**, this one is the Rest + Chesto + Dive turn (tbd5b), see below. The ROM ends these Leftovers turns 9-17 frames earlier than ours; no SE sits in the tail, so it is a hold after the last text (a print wait or the HP bar), not a sound.
+- **tbd5b, Rest + Chesto then the locked Dive strike, OFF**: t15218 b3 st143: SEs 1 / 1 with the single gap -1, the tail -17 above. The stretch is 18 frames shorter on the ROM (1357 / 1339); this is the only Rest + Chesto + Dive turn read and it is the same -17 as the Leftovers tail, not an extra difference at the Dive strike's SE.
+- **tbd5c, the poison tick behind an Ingrain heal (+8)**: t15720 ON (4 turns): stretches within -3 .. +7, SE gaps inside 5 except the known +6 at a stat SE. t15449 b4 OFF st296 (frames 65804-66640 / ROM 68348-69197): d +13, 1 / 1 SEs, first gap +6, tail +7 (the poison SE (SE_M_TOXIC) then the heal; no SE in the tail); st298 the same +6 / +7. So the +8 is applied but the OFF Ingrain heal after a poison tick still leaves the ROM about 6-7 later; the ROM's heal print follows the tick by that much more.
+- **tbd6, the Ingrain heal after a print, OFF** (20 turns in 7 traces) and **after ButItFailed / a failed move** (16 turns): most rows are within -5..+4 (the failed-move rule is mostly exact: 12 of 16 within 3; 3 turns with tails 5..9, one 297 KO stretch). **The ROM is longer by about 9-10 frames in 7 turns after a KO-swap string**: the shape is "X fainted! | Go for it, Y! | Foe LILEEP absorbed nutrients with its roots!" (the faint + the player's send-out, then the foe's Ingrain heal): t15024 b1 st37 (frames 7441-7848 / ROM 7709-8126, len 407 / 417, SEs 2 / 2, first and last SE gap +1, **tail +9**); t15013 b2 st124 (24355-24723 / 25555-25933, 368 / 378, tail +9); t15081 b1 st69 (15121-15516 / 15804-16209, 395 / 405, tail +9), st83 (18925-19923 / 19771-20780, 998 / 1009, tail +9), st53 (10542-11520 / 11020-12013, 978 / 993, tail +13), st67 (14141-15031 / 14781-15711, 890 / 930, tail +43 with an SE gap of -3). ON turns of the same shape (t15720, 6 turns): within 5.
+- **ON INGRAIN_HEAL +2 rows (tbd6)**: t15720 b1 / b2 ON Ingrain heals after prints and failed moves: stretch differences -3 .. +7, SE gaps within 5 apart from one first-SE +6; nothing to report.
+- **Sky Attack**: not found in about 360 seeds scanned for it (only the frontier set Fearow_4, index 663, carries it); not covered. **Locked Dive strike after Rest + Chesto**: one turn only (t15218 b3 above); **Dive + Leftovers (dive+lefty, 68 turns)**: nets mostly 0 / -1, with tails of -8..-17 where an Earthquake miss precedes (the EQ + Leftovers OFF class) and +58 / +59 KO-stretch tails (known).
+- ON, outside the new rules: t15627 b1 Dive -> Explosion SE gap **-1 .. -8** in 12 turns (Cloyster's Dive + Leftovers vs Kingler's Explosion; ours later by up to 8, e.g. st36 frame 10408 / ROM 10677: game -7), and SE_M_STAT_DECREASE / STAT_INCREASE -> SE_M_EARTHQUAKE **ROM +5 / +6** (t15621 st79 / st81; t15627 b4 st183 / st191, Piloswine Earthquake after a foe Crunch / Screech). Presentation only.
+- Known classes seen again, unchanged: SE_FAINT -> SE_BALL_TRAY_ENTER through another press (t15285 st105 -10, st241 -11), the swap-screen fades (SE_EXIT -> MUS_VS_TRAINER +6..+9, SE_BALL_TRAY_EXIT -> SE_BALL_OPEN +13..+20 in 8 traces), the +60 / +300 KO stretches.
+
+## Findings
+
+- **Gameplay: no difference.** All 15 traces identical at every menu; the RNG at every later non-first menu is the ROM's, including after the battles whose length the tbd5 / tbd6 rules changed. 15 / 15, no desync.
+- **tbd5a is exact where it was modelled** (Earthquake own miss, then the hidden holder's Leftovers: ON +12 rows; OFF t15279 st177 504 / 504). 
+- **Open presentation gaps (no press, no RNG; the ROM's own hold or ours), localized above; none fixed (no `src/` change in this step):**
+  1. *Ingrain heal after a faint + send-out string, OFF*: ROM +9 / +10 frames after the last SE in a stretch ending "X fainted! | Go for it, Y! | Foe Z absorbed nutrients with its roots!" (t15024 st37, t15013 st124, t15081 st69 / st83 / st53 / st67; 6 turns, 3 traces). The tbd6 "+9 after other prints" does not cover the send-out as the preceding print, or applies a smaller step.
+  2. *Ingrain heal after a poison tick, OFF*: ROM +6 / +7 tail after the tick SE (t15449 b4 st296 / st298, 836 vs 849 frames).
+  3. *EQ + Leftovers (with another print) OFF, and the Rest + Chesto + Dive turn*: the ROM's tail after the last SE is 9-17 frames shorter (t15279 st179 -9; t15218 st137 -11, st143 -17). tbd5a's own own-miss row is exact (st177); the difference arises after the Leftovers print: our post-text wait is longer (68 vs 76 frames in the pictures).
+  4. ON: SE_M_STAT_* -> SE_M_EARTHQUAKE ROM +5 / +6 (t15621, t15627), and Dive -> Explosion ROM -1..-8 (t15627 b1, Cloyster Dive + Leftovers). Also OFF: Ingrain with a confused Fly user, the first SE ROM +6 / +7 (t15013 st118) and +11 / +12 (t15081 st295, stretch +19); a Liechi Berry stat-up SE ROM +46 (t15013 st306).
+- **Sound differences: 2 in 15 runs**, both t15449 b4, the known BGM duck (id 476) the ROM does at the `battle.fight` / `battle.party` boundary and ours in the next stretch. 0 in the other 14 runs. Sound gaps 76.2-93.6 % within 1 frame per run, 4-14 gaps off by 6+; 0 identical stretches (the known picture / timing classes).
+- **Not covered**: Sky Attack (no seed), an isolated locked Dive strike after a Rest + Chesto turn (one combined turn, t15218 b3), and rule turns in battles beyond 5.
+
+## Evidence (fcs8)
+
+- `.integration/evidence/fcs8/`: `traces/` (15 traces, json + lines.txt), `catcher/` (reports, summary.md, per trace gameplay.json / findings.json / timelines / `perframe.u32`), `scan/` (A..L), `game/` (the pinned export), `mt/` (scratch `scanLines.mjs` with the feature columns),
+  `run1.log`, `run2.log`, helpers (`classes.py`, `turns8.py`, `tickgaps8.py`, `pf.py`, `table8.py`, `rows.py`), `turns-all.txt`; not committed.
+- Step times: 13:36-14:50 UTC (fcs8).
