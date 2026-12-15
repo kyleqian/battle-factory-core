@@ -6318,7 +6318,17 @@ function ingrainHealAfterSendOut(events: readonly BattleKernelSemanticEvent[], i
  * prints 144 rows after the tick's print in the ROM, 135 in the engine (-9): Scene OFF's Pausex20 hold gets those rows. Scene ON (tbd7-psn-ingrain-s2-on): the animation and its print are 8 rows early, +8.
  */
 const INGRAIN_HEAL_AFTER_POISON_TICK_OFF_ROWS = 9;
-const INGRAIN_HEAL_AFTER_POISON_TICK_ON_ROWS = 8;
+/**
+ * tbd7b (ROM labs tbd7b-psn{25,30,33,40,60}-s2-on, tick 10..24; T2D s9234 res12-15, tick 10 / 20 / 30 / 40): the `playanimation` launch (PlayerHandleBattleAnimation) first waits for the tick's last SE 148 to
+ * end (IsBattleSEPlaying), so the SE 148 -> first SE 142 gap is max(53, 38 + tick) in the ROM against 36 + tick in the engine: the early-launch rows are 17 - tick while the tick's bar (tick + 1 rows) is shorter
+ * than that wait (tick 9 -> 8, tick 10 -> 7), and a constant 2 once the bar dominates (the ROM gap is 38 + tick, the engine 36 + tick). OFF has no such floor (ROM gap 135 + tick at tick 9..20) and keeps the constant hold.
+ */
+const INGRAIN_HEAL_AFTER_POISON_TICK_SE_WAIT_ROWS = 17;
+const INGRAIN_HEAL_AFTER_POISON_TICK_BAR_FLOOR_ROWS = 2;
+function ingrainHealAfterPoisonTickOnRows(events: readonly BattleKernelSemanticEvent[], index: number): number {
+  const tick = statusTickBeforeTurnTrap(events, index);
+  return tick === null ? 0 : Math.max(INGRAIN_HEAL_AFTER_POISON_TICK_BAR_FLOOR_ROWS, INGRAIN_HEAL_AFTER_POISON_TICK_SE_WAIT_ROWS - Math.max(0, tick.from - tick.to));
+}
 function ingrainHealAfterPoisonTick(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
   if (events[index]?.provenance?.sourceLabel !== INGRAIN_HEAL_SCRIPT || statusTickBeforeTurnTrap(events, index) === null) return false;
   for (let back = index - 1; back >= Math.max(0, index - 8); back -= 1) {
@@ -10777,7 +10787,7 @@ export function projectBattleResolutionCommands(
       const ingrainHealOnGate = payload.animationId !== "INGRAIN_HEAL" ? 0
         : ingrainHealAfterPrint(events, index) !== null ? INGRAIN_HEAL_AFTER_PRINT_ON_ROWS
         : ingrainHealAfterSendOut(events, index) ? INGRAIN_HEAL_AFTER_SEND_OUT_ON_ROWS
-        : ingrainHealAfterPoisonTick(events, index) ? INGRAIN_HEAL_AFTER_POISON_TICK_ON_ROWS : 0;
+        : ingrainHealAfterPoisonTick(events, index) ? ingrainHealAfterPoisonTickOnRows(events, index) : 0;
       heldItemEffects.push({
         at: commands.length, battler: singlesBattler(payload.battler ?? -1, "general animation"), sequence: event.sequence,
         frames: payload.animationId === "WISH_HEAL" ? WISH_HEAL_COMMAND_FRAMES - (hitWishHealFollows(events, index - 3) ? WISH_HEAL_AFTER_HIT_COMMAND_EARLY_ROWS : 0) + (wishHealAfterFailedPrint(events, index, null) ? WISH_HEAL_AFTER_FAILED_PRINT_ON_ROWS : 0)

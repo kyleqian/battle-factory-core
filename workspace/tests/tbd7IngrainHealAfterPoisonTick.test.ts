@@ -31,8 +31,8 @@ function messageStarts(name: string, scene: "on" | "off", seed: number): { text:
 }
 
 
-function tickToHealGaps(name: string, scene: "on" | "off"): number[] {
-  const rows = messageStarts(name, scene, 5);
+function tickToHealGaps(name: string, scene: "on" | "off", seed = 5): number[] {
+  const rows = messageStarts(name, scene, seed);
   const gaps: number[] = [];
   rows.forEach((row, i) => {
     if (i > 0 && /nutrients/i.test(row.text) && /poison/i.test(rows[i - 1]!.text)) gaps.push(row.start - rows[i - 1]!.start);
@@ -52,5 +52,21 @@ describe("tbd7: Ingrain heal print behind a poison tick", () => {
   it("control: the heal behind no tick keeps its place (turn 1, ROM OFF 531 / ON 900)", { timeout: 240_000 }, () => {
     expect(messageStarts("tbd7-psn-ingrain-s2-off", "off", 5).find((row) => /nutrients/i.test(row.text))!.start).toBe(531);
     expect(messageStarts("tbd7-psn-ingrain-s2-on", "on", 5).find((row) => /nutrients/i.test(row.text))!.start).toBe(899);
+  });
+
+  // tbd7b: the Scene ON early launch is limited by the tick's SE 148 tail (IsBattleSEPlaying), so it shrinks as the tick grows: ROM gap = 377 at tick 10 / 12, 378 at 16, 386 at 24 (engine seed 2 reproduces the poison).
+  it.each([
+    ["tbd7b-psn25-s2-on", 377],
+    ["tbd7b-psn30-s2-on", 377],
+    ["tbd7b-psn40-s2-on", 378],
+    ["tbd7b-psn60-s2-on", 386],
+  ] as const)("%s: tick print -> heal print is %i rows (the constant +8 launched the larger ticks too early)", { timeout: 240_000 }, (name, rows) => {
+    const gaps = tickToHealGaps(name, "on", 2);
+    expect(gaps.length).toBeGreaterThan(0);
+    expect(new Set(gaps)).toEqual(new Set([rows]));
+  });
+
+  it("tbd7b-psn60-s2-off: Scene OFF keeps its constant hold (ROM 135 + tick = 159 rows at tick 24)", { timeout: 240_000 }, () => {
+    expect(new Set(tickToHealGaps("tbd7b-psn60-s2-off", "off", 2))).toEqual(new Set([159]));
   });
 });
