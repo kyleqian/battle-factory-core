@@ -6313,6 +6313,20 @@ function ingrainHealAfterSendOut(events: readonly BattleKernelSemanticEvent[], i
   return events[index]?.provenance?.sourceLabel === INGRAIN_HEAL_SCRIPT
     && events[index - 1]?.payload.kind === "switch-in-animation" && events[index - 1]?.provenance?.sourceLabel === "BattleScript_FaintedMonSendOutNew";
 }
+/**
+ * tbd7 (ROM labs tbd7-psn-ingrain-s2-off / -s4-off; fcs8 t15449 st296 / st298): `BattleScript_IngrainTurnHeal` right behind a poison tick (the other battler's `BattleScript_PoisonTurnDmg` hp bar)
+ * prints 144 rows after the tick's print in the ROM, 135 in the engine (-9): Scene OFF's Pausex20 hold gets those rows. Scene ON (tbd7-psn-ingrain-s2-on): the animation and its print are 8 rows early, +8.
+ */
+const INGRAIN_HEAL_AFTER_POISON_TICK_OFF_ROWS = 9;
+const INGRAIN_HEAL_AFTER_POISON_TICK_ON_ROWS = 8;
+function ingrainHealAfterPoisonTick(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
+  if (events[index]?.provenance?.sourceLabel !== INGRAIN_HEAL_SCRIPT || statusTickBeforeTurnTrap(events, index) === null) return false;
+  for (let back = index - 1; back >= Math.max(0, index - 8); back -= 1) {
+    if (events[back]!.provenance?.sourceLabel === "BattleScript_PoisonTurnDmg") return true;
+    if (events[back]!.provenance?.sourceLabel === "BattleScript_BurnTurnDmg") return false;
+  }
+  return false;
+}
 function hpItemAnimationRows(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
   const event = events[index]!;
   const hpExecution = event.provenance?.instructionExecution;
@@ -10364,6 +10378,7 @@ export function projectBattleResolutionCommands(
           const ingrainAfter = ingrainHealAfterPrint(events, index);
           if (ingrainAfter !== null) heldItemHold += ingrainAfter === "failed" ? WISH_HEAL_AFTER_FAILED_PRINT_OFF_ROWS : WISH_HEAL_AFTER_MESSAGE_OFF_ROWS;
           else if (ingrainHealAfterSendOut(events, index)) heldItemHold += INGRAIN_HEAL_AFTER_SEND_OUT_OFF_ROWS;
+          else if (ingrainHealAfterPoisonTick(events, index)) heldItemHold += INGRAIN_HEAL_AFTER_POISON_TICK_OFF_ROWS;
         }
         if (heldItemHold !== null && berryCureSlpAfterRestHealPrint(events, index)) {
           heldItemHold = Math.max(1, heldItemHold - BERRY_CURE_SLP_AFTER_REST_HEAL_OFF_PAUSE_EARLY_ROWS);
@@ -10761,7 +10776,8 @@ export function projectBattleResolutionCommands(
       const bandGate = payload.animationId === "FOCUS_BAND" ? focusBandSeGate(events, index, currentField) : 0;
       const ingrainHealOnGate = payload.animationId !== "INGRAIN_HEAL" ? 0
         : ingrainHealAfterPrint(events, index) !== null ? INGRAIN_HEAL_AFTER_PRINT_ON_ROWS
-        : ingrainHealAfterSendOut(events, index) ? INGRAIN_HEAL_AFTER_SEND_OUT_ON_ROWS : 0;
+        : ingrainHealAfterSendOut(events, index) ? INGRAIN_HEAL_AFTER_SEND_OUT_ON_ROWS
+        : ingrainHealAfterPoisonTick(events, index) ? INGRAIN_HEAL_AFTER_POISON_TICK_ON_ROWS : 0;
       heldItemEffects.push({
         at: commands.length, battler: singlesBattler(payload.battler ?? -1, "general animation"), sequence: event.sequence,
         frames: payload.animationId === "WISH_HEAL" ? WISH_HEAL_COMMAND_FRAMES - (hitWishHealFollows(events, index - 3) ? WISH_HEAL_AFTER_HIT_COMMAND_EARLY_ROWS : 0) + (wishHealAfterFailedPrint(events, index, null) ? WISH_HEAL_AFTER_FAILED_PRINT_ON_ROWS : 0)
