@@ -86,7 +86,7 @@ describe("hic9: Sitrus after the Ingrain tick (Scene ON)", () => {
   it("the lead is 7", () => {
     expect(HELD_ITEM_EFFECT_AFTER_INGRAIN_HEAL_LEAD_FRAMES).toBe(7);
   });
-  it.each([["hic9-ingr-plr-on", undefined, "0.14", 3414], ["hic9-ingr-foe-on", 9, "0.15", 2418]] as const)("%s: the berry print starts %i (ROM print 3416 / 2420 + the carried -2 of the Ingrain tick; the 15-row lead was 8 rows later)", (name, seed, key, start) => {
+  it.each([["hic9-ingr-plr-on", undefined, "0.14", 3416], ["hic9-ingr-foe-on", 9, "0.15", 2420]] as const)("%s: the berry print starts %i (ROM print 3416 / 2420; the -2 carried from the Ingrain tick is gone since tbd6 launched the heal behind a non-hit print 2 rows later; the 15-row lead was 8 rows later)", (name, seed, key, start) => {
     const rows = commandStarts(name, "on", seed, true);
     expect(rows.get(key)).toEqual({ type: "message", start });
   });
