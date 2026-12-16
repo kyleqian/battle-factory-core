@@ -278,6 +278,10 @@ function partyIndexAt(value: unknown, path: string): BattlePartyIndex {
   return integerAt(value, 0, 5, path) as BattlePartyIndex;
 }
 
+// Every object cloneFrozenJson returns: frozen, acyclic, finite numbers, keys sorted. Cloning one again
+// yields an equal tree, so it is returned as is.
+const frozenJsonClones = new WeakSet<object>();
+
 function cloneFrozenJson(
   value: unknown,
   path: string,
@@ -289,6 +293,9 @@ function cloneFrozenJson(
     || typeof value === "string"
   ) {
     return value;
+  }
+  if (typeof value === "object" && frozenJsonClones.has(value)) {
+    return value as BattleJsonValue;
   }
   if (typeof value === "number") {
     if (!Number.isFinite(value)) return fail(path, "a finite JSON number", value);
@@ -308,17 +315,21 @@ function cloneFrozenJson(
           throw new Error(`${path}[${index}] must not be an array hole`);
         }
       }
-      return Object.freeze(
+      const arrayClone = Object.freeze(
         value.map((entry, index) =>
           cloneFrozenJson(entry, `${path}[${index}]`, ancestors)),
       );
+      frozenJsonClones.add(arrayClone);
+      return arrayClone;
     }
     const record = recordAt(value, path);
     const clone: Record<string, BattleJsonValue> = {};
     for (const key of Object.keys(record).sort()) {
       clone[key] = cloneFrozenJson(record[key], `${path}.${key}`, ancestors);
     }
-    return Object.freeze(clone);
+    Object.freeze(clone);
+    frozenJsonClones.add(clone);
+    return clone;
   } finally {
     ancestors.delete(value);
   }
