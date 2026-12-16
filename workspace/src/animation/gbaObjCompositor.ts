@@ -132,6 +132,23 @@ function rank<T>(raster: Readonly<GbaObjRaster<T>>): number {
   return raster.priority * 128 + raster.oamIndex;
 }
 
+/** Exact per-pixel lookup, kept for rasters whose origin is not an integer (a fractional row can still land on a whole index). */
+function pixelAt<T>(
+  raster: Readonly<GbaObjRaster<T>>,
+  screenX: number,
+  screenY: number,
+): T | null {
+  const localX = screenX - raster.x;
+  const localY = screenY - raster.y;
+  if (
+    localX < 0
+    || localX >= raster.width
+    || localY < 0
+    || localY >= raster.height
+  ) return null;
+  return raster.pixels[localY * raster.width + localX] ?? null;
+}
+
 /** The composite without the dense `normalPixels` array: only the winning OBJ texels. */
 export interface GbaObjSparseComposite<T> {
   /** Frame offsets (`y * width + x`) of the winning normal texels, in ascending order. */
@@ -192,12 +209,10 @@ export function compositeGbaObjScanlinesSparse<T>(
     for (const raster of evaluated) {
       const rx = raster.x;
       const localY = y - raster.y;
-      // A non-integer origin never indexes `pixels` (a fractional key reads
-      // undefined), so such a raster draws nothing.
-      if (!Number.isInteger(rx) || !Number.isInteger(localY)) continue;
+      const exact = Number.isInteger(rx) && Number.isInteger(localY);
       const rasterWidth = raster.width;
-      const start = rx < 0 ? 0 : rx;
-      const end = rx + rasterWidth > width ? width : rx + rasterWidth;
+      const start = !exact || rx < 0 ? 0 : rx;
+      const end = !exact || rx + rasterWidth > width ? width : rx + rasterWidth;
       if (start >= end) continue;
       const source = raster.pixels;
       const rowBase = localY * rasterWidth - rx;
@@ -206,7 +221,7 @@ export function compositeGbaObjScanlinesSparse<T>(
         if (start < normalLo) normalLo = start;
         if (end > normalHi) normalHi = end;
         for (let x = start; x < end; x += 1) {
-          const pixel = source[rowBase + x] ?? null;
+          const pixel = exact ? (source[rowBase + x] ?? null) : pixelAt(raster, x, y);
           if (pixel === null) continue;
           if (hasNormal[x] === 0 || rasterRank < normalRank[x]!) {
             hasNormal[x] = 1;
@@ -216,7 +231,7 @@ export function compositeGbaObjScanlinesSparse<T>(
         }
       } else {
         for (let x = start; x < end; x += 1) {
-          const pixel = source[rowBase + x] ?? null;
+          const pixel = exact ? (source[rowBase + x] ?? null) : pixelAt(raster, x, y);
           if (pixel === null) continue;
           if (hasWindow[x] === 0 || rasterRank < windowRank[x]!) {
             hasWindow[x] = 1;
