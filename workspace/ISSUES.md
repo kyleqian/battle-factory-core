@@ -251,12 +251,9 @@ at inner commas (L50 794 emitted, 64 gated; section 21): Fury Cutter / Secret Po
 **2026-11-18:** every missing / gated row of aud255 / t2cls / aud256 is closed (aud257-aud262, wsh1, adp1; T1 0..999 and T2 0 missing / 0 extra, #219). The per-move constant
 ROM-minus-ours offsets of each new window are in docs/aud242-move-anim-sounds.md sections 23-28 and docs/adp1-withdraw-rocksmash-beatup.md.
 
-## #194 — Opponent RATTATA Quick Attack differs above the clip row (qak247, 2026-11-04)
+## #194 — Attacker x2 history after opponent RATTATA / ONIX Quick Attack / Aerial Ace (rqa1, 2026-12-16)
 
-Live Scene ON, opponent RATTATA Quick Attack vs player ONIX (`docs/qak247-clip-sweep.md`): 14,739 px over 25 of the 33 window
-frames, rows 41-73, from age 8, identical with the 74 and the 160 clip (so not the clip that qak248 removed). Every other of the
-87 measured opponent Quick Attack / Aerial Ace runs is 0 px at 160. Undiagnosed: stage it again and compare the attacker's
-position / ellipse rows first (small sprite, corner row unusual?).
+The in-body 14,739 px RATTATA Quick Attack difference is fixed (rqa1, `docs/qak247-clip-sweep.md`: the ellipse task replaces the attacker's front-idle rest). Open remainder: the ROM leaves the attacker's x2 at 0 after Quick Attack (98) and Aerial Ace (332), but neither is in `LIVE_BATTLER_X2_MOVE_TABLE.attacker` (`src/engine/liveBattlerX2History.ts`), so a LATER body for an opponent RATTATA / ONIX (the only species with a +1 rest) may still draw the idle +1. Not ROM-verified. Stage RATTATA Quick Attack followed by a second move and compare; the other TranslateMonElliptical attacker moves for those two species are also unstaged.
 
 ## #197 — Battle timing deltas found by the aud241b sound windows (2026-11-05)
 

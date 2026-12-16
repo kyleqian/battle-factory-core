@@ -228,3 +228,28 @@ Test-only follow-up to the qak248 fix (`f5ab0f107`). Two hermetic Scene-ON ROM r
 - Probe: `tools/compare/moveBodyProbe.py` (the qak247 scratch `moveProbe.py`, ROOT resolved from the file). Run with the mGBA venv: `PYTHONPATH=/srv/pokebench/vendor/libmgba-py /srv/pokebench/vendor/mgba-venv/bin/python tools/compare/moveBodyProbe.py <scenario> <out.json> <rgb-dir> <Move_START> <Move_END> <moveId>` (the fixtures' `probeArgs` hold the last three).
 - Each fixture records `romFrameSha256` per age (sha256 of the 240x160 RGB frame), and `evidenceSha256` / `secondFreshEvidenceSha256`, the sha256 of the probe output JSON from two independent fresh runs (identical for both species).
 - `tests/animation/quickAttackAerialAceOpponentClip.test.ts` renders every age with `renderBattleResolutionLiveView` and requires 0 mismatched frames. The fixture's `qak247Residual74` block records the pre-fix numbers (the 74 clip would mismatch; no clip gives 0 px); no `src/` change was made and no test re-injects the old clip.
+
+## rqa1 (ISSUES #194: opponent RATTATA Quick Attack above the clip row)
+
+**Cause.** The renderers placed the attacker at `spriteCorner + speciesFrontIdleRestOffset` for the whole move. `AnimTask_TranslateMonElliptical` writes the battler's `x2` / `y2` absolutely (`battle_anim_mon_movement.c:442-445`, `ends x2 = y2 = 0`), so once the ellipse task runs the species' front-idle rest (+1 x for RATTATA and ONIX, 0 for every other ported family) is replaced, not added to. The renderers kept drawing +1 for the rest of the body: a 1 px column shift of the whole attacker, rows 41-73. Site: `renderSceneOn_QUICK_ATTACK` / `renderSceneOn_AERIAL_ACE` in `src/engine/battleScene.ts` (`attackerCorner`, previously built from `attackerIdle` unconditionally). Why the 87 earlier runs were 0 px: their species have a 0 rest offset.
+
+**Fix.** `attackerRestReplaced` on the Quick Attack / Aerial Ace animation state: Quick Attack from age 52 (`QUICK_ATTACK_FIRST_TRAVEL_AGE`; the monbg BG copy lags the OBJ, so age 51 still shows the rest), Aerial Ace from age 50 (travel first age - 1; the attacker is a plain OBJ because `monbg` is on the target). The live renderers then use rest 0/0 from that age. Presentation only: no kernel, RNG or event-order change.
+
+**Numbers (Scene ON, fresh oracle runs, 2 identical runs each).**
+
+| case | window | before | after |
+|---|---|---|---|
+| RATTATA Quick Attack vs ONIX | 81..113 | 25 / 33 frames, 14,739 px | 33 / 33, 0 px |
+| ONIX Quick Attack vs ONIX | 78..110 | 25 / 33, 37,430 px | 33 / 33, 0 px |
+| RATTATA Aerial Ace vs ONIX | 79..128 | 42 / 50, 20,902 px | 50 / 50, 0 px |
+| ONIX Aerial Ace vs ONIX | 76..125 | 42 / 50, 53,203 px | 50 / 50, 0 px |
+
+Existing fixtures `prep7-aerial-ace-opponent`, `prep7-quick-attack-opponent` and `altspecies3-*` re-ran exact (their species have rest 0).
+
+**Siblings, and how they were found.** Species: `speciesFrontIdleRestOffset` enumerated over every species, only RATTATA (RAPID_H_HOPS) and ONIX have a nonzero x2 among the ported families, so the two species staged are the whole species-data-driven set. Moves: the script moves whose attacker runs `AnimTask_TranslateMonElliptical` (Quick Attack, Aerial Ace measured; Agility, Tail Whip, Swords Dance, Double-Edge, Outrage, Rolling Kick, Faint Attack, Wing Attack, Counter, Vital Throw, Petal Dance, Wrap, Steel Wing and others NOT staged for RATTATA / ONIX). Of the real Factory sets only RATTATA Quick Attack is exposed.
+
+**Receipts / test.** Four ROM receipts `tools/compare/fixtures/{quick-attack,aerial-ace}-opponent-{rattata,onix}-player-onix.json` (per-age `romFrameSha256`, two fresh `evidenceSha256`), staging scenarios under `tools/integration/fixtures/qak247/`, and `tests/animation/opponentIdleRestEllipseAttacker.test.ts` (0 mismatched frames for all four, plus the 51/52 and 49/50 boundaries). The test fails (6) without the src fix.
+
+**Open remainder.** The ROM leaves attacker x2 at 0 after these bodies, but moves 98 and 332 are absent from `LIVE_BATTLER_X2_MOVE_TABLE.attacker` (`src/engine/liveBattlerX2History.ts`), so the history fallback still carries +1 into a LATER body for RATTATA / ONIX. Not ROM-verified here; recorded in ISSUES.md #194.
+
+Gates: `npm run typecheck`, importer set of the four changed src files (997 files, 0 failed), `npm run test:gate` (361 files, 2851 tests) all green.
