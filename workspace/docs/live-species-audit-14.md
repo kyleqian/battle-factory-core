@@ -187,3 +187,38 @@ sh tools/integration/speciesAudit14FadeRun.sh /tmp/s14/fp /tmp/s14/fsc /tmp/s14/
 - `npm run build` passed.
 - `git diff --check 0f3671fc3..HEAD` is clean, and the commit range adds new files only (`--diff-filter=AM` = A only).
 - `git status src` was clean at every commit.
+
+## 6. pxr1 (side lane, 2026-12-16): the #152 remainder re-measured on today's engine, and the Shadow Ball spin fix
+
+Scene ON live adapters against direct mGBA (2 fresh runs, identical digests). Evidence: `.integration/evidence/pxr1/` (local, not committed).
+Before = the number in ISSUES #152; now = measured on HEAD before the fix; after = HEAD with `src/animation/shadowBall.ts` fixed.
+
+| #152 bullet | Before | Now | After | Class / verdict |
+|---|---|---|---|---|
+| Quick Attack (98) player, doll box | 5,601 px | 0 px | 0 | already fixed (earlier lane) |
+| **Shadow Ball (247) PERSIAN -> SLOWBRO, player, doll-free control** | 304,556 px (also in the control) | control 9,148 px over 155 rows | **0 px, 155 rows exact** | **FIXED** (`9430d3ba9`) |
+| Shadow Ball PERSIAN -> SLOWBRO, player, doll test | 304,556 px | 295,408 px | 295,408 px | the remaining 16 ages (137..152, 18,463 px/row) are the D4 lag-frame tail (the dense window ends at 156 rows vs the control's 155) |
+| Shadow Ball, opponent control | 280,624 px tail | 280,624 px | 280,624 px | same D4 lag-frame tail, 156 vs 155 rows; unchanged by the fix |
+| Psychic opponent HAUNTER -> KADABRA | 200 px | 200 px at age -5 only | unchanged | checker artifact: the row is before the activation (live age = row - 5), no presented frame |
+| Mach Punch opponent ONIX / RATTATA target idle-rest row 60 | 1 row | declined | declined | by design: the live adapter DECLINES targets with an idle rest and the static field is shown |
+| Meteor Mash FLYGON player target | 0 px only at -4 | same | same | fixture artifact (the derived audit fixture pins the Random2 activation 4 steps late), not a production defect |
+| Extrasensory, opponent-side targets FLYGON / GOLBAT / WAILORD | 18,345 / 8,318 / 162 px | 18,345 / 8,318 / 162 px (ages 43..117, 92 / 94 / 149 of 161 rows exact) | unchanged | D4 scanline-split class (prep30 s1.4); the split line is still not measured. The mirror cells (opponent attacker, player target) are 0 px |
+| TYRANITAR Dive (291) | 4-9 px | 284 px at age 68 on the oam-transfer row | unchanged | D4 (OAM transfer-row phase) |
+| TYRANITAR Memento | 2,537 px age 140 | 2,537 px, one row | unchanged | D4 (the BLDALPHA write lands one row early; one row only) |
+| TYRANITAR Flatter | 2 / 96 px | player 2 px (ages 70..71), opponent 0 px | unchanged | 2 px not located (the derived audit-12 fixtures carry no rgb) |
+| TYRANITAR Ice Ball | 16 / 63 px | player 16 px at age 39 (a 1-px-wide edge of the crystal chunk, no OAM capture in the probe) | unchanged | UNRESOLVED; resume: capture the ROM OAM + matrix at age 39 |
+| Double-Edge after an earlier Double-Edge (player) | 480 px | 480 px on row 63, doll box only (the doll-free control is 0) | unchanged | D4 palette-blend phase |
+| Audit 14 Attract GOLBAT one full-field row | 18,492 px | not re-run (cites this document's Non-defect table: the doll-free control has the same row) | unchanged | D4, doll-neutral VBlank-write class |
+| Light Screen (113) player hold phase / row 19 | 2,473 / 2,571 px on row 59 | not re-run (ISSUES numbers; the policy renders the dominant direct phase on both sides) | unchanged | D4 alternate phase (the D4 entry does not list the player-side or row-19 alternates yet) |
+
+### The fix: Shadow Ball ball spin
+
+- Defect: `shadowBallSpriteAtAge` ran the first 16 callbacks toward the ROUNDED midpoint. The C code creates the sprite at the TARGET pic
+  coordinate and computes `data[6] = ((oldPos - attacker) << 4) / (arg0 << 1)` (`AnimShadowBall`, `src/battle_anim_ghost.c:400-416`,
+  `AnimShadowBall_Step` `:418`; the createsprite origin is `Cmd_createsprite`, `src/battle_anim.c:360`). With an odd delta the two differ by a
+  pixel on every position of phases 0 and 1 (PERSIAN {72,95} -> SLOWBRO {176,48}: the first leg is 3.25 / -1.47 px per callback).
+- Fix: `src/animation/shadowBall.ts:50-64` (`dx0` / `dy0` from the target coordinate, midpoint = attacker + trunc(d/2)); phases 1 and 2 unchanged.
+- Receipts (hermetic): `tests/animation/shadowBall.test.ts` ("keeps the first leg on the createsprite origin ... pxr1", fails without the fix) and
+  the committed dolldef fixture `prep38-shadow-ball-player` through `tests/substituteDollDefenderLive.test.ts`, whose `RESIDUAL` entry shrinks from
+  ages 64..94 + 132..147 to 132..147 (the D4 tail).
+- Fresh probes: 2 independent live runs against 2 fresh mGBA runs, control 0 px on 155 rows (identical digests).
