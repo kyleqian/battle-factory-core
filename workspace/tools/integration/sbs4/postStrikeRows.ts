@@ -47,7 +47,7 @@ const make = (b: 0 | 1, m: PostStrikeSpec["player"], hp: number) => Object.freez
 });
 
 /** The production tracker's history after the strike (the spec's bodies, then the strike itself). */
-export function historyAfterStrike(spec: PostStrikeSpec, attackerSide: "player" | "opponent"): LiveBattlerX2History {
+export function historyAfterStrike(spec: PostStrikeSpec): LiveBattlerX2History {
   let history = LIVE_BATTLER_X2_IDLE;
   for (const [moveId, side, turn] of spec.bodies) history = applyLiveBattlerX2Event(history, { kind: "move-body", moveId, attackerSide: side, turn });
   return history;

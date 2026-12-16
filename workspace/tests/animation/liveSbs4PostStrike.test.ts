@@ -35,7 +35,7 @@ describe("sbs4 rows after the Skull Bash strike", () => {
     const entry = receipt.specs.find((s: { name: string }) => s.name === spec.name);
     it(`${spec.name}: every row's sprite rects and the pre-HP-drain full frames are 0 px against the ROM`, () => {
       expect(entry.firstFrame).toBe(spec.firstFrame);
-      const history = historyAfterStrike(spec, "player");
+      const history = historyAfterStrike(spec);
       const cache = new Map<number | null, Uint8Array>();
       const live = (d: number | null) => cache.get(d) ?? (cache.set(d, renderPostStrikeRow(spec, history, d)), cache.get(d)!);
       let compared = 0;
