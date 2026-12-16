@@ -67,6 +67,7 @@ describe("portable QUICK ATTACK presentation", () => {
   it("pins the opposite monbg/TraceMon/target/impact ordering boundary", () => {
     expect(quickAttackAnimationAtAge(52, "player", 1)).toEqual({
       attackerOffset: { x2: 16, y2: 2 },
+      attackerRestReplaced: true,
       afterimages: [],
       targetShakeX2: 0,
       targetBaseX2: 0,
@@ -74,6 +75,7 @@ describe("portable QUICK ATTACK presentation", () => {
     });
     expect(quickAttackAnimationAtAge(58, "player", 1)).toEqual({
       attackerOffset: { x2: 0, y2: 0 },
+      attackerRestReplaced: true,
       afterimages: [
         { slot: 3, x2: 16, y2: 2 },
         { slot: 4, x2: -24, y2: 6 },
