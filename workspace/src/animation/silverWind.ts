@@ -440,33 +440,54 @@ export interface SilverWindState {
  * Sparkle6 objects cross. Newly created slots append before that row's sort;
  * destroyed slots drop without resetting the surviving order.
  */
+function painterOrderStep(previous: readonly number[], currentAge: number, input: Readonly<SilverWindLiveInputs>): readonly number[] {
+  let order = previous;
+  const currentSprites = SPARKLE_PROGRAMS
+    .map((_, index) => particleAtAge(currentAge, index, input))
+    .filter((entry): entry is SilverWindSparkle => entry !== null);
+  const activeSlots = new Set(currentSprites.map((sprite) => sprite.slot));
+  const keys = [
+    ...input.allocator.initialSprites.filter((sprite) => !activeSlots.has(sprite.slot)),
+    ...currentSprites.map((sprite) => ({
+      slot: sprite.slot,
+      subpriority: sprite.subpriority,
+      oamPriority: sprite.oamPriority,
+      oamY: sprite.attr[0] & 0xff,
+    })),
+  ];
+  const liveSlots = new Set(keys.map((key) => key.slot));
+  order = order.filter((slot) => liveSlots.has(slot));
+  for (const sprite of currentSprites) if (!order.includes(sprite.slot)) (order as number[]).push(sprite.slot);
+  return sortGbaSpriteOrder(order as number[], keys.map((key) => ({
+    slot: key.slot,
+    priority: key.oamPriority as 0 | 1 | 2 | 3,
+    subpriority: key.subpriority,
+    y: signed8(key.oamY),
+  })));
+}
+
+/**
+ * The order at every age so far for one input value: a frame asks for age n, n - 1 and often the same age again, and each replay from age 0
+ * is O(age). Inputs are shallow-compared by identity, so a changed input (or one rebuilt from different parts) recomputes from age 0.
+ */
+let painterOrderCache: { input: Readonly<SilverWindLiveInputs>; orders: (readonly number[])[] } | null = null;
+
+function sameInput(a: Readonly<SilverWindLiveInputs>, b: Readonly<SilverWindLiveInputs>): boolean {
+  const keys = Object.keys(a) as (keyof SilverWindLiveInputs)[];
+  if (keys.length !== Object.keys(b).length) return false;
+  for (const key of keys) if (!Object.is(a[key], b[key])) return false;
+  return true;
+}
+
 function painterOrderAtAge(age: number, input: Readonly<SilverWindLiveInputs>): readonly number[] {
-  let order = [...input.allocator.spriteOrder];
-  for (let currentAge = 0; currentAge <= age; currentAge += 1) {
-    const currentSprites = SPARKLE_PROGRAMS
-      .map((_, index) => particleAtAge(currentAge, index, input))
-      .filter((entry): entry is SilverWindSparkle => entry !== null);
-    const activeSlots = new Set(currentSprites.map((sprite) => sprite.slot));
-    const keys = [
-      ...input.allocator.initialSprites.filter((sprite) => !activeSlots.has(sprite.slot)),
-      ...currentSprites.map((sprite) => ({
-        slot: sprite.slot,
-        subpriority: sprite.subpriority,
-        oamPriority: sprite.oamPriority,
-        oamY: sprite.attr[0] & 0xff,
-      })),
-    ];
-    const liveSlots = new Set(keys.map((key) => key.slot));
-    order = order.filter((slot) => liveSlots.has(slot));
-    for (const sprite of currentSprites) if (!order.includes(sprite.slot)) order.push(sprite.slot);
-    order = sortGbaSpriteOrder(order, keys.map((key) => ({
-      slot: key.slot,
-      priority: key.oamPriority as 0 | 1 | 2 | 3,
-      subpriority: key.subpriority,
-      y: signed8(key.oamY),
-    })));
+  const last = Math.floor(age);
+  if (!(last >= 0)) return [...input.allocator.spriteOrder];
+  if (painterOrderCache === null || !sameInput(painterOrderCache.input, input)) painterOrderCache = { input: { ...input }, orders: [] };
+  const { orders } = painterOrderCache;
+  for (let currentAge = orders.length; currentAge <= last; currentAge += 1) {
+    orders.push(painterOrderStep(currentAge === 0 ? [...input.allocator.spriteOrder] : orders[currentAge - 1]!.slice(), currentAge, input));
   }
-  return order;
+  return orders[last]!.slice();
 }
 
 export function silverWindAtAge(age: number, input: Readonly<SilverWindLiveInputs>): SilverWindState {

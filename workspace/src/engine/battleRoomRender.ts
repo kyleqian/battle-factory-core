@@ -91,14 +91,30 @@ const roomLayout = layout as RoomLayout;
 const roomTileset = tileset as RoomTileset;
 const roomNpcs = npcs as { player: NpcSprite; scientist: NpcSprite; noland: NpcSprite; opponents: Record<string, NpcSprite> };
 
-function drawBlockLayer(fb: Uint8Array, entries: TileEntry[], screenX: number, screenY: number, fadeY: number): void {
+/** The room tileset's four top-level tables, read once per draw: each `roomTileset.<name>` goes through the lazy-asset proxy in the built library. */
+interface RoomTileTables {
+  tiles: RoomTileset["tiles"];
+  palettes: RoomTileset["palettes"];
+  fadedPalettes: Map<RgbColor[], RgbColor[]>;
+}
+
+function drawBlockLayer(fb: Uint8Array, entries: TileEntry[], screenX: number, screenY: number, fadeY: number, tables: RoomTileTables, first: number): void {
   for (let i = 0; i < 4; i += 1) {
-    const entry = entries[i]!;
+    const entry = entries[first + i]!;
     if (entry.tile === 0 && entry.pal === 0) continue;
-    const tile = roomTileset.tiles[String(entry.tile)];
+    const tile = tables.tiles[String(entry.tile)];
     if (!tile) continue;
-    const palette = roomTileset.palettes[String(entry.pal)];
+    const palette = tables.palettes[String(entry.pal)];
     if (!palette) continue;
+    let shown = palette;
+    if (fadeY > 0) {
+      let cached = tables.fadedPalettes.get(palette);
+      if (cached === undefined) {
+        cached = palette.map((color) => fadeColor(color, fadeY));
+        tables.fadedPalettes.set(palette, cached);
+      }
+      shown = cached;
+    }
     const subX = i % 2;
     const subY = Math.floor(i / 2);
     for (let py = 0; py < 8; py += 1) {
@@ -107,23 +123,15 @@ function drawBlockLayer(fb: Uint8Array, entries: TileEntry[], screenX: number, s
         const sy = entry.vFlip ? 7 - py : py;
         const colorIndex = tile[sy * 8 + sx]!;
         if (colorIndex === 0) continue;
-        const color = palette[colorIndex];
+        const color = shown[colorIndex];
         if (!color) continue;
-        const faded = fadeY > 0 ? fadeColor(color, fadeY) : color;
-        setPixel(fb, screenX + subX * 8 + px, screenY + subY * 8 + py, faded.r, faded.g, faded.b);
+        setPixel(fb, screenX + subX * 8 + px, screenY + subY * 8 + py, color.r, color.g, color.b);
       }
     }
   }
 }
 
 const BORDER_METATILE_ID = roomLayout.border.blocks[0]!.metatileId;
-
-function blockAt(bx: number, by: number): Block {
-  if (bx < 0 || bx >= roomLayout.width || by < 0 || by >= roomLayout.height) {
-    return { metatileId: BORDER_METATILE_ID, collision: 0, elevation: 0 };
-  }
-  return roomLayout.blocks[by * roomLayout.width + bx]!;
-}
 
 /** Draws every on-screen block (room + border fallback) at the given panning origin. */
 /** perf211: the room tiles are a pure function of (origin, fadeY) that only write opaque pixels (opaqueDrawMemo.ts). */
@@ -134,20 +142,25 @@ function drawRoomTiles(fb: Uint8Array, origin: { x: number; y: number }, fadeY: 
 }
 
 function paintRoomTiles(fb: Uint8Array, origin: { x: number; y: number }, fadeY: number): void {
+  const { tiles, palettes, metatiles } = roomTileset;
+  const tables: RoomTileTables = { tiles, palettes, fadedPalettes: new Map() };
+  const { width: roomW, height: roomH, blocks } = roomLayout;
   const bxMin = Math.floor((0 + origin.x) / 16) - 1;
   const bxMax = Math.floor((240 + origin.x) / 16) + 1;
   const byMin = Math.floor((0 + origin.y) / 16) - 1;
   const byMax = Math.floor((160 + origin.y) / 16) + 1;
   for (let by = byMin; by <= byMax; by += 1) {
     for (let bx = bxMin; bx <= bxMax; bx += 1) {
-      const block = blockAt(bx, by);
+      const block: Block = bx < 0 || bx >= roomW || by < 0 || by >= roomH
+        ? { metatileId: BORDER_METATILE_ID, collision: 0, elevation: 0 }
+        : blocks[by * roomW + bx]!;
       const screenX = bx * 16 - origin.x;
       const screenY = by * 16 - origin.y;
       if (screenX + 16 <= 0 || screenX >= 240 || screenY + 16 <= 0 || screenY >= 160) continue;
-      const meta = roomTileset.metatiles[String(block.metatileId)];
+      const meta = metatiles[String(block.metatileId)];
       if (!meta) continue;
-      drawBlockLayer(fb, meta.entries.slice(0, 4), screenX, screenY, fadeY);
-      drawBlockLayer(fb, meta.entries.slice(4, 8), screenX, screenY, fadeY);
+      drawBlockLayer(fb, meta.entries, screenX, screenY, fadeY, tables, 0);
+      drawBlockLayer(fb, meta.entries, screenX, screenY, fadeY, tables, 4);
     }
   }
 }
