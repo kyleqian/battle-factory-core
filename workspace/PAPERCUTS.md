@@ -8,6 +8,19 @@ report `PAPERCUT: <what>, ~<minutes lost>` in their final message.
 Delete an entry when its underlying friction is fixed; git preserves its
 history.
 
+## Worker / supervisor friction, 2026-12-16 run
+
+- **Foreground calls past ~500-590 s are moved to the background** (rhd3, rsp7, rsp8, rqa1: importer loops, typecheck, frame-time runs): workers poll the
+  output in bounded loops (briefs say so). Hits: 4 this run (see the 12-13 / 12-03 entries).
+- **Seed hunting for a matchup** (fcs10): `--scan-only` columns cannot say "a Poison Fang user meets a Poison / Steel Poison Point holder"; the extra
+  columns fcs9 / fcs10 used (speedBoost, poison, skull, charge) live in scratch copies. Hits: 2 (fcs9, fcs10).
+- **`romRoundFixture.py --battle N` refuses N > 0** (rhd3 needed a 6-battle fixture). Hits: 2 (rhd1, rhd3; see the 12-14 entry).
+- **The warm-resolution bench needs a hand patch** (`rec.patch.py` adds a decision-recording hook to `submitBattleDecision` in a scratch copy; rsp8). Hits: 1.
+- **Small (one hit each):** `lsd194Census.sh`'s `LSD194_SHARDS="0 1"` = seeds 0..199 is only in the script header (tbd8); an exact `toEqual` on
+  `quickAttackAnimationAtAge` broke on a new state field and only the importer set (not `test:gate`) caught it (rqa1); the prep7-* / altspecies3-* fixtures
+  were untracked by cln243 and had to be recovered from `374a89644^` (rqa1); the round-hunt ops script re-applies the two 12-14 Mac sections to the
+  handoff every run (supervisor, ~5 min; ops is the top layer's).
+
 ## Worker / supervisor friction, 2026-12-15 run
 
 - **`npx vitest run $(...)` with an empty expansion or a bare `tests/` filter runs the whole suite** (tbd7, ~18 min). FIXED 2026-12-15 by tlp8:
