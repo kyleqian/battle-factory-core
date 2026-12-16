@@ -1423,6 +1423,17 @@ function externalPorts(): BattleScriptStatusRulesExternalPorts {
   });
 }
 
+let cachedFullTurnHandlers: ReturnType<typeof createBattleScriptStatusRulesHandlers> | undefined;
+
+/**
+ * The ports above read only the context they are handed and the handler factories keep no state, so one frozen table serves every decision (building it
+ * walks the whole program, ~0.7 ms warm). A throwing build (data not loaded yet) caches nothing.
+ */
+export function fullTurnStatusRulesHandlers(): ReturnType<typeof createBattleScriptStatusRulesHandlers> {
+  cachedFullTurnHandlers ??= createBattleScriptStatusRulesHandlers(PROGRAM, externalPorts());
+  return cachedFullTurnHandlers;
+}
+
 function acknowledgeAllPendingControllers(state: MachineState): MachineState {
   let next = state;
   for (const battler of state.scheduler.pendingControllerBattlers) {
@@ -2179,7 +2190,7 @@ export function runStagedVoluntarySwitch(
   opposingMoveTarget: BattleScriptBattlerId,
   rngSeed: number,
 ): StagedVoluntarySwitchResult {
-  const handlers = createBattleScriptStatusRulesHandlers(PROGRAM, externalPorts());
+  const handlers = fullTurnStatusRulesHandlers();
   const switchHandlers = voluntarySwitchHandlers(
     handlers,
     switchingBattler,
@@ -2985,8 +2996,7 @@ function resumeFullTurnForcedSwitch(
     events: Object.freeze([]),
   });
 
-  const ports = externalPorts();
-  const handlers = createBattleScriptStatusRulesHandlers(PROGRAM, ports);
+  const handlers = fullTurnStatusRulesHandlers();
 
   if (pending.pendingScript.resumeAt === "run-action1" || pending.pendingScript.resumeAt === "run-action2") {
     // A move script (not the HandleFaintedMon dance) halted mid-action on
@@ -3515,8 +3525,7 @@ export const reduceFactoryFullTurnDecision: BattleDecisionReducer<FactoryFullTur
     ? playerSwitchPartyIndex
     : trainerSwitchPartyIndex;
 
-  const ports = externalPorts();
-  const handlers = createBattleScriptStatusRulesHandlers(PROGRAM, ports);
+  const handlers = fullTurnStatusRulesHandlers();
   const rngBefore = ctx.rng.snapshot();
 
   const initialState: MachineState = Object.freeze({
