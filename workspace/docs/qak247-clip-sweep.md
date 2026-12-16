@@ -346,3 +346,57 @@ Gates: `npm run typecheck`, importer set of the four changed src files (997 file
 **Existing fixtures** still exact: rqa1's four receipts, prep7-*, altspecies3-*, sbs4 / mtr17 / liveShadowRows x2-history tests, Brick Break / Bind / Attract / Dragon Rage / Aurora / Crabhammer / Leech Seed / Magical Leaf / Reflect tests.
 
 **Harness papercuts.** The dense window starts a few frames before live age 0 (offset 0..12 per move; the scan tries each); `moveBodyProbe.py` handled only the first body (now an optional NTH argument); `sAnimMoveIndex` reads 0 for some bodies; Attract staging needs opposite genders; the static attacker-rest scan over-reports.
+
+
+## rqa3 (ISSUES #194 / #152 remainder: bespoke opponent-attacker draws, the metallic shine corner, Water Spout, RATTATA scan)
+
+**Question.** rqa2 left bespoke-draw renderers (no shared attacker helper), a shared 38-frame shine residual and Water Spout age 12. Scene ON, same staging as rqa2 (`tools/integration/rqa2Stage.py`, `tools/compare/rqa2Case.sh`, `moveBodyProbe.py`, opponent = the move x4 vs Splash ONIX), two fresh mGBA probes per receipt, per-age compare against `renderBattleResolutionLiveView`.
+
+**Rules found (all presentation only; `liveOpponentAttackerRest(liveField, battler)` = the species front-idle rest, RATTATA / ONIX x2 = +1, else 0).**
+- A body that never writes the attacker's x2/y2 keeps the rest for the whole window, a body whose first absolute write is `AnimTask_TranslateMonElliptical` (`battle_anim_mon_movement.c:359`) / `AnimTask_SwayMon` (`:751`) / the shared affine tasks replaces it, and the monbg BG copy and displayed OAM trail that write by a few rows. The age gates are measured, not derived: Agility `state.age < 5`, Swords Dance `< 8` (its age-0 enemy shadow is now gated on `elevatedEnemyShadowSpecies`), Yawn `< 6`, Teeter Dance `< 9` (8 left 1,083 px), Pain Split `< 17`, Steel Wing `< 111`, Water Spout launch draw `< 13`; Heat Wave, Leer, Glare, Haze, Smokescreen, Sonic Boom, Cross Chop, Iron Defense, Acid Armor and the Dragon Dance / Rapid Spin monbg copies take the rest ungated. Sites: `renderSceneOn_AGILITY`, `_SWORDS_DANCE`, `_YAWN`, `_TEETER_DANCE`, `_PAIN_SPLIT`, `_HEAT_WAVE`, `_LEER`, `_GLARE`, `_HAZE`, `_DRAGON_DANCE`, `_RAPID_SPIN`, `_SMOKESCREEN`, `_ACID_ARMOR`, `_IRON_DEFENSE`, `_SONIC_BOOM`, `_CROSS_CHOP`, `_WATER_SPOUT` in `src/engine/battleScene.ts` (grep `liveOpponentAttackerRest`).
+- Metallic shine mask corner (Iron Tail, Metal Claw, Steel Wing, Poison Tail; Iron Defense likewise): the shine is cut from the attacker's drawn corner, so it must include the rest. This was the shared 38-frame residual (4 x 33 / 26 px bands, 1,282 px).
+- Leer: `AnimLeer` places the sprite at the attacker's `BATTLER_COORD_Y_PIC_OFFSET` minus 12 (`battle_anim_effects_3.c:1468-1473`), species dependent; `leerAtAge(age, side, attackerCenterY)` (`src/animation/leer.ts`) now takes it from the attacker's `animationCenter.y` (`sceneOnPresentation.ts`).
+- Wrap: `AnimTask_TranslateMonEllipticalRespectSide` (`battle_anim_mon_movement.c:410`) writes x2 absolutely, so the opponent attacker's rest is gone from state age 2 (`renderSceneOn_WRAP`, `attackerIdle`).
+- Bind: in the live field the body age already counts the two RunTasks rows, so the staged `age - 2` framebuffer lag drew the sway and the squeeze two rows late; lag is 0 for `liveField` (`renderSceneOn_BIND`). The best-shift analysis gave ROM sway(age) exactly at every sampled age.
+- Pursuit (RATTATA): no src change. `AnimTask_ShakeTargetBasedOnMovePowerOrDmg` amplitude is `clamp(gAnimMovePower / 12, 1, 16)` (`battle_anim_mon_movement.c:971`); the harness default `request.power` 0 gave amplitude 1, the ROM runs `gBattleMovePower` 40 (amplitude 3). The receipt carries `requestFields.power = 40`.
+
+**Numbers (frames bad / frames, px; before = the same ROM frames on the pre-rqa3 source `3ae9eca01`; after = 0 px, two fresh probes identical).**
+
+| case (opponent ONIX vs player ONIX unless noted) | window | before | after |
+|---|---|---|---|
+| Agility | 87 | 5 / 87, 5,455 px | 0 |
+| Swords Dance | 70 | 8 / 70, 8,899 px | 0 |
+| Yawn | 213 | 6 / 213, 6,546 px | 0 |
+| Teeter Dance | 169 | 9 / 169, 9,811 px | 0 |
+| Pain Split | 81 | 17 / 81, 18,157 px | 0 |
+| Heat Wave | 168 | 168 / 168, 180,286 px | 0 |
+| Leer | 70 | 70 / 70, 90,134 px | 0 |
+| Glare | 213 | 213 / 213, 231,309 px | 0 |
+| Haze | 202 | 202 / 202, 179,422 px | 0 |
+| Dragon Dance | 142 | 103 / 142, 109,679 px | 0 |
+| Acid Armor | 119 | 105 / 119, 87,010 px | 0 |
+| Iron Defense | 101 | 101 / 101, 109,067 px | 0 |
+| Iron Tail | 135 | 38 / 135, 1,282 px | 0 |
+| Metal Claw | 154 | 38 / 154, 1,282 px | 0 |
+| Steel Wing | 197 | 38 / 197, 1,282 px | 0 |
+| Poison Tail | 187 | 38 / 187, 1,282 px | 0 |
+| Water Spout | 278 | 1 / 278, 1,065 px | 0 |
+| Bind | 42 | 34 / 42, 65,264 px | 0 |
+| Wrap | 38 | 36 / 38, 38,714 px | 0 |
+| RATTATA Pursuit (power 40 staging) | 103 | 10 / 103, 7,100 px (power 0) | 0 |
+| Rapid Spin | 130 | 80 / 130, 50,704 px | 8 / 130, 172 px (open) |
+| Smokescreen | 125 | 125 / 125, 318,567 px | 75 / 125, 183,291 px (open) |
+| Sonic Boom | 52 | 52 / 52, 57,728 px | 28 / 52, 1,125 px (open) |
+| Cross Chop | 88 | 88 / 88, 97,796 px | 20 / 88, 1,788 px (open) |
+
+RATTATA scan (species 19, one probe each; its real Factory moves): Hyper Fang 0 / 107, Swagger 0 / 161, Quick Attack 0 / 33 were already exact; Pursuit above.
+
+**Open remainder.**
+- Rapid Spin: 8 frames (ages 41, 43, 45, 47, 114, 116, 118, 120), 172 px, rows 12-15 at the top of the monbg copy. A fixed row cutoff does not fit (the best cut is 12..16 per frame), so it is scanline-DMA vs task timing; not modelled. Elevation origin (`AnimTask_RapinSpinMonElevation`, y 40 vs 42) was ruled out.
+- Smokescreen (ONIX attacker, generic probe): ROM(age) = ours(age) for age <= 48 and ours(age + 1) for age >= 49 (one-frame skip; the probe window has 124 frames against the reducer's 125 rows). Cause unknown.
+- Sonic Boom: wave position exact (shift 0,0); 25 px per wave frame at the blended affine wave's edge. Re-snapshotting `nonObjTarget2` after the attacker made it worse.
+- Cross Chop: 20 frames (ages 11-26, 54-57), 1,788 px; the X-sign hand outlines at the target swap gray 82 / 206 (cause unknown).
+
+**Receipts / test.** 20 receipts `tools/compare/fixtures/rqa3-*.json` (per-age `romFrameSha256`, two fresh `evidenceSha256`, `rqa2ResidualBeforeFix`), scenarios `tools/integration/fixtures/rqa2/mechanic-*.json`, entries appended to `CASES` in `tests/animation/opponentIdleRestAttackerBodies.test.ts`. Nineteen fail on the pre-rqa3 source (the Pursuit receipt is a staging pin and passes either way).
+
+**Harness papercuts.** `rqa2Case.sh` hard-coded `.integration/evidence/rqa2` (now `EVROOT`); a scan writes its staging scenarios into the committed `tools/integration/fixtures/rqa2/`; the aligned offset differs per move (Iron Defense 1, Metal Claw 4, Poison Tail 7); `renderSceneOn_RAPID_SPIN` has no `liveField` parameter; the generic probe's window (Smokescreen 124 frames) differs from the dedicated probes.
