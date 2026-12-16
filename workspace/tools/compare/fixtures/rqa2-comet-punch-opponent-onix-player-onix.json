@@ -1,0 +1,90 @@
+{
+ "schema": "scene-on-portable-evidence/v1",
+ "oracleProfile": "battle-scene-on",
+ "scenario": "tools/integration/fixtures/rqa2/mechanic-comet-punch-opponent-onix-player-onix-body1.json",
+ "probe": "tools/compare/moveBodyProbe.py",
+ "probeArgs": [
+  "Move_COMET_PUNCH",
+  "Move_SONIC_BOOM",
+  "4"
+ ],
+ "pair": "ONIX (opponent-front) -> ONIX (player-back); all-COMET_PUNCH ONIX vs Splash ONIX (speed IV 0), level 50 IV31, body 1 (rqa2)",
+ "orientation": "opponent-to-player",
+ "move": "COMET_PUNCH",
+ "denseWindow": {
+  "startFrame": 86,
+  "endFrame": 122,
+  "frameCount": 37
+ },
+ "attacker": {
+  "species": "ONIX",
+  "geometry": {
+   "side": "opponent"
+  }
+ },
+ "target": {
+  "species": "ONIX",
+  "geometry": {
+   "side": "player"
+  }
+ },
+ "fieldProfile": {
+  "playerHp": 110,
+  "playerMaxHp": 110,
+  "opponentHp": 110,
+  "opponentMaxHp": 110,
+  "playerGender": "male",
+  "opponentGender": "male"
+ },
+ "evidenceSchema": "move-body-evidence/v1",
+ "evidenceSha256": "a987aa3ef071edc858289e70ee2ef39c9489b437121c7ab953d516c4bc35dddb",
+ "secondFreshEvidenceSha256": "a987aa3ef071edc858289e70ee2ef39c9489b437121c7ab953d516c4bc35dddb",
+ "acceptance": {
+  "status": "exact",
+  "framebufferMatching": 37
+ },
+ "romFrameSha256": [
+  "96e63049f296ade2cb235a3703acc57f52a9eeca3a0c357376e6e3ecf66a5ce2",
+  "96e63049f296ade2cb235a3703acc57f52a9eeca3a0c357376e6e3ecf66a5ce2",
+  "96e63049f296ade2cb235a3703acc57f52a9eeca3a0c357376e6e3ecf66a5ce2",
+  "96e63049f296ade2cb235a3703acc57f52a9eeca3a0c357376e6e3ecf66a5ce2",
+  "96e63049f296ade2cb235a3703acc57f52a9eeca3a0c357376e6e3ecf66a5ce2",
+  "96e63049f296ade2cb235a3703acc57f52a9eeca3a0c357376e6e3ecf66a5ce2",
+  "96e63049f296ade2cb235a3703acc57f52a9eeca3a0c357376e6e3ecf66a5ce2",
+  "96e63049f296ade2cb235a3703acc57f52a9eeca3a0c357376e6e3ecf66a5ce2",
+  "96e63049f296ade2cb235a3703acc57f52a9eeca3a0c357376e6e3ecf66a5ce2",
+  "96e63049f296ade2cb235a3703acc57f52a9eeca3a0c357376e6e3ecf66a5ce2",
+  "96e63049f296ade2cb235a3703acc57f52a9eeca3a0c357376e6e3ecf66a5ce2",
+  "1fb948f5e655ff940080f93f8a20c2091b1b1b04687e6d39cbfe62f5578abd19",
+  "1fb948f5e655ff940080f93f8a20c2091b1b1b04687e6d39cbfe62f5578abd19",
+  "bd0f079b50efbcefbff2f4073a64de6693e75be394776f01169decc9c58bcccd",
+  "bd0f079b50efbcefbff2f4073a64de6693e75be394776f01169decc9c58bcccd",
+  "1fb948f5e655ff940080f93f8a20c2091b1b1b04687e6d39cbfe62f5578abd19",
+  "1fb948f5e655ff940080f93f8a20c2091b1b1b04687e6d39cbfe62f5578abd19",
+  "bd0f079b50efbcefbff2f4073a64de6693e75be394776f01169decc9c58bcccd",
+  "bd0f079b50efbcefbff2f4073a64de6693e75be394776f01169decc9c58bcccd",
+  "1fb948f5e655ff940080f93f8a20c2091b1b1b04687e6d39cbfe62f5578abd19",
+  "5a2ac490e830c1c5b3e108ff2e0c8b4bcdba611e2d148a812e2bdac7ef9b63ea",
+  "96e63049f296ade2cb235a3703acc57f52a9eeca3a0c357376e6e3ecf66a5ce2",
+  "96e63049f296ade2cb235a3703acc57f52a9eeca3a0c357376e6e3ecf66a5ce2",
+  "96e63049f296ade2cb235a3703acc57f52a9eeca3a0c357376e6e3ecf66a5ce2",
+  "96e63049f296ade2cb235a3703acc57f52a9eeca3a0c357376e6e3ecf66a5ce2",
+  "96e63049f296ade2cb235a3703acc57f52a9eeca3a0c357376e6e3ecf66a5ce2",
+  "96e63049f296ade2cb235a3703acc57f52a9eeca3a0c357376e6e3ecf66a5ce2",
+  "96e63049f296ade2cb235a3703acc57f52a9eeca3a0c357376e6e3ecf66a5ce2",
+  "96e63049f296ade2cb235a3703acc57f52a9eeca3a0c357376e6e3ecf66a5ce2",
+  "96e63049f296ade2cb235a3703acc57f52a9eeca3a0c357376e6e3ecf66a5ce2",
+  "96e63049f296ade2cb235a3703acc57f52a9eeca3a0c357376e6e3ecf66a5ce2",
+  "96e63049f296ade2cb235a3703acc57f52a9eeca3a0c357376e6e3ecf66a5ce2",
+  "96e63049f296ade2cb235a3703acc57f52a9eeca3a0c357376e6e3ecf66a5ce2",
+  "96e63049f296ade2cb235a3703acc57f52a9eeca3a0c357376e6e3ecf66a5ce2",
+  "96e63049f296ade2cb235a3703acc57f52a9eeca3a0c357376e6e3ecf66a5ce2",
+  "96e63049f296ade2cb235a3703acc57f52a9eeca3a0c357376e6e3ecf66a5ce2",
+  "96e63049f296ade2cb235a3703acc57f52a9eeca3a0c357376e6e3ecf66a5ce2"
+ ],
+ "rqa2ResidualBeforeFix": {
+  "framesDiff": "37 / 37",
+  "px": 40367,
+  "note": "opponent ONIX attacker holds its front-idle rest x2=+1 until the body's first absolute x2 write (rqa2)"
+ }
+}

@@ -16216,8 +16216,8 @@ function renderSceneOn_WATER_SPOUT(fb: Uint8Array, state: SceneOnMovePresentatio
         } else {
           drawSpriteSheet(
             fb, tilesFor(attackerArt, view.attacker.geometry.side), attackerArt.palette,
-            view.attacker.geometry.spriteCorner.x + taskOamDisplayed.launchBattler.x2,
-            view.attacker.geometry.spriteCorner.y + taskOamDisplayed.launchBattler.y2,
+            view.attacker.geometry.spriteCorner.x + taskOamDisplayed.launchBattler.x2 + liveOpponentAttackerRest(liveField && state.age < 13, view.attacker).x2,
+            view.attacker.geometry.spriteCorner.y + taskOamDisplayed.launchBattler.y2 + liveOpponentAttackerRest(liveField && state.age < 13, view.attacker).y2,
           );
         }
       },
@@ -20259,8 +20259,8 @@ function renderSceneOn_SECRET_POWER(fb: Uint8Array, state: SceneOnMovePresentati
       fb,
       teddiursa.tileset,
       teddiursa.palette,
-      view.attacker.geometry.spriteCorner.x + displayedAttacker.x2,
-      view.attacker.geometry.spriteCorner.y + displayedAttacker.y2,
+      view.attacker.geometry.spriteCorner.x + displayedAttacker.x2 + liveOpponentAttackerRest(liveField && state.age < 8, view.attacker).x2,
+      view.attacker.geometry.spriteCorner.y + displayedAttacker.y2 + liveOpponentAttackerRest(liveField && state.age < 8, view.attacker).y2,
     );
     const drawTarget = () => drawSpriteSheet(
       fb,
@@ -20405,8 +20405,8 @@ function renderSceneOn_SLAM(fb: Uint8Array, state: SceneOnMovePresentationState,
       fb,
       lickitung.tileset,
       lickitung.palette,
-      view.attacker.geometry.spriteCorner.x + displayed.attackerOffset.x2,
-      view.attacker.geometry.spriteCorner.y + displayed.attackerOffset.y2,
+      view.attacker.geometry.spriteCorner.x + displayed.attackerOffset.x2 + liveOpponentAttackerRest(liveField && state.age < 11, view.attacker).x2,
+      view.attacker.geometry.spriteCorner.y + displayed.attackerOffset.y2 + liveOpponentAttackerRest(liveField && state.age < 11, view.attacker).y2,
     );
     const drawTarget = () => drawSpriteSheet(
       fb,
@@ -20574,8 +20574,8 @@ function renderSceneOn_WHIRLWIND(fb: Uint8Array, state: SceneOnMovePresentationS
       fb,
       butterfree.tileset,
       butterfree.palette,
-      view.attacker.geometry.spriteCorner.x,
-      view.attacker.geometry.spriteCorner.y,
+      view.attacker.geometry.spriteCorner.x + liveOpponentAttackerRest(liveField, view.attacker).x2,
+      view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, view.attacker).y2,
     );
     const drawOnix = (): void => drawSpriteSheet(
       fb,
@@ -20713,8 +20713,8 @@ function renderSceneOn_BLOCK(fb: Uint8Array, state: SceneOnMovePresentationState
       fb,
       sudowoodo.tileset,
       sudowoodo.palette,
-      view.attacker.geometry.spriteCorner.x,
-      view.attacker.geometry.spriteCorner.y,
+      view.attacker.geometry.spriteCorner.x + liveOpponentAttackerRest(liveField, view.attacker).x2,
+      view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, view.attacker).y2,
     );
     const drawTarget = () => drawSpriteSheet(
       fb,
@@ -21119,8 +21119,8 @@ function renderSceneOn_SUBMISSION(fb: Uint8Array, state: SceneOnMovePresentation
       fb,
       poliwrath.tileset,
       poliwrath.palette,
-      view.attacker.geometry.spriteCorner.x + displayedAttackerTranslation.attackerOffset.x2,
-      view.attacker.geometry.spriteCorner.y + displayedAttackerTranslation.attackerOffset.y2,
+      view.attacker.geometry.spriteCorner.x + displayedAttackerTranslation.attackerOffset.x2 + liveOpponentAttackerRest(liveField && state.age < 8, view.attacker).x2,
+      view.attacker.geometry.spriteCorner.y + displayedAttackerTranslation.attackerOffset.y2 + liveOpponentAttackerRest(liveField && state.age < 8, view.attacker).y2,
     );
     const drawTarget = (): void => drawSpriteSheet(
       fb,
@@ -22238,14 +22238,14 @@ function renderSceneOn_TAIL_WHIP(fb: Uint8Array, state: SceneOnMovePresentationS
       );
       drawSpriteSheet(
         fb, ponyta.tileset, ponyta.palette,
-        view.attacker.geometry.spriteCorner.x + displayed.attackerX2,
-        view.attacker.geometry.spriteCorner.y + displayed.attackerY2,
+        view.attacker.geometry.spriteCorner.x + displayed.attackerX2 + liveOpponentAttackerRest(liveField && state.age < 2, view.attacker).x2,
+        view.attacker.geometry.spriteCorner.y + displayed.attackerY2 + liveOpponentAttackerRest(liveField && state.age < 2, view.attacker).y2,
       );
     } else {
       drawSpriteSheet(
         fb, ponyta.tileset, ponyta.palette,
-        view.attacker.geometry.spriteCorner.x + displayed.attackerX2,
-        view.attacker.geometry.spriteCorner.y + displayed.attackerY2,
+        view.attacker.geometry.spriteCorner.x + displayed.attackerX2 + liveOpponentAttackerRest(liveField && state.age < 2, view.attacker).x2,
+        view.attacker.geometry.spriteCorner.y + displayed.attackerY2 + liveOpponentAttackerRest(liveField && state.age < 2, view.attacker).y2,
       );
       drawSpriteSheet(
         fb, onix.tileset, onix.palette,
@@ -23036,8 +23036,8 @@ function renderSceneOn_REVERSAL(fb: Uint8Array, state: SceneOnMovePresentationSt
       fb,
       vigoroth.tileset,
       battlerPalette(vigoroth.palette),
-      view.attacker.geometry.spriteCorner.x + displayed.attackerX2,
-      view.attacker.geometry.spriteCorner.y,
+      view.attacker.geometry.spriteCorner.x + displayed.attackerX2 + liveOpponentAttackerRest(liveField, view.attacker).x2,
+      view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, view.attacker).y2,
     );
     const drawDelcatty = () => drawSpriteSheet(
       fb,
@@ -23493,8 +23493,8 @@ function renderSceneOn_MUD_SHOT(fb: Uint8Array, state: SceneOnMovePresentationSt
       fb,
       krabby.tileset,
       krabby.palette,
-      view.attacker.geometry.spriteCorner.x + attackerHardwareOffset.x2,
-      view.attacker.geometry.spriteCorner.y + attackerHardwareOffset.y2,
+      view.attacker.geometry.spriteCorner.x + attackerHardwareOffset.x2 + liveOpponentAttackerRest(liveField && state.age < 8, view.attacker).x2,
+      view.attacker.geometry.spriteCorner.y + attackerHardwareOffset.y2 + liveOpponentAttackerRest(liveField && state.age < 8, view.attacker).y2,
     );
     const drawOnix = () => drawSpriteSheet(
       fb,
@@ -23653,8 +23653,8 @@ function renderSceneOn_HYDRO_PUMP(fb: Uint8Array, state: SceneOnMovePresentation
       fb,
       masquerain.tileset,
       masquerain.palette,
-      view.attacker.geometry.spriteCorner.x + attackerHardwareOffset.x2,
-      view.attacker.geometry.spriteCorner.y + attackerHardwareOffset.y2,
+      view.attacker.geometry.spriteCorner.x + attackerHardwareOffset.x2 + liveOpponentAttackerRest(liveField && state.age < 11, view.attacker).x2,
+      view.attacker.geometry.spriteCorner.y + attackerHardwareOffset.y2 + liveOpponentAttackerRest(liveField && state.age < 11, view.attacker).y2,
     );
     const particles = [
       ...displayed.orbs.map((orb) => ({ kind: "orb" as const, item: orb })),
@@ -24185,8 +24185,8 @@ function renderSceneOn_BUBBLE_BEAM(fb: Uint8Array, state: SceneOnMovePresentatio
       fb,
       surskit.tileset,
       surskit.palette,
-      view.attacker.geometry.spriteCorner.x,
-      view.attacker.geometry.spriteCorner.y,
+      view.attacker.geometry.spriteCorner.x + liveOpponentAttackerRest(liveField, view.attacker).x2,
+      view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, view.attacker).y2,
     );
     const drawOnix = () => drawSpriteSheet(
       fb,
@@ -24486,8 +24486,8 @@ function renderSceneOn_LEAF_BLADE(fb: Uint8Array, state: SceneOnMovePresentation
       fb,
       sceptile.tileset,
       sceptile.palette,
-      view.attacker.geometry.spriteCorner.x,
-      view.attacker.geometry.spriteCorner.y,
+      view.attacker.geometry.spriteCorner.x + liveOpponentAttackerRest(liveField, view.attacker).x2,
+      view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, view.attacker).y2,
     );
     const drawOnix = () => drawSpriteSheet(
       fb,
@@ -30463,8 +30463,8 @@ function renderSceneOn_PIN_MISSILE(fb: Uint8Array, state: SceneOnMovePresentatio
       fb,
       qwilfish.tileset,
       qwilfish.palette,
-      view.attacker.geometry.spriteCorner.x,
-      view.attacker.geometry.spriteCorner.y,
+      view.attacker.geometry.spriteCorner.x + liveOpponentAttackerRest(liveField, view.attacker).x2,
+      view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, view.attacker).y2,
     );
     for (const sprite of effects) {
       if (sprite.kind !== "missile" || !missileAlive(sprite)) continue;
@@ -31436,14 +31436,14 @@ function renderSceneOn_NIGHT_SHADE(fb: Uint8Array, state: SceneOnMovePresentatio
     const drawAttacker = () => {
       drawSpriteSheet(
         fb, attacker.tileset, attacker.palette,
-        view.attacker.geometry.spriteCorner.x,
-        view.attacker.geometry.spriteCorner.y,
+        view.attacker.geometry.spriteCorner.x + liveOpponentAttackerRest(liveField, view.attacker).x2,
+        view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, view.attacker).y2,
       );
       if (view.age === 183) {
         drawSpriteSheetAffineStretch(
           fb, attacker.tileset, attacker.palette,
-          view.attacker.geometry.spriteCorner.x,
-          view.attacker.geometry.spriteCorner.y,
+          view.attacker.geometry.spriteCorner.x + liveOpponentAttackerRest(liveField, view.attacker).x2,
+          view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, view.attacker).y2,
           view.cloneMatrix, view.cloneMatrix, 0,
           { r: 0, g: 0, b: 0 }, 0, true,
         );
@@ -31453,8 +31453,8 @@ function renderSceneOn_NIGHT_SHADE(fb: Uint8Array, state: SceneOnMovePresentatio
           || view.cloneAlpha.eva === 0) return;
       drawSpriteSheetAffineStretchBlendedOverFb(
         fb, attacker.tileset, attacker.palette,
-        view.attacker.geometry.spriteCorner.x,
-        view.attacker.geometry.spriteCorner.y,
+        view.attacker.geometry.spriteCorner.x + liveOpponentAttackerRest(liveField, view.attacker).x2,
+        view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, view.attacker).y2,
         view.cloneMatrix, view.cloneMatrix,
         view.cloneAlpha.eva, view.cloneAlpha.evb,
         true, "live",
@@ -32985,8 +32985,8 @@ function renderSceneOn_GROWTH(fb: Uint8Array, state: SceneOnMovePresentationStat
       fb,
       attackerSprite.tileset,
       attackerSprite.palette,
-      view.attacker.geometry.spriteCorner.x,
-      view.attacker.geometry.spriteCorner.y,
+      view.attacker.geometry.spriteCorner.x + liveOpponentAttackerRest(liveField, view.attacker).x2,
+      view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, view.attacker).y2,
       view.attackerScale.xScale,
       view.attackerScale.yScale,
       0,
@@ -33233,8 +33233,8 @@ function renderSceneOn_POISON_TAIL(fb: Uint8Array, state: SceneOnMovePresentatio
       fb,
       seviperSprite.tileset,
       attackerPalette,
-      view.attacker.geometry.spriteCorner.x + displayed.attackerX2,
-      view.attacker.geometry.spriteCorner.y,
+      view.attacker.geometry.spriteCorner.x + displayed.attackerX2 + liveOpponentAttackerRest(liveField, view.attacker).x2,
+      view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, view.attacker).y2,
     );
     if (state.age >= 2 && displayed.metallic.metalBgLoaded) {
       drawMetallicShineMasked(
@@ -33396,8 +33396,8 @@ function renderSceneOn_IRON_TAIL(fb: Uint8Array, state: SceneOnMovePresentationS
       fb,
       attackerSprite.tileset,
       attackerPalette,
-      view.attacker.geometry.spriteCorner.x + displayed.attackerX2,
-      view.attacker.geometry.spriteCorner.y,
+      view.attacker.geometry.spriteCorner.x + displayed.attackerX2 + liveOpponentAttackerRest(liveField, view.attacker).x2,
+      view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, view.attacker).y2,
     );
     if (displayed.metallic.metalBgLoaded) {
       drawMetallicShineMasked(
@@ -33553,8 +33553,8 @@ function renderSceneOn_STEEL_WING(fb: Uint8Array, state: SceneOnMovePresentation
       state.age >= 2 && !metallicInitializerDisplay
         && displayed.metallic.attackerGrayscale
         ? grayscalePalette(attackerSprite.palette) : attackerSprite.palette,
-      view.attacker.geometry.spriteCorner.x + displayed.attackerX2,
-      view.attacker.geometry.spriteCorner.y + displayed.attackerY2,
+      view.attacker.geometry.spriteCorner.x + displayed.attackerX2 + liveOpponentAttackerRest(liveField && state.age < 111, view.attacker).x2,
+      view.attacker.geometry.spriteCorner.y + displayed.attackerY2 + liveOpponentAttackerRest(liveField && state.age < 111, view.attacker).y2,
     );
     if (state.age >= 2 && !metallicInitializerDisplay
       && displayed.metallic.metalBgLoaded) {
@@ -34478,8 +34478,8 @@ function renderSceneOn_HI_JUMP_KICK(fb: Uint8Array, state: SceneOnMovePresentati
       fb,
       attacker.tileset,
       attacker.palette,
-      view.attacker.geometry.spriteCorner.x + displayed.attackerOffset.x2,
-      view.attacker.geometry.spriteCorner.y + displayed.attackerOffset.y2,
+      view.attacker.geometry.spriteCorner.x + displayed.attackerOffset.x2 + liveOpponentAttackerRest(liveField && state.age < 10, view.attacker).x2,
+      view.attacker.geometry.spriteCorner.y + displayed.attackerOffset.y2 + liveOpponentAttackerRest(liveField && state.age < 10, view.attacker).y2,
     );
     if (displayed.foot) {
       const foot = displayed.foot;
@@ -34604,8 +34604,8 @@ function renderSceneOn_ROLLING_KICK(fb: Uint8Array, state: SceneOnMovePresentati
       fb,
       hitmonlee.tileset,
       hitmonlee.palette,
-      view.attacker.geometry.spriteCorner.x + attackerDisplayed.attackerOffset.x2,
-      view.attacker.geometry.spriteCorner.y + attackerDisplayed.attackerOffset.y2,
+      view.attacker.geometry.spriteCorner.x + attackerDisplayed.attackerOffset.x2 + liveOpponentAttackerRest(liveField && state.age < 11, view.attacker).x2,
+      view.attacker.geometry.spriteCorner.y + attackerDisplayed.attackerOffset.y2 + liveOpponentAttackerRest(liveField && state.age < 11, view.attacker).y2,
     );
     if (priorDisplayed.slidingFoot) {
       drawSpriteSheet(
@@ -34731,8 +34731,8 @@ function renderSceneOn_LOW_KICK(fb: Uint8Array, state: SceneOnMovePresentationSt
       fb,
       machoke.tileset,
       machoke.palette,
-      view.attacker.geometry.spriteCorner.x + displayed.attackerOffset.x2,
-      view.attacker.geometry.spriteCorner.y + displayed.attackerOffset.y2,
+      view.attacker.geometry.spriteCorner.x + displayed.attackerOffset.x2 + liveOpponentAttackerRest(liveField && state.age < 8, view.attacker).x2,
+      view.attacker.geometry.spriteCorner.y + displayed.attackerOffset.y2 + liveOpponentAttackerRest(liveField && state.age < 8, view.attacker).y2,
     );
     if (displayed.slidingFoot) {
       drawSpriteSheet(
@@ -35262,8 +35262,8 @@ function renderSceneOn_VICE_GRIP(fb: Uint8Array, state: SceneOnMovePresentationS
       : 0;
     const drawAttacker = () => drawSpriteSheet(
       fb, crawdaunt.tileset, crawdaunt.palette,
-      view.attacker.geometry.spriteCorner.x,
-      view.attacker.geometry.spriteCorner.y,
+      view.attacker.geometry.spriteCorner.x + liveOpponentAttackerRest(liveField, view.attacker).x2,
+      view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, view.attacker).y2,
     );
     const drawTarget = () => drawSpriteSheet(
       fb, onix.tileset, onix.palette,
@@ -35573,8 +35573,8 @@ function renderSceneOn_SCARY_FACE(fb: Uint8Array, state: SceneOnMovePresentation
       slot: playerToOpponent ? 6 : 8,
       draw: () => drawSpriteSheet(
         fb, rhyhorn.tileset, attackerPalette,
-        view.attacker.geometry.spriteCorner.x,
-        view.attacker.geometry.spriteCorner.y,
+        view.attacker.geometry.spriteCorner.x + liveOpponentAttackerRest(liveField, view.attacker).x2,
+        view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, view.attacker).y2,
       ),
     }, {
       priority: 2,
@@ -36817,8 +36817,8 @@ function renderSceneOn_HEAL_BELL(fb: Uint8Array, state: SceneOnMovePresentationS
       fb,
       chimecho.tileset,
       attackerPalette,
-      view.attacker.geometry.spriteCorner.x,
-      view.attacker.geometry.spriteCorner.y,
+      view.attacker.geometry.spriteCorner.x + liveOpponentAttackerRest(liveField, view.attacker).x2,
+      view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, view.attacker).y2,
     );
     // Chimecho is elevated. SpriteCB_EnemyShadow observes the newly active
     // script after the first BuildOamBuffer pass, leaving its pre-animation
@@ -37476,8 +37476,8 @@ function renderSceneOn_SWEET_KISS(fb: Uint8Array, state: SceneOnMovePresentation
       fb,
       luvdisc.tileset,
       luvdisc.palette,
-      view.attacker.geometry.spriteCorner.x,
-      view.attacker.geometry.spriteCorner.y,
+      view.attacker.geometry.spriteCorner.x + liveOpponentAttackerRest(liveField, view.attacker).x2,
+      view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, view.attacker).y2,
     );
     const drawTarget = () => drawSpriteSheet(
       fb,
@@ -40455,8 +40455,8 @@ function renderSceneOn_PSYBEAM(fb: Uint8Array, state: SceneOnMovePresentationSta
       fb,
       spinda.tileset,
       spinda.palette,
-      view.attacker.geometry.spriteCorner.x,
-      view.attacker.geometry.spriteCorner.y,
+      view.attacker.geometry.spriteCorner.x + liveOpponentAttackerRest(liveField, view.attacker).x2,
+      view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, view.attacker).y2,
     );
     const drawTarget = () => drawSpriteSheet(
       fb,
@@ -40586,8 +40586,8 @@ function renderSceneOn_HOWL(fb: Uint8Array, state: SceneOnMovePresentationState,
           fb,
           loudred.tileset,
           loudred.palette,
-          view.attacker.geometry.spriteCorner.x,
-          view.attacker.geometry.spriteCorner.y,
+          view.attacker.geometry.spriteCorner.x + liveOpponentAttackerRest(liveField && state.age < 6, view.attacker).x2,
+          view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField && state.age < 6, view.attacker).y2,
           affineDisplayed.attackerTransform.matrix.a,
           affineDisplayed.attackerTransform.matrix.d,
           affineDisplayed.attackerTransform.y2,
@@ -40601,8 +40601,8 @@ function renderSceneOn_HOWL(fb: Uint8Array, state: SceneOnMovePresentationState,
           fb,
           loudred.tileset,
           loudred.palette,
-          view.attacker.geometry.spriteCorner.x,
-          view.attacker.geometry.spriteCorner.y,
+          view.attacker.geometry.spriteCorner.x + liveOpponentAttackerRest(liveField && state.age < 6, view.attacker).x2,
+          view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField && state.age < 6, view.attacker).y2,
         );
       }
     };
@@ -40863,15 +40863,15 @@ function renderSceneOn_ROAR(fb: Uint8Array, state: SceneOnMovePresentationState,
           fb,
           houndour.tileset,
           houndour.palette,
-          view.attacker.geometry.spriteCorner.x,
-          view.attacker.geometry.spriteCorner.y,
+          view.attacker.geometry.spriteCorner.x + liveOpponentAttackerRest(liveField, view.attacker).x2,
+          view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, view.attacker).y2,
         );
         drawSpriteSheetAffineStretchBlendedOverFb(
           fb,
           houndour.tileset,
           houndour.palette,
-          view.attacker.geometry.spriteCorner.x,
-          view.attacker.geometry.spriteCorner.y,
+          view.attacker.geometry.spriteCorner.x + liveOpponentAttackerRest(liveField, view.attacker).x2,
+          view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, view.attacker).y2,
           affineDisplayed.attackerTransform.matrix.a,
           affineDisplayed.attackerTransform.matrix.d,
           8,
@@ -40884,8 +40884,8 @@ function renderSceneOn_ROAR(fb: Uint8Array, state: SceneOnMovePresentationState,
           fb,
           houndour.tileset,
           houndour.palette,
-          view.attacker.geometry.spriteCorner.x,
-          view.attacker.geometry.spriteCorner.y,
+          view.attacker.geometry.spriteCorner.x + liveOpponentAttackerRest(liveField, view.attacker).x2,
+          view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, view.attacker).y2,
         );
       }
     };
@@ -41011,8 +41011,8 @@ function renderSceneOn_NEEDLE_ARM(fb: Uint8Array, state: SceneOnMovePresentation
       fb,
       cacnea.tileset,
       cacnea.palette,
-      view.attacker.geometry.spriteCorner.x,
-      view.attacker.geometry.spriteCorner.y,
+      view.attacker.geometry.spriteCorner.x + liveOpponentAttackerRest(liveField, view.attacker).x2,
+      view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, view.attacker).y2,
     );
     const priorSpikeY = new Map(
       sceneOnNeedleArmView({ ...needleState, age: needleState.age - 2 }).spikes
@@ -41164,8 +41164,8 @@ function renderSceneOn_TICKLE(fb: Uint8Array, state: SceneOnMovePresentationStat
       slot: playerToOpponent ? 6 : 8,
       draw: () => drawSpriteSheet(
         fb, omanyte.tileset, attackerPalette,
-        view.attacker.geometry.spriteCorner.x + displayedBattlers.attackerX2,
-        view.attacker.geometry.spriteCorner.y,
+        view.attacker.geometry.spriteCorner.x + displayedBattlers.attackerX2 + liveOpponentAttackerRest(liveField && state.age < 95, view.attacker).x2,
+        view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField && state.age < 95, view.attacker).y2,
       ),
     }, {
       priority: 2,
@@ -43164,8 +43164,8 @@ function renderSceneOn_TORMENT(fb: Uint8Array, state: SceneOnMovePresentationSta
         fb,
         murkrow.tileset,
         murkrow.palette,
-        view.attacker.geometry.spriteCorner.x,
-        view.attacker.geometry.spriteCorner.y,
+        view.attacker.geometry.spriteCorner.x + liveOpponentAttackerRest(liveField, view.attacker).x2,
+        view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, view.attacker).y2,
         scale.x,
         scale.y,
         affineDisplayed.attackerY2,
@@ -43758,8 +43758,8 @@ function renderSceneOn_ACID(fb: Uint8Array, state: SceneOnMovePresentationState,
         fb,
         ekansSprite.tileset,
         ekansSprite.palette,
-        view.attacker.geometry.spriteCorner.x,
-        view.attacker.geometry.spriteCorner.y,
+        view.attacker.geometry.spriteCorner.x + liveOpponentAttackerRest(liveField, view.attacker).x2,
+        view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, view.attacker).y2,
       );
     }
     for (const sprite of displayed.sprites) {
@@ -43790,8 +43790,8 @@ function renderSceneOn_ACID(fb: Uint8Array, state: SceneOnMovePresentationState,
         fb,
         ekansSprite.tileset,
         ekansSprite.palette,
-        view.attacker.geometry.spriteCorner.x,
-        view.attacker.geometry.spriteCorner.y,
+        view.attacker.geometry.spriteCorner.x + liveOpponentAttackerRest(liveField, view.attacker).x2,
+        view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, view.attacker).y2,
       );
     }
     const opponentSpecies = playerToOpponent ? "ONIX" : "EKANS";
@@ -43938,8 +43938,8 @@ function renderSceneOn_WATER_GUN(fb: Uint8Array, state: SceneOnMovePresentationS
         fb,
         horseaSprite.tileset,
         horseaSprite.palette,
-        view.attacker.geometry.spriteCorner.x,
-        view.attacker.geometry.spriteCorner.y,
+        view.attacker.geometry.spriteCorner.x + liveOpponentAttackerRest(liveField, view.attacker).x2,
+        view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, view.attacker).y2,
       );
       drawSpriteSheet(
         fb,
@@ -43953,8 +43953,8 @@ function renderSceneOn_WATER_GUN(fb: Uint8Array, state: SceneOnMovePresentationS
         fb,
         horseaSprite.tileset,
         horseaSprite.palette,
-        view.attacker.geometry.spriteCorner.x,
-        view.attacker.geometry.spriteCorner.y,
+        view.attacker.geometry.spriteCorner.x + liveOpponentAttackerRest(liveField, view.attacker).x2,
+        view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, view.attacker).y2,
       );
       drawSpriteSheet(
         fb,
@@ -44228,8 +44228,8 @@ function renderSceneOn_METAL_SOUND(fb: Uint8Array, state: SceneOnMovePresentatio
       fb,
       attackerSprite.tileset,
       attackerSprite.palette,
-      view.attacker.geometry.spriteCorner.x + displayedAttackerOffset.x2,
-      view.attacker.geometry.spriteCorner.y + displayedAttackerOffset.y2,
+      view.attacker.geometry.spriteCorner.x + displayedAttackerOffset.x2 + liveOpponentAttackerRest(liveField && state.age < 8, view.attacker).x2,
+      view.attacker.geometry.spriteCorner.y + displayedAttackerOffset.y2 + liveOpponentAttackerRest(liveField && state.age < 8, view.attacker).y2,
     );
     // monbg ANIM_DEF_PARTNER moves the target beneath the live attacker and
     // the affine wave OBJs. OAM sort then puts the player-back attacker ahead
@@ -44938,8 +44938,8 @@ function renderSceneOn_FLASH(fb: Uint8Array, state: SceneOnMovePresentationState
       fb,
       attackerSprite.tileset,
       blendPaletteToward(attackerSprite.palette, black, coeff),
-      view.attacker.geometry.spriteCorner.x,
-      view.attacker.geometry.spriteCorner.y,
+      view.attacker.geometry.spriteCorner.x + liveOpponentAttackerRest(liveField, view.attacker).x2,
+      view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, view.attacker).y2,
     );
     if (!liveField) {
     const opponentSpecies = playerToOpponent ? "ONIX" : "MAREEP";
@@ -45477,8 +45477,8 @@ function renderSceneOn_CALM_MIND(fb: Uint8Array, state: SceneOnMovePresentationS
       fb,
       attackerSprite.tileset,
       attackerSprite.palette,
-      view.attacker.geometry.spriteCorner.x,
-      view.attacker.geometry.spriteCorner.y,
+      view.attacker.geometry.spriteCorner.x + liveOpponentAttackerRest(liveField, view.attacker).x2,
+      view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, view.attacker).y2,
     );
     // Same-subpriority source order: older rings win OAM order and are drawn
     // last among rings.
@@ -46999,8 +46999,8 @@ function renderSceneOn_ABSORB(fb: Uint8Array, state: SceneOnMovePresentationStat
       fb,
       lombre.tileset,
       lombre.palette,
-      view.attacker.geometry.spriteCorner.x,
-      view.attacker.geometry.spriteCorner.y,
+      view.attacker.geometry.spriteCorner.x + liveOpponentAttackerRest(liveField, view.attacker).x2,
+      view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, view.attacker).y2,
     );
 
     const orbTileset: Tileset = {
@@ -47176,8 +47176,8 @@ function renderSceneOn_MEGA_DRAIN(fb: Uint8Array, state: SceneOnMovePresentation
       fb,
       attacker.tileset,
       attacker.palette,
-      view.attacker.geometry.spriteCorner.x,
-      view.attacker.geometry.spriteCorner.y,
+      view.attacker.geometry.spriteCorner.x + liveOpponentAttackerRest(liveField, view.attacker).x2,
+      view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, view.attacker).y2,
     );
     // SpriteCB_EnemyShadow first observes gAnimScriptActive after this source
     // row's OAM transfer.  The opponent's elevated battler shadow is therefore
@@ -47361,8 +47361,8 @@ function renderSceneOn_GIGA_DRAIN(fb: Uint8Array, state: SceneOnMovePresentation
       fb,
       roselia.tileset,
       roselia.palette,
-      view.attacker.geometry.spriteCorner.x,
-      view.attacker.geometry.spriteCorner.y,
+      view.attacker.geometry.spriteCorner.x + liveOpponentAttackerRest(liveField, view.attacker).x2,
+      view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, view.attacker).y2,
     );
     const orbTileset: Tileset = {
       columns: 2,
@@ -50596,8 +50596,8 @@ function renderSceneOn_FLAME_WHEEL(fb: Uint8Array, state: SceneOnMovePresentatio
     );
     const drawAttacker = () => drawSpriteSheet(
       fb, quilava.tileset, quilava.palette,
-      view.attacker.geometry.spriteCorner.x + displayed.attackerOffset.x2,
-      view.attacker.geometry.spriteCorner.y + displayed.attackerOffset.y2,
+      view.attacker.geometry.spriteCorner.x + displayed.attackerOffset.x2 + liveOpponentAttackerRest(liveField && state.age < 114, view.attacker).x2,
+      view.attacker.geometry.spriteCorner.y + displayed.attackerOffset.y2 + liveOpponentAttackerRest(liveField && state.age < 114, view.attacker).y2,
     );
     const drawEffects = () => {
       for (const sprite of displayed.sprites) {
@@ -50720,8 +50720,8 @@ function renderSceneOn_BLAZE_KICK(fb: Uint8Array, state: SceneOnMovePresentation
         fb,
         attackerSprite.tileset,
         attackerSprite.palette,
-        view.attacker.geometry.spriteCorner.x,
-        view.attacker.geometry.spriteCorner.y,
+        view.attacker.geometry.spriteCorner.x + liveOpponentAttackerRest(liveField, view.attacker).x2,
+        view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, view.attacker).y2,
         256,
         256,
         0,
@@ -52384,16 +52384,16 @@ function renderSceneOn_ROCK_THROW(fb: Uint8Array, state: SceneOnMovePresentation
         fb,
         attackerSprite.tileset,
         attackerSprite.palette,
-        attacker.geometry.spriteCorner.x,
-        attacker.geometry.spriteCorner.y,
+        attacker.geometry.spriteCorner.x + liveOpponentAttackerRest(liveField, attacker).x2,
+        attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, attacker).y2,
       );
     } else {
       drawSpriteSheet(
         fb,
         attackerSprite.tileset,
         attackerSprite.palette,
-        attacker.geometry.spriteCorner.x,
-        attacker.geometry.spriteCorner.y,
+        attacker.geometry.spriteCorner.x + liveOpponentAttackerRest(liveField, attacker).x2,
+        attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, attacker).y2,
       );
       drawSpriteSheet(
         fb,
@@ -53556,8 +53556,8 @@ function renderSceneOn_EMBER(fb: Uint8Array, state: SceneOnMovePresentationState
       fb,
       attackerSprite.tileset,
       attackerSprite.palette,
-      view.attacker.geometry.spriteCorner.x,
-      view.attacker.geometry.spriteCorner.y,
+      view.attacker.geometry.spriteCorner.x + liveOpponentAttackerRest(liveField, view.attacker).x2,
+      view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, view.attacker).y2,
     );
     if (embersInFrontOfAttacker) drawEmberSprites();
     if (liveField) return;
@@ -54518,8 +54518,8 @@ function renderSceneOn_FIRE_SPIN(fb: Uint8Array, state: SceneOnMovePresentationS
       fb,
       attackerSprite.tileset,
       attackerSprite.palette,
-      view.attacker.geometry.spriteCorner.x,
-      view.attacker.geometry.spriteCorner.y,
+      view.attacker.geometry.spriteCorner.x + liveOpponentAttackerRest(liveField, view.attacker).x2,
+      view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, view.attacker).y2,
     );
     // `createsprite ..., ANIM_TARGET, 2` assigns target-subpriority -2.
     // Equal-subpriority vortices sort by descending OAM Y, so draw their
@@ -54646,8 +54646,8 @@ function renderSceneOn_METAL_CLAW(fb: Uint8Array, state: SceneOnMovePresentation
       state.age >= 2 && displayed.metallic.attackerGrayscale
         ? grayscalePalette(attackerSprite.palette)
         : attackerSprite.palette,
-      view.attacker.geometry.spriteCorner.x + displayed.attackerOffset.x2,
-      view.attacker.geometry.spriteCorner.y + displayed.attackerOffset.y2,
+      view.attacker.geometry.spriteCorner.x + displayed.attackerOffset.x2 + liveOpponentAttackerRest(liveField, view.attacker).x2,
+      view.attacker.geometry.spriteCorner.y + displayed.attackerOffset.y2 + liveOpponentAttackerRest(liveField, view.attacker).y2,
     );
     const drawTarget = () => drawSpriteSheet(
       fb,
@@ -55309,8 +55309,8 @@ function renderSceneOn_LICK(fb: Uint8Array, state: SceneOnMovePresentationState,
       fb,
       lickitung.tileset,
       lickitung.palette,
-      view.attacker.geometry.spriteCorner.x,
-      view.attacker.geometry.spriteCorner.y,
+      view.attacker.geometry.spriteCorner.x + liveOpponentAttackerRest(liveField, view.attacker).x2,
+      view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, view.attacker).y2,
     );
     const profile = state.config.fieldProfile;
     drawSendOutHealthbox(
@@ -55877,8 +55877,8 @@ function renderSceneOn_COMET_PUNCH(fb: Uint8Array, state: SceneOnMovePresentatio
       fb,
       ledian.tileset,
       ledian.palette,
-      view.attacker.geometry.spriteCorner.x,
-      view.attacker.geometry.spriteCorner.y,
+      view.attacker.geometry.spriteCorner.x + liveOpponentAttackerRest(liveField, view.attacker).x2,
+      view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, view.attacker).y2,
     );
     if (displayed.hitsplat) {
       drawSpriteSheetAffineRotateBlendedOverFb(
@@ -57787,8 +57787,8 @@ function renderSceneOn_VINE_WHIP(fb: Uint8Array, state: SceneOnMovePresentationS
     );
     drawSpriteSheet(
       fb, attackerArt.tileset, attackerArt.palette,
-      view.attacker.geometry.spriteCorner.x + displayed.attackerX2,
-      view.attacker.geometry.spriteCorner.y,
+      view.attacker.geometry.spriteCorner.x + displayed.attackerX2 + liveOpponentAttackerRest(liveField, view.attacker).x2,
+      view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, view.attacker).y2,
     );
     if (view.whip) {
       (view.whip.hFlip ? drawSpriteSheetHFlip : drawSpriteSheet)(
@@ -57825,15 +57825,15 @@ function renderSceneOn_ARM_THRUST(fb: Uint8Array, state: SceneOnMovePresentation
       const m = ARM_THRUST_PLAYER_MATRIX;
       drawSpriteSheetAffineRotate(
         fb, attackerArt.tileset, attackerArt.palette,
-        view.attacker.geometry.spriteCorner.x + (attackerArt.tileset.columns * 8) / 2 + view.attackerX2,
-        view.attacker.geometry.spriteCorner.y + (attackerArt.tileset.rows * 8) / 2,
+        view.attacker.geometry.spriteCorner.x + (attackerArt.tileset.columns * 8) / 2 + view.attackerX2 + liveOpponentAttackerRest(liveField, view.attacker).x2,
+        view.attacker.geometry.spriteCorner.y + (attackerArt.tileset.rows * 8) / 2 + liveOpponentAttackerRest(liveField, view.attacker).y2,
         m.a, m.b, m.c, m.d, undefined, true,
       );
     } else {
       drawSpriteSheet(
         fb, attackerArt.tileset, attackerArt.palette,
-        view.attacker.geometry.spriteCorner.x + view.attackerX2,
-        view.attacker.geometry.spriteCorner.y,
+        view.attacker.geometry.spriteCorner.x + view.attackerX2 + liveOpponentAttackerRest(liveField, view.attacker).x2,
+        view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, view.attacker).y2,
       );
     }
     if (view.hand) {
@@ -57974,8 +57974,8 @@ function renderSceneOn_SCRATCH(fb: Uint8Array, state: SceneOnMovePresentationSta
     );
     drawSpriteSheet(
       fb, attackerArt.tileset, attackerArt.palette,
-      view.attacker.geometry.spriteCorner.x,
-      view.attacker.geometry.spriteCorner.y,
+      view.attacker.geometry.spriteCorner.x + liveOpponentAttackerRest(liveField, view.attacker).x2,
+      view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, view.attacker).y2,
     );
     if (view.frame !== null) {
       drawSpriteSheetBlendedOverFb(
@@ -58009,8 +58009,8 @@ function renderSceneOn_CONSTRICT(fb: Uint8Array, state: SceneOnMovePresentationS
     );
     drawSpriteSheet(
       fb, attackerArt.tileset, attackerArt.palette,
-      view.attacker.geometry.spriteCorner.x,
-      view.attacker.geometry.spriteCorner.y,
+      view.attacker.geometry.spriteCorner.x + liveOpponentAttackerRest(liveField, view.attacker).x2,
+      view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, view.attacker).y2,
     );
     for (const tendril of view.tendrils) {
       drawSpriteSheetAffineRotate(
@@ -58049,8 +58049,8 @@ function renderSceneOn_CUT(fb: Uint8Array, state: SceneOnMovePresentationState, 
       fb,
       attackerArt.tileset,
       attackerArt.palette,
-      view.attacker.geometry.spriteCorner.x,
-      view.attacker.geometry.spriteCorner.y,
+      view.attacker.geometry.spriteCorner.x + liveOpponentAttackerRest(liveField, view.attacker).x2,
+      view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, view.attacker).y2,
     );
     if (view.slice) {
       const sliceBase = aerialAceSliceBase(view.target.geometry.battlePositionCenter, view.target.geometry.side);
@@ -58165,8 +58165,8 @@ function renderSceneOn_DOUBLE_SLAP(fb: Uint8Array, state: SceneOnMovePresentatio
       fb,
       poliwhirl.tileset,
       poliwhirl.palette,
-      view.attacker.geometry.spriteCorner.x + (displayed.attackerX2 ?? 0),
-      view.attacker.geometry.spriteCorner.y,
+      view.attacker.geometry.spriteCorner.x + (displayed.attackerX2 ?? 0) + liveOpponentAttackerRest(liveField, view.attacker).x2,
+      view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, view.attacker).y2,
     );
     if (displayed.hitsplat) {
       drawSpriteSheetAffineRotateBlendedOverFb(
@@ -58276,8 +58276,8 @@ function renderSceneOn_TRIPLE_KICK(fb: Uint8Array, state: SceneOnMovePresentatio
       fb,
       hitmontop.tileset,
       hitmontop.palette,
-      view.attacker.geometry.spriteCorner.x,
-      view.attacker.geometry.spriteCorner.y,
+      view.attacker.geometry.spriteCorner.x + liveOpponentAttackerRest(liveField, view.attacker).x2,
+      view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, view.attacker).y2,
     );
     if (displayed.hitsplat) {
       drawSpriteSheetAffineRotateBlendedOverFb(

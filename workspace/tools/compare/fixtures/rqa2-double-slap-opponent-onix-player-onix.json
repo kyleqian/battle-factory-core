@@ -1,0 +1,87 @@
+{
+ "schema": "scene-on-portable-evidence/v1",
+ "oracleProfile": "battle-scene-on",
+ "scenario": "tools/integration/fixtures/rqa2/mechanic-double-slap-opponent-onix-player-onix-body1.json",
+ "probe": "tools/compare/moveBodyProbe.py",
+ "probeArgs": [
+  "Move_DOUBLE_SLAP",
+  "Move_POISON_POWDER",
+  "3"
+ ],
+ "pair": "ONIX (opponent-front) -> ONIX (player-back); all-DOUBLE_SLAP ONIX vs Splash ONIX (speed IV 0), level 50 IV31, body 1 (rqa2)",
+ "orientation": "opponent-to-player",
+ "move": "DOUBLE_SLAP",
+ "denseWindow": {
+  "startFrame": 85,
+  "endFrame": 118,
+  "frameCount": 34
+ },
+ "attacker": {
+  "species": "ONIX",
+  "geometry": {
+   "side": "opponent"
+  }
+ },
+ "target": {
+  "species": "ONIX",
+  "geometry": {
+   "side": "player"
+  }
+ },
+ "fieldProfile": {
+  "playerHp": 110,
+  "playerMaxHp": 110,
+  "opponentHp": 110,
+  "opponentMaxHp": 110,
+  "playerGender": "male",
+  "opponentGender": "male"
+ },
+ "evidenceSchema": "move-body-evidence/v1",
+ "evidenceSha256": "9f1ed89db2fcc9df39926da2f6e98e3dcf0cd30663a97f759cb4800e4930b8f4",
+ "secondFreshEvidenceSha256": "9f1ed89db2fcc9df39926da2f6e98e3dcf0cd30663a97f759cb4800e4930b8f4",
+ "acceptance": {
+  "status": "exact",
+  "framebufferMatching": 34
+ },
+ "romFrameSha256": [
+  "c8830be6c83f148a18a83a05f060e8243368e798c4c1a9b77a8ad7fc9fff9fd8",
+  "c8830be6c83f148a18a83a05f060e8243368e798c4c1a9b77a8ad7fc9fff9fd8",
+  "c8830be6c83f148a18a83a05f060e8243368e798c4c1a9b77a8ad7fc9fff9fd8",
+  "c8830be6c83f148a18a83a05f060e8243368e798c4c1a9b77a8ad7fc9fff9fd8",
+  "c8830be6c83f148a18a83a05f060e8243368e798c4c1a9b77a8ad7fc9fff9fd8",
+  "c8830be6c83f148a18a83a05f060e8243368e798c4c1a9b77a8ad7fc9fff9fd8",
+  "c8830be6c83f148a18a83a05f060e8243368e798c4c1a9b77a8ad7fc9fff9fd8",
+  "c8830be6c83f148a18a83a05f060e8243368e798c4c1a9b77a8ad7fc9fff9fd8",
+  "74a7badcc6a0c05d0939c0e6b85267e2183eb4efb4ff04411409cb393cdbe810",
+  "74a7badcc6a0c05d0939c0e6b85267e2183eb4efb4ff04411409cb393cdbe810",
+  "a3cc5bea8214976add2687f4888380b6651edc675e0b92313c6240e58c1f2c1f",
+  "a3cc5bea8214976add2687f4888380b6651edc675e0b92313c6240e58c1f2c1f",
+  "74a7badcc6a0c05d0939c0e6b85267e2183eb4efb4ff04411409cb393cdbe810",
+  "74a7badcc6a0c05d0939c0e6b85267e2183eb4efb4ff04411409cb393cdbe810",
+  "a3cc5bea8214976add2687f4888380b6651edc675e0b92313c6240e58c1f2c1f",
+  "a3cc5bea8214976add2687f4888380b6651edc675e0b92313c6240e58c1f2c1f",
+  "74a7badcc6a0c05d0939c0e6b85267e2183eb4efb4ff04411409cb393cdbe810",
+  "74a7badcc6a0c05d0939c0e6b85267e2183eb4efb4ff04411409cb393cdbe810",
+  "c8830be6c83f148a18a83a05f060e8243368e798c4c1a9b77a8ad7fc9fff9fd8",
+  "c8830be6c83f148a18a83a05f060e8243368e798c4c1a9b77a8ad7fc9fff9fd8",
+  "c8830be6c83f148a18a83a05f060e8243368e798c4c1a9b77a8ad7fc9fff9fd8",
+  "c8830be6c83f148a18a83a05f060e8243368e798c4c1a9b77a8ad7fc9fff9fd8",
+  "c8830be6c83f148a18a83a05f060e8243368e798c4c1a9b77a8ad7fc9fff9fd8",
+  "c8830be6c83f148a18a83a05f060e8243368e798c4c1a9b77a8ad7fc9fff9fd8",
+  "c8830be6c83f148a18a83a05f060e8243368e798c4c1a9b77a8ad7fc9fff9fd8",
+  "c8830be6c83f148a18a83a05f060e8243368e798c4c1a9b77a8ad7fc9fff9fd8",
+  "c8830be6c83f148a18a83a05f060e8243368e798c4c1a9b77a8ad7fc9fff9fd8",
+  "c8830be6c83f148a18a83a05f060e8243368e798c4c1a9b77a8ad7fc9fff9fd8",
+  "c8830be6c83f148a18a83a05f060e8243368e798c4c1a9b77a8ad7fc9fff9fd8",
+  "c8830be6c83f148a18a83a05f060e8243368e798c4c1a9b77a8ad7fc9fff9fd8",
+  "c8830be6c83f148a18a83a05f060e8243368e798c4c1a9b77a8ad7fc9fff9fd8",
+  "c8830be6c83f148a18a83a05f060e8243368e798c4c1a9b77a8ad7fc9fff9fd8",
+  "c8830be6c83f148a18a83a05f060e8243368e798c4c1a9b77a8ad7fc9fff9fd8",
+  "c8830be6c83f148a18a83a05f060e8243368e798c4c1a9b77a8ad7fc9fff9fd8"
+ ],
+ "rqa2ResidualBeforeFix": {
+  "framesDiff": "34 / 34",
+  "px": 37094,
+  "note": "opponent ONIX attacker holds its front-idle rest x2=+1 until the body's first absolute x2 write (rqa2)"
+ }
+}

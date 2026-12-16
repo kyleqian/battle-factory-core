@@ -1,0 +1,90 @@
+{
+ "schema": "scene-on-portable-evidence/v1",
+ "oracleProfile": "battle-scene-on",
+ "scenario": "tools/integration/fixtures/rqa2/mechanic-triple-kick-opponent-onix-player-onix-body1.json",
+ "probe": "tools/compare/moveBodyProbe.py",
+ "probeArgs": [
+  "Move_TRIPLE_KICK",
+  "Move_DYNAMIC_PUNCH",
+  "167"
+ ],
+ "pair": "ONIX (opponent-front) -> ONIX (player-back); all-TRIPLE_KICK ONIX vs Splash ONIX (speed IV 0), level 50 IV31, body 1 (rqa2)",
+ "orientation": "opponent-to-player",
+ "move": "TRIPLE_KICK",
+ "denseWindow": {
+  "startFrame": 89,
+  "endFrame": 125,
+  "frameCount": 37
+ },
+ "attacker": {
+  "species": "ONIX",
+  "geometry": {
+   "side": "opponent"
+  }
+ },
+ "target": {
+  "species": "ONIX",
+  "geometry": {
+   "side": "player"
+  }
+ },
+ "fieldProfile": {
+  "playerHp": 110,
+  "playerMaxHp": 110,
+  "opponentHp": 110,
+  "opponentMaxHp": 110,
+  "playerGender": "male",
+  "opponentGender": "male"
+ },
+ "evidenceSchema": "move-body-evidence/v1",
+ "evidenceSha256": "9d0f217cfc8ad961b4f753023cc3b1bd36b0be9c9880bea26e1b73b5c071129d",
+ "secondFreshEvidenceSha256": "9d0f217cfc8ad961b4f753023cc3b1bd36b0be9c9880bea26e1b73b5c071129d",
+ "acceptance": {
+  "status": "exact",
+  "framebufferMatching": 37
+ },
+ "romFrameSha256": [
+  "77c8661ffd3222426df4fcd3587e23ace1314ac6118696d3c94ddeb83fd1c759",
+  "77c8661ffd3222426df4fcd3587e23ace1314ac6118696d3c94ddeb83fd1c759",
+  "77c8661ffd3222426df4fcd3587e23ace1314ac6118696d3c94ddeb83fd1c759",
+  "77c8661ffd3222426df4fcd3587e23ace1314ac6118696d3c94ddeb83fd1c759",
+  "77c8661ffd3222426df4fcd3587e23ace1314ac6118696d3c94ddeb83fd1c759",
+  "77c8661ffd3222426df4fcd3587e23ace1314ac6118696d3c94ddeb83fd1c759",
+  "77c8661ffd3222426df4fcd3587e23ace1314ac6118696d3c94ddeb83fd1c759",
+  "77c8661ffd3222426df4fcd3587e23ace1314ac6118696d3c94ddeb83fd1c759",
+  "77c8661ffd3222426df4fcd3587e23ace1314ac6118696d3c94ddeb83fd1c759",
+  "77c8661ffd3222426df4fcd3587e23ace1314ac6118696d3c94ddeb83fd1c759",
+  "77c8661ffd3222426df4fcd3587e23ace1314ac6118696d3c94ddeb83fd1c759",
+  "5089bd2a9ce66dea4f4788e31ac428a59db901e09dabafa6428e97a23f14a0b2",
+  "5089bd2a9ce66dea4f4788e31ac428a59db901e09dabafa6428e97a23f14a0b2",
+  "9dcf2c8730ff29ccd82d219b2fe69d16303863c5bdb0188d548b5fc1a751a588",
+  "9dcf2c8730ff29ccd82d219b2fe69d16303863c5bdb0188d548b5fc1a751a588",
+  "5089bd2a9ce66dea4f4788e31ac428a59db901e09dabafa6428e97a23f14a0b2",
+  "5089bd2a9ce66dea4f4788e31ac428a59db901e09dabafa6428e97a23f14a0b2",
+  "9dcf2c8730ff29ccd82d219b2fe69d16303863c5bdb0188d548b5fc1a751a588",
+  "9dcf2c8730ff29ccd82d219b2fe69d16303863c5bdb0188d548b5fc1a751a588",
+  "5089bd2a9ce66dea4f4788e31ac428a59db901e09dabafa6428e97a23f14a0b2",
+  "5089bd2a9ce66dea4f4788e31ac428a59db901e09dabafa6428e97a23f14a0b2",
+  "75a7abbf1cabaaed9f4630188c5bc63660875d727939f5faceda6246ef2cf43c",
+  "75a7abbf1cabaaed9f4630188c5bc63660875d727939f5faceda6246ef2cf43c",
+  "75a7abbf1cabaaed9f4630188c5bc63660875d727939f5faceda6246ef2cf43c",
+  "75a7abbf1cabaaed9f4630188c5bc63660875d727939f5faceda6246ef2cf43c",
+  "75a7abbf1cabaaed9f4630188c5bc63660875d727939f5faceda6246ef2cf43c",
+  "75a7abbf1cabaaed9f4630188c5bc63660875d727939f5faceda6246ef2cf43c",
+  "75a7abbf1cabaaed9f4630188c5bc63660875d727939f5faceda6246ef2cf43c",
+  "75a7abbf1cabaaed9f4630188c5bc63660875d727939f5faceda6246ef2cf43c",
+  "75a7abbf1cabaaed9f4630188c5bc63660875d727939f5faceda6246ef2cf43c",
+  "75a7abbf1cabaaed9f4630188c5bc63660875d727939f5faceda6246ef2cf43c",
+  "75a7abbf1cabaaed9f4630188c5bc63660875d727939f5faceda6246ef2cf43c",
+  "77c8661ffd3222426df4fcd3587e23ace1314ac6118696d3c94ddeb83fd1c759",
+  "77c8661ffd3222426df4fcd3587e23ace1314ac6118696d3c94ddeb83fd1c759",
+  "77c8661ffd3222426df4fcd3587e23ace1314ac6118696d3c94ddeb83fd1c759",
+  "77c8661ffd3222426df4fcd3587e23ace1314ac6118696d3c94ddeb83fd1c759",
+  "77c8661ffd3222426df4fcd3587e23ace1314ac6118696d3c94ddeb83fd1c759"
+ ],
+ "rqa2ResidualBeforeFix": {
+  "framesDiff": "37 / 37",
+  "px": 40367,
+  "note": "opponent ONIX attacker holds its front-idle rest x2=+1 until the body's first absolute x2 write (rqa2)"
+ }
+}
