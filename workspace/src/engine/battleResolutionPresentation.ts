@@ -6781,8 +6781,10 @@ function applyHpHitTails(
     if (leads.tick === "weather") {
       const itemHealNext = !leads.sceneOff && rest[0]?.type === "general-animation" && rest[0].animation === "HELD_ITEM_EFFECT";
       const yawnSleep = !leads.sceneOff && leads.yawnNext && rest[0]?.type === "status-animation" && commands[index - 1]?.type === "hit-animation" ? rest[0] : null;
-      const speedBoost = leads.speedBoostNext && rest[0]?.type === "stats-change" && commands[index - 1]?.type === "hit-animation" ? rest[0] : null;
-      const tailFrames = speedBoost !== null ? Math.max(WEATHER_TICK_LAST_TAIL_FRAMES, SPEED_BOOST_AFTER_WEATHER_TICK_PRINT_ROWS - commands[index - 1]!.timing.minimumFrames - (leads.weatherBarFrames + 1) - speedBoost.timing.minimumFrames
+      const beforeTick = commands[index - 1];
+      const hitBefore = beforeTick?.type === "hit-animation" ? beforeTick : undefined;
+      const speedBoost = leads.speedBoostNext && rest[0]?.type === "stats-change" && hitBefore !== undefined ? rest[0] : null;
+      const tailFrames = speedBoost !== null && hitBefore !== undefined ? Math.max(WEATHER_TICK_LAST_TAIL_FRAMES, SPEED_BOOST_AFTER_WEATHER_TICK_PRINT_ROWS - hitBefore.timing.minimumFrames - (leads.weatherBarFrames + 1) - speedBoost.timing.minimumFrames
           - (speedBoost.timing.holdFrames ?? 0) - (leads.sceneOff ? 0 : SPEED_BOOST_AFTER_WEATHER_TICK_PRINT_HOLD_ROWS_ON))
         : (yawnSleep !== null ? WEATHER_TICK_YAWN_TAIL_FRAMES + (leads.weatherTickBefore ? 0 : WEATHER_LOOP_UNDAMAGED_ITERATION_ROWS * leads.weatherIterationsAfter)
         : rest[0]?.type === "message" ? WEATHER_TICK_MESSAGE_TAIL_FRAMES : WEATHER_TICK_LAST_TAIL_FRAMES)
