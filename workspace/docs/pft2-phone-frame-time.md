@@ -534,3 +534,78 @@ Tested code: `daaafcc21` (src); `ffa2716c6` only changes the two rsp9 test files
 - The scratch battle is not run once `battleDataNeeded(session.state)` is true: a user who reaches the battle within the idle window of the draft still pays the cold turn (the chain is unchanged for them, no worse than before).
 
 Raw runs: `.integration/evidence/rsp9/` (`ft/` frame-time JSONs, `lib/` built-lib outputs, `importers/`; not committed).
+
+## rsp10: idle move-render warm-up in the Scene ON battle intro
+
+### Decision
+
+Done, outcome- and presentation-neutral. In Scene ON, once the battle data and the pictures are in and while the battle has not yet started (`orchestrator.battle == null`, ~620 frames), `src/lib.ts` runs one job per `setTimeout` task: the next move of the two parties whose animation assets are loaded is rendered at ~10 sparse ages per attacking side into scratch state (`src/engine/moveRenderWarmUp.ts`). That moves V8's lazy compile and first JIT of the move's render code out of the first live use. The chain does nothing in Scene OFF, stops planning as soon as the battle or a resolution presentation exists, swallows every error, and never touches the live framebuffer, the session, the presentation RNG host of the session, the sound collector, the contained-error log or the draw record.
+
+The module is a battle-code root (`tools/build/battleCode.ts` `BATTLE_CODE_ROOTS`, with `lib.ts` in `BATTLE_CODE_IMPORTERS`): a plain static import from `lib.ts` pulled `battleScene` / `liveMoveAnimation` into the eager chunk (the first build timed out before `ready`). `tools/perf/stubModuleScopeReads.ts`: 21 importers, 165 stubbed names, 0 module-scope reads (`planMoveRenderWarmUp` is read inside one function).
+
+### State it reaches
+
+| State | Treatment |
+|---|---|
+| framebuffer | a fresh `Uint8Array(240*160*4)` per job; never the canvas buffer |
+| palette host, sprite allocator provider, presentation RNG host (`createPresentationRngHost(DEFAULT_PRESENTATION_RNG_SEED, 0)`) | fresh per job; the session's host is never read or advanced |
+| displayed field | built from the party records (read only) with `battleCommandFieldBattlerFromPartyMember`; frozen |
+| request | frozen scratch request (`turn 0`, `damage 30`, `friendship 70`) |
+| sounds, contained errors, draw record | not reached: no collector is active, the live renderer is not called, `tests/rsp10MoveRenderWarmUpIsolation.test.ts` pins every call into `screenSounds`, `soundEvents`, `presentationContainment` and `drawRecord` (only the `active === null` no-op notes `noteMonPicRead` / `noteHealthboxComposed`, `soundCollecting`, `containedPresentationErrorCount`) |
+| module-level memos the render path fills (all keyed by content, filled the same way by the first live use; patched `Map` / `Set` / `WeakMap` / `WeakSet` mutators over all 354 moves, survivors listed after GC) | `animation/memoKey.ts`, `blizzard.ts`, `dive.ts`, `eruption.ts`, `fireBlast.ts`, `grassWhistle.ts`, `iceBeam.ts`, `icyWind.ts`, `outrage.ts`, `rockThrow.ts`, `sandTomb.ts`, `speciesIdleAnim.ts`, `waterSpout.ts`, `weatherBall.ts`; `engine/battleCommandFieldArt.ts`, `battleMenu.ts`, `battleScene.ts` (3 caches), `battleScriptMachine.ts` (frozen-value WeakSets), `battleScriptProgram.ts` (opcode index per program), `battleScriptRulesContext.ts` (lazy move-effect table), `healthboxAssembly.ts`, `knownEntrySpriteAllocator.ts` (per route provider), `liveMoveAnimation.ts` (effect-order memo), `tileBgCache.ts`. Each is a pure cache: a value is a function of its key only, and nothing else reads it besides the same lookup. The whole-process dump differential below pins that filling them first changes no output |
+| `done` set (job ids) | local to the lib chain; added to when a job starts |
+| session state, tick, events, RNG, sound | not read beyond `session.state` fields for planning (`battleSceneMode`, the orchestrator's `battle`, `battleResolutionPresentation`, `round.rules` party records) |
+
+### Frame time (built lib, seeds 1,2,3,4,7,8, 4500 frames, x4, 2 runs each, before = `756176c75` build, after = tree of the rsp10 commit; median over runs)
+
+| Scene | | max frame (runs) | mean | over-budget total | holds |
+|---|---|---|---|---|---|
+| ON | before | 197.2 (180.1, 214.2) | 4.29 | 1929 ms | 215 |
+| ON | after | 153.8 (145.9, 161.8) | 4.11 | 1716 ms | 270 |
+| OFF | before | 108.0 (101.4, 114.6) | 3.25 | 1217 ms | 244 |
+| OFF | after | 131.8 (122.8, 140.7) | 3.23 | 1064 ms | 258 |
+
+OFF is the identical code path (the chain returns at once). Its max frame is the first `cmd:message` draw of seed 1; three more single runs, seed 1 only, 3500 frames, alternating builds, gave max 131.4 / 143.6 / 112.3 / 131.2 ms (after / before / after / before), so the OFF spread is machine noise. Holds are noisy too (132 to 356 in one OFF build).
+
+First use of each move per seed (the first frame labelled `move:ID`, median of 2 runs, ms at x4; 18 move-seed pairs):
+
+| Move (seed) | before | after |
+|---|---|---|
+| ICY WIND (1) | 197.2 | 38.9 |
+| DOUBLESLAP (1) | 166.8 | 148.8 |
+| SILVER WIND (1) | 41.4 | 15.6 |
+| RAIN DANCE (1) | 20.2 | 6.8 |
+| LIGHT SCREEN (3) | 19.2 | 11.5 |
+| STUN SPORE (2) | 17.2 | 9.1 |
+| ROCK TOMB (2) | 17.1 | 7.7 |
+| BUBBLEBEAM (4) | 16.7 | 9.0 |
+
+Sum of the 18 first-use frames 600 -> 312 ms; frames over 33.4 ms among them 3 -> 2. `cmd:message` over-budget time 729 -> 649 ms; its max 142.1 -> 108.9 ms. The worst ON frame falls from 197 to 154 ms.
+
+### Proof
+
+Tested code: commit `c09de9abb`, tree `e1c5eee4a4eab7cfa3ba516ac54cf4a992bf5498` (docs-only commit after it).
+
+| Check | Result |
+|---|---|
+| Tier 1 `tests/rsp10MoveRenderWarmUp.test.ts` (fresh module graph per session; same scripted session cold vs with the jobs run one per frame in the intro; every frame's events, sounds, framebuffer hash and the final digest) | Scene ON seeds 3 and 8 and Scene OFF seed 3: identical every frame; no errors; negative control sees a different seed. Jobs ran only before the first battle frame (OFF: 0 jobs) |
+| `tests/rsp10MoveRenderWarmUpIsolation.test.ts` | green: no sound, containment or draw-record call besides the notes listed above, `insideLiveRender()` stays false |
+| whole-process dump differential (the rsp1 dump harness copied to `.scratch10`, 177 moves in two fields; cold vs warm-all-first) | `cmp` identical, 2/2 files (warm-up 23.6 s / 23.8 s, 0 errors) |
+| census seeds 0..199, scene ON and OFF, tree `b56ba1f1f` (WORKTREE snapshot) vs `.integration/validation/sv-20261216/census-m2/{on,off}-6f4c01035` (`rst197CensusDelta.py --digest --sound`; `lsd194Census.sh`, 2 jobs) | ON: flat events 200/200, segmentation 200/200, type-sequence changes 0, 63,877 commands identical, sound digest changed 0, byte-identical shards 2/2. OFF: same, 62,478 commands. (The snapshot predates a one-word fix of the scratch battler's `side` label, `"opponent"` -> `"trainer"` in `moveRenderWarmUp.ts`, which the census does not import; typecheck, the tests and the built-lib checks below ran on the final tree) |
+| built lib of the final tree (`libBattleSmoke` ON and OFF, `libFrameCheck` on:3:8000, off:4:8000, on:1:3000, `libLiveHold` on:1:150, off:2:150) | smoke 0 errors, 0 page problems, canvas lit (38400 px) both scenes; frame check 0 differing pixels, 0 errors in all 3; live hold 0 differing pixels, 0 errors, frames held while the chunks were held |
+| `tests/ldt1DeferredData.test.ts` | green (pins that the new root stays out of the eager chunk) |
+| `npm run typecheck` (timeout 900) | exit 0 |
+| `npm run test:gate` | 361 files, 2,851 tests passed |
+| `npm run test:smoke` | 448 passed |
+| importers of `src/lib.ts` + `src/engine/moveRenderWarmUp.ts` (`--budget 400`) / `tools/build/battleCode.ts` | PASS: 23 files, 0 failed / PASS: 2 files, 0 failed |
+| full `npm test`, `npm run build` | not run: the step forbids both (`build:lib` run for the lib checks) |
+
+### Left out, and why
+
+- DOUBLESLAP's first use (167 -> 149 ms, the first use at seed 1 frame 4413) is not improved. Its turn-0 render is warm after the job (isolated render: 26 ms cold, 5.5 ms warmed, turns 0..2 alike), so the remaining cost is not the move render the job covers; it was not attributed in this step.
+- ICY WIND's first-use frame still costs 39 ms: ~26 ms of it is the tick side (`emitTickSounds`, cold sound-event code), which a render job cannot warm without touching the sound collector.
+- SILVER WIND's second spike (max 154 ms in its state over 410 frames) and the cold `cmd:message` ticks of other moves are untouched.
+- Jobs run only if the move's animation assets and the pictures are loaded inside the intro window; a user who reaches the battle sooner pays the cold first use as before.
+- `docs/esp1-engine-split.md` still lists the roots and importers without the new module (not edited here).
+
+Raw runs: `.integration/evidence/rsp10/` (`ft/` frame-time JSONs, `lib/`, `importers/`, `dump/`, `census-*.txt`; not committed).
