@@ -4,7 +4,7 @@ sd-*: the player's Yanma (Speed Boost; Sandstorm on turn 1, Splash after) vs a f
 import json, os, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from tbd7_gen import mon, RATTATA, SPLASH, FIGHT_SPLASH, A, RIGHT, PULSES  # noqa: E402
+from tbd7_gen import INGRAIN, LILEEP, mon, RATTATA, SPLASH, FIGHT_SPLASH, A, RIGHT, PULSES  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 YANMA, TYRANITAR, PUPITAR, SANDSLASH, DIG, SANDSTORM, SANDSTORM_MOVE = 193, 248, 247, 28, 91, 150, 201
@@ -36,6 +36,11 @@ TACKLE = 33
 LABS["pv-tackle"] = ((YANMA, [TACKLE], 50), (PUPITAR, [SPLASH], 50), PULSES1 * 3)
 LABS["pv-tackleslow"] = ((YANMA, [TACKLE], 25), (PUPITAR, [TACKLE], 50), PULSES1 * 3)
 LABS["pv-dig"] = ((YANMA, [SPLASH], 50), (PUPITAR, [DIG], 50), PULSES1 * 3)
+ACID = 51
+LABS["ig-acid"] = ((YANMA, [TACKLE], 50), (LILEEP, [INGRAIN, ACID], 50), PULSES1 * 3)
+LABS["ig-acid2"] = ((YANMA, [TACKLE], 50), (LILEEP, [INGRAIN, ACID], 50), PULSES1 * 3)
+for _level in (30, 50, 80, 100):
+    LABS[f"ih-l{_level}"] = ((68, [TACKLE], 50), (LILEEP, [INGRAIN], _level), PULSES1 * 3)
 LABS["pu-slow"] = ((YANMA, [SPLASH], 25), (PUPITAR, [SPLASH], 50), PULSES * 3)
 
 

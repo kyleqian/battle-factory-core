@@ -7508,6 +7508,24 @@ function speedBoostPlainTurnEndTrim(
   if (head?.payload.kind !== "message" || !SPEED_BOOST_PLAIN_HEAD_LABELS.has(head.provenance?.sourceLabel ?? "")) return 0;
   return sceneOn ? SPEED_BOOST_PLAIN_TURN_END_TRIM_ROWS_ON : SPEED_BOOST_PLAIN_TURN_END_TRIM_ROWS_OFF;
 }
+/**
+ * tbd8 (c) (ROM labs tbd8-ih-l{30,50,80,100}-s1-off, tbd8-ih-l{50,80}-s1-on: the player's Tackle on a Lileep with only Ingrain, 1-frame A pulses so the next turn starts the row the menu is ready): a turn that ends on
+ * `BattleScript_IngrainTurnHeal`'s hp bar hands over 3 rows (OFF, 20 turns, +1 .. +4) / 2 rows (ON, 8 turns, +1 .. +3) sooner than the generic 8-row turn end after that bar: the heal print -> the next action's first print is
+ * ROM 142 .. 148, engine 145 .. 150, whatever the head (Ingrain's own print, `ButItFailed`, the hit) and the foe's level (30 .. 100: the bar length does not move it).
+ */
+const INGRAIN_HEAL_TURN_END_TRIM_ROWS_ON = 2;
+const INGRAIN_HEAL_TURN_END_TRIM_ROWS_OFF = 3;
+function ingrainHealTurnEndTrim(
+  commands: readonly BattleResolutionPresentationCommand[],
+  events: readonly BattleKernelSemanticEvent[],
+  sceneOn: boolean,
+): number {
+  const last = commands[commands.length - 1];
+  if (last?.type !== "hp") return 0;
+  const event = events.find((candidate) => candidate.sequence === last.eventSequence);
+  if (event?.provenance?.sourceLabel !== "BattleScript_IngrainTurnHeal") return 0;
+  return sceneOn ? INGRAIN_HEAL_TURN_END_TRIM_ROWS_ON : INGRAIN_HEAL_TURN_END_TRIM_ROWS_OFF;
+}
 export function turnEndTimingAfterRelease(
   commands: readonly BattleResolutionPresentationCommand[], events: readonly BattleKernelSemanticEvent[],
 ): BattleTurnEndTiming {
@@ -11643,7 +11661,7 @@ export function projectBattleResolutionCommands(
     const baseTurnEnd = lastHp?.type === "hp" && lastHp.timing === SHELL_BELL_HP_TIMING ? SHELL_BELL_TURN_END_TIMING
       : turnEndTimingAfterRelease(commands, events);
     const sceneOnTurn = (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0;
-    const speedBoostMissTrim = speedBoostMissTurnEndTrim(commands, events, sceneOnTurn) || speedBoostPlainTurnEndTrim(commands, events, sceneOnTurn);
+    const speedBoostMissTrim = speedBoostMissTurnEndTrim(commands, events, sceneOnTurn) || speedBoostPlainTurnEndTrim(commands, events, sceneOnTurn) || ingrainHealTurnEndTrim(commands, events, sceneOnTurn);
     commands.push(Object.freeze({
       type: "turn-end",
       timing: sceneOffMissTurnEnd(commands, events, beforeRules) ? Object.freeze({ minimumFrames: baseTurnEnd.minimumFrames + SCENE_OFF_MISS_TURN_END_ROWS })
