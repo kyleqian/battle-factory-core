@@ -114,14 +114,30 @@ function spriteScreenPos(tile: { x: number; y: number }): { x: number; y: number
 const ATTENDANT_POS = spriteScreenPos(roomLayout.attendantTile);
 const PLAYER_POS = spriteScreenPos(roomLayout.playerTile);
 
-function drawBlockLayer(fb: Uint8Array, entries: TileEntry[], screenX: number, screenY: number, fadeY: number): void {
+/** The room tileset's top-level tables, read once per draw: each `roomTileset.<name>` goes through the lazy-asset proxy in the built library. */
+interface RoomTileTables {
+  tiles: typeof roomTileset.tiles;
+  palettes: typeof roomTileset.palettes;
+  fadedPalettes: Map<RgbColor[], RgbColor[]>;
+}
+
+function drawBlockLayer(fb: Uint8Array, entries: TileEntry[], screenX: number, screenY: number, fadeY: number, tables: RoomTileTables, first: number): void {
   for (let i = 0; i < 4; i += 1) {
-    const entry = entries[i]!;
+    const entry = entries[first + i]!;
     if (entry.tile === 0 && entry.pal === 0) continue;
-    const tile = roomTileset.tiles[String(entry.tile)];
+    const tile = tables.tiles[String(entry.tile)];
     if (!tile) continue;
-    const palette = roomTileset.palettes[String(entry.pal)];
+    const palette = tables.palettes[String(entry.pal)];
     if (!palette) continue;
+    let shown = palette;
+    if (fadeY > 0) {
+      let cached = tables.fadedPalettes.get(palette);
+      if (cached === undefined) {
+        cached = palette.map((color) => fadeColor(color, fadeY));
+        tables.fadedPalettes.set(palette, cached);
+      }
+      shown = cached;
+    }
     const subX = i % 2;
     const subY = Math.floor(i / 2);
     for (let py = 0; py < 8; py += 1) {
@@ -130,10 +146,9 @@ function drawBlockLayer(fb: Uint8Array, entries: TileEntry[], screenX: number, s
         const sy = entry.vFlip ? 7 - py : py;
         const colorIndex = tile[sy * 8 + sx]!;
         if (colorIndex === 0) continue;
-        const color = palette[colorIndex];
+        const color = shown[colorIndex];
         if (!color) continue;
-        const faded = fadeY > 0 ? fadeColor(color, fadeY) : color;
-        setPixel(fb, screenX + subX * 8 + px, screenY + subY * 8 + py, faded.r, faded.g, faded.b);
+        setPixel(fb, screenX + subX * 8 + px, screenY + subY * 8 + py, color.r, color.g, color.b);
       }
     }
   }
@@ -148,16 +163,18 @@ function drawRoomTiles(fb: Uint8Array, origin: { x: number; y: number }, fadeY: 
 
 function paintRoomTiles(fb: Uint8Array, origin: { x: number; y: number }, fadeY: number): void {
   const { width, height, blocks } = roomLayout;
+  const { tiles, palettes, metatiles } = roomTileset;
+  const tables: RoomTileTables = { tiles, palettes, fadedPalettes: new Map() };
   for (let by = 0; by < height; by += 1) {
     for (let bx = 0; bx < width; bx += 1) {
       const block = blocks[by * width + bx]!;
       const screenX = bx * 16 - origin.x;
       const screenY = by * 16 - origin.y;
       if (screenX + 16 <= 0 || screenX >= 240 || screenY + 16 <= 0 || screenY >= 160) continue;
-      const meta = roomTileset.metatiles[String(block.metatileId)];
+      const meta = metatiles[String(block.metatileId)];
       if (!meta) continue;
-      drawBlockLayer(fb, meta.entries.slice(0, 4), screenX, screenY, fadeY);
-      drawBlockLayer(fb, meta.entries.slice(4, 8), screenX, screenY, fadeY);
+      drawBlockLayer(fb, meta.entries, screenX, screenY, fadeY, tables, 0);
+      drawBlockLayer(fb, meta.entries, screenX, screenY, fadeY, tables, 4);
     }
   }
 }
