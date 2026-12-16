@@ -132,28 +132,22 @@ function rank<T>(raster: Readonly<GbaObjRaster<T>>): number {
   return raster.priority * 128 + raster.oamIndex;
 }
 
-function pixelAt<T>(
-  raster: Readonly<GbaObjRaster<T>>,
-  screenX: number,
-  screenY: number,
-): T | null {
-  const localX = screenX - raster.x;
-  const localY = screenY - raster.y;
-  if (
-    localX < 0
-    || localX >= raster.width
-    || localY < 0
-    || localY >= raster.height
-  ) return null;
-  return raster.pixels[localY * raster.width + localX] ?? null;
+/** The composite without the dense `normalPixels` array: only the winning OBJ texels. */
+export interface GbaObjSparseComposite<T> {
+  /** Frame offsets (`y * width + x`) of the winning normal texels, in ascending order. */
+  readonly offsets: readonly number[];
+  /** The winning texel at `offsets[i]`; never `null`. */
+  readonly pixels: readonly T[];
+  readonly objWindowMask: Uint8Array;
+  readonly evaluatedOamByScanline: readonly (readonly number[])[];
 }
 
-export function compositeGbaObjScanlines<T>(
+export function compositeGbaObjScanlinesSparse<T>(
   width: number,
   height: number,
   rasters: readonly Readonly<GbaObjRaster<T>>[],
   cycleBudget = GBA_OBJ_CYCLE_BUDGET,
-): GbaObjComposite<T> {
+): GbaObjSparseComposite<T> {
   if (!Number.isInteger(width) || !Number.isInteger(height) || width <= 0 || height <= 0) {
     throw new Error(`frame dimensions must be positive integers, got ${width}x${height}`);
   }
@@ -166,9 +160,15 @@ export function compositeGbaObjScanlines<T>(
   }
 
   const ordered = [...rasters].sort((a, b) => a.oamIndex - b.oamIndex);
-  const normalPixels: (T | null)[] = new Array(width * height).fill(null);
   const objWindowMask = new Uint8Array(width * height);
   const evaluatedOamByScanline: number[][] = [];
+  const offsets: number[] = [];
+  const pixels: T[] = [];
+  const rowPixel: (T | null)[] = new Array(width).fill(null);
+  const normalRank = new Float64Array(width);
+  const hasNormal = new Uint8Array(width);
+  const windowRank = new Float64Array(width);
+  const hasWindow = new Uint8Array(width);
 
   for (let y = 0; y < height; y += 1) {
     let remaining = cycleBudget;
@@ -181,29 +181,80 @@ export function compositeGbaObjScanlines<T>(
     }
     evaluatedOamByScanline.push(evaluated.map((raster) => raster.oamIndex));
 
-    for (let x = 0; x < width; x += 1) {
-      let normal: Readonly<GbaObjRaster<T>> | null = null;
-      let normalPixel: T | null = null;
-      let window: Readonly<GbaObjRaster<T>> | null = null;
-      for (const raster of evaluated) {
-        const pixel = pixelAt(raster, x, y);
-        if (pixel === null) continue;
-        if (raster.mode === "normal") {
-          if (normal === null || rank(raster) < rank(normal)) {
-            normal = raster;
-            normalPixel = pixel;
+    hasNormal.fill(0);
+    hasWindow.fill(0);
+    let anyWindow = false;
+    let normalLo = width;
+    let normalHi = 0;
+    const rowOffset = y * width;
+    // Per raster over its clipped x span, in evaluated order: each x sees the
+    // same comparisons in the same order as a per-pixel scan of `evaluated`.
+    for (const raster of evaluated) {
+      const rx = raster.x;
+      const localY = y - raster.y;
+      // A non-integer origin never indexes `pixels` (a fractional key reads
+      // undefined), so such a raster draws nothing.
+      if (!Number.isInteger(rx) || !Number.isInteger(localY)) continue;
+      const rasterWidth = raster.width;
+      const start = rx < 0 ? 0 : rx;
+      const end = rx + rasterWidth > width ? width : rx + rasterWidth;
+      if (start >= end) continue;
+      const source = raster.pixels;
+      const rowBase = localY * rasterWidth - rx;
+      const rasterRank = rank(raster);
+      if (raster.mode === "normal") {
+        if (start < normalLo) normalLo = start;
+        if (end > normalHi) normalHi = end;
+        for (let x = start; x < end; x += 1) {
+          const pixel = source[rowBase + x] ?? null;
+          if (pixel === null) continue;
+          if (hasNormal[x] === 0 || rasterRank < normalRank[x]!) {
+            hasNormal[x] = 1;
+            normalRank[x] = rasterRank;
+            rowPixel[x] = pixel;
           }
-        } else if (window === null || rank(raster) < rank(window)) {
-          window = raster;
         }
+      } else {
+        for (let x = start; x < end; x += 1) {
+          const pixel = source[rowBase + x] ?? null;
+          if (pixel === null) continue;
+          if (hasWindow[x] === 0 || rasterRank < windowRank[x]!) {
+            hasWindow[x] = 1;
+            windowRank[x] = rasterRank;
+          }
+        }
+        anyWindow = true;
       }
-      const offset = y * width + x;
-      normalPixels[offset] = normalPixel;
-      if (window !== null && (normal === null || rank(window) < rank(normal))) {
-        objWindowMask[offset] = 1;
+    }
+    for (let x = normalLo; x < normalHi; x += 1) {
+      if (hasNormal[x] === 0) continue;
+      offsets.push(rowOffset + x);
+      pixels.push(rowPixel[x]!);
+    }
+    if (anyWindow) {
+      for (let x = 0; x < width; x += 1) {
+        if (hasWindow[x] !== 0 && (hasNormal[x] === 0 || windowRank[x]! < normalRank[x]!)) {
+          objWindowMask[rowOffset + x] = 1;
+        }
       }
     }
   }
 
-  return { normalPixels, objWindowMask, evaluatedOamByScanline };
+  return { offsets, pixels, objWindowMask, evaluatedOamByScanline };
+}
+
+export function compositeGbaObjScanlines<T>(
+  width: number,
+  height: number,
+  rasters: readonly Readonly<GbaObjRaster<T>>[],
+  cycleBudget = GBA_OBJ_CYCLE_BUDGET,
+): GbaObjComposite<T> {
+  const sparse = compositeGbaObjScanlinesSparse(width, height, rasters, cycleBudget);
+  const normalPixels: (T | null)[] = new Array(width * height).fill(null);
+  for (let i = 0; i < sparse.offsets.length; i += 1) normalPixels[sparse.offsets[i]!] = sparse.pixels[i]!;
+  return {
+    normalPixels,
+    objWindowMask: sparse.objWindowMask,
+    evaluatedOamByScanline: sparse.evaluatedOamByScanline,
+  };
 }

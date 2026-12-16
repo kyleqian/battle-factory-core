@@ -515,7 +515,7 @@ import {
   glareDisplayedSparklesAtAge,
 } from "../animation/glare.ts";
 import {
-  compositeGbaObjScanlines,
+  compositeGbaObjScanlinesSparse,
   type GbaObjRaster,
 } from "../animation/gbaObjCompositor.ts";
 import { icyWindEffectOamOrderAtAge } from "../animation/icyWind.ts";
@@ -18287,7 +18287,7 @@ function renderSceneOn_BLIZZARD(fb: Uint8Array, state: SceneOnMovePresentationSt
       || displayed.largeCrystals.length > 0;
     if (travelingActive) {
       const transparent = (width: number, height: number): readonly null[] =>
-        new Array<null>(width * height).fill(null);
+        sharedTransparentRasterPixels(width * height);
       const cycleOnly = (
         oamIndex: number,
         declaredWidth: number,
@@ -18364,11 +18364,10 @@ function renderSceneOn_BLIZZARD(fb: Uint8Array, state: SceneOnMovePresentationSt
         64,
         32,
       ));
-      const composite = compositeGbaObjScanlines(240, 160, rasters);
-      for (let pixel = 0; pixel < 240 * 160; pixel += 1) {
-        const color = composite.normalPixels[pixel];
-        if (!color) continue;
-        const offset = pixel * 4;
+      const composite = compositeGbaObjScanlinesSparse(240, 160, rasters);
+      for (let i = 0; i < composite.offsets.length; i += 1) {
+        const color = composite.pixels[i]!;
+        const offset = composite.offsets[i]! * 4;
         fb[offset] = color.r;
         fb[offset + 1] = color.g;
         fb[offset + 2] = color.b;
@@ -18420,6 +18419,17 @@ function renderSceneOn_BLIZZARD(fb: Uint8Array, state: SceneOnMovePresentationSt
     }
     return;
   }
+}
+
+const sharedTransparentRasterPixelsByLength = new Map<number, readonly null[]>();
+/** A read-only all-transparent OBJ raster body; the compositor only reads `pixels`, so one array per length is shared. */
+function sharedTransparentRasterPixels(length: number): readonly null[] {
+  let pixels = sharedTransparentRasterPixelsByLength.get(length);
+  if (pixels === undefined) {
+    pixels = new Array<null>(length).fill(null);
+    sharedTransparentRasterPixelsByLength.set(length, pixels);
+  }
+  return pixels;
 }
 
 function renderSceneOn_ICY_WIND(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
@@ -18528,7 +18538,7 @@ function renderSceneOn_ICY_WIND(fb: Uint8Array, state: SceneOnMovePresentationSt
       currentHp: profile.playerHp, maxHp: profile.playerMaxHp,
     });
     const transparent = (width: number, height: number): readonly null[] =>
-      new Array<null>(width * height).fill(null);
+      sharedTransparentRasterPixels(width * height);
     const cycleOnly = (
       oamIndex: number,
       declaredWidth: number,
@@ -18631,11 +18641,10 @@ function renderSceneOn_ICY_WIND(fb: Uint8Array, state: SceneOnMovePresentationSt
       ));
     }
     rasters.push(cycleOnly(shadowOamIndex, 64, 144, 28, 64, 32));
-    const composite = compositeGbaObjScanlines(240, 160, rasters);
-    for (let pixel = 0; pixel < 240 * 160; pixel += 1) {
-      const color = composite.normalPixels[pixel];
-      if (!color) continue;
-      const offset = pixel * 4;
+    const composite = compositeGbaObjScanlinesSparse(240, 160, rasters);
+    for (let i = 0; i < composite.offsets.length; i += 1) {
+      const color = composite.pixels[i]!;
+      const offset = composite.offsets[i]! * 4;
       fb[offset] = color.r;
       fb[offset + 1] = color.g;
       fb[offset + 2] = color.b;
@@ -27873,14 +27882,13 @@ function renderSceneOn_FLATTER(fb: Uint8Array, state: SceneOnMovePresentationSta
         y: corner.y,
         width,
         height,
-        pixels: new Array<RgbColor | null>(width * height).fill(null),
+        pixels: sharedTransparentRasterPixels(width * height),
       });
     }
-    const composite = compositeGbaObjScanlines(240, 160, rasters);
-    for (let pixel = 0; pixel < 240 * 160; pixel += 1) {
-      const normalPixel = composite.normalPixels[pixel];
-      if (!normalPixel) continue;
-      const offset = pixel * 4;
+    const composite = compositeGbaObjScanlinesSparse(240, 160, rasters);
+    for (let i = 0; i < composite.offsets.length; i += 1) {
+      const normalPixel = composite.pixels[i]!;
+      const offset = composite.offsets[i]! * 4;
       fb[offset] = normalPixel.r;
       fb[offset + 1] = normalPixel.g;
       fb[offset + 2] = normalPixel.b;
@@ -45874,7 +45882,7 @@ function renderSceneOn_SING(fb: Uint8Array, state: SceneOnMovePresentationState,
       y,
       width,
       height,
-      pixels: new Array(width * height).fill(null),
+      pixels: sharedTransparentRasterPixels(width * height),
     });
     const rasters: GbaObjRaster<RgbColor>[] = [
       cycleOnly(0, 32, 158, 88, 32, 8),
@@ -45941,11 +45949,10 @@ function renderSceneOn_SING(fb: Uint8Array, state: SceneOnMovePresentationState,
       }
     };
     if (playerToOpponent) drawNotes();
-    const composite = compositeGbaObjScanlines(240, 160, rasters);
-    for (let pixel = 0; pixel < 240 * 160; pixel += 1) {
-      const color = composite.normalPixels[pixel];
-      if (!color) continue;
-      const offset = pixel * 4;
+    const composite = compositeGbaObjScanlinesSparse(240, 160, rasters);
+    for (let i = 0; i < composite.offsets.length; i += 1) {
+      const color = composite.pixels[i]!;
+      const offset = composite.offsets[i]! * 4;
       fb[offset] = color.r;
       fb[offset + 1] = color.g;
       fb[offset + 2] = color.b;
@@ -46548,7 +46555,7 @@ function renderSceneOn_ENCORE(fb: Uint8Array, state: SceneOnMovePresentationStat
       y,
       width,
       height,
-      pixels: new Array(width * height).fill(null),
+      pixels: sharedTransparentRasterPixels(width * height),
     });
     // The five HP/icon sub-OBJs have already been CPU-composited into the
     // two healthbox canvases.  Keep their source OAM fetch costs as
@@ -46664,15 +46671,16 @@ function renderSceneOn_ENCORE(fb: Uint8Array, state: SceneOnMovePresentationStat
       });
     }
 
-    const composite = compositeGbaObjScanlines(240, 160, rasters);
+    const composite = compositeGbaObjScanlinesSparse(240, 160, rasters);
+    for (let i = 0; i < composite.offsets.length; i += 1) {
+      const normalPixel = composite.pixels[i]!;
+      const offset = composite.offsets[i]! * 4;
+      fb[offset] = normalPixel.r;
+      fb[offset + 1] = normalPixel.g;
+      fb[offset + 2] = normalPixel.b;
+    }
     for (let pixel = 0; pixel < 240 * 160; pixel += 1) {
-      const normalPixel = composite.normalPixels[pixel];
       const offset = pixel * 4;
-      if (normalPixel) {
-        fb[offset] = normalPixel.r;
-        fb[offset + 1] = normalPixel.g;
-        fb[offset + 2] = normalPixel.b;
-      }
       const y = Math.floor(pixel / 240);
       const inWin1 = view.win1Enabled && y >= 120;
       if (view.bldy === 0 || inWin1 || composite.objWindowMask[pixel]) {
