@@ -243,9 +243,9 @@ at inner commas (L50 794 emitted, 64 gated; section 21): Fury Cutter / Secret Po
 **2026-11-18:** every missing / gated row of aud255 / t2cls / aud256 is closed (aud257-aud262, wsh1, adp1; T1 0..999 and T2 0 missing / 0 extra, #219). The per-move constant
 ROM-minus-ours offsets of each new window are in docs/aud242-move-anim-sounds.md sections 23-28 and docs/adp1-withdraw-rocksmash-beatup.md.
 
-## #194 — Attacker x2 history after opponent RATTATA / ONIX Quick Attack / Aerial Ace (rqa1, 2026-12-16)
+## #194 — Attacker x2 history after opponent RATTATA / ONIX Quick Attack / Aerial Ace (rqa1 / rqa2, 2026-12-16)
 
-The in-body 14,739 px RATTATA Quick Attack difference is fixed (rqa1, `docs/qak247-clip-sweep.md`: the ellipse task replaces the attacker's front-idle rest). Open remainder: the ROM leaves the attacker's x2 at 0 after Quick Attack (98) and Aerial Ace (332), but neither is in `LIVE_BATTLER_X2_MOVE_TABLE.attacker` (`src/engine/liveBattlerX2History.ts`), so a LATER body for an opponent RATTATA / ONIX (the only species with a +1 rest) may still draw the idle +1. Not ROM-verified. Stage RATTATA Quick Attack followed by a second move and compare; the other TranslateMonElliptical attacker moves for those two species are also unstaged.
+FIXED (rqa2, `docs/qak247-clip-sweep.md` section rqa2): Quick Attack (98) and Aerial Ace (332) attackers are `zeroed` in `LIVE_BATTLER_X2_MOVE_TABLE`; ROM receipts for a RATTATA Quick Attack / Aerial Ace body 2 and Swagger after Quick Attack (70,269 px before, 0 after). Open: the other TranslateMonElliptical attacker moves for RATTATA are not table-verified (the real RATTATA / ONIX sets are: only Quick Attack clears the rest).
 
 ## #197 — Battle timing deltas found by the aud241b sound windows (2026-11-05)
 
@@ -355,11 +355,11 @@ Evidence `docs/live-species-audit-9.md` .. `-14.md`, receipts `tools/integration
 - **Doll-free controls (prep38 / dolldef):** Shadow Ball (247) PERSIAN -> SLOWBRO player 304,556 px (also in the doll-free control);
   Psychic opponent HAUNTER -> KADABRA 200 px on the pre-activation row; Quick Attack player (5,601 px in the doll box) and
   Double-Edge player after an earlier Double-Edge (480 px) unresolved (`docs/next-adapters-prep38.md`).
-- **Audit 13:** ONIX attacker 1,091 px/row before its first move (Body Slam / Brick Break / Flamethrower / Attract, doll-free too);
+- **Audit 13 / idle-rest attacker class (rqa2 2026-12-16; ~85 opponent-ONIX attacker bodies now ROM-exact, `docs/qak247-clip-sweep.md` section rqa2):** Body Slam / Brick Break / Attract were renderer defects (fixed). Flamethrower is NOT the rest (ARBOK control is equally 116 / 192 frames bad). Open rest-class renderers whose attacker draw is bespoke: Agility, Swords Dance, Yawn, Teeter Dance, Pain Split (early ages), Heat Wave, Leer, Glare, Haze, Dragon Dance, Rapid Spin, Smokescreen, Acid Armor, Iron Defense, Sonic Boom, Cross Chop (rest added, other residual stays), and a shared 38-frame metallic-shine residual (<= 77 px) behind Iron Tail / Metal Claw / Steel Wing / Poison Tail / Iron Defense. Non-rest residuals: Eruption, Headbutt, Dizzy Punch, Overheat, Extreme Speed, Super Fang, Sky Uppercut, Frustration, Shadow Punch, Focus Punch, Dynamic Punch, Bind from age 3, Pursuit target 710 px, Hyper Voice 1 frame. Not staged: Trick, Thunder Wave, Morning Sun, Snore, Spite, Disable, Guillotine, Spark, Rest, Thunder, Encore, Synthesis, Ancient Power, Recover, Soft Boiled, Milk Drink, Refresh, Fissure, Poison Gas, Astonish, Flail, Meteor Mash, Magnitude, Double Kick (RNG activation). Water Spout 1 frame (age 12, 1,065 px).
   15 candidate renderers from the static attacker-rest scan (`a13fix-live-receipt.json`) unproven.
 - **Substitute fade (`fade-live-receipt.json`):** the frozen wait cursor and the 11-row lead are done (btn2, `docs/subp1m-battle-text-pause.md` sections 6-8; `ec584a924`, `705e10165`). Not measured: the ROM wait between the "took damage" message and the fade, fades on a non-target (recoil), multi-hit or Baton
   Pass / switch fades, Scene OFF within the Substitute's own resolution (#153).
-- **Audit 14:** Double-Edge row 33 with an idle-rest opponent attacker (410 / 1,091 px), Attract GOLBAT one full-field row.
+- **Audit 14:** Attract GOLBAT one full-field row. (Double-Edge row 33 FIXED rqa2: an off-by-one rest age, receipt `rqa2-double-edge-opponent-onix-player-onix.json`.)
 - **Light Screen (113):** the PLAYER side also shows the hold phase (5 of 20 windows, 2,473 / 2,571 px on row 59) and a second
   buffered step at row 19 (after PRZ; after CONFUSION + a held-item animation on the opponent side, rows 19 + 59, 5,343 px);
   dominant direct on both sides (15/20, 10/14), so the policy renders the right phase, but the player-side and row-19 alternates

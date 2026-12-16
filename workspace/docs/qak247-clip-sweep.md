@@ -253,3 +253,96 @@ Existing fixtures `prep7-aerial-ace-opponent`, `prep7-quick-attack-opponent` and
 **Open remainder.** The ROM leaves attacker x2 at 0 after these bodies, but moves 98 and 332 are absent from `LIVE_BATTLER_X2_MOVE_TABLE.attacker` (`src/engine/liveBattlerX2History.ts`), so the history fallback still carries +1 into a LATER body for RATTATA / ONIX. Not ROM-verified here; recorded in ISSUES.md #194.
 
 Gates: `npm run typecheck`, importer set of the four changed src files (997 files, 0 failed), `npm run test:gate` (361 files, 2851 tests) all green.
+
+
+## rqa2 (ISSUES #194 remainder, #152 idle-rest attacker class / Audit 13 / Audit 14)
+
+**Question.** For an opponent attacker that rests at x2 = +1 (only RATTATA and ONIX), which bodies replace that rest (the ROM writes x2 / y2 absolutely or zeroes it) and which leave it, and does each renderer follow? Scene ON, `tools/integration/rqa2Stage.py` (mechanicLab `overrides.parties`, 3 legal mons per side, opponent = the move x4, player ONIX / MURKROW with Splash), `tools/compare/rqa2Case.sh` (two fresh mGBA probes, dense window), per-age compare against `renderBattleResolutionLiveView`.
+
+**Rules found.**
+- ROM: only Quick Attack (98) and Aerial Ace (332) end the attacker at x2 = 0 among the real RATTATA / ONIX moves (Hyper Fang, Pursuit, Swagger, Bind, Dragon Breath, Rock Slide, Sandstorm keep x2 = 1). `src/engine/liveBattlerX2History.ts` attacker `zeroed` list now has 98 and 332.
+- A body that never writes the attacker's x2 keeps the +1 for the whole window; renderers that drew `spriteCorner` alone were 1,091 px per frame off. The shared fix is `liveOpponentAttackerRest(liveField, view.attacker)` (`src/engine/battleScene.ts`, before `renderSceneOn_SWIFT`), added to the attacker draw; bodies with a first absolute write gate it by age (`state.age < N`): Body Slam age-1 < 36, Brick Break display age < 76, Double-Edge `ELLIPSE_FIRST_AGE + 1` (was +2, the Audit 14 row 33), Attract `age - 2 < 4`, Bind age < 3, Dragon Rage age < 1, Tickle < 95, Flame Wheel < 114, Steel Wing < 111, and the early-age set Slam 11, Secret Power / Submission / Mud Shot / Low Kick / Metal Sound 8, Tail Whip 2, Hydro Pump / Rolling Kick 11, Hi Jump Kick 10, Howl 6, Water Spout 13.
+- Dragon Breath, Swift, Tail Glow, Aurora Beam, Tri Attack, Reflect, Magical Leaf, Leech Seed, Crabhammer: the rest added in the attacker draw (`battleScene.ts`).
+
+**Audit rows.** Audit 13 ONIX rows: Body Slam, Brick Break and Attract were renderer defects (fixed); Flamethrower has a different cause (ARBOK control 116 / 192 frames bad). Audit 14 Double-Edge row 33: fixed (off-by-one rest age).
+
+**Numbers (frames bad / frames, px; before = same ROM frames, current code minus the fix; after = 0 px, two fresh probes identical).**
+
+| case | before | after |
+|---|---|---|
+| RATTATA Quick Attack body 2 | 8 / 33, 3,280 px | 0 |
+| RATTATA Aerial Ace body 2 | 8 / 50, 3,280 px | 0 |
+| RATTATA Swagger after Quick Attack | 161 / 161, 70,269 px | 0 |
+| RATTATA Dragon Breath | 87 / 87, 35,296 px | 0 |
+| ONIX Dragon Breath | 87 / 87, 94,312 px | 0 |
+| RATTATA Dragon Rage | 1 / 150, 410 px | 0 |
+| ONIX Body Slam | 37 / 107, 40,241 px | 0 |
+| ONIX Brick Break | 78 / 151, 85,098 px | 0 |
+| ONIX Double-Edge (Audit 14 row 33) | 1 / 141, 1,091 px | 0 |
+| ONIX Attract | 6 / 435, 6,546 px | 0 |
+| ONIX Bind ages 0..2 | 3 / 3, 3,273 px | 0 |
+| ONIX Swift | 80 / 80, 87,107 px | 0 |
+| ONIX Tail Glow | 203 / 203, 217,296 px | 0 |
+| ONIX Aurora Beam | 216 / 216, 235,656 px | 0 |
+| ONIX Tri Attack | 284 / 284, 302,064 px | 0 |
+| ONIX Reflect | 79 / 79, 85,356 px | 0 |
+| ONIX Magical Leaf | 182 / 182, 193,067 px | 0 |
+| ONIX Leech Seed | 141 / 141, 153,553 px | 0 |
+| ONIX Crabhammer | 105 / 105, 114,555 px | 0 |
+| Block | 146 | 146 / 146, 159,286 px | 146 / 146, 0 px |
+| Whirlwind | 83 | 83 / 83, 90,553 px | 83 / 83, 0 px |
+| Pin Missile | 93 | 93 / 93, 101,463 px | 93 / 93, 0 px |
+| Leaf Blade | 224 | 224 / 224, 244,384 px | 224 / 224, 0 px |
+| Vice Grip | 42 | 42 / 42, 45,822 px | 42 / 42, 0 px |
+| Sweet Kiss | 159 | 159 / 159, 173,469 px | 159 / 159, 0 px |
+| Needle Arm | 108 | 108 / 108, 117,828 px | 108 / 108, 0 px |
+| Ember | 63 | 63 / 63, 68,733 px | 63 / 63, 0 px |
+| Fire Spin | 104 | 104 / 104, 113,464 px | 104 / 104, 0 px |
+| Lick | 73 | 73 / 73, 79,643 px | 73 / 73, 0 px |
+| Comet Punch | 37 | 37 / 37, 40,367 px | 37 / 37, 0 px |
+| Scratch | 26 | 26 / 26, 28,366 px | 26 / 26, 0 px |
+| Constrict | 79 | 79 / 79, 86,189 px | 79 / 79, 0 px |
+| Cut | 43 | 43 / 43, 46,913 px | 43 / 43, 0 px |
+| Triple Kick | 37 | 37 / 37, 40,367 px | 37 / 37, 0 px |
+| Blaze Kick | 78 | 78 / 78, 85,098 px | 78 / 78, 0 px |
+| Psybeam | 160 | 160 / 160, 174,087 px | 160 / 160, 0 px |
+| Water Gun | 116 | 116 / 116, 126,491 px | 116 / 116, 0 px |
+| Acid | 136 | 136 / 136, 148,111 px | 136 / 136, 0 px |
+| Torment | 177 | 177 / 177, 182,283 px | 177 / 177, 0 px |
+| Bubble Beam | 239 | 239 / 239, 259,549 px | 239 / 239, 0 px |
+| Mega Drain | 218 | 218 / 218, 231,722 px | 218 / 218, 0 px |
+| Absorb | 194 | 194 / 194, 206,037 px | 194 / 194, 0 px |
+| Giga Drain | 230 | 230 / 230, 244,380 px | 230 / 230, 0 px |
+| Heal Bell | 261 | 261 / 261, 266,207 px | 261 / 261, 0 px |
+| Calm Mind | 101 | 101 / 101, 107,507 px | 101 / 101, 0 px |
+| Flash | 64 | 64 / 64, 62,250 px | 64 / 64, 0 px |
+| Roar | 104 | 104 / 104, 125,015 px | 104 / 104, 0 px |
+| Scary Face | 190 | 83 / 190, 89,067 px | 190 / 190, 0 px |
+| Growth | 63 | 63 / 63, 75,543 px | 63 / 63, 0 px |
+| Night Shade | 228 | 228 / 228, 417,615 px | 228 / 228, 0 px |
+| Vine Whip | 28 | 28 / 28, 30,548 px | 28 / 28, 0 px |
+| Arm Thrust | 55 | 55 / 55, 60,005 px | 55 / 55, 0 px |
+| Double Slap | 34 | 34 / 34, 37,094 px | 34 / 34, 0 px |
+| Reversal | 173 | 173 / 173, 187,350 px | 173 / 173, 0 px |
+| Rock Throw | 87 | 87 / 87, 94,917 px | 87 / 87, 0 px |
+| Tickle | 205 | 95 / 205, 76,983 px | 205 / 205, 0 px |
+| Flame Wheel | 170 | 114 / 170, 112,066 px | 170 / 170, 0 px |
+| Secret Power | 102 | 8 / 102, 8,728 px | 102 / 102, 0 px |
+| Slam | 54 | 11 / 54, 12,001 px | 54 / 54, 0 px |
+| Submission | 124 | 8 / 124, 8,728 px | 124 / 124, 0 px |
+| Tail Whip | 77 | 2 / 77, 2,182 px | 77 / 77, 0 px |
+| Mud Shot | 144 | 8 / 144, 8,728 px | 144 / 144, 0 px |
+| Hydro Pump | 141 | 11 / 141, 12,001 px | 141 / 141, 0 px |
+| Hi Jump Kick | 91 | 10 / 91, 10,910 px | 91 / 91, 0 px |
+| Rolling Kick | 55 | 11 / 55, 12,001 px | 55 / 55, 0 px |
+| Low Kick | 33 | 8 / 33, 8,728 px | 33 / 33, 0 px |
+| Howl | 102 | 6 / 102, 6,546 px | 102 / 102, 0 px |
+| Metal Sound | 85 | 8 / 85, 8,728 px | 85 / 85, 0 px |
+
+**Residuals (not rest; documented in ISSUES #152).** The broad opponent-ONIX scan (122 moves, one probe each) leaves: bespoke-draw renderers (Agility, Swords Dance, Yawn, Teeter Dance, Pain Split, Heat Wave, Leer, Glare, Haze, Dragon Dance, Rapid Spin), moves where adding the rest is not enough (Smokescreen, Acid Armor, Iron Defense, Sonic Boom, Cross Chop), a shared 38-frame metallic-shine residual of up to 77 px (Iron Tail, Metal Claw, Steel Wing, Poison Tail, Iron Defense; it was hidden behind the rest), non-rest residuals (Eruption, Headbutt, Dizzy Punch, Overheat, Extreme Speed, Super Fang, Sky Uppercut, Frustration, Shadow Punch, Focus Punch, Dynamic Punch, Bind from age 3, Pursuit 710 px at the target, Hyper Voice one frame), and 24 moves that would not stage (RNG activation or illegal staging). Only ONIX was scanned broadly; RATTATA (rest 410 px) has receipts for Quick Attack, Aerial Ace, Swagger, Dragon Breath, Dragon Rage.
+
+**Receipts / test.** 68 receipts `tools/compare/fixtures/rqa2-*.json` (per-age `romFrameSha256`, two fresh `evidenceSha256`, `rqa2ResidualBeforeFix`), scenarios `tools/integration/fixtures/rqa2/`, `tests/animation/opponentIdleRestAttackerBodies.test.ts` (fails without the src fixes: 49 of the 138 tests fail with the scan-batch fixes reverted).
+
+**Existing fixtures** still exact: rqa1's four receipts, prep7-*, altspecies3-*, sbs4 / mtr17 / liveShadowRows x2-history tests, Brick Break / Bind / Attract / Dragon Rage / Aurora / Crabhammer / Leech Seed / Magical Leaf / Reflect tests.
+
+**Harness papercuts.** The dense window starts a few frames before live age 0 (offset 0..12 per move; the scan tries each); `moveBodyProbe.py` handled only the first body (now an optional NTH argument); `sAnimMoveIndex` reads 0 for some bodies; Attract staging needs opposite genders; the static attacker-rest scan over-reports.
