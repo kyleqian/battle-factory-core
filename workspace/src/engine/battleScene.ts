@@ -53681,13 +53681,17 @@ function renderSceneOn_DRAGON_RAGE(fb: Uint8Array, state: SceneOnMovePresentatio
       view.target.geometry.spriteCorner.y + targetShakeView.displayedTargetOffset.y2,
     );
     for (const plume of frontPlumes) drawPlume(plume);
+    // rqa2: AnimTask_ShakeMon writes the attacker's x2 absolutely from age 1; age 0 still shows an opponent's front-idle rest.
+    const attackerRest = liveField && state.age < 1 && view.attacker.geometry.side === "opponent"
+      ? sceneOnBattlerFrontIdleRest(view.attacker)
+      : { x2: 0, y2: 0 };
     const drawAttacker = () => {
       drawSpriteSheet(
         fb,
         attackerSprite.tileset,
         attackerSprite.palette,
-        view.attacker.geometry.spriteCorner.x + view.attackerOffset.x2,
-        view.attacker.geometry.spriteCorner.y + view.attackerOffset.y2,
+        view.attacker.geometry.spriteCorner.x + attackerRest.x2 + view.attackerOffset.x2,
+        view.attacker.geometry.spriteCorner.y + attackerRest.y2 + view.attackerOffset.y2,
       );
     };
     const drawFireSpit = () => {
