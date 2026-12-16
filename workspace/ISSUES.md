@@ -67,17 +67,10 @@ Landed by btn1 + btn2 (`docs/subp1m-battle-text-pause.md` sections 6 / 7): every
 
 ## #220 — Held-item effect animation (B_ANIM_HELD_ITEM_EFFECT): small residuals open (aud250, 2026-11-14)
 
-- Steps 1-3 done (SEs: `docs/hie3-held-item-sounds.md`): hie1 presents the segment length in both scenes (Scene ON `general-animation` HELD_ITEM_EFFECT, 214 + lead 15 restart /
-  9 continuation; Scene OFF a Pausex20 hold), hie2 / hie2b draw it in Scene ON (rotation, stars, ring, tint, both sides; age 0 = command
-  length - 204). Drift-aware proof (`docs/hie2-held-item-render.md`): every in-window frame matches the ROM at the lab's pre-segment offset
-  (Sitrus both sides 229 / 229, Shell Bell 223 / 223, Leftovers 229 / 229, Cheri 192 / 192). Open remainder:
-  - **Residuals:** Shell Bell and Leftovers +1 frame (window and print) against the pre-segment offset (hie1's Leftovers "+8" did not
-    reproduce under the drift-aware measure: it was measured against another offset). Cure berry (Cheri): ROM ages 1-11 are drawn inside
-    the preceding 32-frame `status` command; the app starts the view at age 12 (11 frames, <= 964 px at 49,74-97,112). Unmeasured: a berry
-    behind a Substitute (Scene ON skips the command), multi-print berries (confuse / stat berries), an elevated opponent's shadow window.
-  - **Post-heal tail: fixed by hie4 (2026-11-16, `docs/hie2-held-item-render.md` "hie4")**: the item-heal `datahpupdate` drops the hit's 28-row floor; Leftovers / Shell Bell next text exact
-    in both scenes at the pre-segment offset. Open: the Shell Bell split (+3 move-end rows, turn-end 9) rests on one lab per scene; Wish's heal and the confuse berry take the no-floor bar by
-    source shape without a ROM window. The ordinary hit's own floor: rol1 / hpd1 (`docs/rol1-rollout-chain.md`).
+- Steps 1-3 and the Cheri first ages are done (`docs/hie2-held-item-render.md` "hie5"; SEs `docs/hie3-held-item-sounds.md`; post-heal tail "hie4"). Open remainder:
+  - Shell Bell and Leftovers +1 frame (window and print) against the pre-segment offset.
+  - Unmeasured: a berry behind a Substitute (Scene ON skips the command), multi-print berries (confuse / stat berries), an elevated opponent's shadow window.
+  - The Shell Bell split (+3 move-end rows, turn-end 9) rests on one lab per scene; Wish's heal and the confuse berry take the no-floor bar by source shape without a ROM window. The ordinary hit's own floor: rol1 / hpd1 (`docs/rol1-rollout-chain.md`).
   Plan: `docs/hie-scout.md`; `docs/aud250-general-anim-sounds.md`.
 
 ## #219 — S11 sound: event parity met; frame-alignment and coverage remainder (2026-11-14, rewritten 2026-11-19)
@@ -174,8 +167,7 @@ ball-open SE = print + 54 + name length, 12 species). New: the AI tray -> "sent 
 
 ## #214 — Leads from the Mac lane's 2026-11-12 passes (source-read only, no ROM seed)
 
-- Census battle 32 trips `sa125`'s ON - OFF row check on a CONFUSION anchor (139 vs 100); presentation, not looked at.
-- Long / endless Struggle-Leftovers stalls (796, 1986, ... `docs/parity-mac/STATUS.md` "Still open") match every state up to the ROM cap; not bugs.
+- Census battle 32 trips `sa125`'s ON - OFF row check on a CONFUSION anchor (139 vs 100); presentation, not looked at (`docs/parity-mac/STATUS.md`).
 
 ## #199 — BAG / RUN / forfeit presentation residuals (frf250a / frf250b, 2026-11-06)
 
@@ -257,18 +249,12 @@ The in-body 14,739 px RATTATA Quick Attack difference is fixed (rqa1, `docs/qak2
 
 ## #197 — Battle timing deltas found by the aud241b sound windows (2026-11-05)
 
-`docs/aud241b-battle-sounds.md` (fixtures `tools/audio/fixtures/{super-effective,lowhp,lowhp-faint}*`, pinned as `frameDeltas` in
-`tests/aud241bBattleSounds.test.ts`): (a) "It's super effective!" holds 5 ticks short (ON `[0,-5,...]`, OFF `[-1,-6,...]`);
-(b) the second attack of a turn plays its low-HP SE 1 tick early; (c) after a red drain to 0 the faint sounds are 16 ticks late
-(our `hp` command's 28-tick floor; the ROM drains the last 8 px in 12). The same frames move pixels, so these are presentation
-timing residuals (finish plan item 6). A fix re-pins the deltas to 0.
-hpf1 / hpf2 (2026-11-18): (a), (b), (c) FIXED (hit -> message tail delta + 2, hit -> faint chain floor-free; deltas 0; docs/hpd1-hp-hold.md hpf1). hpf2 landed heals / recoil / Struggle / drains (Giga Drain, Dream Eater, Absorb) / hit -> end-turn print floor-free (ROM labs, both scenes). Open remainder: the 28 floor for poison / burn / Curse / Nightmare / wrap tick bars, sandstorm / hail damage bars, faint-next at small bars, confusion self-hit, Substitute printfromtable; the Water Spout -1 (hpf1 Toss residual); the ont193 Rest anchor -14 is model-derived, not a ROM value.
+(a) "It's super effective!" hold, (b) second-attack low-HP SE and (c) the red-drain faint SE are FIXED (hpf1 / hpf2, `docs/hpd1-hp-hold.md`; deltas 0). Open remainder: the 28 floor for poison / burn / Curse / Nightmare / wrap tick bars, sandstorm / hail damage bars, faint-next at small bars, confusion self-hit, Substitute printfromtable; the Water Spout -1 (hpf1 Toss residual); the ont193 Rest anchor -14 is model-derived, not a ROM value.
 
 ## #196 — aud241a flow mismatches (2026-11-04)
 
 `docs/aud241a-battle-start-sounds.md`: MAGNETON Scene ON player side 1 frame early (go246 hold); battle-BGM-to-tray gap is
-348 / 359 / 368 / 374 across labs (engine 359); a WEAK send-out cry gets its duck restore only for ONIX (cry length known);
-an opposing switch-in inside the forced-selector prefix gets no sound; a Baton Pass hidden-attacker recall is not
+348 / 359 / 368 / 374 across labs (engine 359); an opposing switch-in inside the forced-selector prefix gets no sound; a Baton Pass hidden-attacker recall is not
 distinguished from a plain recall. Unproven by ROM window: Brain 471, WEAK send-out cry, Scene ON voluntary / opponent mid-battle.
 ctl1 (2026-11-18): the ball-open -> cry 16 spacing is exact; the remaining send-out offset is the species-dependent ball-open lag (0 / 3 / 7 vs one calibrated 143) and the forced-switch T2 anchor (ROM commit = first A, engine = confirm). Open: per-species lag.
 
@@ -289,10 +275,7 @@ share it. (WEAK cry lengths: all species since cry3, source-derived `src/data/cr
 
 ## #189 — RETIRE-YES Lobby path residuals (ret218, 2026-10-28)
 
-ret218 hands RETIRE-YES to the loss terminal (no more hang). `retire-yes-lobby-freeroam-off` (Scene OFF) 1243 / 1482:
-(a) the record prompt starts ~6 ticks later on the retire path than the loss-pinned 169-tick delay (frames 7544-7627, cause
-unknown); (b) the wandering lobby NPC's schedule depends on `gRngValue` history keyed to the loss run's ticks (frames 8033-8193).
-The terminal-arrival branch of `renderPostwinRetireWarp` (core.ts) is probably dead now. Timing class: long tail.
+The record-prompt delay (a) and the wandering-NPC schedule (b) are FIXED (lbw7, `docs/lbra-lobby-return.md` "lbw7": `retire-yes-lobby-freeroam-off` 1482 / 1482; `8ca300be9`). Open: the terminal-arrival branch of `renderPostwinRetireWarp` (core.ts) is probably dead now; confirm and delete it. Timing class: long tail.
 
 ## #188 — Summary front animation: start-frame lag and UNOWN letter (finish plan, sfa214 2026-10-27; (a) FIXED by the Mac's sfa2 2026-11-22)
 
@@ -374,9 +357,7 @@ Evidence `docs/live-species-audit-9.md` .. `-14.md`, receipts `tools/integration
   Double-Edge player after an earlier Double-Edge (480 px) unresolved (`docs/next-adapters-prep38.md`).
 - **Audit 13:** ONIX attacker 1,091 px/row before its first move (Body Slam / Brick Break / Flamethrower / Attract, doll-free too);
   15 candidate renderers from the static attacker-rest scan (`a13fix-live-receipt.json`) unproven.
-- **Substitute fade (`fade-live-receipt.json`):** the ROM shows a frozen message-box wait cursor on the fade rows after the "took
-  damage" message, which production presents as an automatic (cursorless) message — 37 px / row; the fade's claim is scoped outside
-  that footprint. Not measured: the ROM wait between that message and the fade, fades on a non-target (recoil), multi-hit or Baton
+- **Substitute fade (`fade-live-receipt.json`):** the frozen wait cursor and the 11-row lead are done (btn2, `docs/subp1m-battle-text-pause.md` sections 6-8; `ec584a924`, `705e10165`). Not measured: the ROM wait between the "took damage" message and the fade, fades on a non-target (recoil), multi-hit or Baton
   Pass / switch fades, Scene OFF within the Substitute's own resolution (#153).
 - **Audit 14:** Double-Edge row 33 with an idle-rest opponent attacker (410 / 1,091 px), Attract GOLBAT one full-field row.
 - **Light Screen (113):** the PLAYER side also shows the hold phase (5 of 20 windows, 2,473 / 2,571 px on row 59) and a second
@@ -404,24 +385,15 @@ Fixed pieces (snd145 .. snd233, bso225 back send-out, bso226 battle-start intro,
 the archive entry and git. Still open:
 - **Timing (not blocking):** the ROM waits for the opponent's battle-start front animation before "Go!" (39-98 frames later than our
   fixed intro timeline on long animations; bso226).
-- **SHEDINJA maxHP (shd234 scout):** the "SHEDINJA genderless healthbox" residual is the comparison harnesses computing maxHP without the
-  ROM's SHEDINJA rule (`pokemon.c:2845-2848`, `newMaxHP = 1`): `bso225Dense.ts:42`, `bso225Compare.ts:72`, `pfr192Dense.ts:34`,
-  `snd182Compare.ts:66`, `plr162Compare.ts:66`, `pfb228Proto.ts:45`, `snd182Rows.ts:22`. **Check:**
-  `src/engine/factoryCorpusParty.ts:291` has the same omission (setId 21 -> maxHP 94); it feeds `postwin.ts` — verify whether any
-  visible / logical path reads it before fixing (main lane, source rule).
 - **snd233 remainder:** star-particle 3-7 px at e 64.
 - **pfb229 remainder:** ENTEI / KINGDRA glow-lag frame at B+69, CASTFORM message region, MEW has no player back pic.
 - **Player faint-replacement send-in fidelity for non-MAGBY species** (pfr192 timing fixed): release palette fade, fade-in palette
-  rows 56-70, species ball y path, male MAGBY healthbox art (`docs/pfr192-player-faint-replacement-production.md`); shiny send-ins;
-  CRY_MODE_WEAK send-ins; PONYTA glow mid-frame palette row (D4 class, 616 px); TYPHLOSION faint-path slide lag frame (D4); the
+  rows 56-70, species ball y path, male MAGBY healthbox art (`docs/pfr192-player-faint-replacement-production.md`); 
+  PONYTA glow mid-frame palette row (D4 class, 616 px); TYPHLOSION faint-path slide lag frame (D4); the
   faint-path blank row one frame late; the elevated-attacker post-body field difference (1,444 px, untriaged).
 
 ## #145 — Live-adapter species audit: residual remainder (S10A; 7 defects FIXED 2026-10-05)
 
-- **Rollout (205; `docs/rollout-curl-diagnosis.md`):** the hit-splat centre is hard-coded to ONIX's (`src/animation/rollout.ts:175-177`,
-  y 42; BLISSEY 46) — a few px for 10 ages against targets with a different pic y; the shake amplitude is keyed by counter (`:209`)
-  while the ROM uses `gAnimMovePower / 12` clamped 1..16 (`battle_anim_mon_movement.c:973-984`), so Defense Curl bodies decline.
-  Fix shape in the doc (centre from the target anchors, shake from request power, drop the two declines, regenerate the Scene-ON Curl fixtures).
 - **Open remainder:** Aerial Ace with a player-side GOLEM 1 px at ages 10-11; Spider Web ARIADOS back sprite 1 px; Sky Uppercut COMBUSKEN
   script one frame longer; Blizzard / Icy Wind fall back for the elevated pair by design (OAM-order proof only for non-elevated
   pairs); Dragon Rage with non-CHARMELEON player attackers formula-derived, unmeasured; Quick Attack / Mud Slap `+1` literal not
@@ -495,7 +467,7 @@ History (increments i-iii, ~40 dated receipts, fixture names and frame counts): 
   (#55-adjacent); the committed YES endpoint stays 248/248 at 10177, the dense extension is 277/285 (eight residual frames on ball 2).
   (3) Unexercised continuation choices by user decision 2026-08-05: RECORD is stub-only (no real recording / playback), REST is
   deliberately unselectable (real game saves + soft-resets; no save system in scope), RETIRE is implemented (YES = loss ending, see #189).
-  (4) LOSS: record playback and free-roam lobby movement remain the open boundaries beyond the decline continuation.
+  (4) LOSS: record playback remains an open boundary beyond the decline continuation (free-roam lobby movement landed with lbw3 / lbw7; see #221).
 
 ## #55 — Rental-construction RNG stream contract cannot represent ambient VBlank interleaving
 
