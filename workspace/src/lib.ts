@@ -14,6 +14,7 @@ import { DeferredDataPending, installDeferredData, installedDeferredData } from 
 import { activeDeferredDataStore, createDeferredDataStore, sharedDeferredDataStore, type DeferredDataStore } from "./engine/deferredDataStore.ts";
 import { battleDataNeeded } from "./engine/battleDataNeeds.ts";
 import { FULL_TURN_WARM_UP_STEPS } from "./engine/factoryBattleScriptFullTurnDecision.ts";
+import { createBattleResolutionWarmUpSteps } from "./engine/battleResolutionWarmUp.ts";
 import animAssetMoves from "./assets/gen/anim-asset-moves.json" with { type: "json" };
 import { render, SCREEN_HEIGHT, SCREEN_WIDTH } from "./engine/core.ts";
 import type { FactoryAudioState, FactoryEvent, FactoryGame, FactoryGameOptions, TraceSegment } from "./factoryContract.ts";
@@ -423,12 +424,19 @@ export function mountFactoryGameInternal(options: MountInternalOptions): Factory
     return true;
   }
 
-  /** rsp7: once the battle data is in, build the pure caches the first battle decision would build (the program, the handler table), one step per task. */
+  /**
+   * rsp7: once the battle data is in, build the pure caches the first battle decision would build (the program, the handler table), one step per task.
+   * rsp9: then run one scratch battle (its own seed and parties, nothing shared with the session) to its first resolution so the first real turn finds
+   * its code compiled; those steps stop for good once the session is past the draft.
+   */
   function warmBattleResolution(): void {
+    const scratch = createBattleResolutionWarmUpSteps(options.battleScene);
+    const steps = [...FULL_TURN_WARM_UP_STEPS, ...scratch];
     const run = (index: number): void => {
-      const step = FULL_TURN_WARM_UP_STEPS[index];
+      const step = steps[index];
       if (step === undefined || destroyed) return;
       setTimeout(() => {
+        if (destroyed || (index >= FULL_TURN_WARM_UP_STEPS.length && battleDataNeeded(session.state))) return;
         try {
           step();
         } catch {
