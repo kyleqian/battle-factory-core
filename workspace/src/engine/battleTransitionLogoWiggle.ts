@@ -166,21 +166,26 @@ export function applyLogoWiggle(fb: Uint8Array, te: number): void {
     }
     return;
   }
+  // Each `logo.<name>` read goes through the lazy-asset proxy in the built library: read once per frame, not per pixel.
+  const { tilemap, tileset, palette } = logo;
+  const { entries, width: mapTiles } = tilemap;
+  const { tiles } = tileset;
+  const { eva, evb } = s;
   for (let y = 0; y < DISPLAY_H; y += 1) {
     const mapY = y & (MAP_SIZE - 1);
     const hofs = s.hofs[y]!;
     for (let x = 0; x < DISPLAY_W; x += 1) {
       const off = (y * DISPLAY_W + x) * 4;
       const mapX = (x + hofs) & (MAP_SIZE - 1);
-      const entry = logo.tilemap.entries[(mapY >> 3) * logo.tilemap.width + (mapX >> 3)]!;
+      const entry = entries[(mapY >> 3) * mapTiles + (mapX >> 3)]!;
       const sx = entry.hFlip ? 7 - (mapX & 7) : mapX & 7;
       const sy = entry.vFlip ? 7 - (mapY & 7) : mapY & 7;
-      const colorIndex = logo.tileset.tiles[entry.tile]![sy * 8 + sx]!;
+      const colorIndex = tiles[entry.tile]![sy * 8 + sx]!;
       if (colorIndex !== 0) {
-        const source = logo.palette[colorIndex]!;
-        fb[off] = blend8(source.r, fb[off]!, s.eva, s.evb);
-        fb[off + 1] = blend8(source.g, fb[off + 1]!, s.eva, s.evb);
-        fb[off + 2] = blend8(source.b, fb[off + 2]!, s.eva, s.evb);
+        const source = palette[colorIndex]!;
+        fb[off] = blend8(source.r, fb[off]!, eva, evb);
+        fb[off + 1] = blend8(source.g, fb[off + 1]!, eva, evb);
+        fb[off + 2] = blend8(source.b, fb[off + 2]!, eva, evb);
       }
     }
     if (s.window !== null) {
