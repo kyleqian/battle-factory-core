@@ -15,6 +15,7 @@ import { activeDeferredDataStore, createDeferredDataStore, sharedDeferredDataSto
 import { battleDataNeeded } from "./engine/battleDataNeeds.ts";
 import { FULL_TURN_WARM_UP_STEPS } from "./engine/factoryBattleScriptFullTurnDecision.ts";
 import { createBattleResolutionWarmUpSteps } from "./engine/battleResolutionWarmUp.ts";
+import { planMoveRenderWarmUp } from "./engine/moveRenderWarmUp.ts";
 import animAssetMoves from "./assets/gen/anim-asset-moves.json" with { type: "json" };
 import { render, SCREEN_HEIGHT, SCREEN_WIDTH } from "./engine/core.ts";
 import type { FactoryAudioState, FactoryEvent, FactoryGame, FactoryGameOptions, TraceSegment } from "./factoryContract.ts";
@@ -448,6 +449,39 @@ export function mountFactoryGameInternal(options: MountInternalOptions): Factory
     run(0);
   }
 
+  /**
+   * rsp10: while the battle intro plays (parties known, no battle yet), render a few ages of each move the parties know into a scratch framebuffer, one move
+   * per task, so the first real use finds its render code compiled. A move waits until its animation assets and the battle's pictures are loaded (this
+   * never starts a fetch the loop would not); an error ends nothing but that job.
+   */
+  function warmMoveRender(): void {
+    if (animStore === undefined || options.battleScene !== "on") return;
+    const done = new Set<number>();
+    const poll = (delay: number): void => {
+      setTimeout(() => {
+        if (destroyed) return;
+        let next = 250;
+        try {
+          if (deferred !== undefined && !deferred.loaded) {
+            poll(next);
+            return;
+          }
+          const jobs = planMoveRenderWarmUp(session.state, animAssetMoves, animStore!.has, done);
+          const picturesLoaded = store === undefined || store.pending(neededMonPics(session.state, store.has)).length === 0;
+          const job = picturesLoaded ? jobs.find((candidate) => animStore!.pending(candidate.assets).length === 0) : undefined;
+          if (job !== undefined) {
+            next = 0;
+            job.run();
+          }
+        } catch {
+          // the move's first real use builds what it needs itself
+        }
+        poll(next);
+      }, delay);
+    };
+    poll(250);
+  }
+
   function loop(time: number): void {
     if (destroyed || crashed) return;
     const failure = store?.failure ?? animStore?.failure ?? deferred?.failure;
@@ -481,6 +515,7 @@ export function mountFactoryGameInternal(options: MountInternalOptions): Factory
       // ldt1: prefetch the battle side's data and load the audio now; the draft is still ahead.
       deferred?.start();
       if (deferred !== undefined) deferred.whenLoaded().then(warmBattleResolution, () => undefined);
+      warmMoveRender();
       if (audioStartPending) loadAudio();
       // rc1: a resume that ended inside a result hold reported nothing on the way (the fast-forward is silent): say it now.
       const screen = session.resultScreen();
