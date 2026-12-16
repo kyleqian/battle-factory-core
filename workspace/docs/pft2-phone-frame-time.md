@@ -303,7 +303,7 @@ Base = `f9d2644a3` (master `d198ca3ba` + carry/rsp5 + carry/sbs4); commits `6198
 | `compare:differential --base f9d2644a3`: `presentation-rng-playable-live-bodies-seeded-on`, `lse1-blizzard-player-on`, `hpd8-surf-on`, `lead3-firepunch-on` | PASS, 3,016 captures byte-identical |
 | `npm run typecheck` (timeout 900) | exit 0 |
 | `npm run test:gate` | 361 files, 2,851 tests passed |
-| importer set of `src/animation/gbaObjCompositor.ts` + `src/engine/battleScene.ts` (`--budget 400` loop) | see the final report of the session (status at the time of writing is in the commit message trail; not claimed here) |
+| importer set of `src/animation/gbaObjCompositor.ts` + `src/engine/battleScene.ts` (`--budget 400` loop) | **incomplete**: 25 of 34 batches (625 of ~850 files) PASS, 0 failed, when the 85-minute cap ended; batches 25-33 not run (resume with the same command; `--out .integration/evidence/rsp6/importers` holds the finished batches). Batches took 50-450 s each (the gate ran beside the first runs) |
 
 ### Render time (node, one process, per-move dump harness, base vs tree back to back)
 
