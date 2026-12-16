@@ -37,6 +37,45 @@ describe("Shadow Ball source reducer", () => {
     expect(o(39)).toMatchObject({ phase: 2, x: 72, y: 88 });
   });
 
+  it("keeps the first leg on the createsprite origin (target pic coord) for odd deltas (pxr1: PERSIAN -> SLOWBRO)", () => {
+    // AnimShadowBall: data[6] = ((oldPos - attacker) << 4) / (arg0 << 1) with oldPos = target coord; the 16 callbacks cover half of it.
+    const PERSIAN_SLOWBRO = { attackerCenter: { x: 72, y: 95 }, targetCenter: { x: 176, y: 48 } } as const;
+    const at = (localAge: number) => shadowBallSpriteAtAge(SHADOW_BALL_SPRITE_FIRST_AGE + localAge, PERSIAN_SLOWBRO)!;
+    expect(at(0)).toMatchObject({ phase: 0, x: 75, y: 93 });
+    expect(at(15)).toMatchObject({ phase: 0, x: 124, y: 72 });
+    expect(at(31)).toMatchObject({ phase: 1, x: 124, y: 72 });
+    expect(at(32)).toMatchObject({ phase: 2, x: 130, y: 69 });
+    expect(at(39)).toMatchObject({ phase: 2, x: 176, y: 48 });
+
+    const cDiv = (a: number, b: number) => Math.trunc(a / b);
+    const simulate = (attacker: { x: number; y: number }, target: { x: number; y: number }) => {
+      const out: Array<[number, number]> = [];
+      let x = attacker.x, y = attacker.y;
+      let d0 = 0, d1 = 16, d2 = 16, d3 = 8, d4 = x << 4, d5 = y << 4;
+      let d6 = cDiv((target.x - x) << 4, d1 << 1), d7 = cDiv((target.y - y) << 4, d1 << 1);
+      for (let i = 0; i < 40; i++) {
+        if (d0 === 0) { d4 += d6; d5 += d7; x = d4 >> 4; y = d5 >> 4; d1 -= 1; if (d1 <= 0) d0 = 1; }
+        else if (d0 === 1) {
+          d2 -= 1;
+          if (d2 <= 0) { d4 = x << 4; d5 = y << 4; d6 = cDiv((target.x - x) << 4, d3); d7 = cDiv((target.y - y) << 4, d3); d0 = 2; }
+        } else { d4 += d6; d5 += d7; x = d4 >> 4; y = d5 >> 4; d3 -= 1; }
+        out.push([x, y]);
+      }
+      return out;
+    };
+    for (const [attacker, target] of [
+      [{ x: 72, y: 95 }, { x: 176, y: 48 }], [{ x: 176, y: 49 }, { x: 72, y: 88 }], [{ x: 177, y: 53 }, { x: 72, y: 91 }],
+      [{ x: 73, y: 92 }, { x: 176, y: 47 }], [{ x: 176, y: 48 }, { x: 71, y: 95 }],
+    ]) {
+      const expected = simulate(attacker, target);
+      const actual = expected.map((_, i) => {
+        const sprite = shadowBallSpriteAtAge(SHADOW_BALL_SPRITE_FIRST_AGE + i, { attackerCenter: attacker, targetCenter: target })!;
+        return [sprite.x, sprite.y];
+      });
+      expect(actual).toEqual(expected);
+    }
+  });
+
   it("runs the continuous +10 affine rotation in the hardware matrix domain", () => {
     const first = shadowBallSpriteAtAge(55, PLAYER)!;
     const second = shadowBallSpriteAtAge(56, PLAYER)!;
