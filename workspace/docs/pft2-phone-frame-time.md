@@ -482,3 +482,55 @@ export with `node_modules` linked). Check run, seeds 1,2,3, 2 battles, 15 reps (
 after), digest `38111065...d7a1` on both. Two caveats: the replay is a warm, single-process loop (the numbers move 10-20 % with other jobs on the box; compare runs made together), and the
 recording takes the games it plays, so a bench of one change should use the same `--seeds` / `--battles` / `--scene` on both trees. Test: `tests/perfDecisionBench.test.ts`.
 
+## rsp9: idle scratch battle warms the first turn's resolution and projection (base `dcf1318ca`, outcome- and presentation-neutral)
+
+After rsp7 / rsp8 the worst frame left on the phone (x4) was still the first battle resolution tick of the page load: 285-340 ms in `cmd:message`, the cold V8 compile and first JIT of the resolution (`beginCommandResolution`, the orchestrator) and the command projection (`createBattleResolutionPresentation` -> `projectBattleResolutionCommands`). rsp7's idle chain (`FULL_TURN_WARM_UP_STEPS`) warms only the decision side. rsp9 decided (A): a scratch full turn is provable neutral and was added to that chain.
+
+### Decision (A) and the module-level state a resolution plus its projection touches
+
+Audit of the closure (static import closure of `submitFactoryRoundPlayerDecision` / `advanceFactoryRoundBattleCommand`, then each module-level `let` / `const Map|Set|WeakMap|[]`):
+
+| State | Kind | Reached by the scratch battle? |
+|---|---|---|
+| program / handler tables, trainer presentations (`ORDINARY_PRESENTATIONS`), frozen-state `WeakSet`s, `shellBellNextUsedTimings`, sprite-order plans | pure memos, keyed by their whole input, same value warm or cold | yes; harmless by construction |
+| `screenSounds.ts` scheduler (`startCry` is the one ungated entry) | stateful | `startCry` not reached; `playSelectSe` is reached by the menu A edge and goes to `emitSound` |
+| `soundEvents.ts` collector (`emitSound`) | stateful | `emitSound` is a no-op without a collector (`soundCollecting()` is false: scratch runs outside `collectSoundTick`) |
+| `presentationContainment.ts`: `errors`, `seen`, `distinct`, `degraded` (WeakMap on command objects), `renderDepth` | stateful | not written: no render and no contained throw (error count unchanged, pinned) |
+| `drawRecord.ts` active / liveDepth | stateful | not reached (no render) |
+| RNG | | the scratch round has its own `rngValue` (4) and trainer id; no session RNG is read or drawn |
+
+The scratch battle (`src/engine/battleResolutionWarmUp.ts`, `createBattleResolutionWarmUpSteps(scene)`, fresh closure per call): create the orchestrator (id `rsp9-scratch`, `generateInitial` rentals [0,1,2]) -> complete + advance the entry presentation -> action menu, A edge, fight menu -> a throwaway `submitFactoryRoundPlayerDecision` with the first legal use-move decision (warms the decision / kernel) -> A edge to the resolution (command projection). Its state is dropped at the end. `lib.ts` `warmBattleResolution` runs `[...FULL_TURN_WARM_UP_STEPS, ...scratch]` one task per step (`setTimeout(0)`, after `deferred.whenLoaded()`), errors swallowed, and the scratch steps are skipped once `battleDataNeeded(session.state)` (the battle started) or the game is destroyed. Nothing is installed anywhere; the call site is unchanged.
+
+### Frame time (built lib, seeds 1,2,3,4,7,8, 4500 frames, x4, 2 runs each, before = `dcf1318ca`, after = `daaafcc21`, back to back; median over runs)
+
+| Scene | | max frame (runs) | first `cmd:message` frame (runs) | `cmd:message` over-budget ms (frames over / max) | over-budget total | p50 / p95 / p99 |
+|---|---|---|---|---|---|---|
+| ON | before | 289.1 (292.4, 285.9) | 292.4, 285.9 | 943 (25.5 / 289.1) | 2127 ms | 3.90 / 9.20 / 12.90 |
+| ON | after | 187.9 (188.6, 187.2) | 119.4, 119.2 | 703 (25 / 129.4) | 1693 ms | 3.85 / 9.10 / 12.45 |
+| OFF | before | 305.6 (271.9, 339.3) | 271.9, 339.3 | 1073 (35 / 305.6) | 1746 ms | 3.20 / 7.65 / 11.70 |
+| OFF | after | 128.8 (122.9, 134.7) | 107.6, 109.1 | 802 (32 / 128.8) | 1244 ms | 3.05 / 7.35 / 10.95 |
+
+The first `cmd:message` frame (frame 1507 ON / 1405 OFF of seed 1, the first resolution) falls from ~290 to ~119 ms (ON) and from ~272-339 to ~108 ms (OFF); the remaining ~110 ms is the first draw of that message (render side, not touched). The ON worst frame is now the first use of ICY WIND's animation (188 ms), not the resolution. All runs: `traceOk`, 0 errors. The `holds` counter (105 / 161 before, 270 / 26 after ON) swings 10x between identical runs: it counts frames the loop held for a lazy file and is network / timing noise, not a signal. Other states move within run-to-run noise.
+
+### Proof
+
+| Check | Result |
+|---|---|
+| Tier 1 `tests/rsp9ResolutionWarmUp.test.ts` (fresh module graph per session, same scripted session cold vs with the warm-up run mid-draft, `RSP9_FRAMES` default 4500) | Scene ON and OFF: every frame's event stream, sound events and framebuffer hash equal over a full battle; negative control (seed 3 vs 4) is seen as different; 3/3 |
+| `tests/rsp9ResolutionWarmUpIsolation.test.ts` (spies on `screenSounds`, `soundEvents`, `presentationContainment`, `drawRecord`; fresh graph per test because the suite runs `isolate:false`) | the scratch battle makes only `playSelectSe` -> `emitSound` (no-op), `soundCollecting` and `containedPresentationErrorCount` calls; 3/3 |
+| census seeds 0..199, scene ON and OFF, `daaafcc21` vs `dcf1318ca` run back to back (`rst197CensusDelta.py --digest --sound`; `lsd194Census.sh`, 2 jobs) | ON: flat events 200/200, segmentation 200/200, type-sequence changes 0, 63,877 commands identical, sound digest changed 0 seeds, byte-identical shards 2/2. OFF: same, 62,478 commands. The census imports the engine, not `lib.ts`, so it pins that the new module changes nothing by being present; the warm-up itself is pinned by the two tests above and the built-lib checks |
+| built lib of `daaafcc21` (`libBattleSmoke` ON and OFF, `libFrameCheck` on:3:8000, off:4:8000, on:1:3000, `libLiveHold` on:1:150, off:2:150) | smoke 0 errors, 0 page problems, canvas lit (38400 px) both scenes; frame check 0 differing pixels, 0 errors in all 3 cases; live hold 0 differing pixels, 0 errors, frames held while the chunk was held |
+| `tests/ldt1DeferredData.test.ts` | 8/8 |
+| `npm run typecheck` (timeout 900) | exit 0 |
+| `npm run test:gate` | 361 files, 2,851 tests passed |
+| `npm run test:smoke` | 448 passed |
+| importer set of `src/lib.ts` + `battleResolutionWarmUp.ts` | PASS: 23 files in 1 batch, 0 failed (`--budget 400`) |
+
+Tested code: `daaafcc21` (src); `ffa2716c6` only changes the two rsp9 test files (no src diff), tree `15b7e49b8`.
+
+### Left out, and why
+
+- The first draw of the first message (~110 ms ON / OFF at x4) and the first use of a move's animation (ICY WIND 188 ms, DOUBLESLAP 180 ms): render-side cold code, other steps' files.
+- The scratch battle is not run once `battleDataNeeded(session.state)` is true: a user who reaches the battle within the idle window of the draft still pays the cold turn (the chain is unchanged for them, no worse than before).
+
+Raw runs: `.integration/evidence/rsp9/` (`ft/` frame-time JSONs, `lib/` built-lib outputs, `importers/`; not committed).
