@@ -18421,6 +18421,35 @@ function renderSceneOn_BLIZZARD(fb: Uint8Array, state: SceneOnMovePresentationSt
   }
 }
 
+/**
+ * `mgbaDarkenColor` over a 240x160 frame, skipping the rows from 120 down when `win1Active` and every pixel whose
+ * `objWindowMask` entry is set. The three channels are independent in `mgbaDarkenColor`, so each is looked up in a
+ * 256-entry table built by calling it itself.
+ */
+function darkenFrameOutsideWindows(
+  fb: Uint8Array,
+  bldy: number,
+  win1Active: boolean,
+  objWindowMask: Uint8Array | null,
+): void {
+  const lutR = new Uint8Array(256);
+  const lutG = new Uint8Array(256);
+  const lutB = new Uint8Array(256);
+  for (let value = 0; value < 256; value += 1) {
+    lutR[value] = mgbaDarkenColor(value, bldy) & 0xff;
+    lutG[value] = mgbaDarkenColor(value << 8, bldy) >>> 8 & 0xff;
+    lutB[value] = mgbaDarkenColor(value << 16, bldy) >>> 16 & 0xff;
+  }
+  const pixelCount = (win1Active ? 120 : 160) * 240;
+  for (let pixel = 0; pixel < pixelCount; pixel += 1) {
+    if (objWindowMask !== null && objWindowMask[pixel] !== 0) continue;
+    const offset = pixel * 4;
+    fb[offset] = lutR[fb[offset]!]!;
+    fb[offset + 1] = lutG[fb[offset + 1]!]!;
+    fb[offset + 2] = lutB[fb[offset + 2]!]!;
+  }
+}
+
 const sharedTransparentRasterPixelsByLength = new Map<number, readonly null[]>();
 /** A read-only all-transparent OBJ raster body; the compositor only reads `pixels`, so one array per length is shared. */
 function sharedTransparentRasterPixels(length: number): readonly null[] {
@@ -27895,21 +27924,12 @@ function renderSceneOn_FLATTER(fb: Uint8Array, state: SceneOnMovePresentationSta
     }
 
     if (plan.brightness !== 0) {
-      for (let pixel = 0; pixel < 240 * 160; pixel += 1) {
-        const y = Math.floor(pixel / 240);
-        const inWin1 = plan.win1Enabled && plan.win1DisablesEffects && y >= 120;
-        const inObjWindow = plan.objWindowEnabled && plan.objWindowDisablesEffects
-          && composite.objWindowMask[pixel] !== 0;
-        if (inWin1 || inObjWindow) continue;
-        const offset = pixel * 4;
-        const packed = mgbaDarkenColor(
-          fb[offset]! | fb[offset + 1]! << 8 | fb[offset + 2]! << 16,
-          plan.brightness,
-        );
-        fb[offset] = packed & 0xff;
-        fb[offset + 1] = packed >>> 8 & 0xff;
-        fb[offset + 2] = packed >>> 16 & 0xff;
-      }
+      darkenFrameOutsideWindows(
+        fb,
+        plan.brightness,
+        Boolean(plan.win1Enabled && plan.win1DisablesEffects),
+        plan.objWindowEnabled && plan.objWindowDisablesEffects ? composite.objWindowMask : null,
+      );
     }
     drawTileBg(fb, battleWindow.tileset, battleWindow.tilemap, battleWindow.palette);
     drawMessageTextLines(fb,
@@ -46679,20 +46699,8 @@ function renderSceneOn_ENCORE(fb: Uint8Array, state: SceneOnMovePresentationStat
       fb[offset + 1] = normalPixel.g;
       fb[offset + 2] = normalPixel.b;
     }
-    for (let pixel = 0; pixel < 240 * 160; pixel += 1) {
-      const offset = pixel * 4;
-      const y = Math.floor(pixel / 240);
-      const inWin1 = view.win1Enabled && y >= 120;
-      if (view.bldy === 0 || inWin1 || composite.objWindowMask[pixel]) {
-        continue;
-      }
-      const packed = mgbaDarkenColor(
-        fb[offset]! | (fb[offset + 1]! << 8) | (fb[offset + 2]! << 16),
-        view.bldy,
-      );
-      fb[offset] = packed & 0xff;
-      fb[offset + 1] = (packed >>> 8) & 0xff;
-      fb[offset + 2] = (packed >>> 16) & 0xff;
+    if (view.bldy !== 0) {
+      darkenFrameOutsideWindows(fb, view.bldy, Boolean(view.win1Enabled), composite.objWindowMask);
     }
     if (!liveField) {
     drawTileBg(
