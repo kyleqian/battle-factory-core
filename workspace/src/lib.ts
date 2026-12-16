@@ -13,6 +13,7 @@ import { activeAnimAssetStore, createAnimAssetStore, sharedAnimAssetStore, type 
 import { DeferredDataPending, installDeferredData, installedDeferredData } from "./engine/deferredData.ts";
 import { activeDeferredDataStore, createDeferredDataStore, sharedDeferredDataStore, type DeferredDataStore } from "./engine/deferredDataStore.ts";
 import { battleDataNeeded } from "./engine/battleDataNeeds.ts";
+import { FULL_TURN_WARM_UP_STEPS } from "./engine/factoryBattleScriptFullTurnDecision.ts";
 import animAssetMoves from "./assets/gen/anim-asset-moves.json" with { type: "json" };
 import { render, SCREEN_HEIGHT, SCREEN_WIDTH } from "./engine/core.ts";
 import type { FactoryAudioState, FactoryEvent, FactoryGame, FactoryGameOptions, TraceSegment } from "./factoryContract.ts";
@@ -422,6 +423,23 @@ export function mountFactoryGameInternal(options: MountInternalOptions): Factory
     return true;
   }
 
+  /** rsp7: once the battle data is in, build the pure caches the first battle decision would build (the program, the handler table), one step per task. */
+  function warmBattleResolution(): void {
+    const run = (index: number): void => {
+      const step = FULL_TURN_WARM_UP_STEPS[index];
+      if (step === undefined || destroyed) return;
+      setTimeout(() => {
+        try {
+          step();
+        } catch {
+          return; // the decision that needs it builds it itself
+        }
+        run(index + 1);
+      }, 0);
+    };
+    run(0);
+  }
+
   function loop(time: number): void {
     if (destroyed || crashed) return;
     const failure = store?.failure ?? animStore?.failure ?? deferred?.failure;
@@ -454,6 +472,7 @@ export function mountFactoryGameInternal(options: MountInternalOptions): Factory
       emit({ type: "ready", frame: session.frame });
       // ldt1: prefetch the battle side's data and load the audio now; the draft is still ahead.
       deferred?.start();
+      if (deferred !== undefined) deferred.whenLoaded().then(warmBattleResolution, () => undefined);
       if (audioStartPending) loadAudio();
       // rc1: a resume that ended inside a result hold reported nothing on the way (the fast-forward is silent): say it now.
       const screen = session.resultScreen();

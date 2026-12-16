@@ -22,7 +22,7 @@
  *
  *   node --experimental-strip-types tools/perf/frameTime.mjs --dist /tmp/x/dist-lib --label after --scene on,off --seeds 1,2,3 --frames 30000 \
  *        --runs 3 --cpu 4 [--out DIR] [--trace-dir DIR] [--budget 16.7]
- * `--traces-only` generates the input traces and prints the distinct moves each reaches (pick seeds with it). Writes DIR/<label>-<scene>-cpu<N>-run<K>.json (raw per-frame arrays; a run whose file exists is skipped, so an interrupted matrix resumes) and
+ * `--profile FILE` also writes a CDP CPU profile (.cpuprofile, 0.2 ms sampling) of the whole run (use a short --frames; add `--readable` to keep function names: no minify). `--traces-only` generates the input traces and prints the distinct moves each reaches (pick seeds with it). Writes DIR/<label>-<scene>-cpu<N>-run<K>.json (raw per-frame arrays; a run whose file exists is skipped, so an interrupted matrix resumes) and
  * prints the median-over-runs table per scene. `--report FILE...` reprints the tables from run files without a browser.
  * Needs the git-ignored Playwright install (header of tools/browser/randomPlay.mjs) and `npm run build:lib` output; the trace generation needs
  * node's --experimental-strip-types (it imports src/ and tools/soak). Run it with `nice -n 10`, one browser at a time.
@@ -39,6 +39,7 @@ const outDir = resolve(flag("out", ".integration/evidence/pft2/runs"));
 const traceDir = resolve(flag("trace-dir", ".integration/evidence/pft2/traces"));
 const budget = Number(flag("budget", String(BUDGET_MS)));
 const topN = Number(flag("top", "10"));
+const profileFile = flag("profile", "") ? resolve(flag("profile", "")) : "";
 
 function moveNameTable() {
   const file = resolve("src/data/gen/moves.json");
@@ -151,7 +152,7 @@ for (const file of walk(dist)) {
   const rel = relative(dist, file).split(sep).join("/");
   if (rel.startsWith("chunks-headless/") || rel.startsWith("audio/") || rel === "headless.js" || rel.endsWith(".d.ts")) continue;
   let body = readFileSync(file);
-  if (rel.endsWith(".js")) body = Buffer.from(transformSync(body.toString("utf8"), { minify: true, format: "esm", target: "es2022", legalComments: "none" }).code);
+  if (rel.endsWith(".js")) body = Buffer.from(transformSync(body.toString("utf8"), { minify: !args.includes("--readable"), keepNames: args.includes("--readable"), format: "esm", target: "es2022", legalComments: "none" }).code);
   staged.set(`/lib/${rel}`, { type: MIME[extname(rel)] ?? "application/octet-stream", body });
 }
 
@@ -271,6 +272,11 @@ async function oneRun(scene, traces, run) {
   const tab = await context.newPage();
   const cdp = await context.newCDPSession(tab);
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: cpuRate });
+  if (profileFile) {
+    await cdp.send("Profiler.enable");
+    await cdp.send("Profiler.setSamplingInterval", { interval: 200 });
+    await cdp.send("Profiler.start");
+  }
   const problems = [];
   tab.on("pageerror", (error) => problems.push(`pageerror: ${String(error).split("\n")[0]}`));
   tab.on("console", (message) => message.type() === "error" && problems.push(`console.error: ${message.text().split("\n")[0]}`));
@@ -290,6 +296,7 @@ async function oneRun(scene, traces, run) {
     await new Promise((done) => setTimeout(done, 1500));
   }
   const out = await tab.evaluate(() => window.__out);
+  if (profileFile) writeFileSync(profileFile, JSON.stringify((await cdp.send("Profiler.stop")).profile));
   await context.close();
   const traceChecks = out.seeds.map((s, i) => ({ seed: s.seed, frames: s.frames, ...tracesAgree(traces[i].segments, s.played) }));
   return { label, scene, cpu: cpuRate, run, dist, budget, frames: out.cost.length, seeds: traces.map((t) => ({ seed: t.seed, frames: t.frames, moves: t.moves })), traceChecks,

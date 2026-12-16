@@ -323,3 +323,65 @@ Each figure is the whole dump of the move (4 renders per age, hashing included; 
 - `mgbaDarkenColor` itself could drop its array literal; measured 0.75 -> 0.57 ms per frame in isolation, not worth a shared-function change.
 
 Raw runs, harness copies (`dump.ts`, `reads.ts`, `eq_comp.ts`): `.integration/evidence/rsp6/` (not committed).
+
+## rsp7: the `cmd:message` hitch (base `bdbce105f`, phone x4)
+
+The brief: the biggest single frame of a run is a `cmd:message` frame (up to ~500-580 ms at x4). Presentation- and outcome-neutral reduction only.
+
+### What the hitch is
+
+`frameTime.mjs --profile FILE --readable` (new in rsp7: a CDP CPU profile of the whole run, unminified) on the base lib, plus a node profile of the per-turn resolution:
+
+- It is not the battle chunk. The battle-code chunk and the deferred data start loading at `ready` (ldt1/ldt3/esp1), draft time; by the first battle message they are in, and the loop's hold (MonPicPending / AnimAssetPending) is not what the frame spends. Nothing to prefetch earlier.
+- The 480-540 ms frame is the first turn resolution's TICK (`tickEngineState` -> `advanceFactoryRoundBattleCommand` -> `submitBattleDecision` -> `reduceFactoryFullTurnDecision`), the first call that needs the battle-script program. In it, at x4: `compileProgram()` of the ~5 MB catalogs (`lazyBattleScriptProgram` Proxy, ~115-135 ms), the handler table (`createBattleScriptStatusRulesHandlers`, ~200 ms inclusive: ~100 handler factories, each validating the whole program), then cold V8 compile of the resolution and projection code (`projectBattleResolutionCommands` is one 1,400-line function).
+- The 35-170 ms ticks after it are one turn resolution each, cold for a move whose code path was not run yet.
+- A warm per-turn resolution is 7-9 ms native (~28 ms at x4), spread flat; the one identifiable item was the handler table, rebuilt on EVERY decision (3 sites), ~16 % of the resolution.
+
+### Fixes (two commits, no event / command / RNG change)
+
+1. `acb790d30` `fullTurnStatusRulesHandlers()`: the full-turn handler table is built once and reused. The ports read only the context passed to each call, the factories keep no state, and the frozen program is the same object, so the table is a pure value. A throwing build caches nothing.
+2. `0685c3f51` `FULL_TURN_WARM_UP_STEPS` + `warmBattleResolution` in `src/lib.ts`: once `deferred.whenLoaded()` resolves (after `ready`, while the draft is on screen) the program compile and the handler table are built, one step per `setTimeout(0)` task, errors swallowed (the decision that needs it builds it itself). No-op where `deferred` is undefined (dev, vitest, headless). Both steps only fill pure caches. The chunk graph is unchanged (the module was already in the `lib` chunk; battle-code chunk is the same size; `tests/ldt1DeferredData.test.ts` passes).
+
+`e7daae2ff` adds the `--profile` / `--readable` flags to `tools/perf/frameTime.mjs` (tooling only).
+
+### Frame time (built lib, seeds 1,2,3,4,7,8, 4500 frames, x4, 2 runs each, before = base `bdbce105f`, after = `0685c3f51`, back to back; median over runs)
+
+| Scene | | frames | p50 | p95 | p99 | max | over 16.7 ms | over-budget total |
+|---|---|---|---|---|---|---|---|---|
+| ON | before | 27128 | 3.90 | 9.25 | 12.95 | 510.9 | 104 | 2689 ms |
+| ON | after | 27128 | 3.90 | 9.30 | 13.20 | 323.4 | 114 | 2415 ms |
+| OFF | before | 27128 | 3.20 | 7.45 | 11.55 | 488.7 | 106.5 | 2342 ms |
+| OFF | after | 27128 | 3.05 | 7.30 | 11.10 | 340.2 | 91 | 1823 ms |
+
+`cmd:message` (the state of the hitch):
+
+| Scene | | frames | over 16.7 | over-ms | p95 | max | mean tick / render+rest / blit |
+|---|---|---|---|---|---|---|---|
+| ON | before | 5293 | 25.5 | 1460 | 5.8 | 510.9 | 0.73 / 2.72 / 0.32 |
+| ON | after | 5293 | 28 | 1186 | 6.1 | 323.4 | 0.65 / 2.66 / 0.31 |
+| OFF | before | 6743 | 38.5 | 1652 | 5.8 | 488.7 | 0.62 / 2.44 / 0.31 |
+| OFF | after | 6743 | 35.5 | 1261 | 5.6 | 340.2 | 0.54 / 2.33 / 0.30 |
+
+The worst frame falls by ~190 / ~150 ms (ON / OFF); `cmd:message` over-budget time by 19 % / 24 %. The other states (`move:*`, `battle:command`, `draft/other`) are within the run-to-run noise (single moves swing +-30 ms between runs; the ON `over` counts of 104 vs 114 are that noise: the two before runs were 105 / 103, the two after runs 119 / 109, with the same p50 / p95). The run-to-run max of the worst frame was 484 / 538 ms before and 294 / 353 ms after (ON), 483 / 494 and 308 / 372 (OFF).
+
+### Proof
+
+| Check | Result |
+|---|---|
+| census seeds 0..199, scene ON and OFF, vs the supervisor base `.integration/validation/sv-20261216/census-m0/{on,off}-bdbce105f` (`rst197CensusDelta.py --digest --sound`) | ON: flat events 200/200, segmentation 200/200, type-sequence changes 0, 63,877 commands identical, sound digest changed 0, byte-identical shards 2/2. OFF: the same, 62,478 commands |
+| `compare:differential --base bdbce105f`: `sendout`, `s6-acceptance`, `sta6m-intro-both-on`, `battle2-turn1-rockslide`, `presentation-rng-playable-live-bodies-seeded-on` | PASS, 1,866 captures byte-identical across 5 traces |
+| built lib (`libBattleSmoke` ON/OFF, `libFrameCheck` on:3:8000, off:4:8000, on:1:3000) | smoke: 0 errors, canvas lit; frame check: 0 differing pixels, 0 errors (this covers the `lib.ts` hook, which census / differential do not run) |
+| `tests/ldt1DeferredData.test.ts` | 8/8 |
+| `npm run typecheck` (timeout 900) | exit 0 |
+| `npm run test:gate` | 361 files, 2,851 tests passed |
+| importer set of `factoryBattleScriptFullTurnDecision.ts` + `lib.ts` | PASS: 600 files in 24 batches, 0 failed (`--budget 400` loop) |
+| rsp1 dump harness | not needed: no move rendering touched |
+
+### Left out, and why
+
+- First-use cold execution (V8 lazy compile and first JIT of the resolution and projection code, ~35-60 % of what is left of the first tick): not warmable without running a scratch battle session in the idle, which would touch live RNG / engine state paths; judged not provable neutral inside this step.
+- `projectBattleResolutionCommands` (`battleResolutionPresentation.ts`): the biggest cold function, but another step's file (tbd8).
+- `cloneFrozenJson` / `rulesAt` (`battleDecisionBoundary.ts`, ~7 % of a warm resolution) and the per-call template-string paths in `createBattleScriptRulesContext` `requireUnsigned` (~12 % inclusive): no cheap exact fix (the strings are the error text), and the kernel files are rhd3's.
+- Prefetching the battle chunk earlier: already at `ready`.
+
+Raw runs, profiles and helper scripts: `.integration/evidence/rsp7/` (not committed).
