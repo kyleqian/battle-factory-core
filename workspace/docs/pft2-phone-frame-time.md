@@ -281,3 +281,45 @@ battle:intro ms per frame did not move measurably (OFF 3.38 -> 3.56 render, 0.18
 - DIVE (291): already has an order-track cache; no profile win found.
 
 Raw runs: `.integration/evidence/rsp5/` (not committed).
+
+## rsp6: the shared OBJ compositor and the frame darken (presentation-neutral)
+
+Base = `f9d2644a3` (master `d198ca3ba` + carry/rsp5 + carry/sbs4); commits `619832a6a`, `6b36baa2c`, `9cb0ffaf7` on the post-freeze carry line. No frame-time (browser x4) run was made this session: the numbers below are node render times of the rsp1 dump harness (`dump.ts --only MOVE`: every age, both attackers, every field variant, framebuffer hashes, one process, nothing else running), base and tree back to back, two rounds.
+
+**Cause.** rsp5 named it: the live move view of every Scene ON move that has OBJ staging goes through `compositeGbaObjScanlines`. For each of 160 scanlines it probed every evaluated raster at every one of the 240 pixels through a `pixelAt` call, then allocated a dense 38,400-entry `(T | null)[]` (`new Array(n).fill(null)`, ~0.3-0.5 ms and a large-object GC load per call, a 300 KB array), which the five callers then scanned pixel by pixel. Cycle-only rasters (the ones that only consume the scanline budget) each allocated their own all-`null` body as well. FLATTER and ENCORE then ran `mgbaDarkenColor` (an array-literal `for...of` per call) on every pixel of the frame.
+
+**Change (one commit per group).**
+- `619832a6a` `gbaObjCompositor.ts`: new `compositeGbaObjScanlinesSparse` walks each raster over its clipped x span per scanline (same comparisons per pixel, in the same evaluated order, per-x state in typed rows) and returns only the winning normal texels (`offsets` ascending, `pixels`) plus the unchanged `objWindowMask` / `evaluatedOamByScanline`. `compositeGbaObjScanlines` keeps its signature and result: it builds the dense array from the sparse one (used by `nativeAnimationRenderer.ts` and `tests/animation/gbaObjCompositor.test.ts`). The 5 `battleScene.ts` paint loops (BLIZZARD, ICY WIND, FLATTER, SING, ENCORE) walk the winners instead of 38,400 pixels. Five cycle-only raster sites use `sharedTransparentRasterPixels(length)`: one read-only null array per length (the compositor only reads `pixels`; nothing writes a raster's `pixels`).
+- `9cb0ffaf7` (found by the randomized harness, see below): rasters whose origin is not an integer keep the old exact `pixelAt` path. A fractional row can still land on a whole index (`y = 2.5`, even width), so "draws nothing" was wrong for them; no real caller passes one, but the proof does not rely on that.
+- `6b36baa2c` `darkenFrameOutsideWindows` (FLATTER's brightness loop, ENCORE's BLDY loop): three 256-entry channel tables built by calling `mgbaDarkenColor` itself (`mgbaDarkenColor(v)`, `(v << 8) >>> 8`, `(v << 16) >>> 16`; the three channels are independent in that function), applied over the unmasked rows (all 160, or 120 under WIN1) and pixels. `mgbaDarkenColor` itself is untouched.
+
+### Proof
+
+| Check | Result |
+|---|---|
+| rsp1 dump harness, 277 moves x 4 parts (hashes after every rendered age, every field variant, `liveField=false`, both hidden-side variants, asset reads), base `f9d2644a3` into `.integration/evidence/rsp6/before0..3.json`, tree into `after0..3.json` | `cmp`: byte-identical, 4 of 4 (run on the final tree; the base files are also identical to `rsp1/after0..3.json`) |
+| old-vs-new compositor (`eq_comp.ts`: the old function from the base next to the new one, random rasters: normal and OBJ-window mode, priorities, holes and `undefined` texels, shared texel objects, budgets 1..3000, frame sizes, origins incl. negative, 1e9, NaN, Infinity, fractional) | 10,600 cases, 0 mismatches (`normalPixels`, `objWindowMask`, `evaluatedOamByScanline`, and the sparse winners against the dense result); the first run caught the fractional-origin case above (24 of 600) |
+| old per-pixel darken loop vs `darkenFrameOutsideWindows` (bldy 0..16, negative, >16, fractional, NaN, +-Infinity, 1e9; WIN1 on/off; mask on/off; random frames) | 336 cases, 0 mismatches |
+| `compare:differential --base f9d2644a3`: `presentation-rng-playable-live-bodies-seeded-on`, `lse1-blizzard-player-on`, `hpd8-surf-on`, `lead3-firepunch-on` | PASS, 3,016 captures byte-identical |
+| `npm run typecheck` (timeout 900) | exit 0 |
+| `npm run test:gate` | 361 files, 2,851 tests passed |
+| importer set of `src/animation/gbaObjCompositor.ts` + `src/engine/battleScene.ts` (`--budget 400` loop) | see the final report of the session (status at the time of writing is in the commit message trail; not claimed here) |
+
+### Render time (node, one process, per-move dump harness, base vs tree back to back)
+
+| Move | base (round 1 / 2) | after (round 1 / 2) | ratio |
+|---|---|---|---|
+| ICY WIND (196) | 8.96 / 8.77 s | 3.69 / 3.79 s | 2.4x |
+| ENCORE (227) | 11.35 / 11.55 s | 5.65 / 5.29 s | 2.1x |
+| FLATTER (260) | 22.65 / 22.36 s | 8.68 / 8.68 s | 2.6x |
+
+Each figure is the whole dump of the move (4 renders per age, hashing included; the md5 of the frames is ~10-30 % of it and unchanged), so the render-only gain is larger. ICY WIND's `compositeGbaObjScanlines` self time went 3.8 s -> 0.7 s of its profile. Not measured in the browser (no frame-time run); the x4 browser factor from rsp4/rsp5 (Proxy reads) does not apply here: these are plain-array loops, so expect roughly the node ratio.
+
+### Left out, and why
+
+- Moves that stay slow in the dump are not compositor-bound: SEISMIC TOSS (69) `drawScrolledTileBg` and MAGNITUDE (222) `drawStaticBgShiftedXRows` (already word-packed by rsp3; the remaining cost is the pixel loop itself), MACH PUNCH (183) and SIGNAL BEAM (324) `painterOrderAtAge` (timeline replays, the rsp5 SILVER WIND / DIG pattern), PURSUIT (228) `tileBgCache` `compileRgba` / `blitIndexed` (a new palette every fade frame), RAPID SPIN (229) `rapidSpin.ts` `apply`.
+- `affineDoubleSpriteMaskRaster` (FLATTER / ENCORE spotlight, ~7 % of FLATTER): per-pixel float matrix math; an exact rewrite needs its own equivalence run.
+- The other ~50 `mgbaDarkenColor` loops in `battleScene.ts` (per-colour palette fades, not whole-frame loops) were not touched.
+- `mgbaDarkenColor` itself could drop its array literal; measured 0.75 -> 0.57 ms per frame in isolation, not worth a shared-function change.
+
+Raw runs, harness copies (`dump.ts`, `reads.ts`, `eq_comp.ts`): `.integration/evidence/rsp6/` (not committed).
