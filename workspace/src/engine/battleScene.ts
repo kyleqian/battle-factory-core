@@ -16209,7 +16209,8 @@ function renderSceneOn_WATER_SPOUT(fb: Uint8Array, state: SceneOnMovePresentatio
         if (taskOamDisplayed.launchBattler.affine) {
           drawSpriteSheetAffineStretch(
             fb, tilesFor(attackerArt, view.attacker.geometry.side), attackerArt.palette,
-            taskOamDisplayed.launchBattler.x - 32, taskOamDisplayed.launchBattler.y - 32,
+            taskOamDisplayed.launchBattler.x - 32 + liveOpponentAttackerRest(liveField && state.age < 13, view.attacker).x2,
+            taskOamDisplayed.launchBattler.y - 32 + liveOpponentAttackerRest(liveField && state.age < 13, view.attacker).y2,
             affine.launchBattler.matrix[0], affine.launchBattler.matrix[3], taskOamDisplayed.launchBattler.y2,
             { r: 0, g: 0, b: 0 }, 0, true, taskOamDisplayed.launchBattler.x2,
           );
@@ -33257,7 +33258,7 @@ function renderSceneOn_POISON_TAIL(fb: Uint8Array, state: SceneOnMovePresentatio
       drawMetallicShineMasked(
         fb,
         seviperSprite,
-        view.attacker.geometry.spriteCorner,
+        { x: view.attacker.geometry.spriteCorner.x + liveOpponentAttackerRest(liveField, view.attacker).x2, y: view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, view.attacker).y2 },
         displayed.metallic.bg1X,
         displayed.metallic.bg1Y,
         poisonTailArt.metal,
@@ -33420,7 +33421,7 @@ function renderSceneOn_IRON_TAIL(fb: Uint8Array, state: SceneOnMovePresentationS
       drawMetallicShineMasked(
         fb,
         attackerSprite,
-        view.attacker.geometry.spriteCorner,
+        { x: view.attacker.geometry.spriteCorner.x + liveOpponentAttackerRest(liveField, view.attacker).x2, y: view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, view.attacker).y2 },
         displayed.metallic.bg1X,
         displayed.metallic.bg1Y,
       );
@@ -33576,7 +33577,8 @@ function renderSceneOn_STEEL_WING(fb: Uint8Array, state: SceneOnMovePresentation
     if (state.age >= 2 && !metallicInitializerDisplay
       && displayed.metallic.metalBgLoaded) {
       drawMetallicShineMasked(
-        fb, attackerSprite, view.attacker.geometry.spriteCorner,
+        fb, attackerSprite,
+        { x: view.attacker.geometry.spriteCorner.x + liveOpponentAttackerRest(liveField && state.age < 111, view.attacker).x2, y: view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField && state.age < 111, view.attacker).y2 },
         displayed.metallic.bg1X, displayed.metallic.bg1Y,
         steelWingArt.metal,
       );
@@ -54697,7 +54699,7 @@ function renderSceneOn_METAL_CLAW(fb: Uint8Array, state: SceneOnMovePresentation
       drawMetallicShineMasked(
         fb,
         attackerSprite,
-        view.attacker.geometry.spriteCorner,
+        { x: view.attacker.geometry.spriteCorner.x + liveOpponentAttackerRest(liveField, view.attacker).x2, y: view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, view.attacker).y2 },
         displayed.metallic.bg1X,
         displayed.metallic.bg1Y,
       );
