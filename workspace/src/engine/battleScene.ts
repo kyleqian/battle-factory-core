@@ -16751,6 +16751,14 @@ function renderSceneOn_ROCK_BLAST(fb: Uint8Array, state: SceneOnMovePresentation
   }
 }
 
+// rqa2: an opponent attacker that no body moves sits at its species front-idle rest (ONIX / RATTATA x2 +1) in the live field.
+function liveOpponentAttackerRest(
+  liveField: boolean,
+  battler: Readonly<{ species: string; geometry: Readonly<{ side: string }>; liveIdleRest?: Readonly<{ x2: number; y2: number }> }>,
+): Readonly<{ x2: number; y2: number }> {
+  return liveField && battler.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(battler) : { x2: 0, y2: 0 };
+}
+
 function renderSceneOn_SWIFT(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, battleBackSpritesAsset: typeof battlerBackSheets, opponentFrontSpritesAsset: typeof battlerFrontSheets): void {
   if (state.config.move === "SWIFT") {
     const swiftState = state as SceneOnMovePresentationState<SceneOnSwiftConfig>;
@@ -16794,7 +16802,7 @@ function renderSceneOn_SWIFT(fb: Uint8Array, state: SceneOnMovePresentationState
         creationOrder: -1,
         draw: () => drawSpriteSheet(
           fb, tilesetFor(attackerArt, view.attacker.geometry.side), attackerArt.palette,
-          view.attacker.geometry.spriteCorner.x, view.attacker.geometry.spriteCorner.y,
+          view.attacker.geometry.spriteCorner.x + liveOpponentAttackerRest(liveField, view.attacker).x2, view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, view.attacker).y2,
         ),
       },
       ...displayed.stars.map((star): DrawObject => ({
@@ -22120,8 +22128,8 @@ function renderSceneOn_TAIL_GLOW(fb: Uint8Array, state: SceneOnMovePresentationS
       fb,
       volbeat.tileset,
       volbeat.palette,
-      view.attacker.geometry.spriteCorner.x,
-      view.attacker.geometry.spriteCorner.y,
+      view.attacker.geometry.spriteCorner.x + liveOpponentAttackerRest(liveField, view.attacker).x2,
+      view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, view.attacker).y2,
     );
     const nonObjTarget2 = fb.slice();
     if (displayed.orb && view.alpha) {
@@ -29688,8 +29696,8 @@ function renderSceneOn_AURORA_BEAM(fb: Uint8Array, state: SceneOnMovePresentatio
       order: -2,
       draw: () => drawSpriteSheet(
         fb, tilesFor(attackerArt, view.attacker.geometry.side), attackerArt.palette,
-        view.attacker.geometry.spriteCorner.x,
-        view.attacker.geometry.spriteCorner.y,
+        view.attacker.geometry.spriteCorner.x + liveOpponentAttackerRest(liveField, view.attacker).x2,
+        view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, view.attacker).y2,
       ),
     });
     const targetTaskStarted = view.age >= 55;
@@ -29820,8 +29828,8 @@ function renderSceneOn_TRI_ATTACK(fb: Uint8Array, state: SceneOnMovePresentation
       y: view.attacker.geometry.animationCenter.y,
       slot: view.attacker.geometry.side === "player" ? 6 : 8, order: -2,
       draw: () => drawSpriteSheet(fb, tilesFor(attackerArt, view.attacker.geometry.side),
-        invert(attackerArt.palette), view.attacker.geometry.spriteCorner.x,
-        view.attacker.geometry.spriteCorner.y) });
+        invert(attackerArt.palette), view.attacker.geometry.spriteCorner.x + liveOpponentAttackerRest(liveField, view.attacker).x2,
+        view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, view.attacker).y2) });
     entries.push({ subpriority: view.target.geometry.side === "player" ? 30 : 40,
       y: view.target.geometry.animationCenter.y + displayedTarget.targetOffset.y2,
       slot: view.target.geometry.side === "player" ? 6 : 8, order: -1,
@@ -31110,9 +31118,9 @@ function renderSceneOn_REFLECT(fb: Uint8Array, state: SceneOnMovePresentationSta
     drawSpriteSheet(
       fb, opponent.tileset, opponent.palette,
       playerToOpponent ? view.target.geometry.spriteCorner.x
-        : view.attacker.geometry.spriteCorner.x,
+        : view.attacker.geometry.spriteCorner.x + liveOpponentAttackerRest(liveField, view.attacker).x2,
       playerToOpponent ? view.target.geometry.spriteCorner.y
-        : view.attacker.geometry.spriteCorner.y,
+        : view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, view.attacker).y2,
     );
     if (displayed.wall && view.alpha && view.alpha.eva > 0) {
       const palette = reflectArt.blueLightWall.palette.slice();
@@ -41869,8 +41877,8 @@ function renderSceneOn_MAGICAL_LEAF(fb: Uint8Array, state: SceneOnMovePresentati
       fb,
       roselia.tileset,
       roselia.palette,
-      view.attacker.geometry.spriteCorner.x,
-      view.attacker.geometry.spriteCorner.y,
+      view.attacker.geometry.spriteCorner.x + liveOpponentAttackerRest(liveField, view.attacker).x2,
+      view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, view.attacker).y2,
     );
     const drawLeaves = () => {
       for (const leaf of leaves) {
@@ -46778,8 +46786,8 @@ function renderSceneOn_LEECH_SEED(fb: Uint8Array, state: SceneOnMovePresentation
       fb,
       exeggcute.tileset,
       exeggcute.palette,
-      view.attacker.geometry.spriteCorner.x,
-      view.attacker.geometry.spriteCorner.y,
+      view.attacker.geometry.spriteCorner.x + liveOpponentAttackerRest(liveField, view.attacker).x2,
+      view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, view.attacker).y2,
     );
     const drawOnix = () => drawSpriteSheet(
       fb, onix.tileset, onix.palette,
@@ -55552,8 +55560,8 @@ function renderSceneOn_CRABHAMMER(fb: Uint8Array, state: SceneOnMovePresentation
       fb,
       krabby.tileset,
       battlerPalette(krabby.palette),
-      view.attacker.geometry.spriteCorner.x,
-      view.attacker.geometry.spriteCorner.y,
+      view.attacker.geometry.spriteCorner.x + liveOpponentAttackerRest(liveField, view.attacker).x2,
+      view.attacker.geometry.spriteCorner.y + liveOpponentAttackerRest(liveField, view.attacker).y2,
     );
     if (displayed.waterHitsplat) {
       const splat = displayed.waterHitsplat;
