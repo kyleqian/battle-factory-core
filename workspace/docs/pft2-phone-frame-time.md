@@ -374,7 +374,7 @@ The worst frame falls by ~190 / ~150 ms (ON / OFF); `cmd:message` over-budget ti
 | `tests/ldt1DeferredData.test.ts` | 8/8 |
 | `npm run typecheck` (timeout 900) | exit 0 |
 | `npm run test:gate` | 361 files, 2,851 tests passed |
-| importer set of `factoryBattleScriptFullTurnDecision.ts` + `lib.ts` | see the final message of the step |
+| importer set of `factoryBattleScriptFullTurnDecision.ts` + `lib.ts` | PASS: 600 files in 24 batches, 0 failed (`--budget 400` loop) |
 | rsp1 dump harness | not needed: no move rendering touched |
 
 ### Left out, and why
