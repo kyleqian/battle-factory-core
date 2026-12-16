@@ -9241,7 +9241,7 @@ export function sceneOnLeerView(
   return {
     attacker: state.config.attacker,
     target: state.config.target,
-    ...leerAtAge(state.age, state.config.attacker.geometry.side),
+    ...leerAtAge(state.age, state.config.attacker.geometry.side, state.config.attacker.geometry.animationCenter.y),
   };
 }
 

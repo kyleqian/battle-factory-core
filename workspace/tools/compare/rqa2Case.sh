@@ -15,7 +15,7 @@ S0=Move_$MN
 S1=$(arm-none-eabi-nm -n $ELF | awk -v s="$S0" '$3==s{f=1;next} f&&$3 ~ /^Move_/{print $3; exit}')
 lc() { echo "$1" | tr 'A-Z_' 'a-z-'; }
 SC=tools/integration/fixtures/rqa2/mechanic-$(lc $MN)-opponent-$(lc $SN)-player-$(lc $PLAYER_NAME)-body$NTH.json
-EV=.integration/evidence/rqa2/rc-$K; rm -rf $EV; mkdir -p $EV tools/integration/fixtures/rqa2
+EV=${EVROOT:-.integration/evidence/rqa2}/rc-$K; rm -rf $EV; mkdir -p $EV tools/integration/fixtures/rqa2
 python3 tools/integration/rqa2Stage.py $ID $MOVES $TURNS $SC $PLAYER_ID
 for run in $RUNS; do
   PYTHONPATH=/srv/pokebench/vendor/libmgba-py nice -n 10 python3 tools/run-mgba-probe.py $EV/probe$run.json -- /srv/pokebench/vendor/mgba-venv/bin/python tools/compare/moveBodyProbe.py $SC $EV/probe$run.json $EV/rgb$run $S0 $S1 $MV $NTH >/dev/null 2>&1

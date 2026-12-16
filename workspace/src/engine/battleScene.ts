@@ -19085,8 +19085,10 @@ function renderSceneOn_HEAT_WAVE(fb: Uint8Array, state: SceneOnMovePresentationS
       fb,
       opponent.tileset,
       opponent.palette,
-      opponentBattler.geometry.spriteCorner.x + (playerToOpponent ? targetDisplayX2 : 0),
-      opponentBattler.geometry.spriteCorner.y,
+      opponentBattler.geometry.spriteCorner.x
+        + (playerToOpponent ? targetDisplayX2 : liveOpponentAttackerRest(liveField, opponentBattler).x2),
+      opponentBattler.geometry.spriteCorner.y
+        + (playerToOpponent ? 0 : liveOpponentAttackerRest(liveField, opponentBattler).y2),
     );
     drawSpriteSheet(
       fb,
@@ -22328,7 +22330,11 @@ function renderSceneOn_AGILITY(fb: Uint8Array, state: SceneOnMovePresentationSta
       battleBg.static.tilemap,
       battleBg.palette,
     );
-    const attackerCorner = view.attacker.geometry.spriteCorner;
+    const attackerRest = liveOpponentAttackerRest(liveField && state.age < 5, view.attacker);
+    const attackerCorner = {
+      x: view.attacker.geometry.spriteCorner.x + attackerRest.x2,
+      y: view.attacker.geometry.spriteCorner.y + attackerRest.y2,
+    };
     // The ROM draws the full moving copies; only the player's healthbox covers their feet.
     // The corner.y + 55 clip is the staged LEDYBA calibration and cuts taller opponent sprites.
     const attackerClipY = opponentToPlayer && !liveField
@@ -22488,7 +22494,11 @@ function renderSceneOn_LEER(fb: Uint8Array, state: SceneOnMovePresentationState,
       : playerToOpponent ? onixFrontSprite : onixBackSprite;
     const targetX = view.target.geometry.spriteCorner.x + view.displayedTargetOffset.x2;
     const targetY = view.target.geometry.spriteCorner.y + view.displayedTargetOffset.y2;
-    const attackerCorner = view.attacker.geometry.spriteCorner;
+    const attackerRest = liveOpponentAttackerRest(liveField, view.attacker);
+    const attackerCorner = {
+      x: view.attacker.geometry.spriteCorner.x + attackerRest.x2,
+      y: view.attacker.geometry.spriteCorner.y + attackerRest.y2,
+    };
     drawTileBg(fb, battleBg.static.tileset, battleBg.static.tilemap, battleBg.palette);
     // monbg ANIM_ATTACKER leaves the unscaled attacker as the blend underlay;
     // the live scaled OBJ is then composited at the source 8:8 alpha ratio.
@@ -22599,7 +22609,7 @@ function renderSceneOn_SWORDS_DANCE(fb: Uint8Array, state: SceneOnMovePresentati
     );
     // Ledian is elevated: the enemy shadow is still in the preceding OAM
     // buffer at source age zero, then SpriteCB_EnemyShadow hides it.
-    if (opponentToPlayer && state.age === 0) {
+    if (opponentToPlayer && state.age === 0 && elevatedEnemyShadowSpecies.has(`SPECIES_${view.attacker.species}`)) {
       const shadowX = view.attacker.geometry.animationCenter.x - battleEnemyShadow.width / 2;
       const shadowY = view.attacker.geometry.battlePositionCenter.y + 29 - battleEnemyShadow.height / 2;
       for (const pixel of battleEnemyShadow.mask) {
@@ -22607,7 +22617,11 @@ function renderSceneOn_SWORDS_DANCE(fb: Uint8Array, state: SceneOnMovePresentati
           shadowY + Math.floor(pixel / battleEnemyShadow.width), battleEnemyShadow.color);
       }
     }
-    const corner = view.attacker.geometry.spriteCorner;
+    const attackerRest = liveOpponentAttackerRest(liveField && state.age < 8, view.attacker);
+    const corner = {
+      x: view.attacker.geometry.spriteCorner.x + attackerRest.x2,
+      y: view.attacker.geometry.spriteCorner.y + attackerRest.y2,
+    };
     // Ledian's own Swords Dance monbg allocation is not terrain-clipped;
     // its dense opponent-front map retains the pixels below y=59.
     const clipBottom = 160;
@@ -40710,14 +40724,15 @@ function renderSceneOn_YAWN(fb: Uint8Array, state: SceneOnMovePresentationState,
       battler: typeof view.attacker,
       sourceTransform: typeof view.attackerTransform,
       matrixTransform: typeof view.attackerTransform,
+      rest: LiveRestOffset = { x2: 0, y2: 0 },
     ): void => {
       if (matrixTransform.active) {
         drawSpriteSheetAffineStretch(
           fb,
           sprite.tileset,
           sprite.palette,
-          battler.geometry.spriteCorner.x,
-          battler.geometry.spriteCorner.y,
+          battler.geometry.spriteCorner.x + rest.x2,
+          battler.geometry.spriteCorner.y + rest.y2,
           matrixTransform.matrix.a,
           matrixTransform.matrix.d,
           sourceTransform.y2,
@@ -40731,8 +40746,8 @@ function renderSceneOn_YAWN(fb: Uint8Array, state: SceneOnMovePresentationState,
           fb,
           sprite.tileset,
           sprite.palette,
-          battler.geometry.spriteCorner.x + sourceTransform.x2,
-          battler.geometry.spriteCorner.y + sourceTransform.y2,
+          battler.geometry.spriteCorner.x + rest.x2 + sourceTransform.x2,
+          battler.geometry.spriteCorner.y + rest.y2 + sourceTransform.y2,
         );
       }
     };
@@ -40742,6 +40757,7 @@ function renderSceneOn_YAWN(fb: Uint8Array, state: SceneOnMovePresentationState,
       view.attacker,
       affineDisplayed.attackerTransform,
       affineDisplayed.attackerTransform,
+      liveOpponentAttackerRest(liveField && state.age < 6, view.attacker),
     );
     const drawTarget = () => drawBattler(
       gengar,
@@ -45758,8 +45774,10 @@ function renderSceneOn_TEETER_DANCE(fb: Uint8Array, state: SceneOnMovePresentati
       attackerSprite.tileset,
       attackerSprite.palette,
       view.attacker.geometry.spriteCorner.x
-        + attackerDeltaX + displayedAttacker.battlerX2,
-      view.attacker.geometry.spriteCorner.y,
+        + attackerDeltaX + displayedAttacker.battlerX2
+        + liveOpponentAttackerRest(liveField && state.age < 9, view.attacker).x2,
+      view.attacker.geometry.spriteCorner.y
+        + liveOpponentAttackerRest(liveField && state.age < 9, view.attacker).y2,
     );
     const drawNotes = () => {
       for (const note of displayed.notes) {
@@ -47523,23 +47541,24 @@ function renderSceneOn_PAIN_SPLIT(fb: Uint8Array, state: SceneOnMovePresentation
       sprite: { tileset: Tileset; palette: RgbColor[] },
       battler: typeof view.attacker,
       transform: typeof attackerTransform,
+      rest: LiveRestOffset = { x2: 0, y2: 0 },
     ): void => {
       if (transform.affine) {
         drawSpriteSheetAffineRotate(
           fb, sprite.tileset, sprite.palette,
-          battler.geometry.spriteCorner.x + 32 + transform.x2,
-          battler.geometry.spriteCorner.y + 32 + transform.y2,
+          battler.geometry.spriteCorner.x + 32 + rest.x2 + transform.x2,
+          battler.geometry.spriteCorner.y + 32 + rest.y2 + transform.y2,
           ...transform.matrix,
         );
       } else {
         drawSpriteSheet(
           fb, sprite.tileset, sprite.palette,
-          battler.geometry.spriteCorner.x + transform.x2,
-          battler.geometry.spriteCorner.y + transform.y2,
+          battler.geometry.spriteCorner.x + rest.x2 + transform.x2,
+          battler.geometry.spriteCorner.y + rest.y2 + transform.y2,
         );
       }
     };
-    drawBattler(misdreavus, view.attacker, attackerTransform);
+    drawBattler(misdreavus, view.attacker, attackerTransform, liveOpponentAttackerRest(liveField && painState.age < 17, view.attacker));
     drawBattler(gengar, view.target, targetTransform);
     // Lower source subpriority wins the equal-priority OBJ overlap, so the
     // projectile pair is composited over its battlers.

@@ -33,9 +33,11 @@ export interface LeerState {
   readonly audio: readonly { readonly age: number; readonly song: "SE_M_LEER"; readonly pan: number }[];
 }
 
-function leerSpriteAtAge(age: number, attackerSide: "player" | "opponent"): LeerSpriteState {
+// AnimLeer: SetSpriteCoordsToAnimAttackerCoords (y = the attacker's BATTLER_COORD_Y_PIC_OFFSET, species dependent) then y -= 12
+// (battle_anim_effects_3.c:1468-1473); the staged DRAGONAIR centers are the defaults.
+function leerSpriteAtAge(age: number, attackerSide: "player" | "opponent", attackerCenterY?: number): LeerSpriteState {
   const x = attackerSide === "player" ? 96 : 152;
-  const y = attackerSide === "player" ? 76 : 34;
+  const y = (attackerCenterY ?? (attackerSide === "player" ? 88 : 46)) - 12;
   if (age < LEER_SPRITE_FIRST_AGE || age > LEER_SPRITE_LAST_AGE) {
     return { active: false, tileOffset: 0, x, y };
   }
@@ -65,7 +67,7 @@ function targetShakeAtAge(age: number): ShakeMon2Offset {
 }
 
 /** Complete source-derived reducer for the nine-component Move_LEER body. */
-export function leerAtAge(age: number, attackerSide: "player" | "opponent"): LeerState {
+export function leerAtAge(age: number, attackerSide: "player" | "opponent", attackerCenterY?: number): LeerState {
   const pan = attackerSide === "player" ? -64 : 63;
   return {
     age,
@@ -79,7 +81,7 @@ export function leerAtAge(age: number, attackerSide: "player" | "opponent"): Lee
     displayedTargetOffset: age <= LEER_SHAKE_FIRST_AGE
       ? { x2: attackerSide === "player" ? 1 : 0, y2: 0 }
       : shakeMon2DisplayedOffsetAtAge(1, 0, 9, 1, age, LEER_SHAKE_FIRST_AGE),
-    sprite: leerSpriteAtAge(age, attackerSide),
+    sprite: leerSpriteAtAge(age, attackerSide, attackerCenterY),
     audio: age === 4 ? [{ age, song: "SE_M_LEER", pan }] : [],
   };
 }
