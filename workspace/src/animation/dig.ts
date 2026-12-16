@@ -566,22 +566,36 @@ function spriteOrderKeys(sprites: readonly DigSprite[]) {
   }));
 }
 
+function ownedSpriteOrderStep(preceding: readonly number[], tick: number, input: DigLiveInputs): number[] {
+  const current = spritesAtAge(tick, input);
+  if (current.length === 0) return [];
+  const currentSlots = new Set(current.map((sprite) => sprite.slot));
+  const retained = preceding.filter((slot) => currentSlots.has(slot));
+  const newlyAllocated = input.spriteOrder.filter((slot) =>
+    currentSlots.has(slot) && !retained.includes(slot));
+  return sortGbaSpriteOrder([...retained, ...newlyAllocated], spriteOrderKeys(current));
+}
+
+/** The order at every age so far for one input value, shallow-compared by identity: a frame asks for the same few ages, each replay from age 0 is O(age). */
+let ownedOrderCache: { input: DigLiveInputs; orders: (readonly number[])[] } | null = null;
+
+function sameDigInput(a: DigLiveInputs, b: DigLiveInputs): boolean {
+  const keys = Object.keys(a) as (keyof DigLiveInputs)[];
+  if (keys.length !== Object.keys(b).length) return false;
+  for (const key of keys) if (!Object.is(a[key], b[key])) return false;
+  return true;
+}
+
 /** Replays the persistent `sSpriteOrder` tie state up to this source age. */
 function ownedSpriteOrder(age: number, input: DigLiveInputs): number[] {
-  let preceding: number[] = [];
-  for (let tick = 0; tick <= age; tick += 1) {
-    const current = spritesAtAge(tick, input);
-    if (current.length === 0) {
-      preceding = [];
-      continue;
-    }
-    const currentSlots = new Set(current.map((sprite) => sprite.slot));
-    const retained = preceding.filter((slot) => currentSlots.has(slot));
-    const newlyAllocated = input.spriteOrder.filter((slot) =>
-      currentSlots.has(slot) && !retained.includes(slot));
-    preceding = sortGbaSpriteOrder([...retained, ...newlyAllocated], spriteOrderKeys(current));
+  const last = Math.floor(age);
+  if (!(last >= 0)) return [];
+  if (ownedOrderCache === null || !sameDigInput(ownedOrderCache.input, input)) ownedOrderCache = { input: { ...input }, orders: [] };
+  const { orders } = ownedOrderCache;
+  for (let tick = orders.length; tick <= last; tick += 1) {
+    orders.push(ownedSpriteOrderStep(tick === 0 ? [] : orders[tick - 1]!, tick, input));
   }
-  return preceding;
+  return orders[last]!.slice();
 }
 
 /** Replays either retained Dig body through its first inactive row. */
