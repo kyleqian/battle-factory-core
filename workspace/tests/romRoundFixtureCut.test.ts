@@ -1,4 +1,4 @@
-// tools/audio/romRoundFixture.py --battle 0 (tlp7): cut a recorded run to its first battle; the emulator-free consumer replays the one-battle fixture.
+// tools/audio/romRoundFixture.py --battle N (tlp7 N = 0, tlp9 N > 0): cut a recorded run to one battle; the emulator-free consumer replays the one-battle fixture.
 // A run is unpacked from an existing 7-battle fixture (never-swap), so the test needs no ROM.
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -40,11 +40,33 @@ describe("romRoundFixture.py --battle", () => {
     expect(cmp.battles[0].match).toBe(true);
   });
 
-  it("a later battle cannot be cut out and says why; no --battle keeps the whole round", () => {
+  it("tlp9: --battle 3 keeps setups 0..3 and the ROM rows of battle 3 alone; the consumer plays 0..2 on the engine and matches battle 3 on the ROM's states", { timeout: 120_000 }, () => {
+    const whole = loadFixture("never-swap");
     const run = unpackRun("never-swap");
-    const refused = make(run, "cut3", "--battle", "3");
+    const made = make(run, "cut3", "--battle", "3");
+    expect(made.status, made.stderr).toBe(0);
+    const cut = loadFixtureFile(join(dir, "tests/fixtures/round-replay/cut3.json.gz"));
+    expect(cut.expect.battles).toBe(4);
+    expect([cut.setups.length, cut.rom.length, cut.knownK.length, cut.playerVariants.length]).toEqual([4, 4, 4, 4]);
+    expect((cut as any).recordedFrom.battle).toBe(3);
+    expect(cut.rom.slice(0, 3).map((r: any) => r.drive)).toEqual([null, null, null]);
+    expect(cut.rom[0].between).toBeNull();
+    expect(cut.rom[2].between).toEqual(whole.rom[2].between);
+    expect(cut.rom[3]).toEqual(whole.rom[3]);
+    expect(cut.knownK).toEqual(whole.knownK.slice(0, 4));
+    const { cmp } = replay(cut);
+    expect(cmp.roundError).toBeNull();
+    expect(cmp.battles.map((b: any) => [b.engineOnly === true, b.match])).toEqual([[true, true], [true, true], [true, true], [false, true]]);
+    expect(cmp.battles[3].turns.divergence).toBeNull();
+    expect(cmp.battles[3].turns.engineStates).toBeGreaterThan(0);
+    expect(cmp.match).toBe(true);
+  });
+
+  it("a battle that is not in the run is refused with the range; no --battle keeps the whole round", () => {
+    const run = unpackRun("never-swap");
+    const refused = make(run, "cut9", "--battle", "9");
     expect(refused.status).not.toBe(0);
-    expect(refused.stderr).toContain("only N = 0 can be cut out");
+    expect(refused.stderr).toContain("must be a battle index of the run (0..6)");
     expect(make(run, "whole").status).toBe(0);
     expect(loadFixtureFile(join(dir, "tests/fixtures/round-replay/whole.json.gz")).expect.battles).toBe(7);
   });

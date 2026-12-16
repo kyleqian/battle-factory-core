@@ -1301,8 +1301,10 @@ async function roundCompareMode(outPath: string | undefined = arg("out"), engine
   }
   const battles = (engine.battles as any[]).map((b, n) => {
     const d = drive.battles?.[n]?.drive ?? null;
+    // tlp9 (romRoundFixture.py --battle N): a battle before the cut one is played on the engine only (its ROM drive is null, not missing); its start check still runs
+    const engineOnly = drive.battles?.[n]?.drive === null;
     const cmp = d === null ? null : compareBattle(b, d, d.timeline);
-    const turnsMatch = cmp !== null && cmp.divergence === null && (cmp.wide === null || (cmp.wide as any).diffPoints === 0) && b.error === null;
+    const turnsMatch = engineOnly ? b.error === null : cmp !== null && cmp.divergence === null && (cmp.wide === null || (cmp.wide as any).diffPoints === 0) && b.error === null;
     // Finding 47 (docs/parity-mac/first-trainer-after-draft-picks.md), fixed by fop1 (docs/fop1-first-opponent-order.md): the first trainer of a
     // chained round, which the round construction used to roll after the six rentals' personalities instead of right after the draft's set picks.
     // Still named apart, so a return of it shows as itself (tests/parityMacRoundReplayFixtures.test.ts now requires none).
@@ -1339,7 +1341,7 @@ async function roundCompareMode(outPath: string | undefined = arg("out"), engine
       startDiffs: b.start?.diffs ?? null, selection: b.between?.selection ?? null,
       turns: cmp === null ? null : { matched: cmp.matched, engineStates: cmp.engineRows - 1, divergence: cmp.divergence, wideDiffPoints: (cmp.wide as any)?.diffPoints ?? null, wideFirst: (cmp.wide as any)?.first ?? null, wideFinal: (cmp.wide as any)?.final ?? null },
       alignment: b.alignment === undefined ? null : { k: b.engineDrawsBeforeActionMenu, path: b.alignment.path ?? null, strict: b.alignment.simulatedRngStrict ?? null, candidateKs: (b.alignment.candidates ?? []).map((c: any) => c.k), looseVerifiedKs: (b.alignment.candidates ?? []).filter((c: any) => c.verified).map((c: any) => c.k) },
-      romStop: d?.stop ?? null, romOutcome: d?.outcome ?? null, speech, symbol, ...(lobby === null ? {} : { lobby }), ...(goon === null ? {} : { goon }), ...(screens === null ? {} : { screens }), ...(draftSummaryRow === null ? {} : { draftSummary: draftSummaryRow }), screensMatch,
+      ...(engineOnly ? { engineOnly: true } : {}), romStop: d?.stop ?? null, romOutcome: d?.outcome ?? null, speech, symbol, ...(lobby === null ? {} : { lobby }), ...(goon === null ? {} : { goon }), ...(screens === null ? {} : { screens }), ...(draftSummaryRow === null ? {} : { draftSummary: draftSummaryRow }), screensMatch,
       match: turnsMatch && screensMatch && (b.start?.diffs?.length ?? 0) === 0 && (n === 0 || b.between?.selection?.matched === true),
       knownDifference: knownFirstTrainerOrder ? "first-trainer-order" : null,
       matchExceptKnown: turnsMatch && screensMatch && (b.start?.diffs?.length ?? 0) === 0 && (n === 0 || b.between?.selection?.matched === true || knownFirstTrainerOrder),
