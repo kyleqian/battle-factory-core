@@ -1129,27 +1129,62 @@ export type BattleScriptPartyMemberInput = Readonly<{
   ppBonuses?: number;
 }>;
 
-function requireUnsigned(value: number, maximum: number, field: string): number {
+// A field name written `${field}[${index}]${suffix}[${index2}]${suffix2}`, built only when a check fails.
+function fieldName(
+  field: string,
+  index?: number,
+  suffix?: string,
+  index2?: number,
+  suffix2?: string,
+): string {
+  if (suffix === undefined) return field;
+  const first = `${field}[${index}]${suffix}`;
+  return suffix2 === undefined ? first : `${first}[${index2}]${suffix2}`;
+}
+
+function requireUnsigned(
+  value: number,
+  maximum: number,
+  field: string,
+  index?: number,
+  suffix?: string,
+  index2?: number,
+  suffix2?: string,
+): number {
   if (!Number.isSafeInteger(value) || value < 0 || value > maximum) {
-    throw new Error(`${field} must be an unsigned integer <= ${maximum}, got ${value}`);
+    throw new Error(`${fieldName(field, index, suffix, index2, suffix2)} must be an unsigned integer <= ${maximum}, got ${value}`);
   }
   return value;
 }
 
-function requireSigned32(value: number, field: string): number {
+function requireSigned32(
+  value: number,
+  field: string,
+  index?: number,
+  suffix?: string,
+  index2?: number,
+  suffix2?: string,
+): number {
   if (
     !Number.isSafeInteger(value)
     || value < -0x8000_0000
     || value > 0x7fff_ffff
   ) {
-    throw new Error(`${field} must be a signed 32-bit integer, got ${value}`);
+    throw new Error(`${fieldName(field, index, suffix, index2, suffix2)} must be a signed 32-bit integer, got ${value}`);
   }
   return value | 0;
 }
 
-function requireSigned8(value: number, field: string): number {
+function requireSigned8(
+  value: number,
+  field: string,
+  index?: number,
+  suffix?: string,
+  index2?: number,
+  suffix2?: string,
+): number {
   if (!Number.isSafeInteger(value) || value < -0x80 || value > 0x7f) {
-    throw new Error(`${field} must be a signed 8-bit integer, got ${value}`);
+    throw new Error(`${fieldName(field, index, suffix, index2, suffix2)} must be a signed 8-bit integer, got ${value}`);
   }
   return value;
 }
@@ -1172,24 +1207,24 @@ function createBattleScriptSpecialStatus(
     restoredBattlerSprite: requireUnsigned(
       value?.restoredBattlerSprite ?? 0,
       1,
-      `battlers[${battler}].specialStatus.restoredBattlerSprite`,
+      "battlers", battler, ".specialStatus.restoredBattlerSprite",
     ) as 0 | 1,
     focusBanded: requireUnsigned(
       value?.focusBanded ?? 0,
       1,
-      `battlers[${battler}].specialStatus.focusBanded`,
+      "battlers", battler, ".specialStatus.focusBanded",
     ) as 0 | 1,
     physicalDmg: requireSigned32(
       value?.physicalDmg ?? 0,
-      `battlers[${battler}].specialStatus.physicalDmg`,
+      "battlers", battler, ".specialStatus.physicalDmg",
     ),
     specialDmg: requireSigned32(
       value?.specialDmg ?? 0,
-      `battlers[${battler}].specialStatus.specialDmg`,
+      "battlers", battler, ".specialStatus.specialDmg",
     ),
     shellBellDmg: requireSigned32(
       value?.shellBellDmg ?? 0,
-      `battlers[${battler}].specialStatus.shellBellDmg`,
+      "battlers", battler, ".specialStatus.shellBellDmg",
     ),
     ...(value?.intimidatedMon === 1 ? { intimidatedMon: 1 as const } : {}),
     ...(value?.traced === 1 ? { traced: 1 as const } : {}),
@@ -1261,7 +1296,7 @@ const GENERATED_MOVE_EFFECTS = lazyOnce(() => new Map<number, number>(
 
 const GENERATED_MOVE_POWERS = new Map<number, number>(
   (movesData.moves as readonly GeneratedMovePowerRow[]).map(
-    ({ id, power }) => [id, requireUnsigned(power, 0xff, `gBattleMoves[${id}].power`)],
+    ({ id, power }) => [id, requireUnsigned(power, 0xff, "gBattleMoves", id, ".power")],
   ),
 );
 
@@ -1315,14 +1350,14 @@ const GENERATED_ITEM_HOLD_EFFECTS = new Map<number, number>(
 /** reference/pokeemerald/src/data/items.h's own per-item `.holdEffectParam` field (docs/endturn-abilities-items-ground-truth.md §2b: Sitrus 30, Oran 10, Berry Juice 20, Leppa 10 -- verified directly against items.h, not assumed). */
 const GENERATED_ITEM_HOLD_EFFECT_PARAMS = new Map<number, number>(
   (itemHoldEffectsData.items as readonly GeneratedItemHoldEffectRow[]).map(
-    ({ itemId, holdEffectParam }) => [itemId, requireUnsigned(holdEffectParam, 0xff, `gItems[${itemId}].holdEffectParam`)],
+    ({ itemId, holdEffectParam }) => [itemId, requireUnsigned(holdEffectParam, 0xff, "gItems", itemId, ".holdEffectParam")],
   ),
 );
 
 /** gBattleMoves[move].pp (base PP, before any PP Up bonus -- battle_util.c:3347-3373's own `CalculatePPWithBonus` input). */
 const GENERATED_MOVE_BASE_PP = new Map<number, number>(
   (movesData.moves as readonly GeneratedMoveBasePpRow[]).map(
-    ({ id, pp }) => [id, requireUnsigned(pp, 0xff, `gBattleMoves[${id}].pp`)],
+    ({ id, pp }) => [id, requireUnsigned(pp, 0xff, "gBattleMoves", id, ".pp")],
   ),
 );
 
@@ -1844,7 +1879,7 @@ function createMoveEndArray(
     throw new Error(`${field} must contain exactly four values`);
   }
   values.forEach((value, index) =>
-    requireUnsigned(value, maximum, `${field}[${index}]`)
+    requireUnsigned(value, maximum, field, index, "")
   );
   if (Object.isFrozen(values)) {
     return values as unknown as
@@ -1863,7 +1898,7 @@ function createMoveEndByteBuffer(
   if (!Array.isArray(values) || values.length !== length) {
     throw new Error(`${field} must contain exactly ${length} bytes`);
   }
-  values.forEach((value, index) => requireUnsigned(value, 0xff, `${field}[${index}]`));
+  values.forEach((value, index) => requireUnsigned(value, 0xff, field, index, ""));
   return Object.isFrozen(values) ? values : Object.freeze([...values]);
 }
 
@@ -1938,7 +1973,7 @@ function createBattleScriptBattleTopology(
     throw new Error("battleTopology.battlerPositions must contain exactly four positions");
   }
   const battlerPositions = positions.map((position, battler) =>
-    requireUnsigned(position, 0xff, `battleTopology.battlerPositions[${battler}]`)
+    requireUnsigned(position, 0xff, "battleTopology.battlerPositions", battler, "")
   );
   const activePositions = battlerPositions.slice(0, battlersCount);
   if (activePositions.some((position) => position > 3)) {
@@ -1993,13 +2028,15 @@ const BATTLE_SCRIPT_EMPTY_PARTY_MEMBER: BattleScriptPartyMemberState = Object.fr
 function createBattleScriptPartyMemberMoves(
   input: readonly [number?, number?, number?, number?] | undefined,
   field: string,
+  memberIndex: number,
+  suffix: string,
 ): BattleScriptPartyMemberMoves {
   if (input === undefined) return BATTLE_SCRIPT_EMPTY_PARTY_MEMBER_MOVES;
   if (!Array.isArray(input) || input.length !== 4) {
-    throw new Error(`${field} must contain exactly 4 move slots`);
+    throw new Error(`${fieldName(field, memberIndex, suffix)} must contain exactly 4 move slots`);
   }
   return Object.freeze(
-    input.map((moveId, index) => requireUnsigned(moveId ?? 0, 0xffff, `${field}[${index}]`)),
+    input.map((moveId, index) => requireUnsigned(moveId ?? 0, 0xffff, field, memberIndex, suffix, index, "")),
   ) as unknown as BattleScriptPartyMemberMoves;
 }
 
@@ -2017,37 +2054,37 @@ function createBattleScriptPartyState(
   }
   return Object.freeze(
     input.map((member, index) => Object.freeze({
-      species: requireUnsigned(member.species ?? 0, 0xffff, `${field}[${index}].species`),
+      species: requireUnsigned(member.species ?? 0, 0xffff, field, index, ".species"),
       isEgg: Boolean(member.isEgg),
-      abilityNum: requireUnsigned(member.abilityNum ?? 0, 1, `${field}[${index}].abilityNum`),
+      abilityNum: requireUnsigned(member.abilityNum ?? 0, 1, field, index, ".abilityNum"),
       ivs: Object.freeze({
-        hp: requireUnsigned(member.ivs?.hp ?? 0, 31, `${field}[${index}].ivs.hp`),
-        attack: requireUnsigned(member.ivs?.attack ?? 0, 31, `${field}[${index}].ivs.attack`),
-        defense: requireUnsigned(member.ivs?.defense ?? 0, 31, `${field}[${index}].ivs.defense`),
-        speed: requireUnsigned(member.ivs?.speed ?? 0, 31, `${field}[${index}].ivs.speed`),
-        spAttack: requireUnsigned(member.ivs?.spAttack ?? 0, 31, `${field}[${index}].ivs.spAttack`),
-        spDefense: requireUnsigned(member.ivs?.spDefense ?? 0, 31, `${field}[${index}].ivs.spDefense`),
+        hp: requireUnsigned(member.ivs?.hp ?? 0, 31, field, index, ".ivs.hp"),
+        attack: requireUnsigned(member.ivs?.attack ?? 0, 31, field, index, ".ivs.attack"),
+        defense: requireUnsigned(member.ivs?.defense ?? 0, 31, field, index, ".ivs.defense"),
+        speed: requireUnsigned(member.ivs?.speed ?? 0, 31, field, index, ".ivs.speed"),
+        spAttack: requireUnsigned(member.ivs?.spAttack ?? 0, 31, field, index, ".ivs.spAttack"),
+        spDefense: requireUnsigned(member.ivs?.spDefense ?? 0, 31, field, index, ".ivs.spDefense"),
       }),
-      personality: requireUnsigned(member.personality ?? 0, 0xffff_ffff, `${field}[${index}].personality`) >>> 0,
-      experience: requireUnsigned(member.experience ?? 0, 0xffff_ffff, `${field}[${index}].experience`) >>> 0,
-      level: requireUnsigned(member.level ?? 0, 0xff, `${field}[${index}].level`),
-      friendship: requireUnsigned(member.friendship ?? 0, 0xff, `${field}[${index}].friendship`),
-      hp: requireUnsigned(member.hp ?? 0, 0xffff, `${field}[${index}].hp`),
-      maxHP: requireUnsigned(member.maxHP ?? member.hp ?? 0, 0xffff, `${field}[${index}].maxHP`),
-      attack: requireUnsigned(member.attack ?? 0, 0xffff, `${field}[${index}].attack`),
-      defense: requireUnsigned(member.defense ?? 0, 0xffff, `${field}[${index}].defense`),
-      speed: requireUnsigned(member.speed ?? 0, 0xffff, `${field}[${index}].speed`),
-      spAttack: requireUnsigned(member.spAttack ?? 0, 0xffff, `${field}[${index}].spAttack`),
-      spDefense: requireUnsigned(member.spDefense ?? 0, 0xffff, `${field}[${index}].spDefense`),
-      status1: requireUnsigned(member.status1 ?? 0, 0xffff_ffff, `${field}[${index}].status1`) >>> 0,
-      item: requireUnsigned(member.item ?? 0, 0xffff, `${field}[${index}].item`),
-      moves: createBattleScriptPartyMemberMoves(member.moves, `${field}[${index}].moves`),
+      personality: requireUnsigned(member.personality ?? 0, 0xffff_ffff, field, index, ".personality") >>> 0,
+      experience: requireUnsigned(member.experience ?? 0, 0xffff_ffff, field, index, ".experience") >>> 0,
+      level: requireUnsigned(member.level ?? 0, 0xff, field, index, ".level"),
+      friendship: requireUnsigned(member.friendship ?? 0, 0xff, field, index, ".friendship"),
+      hp: requireUnsigned(member.hp ?? 0, 0xffff, field, index, ".hp"),
+      maxHP: requireUnsigned(member.maxHP ?? member.hp ?? 0, 0xffff, field, index, ".maxHP"),
+      attack: requireUnsigned(member.attack ?? 0, 0xffff, field, index, ".attack"),
+      defense: requireUnsigned(member.defense ?? 0, 0xffff, field, index, ".defense"),
+      speed: requireUnsigned(member.speed ?? 0, 0xffff, field, index, ".speed"),
+      spAttack: requireUnsigned(member.spAttack ?? 0, 0xffff, field, index, ".spAttack"),
+      spDefense: requireUnsigned(member.spDefense ?? 0, 0xffff, field, index, ".spDefense"),
+      status1: requireUnsigned(member.status1 ?? 0, 0xffff_ffff, field, index, ".status1") >>> 0,
+      item: requireUnsigned(member.item ?? 0, 0xffff, field, index, ".item"),
+      moves: createBattleScriptPartyMemberMoves(member.moves, field, index, ".moves"),
       pp: Object.freeze(
-        createBattleScriptPartyMemberMoves(member.pp, `${field}[${index}].pp`).map(
-          (value, movePosition) => requireUnsigned(value, 0xff, `${field}[${index}].pp[${movePosition}]`),
+        createBattleScriptPartyMemberMoves(member.pp, field, index, ".pp").map(
+          (value, movePosition) => requireUnsigned(value, 0xff, field, index, ".pp", movePosition, ""),
         ),
       ) as unknown as BattleScriptPartyMemberPp,
-      ppBonuses: requireUnsigned(member.ppBonuses ?? 0, 0xff, `${field}[${index}].ppBonuses`),
+      ppBonuses: requireUnsigned(member.ppBonuses ?? 0, 0xff, field, index, ".ppBonuses"),
     })),
   ) as unknown as BattleScriptPartyState;
 }
@@ -2171,10 +2208,12 @@ export function withBattleScriptPartyMemberMovesPp(
 function requireRole(
   value: BattleScriptBattlerId | null | undefined,
   field: string,
+  index?: number,
+  suffix?: string,
 ): BattleScriptBattlerId | null {
   if (value === undefined || value === null) return null;
   if (!isBattleScriptBattlerId(value)) {
-    throw new Error(`${field} must be a battler id 0..3, null, or omitted, got ${value}`);
+    throw new Error(`${fieldName(field, index, suffix)} must be a battler id 0..3, null, or omitted, got ${value}`);
   }
   return value;
 }
@@ -2182,10 +2221,12 @@ function requireRole(
 function requireSideTimerBattlerId(
   value: BattleScriptBattlerId | undefined,
   field: string,
+  index?: number,
+  suffix?: string,
 ): BattleScriptBattlerId {
   if (value === undefined) return 0;
   if (!isBattleScriptBattlerId(value)) {
-    throw new Error(`${field} must be a battler id 0..3, got ${value}`);
+    throw new Error(`${fieldName(field, index, suffix)} must be a battler id 0..3, got ${value}`);
   }
   return value;
 }
@@ -2195,16 +2236,16 @@ function buildSideTimerState(
   side: 0 | 1,
 ): BattleScriptSideTimerState {
   return Object.freeze({
-    reflectTimer: requireUnsigned(input?.reflectTimer ?? 0, 0xff, `sideTimers[${side}].reflectTimer`),
-    reflectBattlerId: requireSideTimerBattlerId(input?.reflectBattlerId, `sideTimers[${side}].reflectBattlerId`),
-    lightscreenTimer: requireUnsigned(input?.lightscreenTimer ?? 0, 0xff, `sideTimers[${side}].lightscreenTimer`),
-    lightscreenBattlerId: requireSideTimerBattlerId(input?.lightscreenBattlerId, `sideTimers[${side}].lightscreenBattlerId`),
-    safeguardTimer: requireUnsigned(input?.safeguardTimer ?? 0, 0xff, `sideTimers[${side}].safeguardTimer`),
-    safeguardBattlerId: requireSideTimerBattlerId(input?.safeguardBattlerId, `sideTimers[${side}].safeguardBattlerId`),
-    mistBattlerId: requireSideTimerBattlerId(input?.mistBattlerId, `sideTimers[${side}].mistBattlerId`),
-    followmeTimer: requireUnsigned(input?.followmeTimer ?? 0, 0xff, `sideTimers[${side}].followmeTimer`),
-    followmeTarget: requireSideTimerBattlerId(input?.followmeTarget, `sideTimers[${side}].followmeTarget`),
-    spikesAmount: requireUnsigned(input?.spikesAmount ?? 0, 0xff, `sideTimers[${side}].spikesAmount`),
+    reflectTimer: requireUnsigned(input?.reflectTimer ?? 0, 0xff, "sideTimers", side, ".reflectTimer"),
+    reflectBattlerId: requireSideTimerBattlerId(input?.reflectBattlerId, "sideTimers", side, ".reflectBattlerId"),
+    lightscreenTimer: requireUnsigned(input?.lightscreenTimer ?? 0, 0xff, "sideTimers", side, ".lightscreenTimer"),
+    lightscreenBattlerId: requireSideTimerBattlerId(input?.lightscreenBattlerId, "sideTimers", side, ".lightscreenBattlerId"),
+    safeguardTimer: requireUnsigned(input?.safeguardTimer ?? 0, 0xff, "sideTimers", side, ".safeguardTimer"),
+    safeguardBattlerId: requireSideTimerBattlerId(input?.safeguardBattlerId, "sideTimers", side, ".safeguardBattlerId"),
+    mistBattlerId: requireSideTimerBattlerId(input?.mistBattlerId, "sideTimers", side, ".mistBattlerId"),
+    followmeTimer: requireUnsigned(input?.followmeTimer ?? 0, 0xff, "sideTimers", side, ".followmeTimer"),
+    followmeTarget: requireSideTimerBattlerId(input?.followmeTarget, "sideTimers", side, ".followmeTarget"),
+    spikesAmount: requireUnsigned(input?.spikesAmount ?? 0, 0xff, "sideTimers", side, ".spikesAmount"),
   });
 }
 
@@ -2215,10 +2256,10 @@ export function createBattleScriptRulesContext(
     throw new Error("Battle Script rules context must contain exactly four indexed battlers");
   }
   const battlers = input.battlers.map((battler, index) => Object.freeze({
-    side: requireUnsigned(battler.side, 1, `battlers[${index}].side`) as 0 | 1,
-    ability: requireUnsigned(battler.ability, 0xff, `battlers[${index}].ability`),
-    hp: requireUnsigned(battler.hp, 0xffff, `battlers[${index}].hp`),
-    item: requireUnsigned(battler.item ?? 0, 0xffff, `battlers[${index}].item`),
+    side: requireUnsigned(battler.side, 1, "battlers", index, ".side") as 0 | 1,
+    ability: requireUnsigned(battler.ability, 0xff, "battlers", index, ".ability"),
+    hp: requireUnsigned(battler.hp, 0xffff, "battlers", index, ".hp"),
+    item: requireUnsigned(battler.item ?? 0, 0xffff, "battlers", index, ".item"),
     moves: Object.freeze(
       (() => {
         if (!Array.isArray(battler.moves) || battler.moves.length !== 4) {
@@ -2228,7 +2269,7 @@ export function createBattleScriptRulesContext(
           requireUnsigned(
             move,
             0xffff,
-            `battlers[${index}].moves[${movePosition}]`,
+            "battlers", index, ".moves", movePosition, "",
           )
         );
       })(),
@@ -2241,7 +2282,7 @@ export function createBattleScriptRulesContext(
         return (battler.pp as readonly number[]).map((pp, movePosition) => requireUnsigned(
           pp,
           0xff,
-          `battlers[${index}].pp[${movePosition}]`,
+          "battlers", index, ".pp", movePosition, "",
         ));
       })(),
     ) as unknown as readonly [number, number, number, number],
@@ -2258,228 +2299,228 @@ export function createBattleScriptRulesContext(
           );
         }
         return statStages.map((stage, stat) =>
-          requireSigned8(stage, `battlers[${index}].statStages[${stat}]`)
+          requireSigned8(stage, "battlers", index, ".statStages", stat, "")
         );
       })(),
     ) as unknown as BattleScriptStatStages,
-    status1: requireUnsigned(battler.status1, 0xffff_ffff, `battlers[${index}].status1`) >>> 0,
-    status2: requireUnsigned(battler.status2, 0xffff_ffff, `battlers[${index}].status2`) >>> 0,
-    status3: requireUnsigned(battler.status3, 0xffff_ffff, `battlers[${index}].status3`) >>> 0,
+    status1: requireUnsigned(battler.status1, 0xffff_ffff, "battlers", index, ".status1") >>> 0,
+    status2: requireUnsigned(battler.status2, 0xffff_ffff, "battlers", index, ".status2") >>> 0,
+    status3: requireUnsigned(battler.status3, 0xffff_ffff, "battlers", index, ".status3") >>> 0,
     specialStatus: createBattleScriptSpecialStatus(battler.specialStatus, index),
     substituteHP: requireUnsigned(
       battler.substituteHP,
       0xff,
-      `battlers[${index}].substituteHP`,
+      "battlers", index, ".substituteHP",
     ),
     rolloutTimer: requireUnsigned(
       battler.rolloutTimer,
       0x0f,
-      `battlers[${index}].rolloutTimer`,
+      "battlers", index, ".rolloutTimer",
     ),
     furyCutterCounter: requireUnsigned(
       battler.furyCutterCounter,
       0xff,
-      `battlers[${index}].furyCutterCounter`,
+      "battlers", index, ".furyCutterCounter",
     ),
     truantCounter: requireUnsigned(
       battler.truantCounter,
       1,
-      `battlers[${index}].truantCounter`,
+      "battlers", index, ".truantCounter",
     ) as 0 | 1,
     rechargeTimer: requireUnsigned(
       battler.rechargeTimer,
       0xff,
-      `battlers[${index}].rechargeTimer`,
+      "battlers", index, ".rechargeTimer",
     ),
     chargeTimer: requireUnsigned(
       battler.chargeTimer ?? 0,
       0x0f,
-      `battlers[${index}].chargeTimer`,
+      "battlers", index, ".chargeTimer",
     ),
     chargeTimerStartValue: requireUnsigned(
       battler.chargeTimerStartValue ?? 0,
       0x0f,
-      `battlers[${index}].chargeTimerStartValue`,
+      "battlers", index, ".chargeTimerStartValue",
     ),
     flinchImmobility: requireUnsigned(
       battler.flinchImmobility,
       1,
-      `battlers[${index}].flinchImmobility`,
+      "battlers", index, ".flinchImmobility",
     ) as 0 | 1,
     disabledMove: requireUnsigned(
       battler.disabledMove,
       0xffff,
-      `battlers[${index}].disabledMove`,
+      "battlers", index, ".disabledMove",
     ),
     disableTimer: requireUnsigned(
       battler.disableTimer ?? 0,
       0x0f,
-      `battlers[${index}].disableTimer`,
+      "battlers", index, ".disableTimer",
     ),
     disableTimerStartValue: requireUnsigned(
       battler.disableTimerStartValue ?? 0,
       0x0f,
-      `battlers[${index}].disableTimerStartValue`,
+      "battlers", index, ".disableTimerStartValue",
     ),
     encoreTimer: requireUnsigned(
       battler.encoreTimer ?? 0,
       0x0f,
-      `battlers[${index}].encoreTimer`,
+      "battlers", index, ".encoreTimer",
     ),
     encoredMove: requireUnsigned(
       battler.encoredMove ?? 0,
       0xffff,
-      `battlers[${index}].encoredMove`,
+      "battlers", index, ".encoredMove",
     ),
     encoredMovePos: requireUnsigned(
       battler.encoredMovePos ?? 0,
       3,
-      `battlers[${index}].encoredMovePos`,
+      "battlers", index, ".encoredMovePos",
     ),
     encoreTimerStartValue: requireUnsigned(
       battler.encoreTimerStartValue ?? 0,
       0x0f,
-      `battlers[${index}].encoreTimerStartValue`,
+      "battlers", index, ".encoreTimerStartValue",
     ),
     perishSongTimer: requireUnsigned(
       battler.perishSongTimer ?? 0,
       0x0f,
-      `battlers[${index}].perishSongTimer`,
+      "battlers", index, ".perishSongTimer",
     ),
     perishSongTimerStartValue: requireUnsigned(
       battler.perishSongTimerStartValue ?? 0,
       0x0f,
-      `battlers[${index}].perishSongTimerStartValue`,
+      "battlers", index, ".perishSongTimerStartValue",
     ),
     usedDisabledMove: requireUnsigned(
       battler.usedDisabledMove,
       1,
-      `battlers[${index}].usedDisabledMove`,
+      "battlers", index, ".usedDisabledMove",
     ) as 0 | 1,
     tauntTimer: requireUnsigned(
       battler.tauntTimer,
       0x0f,
-      `battlers[${index}].tauntTimer`,
+      "battlers", index, ".tauntTimer",
     ),
     usedTauntedMove: requireUnsigned(
       battler.usedTauntedMove,
       1,
-      `battlers[${index}].usedTauntedMove`,
+      "battlers", index, ".usedTauntedMove",
     ) as 0 | 1,
     usedImprisonedMove: requireUnsigned(
       battler.usedImprisonedMove,
       1,
-      `battlers[${index}].usedImprisonedMove`,
+      "battlers", index, ".usedImprisonedMove",
     ) as 0 | 1,
     ...(battler.bounceMove === undefined ? {} : {
       bounceMove: requireUnsigned(
         battler.bounceMove,
         1,
-        `battlers[${index}].bounceMove`,
+        "battlers", index, ".bounceMove",
       ) as 0 | 1,
     }),
     ...(battler.confusionSelfDmg === undefined ? {} : {
       confusionSelfDmg: requireUnsigned(
         battler.confusionSelfDmg,
         1,
-        `battlers[${index}].confusionSelfDmg`,
+        "battlers", index, ".confusionSelfDmg",
       ) as 0 | 1,
     }),
     ...(battler.prlzImmobility === undefined ? {} : {
       prlzImmobility: requireUnsigned(
         battler.prlzImmobility,
         1,
-        `battlers[${index}].prlzImmobility`,
+        "battlers", index, ".prlzImmobility",
       ) as 0 | 1,
     }),
     ...(battler.loveImmobility === undefined ? {} : {
       loveImmobility: requireUnsigned(
         battler.loveImmobility,
         1,
-        `battlers[${index}].loveImmobility`,
+        "battlers", index, ".loveImmobility",
       ) as 0 | 1,
     }),
     ...(battler.stealMove === undefined ? {} : {
       stealMove: requireUnsigned(
         battler.stealMove,
         1,
-        `battlers[${index}].stealMove`,
+        "battlers", index, ".stealMove",
       ) as 0 | 1,
     }),
     ...(battler.notFirstStrike === undefined ? {} : {
       notFirstStrike: requireUnsigned(
         battler.notFirstStrike,
         1,
-        `battlers[${index}].notFirstStrike`,
+        "battlers", index, ".notFirstStrike",
       ) as 0 | 1,
     }),
     ...(battler.flashFireBoosted === undefined ? {} : {
       flashFireBoosted: requireUnsigned(
         battler.flashFireBoosted,
         1,
-        `battlers[${index}].flashFireBoosted`,
+        "battlers", index, ".flashFireBoosted",
       ) as 0 | 1,
     }),
     ...(battler.lightningRodRedirected === undefined ? {} : {
       lightningRodRedirected: requireUnsigned(
         battler.lightningRodRedirected,
         1,
-        `battlers[${index}].lightningRodRedirected`,
+        "battlers", index, ".lightningRodRedirected",
       ) as 0 | 1,
     }),
     ...(battler.endured === undefined ? {} : {
-      endured: requireUnsigned(battler.endured, 1, `battlers[${index}].endured`) as 0 | 1,
+      endured: requireUnsigned(battler.endured, 1, "battlers", index, ".endured") as 0 | 1,
     }),
     ...(battler.helpingHand === undefined ? {} : {
-      helpingHand: requireUnsigned(battler.helpingHand, 1, `battlers[${index}].helpingHand`) as 0 | 1,
+      helpingHand: requireUnsigned(battler.helpingHand, 1, "battlers", index, ".helpingHand") as 0 | 1,
     }),
     targetNotAffected: requireUnsigned(
       battler.targetNotAffected ?? 0,
       1,
-      `battlers[${index}].targetNotAffected`,
+      "battlers", index, ".targetNotAffected",
     ) as 0 | 1,
     flag2Unknown: requireUnsigned(
       battler.flag2Unknown ?? 0,
       1,
-      `battlers[${index}].flag2Unknown`,
+      "battlers", index, ".flag2Unknown",
     ) as 0 | 1,
     chargingTurn: requireUnsigned(
       battler.chargingTurn ?? 0,
       1,
-      `battlers[${index}].chargingTurn`,
+      "battlers", index, ".chargingTurn",
     ) as 0 | 1,
     protected: requireUnsigned(
       battler.protected ?? 0,
       1,
-      `battlers[${index}].protected`,
+      "battlers", index, ".protected",
     ) as 0 | 1,
     protectUses: requireUnsigned(
       battler.protectUses ?? 0,
       0xff,
-      `battlers[${index}].protectUses`,
+      "battlers", index, ".protectUses",
     ),
     ppNotAffectedByPressure: requireUnsigned(
       battler.ppNotAffectedByPressure ?? 0,
       1,
-      `battlers[${index}].ppNotAffectedByPressure`,
+      "battlers", index, ".ppNotAffectedByPressure",
     ) as 0 | 1,
     protectPhysicalDmg: requireSigned32(
       battler.protectPhysicalDmg ?? 0,
-      `battlers[${index}].protectPhysicalDmg`,
+      "battlers", index, ".protectPhysicalDmg",
     ),
     protectPhysicalBattlerId: requireUnsigned(
       battler.protectPhysicalBattlerId ?? 0,
       3,
-      `battlers[${index}].protectPhysicalBattlerId`,
+      "battlers", index, ".protectPhysicalBattlerId",
     ) as BattleScriptBattlerId,
     protectSpecialDmg: requireSigned32(
       battler.protectSpecialDmg ?? 0,
-      `battlers[${index}].protectSpecialDmg`,
+      "battlers", index, ".protectSpecialDmg",
     ),
     protectSpecialBattlerId: requireUnsigned(
       battler.protectSpecialBattlerId ?? 0,
       3,
-      `battlers[${index}].protectSpecialBattlerId`,
+      "battlers", index, ".protectSpecialBattlerId",
     ) as BattleScriptBattlerId,
     types: Object.freeze(
       (() => {
@@ -2494,89 +2535,89 @@ export function createBattleScriptRulesContext(
         return [...types];
       })(),
     ) as unknown as readonly [string, string],
-    species: requireUnsigned(battler.species ?? 0, 0xffff, `battlers[${index}].species`),
+    species: requireUnsigned(battler.species ?? 0, 0xffff, "battlers", index, ".species"),
     ivs: Object.freeze({
-      hp: requireUnsigned(battler.ivs?.hp ?? 0, 31, `battlers[${index}].ivs.hp`),
-      attack: requireUnsigned(battler.ivs?.attack ?? 0, 31, `battlers[${index}].ivs.attack`),
-      defense: requireUnsigned(battler.ivs?.defense ?? 0, 31, `battlers[${index}].ivs.defense`),
-      speed: requireUnsigned(battler.ivs?.speed ?? 0, 31, `battlers[${index}].ivs.speed`),
-      spAttack: requireUnsigned(battler.ivs?.spAttack ?? 0, 31, `battlers[${index}].ivs.spAttack`),
-      spDefense: requireUnsigned(battler.ivs?.spDefense ?? 0, 31, `battlers[${index}].ivs.spDefense`),
+      hp: requireUnsigned(battler.ivs?.hp ?? 0, 31, "battlers", index, ".ivs.hp"),
+      attack: requireUnsigned(battler.ivs?.attack ?? 0, 31, "battlers", index, ".ivs.attack"),
+      defense: requireUnsigned(battler.ivs?.defense ?? 0, 31, "battlers", index, ".ivs.defense"),
+      speed: requireUnsigned(battler.ivs?.speed ?? 0, 31, "battlers", index, ".ivs.speed"),
+      spAttack: requireUnsigned(battler.ivs?.spAttack ?? 0, 31, "battlers", index, ".ivs.spAttack"),
+      spDefense: requireUnsigned(battler.ivs?.spDefense ?? 0, 31, "battlers", index, ".ivs.spDefense"),
     }),
     isEgg: Boolean(battler.isEgg),
-    abilityNum: requireUnsigned(battler.abilityNum ?? 0, 1, `battlers[${index}].abilityNum`) as 0 | 1,
-    unknown: requireUnsigned(battler.unknown ?? 0, 0xff, `battlers[${index}].unknown`),
-    experience: requireUnsigned(battler.experience ?? 0, 0xffff_ffff, `battlers[${index}].experience`) >>> 0,
+    abilityNum: requireUnsigned(battler.abilityNum ?? 0, 1, "battlers", index, ".abilityNum") as 0 | 1,
+    unknown: requireUnsigned(battler.unknown ?? 0, 0xff, "battlers", index, ".unknown"),
+    experience: requireUnsigned(battler.experience ?? 0, 0xffff_ffff, "battlers", index, ".experience") >>> 0,
     transformedMonPersonality: requireUnsigned(
       battler.transformedMonPersonality ?? 0,
       0xffff_ffff,
-      `battlers[${index}].transformedMonPersonality`,
+      "battlers", index, ".transformedMonPersonality",
     ) >>> 0,
     mimickedMoves: requireUnsigned(
       battler.mimickedMoves ?? 0,
       0x0f,
-      `battlers[${index}].mimickedMoves`,
+      "battlers", index, ".mimickedMoves",
     ),
-    ppBonuses: requireUnsigned(battler.ppBonuses ?? 0, 0xff, `battlers[${index}].ppBonuses`),
+    ppBonuses: requireUnsigned(battler.ppBonuses ?? 0, 0xff, "battlers", index, ".ppBonuses"),
     stockpileCounter: requireUnsigned(
       battler.stockpileCounter ?? 0,
       3,
-      `battlers[${index}].stockpileCounter`,
+      "battlers", index, ".stockpileCounter",
     ),
-    personality: requireUnsigned(battler.personality ?? 0, 0xffff_ffff, `battlers[${index}].personality`) >>> 0,
-    attack: requireUnsigned(battler.attack ?? 0, 0xffff, `battlers[${index}].attack`),
-    defense: requireUnsigned(battler.defense ?? 0, 0xffff, `battlers[${index}].defense`),
-    spAttack: requireUnsigned(battler.spAttack ?? 0, 0xffff, `battlers[${index}].spAttack`),
-    spDefense: requireUnsigned(battler.spDefense ?? 0, 0xffff, `battlers[${index}].spDefense`),
-    level: requireUnsigned(battler.level ?? 0, 0xff, `battlers[${index}].level`),
-    friendship: requireUnsigned(battler.friendship ?? 0, 0xff, `battlers[${index}].friendship`),
+    personality: requireUnsigned(battler.personality ?? 0, 0xffff_ffff, "battlers", index, ".personality") >>> 0,
+    attack: requireUnsigned(battler.attack ?? 0, 0xffff, "battlers", index, ".attack"),
+    defense: requireUnsigned(battler.defense ?? 0, 0xffff, "battlers", index, ".defense"),
+    spAttack: requireUnsigned(battler.spAttack ?? 0, 0xffff, "battlers", index, ".spAttack"),
+    spDefense: requireUnsigned(battler.spDefense ?? 0, 0xffff, "battlers", index, ".spDefense"),
+    level: requireUnsigned(battler.level ?? 0, 0xff, "battlers", index, ".level"),
+    friendship: requireUnsigned(battler.friendship ?? 0, 0xff, "battlers", index, ".friendship"),
     partyIndex: requireUnsigned(
       battler.partyIndex ?? 0,
       BATTLE_SCRIPT_PARTY_SIZE - 1,
-      `battlers[${index}].partyIndex`,
+      "battlers", index, ".partyIndex",
     ),
-    maxHP: requireUnsigned(battler.maxHP ?? battler.hp, 0xffff, `battlers[${index}].maxHP`),
-    speed: requireUnsigned(battler.speed ?? 100, 0xffff, `battlers[${index}].speed`),
-    turnOrderNum: requireUnsigned(battler.turnOrderNum ?? 1, 0xff, `battlers[${index}].turnOrderNum`),
-    wrappedMove: requireUnsigned(battler.wrappedMove ?? 0, 0xffff, `battlers[${index}].wrappedMove`),
-    wrappedBy: requireUnsigned(battler.wrappedBy ?? 0, 3, `battlers[${index}].wrappedBy`) as BattleScriptBattlerId,
+    maxHP: requireUnsigned(battler.maxHP ?? battler.hp, 0xffff, "battlers", index, ".maxHP"),
+    speed: requireUnsigned(battler.speed ?? 100, 0xffff, "battlers", index, ".speed"),
+    turnOrderNum: requireUnsigned(battler.turnOrderNum ?? 1, 0xff, "battlers", index, ".turnOrderNum"),
+    wrappedMove: requireUnsigned(battler.wrappedMove ?? 0, 0xffff, "battlers", index, ".wrappedMove"),
+    wrappedBy: requireUnsigned(battler.wrappedBy ?? 0, 3, "battlers", index, ".wrappedBy") as BattleScriptBattlerId,
     battlerPreventingEscape: requireUnsigned(
       battler.battlerPreventingEscape ?? 0,
       3,
-      `battlers[${index}].battlerPreventingEscape`,
+      "battlers", index, ".battlerPreventingEscape",
     ) as BattleScriptBattlerId,
     battlerWithSureHit: requireUnsigned(
       battler.battlerWithSureHit ?? 0,
       3,
-      `battlers[${index}].battlerWithSureHit`,
+      "battlers", index, ".battlerWithSureHit",
     ) as BattleScriptBattlerId,
-    isFirstTurn: requireUnsigned(battler.isFirstTurn ?? 0, 2, `battlers[${index}].isFirstTurn`),
+    isFirstTurn: requireUnsigned(battler.isFirstTurn ?? 0, 2, "battlers", index, ".isFirstTurn"),
     ...(battler.confusionDamage === undefined ? {} : {
       confusionDamage: Object.freeze({
         level: requireUnsigned(
           battler.confusionDamage.level,
           0xff,
-          `battlers[${index}].confusionDamage.level`,
+          "battlers", index, ".confusionDamage.level",
         ),
         attack: requireUnsigned(
           battler.confusionDamage.attack,
           0xffff,
-          `battlers[${index}].confusionDamage.attack`,
+          "battlers", index, ".confusionDamage.attack",
         ),
         defense: requireUnsigned(
           battler.confusionDamage.defense,
           0xffff,
-          `battlers[${index}].confusionDamage.defense`,
+          "battlers", index, ".confusionDamage.defense",
         ),
         attackStage: requireUnsigned(
           battler.confusionDamage.attackStage,
           12,
-          `battlers[${index}].confusionDamage.attackStage`,
+          "battlers", index, ".confusionDamage.attackStage",
         ),
         defenseStage: requireUnsigned(
           battler.confusionDamage.defenseStage,
           12,
-          `battlers[${index}].confusionDamage.defenseStage`,
+          "battlers", index, ".confusionDamage.defenseStage",
         ),
         isBurned: Boolean(battler.confusionDamage.isBurned),
         hasGuts: Boolean(battler.confusionDamage.hasGuts),
@@ -2612,14 +2653,14 @@ export function createBattleScriptRulesContext(
     throw new Error("bideDmg must contain exactly four signed 32-bit values");
   }
   const bideDmg = Object.freeze(bideDmgInput.map((value, index) =>
-    requireSigned32(value, `bideDmg[${index}]`)
+    requireSigned32(value, "bideDmg", index, "")
   )) as unknown as BattleScriptBideDamageByBattler;
   const bideTargetInput = input.bideTarget ?? [0, 0, 0, 0];
   if (!Array.isArray(bideTargetInput) || bideTargetInput.length !== 4) {
     throw new Error("bideTarget must contain exactly four battler ids");
   }
   const bideTarget = Object.freeze(bideTargetInput.map((value, index) => {
-    const target = requireRole(value, `bideTarget[${index}]`);
+    const target = requireRole(value, "bideTarget", index, "");
     if (target === null) {
       throw new Error(`bideTarget[${index}] must be a battler id 0..3`);
     }
