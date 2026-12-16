@@ -2,6 +2,9 @@
 # lsd194 census (docs/lsd194-scene-on-tails.md; recipe of sub183Census.sh): lsd194Census.ts over seeds 0..999 in 100-seed shards on a git-archive copy of each <tree-ish>, several (tree-ish, scene) arms through one job pool capped at
 # LSD194_CENSUS_JOBS (default 4; the task caps it at 6). The same lsd194Census.ts is copied into every tree.
 #   sh tools/integration/lsd194Census.sh <fresh-root> <tree-ish>:<on|off>...    # arm dirs <root>/<scene>-<short sha>/r<i>.jsonl
+# SEEDS: the default is ALL ten 100-seed shards = seeds 0..999; LSD194_SHARDS="0 1" = shards 0 and 1 = seeds 0..199 (what the briefs mean by "seeds 0..199"; shard i = seeds i*100..i*100+99).
+#   LSD194_SHARDS="0 1" sh tools/integration/lsd194Census.sh /tmp/cen HEAD:off HEAD~3:off     # -> /tmp/cen/off-<sha>/{r0,r1}.jsonl (+ commit, src, scene; tree/ is removed when done), /tmp/cen/off-<sha2>/{r0,r1}.jsonl
+# ARM DIR LAYOUT: <root>/<scene>-<short sha>/ (WORKTREE: <scene>-wt-<short tree sha>) holds r<i>.jsonl per requested shard i (r<i>.p<j>.jsonl / .log while LSD194_SPLIT parts run), commit, src, scene; rst197CensusDelta.py reads two such dirs.
 # Compare two arms of the same scene with `python3 tools/integration/rst197CensusDelta.py --digest <base-arm> <final-arm>` (one line: flat events (flatEventsDigest, segmentation-blind = the logic verdict) / error / command identity, the per-segment eventsDigest as "segmentation", byte-identical shards; exit 1 on a flat / error / type-sequence difference; cdg1)
 # or, without --digest, the changed-command histogram. (There is no lsd194CensusDelta.py.)
 # The tree-ish `WORKTREE` (cln10) measures the UNCOMMITTED working tree: src/ tools/ package.json tsconfig.json (tracked and untracked-not-ignored) are snapshotted into a throwaway tree object through a temporary index

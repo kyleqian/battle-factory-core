@@ -3,6 +3,10 @@
 Per battle: digest + error equal, same command count/types; changed commands histogrammed by (type, prev type, next type, changed fields, moveText).
 
 usage: rst197CensusDelta.py [--digest] <base-arm> <final-arm>      (arm = a tools/integration/lsd194Census.sh arm dir holding r0..r9.jsonl)
+  An arm dir is <root>/<scene>-<short sha>/ (or <scene>-wt-<short tree sha> for WORKTREE) with r<i>.jsonl = seeds i*100..i*100+99, one file per shard that was run: the default run has r0..r9 (seeds 0..999),
+  `LSD194_SHARDS="0 1" sh tools/integration/lsd194Census.sh <root> <tree-ish>:<scene>...` has only r0.jsonl and r1.jsonl = seeds 0..199 (what the briefs ask for). Only the r<i>.jsonl present in BOTH arms are
+  compared and a shard present in the base only is reported as MISSING (exit 1 with --digest), so run both arms with the same LSD194_SHARDS. Example:
+    LSD194_SHARDS="0 1" sh tools/integration/lsd194Census.sh /tmp/cen HEAD~3:off HEAD:off && python3 tools/integration/rst197CensusDelta.py --digest /tmp/cen/off-<base sha> /tmp/cen/off-<final sha>
   --sound (sub2): also list the seeds whose recorded soundDigest differs (the "sound" field of each census row; with --digest, printed after the digest line).
   --digest (cln10): ONE line instead of the histogram: seeds compared, eventsDigest identical n/N, errors identical, commands equal / changed battles, byte-identical shards k/n
   (the comparison the lsd194 / hcr1c / fsc1 steps wrote by hand). Exits 1 when the logic verdict differs or a shard is missing.
