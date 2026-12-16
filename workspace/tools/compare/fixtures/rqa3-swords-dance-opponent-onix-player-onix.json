@@ -1,0 +1,123 @@
+{
+ "schema": "scene-on-portable-evidence/v1",
+ "oracleProfile": "battle-scene-on",
+ "scenario": "tools/integration/fixtures/rqa2/mechanic-swords-dance-opponent-onix-player-onix-body1.json",
+ "probe": "tools/compare/moveBodyProbe.py",
+ "probeArgs": [
+  "Move_SWORDS_DANCE",
+  "Move_PSYCH_UP",
+  "14"
+ ],
+ "pair": "ONIX (opponent-front) -> ONIX (player-back); all-SWORDS_DANCE ONIX vs Splash ONIX (speed IV 0), level 50 IV31, body 1 (rqa2)",
+ "orientation": "opponent-to-player",
+ "move": "SWORDS_DANCE",
+ "denseWindow": {
+  "startFrame": 76,
+  "endFrame": 145,
+  "frameCount": 70
+ },
+ "attacker": {
+  "species": "ONIX",
+  "geometry": {
+   "side": "opponent"
+  }
+ },
+ "target": {
+  "species": "ONIX",
+  "geometry": {
+   "side": "player"
+  }
+ },
+ "fieldProfile": {
+  "playerHp": 110,
+  "playerMaxHp": 110,
+  "opponentHp": 110,
+  "opponentMaxHp": 110,
+  "playerGender": "male",
+  "opponentGender": "male"
+ },
+ "evidenceSchema": "move-body-evidence/v1",
+ "evidenceSha256": "c44883c2dea2125de228b186dfa28b3b6ab35f749da886ef86e264a792712654",
+ "secondFreshEvidenceSha256": "c44883c2dea2125de228b186dfa28b3b6ab35f749da886ef86e264a792712654",
+ "acceptance": {
+  "status": "exact",
+  "framebufferMatching": 70
+ },
+ "romFrameSha256": [
+  "45d15d6fa649f13daa135d0722046f56d9fc4a30e020169db4db582587e77610",
+  "45d15d6fa649f13daa135d0722046f56d9fc4a30e020169db4db582587e77610",
+  "45d15d6fa649f13daa135d0722046f56d9fc4a30e020169db4db582587e77610",
+  "45d15d6fa649f13daa135d0722046f56d9fc4a30e020169db4db582587e77610",
+  "45d15d6fa649f13daa135d0722046f56d9fc4a30e020169db4db582587e77610",
+  "45d15d6fa649f13daa135d0722046f56d9fc4a30e020169db4db582587e77610",
+  "45d15d6fa649f13daa135d0722046f56d9fc4a30e020169db4db582587e77610",
+  "45d15d6fa649f13daa135d0722046f56d9fc4a30e020169db4db582587e77610",
+  "29a008851c38e0090d6e807ad3166786d3cea8c18d7f3f2d1ab66bdd8ad05012",
+  "684eeea3a6decb87aeb460810b9540f5c21ce2d1a7cade7554fd1bdeef2ce166",
+  "ce448eb1b6195ab7a84baaf293085872aeed02333f9823cf1e3bd60f62f54e43",
+  "5486781ceb6114560fc676c368cb7bc06fe44a022fa57827421c028a1a8658d2",
+  "567f84c37b518593060c2330780ba1daf28c01dca44b3930e93d025d44b9d823",
+  "71fd0ac40a350c75a4ad477c31b6cc5f4feffef3e4edbc517c69ed2a7c88bbed",
+  "01d1b706b9fb105c0f5eb738a1e36a8dd3b0884d129c78cd0a0719071755672e",
+  "ab28c30828d8268156aa0f32a8d7ff9a12049bfac1f2853ad708708429674018",
+  "6e53723d874e0a35c41485c2d83344496f629e8bb39c68e6def0eec54f34c65b",
+  "7e495b326b74de3202774548715c79888ce02e798bdfa4c81508b75d0d711ab1",
+  "8f6d5e137d86de87917668003d08eb2c50d948a2f6bae173464fdbd844c43526",
+  "0893fefb74a9213569c3d3c43683bfde490232afefcb4b2aea028ef52ef95c5a",
+  "8bc5152bb8ccafadbf393bc976e662d2f524e74f5e12f077014eab88e82f1d7c",
+  "cc04ad3fabc1261b6c1fc7ec3cdbfb1051151394c340ccfee73130c6cf8135d4",
+  "5ed68eb2a1dec718a479eb316968ba313a4afca10e6312ebc8d2ce0d04ca87fc",
+  "5ed68eb2a1dec718a479eb316968ba313a4afca10e6312ebc8d2ce0d04ca87fc",
+  "5ed68eb2a1dec718a479eb316968ba313a4afca10e6312ebc8d2ce0d04ca87fc",
+  "5ed68eb2a1dec718a479eb316968ba313a4afca10e6312ebc8d2ce0d04ca87fc",
+  "5ed68eb2a1dec718a479eb316968ba313a4afca10e6312ebc8d2ce0d04ca87fc",
+  "5ed68eb2a1dec718a479eb316968ba313a4afca10e6312ebc8d2ce0d04ca87fc",
+  "5ed68eb2a1dec718a479eb316968ba313a4afca10e6312ebc8d2ce0d04ca87fc",
+  "5ed68eb2a1dec718a479eb316968ba313a4afca10e6312ebc8d2ce0d04ca87fc",
+  "5ed68eb2a1dec718a479eb316968ba313a4afca10e6312ebc8d2ce0d04ca87fc",
+  "5ed68eb2a1dec718a479eb316968ba313a4afca10e6312ebc8d2ce0d04ca87fc",
+  "12fed3f2f132ddf0ccb0636112062df876cebe3643e1391f840fa57951716918",
+  "12fed3f2f132ddf0ccb0636112062df876cebe3643e1391f840fa57951716918",
+  "12fed3f2f132ddf0ccb0636112062df876cebe3643e1391f840fa57951716918",
+  "12fed3f2f132ddf0ccb0636112062df876cebe3643e1391f840fa57951716918",
+  "12fed3f2f132ddf0ccb0636112062df876cebe3643e1391f840fa57951716918",
+  "12fed3f2f132ddf0ccb0636112062df876cebe3643e1391f840fa57951716918",
+  "5ed68eb2a1dec718a479eb316968ba313a4afca10e6312ebc8d2ce0d04ca87fc",
+  "5ed68eb2a1dec718a479eb316968ba313a4afca10e6312ebc8d2ce0d04ca87fc",
+  "5ed68eb2a1dec718a479eb316968ba313a4afca10e6312ebc8d2ce0d04ca87fc",
+  "5ed68eb2a1dec718a479eb316968ba313a4afca10e6312ebc8d2ce0d04ca87fc",
+  "5ed68eb2a1dec718a479eb316968ba313a4afca10e6312ebc8d2ce0d04ca87fc",
+  "5ed68eb2a1dec718a479eb316968ba313a4afca10e6312ebc8d2ce0d04ca87fc",
+  "12fed3f2f132ddf0ccb0636112062df876cebe3643e1391f840fa57951716918",
+  "12fed3f2f132ddf0ccb0636112062df876cebe3643e1391f840fa57951716918",
+  "12fed3f2f132ddf0ccb0636112062df876cebe3643e1391f840fa57951716918",
+  "12fed3f2f132ddf0ccb0636112062df876cebe3643e1391f840fa57951716918",
+  "12fed3f2f132ddf0ccb0636112062df876cebe3643e1391f840fa57951716918",
+  "12fed3f2f132ddf0ccb0636112062df876cebe3643e1391f840fa57951716918",
+  "12fed3f2f132ddf0ccb0636112062df876cebe3643e1391f840fa57951716918",
+  "5ed68eb2a1dec718a479eb316968ba313a4afca10e6312ebc8d2ce0d04ca87fc",
+  "5ed68eb2a1dec718a479eb316968ba313a4afca10e6312ebc8d2ce0d04ca87fc",
+  "5ed68eb2a1dec718a479eb316968ba313a4afca10e6312ebc8d2ce0d04ca87fc",
+  "5ed68eb2a1dec718a479eb316968ba313a4afca10e6312ebc8d2ce0d04ca87fc",
+  "cac2fa53b10f908d53e1842c1dcab2cadd637066042ed15c9deb21845bba2033",
+  "2aaaf7c4d0bac7c0bf0874e031bbec938b55b0658fe449a759d463f8f87bd246",
+  "7b104eb7fe39e2f5fd1ce484c9751bef683b801814089f9abb58b938b06eb449",
+  "488e1b6c74788f912f7e887e89f51df06d26b25db26f26f39091042f3f6ccb71",
+  "ef927eb0289fb2478516a81e81de1a5b88b2d73f32b6c480c0a5ed2473904f9b",
+  "c5f63ade3e805e98ebc15b9756310c4de489bca30e96db804908d57b4198f5b0",
+  "c5f63ade3e805e98ebc15b9756310c4de489bca30e96db804908d57b4198f5b0",
+  "1c0f36b5e501edad7fbe977a825f20d4c915fca134c6d384d61db23671212659",
+  "1c0f36b5e501edad7fbe977a825f20d4c915fca134c6d384d61db23671212659",
+  "1c0f36b5e501edad7fbe977a825f20d4c915fca134c6d384d61db23671212659",
+  "1c0f36b5e501edad7fbe977a825f20d4c915fca134c6d384d61db23671212659",
+  "1c0f36b5e501edad7fbe977a825f20d4c915fca134c6d384d61db23671212659",
+  "1c0f36b5e501edad7fbe977a825f20d4c915fca134c6d384d61db23671212659",
+  "1c0f36b5e501edad7fbe977a825f20d4c915fca134c6d384d61db23671212659",
+  "1c0f36b5e501edad7fbe977a825f20d4c915fca134c6d384d61db23671212659"
+ ],
+ "rqa2ResidualBeforeFix": {
+  "framesDiff": "8 / 70",
+  "px": 8899,
+  "note": "rqa3: before the opponent attacker drew at the front-idle rest (x2 +1) / the staged power input"
+ }
+}

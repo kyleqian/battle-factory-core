@@ -6,7 +6,7 @@ import { liveBattlerX2MoveRoleClass } from "../../src/engine/liveBattlerX2Histor
 import { liveView, type Fixture } from "../../tools/integration/liveAdapterFramebuffer.ts";
 
 // rqa2 (ISSUES #194 / #152): an opponent attacker resting at a non-zero front-idle x2 (RATTATA, ONIX: +1) keeps that rest until a
-// body writes x2 absolutely. Each receipt below is a Scene-ON ROM window (two fresh probes agree) that rendered wrong before its fix.
+// body writes x2 absolutely. rqa3 adds the bespoke attacker draws, the metallic shine corner, the Water Spout launch and RATTATA Pursuit. Each receipt below is a Scene-ON ROM window (two fresh probes agree) that rendered wrong before its fix.
 interface Receipt extends Fixture {
   romFrameSha256: string[];
   evidenceSha256: string;
@@ -85,6 +85,24 @@ const CASES = [
   { file: "rqa2-low-kick-opponent-onix-player-onix.json", species: "ONIX", move: "LOW_KICK", frames: 33 },
   { file: "rqa2-howl-opponent-onix-player-onix.json", species: "ONIX", move: "HOWL", frames: 102 },
   { file: "rqa2-metal-sound-opponent-onix-player-onix.json", species: "ONIX", move: "METAL_SOUND", frames: 85 },
+  { file: "rqa3-agility-opponent-onix-player-onix.json", species: "ONIX", move: "AGILITY", frames: 87 },
+  { file: "rqa3-swords-dance-opponent-onix-player-onix.json", species: "ONIX", move: "SWORDS_DANCE", frames: 70 },
+  { file: "rqa3-yawn-opponent-onix-player-onix.json", species: "ONIX", move: "YAWN", frames: 213 },
+  { file: "rqa3-teeter-dance-opponent-onix-player-onix.json", species: "ONIX", move: "TEETER_DANCE", frames: 169 },
+  { file: "rqa3-pain-split-opponent-onix-player-onix.json", species: "ONIX", move: "PAIN_SPLIT", frames: 81 },
+  { file: "rqa3-heat-wave-opponent-onix-player-onix.json", species: "ONIX", move: "HEAT_WAVE", frames: 168 },
+  { file: "rqa3-leer-opponent-onix-player-onix.json", species: "ONIX", move: "LEER", frames: 70 },
+  { file: "rqa3-glare-opponent-onix-player-onix.json", species: "ONIX", move: "GLARE", frames: 213 },
+  { file: "rqa3-haze-opponent-onix-player-onix.json", species: "ONIX", move: "HAZE", frames: 202 },
+  { file: "rqa3-dragon-dance-opponent-onix-player-onix.json", species: "ONIX", move: "DRAGON_DANCE", frames: 142 },
+  { file: "rqa3-acid-armor-opponent-onix-player-onix.json", species: "ONIX", move: "ACID_ARMOR", frames: 119 },
+  { file: "rqa3-iron-defense-opponent-onix-player-onix.json", species: "ONIX", move: "IRON_DEFENSE", frames: 101 },
+  { file: "rqa3-iron-tail-opponent-onix-player-onix.json", species: "ONIX", move: "IRON_TAIL", frames: 135 },
+  { file: "rqa3-metal-claw-opponent-onix-player-onix.json", species: "ONIX", move: "METAL_CLAW", frames: 154 },
+  { file: "rqa3-steel-wing-opponent-onix-player-onix.json", species: "ONIX", move: "STEEL_WING", frames: 197 },
+  { file: "rqa3-poison-tail-opponent-onix-player-onix.json", species: "ONIX", move: "POISON_TAIL", frames: 187 },
+  { file: "rqa3-water-spout-opponent-onix-player-onix.json", species: "ONIX", move: "WATER_SPOUT", frames: 278 },
+  { file: "rqa3-pursuit-opponent-rattata-player-onix.json", species: "RATTATA", move: "PURSUIT", frames: 103 },
 ];
 
 for (const c of CASES) {
