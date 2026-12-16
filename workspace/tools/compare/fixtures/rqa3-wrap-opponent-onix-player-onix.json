@@ -1,0 +1,91 @@
+{
+ "schema": "scene-on-portable-evidence/v1",
+ "oracleProfile": "battle-scene-on",
+ "scenario": "tools/integration/fixtures/rqa2/mechanic-wrap-opponent-onix-player-onix-body1.json",
+ "probe": "tools/compare/moveBodyProbe.py",
+ "probeArgs": [
+  "Move_WRAP",
+  "Move_PSYBEAM",
+  "35"
+ ],
+ "pair": "ONIX (opponent-front) -> ONIX (player-back); all-WRAP ONIX vs Splash ONIX (speed IV 0), level 50 IV31, body 1 (rqa2)",
+ "orientation": "opponent-to-player",
+ "move": "WRAP",
+ "denseWindow": {
+  "startFrame": 73,
+  "endFrame": 110,
+  "frameCount": 38
+ },
+ "attacker": {
+  "species": "ONIX",
+  "geometry": {
+   "side": "opponent"
+  }
+ },
+ "target": {
+  "species": "ONIX",
+  "geometry": {
+   "side": "player"
+  }
+ },
+ "fieldProfile": {
+  "playerHp": 110,
+  "playerMaxHp": 110,
+  "opponentHp": 110,
+  "opponentMaxHp": 110,
+  "playerGender": "male",
+  "opponentGender": "male"
+ },
+ "evidenceSchema": "move-body-evidence/v1",
+ "evidenceSha256": "eeaf02212f32889f5a3910d05710fc2882cbec4bb1dc02b0d1ce5de420fb9334",
+ "secondFreshEvidenceSha256": "eeaf02212f32889f5a3910d05710fc2882cbec4bb1dc02b0d1ce5de420fb9334",
+ "acceptance": {
+  "status": "exact",
+  "framebufferMatching": 38
+ },
+ "romFrameSha256": [
+  "9e059a5e71f4164ea745da68d63cd5aa7c0f38ccb6c0531a3e5a57c87c4bdf19",
+  "9e059a5e71f4164ea745da68d63cd5aa7c0f38ccb6c0531a3e5a57c87c4bdf19",
+  "f67e16889eaae1551499be5be64893f1f3696be0c001c250bfb83e1a1c579083",
+  "44c9cd35737b512b8ca0f49fe2e62a6314487f2c8a8f8f2fad46e95e7f61031f",
+  "c00bc7e2185ce72c70f8c1f2c8cec693a569059fbc82502e8e7ce05c60f85f72",
+  "d4925d19ac16f2f42381c956450f559d72ee7bd4e2999dacda8b610650be73b8",
+  "3f2a43efef2f6d1472332393a5e04dee13909bcac5c94ba66053f1cbc98c9857",
+  "968c0e425a58fbdd448bc929890e7050256a93077993fccfb9d7a3d23b4ad372",
+  "538bb5948b2ee611b86958c022b4cb648f160803edc87884b48d904810e92dad",
+  "46f58cf36303a11d38c8b4954974126143a397ab2ad249de97d0694a1d19df70",
+  "06710b759294f75e3c3e0b8393ad19419225072dd7af0a301640734ff4464d7a",
+  "b860a23fa6d863bae42f67a9833f70eb34878a4adb6eeb7d5331cf64a64abed9",
+  "1ddc062bad42da8d412cda1a95e2e56078d3183202cc5de472ad9a690f5bbd1e",
+  "6aaf8d748f9aa455cca4efa19f0897524b465efb03c0fcc85d5902066df0e7c6",
+  "baec1355aa4d4f5c44621d2f54fb2fc8f9f0079d56bf7e5c24dfd27208dbb568",
+  "21faf13b9cfa1771454d2dbe2cae6901ab9cb148d1b1ac089d434e6b7e77b329",
+  "49aeda81a23204fcf34457e3a7978fc810c46b1e9f50e056794e58b1705050f9",
+  "c886b23b5e5ecc172b4512069dd3b0ac38e45b25107febe0600414a50ca0457a",
+  "f67e16889eaae1551499be5be64893f1f3696be0c001c250bfb83e1a1c579083",
+  "39fb3af2dd1fc55c60213a90da903dbfbd4b2be06970ddfb19e9bbb4f8172472",
+  "ac39cea2a6c8c5733a5cfc9a748783feae9fe41c58e18635d49ba5b39ca3f175",
+  "5899fdc056b78c4e5bb42ee99708ccdadc5e8e892b2f4006bb4806ce8816f9fa",
+  "4ce9b593102b7d9c1824ad6d0f1afb084016a1533541099e825e189c449bbdfd",
+  "728e14a8e695a764c2335a047e1bbf9f2a5ff1d13a0879ec070b27747e1b1c27",
+  "538bb5948b2ee611b86958c022b4cb648f160803edc87884b48d904810e92dad",
+  "0695f2c748d3e07895760e455ecd840100d6f5cbe9730f6a8d2420c621b35587",
+  "c642c029ca70d751642ea8d74889f63b8f7d49c8339d29e04745644d477c8333",
+  "8e558102921ac72fe46641d23772dda692f9f7ac02a9e981b61115bf8d2d1062",
+  "91eef95734429c761e5916da9499202d5ade928441dadb66c7fcb36360604231",
+  "59515751c0e912476ed1686e40ad0d2e6fec7f919ed7117b9123b5feaa52bbfa",
+  "baec1355aa4d4f5c44621d2f54fb2fc8f9f0079d56bf7e5c24dfd27208dbb568",
+  "21faf13b9cfa1771454d2dbe2cae6901ab9cb148d1b1ac089d434e6b7e77b329",
+  "49aeda81a23204fcf34457e3a7978fc810c46b1e9f50e056794e58b1705050f9",
+  "f67e16889eaae1551499be5be64893f1f3696be0c001c250bfb83e1a1c579083",
+  "f67e16889eaae1551499be5be64893f1f3696be0c001c250bfb83e1a1c579083",
+  "f67e16889eaae1551499be5be64893f1f3696be0c001c250bfb83e1a1c579083",
+  "f67e16889eaae1551499be5be64893f1f3696be0c001c250bfb83e1a1c579083",
+  "f67e16889eaae1551499be5be64893f1f3696be0c001c250bfb83e1a1c579083"
+ ],
+ "rqa2ResidualBeforeFix": {
+  "framesDiff": "36 / 38",
+  "px": 38714,
+  "note": "rqa3: the elliptical task's absolute x2 write drops the opponent attacker's front-idle rest from state age 2"
+ }
+}

@@ -1,0 +1,95 @@
+{
+ "schema": "scene-on-portable-evidence/v1",
+ "oracleProfile": "battle-scene-on",
+ "scenario": "tools/integration/fixtures/rqa2/mechanic-bind-opponent-onix-player-onix-body1.json",
+ "probe": "tools/compare/moveBodyProbe.py",
+ "probeArgs": [
+  "Move_BIND",
+  "Move_WRAP",
+  "20"
+ ],
+ "pair": "ONIX (opponent-front) -> ONIX (player-back); all-BIND ONIX vs Splash ONIX (speed IV 0), level 50 IV31, body 1 (rqa2)",
+ "orientation": "opponent-to-player",
+ "move": "BIND",
+ "denseWindow": {
+  "startFrame": 73,
+  "endFrame": 114,
+  "frameCount": 42
+ },
+ "attacker": {
+  "species": "ONIX",
+  "geometry": {
+   "side": "opponent"
+  }
+ },
+ "target": {
+  "species": "ONIX",
+  "geometry": {
+   "side": "player"
+  }
+ },
+ "fieldProfile": {
+  "playerHp": 110,
+  "playerMaxHp": 110,
+  "opponentHp": 110,
+  "opponentMaxHp": 110,
+  "playerGender": "male",
+  "opponentGender": "male"
+ },
+ "evidenceSchema": "move-body-evidence/v1",
+ "evidenceSha256": "052843afe793923d3e88c90dfb54c7d0ee62a84a81ed8dc72586ec9cc58a40fe",
+ "secondFreshEvidenceSha256": "052843afe793923d3e88c90dfb54c7d0ee62a84a81ed8dc72586ec9cc58a40fe",
+ "acceptance": {
+  "status": "exact",
+  "framebufferMatching": 42
+ },
+ "romFrameSha256": [
+  "2e11e864a28c67e2796ea8f77411f80b1e694e308b0dba698628fe1f7999b646",
+  "2e11e864a28c67e2796ea8f77411f80b1e694e308b0dba698628fe1f7999b646",
+  "2e11e864a28c67e2796ea8f77411f80b1e694e308b0dba698628fe1f7999b646",
+  "0d581be6c31bd9bc0b780e077e90c052fb0f692b9d0291d316f8ceb5ec2e7fad",
+  "825db665be693ec0144ba2972e0c1cab08eac2df25a93aef580789d01093f6d1",
+  "2a53d0f6bfb7796be5a0f865cd2969cb617d09710899424527c2170a44a37550",
+  "9e46ac8b3129b0f8ba356166cb402a134a2ee242027721da57fcdf6b18a96b2e",
+  "c2a314c045a53d962aba87a7c50d432f922c4aa9818f5752c823b1b3dfb8e06d",
+  "9e46ac8b3129b0f8ba356166cb402a134a2ee242027721da57fcdf6b18a96b2e",
+  "2a53d0f6bfb7796be5a0f865cd2969cb617d09710899424527c2170a44a37550",
+  "825db665be693ec0144ba2972e0c1cab08eac2df25a93aef580789d01093f6d1",
+  "0d581be6c31bd9bc0b780e077e90c052fb0f692b9d0291d316f8ceb5ec2e7fad",
+  "63de65d9dc31f3114be9ed9c4ee93f0e62b22f301a8581e470d2e340f5b5a2a0",
+  "56919206ec699fbcc01ea6e6731f7bd737129dd0e35d7def044f9a7a10b03aff",
+  "0f8a184493737787eb7203f23a561d7eafaf873e4fa9b6721c69aafcb5a1672b",
+  "c63f553778b878b2a4d092da17862dcf3dbfd4d1a7f6c539b0e3aeda6535ae6b",
+  "c63f553778b878b2a4d092da17862dcf3dbfd4d1a7f6c539b0e3aeda6535ae6b",
+  "c63f553778b878b2a4d092da17862dcf3dbfd4d1a7f6c539b0e3aeda6535ae6b",
+  "c63f553778b878b2a4d092da17862dcf3dbfd4d1a7f6c539b0e3aeda6535ae6b",
+  "af17a7978095a5b987d6e8ee79d51c0332dbe8b16ea4db0672a7ce94a7d34a59",
+  "0f8a184493737787eb7203f23a561d7eafaf873e4fa9b6721c69aafcb5a1672b",
+  "19d941cd1c334537650f951519a0d8bb634984853798496af14a1a1897160e6c",
+  "3c4a3a82051a5f4ab7f03ad0fc24d85fd39988390335b0c6bf29f8037e588148",
+  "f7cd9fa00900137ed317bf5b04e896cbf3c0b4ae82384e86011b19d68c901f58",
+  "ca07f4acf2df26f20bf6662d53e8fef8a9c57624647222b63e0ce0d6d3c544c9",
+  "c2a314c045a53d962aba87a7c50d432f922c4aa9818f5752c823b1b3dfb8e06d",
+  "9e46ac8b3129b0f8ba356166cb402a134a2ee242027721da57fcdf6b18a96b2e",
+  "d1a38a4a25586064e784c3e4e6e8ab5687dc6832aa813aa6223420b75ce64f30",
+  "2ccd237582c55a98fca0522a1c1f51d3a7db7a03224b943090c28c64b98730bd",
+  "2f5b06dca88f4461e4e9a4dbf9a0cd1c2f300d4923bd97799027afab03dfe933",
+  "10b66ad3808cdc48adedb630aefba3b2ca4ba929588e77ea52195566658077b5",
+  "db20a0f537ccc468016f79132bebcc1beb92e6f16e731e6b5b29712471910670",
+  "63de65d9dc31f3114be9ed9c4ee93f0e62b22f301a8581e470d2e340f5b5a2a0",
+  "56919206ec699fbcc01ea6e6731f7bd737129dd0e35d7def044f9a7a10b03aff",
+  "af17a7978095a5b987d6e8ee79d51c0332dbe8b16ea4db0672a7ce94a7d34a59",
+  "c63f553778b878b2a4d092da17862dcf3dbfd4d1a7f6c539b0e3aeda6535ae6b",
+  "c63f553778b878b2a4d092da17862dcf3dbfd4d1a7f6c539b0e3aeda6535ae6b",
+  "c63f553778b878b2a4d092da17862dcf3dbfd4d1a7f6c539b0e3aeda6535ae6b",
+  "c63f553778b878b2a4d092da17862dcf3dbfd4d1a7f6c539b0e3aeda6535ae6b",
+  "af17a7978095a5b987d6e8ee79d51c0332dbe8b16ea4db0672a7ce94a7d34a59",
+  "56919206ec699fbcc01ea6e6731f7bd737129dd0e35d7def044f9a7a10b03aff",
+  "63de65d9dc31f3114be9ed9c4ee93f0e62b22f301a8581e470d2e340f5b5a2a0"
+ ],
+ "rqa2ResidualBeforeFix": {
+  "framesDiff": "34 / 42",
+  "px": 65264,
+  "note": "rqa3: the live field's Bind body age already counts the two RunTasks rows, so the framebuffer lag of 2 drew the sway and the squeeze two rows late"
+ }
+}

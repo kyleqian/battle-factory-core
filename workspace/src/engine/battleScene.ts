@@ -32736,9 +32736,10 @@ function renderSceneOn_EXTREME_SPEED(fb: Uint8Array, state: SceneOnMovePresentat
 function renderSceneOn_BIND(fb: Uint8Array, state: SceneOnMovePresentationState, liveField: boolean, liveSceneOnBattlerArt: SceneOnBattlerArtLookup): void {
   if (state.config.move === "BIND") {
     // RunTasks mutates battler x2/affine state after this frame's OAM buffer
-    // has already been built; the live framebuffer therefore trails the
-    // task/component state by two captured advances.
-    const view = sceneOnBindView({ ...state, age: state.age - 2 });
+    // has already been built; the staged framebuffer therefore trails the
+    // task/component state by two captured advances. rqa3: the live field's body age already counts those rows (opponent
+    // ONIX Bind vs player ONIX, 42/42 ROM frames exact at lag 0).
+    const view = sceneOnBindView({ ...state, age: state.age - (liveField ? 0 : 2) });
     const playerToOpponent =
       (liveField || view.attacker.species === "ONIX")
       && view.attacker.geometry.side === "player"
@@ -32875,6 +32876,9 @@ function renderSceneOn_WRAP(fb: Uint8Array, state: SceneOnMovePresentationState,
       : playerToOpponent ? onixFrontSprite : onixBackSprite;
     const liveIdle = (battler: typeof view.attacker) => liveField && battler.geometry.side === "opponent"
       ? sceneOnBattlerFrontIdleRest(battler) : { x2: 0, y2: 0 };
+    // rqa3: AnimTask_TranslateMonEllipticalRespectSide's first absolute x2/y2 write (battle_anim_mon_movement.c) drops an
+    // opponent attacker's front-idle rest from state age 2.
+    const attackerIdle = state.age < 2 ? liveIdle(view.attacker) : { x2: 0, y2: 0 };
     // Opponent-front ONIX keeps its permanent front-sprite idle-bob residual
     // (`x2=1`) for the whole window (speciesIdleAnim.ts, same RAPID_H_HOPS
     // finding as the other ONIX-target moves); the player-back target does
@@ -32905,8 +32909,8 @@ function renderSceneOn_WRAP(fb: Uint8Array, state: SceneOnMovePresentationState,
       fb,
       attackerSprite.tileset,
       attackerSprite.palette,
-      view.attacker.geometry.spriteCorner.x + view.attackerX2 + liveIdle(view.attacker).x2,
-      view.attacker.geometry.spriteCorner.y + view.attackerY2 + liveIdle(view.attacker).y2,
+      view.attacker.geometry.spriteCorner.x + view.attackerX2 + attackerIdle.x2,
+      view.attacker.geometry.spriteCorner.y + view.attackerY2 + attackerIdle.y2,
     );
     if (!liveField) {
     drawSendOutHealthbox(

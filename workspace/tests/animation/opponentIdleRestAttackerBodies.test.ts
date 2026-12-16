@@ -103,6 +103,8 @@ const CASES = [
   { file: "rqa3-poison-tail-opponent-onix-player-onix.json", species: "ONIX", move: "POISON_TAIL", frames: 187 },
   { file: "rqa3-water-spout-opponent-onix-player-onix.json", species: "ONIX", move: "WATER_SPOUT", frames: 278 },
   { file: "rqa3-pursuit-opponent-rattata-player-onix.json", species: "RATTATA", move: "PURSUIT", frames: 103 },
+  { file: "rqa3-bind-opponent-onix-player-onix.json", species: "ONIX", move: "BIND", frames: 42 },
+  { file: "rqa3-wrap-opponent-onix-player-onix.json", species: "ONIX", move: "WRAP", frames: 38 },
 ];
 
 for (const c of CASES) {
