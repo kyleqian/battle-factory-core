@@ -19,6 +19,7 @@ const DIR = "tools/compare/fixtures/";
 const CASES = [
   { file: "rqa2-quick-attack-body2-opponent-rattata-player-onix.json", species: "RATTATA", move: "QUICK_ATTACK", frames: 33 },
   { file: "rqa2-aerial-ace-body2-opponent-rattata-player-onix.json", species: "RATTATA", move: "AERIAL_ACE", frames: 50 },
+  { file: "rqa2-swagger-after-quick-attack-opponent-rattata-player-onix.json", species: "RATTATA", move: "SWAGGER", frames: 161 },
   { file: "rqa2-dragon-breath-opponent-onix-player-murkrow.json", species: "ONIX", move: "DRAGON_BREATH", frames: 87 },
   { file: "rqa2-dragon-breath-opponent-rattata-player-murkrow.json", species: "RATTATA", move: "DRAGON_BREATH", frames: 87 },
   { file: "rqa2-body-slam-opponent-onix-player-onix.json", species: "ONIX", move: "BODY_SLAM", frames: 107 },
