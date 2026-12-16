@@ -848,7 +848,10 @@ function slidingCirclePainterOrder(
 function applyCenterLogoBlend(fb: Uint8Array, eva: number, exitY: number): void {
   if (eva <= 0) return;
   const evb = 16 - eva;
-  const tilesPerRow = centerBg.tilemap.width;
+  const { tilemap, tileset, palette } = centerBg;
+  const { entries } = tilemap;
+  const { tiles } = tileset;
+  const tilesPerRow = tilemap.width;
   for (let screenY = 0; screenY < 160; screenY += 1) {
     const mapY = screenY - 5;
     const tileRow = Math.floor(mapY / 8);
@@ -856,15 +859,15 @@ function applyCenterLogoBlend(fb: Uint8Array, eva: number, exitY: number): void 
     for (let screenX = 0; screenX < 240; screenX += 1) {
       const tileCol = Math.floor(screenX / 8);
       const inTileX = screenX % 8;
-      const entry = centerBg.tilemap.entries[tileRow * tilesPerRow + tileCol];
+      const entry = entries[tileRow * tilesPerRow + tileCol];
       if (!entry) continue;
-      const tile = centerBg.tileset.tiles[entry.tile];
+      const tile = tiles[entry.tile];
       if (!tile) continue;
       const sx = entry.hFlip ? 7 - inTileX : inTileX;
       const sy = entry.vFlip ? 7 - inTileY : inTileY;
       const idx = tile[sy * 8 + sx]!;
       if (idx === 0) continue;
-      const c1 = centerBg.palette[idx];
+      const c1 = palette[idx];
       if (!c1) continue;
       const off = (screenY * 240 + screenX) * 4;
       const blendedR = Math.min(255, Math.floor((c1.r * eva + fb[off]! * evb) / 16));

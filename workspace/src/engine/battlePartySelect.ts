@@ -1435,14 +1435,26 @@ function messageWindowSwappedFor(state: BattlePartySelectState): boolean {
     || state.sendOutConfirmed === true;
 }
 
-/**
- * BG pass of the voluntary party screen: battle-area background, the six box
- * tiles, the per-card text/gender/HP-bar rows, the SEND OUT submenu window,
- * the message window + text, and the CANCEL window's background/interior/
- * frame/CANCEL-text (NOT its pokeball, which is an OBJ sprite).
- */
-function drawPartySelectBgLayer(fb: Uint8Array, state: BattlePartySelectState): void {
-  drawSourceBackground(fb);
+const PARTY_BOX_LAYER_BYTES = 240 * 160 * 4;
+/** The source background drawn once into a fresh buffer; kept only if every pixel was written (setPixel sets alpha 255 with the colour), so a copy equals the draw over any prior content. */
+let partyBackgroundLayer: Uint8Array | null | undefined;
+/** Background plus the six boxes keyed by which of rows 0-2 is the cursor slot and which is fainted (6 bits). */
+const partyBoxLayerCache = new Map<number, Uint8Array>();
+
+function partyBackground(): Uint8Array | null {
+  if (partyBackgroundLayer === undefined) {
+    const layer = new Uint8Array(PARTY_BOX_LAYER_BYTES);
+    drawSourceBackground(layer);
+    let full = true;
+    for (let index = 3; index < PARTY_BOX_LAYER_BYTES; index += 4) {
+      if (layer[index] !== 255) { full = false; break; }
+    }
+    partyBackgroundLayer = full ? layer : null;
+  }
+  return partyBackgroundLayer;
+}
+
+function drawPartyBoxSlots(fb: Uint8Array, state: BattlePartySelectState): void {
   // LoadPartyBoxPalette (party_menu.c:2205-2280) overwrites box banks 3/4/5
   // with the same "empty slot" colors (sPartyBoxEmptySlotPalIds {52,53,54} /
   // {49,55,56} -> gPartyMenuBg_Pal bank 3), so every normal box renders from
@@ -1461,6 +1473,34 @@ function drawPartySelectBgLayer(fb: Uint8Array, state: BattlePartySelectState): 
   drawSlot(fb, partySource.slots.wideEmpty, 96, 56, 1, true);
   drawSlot(fb, partySource.slots.wideEmpty, 96, 80, 1, true);
   drawSlot(fb, partySource.slots.wideEmpty, 96, 104, 1, true);
+}
+
+function drawPartyBoxLayer(fb: Uint8Array, state: BattlePartySelectState): void {
+  const key = (state.cursor === 0 ? 1 : 0) | (state.rows[0].fainted ? 2 : 0) | (state.cursor === 1 ? 4 : 0) | (state.rows[1].fainted ? 8 : 0)
+    | (state.cursor === 2 ? 16 : 0) | (state.rows[2].fainted ? 32 : 0);
+  const background = fb.length === PARTY_BOX_LAYER_BYTES ? partyBackground() : null;
+  if (background === null) {
+    drawSourceBackground(fb);
+    drawPartyBoxSlots(fb, state);
+    return;
+  }
+  let layer = partyBoxLayerCache.get(key);
+  if (layer === undefined) {
+    layer = background.slice();
+    drawPartyBoxSlots(layer, state);
+    partyBoxLayerCache.set(key, layer);
+  }
+  fb.set(layer);
+}
+
+/**
+ * BG pass of the voluntary party screen: battle-area background, the six box
+ * tiles, the per-card text/gender/HP-bar rows, the SEND OUT submenu window,
+ * the message window + text, and the CANCEL window's background/interior/
+ * frame/CANCEL-text (NOT its pokeball, which is an OBJ sprite).
+ */
+function drawPartySelectBgLayer(fb: Uint8Array, state: BattlePartySelectState): void {
+  drawPartyBoxLayer(fb, state);
   for (const row of state.rows) {
     drawRowText(fb, row);
     drawGenderGlyph(fb, row);

@@ -6849,21 +6849,24 @@ function drawScaryFaceBackgroundBlended(
   eva: number,
 ): void {
   const evb = 16 - eva;
+  // The lazy-asset proxy answers every `scaryFaceArt.<name>` read: take the tables once, not per pixel.
+  const { tileset: { tiles }, palette } = scaryFaceArt.background;
+  const { entries, width: mapWidth } = tilemap;
   for (let y = 0; y < 160; y += 1) {
     const tileRow = Math.floor(y / 8);
     const inTileY = y % 8;
     for (let x = 0; x < 240; x += 1) {
       const tileCol = Math.floor(x / 8);
       const inTileX = x % 8;
-      const entry = tilemap.entries[tileRow * tilemap.width + tileCol];
+      const entry = entries[tileRow * mapWidth + tileCol];
       if (!entry || entry.palette !== 8) continue;
-      const tile = scaryFaceArt.background.tileset.tiles[entry.tile];
+      const tile = tiles[entry.tile];
       if (!tile) continue;
       const sx = entry.hFlip ? 7 - inTileX : inTileX;
       const sy = entry.vFlip ? 7 - inTileY : inTileY;
       const index = tile[sy * 8 + sx]!;
       if (index === 0) continue;
-      const color = scaryFaceArt.background.palette[index];
+      const color = palette[index];
       if (!color) continue;
       const offset = (y * 240 + x) * 4;
       fb[offset] = blendChannel(color.r, fb[offset]!, eva, evb);
