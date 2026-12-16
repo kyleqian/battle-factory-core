@@ -100,6 +100,7 @@ import {
 } from "./battleScriptMachine.ts";
 import {
   lazyBattleScriptProgram,
+  loadBattleScriptProgram,
   resolveBattleScriptLabel,
   type BattleScriptInstruction,
   type BattleScriptProgram,
@@ -1433,6 +1434,19 @@ export function fullTurnStatusRulesHandlers(): ReturnType<typeof createBattleScr
   cachedFullTurnHandlers ??= createBattleScriptStatusRulesHandlers(PROGRAM, externalPorts());
   return cachedFullTurnHandlers;
 }
+
+/**
+ * The browser library runs these, one per task, once the battle data has loaded (src/lib.ts): the program compile and the handler table are cached pure
+ * values, so the first real decision finds them built instead of paying ~0.2 s of its tick (rsp7). Calling them early or not at all changes nothing else.
+ */
+export const FULL_TURN_WARM_UP_STEPS: readonly (() => void)[] = Object.freeze([
+  () => {
+    loadBattleScriptProgram();
+  },
+  () => {
+    fullTurnStatusRulesHandlers();
+  },
+]);
 
 function acknowledgeAllPendingControllers(state: MachineState): MachineState {
   let next = state;
