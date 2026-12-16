@@ -200,8 +200,10 @@ describe("round replay fixtures: recorded real-ROM runs replayed through the eng
       for (const b of cmp.battles) {
         expect({ battle: b.battleIndex, startDiffs: b.startDiffs, error: b.engineError }).toEqual({ battle: b.battleIndex, startDiffs: [], error: null });
         if (b.battleIndex > 0) expect(b.selection?.matched, `battle ${b.battleIndex} roll`).toBe(true);
-        expect(b.turns.divergence, `battle ${b.battleIndex} turns`).toBeNull();
-        expect(b.turns.wideDiffPoints, `battle ${b.battleIndex} wide states`).toBe(0);
+        if (!b.engineOnly) { // (a battle before a `--battle N` cut is played on the engine alone: no ROM states kept, the start check above still ran)
+          expect(b.turns.divergence, `battle ${b.battleIndex} turns`).toBeNull();
+          expect(b.turns.wideDiffPoints, `battle ${b.battleIndex} wide states`).toBe(0);
+        }
         expect(b.screensMatch, `battle ${b.battleIndex} Noland's lines and the symbol`).toBe(true);
         expect(b.matchExceptKnown, `battle ${b.battleIndex}`).toBe(true);
         expect({ battle: b.battleIndex, knownDifference: b.knownDifference, match: b.match }).toEqual({ battle: b.battleIndex, knownDifference: null, match: true });

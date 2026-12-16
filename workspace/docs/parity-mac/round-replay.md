@@ -97,6 +97,19 @@ a staged Factory record: both symbols at battles 21, 42 and 63 (challenges 7 and
 with no symbol, a heard gold speech with one symbol. `alignment-adjacent-turn-number-2011240` (one lost battle) pins the strict alignment (`tests/romReplayAlignment.test.ts` runs the search on it). Reverting fix 44 fails the first eight, fix 45 the three with Noland among them, fix 46 the
 wrap run, fix 48 the 42 and 63 runs, fix 49 the record runs.
 
+**One battle of a run (`--battle N`, tlp7 / tlp9).** `romRoundFixture.py RUN NAME --note ... --battle N` cuts a run to its battle N. A battle is not built from
+data of its own: from battle 1 on the consumer builds it from the engine's round flow out of the end state of the battle before (swap record, rentals, excluded
+trainer ids, rent count, the schedule), so the engine has to play battles 0..N-1 first. It can, cheaply, because `round` never reads the ROM's drive (only
+`round-compare` does): the cut keeps the setups 0..N (with `knownK` and `playerVariants`, which make the alignment of each battle a one-try replay), and the ROM's
+drive rows (the heavy part: timelines and wide states) of battle N alone. A battle before N has `drive: null`; `round-compare` then runs only its start check (all six
+Pokemon against the setup, the roll, the swap) and that the engine won it (`engineOnly: true`), and `tests/parityMacRoundReplayFixtures.test.ts` skips the turn checks
+for such a battle. The `between` record (the ROM's swap record, Noland's lines) is kept for battle N-1 only, the one N's speech compare reads. `recordedFrom.battle` is
+N and `expect.battles` is N + 1. Pinned by `tests/romRoundFixtureCut.test.ts` (never-swap cut at battle 3: the cut's rows equal the whole fixture's, the replay matches).
+Proof on rhd3 (a scratch cut of `rhd3-poison-fang-poison-target-no-poison-point` at `--battle 4`: 5 setups, 1 ROM battle, 4.8 KB against 15.6 KB, replay 4.2 s against
+5.3 s): it matches on master, and on a scratch copy with rhd3's `battleScriptHitChainOpcode.ts` change reverted battle 4 diverges after 2 of 13 states, the same
+failure the whole fixture gives. The cost that stays: the battle-N cut still replays N battles on the engine and needs setups 0..N, so its saving is the ROM rows, not the
+engine's time; a later battle that follows a round boundary (`setup.round.battleNum === 0`) is cut the same way, its setups carry the draft roll record.
+
 At challenge 8 the draft's rentals have rolled IVs (the select screen reads the fixed-IV table one row past its end). The tool then finds each
 picked rental's personality and IV words in the ROM's random stream from the draft roll (VBlank draws can fall between them) and applies the
 engine's rule; the strongest-draft pick is then the ROM player's own (`selectedFrom: "rom-party"`), since it depends on those IVs.

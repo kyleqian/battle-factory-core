@@ -460,3 +460,25 @@ The whole-run frame time did not move outside the run-to-run noise (the two befo
 - Cold first-use execution: unchanged, see rsp7.
 
 Raw runs, the recorder / bench scripts and the profiles: `.integration/evidence/rsp8/` (not committed).
+
+### tlp9: the warm-resolution bench, committed (no hand patch)
+
+rsp8 measured the warm resolution with `rec.patch.py`, a hand patch to `submitBattleDecision` in a scratch copy. `tools/perf/decisionBench.mjs` does the same with no src change:
+`tools/perf/decisionBenchHooks.mjs` is a node module hook (as `probeHooks.mjs` is for the JSON reads) that, at load time, replaces `src/engine/battleDecisionBoundary.ts`
+by a wrapper re-exporting the real module and pushing each `submitBattleDecision(state, submission, reducer)`'s arguments onto `globalThis.__DECISION_REC__`; the
+file on disk is untouched. The bench plays seeded games through the public session API (`FactorySession.tick`, the soak's `RandomPlayer`, as `makeTrace.mjs` does),
+then replays the recorded calls on the real function (the `?real` module, so the replay records nothing).
+
+```sh
+nice -n 10 node --experimental-strip-types --no-warnings tools/perf/decisionBench.mjs [--seeds 1,2,3] [--scene on|off] [--policy winning-swap] [--battles 2] \
+  [--max-frames 30000] [--warm 5] [--reps 30] [--game WORKSPACE]
+```
+
+It prints a `recorded N calls ... {kind counts}` line and `replay xREPS ...: min / median ms per pass of N calls (ms per call); digest SHA256 ok K thrown T`. The digest hashes the
+results of the first replay pass in order (a thrown error by its message), so it is the exactness check of a speed-only change: the same seeds and the same digest on two
+trees mean the same results, and the ms compare. `--game` points at another tree's `src/` and `tools/soak/` (a `git archive <commit> src tools package.json tsconfig.json`
+export with `node_modules` linked). Check run, seeds 1,2,3, 2 battles, 15 reps (128 calls: 124 use-move, 4 forced-switch; 81,653 frames played, 6 s to record): `f3d960189`
+(rsp8's base) median 415.7 ms per pass (3.25 ms per call), this tree 329.7 ms (2.58 ms per call, 21 % less: rsp8's clone / context / frozen-check fixes and what came
+after), digest `38111065...d7a1` on both. Two caveats: the replay is a warm, single-process loop (the numbers move 10-20 % with other jobs on the box; compare runs made together), and the
+recording takes the games it plays, so a bench of one change should use the same `--seeds` / `--battles` / `--scene` on both trees. Test: `tests/perfDecisionBench.test.ts`.
+
