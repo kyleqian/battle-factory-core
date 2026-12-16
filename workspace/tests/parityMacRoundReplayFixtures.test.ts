@@ -54,6 +54,12 @@ const CASES: Array<{ name: string; covers: (f: Fixture, engine: any, cmp: any) =
   { name: "rhd1-switch-precheck-damage-scratch", covers: (f) => {
     expect([f.options.seed, f.options.policy, f.options.swap, f.options.challenge, f.rom.length]).toEqual([2111177, "power-v1", "weakest", 4, 20]);
   } },
+  // rhd3 (round 2130673-ai-v1-cancel-c1, battle 4): Poison Fang's Toxic secondary on a Poison-type Roselia sets MOVE_RESULT_DOESNT_AFFECT_FOE
+  // (battle_script_commands.c:2468-2472), so moveend's Poison Point gate (battle_util.c:2806) skips its Random() % 3. Reverting the flag puts the engine
+  // one draw ahead from that turn on (battle 4 diverged after 2 of 13 states, and the ROM drive then stopped at an action menu).
+  { name: "rhd3-poison-fang-poison-target-no-poison-point", covers: (f) => {
+    expect([f.options.seed, f.options.policy, f.options.swap, f.options.challenge, f.rom.length]).toEqual([2130673, "ai-v1", "cancel", 1, 6]);
+  } },
   { name: "never-swap", covers: (f, engine) => {
     expect(engine.battles.slice(0, -1).every((b: any) => b.swapAfter?.type === "decline")).toBe(true);
     // fix 44: the draft is paid at the first win, nothing after

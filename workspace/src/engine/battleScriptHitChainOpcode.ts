@@ -3517,13 +3517,19 @@ function applySetMoveEffect(
         break;
       }
       if (isBattlerOfType(effectBattlerState, "TYPE_POISON") || isBattlerOfType(effectBattlerState, "TYPE_STEEL")) {
-        // (:2477-2480) gMoveResultFlags |= MOVE_RESULT_DOESNT_AFFECT_FOE, no
-        // status1 write. Provably dead here -- BattleScript_EffectToxic's own
-        // jumpiftype(POISON)/jumpiftype(STEEL) already redirect to
-        // BattleScript_NotAffected before seteffectprimary ever runs -- ported
-        // for SetMoveEffect fidelity only.
-        statusChanged = false;
-        break;
+        // (:2468-2472) gMoveResultFlags |= MOVE_RESULT_DOESNT_AFFECT_FOE, no
+        // status1 write. Reachable from Poison Fang's 30% secondary
+        // (EFFECT_POISON_FANG -> seteffectwithchance); the flag then suppresses
+        // the target's Poison Point roll in MOVEEND_ON_DAMAGE_ABILITIES.
+        const flagged = Object.freeze({
+          ...baseRulesContext,
+          moveResultFlags: (baseRulesContext.moveResultFlags | BATTLE_SCRIPT_MOVE_RESULT_DOESNT_AFFECT_FOE) >>> 0,
+        });
+        return transitionBattleScriptCommand(
+          context,
+          Object.freeze({ kind: "advance" }),
+          { rulesContext: flagged },
+        );
       }
       statusChanged = effectBattlerState.ability !== ABILITY_IMMUNITY;
       break;

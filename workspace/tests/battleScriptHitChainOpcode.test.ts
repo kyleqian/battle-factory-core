@@ -3052,6 +3052,37 @@ describe("production seteffectwithchance (Cmd_seteffectwithchance) dispatch", ()
       expect(result.state.rulesContext.battlers[1]!.status1).toBe(1 << 7);
     });
 
+    // rhd3 (round 2130673-ai-v1-cancel-c1, battle 4): Poison Fang's 30% Toxic secondary on a Poison-type target takes the :2468-2472 branch,
+    // gMoveResultFlags |= MOVE_RESULT_DOESNT_AFFECT_FOE; moveend's Poison Point gate (battle_util.c:2806) then skips its Random() % 3.
+    it.each([["TYPE_POISON"], ["TYPE_STEEL"]])(
+      "TOXIC secondary (Poison Fang, chance roll) on a %s target: no status, MOVE_RESULT_DOESNT_AFFECT_FOE set",
+      (type) => {
+        const rc = context(
+          0,
+          {},
+          { currentMove: 305, moveEffectByte: MOVE_EFFECT_TOXIC },
+          { types: [type, type] as unknown as BattleScriptRulesBattler["types"] },
+        );
+        const { result } = stepAtOpcode("B_SCR_OP_SETEFFECTWITHCHANCE", rc, rngValueBeforeU16(0));
+        if (result.kind !== "advanced") throw new Error(`expected advance, got ${result.kind}`);
+        expect(result.state.rng.calls).toBe(1);
+        expect(result.state.rulesContext.battlers[1]!.status1).toBe(0);
+        expect(result.state.rulesContext.moveResultFlags & (1 << 3)).toBe(1 << 3);
+      },
+    );
+
+    it("TOXIC secondary on an already-statused Poison-type target leaves moveResultFlags alone (:2461 breaks first)", () => {
+      const rc = context(
+        0,
+        {},
+        { currentMove: 305, moveEffectByte: MOVE_EFFECT_TOXIC },
+        { status1: STATUS1_BURN_BIT, types: ["TYPE_POISON", "TYPE_POISON"] as unknown as BattleScriptRulesBattler["types"] },
+      );
+      const { result } = stepAtOpcode("B_SCR_OP_SETEFFECTWITHCHANCE", rc, rngValueBeforeU16(0));
+      if (result.kind !== "advanced") throw new Error(`expected advance, got ${result.kind}`);
+      expect(result.state.rulesContext.moveResultFlags & (1 << 3)).toBe(0);
+    });
+
     it("TOXIC: Immunity blocks with the certain bit set (primary||certain gate)", () => {
       const rc = context(0, {}, { moveEffectByte: MOVE_EFFECT_TOXIC | MOVE_EFFECT_CERTAIN }, { ability: ABILITY_IMMUNITY });
       const { result } = stepAtOpcode("B_SCR_OP_SETEFFECTWITHCHANCE", rc);
