@@ -24360,12 +24360,13 @@ function renderSceneOn_CROSS_CHOP(fb: Uint8Array, state: SceneOnMovePresentation
       view.target.geometry.spriteCorner.x + targetX2,
       view.target.geometry.spriteCorner.y,
     );
+    const crossChopAttackerRest = liveOpponentAttackerRest(liveField, view.attacker);
     const drawMachoke = () => drawSpriteSheet(
       fb,
       machoke.tileset,
       battlerPalette(machoke.palette),
-      view.attacker.geometry.spriteCorner.x,
-      view.attacker.geometry.spriteCorner.y,
+      view.attacker.geometry.spriteCorner.x + crossChopAttackerRest.x2,
+      view.attacker.geometry.spriteCorner.y + crossChopAttackerRest.y2,
     );
     drawOnix(fb);
     const target2Backdrop = fb.slice();
@@ -24895,12 +24896,13 @@ function renderSceneOn_SMOKESCREEN(fb: Uint8Array, state: SceneOnMovePresentatio
       view.target.geometry.spriteCorner.x + (playerToOpponent ? (liveField ? sceneOnBattlerFrontIdleRest(view.target).x2 : 1) : 0),
       view.target.geometry.spriteCorner.y,
     );
+    const smokescreenAttackerRest = liveOpponentAttackerRest(liveField, view.attacker);
     const drawKoffing = () => drawSpriteSheet(
       fb,
       koffing.tileset,
       koffing.palette,
-      view.attacker.geometry.spriteCorner.x,
-      view.attacker.geometry.spriteCorner.y,
+      view.attacker.geometry.spriteCorner.x + smokescreenAttackerRest.x2,
+      view.attacker.geometry.spriteCorner.y + smokescreenAttackerRest.y2,
     );
     if (playerToOpponent) {
       drawOnix();
@@ -25200,12 +25202,13 @@ function renderSceneOn_SONIC_BOOM(fb: Uint8Array, state: SceneOnMovePresentation
       view.target.geometry.spriteCorner.y + targetBaseline.y2 + displayed.targetOffset.y2,
     );
     const nonObjTarget2 = fb.slice();
+    const sonicBoomAttackerRest = liveOpponentAttackerRest(liveField, view.attacker);
     const drawMagneton = () => drawSpriteSheet(
       fb,
       magneton.tileset,
       magneton.palette,
-      view.attacker.geometry.spriteCorner.x,
-      view.attacker.geometry.spriteCorner.y,
+      view.attacker.geometry.spriteCorner.x + sonicBoomAttackerRest.x2,
+      view.attacker.geometry.spriteCorner.y + sonicBoomAttackerRest.y2,
     );
     if (opponentToPlayer) drawMagneton();
     const sortedEffects = displayed.sprites.slice().sort(
@@ -31762,6 +31765,7 @@ function renderSceneOn_HAZE(fb: Uint8Array, state: SceneOnMovePresentationState,
     const onixIdle = playerToOpponent
       ? sceneOnBattlerFrontIdleRest(view.target)
       : { x2: 0, y2: 0 };
+    const hazeAttackerRest = liveOpponentAttackerRest(liveField, view.attacker);
     drawTileBg(fb, battleBg.static.tileset, battleBg.static.tilemap, battleBg.palette);
     // Elevated enemy shadows observe the active-script flag one display
     // after the pointer enters this move-owned window.
@@ -31786,8 +31790,8 @@ function renderSceneOn_HAZE(fb: Uint8Array, state: SceneOnMovePresentationState,
     const playerPalette = playerToOpponent ? koffingPalette : onixPalette;
     drawSpriteSheet(
       fb, opponent.tileset, opponentPalette,
-      playerToOpponent ? view.target.geometry.spriteCorner.x + onixIdle.x2 : view.attacker.geometry.spriteCorner.x,
-      playerToOpponent ? view.target.geometry.spriteCorner.y + onixIdle.y2 : view.attacker.geometry.spriteCorner.y,
+      playerToOpponent ? view.target.geometry.spriteCorner.x + onixIdle.x2 : view.attacker.geometry.spriteCorner.x + hazeAttackerRest.x2,
+      playerToOpponent ? view.target.geometry.spriteCorner.y + onixIdle.y2 : view.attacker.geometry.spriteCorner.y + hazeAttackerRest.y2,
     );
     drawSpriteSheet(
       fb, player.tileset, playerPalette,
@@ -35750,10 +35754,11 @@ function renderSceneOn_GLARE(fb: Uint8Array, state: SceneOnMovePresentationState
         fb, art.tileset, art.palette, corner.x + offsetX, corner.y,
       ),
     });
+    const glareRest = liveOpponentAttackerRest(liveField, view.attacker);
     battler(
       view.attacker.geometry.side,
       dunsparce,
-      view.attacker.geometry.spriteCorner,
+      { x: view.attacker.geometry.spriteCorner.x + glareRest.x2, y: view.attacker.geometry.spriteCorner.y + glareRest.y2 },
       0,
       playerToOpponent ? 6 : 8,
     );
@@ -39482,6 +39487,7 @@ function renderSceneOn_RAPID_SPIN(fb: Uint8Array, state: SceneOnMovePresentation
     const drawAttacker = (): void => {
       if (displayed.monbg.active) {
         const monbgInput = rapidState.config.animationInputs.monbg;
+        const monbgRest = view.attacker.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(view.attacker) : { x2: 0, y2: 0 };
         // Scanline DMA reads the task's currently generated bank on the same
         // row once enabled (ages 11..125); this is distinct from the ordinary
         // predecessor OAM/matrix/palette transfer.
@@ -39492,7 +39498,7 @@ function renderSceneOn_RAPID_SPIN(fb: Uint8Array, state: SceneOnMovePresentation
         drawDragonDanceMonBg(
           fb,
           { tileset: tilesFor(attackerArt, view.attacker.geometry.side), palette: attackerArt.palette },
-          { x: monbgInput.spriteX - 32, y: monbgInput.spriteY - 32 },
+          { x: monbgInput.spriteX - 32 + monbgRest.x2, y: monbgInput.spriteY - 32 + monbgRest.y2 },
           scanlineHofs,
           monbgInput.bgX,
         );
@@ -39601,8 +39607,9 @@ function renderSceneOn_DRAGON_DANCE(fb: Uint8Array, state: SceneOnMovePresentati
     };
     const drawAttacker = () => {
       if (view.monbgActive) {
+        const monbgRest = liveOpponentAttackerRest(liveField, view.attacker);
         drawDragonDanceMonBg(
-          fb, attackerArt, view.attacker.geometry.spriteCorner,
+          fb, attackerArt, { x: view.attacker.geometry.spriteCorner.x + monbgRest.x2, y: view.attacker.geometry.spriteCorner.y + monbgRest.y2 },
           view.scanlineHofs, view.attacker.geometry.side === "player" ? -40 : -144,
         );
       } else drawBattler(view.attacker, attackerArt);
@@ -44820,6 +44827,7 @@ function renderSceneOn_IRON_DEFENSE(fb: Uint8Array, state: SceneOnMovePresentati
       battleBg.static.tilemap,
       bgPalette,
     );
+    const ironDefenseRest = liveOpponentAttackerRest(liveField, view.attacker);
     drawSpriteSheet(
       fb,
       targetSprite.tileset,
@@ -44833,14 +44841,14 @@ function renderSceneOn_IRON_DEFENSE(fb: Uint8Array, state: SceneOnMovePresentati
       state.age >= 2 && displayed.metallic.attackerGrayscale
         ? grayscalePalette(attackerSprite.palette)
         : attackerSprite.palette,
-      view.attacker.geometry.spriteCorner.x,
-      view.attacker.geometry.spriteCorner.y,
+      view.attacker.geometry.spriteCorner.x + ironDefenseRest.x2,
+      view.attacker.geometry.spriteCorner.y + ironDefenseRest.y2,
     );
     if (state.age >= 2 && displayed.metallic.metalBgLoaded) {
       drawMetallicShineMasked(
         fb,
         attackerSprite,
-        view.attacker.geometry.spriteCorner,
+        { x: view.attacker.geometry.spriteCorner.x + ironDefenseRest.x2, y: view.attacker.geometry.spriteCorner.y + ironDefenseRest.y2 },
         displayed.metallic.bg1X,
         displayed.metallic.bg1Y,
       );
@@ -45200,18 +45208,20 @@ function renderSceneOn_ACID_ARMOR(fb: Uint8Array, state: SceneOnMovePresentation
       ? sceneOnBattlerFrontIdleRest(view.target)
       : { x2: 0, y2: 0 };
     drawTileBg(fb, battleBg.static.tileset, battleBg.static.tilemap, battleBg.palette);
+    const acidArmorRest = liveOpponentAttackerRest(liveField, view.attacker);
+    const acidArmorCorner = { x: view.attacker.geometry.spriteCorner.x + acidArmorRest.x2, y: view.attacker.geometry.spriteCorner.y + acidArmorRest.y2 };
     const drawAttacker = (): void => {
       if (view.monbgActive) {
         drawAcidArmorMonBg(
-          fb, attackerSprite, view.attacker.geometry.spriteCorner,
+          fb, attackerSprite, acidArmorCorner,
           view.scanlines, playerToOpponent ? -40 : -144,
           playerToOpponent ? -60 : -20, view.eva, view.evb,
         );
       } else {
         drawSpriteSheet(
           fb, attackerSprite.tileset, attackerSprite.palette,
-          view.attacker.geometry.spriteCorner.x,
-          view.attacker.geometry.spriteCorner.y,
+          acidArmorCorner.x,
+          acidArmorCorner.y,
         );
       }
     };
