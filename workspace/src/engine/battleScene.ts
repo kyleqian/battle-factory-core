@@ -16752,10 +16752,9 @@ function renderSceneOn_ROCK_BLAST(fb: Uint8Array, state: SceneOnMovePresentation
 }
 
 // rqa2: an opponent attacker that no body moves sits at its species front-idle rest (ONIX / RATTATA x2 +1) in the live field.
-function liveOpponentAttackerRest(
-  liveField: boolean,
-  battler: Readonly<{ species: string; geometry: Readonly<{ side: string }>; liveIdleRest?: Readonly<{ x2: number; y2: number }> }>,
-): Readonly<{ x2: number; y2: number }> {
+interface LiveRestOffset { x2: number; y2: number }
+interface LiveRestBattler { species: string; geometry: { side: string }; liveIdleRest?: LiveRestOffset }
+function liveOpponentAttackerRest(liveField: boolean, battler: LiveRestBattler): LiveRestOffset {
   return liveField && battler.geometry.side === "opponent" ? sceneOnBattlerFrontIdleRest(battler) : { x2: 0, y2: 0 };
 }
 
