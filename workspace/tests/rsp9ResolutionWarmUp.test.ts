@@ -60,7 +60,7 @@ describe("rsp9 idle scratch battle", () => {
   for (const scene of ["on", "off"] as const) {
     it(`Scene ${scene}: a session with the warm-up run mid-draft equals the cold session, frame by frame`, async () => {
       const seed = 3;
-      const frames = Number(process.env.RSP9_FRAMES ?? 2600);
+      const frames = Number(process.env.RSP9_FRAMES ?? 4500);
       const cold = await play(scene, seed, frames, null);
       const warm = await play(scene, seed, frames, 120);
       console.log(scene, "firstBattle", cold.firstBattleFrame, "firstResolution", cold.firstResolutionFrame, "end", cold.endFrame, "errors", cold.errors, warm.errors);
