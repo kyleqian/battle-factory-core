@@ -1072,3 +1072,18 @@ In order:
 5. **Filler:** `carry/mtr4-fx1`, then the Metronome-only moves still without an adapter.
 
 Not this week: Open Level in the round hunt (Kyle has not decided to show Open Level).
+
+## From the Mac, 2026-12-14 (top layer): the confusion sound on Kyle's iPhone
+
+Kyle (2026-12-14): "the confusion chick sound effect seemed off in one of my recent battles". He plays on his iPhone 15
+(Safari, Scene ON). His recent games are in `.integration/evidence/live-traces/20261214-kyle-iphone/` (admin-API traces,
+player id left out, `manifest.json`): `ee79763f…` is the one with battles (build `eb-8706033257631e29` = core `9ab012e8a`,
+55,013 frames, 3 wins). Do as one step of the run, before sound-corpus work:
+1. Run the frame catcher (`tools/frame-catcher/run.sh`, `GAME=` an export of `9ab012e8a`) over `ee79763f…`; list every
+   confusion moment (the confused head and its birds animation, "snapped out of confusion", a self-hit, Confuse Ray /
+   Supersonic / Swagger / Flatter / Teeter Dance and secondary confusion) with the ROM vs engine sound rows (id, pan, frame).
+2. Any engine difference in those rows: fix it like any sound step (ROM lab, a test that fails without it).
+3. If they all match the ROM, the difference is in what the browser plays, not in the game's sound events: check that
+   SE's recording (`dist-lib/audio`, its length / pitch / pan against the ROM's channel output) and how the player schedules
+   it on Safari (two SEs at once, a cut-off by the next SE), and say what you found in PROGRESS for the top layer.
+Keep this section until it is answered, then fold it into PROGRESS.
