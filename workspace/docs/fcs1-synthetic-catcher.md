@@ -841,3 +841,75 @@ Counted from the `.lines.txt` and the classified turns (`classes.py`, `turns9.py
 - `.integration/evidence/fcs9/`: `traces/` (18 traces, json + lines.txt), `catcher/` (12 runs) and `catcher2/` (6 runs; reports, summary.md, per trace gameplay.json / findings.json / timelines), `scan/` (A..H), `cand/` (49 candidate traces for the text grep), `game/` (the pinned export), `mt/` (scratch `scanLines.mjs` with the feature columns),
   `run1.log`, `run2.log`, helpers (`classes.py`, `turns9.py`, `tickgaps9.py`, `table9.py`, `doctable.md`), `turns-*.txt`, `ticks-*.txt`; not committed.
 - Step times: 19:37-20:52 UTC (fcs9); the workspace's `.integration` was a symlink to the main tree's, removed before finishing.
+
+# fcs10: the same check after rhd3 / tbd8 (Poison Fang vs Poison / Steel, the three tbd8 timing rules, the Rattata / Onix front-idle rest), 2026-12-16
+
+Tenth gameplay check on fresh synthetic games. Since fcs9 master gained rhd3 (Poison Fang's Toxic secondary on a Poison / Steel target sets MOVE_RESULT_DOESNT_AFFECT_FOE, so the target's Poison Point skips its Random()%3), the tbd8 timing rules (a Speed Boost print behind its own battler's sandstorm / hail tick comes 153 rows after the weather hit animation;
+a turn ending on a Speed Boost print after Splash / a charge head hands over 5 (OFF) / 6 (ON) rows sooner; a turn ending on the Ingrain heal bar hands over 3 (OFF) / 2 (ON) rows sooner) and the presentation change that drops the opponent RATTATA / ONIX Quick Attack / Aerial Ace front-idle rest. Battle length moves the post-battle VBlank RNG, so a length error would show as an RNG difference at the next battle's later menus. Question: does the ROM still agree at every action menu? No `src/` change, no tool change (the scan columns are a scratch copy).
+
+- Engine under test: **6f4c01035** (`git archive 6f4c01035 workspace/src workspace/tools/soak workspace/tools/compare workspace/package.json workspace/tsconfig.json` to `.integration/evidence/fcs10/game`, `GAME=.../game/workspace`, `node_modules` linked). ROM: pokeemerald 83df84e40 via mGBA.
+- Run: `GAME=... JOBS=2 KEEP=0 nice -n 10 tools/frame-catcher/run.sh .integration/evidence/fcs10/catcher{,2,3} TRACE...` (6 + 4 + 6 traces; `run1.log` .. `run3.log`).
+- **Menus compared are the same as fcs6 .. fcs9**: at every battle action menu both parties (incl. bench), moves, PP, items, status, stat stages and RNG at the turn's start (the driver sets gRngValue at a battle's first turn).
+- **Seeds**: `--scan-only` over about 1,100 seeds (OFF / ON; ws / full / cf; streaks 0 / 14 / 28; Open Level included) with a scratch `scanLines.mjs` = fcs9's columns plus `weather=` (sandstorm / hail setters), `pfang=`, `ppoint=` and `quick=`; the scan cannot say which mons are played, so candidate traces were made (seconds each) and their `.lines.txt` grepped for the rule shapes (`shapes.py`: a Speed Boost line right behind the battler's own sandstorm / hail tick, a charge head + Speed Boost, an Ingrain heal after a print).
+  **Not producible**: Poison Fang vs a Poison / Steel Poison Point holder (Zubat idx 25, Mightyena_1 202, Arbok_1 217 carry Poison Fang, but in no scanned seed did one meet a Poison / Steel Poison Point target on the field), Splash + Speed Boost, and an opponent Rattata / Onix Quick Attack / Aerial Ace (Scene ON). So **rhd3, the Splash rule and the Rattata / Onix presentation change were not exercised**; only Poison Point in general was (6 holders ticked, Roselia / others; no gameplay difference).
+  The Ingrain traces are Lileep / Vileplume foes (OFF 3 traces and ON 3), the Speed Boost under weather traces have a player's Yanma under the foe's sandstorm (Magcargo) / hail (Sealeo, Delibird).
+
+## Traces and verdicts
+
+| Trace | Seed | Scene | Policy | Streak | Outcomes | Frames (ours / ROM) | Menus compared (RNG + driver-set) | Menus followed | Gameplay verdict | Sound diffs | Why chosen |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| t18107-off-winning-swap-s0-5b | 18107 | off | ws | 0 | w w l | 49,685 / 52,116 | 131 (127+4) | 252 | identical | 0 | OFF Ingrain: 9 heals after a print, 4 after a failed Ingrain, a faint replacement under it (tbd7) |
+| t18137-off-winning-swap-s0-5b | 18137 | off | ws | 0 | w l | 36,398 / 37,566 | 69 (65+4) | 148 | identical | 0 | OFF Ingrain: 13 + 7 heals, a poison tick + heal (tbd7b), a faint replacement |
+| t18333-off-winning-swap-s0-5b | 18333 | off | ws | 0 | w l | 26,433 / 27,412 | 52 (47+5) | 118 | identical | 0 | OFF Ingrain: 12 + 6 heals, 2 faint replacements |
+| t18450-on-winning-swap-s0-5b | 18450 | on | ws | 0 | w w w w w | 88,853 / 92,221 | 155 (144+11) | 333 | identical | 0 | ON: player Yanma Speed Boost under the foe's hail, 5 weather-tick > Speed Boost turns (tbd8), 27 other Speed Boost ticks |
+| t18452-on-winning-swap-s0-5b | 18452 | on | ws | 0 | w w w l | 52,547 / 54,216 | 78 (71+7) | 194 | identical | 0 | ON: Yanma under hail (7 weather-tick > Speed Boost), Poison Point holders (3), a hail from both battlers |
+| t18386-off-winning-swap-s0-5b | 18386 | off | ws | 0 | w w w w w | 55,404 / 57,896 | 125 (113+12) | 259 | identical | 0 | OFF: Speed Boost ticks (10), no weather |
+| t18421-on-winning-swap-s0-5b | 18421 | on | ws | 0 | w w w w w | 82,325 / 85,082 | 154 (145+9) | 309 | identical | 0 | ON Ingrain: foe Lileep, 10 + 4 heals (the ON -2 rows rule), a faint replacement |
+| t18786-on-winning-swap-s14-5b | 18786 | on | ws | 14 | w w w w w | 79,596 / 82,194 | 124 (112+12) | 257 | identical | 0 | ON s14: Speed Boost, long game |
+| t19101-off-winning-swap-s0-5b | 19101 | off | ws | 0 | w w w w w | 74,303 / 78,347 | 167 (154+13) | 349 | identical | 0 | OFF Ingrain: 10 + 6 heals, Poison Point (2), a faint replacement |
+| t19108-off-winning-swap-s0-5b | 19108 | off | ws | 0 | w w w w w | 67,175 / 70,607 | 132 (123+9) | 285 | identical | 0 | OFF: Yanma under the foe Magcargo's sandstorm, 4 weather-tick > Speed Boost turns (tbd8), 26 other ticks |
+| t18138-off-winning-swap-s0-5b | 18138 | off | ws | 0 | w w w w w | 43,333 / 44,540 | 75 (67+8) | 159 | identical | 0 | OFF: charge head + Speed Boost (Dive foe Luvdisc, sbs2 / tbd8 head rule), confusion |
+| t18450-on-full-s0-5b | 18450 | on | full | 0 | w l | 46,425 / 47,898 | 69 (67+2) | 190 | identical | 0 | ON full: hail + Speed Boost (3) and an Ingrain heal |
+| t18452-on-coverage-fight-s0-5b | 18452 | on | cf | 0 | w w l | 78,631 / 80,915 | 139 (136+3) | 278 | identical | 0 | ON cf: same seed as the ws game, a different battle path |
+| t18728-on-winning-swap-s14-5b | 18728 | on | ws | 14 | w w w l | 48,726 / 50,331 | 54 (46+8) | 134 | identical | 0 | ON s14: foe Ninjask, charge head > Speed Boost (3) |
+| t19108-off-full-s0-5b | 19108 | off | full | 0 | w l | 43,229 / 44,922 | 70 (68+2) | 269 | identical | 0 | OFF full: Speed Boost (11) |
+| t19165-on-winning-swap-s28-5b | 19165 | on | ws | 28 | w w w w w | 66,156 / 68,149 | 79 (66+13) | 194 | identical | 0 | ON s28: foe Vileplume Ingrain (4 heals after a print), poison + heal (2), a faint replacement |
+
+Totals: **16 traces (OFF 8, ON 8; ws 13, full 2, cf 1; streak 0: 13, 14: 2, 28: 1), 62 battles (54 won, 8 lost), 1,673 action menus identical** (RNG compared at 1,551, set by the driver at 122), 3,728 menus followed to the end, no ROM desync, no driver stop, no unplanned menu, **0 sound differences in 16 runs**.
+Messages (textCompare): only the README's known noise (trainer speeches, the next battle's intro, the cut last turn).
+
+## What the 16 games played
+
+From the `.lines.txt` and the classified turns (`turns10.py`: the stretch's d = ROM length minus ours, SE count, first-SE gap, last SE gap, tail from the last matched SE). Ours / ROM SE counts are equal in every stretch listed.
+
+| Rule shape | Traces | d (ROM - ours) | SE gaps | Tail |
+|---|---|---|---|---|
+| tbd8, Speed Boost behind its own battler's weather tick (single tick; 19 turns: OFF sandstorm 4, ON hail 15) | t19108 st123 / st125 / st127 / st131 (OFF); t18450 st277 / st279 / st283, t18452 st89 / st91 / st107, t18450-full (ON) | -1 .. -6 | first -1..+3, last gap -1..+3 (the weather-hit SE -> stat SE: **exact to 1 frame**) | -4 .. -6 (the known Speed Boost tail, ours holds ~5 frames longer) |
+| Speed Boost behind both battlers' hail ticks (ON, 2) | t18452 st93 / st99 | +30 / +21 | **last gap +24 on the stat SE** (below) | +6 / -3 |
+| Charge head > Speed Boost (sbs2 / tbd8 head rule; 5) | t18138 st145 / st147 (OFF), t18728 st83 / st85 (ON), 1 more in t18728 | OFF +17 / +1, ON +60 / -5 | OFF st147 gap 0, ON st85 last gap -2; st145 last gap +18 (confusion + charge, known), st83 +13 (below) | +1 / -1 / -3 |
+| Ingrain heal after a print, ON (t18421, t19165, t18450-full; about 30 turns) | as listed | -1 .. +9 | the heal is the last event: tails **-1 in all**, d 0..+5 in 24 of 26, +9 / +9 from confusion SE gaps | **-1** (fcs9: -3; the tbd8 ON -2 rows) |
+| Ingrain heal after a failed move, ON (about 10) | t18421, t19165 | 0 .. +5 | | -1 |
+| Ingrain heal after a print, OFF (t18107, t18137, t18333, t19101; 44 turns) | as listed | -3 .. +16 | SE rows identical | -1..-3 in about half; **+7 .. +16 in the rest** (below) |
+| tbd7 faint + replacement + heal | t18107, t18137, t18333 (x2), t18421, t19101, t19165 | -2 .. | | -3 as in fcs9 |
+
+## Findings
+
+- **Gameplay: no difference.** 16 / 16 traces identical at every one of 1,673 action menus; the RNG is the ROM's at every later non-first menu (1,551 compared), including after the games with 30 weather-tick > Speed Boost turns, charge heads, OFF / ON Ingrain heal chains and Poison Point holders. No desync, no driver stop, no sound difference.
+- **tbd8: the Speed Boost behind a single weather tick is exact.** The weather-hit SE -> stat SE gap is within -1..+3 frames in all 19 turns (OFF 4, ON 15), i.e. the 153-row rule holds in both scenes; the stretch tails (-4..-6) are the known Speed Boost tail, nothing new.
+- **tbd8 Ingrain: ON exact.** ON heal-after-a-print and after-a-fail turns end with tail -1 in all of about 40 stretches (the fcs9 tail was -3; the 2 rows came off). 
+- **Open presentation gaps (no press, no RNG; localized, none fixed, no `src/` change):**
+  1. *OFF Ingrain heal after a damaging foe move, ROM +7 .. +16 tail* (the fcs9 "OFF Ingrain tails (+6..13)" shape is still there, neither fixed nor worse by tbd8's OFF -3 rows). t18333 st65 / st67 / st75 (d +12 / +2 / +16) and t18107 st185 / st217 (+9 / +11): ENG and ROM have the same SE offsets in every stretch (`rows10.py`), so the delay is a hold after the last SE; it does not follow the heal bar's pixels / damage dealt in a way I could read from the rows (not correlated). The ROM holds the heal print longer after a damaging foe move (Acid / Ancientpower / Psybeam) than after a status move.
+  2. *ON, Speed Boost behind BOTH battlers' hail ticks, ROM +24 on the stat SE* (new, t18452 b3 st93 and st99: "Hail continues to fall. | YANMA is pelted by HAIL! | Foe WAILMER is pelted by HAIL! | YANMA's SPEED BOOST raised its SPEED!"; the SE rows: weather-hit SEs match, SE_M_STAT_INCREASE comes +24 later in the ROM; stretch d +30 / +21). The tbd8 rule covers a single tick (st89 / st91, the foe not hit, exact); the second battler's tick adds a hold in the ROM that ours lacks. Same family as fcs9's "ON Speed Boost behind a sandstorm tick +23..+26".
+  3. *Charge head + confusion* (t18138 st145 OFF +17, last gap +18, known fcs8 class), *charge + Speed Boost ON* (t18728 st83, d +60 tail +47, last gap +13: a KO / send-out in the same stretch, partly the known KO class).
+  4. *KO stretches through another press* (+60 / +312, t18450 st281, t18452 st101): the known KO / press-through classes; the swap-screen fades.
+  5. *Sound rows around the changed ticks*: weather-hit SE -> SE_M_STAT_INCREASE -1..+3 (OFF sandstorm st123 first 2 / last 1, st125 0 / -1, st127 0 / -1, st131 0 / -1; ON hail st89 3 / 3, st91 0 / 0, st283 1 / 1, st107 1 / 1, st277 -1 / -1, st279 -1 / -1); Ingrain heal turns (SE_M_ABSORB / bar) ON rows within -1..+6 (t18421 st241 last gap +10, st251 +6, st247 +5: confusion hurt-itself SEs), OFF rows 0..+1 with the +7..+16 tail after the last SE.
+- **Sound differences: 0 in 16 runs.** Sound gaps: 91.7 % within 1 frame overall (the table's per-run column).
+- **Not covered**: rhd3 (no Poison Fang user on the field against a Poison / Steel Poison Point holder in any of ~1,100 scanned seeds), the Splash + Speed Boost rule, the opponent Rattata / Onix Quick Attack / Aerial Ace rest in Scene ON (none appeared), Skull Bash (undealable, fcs9), rule turns in battles beyond 5.
+
+PAPERCUT: the `--scan-only` columns are still a scratch copy outside the repo; no scan column could say whether a Poison Fang mon meets a Poison / Steel Poison Point holder, so rhd3 coverage needs a matchup-aware seed search or a hand-built trace.
+
+## Evidence (fcs10)
+
+- `.integration/evidence/fcs10/`: `traces/` (16 traces, json + lines.txt), `catcher/`, `catcher2/`, `catcher3/` (reports, summary.md, per trace gameplay.json / findings.json / timelines), `scan/`, `cand/`..`cand4/` (candidate traces for the text grep), `game/` (the pinned export), `mt/` (scratch `scanLines.mjs` with the weather / pfang / ppoint / quick columns),
+  `run1.log`, `run2.log`, `run3.log`, helpers (`classes.py`, `turns10.py`, `tickgaps10.py`, `rows10.py`, `ingbar.py`, `shapes.py`, `table10.py`, `table10.txt`); not committed.
+- Step times: 15:40-17:15 UTC (fcs10); the workspace's `.integration` was a symlink to the main tree's, removed before finishing.
