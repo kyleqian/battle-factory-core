@@ -8,6 +8,27 @@ report `PAPERCUT: <what>, ~<minutes lost>` in their final message.
 Delete an entry when its underlying friction is fixed; git preserves its
 history.
 
+## Worker / supervisor friction, 2026-12-15 run
+
+- **`npx vitest run $(...)` with an empty expansion or a bare `tests/` filter runs the whole suite** (tbd7, ~18 min). FIXED 2026-12-15 by tlp8:
+  `bash tools/test/vt.sh FILE...` refuses an empty list / a directory (AGENTS.md Tests). Hits: 1.
+- **`labCompare.sh` hid the engine run's stderr** (sbs1, sbs2): FIXED by tlp8 (`--engine-stderr` / `LABCOMPARE_ENGINE_STDERR=1`). **`--match-damage` NOSEED with
+  contact-ability procs** (tbd5, tbd7b): tlp8 found no engine difference (a search-width miss: `--max-seed 255`); `--match-procs` now picks the closest
+  hp-matching seed. A status proc that changes no hp is still invisible to the ROM probe rows. Hits: 2.
+- **Frame-catcher seed hunting needs scratch scripts:** `--scan-only` had no Ingrain / Leftovers / Earthquake / Dive / Rest + Chesto columns (FIXED by tlp8)
+  and still reports parties, not the turn shapes that get played (fcs9 made 49 candidate traces and grepped their `.lines.txt`); `KEEP=0` drops the
+  pictures; run.sh now prints per-trace verdicts (tlp8). Hits: 3 (fcs7, fcs8, fcs9).
+- **A worker that stops at its cap leaves score9 cells DEAD and importer sets half run** (tbd7: T2C ON DEAD, 18 / 39 batches): the supervisor re-ran
+  `score9.sh NAME both --tree <worktree>` (resumes) and the importer loop in the worktree. `importers.sh --budget 400` overshoots (a 408-425 s batch), so
+  a 590 s `timeout` wrapper kills it mid-batch (exit 124; finished batches are kept). Hits: 3 (tbd7, rsp3, rsp4).
+- **A tools-only merge left `npm run typecheck` red** (pft2's `frameTimeStats.mjs` had no declaration: TS7016; rsp4 fixed it): typecheck every merge that adds
+  a test. Hits: 1.
+- **`compare:differential` refuses `--base` equal to HEAD**, so "prove before committing" briefs must say "commit, prove, revert on red" (rsp1). Hits: 1.
+- **Small (one hit each):** `soundRecorder.py` redirects fd 1 (use `sr.say()`), one `Recorder` per process (rc 139), recordings depend on batch order and
+  the RTC pin (arc1); `add-audio-recordings.ts` had no Ogg-only mode (arc1 added `--no-aac`); `frameTime.mjs --report` shows only the top 10 states
+  (rsp4); a lab generator cannot be `exec`ed (`__file__`, sbs2); lab `--match-damage` seeds go stale after a timing edit (sbs3); a worktree's
+  `.integration` symlink shows as untracked (`.gitignore` has the directory form only; pft2).
+
 ## Worker / supervisor friction, 2026-12-14 run
 
 - **Workers still stop their turn "waiting for the completion notice"** when the harness moves a long call (~600 s) to the background (rhd2 at importer
