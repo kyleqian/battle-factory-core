@@ -1,5 +1,7 @@
 // Frame catcher: what a made game's battle text (makeTrace.mjs's .lines.txt lines) shows, for makeTrace.mjs --scan-only (tlp6).
 // The win kinds mirror winPress.py's win_kind (the text of the resolution before the battle's "ended (won)").
+import { readFileSync } from "node:fs";
+
 const EOT = /(poison|sapped|buffeted|pelted|hail|burn)[^|]*\| Foe [^|]* fainted! \| Player defeated/;
 const FS = /(FUTURE SIGHT attack|DOOM DESIRE attack)[^|]*\| Foe [^|]* fainted! \| Player defeated/;
 
@@ -29,9 +31,24 @@ export function scanLines(lines) {
 // users (a move in a mon's four moves) and Rest + Chesto Berry (one mon with both).
 const MOVE_EARTHQUAKE = 89, MOVE_SKY_ATTACK = 143, MOVE_REST = 156, MOVE_INGRAIN = 275, MOVE_DIVE = 291;
 
+// tlp9: the columns fcs9 / fcs10 kept in scratch copies, appended after `battles=`. poison: Toxic / PoisonPowder / Poison Gas; skull: Skull Bash;
+// charge: a two-turn move (Dig, Fly, SolarBeam, Skull Bash, Sky Attack, Dive); weather: Sandstorm / Hail or a Sand Stream holder;
+// speedBoost: a Speed Boost holder; matchup: a Poison Fang (305) user in one party against a Poison- or Steel-type Poison Point holder in the other
+// (the value names the Poison Fang user's side; the types come from src/data/gen/species-types.json).
+const POISON_STATUS_MOVES = [92, 77, 139], MOVE_SKULL_BASH = 130, CHARGE_MOVES = [91, 19, 291, 76, 130, 143], WEATHER_MOVES = [201, 258], MOVE_POISON_FANG = 305;
+const SPECIES_TYPES = new Map(
+  JSON.parse(readFileSync(new URL("../../src/data/gen/species-types.json", import.meta.url), "utf8")).species.map((s) => [s.name, s.types]),
+);
+
 export function newHeldItems() {
-  return { kingsRock: new Set(), shellBell: new Set(), leftovers: new Set(), ingrain: new Set(), earthquake: new Set(), diveSky: new Set(), restChesto: new Set() };
+  return {
+    kingsRock: new Set(), shellBell: new Set(), leftovers: new Set(), ingrain: new Set(), earthquake: new Set(), diveSky: new Set(), restChesto: new Set(),
+    speedBoost: new Set(), poison: new Set(), skull: new Set(), charge: new Set(), weather: new Set(), matchup: new Set(),
+  };
 }
+
+const hasPoisonFang = (m) => (m?.moves ?? []).includes(MOVE_POISON_FANG);
+const isPoisonPointTarget = (m) => m?.abilityName === "ABILITY_POISON_POINT" && (SPECIES_TYPES.get(m?.speciesName) ?? []).some((t) => t === "TYPE_POISON" || t === "TYPE_STEEL");
 
 export function noteHeldItems(held, playerParty, foeParty) {
   for (const [side, party] of [["player", playerParty], ["foe", foeParty]]) {
@@ -44,8 +61,15 @@ export function noteHeldItems(held, playerParty, foeParty) {
       if (moves.includes(MOVE_EARTHQUAKE)) held.earthquake.add(side);
       if (moves.includes(MOVE_DIVE) || moves.includes(MOVE_SKY_ATTACK)) held.diveSky.add(side);
       if (m?.itemName === "ITEM_CHESTO_BERRY" && moves.includes(MOVE_REST)) held.restChesto.add(side);
+      if (m?.abilityName === "ABILITY_SPEED_BOOST") held.speedBoost.add(side);
+      if (moves.some((x) => POISON_STATUS_MOVES.includes(x))) held.poison.add(side);
+      if (moves.includes(MOVE_SKULL_BASH)) held.skull.add(side);
+      if (moves.some((x) => CHARGE_MOVES.includes(x))) held.charge.add(side);
+      if (moves.some((x) => WEATHER_MOVES.includes(x)) || m?.abilityName === "ABILITY_SAND_STREAM") held.weather.add(side);
     }
   }
+  if ((playerParty ?? []).some(hasPoisonFang) && (foeParty ?? []).some(isPoisonPointTarget)) held.matchup.add("player");
+  if ((foeParty ?? []).some(hasPoisonFang) && (playerParty ?? []).some(isPoisonPointTarget)) held.matchup.add("foe");
 }
 
 const sides = (set) => (set.size === 2 ? "both" : set.size === 1 ? [...set][0] : "no");
@@ -53,5 +77,5 @@ const sides = (set) => (set.size === 2 ? "both" : set.size === 1 ? [...set][0] :
 export function scanLine(seed, lines, frames, battles, held = newHeldItems()) {
   const r = scanLines(lines);
   const yn = (b) => (b ? "yes" : "no");
-  return `seed ${seed}: metronome=${yn(r.metronome)} futureSightHit=${yn(r.futureSightHit)} futureSightWin=${yn(r.futureSightWin)} eotWin=${yn(r.eotWin)} trapEff=${yn(r.trapEff)} kingsRock=${sides(held.kingsRock)} shellBell=${sides(held.shellBell)} leftovers=${sides(held.leftovers)} ingrain=${sides(held.ingrain)} earthquake=${sides(held.earthquake)} diveSky=${sides(held.diveSky)} restChesto=${sides(held.restChesto)} frames=${frames} battles=${battles}`;
+  return `seed ${seed}: metronome=${yn(r.metronome)} futureSightHit=${yn(r.futureSightHit)} futureSightWin=${yn(r.futureSightWin)} eotWin=${yn(r.eotWin)} trapEff=${yn(r.trapEff)} kingsRock=${sides(held.kingsRock)} shellBell=${sides(held.shellBell)} leftovers=${sides(held.leftovers)} ingrain=${sides(held.ingrain)} earthquake=${sides(held.earthquake)} diveSky=${sides(held.diveSky)} restChesto=${sides(held.restChesto)} frames=${frames} battles=${battles} speedBoost=${sides(held.speedBoost)} poison=${sides(held.poison)} skull=${sides(held.skull)} charge=${sides(held.charge)} weather=${sides(held.weather)} matchup=${sides(held.matchup)}`;
 }
