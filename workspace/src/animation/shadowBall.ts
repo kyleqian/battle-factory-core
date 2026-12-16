@@ -47,19 +47,21 @@ export function shadowBallSpriteAtAge(
   const localAge = age - SHADOW_BALL_SPRITE_FIRST_AGE;
   if (localAge < 0 || localAge >= SHADOW_BALL_SPRITE_CALLBACKS) return null;
   const { attackerCenter: attacker, targetCenter: target } = geometry;
+  // data[6] = ((oldPos - attacker) << 4) / (arg0 << 1): the createsprite
+  // origin is the target pic coordinate and the 16 callbacks cover half of it.
+  const dx0 = truncDiv((target.x - attacker.x) << 4, 32);
+  const dy0 = truncDiv((target.y - attacker.y) << 4, 32);
   const midpoint = {
-    x: truncDiv(attacker.x + target.x, 2),
-    y: truncDiv(attacker.y + target.y, 2),
+    x: (attacker.x * 16 + dx0 * 16) >> 4,
+    y: (attacker.y * 16 + dy0 * 16) >> 4,
   };
   let phase: 0 | 1 | 2;
   let x: number;
   let y: number;
   if (localAge < 16) {
     phase = 0;
-    const dx = truncDiv((midpoint.x - attacker.x) << 4, 16);
-    const dy = truncDiv((midpoint.y - attacker.y) << 4, 16);
-    x = (attacker.x * 16 + dx * (localAge + 1)) >> 4;
-    y = (attacker.y * 16 + dy * (localAge + 1)) >> 4;
+    x = (attacker.x * 16 + dx0 * (localAge + 1)) >> 4;
+    y = (attacker.y * 16 + dy0 * (localAge + 1)) >> 4;
   } else if (localAge < 32) {
     phase = 1;
     x = midpoint.x;
