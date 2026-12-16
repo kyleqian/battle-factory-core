@@ -7483,6 +7483,31 @@ function speedBoostMissTurnEndTrim(
   if (request?.provenance?.sourceLabel !== "BattleScript_SpeedBoostActivates" || request.payload.kind !== "animation" || !speedBoostAfterMissHead(events, at - 1)) return 0;
   return sceneOn ? SPEED_BOOST_MISS_TURN_END_TRIM_ROWS_ON : SPEED_BOOST_MISS_TURN_END_TRIM_ROWS_OFF;
 }
+/**
+ * tbd8 (b) (ROM labs tbd8-pv-{splash,slow,foe,foeslow,dig,tackle}-s1-{on,off}: 2-frame A pulses, so the next turn starts the row the menu is ready; fcs9 "Speed Boost tick tail ours ~5 longer", t17516 OFF / t17226 ON): a turn that
+ * ends on the Speed Boost print after a Splash / a charge turn's first print (`BattleScriptFirstChargingTurn`: Dig / Dive / Fly ...) has its next action's first print 125 / 129 rows after the Speed Boost print (order-dependent) in both scenes;
+ * the generic 8-row turn-end handoff gave 130 / 134 (OFF, +5; the Dig charge +6) and 131 / 135 (ON, +6). A hit-ending turn (the Dig strike, the foe's Tackle) is within +1 .. +2 and keeps the generic rows.
+ */
+const SPEED_BOOST_PLAIN_TURN_END_TRIM_ROWS_ON = 6;
+const SPEED_BOOST_PLAIN_TURN_END_TRIM_ROWS_OFF = 5;
+const SPEED_BOOST_PLAIN_HEAD_LABELS: ReadonlySet<string> = new Set(["BattleScript_EffectSplash", "BattleScriptFirstChargingTurn"]);
+function speedBoostPlainTurnEndTrim(
+  commands: readonly BattleResolutionPresentationCommand[],
+  events: readonly BattleKernelSemanticEvent[],
+  sceneOn: boolean,
+): number {
+  const printed = commands[commands.length - 1];
+  if (printed?.type !== "message") return 0;
+  const at = events.findIndex((event) => event.sequence === printed.eventSequence);
+  if (events[at]?.provenance?.sourceLabel !== "BattleScript_SpeedBoostActivates" || events[at]!.payload.kind !== "message") return 0;
+  const request = events[at - 1];
+  if (request?.provenance?.sourceLabel !== "BattleScript_SpeedBoostActivates" || request.payload.kind !== "animation") return 0;
+  let first = at - 1;
+  while (first - 1 >= 0 && events[first - 1]!.payload.kind === "set-battler-sprite-visibility" && events[first - 1]!.provenance?.opcodeName === "B_SCR_OP_MOVEEND") first -= 1;
+  const head = events[first - 1];
+  if (head?.payload.kind !== "message" || !SPEED_BOOST_PLAIN_HEAD_LABELS.has(head.provenance?.sourceLabel ?? "")) return 0;
+  return sceneOn ? SPEED_BOOST_PLAIN_TURN_END_TRIM_ROWS_ON : SPEED_BOOST_PLAIN_TURN_END_TRIM_ROWS_OFF;
+}
 export function turnEndTimingAfterRelease(
   commands: readonly BattleResolutionPresentationCommand[], events: readonly BattleKernelSemanticEvent[],
 ): BattleTurnEndTiming {
@@ -11617,7 +11642,8 @@ export function projectBattleResolutionCommands(
     const lastHp = commands[commands.length - 1];
     const baseTurnEnd = lastHp?.type === "hp" && lastHp.timing === SHELL_BELL_HP_TIMING ? SHELL_BELL_TURN_END_TIMING
       : turnEndTimingAfterRelease(commands, events);
-    const speedBoostMissTrim = speedBoostMissTurnEndTrim(commands, events, (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0);
+    const sceneOnTurn = (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0;
+    const speedBoostMissTrim = speedBoostMissTurnEndTrim(commands, events, sceneOnTurn) || speedBoostPlainTurnEndTrim(commands, events, sceneOnTurn);
     commands.push(Object.freeze({
       type: "turn-end",
       timing: sceneOffMissTurnEnd(commands, events, beforeRules) ? Object.freeze({ minimumFrames: baseTurnEnd.minimumFrames + SCENE_OFF_MISS_TURN_END_ROWS })

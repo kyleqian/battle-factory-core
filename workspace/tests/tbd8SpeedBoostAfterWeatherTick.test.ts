@@ -63,3 +63,35 @@ describe("tbd8: Speed Boost print behind the battler's own sandstorm tick", () =
     expect(new Set(g)).toEqual(new Set([rows]));
   });
 });
+
+// tbd8 (b): the turn that ends on the Speed Boost print after a Splash / a charge turn's first print hands over to the next turn 5 (OFF) / 6 (ON) rows sooner than the generic 8-row turn end
+// (ROM labs tbd8-pv-* / tbd8-pu-*, 2- / 4-frame A pulses so the next turn starts the row the menu is ready: Speed Boost print -> the next turn's first print).
+function tails(name: string, scene: "on" | "off"): number[] {
+  const rows = messageStarts(name, scene, 1);
+  const out: number[] = [];
+  rows.forEach((row, i) => {
+    if (/Speed Boost/i.test(row.text) && i + 1 < rows.length && !/Speed Boost/i.test(rows[i + 1]!.text)) out.push(rows[i + 1]!.start - row.start);
+  });
+  return out;
+}
+
+describe("tbd8 (b): the Speed Boost print's turn-end handoff after a Splash / charge head", () => {
+  // [lab, scene, ROM gap per turn]: the engine's gap is the ROM's + 0 .. 2 (it was +5 / +6 and +6 on the Dig charge turn)
+  it.each([
+    ["tbd8-pv-splash-s1", "off", [125, 125, 125]],
+    ["tbd8-pv-slow-s1", "off", [125, 125, 125]],
+    ["tbd8-pv-foe-s1", "off", [129, 129, 129]],
+    ["tbd8-pu-splash-s1", "off", [129, 129, 129]],
+    ["tbd8-pu-dig-s1", "off", [128, 133, 128]],
+    ["tbd8-pv-splash-s1", "on", [125, 125]],
+    ["tbd8-pv-foeslow-s1", "on", [129, 129]],
+    ["tbd8-pu-dig-s1", "on", [128, 132]],
+  ] as const)("%s-%s: Speed Boost print -> next turn's first print", { timeout: 240_000 }, (name, scene, rom) => {
+    const gaps = tails(`${name}-${scene}`, scene).slice(0, rom.length);
+    expect(gaps.length).toBe(rom.length);
+    gaps.forEach((gap, i) => {
+      expect(gap - rom[i]!).toBeGreaterThanOrEqual(0);
+      expect(gap - rom[i]!).toBeLessThanOrEqual(2);
+    });
+  });
+});

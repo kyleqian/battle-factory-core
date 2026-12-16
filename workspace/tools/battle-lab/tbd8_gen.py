@@ -4,7 +4,7 @@ sd-*: the player's Yanma (Speed Boost; Sandstorm on turn 1, Splash after) vs a f
 import json, os, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from tbd7_gen import mon, RATTATA, SPLASH, FIGHT_SPLASH, A, RIGHT  # noqa: E402
+from tbd7_gen import mon, RATTATA, SPLASH, FIGHT_SPLASH, A, RIGHT, PULSES  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 YANMA, TYRANITAR, PUPITAR, SANDSLASH, DIG, SANDSTORM, SANDSTORM_MOVE = 193, 248, 247, 28, 91, 150, 201
@@ -21,6 +21,22 @@ LABS["sd-slow"] = ((YANMA, [SANDSTORM_MOVE, SPLASH], 25), (PUPITAR, [SPLASH], 50
 SD_TRACE_P = A(18) + A(1100) + A(18) + RIGHT + A(1100) + A(18) + A(1100) + A(18) + A(1100)
 LABS["sd-foe"] = ((PUPITAR, [SANDSTORM_MOVE, SPLASH], 50), (YANMA, [SPLASH], 50), SD_TRACE_P)
 LABS["sd-foeslow"] = ((PUPITAR, [SANDSTORM_MOVE, SPLASH], 50), (YANMA, [SPLASH], 25), SD_TRACE_P)
+# tbd8 (b): pulse traces (the next turn starts the frame the menu is ready), so a turn's tail shows as the next turn's first print
+LABS["pu-splash"] = ((YANMA, [SPLASH], 50), (PUPITAR, [SPLASH], 50), PULSES * 3)
+LABS["pu-dig"] = ((YANMA, [SPLASH], 50), (PUPITAR, [DIG], 50), PULSES * 3)
+PULSES1 = [{"frames": 1, "buttons": ["A"]}, {"frames": 1, "buttons": []}] * 550
+PULSES3 = [{"frames": 1, "buttons": ["A"]}, {"frames": 2, "buttons": []}] * 370
+LABS["pv-splash"] = ((YANMA, [SPLASH], 50), (PUPITAR, [SPLASH], 50), PULSES1 * 3)
+LABS["pw-splash"] = ((YANMA, [SPLASH], 50), (PUPITAR, [SPLASH], 50), PULSES3 * 3)
+LABS["pv-slow"] = ((YANMA, [SPLASH], 25), (PUPITAR, [SPLASH], 50), PULSES1 * 3)
+LABS["pv-foe"] = ((PUPITAR, [SPLASH], 50), (YANMA, [SPLASH], 50), PULSES1 * 3)
+LABS["pv-foeslow"] = ((PUPITAR, [SPLASH], 50), (YANMA, [SPLASH], 25), PULSES1 * 3)
+LABS["pv-none"] = ((PUPITAR, [SPLASH], 50), (PUPITAR, [SPLASH], 50), PULSES1 * 3)
+TACKLE = 33
+LABS["pv-tackle"] = ((YANMA, [TACKLE], 50), (PUPITAR, [SPLASH], 50), PULSES1 * 3)
+LABS["pv-tackleslow"] = ((YANMA, [TACKLE], 25), (PUPITAR, [TACKLE], 50), PULSES1 * 3)
+LABS["pv-dig"] = ((YANMA, [SPLASH], 50), (PUPITAR, [DIG], 50), PULSES1 * 3)
+LABS["pu-slow"] = ((YANMA, [SPLASH], 25), (PUPITAR, [SPLASH], 50), PULSES * 3)
 
 
 def build(name, scene, seed):
