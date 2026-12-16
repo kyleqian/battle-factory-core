@@ -1,0 +1,114 @@
+{
+ "schema": "scene-on-portable-evidence/v1",
+ "oracleProfile": "battle-scene-on",
+ "scenario": "tools/integration/fixtures/rqa2/mechanic-aerial-ace-opponent-rattata-player-onix-body2.json",
+ "probe": "tools/compare/moveBodyProbe.py",
+ "probeArgs": [
+  "Move_AERIAL_ACE",
+  "Move_IRON_DEFENSE",
+  "332",
+  "2"
+ ],
+ "pair": "RATTATA (opponent-front) -> ONIX (player-back); all-AERIAL_ACE RATTATA vs Splash ONIX (speed IV 0), level 50 IV31, body 2 (rqa2)",
+ "orientation": "opponent-to-player",
+ "move": "AERIAL_ACE",
+ "denseWindow": {
+  "startFrame": 845,
+  "endFrame": 894,
+  "frameCount": 50
+ },
+ "attacker": {
+  "species": "RATTATA",
+  "geometry": {
+   "side": "opponent"
+  }
+ },
+ "target": {
+  "species": "ONIX",
+  "geometry": {
+   "side": "player"
+  }
+ },
+ "fieldProfile": {
+  "playerHp": 138,
+  "playerMaxHp": 142,
+  "opponentHp": 105,
+  "opponentMaxHp": 105,
+  "playerGender": "male",
+  "opponentGender": "male"
+ },
+ "evidenceSchema": "move-body-evidence/v1",
+ "evidenceSha256": "dd8dd7e636a8ec39c6f7f7e078133b169a1ef17058de78c07f0053a4e7a7fbbc",
+ "secondFreshEvidenceSha256": "dd8dd7e636a8ec39c6f7f7e078133b169a1ef17058de78c07f0053a4e7a7fbbc",
+ "acceptance": {
+  "status": "exact",
+  "framebufferMatching": 50
+ },
+ "romFrameSha256": [
+  "d949aa29e269de0512285c79ec385379a4673aefc4d76a7e3132a3dd02656503",
+  "d949aa29e269de0512285c79ec385379a4673aefc4d76a7e3132a3dd02656503",
+  "d949aa29e269de0512285c79ec385379a4673aefc4d76a7e3132a3dd02656503",
+  "d949aa29e269de0512285c79ec385379a4673aefc4d76a7e3132a3dd02656503",
+  "d949aa29e269de0512285c79ec385379a4673aefc4d76a7e3132a3dd02656503",
+  "d949aa29e269de0512285c79ec385379a4673aefc4d76a7e3132a3dd02656503",
+  "d949aa29e269de0512285c79ec385379a4673aefc4d76a7e3132a3dd02656503",
+  "d949aa29e269de0512285c79ec385379a4673aefc4d76a7e3132a3dd02656503",
+  "c111c3145590789c453e19ab4a85918d50142444dd3f5653a93331dbaf454d2e",
+  "8d3bd27abfdeb1a5206c060a302aabf3fe36a8e4bea631eef0d9236a36431f88",
+  "12ef61107254815549a1939a0807756780b7eb6eede086cf8374fb8a623f9c24",
+  "7d2e6f829b4c092457b4480a4dc921484d94ad7c81ab9b375625f2bf9c38b4da",
+  "f85f855e83b669f79d1e5aea200cd2f6ea7351ac6fe269b41bd8f229719b7caf",
+  "3b84904033bb28a314f22f9ccce9040ab3674adcfdf3fcdf0dada9a8438a3724",
+  "212b8ee8d4cb059ecb393b20b745ffb61390c36df07c5e65028d3a4a1d18b7bb",
+  "b6953022a7b4a099fadcc6d07148c331377ead77535f2571a9caeb643d46405e",
+  "ce89a45d01f97a7a64e69d6a99222e0dc9714490531827fb840b8bfd1326c78e",
+  "8527c2eabd625956a184eddc2fce9533d7dee429ebe98333b73ebf6ad20ea32a",
+  "5ab31b19d942fcd2a1b441e4fd0287ff930d727888ecb3d4f0d86d1a199e9055",
+  "e8aade4d06cb9c688e023ad205d5abe2c43d2f08f52be41d88601991e3e41f5d",
+  "929a20a303af2ca33680cc2265c9795576449f205aca2a86fc32711f754d69c2",
+  "b6d959dc6a5afaf4ecbe3b2c5111a71ce67254d95b4f73dabdb82d2c88eb218a",
+  "4aca857a12c7d1d2f47048b53f86eb48f1fe749ad7a294933b901b1134e0c252",
+  "53993ad67c2241de4afe357e5a58ae1ccc47d7074edd826343bc79afc172095f",
+  "abffd76185757bb6c31d0a716272eb524515dd3ecd3c825ee05f98b29d903bbf",
+  "32c5fdc066fc7058ec72ef85c7ba997b6a152d5d7aa5fe09f3e600ab315b5598",
+  "15f5cdf30ecf9e0f4c51ccdb1cc967dd6cdec649e68ea032e8bbef58b2fb65c7",
+  "7b9ffdc7e65a553f49c0b6e317c20121069904638b3bda3ff5acc816a5e81be0",
+  "7b9ffdc7e65a553f49c0b6e317c20121069904638b3bda3ff5acc816a5e81be0",
+  "2ef7dbdfb435d7ab91f4453ec8ac98aaefb09f2a41f96464d32f3e4993f840c9",
+  "2ef7dbdfb435d7ab91f4453ec8ac98aaefb09f2a41f96464d32f3e4993f840c9",
+  "7b9ffdc7e65a553f49c0b6e317c20121069904638b3bda3ff5acc816a5e81be0",
+  "d949aa29e269de0512285c79ec385379a4673aefc4d76a7e3132a3dd02656503",
+  "d949aa29e269de0512285c79ec385379a4673aefc4d76a7e3132a3dd02656503",
+  "d949aa29e269de0512285c79ec385379a4673aefc4d76a7e3132a3dd02656503",
+  "d949aa29e269de0512285c79ec385379a4673aefc4d76a7e3132a3dd02656503",
+  "d949aa29e269de0512285c79ec385379a4673aefc4d76a7e3132a3dd02656503",
+  "d949aa29e269de0512285c79ec385379a4673aefc4d76a7e3132a3dd02656503",
+  "d949aa29e269de0512285c79ec385379a4673aefc4d76a7e3132a3dd02656503",
+  "d949aa29e269de0512285c79ec385379a4673aefc4d76a7e3132a3dd02656503",
+  "d949aa29e269de0512285c79ec385379a4673aefc4d76a7e3132a3dd02656503",
+  "d949aa29e269de0512285c79ec385379a4673aefc4d76a7e3132a3dd02656503",
+  "d949aa29e269de0512285c79ec385379a4673aefc4d76a7e3132a3dd02656503",
+  "d949aa29e269de0512285c79ec385379a4673aefc4d76a7e3132a3dd02656503",
+  "d949aa29e269de0512285c79ec385379a4673aefc4d76a7e3132a3dd02656503",
+  "d949aa29e269de0512285c79ec385379a4673aefc4d76a7e3132a3dd02656503",
+  "d949aa29e269de0512285c79ec385379a4673aefc4d76a7e3132a3dd02656503",
+  "d949aa29e269de0512285c79ec385379a4673aefc4d76a7e3132a3dd02656503",
+  "d949aa29e269de0512285c79ec385379a4673aefc4d76a7e3132a3dd02656503",
+  "d949aa29e269de0512285c79ec385379a4673aefc4d76a7e3132a3dd02656503"
+ ],
+ "precedingBodies": [
+  {
+   "moveId": 332,
+   "side": "opponent"
+  },
+  {
+   "moveId": 150,
+   "side": "player"
+  }
+ ],
+ "rqa2ResidualBeforeFix": {
+  "framesDiff": "8 / 50",
+  "px": 3280,
+  "note": "second Aerial Ace body: 332 was missing from the attacker zeroed x2 history (410 px/row, 8 rows)"
+ }
+}

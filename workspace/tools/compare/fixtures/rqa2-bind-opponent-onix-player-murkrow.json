@@ -1,0 +1,56 @@
+{
+ "schema": "scene-on-portable-evidence/v1",
+ "oracleProfile": "battle-scene-on",
+ "scenario": "tools/integration/fixtures/rqa2/mechanic-bind-opponent-onix-player-murkrow-body1.json",
+ "probe": "tools/compare/moveBodyProbe.py",
+ "probeArgs": [
+  "Move_BIND",
+  "Move_WRAP",
+  "20"
+ ],
+ "pair": "ONIX (opponent-front) -> MURKROW (player-back); all-BIND ONIX vs Splash MURKROW (speed IV 0), level 50 IV31, body 1 (rqa2)",
+ "orientation": "opponent-to-player",
+ "move": "BIND",
+ "denseWindow": {
+  "startFrame": 312,
+  "endFrame": 314,
+  "frameCount": 3
+ },
+ "attacker": {
+  "species": "ONIX",
+  "geometry": {
+   "side": "opponent"
+  }
+ },
+ "target": {
+  "species": "MURKROW",
+  "geometry": {
+   "side": "player"
+  }
+ },
+ "fieldProfile": {
+  "playerHp": 135,
+  "playerMaxHp": 135,
+  "opponentHp": 110,
+  "opponentMaxHp": 110,
+  "playerGender": "male",
+  "opponentGender": "male"
+ },
+ "evidenceSchema": "move-body-evidence/v1",
+ "evidenceSha256": "ec9439bd36d594044a320baec1a8934c2b2932a90cf25412ce0db586fd3a530e",
+ "secondFreshEvidenceSha256": "ec9439bd36d594044a320baec1a8934c2b2932a90cf25412ce0db586fd3a530e",
+ "acceptance": {
+  "status": "exact",
+  "framebufferMatching": 3
+ },
+ "romFrameSha256": [
+  "64068dd1f1edf5f1c63f63190cd747916ab5c3028b17d2d32541ce05c7f4d9da",
+  "64068dd1f1edf5f1c63f63190cd747916ab5c3028b17d2d32541ce05c7f4d9da",
+  "64068dd1f1edf5f1c63f63190cd747916ab5c3028b17d2d32541ce05c7f4d9da"
+ ],
+ "rqa2ResidualBeforeFix": {
+  "framesDiff": "3 / 3",
+  "px": 3273,
+  "note": "first three lagged ages before SwayMon's first write drew the attacker without the rest (1,091 px/row); the later rows have a separate non-rest residual (docs/qak247-clip-sweep.md rqa2)"
+ }
+}

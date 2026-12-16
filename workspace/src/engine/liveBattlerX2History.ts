@@ -67,13 +67,14 @@ export type LiveBattlerX2Event =
  * transient (back at the start value at end+1).
  * sbs4: Skull Bash 130 (both turns): attacker `zeroed` (SlideMonToOffsetAndBack / AnimTask_SkullBashPosition write x2 absolutely and end at 0; ROM ONIX
  * attacker 1 -> 0 after the charge turn and after the strike), target `keep` (AnimTask_ShakeMonInPlace is relative; ROM ONIX target x2 1 held after the strike).
+ * rqa2: Quick Attack 98 / Aerial Ace 332 attacker `zeroed` (AnimTask_TranslateMonEllipticalRespectSide writes x2 absolutely; ROM RATTATA attacker 1 -> 0 after the body, the next body starts at 0).
  * aud118: Struggle 165's target is `keep` from source (Move_STRUGGLE shakes it only with the relative AnimTask_ShakeMonInPlace).
  */
 export const LIVE_BATTLER_X2_MOVE_TABLE = Object.freeze({
   attacker: Object.freeze({
     zeroed: Object.freeze([
-      20, 27, 34, 35, 36, 38, 48, 65, 67, 89, 93, 94, 116, 130, 131, 136, 164, 172, 175, 200, 203, 211, 213, 218, 222, 280,
-      282, 319, 321, 327, 341]),
+      20, 27, 34, 35, 36, 38, 48, 65, 67, 89, 93, 94, 98, 116, 130, 131, 136, 164, 172, 175, 200, 203, 211, 213, 218, 222, 280,
+      282, 319, 321, 327, 332, 341]),
     keep: Object.freeze([
       2, 3, 5, 24, 25, 29, 33, 37, 40, 42, 43, 51, 55, 61, 69, 72, 73, 74, 78, 79, 88, 90, 92, 95, 101, 107, 108, 109,
       111, 113, 114, 115, 118, 123, 124, 126, 133, 146, 147, 150, 151, 152, 157, 162, 163, 178, 182, 188, 193, 194,

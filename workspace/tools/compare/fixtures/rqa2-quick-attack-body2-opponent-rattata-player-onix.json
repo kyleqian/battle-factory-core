@@ -1,0 +1,97 @@
+{
+ "schema": "scene-on-portable-evidence/v1",
+ "oracleProfile": "battle-scene-on",
+ "scenario": "tools/integration/fixtures/rqa2/mechanic-quick-attack-opponent-rattata-player-onix-body2.json",
+ "probe": "tools/compare/moveBodyProbe.py",
+ "probeArgs": [
+  "Move_QUICK_ATTACK",
+  "Move_RAGE",
+  "98",
+  "2"
+ ],
+ "pair": "RATTATA (opponent-front) -> ONIX (player-back); all-QUICK_ATTACK RATTATA vs Splash ONIX (speed IV 0), level 50 IV31, body 2 (rqa2)",
+ "orientation": "opponent-to-player",
+ "move": "QUICK_ATTACK",
+ "denseWindow": {
+  "startFrame": 847,
+  "endFrame": 879,
+  "frameCount": 33
+ },
+ "attacker": {
+  "species": "RATTATA",
+  "geometry": {
+   "side": "opponent"
+  }
+ },
+ "target": {
+  "species": "ONIX",
+  "geometry": {
+   "side": "player"
+  }
+ },
+ "fieldProfile": {
+  "playerHp": 137,
+  "playerMaxHp": 142,
+  "opponentHp": 105,
+  "opponentMaxHp": 105,
+  "playerGender": "male",
+  "opponentGender": "male"
+ },
+ "evidenceSchema": "move-body-evidence/v1",
+ "evidenceSha256": "4a1bab78d748eaef498521a99ed83bb3f9c29a68ceef24e921f1762bfda7c78a",
+ "secondFreshEvidenceSha256": "4a1bab78d748eaef498521a99ed83bb3f9c29a68ceef24e921f1762bfda7c78a",
+ "acceptance": {
+  "status": "exact",
+  "framebufferMatching": 33
+ },
+ "romFrameSha256": [
+  "a44271269797829d1330dfab83a9b2d0f9f8ed05fc616e5bac931b590eb313a3",
+  "a44271269797829d1330dfab83a9b2d0f9f8ed05fc616e5bac931b590eb313a3",
+  "a44271269797829d1330dfab83a9b2d0f9f8ed05fc616e5bac931b590eb313a3",
+  "a44271269797829d1330dfab83a9b2d0f9f8ed05fc616e5bac931b590eb313a3",
+  "a44271269797829d1330dfab83a9b2d0f9f8ed05fc616e5bac931b590eb313a3",
+  "a44271269797829d1330dfab83a9b2d0f9f8ed05fc616e5bac931b590eb313a3",
+  "a44271269797829d1330dfab83a9b2d0f9f8ed05fc616e5bac931b590eb313a3",
+  "a44271269797829d1330dfab83a9b2d0f9f8ed05fc616e5bac931b590eb313a3",
+  "6a84aeea1314e44e2c747ebfc92c3229fb53f2b0c055501a44910a3270b5c6d8",
+  "7d28b86cd675164d6f9dcf033937aef6cc332bf4d73e760e12df6f83d99fc6fe",
+  "deae62c6819469aa6c1c3d136834377fa954af6338e684cac62f598a3c62d51e",
+  "e2681933d631a2e1d917d5bf0a7ba6dadb294baded43175ba7a5c7feecb74515",
+  "f174b0ed9c9f678354a5a071c371338cabb04f2ed5e015d35b2e5483c9ddce97",
+  "bd5556d5a49a158dc75d8c35313d970510d26d1f1f12cdd51ad0fee33442491b",
+  "6a327a72835c8984d517033f9df513b482fdad5b7d1d17cef2e032de7d8453bb",
+  "c6a10d2a350d15a77f89e016319ee8115277345f4974cbba5d7fbbdbc8dc3f7c",
+  "52d759d0adb3281c8fc9169cff2b414fde4781a538d717dfd261ba1fc1192191",
+  "44018dfc2a941bac847bf415ab3fc711ca7afede4711b4b131597fb2db4d2bcc",
+  "44018dfc2a941bac847bf415ab3fc711ca7afede4711b4b131597fb2db4d2bcc",
+  "046ec934f409a3f52aec213b082e9d5b8debb16684cb230e5021e377d5c9b800",
+  "046ec934f409a3f52aec213b082e9d5b8debb16684cb230e5021e377d5c9b800",
+  "a76b26789b214a802f883f0ca390c02293326696005348455c2eaeb33540d897",
+  "a76b26789b214a802f883f0ca390c02293326696005348455c2eaeb33540d897",
+  "a23ad6ada1c078ec7a717c9302636fd7cb3342274806f70b2bba0648629d36a5",
+  "924496575b8b2e466514d7126db47fa82552f624ab3935b7aab103f7d95ac3e6",
+  "924496575b8b2e466514d7126db47fa82552f624ab3935b7aab103f7d95ac3e6",
+  "a44271269797829d1330dfab83a9b2d0f9f8ed05fc616e5bac931b590eb313a3",
+  "a44271269797829d1330dfab83a9b2d0f9f8ed05fc616e5bac931b590eb313a3",
+  "a44271269797829d1330dfab83a9b2d0f9f8ed05fc616e5bac931b590eb313a3",
+  "a44271269797829d1330dfab83a9b2d0f9f8ed05fc616e5bac931b590eb313a3",
+  "a44271269797829d1330dfab83a9b2d0f9f8ed05fc616e5bac931b590eb313a3",
+  "a44271269797829d1330dfab83a9b2d0f9f8ed05fc616e5bac931b590eb313a3",
+  "a44271269797829d1330dfab83a9b2d0f9f8ed05fc616e5bac931b590eb313a3"
+ ],
+ "precedingBodies": [
+  {
+   "moveId": 98,
+   "side": "opponent"
+  },
+  {
+   "moveId": 150,
+   "side": "player"
+  }
+ ],
+ "rqa2ResidualBeforeFix": {
+  "framesDiff": "8 / 33",
+  "px": 3280,
+  "note": "second Quick Attack body: 98 was missing from the attacker zeroed x2 history, so the rest returned for the first 8 rows (410 px/row)"
+ }
+}

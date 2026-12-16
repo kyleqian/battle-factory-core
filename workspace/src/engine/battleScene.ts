@@ -20964,12 +20964,16 @@ function renderSceneOn_BODY_SLAM(fb: Uint8Array, state: SceneOnMovePresentationS
     const targetIdle = playerToOpponent && bodyState.age < 48
       ? sceneOnBattlerFrontIdleRest(view.target)
       : { x2: 0, y2: 0 };
+    // rqa2: the opponent attacker holds its front-idle rest until the first absolute x2 write (SlideMonToOffset, age 36).
+    const attackerIdle = liveField && opponentToPlayer && bodyState.age - 1 < 36
+      ? sceneOnBattlerFrontIdleRest(view.attacker)
+      : { x2: 0, y2: 0 };
     const drawAttacker = () => drawSpriteSheet(
       fb,
       lickitung.tileset,
       lickitung.palette,
-      view.attacker.geometry.spriteCorner.x + displayed.attackerOffset.x2,
-      view.attacker.geometry.spriteCorner.y + displayed.attackerOffset.y2,
+      view.attacker.geometry.spriteCorner.x + attackerIdle.x2 + displayed.attackerOffset.x2,
+      view.attacker.geometry.spriteCorner.y + attackerIdle.y2 + displayed.attackerOffset.y2,
     );
     const drawTarget = () => drawSpriteSheet(
       fb,
@@ -30929,14 +30933,18 @@ function renderSceneOn_BRICK_BREAK(fb: Uint8Array, state: SceneOnMovePresentatio
       view.target.geometry.spriteCorner.y + targetIdle.y2,
     );
     const nonObjTarget2 = fb.slice();
+    // rqa2: the opponent attacker holds its front-idle rest until the wind-up's first absolute x2 write (age 76); the HorizontalLunge passes are relative.
+    const attackerIdle = liveField && opponentToPlayer && view.battlerDisplayAge < 76
+      ? sceneOnBattlerFrontIdleRest(view.attacker)
+      : { x2: 0, y2: 0 };
     drawSpriteSheet(
       fb,
       lombre.tileset,
       lombre.palette,
       view.attacker.geometry.spriteCorner.x
-        + displayedBattler.attackerOffset.x2,
+        + attackerIdle.x2 + displayedBattler.attackerOffset.x2,
       view.attacker.geometry.spriteCorner.y
-        + displayedBattler.attackerOffset.y2,
+        + attackerIdle.y2 + displayedBattler.attackerOffset.y2,
     );
 
     for (const sprite of displayed.sprites.slice().sort(
@@ -32726,6 +32734,8 @@ function renderSceneOn_BIND(fb: Uint8Array, state: SceneOnMovePresentationState,
       : playerToOpponent ? murkrowFrontSprite : murkrowBackSprite;
     const liveIdle = (battler: typeof view.attacker) => liveField && battler.geometry.side === "opponent"
       ? sceneOnBattlerFrontIdleRest(battler) : { x2: 0, y2: 0 };
+    // rqa2: SwayMon's first absolute x2 write lands at state age 3; before it an opponent attacker still sits at its front-idle rest.
+    const attackerRest = state.age < 3 ? liveIdle(view.attacker) : { x2: 0, y2: 0 };
     drawTileBg(
       fb,
       battleBg.static.tileset,
@@ -32749,8 +32759,8 @@ function renderSceneOn_BIND(fb: Uint8Array, state: SceneOnMovePresentationState,
       fb,
       attackerSprite.tileset,
       attackerSprite.palette,
-      view.attacker.geometry.spriteCorner.x + view.attackerX2,
-      view.attacker.geometry.spriteCorner.y + view.attackerY2,
+      view.attacker.geometry.spriteCorner.x + view.attackerX2 + attackerRest.x2,
+      view.attacker.geometry.spriteCorner.y + view.attackerY2 + attackerRest.y2,
     );
     if (!liveField) {
     if (playerToOpponent) {
@@ -37311,12 +37321,16 @@ function renderSceneOn_ATTRACT(fb: Uint8Array, state: SceneOnMovePresentationSta
     const onixIdle = playerToOpponent
       ? sceneOnBattlerFrontIdleRest(view.target)
       : { x2: 0, y2: 0 };
+    // rqa2: the opponent attacker holds its front-idle rest until SwayMon's first absolute x2 write (displayed age 4).
+    const attackerIdle = liveField && opponentToPlayer && attractState.age - 2 < 4
+      ? sceneOnBattlerFrontIdleRest(view.attacker)
+      : { x2: 0, y2: 0 };
     const drawAttacker = () => drawSpriteSheet(
       fb,
       eevee.tileset,
       eevee.palette,
       view.attacker.geometry.spriteCorner.x
-        + attackerDisplayed.attackerOffset.x2,
+        + attackerIdle.x2 + attackerDisplayed.attackerOffset.x2,
       view.attacker.geometry.spriteCorner.y,
     );
     const drawTarget = () => drawSpriteSheet(
@@ -51167,12 +51181,13 @@ function renderSceneOn_DRAGON_BREATH(fb: Uint8Array, state: SceneOnMovePresentat
       view.attacker.geometry.side,
     );
     if (!embersInFrontOfAttacker) drawFireSprites();
+    // Dragon Breath never writes the attacker's x2 / y2: an opponent ONIX / RATTATA stays at its front-idle rest (rqa2).
     drawSpriteSheet(
       fb,
       attackerSprite.tileset,
       attackerSprite.palette,
-      view.attacker.geometry.spriteCorner.x,
-      view.attacker.geometry.spriteCorner.y,
+      view.attacker.geometry.spriteCorner.x + liveIdle(view.attacker).x2,
+      view.attacker.geometry.spriteCorner.y + liveIdle(view.attacker).y2,
     );
     if (embersInFrontOfAttacker) drawFireSprites();
     if (!liveField) {
@@ -58661,7 +58676,7 @@ function renderSceneOn_DOUBLE_EDGE(fb: Uint8Array, state: SceneOnMovePresentatio
       ? task.attackerOffset.y2
       : displayed.attackerOffset.y2;
     const attackerIdle = liveField && opponentToPlayer
-      && state.age < ELLIPSE_FIRST_AGE + 2
+      && state.age < ELLIPSE_FIRST_AGE + 1
       ? sceneOnBattlerFrontIdleRest(view.attacker)
       : { x2: 0, y2: 0 };
     // The target rests at its front-idle x2 (ONIX front x2=1) through the
