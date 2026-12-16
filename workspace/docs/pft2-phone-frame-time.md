@@ -232,3 +232,52 @@ What is left over 16.7 ms is no longer the intro: the remaining over-budget time
 - Browser render numbers are x4 with 2 runs per side (Rock Slide: 1 run per side, targeted set); the Rock Slide before/after gap (about 16x) is far outside noise.
 
 Raw runs: `.integration/evidence/rsp4/ft/` (not committed).
+
+## rsp5: battle:command, room, SILVER WIND, DIG, SCARY FACE (presentation-neutral)
+
+Before = `dd2b5db87`; after = `ad9720735`. Broad set: seeds 1,2,3,4,7,8 x 4500 frames (27,128 frames per run), Scene ON and OFF, x4, **1 run per side** back to back (`nice -n 10`; the 3-run matrix did not fit the 160 min cap, and the machine was loaded, so treat deltas under ~10 % as noise). Built with `build:lib` from `git archive` of each commit.
+
+| Scene | Build | mean ms/frame | p95 | p99 | frames over 16.7 ms | over-budget time |
+|---|---|---|---|---|---|---|
+| ON | before | 5.26 | 11.90 | 30.9 | 871 (3.21 %) | 12,753 ms |
+| ON | after | 4.50 | 9.40 | 12.6 | 106 (0.39 %) | 2,599 ms |
+| OFF | before | 4.34 | 9.20 | 31.0 | 726 (2.68 %) | 12,841 ms |
+| OFF | after | 3.81 | 7.50 | 11.2 | 101 (0.37 %) | 2,568 ms |
+
+Per state (frames over 16.7 ms before -> after; render+rest mean ms in parentheses):
+
+| State | Scene | frames | over before -> after | over-budget ms before -> after | render mean ms |
+|---|---|---|---|---|---|
+| battle:command | ON | 1917 | 400 -> 5 | 4,842 -> 147 | 8.06 -> 3.47 |
+| battle:command | OFF | 2750 | 499 -> 17 | 5,847 -> 191 | 7.18 -> 3.43 |
+| room | ON | 2600 | 111 -> 8 | 3,774 -> 62 | 5.26 -> 3.14 |
+| room | OFF | 2600 | 117 -> 8 | 3,772 -> 64 | 5.35 -> 3.22 |
+| move SILVER WIND (318) | ON | 410 | 145 -> 9 | 529 -> 166 | 12.68 -> 8.59 |
+| move DIG (91) | ON | 279 | 47 -> 0 (left the top 10) | 260 -> - | 11.43 -> below top 10 |
+| cmd:party-summary | OFF | 1102 | 18 -> 2 | 617 -> 24 | 3.33 -> 2.74 |
+| battle:intro | ON | 3418 | n/a (below top 10) -> 8 | - -> 55 | - -> 3.86 |
+| battle:intro | OFF | 3163 | 5 -> 6 | 24 -> 53 | 3.38 -> 3.56 |
+
+battle:intro ms per frame did not move measurably (OFF 3.38 -> 3.56 render, 0.18/0.20 tick; within run noise on a loaded machine). The only intro-side change is the logo wiggle and centre-logo asset reads (hoisted out of the per-pixel loops); it only helps the wiggle transitions, which the broad seeds rarely reach. SCARY FACE (184) was fixed last and is not in these runs (a pre-fix targeted profile had 57 of 217 frames over budget).
+
+### What changed (one commit per group; everything byte-neutral)
+
+- `battlePartySelect.ts` (1d2c38bcd, 2c9d3cd6b): static background layer and per-(cursor, fainted) box layers cached; a draw is one `fb.set`. Old-vs-new equivalence over 24,576 cases identical.
+- `battleTransitionLogoWiggle.ts`, `battleTransition.ts` (ea492d574): lazy-asset Proxy reads hoisted out of per-pixel loops. 802 + 5,052 eq cases identical.
+- `battleRoomRender.ts`, `prebattleRoomRender.ts` (d5760baf0): room tileset tables read once per draw, faded palettes computed once per palette per draw. 3,498 + 8,067 eq cases identical.
+- `silverWind.ts` (3a4c9b8ef), `dig.ts` (8afe1edf5): sprite painter order built incrementally and kept per input (it was replayed from age 0 up to three times per frame). 3,420 eq cases (534 error cases, same error strings) and DIG reducer digests for 526 rows x2 identical.
+- `battleScene.ts` (ad9720735): SCARY FACE background tile/palette/map tables read once per draw.
+
+### Proofs
+
+- compare:differential `--base dd2b5db87`, 7 traces, 3,800 captures byte-identical: `sendout` (256), `s6-acceptance` (228), `sta6m-intro-both-off` (1001), `sta6m-intro-both-on` (1001), `battle2-turn1-rockslide` (191), `lead3-rocktomb-on` (1023), `factory-brain-silver-walkup-speech-flicker-off` (100, the logo-wiggle transition).
+- rsp1 dump harness (hashes + reads) identical to `after*.json` for moves 91, 196, 291, 318 and 184.
+- `npm run typecheck`: exit 0. Importers of every changed src file: 1110 files, 45 batches, 0 failed. `npm run test:gate`: 361 files, 2851 tests passed.
+
+### Left out, and why
+
+- `cmd:message` hitches (up to ~500-580 ms, 26-39 frames over): first-use lazy battle-code load plus the per-turn battle-resolution simulation tick (40-90 ms); that is simulation, not presentation, and not provably identical to change here.
+- ICY WIND (196): the remaining ~10 ms render is the shared `compositeGbaObjScanlines`/`pixelAt` compositor used by every move; changing it would need a proof across all of them.
+- DIVE (291): already has an order-track cache; no profile win found.
+
+Raw runs: `.integration/evidence/rsp5/` (not committed).
