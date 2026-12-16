@@ -385,3 +385,78 @@ The worst frame falls by ~190 / ~150 ms (ON / OFF); `cmd:message` over-budget ti
 - Prefetching the battle chunk earlier: already at `ready`.
 
 Raw runs, profiles and helper scripts: `.integration/evidence/rsp7/` (not committed).
+
+## rsp8: the warm per-turn resolution (base `f3d960189`, outcome- and presentation-neutral)
+
+rsp7 left the warm cost of one turn's resolution (`submitBattleDecision`, ~37 % of a warm tick) with three named leftovers: `cloneFrozenJson` / `rulesAt`, the template strings in `createBattleScriptRulesContext`'s `requireUnsigned`, and the frozen-state checks. Exact patterns only: no event, command, sound, tick, RNG draw or error text changes.
+
+### Fixes (one commit per group)
+
+| Commit | File | What |
+|---|---|---|
+| `e566cd58d` | `battleDecisionBoundary.ts` | `cloneFrozenJson` returns one of its own frozen clones as is (a `WeakSet` of produced roots; a re-clone of a clone is an equal tree, so this is exact) |
+| `80bdfeece` | `battleDecisionBoundary.ts` | the clone's error path is a keys stack, joined into text only for the node that fails (was one template string per node); only root clones are remembered |
+| `fcac9de77` | `battleScriptRulesContext.ts` + `tests/rsp8ErrorText.test.ts` | `requireUnsigned` / `requireSigned32` / `requireSigned8` / `requireRole` / `requireSideTimerBattlerId` / `createBattleScriptPartyMemberMoves` take the name pieces `(field, index, suffix[, index2, suffix2])` and build `battlers[2].pp[1]`-style text only when a check fails |
+| `b29f99558` | `battleScriptMachine.ts` | frozen RNG states and RNG transition targets that already passed their checks are remembered in a `WeakSet` (a frozen object cannot change; only passing objects are added, a failing one throws the same text every time) |
+
+Tried and dropped: a `WeakSet` memo on `assertFrozenSchedulerState` (the lookup cost more than the re-check on these small objects: 413 vs 150 ms self time in the profile).
+
+### Warm resolution bench (node, 47 ON / 64 OFF real `submitBattleDecision` triples recorded from seeds 1,2,3,4,7,8 x 4500 frames, replayed x25 after 5 warm-up passes; base vs tree back to back, alternating)
+
+| Scene | | per pass (ms), min / median over 3-4 rounds | per call | result digest |
+|---|---|---|---|---|
+| ON, 47 calls | base `f3d960189` | 150-159 / 161.4-169.1 | ~3.4 ms | `9a0347ef...b04561` |
+| ON, 47 calls | tree | 108-129 / 124.5-138.9 | ~2.9 ms | identical |
+| OFF, 64 calls | base `f3d960189` | 192-206 / 211-223 | ~3.4 ms | `1e1e1ef0...d0b437c` |
+| OFF, 64 calls | tree | 157-164 / 164-176 | ~2.7 ms | identical |
+
+About -16 % (ON) and -22 % (OFF) of the warm resolution; every result's JSON is digest-identical, 0 thrown on either side. (The shared machine is loaded: a single pass swings ~10 %, so the table gives ranges.)
+
+### Frame time (built lib, seeds 1,2,3,4,7,8, 4500 frames, x4, 2 runs each, before = base `f3d960189`, after = `b29f99558`, back to back; median over runs)
+
+| Scene | | frames | p50 | p95 | p99 | max | over 16.7 ms | over-budget total |
+|---|---|---|---|---|---|---|---|---|
+| ON | before | 27128 | 3.85 | 9.15 | 12.80 | 309.0 | 105 | 2366 ms |
+| ON | after | 27128 | 3.90 | 9.35 | 13.35 | 313.5 | 125.5 | 2211 ms |
+| OFF | before | 27128 | 3.00 | 7.20 | 10.60 | 288.9 | 79 | 1480 ms |
+| OFF | after | 27128 | 3.05 | 7.35 | 10.95 | 314.2 | 91 | 1556 ms |
+
+`cmd:message` (the state where the resolution tick runs):
+
+| Scene | | frames | over 16.7 | over-ms | p95 | max | mean tick / render+rest / blit |
+|---|---|---|---|---|---|---|---|
+| ON | before | 5293 | 27 | 1178 | 5.9 | 309.0 | 0.65 / 2.59 / 0.30 |
+| ON | after | 5293 | 25.5 | 990 | 5.9 | 313.5 | 0.64 / 2.67 / 0.31 |
+| OFF | before | 6743 | 34.5 | 1046 | 5.5 | 288.9 | 0.47 / 2.18 / 0.27 |
+| OFF | after | 6743 | 33.5 | 1038 | 5.6 | 314.2 | 0.52 / 2.37 / 0.30 |
+
+Tick time alone (`tickMs` per frame; 4-100 ms = the warm resolution ticks, >= 100 ms = the cold first-use ticks; sums per run):
+
+| Scene | | 4-100 ms ticks: n, sum | >= 100 ms ticks: n, sum |
+|---|---|---|---|
+| ON | before | 92 / 111, 1554 / 1603 ms | 2 / 2, 393 / 423 ms |
+| ON | after | 123 / 94, 1532 / 1339 ms | 2 / 2, 460 / 372 ms |
+| OFF | before | 61 / 65, 1244 / 1411 ms | 3 / 1, 492 / 257 ms |
+| OFF | after | 68 / 58, 1309 / 1263 ms | 2 / 2, 397 / 411 ms |
+
+The whole-run frame time did not move outside the run-to-run noise (the two before runs and the two after runs differ from each other by as much as before differs from after; the OFF after runs were slightly slower in `render+rest` with identical render code, i.e. machine load). The warm gain (~0.5-0.7 ms per resolution call native, ~2-3 ms on the x4 phone throttle) is below what a 2-run frame-time matrix resolves; the node bench is the evidence for it. The worst frames (~290-320 ms) are the cold first-use ticks and are unchanged.
+
+### Proof
+
+| Check | Result |
+|---|---|
+| census seeds 0..199, scene ON and OFF, on `b29f99558` vs `.integration/validation/sv-20261216/census-m0/{on,off}-bdbce105f` (`rst197CensusDelta.py --digest --sound`) | ON: flat events 200/200, segmentation 200/200, type-sequence changes 0, 63,877 commands identical, sound digest changed 0, byte-identical shards 2/2. OFF: the same, 62,478 commands |
+| thrown messages unchanged | `tests/rsp8ErrorText.test.ts`: 18 tests (15 rules-context texts: single / double index, party member, move-slot, length and count messages, plain fields; 6 clone paths: NaN, `undefined`, function, class instance, cycle, array hole; own-clone re-submit equal and frozen) pass on the pre-change tree (`f3d960189`) and on the tree. Plus a mutation fuzz of old vs new `createBattleScriptRulesContext` on real contexts: 87,360 cases, 0 mismatches (with a working negative control) |
+| `tests/battleDecisionBoundary.test.ts`, `tests/battleScriptDisableOpcode.test.ts`, `npm run test:smoke` | pass (45 tests; 448 tests) |
+| `npm run typecheck` (timeout 900) | exit 0 |
+| `npm run test:gate` | 361 files, 2,851 tests passed |
+| importer set of `battleDecisionBoundary.ts` + `battleScriptRulesContext.ts` + `battleScriptMachine.ts` | PASS: 837 files in 34 batches, 0 failed (`--budget 400` loop, 4 passes) |
+
+### Left out, and why
+
+- `projectBattleResolutionCommands` (`battleResolutionPresentation.ts`) and the quickAttack / aerialAce paths: other steps' files.
+- The remaining eager template strings in `battleScriptRulesContext.ts` are plain error messages on paths that run once per context, not per field.
+- Context creation (~15 % of a warm resolution) and the clone (~14 %) are now allocation-bound (the frozen results themselves); cutting them further needs structural sharing of unchanged subtrees, which is a restructuring of the kernel's data flow, not an exact local pattern.
+- Cold first-use execution: unchanged, see rsp7.
+
+Raw runs, the recorder / bench scripts and the profiles: `.integration/evidence/rsp8/` (not committed).

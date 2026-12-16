@@ -278,10 +278,30 @@ function partyIndexAt(value: unknown, path: string): BattlePartyIndex {
   return integerAt(value, 0, 5, path) as BattlePartyIndex;
 }
 
-function cloneFrozenJson(
+// Every object cloneFrozenJson returns: frozen, acyclic, finite numbers, keys sorted. Cloning one again
+// yields an equal tree, so it is returned as is.
+const frozenJsonClones = new WeakSet<object>();
+
+function jsonPathText(
+  root: string,
+  keys: readonly (string | number)[],
+  depth: number,
+): string {
+  let text = root;
+  for (let level = 0; level < depth; level += 1) {
+    const key = keys[level];
+    text += typeof key === "number" ? `[${key}]` : `.${key}`;
+  }
+  return text;
+}
+
+// The path text of a node is only built when that node fails; `keys[0..depth)` is the way down from `root`.
+function cloneFrozenJsonNode(
   value: unknown,
-  path: string,
-  ancestors: Set<object> = new Set(),
+  root: string,
+  keys: (string | number)[],
+  depth: number,
+  ancestors: Set<object>,
 ): BattleJsonValue {
   if (
     value === null
@@ -290,38 +310,57 @@ function cloneFrozenJson(
   ) {
     return value;
   }
+  if (typeof value === "object" && frozenJsonClones.has(value)) {
+    return value as BattleJsonValue;
+  }
   if (typeof value === "number") {
-    if (!Number.isFinite(value)) return fail(path, "a finite JSON number", value);
+    if (!Number.isFinite(value)) {
+      return fail(jsonPathText(root, keys, depth), "a finite JSON number", value);
+    }
     return Object.is(value, -0) ? 0 : value;
   }
   if (typeof value !== "object") {
-    return fail(path, "JSON-compatible", value);
+    return fail(jsonPathText(root, keys, depth), "JSON-compatible", value);
   }
   if (ancestors.has(value)) {
-    throw new Error(`${path} must not contain a cycle`);
+    throw new Error(`${jsonPathText(root, keys, depth)} must not contain a cycle`);
   }
   ancestors.add(value);
   try {
     if (Array.isArray(value)) {
       for (let index = 0; index < value.length; index += 1) {
         if (!Object.hasOwn(value, index)) {
-          throw new Error(`${path}[${index}] must not be an array hole`);
+          throw new Error(`${jsonPathText(root, keys, depth)}[${index}] must not be an array hole`);
         }
       }
-      return Object.freeze(
-        value.map((entry, index) =>
-          cloneFrozenJson(entry, `${path}[${index}]`, ancestors)),
+      const arrayClone = Object.freeze(
+        value.map((entry, index) => {
+          keys[depth] = index;
+          return cloneFrozenJsonNode(entry, root, keys, depth + 1, ancestors);
+        }),
       );
+      if (depth === 0) frozenJsonClones.add(arrayClone);
+      return arrayClone;
     }
-    const record = recordAt(value, path);
+    if (!isRecord(value)) {
+      return fail(jsonPathText(root, keys, depth), "a plain object", value);
+    }
+    const record = value;
     const clone: Record<string, BattleJsonValue> = {};
     for (const key of Object.keys(record).sort()) {
-      clone[key] = cloneFrozenJson(record[key], `${path}.${key}`, ancestors);
+      keys[depth] = key;
+      clone[key] = cloneFrozenJsonNode(record[key], root, keys, depth + 1, ancestors);
     }
-    return Object.freeze(clone);
+    Object.freeze(clone);
+    if (depth === 0) frozenJsonClones.add(clone);
+    return clone;
   } finally {
     ancestors.delete(value);
   }
+}
+
+function cloneFrozenJson(value: unknown, path: string): BattleJsonValue {
+  return cloneFrozenJsonNode(value, path, [], 0, new Set());
 }
 
 function rulesAt(value: unknown, path: string): BattleJsonObject {

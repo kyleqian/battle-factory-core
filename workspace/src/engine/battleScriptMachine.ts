@@ -424,7 +424,21 @@ export function drawBattleScriptRng(
   });
 }
 
+// A frozen object stays frozen and its own data cannot change, so each object is checked once and
+// remembered; only objects that passed are ever added.
+const seenFrozen = new WeakSet<object>();
+const validFrozenRngStates = new WeakSet<object>();
+const validRngTransitionTargets = new WeakSet<object>();
+
+function isFrozenOnce(value: object): boolean {
+  if (seenFrozen.has(value)) return true;
+  if (!Object.isFrozen(value)) return false;
+  seenFrozen.add(value);
+  return true;
+}
+
 function assertFrozenRngState(rng: BattleScriptRngState): void {
+  if (validFrozenRngStates.has(rng)) return;
   if (
     !Object.isFrozen(rng)
     || !Object.isFrozen(rng.ledger)
@@ -434,10 +448,11 @@ function assertFrozenRngState(rng: BattleScriptRngState): void {
   ) {
     throw new Error("Battle Script RNG state and ledger must be frozen");
   }
+  validFrozenRngStates.add(rng);
 }
 
 function assertFrozenRulesContext(rulesContext: object): void {
-  if (!Object.isFrozen(rulesContext)) {
+  if (!isFrozenOnce(rulesContext)) {
     throw new Error("Battle Script rules context must be frozen");
   }
 }
@@ -476,12 +491,12 @@ function freezeState<RulesContext extends object>(
   assertFrozenSchedulerState(scheduler);
   assertFrozenRulesContext(rulesContext);
   assertFrozenRngState(rng);
-  if (!Object.isFrozen(events)) {
+  if (!isFrozenOnce(events)) {
     throw new Error("Battle Script semantic event stream must be frozen");
   }
   return Object.freeze({
     programCounter,
-    callStack: Object.isFrozen(callStack)
+    callStack: isFrozenOnce(callStack)
       ? callStack
       : Object.freeze([...callStack]),
     instructionsExecuted,
@@ -671,6 +686,7 @@ export function createBattleScriptControlHandlers<RulesContext extends object>(
 }
 
 function assertRngTransition(previous: BattleScriptRngState, next: BattleScriptRngState): void {
+  if (next === previous && validRngTransitionTargets.has(next)) return;
   assertFrozenRngState(next);
   if (next.calls !== next.ledger.length || next.calls < previous.calls) {
     throw new Error("Battle Script RNG ledger/call count is inconsistent");
@@ -698,6 +714,7 @@ function assertRngTransition(previous: BattleScriptRngState, next: BattleScriptR
   if (next.value !== value) {
     throw new Error("Battle Script RNG value does not match its ledger");
   }
+  validRngTransitionTargets.add(next);
 }
 
 function freezeEventPayload(
