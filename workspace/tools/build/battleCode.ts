@@ -17,6 +17,8 @@ export const BATTLE_CODE_ROOTS: readonly string[] = [
   "animation/sendOutDispatcher.ts",
   // esp2: the battle resolution presentation (the biggest single module of the lib chunk; 12 eager importer files go through stubs).
   "engine/battleResolutionPresentation.ts",
+  // rsp10: the idle move-render warm-up (src/lib.ts calls it only once the battle data is in, from the battle intro on).
+  "engine/moveRenderWarmUp.ts",
 ];
 
 /** The only modules that import a root and are reachable without one. Another one fails tests/ldt1DeferredData.test.ts (a root would land in `index`). */
@@ -41,6 +43,7 @@ export const BATTLE_CODE_IMPORTERS: readonly string[] = [
   "engine/tickSounds.ts",
   "engine/turn15FlyResolutionAdapter.ts",
   "engine/turn16FirePunchResolutionAdapter.ts",
+  "lib.ts",
 ];
 
 export const BATTLE_CODE_MODULE = "virtual:pokebench-battle-code";
