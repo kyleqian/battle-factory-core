@@ -1,0 +1,103 @@
+{
+ "schema": "scene-on-portable-evidence/v1",
+ "oracleProfile": "battle-scene-on",
+ "scenario": "tools/integration/fixtures/qak247/mechanic-aerial-ace-opponent-onix-player-onix.json",
+ "probe": "tools/compare/moveBodyProbe.py",
+ "probeArgs": [
+  "Move_AERIAL_ACE",
+  "Move_IRON_DEFENSE",
+  "332"
+ ],
+ "pair": "ONIX (opponent-front) -> ONIX (player-back); all-AERIAL_ACE ONIX vs Splash ONIX (speed IV 0), level 50 IV31 (rqa1)",
+ "orientation": "opponent-to-player",
+ "move": "AERIAL_ACE",
+ "denseWindow": {
+  "startFrame": 76,
+  "endFrame": 125,
+  "frameCount": 50
+ },
+ "attacker": {
+  "species": "ONIX",
+  "geometry": {
+   "side": "opponent"
+  }
+ },
+ "target": {
+  "species": "ONIX",
+  "geometry": {
+   "side": "player"
+  }
+ },
+ "fieldProfile": {
+  "playerHp": 110,
+  "playerMaxHp": 110,
+  "opponentHp": 110,
+  "opponentMaxHp": 110,
+  "playerGender": "male",
+  "opponentGender": "male"
+ },
+ "evidenceSchema": "move-body-evidence/v1",
+ "evidenceSha256": "d567a96d8c0eebb2933433d9cf0d4d49f6bcf8ae809b6637db77a4b731371a0c",
+ "secondFreshEvidenceSha256": "d567a96d8c0eebb2933433d9cf0d4d49f6bcf8ae809b6637db77a4b731371a0c",
+ "acceptance": {
+  "status": "exact",
+  "framebufferMatching": 50
+ },
+ "romFrameSha256": [
+  "26a41c410eb9483d7d300721bb772ca5a2af6bc19905c0430621955e707b606e",
+  "26a41c410eb9483d7d300721bb772ca5a2af6bc19905c0430621955e707b606e",
+  "26a41c410eb9483d7d300721bb772ca5a2af6bc19905c0430621955e707b606e",
+  "26a41c410eb9483d7d300721bb772ca5a2af6bc19905c0430621955e707b606e",
+  "26a41c410eb9483d7d300721bb772ca5a2af6bc19905c0430621955e707b606e",
+  "26a41c410eb9483d7d300721bb772ca5a2af6bc19905c0430621955e707b606e",
+  "26a41c410eb9483d7d300721bb772ca5a2af6bc19905c0430621955e707b606e",
+  "26a41c410eb9483d7d300721bb772ca5a2af6bc19905c0430621955e707b606e",
+  "540e36f5253afdc2ee2487aaa2c92909e6d2f27efeeed6347a56fbf89e131dcf",
+  "ac026d4098e3bc7e0075d45d9f6a1d35ae1201a99ec375838c9ec175eecf868f",
+  "3d55821814d2daaf04bbaa21112030caf94b8e13020ea1039ecdbe1ba5f98f26",
+  "a7b04d1f3e5ae02905719fd7c34098308dab7cec0b2c87a3208bf3da8a5e1b4e",
+  "e8a9313af73bf517d2daa6c4c0a802e36d58ef7c3a57eb0f9568b8e0de661aca",
+  "d38fe444c4fd935646781017f3e860b142b1c2f0da2faeaf025163f8ef9e5585",
+  "8dc31f885fc1f9d390ffb6605cc03eb95cb0c01e566f04ac512a60a24ad0b47c",
+  "a4d7009674f3319907d29c7a45fa779d4a28bb01193fbf5a011d7f71965ca573",
+  "db1fa8382ae83a628dba5104a16bbf8177fef91c915bb1a7b251875a785bd617",
+  "d305ffaa4c5cf89b3e0ca712ac766ce15ffbd23e3d687563b9ff76f7c82714be",
+  "7be18173bd271a55a80e36fdf1a6320bd6557a336e60ba2c92f17c6e35cbb3a8",
+  "d6d494beca31f9bb1e678c182f0f36079dad93947e234a187eaa249be57c1a26",
+  "e1151401568e061563465c7a118b819d86e7104575ec25874de11e194f667aba",
+  "f35c55593aaa98acd54a3bf4a249cab32a9e6348d4bd281d139655c1ff9c75bf",
+  "6d533a1ace8c28264a9f5c3036bd0665fefd07658f4e8abf16a5571852732802",
+  "0edd74f5c0e883d8dd0b094f9b29b2d3c3a89a7ba3428be53e4529d629ff9145",
+  "70ae34412e47f4262defb6618ce005fe7a89976889419bcf2100daba058452a5",
+  "edf5bac988ad981453fe66f855742c4592e4732b22617c8f1699e42cf0f1d6b1",
+  "6529c3a43c0202af3c967ee97353a701880f1d0eb5995bde7fdd039bfc45ea58",
+  "dd26dfc86cfaa4c49a9fbfcd4b8f9530b4de7e5b193cb47667da5e440dc3a1de",
+  "dd26dfc86cfaa4c49a9fbfcd4b8f9530b4de7e5b193cb47667da5e440dc3a1de",
+  "45598b3a52063cb0adfff5f62faaa49ad5709415a1f49a70b99bc11324ecb2a5",
+  "45598b3a52063cb0adfff5f62faaa49ad5709415a1f49a70b99bc11324ecb2a5",
+  "dd26dfc86cfaa4c49a9fbfcd4b8f9530b4de7e5b193cb47667da5e440dc3a1de",
+  "c27704ad449c2025c261d2711179b9c0caf7b3fbac7cae64f9765d9a6a5561bb",
+  "c27704ad449c2025c261d2711179b9c0caf7b3fbac7cae64f9765d9a6a5561bb",
+  "c27704ad449c2025c261d2711179b9c0caf7b3fbac7cae64f9765d9a6a5561bb",
+  "c27704ad449c2025c261d2711179b9c0caf7b3fbac7cae64f9765d9a6a5561bb",
+  "c27704ad449c2025c261d2711179b9c0caf7b3fbac7cae64f9765d9a6a5561bb",
+  "c27704ad449c2025c261d2711179b9c0caf7b3fbac7cae64f9765d9a6a5561bb",
+  "c27704ad449c2025c261d2711179b9c0caf7b3fbac7cae64f9765d9a6a5561bb",
+  "c27704ad449c2025c261d2711179b9c0caf7b3fbac7cae64f9765d9a6a5561bb",
+  "c27704ad449c2025c261d2711179b9c0caf7b3fbac7cae64f9765d9a6a5561bb",
+  "c27704ad449c2025c261d2711179b9c0caf7b3fbac7cae64f9765d9a6a5561bb",
+  "c27704ad449c2025c261d2711179b9c0caf7b3fbac7cae64f9765d9a6a5561bb",
+  "c27704ad449c2025c261d2711179b9c0caf7b3fbac7cae64f9765d9a6a5561bb",
+  "c27704ad449c2025c261d2711179b9c0caf7b3fbac7cae64f9765d9a6a5561bb",
+  "c27704ad449c2025c261d2711179b9c0caf7b3fbac7cae64f9765d9a6a5561bb",
+  "c27704ad449c2025c261d2711179b9c0caf7b3fbac7cae64f9765d9a6a5561bb",
+  "c27704ad449c2025c261d2711179b9c0caf7b3fbac7cae64f9765d9a6a5561bb",
+  "c27704ad449c2025c261d2711179b9c0caf7b3fbac7cae64f9765d9a6a5561bb",
+  "c27704ad449c2025c261d2711179b9c0caf7b3fbac7cae64f9765d9a6a5561bb"
+ ],
+ "rqa1ResidualBeforeFix": {
+  "framesDiff": "42 / 50",
+  "px": 53203,
+  "note": "docs/qak247-clip-sweep.md rqa1: the attacker kept its front-idle rest (+1) after the ellipse task wrote x2 absolutely; fixed shows 0 px"
+ }
+}

@@ -51272,9 +51272,12 @@ function renderSceneOn_QUICK_ATTACK(fb: Uint8Array, state: SceneOnMovePresentati
       battleBg.static.tilemap,
       battleBg.palette,
     );
+    // Once the ellipse task has run its creation step the attacker's x2 / y2 are absolute (battle_anim_mon_movement.c:442-445): the
+    // species idle rest is gone from the moving copy, the clones and the restored sprite (rqa1: RATTATA rest +1).
+    const attackerRest = liveField && view.attackerRestReplaced ? { x2: 0, y2: 0 } : attackerIdle;
     const attackerCorner = {
-      x: attacker.geometry.spriteCorner.x + attackerIdle.x2,
-      y: attacker.geometry.spriteCorner.y + attackerIdle.y2,
+      x: attacker.geometry.spriteCorner.x + attackerRest.x2,
+      y: attacker.geometry.spriteCorner.y + attackerRest.y2,
     };
     // The ROM's trace clone is a plain OBJ with no window (battle_anim_utility_funcs.c:243-246); only the player's healthbox
     // covers the lunging sprite's feet, so the live field draws it in full (qak247). The staged corner + 55 clip is the
@@ -52933,9 +52936,10 @@ function renderSceneOn_AERIAL_ACE(fb: Uint8Array, state: SceneOnMovePresentation
       );
     }
 
+    const attackerRest = liveField && view.attackerRestReplaced ? { x2: 0, y2: 0 } : attackerIdle;
     const attackerCorner = {
-      x: attacker.geometry.spriteCorner.x + attackerIdle.x2,
-      y: attacker.geometry.spriteCorner.y + attackerIdle.y2,
+      x: attacker.geometry.spriteCorner.x + attackerRest.x2,
+      y: attacker.geometry.spriteCorner.y + attackerRest.y2,
     };
     // The ROM's trace clone is a plain OBJ with no window (battle_anim_utility_funcs.c:243-246); only the player's healthbox
     // covers the lunging sprite's feet, so the live field draws it in full (qak247). The staged corner + 55 clip is the

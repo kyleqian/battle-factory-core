@@ -19,6 +19,12 @@ export interface QuickAttackAnimationState {
    */
   readonly targetBaseX2: number;
   readonly impactVisible: boolean;
+  /**
+   * AnimTask_TranslateMonElliptical writes the attacker's x2 / y2 absolutely (`battle_anim_mon_movement.c:442-445`) from its creation
+   * step, replacing the species front-idle rest the monbg copy was made at; the first displayed frame is the first travel age
+   * (ROM-measured, rqa1: RATTATA rest +1 stays through the age before, then sits 1 px left to the end of the body).
+   */
+  readonly attackerRestReplaced: boolean;
 }
 
 /**
@@ -159,5 +165,6 @@ export function quickAttackAnimationAtAge(
     impactVisible:
       age >= QUICK_ATTACK_IMPACT_FIRST_AGE
       && age <= QUICK_ATTACK_IMPACT_LAST_AGE,
+    attackerRestReplaced: age >= QUICK_ATTACK_FIRST_TRAVEL_AGE,
   };
 }

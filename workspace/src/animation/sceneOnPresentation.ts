@@ -7401,6 +7401,7 @@ export interface SceneOnQuickAttackView {
   readonly targetShakeX2: number;
   readonly targetBaseX2: number;
   readonly impactVisible: boolean;
+  readonly attackerRestReplaced: boolean;
   readonly healthboxY2: number;
   readonly targetInvisible: boolean;
   readonly displayedTargetHp: number;

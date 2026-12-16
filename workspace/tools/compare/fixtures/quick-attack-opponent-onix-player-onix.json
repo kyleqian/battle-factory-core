@@ -1,0 +1,86 @@
+{
+ "schema": "scene-on-portable-evidence/v1",
+ "oracleProfile": "battle-scene-on",
+ "scenario": "tools/integration/fixtures/qak247/mechanic-quick-attack-opponent-onix-player-onix.json",
+ "probe": "tools/compare/moveBodyProbe.py",
+ "probeArgs": [
+  "Move_QUICK_ATTACK",
+  "Move_RAGE",
+  "98"
+ ],
+ "pair": "ONIX (opponent-front) -> ONIX (player-back); all-QUICK_ATTACK ONIX vs Splash ONIX (speed IV 0), level 50 IV31 (rqa1)",
+ "orientation": "opponent-to-player",
+ "move": "QUICK_ATTACK",
+ "denseWindow": {
+  "startFrame": 78,
+  "endFrame": 110,
+  "frameCount": 33
+ },
+ "attacker": {
+  "species": "ONIX",
+  "geometry": {
+   "side": "opponent"
+  }
+ },
+ "target": {
+  "species": "ONIX",
+  "geometry": {
+   "side": "player"
+  }
+ },
+ "fieldProfile": {
+  "playerHp": 110,
+  "playerMaxHp": 110,
+  "opponentHp": 110,
+  "opponentMaxHp": 110,
+  "playerGender": "male",
+  "opponentGender": "male"
+ },
+ "evidenceSchema": "move-body-evidence/v1",
+ "evidenceSha256": "7004a7942269ef6369477bbd62ec0d5f2b595fdb4820132b9360642950c40277",
+ "secondFreshEvidenceSha256": "7004a7942269ef6369477bbd62ec0d5f2b595fdb4820132b9360642950c40277",
+ "acceptance": {
+  "status": "exact",
+  "framebufferMatching": 33
+ },
+ "romFrameSha256": [
+  "ec40dbc0b0ff036b87592dd4d05045a1d134ea78f8cc1128b12ad3c042b0a3e4",
+  "ec40dbc0b0ff036b87592dd4d05045a1d134ea78f8cc1128b12ad3c042b0a3e4",
+  "ec40dbc0b0ff036b87592dd4d05045a1d134ea78f8cc1128b12ad3c042b0a3e4",
+  "ec40dbc0b0ff036b87592dd4d05045a1d134ea78f8cc1128b12ad3c042b0a3e4",
+  "ec40dbc0b0ff036b87592dd4d05045a1d134ea78f8cc1128b12ad3c042b0a3e4",
+  "ec40dbc0b0ff036b87592dd4d05045a1d134ea78f8cc1128b12ad3c042b0a3e4",
+  "ec40dbc0b0ff036b87592dd4d05045a1d134ea78f8cc1128b12ad3c042b0a3e4",
+  "ec40dbc0b0ff036b87592dd4d05045a1d134ea78f8cc1128b12ad3c042b0a3e4",
+  "46db8e9e4894216e29126fba0a3467f246221402229d1369161f08251f58a6a4",
+  "294ee4d21839b91cd5accb12da41361ebff2ffd89d44a466faeff7c74c1cead6",
+  "b5a9d2fca1cc5e429211c6086a289a8cd972da55394668314f5f8dafd95bea18",
+  "6b7fbb4af03f1197aa6b8f198c2518e46a5109500d5cd509976b9bb3cb03c53a",
+  "35c938dc7029ceb695818d4c3e13cc8a231858d111971112cad79fd8539995b8",
+  "21c37270629f534e984b257a6fb1c24530e268af906d8fbb41d2c22c97c7c58c",
+  "35a7a6521d8f4da4d66138d2c3b15ba0752ee9766475f66c03ada66b23965b64",
+  "16d2d59afa75d7821748989d6643067934c8e6f98bccea20c40b5ee98006ba26",
+  "a83d74f3281066a0937fa21fc247ca5ba8c1e13ba0326732abb6188537b05b62",
+  "2ad3dc2891ce8cea19775fa77d3c30fc1e8815bd58a672a70690aa683e61a7fe",
+  "2ad3dc2891ce8cea19775fa77d3c30fc1e8815bd58a672a70690aa683e61a7fe",
+  "0b79d9caa9872c1a3ac7107573a18e1ddae19b12ddc0d24bd818f6cc6a7661ee",
+  "0b79d9caa9872c1a3ac7107573a18e1ddae19b12ddc0d24bd818f6cc6a7661ee",
+  "cd5dc9ba4dd7a273d3faeb24c58df0da2453a238fddf7ed5636734a4f082e5f1",
+  "cd5dc9ba4dd7a273d3faeb24c58df0da2453a238fddf7ed5636734a4f082e5f1",
+  "52af0bc0a00e2444a3d0dccdec4c666749dbe9805fd4136cda400702904ee01e",
+  "dfbc3bf448ffe47301946b104ec4b8c29e56894af411fa6e9ec7b1b7778dbc58",
+  "dfbc3bf448ffe47301946b104ec4b8c29e56894af411fa6e9ec7b1b7778dbc58",
+  "5a8049ede9654d9e0e04532dc7fd8c434c7661625841e29a8905d7d21914224f",
+  "5a8049ede9654d9e0e04532dc7fd8c434c7661625841e29a8905d7d21914224f",
+  "5a8049ede9654d9e0e04532dc7fd8c434c7661625841e29a8905d7d21914224f",
+  "5a8049ede9654d9e0e04532dc7fd8c434c7661625841e29a8905d7d21914224f",
+  "5a8049ede9654d9e0e04532dc7fd8c434c7661625841e29a8905d7d21914224f",
+  "5a8049ede9654d9e0e04532dc7fd8c434c7661625841e29a8905d7d21914224f",
+  "5a8049ede9654d9e0e04532dc7fd8c434c7661625841e29a8905d7d21914224f"
+ ],
+ "rqa1ResidualBeforeFix": {
+  "framesDiff": "25 / 33",
+  "px": 37430,
+  "note": "docs/qak247-clip-sweep.md rqa1: the attacker kept its front-idle rest (+1) after the ellipse task wrote x2 absolutely; fixed shows 0 px"
+ }
+}

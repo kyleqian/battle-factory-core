@@ -20,6 +20,12 @@ export interface AerialAceAnimationState {
   readonly slice: AerialAceSlice | null;
   readonly targetShakeY2: number;
   readonly paletteBlendCoeff: 0 | 10;
+  /**
+   * AnimTask_TranslateMonEllipticalRespectSide's absolute x2 / y2 writes replace the attacker's front-idle rest from its creation
+   * step (rqa1, as Quick Attack). Aerial Ace's monbg is on the target, so the attacker is a plain OBJ and shows the reset one age
+   * before the first travel entry (Quick Attack's attacker is the BG copy: first displayed at the first travel age).
+   */
+  readonly attackerRestReplaced: boolean;
 }
 
 /**
@@ -190,5 +196,6 @@ export function aerialAceAnimationAtAge(
       && age < AERIAL_ACE_PALETTE_FIRST_AGE + 3
         ? 10
         : 0,
+    attackerRestReplaced: age >= AERIAL_ACE_TRAVEL_FIRST_AGE - 1,
   };
 }
