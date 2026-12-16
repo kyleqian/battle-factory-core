@@ -79,6 +79,9 @@ interface BattleRecord { battle: number; seed: number; streak: number; frames: n
   stalledAt?: string }
 
 const commands: CommandRecord[] = [];
+// lsc1: request-less move-animation commands that are draw-nothing pauses (action-transition, timing pause, turn-trap hold, end-turn-win hold, unflagged Speed Boost / held-item timing rows; a move-animation command carries `animation` only when it presents one)
+// are counted apart, outside `commands` (they present no animation; counting them as fallbacks made the share read 55 %).
+const pauses: { battle: number; pause: string; side: "player" | "opponent"; frames: number }[] = [];
 const generalAnimations: { battle: number; animation: string; side: "player" | "opponent"; frames: number; drawnFrames: number }[] = [];
 const battles: BattleRecord[] = [];
 const sanity = { sampledLiveFrames: 0, renderedOk: 0, renderThrows: [] as string[] };
@@ -95,7 +98,7 @@ function playBattle(battle: number, seed: number, streak: number): void {
   // core.ts tick's presentation seam (after the logical frame): the default-seed Random2 session, a fresh one per battle (each
   // battle is the session's first), feeding the faithful-random adapters exactly as createInitialState / render do.
   let rng = createPresentationRngSession();
-  let frame = 0, ended = false, turns = 0, commandKey = "", current: CommandRecord | null = null, generalKey = "";
+  let frame = 0, ended = false, turns = 0, commandKey = "", current: CommandRecord | null = null, generalKey = "", pauseKey = "";
   const slotUses = [0, 0, 0, 0];
   const owned = () => Boolean(state.battleStartIntro || state.battleResolutionPresentation || state.battleCommandPresentation);
   const observe = () => {
@@ -116,6 +119,15 @@ function playBattle(battle: number, seed: number, streak: number): void {
       return;
     }
     if (command?.type !== "move-animation" && command?.type !== "substitute-fade") return;
+    if (command.type === "move-animation" && !command.animation) {
+      const pause = command.actionTransition ? "action-transition (trn181)" : command.timingPause ? "timing pause (pau1)"
+        : command.turnTrapHold ? "turn-trap hold (trp1)" : command.endTurnWinHold ? "end-turn-win hold (etk2)"
+        : "unflagged timing rows (Speed Boost / held-item heads)";
+      const key = `${r.resolutionId.requestId}:${r.segmentIndex}:${r.commandIndex}`;
+      if (key !== pauseKey) { pauseKey = key; pauses.push({ battle, pause, side: command.battler === 0 ? "player" : "opponent", frames: 0 }); }
+      pauses.at(-1)!.frames++;
+      return;
+    }
     const key = `${r.resolutionId.requestId}:${r.segmentIndex}:${r.commandIndex}`;
     const view = createBattleResolutionPresentationRenderView(r, rng.host);
     if (key !== commandKey) {
@@ -263,7 +275,7 @@ for (let i = indexFrom, seed = fromSeed; seed <= toSeed; i++, seed += seedStep) 
 
 // ---- report ------------------------------------------------------------------------------------------------------------------
 const pct = (a: number, b: number) => (b === 0 ? 0 : +((100 * a) / b).toFixed(2));
-const sum = (xs: readonly CommandRecord[], f: (c: CommandRecord) => number) => xs.reduce((a, c) => a + f(c), 0);
+const sum = <T,>(xs: readonly T[], f: (c: T) => number) => xs.reduce((a, c) => a + f(c), 0);
 const fallbackFrames = (c: CommandRecord) => c.frames - c.liveFrames;
 const declined = commands.filter((c) => c.status !== "live");
 type Bucket = { move: string; moveId: number; side: string; reason: string; gate: string; count: number; frames: number; weightPct: number;
@@ -340,6 +352,13 @@ const report = {
   // dive70: the battle records without the presented-frame count (end, turns, seed, streak): equal whenever only body LENGTHS change
   battleDigestExcludingFrames: createHash("sha256").update(JSON.stringify(battles.map(({ frames: _frames, ...rest }) => rest))).digest("hex"),
   battleFrames: battles.map((b) => b.frames),
+  // lsc1: draw-nothing request-less move-animation commands (counted apart from `commands`).
+  pauses: {
+    commands: pauses.length, frames: sum(pauses, (g) => g.frames),
+    byKind: Object.fromEntries([...new Set(pauses.map((g) => `${g.pause} / ${g.side}`))].sort().map((k) => {
+      const xs = pauses.filter((g) => `${g.pause} / ${g.side}` === k); return [k, { commands: xs.length, frames: sum(xs, (g) => g.frames) }];
+    })),
+  },
   // fpp150: general-animation commands (counted apart from `commands`): per battle, presented / drawn frames.
   generalAnimations: {
     commands: generalAnimations.length, frames: sum(generalAnimations, (g) => g.frames), drawnFrames: sum(generalAnimations, (g) => g.drawnFrames),
