@@ -105,8 +105,10 @@ describe("Extreme Speed (245) live adapter (scoped exact)", () => {
       const call = (field = view.field) => liveMoveAnimationPresentation(effect.request, field, 0);
       expect(call()).not.toBeNull();
       for (const side of ["player", "opponent"] as const) expect(call({ ...view.field, [side]: { ...view.field[side], personality: SHINY } })).toBeNull();
-      // ONIX has a front idle rest (x2 1): as the opponent battler (attacker or target) the body declines.
-      expect(call({ ...view.field, opponent: { ...view.field.opponent, species: 95, speciesSymbol: "ONIX", name: "ONIX" } as never })).toBeNull();
+      // ONIX has a front idle rest (x2 1): as the opponent TARGET the body is live with the rest carried (rqa4); as the opponent attacker it declines.
+      const onix = call({ ...view.field, opponent: { ...view.field.opponent, species: 95, speciesSymbol: "ONIX", name: "ONIX" } as never });
+      if (name.startsWith("extreme-speed-player-")) expect((onix?.config as { targetRestX2?: number } | undefined)?.targetRestX2).toBe(1);
+      else expect(onix).toBeNull();
       expect(call({ ...view.field, opponent: { ...view.field.opponent, species: 76, speciesSymbol: "GOLEM", name: "GOLEM" } as never })).not.toBeNull();
     }
   });

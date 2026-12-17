@@ -58,6 +58,7 @@ export function extremeSpeedBackgroundVariant(
 export function extremeSpeedBackgroundAtAge(
   age: number,
   attackerSide: ExtremeSpeedSide,
+  scrollAge = age,
 ): ExtremeSpeedBackgroundState {
   const sign = attackerSide === "player" ? -1 : 1;
   const scrollAtAge = (scrollAge: number) => {
@@ -78,21 +79,21 @@ export function extremeSpeedBackgroundAtAge(
     return {
       background: "highspeed",
       bldy: age < 70 ? 16 : Math.max(0, 16 - (age - 70)),
-      scrollX: scrollAtAge(age),
+      scrollX: scrollAtAge(scrollAge),
     };
   }
   if (age < EXTREME_SPEED_RESTORE_FADE_FIRST_AGE) {
     return {
       background: "highspeed",
       bldy: 0,
-      scrollX: scrollAtAge(age),
+      scrollX: scrollAtAge(scrollAge),
     };
   }
   if (age < EXTREME_SPEED_DEFAULT_BG_SWAP_AGE) {
     return {
       background: "highspeed",
       bldy: Math.min(16, age - EXTREME_SPEED_RESTORE_FADE_FIRST_AGE + 1),
-      scrollX: scrollAtAge(age),
+      scrollX: scrollAtAge(scrollAge),
     };
   }
   return {
@@ -149,12 +150,13 @@ export function extremeSpeedAttackerAffineAtAge(
 export function extremeSpeedImpactAtAge(
   age: number,
   targetSide: ExtremeSpeedSide,
+  restX2 = 0,
 ): ExtremeSpeedImpactState {
-  if (age < EXTREME_SPEED_IMPACT_FIRST_AGE || age > EXTREME_SPEED_IMPACT_LAST_AGE) {
-    return { targetX2: 0, hitsplatIndex: null };
-  }
+  if (age < EXTREME_SPEED_IMPACT_FIRST_AGE) return { targetX2: restX2, hitsplatIndex: null };
+  if (age > EXTREME_SPEED_IMPACT_LAST_AGE) return { targetX2: 0, hitsplatIndex: null };
   const direction = targetSide === "player" ? 1 : -1;
-  let x2 = 0;
+  // The task adds to the live x2 (the target's idle rest) and its last step stops the moment x2 reaches 0 (rqa4).
+  let x2 = restX2;
   let phase = 0;
   let delay = 0;
   let alternations = 0;
@@ -185,7 +187,7 @@ export function extremeSpeedImpactAtAge(
     } else if (phase === 2) {
       pulsesLeft -= 1;
       phase = pulsesLeft === 0 ? 3 : 0;
-    } else {
+    } else if (x2 !== 0) {
       x2 -= direction;
     }
   }
@@ -214,6 +216,7 @@ export function extremeSpeedImpactAtAge(
 export function extremeSpeedHitsplatsAtAge(
   age: number,
   targetSide: ExtremeSpeedSide,
+  restX2 = 0,
 ): readonly ExtremeSpeedHitsplatState[] {
   const local = age - EXTREME_SPEED_HITSPLAT_FIRST_AGE;
   if (local < 0) return [];
@@ -233,6 +236,7 @@ export function extremeSpeedHitsplatsAtAge(
     targetX2: extremeSpeedImpactAtAge(
       firstVisibleAge - 3,
       targetSide,
+      restX2,
     ).targetX2,
     y2: yOffsets[index]!,
     matrixScale: 512,

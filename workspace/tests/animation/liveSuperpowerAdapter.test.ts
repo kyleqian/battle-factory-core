@@ -95,7 +95,12 @@ describe("D4 Superpower (276) faithful timing", () => {
     const base = { attackerSide: "player" as const, attackerSpecies: "MACHAMP", targetSpecies: "GOLEM", attacker: anchors(72, 86), target: anchors(176, 49),
       palettes: { unfaded: Array(512).fill(0), faded: Array(512).fill(0), hardware: Array(512).fill(0) } as never, orbPalette: [], meteorPalette: [], rockPalette: [],
       activationOrder: Array.from({ length: 64 }, (_, i) => i), sort: (previous: readonly number[]) => [...previous], monbgCntRow: 10 as const };
-    expect(liveSuperpowerInputs({ ...base, target: anchors(176, 49, { x2: 2, y2: 0 }) })).toBeNull();
+    // rqa4: a target x2 rest engages (the target OAM carries it until ShakeMon's absolute write); a target y2 rest and any attacker rest still decline.
+    const restOam = (rest: { x2: number; y2: number }, age: number) => (liveSuperpowerInputs({ ...base, target: anchors(176, 49, rest) })!.animationInputsAt(age).buffers as { hardwareOam: string[] }).hardwareOam;
+    expect(restOam({ x2: 1, y2: 0 }, 20)).not.toEqual(restOam({ x2: 0, y2: 0 }, 20));
+    expect(restOam({ x2: 1, y2: 0 }, 247)).toEqual(restOam({ x2: 0, y2: 0 }, 247));
+    expect(liveSuperpowerInputs({ ...base, target: anchors(176, 49, { x2: 0, y2: 1 }) })).toBeNull();
+    expect(liveSuperpowerInputs({ ...base, attacker: anchors(72, 86, { x2: 1, y2: 0 }) })).toBeNull();
     expect(liveSuperpowerInputs({ ...base, attacker: anchors(72, 86, { x2: 0, y2: 1 }) })).toBeNull();
     const regs = (row: 10 | 11, age: number) => liveSuperpowerInputs({ ...base, monbgCntRow: row })!.animationInputsAt(age).registers as Record<string, number>;
     expect([regs(10, 10).bg2hofs, regs(11, 10).bg2hofs, regs(10, 11).bg2hofs, regs(11, 11).bg2hofs]).toEqual([(32 - 72) & 0x1ff, 0, (32 - 72) & 0x1ff, (32 - 72) & 0x1ff]);

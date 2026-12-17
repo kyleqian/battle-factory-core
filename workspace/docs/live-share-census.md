@@ -36,8 +36,9 @@ differed by 866 px (age 60) and RATTATA by 306,683 px; after, both are 0 px. Tie
 the change. Census re-run with the change: jsonl byte-identical to the base run, same `battleDigest`, 0 render throws, so seeds 0..999 never reach the case
 (a generated Factory team pairing Hitmonchan Mach Punch against ONIX / RATTATA is rare); the gain is in coverage, not in this census.
 
-Still declined by design, not touched here (live-species-audit-9 / 10): the other idle-rest target gates (Revenge, Extrasensory with a RATTATA target
-about 34k px residual, Psywave, Shock Wave, Superpower, Nightmare, Spit Up, Fury Cutter, Overheat). None occurs in seeds 0..999 either.
+Still declined (live-species-audit-9 / 10; rqa4 lifted Revenge, Extrasensory with a RATTATA target, Psywave (already exact), Shock Wave with a RATTATA target, Superpower, Fury Cutter,
+Overheat, Will-O-Wisp, Pursuit, Extreme Speed and Psych Up, all vs an ONIX / RATTATA target, in `docs/qak247-clip-sweep.md` "rqa4"): Extrasensory with an ONIX target (3,693 px residual), Shock Wave with an
+ONIX target (Ground-immune, no body exists), Nightmare and Spit Up (the stager cannot build their histories), Ice Ball / Curse and the attacker-rest side of every gate (not attempted). None occurs in seeds 0..999 either.
 Gates: `npm run typecheck` exit 0; importer set of the 2 changed src files (`machPunch.ts`, `liveQ2Moves.ts`), 476 files PASS in 20 batches; `npm run test:gate` 361 files / 2,852 tests pass.
 
 ## ordl126 landing (2026-10-12; base master `9a184dfa6`, production src `b4befa039` + the generated Odor Sleuth 316 / False Swipe 206 plans)

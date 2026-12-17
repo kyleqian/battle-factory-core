@@ -80,6 +80,8 @@ export interface ExtrasensoryLiveInputs {
    * unelevated windows (opponent target 40 -> 8..72, player target 80 -> 48..112); the live provider passes the species elevation.
    */
   readonly targetYElevation?: number;
+  /** The target's idle x2 rest (ONIX / RATTATA opponent = +1): the monbg scroll is bgX0 = 32 - (x + x2), so every scanline base moves by -x2. Absent = 0. */
+  readonly targetRestX2?: number;
   /**
    * asl155 (D4 faithful timing): the source-fitted stage-2 data[1] 5 split row (lines <= 28 show the preceding row). Absent / true = the
    * first-body phase; false = a player attacker's later body, whose dominant measured phase is S = 0 on that row (liveMoveTimingPolicy.ts 326).
@@ -120,6 +122,8 @@ export interface ExtrasensoryState {
     readonly lower: number;
     readonly upper: number;
     readonly baseHofs: number;
+    /** The target's idle x2 rest: an undistorted monbg frame is the sprite at corner + rest (scroll base - rest). */
+    readonly restX2?: number;
     readonly sourceScanlineHofs: readonly number[];
     readonly scanlineHofs: readonly number[];
   }>;
@@ -220,7 +224,7 @@ function sharedTask(slot: number, callback: string, role: string,
 
 function generatedScanline(age: number, input: Readonly<ExtrasensoryLiveInputs>): readonly number[] {
   const stage = stageAt(age);
-  const base = input.targetSide === "opponent" ? -144 : -40;
+  const base = (input.targetSide === "opponent" ? -144 : -40) - (input.targetRestX2 ?? 0);
   const { lower, upper } = distortionWindow(input);
   const result = Array(160).fill(base) as number[];
   if (!stage) return result;
@@ -302,6 +306,7 @@ export function extrasensoryAtAge(age: number, input: Readonly<ExtrasensoryLiveI
       lower: distortionWindow(input).lower,
       upper: distortionWindow(input).upper,
       baseHofs: input.targetSide === "opponent" ? -144 : -40,
+      ...(input.targetRestX2 ? { restX2: input.targetRestX2 } : {}),
       sourceScanlineHofs: generatedScanline(age, input),
       scanlineHofs: displayedStage ? displayedScanline : precedingScanline,
     },

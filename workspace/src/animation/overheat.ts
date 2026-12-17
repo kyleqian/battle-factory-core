@@ -572,7 +572,8 @@ function paletteStateAtAge(age: number, input: Readonly<OverheatLiveInputs>): Ov
 
 function battlersAtAge(age: number, input: Readonly<OverheatLiveInputs>) {
   const attackerShake = age >= 138 ? shakeOffsetAt(age, 138, 3, 15) : shakeOffsetAt(age, 35, 2, 15);
-  const targetShake = shakeOffsetAt(age, 107, 10, 25);
+  // The target's front-idle rest x2 holds until ShakeMon's first absolute write at age 107 (rqa4); the monbg scroll follows it.
+  const targetShake = age < 107 ? input.targetSprite.x2 : shakeOffsetAt(age, 107, 10, 25);
   const targetHidden = age >= 7 && age < 186;
   const attacker = { ...input.attackerSprite, x2: attackerShake, y2: 0, visible: (input.attackerSprite.flags & 4) === 0 };
   const target = { ...input.targetSprite, x2: targetShake, y2: 0, flags: targetHidden ? input.targetSprite.flags | 4 : input.targetSprite.flags, visible: !targetHidden && (input.targetSprite.flags & 4) === 0 };

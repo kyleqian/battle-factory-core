@@ -35,7 +35,7 @@ function revengeModel(k: RevengeModelKnown26): LiveRevengeRow[] {
     if (r === MONBG) for (let i = 0; i < 16; i += 1) { unfaded[monbgBank * 16 + i] = faded[objBank * 16 + i]!; faded[monbgBank * 16 + i] = faded[objBank * 16 + i]!; }
     const y = yAt(r); for (let i = 0; i < 16; i += 1) faded[attBank * 16 + i] = y ? blendTo(unfaded[attBank * 16 + i]!, y, 0x1f) : unfaded[attBank * 16 + i]!;
     const hw = r === 0 ? [...k.palette0] : [...prevFaded]; if (r >= MONBG) for (let i = 0; i < 16; i += 1) hw[monbgBank * 16 + i] = faded[monbgBank * 16 + i]!;
-    const x2 = shakeX2(r);
+    const x2 = r < SHAKE ? k.targetIdle.x2 : shakeX2(r);
     const reg: Record<string, number> = { ...k.registers0 }, bb: Record<string, number> = { gBattle_BG0_X: 0, gBattle_BG0_Y: 0, gBattle_BG1_X: 0, gBattle_BG1_Y: 0, gBattle_BG2_X: 0, gBattle_BG2_Y: 0, gBattle_BG3_X: 0, gBattle_BG3_Y: 0 };
     if (r >= MONBG && r < CLEAR + 3) { bb[monbg === "bg1" ? "gBattle_BG1_X" : "gBattle_BG2_X"] = targetX - (k.targetIdle.x + x2) + bgX0; bb[monbg === "bg1" ? "gBattle_BG1_Y" : "gBattle_BG2_Y"] = bgY0 + (targetY - (k.targetIdle.y + k.targetIdle.y2)); }
     if (r >= 1) { reg.win0h = k.bodyWin.win0h; reg.win0v = k.bodyWin.win0v; }

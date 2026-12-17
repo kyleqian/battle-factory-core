@@ -96,8 +96,9 @@ export interface LiveWillOWispInputs {
 const wispCache = new Map<string, readonly string[][]>();
 
 /**
- * MOVE_WILL_O_WISP (261) live inputs (prep20 s1.1 + G1). Declines (null) when the target has a non-zero idle rest (and, on later bodies, the attacker)
- * (Task_UpdateMonBg follows the target's x + x2 and AnimTask_ShakeMon2 restores x2 to 0, unproven for a non-zero rest).
+ * MOVE_WILL_O_WISP (261) live inputs (prep20 s1.1 + G1). Declines (null) when the target has a non-zero idle y2 rest (and, on later bodies, the attacker).
+ * A target x2 rest (ONIX / RATTATA) holds until AnimTask_ShakeMon2's first absolute write at fireStart: the OBJ rows before it and the monbg
+ * scroll (Task_UpdateMonBg follows x + x2) carry it, afterwards x2 is the shake offset (rqa4, 0 px, receipts rqa4-will-o-wisp-*).
  * Rows: hardware OAM from the assembler; palette = composite + ANIM_TAG_WISP_FIRE (slot 7, OBJ bank 23) loaded on row 2,
  * ANIM_TAG_WISP_ORB (slot 8, bank 24) on row 5, and the monbg copy of the target's OBJ palette into BG bank 8 (opponent
  * target) / 9 (player target) on row 7; BG registers = S0 + MoveBattlerSpriteToBG / Task_UpdateMonBg (row 8: cnt
@@ -106,7 +107,7 @@ const wispCache = new Map<string, readonly string[][]>();
  */
 export function liveWillOWispInputs(args: LiveWillOWispArgs): LiveWillOWispInputs | null {
   const { attackerSide, attacker, target } = args;
-  if (target.frontIdleRest.x2 !== 0 || target.frontIdleRest.y2 !== 0) return null;
+  if (target.frontIdleRest.y2 !== 0) return null;
   // The attacker-side idle rest is proven on first bodies only (RATTATA / ONIX opponent attackers, species audit 5); a later body declines.
   if (args.laterBody && (attacker.frontIdleRest.x2 !== 0 || attacker.frontIdleRest.y2 !== 0)) return null;
   const targetSide: Side = attackerSide === "player" ? "opponent" : "player";
@@ -115,19 +116,25 @@ export function liveWillOWispInputs(args: LiveWillOWispArgs): LiveWillOWispInput
   const attackerCenter = attacker.battlePositionCenter, targetCenter = target.picOffsetPoint;
   const t = args.timeline(attackerCenter, targetCenter);
   const attackerObject = battlerObject(attackerSide, attacker), targetObject = battlerObject(targetSide, target);
-  const key = JSON.stringify([attackerSide, attackerCenter, targetCenter, attackerObject.attr, targetObject.attr, args.activationOrder]);
-  let rows = wispCache.get(key);
-  if (!rows) {
-    rows = liveWillOWispHardwareOamRows({
-      attackerSide, attackerCenter, targetCenter, attacker: attackerObject, target: targetObject, scene: KNOWN_ENTRY_SCENE,
-      orbTileBase: 537, fireTileBase: 305, orbPaletteSlot: 8, firePaletteSlot: 7,
-      occupiedSlots: KNOWN_ENTRY_OCCUPIED_SLOTS, activationOrder: args.activationOrder, sort: args.sort, timeline: t,
-      spritesAt: (state) => args.spritesAt(state, attackerCenter, targetCenter),
-    });
-    if (wispCache.size > 16) wispCache.clear();
-    wispCache.set(key, rows);
-  }
-  const hardwareRows = rows;
+  // The target's idle rest holds until AnimTask_ShakeMon2's first absolute x2 write at fireStart (rqa4); the rows after it carry the zeroed battler.
+  const rowsFor = (object: ReturnType<typeof battlerObject>) => {
+    const key = JSON.stringify([attackerSide, attackerCenter, targetCenter, attackerObject.attr, object.attr, args.activationOrder]);
+    let built = wispCache.get(key);
+    if (!built) {
+      built = liveWillOWispHardwareOamRows({
+        attackerSide, attackerCenter, targetCenter, attacker: attackerObject, target: object, scene: KNOWN_ENTRY_SCENE,
+        orbTileBase: 537, fireTileBase: 305, orbPaletteSlot: 8, firePaletteSlot: 7,
+        occupiedSlots: KNOWN_ENTRY_OCCUPIED_SLOTS, activationOrder: args.activationOrder, sort: args.sort, timeline: t,
+        spritesAt: (state) => args.spritesAt(state, attackerCenter, targetCenter),
+      });
+      if (wispCache.size > 16) wispCache.clear();
+      wispCache.set(key, built);
+    }
+    return built;
+  };
+  const rowsRest = rowsFor(targetObject);
+  const hardwareRows = target.frontIdleRest.x2 === 0 ? rowsRest : rowsFor(battlerObject(targetSide, { ...target, frontIdleRest: { x2: 0, y2: 0 } }));
+  const shakeBegun = (state: number) => state >= t.fireStart;
   const monbgBank = targetSide === "opponent" ? 8 : 9, targetObjBank = targetSide === "opponent" ? 17 : 16;
   const layer = targetSide === "opponent" ? "bg1" : "bg2";
   const shakeX2 = (state: number) => state >= t.fireStart && state <= t.fireStart + 23
@@ -145,7 +152,7 @@ export function liveWillOWispInputs(args: LiveWillOWispArgs): LiveWillOWispInput
     if (age >= 8) {
       registers[`${layer}cnt`] = targetSide === "opponent" ? (age >= t.fireStart ? 0x5c01 : 0x5c02) : 0x5e02;
       if (age < t.fireEnd + 6) {
-        registers[`${layer}hofs`] = (32 - (target.spriteCenter.x + shakeX2(age - 1))) & 0x1ff;
+        registers[`${layer}hofs`] = (32 - (target.spriteCenter.x + (shakeBegun(age - 1) ? shakeX2(age - 1) : target.frontIdleRest.x2))) & 0x1ff;
         registers[`${layer}vofs`] = (32 - target.spriteCenter.y) & 0x1ff;
       }
     }
@@ -161,7 +168,7 @@ export function liveWillOWispInputs(args: LiveWillOWispArgs): LiveWillOWispInput
         attackerArt: art(args.attackerSpecies, attackerObject), targetArt: art(args.targetSpecies, targetObject),
         // Not consumed by the renderer branch (the reducer passes them through).
         taskSlots: { updateMonBg: 1, clearMonBg: 1, panning: 0, shake: 2 }, liveTasks: [],
-        buffers: { softwareOam: [], hardwareOam: hardwareRows[Math.min(age, hardwareRows.length - 1)]!,
+        buffers: { softwareOam: [], hardwareOam: (shakeBegun(age) ? hardwareRows : rowsRest)[Math.min(age, hardwareRows.length - 1)]!,
           softwareMatrices: IDENTITY_MATRICES, hardwareMatrices: IDENTITY_MATRICES },
         palette: { unfaded: palette, faded: palette, hardware: palette },
         registers: registersAt(age),
@@ -195,6 +202,8 @@ export interface LivePursuitInputs {
   readonly animationInputsAt: (age: number) => Record<string, unknown>;
 }
 
+/** AnimTask_ShakeTargetBasedOnMovePowerOrDmg's creation row: the target's idle rest holds until it (rqa4); the rows after it carry the zeroed battler. */
+const PURSUIT_SHAKE_AGE = 47;
 const pursuitCache = new Map<string, ReturnType<typeof livePursuitHardwareOamRows>>();
 const resourceWords = (name: string): readonly number[] =>
   (paletteData.resources as Record<string, { colors: readonly number[] }>)[name]!.colors;
@@ -215,25 +224,30 @@ const pursuitBldy = (age: number): { bldcnt: number; bldy: number } => {
  * into BG bank 8 / 9 from row 4, the BG_DARK bank-2 palette on rows 27..83; registers = S0 + MoveBattlerSpriteToBG /
  * Task_UpdateMonBg (row 5: cnt, scroll 32 - (centre + shake x2 one row later); cleared on row 63), the BLDY ramps of
  * fadetobg / restorebg and the hit-splat blend (bldcnt 0x3f40, bldalpha 0x080c on rows 47..58). Declines on a non-zero
- * idle rest (the shake restores x2 to 0).
+ * idle y2 rest; a target x2 rest (ONIX / RATTATA) is carried as the shake's initial offset (rqa4, 0 px, receipts rqa4-pursuit-*).
  */
 export function livePursuitInputs(args: LivePursuitArgs): LivePursuitInputs | null {
   const { attackerSide, attacker, target } = args;
-  if (target.frontIdleRest.x2 !== 0 || target.frontIdleRest.y2 !== 0) return null;
+  if (target.frontIdleRest.y2 !== 0) return null;
   const targetSide: Side = attackerSide === "player" ? "opponent" : "player";
   const attackerObject = battlerObject(attackerSide, attacker), targetObject = battlerObject(targetSide, target);
   const impactCenter = target.picOffsetPoint;
   const branch = args.branch ?? "normal";
-  const key = JSON.stringify([attackerSide, impactCenter, attackerObject.attr, targetObject.attr, args.activationOrder, branch]);
-  let built = pursuitCache.get(key);
-  if (!built) {
-    built = livePursuitHardwareOamRows({ attacker: attackerObject, target: targetObject, scene: KNOWN_ENTRY_SCENE, impactCenter,
-      impactSlot: 3, impactMatrixNum: 0, impactTileBase: 305, impactPaletteSlot: 7, impactScale: branch === "switchout" ? 303 : 372, activationOrder: args.activationOrder,
-      sort: args.sort });
-    if (pursuitCache.size > 16) pursuitCache.clear();
-    pursuitCache.set(key, built);
-  }
-  const rows = built;
+  // The target's idle rest holds until AnimTask_ShakeTargetBasedOnMovePowerOrDmg's first absolute write (rqa4); the rows after it carry the zeroed battler.
+  const rowsFor = (object: ReturnType<typeof battlerObject>) => {
+    const key = JSON.stringify([attackerSide, impactCenter, attackerObject.attr, object.attr, args.activationOrder, branch]);
+    let built = pursuitCache.get(key);
+    if (!built) {
+      built = livePursuitHardwareOamRows({ attacker: attackerObject, target: object, scene: KNOWN_ENTRY_SCENE, impactCenter,
+        impactSlot: 3, impactMatrixNum: 0, impactTileBase: 305, impactPaletteSlot: 7, impactScale: branch === "switchout" ? 303 : 372, activationOrder: args.activationOrder,
+        sort: args.sort });
+      if (pursuitCache.size > 16) pursuitCache.clear();
+      pursuitCache.set(key, built);
+    }
+    return built;
+  };
+  const rowsRest = rowsFor(targetObject);
+  const rowsFree = target.frontIdleRest.x2 === 0 ? rowsRest : rowsFor(battlerObject(targetSide, { ...target, frontIdleRest: { x2: 0, y2: 0 } }));
   const monbgBank = targetSide === "opponent" ? 8 : 9, targetObjBank = targetSide === "opponent" ? 17 : 16;
   const layer = targetSide === "opponent" ? "bg1" : "bg2";
   const darkBank2 = (darkBgAsset as unknown as { paletteBank2Bgr555: number[] }).paletteBank2Bgr555;
@@ -263,12 +277,12 @@ export function livePursuitInputs(args: LivePursuitArgs): LivePursuitInputs | nu
   return {
     impactCenter, duration: PURSUIT_ROWS,
     animationInputsAt: (age: number) => {
-      const row = Math.min(age, rows.oam.length - 1), palette = paletteAt(age);
+      const rows = age < PURSUIT_SHAKE_AGE ? rowsRest : rowsFree, row = Math.min(age, rows.oam.length - 1), palette = paletteAt(age);
       return {
         branch,
         attackerSpriteSlot: attackerObject.slot, targetSpriteSlot: targetObject.slot,
         attackerAttr2: attackerObject.attr[2], targetAttr2: targetObject.attr[2],
-        targetInitialOffset: { x: 0, y: 0 },
+        targetInitialOffset: { x: target.frontIdleRest.x2, y: 0 },
         // Task slots only label the reducer's task records (not drawn).
         taskSlots: { fadeToDark: 2, monbg: 1, shake: 3, clearMonbg: 1, restoreBattle: 2 },
         impact: { slot: 3, matrixSlot: 0, attr: [0, 0, 0], subpriority: attackerObject.subpriority - 3, paletteSlot: 7, tileSlot: 6,
@@ -302,6 +316,8 @@ export interface LiveFuryCutterArgs {
   readonly sort: LiveSpriteOrderSort;
 }
 const furyCache = new Map<string, readonly string[][]>();
+/** The body's first ShakeMon write of the target's x2 / y2 (rqa4: the rest holds through age 14 in both the OBJ and the monbg scroll). */
+const FURY_SHAKE_AGE = 15;
 
 /**
  * fury99 (docs/fury99-fury-cutter-counters.md): the hardware rows Move_FURY_CUTTER's complex_palette_blend shows blended. Medium
@@ -336,19 +352,25 @@ const furyCutterBlendWord = (word: number): number => {
  */
 export function liveFuryCutterInputs(args: LiveFuryCutterArgs): { duration: number; animationInputsAt: (age: number) => Record<string, unknown> } | null {
   const { attackerSide, attacker, target } = args;
-  if (target.frontIdleRest.x2 !== 0 || target.frontIdleRest.y2 !== 0) return null;
+  if (target.frontIdleRest.y2 !== 0) return null;
   const targetSide: Side = attackerSide === "player" ? "opponent" : "player";
   const attackerObject = battlerObject(attackerSide, attacker), targetObject = battlerObject(targetSide, target);
-  const key = JSON.stringify([attackerSide, args.counter, attackerObject.attr, targetObject.attr, args.activationOrder]);
-  let rows = furyCache.get(key);
-  if (!rows) {
-    rows = liveFuryCutterHardwareOamRows({ attacker: attackerObject, target: targetObject, targetSide, scene: KNOWN_ENTRY_SCENE,
-      rightHit: (args.counter & 1) === 1, sliceSlot: 3, cutTileBase: 305, cutPaletteSlot: 7, activationOrder: args.activationOrder,
-      sort: args.sort });
-    if (furyCache.size > 16) furyCache.clear();
-    furyCache.set(key, rows);
-  }
-  const hardwareRows = rows;
+  // The target's idle rest holds until the body's ShakeMon first writes x2 / y2 absolutely (FURY_SHAKE_AGE); the hardware rows after it carry the zeroed battler.
+  const hardwareRowsFor = (object: ReturnType<typeof battlerObject>): readonly string[][] => {
+    const key = JSON.stringify([attackerSide, args.counter, attackerObject.attr, object.attr, args.activationOrder]);
+    let built = furyCache.get(key);
+    if (!built) {
+      built = liveFuryCutterHardwareOamRows({ attacker: attackerObject, target: object, targetSide, scene: KNOWN_ENTRY_SCENE,
+        rightHit: (args.counter & 1) === 1, sliceSlot: 3, cutTileBase: 305, cutPaletteSlot: 7, activationOrder: args.activationOrder,
+        sort: args.sort });
+      if (furyCache.size > 16) furyCache.clear();
+      furyCache.set(key, built);
+    }
+    return built;
+  };
+  const hardwareRowsRest = hardwareRowsFor(targetObject);
+  const hardwareRows = target.frontIdleRest.x2 === 0 ? hardwareRowsRest
+    : hardwareRowsFor(battlerObject(targetSide, { ...target, frontIdleRest: { x2: 0, y2: 0 } }));
   const monbgBank = targetSide === "opponent" ? 8 : 9, targetObjBank = targetSide === "opponent" ? 17 : 16;
   const layer = targetSide === "opponent" ? "bg1" : "bg2";
   const cutPalette = resourceWords("ANIM_TAG_CUT");
@@ -370,7 +392,7 @@ export function liveFuryCutterInputs(args: LiveFuryCutterArgs): { duration: numb
       registers[`${layer}cnt`] = targetSide === "opponent" ? 0x5c02 : 0x5e02;
       if (age < 37) {
         const shakeY = age >= 17 && age <= 30 && Math.floor((age - 17) / 2) % 2 === 0 ? 3 : 0;
-        registers[`${layer}hofs`] = (32 - target.spriteCenter.x) & 0x1ff;
+        registers[`${layer}hofs`] = (32 - (target.spriteCenter.x + (age < FURY_SHAKE_AGE ? target.frontIdleRest.x2 : 0))) & 0x1ff;
         registers[`${layer}vofs`] = (32 - (target.spriteCenter.y + shakeY)) & 0x1ff;
       }
     }
@@ -387,7 +409,7 @@ export function liveFuryCutterInputs(args: LiveFuryCutterArgs): { duration: numb
         attackerArt: art(args.attackerSpecies, attackerObject), targetArt: art(args.targetSpecies, targetObject),
         // Not consumed by the renderer branch (the reducer passes them through).
         ownedSprites: [], liveTasks: [],
-        buffers: { softwareOam: [], hardwareOam: hardwareRows[Math.min(age, hardwareRows.length - 1)]!,
+        buffers: { softwareOam: [], hardwareOam: (age < FURY_SHAKE_AGE ? hardwareRowsRest : hardwareRows)[Math.min(age, hardwareRows.length - 1)]!,
           softwareMatrices: IDENTITY_MATRICES, hardwareMatrices: IDENTITY_MATRICES },
         palette: { unfaded: palette, faded: palette, hardware: palette },
         registers: registersAt(age),
@@ -721,13 +743,12 @@ const revengeCache = new Map<string, ReturnType<typeof liveRevengeHardwareOamRow
  * (known-entry allocator: PURPLE_SCRATCH tile 305, PURPLE_SWIPE 537, IMPACT 305 (reloaded after the scratch is freed), all on palette
  * slot 7 = OBJ bank 23; matrices 1 and 2 held at the known entry); every other input from the prep26 source model (liveRevengeInputs.ts)
  * with the activation palette = the asset composite and the registers = S0 (the accepted bodies are first bodies; after a Tackle the
- * renderer branch reads only registers the body writes: the monbg scroll and the blend). Declines (null) for a non-zero TARGET idle rest
- * (the AnimTask_ShakeMon2 x2 program is proven from a zero rest only: lifted, ONIX / RATTATA targets leave 99,435 / 37,733 px); an
- * attacker rest is exact (species audit 9 gate lift: ONIX / RATTATA opponent attackers 0 px).
+ * renderer branch reads only registers the body writes: the monbg scroll and the blend). A target idle rest (ONIX / RATTATA) holds until
+ * AnimTask_ShakeMon2 writes x2 absolutely at row 99 (liveRevengeInputs.ts), so the monbg follows it before that (rqa4: 0 px, both species);
+ * an attacker rest is exact (species audit 9 gate lift: ONIX / RATTATA opponent attackers 0 px).
  */
 export function liveRevengeInputs(args: LiveRevengeInputArgs): { duration: number; animationInputsAt: (age: number) => Record<string, unknown> } | null {
   const { attackerSide, attacker, target } = args;
-  if (target.frontIdleRest.x2 !== 0 || target.frontIdleRest.y2 !== 0) return null;
   const targetSide: Side = attackerSide === "player" ? "opponent" : "player";
   const attackerObject = battlerObject(attackerSide, attacker), targetObject = battlerObject(targetSide, target);
   const key = JSON.stringify([attackerSide, attacker.battlePositionCenter, target.battlePositionCenter, target.picOffsetPoint, attackerObject.attr, targetObject.attr, args.activationOrder]);
@@ -882,11 +903,12 @@ const extrasensoryCache = new Map<string, ReturnType<typeof liveExtrasensoryHard
  * y2 from liveExtrasensoryInputs.ts with the activation palette = the asset composite, the registers = S0 and the FIRST-BODY scanline entry
  * buffers (history: the caller gates the body on the battle's first animation unit). The distortion window is GetBattlerYCoordWithElevation(target)
  * -+ 32 (the reducer's targetYElevation input). Task slots (fade 0, psy 1, blend 0, distortion 3, clone 0, monbg 2, clear 0, restore 3) are K.
- * Declines (null) for a non-zero target idle rest (the reducer's base HOFS is 32 - the target X).
+ * A RATTATA target's idle rest (x2 = +1) moves the monbg base HOFS to 32 - (x + x2) on every scanline (rqa4: 0 px over the 161-row window, two fresh
+ * probes). An ONIX target declines (null): its sprite top (rows 12 .. 26) reads scanline buffers one hand-off off the model (3,693 px over 46 ages).
  */
 export function liveExtrasensoryInputs(args: LiveExtrasensoryInputArgs): { duration: number; animationInputsAt: (age: number) => Record<string, unknown> } | null {
   const { attackerSide, attacker, target } = args;
-  if (target.frontIdleRest.x2 !== 0 || target.frontIdleRest.y2 !== 0) return null;
+  if ((target.frontIdleRest.x2 !== 0 && args.targetSpecies !== "RATTATA") || target.frontIdleRest.y2 !== 0) return null;
   const targetSide: Side = attackerSide === "player" ? "opponent" : "player";
   const attackerObject = battlerObject(attackerSide, attacker), targetObject = battlerObject(targetSide, target);
   const rows = liveExtrasensoryRowCount(args.lateLag), cloneSlot = 3, cloneMatrix = 0;
@@ -908,7 +930,7 @@ export function liveExtrasensoryInputs(args: LiveExtrasensoryInputArgs): { durat
   const model = liveExtrasensoryRows({ side: attackerSide, registers0: S0_REGISTERS, palette0: args.palettes.hardware, faded0: args.palettes.faded,
     unfaded0: args.palettes.unfaded, psychicPalette: (psychicBgAsset as { palette: readonly Rgb[] }).palette.map(bgr555),
     attackerSlot: attackerObject.slot, attackerObjBank: attackerObject.attr[2] >>> 12 & 0xf,
-    target: { slot: targetObject.slot, x: target.spriteCenter.x, y: target.spriteCenter.y, x2: 0, y2: 0, objBank: targetObject.attr[2] >>> 12 & 0xf },
+    target: { slot: targetObject.slot, x: target.spriteCenter.x, y: target.spriteCenter.y, x2: target.frontIdleRest.x2, y2: target.frontIdleRest.y2, objBank: targetObject.attr[2] >>> 12 & 0xf },
     targetBattler: targetSide === "player" ? 0 : 1, cloneSlot, cloneMatrix,
     cloneStep: (j) => liveExtrasensoryCloneStep(j, args.attackerPictureHeight, GBA_SINE_TABLE_256),
     targetYElevation, scanline0, lateLag: args.lateLag, sine: GBA_SINE_TABLE_256 });
@@ -930,7 +952,7 @@ export function liveExtrasensoryInputs(args: LiveExtrasensoryInputArgs): { durat
         registers: m.registers,
         background: { currentVram: `vram-${m.vram}`, battleVram: "vram-0", psychicVram: "vram-1", monbgPaletteBank: targetSide === "opponent" ? 8 : 9 },
         scanline: m.scanline,
-        targetYElevation, ...(args.scanoutSplitRow === false ? { scanoutSplitRow: false } : {}),
+        targetYElevation, ...(target.frontIdleRest.x2 !== 0 ? { targetRestX2: target.frontIdleRest.x2 } : {}), ...(args.scanoutSplitRow === false ? { scanoutSplitRow: false } : {}),
         allocator: null, audio: null, liveCounts: { visualTasks: 0, soundTasks: 0, matrixBitmap: 0 }, animationRng: 0, gameplayRng: null, gameplayState: null,
       };
     },
@@ -1072,7 +1094,7 @@ export function liveShockWaveInputs(args: LiveShockWaveInputArgs): Record<string
     return { slot: o.slot, x: anchors.spriteCenter.x, y: anchors.spriteCenter.y, x2: 0, y2: 0, subpriority: o.subpriority, oamPriority: (o.attr[2] >>> 10) & 3,
       matrixNum: 0, matrix: [256, 0, 0, 256] as const, attr: o.attr };
   };
-  const attackerSprite = sprite(attackerSide, attacker), targetSprite = sprite(targetSide, target);
+  const attackerSprite = sprite(attackerSide, attacker), targetSprite = { ...sprite(targetSide, target), x2: target.frontIdleRest.x2, y2: target.frontIdleRest.y2 };
   const resource = (name: keyof typeof SHOCK_WAVE_K.tags) => {
     const [tileSlot, tileRange, pal] = SHOCK_WAVE_K.resources[name];
     return { tag: SHOCK_WAVE_K.tags[name], tileSlot, tileRange: [tileRange[0], tileRange[1]] as const, paletteAllocatorSlot: pal, hardwarePaletteBank: 16 + pal,

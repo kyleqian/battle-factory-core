@@ -3417,10 +3417,11 @@ export function liveMoveAnimationPresentationProven(
       // (the impact program writes the target x2 absolutely; no rest window was measured) and non-shiny battlers (normal palettes).
       if (liveBattlerIsShiny(field.player.personality) || liveBattlerIsShiny(field.opponent.personality)) return declined(declineSink, "other:shiny");
       const targetRest = liveBattlerAnchors(target.geometry.side, art, battlerX2Input).frontIdleRest;
-      if (attackerAnchors.frontIdleRest.x2 !== 0 || attackerAnchors.frontIdleRest.y2 !== 0 || targetRest.x2 !== 0 || targetRest.y2 !== 0) return null;
+      if (attackerAnchors.frontIdleRest.x2 !== 0 || attackerAnchors.frontIdleRest.y2 !== 0 || targetRest.y2 !== 0) return null;
       // The hit splats' anchor is the target battler sprite (x, y) on both sides (prep34 s1.4 A: DUGTRIO (72, 91), GOLEM (72, 96)).
       config = { move: "EXTREME_SPEED", attacker, target: affineCenterBattler(target), animationAgeOffset: 43,
         attackerYOffset: liveBattlerCoordAttrs(attacker.geometry.side, art).yOffset,
+        ...(targetRest.x2 !== 0 ? { targetRestX2: targetRest.x2 } : {}),
         fieldProfile: { playerHp: field.player.hp, opponentHp: field.opponent.hp, playerStatus: "none" } };
       break;
     }
@@ -4556,7 +4557,7 @@ export function liveMoveAnimationPresentationProven(
       const targetAnchors = liveBattlerAnchors(target.geometry.side, art, battlerX2Input);
       const inputs = livePursuitInputs({ attackerSide: attacker.geometry.side, attacker: attackerAnchors, target: targetAnchors,
         palettes, activationOrder, movePower: request.power, sort: sortGbaSpriteOrder, branch: (request.turn & 1) === 1 ? "switchout" : "normal",
-        targetOffsetAt: (state, power) => pursuitTargetOffsetAtAge(state, power, { x: 0, y: 0 }) });
+        targetOffsetAt: (state, power) => pursuitTargetOffsetAtAge(state, power, { x: targetAnchors.frontIdleRest.x2, y: 0 }) });
       if (inputs === null) return null;
       config = { move: "PURSUIT", attacker,
         target: { ...target, geometry: { ...target.geometry, battlePositionCenter: inputs.impactCenter } },
@@ -4569,7 +4570,7 @@ export function liveMoveAnimationPresentationProven(
       // never first bodies. Non-shiny, zero idle rests. later58
       // (docs/next-adapters-later58.md): at a LATER body the counter is read from the request's power (gBattleMovePower after
       // damagecalc = 10 << (counter - 1), x 1.5 under SWARM): 10 / 15 is counter 1, whose body is exact after Quick Attack / Growl /
-      // Splash (the history it starts from is unread); both species rests must be {0,0}.
+      // Splash (the history it starts from is unread); a first body with an opponent ONIX / RATTATA target is live (rqa4: the target rest holds through age 14); later bodies need both rests {0,0}.
       // fury99 (docs/fury99-fury-cutter-counters.md): plans54's payload carries furyCutterCounter (request.rolloutCounter, moveId-gated)
       // and keys the order host, so a later body after the user's own body has a known lend. Counters 2..5 render the left / right slice
       // (counter & 1) and the complex palette blend (liveFuryCutterBlendRows); nothing else of the previous body is read (Step2 restores
@@ -4656,7 +4657,7 @@ export function liveMoveAnimationPresentationProven(
     case 276: {
       // D4 faithful timing: Superpower (prep31 s1 / s3; liveSuperpowerInputs.ts). Known lend (the prep31 WEEZING player window follows a Tackle:
       // the renderer branch reads only registers the body writes, as Revenge), known-entry allocator (orb / meteor / rock tiles 305 / 537 / 433,
-      // banks 7 / 8 / 9, matrix 0), non-shiny, zero idle rests. The monbg write row (10 | 11) is the policy's, per side.
+      // banks 7 / 8 / 9, matrix 0), non-shiny, a zero attacker rest (a target x2 rest holds until ShakeMon, rqa4). The monbg write row (10 | 11) is the policy's, per side.
       if (!spriteOrderInput?.known) return declined(declineSink, "sprite-order-unknown");
       if (liveBattlerIsShiny(field.player.personality) || liveBattlerIsShiny(field.opponent.personality)) return declined(declineSink, "other:shiny");
       const palettes = composeLiveArtPalettes(art);
@@ -4713,8 +4714,8 @@ export function liveMoveAnimationPresentationProven(
     }
     case 351: {
       // Shock Wave (prep33 s1 / s3 item 1; liveOamMoves.ts liveShockWaveInputs). Any known lend (the lent 64-slot order is the L input), known-entry
-      // allocator (orb / circle / spark / lightning tiles 305 / 537 / 309 / 601), non-shiny, zero idle rests (the attacker's monbg origin and the
-      // target ShakeMon x2 start from the sprite centre). The reducer derives its timing from the seam geometry (shockWaveTimingFor).
+      // allocator (orb / circle / spark / lightning tiles 305 / 537 / 309 / 601), non-shiny, a zero attacker rest (its monbg origin starts from the
+      // sprite centre); a RATTATA target keeps its rest until ShakeMon (rqa4: 0 px; an ONIX target is Ground-immune, so no body exists to measure: declined). The reducer derives its timing from the seam geometry (shockWaveTimingFor).
       if (!spriteOrderInput?.known) return declined(declineSink, "sprite-order-unknown");
       if (liveBattlerIsShiny(field.player.personality) || liveBattlerIsShiny(field.opponent.personality)) return declined(declineSink, "other:shiny");
       const palettes = composeLiveArtPalettes(art);
@@ -4723,7 +4724,7 @@ export function liveMoveAnimationPresentationProven(
       if (palettes === null || activationOrder === null) return null;
       const targetAnchors = liveBattlerAnchors(target.geometry.side, art, battlerX2Input);
       const zeroRest = (a: typeof attackerAnchors) => a.frontIdleRest.x2 === 0 && a.frontIdleRest.y2 === 0;
-      if (!zeroRest(attackerAnchors) || !zeroRest(targetAnchors)) return null;
+      if (!zeroRest(attackerAnchors) || (!zeroRest(targetAnchors) && art[target.geometry.side].speciesSymbol !== "RATTATA")) return null;
       const rgb555 = (c: { r: number; g: number; b: number }) => (c.r >> 3) | (c.g >> 3) << 5 | (c.b >> 3) << 10;
       const resourcePalette = (name: "circleOfLight" | "electricOrbs" | "spark" | "lightning") =>
         (shockWaveAsset as unknown as { art: Record<string, { palette: { r: number; g: number; b: number }[] }> }).art[name]!.palette.map(rgb555);

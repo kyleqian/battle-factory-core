@@ -400,3 +400,36 @@ RATTATA scan (species 19, one probe each; its real Factory moves): Hyper Fang 0 
 **Receipts / test.** 20 receipts `tools/compare/fixtures/rqa3-*.json` (per-age `romFrameSha256`, two fresh `evidenceSha256`, `rqa2ResidualBeforeFix`), scenarios `tools/integration/fixtures/rqa2/mechanic-*.json`, entries appended to `CASES` in `tests/animation/opponentIdleRestAttackerBodies.test.ts`. Nineteen fail on the pre-rqa3 source (the Pursuit receipt is a staging pin and passes either way).
 
 **Harness papercuts.** `rqa2Case.sh` hard-coded `.integration/evidence/rqa2` (now `EVROOT`); a scan writes its staging scenarios into the committed `tools/integration/fixtures/rqa2/`; the aligned offset differs per move (Iron Defense 1, Metal Claw 4, Poison Tail 7); `renderSceneOn_RAPID_SPIN` has no `liveField` parameter; the generic probe's window (Smokescreen 124 frames) differs from the dedicated probes.
+
+## rqa4 (idle-rest target gates: an opponent RATTATA / ONIX TARGET, front-idle rest x2 +1)
+
+The live adapters declined (scene-off static fallback) whenever the TARGET was an opponent RATTATA or ONIX. The ROM keeps the rest until the first absolute x2 / y2 write (ShakeMon / ShakeMon2 / ...); after that the rest is lost, for the OAM and the monbg scroll alike (BG X = 32 - (x + x2)); relative writers (AnimTask_ExtremeSpeedImpact) keep it. Each gate was lifted only where the render reached 0 px on the Scene ON oracle (`bin/oracle --profile battle-scene-on`) against two fresh probes (`mechanicLab` `overrides.parties`). Scene ON presentation only; no rule, damage, RNG or event-order change.
+
+| Move (attacker) | Target | Rows | Declined fallback | Gate lifted, rest not modelled | Now |
+|---|---|---|---|---|---|
+| Revenge (HITMONLEE) | ONIX / RATTATA | 145 | 228,641 / 144,677 px | 99,435 / 37,733 | 0 px |
+| Extrasensory (NUZLEAF) | RATTATA | 161 | 3,079,241 | 4,920 | 0 px |
+| Shock Wave (PIKACHU) | RATTATA | 267 | 3,858,585 | 26,670 | 0 px |
+| Superpower (MACHAMP) | ONIX / RATTATA | 248 | 1,185,030 / 1,014,822 | 223,777 / 84,114 | 0 px |
+| Psywave (ALAKAZAM) | ONIX / RATTATA | 205 | already live | n/a | 0 px (pinned) |
+| Fury Cutter first body (SCYTHER) | ONIX / RATTATA | 43 | 31,105 / 12,648 | 16,365 / 6,150 | 0 px |
+| Overheat (CHARIZARD) | ONIX / RATTATA | 230 | 3,364,740 / 3,483,836 | 117,724 / 44,247 | 0 px |
+| Will-O-Wisp (NINETALES) | ONIX / RATTATA | 214 | 276,676 / 143,949 | 174,971 / 63,695 | 0 px |
+| Pursuit (UMBREON, power 40) | ONIX / RATTATA | 103 | 1,646,021 / 1,728,909 | 64,369 / 24,190 | 0 px |
+| Extreme Speed (DRAGONITE) | ONIX / RATTATA | 320 | 5,344,823 / 5,623,921 | 737,699 / 684,760 | 0 px |
+| Psych Up (ALAKAZAM) | ONIX / RATTATA | 179 | 3,024,336 / 3,114,649 | 195,289 / 73,390 | 0 px |
+
+**Mechanisms.** OAM-row moves (Fury Cutter, Will-O-Wisp, Pursuit) build two hardware row sets (the rest attr and a rest-free `battlerObject`) and switch at the shake's first write (Fury Cutter age 15, Pursuit age 47, Will-O-Wisp `fireStart`), holding the rest in the monbg hofs until then; Pursuit's shake task also takes the live x2 as its initial offset. Overheat holds the target x2 until ShakeMon's write at age 107. Superpower and Extrasensory/Shock Wave carry the rest in the target OAM / monbg scroll base (the `liveSuperpowerInputs` cache key now includes the rest). Psych Up needed only the target OBJ draw at the rest (the gate removed; the rest holds all body). Extreme Speed: the impact task ADDS to x2 (starts at the rest, final return stops at x2 0), so it ends one callback sooner; `waitforvisualfinish` then releases the dust and the reappear task one frame earlier and the restore fade one frame earlier again (the bg scroll and the impact keep the raw age), 320 ROM rows versus 321 without the rest.
+
+**Left declined, with the measured residual.**
+- Extrasensory with an ONIX target: 3,693 px over 46 ages, the top-row scanline-buffer rows (not modelled).
+- Shock Wave with an ONIX target: Ground-immune, no body exists to probe.
+- Nightmare (sleeping target) and Spit Up (Stockpile counter): the mechanicLab stager cannot build those histories; not measured.
+- Ice Ball (needs the Rollout counter history), Curse, and every gate on the ATTACKER-rest side: not attempted. Revenge, Fury Cutter, Overheat, Will-O-Wisp, Pursuit and Psych Up with an ONIX / RATTATA ATTACKER still decline.
+- Extreme Speed with an ONIX / RATTATA attacker still declines; the lift covers the target rest only.
+
+**Receipts / test.** `tools/compare/fixtures/rqa4-*.json` (per-age `romFrameSha256`, two fresh `evidenceSha256`, `rqa4ResidualBeforeFix`), scenarios `tools/integration/fixtures/rqa4/mechanic-*.json`, `CASES` in `tests/animation/idleRestTargetBodies.test.ts` (per-age sha256 equality of render and ROM). Adapter tests updated: `fury99FuryCutterCounters`, `livePrep16MoveAdapters` (Overheat, Psych Up), `liveExtremeSpeedMementoAdapters`.
+
+**Gates (tested code commit `18132ebdc`, tree `ae6ad0376e0c683ae83945b92c5a8c983d9de7f9`).** Census seeds 0..199 Scene ON vs `census-m0/on-3bef207b8`: flat events identical 200/200, 63,877 commands unchanged, byte-identical shards 2/2. `npm run typecheck` exit 0. Importer set of the 11 changed src files: 1,105 files PASS in 45 batches. `npm run test:gate` 361 files / 2,852 tests pass. A live adapter is not whole-playable arbitrary-history exactness: each lift is exact for the probed first body / pairing only.
+
+**Harness papercuts.** `rqa4Case.sh` / `lsc1bCase.sh` hide probe errors behind `>/dev/null 2>&1`; the stager does not write `requestFields.power` (Pursuit read 0 and the shake amplitude was 1 px off until the receipt carried `{"power":40}`); species ids differ from the national dex above 251; the case script's scenario dir is hard-coded per step; the stager cannot build Stockpile / Nightmare histories; a sed edit hit the wrong near-duplicate line twice (Will-O-Wisp / Fury Cutter).

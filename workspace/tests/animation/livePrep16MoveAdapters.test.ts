@@ -127,8 +127,10 @@ describe("live prep16 move adapters (Overheat, Silver Wind, Psych Up player: fir
     const opp = (cfg(displayed("GOLEM", "CHARIZARD"), request(315, 1), firstOrder())!.config as any).animationInputs;
     expect(opp.background).toMatchObject({ controlRegister: "bg2cnt", monbgPaletteBank: 9, setupControl: 0x5e02 });
     expect(opp.attackerSprite).toMatchObject({ slot: 8, subpriority: 40 });
-    // The idle-x2 species (ONIX / RATTATA after a send-in) are not drawn with an idle offset by this body: decline.
-    expect(cfg(displayed("SOLROCK", "ONIX"), request(315, 0), firstOrder())).toBeNull();
+    // rqa4: an opponent ONIX target carries its idle x2 (held until ShakeMon's first write at age 107, receipts rqa4-overheat-*); an ONIX attacker still declines.
+    const onixTarget = (cfg(displayed("SOLROCK", "ONIX"), request(315, 0), firstOrder())!.config as any).animationInputs;
+    expect(onixTarget.targetSprite).toMatchObject({ x2: 1, y2: 0 });
+    expect(cfg(displayed("SOLROCK", "ONIX"), request(315, 1), firstOrder())).toBeNull();
   });
 
   it("Silver Wind uses the first-body S0 registers for BOTH sides (opponent: bg1cnt 0x9c00, win0 240/161, splitBg1Cnt 0x9c01) and shifts sparkle y with the target picture", () => {
@@ -168,7 +170,8 @@ describe("live prep16 move adapters (Overheat, Silver Wind, Psych Up player: fir
     // A later body's known order is accepted (later-bodies-bg receipt: Tackle / Splash / Psychic predecessors dense-exact).
     expect(cfg(f, request(244, 0), laterOrder())).not.toBeNull();
     expect(cfg(displayed("SKIPLOOM", "GOLEM", [0x71560001, undefined]), request(244, 0), firstOrder())).toBeNull();
-    expect(cfg(displayed("SKIPLOOM", "ONIX"), request(244, 0), firstOrder())).toBeNull();
+    // An ONIX target (front idle rest x2 1) is live: the target OBJ draw carries the rest (rqa4).
+    expect(cfg(displayed("SKIPLOOM", "ONIX"), request(244, 0), firstOrder())).not.toBeNull();
     const inputs = (cfg(f, request(244, 0), firstOrder())!.config as any).animationInputs;
     const mine = liveBattlerAnchors("player", art);
     expect(inputs.attackerPictureOrigin).toEqual(mine.picOffsetPoint);
