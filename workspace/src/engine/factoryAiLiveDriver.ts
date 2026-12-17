@@ -214,12 +214,42 @@ export function recordFactoryAiKnownItemEffect(
 }
 
 /**
- * Applies the source clear-on-party-change rule, then
- * `RecordLastUsedMoveByTarget` for the player target in Factory singles.
+ * `RecordLastUsedMoveByTarget` (battle_ai_script_commands.c:618-633) for the player target: `gLastMoves[target]` goes
+ * into the first free `usedMoves[target]` slot unless it is already there (a full 4-slot list drops it).
+ */
+export function recordFactoryAiLastTargetMove(
+  history: FactoryAiBattleHistory,
+  rulesContext: BattleScriptRulesContext,
+): FactoryAiBattleHistory {
+  const lastTargetMove = rulesContext.moveHistory.lastMoves[0];
+  if (
+    lastTargetMove === MOVE_NONE
+    || history.usedMoves[0].includes(lastTargetMove)
+    || history.usedMoves[0].length >= 4
+  ) {
+    return history;
+  }
+  return Object.freeze({
+    ...history,
+    usedMoves: replaceAt(
+      history.usedMoves,
+      0,
+      Object.freeze([...history.usedMoves[0], lastTargetMove]),
+    ) as FactoryAiBattleHistory["usedMoves"],
+  });
+}
+
+/**
+ * Applies the source clear-on-party-change rule and the observed ability / item effects, then (unless
+ * `recordTargetMove` is false) `RecordLastUsedMoveByTarget` for the player target in Factory singles.
+ * The ROM runs that record only from `ChooseMoveOrAction_Singles` (battle_ai_script_commands.c:403), so
+ * a turn that does not run the move chooser (AI switch, Struggle, Encore) passes `recordTargetMove: false`
+ * (docs/aif2-ai-history-record.md).
  */
 export function syncFactoryAiBattleHistory(
   history: FactoryAiBattleHistory,
   rulesContext: BattleScriptRulesContext,
+  options: Readonly<{ recordTargetMove?: boolean }> = {},
 ): FactoryAiBattleHistory {
   let usedMoves = history.usedMoves;
   let knownAbilities = history.knownAbilities;
@@ -243,19 +273,6 @@ export function syncFactoryAiBattleHistory(
     }
   }
 
-  const lastTargetMove = rulesContext.moveHistory.lastMoves[0];
-  if (
-    lastTargetMove !== MOVE_NONE
-    && !usedMoves[0].includes(lastTargetMove)
-    && usedMoves[0].length < 4
-  ) {
-    usedMoves = replaceAt(
-      usedMoves,
-      0,
-      Object.freeze([...usedMoves[0], lastTargetMove]),
-    ) as FactoryAiBattleHistory["usedMoves"];
-  }
-
   let synced = Object.freeze({
     usedMoves,
     knownAbilities,
@@ -263,6 +280,9 @@ export function syncFactoryAiBattleHistory(
     partyIndexes,
     clears,
   });
+  if (options.recordTargetMove !== false) {
+    synced = recordFactoryAiLastTargetMove(synced, rulesContext);
+  }
   for (let battler = 0; battler < 4; battler += 1) {
     const abilityId = rulesContext.aiObservedAbilityIds[battler]!;
     if (abilityId !== 0) {
@@ -671,15 +691,21 @@ export function submitLiveFactoryAiDecision<
     throw new Error("Factory AI live driver requires a trainer command boundary");
   }
 
-  const syncedHistory = syncFactoryAiBattleHistory(history, state.rules.rulesContext);
+  // RecordLastUsedMoveByTarget runs only inside the move chooser (battle_ai_script_commands.c:403): not on an AI
+  // switch turn (battle_controller_opponent.c:1540-1544), nor under Struggle / Encore (battle_main.c:4184-4197).
+  const switchPolicy = evaluateFactoryAiSwitchPolicy({
+    rules: state.rules.rulesContext,
+    rng: state.rng,
+  });
+  const runsMoveChooser = switchPolicy.selectedPartyIndex === null
+    && !battlerMoveSelectionIsForced(state.rules.rulesContext, 1);
+  const syncedHistory = syncFactoryAiBattleHistory(history, state.rules.rulesContext, {
+    recordTargetMove: runsMoveChooser,
+  });
   const view = createFactoryAiViewFromLiveRules({
     rulesContext: state.rules.rulesContext,
     history: syncedHistory,
     challenge,
-  });
-  const switchPolicy = evaluateFactoryAiSwitchPolicy({
-    rules: state.rules.rulesContext,
-    rng: state.rng,
   });
   if (switchPolicy.selectedPartyIndex !== null) {
     const submission = Object.freeze({
