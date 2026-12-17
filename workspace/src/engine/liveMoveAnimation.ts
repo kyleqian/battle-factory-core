@@ -4556,7 +4556,7 @@ export function liveMoveAnimationPresentationProven(
       const targetAnchors = liveBattlerAnchors(target.geometry.side, art, battlerX2Input);
       const inputs = livePursuitInputs({ attackerSide: attacker.geometry.side, attacker: attackerAnchors, target: targetAnchors,
         palettes, activationOrder, movePower: request.power, sort: sortGbaSpriteOrder, branch: (request.turn & 1) === 1 ? "switchout" : "normal",
-        targetOffsetAt: (state, power) => pursuitTargetOffsetAtAge(state, power, { x: 0, y: 0 }) });
+        targetOffsetAt: (state, power) => pursuitTargetOffsetAtAge(state, power, { x: targetAnchors.frontIdleRest.x2, y: 0 }) });
       if (inputs === null) return null;
       config = { move: "PURSUIT", attacker,
         target: { ...target, geometry: { ...target.geometry, battlePositionCenter: inputs.impactCenter } },

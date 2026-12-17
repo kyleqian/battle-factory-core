@@ -202,6 +202,8 @@ export interface LivePursuitInputs {
   readonly animationInputsAt: (age: number) => Record<string, unknown>;
 }
 
+/** AnimTask_ShakeTargetBasedOnMovePowerOrDmg's creation row: the target's idle rest holds until it (rqa4); the rows after it carry the zeroed battler. */
+const PURSUIT_SHAKE_AGE = 47;
 const pursuitCache = new Map<string, ReturnType<typeof livePursuitHardwareOamRows>>();
 const resourceWords = (name: string): readonly number[] =>
   (paletteData.resources as Record<string, { colors: readonly number[] }>)[name]!.colors;
@@ -222,25 +224,30 @@ const pursuitBldy = (age: number): { bldcnt: number; bldy: number } => {
  * into BG bank 8 / 9 from row 4, the BG_DARK bank-2 palette on rows 27..83; registers = S0 + MoveBattlerSpriteToBG /
  * Task_UpdateMonBg (row 5: cnt, scroll 32 - (centre + shake x2 one row later); cleared on row 63), the BLDY ramps of
  * fadetobg / restorebg and the hit-splat blend (bldcnt 0x3f40, bldalpha 0x080c on rows 47..58). Declines on a non-zero
- * idle rest (the shake restores x2 to 0).
+ * idle y2 rest; a target x2 rest (ONIX / RATTATA) is carried as the shake's initial offset (rqa4, 0 px, receipts rqa4-pursuit-*).
  */
 export function livePursuitInputs(args: LivePursuitArgs): LivePursuitInputs | null {
   const { attackerSide, attacker, target } = args;
-  if (target.frontIdleRest.x2 !== 0 || target.frontIdleRest.y2 !== 0) return null;
+  if (target.frontIdleRest.y2 !== 0) return null;
   const targetSide: Side = attackerSide === "player" ? "opponent" : "player";
   const attackerObject = battlerObject(attackerSide, attacker), targetObject = battlerObject(targetSide, target);
   const impactCenter = target.picOffsetPoint;
   const branch = args.branch ?? "normal";
-  const key = JSON.stringify([attackerSide, impactCenter, attackerObject.attr, targetObject.attr, args.activationOrder, branch]);
-  let built = pursuitCache.get(key);
-  if (!built) {
-    built = livePursuitHardwareOamRows({ attacker: attackerObject, target: targetObject, scene: KNOWN_ENTRY_SCENE, impactCenter,
-      impactSlot: 3, impactMatrixNum: 0, impactTileBase: 305, impactPaletteSlot: 7, impactScale: branch === "switchout" ? 303 : 372, activationOrder: args.activationOrder,
-      sort: args.sort });
-    if (pursuitCache.size > 16) pursuitCache.clear();
-    pursuitCache.set(key, built);
-  }
-  const rows = built;
+  // The target's idle rest holds until AnimTask_ShakeTargetBasedOnMovePowerOrDmg's first absolute write (rqa4); the rows after it carry the zeroed battler.
+  const rowsFor = (object: ReturnType<typeof battlerObject>) => {
+    const key = JSON.stringify([attackerSide, impactCenter, attackerObject.attr, object.attr, args.activationOrder, branch]);
+    let built = pursuitCache.get(key);
+    if (!built) {
+      built = livePursuitHardwareOamRows({ attacker: attackerObject, target: object, scene: KNOWN_ENTRY_SCENE, impactCenter,
+        impactSlot: 3, impactMatrixNum: 0, impactTileBase: 305, impactPaletteSlot: 7, impactScale: branch === "switchout" ? 303 : 372, activationOrder: args.activationOrder,
+        sort: args.sort });
+      if (pursuitCache.size > 16) pursuitCache.clear();
+      pursuitCache.set(key, built);
+    }
+    return built;
+  };
+  const rowsRest = rowsFor(targetObject);
+  const rowsFree = target.frontIdleRest.x2 === 0 ? rowsRest : rowsFor(battlerObject(targetSide, { ...target, frontIdleRest: { x2: 0, y2: 0 } }));
   const monbgBank = targetSide === "opponent" ? 8 : 9, targetObjBank = targetSide === "opponent" ? 17 : 16;
   const layer = targetSide === "opponent" ? "bg1" : "bg2";
   const darkBank2 = (darkBgAsset as unknown as { paletteBank2Bgr555: number[] }).paletteBank2Bgr555;
@@ -270,12 +277,12 @@ export function livePursuitInputs(args: LivePursuitArgs): LivePursuitInputs | nu
   return {
     impactCenter, duration: PURSUIT_ROWS,
     animationInputsAt: (age: number) => {
-      const row = Math.min(age, rows.oam.length - 1), palette = paletteAt(age);
+      const rows = age < PURSUIT_SHAKE_AGE ? rowsRest : rowsFree, row = Math.min(age, rows.oam.length - 1), palette = paletteAt(age);
       return {
         branch,
         attackerSpriteSlot: attackerObject.slot, targetSpriteSlot: targetObject.slot,
         attackerAttr2: attackerObject.attr[2], targetAttr2: targetObject.attr[2],
-        targetInitialOffset: { x: 0, y: 0 },
+        targetInitialOffset: { x: target.frontIdleRest.x2, y: 0 },
         // Task slots only label the reducer's task records (not drawn).
         taskSlots: { fadeToDark: 2, monbg: 1, shake: 3, clearMonbg: 1, restoreBattle: 2 },
         impact: { slot: 3, matrixSlot: 0, attr: [0, 0, 0], subpriority: attackerObject.subpriority - 3, paletteSlot: 7, tileSlot: 6,
