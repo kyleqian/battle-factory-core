@@ -8,6 +8,21 @@ report `PAPERCUT: <what>, ~<minutes lost>` in their final message.
 Delete an entry when its underlying friction is fixed; git preserves its
 history.
 
+## Worker / supervisor friction, 2026-12-17 run
+
+- **The host disk filled at ~20:00 on 2026-12-16 and killed the supervisor controller** (`OSError: [Errno 28]` in `run-claude-supervisor.py`), the
+  night hunts and lsc1; its leftover untracked fixtures then made the 12-17 day job skip. Cause not found (free space was back to 39 GB by 13:30;
+  see the 11-30 entry: census `/tmp` tree copies). 2026-12-17: the supervisor logs free space every minute (`sv-20261217/disk.log`) and briefs carry a
+  20 GB stop rule. Hits: 2 (11-30, 12-16).
+- **Short `timeout` wrappers kill long gates** (aif1: `timeout 100` on typecheck and `importers.sh`, ~13 min): typecheck takes ~5 min. Briefs now say so.
+- **The parity census pins quoted-string line numbers** (`tools/report/ability-item-parity-census.ts`; aif1, ~8 min): any edit above a pinned site needs a
+  re-pin. `gate6-coverage-manifest.ts --help` regenerates the docs instead of printing help (aif1, ~3 min).
+- **`docs/live-share-census.md` names deleted shard scripts** (`ret88Census.sh`, `stg107Census.sh`, removed by cln237; lsc1b): the runner is the bare
+  `--seeds=a..b --index-from=a` plus `hist73Merge.py`. Its 2026-10-12 and 2026-12-17 percentages use different denominators (pauses counted apart since lsc1).
+- **`liveView` (`tools/integration/liveAdapterFramebuffer.ts`) renders the scene-off fallback silently when the presentation gate declines** (lsc1b): a 0-px
+  compare can pass without the live path; check the presentation is non-null. Mach Punch reads state at `age - 1` (lsc1b, several probes).
+- **The ROM decision driver needs `"voluntary": true` on a switch after a refused-move probe** or it stops at an "unplanned menu" (dca3, ~5 min).
+
 ## Worker / supervisor friction, 2026-12-16 run
 
 - **Foreground calls past ~500-590 s are moved to the background** (rhd3, rsp7, rsp8, rqa1: importer loops, typecheck, frame-time runs): workers poll the
