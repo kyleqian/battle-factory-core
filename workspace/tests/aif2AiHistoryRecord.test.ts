@@ -120,9 +120,13 @@ function decide(rulesContext: BattleScriptRulesContext, history: FactoryAiBattle
 const ENCORED = { encoreTimer: 3, encoredMove: SPLASH, encoredMovePos: 0, encoreTimerStartValue: 3 } as const;
 const PERISH_DUE = { status3: BATTLE_SCRIPT_STATUS3_PERISH_SONG, perishSongTimer: 0, perishSongTimerStartValue: 3 } as const;
 
-function chooserScores(result: ReturnType<typeof decide>): readonly number[] {
+function moveTurn(result: ReturnType<typeof decide>) {
   if (result.phase !== "move") throw new Error(`expected the move chooser, got ${result.phase}`);
-  return result.trace.slotScores.map((slot: { finalScore: number }) => slot.finalScore);
+  return result;
+}
+
+function chooserScores(result: ReturnType<typeof decide>): readonly number[] {
+  return moveTurn(result).trace.slotScores.map((slot: { finalScore: number }) => slot.finalScore);
 }
 
 // ROM chooser decisions that read the history. [lab, history before the decision, player's last move, ROM turn number, rng after the turn-number draw,
@@ -161,7 +165,7 @@ describe("RecordLastUsedMoveByTarget only runs inside the move chooser (aif2, RO
     const t7 = decide(rules(TACKLE), history);
     expect(t7.history.usedMoves[0]).toEqual([TACKLE]);
     expect(chooserScores(t7)).toEqual([100, 100, 100, 100]);
-    expect(t7.trace.tie.modulus).toBe(4);
+    expect(moveTurn(t7).trace.tie.modulus).toBe(4);
   });
 
   it("Struggle: an all-PP-0 forced turn records nothing", () => {
@@ -199,7 +203,10 @@ describe("RecordLastUsedMoveByTarget only runs inside the move chooser (aif2, RO
     expect(chooserScores(result)).toEqual(scores);
     expect(result.rng.calls).toBe(5);
     expect(result.rng.value).toBe(endRng);
-    expect(result.trace.tie.modulus).toBe(scores.filter((score) => score === Math.max(...scores)).length);
-    expect(FOE_MOVES[result.submission.decision.kind === "use-move" ? result.submission.decision.moveSlot : -1]).toBe(romMove);
+    const chosen = moveTurn(result);
+    expect(chosen.trace.tie.modulus).toBe(scores.filter((score) => score === Math.max(...scores)).length);
+    const decision = chosen.submission.decision;
+    if (decision.kind !== "use-move") throw new Error("expected a move decision");
+    expect(FOE_MOVES[decision.moveSlot]).toBe(romMove);
   });
 });
