@@ -137,7 +137,7 @@ describe("HandleAction_ActionFinished source boundary", () => {
         ...state,
         rulesContext: Object.freeze({
           ...rulesContext,
-          selectorRoles: { ...rulesContext.selectorRoles, attacker: 1 },
+          selectorRoles: { ...rulesContext.selectorRoles, attacker: 1 as const },
         }),
       }),
       0,
