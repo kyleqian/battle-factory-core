@@ -4569,7 +4569,7 @@ export function liveMoveAnimationPresentationProven(
       // never first bodies. Non-shiny, zero idle rests. later58
       // (docs/next-adapters-later58.md): at a LATER body the counter is read from the request's power (gBattleMovePower after
       // damagecalc = 10 << (counter - 1), x 1.5 under SWARM): 10 / 15 is counter 1, whose body is exact after Quick Attack / Growl /
-      // Splash (the history it starts from is unread); both species rests must be {0,0}.
+      // Splash (the history it starts from is unread); a first body with an opponent ONIX / RATTATA target is live (rqa4: the target rest holds through age 14); later bodies need both rests {0,0}.
       // fury99 (docs/fury99-fury-cutter-counters.md): plans54's payload carries furyCutterCounter (request.rolloutCounter, moveId-gated)
       // and keys the order host, so a later body after the user's own body has a known lend. Counters 2..5 render the left / right slice
       // (counter & 1) and the complex palette blend (liveFuryCutterBlendRows); nothing else of the previous body is read (Step2 restores

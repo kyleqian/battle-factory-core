@@ -302,6 +302,8 @@ export interface LiveFuryCutterArgs {
   readonly sort: LiveSpriteOrderSort;
 }
 const furyCache = new Map<string, readonly string[][]>();
+/** The body's first ShakeMon write of the target's x2 / y2 (rqa4: the rest holds through age 14 in both the OBJ and the monbg scroll). */
+const FURY_SHAKE_AGE = 15;
 
 /**
  * fury99 (docs/fury99-fury-cutter-counters.md): the hardware rows Move_FURY_CUTTER's complex_palette_blend shows blended. Medium
@@ -336,19 +338,25 @@ const furyCutterBlendWord = (word: number): number => {
  */
 export function liveFuryCutterInputs(args: LiveFuryCutterArgs): { duration: number; animationInputsAt: (age: number) => Record<string, unknown> } | null {
   const { attackerSide, attacker, target } = args;
-  if (target.frontIdleRest.x2 !== 0 || target.frontIdleRest.y2 !== 0) return null;
+  if (target.frontIdleRest.y2 !== 0) return null;
   const targetSide: Side = attackerSide === "player" ? "opponent" : "player";
   const attackerObject = battlerObject(attackerSide, attacker), targetObject = battlerObject(targetSide, target);
-  const key = JSON.stringify([attackerSide, args.counter, attackerObject.attr, targetObject.attr, args.activationOrder]);
-  let rows = furyCache.get(key);
-  if (!rows) {
-    rows = liveFuryCutterHardwareOamRows({ attacker: attackerObject, target: targetObject, targetSide, scene: KNOWN_ENTRY_SCENE,
-      rightHit: (args.counter & 1) === 1, sliceSlot: 3, cutTileBase: 305, cutPaletteSlot: 7, activationOrder: args.activationOrder,
-      sort: args.sort });
-    if (furyCache.size > 16) furyCache.clear();
-    furyCache.set(key, rows);
-  }
-  const hardwareRows = rows;
+  // The target's idle rest holds until the body's ShakeMon first writes x2 / y2 absolutely (FURY_SHAKE_AGE); the hardware rows after it carry the zeroed battler.
+  const hardwareRowsFor = (object: ReturnType<typeof battlerObject>): readonly string[][] => {
+    const key = JSON.stringify([attackerSide, args.counter, attackerObject.attr, object.attr, args.activationOrder]);
+    let built = furyCache.get(key);
+    if (!built) {
+      built = liveFuryCutterHardwareOamRows({ attacker: attackerObject, target: object, targetSide, scene: KNOWN_ENTRY_SCENE,
+        rightHit: (args.counter & 1) === 1, sliceSlot: 3, cutTileBase: 305, cutPaletteSlot: 7, activationOrder: args.activationOrder,
+        sort: args.sort });
+      if (furyCache.size > 16) furyCache.clear();
+      furyCache.set(key, built);
+    }
+    return built;
+  };
+  const hardwareRowsRest = hardwareRowsFor(targetObject);
+  const hardwareRows = target.frontIdleRest.x2 === 0 ? hardwareRowsRest
+    : hardwareRowsFor(battlerObject(targetSide, { ...target, frontIdleRest: { x2: 0, y2: 0 } }));
   const monbgBank = targetSide === "opponent" ? 8 : 9, targetObjBank = targetSide === "opponent" ? 17 : 16;
   const layer = targetSide === "opponent" ? "bg1" : "bg2";
   const cutPalette = resourceWords("ANIM_TAG_CUT");
@@ -370,7 +378,7 @@ export function liveFuryCutterInputs(args: LiveFuryCutterArgs): { duration: numb
       registers[`${layer}cnt`] = targetSide === "opponent" ? 0x5c02 : 0x5e02;
       if (age < 37) {
         const shakeY = age >= 17 && age <= 30 && Math.floor((age - 17) / 2) % 2 === 0 ? 3 : 0;
-        registers[`${layer}hofs`] = (32 - target.spriteCenter.x) & 0x1ff;
+        registers[`${layer}hofs`] = (32 - (target.spriteCenter.x + (age < FURY_SHAKE_AGE ? target.frontIdleRest.x2 : 0))) & 0x1ff;
         registers[`${layer}vofs`] = (32 - (target.spriteCenter.y + shakeY)) & 0x1ff;
       }
     }
@@ -387,7 +395,7 @@ export function liveFuryCutterInputs(args: LiveFuryCutterArgs): { duration: numb
         attackerArt: art(args.attackerSpecies, attackerObject), targetArt: art(args.targetSpecies, targetObject),
         // Not consumed by the renderer branch (the reducer passes them through).
         ownedSprites: [], liveTasks: [],
-        buffers: { softwareOam: [], hardwareOam: hardwareRows[Math.min(age, hardwareRows.length - 1)]!,
+        buffers: { softwareOam: [], hardwareOam: (age < FURY_SHAKE_AGE ? hardwareRowsRest : hardwareRows)[Math.min(age, hardwareRows.length - 1)]!,
           softwareMatrices: IDENTITY_MATRICES, hardwareMatrices: IDENTITY_MATRICES },
         palette: { unfaded: palette, faded: palette, hardware: palette },
         registers: registersAt(age),

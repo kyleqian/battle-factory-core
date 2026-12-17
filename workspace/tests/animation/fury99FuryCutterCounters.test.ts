@@ -55,12 +55,13 @@ describe("fury99 Fury Cutter 210 counters 2..5 at a later body", () => {
     expect(rows.filter(([age, , sha]) => rowSha(f, age) !== sha).map(([age]) => age)).toEqual([]);
   }, 180000);
 
-  it("every probed counter 1..5 body is live (but the rest-carrying first body) and every live window is 0 px in both runs", () => {
+  it("every probed counter 1..5 body is live (the rest-carrying first body since rqa4) and every recorded live window is 0 px in both runs", () => {
     const names = readdirSync(LIVE).map((n) => n.replace(/\.json$/, ""));
     expect(names).toHaveLength(50);
     expect(new Set(names.map((n) => fixture(n).furyCutterCounter))).toEqual(new Set([1, 2, 3, 4, 5]));
+    // The first-body ONIX window was a recorded decline here (verdict "declined" below); rqa4 lifted it (rqa4-fury-cutter-player-scyther-opponent-onix.json, 0 px).
     const declined = "fury-cutter-pla-scyther-onix-splash-0";
-    for (const name of names) expect(presentation(fixture(name))?.config.move).toBe(name === declined ? undefined : "FURY_CUTTER");
+    for (const name of names) expect(presentation(fixture(name))?.config.move).toBe("FURY_CUTTER");
     expect(receipt.windows).toHaveLength(50);
     for (const w of receipt.windows) {
       if (w.fixture === declined) { expect(w.verdict).toBe("declined"); continue; }

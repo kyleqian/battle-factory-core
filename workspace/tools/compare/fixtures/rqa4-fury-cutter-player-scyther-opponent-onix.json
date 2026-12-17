@@ -1,0 +1,99 @@
+{
+ "schema": "scene-on-portable-evidence/v1",
+ "oracleProfile": "battle-scene-on",
+ "scenario": "tools/integration/fixtures/rqa4/mechanic-fury-cutter-player-scyther-opponent-onix.json",
+ "probe": "tools/compare/moveBodyProbe.py",
+ "probeArgs": [
+  "Move_FURY_CUTTER",
+  "Move_SELF_DESTRUCT",
+  "210"
+ ],
+ "pair": "SCYTHER (player-back) -> ONIX (opponent-front); all-FURY_CUTTER SCYTHER vs Splash ONIX, level 50 IV31 (rqa4)",
+ "orientation": "player-to-opponent",
+ "move": "FURY_CUTTER",
+ "denseWindow": {
+  "startFrame": 78,
+  "endFrame": 120,
+  "frameCount": 43
+ },
+ "attacker": {
+  "species": "SCYTHER",
+  "geometry": {
+   "side": "player"
+  }
+ },
+ "target": {
+  "species": "ONIX",
+  "geometry": {
+   "side": "opponent"
+  }
+ },
+ "fieldProfile": {
+  "playerHp": 177,
+  "playerMaxHp": 177,
+  "opponentHp": 110,
+  "opponentMaxHp": 110,
+  "playerGender": "male",
+  "opponentGender": "male"
+ },
+ "evidenceSchema": "move-body-evidence/v1",
+ "evidenceSha256": "768872f561137c1c890659145004b99e9aa1d4d4475ea5fc6cd904b3a501d629",
+ "secondFreshEvidenceSha256": "768872f561137c1c890659145004b99e9aa1d4d4475ea5fc6cd904b3a501d629",
+ "acceptance": {
+  "status": "pending",
+  "framebufferMatching": 43
+ },
+ "romFrameSha256": [
+  "e772f7b103ac384fc789645e4f6b173f0eddb906b4cb5e664f21a0528a39e991",
+  "e772f7b103ac384fc789645e4f6b173f0eddb906b4cb5e664f21a0528a39e991",
+  "e772f7b103ac384fc789645e4f6b173f0eddb906b4cb5e664f21a0528a39e991",
+  "e772f7b103ac384fc789645e4f6b173f0eddb906b4cb5e664f21a0528a39e991",
+  "e772f7b103ac384fc789645e4f6b173f0eddb906b4cb5e664f21a0528a39e991",
+  "e772f7b103ac384fc789645e4f6b173f0eddb906b4cb5e664f21a0528a39e991",
+  "e772f7b103ac384fc789645e4f6b173f0eddb906b4cb5e664f21a0528a39e991",
+  "e772f7b103ac384fc789645e4f6b173f0eddb906b4cb5e664f21a0528a39e991",
+  "b2596b55d7ef0d9f9eef50c7540463ca7dd45afec74485cf79134b97fa449885",
+  "fe0359fd85608c1befd39d2b677e899e43fd689842967f13c0c58beadc534660",
+  "b09d6c410b3e9f236af2a7a9f727554bad72f757ea84682bc430b44c798c95c5",
+  "4124853f616f50fba186ceaa5689f6d76bf21c1f77fa689519b6b8d36f0a0874",
+  "1a09e727bd019944fe9924ec94f49fc912bb498452dd900d1f7596fa431f21c1",
+  "ee9607a97de69931f08395e72707f3652a4c5ca72111c6db6804d73d685d667f",
+  "913c27c1420606a170a653d8241b850685db2204cc4849c7bf360b5ced731093",
+  "50f411b2a4e6804bb511669c0fe905754a864e37827d4a52e9c261788bd3d719",
+  "7ac905cd47d30058cd93f1210c032ae67ea4b4cfbb9170ae6a933808e9a24e17",
+  "f88220b50b4695da8227cd9fac73b7ae3310b825cf2f6e5014f46e8f9d7375bc",
+  "93954e3554388b2e842d7c094c1cfed9ef51548ebb8e773c55d682d7c0820e75",
+  "00f3e393ce8fc286db5003d9f60ddf074141ad4433fb3f8fff86149463b8edd8",
+  "1e597961538fcb6e38da18fcd45086169c17c5c02a6751aef438b107ff2dffdd",
+  "0a07ad2d6b0cbe0419233070a6904fb27ce2eabd67bc577e7a80eb193bfcc0e7",
+  "5118a35a58f48bc0ada8beefc5f207b5292b01ccad048cc6347a8b8efd8a31a7",
+  "1ad55155c4b69d5f585178d1d1b8b38381c6815d7034990fc9b474930229673b",
+  "a8e8fa23782e14c349badb59ad19c2d73775e14169ca661c25a4585969d13011",
+  "989e7cc631d5fb0a97e4c697bf361a4dc92834580aa70f35e317a7cd3710acce",
+  "f94eae049753c870747503e0ee98468e06764c67f406fc5eb1adb66d34ef0522",
+  "154168ddb3a69d85713c007c066f690f9d3b76330a7a7ab0e36692921b544d7b",
+  "154168ddb3a69d85713c007c066f690f9d3b76330a7a7ab0e36692921b544d7b",
+  "f1f5c77d856a2686725a274bb839acaa68d745dcd633ce600b1664b1536fe634",
+  "f1f5c77d856a2686725a274bb839acaa68d745dcd633ce600b1664b1536fe634",
+  "154168ddb3a69d85713c007c066f690f9d3b76330a7a7ab0e36692921b544d7b",
+  "a13cbd4a3a9c55ba2cfad9bb208a708fde554bc71c75555810941a9d6f269217",
+  "a13cbd4a3a9c55ba2cfad9bb208a708fde554bc71c75555810941a9d6f269217",
+  "a13cbd4a3a9c55ba2cfad9bb208a708fde554bc71c75555810941a9d6f269217",
+  "a13cbd4a3a9c55ba2cfad9bb208a708fde554bc71c75555810941a9d6f269217",
+  "a13cbd4a3a9c55ba2cfad9bb208a708fde554bc71c75555810941a9d6f269217",
+  "a13cbd4a3a9c55ba2cfad9bb208a708fde554bc71c75555810941a9d6f269217",
+  "a13cbd4a3a9c55ba2cfad9bb208a708fde554bc71c75555810941a9d6f269217",
+  "a13cbd4a3a9c55ba2cfad9bb208a708fde554bc71c75555810941a9d6f269217",
+  "a13cbd4a3a9c55ba2cfad9bb208a708fde554bc71c75555810941a9d6f269217",
+  "a13cbd4a3a9c55ba2cfad9bb208a708fde554bc71c75555810941a9d6f269217",
+  "a13cbd4a3a9c55ba2cfad9bb208a708fde554bc71c75555810941a9d6f269217"
+ ],
+ "rqa4ResidualBeforeFix": {
+  "declinedFallback": {
+   "px": 31105
+  },
+  "gateLiftedOnly": {
+   "px": 16365
+  }
+ }
+}

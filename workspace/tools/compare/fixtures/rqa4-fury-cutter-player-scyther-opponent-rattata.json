@@ -1,0 +1,99 @@
+{
+ "schema": "scene-on-portable-evidence/v1",
+ "oracleProfile": "battle-scene-on",
+ "scenario": "tools/integration/fixtures/rqa4/mechanic-fury-cutter-player-scyther-opponent-rattata.json",
+ "probe": "tools/compare/moveBodyProbe.py",
+ "probeArgs": [
+  "Move_FURY_CUTTER",
+  "Move_SELF_DESTRUCT",
+  "210"
+ ],
+ "pair": "SCYTHER (player-back) -> RATTATA (opponent-front); all-FURY_CUTTER SCYTHER vs Splash RATTATA, level 50 IV31 (rqa4)",
+ "orientation": "player-to-opponent",
+ "move": "FURY_CUTTER",
+ "denseWindow": {
+  "startFrame": 78,
+  "endFrame": 120,
+  "frameCount": 43
+ },
+ "attacker": {
+  "species": "SCYTHER",
+  "geometry": {
+   "side": "player"
+  }
+ },
+ "target": {
+  "species": "RATTATA",
+  "geometry": {
+   "side": "opponent"
+  }
+ },
+ "fieldProfile": {
+  "playerHp": 177,
+  "playerMaxHp": 177,
+  "opponentHp": 105,
+  "opponentMaxHp": 105,
+  "playerGender": "male",
+  "opponentGender": "male"
+ },
+ "evidenceSchema": "move-body-evidence/v1",
+ "evidenceSha256": "eb2b0fb523070653773a5699e7129d571ca01429db6bceb913e92c3a58f2b543",
+ "secondFreshEvidenceSha256": "eb2b0fb523070653773a5699e7129d571ca01429db6bceb913e92c3a58f2b543",
+ "acceptance": {
+  "status": "pending",
+  "framebufferMatching": 43
+ },
+ "romFrameSha256": [
+  "4b24a4e4d2883f4699fd9847ff4718974997472d8b8aa61a3c12ae4c7ff2da64",
+  "4b24a4e4d2883f4699fd9847ff4718974997472d8b8aa61a3c12ae4c7ff2da64",
+  "4b24a4e4d2883f4699fd9847ff4718974997472d8b8aa61a3c12ae4c7ff2da64",
+  "4b24a4e4d2883f4699fd9847ff4718974997472d8b8aa61a3c12ae4c7ff2da64",
+  "4b24a4e4d2883f4699fd9847ff4718974997472d8b8aa61a3c12ae4c7ff2da64",
+  "4b24a4e4d2883f4699fd9847ff4718974997472d8b8aa61a3c12ae4c7ff2da64",
+  "4b24a4e4d2883f4699fd9847ff4718974997472d8b8aa61a3c12ae4c7ff2da64",
+  "4b24a4e4d2883f4699fd9847ff4718974997472d8b8aa61a3c12ae4c7ff2da64",
+  "44005c6d5f33e244e8072dda47e856f122eb29123aa1f642957fd947b8d78047",
+  "ce30951199f9aeb5c7e011e00e27961df6369de73a4a51bb0dabf6ea512158f4",
+  "76c1f07eb2ae0dac8d8bd161d8073ff1fed7351b0ed24322e47fd681afa0f00d",
+  "91c19b819988085d29bf7b51bf887b6d0f4279595a6f2a94901f88a94ef3d330",
+  "f5c1c6bb4294d02676408262b0407cabbac9975ba664ba517a8cd36adfcd91f6",
+  "6a19473f4fe5ffd7cea067994f2adec6e9b0e9658206ffc8cf557121f546f87a",
+  "6a75d294bb647c4a846ed96d69b18570d683617b761312eeccbf4ad1da8f9708",
+  "ccbbd8c472271596debc39397fb1b719cb748e6b4b49468a3569873d17200dc5",
+  "c6b99a29314b35c5a0bd1e5f7e88cefcee0750b7f510400406552acc80a97096",
+  "c1bd6cadacb7e0e40c1be7483602ece56dc32f84d1cc8a3df6a1a973f2a66dd8",
+  "b904802924267a0b30582d8bb43a18491c045f030df46c63e47cb9b7ef6914cc",
+  "d80299a34302376fe3463f03b5f3b5ad6f3c55a54a18727a21b0982d1d3d4fc2",
+  "ed4c05cb2abc05a721899f842be13315e3cd456fd04df7a9dde7ec431c95583d",
+  "5712f8405b401e4eee2f7e4b3888618890d87c9d98077b66e1c18985d415c648",
+  "407cee5a491a3ed7140a9cbf196eee86289f8ebd8308c77e0f6ef757a4ddf779",
+  "24287d4b9681ceb6602c1e8680696503a55b320a90d5800872ed5353331e074c",
+  "e07755b07e77061a3676ab31c3550d575682ab05f383ebf472d1fad2216949fc",
+  "a7fd45acd4c004b503ec1ffeeb17b3afabeb2933d551709e58cf405b9f30050e",
+  "3843290400f97fa4422f9c7a2e9380e791b376024092e2e80cd1160f082d5c31",
+  "5ca378643a57fe2c17b1a39cb6c893dc26b917519c97521502257cc3a50be587",
+  "5ca378643a57fe2c17b1a39cb6c893dc26b917519c97521502257cc3a50be587",
+  "7f6e97acef4ab5e301ba80ffef681b03e281590ce1c753cc568ac1399fc486b9",
+  "7f6e97acef4ab5e301ba80ffef681b03e281590ce1c753cc568ac1399fc486b9",
+  "5ca378643a57fe2c17b1a39cb6c893dc26b917519c97521502257cc3a50be587",
+  "22fee344f97b3fed9b3a89d54493e2e5377e3206ef4909d48912febef4d5ce1b",
+  "22fee344f97b3fed9b3a89d54493e2e5377e3206ef4909d48912febef4d5ce1b",
+  "22fee344f97b3fed9b3a89d54493e2e5377e3206ef4909d48912febef4d5ce1b",
+  "22fee344f97b3fed9b3a89d54493e2e5377e3206ef4909d48912febef4d5ce1b",
+  "22fee344f97b3fed9b3a89d54493e2e5377e3206ef4909d48912febef4d5ce1b",
+  "22fee344f97b3fed9b3a89d54493e2e5377e3206ef4909d48912febef4d5ce1b",
+  "22fee344f97b3fed9b3a89d54493e2e5377e3206ef4909d48912febef4d5ce1b",
+  "22fee344f97b3fed9b3a89d54493e2e5377e3206ef4909d48912febef4d5ce1b",
+  "22fee344f97b3fed9b3a89d54493e2e5377e3206ef4909d48912febef4d5ce1b",
+  "22fee344f97b3fed9b3a89d54493e2e5377e3206ef4909d48912febef4d5ce1b",
+  "22fee344f97b3fed9b3a89d54493e2e5377e3206ef4909d48912febef4d5ce1b"
+ ],
+ "rqa4ResidualBeforeFix": {
+  "declinedFallback": {
+   "px": 12648
+  },
+  "gateLiftedOnly": {
+   "px": 6150
+  }
+ }
+}
