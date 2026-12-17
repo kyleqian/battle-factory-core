@@ -116,16 +116,19 @@ export function handleBattleActionFinished(
     actingBattler,
     6, // PARTY_SIZE, the source's undecided sentinel.
   ) as BattleScriptRulesContext["monToSwitchIntoId"];
+  // battle_util.c:675-676 clears at gBattlerAttacker, not at the turn-order mover: after a Magic Coat
+  // bounce (setmagiccoattarget swaps the roles) that is the Magic Coat user (dcf1 D4).
+  const attackerBattler = (rules.selectorRoles.attacker ?? actingBattler) as BattleScriptBattlerId;
   const moveHistory = Object.freeze({
     ...rules.moveHistory,
     lastLandedMoves: replaceAt(
       rules.moveHistory.lastLandedMoves,
-      actingBattler,
+      attackerBattler,
       0,
     ),
     lastHitByType: replaceAt(
       rules.moveHistory.lastHitByType,
-      actingBattler,
+      attackerBattler,
       0,
     ),
   });

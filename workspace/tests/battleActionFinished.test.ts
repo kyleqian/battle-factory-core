@@ -77,6 +77,7 @@ describe("HandleAction_ActionFinished source boundary", () => {
       battleCommunication0: 3,
       battleCommunication1: 4,
       monToSwitchIntoId: [2, 3, 4, 5],
+      selectorRoles: { ...base.selectorRoles, attacker: 0 },
       moveHistory: {
         ...base.moveHistory,
         lastLandedMoves: [157, 28, 70, 52],
@@ -130,6 +131,20 @@ describe("HandleAction_ActionFinished source boundary", () => {
       3,
       2,
     ]);
+    // battle_util.c:675-676 clears at gBattlerAttacker, not at the acting mover (dcf1 D4): mover 0, attacker role 1 -> slot 1 is cleared.
+    const bounced = handleBattleActionFinished(
+      Object.freeze({
+        ...state,
+        rulesContext: Object.freeze({
+          ...rulesContext,
+          selectorRoles: { ...rulesContext.selectorRoles, attacker: 1 },
+        }),
+      }),
+      0,
+    );
+    expect(bounced.rulesContext.moveHistory.lastLandedMoves).toEqual([157, 0, 70, 52]);
+    expect(bounced.rulesContext.moveHistory.lastHitByType).toEqual([5, 0, 3, 2]);
+    expect(bounced.rulesContext.monToSwitchIntoId).toEqual([6, 3, 4, 5]);
     for (const battler of result.rulesContext.battlers.slice(0, 2)) {
       expect(battler).toMatchObject({
         lightningRodRedirected: 0,
