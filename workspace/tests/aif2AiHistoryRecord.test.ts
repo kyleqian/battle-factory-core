@@ -61,7 +61,7 @@ function battler(
 
 const FOE_MOVES = [SPLASH, SPLASH, SPLASH, SOLAR_BEAM] as const;
 
-function rules(playerLastMove: number, foe: Partial<BattleScriptRulesBattler> = {}, withBench = false): BattleScriptRulesContext {
+function rules(playerLastMove: number, foe: Partial<BattleScriptRulesBattler> = {}, withBench = false, randomTurnNumber?: number): BattleScriptRulesContext {
   const empty = battler(0, 0, ["TYPE_NORMAL", "TYPE_NORMAL"], [0, 0, 0, 0], 0, 0);
   return createBattleScriptRulesContext({
     battlers: [
@@ -72,6 +72,7 @@ function rules(playerLastMove: number, foe: Partial<BattleScriptRulesBattler> = 
     ],
     scriptingBattler: 0, atkCancelerTracker: 0, battleOutcome: 0, currentMove: 0, currentMovePosition: 0, moveResultFlags: 0,
     dmgMultiplier: 1, critMultiplier: 1, moveEffectByte: 0, missType: 0, hitMarker: 0, multiHitCounter: 0,
+    ...(randomTurnNumber === undefined ? {} : { randomTurnNumber }),
     battleTopology: {
       battlersCount: 2,
       battleTypeFlags: BATTLE_SCRIPT_BATTLE_TYPE_TRAINER | BATTLE_SCRIPT_BATTLE_TYPE_FACTORY,
@@ -123,6 +124,17 @@ function chooserScores(result: ReturnType<typeof decide>): readonly number[] {
   if (result.phase !== "move") throw new Error(`expected the move chooser, got ${result.phase}`);
   return result.trace.slotScores.map((slot: { finalScore: number }) => slot.finalScore);
 }
+
+// ROM chooser decisions that read the history. [lab, history before the decision, player's last move, ROM turn number, rng after the turn-number draw,
+// ROM scores, ROM final rng]. The engine state starts at the rng after the turn-number draw; the policy then
+// draws the switch checks, 4 simulatedRNG, 1 roll and 1 tie draw = 5, i.e. the ROM's 6 draws counted from (and including) the turn-number draw.
+const ROM_DECISIONS = [
+  ["encore s1 T7", [], TACKLE, 64717, 4241312253, [100, 100, 100, 100], 1327045584],
+  ["encore s4 T5", [], TACKLE, 47253, 3096804357, [100, 100, 100, 100], 719800248],
+  ["control s1 T3", [TACKLE], PROTECT, 35988, 2358569446, [100, 100, 100, 98], 724352597],
+  ["perish s1 T5", [PERISH_SONG], TACKLE, 46604, 3054283163, [100, 100, 100, 100], 1920291958],
+  ["perish s2 T5", [PERISH_SONG], TACKLE, 27403, 1795896125, [100, 100, 100, 100], 1857269776],
+] as const;
 
 describe("RecordLastUsedMoveByTarget only runs inside the move chooser (aif2, ROM labs)", () => {
   it("control: a chooser turn records the player's last move, so Protect then costs Solar Beam 2 (ROM scores 100 100 100 98)", () => {
@@ -176,5 +188,15 @@ describe("RecordLastUsedMoveByTarget only runs inside the move chooser (aif2, RO
     const base = createFactoryAiBattleHistory(rules(0));
     expect(syncFactoryAiBattleHistory(base, rules(TACKLE)).usedMoves[0]).toEqual([TACKLE]);
     expect(syncFactoryAiBattleHistory(base, rules(TACKLE), { recordTargetMove: false }).usedMoves[0]).toEqual([]);
+  });
+
+  it.each(ROM_DECISIONS)("%s: scores, draw count and rng endpoint match the ROM", (_lab, before, last, turn, startRng, scores, endRng) => {
+    const rulesContext = rules(last, {}, false, turn);
+    let history = createFactoryAiBattleHistory(rulesContext);
+    for (const move of before) history = syncFactoryAiBattleHistory(history, rules(move));
+    const result = decide(rulesContext, history, false, startRng);
+    expect(chooserScores(result)).toEqual(scores);
+    expect(result.rng.calls).toBe(5);
+    expect(result.rng.value).toBe(endRng);
   });
 });
