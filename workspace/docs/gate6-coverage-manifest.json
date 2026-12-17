@@ -92891,6 +92891,10 @@
             "kind": "source-state-symbol"
           },
           {
+            "path": "tests/aif2AiHistoryRecord.test.ts",
+            "kind": "tier-1-test"
+          },
+          {
             "path": "tests/endTurnResumeCursorIssue102.test.ts",
             "kind": "tier-1-test"
           },
