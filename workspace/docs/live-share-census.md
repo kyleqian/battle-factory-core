@@ -4,6 +4,42 @@ How often ordinary Battle Factory play (Scene ON) shows a **live adapter** for a
 which production gate made each fallback. Tooling + evidence only: `tools/integration/liveShareCensus.ts` (driver) and
 `tools/integration/liveShareCensusGates.ts` (classifier); no `src/` change, no oracle. Production tree as of master `827790f00`.
 
+## lsc1b re-measure (2026-12-17; base `d8f53d756` + lsc1 pause split `1eec2555c`, production src after `60b9a7ba5`)
+
+Seeds 0..999, 10 `--index-from` shards (`nice 10`, 3 parallel; `tools/integration/liveShareCensus.ts --seeds=a..b --index-from=a`, merged with
+`hist73Merge.py`; the old `stg107Census.sh` / `ret88Census.sh` were deleted in cln237): **27,127 / 27,127 move-animation + substitute-fade commands live
+(100.00 %), 4,418,601 / 4,418,601 frames (100.00 %)**, **0 declines, 0 fallback reasons, 0 render throws**. 1,000 battles played, 998 terminal, 2 stalled
+(seeds 796 and 995), 20,101 player turns. `battleDigest` `38fc4487ff6c9f2f13f1bb417d907c52e0de5297ca711d236302e5406824e736`.
+
+| Reason (commands / frames / moves / species / side) | 2026-10-12 (ordl126) | 2026-12-17 (lsc1b) |
+|---|---|---|
+| live share by commands | 27,245 / 27,426 = 99.34 % | **27,127 / 27,127 = 100.00 %** |
+| live share by frames | 4,144,162 / 4,160,787 = 99.60 % | **4,418,601 / 4,418,601 = 100.00 %** |
+| Hyper Beam `63:player` order lend | 12 / 2,229 | 0 |
+| Astonish `310:player` order lend | 5 / 912 | 0 |
+| next-mon summary | 2 / 517 | 0 |
+| later-body (Extrasensory 326 scanout split) | 23 / 3,772 | 0 |
+| any other reason | 0 | 0 (`perReason` and `perDetail` are empty) |
+
+Counting note: the denominator is not the same population. The 2026-10-12 total (27,426) counted request-less pauses that carry no `animation`
+(action transition, timing pause, turn-trap hold, end-turn-win hold, unflagged timing rows) as commands; lsc1 counts them apart. This run has
+**22,411 pause commands / 298,992 frames in addition** to the 27,127 / 4,418,601 above; they draw nothing and are never a fallback. The frame total also
+grew with the intervening timeline fixes. Reproduce: `.integration/evidence/lsc1b/{base,final}-merged.{json,jsonl}`.
+
+**Fix (latent, zero census exposure): Mach Punch with an ONIX / RATTATA target is live.** `liveMachPunchInputs` declined whenever the target held an idle
+x2 rest (`liveBattlerX2History`), a gate that was added because the body drew the target at x2 = 0 for ages <= 58. The ROM keeps the target at its rest until
+`AnimTask_ShakeMon` writes x2 / y2 absolutely at its start (age 58), so `battlerSpriteAtAge` now uses `age < 58` for the idle position
+(`src/animation/machPunch.ts`) and the decline is removed (`src/engine/liveQ2Moves.ts`). Staged on the Scene ON oracle (3 legal mons per side, 0 px,
+two fresh probes each): `tools/compare/fixtures/lsc1b-mach-punch-player-hitmonchan-opponent-{onix,rattata}.json` (scenarios in
+`tools/integration/fixtures/lsc1b/`, tooling `lsc1bStage.py` / `lsc1bCase.sh` / `lsc1bCompare.ts`). Before the fix with the gate lifted the ONIX window
+differed by 866 px (age 60) and RATTATA by 306,683 px; after, both are 0 px. Tier-1 test `tests/animation/machPunchTargetIdleRest.test.ts` fails without
+the change. Census re-run with the change: jsonl byte-identical to the base run, same `battleDigest`, 0 render throws, so seeds 0..999 never reach the case
+(a generated Factory team pairing Hitmonchan Mach Punch against ONIX / RATTATA is rare); the gain is in coverage, not in this census.
+
+Still declined by design, not touched here (live-species-audit-9 / 10): the other idle-rest target gates (Revenge, Extrasensory with a RATTATA target
+about 34k px residual, Psywave, Shock Wave, Superpower, Nightmare, Spit Up, Fury Cutter, Overheat). None occurs in seeds 0..999 either.
+Gates: `npm run typecheck` exit 0; importer set of the 2 changed src files (`machPunch.ts`, `liveQ2Moves.ts`), 476 files PASS in 20 batches; `npm run test:gate` 361 files / 2,852 tests pass.
+
 ## ordl126 landing (2026-10-12; base master `9a184dfa6`, production src `b4befa039` + the generated Odor Sleuth 316 / False Swipe 206 plans)
 
 Seeds 0..999, 10 `--index-from` shards (`stg107Census.sh`, both arms, merged reports): **27,245 / 27,426 move-animation commands live (99.34 %),

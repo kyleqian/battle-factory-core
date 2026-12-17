@@ -79,16 +79,17 @@ describe("Mach Punch builder equals the accepted corpus-built inputs", () => {
 });
 
 // Species audit 9 (ISSUES #152): AnimTask_AttackerPunchWithTrace moves the attacker relative to its idle rest, the traces copy it, the task ends
-// with x2 = 0; a non-zero TARGET rest declines (unexplained age-60 residual). Receipts tools/integration/fixtures/s10a-part0/.
+// with x2 = 0; the target's rest holds until ShakeMon's absolute write at age 58 (lsc1b). Receipts tools/integration/fixtures/s10a-part0/.
 describe("Mach Punch idle rest (species audit 9)", () => {
   const c: any = machPunchInputsFor("opponent-front");
   const anchors = (s: any, pic: any, rest: { x2: number; y2: number }) => ({ picOffsetPoint: pic, spriteCenter: { x: s.x, y: s.y }, frontIdleRest: rest });
   const build = (attackerRest: { x2: number; y2: number }, targetRest: { x2: number; y2: number }) => liveMachPunchInputs({ attackerSide: c.attackerSide,
     attacker: anchors(c.attackerSprite, { x: 0, y: 0 }, attackerRest), target: anchors(c.targetSprite, c.targetPictureOrigin, targetRest),
     palettes: { unfaded: [], faded: [], hardware: [] } as never, spriteOrder: c.spriteOrder, firstBody: true, healthbarPalette: (paletteData as any).initial.healthbar });
-  it("a non-zero target idle rest declines", () => {
-    expect(build({ x2: 0, y2: 0 }, { x2: 2, y2: 0 })).toBeNull();
-    expect(build({ x2: 0, y2: 0 }, { x2: 0, y2: 1 })).toBeNull();
+  it("a non-zero target idle rest is modelled (lsc1b): held until ShakeMon's absolute write at age 58", () => {
+    const rest = { ...c, ...build({ x2: 0, y2: 0 }, { x2: 1, y2: 0 })! }, zero = { ...c, ...build({ x2: 0, y2: 0 }, { x2: 0, y2: 0 })! };
+    for (let age = 0; age <= 57; age++) expect(machPunchAtAge(age, rest as never).battlers.target.sprite.x2).toBe(machPunchAtAge(age, zero as never).battlers.target.sprite.x2 + 1);
+    for (let age = 58; age <= 70; age++) expect(machPunchAtAge(age, rest as never).battlers.target.sprite.x2).toBe(machPunchAtAge(age, zero as never).battlers.target.sprite.x2);
   });
   it("the opponent attacker's rest offsets the punch and the traces, then x2 returns to 0", () => {
     // The host adds the sides / species (liveMoveAnimation.ts config); the corpus inputs carry them here.
@@ -155,12 +156,12 @@ describe("Mach Punch gates", () => {
     for (const side of ["player", "opponent"] as const) expect(call(first, { ...view.field, [side]: { ...view.field[side], personality: shiny } })).toBeNull();
   });
 
-  it("declines an opponent-side target with a non-zero idle rest (species audit 9 ONIX / RATTATA); engages an idle-rest opponent attacker", () => {
+  it("engages an opponent-side target with a non-zero idle rest (ONIX / RATTATA, lsc1b) and an idle-rest opponent attacker", () => {
     const at = (path: string) => { const { view, effect } = effectOf(JSON.parse(readFileSync(path, "utf8")) as Fixture);
       return liveMoveAnimationPresentation(effect.request, view.field, 0, undefined, undefined, effect.spriteOrderInput); };
     const D9 = "tools/integration/fixtures/species-audit-9/derived";
     for (const species of ["onix", "rattata"]) {
-      expect(at(`${D9}/${species}-mach-punch-player-hitmonchan-opponent-chansey.json`)).toBeNull();
+      expect(at(`${D9}/${species}-mach-punch-player-hitmonchan-opponent-chansey.json`)).not.toBeNull();
       expect(at(`${D9}/${species}A-mach-punch-opponent-hitmonchan-player-chansey.json`)).not.toBeNull();
     }
   });

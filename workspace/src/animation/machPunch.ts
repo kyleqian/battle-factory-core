@@ -347,8 +347,8 @@ function battlerSpriteAtAge(age: number, input: Readonly<MachPunchLiveInputs>, s
       matrix,
     };
   }
-  // AnimTask_ShakeMon sets x2 absolutely when it starts (age 58); before that the target keeps its idle rest.
-  const shake = age <= 58 ? { x: source.x2, y: source.y2 } : targetShakeAtAge(age);
+  // AnimTask_ShakeMon sets x2 / y2 absolutely when it starts (age 58); before that the target keeps its idle rest.
+  const shake = age < 58 ? { x: source.x2, y: source.y2 } : targetShakeAtAge(age);
   return { ...source, x2: shake.x, y2: shake.y, matrix };
 }
 
