@@ -25,6 +25,8 @@ const CASES = [
   { file: "rqa4-superpower-player-machamp-opponent-rattata.json", move: "SUPERPOWER", attacker: "MACHAMP", species: "RATTATA", window: 248, declinedPx: 1014822, liftedPx: 84114 },
   { file: "rqa4-fury-cutter-player-scyther-opponent-onix.json", move: "FURY_CUTTER", attacker: "SCYTHER", species: "ONIX", window: 43, declinedPx: 31105, liftedPx: 16365 },
   { file: "rqa4-fury-cutter-player-scyther-opponent-rattata.json", move: "FURY_CUTTER", attacker: "SCYTHER", species: "RATTATA", window: 43, declinedPx: 12648, liftedPx: 6150 },
+  { file: "rqa4-overheat-player-charizard-opponent-onix.json", move: "OVERHEAT", attacker: "CHARIZARD", species: "ONIX", window: 230, declinedPx: 3364740, liftedPx: 117724 },
+  { file: "rqa4-overheat-player-charizard-opponent-rattata.json", move: "OVERHEAT", attacker: "CHARIZARD", species: "RATTATA", window: 230, declinedPx: 3483836, liftedPx: 44247 },
   // Psywave has no rest gate (livePsywaveInputs / case 149 keep the battler OBJ at its idle rest): these receipts prove the existing live body is exact; declinedPx is what a decline would cost.
   { file: "rqa4-psywave-player-alakazam-opponent-onix.json", move: "PSYWAVE", attacker: "ALAKAZAM", species: "ONIX", window: 205, declinedPx: 3640161, liftedPx: 0 },
   { file: "rqa4-psywave-player-alakazam-opponent-rattata.json", move: "PSYWAVE", attacker: "ALAKAZAM", species: "RATTATA", window: 205, declinedPx: 3715626, liftedPx: 0 },

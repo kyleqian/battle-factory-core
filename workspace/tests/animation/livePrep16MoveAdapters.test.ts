@@ -127,8 +127,10 @@ describe("live prep16 move adapters (Overheat, Silver Wind, Psych Up player: fir
     const opp = (cfg(displayed("GOLEM", "CHARIZARD"), request(315, 1), firstOrder())!.config as any).animationInputs;
     expect(opp.background).toMatchObject({ controlRegister: "bg2cnt", monbgPaletteBank: 9, setupControl: 0x5e02 });
     expect(opp.attackerSprite).toMatchObject({ slot: 8, subpriority: 40 });
-    // The idle-x2 species (ONIX / RATTATA after a send-in) are not drawn with an idle offset by this body: decline.
-    expect(cfg(displayed("SOLROCK", "ONIX"), request(315, 0), firstOrder())).toBeNull();
+    // rqa4: an opponent ONIX target carries its idle x2 (held until ShakeMon's first write at age 107, receipts rqa4-overheat-*); an ONIX attacker still declines.
+    const onixTarget = (cfg(displayed("SOLROCK", "ONIX"), request(315, 0), firstOrder())!.config as any).animationInputs;
+    expect(onixTarget.targetSprite).toMatchObject({ x2: 1, y2: 0 });
+    expect(cfg(displayed("SOLROCK", "ONIX"), request(315, 1), firstOrder())).toBeNull();
   });
 
   it("Silver Wind uses the first-body S0 registers for BOTH sides (opponent: bg1cnt 0x9c00, win0 240/161, splitBg1Cnt 0x9c01) and shifts sparkle y with the target picture", () => {

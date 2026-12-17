@@ -59,11 +59,10 @@ const palettes = (composite: LivePaletteComposite) => ({
   unfaded: composite.unfaded, faded: composite.faded, hardware: composite.hardware,
 });
 
-/** MOVE_OVERHEAT animationInputs (prep16 s2.1). Null when a battler's idle rest is non-zero (the renderer draws no idle offset). */
+/** MOVE_OVERHEAT animationInputs (prep16 s2.1). Null when the attacker's idle rest is non-zero or the target has a y2 rest; a target x2 rest is carried (rqa4). */
 export function liveOverheatInputs(args: LiveBgSnapshotArgs): Inputs | null {
   const { attackerSide, attacker, target } = args, targetSide: Side = attackerSide === "player" ? "opponent" : "player";
-  if (attacker.frontIdleRest.x2 !== 0 || attacker.frontIdleRest.y2 !== 0
-    || target.frontIdleRest.x2 !== 0 || target.frontIdleRest.y2 !== 0) return null;
+  if (attacker.frontIdleRest.x2 !== 0 || attacker.frontIdleRest.y2 !== 0 || target.frontIdleRest.y2 !== 0) return null;
   const attackerSprite = battlerSprite(attackerSide, attacker), targetSprite = battlerSprite(targetSide, target);
   const player = attackerSide === "player";
   // The hit splat's first OAM words sit 16 px up/left of Overheat's first hit point (target picture + (-5|+5, +3)).
