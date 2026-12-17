@@ -126,14 +126,15 @@ function chooserScores(result: ReturnType<typeof decide>): readonly number[] {
 }
 
 // ROM chooser decisions that read the history. [lab, history before the decision, player's last move, ROM turn number, rng after the turn-number draw,
-// ROM scores, ROM final rng]. The engine state starts at the rng after the turn-number draw; the policy then
+// ROM scores, ROM final rng, the move the ROM chose].
+// The endpoint alone does not tell the histories apart (the tie draw is one draw at modulus 3 or 4); the scores, the tie modulus and the chosen slot do. The engine state starts at the rng after the turn-number draw; the policy then
 // draws the switch checks, 4 simulatedRNG, 1 roll and 1 tie draw = 5, i.e. the ROM's 6 draws counted from (and including) the turn-number draw.
 const ROM_DECISIONS = [
-  ["encore s1 T7", [], TACKLE, 64717, 4241312253, [100, 100, 100, 100], 1327045584],
-  ["encore s4 T5", [], TACKLE, 47253, 3096804357, [100, 100, 100, 100], 719800248],
-  ["control s1 T3", [TACKLE], PROTECT, 35988, 2358569446, [100, 100, 100, 98], 724352597],
-  ["perish s1 T5", [PERISH_SONG], TACKLE, 46604, 3054283163, [100, 100, 100, 100], 1920291958],
-  ["perish s2 T5", [PERISH_SONG], TACKLE, 27403, 1795896125, [100, 100, 100, 100], 1857269776],
+  ["encore s1 T7", [], TACKLE, 64717, 4241312253, [100, 100, 100, 100], 1327045584, SPLASH],
+  ["encore s4 T5", [], TACKLE, 47253, 3096804357, [100, 100, 100, 100], 719800248, SOLAR_BEAM],
+  ["control s1 T3", [TACKLE], PROTECT, 35988, 2358569446, [100, 100, 100, 98], 724352597, SPLASH],
+  ["perish s1 T5", [PERISH_SONG], TACKLE, 46604, 3054283163, [100, 100, 100, 100], 1920291958, SPLASH],
+  ["perish s2 T5", [PERISH_SONG], TACKLE, 27403, 1795896125, [100, 100, 100, 100], 1857269776, SOLAR_BEAM],
 ] as const;
 
 describe("RecordLastUsedMoveByTarget only runs inside the move chooser (aif2, ROM labs)", () => {
@@ -190,7 +191,7 @@ describe("RecordLastUsedMoveByTarget only runs inside the move chooser (aif2, RO
     expect(syncFactoryAiBattleHistory(base, rules(TACKLE), { recordTargetMove: false }).usedMoves[0]).toEqual([]);
   });
 
-  it.each(ROM_DECISIONS)("%s: scores, draw count and rng endpoint match the ROM", (_lab, before, last, turn, startRng, scores, endRng) => {
+  it.each(ROM_DECISIONS)("%s: scores, draw count and rng endpoint match the ROM", (_lab, before, last, turn, startRng, scores, endRng, romMove) => {
     const rulesContext = rules(last, {}, false, turn);
     let history = createFactoryAiBattleHistory(rulesContext);
     for (const move of before) history = syncFactoryAiBattleHistory(history, rules(move));
@@ -198,5 +199,7 @@ describe("RecordLastUsedMoveByTarget only runs inside the move chooser (aif2, RO
     expect(chooserScores(result)).toEqual(scores);
     expect(result.rng.calls).toBe(5);
     expect(result.rng.value).toBe(endRng);
+    expect(result.trace.tie.modulus).toBe(scores.filter((score) => score === Math.max(...scores)).length);
+    expect(FOE_MOVES[result.submission.decision.kind === "use-move" ? result.submission.decision.moveSlot : -1]).toBe(romMove);
   });
 });
