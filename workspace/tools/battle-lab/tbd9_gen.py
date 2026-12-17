@@ -10,6 +10,7 @@ from tbd8_gen import YANMA, PUPITAR, SANDSLASH, SANDSTORM_MOVE, SD_TRACE, PULSES
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 HAIL, WAILMER, SEALEO = 258, 313, 342
+SONIC_BOOM, DRAGON_RAGE, MACHAMP = 49, 82, 68
 LABS = {
     "hl-both": ((YANMA, [HAIL, SPLASH], 50), (WAILMER, [SPLASH], 50), SD_TRACE),
     "hl-one": ((YANMA, [HAIL, SPLASH], 50), (SEALEO, [SPLASH], 50), SD_TRACE),
@@ -17,6 +18,22 @@ LABS = {
     "sd-one": ((YANMA, [SANDSTORM_MOVE, SPLASH], 50), (PUPITAR, [SPLASH], 50), SD_TRACE),
     "hl-foe": ((WAILMER, [HAIL, SPLASH], 50), (YANMA, [SPLASH], 50), SD_TRACE),
     "hl-foeone": ((SEALEO, [HAIL, SPLASH], 50), (YANMA, [SPLASH], 50), SD_TRACE),
+    # lead (b): fixed-damage moves (Sonic Boom 20, Dragon Rage 40) so the foe's pick is the only random, no damage roll
+    "ig-sb": ((MACHAMP, [SONIC_BOOM], 50), (LILEEP, [INGRAIN, INGRAIN, INGRAIN, SONIC_BOOM], 50), PULSES1 * 3),
+    "ig-dr": ((MACHAMP, [SONIC_BOOM], 50), (LILEEP, [INGRAIN, INGRAIN, INGRAIN, DRAGON_RAGE], 50), PULSES1 * 3),
+    # real-damage foe moves: Acid (51, 10% Def drop), Ancient Power (246, 10% all-stat raise)
+    "ig-acid": ((MACHAMP, [SONIC_BOOM], 50), (LILEEP, [INGRAIN, INGRAIN, INGRAIN, 51], 50), PULSES1 * 3),
+    "ig-ap": ((MACHAMP, [SONIC_BOOM], 50), (LILEEP, [INGRAIN, INGRAIN, INGRAIN, 246], 50), PULSES1 * 3),
+    # single-move foe (no AI roll): the player's Lileep [Ingrain] is the holder
+    "i2-dr": ((LILEEP, [INGRAIN], 50), (MACHAMP, [DRAGON_RAGE], 50), PULSES1 * 3),
+    "i2-sb": ((LILEEP, [INGRAIN], 50), (MACHAMP, [SONIC_BOOM], 50), PULSES1 * 3),
+    "i2-st": ((LILEEP, [INGRAIN], 50), (MACHAMP, [69], 50), PULSES1 * 3),
+    # no Ingrain, no heal: the foe move's print-to-print gap across turns
+    "i3-st": ((LILEEP, [SPLASH], 50), (MACHAMP, [69], 50), PULSES1 * 3),
+    "i3-acid": ((LILEEP, [SPLASH], 50), (MACHAMP, [51], 50), PULSES1 * 3),
+    "i3-ap": ((LILEEP, [SPLASH], 50), (MACHAMP, [246], 50), PULSES1 * 3),
+    "i2-acid": ((LILEEP, [INGRAIN], 50), (MACHAMP, [51], 50), PULSES1 * 3),
+    "i2-ap": ((LILEEP, [INGRAIN], 50), (MACHAMP, [246], 50), PULSES1 * 3),
 }
 
 
