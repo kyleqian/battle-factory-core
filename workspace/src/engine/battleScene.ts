@@ -27399,7 +27399,7 @@ function renderSceneOn_EXTRASENSORY(fb: Uint8Array, state: SceneOnMovePresentati
     if (view.targetOnMonBg) {
       const scanlines = view.distortion.displayed
         ? view.distortion.scanlineHofs
-        : Array(160).fill(view.distortion.baseHofs);
+        : Array(160).fill(view.distortion.baseHofs - (view.distortion.restX2 ?? 0));
       drawDragonDanceMonBg(fb, {
         tileset: tilesFor(targetArt, view.target.geometry.side),
         palette: paletteBank(view.background.monbgPaletteBank),

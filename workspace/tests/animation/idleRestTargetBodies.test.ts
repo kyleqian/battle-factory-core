@@ -19,6 +19,7 @@ interface Receipt extends Fixture {
 const CASES = [
   { file: "rqa4-revenge-player-hitmonlee-opponent-onix.json", move: "REVENGE", attacker: "HITMONLEE", species: "ONIX", window: 145, declinedPx: 228641, liftedPx: 99435 },
   { file: "rqa4-revenge-player-hitmonlee-opponent-rattata.json", move: "REVENGE", attacker: "HITMONLEE", species: "RATTATA", window: 145, declinedPx: 144677, liftedPx: 37733 },
+  { file: "rqa4-extrasensory-player-nuzleaf-opponent-rattata.json", move: "EXTRASENSORY", attacker: "NUZLEAF", species: "RATTATA", window: 161, declinedPx: 3079241, liftedPx: 4920 },
 ];
 
 for (const c of CASES) {

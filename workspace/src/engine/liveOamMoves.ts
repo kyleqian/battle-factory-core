@@ -881,11 +881,12 @@ const extrasensoryCache = new Map<string, ReturnType<typeof liveExtrasensoryHard
  * y2 from liveExtrasensoryInputs.ts with the activation palette = the asset composite, the registers = S0 and the FIRST-BODY scanline entry
  * buffers (history: the caller gates the body on the battle's first animation unit). The distortion window is GetBattlerYCoordWithElevation(target)
  * -+ 32 (the reducer's targetYElevation input). Task slots (fade 0, psy 1, blend 0, distortion 3, clone 0, monbg 2, clear 0, restore 3) are K.
- * Declines (null) for a non-zero target idle rest (the reducer's base HOFS is 32 - the target X).
+ * A RATTATA target's idle rest (x2 = +1) moves the monbg base HOFS to 32 - (x + x2) on every scanline (rqa4: 0 px over the 161-row window, two fresh
+ * probes). An ONIX target declines (null): its sprite top (rows 12 .. 26) reads scanline buffers one hand-off off the model (3,693 px over 46 ages).
  */
 export function liveExtrasensoryInputs(args: LiveExtrasensoryInputArgs): { duration: number; animationInputsAt: (age: number) => Record<string, unknown> } | null {
   const { attackerSide, attacker, target } = args;
-  if (target.frontIdleRest.x2 !== 0 || target.frontIdleRest.y2 !== 0) return null;
+  if ((target.frontIdleRest.x2 !== 0 && args.targetSpecies !== "RATTATA") || target.frontIdleRest.y2 !== 0) return null;
   const targetSide: Side = attackerSide === "player" ? "opponent" : "player";
   const attackerObject = battlerObject(attackerSide, attacker), targetObject = battlerObject(targetSide, target);
   const rows = liveExtrasensoryRowCount(args.lateLag), cloneSlot = 3, cloneMatrix = 0;
@@ -907,7 +908,7 @@ export function liveExtrasensoryInputs(args: LiveExtrasensoryInputArgs): { durat
   const model = liveExtrasensoryRows({ side: attackerSide, registers0: S0_REGISTERS, palette0: args.palettes.hardware, faded0: args.palettes.faded,
     unfaded0: args.palettes.unfaded, psychicPalette: (psychicBgAsset as { palette: readonly Rgb[] }).palette.map(bgr555),
     attackerSlot: attackerObject.slot, attackerObjBank: attackerObject.attr[2] >>> 12 & 0xf,
-    target: { slot: targetObject.slot, x: target.spriteCenter.x, y: target.spriteCenter.y, x2: 0, y2: 0, objBank: targetObject.attr[2] >>> 12 & 0xf },
+    target: { slot: targetObject.slot, x: target.spriteCenter.x, y: target.spriteCenter.y, x2: target.frontIdleRest.x2, y2: target.frontIdleRest.y2, objBank: targetObject.attr[2] >>> 12 & 0xf },
     targetBattler: targetSide === "player" ? 0 : 1, cloneSlot, cloneMatrix,
     cloneStep: (j) => liveExtrasensoryCloneStep(j, args.attackerPictureHeight, GBA_SINE_TABLE_256),
     targetYElevation, scanline0, lateLag: args.lateLag, sine: GBA_SINE_TABLE_256 });
@@ -929,7 +930,7 @@ export function liveExtrasensoryInputs(args: LiveExtrasensoryInputArgs): { durat
         registers: m.registers,
         background: { currentVram: `vram-${m.vram}`, battleVram: "vram-0", psychicVram: "vram-1", monbgPaletteBank: targetSide === "opponent" ? 8 : 9 },
         scanline: m.scanline,
-        targetYElevation, ...(args.scanoutSplitRow === false ? { scanoutSplitRow: false } : {}),
+        targetYElevation, ...(target.frontIdleRest.x2 !== 0 ? { targetRestX2: target.frontIdleRest.x2 } : {}), ...(args.scanoutSplitRow === false ? { scanoutSplitRow: false } : {}),
         allocator: null, audio: null, liveCounts: { visualTasks: 0, soundTasks: 0, matrixBitmap: 0 }, animationRng: 0, gameplayRng: null, gameplayState: null,
       };
     },
