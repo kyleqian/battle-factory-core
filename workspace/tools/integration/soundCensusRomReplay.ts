@@ -48,7 +48,7 @@ import { battleScriptIvsFromRandomWords, getFactoryRentalRange } from "../../src
 import { factoryMonLevel, factoryRecordLevelField, requireFactoryLvlMode } from "../../src/engine/factoryLevelMode.ts";
 import { battlerMoveSelectionIsForced } from "../../src/engine/factoryBattleScriptFullTurnDecision.ts";
 import { createFactoryCorpusPartyMember } from "../../src/engine/factoryCorpusParty.ts";
-import { NO_MOVES_MESSAGE_HOLD_AT } from "../../src/engine/battleCommandPresentation.ts";
+import { NO_MOVES_MESSAGE_HOLD_AT, REJECTION_MESSAGE_HOLD_AT } from "../../src/engine/battleCommandPresentation.ts";
 import { PARTY_LIST_INPUT_ELAPSED } from "../../src/engine/partySelect.ts";
 import { PARTY_SELECT_OPEN_TOTAL_FRAMES } from "../../src/engine/battlePartySelect.ts";
 import { createPlayer, createScriptPlayer, createSwapPolicy, PLAYER_POLICIES, roundSwapDecision, SWAP_POLICIES, type Player, type PlayerPolicyName, type SwapMon, type SwapPolicyName } from "./romReplayPlayers.ts";
@@ -321,7 +321,9 @@ function adoptedOrchestrator(setup: any, freshBattleRngValue: number) {
 
 type Segment = { frames: number; buttons: string[] };
 // forced (parity-mac): the ROM asks no move for this turn (forced Struggle / Encore, battle_main.c:4184-4197): FIGHT at the action menu commits it, the move menu never opens.
-// voluntary (parity-mac fourth pass): the player chose the switch at the action menu (POKEMON). switch-refused / move-refused: a refusal probe; the engine does nothing.
+// voluntary (parity-mac fourth pass): the player chose the switch at the action menu (POKEMON). switch-refused / move-refused: a refusal probe the ROM must refuse.
+// A move-refused probe is pressed through the engine's own fight menu (dcf2: the refusal leaves gCurrentMove set, so a later switch can inherit Baton Pass); a
+// switch-refused probe writes nothing the engine models (TrySwitchInPokemon only buffers a message, party_menu.c:5800), so the engine presses nothing for it.
 type Decision = {
   kind: "move" | "switch" | "switch-refused" | "move-refused"; slot?: number; partyIndex?: number; forced?: true; voluntary?: true; source?: string;
   menuOpenFrame: number; fightMenuFrame?: number; commitFrame: number | null;
@@ -484,10 +486,34 @@ function play(initial: any, record: boolean, patchRng: number | null = null, pla
         forcedMove: forcedMove !== null || battlerMoveSelectionIsForced(rulesNow as never, 0),
       });
       const wideNow = wideOf(rulesNow);
-      // Refusal probes: the engine offers no such decision, so nothing is pressed here; the ROM driver tries them and must be refused.
-      for (const probe of turn.probes) { decisions.push({ ...probe, menuOpenFrame: actionMenuFrame, commitFrame: actionMenuFrame }); wide.push(wideNow); }
+      // Refusal probes: the ROM driver tries them and must be refused. A refused move is pressed here through the fight menu (the orchestrator's rejection-message path
+      // runs refuseFactoryCommandMove); the fight menu then stays open, as the ROM driver leaves it, until the real decision is made.
+      let inFightMenu = false;
+      const fightCursorTo = (slot: number) => {
+        for (let i = 0; i < 4; i++) {
+          const cursor = state.battleCommandPresentation!.fightCursor;
+          if (cursor === slot) break;
+          pulse((cursor & 1) !== (slot & 1) ? ((slot & 1) ? "RIGHT" : "LEFT") : ((slot & 2) ? "DOWN" : "UP"));
+        }
+      };
+      for (const probe of turn.probes) {
+        const probed: Decision = { ...probe, menuOpenFrame: actionMenuFrame, commitFrame: actionMenuFrame };
+        decisions.push(probed); wide.push(wideNow);
+        if (probe.kind !== "move-refused") continue;
+        if (!inFightMenu) { actionCursorTo(0); pulse("A"); until(() => phase() === "fight-menu"); inFightMenu = true; }
+        if (ended) break;
+        fightCursorTo(probe.slot);
+        if (state.battleCommandPresentation!.rejectionReasonBySlot[probe.slot] === null) throw new Error(`move-refused probe: slot ${probe.slot} is not refused by the engine's fight menu`);
+        probed.commitFrame = frame + 2; // pulse("A") presses A on its 2nd step
+        pulse("A");
+        if (phase() !== "rejection-message") throw new Error(`move-refused probe: A on slot ${probe.slot} gave phase ${phase()}`);
+        until(() => (state.battleCommandPresentation?.lifecycle.phaseElapsed ?? REJECTION_MESSAGE_HOLD_AT) >= REJECTION_MESSAGE_HOLD_AT);
+        pulse("A");
+        until(() => phase() === "fight-menu");
+      }
       wide.push(wideNow);
       if (turn.action.kind === "switch") {
+        if (inFightMenu) { pulse("B"); until(() => phase() === "action-menu"); }
         // A voluntary switch through the engine's own menus: POKEMON, the party row, SHIFT.
         const decision: Decision = { kind: "switch", partyIndex: turn.action.partyIndex, voluntary: true, source: turn.source, menuOpenFrame: actionMenuFrame, commitFrame: null };
         decisions.push(decision);
@@ -507,7 +533,7 @@ function play(initial: any, record: boolean, patchRng: number | null = null, pla
         continue;
       }
       const chosenSlot = turn.action.slot;
-      actionCursorTo(0);
+      if (!inFightMenu) actionCursorTo(0);
       if (forcedMove !== null) {
         // enc276: FIGHT commits the forced turn, as in the ROM; the move menu never opens (Struggle shows "has no moves left!" first).
         decisions.push({ kind: "move", slot: forcedMove.decision.moveSlot, forced: true, source: turn.source, menuOpenFrame: actionMenuFrame, commitFrame: frame + 2 }); // pulse("A") presses A on its 2nd step
@@ -520,16 +546,11 @@ function play(initial: any, record: boolean, patchRng: number | null = null, pla
         until(() => phase() === "action-menu");
         continue;
       }
-      pulse("A");
-      until(() => phase() === "fight-menu");
+      if (!inFightMenu) { pulse("A"); until(() => phase() === "fight-menu"); }
       if (ended) break;
       const fightMenuFrame = frame;
       const slot = chosenSlot;
-      for (let i = 0; i < 4; i++) {
-        const cursor = state.battleCommandPresentation!.fightCursor;
-        if (cursor === slot) break;
-        pulse((cursor & 1) !== (slot & 1) ? ((slot & 1) ? "RIGHT" : "LEFT") : ((slot & 2) ? "DOWN" : "UP"));
-      }
+      fightCursorTo(slot);
       const forced = battlerMoveSelectionIsForced(state.battle!.rules.rulesContext as never, 0);
       decisions.push({ kind: "move", slot, ...(forced ? { forced: true as const } : {}), source: turn.source, menuOpenFrame: actionMenuFrame, fightMenuFrame, commitFrame: frame + 2 }); // pulse("A") presses A on its 2nd step
       pulse("A");
