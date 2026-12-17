@@ -189,13 +189,12 @@ export function liveSilverWindInputs(args: LiveBgSnapshotArgs): Inputs & { reado
 }
 
 /**
- * MOVE_PSYCH_UP animationInputs (prep16 s2.3 player; lb21 opponent), any body with a known order lend:
+ * MOVE_PSYCH_UP animationInputs (prep16 s2.3 player; lb21 opponent; a target idle rest is carried by the target OBJ draw, rqa4), any body with a known order lend:
  * the player's `bg2cnt` is 0x5e00 at a first-body activation and the 32 software matrices are identity (measured). The spiral
  * is placed at the attacker picture origin; the monbg base scroll is 32 - the attacker's sprite centre.
  */
 export function livePsychUpInputs(args: LiveBgSnapshotArgs): Inputs | null {
   const { attackerSide, attacker, target } = args;
-  if (target.frontIdleRest.x2 !== 0 || target.frontIdleRest.y2 !== 0) return null;
   const player = attackerSide === "player";
   // lb21 (docs/later-bodies-overheat-psychup.md): the opponent attacker's orientation inputs, confirmed 0 px on 7 bodies.
   if (!player && (attacker.frontIdleRest.x2 !== 0 || attacker.frontIdleRest.y2 !== 0)) return null;

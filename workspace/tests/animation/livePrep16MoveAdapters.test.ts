@@ -170,7 +170,8 @@ describe("live prep16 move adapters (Overheat, Silver Wind, Psych Up player: fir
     // A later body's known order is accepted (later-bodies-bg receipt: Tackle / Splash / Psychic predecessors dense-exact).
     expect(cfg(f, request(244, 0), laterOrder())).not.toBeNull();
     expect(cfg(displayed("SKIPLOOM", "GOLEM", [0x71560001, undefined]), request(244, 0), firstOrder())).toBeNull();
-    expect(cfg(displayed("SKIPLOOM", "ONIX"), request(244, 0), firstOrder())).toBeNull();
+    // An ONIX target (front idle rest x2 1) is live: the target OBJ draw carries the rest (rqa4).
+    expect(cfg(displayed("SKIPLOOM", "ONIX"), request(244, 0), firstOrder())).not.toBeNull();
     const inputs = (cfg(f, request(244, 0), firstOrder())!.config as any).animationInputs;
     const mine = liveBattlerAnchors("player", art);
     expect(inputs.attackerPictureOrigin).toEqual(mine.picOffsetPoint);

@@ -25998,8 +25998,8 @@ function renderSceneOn_PSYCH_UP(fb: Uint8Array, state: SceneOnMovePresentationSt
       fb,
       tilesFor(targetArt, view.target.geometry.side),
       targetPalette,
-      view.target.geometry.spriteCorner.x,
-      view.target.geometry.spriteCorner.y,
+      view.target.geometry.spriteCorner.x + moveState.config.animationInputs.targetSprite.x2,
+      view.target.geometry.spriteCorner.y + moveState.config.animationInputs.targetSprite.y2,
     );
 
     // MoveBattlerSpriteToBG hides the attacker OBJ while Task_UpdateMonBg
