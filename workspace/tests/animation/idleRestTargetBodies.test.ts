@@ -23,6 +23,9 @@ const CASES = [
   { file: "rqa4-shock-wave-player-pikachu-opponent-rattata.json", move: "SHOCK_WAVE", attacker: "PIKACHU", species: "RATTATA", window: 267, declinedPx: 3858585, liftedPx: 26670 },
   { file: "rqa4-superpower-player-machamp-opponent-onix.json", move: "SUPERPOWER", attacker: "MACHAMP", species: "ONIX", window: 248, declinedPx: 1185030, liftedPx: 223777 },
   { file: "rqa4-superpower-player-machamp-opponent-rattata.json", move: "SUPERPOWER", attacker: "MACHAMP", species: "RATTATA", window: 248, declinedPx: 1014822, liftedPx: 84114 },
+  // Psywave has no rest gate (livePsywaveInputs / case 149 keep the battler OBJ at its idle rest): these receipts prove the existing live body is exact; declinedPx is what a decline would cost.
+  { file: "rqa4-psywave-player-alakazam-opponent-onix.json", move: "PSYWAVE", attacker: "ALAKAZAM", species: "ONIX", window: 205, declinedPx: 3640161, liftedPx: 0 },
+  { file: "rqa4-psywave-player-alakazam-opponent-rattata.json", move: "PSYWAVE", attacker: "ALAKAZAM", species: "RATTATA", window: 205, declinedPx: 3715626, liftedPx: 0 },
 ];
 
 for (const c of CASES) {
