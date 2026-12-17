@@ -9,6 +9,7 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 - **Run start (13:32):** master `3bef207b8` (the 12-16 run died at ~20:00 on a full disk; 39 GB free now). Stray rqa3 fixtures -> `.integration/evidence/rqa3/untracked-fixtures/`; dead lsc1 worktree saved (`evidence/lsc1/leftover/`) and removed. No day-job round hunt for 12-17 (skipped: dirty checkout). Night hunts of 12-16 (328 rounds): 325 match, 3 DIFFER all `frame budget` (triage running), 29 rounds cut by disk-full tool errors. **Census base `sv-20261217/census-m0` (`3bef207b8`) = 12-16 `census-m4`: identical 200 / 200 both scenes.** m0 typecheck 0. ISSUES `d8f53d756` (#188 UNOWN unreachable, #146 Go! fixed by go246, #152 pxr1 remainder).
 - **Workers:** aif1 (ts: dca2 F1, the AI funcResult carried into CheckViability), tbd9 (side: fcs10 sound leads), lsc1b (integration: live-share census relaunch). **No DEFERRED items.**
+- **dcf1 (main/ts worker, `8757771bd` + `f7734ece0` + doc):** D5 a refused move selection (Disable / Taunt / Imprison / Choice) leaves `gCurrentMove` set, so a following plain switch gets Baton Pass carry-over (ROM lab Taunted Ninjask: [6,8,6,7], foe HP 210 vs 222 control); D4 ActionFinished clears gLastLandedMoves / gLastHitByType at `gBattlerAttacker` (Magic Coat user after a bounce), ROM [0,47] / seed 3 [0,65535]. Tier-1 tests fail without each fix. `docs/dcf1-stale-current-move.md`. Gates: see the final report.
 
 ## 2026-12-17 — CAX31 daily run (supervisor, Opus 5.5, 2026-12-16 13:30 -> died ~20:00 UTC: host disk full; no wind-down, no gates)
 
