@@ -1072,7 +1072,7 @@ export function liveShockWaveInputs(args: LiveShockWaveInputArgs): Record<string
     return { slot: o.slot, x: anchors.spriteCenter.x, y: anchors.spriteCenter.y, x2: 0, y2: 0, subpriority: o.subpriority, oamPriority: (o.attr[2] >>> 10) & 3,
       matrixNum: 0, matrix: [256, 0, 0, 256] as const, attr: o.attr };
   };
-  const attackerSprite = sprite(attackerSide, attacker), targetSprite = sprite(targetSide, target);
+  const attackerSprite = sprite(attackerSide, attacker), targetSprite = { ...sprite(targetSide, target), x2: target.frontIdleRest.x2, y2: target.frontIdleRest.y2 };
   const resource = (name: keyof typeof SHOCK_WAVE_K.tags) => {
     const [tileSlot, tileRange, pal] = SHOCK_WAVE_K.resources[name];
     return { tag: SHOCK_WAVE_K.tags[name], tileSlot, tileRange: [tileRange[0], tileRange[1]] as const, paletteAllocatorSlot: pal, hardwarePaletteBank: 16 + pal,

@@ -4713,8 +4713,8 @@ export function liveMoveAnimationPresentationProven(
     }
     case 351: {
       // Shock Wave (prep33 s1 / s3 item 1; liveOamMoves.ts liveShockWaveInputs). Any known lend (the lent 64-slot order is the L input), known-entry
-      // allocator (orb / circle / spark / lightning tiles 305 / 537 / 309 / 601), non-shiny, zero idle rests (the attacker's monbg origin and the
-      // target ShakeMon x2 start from the sprite centre). The reducer derives its timing from the seam geometry (shockWaveTimingFor).
+      // allocator (orb / circle / spark / lightning tiles 305 / 537 / 309 / 601), non-shiny, a zero attacker rest (its monbg origin starts from the
+      // sprite centre); a RATTATA target keeps its rest until ShakeMon (rqa4: 0 px; an ONIX target is Ground-immune, so no body exists to measure: declined). The reducer derives its timing from the seam geometry (shockWaveTimingFor).
       if (!spriteOrderInput?.known) return declined(declineSink, "sprite-order-unknown");
       if (liveBattlerIsShiny(field.player.personality) || liveBattlerIsShiny(field.opponent.personality)) return declined(declineSink, "other:shiny");
       const palettes = composeLiveArtPalettes(art);
@@ -4723,7 +4723,7 @@ export function liveMoveAnimationPresentationProven(
       if (palettes === null || activationOrder === null) return null;
       const targetAnchors = liveBattlerAnchors(target.geometry.side, art, battlerX2Input);
       const zeroRest = (a: typeof attackerAnchors) => a.frontIdleRest.x2 === 0 && a.frontIdleRest.y2 === 0;
-      if (!zeroRest(attackerAnchors) || !zeroRest(targetAnchors)) return null;
+      if (!zeroRest(attackerAnchors) || (!zeroRest(targetAnchors) && art[target.geometry.side].speciesSymbol !== "RATTATA")) return null;
       const rgb555 = (c: { r: number; g: number; b: number }) => (c.r >> 3) | (c.g >> 3) << 5 | (c.b >> 3) << 10;
       const resourcePalette = (name: "circleOfLight" | "electricOrbs" | "spark" | "lightning") =>
         (shockWaveAsset as unknown as { art: Record<string, { palette: { r: number; g: number; b: number }[] }> }).art[name]!.palette.map(rgb555);

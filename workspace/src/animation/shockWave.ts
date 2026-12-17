@@ -681,7 +681,8 @@ function battlerAtAge(age: number, input: Readonly<ShockWaveLiveInputs>, timing:
   // CreateVisualTask invokes ShakeMon once synchronously after this row's OAM
   // build, then the ordinary UpdateOamCoords path observes the prior RAM row.
   const oamY2 = age === timing.shakeStart ? 6 : age > timing.shakeStart ? shakeY2(age - 1) : input.targetSprite.y2;
-  const targetAttr: ShockWaveOam = [((input.targetSprite.attr[0] + oamY2 - input.targetSprite.y2) & 0xff), input.targetSprite.attr[1], input.targetSprite.attr[2]];
+  const oamX2 = age >= timing.shakeStart ? 0 : input.targetSprite.x2;
+  const targetAttr: ShockWaveOam = [((input.targetSprite.attr[0] + oamY2 - input.targetSprite.y2) & 0xff), (input.targetSprite.attr[1] & ~0x1ff) | ((input.targetSprite.attr[1] + oamX2 - input.targetSprite.x2) & 0x1ff), input.targetSprite.attr[2]];
   return { attacker: { ...input.attackerSprite }, target: { ...input.targetSprite, x2: 0, y2, attr: targetAttr } };
 }
 

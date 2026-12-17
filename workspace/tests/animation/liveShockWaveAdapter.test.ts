@@ -99,6 +99,9 @@ describe("Shock Wave (351) live adapter (scoped exact)", () => {
       const ot = 416049562, shiny = ((ot >>> 16) ^ (ot & 0xffff)) >>> 0;
       for (const side of ["player", "opponent"] as const) expect(call(lend, { ...view.field, [side]: { ...view.field[side], personality: shiny } })).toBeNull();
       expect(call(lend, { ...view.field, opponent: { ...view.field.opponent, species: 95, speciesSymbol: "ONIX", name: "ONIX" } as never })).toBeNull();
+      // rqa4: a RATTATA TARGET (the opponent of the player-attacker fixture) keeps its rest until ShakeMon and engages; a RATTATA ATTACKER still declines.
+      expect(call(lend, { ...view.field, opponent: { ...view.field.opponent, species: 19, speciesSymbol: "RATTATA", name: "RATTATA" } as never }) === null)
+        .toBe(name === "shock-wave-opponent-flaaffy-player-corsola");
       expect(call(lend, { ...view.field, opponent: { ...view.field.opponent, species: 76, speciesSymbol: "GOLEM", name: "GOLEM" } as never })).not.toBeNull();
     }
   });
