@@ -279,12 +279,13 @@ share it. (WEAK cry lengths: all species since cry3, source-derived `src/data/cr
 
 The record-prompt delay (a) and the wandering-NPC schedule (b) are FIXED (lbw7, `docs/lbra-lobby-return.md` "lbw7": `retire-yes-lobby-freeroam-off` 1482 / 1482; `8ca300be9`). Open: the terminal-arrival branch of `renderPostwinRetireWarp` (core.ts) is probably dead now; confirm and delete it. Timing class: long tail.
 
-## #188 — Summary front animation: start-frame lag and UNOWN letter (finish plan, sfa214 2026-10-27; (a) FIXED by the Mac's sfa2 2026-11-22)
+## #188 — Summary front animation: start-frame lag (finish plan, sfa214 2026-10-27; (a) FIXED by the Mac's sfa2 2026-11-22)
 
 sfa2 (`docs/sfa2-summary-front-animations.md`) ported all 62 motion types; the sprite state matches the ROM probe for all 376
-Factory species, 377 / 378 stretches pixel-exact. Open, non-crash residuals: (a) the ROM's mon change sometimes starts the animation
+Factory species, 377 / 378 stretches pixel-exact. Open, non-crash residual: the ROM's mon change sometimes starts the animation
 one or two frames later (a CPU-load lag frame), so `summary-info-quilava-v-stretch` stays 48 / 91 vs the Scene OFF oracle while ours is
-exact relative to its own dispatch; (b) UNOWN always draws letter A. Timing class: long tail.
+exact relative to its own dispatch. Timing class: long tail. (The old "UNOWN always draws letter A" item is unreachable: the Factory
+never deals UNOWN, `battle_factory.c:337 / 562 / 781`.)
 
 ## #168 — remainder: FRZ frozen-turn timing phase (S10A; #168 otherwise DONE 2026-10-13)
 
@@ -349,14 +350,12 @@ Open, the same in both scenes (ROM OFF == ON):
 Evidence `docs/live-species-audit-9.md` .. `-14.md`, receipts `tools/integration/fixtures/species-audit-9/`. Open remainder:
 - **Mach Punch (183), opponent-side target with an idle rest:** one row (age 60) unexplained; the live adapter DECLINES such
   targets. Resume: RAM-probe the target x2 at ages 58..61.
-- **Meteor Mash (309), player-side FLYGON target:** not a production defect; the derived audit fixture's pinned Random2 activation
-  is 4 steps late (0 px only at -4); why the two FLYGON probes record 4 extra steps is unexplained.
-- **Extrasensory opponent-side targets FLYGON / GOLBAT / WAILORD:** 18,345 / 8,318 / 162 px on ages 43..117 in the policy phase;
-  likely the scanline-split class (prep30 s1.4) but the split line was not measured.
-- **TYRANITAR rows:** Dive 4-9 px (ages 63..64; Sand Stream intro?), Ice Ball 16 / 63 px, Memento 2,537 px at age 140, Flatter 2 / 96 px.
-- **Doll-free controls (prep38 / dolldef):** Shadow Ball (247) PERSIAN -> SLOWBRO player 304,556 px (also in the doll-free control);
-  Psychic opponent HAUNTER -> KADABRA 200 px on the pre-activation row; Quick Attack player (5,601 px in the doll box) and
-  Double-Edge player after an earlier Double-Edge (480 px) unresolved (`docs/next-adapters-prep38.md`).
+- **Extrasensory opponent-side targets FLYGON / GOLBAT / WAILORD:** 18,345 / 8,318 / 162 px on ages 43..117 (re-measured pxr1);
+  D4 scanline-split class (prep30 s1.4), the split line not measured.
+- **TYRANITAR rows (pxr1):** Ice Ball 16 px at age 39 UNRESOLVED (resume: ROM OAM + matrix at age 39); Flatter player 2 px (ages
+  70..71) not located; Dive 284 px (OAM transfer row) and Memento 2,537 px (one row) are D4.
+- **D4-class tails left (pxr1, `docs/live-species-audit-14.md` section 6):** Shadow Ball doll test / opponent control (the 156 vs 155
+  row lag tail; the doll-free spin was FIXED `9430d3ba9`), Double-Edge after an earlier Double-Edge 480 px (palette-blend phase).
 - **Audit 13 / idle-rest attacker class (rqa2 2026-12-16; 68 ROM receipts, most of them opponent-ONIX attacker bodies, now exact, `docs/qak247-clip-sweep.md` section rqa2):** Body Slam / Brick Break / Attract were renderer defects (fixed). Flamethrower is NOT the rest (ARBOK control is equally 116 / 192 frames bad). Open rest-class renderers after rqa3 (`docs/qak247-clip-sweep.md` section rqa3 fixed Agility, Swords Dance, Yawn, Teeter Dance, Pain Split, Heat Wave, Leer, Glare, Haze, Dragon Dance, Acid Armor, Iron Defense, the metallic shine corner of Iron Tail / Metal Claw / Steel Wing / Poison Tail and Water Spout age 12; also Bind and Wrap): Rapid Spin 8 frames / 172 px (monbg top rows 12-15, scanline timing), Smokescreen (ONIX, one-frame ROM skip from age 49, 75 / 125 frames), Sonic Boom (25 px per wave edge, 28 / 52 frames), Cross Chop (hand outlines at the target, 20 / 88 frames, 1,788 px). Non-rest residuals: Eruption, Headbutt, Dizzy Punch, Overheat, Extreme Speed, Super Fang, Sky Uppercut, Frustration, Shadow Punch, Focus Punch, Dynamic Punch, Hyper Voice 1 frame (Bind from age 3 and the RATTATA Pursuit target 710 px were fixed in rqa3: Bind live lag 0, Pursuit is the staged power 40). Not staged: Trick, Thunder Wave, Morning Sun, Snore, Spite, Disable, Guillotine, Spark, Rest, Thunder, Encore, Synthesis, Ancient Power, Recover, Soft Boiled, Milk Drink, Refresh, Fissure, Poison Gas, Astonish, Flail, Meteor Mash, Magnitude, Double Kick (RNG activation).
   15 candidate renderers from the static attacker-rest scan (`a13fix-live-receipt.json`) unproven.
 - **Substitute fade (`fade-live-receipt.json`):** the frozen wait cursor and the 11-row lead are done (btn2, `docs/subp1m-battle-text-pause.md` sections 6-8; `ec584a924`, `705e10165`). Not measured: the ROM wait between the "took damage" message and the fade, fades on a non-target (recoil), multi-hit or Baton
@@ -385,8 +384,6 @@ attacker measured d = 0 vs the table's 1; Dream Eater / Sleep Talk swaps not har
 
 Fixed pieces (snd145 .. snd233, bso225 back send-out, bso226 battle-start intro, pfb229 faint-replacement send-in, cff230) are in
 the archive entry and git. Still open:
-- **Timing (not blocking):** the ROM waits for the opponent's battle-start front animation before "Go!" (39-98 frames later than our
-  fixed intro timeline on long animations; bso226).
 - **snd233 remainder:** star-particle 3-7 px at e 64.
 - **pfb229 remainder:** ENTEI / KINGDRA glow-lag frame at B+69, CASTFORM message region, MEW has no player back pic.
 - **Player faint-replacement send-in fidelity for non-MAGBY species** (pfr192 timing fixed): release palette fade, fade-in palette
