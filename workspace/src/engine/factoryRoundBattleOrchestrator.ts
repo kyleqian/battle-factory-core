@@ -171,6 +171,7 @@ import {
 import { BATTLE_SCRIPT_STATUS2_MASKS, BATTLE_SCRIPT_STATUS3_UNDERGROUND } from "./battleScriptSourceConstants.ts";
 import {
   reduceFactoryFullTurnDecision,
+  refuseFactoryCommandMove,
   switchFactoryCommandMoves,
   type FactoryFullTurnDecisionRules,
 } from "./factoryBattleScriptFullTurnDecision.ts";
@@ -3769,6 +3770,20 @@ export function advanceFactoryRoundBattleCommand(
           })
         : boundary
     )) as unknown as FactoryBattlePresentationBoundaries;
+  if (
+    advanced.lifecycle.phase === "rejection-message"
+    && presentation.lifecycle.phase !== "rejection-message"
+    && advanced.rejectedSlot !== null
+  ) {
+    // dcf1 D5: A on a refused slot runs TrySetCantSelectMoveBattleScript, which leaves gCurrentMove (and gLastUsedItem) set.
+    return Object.freeze({
+      ...state,
+      battle: refuseFactoryCommandMove(battle, advanced.rejectedSlot),
+      battleCommandPresentation: advanced,
+      moveSelectionCursors,
+      battlePresentationBoundaries,
+    });
+  }
   const transition = submitBattleCommandPresentationDecision(
     battle,
     advanced,

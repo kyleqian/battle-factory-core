@@ -80,6 +80,7 @@ import {
   battleScriptForcedMoveSelection,
   checkBattleScriptMoveLimitations,
   describeIllegalMoveSelection,
+  selectionRefusalGlobals,
   type BattleScriptSelectionRejection,
 } from "./battleScriptActionAdmission.ts";
 import { battleStringReferencesToken, resolveBattleNameWithPrefix, resolveMoveName } from "./battleStringResolver.ts";
@@ -126,6 +127,8 @@ import {
   BATTLE_SCRIPT_BATTLE_TYPE_TRAINER,
   BATTLE_SCRIPT_PARTY_SIZE,
   createBattleScriptRulesContext,
+  resolveBattleScriptCurrentMoveEffect,
+  resolveBattleScriptCurrentMovePower,
   uniformBattleScriptIvs,
   createBattleScriptStatusRulesHandlers,
   type BattleScriptPartyMemberInput,
@@ -710,6 +713,36 @@ export function switchFactoryCommandMoves(
       ...state.boundary,
       request: Object.freeze({ ...request, legalDecisions: legalCommandDecisions(rulesContext, 0) }),
     }),
+  }) as BattleState<FactoryFullTurnDecisionRules>;
+}
+
+/**
+ * A refused move selection at the player's command boundary (`TrySetCantSelectMoveBattleScript`, battle_util.c:976-1080):
+ * the refusal writes `gCurrentMove` (and `gLastUsedItem` for the Choice item) and nothing resets them before the turn's
+ * first action finishes, so a switch chosen next reads them in `SwitchInClearSetData` (battle_main.c:3156, Baton Pass
+ * carry-over). Returns the state unchanged when the refusal writes neither global.
+ */
+export function refuseFactoryCommandMove(
+  state: BattleState<FactoryFullTurnDecisionRules>,
+  moveSlot: 0 | 1 | 2 | 3,
+): BattleState<FactoryFullTurnDecisionRules> {
+  const request = state.boundary.kind === "decision-required" ? state.boundary.request : null;
+  if (request === null || request.kind !== "command" || request.side !== "player") {
+    throw new Error("move refusal requires the player's command boundary");
+  }
+  const rulesContext = state.rules.rulesContext;
+  const globals = selectionRefusalGlobals(rulesContext, 0, moveSlot);
+  if (globals === null) return state;
+  const nextContext = Object.freeze({
+    ...rulesContext,
+    currentMove: globals.currentMove,
+    currentMoveEffect: resolveBattleScriptCurrentMoveEffect(globals.currentMove),
+    currentMovePower: resolveBattleScriptCurrentMovePower(globals.currentMove),
+    lastUsedItem: globals.lastUsedItem ?? rulesContext.lastUsedItem,
+  }) as BattleScriptRulesContext;
+  return Object.freeze({
+    ...state,
+    rules: buildRules(nextContext, state.rules.phase, state.rules.pendingPlayerDecision),
   }) as BattleState<FactoryFullTurnDecisionRules>;
 }
 
@@ -2149,7 +2182,9 @@ function stageVoluntarySwitchRules(
       fainted: null,
     },
     scriptingBattler: switchingBattler,
-    currentMove: 0,
+    // HandleAction_Switch (battle_util.c:294-311) and the BattleScript_ActionSwitch prelude never write gCurrentMove: the value
+    // the turn's action selection left (a refused move, `refuseFactoryCommandMove`) is what SwitchInClearSetData reads at :3156.
+    currentMove: priorRulesContext.currentMove,
     currentMovePosition: 0,
     monToSwitchIntoId,
     atkCancelerTracker: 0,

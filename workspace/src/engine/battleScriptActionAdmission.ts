@@ -2776,6 +2776,34 @@ export function describeIllegalMoveSelection(
 }
 
 /**
+ * The globals `TrySetCantSelectMoveBattleScript` (`battle_util.c:976-1080`) leaves behind for a refused selection:
+ * `gCurrentMove` is written by Disable (:986), Taunt (:1016), Imprison (:1031) and the Choice item (:1053, which also
+ * writes `gLastUsedItem`); Torment and no-PP write neither. The last true writer wins, in source order. `null` when
+ * the slot is selectable or only Torment / no-PP refuse it. Pure.
+ */
+export function selectionRefusalGlobals(
+  rulesContext: BattleScriptRulesContext,
+  battler: BattleScriptBattlerId,
+  moveSlot: number,
+): Readonly<{ currentMove: number; lastUsedItem: number | null }> | null {
+  if (!Number.isSafeInteger(moveSlot) || moveSlot < 0 || moveSlot > 3) {
+    throw new Error(`selection refusal query requires a move slot 0..3, got ${moveSlot}`);
+  }
+  const source = rulesContext.battlers[battler];
+  const move = source.moves[moveSlot]!;
+  let currentMove: number | null = null;
+  let lastUsedItem: number | null = null;
+  if (move !== BATTLE_SCRIPT_MOVE_NONE && isMoveSlotDisabledBit(rulesContext, battler, moveSlot)) currentMove = move;
+  if (isMoveSlotTauntedBit(rulesContext, battler, moveSlot)) currentMove = move;
+  if (isMoveSlotImprisonedBit(rulesContext, battler, moveSlot)) currentMove = move;
+  if (isMoveSlotChoiceLockedBit(rulesContext, battler, moveSlot)) {
+    currentMove = rulesContext.choicedMove[battler]!;
+    lastUsedItem = source.item;
+  }
+  return currentMove === null ? null : Object.freeze({ currentMove, lastUsedItem });
+}
+
+/**
  * The source-shaped CANCELER_IMPRISONED phase of
  * AtkCanceler_UnableToUseMove. Ports battle_util.c:2145-2155 and advances
  * exactly once to CANCELER_CONFUSED without executing that later phase.
