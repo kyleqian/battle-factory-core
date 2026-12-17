@@ -3417,10 +3417,11 @@ export function liveMoveAnimationPresentationProven(
       // (the impact program writes the target x2 absolutely; no rest window was measured) and non-shiny battlers (normal palettes).
       if (liveBattlerIsShiny(field.player.personality) || liveBattlerIsShiny(field.opponent.personality)) return declined(declineSink, "other:shiny");
       const targetRest = liveBattlerAnchors(target.geometry.side, art, battlerX2Input).frontIdleRest;
-      if (attackerAnchors.frontIdleRest.x2 !== 0 || attackerAnchors.frontIdleRest.y2 !== 0 || targetRest.x2 !== 0 || targetRest.y2 !== 0) return null;
+      if (attackerAnchors.frontIdleRest.x2 !== 0 || attackerAnchors.frontIdleRest.y2 !== 0 || targetRest.y2 !== 0) return null;
       // The hit splats' anchor is the target battler sprite (x, y) on both sides (prep34 s1.4 A: DUGTRIO (72, 91), GOLEM (72, 96)).
       config = { move: "EXTREME_SPEED", attacker, target: affineCenterBattler(target), animationAgeOffset: 43,
         attackerYOffset: liveBattlerCoordAttrs(attacker.geometry.side, art).yOffset,
+        ...(targetRest.x2 !== 0 ? { targetRestX2: targetRest.x2 } : {}),
         fieldProfile: { playerHp: field.player.hp, opponentHp: field.opponent.hp, playerStatus: "none" } };
       break;
     }

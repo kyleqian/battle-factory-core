@@ -32552,6 +32552,7 @@ function renderSceneOn_EXTREME_SPEED(fb: Uint8Array, state: SceneOnMovePresentat
     const displayedImpact = extremeSpeedImpactAtAge(
       view.animationAge - 1,
       view.target.geometry.side,
+      state.config.targetRestX2 ?? 0,
     );
     const attackerReappeared =
       view.attackerAffine.invisible && view.attackerVisible;

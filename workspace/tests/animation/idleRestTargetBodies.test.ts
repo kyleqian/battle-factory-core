@@ -31,6 +31,8 @@ const CASES = [
   { file: "rqa4-will-o-wisp-player-ninetales-opponent-rattata.json", move: "WILL_O_WISP", attacker: "NINETALES", species: "RATTATA", window: 214, declinedPx: 143949, liftedPx: 63695 },
   { file: "rqa4-pursuit-player-umbreon-opponent-onix.json", move: "PURSUIT", attacker: "UMBREON", species: "ONIX", window: 103, declinedPx: 1646021, liftedPx: 64369 },
   { file: "rqa4-pursuit-player-umbreon-opponent-rattata.json", move: "PURSUIT", attacker: "UMBREON", species: "RATTATA", window: 103, declinedPx: 1728909, liftedPx: 24190 },
+  { file: "rqa4-extreme-speed-player-dragonite-opponent-onix.json", move: "EXTREME_SPEED", attacker: "DRAGONITE", species: "ONIX", window: 320, declinedPx: 5344823, liftedPx: 737699 },
+  { file: "rqa4-extreme-speed-player-dragonite-opponent-rattata.json", move: "EXTREME_SPEED", attacker: "DRAGONITE", species: "RATTATA", window: 320, declinedPx: 5623921, liftedPx: 684760 },
   // Psywave has no rest gate (livePsywaveInputs / case 149 keep the battler OBJ at its idle rest): these receipts prove the existing live body is exact; declinedPx is what a decline would cost.
   { file: "rqa4-psywave-player-alakazam-opponent-onix.json", move: "PSYWAVE", attacker: "ALAKAZAM", species: "ONIX", window: 205, declinedPx: 3640161, liftedPx: 0 },
   { file: "rqa4-psywave-player-alakazam-opponent-rattata.json", move: "PSYWAVE", attacker: "ALAKAZAM", species: "RATTATA", window: 205, declinedPx: 3715626, liftedPx: 0 },

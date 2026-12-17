@@ -1153,6 +1153,8 @@ import {
 } from "./psychic.ts";
 import {
   extremeSpeedAttackerAffineAtAge,
+  EXTREME_SPEED_DUST_FIRST_AGE,
+  EXTREME_SPEED_RESTORE_FADE_FIRST_AGE,
   extremeSpeedAttackerVisibleAtAge,
   extremeSpeedBackgroundAtAge,
   extremeSpeedDustAtAge,
@@ -1573,6 +1575,8 @@ export interface SceneOnExtremeSpeedConfig {
    * accepted ARCANINE values 6 / 2 the staged fixtures were built with.
    */
   readonly attackerYOffset?: number;
+  /** The target's front-idle x2 rest (opponent ONIX / RATTATA): the impact task adds to it and stops at x2 0 (rqa4). Absent = 0. */
+  readonly targetRestX2?: number;
 }
 
 export interface SceneOnAerialAceConfig {
@@ -14486,29 +14490,37 @@ export function sceneOnExtremeSpeedView(
   if (state.config.move !== "EXTREME_SPEED") {
     throw new Error(`expected EXTREME_SPEED presentation, got ${state.config.move}`);
   }
-  const animationAge = state.age + (state.config.animationAgeOffset ?? 0);
+  // With a target x2 rest the impact task reaches x2 0 one callback sooner, so the script's waitforvisualfinish releases the dust and
+  // the reappear task one frame earlier, and the restore fade one frame earlier again; the bg scroll and the impact keep the raw age (rqa4).
+  const rawAge = state.age + (state.config.animationAgeOffset ?? 0);
+  const restShift = (state.config.targetRestX2 ?? 0) !== 0 ? 1 : 0;
+  const scriptAge = rawAge >= EXTREME_SPEED_DUST_FIRST_AGE ? rawAge + restShift : rawAge;
+  const fadeAge = rawAge >= EXTREME_SPEED_RESTORE_FADE_FIRST_AGE - 1 ? rawAge + restShift : rawAge;
   return {
     age: state.age,
-    animationAge,
+    animationAge: rawAge,
     attacker: state.config.attacker,
     target: state.config.target,
     background: extremeSpeedBackgroundAtAge(
-      animationAge,
+      fadeAge,
       state.config.attacker.geometry.side,
+      rawAge,
     ),
     attackerAffine: extremeSpeedAttackerAffineAtAge(
-      animationAge,
+      rawAge,
       state.config.attackerYOffset ?? (state.config.attacker.geometry.side === "player" ? 6 : 2),
     ),
-    attackerVisible: extremeSpeedAttackerVisibleAtAge(animationAge),
-    dust: extremeSpeedDustAtAge(animationAge),
+    attackerVisible: extremeSpeedAttackerVisibleAtAge(scriptAge),
+    dust: extremeSpeedDustAtAge(scriptAge),
     hitsplats: extremeSpeedHitsplatsAtAge(
-      animationAge,
+      rawAge,
       state.config.target.geometry.side,
+      state.config.targetRestX2 ?? 0,
     ),
     impact: extremeSpeedImpactAtAge(
-      animationAge,
+      rawAge,
       state.config.target.geometry.side,
+      state.config.targetRestX2 ?? 0,
     ),
   };
 }
