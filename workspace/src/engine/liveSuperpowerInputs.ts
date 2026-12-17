@@ -117,10 +117,13 @@ export interface LiveSuperpowerArgs {
 }
 const cache = new Map<string, { oam: string[][]; matrices: Matrix[][] }>();
 
-/** Superpower live inputs. Null for a non-zero idle rest on either battler (the monbg / shake programs are proven from a zero rest only). */
+/**
+ * Superpower live inputs. Null for a non-zero ATTACKER idle rest (the monbg program is proven from a zero rest only). A target's x2 rest (ONIX / RATTATA) holds until
+ * ShakeMon's absolute x2 = 8 write (rqa4: 0 px, both species, two fresh probes each).
+ */
 export function liveSuperpowerInputs(args: LiveSuperpowerArgs): { duration: number; animationInputsAt: (age: number) => Record<string, unknown> } | null {
   const { attackerSide, attacker, target } = args;
-  if (attacker.frontIdleRest.x2 !== 0 || attacker.frontIdleRest.y2 !== 0 || target.frontIdleRest.x2 !== 0 || target.frontIdleRest.y2 !== 0) return null;
+  if (attacker.frontIdleRest.x2 !== 0 || attacker.frontIdleRest.y2 !== 0 || target.frontIdleRest.y2 !== 0) return null;
   const targetSide: Side = attackerSide === "player" ? "opponent" : "player", player = attackerSide === "player";
   const battler = (side: Side, center: Point) => ({ slot: side === "player" ? 6 : 8, subpriority: side === "player" ? 30 : 40,
     attr: [(center.y - 32) & 0xff, 0xc000 | (center.x - 32) & 0x1ff, BATTLER_ATTR2[side]] as OamAttr });
@@ -128,7 +131,7 @@ export function liveSuperpowerInputs(args: LiveSuperpowerArgs): { duration: numb
   const a = attacker.picOffsetPoint, t = target.picOffsetPoint;
   // createsprite subpriority offsets: orb ANIM_TARGET 2, fireball ANIM_TARGET 3, rocks ANIM_ATTACKER 41 (clamped to 3).
   const orbSub = Tg.subpriority - 2, fireSub = Tg.subpriority - 3, rockSub = 3;
-  const key = JSON.stringify([attackerSide, attacker.spriteCenter, a, target.spriteCenter, t, args.activationOrder]);
+  const key = JSON.stringify([attackerSide, attacker.spriteCenter, a, target.spriteCenter, t, target.frontIdleRest.x2, args.activationOrder]);
   let built = cache.get(key);
   if (!built) {
     const keysAt = (s: number): LiveOamSprite[] => {
@@ -151,7 +154,7 @@ export function liveSuperpowerInputs(args: LiveSuperpowerArgs): { duration: numb
       const push = (slot: number, attr: OamAttr) => sprites.push({ slot, attr, subpriority: 0, visible: true, oamY: attr[0] & 0xff });
       if (state < SP.MONBG + 1 || state >= SP.CLEAR) push(A.slot, A.attr);
       // createvisualtask runs the init (x2 = 8) before BuildOamBuffer, every Step (RunTasks) after it.
-      const tx2 = state === SP.SHAKEMON ? 8 : targetX2(state - 1);
+      const tx2 = state === SP.SHAKEMON ? 8 : state < SP.SHAKEMON ? target.frontIdleRest.x2 : targetX2(state - 1);
       push(Tg.slot, [Tg.attr[0], Tg.attr[1] & ~0x1ff | (Tg.attr[1] & 0x1ff) + tx2 & 0x1ff, Tg.attr[2]]);
       for (const s of superpowerSprites(state, a, t)) {
         if (s.kind === "orb") {

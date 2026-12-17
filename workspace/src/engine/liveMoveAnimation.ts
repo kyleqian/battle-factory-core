@@ -4656,7 +4656,7 @@ export function liveMoveAnimationPresentationProven(
     case 276: {
       // D4 faithful timing: Superpower (prep31 s1 / s3; liveSuperpowerInputs.ts). Known lend (the prep31 WEEZING player window follows a Tackle:
       // the renderer branch reads only registers the body writes, as Revenge), known-entry allocator (orb / meteor / rock tiles 305 / 537 / 433,
-      // banks 7 / 8 / 9, matrix 0), non-shiny, zero idle rests. The monbg write row (10 | 11) is the policy's, per side.
+      // banks 7 / 8 / 9, matrix 0), non-shiny, a zero attacker rest (a target x2 rest holds until ShakeMon, rqa4). The monbg write row (10 | 11) is the policy's, per side.
       if (!spriteOrderInput?.known) return declined(declineSink, "sprite-order-unknown");
       if (liveBattlerIsShiny(field.player.personality) || liveBattlerIsShiny(field.opponent.personality)) return declined(declineSink, "other:shiny");
       const palettes = composeLiveArtPalettes(art);

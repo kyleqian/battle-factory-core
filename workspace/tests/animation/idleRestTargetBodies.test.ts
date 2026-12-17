@@ -21,6 +21,8 @@ const CASES = [
   { file: "rqa4-revenge-player-hitmonlee-opponent-rattata.json", move: "REVENGE", attacker: "HITMONLEE", species: "RATTATA", window: 145, declinedPx: 144677, liftedPx: 37733 },
   { file: "rqa4-extrasensory-player-nuzleaf-opponent-rattata.json", move: "EXTRASENSORY", attacker: "NUZLEAF", species: "RATTATA", window: 161, declinedPx: 3079241, liftedPx: 4920 },
   { file: "rqa4-shock-wave-player-pikachu-opponent-rattata.json", move: "SHOCK_WAVE", attacker: "PIKACHU", species: "RATTATA", window: 267, declinedPx: 3858585, liftedPx: 26670 },
+  { file: "rqa4-superpower-player-machamp-opponent-onix.json", move: "SUPERPOWER", attacker: "MACHAMP", species: "ONIX", window: 248, declinedPx: 1185030, liftedPx: 223777 },
+  { file: "rqa4-superpower-player-machamp-opponent-rattata.json", move: "SUPERPOWER", attacker: "MACHAMP", species: "RATTATA", window: 248, declinedPx: 1014822, liftedPx: 84114 },
 ];
 
 for (const c of CASES) {
