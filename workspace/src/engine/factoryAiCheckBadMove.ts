@@ -175,6 +175,43 @@ export const ABILITY_ID_IN_WEATHER_RANGE: ReadonlyMap<string, AiWeatherValue> = 
   ["ABILITY_SPEED_BOOST", AI_WEATHER_HAIL], // id 3
 ]);
 
+/**
+ * `AI_THINKING_STRUCT->funcResult` as the AI scripts' one shared int register,
+ * reduced to the only values a later `get_weather` read can collide with
+ * (`AI_WEATHER_*` 0-3); `undefined` means "an int outside 0..3". The ROM
+ * zeroes it once per decision (`BattleAI_SetupAIData`, `battle_ai_script_commands.c:319`)
+ * and never again, so every script command that writes it leaves a value the
+ * next slot / next script starts from. A module-scoped cell, installed by
+ * `runCheckBadMovePreamble` for the duration of one synchronous call, lets the
+ * write sites in the per-effect helpers below record their command's result
+ * without threading a parameter through every handler.
+ */
+export type FuncResultValue = AiWeatherValue | undefined;
+type FuncResultCell = { value: FuncResultValue };
+let activeFuncResult: FuncResultCell | null = null;
+
+function writeFuncResultRaw(raw: number): void {
+  if (activeFuncResult === null) return;
+  activeFuncResult.value = raw >= 0 && raw <= 3 ? (raw as AiWeatherValue) : undefined;
+}
+
+function writeFuncResultAbility(abilityName: string): void {
+  if (activeFuncResult === null) return;
+  activeFuncResult.value = ABILITY_ID_IN_WEATHER_RANGE.get(abilityName);
+}
+
+const TYPE_RAW_ID_IN_WEATHER_RANGE: ReadonlyMap<string, number> = new Map([
+  ["TYPE_NORMAL", 0],
+  ["TYPE_FIGHTING", 1],
+  ["TYPE_FLYING", 2],
+  ["TYPE_POISON", 3],
+]);
+
+function writeFuncResultType(typeName: string): void {
+  const raw = TYPE_RAW_ID_IN_WEATHER_RANGE.get(typeName);
+  writeFuncResultRaw(raw ?? 4);
+}
+
 /** `sIgnoredPowerfulMoveEffects` (`battle_ai_script_commands.c:266-281`). */
 export const IGNORED_POWERFUL_MOVE_EFFECTS: ReadonlySet<string> = new Set([
   "EFFECT_EXPLOSION",
@@ -710,6 +747,8 @@ export type FactoryAiCheckBadMoveResult =
     rng: BattleRngState;
     draws: readonly FactoryAiCheckBadMoveDraw[];
     scoreDelta: number;
+    /** `AI_THINKING_STRUCT->funcResult` when this slot's script ended (carry for the next slot / script). */
+    funcResultAfter: FuncResultValue;
   }>
   | Readonly<{
     kind: "unsupported-branch";
@@ -718,7 +757,19 @@ export type FactoryAiCheckBadMoveResult =
     moveId: number;
   }>;
 
+/** `Cmd_get_ability AI_TARGET`: the guess plus its `funcResult` write (`:1382-1404`, last line `funcResult = ability`). */
 function nextGetAbilityDraw(
+  rng: BattleRngState,
+  ordinal: number,
+  reason: string,
+  target: FactoryAiCheckBadMoveTarget,
+): Readonly<{ rng: BattleRngState; draw: FactoryAiCheckBadMoveDraw | null; ability: string }> {
+  const result = nextGetAbilityDrawNoWrite(rng, ordinal, reason, target);
+  writeFuncResultAbility(result.ability);
+  return result;
+}
+
+function nextGetAbilityDrawNoWrite(
   rng: BattleRngState,
   ordinal: number,
   reason: string,
@@ -784,20 +835,29 @@ const ABILITY_OWN_TEMPO = "ABILITY_OWN_TEMPO";
 function checkAbilityAiTarget(target: FactoryAiCheckBadMoveTarget, wantedAbility: string): boolean {
   // `Cmd_check_ability` has the same history-before-trapper order as
   // `Cmd_get_ability` (`BATTLE_HISTORY->abilities[battler] != ABILITY_NONE`
-  // is the first `if`, the trapper shortcut its `else if`).
+  // is the first `if`, the trapper shortcut its `else if`). It ALWAYS writes
+  // `funcResult` = 2 (resolved ability NONE, "unable to answer") / 1 (match)
+  // / 0 (`:1457-1462`).
+  let resolved: string;
   if (target.knownAbility !== null) {
-    return target.knownAbility === wantedAbility;
+    resolved = target.knownAbility;
+  } else if (TRAPPER_ABILITIES.has(target.realAbility)) {
+    resolved = target.realAbility;
+  } else {
+    const species = SPECIES_BY_ID.get(target.species);
+    if (!species) throw new Error(`factory-ai-check-bad-move: unknown species ${target.species}`);
+    const [ability0, ability1] = species.abilities;
+    if (ability1 === "ABILITY_NONE") {
+      resolved = ability0;
+    } else if (ability0 !== wantedAbility && ability1 !== wantedAbility) {
+      resolved = ability0;
+    } else {
+      resolved = "ABILITY_NONE";
+    }
   }
-  if (TRAPPER_ABILITIES.has(target.realAbility)) {
-    return target.realAbility === wantedAbility;
-  }
-  const species = SPECIES_BY_ID.get(target.species);
-  if (!species) throw new Error(`factory-ai-check-bad-move: unknown species ${target.species}`);
-  const [ability0, ability1] = species.abilities;
-  if (ability1 === "ABILITY_NONE") {
-    return ability0 === wantedAbility;
-  }
-  return false;
+  const result = resolved === "ABILITY_NONE" ? 2 : resolved === wantedAbility ? 1 : 0;
+  writeFuncResultRaw(result);
+  return result === 1;
 }
 
 /**
@@ -1169,12 +1229,12 @@ function runCbmToxic(
   ordinal: number,
   reason: string,
 ): Readonly<{ rng: BattleRngState; draws: readonly FactoryAiCheckBadMoveDraw[]; scoreDelta: number }> {
-  if (
-    target.types[0] === "TYPE_STEEL"
-    || target.types[0] === "TYPE_POISON"
-    || target.types[1] === "TYPE_STEEL"
-    || target.types[1] === "TYPE_POISON"
-  ) {
+  writeFuncResultType(target.types[0]);
+  if (target.types[0] === "TYPE_STEEL" || target.types[0] === "TYPE_POISON") {
+    return Object.freeze({ rng, draws: Object.freeze([]), scoreDelta: -10 });
+  }
+  writeFuncResultType(target.types[1]);
+  if (target.types[1] === "TYPE_STEEL" || target.types[1] === "TYPE_POISON") {
     return Object.freeze({ rng, draws: Object.freeze([]), scoreDelta: -10 });
   }
   const ability = nextGetAbilityDraw(rng, ordinal, `${reason}-immunity`, target);
@@ -1232,6 +1292,7 @@ function runCbmWeatherSetter(
   const funcResult = currentWeather !== undefined
     ? currentWeather
     : ABILITY_ID_IN_WEATHER_RANGE.get(staleAbilityGuess);
+  if (currentWeather !== undefined) writeFuncResultRaw(currentWeather);
   return funcResult === ownWeatherConstant ? -8 : 0;
 }
 
@@ -1277,14 +1338,35 @@ export function typeMultiplierTenths(attackingType: string, defendingTypes: read
  * `drawOrdinalStart` numbers this pass's `get-ability` draws for tracing;
  * the caller composes ordinals across slots/scripts.
  */
-export function runCheckBadMovePreamble(input: Readonly<{
+export function runCheckBadMovePreamble(input: CheckBadMoveInput): FactoryAiCheckBadMoveResult {
+  const cell: FuncResultCell = { value: input.funcResultCarry };
+  const outer = activeFuncResult;
+  activeFuncResult = cell;
+  try {
+    const result = runCheckBadMovePreambleInner(input);
+    return result.kind === "scored" ? Object.freeze({ ...result, funcResultAfter: cell.value }) : result;
+  } finally {
+    activeFuncResult = outer;
+  }
+}
+
+type CheckBadMoveInput = Readonly<{
   rng: BattleRngState;
   moveId: number;
   target: FactoryAiCheckBadMoveRoarTarget;
   attacker: FactoryAiCheckBadMoveAttacker;
   drawOrdinalStart: number;
   reasonPrefix: string;
-}>): FactoryAiCheckBadMoveResult {
+  /** `funcResult` entering this slot (previous slot's exit; 0 at the first slot of a decision). */
+  funcResultCarry?: FuncResultValue;
+  /** `get_how_powerful_move_is` for this slot (0 power-other / 1 not-most / 2 most); only read on the x0 exit. */
+  mostPowerfulFuncResult?: () => FuncResultValue;
+}>;
+
+type InnerScored = Omit<Extract<FactoryAiCheckBadMoveResult, { kind: "scored" }>, "funcResultAfter">;
+type InnerResult = InnerScored | Extract<FactoryAiCheckBadMoveResult, { kind: "unsupported-branch" }>;
+
+function runCheckBadMovePreambleInner(input: CheckBadMoveInput): InnerResult {
   const { target } = input;
   const move = MOVES_BY_ID.get(input.moveId);
   if (!move) throw new Error(`factory-ai-check-bad-move: unknown move ${input.moveId}`);
@@ -1312,6 +1394,11 @@ export function runCheckBadMovePreamble(input: Readonly<{
     // AI_CBM_CheckIfNegatesType: `if_type_effectiveness AI_EFFECTIVENESS_x0` is the AI probe
     // (dual non-immunity glitch), not the true multiplier.
     const aiEffectiveness = computeAiEffectiveness(move.type, target.types, target.isForesighted ?? false);
+    if (!isOhko) {
+      // `AI_CheckBadMove:55` `get_how_powerful_move_is` ran before the x0 exit (OHKO moves skip it).
+      const classified = input.mostPowerfulFuncResult?.();
+      if (activeFuncResult !== null) activeFuncResult.value = classified;
+    }
     if (aiEffectiveness === 0) {
       return Object.freeze({ kind: "scored", rng, draws: Object.freeze(draws), scoreDelta: -10 });
     }
@@ -1319,16 +1406,19 @@ export function runCheckBadMovePreamble(input: Readonly<{
     const guessed = drawAbility(`${input.reasonPrefix}-negates-type`);
     let negated = false;
     if (guessed === NEGATING_ABILITIES.voltAbsorb) {
+      writeFuncResultType(move.type);
       if (move.type === "TYPE_ELECTRIC") {
         return Object.freeze({ kind: "scored", rng, draws: Object.freeze(draws), scoreDelta: -12 });
       }
       negated = true;
     } else if (guessed === NEGATING_ABILITIES.waterAbsorb) {
+      writeFuncResultType(move.type);
       if (move.type === "TYPE_WATER") {
         return Object.freeze({ kind: "scored", rng, draws: Object.freeze(draws), scoreDelta: -12 });
       }
       negated = true;
     } else if (guessed === NEGATING_ABILITIES.flashFire) {
+      writeFuncResultType(move.type);
       if (move.type === "TYPE_FIRE") {
         return Object.freeze({ kind: "scored", rng, draws: Object.freeze(draws), scoreDelta: -12 });
       }
@@ -1339,6 +1429,7 @@ export function runCheckBadMovePreamble(input: Readonly<{
       }
       negated = true;
     } else if (guessed === NEGATING_ABILITIES.levitate) {
+      writeFuncResultType(move.type);
       if (move.type === "TYPE_GROUND") {
         return Object.freeze({ kind: "scored", rng, draws: Object.freeze(draws), scoreDelta: -10 });
       }
@@ -2920,9 +3011,15 @@ function runCbmLeechSeed(
   draws: readonly FactoryAiCheckBadMoveDraw[];
   scoreDelta: number;
 }> {
-  const blocked = (target.isLeechSeeded ?? false)
-    || target.types[0] === "TYPE_GRASS"
-    || target.types[1] === "TYPE_GRASS";
+  let blocked = target.isLeechSeeded ?? false;
+  if (!blocked) {
+    writeFuncResultType(target.types[0]);
+    blocked = target.types[0] === "TYPE_GRASS";
+  }
+  if (!blocked) {
+    writeFuncResultType(target.types[1]);
+    blocked = target.types[1] === "TYPE_GRASS";
+  }
   return Object.freeze({
     rng,
     draws: Object.freeze([]),
@@ -2945,6 +3042,7 @@ function runCbmLeechSeed(
  * Zero `get_ability` calls, zero RNG.
  */
 function runCbmFakeOut(attackerIsFirstTurn: number): number {
+  writeFuncResultRaw(attackerIsFirstTurn);
   return attackerIsFirstTurn === 0 ? -10 : 0;
 }
 
@@ -3012,6 +3110,7 @@ function runCbmRoar(
   draws: readonly FactoryAiCheckBadMoveDraw[];
   scoreDelta: number;
 }> {
+  writeFuncResultRaw(target.usablePartyMons ?? 0);
   if ((target.usablePartyMons ?? 0) === 0) {
     return Object.freeze({ rng, draws: Object.freeze([]), scoreDelta: -10 });
   }
@@ -3103,10 +3202,12 @@ function runCbmExplosion(
     return Object.freeze({ rng: ability.rng, draws: Object.freeze(draws), scoreDelta: -10 });
   }
   const attackerCount = attackerUsablePartyMons;
+  writeFuncResultRaw(attackerCount);
   if (attackerCount !== 0) {
     return Object.freeze({ rng: ability.rng, draws: Object.freeze(draws), scoreDelta: 0 });
   }
   const targetCount = target.usablePartyMons ?? 0;
+  writeFuncResultRaw(targetCount);
   if (targetCount !== 0) {
     return Object.freeze({ rng: ability.rng, draws: Object.freeze(draws), scoreDelta: -10 });
   }
@@ -3120,6 +3221,7 @@ function runCbmExplosion(
  * to switch to. Zero ability/type reads.
  */
 function runCbmBatonPass(attackerUsablePartyMons: number): number {
+  writeFuncResultRaw(attackerUsablePartyMons);
   return attackerUsablePartyMons === 0 ? -10 : 0;
 }
 
@@ -3564,11 +3666,14 @@ function runCbmAttract(
   if (ability.ability === ABILITY_OBLIVIOUS) {
     return Object.freeze({ rng: ability.rng, draws: Object.freeze(draws), scoreDelta: -10 });
   }
+  writeFuncResultRaw(attacker.gender === "MON_MALE" ? 0 : 4);
   if (attacker.gender === "MON_MALE") {
+    writeFuncResultRaw(target.gender === "MON_MALE" ? 0 : 4);
     const scoreDelta = target.gender === "MON_FEMALE" ? 0 : -10;
     return Object.freeze({ rng: ability.rng, draws: Object.freeze(draws), scoreDelta });
   }
   if (attacker.gender === "MON_FEMALE") {
+    writeFuncResultRaw(target.gender === "MON_MALE" ? 0 : 4);
     const scoreDelta = target.gender === "MON_MALE" ? 0 : -10;
     return Object.freeze({ rng: ability.rng, draws: Object.freeze(draws), scoreDelta });
   }
@@ -3611,6 +3716,7 @@ function runCbmMemento(target: FactoryAiCheckBadMoveTarget, attackerUsablePartyM
  * is already at its maximum of 3. Zero ability/type reads, zero RNG.
  */
 function runCbmStockpile(attackerStockpileCount: number): number {
+  writeFuncResultRaw(attackerStockpileCount);
   return attackerStockpileCount === 3 ? -10 : 0;
 }
 
@@ -3641,6 +3747,7 @@ function runCbmSpitUpAndSwallow(
   if (computeAiEffectiveness(moveType, target.types, target.isForesighted ?? false) === 0) {
     return -10;
   }
+  writeFuncResultRaw(attackerStockpileCount);
   return attackerStockpileCount === 0 ? -10 : 0;
 }
 
@@ -3652,6 +3759,7 @@ function runCbmSpitUpAndSwallow(
  * `Cmd_get_used_held_item`). Zero ability/type reads, zero RNG.
  */
 function runCbmRecycle(attackerUsedHeldItemId: number): number {
+  writeFuncResultRaw(attackerUsedHeldItemId);
   return attackerUsedHeldItemId === 0 ? -10 : 0;
 }
 

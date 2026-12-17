@@ -28,6 +28,7 @@ import {
   AI_WEATHER_SANDSTORM,
   AI_WEATHER_SUN,
   type AiWeatherValue,
+  type FuncResultValue,
   type FactoryAiCheckBadMoveAttacker,
   type FactoryAiCheckBadMoveDraw,
   type FactoryAiCheckBadMoveRoarTarget,
@@ -35,6 +36,7 @@ import {
 } from "./factoryAiCheckBadMove.ts";
 import {
   runTryToFaint,
+  computeMostPowerful,
   type FactoryAiMostPowerful,
   type FactoryAiTryToFaintBattler,
   type FactoryAiTryToFaintDraw,
@@ -1137,6 +1139,12 @@ export function chooseFactoryAiScoredDecision(input: Readonly<{
   // A slot that is unusable for another reason (Choice lock, Disable, Taunt,
   // Torment, Imprison) IS scripted: its draws are spent and its funcResult
   // writes carry, only its starting score is 0 (docs/parity-mac/ai-scripts-unusable-slots.md).
+  //
+  // `funcResult` is zeroed once per decision (`BattleAI_SetupAIData`) and then
+  // carried through every command of every slot of every script, so each CBM
+  // slot starts from the previous slot's exit value and the TryToFaint pass
+  // starts from the last CBM slot's (docs/aif1-ai-funcresult-carry.md).
+  let cbmFuncResult: FuncResultValue = AI_WEATHER_SUN;
   for (const slotAcc of slotAccumulators) {
     if (!slotAcc.considered) continue;
     const cbm = runCheckBadMovePreamble({
@@ -1146,6 +1154,19 @@ export function chooseFactoryAiScoredDecision(input: Readonly<{
       attacker: attackerForCbm,
       drawOrdinalStart: draws.length + 1,
       reasonPrefix: `slot-${slotAcc.moveSlot}-check-bad-move`,
+      funcResultCarry: cbmFuncResult,
+      ...(mask === 7
+        ? {
+          mostPowerfulFuncResult: () =>
+            MOST_POWERFUL_TO_FUNC_RESULT[computeMostPowerful(
+              view.attacker as FactoryAiTryToFaintBattler,
+              view.target as FactoryAiTryToFaintTarget,
+              view.moves,
+              simulatedRng,
+              slotAcc.moveSlot,
+            )],
+        }
+        : {}),
     });
     if (cbm.kind === "unsupported-branch") {
       throw new Error(
@@ -1157,6 +1178,7 @@ export function chooseFactoryAiScoredDecision(input: Readonly<{
       draws.push(Object.freeze({ ...draw, phase: "check-bad-move" as const, moveSlot: slotAcc.moveSlot }));
     }
     slotAcc.checkBadMoveDelta = cbm.scoreDelta;
+    cbmFuncResult = cbm.funcResultAfter;
   }
 
   // `get_weather`'s own stale-`funcResult` carry from AI_TryToFaint's pass
@@ -1167,7 +1189,7 @@ export function chooseFactoryAiScoredDecision(input: Readonly<{
   // slot (where `get_how_powerful_move_is` never runs) leaves the running
   // value from its predecessor untouched -- `runTryToFaint`'s own
   // `mostPowerful: null` return already signals exactly that case.
-  let ttfExitFuncResult: AiWeatherValue | undefined;
+  let ttfExitFuncResult: AiWeatherValue | undefined = cbmFuncResult;
 
   if (mask === 7) {
     // Pass 2: AI_TryToFaint, movesetIndex 0..3.
