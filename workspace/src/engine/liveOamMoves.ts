@@ -96,8 +96,9 @@ export interface LiveWillOWispInputs {
 const wispCache = new Map<string, readonly string[][]>();
 
 /**
- * MOVE_WILL_O_WISP (261) live inputs (prep20 s1.1 + G1). Declines (null) when the target has a non-zero idle rest (and, on later bodies, the attacker)
- * (Task_UpdateMonBg follows the target's x + x2 and AnimTask_ShakeMon2 restores x2 to 0, unproven for a non-zero rest).
+ * MOVE_WILL_O_WISP (261) live inputs (prep20 s1.1 + G1). Declines (null) when the target has a non-zero idle y2 rest (and, on later bodies, the attacker).
+ * A target x2 rest (ONIX / RATTATA) holds until AnimTask_ShakeMon2's first absolute write at fireStart: the OBJ rows before it and the monbg
+ * scroll (Task_UpdateMonBg follows x + x2) carry it, afterwards x2 is the shake offset (rqa4, 0 px, receipts rqa4-will-o-wisp-*).
  * Rows: hardware OAM from the assembler; palette = composite + ANIM_TAG_WISP_FIRE (slot 7, OBJ bank 23) loaded on row 2,
  * ANIM_TAG_WISP_ORB (slot 8, bank 24) on row 5, and the monbg copy of the target's OBJ palette into BG bank 8 (opponent
  * target) / 9 (player target) on row 7; BG registers = S0 + MoveBattlerSpriteToBG / Task_UpdateMonBg (row 8: cnt
@@ -106,7 +107,7 @@ const wispCache = new Map<string, readonly string[][]>();
  */
 export function liveWillOWispInputs(args: LiveWillOWispArgs): LiveWillOWispInputs | null {
   const { attackerSide, attacker, target } = args;
-  if (target.frontIdleRest.x2 !== 0 || target.frontIdleRest.y2 !== 0) return null;
+  if (target.frontIdleRest.y2 !== 0) return null;
   // The attacker-side idle rest is proven on first bodies only (RATTATA / ONIX opponent attackers, species audit 5); a later body declines.
   if (args.laterBody && (attacker.frontIdleRest.x2 !== 0 || attacker.frontIdleRest.y2 !== 0)) return null;
   const targetSide: Side = attackerSide === "player" ? "opponent" : "player";
@@ -115,19 +116,25 @@ export function liveWillOWispInputs(args: LiveWillOWispArgs): LiveWillOWispInput
   const attackerCenter = attacker.battlePositionCenter, targetCenter = target.picOffsetPoint;
   const t = args.timeline(attackerCenter, targetCenter);
   const attackerObject = battlerObject(attackerSide, attacker), targetObject = battlerObject(targetSide, target);
-  const key = JSON.stringify([attackerSide, attackerCenter, targetCenter, attackerObject.attr, targetObject.attr, args.activationOrder]);
-  let rows = wispCache.get(key);
-  if (!rows) {
-    rows = liveWillOWispHardwareOamRows({
-      attackerSide, attackerCenter, targetCenter, attacker: attackerObject, target: targetObject, scene: KNOWN_ENTRY_SCENE,
-      orbTileBase: 537, fireTileBase: 305, orbPaletteSlot: 8, firePaletteSlot: 7,
-      occupiedSlots: KNOWN_ENTRY_OCCUPIED_SLOTS, activationOrder: args.activationOrder, sort: args.sort, timeline: t,
-      spritesAt: (state) => args.spritesAt(state, attackerCenter, targetCenter),
-    });
-    if (wispCache.size > 16) wispCache.clear();
-    wispCache.set(key, rows);
-  }
-  const hardwareRows = rows;
+  // The target's idle rest holds until AnimTask_ShakeMon2's first absolute x2 write at fireStart (rqa4); the rows after it carry the zeroed battler.
+  const rowsFor = (object: ReturnType<typeof battlerObject>) => {
+    const key = JSON.stringify([attackerSide, attackerCenter, targetCenter, attackerObject.attr, object.attr, args.activationOrder]);
+    let built = wispCache.get(key);
+    if (!built) {
+      built = liveWillOWispHardwareOamRows({
+        attackerSide, attackerCenter, targetCenter, attacker: attackerObject, target: object, scene: KNOWN_ENTRY_SCENE,
+        orbTileBase: 537, fireTileBase: 305, orbPaletteSlot: 8, firePaletteSlot: 7,
+        occupiedSlots: KNOWN_ENTRY_OCCUPIED_SLOTS, activationOrder: args.activationOrder, sort: args.sort, timeline: t,
+        spritesAt: (state) => args.spritesAt(state, attackerCenter, targetCenter),
+      });
+      if (wispCache.size > 16) wispCache.clear();
+      wispCache.set(key, built);
+    }
+    return built;
+  };
+  const rowsRest = rowsFor(targetObject);
+  const hardwareRows = target.frontIdleRest.x2 === 0 ? rowsRest : rowsFor(battlerObject(targetSide, { ...target, frontIdleRest: { x2: 0, y2: 0 } }));
+  const shakeBegun = (state: number) => state >= t.fireStart;
   const monbgBank = targetSide === "opponent" ? 8 : 9, targetObjBank = targetSide === "opponent" ? 17 : 16;
   const layer = targetSide === "opponent" ? "bg1" : "bg2";
   const shakeX2 = (state: number) => state >= t.fireStart && state <= t.fireStart + 23
@@ -145,7 +152,7 @@ export function liveWillOWispInputs(args: LiveWillOWispArgs): LiveWillOWispInput
     if (age >= 8) {
       registers[`${layer}cnt`] = targetSide === "opponent" ? (age >= t.fireStart ? 0x5c01 : 0x5c02) : 0x5e02;
       if (age < t.fireEnd + 6) {
-        registers[`${layer}hofs`] = (32 - (target.spriteCenter.x + shakeX2(age - 1))) & 0x1ff;
+        registers[`${layer}hofs`] = (32 - (target.spriteCenter.x + (shakeBegun(age - 1) ? shakeX2(age - 1) : target.frontIdleRest.x2))) & 0x1ff;
         registers[`${layer}vofs`] = (32 - target.spriteCenter.y) & 0x1ff;
       }
     }
@@ -161,7 +168,7 @@ export function liveWillOWispInputs(args: LiveWillOWispArgs): LiveWillOWispInput
         attackerArt: art(args.attackerSpecies, attackerObject), targetArt: art(args.targetSpecies, targetObject),
         // Not consumed by the renderer branch (the reducer passes them through).
         taskSlots: { updateMonBg: 1, clearMonBg: 1, panning: 0, shake: 2 }, liveTasks: [],
-        buffers: { softwareOam: [], hardwareOam: hardwareRows[Math.min(age, hardwareRows.length - 1)]!,
+        buffers: { softwareOam: [], hardwareOam: (shakeBegun(age) ? hardwareRows : rowsRest)[Math.min(age, hardwareRows.length - 1)]!,
           softwareMatrices: IDENTITY_MATRICES, hardwareMatrices: IDENTITY_MATRICES },
         palette: { unfaded: palette, faded: palette, hardware: palette },
         registers: registersAt(age),
