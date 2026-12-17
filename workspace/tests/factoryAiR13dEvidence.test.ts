@@ -424,7 +424,8 @@ describe("R13-D mask/history breadth", () => {
       history,
     );
     expect(helper.phase).toBe("switch");
-    expect(helper.history.usedMoves[0]).toEqual([MOVE_PROTECT]);
+    // aif2: an AI switch turn never reaches ChooseMoveOrAction_Singles (battle_controller_opponent.c:1540-1544), so Protect is not recorded.
+    expect(helper.history.usedMoves[0]).toEqual([]);
     expect(helper.history.knownAbilities[0]).toBeNull();
     expect(helper.history.knownItemEffects[0]).toBe(29);
 
@@ -449,7 +450,7 @@ describe("R13-D mask/history breadth", () => {
       helper.history,
     );
     expect(scored.phase).toBe("move");
-    expect(scored.history.usedMoves[0]).toEqual([MOVE_PROTECT, MOVE_WATER_GUN]);
+    expect(scored.history.usedMoves[0]).toEqual([MOVE_WATER_GUN]);
     expect(scored.view.target.knownAbility).toBeNull();
     expect(scored.view.target.knownItemEffect).toBe(29);
   });
