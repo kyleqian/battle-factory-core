@@ -1,0 +1,54 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { renderBattleResolutionLiveView } from "../../src/engine/battleScene.ts";
+import { liveView, type Fixture } from "../../tools/integration/liveAdapterFramebuffer.ts";
+
+// rqa4: player-attacker bodies against an opponent target that rests at front-idle x2 = +1 (ONIX, RATTATA) are live. The target keeps its rest until
+// the body's first absolute x2 / y2 write (docs/qak247-clip-sweep.md rqa4). Each receipt is a Scene-ON ROM window (the player attacker x4 the move vs
+// a Splash target, 3 legal mons per side, two fresh probes agree). `gateLiftedOnlyPx` is the residual of the same ROM frames with the old decline
+// removed and nothing else changed; `declinedFallbackPx` the old decline (scene-off static fallback).
+interface Receipt extends Fixture {
+  romFrameSha256: string[];
+  evidenceSha256: string;
+  secondFreshEvidenceSha256: string;
+  acceptance: { status: string; framebufferMatching: number };
+  rqa4ResidualBeforeFix: { declinedFallback: { px: number }; gateLiftedOnly: { px: number } };
+}
+
+const CASES = [
+  { file: "rqa4-revenge-player-hitmonlee-opponent-onix.json", move: "REVENGE", attacker: "HITMONLEE", species: "ONIX", window: 145, declinedPx: 228641, liftedPx: 99435 },
+  { file: "rqa4-revenge-player-hitmonlee-opponent-rattata.json", move: "REVENGE", attacker: "HITMONLEE", species: "RATTATA", window: 145, declinedPx: 144677, liftedPx: 37733 },
+];
+
+for (const c of CASES) {
+  const receipt = JSON.parse(readFileSync(`tools/compare/fixtures/${c.file}`, "utf8")) as Receipt;
+  describe(`${c.move} vs opponent ${c.species} (rqa4 Scene-ON ROM receipt ${c.file})`, () => {
+    it("pins the recorded receipt", () => {
+      expect(receipt.attacker).toMatchObject({ species: c.attacker, geometry: { side: "player" } });
+      expect(receipt.target).toMatchObject({ species: c.species, geometry: { side: "opponent" } });
+      expect(receipt.move).toBe(c.move);
+      expect(receipt.secondFreshEvidenceSha256).toBe(receipt.evidenceSha256);
+      expect(receipt.romFrameSha256).toHaveLength(c.window);
+      expect(receipt.acceptance.framebufferMatching).toBe(c.window);
+      expect(receipt.rqa4ResidualBeforeFix.declinedFallback.px).toBe(c.declinedPx);
+      expect(receipt.rqa4ResidualBeforeFix.gateLiftedOnly.px).toBe(c.liftedPx);
+    });
+
+    it(`renders ages 0..${c.window - 1} with 0 px difference from the recorded ROM frames`, () => {
+      const mismatched: number[] = [];
+      for (let age = 0; age < c.window; age++) {
+        const rgba = new Uint8Array(240 * 160 * 4);
+        renderBattleResolutionLiveView(rgba, liveView(receipt, age));
+        const rgb = Buffer.alloc(240 * 160 * 3);
+        for (let p = 0; p < 240 * 160; p++) {
+          rgb[p * 3] = rgba[p * 4]!;
+          rgb[p * 3 + 1] = rgba[p * 4 + 1]!;
+          rgb[p * 3 + 2] = rgba[p * 4 + 2]!;
+        }
+        if (createHash("sha256").update(rgb).digest("hex") !== receipt.romFrameSha256[age]) mismatched.push(age);
+      }
+      expect(mismatched).toEqual([]);
+    });
+  });
+}
