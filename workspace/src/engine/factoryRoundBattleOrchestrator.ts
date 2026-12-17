@@ -2519,6 +2519,11 @@ function commitCompletedResolutionCommandDisplay(
 ): FactoryBattlePresentationBoundaries {
   const committed = commitCompletedResolutionCommandDisplayFields(boundaries, resolution, command);
   // pic9: a completed switch-in (either side) stores both sides' HP as their hpOnSwitchout, as Cmd_switchineffects does.
+  // dcf2 (dca3 D1): that store sits in the else branch, after the Spikes pass (battle_script_commands.c:5226-5282): a switch-in that takes
+  // Spikes stores the HP after the damage. A Spikes KO (tryfaintmon) never reaches the store; the next switch-in writes it.
+  if (command.type === "hp" && command.switchInSpikes === true && command.to > 0) {
+    return Object.freeze(committed.map((boundary) => Object.freeze({ ...boundary, hpOnSwitchout: boundary.displayedHp }))) as unknown as FactoryBattlePresentationBoundaries;
+  }
   if (command.type !== "switch-in") return committed;
   return Object.freeze(committed.map((boundary) => Object.freeze({ ...boundary, hpOnSwitchout: boundary.displayedHp }))) as unknown as FactoryBattlePresentationBoundaries;
 }

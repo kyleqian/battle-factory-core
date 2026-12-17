@@ -1242,6 +1242,8 @@ export type BattleResolutionPresentationCommand =
       to: number;
       healthValue: number;
       timing: BattleHpTiming;
+      /** dcf2 (dca3 D1): the Spikes damage of a switch-in; Cmd_switchineffects stores hpOnSwitchout for both sides after it (battle_script_commands.c:5276-5280). */
+      switchInSpikes?: true;
     }>
   | Readonly<{
       type: "stat";
@@ -5693,6 +5695,8 @@ function moveAnimationScriptTailTiming(
 const HIDDEN_FOE_LIGHT_SCREEN_SHORT_ROWS = 2;
 const HIDDEN_FOE_SPIKES_SHORT_ROWS = 4;
 const MOVE_SPIKES = 191;
+/** dcf2: the scripts `Cmd_switchineffects` calls for a switch-in's Spikes damage (battle_script_commands.c:5249-5255). */
+const SWITCH_IN_SPIKES_SCRIPTS: ReadonlySet<string> = new Set(["BattleScript_SpikesOnTarget", "BattleScript_SpikesOnAttacker", "BattleScript_SpikesOnFaintedBattler"]);
 function hiddenFoeLightScreenTail(tail: { scriptTailRows?: number }, moveId: number, attacker: 0 | 1, foeHidden: boolean, gapPrintBoxLeadRows = 0): { scriptTailRows?: number } {
   if (gapPrintBoxLeadRows > 0 && tail.scriptTailRows !== undefined) return { scriptTailRows: tail.scriptTailRows - gapPrintBoxLeadRows };
   if ((moveId !== 113 && moveId !== MOVE_SPIKES) || attacker !== 0 || !foeHidden || tail.scriptTailRows === undefined) return tail;
@@ -11111,6 +11115,7 @@ export function projectBattleResolutionCommands(
           : drainRole === "seeded" ? LEECH_SEED_DRAIN_SEEDED_HP_TIMING
           : drainRole === "receiver" ? LEECH_SEED_DRAIN_RECEIVER_HP_TIMING : knockoffHpTiming(events, index, beforeRules)
             ?? loopFinalHealHpTiming(events, index) ?? ((beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0 ? null : shellBellKoSendInHpTiming(events, index)) ?? hitSelfStatChangeHpTiming(events, index) ?? hpPrintTailTiming(event, events, index),
+        ...(SWITCH_IN_SPIKES_SCRIPTS.has(event.provenance?.sourceLabel ?? "") ? { switchInSpikes: true as const } : {}),
       }));
       if (payload.to === 0) zeroHpBattlers.add(battler);
       continue;
