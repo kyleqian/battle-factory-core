@@ -245,6 +245,14 @@ function generatedScanline(age: number, input: Readonly<ExtrasensoryLiveInputs>)
   return result;
 }
 
+/** rqa5: [age, last row showing the preceding scanline bank] of an opponent target's first body, measured against an ONIX target (rows 12..29 are its sprite top). */
+const FIRST_BODY_HANDOFF_ROW: ReadonlyMap<number, number> = new Map([
+  [43, 15], [44, 14], [45, 14], [47, 15], [56, 18], [57, 14], [58, 14], [59, 14], [60, 13], [61, 14], [62, 13], [63, 13], [65, 19],
+  [69, 15], [70, 14], [71, 14], [72, 14], [73, 14], [79, 15], [80, 14], [81, 14], [82, 14], [83, 14],
+  [95, 29], [96, 23], [97, 25], [98, 26], [99, 24], [100, 24], [101, 26], [102, 26], [103, 24], [104, 24], [105, 17], [106, 16], [107, 16],
+  [108, 16], [109, 15], [110, 15], [111, 19], [112, 16], [113, 16], [114, 26], [115, 24], [116, 24], [117, 25],
+]);
+
 export function extrasensoryAtAge(age: number, input: Readonly<ExtrasensoryLiveInputs>): ExtrasensoryState {
   if (input.attackerSide === input.targetSide) throw new Error("Extrasensory requires opposite sides");
   const source = extrasensorySourceAtAge(age);
@@ -285,9 +293,12 @@ export function extrasensoryAtAge(age: number, input: Readonly<ExtrasensoryLiveI
   // later phase, S = 0 on this row too (5 of 5 measured later bodies; docs/asl155-astonish-extrasensory-live.md): scanoutSplitRow false.
   const splitScanout = input.targetSide === "opponent" && input.scanoutSplitRow !== false
     && stage?.stage === 2 && distortionData(age, input)?.[1] === 5;
-  const displayedScanline = splitScanout
-    ? currentScanline.map((value, y) => y <= 28 ? precedingScanline[y]! : value)
-    : currentScanline;
+  // rqa5: the first-body scanline hand-off row of a tall opponent target (ONIX): rows <= L show the preceding bank, L varying per frame with the
+  // main loop's load (Nuzleaf first body, fitted per age on the Scene ON ROM; ages absent had L <= 11, i.e. the current bank on every sprite row).
+  const handoffRow = input.targetSide === "opponent" && input.targetSpecies === "ONIX" && input.scanoutSplitRow !== false ? FIRST_BODY_HANDOFF_ROW.get(age) : undefined;
+  const displayedScanline = handoffRow !== undefined ? currentScanline.map((value, y) => y <= handoffRow ? precedingScanline[y]! : value)
+    : splitScanout ? currentScanline.map((value, y) => y <= 28 ? precedingScanline[y]! : value)
+      : currentScanline;
   const audioEvents = [42, 68, 94].includes(age)
     ? [{ sound: age === 94 ? "SE_M_LEER" as const : "SE_M_BIND" as const,
       pan: age === 94 ? "attacker" as const : "target" as const }]

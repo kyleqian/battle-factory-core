@@ -9,8 +9,9 @@ ELF=reference/pokeemerald/pokeemerald.elf
 S0=Move_$MN
 S1=$(arm-none-eabi-nm -n $ELF | awk -v s="$S0" '$3==s{f=1;next} f&&$3 ~ /^Move_/{print $3; exit}')
 lc() { echo "$1" | tr 'A-Z_' 'a-z-'; }
-SC=tools/integration/fixtures/rqa4/mechanic-$(lc $MN)-player-$(lc $PN)-opponent-$(lc $ON).json
+SC=tools/integration/fixtures/${SCDIR:-rqa4}/mechanic-$(lc $MN)-player-$(lc $PN)-opponent-$(lc $ON).json
 EV=${EVROOT:-.integration/evidence/rqa4}/rc-$K; rm -rf $EV; mkdir -p $EV
+mkdir -p tools/integration/fixtures/${SCDIR:-rqa4}
 python3 tools/integration/rqa4Stage.py $PID $MV $OID $SC
 for run in $RUNS; do
   PYTHONPATH=/srv/pokebench/vendor/libmgba-py nice -n 10 python3 tools/run-mgba-probe.py $EV/probe$run.json -- /srv/pokebench/vendor/mgba-venv/bin/python tools/compare/moveBodyProbe.py $SC $EV/probe$run.json $EV/rgb$run $S0 $S1 $MV 1 >/dev/null 2>&1
@@ -28,7 +29,7 @@ assert q or hs[0]==hs[1],'fresh runs differ'
 h=p['hp']
 f=json.load(open('tools/compare/fixtures/quick-attack-opponent-rattata-player-onix.json'))
 f['scenario']=sc; f['probeArgs']=[s0,s1,mv]; f['move']=mn; f['orientation']='player-to-opponent'
-f['pair']=f"{pn} (player-back) -> {on} (opponent-front); all-{mn} {pn} vs Splash {on}, level 50 IV31 (rqa4)"
+f['pair']=f"{pn} (player-back) -> {on} (opponent-front); all-{mn} {pn} vs Splash {on}, level 50 IV31 (rqa4/rqa5)"
 f['denseWindow']={'startFrame':w['startFrame'],'endFrame':w['endFrame'],'frameCount':fr}
 f['attacker']={'species':pn,'geometry':{'side':'player'}}; f['target']={'species':on,'geometry':{'side':'opponent'}}
 f['fieldProfile']={'playerHp':h[0],'playerMaxHp':h[1],'opponentHp':h[2],'opponentMaxHp':h[3],'playerGender':g['player'][0]['gender'],'opponentGender':g['opponent'][0]['gender']}

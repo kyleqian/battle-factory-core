@@ -904,11 +904,12 @@ const extrasensoryCache = new Map<string, ReturnType<typeof liveExtrasensoryHard
  * buffers (history: the caller gates the body on the battle's first animation unit). The distortion window is GetBattlerYCoordWithElevation(target)
  * -+ 32 (the reducer's targetYElevation input). Task slots (fade 0, psy 1, blend 0, distortion 3, clone 0, monbg 2, clear 0, restore 3) are K.
  * A RATTATA target's idle rest (x2 = +1) moves the monbg base HOFS to 32 - (x + x2) on every scanline (rqa4: 0 px over the 161-row window, two fresh
- * probes). An ONIX target declines (null): its sprite top (rows 12 .. 26) reads scanline buffers one hand-off off the model (3,693 px over 46 ages).
+ * probes). An ONIX target's sprite top (rows 12 .. 29) reads the preceding scanline bank down to a per-frame hand-off row (extrasensory.ts
+ * FIRST_BODY_HANDOFF_ROW, rqa5: 0 px over 161 rows against a NUZLEAF first body; 3,693 px with the plain model).
  */
 export function liveExtrasensoryInputs(args: LiveExtrasensoryInputArgs): { duration: number; animationInputsAt: (age: number) => Record<string, unknown> } | null {
   const { attackerSide, attacker, target } = args;
-  if ((target.frontIdleRest.x2 !== 0 && args.targetSpecies !== "RATTATA") || target.frontIdleRest.y2 !== 0) return null;
+  if (target.frontIdleRest.y2 !== 0 || (target.frontIdleRest.x2 !== 0 && args.targetSpecies !== "RATTATA" && args.targetSpecies !== "ONIX")) return null;
   const targetSide: Side = attackerSide === "player" ? "opponent" : "player";
   const attackerObject = battlerObject(attackerSide, attacker), targetObject = battlerObject(targetSide, target);
   const rows = liveExtrasensoryRowCount(args.lateLag), cloneSlot = 3, cloneMatrix = 0;
