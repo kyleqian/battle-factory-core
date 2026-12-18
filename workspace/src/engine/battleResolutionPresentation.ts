@@ -12529,7 +12529,7 @@ export function advanceBattleResolutionConfirmHandoff(
     });
   }
   if (handoff.stage === "action-dispatch") {
-    const first = state.segments[0];
+    const first = state.segmentIndex === 0 ? state.segments[0] : undefined;
     const hold = handoff.usedMoveLeadHold ?? Math.max(0, usedMovePrintLeadAdjust(state, handoff)) + (first === undefined ? 0 : firstActionChargeMenuHoldRows(first.events, first.beforeRules.rulesContext, state.sourceDecision, handoff));
     if (hold > 0) {
       return Object.freeze({
