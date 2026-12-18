@@ -123,7 +123,7 @@ import { decodeSpriteOrderPlan, resolveSpriteOrderDeferredLend, type SpriteOrder
 import type { PresentationRngHost, PresentationRngWords } from "./presentationRngHost.ts";
 import { isWordsOrderDeferredUnit, WORDS_ORDER_GENERAL_ANIMATION } from "./wordsOrderUnits.ts";
 import { mudSlapMudSpriteOrderAtAge, MUD_SLAP_MUD_FIRST_DISPLAY_AGE, type MudSlapAnimationProfile } from "../animation/mudSlap.ts";
-import { generalRainDropsAtAge, GENERAL_RAIN_LAST_DROP_AGE, GENERAL_RAIN_SCRIPT_ROWS, GENERAL_RAIN_SPAWN_AGES, rainDanceDropsByAge, rainDropSortKeys, RAIN_DANCE_WINDOW_ROWS } from "../animation/rainDance.ts";
+import { generalRainDropsByAge, GENERAL_RAIN_LAST_DROP_AGE, GENERAL_RAIN_SCRIPT_ROWS, GENERAL_RAIN_SPAWN_AGES, rainDanceDropsByAge, rainDropSortKeys, RAIN_DANCE_WINDOW_ROWS } from "../animation/rainDance.ts";
 import { sandAttackDirtSpriteOrderAtAge, SAND_ATTACK_DIRT_FIRST_DISPLAY_AGE, type SandAttackAnimationProfile } from "../animation/sandAttack.ts";
 import { liveSpitUpDuration, liveSpitUpInputs, type SpitUpCounter } from "./liveSpitUpInputs.ts";
 import { SUPERPOWER_ROWS, liveSuperpowerInputs } from "./liveSuperpowerInputs.ts";
@@ -5215,7 +5215,8 @@ export function liveWordsUnitPostFree(
   if (start === null || words === null) return null;
   if (unit.generalAnimation === WORDS_ORDER_GENERAL_ANIMATION) {
     if (words.draws.length !== GENERAL_RAIN_SPAWN_AGES.length) return null;
-    return wordsFreeOf(carryDrops(start, GENERAL_RAIN_LAST_DROP_AGE + 1, (age) => generalRainDropsAtAge(age, words.draws, WORDS_ENTRY_IN_USE)));
+    const dropsByAge = generalRainDropsByAge(GENERAL_RAIN_LAST_DROP_AGE + 1, words.draws, WORDS_ENTRY_IN_USE);
+    return wordsFreeOf(carryDrops(start, GENERAL_RAIN_LAST_DROP_AGE + 1, (age) => dropsByAge[age]!));
   }
   if (unit.generalAnimation !== undefined) return null;
   if (unit.moveId === 240) {

@@ -413,6 +413,34 @@ export function generalRainDropsAtAge(
   }).sort((a, b) => a.slot - b.slot);
 }
 
+/** `generalRainDropsAtAge(age, draws, occupiedSpriteSlots)` for every age 0 .. rows - 1, the births built once (the order carry reads every age). */
+export function generalRainDropsByAge(
+  rows: number, draws: readonly (readonly number[])[], occupiedSpriteSlots: readonly number[],
+): readonly (readonly RainDanceDrop[])[] {
+  const births: DropBirth[] = [];
+  const byAge: RainDanceDrop[][] = [];
+  for (let age = 0; age < rows; age += 1) {
+    GENERAL_RAIN_SPAWN_AGES.forEach((spawn, k) => {
+      if (spawn !== age) return;
+      const words = draws[k];
+      if (words === undefined || words.length !== 4) throw new Error(`General_Rain spawn ${k} needs 4 words`);
+      const occupied = new Set(occupiedSpriteSlots);
+      for (const birth of births) if (dropAtAge(birth, spawn) !== null) occupied.add(birth.slot);
+      for (let task = 0; task < 2; task += 1) {
+        let slot = 0;
+        while (occupied.has(slot)) slot += 1;
+        occupied.add(slot);
+        births.push({ age: spawn, slot, x: words[2 * task]! % 240, y: words[2 * task + 1]! % 80 });
+      }
+    });
+    byAge.push(births.flatMap((birth) => {
+      const drop = dropAtAge(birth, age);
+      return drop === null ? [] : [drop];
+    }).sort((a, b) => a.slot - b.slot));
+  }
+  return byAge;
+}
+
 /**
  * rnc1 (docs/rnc1-rain-continues.md): General_Rain as drawn at the end of a rainy turn ("Rain continues to fall.").
  * battle_anim_scripts.s:10511-10522: loadspritegfx ANIM_TAG_RAIN_DROPS; playsewithpan SE_M_RAIN_DANCE; blend F_PAL_BG |
