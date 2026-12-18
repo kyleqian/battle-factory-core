@@ -154,3 +154,69 @@ PAPERCUT: the scan columns for `machOnix` and a refused Baton Pass cannot find s
 
 - `.integration/evidence/fcs11b/`: `traces/` (20 traces, json + lines.txt), `catcher/`, `catcher2/`, `catcher3/`, `catcher4/` (reports, summary.md, per trace gameplay.json / findings.json / timelines; KEEP=0, frame stores deleted), `scan/`, `game/` (the 7bd299e36 export), `run1.log`..`run4.log`, helpers (`mk.sh`, `stats11b.py`, `turns11.py`, `sbsum.py`, `table11b.py`); not committed.
 - Step times: 13:32-15:10 UTC (fcs11b); the workspace's `.integration` was a symlink to the main tree's, removed before finishing.
+
+
+# fcs12: the gameplay and sound check after rhd5 / dcf3 / snd4 / snd5 / dgh1 / dgh2 / rsp11 / rqa3, 2026-12-18
+
+Twelfth gameplay check on fresh synthetic games, main / ts lane, Battle Scene OFF contract (Scene ON traces added as the picture / sound comparison). Engine commit **a72fd347fdf40a053aee9f4a576bdeb4460f9c6e**, exported to a clean tree for the run (`GAME=.../fcs12/game/workspace`). Since fcs11b (7bd299e36) the engine gained rhd5, dcf3, snd4, snd5, dgh1 / dgh2, rsp11 and rqa3; this check plays 16 new traces on the result. Beside this worker ran dgh3, snd6 and the supervisor's night round hunt; `src/` and the shared docs were not touched.
+
+- Run: `tools/frame-catcher/run.sh` with `JOBS=2 KEEP=0 nice -n 10`; `df -BG --output=avail /` read before each batch (55 GB free, no stop). 16 traces: 8 Scene OFF, 8 Scene ON; winning-swap 13, coverage-fight 2, full 1; `--start-streak` 14 (6), 21 (6), 28 (2), 0 (2), so 14 traces start at 14 or more (the brief asked for at least 6, and 2 at 28). The games end at the first loss or the 110,000-frame cap: 83 battles played (5 lost, in t26120, t26175 on, t26220, t26425, t26481).
+- Menus compared: **1,909 action menus** in 16 traces (party, moves, PP, items, status, stat stages at every menu; the RNG at every menu except each battle's first: 1,761 compared, 148 driver-set).
+- Seed selection: `--scan-only --seeds` over the seed ranges in `scan/*.txt` (one file per policy and start streak; not committed), picking for King's Rock holders, Future Sight / Doom Desire users, Static / Flame Body / Effect Spore / Poison Point holders, Solar Beam users, Dig / Fly / Bounce / Dive users, Aromatherapy users, and Protect / Detect users. The scan columns are predictions from the scan's own run; the counts in "What the 16 games played" are from the compared game text and are the ones that count (several predicted shapes did not show up).
+- Tool change: none. Nothing under `src/`, `tools/` or the shared docs was edited; only this section was added.
+
+## Traces and verdicts
+
+Every verdict: **gameplay identical** (16 of 16, no desync). Sound diffs 5 in total, classified below. Picture diffs column: ranked diffs (+ small ones).
+
+| trace | seed | scene | policy | start streak | outcomes | engine / ROM frames | menus (RNG compared) | picture diffs | sound diffs | verdict | why chosen |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| t26118-off-ws-s14 | 26118 | OFF | winning-swap | 14 | w w w w w | 57,792 / 60,582 | 125 (118 RNG compared) | 133 (+66) | 0 | identical | scan: King's Rock both, Protect both, contact-ability holder foe, Solar Beam foe, Dig / Fly / Bounce / Dive foe, 1 AI switch |
+| t26120-on-ws-s21 | 26120 | ON | winning-swap | 21 | w w w l | 67,504 / 69,396 | 87 (81 RNG compared) | 179 (+188) | 0 | identical | scan: Future Sight hit, contact-ability holders both, Aromatherapy foe |
+| t26123-on-ws-s14 | 26123 | ON | winning-swap | 14 | w w w | 110,000 / 113,436 | 177 (165 RNG compared) | 2412 (+2204) | 0 | identical | scan: King's Rock foe, Dive / Fly user foe, Solar Beam both, Protect both, contact holders both, poison foe, 1 AI switch |
+| t26125-off-ws-s14 | 26125 | OFF | winning-swap | 14 | w w w w w | 54,363 / 56,553 | 88 (79 RNG compared) | 150 (+88) | 0 | identical | scan: King's Rock both, Protect both, Solar Beam both, Dig / Fly / Bounce / Dive user player, contact holder player |
+| t26148-off-ws-s21 | 26148 | OFF | winning-swap | 21 | w w w w w | 75,034 / 77,974 | 153 (142 RNG compared) | 204 (+172) | 0 | identical | scan: Future Sight hit, King's Rock foe, Protect both, contact holders both, 1 AI switch |
+| t26169-on-ws-s14 | 26169 | ON | winning-swap | 14 | w w w w w | 89,523 / 92,138 | 137 (128 RNG compared) | 384 (+94) | 0 | identical | scan: King's Rock foe, Dive / Fly user foe, Solar Beam both, Protect foe, contact holders both, poison foe |
+| t26173-on-ws-s21 | 26173 | ON | winning-swap | 21 | w w w w w | 79,008 / 81,901 | 127 (113 RNG compared) | 206 (+74) | 2 | identical | scan: Future Sight hit, King's Rock foe, Protect both, contact holder foe, 2 AI switches |
+| t26175-off-ws-s21 | 26175 | OFF | winning-swap | 21 | w w w w w | 54,134 / 56,616 | 99 (86 RNG compared) | 186 (+98) | 0 | identical | scan: Future Sight hit, Solar Beam both, contact holders both, Protect foe, Aromatherapy player |
+| t26175-on-ws-s21 | 26175 | ON | winning-swap | 21 | w w w l | 64,254 / 66,360 | 102 (95 RNG compared) | 191 (+113) | 1 | identical | same seed in Scene ON (the OFF / ON pair) |
+| t26220-off-ws-s28 | 26220 | OFF | winning-swap | 28 | w w w l | 42,768 / 44,559 | 80 (74 RNG compared) | 110 (+41) | 0 | identical | scan: start-streak 28 (next AI tier), Future Sight hit, Dig / Fly / Bounce / Dive user player, contact holder player, 1 AI switch |
+| t26222-on-ws-s28 | 26222 | ON | winning-swap | 28 | w w w w w | 91,666 / 94,316 | 131 (122 RNG compared) | 1208 (+950) | 1 | identical | scan: start-streak 28, King's Rock both, Dig / Fly / Bounce / Dive user foe, Protect both, contact holders both |
+| t26320-off-ws-s0 | 26320 | OFF | winning-swap | 0 | w w w w w | 54,577 / 57,223 | 122 (113 RNG compared) | 114 (+46) | 0 | identical | scan: Future Sight hit, Dig / Fly / Bounce / Dive user foe, poison both, Protect both, contact holders both, 2 AI switches |
+| t26325-on-ws-s0 | 26325 | ON | winning-swap | 0 | w w w w w | 69,320 / 71,360 | 128 (116 RNG compared) | 137 (+53) | 0 | identical | scan: Future Sight hit, Dig / Fly / Bounce / Dive users both, Protect both, contact holder player |
+| t26425-on-cf-s14 | 26425 | ON | coverage-fight | 14 | w l | 32,089 / 33,271 | 59 (57 RNG compared) | 1167 (+1094) | 1 | identical | scan: King's Rock foe, Dive / Fly user foe, Solar Beam player, Protect foe (a short game: lost battle 2) |
+| t26447-off-cf-s14 | 26447 | OFF | coverage-fight | 14 | w w w w w | 73,153 / 75,786 | 160 (145 RNG compared) | 81 (+75) | 0 | identical | scan: Solar Beam foe, Protect both, Dig / Fly / Bounce / Dive user foe, contact holders both |
+| t26481-off-full-s21 | 26481 | OFF | full | 21 | w w w w l | 77,848 / 80,150 | 134 (127 RNG compared) | 149 (+118) | 0 | identical | scan: Future Sight hit, Protect foe (no King's Rock in the scan; 1 flinch came up anyway) |
+
+Gameplay unreadable-record notes: the "ROM party records unreadable at a menu" artifact (a checksum read) shows in 14 of 16 traces (all but t26320 / t26325, 0 each); species / item / moves / PP are skipped at those menus only.
+
+## What the 16 games played
+
+Counts from the compared game text of the 16 games (`stats12.py`, scratch in the evidence tree):
+
+- King's Rock held (menus with a holder in play): 127 menus (58 with a foe holder, 75 with a player holder; t26118 78, t26169 17, t26222 12, t26125 9, t26123 5, t26148 3, t26173 3). Flinch messages: 5 (t26148 1, t26169 3, t26481 1).
+- Future Sight / Doom Desire: 18 set, 14 landed (t26320 5 / 4, t26325 3 / 1, t26148 2 / 2, t26173 2 / 2, t26175 off 2 / 1, t26220 2 / 2, t26120 1 / 1, t26481 1 / 1).
+- Static / Flame Body / Effect Spore / Poison Point triggers: 12 (3 of them after a faint: t26175 off 1, t26222 2).
+- Solar Beam: 32 charges, 29 uses (t26123 18 / 15, t26169 8 / 7, t26175 off 3 / 4, t26425 2 / 3, t26125 1 / 0).
+- Dig 37 (t26123 17, t26447 8, t26125 4, t26169 4, t26222 2, t26325 2), Fly 2 (t26222), Bounce 5 (t26320 4, t26220 1), Dive 8 (t26169 6, t26123 2).
+- Aromatherapy: **0** in the games (the scan flagged t26120 and t26175 as holders, but no game used it). Lock-On: 0.
+- Protect / Detect: 56 uses, 94 "protected itself" lines (t26447 14 uses, t26118 8, t26123 7, t26125 7, t26148 7, t26169 3, t26320 3, t26481 3, t26173 2, t26222 2).
+- AI switches ("withdrew"): 7.
+
+## Findings
+
+- **Gameplay: no difference.** 16 / 16 traces identical at all 1,909 action menus, in both scenes, at start streaks 0, 14, 21 and 28 (the 28 traces are the next AI tier after rhd5's mask 1).
+- **New Scene ON picture class (not in the fcs / dgh docs): the Solar Beam attack animation ends with a fade to black in the ROM, and ours cuts straight back to the battle background.** t26123-on-ws-s14 (TROPIUS Solar Beam vs PLUSLE): the ROM shows the yellow sun backdrop up to ROM frame 24828, darkens it at 24836-24844, is black at 24852, brightens through grey at 24860 and shows the normal arena from 24868 (about 40 frames from the last yellow frame). Ours shows the yellow backdrop up to engine frame 23941 and the normal arena at 23942, with no dark frames. Gameplay, sound and the text are the same; only the end-of-animation backdrop fade differs. Contact sheets (ROM frames 24780-24900, the fade is in `solar-rom.png`; ours 23936-23946 in `solar-ours3.png`): `.integration/evidence/fcs12/peek/solar-rom.png`, `solar-rom2.png`, `solar-rom3.png`, `solar-ours3.png`; the frame stores are in `peek/t26123-on/{engine,rom}`. Localized, not fixed (`src/` untouched).
+- **Sound differences: 5 in 16 runs** (all Scene ON; the 8 OFF runs have 0):
+  - t26173-on, st237 / st238: a `duck MUS_VS_TRAINER` is in the ROM's stretch 237 (ROM frame 70928) and in ours in stretch 238 (engine frame 68539): the same duck, one stretch over, at the KO-stretch boundary (the known KO stretch class). 2 diffs, one in each direction.
+  - t26175-on, st159 (swap.yesno) and t26425-on, st7 (draft.yesno): the ROM logs a `stop` (SE_EXIT / SE_SELECT) that is a no-op (`noop`, an m4aMPlayAllStop with nothing playing). Comparator artifact, not audible. 2 diffs.
+  - **t26222-on-ws-s28, st69 (battle 1, battle.fight, ROM frame 21488): the ROM stops SE_SUPER_EFFECTIVE (SE 14) with a `stop` event via IsBattleSEPlaying before it starts SE 171 (SE_M_DRAGON_RAGE); ours lets the super-effective SE run on.** This is the one candidate audible difference (the effect SE is cut short in the ROM). Localized from the sound logs only; the engine path was not read for the cause, and nothing was fixed.
+- **Picture diffs, the top-ranked ones viewed for a new class** (images under `.integration/evidence/fcs12/catcher/<trace>/images/`): t26325-on d01 / d02 (HAUNTER Shadow Punch, a ROM-only and an ours-only pair at the same box x105 y14 91x54, 16 frames: the same ghost-trail animation at opposite phases; timing class); t26320-off d01 (ours still shows "took the FUTURE SIGHT attack!" and the player HP box where the ROM is already at "TOGETIC fainted!": the Future Sight / KO stretch timing class); t26481-off-full-s21 d04 (MAROWAK "come back!" recall, the shrink at a different phase in the two runs; timing); t26222-on-ws-s28 d08 (draft swap screen, the cursor / ball fade; the known swap-screen fade class). Also seen in the other top diffs: HP box, last-menu cut (x120 y113), idle sprite phase, KO faint. None of these is a new class; the Solar Beam fade above is the only one.
+- **Not covered:** (1) Aromatherapy 0 and Lock-On 0 in the played games; (2) Pokerus cannot be counted from the game text; (3) Protect / Detect past 4 consecutive uses only where the games happened to show it (t26447 14 uses over 6 battles, not isolated as a chain); (4) the lower-ranked picture diffs were not each opened; only the top ranks of some traces and the classes above.
+
+PAPERCUT: the scan columns predict shapes the played game does not always reach (Aromatherapy and Lock-On were scanned but never played; King's Rock / Solar Beam counts came out different), so the per-seed column is only a hint and the "what the games played" counts need a stats script over the compared text (`stats12.py`, scratch, not in the repo).
+
+## Evidence (fcs12)
+
+- `.integration/evidence/fcs12/`: `traces/` (16 traces, json + lines.txt + mk.log), `catcher/` (per trace report.md, gameplay.json, findings.json, states.json, timelines, images; `summary.md`; KEEP=0, frame stores deleted), `scan/`, `game/` (the a72fd347f export), `peek/` (Solar Beam contact sheets and frame stores), `run1.log`, `stats12.py`; not committed.
+- Step time: about 22:30-23:55 UTC (fcs12), inside the 130-minute cap.
