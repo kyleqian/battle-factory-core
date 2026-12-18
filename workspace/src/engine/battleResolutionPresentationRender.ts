@@ -1991,7 +1991,7 @@ export function leechSeedDrainLaunchLag(command: Extract<BattleResolutionPresent
   return command.timing.launchLagFrames ?? (command.afterPlayerSendIn === true ? 0 : LEECH_SEED_DRAIN_SCRIPT_AGE + LEECH_SEED_DRAIN_AFTER_PRINT_EXTRA_AGE);
 }
 
-function leechSeedDrainAbsorbEffect(
+export function leechSeedDrainAbsorbEffect(
   command: Extract<BattleResolutionPresentationCommand, { type: "general-animation" }>,
   state: BattleResolutionPresentationState,
 ): BattleResolutionRenderEffect | null {
@@ -2018,7 +2018,7 @@ function leechSeedDrainAbsorbEffect(
  * has no move body here (Status_BindWrap, Status_Clamp: battleScene.ts general-animation views) or the other battler shows a doll.
  */
 export const TURN_TRAP_BODY_START_AGE = 0;
-function turnTrapBodyEffect(
+export function turnTrapBodyEffect(
   command: Extract<BattleResolutionPresentationCommand, { type: "general-animation" }>,
   state: BattleResolutionPresentationState,
   field: BattleResolutionDisplayedField,
@@ -2047,7 +2047,7 @@ function turnTrapBodyEffect(
  * RAIN_CONTINUES_SCRIPT_START_ROWS, its drops from the words the tick seam records for this general-animation event (the
  * non-consuming sub-stream under generalAnimationPresentationRngKey, liveMovePresentationRng.ts; nothing is drawn from the shared stream).
  */
-function weatherContinuesBodyEffect(
+export function weatherContinuesBodyEffect(
   command: Extract<BattleResolutionPresentationCommand, { type: "general-animation" }>,
   state: BattleResolutionPresentationState,
   presentationRngHost: LiveMovePresentationRngInput["host"] | undefined,

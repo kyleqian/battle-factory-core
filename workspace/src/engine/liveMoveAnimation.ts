@@ -2080,6 +2080,7 @@ function resolveWordsOrderLend(
  * gSprites[..].invisible; SpriteCB_EnemyShadow hides its shadow too, battle_gfx_sfx_util.c:1214) for every other
  * battler's body until its own strike reveals it; production keeps that hide in `view.visibility` (applyLiveSemiInvulnerableCommand).
  * Only the NON-attacker side is hidden here: a hidden battler's own body is its strike, which restores the sprite itself.
+ * dgh1: a general-table body (request.generalTable: weather continues, trap damage, Leech Seed drain) is no battler's strike, so it hides both sides.
  */
 export type LiveMoveHiddenSides = Readonly<{ player: boolean; opponent: boolean }>;
 export const LIVE_MOVE_NO_HIDDEN_SIDES: LiveMoveHiddenSides = Object.freeze({ player: false, opponent: false });
