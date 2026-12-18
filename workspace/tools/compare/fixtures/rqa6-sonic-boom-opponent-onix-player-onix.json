@@ -1,0 +1,104 @@
+{
+ "schema": "scene-on-portable-evidence/v1",
+ "oracleProfile": "battle-scene-on",
+ "scenario": "tools/integration/fixtures/rqa2/mechanic-sonic-boom-opponent-onix-player-onix-body1.json",
+ "probe": "tools/compare/moveBodyProbe.py",
+ "probeArgs": [
+  "Move_SONIC_BOOM",
+  "Move_THUNDER_SHOCK",
+  "49"
+ ],
+ "pair": "ONIX (opponent-front) -> ONIX (player-back); all-SONIC_BOOM ONIX vs Splash ONIX (speed IV 0), level 50 IV31, body 1 (rqa2)",
+ "orientation": "opponent-to-player",
+ "move": "SONIC_BOOM",
+ "denseWindow": {
+  "startFrame": 78,
+  "endFrame": 129,
+  "frameCount": 52
+ },
+ "attacker": {
+  "species": "ONIX",
+  "geometry": {
+   "side": "opponent"
+  }
+ },
+ "target": {
+  "species": "ONIX",
+  "geometry": {
+   "side": "player"
+  }
+ },
+ "fieldProfile": {
+  "playerHp": 110,
+  "playerMaxHp": 110,
+  "opponentHp": 110,
+  "opponentMaxHp": 110,
+  "playerGender": "male",
+  "opponentGender": "male"
+ },
+ "evidenceSchema": "move-body-evidence/v1",
+ "evidenceSha256": "3127e4a44072ecba486e042bf19f2a31ff923aa23e7573888c47b6494071c775",
+ "secondFreshEvidenceSha256": "3127e4a44072ecba486e042bf19f2a31ff923aa23e7573888c47b6494071c775",
+ "acceptance": {
+  "status": "exact",
+  "framebufferMatching": 52
+ },
+ "romFrameSha256": [
+  "20b1b8cc8319d95ff12877ee5c5ab9ebfa9efd523fdb58e925df157a05c5cd6b",
+  "20b1b8cc8319d95ff12877ee5c5ab9ebfa9efd523fdb58e925df157a05c5cd6b",
+  "20b1b8cc8319d95ff12877ee5c5ab9ebfa9efd523fdb58e925df157a05c5cd6b",
+  "20b1b8cc8319d95ff12877ee5c5ab9ebfa9efd523fdb58e925df157a05c5cd6b",
+  "20b1b8cc8319d95ff12877ee5c5ab9ebfa9efd523fdb58e925df157a05c5cd6b",
+  "20b1b8cc8319d95ff12877ee5c5ab9ebfa9efd523fdb58e925df157a05c5cd6b",
+  "20b1b8cc8319d95ff12877ee5c5ab9ebfa9efd523fdb58e925df157a05c5cd6b",
+  "20b1b8cc8319d95ff12877ee5c5ab9ebfa9efd523fdb58e925df157a05c5cd6b",
+  "20b1b8cc8319d95ff12877ee5c5ab9ebfa9efd523fdb58e925df157a05c5cd6b",
+  "20b1b8cc8319d95ff12877ee5c5ab9ebfa9efd523fdb58e925df157a05c5cd6b",
+  "20b1b8cc8319d95ff12877ee5c5ab9ebfa9efd523fdb58e925df157a05c5cd6b",
+  "56569f3c351c5b9dce6c156a499a62cc81bcd9dd589b865f2b7991854df02b30",
+  "199f08eeee2865a873b74a2a587babdbaf2226371ee2120f4f2c728820115373",
+  "ea1db9d3e3bebf1519e9438d4ef9e6e927ce35a97a4f55037776767ec034364a",
+  "6c3dc35c0a32832e5c1fee32919f57977f7ed1ff7ff68a183fa42bc49e8b582b",
+  "f10241ea41f5367e70d9ccb415a75302d4f245a792edcb253091e4870ca1d6d2",
+  "05a7bb9a6d7aee2b15dcc9019cfceb05b3b6ee780b4d0d73bd8611e0a73b1653",
+  "3cdbe3e661f3d44dfa560feddc1c97426ee2188cdb107b9334f1756e6c5ba936",
+  "2e016b231049431aa688010028dc164a37f798892d9edca4203873c74b3f7543",
+  "f5cab79ec98a2e9549330f26f16682f12ca70d10abd5f22efc4717733e6fb611",
+  "507f72d891f919f38e3e87edfabe6e8c39ece37ccdc513c6a82ceb3d8439d519",
+  "215a1a4e02685fd15de07ba1aefab401c12ed90501fd9706575213bc4f5ba3eb",
+  "14ff85ca6cd328ce3f0b7b25675de2e3ca4324619a703157ed04ab2316ff6efb",
+  "4a4bf6b5c4c7f6ea076d08a9d61fbbb48d55fd65b13e834ba034ae1ced4bd990",
+  "e962eacafcb51b162bf54edb08820cfa89de8801cc29d96413904b179f33485c",
+  "59068ed136691541e2220408077417498c16d9f9e6412039ff8b378d3715e2e0",
+  "ecd8d0abdda9eb75c47d702559b0fb627d6935abbb099d33ed3a1ddd78cff93f",
+  "215a1a4e02685fd15de07ba1aefab401c12ed90501fd9706575213bc4f5ba3eb",
+  "14ff85ca6cd328ce3f0b7b25675de2e3ca4324619a703157ed04ab2316ff6efb",
+  "c038ee548de6448091a15decb4b5b808090d54166b8d4f38856d76886ad3b49b",
+  "a8dedd474ab0814dd6c0df1b72bae09711ed1b4e246ab0c1b7d155a7b76fa979",
+  "78eba1ed48eef74a06c4c24b394a95a194eb8c90b9124b6f8fa5b7402046a8df",
+  "9d7848badc132255a4bae6e6a20ae09de974c89bb0778344b039d6d15bf183a8",
+  "92ac55a311f68dbc2c3b903ae0e0091f0beaa24614293a13f387be95714d2b7a",
+  "7c3420e017c0d5f6d8fb9211fc31489e5be70c454ec2f482cd90356c698d62aa",
+  "556cc4b3b44eed10515281f842880c113464fc1175a2b3e8cee467482a2d7ee0",
+  "b5449de7d6b486a3ddfd9910771e62f44ab0387f01ba049f507d3fcd60493c9f",
+  "e4b7904028d5e855eeccd12dff00731538f0296d26abc5a2b9a3dd16617ef9e0",
+  "e4b7904028d5e855eeccd12dff00731538f0296d26abc5a2b9a3dd16617ef9e0",
+  "f55f9e7041e37388a71028dc654c0ded7bddd8f12ef6574c52e325cc24916b09",
+  "f55f9e7041e37388a71028dc654c0ded7bddd8f12ef6574c52e325cc24916b09",
+  "20b1b8cc8319d95ff12877ee5c5ab9ebfa9efd523fdb58e925df157a05c5cd6b",
+  "20b1b8cc8319d95ff12877ee5c5ab9ebfa9efd523fdb58e925df157a05c5cd6b",
+  "f55f9e7041e37388a71028dc654c0ded7bddd8f12ef6574c52e325cc24916b09",
+  "f55f9e7041e37388a71028dc654c0ded7bddd8f12ef6574c52e325cc24916b09",
+  "20b1b8cc8319d95ff12877ee5c5ab9ebfa9efd523fdb58e925df157a05c5cd6b",
+  "20b1b8cc8319d95ff12877ee5c5ab9ebfa9efd523fdb58e925df157a05c5cd6b",
+  "20b1b8cc8319d95ff12877ee5c5ab9ebfa9efd523fdb58e925df157a05c5cd6b",
+  "20b1b8cc8319d95ff12877ee5c5ab9ebfa9efd523fdb58e925df157a05c5cd6b",
+  "20b1b8cc8319d95ff12877ee5c5ab9ebfa9efd523fdb58e925df157a05c5cd6b",
+  "20b1b8cc8319d95ff12877ee5c5ab9ebfa9efd523fdb58e925df157a05c5cd6b",
+  "20b1b8cc8319d95ff12877ee5c5ab9ebfa9efd523fdb58e925df157a05c5cd6b"
+ ],
+ "rqa2ResidualBeforeFix": {
+  "framesDiff": "28 / 52 (wave matrix constant measured for MAGNETON)",
+  "px": 1125
+ }
+}
