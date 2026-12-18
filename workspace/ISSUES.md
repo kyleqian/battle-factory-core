@@ -13,18 +13,6 @@ defects are all authorized in the finish-up mission (`docs/factory-finish-scope.
 gameplay / RNG when proved against source; use main-lane ownership and gameplay gates. Historical presentation-only
 exclusions are superseded. Unrelated expansions stay parked.
 
-## #243 — Audio assets: AAC twins (open remainder after arc1, 2026-12-15)
-
-- The AAC twins (Safari's fallback) are 56 kbps transcodes of the Vorbis -0.1 Ogg: SE AAC-vs-Ogg SNR median 12.0 dB, 137 / 380 under
-  10 dB; against the lossless recording Ogg 14.2 dB, AAC 10.7 dB (`docs/aac1-aac-quality.md`). Timing is exact (lag = manifest bias).
-  Re-encoding needs an AAC encoder (the Mac); tier-1 A/B list (58 files) in the doc. Kyle's "confusion sound seemed off" (iPhone) is
-  probably this: the game's sound events match the ROM (`docs/cfs1-kyle-confusion-sound.md`).
-- Recorder drift: answered (arc1, same doc). Recordings depend on non-savestate mGBA audio state (resampler phase / last sample) carried between
-  recordings in a process, and on the RTC start; the old order under an unpinned clock reproduces aud244a bit-exactly (183 / 183 SE, 1128 / 1128 cries).
-  Encode both Ogg and AAC from that regenerated set (recipe in the doc), never from `--only` subsets.
-- The 160 unrecorded pans are recorded and in the manifest as Oggs (+1,257,435 B). Open: their AAC twins (`manifest.alt.pending`, about +1.0 MB), made on
-  the Mac with `add-audio-recordings.ts` (command in the doc); until then AAC listeners get the nearest pan as before.
-
 ## #225 — Frontier battle transitions: open remainder (Kyle, 2026-11-19: low priority)
 
 All twelve transitions are drawn from source and ROM-checked in both scenes (`docs/trn225-frontier-transitions.md`, trn226 for LOGO_WIGGLE and

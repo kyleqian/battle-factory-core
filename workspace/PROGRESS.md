@@ -5,6 +5,15 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-12-18 — Mac top layer: aac2, the iPhone sound files re-encoded (ISSUES #243 closed)
+
+- **State:** branch `aac2` (Mac), on `59eb64207`; not on the site. Only `src/assets/gen/audio/aac/*.m4a`, the manifest `alt` section, the AAC tool, tests and docs change.
+- **Did:** all 970 AAC twins re-encoded with Apple's AAC encoder (`--encoder aac_at`): SEs 96 kbps from their lossless recording (530 / 540 proven byte-for-byte sources, the rest from the Ogg), cries 24 kbps, songs 64 kbps; the 160 arc1 twins made, `alt.pending` gone. CoreAudio decode lag = manifest lead on 970 / 970. SEs vs lossless: old 10.9 -> new 19.7 dB median, none worse; Kyle's confusion sound 8-12 -> 23 dB. AAC set 10.13 -> 14.20 MB. `docs/aac2-apple-aac.md`.
+- **Next:** fold it (no conflicts expected outside PROGRESS / ISSUES); the site picks it up with the next deploy (re-upload the engine archive if the stamp is unchanged).
+- **Notes:** the box cannot rerun the encode (no AAC encoder, `aac_at` is macOS-only). Audio tests 18 files / 135 pass on the Mac.
+
+---
+
 ## 2026-12-18 — CAX31 daily run (supervisor, Opus 5.5, 2026-12-17 13:30 -> 2026-12-18 05:30 UTC): IN PROGRESS
 
 - **Run start (13:32):** master `3bef207b8` (the 12-16 run died at ~20:00 on a full disk; 39 GB free now). Stray rqa3 fixtures -> `.integration/evidence/rqa3/untracked-fixtures/`; dead lsc1 worktree saved (`evidence/lsc1/leftover/`) and removed. No day-job round hunt for 12-17 (skipped: dirty checkout). Night hunts of 12-16 (328 rounds): 325 match, 3 DIFFER all `frame budget` (triage running), 29 rounds cut by disk-full tool errors. **Census base `sv-20261217/census-m0` (`3bef207b8`) = 12-16 `census-m4`: identical 200 / 200 both scenes.** m0 typecheck 0. ISSUES `d8f53d756` (#188 UNOWN unreachable, #146 Go! fixed by go246, #152 pxr1 remainder).

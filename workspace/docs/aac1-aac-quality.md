@@ -1,5 +1,8 @@
 # aac1: AAC twin quality audit (ranked list for a re-encode decision)
 
+> **Done in aac2 (2026-12-18, the Mac):** every twin re-encoded with Apple's encoder, SEs from their lossless recordings at 96 kbps, cries 24 kbps,
+> the 160 arc1 twins made, `alt.pending` gone. Numbers and the CoreAudio timing check: `docs/aac2-apple-aac.md`.
+
 Step aac1 (doc and evidence only; no `src/` change). Question from cfs1 (`docs/cfs1-kyle-confusion-sound.md` "Playback findings"): the AAC twins are 56 kbps
 transcodes of the Vorbis -0.1 Ogg and sit 9-14 dB SNR below it on five files. How bad is that across **every** SE, on cries, and against the lossless ROM
 recording, and what would a re-encode cost? The top layer owns encoding (this box has **no AAC encoder**, see "Not measurable").

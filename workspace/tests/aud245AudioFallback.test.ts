@@ -33,11 +33,20 @@ describe("AAC fallback set", () => {
   const pending = manifest.alt.pending ?? [];
   const withTwin = Object.keys(manifest.files).filter((f) => !pending.includes(f));
 
-  it("lists exactly the arc1 census pans as AAC-pending, each an Ogg in the manifest", () => {
+  it("has no AAC-pending Ogg left: aac2 made the arc1 census pans' twins on the Mac", () => {
+    expect(pending).toEqual([]);
     const arc1 = JSON.parse(readFileSync(join(__dirname, "..", "tools", "audio", "arc1-extra-se.json"), "utf8")) as { se: { id: number; pan: number | null }[] };
-    const want = arc1.se.map((r) => (manifest.sounds[`se:${r.id}:${r.pan ?? "none"}`] ?? { file: "MISSING" }).file);
-    expect([...pending].sort()).toEqual(want.sort());
-    for (const f of pending) expect(manifest.files[f], f).toBeDefined();
+    for (const r of arc1.se) {
+      const file = manifest.sounds[`se:${r.id}:${r.pan ?? "none"}`]!.file;
+      expect(manifest.alt.files[`aac/${file.replace(/\.ogg$/, ".m4a")}`], file).toBeDefined();
+    }
+  });
+
+  it("is Apple's AAC encoder at the aac2 bitrates, SEs from their lossless recordings (docs/aac2-apple-aac.md)", () => {
+    const alt = manifest.alt as Alt & { encoder: string; seFromLossless?: number };
+    expect(alt.encoder).toMatch(/aac_at/);
+    expect(alt.bitrates).toEqual({ se: 96000, cry: 24000, song: 64000 });
+    expect(alt.seFromLossless).toBe(530);
   });
 
   it("has one .m4a per .ogg (bar the pending ones), on disk, with matching size and hash", () => {
@@ -66,9 +75,10 @@ describe("AAC fallback set", () => {
     }
   });
 
-  it("is about the size of the Ogg set (the size impact is documented in docs/aud245-audio-player.md)", () => {
+  // aac2: SEs at 96 kbps (from 56) and cries at 24 kbps (from 16) make the AAC set about 1.22x the Ogg set (docs/aac2-apple-aac.md).
+  it("is about the size of the Ogg set (the size impact is documented in docs/aud245-audio-player.md and docs/aac2-apple-aac.md)", () => {
     const pendingOggBytes = pending.reduce((n, f) => n + manifest.files[f]!.bytes, 0);
-    expect(manifest.alt.totals.bytes).toBeLessThan((manifest.totals.bytes - pendingOggBytes) * 1.2);
+    expect(manifest.alt.totals.bytes).toBeLessThan((manifest.totals.bytes - pendingOggBytes) * 1.3);
     expect(manifest.alt.totals.bytes).toBeGreaterThan((manifest.totals.bytes - pendingOggBytes) * 0.8);
     expect(existsSync(join(AUDIO, "aac"))).toBe(true);
     expect(statSync(join(AUDIO, "aac")).isDirectory()).toBe(true);
