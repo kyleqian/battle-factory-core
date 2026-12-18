@@ -21,7 +21,7 @@ const stateAt = (phaseElapsed: number) => ({ lifecycle: { phaseElapsed }, resolu
 function firstRequest(build: (phaseElapsed: number) => { type: string; request?: never } | null) {
   for (let age = 0; age < 400; age++) {
     const effect = build(age);
-    if (effect !== null && effect.type === "move") return effect.request as Parameters<typeof liveMoveHiddenSides>[1];
+    if (effect !== null && effect.type === "move") return effect.request as unknown as Parameters<typeof liveMoveHiddenSides>[1];
   }
   throw new Error("no body in 400 rows");
 }
