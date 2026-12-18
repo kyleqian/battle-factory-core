@@ -26,8 +26,8 @@ At the 260,000 cap the tail was cut: Struggle share 45 % of the rows, last quart
 `classify_redrive` also takes the budget-cut shape with the engine's last TWO states unmatched (`CUT_UNMATCHED_MAX`), but only when: the ROM stopped at `frame-cap`, the timeline is
 Struggle-heavy (>= 200 rows, share >= 0.30, the stall bar without the last-quarter test), and every other `cut_last` condition holds (engine `frame budget`, divergence within 95 % of the cap,
 earlier / later battles MATCH, no `startDiffs`, no wide difference point). Three or more unmatched states, another ROM stop, no Struggle loop, an earlier divergence or a wide difference stay `still-differ`.
-Interface unchanged (`tools/replay-hunt/triageRoundHunt.sh DAY --jobs 4 --budget-min 40 --timeout 1200`). Across the 54 saved results with Struggle stats, only 2140295 and 2041272
-(a different shape: late loop, divergence not within the last 5 %) were `still-differ`; the classifier output for every other stored class is unchanged by the new branch.
+Interface unchanged (`tools/replay-hunt/triageRoundHunt.sh DAY --jobs 4 --budget-min 40 --timeout 1200`). Re-judged all 143 saved cap-shaped re-drives under `.integration/` with the new code: only 2140295 changes because of this step (`still-differ` -> `cap-artifact`); two older results differ from their stored class
+because of earlier rule revisions (2041272 `still-differ` -> `stall`, 2050335 `still-differ` -> `tool-error`), not this one.
 
 Test: `tests/triageRoundHunt.test.ts` (new case, fixture `tests/fixtures/round-hunt-triage/cut-at-budget.json` `cmp260kTwoUnmatched` / `drive260kTwoUnmatched`, every 8th timeline row); it fails without the fix.
 The old `cutBudgetTwoUnmatched` negative (matched = n - 2) became `cutBudgetThreeUnmatched` (n - 3) plus a ROM-stop-not-frame-cap negative.
