@@ -387,3 +387,108 @@ score9 (`snd6 both --tree <worktree> --base snd5`, 46 cells, 0 missing / 0 extra
 T2H held-out (`snd6h` vs `snd5h`, 0 missing / 0 extra): Scene ON 3,452 -> 3,452, Scene OFF 651 -> 651 (no T2H hit).
 Census 0..199 (`.integration/evidence/snd6/census`, parent `e7fc4883d` vs `aca123d97`): flat events identical 200/200 and segmentation identical 200/200 in both scenes, 0 type-sequence changes, commands identical (63,881 ON / 62,478 OFF), soundDigest changed 0 seeds in both scenes (no random-play battle in seeds 0..199 reaches Refresh).
 Gates: `npm run typecheck` green; `npm run test:gate` green (361 files / 2,852 tests); importers on `battleResolutionPresentation.ts`, `extract-anim-sound-timing.ts` and the table: 994 files in 40 batches, 0 failed (batch 32 passes this time).
+
+## snd7: the sound residual re-ranked after snd3 .. snd6 (analysis only)
+
+Step snd7, side lane, master `38f0e6bd4`. No `src/` / `tests/` change, no ROM job, no score9 run. Inputs: tuning `score9/snd6` (commit `aca123d97`, 46 of 46 cells) and held-out `score9/snd6h` (T2H, 40 seeds, both scenes); `score9/tbd9` (the snd2 input) as the baseline column.
+Totals re-derived from the per-seed files equal the run tables: tuning ON 36,616 / OFF 6,460, T2H ON 3,452 / OFF 651; tbd9 ON 37,130 / OFF 6,460 (= snd2). The snd2 scripts are now committed: `tools/integration/score9/snd7Rank.py` (its header is the usage).
+
+```sh
+ln -s /srv/pokebench/pokeemerald-factory-core/workspace/.integration .integration   # worktree only; removed at the end
+python3 tools/integration/score9/snd7Rank.py collect snd6 tune /tmp/snd7/all.jsonl   # ~15 s each
+python3 tools/integration/score9/snd7Rank.py collect snd6h t2h /tmp/snd7/all.jsonl
+python3 tools/integration/score9/snd7Rank.py collect tbd9 tbd9 /tmp/snd7/all.jsonl
+python3 tools/integration/score9/snd7Rank.py rank /tmp/snd7/all.jsonl --base tbd9    # tables A and B below
+python3 tools/integration/score9/snd7Rank.py shapes /tmp/snd7/all.jsonl              # recurring one-signed large-step shapes
+python3 tools/integration/score9/snd7Rank.py exposure /tmp/snd7/all.jsonl            # the tbd10 / tbd8 question
+python3 tools/integration/score9/snd7Rank.py whatif /tmp/snd7/all.jsonl on SE_M_SOLAR_BEAM SE_M_MEGA_KICK ge90 5
+```
+
+### Table A after today's fixes: first differing ROM row, top 15 by mass (both scenes)
+
+Cells: windows / **mass** (share of the scene's tuning mass) / tuning corpora of 23 / seeds / T2H windows: mass / median first offset / share of the class's step-attributed mass (tuning + T2H) in abs-1 | abs-2 steps / sign +:- of the first offset / the tbd9 (snd2) mass.
+Note: the snd2 column "share in windows whose first offset is abs <= 2" is replaced here by the step share (method 3), which is the stricter measure of how much is +-1 / +-2 phase.
+
+| # | class | ON | OFF | total (incl. T2H) |
+|---|---|---|---|---:|
+| 1 | ANIM after ANIM (gap >= 90) | 853 / **8,376** (22.9%) / 23 / 263 / 37: 1175 / +1 / 49% \| 19% / 514+ 376- / 8,657 | - | 9,551 |
+| 2 | ANIM after HIT | 616 / **6,325** (17.3%) / 23 / 261 / 44: 776 / -1 / 43% \| 20% / 246+ 414- / 6,334 | - | 7,101 |
+| 3 | ANIM after START | 576 / **6,656** (18.2%) / 23 / 196 / 27: 340 / -1 / 54% \| 19% / 254+ 349- / 6,682 | 2 / **7** (0.1%) / 2 / 2 / 0: 0 / -1 / 100% \| 0% / 7 | 7,003 |
+| 4 | HIT after ANIM | 1014 / **6,312** (17.2%) / 23 / 330 / 67: 388 / +1 / 75% \| 10% / 588+ 493- / 6,457 | - | 6,700 |
+| 5 | TRAY after FAINT | 173 / **790** (2.2%) / 21 / 149 / 16: 116 / -1 / 67% \| 23% / 6+ 183- / 790 | 241 / **1,120** (17.3%) / 22 / 197 / 23: 105 / -1 / 59% \| 20% / 22+ 242- / 1,120 | 2,131 |
+| 6 | ANIM after ANIM (gap < 90) | 129 / **1,123** (3.1%) / 22 / 77 / 15: 200 / -1 / 33% \| 37% / 33+ 111- / 1,123 | - | 1,323 |
+| 7 | HIT after START | 1 / **22** / 1 / 1 / 0: 0 / +1 / 1,22 | 354 / **1,252** (19.4%) / 23 / 166 / 15: 45 / +1 / 44% \| 9% / 200+ 169- / 1,252 | 1,319 |
+| 8 | STAT after HIT | 103 / **781** (2.1%) / 22 / 81 / 13: 91 / +1 / 62% \| 15% / 96+ 20- / 791 | 139 / **411** (6.4%) / 22 / 100 / 11: 36 / -1 / 39% \| 22% / 28+ 122- / 411 | 1,319 |
+| 9 | HIT after HIT | - | 204 / **859** (13.3%) / 21 / 131 / 14: 310 / -1 / 29% \| 14% / 28+ 190- / 859 | 1,169 |
+| 10 | ANIM after STAT | 95 / **1,036** (2.8%) / 21 / 75 / 12: 103 / +1 / 38% \| 20% / 58+ 49- / 1,043 | - | 1,139 |
+| 11 | ANIM after CRY | 128 / **1,032** (2.8%) / 22 / 109 / 9: 43 / -1 / 58% \| 13% / 49+ 88- / 1,032 | - | 1,075 |
+| 12 | ANIM after SE_SHINY | 46 / **1,026** (2.8%) / 17 / 36 / 3: 8 / -1 / 21% \| 12% / 23+ 26- / 932 | - | 1,034 |
+| 13 | CRY after HIT | 48 / **343** (0.9%) / 19 / 43 / 2: 13 / +1 / 27% \| 24% / 30+ 20- / 343 | 46 / **606** (9.4%) / 20 / 41 / 0: 0 / -1 / 11% \| 10% / 12+ 34- / 606 | 962 |
+| 14 | LOWHP after HIT | 184 / **717** (2.0%) / 22 / 150 / 9: 77 / +1 / 53% \| 8% / 186+ 7- / 719 | 33 / **144** (2.2%) / 15 / 31 / 6: 23 / -1 / 19% \| 19% / 7+ 32- / 144 | 961 |
+| 15 | BALL after TRAY | 32 / **298** (0.8%) / 15 / 32 / 1: 3 / -1 / 58% \| 11% / 0+ 33- / 298 | 41 / **133** (2.1%) / 18 / 38 / 2: 5 / -1 / 70% \| 0% / 0+ 43- / 133 | 439 |
+
+Step shares (all windows): tuning ON abs 1 53.7 % / abs 2 18.0 % / abs >= 3 10,373 (28.3 %); OFF 38.6 % / 13.3 % / 3,107 (48.1 %); T2H ON 32.8 % / 15.1 % / 1,800 (52.2 %); T2H OFF 23.3 % / 11.6 % / 424 (65.1 %).
+What moved since snd2 (tbd9 -> snd6, -514 ON, OFF +-0, T2H ON -59): ANIM after ANIM >= 90 -281, HIT after ANIM -145, ANIM after STAT -7, STAT after HIT -10 (snd4 Static / Flame Body, snd5 Solar Beam / Aromatherapy, snd6 Refresh); ANIM after SE_SHINY +94 is a re-classification (windows whose earlier first row became exact now start at the item body; total mass fell), not a regression (snd5 / snd6 segdiff: no cell worse).
+Read: the picture is unchanged. Every top class recurs in 15 .. 23 corpora and in T2H; 13 of 15 are > 50 % abs-1 / abs-2 step mass (D4 CPU phase, `ISSUES.md` #219; snd2 table C: every blanket +-1 shift loses).
+
+### Table B after today's fixes: large steps (abs >= 3), step-attributed
+
+| # | class | scene | tuning windows / mass / corpora | T2H windows / mass | median step | sign +:- |
+|---|---|---|---|---|---|---|
+| 1 | ANIM after ANIM (gap >= 90) | ON | 125 / **2,306** / 19 | 17 / 991 | -3 | 52:92 |
+| 2 | ANIM after HIT | ON | 70 / **1,990** / 18 | 9 / 498 | -3 | 27:54 |
+| 3 | ANIM after START | ON | 44 / **1,128** / 12 | 3 / 21 | +3 | 25:22 |
+| 4 | ANIM after SE_SHINY | ON | 34 / **845** / 13 | 0 / 0 | -3 | 15:19 |
+| 5 | TRAY after FAINT | OFF | 35 / **798** / 15 | 2 / 26 | -4 | 12:25 |
+| 6 | ANIM after STAT | ON | 26 / **695** / 11 | 6 / 42 | -3.5 | 10:22 |
+| 7 | TRAY after FAINT | ON | 37 / **634** / 17 | 4 / 88 | -3 | 11:30 |
+| 8 | HIT after HIT | OFF | 28 / **282** / 15 | 4 / 275 | -4 | 9:23 |
+| 9 | ANIM after CRY | ON | 21 / **486** / 11 | 2 / 21 | +4 | 15:8 |
+| 10 | HIT after START | OFF | 25 / **396** / 12 | 2 / 6 | -4 | 7:20 |
+| 11 | ANIM after LOWHP | ON | 17 / **368** / 13 | 2 / 21 | -4 | 4:15 |
+| 12 | HIT after ANIM | ON | 29 / **319** / 12 | 2 / 11 | +3 | 20:11 |
+| 13 | CRY after HIT | OFF | 12 / **285** / 10 | 0 / 0 | -5 | 4:8 |
+| 14 | ANIM after FAINT | ON | 6 / **245** / 6 | 1 / 32 | -5 | 2:5 |
+| 15 | CRY after ANIM | ON | 6 / **262** / 6 | 0 / 0 | -7.5 | 2:4 |
+
+Large-step classes 1 .. 3 are still many one-off shapes (snd2 "unexplained"). TRAY after FAINT lt90 (the `fainted!\p` one-pulse jumps, -15 .. -18) is excluded: snd3 showed the accept edge is exact and the jump is the upstream SE_FAINT +-1 (D4).
+
+### Recurring one-signed shapes (`shapes`: >= 4 large steps, >= 80 % one sign, >= 3 tuning corpora; exact occurrences counted)
+
+| shape | occurrences / large / sign | corpora / T2H | verdict |
+|---|---|---|---|
+| OFF tray after SE_FAINT, gap >= 200 (the foe faints with NO damaging hit from the player: player Confuse Ray x2, Double Team, Reflect, Will-O-Wisp, Seismic Toss; foe move NONE) | 6 / 6 / all +7 .. +8 | 5 (t2e x2, t2j, t2m, t2n, t2s) / 0 | **new lead** (step 1); the KO-hit cases at the same gap (38) are 0 / +1, the 2 -18 are the press quantum |
+| ON Solar Beam release after its charge (gap >= 90) | 8 / 4 / all -5 .. -6 | 3 / 1 (T2H 28) | residual after snd5 (step 2): the four early ones are all res0 / res1 (charge on the battle's first or second turn), the four exact / +-2 ones are res5 .. res42 |
+| ON Status_Sleep (`SE_M_SNORE`) after the foe's Sing | 39 / 7 / all + (+3 .. +16) | 4 / 0 | the engine's Sing -> sleep gap is a constant 249 rows; the ROM's is 233 .. 249 in the late cases and 246 / 249 / 289 in the 32 exact ones; what shortens it is not identified (step 3) |
+| ON `General_HeldItemEffect` (SE_M_TAKE_DOWN) after SE_FAINT, lt90 | 94 / 5 / 4- 1+ | 5 / 0 | 70 of 94 exact: one-offs, not a rule |
+| ON paralysis animation (`SE_M_THUNDERBOLT2`) at a turn start / after a hit | 124 / 16 / all -3; 120 / 10 / -5 | 4; 5 / T2H | mixed with exact rows at the same gaps: what-if +3 / +5 = +220 / +399 tuning (worse): not a rule |
+| ON low-health beep after SE_EFFECTIVE, lt90 | 219 / 12 / all +5 | 8 / T2H 28 | 194 of 219 at -2 .. +1 at the same gaps: not a rule |
+| ON Leech Seed drain (`SE_M_ABSORB`) after Leftovers (SE_SHINY), gap 198 | 96 / 6 / all +3 | 3 / 0 | 20 of 25 at gap 198 exact: not a rule |
+
+### The three best next steps
+
+1. **Scene OFF: the replacement tray after a foe faint that is not the player's KO hit (+7 / +8).**
+   - Why: one-signed in 6 of 6 occurrences in 5 tuning corpora (the only clean new rule in the large-step data), and the KO-hit faints at the same ROM gap are exact (no blanket-shift risk: the predicate "player move power <= 1" separates them).
+     Related to snd3's adjacent finding (Scene OFF, foe faint, the send-in -> menu hand-off 8 frames early on the q-train): the same 8-frame size, here on the tray row, opposite sign; the faint path is a confusion self-hit / end-turn residual faint, not `BattleScript_FaintTarget` behind a hit.
+   - Source suspect: `data/battle_scripts_1.s` `BattleScript_FaintTarget` reached from the end-turn / confusion path (`BattleScript_MoveUsedIsConfused` self-hit -> `tryfaintmon`; `BattleScript_BurnTurnDmg` / `PoisonTurnDmg` -> `tryfaintmon`) vs the move-end path, then `BattleScript_HandleFaintedMon` -> `openpartyscreen` / `switchinanim`; Scene OFF only.
+   - Lab recipe: start from snd3's `sw` labs (`tools/battle-lab/snd3_gen.py`: end-turn Sandstorm faint, both scenes; read the tray row, which snd3 did not report). Add: player Gengar lv 50 [Confuse Ray, Will-O-Wisp, Splash] vs foe lead lv 5 (low hp) + 2 fillers: (a) Confuse Ray then Splash until the foe self-KOs (seed search), (b) Will-O-Wisp, burn tick KO, (c) control: Seismic Toss KO and a damaging KO. `labCompare.sh --scene both`, compare the `SE_BALL_TRAY_ENTER` row after `SE_FAINT`.
+   - Expected mass: what-if tray -7 on the 6 windows: tuning OFF 131 -> 9 (**-122**), 6 better / 0 worse; T2H 0 (no occurrence). -8: -104.
+2. **Scene ON: Solar Beam release after a charge on the battle's first / second turn (-5 / -6).**
+   - Why: snd5 fixed the foe-first print lead (u); what is left are four windows, all res0 / res1 (t2c s4173, t2m s3375, t2q s8490, T2H s7566), foe moves Thunder Wave / Protect / Mirror Coat / Rest, the foe's next print and hit follow at the same -5 (the whole release turn is early). The four late-battle releases (res5 .. res42) are -1 .. +2. tbd10's note "turn 1 is not affected (the first command opens behind the intro)" makes the turn-1 -> turn-2 locked handoff the suspect: the locked release handoff (`BATTLE_RESOLUTION_LOCKED_CONTINUATION_HANDOFF_FRAMES` + `lockedHandoffFoeAiChoiceDelta`) may be missing the battle-start AI / first-turn cost on turn 2.
+   - Lab recipe: extend `tools/battle-lab/chg5-solarbeam-foefirst-wg-on.json` / `snd5_gen.py`: player Venusaur lv 50 [Solar Beam x4] + 2 fillers; foe lead with no-damage moves (Protect / Rest / Thunder Wave, aiScriptMask on: challenge >= 2) charging on turn 1 vs on turn 3 (Splash first twice, then Solar Beam); both scenes (Scene OFF as a check). Compare the release SE and the next print.
+   - Expected mass: what-if +5 on every release after its charge: tuning ON 254 -> 114 (-140, 3 better / 4 worse); restricted to the res0 / res1 cases about **-150 tuning, -26 T2H**.
+3. **Scene ON: the sleep status animation after the foe's Sing (+3 .. +16): lab first, then decide.**
+   - Why: 7 of 7 large steps late, 4 corpora (t2c, t2e x3, t2i x2, t2s), 186 step mass; 0 T2H. The engine's Sing body -> Status_Sleep gap is 249 rows in every occurrence, the ROM's varies (233 .. 249). The 32 exact cases (player Sing 246, foe Sing 249 / 289) do not separate from the late ones by move or ability in the data; the player's name length / the "fell asleep!" print and a Cute Charm (foe ability 56) check are candidates.
+   - Source suspect: `data/battle_anim_scripts.s` `Move_SING` -> `Status_Sleep` (:10260); `BattleScript_EffectSleep` (`attackanimation`, `waitanimation`, `setmoveeffect MOVE_EFFECT_SLEEP`, `seteffectprimary`) -> `BattleScript_MoveEffectSleep` (`statusanimation`, `printfromtable`).
+   - Lab recipe: foe Wigglytuff / Jigglypuff lv 50 [Sing x4] vs player 3 mons of different name length (Mew / Charizard / Masquerain), slower than the foe; seeds where Sing hits on turn 1. Read `SE_M_SING` -> `SE_M_SNORE`.
+   - Expected mass: what-if -5 on the 6 late windows -68 tuning (an exact rule would reach about -180); 0 T2H. Lower value than 1 and 2; queue only if 1 / 2 are done.
+
+Not recommended: the +-1 / +-2 bulk (table A, D4), the `fainted!\p` press jumps (snd3: upstream SE_FAINT, D4), the paralysis / low-health / Leech Seed shapes (mixed with exact rows at the same gap, what-ifs worse), Dig / Bounce turns (snd2: mixed sign).
+
+### tbd10 verdict: the AI-cost menu-turn lag + a tbd8 trim re-fit would not move score9
+
+- The tbd10 term lives in the menu branch of the `next-command-handoff`. In score9 every scored row is relative to its own window start (the commit of a `res` window, the menu open of a `menu` window) and a `res` window ends at the next menu open, so a delay before the menu opens moves no scored row of a menu turn.
+  That is why tbd10's own score9 run was +0 in all 46 cells. Exposure (`snd7Rank.py exposure`): 13,092 tuning `res` windows (mass 26,868) and 937 T2H ones (mass 1,977) have a foe with k >= 2 damaging moves (the rule's domain); the rule moves 0 rows in all of them.
+- The tbd8 (b) trims (`SPEED_BOOST_PLAIN_TURN_END_TRIM_ROWS_{ON,OFF}`, a Speed Boost turn end after a Splash / `BattleScriptFirstChargingTurn` head) are visible only when the next turn has no menu (a locked release inside the same window). Corpus windows with a Speed Boost holder in and the player on a two-turn charge: 27 tuning windows (mass 185; t2j s3431 / s4456, t2m s4963, t2x s4037: 4 seeds, 3 corpora), **0 in T2H**.
+  The step mass right after the Speed Boost SE in those windows is 54 (t2j s4456 res19 OFF +14 is most of it); 10 of the 27 have foe k = 1, where max(0, k - 1) = 0 changes nothing, and the locked branch already carries rls1's `lockedHandoffFoeAiChoiceDelta`.
+- So: expected score9 mass for "tbd10 + re-fit tbd8 trims" is 0 for every menu turn and at most about +-50 tuning (4 seeds, t2j / t2m / t2x), 0 T2H. Do not queue it for S11 score; queue it only if the lab-fidelity target (tbd10 / tbd8 labs, `ISSUES.md` #226) is wanted, and then score it by the tbd8 / tbd10 / rls1 lab set, not by score9.
