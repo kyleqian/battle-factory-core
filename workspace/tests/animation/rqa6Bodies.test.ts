@@ -16,16 +16,19 @@ interface Receipt extends Fixture {
 
 const DIR = "tools/compare/fixtures/";
 const CASES = [
-  { file: "rqa6-sonic-boom-opponent-onix-player-onix.json", species: "ONIX", move: "SONIC_BOOM", frames: 52 },
-  { file: "rqa6-cross-chop-opponent-onix-player-onix.json", species: "ONIX", move: "CROSS_CHOP", frames: 88 },
+  { file: "rqa6-sonic-boom-opponent-onix-player-onix.json", species: "ONIX", side: "opponent", move: "SONIC_BOOM", frames: 52 },
+  { file: "rqa6-cross-chop-opponent-onix-player-onix.json", species: "ONIX", side: "opponent", move: "CROSS_CHOP", frames: 88 },
+  // #148: the opponent ONIX is the target; its x2 history must stay known after Return (friendship 255) and a Razor Wind charge/strike pair.
+  { file: "rqa6-return-body2-player-dragonair-opponent-onix.json", species: "DRAGONAIR", side: "player", move: "RETURN", frames: 282 },
+  { file: "rqa6-razor-wind-body3-player-nuzleaf-opponent-onix.json", species: "NUZLEAF", side: "player", move: "RAZOR_WIND", frames: 46 },
 ];
 
 for (const c of CASES) {
   const receipt = JSON.parse(readFileSync(DIR + c.file, "utf8")) as Receipt;
-  describe(`opponent ${c.species} ${c.move} (rqa6 Scene-ON ROM receipt ${c.file})`, () => {
+  describe(`${c.side} ${c.species} ${c.move} (rqa6 Scene-ON ROM receipt ${c.file})`, () => {
     it("pins the recorded receipt", () => {
       expect(receipt.attacker.species).toBe(c.species);
-      expect(receipt.attacker.geometry.side).toBe("opponent");
+      expect(receipt.attacker.geometry.side).toBe(c.side);
       expect(receipt.move).toBe(c.move);
       expect(receipt.secondFreshEvidenceSha256).toBe(receipt.evidenceSha256);
       expect(receipt.acceptance).toEqual({ status: "exact", framebufferMatching: c.frames });

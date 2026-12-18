@@ -1,0 +1,123 @@
+{
+ "schema": "scene-on-portable-evidence/v1",
+ "oracleProfile": "battle-scene-on",
+ "scenario": "tools/integration/fixtures/rqa6/mechanic-razor-wind-body3-player-nuzleaf-opponent-onix.json",
+ "probe": "tools/compare/moveBodyProbe.py",
+ "probeArgs": [
+  "Move_RAZOR_WIND",
+  "Move_DISABLE",
+  "13",
+  "3"
+ ],
+ "pair": "NUZLEAF (player-back) -> ONIX (opponent-front); all-RAZOR_WIND NUZLEAF vs Splash ONIX, level 50 IV31 friendship 255, body 3 (rqa6 #148)",
+ "orientation": "player-to-opponent",
+ "move": "RAZOR_WIND",
+ "denseWindow": {
+  "startFrame": 1550,
+  "endFrame": 1595,
+  "frameCount": 46
+ },
+ "attacker": {
+  "species": "NUZLEAF",
+  "geometry": {
+   "side": "player"
+  }
+ },
+ "target": {
+  "species": "ONIX",
+  "geometry": {
+   "side": "opponent"
+  }
+ },
+ "fieldProfile": {
+  "playerHp": 177,
+  "playerMaxHp": 177,
+  "opponentHp": 102,
+  "opponentMaxHp": 110,
+  "playerGender": "male",
+  "opponentGender": "male"
+ },
+ "evidenceSchema": "move-body-evidence/v1",
+ "evidenceSha256": "324f4c40e057470b8f37b490f77bca50c05a495d24706938c47305e80aaf2d5d",
+ "secondFreshEvidenceSha256": "324f4c40e057470b8f37b490f77bca50c05a495d24706938c47305e80aaf2d5d",
+ "acceptance": {
+  "status": "exact",
+  "framebufferMatching": 46
+ },
+ "romFrameSha256": [
+  "5a53355277f072cd8cd6dd4b5202d4de9d938dbd6846af840c871e56b651c47e",
+  "5a53355277f072cd8cd6dd4b5202d4de9d938dbd6846af840c871e56b651c47e",
+  "5a53355277f072cd8cd6dd4b5202d4de9d938dbd6846af840c871e56b651c47e",
+  "5a53355277f072cd8cd6dd4b5202d4de9d938dbd6846af840c871e56b651c47e",
+  "5a53355277f072cd8cd6dd4b5202d4de9d938dbd6846af840c871e56b651c47e",
+  "7c78400324ac035ac5f23f6611c756aae7c8d63c5db2863742f31348b12a3e1f",
+  "493b63562ed014888320c18b6b33bb0a46f8fff18439441ddf845d73876cae79",
+  "66fa3bc9f5b32ad35cc6cedf27938bf3ea167d8bb79793e682a84d821b313ebf",
+  "f305f93cff639a5067200eb3b96a51879254d7db71d40619260affa56e41af52",
+  "593d9995d4170d72e8f3c590e4230fb39b2cdea7adb2ef8f44f0db7b74fdf15e",
+  "bd0941fc24a2575f8979a78c7e7fd86546afbbd48a548f529067dd727ab5e721",
+  "861a40fb9c566d006fbe4bc915166993cbe10dfe327a3f66533146dd9a480cf3",
+  "aa344b66f72b9ebd95b87d453219a9cccdf5c643256cf242a83d4eb04126b4bc",
+  "eaa73a4a5a6ab4f2543e0de31bf2804b13845370bb87baffdc14f1c25eaf3578",
+  "fa42d3d6628d06608ef8b3e89121d2e1fe1cc0e5c8694aa425dbb8c0cbf95197",
+  "fac5dec8e8a697812736d2aaafdddae0e2ad40b9e2290a422eda295dfb04ef72",
+  "4291f88c0f15956457bb455fc92ba1d7b2f9162d19d2860ce7897136a2e31122",
+  "5ddd756a8e44d63716fe5be3e9251c6ee4db39c49785e04ddbf2bc84f93bb177",
+  "36f4d207a319c6299918ee2fdfa01e459a54d6c63937e8eb1ebfe31a8d225d1d",
+  "dca283dc24f14fa3277d13c208da2f440f75dde333c755827f625fa7886d05e8",
+  "cd6abb09b9f9dbc1b5ea53af96ff14b5bac521be3e58d09d7ddaf31f4514ccf6",
+  "0f6b0b47e7a01d65a70245033c2615a3239e2c53050356c3afd1e2061e9c7fec",
+  "f5632cd0e45185cfb2bd22ff6e142f9636669dfdc12ff94ec68f42da810cfab8",
+  "5d427d5ae58f1aaa01c5a8edb57236792907008131dd1ae70e779111571e961a",
+  "7c237330e135f4601015af1f37add6921191dd47d421bd5fd48412ddca64eece",
+  "9985753645653ee7e70af742f993e19e9cef3564e057d473c85df9e865864ebc",
+  "9f95cdf5cb4596a22dc108a4bfafcababebdd23433861b39cf985bdaf6cd574b",
+  "d7450dfe9ff2faef5deac769db2cb42ce0e9ee53dfbd5ecb3f72c94602f0cd8a",
+  "66c1d5e340e6a580b7917a4b471702d8ab4691427d7805c3e9a49fed5d18c78a",
+  "ee11ba91dfb53c7f12fd6af1cfd12a807ceef7c3ecfbf2808a8f24bfdbe61c33",
+  "3191da9beece34fcca8ed2e4b75acdeb390e15d4e9564223de4c81bfe8b7e4b1",
+  "076d515f8aabd5601490262b11f7903feb871af6bbe56bdb073d49e030d44874",
+  "5b3e1a0f0074e344c0a6ab5966ae327fc5189972d52274c47bf72051681a856f",
+  "c711fbe5d5129497f69e8f0ff04ee79166dbddf4e9c0960bdcf017d45ea4455e",
+  "792b5d5bdf412de123a0ce6dd361b05c3f7dbbe3d66593ce5cc1e62b43dd8586",
+  "401a28969d8a7ef45858ab3670b3b2b9b9ebcbbf3e814af9869b3d384d17f419",
+  "86d0b67e577b568f72a72e7a25d864b4074f8d295b5d6e1267b0f589689418b9",
+  "121ba7d0eba39dd00cb80f0772d170ebdb0ae4911e05d82d724222a5d0eb099c",
+  "352ccc088bcc0d20311e9ac9a5d1901b9a89730f72e53aa6a8d95de07a84584b",
+  "38833125f5f90c4d150d615bc27917706fe45cd03f1058b366dcafd816dfdb4b",
+  "8b7cf0803e4fe72150840aac0a8c93a9e2dad2e7007d309da649c64b0368e4ea",
+  "c14c51e64c1b0fc2941659159671864eb929726aec6d0fbc99e78f7e6f435ca6",
+  "ccf8c88e4cde89f6527f9eef390afe256cecd433df2a7e5e74c1ba20c016f266",
+  "336a8c30ec69d031ad0a66fee350e02b062c9489805a256004bf3111733e282d",
+  "d19255674f539ceba3868b3c19fa1bb1a00011ee890708b4e0e731c94e3d13fa",
+  "5a53355277f072cd8cd6dd4b5202d4de9d938dbd6846af840c871e56b651c47e"
+ ],
+ "precedingBodies": [
+  {
+   "moveId": 13,
+   "side": "player",
+   "turn": 0
+  },
+  {
+   "moveId": 150,
+   "side": "opponent"
+  },
+  {
+   "moveId": 13,
+   "side": "player",
+   "turn": 1
+  },
+  {
+   "moveId": 150,
+   "side": "opponent"
+  }
+ ],
+ "messageLines": [
+  "",
+  ""
+ ],
+ "rqa2ResidualBeforeFix": {
+  "framesDiff": "46 / 46 (opponent ONIX x2 fell back to the species rest after the Razor Wind charge/strike pair)",
+  "px": 50186
+ }
+}

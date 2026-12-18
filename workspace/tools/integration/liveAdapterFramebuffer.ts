@@ -88,7 +88,7 @@ export interface Fixture {
    * `stat-animation` event (plan key `0:any`; no battler x2 effect, liveBattlerX2History KEEP_ANIMATIONS). `statusAnimation` (e.g. "SLP") marks an
    * InitAndLaunchChosenStatusAnimation unit (moveId 0), fed as the production `status-animation` event (prep28: Snore after Sleep Powder).
    */
-  precedingBodies?: { moveId: number; side: "player" | "opponent"; statAnimation?: number; statusAnimation?: string; turn?: number }[];
+  precedingBodies?: { moveId: number; side: "player" | "opponent"; statAnimation?: number; statusAnimation?: string; turn?: number; friendship?: number }[];
   /** The production order host lends nothing at this body (spriteOrderTrackerLend null): an order-independent adapter renders without a spriteOrderInput. */
   orderUnlent?: boolean;
   /**
@@ -415,7 +415,7 @@ export function fixtureBattlerX2Input(f: Fixture): LiveMoveBattlerX2Input | unde
   } else {
     for (const unit of f.precedingBodies ?? []) {
       if (unit.statAnimation !== undefined || unit.statusAnimation !== undefined) continue;
-      history = applyLiveBattlerX2Event(history, { kind: "move-body", moveId: unit.moveId, attackerSide: unit.side, ...(unit.turn === undefined ? {} : { turn: unit.turn }) });
+      history = applyLiveBattlerX2Event(history, { kind: "move-body", moveId: unit.moveId, attackerSide: unit.side, ...(unit.turn === undefined ? {} : { turn: unit.turn }), ...(unit.friendship === undefined ? {} : { friendship: unit.friendship }) });
     }
   }
   return liveMoveBattlerX2Input(history);
