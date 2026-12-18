@@ -1841,8 +1841,8 @@ export function liveMoveSourceAge(
   // aud260: the age of the command's last presenting row (the command completes when phaseElapsed + 1 >= its duration), for the sound-only tail past the window.
   const duration = battleResolutionCommandDuration(withoutBodyLead(command), field, liveMoveTimingBodyOf(state.liveMoveSpriteOrderInput), state.liveMoveBattlerX2Input);
   const lastAge = duration - 1 - seGate - pre - soundShift + (command.timing.soundAgeLeadFrames ?? 0);
-  // dgh3: the window's own last row on the same clock (the presented duration keeps the body lead the pre-lead `lastAge` drops): a tail row the window still reaches would sound twice.
-  const presentedLastAge = battleResolutionCommandDuration(command, field, liveMoveTimingBodyOf(state.liveMoveSpriteOrderInput), state.liveMoveBattlerX2Input) - 1 - seGate - pre - soundShift + (command.timing.soundAgeLeadFrames ?? 0);
+  // dgh3: a charge body's window's own last row on the same clock (the presented duration keeps the body lead the pre-lead `lastAge` drops): a tail row the window still reaches would sound twice.
+  const presentedLastAge = command.timing.chargeBodyPostTrim !== true ? lastAge : battleResolutionCommandDuration(command, field, liveMoveTimingBodyOf(state.liveMoveSpriteOrderInput), state.liveMoveBattlerX2Input) - 1 - seGate - pre - soundShift + (command.timing.soundAgeLeadFrames ?? 0);
   // snd3: Sing's geometry-derived ROM body (gAnimScriptActive rise .. first inactive row, liveSingBodyRows), read only by the quiet-BGM restore row.
   const request = command.animation;
   const singBodyRows = (): number | null => liveSingBodyRows(request, field);
