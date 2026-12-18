@@ -176,5 +176,8 @@ Tested commit `e21264c8a` (src fix `1d7625107`, src tree identical in `75c17b4aa
 
 - Census seeds 0..199 Scene ON against parent `f6d1d71df`: flat events identical 200/200, segmentation identical 200/200, 0 type-sequence changes, sound 0 changed seeds, byte-identical shards 2/2.
 - `npm run typecheck`: clean.
-- Importers on `src/engine/battleScene.ts`: see the final report.
-- `npm run test:gate`: see the final report.
+- Importers on `src/engine/battleScene.ts`: 33 batches; 8 test files (22 tests) fail: `cnf4ConfusionEndedLockedHead`, `dbk1DestinyBondFaintCry`, `flc1FlinchPrint`,
+  `fpr1MissAfterSunTickLead`, `prs1DoublePerishFaint`, `psn2PoisonLabs`, `rls1LockedReleaseFoeAiChoice`, `shb1ShellBellAfterEffectMessage`. All 22 fail identically with
+  `battleScene.ts` restored to the parent `f6d1d71df` (engine event / sound-row tests, not presentation); `rcp3TurnTrapSilentCheck`, `rcp6AsleepHeadFailureAnchor` and
+  `rhp1RestPrints` failed inside their batches and pass in the combined re-run on both versions (batch-order flake).
+- `npm run test:gate`: 361 files / 2852 tests passed.
