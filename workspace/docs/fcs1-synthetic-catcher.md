@@ -913,3 +913,75 @@ PAPERCUT: the `--scan-only` columns are still a scratch copy outside the repo; n
 - `.integration/evidence/fcs10/`: `traces/` (16 traces, json + lines.txt), `catcher/`, `catcher2/`, `catcher3/` (reports, summary.md, per trace gameplay.json / findings.json / timelines), `scan/`, `cand/`..`cand4/` (candidate traces for the text grep), `game/` (the pinned export), `mt/` (scratch `scanLines.mjs` with the weather / pfang / ppoint / quick columns),
   `run1.log`, `run2.log`, `run3.log`, helpers (`classes.py`, `turns10.py`, `tickgaps10.py`, `rows10.py`, `ingbar.py`, `shapes.py`, `table10.py`, `table10.txt`); not committed.
 - Step times: 15:40-17:15 UTC (fcs10); the workspace's `.integration` was a symlink to the main tree's, removed before finishing.
+
+
+# fcs11b: the gameplay check after aif1 / dcf1 / aif2 / tbd9 / rqa3 (AI funcResult carry, refused selection, AI last-move record, Speed Boost behind both weather ticks, Mach Punch vs ONIX / RATTATA), 2026-12-18
+
+Eleventh gameplay check on fresh synthetic games (a restart of fcs11, whose first attempt was killed by the account limit after 2 identical verdicts; nothing of it is reused). Engine commit **7bd299e36**, exported to a clean tree for the run (`GAME=.../fcs11b/game/workspace`). Since fcs10 (6f4c01035) the engine gained aif1 (the AI's funcResult survives into CheckViability: a stale 3 = HAIL for a Steel / Ground / Rock Fly / Dig user vs a Speed Boost target), dcf1 (a refused move selection sets gCurrentMove; ActionFinished clears the last-landed move, i.e. the Magic Coat bounce), aif2 (the AI records the player's last move only on turns that run the move chooser, not on AI switch / Encore / Struggle turns), tbd9 (a Speed Boost print behind BOTH battlers' weather ticks lands 153 rows after the last hit animation) and rqa3 Scene ON (Mach Punch vs an ONIX / RATTATA target, RATTATA / ONIX idle rest).
+
+- Run: `tools/frame-catcher/run.sh` with `JOBS=2 KEEP=0 nice -n 10`, four batches (7 + 9 + 2 + 2 traces). 20 traces: 11 Scene OFF, 9 Scene ON; winning-swap 15, coverage-fight 3, full 2; `--start-streak` 0 (15), 14 (4: t23650 off / on, t23691 off, t23693 on), 28 (1: t23756 on). Battles 2..5 played (`--battles` 3..7 asked; the games end at the first loss or the 110,000-frame cap).
+- Menus compared: **2,400 action menus** in 20 traces (party, moves, PP, items, status, stat stages at every menu; the RNG at every menu except each battle's first, 2,225 compared and 175 driver-set).
+- Seed selection: `--scan-only --seeds` over about 1,320 seeds with new scan columns (below): AI switches (`withdrew`), Encore text, Magic Coat text, Speed Boost behind one / both weather ticks (`tick1` / `tick2`), Fly/Dig SGR users vs Speed Boost (`aif1`, `sgrFly`), Mach Punch vs ONIX / RATTATA (`machOnix`). Scan results: `scan/*.txt` (not committed).
+- Tool change (the only code touched, committed in 755d73130): `tools/frame-catcher/scanLines.mjs` gained the columns `withdrew encoreTxt coat tick1 tick2 machOnix` and the held-set columns `encore magicCoat protect batonPass sgrFly aif1 sandHail`; `tests/frameCatcherScanLine.test.ts` pins them (4 frame-catcher test files, 26 tests, ran green; the full suite / `npm test` / build were not run by instruction).
+
+## Traces and verdicts
+
+Every verdict: **gameplay identical, sound differences 0**.
+
+| trace | seed | scene | policy | start streak | outcomes | engine / ROM frames | menus (RNG compared) | sound diffs | verdict | why chosen |
+|---|---|---|---|---|---|---|---|---|---|---|
+| t23027-off-ws-s0 | 23027 | OFF | winning-swap | 0 | w w w w w | 65,811 / 68,860 | 164 (153 RNG compared) | 0 | identical | AI switch x1 + Encore text x2, foe Fly/Dig SGR user, both weathers |
+| t23035-off-ws-s0 | 23035 | OFF | winning-swap | 0 | w w w w w | 66,906 / 69,332 | 118 (108 RNG compared) | 0 | identical | AI switch x2, Magic Coat text x1 |
+| t23082-off-ws-s0 | 23082 | OFF | winning-swap | 0 | w w w w w | 59,368 / 61,480 | 131 (124 RNG compared) | 0 | identical | Speed Boost both sides, sandstorm/hail, aif1 foe Fly/Dig SGR vs Speed Boost, Magic Coat set |
+| t23082-on-ws-s0 | 23082 | ON | winning-swap | 0 | w w w w l | 85,100 / 87,480 | 148 (142 RNG compared) | 0 | identical | Speed Boost both sides, sandstorm/hail, aif1 foe Fly/Dig SGR vs Speed Boost, Magic Coat set |
+| t23193-off-ws-s0 | 23193 | OFF | winning-swap | 0 | w w w w w | 48,262 / 50,534 | 68 (61 RNG compared) | 0 | identical | AI switch x2, foe Baton Pass, SGR Fly/Dig both |
+| t23204-off-ws-s0 | 23204 | OFF | winning-swap | 0 | w w w w w | 59,878 / 62,085 | 121 (108 RNG compared) | 0 | identical | tbd9 shape (tick2=1: Speed Boost behind both weather ticks), Speed Boost player under hail |
+| t23204-on-ws-s0 | 23204 | ON | winning-swap | 0 | w w w w w | 77,600 / 80,126 | 123 (111 RNG compared) | 0 | identical | tbd9 shape (tick2=1: Speed Boost behind both weather ticks), Speed Boost player under hail |
+| t23006-on-ws-s0 | 23006 | ON | winning-swap | 0 | w w w w w | 79,354 / 81,684 | 132 (120 RNG compared) | 0 | identical | ON Speed Boost both + 3 single-tick Speed Boost prints (tbd8), sandstorm+hail, player Fly/Dig SGR |
+| t23413-off-full-s0 | 23413 | OFF | full | 0 | w w l | 57,524 / 60,099 | 132 (127 RNG compared) | 0 | identical | Encore text x2, foe Magic Coat set, foe Encore |
+| t23650-off-ws-s14 | 23650 | OFF | winning-swap | 14 | w w w w l | 51,708 / 54,581 | 105 (94 RNG compared) | 0 | identical | AI switch, Encore, Baton Pass both, Speed Boost player |
+| t23691-off-ws-s14 | 23691 | OFF | winning-swap | 14 | w w w w w | 71,936 / 75,104 | 139 (128 RNG compared) | 0 | identical | AI switch x2, streak 14 |
+| t23693-on-ws-s14 | 23693 | ON | winning-swap | 14 | w w w w l | 70,219 / 72,336 | 85 (77 RNG compared) | 0 | identical | AI switch x2, Encore, Baton Pass player, Speed Boost player, streak 14 |
+| t23756-on-ws-s28 | 23756 | ON | winning-swap | 28 | w w w l | 53,225 / 55,323 | 72 (68 RNG compared) | 0 | identical | AI switch x2, Encore (player), streak 28 |
+| t23842-off-cf-s0 | 23842 | OFF | coverage-fight | 0 | w w | 57,841 / 60,616 | 177 (169 RNG compared) | 0 | identical | Encore text x5, player Encore, Speed Boost under sandstorm/hail (cf policy) |
+| t23858-on-cf-s0 | 23858 | ON | coverage-fight | 0 | w w l | 86,920 / 89,419 | 171 (164 RNG compared) | 0 | identical | Magic Coat text x9 (player Magic Coat + Baton Pass) |
+| t23861-off-cf-s0 | 23861 | OFF | coverage-fight | 0 | w w w w l | 79,141 / 82,053 | 168 (158 RNG compared) | 0 | identical | aif1 foe Fly/Dig SGR user + Speed Boost player, Magic Coat, Speed Boost + weather |
+| t24508-off-ws-s0 | 24508 | OFF | winning-swap | 0 | w w w w w | 51,364 / 53,633 | 98 (84 RNG compared) | 0 | identical | tbd9 + tick1 x2 (Speed Boost behind weather ticks), Encore both, Magic Coat player, aif1 foe |
+| t24508-on-ws-s0 | 24508 | ON | winning-swap | 0 | w w w w w | 67,469 / 69,708 | 104 (98 RNG compared) | 0 | identical | tbd9 + tick1 x2 (Speed Boost behind weather ticks), Encore both, Magic Coat player, aif1 foe |
+| t23413-on-full-s0 | 23413 | ON | full | 0 | l | 18,847 / 19,540 | 33 (31 RNG compared) | 0 | identical | Encore text x2, foe Magic Coat set, foe Encore |
+| t23650-on-ws-s14 | 23650 | ON | winning-swap | 14 | w w w w l | 64,411 / 67,076 | 111 (100 RNG compared) | 0 | identical | AI switch, Encore, Baton Pass both, Speed Boost player |
+
+
+## What the 20 games played
+
+- **AI switches (a foe trainer's "X withdrew Y!"): 9** in the 20 compared games (t23027 1, t23035 2, t23193 1, t23650 off 1 / on 1, t23691 1, t23693 1, t23756 1; counted from the compared game text with `stats11b.py`). The scan column and the trace logs (`lines.txt`) list 13 `withdrew` lines for the same traces (t23193, t23691, t23693, t23756 show 2 where the compared game has 1; e.g. t23193 logs the same BEAUTIFLY -> MASQUERAIN withdraw at frames 37140 and 37941, which I did not classify), so 9 is the number verified against the catcher's texts. Every one was followed by an identical menu (party, PP, stages and RNG). **Encore: 11 Encore sets** (t23413 off 2 / on 1, t23650 off 1 / on 1, t23693 1, t23027 1, t23842 4; 4 on the foe AI, all in t23842; 8 ended); no desync after any, including the first turn after the AI was Encore-locked (aif2: the AI's last-move record skipped on the Encore turn; the next chooser turn's move choice matched the ROM).
+- Magic Coat set 9 (1 bounce on a damaging move, t23858 ON, st87), Baton Pass 8 (no refused selection isolated; the dcf1 shape needs a Baton Pass with no party member left), Struggle 0.
+- Speed Boost prints 121 (menus with a Speed Boost mon in play: 429); aif1 shape: **36 menus** with a foe Pupitar / Vibrava (Fly / Dig, SGR type) against a Speed Boost player (23 in OFF, 13 in ON), every move choice the ROM's.
+- Weather: sandstorm and hail in both scenes; single-tick Speed Boost behind own weather tick (tbd8) 7 turns; both-tick (tbd9) 4 turns.
+
+### tbd9 / tbd8 sound rows (the fcs10 gap)
+
+| shape | turn | engine frames vs ROM | weather SE -> stat SE (last gap) | game gap |
+|---|---|---|---|---|
+| tbd9, hail (OFF) | t23204 st231 (YANMA, "Hail continues to fall. / YANMA is pelted by HAIL! / Foe GLOOM is pelted by HAIL! / YANMA's SPEED BOOST...") | 1083 / 1092 (d +9; a KO and send-out earlier in the stretch) | SE_EFFECTIVE -> SE_M_STAT_INCREASE | **-1** |
+| tbd9, hail (ON) | t23204 st243 | 1344 / 1348 (d +4) | same | **-1** |
+| tbd9, sandstorm (OFF) | t24508 st127 (BEAUTIFLY send-out, "The sandstorm rages. / YANMA is buffeted / Foe BEAUTIFLY is buffeted") | 1089 / 1096 (d +7) | same | **-1** |
+| tbd9, sandstorm (ON) | t24508 st141 | 1417 / 1422 (d +5) | same | **-1** |
+| tbd8 (single tick), sandstorm | t24508 off st113 / st121; on st133 / st139 | d -5, -5; -5, -6 | same | -1 in all 4 |
+
+The fcs10 "ROM +24 on the stat SE" (hail, ON, both ticks) is gone: all 4 tbd9 turns end with the stat SE at -1, in both scenes and both weathers. The stretch totals' +4..+9 are KO / send-out stretches (known classes), not the Speed Boost gap. The other Speed Boost stretches (`turns11.py sb`, 68 in the first 7 games and the same shapes after) have the stat SE within -15..+10 frames of the ROM; +5..+10 only where a KO is in the stretch, as in fcs9 / fcs10.
+
+## Findings
+
+- **Gameplay: no difference.** 20 / 20 traces identical at all 2,400 action menus, including every AI switch, Encore, Magic Coat, Baton Pass and Speed Boost / weather shape above, with `--start-streak` 14 and 28 (the 4 / 5 / 9 "ROM party records unreadable at a menu" in t23650, t23691, t23693, t23756 are the known checksum-read artifact; their species / item / moves / PP skipped at those menus only, the other fields compared).
+- **Sound differences: 0 in 20 runs.** Sound gaps within 1 frame: 78.6 % .. 95.5 % per run (mean 89.6 %); OFF runs 78.6-89.8 %, ON 90.9-95.5 %.
+- **tbd9 verified** (table above): -1 on the stat SE in all 4 turns.
+- **Open presentation observation (no press, no RNG, no sound; localized, not fixed, `src/` untouched): ON, a Dig-ed player mon is drawn during the weather-tick text.** t23006-on-ws-s0 picture diffs #1 (ROM only, x43 y45 70x67) and #2 (ours only, x36 y45 65x67): battle 1 (3 stretches, battle 5 once), first at ours frame 7443 / ROM 7550, worst ours 7501 vs ROM 7594-7595. After the player's RHYHORN "dug a hole!" (Dig charge turn) the ROM hides RHYHORN's back sprite on the "Hail continues to fall." text (the underground mon is not drawn); ours keeps RHYHORN's back sprite on screen for that text (images `catcher2/t23006-on-ws-s0/images/d01-rom-7594.png`, `d02-ours-7501.png`). Not listed in the earlier fcs / hpd / tbd docs as a known class (those cover the charge-turn text and the Dig move itself, not the weather tick text after it); a candidate for a Scene ON presentation step. All other ON diffs are the known classes (Perish / KO stretches d about +301, Magic Coat bounce last gap +5 in t23858 st87, the swap-screen fades).
+- **Not covered:** (1) rqa3 Mach Punch vs an ONIX / RATTATA target: `machOnix` was 0 in all ~1,320 scanned seeds, so no trace plays it; (2) the dcf1 refused-selection shape (a plain switch after a refused Baton Pass carrying stat stages) was not isolated: no scan column says that a Baton Pass is refused; (3) the rqa3 RATTATA / ONIX idle-rest bodies are only covered where the games happened to show them (none flagged).
+
+PAPERCUT: the scan columns for `machOnix` and a refused Baton Pass cannot find seeds (0 of ~1,320), so a trace with those shapes needs a purpose-built hand trace, not `--scan-only`; and `table11b.py` / `stats11b.py` / `turns11.py` stay scratch outside the repo.
+
+## Evidence (fcs11b)
+
+- `.integration/evidence/fcs11b/`: `traces/` (20 traces, json + lines.txt), `catcher/`, `catcher2/`, `catcher3/`, `catcher4/` (reports, summary.md, per trace gameplay.json / findings.json / timelines; KEEP=0, frame stores deleted), `scan/`, `game/` (the 7bd299e36 export), `run1.log`..`run4.log`, helpers (`mk.sh`, `stats11b.py`, `turns11.py`, `sbsum.py`, `table11b.py`); not committed.
+- Step times: 13:32-15:10 UTC (fcs11b); the workspace's `.integration` was a symlink to the main tree's, removed before finishing.
