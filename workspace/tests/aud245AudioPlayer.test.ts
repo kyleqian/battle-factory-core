@@ -429,18 +429,30 @@ describe("Ogg -> AAC fallback", () => {
   });
 
   it("plays an AAC-pending pan (arc1) as itself in Ogg and as the nearest pan with a twin in AAC", async () => {
-    expect(bundledAssets.manifest.alt!.pending).toContain("se-148-panm64.ogg");
-    const ogg = harness();
+    // aac2 made every twin (manifest.alt.pending is gone); the fallback stays for a future Ogg-only addition, so pend one here.
+    expect(bundledAssets.manifest.alt!.pending).toBeUndefined();
+    const { "aac/se-148-panm64.m4a": _twin, ...files } = bundledAssets.manifest.alt!.files;
+    const assets = { ...bundledAssets, manifest: { ...bundledAssets.manifest, alt: { ...bundledAssets.manifest.alt!, files, pending: ["se-148-panm64.ogg"] } } };
+    const ogg = harness({ assets });
     await flush();
     ogg.player.push(ev("se", 1, { id: 148, pan: -64 }));
     await flush();
     expect(ogg.fetched.some((u) => u.includes("se-148-panm64.ogg"))).toBe(true);
-    const aac = harness({ canPlayOgg: () => false });
+    const aac = harness({ assets, canPlayOgg: () => false });
     await flush();
     aac.player.push(ev("se", 1, { id: 148, pan: -64 }));
     await flush();
     expect(aac.fetched.some((u) => u.includes("se-148-panm63.m4a"))).toBe(true);
     expect(aac.fetched.filter((u) => u.includes("se-148-panm64"))).toEqual([]);
+    expect(aac.player.stats().missing).toBe(0);
+  });
+
+  it("plays an arc1 census pan as itself in AAC now that its twin exists (aac2)", async () => {
+    const aac = harness({ canPlayOgg: () => false });
+    await flush();
+    aac.player.push(ev("se", 1, { id: 148, pan: -64 }));
+    await flush();
+    expect(aac.fetched.some((u) => u.includes("se-148-panm64.m4a"))).toBe(true);
     expect(aac.player.stats().missing).toBe(0);
   });
 
