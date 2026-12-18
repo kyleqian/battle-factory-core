@@ -460,3 +460,24 @@ Render bench (`dump.ts --only`, two processes in parallel, main render plus md5 
 `drawStaticBgShiftedXRows` (13 s) and `drawScrolledTileBg` (10 s), which are now the per-pixel word writes themselves; going further means caching the composed BG
 per scroll (the `tileBgCache.ts` compiled layers were considered and rejected: too much to prove identical for the shifted / blocked BG). Rollout's 24 s is about half
 harness md5. No Scene OFF / ON playback number was taken.
+
+## tst4: order leaks (isolate:false)
+
+Three importer batches failed only in their batch order (snd5 batch 32, lab1 batch 22, dgh1 batch 30) and passed alone. Cause, all three: a **polluter** file
+that mocks engine modules at the top level (`vi.mock` spies over `screenSounds.ts`, `soundEvents.ts`, `presentationContainment.ts`, `drawRecord.ts`, and in rsp11
+`factoryRoundBattleOrchestrator.ts`) and rebuilds its graph with `vi.resetModules()`, but never undid either. With `isolate: false` the worker's mock registry and
+module graph outlive the file, so every later file in that worker that reads sound events (`collectSoundTick` / `traceAdvances` lab replays) got a second, spy-wrapped
+`soundEvents` graph and recorded **no SE / print rows** (`expected []`, `expected undefined to be 150`, the NaN row reads).
+
+| polluter | victims (seen failing) | leaked state |
+|---|---|---|
+| `tests/rsp10MoveRenderWarmUpIsolation.test.ts`, `tests/rsp11KernelTurnsIsolation.test.ts` | snd5 b32: `rst1RestThenChargeStrikeOn`, `rsx1AttackerFaintCry`, `rsx1HealBodySounds`, `sac2AsleepHeadSe`, `sbm1ClearMonBgTail`; dgh1 b30: `rhp1RestPrints`, `rls1LockedReleaseFoeAiChoice` | top-level `vi.mock` of the four sound / containment / draw-record modules (+ the orchestrator in rsp11) and a `resetModules`'d graph |
+| `tests/rsp9ResolutionWarmUpIsolation.test.ts` | lab1 b22: `rhp1RestPrints`, `rsx1HealBodySounds` (with rsp10/rsp11) | same four mocks |
+
+Reproduce: `tools/test/vt.sh tests/rsp11KernelTurnsIsolation.test.ts tests/sbm1ClearMonBgTail.test.ts -- --pool=forks --maxWorkers=1` (4 failed before, pass now).
+Bisect: each batch file plus the victim, `--maxWorkers=1`; only the `vi.mock`-spy files fail it (rsp9 / rsp10 `WarmUp` with `vi.resetModules` but no mock do not).
+
+Fix (tests only, no `src/` change): each of the three files gets `afterAll(() => { vi.doUnmock(<each mocked path>); vi.resetModules(); })`, the pattern the handoff
+test note and `tests/audioSinkPlumbing.test.ts` already use. Batches in their original order now pass (snd5 b32 25 files / 174 tests, lab1 b22 25 / 132, dgh1 b30
+25 / 105, `--pool=forks --maxWorkers=2 --testTimeout=20000`). Any new test with a top-level `vi.mock` needs the same `afterAll`; `tests/factoryAiScoredWiringParity.test.ts`
+still mocks three scorers (pass-through wrappers) without an undo and has not been seen to leak.

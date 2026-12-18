@@ -1,6 +1,6 @@
 // rsp11: the idle scratch battle plays kernel turns after the first resolution (faint, forced switch, end-turn tails). They run outside a sound collector
 // and a render and submit decisions only to the scratch round, so nothing outside its own objects may be reached beyond the menu select SE no-ops.
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
 const calls = vi.hoisted(() => ({}) as Record<string, number>);
 const submitted = vi.hoisted(() => [] as Array<{ kind: string; side: unknown }>);
@@ -32,6 +32,16 @@ vi.mock("../src/engine/factoryRoundBattleOrchestrator.ts", async (original) => {
       return submit(state, decision);
     },
   };
+});
+
+// isolate:false: the spies and the resetModules'd graphs outlive this file; later files in the same worker (sbm1, sac2, rsx1, rst1, rhp1...) must get the real modules.
+afterAll(() => {
+  vi.doUnmock("../src/engine/screenSounds.ts");
+  vi.doUnmock("../src/audio/soundEvents.ts");
+  vi.doUnmock("../src/engine/presentationContainment.ts");
+  vi.doUnmock("../src/engine/drawRecord.ts");
+  vi.doUnmock("../src/engine/factoryRoundBattleOrchestrator.ts");
+  vi.resetModules();
 });
 
 async function freshModules() {

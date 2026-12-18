@@ -2,7 +2,7 @@
 // resolution + projection closure holds is, apart from pure memos, the sound scheduler (screenSounds.ts), the sound collector (soundEvents.ts), the
 // contained-error log and degradation marks (presentationContainment.ts) and the draw record (drawRecord.ts). The scratch battle runs outside a sound
 // collector and a render, so the only calls into those modules are menu select SEs, which emit into no collector (a no-op).
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
 const calls = vi.hoisted(() => ({}) as Record<string, number>);
 function spy(path: string) {
@@ -23,6 +23,15 @@ vi.mock("../src/engine/screenSounds.ts", spy("screenSounds"));
 vi.mock("../src/audio/soundEvents.ts", spy("soundEvents"));
 vi.mock("../src/engine/presentationContainment.ts", spy("containment"));
 vi.mock("../src/engine/drawRecord.ts", spy("drawRecord"));
+
+// isolate:false: the spies and the resetModules'd graphs outlive this file; later files in the same worker must get the real modules.
+afterAll(() => {
+  vi.doUnmock("../src/engine/screenSounds.ts");
+  vi.doUnmock("../src/audio/soundEvents.ts");
+  vi.doUnmock("../src/engine/presentationContainment.ts");
+  vi.doUnmock("../src/engine/drawRecord.ts");
+  vi.resetModules();
+});
 
 // The suite runs with isolate:false: a graph another file loaded first would hold the real modules, so each test builds its own graph (entered through
 // factorySession.ts, the order the library loads it in) and the spies see every call.
