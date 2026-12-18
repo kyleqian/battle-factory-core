@@ -1,6 +1,6 @@
 # tbd1: trap residual after a message print (the Dig / Fly charge turn)
 
-Finding (docs/fcs1-synthetic-catcher.md "t9856 b6", fcs4): after a Dig charge turn that ends in "hurt by BIND!" the ROM's next turn starts +8 / +14 / +19 frames later than the engine.
+Finding (docs/archive/fcs1-synthetic-catcher-2026-12-13-to-15.md "t9856 b6", fcs4): after a Dig charge turn that ends in "hurt by BIND!" the ROM's next turn starts +8 / +14 / +19 frames later than the engine.
 Cause and fix are presentation timing only; no rule, damage, RNG or event order changed.
 
 ## Source rule
