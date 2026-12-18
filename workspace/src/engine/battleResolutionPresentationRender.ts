@@ -1991,7 +1991,7 @@ export function leechSeedDrainLaunchLag(command: Extract<BattleResolutionPresent
   return command.timing.launchLagFrames ?? (command.afterPlayerSendIn === true ? 0 : LEECH_SEED_DRAIN_SCRIPT_AGE + LEECH_SEED_DRAIN_AFTER_PRINT_EXTRA_AGE);
 }
 
-function leechSeedDrainAbsorbEffect(
+export function leechSeedDrainAbsorbEffect(
   command: Extract<BattleResolutionPresentationCommand, { type: "general-animation" }>,
   state: BattleResolutionPresentationState,
 ): BattleResolutionRenderEffect | null {
@@ -2001,7 +2001,7 @@ function leechSeedDrainAbsorbEffect(
   const request: BattleMoveAnimationRequest = Object.freeze({
     moveId: LEECH_SEED_DRAIN_ABSORB_MOVE_ID, attacker: owner, target: command.battler, turn: 0, power: 0, damage: 0, friendship: 0, multihit: 0,
     // TryHandleLaunchBattleTableAnimation runs the script from Task_ClearBitWhenBattleTableAnimDone (absorbAtAge `taskHostedScript`).
-    taskHostedScript: true,
+    taskHostedScript: true, generalTable: true,
   });
   return Object.freeze({
     type: "move", request, age,
@@ -2018,7 +2018,7 @@ function leechSeedDrainAbsorbEffect(
  * has no move body here (Status_BindWrap, Status_Clamp: battleScene.ts general-animation views) or the other battler shows a doll.
  */
 export const TURN_TRAP_BODY_START_AGE = 0;
-function turnTrapBodyEffect(
+export function turnTrapBodyEffect(
   command: Extract<BattleResolutionPresentationCommand, { type: "general-animation" }>,
   state: BattleResolutionPresentationState,
   field: BattleResolutionDisplayedField,
@@ -2030,7 +2030,7 @@ function turnTrapBodyEffect(
   const age = state.lifecycle.phaseElapsed - (command.timing.seGateFrames ?? 0) - TURN_TRAP_BODY_START_AGE;
   if (age < 0 || age >= LIVE_TURN_TRAP_BODY_ROWS[moveId]!) return null;
   const request: BattleMoveAnimationRequest = Object.freeze({
-    moveId, attacker: other, target: command.battler, turn: 0, power: 0, damage: 0, friendship: 0, multihit: 0, turnTrapBody: true,
+    moveId, attacker: other, target: command.battler, turn: 0, power: 0, damage: 0, friendship: 0, multihit: 0, turnTrapBody: true, generalTable: true,
   });
   return Object.freeze({
     type: "move", request, age,
@@ -2047,7 +2047,7 @@ function turnTrapBodyEffect(
  * RAIN_CONTINUES_SCRIPT_START_ROWS, its drops from the words the tick seam records for this general-animation event (the
  * non-consuming sub-stream under generalAnimationPresentationRngKey, liveMovePresentationRng.ts; nothing is drawn from the shared stream).
  */
-function weatherContinuesBodyEffect(
+export function weatherContinuesBodyEffect(
   command: Extract<BattleResolutionPresentationCommand, { type: "general-animation" }>,
   state: BattleResolutionPresentationState,
   presentationRngHost: LiveMovePresentationRngInput["host"] | undefined,
@@ -2058,7 +2058,7 @@ function weatherContinuesBodyEffect(
     if (age < 0 || age >= WEATHER_CONTINUES_BODY_ROWS.RAIN_CONTINUES) return null;
     const request: BattleMoveAnimationRequest = Object.freeze({
       moveId: WEATHER_CONTINUES_MOVE_IDS.RAIN_CONTINUES, attacker: command.battler, target: command.battler === 0 ? 1 : 0,
-      turn: 0, power: 0, damage: 0, friendship: 0, multihit: 0, generalRain: true,
+      turn: 0, power: 0, damage: 0, friendship: 0, multihit: 0, generalRain: true, generalTable: true,
     });
     return Object.freeze({
       type: "move", request, age,
@@ -2073,7 +2073,7 @@ function weatherContinuesBodyEffect(
   if (age < 0 || age >= WEATHER_CONTINUES_BODY_ROWS[command.animation]) return null;
   const request: BattleMoveAnimationRequest = Object.freeze({
     moveId: WEATHER_CONTINUES_MOVE_IDS[command.animation], attacker: command.battler, target: command.battler === 0 ? 1 : 0,
-    turn: 0, power: 0, damage: 0, friendship: 0, multihit: 0,
+    turn: 0, power: 0, damage: 0, friendship: 0, multihit: 0, generalTable: true,
   });
   return Object.freeze({
     type: "move", request, age,
@@ -2451,7 +2451,7 @@ export function applyLiveSemiInvulnerableCommand(
   const battler = command.battler;
   let next: boolean;
   if (command.type === "move-animation") {
-    if (command.actionTransition) return hidden;
+    if (command.actionTransition || command.timingPause) return hidden;
     const hide = command.animation ? liveSemiInvulnerableHideBattler(command.animation) : null;
     if (hide !== null) {
       next = true;

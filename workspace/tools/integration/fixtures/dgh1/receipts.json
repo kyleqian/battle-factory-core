@@ -1,0 +1,471 @@
+{
+ "hail-plr": {
+  "hiddenSide": "player",
+  "move": "Dig",
+  "shape": "hail continues",
+  "bodyKind": "weather",
+  "window": [
+   2400,
+   2700
+  ],
+  "stepFrames": 4,
+  "before": [
+   {
+    "frames": 70,
+    "blendFramesExcluded": 6,
+    "differingFrames": 34,
+    "maxPx": 1145,
+    "sumPx": 36813,
+    "rows": 38
+   },
+   {
+    "frames": 70,
+    "blendFramesExcluded": 6,
+    "differingFrames": 34,
+    "maxPx": 1145,
+    "sumPx": 36813,
+    "rows": 38
+   }
+  ],
+  "after": [
+   {
+    "frames": 70,
+    "blendFramesExcluded": 6,
+    "differingFrames": 12,
+    "maxPx": 170,
+    "sumPx": 1226,
+    "rows": 33
+   },
+   {
+    "frames": 70,
+    "blendFramesExcluded": 6,
+    "differingFrames": 12,
+    "maxPx": 170,
+    "sumPx": 1226,
+    "rows": 33
+   }
+  ]
+ },
+ "sand-plr": {
+  "hiddenSide": "player",
+  "move": "Dig",
+  "shape": "sandstorm continues",
+  "bodyKind": "weather",
+  "window": [
+   2400,
+   2700
+  ],
+  "stepFrames": 4,
+  "before": [
+   {
+    "frames": 76,
+    "blendFramesExcluded": 0,
+    "differingFrames": 42,
+    "maxPx": 1064,
+    "sumPx": 43824,
+    "rows": 38
+   },
+   {
+    "frames": 76,
+    "blendFramesExcluded": 0,
+    "differingFrames": 42,
+    "maxPx": 1064,
+    "sumPx": 43824,
+    "rows": 38
+   }
+  ],
+  "after": [
+   {
+    "frames": 76,
+    "blendFramesExcluded": 0,
+    "differingFrames": 0,
+    "maxPx": 0,
+    "sumPx": 0,
+    "rows": 0
+   },
+   {
+    "frames": 76,
+    "blendFramesExcluded": 0,
+    "differingFrames": 0,
+    "maxPx": 0,
+    "sumPx": 0,
+    "rows": 0
+   }
+  ]
+ },
+ "rain-plr-fly": {
+  "hiddenSide": "player",
+  "move": "Fly",
+  "shape": "rain continues",
+  "bodyKind": "weather",
+  "window": [
+   2260,
+   2380
+  ],
+  "stepFrames": 4,
+  "before": [
+   {
+    "frames": 25,
+    "blendFramesExcluded": 6,
+    "differingFrames": 23,
+    "maxPx": 1475,
+    "sumPx": 33196,
+    "rows": 40
+   },
+   {
+    "frames": 25,
+    "blendFramesExcluded": 6,
+    "differingFrames": 23,
+    "maxPx": 1475,
+    "sumPx": 33196,
+    "rows": 40
+   }
+  ],
+  "after": [
+   {
+    "frames": 25,
+    "blendFramesExcluded": 6,
+    "differingFrames": 13,
+    "maxPx": 86,
+    "sumPx": 641,
+    "rows": 40
+   },
+   {
+    "frames": 25,
+    "blendFramesExcluded": 6,
+    "differingFrames": 13,
+    "maxPx": 86,
+    "sumPx": 641,
+    "rows": 40
+   }
+  ]
+ },
+ "hail-foe": {
+  "hiddenSide": "opponent",
+  "move": "Dig",
+  "shape": "hail continues",
+  "bodyKind": "weather",
+  "window": [
+   560,
+   1010
+  ],
+  "stepFrames": 4,
+  "before": [
+   {
+    "frames": 107,
+    "blendFramesExcluded": 6,
+    "differingFrames": 14,
+    "maxPx": 260,
+    "sumPx": 2082,
+    "rows": 36
+   }
+  ],
+  "after": [
+   {
+    "frames": 107,
+    "blendFramesExcluded": 6,
+    "differingFrames": 14,
+    "maxPx": 260,
+    "sumPx": 2082,
+    "rows": 36
+   },
+   {
+    "frames": 107,
+    "blendFramesExcluded": 6,
+    "differingFrames": 14,
+    "maxPx": 260,
+    "sumPx": 2082,
+    "rows": 36
+   }
+  ]
+ },
+ "rain-foe-fly": {
+  "hiddenSide": "opponent",
+  "move": "Fly",
+  "shape": "rain continues",
+  "bodyKind": "weather",
+  "window": [
+   560,
+   1010
+  ],
+  "stepFrames": 4,
+  "before": [
+   {
+    "frames": 107,
+    "blendFramesExcluded": 6,
+    "differingFrames": 40,
+    "maxPx": 172,
+    "sumPx": 5111,
+    "rows": 56
+   }
+  ],
+  "after": [
+   {
+    "frames": 107,
+    "blendFramesExcluded": 6,
+    "differingFrames": 40,
+    "maxPx": 172,
+    "sumPx": 5111,
+    "rows": 56
+   },
+   {
+    "frames": 107,
+    "blendFramesExcluded": 6,
+    "differingFrames": 40,
+    "maxPx": 172,
+    "sumPx": 5111,
+    "rows": 56
+   }
+  ]
+ },
+ "sand-foe-bounce": {
+  "hiddenSide": "opponent",
+  "move": "Bounce",
+  "shape": "sandstorm buffet tick",
+  "bodyKind": "weatherDamage",
+  "window": [
+   800,
+   1010
+  ],
+  "stepFrames": 4,
+  "before": [
+   {
+    "frames": 53,
+    "blendFramesExcluded": 0,
+    "differingFrames": 6,
+    "maxPx": 260,
+    "sumPx": 1471,
+    "rows": 3
+   }
+  ],
+  "after": [
+   {
+    "frames": 53,
+    "blendFramesExcluded": 0,
+    "differingFrames": 6,
+    "maxPx": 260,
+    "sumPx": 1471,
+    "rows": 3
+   },
+   {
+    "frames": 53,
+    "blendFramesExcluded": 0,
+    "differingFrames": 6,
+    "maxPx": 260,
+    "sumPx": 1471,
+    "rows": 3
+   }
+  ]
+ },
+ "firespin-plr": {
+  "hiddenSide": "player",
+  "move": "Dig",
+  "shape": "fire spin trap tick",
+  "bodyKind": "turnTrap",
+  "window": [
+   2300,
+   2600
+  ],
+  "stepFrames": 4,
+  "before": [
+   {
+    "frames": 76,
+    "blendFramesExcluded": 0,
+    "differingFrames": 0,
+    "maxPx": 0,
+    "sumPx": 0,
+    "rows": 0
+   }
+  ],
+  "after": [
+   {
+    "frames": 76,
+    "blendFramesExcluded": 0,
+    "differingFrames": 0,
+    "maxPx": 0,
+    "sumPx": 0,
+    "rows": 0
+   },
+   {
+    "frames": 76,
+    "blendFramesExcluded": 0,
+    "differingFrames": 0,
+    "maxPx": 0,
+    "sumPx": 0,
+    "rows": 0
+   }
+  ]
+ },
+ "trapper-plr": {
+  "hiddenSide": "player",
+  "move": "Dig",
+  "shape": "fire spin trap tick on the foe (digger is the trapper)",
+  "bodyKind": "turnTrap",
+  "window": [
+   2380,
+   2540
+  ],
+  "stepFrames": 4,
+  "before": [
+   {
+    "frames": 41,
+    "blendFramesExcluded": 0,
+    "differingFrames": 20,
+    "maxPx": 1064,
+    "sumPx": 21280,
+    "rows": 38
+   },
+   {
+    "frames": 41,
+    "blendFramesExcluded": 0,
+    "differingFrames": 20,
+    "maxPx": 1064,
+    "sumPx": 21280,
+    "rows": 38
+   }
+  ],
+  "after": [
+   {
+    "frames": 41,
+    "blendFramesExcluded": 0,
+    "differingFrames": 0,
+    "maxPx": 0,
+    "sumPx": 0,
+    "rows": 0
+   },
+   {
+    "frames": 41,
+    "blendFramesExcluded": 0,
+    "differingFrames": 0,
+    "maxPx": 0,
+    "sumPx": 0,
+    "rows": 0
+   }
+  ]
+ },
+ "leechowner-plr": {
+  "hiddenSide": "player",
+  "move": "Dig",
+  "shape": "leech seed drain to the digger (digger is the seed owner)",
+  "bodyKind": "leechSeed",
+  "window": [
+   2400,
+   2600
+  ],
+  "stepFrames": 4,
+  "before": [
+   {
+    "frames": 50,
+    "blendFramesExcluded": 1,
+    "differingFrames": 47,
+    "maxPx": 1131,
+    "sumPx": 49700,
+    "rows": 38
+   },
+   {
+    "frames": 50,
+    "blendFramesExcluded": 1,
+    "differingFrames": 47,
+    "maxPx": 1131,
+    "sumPx": 49700,
+    "rows": 38
+   }
+  ],
+  "after": [
+   {
+    "frames": 50,
+    "blendFramesExcluded": 1,
+    "differingFrames": 23,
+    "maxPx": 194,
+    "sumPx": 1698,
+    "rows": 37
+   },
+   {
+    "frames": 50,
+    "blendFramesExcluded": 1,
+    "differingFrames": 23,
+    "maxPx": 194,
+    "sumPx": 1698,
+    "rows": 37
+   }
+  ]
+ },
+ "leechseed-plr": {
+  "hiddenSide": "player",
+  "move": "Dig",
+  "shape": "leech seed drain",
+  "bodyKind": "leechSeed",
+  "window": [
+   2300,
+   2500
+  ],
+  "stepFrames": 4,
+  "before": [
+   {
+    "frames": 51,
+    "blendFramesExcluded": 0,
+    "differingFrames": 0,
+    "maxPx": 0,
+    "sumPx": 0,
+    "rows": 0
+   }
+  ],
+  "after": [
+   {
+    "frames": 51,
+    "blendFramesExcluded": 0,
+    "differingFrames": 0,
+    "maxPx": 0,
+    "sumPx": 0,
+    "rows": 0
+   },
+   {
+    "frames": 51,
+    "blendFramesExcluded": 0,
+    "differingFrames": 0,
+    "maxPx": 0,
+    "sumPx": 0,
+    "rows": 0
+   }
+  ]
+ },
+ "toxic-plr": {
+  "hiddenSide": "player",
+  "move": "Dig",
+  "shape": "poison tick",
+  "bodyKind": "poison",
+  "window": [
+   2380,
+   2440
+  ],
+  "stepFrames": 4,
+  "before": [
+   {
+    "frames": 16,
+    "blendFramesExcluded": 0,
+    "differingFrames": 0,
+    "maxPx": 0,
+    "sumPx": 0,
+    "rows": 0
+   }
+  ],
+  "after": [
+   {
+    "frames": 16,
+    "blendFramesExcluded": 0,
+    "differingFrames": 0,
+    "maxPx": 0,
+    "sumPx": 0,
+    "rows": 0
+   },
+   {
+    "frames": 16,
+    "blendFramesExcluded": 0,
+    "differingFrames": 0,
+    "maxPx": 0,
+    "sumPx": 0,
+    "rows": 0
+   }
+  ]
+ }
+}
