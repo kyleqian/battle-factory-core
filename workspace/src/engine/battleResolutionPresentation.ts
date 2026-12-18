@@ -12912,10 +12912,38 @@ function segmentRunsSkullBashStrike(segment: BattleResolutionSegment): boolean {
   return segment.events.some((event) => event.payload.kind === "message" && event.payload.messageId === "STRINGID_USEDMOVE"
     && event.payload.actionSnapshot?.attacker === 0 && event.payload.actionSnapshot.currentMove === MOVE_SKULL_BASH_ID);
 }
+/**
+ * snd5 (Scene ON; ROM labs snd5-{sw,sp,ss,st,sg,sh,sl,sm}-s1: Solar Beam's release turn after a faster foe's no-damage move): the foe's first used print of the locked release turn opens `u` rows after the engine's fixed
+ * turn-end handoff, u being the print's instruction execution (the same 6 + u the turn's first print has after a menu press: charge glyph -> the next turn's foe print is ROM 113 + u: Splash 115, Thunder Wave 115,
+ * Double Team 116, Harden 117, Growl / Leer 119 against the engine's 113 for every u). Razor Wind has the same start gap (-2 / -4 / -6) but a release body 5 rows long, so it is not covered here.
+ */
+function endsInChargeTurnPrint(previous: BattleResolutionSegment | undefined): boolean {
+  const events = previous?.events ?? [];
+  for (let index = events.length - 1; index >= 0; index -= 1) {
+    const event = events[index]!;
+    if (event.payload.kind === "message") return event.provenance?.sourceLabel === CHARGE_TURN_SCRIPT;
+  }
+  return false;
+}
+function segmentRunsSolarBeamRelease(segment: BattleResolutionSegment): boolean {
+  return segment.events.some((event) => event.payload.kind === "message" && event.payload.messageId === "STRINGID_USEDMOVE"
+    && event.payload.actionSnapshot?.attacker === 0 && event.payload.actionSnapshot.currentMove === MOVE_SOLAR_BEAM);
+}
 function lockedTurnPrintLead(segment: BattleResolutionSegment, previous?: BattleResolutionSegment): BattleResolutionPresentationCommand | null {
   const sceneOff = (segment.beforeRules.rulesContext.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0;
   const first = segment.events[0];
   if (first === undefined || first.payload.kind !== "message" || first.payload.messageId !== "STRINGID_USEDMOVE") return null;
+  if (!sceneOff && first.payload.actionSnapshot?.attacker === 1 && segmentRunsSolarBeamRelease(segment) && endsInChargeTurnPrint(previous)) {
+    const solarU = first.provenance?.instructionExecution;
+    if (solarU === undefined || solarU > USED_MOVE_LEAD_MAX_U) return null;
+    return Object.freeze({
+      type: "move-animation" as const,
+      timingPause: true as const,
+      eventSequence: first.sequence,
+      battler: 0 as const,
+      timing: Object.freeze({ minimumFrames: solarU }),
+    });
+  }
   if (!sceneOff && first.payload.actionSnapshot?.attacker === 1 && segmentRunsSkullBashStrike(segment)) {
     return Object.freeze({
       type: "move-animation" as const,
