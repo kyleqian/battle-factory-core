@@ -71,7 +71,7 @@ export function chg161Production(move: number, scene: "on" | "off") {
   const box = Math.max(0, rows.findIndex((row) => row.type === "message" && row.text === ""));
   const rel = rows.slice(box).map((row) => ({ ...row, start: row.start - rows[box]!.start }));
   const messages = rel.filter((row) => row.type === "message");
-  return { rows: rel, boxFrames: rel[0]!.frames, chargeGlyph: messages[1] === undefined ? null : messages[1].start + messages[1].lead, foeUsedGlyph: messages[2] === undefined ? null : messages[2].start + messages[2].lead };
+  return { events, beforeRules, rows: rel, boxFrames: rel[0]!.frames, chargeGlyph: messages[1] === undefined ? null : messages[1].start + messages[1].lead, foeUsedGlyph: messages[2] === undefined ? null : messages[2].start + messages[2].lead };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

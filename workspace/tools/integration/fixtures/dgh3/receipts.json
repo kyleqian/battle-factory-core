@@ -1,0 +1,116 @@
+{
+ "left-plr": {
+  "shape": "player bounce, first action of turn 2 (Scene ON)",
+  "side": "player",
+  "window": [
+   1540,
+   1640
+  ],
+  "before": [
+   {
+    "tag": "d3d",
+    "oracle": {
+     "clear": 1578,
+     "body": 1590
+    },
+    "app": {
+     "clear": 1570,
+     "body": 1597
+    },
+    "framesMatched": [
+     59,
+     101
+    ]
+   }
+  ],
+  "after": [
+   {
+    "tag": "f1",
+    "oracle": {
+     "clear": 1578,
+     "body": 1590
+    },
+    "app": {
+     "clear": 1578,
+     "body": 1590
+    },
+    "framesMatched": [
+     98,
+     101
+    ]
+   },
+   {
+    "tag": "f2",
+    "oracle": {
+     "clear": 1578,
+     "body": 1590
+    },
+    "app": {
+     "clear": 1578,
+     "body": 1590
+    },
+    "framesMatched": [
+     98,
+     101
+    ]
+   }
+  ]
+ },
+ "fly-foe": {
+  "shape": "foe Fly, first action of turn 1 (Scene ON)",
+  "side": "opponent",
+  "window": [
+   40,
+   160
+  ],
+  "before": [
+   {
+    "tag": "d3g",
+    "oracle": {
+     "clear": 59,
+     "body": 64
+    },
+    "app": {
+     "clear": 54,
+     "body": 71
+    },
+    "framesMatched": [
+     72,
+     121
+    ]
+   }
+  ],
+  "after": [
+   {
+    "tag": "f1",
+    "oracle": {
+     "clear": 59,
+     "body": 64
+    },
+    "app": {
+     "clear": 59,
+     "body": 64
+    },
+    "framesMatched": [
+     113,
+     121
+    ]
+   },
+   {
+    "tag": "f2",
+    "oracle": {
+     "clear": 59,
+     "body": 64
+    },
+    "app": {
+     "clear": 59,
+     "body": 64
+    },
+    "framesMatched": [
+     113,
+     121
+    ]
+   }
+  ]
+ }
+}
