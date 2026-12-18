@@ -34,13 +34,26 @@ S = {
     "bounce-foe": (RATTATA, [SPLASH], ZUBAT, [BOUNCE], [0, 0, 0], 700, 0, 0),
     "dive-foe": (RATTATA, [SPLASH], PELIPPER, [DIVE], [0, 0, 0], 700, 0, 0),
 }
+# End-turn bodies whose attacker is the HIDDEN player digger: name: (player species, player moves, player item, foe species, foe level, foe moves, slots, wait)
+SEISMIC, INGRAIN, WISH, FSIGHT, CURSE, PERISH, LEFTOVERS, NINJASK, GENGAR = 69, 275, 273, 248, 174, 195, 200, 302, 94
+E = {
+    "left-plr": (RATTATA, [SPLASH, BOUNCE], LEFTOVERS, RATTATA, 40, [SEISMIC], [0, 1, 1], 700),
+    "ingrain-plr": (RATTATA, [INGRAIN, BOUNCE], 0, RATTATA, 40, [SEISMIC], [0, 1, 1], 700),
+    "wish-plr": (RATTATA, [WISH, BOUNCE], 0, RATTATA, 40, [SEISMIC], [0, 1, 1], 700),
+    "fsight-plr": (RATTATA, [SPLASH, BOUNCE], 0, RATTATA, 50, [FSIGHT], [0, 0, 1], 700),
+    "speedboost-plr": (NINJASK, [SPLASH, BOUNCE], 0, RATTATA, 50, [SPLASH], [0, 1, 1], 700),
+    "curse-plr": (RATTATA, [SPLASH, BOUNCE], 0, GENGAR, 50, [CURSE], [0, 1, 1], 700),
+    "perish-plr": (RATTATA, [SPLASH, BOUNCE], 0, RATTATA, 50, [PERISH], [0, 1, 1], 700),
+}
+for k, (ps, pm, pit, fs, fl, fm, slots, wait) in E.items():
+    S[k] = (ps, pm, fs, fm, slots, wait, pit, 0, fl)
 for name in sys.argv[1:] or list(S):
-    ps, pm, fs, fm, slots, wait, pit, fit = S[name]
+    ps, pm, fs, fm, slots, wait, pit, fit, *fl = S[name]
     segs = [s for slot in slots for s in turn(slot, wait)]
     for scene in ("on", "off"):
         lab = json.loads(json.dumps(base_on))
         lab["profile"] = f"battle-scene-{scene}"
-        lab["overrides"]["parties"] = {"player": [mon(ps, pm, item=pit)] * 3, "opponent": [mon(fs, fm, item=fit)] * 3}
+        lab["overrides"]["parties"] = {"player": [mon(ps, pm, item=pit)] * 3, "opponent": [mon(fs, fm, level=fl[0] if fl else 50, item=fit)] * 3}
         lab["trace"]["segments"] = segs
         json.dump(lab, open(LAB / f"dgh2-{name}-{scene}.json", "w"), separators=(",", ":"))
     rng = subprocess.check_output([sys.executable, str(HERE.parent / "dgh1" / "rngat.py"), f"dgh2-{name}-on", "25"], cwd=HERE.parent.parent.parent).decode().strip()
