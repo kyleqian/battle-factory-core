@@ -216,6 +216,50 @@ function simulate(age: number, profile: RainDanceProfile): Readonly<{
   return { rng, births };
 }
 
+/**
+ * `rainDanceAtAge(age, profile).drops` for every age 0 .. rows - 1 in one pass: the same births loop as `simulate`, advanced
+ * one age at a time instead of replayed from age 0 for each age (the order carry reads every age of the window and nothing else).
+ */
+export function rainDanceDropsByAge(rows: number, profile: RainDanceProfile): readonly (readonly RainDanceDrop[])[] {
+  if (!Number.isInteger(rows) || rows < 1) throw new Error("Rain Dance age must be a nonnegative integer");
+  if (profile.unfadedPaletteBeforeLoad.length !== 512
+    || profile.fadedPaletteBeforeLoad.length !== 512
+    || profile.hardwarePaletteAtAge0.length !== 512
+    || profile.unfadedPaletteAfterLoad.length !== 512
+    || profile.fadedPaletteAfterLoad.length !== 512) {
+    throw new Error("Rain Dance palette profiles must contain 512 colors");
+  }
+  let rng = profile.animationRngAtAge0 >>> 0;
+  const births: DropBirth[] = [];
+  const byAge: RainDanceDrop[][] = [];
+  for (let age = 0; age < rows; age += 1) {
+    if (age > 0) {
+      rng = random2(rng);
+      if (isSpawnAge(age)) {
+        const occupied = new Set(profile.occupiedSpriteSlots);
+        for (const birth of births) {
+          if (dropAtAge(birth, age) !== null) occupied.add(birth.slot);
+        }
+        for (let task = 0; task < 2; task += 1) {
+          rng = random2(rng);
+          const x = (rng >>> 16) % 240;
+          rng = random2(rng);
+          const y = (rng >>> 16) % 80;
+          let slot = 0;
+          while (occupied.has(slot)) slot += 1;
+          occupied.add(slot);
+          births.push({ age, slot, x, y });
+        }
+      }
+    }
+    byAge.push(births.flatMap((birth) => {
+      const drop = dropAtAge(birth, age);
+      return drop === null ? [] : [drop];
+    }).sort((a, b) => a.slot - b.slot));
+  }
+  return byAge;
+}
+
 export function rainDanceBlendCoefficientAtAge(age: number): number {
   if (age < 8) return 0;
   if (age < 11) return 1;
