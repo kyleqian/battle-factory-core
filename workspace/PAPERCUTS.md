@@ -8,6 +8,27 @@ report `PAPERCUT: <what>, ~<minutes lost>` in their final message.
 Delete an entry when its underlying friction is fixed; git preserves its
 history.
 
+## Worker / supervisor friction, 2026-12-18 run
+
+- **The parity census pins quoted-string line numbers** (`EXPECTED_RECOVERED_STRING_SITES`, `tools/report/ability-item-parity-census.ts`): rhd5 and dcf3
+  both had to re-pin by hand after edits above a site. Hits: 3 (aif1, rhd5, dcf3). A content anchor instead of a line number would end it.
+- **Module mocks leaked across test files under `isolate: false`** (tst4 fixed rsp9 / rsp10 / rsp11 isolation tests): importer batches failed
+  "only under load" for three workers (lab1, dgh1, snd5; ~20 min each to rule out). Any new top-level `vi.mock` needs the `afterAll` undo; a lint
+  test that flags `vi.mock(` without `doUnmock` would catch it.
+- **Staged labs did not match the ROM's AI** (ais4 / lab1 / lab1b, fixed): the engine side ran AI mask 0 at every `challengeNum`, started from an
+  engine seed, and skipped the battle-start Intimidate / Trace record; ~60 tests had seeds tuned to that. Left: every new lab needs its ROM start in
+  `tools/compare/labRomStarts.json` by hand (`romAiDecision.py`, whose output path differs from `run-mgba-probe.py`'s; ~25 min, lab1b).
+- **Long calls get moved to the background by the harness** (typecheck ~4-5 min, importers with `--budget 480`, labCompare > 120 s, catcher re-runs
+  ~12 min; rhd5, snd3, snd5, snd6, dgh1, dgh2): briefs now say `--budget 330` and bounded polling.
+- **Lab tooling sharp edges:** `labCompare.sh` appends `-on` / `-off`, so a lab name with a scene suffix fails (snd3, snd6); a mechanicLab at challenge
+  >= 4 rejects low-challenge set ids and repeated items with the error only in the probe log (ais4); `rqa4Stage.py` accepts any species id (rqa6);
+  multi-turn labs diverge on turn-2 accuracy / status rolls without a ROM start (snd6); a "no draw" lab result can be a failed Protect roll (rhd5).
+- **dgh2's `scan.sh` writes `zz-*-scan.json` into the tracked `tools/compare/traces/`** and the compare scan crashes Node past the trace length (dgh2).
+- **No progress output from long helpers:** the round re-drive (485 s, rhd4), the rsp1 dump (~17 min a tree, rsp11).
+- **score9:** `score9.sh NAME off` is refused while `NAME on` runs (snd6); `segdiff` cannot list one run's windows and drops `SE_SELECT` (snd2).
+- **Disk:** free space fell 35 -> 20 GB by 22:15 (dcf3 3.6 GB, score9 8 GB, census copies); the supervisor deleted 519 pre-12-15 evidence dirs
+  (three-run rule, list in `sv-20261218/deleted-evidence-dirs.txt`).
+
 ## Worker / supervisor friction, 2026-12-17 run
 
 - **The host disk filled at ~20:00 on 2026-12-16 and killed the supervisor controller** (`OSError: [Errno 28]` in `run-claude-supervisor.py`), the
