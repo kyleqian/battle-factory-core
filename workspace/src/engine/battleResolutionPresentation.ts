@@ -4543,6 +4543,17 @@ function itemHealAfterEnd2PrintOffLead(events: readonly BattleKernelSemanticEven
   const lead = heldItemEffectAfterEnd2PrintLead(events, itemIndex);
   return lead === null ? null : lead + 1;
 }
+/**
+ * snd8 (ROM labs snd8-pl-q0-s1 / snd8-wl-q0-s1, Scene OFF; T2E s9629 / s9842, T2J s9724, T2M s5532, T2N s4715, T2S s372: the player's Leftovers after the foe's poison / burn tick faint, the foe first in the turn order):
+ * the end-turn `ItemHealHP_Ret` print right behind a `BattleScript_FaintAttacker` print (`tryfaintmon` returns into the end-turn loop, `end2`, no MoveEnd) is 44 rows after the faint print's `+0xc` SE, the
+ * restart lead 15 gave 51: lead 8. The tray after it keeps its own rows (ROM heal print -> SE 114 140 rows in both). Scene ON runs the same chain on `HELD_ITEM_EFFECT_AFTER_FAINT_ATTACKER_PRINT_LEAD_FRAMES`.
+ */
+export const HELD_ITEM_EFFECT_AFTER_FAINT_ATTACKER_PRINT_OFF_LEAD_FRAMES = 8;
+function heldItemEffectAfterFaintAttackerPrintOffLead(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
+  const previous = index > 0 ? events[index - 1]! : null;
+  return events[index]!.provenance?.sourceLabel === "BattleScript_ItemHealHP_Ret" && previous?.payload.kind === "message" && previous.provenance?.sourceLabel === "BattleScript_FaintAttacker"
+    ? HELD_ITEM_EFFECT_AFTER_FAINT_ATTACKER_PRINT_OFF_LEAD_FRAMES : null;
+}
 function heldItemEffectAfterItemHealOffLead(events: readonly BattleKernelSemanticEvent[], index: number): number | null {
   const previous = events[index - 1];
   if (previous?.payload.kind !== "hp-change") return null;
@@ -4617,7 +4628,7 @@ function heldItemEffectOffHoldFrames(
   const afterMessageLead = lead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES
     ? itemHealAfterMessageMoveEndOffLead(events, messageIndex) ?? itemHealAfterEnd2PrintOffLead(events, messageIndex) : null;
   const leadFrames = instruction.operands.map((operand) => WSH1_OFF_HOLD_LEAD[operand.expression]).find((value) => value !== undefined)
-    ?? (lead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES ? heldItemEffectAfterAsleepOffLead(events, messageIndex) ?? heldItemEffectAfterItemHealOffLead(events, messageIndex) ?? heldItemEffectAfterIntimidatePlayerHealOffLead(events, messageIndex) : null)
+    ?? (lead === HELD_ITEM_EFFECT_RESTART_LEAD_FRAMES ? heldItemEffectAfterAsleepOffLead(events, messageIndex) ?? heldItemEffectAfterFaintAttackerPrintOffLead(events, messageIndex) ?? heldItemEffectAfterItemHealOffLead(events, messageIndex) ?? heldItemEffectAfterIntimidatePlayerHealOffLead(events, messageIndex) : null)
     ?? afterMessageLead ?? lead;
   const effectMessageRows = lead === HELD_ITEM_EFFECT_CONTINUE_LEAD_FRAMES ? heldItemEffectMessageToMoveEndRows(events, messageIndex) : null;
   const afterResultDelta = afterMessageLead === null && itemHealAfterResultMessage(events, messageIndex, lead) ? HELD_ITEM_AFTER_MESSAGE_LEAD_DELTA : 0;
