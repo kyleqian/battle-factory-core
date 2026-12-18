@@ -12849,6 +12849,26 @@ export function lockedHandoffFoeAiChoiceDelta(
   }
   return Math.max(0, AI_CHOICE_LOCKED_TURN_ROWS_PER_DAMAGING_MOVE * damaging - AI_CHOICE_LOCKED_TURN_ROWS_OFFSET);
 }
+/**
+ * tbd10 (D4 "faithful timing"; ROM labs tbd10-{a4,t4,ap4}-s1 vs tbd10-{st,dr,growl}-s1, tools/integration/tbd10LagProbe.py): in a menu turn the foe's `ChooseMoveOrAction_Singles` also runs
+ * inside the turn start (`HandleTurnActionSelectionState`, exec flag bit 1), and every foe move with power above 1 adds an `AI_CalcDmg` + `TypeCalc` (`Cmd_if_can_faint`,
+ * battle_ai_script_commands.c:1743-1786). The ROM's turn-start window shows 6 / 6 / 7 / 8 / 9 CPU-load lag frames for 0 / 1 / 2 / 3 / 4 such moves, and the player's command menu
+ * opens after the foe's choice, so the whole next command sequence is that many frames later: 1 frame per such move beyond the first (the locked turn's 3n - 4 rows,
+ * `lockedHandoffFoeAiChoiceDelta`, is the same cost on the critical path with no menu). A locked foe runs no AI; challenge < 2 has no AI script (`aiScriptMask` 0).
+ */
+export function menuHandoffFoeAiChoiceDelta(
+  foe: Readonly<{ moves: readonly number[]; pp: readonly number[]; status2: number }> | undefined,
+  aiScriptMask: number,
+): number {
+  if (aiScriptMask === 0 || foe === undefined) return 0;
+  if ((foe.status2 & (BATTLE_SCRIPT_STATUS2_MASKS.STATUS2_MULTIPLETURNS | BATTLE_SCRIPT_STATUS2_MASKS.STATUS2_RECHARGE)) !== 0) return 0;
+  let damaging = 0;
+  for (let slot = 0; slot < 4; slot += 1) {
+    const move = foe.moves[slot] ?? 0;
+    if (move !== 0 && move !== MOVE_FOCUS_PUNCH && (foe.pp[slot] ?? 0) > 0 && resolveBattleScriptCurrentMovePower(move) > 1) damaging += 1;
+  }
+  return Math.max(0, damaging - 1);
+}
 function endsInWeatherDamage(previous: BattleResolutionSegment | undefined): boolean {
   let lastLabel: string | undefined;
   for (const event of previous?.events ?? []) lastLabel = event.provenance?.sourceLabel ?? lastLabel;
