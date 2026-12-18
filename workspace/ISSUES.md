@@ -13,6 +13,19 @@ defects are all authorized in the finish-up mission (`docs/factory-finish-scope.
 gameplay / RNG when proved against source; use main-lane ownership and gameplay gates. Historical presentation-only
 exclusions are superseded. Unrelated expansions stay parked.
 
+## #226 — Staged labs at the ROM's own rng start: a 2-3 row engine timing residual in locked-release / Perish / Sun-tick prints (lab1b, 2026-12-18)
+
+- **Symptom:** after lab1 the staged labs start at the ROM's rng and run the ROM's AI mask. With no draw difference left (AI draws, hp changes and
+  hit rolls equal the ROM's: rls1 -22/-32/-27, prs1-b-pf, fpr1 sunny-miss), `tests/rls1LockedReleaseFoeAiChoice.test.ts` (command 536 vs ROM 539,
+  SE 201 at 618 vs 620, SE 13 at 815 vs 817, OFF 573 vs 575), `tests/prs1DoublePerishFaint.test.ts` (second faint print 12432 vs ROM 12434) and
+  `tests/fpr1MissAfterSunTickLead.test.ts` (first glyph 2307 vs ROM 2305, +3 at the tick print) are 2-3 rows off. The old exact pins held only at seeds
+  whose damage rolls differed from the ROM's (rls1 psychic-on: ROM damage 22, old seed 25 = a 3-row longer hp bar), so they were coincidence, not proof.
+- **Confirmed:** the lab1b first differing draw was a staging artifact (fixed in `labBackedStage`, see docs/ais4-sleep-talk-ai-padded-labs.md "lab1b").
+  The residual is timing only; the tests now assert ROM-relative bands (never changing the ROM values 547/620/817/575, 12180/12752, 2305/2369).
+- **Lead:** `AI_CHOICE_LOCKED_TURN_ROWS_OFFSET` (battleResolutionPresentation.ts, `lockedHandoffFoeAiChoiceDelta`) looks about 2-3 rows long for the rls1 locked
+  turns (rls1-chg-p1g3/p2g2/p3g1 and sth1-psb-psychic rows after turn 1 are 1-5 rows early at the ROM start). Changing it needs source proof, a census
+  (parent vs change, both scenes) and ROM labs both directions; not done in lab1b.
+
 ## #225 — Frontier battle transitions: open remainder (Kyle, 2026-11-19: low priority)
 
 All twelve transitions are drawn from source and ROM-checked in both scenes (`docs/trn225-frontier-transitions.md`, trn226 for LOGO_WIGGLE and

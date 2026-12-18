@@ -30,6 +30,7 @@ import {
 import frontierMonsData from "../../src/data/gen/battle-frontier-mons.json" with { type: "json" };
 import naturesData from "../../src/data/gen/natures.json" with { type: "json" };
 import { readFileSync } from "node:fs";
+import { recordBattleScriptAbilityReveal } from "../../src/engine/battleScriptAiReveal.ts";
 import { mvs1Carrier, mvs1OtherLastMove, mvs1OtherSide, mvs1SharedMove, mvs1WeatherSetter } from "../integration/mvs1OtherSide.ts";
 import type { PartySelectLabParty } from "../../src/engine/partySelect.ts";
 import { buildLabMon, type LabMon } from "./labMon.ts";
@@ -2968,7 +2969,31 @@ export function labBackedStage(scenario: string, state: EngineState, rngSeed?: n
       config: Object.freeze({ ...staged.factoryRoundBattleOrchestrator.config, stagedAiScriptChallengeNum: challengeNum }),
     }),
   };
-  return trainerId === undefined ? withChallenge : withOpponentTrainerId(withChallenge, trainerId);
+  const named = trainerId === undefined ? withChallenge : withOpponentTrainerId(withChallenge, trainerId);
+  return withBattleStartAbilityRecord(named);
+}
+
+// lab1b: the stage skips the real battle start, whose Intimidate / Trace dispatches record the ability onto battler 0 (battle_main.c:3880/3882, battle_util.c:3194-3195; factoryBattleStart.ts), so the ROM's AI never guesses battler 0's ability (Cmd_get_ability only draws while the history is empty).
+function withBattleStartAbilityRecord(staged: EngineState): EngineState {
+  const o = staged.factoryRoundBattleOrchestrator;
+  if (o === null || o.battle === null) return staged;
+  const rules = o.battle.rules.rulesContext;
+  let recorded = 0;
+  for (const battler of [0, 1] as const) if (rules.battlers[battler].ability === 22) recorded = 22;
+  for (const battler of [0, 1] as const) {
+    if (rules.battlers[battler].ability !== 36) continue;
+    const copied = rules.battlers[battler === 0 ? 1 : 0].ability;
+    if (copied !== 0 && rules.battlers[battler === 0 ? 1 : 0].hp !== 0) recorded = copied;
+  }
+  if (recorded === 0) return staged;
+  const next = recordBattleScriptAbilityReveal(rules, 0, recorded);
+  return {
+    ...staged,
+    factoryRoundBattleOrchestrator: Object.freeze({
+      ...o,
+      battle: Object.freeze({ ...o.battle, rules: Object.freeze({ ...o.battle.rules, rulesContext: next }) }),
+    }),
+  };
 }
 
 /** The staged orchestrator draws its own opponent; naming the lab's (ROM) trainer keeps the class / name text (and so the print lengths) the ROM's. labBackedStage does it only for `romTrainer` (b4mEngine): the hand-written stages cln11 pins equivalent to it keep the drawn opponent. */

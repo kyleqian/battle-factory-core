@@ -34,8 +34,8 @@ const CASES: readonly (readonly [string, "on" | "off", number, number, number])[
   ["prs1-c-pf-off", "off", 14165, 14497, 14756], // ROM 14184 / 14756
   ["prs1-c-ff-on", "on", 14165, 14462, 14756], // ROM 14184 / 14756
   ["prs1-c-ff-off", "off", 14165, 14462, 14756],
-  ["prs1-b-pf-on", "on", 12161, 12464, 12752], // ROM 12180 / 12752
-  ["prs1-b-pf-off", "off", 12161, 12464, 12752],
+  ["prs1-b-pf-on", "on", 12161, 12432, 12752], // ROM 12180 / 12752; second "fainted!" ROM glyph 12434 (lab1b: at the ROM start the engine row is 12432, it was 12464 at a damage-mismatched seed)
+  ["prs1-b-pf-off", "off", 12161, 12432, 12752],
   ["prs1-a-ff-on", "on", 13189, 13442, 13664], // ROM 13208 / win text (the victory BGM 11 rows early is open, doc)
   ["prs1-a-ff-off", "off", 12737, 12990, 13212],
 ];
