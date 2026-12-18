@@ -273,7 +273,7 @@ export function emitMoveAnimSounds(after: BattleResolutionPresentationState | nu
     }
   }
   emitOpsAt(ops, context, scriptRow);
-  if (scriptRow === 0) scheduleMoveAnimationTail(ops, context, lastAge - FIRST_COMMAND_AGE - soundLag + scriptRow - genericRow);
+  if (scriptRow === 0) scheduleMoveAnimationTail(ops, context, Math.max(lastAge, source.presentedLastAge) - FIRST_COMMAND_AGE - soundLag + scriptRow - genericRow);
   emitCryTaskRows(request.moveId, source.attackerSpecies, context.attackerSide, scriptRow, frontierBrain);
 }
 
