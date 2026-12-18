@@ -310,16 +310,16 @@ Rule. The release turn is a locked turn (`BattleScript_TwoTurnMovesSecondTurn`, 
 `lockedTurnPrintLead` (`battleResolutionPresentation.ts`, the Scene ON branch next to the Scene OFF one) now returns a `move-animation` `timingPause` lead of `minimumFrames: u` for a foe-first Solar Beam release, guarded by `u <= USED_MOVE_LEAD_MAX_U` and `endsInChargeTurnPrint(previous)` (the previous segment ends in the charge-turn print; without the guard `snd5-sw` got worse).
 Scene OFF is unchanged by construction (the branch is `!sceneOff`) and measured identical (11 labs).
 
-Labs (`tools/battle-lab/snd5_gen.py`; `snd5-*-s1`; the foe is a slower or faster mon so that it moves first), Scene ON, SE mass / PRINTS mass before -> after:
+Labs (`tools/battle-lab/snd5_gen.py`; `snd5-*-s1`: player Venusaur [Solar Beam], foe lead Ninetales (faster, so it moves first) with a no-damage move; the controls use a slower Snorlax), Scene ON, SE mass / PRINTS mass before -> after:
 
 | lab | shape | SE mass | PRINTS mass |
 |---|---|---|---|
-| snd5-ss-s1 | foe-first, status move | 11 -> 1 | 11 -> 3 |
-| snd5-st-s1 | foe-first, Tackle-class | 4 -> 2 | 6 -> 4 |
-| snd5-sg-s1 | foe-first, long foe body | 19 -> 1 | 23 -> 1 |
-| snd5-sm-s1 | foe-first, multi-SE foe body | 37 -> 1 | 15 -> 3 |
-| snd5-sw-s1 | guard case (previous segment is not the charge print) | 7 -> 7 | 12 -> 12 |
-| snd5-cw-s1, snd5-cs-s1 | controls (player first) | 9 -> 9, 26 -> 26 | 28 -> 28, 18 -> 18 |
+| snd5-ss-s1 | foe-first Splash | 11 -> 1 | 11 -> 3 |
+| snd5-st-s1 | foe-first Thunder Wave | 4 -> 2 | 6 -> 4 |
+| snd5-sg-s1 | foe-first Growl | 19 -> 1 | 23 -> 1 |
+| snd5-sm-s1 | foe-first Double Team | 37 -> 1 | 15 -> 3 |
+| snd5-sw-s1 | foe-first Will-O-Wisp (unchanged; this lab got worse before the `endsInChargeTurnPrint` guard) | 7 -> 7 | 12 -> 12 |
+| snd5-cw-s1, snd5-cs-s1 | controls (slow foe, player first: Will-O-Wisp / Splash) | 9 -> 9, 26 -> 26 | 28 -> 28, 18 -> 18 |
 
 The existing Solar Beam release labs (chg2 player / opponent, ttf1 slowfoe, tbd2, bht1, chg3, ...) have identical summaries with and without the rule. After the rule SE 201 / 12 are within -1 / 0 of the ROM.
 `tests/snd5SolarBeamReleaseFoeFirst.test.ts` pins ss / sg / sm / st and the cw / cs control (SE 201 stays at 914 / 596); it fails (4 tests) without the rule.
@@ -342,7 +342,7 @@ Labs, Scene ON SE mass before -> after:
 All four body SEs (202 / 239 / 228 / 102) are exact in the four Aromatherapy labs; the remaining mass is the later Seismic Toss (+2), which is out of scope. `tests/snd5SolarBeamReleaseFoeFirst.test.ts` pins them (aud261 player 62 / 259 / 353 / 425, opponent 66 / 259 / 353 / 425, mechanic lab 76 / 273 / 367 / 439, Heal Bell 195 at 92 / 127 / 162, 228 at 200, 102 at 275); `tests/aud261MoveAnimSounds.test.ts` and `tests/helpers/iu120Rows.ts` (S_LEAD_RULE_IDS) follow the new table.
 
 Not fixed (named residual): Refresh (`battle_anim_scripts.s:8472`, same StatusClearedEffect) stays at SE mass 10 -> 10. Its body is +6 late because no body lead is presented: `commandsPresentedSinceUsedPrint` returns null when a non-`stat` command (the `status` command) sits between the used print and the body. Fixing it needs that count to learn the `status` command; the lag must then be added to Refresh in the same step.
-Not attempted: the Dig / Razor Wind / Skull Bash labs from `snd5_gen.py` (`snd5-d*`, `snd5-r*`, `snd5-k*`) are committed as measurement only; Protect / Endure release labs were RNG-coupled in turn 2 and were deleted.
+Not attempted: the Dig / Razor Wind / Skull Bash labs from `snd5_gen.py` (`snd5-d*`, `snd5-r*`, `snd5-k*`, `snd5-sh` / `snd5-sl`) are committed as measurement only; Protect / Endure release labs were RNG-coupled in turn 2 and were deleted.
 
 ### Corpus
 
