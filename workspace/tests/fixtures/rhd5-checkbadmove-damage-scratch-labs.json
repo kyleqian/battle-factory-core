@@ -1,0 +1,68 @@
+{
+  "schema": "rhd5-checkbadmove-damage-scratch-labs-v1",
+  "note": "ROM receipts (oracle mechanicLab, battle-scene-off, challengeNum 2 => Factory AI mask 1, seed 12, level 50). Hitmonchan (KING'S ROCK, Keen Eye) leads the AI side; the player lead has a Future Sight pending that lands before turn 3, leaving a stale target damage flag on Hitmonchan. Hitmonchan's turn-3 Detect (priority +3) acts first, so gBattleMoveDamage still holds the AI scripts' last write when ITEMEFFECT_KINGSROCK_SHELLBELL checks it (battle_util.c:3769). `romDamageAtDetect` is gBattleMoveDamage during that Detect; `kingsRockRandomDraw` is whether ItemBattleEffects+0x1249 called Random() in the action (tools/probe/attribute-factory-ai-random-callers.py, window 1650..1900).",
+  "attacker": {
+    "species": 107,
+    "types": ["TYPE_FIGHTING", "TYPE_FIGHTING"],
+    "ability": 51,
+    "hp": 108,
+    "maxHP": 125,
+    "level": 50,
+    "attack": 125,
+    "defense": 99,
+    "speed": 81,
+    "spAttack": 55,
+    "spDefense": 130,
+    "item": 187
+  },
+  "labs": [
+    {
+      "id": "tw-ditto-c2",
+      "moves": [197, 197, 197, 86],
+      "target": { "species": 132, "types": ["TYPE_NORMAL", "TYPE_NORMAL"], "ability": 7, "attack": 74, "defense": 68, "speed": 68, "spAttack": 61, "spDefense": 68, "hp": 123, "maxHP": 123 },
+      "writer": "probe",
+      "romDamageAtDetect": 40,
+      "kingsRockRandomDraw": true,
+      "randCountAfterDetect": 8956,
+      "windowDraws": ["Cmd_setprotectlike+0x59", "ItemBattleEffects+0x1249"],
+      "finalRandCount": 8969,
+      "finalRngValue": "0x56f56ecf"
+    },
+    {
+      "id": "up-exploud-c2",
+      "moves": [197, 197, 197, 253],
+      "target": { "species": 372, "types": ["TYPE_NORMAL", "TYPE_NORMAL"], "ability": 43, "attack": 122, "defense": 83, "speed": 88, "spAttack": 99, "spDefense": 83, "hp": 179, "maxHP": 179 },
+      "writer": "raw",
+      "romDamageAtDetect": 35,
+      "kingsRockRandomDraw": true,
+      "randCountAfterDetect": 8956,
+      "windowDraws": ["Cmd_setprotectlike+0x59", "ItemBattleEffects+0x1249"],
+      "finalRandCount": 8969,
+      "finalRngValue": "0x56f56ecf"
+    },
+    {
+      "id": "tw-sandshrew-c2",
+      "moves": [197, 197, 197, 86],
+      "target": { "species": 27, "types": ["TYPE_GROUND", "TYPE_GROUND"], "ability": 8, "attack": 104, "defense": 105, "speed": 60, "spAttack": 36, "spDefense": 50, "hp": 125, "maxHP": 125 },
+      "writer": "probe",
+      "romDamageAtDetect": 0,
+      "kingsRockRandomDraw": false,
+      "randCountAfterDetect": 8955,
+      "windowDraws": ["Cmd_setprotectlike+0x59"],
+      "finalRandCount": 8969,
+      "finalRngValue": "0x56f56ecf"
+    },
+    {
+      "id": "up-gengar-c2",
+      "moves": [197, 197, 197, 253],
+      "target": { "species": 94, "types": ["TYPE_GHOST", "TYPE_POISON"], "ability": 26, "attack": 93, "defense": 80, "speed": 130, "spAttack": 135, "spDefense": 95, "hp": 135, "maxHP": 135 },
+      "writer": "raw",
+      "romDamageAtDetect": 0,
+      "kingsRockRandomDraw": false,
+      "randCountAfterDetect": 8955,
+      "windowDraws": ["Cmd_setprotectlike+0x59"],
+      "finalRandCount": 8968,
+      "finalRngValue": "0x2b591e4c"
+    }
+  ]
+}

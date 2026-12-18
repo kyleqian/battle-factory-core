@@ -27,6 +27,7 @@ import {
   IGNORED_POWERFUL_MOVE_EFFECTS,
   MOVES_BY_ID,
   TYPE_EFFECTIVENESS,
+  type CheckBadMoveDamageWriter,
 } from "./factoryAiCheckBadMove.ts";
 import { advanceRngValue } from "./rng.ts";
 import type { BattleRngState } from "./battleDecisionBoundary.ts";
@@ -444,32 +445,37 @@ export function factoryAiFullMaskDamageScratch(input: Readonly<{
   return viability ?? tryToFaint;
 }
 
-/** `AI_CheckBadMove` handlers that run `if_type_effectiveness` (`data/battle_ai_scripts.s:106-206` dispatch to :224-:410 handlers). */
-const CHECK_BAD_MOVE_TYPE_PROBE_EFFECTS: ReadonlySet<string> = new Set([
-  "EFFECT_EXPLOSION", "EFFECT_DREAM_EATER", "EFFECT_OHKO", "EFFECT_PARALYZE", "EFFECT_SPIT_UP", "EFFECT_SWALLOW", "EFFECT_WILL_O_WISP",
-  "EFFECT_BIDE", "EFFECT_RAZOR_WIND", "EFFECT_SUPER_FANG", "EFFECT_RECHARGE", "EFFECT_LEVEL_DAMAGE", "EFFECT_PSYWAVE", "EFFECT_COUNTER",
-  "EFFECT_FLAIL", "EFFECT_RETURN", "EFFECT_PRESENT", "EFFECT_FRUSTRATION", "EFFECT_SONICBOOM", "EFFECT_MIRROR_COAT", "EFFECT_SKULL_BASH",
-  "EFFECT_FOCUS_PUNCH", "EFFECT_SUPERPOWER", "EFFECT_ENDEAVOR", "EFFECT_LOW_KICK",
-]);
-
 /**
- * True when `AI_CheckBadMove` (mask 1) cannot write `gBattleMoveDamage` for any considered slot: no move reaches the preamble's
- * `get_how_powerful_move_is` / `if_type_effectiveness` writers (power <= 1 or an ignored effect, and not Fissure / Horn Drill) and
- * none dispatches to a handler with a type probe. The switch precheck's scratch then survives to the action phase.
+ * What `AI_CheckBadMove` alone (mask 1: the scripts run one slot after another, `battle_ai_script_commands.c:405-415`) leaves in
+ * `gBattleMoveDamage` for the action phase; `null` when no considered slot wrote it (the switch precheck's value then survives).
+ * `writers[slot]` is the last command that wrote it in that slot's script (`CheckBadMoveDamageWriter`, recorded by the script port
+ * so ability-guess exits and handler gates are the ones the slot really took); the last slot with a writer wins. `raw` is the
+ * unscaled `AI_CalcDmg` + `TypeCalc` of the last slot with power > 1 and a non-ignored effect (any PP), `probe` the 40-based
+ * `if_type_effectiveness` probe of that slot's own move.
  */
-export function factoryAiCheckBadMoveWritesNothing(
-  moveset: readonly [number, number, number, number],
-  considered: readonly [boolean, boolean, boolean, boolean],
-): boolean {
-  const FISSURE = 90;
-  const HORN_DRILL = 32;
-  for (let slot = 0; slot < 4; slot += 1) {
-    if (!considered[slot]) continue;
-    const moveId = moveset[slot]!;
-    const move = MOVES_BY_ID.get(moveId);
-    if (!move || moveId === FISSURE || moveId === HORN_DRILL) return false;
-    if (move.power > 1 && !IGNORED_POWERFUL_MOVE_EFFECTS.has(move.effect)) return false;
-    if (CHECK_BAD_MOVE_TYPE_PROBE_EFFECTS.has(move.effect)) return false;
+export function factoryAiCheckBadMoveDamageScratch(input: Readonly<{
+  attacker: FactoryAiTryToFaintBattler;
+  target: FactoryAiTryToFaintTarget;
+  moveset: readonly [number, number, number, number];
+  writers: readonly (CheckBadMoveDamageWriter | null)[];
+}>): number | null {
+  const { attacker, target, moveset, writers } = input;
+  for (let slot = 3; slot >= 0; slot -= 1) {
+    const writer = writers[slot];
+    if (writer === null || writer === undefined || writer === "none") continue;
+    if (writer === "probe") {
+      const move = MOVES_BY_ID.get(moveset[slot]!);
+      if (!move) throw new Error(`factory-ai-try-to-faint: unknown move ${moveset[slot]}`);
+      return aiTypeEffectivenessProbeDamage(attacker.types, move.type, target);
+    }
+    let raw = 0;
+    for (let i = 0; i < 4; i += 1) {
+      const other = moveset[i] === 0 ? undefined : MOVES_BY_ID.get(moveset[i]!);
+      if (other !== undefined && other.power > 1 && !IGNORED_POWERFUL_MOVE_EFFECTS.has(other.effect)) {
+        raw = aiCalcDmgTypeCalc(attacker, target, moveset[i]!);
+      }
+    }
+    return raw;
   }
-  return true;
+  return null;
 }

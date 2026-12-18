@@ -28,6 +28,7 @@ import {
   AI_WEATHER_SANDSTORM,
   AI_WEATHER_SUN,
   type AiWeatherValue,
+  type CheckBadMoveDamageWriter,
   type FuncResultValue,
   type FactoryAiCheckBadMoveAttacker,
   type FactoryAiCheckBadMoveDraw,
@@ -759,6 +760,8 @@ export type FactoryAiScoredChoice = Readonly<{
   submission: BattleDecisionSubmission;
   rng: BattleRngState;
   trace: FactoryAiScoredTrace;
+  /** Per move slot, the last `gBattleMoveDamage` writer of `AI_CheckBadMove`'s script (`null`: slot not scripted). */
+  checkBadMoveDamageWriters: readonly (CheckBadMoveDamageWriter | null)[];
 }>;
 
 export type FactoryAiScoredTransition<
@@ -1113,6 +1116,7 @@ export function chooseFactoryAiScoredDecision(input: Readonly<{
     /** `moveConsidered != MOVE_NONE`: the scoring scripts run on this slot (see `movePp`). */
     considered: boolean;
     checkBadMoveDelta: number | null;
+    checkBadMoveDamageWriter: CheckBadMoveDamageWriter | null;
     tryToFaintDelta: number | null;
     checkViabilityDelta: number | null;
   };
@@ -1127,6 +1131,7 @@ export function chooseFactoryAiScoredDecision(input: Readonly<{
         ? legalBySlot.has(moveSlot)
         : view.moves[moveSlot] !== 0 && view.attacker.movePp[moveSlot] !== 0,
       checkBadMoveDelta: null,
+      checkBadMoveDamageWriter: null,
       tryToFaintDelta: null,
       checkViabilityDelta: null,
     });
@@ -1178,6 +1183,7 @@ export function chooseFactoryAiScoredDecision(input: Readonly<{
       draws.push(Object.freeze({ ...draw, phase: "check-bad-move" as const, moveSlot: slotAcc.moveSlot }));
     }
     slotAcc.checkBadMoveDelta = cbm.scoreDelta;
+    slotAcc.checkBadMoveDamageWriter = cbm.damageWriterAfter;
     cbmFuncResult = cbm.funcResultAfter;
   }
 
@@ -1402,7 +1408,12 @@ export function chooseFactoryAiScoredDecision(input: Readonly<{
       chosenDecision,
     }),
   });
-  return Object.freeze({ submission, rng, trace });
+  return Object.freeze({
+    submission,
+    rng,
+    trace,
+    checkBadMoveDamageWriters: Object.freeze(slotAccumulators.map((slotAcc) => slotAcc.checkBadMoveDamageWriter)),
+  });
 }
 
 /** Composition twin of `submitFactoryAiMaskZeroDecision`, for masks 1/7. */

@@ -190,6 +190,19 @@ export type FuncResultValue = AiWeatherValue | undefined;
 type FuncResultCell = { value: FuncResultValue };
 let activeFuncResult: FuncResultCell | null = null;
 
+/**
+ * Which command last wrote `gBattleMoveDamage` while one slot's `AI_CheckBadMove` ran (rhd5): `raw` is
+ * `get_how_powerful_move_is`'s `AI_CalcDmg` + `TypeCalc` of the last slot with power > 1 (battle_ai_script_commands.c:1198-1212),
+ * `probe` is `Cmd_if_type_effectiveness`'s 40-based `TypeCalc` probe of the considered move (:1515-1554).
+ */
+export type CheckBadMoveDamageWriter = "none" | "raw" | "probe";
+type DamageWriterCell = { value: CheckBadMoveDamageWriter };
+let activeDamageWriter: DamageWriterCell | null = null;
+
+function markDamageWriter(writer: CheckBadMoveDamageWriter): void {
+  if (activeDamageWriter !== null) activeDamageWriter.value = writer;
+}
+
 function writeFuncResultRaw(raw: number): void {
   if (activeFuncResult === null) return;
   activeFuncResult.value = raw >= 0 && raw <= 3 ? (raw as AiWeatherValue) : undefined;
@@ -749,6 +762,8 @@ export type FactoryAiCheckBadMoveResult =
     scoreDelta: number;
     /** `AI_THINKING_STRUCT->funcResult` when this slot's script ended (carry for the next slot / script). */
     funcResultAfter: FuncResultValue;
+    /** The last command of this slot's script that wrote `gBattleMoveDamage` (`none` when it wrote nothing). */
+    damageWriterAfter: CheckBadMoveDamageWriter;
   }>
   | Readonly<{
     kind: "unsupported-branch";
@@ -1340,13 +1355,19 @@ export function typeMultiplierTenths(attackingType: string, defendingTypes: read
  */
 export function runCheckBadMovePreamble(input: CheckBadMoveInput): FactoryAiCheckBadMoveResult {
   const cell: FuncResultCell = { value: input.funcResultCarry };
+  const damageCell: DamageWriterCell = { value: "none" };
   const outer = activeFuncResult;
+  const outerDamage = activeDamageWriter;
   activeFuncResult = cell;
+  activeDamageWriter = damageCell;
   try {
     const result = runCheckBadMovePreambleInner(input);
-    return result.kind === "scored" ? Object.freeze({ ...result, funcResultAfter: cell.value }) : result;
+    return result.kind === "scored"
+      ? Object.freeze({ ...result, funcResultAfter: cell.value, damageWriterAfter: damageCell.value })
+      : result;
   } finally {
     activeFuncResult = outer;
+    activeDamageWriter = outerDamage;
   }
 }
 
@@ -1363,7 +1384,7 @@ type CheckBadMoveInput = Readonly<{
   mostPowerfulFuncResult?: () => FuncResultValue;
 }>;
 
-type InnerScored = Omit<Extract<FactoryAiCheckBadMoveResult, { kind: "scored" }>, "funcResultAfter">;
+type InnerScored = Omit<Extract<FactoryAiCheckBadMoveResult, { kind: "scored" }>, "funcResultAfter" | "damageWriterAfter">;
 type InnerResult = InnerScored | Extract<FactoryAiCheckBadMoveResult, { kind: "unsupported-branch" }>;
 
 function runCheckBadMovePreambleInner(input: CheckBadMoveInput): InnerResult {
@@ -1398,7 +1419,9 @@ function runCheckBadMovePreambleInner(input: CheckBadMoveInput): InnerResult {
       // `AI_CheckBadMove:55` `get_how_powerful_move_is` ran before the x0 exit (OHKO moves skip it).
       const classified = input.mostPowerfulFuncResult?.();
       if (activeFuncResult !== null) activeFuncResult.value = classified;
+      markDamageWriter("raw");
     }
+    markDamageWriter("probe");
     if (aiEffectiveness === 0) {
       return Object.freeze({ kind: "scored", rng, draws: Object.freeze(draws), scoreDelta: -10 });
     }
@@ -1438,6 +1461,8 @@ function runCheckBadMovePreambleInner(input: CheckBadMoveInput): InnerResult {
     void negated;
   }
 
+  // AI_CheckBadMove_CheckSoundproof_ re-runs `get_how_powerful_move_is` (:60-61); only a move with power > 1 writes.
+  if (!isMovePowerOther && !isOhko) markDamageWriter("raw");
   // AI_CheckBadMove_CheckSoundproof_ / AI_CheckBadMove_CheckSoundproof
   const soundproofGuess = drawAbility(`${input.reasonPrefix}-soundproof`);
   if (soundproofGuess === "ABILITY_SOUNDPROOF" && SOUNDPROOF_MOVES.has(input.moveId)) {
@@ -2802,6 +2827,7 @@ function runCbmHighRiskForDamage(
   draws: readonly FactoryAiCheckBadMoveDraw[];
   scoreDelta: number;
 }> {
+  markDamageWriter("probe");
   const aiEffectiveness = computeAiEffectiveness(moveType, target.types, target.isForesighted ?? false);
   if (aiEffectiveness === 0) {
     return Object.freeze({ rng, draws: Object.freeze([]), scoreDelta: -10 });
@@ -2901,6 +2927,7 @@ function runCbmParalyze(
   draws: readonly FactoryAiCheckBadMoveDraw[];
   scoreDelta: number;
 }> {
+  markDamageWriter("probe");
   const aiEffectiveness = computeAiEffectiveness(moveType, target.types, target.isForesighted ?? false);
   if (aiEffectiveness === 0) {
     return Object.freeze({ rng, draws: Object.freeze([]), scoreDelta: -10 });
@@ -2975,6 +3002,7 @@ function runCbmOneHitKO(
   draws: readonly FactoryAiCheckBadMoveDraw[];
   scoreDelta: number;
 }> {
+  markDamageWriter("probe");
   if (computeAiEffectiveness(moveType, target.types, target.isForesighted ?? false) === 0) {
     return Object.freeze({ rng, draws: Object.freeze([]), scoreDelta: -10 });
   }
@@ -3079,6 +3107,7 @@ function runCbmWillOWisp(
 }> {
   const ability = nextGetAbilityDraw(rng, ordinal, `${reason}-ability`, target);
   const aiEffectiveness = computeAiEffectiveness(moveType, target.types, target.isForesighted ?? false);
+  if (ability.ability !== ABILITY_WATER_VEIL && !(target.hasAnyStatus ?? false)) markDamageWriter("probe");
   const blocked = ability.ability === ABILITY_WATER_VEIL
     || (target.hasAnyStatus ?? false)
     || aiEffectiveness === 0
@@ -3193,6 +3222,7 @@ function runCbmExplosion(
   draws: readonly FactoryAiCheckBadMoveDraw[];
   scoreDelta: number;
 }> {
+  markDamageWriter("probe");
   if (computeAiEffectiveness(moveType, target.types, target.isForesighted ?? false) === 0) {
     return Object.freeze({ rng, draws: Object.freeze([]), scoreDelta: -10 });
   }
@@ -3258,6 +3288,7 @@ function runCbmDreamEater(
   if (!(target.isAsleep ?? false)) {
     return -8;
   }
+  markDamageWriter("probe");
   return computeAiEffectiveness(moveType, target.types, target.isForesighted ?? false) === 0 ? -10 : 0;
 }
 
@@ -3744,6 +3775,7 @@ function runCbmSpitUpAndSwallow(
   target: FactoryAiCheckBadMoveTarget,
   attackerStockpileCount: number,
 ): number {
+  markDamageWriter("probe");
   if (computeAiEffectiveness(moveType, target.types, target.isForesighted ?? false) === 0) {
     return -10;
   }

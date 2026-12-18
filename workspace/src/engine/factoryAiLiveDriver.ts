@@ -86,7 +86,7 @@ import {
 } from "./factoryAiSwitchPolicy.ts";
 import { battlerMoveSelectionIsForced } from "./factoryBattleScriptFullTurnDecision.ts";
 import {
-  factoryAiCheckBadMoveWritesNothing,
+  factoryAiCheckBadMoveDamageScratch,
   factoryAiFullMaskDamageScratch,
   factoryAiLastCalcMovePower,
   type FactoryAiTryToFaintBattler,
@@ -822,8 +822,13 @@ export function submitLiveFactoryAiDecision<
       simulatedRng: simulatedRngFromDraws(policyResult.trace.draws),
       considered: consideredSlots,
     })
-    : mask === 1 && factoryAiCheckBadMoveWritesNothing(view.moves, consideredSlots)
-      ? switchPolicy.battleMoveDamage
+    : mask === 1 && "checkBadMoveDamageWriters" in policyResult
+      ? factoryAiCheckBadMoveDamageScratch({
+        attacker: view.attacker as FactoryAiTryToFaintBattler,
+        target: view.target as FactoryAiTryToFaintTarget,
+        moveset: view.moves,
+        writers: policyResult.checkBadMoveDamageWriters,
+      })
       : null;
   const decisionState = withSwitchPrecheckDamageScratch(
     ruleR === null
@@ -835,7 +840,7 @@ export function submitLiveFactoryAiDecision<
           rulesContext: Object.freeze({ ...state.rules.rulesContext, battleMovePower: ruleR }),
         }),
       }) as typeof state),
-    mask === 1 ? scriptsDamage ?? state.rules.rulesContext.battleMoveDamage : scriptsDamage ?? switchPolicy.battleMoveDamage,
+    scriptsDamage ?? switchPolicy.battleMoveDamage,
   );
   const transition = submitBattleDecision(
     decisionState,
