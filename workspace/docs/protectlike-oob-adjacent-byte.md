@@ -68,3 +68,8 @@ for a in (0x0831c3d8, 0x0831c3e0):
     print(hex(a), d[o:o+2].hex(), int.from_bytes(d[o:o+2],'little'))
 EOF
 ```
+
+## Addendum (dcf3 D3): indices past 4
+
+The engine now carries all 256 u16s read from the ROM at `0x0831c3d8` and wraps `protectUses` as the u8 it is
+(`docs/dcf3-dca4-differs.md`), so a 6th..256th consecutive use reads the real bytes (5 -> 165, 6 -> 166, 7 -> 102, 8 -> 65534, ...).

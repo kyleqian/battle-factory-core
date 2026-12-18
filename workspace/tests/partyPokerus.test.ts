@@ -108,6 +108,21 @@ describe("dcf3 D1: battle-exit Pokerus roll", () => {
     expect(pokerusByteForDraw(0x0b)).toBe(0xb4);
   });
 
+  // ROM: tools/probe/dcf3-pokerus-exit-rom.py on lbra-forfeit-off (Scene OFF), gRngValue poked before the age-43 exit frame (frame 291),
+  // rental bytes of gPlayerParty[0..2] read back after it (docs/dcf3-pokerus-exit.md; evidence .integration/evidence/dcf3/pokerus).
+  it.each([
+    ["trigger 0x4000, slot 0", 955206918, 4, 317650250, [18, 0, 0]],
+    ["trigger 0x8000, slot draw 3..5 rejected once", 1449337808, 5, 2076465943, [35, 0, 0]],
+    ["trigger 0xc000, strain draw with low bits 0 redrawn", 1363857764, 5, 1943951195, [0, 0, 18]],
+    ["trigger 0x4000, then spread 1/3", 665401451, 4, 2473374207, [0, 52, 52]],
+    ["no trigger", 4105789857, 2, 2552520819, [0, 0, 0]],
+  ] as const)("matches the ROM exit frame: %s", (_name, start, romDraws, romRng, romBytes) => {
+    const exit = battleExitPokerusRoll(start);
+    expect(exit.draws).toBe(romDraws);
+    expect(exit.rngValue).toBe(romRng);
+    expect(exit.bytes.slice(0, 3)).toEqual(romBytes);
+  });
+
   it("a swap clears the replaced slot's byte", () => {
     expect(clearPartyPokerusSlot([0x12, 0x34, 0x56, 0, 0, 0], 1)).toEqual([0x12, 0, 0x56, 0, 0, 0]);
     expect(clearPartyPokerusSlot(undefined, 2)).toEqual(PARTY_POKERUS_NONE);
