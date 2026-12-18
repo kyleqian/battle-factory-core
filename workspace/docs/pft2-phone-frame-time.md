@@ -609,3 +609,77 @@ Tested code: commit `c09de9abb`, tree `e1c5eee4a4eab7cfa3ba516ac54cf4a992bf5498`
 - `docs/esp1-engine-split.md` still lists the roots and importers without the new module (not edited here).
 
 Raw runs: `.integration/evidence/rsp10/` (`ft/` frame-time JSONs, `lib/`, `importers/`, `dump/`, `census-*.txt`; not committed).
+
+## rsp11: DOUBLESLAP's first-use hitch was real work (the rain-drop order carry), and the idle scratch battle plays kernel turns
+
+### Decision
+
+Done, outcome- and presentation-neutral (base `d5c21f662`). Two changes:
+
+1. DOUBLESLAP's 149 ms first use (and SILVER WIND's 130-190 ms second spike, same cause) was not cold code. The sprite-order carry of a words-unit move (`liveWordsUnitPostFree` -> `carryDrops` in `src/engine/liveMoveAnimation.ts`) rebuilt the Rain Dance / General_Rain drops by re-simulating the whole weather from age 0 for every age (`rainDanceAtAge(age)`: 187 rows for the Rain Dance window, 94 for General_Rain), O(rows^2) with a RNG chain, an occupancy set and a slot search per step. `src/animation/rainDance.ts` now has `rainDanceDropsByAge(rows, profile)` and `generalRainDropsByAge(rows, draws, occupiedSpriteSlots)`: one incremental pass that returns the drops of every age; the carry reads `dropsByAge[age]`. `simulate` / `rainDanceAtAge` / `generalRainDropsAtAge` are untouched and are the reference the new functions are tested against.
+2. The rsp9 idle scratch battle (`src/engine/battleResolutionWarmUp.ts`) now plays `KERNEL_TURN_STEPS = 14` more turns, one per `setTimeout` task like the existing steps: the first available `use-move`, or the first legal switch when the boundary is a forced switch, through `submitFactoryRoundPlayerDecision` on the scratch round. It reaches faint, forced switch and end-turn tails (first forced switch at turn 11) before the first real turn. Same isolation as rsp9 (no sound collector, no containment / draw record; it stops when the real battle needs the data).
+
+### What cost the time (CPU profile, built lib, seed 1, Scene ON, x4)
+
+`.integration/evidence/rsp11/prof/` (`on1.cpuprofile`, grouped per task): the 204.5 ms task of the rain move is 187.5 ms in `carryDrops` <- `liveWordsUnitPostFree`, and 173 ms of that is `rainDanceAtAge` (153 ms + 20 ms in the nested frames); the render proper of the move is the remainder. The same `rainDanceAtAge` re-simulation sat behind both the DOUBLESLAP first use and SILVER WIND's spike; neither is warmed by a render job because the work is real, so rsp10 saw no gain (its isolated render of DOUBLESLAP ran 5.5 ms warm). After the change the carry is the 64-slot sort per age (`sortGbaSpriteOrder`, ~280 ages): ~40-50 ms, not touched here.
+
+The `cmd:message` ticks (first message of a battle: 100-150 ms at x4) profile as `beginCommandResolution` 144 ms (`createBattleResolutionPresentation` 93 ms, `submitLiveFactoryAiDecision` 39 ms) and `submitFactoryRoundPlayerDecision` 192 ms with 124 ms in `runMoveAction`: the kernel's first faint / forced-switch / end-turn code, cold. The rsp9 chain only ran two turns, so the longer scratch battle warms what the first real turns still ran cold.
+
+### Frame time (built lib, seeds 1,2,3,4,7,8, 4500 frames, x4, 2 runs each, back to back, before = `d5c21f662` build, after = tree of `6f50b29a4` (src identical to the final tree); median over runs)
+
+Machine load, 1-minute average at the start of each invocation (`uptime`, up 65 days; the machine was shared and busy): before run 1 2.81, after run 1 6.33, before run 2 6.94, after run 2 8.43, 9.0 during the extra single-seed runs below. Order: before1, after1, before2, after2.
+
+| Scene | | max frame (runs) | mean | over-budget total | frames over 16.7 ms (runs) | holds |
+|---|---|---|---|---|---|---|
+| ON | before | 169.6 (187.3, 151.8) | 4.31 | 1871 ms | 145, 94 | 100 |
+| ON | after | 135.1 (95.6, 174.5) | 4.07 | 1323 ms | 129, 94 | 212 |
+| OFF | before | 127.3 (122.9, 131.6) | 3.26 | 1312 ms | 93, 107 | 195 |
+| OFF | after | 95.5 (93.7, 97.3) | 3.25 | 1110 ms | 85, 103 | 187 |
+
+p50 / p95 / p99: ON 3.95 / 9.30 / 13.05 -> 3.75 / 8.90 / 13.00; OFF 3.00 / 7.35 / 11.35 -> 3.05 / 7.10 / 11.10. `cmd:message` over-budget time (sum of cost above 16.7 ms): ON 803 -> 508 ms, OFF 776 -> 643 ms; its max frame ON 151.7 -> 135.1, OFF 127.3 -> 95.5. Holds are noisy (100 to 212 in the same build between runs).
+
+The ON after run 2 max (174.5 ms) is the first `cmd:message` of seed 1 (frame 1507 of the pump), tick 150 ms; the same frame cost 96 ms in after run 1 and 122 / 147 ms in the two before runs. Five single-seed runs (seed 1, 2000 frames, alternating builds, load ~9) gave max 117.2 / 105.8 / 107.8 (after) and 115.1 / 124.4 (before): the frame is the same cold first-message tick in both builds and its spread under load is the spread between runs, so the worst ON frame is a wash (not claimed); the claim is the move spikes and the OFF max.
+
+First use of each move per seed (the first frame labelled `move:ID`, median of 2 runs, ms at x4; ON, 18 move-seed pairs; OFF has no move frames):
+
+| Move (seed) | before | after |
+|---|---|---|
+| DOUBLESLAP (1) | 168.9 | 58.8 |
+| ICY WIND (1) | 50.8 | 34.6 |
+| SWIFT (3) | 18.8 | 6.2 |
+| SILVER WIND (1) | 13.2 | 18.3 |
+| LIGHT SCREEN (3) | 11.1 | 12.8 |
+| RAIN DANCE (1) | 10.9 | 8.5 |
+| ROCK TOMB (2) | 10.0 | 9.5 |
+| BUBBLEBEAM (4) | 9.9 | 7.8 |
+
+Sum of the 18 first-use frames 358 -> 213 ms; over 33.4 ms among them 2 -> 2 (DOUBLESLAP 169 -> 59, ICY WIND 51 -> 35). Worst frame inside each move's state (the move's whole run of frames, runs 1 / 2): DOUBLESLAP (55 frames) 186.0, 151.8 -> 55.7, 61.8 ms; SILVER WIND (410 frames) 187.3, 131.7 -> 38.0, 34.5 ms, over-budget time 188, 147 -> 57, 30 ms; ICY WIND (299 frames) 60.7, 41.0 -> 34.9, 34.4 ms; RAIN DANCE unchanged (max 21.5 / 15.1 -> 15.2 / 16.0). SILVER WIND's first-use frame differs by noise (13 vs 18 ms): its spike was a later frame of the same move.
+
+### Proof
+
+Tested code: HEAD `270575d29` (commits `d8a9a4911`, `c3233d97b`, `6f50b29a4`, `270575d29`), tree `12482acb21c88874f43359d963a773a2857dad89`; `src/` is identical to `6f50b29a4`, which is what the frame-time and built-lib runs used. Docs-only commit after it.
+
+| Check | Result |
+|---|---|
+| `tests/rsp11RainDropsByAge.test.ts` (5 tests) | green: `rainDanceDropsByAge` equals `rainDanceAtAge` for 60 seeds x 5 occupancies x 187 ages, `generalRainDropsByAge` equals `generalRainDropsAtAge` for every spawn / draw set, a negative control sees a different seed, both throw the old errors (512-colour profile, "General_Rain spawn k needs 4 words") |
+| `tests/rsp11KernelTurnsIsolation.test.ts` (3 tests) | green: >= 15 `submitFactoryRoundPlayerDecision` calls, at least one `switch` and one `use-move`, no call into `screenSounds`, `soundEvents`, `presentationContainment`, `drawRecord` beyond `playSelectSe` / `emitSound` / `soundCollecting` / `containedPresentationErrorCount`, collector never active, error count unchanged, both scenes; steps past the planned ones run the battle out and then stop submitting. `tests/rsp9ResolutionWarmUp.test.ts`, `rsp9ResolutionWarmUpIsolation.test.ts`, `rsp10MoveRenderWarmUpIsolation.test.ts`, `ldt1DeferredData.test.ts` green |
+| `npm run compare:differential -- sendout s6-acceptance presentation-rng-playable-live-bodies-seeded-on --base d5c21f662 --summary` | PASS, 674 captures byte-identical (256 / 228 / 190) |
+| whole-process dump (the rsp1 / rsp10 `dump.ts` + `reads.ts`, `--set all`, 354 moves, base tree `d5c21f662` vs HEAD) | `cmp` identical (141,097 bytes each; 17 min each) |
+| census seeds 0..199, HEAD `270575d29` vs `.integration/validation/sv-20261218/census-m1/{on,off}-d5c21f662` (DONE; `rst197CensusDelta.py --digest --sound`, `lsd194Census.sh`, 2 jobs, split 4) | ON: flat events 200/200, segmentation 200/200, type-sequence changes 0, 63,877 commands identical, sound digest changed 0, byte-identical shards 2/2. OFF: same, 62,478 commands |
+| built lib of the final src (`libBattleSmoke` ON and OFF, `libFrameCheck` on:3:8000, off:4:8000, on:1:3000, `libLiveHold` on:1:150, off:2:150) | smoke 0 errors, 0 page problems, canvas lit (38400 px) both scenes; frame check 0 differing pixels, 0 errors in all 3; live hold 0 differing pixels, 0 errors, frames held while the chunks were held |
+| `npm run typecheck` | exit 0 |
+| importers of `src/animation/rainDance.ts`, `src/engine/liveMoveAnimation.ts`, `src/engine/battleResolutionWarmUp.ts` (`importers.sh run ... --budget 480`, 5 calls) | PASS: 815 files in 33 batches, 0 failed |
+| `npm run test:gate` | 361 files, 2,852 tests passed |
+| full `npm test`, `npm run build` | not run: the step forbids both (`build:lib` used for the frame-time and lib checks) |
+
+`docs/esp1-engine-split.md` now lists `engine/moveRenderWarmUp.ts` (rsp10) as a battle-code root.
+
+### Left out, and why
+
+- ICY WIND's tick side (~23 ms in the cold `emitTickSounds` / `emitBattleHitSounds` path of its first use; ICY WIND is still 35 ms) is untouched. A warm of the first thing that looked cold, `liveMoveUniversalRows` plus the Cmd_end SE-wait rows, was tried and reverted: no measurable gain (23.5 vs 23.4 ms tick). Warming the sound path itself needs the sound collector, which a warm-up must not touch (rsp10).
+- The first `cmd:message` of a battle still costs 95-175 ms at x4 (kernel + presentation projection, steady work after the longer scratch battle: 35-70 ms ticks), and its first draw is cold render code. The kernel-turn chain moved `cmd:message` over-budget time 803 -> 508 ms (ON) but not the worst frame reliably.
+- The remaining ~40-50 ms of DOUBLESLAP's first use is the 64-slot `sortGbaSpriteOrder` per age in the carry (~280 sorts). Not changed: a different sort or an incremental order would need its own equality proof against the GBA `SortSprites`.
+- The idle chain runs one scratch step per task; one step is up to ~26 ms at x4, so a frame can wait behind it (the same stall as rsp9). 14 more steps lengthen the chain, not any single task.
+- DOUBLESLAP's first-use frame (59 ms) is still over 33 ms and ICY WIND's 35 ms; the other 16 move first uses are under 20 ms.
+
+Raw runs: `.integration/evidence/rsp11/` (`ft/r1`, `ft/r2`, `ft/s1` frame-time JSONs, `prof/`, `lib/`, `importers/`, `dump/`, `census/`; not committed).
