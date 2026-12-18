@@ -13,6 +13,7 @@
       --span A:B limits the printed rows and the tally to rows whose ROM frame (ENG frame for engine-only rows) is in A..B; --rows adds the merged script / command timeline.
       DAMAGE line (pcf1; after PRINTS, not in SUMMARY): the per-hit hp deltas of ROM (hcr3mProbe hp0 / hp1 changes) and engine (b4mEngine hps) compared in order; the first difference is named
       (hit K, ROM / ENG delta) because a different damage roll makes every later print / SE row offset by the hp bar length difference. Same / count-differs lines are printed too.
+      AI-MASK line (ais4; before the table, only when b4mEngine.ts wrote `aiMask`): the lab's challengeNum gives the ROM foe a CheckBadMove / full AI mask but the engine lab stage runs mask 0, and the foe's lead has two or more different moves, so its move choice is not comparable.
       Print rows (kind "print", also tallied on a PRINTS line, not in SUMMARY; --no-prints hides both): the first glyph of every battle message. ROM = the frame sTextPrinters[0] (hcr3mProbe.py tp) goes
       inactive -> active, + 1 (the printstring row; the first glyph is drawn the next frame, hcr1b); ENG = the start frame of a `message` command + its `leadFrames` (pso1: the rows before its first glyph). Ordered minimum-|ENG - ROM| alignment, a skip costs 120."""
 import bisect
@@ -240,6 +241,8 @@ def main():
                         pt["extra"] += 1
                         out.append((ef, f"  print      ROM    -- ENG {ef:5d} extra    |  | {eng_at(ef)}"))
             prints_line = f"PRINTS {key}: exact {pt['exact']} / offset {pt['offset']} / missing {pt['missing']} / extra {pt['extra']}, mass {pmass} (first glyph: ROM {len(rp)} / ENG {len(ep)})"
+    if eng.get("aiMask"):
+        print(f"AI-MASK {key}: {eng['aiMask']}")
     print(f"== {key}  ROM {len(rom_snd)} / ENG {len(eng_snd)} sounds ({','.join(sorted(kinds))})" + ("" if len(rom_snd) == len(eng_snd) else "  COUNTS DIFFER") + f"   [kind id ROM ENG ENG-ROM | ROM script label exFlag A=gAnimScriptActive | ENG command @start -> next; print = first glyph of a battle message]")
     for _, text in sorted(out, key=lambda r: r[0]):
         print(text)

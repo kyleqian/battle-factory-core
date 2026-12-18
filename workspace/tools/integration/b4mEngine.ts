@@ -4,7 +4,7 @@
 //   node --experimental-strip-types --no-warnings tools/integration/b4mEngine.ts <lab-name-without-.json> <out.json> [--scene on|off]
 // Prefer tools/integration/labCompare.sh (ROM probe + this engine + the aligned table in one run). --scene runs a lab file in the other scene (profile override; hand-written APP_STAGES entries keep their own scene).
 // Output: { cmds: [frame, segment, command, type, battler, move, timing, age0][], se: [frame, id, pan][], sounds: [frame, kind, id, pan][] (se / cry / bgm / fanfare),
-//   noBody: [frame, moveId][] }. noBody = move-animation commands whose move has no live body adapter (liveMoveAnimationDurationCaseMissing: Tackle, Pound, Scratch, Splash ...):
+//   noBody: [frame, moveId][], aiMask?: string (ais4: a lab-backed stage whose ROM foe AI mask is not 0 and whose lead has two or more different moves) }. noBody = move-animation commands whose move has no live body adapter (liveMoveAnimationDurationCaseMissing: Tackle, Pound, Scratch, Splash ...):
 //   such a body has no sound clock, so the engine plays none of its body SEs in any scene or route (labCompare.py marks the ROM's matching SEs). hps: [frame, battler, from, to][] = every hp command (pcf1: labCompare.py compares the per-hit deltas with the ROM's).
 import { writeFileSync, readFileSync } from "node:fs";
 import { prepareB4mEngine } from "./b4mEngineRun.ts";
@@ -20,7 +20,7 @@ const wantFlinch = flags.includes("--want-flinch");
 // --want-text REGEX (sdn1): the run must also print a message line matching REGEX (a secondary stat drop: the ROM lab's roll is its own RNG, the engine's seed has to reproduce it too).
 const wantText = flags.indexOf("--want-text") >= 0 ? new RegExp(flags[flags.indexOf("--want-text") + 1]!) : undefined;
 const seedMax = flags.indexOf("--seeds") >= 0 ? Number(flags[flags.indexOf("--seeds") + 1]) : 63;
-const { hasAppStage, run } = prepareB4mEngine(arg, { scene: sceneFlag, romHps, wantText });
+const { hasAppStage, aiMaskNote, run } = prepareB4mEngine(arg, { scene: sceneFlag, romHps, wantText });
 
 // --all-seeds (tlp8): list every matching seed in 0..K (up to --limit, default 8) as "SEEDS a,b,c" so labCompare can pick the one whose prints / sounds also agree (a contact-ability proc, a status roll). A NOSEED line names the closest seed.
 const allSeeds = flags.includes("--all-seeds");
@@ -47,4 +47,4 @@ if (romHps !== undefined) {
   process.exit(0);
 }
 const r = run(process.env.ENGINE_RNG_SEED === undefined ? undefined : Number(process.env.ENGINE_RNG_SEED));
-writeFileSync(out, JSON.stringify({ cmds: r.cmds, se: r.se, sounds: r.sounds, noBody: r.noBody, hps: r.hps }));
+writeFileSync(out, JSON.stringify({ cmds: r.cmds, se: r.se, sounds: r.sounds, noBody: r.noBody, hps: r.hps, ...(aiMaskNote === null ? {} : { aiMask: aiMaskNote }) }));
