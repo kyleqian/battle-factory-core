@@ -48,8 +48,8 @@ describe("dgh3: a first-action charge turn's body starts on the ROM row (Scene O
       expect(production.boxFrames).toBe(1);
       expect(production.chargeGlyph).toBe(rom.chargeGlyph);
       expect(production.foeUsedGlyph).toBe(rom.foeUsedGlyph);
-      const held = handoffFrames(production.events, production.beforeRules.rulesContext ?? production.beforeRules, 0);
-      const none = handoffFrames(production.events, production.beforeRules.rulesContext ?? production.beforeRules, 1, 2);
+      const held = handoffFrames(production.events, production.beforeRules, 0);
+      const none = handoffFrames(production.events, production.beforeRules, 1, 2);
       expect(held - none).toBe(HOLD_ROWS[arm.charge]);
       expect(production.rows.find((row) => row.text !== "" && row.type === "message")?.lead).toBe(7);
     });
