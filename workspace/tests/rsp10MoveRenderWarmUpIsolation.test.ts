@@ -3,7 +3,7 @@
 // (soundEvents.ts), the contained-error log and degradation marks (presentationContainment.ts) and the draw record (drawRecord.ts). The jobs call none of them,
 // leave the session (its digest and its rendered frame) exactly as it was, and render into a framebuffer of their own.
 import { createHash } from "node:crypto";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
 const calls = vi.hoisted(() => ({}) as Record<string, number>);
 function spy(path: string) {
@@ -24,6 +24,15 @@ vi.mock("../src/engine/screenSounds.ts", spy("screenSounds"));
 vi.mock("../src/audio/soundEvents.ts", spy("soundEvents"));
 vi.mock("../src/engine/presentationContainment.ts", spy("containment"));
 vi.mock("../src/engine/drawRecord.ts", spy("drawRecord"));
+
+// isolate:false: the spies and the resetModules'd graphs outlive this file; later files in the same worker (sbm1, sac2, rsx1, rst1, rhp1...) must get the real modules.
+afterAll(() => {
+  vi.doUnmock("../src/engine/screenSounds.ts");
+  vi.doUnmock("../src/audio/soundEvents.ts");
+  vi.doUnmock("../src/engine/presentationContainment.ts");
+  vi.doUnmock("../src/engine/drawRecord.ts");
+  vi.resetModules();
+});
 
 describe("rsp10 idle move-render warm-up: module state it reaches", () => {
   afterEach(() => { for (const key of Object.keys(calls)) delete calls[key]; });
