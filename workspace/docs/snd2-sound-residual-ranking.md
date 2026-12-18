@@ -266,3 +266,36 @@ So the snd2 what-if (-1,524 for fixing the accept) is not obtainable at the acce
   A different gate (the send-in -> menu hand-off), not the faint `\p`.
 - Player faint: the next SE 5 (forced party menu / next gate) is 4 frames early in the engine on the q-train, in both scenes (pz-q0 462 / 458, ps / pv / lh the same); the o-train labs show 0.
 - Sandstorm end-turn faint, ON, o/q trains: the ROM shows no second SE 5 inside the 2600-frame window; OFF has the -4 / -17 pattern above.
+
+## snd4: the contact-ability status after the holder's faint starts 9 script rows after the dismissal, behind SE_FAINT (Static / Flame Body / Effect Spore join Poison Point)
+
+Rule (engine, Scene ON only; no rule, damage, RNG or event order changes). When the Static / Flame Body / Effect Spore holder faints from the contact hit, `tryfaintmon` returns through `BattleScript_FaintTarget` (`data/battle_scripts_1.s:2817`) into the move's MoveEnd, where `AbilityBattleEffects(ABILITYEFFECT_MOVE_END)` (`battle_util.c:2821`, ABILITY_STATIC; the Poison Point / Flame Body / Effect Spore cases sit next to it) queues `BattleScript_ApplySecondaryEffect` (`battle_scripts_1.s:4199`) -> `BattleScript_MoveEffectParalysis` (`:3905`; Burn / Sleep / Poison / Toxic alike) -> `statusanimation`.
+That is MoveEnd+0 / ApplySecondaryEffect+0 / MoveEffect*+0 / statusanimation: 9 script rows after the "fainted!" print is accepted, and `PlayerHandleStatusAnimation` / `OpponentHandleStatusAnimation` then hold on `IsBattleSEPlaying` (`battle_controller_player.c:2770`, soundTimer cap 30), so the first status SE lands at max(9, SE_FAINT + 53) (51 in the engine's row convention, `FAINT_POISON_SE_ROWS`).
+pft1 had this for Poison Point only (`FAINT_POISON_POINT_LEAD_ROWS = 9`, `heldItemFaintSeGate.ts`); the engine started Static's PRZ animation at the dismissal (9 rows early, 7..14 across the corpus with the gate) and the following replacement tray was then one press interval early.
+snd4 generalizes it: `FAINT_CONTACT_STATUS_SCRIPTS` (`battleResolutionPresentation.ts`, next to `FAINT_POISON_POINT_LEAD_ROWS`: MoveEffectPoison / Toxic / Paralysis / Burn / Sleep) selects the Scene ON `status` lead (`faintPoisonLead`) and the unfrozen timing the SE_FAINT gate rewrites (`faintPoison`); `heldItemFaintSeGate.ts` accepts PSN / PRZ / BRN / SLP.
+Scene OFF is unchanged by construction (no status-animation SE; the lead is gated on `HITMARKER_NO_ANIMATIONS == 0`) and measured identical (below).
+
+### Labs (`tools/battle-lab/snd4_gen.py`; 46 `snd4-*` labs; `snd4_sweep.py` searches the engine seed so the 30 % proc roll and the crits match the ROM's)
+
+Shapes: es = Electrode Static (o3 / q0 trains), nk / qf = Nidoking / Qwilfish Poison Point, mg = Magcargo Flame Body, pa = Parasect Effect Spore; sN = lab seed (s0 = no trigger = control).
+Before -> after, Scene ON, the lab's first status SE (engine - ROM rows) and the replacement tray (engine - ROM):
+
+| lab | SE mass | PRINTS mass | status SE | tray |
+|---|---|---|---|---|
+| es-o3-s1 (Static PRZ) | 283 -> 2 | 145 -> 2 | -9 -> 0 | -18 -> -1 |
+| es-q0-s1 (Static PRZ, q-train) | 161 -> 12 | 86 -> 7 | -9 -> 0 | -11 -> -1 |
+| mg-o3-s1 (Flame Body BRN) | 221 -> 189 | 129 -> 104 | -9 -> 0 | -8 -> +1 |
+| mg-o3-s6 (Flame Body BRN) | 221 -> 189 | 129 -> 104 | -9 -> 0 | -8 -> +1 |
+| es-o3-s0, s2..s5, ... (controls, no trigger) | unchanged | unchanged | - | unchanged |
+
+Totals over the 46 labs: Scene ON SE mass 9468 -> 9008 and PRINTS mass 3574 -> 3429; Scene OFF SE mass 19242 -> 19242 and PRINTS mass 17351 -> 17351 (0 of 46 labs changed).
+es-o3-s6 / es-o3-s11 (and pa-s7 / s8) are seed-mismatch noise: the engine's crit / proc differs from the ROM's at every engine seed 0..23, so their faint SE differs before the rule (excluded from the interpretation; they are the only labs whose mass rose, 1258 -> 1437 / 1349 -> 1204).
+Poison Point nk / qf were already exact before (pft1). Effect Spore (pa): no engine seed reproduced the ROM's proc, so there is no clean Effect Spore trigger lab; it takes the same code path as the others (MoveEffectPoison / Paralysis / Sleep are in the set) but is only covered by the shared rule, not by an exact lab.
+`tests/snd4FaintContactStatus.test.ts` pins `snd4-es-o3-s1` (engine PRZ status-animation command at frame 377 = ROM, 368 without the rule) and the s0 control (no status animation).
+
+### Corpus
+
+score9 (`snd4 both --tree <worktree> --base tbd9`, 46 cells, 0 missing / 0 extra everywhere): Scene OFF 0 mass change in all 23 corpora; Scene ON tuning total (T2P..T2C) 37,130 -> 36,814 (-316): T2F -145, T2D -60, T2C -60, T2G -23, T2L -10, T2N -9, T2I -9, all other corpora +-0; no cell worse.
+T2H held-out (score9 `snd4h`, base `final-t2h-dd2b5db87`, 0 missing / 0 extra): Scene ON mass 3,511 -> 3,452 (-59, the 9 / 9 ranking occurrences), Scene OFF 651 -> 651.
+Census 0..199 (`.integration/evidence/snd4/census`): flat events identical 200/200 and segmentation identical 200/200 in both scenes vs `census-m1/{on,off}-d5c21f662`; against the pre-snd4 master (`fff16c7e9`, same census) Scene ON changes 3 seeds' commands (2, 49, 53) and Scene OFF 0 (soundDigest changes 0 seeds OFF). The `d5c21f662` soundDigest differences (138 / 137 seeds) are the earlier master commits between it and `fff16c7e9`, not snd4.
+Gates: `tests/sa125StatusAnimationCommand.test.ts` reads the lead (+9 on the status command) and the dismissal-time gate as ROM rows; `tests/tbd8SpeedBoostAfterWeatherTick.test.ts` (tbd8-pu-dig-s1 on / off, "4 <= 2") fails identically on `fff16c7e9` (importers run: 39 of 40 batches pass; the failure is not snd4).
