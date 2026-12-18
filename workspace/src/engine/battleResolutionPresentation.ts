@@ -5003,7 +5003,7 @@ const LSE2_SOUND_CLOCK_LEADS: ReadonlyMap<number, number> = new Map([[73, 7], [3
  * for the others the lead would add frames. Held out (no presented tail): Growth 74, Recycle 278, 248, 244, 285, 144, 110. bwf1 added Fake Tears 313 (window 87 -> 84, idle lead row became the presented lead). ztl1 added Spikes 191, Foresight 193, Destiny Bond 194 and Feather Dance 297 (labs ztl1-*-player-on; Psych Up 244 is exact in its first-mover lab but 5 rows early as a second mover in T2 seed 7295, so it stays out).
  */
 const LEAD4_S_LEAD_MOVE_IDS: ReadonlySet<number> = new Set([
-  104, 182, 113, 240, 184, 108, 201, 204, 219, 266, 28, 241, 213, 97, 334, 230, 151, 133, 258, 14, 203, 197, 349, 254, 215, 107, 281, 180, 288, 195, 115, 103,
+  104, 182, 113, 240, 184, 108, 201, 204, 219, 266, 28, 241, 213, 97, 334, 230, 151, 133, 258, 14, 203, 197, 349, 254, 215, 312, 107, 281, 180, 288, 195, 115, 103,
   277, 178, 43, 39, 148, 106, 275, 112, 321, 259, 319, 271, 339, 294, 272, 50, 269, 116, 191, 193, 194, 297, 313, 244, 285, 45, 81, 134, 159, 96, 150, 293, 54, 160,
 ]);
 /**
@@ -12912,10 +12912,38 @@ function segmentRunsSkullBashStrike(segment: BattleResolutionSegment): boolean {
   return segment.events.some((event) => event.payload.kind === "message" && event.payload.messageId === "STRINGID_USEDMOVE"
     && event.payload.actionSnapshot?.attacker === 0 && event.payload.actionSnapshot.currentMove === MOVE_SKULL_BASH_ID);
 }
+/**
+ * snd5 (Scene ON; ROM labs snd5-{sw,sp,ss,st,sg,sh,sl,sm}-s1: Solar Beam's release turn after a faster foe's no-damage move): the foe's first used print of the locked release turn opens `u` rows after the engine's fixed
+ * turn-end handoff, u being the print's instruction execution (the same 6 + u the turn's first print has after a menu press: charge glyph -> the next turn's foe print is ROM 113 + u: Splash 115, Thunder Wave 115,
+ * Double Team 116, Harden 117, Growl / Leer 119 against the engine's 113 for every u). Razor Wind has the same start gap (-2 / -4 / -6) but a release body 5 rows long, so it is not covered here.
+ */
+function endsInChargeTurnPrint(previous: BattleResolutionSegment | undefined): boolean {
+  const events = previous?.events ?? [];
+  for (let index = events.length - 1; index >= 0; index -= 1) {
+    const event = events[index]!;
+    if (event.payload.kind === "message") return event.provenance?.sourceLabel === CHARGE_TURN_SCRIPT;
+  }
+  return false;
+}
+function segmentRunsSolarBeamRelease(segment: BattleResolutionSegment): boolean {
+  return segment.events.some((event) => event.payload.kind === "message" && event.payload.messageId === "STRINGID_USEDMOVE"
+    && event.payload.actionSnapshot?.attacker === 0 && event.payload.actionSnapshot.currentMove === MOVE_SOLAR_BEAM);
+}
 function lockedTurnPrintLead(segment: BattleResolutionSegment, previous?: BattleResolutionSegment): BattleResolutionPresentationCommand | null {
   const sceneOff = (segment.beforeRules.rulesContext.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0;
   const first = segment.events[0];
   if (first === undefined || first.payload.kind !== "message" || first.payload.messageId !== "STRINGID_USEDMOVE") return null;
+  if (!sceneOff && first.payload.actionSnapshot?.attacker === 1 && segmentRunsSolarBeamRelease(segment) && endsInChargeTurnPrint(previous)) {
+    const solarU = first.provenance?.instructionExecution;
+    if (solarU === undefined || solarU > USED_MOVE_LEAD_MAX_U) return null;
+    return Object.freeze({
+      type: "move-animation" as const,
+      timingPause: true as const,
+      eventSequence: first.sequence,
+      battler: 0 as const,
+      timing: Object.freeze({ minimumFrames: solarU }),
+    });
+  }
   if (!sceneOff && first.payload.actionSnapshot?.attacker === 1 && segmentRunsSkullBashStrike(segment)) {
     return Object.freeze({
       type: "move-animation" as const,

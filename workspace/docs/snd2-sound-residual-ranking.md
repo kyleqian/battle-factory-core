@@ -299,3 +299,54 @@ score9 (`snd4 both --tree <worktree> --base tbd9`, 46 cells, 0 missing / 0 extra
 T2H held-out (score9 `snd4h`, base `final-t2h-dd2b5db87`, 0 missing / 0 extra): Scene ON mass 3,511 -> 3,452 (-59, the 9 / 9 ranking occurrences), Scene OFF 651 -> 651.
 Census 0..199 (`.integration/evidence/snd4/census`): flat events identical 200/200 and segmentation identical 200/200 in both scenes vs `census-m1/{on,off}-d5c21f662`; against the pre-snd4 master (`fff16c7e9`, same census) Scene ON changes 3 seeds' commands (2, 49, 53) and Scene OFF 0 (soundDigest changes 0 seeds OFF). The `d5c21f662` soundDigest differences (138 / 137 seeds) are the earlier master commits between it and `fff16c7e9`, not snd4.
 Gates: `tests/sa125StatusAnimationCommand.test.ts` reads the lead (+9 on the status command) and the dismissal-time gate as ROM rows; `tests/tbd8SpeedBoostAfterWeatherTick.test.ts` (tbd8-pu-dig-s1 on / off, "4 <= 2") fails identically on `fff16c7e9` (importers run: 39 of 40 batches pass; the failure is not snd4).
+
+## snd5: Solar Beam's release turn after a foe-first move takes the foe's print lead u (Scene ON); Aromatherapy's body is an S-class lead plus the StatusClearedEffect load lag
+
+Presentation timing only (no battle-rule, damage, RNG or event-order change). Two leads, each with at least 3 labs plus a control.
+
+### Lead A: Solar Beam release turn, foe first (Scene ON)
+
+Rule. The release turn is a locked turn (`BattleScript_TwoTurnMovesSecondTurn`, `data/battle_scripts_1.s:785`; no action menu). When the foe moves first the ROM's glyph -> foe print interval is 113 + u, where u is the foe's first print's own `provenance.instructionExecution` (the same u the foe-first Scene OFF locked turns already add); the engine kept a constant 113 in Scene ON, so the foe's print, the foe's animation SEs and the Solar Beam strike (SE 201 / 12) all landed 3..7 rows early.
+`lockedTurnPrintLead` (`battleResolutionPresentation.ts`, the Scene ON branch next to the Scene OFF one) now returns a `move-animation` `timingPause` lead of `minimumFrames: u` for a foe-first Solar Beam release, guarded by `u <= USED_MOVE_LEAD_MAX_U` and `endsInChargeTurnPrint(previous)` (the previous segment ends in the charge-turn print; without the guard `snd5-sw` got worse).
+Scene OFF is unchanged by construction (the branch is `!sceneOff`) and measured identical (11 labs).
+
+Labs (`tools/battle-lab/snd5_gen.py`; `snd5-*-s1`: player Venusaur [Solar Beam], foe lead Ninetales (faster, so it moves first) with a no-damage move; the controls use a slower Snorlax), Scene ON, SE mass / PRINTS mass before -> after:
+
+| lab | shape | SE mass | PRINTS mass |
+|---|---|---|---|
+| snd5-ss-s1 | foe-first Splash | 11 -> 1 | 11 -> 3 |
+| snd5-st-s1 | foe-first Thunder Wave | 4 -> 2 | 6 -> 4 |
+| snd5-sg-s1 | foe-first Growl | 19 -> 1 | 23 -> 1 |
+| snd5-sm-s1 | foe-first Double Team | 37 -> 1 | 15 -> 3 |
+| snd5-sw-s1 | foe-first Will-O-Wisp (unchanged; this lab got worse before the `endsInChargeTurnPrint` guard) | 7 -> 7 | 12 -> 12 |
+| snd5-cw-s1, snd5-cs-s1 | controls (slow foe, player first: Will-O-Wisp / Splash) | 9 -> 9, 26 -> 26 | 28 -> 28, 18 -> 18 |
+
+The existing Solar Beam release labs (chg2 player / opponent, ttf1 slowfoe, tbd2, bht1, chg3, ...) have identical summaries with and without the rule. After the rule SE 201 / 12 are within -1 / 0 of the ROM.
+`tests/snd5SolarBeamReleaseFoeFirst.test.ts` pins ss / sg / sm / st and the cw / cs control (SE 201 stays at 914 / 596); it fails (4 tests) without the rule.
+
+### Lead B: Aromatherapy body (Scene ON)
+
+Rule. Aromatherapy's animation (`data/battle_anim_scripts.s:4137`) opens with `AnimTask_StatusClearedEffect` = `StartMonScrollingBgMask` (`battle_anim_utility_funcs.c:812-936`, destroyed at call 90). Its creating step decompresses a tilemap, image and palette, which costs 4 wall frames of load lag before the first following command; `tools/extract/extract-anim-sound-timing.ts` carries the lag as `STATUS_CLEARED_LOAD_LAG = 4` (next to the METALLIC_SHINE 4 / SCARY_FACE 6 / HEARTS_BACKGROUND 3 entries; the table `src/data/gen/anim-sound-timing.json` is regenerated, only move 312 changed: `[0:202, 197:239, 291:228, 363:102]` player / `[0:202, 193:239, 287:228, 359:102]` opponent).
+Aromatherapy (312) also joins the S-class body lead (`LEAD4_S_LEAD_MOVE_IDS`, `BODY_LEAD_RULE` "s-lead"): `bodyLeadFrames` = animation - (used + 1) - presentedSinceUsed = 6 - 3 - 0 = 3, which moves the first body SE +4 -> 0. The lag is restricted to `Move_AROMATHERAPY` on purpose: applying it to Refresh as well regressed Refresh (mass 10 -> 18).
+
+Labs, Scene ON SE mass before -> after:
+
+| lab | SE mass |
+|---|---|
+| aud261 aromatherapy player | 14 -> 6 |
+| aud261 aromatherapy opponent | 14 -> 6 |
+| mechanic-aromatherapy-player-vileplume-opponent-onix | 12 -> 4 |
+| prep11-audit-golem-prep5-aromatherapy-player | 12 -> 4 |
+| Heal Bell control (same shape, no StatusClearedEffect) | 0 -> 0 |
+
+All four body SEs (202 / 239 / 228 / 102) are exact in the four Aromatherapy labs; the remaining mass is the later Seismic Toss (+2), which is out of scope. `tests/snd5SolarBeamReleaseFoeFirst.test.ts` pins them (aud261 player 62 / 259 / 353 / 425, opponent 66 / 259 / 353 / 425, mechanic lab 76 / 273 / 367 / 439, Heal Bell 195 at 92 / 127 / 162, 228 at 200, 102 at 275); `tests/aud261MoveAnimSounds.test.ts` and `tests/helpers/iu120Rows.ts` (S_LEAD_RULE_IDS) follow the new table.
+
+Not fixed (named residual): Refresh (`battle_anim_scripts.s:8472`, same StatusClearedEffect) stays at SE mass 10 -> 10. Its body is +6 late because no body lead is presented: `commandsPresentedSinceUsedPrint` returns null when a non-`stat` command (the `status` command) sits between the used print and the body. Fixing it needs that count to learn the `status` command; the lag must then be added to Refresh in the same step.
+Not attempted: the Dig / Razor Wind / Skull Bash labs from `snd5_gen.py` (`snd5-d*`, `snd5-r*`, `snd5-k*`, `snd5-sh` / `snd5-sl`) are committed as measurement only; Protect / Endure release labs were RNG-coupled in turn 2 and were deleted.
+
+### Corpus
+
+score9 (`snd5 both --tree <worktree> --base snd4`, 46 cells, 0 missing / 0 extra everywhere): Scene OFF 0 mass change in all 23 corpora; Scene ON tuning total (T2P..T2C) 36,814 -> 36,674 (-140): T2N -44, T2M -36, T2F -18, T2G -16, T2E -16, T2L -8, T2C -2, all other corpora +-0 (T2, T2X..T2S, T2P, T2R, T2Q, T2O, T2J, T2I, T2D); no cell worse.
+T2H held-out (score9 `snd5h`, base `snd4h`, 0 missing / 0 extra): Scene ON mass 3,452 -> 3,452, Scene OFF 651 -> 651 (no T2H hit).
+Census 0..199 (`.integration/evidence/snd5/census`, parent `a01d73a79` vs `a676826d4`): flat events identical 200/200 and segmentation identical 200/200 in both scenes; Scene ON soundDigest changes 4 seeds (51, 73, 132, 144; 4 type-sequence changes = the added `timingPause` leads, commands 196 / 200 battles identical); Scene OFF soundDigest changes 0 seeds, 2/2 shards byte-identical.
+Gates: `npm run typecheck` green; `npm run test:gate` green; importers run on `battleResolutionPresentation.ts`, `extract-anim-sound-timing.ts` and the table: 39 of 40 batches pass. Batch 32 (`rst1RestThenChargeStrikeOn`, `rsx1AttackerFaintCry`, `rsx1HealBodySounds`, `sac2AsleepHeadSe`, `sbm1ClearMonBgTail`: 27 tests, "expected [] to deeply equal ...") fails identically on the parent `a01d73a79` when the 25 files run together and passes when the 5 files run alone, so it is test-order contamination inside the batch, not snd5.
