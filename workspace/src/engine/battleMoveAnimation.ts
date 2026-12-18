@@ -28,6 +28,12 @@ export interface BattleMoveAnimationRequest {
    * Move_RAIN_DANCE: its own blend and drops (rainDance.ts generalRainAtAge) from the general animation's recorded presentation words.
    */
   readonly generalRain?: true;
+  /**
+   * Presentation-only (dgh1, docs/dgh1-semi-invulnerable-end-turn.md): the body is a general-table animation (weather continues, Leech Seed drain,
+   * turn trap) launched by the end-turn script, not a battler's own MOVE_ANIMATION strike: its `attacker` is only the script's anchor, so a
+   * semi-invulnerable battler stays hidden through it (liveMoveHiddenSides).
+   */
+  readonly generalTable?: true;
 }
 
 const MOVE_WEATHER_BALL = 311;

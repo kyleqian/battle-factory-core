@@ -2088,8 +2088,8 @@ export function liveMoveHiddenSides(
   visibility: Readonly<{ player: Readonly<{ sprite: boolean }>; opponent: Readonly<{ sprite: boolean }> }> | undefined,
   request: BattleMoveAnimationRequest,
 ): LiveMoveHiddenSides {
-  const player = request.attacker !== 0 && visibility?.player.sprite === false;
-  const opponent = request.attacker !== 1 && visibility?.opponent.sprite === false;
+  const player = (request.attacker !== 0 || request.generalTable === true) && visibility?.player.sprite === false;
+  const opponent = (request.attacker !== 1 || request.generalTable === true) && visibility?.opponent.sprite === false;
   return player || opponent ? Object.freeze({ player, opponent }) : LIVE_MOVE_NO_HIDDEN_SIDES;
 }
 
