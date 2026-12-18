@@ -16,7 +16,7 @@ import {
   createFactoryRoundBattleOrchestrator,
 } from "../src/engine/factoryRoundBattleOrchestrator";
 import { liveMoveRandom2PlanContextAt } from "../src/engine/battleResolutionPresentationRender";
-import { STATUS_ANIMATION_ADDED_ROWS } from "../src/engine/battleResolutionPresentation";
+import { STATUS_ANIMATION_ADDED_ROWS, FAINT_CONTACT_STATUS_SCRIPTS, FAINT_POISON_POINT_LEAD_ROWS, endsAfterFaintPrint } from "../src/engine/battleResolutionPresentation";
 import { seg127StatusSeGateFromEvents } from "../src/engine/seg127StatusSeGate";
 import { prepareRulesStatusAnimation } from "../src/engine/battleScriptRulesContext";
 import { createPresentationRngSession } from "../src/engine/presentationRngHost";
@@ -119,7 +119,7 @@ const SCENE_ONLY_KINDS = new Set(["status-animation", "animation"]);
 const frames = (c: any) => (c.timing?.minimumFrames ?? 0) + (c.timing?.holdFrames ?? 0);
 const shape = (c: any) => `${c.type}:${c.type === "message" ? c.messageId ?? "" : ""}:${c.type === "move-animation" || c.type === "status" ? "" : frames(c)}`;
 const ANCHOR_TYPES = new Set(["status", "message", "hp", "stat", "status-icon"]);
-type Anchor = { animation: string; side: "player" | "opponent"; path: string; gateFlag: boolean; gate: number; length: number; on: number;
+type Anchor = { lead: number; animation: string; side: "player" | "opponent"; path: string; gateFlag: boolean; gate: number; length: number; on: number;
   off: number; orderOk: boolean };
 
 // prz2 (prz1 recipe, docs/aud251-s11-scoreboard-refresh.md "prz1"; ROM rows T2 ON s165 si41 / si43, s3738 si93, s5569 si39 for the head, s2741 si5, s2230 si3 / si7 and lab chs1-prz-short-on for the hp tail): two Scene ON-only
@@ -204,8 +204,10 @@ function anchors(seed: number): { anchors: Anchor[]; unanchored: number; offAnim
       return;
     }
     out.push({
+      lead: FAINT_CONTACT_STATUS_SCRIPTS.has(events[at].provenance?.sourceLabel ?? "") && endsAfterFaintPrint(on.slice(0, i).map((y) => y.c)) ? FAINT_POISON_POINT_LEAD_ROWS : 0,
       animation: c.animation, side: c.battler === 0 ? "player" : "opponent", path, gateFlag: path === "inflicted" && damaged,
-      gate: seg127StatusSeGateFromEvents(events.map((e: any) => e.payload), at)?.gate ?? 0, length: c.timing.minimumFrames, orderOk,
+      // snd4: a contact-ability status after the holder's faint (FAINT_CONTACT_STATUS_SCRIPTS) holds the dismissal-time SE_FAINT gate (heldItemFaintSeGate.ts, baseMinimumFrames -> minimumFrames): a ROM gate row count like seg127's.
+      gate: (seg127StatusSeGateFromEvents(events.map((e: any) => e.payload), at)?.gate ?? 0) || (FAINT_CONTACT_STATUS_SCRIPTS.has(events[at].provenance?.sourceLabel ?? "") && c.timing.baseMinimumFrames !== undefined ? c.timing.minimumFrames - c.timing.baseMinimumFrames : 0), length: c.timing.minimumFrames, orderOk,
       on: on.slice(left, right).reduce((sum, x) => sum + frames(x.c), 0), off: offSpan.reduce((sum, x) => sum + frames(x.c), 0),
     });
   });
@@ -308,7 +310,7 @@ describe("sa125: production routes (census seeds, Scene ON vs OFF, same gameplay
         expect(a.orderOk, `${seed} ${a.animation}`).toBe(true);
         expect(a.length, `${seed} ${a.animation} ${a.path}`).toBe(a.gate + ROWS[a.animation]! + cfa1PreMoveConfusionRows(a) + tnl1MoveInflictedRows(a));
         // ROM: ON next instruction - OFF next instruction (from the statusanimation row) = controllerRows = gate + active rows + 1.
-        expect(a.on - a.off, `${seed} ${a.animation} ${a.side} ${a.path}`).toBe(a.gate + ROWS[a.animation]! + cfa1PreMoveConfusionRows(a) + tnl1MoveInflictedRows(a));
+        expect(a.on - a.off, `${seed} ${a.animation} ${a.side} ${a.path}`).toBe(a.lead + a.gate + ROWS[a.animation]! + cfa1PreMoveConfusionRows(a) + tnl1MoveInflictedRows(a));
         if (a.gate > 0) expect(a.gateFlag, `${seed} ${a.animation}: a gate only after a damaging hit`).toBe(true);
         if (a.gateFlag) flagged += 1;
         if (a.gate > 0) gated += 1;
@@ -374,7 +376,9 @@ describe("sa125: production routes (census seeds, Scene ON vs OFF, same gameplay
         const synchronize = x.events[at].provenance?.sourceLabel === "BattleScript_SynchronizeActivates" && syncIcon?.payload.kind === "status-icon-update"
           && x.events[at].provenance.instructionExecution > syncIcon.provenance.instructionExecution;
         const synchronizeRows = synchronize ? x.events[at].provenance.instructionExecution - syncIcon.provenance.instructionExecution - 1 : 0;
-        const want = synchronize ? offStatus[k].timing.minimumFrames + synchronizeRows : berryCureSlp ? 26 : faintClear ? 1 : rest ? offStatus[k].timing.minimumFrames : animated ? offStatus[k].timing.minimumFrames : wakeUp ? (at === 0 ? Math.max(0, wakeUpExec - 3) : wakeUpRows) : thaw ? thawRows : 32;
+        // snd4: the Scene ON status write between the holder's faint print and a contact-ability status animation leads by the 9 script rows (FAINT_POISON_POINT_LEAD_ROWS; OFF has none).
+        const faintLead = animated && FAINT_CONTACT_STATUS_SCRIPTS.has(following.find((e: any) => e.payload.kind === "status-animation")?.provenance?.sourceLabel ?? "") && endsAfterFaintPrint(on.slice(0, on.indexOf(x)).map((y) => y.c)) ? FAINT_POISON_POINT_LEAD_ROWS : 0;
+        const want = faintLead + (synchronize ? offStatus[k].timing.minimumFrames + synchronizeRows : berryCureSlp ? 26 : faintClear ? 1 : rest ? offStatus[k].timing.minimumFrames : animated ? offStatus[k].timing.minimumFrames : wakeUp ? (at === 0 ? Math.max(0, wakeUpExec - 3) : wakeUpRows) : thaw ? thawRows : 32);
         if (wakeUp) wakeUps.push(`${at === 0 ? `head u${wakeUpExec}` : `mid ${wakeUpRows}`}->${x.c.timing.minimumFrames}`);
         expect(x.c.timing.minimumFrames, `seed ${seed} status ${k} ${print}`).toBe(want);
         if (faintClear) faintClears += 1;
