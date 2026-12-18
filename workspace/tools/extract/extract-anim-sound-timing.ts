@@ -226,10 +226,10 @@ const DRAGON_DANCE_ORB_STEP_LAG = 1;
 // sac2-heal-attract-foe-on has no call at body wall frames 157 / 158 / 159, and the `waitplaysewithpan SE_M_ATTRACT2, 0, 15` task created one command earlier (same iteration, so already placed) plays SE 227
 // 3 frames after its iteration count (ROM 606 / ENG 603). The lag is registered after the step so it also moves the task events created in that same step.
 const HEARTS_BACKGROUND_LOAD_LAG = 3;
-// snd5: AnimTask_StatusClearedEffect (Aromatherapy, Refresh) is StartMonScrollingBgMask, which decompresses a tilemap and image and loads a palette in the creating step (battle_anim_utility_funcs.c:848-853),
+// snd5 / snd6: AnimTask_StatusClearedEffect (Aromatherapy, Refresh) is StartMonScrollingBgMask, which decompresses a tilemap and image and loads a palette in the creating step (battle_anim_utility_funcs.c:848-853),
 // like the BG loads above: the waitforvisualfinish after it ends 4 wall frames after the 89-call count (ROM labs aud261-aromatherapy-{player,opponent}-on and aud261-refresh-{player,opponent}-on:
-// SE_M_STAT_INCREASE -> SE_M_MORNING_SUN 94 rows, was 90). Applied to Move_AROMATHERAPY only: Refresh's body also starts 6 rows late (no body lead is presented for it: a `status` command sits between
-// its used print and the body, so commandsPresentedSinceUsedPrint is null), and its SE 228 / 102 are on the ROM frames only because that lead cancels the short wait.
+// SE_M_STAT_INCREASE -> SE_M_MORNING_SUN 94 rows, was 90). snd5 applied it to Aromatherapy only because Refresh's body also started 6 rows late (commandsPresentedSinceUsedPrint was null behind the cure
+// `status` command, so no body lead was presented); snd6 counts that command and applies the lag to both moves.
 const STATUS_CLEARED_LOAD_LAG = 4;
 // ---- Instant visual tasks (aud242d). Cmd_createvisualtask runs `taskFunc(taskId)` BEFORE `gAnimVisualTaskCount++` (battle_anim.c:437-439), and an
 // entry function whose every path is straight-line code ending in `DestroyAnimVisualTask(taskId)` (-> `gAnimVisualTaskCount--`, battle_anim.c:274-277)
@@ -1729,7 +1729,7 @@ function walk(bodyLabel: string, turn: number, attackerSide: number, pic: PicCon
         for (const l of loopSeTasks) if (l.created === frame) l.event.lateAfterFirst = (l.event.lateAfterFirst ?? 0) + METALLIC_SHINE_SAME_STEP_LAG;
         lags.push({ after: frame, frames: METALLIC_SHINE_LOAD_LAG });
       }
-      if (op === "createvisualtask" && args[0] === "AnimTask_StatusClearedEffect" && bodyLabel === "Move_AROMATHERAPY" && frame !== null) lags.push({ after: frame, frames: STATUS_CLEARED_LOAD_LAG });
+      if (op === "createvisualtask" && args[0] === "AnimTask_StatusClearedEffect" && frame !== null) lags.push({ after: frame, frames: STATUS_CLEARED_LOAD_LAG });
       if (op === "createsprite" && args[0] === "gThunderboltOrbSpriteTemplate" && frame !== null) lags.push({ after: frame - 0.5, frames: 1 });
       if (op === "createvisualtask" && args[0] === "AnimTask_HeartsBackground" && frame !== null) {
         for (const w of waitSeTasks) if (w.created === frame) w.event.frame += HEARTS_BACKGROUND_LOAD_LAG;
