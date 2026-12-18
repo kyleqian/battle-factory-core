@@ -244,11 +244,9 @@ at inner commas (L50 794 emitted, 64 gated; section 21): Fury Cutter / Secret Po
 **2026-11-18:** every missing / gated row of aud255 / t2cls / aud256 is closed (aud257-aud262, wsh1, adp1; T1 0..999 and T2 0 missing / 0 extra, #219). The per-move constant
 ROM-minus-ours offsets of each new window are in docs/aud242-move-anim-sounds.md sections 23-28 and docs/adp1-withdraw-rocksmash-beatup.md.
 
-## #194 — Attacker x2 history after opponent RATTATA / ONIX Quick Attack / Aerial Ace (rqa1 / rqa2, 2026-12-16)
+## #194 — Attacker x2 history after opponent RATTATA / ONIX: remainder (rqa1 .. rqa6, 2026-12-16 .. 12-18)
 
-FIXED (rqa2, `docs/qak247-clip-sweep.md` section rqa2): Quick Attack (98) and Aerial Ace (332) attackers are `zeroed` in `LIVE_BATTLER_X2_MOVE_TABLE`; ROM receipts for a RATTATA Quick Attack / Aerial Ace body 2 and Swagger after Quick Attack (70,269 px before, 0 after). Open: the other TranslateMonElliptical attacker moves for RATTATA are not table-verified (the real RATTATA / ONIX sets are: only Quick Attack clears the rest).
-
-rqa3 (`docs/qak247-clip-sweep.md` section rqa3): the bespoke opponent-attacker draws, the metallic shine corner, Water Spout age 12, Bind (live lag 0), Wrap and RATTATA Pursuit (power 40 staging) are exact (20 receipts). Open remainder: Rapid Spin 8 frames / 172 px (scanline timing at the monbg top rows), Smokescreen ONIX one-frame ROM skip at age 49 (75 / 125 frames), Sonic Boom 25 px per wave edge (28 / 52 frames), Cross Chop hand outlines at the target (20 / 88 frames, 1,788 px).
+Quick Attack / Aerial Ace, the rqa3 bespoke draws, and (rqa6, `docs/qak247-clip-sweep.md` section rqa6) Sonic Boom (wave matrix from the attacker / target positions) and Cross Chop (live sprite order) are exact. Open, both measured as CPU-phase (D4) residuals and not modelled: Rapid Spin 8 / 131 frames, 172 px (scanline-write phase at the monbg top rows); Smokescreen ONIX one ROM display skipped at age 49 (attacker-dependent lag frame).
 
 ## #197 — Battle timing deltas found by the aud241b sound windows (2026-11-05)
 
@@ -370,8 +368,8 @@ Evidence `docs/live-species-audit-9.md` .. `-14.md`, receipts `tools/integration
 
 ## #148 — Battler x2 history: unknown-history remainder (main bug FIXED 2026-10-06)
 
-`src/engine/liveBattlerX2History.ts` tracks per battler idle | zeroed | unknown (`docs/x2-history-148.md`). Open: `unknown` (falls
-back to the species rest) after the four `mixed` moves (move-0 status bodies, Razor Wind 13, Return 216, Dive 291), after
+`src/engine/liveBattlerX2History.ts` tracks per battler idle | zeroed | unknown (`docs/x2-history-148.md`). Return 216 (friendship tier) and Razor Wind 13 (charge keeps, strike zeroes) are known since rqa6. Open: `unknown` (falls
+back to the species rest) after move-0 status bodies and Dive 291 (no live sprite-order plan, so no receipt), after
 unmodelled general / status animations, a party menu or an undrained resolution; the forced switch-in phase does not advance the
 host (catches up at the next command). Only opponent ONIX / RATTATA are affected.
 
