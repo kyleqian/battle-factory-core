@@ -97,3 +97,84 @@ Tested commit `8004fbf0b` (fix `9fcf4b9b6`).
   once inside batch 30 (NaN row reads) and pass alone and together; `tests/tbd8SpeedBoostAfterWeatherTick.test.ts` ("tbd8 (b)" pu-dig, off and on) fails
   with the three src files restored to `9fcf4b9b6^` as well, so it predates dgh1 (not touched here).
 - `npm run test:gate`: 361 files / 2852 tests passed.
+
+---
+
+# dgh2: a hidden FOE digger draws no ground shadow; end-turn bodies on a hidden digger (Scene ON, presentation only)
+
+## 8. The finding
+
+A foe Dig / Fly / Bounce / Dive turn (the Pokemon is semi-invulnerable) drew the foe's ground shadow ellipse in our command menu of the next turn and on the
+first rows of its own release strike; the ROM draws none until the digger is visible again. 200 px of dark ellipse per frame at box (160,65)-(192,73) in
+`hail-foe` frames 1000-1700 (162 of 176 sampled frames), 47 frames in `dig-foe` 300-1000.
+
+## 9. Cause
+
+`SpriteCB_EnemyShadow` (`battle_gfx_sfx_util.c:1203-1226`) hides the shadow while `gAnimScriptActive || battlerSprite->invisible` (also behind a substitute, and
+for a transformSpecies with elevation 0). `CopyAllBattleSpritesInvisibilities` keeps the digger's sprite invisible from its charge until its own strike, a
+sprite-visibility receipt, a faint or a switch, so the shadow is off for the whole semi-invulnerable window, menu included.
+
+`src/engine/battleScene.ts` drew the shadow in two places without looking at the hidden state: `drawBattle2ActionMenuWindow` (the menu path, which already
+carries `liveSemiInvulnerableHidden` into `spriteVisibility.opponent` and hid the sprite but not the shadow) and the `liveOpponentShadow.species` assignment
+in `renderBattleResolutionLiveView` (the shp116 activation / pre-activation row of a strike that starts while the digger is still hidden).
+
+## 10. Fix (`battleScene.ts`, two edits)
+
+- `drawBattle2ActionMenuWindow`: `drawGeneratedOpponentShadow` moved inside the `spriteVisibility === undefined || spriteVisibility.opponent` guard.
+- `renderBattleResolutionLiveView`: `diggerHidden = view.visibility?.opponent.sprite === false`; the activation-row / `preActivationRow` shadow is skipped
+  while `diggerHidden` (`liveMoveOpponentShadowReturn` is unchanged).
+
+Both entry routes are covered: the charge turn (menu of the next turn) and the release turn (its start rows, before the digger's own strike un-hides it).
+
+## 11. Staged windows (Scene ON oracle :8012 vs engine; `tools/integration/dgh2/receipts.py`, fixture `tools/integration/fixtures/dgh2/receipts.json`, two probes each)
+
+| lab | window | before (sum px / max) | after (sum px / max) |
+|---|---|---|---|
+| `hail-foe` (Dig) | 1000-1700 | 32400 / 200 | 0 / 0 |
+| `dig-foe` | 300-1000 | 9400 / 200 | 0 / 0 |
+| `fly-foe` | 560-900 | 12000 / 200 | 0 and 4 / 4 |
+| `bounce-foe` | 300-1000 | 16210 / 200 | 10 and 28 / 22 |
+| `dive-foe` | 300-1000 | 13437 / 200 | 37 and 4 / 37 |
+
+The last px (4-37) are the shadow-return lag (ours reappears 2-4 frames after the ROM) and are shown, not hidden; see section 13.
+
+## 12. End-turn bodies whose attacker is the hidden digger (dgh1 section 6's open item)
+
+ROM rule: `Cmd_playanimation` (`battle_script_commands.c` ~4004-4040) skips every animation for a `STATUS3_SEMI_INVULNERABLE` battler except
+`B_ANIM_STATS_CHANGE`, `SNATCH_MOVE`, `SUBSTITUTE_FADE` and the weather-continues animations; `Cmd_status2animation` (~5769) also skips. So on a hidden digger
+the ROM draws nothing for Leftovers (`HELD_ITEM_EFFECT`), Ingrain / Wish heal, Curse and Nightmare; Speed Boost (`STATS_CHANGE`) does play; the Perish count is a print.
+The engine kernel already emits no animation command for the hidden digger in those bodies (checked in the b4m engine dump), so `liveMoveHiddenSides` never
+sees them and no fix is needed. Staged with Bounce (Dig's live body declines as a later body unless both species rest at {0,0}, so Dig player labs are not comparable):
+
+| body | lab | result |
+|---|---|---|
+| Leftovers | `left-plr` | hidden window 0 px |
+| Speed Boost | `speedboost-plr` (Ninjask Dig run, 1656-1992) | 0 px; the Bounce variant's timeline diverges (our foe faints, the ROM's survives), not comparable |
+| Ingrain | `ingrain-plr` | hidden window clean; diffs only in the charge body 1592-1620 and turn 3 |
+| Curse (ghost foe curses the digger) | `curse-plr` | end-turn window clean; body particles 1744-1760 (472 -> 140 px) are the known charge-body timing |
+| Future Sight hit | `fsight-plr` | hidden window clean (diffs: menu bounce 538 px, body particles 1736-1752, turn 3) |
+| Wish, Perish count | `wish-plr`, `perish-plr` | not comparable: engine and ROM take different turn orders (same-level speed ties), the hidden-digger window is not reached at the same frame |
+| Nightmare | - | not reachable (a sleeping digger cannot act, and sleep cannot hit a digger) |
+
+## 13. Shapes left open
+
+- Shadow-return lag after the digger reappears: ours 2-4 frames after the ROM (fly-foe 904 vs 906; Splash shadow return 4 frames).
+- Player-digger menu bounce-phase diff (~538 px, healthbox / back sprite) and the Bounce / Fly / Dig charge-body timing (ours ~4 frames late), the immune
+  "It doesn't affect" chain (ours ~4 frames early): not shadow-rule bugs.
+- Wish and Perish count on a hidden digger: rule read from the ROM source (skipped / print-only) but not confirmed by a px measurement.
+- Part (3), animation-less `move-animation` placeholders (held-item hold, Yawn lead, pre-print pause) that un-hide a digger early: not attempted in this step;
+  dgh1's broad rule still fails `liveFlyBounce` / `trn181ActionTransitionOn`.
+- Weather blend frames, as in dgh1.
+
+## 14. Tier-1
+
+`tests/dgh2FoeDiggerShadow.test.ts` reads `receipts.json`: before > 0 and after <= a small bound per lab and probe, the menu and start-row shadows; it fails on the parent's `battleScene.ts`.
+
+## 15. Gates
+
+Tested commit `e21264c8a` (src fix `1d7625107`, src tree identical in `75c17b4aa` and `e21264c8a`).
+
+- Census seeds 0..199 Scene ON against parent `f6d1d71df`: flat events identical 200/200, segmentation identical 200/200, 0 type-sequence changes, sound 0 changed seeds, byte-identical shards 2/2.
+- `npm run typecheck`: clean.
+- Importers on `src/engine/battleScene.ts`: see the final report.
+- `npm run test:gate`: see the final report.
