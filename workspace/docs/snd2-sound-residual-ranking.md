@@ -350,3 +350,39 @@ score9 (`snd5 both --tree <worktree> --base snd4`, 46 cells, 0 missing / 0 extra
 T2H held-out (score9 `snd5h`, base `snd4h`, 0 missing / 0 extra): Scene ON mass 3,452 -> 3,452, Scene OFF 651 -> 651 (no T2H hit).
 Census 0..199 (`.integration/evidence/snd5/census`, parent `a01d73a79` vs `a676826d4`): flat events identical 200/200 and segmentation identical 200/200 in both scenes; Scene ON soundDigest changes 4 seeds (51, 73, 132, 144; 4 type-sequence changes = the added `timingPause` leads, commands 196 / 200 battles identical); Scene OFF soundDigest changes 0 seeds, 2/2 shards byte-identical.
 Gates: `npm run typecheck` green; `npm run test:gate` green; importers run on `battleResolutionPresentation.ts`, `extract-anim-sound-timing.ts` and the table: 39 of 40 batches pass. Batch 32 (`rst1RestThenChargeStrikeOn`, `rsx1AttackerFaintCry`, `rsx1HealBodySounds`, `sac2AsleepHeadSe`, `sbm1ClearMonBgTail`: 27 tests, "expected [] to deeply equal ...") fails identically on the parent `a01d73a79` when the 25 files run together and passes when the 5 files run alone, so it is test-order contamination inside the batch, not snd5.
+
+## snd6: Refresh's body lead and StatusClearedEffect lag (Scene ON)
+
+Presentation timing only (no battle-rule, damage, RNG or event-order change). Closes snd5's named residual "Refresh stays at SE mass 10 -> 10".
+
+Rule. `BattleScript_EffectRefresh` (`data/battle_scripts_1.s:2520`) runs `attackcanceler; attackstring; ppreduce; cureifburnedparalyzedorpoisoned; attackanimation; waitanimation; printstring STRINGID_PKMNSTATUSNORMAL`. The cure is a controller-free instruction (no wait), the engine presents it as a 1-row `status` command (`REFRESH_CURE_STATUS_TIMING`, `battleResolutionPresentation.ts`), so the used print -> `attackanimation` interval is 3 executions of which 1 row is presented: `bodyLeadFrames` = animation - (used + 1) - presentedSinceUsed. `commandsPresentedSinceUsedPrint` returned null on any non-`stat` command, so the body presented no lead and the sounds, the body's rows and the following "status returned to normal" print were late (SE 239 +6, 228 / 102 +2, print -2).
+- `commandsPresentedSinceUsedPrint` now also counts a `status` command whose kernel event's opcode is `B_SCR_OP_CUREIFBURNEDPARALYZEDORPOISONED` (matched through `eventSequence`; Rest's `trysetrest` status, Yawn / Attract / Perish Song / Heal Bell keep the old null / unchanged path: a source search of every `BattleScript_Effect*` with a status-writing opcode before `attackanimation` finds only Heal Bell `healpartystatus`, Perish Song, Attract, Yawn, Refresh, none of which emits a `status` command with that opcode).
+- Refresh (287) joins the S-class body lead (`LEAD4_S_LEAD_MOVE_IDS`, next to Aromatherapy 312).
+- `STATUS_CLEARED_LOAD_LAG = 4` (snd5) now applies to every `AnimTask_StatusClearedEffect` body, i.e. Refresh as well (`tools/extract/extract-anim-sound-timing.ts`; the table's only change is move 287: `[6:239, 100:228, 172:102]`, was 96 / 168). snd5 had to leave Refresh out: with the lead missing the +2 later SEs were exact only because the 6-row-late body cancelled the short wait.
+
+Labs (`tools/battle-lab/snd6_gen.py`, 13 labs, ROM = mGBA, `labCompare.sh --scene both --ignore-ids ''`; before = parent `e7fc4883d`, after = the change). Refresh rows = the Refresh used print, the 3 body SEs and the "returned to normal" print, offsets ENG - ROM:
+
+| lab | shape | Refresh rows before | after | SE mass before -> after | PRINTS mass before -> after |
+|---|---|---|---|---|---|
+| aud261-refresh-player-on | rattata, Thunder Wave foe (existing) | 0, +6, +2, +2, -2 | all 0 | 10 -> 8 (the rest is the later Thunder Wave rows) | 2 -> 0 |
+| snd6-rpa-s1 | player Chansey, foe Ninetales Will-O-Wisp first, Refresh in turn 1 | 0, +6, +2, +2, -2 | all 0 | 10 -> 0 | 289 -> 287 (turn 2 diverges on the foe's accuracy roll, not Refresh) |
+| snd6-rpb-s1 | player Ninetales, foe Machamp Toxic, Refresh turn 2 | 0, 0, +6, +2, +2, -2 | all 0 | 88 -> 26 (the 26 is the Toxic -1 offset after it, unchanged) | 11 -> 3 |
+| snd6-rpc-s1 | player Chansey, foe Snorlax slower, Will-O-Wisp | 0, 0, +6, +2, +2, -2 | all 0 | 10 -> 0 | 235 -> 229 |
+| snd6-rpd-s1 | player Machamp, foe Ninetales Toxic, 2 Refreshes | 0, +6, +2, +2, -2 (x2) | all 0 | 20 -> 0 | 4 -> 0 |
+| snd6-roa-s1 | foe Chansey refreshes, player Ninetales Will-O-Wisp, 2 Refreshes | 0, +6, +2, +2, -2 (x2) | all 0 | 20 -> 0 | 4 -> 0 |
+| snd6-rob-s1 | foe Ninetales refreshes, player Machamp Toxic | 0, 0, +6, +2, +2, -2 | all 0 | 88 -> 26 | 11 -> 3 |
+| snd6-roc-s1 | foe Chansey refreshes, player Snorlax Will-O-Wisp | 0, 0, +6, +2, +2, -2 | all 0 | 10 -> 0 | 230 -> 228 |
+| snd6-rod-s1 | foe Machamp refreshes, player Ninetales Toxic, 2 Refreshes | 0, +6, +2, +2, -2 (x2) | all 0 | 20 -> 0 | 4 -> 0 |
+| snd6-hbp-s1 / hbo-s1 | controls: Heal Bell player / foe | no Refresh rows | unchanged | 1110 -> 1110 / 0 -> 0 | 192 -> 192 / 0 -> 0 |
+| snd6-arp-s1 | control: Aromatherapy | unchanged | unchanged | 888 -> 888 | 334 -> 334 |
+| snd6-rsp-s1 / rso-s1 | controls: Rest (trysetrest `status` before its body) player / foe | unchanged | unchanged | 0 -> 0 | 0 -> 0 |
+
+Scene OFF: every lab's SE and PRINTS mass is identical before and after (no animation SEs in Scene OFF; the Refresh print rows are 0 both ways). The large hbp / arp / rpa masses are the foe's second-turn Will-O-Wisp / Toxic rolling differently in the engine than on the ROM (RNG-coupled, identical before and after); they are controls only for "unchanged". Evidence: `.integration/evidence/snd6/{base0,before,after}`.
+`tests/snd6RefreshBody.test.ts` pins 5 Refresh labs (aud261-refresh-player-on 1258 / 1352 / 1424, snd6-rpb 1086 / 1180 / 1252, rpa 461 / 555 / 627, roa 466 / 560 / 632, rob 1090 / 1184 / 1256) and the Heal Bell control (195 at 491 / 526 / 561, 228 at 599, 102 at 674); the 5 Refresh tests fail without the change, the control passes both ways. `tests/aud261MoveAnimSounds.test.ts` (Refresh table `6:239, 100:228, 172:102`, offset constant) and `tests/helpers/iu120Rows.ts` (S_LEAD_RULE_IDS) follow.
+
+### Corpus
+
+score9 (`snd6 both --tree <worktree> --base snd5`, 46 cells, 0 missing / 0 extra everywhere): Scene OFF 0 mass change in all 23 corpora; Scene ON tuning total (T2P..T2C) 36,674 -> 36,616 (-58): T2E -30 (seed 7939, three windows, first SE 239 +6 -> 0 each), T2F -28 (seed 9241 res10, 76 -> 48, first SE 239 +6 -> 0); every other corpus +-0; segdiff over the 46 cells: only those four windows moved, all better.
+T2H held-out (`snd6h` vs `snd5h`, 0 missing / 0 extra): Scene ON 3,452 -> 3,452, Scene OFF 651 -> 651 (no T2H hit).
+Census 0..199 (`.integration/evidence/snd6/census`, parent `e7fc4883d` vs `aca123d97`): flat events identical 200/200 and segmentation identical 200/200 in both scenes, 0 type-sequence changes, commands identical (63,881 ON / 62,478 OFF), soundDigest changed 0 seeds in both scenes (no random-play battle in seeds 0..199 reaches Refresh).
+Gates: `npm run typecheck` green; `npm run test:gate` green (361 files / 2,852 tests); importers on `battleResolutionPresentation.ts`, `extract-anim-sound-timing.ts` and the table: 994 files in 40 batches, 0 failed (batch 32 passes this time).
