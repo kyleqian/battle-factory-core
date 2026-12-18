@@ -216,3 +216,53 @@ def whatif(label, scene, pred, d):          # pred(row, prev_row, gap, window)
 
 Press-gate pairing (`selall.py`): per `res` window (the `segments()` pairing of `soundSegmentDiff`), the engine `se 5` rows and the ROM `SE_SELECT` events are paired in order when their counts match. The delta is classed 0 / +-1..3 / +-15..19 / other, and the preceding ROM event (not a select) is recorded.
 Result: ON 13,104 exact / 56 one-pulse / 1 other / 509 count-differs windows; OFF 13,353 / 49 / 1 / 508.
+
+## snd3: the "fainted!\p" accept edge is exact (no src rule; the S11 press-gate residual is upstream SE_FAINT +-1)
+
+Question (the snd2 step's #1 class, 105 one-pulse SE_SELECT jumps, what-if -1,524): does the ROM accept A on a different frame than the engine at "<mon> fainted!\p"
+(`src/battle_message.c:74-75` `STRINGID_TARGETFAINTED` / `ATTACKERFAINTED` end in `\p`; `src/text.c:865` `JOY_NEW(A_BUTTON | B_BUTTON)` -> `SE_SELECT` after `CHAR_PROMPT_CLEAR` -> `RENDER_STATE_CLEAR`, text.c:1102-1105 / 1171-1179)?
+
+Answer: no. The ROM rule is R = (first glyph row) + (glyph count) - 1; a press at P is accepted iff P >= R (the wait cursor starts the frame after the last glyph; fnt1 / btn1 / btn2). The engine already implements it
+(`promptGatedMessageCommands`, `GATE_ACCEPT_LEAD_ROWS = 2`, `isBattleResolutionButtonMessageAcceptable`). Nothing was changed in `src/`.
+
+### Labs (ROM mechanicLab `overrides.parties`, 3 mons a side, seed 1; `tools/battle-lab/snd3_gen.py`, run with `tools/battle-lab/snd3_run.sh` = `labCompare.sh --scene both --ignore-ids ''`)
+
+Drives: `oK` = idle K frames, then A held 1 frame + 16 idle, repeated (the ROM drive's 17-frame cadence at offset K); `qK` = A held 1 frame + 1 idle (A on every other frame, offset K).
+Cases: `fz` foe Zubat (17 offsets o0..o16 + q0 q1), `fv` foe Vileplume (o1..o15 odd + q0 q1), `pz` player Zubat, `ps` player Salamence (o3 o9 q0 q1), `pv` player Vileplume (q0 q1),
+`lh` player faint after the low-HP beep (turn 2), `sw` end-turn Sandstorm faint (turn 2). Both scenes in each.
+
+| case | labs | faint SE ROM = ENG | accept (first SE 5 after SE_FAINT) ROM - ENG |
+|---|---|---|---|
+| fz | 19 x 2 scenes | OFF 344 / ON 401 | 0 in all 38 |
+| fv | 10 x 2 | OFF 343 / ON 400 | 0 in all 20 |
+| pz | 10 x 2 | OFF 348 / ON 405 | 0 in all 20 |
+| ps + pv | 8 x 2 | OFF 260 / 347 ; ON 317 / 404 | 0 in all 16 |
+| lh | 4 x 2 | OFF 1350 / ON 1551 | 0 in all 8 |
+| sw | 6 x 2 | OFF 2038 / ON 2390 | 0 in all 12 |
+
+Foe Zubat: R = 382 (OFF) / 439 (ON) from the q-train; the o-train accept frames follow the press pulses (e.g. o3 383 / 451, o9 389 / 440) and match frame for frame. Foe Vileplume R = 385 / 442.
+The print row (first glyph) is faint SE + 21 for a foe faint, + 17 or + 18 for a player faint (species-dependent); ROM = engine on every lab.
+Before = after (no src change): every accept row is 0.
+
+`tests/snd3FaintPressGate.test.ts` pins 18 of these labs (engine accept frame == ROM frame, both scenes). It passes without a src change and cannot fail for the old code (there is no fix);
+as a check, `GATE_ACCEPT_LEAD_ROWS = 1` makes it fail on fz / fv labs.
+
+### Why the corpus still jumps (snd3 vs snd2)
+
+Pairing each corpus `res` window's faint press with its upstream SE_FAINT offset (engine - ROM, `dF`; script /tmp/snd3_jumps.py over the snd2 `all.jsonl`):
+
+| scene | dF = 0 | dF = -1 | dF = +1 | abs(dF) >= 2 |
+|---|---|---|---|---|
+| OFF | 1 jump / 1457 (0.1 %) | 9 / 85 (10.6 %) | 0 / 55 | 24 / 73 (33 %) |
+| ON | 2 / 1251 (0.2 %) | 15 / 137 (10.9 %) | 3 / 177 (1.7 %) | 20 / 104 (19 %) |
+
+The one-pulse jump at the faint press is the engine's SE_FAINT (D4 phase noise) landing on the other side of a 17-frame press boundary; at equal SE_FAINT the accept frame is the same in both.
+So the snd2 what-if (-1,524 for fixing the accept) is not obtainable at the accept edge; the lever is the upstream SE_FAINT offset (the hp-bar / faint-cry chain), already classed D4. Three dF = 0 jumps
+(t2 s7682 res9 OFF, t2n s6752 res5 ON, t2h s2193 res5 ON) were not explained (not chased).
+
+### Adjacent findings (measured, not fixed: out of the accept-edge scope)
+
+- Scene OFF, foe faint, after the replacement send-in the next menu-ready SE 5 is 8 frames early in the engine on the q-train (ROM 626, ENG 618; fz-q0) and one pulse (-17) early on the o-train (fz 17 of 19 labs, fv 8 of 10). ON: 0.
+  A different gate (the send-in -> menu hand-off), not the faint `\p`.
+- Player faint: the next SE 5 (forced party menu / next gate) is 4 frames early in the engine on the q-train, in both scenes (pz-q0 462 / 458, ps / pv / lh the same); the o-train labs show 0.
+- Sandstorm end-turn faint, ON, o/q trains: the ROM shows no second SE 5 inside the 2600-frame window; OFF has the -4 / -17 pattern above.
