@@ -33,9 +33,9 @@ describe("MOVE_SONIC_BOOM source-relative reducer", () => {
       { x2: -41, y2: 22 },
       { x2: -5, y2: 3 },
     ]);
-    expect(sonicBoomProjectileMatrix("player"))
+    expect(sonicBoomProjectileMatrix(88, 98, 176, 42))
       .toEqual({ a: 252, b: -43, c: 43, d: 252 });
-    expect(sonicBoomProjectileMatrix("opponent"))
+    expect(sonicBoomProjectileMatrix(160, 40, 72, 88))
       .toEqual({ a: -254, b: 25, c: -25, d: -254 });
   });
 

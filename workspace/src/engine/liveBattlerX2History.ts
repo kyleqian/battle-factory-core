@@ -13,7 +13,9 @@
  *   battle start; switch-in-animation (first send-out, replacement, voluntary / forced switch)  side := idle
  *   MOVE_ANIMATION (moveId, attacker side, turn): attacker role and target role (the opposing battler) by
  *     LIVE_BATTLER_X2_MOVE_TABLE (measured): zeroed -> zeroed; unchanged/transient -> keep;
- *     mixed (target: Razor Wind 13, Return 216, Dive 291; move 0 = non-move bodies) -> unknown;
+ *     mixed (target: move 0 = non-move bodies; Dive 291, not yet ROM-proven) -> unknown;
+ *     rqa6 (#148): Return 216's target follows its friendship tier (AnimTask_GetReturnPowerLevel: > 91 zeroed, <= 91 keep, ROM-measured
+ *     per tier; Factory mons are friendship 255); Razor Wind 13 takes the two-turn rule below (charge keep, strike zeroed; ROM body-3 receipt);
  *     source-derived (LIVE_BATTLER_X2_SOURCE_ZEROED, scf117: status moves ending in an absolute reset) -> zeroed;
  *     not measured (rest0 / absent): attacker keep; target zeroed when the move deals damage (power > 0: every hit
  *     shakes its target) except a two-turn move's charge turn (keep), otherwise keep            (§0.6 fallback)
@@ -48,7 +50,7 @@ export type LiveMoveBattlerX2Input = Readonly<{
 
 export type LiveBattlerX2Event =
   | Readonly<{ kind: "send-in"; side: LiveBattlerX2Side }>
-  | Readonly<{ kind: "move-body"; moveId: number; attackerSide: LiveBattlerX2Side; turn?: number }>
+  | Readonly<{ kind: "move-body"; moveId: number; attackerSide: LiveBattlerX2Side; turn?: number; friendship?: number }>
   /** General_SubstituteFade: its trailing AnimTask_SwapMonSpriteToFromSubstitute ends at x2 0 (measured RATTATA, rest +1). */
   | Readonly<{ kind: "substitute-fade"; side: LiveBattlerX2Side }>
   /** sar131: a B_ANIM_STATUS_* script on the battler of `side` (LaunchStatusAnimation: attacker = target = the battler). */
@@ -80,7 +82,7 @@ export const LIVE_BATTLER_X2_MOVE_TABLE = Object.freeze({
       111, 113, 114, 115, 118, 123, 124, 126, 133, 146, 147, 150, 151, 152, 157, 162, 163, 178, 182, 188, 193, 194,
       195, 197, 201, 202, 212, 216, 219, 225, 227, 231, 232, 238, 242, 247, 248, 250, 257, 258, 259, 260, 262, 263,
       266, 272, 273, 277, 288, 295, 302, 305, 306, 310, 312, 328, 330, 335, 342, 345, 348, 349, 352]),
-    mixed: Object.freeze([0]),
+    mixed: Object.freeze([0, 291]),
   }),
   target: Object.freeze({
     zeroed: Object.freeze([
@@ -93,7 +95,7 @@ export const LIVE_BATTLER_X2_MOVE_TABLE = Object.freeze({
       147, 148, 149, 150, 151, 165, 169, 178, 180, 182, 186, 190, 191, 193, 194, 195, 196, 197, 201, 211, 212, 213, 219,
       230, 232, 237, 253, 258, 259, 260, 262, 263, 266, 272, 273, 277, 280, 288, 312, 318, 319, 320, 321, 330, 335,
       337, 349]),
-    mixed: Object.freeze([0, 13, 216, 291]),
+    mixed: Object.freeze([0, 291]),
   }),
 });
 
@@ -137,6 +139,7 @@ const roleSets = (role: "attacker" | "target") => ({
   sourceZeroed: new Set<number>(LIVE_BATTLER_X2_SOURCE_ZEROED[role]),
 });
 const ROLE_SETS = { attacker: roleSets("attacker"), target: roleSets("target") };
+const MOVE_RETURN = 216;
 const MOVE_ROWS = new Map(movesData.moves.map((row) => [row.id, row] as const));
 const TWO_TURN_EFFECTS: ReadonlySet<string> = new Set([
   "EFFECT_RAZOR_WIND", "EFFECT_SOLAR_BEAM", "EFFECT_SKY_ATTACK", "EFFECT_SKULL_BASH", "EFFECT_SEMI_INVULNERABLE",
@@ -151,8 +154,12 @@ const WEATHER_CONTINUES_ANIMATIONS: ReadonlySet<string> = new Set([
 ]);
 
 /** End-of-body class of `role` for move `moveId` (measured table, then the documented fallback). */
-export function liveBattlerX2MoveRoleClass(moveId: number, role: "attacker" | "target", turn = 1): LiveBattlerX2RoleClass {
+export function liveBattlerX2MoveRoleClass(
+  moveId: number, role: "attacker" | "target", turn = 1, friendship?: number,
+): LiveBattlerX2RoleClass {
   const sets = ROLE_SETS[role];
+  // rqa6: Move_RETURN's tiers ReturnStrong / ReturnStrongest (gAnimFriendship > 91) shake the target absolutely; the weaker two do not.
+  if (moveId === MOVE_RETURN && role === "target") return friendship === undefined ? "unknown" : friendship > 91 ? "zeroed" : "keep";
   if (sets.zeroed.has(moveId)) return "zeroed";
   if (sets.keep.has(moveId)) return "keep";
   if (sets.mixed.has(moveId)) return "unknown";
@@ -184,7 +191,7 @@ export function applyLiveBattlerX2Event(history: LiveBattlerX2History, event: Li
         ...history,
         [event.attackerSide]: roleNext(history[event.attackerSide],
           liveBattlerX2MoveRoleClass(event.moveId, "attacker", event.turn)),
-        [targetSide]: roleNext(history[targetSide], liveBattlerX2MoveRoleClass(event.moveId, "target", event.turn)),
+        [targetSide]: roleNext(history[targetSide], liveBattlerX2MoveRoleClass(event.moveId, "target", event.turn, event.friendship)),
       };
       break;
     }
@@ -243,7 +250,7 @@ export function liveBattlerX2EventsOf(event: BattleKernelSemanticEvent): readonl
     if (payload.animationId === "MOVE_ANIMATION") {
       try {
         const request = battleMoveAnimationRequest(payload.battler as 0 | 1, payload.target, payload.arguments);
-        return [{ kind: "move-body", moveId: request.moveId, attackerSide: side, turn: request.turn }];
+        return [{ kind: "move-body", moveId: request.moveId, attackerSide: side, turn: request.turn, friendship: request.friendship }];
       } catch {
         return [{ kind: "unknown", side: "both", reason: "unparsed move animation" }];
       }

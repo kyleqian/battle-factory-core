@@ -50,6 +50,12 @@ describe("live battler x2 history (ISSUES #148, presentation-only)", () => {
         const parts = measured.replace(/^mixed:/, "").split("+");
         const expected = parts.every((part) => part === "unchanged" || part === "transient") ? "keep"
           : parts.length > 1 ? "unknown" : "zeroed";
+        // rqa6: Razor Wind 13 / Return 216 targets are resolved by rule (two-turn charge / friendship tier), not by the mixed list.
+        if (role === "target" && (id === "13" || id === "216")) {
+          expect(LIVE_BATTLER_X2_MOVE_TABLE.target.mixed.includes(Number(id))).toBe(false);
+          checked += 1;
+          continue;
+        }
         expect([id, role, LIVE_BATTLER_X2_MOVE_TABLE[role][expected === "unknown" ? "mixed" : expected].includes(Number(id))])
           .toEqual([id, role, true]);
         checked += 1;
@@ -59,8 +65,16 @@ describe("live battler x2 history (ISSUES #148, presentation-only)", () => {
   });
 
   it("mixed and unmeasured moves follow the documented fallback", () => {
-    // mixed target rows (Razor Wind, Return, Dive; move 0) -> unknown: consumers keep the species rest.
-    for (const moveId of [0, 13, 216, 291]) expect(liveBattlerX2MoveRoleClass(moveId, "target")).toBe("unknown");
+    // mixed target rows (Dive; move 0) -> unknown: consumers keep the species rest.
+    for (const moveId of [0, 291]) expect(liveBattlerX2MoveRoleClass(moveId, "target")).toBe("unknown");
+    // rqa6 (#148): Return's target follows the friendship tier (AnimTask_GetReturnPowerLevel: > 91 shakes absolutely); no friendship -> unknown.
+    expect(liveBattlerX2MoveRoleClass(216, "target")).toBe("unknown");
+    expect(liveBattlerX2MoveRoleClass(216, "target", 1, 91)).toBe("keep");
+    expect(liveBattlerX2MoveRoleClass(216, "target", 1, 92)).toBe("zeroed");
+    expect(liveBattlerX2MoveRoleClass(216, "target", 1, 255)).toBe("zeroed");
+    // Razor Wind: even turn = charge keeps the target, odd turn = strike zeroes it.
+    expect(liveBattlerX2MoveRoleClass(13, "target", 0)).toBe("keep");
+    expect(liveBattlerX2MoveRoleClass(13, "target", 1)).toBe("zeroed");
     // Unmeasured target: damaging -> zeroed (every hit shakes its target), status -> keep.
     expect(liveBattlerX2MoveRoleClass(7, "target")).toBe("zeroed"); // Fire Punch, power 75
     expect(liveBattlerX2MoveRoleClass(20, "target")).toBe("zeroed"); // Bind (pair run rest0)
@@ -82,8 +96,10 @@ describe("live battler x2 history (ISSUES #148, presentation-only)", () => {
     const sentIn = apply([{ kind: "send-in", side: "opponent" }], shaken);
     expect(sentIn).toEqual({ player: "zeroed", opponent: "idle" });
     expect(liveMoveBattlerX2Input(sentIn)).toEqual({ zeroed: ["player"] });
-    const mixed = apply([body(216, "player")], sentIn);
+    const mixed = apply([body(291, "player")], sentIn);
     expect(mixed.opponent).toBe("unknown");
+    expect(apply([{ kind: "move-body", moveId: 216, attackerSide: "player", turn: 1, friendship: 255 }], sentIn).opponent).toBe("zeroed");
+    expect(apply([{ kind: "move-body", moveId: 216, attackerSide: "player", turn: 1, friendship: 70 }], sentIn).opponent).toBe("idle");
     expect(liveMoveBattlerX2Input(apply([{ kind: "unknown", side: "both", reason: "t" }]))).toBeUndefined();
     expect(liveMoveBattlerX2Input(LIVE_BATTLER_X2_IDLE)).toBeUndefined();
     expect(apply([body(37, "player")])).toBe(LIVE_BATTLER_X2_IDLE); // no-op events keep identity
@@ -92,7 +108,7 @@ describe("live battler x2 history (ISSUES #148, presentation-only)", () => {
   it("maps semantic events: send-in, move body, keep animations, unknown general/status animations", () => {
     expect(liveBattlerX2EventsOf(event(1, { kind: "switch-in-animation", battler: 1, partyIndex: 1 })))
       .toEqual([{ kind: "send-in", side: "opponent" }]);
-    expect(liveBattlerX2EventsOf(moveAnimation(2, 0, 175))).toEqual([{ kind: "move-body", moveId: 175, attackerSide: "player", turn: 0 }]);
+    expect(liveBattlerX2EventsOf(moveAnimation(2, 0, 175))).toEqual([{ kind: "move-body", moveId: 175, attackerSide: "player", turn: 0, friendship: 70 }]);
     for (const animationId of ["HIT_ANIMATION", "STATS_CHANGE", "HAIL_CONTINUES"]) {
       expect(liveBattlerX2EventsOf(event(3, { kind: "animation", animationId, battler: 1, target: 0, arguments: [] }))).toEqual([]);
     }

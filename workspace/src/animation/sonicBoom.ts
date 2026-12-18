@@ -2,6 +2,8 @@ import {
   linearTranslationDeltaQ8,
   linearTranslationOffsetAfterCallbacks,
 } from "./animLinearTranslation.ts";
+import { GBA_SINE_TABLE_256 } from "../engine/battleMenu.ts";
+import { biosArcTan2 } from "./pinMissile.ts";
 import { shakeMonOffsetAtTick } from "./shakeMon.ts";
 
 export type SonicBoomSide = "player" | "opponent";
@@ -38,12 +40,18 @@ export interface SonicBoomEffect {
 
 const PROJECTILE_START_AGES = [10, 16, 22] as const;
 
+/** `AnimSonicBoomProjectile`: rotation = ArcTan2Neg(target - sprite) - 0x1000, TrySetSpriteRotScale at scale 0x100. */
 export function sonicBoomProjectileMatrix(
-  attackerSide: SonicBoomSide,
+  spriteX: number,
+  spriteY: number,
+  targetX: number,
+  targetY: number,
 ): Readonly<{ a: number; b: number; c: number; d: number }> {
-  return attackerSide === "player"
-    ? { a: 252, b: -43, c: 43, d: 252 }
-    : { a: -254, b: 25, c: -25, d: -254 };
+  const rotation = (-biosArcTan2(targetX - spriteX, targetY - spriteY) - 0x1000) & 0xffff;
+  const turn = rotation >>> 8;
+  const sin = GBA_SINE_TABLE_256[turn]!;
+  const cos = GBA_SINE_TABLE_256[(turn + 64) & 0xff]!;
+  return { a: cos, b: sin === 0 ? 0 : -sin, c: sin, d: cos };
 }
 
 function projectileAtAge(
@@ -74,7 +82,7 @@ function projectileAtAge(
       callbacks,
       15,
     ),
-    matrix: sonicBoomProjectileMatrix(attackerSide),
+    matrix: sonicBoomProjectileMatrix(x, y, targetCenter.x, targetCenter.y),
     animation: 0,
     oamSlot,
     callback: localAge === 15 ? "destroy" : "translate",

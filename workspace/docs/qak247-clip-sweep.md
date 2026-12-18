@@ -450,3 +450,37 @@ The live adapters declined (scene-off static fallback) whenever the TARGET was a
 **Gates (tested code commit `10a3a40a0`, tree `6bd8dff394b9ad0eee60cb0c539852873bcac602`).** Census seeds 0..199 Scene ON vs `census-m0/on-3bef207b8`: flat events identical 200/200, 63,877 commands unchanged, byte-identical shards 2/2. `npm run typecheck` exit 0. Importer set of the 2 changed src files: 16 batches PASS. `npm run test:gate` 361 files / 2,852 tests pass. Extrasensory, idle-rest and rqa5 body tests: 52 passed.
 
 **Harness papercuts.** `rqa4Case.sh` hard-coded its scenario directory (now `SCDIR`); comparing probe windows needs an alignment scan because the dense window starts a few frames before live age 0 (`tools/integration/rqa5Compare.ts`); a `rm -f` glob deleted two tracked rqa2 scenarios (restored from git).
+
+## rqa6 (ISSUES #194 opponent-ONIX attacker remainder, #148 x2 history after Return / Razor Wind)
+
+**Fixed (opponent ONIX attacker, Scene ON, two fresh probes identical, 0 px).**
+
+| Body | Frames bad before / total | px before | after | Mechanism |
+|---|---|---|---|---|
+| Sonic Boom (MAGNETON) | 28 / 52 | 1,125 | 0 | The wave edge was a constant measured for MAGNETON. `sonicBoomProjectileMatrix` (`src/animation/sonicBoom.ts`) now derives the rotation matrix from the attacker/target positions through `ArcTan2Neg` (battle_anim_effects_3.c AnimSonicBoomProjectile / battle_anim_utility_funcs.c), so the opponent-ONIX angle is source-derived. |
+| Cross Chop (opponent ONIX) | 20 / 88 | 1,788 | 0 | The two hands' overlap order comes from the live free-slot `sSpriteOrder` (`handOnTop` in `sceneOnPresentation.ts`, case 238 in `liveMoveAnimation.ts`, `renderSceneOn_CROSS_CHOP`), not a fixed order. |
+
+**Measured residuals (no production change; classified, not fitted).**
+- Smokescreen (opponent ONIX attacker): one ROM display is skipped at age 49. ROM frame i equals render age i for i <= 48 and age i+1 afterwards (rom49 452 px against age 49, 0 px against age 50); the ROM window has 124 frames against 125 rows, and the impact frames hold 3/4/5 rows against 3/5/5 in the Koffing-attacker receipts. The skip depends on the attacker, so it is a CPU-load lag frame, the D4 class of `docs/faithful-timing.md`. Not modelled; a table fitted to one attacker would be wrong for another.
+- Rapid Spin (opponent ONIX attacker): 8 / 131 frames, 172 px (ages 41,43,45,47,114,116,118,120; rows 12-15 of the monbg copy). `AnimTask_RapinSpinMonElevation` (battle_anim_effects_3.c:1749 / 1833) writes both `gScanlineEffectRegBuffers` while the HBlank DMA is already running, so rows above a line S still show the previous tick's bank. S moves 12..16 from frame to frame (S=14 leaves 6 bad / 94 px, S=15 leaves 8 bad / 94 px), so no fixed policy is exact. D4 scanline-write phase; it only matters for an opponent ONIX because its band clamps at row 7. Not modelled.
+- Both receipts keep `acceptance.status = pending` and carry an `rqa6Residual` block.
+
+**#148: the x2 history no longer falls back to the species rest after Return or a Razor Wind pair.** `liveBattlerX2History.ts` classified the target role of Razor Wind 13, Return 216 and Dive 291 as `mixed` (unknown), so every later opponent ONIX / RATTATA frame used the species rest (+1) even though the ROM had zeroed it.
+- Return 216: the target class follows `gAnimFriendship` (`AnimTask_GetReturnPowerLevel`, battle_anim_effects_3.c:5060): above 91 (ReturnStrong / ReturnStrongest) the absolute shake zeroes the target, at or below 91 it keeps, and an event without a friendship stays unknown. The move-body event now carries the request's friendship (the kernel passes `attackerBattler.friendship`, `battleScriptHitChainOpcode.ts:2303`); `fixtureBattlerX2Input` replays it from `precedingBodies[].friendship`. Factory mons are friendship 255.
+- Razor Wind 13: now follows the two-turn rule already used for unmeasured moves (even turn = charge keeps the target, odd turn = strike zeroes it).
+- Dive 291 stays `mixed`: it has no Scene ON live animation in the fixture harness ("Sprite order unknown for DIVE"), so a ROM receipt cannot be built and no proof is claimed.
+
+| Receipt | Frames bad before / total | px before | after |
+|---|---|---|---|
+| Return body 2, DRAGONAIR (player) vs ONIX (opponent), friendship 255 | 68 / 282 | 74,188 | 0 |
+| Razor Wind body 3 (charge after a charge/strike pair), NUZLEAF vs ONIX | 46 / 46 | 50,186 | 0 |
+
+The Razor Wind body 3 receipt sets `messageLines: ["", ""]`: a charge turn prints `STRINGID_EMPTYSTRING3` (BattleScript_FirstChargingTurn), so the ROM text box is empty while the animation plays.
+
+**ISSUES lines.** #194: Sonic Boom and Cross Chop are fixed; Smokescreen and Rapid Spin stay open as measured D4 residuals (above). #148: the Return and Razor Wind fall-backs are fixed. Still open: move-0 status bodies, Dive (unmodelled, no probe), unmodelled general/status animations, the party menu and an undrained resolution.
+
+**Receipts / tests.** `tools/compare/fixtures/rqa6-*.json` (per-age `romFrameSha256`, two fresh `evidenceSha256`, `rqa2ResidualBeforeFix`, `precedingBodies`), scenarios `tools/integration/fixtures/rqa6/` and the staged ones beside the rqa4 ones; `CASES` in `tests/animation/rqa6Bodies.test.ts` (per-age sha256 equality of render and ROM; the Return and Razor Wind cases fail against the previous tracker), `tests/animation/sonicBoom.test.ts`, and the new Return / Razor Wind / friendship cases in `tests/liveBattlerX2History.test.ts`.
+
+**Gates (tested code commit `f370a6f68`, tree `1d4964c85fd09a31c97a34fca9820e15c2af38fd`).** Census seeds 0..199 Scene ON vs `census-m0/on-7bd299e36`: flat events identical 200/200, 63,877 commands unchanged, byte-identical shards 2/2. `npm run typecheck` exit 0. Importer set of the 5 changed src files (sceneOnPresentation, sonicBoom, battleScene, liveBattlerX2History, liveMoveAnimation): 1,110 files PASS in 45 batches. `npm run test:gate` 361 files / 2,852 tests pass. The adapter tests that import the tracker (idleRestTargetBodies, opponentIdleRestAttackerBodies, rqa5Bodies, liveAnchor2MoveAdapters, liveSbs4PostStrike, scf117, rsl141, tmr136, sae135, sar131, sad133, substitute*, fix122) pass.
+
+**Harness papercuts.** `lsd194Census.sh` returns 0 through a `| tail` and hides the real exit status (use a redirect); `rqa4Stage.py` accepts any numeric species id without complaint (274 is OLD_UNOWN_X, NUZLEAF is 299) and the probe then runs the wrong mon; the stager sets no friendship (`stage148.py` forces 255); a charge-turn probe needs `messageLines: ["", ""]` by hand; `liveView` throws for moves without a sprite-order plan (Dive), so such bodies cannot be compared at all; the case script's receipt keeps `acceptance: pending` until `tools/integration/rqa6/finalize.py` is run.
