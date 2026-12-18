@@ -364,7 +364,8 @@ Labs (`tools/battle-lab/snd6_gen.py`, 13 labs, ROM = mGBA, `labCompare.sh --scen
 
 | lab | shape | Refresh rows before | after | SE mass before -> after | PRINTS mass before -> after |
 |---|---|---|---|---|---|
-| aud261-refresh-player-on | rattata, Thunder Wave foe (existing) | 0, +6, +2, +2, -2 | all 0 | 10 -> 8 (the rest is the later Thunder Wave rows) | 2 -> 0 |
+| aud261-refresh-player-on | rattata, Thunder Wave foe (existing) | 0, +6, +2, +2, -2 | all 0 | 10 -> 0 | 2 -> 0 |
+| aud261-refresh-opponent-on | same, foe refreshes (existing) | not re-measured before (snd5: Refresh 10) | all 0 (SE 1262 / 1356 / 1428 exact) | -> 0 | -> 0 |
 | snd6-rpa-s1 | player Chansey, foe Ninetales Will-O-Wisp first, Refresh in turn 1 | 0, +6, +2, +2, -2 | all 0 | 10 -> 0 | 289 -> 287 (turn 2 diverges on the foe's accuracy roll, not Refresh) |
 | snd6-rpb-s1 | player Ninetales, foe Machamp Toxic, Refresh turn 2 | 0, 0, +6, +2, +2, -2 | all 0 | 88 -> 26 (the 26 is the Toxic -1 offset after it, unchanged) | 11 -> 3 |
 | snd6-rpc-s1 | player Chansey, foe Snorlax slower, Will-O-Wisp | 0, 0, +6, +2, +2, -2 | all 0 | 10 -> 0 | 235 -> 229 |
