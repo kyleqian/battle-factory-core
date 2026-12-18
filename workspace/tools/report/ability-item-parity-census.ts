@@ -399,7 +399,7 @@ for (const hit of droppedStringHits) {
 const EXPECTED_RECOVERED_STRING_SITES = [
   "src/engine/battleScriptActionAdmission.ts:3040 ABILITY_GUTS",
   "src/engine/battleScriptHealpartystatusOpcode.ts:77 ABILITY_SOUNDPROOF",
-  "src/engine/battleScriptHitChainOpcode.ts:1233 HOLD_EFFECT_EVASION_UP",
+  "src/engine/battleScriptHitChainOpcode.ts:1234 HOLD_EFFECT_EVASION_UP",
   "src/engine/battleScriptTrysetfutureattackOpcode.ts:112 ABILITY_GUTS",
   "src/engine/damageCalc.ts:572 HOLD_EFFECT_SCOPE_LENS",
   "src/engine/damageCalc.ts:573 HOLD_EFFECT_LUCKY_PUNCH",

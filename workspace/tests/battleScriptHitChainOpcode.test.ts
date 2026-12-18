@@ -801,6 +801,59 @@ describe("production accuracycheck (Cmd_accuracycheck) NO_ACC_CALC_CHECK_LOCK_ON
   });
 });
 
+describe("dcf3 D2: accuracycheck's Lock-On arm is JumpIfMoveFailed(7, move) (battle_script_commands.c:1056-1060)", () => {
+  const LOCK_ON_TARGET = { status3: 1 << 3, battlerWithSureHit: 0 };
+
+  it("Lock-On into a Volt Absorb target absorbs with no RNG draw (ROM lab dca4-lockon-voltabsorb-off: turn 2 draws only AI + turn number)", () => {
+    const rc = context(
+      0,
+      { moves: [SPARK, 0, 0, 0], pp: [20, 0, 0, 0] },
+      { currentMove: SPARK },
+      { ...LOCK_ON_TARGET, ability: ABILITY_VOLT_ABSORB, hp: 75, maxHP: 100 },
+    );
+    const { result } = stepFrom("BattleScript_HitFromAccCheck", rc, 1);
+    expect(result.kind).toBe("advanced");
+    if (result.kind !== "advanced") throw new Error("expected advance");
+    expect(result.state.programCounter).toBe(labelPc("BattleScript_MoveHPDrain_PPLoss"));
+    expect(result.state.rulesContext.battleMoveDamage).toBe(-25);
+    expect(result.state.rng.calls).toBe(0);
+  });
+
+  it("at full HP the Lock-On absorb takes the useless arm (the ROM lab's MonMadeMoveUseless prints)", () => {
+    const rc = context(
+      0,
+      { moves: [SPARK, 0, 0, 0], pp: [20, 0, 0, 0] },
+      { currentMove: SPARK },
+      { ...LOCK_ON_TARGET, ability: ABILITY_VOLT_ABSORB, hp: 100, maxHP: 100 },
+    );
+    const { result } = stepFrom("BattleScript_HitFromAccCheck", rc, 1);
+    if (result.kind !== "advanced") throw new Error("expected advance");
+    expect(result.state.programCounter).toBe(labelPc("BattleScript_MonMadeMoveUseless_PPLoss"));
+    expect(result.state.rng.calls).toBe(0);
+  });
+
+  it("Lock-On into a Destiny Bond target still marks HITMARKER_DESTINYBOND (TrySetDestinyBondToHappen)", () => {
+    const rc = context(
+      0,
+      {},
+      {},
+      { ...LOCK_ON_TARGET, status2: 1 << 25 /* STATUS2_DESTINY_BOND */ },
+    );
+    const { result } = stepFrom("BattleScript_HitFromAccCheck", rc, 1);
+    if (result.kind !== "advanced") throw new Error("expected advance");
+    expect(result.state.rulesContext.hitMarker & (1 << 6) /* HITMARKER_DESTINYBOND */).not.toBe(0);
+    expect(result.state.rng.calls).toBe(0);
+  });
+
+  it("Lock-On into a non-absorbing target still advances with no RNG draw", () => {
+    const rc = context(0, {}, {}, LOCK_ON_TARGET);
+    const { result } = stepFrom("BattleScript_HitFromAccCheck", rc, 1);
+    if (result.kind !== "advanced") throw new Error("expected advance");
+    expect(result.state.programCounter).toBe(labelPc("BattleScript_HitFromAtkString"));
+    expect(result.state.rng.calls).toBe(0);
+  });
+});
+
 describe("production attackstring (Cmd_attackstring) dispatch", () => {
   it("registers B_SCR_OP_ATTACKSTRING", () => {
     const instruction = program.instructions.find((i) => i.opcodeName === "B_SCR_OP_ATTACKSTRING")!;

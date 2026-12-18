@@ -1183,7 +1183,8 @@ export const accuracycheckOpcodeHandler: BattleScriptOpcodeHandler<BattleScriptR
     (targetBattler.status3 & BATTLE_SCRIPT_STATUS3_ALWAYS_HITS) !== 0
     && targetBattler.battlerWithSureHit === attacker
   ) {
-    return transitionBattleScriptCommand(context, Object.freeze({ kind: "advance" }));
+    // dcf3 D2: AccuracyCalcHelper's Lock-On arm is JumpIfMoveFailed(7, move) (battle_script_commands.c:1056-1060): Destiny Bond and the absorb abilities still run.
+    return advancePastAccuracyCheck(context, rulesContext, attacker, target, context.state.rng, move);
   }
 
   let hitMarker = rulesContext.hitMarker;
