@@ -354,7 +354,7 @@ did not MATCH:
   matching in the triage re-drive (budget 260,000) with the only differing state the engine's LAST one, at frame 257,859, engineError `frame budget`, romStop `frame-cap`. A second re-drive at budget 180,000
   (`.integration/evidence/trg1/`) gave 186 of 187 with the last state, at 179,275, differing: the divergence moves with the budget, so it is the budget cutting the engine mid-turn, not a difference. Rule
   (`classify_redrive`): cap-shaped, engineError `frame budget`, `matched == engineStates - 1`, the divergence at 95 % of the raised cap or later, every earlier battle and every driven later battle MATCH, no `startDiffs`,
-  no wide difference point -> `stall` if the Struggle rule holds, else `cap-artifact` (the row says so; the evidence line is not "MATCH"). Any divergence before the last state, two or more unmatched states without Struggle,
+  no wide difference point -> `stall` if the Struggle rule holds, else `cap-artifact` (the row says so; the evidence line is not "MATCH"). Any divergence before the last state, two or more unmatched states without Struggle (rhd4 below allows exactly two with a Struggle-heavy timeline),
   a missing budget error, or a last state short of 95 % of the cap stays `still-differ`. 2100857 is not a stall (Struggle 36 % of the rows, 64 % of the last quarter, under the 70 % bar). Reclassified 20261213:
   still-differ 1 -> 0, cap-artifact 2 -> 3 (20261212 unchanged). `tests/fixtures/round-hunt-triage/cut-at-budget.json` has the cut compares of both re-drives.
 - The classification helpers are pure (`tools/replay-hunt/triageRoundHunt.py`); `tests/triageRoundHunt.test.ts` pins them on trimmed rows of the 2026-12-03 and

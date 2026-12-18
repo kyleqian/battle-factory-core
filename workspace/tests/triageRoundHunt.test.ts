@@ -104,14 +104,29 @@ def mut(f):
     c = copy.deepcopy(c260); f(c["battles"][0]); return cls(c, d260, "cap", 260000)
 def earlier(b): b["turns"]["matched"] = 200; b["turns"]["divergence"]["engine"][0] = 100000
 out["cutBudgetEarlierDivergence"] = mut(earlier)
+def threeStates(b): b["turns"]["matched"] = 256
+out["cutBudgetThreeUnmatched"] = mut(threeStates)
 def twoStates(b): b["turns"]["matched"] = 257
-out["cutBudgetTwoUnmatched"] = mut(twoStates)
+out["cutBudgetTwoUnmatchedNoRomCap"] = mut(lambda b: (twoStates(b), b.update(romStop="outcome")))
 def noErr(b): b["engineError"] = None
 out["cutBudgetNoBudgetError"] = mut(noErr)
 def wide(b): b["turns"]["wideDiffPoints"] = 1
 out["cutBudgetWideDiff"] = mut(wide)
 def start(b): b["startDiffs"] = [{"path": "parties.0.0.hp"}]
 out["cutBudgetStartDiff"] = mut(start)
+t2, t2d = cb["cmp260kTwoUnmatched"], cb["drive260kTwoUnmatched"]
+out["cutTwo"] = t.classify_redrive(t2, t2d, "cap", 260000)
+out["cutTwoNote"] = t.evidence_note(*out["cutTwo"])
+out["cutTwo"] = out["cutTwo"][0:2]
+def mut2(f):
+    c = copy.deepcopy(t2); f(c["battles"][0]); return cls(c, t2d, "cap", 260000)
+out["cutTwoNoRomCap"] = mut2(lambda b: b.update(romStop="outcome"))
+out["cutTwoNoStruggle"] = cls(t2, {"battles": [{"battleIndex": 0, "drive": {"timeline": [[i * 10, 0, 90, 90, i, 10, 20] for i in range(400)]}}]}, "cap", 260000)
+out["cutTwoNoDrive"] = cls(t2, None, "cap", 260000)
+out["cutTwoThree"] = mut2(lambda b: b["turns"].update(matched=379))
+out["cutTwoEarlier"] = mut2(lambda b: (b["turns"].update(matched=200), b["turns"]["divergence"]["engine"].__setitem__(0, 100000)))
+out["cutTwoWide"] = mut2(lambda b: b["turns"].update(wideDiffPoints=1))
+out["cutTwoCap600"] = cls(t2, t2d, "cap", 600000)
 prior_b = copy.deepcopy(c260); prior_b["battles"].insert(0, {"battleIndex": 0, "romStop": "outcome", "match": False, "matchExceptKnown": False, "turns": {"matched": 3, "engineStates": 9, "divergence": {"engine": [50, 1, 2, 3, 4, 5]}}})
 prior_b["battles"][1]["battleIndex"] = 1
 out["cutBudgetPriorBattleDiffers"] = cls(prior_b, d260, "cap", 260000)
@@ -168,11 +183,27 @@ describe("round-hunt triage classification", () => {
     expect(out.cutBudgetEarlyShape).toBe("needs-worker");
     expect(out.cutBudgetCapTooLarge).toBe("still-differ"); // the last state is not within 95 % of the cap
     expect(out.cutBudgetEarlierDivergence).toBe("still-differ");
-    expect(out.cutBudgetTwoUnmatched).toBe("still-differ");
+    expect(out.cutBudgetThreeUnmatched).toBe("still-differ"); // the divergence plus two more states
+    expect(out.cutBudgetTwoUnmatchedNoRomCap).toBe("still-differ"); // two unmatched states count only when the ROM stopped at its frame cap
     expect(out.cutBudgetNoBudgetError).toBe("still-differ");
     expect(out.cutBudgetWideDiff).toBe("still-differ");
     expect(out.cutBudgetStartDiff).toBe("still-differ");
     expect(out.cutBudgetPriorBattleDiffers).toBe("still-differ");
+  });
+
+  it("a budget-cut round with the engine's last two states unmatched and the ROM stopped at its frame cap is a cap artifact; the same shape with another stop, a third unmatched state, an earlier divergence or a wide difference stays a difference (rhd4)", () => {
+    // 2140295 (round hunt 20261217): 380 of 382 at the 260,000 budget, Struggle share 45 %, last quarter 63 % (below the stall rule); re-driven at 600,000 it matched 798 of 803, still looping
+    expect(out.cutTwo[0]).toBe("cap-artifact");
+    expect(out.cutTwo[1]).toMatchObject({ matched: 380, engineStates: 382, divergenceFrame: 257641, cutAtBudget: true });
+    expect(out.cutTwoNote).toContain("380 of 382");
+    expect(out.cutTwoNote).toContain("last 2");
+    expect(out.cutTwoNoRomCap).toBe("still-differ");
+    expect(out.cutTwoNoStruggle).toBe("still-differ"); // no Struggle loop on the timeline
+    expect(out.cutTwoNoDrive).toBe("still-differ");
+    expect(out.cutTwoThree).toBe("still-differ");
+    expect(out.cutTwoEarlier).toBe("still-differ");
+    expect(out.cutTwoWide).toBe("still-differ");
+    expect(out.cutTwoCap600).toBe("still-differ"); // the divergence at 257,641 is not within 95 % of a 600,000 cap
   });
 
   it("a wide party-box difference with an impossible ROM species is a reader artifact; anything else in the round stays needs-worker", () => {

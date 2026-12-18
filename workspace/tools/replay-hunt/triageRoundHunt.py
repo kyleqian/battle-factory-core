@@ -12,6 +12,7 @@ DEFAULT_CAP = 80000          # the day job's ROM frame cap (soundEventProbe.DRIV
 NEAR_CAP = 0.90              # a first divergence at or after this share of the cap is "near the cap"
 STALL_TAIL_FRAMES = 0.95     # ... and, for a stall, the divergence is within this share of the raised cap
 STALL_UNMATCHED_MAX = 8      # engine states past the last match (the ROM stopped mid end-of-turn at its cap)
+CUT_UNMATCHED_MAX = 2        # a budget-cut round: the divergence state plus at most one more engine state, all inside the last 5 % of the cap, ROM stopped at its frame cap, a Struggle-heavy timeline (2140295: 380 of 382, still matching at 798 of 803 with the cap at 600,000)
 STRUGGLE = 165
 NO_MOVE = 65535              # last-move column of a side that has not moved (paralysis, flinch, a switch)
 STRUGGLE_SHARE = 0.30        # Struggle-only rows over the timeline (stalls 0.39..0.90, finite long battles 0.00..0.25; 2041272 is the 0.39 one: it enters its loop late)
@@ -187,15 +188,16 @@ def classify_redrive(cmp, drive, shape, cap):
     frame = d["engine"][0] if d and d.get("engine") else None
     agree = (d is None or (frame is not None and frame >= STALL_TAIL_FRAMES * cap)) and n - m <= STALL_UNMATCHED_MAX
     prior_ok = all(x.get("matchExceptKnown", x.get("match")) for x in (cmp["battles"][:cmp["battles"].index(b)]))
-    struggle = (stats.get("rows", 0) >= STRUGGLE_MIN_ROWS and stats.get("share", 0) >= STRUGGLE_SHARE
-                and stats.get("tailShare", 0) >= STRUGGLE_TAIL_SHARE)
+    struggle_loop = stats.get("rows", 0) >= STRUGGLE_MIN_ROWS and stats.get("share", 0) >= STRUGGLE_SHARE
+    struggle = struggle_loop and stats.get("tailShare", 0) >= STRUGGLE_TAIL_SHARE
     detail = {"struggle": stats, "matched": m, "engineStates": n, "divergenceFrame": frame, "cap": cap}
     if capped and agree and prior_ok and struggle:
         return "stall", detail
     later_ok_driven = all(x.get("matchExceptKnown", x.get("match")) for x in cmp["battles"][cmp["battles"].index(b) + 1:] if x.get("romStop"))
-    cut_last = ("frame budget" in str(b.get("engineError") or "") and d is not None and n >= 1 and m == n - 1 and frame is not None
+    cut_last = ("frame budget" in str(b.get("engineError") or "") and d is not None and n >= 1 and frame is not None
+                and (m == n - 1 or (m == n - CUT_UNMATCHED_MAX and b.get("romStop") == "frame-cap" and struggle_loop))
                 and frame >= STALL_TAIL_FRAMES * cap and prior_ok and later_ok_driven and not b.get("startDiffs") and not t.get("wideDiffPoints"))
-    if cut_last:  # the only differing state is the engine's last one, recorded where the frame budget cut it (trg1: 2100857, 258 of 259 states matched; the divergence moves with the budget)
+    if cut_last:  # the only differing states are the engine's last one (trg1: 2100857, 258 of 259 matched) or last two (rhd4: 2140295, 380 of 382; the ROM stopped at its frame cap before reaching them), recorded where the frame budget cut them; the divergence moves with the budget
         return "cap-artifact", detail | {"cutAtBudget": True}
     return "still-differ", detail
 
@@ -206,7 +208,7 @@ def evidence_note(cls, detail):
         return (f"Struggle (165) is the only last move on {s['struggle']} of {s['rows']} rows ({s['share']:.0%}; last quarter {s['tailShare']:.0%}; both sides on {s['pair']}), "
                 f"tail HP {s.get('tailHp0')} / {s.get('tailHp1')}; {detail['matched']} of {detail['engineStates']} states match to the cap")
     if cls == "cap-artifact" and detail.get("cutAtBudget"):
-        return (f"{detail['matched']} of {detail['engineStates']} engine states match; the only differing one is the engine's last, at frame {detail['divergenceFrame']} where the "
+        return (f"{detail['matched']} of {detail['engineStates']} engine states match; the only differing ones are the engine's last {detail['engineStates'] - detail['matched']}, the first at frame {detail['divergenceFrame']} where the "
                 f"frame budget cut it (cap {detail['cap']}); the divergence moves with the budget (docs/parity-mac/round-replay.md, trg1)")
     if cls == "tool-error" and detail.get("movedSrc"):
         return (f"{detail['why']}; every battle before it MATCHes: the engine code changed under the re-drive (a sibling edit or checkout of src/ or tools/). "
