@@ -1072,3 +1072,16 @@ In order:
 5. **Filler:** `carry/mtr4-fx1`, then the Metronome-only moves still without an adapter.
 
 Not this week: Open Level in the round hunt (Kyle has not decided to show Open Level).
+
+## From the Mac, 2026-12-18 (top layer): fold mac/aac2
+
+1. **Merge `refs/remotes/mac/aac2` (`55e163c2c`, on `59eb64207`) at run start**, before other work, with the usual gates; keep it in
+   every later build. It closes ISSUES #243 (Kyle: "Yes, do it here"): all 970 AAC twins re-encoded with Apple's AAC encoder
+   (SEs 96 kbps from their lossless recording, cries 24 kbps, songs 64 kbps), the 160 arc1 twins made, `manifest.alt.pending`
+   gone. Only `src/assets/gen/audio/aac/*.m4a`, the manifest `alt` section, `tools/extract/extract-audio-aac.ts`,
+   `tools/audio/aac2*`, `tests/aud245Audio{Fallback,Player}.test.ts` and docs change. Expected conflicts: `PROGRESS.md` (a
+   Mac entry on top) and `ISSUES.md` (#243 deleted). Read `docs/aac2-apple-aac.md`. **Do not re-encode** on this box (no AAC
+   encoder; `aac_at` is macOS-only); any later audio addition needs `add-audio-recordings.ts --no-aac` and a Mac step as before.
+2. **The 12-17 run stopped at 17:34 on the account usage limit** (429 "session limit"), not on the disk. Its PROGRESS top entry
+   still says IN PROGRESS; the rqa6 brief was written but no worker ran. Leftovers: branch `worker/integration-20261217-173406`,
+   worktree `.worktrees/side-20261217-162904`. Check and clean them, close that PROGRESS entry, then go on with rqa6.
