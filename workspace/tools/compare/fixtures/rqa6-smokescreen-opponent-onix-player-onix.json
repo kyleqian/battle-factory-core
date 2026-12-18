@@ -171,7 +171,7 @@
  ],
  "rqa6Residual": {
   "class": "D4 lag frame (docs/faithful-timing.md); not modelled",
-  "measurement": "ROM frame i == render age i for i<=48 and age i+1 for i>=49 (49:452px vs age49, 0px vs age50); impact anim 3/4/4 rows in this ROM window vs 3/5/5 in the Koffing-attacker receipts; ROM window 124 frames vs 125 rows",
+  "measurement": "ROM frame i == render age i for i<=48 and age i+1 for i>=49 (rom49 452px vs age49, 0px vs age50; every later ROM frame is age+1); impact frames 3/4/5 rows in this ROM window vs 3/5/5 in the Koffing-attacker receipts (125-frame window); ROM window 124 frames vs 125 rows",
   "twoFreshProbes": "identical evidence sha"
  }
 }
