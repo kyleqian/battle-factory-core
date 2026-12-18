@@ -39,14 +39,14 @@ function run(name: string, seed: number, scene: "on" | "off") {
 
 describe("lfo1: the end-turn Leftovers heal print after a recoil move (ROM rows, Scene OFF)", () => {
   it("Leftovers print 600 after the foe's Double-Edge recoil (lfo1-fo-s1-off, not 604)", () => {
-    expect(run("lfo1-fo-s1-off", 66, "off").prints).toContain(600);
+    expect(run("lfo1-fo-s1-off", 124482551, "off").prints).toContain(600);
   });
   it("Leftovers prints 600 and 2010 after two Double-Edge recoils (lfo1-fo-s3-off, not 604 / 2014)", () => {
-    const { prints } = run("lfo1-fo-s3-off", 171, "off");
+    const { prints } = run("lfo1-fo-s3-off", 2433557815, "off");
     expect(prints).toContain(600);
     expect(prints).toContain(2010);
   });
   it("Leftovers print 596 after the recoil chain in the tsb1 Lum / Solar Beam lab (not 600)", () => {
-    expect(run("tsb1-lpt-s8-off", 61, "off").prints).toContain(596);
+    expect(run("tsb1-lpt-s8-off", 1699966054, "off").prints).toContain(596);
   });
 });

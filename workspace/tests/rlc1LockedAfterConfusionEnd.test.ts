@@ -37,13 +37,13 @@ function rolloutUsedPrints(lab: string, seed: number, scene: "on" | "off"): Used
 
 describe("rlc1: the locked Rollout used print after the confusion-end head carries no press lead", () => {
   it("lab rlc1-rollout-sh-s9 (ENGINE seed 232) Scene ON: the used print after the head has no lead, the others keep theirs", () => {
-    const prints = rolloutUsedPrints("rlc1-rollout-sh-s9-on", 232, "on");
+    const prints = rolloutUsedPrints("rlc1-rollout-sh-s9-on", 417637978, "on");
     const afterHead = prints.filter((p) => p.head);
     expect(afterHead.length).toBeGreaterThan(0);
     for (const p of afterHead) expect(p.leadFrames).toBeUndefined();
   });
   it("Scene OFF never carries a lead", () => {
-    const prints = rolloutUsedPrints("rlc1-rollout-sh-s9-off", 612, "off");
+    const prints = rolloutUsedPrints("rlc1-rollout-sh-s9-off", 417637978, "off");
     expect(prints.filter((p) => p.head).length).toBeGreaterThan(0);
     for (const p of prints) expect(p.leadFrames).toBeUndefined();
   });

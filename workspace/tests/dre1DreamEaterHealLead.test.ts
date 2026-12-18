@@ -10,9 +10,9 @@ type Engine = ReturnType<typeof createInitialState>;
 const appTracePath = "../tools/compare/appTrace.ts";
 const { labBackedStage } = (await import(/* @vite-ignore */ appTracePath)) as { labBackedStage: (file: string, state: Engine, rngSeed?: number, scene?: "on" | "off", romTrainer?: boolean) => Engine };
 
-function commandsOf(lab: string, scene: "on" | "off", seed?: number): BattleResolutionPresentationCommand[] {
+function commandsOf(lab: string, scene: "on" | "off", _seed?: number): BattleResolutionPresentationCommand[] {
   const request = JSON.parse(readFileSync(new URL(`../tools/battle-lab/${lab}.json`, import.meta.url), "utf8")) as { trace: { segments: Array<{ frames: number }> } };
-  let state: Engine = labBackedStage(`${lab}.json`, createInitialState({ appRoute: "generated-orchestrator", battleScene: scene }), seed, scene, true);
+  let state: Engine = labBackedStage(`${lab}.json`, createInitialState({ appRoute: "generated-orchestrator", battleScene: scene }), undefined, scene, true);
   const total = request.trace.segments.reduce((n, s) => n + s.frames, 0);
   const all: BattleResolutionPresentationCommand[] = [];
   const seen = new Set<string>();

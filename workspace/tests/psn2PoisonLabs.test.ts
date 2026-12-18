@@ -13,13 +13,13 @@ import { traceAdvances } from "../tools/compare/traceReplay.ts";
 
 const appTracePath = "../tools/compare/appTrace.ts";
 const { labBackedStage } = (await import(/* @vite-ignore */ appTracePath)) as {
-  labBackedStage: (file: string, state: ReturnType<typeof createInitialState>, frame: number, scene: "on" | "off", romTrainer: boolean) => any;
+  labBackedStage: (file: string, state: ReturnType<typeof createInitialState>, frame: number | undefined, scene: "on" | "off", romTrainer: boolean) => any;
 };
 
-function seRows(lab: string, seed: number, scene: "on" | "off" = "on"): string[] {
+function seRows(lab: string, _seed: number, scene: "on" | "off" = "on"): string[] {
   const name = `psn2-${lab}-${scene}`;
   const json = JSON.parse(readFileSync(new URL(`../tools/battle-lab/${name}.json`, import.meta.url), "utf8"));
-  let state = labBackedStage(`${name}.json`, createInitialState({ appRoute: "generated-orchestrator", battleScene: scene }), seed, scene, true);
+  let state = labBackedStage(`${name}.json`, createInitialState({ appRoute: "generated-orchestrator", battleScene: scene }), undefined, scene, true);
   const total = json.trace.segments.reduce((n: number, s: { frames: number }) => n + s.frames, 0);
   const out: string[] = [];
   for (const advance of traceAdvances(json.trace.segments)) {
@@ -31,10 +31,10 @@ function seRows(lab: string, seed: number, scene: "on" | "off" = "on"): string[]
   return out;
 }
 
-function poisonSe(lab: string, seed: number): number | undefined {
+function poisonSe(lab: string, _seed: number): number | undefined {
   const name = `psn2-${lab}-on`;
   const json = JSON.parse(readFileSync(new URL(`../tools/battle-lab/${name}.json`, import.meta.url), "utf8"));
-  let state = labBackedStage(`${name}.json`, createInitialState({ appRoute: "generated-orchestrator", battleScene: "on" }), seed, "on", true);
+  let state = labBackedStage(`${name}.json`, createInitialState({ appRoute: "generated-orchestrator", battleScene: "on" }), undefined, "on", true);
   const total = json.trace.segments.reduce((n: number, s: { frames: number }) => n + s.frames, 0);
   for (const advance of traceAdvances(json.trace.segments)) {
     if (advance.frame > total) break;

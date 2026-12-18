@@ -34,8 +34,8 @@ describe("hic9: heal item after a paralysis move's status icon (Scene ON)", () =
   it("the lead is the burn / poison icon lead 12", () => {
     expect(HELD_ITEM_EFFECT_AFTER_BURN_POISON_ICON_LEAD_FRAMES).toBe(12);
   });
-  it("hic9-para-plr-on (engine seed 24): the icon 1022, the heal animation 1026, its print 1252 (ROM print 1252, first SE 152 1046; the 15-row lead gave 1255 / 1049)", () => {
-    const rows = commandStarts("hic9-para-plr-on", "on", 24);
+  it("hic9-para-plr-on (engine seed 124482551): the icon 1022, the heal animation 1026, its print 1252 (ROM print 1252, first SE 152 1046; the 15-row lead gave 1255 / 1049)", () => {
+    const rows = commandStarts("hic9-para-plr-on", "on", 124482551);
     expect(rows.get("0.14")?.type).toBe("status-icon");
     expect(rows.get("0.17")).toEqual({ type: "general-animation", start: 1026 });
     expect(rows.get("0.18")).toEqual({ type: "message", start: 1252 });
@@ -46,7 +46,7 @@ describe("hic9: berry after a Wrap tick (Scene ON)", () => {
   it("the lead is the turn-damage lead 10", () => {
     expect(HELD_ITEM_EFFECT_AFTER_TURN_DMG_LEAD_FRAMES).toBe(10);
   });
-  it.each([["hic9-wrap-plr-on", 4], ["hic9-wrap-foe-on", 3]] as const)("%s (engine seed %i): the berry animation 1914, its print 2138 (ROM first SE 152 1931, print 2137: the carried +1; the 15-row lead gave +6)", (name, seed) => {
+  it.each([["hic9-wrap-plr-on", 124482551], ["hic9-wrap-foe-on", 124482551]] as const)("%s (engine seed %i): the berry animation 1914, its print 2138 (ROM first SE 152 1931, print 2137: the carried +1; the 15-row lead gave +6)", (name, seed) => {
     const rows = commandStarts(name, "on", seed, true);
     expect(rows.get("0.14")).toEqual({ type: "general-animation", start: 1914 });
     expect(rows.get("0.15")).toEqual({ type: "message", start: 2138 });

@@ -37,10 +37,10 @@ function run(name: string, seed: number, scene: "on" | "off"): { se: Record<numb
 }
 // [lab, engine seed matching the ROM's crit damage, ROM crit print, ROM Ice Beam print, ROM Ice Beam first SE (183 Scene ON, 14 Scene OFF)] per scene.
 const LABS: ReadonlyArray<readonly [string, number, "on" | "off", number, number, number]> = [
-  ["btn2-eq-ice-crit-pl-s15-on", 1988, "on", 458, 559, 618],
-  ["btn2-eq-ice-crit-pl-s15-off", 1988, "off", 281, 382, 448],
-  ["btn2-eq-ice-crit-fo-s5-on", 2286, "on", 464, 565, 620],
-  ["btn2-eq-ice-crit-fo-s5-off", 2286, "off", 287, 388, 450],
+  ["btn2-eq-ice-crit-pl-s15-on", 2480610143, "on", 458, 559, 618],
+  ["btn2-eq-ice-crit-pl-s15-off", 2480610143, "off", 281, 382, 448],
+  ["btn2-eq-ice-crit-fo-s5-on", 3754135867, "on", 464, 565, 620],
+  ["btn2-eq-ice-crit-fo-s5-off", 3754135867, "off", 287, 388, 450],
 ];
 describe("btn2: Earthquake's critical hit (no effectiveness print) then the other side's Ice Beam", () => {
   for (const [lab, seed, scene, crit, ice, se] of LABS) {

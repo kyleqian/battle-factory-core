@@ -38,10 +38,10 @@ function run(name: string, seed: number, scene: "on" | "off"): { se: Record<numb
 }
 // [lab, engine seed matching the ROM's crit damage, scene, ROM crit print, ROM result (super effective) print, ROM faint cry SE 16].
 const LABS: ReadonlyArray<readonly [string, number, "on" | "off", number, number, number]> = [
-  ["eqd1-eq-ice-se-crit-pl-s15-on", 18, "on", 472, 553, 709],
-  ["eqd1-eq-ice-se-crit-pl-s15-off", 18, "off", 295, 376, 532],
-  ["eqd1-eq-ice-se-crit-fo-s15-on", 18, "on", 476, 557, 713],
-  ["eqd1-eq-ice-se-crit-fo-s15-off", 18, "off", 299, 380, 536],
+  ["eqd1-eq-ice-se-crit-pl-s15-on", 2480610143, "on", 472, 553, 709],
+  ["eqd1-eq-ice-se-crit-pl-s15-off", 2480610143, "off", 295, 376, 532],
+  ["eqd1-eq-ice-se-crit-fo-s15-on", 2480610143, "on", 476, 557, 713],
+  ["eqd1-eq-ice-se-crit-fo-s15-off", 2480610143, "off", 299, 380, 536],
 ];
 describe("eqd1: Earthquake's critical hit then its super-effective print (hit-all loop crit -> result handoff)", () => {
   for (const [lab, seed, scene, crit, result, faint] of LABS) {

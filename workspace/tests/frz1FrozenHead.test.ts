@@ -40,7 +40,7 @@ function run(name: string, seed: number, scene: "on" | "off"): { se: Record<numb
 const CASES: ReadonlyArray<readonly [string, number, number, number, number]> = [
   // lab, engine seed, frozen head first glyph (ROM), SE 137 (ROM), engine head first glyph
   ["frz1-after-s1-on", 529, 1777, 1869, 1777],
-  ["frz1-first-s1-on", 751, 1152, 1244, 1153],
+  ["frz1-first-s1-on", 124482551, 1152, 1244, 1153],
 ];
 
 describe("frz1: the frozen-solid head is on the ROM's rows", () => {
@@ -56,7 +56,7 @@ describe("frz1: the frozen-solid head is on the ROM's rows", () => {
 // Scene OFF skips the FRZ animation (HITMARKER_NO_ANIMATIONS): the head wait is the plain 64 rows, so the next action's print (ROM 1259) is ENG +1, the head's own offset (it was +4).
 describe("frz1: Scene OFF frozen head", () => {
   it("frz1-first-s1-off: head print 1153 (ROM 1152), next action's print 1260 (ROM 1259)", () => {
-    const result = run("frz1-first-s1-off", 751, "off");
+    const result = run("frz1-first-s1-off", 124482551, "off");
     expect(result.prints).toContain(1153);
     expect(result.prints).toContain(1260);
   }, 240000);

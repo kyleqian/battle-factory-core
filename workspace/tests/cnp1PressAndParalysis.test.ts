@@ -41,7 +41,7 @@ function run(name: string, seed: number, scene: "on" | "off"): { se: Record<numb
 const CASES: ReadonlyArray<readonly [string, number, "on" | "off", readonly number[], number | null]> = [
   ["dit1-dis-sand-plr-on", 1, "on", [1806, 3122], 3210],
   ["dit1-dis-sand-plr-off", 1, "off", [1724, 3122], null],
-  ["fsk1-par-sand-foe-off", 8, "off", [3290, 3406], null],
+  ["fsk1-par-sand-foe-off", 124482551, "off", [3290, 3406], null],
 ];
 
 describe("cnp1: the Disabled press release and the full-paralysis head are on the ROM's rows", () => {

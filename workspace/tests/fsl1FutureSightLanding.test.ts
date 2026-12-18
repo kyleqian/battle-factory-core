@@ -14,9 +14,9 @@ const { labBackedStage } = (await import(/* @vite-ignore */ appTracePath)) as {
 };
 
 /** SE frames by id and every message command's first-glyph frame (start + leadFrames) of the lab's engine run. */
-function run(name: string, seed: number, scene: "on" | "off"): { se: Record<number, number[]>; prints: number[] } {
+function run(name: string, _seed: number, scene: "on" | "off"): { se: Record<number, number[]>; prints: number[] } {
   const lab = JSON.parse(readFileSync(new URL(`../tools/battle-lab/${name}.json`, import.meta.url), "utf8"));
-  let state: any = labBackedStage(`${name}.json`, createInitialState({ appRoute: "generated-orchestrator", battleScene: scene }), seed, scene, true);
+  let state: any = labBackedStage(`${name}.json`, createInitialState({ appRoute: "generated-orchestrator", battleScene: scene }), undefined, scene, true);
   const total = lab.trace.segments.reduce((n: number, s: { frames: number }) => n + s.frames, 0);
   const se: Record<number, number[]> = {};
   const prints: number[] = [];
@@ -39,16 +39,16 @@ function run(name: string, seed: number, scene: "on" | "off"): { se: Record<numb
 
 describe("fsl1: the Future Sight landing after a poison tick and a missed landing", () => {
   it("eti2-fs-psn-pl-on (ROM miss): took-attack print 3692, 'But it failed!' 3834", () => {
-    expect(run("eti2-fs-psn-pl-on", 2, "on").prints.filter((f) => f > 3600 && f < 3900)).toEqual([3692, 3834]);
+    expect(run("eti2-fs-psn-pl-on", 124482551, "on").prints.filter((f) => f > 3600 && f < 3900)).toEqual([3692, 3834]);
   }, 240000);
   it("eti2-fs-psn-pl-off (ROM miss): took-attack print 3550, 'But it failed!' 3692", () => {
-    expect(run("eti2-fs-psn-pl-off", 2, "off").prints.filter((f) => f > 3500 && f < 3800)).toEqual([3550, 3692]);
+    expect(run("eti2-fs-psn-pl-off", 124482551, "off").prints.filter((f) => f > 3500 && f < 3800)).toEqual([3550, 3692]);
   }, 240000);
   it("fsl1-fs-psn-fo-s2-on (the foe's landing, ROM miss): took-attack print 3655, 'But it failed!' 3793", () => {
-    expect(run("fsl1-fs-psn-fo-s2-on", 2, "on").prints.filter((f) => f > 3600 && f < 3900)).toEqual([3655, 3793]);
+    expect(run("fsl1-fs-psn-fo-s2-on", 653785646, "on").prints.filter((f) => f > 3600 && f < 3900)).toEqual([3655, 3793]);
   }, 240000);
   it("fsl1-fs-psn-pl-s3-on (ROM hit after the tick): SE 189 / 184 / 13 at 3805 / 3843, 3852 / 3967", () => {
-    const { se } = run("fsl1-fs-psn-pl-s3-on", 11, "on");
+    const { se } = run("fsl1-fs-psn-pl-s3-on", 2433557815, "on");
     expect([se[189]!.filter((f) => f > 3500), se[184]!.filter((f) => f > 3500), se[13]!.filter((f) => f > 3500)]).toEqual([[3805], [3843, 3852], [3967]]);
   }, 240000);
   it("fsl1-fs-nop-pl-s4-on (ROM miss, no tick in front): only the miss's pause is added (print 3620 -> 3762)", () => {

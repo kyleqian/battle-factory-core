@@ -16,9 +16,9 @@ const { labBackedStage } = (await import(/* @vite-ignore */ appTracePath)) as {
 };
 
 /** SE frames by id and every message command's first-glyph frame (start + leadFrames) of the lab's engine run. */
-function run(name: string, seed: number, scene: "on" | "off"): { se: Record<number, number[]>; prints: number[] } {
+function run(name: string, _seed: number, scene: "on" | "off"): { se: Record<number, number[]>; prints: number[] } {
   const lab = JSON.parse(readFileSync(new URL(`../tools/battle-lab/${name}.json`, import.meta.url), "utf8"));
-  let state: any = labBackedStage(`${name}.json`, createInitialState({ appRoute: "generated-orchestrator", battleScene: scene }), seed, scene, true);
+  let state: any = labBackedStage(`${name}.json`, createInitialState({ appRoute: "generated-orchestrator", battleScene: scene }), undefined, scene, true);
   const total = lab.trace.segments.reduce((n: number, s: { frames: number }) => n + s.frames, 0);
   const se: Record<number, number[]> = {};
   const prints: number[] = [];
@@ -61,8 +61,8 @@ describe("flc1: the flinched action's print is an action-transition print (secon
     }, 240000);
   }
   it("Rough Skin tail (flc1-hb-rough-pl-s1): the flinch print follows the Rough Skin print by the ROM's 116 rows in both scenes", () => {
-    const on = run("flc1-hb-rough-pl-s1-on", 45, "on").prints.filter((f) => f > 100 && f < 500);
-    const off = run("flc1-hb-rough-pl-s1-off", 45, "off").prints.filter((f) => f > 100 && f < 500);
+    const on = run("flc1-hb-rough-pl-s1-on", 124482551, "on").prints.filter((f) => f > 100 && f < 500);
+    const off = run("flc1-hb-rough-pl-s1-off", 124482551, "off").prints.filter((f) => f > 100 && f < 500);
     expect([on[on.length - 1]! - on[on.length - 2]!, off[off.length - 1]! - off[off.length - 2]!]).toEqual([116, 116]);
   }, 240000);
   it("Fake Out's hit-turn flinch in Scene OFF (ROM fsl1-fo-pl-s1-off 192, fsl1-fo-fo-s1-off 194)", () => {
@@ -75,9 +75,9 @@ describe("flc1: the flinched action's print is an action-transition print (secon
 // its window was the ROM's A length + 3 rows, so the hit controller, the hp bar and the flinched action's print after it ran 7 rows early (hit animation 146, flinch print 244 / 236 with the rule above).
 describe("flc1: Fake Out's first-turn hit in Scene ON is a shape-A body (ROM rows)", () => {
   const FAKE_OUT_ON: ReadonlyArray<readonly [string, number, number, number]> = [
-    ["fsl1-fo-pl-s1-on", 0, 153, 247], // player Fake Out, foe Harden
-    ["fsl1-fo-fo-s1-on", 21, 157, 249], // the foe's Fake Out (the player is slower)
-    ["fsl1-fo-sand-s1-on", 0, 153, 245], // the foe answers with Sandstorm
+    ["fsl1-fo-pl-s1-on", 124482551, 153, 247], // player Fake Out, foe Harden
+    ["fsl1-fo-fo-s1-on", 124482551, 157, 249], // the foe's Fake Out (the player is slower)
+    ["fsl1-fo-sand-s1-on", 124482551, 153, 245], // the foe answers with Sandstorm
   ];
   for (const [lab, seed, se13, flinch] of FAKE_OUT_ON) {
     it(`${lab}: hit SE 13 at ${se13}, flinch print ${flinch}`, () => {

@@ -17,7 +17,7 @@ describe("pz1: the Wrap / Fire Spin tick after the weather loop", () => {
 
   // [lab, seed, the trap SEs (id, ROM row) of the first tick]
   it.each([
-    ["pz1-wrapsand-on", "29", [[155, 1202], [155, 1209], [170, 1238]]],
+    ["pz1-wrapsand-on", "124482551", [[155, 1202], [155, 1209], [170, 1238]]],
     ["pz1-wrapgate-on", "", [[155, 1177], [155, 1184], [170, 1213]]],
     ["pz1-firesand-on", "", [[150, 1261]]],
   ] as const)("Scene ON %s (seed '%s'): the first tick's trap SEs are the ROM rows (they were 10 early / 4 late / 10 early)", (lab, seed, expected) => {
@@ -27,7 +27,7 @@ describe("pz1: the Wrap / Fire Spin tick after the weather loop", () => {
   }, 120000);
 
   it.each([
-    ["pz1-wrapsand-off", "29", 911],
+    ["pz1-wrapsand-off", "124482551", 911],
     ["pz1-wrapgate-off", "", 878],
     ["pz1-firesand-off", "", 904],
   ] as const)("Scene OFF %s (seed '%s'): the tick's print command is the ROM's row %s (it was 3 early)", (lab, seed, row) => {

@@ -1,6 +1,6 @@
 // cnf4 (docs/aud251-s11-scoreboard-refresh.md "cnf4", dig2 shape D, T2L 1489 d14 -4): the foe's confusion-ended head ("snapped out of its confusion", BattleScript_MoveUsedIsConfusedNoMore) that opens the turn
 // before a locked continuation (a two-turn strike, Rollout / Ice Ball, Thrash) opened 10 rows early in Scene ON (no menu of its own: the engine's first command sits on the press, the ROM's script 6 + 3 + 1 later)
-// and the two-turn used print then came 6 rows late; Scene OFF's head was exact and its two-turn used print 7 rows early. ROM rows: labs dig2-confend-dig-on (ROM seed 3, ENGINE_RNG_SEED 2) and its
+// and the two-turn used print then came 6 rows late; Scene OFF's head was exact and its two-turn used print 7 rows early. ROM rows: labs dig2-confend-dig-on (ROM seed 3, ENGINE_RNG_SEED 2433557815) and its
 // cnf4-confend-{fly,bounce,rollout,icebl}-s3-on copies (tools/integration/cnf4/mklab.py). A plain Tackle turn after the same head was already exact (cnf4-confend-tackle-s3-on, not replayed: its damage cannot be aligned). No emulator.
 import { describe, expect, it } from "vitest";
 import { runB4mEngine } from "./helpers/b4mEngine.ts";
@@ -8,7 +8,7 @@ import { TWO_TURN_AFTER_CONFUSION_PRINT_ROWS, TWO_TURN_AFTER_FIRST_CONFUSION_PRI
 
 type Engine = { se: Array<[number, number, number]>; cmds: Array<[number, number, number, string, ...unknown[]]> };
 function run(lab: string, scene: "on" | "off"): Engine {
-  return runB4mEngine(lab, 2, scene) as Engine;
+  return runB4mEngine(lab, undefined, scene) as Engine;
 }
 const turn2Messages = (data: Engine) => data.cmds.filter((row) => row[1] === 1 && row[3] === "message").map((row) => row[0]);
 

@@ -5,8 +5,8 @@ import { describe, expect, it } from "vitest";
 import { runB4mEngine } from "./helpers/b4mEngine.ts";
 import { HELD_ITEM_AFTER_EFFECT_MESSAGE_LEAD_ROWS, HELD_ITEM_AFTER_MIRROR_COAT_LEAD_ROWS } from "../src/engine/battleResolutionPresentation.ts";
 
-function seRows(lab: string, seed: number, scene: "on" | "off"): number[][] {
-  return runB4mEngine(lab, seed, scene).se as number[][];
+function seRows(lab: string, _seed: number, scene: "on" | "off"): number[][] {
+  return runB4mEngine(lab, undefined, scene).se as number[][];
 }
 
 describe("shb1: Shell Bell chain after an effect message", () => {
@@ -28,7 +28,7 @@ describe("shb1: Shell Bell chain after an effect message", () => {
   });
 
   it("Scene ON Mirror Coat (t2k16-mirror-on, seed 6): the chain sits on the ROM rows 510 / 542 / 574 / 606 / 678 (ROM lab: HitFromAtkAnimation+0x5 opens 6 rows after the engine's hp command)", () => {
-    const chain = seRows("t2k16-mirror-on", 6, "on").filter((row) => row[0]! >= 500 && row[0]! < 700 && [152, 228, 102].includes(row[1]!)).map((row) => row[0]);
+    const chain = seRows("t2k16-mirror-on", 124482551, "on").filter((row) => row[0]! >= 500 && row[0]! < 700 && [152, 228, 102].includes(row[1]!)).map((row) => row[0]);
     expect(chain).toEqual([510, 542, 574, 606, 678]);
   });
 });

@@ -27,13 +27,13 @@ function seFrames(name: string, seed: number, ids: readonly number[]): Record<nu
 }
 
 describe("gdl1: Leech Seed drain after a Giga Drain heal print (Scene ON)", () => {
-  it("gdl1-plgd-on (seed 89, player Giga Drain): SE 180 / 179 on the ROM rows", () => {
-    const frames = seFrames("gdl1-plgd-on", 89, [180, 179]);
+  it("gdl1-plgd-on (seed 124482551, player Giga Drain): SE 180 / 179 on the ROM rows", () => {
+    const frames = seFrames("gdl1-plgd-on", 124482551, [180, 179]);
     expect(frames[180]).toEqual([104, 806, 2138, 2587, 2999]);
     expect(frames[179]).toEqual([217, 919, 2251, 2700, 3112]);
   }, 120000);
-  it("gdl1-fogd-on (seed 1134, foe Giga Drain): SE 180 / 179 on the ROM rows", () => {
-    const frames = seFrames("gdl1-fogd-on", 1134, [180, 179]);
+  it("gdl1-fogd-on (seed 124482551, foe Giga Drain): SE 180 / 179 on the ROM rows", () => {
+    const frames = seFrames("gdl1-fogd-on", 124482551, [180, 179]);
     expect(frames[180]).toEqual([100, 806, 2122, 2583, 2988]);
     expect(frames[179]).toEqual([213, 919, 2235, 2696, 3101]);
   }, 120000);

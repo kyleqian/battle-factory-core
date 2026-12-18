@@ -35,11 +35,11 @@ function usedPrintStarts(lab: string, seed: number, scene: "on" | "off"): number
 
 describe("ibd1: the locked turn after the weather-end print", () => {
   it("Scene ON (lab ibd1-wend-iceball, ROM used prints 3880 -> 4658): the gap is 778 rows", () => {
-    const starts = usedPrintStarts("ibd1-wend-iceball-on", 124, "on");
+    const starts = usedPrintStarts("ibd1-wend-iceball-on", 124482551, "on");
     expect(starts[4]! - starts[3]!).toBe(778);
   });
   it("Scene OFF (lab ibd1-wend-iceball, ROM used prints 3244 -> 3840): the gap is 596 rows", () => {
-    const starts = usedPrintStarts("ibd1-wend-iceball-off", 124, "off");
+    const starts = usedPrintStarts("ibd1-wend-iceball-off", 124482551, "off");
     expect(starts[4]! - starts[3]!).toBe(596);
   });
   it("lockedHandoffAfterWeatherEndDelta is 0 without a previous segment or a weather-end last print", () => {

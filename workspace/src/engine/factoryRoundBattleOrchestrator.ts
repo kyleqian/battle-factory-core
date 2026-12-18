@@ -399,8 +399,8 @@ export type FactoryRoundBattleOrchestratorConfig = Readonly<{
    */
   lvlMode?: FactoryLvlMode;
   /**
-   * rls2, staged labs only: the ROM lab's `challengeNum`, read by nothing but the locked release's foe AI-choice wait (`factoryAiScriptMask`). A staged
-   * lab keeps win streak 0 for its kernel AI policy; the ROM lab ran its own challenge's `GetAiScriptsInBattleFactory` scripts. Absent = from `factoryWinStreak`.
+   * rls2 / lab1, staged labs only: the ROM lab's `challengeNum`, the streak (challengeNum * 7) both the locked release's foe AI-choice wait and the foe's kernel AI decision
+   * (`factoryAiStreak`) feed `GetAiScriptsInBattleFactory`, as the ROM lab ran its own challenge's scripts. Absent = from `factoryWinStreak`.
    */
   stagedAiScriptChallengeNum?: number;
   /**
@@ -1963,6 +1963,13 @@ function appendDriveEvents(
   return Object.freeze([...events, ...appended]);
 }
 
+/** The streak `GetAiScriptsInBattleFactory` reads for this battle: the real streak + battleIndex, or (staged labs only) the ROM lab's challenge start. */
+function factoryAiStreak(state: FactoryRoundBattleOrchestratorState): number {
+  return state.config.stagedAiScriptChallengeNum === undefined
+    ? state.config.factoryWinStreak + state.round.rules.battleIndex
+    : state.config.stagedAiScriptChallengeNum * 7;
+}
+
 /** The foe's `aiFlags` this battle (battle_factory.c:889-911 `GetAiScriptsInBattleFactory`), from the same challenge input `submitLiveFactoryAiDecision` gets. */
 function factoryAiScriptMask(state: FactoryRoundBattleOrchestratorState): number {
   const generation = state.opponentGenerations.at(-1);
@@ -1970,9 +1977,7 @@ function factoryAiScriptMask(state: FactoryRoundBattleOrchestratorState): number
   return selectFactoryAiMask({
     levelMode: state.config.lvlMode === "open" ? FACTORY_LEVEL_MODE_OPEN : FACTORY_LEVEL_MODE_50,
     battleMode: FACTORY_BATTLE_MODE_SINGLES,
-    factoryWinStreak: state.config.stagedAiScriptChallengeNum === undefined
-      ? state.config.factoryWinStreak + state.round.rules.battleIndex
-      : state.config.stagedAiScriptChallengeNum * 7,
+    factoryWinStreak: factoryAiStreak(state),
     trainerOpponentId: generation.trainerId,
   }).mask;
 }
@@ -2000,7 +2005,7 @@ function driveTrainerBoundary(
       nextBattle,
       nextHistory,
       {
-        factoryWinStreak: state.config.factoryWinStreak + state.round.rules.battleIndex,
+        factoryWinStreak: factoryAiStreak(state),
         trainerOpponentId: state.opponentGenerations.at(-1)!.trainerId,
         ...(state.config.lvlMode === "open" ? { levelMode: 1 as const } : {}),
       },

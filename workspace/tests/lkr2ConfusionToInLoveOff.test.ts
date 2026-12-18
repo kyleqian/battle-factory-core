@@ -14,7 +14,7 @@ const { labBackedStage } = (await import(/* @vite-ignore */ appTracePath)) as {
 
 function headToInLoveGaps(): Array<{ label: string; gap: number }> {
   const request = JSON.parse(readFileSync(new URL("../tools/battle-lab/lov1-confinlove-seismic-off.json", import.meta.url), "utf8")) as { trace: { segments: Array<{ frames: number; buttons?: string[] }> } };
-  let state = labBackedStage("lov1-confinlove-seismic-off.json", createInitialState({ appRoute: "generated-orchestrator", battleScene: "off" }), 76, "off", true);
+  let state = labBackedStage("lov1-confinlove-seismic-off.json", createInitialState({ appRoute: "generated-orchestrator", battleScene: "off" }), 124482551, "off", true);
   const seen = new Set<unknown>();
   let frame = 0;
   let head: { label: string; frame: number } | null = null;

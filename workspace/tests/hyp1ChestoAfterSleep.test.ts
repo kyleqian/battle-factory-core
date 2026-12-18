@@ -29,11 +29,11 @@ function se(name: string, seed: number, scene: "on" | "off"): Record<number, num
 
 // [lab, engine seed matching the ROM's hit / berry, ROM SE 152 x3 + 228 + 102, ROM hit SE 13 of the next action (the tank's Seismic Toss)]
 const CHESTO: ReadonlyArray<readonly [string, number, readonly number[], number]> = [
-  ["hyp1-hyp-chesto-on", 2, [440, 472, 504, 536, 608], 1040],
+  ["hyp1-hyp-chesto-on", 124482551, [440, 472, 504, 536, 608], 1040],
   ["hyp1-hyp-chesto-f-on", 10, [440, 472, 504, 536, 608], 1032],
   ["hyp1-spw-chesto-on", 1, [469, 501, 533, 565, 637], 1069],
   ["hyp1-spw-chesto-f-on", 0, [469, 501, 533, 565, 637], 1061],
-  ["hyp1-hyp-lum-on", 2, [440, 472, 504, 536, 608], 1038],
+  ["hyp1-hyp-lum-on", 124482551, [440, 472, 504, 536, 608], 1038],
 ];
 
 describe("hyp1: Chesto Berry after a primary sleep move (Scene ON)", () => {

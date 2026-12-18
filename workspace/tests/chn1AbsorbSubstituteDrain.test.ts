@@ -8,13 +8,13 @@ import type { BattleResolutionPresentationState } from "../src/engine/battleReso
 
 const appTracePath = "../tools/compare/appTrace.ts";
 const { labBackedStage } = (await import(/* @vite-ignore */ appTracePath)) as {
-  labBackedStage: (name: string, state: ReturnType<typeof createInitialState>, seed: number, scene: "on" | "off", flag: boolean) => ReturnType<typeof createInitialState>;
+  labBackedStage: (name: string, state: ReturnType<typeof createInitialState>, seed: number | undefined, scene: "on" | "off", flag: boolean) => ReturnType<typeof createInitialState>;
 };
 
 type Command = { type: string; lines?: string[]; advance?: string; timing: { minimumFrames: number; holdFrames?: number; tailFrames?: number } };
-function commandsAfterDamaged(lab: string, scene: "on" | "off", seed: number): string[] {
+function commandsAfterDamaged(lab: string, scene: "on" | "off", _seed: number): string[] {
   const request = JSON.parse(readFileSync(new URL(`../tools/battle-lab/${lab}.json`, import.meta.url), "utf8")) as { trace: { segments: Array<{ frames: number; buttons?: string[] }> } };
-  let state = labBackedStage(`${lab}.json`, createInitialState({ appRoute: "generated-orchestrator", battleScene: scene }), seed, scene, true);
+  let state = labBackedStage(`${lab}.json`, createInitialState({ appRoute: "generated-orchestrator", battleScene: scene }), undefined, scene, true);
   for (const advance of traceAdvances(request.trace.segments as never)) {
     state = tick(state, advance.buttons);
     const resolution = state.factoryRoundBattleOrchestrator?.battleResolutionPresentation as BattleResolutionPresentationState | null | undefined;

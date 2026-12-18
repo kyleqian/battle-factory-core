@@ -12,9 +12,9 @@ const { labBackedStage } = (await import(/* @vite-ignore */ appTracePath)) as {
   labBackedStage: (file: string, state: ReturnType<typeof createInitialState>, frame: number | undefined, scene: "on" | "off", romTrainer: boolean) => any;
 };
 
-function commandRows(name: string, scene: "on" | "off", seed: number): Array<{ type: string; start: number }> {
+function commandRows(name: string, scene: "on" | "off", _seed: number): Array<{ type: string; start: number }> {
   const lab = JSON.parse(readFileSync(new URL(`../tools/battle-lab/${name}.json`, import.meta.url), "utf8"));
-  let state = labBackedStage(`${name}.json`, createInitialState({ appRoute: "generated-orchestrator", battleScene: scene }), seed, scene, true);
+  let state = labBackedStage(`${name}.json`, createInitialState({ appRoute: "generated-orchestrator", battleScene: scene }), undefined, scene, true);
   const rows: Array<{ type: string; start: number }> = [];
   let last = "";
   for (const advance of traceAdvances(lab.trace.segments)) {

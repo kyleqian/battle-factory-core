@@ -5,8 +5,8 @@ import { describe, expect, it } from "vitest";
 import { runB4mEngine } from "./helpers/b4mEngine.ts";
 
 type Row = [number, number, number, string, unknown, unknown, unknown, unknown];
-function run(lab: string, seed = "0"): { cmds: Row[]; se: Array<[number, number, number]> } {
-  return runB4mEngine(lab, Number(seed), "off") as { cmds: Row[]; se: Array<[number, number, number]> };
+function run(lab: string, _seed = "0"): { cmds: Row[]; se: Array<[number, number, number]> } {
+  return runB4mEngine(lab, undefined, "off") as { cmds: Row[]; se: Array<[number, number, number]> };
 }
 
 describe("pzw1: the head print after a Wish cast (Scene OFF)", () => {
@@ -17,7 +17,7 @@ describe("pzw1: the head print after a Wish cast (Scene OFF)", () => {
   }, 120000);
 
   it("confusion-ends head opens at the ROM row 1231", () => {
-    const { cmds } = run("pzw1-wishconf-off", "2");
+    const { cmds } = run("pzw1-wishconf-off", "124482551");
     expect(cmds.some((row) => row[0] === 1231 && row[3] === "message")).toBe(true);
   }, 120000);
 });

@@ -30,7 +30,7 @@ function commandRows(name: string, seed: number, scene: "on" | "off"): Array<{ k
 
 describe("rcp6a: Hyper Beam body lead and the Scene ON recharge walk (ROM lab)", () => {
   it("rcp6-eqrecharge-on: HB body lead 5, recharge print 1152, Earthquake print 1253", () => {
-    const rows = commandRows("rcp6-eqrecharge-on", 62, "on");
+    const rows = commandRows("rcp6-eqrecharge-on", 124482551, "on");
     const hb = rows.find((r) => r.type === "move-animation" && r.key === "0.1");
     expect(hb!.bodyLeadFrames).toBe(5);
     expect(rows.find((r) => r.key === "1.0")!.start).toBe(1152);

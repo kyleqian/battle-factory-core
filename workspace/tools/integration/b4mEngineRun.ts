@@ -12,18 +12,7 @@ const { APP_STAGES, labBackedStage } = (await import("../compare/appTrace.ts")) 
 export type B4mRunResult = { cmds: unknown[][]; se: unknown[][]; sounds: unknown[][]; noBody: number[][]; hps: number[][]; hpMismatch: boolean; flinched: boolean; textSeen: boolean };
 export type B4mOptions = { scene?: "on" | "off"; romHps?: [number, number][]; wantText?: RegExp };
 
-/**
- * ais4: a lab-backed engine stage keeps win streak 0, so the foe's kernel AI runs mask 0 (one random pick among its moves); `stagedAiScriptChallengeNum` only reaches the locked release's AI-choice wait.
- * The ROM lab runs GetAiScriptsInBattleFactory for its challengeNum (battle_factory.c:889-911: 2 / 3 = CheckBadMove, >= 4 = all three), so a foe lead with two or more different moves picks by score there and at random here.
- */
-export function labAiMaskStagingNote(lab: { challengeNum?: number; overrides?: { parties?: { opponent?: { moves?: number[] }[] } } }): string | null {
-  const moves = lab.overrides?.parties?.opponent?.[0]?.moves;
-  if (lab.challengeNum === undefined || lab.challengeNum < 2 || moves === undefined || new Set(moves.filter((m) => m !== 0)).size < 2) return null;
-  const rom = lab.challengeNum < 4 ? "CheckBadMove only" : "CheckBadMove + TryToFaint + CheckViability";
-  return `challengeNum ${lab.challengeNum}: the ROM foe AI runs ${rom}, the engine lab stage runs mask 0 (a random pick among the ${new Set(moves.filter((m) => m !== 0)).size} different moves of the lead): the foe's move choice is not comparable (docs/ais4-sleep-talk-ai-padded-labs.md)`;
-}
-
-export function prepareB4mEngine(arg: string, options: B4mOptions = {}): { hasAppStage: boolean; aiMaskNote: string | null; run: (seed: number | undefined) => B4mRunResult } {
+export function prepareB4mEngine(arg: string, options: B4mOptions = {}): { hasAppStage: boolean; run: (seed: number | undefined) => B4mRunResult } {
   const { scene: sceneFlag, romHps, wantText } = options;
   const name = arg.split("/").pop()!.replace(/\.json$/, "");
   const lab = JSON.parse(readFileSync(new URL(`../battle-lab/${name}.json`, import.meta.url), "utf8"));
@@ -78,5 +67,5 @@ export function prepareB4mEngine(arg: string, options: B4mOptions = {}): { hasAp
     }
     return { cmds, se, sounds, noBody, hps, hpMismatch, flinched, textSeen };
   }
-  return { hasAppStage, aiMaskNote: hasAppStage ? null : labAiMaskStagingNote(lab), run };
+  return { hasAppStage, run };
 }

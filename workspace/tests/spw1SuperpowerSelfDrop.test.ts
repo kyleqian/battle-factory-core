@@ -43,7 +43,7 @@ const LABS: [string, number | undefined, number[], number[]][] = [
   ["spw1-snor-phit-s1-on", 13, [569, 647, 738, 1202], [351, 430, 521, 788]], // ROM ON 569 647 738 / 1200, OFF 352 430 521 / 786
   ["spw1-snor-ohit-s1-on", 2, [574, 652, 747, 1211], [356, 435, 530, 797]], // ROM ON 574 652 747 / 1209, OFF 357 435 530 / 795
   ["spw1-mar-phit-s1-on", 13, [437, 513, 604, 1067], [219, 296, 387, 653]], // ROM ON 436 514 605 / 1066, OFF 219 297 388 / 652
-  ["spw1-mar-ohit-s1-on", 21, [434, 510, 605, 1068], [216, 293, 388, 654]], // ROM ON 433 511 606 / 1067, OFF 216 294 389 / 653
+  ["spw1-mar-ohit-s1-on", 124482551, [434, 510, 605, 1068], [216, 293, 388, 654]], // ROM ON 433 511 606 / 1067, OFF 216 294 389 / 653
 ];
 
 describe("spw1: Superpower's self-drop rows (BattleScript_AtkDefDown) follow the attacker self-drop rule", () => {

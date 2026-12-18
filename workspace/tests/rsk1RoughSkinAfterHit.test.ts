@@ -14,9 +14,9 @@ const { labBackedStage } = (await import(/* @vite-ignore */ appTracePath)) as {
 };
 
 /** Every message command's first-glyph frame (start + leadFrames) and every hp command's start frame + timing. */
-function run(name: string, seed: number, scene: "on" | "off") {
+function run(name: string, _seed: number, scene: "on" | "off") {
   const lab = JSON.parse(readFileSync(new URL(`../tools/battle-lab/${name}.json`, import.meta.url), "utf8"));
-  let state: any = labBackedStage(`${name}.json`, createInitialState({ appRoute: "generated-orchestrator", battleScene: scene }), seed, scene, true);
+  let state: any = labBackedStage(`${name}.json`, createInitialState({ appRoute: "generated-orchestrator", battleScene: scene }), undefined, scene, true);
   const total = lab.trace.segments.reduce((n: number, s: { frames: number }) => n + s.frames, 0);
   const prints: number[] = [];
   const hp: Array<{ frame: number; timing: unknown }> = [];

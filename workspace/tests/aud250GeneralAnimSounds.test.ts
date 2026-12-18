@@ -22,7 +22,7 @@ function ourEvents(rom: Fixture): SoundEvent[] {
   let state = createInitialState({ appRoute: rom.trace.route, battleScene: rom.trace.battleScene ?? "on" });
   if (rom.trace.appStage !== undefined && rom.trace.appStage.frame === 0) {
     const stage = APP_STAGES[rom.trace.appStage.id];
-    state = stage !== undefined ? stage(state) : labBackedStage(`${rom.trace.appStage.id}.json`, state, rom.engineSeed, rom.trace.battleScene ?? "on", true);
+    state = stage !== undefined ? stage(state) : labBackedStage(`${rom.trace.appStage.id}.json`, state, undefined, rom.trace.battleScene ?? "on", true);
   }
   const events: SoundEvent[] = [];
   for (const advance of traceAdvances(rom.trace.segments)) {

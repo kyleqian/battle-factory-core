@@ -6,8 +6,8 @@ import { runB4mEngine } from "./helpers/b4mEngine.ts";
 import { FOCUS_BAND_AFTER_CRIT_OFF_PAUSE_EARLY_ROWS } from "../src/engine/battleResolutionPresentation.ts";
 
 type Row = [number, number, number, string, unknown, unknown, { minimumFrames?: number } | null, unknown];
-function cmds(lab: string, seed: string): Row[] {
-  return (runB4mEngine(lab, seed === "" ? undefined : Number(seed), "off") as { cmds: Row[] }).cmds;
+function cmds(lab: string, _seed: string): Row[] {
+  return (runB4mEngine(lab, undefined, "off") as { cmds: Row[] }).cmds;
 }
 
 describe("pz1: Focus Band after a crit print, Scene OFF (ROM lab)", () => {

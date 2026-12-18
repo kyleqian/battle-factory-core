@@ -1,14 +1,10 @@
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { spawnSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 import { chooseFactoryAiScoredDecision, type FactoryAiScoredView } from "../src/engine/factoryAiDecisionPolicy.ts";
 import { selectFactoryAiMask } from "../src/engine/factoryAiMaskSelection.ts";
 import { createBattleCommandRequest } from "../src/engine/battleDecisionBoundary.ts";
 import { DEFAULT_STAT_STAGE } from "../src/engine/damageCalc.ts";
 import { createInitialState } from "../src/engine/core.ts";
-import { labAiMaskStagingNote } from "../tools/integration/b4mEngineRun.ts";
+import { runB4mEngine } from "./helpers/b4mEngine.ts";
 
 const appTracePath = "../tools/compare/appTrace.ts";
 const { labBackedStage } = (await import(/* @vite-ignore */ appTracePath)) as {
@@ -16,8 +12,8 @@ const { labBackedStage } = (await import(/* @vite-ignore */ appTracePath)) as {
 };
 
 // docs/ais4-sleep-talk-ai-padded-labs.md. tbd10 saw the engine's foe AI pick Sleep Talk where the ROM picks the damaging move in the padded labs
-// (tools/battle-lab/tbd10-{a,t,ap}{1,2,3}-s1-*.json: Machamp [Acid, Sleep Talk x3], challengeNum 2). The engine's POLICY is right; the lab stage is the artifact:
-// a lab-backed stage keeps win streak 0 (mask 0, one random pick), the ROM lab runs GetAiScriptsInBattleFactory for its challengeNum (battle_factory.c:889-911).
+// (tools/battle-lab/tbd10-{a,t,ap}{1,2,3}-s1-*.json: Machamp [Acid, Sleep Talk x3], challengeNum 2). The engine's POLICY was right; the lab stage was the artifact (lab1 fixed it):
+// a lab-backed stage kept win streak 0 (mask 0, one random pick), the ROM lab runs GetAiScriptsInBattleFactory for its challengeNum (battle_factory.c:889-911).
 //
 // ROM runs (tools/audio/romAiDecision.py --profile off, seed 1, Lileep L50 [Splash] vs the foe awake at full HP; the turn-number draw leaves the rng at `start`,
 // the foe's 4 simulatedRNG + 1 tie draws follow):
@@ -77,41 +73,28 @@ describe("ROM labs: the foe's scored AI picks by score when Sleep Talk is in its
   });
 });
 
-describe("the tbd10 padded labs' engine side is staged at mask 0 (the artifact)", () => {
-  it("a lab-backed stage keeps win streak 0 while the lab's challengeNum 2 is only stagedAiScriptChallengeNum", () => {
-    const state = labBackedStage("tbd10-a1-s1-off.json", createInitialState({ appRoute: "generated-orchestrator", battleScene: "off" }), undefined, "off", true);
-    const orchestrator = state.factoryRoundBattleOrchestrator!;
-    expect(orchestrator.config.stagedAiScriptChallengeNum).toBe(2);
-    const streak = orchestrator.config.factoryWinStreak + orchestrator.round.rules.battleIndex;
-    expect(selectFactoryAiMask({ levelMode: 0, battleMode: 0, factoryWinStreak: streak, trainerOpponentId: 110 }).mask).toBe(0);
+describe("the staged lab's foe AI runs the ROM lab's mask (lab1)", () => {
+  const stage = (name: string) => labBackedStage(`${name}.json`, createInitialState({ appRoute: "generated-orchestrator", battleScene: "off" }), undefined, "off", true);
+
+  it("a staged lab carries the lab's challengeNum, and the foe AI streak is challengeNum * 7 (mask 1 at 2, mask 7 at 7)", () => {
+    expect(stage("tbd10-a1-s1-off").factoryRoundBattleOrchestrator!.config.stagedAiScriptChallengeNum).toBe(2);
+    expect(stage("ais4-m7-s1-off").factoryRoundBattleOrchestrator!.config.stagedAiScriptChallengeNum).toBe(7);
     expect(selectFactoryAiMask({ levelMode: 0, battleMode: 0, factoryWinStreak: 2 * 7, trainerOpponentId: 110 }).mask).toBe(1);
+    expect(selectFactoryAiMask({ levelMode: 0, battleMode: 0, factoryWinStreak: 7 * 7, trainerOpponentId: 110 }).mask).toBe(7);
   });
 
-  it("labAiMaskStagingNote flags the padded labs and the legal ones, not the k = 4 / single-move / challenge < 2 labs", () => {
-    const lab = (name: string) => JSON.parse(readFileSync(new URL(`../tools/battle-lab/${name}.json`, import.meta.url), "utf8"));
-    for (const name of ["tbd10-a1-s1-off", "tbd10-t3-s1-on", "tbd10-ap2-s1-off", "ais4-m2-s1-off", "ais4-x2-s1-off", "ais4-m7-s1-off", "ais4-x7-s1-off"]) {
-      expect(labAiMaskStagingNote(lab(name)), name).toMatch(/engine lab stage runs mask 0/);
-    }
-    expect(labAiMaskStagingNote(lab("ais4-m2-s1-off"))).toMatch(/CheckBadMove only/);
-    expect(labAiMaskStagingNote(lab("ais4-m7-s1-off"))).toMatch(/CheckBadMove \+ TryToFaint \+ CheckViability/);
-    for (const name of ["tbd10-a4-s1-off", "tbd10-t4-s1-on", "tbd10-growl-s1-off", "tbd10-st-s1-off"]) expect(labAiMaskStagingNote(lab(name)), name).toBeNull();
-    expect(labAiMaskStagingNote({ challengeNum: 1, overrides: { parties: { opponent: [{ moves: [51, 214, 214, 214] }] } } })).toBeNull();
-    expect(labAiMaskStagingNote({ challengeNum: 2 })).toBeNull();
-  });
-
-  it("labCompare.py prints the AI-MASK line only when the engine json carries aiMask", () => {
-    const table = (aiMask?: string): string => {
-      const d = mkdtempSync(join(tmpdir(), "ais4-labcmp-"));
-      const ptr = 0x08000000 + 0x100;
-      const rows = Array.from({ length: 20 }, (_, i) => [i + 1, ptr, 0, 0, ptr, 0, 0, 0, 0, 0]);
-      writeFileSync(join(d, "k.rom.json"), JSON.stringify({ rows, names: { [`0x${ptr.toString(16)}`]: "BattleScript_X" } }));
-      writeFileSync(join(d, "k.se.json"), JSON.stringify({ events: [] }));
-      writeFileSync(join(d, "k.eng.json"), JSON.stringify({ cmds: [], sounds: [], se: [], noBody: [], hps: [], ...(aiMask === undefined ? {} : { aiMask }) }));
-      const r = spawnSync("python3", ["tools/integration/labCompare.py", "table", d, "k"], { cwd: process.cwd(), encoding: "utf8" });
-      expect(r.status, r.stderr).toBe(0);
-      return r.stdout;
-    };
-    expect(table("challengeNum 2: x")).toMatch(/^AI-MASK k: challengeNum 2: x$/m);
-    expect(table()).not.toMatch(/AI-MASK/);
+  // The player's hp deltas of the ROM runs (labCompare DAMAGE "same" at the ROM start tools/compare/labRomStarts.json, scene OFF, the foe replies from the lead's scored AI).
+  // Before lab1 the engine drew one random pick (mask 0) here: the padded labs saw Sleep Talk / a different damage roll, and every later roll moved.
+  it.each([
+    ["tbd10-a1-s1-off (Machamp [Acid, Sleep Talk x3], mask 1)", "tbd10-a1-s1-off", [-27, -27, -43, -39, -5]],
+    ["tbd10-t1-s1-off", "tbd10-t1-s1-off", [-11, -11, -12, -10, -10, -11, -11, -10, -11]],
+    ["tbd10-ap1-s1-off", "tbd10-ap1-s1-off", [-40, -39, -62]],
+    ["ais4-m2-s1-off (legal set, mask 1)", "ais4-m2-s1-off", [-11, -11, -11, -28, -29, -24]],
+    ["ais4-x2-s1-off (Exploud set, mask 1)", "ais4-x2-s1-off", [-19, -18, -9, -9, -17]],
+    ["ais4-m7-s1-off (legal set, mask 7)", "ais4-m7-s1-off", [-26, -25, -26, -28, -29, -7]],
+    ["ais4-x7-s1-off (Exploud set, mask 7)", "ais4-x7-s1-off", [-18, -20, -17, -17, -18, -17, -18, -16]],
+  ] as const)("%s: the engine's player hp deltas equal the ROM's", (_label, name, deltas) => {
+    const { hps } = runB4mEngine(name, undefined, "off") as { hps: number[][] };
+    expect(hps.map((h) => h[3]! - h[2]!)).toEqual(deltas);
   });
 });

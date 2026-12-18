@@ -29,7 +29,7 @@ function commandsAfterFaded(lab: string, scene: "on" | "off", seed: number): str
 
 describe("rsb1: Substitute faded -> the next action's Recover (ROM lab, engine seed 15)", () => {
   it("rsb1-foe-psy-s1-on: after the FADED hold piece, the 15-row action-transition pause, the two MoveEnd receipts and the Recover print", () => {
-    expect(commandsAfterFaded("rsb1-foe-psy-s1-on", "on", 15).slice(0, 4)).toEqual([
+    expect(commandsAfterFaded("rsb1-foe-psy-s1-on", "on", 124482551).slice(0, 4)).toEqual([
       "move-animation:15", "sprite-visibility:1", "sprite-visibility:1", "message:0",
     ]);
   });

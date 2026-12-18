@@ -12,7 +12,7 @@ const { labBackedStage } = (await import(/* @vite-ignore */ appTracePath)) as {
 
 function hpToRagePrint(name: string, scene: "on" | "off"): number[] {
   const lab = JSON.parse(readFileSync(new URL(`../tools/battle-lab/${name}.json`, import.meta.url), "utf8"));
-  let state: any = labBackedStage(`${name}.json`, createInitialState({ appRoute: "generated-orchestrator", battleScene: scene }), 21, scene, true);
+  let state: any = labBackedStage(`${name}.json`, createInitialState({ appRoute: "generated-orchestrator", battleScene: scene }), undefined, scene, true);
   const total = lab.trace.segments.reduce((n: number, s: { frames: number }) => n + s.frames, 0);
   let key = "";
   let hpStart = -1;

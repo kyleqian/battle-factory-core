@@ -2942,10 +2942,18 @@ export function labBackedStageOptions(json: LabScenario, lab: string): { options
   };
 }
 
+let labRomStarts: Record<string, number> | undefined;
+// The ROM's gRngValue right after the turn-number draw for a lab (romAiDecision.py --rng-log); the engine seed that reproduces the ROM lab.
+function romStartSeed(lab: string): number | undefined {
+  labRomStarts ??= JSON.parse(readFileSync(new URL("./labRomStarts.json", import.meta.url), "utf8")) as Record<string, number>;
+  return labRomStarts[lab];
+}
+
 export function labBackedStage(scenario: string, state: EngineState, rngSeed?: number, scene?: "on" | "off", romTrainer = false): EngineState {
   const path = labScenarioPath(scenario);
   const lab = path.pathname.split("/").pop()!.replace(/\.json$/, "");
   const file = JSON.parse(readFileSync(path, "utf8")) as LabScenario;
+  if (romTrainer && rngSeed === undefined) rngSeed = romStartSeed(lab);
   const json = scene === undefined ? file : { ...file, profile: `battle-scene-${scene}` };
   const { options, playerBench, playerBenchHp } = labBackedStageOptions(json, lab);
   const staged = midBattleSwitchStage(state, lab, playerBench, playerBenchHp, rngSeed === undefined ? options : { ...options, rngSeed });

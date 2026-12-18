@@ -29,7 +29,7 @@ function seFrames(name: string, scene: "on" | "off", seed: number, ids: readonly
 
 describe("ctr1: Mirror Coat hit SE 13 and body SE 207 (Scene ON)", () => {
   it.each([
-    ["dbk1-mc-foe-on", 21, 371, 440],
+    ["dbk1-mc-foe-on", 124482551, 371, 440],
     ["dbk1-mc-plr-on", 4, 379, 448],
   ] as const)("%s: SE 207 / SE 13 equal the ROM's", (name, seed, se207, se13) => {
     const rows = seFrames(name, "on", seed, [207, 13]).filter(([, frame]) => frame > 300 && frame < 500);

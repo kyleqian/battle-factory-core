@@ -13,9 +13,9 @@ const { labBackedStage } = (await import(/* @vite-ignore */ appTracePath)) as {
   labBackedStage: (file: string, state: ReturnType<typeof createInitialState>, rngSeed: number | undefined, scene: "on" | "off", romTrainer?: boolean) => any;
 };
 
-function se16Frames(name: string, scene: "on" | "off", seed: number | undefined): number[] {
+function se16Frames(name: string, scene: "on" | "off", _seed: number | undefined): number[] {
   const lab = JSON.parse(readFileSync(new URL(`../tools/battle-lab/${name}.json`, import.meta.url), "utf8"));
-  let state = labBackedStage(`${name}.json`, createInitialState({ appRoute: "generated-orchestrator", battleScene: scene }), seed, scene, true);
+  let state = labBackedStage(`${name}.json`, createInitialState({ appRoute: "generated-orchestrator", battleScene: scene }), undefined, scene, true);
   const out: number[] = [];
   const total = lab.trace.segments.reduce((n: number, s: { frames: number }) => n + s.frames, 0);
   for (const advance of traceAdvances(lab.trace.segments)) {
@@ -45,9 +45,9 @@ describe("dbk1: the Destiny Bond KO chain's FaintAttacker cry", () => {
 // ROM frames: labCompare rows of dbk1-mc-{foe,plr}-{on,off} (Abra Surf vs Wobbuffet Mirror Coat); ENGINE_RNG_SEED 21 / 4 match the ROM damage.
 describe("dbk1: the Mirror Coat KO's FaintTarget cry", () => {
   it.each([
-    ["dbk1-mc-foe-on", "on", 21, 651],
+    ["dbk1-mc-foe-on", "on", 124482551, 651],
     ["dbk1-mc-plr-on", "on", 4, 659],
-    ["dbk1-mc-foe-off", "off", 21, 483],
+    ["dbk1-mc-foe-off", "off", 124482551, 483],
   ] as const)("%s Scene %s: SE 16 equals the ROM's", (name, scene, seed, rom) => {
     expect(se16Frames(name, scene, seed)[0]).toBe(rom);
   }, 120000);

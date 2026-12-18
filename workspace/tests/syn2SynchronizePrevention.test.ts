@@ -44,7 +44,7 @@ describe("syn2: Synchronize-reflected status prevented (ROM labs)", () => {
 function cuteCharmAfterRecoil(scene: "on" | "off"): number {
   const lab = `syn2-charmrecoil-s5-${scene}`;
   const request = JSON.parse(readFileSync(new URL(`../tools/battle-lab/${lab}.json`, import.meta.url), "utf8")) as { trace: { segments: Array<{ frames: number; buttons?: string[] }> } };
-  let state = labBackedStage(`${lab}.json`, createInitialState({ appRoute: "generated-orchestrator", battleScene: scene }), 1, scene, true);
+  let state = labBackedStage(`${lab}.json`, createInitialState({ appRoute: "generated-orchestrator", battleScene: scene }), undefined, scene, true);
   for (const advance of traceAdvances(request.trace.segments as never)) {
     state = tick(state, advance.buttons);
     const resolution = state.factoryRoundBattleOrchestrator?.battleResolutionPresentation as BattleResolutionPresentationState | null | undefined;

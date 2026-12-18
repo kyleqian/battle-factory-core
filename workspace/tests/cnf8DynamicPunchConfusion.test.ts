@@ -31,9 +31,9 @@ function commandStarts(name: string, seed: number, scene: "on" | "off", from: nu
 
 const cases = [
   // lab, engine seed, ROM rows, first command frame - 1, expected starts
-  ["cnf8-dyn-se-s1-on", 51, "hit ROM `+0x5` 621, SE 14 ROM 620, effectiveness print 733, SE 176 ROM 823 (= status-animation start + 3)", 487,
+  ["cnf8-dyn-se-s1-on", 124482551, "hit ROM `+0x5` 621, SE 14 ROM 620, effectiveness print 733, SE 176 ROM 823 (= status-animation start + 3)", 487,
     [{ type: "move-animation", start: 489 }, { type: "hit-animation", start: 621 }, { type: "hp", start: 656 }, { type: "message", start: 733 }, { type: "status-animation", start: 820 }]],
-  ["cnf8-dyn-nve-s1-on", 51, "hit ROM `+0x5` 620, SE 12 ROM 618, effectiveness print 668, SE 176 ROM 761", 485,
+  ["cnf8-dyn-nve-s1-on", 124482551, "hit ROM `+0x5` 620, SE 12 ROM 618, effectiveness print 668, SE 176 ROM 761", 485,
     [{ type: "move-animation", start: 487 }, { type: "hit-animation", start: 619 }, { type: "hp", start: 654 }, { type: "message", start: 668 }, { type: "status-animation", start: 758 }]],
 ] as const;
 

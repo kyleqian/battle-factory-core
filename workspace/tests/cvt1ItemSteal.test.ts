@@ -53,7 +53,7 @@ describe("cvt1 constants", () => {
 
 describe("cvt1 Scene ON", () => {
   it("Covet, player thief: one ITEM_STEAL command (121 frames) after the hp bar's 6-row tail; SE 125 at +29 / +51 / +67 with pans 63 / 63 / -64 (ROM 339 / 361 / 377 on a command at 310)", () => {
-    const r = run("cvt1-covet-player-on", 21);
+    const r = run("cvt1-covet-player-on", 124482551);
     const [steal] = steals(r);
     expect(steals(r)).toHaveLength(1);
     expect(steal!.command).toMatchObject({ battler: 1, timing: { minimumFrames: 121 } });
@@ -65,7 +65,7 @@ describe("cvt1 Scene ON", () => {
   });
 
   it("Covet, opponent thief: the same rows with the pans mirrored (ROM 343 / 365 / 381)", () => {
-    const r = run("cvt1-covet-opponent-on", 21);
+    const r = run("cvt1-covet-opponent-on", 124482551);
     const [steal] = steals(r);
     expect(steal!.command).toMatchObject({ battler: 0, timing: { minimumFrames: 121 } });
     expect(sound125(r)).toEqual([[343, 125, -63], [365, 125, -63], [381, 125, 63]]);
@@ -78,7 +78,7 @@ describe("cvt1 Scene ON", () => {
   });
 
   it("Thief (6-HP bar): the SE gate holds the launch (command 144 = 121 + 23) and the bar has no 28-row floor", () => {
-    const r = run("cvt1-thief-player-on", 6);
+    const r = run("cvt1-thief-player-on", 124482551);
     const [steal] = steals(r);
     expect(steal!.command).toMatchObject({ timing: { minimumFrames: 144, seGateFrames: 23 } });
     expect(r.commands.find((c) => c.command.type === "hp")!.command).toMatchObject({ timing: { minimumFrames: 0 } });

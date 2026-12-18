@@ -36,7 +36,7 @@ const HIT = "BattleScript_HitFromAtkAnimation";
 const crit: Row = ["message", HIT, { messageId: "STRINGID_CRITICALHIT" }];
 
 describe("rcp8: crit print -> BattleScript_MoveEffectUproar", () => {
-  it.each([["rcp8-uproar-on-s5", "on", 211], ["rcp8-uproar-off-s5", "off", 211], ["rcp8-uproar-on-s7", "on", 69], ["rcp8-uproar-off-s9", "off", 69]] as const)("%s: crit print -> the Uproar print is 83 rows", (name, scene, seed) => {
+  it.each([["rcp8-uproar-on-s5", "on", 3754135867], ["rcp8-uproar-off-s5", "off", 3754135867], ["rcp8-uproar-on-s7", "on", 4031546523], ["rcp8-uproar-off-s9", "off", 4031546523]] as const)("%s: crit print -> the Uproar print is 83 rows", (name, scene, seed) => {
     const rows = commandRows(name, scene, seed);
     const at = rows.findIndex((row, index) => row.type === "message" && rows[index - 1]?.type === "hp");
     expect(at).toBeGreaterThan(0);

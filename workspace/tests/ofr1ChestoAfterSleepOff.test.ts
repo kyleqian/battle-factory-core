@@ -31,12 +31,12 @@ function se13(name: string, seed: number): number[] {
 const LABS: ReadonlyArray<readonly [string, number, number]> = [
   ["hyp1-spw-chesto-off", 1, 433],
   ["hyp1-spw-chesto-f-off", 1, 425],
-  ["hyp1-hyp-chesto-off", 2, 429],
+  ["hyp1-hyp-chesto-off", 124482551, 429],
   ["hyp1-hyp-chesto-f-off", 10, 421],
   // Lum Berry after the same move: its cure print was +2 and the next action -10 (BerryCureChosenStatusRet icon -> next print 11 rows, the engine's icon lasted 1)
   ["hyp1-spw-lum-off", 1, 431],
   ["hyp1-spw-lum-f-off", 1, 423],
-  ["hyp1-hyp-lum-off", 2, 427],
+  ["hyp1-hyp-lum-off", 124482551, 427],
   ["hyp1-hyp-lum-f-off", 10, 419],
 ];
 

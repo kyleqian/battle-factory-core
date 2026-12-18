@@ -30,8 +30,8 @@ function commandRows(name: string, seed: number): Array<{ type: string; start: n
 
 describe("prs1: Present's hit body is shape A (Scene ON, ROM labs)", () => {
   it.each([
-    ["prs1-presentslash-s2-on", 62, 265, 369],
-    ["prs1-presentslash-s3-on", 31, 265, 343],
+    ["prs1-presentslash-s2-on", 653785646, 265, 369],
+    ["prs1-presentslash-s3-on", 2433557815, 265, 343],
   ] as const)("%s (seed %i): Present body lead 7, hit animation and the Slash used print on the ROM rows", (name, seed, hitAt, slashPrintAt) => {
     const rows = commandRows(name, seed);
     const present = rows.findIndex((r) => r.type === "move-animation" && r.start === 51);

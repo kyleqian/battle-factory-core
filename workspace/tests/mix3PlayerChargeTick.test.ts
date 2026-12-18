@@ -11,7 +11,7 @@ function run(lab: string, seed: string): { cmds: Row[]; se: Array<[number, numbe
 
 describe("mix3: the player's charge print before the Hail tick", () => {
   it.each([
-    ["mix3-dighail-plr-on", "45", 2399, 2520, 3051],
+    ["mix3-dighail-plr-on", "124482551", 2399, 2520, 3051],
     ["mix3-dighail-plr-ss-on", "5", 2403, 2524, 3049],
   ] as const)("%s (seed %s): the tick print is the ROM's row %s (it was 3 late), SE 242 the ROM's %s, the strike turn's SE 141 at %s", (lab, seed, printRow, seRow, strikeRow) => {
     const { cmds, se } = run(lab, seed);

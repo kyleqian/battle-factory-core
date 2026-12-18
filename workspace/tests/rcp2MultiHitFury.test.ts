@@ -29,11 +29,11 @@ function commandRows(name: string, seed: number): Array<{ type: string; start: n
 const starts = (rows: Array<{ type: string; start: number }>, type: string) => rows.filter((row) => row.type === type).map((row) => row.start);
 
 describe("rcp2: multi-hit loop crit hand-off + Fury Swipes", () => {
-  it("rcp2-fsp-on-s3 (ROM labs, matched damage ENGINE_RNG_SEED 71): hit 2's attack animation and the post-loop move run on the ROM rows", () => {
-    expect(starts(commandRows("rcp2-fsp-on-s3", 71), "move-animation").slice(0, 3)).toEqual([58, 185, 397]);
+  it("rcp2-fsp-on-s3 (ROM labs, matched damage ENGINE_RNG_SEED 2433557815): hit 2's attack animation and the post-loop move run on the ROM rows", () => {
+    expect(starts(commandRows("rcp2-fsp-on-s3", 2433557815), "move-animation").slice(0, 3)).toEqual([58, 185, 397]);
   });
-  it("rcp2-dkp-on-s3 (ROM lab, matched ENGINE_RNG_SEED 14): the crit on hit 1 hands 2 rows to hit 2's box (the engine was 2 rows early)", () => {
-    expect(starts(commandRows("rcp2-dkp-on-s3", 14), "move-animation").slice(0, 3)).toEqual([58, 261, 618]);
+  it("rcp2-dkp-on-s3 (ROM lab, matched ENGINE_RNG_SEED 2433557815): the crit on hit 1 hands 2 rows to hit 2's box (the engine was 2 rows early)", () => {
+    expect(starts(commandRows("rcp2-dkp-on-s3", 2433557815), "move-animation").slice(0, 3)).toEqual([58, 261, 618]);
   });
   it("hands the crit -> result-message rows to a non-final loop crit as well as the final one", () => {
     const label = "BattleScript_DoMultiHit";

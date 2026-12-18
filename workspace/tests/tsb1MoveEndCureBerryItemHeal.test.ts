@@ -40,7 +40,7 @@ function run(name: string, seed: number, scene: "on" | "off") {
 // [print rows after the cure berry's own print (BerryCureChosenStatusRet+0xc 2350): the Leftovers heal's print (ItemHealHP_Ret+0xa), the next hit's print (HitFromAtkString+0x1)]
 describe("tsb1: the item heal after a MoveEnd cure berry (ROM rows, Scene ON)", () => {
   it("Leftovers heal print 2684 and the Solar Beam hit's print 2833 after the Lum cure (not 2680 / 2829)", () => {
-    const { prints } = run("tsb1-lpt-s8-on", 61, "on");
+    const { prints } = run("tsb1-lpt-s8-on", 1699966054, "on");
     expect(prints).toContain(2350);
     expect(prints).toContain(2684);
     expect(prints).toContain(2833);

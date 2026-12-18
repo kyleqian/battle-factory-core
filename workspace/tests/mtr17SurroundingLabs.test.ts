@@ -10,7 +10,7 @@ import { traceAdvances } from "../tools/compare/traceReplay.ts";
 
 const appTracePath = "../tools/compare/appTrace.ts";
 const { labBackedStage } = (await import(/* @vite-ignore */ appTracePath)) as {
-  labBackedStage: (file: string, state: ReturnType<typeof createInitialState>, seed: number, scene: "on" | "off", romTrainer?: boolean) => any;
+  labBackedStage: (file: string, state: ReturnType<typeof createInitialState>, seed: number | undefined, scene: "on" | "off", romTrainer?: boolean) => any;
 };
 
 const MOVES: readonly { name: string; ids: readonly number[]; rows: number | Readonly<Record<"player" | "opp", number>>; seeds: Readonly<Record<"player" | "opp", number>> }[] = [
@@ -24,9 +24,9 @@ const MOVES: readonly { name: string; ids: readonly number[]; rows: number | Rea
 // Hydro Cannon: SE 163, 164, the move's own hit 13, then the foe's (Lv45 Snorlax, slower) Tackle 139 / 13 and both prints at +0 on both sides; the player lab's recharge-turn rows after the Tackle (BattleScript_MoveUsedMustRecharge print and later) are 2 rows early and not pinned.
 // Frenzy Plant: nine SE 155, six SE 134, the move's own hit 13, then the foe's (Lv45 Snorlax, slower) Tackle 139 / 13 and both prints at +0 on both sides; the player lab's recharge-turn rows (print and later) are 2 rows early and not pinned.
 
-function engineRows(lab: string, ids: readonly number[], seed: number): string[] {
+function engineRows(lab: string, ids: readonly number[], _seed: number): string[] {
   const json = JSON.parse(readFileSync(new URL(`../tools/battle-lab/${lab}.json`, import.meta.url), "utf8"));
-  let state = labBackedStage(`${lab}.json`, createInitialState({ appRoute: "generated-orchestrator", battleScene: "on" }), seed, "on", true);
+  let state = labBackedStage(`${lab}.json`, createInitialState({ appRoute: "generated-orchestrator", battleScene: "on" }), undefined, "on", true);
   const out: string[] = [];
   const total = json.trace.segments.reduce((n: number, s: { frames: number }) => n + s.frames, 0);
   for (const advance of traceAdvances(json.trace.segments)) {

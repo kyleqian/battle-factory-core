@@ -12,7 +12,7 @@ import { readFileSync } from "node:fs";
 
 function messages(lab: string, scene: "on" | "off"): { frame: number; text: string }[] {
   let state: any = createInitialState({ appRoute: "generated-orchestrator", battleScene: scene });
-  state = labBackedStage(`${lab}.json`, state, 1, scene, true);
+  state = labBackedStage(`${lab}.json`, state, undefined, scene, true);
   const segments = JSON.parse(readFileSync(new URL(`../tools/battle-lab/${lab}.json`, import.meta.url), "utf8")).trace.segments;
   const out: { frame: number; text: string }[] = [];
   let last = "";

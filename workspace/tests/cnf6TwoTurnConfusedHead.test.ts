@@ -10,9 +10,9 @@ const { labBackedStage } = (await import(/* @vite-ignore */ appTracePath)) as {
   labBackedStage: (file: string, state: ReturnType<typeof createInitialState>, seed: number | undefined, scene: "on" | "off", romTrainer: boolean) => any;
 };
 
-function messageStarts(name: string, seed: number): { type: string; start: number; lead: number }[] {
+function messageStarts(name: string, _seed: number): { type: string; start: number; lead: number }[] {
   const lab = JSON.parse(readFileSync(new URL(`../tools/battle-lab/${name}.json`, import.meta.url), "utf8"));
-  let state = labBackedStage(`${name}.json`, createInitialState({ appRoute: "generated-orchestrator", battleScene: "on" }), seed, "on", true);
+  let state = labBackedStage(`${name}.json`, createInitialState({ appRoute: "generated-orchestrator", battleScene: "on" }), undefined, "on", true);
   const rows: { type: string; start: number; lead: number }[] = [];
   let last = "";
   for (const advance of traceAdvances(lab.trace.segments)) {
@@ -30,7 +30,7 @@ function messageStarts(name: string, seed: number): { type: string; start: numbe
 
 describe("cnf6a: a confused foe's two-turn second turn", () => {
   it("cnf6-rw-s1-on (Razor Wind, hurt head): head glyph ROM 1173, SE 176 at 1265, used glyph ROM 1373 (the command starts 1368 with leadFrames 5)", { timeout: 180_000 }, () => {
-    expect(messageStarts("cnf6-rw-s1-on", 1).slice(0, 3)).toEqual([
+    expect(messageStarts("cnf6-rw-s1-on", 124482551).slice(0, 3)).toEqual([
       { type: "message", start: 1163, lead: 10 },
       { type: "status-animation", start: 1262, lead: 0 },
       { type: "message", start: 1368, lead: 5 },

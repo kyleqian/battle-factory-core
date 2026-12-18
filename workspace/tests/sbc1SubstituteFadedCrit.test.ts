@@ -12,9 +12,9 @@ const { labBackedStage } = (await import(/* @vite-ignore */ appTracePath)) as {
 };
 
 type Command = { type: string; lines?: string[]; timing: { minimumFrames: number; holdFrames?: number } };
-function fadedAndNext(lab: string, scene: "on" | "off", seed: number | undefined): string[] {
+function fadedAndNext(lab: string, scene: "on" | "off", _seed: number | undefined): string[] {
   const request = JSON.parse(readFileSync(new URL(`../tools/battle-lab/${lab}.json`, import.meta.url), "utf8")) as { trace: { segments: Array<{ frames: number; buttons?: string[] }> } };
-  let state = labBackedStage(`${lab}.json`, createInitialState({ appRoute: "generated-orchestrator", battleScene: scene }), seed, scene, true);
+  let state = labBackedStage(`${lab}.json`, createInitialState({ appRoute: "generated-orchestrator", battleScene: scene }), undefined, scene, true);
   for (const advance of traceAdvances(request.trace.segments as never)) {
     state = tick(state, advance.buttons);
     const resolution = state.factoryRoundBattleOrchestrator?.battleResolutionPresentation as BattleResolutionPresentationState | null | undefined;

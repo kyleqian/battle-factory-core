@@ -38,8 +38,8 @@ describe("eti1: the poison tick after a Leech Seed drain print (Scene ON)", () =
 });
 
 describe("eti1: the Leech Seed drain after a poison tick (Scene ON)", () => {
-  it("eti1-td-pf-on (seed 2, the faster player is poisoned, the foe's drain follows): SE 180 / 179 on the ROM rows", () => {
-    const frames = seFrames("eti1-td-pf-on", 2, [180, 179]);
+  it("eti1-td-pf-on (seed 124482551, the faster player is poisoned, the foe's drain follows): SE 180 / 179 on the ROM rows", () => {
+    const frames = seFrames("eti1-td-pf-on", 124482551, [180, 179]);
     expect(frames[180]).toEqual([999, 2231, 3718, 5208]);
     expect(frames[179]).toEqual([1112, 2344, 3831, 5321]);
   }, 180000);

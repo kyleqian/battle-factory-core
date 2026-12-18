@@ -51,8 +51,8 @@ describe("lst2: Scene ON drain SE 180 after the foe's last move", () => {
   it("after Thunder Wave (paralysis icon, lst2-twave-on): the first turn's ROM 696", () => {
     expect(seFrames("lst2-twave-on", undefined, 180)[0]).toBe(696);
   });
-  it("after Double-Edge recoil (lst2-recoil1-on, seed 16): ROM 807", () => {
-    expect(seFrames("lst2-recoil1-on", 16, 180)).toEqual([807]);
+  it("after Double-Edge recoil (lst2-recoil1-on, seed 124482551): ROM 807", () => {
+    expect(seFrames("lst2-recoil1-on", 124482551, 180)).toEqual([807]);
   });
   it("after Rest + Chesto (lst2-rest-on): ROM 519 / 2570 / 3783", () => {
     expect(seFrames("lst2-rest-on", undefined, 180)).toEqual([519, 2570, 3783]);
@@ -63,7 +63,7 @@ describe("lst2: Scene OFF drained print after the foe's last move", () => {
   it.each([
     ["lst2-spore-off", undefined, 450],
     ["lst2-twave-off", undefined, 489],
-    ["lst2-recoil1-off", 16, 654],
+    ["lst2-recoil1-off", 124482551, 654],
     ["lst2-rest-off", undefined, 2321],
     ["lst2-wish-off", undefined, 351],
     ["lst2-wish-off", undefined, 3477],

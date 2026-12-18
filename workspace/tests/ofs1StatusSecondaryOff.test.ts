@@ -21,8 +21,8 @@ describe("ofs1 (a): Scene OFF hit -> Burn / Paralysis secondary print", () => {
     ["shb2-bslf-s7-off", 33, 366],
     ["shb2-bslf-s8-off", 19, 365],
     ["shb2-dbrf-s7-off", 42, 359],
-    ["cbr1-bslam-cheri-off", 24, 338],
-    ["cbr1-flame-rawst-off", 13, 176],
+    ["cbr1-bslam-cheri-off", 124482551, 338],
+    ["cbr1-flame-rawst-off", 124482551, 176],
   ])("%s (seed %i): the status message first glyph is ROM row %i", (lab, seed, row) => {
     expect(statusMessageStart(lab, seed)).toBe(row);
   });
@@ -31,9 +31,9 @@ describe("ofs1 (a): Scene OFF hit -> Burn / Paralysis secondary print", () => {
 // ofs1 (b): the cure berry after a status application. ROM `playanimation` Pausex20 ends 3 rows early (Toxic 1), the `updatestatusicon` holds 13 rows before the next action's print (psn4's Poison shape, now Burn / Paralysis / Will-O-Wisp too).
 describe("ofs1 (b): Scene OFF cure berry after Burn / Paralysis / Will-O-Wisp / Toxic", () => {
   it.each([
-    ["cbr1-flame-rawst-off", 13, [309, 427]],
-    ["cbr1-flame-lum-off", 13, [309, 432]],
-    ["cbr1-bslam-cheri-off", 24, [498, 616]],
+    ["cbr1-flame-rawst-off", 124482551, [309, 427]],
+    ["cbr1-flame-lum-off", 124482551, [309, 432]],
+    ["cbr1-bslam-cheri-off", 124482551, [498, 616]],
     ["cbr1-wow-rawst-off", 1, [237, 355]],
     ["cbr1-tw-cheri-off", 0, [268, 386]],
     ["cbr1-tox-pecha-off", 1, [241, 356]],
