@@ -24377,8 +24377,9 @@ function renderSceneOn_CROSS_CHOP(fb: Uint8Array, state: SceneOnMovePresentation
       12,
       4,
     );
+    const hand1OnTop = chopState.config.handOnTop === 1;
     for (const hand of displayed.hands.slice().sort(
-      (left, right) => right.oamSlot - left.oamSlot,
+      (left, right) => (hand1OnTop ? left.oamSlot - right.oamSlot : right.oamSlot - left.oamSlot),
     )) {
       const draw = hand.hFlip ? drawSpriteSheetHFlip : drawSpriteSheet;
       draw(

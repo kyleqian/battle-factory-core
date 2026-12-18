@@ -2428,10 +2428,16 @@ export function liveMoveAnimationPresentationProven(
       };
       break;
     }
-    case 238:
+    case 238: {
+      // The two hands take the lowest free slots and keep the free order between them (equal sort keys).
+      const handSlots = spriteOrderInput?.known ? [...spriteOrderInput.free].sort((l, r) => l - r).slice(0, 2) : [];
+      const handOrder = handSlots.length === 2
+        ? spriteOrderForSlots({ known: true, free: spriteOrderInput!.free, pendingDestroyed: [] }, handSlots) : null;
       config = { move: "CROSS_CHOP", attacker, target, fieldProfile,
-        targetPictureOffset: liveBattlerAnchors(target.geometry.side, art, battlerX2Input).picOffsetPoint };
+        targetPictureOffset: liveBattlerAnchors(target.geometry.side, art, battlerX2Input).picOffsetPoint,
+        ...(handOrder === null ? {} : { handOnTop: (handOrder[0] === handSlots[0] ? 0 : 1) as 0 | 1 }) };
       break;
+    }
     case 197:
       config = { move: "DETECT", attacker, target, fieldProfile,
         attackerPictureOffset: attackerAnchors.picOffsetPoint };

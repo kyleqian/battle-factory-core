@@ -17,6 +17,7 @@ interface Receipt extends Fixture {
 const DIR = "tools/compare/fixtures/";
 const CASES = [
   { file: "rqa6-sonic-boom-opponent-onix-player-onix.json", species: "ONIX", move: "SONIC_BOOM", frames: 52 },
+  { file: "rqa6-cross-chop-opponent-onix-player-onix.json", species: "ONIX", move: "CROSS_CHOP", frames: 88 },
 ];
 
 for (const c of CASES) {

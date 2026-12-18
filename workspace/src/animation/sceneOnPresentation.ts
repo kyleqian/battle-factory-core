@@ -3214,6 +3214,11 @@ export interface SceneOnCrossChopConfig {
   readonly fieldProfile: Readonly<SceneOnDragonRageFieldProfile>;
   /** Source X_2/Y_PIC_OFFSET anchor used by both hand and impact commands. */
   readonly targetPictureOffset: Readonly<{ x: number; y: number }>;
+  /**
+   * Which hand (CrossChopHand.index) the source's live sSpriteOrder leaves on top where the two overlap (equal priority,
+   * subpriority and y: the pair keeps the free-slot order). Absent = the staged captures' order, hand 0 on top.
+   */
+  readonly handOnTop?: 0 | 1;
 }
 
 export interface SceneOnLeafBladeConfig {
