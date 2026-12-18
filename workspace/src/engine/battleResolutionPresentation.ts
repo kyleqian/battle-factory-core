@@ -4802,6 +4802,14 @@ function sceneOnStatusFrames(events: readonly BattleKernelSemanticEvent[], statu
  * status write -> print delta) and the animation started at the dismissal: 9 short. The faint print's dismissal -> SE 148 is then max(9, SE_FAINT + 53) (heldItemFaintSeGate.ts: the controller's IsBattleSEPlaying wait).
  */
 export const FAINT_POISON_POINT_LEAD_ROWS = 9;
+/**
+ * snd4 (Static / Poison Point / Flame Body / Effect Spore on the attacker whose hit fainted the holder; battle_util.c:2821 ABILITYEFFECT_ON_DAMAGE -> BattleScript_ApplySecondaryEffect):
+ * the same `BattleScript_FaintTarget` return chain (MoveEnd+0 / ApplySecondaryEffect+0 / MoveEffect*+0 / statusanimation) runs for every status the ability can inflict, and
+ * PlayerHandleStatusAnimation / OpponentHandleStatusAnimation hold for IsBattleSEPlaying (battle_controller_player.c:2770): the PSN rule of pft1 holds for PRZ / BRN / SLP.
+ */
+export const FAINT_CONTACT_STATUS_SCRIPTS: ReadonlySet<string> = new Set([
+  "BattleScript_MoveEffectPoison", "BattleScript_MoveEffectToxic", "BattleScript_MoveEffectParalysis", "BattleScript_MoveEffectBurn", "BattleScript_MoveEffectSleep",
+]);
 /** The commands so far end with [faint, status?, message, status?]: a faint print is the last thing presented before the next script step. */
 export function endsAfterFaintPrint(commands: readonly BattleResolutionPresentationCommand[]): boolean {
   let at = commands.length - 1;
@@ -11158,7 +11166,7 @@ export function projectBattleResolutionCommands(
           || event.provenance?.opcodeName === "B_SCR_OP_TRYSETREST"
           ? sceneOffStatusFrames(events, index, pauseOpenerIndex, commands.length - pauseOpenerCommands)
           : sceneOnStatusFrames(events, index);
-      const faintPoisonLead = sceneOffStatus !== null && (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 && events.slice(index + 1, index + 4).some((next) => next.payload.kind === "status-animation" && next.provenance?.sourceLabel === "BattleScript_MoveEffectPoison") && endsAfterFaintPrint(commands) ? FAINT_POISON_POINT_LEAD_ROWS : 0;
+      const faintPoisonLead = sceneOffStatus !== null && (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0 && events.slice(index + 1, index + 4).some((next) => next.payload.kind === "status-animation" && FAINT_CONTACT_STATUS_SCRIPTS.has(next.provenance?.sourceLabel ?? "")) && endsAfterFaintPrint(commands) ? FAINT_POISON_POINT_LEAD_ROWS : 0;
       commands.push(Object.freeze({
         type: "status",
         eventSequence: event.sequence,
@@ -11180,7 +11188,7 @@ export function projectBattleResolutionCommands(
         const thrashPrevious = thrashConfusesAnimation ? commands[commands.length - 1] : undefined;
         const thrashAfterWeatherTick = thrashPrevious?.type === "general-animation" ? THRASH_CONFUSES_AFTER_WEATHER_TICK_SE_LEAD_ROWS[thrashPrevious.animation] : undefined;
         const seGate = gate > 0 ? gate : yawnSleepAnimationLeadRows(event) + (thrashConfusesAnimation ? (thrashAfterWeatherTick ?? (thrashConfusesAfterFaint(events, index) ? 0 : THRASH_CONFUSES_SE_LEAD_ROWS)) : 0) + cuteCharmAfterRecoilRows(events, index) + swaggerNoStatPrintConfusionRows(events, index);
-        const faintPoison = event.provenance?.sourceLabel === "BattleScript_MoveEffectPoison" && endsAfterFaintPrint(commands);
+        const faintPoison = FAINT_CONTACT_STATUS_SCRIPTS.has(event.provenance?.sourceLabel ?? "") && endsAfterFaintPrint(commands);
         commands.push(Object.freeze({
           type: "status-animation",
           eventSequence: event.sequence,

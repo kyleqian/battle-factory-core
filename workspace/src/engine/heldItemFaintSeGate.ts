@@ -34,7 +34,7 @@ export function applyHeldItemFaintSeGate(state: BattleResolutionPresentationStat
     heldIndex += 1;
   }
   const held = commands[heldIndex];
-  const poison = held?.type === "status-animation" && held.animation === "PSN";
+  const poison = held?.type === "status-animation" && (held.animation === "PSN" || held.animation === "PRZ" || held.animation === "BRN" || held.animation === "SLP");
   if (!poison && (held?.type !== "general-animation" || held.animation !== "HELD_ITEM_EFFECT")) return;
   if (held === undefined || Object.isFrozen(held.timing)) return;
   const timing = held.timing as { minimumFrames: number; baseMinimumFrames?: number; seGateFrames?: number };
