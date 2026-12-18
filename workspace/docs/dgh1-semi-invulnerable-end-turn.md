@@ -84,5 +84,16 @@ without the `timingPause` line the placeholder test fails. The existing `liveFly
 
 ## 7. Gates
 
-See the lane report: `npm run typecheck`, the frame catcher re-run on `t23006-on-ws-s0`, census 0..199 Scene ON against `census-m1/on-d5c21f662`,
-importers on the three changed src files, `npm run test:gate`.
+Tested commit `8004fbf0b` (fix `9fcf4b9b6`).
+
+- Frame catcher, `t23006-on-ws-s0`, GAME = export of `4b2b6ba67`, `JOBS=2 KEEP=0`: gameplay identical, 132/132 menus compared, sound differences 0.
+  The fcs11b d01/d02 findings (ROM-only 1487 px x43 y45 70x67 and ours-only 1414 px x36 y45 65x67, 361 frames) are gone from the report; the remaining
+  picture diffs (1392) are other classes (hail / rain particle positions, HP numerals, weather blend phase).
+- `npm run typecheck`: clean.
+- Census seeds 0..199 Scene ON: flat events identical 200/200 against `census-m1/on-d5c21f662`, segmentation identical 200/200, 0 type-sequence changes.
+  `--sound` shows 137 changed seeds against `d5c21f662`; against the fix's parent `abd6253cc` the census is byte-identical (2/2 shards, sound 0 changed),
+  so the sound change comes from the 15 commits between `d5c21f662` and `abd6253cc` (snd3 etc.), not from dgh1.
+- Importers on the three changed src files: 38 batches. Failures: `tests/rhp1RestPrints.test.ts` and `tests/rls1LockedReleaseFoeAiChoice.test.ts` failed
+  once inside batch 30 (NaN row reads) and pass alone and together; `tests/tbd8SpeedBoostAfterWeatherTick.test.ts` ("tbd8 (b)" pu-dig, off and on) fails
+  with the three src files restored to `9fcf4b9b6^` as well, so it predates dgh1 (not touched here).
+- `npm run test:gate`: 361 files / 2852 tests passed.
