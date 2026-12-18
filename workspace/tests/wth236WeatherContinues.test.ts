@@ -147,11 +147,11 @@ function playCensusBattle(seed: number, scene: "on" | "off"): Battle {
   return { digest: events.digest("hex").slice(0, 16), weather, weatherEvents, weatherPrints, bodyEffect };
 }
 
-/** Census seeds that use each weather move, with their eventsDigest (lsd194Census arms; Rain / Sun seeds re-staged by dmg264 to seeds the fix leaves unchanged, cda886899 arms; Sandstorm / Rain Scene ON re-pinned on e8503ae92: rht5 zeroes gBattleMoveDamage at turn end, so a status move's animation damage argument is 0 as in the ROM; Hail Scene ON re-pinned by rhd1: the AI switch precheck leaves the AI_TypeCalc scratch in gBattleMoveDamage, so with AI mask 0 a status move's animation damage argument is that scratch, as in the ROM; Scene OFF unchanged). */
+/** Census seeds that use each weather move, with their eventsDigest (lsd194Census arms; Rain / Sun seeds re-staged by dmg264 to seeds the fix leaves unchanged, cda886899 arms; Sandstorm / Rain Scene ON re-pinned on e8503ae92: rht5 zeroes gBattleMoveDamage at turn end, so a status move's animation damage argument is 0 as in the ROM; Hail Scene ON re-pinned by rhd1: the AI switch precheck leaves the AI_TypeCalc scratch in gBattleMoveDamage, so with AI mask 0 a status move's animation damage argument is that scratch, as in the ROM; Rain Scene ON re-pinned by rhd5: with AI mask 1 the CheckBadMove script's last gBattleMoveDamage write is the argument, as in the ROM; Scene OFF unchanged). */
 const SEEDS: Record<WeatherContinuesAnimation, { seed: number; on: string; off: string }> = {
   HAIL_CONTINUES: { seed: 14, on: "b1b8540f0db395a2", off: "9186cf39048d76cd" },
   SANDSTORM_CONTINUES: { seed: 1, on: "ce20f8d8f71b7df7", off: "4430a7aa8032928f" },
-  RAIN_CONTINUES: { seed: 20, on: "ffe2f2bb3b9440a5", off: "e0682c3a73b49daa" },
+  RAIN_CONTINUES: { seed: 20, on: "630b95f574a3aa0e", off: "e0682c3a73b49daa" },
   SUN_CONTINUES: { seed: 35, on: "968e43b43e73111d", off: "d5acc8fc4b030cc3" },
 };
 
