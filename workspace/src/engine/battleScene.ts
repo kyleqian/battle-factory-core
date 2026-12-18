@@ -9035,10 +9035,11 @@ export function drawBattle2ActionMenuWindow(
     // Post-send-out settled opponent: same elevation rule as
     // drawGeneratedOpponentRelease (ISSUES #56 item 3) - the shadow persists
     // for the whole battle, not just the send-out materialize window.
-    drawGeneratedOpponentShadow(fb, fieldArt);
     // ISSUES #79: the semi-invisible Fly/Dig battler's sprite stays hidden
-    // through the fight-menu handoff; its healthbox never hides.
+    // through the fight-menu handoff; its healthbox never hides. dgh2: so does its shadow
+    // (SpriteCB_EnemyShadow: battlerSprite->invisible, battle_gfx_sfx_util.c:1214).
     if (spriteVisibility === undefined || spriteVisibility.opponent) {
+      drawGeneratedOpponentShadow(fb, fieldArt);
       drawSpriteSheet(
         fb,
         fieldArt.opponent.pic.tileset as Tileset,
@@ -61289,9 +61290,11 @@ export function renderBattleResolutionLiveView(
     : undefined;
   // SpriteCB_EnemyShadow (battle_gfx_sfx_util.c:1214) also hides the shadow of an `invisible` battler sprite (hide66).
   // shadow105: a lead > 0 command's row 0 is the ROM's activation row, whose OAM still shows the shadow (the hide shows from row 1).
+  // dgh2: the opponent's own strike body still has its semi-invulnerable sprite invisible on its start rows (activation row, age-0 shadow row): no shadow (battlerSprite->invisible).
+  const diggerHidden = view.visibility?.opponent.sprite === false;
   liveOpponentShadow.species = effect?.type === "move" && view.field.opponent.hp !== 0 && !subbedOpponentAttacker
     && !liveSubstituteDollSides.opponent && !hiddenSides.opponent
-    && (effect.age === shadowRow || effect.preActivationRow === true || liveMoveOpponentShadowReturn(effect.request, effect.age))
+    && ((!diggerHidden && (effect.age === shadowRow || effect.preActivationRow === true)) || liveMoveOpponentShadowReturn(effect.request, effect.age))
     ? view.fieldArt.opponent.speciesSymbol : null;
   liveOpponentShadow.suppressAdHoc = effect?.type === "move" && effect.age === 0;
   try {
