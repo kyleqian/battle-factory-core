@@ -109,7 +109,6 @@ import {
   lockedHandoffAfterTurnEndScriptDelta,
   lockedHandoffDigStrikeAfterTailDelta,
   lockedHandoffFoeAiChoiceDelta,
-  menuHandoffFoeAiChoiceDelta,
   lockedHandoffAfterWeatherEndDelta,
   lockedHandoffAfterWishButFullHpDelta,
   endsInItemHealAfterMissNoAnimation,
@@ -3569,8 +3568,7 @@ function advanceFactoryRoundBattleResolutionCore(
       )
     : resolution.sourceDecision.kind === "switch"
       ? BATTLE_RESOLUTION_NEXT_COMMAND_HANDOFF_FRAMES - 1
-      : BATTLE_RESOLUTION_NEXT_COMMAND_HANDOFF_FRAMES
-        + menuHandoffFoeAiChoiceDelta(resolution.pendingBattle.rules.rulesContext.battlers[1], factoryAiScriptMask(state));
+      : BATTLE_RESOLUTION_NEXT_COMMAND_HANDOFF_FRAMES;
   const prePassWindow = lockedContinuation && endsInItemHealAfterMissNoAnimation(resolution.segments.at(-1))
     && advanced.lifecycle.phaseElapsed >= handoffFrames - LOCKED_CONTINUATION_AFTER_MISSED_ITEM_HEAL_PRE_PASS_TRIM_ROWS;
   if (advanced.lifecycle.phaseElapsed < handoffFrames && !prePassWindow) {
