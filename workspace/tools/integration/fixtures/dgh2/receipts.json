@@ -1,0 +1,317 @@
+{
+ "hail-foe": {
+  "move": "Dig",
+  "shape": "foe Dig turn 1, hail end-turn, command menu on turn 2",
+  "box": [
+   160,
+   65,
+   192,
+   73
+  ],
+  "window": [
+   1000,
+   1700
+  ],
+  "stepFrames": 4,
+  "before": [
+   {
+    "frames": 176,
+    "blendFramesExcluded": 0,
+    "differingFrames": 162,
+    "maxPx": 200,
+    "sumPx": 32400,
+    "rows": 8,
+    "oracleDarkSum": 0,
+    "appDarkSum": 32400,
+    "framesAppShadowRomNone": 162
+   },
+   {
+    "frames": 176,
+    "blendFramesExcluded": 0,
+    "differingFrames": 162,
+    "maxPx": 200,
+    "sumPx": 32400,
+    "rows": 8,
+    "oracleDarkSum": 0,
+    "appDarkSum": 32400,
+    "framesAppShadowRomNone": 162
+   }
+  ],
+  "after": [
+   {
+    "frames": 176,
+    "blendFramesExcluded": 0,
+    "differingFrames": 0,
+    "maxPx": 0,
+    "sumPx": 0,
+    "rows": 0,
+    "oracleDarkSum": 0,
+    "appDarkSum": 0,
+    "framesAppShadowRomNone": 0
+   },
+   {
+    "frames": 176,
+    "blendFramesExcluded": 0,
+    "differingFrames": 0,
+    "maxPx": 0,
+    "sumPx": 0,
+    "rows": 0,
+    "oracleDarkSum": 0,
+    "appDarkSum": 0,
+    "framesAppShadowRomNone": 0
+   }
+  ]
+ },
+ "dig-foe": {
+  "move": "Dig",
+  "shape": "foe Dig turn 1 (immune player), command menu on turn 2",
+  "box": [
+   160,
+   65,
+   192,
+   73
+  ],
+  "window": [
+   300,
+   1000
+  ],
+  "stepFrames": 4,
+  "before": [
+   {
+    "frames": 176,
+    "blendFramesExcluded": 0,
+    "differingFrames": 47,
+    "maxPx": 200,
+    "sumPx": 9400,
+    "rows": 8,
+    "oracleDarkSum": 400,
+    "appDarkSum": 9800,
+    "framesAppShadowRomNone": 47
+   },
+   {
+    "frames": 176,
+    "blendFramesExcluded": 0,
+    "differingFrames": 47,
+    "maxPx": 200,
+    "sumPx": 9400,
+    "rows": 8,
+    "oracleDarkSum": 400,
+    "appDarkSum": 9800,
+    "framesAppShadowRomNone": 47
+   }
+  ],
+  "after": [
+   {
+    "frames": 176,
+    "blendFramesExcluded": 0,
+    "differingFrames": 0,
+    "maxPx": 0,
+    "sumPx": 0,
+    "rows": 0,
+    "oracleDarkSum": 400,
+    "appDarkSum": 400,
+    "framesAppShadowRomNone": 0
+   },
+   {
+    "frames": 176,
+    "blendFramesExcluded": 0,
+    "differingFrames": 0,
+    "maxPx": 0,
+    "sumPx": 0,
+    "rows": 0,
+    "oracleDarkSum": 400,
+    "appDarkSum": 400,
+    "framesAppShadowRomNone": 0
+   }
+  ]
+ },
+ "fly-foe": {
+  "move": "Fly",
+  "shape": "foe Fly command menu on turn 2 and the release strike start rows",
+  "box": [
+   160,
+   65,
+   192,
+   73
+  ],
+  "window": [
+   560,
+   900
+  ],
+  "stepFrames": 4,
+  "before": [
+   {
+    "frames": 86,
+    "blendFramesExcluded": 0,
+    "differingFrames": 60,
+    "maxPx": 200,
+    "sumPx": 12000,
+    "rows": 8,
+    "oracleDarkSum": 28,
+    "appDarkSum": 12028,
+    "framesAppShadowRomNone": 60
+   },
+   {
+    "frames": 86,
+    "blendFramesExcluded": 0,
+    "differingFrames": 61,
+    "maxPx": 200,
+    "sumPx": 12004,
+    "rows": 8,
+    "oracleDarkSum": 33,
+    "appDarkSum": 12031,
+    "framesAppShadowRomNone": 60
+   }
+  ],
+  "after": [
+   {
+    "frames": 86,
+    "blendFramesExcluded": 0,
+    "differingFrames": 0,
+    "maxPx": 0,
+    "sumPx": 0,
+    "rows": 0,
+    "oracleDarkSum": 28,
+    "appDarkSum": 28,
+    "framesAppShadowRomNone": 0
+   },
+   {
+    "frames": 86,
+    "blendFramesExcluded": 0,
+    "differingFrames": 1,
+    "maxPx": 4,
+    "sumPx": 4,
+    "rows": 2,
+    "oracleDarkSum": 33,
+    "appDarkSum": 31,
+    "framesAppShadowRomNone": 0
+   }
+  ]
+ },
+ "bounce-foe": {
+  "move": "Bounce",
+  "shape": "foe Bounce, command menu on turn 2",
+  "box": [
+   160,
+   65,
+   192,
+   73
+  ],
+  "window": [
+   300,
+   1000
+  ],
+  "stepFrames": 4,
+  "before": [
+   {
+    "frames": 176,
+    "blendFramesExcluded": 0,
+    "differingFrames": 83,
+    "maxPx": 200,
+    "sumPx": 16210,
+    "rows": 8,
+    "oracleDarkSum": 414,
+    "appDarkSum": 16622,
+    "framesAppShadowRomNone": 81
+   },
+   {
+    "frames": 176,
+    "blendFramesExcluded": 0,
+    "differingFrames": 83,
+    "maxPx": 200,
+    "sumPx": 16228,
+    "rows": 8,
+    "oracleDarkSum": 230,
+    "appDarkSum": 16412,
+    "framesAppShadowRomNone": 81
+   }
+  ],
+  "after": [
+   {
+    "frames": 176,
+    "blendFramesExcluded": 0,
+    "differingFrames": 2,
+    "maxPx": 6,
+    "sumPx": 10,
+    "rows": 2,
+    "oracleDarkSum": 414,
+    "appDarkSum": 422,
+    "framesAppShadowRomNone": 0
+   },
+   {
+    "frames": 176,
+    "blendFramesExcluded": 0,
+    "differingFrames": 2,
+    "maxPx": 22,
+    "sumPx": 28,
+    "rows": 2,
+    "oracleDarkSum": 230,
+    "appDarkSum": 212,
+    "framesAppShadowRomNone": 0
+   }
+  ]
+ },
+ "dive-foe": {
+  "move": "Dive",
+  "shape": "foe Dive, command menu on turn 2",
+  "box": [
+   160,
+   65,
+   192,
+   73
+  ],
+  "window": [
+   300,
+   1000
+  ],
+  "stepFrames": 4,
+  "before": [
+   {
+    "frames": 176,
+    "blendFramesExcluded": 0,
+    "differingFrames": 68,
+    "maxPx": 200,
+    "sumPx": 13437,
+    "rows": 8,
+    "oracleDarkSum": 1097,
+    "appDarkSum": 14499,
+    "framesAppShadowRomNone": 67
+   },
+   {
+    "frames": 176,
+    "blendFramesExcluded": 0,
+    "differingFrames": 68,
+    "maxPx": 200,
+    "sumPx": 13404,
+    "rows": 8,
+    "oracleDarkSum": 696,
+    "appDarkSum": 14096,
+    "framesAppShadowRomNone": 67
+   }
+  ],
+  "after": [
+   {
+    "frames": 176,
+    "blendFramesExcluded": 0,
+    "differingFrames": 1,
+    "maxPx": 37,
+    "sumPx": 37,
+    "rows": 5,
+    "oracleDarkSum": 1097,
+    "appDarkSum": 1099,
+    "framesAppShadowRomNone": 0
+   },
+   {
+    "frames": 176,
+    "blendFramesExcluded": 0,
+    "differingFrames": 1,
+    "maxPx": 4,
+    "sumPx": 4,
+    "rows": 1,
+    "oracleDarkSum": 696,
+    "appDarkSum": 696,
+    "framesAppShadowRomNone": 0
+   }
+  ]
+ }
+}
