@@ -238,6 +238,7 @@ import {
   type SwapDecision,
 } from "./roundController.ts";
 import type { BattlePresentationCompletion } from "./battlePresentation.ts";
+import { clearPartyPokerusSlot, PARTY_POKERUS_NONE, type PartyPokerus } from "./partyPokerus.ts";
 import {
   FACTORY_BATTLE_MODE_SINGLES,
   FACTORY_LEVEL_MODE_50,
@@ -306,7 +307,29 @@ export type FactoryFacilityState = Readonly<{
    * later step).
    */
   heardBrainSpeech?: Readonly<{ silver: boolean; gold: boolean }>;
+  /**
+   * dcf3 D1: the Pokerus byte of each gPlayerParty slot (partyPokerus.ts) for this challenge's rentals. Absent = all zero; only ever
+   * present while some slot is non-zero.
+   */
+  partyPokerus?: PartyPokerus;
 }>;
+
+/** The challenge's per-slot Pokerus bytes (absent reads as all zero). */
+export function factoryPartyPokerus(state: Pick<FactoryRoundBattleOrchestratorState, "facilityState">): PartyPokerus {
+  return state.facilityState.partyPokerus ?? PARTY_POKERUS_NONE;
+}
+
+/** Stores the bytes after a battle exit's `RandomlyGivePartyPokerus` + `PartySpreadPokerus`, or after a swap clears a slot. */
+export function withFactoryPartyPokerus(
+  state: FactoryRoundBattleOrchestratorState,
+  partyPokerus: PartyPokerus,
+): FactoryRoundBattleOrchestratorState {
+  const { partyPokerus: _previous, ...rest } = state.facilityState;
+  return Object.freeze({
+    ...state,
+    facilityState: Object.freeze(partyPokerus.some((byte) => byte !== 0) ? { ...rest, partyPokerus } : rest),
+  });
+}
 
 /** Reads a tier's "have I heard the personality speech this session" bit (see FactoryFacilityState.heardBrainSpeech's own doc) - defaults false so every existing caller that never touched this field reads as "first encounter", matching the real flag's own default (no symbol yet -> bit unset). */
 
@@ -1727,11 +1750,14 @@ export function chooseFactoryRoundSwap(
   state: FactoryRoundBattleOrchestratorState,
   decision: SwapDecision,
 ): FactoryRoundBattleOrchestratorState {
-  return Object.freeze({
+  const chosen = Object.freeze({
     ...state,
     round: chooseRoundSwap(state.round, decision),
     performedRentalSwap: state.performedRentalSwap || decision.type === "accept",
   });
+  return decision.type === "accept" && decision.playerPartyIndex !== undefined && state.facilityState.partyPokerus !== undefined
+    ? withFactoryPartyPokerus(chosen, clearPartyPokerusSlot(state.facilityState.partyPokerus, decision.playerPartyIndex))
+    : chosen;
 }
 
 /**

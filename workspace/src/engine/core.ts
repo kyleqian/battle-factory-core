@@ -53,6 +53,7 @@ import { advanceMonPic, closeMonPic, isCursorInputReady, isMonPicInputReady, ope
 import { activateSpeciesNameFade, advanceSpeciesNameFade, deactivateSpeciesNameFade, speciesNameFadeAfterSummary } from "./speciesNameFade.ts";
 import { advanceBallAnim, initialBallAnimState } from "./ballAnim.ts";
 import { ANCHOR_RNG_VALUE, advanceRngValue } from "./rng.ts";
+import { battleExitPokerusRoll } from "./partyPokerus.ts";
 import { createFramebuffer, fillFramebuffer } from "./framebuffer.ts";
 import {
   bgFadeY,
@@ -753,6 +754,8 @@ import {
   advanceFactoryRoundPresentation,
   beginFactoryRoundBattleStartIntro,
   chooseFactoryRoundSwap,
+  factoryPartyPokerus,
+  withFactoryPartyPokerus,
   completeFactoryRoundPresentation,
   createFactoryRoundBattleOrchestrator,
   factoryHeardBrainSpeech,
@@ -1661,7 +1664,20 @@ function tickEngineState(state: EngineState, buttons: ReadonlySet<GbaButton>): E
     if (terminalPostwin !== null) {
       terminalRngSteps = lobbyReturnRngSteps(terminalPostwin.elapsed, factoryTerminal.recordDisabled);
       terminalRngValue = state.rngValue;
-      for (let i = 0; i < terminalRngSteps; i += 1) terminalRngValue = advanceRngValue(terminalRngValue);
+      let terminalDrawn = 0;
+      // dcf3 D1: the exit frame's two draws are RandomlyGivePartyPokerus + PartySpreadPokerus, whose count depends on the first draw.
+      if (terminalPostwin.elapsed === POSTWIN_IN_BATTLE_CLEAR_AGE) {
+        const exit = battleExitPokerusRoll(
+          terminalRngValue,
+          factoryRoundBattleOrchestrator === null ? undefined : factoryPartyPokerus(factoryRoundBattleOrchestrator),
+        );
+        terminalRngValue = exit.rngValue;
+        terminalDrawn = terminalRngSteps;
+        if (factoryRoundBattleOrchestrator !== null) {
+          factoryRoundBattleOrchestrator = withFactoryPartyPokerus(factoryRoundBattleOrchestrator, exit.bytes);
+        }
+      }
+      for (let i = terminalDrawn; i < terminalRngSteps; i += 1) terminalRngValue = advanceRngValue(terminalRngValue);
     } else if (isFactoryTerminalRoundWon(factoryTerminal)) {
       const extra = lobbyLoadExtraRng(factoryTerminal.age);
       for (let i = 0; i < extra; i += 1) terminalRngValue = advanceRngValue(terminalRngValue);
@@ -2287,7 +2303,20 @@ function tickEngineState(state: EngineState, buttons: ReadonlySet<GbaButton>): E
       nextPostwin.question?.kind === "retire"
         ? lobbyLoadExtraRng(postwinQuestionYesDelay(nextPostwin) - (POSTWIN_RETIRE_FADE_IN_DELAY - LOBBY_FADE_IN_AFTER_ENTRY))
         : 0;
-    for (let i = alreadyAdvanced; i < totalSteps + retireLoadExtra; i += 1) {
+    // dcf3 D1: the exit frame's two draws are RandomlyGivePartyPokerus + PartySpreadPokerus (count depends on the first draw).
+    let postwinDrawn = alreadyAdvanced;
+    if (nextPostwin.elapsed === POSTWIN_IN_BATTLE_CLEAR_AGE && alreadyAdvanced === 0) {
+      const exit = battleExitPokerusRoll(
+        rngValue,
+        factoryRoundBattleOrchestrator === null ? undefined : factoryPartyPokerus(factoryRoundBattleOrchestrator),
+      );
+      rngValue = exit.rngValue;
+      postwinDrawn = totalSteps;
+      if (factoryRoundBattleOrchestrator !== null) {
+        factoryRoundBattleOrchestrator = withFactoryPartyPokerus(factoryRoundBattleOrchestrator, exit.bytes);
+      }
+    }
+    for (let i = postwinDrawn; i < totalSteps + retireLoadExtra; i += 1) {
       rngValue = advanceRngValue(rngValue);
     }
     if (

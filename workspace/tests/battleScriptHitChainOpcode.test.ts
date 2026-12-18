@@ -802,7 +802,7 @@ describe("production accuracycheck (Cmd_accuracycheck) NO_ACC_CALC_CHECK_LOCK_ON
 });
 
 describe("dcf3 D2: accuracycheck's Lock-On arm is JumpIfMoveFailed(7, move) (battle_script_commands.c:1056-1060)", () => {
-  const LOCK_ON_TARGET = { status3: 1 << 3, battlerWithSureHit: 0 };
+  const LOCK_ON_TARGET: Partial<BattleScriptRulesBattler> = { status3: 1 << 3, battlerWithSureHit: 0 };
 
   it("Lock-On into a Volt Absorb target absorbs with no RNG draw (ROM lab dca4-lockon-voltabsorb-off: turn 2 draws only AI + turn number)", () => {
     const rc = context(
