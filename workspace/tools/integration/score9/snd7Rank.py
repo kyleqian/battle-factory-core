@@ -9,6 +9,8 @@ usage (from workspace/, with .integration reachable as for segdiff.py):
   snd7Rank.py exposure ALL.jsonl [--tune LABEL] [--held LABEL]
                                               the tbd10 / tbd8 question: windows a menu-turn handoff change cannot move vs the Speed Boost
                                               turn-end windows (holder in, a Splash / two-turn charge head) whose next turn is in the same window
+  snd7Rank.py shapes ALL.jsonl [--top 30]    recurring one-signed large-step shapes over ALL occurrences (exact ones included): (scene, row, preceding row, gap side)
+                                              with >= 4 steps abs >= 3, >= 80 % one sign, >= 3 tuning corpora; ranked by step mass
   snd7Rank.py whatif ALL.jsonl SCENE ROW PREV GAPSIDE SHIFT   shift ROW (after PREV, gap side lt90 / ge90 / any) and the rest of its window
 Windows: segdiff.windows() (menuK = menu open -> commit, resK = commit -> next menu open; SE_SELECT not scored); offsets are engine minus ROM rows.
 Typical run (about 20 s per collect):
@@ -197,6 +199,43 @@ def exposure(W, tune, held):
             print(f"   {r} {s}: player two-turn charge windows {len(lw)}, mass {sum(w['mass'] for w in lw):,}, corpora {len({w['corpus'] for w in lw})}")
 
 
+def shapes(W, top, tune, held):
+    occ = defaultdict(lambda: {"n": 0, "big": [], "corp": set(), "hm": 0.0, "m": 0.0, "win": []})
+    for w in W:
+        if w["run"] not in (tune, held):
+            continue
+        rows = [r for r in w["rows"] if isinstance(r[2], int)]
+        sm = defaultdict(float)
+        for (row, p, gap, s, m) in (steps(w) if w["mass"] > 0 else []):
+            sm[(row, p, gap, s)] += m
+        last = 0
+        for i, (rel, name, st) in enumerate(rows):
+            p = rows[i - 1] if i else [0, "START", 0]
+            o = occ[(w["scene"], name, p[1], "ge90" if rel - p[0] >= GAP else "lt90")]
+            o["n"] += 1
+            d = st - last
+            if abs(d) >= 3:
+                m = sm.get((name, p[1], rel - p[0], d), 0)
+                o["big"].append(d); o["m"] += m
+                if w["run"] == held:
+                    o["hm"] += m
+                else:
+                    o["corp"].add(w["corpus"])
+                o["win"].append(f"{w['corpus']} s{w['seed']} {w['seg']} {d:+d} gap {rel - p[0]} {w['moves']}")
+            last = st
+    out = []
+    for k, o in occ.items():
+        b = o["big"]
+        pos = sum(1 for x in b if x > 0)
+        if len(b) >= 4 and max(pos, len(b) - pos) / len(b) >= 0.8 and len(o["corp"]) >= 3:
+            out.append((o["m"], k, o))
+    for m, k, o in sorted(out, key=lambda x: -x[0])[:top]:
+        b = sorted(o["big"])
+        print(f"{m:6.0f} {k[0].upper()} {k[1]} after {k[2]} ({k[3]}): {o['n']} occurrences, {len(b)} large ({sum(1 for x in b if x > 0)}+ {sum(1 for x in b if x < 0)}-),"
+              f" median {b[len(b) // 2]:+d}, {len(o['corp'])} tuning corpora, T2H {o['hm']:.0f}")
+        print("        " + "; ".join(o["win"][:5]))
+
+
 def whatif(W, scene, row, prev, side, d):
     res = defaultdict(lambda: [0, 0, 0, 0, 0])
     for w in W:
@@ -231,6 +270,8 @@ def main(argv):
         rank(load(argv[1]), int(opt("--top", 15)), opt("--tune", "tune"), opt("--held", "t2h"), opt("--base", None))
     elif argv[0] == "exposure":
         exposure(load(argv[1]), opt("--tune", "tune"), opt("--held", "t2h"))
+    elif argv[0] == "shapes":
+        shapes(load(argv[1]), int(opt("--top", 30)), opt("--tune", "tune"), opt("--held", "t2h"))
     elif argv[0] == "whatif":
         whatif(load(argv[1]), argv[2], argv[3], argv[4], argv[5], int(argv[6]))
     else:
