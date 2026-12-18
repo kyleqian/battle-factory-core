@@ -13,13 +13,9 @@
  * of `EFFECT_PROTECT`/`EFFECT_ENDURE` `gCurrentMove` actually is (both `if`s
  * are independent in source, ported the same way here) and increment
  * `protectUses`; on failure, reset `protectUses` to 0 and OR
- * `MOVE_RESULT_MISSED`. `sProtectSuccessRates` has exactly 4 entries; a 5th
- * consecutive successful Protect indexes one past it. On the real ROM that
- * read is not undefined -- the linker placed `sMovesForbiddenToCopy` directly
- * after the table, so `sProtectSuccessRates[4]` returns that array's first
- * entry, `MOVE_METRONOME == 118` (measured from the built artifacts, see
- * `PROTECT_SUCCESS_RATE_OOB` below). `protectUses >= 4` reads that constant,
- * so a 5th Protect succeeds only when `Random() <= 118` (~0.18% of draws).
+ * `MOVE_RESULT_MISSED`. `sProtectSuccessRates` has exactly 4 entries, but `protectUses` is a u8 that only resets on a
+ * failure, so a 5th consecutive success reads past the table; the engine carries the ROM's bytes for every u8 index
+ * (`PROTECT_SUCCESS_RATES` below) and wraps the increment at 256 like the C.
  */
 import {
   drawBattleScriptRng,
@@ -53,27 +49,33 @@ const MOVE_PROTECT = 182;
 const MOVE_DETECT = 197;
 const MOVE_ENDURE = 203;
 
-/** battle_script_commands.c:719 -- USHRT_MAX/{1,2,4,8}, C integer division. */
-const PROTECT_SUCCESS_RATES: readonly number[] = [65535, 32767, 16383, 8191];
-
 /**
- * battle_script_commands.c:6514 indexes `sProtectSuccessRates[protectUses]`;
- * with `protectUses` at 4 (four consecutive successful Protect-like uses) that
- * read lands one past the table's 4 entries. This is not undefined behavior on
- * the real ROM: measured from the built artifacts (pokeemerald.map /
- * pokeemerald.elf / pokeemerald.gba), the linker placed `sMovesForbiddenToCopy`
- * (battle_script_commands.c:725) immediately after the table --
- *
- *   sProtectSuccessRates  @ 0x0831c3d8  (8 bytes: ff ff | ff 7f | ff 3f | ff 1f
- *                                        == 65535, 32767, 16383, 8191)
- *   sMovesForbiddenToCopy @ 0x0831c3e0  (u16 LE bytes at 0x0831c3e0..0x0831c3e1
- *                                        == 76 00 == 0x0076 == MOVE_METRONOME == 118)
- *
- * so `sProtectSuccessRates[4]` reads 118: a 5th consecutive Protect succeeds
- * only when `Random() <= 118` (~0.18% of draws) and otherwise fails. Verified
- * the same 2 bytes in both pokeemerald.gba and pokeemerald.elf's .rodata.
+ * `sProtectSuccessRates[protectUses]` (battle_script_commands.c:719, 6514). The C table has 4 entries (USHRT_MAX/{1,2,4,8} =
+ * 65535, 32767, 16383, 8191) but `protectUses` is a u8 (battle.h:75) that the success branch increments with no cap, so the read
+ * walks past the table into whatever the linker placed after it (dcf3 D3). Measured from the built artifacts: `sProtectSuccessRates`
+ * is at 0x0831c3d8 (`arm-none-eabi-nm reference/pokeemerald/pokeemerald.elf`, `r` symbol; ROM file offset 0x31c3d8 in
+ * `pokeemerald.gba`), `sMovesForbiddenToCopy` follows at 0x0831c3e0. These are the 256 little-endian u16 at that address, i.e. every
+ * index a u8 can take: [4..] = 118 (0x0076 = MOVE_METRONOME, the first `sMovesForbiddenToCopy` entry), 165, 166, 102, 65534, 68, ...
+ * (a chain of 8 successes reads 65534, which passes ~100% of draws).
  */
-const PROTECT_SUCCESS_RATE_OOB = 118;
+const PROTECT_SUCCESS_RATES: readonly number[] = [
+  65535, 32767, 16383, 8191, 118, 165, 166, 102, 65534, 68, 243, 182, 197, 203, 194, 214,
+  168, 266, 289, 270, 343, 271, 264, 65535, 51201, 38404, 25609, 20496, 10272, 5168, 78, 75,
+  89, 56, 57, 61, 157, 247, 129, 129, 100, 20, 250, 40, 500, 60, 1000, 80,
+  2000, 100, 65535, 65535, 13, 14, 22, 3, 86, 85, 75, 23, 2, 21, 68, 64,
+  24, 63, 19, 25, 69, 37, 21, 110, 187, 19, 34, 180, 332, 36, 289, 200,
+  314, 10270, 15410, 20550, 24154, 3170, 1036, 2827, 1291, 5, 5120, 2575, 15, 0, 17469, 17469,
+  11540, 23636, 21830, 23584, 17702, 21830, 23060, 23622, 12830, 23072, 20024, 20024, 10265, 23115, 19269, 21276,
+  11555, 8989, 18494, 12830, 24378, 24152, 11554, 10269, 10275, 24355, 20024, 20024, 20515, 24098, 24108, 10274,
+  20024, 20024, 22558, 22558, 11038, 8475, 23080, 22297, 22546, 24410, 24152, 10774, 23594, 12074, 20024, 20024,
+  3, 1, 256, 3, 513, 2, 259, 259, 770, 515, 1, 514, 3, 0, 40437, 2053,
+  42517, 2053, 42653, 2053, 45297, 2053, 45413, 2053, 45517, 2053, 46037, 2053, 46321, 2053, 47205, 2053,
+  47609, 2053, 47801, 2053, 48037, 2053, 48069, 2053, 48153, 2053, 48249, 2053, 48297, 2053, 49025, 2053,
+  49121, 2053, 49221, 2053, 49329, 2053, 49577, 2053, 49737, 2053, 49837, 2053, 50157, 2053, 50193, 2053,
+  50473, 2053, 50629, 2053, 50749, 2053, 50853, 2053, 50961, 2053, 50973, 2053, 51153, 2053, 51201, 2053,
+  51213, 2053, 51233, 2053, 51253, 2053, 51273, 2053, 51293, 2053, 51321, 2053, 51377, 2053, 51401, 2053,
+  51441, 2053, 51553, 2053, 51565, 2053, 51633, 2053, 51725, 2053, 51789, 2053, 51841, 2053, 52597, 2053,
+];
 
 /** battle_message.c:943-947, include/constants/battle_string_ids.h:461-464 -- gProtectLikeUsedStringIds' own MULTISTRING_CHOOSER indices. */
 const B_MSG_PROTECTED_ITSELF = 0;
@@ -93,10 +95,7 @@ function createSetprotectlikeHandler(): BattleScriptOpcodeHandler<BattleScriptRu
 
     const notLastTurn = rulesContext.currentTurnActionNumber !== rulesContext.battleTopology.battlersCount - 1;
     const { rng, randomValue } = drawBattleScriptRng(context.state.rng, context.instruction, "setprotectlike");
-    const successRate =
-      protectUsesBeforeRoll < PROTECT_SUCCESS_RATES.length
-        ? PROTECT_SUCCESS_RATES[protectUsesBeforeRoll]!
-        : PROTECT_SUCCESS_RATE_OOB;
+    const successRate = PROTECT_SUCCESS_RATES[protectUsesBeforeRoll]!;
     const succeeds = successRate >= randomValue && notLastTurn;
 
     if (succeeds) {
@@ -105,7 +104,7 @@ function createSetprotectlikeHandler(): BattleScriptOpcodeHandler<BattleScriptRu
       const isEndure = effect === "EFFECT_ENDURE";
       const nextRulesContext = Object.freeze({
         ...withBattler(rulesContext, attacker, {
-          protectUses: protectUsesBeforeRoll + 1,
+          protectUses: (protectUsesBeforeRoll + 1) & 0xff,
           ...(isProtect ? { protected: 1 as const } : {}),
           ...(isEndure ? { endured: 1 as const } : {}),
         }),

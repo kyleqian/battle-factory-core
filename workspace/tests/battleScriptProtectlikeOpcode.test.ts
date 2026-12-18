@@ -347,6 +347,37 @@ describe("production setprotectlike (Cmd_setprotectlike) dispatch", () => {
     });
   });
 
+  describe("dcf3 D3: protectUses >= 5 reads the ROM bytes after sProtectSuccessRates (0x0831c3d8: 118, 165, 166, 102, 65534, 68, ...), not a fixed 118", () => {
+    const useContext = (protectUses: number) =>
+      context(0, { protectUses }, {
+        currentMove: MOVE_PROTECT,
+        currentTurnActionNumber: 0,
+        moveHistory: { lastResultingMoves: [MOVE_PROTECT, 0, 0, 0] },
+      });
+
+    it.each([
+      [5, 165],
+      [6, 166],
+      [7, 102],
+      [8, 65534],
+      [9, 68],
+      [23, 65535],
+      [24, 51201],
+      [255, 2053],
+    ])("protectUses %i: draw == rate (%i) succeeds, draw == rate + 1 fails", (protectUses, rate) => {
+      const win = stepAtProtectlike(useContext(protectUses), rngValueBeforeU16(rate)).result;
+      if (win.kind !== "advanced") throw new Error(`did not advance: ${win.kind}`);
+      expect(win.state.rulesContext.battlers[0]!.protected).toBe(1);
+      expect(win.state.rulesContext.battlers[0]!.protectUses).toBe((protectUses + 1) & 0xff);
+      if (rate < 0xffff) {
+        const lose = stepAtProtectlike(useContext(protectUses), rngValueBeforeU16(rate + 1)).result;
+        if (lose.kind !== "advanced") throw new Error(`did not advance: ${lose.kind}`);
+        expect(lose.state.rulesContext.battlers[0]!.protected).toBe(0);
+        expect(lose.state.rulesContext.battlers[0]!.protectUses).toBe(0);
+      }
+    });
+  });
+
   describe("(b) unsupported-branch barrier RETIRED (the OOB read is now the measured constant, not a halt)", () => {
     it("protectUses 4 advances and rolls normally instead of halting (old barrier site is source-exact now)", () => {
       const rc = context(
