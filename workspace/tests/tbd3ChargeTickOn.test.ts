@@ -11,10 +11,10 @@ const { labBackedStage } = (await import(/* @vite-ignore */ appTracePath)) as {
 };
 
 /** Start frames of the non-empty message commands, in order. */
-function messageStarts(name: string, scene: "on" | "off"): { text: string; start: number }[] {
+function messageStarts(name: string, scene: "on" | "off"): { text: string; start: number; lead: number }[] {
   const lab = JSON.parse(readFileSync(new URL(`../tools/battle-lab/${name}.json`, import.meta.url), "utf8"));
   let state = labBackedStage(`${name}.json`, createInitialState({ appRoute: "generated-orchestrator", battleScene: scene }), 1, scene, true);
-  const rows: { text: string; start: number }[] = [];
+  const rows: { text: string; start: number; lead: number }[] = [];
   let last = "";
   for (const advance of traceAdvances(lab.trace.segments)) {
     state = tick(state, advance.buttons);
@@ -23,7 +23,7 @@ function messageStarts(name: string, scene: "on" | "off"): { text: string; start
     const key = command === undefined ? "" : `${res.segmentIndex}.${res.commandIndex}`;
     if (key !== last) {
       last = key;
-      if (command?.type === "message" && command.lines.some((line: string) => line.trim() !== "")) rows.push({ text: command.lines.join(" "), start: state.frame });
+      if (command?.type === "message" && command.lines.some((line: string) => line.trim() !== "")) rows.push({ text: command.lines.join(" "), start: state.frame, lead: command.leadFrames ?? 0 });
     }
     if (rows.length >= 40) break;
   }
@@ -60,6 +60,7 @@ describe("tbd3: poison / burn tick after the player's Dig / Fly charge print (Sc
     const rows = messageStarts("tbd2-psn-sb-on", "on");
     const charge = rows.findIndex((row) => /took in sunlight/.test(row.text));
     const tickAt = rows.findIndex((row, i) => i > charge && /hurt by/.test(row.text));
-    expect(rows[tickAt]!.start - rows[charge]!.start).toBe(103);
+    // dgh3: a first-action charge print's lead (the box rows after the body) precedes its glyph, so the gap is glyph to glyph.
+    expect(rows[tickAt]!.start - (rows[charge]!.start + rows[charge]!.lead)).toBe(103);
   });
 });
