@@ -5,6 +5,8 @@ import { createInitialState, tick, type EngineState } from "../../src/engine/cor
 import { advanceRngValue } from "../../src/engine/rng.ts";
 import type { GbaButton } from "../../src/input.ts";
 import type { DraftHoldOption, EngineDraftHold } from "./draftHoldReplay.ts";
+import frontierMons from "../../src/data/gen/battle-frontier-mons.json" with { type: "json" };
+import speciesHeaders from "../../src/data/gen/draft-pool-header.json" with { type: "json" };
 
 const NONE: ReadonlySet<GbaButton> = new Set();
 const press = (st: EngineState, b?: GbaButton) => tick(st, b ? new Set([b]) : NONE);
@@ -29,8 +31,21 @@ function lcgDraws(a: number, b: number, limit = 20000): number | null {
   return null;
 }
 
-export function measureEngineDraftHold(option: Pick<DraftHoldOption, "dir" | "frames" | "early">): EngineDraftHold {
+/** The six rental slots (species name and category as the screen prints them) of the ROM's draft, from its rental set ids. */
+function slotsOfSetIds(ids: readonly number[]) {
+  const mons = (frontierMons as unknown as { entries: { species: string }[] }).entries;
+  const headers = new Map((speciesHeaders as unknown as { speciesHeaders: { species: string; name: string; category: string }[] }).speciesHeaders.map((h) => [h.species, h]));
+  return ids.slice(0, 6).map((id) => {
+    const h = headers.get(mons[id]!.species);
+    if (h === undefined) throw new Error(`no species header for set ${id}`);
+    return Object.freeze({ species: h.name, category: h.category });
+  });
+}
+
+/** `rentalSetIds`: the ROM's six rental set ids; the engine's anchor draft takes their species and categories (a cursor move's cost depends on them), its other rental data stay the anchor's. */
+export function measureEngineDraftHold(option: Pick<DraftHoldOption, "dir" | "frames" | "early">, rentalSetIds?: readonly number[]): EngineDraftHold {
   let cur = createInitialState();
+  if (rentalSetIds !== undefined && rentalSetIds.length >= 6) cur = { ...cur, draftScreen: { ...cur.draftScreen, slots: slotsOfSetIds(rentalSetIds) } };
   // the first advance count at which the draft takes a cursor key (the ROM's first frame with the choose task in its input state)
   for (let n = 0; n < 600 && press(cur, "RIGHT").draftScreen.cursorPos === cur.draftScreen.cursorPos; n += 1) cur = press(cur);
   let slotAToMenuInput: number | null = null, readyAfterB: number | null = null;

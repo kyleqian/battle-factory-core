@@ -1333,7 +1333,7 @@ async function roundCompareMode(outPath: string | undefined = arg("out"), engine
   const draftHoldFrames = new Map<number, EngineDraftHold | string>();
   for (let n = 0; draftHold !== null && n < (drive.battles?.length ?? 0); n += 1) {
     if (draftHoldOf(n)?.done !== true) continue;
-    try { draftHoldFrames.set(n, (await import("./draftHoldFrames.ts")).measureEngineDraftHold(draftHold)); } catch (e) { draftHoldFrames.set(n, String((e as Error).message)); }
+    try { draftHoldFrames.set(n, (await import("./draftHoldFrames.ts")).measureEngineDraftHold(draftHold, drive.battles?.[n]?.between?.draft?.rentalMons)); } catch (e) { draftHoldFrames.set(n, String((e as Error).message)); }
   }
   const battles = (engine.battles as any[]).map((b, n) => {
     const d = drive.battles?.[n]?.drive ?? null;
