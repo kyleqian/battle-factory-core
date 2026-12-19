@@ -32,13 +32,13 @@ for line in (d / "done.txt").read_text().splitlines():
         bs = c["battles"]
         row.update({"match": c["match"], "matchExceptKnown": c.get("matchExceptKnown", c["match"]), "battles": len(bs), "romError": c.get("romError"), "roundError": c.get("roundError"),
                     "knownDifferences": sum(1 for b in bs if b.get("knownDifference")),
-                    "knownDraftSummary": sum(1 for b in bs if b.get("knownDraftSummary")),
+                    "knownDraftSummary": sum(1 for b in bs for k in ("knownDraftSummary", "knownDraftSummary2") if b.get(k)),
                     "end": end_of(d, rid, dr, bs),
                     "swaps": sum(1 for b in bs if (b.get("swapAfter") or {}).get("type") == "accept")})
         first = next((b for b in bs if not b.get("matchExceptKnown", b["match"])), None)
         if first is not None:
             kind = ("start" if first["startDiffs"] else "trainer-roll" if first["battleIndex"] > 0 and not (first["selection"] or {}).get("matched")
-                    else "engine-error" if first["engineError"] else "draft-summary" if (first.get("draftSummary") or {}).get("match") is False and first["turns"]["divergence"] is None else "turns")
+                    else "engine-error" if first["engineError"] else "draft-summary" if ((first.get("draftSummary") or {}).get("match") is False or (first.get("draftSummary2") or {}).get("match") is False) and first["turns"]["divergence"] is None else "turns")
             row["first"] = {"battle": first["battleIndex"], "kind": kind, "startDiffs": first["startDiffs"][:6], "selection": first["selection"],
                             "turns": first["turns"], "engineError": first["engineError"]}
     rows.append(row)

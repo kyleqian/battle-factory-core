@@ -86,7 +86,7 @@ describe("rwr3 plumbing is opt-in", () => {
   it("the driver reads the option as absent by default and builds the script only for the new round it names", () => {
     expect(py).toContain('"draftSummary": None if opt("--draft-summary") in (None, "")');
     expect(py).toContain("if ds is not None and ds[0] == rounds_done + 1 else None");
-    expect(py).toContain("if draft_summary is not None and new_round and not stop_at_draft else None");
+    expect(py).toContain("if ds_now is not None and new_round and not stop_at_draft else None");
     expect(py).toContain('ev.setdefault("menuInputFrame0", frames)');
   });
   it("the compare adds no row and no top-level key without the option", () => {

@@ -19,6 +19,7 @@
 #     Both need a swap policy that swaps (weakest|random) and name no screen when there is none to use (the cmp says so).
 #   REPLAY_DRAFT_SUMMARY=R[:slot[:rents]]: in the draft of round R (1-based over the run, R >= 2; needs REPLAY_ROUNDS >= R) open the SUMMARY of rental candidate `slot` (0..5, default 0)
 #     once `rents` rentals (0..2, default 0) are taken, close it, then draft as the policy does; -dsumR[-slot[-rents]]. Off by default: nothing changes when unset.
+#   REPLAY_DRAFT_SUMMARY2=slot:rents (rsd2, needs REPLAY_DRAFT_SUMMARY): a second view in the same draft, after more rentals (rents 1..2, above the first view's; slot not a rented one: >= rents); -v2-slot-rents.
 #   REPLAY_SYMBOLS=1|2: the player holds the silver (and gold) Factory symbol; the ID gets -gold / -sym2. REPLAY_HEARD=S,G: the heard-speech bits; -hS-G.
 # Writes OUTDIR/ID.cmp.json (ID = SEED-POLICY-SWAP[-cC][-on]), keeps OUTDIR/ID.drive.json and OUTDIR/ID.d/ (setups, engine.json), appends "ID rc=N" to done.txt.
 # rc: 11 request, 14 ROM round drive, 16 compare.
@@ -32,6 +33,7 @@ ID="$S-$P-$W"; [ -n "$C" ] && ID="$ID-c$C"; [ "$SC" = on ] && ID="$ID-on"; [ -n 
 [ "${REPLAY_LOBBY:-0}" = 1 ] && ID="$ID-lobby"; [ -n "${REPLAY_GOON:-}" ] && ID="$ID-g${REPLAY_GOON/:/-}"
 [ -n "${REPLAY_SUMMARY:-}" ] && ID="$ID-sum$REPLAY_SUMMARY"; [ -n "${REPLAY_REFUSE:-}" ] && ID="$ID-ref${REPLAY_REFUSE/:/-}"
 [ -n "${REPLAY_DRAFT_SUMMARY:-}" ] && ID="$ID-dsum${REPLAY_DRAFT_SUMMARY//:/-}"
+[ -n "${REPLAY_DRAFT_SUMMARY2:-}" ] && ID="$ID-v2-${REPLAY_DRAFT_SUMMARY2//:/-}"
 T="$D/$ID"
 export ROM_REPLAY_POLICY=$P ROM_REPLAY_SYMBOLS=$G ROM_REPLAY_ROUND=1 ROM_REPLAY_CHALLENGE=$C ROM_REPLAY_SWAP=$W
 NODE="node --experimental-strip-types --no-warnings tools/integration/soundCensusRomReplay.ts"
@@ -41,8 +43,8 @@ run() {
   ROM_REPLAY_DRAFT=${REPLAY_DRAFT:-first} $NODE request --seed="$S" --scene="$SC" --round=1 --out="$T.req.json" || return 11
   $PROBE "$T.drive.json" -- python3 tools/audio/romRoundDriver.py "$T.drive.json" "$T.req.json" --seed "$S" --profile "$SC" --policy "$P" --swap "$W" \
     --dir "$T.d" ${C:+--challenge "$C"} ${REPLAY_PROMPT_DELAY:+--prompt-delay "$REPLAY_PROMPT_DELAY"} --symbols "$G" ${REPLAY_HEARD:+--heard "$REPLAY_HEARD"} --rounds "$R" ${REPLAY_DRAFT:+--draft "$REPLAY_DRAFT"} ${REPLAY_SEARCH:+--search-wins "$REPLAY_SEARCH"} \
-    $([ "${REPLAY_STOP_ON_LOSS:-0}" = 1 ] && echo --stop-on-loss) ${REPLAY_STAGE_RENTS:+--stage-rents "$REPLAY_STAGE_RENTS"} $([ "${REPLAY_LOBBY:-0}" = 1 ] && echo --lobby 1) ${REPLAY_GOON:+--goon "$REPLAY_GOON"} ${REPLAY_SUMMARY:+--summary "$REPLAY_SUMMARY"} ${REPLAY_REFUSE:+--refuse "$REPLAY_REFUSE"} ${REPLAY_DRAFT_SUMMARY:+--draft-summary "$REPLAY_DRAFT_SUMMARY"} ${REPLAY_DRIVE_FRAMES:+--frames "$REPLAY_DRIVE_FRAMES"} ${REPLAY_FRAME_BUDGET:+--frame-budget "$REPLAY_FRAME_BUDGET"} >/dev/null 2>&1 || return 14
-  $NODE round-compare --seed="$S" --engine="$T.d/engine.json" --drive="$T.drive.json" ${REPLAY_DRAFT_SUMMARY:+--draft-summary="$REPLAY_DRAFT_SUMMARY"} --out="$T.cmp.json" >/dev/null || return 16
+    $([ "${REPLAY_STOP_ON_LOSS:-0}" = 1 ] && echo --stop-on-loss) ${REPLAY_STAGE_RENTS:+--stage-rents "$REPLAY_STAGE_RENTS"} $([ "${REPLAY_LOBBY:-0}" = 1 ] && echo --lobby 1) ${REPLAY_GOON:+--goon "$REPLAY_GOON"} ${REPLAY_SUMMARY:+--summary "$REPLAY_SUMMARY"} ${REPLAY_REFUSE:+--refuse "$REPLAY_REFUSE"} ${REPLAY_DRAFT_SUMMARY:+--draft-summary "$REPLAY_DRAFT_SUMMARY"} ${REPLAY_DRAFT_SUMMARY2:+--draft-summary2 "$REPLAY_DRAFT_SUMMARY2"} ${REPLAY_DRIVE_FRAMES:+--frames "$REPLAY_DRIVE_FRAMES"} ${REPLAY_FRAME_BUDGET:+--frame-budget "$REPLAY_FRAME_BUDGET"} >/dev/null 2>&1 || return 14
+  $NODE round-compare --seed="$S" --engine="$T.d/engine.json" --drive="$T.drive.json" ${REPLAY_DRAFT_SUMMARY:+--draft-summary="$REPLAY_DRAFT_SUMMARY"} ${REPLAY_DRAFT_SUMMARY2:+--draft-summary2="$REPLAY_DRAFT_SUMMARY2"} --out="$T.cmp.json" >/dev/null || return 16
 }
 run 2> "$T.stderr"; rc=$?
 echo "$ID rc=$rc" >> "$D/done.txt"

@@ -17,6 +17,18 @@ export function parseDraftSummary(value: string | undefined): DraftSummaryOption
   return out;
 }
 
+/** `--draft-summary2=slot:rents` (rsd2, needs --draft-summary): a second view in the same draft, of candidate `slot` (0..5) once `rents` rentals (1..2, more than the first view's) are taken; null when absent. */
+export function parseDraftSummary2(value: string | undefined, first: DraftSummaryOption | null): DraftSummaryOption | null {
+  if (value === undefined || value === "") return null;
+  const m = /^(\d+):(\d+)$/.exec(value);
+  const bad = (why: string) => new Error(`the draft-summary2 option wants slot:rents with slot 0..5, rents 1..2 above the first view's, and --draft-summary (${why}), got "${value}"`);
+  if (first === null) throw bad("no first view");
+  if (m === null) throw bad("shape");
+  const out = { round: first.round, slot: Number(m[1]), rents: Number(m[2]) };
+  if (out.slot > 5 || out.rents < 1 || out.rents > 2 || out.rents <= first.rents) throw bad("range");
+  return out;
+}
+
 /** The engine's own rental-screen timings (draftSummaryFrames.ts), in frames from the press (advance 0) to the first advance that takes a press, and the LCG steps its RNG took over the view. */
 export type EngineDraftSummaryFrames = { slotAToMenuInput: number; summaryAToInput: number; summaryBToMenuInput: number; hold: number; advances: number; draws: number | null; menuCursorBack: number; summaryClosed: boolean; mode: string };
 

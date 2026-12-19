@@ -420,6 +420,14 @@ def parse_draft_summary(value):
     return out
 
 
+def parse_draft_summary2(value):
+    """rsd2: `slot:rents` -> (slot, rents): the second view's candidate 0..5 and the rentals taken before it (1..2; above the first view's, checked by the caller)."""
+    parts = value.split(":")
+    if len(parts) != 2 or not all(x.isdigit() for x in parts) or int(parts[0]) > 5 or not 1 <= int(parts[1]) <= 2:
+        raise SystemExit(f"romRoundDriver: --draft-summary2 slot:rents (slot 0..5, rents 1..2), got {value}")
+    return (int(parts[0]), int(parts[1]))
+
+
 class Rom:
     def __init__(self, oracle, lab):
         self.o, self.lab, self.sym, self.st = oracle, lab, oracle.symbols, statics()
@@ -706,7 +714,7 @@ def goon_buttons(rom, goon, frames):
     return [], False
 
 
-def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, draft_rule="first", stop_at_draft=False, lobby=False, goon=None, screens=None, draft_summary=None):
+def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, draft_rule="first", stop_at_draft=False, lobby=False, goon=None, screens=None, draft_summary=None, draft_summary2=None):
     """new_round: from the end of a round (a loss, or the seventh win) through the Lobby (the result text, the save, the record prompt), the
     attendant (the player stands facing him: A talks; take the challenge, Level 50, save YES), the walk, the new draft (the rental screen,
     driven by select_buttons with the draft rule) to the next round's first action menu. Every YES/NO there is answered A."""
@@ -763,7 +771,9 @@ def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, dra
         buttons, state = [], "other"
         goon_handled = False
         screen_step = screens.step(live, frames, cb2) if screens is not None else None
-        draft_step = draft_summary.step(live, frames, cb2) if draft_summary is not None and new_round and not stop_at_draft else None
+        # rsd2: the optional second view (--draft-summary2) starts once the first is done, further into the same draft
+        ds_now = draft_summary2 if draft_summary is not None and draft_summary.phase == "done" else draft_summary
+        draft_step = ds_now.step(live, frames, cb2) if ds_now is not None and new_round and not stop_at_draft else None
         if goon_rec is not None and not goon_rec["done"]:
             goon_buttons_now, goon_handled = goon_buttons(rom, goon_rec, frames)
         select_live = rom.u32(st["sFactorySelectScreen"]) != 0 and any(f in live for f in (st["Select_Task_HandleChooseMons"], st["Select_Task_HandleMenu"],
@@ -778,7 +788,7 @@ def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, dra
             state = f"select-{what}"
             buttons = pressed if phase_pulse == 0 else []
             if buttons:
-                draft_summary.pressed(what, frames)
+                ds_now.pressed(what, frames)
         elif select_live:
             if not new_round:
                 raise RoundError("the rental screen opened between two battles of a round")
@@ -882,6 +892,8 @@ def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, dra
         progress["screens"] = screens.record()
     if draft_summary is not None:
         progress["draftSummary"] = draft_summary.record()
+    if draft_summary2 is not None:
+        progress["draftSummary2"] = draft_summary2.record()
     if goon_rec is not None:
         goon_rec.pop("ranges")
         goon_rec["texts"] = [t for t in progress["texts"] if t in ("RecordLatestBattle", "SaveAndQuitGame", "RetireFromChallenge")]
@@ -953,7 +965,11 @@ def main():
             "summary": None if opt("--summary") in (None, "") else int(opt("--summary")), "refuse": None if opt("--refuse") in (None, "") else int(opt("--refuse").split(":")[0]),
             "refuseStage": (opt("--refuse") or "").endswith(":stage"),
             # rwr3, opt-in: --draft-summary R[:slot[:rents]] opens the SUMMARY of rental candidate `slot` on the rental screen of round R's draft (R >= 2) once `rents` rentals are taken
-            "draftSummary": None if opt("--draft-summary") in (None, "") else parse_draft_summary(opt("--draft-summary"))}
+            "draftSummary": None if opt("--draft-summary") in (None, "") else parse_draft_summary(opt("--draft-summary")),
+            # rsd2, opt-in with --draft-summary: --draft-summary2 slot:rents, a second view in the same draft after more rentals (rents above the first view's)
+            "draftSummary2": None if opt("--draft-summary2") in (None, "") else parse_draft_summary2(opt("--draft-summary2"))}
+    if args["draftSummary2"] is not None and (args["draftSummary"] is None or args["draftSummary2"][1] <= args["draftSummary"][2]):
+        raise SystemExit("romRoundDriver: --draft-summary2 slot:rents needs --draft-summary, with more rents than the first view's")
     if args["goon"] is not None and args["goon"][1] not in GOON_ITEMS:
         raise SystemExit(f"romRoundDriver: --goon N:record|rest|retire, got {opt('--goon')}")
     # --prompt-delay K@N: wait K more frames at the swap prompt after battle N (0-based) before answering (genuine input timing: it moves the RNG cursor
@@ -1055,7 +1071,9 @@ def main():
             entry["between"] = {"newRound": True}
             ds = args["draftSummary"]
             draft_summary = DraftSummaryScript(rom, ds[0], ds[1], ds[2]) if ds is not None and ds[0] == rounds_done + 1 else None
-            drive_between(rom, None, BETWEEN_FRAME_CAP, entry["between"], new_round=True, draft_rule=args["draft"], draft_summary=draft_summary, **lobby_args)
+            ds2 = args["draftSummary2"]
+            draft_summary2 = DraftSummaryScript(rom, ds[0], ds2[0], ds2[1]) if ds2 is not None and draft_summary is not None else None
+            drive_between(rom, None, BETWEEN_FRAME_CAP, entry["between"], new_round=True, draft_rule=args["draft"], draft_summary=draft_summary, draft_summary2=draft_summary2, **lobby_args)
             generation = entry["between"]["generation"]
     except RoundError as e:
         result["error"] = str(e)
