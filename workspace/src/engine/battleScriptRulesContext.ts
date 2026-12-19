@@ -2249,13 +2249,22 @@ function buildSideTimerState(
   });
 }
 
+// Every battler object a rules context holds: deeply frozen, index independent, and normalised again to an
+// equal value, so passing one back in (a spread of an earlier context) skips the ~60 field checks.
+const normalizedBattlers = new WeakSet<object>();
+
+function markNormalizedBattler<T extends object>(battler: T): T {
+  normalizedBattlers.add(battler);
+  return battler;
+}
+
 export function createBattleScriptRulesContext(
   input: BattleScriptRulesContextInput,
 ): BattleScriptRulesContext {
   if (!Array.isArray(input.battlers) || input.battlers.length !== 4) {
     throw new Error("Battle Script rules context must contain exactly four indexed battlers");
   }
-  const battlers = input.battlers.map((battler, index) => Object.freeze({
+  const battlers = input.battlers.map((battler, index) => normalizedBattlers.has(battler) ? battler : markNormalizedBattler(Object.freeze({
     side: requireUnsigned(battler.side, 1, "battlers", index, ".side") as 0 | 1,
     ability: requireUnsigned(battler.ability, 0xff, "battlers", index, ".ability"),
     hp: requireUnsigned(battler.hp, 0xffff, "battlers", index, ".hp"),
@@ -2623,7 +2632,7 @@ export function createBattleScriptRulesContext(
         hasGuts: Boolean(battler.confusionDamage.hasGuts),
       }),
     }),
-  })) as unknown as BattleScriptRulesBattlers;
+  }))) as unknown as BattleScriptRulesBattlers;
   const selectorRoles = Object.freeze({
     attacker: requireRole(input.selectorRoles?.attacker, "selectorRoles.attacker"),
     // For this source role only, null also preserves gBattlerTarget's explicit

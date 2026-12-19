@@ -339,7 +339,7 @@ function cloneFrozenJsonNode(
           return cloneFrozenJsonNode(entry, root, keys, depth + 1, ancestors);
         }),
       );
-      if (depth === 0) frozenJsonClones.add(arrayClone);
+      frozenJsonClones.add(arrayClone);
       return arrayClone;
     }
     if (!isRecord(value)) {
@@ -352,7 +352,7 @@ function cloneFrozenJsonNode(
       clone[key] = cloneFrozenJsonNode(record[key], root, keys, depth + 1, ancestors);
     }
     Object.freeze(clone);
-    if (depth === 0) frozenJsonClones.add(clone);
+    frozenJsonClones.add(clone);
     return clone;
   } finally {
     ancestors.delete(value);
