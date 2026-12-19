@@ -1,0 +1,58 @@
+// rpa1: the engine's own rental-screen hold, measured on the site's engine (the anchor draft of createInitialState, as draftSummaryFrames.ts plays it), for what the round replay's ROM drive
+// measures from RAM state (romRoundDriver.py DraftHoldScript). Same frame convention as draftSummaryFrames.ts: the n-th advance carries the key; "advances" count from the press.
+import "../../src/engine/monPicPixelsInstall.ts";
+import { createInitialState, tick, type EngineState } from "../../src/engine/core.ts";
+import { advanceRngValue } from "../../src/engine/rng.ts";
+import type { GbaButton } from "../../src/input.ts";
+import type { DraftHoldOption, EngineDraftHold } from "./draftHoldReplay.ts";
+
+const NONE: ReadonlySet<GbaButton> = new Set();
+const press = (st: EngineState, b?: GbaButton) => tick(st, b ? new Set([b]) : NONE);
+const TAIL = 40; // romRoundDriver.py DraftHoldScript.TAIL
+
+/** The first t >= 1 at which `probe`, pressed on the state after t advances (`st` is after 1), changes the draft screen. */
+function firstTaken(st: EngineState, probe: GbaButton, max = 600): number {
+  const sig = (s: EngineState) => JSON.stringify([s.draftScreen.mode, s.draftScreen.menuCursorPos, s.draftScreen.cursorPos, s.summaryScreen.isOpen]);
+  let cur = st;
+  for (let t = 1; t <= max; t += 1) {
+    if (sig(press(cur, probe)) !== sig(press(cur))) return t;
+    cur = press(cur);
+  }
+  throw new Error(`the engine's draft screen never took ${probe} within ${max} frames`);
+}
+function lcgDraws(a: number, b: number, limit = 20000): number | null {
+  let v = a >>> 0;
+  for (let i = 0; i <= limit; i += 1) {
+    if (v === b >>> 0) return i;
+    v = advanceRngValue(v);
+  }
+  return null;
+}
+
+export function measureEngineDraftHold(option: Pick<DraftHoldOption, "dir" | "frames" | "early">): EngineDraftHold {
+  let cur = createInitialState();
+  // the first advance count at which the draft takes a cursor key (the ROM's first frame with the choose task in its input state)
+  for (let n = 0; n < 600 && press(cur, "RIGHT").draftScreen.cursorPos === cur.draftScreen.cursorPos; n += 1) cur = press(cur);
+  let slotAToMenuInput: number | null = null, readyAfterB: number | null = null;
+  if (option.early !== null) {
+    const a = press(cur, "A");
+    slotAToMenuInput = firstTaken(a, "DOWN");
+    let menu = a;
+    for (let t = 1; t < slotAToMenuInput; t += 1) menu = press(menu);
+    if (menu.draftScreen.mode !== "menu") throw new Error("the engine's draft menu did not open for the hold view");
+    const b = press(menu, "B");
+    readyAfterB = firstTaken(b, "RIGHT");
+    cur = b;
+    for (let k = 0; k < option.early; k += 1) cur = press(cur);
+  }
+  const cursorStart = cur.draftScreen.cursorPos, rng0 = cur.rngValue;
+  const changes: [number, number][] = [];
+  let last = cursorStart;
+  for (let i = 1; i <= option.frames + TAIL; i += 1) {
+    cur = press(cur, i - 1 < option.frames ? option.dir : undefined);
+    if (cur.draftScreen.cursorPos !== last) { last = cur.draftScreen.cursorPos; changes.push([i, last]); }
+  }
+  return { cursorStart, changes, cursorEnd: cur.draftScreen.cursorPos, draws: lcgDraws(rng0, cur.rngValue), slotAToMenuInput, readyAfterB };
+}
+
+if (process.argv[1]?.endsWith("draftHoldFrames.ts")) console.log(JSON.stringify(measureEngineDraftHold({ dir: (process.argv[2] ?? "RIGHT") as any, frames: Number(process.argv[3] ?? 100), early: process.argv[4] === undefined ? null : Number(process.argv[4]) })));
