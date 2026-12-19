@@ -1091,6 +1091,8 @@ export type BattleResolutionRenderEffect =
   | Readonly<{ type: "move"; request: BattleMoveAnimationRequest; age: number; paletteInput?: LiveMovePaletteInput; spriteAllocatorInput?: LiveMoveSpriteAllocatorInput; spriteOrderInput?: LiveMoveSpriteOrderInput; presentationRng?: LiveMovePresentationRngInput; battlerX2Input?: LiveMoveBattlerX2Input;
       /** shadow105: lead row 0 of a lead > 0 command, the ROM's activation row (its OAM still shows the elevated-opponent shadow). */
       preActivationRow?: true;
+      /** slb2: Solar Beam's unleash body: this idle-lead row's body age (< 0; `age` holds 0), the rows SetSolarBeamBg's fadetobg darkens. */
+      headFadeAge?: number;
       /**
        * hit1: a row after the body of a command Cmd_end holds for its SEs (liveMoveEndSeWaitRows): every script command, cleanup
        * included, has run, so the scene draws the field as it is (age stays the body's last row for the sound and history readers).
@@ -2960,6 +2962,7 @@ export function createBattleResolutionPresentationRenderView(
         age: liveMoveUniversalRowAge(state, command.animation, field, seGate, liveMoveScriptTailFrames(command.timing, command.animation, field),
           (bodyLeadTailCompositionApplies(command.animation.moveId) && presentedBodyLead(command, field) > 0) || LIVE_MOVE_LEADLESS_TAIL_ROWS.has(command.animation.moveId)),
         ...(lead > 0 && state.lifecycle.phaseElapsed <= pre ? { preActivationRow: true as const } : {}),
+        ...(lead > 0 && bodyAge < 0 && command.animation.moveId === 76 ? { headFadeAge: bodyAge } : {}),
         ...(afterScript ? { afterScript: true as const } : {}),
         paletteInput: state.liveMovePaletteInput,
         spriteAllocatorInput: state.liveMoveSpriteAllocatorInput,

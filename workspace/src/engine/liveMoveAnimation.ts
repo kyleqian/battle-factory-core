@@ -2222,12 +2222,13 @@ export function liveMoveAnimationPresentation(
   battlerX2Input?: LiveMoveBattlerX2Input,
   hiddenSides: LiveMoveHiddenSides = LIVE_MOVE_NO_HIDDEN_SIDES,
   declineSink?: LiveMoveDeclineSink,
+  headFadeAge?: number,
 ): SceneOnMovePresentationState | null {
   let sink: LiveMoveDeclineSink = {};
   let approximate: LiveMoveDeclineSink["approximate"];
   let approximations: LiveMoveApproximations = NO_APPROXIMATIONS;
   let state = liveMoveAnimationPresentationProven(request, field, age, paletteInput, spriteAllocatorInput, spriteOrderInput,
-    presentationRngInput, battlerX2Input, hiddenSides, sink, approximations);
+    presentationRngInput, battlerX2Input, hiddenSides, sink, approximations, headFadeAge);
   // A body may gate on several provenance inputs: one retry per class, in the order the gates fire (the first names the command).
   for (let attempt = 0; state === null && attempt < 8; attempt += 1) {
     const reason = sink.reason;
@@ -2248,7 +2249,7 @@ export function liveMoveAnimationPresentation(
     }
     sink = {};
     state = liveMoveAnimationPresentationProven(request, field, age, paletteInput, spriteAllocatorInput, spriteOrderInput,
-      presentationRngInput, battlerX2Input, hiddenSides, sink, approximations);
+      presentationRngInput, battlerX2Input, hiddenSides, sink, approximations, headFadeAge);
   }
   // A fallback that still declines holds the static field under the remaining gate (named after the fallback when unattributed).
   const reason = state !== null ? undefined : sink.reason ?? (approximate === undefined ? undefined : `other:${approximate}-fallback` as const);
@@ -2273,6 +2274,8 @@ export function liveMoveAnimationPresentationProven(
   declineSink?: LiveMoveDeclineSink,
   /** apx221: the provenance gates the caller lifts (liveMoveAnimationPresentation retries a declined body with the reason's flag). */
   approximations: LiveMoveApproximations = NO_APPROXIMATIONS,
+  /** slb2: Solar Beam's unleash body only: the (negative) body age of an idle-lead row inside SetSolarBeamBg's fade; the lead rows otherwise hold age 0. */
+  headFadeAge?: number,
 ): SceneOnMovePresentationState | null {
   if (liveMoveAnimationDuration(request, field) === null) return null;
   // apx222 hidden-target (approximate): the body is drawn with the hidden battler kept hidden, the visibility the field shows.
@@ -5124,7 +5127,7 @@ export function liveMoveAnimationPresentationProven(
   const smokescreenAhead = request.moveId === 108 && liveSmokescreenAheadFromAge(battlerX2Input?.moveUse) !== null
     && age >= liveSmokescreenAheadFromAge(battlerX2Input?.moveUse)!;
   return { config, age: smokescreenAhead ? age + 1 : wallAnchorOffset ? age - wallAnchorOffset : shineBody ? age - 1
-    : request.moveId === 297 ? age + 44 : age - setupAge, ...(faithfulRandomHistory ? { faithfulRandomHistory: true as const } : {}) };
+    : request.moveId === 297 ? age + 44 : request.moveId === 76 && headFadeAge !== undefined ? headFadeAge : age - setupAge, ...(faithfulRandomHistory ? { faithfulRandomHistory: true as const } : {}) };
 }
 
 /**

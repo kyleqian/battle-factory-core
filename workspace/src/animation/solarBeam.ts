@@ -25,6 +25,12 @@ export const SOLAR_BEAM_RESTORE_SWAP_AGE = SOLAR_BEAM_RESTORE_START_AGE + 19;
 /** Palette-row ages (the renderer reads the predecessor row): the 10 -> 1 steps, and the first row of the restored palette. */
 export const SOLAR_BEAM_TARGET_PALETTE_RESTORE_AGE = 153;
 export const SOLAR_BEAM_TARGET_PALETTE_END_AGE = 172;
+/**
+ * SetSolarBeamBg's fadetobg (Task_FadeToBg, the restorebg shape) runs in the body's idle lead: BLDY 0 on this age, 1 on the next
+ * (ROM frame 951 of charge-plr = age -34, whose sound / first big orb age 4 is frame 989), the solar BG swaps in on the plateau.
+ */
+export const SOLAR_BEAM_HEAD_FADE_START_AGE = -34;
+export const SOLAR_BEAM_HEAD_FADE_SWAP_AGE = SOLAR_BEAM_HEAD_FADE_START_AGE + 19;
 export const SOLAR_BEAM_SETUP_ORB_COUNT = 14;
 export const SOLAR_BEAM_UNLEASH_BIG_ORB_COUNT = 21;
 export const SOLAR_BEAM_UNLEASH_SMALL_ORB_COUNT = 15;
@@ -222,11 +228,18 @@ function smallOrbs(
   return orbs.filter((orb): orb is SolarBeamOrb => orb !== null);
 }
 
-/** restorebg: BLDY 0 -> 16 (ages 153..168), plateau, swap to the arena, 16 -> 0 (ages 173..188); the Hyper Fang restore shape. */
-function restoreBldy(age: number): number {
-  const k = age - SOLAR_BEAM_RESTORE_START_AGE;
-  if (k < 1 || k > 36) return 0;
-  return k <= 16 ? k : k <= 20 ? 16 : 36 - k;
+/** Task_FadeToBg: BLDY 0 -> 16 (rows 1..16), plateau (to row 20), swap at row 19, 16 -> 0 (rows 21..36); the Hyper Fang restore shape. */
+function fadeToBgBldy(row: number): number {
+  if (row < 1 || row > 36) return 0;
+  return row <= 16 ? row : row <= 20 ? 16 : 36 - row;
+}
+
+/** The unleash body's BG3 BLDY: fadetobg (SetSolarBeamBg, idle lead) then restorebg (UnsetSolarBeamBg, ages 153..188). */
+function unleashBldy(age: number): number {
+  return Math.max(
+    fadeToBgBldy(age - SOLAR_BEAM_HEAD_FADE_START_AGE),
+    fadeToBgBldy(age - SOLAR_BEAM_RESTORE_START_AGE),
+  );
 }
 
 function setupPaletteCoefficient(age: number): number {
@@ -267,10 +280,10 @@ function commonState(
     ? SOLAR_BEAM_SETUP_FIRST_INACTIVE_AGE
     : SOLAR_BEAM_UNLEASH_FIRST_INACTIVE_AGE;
   const active = age >= 0 && age < firstInactive;
-  // The solar BG VRAM map switches atomically on source age 4. UnsetSolarBeamBg
-  // (restorebg: Task_FadeToBg) darkens BG3 to black, swaps back to the arena
-  // and brightens again, so the solar map stays until the plateau.
-  const backgroundActive = !setup && age >= 4 && age < SOLAR_BEAM_RESTORE_SWAP_AGE;
+  // SetSolarBeamBg (fadetobg) darkens BG3 to black, swaps to the solar map on
+  // its plateau and brightens again; UnsetSolarBeamBg (restorebg) does the same
+  // back to the arena, so the solar map stays until that plateau.
+  const backgroundActive = !setup && age >= SOLAR_BEAM_HEAD_FADE_SWAP_AGE && age < SOLAR_BEAM_RESTORE_SWAP_AGE;
   const targetOffset = !setup && age >= 22 && age <= 150
     ? shakeMon2OffsetAtTick(
       2, 0, 65, 1, age - 22,
@@ -293,7 +306,7 @@ function commonState(
       variant: targetSide,
       active: backgroundActive,
       impact: backgroundActive,
-      bldy: setup ? 0 : restoreBldy(age),
+      bldy: setup ? 0 : unleashBldy(age),
     },
     paletteBlend: setup && palette > 0 ? { color: "yellow", coefficient: palette } : null,
     targetPaletteBlend: setup ? null : targetPalette(age),
