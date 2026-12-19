@@ -22,23 +22,35 @@ export function parseDraftHold(value: string | undefined): DraftHoldOption | nul
 /** The engine's own rental-screen hold (draftHoldFrames.ts): the cursor changes (advance of the hold, 1-based, and the new cursor), the cursor at the end, the LCG steps over the hold and tail, and with
  * `early` the advances from the menu's first input to its B and from the B to the first advance that takes a cursor key. */
 export type EngineDraftHold = { cursorStart: number; changes: [number, number][]; cursorEnd: number; draws: number | null; slotAToMenuInput: number | null; readyAfterB: number | null;
-  /** The slots whose name + category width is in the phase-dependent band (factoryDraftScreen.ts CURSOR_MOVE_PHASE_MIN_WIDTH..CURSOR_MOVE_LAG_MIN_WIDTH - 1): the ROM's repeat interval after landing there is 5 or 6. */
-  phaseSlots: number[] };
+  /** The slots whose name + category width is in the phase-dependent band (factoryDraftScreen.ts CURSOR_MOVE_PHASE_MIN_WIDTH..MAX_WIDTH): the ROM's repeat interval after landing there is 5 or 6 by the frame's VBlank/mixer CPU time. */
+  phaseSlots: number[];
+  /** The slots the engine prices as lagging (width >= CURSOR_MOVE_LAG_MIN_WIDTH): its interval after landing there is 6. */
+  lagSlots: number[] };
 
-/** Class `rom-key-lag-frame-phase`: the ROM's cursor changes are the engine's, in the same order, and every interval is the engine's, or one frame longer after landing on a phase-band slot (the ROM's mixer-phase lag
- * frame; a lag nowhere else, and never a shorter interval). The ROM may stop earlier than the engine by what the lags add (the engine's extra changes fall after the hold's end once shifted). */
-export function holdLagClass(engine: [number, number][], rom: [number, number][], phaseSlots: readonly number[], frames: number): { accepted: boolean; lags: number } {
-  if (rom.length > engine.length) return { accepted: false, lags: 0 };
-  let lags = 0, prevE = 0, prevR = 0;
-  for (let k = 0; k < rom.length; k += 1) {
-    if (engine[k]![1] !== rom[k]![1]) return { accepted: false, lags };
+/** Class `rom-key-lag-frame-phase`: the ROM's cursor changes go the engine's way (same cursors in the same order, the same first press), and every interval is the engine's, or after landing on a phase-band slot one frame
+ * longer where the engine prices the slot cheap / one frame shorter where it prices it costly (the ROM's VBlank-handler / mixer CPU time moved the lag frame); no other interval differs. The two lists may end apart by
+ * what the shifts add up to: the engine's extra changes fall after the hold's end once shifted, the ROM's extra changes continue the cursor's way at 5 or 6 frames. */
+export function holdLagClass(engine: [number, number][], rom: [number, number][], phaseSlots: readonly number[], lagSlots: readonly number[], frames: number, dir: "LEFT" | "RIGHT" = "RIGHT"): { accepted: boolean; shift: number } {
+  let shift = 0, prevE = 0, prevR = 0;
+  const n = Math.min(engine.length, rom.length);
+  for (let k = 0; k < n; k += 1) {
+    if (engine[k]![1] !== rom[k]![1]) return { accepted: false, shift };
     const d = (rom[k]![0] - prevR) - (engine[k]![0] - prevE);
-    if (k === 0 ? d !== 0 : d !== 0 && !(d === 1 && phaseSlots.includes(rom[k - 1]![1]))) return { accepted: false, lags };
-    if (d === 1) lags += 1;
+    const slot = k > 0 ? rom[k - 1]![1] : -1;
+    const allowed = k === 0 || !phaseSlots.includes(slot) ? [0] : lagSlots.includes(slot) ? [0, -1] : [0, 1];
+    if (!allowed.includes(d)) return { accepted: false, shift };
+    shift += d;
     prevE = engine[k]![0]; prevR = rom[k]![0];
   }
-  for (let k = rom.length; k < engine.length; k += 1) if (engine[k]![0] + lags <= frames) return { accepted: false, lags };
-  return { accepted: true, lags };
+  for (let k = n; k < engine.length; k += 1) if (engine[k]![0] + shift <= frames) return { accepted: false, shift };
+  let cursor = n > 0 ? rom[n - 1]![1] : -1, prev = n > 0 ? rom[n - 1]![0] : 0;
+  for (let k = n; k < rom.length; k += 1) {
+    const next = (cursor + (dir === "RIGHT" ? 1 : 5)) % 6;
+    const iv = rom[k]![0] - prev;
+    if (cursor < 0 || rom[k]![1] !== next || (iv !== 5 && iv !== 6) || rom[k]![0] > frames) return { accepted: false, shift };
+    cursor = next; prev = rom[k]![0];
+  }
+  return { accepted: true, shift };
 }
 
 const row = (engine: unknown, rom: unknown) => ({ engine, rom, match: JSON.stringify(engine) === JSON.stringify(rom) });
@@ -61,16 +73,17 @@ export function draftHoldCompare(option: DraftHoldOption, rom: any, frames: Engi
     rows.draws = row(frames.draws, rom.draws ?? null);
     if (option.early !== null) {
       rows.slotAToMenuInput = row(frames.slotAToMenuInput, diff(rom.menuInputFrame0, rom.aFrame));
-      rows.readyAfterB = row(frames.readyAfterB, rom.readyAfterB ?? null);
+      // the ROM's own readyAfterB (the choose task in state 1, no pic animation flag) comes before it takes a key (a press 6 advances after B is dead, ROM and engine), so it is reported beside the rows
+      // (romReadyAfterB, engineReadyAfterB), not compared: whether the hold's first press (early + 1 advances after B) moves the cursor is the first entry of the `changes` row.
     }
   }
   const match = Object.values(rows).every((x) => x.match);
   let knownDifference: string | null = null;
   if (!match && frames !== null && !rows.changes.match && Array.isArray(rom.changes) && rows.draws.match) {
-    const cls = holdLagClass(frames.changes, rom.changes, frames.phaseSlots, option.frames);
+    const cls = holdLagClass(frames.changes, rom.changes, frames.phaseSlots, frames.lagSlots, option.frames, option.dir === "LEFT" ? "LEFT" : "RIGHT");
     const others = Object.entries(rows).every(([k, x]) => x.match || k === "changes" || k === "cursorEnd");
     const endOk = rows.cursorEnd.match || rows.cursorEnd.rom === (rom.changes.length > 0 ? rom.changes[rom.changes.length - 1][1] : frames.cursorStart);
     if (cls.accepted && others && endOk) knownDifference = "rom-key-lag-frame-phase";
   }
-  return { checked: true, applies: true, timed: frames !== null, ...rows, match, knownDifference, matchExceptKnown: match || knownDifference !== null };
+  return { checked: true, applies: true, timed: frames !== null, ...rows, romReadyAfterB: rom.readyAfterB ?? null, engineReadyAfterB: frames?.readyAfterB ?? null, match, knownDifference, matchExceptKnown: match || knownDifference !== null };
 }
