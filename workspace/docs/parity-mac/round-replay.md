@@ -358,7 +358,21 @@ ROM, 2026-12-19 (`.integration/evidence/rpa1/`: `hold/`, `hold2/`, `hold3/`, `ho
 Byte identity with the option off, 3 rounds: `2080236-random-v1-never-c7-r3` and `2080569-ai-v1-never-c4-on-r3` re-driven with no `REPLAY_DRAFT_HOLD` have a `cmp.json` identical to the rsd1 evidence (`rsd1/off/`), the drive json differing only in the output path and the wall seconds.
 Not covered: a hold through the menu (A held), a hold longer than 300, a hold on a draft with the ROM's slots not mirrored in the engine (the engine side takes the ROM's set ids), the scanline probe above.
 
-**For the day job: `REPLAY_DRAFT_HOLD=R:dir:frames[:early]`** with R >= 2 and `REPLAY_ROUNDS` >= R (`REPLAY_DRAFT_HOLD=2:RIGHT:100`, `3:LEFT:130:2`, `2:RIGHT:150:20`); read the round's `matchExceptKnown`: the view's `match` is false on the class by design (11 of 17), and anything else on the hold (`knownDifference` null and `match` false, any row but `changes` / `cursorEnd`) is a finding. One option per run (not with `REPLAY_DRAFT_SUMMARY` yet).
+**For the day job: `REPLAY_DRAFT_HOLD=R:dir:frames[:early]`** with R >= 2 and `REPLAY_ROUNDS` >= R (`REPLAY_DRAFT_HOLD=2:RIGHT:100`, `3:LEFT:130:2`, `2:RIGHT:150:20`); read the round's `matchExceptKnown`: the view's `match` is false on the class by design (11 of 17), and anything else on the hold (`knownDifference` null and `match` false, any row but `changes` / `cursorEnd`) is a finding. One option per run (not with `REPLAY_DRAFT_SUMMARY` or `REPLAY_DRAFT_MENU`). Since the compare's fix of the same day the class also counts in the battle's and round's `matchExceptKnown` (17 of 17 views).
+
+## The rental screen's menu variants (rpa1, `REPLAY_DRAFT_MENU=R:close|others|deselect`)
+
+Round R's draft (R >= 2), before any rental, cursor on the first slot: `DraftMenuScript` in `romRoundDriver.py` plays one menu path the policy never plays, every press one exact advance sent when the task is in its state (a dead press is retried 8 advances later, `retries`):
+`close` = A (the menu), B (D8); `others` = A, DOWN, DOWN, A on OTHERS (D9); `deselect` = rent slot 0 (A, DOWN, A), then A on it again, DOWN, A on DESELECT (D10). Then the policy goes on.
+Compare (`tools/integration/draftMenuReplay.ts`, engine side `draftMenuFrames.ts`): **`nextInput`** (advances from the last press, itself the first, to the first advance that takes a cursor key), **`draws`** (LCG steps over them), **`selected`** (the six balls' pick numbers) and `cursor`.
+The ROM's "input state" is **not a RAM flag** (the choose task's state and `monPicAnimating` are 1 and 0 from the first advance after the B; the real acceptance comes 19 later): the driver probes it, saving the emulator state, sending RIGHT on the next advance, reading whether the cursor moved and putting the state back (`_takes_right`), one probe per advance. Exact; the engine's `accepts(RIGHT)` is the same question. (The hold's `readyAfterB` above is the flag, which is why it stays informational.)
+No difference, no class: every row is exact or the view fails.
+
+ROM, 2026-12-19 (`.integration/evidence/rpa1/menu2/`, `menu2.txt`; seeds 2,994,101..2,994,110; power-v1, census, ai-v1, random-v1; swaps never/cancel/weakest/random; challenges 0..7; Scene off 6 / on 4; `REPLAY_ROUNDS` 2 and 3, draft of round 2 and 3): **10 of 10 views MATCH, every row, every round (`match` true)**. `close` and `others` 19 advances / 19 draws (4 and 3 views), `deselect` 20 / 20 (3 views), no pick left after the deselect, cursor on slot 0.
+Tier 1 `tests/rpa1DraftMenuReplay.test.ts` (parsing, the compare, the engine's three numbers). Byte identity with the option off: the two 3-round runs of the hold's section re-driven after this option's code: `cmp.json` identical to the rsd1 evidence.
+Not covered: the NO / B at the confirm (D12) and the confirm screen's own timing, the ball sprites' states after the variant (selected ids are compared, the sprite animation is not), a variant at `rents` > 0 or on a slot other than the first, OTHERS/B at a rented slot, more than one variant in a draft, the menu with the summary views or the hold.
+
+**For the day job: `REPLAY_DRAFT_MENU=R:close|others|deselect`** with R >= 2 and `REPLAY_ROUNDS` >= R (`REPLAY_DRAFT_MENU=2:close`, `3:deselect`); exclusive with `REPLAY_DRAFT_SUMMARY` and `REPLAY_DRAFT_HOLD`. Read the round's `matchExceptKnown` (the same as `match` here: there is no class); any row that differs on `draftMenu` is a finding. A run that did not reach round R's draft reports "not applied" (a match).
 
 ## What the engine takes from the ROM, and why
 
@@ -447,7 +461,7 @@ did not MATCH:
 - The look and timing of Noland's lines on the site (box by box, frames): the replay compares which lines play, not how they are drawn.
 - Return battles past 63 (84, 105, ...): the lab stages challenges 0..7; battle 63 is reached as the second round of a run from challenge 7.
 - On the screens: the summary screen from the rental screen is `REPLAY_DRAFT_SUMMARY` (round 2 onward only, one candidate, not the other pages, not more than two views (the way in's 64-against-63 is understood and accepted, and a second view between rents is `REPLAY_DRAFT_SUMMARY2`: rsd2); round 1's draft is the
-  anchor draft the tests cover); a direction held on the rental screen is `REPLAY_DRAFT_HOLD` (rpa1; the menu variants and the summary's other pages are not covered); the rental screen's same-species refusal (the swap screen's is
+  anchor draft the tests cover); a direction held on the rental screen is `REPLAY_DRAFT_HOLD` (rpa1) and the menu variants `close`, `others`, `deselect` are `REPLAY_DRAFT_MENU` (rpa1; the NO / B at the confirm and the summary's other pages are not covered); the rental screen's same-species refusal (the swap screen's is
   `REPLAY_REFUSE`, only staged: a real trainer never has a Pokemon to refuse). Cancel after YES is covered (policy `cancel`).
 - Open Level (level 100 sets 372..881): the lab and the replay are Level 50 only.
 - The Lobby's look and timing (the site shows none of its screens); its result is compared with `REPLAY_LOBBY=1` (above). The symbol and the other counters are

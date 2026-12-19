@@ -25,6 +25,7 @@
 //     `native`: the census battle of the seed at Open Level (the deal and the orchestrator's lvlMode, as lsd194Census.ts --level=open), a `level: 100` lab request
 //     (the lab stages frontier.lvlMode 1 and the ROM builds both parties at 100), and the engine battle rebuilt from the ROM at level 100. Absent = Level 50, unchanged.
 import { draftHoldCompare, parseDraftHold, type EngineDraftHold } from "./draftHoldReplay.ts";
+import { draftMenuCompare, parseDraftMenu, type EngineDraftMenu } from "./draftMenuReplay.ts";
 import { draftSummaryCompare, parseDraftSummary, parseDraftSummary2, romHoldFrames, type EngineDraftSummaryFrames } from "./draftSummaryReplay.ts";
 import { engineScreens, screenOptionBattle, screenOptionStage, screensCompare, type EngineScreenFrames } from "./swapScreenReplay.ts";
 import { censusDeal, censusRentals } from "./censusRound.ts";
@@ -1335,6 +1336,14 @@ async function roundCompareMode(outPath: string | undefined = arg("out"), engine
     if (draftHoldOf(n)?.done !== true) continue;
     try { draftHoldFrames.set(n, (await import("./draftHoldFrames.ts")).measureEngineDraftHold(draftHold, drive.battles?.[n]?.between?.draft?.rentalMons)); } catch (e) { draftHoldFrames.set(n, String((e as Error).message)); }
   }
+  // rpa1 option 2 (opt-in --draft-menu=R:variant): a menu variant on the rental screen of round R's draft, the engine's own measured once
+  const draftMenu = parseDraftMenu(arg("draft-menu"));
+  const draftMenuOf = (n: number) => draftMenu === null ? null : drive.battles?.[n]?.between?.draftMenu ?? null;
+  const draftMenuFrames = new Map<number, EngineDraftMenu | string>();
+  for (let n = 0; draftMenu !== null && n < (drive.battles?.length ?? 0); n += 1) {
+    if (draftMenuOf(n)?.done !== true) continue;
+    try { draftMenuFrames.set(n, (await import("./draftMenuFrames.ts")).measureEngineDraftMenu(draftMenu)); } catch (e) { draftMenuFrames.set(n, String((e as Error).message)); }
+  }
   const battles = (engine.battles as any[]).map((b, n) => {
     const d = drive.battles?.[n]?.drive ?? null;
     // tlp9 (romRoundFixture.py --battle N): a battle before the cut one is played on the engine only (its ROM drive is null, not missing); its start check still runs
@@ -1376,18 +1385,21 @@ async function roundCompareMode(outPath: string | undefined = arg("out"), engine
     const dhRom = draftHoldOf(n);
     const draftHoldRow = dhRom === null ? null : draftHoldCompare(draftHold!, dhRom, typeof draftHoldFrames.get(n) === "object" ? draftHoldFrames.get(n) as EngineDraftHold : null);
     if (draftHoldRow !== null && typeof draftHoldFrames.get(n) === "string") (draftHoldRow as any).engineError = draftHoldFrames.get(n);
-    const screensMatchWith = (draftSummaryOk: boolean) => (screens === null || screens.match) && draftSummaryOk && (speech === null || speech.rom === null || JSON.stringify(speech.engine) === JSON.stringify(speech.rom))
+    const dmRom = draftMenuOf(n);
+    const draftMenuRow = dmRom === null ? null : draftMenuCompare(draftMenu!, dmRom, typeof draftMenuFrames.get(n) === "object" ? draftMenuFrames.get(n) as EngineDraftMenu : null);
+    if (draftMenuRow !== null && typeof draftMenuFrames.get(n) === "string") (draftMenuRow as any).engineError = draftMenuFrames.get(n);
+    const screensMatchWith = (draftSummaryOk: boolean, draftHoldOk: boolean) => (screens === null || screens.match) && draftSummaryOk && (speech === null || speech.rom === null || JSON.stringify(speech.engine) === JSON.stringify(speech.rom))
       && (symbol === null || JSON.stringify(symbol.engine) === JSON.stringify(symbol.rom)) && (lobby === null || lobby.match) && (goon === null || goon.match)
-      && (draftHoldRow === null || draftHoldRow.match);
-    const screensMatch = screensMatchWith((draftSummaryRow === null || draftSummaryRow.match) && (draftSummary2Row === null || draftSummary2Row.match));
+      && draftHoldOk && (draftMenuRow === null || draftMenuRow.match);
+    const screensMatch = screensMatchWith((draftSummaryRow === null || draftSummaryRow.match) && (draftSummary2Row === null || draftSummary2Row.match), draftHoldRow === null || draftHoldRow.match);
     // rsd1: the rental SUMMARY's one known class (a ROM CPU-time lag frame, draftSummaryReplay.ts LAG_FRAME_CLASS) keeps `match` false but counts for `matchExceptKnown`
-    const screensMatchExceptKnown = screensMatchWith((draftSummaryRow === null || draftSummaryRow.matchExceptKnown === true) && (draftSummary2Row === null || draftSummary2Row.matchExceptKnown === true));
+    const screensMatchExceptKnown = screensMatchWith((draftSummaryRow === null || draftSummaryRow.matchExceptKnown === true) && (draftSummary2Row === null || draftSummary2Row.matchExceptKnown === true), draftHoldRow === null || draftHoldRow.matchExceptKnown === true);
     return {
       battleIndex: n, engineError: b.error, roundPhase: b.roundPhase, swapAfter: b.swapAfter, romSwap: drive.battles?.[n]?.between?.swap ?? null,
       startDiffs: b.start?.diffs ?? null, selection: b.between?.selection ?? null,
       turns: cmp === null ? null : { matched: cmp.matched, engineStates: cmp.engineRows - 1, divergence: cmp.divergence, wideDiffPoints: (cmp.wide as any)?.diffPoints ?? null, wideFirst: (cmp.wide as any)?.first ?? null, wideFinal: (cmp.wide as any)?.final ?? null },
       alignment: b.alignment === undefined ? null : { k: b.engineDrawsBeforeActionMenu, path: b.alignment.path ?? null, strict: b.alignment.simulatedRngStrict ?? null, candidateKs: (b.alignment.candidates ?? []).map((c: any) => c.k), looseVerifiedKs: (b.alignment.candidates ?? []).filter((c: any) => c.verified).map((c: any) => c.k) },
-      ...(engineOnly ? { engineOnly: true } : {}), romStop: d?.stop ?? null, romOutcome: d?.outcome ?? null, speech, symbol, ...(lobby === null ? {} : { lobby }), ...(goon === null ? {} : { goon }), ...(screens === null ? {} : { screens }), ...(draftSummaryRow === null ? {} : { draftSummary: draftSummaryRow }), ...(draftSummary2Row === null ? {} : { draftSummary2: draftSummary2Row }), ...(draftHoldRow === null ? {} : { draftHold: draftHoldRow }), screensMatch,
+      ...(engineOnly ? { engineOnly: true } : {}), romStop: d?.stop ?? null, romOutcome: d?.outcome ?? null, speech, symbol, ...(lobby === null ? {} : { lobby }), ...(goon === null ? {} : { goon }), ...(screens === null ? {} : { screens }), ...(draftSummaryRow === null ? {} : { draftSummary: draftSummaryRow }), ...(draftSummary2Row === null ? {} : { draftSummary2: draftSummary2Row }), ...(draftHoldRow === null ? {} : { draftHold: draftHoldRow }), ...(draftMenuRow === null ? {} : { draftMenu: draftMenuRow }), screensMatch,
       ...(draftSummaryRow?.knownDifference ? { knownDraftSummary: draftSummaryRow.knownDifference } : {}),
       ...(draftSummary2Row?.knownDifference ? { knownDraftSummary2: draftSummary2Row.knownDifference } : {}),
       match: turnsMatch && screensMatch && (b.start?.diffs?.length ?? 0) === 0 && (n === 0 || b.between?.selection?.matched === true),
@@ -1398,6 +1410,7 @@ async function roundCompareMode(outPath: string | undefined = arg("out"), engine
   const out = { seed: engine.seed, scene: engine.scene, policy: engine.policy, swapPolicy: engine.swapPolicy, challengeNum: engine.challengeNum, roundError: engine.roundError ?? null,
     ...(screenFrames === null ? {} : { engineScreenFrames: screenFrames }),
     ...(draftSummary === null ? {} : { draftSummaryOption: { ...draftSummary, applied: battles.some((b) => (b as any).draftSummary !== undefined), ...(battles.some((b) => (b as any).draftSummary !== undefined) ? {} : { why: draftSummaryCompare(draftSummary, null, null).why }) } }),
+    ...(draftMenu === null ? {} : { draftMenuOption: { ...draftMenu, applied: battles.some((b) => (b as any).draftMenu !== undefined) } }),
     ...(draftHold === null ? {} : { draftHoldOption: { ...draftHold, applied: battles.some((b) => (b as any).draftHold !== undefined), ...(battles.some((b) => (b as any).draftHold !== undefined) ? {} : { why: draftHoldCompare(draftHold, null, null).why }) } }),
     ...(draftSummary2 === null ? {} : { draftSummary2Option: { ...draftSummary2, applied: battles.some((b) => (b as any).draftSummary2 !== undefined), ...(battles.some((b) => (b as any).draftSummary2 !== undefined) ? {} : { why: draftSummaryCompare(draftSummary2, null, null).why }) } }),
     romError: drive.error ?? null, romBattles: drive.battles?.length ?? 0, battles, match: engine.roundError === null && !drive.error && battles.length > 0 && battles.every((b) => b.match),
