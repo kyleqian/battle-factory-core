@@ -26,6 +26,8 @@ history.
 - **dgh2's `scan.sh` writes `zz-*-scan.json` into the tracked `tools/compare/traces/`** and the compare scan crashes Node past the trace length (dgh2).
 - **No progress output from long helpers:** the round re-drive (485 s, rhd4), the rsp1 dump (~17 min a tree, rsp11).
 - **score9:** `score9.sh NAME off` is refused while `NAME on` runs (snd6); `segdiff` cannot list one run's windows and drops `SE_SELECT` (snd2).
+- **No tool adds a lab's ROM start to `tools/compare/labRomStarts.json`** (snd8, snd9, lab1b: read by hand from `romAiDecision.py --rng-log`); `labCompare` cannot run a frozen factoryLegal corpus lab in its engine stage (snd9). Score9 corpus dirs hold symlinks into old score9 runs that dangle once those runs are pruned (snd9: `t2g1`).
+- **Gates OOM on this 16 GiB box when typecheck / build run beside soaks + full suite + score9** (both exit 137 at 01:28; a vitest fork died too, so the full suite reported rc 1 with 0 failed tests). Run typecheck / build alone.
 - **Disk:** free space fell 35 -> 20 GB by 22:15 (dcf3 3.6 GB, score9 8 GB, census copies); the supervisor deleted 519 pre-12-15 evidence dirs
   (three-run rule, list in `sv-20261218/deleted-evidence-dirs.txt`).
 
