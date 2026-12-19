@@ -3,19 +3,20 @@
 // No emulator and no engine import: tests/rpa1DraftHoldReplay.test.ts. The engine's own measurement is draftHoldFrames.ts.
 
 export type DraftHoldDir = "LEFT" | "RIGHT" | "UP" | "DOWN";
-export type DraftHoldOption = { round: number; dir: DraftHoldDir; frames: number; early: number | null };
+export type DraftHoldOption = { round: number; dir: DraftHoldDir; frames: number; early: number | null; rents: number };
 
-/** `--draft-hold=R:dir:frames[:early]`: the 1-based round (>= 2) whose draft gets `dir` held for `frames` advances (1..300) before any rental; `early` (0..60), when given, first opens the menu (A) and closes
- * it (B) and starts the hold that many advances after the B, while the mon pic still closes. Null when the option is absent. */
+/** `--draft-hold=R:dir:frames[:early[:rents]]`: the 1-based round (>= 2) whose draft gets `dir` held for `frames` advances (1..300) before any rental; `early` (0..60), when given, first opens the menu (A) and closes
+ * it (B) and starts the hold that many advances after the B, while the mon pic still closes; `rents` (0..2, rpa1b; not with `early`) rents slot 0 (and slot 1) first, so the rented balls roll while the cursor
+ * moves. Null when the option is absent. */
 export function parseDraftHold(value: string | undefined): DraftHoldOption | null {
   if (value === undefined || value === "") return null;
-  const m = /^(\d+):([A-Za-z]+):(\d+)(?::(\d+))?$/.exec(value);
-  const bad = () => new Error(`the draft-hold option wants R:dir:frames[:early] with round >= 2, LEFT|RIGHT|UP|DOWN, frames 1..300, early 0..60, got "${value}"`);
+  const m = /^(\d+):([A-Za-z]+):(\d+)(?::(\d*)(?::(\d+))?)?$/.exec(value);
+  const bad = () => new Error(`the draft-hold option wants R:dir:frames[:early[:rents]] with round >= 2, LEFT|RIGHT|UP|DOWN, frames 1..300, early 0..60, rents 0..2 (not with early), got "${value}"`);
   if (m === null) throw bad();
   const dir = m[2]!.toUpperCase();
   if (!["LEFT", "RIGHT", "UP", "DOWN"].includes(dir)) throw bad();
-  const out = { round: Number(m[1]), dir: dir as DraftHoldDir, frames: Number(m[3]), early: m[4] === undefined ? null : Number(m[4]) };
-  if (out.round < 2 || out.frames < 1 || out.frames > 300 || (out.early !== null && out.early > 60)) throw bad();
+  const out = { round: Number(m[1]), dir: dir as DraftHoldDir, frames: Number(m[3]), early: m[4] === undefined || m[4] === "" ? null : Number(m[4]), rents: m[5] === undefined ? 0 : Number(m[5]) };
+  if (out.round < 2 || out.frames < 1 || out.frames > 300 || (out.early !== null && out.early > 60) || out.rents > 2 || (out.rents > 0 && out.early !== null)) throw bad();
   return out;
 }
 
@@ -25,7 +26,9 @@ export type EngineDraftHold = { cursorStart: number; changes: [number, number][]
   /** The slots whose name + category width is in the phase-dependent band (factoryDraftScreen.ts CURSOR_MOVE_PHASE_MIN_WIDTH..MAX_WIDTH): the ROM's repeat interval after landing there is 5 or 6 by the frame's VBlank/mixer CPU time. */
   phaseSlots: number[];
   /** The slots the engine prices as lagging (width >= CURSOR_MOVE_LAG_MIN_WIDTH): its interval after landing there is 6. */
-  lagSlots: number[] };
+  lagSlots: number[];
+  /** rpa1b: the advances of the hold and tail at which the LCG moved other than once (a rented ball's Random() roll rides on the frame's own draw), as [advance, steps]; empty without rented balls. */
+  rolls: [number, number][] };
 
 /** Class `rom-key-lag-frame-phase`: the ROM's cursor changes go the engine's way (same cursors in the same order, the same first press), and every interval is the engine's, or after landing on a phase-band slot one frame
  * longer where the engine prices the slot cheap / one frame shorter where it prices it costly (the ROM's VBlank-handler / mixer CPU time moved the lag frame); no other interval differs. The two lists may end apart by
@@ -53,6 +56,20 @@ export function holdLagClass(engine: [number, number][], rom: [number, number][]
   return { accepted: true, shift };
 }
 
+/** The ROM's rolls: the trace's gRngValue per advance against the one before (the hold's first advance follows `rngAtHold`), the advances with other than one LCG step. */
+export function romRolls(rom: any, limit = 64): [number, number][] | null {
+  if (!Array.isArray(rom.trace) || typeof rom.rngAtHold !== "number") return null;
+  const out: [number, number][] = [];
+  let prev = rom.rngAtHold >>> 0;
+  for (const t of rom.trace) {
+    let v = prev, d = -1;
+    for (let k = 0; k <= limit; k += 1) { if (v === (t[3] >>> 0)) { d = k; break; } v = (Math.imul(v, 0x41C64E6D) + 0x6073) >>> 0; }
+    if (d !== 1) out.push([t[0], d]);
+    prev = t[3] >>> 0;
+  }
+  return out;
+}
+
 const row = (engine: unknown, rom: unknown) => ({ engine, rom, match: JSON.stringify(engine) === JSON.stringify(rom) });
 const diff = (a: number | undefined, b: number | undefined) => (a === undefined || b === undefined ? null : a - b);
 
@@ -65,12 +82,14 @@ export function draftHoldCompare(option: DraftHoldOption, rom: any, frames: Engi
     dir: row(option.dir, rom.dir),
     frames: row(option.frames, rom.frames),
     early: row(option.early, rom.early ?? null),
+    ...(option.rents > 0 ? { rents: row(option.rents, rom.rents ?? 0) } : {}),
   };
   if (frames !== null) {
     rows.cursorStart = row(frames.cursorStart, rom.cursorStart);
     rows.changes = row(frames.changes, rom.changes);
     rows.cursorEnd = row(frames.cursorEnd, Array.isArray(rom.cursors) ? rom.cursors[rom.cursors.length - 1] : null);
     rows.draws = row(frames.draws, rom.draws ?? null);
+    if (option.rents > 0) rows.rolls = row(frames.rolls, romRolls(rom));
     if (option.early !== null) {
       rows.slotAToMenuInput = row(frames.slotAToMenuInput, diff(rom.menuInputFrame0, rom.aFrame));
       // the ROM's own readyAfterB (the choose task in state 1, no pic animation flag) comes before it takes a key (a press 6 advances after B is dead, ROM and engine), so it is reported beside the rows

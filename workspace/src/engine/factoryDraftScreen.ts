@@ -276,11 +276,11 @@ export interface DraftScreenState {
    * settle timer isn't stalled by its own trigger - RAM-confirmed via a
    * second ball's fresh selection landing its first roll exactly
    * SETTLE_TICKS after its own selection tick, unaffected). Empty when no
-   * trigger fired last tick. A LEFT/RIGHT move additionally only stalls
-   * anyone when the entering slot's species isn't in
-   * CURSOR_MOVE_STALL_SAFE_SPECIES (ISSUES #7, sixth update) - RENT/DESELECT
-   * confirms have no such exception, always stalling every other active
-   * ball regardless of species.
+   * trigger fired last tick. A LEFT/RIGHT move stalls anyone only when it is
+   * a lag move (cursorMoveLagsKeys: the entering slot's name + category print
+   * overruns the frame; the same frame loses the next ReadKeys, rpa1b, which
+   * replaced ISSUES #7's species set) - RENT/DESELECT confirms always stall
+   * every other active ball.
    */
   ballAnimStall: readonly number[];
   /**
@@ -405,25 +405,9 @@ export function selectedRentalSlotIndexes(
 }
 
 /**
- * ISSUES #7 (sixth worker update, RAM-derived, 12/12 data points across all
- * counts/directions/origins tried, zero exceptions): a LEFT/RIGHT cursor
- * move only stalls every other currently-active ball when the ENTERING
- * slot's species is NOT in this safe set - Select_PrintMonSpecies's
- * variable-width render cost for BAYLEEF/HAUNTER apparently stays under
- * whatever threshold steals the next tick's AnimateSprites() pass, unlike
- * MAGBY/BUTTERFREE/ONIX/QUILAVA. RENT/DESELECT confirms are unaffected by
- * this set (Select_PrintSelectMonString prints one of 4 fixed, species-
- * independent strings - see the RENT/DESELECT branch below, which keeps the
- * unconditional stall).
- */
-const CURSOR_MOVE_STALL_SAFE_SPECIES = new Set(["BAYLEEF", "HAUNTER"]);
-
-/** Whether a LEFT/RIGHT cursor move landing on this species stalls every other active ball - see CURSOR_MOVE_STALL_SAFE_SPECIES's doc. */
-export function cursorMoveStallsBalls(enteringSpecies: string): boolean {
-  return !CURSOR_MOVE_STALL_SAFE_SPECIES.has(enteringSpecies);
-}
-
-/**
+ * ONE lag frame (rpa1b, ROM-traced per advance, docs/parity-mac/round-replay.md): a costly LEFT/RIGHT move overruns its frame, so the NEXT frame's main-loop pass does not run at all - no ReadKeys (`keyReadLost`)
+ * and no AnimateSprites, i.e. the rented balls' SpriteCB_Pokeball does not roll or count (`ballAnimStall`) - while the VBlank handler still draws Random(). Both come from cursorMoveLagsKeys.
+ *
  * rpa1 (ROM-measured, REPLAY_DRAFT_HOLD, 13 views, Scene on and off): a held LEFT/RIGHT repeats every 5 frames after a cheap landing and every 6 after a
  * costly one, and the first repeat comes at 41 frames instead of 40 when the first move lands on a costly slot. The price is the Select_PrintMonCategory +
  * Select_PrintMonSpecies text, measured here as the name's plus the category's pixel width: 87 px and more always lagged, 66 px (BAYLEEF/LEAF) and the

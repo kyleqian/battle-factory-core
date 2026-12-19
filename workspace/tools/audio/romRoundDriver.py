@@ -436,9 +436,69 @@ class DraftHoldScript:
     exact = True
     TAIL = 40
 
-    def __init__(self, rom, round_number, direction, frames, early):
-        self.rom, self.round, self.dir, self.hold, self.early = rom, round_number, direction, frames, early
+    def __init__(self, rom, round_number, direction, frames, early, rents=0):
+        self.rom, self.round, self.dir, self.hold, self.early, self.rents = rom, round_number, direction, frames, early, rents
         self.phase, self.ev, self.cursors, self._delay = "pending", {}, [], 0
+        # rpa1b: `rents` rentals first (exact presses, each when the real input state holds, >= 8 advances apart): rent slot 0, then RIGHT and rent slot 1; then the hold
+        self.rent_steps = [s for k in range(rents) for s in (("move",) if k else ()) + (("open",), ("rent", k + 1))]
+        self.ri, self.last_press, self.move_from, self.trace, self._trace_prev = 0, None, None, [], None
+
+    def _takes_right(self, ptr):
+        """Would a RIGHT sent on the next advance move the cursor (probed on a saved state, put back; DraftMenuScript._takes_right)?"""
+        from mgba._pylib import ffi
+        o, before, frame = self.rom.o, self.rom.u8(ptr + SELECT_CURSOR), self.rom.o.frame
+        snap = bytes(ffi.buffer(o.core.save_raw_state()))
+        o.advance(["RIGHT"])
+        moved = self.rom.u8(ptr + SELECT_CURSOR) != before
+        o.core.load_raw_state(snap)
+        o.frame = frame
+        return moved
+
+    def _selected(self, ptr):
+        return sum(1 for i in range(6) if self.rom.u8(ptr + SELECT_MONS + i * SELECT_MON_SIZE + SELECT_MON_SELECTED))
+
+    def _rent_step(self, ptr, choose_ready, menu_ready, frames):
+        """The rentals before the hold: the buttons of this advance, or None when they are all taken."""
+        rom = self.rom
+        while self.ri < len(self.rent_steps):
+            kind = self.rent_steps[self.ri]
+            if kind[0] == "move" and self.move_from is not None and rom.u8(ptr + SELECT_CURSOR) != self.move_from:
+                self.ri, self.move_from = self.ri + 1, None
+            elif kind[0] == "open" and menu_ready:
+                self.ri += 1
+            elif kind[0] == "rent" and self._selected(ptr) >= kind[1]:
+                self.ri += 1
+            else:
+                break
+        if self.ri >= len(self.rent_steps):
+            return None
+        if self.last_press is not None and frames - self.last_press < 8:
+            return []
+        kind = self.rent_steps[self.ri]
+        if frames - self.ev["startFrame"] > 3000:
+            raise RoundError("the rental screen's rentals did not finish for the hold view")
+        if kind[0] == "rent":
+            if not menu_ready:
+                return []
+            self.last_press = frames
+            return ["DOWN"] if rom.u8(ptr + SELECT_MENU_CURSOR) != SELECT_MENU_RENT else ["A"]
+        if not choose_ready or not self._takes_right(ptr):
+            return []
+        self.last_press = frames
+        if kind[0] == "move":
+            self.move_from = rom.u8(ptr + SELECT_CURSOR)
+            return ["RIGHT"]
+        return ["A"]
+
+    def _balls(self, ptr):
+        """The rented balls' sprites, one entry per selected mon: [slot, data[0], animNum, animCmdIndex, animDelayCounter, animEnded, oam y] (struct Sprite, sprite.h)."""
+        rom, out = self.rom, []
+        for i in range(6):
+            base = ptr + SELECT_MONS + i * SELECT_MON_SIZE
+            if rom.u8(base + SELECT_MON_SELECTED):
+                sp = rom.sym["gSprites"] + 0x44 * rom.u16(base + 2)
+                out.append([i, rom.u16(sp + 0x2E), rom.u8(sp + 0x2A), rom.u8(sp + 0x2B), rom.u8(sp + 0x2C) & 0x3F, (rom.u8(sp + 0x3F) >> 4) & 1])
+        return out
 
     def pressed(self, what, frames):
         pass
@@ -455,10 +515,21 @@ class DraftHoldScript:
         if self.phase in ("delay", "hold") and "bFrame" in ev and "readyAfterB" not in ev and choose_ready and not animating:
             ev["readyAfterB"] = frames - ev["bFrame"]
         if self.phase == "pending":
-            if not (choose_ready and not animating) or any(rom.u8(ptr + SELECT_MONS + i * SELECT_MON_SIZE + SELECT_MON_SELECTED) for i in range(6)):
+            if not (choose_ready and not animating) or self._selected(ptr):
                 return None
-            ev["startFrame"], ev["cursorStart"] = frames, cursor
-            self.phase = "A" if self.early is not None else "hold"
+            ev["startFrame"] = frames
+            self.phase = "rent" if self.rents else "A" if self.early is not None else "hold"
+            if self.phase != "rent":
+                ev["cursorStart"] = cursor
+        if self.phase == "rent":
+            pressed = self._rent_step(ptr, choose_ready, menu_ready, frames)
+            if pressed is not None:
+                return pressed, "dhold-rent"
+            self.phase = "ready"
+        if self.phase == "ready":
+            if not (choose_ready and self._takes_right(ptr)):
+                return [], "dhold-ready"
+            ev["cursorStart"], ev["rentsDone"], self.phase = cursor, self._selected(ptr), "hold"
         if self.phase == "A":
             ev["aFrame"] = frames
             self.phase = "waitMenu"
@@ -481,6 +552,9 @@ class DraftHoldScript:
         i = frames - ev["holdFrame"]
         if i > 0:
             self.cursors.append(cursor)
+            if self.rents or os.environ.get("ROM_REPLAY_DHOLD_TRACE") == "1":
+                # rpa1b: per advance of the hold and tail: the cursor, gMain.keyRepeatCounter (ReadKeys ran), gRngValue, the rented balls' sprite state
+                self.trace.append([i, cursor, rom.u16(rom.sym["gMain"] + 0x32), rom.u32(rom.sym["gRngValue"]), self._balls(ptr)])
         if len(self.cursors) >= self.hold + self.TAIL:
             ev["rngAtEnd"] = rom.u32(rom.sym["gRngValue"])
             self.phase = "done"
@@ -491,7 +565,8 @@ class DraftHoldScript:
 
     def record(self):
         ev, cs = self.ev, self.cursors
-        out = {"round": self.round, "dir": self.dir, "frames": self.hold, "early": self.early, "done": self.phase == "done", "phase": self.phase, **ev, "cursors": cs,
+        out = {"round": self.round, "dir": self.dir, "frames": self.hold, "early": self.early, "done": self.phase == "done", "phase": self.phase, **ev, "cursors": cs, "rents": self.rents,
+               **({"trace": self.trace} if self.trace else {}),
                "changes": [[i + 1, c] for i, c in enumerate(cs) if c != (cs[i - 1] if i else ev.get("cursorAtHold"))]}
         if "rngAtHold" in ev and "rngAtEnd" in ev:
             out["draws"] = lcg_distance(ev["rngAtHold"], ev["rngAtEnd"])
@@ -502,12 +577,14 @@ DRAFT_HOLD_DIRS = ("LEFT", "RIGHT", "UP", "DOWN")
 
 
 def parse_draft_hold(value):
-    """`R:dir:frames[:early]` -> (round, dir, frames, early|None): the 1-based round (>= 2), LEFT|RIGHT|UP|DOWN (any case), the hold's advances 1..300, and the optional advances to wait after the menu's B (0..60)."""
+    """`R:dir:frames[:early[:rents]]` -> (round, dir, frames, early|None, rents): the 1-based round (>= 2), LEFT|RIGHT|UP|DOWN (any case), the hold's advances 1..300, and the optional advances to wait after the menu's B (0..60)."""
     parts = value.split(":")
-    ok = 3 <= len(parts) <= 4 and parts[0].isdigit() and parts[1].upper() in DRAFT_HOLD_DIRS and parts[2].isdigit() and (len(parts) < 4 or parts[3].isdigit())
-    out = (int(parts[0]), parts[1].upper(), int(parts[2]), int(parts[3]) if len(parts) > 3 else None) if ok else None
-    if out is None or out[0] < 2 or not 1 <= out[2] <= 300 or (out[3] is not None and out[3] > 60):
-        raise SystemExit(f"romRoundDriver: --draft-hold R:dir:frames[:early] (round >= 2, LEFT|RIGHT|UP|DOWN, frames 1..300, early 0..60), got {value}")
+    ok = 3 <= len(parts) <= 5 and parts[0].isdigit() and parts[1].upper() in DRAFT_HOLD_DIRS and parts[2].isdigit() and all(x.isdigit() or x == "" for x in parts[3:])
+    early = int(parts[3]) if len(parts) > 3 and parts[3] != "" else None
+    rents = int(parts[4]) if len(parts) > 4 and parts[4] != "" else 0
+    out = (int(parts[0]), parts[1].upper(), int(parts[2]), early, rents) if ok else None
+    if out is None or out[0] < 2 or not 1 <= out[2] <= 300 or (out[3] is not None and out[3] > 60) or out[4] > 2 or (out[4] and out[3] is not None):
+        raise SystemExit(f"romRoundDriver: --draft-hold R:dir:frames[:early[:rents]] (round >= 2, LEFT|RIGHT|UP|DOWN, frames 1..300, early 0..60, rents 0..2, not both early and rents), got {value}")
     return out
 
 
@@ -1267,7 +1344,7 @@ def main():
             ds2 = args["draftSummary2"]
             draft_summary2 = DraftSummaryScript(rom, ds[0], ds2[0], ds2[1]) if ds2 is not None and draft_summary is not None else None
             dh = args["draftHold"]
-            draft_hold = DraftHoldScript(rom, dh[0], dh[1], dh[2], dh[3]) if dh is not None and dh[0] == rounds_done + 1 else None
+            draft_hold = DraftHoldScript(rom, dh[0], dh[1], dh[2], dh[3], dh[4]) if dh is not None and dh[0] == rounds_done + 1 else None
             dm = args["draftMenu"]
             draft_menu = DraftMenuScript(rom, dm[0], dm[1]) if dm is not None and dm[0] == rounds_done + 1 else None
             drive_between(rom, None, BETWEEN_FRAME_CAP, entry["between"], new_round=True, draft_rule=args["draft"], draft_summary=draft_summary, draft_summary2=draft_summary2, draft_hold=draft_hold, draft_menu=draft_menu, **lobby_args)

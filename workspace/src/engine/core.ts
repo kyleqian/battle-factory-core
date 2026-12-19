@@ -28,7 +28,6 @@ import {
   chosenMonSpecies,
   createDraftScreenStateFromRentalRecords,
   cursorMoveLagsKeys,
-  cursorMoveStallsBalls,
   isMonsConfirmed,
   moveCursor,
   moveMenuCursor,
@@ -3394,15 +3393,17 @@ function tickEngineState(state: EngineState, buttons: ReadonlySet<GbaButton>): E
         playSelectSe(); // Select_Task_HandleChooseMons :1702
         const nextCursorPos = moveCursor(draftScreen.cursorPos, 1);
         cursorRedraw = { fromCursorPos: draftScreen.cursorPos, elapsed: 0, fast: activeSlotsBeforeAction.length >= 2 };
-        if (cursorMoveStallsBalls(draftScreen.slots[nextCursorPos]!.species)) ballAnimStall = activeSlotsBeforeAction;
+        // one lag frame (rpa1b, ROM-traced): the costly print overruns, the next frame has neither ReadKeys nor AnimateSprites
         nextKeyReadLost = cursorMoveLagsKeys(draftScreen.slots[nextCursorPos]!.species, draftScreen.slots[nextCursorPos]!.category);
+        if (nextKeyReadLost) ballAnimStall = activeSlotsBeforeAction;
         draftScreen = { ...draftScreen, cursorPos: nextCursorPos, hasActed: true };
       } else if (newAndRepeatedKeys.has("LEFT")) {
         playSelectSe(); // :1695
         const nextCursorPos = moveCursor(draftScreen.cursorPos, -1);
         cursorRedraw = { fromCursorPos: draftScreen.cursorPos, elapsed: 0, fast: activeSlotsBeforeAction.length >= 2 };
-        if (cursorMoveStallsBalls(draftScreen.slots[nextCursorPos]!.species)) ballAnimStall = activeSlotsBeforeAction;
+        // one lag frame (rpa1b, ROM-traced): the costly print overruns, the next frame has neither ReadKeys nor AnimateSprites
         nextKeyReadLost = cursorMoveLagsKeys(draftScreen.slots[nextCursorPos]!.species, draftScreen.slots[nextCursorPos]!.category);
+        if (nextKeyReadLost) ballAnimStall = activeSlotsBeforeAction;
         draftScreen = { ...draftScreen, cursorPos: nextCursorPos, hasActed: true };
       } else if (newKeys.has("A")) {
         playSelectSe(); // :1688

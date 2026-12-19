@@ -36,13 +36,15 @@ describe("rpa1 the engine's held cursor", () => {
 });
 
 describe("rpa1 the hold option and compare", () => {
-  it("parses R:dir:frames[:early] and rejects the rest", () => {
-    expect(parseDraftHold("2:right:150")).toEqual({ round: 2, dir: "RIGHT", frames: 150, early: null });
-    expect(parseDraftHold("3:LEFT:41:12")).toEqual({ round: 3, dir: "LEFT", frames: 41, early: 12 });
+  it("parses R:dir:frames[:early[:rents]] and rejects the rest", () => {
+    expect(parseDraftHold("2:right:150")).toEqual({ round: 2, dir: "RIGHT", frames: 150, early: null, rents: 0 });
+    expect(parseDraftHold("3:LEFT:41:12")).toEqual({ round: 3, dir: "LEFT", frames: 41, early: 12, rents: 0 });
     expect(parseDraftHold(undefined)).toBeNull();
-    for (const bad of ["1:RIGHT:10", "2:A:10", "2:RIGHT:0", "2:RIGHT:301", "2:RIGHT:10:61", "2:RIGHT", "x"]) expect(() => parseDraftHold(bad)).toThrow();
+    expect(parseDraftHold("2:RIGHT:100::1")).toEqual({ round: 2, dir: "RIGHT", frames: 100, early: null, rents: 1 });
+    expect(parseDraftHold("3:LEFT:130::2")).toEqual({ round: 3, dir: "LEFT", frames: 130, early: null, rents: 2 });
+    for (const bad of ["2:RIGHT:100:5:1", "2:RIGHT:100::3", "1:RIGHT:10", "2:A:10", "2:RIGHT:0", "2:RIGHT:301", "2:RIGHT:10:61", "2:RIGHT", "x"]) expect(() => parseDraftHold(bad)).toThrow();
   });
-  const E = (changes: [number, number][], phaseSlots = [5], lagSlots: number[] = []): EngineDraftHold => ({ cursorStart: 0, changes, cursorEnd: changes[changes.length - 1]![1], draws: 140, slotAToMenuInput: null, readyAfterB: null, phaseSlots, lagSlots });
+  const E = (changes: [number, number][], phaseSlots = [5], lagSlots: number[] = []): EngineDraftHold => ({ cursorStart: 0, changes, cursorEnd: changes[changes.length - 1]![1], draws: 140, slotAToMenuInput: null, readyAfterB: null, phaseSlots, lagSlots, rolls: [] });
   const R = (changes: [number, number][], over: Record<string, unknown> = {}) => ({ done: true, dir: "RIGHT", frames: 100, early: null, cursorStart: 0, changes, cursors: [0, changes[changes.length - 1]![1]], draws: 140, ...over });
   const opt = { round: 2, dir: "RIGHT" as const, frames: 100, early: null };
   const eng: [number, number][] = [[1, 1], [42, 2], [47, 3], [52, 4], [57, 5], [62, 0], [67, 1]];

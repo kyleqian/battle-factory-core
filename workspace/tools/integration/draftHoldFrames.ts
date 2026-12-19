@@ -43,13 +43,40 @@ function slotsOfSetIds(ids: readonly number[]) {
   });
 }
 
+const sigOf = (s: EngineState) => JSON.stringify([s.draftScreen.mode, s.draftScreen.menuCursorPos, s.draftScreen.cursorPos, s.summaryScreen.isOpen, s.draftScreen.selectedIds]);
+const accepts = (st: EngineState, b: GbaButton) => sigOf(press(st, b)) !== sigOf(press(st));
+/** One exact press when the draft takes it, then 7 idle advances (the ROM script's >= 8 advances between presses). */
+function pressWhenTaken(st: EngineState, b: GbaButton): EngineState {
+  let cur = st;
+  for (let t = 0; t < 600 && !accepts(cur, b); t += 1) cur = press(cur);
+  if (!accepts(cur, b)) throw new Error(`the engine's draft screen never took ${b}`);
+  cur = press(cur, b);
+  for (let k = 0; k < 7; k += 1) cur = press(cur);
+  return cur;
+}
+/** rpa1b: `rents` rentals before the hold, as romRoundDriver.py DraftHoldScript._rent_step plays them: A, DOWN, A on RENT for slot 0 (RIGHT first for the second rental). */
+function rentFirst(st: EngineState, rents: number): EngineState {
+  let cur = st;
+  for (let k = 0; k < rents; k += 1) {
+    if (k > 0) cur = pressWhenTaken(cur, "RIGHT");
+    cur = pressWhenTaken(cur, "A");
+    if (cur.draftScreen.menuCursorPos !== 1) cur = pressWhenTaken(cur, "DOWN");
+    cur = pressWhenTaken(cur, "A");
+  }
+  return cur;
+}
+
 /** `rentalSetIds`: the ROM's six rental set ids; the engine's anchor draft takes their species and categories (a cursor move's cost depends on them), its other rental data stay the anchor's. */
-export function measureEngineDraftHold(option: Pick<DraftHoldOption, "dir" | "frames" | "early">, rentalSetIds?: readonly number[]): EngineDraftHold {
+export function measureEngineDraftHold(option: Pick<DraftHoldOption, "dir" | "frames" | "early"> & { rents?: number }, rentalSetIds?: readonly number[]): EngineDraftHold {
   let cur = createInitialState();
   if (rentalSetIds !== undefined && rentalSetIds.length >= 6) cur = { ...cur, draftScreen: { ...cur.draftScreen, slots: slotsOfSetIds(rentalSetIds) } };
   // the first advance count at which the draft takes a cursor key (the ROM's first frame with the choose task in its input state)
   for (let n = 0; n < 600 && press(cur, "RIGHT").draftScreen.cursorPos === cur.draftScreen.cursorPos; n += 1) cur = press(cur);
   let slotAToMenuInput: number | null = null, readyAfterB: number | null = null;
+  if ((option.rents ?? 0) > 0) {
+    cur = rentFirst(cur, option.rents!);
+    for (let n = 0; n < 600 && !accepts(cur, "RIGHT"); n += 1) cur = press(cur);
+  }
   if (option.early !== null) {
     const a = press(cur, "A");
     slotAToMenuInput = firstTaken(a, "DOWN");
@@ -64,14 +91,19 @@ export function measureEngineDraftHold(option: Pick<DraftHoldOption, "dir" | "fr
   const cursorStart = cur.draftScreen.cursorPos, rng0 = cur.rngValue;
   const changes: [number, number][] = [];
   let last = cursorStart;
+  const rolls: [number, number][] = [];
+  let prevRng = rng0;
   for (let i = 1; i <= option.frames + TAIL; i += 1) {
     cur = press(cur, i - 1 < option.frames ? option.dir : undefined);
+    const d = lcgDraws(prevRng, cur.rngValue);
+    if (d !== 1) rolls.push([i, d as number]);
+    prevRng = cur.rngValue;
     if (cur.draftScreen.cursorPos !== last) { last = cur.draftScreen.cursorPos; changes.push([i, last]); }
   }
   const widths = cur.draftScreen.slots.map((sl) => cursorMoveWidth(sl.species, sl.category));
   const phaseSlots = widths.flatMap((w, i) => (w >= CURSOR_MOVE_PHASE_MIN_WIDTH && w <= CURSOR_MOVE_PHASE_MAX_WIDTH ? [i] : []));
   const lagSlots = widths.flatMap((w, i) => (w >= CURSOR_MOVE_LAG_MIN_WIDTH ? [i] : []));
-  return { cursorStart, changes, cursorEnd: cur.draftScreen.cursorPos, draws: lcgDraws(rng0, cur.rngValue), slotAToMenuInput, readyAfterB, phaseSlots, lagSlots };
+  return { cursorStart, changes, cursorEnd: cur.draftScreen.cursorPos, draws: lcgDraws(rng0, cur.rngValue), slotAToMenuInput, readyAfterB, phaseSlots, lagSlots, rolls };
 }
 
-if (process.argv[1]?.endsWith("draftHoldFrames.ts")) console.log(JSON.stringify(measureEngineDraftHold({ dir: (process.argv[2] ?? "RIGHT") as any, frames: Number(process.argv[3] ?? 100), early: process.argv[4] === undefined ? null : Number(process.argv[4]) })));
+if (process.argv[1]?.endsWith("draftHoldFrames.ts")) console.log(JSON.stringify(measureEngineDraftHold({ dir: (process.argv[2] ?? "RIGHT") as any, frames: Number(process.argv[3] ?? 100), early: process.argv[4] === undefined || process.argv[4] === "" ? null : Number(process.argv[4]), rents: Number(process.argv[5] ?? 0) })));
