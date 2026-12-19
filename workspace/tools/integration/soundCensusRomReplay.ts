@@ -26,7 +26,7 @@
 //     (the lab stages frontier.lvlMode 1 and the ROM builds both parties at 100), and the engine battle rebuilt from the ROM at level 100. Absent = Level 50, unchanged.
 import { draftHoldCompare, parseDraftHold, type EngineDraftHold } from "./draftHoldReplay.ts";
 import { draftMenuCompare, parseDraftMenu, type EngineDraftMenu } from "./draftMenuReplay.ts";
-import { draftSummaryCompare, parseDraftSummary, parseDraftSummary2, romHoldFrames, type EngineDraftSummaryFrames } from "./draftSummaryReplay.ts";
+import { draftSummaryCompare, parseDraftSummary, parseDraftSummary2, parseDraftSummaryKeys, romHoldFrames, romKeyPresses, type EngineDraftSummaryFrames } from "./draftSummaryReplay.ts";
 import { engineScreens, screenOptionBattle, screenOptionStage, screensCompare, type EngineScreenFrames } from "./swapScreenReplay.ts";
 import { censusDeal, censusRentals } from "./censusRound.ts";
 import { engineMoveSwitchFacts, moveSwitchCompare, moveSwitchFor, moveSwitchPersistence, parseMoveSwitch, slotAfterSwap, targetPresses, type EngineMoveSwitch } from "./moveSwitchReplay.ts";
@@ -1350,13 +1350,15 @@ async function roundCompareMode(outPath: string | undefined = arg("out"), engine
   // rsd2 (opt-in --draft-summary2=slot:rents): a second view in the same draft, after more rentals, compared the same way
   const draftSummary2 = parseDraftSummary2(arg("draft-summary2"), draftSummary);
   const draftSummary2Of = (n: number) => draftSummary2 === null ? null : drive.battles?.[n]?.between?.draftSummary2 ?? null;
+  // rpa6 (opt-in --draft-summary-keys=K,K,...): page / mon presses on the first view; the engine plays the ROM's presses at the ROM's advances
+  const draftSummaryKeys = parseDraftSummaryKeys(arg("draft-summary-keys"), draftSummary);
   const draftFrames = new Map<number, EngineDraftSummaryFrames | string>();
   const draftFrames2 = new Map<number, EngineDraftSummaryFrames | string>();
   for (const [opt, of, into] of [[draftSummary, draftSummaryOf, draftFrames], [draftSummary2, draftSummary2Of, draftFrames2]] as const) {
     for (let n = 0; opt !== null && n < (drive.battles?.length ?? 0); n += 1) {
       const rom = of(n); const hold = rom?.done === true ? romHoldFrames(rom) : null;
       if (hold !== null) {
-        try { into.set(n, (await import("./draftSummaryFrames.ts")).measureEngineDraftSummary(hold)); } catch (e) { into.set(n, String((e as Error).message)); }
+        try { into.set(n, (await import("./draftSummaryFrames.ts")).measureEngineDraftSummary(hold, opt === draftSummary && draftSummaryKeys.length > 0 ? romKeyPresses(rom) : [], opt.slot)); } catch (e) { into.set(n, String((e as Error).message)); }
       }
     }
   }

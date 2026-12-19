@@ -29,11 +29,35 @@ export function parseDraftSummary2(value: string | undefined, first: DraftSummar
   return out;
 }
 
+/** `--draft-summary-keys=K[+N],K[+N],...` (rpa6, needs --draft-summary): 1..8 page (LEFT / RIGHT) and mon (UP / DOWN) presses on the first view's open summary screen, each optionally N (0..13) idle advances after the input is ready (a press-phase sweep); [] when absent. */
+export function parseDraftSummaryKeys(value: string | undefined, first: DraftSummaryOption | null): string[] {
+  if (value === undefined || value === "") return [];
+  const keys = value.split(",").map((x) => x.trim().toUpperCase());
+  const bad = (why: string) => new Error(`the draft-summary-keys option wants 1..8 of LEFT|RIGHT|UP|DOWN[+0..13] separated by commas, and --draft-summary (${why}), got "${value}"`);
+  if (first === null) throw bad("no first view");
+  if (keys.length < 1 || keys.length > 8 || keys.some((k) => !/^(LEFT|RIGHT|UP|DOWN)(\+([0-9]|1[0-3]))?$/.test(k))) throw bad("keys");
+  return keys;
+}
+/** The summary screen's currPageIndex (pokemon_summary_screen.c PSS_PAGE_*) of the engine's page names. */
+export const SUMMARY_PAGE_INDEX: Record<string, number> = { info: 0, skills: 1, battleMoves: 2, contestMoves: 3 };
+
+/** One page / mon press as the ROM's drive logged it (romRoundDriver.py DraftSummaryScript): `at` = advances from the A on SUMMARY to the advance that carried the key. */
+export type RomSummaryKey = { key: string; at: number };
+/** The engine's side of the same press: sent at the ROM's advance, `accepted` = the screen left its input state, `advances` = from the press to the next input (the ROM driver's count), the page and mon shown, the LCG draws over them. */
+export type EngineSummaryKey = { key: string; at: number; readyAtPress: boolean; accepted: boolean; advances: number | null; page: number; mon: number; draws: number | null };
+
 /** The engine's own rental-screen timings (draftSummaryFrames.ts), in frames from the press (advance 0) to the first advance that takes a press, and the LCG steps its RNG took over the view. */
-export type EngineDraftSummaryFrames = { slotAToMenuInput: number; summaryAToInput: number; summaryBToMenuInput: number; hold: number; advances: number; draws: number | null; menuCursorBack: number; summaryClosed: boolean; mode: string };
+export type EngineDraftSummaryFrames = { slotAToMenuInput: number; summaryAToInput: number; summaryBToMenuInput: number; hold: number; advances: number; draws: number | null; menuCursorBack: number; summaryClosed: boolean; mode: string; keys?: EngineSummaryKey[]; slotBack?: number };
 
 const row = (engine: unknown, rom: unknown) => ({ engine, rom, match: JSON.stringify(engine) === JSON.stringify(rom) });
 const diff = (a: number | undefined, b: number | undefined) => (a === undefined || b === undefined ? null : a - b);
+
+/** rpa6: the ROM's logged page / mon presses with their advance counted from the A on SUMMARY; [] without keys. */
+export function romKeyPresses(rom: any): RomSummaryKey[] {
+  const a = rom?.aFrame as number | undefined;
+  if (a === undefined || !Array.isArray(rom?.keyLog)) return [];
+  return (rom.keyLog as any[]).filter((k) => k.unfinished !== true && typeof k.pressFrame === "number").map((k) => ({ key: String(k.key), at: k.pressFrame - a }));
+}
 
 /** The ROM's frames from its A on SUMMARY to its B: how long the summary screen stayed open, which the engine is held to. */
 export function romHoldFrames(rom: any): number | null {
@@ -74,7 +98,7 @@ export function draftSummaryCompare(option: DraftSummaryOption, rom: any, frames
   const rows: Record<string, any> = {
     opened: row(true, done),
     slot: row(option.slot, rom.slot),
-    slotBack: row(option.slot, rom.slotBack),
+    slotBack: row(frames?.slotBack ?? option.slot, rom.slotBack),
     menuCursorBack: row(0, rom.menuCursorBack),
     round: row(option.round, rom.round),
     rents: row(option.rents, rom.rents),
@@ -87,6 +111,22 @@ export function draftSummaryCompare(option: DraftSummaryOption, rom: any, frames
     rows.bToMenuInput = row(frames.summaryBToMenuInput, diff(rom.menuInputFrame, rom.bFrame));
     rows.menuAndClosed = row([0, true], [frames.menuCursorBack, frames.summaryClosed]);
     if (option.rents === 0) rows.draws = row(frames.draws, rom.draws ?? null);
+  }
+  // rpa6: the page / mon presses. The ROM pressed each at the first advance its input task took keys; the engine got the same keys at the same advances.
+  const romKeys: any[] = Array.isArray(rom.keyLog) ? rom.keyLog : [];
+  if (Array.isArray(rom.keys)) {
+    rows.keys = row(rom.keys, romKeys.filter((k) => k.unfinished !== true).map((k) => k.key));
+    rows.keysStart = row([0, option.slot], [rom.pageAtOpen ?? null, rom.monAtOpen ?? null]);
+    const ek = frames?.keys ?? [];
+    romKeys.forEach((rk, i) => {
+      const e = ek[i];
+      const n = `key${i}`;
+      rows[`${n}Accepted`] = row(e?.accepted ?? null, rk.nextFrame === undefined ? null : rk.nextFrame - rk.pressFrame > 1);
+      rows[`${n}Advances`] = row(e?.advances ?? null, rk.nextFrame === undefined ? null : rk.nextFrame - rk.pressFrame);
+      rows[`${n}Shown`] = row(e === undefined ? null : [e.page, e.mon], rk.page === undefined ? null : [rk.page, rk.mon]);
+      if (option.rents === 0) rows[`${n}Draws`] = row(e?.draws ?? null, rk.draws ?? null);
+      if (e !== undefined && !e.readyAtPress) rows[`${n}EngineReady`] = row(true, false);
+    });
   }
   const match = Object.values(rows).every((x) => x.match);
   const knownDifference = match ? null : lagFrameClass(option, rows);

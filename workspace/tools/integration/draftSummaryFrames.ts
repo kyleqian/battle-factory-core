@@ -6,7 +6,8 @@ import "../../src/engine/monPicPixelsInstall.ts";
 import { createInitialState, tick, type EngineState } from "../../src/engine/core.ts";
 import { advanceRngValue } from "../../src/engine/rng.ts";
 import type { GbaButton } from "../../src/input.ts";
-import type { EngineDraftSummaryFrames } from "./draftSummaryReplay.ts";
+import type { EngineDraftSummaryFrames, EngineSummaryKey, RomSummaryKey } from "./draftSummaryReplay.ts";
+import { SUMMARY_PAGE_INDEX } from "./draftSummaryReplay.ts";
 
 const NONE: ReadonlySet<GbaButton> = new Set();
 const press = (st: EngineState, b?: GbaButton) => tick(st, b ? new Set([b]) : NONE);
@@ -38,10 +39,29 @@ function lcgDraws(a: number, b: number, limit = 20000): number | null {
   return null;
 }
 
-/** `holdFrames`: the ROM drive's frames from its A on SUMMARY to its B (the summary screen stays open that long); the engine's B comes at the same advance. */
-export function measureEngineDraftSummary(holdFrames: number): EngineDraftSummaryFrames {
+const KEY_BUTTON: Record<string, GbaButton> = { LEFT: "LEFT", RIGHT: "RIGHT", UP: "UP", DOWN: "DOWN" };
+/** Task_HandleInput would take a key now: a B (the close) is accepted from every settled page, and refused while a page slides, a mon changes or the fade-in runs. */
+const takesInput = (st: EngineState) => sig(press(st, "B")) !== sig(press(st));
+
+/** rpa6: the engine's side of one page / mon press. The press goes in at the ROM's advance `at` (counted from the A on SUMMARY); the advances to the next input count from it, as the ROM's driver counts them. */
+function playKey(cur: EngineState, key: RomSummaryKey): { next: EngineState; row: EngineSummaryKey } {
+  const before = cur;
+  const afterPress = press(cur, KEY_BUTTON[key.key]);
+  const accepted = !takesInput(afterPress);
+  let st = afterPress;
+  let advances: number | null = null;
+  for (let t = 1; t <= 200; t += 1) {
+    if (takesInput(st)) { advances = t; break; }
+    st = press(st);
+  }
+  return { next: st, row: { key: key.key, at: key.at, readyAtPress: takesInput(before), accepted, advances, page: SUMMARY_PAGE_INDEX[st.summaryScreen.page] ?? -1, mon: st.summaryScreen.selectedSlot, draws: lcgDraws(before.rngValue, st.rngValue) } };
+}
+
+/** `holdFrames`: the ROM drive's frames from its A on SUMMARY to its B (the summary screen stays open that long); the engine's B comes at the same advance.
+ * `romKeys` (rpa6): the page / mon presses the ROM sent, each at its advance counted from the A (`at`); the engine sends the same keys at the same advances. */
+export function measureEngineDraftSummary(holdFrames: number, romKeys: readonly RomSummaryKey[] = [], slot = 0): EngineDraftSummaryFrames {
   const idle = after(createInitialState(), "UP", 0);
-  let draft = idle;
+  let draft = romKeys.length > 0 && slot !== 0 ? { ...idle, draftScreen: { ...idle.draftScreen, cursorPos: slot } } : idle;
   for (let i = 0; i < 10; i += 1) draft = press(draft);
   const slotAToMenuInput = firstTaken(press(draft, "A"), "DOWN");
   const menu = after(draft, "A", slotAToMenuInput);
@@ -49,12 +69,34 @@ export function measureEngineDraftSummary(holdFrames: number): EngineDraftSummar
   const summaryA = press(menu, "A");
   const summaryAToInput = firstTaken(summaryA, "B");
   if (holdFrames < summaryAToInput) throw new Error(`the ROM held the summary ${holdFrames} frames, before the engine's input at ${summaryAToInput}`);
-  const beforeB = after(menu, "A", holdFrames);
+  let beforeB = after(menu, "A", holdFrames);
+  const keyRows: EngineSummaryKey[] = [];
+  if (romKeys.length > 0) {
+    // advances 0..hold-1 carry the A, then each key at its own advance; the settled state before the B is what the plain view's `after` gives
+    let cur = press(menu, "A");
+    let n = 1;
+    for (const k of romKeys) {
+      if (k.at < n) throw new Error(`the ROM's key ${k.key} at advance ${k.at} is before the engine reached it (${n})`);
+      while (n < k.at) { cur = press(cur); n += 1; }
+      const played = playKey(cur, k);
+      keyRows.push(played.row);
+      cur = played.next;
+      n += played.row.advances ?? 0;
+    }
+    if (n > holdFrames) throw new Error(`the ROM held the summary ${holdFrames} frames, before the engine finished the keys (${n})`);
+    while (n < holdFrames) { cur = press(cur); n += 1; }
+    beforeB = cur;
+  }
   const summaryBToMenuInput = firstTaken(press(beforeB, "B"), "DOWN");
   const back = after(beforeB, "B", summaryBToMenuInput);
   const total = holdFrames + summaryBToMenuInput;
   const draws = lcgDraws(menu.rngValue, back.rngValue);
-  return { slotAToMenuInput, summaryAToInput, summaryBToMenuInput, hold: holdFrames, advances: total, draws, menuCursorBack: back.draftScreen.menuCursorPos, summaryClosed: !back.summaryScreen.isOpen, mode: back.draftScreen.mode };
+  return { slotAToMenuInput, summaryAToInput, summaryBToMenuInput, hold: holdFrames, advances: total, draws, menuCursorBack: back.draftScreen.menuCursorPos, summaryClosed: !back.summaryScreen.isOpen, mode: back.draftScreen.mode,
+    ...(romKeys.length > 0 ? { keys: keyRows, slotBack: back.draftScreen.cursorPos } : {}) };
 }
 
-if (process.argv[1]?.endsWith("draftSummaryFrames.ts")) console.log(JSON.stringify(measureEngineDraftSummary(Number(process.argv[2] ?? 150))));
+if (process.argv[1]?.endsWith("draftSummaryFrames.ts")) {
+  // by hand: draftSummaryFrames.ts [HOLD [KEY@AT,...]] (rpa6), e.g. 200 RIGHT@70,LEFT@90
+  const keys = (process.argv[3] ?? "").split(",").filter((x) => x !== "").map((x) => ({ key: x.split("@")[0]!, at: Number(x.split("@")[1]) }));
+  console.log(JSON.stringify(measureEngineDraftSummary(Number(process.argv[2] ?? 150), keys)));
+}

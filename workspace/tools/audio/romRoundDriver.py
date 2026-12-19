@@ -128,6 +128,20 @@ def statics(names=None):
 # rwr2 (opt-in --summary N / --refuse N): the swap screen's SUMMARY view of an own Pokemon and the refusal of a same-species pick, driven by RAM state.
 SCREEN_STATIC_NAMES = ("CB2_InitSummaryScreen",)  # the summary screen frees (does not NULL) sMonSummaryScreen: it is open while the main callback is its init or its own MainCB2
 SUMMARY_VIEW_FRAMES = 150  # the summary stays open this long after it was first seen (well past its fade-in) before B closes it
+SUMMARY_KEYS_SETTLE_FRAMES = 20  # rpa6: after the last page / mon press has settled, the view stays open this long before B
+SUMMARY_CUR_MON, SUMMARY_PAGE = 0x40BE, 0x40C0  # struct PokemonSummaryScreenData (pokemon_summary_screen.c:128): curMonIndex, currPageIndex (checked at the view's first input: slot and page 0)
+SUMMARY_KEY_NAMES = ("LEFT", "RIGHT", "UP", "DOWN")
+
+
+def summary_statics():
+    """rpa6: the summary screen's file-static input task (three files hold a `Task_HandleInput`: the one beside Task_ChangeSummaryMon) and its screen struct pointer."""
+    ref = sep.REF
+    nm = romDecisionDriver.parse_nm(subprocess.run(["nm", str(ref / "pokeemerald.elf")], check=True, capture_output=True, text=True).stdout)
+    anchor = nm["Task_ChangeSummaryMon"][0] & ~1
+    near = [a & ~1 for a in nm["Task_HandleInput"] if abs((a & ~1) - anchor) < 0x4000]
+    if len(near) != 1 or len(nm["sMonSummaryScreen"]) != 1:
+        raise SystemExit(f"romRoundDriver: cannot resolve the summary screen's Task_HandleInput / sMonSummaryScreen: {near}, {nm.get('sMonSummaryScreen')}")
+    return {"Task_HandleInput": near[0], "sMonSummaryScreen": nm["sMonSummaryScreen"][0] & ~1}
 PALETTE_FADE_ACTIVE, PALETTE_FADE_ACTIVE_BIT = 7, 0x80  # gPaletteFade `active`: bit 7 of the byte at +7 (measured: set while a fade runs; the bitfield word at +6 holds y, targetY, blendCnt, active)
 PARTY_MON_SIZE = 100
 TASK_CANT_HAVE_SAME_INPUT_STATE = 1  # Swap_TaskCantHaveSameMons state 1 waits for A / B (battle_factory_screen.c:4134-4142)
@@ -284,13 +298,33 @@ class DraftSummaryScript:
     let the summary screen run, B, wait for the menu's input again, B (close the menu): then the draft policy goes on. `step` returns (buttons, what) for the frames it owns, None
     for the policy's own; `pressed` is told which of its presses were really sent (one frame in four). The summary screen's callbacks are told from the select screen's own."""
 
-    def __init__(self, rom, round_number, slot, rents):
+    def __init__(self, rom, round_number, slot, rents, keys=()):
         self.rom, self.round, self.slot, self.rents = rom, round_number, slot, rents
         self.phase, self.ev, self.fade_changes = "pending", {}, []
         self._fade, self._summary_cb2, self._trace, self._trace_last, self._ftrace = None, None, [], None, []
+        # rpa6: page / mon presses on the open summary, one at a time at the first advance Task_HandleInput takes keys (exact advances; the rest of the view keeps the one-in-four pulse)
+        self.keys, self.key_log, self._pending, self._exact, self._last_ready, self._keys_end, self._wait = list(keys), [], None, False, None, None, None
+        self._sum = summary_statics() if self.keys else None
+
+    @property
+    def exact(self):
+        return self._exact
+
+    def _summary_ready(self, live):
+        """pokemon_summary_screen.c Task_HandleInput runs and !gPaletteFade.active: a key sent on the next advance is read (sampled between advances)."""
+        fade = self.rom.u8(self.rom.sym["gPaletteFade"] + PALETTE_FADE_ACTIVE) & PALETTE_FADE_ACTIVE_BIT
+        # the fade-in's own fall (the second one: the first ends the rental screen's fade) - before it the task can exist for a frame with the fade about to start, and a key then is dropped
+        return self._sum["Task_HandleInput"] in live and not fade and sum(1 for _, f in self.fade_changes if f == 0) >= 2
+
+    def _summary_facts(self):
+        ptr = self.rom.u32(self._sum["sMonSummaryScreen"])
+        return (self.rom.u8(ptr + SUMMARY_PAGE), self.rom.u8(ptr + SUMMARY_CUR_MON)) if ptr else (None, None)
 
     def pressed(self, what, frames):
         ev = self.ev
+        if what == "dsum-key":
+            self._pending["pressFrame"] = frames
+            return
         key = {"dsum-choose-A": ("choosing", "slotAFrame"), "dsum-summary-A": ("opening", "aFrame"), "dsum-summary-B": ("closing", "bFrame"), "dsum-menu-B": ("closingMenu", "menuBFrame")}.get(what)
         if key is not None:
             self.phase = key[0]
@@ -326,6 +360,7 @@ class DraftSummaryScript:
             # rsd2 (opt-in probe): per frame while the summary is open: the fade control's words, VBlank counter, gMain.state, which callback
             g = rom.sym["gMain"]
             self._ftrace.append([frames, rom.u32(rom.sym["gPaletteFade"] + 4), rom.u32(rom.sym["gPaletteFade"] + 8), rom.u32(g + 0x24), rom.u8(g + 0x438), "i" if cb2 == sx["CB2_InitSummaryScreen"] else "m" if open_ else "o"])
+        self._exact = False
         if self.phase == "done":
             return None
         choose_ready = live.get(st["Select_Task_HandleChooseMons"]) == STATE_CHOOSE_MONS_HANDLE_INPUT
@@ -370,9 +405,39 @@ class DraftSummaryScript:
             if not open_:
                 self.phase = "closing"
                 ev["closedFrame"] = frames
-            elif frames - ev["openFrame"] >= SUMMARY_VIEW_FRAMES:
-                return ["B"], "dsum-summary-B"
             else:
+                if self.keys:
+                    ready = self._summary_ready(live)
+                    if ready and self._last_ready is None:
+                        ev["inputFrame"], ev["rngAtInput"] = frames, rom.u32(rom.sym["gRngValue"])
+                        ev["pageAtOpen"], ev["monAtOpen"] = self._summary_facts()
+                    if ready:
+                        self._last_ready = frames
+                    if self._pending is not None and ready:
+                        k = self._pending
+                        k["nextFrame"], k["rngAtNext"] = frames, rom.u32(rom.sym["gRngValue"])
+                        k["page"], k["mon"] = self._summary_facts()
+                        k["draws"] = lcg_distance(k["rngAtPress"], k["rngAtNext"])
+                        self.key_log.append(k)
+                        self._pending, self._keys_end = None, frames
+                    elif self._pending is not None and "pressFrame" in self._pending:
+                        self._pending.setdefault("trace", []).append([frames - self._pending["pressFrame"], {k: v for k, v in live.items()}])
+                    if self._pending is not None and "pressFrame" in self._pending and frames - self._pending["pressFrame"] > 200:
+                        raise RoundError("the summary screen did not take input again after a page / mon press")
+                    if self._pending is None and ready and len(self.key_log) < len(self.keys):
+                        name, _, delay = self.keys[len(self.key_log)].partition("+")
+                        if self._wait is None:
+                            self._wait = frames
+                        if frames - self._wait < int(delay or 0):
+                            return [], "dsum-open"
+                        self._wait = None
+                        self._pending = {"key": name, "delay": int(delay or 0), "rngAtPress": rom.u32(rom.sym["gRngValue"]), "readyAtPress": frames - ev["aFrame"]}
+                        self._exact = True
+                        return [name], "dsum-key"
+                    if len(self.key_log) < len(self.keys):
+                        return [], "dsum-open"
+                if frames - ev["openFrame"] >= SUMMARY_VIEW_FRAMES and (self._keys_end is None or frames - self._keys_end >= SUMMARY_KEYS_SETTLE_FRAMES):
+                    return ["B"], "dsum-summary-B"
                 return [], "dsum-open"
         if self.phase == "closing":
             if open_:
@@ -408,7 +473,18 @@ class DraftSummaryScript:
         out = {"round": self.round, "slot": self.slot, "rents": self.rents, "done": self.phase == "done", "phase": self.phase, **ev, "fadeChanges": self.fade_changes[:12], "trace": self._trace, **({"frameTrace": self._ftrace} if self._ftrace else {})}
         if "rngAtA" in ev and "rngAtMenuBack" in ev:
             out["draws"] = lcg_distance(ev["rngAtA"], ev["rngAtMenuBack"])
+        if self.keys:
+            out["keys"] = [k.partition("+")[0] for k in self.keys]
+            out["keyLog"] = self.key_log + ([{**self._pending, "unfinished": True}] if self._pending is not None else [])
         return out
+
+
+def parse_draft_summary_keys(value):
+    """rpa6: `K[+N],K[+N],...` -> ["K", "K+N"...]: 1..8 of LEFT|RIGHT|UP|DOWN (any case), the page / mon presses of the first SUMMARY view, one at a time; +N (0..13): N idle advances after the first input-ready one (a press-phase sweep)."""
+    keys = [x.strip().upper() for x in value.split(",")]
+    if not 1 <= len(keys) <= 8 or any(re.fullmatch(r"(LEFT|RIGHT|UP|DOWN)(\+(\d|1[0-3]))?", k) is None for k in keys):
+        raise SystemExit(f"romRoundDriver: --draft-summary-keys LEFT|RIGHT|UP|DOWN[+N][,...] (1..8 keys, N 0..13), got {value}")
+    return keys
 
 
 def parse_draft_summary(value):
@@ -1312,6 +1388,8 @@ def main():
             "draftSummary": None if opt("--draft-summary") in (None, "") else parse_draft_summary(opt("--draft-summary")),
             # rsd2, opt-in with --draft-summary: --draft-summary2 slot:rents, a second view in the same draft after more rentals (rents above the first view's)
             "draftSummary2": None if opt("--draft-summary2") in (None, "") else parse_draft_summary2(opt("--draft-summary2")),
+            # rpa6, opt-in with --draft-summary: --draft-summary-keys K,K,... page / mon presses on the first view's open summary screen
+            "draftSummaryKeys": [] if opt("--draft-summary-keys") in (None, "") else parse_draft_summary_keys(opt("--draft-summary-keys")),
             # rpa1, opt-in: --draft-hold R:dir:frames[:early], a direction held on the rental screen of round R's draft (R >= 2)
             "draftHold": None if opt("--draft-hold") in (None, "") else parse_draft_hold(opt("--draft-hold")),
             # rpa1, opt-in: --draft-menu R:close|others|deselect, a menu variant the policy never plays, on the rental screen of round R's draft (R >= 2)
@@ -1325,6 +1403,8 @@ def main():
         raise SystemExit("romRoundDriver: --draft-menu is exclusive with --draft-hold and --draft-summary")
     if args["draftHold"] is not None and args["draftSummary"] is not None:
         raise SystemExit("romRoundDriver: --draft-hold and --draft-summary are exclusive")
+    if args["draftSummaryKeys"] and args["draftSummary"] is None:
+        raise SystemExit("romRoundDriver: --draft-summary-keys needs --draft-summary")
     if args["draftSummary2"] is not None and (args["draftSummary"] is None or args["draftSummary2"][1] <= args["draftSummary"][2]):
         raise SystemExit("romRoundDriver: --draft-summary2 slot:rents needs --draft-summary, with more rents than the first view's")
     if args["goon"] is not None and args["goon"][1] not in GOON_ITEMS:
@@ -1438,7 +1518,7 @@ def main():
                 break
             entry["between"] = {"newRound": True}
             ds = args["draftSummary"]
-            draft_summary = DraftSummaryScript(rom, ds[0], ds[1], ds[2]) if ds is not None and ds[0] == rounds_done + 1 else None
+            draft_summary = DraftSummaryScript(rom, ds[0], ds[1], ds[2], args["draftSummaryKeys"]) if ds is not None and ds[0] == rounds_done + 1 else None
             ds2 = args["draftSummary2"]
             draft_summary2 = DraftSummaryScript(rom, ds[0], ds2[0], ds2[1]) if ds2 is not None and draft_summary is not None else None
             dh = args["draftHold"]
