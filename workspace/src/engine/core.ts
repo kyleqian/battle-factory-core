@@ -1398,6 +1398,8 @@ function tickEngineState(state: EngineState, buttons: ReadonlySet<GbaButton>): E
     const factoryRoundBattleOrchestrator = advanceFactoryRoundBattleStartIntro(
       state.factoryRoundBattleOrchestrator,
       newKeys,
+      // rpa3d: past the inBattle frame the VBlank draws have stopped and rngValue is the live gRngValue the battle starts from
+      state.rngMode === "frontierBattle" ? rngValue : undefined,
     );
     const intro = factoryRoundBattleOrchestrator.battleStartIntro;
     return {

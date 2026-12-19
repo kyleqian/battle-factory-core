@@ -706,6 +706,12 @@ export type FactoryRoundBattleOrchestratorState = Readonly<{
   activeBattleCallStart: number | null;
   /** One-shot adapter input, cleared as soon as the adopted battle starts. */
   pendingBattlePreCommandRngCalls: number;
+  /**
+   * rpa3d: the game's running RNG (gRngValue) at the battle's inBattle frame, handed in by core.ts at the battle start (one-shot, cleared when the
+   * battle starts). The ROM's battle draws continue from that live value (every VBlank since GO ON, the room walk, the intro text, the
+   * personality loops and the transition draw); absent (round mode, dev fixtures), the battle starts from the round's stored value.
+   */
+  liveBattleRngValue?: number;
   /** Last `gBattleMovePower` of the previous battle (EWRAM carry; absent = 0). Presentation-only. */
   carriedBattleMovePower?: number;
   nextBattleRequestId: number;
@@ -1443,7 +1449,16 @@ export function beginFactoryRoundBattleStartIntro(
 export function advanceFactoryRoundBattleStartIntro(
   state: FactoryRoundBattleOrchestratorState,
   newKeys: ReadonlySet<GbaButton>,
+  liveRngValue?: number,
 ): FactoryRoundBattleOrchestratorState {
+  // rpa3d (an RNG-timing change): the battle starts from the live gRngValue at its inBattle frame (the round replay's ROM cursor, k draws before
+  // the action menu, is exactly that value: .integration/evidence/rpa3d). An adopted battle (a tool's or the anchor's freshBattleRngValue /
+  // preCommandRngCalls, battle index 0 of an adopted round) keeps its injected cursor.
+  const adoptedStart = state.battleStartIntro?.command.battleIndex === 0
+    && (state.config.adoptedInitialOpponent !== undefined || state.config.adoptedInitialBrainOpponent !== undefined);
+  if (liveRngValue !== undefined && !adoptedStart && state.liveBattleRngValue !== liveRngValue >>> 0) {
+    state = Object.freeze({ ...state, liveBattleRngValue: liveRngValue >>> 0 });
+  }
   if (state.battleStartIntro === null) {
     return fail("Factory battle-start intro input requires an installed intro");
   }
@@ -1534,7 +1549,7 @@ function startCurrentBattle(
   }
   const initialized = initializeFreshFactoryBattle({
     requestId: state.nextBattleRequestId,
-    rngSeed: state.round.rules.rngValue,
+    rngSeed: state.liveBattleRngValue ?? state.round.rules.rngValue,
     battleScene: state.config.battleScene ?? "off",
     preCommandRngCalls: state.pendingBattlePreCommandRngCalls,
     ...(state.carriedBattleMovePower === undefined ? {} : { battleMovePower: state.carriedBattleMovePower }),
@@ -1600,6 +1615,7 @@ function startCurrentBattle(
     facilityRngCalls: callStart + started.rng.calls,
     activeBattleCallStart: callStart,
     pendingBattlePreCommandRngCalls: 0,
+    liveBattleRngValue: undefined,
     nextBattleRequestId: state.nextBattleRequestId + 1,
   });
 }

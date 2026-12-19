@@ -12,6 +12,11 @@
 // .integration/evidence/fix-first-opponent/rain/): ROM frame 7622 = command row 0, gAnimScriptActive rises at 7624, the 80 words at
 // 7641 + 3k, the script ends at 7744; with those words all 122 command rows of both rain turns are pixel-identical to the ROM's. The
 // reducer test keeps seed 19's RAM-read words and rows (ROM values of General_Rain itself, whatever battle).
+// rpa3d (a battle starts from the live RNG at its inBattle frame: seed 12's battle 1 moved, still LUVDISC's RAIN DANCE and a first rain turn): re-recorded
+// from a new frame catcher run of the catcher's trace (makeTrace --seed 12 --scene on --policy winning-swap --battles 1 --max-frames 20000;
+// CATCHER_WATCH=1 CATCHER_RNG2=1, .integration/evidence/rpa3d/rain/: 70 / 70 menus followed, 0 sound differences): ROM frame 10380 = command row 0,
+// gAnimScriptActive rises at 10382, SE_M_RAIN_DANCE at 10385, the 80 words at 10399 + 3k (each spawn frame steps gRng2Value 5 times: the frame's
+// own step, then the four words), the script ends at 10502; the 20 pinned rows with those words are the ROM's frames.
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import "../src/engine/monPicPixelsInstall.ts";
@@ -35,23 +40,24 @@ const ROM_WORDS: readonly (readonly number[])[] = [[26133, 46233, 42852, 30954],
   [118, 51188, 26060, 12879], [19777, 59665, 38909, 3426], [51856, 16476, 16847, 40379], [30798, 1654, 28833, 14270],
   [11776, 36137, 18306, 63280]];
 
-/** Seed 12's first rain turn (fop1): the ROM's 20 spawn rows of words, gRng2Value read after every frame: draws at 7641 + 3k. */
+/** Seed 12's first rain turn (rpa3d re-record): the ROM's 20 spawn rows of words, gRng2Value read after every frame: draws at 10399 + 3k. */
 const ROM_WORDS_SEED12: readonly (readonly number[])[] = [
-  [32747, 38202, 33140, 41840], [22271, 43569, 2550, 157], [34441, 3372, 16340, 28050], [42540, 17101, 57577, 32123],
-  [31510, 19171, 19341, 32214], [21759, 42388, 11846, 35009], [22342, 5693, 33724, 15761], [28386, 39968, 23123, 53920],
-  [49192, 29234, 33510, 63750], [46182, 22923, 22196, 8785], [46753, 28456, 38860, 36189], [57321, 52672, 59797, 52363],
-  [26964, 49563, 51454, 60472], [1057, 50499, 22988, 42225], [50939, 10817, 37917, 37061], [59397, 16288, 63517, 24112],
-  [10901, 35377, 64967, 45478], [42703, 10428, 14108, 30980], [11002, 2234, 20898, 38919], [3070, 6587, 46688, 46181]];
+  [2693, 33365, 51860, 33625], [1011, 45562, 43918, 55950], [12907, 37711, 32261, 9763], [55832, 15603, 732, 26879], [15749, 37827, 38804, 49832],
+  [37181, 49406, 11950, 20598], [57906, 40036, 30594, 59141], [64747, 42409, 50121, 30932], [27091, 13998, 6289, 46243],
+  [65038, 12904, 23999, 52435], [19670, 23436, 18148, 56065], [4461, 44919, 20581, 41112], [58796, 48588, 37669, 64404],
+  [17285, 30896, 45518, 62628], [56755, 8594, 22224, 26283], [33091, 61578, 27858, 44299], [4468, 12114, 25274, 45223], [32851, 25470, 8652, 24837],
+  [47559, 39928, 6946, 7138], [35575, 50297, 11797, 39213]
+];
 
 /**
- * Seed 12: ROM frame 7622 + row -> sha256 of the RGB framebuffer (16 hex). 0 / 9 / 96 / 97 / 121: the field as it is. (fop1 re-pin; seed
+ * Seed 12: ROM frame 10380 + row (rpa3d re-record; 7622 + row before it) -> sha256 of the RGB framebuffer (16 hex). 0 / 9 / 97 / 121: the field as it is. (fop1 re-pin; seed
  * 19's before it, ROM frame 13170 + row: 0 81e63a98015946ce, 10 d16059a13cc713c9, 30 131c59b0324ab51e, 96 136f13d2ff17a843, ...)
  */
 const ROM_FRAMES: Readonly<Record<number, string>> = {
-  0: "3eafe083b1d19990", 9: "3eafe083b1d19990", 10: "cbc351dd8982f6d7", 13: "4c585a5c6b7f9e32", 16: "3b1f47c5efd926a6",
-  19: "d180700a0a390dfd", 20: "d180700a0a390dfd", 21: "a201dbac6fe99d87", 30: "23551beb6f91d965", 45: "43929859f6b4ed1a",
-  60: "95047cac3ebfbeb8", 78: "3fec598ddac0a5ae", 82: "714ae47f4e2da1ff", 83: "fb7d2c79850d3764", 86: "1c5f694272a86c61",
-  89: "a46a89d79fccdd0b", 92: "f8586c54ac4a4169", 96: "3eafe083b1d19990", 97: "3eafe083b1d19990", 121: "3eafe083b1d19990",
+  0: "264367bb5f58b5b0", 9: "264367bb5f58b5b0", 10: "4776feb8fcc00bfc", 13: "7a28dced57a4bf46", 16: "652eb0e532bf695c", 19: "38c7c7ebc9d44ef3",
+  20: "38c7c7ebc9d44ef3", 21: "e8c1c6b61f85ae46", 30: "1f2b4b04f38b8d18", 45: "6cba1fe50ca05fdf", 60: "1e6a0abf754e7460", 78: "c4b4e4f8cd2ad1a9",
+  82: "53bc7d3f1280ba34", 83: "376242ebe859bd32", 86: "1d105a0272303d42", 89: "00793d2e3b803282", 92: "144f3b8e26774683", 96: "36a18fca31b7454d",
+  97: "264367bb5f58b5b0", 121: "264367bb5f58b5b0",
 };
 
 /** The coefficient each ROM frame shows (5 field / battler pixels unblended by BlendPalette's formula), by script row (13172 + row). */
@@ -130,7 +136,7 @@ describe("rnc1: General_Rain at \"Rain continues to fall.\" (Scene ON)", () => {
     // The command holds rows 0..121; row 122 is the next command.
     expect(rows.slice(0, 122).every((row) => row.type === "general-animation" && row.animation === "RAIN_CONTINUES")).toBe(true);
     expect(rows[122]!.animation).not.toBe("RAIN_CONTINUES");
-    // SE_M_RAIN_DANCE on command row 5 (seed 12's ROM: 7627 = 7622 + 5; seed 19's: 13175 = 13170 + 5), once.
+    // SE_M_RAIN_DANCE on command row 5 (seed 12's ROM: 10385 = 10380 + 5; seed 19's: 13175 = 13170 + 5), once.
     expect(sounds.filter((s) => s.kind === "se" && s.id === 127 && s.frame >= start.frame).map((s) => s.frame - start.frame)).toEqual([5]);
     // Every pinned row with the ROM's words is the ROM's frame.
     for (const [row, hash] of Object.entries(ROM_FRAMES)) {

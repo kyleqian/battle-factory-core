@@ -278,11 +278,14 @@ describe("flow1: whole challenges of the frame catcher's seeds", () => {
     expect(carried).toBeGreaterThanOrEqual(3);
   });
 
-  it("recalls the player's mon with its line and SE_BALL_OPEN when the foe is underground after Dig (seed 163, Scene OFF)", () => {
+  // rpa3d (a battle starts from the live RNG at its inBattle frame: every seeded battle moved): seed 163 no longer meets a foe underground. Re-scanned seeds
+  // 0..199 (same player, frames, criterion; .integration/evidence/rpa3d/scanFlow1.ts): 82, 130 and 166 pass, 82 is the lowest (6 recalls, one continuation:
+  // PHANPY -> MASQUERAIN while battle 2's VIBRAVA is underground, "Foe VIBRAVA dug a hole!" before it), so it is pinned. Not frame-caught (163's case was).
+  it("recalls the player's mon with its line and SE_BALL_OPEN when the foe is underground after Dig (seed 82, Scene OFF)", () => {
     let partyOpen = false;
     const recalls: { frame: number; lines: string[]; continuation: boolean; ballOpenAfterLine: boolean }[] = [];
     let watching: { frame: number; lines: string[]; continuation: boolean; ballOpenAfterLine: boolean } | null = null;
-    playCatcherSeed(163, "off", 28_400, (session, sounds) => {
+    playCatcherSeed(82, "off", 28_400, (session, sounds) => {
       const orch = session.state.factoryRoundBattleOrchestrator;
       const res = orch?.battleResolutionPresentation ?? null;
       if (partyOpen && res !== null && orch?.battleCommandPresentation === null) {
@@ -315,6 +318,6 @@ describe("flow1: whole challenges of the frame catcher's seeds", () => {
     // run) shows the ROM print "ONIX, come back!", the recall, "Go! GROWLITHE!" and "Foe PUPITAR used DIG!" with PUPITAR hidden, as ours
     // (engine 4100-4300, ROM 4371-4571); that stretch has the same 12 sound events (timing shifts -7 .. +2 frames).
     const underground = recalls.filter((r) => r.continuation);
-    expect(underground.map((r) => r.lines.slice(0, 2))).toEqual([["ONIX, come back!", "Go! GROWLITHE!"]]);
+    expect(underground.map((r) => r.lines.slice(0, 2))).toEqual([["PHANPY, that’s enough! Come back!", "Go! MASQUERAIN!"]]);
   });
 });

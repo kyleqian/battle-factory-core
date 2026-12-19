@@ -475,9 +475,10 @@ describe("random round soak driver (green milestone pin)", () => {
       // round's stored battle-end value): trainers 2..7 are other trainers, so the strong-route policy (reads presentation state) plays another
       // trajectory; a trajectory pin, not a ROM frame: frames 43_262 -> 46_464, renderCalls 3_029 -> 3_249, turn 3 -> 8; same battle 7, all seven wins, end
       // state, outcome, diagnostics (both runs identical).
-      frames: 46_464,
+      // rpa3d (a battle starts from the live RNG at its inBattle frame, docs/rpa3d-live-rng.md): every battle's rolls moved, a new trajectory: 46_464 / turn 8 / 3_249 render calls -> 40_411 / turn 5 / 2_829; still seven wins, roundComplete, deterministic.
+      frames: 40_411,
       battle: 7,
-      turn: 8,
+      turn: 5,
       diagnostics: {
         roundPhase: "roundComplete",
         battleIndex: 6,
@@ -487,7 +488,7 @@ describe("random round soak driver (green milestone pin)", () => {
         terminalOutcome: "roundWon",
         terminalRecordMenuInputReadyReached: true,
         terminalRecordChoice: "no",
-        renderCalls: 3_249,
+        renderCalls: 2_829,
       },
     });
     expect(second).toEqual(first);
@@ -768,7 +769,10 @@ describe("random round soak driver (green milestone pin)", () => {
     // rpa3b (rpa3's ROM-proven RNG timing: the GO ON next-trainer roll starts from the live RNG, so the later battles meet other trainers): seed 15 no longer commits Baton Pass.
     // Re-scanned full-policy seeds 0..39 (tools/soak/batonPassSearch.ts --seeds 0:40 --parallel 2): candidates 13, 17, 32, 33, 38, 39. Seed 13 is the lowest
     // (hit and OK with a Lobby new challenge, the same assertions). Pin 15 -> 13.
-    const result = runSeed(13, {
+    // rpa3d (a battle starts from the live RNG at its inBattle frame, so every battle's rolls moved): seed 13 no longer commits Baton Pass. Re-scanned full-policy seeds
+    // 0..39 (tools/soak/batonPassSearch.ts --seeds 0:40 --parallel 2): candidates 4, 14, 22, 38. Seed 4 is the lowest (Baton Pass commits 2, first commit 55440, halt 55479
+    // on AIPOM in battleIndex 0, two Lobby new challenges). Pin 13 -> 4.
+    const result = runSeed(4, {
       maxFrames: 80_000,
       renderEvery: 0,
       coverage: observer as never,
@@ -1162,12 +1166,13 @@ describe("Milestone M-B step 2: effectiveness-aware winning policy", () => {
       // rpa3b (rpa3's ROM-proven RNG timing: the GO ON next-trainer roll starts from the live RNG, one VBlank draw after the accepting tick; battle 2's trainer is another one,
       // so the exploring presses meet other phases): 42447 / turn 25 -> 37611 / turn 15; same battle 2 / depth 1 / OK / roundLost. A trajectory pin, not a ROM frame.
       // + rpa1 (a costly LEFT/RIGHT cursor move on the rental screen loses the next frame's ReadKeys, ROM-measured): +16 frames as on the old path, 37611 -> 37627.
-      frames: 37627,
+      // rpa3d (a battle starts from the live RNG at its inBattle frame: a new trajectory): 37627 / turn 15 -> 39519 / turn 18; same battle 2 / roundLost / depth 1.
+      frames: 39519,
       outcome: "OK",
       endState: "roundLost",
       maxBattleDepth: 1,
       battle: 2,
-      turn: 15,
+      turn: 18,
     });
     expect(runSeed(1, options)).toMatchObject({
       // msg175: 26878 -> 26810 (shorter used prints); trn178 (the Scene OFF action-transition pause): 26810 -> 27058; same battle / turn / end state.
@@ -1251,12 +1256,13 @@ describe("Milestone M-B step 2: effectiveness-aware winning policy", () => {
       // fla2 (the lists take their first input a frame after the quit prompt NO handoff): frames only, 41693 -> 41695; same battle 2 / depth 1 / turn 23 / roundLost.
       // rpa3b (see seed 0: the next trainer is rolled from the live RNG, so the exploring presses meet other phases): 41695 / battle 2 / depth 1 / turn 23 -> 47497 / battle 3 / depth 2 / turn 15;
       // still OK / roundLost. A trajectory pin, not a ROM frame.
-      frames: 47497,
+      // rpa3d (a battle starts from the live RNG at its inBattle frame: a new trajectory): 47497 / battle 3 turn 15 / depth 2 -> 64136 / battle 4 turn 14 / depth 3; roundLost.
+      frames: 64136,
       outcome: "OK",
       endState: "roundLost",
-      maxBattleDepth: 2,
-      battle: 3,
-      turn: 15,
+      maxBattleDepth: 3,
+      battle: 4,
+      turn: 14,
     });
   });
 
@@ -1876,7 +1882,8 @@ describe("ISSUES #104 (driver): continuous-play outcome semantics retuned -- OK 
     // pz1 (the Focus Band after-crit Scene OFF hold, ROM labs pz1-fbcrit-s2-off / wsh1-fb-off; the soak's press phases move): seed 16 now carries 7; re-scanned seeds 0..29 under the same options (--seeds 0:30 --parallel 2): only seed 19 chains two round wins (carry 14), so 19 is pinned.
     // etk2 (a win by an end-of-turn KO of the foe's last Pokemon waits 22 + k rows before "Player defeated"; the soak's press phases move): seed 19 now carries 7; re-scanned seeds 0..29 under the same options
     // (--seeds 0:30 --parallel 2): seeds 2 and 17 chain two round wins (carry 14), so the lowest (2) is pinned.
-    const result = runSeed(2, {
+    // rpa3d (a battle starts from the live RNG at its inBattle frame): seed 2 no longer chains to 14; seeds 0 / 1 / 6 reach 7, 4 / 5 lose round 1, 3 reaches 14: seed 3.
+    const result = runSeed(3, {
       policy: "winning",
       maxRounds: 3,
       renderEvery: 0,

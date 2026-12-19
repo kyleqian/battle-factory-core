@@ -45,13 +45,16 @@ function sandstormTurns(seed: number, turns: number): Array<{ se: number | null;
   return out;
 }
 
-describe("sst1: ordinary play (seed 37, Scene ON: the sandstorm's end turns)", () => {
+describe("sst1: ordinary play (seed 26, Scene ON: the sandstorm's end turns)", () => {
   it("SE_M_SANDSTORM 88 frames after the first print, the buffeted print at 258 or 264 by turn order, as on the ROM", () => {
     // the merge with the box's run re-rolled the test player's round (a trajectory, not a ROM frame): 5 sandstorm end turns, was 6
     // rpa3b: seed 44 -> 37. Under the live-RNG next-trainer roll seed 44's player meets other trainers and reaches no sandstorm within the cap. A scan of
     // seeds 1..78 finds 5 seeds (11, 17, 37, 42, 53) with at least 5 sandstorm end turns, every one on the ROM's +88 / +258-or-264; seed 37 is the one where both print timings
     // occur (four turns at +264, then +258), which the case below needs; the other four only show +258.
-    const turns = sandstormTurns(37, 6);
+    // rpa3d: seed 37 -> 26. A battle now starts from the live RNG at its inBattle frame, so seed 37's battles moved (no +264 turn in its first five). A scan of
+    // seeds 1..80 (.integration/evidence/rpa3d/scanSst1.ts): 134 sandstorm end turns over 31 seeds, every one SE +88 and print +258 or +264; seeds with at least
+    // 5 turns and both timings in the first five: 26 ([264, 264, 258, 258, 258]), 31, 56, 63 (23 has its 258 sixth): seed 26.
+    const turns = sandstormTurns(26, 6);
     // swt1 (the opponent faint replacement's next print 9 frames later, ROM release +12; the soak player's round shifts): 6 sandstorm end turns again within the 120000-frame cap; the per-turn ROM values are unchanged
     // fpl1 (chp1 / ssm1: the Scene ON confusion head and self-hit rows moved by 1..3 rows, a trajectory shift of the soak player's round, not a ROM frame): 5 sandstorm end turns
     // inside the cap again (the sixth now ends after frame 120000); the five turns' ROM values (SE +88, print +258 / +264) are unchanged.
@@ -60,7 +63,7 @@ describe("sst1: ordinary play (seed 37, Scene ON: the sandstorm's end turns)", (
     expect(turns.length).toBeGreaterThanOrEqual(5);
     expect(turns.every((t) => t.se === 88)).toBe(true);
     expect(turns.every((t) => t.buffeted === 258 || t.buffeted === 264)).toBe(true);
-    // both cases occur: the first battler in turn order unhurt (+264) in the first four turns, hurt (+258) after (the order is the soak player's trajectory)
-    expect(turns.slice(0, 5).map((t) => t.buffeted)).toEqual([264, 264, 264, 264, 258]);
+    // both cases occur: the first battler in turn order unhurt (+264) in the first two turns, hurt (+258) after (the order is the soak player's trajectory)
+    expect(turns.slice(0, 5).map((t) => t.buffeted)).toEqual([264, 264, 258, 258, 258]);
   }, 120000);
 });

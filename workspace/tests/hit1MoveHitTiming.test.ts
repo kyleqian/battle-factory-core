@@ -186,22 +186,25 @@ describe("hit1: ordinary play (the soak's seeded player, Scene ON)", () => {
     expect(hit?.frame).toBe(body.at(-1)!.frame + 1);
   }, 120000);
 
-  it("seed 363: each Twineedle hit's effectiveness SE 56 rows after its SE_M_RAZOR_WIND2 (ROM 56 on 30 of 30; ours was 37)", () => {
-    const rows = play(363, "coverage-fight", (r) => hits(r, SE_M_RAZOR_WIND2, SE_M_HORN_ATTACK).filter((h) => h.eff !== null).length >= 2, 12000);
+  // rpa3d re-pin (a battle starts from the live RNG at its inBattle frame, every seeded battle moved): seed 363 meets no Twineedle in its 12,000 frames; a scan of
+  // coverage-fight seeds 0..60 (.integration/evidence/rpa3d/scanHit1.ts) finds 8 and 48 with two Twineedle hits, both [56, 56]: seed 8.
+  it("seed 8: each Twineedle hit's effectiveness SE 56 rows after its SE_M_RAZOR_WIND2 (ROM 56 on 30 of 30; ours was 37)", () => {
+    const rows = play(8, "coverage-fight", (r) => hits(r, SE_M_RAZOR_WIND2, SE_M_HORN_ATTACK).filter((h) => h.eff !== null).length >= 2, 12000);
     const twineedle = hits(rows, SE_M_RAZOR_WIND2, SE_M_HORN_ATTACK).slice(0, 2);
     // mhl1 (mhm1) put Twineedle's hit on the ROM row (shape A; lab mhs1-twineedle-pfirst-on); msc1 moves its audible body SEs with the presented lead (`lse2BodySoundAgeShift`),
     // so the play loop reads the ROM's 56 again on both hits (it read [65, 62] on the pre-lead sound clock; stamped T2 / lab rows were exact throughout).
     expect(twineedle.map((h) => h.eff)).toEqual([56, 56]);
   }, 120000);
 
-  it("seed 2: Rock Blast's body SEs 193 -> 131 -> effectiveness 27 / 80 rows apart, the ROM lab's rows (mhm1-rockblast-s13-on: 83 / 110 / 163)", () => {
+  // rpa3d re-pin: seed 2 meets no Rock Blast in its 20,000 frames; a scan of coverage-fight seeds 0..60 finds 26, 37, 39 and 47, every one [[27, 80]]: seed 26.
+  it("seed 26: Rock Blast's body SEs 193 -> 131 -> effectiveness 27 / 80 rows apart, the ROM lab's rows (mhm1-rockblast-s13-on: 83 / 110 / 163)", () => {
     const SE_M_ROCK_BLAST = 193;
-    const rows = play(2, "coverage-fight", (r) => hits(r, SE_M_ROCK_BLAST, 131).some((h) => h.eff !== null), 20000);
+    const rows = play(26, "coverage-fight", (r) => hits(r, SE_M_ROCK_BLAST, 131).some((h) => h.eff !== null), 20000);
     // msc1: the shape-A multi-hit bodies emit their SEs on the sound clock moved by the presented lead (lead 15 - 6), so the audible gaps are the stamped ones
     expect(hits(rows, SE_M_ROCK_BLAST, 131).slice(0, 1).map((h) => [h.second, h.eff])).toEqual([[27, 80]]);
   }, 120000);
 
-  it("seed 40: Fury Swipes hits 2-5 put the effectiveness SE 40 rows after SE_M_SCRATCH, as the ROM (ours was 33: the first hit's lead rows were subtracted)", () => {
+  it("seed 36: Fury Swipes hits 2-5 put the effectiveness SE 40 rows after SE_M_SCRATCH, as the ROM (ours was 33: the first hit's lead rows were subtracted)", () => {
     const SE_M_SCRATCH = 155;
     const scratchHits = (r: readonly Row[]) => {
       const ses = r.filter((x) => x.se !== undefined);
@@ -212,12 +215,14 @@ describe("hit1: ordinary play (the soak's seeded player, Scene ON)", () => {
         return eff === undefined ? [] : [eff.frame - x.frame];
       });
     };
-    const rows = play(40, "winning-swap", (r) => scratchHits(r).length >= 5, 40000);
+    const rows = play(36, "winning-swap", (r) => scratchHits(r).length >= 5, 40000);
     // cnf5 re-pin: seed 25's play passes a Thrash fatigue after a faint send-in whose SE 176 now sits on the ROM's row (8 rows earlier, lab cnf5-thr-s2-on), so its later battles differ and it no longer reaches a Fury Swipes
     // (the ROM's 40 below is the same rule: seed 31 / 33 of the same policy show 40 x5). ROM (frame catcher b/s25-ws): 40 on every hit. rec7 / rcp2 b put Fury Swipes (154) in the shape-A set, so hit 1's SE_M_SCRATCH no longer plays 9 rows early
     // (it read 49 on the pre-lead sound clock, docs/hit1-move-hit-timing.md): hit 1 is the ROM's 40 as well.
     // rpa3b re-pin: seed 31 -> 40 when the next-trainer roll began from the live RNG (seed 31 now meets other trainers and no Fury Swipes); a scan of
     // winning-swap seeds 25..40 finds only seed 40 with 5 first-hit-to-effectiveness gaps, all 40, every SE_M_SCRATCH there a Fury Swipes (move 154) animation.
+    // rpa3d re-pin (a battle starts from the live RNG at its inBattle frame): seed 40 no longer reaches 5 hits; a scan of 30..60 finds 36 and 42 with 5 gaps, all 40
+    // (32 has two, both 40): seed 36.
     expect(scratchHits(rows).slice(0, 5)).toEqual([40, 40, 40, 40, 40]);
   }, 120000);
 });

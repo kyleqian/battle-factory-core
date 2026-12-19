@@ -124,7 +124,8 @@ describe("FactorySession events (contract v2)", () => {
   it("counts the streak as carried wins + battles won in the round", () => {
     // Two wins into a fresh challenge: streak 1 then 2 (round-end would come at 7).
     const session = new FactorySession({ battleScene: "off", gameplaySeed: 7 });
-    const player = soakPlayer(3, "winning");
+    // rpa3d: player seed 3 -> 4 (the battles now start from the live RNG; player 3 lost battle 1 of this seed)
+    const player = soakPlayer(4, "winning");
     const wins: number[] = [];
     for (let frame = 1; frame <= 30_000 && wins.length < 2; frame += 1) {
       for (const event of session.tick(player.decide(session.state), frame)) {
