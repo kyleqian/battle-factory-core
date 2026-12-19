@@ -42,18 +42,25 @@ export class Sha256 {
   update(data: string | Uint8Array): this {
     if (this.finished) throw new Error("Sha256: update() after digest()");
     const bytes = typeof data === "string" ? encoder.encode(data) : data;
-    this.totalBytes += bytes.length;
+    const length = bytes.length;
+    this.totalBytes += length;
     let offset = 0;
-    while (offset < bytes.length) {
-      const take = Math.min(64 - this.blockLength, bytes.length - offset);
-      this.block.set(bytes.subarray(offset, offset + take), this.blockLength);
+    if (this.blockLength > 0) {
+      const take = Math.min(64 - this.blockLength, length);
+      for (let i = 0; i < take; i += 1) this.block[this.blockLength + i] = bytes[i]!;
       this.blockLength += take;
-      offset += take;
-      if (this.blockLength === 64) {
-        this.compress(this.block);
-        this.blockLength = 0;
-      }
+      offset = take;
+      if (this.blockLength < 64) return this;
+      this.compress(this.block, 0);
+      this.blockLength = 0;
     }
+    // Whole blocks are compressed straight from the input: no copy, no subarray.
+    while (offset + 64 <= length) {
+      this.compress(bytes, offset);
+      offset += 64;
+    }
+    for (let i = offset; i < length; i += 1) this.block[i - offset] = bytes[i]!;
+    this.blockLength = length - offset;
     return this;
   }
 
@@ -66,7 +73,7 @@ export class Sha256 {
     this.blockLength += 1;
     if (this.blockLength > 56) {
       this.block.fill(0, this.blockLength);
-      this.compress(this.block);
+      this.compress(this.block, 0);
       this.blockLength = 0;
     }
     this.block.fill(0, this.blockLength, 56);
@@ -76,16 +83,18 @@ export class Sha256 {
     const view = new DataView(this.block.buffer);
     view.setUint32(56, high);
     view.setUint32(60, low);
-    this.compress(this.block);
+    this.compress(this.block, 0);
     let hex = "";
     for (const word of this.h) hex += word.toString(16).padStart(8, "0");
     return hex;
   }
 
-  private compress(chunk: Uint8Array): void {
+  private compress(chunk: Uint8Array, offset: number): void {
     const w = this.w;
-    const view = new DataView(chunk.buffer, chunk.byteOffset, 64);
-    for (let i = 0; i < 16; i += 1) w[i] = view.getUint32(i * 4);
+    const hs = this.h;
+    for (let i = 0, o = offset; i < 16; i += 1, o += 4) {
+      w[i] = (chunk[o]! << 24) | (chunk[o + 1]! << 16) | (chunk[o + 2]! << 8) | chunk[o + 3]!;
+    }
     for (let i = 16; i < 64; i += 1) {
       const w15 = w[i - 15]!;
       const w2 = w[i - 2]!;
@@ -93,7 +102,14 @@ export class Sha256 {
       const s1 = ((w2 >>> 17) | (w2 << 15)) ^ ((w2 >>> 19) | (w2 << 13)) ^ (w2 >>> 10);
       w[i] = (w[i - 16]! + s0 + w[i - 7]! + s1) >>> 0;
     }
-    let [a, b, c, d, e, f, g, h] = this.h as unknown as [number, number, number, number, number, number, number, number];
+    let a = hs[0]!;
+    let b = hs[1]!;
+    let c = hs[2]!;
+    let d = hs[3]!;
+    let e = hs[4]!;
+    let f = hs[5]!;
+    let g = hs[6]!;
+    let h = hs[7]!;
     for (let i = 0; i < 64; i += 1) {
       const S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
       const ch = (e & f) ^ (~e & g);
@@ -110,14 +126,14 @@ export class Sha256 {
       b = a;
       a = (temp1 + temp2) >>> 0;
     }
-    this.h[0] = (this.h[0]! + a) >>> 0;
-    this.h[1] = (this.h[1]! + b) >>> 0;
-    this.h[2] = (this.h[2]! + c) >>> 0;
-    this.h[3] = (this.h[3]! + d) >>> 0;
-    this.h[4] = (this.h[4]! + e) >>> 0;
-    this.h[5] = (this.h[5]! + f) >>> 0;
-    this.h[6] = (this.h[6]! + g) >>> 0;
-    this.h[7] = (this.h[7]! + h) >>> 0;
+    hs[0] = (hs[0]! + a) >>> 0;
+    hs[1] = (hs[1]! + b) >>> 0;
+    hs[2] = (hs[2]! + c) >>> 0;
+    hs[3] = (hs[3]! + d) >>> 0;
+    hs[4] = (hs[4]! + e) >>> 0;
+    hs[5] = (hs[5]! + f) >>> 0;
+    hs[6] = (hs[6]! + g) >>> 0;
+    hs[7] = (hs[7]! + h) >>> 0;
   }
 }
 
