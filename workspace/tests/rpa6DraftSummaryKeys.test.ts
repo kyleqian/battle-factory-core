@@ -51,6 +51,13 @@ describe("rpa6 the engine's replay of the presses", () => {
     expect((down.keys as EngineSummaryKey[])[0]).toMatchObject({ accepted: false, mon: 5 });
     expect(down.slotBack).toBe(5);
   });
+  it("plays a ROM press that lands before the engine is ready (a ROM 22-advance slip) late instead of throwing, and says how late", () => {
+    const out = measureEngineDraftSummary(300, [{ key: "DOWN", at }, { key: "UP", at: at + 22 }], 2);
+    const keys = out.keys as EngineSummaryKey[];
+    expect(keys[0]).toMatchObject({ advances: 23, late: 0 });
+    expect(keys[1]).toMatchObject({ key: "UP", late: 1, mon: 2 });
+    expect(out.keys).toBeDefined();
+  });
   it("without presses the measurement is the one it was (no keys, no slotBack)", () => {
     expect(plain.keys).toBeUndefined();
     expect(plain.slotBack).toBeUndefined();
@@ -88,6 +95,13 @@ describe("rpa6 the per-press compare rows", () => {
   it("a press the ROM took before the engine could (engine not ready) shows as its own row", () => {
     const early = { ...FRAMES, keys: [FRAMES.keys![0]!, { ...FRAMES.keys![1]!, readyAtPress: false }] };
     expect(draftSummaryCompare(opt, rom(), early).key1EngineReady).toEqual({ engine: true, rom: false, match: false });
+  });
+  it("a late engine press and a late engine B are rows of their own", () => {
+    const late = { ...FRAMES, heldLate: 1, keys: [FRAMES.keys![0]!, { ...FRAMES.keys![1]!, late: 1 }] };
+    const out = draftSummaryCompare(opt, rom(), late);
+    expect(out.key1Late).toEqual({ engine: 1, rom: 0, match: false });
+    expect(out.heldLate).toEqual({ engine: 1, rom: 0, match: false });
+    expect(out.match).toBe(false);
   });
   it("adds no rows when the ROM drive pressed nothing", () => {
     const out = draftSummaryCompare(opt, { ...rom(), keys: undefined, keyLog: undefined, pageAtOpen: undefined, monAtOpen: undefined, slotBack: 2 }, { ...FRAMES, keys: undefined, slotBack: undefined });
