@@ -1,0 +1,502 @@
+{
+ "charge-plr": {
+  "route": "player release after a charge turn, no sun",
+  "window": [
+   980,
+   1210
+  ],
+  "headEnd": 1020,
+  "endWindow": [
+   1130,
+   1180
+  ],
+  "stepFrames": 2,
+  "before": [
+   {
+    "tag": "F1",
+    "whole": {
+     "frames": 116,
+     "differingFrames": 24,
+     "maxPx": 19497,
+     "sumPx": 447026
+    },
+    "head": {
+     "frames": 21,
+     "differingFrames": 5,
+     "maxPx": 17931,
+     "sumPx": 89382
+    },
+    "end": {
+     "frames": 26,
+     "differingFrames": 19,
+     "maxPx": 19497,
+     "sumPx": 357644
+    },
+    "other": {
+     "frames": 69,
+     "differingFrames": 0,
+     "maxPx": 0,
+     "sumPx": 0
+    }
+   },
+   {
+    "tag": "F2",
+    "whole": {
+     "frames": 115,
+     "differingFrames": 22,
+     "maxPx": 19497,
+     "sumPx": 411162
+    },
+    "head": {
+     "frames": 20,
+     "differingFrames": 4,
+     "maxPx": 17931,
+     "sumPx": 71451
+    },
+    "end": {
+     "frames": 25,
+     "differingFrames": 18,
+     "maxPx": 19497,
+     "sumPx": 339711
+    },
+    "other": {
+     "frames": 70,
+     "differingFrames": 0,
+     "maxPx": 0,
+     "sumPx": 0
+    }
+   }
+  ],
+  "after": [
+   {
+    "tag": "G1",
+    "whole": {
+     "frames": 116,
+     "differingFrames": 5,
+     "maxPx": 17931,
+     "sumPx": 89382
+    },
+    "head": {
+     "frames": 21,
+     "differingFrames": 5,
+     "maxPx": 17931,
+     "sumPx": 89382
+    },
+    "end": {
+     "frames": 26,
+     "differingFrames": 0,
+     "maxPx": 0,
+     "sumPx": 0
+    },
+    "other": {
+     "frames": 69,
+     "differingFrames": 0,
+     "maxPx": 0,
+     "sumPx": 0
+    }
+   },
+   {
+    "tag": "G2",
+    "whole": {
+     "frames": 115,
+     "differingFrames": 5,
+     "maxPx": 17931,
+     "sumPx": 71454
+    },
+    "head": {
+     "frames": 20,
+     "differingFrames": 4,
+     "maxPx": 17931,
+     "sumPx": 71451
+    },
+    "end": {
+     "frames": 25,
+     "differingFrames": 1,
+     "maxPx": 3,
+     "sumPx": 3
+    },
+    "other": {
+     "frames": 70,
+     "differingFrames": 0,
+     "maxPx": 0,
+     "sumPx": 0
+    }
+   }
+  ]
+ },
+ "charge-foe": {
+  "route": "foe release after a charge turn, no sun",
+  "window": [
+   1476,
+   1690
+  ],
+  "headEnd": 1516,
+  "endWindow": [
+   1614,
+   1664
+  ],
+  "stepFrames": 2,
+  "before": [
+   {
+    "tag": "F1",
+    "whole": {
+     "frames": 108,
+     "differingFrames": 19,
+     "maxPx": 19824,
+     "sumPx": 362160
+    },
+    "head": {
+     "frames": 21,
+     "differingFrames": 0,
+     "maxPx": 0,
+     "sumPx": 0
+    },
+    "end": {
+     "frames": 26,
+     "differingFrames": 19,
+     "maxPx": 19824,
+     "sumPx": 362160
+    },
+    "other": {
+     "frames": 61,
+     "differingFrames": 0,
+     "maxPx": 0,
+     "sumPx": 0
+    }
+   },
+   {
+    "tag": "F2",
+    "whole": {
+     "frames": 107,
+     "differingFrames": 18,
+     "maxPx": 19824,
+     "sumPx": 344137
+    },
+    "head": {
+     "frames": 20,
+     "differingFrames": 0,
+     "maxPx": 0,
+     "sumPx": 0
+    },
+    "end": {
+     "frames": 25,
+     "differingFrames": 18,
+     "maxPx": 19824,
+     "sumPx": 344137
+    },
+    "other": {
+     "frames": 62,
+     "differingFrames": 0,
+     "maxPx": 0,
+     "sumPx": 0
+    }
+   }
+  ],
+  "after": [
+   {
+    "tag": "G1",
+    "whole": {
+     "frames": 108,
+     "differingFrames": 0,
+     "maxPx": 0,
+     "sumPx": 0
+    },
+    "head": {
+     "frames": 21,
+     "differingFrames": 0,
+     "maxPx": 0,
+     "sumPx": 0
+    },
+    "end": {
+     "frames": 26,
+     "differingFrames": 0,
+     "maxPx": 0,
+     "sumPx": 0
+    },
+    "other": {
+     "frames": 61,
+     "differingFrames": 0,
+     "maxPx": 0,
+     "sumPx": 0
+    }
+   },
+   {
+    "tag": "G2",
+    "whole": {
+     "frames": 107,
+     "differingFrames": 0,
+     "maxPx": 0,
+     "sumPx": 0
+    },
+    "head": {
+     "frames": 20,
+     "differingFrames": 0,
+     "maxPx": 0,
+     "sumPx": 0
+    },
+    "end": {
+     "frames": 25,
+     "differingFrames": 0,
+     "maxPx": 0,
+     "sumPx": 0
+    },
+    "other": {
+     "frames": 62,
+     "differingFrames": 0,
+     "maxPx": 0,
+     "sumPx": 0
+    }
+   }
+  ]
+ },
+ "sun-plr": {
+  "route": "player one-turn release in sun",
+  "window": [
+   1364,
+   1580
+  ],
+  "headEnd": 1404,
+  "endWindow": [
+   1514,
+   1564
+  ],
+  "stepFrames": 2,
+  "before": [
+   {
+    "tag": "F1",
+    "whole": {
+     "frames": 109,
+     "differingFrames": 24,
+     "maxPx": 19497,
+     "sumPx": 447026
+    },
+    "head": {
+     "frames": 21,
+     "differingFrames": 5,
+     "maxPx": 17931,
+     "sumPx": 89382
+    },
+    "end": {
+     "frames": 26,
+     "differingFrames": 19,
+     "maxPx": 19497,
+     "sumPx": 357644
+    },
+    "other": {
+     "frames": 62,
+     "differingFrames": 0,
+     "maxPx": 0,
+     "sumPx": 0
+    }
+   },
+   {
+    "tag": "F2",
+    "whole": {
+     "frames": 108,
+     "differingFrames": 22,
+     "maxPx": 19497,
+     "sumPx": 411162
+    },
+    "head": {
+     "frames": 20,
+     "differingFrames": 4,
+     "maxPx": 17931,
+     "sumPx": 71451
+    },
+    "end": {
+     "frames": 25,
+     "differingFrames": 18,
+     "maxPx": 19497,
+     "sumPx": 339711
+    },
+    "other": {
+     "frames": 63,
+     "differingFrames": 0,
+     "maxPx": 0,
+     "sumPx": 0
+    }
+   }
+  ],
+  "after": [
+   {
+    "tag": "G1",
+    "whole": {
+     "frames": 109,
+     "differingFrames": 5,
+     "maxPx": 17931,
+     "sumPx": 89382
+    },
+    "head": {
+     "frames": 21,
+     "differingFrames": 5,
+     "maxPx": 17931,
+     "sumPx": 89382
+    },
+    "end": {
+     "frames": 26,
+     "differingFrames": 0,
+     "maxPx": 0,
+     "sumPx": 0
+    },
+    "other": {
+     "frames": 62,
+     "differingFrames": 0,
+     "maxPx": 0,
+     "sumPx": 0
+    }
+   },
+   {
+    "tag": "G2",
+    "whole": {
+     "frames": 108,
+     "differingFrames": 5,
+     "maxPx": 17931,
+     "sumPx": 71454
+    },
+    "head": {
+     "frames": 20,
+     "differingFrames": 4,
+     "maxPx": 17931,
+     "sumPx": 71451
+    },
+    "end": {
+     "frames": 25,
+     "differingFrames": 1,
+     "maxPx": 3,
+     "sumPx": 3
+    },
+    "other": {
+     "frames": 63,
+     "differingFrames": 0,
+     "maxPx": 0,
+     "sumPx": 0
+    }
+   }
+  ]
+ },
+ "sun-foe": {
+  "route": "foe one-turn release in sun (the player set it)",
+  "window": [
+   420,
+   640
+  ],
+  "headEnd": 460,
+  "endWindow": [
+   560,
+   610
+  ],
+  "stepFrames": 2,
+  "before": [
+   {
+    "tag": "F1",
+    "whole": {
+     "frames": 111,
+     "differingFrames": 18,
+     "maxPx": 19824,
+     "sumPx": 346993
+    },
+    "head": {
+     "frames": 21,
+     "differingFrames": 0,
+     "maxPx": 0,
+     "sumPx": 0
+    },
+    "end": {
+     "frames": 26,
+     "differingFrames": 18,
+     "maxPx": 19824,
+     "sumPx": 346993
+    },
+    "other": {
+     "frames": 64,
+     "differingFrames": 0,
+     "maxPx": 0,
+     "sumPx": 0
+    }
+   },
+   {
+    "tag": "F2",
+    "whole": {
+     "frames": 110,
+     "differingFrames": 19,
+     "maxPx": 19824,
+     "sumPx": 365430
+    },
+    "head": {
+     "frames": 20,
+     "differingFrames": 0,
+     "maxPx": 0,
+     "sumPx": 0
+    },
+    "end": {
+     "frames": 25,
+     "differingFrames": 19,
+     "maxPx": 19824,
+     "sumPx": 365430
+    },
+    "other": {
+     "frames": 65,
+     "differingFrames": 0,
+     "maxPx": 0,
+     "sumPx": 0
+    }
+   }
+  ],
+  "after": [
+   {
+    "tag": "G1",
+    "whole": {
+     "frames": 111,
+     "differingFrames": 1,
+     "maxPx": 12,
+     "sumPx": 12
+    },
+    "head": {
+     "frames": 21,
+     "differingFrames": 0,
+     "maxPx": 0,
+     "sumPx": 0
+    },
+    "end": {
+     "frames": 26,
+     "differingFrames": 1,
+     "maxPx": 12,
+     "sumPx": 12
+    },
+    "other": {
+     "frames": 64,
+     "differingFrames": 0,
+     "maxPx": 0,
+     "sumPx": 0
+    }
+   },
+   {
+    "tag": "G2",
+    "whole": {
+     "frames": 110,
+     "differingFrames": 2,
+     "maxPx": 10,
+     "sumPx": 12
+    },
+    "head": {
+     "frames": 20,
+     "differingFrames": 0,
+     "maxPx": 0,
+     "sumPx": 0
+    },
+    "end": {
+     "frames": 25,
+     "differingFrames": 2,
+     "maxPx": 10,
+     "sumPx": 12
+    },
+    "other": {
+     "frames": 65,
+     "differingFrames": 0,
+     "maxPx": 0,
+     "sumPx": 0
+    }
+   }
+  ]
+ }
+}
