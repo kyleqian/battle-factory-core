@@ -1821,7 +1821,7 @@ export function presentedMoveDurationOnSoundClock(state: BattleResolutionPresent
  */
 export function liveMoveSourceAge(
   state: BattleResolutionPresentationState,
-): Readonly<{ request: BattleMoveAnimationRequest; age: number; lastAge: number; attackerSpecies: number; attackerElevation: number; attackerHpQuarter: number; powderSnowLast: number | undefined; weatherBallBlend: number | undefined; weatherBallKind: string; picOffsetY: (battler: 0 | 1) => number; topY: (battler: 0 | 1) => number; singBodyRows: () => number | null; swapInRows: number }> | null {
+): Readonly<{ request: BattleMoveAnimationRequest; age: number; lastAge: number; presentedLastAge: number; attackerSpecies: number; attackerElevation: number; attackerHpQuarter: number; powderSnowLast: number | undefined; weatherBallBlend: number | undefined; weatherBallKind: string; picOffsetY: (battler: 0 | 1) => number; topY: (battler: 0 | 1) => number; singBodyRows: () => number | null; swapInRows: number }> | null {
   const segment = state.segments[state.segmentIndex];
   const command = segment?.commands[state.commandIndex];
   if (command === undefined || command.type !== "move-animation" || command.animation === undefined) return null;
@@ -1841,13 +1841,15 @@ export function liveMoveSourceAge(
   // aud260: the age of the command's last presenting row (the command completes when phaseElapsed + 1 >= its duration), for the sound-only tail past the window.
   const duration = battleResolutionCommandDuration(withoutBodyLead(command), field, liveMoveTimingBodyOf(state.liveMoveSpriteOrderInput), state.liveMoveBattlerX2Input);
   const lastAge = duration - 1 - seGate - pre - soundShift + (command.timing.soundAgeLeadFrames ?? 0);
+  // dgh3: a charge body's window's own last row on the same clock (the presented duration keeps the body lead the pre-lead `lastAge` drops): a tail row the window still reaches would sound twice.
+  const presentedLastAge = command.timing.chargeBodyPostTrim !== true ? lastAge : battleResolutionCommandDuration(command, field, liveMoveTimingBodyOf(state.liveMoveSpriteOrderInput), state.liveMoveBattlerX2Input) - 1 - seGate - pre - soundShift + (command.timing.soundAgeLeadFrames ?? 0);
   // snd3: Sing's geometry-derived ROM body (gAnimScriptActive rise .. first inactive row, liveSingBodyRows), read only by the quiet-BGM restore row.
   const request = command.animation;
   const singBodyRows = (): number | null => liveSingBodyRows(request, field);
   // jyx1: a subbed attacker's body starts after the SUBSTITUTE_TO_MON swap (liveSubstituteSwap.ts: script rows + one idle row); the script's SEs run on that later clock.
   const swapInRows = liveSubstituteSwapApplies(request, field) === true && !liveCastformFormDeclines(field)
     ? substituteSwapScriptRows(request.attacker === 0 ? "player" : "opponent") + 1 + (LIVE_MOVE_UNMEASURED_UNIVERSAL_ROW_IDS.has(request.moveId) ? 0 : SUBSTITUTE_SWAP_SOUND_EXTRA_ROWS) : 0;
-  return Object.freeze({ request, age, lastAge, ...moveSourceFieldInputs(request, field), singBodyRows, swapInRows });
+  return Object.freeze({ request, age, lastAge, presentedLastAge, ...moveSourceFieldInputs(request, field), singBodyRows, swapInRows });
 }
 
 /** The live battler geometry the sound timing table's variants read (picY / topY grids, elevation, Water Spout's HP quarter) and the attacker's species. */

@@ -13,10 +13,10 @@ describe("chg161 charge-turn empty box", () => {
     }
   });
 
-  it("Scene ON: the box carries the post-waitanimation rows; the charge glyph lands (Razor Wind exact after rzw1: the E - 2 pre-box pause)", () => {
+  it("Scene ON: the box is one row (dgh3: the post-waitanimation rows are the print's lead after the body); the charge glyph lands (Razor Wind exact after rzw1: the E - 2 pre-box pause)", () => {
     const residuals = CHG161_ARMS.map((arm) => {
       const production = chg161Production(arm.move, "on");
-      expect(production.boxFrames).toBe(8);
+      expect(production.boxFrames).toBe(1);
       return production.chargeGlyph! - chg161Rom(arm.scenario, "on").chargeGlyph;
     });
     // rzw1: Razor Wind +4 -> 0 (ROM off108-razor-wind-ply-primeape-snorlax: box 46 -> glyph row 57; the chargeTurnBoxLeadRows pause now covers the gap-print class too).

@@ -181,3 +181,44 @@ Tested commit `e21264c8a` (src fix `1d7625107`, src tree identical in `75c17b4aa
   `battleScene.ts` restored to the parent `f6d1d71df` (engine event / sound-row tests, not presentation); `rcp3TurnTrapSilentCheck`, `rcp6AsleepHeadFailureAnchor` and
   `rhp1RestPrints` failed inside their batches and pass in the combined re-run on both versions (batch-order flake).
 - `npm run test:gate`: 361 files / 2852 tests passed.
+
+# dgh3: a first-action charge turn's body starts on the ROM row (Scene ON, presentation only)
+
+## 16. The finding
+
+A Bounce / Fly / Dig charge turn that OPENS the resolution (the charger acts first) ran its body late in Scene ON: staged windows, 3 legal mons per side, battle-scene-on :8012, `tools/integration/dgh2/scan.sh` + `tools/integration/dgh3/charge.py` (first frame the text box region clears, first body motion in the attacker's sprite box after it):
+
+| lab | ROM clear / body | app before | app after (two fresh probes each) |
+|---|---|---|---|
+| `left-plr` (player Bounce, turn 2, 1540..1640) | 1578 / 1590 | 1570 / 1597 (59/101 frames matched) | 1578 / 1590 both (98/101) |
+| `fly-foe` (foe Fly, 40..160) | 59 / 64 | 54 / 71 (72/121) | 59 / 64 both (113/121) |
+
+The 3 unmatched frames of `left-plr` (1542 / 1551 / 1560) and the `fly-foe` ones are item 4's menu-bounce phase (below), not the body.
+
+## 17. Cause
+
+ROM `BattleScriptFirstChargingTurn` (the EMPTYSTRING3 box that clears the Fight menu, `attackanimation` one row later, `gAnimScriptActive` rising at rel 4, `waitanimation`, then the charge print): the menu stays drawn until the box, the body starts 5..12 rows after the clear. chb2 presented the E - 2 pre-box rows as a blank pause command (menu cleared too early, 8 / 7 rows before the ROM) and held the 8-row box before the body, so the body began 7 rows late and the clear 5..8 early.
+
+## 18. Fix (`battleResolutionPresentation.ts`)
+
+- `firstActionChargeMenuHoldRows`: the pre-box rows of a charge turn that opens the resolution (segment 0 only) are the confirm handoff's hold (`advanceBattleResolutionConfirmHandoff`, stage action-dispatch), so the menu stays drawn; no pause command (`chargeBoxShortened`, `chargePauseInHandoff`).
+- The box is 1 row (`chargeBoxShortTiming`) and the charge print carries the other 7 as `leadFrames`, so the print's first glyph, the foe's used glyph and the total turn length are unchanged (chg161 anchors: Dig / Razor Wind / Solar Beam residual 0 / 0 against the off108 ROM receipts). `soundAgeLeadFrames` is compensated by the rows the box moved (`chargeBoxLeadSoundLead`), so the body's sound rows keep their frames.
+- Locked-action continuations (segmentIndex > 0) keep the pause: the first version read `state.segments[0]` for every handoff and added 7 rows to the turn after a charge turn (caught by the 0..199 census: 5 seeds' sound +7 / +8).
+- `liveMoveSourceAge.presentedLastAge` + `moveAnimSounds.ts`: a charge body (`chargeBodyPostTrim`) now reaches script row 0 inside its window (Razor Wind: lead 14 -> 7), which turned on the aud260 tail scheduler; the tail threshold was the pre-lead window, so SE 133 sounded twice (`aud261MoveAnimSounds` Razor Wind). The threshold is the presented window for charge bodies only; other bodies keep the parent's tail (they already double some pan updates: 12 census seeds would have lost a duplicate pan row, left alone).
+- Tools: `tools/integration/dgh3/{motion.py,charge.py,receipts.py,scan.sh,mklabs.py,rows.ts}`, labs `tools/battle-lab/dgh3-imm-eq-foe-{on,off}.json`.
+
+## 19. Strike (release) body and the other items
+
+- Release body: the foe Fly strike starts at frame 907 against the ROM's 908 (the lab-global 1-row offset of the dgh1 / dgh2 windows); unchanged.
+- Foe digger's shadow return on its strike (item 2): residual, class **other**. ROM shadow reappears at 904 and the body at 908; ours 906 / 907. The un-hide runs at the body command's row 0 while the ROM un-hides ~4 rows before the body. Fixing it needs the digger drawn before the body command exists as a row (renderer-level, not a timing constant).
+- Immune "It doesn't affect" chain (item 3): residual, class **other**. Dig strike on an immune target: text clear -2 rows, menu -3; the Earthquake control (`dgh3-imm-eq-foe`): text clear +5, menu +1. The signs differ, so it is not one hold constant. The ITDOESNTAFFECT print is 90 rows (hold 66), then a 5-row box.
+- Player menu bounce phase (item 4): residual, **D4**-like phase: ours bounce step events are offset ~8 rows from the oracle's (period 9) on the first menu after battle start; 538 px at fly-foe 40..47 and left-plr 1542 / 1551 / 1560. Not changed.
+
+## 20. Tier-1 and gates
+
+`tests/dgh3FirstActionChargeBody.test.ts` reads `tools/integration/fixtures/dgh3/receipts.json` (two fresh after-probes per lab; before from the parent) and pins the production box (1 row), the print's glyph rows against the off108 ROM, and the handoff hold rows (Dig 8, Razor Wind 4, Solar Beam 7; a continuation segment gets none): 3 of its 5 tests fail on the parent's `battleResolutionPresentation.ts`.
+Parent `a72fd347f`. Final code `12cd4e2de`.
+
+- Census seeds 0..199 Scene ON, parent vs `12cd4e2de`: flat events identical 200/200, segmentation identical 200/200, type-sequence changes 32 (the removed pause command), sound 0 changed seeds. No sound rule moved, so score9 was not run.
+- `npm run typecheck`: clean. `npm run test:gate`: 361 files / 2852 tests passed. dgh1, dgh2, liveFlyBounce, trn181ActionTransitionOn, chg161, tbd3, rcp12a, aud261 green.
+- Importers on `battleResolutionPresentation.ts`, `battleResolutionPresentationRender.ts`, `moveAnimSounds.ts`, `chg161Anchors.ts`: 997 files in 40 batches, 0 failed (the first run, before the tail fix, failed `aud261MoveAnimSounds` Razor Wind: SE 133 twice).

@@ -60,18 +60,18 @@ export function chg161Production(move: number, scene: "on" | "off") {
   let printed = 0;
   const cut = (b.events as readonly any[]).findIndex((event) => event.payload.kind === "message" && ++printed === 4);
   const events = cut < 0 ? b.events : b.events.slice(0, cut);
-  const commands = projectBattleResolutionCommands(events as never, beforeRules, b.state.rules.rulesContext, field, null);
+  const commands = projectBattleResolutionCommands(events as never, beforeRules, b.state.rules.rulesContext, field, null, null, 0, true, true);
   let t = 0;
   const rows = commands.map((command) => {
     const start = t;
     const frames = battleResolutionCommandDuration(command, field);
     t += frames;
-    return { type: command.type, start, frames, text: command.type === "message" ? (command as any).lines.join("\\n") : (command as any).animation ?? "" };
+    return { type: command.type, start, frames, lead: command.type === "message" ? ((command as any).leadFrames ?? 0) : 0, text: command.type === "message" ? (command as any).lines.join("\\n") : (command as any).animation ?? "" };
   });
   const box = Math.max(0, rows.findIndex((row) => row.type === "message" && row.text === ""));
   const rel = rows.slice(box).map((row) => ({ ...row, start: row.start - rows[box]!.start }));
   const messages = rel.filter((row) => row.type === "message");
-  return { rows: rel, boxFrames: rel[0]!.frames, chargeGlyph: messages[1]?.start ?? null, foeUsedGlyph: messages[2]?.start ?? null };
+  return { events, beforeRules, rows: rel, boxFrames: rel[0]!.frames, chargeGlyph: messages[1] === undefined ? null : messages[1].start + messages[1].lead, foeUsedGlyph: messages[2] === undefined ? null : messages[2].start + messages[2].lead };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
