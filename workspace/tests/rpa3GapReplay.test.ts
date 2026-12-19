@@ -19,6 +19,7 @@ describe("rpa3 dwell parsing", () => {
     expect(parseDwell("8@2:goon")).toEqual({ k: 8, battle: 2, screen: "goon" });
     expect(parseDwell("0@0:postwin")).toEqual({ k: 0, battle: 0, screen: "postwin" });
     expect(parseDwell("17@5:room")).toEqual({ k: 17, battle: 5, screen: "room" });
+    expect(parseDwell("200@1:intro")).toEqual({ k: 200, battle: 1, screen: "intro" });
   });
   it("refuses anything else", () => {
     for (const bad of ["", "8", "8@2", "8@2:menu", "-1@0:goon", "a@0:goon", "8@x:goon", "8@2:goon:x"]) expect(() => parseDwell(bad)).toThrow(/dwell/);
@@ -84,7 +85,7 @@ describe("rpa3 plumbing is opt-in", () => {
     expect(sh).toContain('$([ "${REPLAY_GAP:-0}" = 1 ] && echo --gap 1) ${REPLAY_DWELL:+--dwell "$REPLAY_DWELL"}');
   });
   it("the driver records and holds presses only when asked, and the dwell screens are the parser's", () => {
-    expect(py).toContain('DWELL_SCREENS = ("goon", "postwin", "room")');
+    expect(py).toContain('DWELL_SCREENS = ("goon", "postwin", "room", "intro")');
     expect(py).toContain("gap_rec = dwell_rec = None");
     expect(py).toContain('gap = opt("--gap") == "1" or dwell is not None');
     expect(py).toContain("if gap_rec is not None and buttons:");

@@ -26,7 +26,7 @@
 #     early (0..60): first A, B at the menu's first input, and the hold starts that many advances after the B (the mon pic still closing); -dholdR-DIR-FRAMES[-EARLY].
 #   REPLAY_SYMBOLS=1|2: the player holds the silver (and gold) Factory symbol; the ID gets -gold / -sym2. REPLAY_HEARD=S,G: the heard-speech bits; -hS-G.
 #   REPLAY_MOVESWITCH=N:a:b[,N:a:b]: in battle N (0-based over the run) swap move slots a and b with SELECT at the first fight menu, then pick the policy's move where it landed; -mswN-a-b.
-#   REPLAY_GAP=1: record each between-battle gap (ROM frames and LCG steps from the inBattle clear to the trainer roll, events, presses); -gap. REPLAY_DWELL=K@N:goon|postwin|room: hold the presses K frames on that screen after battle N; -dwK@N-screen.
+#   REPLAY_GAP=1: record each between-battle gap (ROM frames and LCG steps from the inBattle clear to the trainer roll, events, presses); -gap. REPLAY_DWELL=K@N:goon|postwin|room|intro: hold the presses K frames on that screen after battle N (intro, rpa3d: from the battle room's first frame, the walk-in and the intro text); -dwK@N-screen. With either, the gap also records the battle start (rpa3d: the enemy personalities, the transition, gRngValue at inBattle).
 # Writes OUTDIR/ID.cmp.json (ID = SEED-POLICY-SWAP[-cC][-on]), keeps OUTDIR/ID.drive.json and OUTDIR/ID.d/ (setups, engine.json), appends "ID rc=N" to done.txt.
 # rc: 11 request, 14 ROM round drive, 16 compare.
 set -uo pipefail

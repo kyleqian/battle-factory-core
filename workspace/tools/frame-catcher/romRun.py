@@ -538,6 +538,7 @@ def run(engine_dir, out_dir, profile, max_frames):
     roll = None  # {battle, value, start}: gRngValue is held at `value` from the GO ON answer until the ROM rolls the trainer
     cap = max_frames if max_frames else int(eng["frames"] * 1.6) + 6000
     watch = [] if os.environ.get("CATCHER_WATCH") == "1" else None
+    rng2 = [] if os.environ.get("CATCHER_RNG2") == "1" else None  # rpa3d: [frame, gRng2Value] after every frame (rom/rng2.json), the presentation draws' words
     watch_last = None
     t0 = time.time()
     m = rom.menu()
@@ -594,6 +595,8 @@ def run(engine_dir, out_dir, profile, max_frames):
         new = sound.advance(buttons, restep_with=traps)
         store.add(o.screen_rgb())
         f = o.frame
+        if rng2 is not None:
+            rng2.append([f, rom.u32(s["gRng2Value"])])
         if watch is not None:
             # hit1: CATCHER_WATCH=1 logs, on each change, gAnimScriptActive, gAnimVisualTaskCount, the SE1 / SE2 player status (IsSEPlaying,
             # sound.c:606-613) and gBattlescriptCurrInstr after the frame (rom/watch.json: [frame, active, visual tasks, SE1, SE2, instr]);
@@ -727,6 +730,8 @@ def run(engine_dir, out_dir, profile, max_frames):
     (out / "timeline.json").write_text(json.dumps(result))
     if watch is not None:
         (out / "watch.json").write_text(json.dumps(watch))
+    if rng2 is not None:
+        (out / "rng2.json").write_text(json.dumps(rng2))
     print(f"rom: {o.frame} frames, {len(store.index)} distinct pictures, {len(sounds)} sound events, anchors {driver.ai}/{len(plan.anchors)}, "
           f"stop {driver.stop_reason}, {result['seconds']} s", flush=True)
     return result

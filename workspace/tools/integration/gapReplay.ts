@@ -4,7 +4,7 @@
 // one VBlank Random() draw on both sides, so equal event frames mean equal LCG steps; the rows also compare the steps themselves.
 // Pure (no oracle, no engine): parsing, the ROM record's normalisation, the rows.
 
-export const DWELL_SCREENS = ["goon", "postwin", "room"] as const;
+export const DWELL_SCREENS = ["goon", "postwin", "room", "intro"] as const; // intro (rpa3d): from the battle room's first frame
 export type DwellScreen = (typeof DWELL_SCREENS)[number];
 export interface Dwell {
   k: number;
@@ -14,8 +14,8 @@ export interface Dwell {
 
 /** `K@N:screen` (the REPLAY_DWELL / --dwell value): hold the presses K frames on `screen` after battle N (0-based over the run). */
 export function parseDwell(value: string): Dwell {
-  const m = /^(\d+)@(\d+):(goon|postwin|room)$/.exec(value);
-  if (!m) throw new Error(`dwell must be K@N:goon|postwin|room, got "${value}"`);
+  const m = /^(\d+)@(\d+):(goon|postwin|room|intro)$/.exec(value);
+  if (!m) throw new Error(`dwell must be K@N:goon|postwin|room|intro, got "${value}"`);
   return { k: Number(m[1]), battle: Number(m[2]), screen: m[3] as DwellScreen };
 }
 
