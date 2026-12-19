@@ -32,12 +32,13 @@ for line in (d / "done.txt").read_text().splitlines():
         bs = c["battles"]
         row.update({"match": c["match"], "matchExceptKnown": c.get("matchExceptKnown", c["match"]), "battles": len(bs), "romError": c.get("romError"), "roundError": c.get("roundError"),
                     "knownDifferences": sum(1 for b in bs if b.get("knownDifference")),
+                    "knownDraftSummary": sum(1 for b in bs if b.get("knownDraftSummary")),
                     "end": end_of(d, rid, dr, bs),
                     "swaps": sum(1 for b in bs if (b.get("swapAfter") or {}).get("type") == "accept")})
-        first = next((b for b in bs if not b["match"]), None)
+        first = next((b for b in bs if not b.get("matchExceptKnown", b["match"])), None)
         if first is not None:
             kind = ("start" if first["startDiffs"] else "trainer-roll" if first["battleIndex"] > 0 and not (first["selection"] or {}).get("matched")
-                    else "engine-error" if first["engineError"] else "turns")
+                    else "engine-error" if first["engineError"] else "draft-summary" if (first.get("draftSummary") or {}).get("match") is False and first["turns"]["divergence"] is None else "turns")
             row["first"] = {"battle": first["battleIndex"], "kind": kind, "startDiffs": first["startDiffs"][:6], "selection": first["selection"],
                             "turns": first["turns"], "engineError": first["engineError"]}
     rows.append(row)
@@ -47,6 +48,8 @@ print(f"match {sum(1 for r in rows if r.get('match'))}; battles driven {sum(r.ge
 print(f"rounds with a swap {sum(1 for r in rows if r.get('swaps'))}; swaps {sum(r.get('swaps', 0) for r in rows)}")
 print(f"match except the first-trainer order of a chained round (finding 47, fixed by fop1; none expected): {sum(1 for r in rows if r.get('matchExceptKnown'))}; "
       f"battles with it: {sum(r.get('knownDifferences', 0) for r in rows)}")
+if any(r.get("knownDraftSummary") for r in rows):
+    print(f"rental SUMMARY views that are the known ROM lag frame (B to menu 56 against 57, one fewer draw at rents 0; round-replay.md rsd1): {sum(r.get('knownDraftSummary', 0) for r in rows)}")
 for r in rows:
     if not r.get("matchExceptKnown"):
         print(json.dumps({k: r.get(k) for k in ("id", "rc", "battles", "end", "romError", "roundError", "first")})[:900])
