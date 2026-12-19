@@ -51,7 +51,7 @@ export function measureEngineGap(session: FactorySession, presses: Press[]): Gap
     const pending = st.factoryRoundBattleOrchestrator?.pendingNextOpponent;
     if (events.roll === null && pending != null) {
       events.roll = t;
-      selectionStart = (pending.generation.drawLedger as { phase: string; rngBefore: number }[]).find((e) => e.phase === "trainer-selection")?.rngBefore ?? null;
+      selectionStart = (pending.generation.drawLedger as unknown as { phase: string; rngBefore: number }[]).find((e) => e.phase === "trainer-selection")?.rngBefore ?? null;
     }
     if (events.prompt === null && st.postwin?.dialoguePage === 4) events.prompt = t;
     if (events.swapScreen === null && st.factorySwap) events.swapScreen = t;
