@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { FactorySession } from "../../src/factorySession.ts";
 import type { GbaButton } from "../../src/input.ts";
 import { ActionLog, RandomPlayer, Rng } from "../soak/randomRoundSoakDriver.ts";
-import { compareGap, lcgDistance, lcgSignedDistance, normalizeRomGap, EVENTS, type GapSide, type Press } from "./gapReplay.ts";
+import { compareGap, gapVerdict, lcgDistance, lcgSignedDistance, normalizeRomGap, EVENTS, type GapSide, type Press } from "./gapReplay.ts";
 
 const mix = (v: number) => {
   let x = Math.imul(v ^ (v >>> 16), 0x45d9f3b) >>> 0;
@@ -79,10 +79,17 @@ function main() {
     const gapRec = b.between?.gap;
     const rom = gapRec ? normalizeRomGap(gapRec) : null;
     if (!rom) continue;
+    if (b.battleIndex % 7 === 5) {
+      // the gap before the Factory Head has no GO ON roll (AskReadyForHead -> AskSwapBeforeHead, fix 45): another flow, not compared here
+      console.log(`battle ${b.battleIndex}: SKIP the gap before the Factory Head (no trainer roll; the head's party is built at the swap's resolution)`);
+      continue;
+    }
     const engine = measureEngineGap(sessionAtAnchor(refSeed, scene, 0), rom.presses);
     const rows = compareGap(rom, engine);
-    out.push({ battle: b.battleIndex, rom, engine, rows });
-    console.log(`battle ${b.battleIndex}: ${rows.map((r) => `${r.row}=${r.rom}/${r.engine}${r.verdict === "MATCH" ? "" : "!"}`).join(" ")}`);
+    const gapOk = gapVerdict(rows, false);
+    const dwell = b.between?.dwell ? ` dwell=${b.between.dwell.k}:${b.between.dwell.screen}` : "";
+    out.push({ battle: b.battleIndex, verdict: gapOk, rom, engine, rows });
+    console.log(`battle ${b.battleIndex}: ${gapOk}${dwell} ${rows.map((r) => `${r.row}=${r.rom}/${r.engine}${r.verdict === "MATCH" ? "" : "!"}`).join(" ")}`);
   }
   if (opt("--out")) writeFileSync(opt("--out")!, JSON.stringify(out));
 }

@@ -871,7 +871,7 @@ def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, dra
             if dwell_rec is not None and dwell_rec["end"] is None:
                 screen = dwell_rec["screen"]
                 if dwell_rec["start"] is None:
-                    if screen == "postwin" and not multichoice_now:
+                    if screen == "postwin" and not multichoice_now and gap_rec is not None and gap_rec["anchor"] is not None:
                         dwell_rec["start"] = frames
                     elif screen == "goon" and multichoice_now:
                         dwell_rec["start"] = frames
