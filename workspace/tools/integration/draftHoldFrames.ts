@@ -67,7 +67,7 @@ function rentFirst(st: EngineState, rents: number): EngineState {
 }
 
 /** `rentalSetIds`: the ROM's six rental set ids; the engine's anchor draft takes their species and categories (a cursor move's cost depends on them), its other rental data stay the anchor's. */
-export function measureEngineDraftHold(option: Pick<DraftHoldOption, "dir" | "frames" | "early"> & { rents?: number }, rentalSetIds?: readonly number[]): EngineDraftHold {
+export function measureEngineDraftHold(option: Pick<DraftHoldOption, "dir" | "frames" | "early"> & { rents?: number }, rentalSetIds?: readonly number[], rngAtHold?: number, romBalls?: readonly (readonly number[])[]): EngineDraftHold {
   let cur = createInitialState();
   if (rentalSetIds !== undefined && rentalSetIds.length >= 6) cur = { ...cur, draftScreen: { ...cur.draftScreen, slots: slotsOfSetIds(rentalSetIds) } };
   // the first advance count at which the draft takes a cursor key (the ROM's first frame with the choose task in its input state)
@@ -87,6 +87,14 @@ export function measureEngineDraftHold(option: Pick<DraftHoldOption, "dir" | "fr
     readyAfterB = firstTaken(b, "RIGHT");
     cur = b;
     for (let k = 0; k < option.early; k += 1) cur = press(cur);
+  }
+  // the ROM's stream at the hold's start: a rented ball's first roll (two ticks after its rental) and the rolls of the hold succeed or fail by gRngValue, and the engine's anchor stream is another one:
+  // each rented ball's rest (SpriteCB_Pokeball's data[0] = 32 after a successful roll, held while its first cycle runs) is the ROM's, and so is the stream
+  if (rngAtHold !== undefined) cur = { ...cur, rngValue: rngAtHold >>> 0 };
+  if (romBalls !== undefined) {
+    const ballAnims = cur.draftScreen.ballAnims.slice();
+    for (const [slot, data0] of romBalls) if (ballAnims[slot!] && ballAnims[slot!]!.phase === "moving") ballAnims[slot!] = { ...ballAnims[slot!]!, pendingRest: data0! > 0 ? 32 : 0 };
+    cur = { ...cur, draftScreen: { ...cur.draftScreen, ballAnims } };
   }
   const cursorStart = cur.draftScreen.cursorPos, rng0 = cur.rngValue;
   const changes: [number, number][] = [];

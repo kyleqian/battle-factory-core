@@ -70,6 +70,20 @@ export function romRolls(rom: any, limit = 64): [number, number][] | null {
   return out;
 }
 
+/** The engine's rolls moved by the shift of the lag frames the two place differently: an interval's lag frame is the advance after its landing, and the interval's extra (or missing) frame, which the next change shows, moves the ball's frozen frame, and so each later roll, by as much. */
+export function shiftRolls(rolls: [number, number][], engine: [number, number][], rom: [number, number][], advances = Infinity): [number, number][] {
+  const n = Math.min(engine.length, rom.length);
+  const delta: number[] = [];
+  for (let k = 0; k < n; k += 1) delta.push((rom[k]![0] - (k > 0 ? rom[k - 1]![0] : 0)) - (engine[k]![0] - (k > 0 ? engine[k - 1]![0] : 0)));
+  return rolls.map(([a, d]): [number, number] => {
+    let landed = 0;
+    while (landed < engine.length && engine[landed]![0] <= a - 1) landed += 1;
+    let shift = 0;
+    for (let k = 0; k <= landed && k < n; k += 1) shift += delta[k]!;
+    return [a + shift, d];
+  }).filter(([a]) => a <= advances);
+}
+
 const row = (engine: unknown, rom: unknown) => ({ engine, rom, match: JSON.stringify(engine) === JSON.stringify(rom) });
 const diff = (a: number | undefined, b: number | undefined) => (a === undefined || b === undefined ? null : a - b);
 
@@ -98,9 +112,13 @@ export function draftHoldCompare(option: DraftHoldOption, rom: any, frames: Engi
   }
   const match = Object.values(rows).every((x) => x.match);
   let knownDifference: string | null = null;
-  if (!match && frames !== null && !rows.changes.match && Array.isArray(rom.changes) && rows.draws.match) {
+  if (!match && frames !== null && !rows.changes.match && Array.isArray(rom.changes)) {
     const cls = holdLagClass(frames.changes, rom.changes, frames.phaseSlots, frames.lagSlots, option.frames, option.dir === "LEFT" ? "LEFT" : "RIGHT");
-    const others = Object.entries(rows).every(([k, x]) => x.match || k === "changes" || k === "cursorEnd");
+    // rolls the shift moves past the ROM's last advance are not in its draws
+    const shifted = rows.rolls === undefined ? null : shiftRolls(frames.rolls, frames.changes, rom.changes, Array.isArray(rom.trace) ? rom.trace.length : Infinity);
+    const rollsShifted = shifted === null || JSON.stringify(shifted) === JSON.stringify(rows.rolls.rom);
+    const drawsOk = rows.draws.match || (shifted !== null && frames.draws !== null && frames.draws - (frames.rolls.length - shifted.length) === rom.draws);
+    const others = rollsShifted && drawsOk && Object.entries(rows).every(([k, x]) => x.match || k === "changes" || k === "cursorEnd" || k === "rolls" || k === "draws");
     const endOk = rows.cursorEnd.match || rows.cursorEnd.rom === (rom.changes.length > 0 ? rom.changes[rom.changes.length - 1][1] : frames.cursorStart);
     if (cls.accepted && others && endOk) knownDifference = "rom-key-lag-frame-phase";
   }

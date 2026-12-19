@@ -440,7 +440,7 @@ class DraftHoldScript:
         self.rom, self.round, self.dir, self.hold, self.early, self.rents = rom, round_number, direction, frames, early, rents
         self.phase, self.ev, self.cursors, self._delay = "pending", {}, [], 0
         # rpa1b: `rents` rentals first (exact presses, each when the real input state holds, >= 8 advances apart): rent slot 0, then RIGHT and rent slot 1; then the hold
-        self.rent_steps = [s for k in range(rents) for s in (("move",) if k else ()) + (("open",), ("rent", k + 1))]
+        self.rent_steps = [s for k in range(rents) for s in ((("move",),) if k else ()) + (("open",), ("rent", k + 1))]
         self.ri, self.last_press, self.move_from, self.trace, self._trace_prev = 0, None, None, [], None
 
     def _takes_right(self, ptr):
@@ -476,7 +476,7 @@ class DraftHoldScript:
             return []
         kind = self.rent_steps[self.ri]
         if frames - self.ev["startFrame"] > 3000:
-            raise RoundError("the rental screen's rentals did not finish for the hold view")
+            raise RoundError(f"the rental screen's rentals did not finish for the hold view (step {kind}, cursor {rom.u8(ptr + SELECT_CURSOR)}, selected {self._selected(ptr)}, choose {choose_ready}, menu {menu_ready}, menuCursor {rom.u8(ptr + SELECT_MENU_CURSOR)})")
         if kind[0] == "rent":
             if not menu_ready:
                 return []
