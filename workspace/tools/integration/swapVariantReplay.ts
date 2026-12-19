@@ -15,11 +15,15 @@ export interface SwapVariantSpec {
   hold: number;
   /** idle advances at the own list's input before the hold starts */
   delay: number;
+  /** the held button when it is UP (absent = DOWN) */
+  key?: "UP";
 }
 
-/** `N:variant[:hold[:frames[:delay]]]` (the REPLAY_SWAP_VARIANT / --swap-variant value), as romSwapVariant.parse_swap_variant. */
+/** `N:variant[:hold[:frames[:delay[:up]]]]` (the REPLAY_SWAP_VARIANT / --swap-variant value), as romSwapVariant.parse_swap_variant. */
 export function parseSwapVariant(text: string): SwapVariantSpec {
-  const parts = text.split(":");
+  let parts = text.split(":");
+  const up = parts.length === 6 && parts[5] === "up";
+  if (up) parts = parts.slice(0, 5);
   if (parts.length < 2 || parts.length > 5 || !/^\d+$/.test(parts[0]!) || !(SWAP_VARIANTS as readonly string[]).includes(parts[1]!)) {
     throw new Error(`swap variant must be N:${SWAP_VARIANTS.join("|")}[:hold[:frames]], got "${text}"`);
   }
@@ -28,7 +32,7 @@ export function parseSwapVariant(text: string): SwapVariantSpec {
     if (parts[1] !== "updown" || parts[2] !== "hold" || (parts.length >= 4 && !/^\d+$/.test(parts[3]!)) || (parts.length === 5 && !/^\d+$/.test(parts[4]!))) throw new Error(`only updown takes :hold[:frames[:delay]], got "${text}"`);
     hold = parts.length >= 4 ? Number(parts[3]) : HOLD_DEFAULT;
   }
-  return { battle: Number(parts[0]), variant: parts[1] as SwapVariantName, hold, delay: parts.length === 5 ? Number(parts[4]) : 0 };
+  return { battle: Number(parts[0]), variant: parts[1] as SwapVariantName, hold, delay: parts.length === 5 ? Number(parts[4]) : 0, ...(up ? { key: "UP" as const } : {}) };
 }
 
 export type Kind = "picker-own" | "picker-enemy" | "menu" | "yesno-accept" | "yesno-quit" | "yesno-other" | "cant" | "exit" | "transition";
@@ -135,10 +139,11 @@ const valueAt = (rows: Row[], t: number, col: number): number | null => {
 };
 /** The held DOWN of `updown:hold` off one side's rows: the cursor's changes while the key is down, and its place one advance after the last held advance. */
 export function holdRecord(rows: Row[]): HoldRecord | null {
-  const first = rows.findIndex((r) => r[1] === "picker-own" && r[2] === 1 && r[8].length === 1 && r[8][0] === "DOWN");
+  const first = rows.findIndex((r) => r[1] === "picker-own" && r[2] === 1 && r[8].length === 1 && (r[8][0] === "DOWN" || r[8][0] === "UP"));
   if (first < 0) return null;
+  const key = rows[first]![8][0];
   let last = first;
-  while (rows[last + 1] && rows[last + 1]![8].length === 1 && rows[last + 1]![8][0] === "DOWN" && rows[last + 1]![0] === rows[last]![0] + 1) last += 1;
+  while (rows[last + 1] && rows[last + 1]![8].length === 1 && rows[last + 1]![8][0] === key && rows[last + 1]![0] === rows[last]![0] + 1) last += 1;
   const t0 = rows[first]![0];
   const tEnd = rows[last]![0] + 1;
   const changes: number[] = [];

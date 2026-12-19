@@ -1210,7 +1210,7 @@ def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, dra
     if draft_menu is not None:
         progress["draftMenu"] = draft_menu.record()
     if swap_variant is not None:
-        progress["swapVariant"] = {"variant": swap_variant.variant, "hold": swap_variant.hold, "delay": swap_variant.delay, "events": swap_variant.events, "done": swap_variant.done(), **swap_log.record(),
+        progress["swapVariant"] = {"variant": swap_variant.variant, "hold": swap_variant.hold, "delay": swap_variant.delay, **({"key": swap_variant.key} if swap_variant.key != "DOWN" else {}), "events": swap_variant.events, "done": swap_variant.done(), **swap_log.record(),
                                    "exit": exit_seen, "enemyMonId": swap_log.enemy_mon}
     if goon_rec is not None:
         goon_rec.pop("ranges")

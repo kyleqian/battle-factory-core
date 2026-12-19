@@ -92,8 +92,8 @@ describe("rpa4 the engine's swap screen against the frames the ROM showed", () =
   it("updown: every press moves the cursor on the next advance (ROM 1, 1, 1, 1)", () => {
     expect(got(frames("updown"), "updown")).toEqual([["UP", 1, 1], ["UP", 1, 1], ["DOWN", 1, 1], ["DOWN", 1, 1]]);
   }, 120_000);
-  it("a held DOWN: the cursor moves at 1, 41, then every 5 (the ROM's run when no lag frame lands, see the docs)", () => {
+  it("a held DOWN: the cursor moves at 1, 41, then every 5 after a cheap landing and every 6 after a costly one (the reference game's own ball 0 is MURKROW, 90 px: costly; rpa4bSwapLagFrame pins the ROM's own balls)", () => {
     const h = holdRecord(frames("updown", 60));
-    expect(h).toEqual({ changes: [1, 41, 46, 51, 56], pressed: 60, cursorAfter: 3, draws: 60 });
+    expect(h).toEqual({ changes: [1, 41, 47, 52, 58], pressed: 60, cursorAfter: 3, draws: 60 });
   }, 120_000);
 });

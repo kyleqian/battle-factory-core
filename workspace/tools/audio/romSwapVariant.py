@@ -6,9 +6,11 @@ played on top of the swap policy's own decision (the policy goes on once the var
   no-quit     on the own list: B ("Quit swapping?", Swap_AskQuitSwapping), DOWN, A on NO (Swap_HandleQuitSwappingResponse) -> back to the own list.
   rechoose    on the own list, slot 0: A (the option popup), DOWN twice to RECHOOSE, A (Swap_RunMenuOptionFunc) -> back to the own list.
   menu-b      on the own list, slot 0: A (the option popup), B (Swap_Task_HandleMenu's B branch) -> back to the own list.
-  updown      on the own list: UP, UP, DOWN, DOWN (Swap_UpdateActionCursorPosition: the balls and CANCEL); `:hold[:F[:D]]`: DOWN held F advances (default 80, JOY_REPEAT 40 then 5) instead, after D idle advances at input.
+  updown      on the own list: UP, UP, DOWN, DOWN (Swap_UpdateActionCursorPosition: the balls and CANCEL); `:hold[:F[:D[:up]]]`: DOWN (UP with the last token `up`) held F advances (default 80, JOY_REPEAT 40 then 5) instead, after D idle advances at input.
 `SwapLog` records the screen as rows [t, kind, ready, cursor, menuCursor, yesNoCursor, inEnemy, draws, buttons] (t = advances since Swap_CB2 first ran, draws = LCG steps since then),
 a row for every change of the first six state fields, for every advance that carries a button and for the advance after one. tools/integration/swapVariantReplay.ts compares it with the engine's own screen."""
+
+import os
 
 SWAP_VARIANTS = ("no-accept", "no-quit", "rechoose", "menu-b", "updown")
 HOLD_DEFAULT = 80
@@ -17,8 +19,11 @@ SWAP_MON_PIC_ANIMATING = 44  # sFactorySwapScreen->monPicAnimating (struct Facto
 
 
 def parse_swap_variant(text):
-    """`N:variant[:hold[:frames[:delay]]]` -> (N, variant, hold frames or 0, delay). Raises ValueError on a malformed value."""
+    """`N:variant[:hold[:frames[:delay[:up]]]]` -> (N, variant, hold frames or 0, delay, key). `key` is the held button, DOWN unless the last token is `up`. Raises ValueError on a malformed value."""
     parts = text.split(":")
+    key = "DOWN"
+    if len(parts) == 6 and parts[5] == "up":
+        key, parts = "UP", parts[:5]
     if len(parts) < 2 or len(parts) > 5 or not parts[0].isdigit() or parts[1] not in SWAP_VARIANTS:
         raise ValueError(f"--swap-variant N:{'|'.join(SWAP_VARIANTS)}[:hold[:frames]], got {text}")
     hold = 0
@@ -27,26 +32,30 @@ def parse_swap_variant(text):
             raise ValueError(f"--swap-variant: only updown takes :hold[:frames[:delay]], got {text}")
         hold = int(parts[3]) if len(parts) >= 4 else HOLD_DEFAULT
     delay = int(parts[4]) if len(parts) == 5 else 0
-    return int(parts[0]), parts[1], hold, delay
+    return int(parts[0]), parts[1], hold, delay, key
 
 
 def parse_swap_variants(text):
     """`N:variant[:hold[:frames]][,N:variant...]` -> {N: (variant, hold)}: several views in one run, at different battles."""
     out = {}
     for item in text.split(","):
-        n, variant, hold, delay = parse_swap_variant(item)
+        n, variant, hold, delay, key = parse_swap_variant(item)
         if n in out:
             raise ValueError(f"--swap-variant: battle {n} twice in {text}")
-        out[n] = (variant, hold, delay)
+        out[n] = (variant, hold, delay, key)
     return out
 
 
 class SwapLog:
     """The swap screen frame by frame (see the module docstring); `exact` the advances the variant sends one per frame."""
 
+    saves = 0
+
     def __init__(self, rom, lcg_distance):
         self.rom, self.lcg_distance = rom, lcg_distance
         self.rows, self.open_frame, self.exit_t, self._last, self._rng, self.draws, self.enemy_mon, self._sent = [], None, None, None, None, 0, None, False
+        self.saved = None  # rpa4b: ROM_REPLAY_SWAP_SAVE_STATE=PREFIX: the raw state before the first press of the variant (tools/probe/rpa4bSwapScanline.py replays the hold from it)
+        self.trace, self.mons = [], None  # rpa4b, opt-in ROM_REPLAY_SWAP_TRACE=1: per advance [t, cursor, keyRepeatCounter, newAndRepeated, gRngValue, buttons]; the six species ids
 
     def kind(self, live):
         """(kind, ready) of the screen's own task: picker-own / picker-enemy / menu / yesno-accept / yesno-quit / cant / exit / transition."""
@@ -87,6 +96,18 @@ class SwapLog:
             self.draws += self.lcg_distance(self._rng, rng) or 0
             self._rng = rng
         f = self.fields(live)
+        if self.mons is None:
+            import soundEventProbe as sep  # noqa: E402
+            self.mons = [sep.read_party_member(rom.o, rom.sym[sym] + i * 100)["species"] for sym in ("gPlayerParty", "gEnemyParty") for i in range(3)]
+        if os.environ.get("ROM_REPLAY_SWAP_TRACE") == "1":
+            g = rom.sym["gMain"]
+            if buttons and not self.saved and os.environ.get("ROM_REPLAY_SWAP_SAVE_STATE"):
+                from mgba._pylib import ffi  # noqa: E402
+                SwapLog.saves += 1
+                path = f"{os.environ['ROM_REPLAY_SWAP_SAVE_STATE']}-{SwapLog.saves}.state"
+                open(path, "wb").write(bytes(ffi.buffer(rom.o.core.save_raw_state())))
+                self.saved = path
+            self.trace.append([frames - self.open_frame, f[0], f[2], rom.u16(g + 0x32), rom.u16(g + 0x30), rng, list(buttons)])
         if f != self._last or buttons or self._sent:
             self.rows.append([frames - self.open_frame, f[0], f[1], f[2], f[3], f[4], f[5], self.draws, list(buttons)])
             self._last = f
@@ -100,15 +121,15 @@ class SwapLog:
             self.exit_t = frames - self.open_frame
 
     def record(self):
-        return {"rows": self.rows[:6000], "exitT": self.exit_t, "draws": self.draws}
+        return {"rows": self.rows[:6000], "exitT": self.exit_t, "draws": self.draws, "mons": self.mons, **({"trace": self.trace[:6000], "savedState": self.saved} if self.trace else {})}
 
 
 class SwapVariant:
     """The variant's presses. `step(f, frames, pulse)` is called each Swap_CB2 advance (f = (kind, ready, cursor, menu, yesno, inEnemy), pulse: the driver's one-in-four
     gate allows a press this advance): None = the policy's turn, else (buttons, what). `exact`: this advance's buttons go out as they are (a hold), not on the pulse."""
 
-    def __init__(self, variant, hold, delay=0):
-        self.variant, self.hold, self.delay, self.waited = variant, hold, delay, 0
+    def __init__(self, variant, hold, delay=0, key="DOWN"):
+        self.variant, self.hold, self.delay, self.key, self.waited = variant, hold, delay, key, 0
         self.phase, self.script, self.exact, self.events = "pending", [], False, {}
 
     def done(self):
@@ -183,7 +204,7 @@ class SwapVariant:
                     self.waited += 1
                     return wait
                 self.phase, self.events["startFrame"] = "running", frames
-                self.script = ["DOWN"] * self.hold if self.hold else ["UP", "UP", "DOWN", "DOWN"]
+                self.script = [self.key] * self.hold if self.hold else ["UP", "UP", "DOWN", "DOWN"]
             if self.phase == "running":
                 if not self.script:
                     self.phase = "done"

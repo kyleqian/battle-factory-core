@@ -695,7 +695,7 @@ import {
   swapReturnThanksVisibleChars,
   type SwapReturnState,
 } from "./swapReturn.ts";
-import { renderFactorySwapPicker } from "./factorySwapRender.ts";
+import { renderFactorySwapPicker, swapMoveLagsKeys } from "./factorySwapRender.ts";
 import {
   advanceFactoryTerminalPresentation,
   createFactoryTerminalLossPresentation,
@@ -1830,10 +1830,13 @@ function tickEngineState(state: EngineState, buttons: ReadonlySet<GbaButton>): E
           .find((button) => newAndRepeatedKeys.has(button));
         const action = (["A", "B"] as const).find((button) => newKeys.has(button));
         if (directional) {
+          const pickerBefore = nextFactorySwap.controller;
           nextFactorySwap = handleFactorySwapPresentationInput(
             nextFactorySwap,
             directional,
           );
+          // rpa4b: the swap picker's costly landing shares the rental screen's lag frame (the next tick has no ReadKeys)
+          if (swapMoveLagsKeys(pickerBefore, nextFactorySwap.controller)) draftScreen = { ...draftScreen, keyReadLost: true };
         } else if (action) {
           nextFactorySwap = handleFactorySwapPresentationInput(
             nextFactorySwap,
@@ -1860,6 +1863,7 @@ function tickEngineState(state: EngineState, buttons: ReadonlySet<GbaButton>): E
       return {
         ...state,
         frame: state.frame + 1,
+        draftScreen,
         keyRepeat,
         postwin: nextPostwin,
         factorySwap: nextFactorySwap,
