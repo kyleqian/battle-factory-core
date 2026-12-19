@@ -220,3 +220,80 @@ PAPERCUT: the scan columns predict shapes the played game does not always reach 
 
 - `.integration/evidence/fcs12/`: `traces/` (16 traces, json + lines.txt + mk.log), `catcher/` (per trace report.md, gameplay.json, findings.json, states.json, timelines, images; `summary.md`; KEEP=0, frame stores deleted), `scan/`, `game/` (the a72fd347f export), `peek/` (Solar Beam contact sheets and frame stores), `run1.log`, `stats12.py`; not committed.
 - Step time: about 22:30-23:55 UTC (fcs12), inside the 130-minute cap.
+
+
+# fcs13: the gameplay and sound check after rpa3 / rpa3d / rpa1 / rpa1b / slb2 / rsp12, 2026-12-19
+
+Thirteenth gameplay check on fresh synthetic games, integration lane. Engine commit **5455f21cf** (tree `2d8e5e83a672e4847d81a89643a589123d37b3b9`), exported to a clean tree for the run (`GAME=.../fcs13/game/workspace`). Since fcs12 (a72fd347f) the engine gained rpa3 / rpa3d (battle starts from the live RNG, CATCHER_RNG2), rpa1 / rpa1b (rental-screen key lag), slb2 (Solar Beam Scene ON head fade) and rsp12 (speed only); this check plays 14 new traces on the result. Beside this worker ran rpa4b (side worktree, ROM jobs); `src/` and the shared docs were not touched.
+
+- Run: `tools/frame-catcher/run.sh` with `GAME=`, `JOBS=2 KEEP=0 nice -n 10`; `df -BG --output=avail /` read before each batch (50 GB free at the end, no stop). 14 traces: 7 Scene OFF, 7 Scene ON; winning-swap 10, coverage-fight 2, full 2; `--start-streak` 14 (6), 21 (4), 28 (2), 0 (2), so 12 traces start at 14 or more (the brief asked for at least 4, and 2 at 28). Each trace plays 5 battles (`--battles 5 --max-frames 80000`) or stops at the first loss: **60 battles played, 55 won, 5 lost** (t27111, t27319, t27600, t27827, t27947 each lost their last battle). The first set of 7-battle, 110,000-frame traces would have run about 85 minutes at JOBS=2 and was remade at 5 / 80,000 (the run took about 47 minutes).
+- Menus compared: **1,380 action menus** in 14 traces (party, moves, PP, items, status, stat stages at every menu; the RNG at every menu except each battle's first: 1,259 compared, 121 driver-set).
+- Seed selection: `--scan-only --seeds` over 12 ranges of 60 seeds (27000-28159, one range per policy / streak / draft mode, `scan/*.txt`, not committed), picking for Solar Beam users (the slb2 fade), AI switches, King's Rock holders, Future Sight, Protect, Speed Boost, weather. As in fcs12 the scan columns are only a prediction; the counts in "What the 14 games played" are from the compared game text.
+- **Draft key holds and repeats ("say how").** The trace maker cannot hold or fast-repeat a draft key by itself: its player presses 1-frame taps with an idle gap of 1..6 frames (`Rng.gap`), and after an A press it idles at least one frame. For the rpa1 / rpa1b key-lag check the 14 traces were made with a **scratch patch to the exported copy's `tools/soak/randomRoundSoakDriver.ts`** (draft `cursor` branch, switched by the environment variable `FCS13_DRAFT`, not in the repo): `hold` keeps the LEFT / RIGHT direction held on every frame until the cursor reaches the next target (10 traces), `fast` re-presses it with a gap of 1 frame (4 traces: t27423, t27518, t27704, t28046), unset is the normal gap 1..6. The engine therefore sees real held keys (key repeat, and the wide-print lag after each move). **The ROM does not**: `plan.py`'s Driver replays the engine's accepted press effects on the ROM as 4-frame taps with steering, never as holds, so the rpa1b lag rule is checked only through its outcome (draft result, rentals, party, RNG at the first menu, all identical) and not by a ROM-side held key. See Not covered.
+- Tool change: none in the repo. Nothing under `src/`, `tools/` or the shared docs was edited; only this section was added.
+
+## Traces and verdicts
+
+Every verdict: **gameplay identical** (14 of 14, no desync, no driver stop; every run stopped on `battles`, `round-over` or `max-frames`). Sound diffs 10 rows in total (all non-game, classified below). Picture diffs column: ranked diffs.
+
+| trace | seed | scene | policy | start streak | draft keys | outcomes | engine / ROM frames | menus (RNG compared) | picture diffs | sound diffs | verdict | why chosen |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| t27016-off-ws-s0-hold | 27016 | OFF | winning-swap | 0 | hold | w w w w w | 55,863 / 58,207 | 106 (93 RNG compared) | 178 | 0 | identical | scan: AI switch, Speed Boost, weather, start streak 0; draft held |
+| t27111-off-ws-s14-hold | 27111 | OFF | winning-swap | 14 | hold | w w w w l | 65,855 / 68,667 | 141 (121 RNG compared) | 164 | 1 | identical | scan: Solar Beam both, 2 AI switches, King's Rock player; draft held |
+| t27117-off-ws-s14-hold | 27117 | OFF | winning-swap | 14 | hold | w w w w w | 42,383 / 45,588 | 85 (78 RNG compared) | 158 | 0 | identical | scan: Solar Beam both, King's Rock foe; draft held |
+| t27127-off-ws-s14-hold | 27127 | OFF | winning-swap | 14 | hold | w w w w w | 41,149 / 42,575 | 53 (46 RNG compared) | 180 | 1 | identical | scan: Solar Beam both, Speed Boost; draft held |
+| t27206-on-ws-s14-hold | 27206 | ON | winning-swap | 14 | hold | w w w | 80,000 / 83,064 | 138 (125 RNG compared) | 1121 | 1 | identical | scan: Solar Beam both, King's Rock player, Protect both; draft held |
+| t27305-on-ws-s21-hold | 27305 | ON | winning-swap | 21 | hold | w w w w w | 59,166 / 60,692 | 84 (74 RNG compared) | 393 | 1 | identical | scan: Solar Beam foe, AI switch, King's Rock foe, Protect; draft held |
+| t27319-on-ws-s21-hold | 27319 | ON | winning-swap | 21 | hold | w w w l | 48,400 / 49,737 | 64 (60 RNG compared) | 164 | 1 | identical | scan: Solar Beam both, AI switch; draft held |
+| t27423-off-ws-s28-fast | 27423 | OFF | winning-swap | 28 | fast | w w w w w | 59,874 / 62,822 | 109 (100 RNG compared) | 134 | 2 | identical | scan: start-streak 28, Solar Beam foe, 2 AI switches; fast-repeat draft |
+| t27518-on-cf-s21-fast | 27518 | ON | coverage-fight | 21 | fast | w w w w w | 75,947 / 77,814 | 126 (120 RNG compared) | 117 | 0 | identical | scan: Solar Beam foe, King's Rock foe, Future Sight hit; fast-repeat draft |
+| t27600-on-ws-s28-hold | 27600 | ON | winning-swap | 28 | hold | w w l | 31,423 / 32,764 | 31 (28 RNG compared) | 126 | 1 | identical | scan: start-streak 28, Solar Beam foe, 2 AI switches, King's Rock player; draft held |
+| t27704-on-full-s14-fast | 27704 | ON | full | 14 | fast | w w w | 80,000 / 82,383 | 117 (113 RNG compared) | 163 | 0 | identical | scan: AI switch, King's Rock foe, hide player; fast-repeat draft (not 27714, which crashes the engine: see Findings) |
+| t27827-off-full-s21-hold | 27827 | OFF | full | 21 | hold | w w l | 32,663 / 33,695 | 61 (58 RNG compared) | 80 | 1 | identical | scan: King's Rock player, Future Sight hit; draft held |
+| t27947-off-cf-s14-hold | 27947 | OFF | coverage-fight | 14 | hold | w w w l | 55,337 / 57,975 | 127 (116 RNG compared) | 92 | 1 | identical | scan: Solar Beam foe, 2 AI switches, King's Rock foe; draft held |
+| t28046-on-ws-s0-fast | 28046 | ON | winning-swap | 0 | fast | w w w w w | 73,573 / 75,878 | 138 (127 RNG compared) | 286 | 0 | identical | scan: 2 AI switches, weather foe, Protect both; fast-repeat draft |
+
+"Unreadable-record" notes: the "ROM party records unreadable at a menu" artifact shows in 12 of 14 traces (all but t27016 and t28046, 0 each; 1 to 13 menus per trace); species / item / moves / PP are skipped at those menus only.
+
+Sound timing (`timing.py`): sound-to-sound gaps within 1 frame in 82.4% to 94.3% of gaps per trace (lowest t27947, highest t28046).
+
+## What the 14 games played
+
+Counts from the compared game text (`stats13c.py`, a copy of fcs12's `stats12.py`, scratch in the evidence tree; the weather lines are text-pattern counts and approximate):
+
+- King's Rock held (menus with a holder in play): 69 menus (42 with a foe holder, 27 with a player holder; t27518 23, t27827 20, t27947 9, t27319 5, t27600 5, t27305 3, t27117 2, t27206 2). Flinch messages: 7 (t27111 3, t27518 3, t27305 1).
+- Future Sight / Doom Desire: 4 set, 2 landed (t27518 1 / 1, t27827 1 / 1, t27319 1 / 0, t27423 1 / 0).
+- Static / Flame Body / Effect Spore / Poison Point triggers: 7 (4 after a faint: t27518 1, t27827 1, t27947 2).
+- **Solar Beam: 35 charges, 30 uses** (t27206 12 / 10, t27111 6 / 6, t27127 6 / 4, t27319 4 / 3, t27518 3 / 1, t27117 2 / 1, t27947 2 / 5). The Scene ON Solar Beam stretches (t27206, t27319, t27518) are checked in Findings.
+- Dig 6 (t27305 2, t27518 2, t27704 2), Fly 4 (t27016), Bounce 0, Dive 2 (t28046).
+- Aromatherapy: **0**. Lock-On: **0** (neither was scanned for this round).
+- Protect / Detect: 20 uses, 32 "protected itself" lines (t27600 6 uses, t27518 3, t28046 3, t27206 2, t27827 2, t27016 1, t27117 1, t27305 1, t27423 1).
+- AI switches ("withdrew"): 12 (t27111 2, t28046 2, and 1 each in t27016, t27127, t27305, t27319, t27423, t27600, t27704, t27947). Player recalls ("come back!"): 10 (t27704 6, t27827 3, t27117 1).
+- Speed Boost raises: 27 (t27016). Swap screens: 80 swap.pick stretches over 12 traces (t27518 and t27947 never reach a swap screen).
+- Draft: all 14 drafts (14 x 6 rentals; the key holds and repeats above) ended on the same rentals, parties and RNG in both games.
+
+## Findings
+
+- **Gameplay: no difference.** 14 / 14 traces identical at all 1,380 action menus, in both scenes, at start streaks 0, 14, 21 and 28, with held and fast-repeated draft keys in the engine, after the rpa3 / rpa3d / rpa1 / rpa1b / slb2 / rsp12 changes. No desync, no driver stop.
+- **Sound differences: 10 rows in 14 runs, none a game difference.**
+  - **7 rows / 10 stretches, `draft.cursor`, `se SE_SELECT`, "the ROM plays, ours does not"** in the hold traces (t27111 st3; t27127 st3, st5; t27305 st3, st5; t27319 st5; t27600 st1, st3; t27827 st5; t27947 st1). Comparator merge, not a game difference: with a held key the engine plays the key-repeat move SE and the A press's SE on consecutive frames, and `compare.py` first moves the A press's SE back to the stretch's frame f-1 (`attribute_press_sounds`) and then `one_per_frame` merges two same-kind sounds on one frame, so the ROM (which was given taps) logs both and ours logs one. Checked for all 10 stretches. The fast-repeat and normal-gap drafts (4 + 0 traces) have **0** draft sound diffs.
+  - t27206-on, st113 (`swap.yesno`, ROM frame 33153): the ROM logs an SE_SELECT that ours does not. A battle-intro text press the ROM took and ours ignored; the known press-through class, not a game difference.
+  - t27423-off, st169 / st170 (battle 4): a `duck MUS_VS_TRAINER` in the ROM's stretch 169 (ROM frame 41594) and in ours in stretch 170 (engine frame 39742): the same duck, one stretch over, at the KO-stretch boundary (known KO stretch class). 2 rows, one in each direction.
+  - The fcs12 audible candidate (SE_SUPER_EFFECTIVE cut by SE_M_DRAGON_RAGE) did not recur: 0 sound diffs of that shape.
+- **Picture diffs: no new class.** slb2's fix holds: the fcs12 class (the ROM's Solar Beam attack animation ends with a fade to black, ours cut back to the arena) is **gone**. t27206-on has 10 Solar Beam stretches, t27319-on 3 and t27518-on 1; every diff in those stretches is timing, or a small content box of an already listed class (checked by `solar2.py`, scratch). Top-ranked diffs viewed (images under `.integration/evidence/fcs13/catcher/<trace>/images/`):
+  - `t27518-on-cf-s21-fast/images/d01-ours-15046.png` (and d02-rom-15274.png): BRELOOM Mach Punch, the blue afterimage trail at a different phase in the two runs (box x170-205 y36-110): the ghost-trail animation phase class seen in fcs12 (Shadow Punch), timing.
+  - `t27206-on-ws-s14-hold/images/d01-rom-23395.png`: the ROM is at "STANTLER fainted!" with the player HP box gone where ours is still at "Foe CRAWDAUNT used GUILLOTINE!" with the box at 11/137: the KO stretch timing class.
+  - `t27947-off-cf-s14-hold/images/d01-rom-51379.png`: ROM "NOCTOWL fainted!" with the box gone, ours still shows the NOCTOWL back sprite and its PAR box: the same KO stretch timing class.
+  - The remaining top ranks of the OFF traces (t27111, t27947) are small boxes at the HP bar / text edges in the known timing classes; the lower ranks were not each opened.
+- **Latent engine exception, Scene ON `full` policy (not a ROM difference; found by the scan, not fixed, `src/` untouched):** `makeTrace.mjs --scan-only` at seed 27714 (`--scene on --policy full --start-streak 14`) throws `FactoryRoundOrchestratorError: retained locked action owner does not match the intervening command` from `beginCommandResolution` (`src/engine/factoryRoundBattleOrchestrator.ts:2361`, in the `retainedLockedActionPresentationOwner` check) at **engine frame 29674**, on an A press at the fight menu. State at the crash: the foe PARASECT in a Dig loop (Dig was retained), FURRET / BELLOSSOM alternating on the player side. Reproduced on 5455f21cf in the default, fast and hold draft modes (so it is not the scratch patch) and on the fcs12 engine a72fd347f at seed 27764, so it is **latent, not a regression of the last day's changes**. Scene OFF at the same seed does not crash. Unknown: the `full` policy browses menus, which the real player may not be able to reach in this state, so this may be a test-player-only path; the supervisor decides whether it is an issue. t27704 uses a seed that does not crash (it plays 3 battles to the 80,000-frame cap).
+- **Not covered:** (1) the rpa3 / rpa3d battle-start RNG itself: the catcher sets `gRngValue` at each battle's first turn (121 driver-set menus), so those changes are invisible here (they need the oracle rolls, not this tool); (2) a ROM-side held key: the ROM driver replays presses as 4-frame taps, so rpa1b's key-lag timing is not seen on the ROM, only its outcome; (3) Aromatherapy, Lock-On and Bounce 0 in the played games; (4) rounds beyond 5 battles (t27206 and t27704 hit the 80,000-frame cap after 3 battles); (5) `full` in Scene ON past seed 27714's crash (one trace, t27704, a non-crashing seed); (6) the lower-ranked picture diffs were not each opened.
+
+PAPERCUT: the trace maker has no way to hold or fast-repeat a key (1-frame taps, idle gap 1..6, at least 1 idle frame after A), and the ROM driver never holds one, so a key-lag rule like rpa1b can only be exercised on the engine side through a scratch patch to the exported driver (`FCS13_DRAFT`); a `--draft hold|fast` option in `makeTrace.mjs` plus a held-key mode in `plan.py` would make the check two-sided.
+
+PAPERCUT: `scanLines.mjs` in the repo lacks the solar / hide / ... scan columns that the fcs12 scratch copy has (the export got fcs12's copy), and `table13b.py` / `stats13c.py` / `solar2.py` / `rank13.py` stay scratch outside the repo.
+
+## Evidence (fcs13)
+
+- `.integration/evidence/fcs13/`: `traces/` (14 traces, json + lines.txt + mk.log), `traces-long/` (the unused first 7-battle versions), `catcher/` (per trace report.md, gameplay.json, findings.json, states.json, states.texts.json, timelines, images; `summary.md`, `verdicts.txt`; KEEP=0, frame stores deleted), `scan/` (12 scan ranges), `game/` (the 5455f21cf export with the scratch `FCS13_DRAFT` patch and fcs12's scan columns), `run1.log`, helpers (`mk.sh`, `list.txt`, `table13b.py`, `stats13c.py`, `solar2.py`, `top.py`, `rank13.py`); not committed.
+- Tested code: commit 5455f21cf, tree 2d8e5e83a672e4847d81a89643a589123d37b3b9 (the doc commit changes only this file).
+- Step time: about 22:11-23:25 UTC (fcs13), inside the 130-minute cap.
