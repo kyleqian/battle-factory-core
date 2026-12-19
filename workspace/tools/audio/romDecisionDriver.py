@@ -14,6 +14,9 @@ FUNC_NAMES = ("HandleInputChooseAction", "HandleInputChooseMove", "WaitForMonSel
 END_FUNC_NAMES = ("HandleEndTurn_BattleWon", "HandleEndTurn_BattleLost")
 # bal1: CursorCb_SendMon (the SEND OUT / SHIFT confirm) accepts the switch and starts the party menu's close fade as this task; the engine commits a real switch at that confirm.
 PARTY_CLOSE_TASK_NAME = "Task_ClosePartyMenuAndSetCB2"
+# rpa5: SELECT in the move menu hands the controller to HandleMoveSwitching (battle_controller_player.c:599-612, :668-840) until A / SELECT confirms the swap.
+MOVE_SWITCHING_FUNC_NAME = "HandleMoveSwitching"
+MOVE_SWITCH_SELECT_FRAMES = 4  # frames SELECT may take to show HandleMoveSwitching before the ROM is said to have ignored it
 # parity-mac fourth pass: gBattleMainFunc is this function while the ROM collects the turn's actions (battle_main.c HandleTurnActionSelectionState) and another one
 # while a turn runs. A decision the ROM took makes gBattleMainFunc leave it before the next menu; a decision the ROM REFUSED shows a menu again without leaving
 # it: a move that cannot be selected (TrySetCantSelectMoveBattleScript) plays its message and re-opens the MOVE menu (stateIdAfterSelScript =
@@ -64,7 +67,7 @@ def pick_funcs(nm, text_range):
             funcs[name] = inside[0]
         else:
             raise SystemExit(f"romDecisionDriver: cannot resolve {name}: {[hex(a) for a in addrs]} (player range {hex(lo)}-{hex(hi)})")
-    for name in (*END_FUNC_NAMES, SELECTION_FUNC_NAME, PARTY_CLOSE_TASK_NAME):  # optional: without them the drive stops at the outcome / cannot tell a refused decision, as before
+    for name in (*END_FUNC_NAMES, SELECTION_FUNC_NAME, PARTY_CLOSE_TASK_NAME, MOVE_SWITCHING_FUNC_NAME):  # optional: without them the drive stops at the outcome / cannot tell a refused decision, as before
         addrs = nm.get(name, [])
         if len(addrs) == 1:
             funcs[name] = addrs[0]
@@ -90,7 +93,12 @@ def load_decisions(path_or_obj):
     raw = path_or_obj if isinstance(path_or_obj, (list, dict)) else json.loads(Path(path_or_obj).read_text())
     decisions = raw["decisions"] if isinstance(raw, dict) else raw
     for i, d in enumerate(decisions):
+        if d.get("moveSwitch") is not None and d.get("kind") != "move":
+            raise SystemExit(f"romDecisionDriver: decision {i} has a moveSwitch but is not a move decision: {d}")
         if d.get("kind") in ("move", "move-refused") and d.get("slot") in (0, 1, 2, 3):
+            sw = d.get("moveSwitch")
+            if sw is not None and not (d["kind"] == "move" and sw.get("source") in (0, 1, 2, 3) and sw.get("target") in (0, 1, 2, 3) and sw["source"] != sw["target"]):
+                raise SystemExit(f"romDecisionDriver: decision {i} has a malformed moveSwitch: {d}")
             continue
         if d.get("kind") in ("switch", "switch-refused") and isinstance(d.get("partyIndex"), int) and 0 <= d["partyIndex"] < 6:
             continue
@@ -135,6 +143,8 @@ class RomDriver:
         self.left_selection = False  # gBattleMainFunc left HandleTurnActionSelectionState since that decision closed
         self.party_commit = None  # (frame, "real" | "probe") of the A that picked a party slot
         self.party_pick = None
+        self.fact_requests = []  # rpa5: "before" / "after" tags the lab reads the move-switch facts for, on the frame they are raised
+        self.switch_state = None  # rpa5: the move switch under way: {source, target, selectFrame, entered, entryTarget, cursorAfter, confirmFrame, done}
         self.switch_open = False  # a real switch's anchor stays open from the first party A until the SEND OUT / SHIFT confirm is seen (bal1)
 
     def classify(self, obs):
@@ -143,6 +153,8 @@ class RomDriver:
             return "action"
         if f == self.funcs["HandleInputChooseMove"]:
             return "move"
+        if f == self.funcs.get(MOVE_SWITCHING_FUNC_NAME):
+            return "switching"
         if f == self.funcs["WaitForMonSelection"]:
             return "party-choose" if self.funcs["Task_HandleChooseMonInput"] in obs["partyTasks"] else "party-other"
         return "other"
@@ -157,6 +169,10 @@ class RomDriver:
 
     def done(self):
         return self.index >= len(self.decisions)
+
+    def take_fact_requests(self):
+        out, self.fact_requests = self.fact_requests, []
+        return out
 
     def step(self, obs):
         """Buttons for the next frame, or None when the battle outcome is set. Raises DriverError on a no-progress stall or an unplanned menu."""
@@ -239,6 +255,11 @@ class RomDriver:
                 raise DriverError("move menu without a move decision", self.dump(obs, "unplanned-move-menu"))
             self.open_anchor(want, "menuOpenFrame")
             self.current.setdefault("moveMenuFrame", self.frame)
+            plan = want.get("moveSwitch")
+            if plan is not None and (self.switch_state is None or not self.switch_state["done"]):
+                step = self.move_switch_from_menu(obs, plan)
+                if step is not None:
+                    return step
             cursor, slot = obs["moveCursor"], want["slot"]
             if cursor != slot:
                 if (cursor & 1) != (slot & 1):
@@ -275,7 +296,44 @@ class RomDriver:
             return self.press("A")
         if state == "party-other":
             return self.pulse()
+        if state == "switching":
+            return self.move_switching(obs, want)
         return self.pulse()
+
+    def move_switch_from_menu(self, obs, plan):
+        """The move menu while a SELECT swap is planned: cursor to the source slot, SELECT; back at the menu (the ROM left HandleMoveSwitching) the swap is done."""
+        st = self.switch_state
+        if st is None:
+            cursor, source = obs["moveCursor"], plan["source"]
+            if cursor != source:
+                if (cursor & 1) != (source & 1):
+                    return self.press("RIGHT" if source & 1 else "LEFT")
+                return self.press("DOWN" if source & 2 else "UP")
+            self.switch_state = {"source": source, "target": plan["target"], "selectFrame": self.frame + 1, "entered": False, "done": False}
+            self.fact_requests.append("before")
+            return self.press("SELECT")
+        if not st["entered"]:
+            if self.frame - st["selectFrame"] > MOVE_SWITCH_SELECT_FRAMES:
+                raise DriverError("the ROM ignored SELECT in the move menu (no HandleMoveSwitching)", self.dump(obs, "rom-ignored-select"))
+            return []
+        st["done"], st["cursorAfter"], st["confirmFrame"] = True, obs["moveCursor"], self.frame
+        self.current["moveSwitch"] = {k: st[k] for k in ("source", "target", "selectFrame", "entryTarget", "cursorAfter", "confirmFrame")}
+        self.fact_requests.append("after")
+        return None
+
+    def move_switching(self, obs, want):
+        """HandleMoveSwitching: gMultiUsePlayerCursor to the planned target (LEFT / RIGHT = bit 0, UP / DOWN = bit 1), then A confirms."""
+        st = self.switch_state
+        if st is None or want is None or want.get("moveSwitch") is None:
+            raise DriverError("move switching prompt without a planned move switch", self.dump(obs, "unplanned-move-switching"))
+        if not st["entered"]:
+            st["entered"], st["entryTarget"] = True, obs["multiCursor"]
+        cursor, target = obs["multiCursor"], st["target"]
+        if cursor != target:
+            if (cursor & 1) != (target & 1):
+                return self.press("RIGHT" if target & 1 else "LEFT")
+            return self.press("DOWN" if target & 2 else "UP")
+        return self.press("A")
 
     def pulse(self):
         self.pulse_phase = (self.pulse_phase + 1) % PULSE_PERIOD

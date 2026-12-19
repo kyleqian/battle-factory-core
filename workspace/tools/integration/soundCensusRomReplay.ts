@@ -27,6 +27,7 @@
 import { draftSummaryCompare, parseDraftSummary, romHoldFrames, type EngineDraftSummaryFrames } from "./draftSummaryReplay.ts";
 import { engineScreens, screenOptionBattle, screenOptionStage, screensCompare, type EngineScreenFrames } from "./swapScreenReplay.ts";
 import { censusDeal, censusRentals } from "./censusRound.ts";
+import { engineMoveSwitchFacts, moveSwitchCompare, moveSwitchFor, moveSwitchPersistence, parseMoveSwitch, slotAfterSwap, targetPresses, type EngineMoveSwitch } from "./moveSwitchReplay.ts";
 import "../../src/engine/monPicPixelsInstall.ts";
 import { writeFileSync, readFileSync } from "node:fs";
 import {
@@ -113,6 +114,9 @@ if (challengeOverride !== null && !(Number.isInteger(challengeOverride) && chall
 // Round replay (docs/parity-mac/round-replay.md): --round=1 / ROM_REPLAY_ROUND=1 starts the seed's battle at the FIRST battle of its challenge (battle number 0),
 // so a whole round of seven battles can follow: streak = challenge * 7 (the challenge as above: --challenge, else the census mapping's challenge).
 const roundReplay = (arg("round") ?? process.env.ROM_REPLAY_ROUND ?? "0") === "1";
+// rpa5 (opt-in --move-switch=N:a:b[,...]): SELECT move switching at the first fight menu of battle N (0-based over the run); `currentMoveSwitch` is the entry of the battle being played.
+const moveSwitchEntries = parseMoveSwitch(arg("move-switch"));
+let currentMoveSwitch: ReturnType<typeof moveSwitchFor> = null;
 // Round replay draft rule (see strongestPositions): first (default) | strongest.
 const draftRule = (arg("draft") ?? process.env.ROM_REPLAY_DRAFT ?? "first") as "first" | "strongest";
 // The battle room's lines after a won Noland battle (DefeatedNolandSilver / DefeatedNolandGold, scripts.inc:128-166): the symbol's three lines when the
@@ -326,7 +330,7 @@ type Segment = { frames: number; buttons: string[] };
 // switch-refused probe writes nothing the engine models (TrySwitchInPokemon only buffers a message, party_menu.c:5800), so the engine presses nothing for it.
 type Decision = {
   kind: "move" | "switch" | "switch-refused" | "move-refused"; slot?: number; partyIndex?: number; forced?: true; voluntary?: true; source?: string;
-  menuOpenFrame: number; fightMenuFrame?: number; commitFrame: number | null;
+  menuOpenFrame: number; fightMenuFrame?: number; commitFrame: number | null; moveSwitch?: { source: number; target: number; moveId: number };
 };
 
 // The wide state of one decision point, in the shape soundEventProbe.py `wide_state` reads from the ROM (raw source fields; types as type ids).
@@ -366,6 +370,7 @@ function play(initial: any, record: boolean, patchRng: number | null = null, pla
   // aud243d: the engine's DECISIONS (absolute engine frames; result() makes them frame0-relative) for the ROM-side semantic driver (tools/audio/soundEventProbe.py lab --drive).
   const traceEvents = arg("events") !== undefined; const turnEvents: unknown[] = []; let recordedEvents = new WeakSet<object>();
   const decisions: Decision[] = []; let openSwitch: Decision | null = null;
+  const moveSwitchPlan = currentMoveSwitch; let moveSwitchRecord: EngineMoveSwitch | null = null; let lastRng = 0;
   const owned = () => Boolean(state.battleStartIntro || state.battleResolutionPresentation || state.battleCommandPresentation);
   const step = (buttons: readonly string[] = []) => {
     if (++frame > frameBudget) throw new Error("frame budget");
@@ -398,7 +403,7 @@ function play(initial: any, record: boolean, patchRng: number | null = null, pla
       }
     }
     if (frame0 !== null && state.battle) {
-      const rc = state.battle.rules.rulesContext; lastRules = rc;
+      const rc = state.battle.rules.rulesContext; lastRules = rc; lastRng = state.battle.rng.value;
       const row = [rc.currentMove, rc.battlers[0].hp, rc.battlers[1].hp, state.battle.rng.value, rc.moveHistory.lastMoves[0], rc.moveHistory.lastMoves[1]];
       if (row.join() !== lastTl) { lastTl = row.join(); timeline.push([frame - frame0, ...row]); }
     }
@@ -466,7 +471,7 @@ function play(initial: any, record: boolean, patchRng: number | null = null, pla
     frame0 = frame; actionMenuRng = state.battle?.rng.value ?? null; randomTurnNumber = (state.battle?.rules.rulesContext as any)?.randomTurnNumber ?? null;
     startRules = state.battle?.rules.rulesContext ?? null; startFacility = { rentsCount: state.facilityState?.rentsCount ?? null, performedRentalSwap: state.performedRentalSwap ?? null, heardBrainSpeech: state.facilityState?.heardBrainSpeech ?? { silver: false, gold: false } };
     if (patchRng !== null && state.battle) state = { ...state, battle: { ...state.battle, rng: { ...state.battle.rng, value: patchRng } } };
-    if (!record) return { frame0, actionMenuRng, randomTurnNumber, state, sound, inputs, error, frames: frame, timeline, decisions, turnEvents, wide, finalWide: null, playerStats: player.stats, battleOutcome: null, startRules, startFacility, cmdTrace };
+    if (!record) return { frame0, actionMenuRng, randomTurnNumber, state, sound, inputs, error, frames: frame, timeline, decisions, turnEvents, wide, finalWide: null, playerStats: player.stats, battleOutcome: null, startRules, startFacility, cmdTrace, moveSwitch: null as EngineMoveSwitch | null };
     // The action cursor: bit 0 = right column, bit 1 = lower row (FIGHT 0, BAG 1, POKEMON 2, RUN 3). The engine keeps it between turns as the ROM does.
     const actionCursorTo = (want: 0 | 2) => {
       for (let i = 0; i < 3 && !ended; i += 1) {
@@ -549,16 +554,42 @@ function play(initial: any, record: boolean, patchRng: number | null = null, pla
       if (!inFightMenu) { pulse("A"); until(() => phase() === "fight-menu"); }
       if (ended) break;
       const fightMenuFrame = frame;
-      const slot = chosenSlot;
+      // rpa5: the first fight menu a chosen move is picked at in this battle: SELECT on the source slot, the target cursor, A; then the policy's move (by id) at its new slot.
+      let slot = chosenSlot; let moveSwitched: NonNullable<Decision["moveSwitch"]> | undefined;
+      if (moveSwitchPlan !== null && moveSwitchRecord === null && !ended) {
+        const rc = state.battle!.rules.rulesContext as any; const mon = rc.battlers[0];
+        const numMoves = (mon.moves as number[]).filter((m) => m !== 0).length;
+        const a = moveSwitchPlan.source; const b = moveSwitchPlan.target;
+        if (numMoves <= Math.max(a, b)) moveSwitchRecord = { applied: false, why: `slot ${Math.max(a, b)} holds no move (the battler has ${numMoves})`, source: a, target: b };
+        else if (battlerMoveSelectionIsForced(rc as never, 0)) moveSwitchRecord = { applied: false, why: "the move selection is forced", source: a, target: b };
+        else {
+          const presses = targetPresses(a, b, numMoves);
+          const before = engineMoveSwitchFacts(rc, state.battle!.rng.value); const moveId = mon.moves[chosenSlot] as number;
+          fightCursorTo(a);
+          pulse("SELECT");
+          if (state.battleCommandPresentation?.moveSwitch === null || state.battleCommandPresentation?.moveSwitch === undefined) throw new Error("move switch: SELECT did not open the switch prompt");
+          for (const d of presses) pulse(d);
+          if (state.battleCommandPresentation!.moveSwitch?.target !== b) throw new Error(`move switch: the target cursor is ${state.battleCommandPresentation!.moveSwitch?.target}, not ${b}`);
+          pulse("A");
+          if (state.battleCommandPresentation?.moveSwitch !== null || state.battleCommandPresentation?.fightCursor !== b) throw new Error("move switch: A did not confirm the swap");
+          const after = engineMoveSwitchFacts(state.battle!.rules.rulesContext, state.battle!.rng.value);
+          slot = slotAfterSwap(chosenSlot, a, b) as typeof slot;
+          if ((state.battle!.rules.rulesContext as any).battlers[0].moves[slot] !== moveId) throw new Error("move switch: the chosen move is not at its new slot");
+          moveSwitchRecord = { applied: true, source: a, target: b, presses, moveId, slotBefore: chosenSlot, slotAfter: slot, before, after };
+          moveSwitched = { source: a, target: b, moveId };
+        }
+      }
       fightCursorTo(slot);
       const forced = battlerMoveSelectionIsForced(state.battle!.rules.rulesContext as never, 0);
-      decisions.push({ kind: "move", slot, ...(forced ? { forced: true as const } : {}), source: turn.source, menuOpenFrame: actionMenuFrame, fightMenuFrame, commitFrame: frame + 2 }); // pulse("A") presses A on its 2nd step
+      decisions.push({ kind: "move", slot, ...(forced ? { forced: true as const } : {}), ...(moveSwitched === undefined ? {} : { moveSwitch: moveSwitched }), source: turn.source, menuOpenFrame: actionMenuFrame, fightMenuFrame, commitFrame: frame + 2 }); // pulse("A") presses A on its 2nd step
       pulse("A");
       until(() => !state.battleCommandPresentation);
       until(() => phase() === "action-menu");
     }
   } catch (e) { error = String(e); }
-  return { frame0, actionMenuRng, randomTurnNumber, state, sound, inputs, error, frames: frame, timeline, decisions, turnEvents, wide, finalWide: lastRules === null ? null : wideOf(lastRules), playerStats: player.stats, battleOutcome: lastRules?.battleOutcome ?? null, startRules, startFacility, cmdTrace };
+  if (moveSwitchRecord !== null && moveSwitchRecord.applied && lastRules !== null) moveSwitchRecord.end = engineMoveSwitchFacts(lastRules, lastRng);
+  else if (moveSwitchPlan !== null && moveSwitchRecord === null) moveSwitchRecord = { applied: false, why: "the battle never reached a fight menu the policy chose a move at", source: moveSwitchPlan.source, target: moveSwitchPlan.target };
+  return { frame0, actionMenuRng, randomTurnNumber, state, sound, inputs, error, frames: frame, timeline, decisions, turnEvents, wide, finalWide: lastRules === null ? null : wideOf(lastRules), playerStats: player.stats, battleOutcome: lastRules?.battleOutcome ?? null, startRules, startFacility, cmdTrace, moveSwitch: moveSwitchRecord };
 }
 
 const rel = (r: ReturnType<typeof play>, v: number | null | undefined) => (v === null || v === undefined ? v : v - (r.frame0 ?? 0));
@@ -566,7 +597,7 @@ const result = (r: ReturnType<typeof play>, extra: object = {}) => ({
   ...(r.turnEvents.length ? { turnEvents: r.turnEvents } : {}),
   decisions: r.decisions.map((d) => ({ ...d, menuOpenFrame: rel(r, d.menuOpenFrame), fightMenuFrame: rel(r, d.fightMenuFrame), commitFrame: rel(r, d.commitFrame) })),
   seed, scene, policy, ...openLevel, playerStats: r.playerStats, wide: r.wide, finalWide: r.finalWide, battleOutcome: r.battleOutcome,
-  error: r.error, frame0: r.frame0, actionMenuRng: r.actionMenuRng, randomTurnNumber: r.randomTurnNumber, frames: r.frames,
+  ...(r.moveSwitch === null ? {} : { moveSwitch: r.moveSwitch }), error: r.error, frame0: r.frame0, actionMenuRng: r.actionMenuRng, randomTurnNumber: r.randomTurnNumber, frames: r.frames,
   sound: r.sound.map((e) => [(e[0] as number) - (r.frame0 ?? 0), ...e.slice(1)]), inputs: r.inputs, timeline: r.timeline, ...(r.cmdTrace === null ? {} : { cmds: r.cmdTrace.rows.map((c) => [(c[0] as number) - (r.frame0 ?? 0), ...c.slice(1)]) }), ...extra,
 });
 
@@ -1183,6 +1214,7 @@ function roundMode() {
     rentsCount: setups[0]?.round?.rentsCount ?? 0, playerTrainerId: 0, heardBrainSpeech: startHeard });
   for (let n = 0; n < setups.length; n += 1) {
     const setup = setups[n];
+    currentMoveSwitch = moveSwitchFor(moveSwitchEntries, n);
     try {
       refuseStagingThatPlayedATurn(setup);
       let makeState: (fresh: number) => any; let between: any = null;
@@ -1352,17 +1384,31 @@ async function roundCompareMode(outPath: string | undefined = arg("out"), engine
     const lobby = romAfter?.lobby === undefined && b.roundEnd?.lobby === undefined ? null : lobbyCompare(b.roundEnd?.lobby ?? null, romAfter?.lobby ?? null, drive.battles?.[n]?.drive?.outcome ?? null);
     const goon = romAfter?.goon === undefined && b.goon === undefined ? null : goonCompare(b.goon ?? null, romAfter?.goon ?? null);
     const screens = romAfter?.screens === undefined && b.screens === undefined ? null : screensCompare(b.screens, romAfter?.screens, screenFrames);
+    // rpa5 (opt-in, only when the option named this battle): the move switch, engine against ROM, and its persistence into the next battle of the round.
+    const msOption = parseMoveSwitch(arg("move-switch")).find((e) => e.battle === n) ?? null;
+    const msRom = drive.battles?.[n]?.drive?.moveSwitch ?? null;
+    const moveSwitchRow = msOption === null ? null : (() => {
+      const row: any = moveSwitchCompare(msOption, b.moveSwitch ?? null, msRom);
+      if (row.applies === true && row.match === true) {
+        const loadSetup = (i: number) => { const f = drive.battles?.[i]?.setup; try { return f === undefined ? null : JSON.parse(readFileSync(f, "utf8")); } catch { return null; } };
+        const next = loadSetup(n + 1);
+        row.persistence = next !== null && next.round?.battleNum === 0 ? { checked: false, why: "the next battle starts a new round" }
+          : moveSwitchPersistence(loadSetup(n), next, b.moveSwitch.before.battler.partyIndex, msRom?.end);
+        if (row.persistence.checked === true && row.persistence.match === false) row.match = false;
+      }
+      return row;
+    })();
     const dsRom = draftSummaryOf(n);
     const draftSummaryRow = dsRom === null ? null : draftSummaryCompare(draftSummary!, dsRom, typeof draftFrames.get(n) === "object" ? draftFrames.get(n) as EngineDraftSummaryFrames : null);
     if (draftSummaryRow !== null && typeof draftFrames.get(n) === "string") (draftSummaryRow as any).engineError = draftFrames.get(n);
     const screensMatch = (screens === null || screens.match) && (draftSummaryRow === null || draftSummaryRow.match) && (speech === null || speech.rom === null || JSON.stringify(speech.engine) === JSON.stringify(speech.rom))
-      && (symbol === null || JSON.stringify(symbol.engine) === JSON.stringify(symbol.rom)) && (lobby === null || lobby.match) && (goon === null || goon.match);
+      && (symbol === null || JSON.stringify(symbol.engine) === JSON.stringify(symbol.rom)) && (lobby === null || lobby.match) && (goon === null || goon.match) && (moveSwitchRow === null || moveSwitchRow.match);
     return {
       battleIndex: n, engineError: b.error, roundPhase: b.roundPhase, swapAfter: b.swapAfter, romSwap: drive.battles?.[n]?.between?.swap ?? null,
       startDiffs: b.start?.diffs ?? null, selection: b.between?.selection ?? null,
       turns: cmp === null ? null : { matched: cmp.matched, engineStates: cmp.engineRows - 1, divergence: cmp.divergence, wideDiffPoints: (cmp.wide as any)?.diffPoints ?? null, wideFirst: (cmp.wide as any)?.first ?? null, wideFinal: (cmp.wide as any)?.final ?? null },
       alignment: b.alignment === undefined ? null : { k: b.engineDrawsBeforeActionMenu, path: b.alignment.path ?? null, strict: b.alignment.simulatedRngStrict ?? null, candidateKs: (b.alignment.candidates ?? []).map((c: any) => c.k), looseVerifiedKs: (b.alignment.candidates ?? []).filter((c: any) => c.verified).map((c: any) => c.k) },
-      ...(engineOnly ? { engineOnly: true } : {}), romStop: d?.stop ?? null, romOutcome: d?.outcome ?? null, speech, symbol, ...(lobby === null ? {} : { lobby }), ...(goon === null ? {} : { goon }), ...(screens === null ? {} : { screens }), ...(draftSummaryRow === null ? {} : { draftSummary: draftSummaryRow }), screensMatch,
+      ...(engineOnly ? { engineOnly: true } : {}), romStop: d?.stop ?? null, romOutcome: d?.outcome ?? null, speech, symbol, ...(lobby === null ? {} : { lobby }), ...(goon === null ? {} : { goon }), ...(moveSwitchRow === null ? {} : { moveSwitch: moveSwitchRow }), ...(screens === null ? {} : { screens }), ...(draftSummaryRow === null ? {} : { draftSummary: draftSummaryRow }), screensMatch,
       match: turnsMatch && screensMatch && (b.start?.diffs?.length ?? 0) === 0 && (n === 0 || b.between?.selection?.matched === true),
       knownDifference: knownFirstTrainerOrder ? "first-trainer-order" : null,
       matchExceptKnown: turnsMatch && screensMatch && (b.start?.diffs?.length ?? 0) === 0 && (n === 0 || b.between?.selection?.matched === true || knownFirstTrainerOrder),

@@ -14,6 +14,7 @@ import romDecisionDriver as rd  # noqa: E402
 from test_sound_event_probe_args import load_probe  # noqa: E402
 
 FUNCS = {"HandleInputChooseAction": 0x1000, "HandleInputChooseMove": 0x2000, "WaitForMonSelection": 0x3000, "Task_HandleChooseMonInput": 0x4000}
+SWITCH_FUNCS = {**FUNCS, "HandleMoveSwitching": 0x5000}
 MAP = """ .text          0x08057458     0x5cc0 src/battle_controller_player.o
  .text          0x08100000      0x100 src/battle_controller_pokedude.o
 """
@@ -27,9 +28,9 @@ NM = """08057458 t HandleInputChooseAction
 """
 
 
-def obs(func="other", action=0, move=0, slot=0, tasks=(), outcome=0, sig=0, order=None):
-    return {**({} if order is None else {"partyOrder": order}), "func": {"action": 0x1001, "move": 0x2001, "party": 0x3001}.get(func, 0x9001), "actionCursor": action, "moveCursor": move,
-            "slotId": slot, "partyTasks": [0x4000] if tasks else [], "outcome": outcome, "sig": sig}
+def obs(func="other", action=0, move=0, slot=0, tasks=(), outcome=0, sig=0, order=None, multi=0):
+    return {**({} if order is None else {"partyOrder": order}), "func": {"action": 0x1001, "move": 0x2001, "party": 0x3001, "switching": 0x5001}.get(func, 0x9001), "actionCursor": action, "moveCursor": move,
+            "slotId": slot, "partyTasks": [0x4000] if tasks else [], "outcome": outcome, "sig": sig, "multiCursor": multi}
 
 
 def run(driver, observations):
@@ -312,6 +313,78 @@ class RomDriverTest(unittest.TestCase):
         self.assertEqual(cm.exception.dump["reason"], "watchdog")
         self.assertEqual(cm.exception.dump["nextDecision"], {"kind": "move", "slot": 0})
 
+    def test_move_switching_is_classified_only_when_the_function_is_known(self):
+        self.assertEqual(rd.RomDriver([], SWITCH_FUNCS).classify(obs("switching")), "switching")
+        self.assertEqual(rd.RomDriver([], FUNCS).classify(obs("switching")), "other")
+
+    def test_a_planned_move_switch_selects_the_source_swaps_at_the_target_and_then_picks_the_moved_slot(self):
+        # rpa5: swap slots 2 and 1 (entry cursor 0 -> RIGHT is bit 0 -> slot 1), then choose slot 1 (where the policy's move now sits)
+        plan = {"kind": "move", "slot": 1, "moveSwitch": {"source": 2, "target": 1, "moveId": 5}}
+        d = rd.RomDriver([plan], SWITCH_FUNCS)
+        frames = [obs("move", move=0), obs("move", move=0),          # DOWN to the source's row...
+                  obs("move", move=2), obs("move", move=2), obs("switching", move=2, multi=0), obs("switching", move=2, multi=0),
+                  obs("switching", move=2, multi=1), obs("switching", move=2, multi=1),
+                  obs("move", move=1)]
+        out = run(d, frames)
+        self.assertEqual(out[0], ["DOWN"])
+        self.assertEqual(out[2], ["SELECT"])
+        self.assertEqual(out[3], [])
+        self.assertEqual(out[4], ["RIGHT"])
+        self.assertEqual(out[6], ["A"])
+        self.assertEqual(out[8], ["A"])  # back at the move menu on slot 1: the policy's move is picked
+        self.assertTrue(d.done())
+        anchor = d.anchors[0]
+        self.assertEqual(anchor["moveSwitch"], {"source": 2, "target": 1, "selectFrame": 3, "entryTarget": 0, "cursorAfter": 1, "confirmFrame": 8})
+
+    def test_fact_requests_come_before_the_select_and_after_the_confirm(self):
+        plan = {"kind": "move", "slot": 0, "moveSwitch": {"source": 0, "target": 1, "moveId": 5}}
+        d = rd.RomDriver([plan], SWITCH_FUNCS)
+        seen = []
+        for o in [obs("move", move=0), obs("move", move=0), obs("switching", move=0, multi=1), obs("switching", move=0, multi=1), obs("move", move=1), obs("move", move=1)]:
+            d.step(o)
+            seen.append(d.take_fact_requests())
+            d.advanced()
+        self.assertEqual(seen, [["before"], [], [], [], ["after"], []])
+        self.assertEqual(d.switch_state["entryTarget"], 1)  # the ROM's entry cursor for source 0 is 1: no D-pad press needed
+
+    def test_the_target_needs_both_bits_walked_in_the_roms_order(self):
+        plan = {"kind": "move", "slot": 3, "moveSwitch": {"source": 3, "target": 0, "moveId": 5}}
+        d = rd.RomDriver([plan], SWITCH_FUNCS)
+        run(d, [obs("move", move=3), obs("move", move=3)])  # SELECT, release
+        out = run(d, [obs("switching", move=3, multi=0), obs("switching", move=3, multi=0)])
+        self.assertEqual(out, [["A"], []])  # entry cursor 0 is already the target
+
+    def test_a_rom_that_ignores_select_is_reported(self):
+        plan = {"kind": "move", "slot": 0, "moveSwitch": {"source": 0, "target": 1, "moveId": 5}}
+        d = rd.RomDriver([plan], SWITCH_FUNCS)
+        with self.assertRaises(rd.DriverError) as ctx:
+            run(d, [obs("move", move=0)] * 8)
+        self.assertEqual(ctx.exception.reason, "the ROM ignored SELECT in the move menu (no HandleMoveSwitching)")
+
+    def test_the_prompt_without_a_plan_is_an_error(self):
+        d = rd.RomDriver([{"kind": "move", "slot": 0}], SWITCH_FUNCS)
+        with self.assertRaises(rd.DriverError):
+            d.step(obs("switching", multi=0))
+
+    def test_a_decision_without_a_plan_never_presses_select(self):
+        d = rd.RomDriver([{"kind": "move", "slot": 1}], SWITCH_FUNCS)
+        self.assertEqual(sum(["SELECT" in (b or []) for b in run(d, [obs("move", move=0), obs("move", move=0), obs("move", move=1)])]), 0)
+        self.assertEqual(d.fact_requests, [])
+
+    def test_load_decisions_validates_the_plan(self):
+        ok = [{"kind": "move", "slot": 1, "moveSwitch": {"source": 0, "target": 1, "moveId": 5}}]
+        self.assertEqual(rd.load_decisions(ok), ok)
+        for bad in ({"source": 1, "target": 1}, {"source": 0, "target": 4}, {}):
+            with self.assertRaises(SystemExit):
+                rd.load_decisions([{"kind": "move", "slot": 0, "moveSwitch": bad}])
+        with self.assertRaises(SystemExit):
+            rd.load_decisions([{"kind": "switch", "partyIndex": 1, "moveSwitch": {"source": 0, "target": 1}}])
+
+    def test_the_optional_function_is_resolved_when_present(self):
+        nm = {**rd.parse_nm(NM), "HandleMoveSwitching": [0x08058138]}
+        self.assertEqual(rd.pick_funcs(nm, (0x08057458, 0x08057458 + 0x5CC0))["HandleMoveSwitching"], 0x08058138)
+        self.assertNotIn("HandleMoveSwitching", rd.pick_funcs(rd.parse_nm(NM), (0x08057458, 0x08057458 + 0x5CC0)))
+
     def test_a_moving_signature_resets_the_watchdog(self):
         d = rd.RomDriver([{"kind": "move", "slot": 0}], FUNCS, watchdog=50)
         run(d, [obs("other", sig=i // 40) for i in range(200)])
@@ -323,7 +396,7 @@ class FakeOracle:
     def __init__(self):
         self.symbols = {k: 0x1000 * (i + 1) for i, k in enumerate(
             ["gBattleMons", "gTasks", "gCurrentMove", "gRngValue", "gLastMoves", "gPartyMenu", "gBattlerControllerFuncs", "gActionSelectionCursor",
-             "gMoveSelectionCursor", "gBattlePartyCurrentOrder", "gBattleOutcome", "gBattlescriptCurrInstr", "gBattleMainFunc", "gBattleControllerExecFlags"])}
+             "gMoveSelectionCursor", "gMultiUsePlayerCursor", "gBattlePartyCurrentOrder", "gBattleOutcome", "gBattlescriptCurrInstr", "gBattleMainFunc", "gBattleControllerExecFlags"])}
         self.frame, self.outcome, self.log = 0, 0, []
 
     def read_u8(self, addr):
@@ -368,6 +441,60 @@ class DriveLabTest(unittest.TestCase):
         result = self.probe.drive_lab(FakeOracle(), FUNCS, [{"kind": "move", "slot": 1}, {"kind": "move", "slot": 0}], cap=20)
         self.assertEqual(result["stop"], "frame-cap")
         self.assertEqual(result["frames"], 20)
+
+
+class MoveSwitchFactsTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.probe = load_probe()
+
+    @staticmethod
+    def box(personality, moves, pp, bonuses, encrypted=True, corrupt=False):
+        """A 100-byte struct Pokemon: personality, OT id, a checksum over the 48 plain data bytes, and the data (xored with personality ^ ot id when `encrypted`)."""
+        import struct
+        from battle_lab import SUBSTRUCT_POSITIONS
+        order = SUBSTRUCT_POSITIONS[personality % 24]
+        plain = bytearray(48)
+        struct.pack_into("<HH", plain, order[0] * 12, 25, 0)
+        plain[order[0] * 12 + 8] = bonuses
+        struct.pack_into("<4H", plain, order[1] * 12, *moves)
+        plain[order[1] * 12 + 8:order[1] * 12 + 12] = bytes(pp)
+        checksum = sum(struct.unpack("<24H", bytes(plain))) & 0xFFFF
+        key = personality ^ 0x1234
+        data = b"".join(struct.pack("<I", struct.unpack_from("<I", plain, o)[0] ^ (key if encrypted else 0)) for o in range(0, 48, 4))
+        raw = bytearray(100)
+        struct.pack_into("<II", raw, 0, personality, 0x1234)
+        struct.pack_into("<H", raw, 28, checksum ^ (0xFFFF if corrupt else 0))
+        raw[32:80] = data
+        return bytes(raw)
+
+    class Oracle:
+        def __init__(self, raw):
+            class Mem:
+                u8 = raw
+            self.core = type("C", (), {"memory": Mem})()
+
+    def test_reads_moves_pp_and_bonuses_from_an_encrypted_or_a_plain_box_and_none_from_a_torn_one(self):
+        from unittest.mock import patch
+        from battle_lab import SUBSTRUCT_POSITIONS
+        with patch.object(self.probe, "SUBSTRUCT_POSITIONS", SUBSTRUCT_POSITIONS):  # the probe module is loaded with battle_lab stubbed out
+            self.reads_moves_pp_and_bonuses()
+
+    def reads_moves_pp_and_bonuses(self):
+        for personality in (0, 7, 23, 0xDEADBEEF):
+            for encrypted in (True, False):
+                raw = self.box(personality, [85, 98, 0, 10], [15, 30, 0, 1], 0b01_10_00_11, encrypted)
+                self.assertEqual(self.probe.read_party_moves(self.Oracle(raw), 0), {"moves": [85, 98, 0, 10], "pp": [15, 30, 0, 1], "ppBonuses": 0b01_10_00_11})
+        self.assertIsNone(self.probe.read_party_moves(self.Oracle(self.box(5, [1, 2, 3, 4], [1, 1, 1, 1], 0, corrupt=True)), 0))
+
+    def test_the_record_says_applied_only_when_the_swap_was_confirmed(self):
+        plan = {"kind": "move", "slot": 1, "moveSwitch": {"source": 0, "target": 1, "moveId": 5}}
+        d = rd.RomDriver([plan], SWITCH_FUNCS)
+        self.assertEqual(self.probe.move_switch_record(rd.RomDriver([{"kind": "move", "slot": 0}], SWITCH_FUNCS), {}, None), {})
+        self.assertEqual(self.probe.move_switch_record(d, {"before": "B"}, None), {"moveSwitch": {"applied": False, "source": 0, "target": 1, "before": "B"}})
+        d.switch_state = {"source": 0, "target": 1, "entryTarget": 1, "cursorAfter": 1, "selectFrame": 3, "confirmFrame": 9, "done": True}
+        rec = self.probe.move_switch_record(d, {"before": "B", "after": "A"}, "E")["moveSwitch"]
+        self.assertEqual((rec["applied"], rec["before"], rec["after"], rec["end"], rec["frames"]), (True, "B", "A", "E", {"select": 3, "confirm": 9}))
 
 
 class SegmentDiffTest(unittest.TestCase):

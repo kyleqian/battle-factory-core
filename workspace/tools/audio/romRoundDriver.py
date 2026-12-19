@@ -916,6 +916,8 @@ def run_engine(args, setup_paths, out_path, known_k=(), variants=()):
         cmd.append(f"--summary={args['summary']}")
     if args["refuse"] is not None:
         cmd.append(f"--refuse={args['refuse']}" + (":stage" if args["refuseStage"] else ""))
+    if args["moveSwitch"]:
+        cmd.append(f"--move-switch={args['moveSwitch']}")
     if known_k:
         cmd.append("--known-k=" + ",".join(str(k) for k in known_k))
     if variants:
@@ -946,7 +948,9 @@ def main():
             "summary": None if opt("--summary") in (None, "") else int(opt("--summary")), "refuse": None if opt("--refuse") in (None, "") else int(opt("--refuse").split(":")[0]),
             "refuseStage": (opt("--refuse") or "").endswith(":stage"),
             # rwr3, opt-in: --draft-summary R[:slot[:rents]] opens the SUMMARY of rental candidate `slot` on the rental screen of round R's draft (R >= 2) once `rents` rentals are taken
-            "draftSummary": None if opt("--draft-summary") in (None, "") else parse_draft_summary(opt("--draft-summary"))}
+            "draftSummary": None if opt("--draft-summary") in (None, "") else parse_draft_summary(opt("--draft-summary")),
+            # rpa5, opt-in: --move-switch N:a:b[,N:a:b] swaps move slots a and b with SELECT at the first fight menu of battle N (0-based over the run); the engine's round mode parses it
+            "moveSwitch": opt("--move-switch", "")}
     if args["goon"] is not None and args["goon"][1] not in GOON_ITEMS:
         raise SystemExit(f"romRoundDriver: --goon N:record|rest|retire, got {opt('--goon')}")
     # --prompt-delay K@N: wait K more frames at the swap prompt after battle N (0-based) before answering (genuine input timing: it moves the RNG cursor

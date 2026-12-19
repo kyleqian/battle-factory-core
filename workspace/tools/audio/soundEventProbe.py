@@ -113,6 +113,37 @@ def read_party_member(oracle, base):
     return out
 
 
+def read_party_moves(oracle, base):
+    """rpa5: moves, PP and PP bonuses of one struct Pokemon (Attacks substruct 0..7 / 8..11, Growth substruct +8), read the way read_party_member does; None while the
+    box is caught half decrypted (the caller keeps the last good reading)."""
+    raw = bytes(oracle.core.memory.u8[base:base + 80])
+    personality, ot_id = struct.unpack_from("<II", raw, 0)
+    checksum = struct.unpack_from("<H", raw, 28)[0]
+    data, key = raw[32:80], personality ^ ot_id
+    xored = b"".join(struct.pack("<I", struct.unpack_from("<I", data, o)[0] ^ key) for o in range(0, 48, 4))
+    for physical in (xored, data):
+        if sum(struct.unpack("<24H", physical)) & 0xFFFF == checksum:
+            order = SUBSTRUCT_POSITIONS[personality % 24]
+            growth, attacks = physical[order[0] * 12:order[0] * 12 + 12], physical[order[1] * 12:order[1] * 12 + 12]
+            return {"moves": list(struct.unpack_from("<4H", attacks, 0)), "pp": list(attacks[8:12]), "ppBonuses": growth[8]}
+    return None
+
+
+def move_switch_facts(oracle, last=None):
+    """rpa5: the move-switch facts (moveSwitchReplay.ts MoveSwitchFacts): battler 0's partyIndex / species / moves / pp / ppBonuses, the three party members' moves /
+    pp / ppBonuses in party-id order (a member read half decrypted keeps `last`'s reading, else None) and gRngValue."""
+    sym = oracle.symbols
+    r8, r16 = oracle.read_u8, oracle.read_u16
+    base = sym["gBattleMons"]
+    battler = {"partyIndex": r8(sym["gBattlerPartyIndexes"]), "species": r16(base), "moves": [r16(base + 0x0C + i * 2) for i in range(4)],
+               "pp": [r8(base + 0x24 + i) for i in range(4)], "ppBonuses": r8(base + 0x3B)}
+    party = []
+    for i in range(3):
+        m = read_party_moves(oracle, sym["gPlayerParty"] + i * 100)
+        party.append(m if m is not None else (last["party"][i] if last is not None else None))
+    return {"battler": battler, "party": party, "rng": oracle.read_u32(sym["gRngValue"])}
+
+
 def wide_state(oracle, lab=None):
     """parity-mac fourth pass: the battle state the wide compare checks at every decision point (soundCensusRomReplay.ts `wideOf` builds the same shape from the
     engine). Raw source fields: gBattleMons, gDisableStructs, gStatuses3, both parties (HP, status1, PP, item of each member), gSideStatuses / gSideTimers,
@@ -163,11 +194,12 @@ def drive_lab(oracle, funcs, decisions, cap=None, lab=None):
         slot = oracle.read_u8(sym["gPartyMenu"] + 9)
         return {"func": func, "actionCursor": oracle.read_u8(sym["gActionSelectionCursor"]), "moveCursor": oracle.read_u8(sym["gMoveSelectionCursor"]),
                 "slotId": slot - 256 if slot & 0x80 else slot, "partyOrder": [oracle.read_u8(sym["gBattlePartyCurrentOrder"] + i) for i in range(3)], "partyTasks": live, "outcome": oracle.read_u8(sym["gBattleOutcome"]),
-                "mainFunc": oracle.read_u32(sym["gBattleMainFunc"]),
+                "mainFunc": oracle.read_u32(sym["gBattleMainFunc"]), "multiCursor": oracle.read_u8(sym["gMultiUsePlayerCursor"]),
                 "sig": (func, row[1], row[2], row[3], oracle.read_u32(sym["gBattlescriptCurrInstr"]), oracle.read_u32(sym["gBattleMainFunc"]),
                         oracle.read_u32(sym["gBattleControllerExecFlags"]), oracle.read_u32(sym["gBattlerControllerFuncs"] + 4), tuple(live))}
 
     frames, timeline, stop, error = [], [], "outcome", None
+    switch_facts, switch_latest = {}, None  # rpa5: the move-switch facts at "before" / "after", and the latest reading since the swap (the "end")
     wide, reread = [], 0  # one wide state per decision, read on the frame its menu was first seen (parity-mac fourth pass)
     row = hp_row()
     timeline.append([0, *row])
@@ -198,6 +230,12 @@ def drive_lab(oracle, funcs, decisions, cap=None, lab=None):
                     for i, m in enumerate(side):
                         if m["species"] is None and fresh_side[i]["species"] is not None:
                             side[i] = fresh_side[i]
+        for tag in driver.take_fact_requests():
+            switch_facts[tag] = move_switch_facts(oracle)
+            if tag == "after":
+                switch_latest = switch_facts[tag]
+        if switch_latest is not None and buttons is not None:
+            switch_latest = move_switch_facts(oracle, switch_latest)
         if buttons is None:
             break
         if len(frames) >= limit:
@@ -212,8 +250,20 @@ def drive_lab(oracle, funcs, decisions, cap=None, lab=None):
             row = cur
     return {"stop": stop, "error": error, "frames": len(frames), "decisionsConsumed": driver.index, "decisionsTotal": len(decisions),
             "segments": romDecisionDriver.rle(frames), "anchors": driver.anchors, "timeline": timeline, "outcome": oracle.read_u8(sym["gBattleOutcome"]),
-            "transitions": driver.trace, "lastObs": {k: v for k, v in obs.items() if k != "sig"},
+            "transitions": driver.trace, **move_switch_record(driver, switch_facts, switch_latest), "lastObs": {k: v for k, v in obs.items() if k != "sig"},
             **({} if lab is None else {"wide": wide, "finalWide": wide_state(oracle, lab)})}
+
+
+def move_switch_record(driver, facts, latest):
+    """The `moveSwitch` key of a drive that planned a SELECT swap (moveSwitchReplay.ts RomMoveSwitch); {} when no decision planned one."""
+    plans = [d["moveSwitch"] for d in driver.decisions if d.get("moveSwitch") is not None]
+    if not plans:
+        return {}
+    st = driver.switch_state
+    if st is None or not st["done"]:
+        return {"moveSwitch": {"applied": False, "source": plans[0]["source"], "target": plans[0]["target"], **({"before": facts["before"]} if "before" in facts else {})}}
+    return {"moveSwitch": {"applied": True, "source": st["source"], "target": st["target"], "entryTarget": st["entryTarget"], "cursorAfter": st["cursorAfter"],
+                           "before": facts["before"], "after": facts["after"], "end": latest, "frames": {"select": st["selectFrame"], "confirm": st["confirmFrame"]}}}
 
 
 def cut_record(limit, remaining):
