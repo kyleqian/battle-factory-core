@@ -1089,3 +1089,42 @@ Not this week: Open Level in the round hunt (Kyle has not decided to show Open L
 2. **The 12-17 run stopped at 17:34 on the account usage limit** (429 "session limit"), not on the disk. Its PROGRESS top entry
    still says IN PROGRESS; the rqa6 brief was written but no worker ran. Leftovers: branch `worker/integration-20261217-173406`,
    worktree `.worktrees/side-20261217-162904`. Check and clean them, close that PROGRESS entry, then go on with rqa6.
+
+## Plan for 2026-12-19 .. 12-26: follow the yield (Kyle, 2026-12-19)
+
+Set by the top layer on Kyle's word ("in general reorganizing to match results is good"); keep this section until 2026-12-27. It
+comes before the "Next work" order for these runs; the plan of 12-10 .. 12-16 is over (delete that section).
+
+**Why (battle-rule differences found 12-03 .. 12-18, counted by the top layer from PROGRESS and the docs):**
+
+| Method | Amount | Rule differences |
+|---|---|---|
+| Code audits against the C (fcs1 clear audit, dca1 .. dca4) | 5 | 9 (Encore; aif1; dca3 D1 text, D2, D4, D5; dca4 D1 .. D3) |
+| Day-job round hunt | ~24,800 rounds | 4 (Color Change, rht5, rhd1, rhd3) |
+| Following up a hunt find | - | 2 (rhd2, rhd5) |
+| Synthetic catcher games | 167 | 0 |
+| Live games | 22 (7 with a battle) | 0 |
+
+A replay that drove a player action for the first time (rwr3, the rental SUMMARY) also found a real difference at once (dsr1, then fla1).
+
+In order:
+0. **Run start, unchanged:** merge `carry/slb2`, read the newest round hunt + triage. A real difference there is still the run's main program,
+   and its class ("where else does this pattern occur?") is the best brief for the next audit: dca1 and dca3 came from such finds.
+1. **Code audits first: at least one per run**, as dca3 / dca4 were done (read-only, C source against the engine, a verdict per site, a ROM lab for
+   each DIFFERS before any fix, a Tier-1 test that fails without the fix). State for each find how often a real player meets it, and fix in that order.
+   Open leads: the battle-rule ones among the 30 claims dca1 read but did not source-trace; dca3's two UNSURE items (the double `ActionFinished` after a faint cancels
+   the second action, `intimidateBattler`'s reader); the `if_random_*` AI handlers branch by branch (dca4 read them at the helper level; check
+   first what dca2 covered). Then choose areas no audit has read yet, the ones players meet most first: held items, abilities, end-of-turn order,
+   the AI's switch and item choice, and the Factory's own code between battles (trainer and rental rolls, IVs by streak, the swap).
+   Keep one table in `docs/` of areas audited, by which step, with the result, so nothing is read twice.
+2. **Replay player actions no replay drives yet.** List what a player can press on the site (draft, battle menus, swap, GO ON, Lobby) against what
+   `docs/parity-mac/round-replay.md` and the catcher drive, then add the missing ones, commonest first. Known gaps: the rental SUMMARY between rents,
+   its other pages and a second view. `REPLAY_DRAFT_SUMMARY` is not in the day mix because 2 of 12 views differ only by the ROM's 56 / 57 lag
+   frame: teach the compare or the triage that class (only that one), then name it "for the day job". The top layer added `REPLAY_SUMMARY`
+   (the swap screen's SUMMARY) to the day mix on 12-19; IDs end in `-sumN`. Do not edit the ops scripts.
+3. **Synthetic catcher games: only as a check** after a rule or timing change, one small batch per run; not as a hunt.
+4. **Live games:** run new exports when the top layer delivers them.
+5. **Then** the "Next work" list: at most one sound step per run, then Scene ON pictures and phone speed.
+
+**Keep following the yield:** at each wind-down add one line to the handoff with the run's differences found per method. Two audits in a row with no
+reachable difference: audit every second run and give the time to item 2. Do not count presentation-only finds as rule differences.
