@@ -65,8 +65,8 @@ describe("rsd1 the known ROM lag frame", () => {
 describe("rsd1 plumbing", () => {
   const ts = readFileSync(new URL("../tools/integration/soundCensusRomReplay.ts", import.meta.url), "utf8");
   it("the round compare lets only the draft-summary class into matchExceptKnown, and leaves match and knownDifference alone", () => {
-    expect(ts).toContain("const screensMatch = screensMatchWith((draftSummaryRow === null || draftSummaryRow.match) && (draftSummary2Row === null || draftSummary2Row.match));");
-    expect(ts).toContain("const screensMatchExceptKnown = screensMatchWith((draftSummaryRow === null || draftSummaryRow.matchExceptKnown === true) && (draftSummary2Row === null || draftSummary2Row.matchExceptKnown === true));");
+    expect(ts).toContain("const screensMatch = screensMatchWith((draftSummaryRow === null || draftSummaryRow.match) && (draftSummary2Row === null || draftSummary2Row.match), draftHoldRow === null || draftHoldRow.match);");
+    expect(ts).toContain("const screensMatchExceptKnown = screensMatchWith((draftSummaryRow === null || draftSummaryRow.matchExceptKnown === true) && (draftSummary2Row === null || draftSummary2Row.matchExceptKnown === true), draftHoldRow === null || draftHoldRow.matchExceptKnown === true);");
     expect(ts).toContain("match: turnsMatch && screensMatch && (b.start?.diffs?.length ?? 0) === 0 && (n === 0 || b.between?.selection?.matched === true),");
     expect(ts).toContain("matchExceptKnown: turnsMatch && screensMatchExceptKnown && (b.start?.diffs?.length ?? 0) === 0");
     expect(ts).toContain("knownDifference: knownFirstTrainerOrder ? \"first-trainer-order\" : null,");
