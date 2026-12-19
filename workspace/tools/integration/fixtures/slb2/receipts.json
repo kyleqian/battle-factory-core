@@ -1,0 +1,194 @@
+{
+ "charge-plr": {
+  "route": "player release after a charge turn, no sun",
+  "window": [
+   936,
+   1000
+  ],
+  "stepFrames": 2,
+  "before": [
+   {
+    "tag": "F1",
+    "frames": 33,
+    "differingFrames": 19,
+    "maxPx": 17931,
+    "sumPx": 340416,
+    "firstDiffFrame": 952,
+    "lastDiffFrame": 988
+   },
+   {
+    "tag": "F2",
+    "frames": 32,
+    "differingFrames": 18,
+    "maxPx": 17931,
+    "sumPx": 322485,
+    "firstDiffFrame": 953,
+    "lastDiffFrame": 987
+   }
+  ],
+  "after": [
+   {
+    "tag": "G1",
+    "frames": 33,
+    "differingFrames": 0,
+    "maxPx": 0,
+    "sumPx": 0,
+    "firstDiffFrame": null,
+    "lastDiffFrame": null
+   },
+   {
+    "tag": "G2",
+    "frames": 32,
+    "differingFrames": 0,
+    "maxPx": 0,
+    "sumPx": 0,
+    "firstDiffFrame": null,
+    "lastDiffFrame": null
+   }
+  ]
+ },
+ "charge-foe": {
+  "route": "foe release after a charge turn, no sun",
+  "window": [
+   1420,
+   1484
+  ],
+  "stepFrames": 2,
+  "before": [
+   {
+    "tag": "F1",
+    "frames": 33,
+    "differingFrames": 19,
+    "maxPx": 18015,
+    "sumPx": 342258,
+    "firstDiffFrame": 1436,
+    "lastDiffFrame": 1472
+   },
+   {
+    "tag": "F2",
+    "frames": 32,
+    "differingFrames": 18,
+    "maxPx": 18015,
+    "sumPx": 324243,
+    "firstDiffFrame": 1437,
+    "lastDiffFrame": 1471
+   }
+  ],
+  "after": [
+   {
+    "tag": "G1",
+    "frames": 33,
+    "differingFrames": 0,
+    "maxPx": 0,
+    "sumPx": 0,
+    "firstDiffFrame": null,
+    "lastDiffFrame": null
+   },
+   {
+    "tag": "G2",
+    "frames": 32,
+    "differingFrames": 0,
+    "maxPx": 0,
+    "sumPx": 0,
+    "firstDiffFrame": null,
+    "lastDiffFrame": null
+   }
+  ]
+ },
+ "sun-plr": {
+  "route": "player one-turn release in sun",
+  "window": [
+   1320,
+   1384
+  ],
+  "stepFrames": 2,
+  "before": [
+   {
+    "tag": "F1",
+    "frames": 33,
+    "differingFrames": 19,
+    "maxPx": 17931,
+    "sumPx": 340416,
+    "firstDiffFrame": 1336,
+    "lastDiffFrame": 1372
+   },
+   {
+    "tag": "F2",
+    "frames": 32,
+    "differingFrames": 18,
+    "maxPx": 17931,
+    "sumPx": 322485,
+    "firstDiffFrame": 1337,
+    "lastDiffFrame": 1371
+   }
+  ],
+  "after": [
+   {
+    "tag": "G1",
+    "frames": 33,
+    "differingFrames": 0,
+    "maxPx": 0,
+    "sumPx": 0,
+    "firstDiffFrame": null,
+    "lastDiffFrame": null
+   },
+   {
+    "tag": "G2",
+    "frames": 32,
+    "differingFrames": 0,
+    "maxPx": 0,
+    "sumPx": 0,
+    "firstDiffFrame": null,
+    "lastDiffFrame": null
+   }
+  ]
+ },
+ "sun-foe": {
+  "route": "foe one-turn release in sun (the player set it)",
+  "window": [
+   380,
+   470
+  ],
+  "stepFrames": 2,
+  "before": [
+   {
+    "tag": "F1",
+    "frames": 46,
+    "differingFrames": 18,
+    "maxPx": 18428,
+    "sumPx": 331642,
+    "firstDiffFrame": 382,
+    "lastDiffFrame": 416
+   },
+   {
+    "tag": "F2",
+    "frames": 45,
+    "differingFrames": 19,
+    "maxPx": 18428,
+    "sumPx": 350070,
+    "firstDiffFrame": 381,
+    "lastDiffFrame": 417
+   }
+  ],
+  "after": [
+   {
+    "tag": "G1",
+    "frames": 46,
+    "differingFrames": 0,
+    "maxPx": 0,
+    "sumPx": 0,
+    "firstDiffFrame": null,
+    "lastDiffFrame": null
+   },
+   {
+    "tag": "G2",
+    "frames": 45,
+    "differingFrames": 0,
+    "maxPx": 0,
+    "sumPx": 0,
+    "firstDiffFrame": null,
+    "lastDiffFrame": null
+   }
+  ]
+ }
+}

@@ -13,7 +13,7 @@ import { liveView, type Fixture } from "../tools/integration/liveAdapterFramebuf
 const FIXTURES = "tools/integration/fixtures/audit-18/fixtures";
 const fixture = (name: string) => JSON.parse(readFileSync(`${FIXTURES}/${name}.json`, "utf8")) as Fixture & { rom: { invisible: boolean[] } };
 
-const presents = (name: string, hidden: { player: boolean; opponent: boolean }, present = liveMoveAnimationPresentationProven) => {
+const presents = (name: string, hidden: { player: boolean; opponent: boolean }, present: typeof liveMoveAnimationPresentation | typeof liveMoveAnimationPresentationProven = liveMoveAnimationPresentationProven) => {
   const v = liveView(fixture(name), 0);
   const e = v.effect!;
   if (e.type !== "move") throw new Error("expected a move effect");

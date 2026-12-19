@@ -150,10 +150,14 @@ function compareFrame(app: Uint8Array, oracle: Uint8Array): Omit<RowResidual, "o
   };
 }
 
-/** The retained unleash corpus skips ROM frames 789..827 (the restorebg fade): rows 151.. are the post-fade frames 828.., live ages 190... */
+/**
+ * The retained unleash corpus skips two 39-frame ROM runs: the restorebg fade (frames 789..827: rows 151.. are the post-fade frames 828.., live ages 190..)
+ * and SetSolarBeamBg's fadetobg (frames 603..641, slb2: rows 0..3 are the arena rows before it, live ages -39..-36; row 4 is frame 642, age 4).
+ */
 const RETAINED_UNLEASH_FADE_GAP = 39;
 function retainedRenderAge(body: Body, age: number): number {
-  return body === "unleash" && age >= 151 ? age + RETAINED_UNLEASH_FADE_GAP : age;
+  if (body !== "unleash") return age;
+  return age < 4 ? age - RETAINED_UNLEASH_FADE_GAP : age >= 151 ? age + RETAINED_UNLEASH_FADE_GAP : age;
 }
 
 function compareOrientation(orientation: Orientation): readonly RowResidual[] {

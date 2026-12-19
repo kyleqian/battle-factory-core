@@ -24,7 +24,9 @@ describe("MOVE_SOLAR_BEAM source-relative reducer", () => {
     expect(unleash).toMatchObject({ active: true, background: { variant: "opponent", active: true, impact: true }, sound: "SE_M_SOLAR_BEAM" });
     expect(unleash.bigOrbs).toHaveLength(1);
     expect(unleash.smallOrbs).toHaveLength(1);
-    expect(solarBeamAtAge(3, "unleash", "player", "opponent", playerCenter, opponentCenter).background).toMatchObject({ impact: false, bldy: 0 });
+    // slb2: the solar map swaps in on fadetobg's plateau (age -15), well before the age-4 sound row; the arena holds before the fade (ages <= -34).
+    expect(solarBeamAtAge(3, "unleash", "player", "opponent", playerCenter, opponentCenter).background).toMatchObject({ impact: true, bldy: 0 });
+    expect(solarBeamAtAge(-36, "unleash", "player", "opponent", playerCenter, opponentCenter).background).toMatchObject({ impact: false, bldy: 0 });
     const bg = (age: number) => solarBeamAtAge(age, "unleash", "player", "opponent", playerCenter, opponentCenter).background;
     expect(bg(151)).toMatchObject({ impact: true, bldy: 0 });
   });

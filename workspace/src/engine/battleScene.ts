@@ -34156,7 +34156,7 @@ function renderSceneOn_SOLAR_BEAM(fb: Uint8Array, state: SceneOnMovePresentation
       });
     }
     // Elevated opponents keep the enemy shadow for the first source display.
-    if (liveField && view.age === 0) {
+    if (liveField && view.age <= 0) {
       const shadowBattler = view.attacker.geometry.side === "opponent" ? view.attacker : view.target;
       drawSourceOpponentEnemyShadow(
         fb, shadowBattler.species, shadowBattler.geometry.battlePositionCenter,
@@ -61265,7 +61265,8 @@ export function renderBattleResolutionLiveView(
   const presentation = effect?.type === "move"
     ? liveMoveAnimationPresentation(
         effect.request, view.field, effect.age, effect.paletteInput,
-        effect.spriteAllocatorInput, effect.spriteOrderInput, effect.presentationRng, effect.battlerX2Input, hiddenSides,
+        effect.spriteAllocatorInput, effect.spriteOrderInput, effect.presentationRng, effect.battlerX2Input, hiddenSides, undefined,
+        effect.headFadeAge,
       )
     : null;
   if (!presentation) {
