@@ -40,8 +40,8 @@ python3 tools/audio/romRoundSummary.py /abs/outdir
   draft is driven) open the SUMMARY of rental candidate `slot` (0..5, default 0) after `rents` rentals (0..2, default 0; with a ball rented its sprite rocks and rolls `Random()`),
   hold it 150 frames, close it with B, close the menu with B, then draft as usual ("The rental screen's SUMMARY" below). The ID gets `-dsumR[-slot[-rents]]`. Unset, every argument,
   output file and summary line is what it was (3 of 3 re-drives `cmp`-identical, below). Set, a view whose frames differ makes that battle's `match` false: it is a finding, not noise.
-  One class is known (rsd1, below): a ROM lag frame on the way back (B to the menu 56 against 57, one fewer draw at rents 0) keeps the battle's `match` false but counts for `matchExceptKnown` (`knownDraftSummary` on the battle),
-  which is what the day job's rows and `triageRoundHunt.py` read; everything else on the view still differs.
+  Two classes are known (rsd1, rsd2, below): a ROM lag frame on the way back (B to the menu 56 against 57, one fewer draw at rents 0) and one on the way in (A on SUMMARY to the summary's input 64 against 63, draws equal), alone or together,
+  keep the battle's `match` false but count for `matchExceptKnown` (`knownDraftSummary` on the battle), which is what the day job's rows and `triageRoundHunt.py` read; everything else on the view still differs.
 - `ROM_REPLAY_SWAP_OVERRIDE=N:player|enemy`: after battle N (0-based, over the whole run) cancel the swap instead (YES, then back out at that
   list). The swap policy `cancel` does this after every win.
 - `REPLAY_PROMPT_DELAY=K@N`: the ROM waits K more frames at the swap prompt after battle N (0-based) before answering, like a slower player.
@@ -257,7 +257,7 @@ view's rows:
 |---|---|---|---|
 | opened, slot, slot back, menu cursor back, round, rents | as asked | as asked | MATCH 12/12 |
 | A on slot to the menu's first input | 25 | 25 | MATCH 12/12 |
-| A on SUMMARY to the summary's first input | 63 | 63 | MATCH 12/12 |
+| A on SUMMARY to the summary's first input | 63 | 63 | MATCH 12/12; rsd1: ROM 64 in 3 of 24 views; rsd2: match-except-known (a CPU-time lag frame) |
 | B to the menu's first input | 56 (2), 57 (10) | 53, dsr1: 57 | rwr3 DIFFERS 12/12; dsr1 MATCH 10/12 (the 2 ROM 56 views: a CPU-time lag frame); rsd1: those are match-except-known, 3 of the 24 views applied |
 | LCG steps over the view (rents 0) | 232 or 233 = one per frame | 229, dsr1: 233 | rwr3 DIFFERS 5/5; dsr1 MATCH 3/5 (the same 2 views); rsd1: known with them (232 against 233) |
 | surplus draws over one per frame (rents 1 or 2) | 0 (5 rounds), 1 (2 rounds) | n/a | the engine has no ball to compare |
@@ -297,7 +297,37 @@ their command list with them (rwr3's `batch*.txt` too), so "the 12" is rebuilt: 
 
 So the lag class itself held where it showed alone (the ROM's 56 appeared in 4 of the 24 views: 3 alone, all rents 0, accepted; the fourth, `2990009`, with a 64), but the batch is **not** 12/12 and 10/10: a second ROM lag frame is on the way **in**, *A on SUMMARY to the summary's first input* 64 against 63
 (3 of 24 views: Scene on 2, off 1; slots 2, 5, 2; with no pattern in slot, rents or round that the 24 show), the same kind of one-frame state-0 slip on the ROM's side. It is a different row, the compare does not accept it, and `2990009` shows why the guard is "no other row": its
-56 comes with a 64. Draws equal 233 / 233 in the two views whose B to menu is 57. Not changed here (`src/`, the engine's CPU time); a class for it needs its own probe (`rsd2`, below).
+56 comes with a 64. Draws equal 233 / 233 in the two views whose B to menu is 57. Not changed here (`src/`, the engine's CPU time); a class for it needed its own probe (rsd2, next).
+
+**rsd2 (the way in's 64: a CPU-time lag frame; the class is accepted, `src/` is not changed).** What makes the ROM's input 64 against 63 is the same kind of frame slip as the way back's 56, not a rule the engine could price.
+`CB2_InitSummaryScreen` is `while (MenuHelpers_ShouldWaitForLinkRecv() != TRUE && LoadGraphics() != TRUE && MenuHelpers_IsLinkActive() != TRUE);`, so every load state of the summary (up to `BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, RGB_BLACK)` in state 24)
+runs in one CPU-bound pass of the callback. Whether that pass ends 5 scanlines before the frame's VBlank or just after it depends on how long the VBlank handler and the sound mixer took in the frames before, and that depends on the phase
+of the press (the mixer's 7-frame PCM DMA cycle, `gSoundInfo.pcmDmaCounter`). A pass that ends after VBlank pushes the summary's own `MainCB2`, the fade's start and so its end (`gPaletteFade.active` falling, the ROM's "taken" press) one frame later: 64.
+Evidence (`.integration/evidence/rsd2/probe/`, `tools/probe/rsd2SummaryOpenProbe.py` and `tools/probe/rsd2InitScanline.py`; the opt-in `ROM_REPLAY_DSUM_TRACE=1` / `ROM_REPLAY_DSUM_SAVE_STATE=FILE` of `romRoundDriver.py` write a per-frame fade/callback trace and a raw state at the A press):
+- Same state, other press phase: `2081020-...-on-r3-dsum2-2-0`'s state saved at its A press, replayed with 0..13 idle frames before the press, gives the fade's end at the late frame (64) for delays 0, 1, 6, 9..13 and at the on-time frame (63) for delays 2..5, 7, 8 (`sweep-2081020-on-wide.json`, `sweep-summary.txt`).
+  The other way too: a 63 state (`2992004`, Scene on) turns into a 64 at delay 8 and stays 63 at the other 13 delays; `2992003` (Scene off) stays 63 at all 14. Nothing but the press phase changed, so it is not a function of the view, slot or rents.
+- The scanline margin (`scan-on.json`): the init loop's last pass ends at VCOUNT 193 of frame +4 (after the VBlank at 160) with delay 0 and at VCOUNT 155 of frame +3 (5 scanlines early) with delay 2; the CPU steps of the pass differ by about 22.7k (7%), the VBlank handler's / mixer's cost.
+- The draw count does not change: the view's hold is anchored on the init callback's first frame, so the late frame moves the fade, not the 150 held frames: draws 233 / 233 in every 64-alone view (the supervisor's guess "one more ROM draw" does not hold). The way back's 56 is the same kind of slip in `CB2_InitSelectScreen` state 0 and does cost a draw (232).
+- Reproducible per state and not per run: the re-drives of `2990012` (64) and `2990009` (64 and 56) came out identical.
+The engine has no CPU-cycle model, so there is nothing to price (class (a), not (b)); a model would be the whole VBlank handler's and mixer's cycle count.
+
+The compare (`draftSummaryReplay.ts`) now has three class names for the lag frames: `rom-cpu-lag-frame` (way back alone, rsd1), `rom-cpu-lag-frame-in` (way in alone: A to the summary's input ROM 64 against engine 63, every other row matching, draws equal) and `rom-cpu-lag-frame-in-out` (both, with rsd1's draw rule at rents 0).
+`match` stays false for every such view; the battle's `matchExceptKnown` and `knownDraftSummary` take them. Rejected, still DIFFERS (`tests/rsd2DraftSummaryLagIn.test.ts`, 9 tests): ROM 65 or 62, 64 with a different draw count, 64 together with any other differing row (slot, cursor, the first input, the round, the rents),
+the way in's 64 together with a way back that is not 56 against 57 (or 56 without its one fewer draw at rents 0), no engine frames. `romRoundSummary.py` names both classes.
+
+Measured 2026-12-19 (`nice -n 10`, at most 2 ROM jobs; evidence `.integration/evidence/rsd2/`: `opt/` the rounds and `batch.txt`, `verdict.py`, `recompare/` the 24 rsd1 views through the new compare, `probe/`):
+
+| Batch | Views | MATCH | match-except-known | DIFFERS |
+|---|---|---|---|---|
+| rsd1's 24 views, re-compared with the new compare (no ROM; their `drive.json` and `engine.json`) | 24 | 18 | 6: way in alone 2 (`2081020`, `2990012`), both 1 (`2990009`), way back alone 3 (`2080020`, `2080281`, `2080549`) | 0 |
+| fresh, seeds 2,992,001..2,992,012 (power-v1, ai-v1, random-v1, census; swaps never/cancel/weakest/random; challenges 0..7; Scene off 7 / on 5; `REPLAY_ROUNDS` 2 and 3; slots 2..5; rents 0, 1, 2) | 12 | 8 | 4: way in alone 1 (`2992001`, draws 233 / 233), way back alone 3 (`2992002`, `2992007`, `2992009`: B to menu 56, draws 232 / 233, all rents 0) | 0 |
+| re-drives of the two ROM 64 views (`2990012`, `2990009`) | 2 | 0 | 2, identical to the first drive | 0 |
+
+36 views in all: 26 MATCH, 10 match-except-known (the way in 3 alone, 1 with the way back, the way back 6), 0 DIFFERS; every round's `matchExceptKnown` true, the other battles of each round matched. The way in's 64 appeared in 4 of the 36 views (Scene on 2, off 2), the way back's 56 in 7, and no view showed a lag class outside these two.
+(`2080236-...-dsum2-0-1` in the rsd1 files is the tool-limit run, not a view: see below, it is not counted.)
+
+**For the day job: `REPLAY_DRAFT_SUMMARY=R:slot:rents`** with R >= 2 and `REPLAY_ROUNDS` >= R, slot 0..5, rents 0..2, and the slot must be one the draft policy `first` has not rented: `first` rents positions 0..rents-1, so use **slot >= rents** (`REPLAY_DRAFT_SUMMARY=2:3:1`, `3:2:0`, `2:5:2` ...);
+a taken slot opens no menu and the driver stops with "the rental screen's menu did not open for the summary view". Read the round's `matchExceptKnown` (the day job's rows and `triageRoundHunt.py` do); `match` is false on the 10 of 36 lag-frame views by design. Anything else on the view (`knownDraftSummary` absent and the view's `match` false) is a finding.
 
 Not applied (reported, a match): the run did not reach round R's draft (a frame-cap, a lost battle).
 
@@ -390,7 +420,7 @@ did not MATCH:
   is compared with them, not a screen of the site's.
 - The look and timing of Noland's lines on the site (box by box, frames): the replay compares which lines play, not how they are drawn.
 - Return battles past 63 (84, 105, ...): the lab stages challenges 0..7; battle 63 is reached as the second round of a run from challenge 7.
-- On the screens: the summary screen from the rental screen is `REPLAY_DRAFT_SUMMARY` (round 2 onward only, one candidate, not between rents, not the other pages or a second view (next: rsd2, which wants the way in's 64-against-63 lag frame understood first, then a second view in the same draft); round 1's draft is the
+- On the screens: the summary screen from the rental screen is `REPLAY_DRAFT_SUMMARY` (round 2 onward only, one candidate, not between rents, not the other pages or a second view in the same draft (the way in's 64-against-63 is understood and accepted: rsd2); round 1's draft is the
   anchor draft the tests cover); the rental screen's same-species refusal (the swap screen's is
   `REPLAY_REFUSE`, only staged: a real trainer never has a Pokemon to refuse). Cancel after YES is covered (policy `cancel`).
 - Open Level (level 100 sets 372..881): the lab and the replay are Level 50 only.
