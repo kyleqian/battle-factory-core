@@ -158,6 +158,58 @@ export function holdRecord(rows: Row[]): HoldRecord | null {
   return { changes, pressed: rows[last]![0] - t0 + 1, cursorAfter: valueAt(rows, tEnd, 3), draws: end ? end[7] - rows[first]![7] : null };
 }
 
+/** The held key's cursor changes as [advance from the first held advance, the cursor landed on], same window as `holdRecord.changes`. */
+export function holdChanges(rows: Row[]): [number, number][] {
+  const first = rows.findIndex((r) => r[1] === "picker-own" && r[2] === 1 && r[8].length === 1 && (r[8][0] === "DOWN" || r[8][0] === "UP"));
+  if (first < 0) return [];
+  let last = first;
+  while (rows[last + 1] && rows[last + 1]![8].length === 1 && rows[last + 1]![8][0] === rows[first]![8][0] && rows[last + 1]![0] === rows[last]![0] + 1) last += 1;
+  const t0 = rows[first]![0];
+  const tEnd = rows[last]![0] + 1;
+  const out: [number, number][] = [];
+  let prev = rows[first]![3];
+  for (const r of rows.slice(first + 1)) {
+    if (r[0] > tEnd) break;
+    if (r[3] !== prev) out.push([r[0] - t0, r[3]]);
+    prev = r[3];
+  }
+  return out;
+}
+
+/** The balls whose landing the ROM's CPU time may move by one frame, and the ones the engine prices costly (its rule): rpa4b's phase band. */
+export interface PhaseBand {
+  phase: readonly number[];
+  lag: readonly number[];
+}
+export const KNOWN_PHASE = "rom-key-lag-frame-phase";
+
+/** Class `rom-key-lag-frame-phase` for the swap list's held key (rpa4b; the rental screen's holdLagClass on the list's two-cursor walk): the ROM's cursor changes go the engine's way (same cursors in the same order),
+ * the first intervals are the engine's, and an interval that follows a landing on a band ball is the engine's, one frame longer where the engine prices the ball cheap, or one frame shorter where it prices it costly
+ * (the frame's CPU time tipped the scanline margin of a +1..+14 landing over, or back: evidence/rpa4b/sc5, 78 px and 72 px balls in one view, margin sign = the ROM's interval). Nothing else differs.
+ * The engine's changes past the ROM's list must fall after the hold's end once shifted (the last landing's own interval may add one more frame, where the engine prices it cheap); the ROM's extra changes after the engine's list ends go on at 5 or 6 frames, alternating cursors, inside the hold. */
+export function swapHoldLagClass(engine: [number, number][], rom: [number, number][], band: PhaseBand, frames: number): { accepted: boolean; shift: number } {
+  let shift = 0, prevE = 0, prevR = 0;
+  const n = Math.min(engine.length, rom.length);
+  for (let k = 0; k < n; k += 1) {
+    if (engine[k]![1] !== rom[k]![1]) return { accepted: false, shift };
+    const d = (rom[k]![0] - prevR) - (engine[k]![0] - prevE);
+    const slot = k > 0 ? rom[k - 1]![1] : -1;
+    const allowed = k === 0 || !band.phase.includes(slot) ? [0] : band.lag.includes(slot) ? [0, -1] : [0, 1];
+    if (!allowed.includes(d)) return { accepted: false, shift };
+    shift += d;
+    prevE = engine[k]![0];
+    prevR = rom[k]![0];
+  }
+  const lastSlot = n > 0 ? rom[n - 1]![1] : -1;
+  const lastExtra = band.phase.includes(lastSlot) && !band.lag.includes(lastSlot) ? 1 : 0;
+  for (let k = n; k < engine.length; k += 1) if (engine[k]![0] + shift + lastExtra <= frames) return { accepted: false, shift };
+  for (let k = n; k < rom.length; k += 1) {
+    const iv = rom[k]![0] - rom[k - 1]![0];
+    if (k < 2 || rom[k]![1] !== rom[k - 2]![1] || (iv !== 5 && iv !== 6) || rom[k]![0] > frames) return { accepted: false, shift };
+  }
+  return { accepted: true, shift };
+}
+
 export interface CompareRow {
   row: string;
   rom: unknown;
@@ -167,7 +219,7 @@ export interface CompareRow {
 const cmp = (row: string, rom: unknown, engine: unknown): CompareRow => ({ row, rom, engine, match: JSON.stringify(rom) === JSON.stringify(engine) });
 
 /** The rows of one variant, frame rows first (a frame difference is the cause of every later one), then the draws, then the cursors. */
-export function compareVariant(spec: SwapVariantSpec, rom: Row[], engine: Row[]): { rows: CompareRow[]; match: boolean } {
+export function compareVariant(spec: SwapVariantSpec, rom: Row[], engine: Row[], band?: PhaseBand): { rows: CompareRow[]; match: boolean; known?: string } {
   const rows: CompareRow[] = [];
   if (spec.variant === "updown" && spec.hold > 0) {
     const r = holdRecord(rom);
@@ -176,6 +228,13 @@ export function compareVariant(spec: SwapVariantSpec, rom: Row[], engine: Row[])
     rows.push(cmp("hold.pressed", r?.pressed ?? null, e?.pressed ?? null));
     rows.push(cmp("hold.draws", r?.draws ?? null, e?.draws ?? null));
     rows.push(cmp("hold.cursorAfter", r?.cursorAfter ?? null, e?.cursorAfter ?? null));
+    const bad = rows.filter((x) => !x.match).map((x) => x.row);
+    if (band && bad.length > 0 && bad.every((x) => x === "hold.changeFrames" || x === "hold.cursorAfter")) {
+      const re = holdChanges(rom), ee = holdChanges(engine);
+      const last = (c: [number, number][], fallback: number | null) => (c.length > 0 ? c[c.length - 1]![1] : fallback);
+      const tail = (x: HoldRecord | null, c: [number, number][]) => x !== null && x.cursorAfter === last(c, null);
+      if (swapHoldLagClass(ee, re, band, r?.pressed ?? 0).accepted && tail(r, re) && tail(e, ee)) return { rows, match: false, known: KNOWN_PHASE };
+    }
   } else {
     const plan = planFor(spec.variant);
     const r = segments(rom, plan);

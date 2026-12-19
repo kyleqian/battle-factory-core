@@ -9,6 +9,8 @@ import { FactorySession } from "../../src/factorySession.ts";
 import type { GbaButton } from "../../src/input.ts";
 import { ActionLog, RandomPlayer, Rng } from "../soak/randomRoundSoakDriver.ts";
 import { lcgDistance } from "./gapReplay.ts";
+import { CATEGORY_BY_SPECIES } from "../../src/engine/factorySwapRender.ts";
+import { CURSOR_MOVE_PHASE_MAX_WIDTH, CURSOR_MOVE_PHASE_MIN_WIDTH, cursorMoveLagsKeys, cursorMoveWidth } from "../../src/engine/factoryDraftScreen.ts";
 import { compareVariant, parseSwapVariant, planFor, type Kind, type Row, type SwapVariantSpec } from "./swapVariantReplay.ts";
 
 const mix = (v: number) => {
@@ -141,10 +143,14 @@ function main() {
     const names = (speciesNamesData.species as { name: string }[]);
     const romMons = Array.isArray(sv.mons) ? (sv.mons as number[]).map((id) => names[id]?.name ?? "") : null;
     const engine = measureEngineSwap(sessionAtSwapScreen(refSeed, scene), spec, accept ? accept[3] : 0, romMons);
-    const compared = engine.error ? { rows: [], match: false } : compareVariant(spec, sv.rows, engine.rows);
+    const own = (romMons ?? []).slice(0, 3);
+    const bandOf = (pick: (n: string) => boolean) => own.flatMap((n, i) => (pick(n) ? [i] : []));
+    const width = (n: string) => cursorMoveWidth(n, CATEGORY_BY_SPECIES[n] ?? "");
+    const band = { phase: bandOf((n) => width(n) >= CURSOR_MOVE_PHASE_MIN_WIDTH && width(n) <= CURSOR_MOVE_PHASE_MAX_WIDTH), lag: bandOf((n) => cursorMoveLagsKeys(n, CATEGORY_BY_SPECIES[n] ?? "")) };
+    const compared: { rows: { row: string; rom: unknown; engine: unknown; match: boolean }[]; match: boolean; known?: string } = engine.error ? { rows: [], match: false } : compareVariant(spec, sv.rows, engine.rows, romMons ? band : undefined);
     ok &&= compared.match && sv.done === true;
     out.push({ battle: b.battleIndex, variant: spec.variant, hold: spec.hold, done: sv.done, engineError: engine.error, pickFollowed: engine.pickFollowed, entryReady: { rom: sv.rows.find((r: Row) => r[1] === "picker-own" && r[2] === 1)?.[0] ?? null, engine: engine.entryReady }, ...compared, romRows: sv.rows, engineRows: engine.rows });
-    console.log(`battle ${b.battleIndex} ${spec.variant}${spec.hold ? `:hold:${spec.hold}` : ""}: ${compared.match && sv.done ? "MATCH" : "DIFF"}${engine.error ? ` engineError=${engine.error}` : ""} ${compared.rows.map((r) => `${r.row}=${JSON.stringify(r.rom)}/${JSON.stringify(r.engine)}${r.match ? "" : "!"}`).join(" ")}`);
+    console.log(`battle ${b.battleIndex} ${spec.variant}${spec.hold ? `:hold:${spec.hold}` : ""}: ${compared.match && sv.done ? "MATCH" : compared.known && sv.done ? `MATCH-KNOWN(${compared.known})` : "DIFF"}${engine.error ? ` engineError=${engine.error}` : ""} ${compared.rows.map((r) => `${r.row}=${JSON.stringify(r.rom)}/${JSON.stringify(r.engine)}${r.match ? "" : "!"}`).join(" ")}`);
   }
   if (out.length === 0) console.log("no swap variant was recorded in the drive (the battle's swap did not open, or the variant is off)");
   if (opt("--out")) writeFileSync(opt("--out")!, JSON.stringify(out));
