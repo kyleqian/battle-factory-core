@@ -772,7 +772,9 @@ describe("random round soak driver (green milestone pin)", () => {
     // rpa3d (a battle starts from the live RNG at its inBattle frame, so every battle's rolls moved): seed 13 no longer commits Baton Pass. Re-scanned full-policy seeds
     // 0..39 (tools/soak/batonPassSearch.ts --seeds 0:40 --parallel 2): candidates 4, 14, 22, 38. Seed 4 is the lowest (Baton Pass commits 2, first commit 55440, halt 55479
     // on AIPOM in battleIndex 0, two Lobby new challenges). Pin 13 -> 4.
-    const result = runSeed(4, {
+    // rpa6 (a summary mon change returns input 3 advances later, 23 as the ROM: the soak driver's SUMMARY presses land on new phases): seed 4 no longer commits Baton Pass.
+    // Re-scanned full-policy seeds 0..39 (tools/soak/batonPassSearch.ts --seeds 0:40 --parallel 2): candidates 14, 22, 38. Seed 14 is the lowest. Pin 4 -> 14.
+    const result = runSeed(14, {
       maxFrames: 80_000,
       renderEvery: 0,
       coverage: observer as never,

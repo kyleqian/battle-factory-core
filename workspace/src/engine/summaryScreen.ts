@@ -208,6 +208,16 @@ export const SUMMARY_MOVE_SELECT_CLOSE_TICKS = 4;
  * portrait at +16, types at +17, mon info at +18, page text at +19/+20).
  */
 export const SUMMARY_MON_TRANSITION_TICKS = 20;
+/**
+ * rpa6: Task_ChangeSummaryMon keeps the task after the last visible change:
+ * state 11's page text finishes, state 12 clears the portrait's wait flag and
+ * the default state hands back to Task_HandleInput one frame later. The ROM
+ * (15 mon changes, 11 views) takes the next key 23 advances after the press
+ * on the Info and Skills pages (22 / 24 in ~1 of 5: CPU-time slips) and 24 on
+ * the Moves pages, the engine's visible replacement being done at 20 / 22.
+ */
+export const SUMMARY_MON_INPUT_TAIL_TICKS = 3;
+export const SUMMARY_MON_MOVES_INPUT_TAIL_TICKS = 2;
 export const SUMMARY_MON_MAX_SLOT = 5;
 
 /**
@@ -578,6 +588,10 @@ export function advanceSummaryScreen(state: SummaryScreenState): SummaryScreenSt
       return {
         ...state,
         monTransition: null,
+        inputLockTicks:
+          state.page === "battleMoves" || state.page === "contestMoves"
+            ? SUMMARY_MON_MOVES_INPUT_TAIL_TICKS
+            : SUMMARY_MON_INPUT_TAIL_TICKS,
         isOpen: true,
         onInfoPage: state.page === "info",
         openElapsed: state.openElapsed + 1,

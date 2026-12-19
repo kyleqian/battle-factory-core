@@ -20,6 +20,8 @@ import {
   SUMMARY_MOVE_SELECT_CLOSE_TICKS,
   SUMMARY_MOVE_SELECT_INSTALL_TICKS,
   SUMMARY_PAGE_TRANSITION_TICKS,
+  SUMMARY_MON_INPUT_TAIL_TICKS,
+  SUMMARY_MON_MOVES_INPUT_TAIL_TICKS,
   SUMMARY_MON_TRANSITION_TICKS,
   summaryPageLayerOffsets,
   type SummaryScreenState,
@@ -679,14 +681,15 @@ describe("summaryScreen: slot-relative Info-page mon switching", () => {
       monTransition: null,
       monAnimClock: 0,
     });
-    expect(requestSummaryScreenExit(onix).transition).toMatchObject({
+    expect(requestSummaryScreenExit(onix)).toBe(onix);
+    expect(requestSummaryScreenExit(run(onix, SUMMARY_MON_INPUT_TAIL_TICKS)).transition).toMatchObject({
       direction: "toDraft",
       phase: "fadingOut",
       elapsed: 0,
     });
   });
 
-  it("rejects every input path in flight and restores readiness at DOWN+20", () => {
+  it("rejects every input path in flight and restores readiness at DOWN+23", () => {
     const switching = requestSummaryMonChange(settled(0), "down");
     const inFlight = run(switching, SUMMARY_MON_TRANSITION_TICKS - 1);
     expect(inFlight.monTransition).toMatchObject({ elapsed: 19, toSlot: 1 });
@@ -694,14 +697,17 @@ describe("summaryScreen: slot-relative Info-page mon switching", () => {
     expect(requestSummaryPageChange(inFlight, "right")).toBe(inFlight);
     expect(requestSummaryScreenExit(inFlight)).toBe(inFlight);
 
-    const ready = advanceSummaryScreen(inFlight);
-    expect(ready).toMatchObject({
+    const done = advanceSummaryScreen(inFlight);
+    expect(done).toMatchObject({
       selectedSlot: 1,
       monTransition: null,
       isOpen: true,
       onInfoPage: true,
       monAnimClock: 0,
     });
+    expect(requestSummaryScreenExit(done)).toBe(done);
+    expect(requestSummaryMonChange(run(done, SUMMARY_MON_INPUT_TAIL_TICKS - 1), "up").monTransition).toBeNull();
+    const ready = run(done, SUMMARY_MON_INPUT_TAIL_TICKS);
     expect(requestSummaryScreenExit(ready).transition).toMatchObject({
       direction: "toDraft",
       phase: "fadingOut",
@@ -744,14 +750,16 @@ describe("summaryScreen: slot-relative Info-page mon switching", () => {
         moveSelect: null,
         monTransition: { fromSlot: 0, toSlot: 1, elapsed: 0 },
       });
-      const ready = run(switching, SUMMARY_MON_TRANSITION_TICKS + 2);
-      expect(ready).toMatchObject({
+      const done = run(switching, SUMMARY_MON_TRANSITION_TICKS + 2);
+      expect(done).toMatchObject({
         selectedSlot: 1,
         page,
         onInfoPage: false,
         monTransition: null,
         monAnimClock: 1,
       });
+      expect(requestSummaryMonChange(done, "up")).toBe(done);
+      const ready = run(done, SUMMARY_MON_MOVES_INPUT_TAIL_TICKS);
       expect(requestSummaryMonChange(ready, "up")).toMatchObject({
         selectedSlot: 0,
         page,
