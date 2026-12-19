@@ -364,9 +364,6 @@ Batch (`.integration/evidence/rpa3/batch/table.md`): 20 rounds, seeds 2993001..2
 across the 16-frame cadence boundary), postwin K 5 / 7 / 40 / 300, room K 20; 49 gaps compared, 49 MATCH (before the fix the rows differed by the press timing). The Head gap is skipped (see below).
 The census 0..199 of both scenes is byte-identical to census-m1 (`rst197CensusDelta.py --digest`: 200/200, 0 changed).
 
-For the day job: `REPLAY_GAP=1 REPLAY_DWELL=16@0:goon tools/audio/romRoundReplay.sh SEED power-v1 never`, then `node --experimental-strip-types tools/integration/gapEngine.ts --drive OUT/ID.drive.json --scene off`
-(any K 1..40 on goon / postwin / room; every pre-roll row should read MATCH).
-
 ## What the engine takes from the ROM, and why
 
 The overworld's VBlank handler draws one `Random()` every frame (`main.c`, VBlankIntr; it skips only during link, recorded and Frontier
