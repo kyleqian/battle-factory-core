@@ -131,9 +131,11 @@ function pageLines(postwin: PostwinState, page: 2 | 3): readonly [string, string
 
 describe("sct1: the scouting report after a win names the next opponent", () => {
   it("fills pages 2 and 3 at the GO ON answer from the opponent rolled there, which is the one fought next, not the one beaten", () => {
-    // rngValue 1: the beaten trainer and the next one differ in both lines (a scan of 1..40: 14 such seeds), and the next one's pages
-    // are not the canonical lengths ("...WATER type." 67 characters, "...free-spirited and unrestrained." 70).
-    const postwin0 = firstPostwin(1, 0);
+    // rngValue 5: the beaten trainer and the next one differ in both lines, and the next one's pages are not the canonical lengths
+    // ("...ROCK type." 67 characters, "...free-spirited and unrestrained." 70). rpa3b: re-pinned from seed 1 when the next-trainer roll began
+    // from the live RNG (one draw on, seed 1's next trainer shares a line with the beaten one); a scan of 1..20 under
+    // that roll finds seeds 5, 8, 13, 18; seed 5 keeps the ROCK / free-spirited page lengths the test was written for.
+    const postwin0 = firstPostwin(5, 0);
     const beaten = postwin0.factoryRoundBattleOrchestrator!.round.rules.currentOpponent;
     expect(postwin0.postwin!.frontierBrain).toBe(false);
     expect(postwin0.postwin!.scoutingLines).toEqual(POSTWIN_SCOUTING_LINES_BEFORE_ROLL);
