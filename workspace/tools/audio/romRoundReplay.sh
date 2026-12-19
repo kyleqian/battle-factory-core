@@ -27,7 +27,7 @@
 #   REPLAY_SYMBOLS=1|2: the player holds the silver (and gold) Factory symbol; the ID gets -gold / -sym2. REPLAY_HEARD=S,G: the heard-speech bits; -hS-G.
 #   REPLAY_MOVESWITCH=N:a:b[,N:a:b]: in battle N (0-based over the run) swap move slots a and b with SELECT at the first fight menu, then pick the policy's move where it landed; -mswN-a-b.
 #   REPLAY_SWAP_VARIANT=N:no-accept|no-quit|rechoose|menu-b|updown[:hold[:frames]] (rpa4): after battle N (0-based over the run) a swap-screen action no policy plays (NO at "Accept?", NO at "Quit swapping?", the option popup's RECHOOSE or B,
-#     UP/DOWN on the own list, or DOWN held), then the policy goes on; the compare adds the screen's frames, draws and cursors; -swvN-variant.
+#     UP/DOWN on the own list, or DOWN held), then the policy goes on (several, comma-separated, at different battles: one run, several views); the compare adds the screen's frames, draws and cursors; -swvN-variant.
 #   REPLAY_GAP=1: record each between-battle gap (ROM frames and LCG steps from the inBattle clear to the trainer roll, events, presses); -gap. REPLAY_DWELL=K@N:goon|postwin|room: hold the presses K frames on that screen after battle N; -dwK@N-screen.
 # Writes OUTDIR/ID.cmp.json (ID = SEED-POLICY-SWAP[-cC][-on]), keeps OUTDIR/ID.drive.json and OUTDIR/ID.d/ (setups, engine.json), appends "ID rc=N" to done.txt.
 # rc: 11 request, 14 ROM round drive, 16 compare.
@@ -46,7 +46,7 @@ ID="$S-$P-$W"; [ -n "$C" ] && ID="$ID-c$C"; [ "$SC" = on ] && ID="$ID-on"; [ -n 
 [ -n "${REPLAY_DRAFT_SUMMARY2:-}" ] && ID="$ID-v2-${REPLAY_DRAFT_SUMMARY2//:/-}"
 [ -n "${REPLAY_DRAFT_HOLD:-}" ] && ID="$ID-dhold${REPLAY_DRAFT_HOLD//:/-}"
 [ -n "${REPLAY_DRAFT_MENU:-}" ] && ID="$ID-dmenu${REPLAY_DRAFT_MENU//:/-}"
-[ -n "${REPLAY_SWAP_VARIANT:-}" ] && ID="$ID-swv${REPLAY_SWAP_VARIANT//:/-}"
+[ -n "${REPLAY_SWAP_VARIANT:-}" ] && ID="$ID-swv${REPLAY_SWAP_VARIANT//[:,]/-}"
 T="$D/$ID"
 export ROM_REPLAY_POLICY=$P ROM_REPLAY_SYMBOLS=$G ROM_REPLAY_ROUND=1 ROM_REPLAY_CHALLENGE=$C ROM_REPLAY_SWAP=$W
 NODE="node --experimental-strip-types --no-warnings tools/integration/soundCensusRomReplay.ts"
@@ -57,7 +57,7 @@ run() {
   $PROBE "$T.drive.json" -- python3 tools/audio/romRoundDriver.py "$T.drive.json" "$T.req.json" --seed "$S" --profile "$SC" --policy "$P" --swap "$W" \
     --dir "$T.d" ${C:+--challenge "$C"} ${REPLAY_PROMPT_DELAY:+--prompt-delay "$REPLAY_PROMPT_DELAY"} --symbols "$G" ${REPLAY_HEARD:+--heard "$REPLAY_HEARD"} --rounds "$R" ${REPLAY_DRAFT:+--draft "$REPLAY_DRAFT"} ${REPLAY_SEARCH:+--search-wins "$REPLAY_SEARCH"} \
     $([ "${REPLAY_STOP_ON_LOSS:-0}" = 1 ] && echo --stop-on-loss) ${REPLAY_STAGE_RENTS:+--stage-rents "$REPLAY_STAGE_RENTS"} $([ "${REPLAY_LOBBY:-0}" = 1 ] && echo --lobby 1) ${REPLAY_GOON:+--goon "$REPLAY_GOON"} ${REPLAY_SUMMARY:+--summary "$REPLAY_SUMMARY"} ${REPLAY_REFUSE:+--refuse "$REPLAY_REFUSE"} ${REPLAY_DRAFT_SUMMARY:+--draft-summary "$REPLAY_DRAFT_SUMMARY"} ${REPLAY_DRAFT_SUMMARY2:+--draft-summary2 "$REPLAY_DRAFT_SUMMARY2"} ${REPLAY_DRAFT_HOLD:+--draft-hold "$REPLAY_DRAFT_HOLD"} ${REPLAY_DRAFT_MENU:+--draft-menu "$REPLAY_DRAFT_MENU"} ${REPLAY_SWAP_VARIANT:+--swap-variant "$REPLAY_SWAP_VARIANT"} ${REPLAY_MOVESWITCH:+--move-switch "$REPLAY_MOVESWITCH"} $([ "${REPLAY_GAP:-0}" = 1 ] && echo --gap 1) ${REPLAY_DWELL:+--dwell "$REPLAY_DWELL"} ${REPLAY_DRIVE_FRAMES:+--frames "$REPLAY_DRIVE_FRAMES"} ${REPLAY_FRAME_BUDGET:+--frame-budget "$REPLAY_FRAME_BUDGET"} >/dev/null 2>&1 || return 14
-  $NODE round-compare --seed="$S" --engine="$T.d/engine.json" --drive="$T.drive.json" ${REPLAY_DRAFT_SUMMARY:+--draft-summary="$REPLAY_DRAFT_SUMMARY"} ${REPLAY_DRAFT_SUMMARY2:+--draft-summary2="$REPLAY_DRAFT_SUMMARY2"} ${REPLAY_DRAFT_HOLD:+--draft-hold="$REPLAY_DRAFT_HOLD"} ${REPLAY_DRAFT_MENU:+--draft-menu="$REPLAY_DRAFT_MENU"} ${REPLAY_SWAP_VARIANT:+--swap-variant="$REPLAY_SWAP_VARIANT"} ${REPLAY_MOVESWITCH:+--move-switch="$REPLAY_MOVESWITCH"} --out="$T.cmp.json" >/dev/null || return 16
+  $NODE round-compare --seed="$S" --engine="$T.d/engine.json" --drive="$T.drive.json" ${REPLAY_DRAFT_SUMMARY:+--draft-summary="$REPLAY_DRAFT_SUMMARY"} ${REPLAY_DRAFT_SUMMARY2:+--draft-summary2="$REPLAY_DRAFT_SUMMARY2"} ${REPLAY_DRAFT_HOLD:+--draft-hold="$REPLAY_DRAFT_HOLD"} ${REPLAY_DRAFT_MENU:+--draft-menu="$REPLAY_DRAFT_MENU"} ${REPLAY_MOVESWITCH:+--move-switch="$REPLAY_MOVESWITCH"} --out="$T.cmp.json" >/dev/null || return 16
 }
 run 2> "$T.stderr"; rc=$?
 echo "$ID rc=$rc" >> "$D/done.txt"

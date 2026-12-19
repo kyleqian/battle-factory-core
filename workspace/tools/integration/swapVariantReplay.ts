@@ -13,20 +13,22 @@ export interface SwapVariantSpec {
   variant: SwapVariantName;
   /** DOWN held this many advances (updown only); 0 = the UP, UP, DOWN, DOWN presses. */
   hold: number;
+  /** idle advances at the own list's input before the hold starts */
+  delay: number;
 }
 
-/** `N:variant[:hold[:frames]]` (the REPLAY_SWAP_VARIANT / --swap-variant value), as romSwapVariant.parse_swap_variant. */
+/** `N:variant[:hold[:frames[:delay]]]` (the REPLAY_SWAP_VARIANT / --swap-variant value), as romSwapVariant.parse_swap_variant. */
 export function parseSwapVariant(text: string): SwapVariantSpec {
   const parts = text.split(":");
-  if (parts.length < 2 || parts.length > 4 || !/^\d+$/.test(parts[0]!) || !(SWAP_VARIANTS as readonly string[]).includes(parts[1]!)) {
+  if (parts.length < 2 || parts.length > 5 || !/^\d+$/.test(parts[0]!) || !(SWAP_VARIANTS as readonly string[]).includes(parts[1]!)) {
     throw new Error(`swap variant must be N:${SWAP_VARIANTS.join("|")}[:hold[:frames]], got "${text}"`);
   }
   let hold = 0;
   if (parts.length > 2) {
-    if (parts[1] !== "updown" || parts[2] !== "hold" || (parts.length === 4 && !/^\d+$/.test(parts[3]!))) throw new Error(`only updown takes :hold[:frames], got "${text}"`);
-    hold = parts.length === 4 ? Number(parts[3]) : HOLD_DEFAULT;
+    if (parts[1] !== "updown" || parts[2] !== "hold" || (parts.length >= 4 && !/^\d+$/.test(parts[3]!)) || (parts.length === 5 && !/^\d+$/.test(parts[4]!))) throw new Error(`only updown takes :hold[:frames[:delay]], got "${text}"`);
+    hold = parts.length >= 4 ? Number(parts[3]) : HOLD_DEFAULT;
   }
-  return { battle: Number(parts[0]), variant: parts[1] as SwapVariantName, hold };
+  return { battle: Number(parts[0]), variant: parts[1] as SwapVariantName, hold, delay: parts.length === 5 ? Number(parts[4]) : 0 };
 }
 
 export type Kind = "picker-own" | "picker-enemy" | "menu" | "yesno-accept" | "yesno-quit" | "yesno-other" | "cant" | "exit" | "transition";

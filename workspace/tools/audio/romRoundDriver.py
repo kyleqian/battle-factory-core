@@ -1210,7 +1210,7 @@ def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, dra
     if draft_menu is not None:
         progress["draftMenu"] = draft_menu.record()
     if swap_variant is not None:
-        progress["swapVariant"] = {"variant": swap_variant.variant, "hold": swap_variant.hold, "events": swap_variant.events, "done": swap_variant.done(), **swap_log.record(),
+        progress["swapVariant"] = {"variant": swap_variant.variant, "hold": swap_variant.hold, "delay": swap_variant.delay, "events": swap_variant.events, "done": swap_variant.done(), **swap_log.record(),
                                    "exit": exit_seen, "enemyMonId": swap_log.enemy_mon}
     if goon_rec is not None:
         goon_rec.pop("ranges")
@@ -1294,7 +1294,7 @@ def main():
             "draftMenu": None if opt("--draft-menu") in (None, "") else parse_draft_menu(opt("--draft-menu")),
             # rpa5, opt-in: --move-switch N:a:b[,N:a:b] swaps move slots a and b with SELECT at the first fight menu of battle N (0-based over the run); the engine's round mode parses it
             "moveSwitch": opt("--move-switch", ""),
-            "swapVariant": None if opt("--swap-variant") in (None, "") else romSwapVariant.parse_swap_variant(opt("--swap-variant"))}
+            "swapVariant": None if opt("--swap-variant") in (None, "") else romSwapVariant.parse_swap_variants(opt("--swap-variant"))}
     if args["swapVariant"] is not None and (args["summary"] is not None or args["refuse"] is not None):
         raise SystemExit("romRoundDriver: --swap-variant is exclusive with --summary and --refuse")
     if args["draftMenu"] is not None and (args["draftHold"] is not None or args["draftSummary"] is not None):
@@ -1394,7 +1394,7 @@ def main():
                 entry["between"] = {}
                 screens = screen_script(rom, args, n, b)
                 sv = args["swapVariant"]
-                swap_variant = romSwapVariant.SwapVariant(sv[1], sv[2]) if sv is not None and sv[0] == n and (b.get("swapAfter") or {}).get("type") in ("accept", "cancel") else None
+                swap_variant = romSwapVariant.SwapVariant(*sv[n]) if sv is not None and n in sv and (b.get("swapAfter") or {}).get("type") in ("accept", "cancel") else None
                 drive_between(rom, b.get("swapAfter"), BETWEEN_FRAME_CAP, entry["between"], delay_k if n == delay_at else 0, goon=goon_item, screens=screens,
                               swap_variant=swap_variant, gap=gap, dwell=(dwell[2], dwell[0]) if dwell is not None and dwell[1] == n else None)
                 generation = entry["between"]["generation"]

@@ -59,6 +59,7 @@ export function measureEngineSwap(session0: FactorySession, spec: SwapVariantSpe
   let last: string | null = null;
   let idx = 0;
   let holdLeft = spec.hold;
+  let waited = 0;
   let held = false;
   let lastPressed = false;
   let entryReady: number | null = null;
@@ -75,7 +76,10 @@ export function measureEngineSwap(session0: FactorySession, spec: SwapVariantSpe
     let button: GbaButton | null = null;
     const free = !lastPressed;
     if (spec.variant === "updown" && spec.hold > 0) {
-      if (!held && kind === "picker-own" && ready) held = true;
+      if (!held && kind === "picker-own" && ready) {
+        if (waited < spec.delay) waited += 1;
+        else held = true;
+      }
       if (held && holdLeft > 0) {
         button = "DOWN";
         holdLeft -= 1;
@@ -96,7 +100,7 @@ export function measureEngineSwap(session0: FactorySession, spec: SwapVariantSpe
       idx += 1;
     }
     const f = JSON.stringify([kind, ready, c.cursor, c.playerOptionCursor, c.yesNoCursor]);
-    if (f !== last || button) {
+    if (f !== last || button || lastPressed) {
       rows.push([t, kind, ready, c.cursor, c.playerOptionCursor, c.yesNoCursor, kind === "picker-enemy" ? 1 : 0, lcgDistance(rng0, st.rngValue >>> 0) ?? -1, button ? [button] : []]);
       last = f;
     }
@@ -125,7 +129,7 @@ function main() {
   for (const b of drive.battles) {
     const sv = b.between?.swapVariant;
     if (!sv) continue;
-    const spec: SwapVariantSpec = opt("--spec") ? parseSwapVariant(opt("--spec")!) : { battle: b.battleIndex, variant: sv.variant, hold: sv.hold };
+    const spec: SwapVariantSpec = opt("--spec") ? parseSwapVariant(opt("--spec")!) : { battle: b.battleIndex, variant: sv.variant, hold: sv.hold, delay: sv.delay ?? 0 };
     const accept = (sv.rows as Row[]).find((r) => r[1] === "yesno-accept");
     const engine = measureEngineSwap(sessionAtSwapScreen(refSeed, scene), spec, accept ? accept[3] : 0);
     const compared = engine.error ? { rows: [], match: false } : compareVariant(spec, sv.rows, engine.rows);
