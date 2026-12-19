@@ -28,6 +28,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import soundEventProbe as sep  # noqa: E402  (EmeraldOracle, BattleLab, validate_request, drive_lab, REF, HARNESS, PROFILES)
 import romDecisionDriver  # noqa: E402
+import romSwapVariant  # noqa: E402  (rpa4: --swap-variant)
 import battle_lab  # noqa: E402  (on sys.path through soundEventProbe)
 
 WORKSPACE = Path(__file__).resolve().parents[2]
@@ -969,7 +970,7 @@ def goon_buttons(rom, goon, frames):
     return [], False
 
 
-def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, draft_rule="first", stop_at_draft=False, lobby=False, goon=None, screens=None, draft_summary=None, draft_summary2=None, draft_hold=None, draft_menu=None, gap=None, dwell=None):
+def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, draft_rule="first", stop_at_draft=False, lobby=False, goon=None, screens=None, draft_summary=None, draft_summary2=None, draft_hold=None, draft_menu=None, gap=None, dwell=None, swap_variant=None):
     """new_round: from the end of a round (a loss, or the seventh win) through the Lobby (the result text, the save, the record prompt), the
     attendant (the player stands facing him: A talks; take the challenge, Level 50, save YES), the walk, the new draft (the rental screen,
     driven by select_buttons with the draft rule) to the next round's first action menu. Every YES/NO there is answered A."""
@@ -988,6 +989,7 @@ def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, dra
     progress["transitions"] = transitions
     # rpa3, opt-in (gap: record the gap's events and presses; dwell: (screen, K) hold the presses K frames on that screen): all passive reads when unset.
     gap_rec = dwell_rec = None
+    swap_log = romSwapVariant.SwapLog(rom, lcg_distance) if swap_variant is not None else None
     if gap:
         gap_rec = progress["gap"] = {"startFrame": rom.o.frame, "inBattleAtStart": (rom.u8(rom.sym["gMain"] + 0x439) >> 1) & 1, "anchor": None, "anchorRng": None,
                                      "goonMenu": None, "roll": None, "prompt": None, "swapScreen": None, "nextBattle": None, "end": None, "presses": [],
@@ -1009,6 +1011,8 @@ def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, dra
         goon_rec = progress["goon"] = {"item": goon, "ranges": {k: (rom.sym[a], rom.sym[b]) for k, (a, b) in GOON_RANGES.items()}, "selected": None, "answered": None, "done": False}
     while True:
         cb2 = rom.cb2()
+        if swap_log is not None and cb2 != st["Swap_CB2"]:
+            swap_log.close(frames)
         if cb2 == st["CB2_Overworld"]:
             seen_field = True
         if seen_field and rom.action_menu_ready():
@@ -1093,7 +1097,8 @@ def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, dra
             if decline:
                 raise RoundError("the swap screen opened although the decision is to keep the team")
             phase_pulse = (phase_pulse + 1) % 4
-            pressed, what = rom.swap_buttons(swap)
+            vstep = swap_variant.step(swap_log.fields(live), frames, phase_pulse == 0) if swap_variant is not None else None
+            pressed, what = vstep if vstep is not None else rom.swap_buttons(swap)
             state = f"swap-{what}"
             ptr = rom.u32(st["sFactorySwapScreen"])
             names = {v: k for k, v in st.items()}
@@ -1103,7 +1108,11 @@ def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, dra
             if what == "exit" and exit_seen is None:
                 ptr = rom.u32(st["sFactorySwapScreen"])
                 exit_seen = {"playerMonId": rom.u8(ptr + SWAP_PLAYER_MON), "cursorPos": rom.u8(ptr + SWAP_CURSOR), "monSwapped": rom.u8(ptr + SWAP_MON_SWAPPED)}
-            buttons = pressed if phase_pulse == 0 else []
+                if swap_log is not None:
+                    swap_log.enemy_mon = rom.u8(ptr + SWAP_ENEMY_MON)
+            buttons = pressed if phase_pulse == 0 or (vstep is not None and swap_variant.exact) else []
+            if swap_log is not None:
+                swap_log.observe(frames, live, buttons)
         elif st["Task_HandleYesNoInput"] in live and new_round:
             # the Lobby's "Okay to save before the challenge?" (and the save's own overwrite question): YES
             state = "yesno-lobby"
@@ -1224,6 +1233,9 @@ def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, dra
         progress["draftHold"] = draft_hold.record()
     if draft_menu is not None:
         progress["draftMenu"] = draft_menu.record()
+    if swap_variant is not None:
+        progress["swapVariant"] = {"variant": swap_variant.variant, "hold": swap_variant.hold, "delay": swap_variant.delay, "events": swap_variant.events, "done": swap_variant.done(), **swap_log.record(),
+                                   "exit": exit_seen, "enemyMonId": swap_log.enemy_mon}
     if goon_rec is not None:
         goon_rec.pop("ranges")
         goon_rec["texts"] = [t for t in progress["texts"] if t in ("RecordLatestBattle", "SaveAndQuitGame", "RetireFromChallenge")]
@@ -1305,7 +1317,10 @@ def main():
             # rpa1, opt-in: --draft-menu R:close|others|deselect, a menu variant the policy never plays, on the rental screen of round R's draft (R >= 2)
             "draftMenu": None if opt("--draft-menu") in (None, "") else parse_draft_menu(opt("--draft-menu")),
             # rpa5, opt-in: --move-switch N:a:b[,N:a:b] swaps move slots a and b with SELECT at the first fight menu of battle N (0-based over the run); the engine's round mode parses it
-            "moveSwitch": opt("--move-switch", "")}
+            "moveSwitch": opt("--move-switch", ""),
+            "swapVariant": None if opt("--swap-variant") in (None, "") else romSwapVariant.parse_swap_variants(opt("--swap-variant"))}
+    if args["swapVariant"] is not None and (args["summary"] is not None or args["refuse"] is not None):
+        raise SystemExit("romRoundDriver: --swap-variant is exclusive with --summary and --refuse")
     if args["draftMenu"] is not None and (args["draftHold"] is not None or args["draftSummary"] is not None):
         raise SystemExit("romRoundDriver: --draft-menu is exclusive with --draft-hold and --draft-summary")
     if args["draftHold"] is not None and args["draftSummary"] is not None:
@@ -1402,8 +1417,10 @@ def main():
             if drive["outcome"] == 1 and setup["round"]["battleNum"] < 6 and not retired:
                 entry["between"] = {}
                 screens = screen_script(rom, args, n, b)
+                sv = args["swapVariant"]
+                swap_variant = romSwapVariant.SwapVariant(*sv[n]) if sv is not None and n in sv and (b.get("swapAfter") or {}).get("type") in ("accept", "cancel") else None
                 drive_between(rom, b.get("swapAfter"), BETWEEN_FRAME_CAP, entry["between"], delay_k if n == delay_at else 0, goon=goon_item, screens=screens,
-                              gap=gap, dwell=(dwell[2], dwell[0]) if dwell is not None and dwell[1] == n else None)
+                              swap_variant=swap_variant, gap=gap, dwell=(dwell[2], dwell[0]) if dwell is not None and dwell[1] == n else None)
                 generation = entry["between"]["generation"]
                 continue
             if goon_item is not None and not retired:
