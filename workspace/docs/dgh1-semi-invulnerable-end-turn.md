@@ -216,7 +216,9 @@ ROM `BattleScriptFirstChargingTurn` (the EMPTYSTRING3 box that clears the Fight 
 
 ## 20. Tier-1 and gates
 
-`tests/dgh3FirstActionChargeBody.test.ts` reads `tools/integration/fixtures/dgh3/receipts.json` (two fresh after-probes per lab; before from the parent) and pins the production box (1 row), the print's glyph rows against the off108 ROM, and the handoff hold rows (Dig 8, Razor Wind 4, Solar Beam 7; a continuation segment gets none): 3 of 5 fail on the parent's `battleScene`-side source.
+`tests/dgh3FirstActionChargeBody.test.ts` reads `tools/integration/fixtures/dgh3/receipts.json` (two fresh after-probes per lab; before from the parent) and pins the production box (1 row), the print's glyph rows against the off108 ROM, and the handoff hold rows (Dig 8, Razor Wind 4, Solar Beam 7; a continuation segment gets none): 3 of its 5 tests fail on the parent's `battleResolutionPresentation.ts`.
 Parent `a72fd347f`. Final code `12cd4e2de`.
 
 - Census seeds 0..199 Scene ON, parent vs `12cd4e2de`: flat events identical 200/200, segmentation identical 200/200, type-sequence changes 32 (the removed pause command), sound 0 changed seeds. No sound rule moved, so score9 was not run.
+- `npm run typecheck`: clean. `npm run test:gate`: 361 files / 2852 tests passed. dgh1, dgh2, liveFlyBounce, trn181ActionTransitionOn, chg161, tbd3, rcp12a, aud261 green.
+- Importers on `battleResolutionPresentation.ts`, `battleResolutionPresentationRender.ts`, `moveAnimSounds.ts`, `chg161Anchors.ts`: 997 files in 40 batches, 0 failed (the first run, before the tail fix, failed `aud261MoveAnimSounds` Razor Wind: SE 133 twice).
