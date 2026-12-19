@@ -9,7 +9,7 @@
 import { createFramebuffer, setPixel } from "./framebuffer.ts";
 import { drawTileBg, type TileBg } from "./bg.ts";
 import { drawSprite, type SpriteSheet } from "./sprites.ts";
-import { drawText, expandRomGlyphCodes, rightAlignXOffset, type FontData } from "./font.ts";
+import { drawText, expandRomGlyphCodes, measureText, rightAlignXOffset, type FontData } from "./font.ts";
 import type { RgbColor } from "./bg.ts";
 import { getMonPicVisual, INITIAL_MON_PIC_STATE, type MonPicState } from "./monPic.ts";
 import { drawChosenMonPic, drawMonPic, drawMonPicFaded } from "./monPicRender.ts";
@@ -283,6 +283,11 @@ export interface DraftScreenState {
    * ball regardless of species.
    */
   ballAnimStall: readonly number[];
+  /**
+   * The ROM's lost ReadKeys (rpa1): a costly LEFT/RIGHT move's main-loop pass overruns its frame, so the next frame has no
+   * ReadKeys (no key-repeat count, no input). Set on the move's tick, consumed by the next tick (cursorMoveLagsKeys).
+   */
+  keyReadLost: boolean;
   /** Select_Task_HandleYesNo's reveal sub-machine (docs/confirm-flow-notes.md); null until the 3rd confirm's own popup close finishes - see confirmReveal.ts. */
   confirmReveal: ConfirmRevealState | null;
   /** Select_ShowYesNoOptions's yesNoCursorPos; meaningless until confirmReveal.phase === "shown"/"closing". */
@@ -416,6 +421,26 @@ const CURSOR_MOVE_STALL_SAFE_SPECIES = new Set(["BAYLEEF", "HAUNTER"]);
 /** Whether a LEFT/RIGHT cursor move landing on this species stalls every other active ball - see CURSOR_MOVE_STALL_SAFE_SPECIES's doc. */
 export function cursorMoveStallsBalls(enteringSpecies: string): boolean {
   return !CURSOR_MOVE_STALL_SAFE_SPECIES.has(enteringSpecies);
+}
+
+/**
+ * rpa1 (ROM-measured, REPLAY_DRAFT_HOLD, 7 views, 5 players/Scene on+off): a held LEFT/RIGHT repeats every 5 frames after a cheap landing and
+ * every 6 after a costly one, and the first repeat comes at 41 frames instead of 40 when the first move lands on a costly slot. The price is
+ * the Select_PrintMonCategory + Select_PrintMonSpecies text, measured here as the name's plus the category's pixel width: every landing
+ * of 81 px or more lagged (24 species/category pairs, 81..117), BAYLEEF/LEAF (66) never did. The 72..78 px pairs (GRIMER, ROSELIA, GRAVELER,
+ * MIGHTYENA) lag or not by the phase of the sound mixer's 7-frame DMA cycle (docs/parity-mac/round-replay.md, rsd2's class), which the engine
+ * does not model: it prices them as cheap.
+ */
+export const CURSOR_MOVE_LAG_MIN_WIDTH = 79;
+/** The narrowest width the ROM was measured at (BAYLEEF/LEAF, 66); the pairs from here up to CURSOR_MOVE_LAG_MIN_WIDTH - 1 are the phase-dependent band. */
+export const CURSOR_MOVE_PHASE_MIN_WIDTH = 66;
+
+export function cursorMoveWidth(species: string, category: string): number {
+  return measureText(font, charmap, species) + measureText(font, charmap, category);
+}
+
+export function cursorMoveLagsKeys(species: string, category: string): boolean {
+  return cursorMoveWidth(species, category) >= CURSOR_MOVE_LAG_MIN_WIDTH;
 }
 
 /** Select_UpdateBallCursorPosition: wraps at both ends of the 6 slots. */
@@ -871,6 +896,7 @@ export function createDraftScreenStateFromRentalRecords(
     rentConfirmRedraw: null,
     popupPreErased: false,
     ballAnimStall: [],
+    keyReadLost: false,
     confirmReveal: null,
     yesNoCursorPos: INITIAL_YES_NO_CURSOR_POS,
     yesNoCursorRedraw: null,

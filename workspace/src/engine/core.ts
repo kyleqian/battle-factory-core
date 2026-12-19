@@ -27,6 +27,7 @@ import {
   chosenMonPersonalities,
   chosenMonSpecies,
   createDraftScreenStateFromRentalRecords,
+  cursorMoveLagsKeys,
   cursorMoveStallsBalls,
   isMonsConfirmed,
   moveCursor,
@@ -1302,10 +1303,15 @@ function lobbyTicksSinceEntry(
   return factoryTerminal.age - (FACTORY_LOSS_TERMINAL_PROFILE.fieldFirstAge - LOBBY_FADE_IN_AFTER_ENTRY);
 }
 
+const NO_KEYS: ReadonlySet<GbaButton> = new Set();
+
 function tickEngineState(state: EngineState, buttons: ReadonlySet<GbaButton>): EngineState {
-  const { newKeys, newAndRepeatedKeys, next: keyRepeat } = readKeys(buttons, state.keyRepeat);
+  const keyReadLost = state.draftScreen.keyReadLost;
+  const { newKeys, newAndRepeatedKeys, next: keyRepeat } = keyReadLost
+    ? { newKeys: NO_KEYS, newAndRepeatedKeys: NO_KEYS, next: state.keyRepeat }
+    : readKeys(buttons, state.keyRepeat);
   if (state.resultHold) return tickResultHold(state, state.resultHold, newKeys, keyRepeat);
-  let draftScreen = state.draftScreen;
+  let draftScreen = keyReadLost ? { ...state.draftScreen, keyReadLost: false } : state.draftScreen;
   let summaryScreen = advanceSummaryScreen(state.summaryScreen);
   // main.c:366: frontier battles freeze the per-VBlank call. Postwin handles
   // its clear tick and small teardown bursts explicitly below.
@@ -3248,6 +3254,7 @@ function tickEngineState(state: EngineState, buttons: ReadonlySet<GbaButton>): E
       return acc;
     }, []);
     let ballAnimStall: readonly number[] = [];
+    let nextKeyReadLost = false;
 
     // docs/confirm-flow-notes.md: the 3rd RENT confirm's own selectingMonsState++
     // (applied on a prior tick, below) ends cursor/menu input permanently -
@@ -3388,12 +3395,14 @@ function tickEngineState(state: EngineState, buttons: ReadonlySet<GbaButton>): E
         const nextCursorPos = moveCursor(draftScreen.cursorPos, 1);
         cursorRedraw = { fromCursorPos: draftScreen.cursorPos, elapsed: 0, fast: activeSlotsBeforeAction.length >= 2 };
         if (cursorMoveStallsBalls(draftScreen.slots[nextCursorPos]!.species)) ballAnimStall = activeSlotsBeforeAction;
+        nextKeyReadLost = cursorMoveLagsKeys(draftScreen.slots[nextCursorPos]!.species, draftScreen.slots[nextCursorPos]!.category);
         draftScreen = { ...draftScreen, cursorPos: nextCursorPos, hasActed: true };
       } else if (newAndRepeatedKeys.has("LEFT")) {
         playSelectSe(); // :1695
         const nextCursorPos = moveCursor(draftScreen.cursorPos, -1);
         cursorRedraw = { fromCursorPos: draftScreen.cursorPos, elapsed: 0, fast: activeSlotsBeforeAction.length >= 2 };
         if (cursorMoveStallsBalls(draftScreen.slots[nextCursorPos]!.species)) ballAnimStall = activeSlotsBeforeAction;
+        nextKeyReadLost = cursorMoveLagsKeys(draftScreen.slots[nextCursorPos]!.species, draftScreen.slots[nextCursorPos]!.category);
         draftScreen = { ...draftScreen, cursorPos: nextCursorPos, hasActed: true };
       } else if (newKeys.has("A")) {
         playSelectSe(); // :1688
@@ -3494,6 +3503,7 @@ function tickEngineState(state: EngineState, buttons: ReadonlySet<GbaButton>): E
       ballAnims,
       rentConfirmRedraw,
       ballAnimStall,
+      keyReadLost: nextKeyReadLost,
       confirmReveal,
       yesNoCursorRedraw,
       speciesNameFade,

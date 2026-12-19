@@ -21,7 +21,25 @@ export function parseDraftHold(value: string | undefined): DraftHoldOption | nul
 
 /** The engine's own rental-screen hold (draftHoldFrames.ts): the cursor changes (advance of the hold, 1-based, and the new cursor), the cursor at the end, the LCG steps over the hold and tail, and with
  * `early` the advances from the menu's first input to its B and from the B to the first advance that takes a cursor key. */
-export type EngineDraftHold = { cursorStart: number; changes: [number, number][]; cursorEnd: number; draws: number | null; slotAToMenuInput: number | null; readyAfterB: number | null };
+export type EngineDraftHold = { cursorStart: number; changes: [number, number][]; cursorEnd: number; draws: number | null; slotAToMenuInput: number | null; readyAfterB: number | null;
+  /** The slots whose name + category width is in the phase-dependent band (factoryDraftScreen.ts CURSOR_MOVE_PHASE_MIN_WIDTH..CURSOR_MOVE_LAG_MIN_WIDTH - 1): the ROM's repeat interval after landing there is 5 or 6. */
+  phaseSlots: number[] };
+
+/** Class `rom-key-lag-frame-phase`: the ROM's cursor changes are the engine's, in the same order, and every interval is the engine's, or one frame longer after landing on a phase-band slot (the ROM's mixer-phase lag
+ * frame; a lag nowhere else, and never a shorter interval). The ROM may stop earlier than the engine by what the lags add (the engine's extra changes fall after the hold's end once shifted). */
+export function holdLagClass(engine: [number, number][], rom: [number, number][], phaseSlots: readonly number[], frames: number): { accepted: boolean; lags: number } {
+  if (rom.length > engine.length) return { accepted: false, lags: 0 };
+  let lags = 0, prevE = 0, prevR = 0;
+  for (let k = 0; k < rom.length; k += 1) {
+    if (engine[k]![1] !== rom[k]![1]) return { accepted: false, lags };
+    const d = (rom[k]![0] - prevR) - (engine[k]![0] - prevE);
+    if (k === 0 ? d !== 0 : d !== 0 && !(d === 1 && phaseSlots.includes(rom[k - 1]![1]))) return { accepted: false, lags };
+    if (d === 1) lags += 1;
+    prevE = engine[k]![0]; prevR = rom[k]![0];
+  }
+  for (let k = rom.length; k < engine.length; k += 1) if (engine[k]![0] + lags <= frames) return { accepted: false, lags };
+  return { accepted: true, lags };
+}
 
 const row = (engine: unknown, rom: unknown) => ({ engine, rom, match: JSON.stringify(engine) === JSON.stringify(rom) });
 const diff = (a: number | undefined, b: number | undefined) => (a === undefined || b === undefined ? null : a - b);
@@ -47,5 +65,12 @@ export function draftHoldCompare(option: DraftHoldOption, rom: any, frames: Engi
     }
   }
   const match = Object.values(rows).every((x) => x.match);
-  return { checked: true, applies: true, timed: frames !== null, ...rows, match, knownDifference: null, matchExceptKnown: match };
+  let knownDifference: string | null = null;
+  if (!match && frames !== null && !rows.changes.match && Array.isArray(rom.changes) && rows.draws.match) {
+    const cls = holdLagClass(frames.changes, rom.changes, frames.phaseSlots, option.frames);
+    const others = Object.entries(rows).every(([k, x]) => x.match || k === "changes" || k === "cursorEnd");
+    const endOk = rows.cursorEnd.match || rows.cursorEnd.rom === (rom.changes.length > 0 ? rom.changes[rom.changes.length - 1][1] : frames.cursorStart);
+    if (cls.accepted && others && endOk) knownDifference = "rom-key-lag-frame-phase";
+  }
+  return { checked: true, applies: true, timed: frames !== null, ...rows, match, knownDifference, matchExceptKnown: match || knownDifference !== null };
 }

@@ -3,6 +3,7 @@
 import "../../src/engine/monPicPixelsInstall.ts";
 import { createInitialState, tick, type EngineState } from "../../src/engine/core.ts";
 import { advanceRngValue } from "../../src/engine/rng.ts";
+import { CURSOR_MOVE_LAG_MIN_WIDTH, CURSOR_MOVE_PHASE_MIN_WIDTH, cursorMoveWidth } from "../../src/engine/factoryDraftScreen.ts";
 import type { GbaButton } from "../../src/input.ts";
 import type { DraftHoldOption, EngineDraftHold } from "./draftHoldReplay.ts";
 import frontierMons from "../../src/data/gen/battle-frontier-mons.json" with { type: "json" };
@@ -67,7 +68,11 @@ export function measureEngineDraftHold(option: Pick<DraftHoldOption, "dir" | "fr
     cur = press(cur, i - 1 < option.frames ? option.dir : undefined);
     if (cur.draftScreen.cursorPos !== last) { last = cur.draftScreen.cursorPos; changes.push([i, last]); }
   }
-  return { cursorStart, changes, cursorEnd: cur.draftScreen.cursorPos, draws: lcgDraws(rng0, cur.rngValue), slotAToMenuInput, readyAfterB };
+  const phaseSlots = cur.draftScreen.slots.flatMap((sl, i) => {
+    const w = cursorMoveWidth(sl.species, sl.category);
+    return w >= CURSOR_MOVE_PHASE_MIN_WIDTH && w < CURSOR_MOVE_LAG_MIN_WIDTH ? [i] : [];
+  });
+  return { cursorStart, changes, cursorEnd: cur.draftScreen.cursorPos, draws: lcgDraws(rng0, cur.rngValue), slotAToMenuInput, readyAfterB, phaseSlots };
 }
 
 if (process.argv[1]?.endsWith("draftHoldFrames.ts")) console.log(JSON.stringify(measureEngineDraftHold({ dir: (process.argv[2] ?? "RIGHT") as any, frames: Number(process.argv[3] ?? 100), early: process.argv[4] === undefined ? null : Number(process.argv[4]) })));
