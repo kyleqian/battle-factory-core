@@ -285,7 +285,7 @@ class DraftSummaryScript:
     def __init__(self, rom, round_number, slot, rents):
         self.rom, self.round, self.slot, self.rents = rom, round_number, slot, rents
         self.phase, self.ev, self.fade_changes = "pending", {}, []
-        self._fade, self._summary_cb2, self._trace, self._trace_last = None, None, [], None
+        self._fade, self._summary_cb2, self._trace, self._trace_last, self._ftrace = None, None, [], None, []
 
     def pressed(self, what, frames):
         ev = self.ev
@@ -320,6 +320,10 @@ class DraftSummaryScript:
             if now != self._trace_last and len(self._trace) < 60:
                 self._trace.append([frames, *now])
             self._trace_last = now
+        if os.environ.get("ROM_REPLAY_DSUM_TRACE") == "1" and self.phase in ("opening", "open", "closing") and len(self._ftrace) < 400:
+            # rsd2 (opt-in probe): per frame while the summary is open: the fade control's words, VBlank counter, gMain.state, which callback
+            g = rom.sym["gMain"]
+            self._ftrace.append([frames, rom.u32(rom.sym["gPaletteFade"] + 4), rom.u32(rom.sym["gPaletteFade"] + 8), rom.u32(g + 0x24), rom.u8(g + 0x438), "i" if cb2 == sx["CB2_InitSummaryScreen"] else "m" if open_ else "o"])
         if self.phase == "done":
             return None
         choose_ready = live.get(st["Select_Task_HandleChooseMons"]) == STATE_CHOOSE_MONS_HANDLE_INPUT
@@ -345,6 +349,9 @@ class DraftSummaryScript:
                 menu = rom.u8(ptr + SELECT_MENU_CURSOR)
                 ev["menuCursorAtA"] = menu
                 ev["slot"] = rom.u8(ptr + SELECT_CURSOR)
+                if menu == 0 and os.environ.get("ROM_REPLAY_DSUM_SAVE_STATE"):
+                    from mgba._pylib import ffi
+                    Path(os.environ["ROM_REPLAY_DSUM_SAVE_STATE"]).write_bytes(bytes(ffi.buffer(rom.o.core.save_raw_state())))
                 return (["UP"] if menu > 0 else ["A"]), ("dsum-menu" if menu > 0 else "dsum-summary-A")
             if frames - ev["slotAFrame"] > 600:
                 raise RoundError("the rental screen's menu did not open for the summary view")
@@ -396,7 +403,7 @@ class DraftSummaryScript:
 
     def record(self):
         ev = self.ev
-        out = {"round": self.round, "slot": self.slot, "rents": self.rents, "done": self.phase == "done", "phase": self.phase, **ev, "fadeChanges": self.fade_changes[:12], "trace": self._trace}
+        out = {"round": self.round, "slot": self.slot, "rents": self.rents, "done": self.phase == "done", "phase": self.phase, **ev, "fadeChanges": self.fade_changes[:12], "trace": self._trace, **({"frameTrace": self._ftrace} if self._ftrace else {})}
         if "rngAtA" in ev and "rngAtMenuBack" in ev:
             out["draws"] = lcg_distance(ev["rngAtA"], ev["rngAtMenuBack"])
         return out

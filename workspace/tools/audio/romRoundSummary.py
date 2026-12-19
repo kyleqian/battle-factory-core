@@ -49,7 +49,7 @@ print(f"rounds with a swap {sum(1 for r in rows if r.get('swaps'))}; swaps {sum(
 print(f"match except the first-trainer order of a chained round (finding 47, fixed by fop1; none expected): {sum(1 for r in rows if r.get('matchExceptKnown'))}; "
       f"battles with it: {sum(r.get('knownDifferences', 0) for r in rows)}")
 if any(r.get("knownDraftSummary") for r in rows):
-    print(f"rental SUMMARY views that are the known ROM lag frame (B to menu 56 against 57, one fewer draw at rents 0; round-replay.md rsd1): {sum(r.get('knownDraftSummary', 0) for r in rows)}")
+    print(f"rental SUMMARY views that are a known ROM lag frame (B to menu 56 against 57 with one fewer draw at rents 0, and/or A on SUMMARY 64 against 63 with the draws equal; round-replay.md rsd1, rsd2): {sum(r.get('knownDraftSummary', 0) for r in rows)}")
 for r in rows:
     if not r.get("matchExceptKnown"):
         print(json.dumps({k: r.get(k) for k in ("id", "rc", "battles", "end", "romError", "roundError", "first")})[:900])
