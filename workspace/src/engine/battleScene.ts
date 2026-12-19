@@ -34128,7 +34128,6 @@ function renderSceneOn_SOLAR_BEAM(fb: Uint8Array, state: SceneOnMovePresentation
       side === "player" ? art.tileset : subTileset(art.tileset, 0, 8);
     const attackerArt = artFor(view.attacker);
     const targetArt = artFor(view.target);
-    const black: RgbColor = { r: 0, g: 0, b: 0 };
     const yellow: RgbColor = { r: 248, g: 248, b: 88 };
     const green: RgbColor = { r: 200, g: 248, b: 0 };
     const darken = (palette: readonly RgbColor[]) => palette.map((color) => {
@@ -34150,8 +34149,11 @@ function renderSceneOn_SOLAR_BEAM(fb: Uint8Array, state: SceneOnMovePresentation
       });
     }
     if (!view.background.impact) {
-      drawTileBg(fb, battleBg.static.tileset, battleBg.static.tilemap,
-        blendPaletteBanksToward(battleBg.palette, black, view.background.bldy));
+      drawExtractedTileBg(fb, {
+        tileset: battleBg.static.tileset,
+        tilemap: battleBg.static.tilemap,
+        subpalettes: battleBg.palette.map(darken),
+      });
     }
     // Elevated opponents keep the enemy shadow for the first source display.
     if (liveField && view.age === 0) {
@@ -34207,12 +34209,8 @@ function renderSceneOn_SOLAR_BEAM(fb: Uint8Array, state: SceneOnMovePresentation
         ...displayed.smallOrbs
           // After the first task-created orb, each creation happens after
           // that row's BuildOamBuffer. It first enters software OAM on the
-          // following source row and hardware OAM one row after that. The
-          // source-age 151 BG restore is the move-owned handoff exception:
-          // its current OAM teardown reaches the same scanout that restores
-          // the field, so no predecessor-row small orb survives that row.
-          .filter((orb) => view.background.impact
-            && (orb.index === 0 || displayed.age > 3 + orb.index * 7))
+          // following source row and hardware OAM one row after that.
+          .filter((orb) => orb.index === 0 || displayed.age > 3 + orb.index * 7)
           .map((orb) => ({ subpriority: orb.subpriority, y: orb.y + orb.y2, stable: orb.index, draw: () => drawOrb(orb) })),
       ];
       painters.sort((left, right) =>

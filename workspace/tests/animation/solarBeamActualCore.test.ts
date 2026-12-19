@@ -27,8 +27,8 @@ describe("MOVE_SOLAR_BEAM retained actual-core comparator", () => {
         deterministic: true,
         species: ["VILEPLUME", "ONIX"],
         sides: ["player", "opponent"],
-        baseFramebufferSequenceSha256: "d4ca667834a81aefa4fd700d7cd27846c062db27df1638a4bead6cfc21220983",
-        alteredFramebufferSequenceSha256: "8cce16358e5c9ff2203e0eb930653f672942eb3975e4776e06bf416be82379aa",
+        baseFramebufferSequenceSha256: "6eee7fee3bf028447bbde4a6742d87a557ffbfd30f705e02c3c8f3ab58b619b3",
+        alteredFramebufferSequenceSha256: "cf761111b646013f2a1a09ed0a6111a0fe9e792a19d1586471bcc9cb5a87f2b7",
       },
     });
     expect(report.rows).toHaveLength(536);

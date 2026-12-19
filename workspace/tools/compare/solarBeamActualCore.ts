@@ -150,6 +150,12 @@ function compareFrame(app: Uint8Array, oracle: Uint8Array): Omit<RowResidual, "o
   };
 }
 
+/** The retained unleash corpus skips ROM frames 789..827 (the restorebg fade): rows 151.. are the post-fade frames 828.., live ages 190... */
+const RETAINED_UNLEASH_FADE_GAP = 39;
+function retainedRenderAge(body: Body, age: number): number {
+  return body === "unleash" && age >= 151 ? age + RETAINED_UNLEASH_FADE_GAP : age;
+}
+
 function compareOrientation(orientation: Orientation): readonly RowResidual[] {
   const stem = orientation === "player-back" ? "player" : "opponent";
   const probe = JSON.parse(gunzipSync(readFileSync(join(
@@ -175,7 +181,7 @@ function compareOrientation(orientation: Orientation): readonly RowResidual[] {
       if (sha256(oracle) !== frame.sha256) throw new Error(`${orientation}/${body}/age${age}: raw RGB receipt drift`);
       const stage = createSceneOnMovePresentation(configFor(orientation, frame, body));
       const app = new Uint8Array(240 * 160 * 4);
-      renderSceneOnMovePresentation(app, { ...stage, age });
+      renderSceneOnMovePresentation(app, { ...stage, age: retainedRenderAge(body, age) });
       rows.push({ orientation, body, age, frame: frame.frame, ...compareFrame(app, oracle) });
     }
   }

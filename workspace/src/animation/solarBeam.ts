@@ -17,6 +17,14 @@ export type SolarBeamBody = "setup" | "unleash";
 
 export const SOLAR_BEAM_SETUP_FIRST_INACTIVE_AGE = 107;
 export const SOLAR_BEAM_UNLEASH_FIRST_INACTIVE_AGE = 159;
+/** The target returns from the mon BG to OBJ. */
+export const SOLAR_BEAM_TARGET_RESTORE_AGE = 152;
+/** restorebg's Task_FadeToBg: BLDY is 0 on this row, 1 on the next (ROM frame = engine frame + 1 against the age-151 handoff). */
+export const SOLAR_BEAM_RESTORE_START_AGE = 152;
+export const SOLAR_BEAM_RESTORE_SWAP_AGE = SOLAR_BEAM_RESTORE_START_AGE + 19;
+/** Palette-row ages (the renderer reads the predecessor row): the 10 -> 1 steps, and the first row of the restored palette. */
+export const SOLAR_BEAM_TARGET_PALETTE_RESTORE_AGE = 153;
+export const SOLAR_BEAM_TARGET_PALETTE_END_AGE = 172;
 export const SOLAR_BEAM_SETUP_ORB_COUNT = 14;
 export const SOLAR_BEAM_UNLEASH_BIG_ORB_COUNT = 21;
 export const SOLAR_BEAM_UNLEASH_SMALL_ORB_COUNT = 15;
@@ -197,7 +205,7 @@ function smallOrbs(
     // The task-created first sprite runs its callback on the creation row;
     // later sprites receive the ordinary one-row allocator handoff.
     const life = index === 0 ? 78 : 79;
-    if (local < 0 || local > life || age > 150) return null;
+    if (local < 0 || local > life) return null;
     // The first task-created sprite receives both its explicit initializer
     // callback and the ordinary sprite pass on age 4. Later births receive
     // one callback on their creation row.
@@ -214,6 +222,13 @@ function smallOrbs(
   return orbs.filter((orb): orb is SolarBeamOrb => orb !== null);
 }
 
+/** restorebg: BLDY 0 -> 16 (ages 153..168), plateau, swap to the arena, 16 -> 0 (ages 173..188); the Hyper Fang restore shape. */
+function restoreBldy(age: number): number {
+  const k = age - SOLAR_BEAM_RESTORE_START_AGE;
+  if (k < 1 || k > 36) return 0;
+  return k <= 16 ? k : k <= 20 ? 16 : 36 - k;
+}
+
 function setupPaletteCoefficient(age: number): number {
   if (age < 10 || age > 96) return 0;
   // The two BlendColorCycle passes use delay 1 while the animation engine's
@@ -227,7 +242,11 @@ function setupPaletteCoefficient(age: number): number {
 }
 
 function targetPalette(age: number): SolarBeamState["targetPaletteBlend"] {
-  if (age < 18 || age > 149) return null;
+  if (age < 18 || age >= SOLAR_BEAM_TARGET_PALETTE_END_AGE) return null;
+  // BlendBattleAnimPal 10 -> 0 (delay 1) starts with the restorebg fade: held at 10, then one step per two rows.
+  if (age >= SOLAR_BEAM_TARGET_PALETTE_RESTORE_AGE) {
+    return { coefficient: Math.max(1, 9 - Math.floor((age - SOLAR_BEAM_TARGET_PALETTE_RESTORE_AGE) / 2)), restoring: true };
+  }
   return {
     coefficient: Math.min(10, 1 + Math.floor((age - 18) / 2)),
     restoring: false,
@@ -248,10 +267,10 @@ function commonState(
     ? SOLAR_BEAM_SETUP_FIRST_INACTIVE_AGE
     : SOLAR_BEAM_UNLEASH_FIRST_INACTIVE_AGE;
   const active = age >= 0 && age < firstInactive;
-  // Solar Beam's own BG VRAM maps switch atomically on source ages 4 and
-  // 151. Unlike FadeToBg users that drive BLDY, this body's retained
-  // register map stays at zero throughout both handoffs.
-  const backgroundActive = !setup && age >= 4 && age < 151;
+  // The solar BG VRAM map switches atomically on source age 4. UnsetSolarBeamBg
+  // (restorebg: Task_FadeToBg) darkens BG3 to black, swaps back to the arena
+  // and brightens again, so the solar map stays until the plateau.
+  const backgroundActive = !setup && age >= 4 && age < SOLAR_BEAM_RESTORE_SWAP_AGE;
   const targetOffset = !setup && age >= 22 && age <= 150
     ? shakeMon2OffsetAtTick(
       2, 0, 65, 1, age - 22,
@@ -266,15 +285,15 @@ function commonState(
     },
     targetOnMonBg: setup
       ? age >= 4 && age < 106
-      : age >= 1 && age < 151,
+      : age >= 1 && age < SOLAR_BEAM_TARGET_RESTORE_AGE,
     alpha: setup
       ? age >= 7 && age < 103 ? { eva: 12, evb: 8 } : null
       : null,
     background: {
       variant: targetSide,
       active: backgroundActive,
-      impact: backgroundActive && age < 151,
-      bldy: 0,
+      impact: backgroundActive,
+      bldy: setup ? 0 : restoreBldy(age),
     },
     paletteBlend: setup && palette > 0 ? { color: "yellow", coefficient: palette } : null,
     targetPaletteBlend: setup ? null : targetPalette(age),

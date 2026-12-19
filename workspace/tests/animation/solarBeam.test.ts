@@ -25,7 +25,16 @@ describe("MOVE_SOLAR_BEAM source-relative reducer", () => {
     expect(unleash.bigOrbs).toHaveLength(1);
     expect(unleash.smallOrbs).toHaveLength(1);
     expect(solarBeamAtAge(3, "unleash", "player", "opponent", playerCenter, opponentCenter).background).toMatchObject({ impact: false, bldy: 0 });
-    expect(solarBeamAtAge(151, "unleash", "player", "opponent", playerCenter, opponentCenter).background).toMatchObject({ impact: false, bldy: 0 });
+    const bg = (age: number) => solarBeamAtAge(age, "unleash", "player", "opponent", playerCenter, opponentCenter).background;
+    expect(bg(151)).toMatchObject({ impact: true, bldy: 0 });
+  });
+
+  it("ends with restorebg's Task_FadeToBg darken, arena swap and fade-in (slb1)", () => {
+    const bg = (age: number) => solarBeamAtAge(age, "unleash", "player", "opponent", playerCenter, opponentCenter).background;
+    expect([152, 153, 154, 168, 169, 170, 171, 172].map((age) => bg(age).bldy)).toEqual([0, 1, 2, 16, 16, 16, 16, 16]);
+    expect([173, 174, 187, 188, 189].map((age) => bg(age).bldy)).toEqual([15, 14, 1, 0, 0]);
+    expect([170, 171].map((age) => bg(age).active)).toEqual([true, false]);
+    expect([151, 152].map((age) => solarBeamAtAge(age, "unleash", "player", "opponent", playerCenter, opponentCenter).targetOnMonBg)).toEqual([true, false]);
   });
 
   it("ports orb census, cleanup, and target-side ShakeMon2", () => {
@@ -35,7 +44,7 @@ describe("MOVE_SOLAR_BEAM source-relative reducer", () => {
     expect(solarBeamAtAge(SOLAR_BEAM_SETUP_FIRST_INACTIVE_AGE, "setup", "opponent", "player", opponentCenter, playerCenter)).toMatchObject({ active: false, resources: { orbs: false, freed: true }, targetOnMonBg: false });
     expect(solarBeamAtAge(124, "unleash", "player", "opponent", playerCenter, opponentCenter).bigOrbs).toHaveLength(4);
     expect(solarBeamAtAge(124, "unleash", "player", "opponent", playerCenter, opponentCenter).smallOrbs).toHaveLength(9);
-    expect(solarBeamAtAge(151, "unleash", "player", "opponent", playerCenter, opponentCenter).smallOrbs).toHaveLength(0);
+    expect(solarBeamAtAge(151, "unleash", "player", "opponent", playerCenter, opponentCenter).smallOrbs).toHaveLength(5);
     expect(solarBeamAtAge(22, "unleash", "player", "opponent", playerCenter, opponentCenter).targetOffset.x2).toBe(2);
     expect(solarBeamAtAge(22, "unleash", "opponent", "player", opponentCenter, playerCenter).targetOffset.x2).toBe(2);
     expect(solarBeamAtAge(24, "unleash", "player", "opponent", playerCenter, opponentCenter).targetOffset.x2).toBe(-2);
@@ -49,7 +58,9 @@ describe("MOVE_SOLAR_BEAM source-relative reducer", () => {
       .toEqual([0, 2, 2, 4, 10, 11, 11, 9, 1, 0, 0, 2, 1, 0]);
     const target = (age: number) => solarBeamAtAge(age, "unleash", "player", "opponent", playerCenter, opponentCenter).targetPaletteBlend?.coefficient ?? 0;
     expect([17, 18, 19, 20, 35, 36, 149, 150].map(target))
-      .toEqual([0, 1, 1, 2, 9, 10, 10, 0]);
+      .toEqual([0, 1, 1, 2, 9, 10, 10, 10]);
+    expect([152, 153, 154, 155, 169, 170, 171, 172].map(target))
+      .toEqual([10, 9, 9, 8, 1, 1, 1, 0]);
   });
 
   it("mirrors source X offsets and remains live-geometry driven", () => {
