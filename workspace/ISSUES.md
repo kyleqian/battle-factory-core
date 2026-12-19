@@ -13,6 +13,16 @@ defects are all authorized in the finish-up mission (`docs/factory-finish-scope.
 gameplay / RNG when proved against source; use main-lane ownership and gameplay gates. Historical presentation-only
 exclusions are superseded. Unrelated expansions stay parked.
 
+## #244 — Opponent / rental personalities, the Factory Head's party and the transition follow CPU time on the ROM (rpa3d / rpa3e, 2026-12-19)
+
+- **Symptom:** for the same presses, the site's opponent personalities (ability slot of two-ability species, gender, shininess), the Factory Head's
+  sets / personalities, the battle transition and the draft rentals' personalities differ from the cartridge's whenever the player's timing differs
+  from the engine's fixed schedule. The distribution is unchanged; the battle's own RNG already follows the live value (rpa3d) and the next trainer too (rpa3).
+- **Confirmed:** the ROM builds the three Pokemon in one long main-loop pass while the VBlank interrupt draws `Random()`; which candidate each VBlank
+  draw lands between depends on the sound mixer's per-frame load and the start phase (`docs/rpa3d-live-rng.md` "rpa3e": 72 distinct ROM gaps cycle-traced;
+  the best model the engine could carry hits 23 / 72, the current fixed schedule 0 / 72).
+- **Not fixable without emulating the CPU and the sound mixer** (not a D4 timing model). Do not reopen without a new mechanism. Item 5 (draft rentals) was not cycle-traced.
+
 ## #226 — Staged labs at the ROM's own rng start: a 2-3 row engine timing residual in locked-release / Perish / Sun-tick prints (lab1b, 2026-12-18)
 
 - **Symptom:** after lab1 the staged labs start at the ROM's rng and run the ROM's AI mask. With no draw difference left (AI draws, hp changes and
