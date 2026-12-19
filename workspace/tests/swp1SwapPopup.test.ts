@@ -176,7 +176,10 @@ function play(mode: "swap" | "swapsum", pins: readonly Pin[], at: (label: string
   const seen: string[] = [];
   let swapIndex = 0;
   let wasSwap = false;
-  for (let f = 0; f < 40_000 && seen.length < wanted.size; f += 1) {
+  // rpa3b: the frame budget 40,000 -> 80,000. With the next trainer rolled from the live RNG, battle 2 is another trainer's and swap 2 now opens at frame 39,653
+  // (it was ~26,000), so the old bound stopped 347 frames into it. Every pin and every assertion is unchanged and all 34 ROM hashes still match (swap 2's
+  // screens show the player's own party; the enemy's balls row is masked).
+  for (let f = 0; f < 80_000 && seen.length < wanted.size; f += 1) {
     const st = session.state;
     if (st.factorySwap && !wasSwap) swapIndex += 1;
     wasSwap = !!st.factorySwap;
