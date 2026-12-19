@@ -38,7 +38,7 @@ import {
   type FactoryFullTurnConfig,
   type FactoryFullTurnDecisionRules,
 } from "../src/engine/factoryBattleScriptFullTurnDecision.ts";
-import type { BattleScriptPartyState } from "../src/engine/battleScriptRulesContext.ts";
+import { createBattleScriptRulesContext, type BattleScriptPartyState } from "../src/engine/battleScriptRulesContext.ts";
 import { getFactoryTrainerPresentation } from "../src/engine/factoryTrainerPresentation.ts";
 import { createInitialState, render, tick } from "../src/engine/core.ts";
 import {
@@ -1636,6 +1636,73 @@ describe("generated Factory round battle orchestrator (Gate-5 rung 11)", () => {
     });
     expect(state.battle?.rules.rulesContext.battlers[0].partyIndex).toBe(1);
     expect(state.battleForcedPartySelect).toBeNull();
+  });
+
+  it("crs1: a refused move selection (Disable writes gCurrentMove) leaves the foe's retained locked owner claimable by the next valid move", () => {
+    const base = createOpponentLockedFlyPresentationBattle();
+    const charge = base.battleResolutionPresentation!;
+    // The player's cursor opens on slot 2 (moveSelectionCursors[0]); that move is Disabled, so A there is a refused selection.
+    const staged = charge.pendingBattle;
+    const context = staged.rules.rulesContext;
+    if (staged.boundary.kind !== "decision-required" || staged.boundary.request.kind !== "command") {
+      throw new Error("expected the intervening player command boundary");
+    }
+    const disabledBattle = Object.freeze({
+      ...staged,
+      boundary: Object.freeze({
+        ...staged.boundary,
+        request: Object.freeze({
+          ...staged.boundary.request,
+          legalDecisions: staged.boundary.request.legalDecisions.filter((decision) =>
+            !(decision.kind === "use-move" && decision.moveSlot === 2)),
+        }),
+      }),
+      rules: Object.freeze({
+        ...staged.rules,
+        rulesContext: createBattleScriptRulesContext({
+          ...context,
+          battlers: context.battlers.map((battler, index) =>
+            index === 0 ? { ...battler, disabledMove: battler.moves[2]! } : battler),
+        } as never),
+      }),
+    }) as typeof staged;
+    let state: FactoryRoundBattleOrchestratorState = Object.freeze({
+      ...base,
+      battle: disabledBattle,
+      battleResolutionPresentation: Object.freeze({ ...charge, pendingBattle: disabledBattle }),
+    });
+    state = advanceResolutionToNextCommand(state);
+    const owner = state.retainedLockedActionPresentationOwner;
+    expect(owner).toMatchObject({ action: { battler: 1, currentMove: 19, currentMovePosition: 1 } });
+    state = advanceCommandToPhase(state, "action-menu");
+    state = advanceFactoryRoundBattleCommand(state, new Set(["A"]));
+    state = advanceCommandToPhase(state, "fight-menu");
+    expect(state.battleCommandPresentation?.fightCursor).toBe(2);
+    expect(state.battleCommandPresentation?.rejectionReasonBySlot[2]).not.toBeNull();
+
+    const battleBefore = state.battle;
+    state = advanceFactoryRoundBattleCommand(state, new Set(["A"]));
+    expect(state.battleCommandPresentation?.lifecycle.phase).toBe("rejection-message");
+    // dcf1 D5: the refusal wrote gCurrentMove, so the kernel state is a new object; the foe's lock is untouched.
+    expect(state.battle).not.toBe(battleBefore);
+    expect(state.battle?.rules.rulesContext.currentMove).toBe(disabledBattle.rules.rulesContext.battlers[0]!.moves[2]);
+    for (let budget = 0; budget < 600 && state.battleCommandPresentation?.lifecycle.phase !== "fight-menu"; budget += 1) {
+      state = advanceFactoryRoundBattleCommand(state, new Set(budget % 4 === 0 ? ["A"] : []));
+    }
+    expect(state.battleCommandPresentation?.lifecycle.phase).toBe("fight-menu");
+    expect(state.retainedLockedActionPresentationOwner).not.toBeNull();
+
+    state = advanceFactoryRoundBattleCommand(state, new Set(["RIGHT"]));
+    state = advanceFactoryRoundBattleCommand(state, new Set());
+    expect(state.battleCommandPresentation?.fightCursor).toBe(3);
+    state = advanceFactoryRoundBattleCommand(state, new Set(["A"]));
+
+    const strike = state.battleResolutionPresentation;
+    if (strike === null) throw new Error("expected the retained locked strike after the valid move");
+    expect(state.retainedLockedActionPresentationOwner).toBeNull();
+    expect(strike.resolutionId).toBe(charge.resolutionId);
+    expect(strike.segments).toHaveLength(2);
+    expect(strike.segments[0]).toBe(charge.segments[0]);
   });
 
   it("reclaims an opponent recharge owner from its immutable must-recharge snapshot without a second PP write", () => {
