@@ -11,6 +11,10 @@ history.
 ## Worker / supervisor friction, 2026-12-19 run
 
 - **Step evidence a later step re-drives was deleted by the three-run cleanup** (rsd1: dsr1's and rwr3's batch command lists were gone, so "re-drive the 12 dsr1 rounds" had to be rebuilt by hand, ~10 min). A batch's exact commands belong in the doc or a small committed list when a later step is expected to repeat it.
+- **Three replay-tool workers edited `romRoundDriver.py` / `romRoundReplay.sh` / `soundCensusRomReplay.ts` option plumbing in parallel** (rpa5, rsd1, rsd2, rpa1, rpa3, rpa4): every fold conflicted (9 hunks once), ~40 min of supervisor merging. A per-option registry (one table of env var -> driver flag -> compare flag -> ID suffix) would make options additive.
+- **Seeded Tier-1 tests pin trajectories that every RNG-timing fix moves** (rpa3b re-pinned 9 files, rpa3d 7, the merge one more; ~2 h of worker time). Nothing marks which tests are trajectory pins; a tag (e.g. a `// trajectory-pin` comment) and a re-pin helper that searches the next seed reaching the same case would cut it.
+- **`importers.sh run --budget 400/480` under `timeout 590` ends rc 124 when one batch runs long** (rsp12, rpa1b); budget 400 is not always enough margin. +2.
+- **Worker evidence split between the worktree and the main checkout** (rpa4: a `cd` into the main tree made an edit hit the wrong tree, ~5 min; rpa1b: copied scripts with another worktree's hard-coded path).
 - **`tools/test/importers.sh list` passes the 120 s tool limit** under load (rsd1) and the harness backgrounds it; the list was in its output file, but the worker ran the tests by hand. Hits: +1 on the 2026-12-18 "long calls" entry.
 
 ## Worker / supervisor friction, 2026-12-18 run
