@@ -5,6 +5,13 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-12-19 — CAX31 daily run (supervisor, Opus 5.5, 2026-12-19 13:30 -> 2026-12-20 05:30 UTC): IN PROGRESS
+
+- **Run start:** master `af910bb66` clean; oracles current. **Merged `carry/slb2`** (`9c814857c`, Solar Beam head fade, Scene ON): typecheck 0; **full suite 2,411 files / 20,851 passed / 0 failed**; census 0..199 vs `sv-20261218/census-final` (`bf5f983cf`): identical 200 / 200 both scenes (flat, segments, commands). Branch deleted.
+- **Round hunt 20261219 (day job):** 1,714 rounds, 1,703 match, 11 DIFFER = triage 10 cap-artifact + 1 Struggle stall: **no engine difference.** No `-sumN` rounds yet (added to the day mix today).
+- **Audits (plan item 1; table `docs/audit-coverage.md`):** dca5 held items (40 items in the pools, item moves, restore between battles; dca3's `intimidateBattler` reader SAME) and dca6 abilities (72 in the pools): **0 rule differences each.** Two null audits in a row: the time goes to plan item 2.
+- **Workers now:** rsd1 (side: REPLAY_DRAFT_SUMMARY lag-frame class, then "for the day job"), rpa0 (read-only: player actions vs what the replays drive). **No DEFERRED items.**
+
 ## 2026-12-19 — CAX31 daily run (supervisor, Opus 5.5, 2026-12-18 13:30 -> 2026-12-19 05:30 UTC): wind-down: three rare RNG rules fixed (Pokerus exit roll, AI damage scratch, Lock-On), 36 synthetic games identical to the ROM, Solar Beam / Dig / Fly scenes, five sound timing rules
 
 - **State:** master clean, no push. **No DEFERRED items.** Final engine `bf5f983cf` (later commits: tools tests and docs). **ENGINE_BUILD `eb-31d1348838e78676`** (tell the website). Merged `mac/aac2` at run start (970 AAC twins from the Mac, ISSUES #243 closed). **Post-freeze carry `carry/slb2`** (Solar Beam head fade, verified; merge first next run, see the handoff). snd9 (labs + measurement, no rule) merged.
