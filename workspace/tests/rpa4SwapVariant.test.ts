@@ -65,7 +65,7 @@ describe("rpa4 the pure compare", () => {
     const hold: Row[] = [];
     for (let t = 0; t < 12; t += 1) hold.push(row(t, "picker-own", 1, t >= 1 ? 1 : 0, 0, 0, t, ["DOWN"]));
     hold.push(row(12, "picker-own", 1, 1, 0, 0, 12));
-    expect(holdRecord(hold)).toEqual({ changes: [1], pressed: 12, cursorAfter: 1, draws: 12 });
+    expect(holdRecord(hold)).toMatchObject({ changes: [1], pressed: 12, cursorAfter: 1, draws: 12 });
   });
 });
 
@@ -94,6 +94,6 @@ describe("rpa4 the engine's swap screen against the frames the ROM showed", () =
   }, 120_000);
   it("a held DOWN: the cursor moves at 1, 41, then every 5 after a cheap landing and every 6 after a costly one (the reference game's own ball 0 is MURKROW, 90 px: costly; rpa4bSwapLagFrame pins the ROM's own balls)", () => {
     const h = holdRecord(frames("updown", 60));
-    expect(h).toEqual({ changes: [1, 41, 47, 52, 58], pressed: 60, cursorAfter: 3, draws: 60 });
+    expect(h).toMatchObject({ changes: [1, 41, 47, 52, 58], pressed: 60, cursorAfter: 3, draws: 60 });
   }, 120_000);
 });

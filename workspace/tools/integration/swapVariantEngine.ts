@@ -11,7 +11,7 @@ import { ActionLog, RandomPlayer, Rng } from "../soak/randomRoundSoakDriver.ts";
 import { lcgDistance } from "./gapReplay.ts";
 import { CATEGORY_BY_SPECIES } from "../../src/engine/factorySwapRender.ts";
 import { CURSOR_MOVE_PHASE_MAX_WIDTH, CURSOR_MOVE_PHASE_MIN_WIDTH, cursorMoveLagsKeys, cursorMoveWidth } from "../../src/engine/factoryDraftScreen.ts";
-import { compareVariant, parseSwapVariant, planFor, type Kind, type Row, type SwapVariantSpec } from "./swapVariantReplay.ts";
+import { compareVariant, heldKey, isEnemyVariant, parseSwapVariant, planFor, type Kind, type Row, type SwapVariantSpec } from "./swapVariantReplay.ts";
 
 const mix = (v: number) => {
   let x = Math.imul(v ^ (v >>> 16), 0x45d9f3b) >>> 0;
@@ -74,7 +74,9 @@ export function measureEngineSwap(session0: FactorySession, spec: SwapVariantSpe
   let entryReady: number | null = null;
   let target = targetEnemy;
   let pickFollowed = true;
-  let prep = spec.variant === "no-accept" ? 0 : -1;
+  const enemyList = isEnemyVariant(spec.variant);
+  const listKind: Kind = enemyList ? "picker-enemy" : "picker-own";
+  let prep = spec.variant === "no-accept" || enemyList ? 0 : -1;
   for (let t = 0; t < MAX_TICKS; t += 1) {
     if (!st.factorySwap) return { rows, entryReady, pickFollowed, error: t === 0 ? "no swap screen" : null };
     const c = st.factorySwap.controller;
@@ -84,19 +86,11 @@ export function measureEngineSwap(session0: FactorySession, spec: SwapVariantSpe
     if (ready && kind === "picker-own" && entryReady === null) entryReady = t;
     let button: GbaButton | null = null;
     const free = !lastPressed;
-    if (spec.variant === "updown" && spec.hold > 0) {
-      if (!held && kind === "picker-own" && ready) {
-        if (waited < spec.delay) waited += 1;
-        else held = true;
-      }
-      if (held && holdLeft > 0) {
-        button = spec.key ?? "DOWN";
-        holdLeft -= 1;
-      }
-    } else if (prep >= 0 && prep < 4 && free && ready) {
+    if (prep >= 0 && prep < 4 && free && ready) {
       // no-accept: A (own list, slot 0), DOWN to SWAP, A, then A on the beaten trainer's list; a refused pick moves on to the next Pokemon
       if (kind === "picker-own") button = "A";
       else if (kind === "menu") button = c.playerOptionCursor < 1 ? "DOWN" : "A";
+      else if (kind === "picker-enemy" && enemyList) prep = 4;
       else if (kind === "picker-enemy") button = c.cursor < target ? "RIGHT" : c.cursor > target ? "LEFT" : "A";
       else if (kind === "cant") {
         button = "A";
@@ -104,6 +98,15 @@ export function measureEngineSwap(session0: FactorySession, spec: SwapVariantSpe
         pickFollowed = false;
       }
       if (kind === "yesno-accept") prep = 4;
+    } else if (spec.hold > 0) {
+      if (!held && kind === listKind && ready && (prep < 0 || prep === 4)) {
+        if (waited < spec.delay) waited += 1;
+        else held = true;
+      }
+      if (held && holdLeft > 0) {
+        button = heldKey(spec);
+        holdLeft -= 1;
+      }
     } else if (idx < plan.length && free && ready && kind === plan[idx]!.from && (prep < 0 || prep === 4)) {
       button = plan[idx]!.button as GbaButton;
       idx += 1;
@@ -138,12 +141,12 @@ function main() {
   for (const b of drive.battles) {
     const sv = b.between?.swapVariant;
     if (!sv) continue;
-    const spec: SwapVariantSpec = opt("--spec") ? parseSwapVariant(opt("--spec")!) : { battle: b.battleIndex, variant: sv.variant, hold: sv.hold, delay: sv.delay ?? 0, ...(sv.key === "UP" ? { key: "UP" as const } : {}) };
+    const spec: SwapVariantSpec = opt("--spec") ? parseSwapVariant(opt("--spec")!) : { battle: b.battleIndex, variant: sv.variant, hold: sv.hold, delay: sv.delay ?? 0, ...(sv.key && sv.key !== heldKey({ variant: sv.variant }) ? { key: sv.key } : {}) };
     const accept = (sv.rows as Row[]).find((r) => r[1] === "yesno-accept");
     const names = (speciesNamesData.species as { name: string }[]);
     const romMons = Array.isArray(sv.mons) ? (sv.mons as number[]).map((id) => names[id]?.name ?? "") : null;
     const engine = measureEngineSwap(sessionAtSwapScreen(refSeed, scene), spec, accept ? accept[3] : 0, romMons);
-    const own = (romMons ?? []).slice(0, 3);
+    const own = (romMons ?? []).slice(isEnemyVariant(spec.variant) ? 3 : 0, isEnemyVariant(spec.variant) ? 6 : 3);
     const bandOf = (pick: (n: string) => boolean) => own.flatMap((n, i) => (pick(n) ? [i] : []));
     const width = (n: string) => cursorMoveWidth(n, CATEGORY_BY_SPECIES[n] ?? "");
     const band = { phase: bandOf((n) => width(n) >= CURSOR_MOVE_PHASE_MIN_WIDTH && width(n) <= CURSOR_MOVE_PHASE_MAX_WIDTH), lag: bandOf((n) => cursorMoveLagsKeys(n, CATEGORY_BY_SPECIES[n] ?? "")) };

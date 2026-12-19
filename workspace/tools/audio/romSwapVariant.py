@@ -12,24 +12,29 @@ a row for every change of the first six state fields, for every advance that car
 
 import os
 
-SWAP_VARIANTS = ("no-accept", "no-quit", "rechoose", "menu-b", "updown")
+SWAP_VARIANTS = ("no-accept", "no-quit", "rechoose", "menu-b", "updown", "enemy-updown", "leftright", "enemy-leftright", "cancel", "enemy-cancel", "enemy-back")
+HOLD_VARIANTS = ("updown", "enemy-updown", "leftright", "enemy-leftright")
+KEY_TOKENS = {"up": "UP", "down": "DOWN", "left": "LEFT", "right": "RIGHT"}
+CANCEL_CURSOR = {"cancel": 3, "enemy-cancel": 4}  # the action list's last position: the own list has three balls + CANCEL, the beaten trainer's list three balls + PKMN FOR SWAP + CANCEL (sSwap_*ScreenActions)
+BACK_CURSOR = 3  # enemy-back: PKMN FOR SWAP (SWAPACTION_PKMN_FOR_SWAP), A -> Swap_ActionPkmnForSwap -> Swap_Task_SwitchPartyScreen -> the own list
 HOLD_DEFAULT = 80
 MENU_RECHOOSE = 2  # sSwap_MenuOptionFuncs: SUMMARY, SWAP, RECHOOSE
 SWAP_MON_PIC_ANIMATING = 44  # sFactorySwapScreen->monPicAnimating (struct FactorySwapScreen, battle_factory_screen.c:131-159)
 
 
 def parse_swap_variant(text):
-    """`N:variant[:hold[:frames[:delay[:up]]]]` -> (N, variant, hold frames or 0, delay, key). `key` is the held button, DOWN unless the last token is `up`. Raises ValueError on a malformed value."""
+    """`N:variant[:hold[:frames[:delay[:up|down|left|right]]]]` -> (N, variant, hold frames or 0, delay, key). `key` is the held button, DOWN (RIGHT for the leftright variants) unless the last token names one. Raises ValueError on a malformed value."""
     parts = text.split(":")
-    key = "DOWN"
-    if len(parts) == 6 and parts[5] == "up":
-        key, parts = "UP", parts[:5]
+    key = None
+    if len(parts) == 6 and parts[5] in KEY_TOKENS:
+        key, parts = KEY_TOKENS[parts[5]], parts[:5]
     if len(parts) < 2 or len(parts) > 5 or not parts[0].isdigit() or parts[1] not in SWAP_VARIANTS:
         raise ValueError(f"--swap-variant N:{'|'.join(SWAP_VARIANTS)}[:hold[:frames]], got {text}")
+    key = key or ("RIGHT" if parts[1].endswith("leftright") else "DOWN")
     hold = 0
     if len(parts) > 2:
-        if parts[1] != "updown" or parts[2] != "hold" or (len(parts) >= 4 and not parts[3].isdigit()) or (len(parts) == 5 and not parts[4].isdigit()):
-            raise ValueError(f"--swap-variant: only updown takes :hold[:frames[:delay]], got {text}")
+        if parts[1] not in HOLD_VARIANTS or parts[2] != "hold" or (len(parts) >= 4 and not parts[3].isdigit()) or (len(parts) == 5 and not parts[4].isdigit()):
+            raise ValueError(f"--swap-variant: only the updown / leftright variants take :hold[:frames[:delay[:key]]], got {text}")
         hold = int(parts[3]) if len(parts) >= 4 else HOLD_DEFAULT
     delay = int(parts[4]) if len(parts) == 5 else 0
     return int(parts[0]), parts[1], hold, delay, key
@@ -196,15 +201,18 @@ class SwapVariant:
                     self.events["backFrame"], self.phase = frames, "done"
                     return None
                 return wait
-        if v == "updown":
+        enemy = v.startswith("enemy-")
+        list_kind = "picker-enemy" if enemy else "picker-own"
+        if v in HOLD_VARIANTS:
             if self.phase == "pending":
-                if not (kind == "picker-own" and ready):
+                if not (kind == list_kind and ready):
                     return None
                 if self.waited < self.delay:
                     self.waited += 1
                     return wait
                 self.phase, self.events["startFrame"] = "running", frames
-                self.script = [self.key] * self.hold if self.hold else ["UP", "UP", "DOWN", "DOWN"]
+                taps = ["RIGHT", "RIGHT", "LEFT", "LEFT"] if v.endswith("leftright") else ["UP", "UP", "DOWN", "DOWN"]
+                self.script = [self.key] * self.hold if self.hold else taps
             if self.phase == "running":
                 if not self.script:
                     self.phase = "done"
@@ -212,7 +220,34 @@ class SwapVariant:
                 if self.hold:
                     self.exact = True
                     return [self.script.pop()], "variant-hold"
-                if kind == "picker-own" and ready and pulse:
+                if kind == list_kind and ready and pulse:
                     return [self.script.pop(0)], "variant-updown"
+                return wait
+        if v in ("cancel", "enemy-cancel", "enemy-back"):
+            # DOWN to the action (CANCEL; PKMN FOR SWAP for enemy-back), A on it; the quit prompts answer NO (DOWN, A) and the list is back
+            target = BACK_CURSOR if v == "enemy-back" else CANCEL_CURSOR[v]
+            if self.phase == "pending":
+                if not (kind == list_kind and ready):
+                    return None
+                self.phase, self.events["startFrame"] = "walking", frames
+            if self.phase == "walking":
+                if kind == list_kind and ready:
+                    if cursor != target:
+                        return press("DOWN", "variant-down")
+                    return press("A", "variant-A", "asked", "aFrame")
+                return wait
+            if self.phase == "asked":
+                if v == "enemy-back":
+                    if kind == "picker-own" and ready:
+                        self.events["backFrame"], self.phase = frames, "done"
+                        return None
+                    return wait
+                if kind == "yesno-quit" and ready:
+                    return press("DOWN", "variant-no-down") if yesno == 0 else press("A", "variant-no-A", "answered", "aFrame2")
+                return wait
+            if self.phase == "answered":
+                if kind == list_kind and ready:
+                    self.events["backFrame"], self.phase = frames, "done"
+                    return None
                 return wait
         return None
