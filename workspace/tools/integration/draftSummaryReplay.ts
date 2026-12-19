@@ -28,11 +28,26 @@ export function romHoldFrames(rom: any): number | null {
   return diff(rom?.bFrame, rom?.aFrame);
 }
 
+/** The one known class (dsr1, draft-summary-return.md): the ROM's way back from the summary sometimes takes 56 frames where the engine takes 57 (the first rebuild step of CB2_InitSelectScreen
+ * ends before VBlank instead of just after it; a CPU-time lag frame the engine does not model), and one fewer RNG draw with it. Accepted only as exactly that: every other row matches,
+ * B to the menu's first input is ROM 56 against engine 57, and with `rents` 0 the ROM drew exactly one step fewer than the engine (with a rented ball the draws row is not compared). */
+export const LAG_FRAME_CLASS = "rom-cpu-lag-frame";
+function lagFrameClass(option: DraftSummaryOption, rows: Record<string, any>): string | null {
+  const b = rows.bToMenuInput;
+  if (b === undefined || b.engine !== 57 || b.rom !== 56) return null;
+  for (const [k, r] of Object.entries(rows)) if (k !== "bToMenuInput" && k !== "draws" && !r.match) return null;
+  if (option.rents === 0) {
+    const d = rows.draws;
+    if (d === undefined || typeof d.engine !== "number" || typeof d.rom !== "number" || d.engine - d.rom !== 1) return null;
+  } else if (rows.draws !== undefined && !rows.draws.match) return null;
+  return LAG_FRAME_CLASS;
+}
+
 /** The compare of one round's draft SUMMARY view. `frames` null (no engine measurement): the timing and draw rows are left out and `timed` is false.
  * Draws: the ROM's LCG steps between the A on SUMMARY and the menu's first input against the engine's over the same advances; the engine draws one per frame in the draft, so with
  * `rents` > 0 (a rented ball sprite rolls Random() % 5 on its own cooldown, which the anchor draft has no ball for) the engine row is left out and the ROM's surplus is reported. */
 export function draftSummaryCompare(option: DraftSummaryOption, rom: any, frames: EngineDraftSummaryFrames | null): Record<string, any> {
-  if (rom === undefined || rom === null) return { checked: false, applies: false, match: true, why: `the run did not reach the draft of round ${option.round}` };
+  if (rom === undefined || rom === null) return { checked: false, applies: false, match: true, matchExceptKnown: true, why: `the run did not reach the draft of round ${option.round}` };
   const done = rom.done === true && rom.openFrame !== undefined;
   const rows: Record<string, any> = {
     opened: row(true, done),
@@ -52,5 +67,6 @@ export function draftSummaryCompare(option: DraftSummaryOption, rom: any, frames
     if (option.rents === 0) rows.draws = row(frames.draws, rom.draws ?? null);
   }
   const match = Object.values(rows).every((x) => x.match);
-  return { checked: true, applies: true, timed: frames !== null, ...rows, info, match };
+  const knownDifference = match ? null : lagFrameClass(option, rows);
+  return { checked: true, applies: true, timed: frames !== null, ...rows, info, match, knownDifference, matchExceptKnown: match || knownDifference !== null };
 }
