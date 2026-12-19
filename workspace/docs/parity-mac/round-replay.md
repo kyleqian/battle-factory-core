@@ -40,6 +40,7 @@ python3 tools/audio/romRoundSummary.py /abs/outdir
   draft is driven) open the SUMMARY of rental candidate `slot` (0..5, default 0) after `rents` rentals (0..2, default 0; with a ball rented its sprite rocks and rolls `Random()`),
   hold it 150 frames, close it with B, close the menu with B, then draft as usual ("The rental screen's SUMMARY" below). The ID gets `-dsumR[-slot[-rents]]`. Unset, every argument,
   output file and summary line is what it was (3 of 3 re-drives `cmp`-identical, below). Set, a view whose frames differ makes that battle's `match` false: it is a finding, not noise.
+- `REPLAY_MOVESWITCH=N:a:b[,N:a:b...]` (rpa5, off by default): in battle N (0-based over the run) swap move slots a and b with SELECT at the first fight menu, then pick the policy's move where it landed; the ID gets `-mswN-a-b` (below).
 - `ROM_REPLAY_SWAP_OVERRIDE=N:player|enemy`: after battle N (0-based, over the whole run) cancel the swap instead (YES, then back out at that
   list). The swap policy `cancel` does this after every win.
 - `REPLAY_PROMPT_DELAY=K@N`: the ROM waits K more frames at the swap prompt after battle N (0-based) before answering, like a slower player.
@@ -280,6 +281,39 @@ Not applied (reported, a match): the run did not reach round R's draft (a frame-
 
 Byte identity with the option off: `2080549-power-v1-cancel-c7-sym2-r2`, `2080236-random-v1-never-c7-r3` and `2080569-ai-v1-never-c4-on-r3` re-driven with no `REPLAY_DRAFT_SUMMARY` are
 `cmp`-identical to their `.integration/evidence/round-hunt/20261211/*.cmp.json`. Tier 1: `tests/rwr3DraftSummaryReplay.test.ts` (parsing, compare, the engine's frames, the plumbing).
+
+## SELECT move switching (rpa5, `REPLAY_MOVESWITCH=N:a:b[,N:a:b...]`)
+
+Opt-in, off by default (nothing changes when it is unset). In battle N (0-based over the run, like `REPLAY_GOON`) the player opens the fight menu, puts the cursor on move slot `a`,
+presses SELECT, moves the target cursor to slot `b` and presses A; then the policy's move is picked where it now sits (the engine maps the move it wanted through the swap: by
+move id, so the same move is used with the option on or off). One entry per battle; a list names several battles. The ID gets `-mswN-a-b[-N-a-b]`.
+
+- ROM: `battle_controller_player.c` `HandleInputChooseMove` SELECT branch (:599-612, `gNumberOfMovesToChoose > 1`, `gMultiUsePlayerCursor` starts at 0, or 1 when the source is slot 0) and `HandleMoveSwitching`
+  (:668-840: LEFT/RIGHT flip bit 0 of the target, UP/DOWN bit 1, RIGHT/DOWN refuse a slot past the move count; A or SELECT confirms; the swap covers `gBattleMons` moves / PP / `ppBonuses`, the
+  Disable struct's mimicked bits and, unless Transformed, the party Pokemon's moves / PP / PP bonuses; `gMoveSelectionCursor` ends on the target).
+- Engine: the same inputs the site sends (`battleMoveSwitching.ts`, `switchFactoryCommandMoves`, the orchestrator's `moveSwitch` presentation); `tools/integration/moveSwitchReplay.ts` has the pure
+  parts (option parsing, the D-pad presses, the facts, the compare). `romDecisionDriver.py` plans it as a state in the move menu (`HandleMoveSwitching` is resolved from the ELF; a ROM that ignores
+  SELECT stops the drive with `rom-ignored-select`), `soundEventProbe.py` reads the facts (battler 0, the three party Pokemon's moves / PP / PP bonuses, `gRngValue`).
+- Compared, in `cmp.json` `battles[N].moveSwitch` (and folded into that battle's `match`): the two slots; the ROM's entry and final cursor; the battler's and the party Pokemon's moves, PP and PP bonuses
+  right before the swap, right after it and at the end of the battle (engine against ROM); that each side's own before -> after is exactly the permutation and nothing else moved; that each
+  side's battle RNG is untouched by the swap (the two sides' absolute RNG values are not compared here: the engine's is the on-demand value aligned at the action menu, the ROM's has run on by the
+  frames' draws; the turn timeline compares them where they are comparable); and the persistence: the swapped Pokemon, found by personality in the next battle's setup, shows the move order the ROM held at
+  the end of the battle (a Pokemon the swap screen gave away is reported as `kept: false`; no later battle / a new round is reported and not a failure). The rest of the round is compared as always:
+  the wide compare checks both battlers' moves and PP at every later decision and `battleStartCheck` every party record, PP and PP bonuses at the next battle's start.
+- Not applied (reported, a match only if the ROM did not swap either): the battle was never reached, a slot holds no move (a 2-move Pokemon cannot reach slot 3), the selection is forced
+  (Struggle / Encore). A swap waits for the first fight menu the policy chooses a move at.
+- Factory Pokemon have no PP-ups (`battle_tower.c` / `battle_factory.c` never write `ppBonuses`), so every swap moves a move into a slot with 0 PP-ups, and the packed bonuses are
+  compared as 0 on both sides; the swap of the packed bytes itself is Tier 1 (`swapPackedPpBonuses`).
+
+**Batch (`.integration/evidence/rpa5/`, `results.md`, seeds 2,991,000+, outside the day-job ranges).** 37 rounds, all MATCH with the option: 22 of them reached their battle N and applied 35 swaps
+(12 distinct (a, b) pairs, N = 0..6: 12, 6, 4, 3, 2, 4, 4 swaps; players power-v1 22, ai-v1 5, random-v1 4, census 4; Scene off 23, on 12; the rest lost an earlier battle, so their option did
+nothing and they only show that the plumbing is harmless); chained runs (`REPLAY_ROUNDS` 2 and 3) and the swap policies never / weakest / random / `REPLAY_SEARCH=5` for the deep Scene-on rounds. In 30 of the 35
+swaps the swapped Pokemon later left the field in the same battle (a voluntary switch or a replacement after a faint) and the round still matched; in 21 the next battle's start showed its swapped move order
+(`kept`), in 1 the swap screen gave the Pokemon away. No difference, so no engine change. Byte identity with the option off: `2160000-power-v1-never-c3`, `2160002-census-cancel-c0-on` and
+`2160003-ai-v1-weakest-c3-r3` re-driven with no `REPLAY_MOVESWITCH` are `cmp`-identical to `.integration/evidence/round-hunt/20261219/*.cmp.json`. Tier 1: `tests/rpa5MoveSwitchReplay.test.ts`
+(parsing, presses, facts, compare, persistence, plumbing) and `tools/test_rom_decision_driver.py` (the driver's SELECT / target / confirm states, the fact requests, the box reader).
+
+For the day job: `REPLAY_MOVESWITCH=0:0:1,3:2:3` (battle numbers over the run; any a != b in 0..3; bring a strong player such as `power-v1` or `REPLAY_SEARCH` to reach the later battles).
 
 ## What the engine takes from the ROM, and why
 
