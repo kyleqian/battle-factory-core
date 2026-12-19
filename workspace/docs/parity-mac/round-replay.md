@@ -42,6 +42,8 @@ python3 tools/audio/romRoundSummary.py /abs/outdir
   output file and summary line is what it was (3 of 3 re-drives `cmp`-identical, below). Set, a view whose frames differ makes that battle's `match` false: it is a finding, not noise.
   Two classes are known (rsd1, rsd2, below): a ROM lag frame on the way back (B to the menu 56 against 57, one fewer draw at rents 0) and one on the way in (A on SUMMARY to the summary's input 64 against 63, draws equal), alone or together,
   keep the battle's `match` false but count for `matchExceptKnown` (`knownDraftSummary` on the battle), which is what the day job's rows and `triageRoundHunt.py` read; everything else on the view still differs.
+- `REPLAY_DRAFT_SUMMARY2=slot:rents` (rsd2, needs `REPLAY_DRAFT_SUMMARY`, off by default): a second SUMMARY view in the same draft, after more rentals (rents 1..2, above the first view's), of candidate `slot` (a slot the policy has not rented: >= rents);
+  the first view finishes (B, B), the draft policy rents on, and at `rents` taken the second view runs the same script. The ID gets `-v2-slot-rents`, the compare adds `draftSummary2` (and `knownDraftSummary2`) and `draftSummary2Option`. Unset, nothing changes.
 - `ROM_REPLAY_SWAP_OVERRIDE=N:player|enemy`: after battle N (0-based, over the whole run) cancel the swap instead (YES, then back out at that
   list). The swap policy `cancel` does this after every win.
 - `REPLAY_PROMPT_DELAY=K@N`: the ROM waits K more frames at the swap prompt after battle N (0-based) before answering, like a slower player.
@@ -326,7 +328,13 @@ Measured 2026-12-19 (`nice -n 10`, at most 2 ROM jobs; evidence `.integration/ev
 36 views in all: 26 MATCH, 10 match-except-known (the way in 3 alone, 1 with the way back, the way back 6), 0 DIFFERS; every round's `matchExceptKnown` true, the other battles of each round matched. The way in's 64 appeared in 4 of the 36 views (Scene on 2, off 2), the way back's 56 in 7, and no view showed a lag class outside these two.
 (`2080236-...-dsum2-0-1` in the rsd1 files is the tool-limit run, not a view: see below, it is not counted.)
 
-**For the day job: `REPLAY_DRAFT_SUMMARY=R:slot:rents`** with R >= 2 and `REPLAY_ROUNDS` >= R, slot 0..5, rents 0..2, and the slot must be one the draft policy `first` has not rented: `first` rents positions 0..rents-1, so use **slot >= rents** (`REPLAY_DRAFT_SUMMARY=2:3:1`, `3:2:0`, `2:5:2` ...);
+**A second view in the same draft (rsd2 item 4, `REPLAY_DRAFT_SUMMARY2=slot:rents`).** Between rents: the first view at `R:slot:rents`, then, after the policy has rented up to `rents2` > `rents`, the same script on another candidate
+(`DraftSummaryScript` chained in `romRoundDriver.py`: the second starts when the first is `done`; `--draft-summary2 slot:rents`, refused without `--draft-summary` or with rents not above the first's). The engine's frames are measured once per view on the same anchor draft, so the compare is the first view's compare with the second's own record.
+Tier 1 `tests/rsd2SecondDraftSummary.test.ts` (parsing, plumbing; the suite fails without the change: no `parseDraftSummary2`). ROM, 2026-12-19 (`.integration/evidence/rsd2/v2/`, `batch2.txt`, `verdict2.py`; `2993001..2993007`, Scene off 4 / on 3, rounds 2 and 3, first view rents 0 / 1 and second 1 / 2:
+`2:2:0`+`3:1`, `2:3:0`+`4:1`, `2:2:0`+`3:2`, `3:3:1`+`5:2`, `3:4:0`+`2:2`, `2:5:1`+`3:2`, `2:3:1`+`4:2`): **7 of 7 rounds MATCH, both views in every row** (A on slot 25, A on SUMMARY 63, B to menu 57, 233 draws for the rents-0 first views, the second view's draws row left out with a rented ball and its surplus over one per frame 0 in all 7), every other battle of the round matching.
+No lag frame showed in these 14 views, so the second view's class handling is the same code as the first's but untested on a lag view with a ROM. Not covered: more than two views, a view at the same `rents`, the other summary pages.
+
+**For the day job: `REPLAY_DRAFT_SUMMARY=R:slot:rents`** (optionally `REPLAY_DRAFT_SUMMARY2=slot2:rents2` with rents2 > rents, slot2 >= rents2) with R >= 2 and `REPLAY_ROUNDS` >= R, slot 0..5, rents 0..2, and the slot must be one the draft policy `first` has not rented: `first` rents positions 0..rents-1, so use **slot >= rents** (`REPLAY_DRAFT_SUMMARY=2:3:1`, `3:2:0`, `2:5:2` ...);
 a taken slot opens no menu and the driver stops with "the rental screen's menu did not open for the summary view". Read the round's `matchExceptKnown` (the day job's rows and `triageRoundHunt.py` do); `match` is false on the 10 of 36 lag-frame views by design. Anything else on the view (`knownDraftSummary` absent and the view's `match` false) is a finding.
 
 Not applied (reported, a match): the run did not reach round R's draft (a frame-cap, a lost battle).
@@ -420,7 +428,7 @@ did not MATCH:
   is compared with them, not a screen of the site's.
 - The look and timing of Noland's lines on the site (box by box, frames): the replay compares which lines play, not how they are drawn.
 - Return battles past 63 (84, 105, ...): the lab stages challenges 0..7; battle 63 is reached as the second round of a run from challenge 7.
-- On the screens: the summary screen from the rental screen is `REPLAY_DRAFT_SUMMARY` (round 2 onward only, one candidate, not between rents, not the other pages or a second view in the same draft (the way in's 64-against-63 is understood and accepted: rsd2); round 1's draft is the
+- On the screens: the summary screen from the rental screen is `REPLAY_DRAFT_SUMMARY` (round 2 onward only, one candidate, not the other pages, not more than two views (the way in's 64-against-63 is understood and accepted, and a second view between rents is `REPLAY_DRAFT_SUMMARY2`: rsd2); round 1's draft is the
   anchor draft the tests cover); the rental screen's same-species refusal (the swap screen's is
   `REPLAY_REFUSE`, only staged: a real trainer never has a Pokemon to refuse). Cancel after YES is covered (policy `cancel`).
 - Open Level (level 100 sets 372..881): the lab and the replay are Level 50 only.
