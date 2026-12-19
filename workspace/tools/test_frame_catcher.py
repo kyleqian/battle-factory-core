@@ -688,7 +688,11 @@ class ScanOnlyTest(unittest.TestCase):
         code = ("import { scanLines } from './tools/frame-catcher/scanLines.mjs';"
                 f"console.log(JSON.stringify(scanLines({json.dumps(lines)})));")
         out = subprocess.run(self.NODE + ["--input-type=module", "-e", code], cwd=self.ROOT, capture_output=True, text=True, check=True)
-        self.assertEqual(json.loads(out.stdout), {"metronome": True, "futureSightHit": True, "futureSightWin": True, "eotWin": True, "trapEff": True})
+        # fcs11b added counter columns (always present, 0 here); compare the boolean scan fields only.
+        COUNTERS = ("withdrew", "encoreText", "coatBounce", "speedBoostLines", "tick2", "tick1", "machOnix")
+        got = json.loads(out.stdout)
+        self.assertEqual({k: v for k, v in got.items() if k not in COUNTERS}, {"metronome": True, "futureSightHit": True, "futureSightWin": True, "eotWin": True, "trapEff": True})
+        self.assertEqual({k: got.get(k) for k in COUNTERS}, {k: 0 for k in COUNTERS})
         code = code.replace(json.dumps(lines), json.dumps(lines[:2]))
         out = subprocess.run(self.NODE + ["--input-type=module", "-e", code], cwd=self.ROOT, capture_output=True, text=True, check=True)
         self.assertEqual(set(json.loads(out.stdout).values()), {False})
@@ -704,7 +708,7 @@ class ScanOnlyTest(unittest.TestCase):
             self.assertEqual(__import__("os").listdir(d), [])
         rows = out.stdout.strip().splitlines()
         self.assertEqual(len(rows), 2)
-        self.assertRegex(rows[0], r"^seed 3: metronome=(yes|no) futureSightHit=(yes|no) futureSightWin=(yes|no) eotWin=(yes|no) trapEff=(yes|no) kingsRock=(no|player|foe|both) shellBell=(no|player|foe|both) leftovers=(no|player|foe|both) ingrain=(no|player|foe|both) earthquake=(no|player|foe|both) diveSky=(no|player|foe|both) restChesto=(no|player|foe|both) frames=\d+ battles=\d+$")
+        self.assertRegex(rows[0], r"^seed 3: metronome=(yes|no) futureSightHit=(yes|no) futureSightWin=(yes|no) eotWin=(yes|no) trapEff=(yes|no) kingsRock=(no|player|foe|both) shellBell=(no|player|foe|both) leftovers=(no|player|foe|both) ingrain=(no|player|foe|both) earthquake=(no|player|foe|both) diveSky=(no|player|foe|both) restChesto=(no|player|foe|both) frames=\d+ battles=\d+( \w+=\S+)*$")
         self.assertTrue(rows[1].startswith("seed 4: "))
 
 
