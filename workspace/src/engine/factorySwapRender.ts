@@ -131,7 +131,7 @@ export const CATEGORY_BY_SPECIES: Readonly<Record<string, string>> =
 export function swapMoveLagsKeys(before: FactorySwapState, after: FactorySwapState): boolean {
   if (after.cursor === before.cursor || after.phase !== before.phase || after.cursor >= 3) return false;
   if (after.phase !== "playerPicker" && after.phase !== "enemyPicker") return false;
-  const species = (after.phase === "playerPicker" ? after.playerParty : after.enemyParty)[after.cursor]?.species;
+  const species = (after.phase === "playerPicker" ? after.playerParty : after.enemyParty).at(after.cursor)?.species;
   return species !== undefined && cursorMoveLagsKeys(species, CATEGORY_BY_SPECIES[species] ?? "");
 }
 
