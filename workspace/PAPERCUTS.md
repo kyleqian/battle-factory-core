@@ -8,6 +8,11 @@ report `PAPERCUT: <what>, ~<minutes lost>` in their final message.
 Delete an entry when its underlying friction is fixed; git preserves its
 history.
 
+## Worker / supervisor friction, 2026-12-19 run
+
+- **Step evidence a later step re-drives was deleted by the three-run cleanup** (rsd1: dsr1's and rwr3's batch command lists were gone, so "re-drive the 12 dsr1 rounds" had to be rebuilt by hand, ~10 min). A batch's exact commands belong in the doc or a small committed list when a later step is expected to repeat it.
+- **`tools/test/importers.sh list` passes the 120 s tool limit** under load (rsd1) and the harness backgrounds it; the list was in its output file, but the worker ran the tests by hand. Hits: +1 on the 2026-12-18 "long calls" entry.
+
 ## Worker / supervisor friction, 2026-12-18 run
 
 - **The parity census pins quoted-string line numbers** (`EXPECTED_RECOVERED_STRING_SITES`, `tools/report/ability-item-parity-census.ts`): rhd5 and dcf3
@@ -2380,7 +2385,7 @@ delta tool (now `rst197CensusDelta.py --digest`, plus a WORKTREE arm for uncommi
 
 - **The soak / lbrd trajectory pins move on every timing merge** (hpb3, bbk1, etp3, abs1, rmw1, fsi1 all re-pinned `tests/randomRoundSoak.test.ts` seed 0 / seed 1 "full" or vanilla; every supervisor fold
   needed a measured re-pin). Bump of the 2026-11-21 entry; the measured-on-merged-tree method (keep both comments, run, read Received) costs ~5 min per fold.
-- **`npm run typecheck` waits on the shared `/tmp/pokebench-typecheck.lock`** behind another worker's `tsc` and hits the 600 s tool limit (hit2 ~15 min); briefs now say "900 s timeout". Bump.
+- **`npm run typecheck` waits on the shared `/tmp/pokebench-typecheck.lock`** behind another worker's `tsc` and hits the 600 s tool limit (hit2 ~15 min); briefs now say "900 s timeout". Bump. +1 rsd1 2026-12-19 (~8 min).
 - **Two `tsc -b` / full-suite forks at once took the box to 213 MB free** (rmw1 typecheck 5.9 GB + the supervisor's mid-run full suite, 20:04); swap absorbed it. Keep one typecheck at a time beside a full suite.
 - **Supervisor `cd` into a worktree that failed to create** (a `fold-b` branch already existed: the kept 11-20 branch `0a63934b2`): the next `git merge` ran against the main tree (it refused on a worker's
   dirty file; nothing changed). Use a fresh fold name and test `-d` before `cd`.
