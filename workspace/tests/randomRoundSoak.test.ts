@@ -1152,7 +1152,8 @@ describe("Milestone M-B step 2: effectiveness-aware winning policy", () => {
       // fla1 (the swap screen takes its first picker input 64 frames after the swap prompt's YES, was 99, and the enemy picker's first input a frame after the SWAP / accept-B handoff; the exploring policy's presses there land on new frames): frames only, 41833 -> 42426; same battle 2 / depth 1 / turn 25 / OK / roundLost.
       // fla2 (the lists take their first input a frame after the quit prompt NO handoff, ROM 39 / 50): frames only, 42426 -> 42428; same battle 2 / depth 1 / turn 25 / OK / roundLost.
       // fla3 (the loss terminal's record YES/NO box takes its first key at 24, the farewell at 41 and the recorded message at 73): frames only, 42428 -> 42447; same battle 2 / depth 1 / turn 25 / OK / roundLost.
-      frames: 42447,
+      // rpa1 (a costly LEFT/RIGHT cursor move on the rental screen loses the next frame's ReadKeys, ROM-measured): frames only, 42447 -> 42463; same battle 2 / depth 1 / turn 25 / OK / roundLost.
+      frames: 42463,
       outcome: "OK",
       endState: "roundLost",
       maxBattleDepth: 1,

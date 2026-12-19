@@ -63,19 +63,19 @@ describe("draft screen cursor mode", () => {
     expect(state.draftScreen.cursorPos).toBe(0);
   });
 
-  it("holding RIGHT repeats at tick 41, then every 5 ticks (main.c key-repeat timing)", () => {
+  it("holding RIGHT repeats at tick 42 (the move onto MAGBY loses a ReadKeys, ROM-measured by rpa1), then 5 ticks after the cheap BAYLEEF landing", () => {
     let state = createInitialState();
     const positions: number[] = [];
-    for (let i = 0; i < 46; i += 1) {
+    for (let i = 0; i < 48; i += 1) {
       state = tick(state, new Set(["RIGHT"]));
       positions.push(state.draftScreen.cursorPos);
     }
-    // tick1: 0->1 (JOY_NEW). No further movement until the repeat fires at tick41: 1->2.
+    // tick1: 0->1 (JOY_NEW, MAGBY/LIVE COAL: a costly print, the next tick has no ReadKeys). The repeat counter then fires at tick 42: 1->2 (BAYLEEF/LEAF, cheap), and the continue delay (5) at tick 47.
     expect(positions[0]).toBe(1);
-    expect(positions[39]).toBe(1); // tick 40
-    expect(positions[40]).toBe(2); // tick 41: first repeat
-    expect(positions[44]).toBe(2); // tick 45
-    expect(positions[45]).toBe(3); // tick 46: second repeat (continue delay = 5)
+    expect(positions[40]).toBe(1); // tick 41
+    expect(positions[41]).toBe(2); // tick 42: first repeat
+    expect(positions[45]).toBe(2); // tick 46
+    expect(positions[46]).toBe(3); // tick 47: second repeat
   });
 
   it("A opens the menu on the press frame, resetting the menu cursor to 0", () => {
