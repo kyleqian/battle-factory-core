@@ -2,7 +2,7 @@
 
 Usage (cwd = workspace/, through tools/run-mgba-probe.py like every mGBA probe):
   python3 tools/run-mgba-probe.py OUT.json -- python3 tools/audio/romRoundDriver.py OUT.json REQ.json --seed N --profile off|on \
-      --policy census|ai-v1|random-v1|power-v1 --swap never|weakest|random --dir WORKDIR [--challenge C] [--frames CAP] [--frame-budget N] [--prompt-delay K@N] [--symbols 0|1] [--rounds R] [--draft first|strongest] [--search-wins N] [--stop-on-loss] [--stage-rents N] [--heard S,G]
+      --policy census|ai-v1|random-v1|power-v1 --swap never|weakest|random --dir WORKDIR [--challenge C] [--frames CAP] [--frame-budget N] [--prompt-delay K@N] [--gap 1] [--dwell K@N:goon|postwin|room] [--symbols 0|1] [--rounds R] [--draft first|strongest] [--search-wins N] [--stop-on-loss] [--stage-rents N] [--heard S,G]
 
 REQ.json is the factoryLegal request of the round's first battle (`soundCensusRomReplay.ts request --round=1`). The lab stages that battle as for a single
 replay (oracle/battle_lab.py prepare). From then on nothing is staged: the ROM plays the round itself.
@@ -70,6 +70,7 @@ SELECT_MENU_CURSOR, SELECT_CURSOR, SELECT_YESNO_CURSOR, SELECT_MONS, SELECT_MON_
 SELECT_MON_PIC_ANIMATING = 666  # SELECT_MONS + 6 * SELECT_MON_SIZE + 6 (monPics[3] of 2 bytes each)
 SELECT_MENU_RENT = 1  # sSelect_MenuOptionFuncs: SUMMARY, RENT / DESELECT, OTHERS
 STATE_CHOOSE_MONS_INVALID = 11
+DWELL_SCREENS = ("goon", "postwin", "room")
 PULSE = 16  # one press every 16 frames (the lab / driver idiom for message waits)
 BETWEEN_FRAME_CAP = 30000
 STATIC_NAMES = ("sFactorySelectScreen", "Select_Task_HandleChooseMons", "Select_Task_HandleMenu", "Select_Task_HandleYesNo", "Select_Task_OpenSummaryScreen",
@@ -699,7 +700,7 @@ def goon_buttons(rom, goon, frames):
     return [], False
 
 
-def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, draft_rule="first", stop_at_draft=False, lobby=False, goon=None, screens=None, draft_summary=None):
+def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, draft_rule="first", stop_at_draft=False, lobby=False, goon=None, screens=None, draft_summary=None, gap=None, dwell=None):
     """new_round: from the end of a round (a loss, or the seventh win) through the Lobby (the result text, the save, the record prompt), the
     attendant (the player stands facing him: A talks; take the challenge, Level 50, save YES), the walk, the new draft (the rental screen,
     driven by select_buttons with the draft rule) to the next round's first action menu. Every YES/NO there is answered A."""
@@ -716,6 +717,13 @@ def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, dra
     transitions = []
     swap_trace = progress.setdefault("swapTrace", [])
     progress["transitions"] = transitions
+    # rpa3, opt-in (gap: record the gap's events and presses; dwell: (screen, K) hold the presses K frames on that screen): all passive reads when unset.
+    gap_rec = dwell_rec = None
+    if gap:
+        gap_rec = progress["gap"] = {"startFrame": rom.o.frame, "inBattleAtStart": (rom.u8(rom.sym["gMain"] + 0x439) >> 1) & 1, "anchor": None, "anchorRng": None,
+                                     "goonMenu": None, "roll": None, "prompt": None, "swapScreen": None, "nextBattle": None, "end": None, "presses": []}
+    if dwell:
+        dwell_rec = progress["dwell"] = {"screen": dwell[0], "k": dwell[1], "start": None, "end": None}
     # rwr1, opt-in (--lobby: the Lobby's result script of a round's end; --goon: an item of the GO ON menu): passive reads, plus the menu's own buttons.
     extra_sites, lobby_rec, goon_rec = None, None, None
     if lobby or goon is not None:
@@ -851,16 +859,52 @@ def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, dra
         else:
             phase_pulse = (phase_pulse + 1) % PULSE
             buttons = ["A"] if phase_pulse == 0 else []
+        if gap_rec is not None or dwell_rec is not None:
+            multichoice_now = st["Task_HandleMultichoiceInput"] in live and not new_round
+            if gap_rec is not None:
+                if multichoice_now and gap_rec["goonMenu"] is None:
+                    gap_rec["goonMenu"] = frames
+                if state == "yesno" and gap_rec["prompt"] is None:
+                    gap_rec["prompt"] = frames
+                if cb2 == st["Swap_CB2"] and gap_rec["swapScreen"] is None:
+                    gap_rec["swapScreen"] = frames
+            if dwell_rec is not None and dwell_rec["end"] is None:
+                screen = dwell_rec["screen"]
+                if dwell_rec["start"] is None:
+                    if screen == "postwin" and not multichoice_now:
+                        dwell_rec["start"] = frames
+                    elif screen == "goon" and multichoice_now:
+                        dwell_rec["start"] = frames
+                    elif screen == "room" and gap_rec is not None and gap_rec["roll"] is not None and not multichoice_now and state not in ("yesno", "menu-issued"):
+                        dwell_rec["start"] = frames
+                if dwell_rec["start"] is not None:
+                    if frames - dwell_rec["start"] < dwell_rec["k"]:
+                        buttons = []
+                        phase_pulse = PULSE - 1  # the first press after the hold lands on the frame it ends
+                    else:
+                        dwell_rec["end"] = frames
         if state != last:
             transitions.append((frames, state))
             last = state
+        if gap_rec is not None and buttons:
+            gap_rec["presses"].append([frames, list(buttons)])
         o.advance(buttons)
         frames += 1
         rng, watch = rom.u32(rom.sym["gRngValue"]), rom.watch()
+        if gap_rec is not None and gap_rec["anchor"] is None and not (rom.u8(rom.sym["gMain"] + 0x439) >> 1) & 1:
+            gap_rec["anchor"], gap_rec["anchorRng"] = frames, rng
+        if gap_rec is not None and gap_rec["anchor"] is not None and gap_rec["nextBattle"] is None and (rom.u8(rom.sym["gMain"] + 0x439) >> 1) & 1:
+            gap_rec["nextBattle"] = frames
         if watch != watch_prev:
+            if gap_rec is not None and gap_rec["roll"] is None and gap_rec["goonMenu"] is not None:
+                gap_rec["roll"] = {"frame": frames, "rngBefore": rng_prev, "rngAfter": rng, "draws": lcg_distance(rng_prev, rng)}
             changes.append({"frame": frames, "before": list(watch_prev), "after": list(watch), "rngBefore": rng_prev, "rngAfter": rng,
                             "draws": lcg_distance(rng_prev, rng), "rentalMonsAfter": rom.rental_mon_ids()})
         rng_prev, watch_prev = rng, watch
+    if gap_rec is not None:
+        gap_rec["end"] = frames
+        gap_rec["anchorToRollSteps"] = lcg_distance(gap_rec["anchorRng"], gap_rec["roll"]["rngBefore"]) if gap_rec["anchor"] is not None and gap_rec["roll"] else None
+        gap_rec["endRng"] = rom.u32(rom.sym["gRngValue"])
     final = list(rom.watch())
     # The roll is the last change that produced the battle's final trainer and sets (the trainer alone is not enough: factory_init writes trainer 0,
     # and 0 is a trainer the next roll can pick).
@@ -956,6 +1000,14 @@ def main():
     # --prompt-delay K@N: wait K more frames at the swap prompt after battle N (0-based) before answering (genuine input timing: it moves the RNG cursor
     # of everything rolled after it, like a slower player). Battles 0..N are unchanged.
     delay_k, delay_at = (int(x) for x in opt("--prompt-delay", "0@-1").split("@"))
+    # rpa3, opt-in: --gap 1 records every between-battle gap's events and presses; --dwell K@N:screen (screen goon|postwin|room) holds the presses K frames on that screen after battle N
+    dwell = None
+    if opt("--dwell"):
+        head, screen = opt("--dwell").split(":")
+        if screen not in DWELL_SCREENS:
+            raise SystemExit(f"romRoundDriver: --dwell K@N:{'|'.join(DWELL_SCREENS)}, got {opt('--dwell')}")
+        dwell = (int(head.split("@")[0]), int(head.split("@")[1]), screen)
+    gap = opt("--gap") == "1" or dwell is not None
     # --rounds R: play R rounds back to back; after a round ends (lost, drawn, or won at the seventh battle) the ROM plays the Lobby and the next draft.
     rounds = int(opt("--rounds", "1"))
     work = Path(opt("--dir"))
@@ -1033,7 +1085,8 @@ def main():
             if drive["outcome"] == 1 and setup["round"]["battleNum"] < 6 and not retired:
                 entry["between"] = {}
                 screens = screen_script(rom, args, n, b)
-                drive_between(rom, b.get("swapAfter"), BETWEEN_FRAME_CAP, entry["between"], delay_k if n == delay_at else 0, goon=goon_item, screens=screens)
+                drive_between(rom, b.get("swapAfter"), BETWEEN_FRAME_CAP, entry["between"], delay_k if n == delay_at else 0, goon=goon_item, screens=screens,
+                              gap=gap, dwell=(dwell[2], dwell[0]) if dwell is not None and dwell[1] == n else None)
                 generation = entry["between"]["generation"]
                 continue
             if goon_item is not None and not retired:
