@@ -1705,6 +1705,33 @@ describe("generated Factory round battle orchestrator (Gate-5 rung 11)", () => {
     expect(strike.segments[0]).toBe(charge.segments[0]);
   });
 
+  it("crs1: SELECT move swapping at the fight menu (msw1) keeps the foe's retained locked owner claimable by the next move", () => {
+    let state = advanceResolutionToNextCommand(createOpponentLockedFlyPresentationBattle());
+    const charge = state.retainedLockedActionPresentationOwner!.resolution;
+    expect(state.retainedLockedActionPresentationOwner).toMatchObject({ action: { battler: 1, currentMove: 19, currentMovePosition: 1 } });
+    state = advanceCommandToPhase(state, "action-menu");
+    state = advanceFactoryRoundBattleCommand(state, new Set(["A"]));
+    state = advanceCommandToPhase(state, "fight-menu");
+    const movesBefore = state.battle!.rules.rulesContext.battlers[0]!.moves;
+    state = advanceFactoryRoundBattleCommand(state, new Set(["SELECT"]));
+    state = advanceFactoryRoundBattleCommand(state, new Set());
+    state = advanceFactoryRoundBattleCommand(state, new Set(["A"]));
+    const movesAfter = state.battle!.rules.rulesContext.battlers[0]!.moves;
+    expect(movesAfter).not.toEqual(movesBefore);
+    expect(state.retainedLockedActionPresentationOwner?.resolution.pendingBattle).toBe(state.battle);
+    for (let budget = 0; budget < 20 && state.battleCommandPresentation?.moveSwitchSettle !== null; budget += 1) {
+      state = advanceFactoryRoundBattleCommand(state, new Set());
+    }
+    state = advanceFactoryRoundBattleCommand(state, new Set(["RIGHT"]));
+    state = advanceFactoryRoundBattleCommand(state, new Set());
+    state = advanceFactoryRoundBattleCommand(state, new Set(["A"]));
+    const strike = state.battleResolutionPresentation;
+    if (strike === null) throw new Error("expected the retained locked strike after the swap and a valid move");
+    expect(state.retainedLockedActionPresentationOwner).toBeNull();
+    expect(strike.resolutionId).toBe(charge.resolutionId);
+    expect(strike.segments).toHaveLength(2);
+  });
+
   it("reclaims an opponent recharge owner from its immutable must-recharge snapshot without a second PP write", () => {
     const staged = createOpponentLockedActionPresentationBattle({
       // Aerodactyl's legal Factory set has HYPER_BEAM in source slot 0.
