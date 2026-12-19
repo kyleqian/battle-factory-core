@@ -46,7 +46,7 @@ describe("rpa1 the hold option and compare", () => {
   });
   const E = (changes: [number, number][], phaseSlots = [5], lagSlots: number[] = []): EngineDraftHold => ({ cursorStart: 0, changes, cursorEnd: changes[changes.length - 1]![1], draws: 140, slotAToMenuInput: null, readyAfterB: null, phaseSlots, lagSlots, rolls: [] });
   const R = (changes: [number, number][], over: Record<string, unknown> = {}) => ({ done: true, dir: "RIGHT", frames: 100, early: null, cursorStart: 0, changes, cursors: [0, changes[changes.length - 1]![1]], draws: 140, ...over });
-  const opt = { round: 2, dir: "RIGHT" as const, frames: 100, early: null };
+  const opt = { round: 2, dir: "RIGHT" as const, frames: 100, early: null, rents: 0 };
   const eng: [number, number][] = [[1, 1], [42, 2], [47, 3], [52, 4], [57, 5], [62, 0], [67, 1]];
   it("equal changes are a match", () => {
     expect(draftHoldCompare(opt, R(eng), E(eng))).toMatchObject({ match: true, knownDifference: null, matchExceptKnown: true });

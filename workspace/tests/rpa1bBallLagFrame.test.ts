@@ -5,7 +5,6 @@ import { describe, expect, it } from "vitest";
 import "../src/engine/monPicPixelsInstall.ts";
 import { createInitialState, tick, type EngineState } from "../src/engine/core.ts";
 import { cursorMoveLagsKeys, cursorMoveWidth } from "../src/engine/factoryDraftScreen.ts";
-import { measureEngineDraftHold } from "../tools/integration/draftHoldFrames.ts";
 import type { GbaButton } from "../src/input.ts";
 
 const NONE: ReadonlySet<GbaButton> = new Set();
