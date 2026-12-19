@@ -471,9 +471,13 @@ describe("random round soak driver (green milestone pin)", () => {
       // mho1 (Scene OFF multi-hit loops: per-hit pause at the ROM loop's constant spacing, the closing box to the PrintStrings print, labs mho1-*; the OFF play gets shorter; a trajectory pin, not a ROM frame): frames 43_695 -> 43_282, renderCalls 3_056 -> 3_029; same battle 7, turn 3, end state, diagnostics.
       // pz1 (Scene OFF Focus Band after a crit print: the Pausex20 hold 97 -> 37 rows and the next action's print 5 rows earlier, ROM labs pz1-fbcrit-s2-off print 1031 -> next 1153 and wsh1-fb-off print 226 -> 343; a trajectory pin, not a ROM frame):
       // frames 43_282 -> 43_262, renderCalls 3_029 unchanged; same battle 7, turn 3, end state, diagnostics.
-      frames: 43_262,
+      // rpa3b (rpa3's ROM-proven RNG timing: the GO ON next-trainer roll starts from the live RNG, one VBlank draw after the accepting tick, not from the
+      // round's stored battle-end value): trainers 2..7 are other trainers, so the strong-route policy (reads presentation state) plays another
+      // trajectory; a trajectory pin, not a ROM frame: frames 43_262 -> 46_464, renderCalls 3_029 -> 3_249, turn 3 -> 8; same battle 7, all seven wins, end
+      // state, outcome, diagnostics (both runs identical).
+      frames: 46_464,
       battle: 7,
-      turn: 3,
+      turn: 8,
       diagnostics: {
         roundPhase: "roundComplete",
         battleIndex: 6,
@@ -483,7 +487,7 @@ describe("random round soak driver (green milestone pin)", () => {
         terminalOutcome: "roundWon",
         terminalRecordMenuInputReadyReached: true,
         terminalRecordChoice: "no",
-        renderCalls: 3_029,
+        renderCalls: 3_249,
       },
     });
     expect(second).toEqual(first);
@@ -761,7 +765,10 @@ describe("random round soak driver (green milestone pin)", () => {
     // halt 74630 on AIPOM in battleIndex 0, three Lobby new challenges). Pin 14 -> 1.
     // fla4 (the attendant's YES / NO boxes take their first key 3 frames later and the save dialog's 1 frame earlier, so the Lobby walk's presses land on new phases):
     // seed 1 no longer commits Baton Pass. Re-scanned full-policy seeds 0..39 (tools/soak/batonPassSearch.ts --seeds 0:40 --parallel 4): candidates 15, 32, 33. Seed 15 is the lowest. Pin 1 -> 15.
-    const result = runSeed(15, {
+    // rpa3b (rpa3's ROM-proven RNG timing: the GO ON next-trainer roll starts from the live RNG, so the later battles meet other trainers): seed 15 no longer commits Baton Pass.
+    // Re-scanned full-policy seeds 0..39 (tools/soak/batonPassSearch.ts --seeds 0:40 --parallel 2): candidates 13, 17, 32, 33, 38, 39. Seed 13 is the lowest
+    // (hit and OK with a Lobby new challenge, the same assertions). Pin 15 -> 13.
+    const result = runSeed(13, {
       maxFrames: 80_000,
       renderEvery: 0,
       coverage: observer as never,
@@ -1152,12 +1159,14 @@ describe("Milestone M-B step 2: effectiveness-aware winning policy", () => {
       // fla1 (the swap screen takes its first picker input 64 frames after the swap prompt's YES, was 99, and the enemy picker's first input a frame after the SWAP / accept-B handoff; the exploring policy's presses there land on new frames): frames only, 41833 -> 42426; same battle 2 / depth 1 / turn 25 / OK / roundLost.
       // fla2 (the lists take their first input a frame after the quit prompt NO handoff, ROM 39 / 50): frames only, 42426 -> 42428; same battle 2 / depth 1 / turn 25 / OK / roundLost.
       // fla3 (the loss terminal's record YES/NO box takes its first key at 24, the farewell at 41 and the recorded message at 73): frames only, 42428 -> 42447; same battle 2 / depth 1 / turn 25 / OK / roundLost.
-      frames: 42447,
+      // rpa3b (rpa3's ROM-proven RNG timing: the GO ON next-trainer roll starts from the live RNG, one VBlank draw after the accepting tick; battle 2's trainer is another one,
+      // so the exploring presses meet other phases): 42447 / turn 25 -> 37611 / turn 15; same battle 2 / depth 1 / OK / roundLost. A trajectory pin, not a ROM frame.
+      frames: 37611,
       outcome: "OK",
       endState: "roundLost",
       maxBattleDepth: 1,
       battle: 2,
-      turn: 25,
+      turn: 15,
     });
     expect(runSeed(1, options)).toMatchObject({
       // msg175: 26878 -> 26810 (shorter used prints); trn178 (the Scene OFF action-transition pause): 26810 -> 27058; same battle / turn / end state.
@@ -1239,12 +1248,14 @@ describe("Milestone M-B step 2: effectiveness-aware winning policy", () => {
       // sid1 (Scene OFF opponent send-in of a statused / yellow-bar mon waits for its CRY_MODE_WEAK cry, CRY_WEAK_FRAMES): frames only, 41762 -> 41725; same battle 2 / depth 1 / turn 23 / roundLost. A trajectory pin, not a ROM frame.
       // fla1 (swap entry gate 64, was 99, and the enemy picker's first input a frame after the SWAP / accept-B handoff): frames only, 41725 -> 41693; same battle 2 / depth 1 / turn 23 / roundLost.
       // fla2 (the lists take their first input a frame after the quit prompt NO handoff): frames only, 41693 -> 41695; same battle 2 / depth 1 / turn 23 / roundLost.
-      frames: 41695,
+      // rpa3b (see seed 0: the next trainer is rolled from the live RNG, so the exploring presses meet other phases): 41695 / battle 2 / depth 1 / turn 23 -> 47497 / battle 3 / depth 2 / turn 15;
+      // still OK / roundLost. A trajectory pin, not a ROM frame.
+      frames: 47497,
       outcome: "OK",
       endState: "roundLost",
-      maxBattleDepth: 1,
-      battle: 2,
-      turn: 23,
+      maxBattleDepth: 2,
+      battle: 3,
+      turn: 15,
     });
   });
 
