@@ -1,0 +1,26 @@
+# Battle-rule code audits: what has been read
+
+One table of the C-against-engine audits, so no area is read twice (user plan of 2026-12-19,
+`docs/cax31-session-handoff.md` "follow the yield", item 1). Add a row per audit at its fold.
+"Differs" counts real rule differences (ROM-proven), not presentation.
+
+| Audit | Date | Area read (C source -> engine) | Result | Fixes / report |
+|---|---|---|---|---|
+| dca1 | 2026-12-16 | every "unreachable / provably dead" claim in `src/engine` battle logic (41 of 76 traced; 30 read only, listed in the report) | 0 new | `.integration/briefs/dca1-audit.md` |
+| dca2 | 2026-12-16 | AI script claims: weather maps, score-script cursor and draw sites, FullTurn running / Lightning Rod / RANDOM target | 1 (aif1 `funcResult` carry) | `docs/aif1-ai-funcresult-carry.md` |
+| dca3 | 2026-12-17 | ROM globals carried across phases / actions / battles (gBattleMoveDamage, gMoveResultFlags, gCurrentMove, gLastMoves, gBattleStruct ...) | 4 (D1 text, D2 AI history, D4 / D5) + D3 known | dcf1, dcf2, aif2; `.integration/briefs/dca3-audit.md` |
+| dca4 | 2026-12-18 | every reachable battle `Random()` site (battle_script_commands.c, battle_util.c, AI, battle_main.c); `if_random_*` only at helper level | 3 | `docs/dcf3-dca4-differs.md` |
+| dca5 | 2026-12-19 | held items: every hold-effect read for the items Factory sets carry; Thief / Covet / Trick / Knock Off / Recycle; dca3's `intimidateBattler` reader | (running) | `.integration/briefs/dca5-audit.md` |
+
+Older coverage audits (2026-08, against a much older engine; useful as maps, not as verdicts):
+`ability-activation-audit-2026-08-25.md`, `held-item-activation-audit-2026-08-25.md`, `end-turn-ordering-audit-2026-08-25.md`,
+`faint-replacement-audit-2026-08-26.md`, `move-effect-application-audit-2026-08-26.md`, `multi-turn-move-lifecycle-audit-2026-08-26.md`,
+`switch-lifecycle-audit-2026-08-26.md`, `turn-machinery-audit-2026-08-26.md`; the top layer's `gameplay-parity-audit-2026-11-12.md`.
+
+## Not yet audited (players meet these most first)
+
+- abilities (every ability read for the abilities Factory sets carry);
+- end-of-turn order (`DoBattlerEndTurnEffects`, `DoFieldEndTurnEffects`);
+- the AI's switch and item choice (`battle_ai_switch_items.c`), and the `if_random_*` handlers branch by branch;
+- the Factory's own code between battles (trainer and rental rolls, IVs by streak, the swap; `battle_factory.c`);
+- dca1's 30 claims read but not traced; dca3's double `ActionFinished` after a faint (probably SAME).
