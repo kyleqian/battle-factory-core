@@ -1,7 +1,9 @@
 // Hermetic Tier-1 tests for ISSUES #7's sixth-update fix: a LEFT/RIGHT
 // cursor move only stalls every other currently-active ball's own
-// SpriteCB_Pokeball advance when the ENTERING slot's species is NOT in
-// CURSOR_MOVE_STALL_SAFE_SPECIES (factoryDraftScreen.ts) - RAM-derived
+// SpriteCB_Pokeball advance when the ENTERING slot's move is a lag move
+// (cursorMoveLagsKeys, factoryDraftScreen.ts; rpa1b replaced the old species
+// set CURSOR_MOVE_STALL_SAFE_SPECIES with that one width rule, the same lag
+// frame that loses the key read) - RAM-derived
 // (12/12 data points across all counts/directions/origins tried, zero
 // exceptions): {BAYLEEF, HAUNTER} never stall; {MAGBY, BUTTERFREE, ONIX,
 // QUILAVA} always stall. RENT/DESELECT confirms are unaffected by this set

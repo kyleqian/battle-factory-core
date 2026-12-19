@@ -238,6 +238,8 @@ Two, and only two, `Random()`-bearing code paths touch this flow at all
    in the challenge to stay exact, since it's the *only* source of
    mid-screen nondeterminism-by-appearance in the entire S5 window.
 
+**The lag frame under the rolls (rpa1b).** A LEFT/RIGHT cursor move whose name + category print is wide (>= 79 px, `cursorMoveLagsKeys`) overruns its frame, so the next main-loop pass has **no ReadKeys and no AnimateSprites**: the held key's repeat counter does not move and no rented ball's `SpriteCB_Pokeball` runs (its `data[0]` rest counter and anim delay stay), while the VBlank handler still draws `Random()`. Every later roll of a rented ball therefore comes one frame later per such move. One frame, one rule (`core.ts`: `keyReadLost` and `ballAnimStall` both from `cursorMoveLagsKeys`); the older species set for the balls was dropped (docs/parity-mac/round-replay.md, "The ball stall is the same lag frame"). RENT / DESELECT confirms stall the balls by their own cost and are unchanged.
+
 No other `Random()` call sites exist in either file's relevant code (the
 lone hit in `frontier_util.c:2524` is unrelated Battle Dome bracket logic).
 
