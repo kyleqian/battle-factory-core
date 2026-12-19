@@ -1651,8 +1651,14 @@ export function factoryRoundNextBattleBrainStatus(
   });
 }
 
+/**
+ * `liveRngValue` (rpa3): the game's running RNG at the roll. The ROM rolls the trainer from gRngValue as it stands when the script runs (one VBlank
+ * Random() per frame since the battle ended: main.c VBlankIntr), so the draws of the player's own timing move the roll; without it the roll starts from
+ * the round's stored value (the battle's end), which the replay tools (they take the cursor from the ROM) rely on.
+ */
 export function preGenerateFactoryRoundNextOpponent(
   state: FactoryRoundBattleOrchestratorState,
+  liveRngValue?: number,
 ): FactoryRoundBattleOrchestratorState {
   if (state.pendingNextOpponent !== null) return state;
   const pending = state.round.presentation;
@@ -1677,7 +1683,7 @@ export function preGenerateFactoryRoundNextOpponent(
     return state;
   }
   const previous = state.opponentGenerations.at(-1)!;
-  const rngBefore = state.round.rules.rngValue;
+  const rngBefore = liveRngValue ?? state.round.rules.rngValue;
   const generated = adoptNextOpponentOrGenerate(state, battleIndex, rngBefore, previous);
   const segment = generationSegment(
     "opponent-generation",

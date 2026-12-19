@@ -2170,8 +2170,11 @@ function tickEngineState(state: EngineState, buttons: ReadonlySet<GbaButton>): E
           nextPostwin.dialoguePage === 1 &&
           factoryRoundBattleOrchestrator !== null
         ) {
+          // rpa3: the ROM's script runs the roll a frame after the menu task took A, and that frame's VBlank Random() comes first
+          // (main.c VBlankIntr; docs/parity-mac/round-replay.md: the selection starts at offset 1), so the live stream, one step on, starts the roll.
           factoryRoundBattleOrchestrator = preGenerateFactoryRoundNextOpponent(
             factoryRoundBattleOrchestrator,
+            advanceRngValue(rngValue),
           );
           // sct1: `factory_getopponentmontype` / `factory_getopponentstyle` read the opponent just rolled (scripts.inc:139-142), so
           // the scouting pages are that opponent's, not the trainer just beaten. No opponent is rolled before the Factory Head
