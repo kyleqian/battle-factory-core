@@ -68,3 +68,58 @@ Importers of `core.ts` and the orchestrator 726 files PASS; `npm run test:gate` 
 `sv-20261219/census-m1`: identical 200 / 200 (flat events, segmentation, commands, byte-identical shards): the census plays its battles through the
 orchestrator's round mode, which has no live value, so it does not move. Day job: 8 matched rounds of `round-hunt/20261219` re-driven on the new tree
 (Scene off and on, never / weakest / random / cancel, chained `REPLAY_ROUNDS` 3 and 5, a prompt delay; 90 battles): 8 / 8 MATCH. Soaks: `--policy vanilla --seeds 0:20` OK 20 / 20 (0 crash, 0 hang), `--policy winning --seeds 0:20 --parallel 2` OK 20 / 20.
+
+## rpa3e: the CPU cost of the battle-start rolls (items 2-5), measured; no engine change
+
+Question: is the frame on which each VBlank draw lands between the battle start's main-thread draws (the three personality rejection loops, the
+transition's `Random() % 11`) a deterministic function of what the engine knows (species, set, nature target, loop count, start phase), so that the
+engine could roll items 2-4 on the ROM's cursor? Answer: **no** (decision (b)); no `src` change. Evidence: `.integration/evidence/rpa3e/` (`rerun.txt`).
+
+**Measurement.** `cycwrap.py` runs the round driver (`romRoundDriver.py`, the rpa3d gap record) with a savestate ring: when the opponent party's first
+personality changes it rewinds 12 frames and re-runs them by single-stepping the CPU (`core.step`, same keys; the re-run is checked against the
+frame-level run) to the transition draw + 1 frame, recording every `Random()` call (caller, scanline, master cycles), the entries of
+`DoSpecialTrainerBattle` / `CreateMonWithEVSpreadNatureOTID` / `CreateMon` / `CalculateMonStats` / `VBlankIntr`, and main-thread cycles apart from
+IRQ cycles (CPU mode). 24 ROM rounds, Scene off and on: the eight rpa3d views, day-job seeds 2160003 / 2160009 / 2160011 / 2160110 (challenges 2, 3,
+7), fresh seeds 2997000-2997007 (two lost battle 1), dwells at room / intro: **84 battle starts, 72 distinct** (a battle start repeated
+byte-identically in another view counts once), one of them the Factory Head (2160011 c2 battle 7: `FillFactoryBrainParty`, its set-id loop draws in
+`GetFactoryMonId`). Level 50 only.
+
+**Where the CPU goes.** The rejection loop is cheap (~3,200 cycles per candidate: `Random32` and a `% 25`). Each mon costs 0.88M..3.29M main-thread
+cycles from its loop to the next one (median 2.06M, ~7 frames): `CreateBoxMon` / `GiveMonInitialMoveset` / two `CalculateMonStats`, i.e. hundreds of
+`GetSubstruct` (a `% 24` of the personality in libgcc's shift-subtract divide), `CalculateBoxMonChecksum`, `DecryptBoxMon`. The pass starts mid-frame:
+`DoSpecialTrainerBattle` runs 176,077..218,126 cycles after the VBlank interrupt (a script pass that began the frame before), and every frame's IRQ
+work (VBlank: the sound mixer, DMA, the battle-scene presentation) takes 31,213..67,034 cycles (mean 43,602, sd 7,738; Scene on the same).
+
+**Is it deterministic?** The main-thread part nearly is: a mon with the same species, set and personality costs the same to within 0..802 cycles in 40
+of 43 repeats (2,892 / 2,898 / 8,798 in three: the interrupt lands at another point of the prefetch / wait-state pattern); the same set with another
+personality moves it by up to 128k cycles (candidate count and the personality's divide costs). The rest is not: the same battle start under another
+view (a dwell at an earlier screen, Scene on) moves the start phase by up to 4,430 cycles and the window's IRQ total by up to 38k (the sound mixer's
+load follows the music's position, which the engine does not model; audio is deferred).
+
+**What a model must hit.** A view's "signature" (between which main-thread draws each VBlank draw falls) fixes the opponent's personalities, the
+transition id and the battle-start cursor. Margin of a gap = the smallest distance, in main-thread cycles, from a VBlank draw to a main-thread draw:
+>= 1,000 cycles in 54 / 72 gaps, >= 3,000 in 48, >= 10,000 in 41, >= 30,000 in 19 (`margin.txt`). Hit rates of model classes that use the ROM's
+**exact** per-mon main-thread costs (an upper bound for any cost model the engine could carry):
+
+| Model (main-thread costs exact from the ROM) | Hit |
+|---|---|
+| start phase and per-frame IRQ exact (the trace itself) | 72 / 72 |
+| IRQ exact, phase = median (195,679) | 45 / 72 |
+| phase exact, IRQ = each gap's own per-frame median | 50 / 72 |
+| phase exact, IRQ = global mean per frame | 18 / 72 |
+| phase = median, IRQ = mean (the best an engine without a CPU / sound-cost model can do) | **23 / 72 (32 %)** |
+| the current engine's fixed schedule (loops at frames 0 / 11 / 18, transition draw at 26, no split loop) | 0 / 72 |
+
+So the >= 90 % bar needs the per-frame IRQ cost (the m4a mixer's CPU load) and the start phase to within ~1,000 cycles, plus a cycle-accurate port of
+the creation path's costs; even then the 18 gaps with a margin under 1,000 cycles sit inside the ~800-cycle jitter of identical main-thread work.
+That is CPU and sound emulation, not a timing model: a deterministic dominant timing (D4) does not exist here. A partial model (23 / 72 at best with
+exact costs) is not shipped: it would need the cost port first and still miss two thirds of the views.
+
+**Item 5** (the draft's six rentals at the select screen's open) was not cycle-traced; it is the same creation path in one pass (rpa3d: draws 402 /
+412 / 483 after the deal), so the same IRQ and phase terms apply. **Item 3:** the 2160000 c3 battle-7 rows of rpa3d are a regular trainer in the trace
+(three `CreateMonWithEVSpreadNatureOTID` from `DoSpecialTrainerBattle`, no `GetFactoryMonId` draw); the Head's start is the 2160011 c2 battle 7 trace.
+
+**What a fix would need:** a per-frame CPU-load model of the VBlank work (sound mixer by song position and voices, presentation DMA), the script
+pass's cost up to `DoSpecialTrainerBattle`, and per-call costs of the box-mon accessors and libgcc divides by personality, validated to < 1 kcycle
+over ~7M cycles; or recording the ROM's draw schedule per view, which is replay, not a model. Until then items 2-5 stay rolled from a fixed schedule:
+same distribution, not the ROM's draws for the same presses.
