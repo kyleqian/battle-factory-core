@@ -16,8 +16,10 @@ type Scene = "on" | "off";
 const A: ReadonlySet<GbaButton> = new Set(["A"]);
 const START: ReadonlySet<GbaButton> = new Set(["START"]);
 const IDLE: ReadonlySet<GbaButton> = new Set();
-/** Seeds as in tests/lbrd.test.ts: 0 wins the anchor's first round ("winning" policy) in both scenes and wins battle 1 before a retire. */
-const WIN_SEED = 0;
+/** The seed whose "winning" player wins the anchor's first round (seven battles) in both scenes, and seed + 1 wins the Scene OFF round that goes on from 7.
+ * rpa3b: 0 -> 3. The next trainer is now rolled from the live RNG, so seed 0 no longer wins seven in Scene ON; a scan of seeds 0..27 (all nine
+ * tests of this file, scratch copy) finds 3 as the only seed that passes every one, in both scenes. */
+const WIN_SEED = 3;
 
 function player(seed: number, setup: (p: RandomPlayer) => void = () => undefined): RandomPlayer {
   const p = new RandomPlayer(new Rng(seed), new ActionLog(false), "winning");
