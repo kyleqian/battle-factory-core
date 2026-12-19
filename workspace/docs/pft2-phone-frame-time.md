@@ -683,3 +683,71 @@ Tested code: HEAD `270575d29` (commits `d8a9a4911`, `c3233d97b`, `6f50b29a4`, `2
 - DOUBLESLAP's first-use frame (59 ms) is still over 33 ms and ICY WIND's 35 ms; the other 16 move first uses are under 20 ms.
 
 Raw runs: `.integration/evidence/rsp11/` (`ft/r1`, `ft/r2`, `ft/s1` frame-time JSONs, `prof/`, `lib/`, `importers/`, `dump/`, `census/`; not committed).
+
+## rsp12: the turn-resolution frame is steady kernel work; three pure-overhead cuts, no idle precompute
+
+### Decision
+
+Done, presentation-neutral (base `4c2cc5936`). Three cuts of pure overhead, nothing observable changes (events, order, RNG draws, timing rows, pixels, sounds):
+
+1. `src/engine/sha256.ts`: the pure-JS incremental SHA-256 behind `FactorySession.hashSegments` (the per-tick digest of each new segment's events) compresses whole blocks straight from the input (no `subarray` / `set` copy per block), reads words by hand and keeps `hs[i]` reads explicit instead of typed-array destructuring. About 3x faster warm in isolation, digests identical (`tests/rsp12Sha256.test.ts`: 300 random lengths x random split points vs `node:crypto`, string updates across block boundaries, negative control).
+2. `src/engine/battleDecisionBoundary.ts`: `cloneFrozenJsonNode` remembered only the depth-0 clone in `frozenJsonClones`; every nested frozen clone is remembered too, so a reducer output that reuses unchanged sub-trees of the previous rules (most of them) is no longer deep-walked and re-frozen on `stateAt` / `rulesAt`.
+3. `src/engine/battleScriptRulesContext.ts`: `createBattleScriptRulesContext` ran its ~60 `requireUnsigned` checks on every battler of every call, including the battlers of the context a spread (`{ ...rulesContext, x }`) just copied. Battler objects it produced (deeply frozen, index independent, normalising to an equal value again) are now remembered in a `WeakSet` and passed through. A hand-built frozen battler is not in the set and is still validated (`tests/rsp12CloneAndBattlerMemo.test.ts`: identity reuse plus equality with a fresh normalisation of the same data, negative controls for an unfrozen copy, a hand-frozen battler and an out-of-range one).
+
+No render, sound, RNG or rule file is touched; `compositeGbaObjScanlines` and the sound collector are untouched.
+
+### Where the turn-resolution frame goes (built lib, x4 CPU, seeds 1,2,3,4,7,8, 4500 frames; CDP cpuprofile, cum ms per resolution tick = the contiguous `session.tick` run that contains `beginCommandResolution`, mean over ticks)
+
+| | ON first turn (6) | ON later turns (37) | OFF first turn (6) | OFF later turns (66) |
+|---|---|---|---|---|
+| tick total | 51.9 | 27.0 | 41.6 | 19.8 |
+| `beginCommandResolution` | 35.7 | 21.7 | 30.4 | 16.0 |
+| kernel: `driveTrainerBoundary` (AI + whole-turn `reduceFactoryFullTurnDecision`) | 26.3 | 12.0 | 21.1 | 10.4 |
+| of it: `createBattleScriptRulesContext` | 7.1 | 3.0 | 8.2 | 2.4 |
+| of it: `stateAt` / `rulesAt` (JSON clone) | 4.0 + 3.7 | 2.0 + 2.2 | 3.2 + 4.3 | 1.7 + 1.8 |
+| presentation projection (`createBattleResolutionPresentation`) | 7.8 | 8.6 | 8.6 | 5.2 |
+| `hashSegments` (JSON + SHA-256) | 6.3 | 2.5 | 3.7 | n/s |
+| `emitTickSounds` (sound; not touched) | 5.6 | n/s | 3.1 | n/s |
+
+n/s = not among the 30 largest entries (not split out). The render of that frame is separate: the frame-time tool's `render+rest` mean for `cmd:message` is 2.4-2.6 ms over all its frames, but the first `cmd:message` frame of a turn draws the new message box and costs ~30-40 ms there. Splitting by node-side CPU time (`process.cpuUsage` per `session.tick`, warm, ON, native): the kernel is ~55% of the resolution tick, the projection 15-30%, the hash 5-12%.
+
+Verdict: after rsp9-rsp11 the frame is steady work, not cold code. The kernel runs the whole turn (both moves, end-turn tail, AI scoring) in one monolithic reducer call, there is no hot spot above ~10% of it, and its inputs (the player's decision, the AI's RNG draws) only exist at the resolution tick.
+
+### Frame time (built lib, seeds 1,2,3,4,7,8, 4500 frames, x4, 2 runs each back to back, median over runs; before = `4c2cc5936` build, after = HEAD `7bb710b55` build)
+
+Load average (1 / 5 / 15 min at the start of the invocation; the machine was shared with sibling workers): before ON 6.95 / 6.70 / 6.88, after ON 5.43 / 5.55 / 6.31, before OFF 5.31 / 5.73 / 6.20, after OFF 3.23 / 4.31 / 5.51.
+
+| Scene | | mean | p50 / p95 / p99 | max | over 16.7 ms | over-budget total | `cmd:message` over-budget / max / mean tick |
+|---|---|---|---|---|---|---|---|
+| ON | before | 4.25 | 3.80 / 9.00 / 12.75 | 103.5 | 98 | 1228 ms | 680 ms / 103.5 / 0.58 |
+| ON | after | 4.07 | 3.75 / 8.80 / 12.85 | 109.3 | 111.5 | 1134 ms | 603 ms / 109.3 / 0.52 |
+| OFF | before | 3.43 | 3.05 / 7.20 / 10.95 | 93.3 | 75.5 | 970 ms | 625 ms / 93.3 / 0.45 |
+| OFF | after | 3.45 | 3.15 / 7.35 / 11.15 | 105.6 | 89.5 | 1085 ms | 640 ms / 105.6 / 0.46 |
+
+Read it as: no measurable change at x4 in the browser. The ON means (4.25 -> 4.07, `cmd:message` tick 0.58 -> 0.52 ms, over-budget 680 -> 603 ms) move the right way; OFF is flat and its worst frame and over-budget total are worse in the after run, which is the run-to-run spread on a shared machine (rsp11 saw the same frame vary 96-175 ms between runs of one build). The max frames are the first `cmd:message` of a battle (cold render code), not the steady kernel cost. Node-side, alternating builds, `process.cpuUsage`, warm reps: total bench time is within +-5% noise; the profile cum of `beginCommandResolution` over three alternations was 363 / 350 / 345 ms before and 347 / 333 / 328 ms after (-4.5% every time), `hashSegments` 12 -> 5 ms of ~600. That is ~2-3 ms of a ~50 ms x4 resolution tick: real, small, not a fix for the 95-175 ms frame.
+
+### Proof
+
+Tested code: HEAD `7bb710b55` (commits `6dae08390` SHA-256, `7bb710b55` clone and battler memo; docs commit after it), `src/` identical to the docs-only successor.
+
+| Check | Result |
+|---|---|
+| `tests/rsp12Sha256.test.ts` (3), `tests/rsp12CloneAndBattlerMemo.test.ts` (4), `tests/sha256.test.ts` | green: equality with `node:crypto` / with a fresh normalisation / identity reuse, each with a negative control |
+| `npm run compare:differential -- sendout s6-acceptance presentation-rng-playable-live-bodies-seeded-on --base 4c2cc5936 --summary` | PASS, 674 captures byte-identical (256 / 228 / 190) |
+| census seeds 0..199, HEAD `7bb710b55` vs `.integration/validation/sv-20261219/census-m1/{on,off}-00677938a` (`rst197CensusDelta.py --digest --sound`; `lsd194Census.sh`, 2 jobs) | ON: flat events 200/200, segmentation 200/200, type-sequence changes 0, 63,813 commands identical, sound digest changed 0, byte-identical shards 2/2. OFF: same, 62,478 commands |
+| built lib (`libBattleSmoke` ON and OFF, `libFrameCheck` on:3:8000, off:4:8000, on:1:3000, `libLiveHold` on:1:150, off:2:150) | smoke 0 errors, 0 page problems, canvas lit (38400 px) both scenes; frame check 0 differing pixels, 0 errors in all 3; live hold 0 differing pixels, 0 errors, frames held while the chunks were held |
+| whole-process dump | not run: no render code is touched |
+| `npm run typecheck` | exit 0 |
+| importers of `battleDecisionBoundary.ts`, `battleScriptRulesContext.ts`, `sha256.ts`, `factorySession.ts` (`importers.sh run --budget`, 4 calls) | PASS: 877 files in 36 batches, 0 failed |
+| `npm run test:gate` | 361 files, 2,852 tests passed |
+| `npm run build` | exit 0 |
+| full `npm test` | not run: the importers of every changed file plus the gate cover the changed modules, and the whole suite does not fit the 150-minute cap beside the census and frame-time runs |
+
+### Left out, and why
+
+- An idle precompute of the AI + kernel turn between the player's decision and the resolution tick (about 24 frames) was designed and not built. The kernel is one monolithic reducer call (~12-26 ms at x4 in the profile, more under the 4x throttle of a real phone), so the precompute would be one long idle task that costs the same jank in an earlier frame; making the reducer resumable would be a kernel change. Its result would also need identity-keyed memos on the player's submit, the AI history and the challenge, and a hook from `lib.ts` into the live session.
+- The projection (`createBattleResolutionPresentation`, 5-9 ms) and the per-command duration rows (`liveMoveEndSeWaitRows` etc.) already memoise per (request, field); the first computation of a fresh request is the work.
+- `cloneFrozenJsonNode` is still ~9% of the resolution tick: the kernel builds its rules context from fresh objects each call, and every fresh node has to be validated, key-sorted and frozen once. Skipping that needs the kernel to emit already-canonical rules.
+- The first `cmd:message` of a battle (95-175 ms in rsp11, 93-109 ms here) is still dominated by its first draw of the message box (cold render code) and by the kernel's first faint / forced-switch tails; unchanged.
+
+Raw runs: `.integration/evidence/rsp12/` (`ft/*` frame-time JSONs, `prof/`, `census/`, `lib/`; not committed).
