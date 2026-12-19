@@ -40,6 +40,8 @@ python3 tools/audio/romRoundSummary.py /abs/outdir
   draft is driven) open the SUMMARY of rental candidate `slot` (0..5, default 0) after `rents` rentals (0..2, default 0; with a ball rented its sprite rocks and rolls `Random()`),
   hold it 150 frames, close it with B, close the menu with B, then draft as usual ("The rental screen's SUMMARY" below). The ID gets `-dsumR[-slot[-rents]]`. Unset, every argument,
   output file and summary line is what it was (3 of 3 re-drives `cmp`-identical, below). Set, a view whose frames differ makes that battle's `match` false: it is a finding, not noise.
+  One class is known (rsd1, below): a ROM lag frame on the way back (B to the menu 56 against 57, one fewer draw at rents 0) keeps the battle's `match` false but counts for `matchExceptKnown` (`knownDraftSummary` on the battle),
+  which is what the day job's rows and `triageRoundHunt.py` read; everything else on the view still differs.
 - `ROM_REPLAY_SWAP_OVERRIDE=N:player|enemy`: after battle N (0-based, over the whole run) cancel the swap instead (YES, then back out at that
   list). The swap policy `cancel` does this after every win.
 - `REPLAY_PROMPT_DELAY=K@N`: the ROM waits K more frames at the swap prompt after battle N (0-based) before answering, like a slower player.
@@ -256,8 +258,8 @@ view's rows:
 | opened, slot, slot back, menu cursor back, round, rents | as asked | as asked | MATCH 12/12 |
 | A on slot to the menu's first input | 25 | 25 | MATCH 12/12 |
 | A on SUMMARY to the summary's first input | 63 | 63 | MATCH 12/12 |
-| B to the menu's first input | 56 (2), 57 (10) | 53, dsr1: 57 | rwr3 DIFFERS 12/12; dsr1 MATCH 10/12 (the 2 ROM 56 views: a CPU-time lag frame, below) |
-| LCG steps over the view (rents 0) | 232 or 233 = one per frame | 229, dsr1: 233 | rwr3 DIFFERS 5/5; dsr1 MATCH 3/5 (the same 2 views) |
+| B to the menu's first input | 56 (2), 57 (10) | 53, dsr1: 57 | rwr3 DIFFERS 12/12; dsr1 MATCH 10/12 (the 2 ROM 56 views: a CPU-time lag frame); rsd1: those are match-except-known, 3 of the 24 views applied |
+| LCG steps over the view (rents 0) | 232 or 233 = one per frame | 229, dsr1: 233 | rwr3 DIFFERS 5/5; dsr1 MATCH 3/5 (the same 2 views); rsd1: known with them (232 against 233) |
 | surplus draws over one per frame (rents 1 or 2) | 0 (5 rounds), 1 (2 rounds) | n/a | the engine has no ball to compare |
 
 **Finding (the site's engine is not changed here).** The only difference is the way back from the summary: the engine hands the menu's input 53 frames after the B, the ROM 56 or 57,
@@ -275,6 +277,27 @@ The 12 rounds re-driven (`.integration/evidence/dsr1/opt/`): 10 MATCH in every r
 `CB2_InitSelectScreen` state 0 (the VRAM clear and `InitWindows`) ends a few scanlines before VBlank or just after it, depending on the
 VBlank handler's (sound mixer's) cost that frame; the canonical draft gives 57 on every slot, but 56 on 11 of 51 hold lengths. The engine does
 not model CPU time, so `2080020-...-c0-r3-dsum2-2-0` and `2080281-...-c7-r3-dsum3-2` stay 57 / 56, 233 / 232.
+
+**rsd1 (the known class; tools only).** The compare (`draftSummaryReplay.ts`, `draftSummaryCompare`) now marks one class `knownDifference: "rom-cpu-lag-frame"` and `matchExceptKnown`: *B to the menu's first input* is ROM 56 against engine 57
+(the ROM's lag-free view above), every other row of the view matches, and with `rents` 0 the ROM drew exactly one step fewer than the engine (232 against 233; with a rented ball the engine's draws are not compared, so 56 alone).
+`match` stays false for such a view. In the round compare (`soundCensusRomReplay.ts`) the battle's `matchExceptKnown` takes the view's `matchExceptKnown`, its `match` and its `knownDifference` (the first-trainer class `rounds` counts) are untouched,
+and it adds `knownDraftSummary` to the battle. `triageRoundHunt.py` and the day job read `matchExceptKnown` already, so a round whose only difference is this class is a match there; `romRoundSummary.py` counts the views and names the first battle
+that is not match-except-known (kind `draft-summary` when the view is what differs). Rejected, still DIFFERS (`tests/rsd1DraftSummaryLagFrame.test.ts`, 10 tests, 7 fail without the change): ROM 55 or 58, a two-step draw gap, ROM 56 with 57's draw count or with none (rents 0), the gap the other way (ROM 57 with one fewer draw),
+56 together with any other differing row (the ROM's way-in 64, a slot or cursor, the round, the rents), no engine frames.
+
+Measured 2026-12-19 (`nice -n 10`, at most 2 ROM jobs; evidence `.integration/evidence/rsd1/`: `opt/` the rounds, `off/` the option-off re-drives, `verdicts.txt`, `summary.txt`, `rerun12.txt` / `rerun2.txt` the exact commands). The dsr1 evidence files (`.integration/evidence/dsr1/opt/`) are gone from the disk and
+their command list with them (rwr3's `batch*.txt` too), so "the 12" is rebuilt: the two named lag views, rwr3's three byte-identity rounds and seven more short rounds from the 20261211 day dir (challenges 0, 4, 7, both scenes, rents 0..2). Not applied: the first draw of `2080236` with slot 0 and 1 rental
+(`the rental screen's menu did not open for the summary view`: the draft policy `first` has rented slot 0 and a taken slot opens no menu; a tool limit, so with `rents` > 0 pick a slot the policy did not rent; re-driven as `2:3:1`, MATCH).
+
+| Batch | Views applied | MATCH | match-except-known (the lag class) | DIFFERS |
+|---|---|---|---|---|
+| the dsr1 12 rebuilt (R 2..3, slots 0..5, rents 0..2, Scene off 10 / on 2, symbols 0/2) | 12 | 8 | 3 (`2080020-...-dsum2-2-0`, `2080281-...-dsum3-2`, `2080549-...-r2-dsum2-3`: all ROM 56, draws 232 / 233, rents 0) | 1 (`2081020-...-on-r3-dsum2-2-0`: A to the summary's input ROM 64, engine 63) |
+| fresh, seeds 2,990,001..2,990,014 (power-v1, ai-v1, random-v1, census; swaps never/cancel/weakest/random; challenges 0, 1, 3..7; Scene off 8 / on 4; `REPLAY_ROUNDS` 2 and 3; slots 0..5; rents 0..2) | 12 | 10 | 0 | 2 (`2990012-...-on-r2-dsum2-5-0`: A to input ROM 64; `2990009-...-r2-dsum2-2-0`: A to input 64 and B to menu 56, draws 232) |
+| option off, `cmp` against `round-hunt/20261211/*.cmp.json` | 3 | `2080549-...-r2`, `2080236-...-r3`, `2080569-...-on-r3`: byte-identical 3/3 | | |
+
+So the lag class itself held where it showed alone (the ROM's 56 appeared in 4 of the 24 views: 3 alone, all rents 0, accepted; the fourth, `2990009`, with a 64), but the batch is **not** 12/12 and 10/10: a second ROM lag frame is on the way **in**, *A on SUMMARY to the summary's first input* 64 against 63
+(3 of 24 views: Scene on 2, off 1; slots 2, 5, 2; with no pattern in slot, rents or round that the 24 show), the same kind of one-frame state-0 slip on the ROM's side. It is a different row, the compare does not accept it, and `2990009` shows why the guard is "no other row": its
+56 comes with a 64. Draws equal 233 / 233 in the two views whose B to menu is 57. Not changed here (`src/`, the engine's CPU time); a class for it needs its own probe (`rsd2`, below).
 
 Not applied (reported, a match): the run did not reach round R's draft (a frame-cap, a lost battle).
 
@@ -367,7 +390,7 @@ did not MATCH:
   is compared with them, not a screen of the site's.
 - The look and timing of Noland's lines on the site (box by box, frames): the replay compares which lines play, not how they are drawn.
 - Return battles past 63 (84, 105, ...): the lab stages challenges 0..7; battle 63 is reached as the second round of a run from challenge 7.
-- On the screens: the summary screen from the rental screen is `REPLAY_DRAFT_SUMMARY` (round 2 onward only, one candidate, not between rents, not the other pages or a second view; round 1's draft is the
+- On the screens: the summary screen from the rental screen is `REPLAY_DRAFT_SUMMARY` (round 2 onward only, one candidate, not between rents, not the other pages or a second view (next: rsd2, which wants the way in's 64-against-63 lag frame understood first, then a second view in the same draft); round 1's draft is the
   anchor draft the tests cover); the rental screen's same-species refusal (the swap screen's is
   `REPLAY_REFUSE`, only staged: a real trainer never has a Pokemon to refuse). Cancel after YES is covered (policy `cancel`).
 - Open Level (level 100 sets 372..881): the lab and the replay are Level 50 only.

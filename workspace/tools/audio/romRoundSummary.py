@@ -38,7 +38,7 @@ for line in (d / "done.txt").read_text().splitlines():
         first = next((b for b in bs if not b.get("matchExceptKnown", b["match"])), None)
         if first is not None:
             kind = ("start" if first["startDiffs"] else "trainer-roll" if first["battleIndex"] > 0 and not (first["selection"] or {}).get("matched")
-                    else "engine-error" if first["engineError"] else "turns")
+                    else "engine-error" if first["engineError"] else "draft-summary" if (first.get("draftSummary") or {}).get("match") is False and first["turns"]["divergence"] is None else "turns")
             row["first"] = {"battle": first["battleIndex"], "kind": kind, "startDiffs": first["startDiffs"][:6], "selection": first["selection"],
                             "turns": first["turns"], "engineError": first["engineError"]}
     rows.append(row)
