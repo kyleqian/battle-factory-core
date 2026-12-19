@@ -402,6 +402,20 @@ Batch (`.integration/evidence/rpa3/batch/table.md`): 20 rounds, seeds 2993001..2
 across the 16-frame cadence boundary), postwin K 5 / 7 / 40 / 300, room K 20; 49 gaps compared, 49 MATCH (before the fix the rows differed by the press timing). The Head gap is skipped (see below).
 The census 0..199 of both scenes is byte-identical to census-m1 (`rst197CensusDelta.py --digest`: 200/200, 0 changed).
 
+**On to the battle start (rpa3d, `docs/rpa3d-live-rng.md`).** With `REPLAY_GAP` or `REPLAY_DWELL` the gap record runs on to the next battle's inBattle frame: `extraDraws` (frames whose LCG
+did not step once), `enemyParty` (each change of the three personalities, with the cursor), `transition` (the `Task_BattleTransition` id) and `battleStartRng`
+(`gRngValue` at inBattle); a fourth dwell screen `intro` holds the presses from the battle room's first frame (the walk-in and the intro text). `gapEngine.ts
+--dwell-probe intro:K1,K2` reads the engine's battle start under the same holds. Rows: 46 gaps (2993001 never, 2160000 never c3 with the Head, 2160062 weakest c0;
+no dwell, room 20 / 30, intro 150 / 200, `REPLAY_ROUNDS=2`). The ROM's battle starts from `gRngValue` at inBattle (the first action menu is the round replay's k
+draws on, 46 of 46) and every dwell after the roll moves it, the opponent's personalities, the Head's personalities and the transition; the engine's battle
+started from the round's stored value. **RNG-timing change (rpa3d item 1):** the battle now starts from core's live value at the inBattle frame (one seam:
+`advanceFactoryRoundBattleStartIntro(state, keys, liveRngValue)`; an adopted battle 0, the round replay's and the anchor's, keeps its injected cursor, and the
+replay's round mode passes no live value). Tier 1 `tests/rpa3dLiveBattleSeed.test.ts`. The personalities, the Head's party, the transition and the draft
+rentals' personalities stay on their stored cursors (DIFFERS, not fixed: the ROM spreads the loops over frames by CPU time; see the doc).
+
+For the day job: `REPLAY_GAP=1`, or `REPLAY_DWELL=K@N:goon|postwin|room|intro` (any K; N 0..5 over the run). The round compare is unchanged (the replay adopts the ROM's cursors), so a
+dwell round must still MATCH; the gap and battle-start records are evidence for `gapEngine.ts`, not judged. The seeded fixtures rpa3 left red were re-seeded by rpa3b and rpa3d.
+
 ## The rental screen's held cursor (rpa1, `REPLAY_DRAFT_HOLD=R:dir:frames[:early]`)
 
 The driver (`DraftHoldScript` in `romRoundDriver.py`) opens round R's draft (R >= 2), holds one direction (LEFT, RIGHT, UP, DOWN) for `frames` advances (1..300) and releases. `early` (0..60), when given, is a press of `dir` that many advances after the menu's B closes the menu (a dead press: the choose task is not taking keys yet); without it the hold starts on the rental screen with the cursor on the first slot.
@@ -536,4 +550,4 @@ did not MATCH:
 - The gap (rpa3): the post-roll rows (`promptFrame`, `rollToPromptFrames`, `rollToNextBattleFrames`) follow the next trainer's text lengths and the press-driven prompt, and the engine's reference
   game plays another trainer than the ROM's, so they are informational (`!` in the printout), not judged. The gap before the Factory Head has no GO ON roll (the head's party is built at the swap) and is skipped.
   GO ON items RECORD / REST with a dwell were not batch-tested. The engine does not consume the roll's draws on its live stream (it publishes the opponent from the live value one VBlank draw on).
-  Seeded fixtures (`lbrd`, `hit1`, `rc1`, `randomRoundSoak`, `swp1`, `tri1`, `sct1`, `sst1`, `pic3`) pinned to a seed's old trainer path are red after the RNG-timing change until re-seeded.
+  Seeded fixtures pinned to a seed's old path were re-seeded after each RNG-timing change (rpa3b for the trainer roll; rpa3d for the battle start: `factoryLibrary`, `flow1`, `hit1`, `lbrd`, `randomRoundSoak`, `sst1`, and `rnc1` re-recorded from a new frame-catcher ROM run).
