@@ -115,7 +115,9 @@ function introGaps(seed: number, scene: "on" | "off", battles: number, maxFrames
 describe("tri1: ordinary play (the soak's seeded player)", () => {
   // the ROM's MUS_VS_TRAINER -> SE_BALL_TRAY_ENTER per transition (frame catcher, the same in battle 1 and later battles)
   const ROM_VS_TO_TRAY: Record<number, number> = { 29: 348, 30: 366, 31: 333, 32: 372, 34: 359, 35: 349, 36: 343, 37: 343, 38: 367, 39: 362, 40: 374, 41: 374 };
-  for (const [seed, scene] of [[3, "on"], [2, "off"]] as const) {
+  // rpa3b: Scene OFF seed 2 -> 1. Under the live-RNG next-trainer roll seed 2's player stops after 2 battles (it meets other trainers from the
+  // first GO ON on); seed 1 plays 4 battles through 3 different transitions (41, 37, 31), each on its ROM gap. The table is per transition.
+  for (const [seed, scene] of [[3, "on"], [1, "off"]] as const) {
     it(`seed ${seed} Scene ${scene.toUpperCase()}: each battle's intro reaches the ball trays on the ROM's frame for its transition`, () => {
       const gaps = introGaps(seed, scene, 4, 80000);
       expect(gaps.length).toBe(4);
