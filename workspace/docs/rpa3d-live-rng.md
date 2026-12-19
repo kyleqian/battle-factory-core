@@ -67,4 +67,4 @@ new frame-catcher ROM run of seed 12 (`CATCHER_RNG2=1`: the 20 pinned rows pixel
 Importers of `core.ts` and the orchestrator 726 files PASS; `npm run test:gate` 361 files / 2,852 tests PASS; typecheck 0. Census 0..199 both scenes vs
 `sv-20261219/census-m1`: identical 200 / 200 (flat events, segmentation, commands, byte-identical shards): the census plays its battles through the
 orchestrator's round mode, which has no live value, so it does not move. Day job: 8 matched rounds of `round-hunt/20261219` re-driven on the new tree
-(Scene off and on, never / weakest / random / cancel, chained `REPLAY_ROUNDS` 3 and 5, a prompt delay; 90 battles): 8 / 8 MATCH.
+(Scene off and on, never / weakest / random / cancel, chained `REPLAY_ROUNDS` 3 and 5, a prompt delay; 90 battles): 8 / 8 MATCH. Soaks: `--policy vanilla --seeds 0:20` OK 20 / 20 (0 crash, 0 hang), `--policy winning --seeds 0:20 --parallel 2` OK 20 / 20.
