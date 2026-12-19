@@ -105,13 +105,17 @@ interface WonLobby {
 // and 2's challenge-2 loss case no longer plays out (it never loses before the stop condition). A scan of 0..11 with the seed in both roles (scratch copies of this file) found 10 passing all 15 (0 / 4 fail the two continuation cases, 2 the loss case only,
 // 1 / 3 / 5..9 fail the loss, 6 Scene OFF and 4 Scene ON cases), so WIN_TWO_SEED = WIN_THEN_LOSE_SEED = 10; RETIRE_SEED keeps 0.
 // tbd1 (Scene OFF trap residual after a message print carries its 10 script rows: every OFF soak trajectory with a trap shifts): 10's Scene OFF continuation loses (two cases). A scan of 0..20 on the Scene OFF continuation describe (scratch copies of this file) found 2, 14 and 17 passing all its cases, so WIN_TWO_SEED = 2 (WIN_THEN_LOSE_SEED and RETIRE_SEED unchanged).
-const WIN_TWO_SEED = 2;
+// rpa3b (the next-trainer roll starts from the live RNG, one VBlank draw on from the accepting tick; docs/parity-mac/round-replay.md "The gap between two battles"): every trainer
+// after the first GO ON changed, so 2's Scene ON continuation lost (4 cases), 0's and 10's Scene OFF retire and loss cases failed. A scan of 0..55 with the seed in all three roles
+// (scratch copies of this file) found 55 passing every case but the retire one (55's retire run loses its continuation before the retire prompt; 0, 3, 8, 16, 32, 35 do not win
+// the first round), and 20 passing the retire case (and the loss case, Scene OFF), so WIN_TWO_SEED = WIN_THEN_LOSE_SEED = 55 and RETIRE_SEED = 20.
+const WIN_TWO_SEED = 55;
 // prz2 (BattleScript_MoveUsedIsParalyzed head hold 64 + 1 Scene ON, PKMNISPARALYZED a transition print, ROM rows T2 ON s165 si41 / s3738 si93; docs/aud251-s11-scoreboard-refresh.md "prz2"): 10's retire case now loses
 // its continuation before the retire prompt (Received "loss"); a scan of 0..15 on a scratch copy of the retire case found 0, 2, 4, 13 and 14 passing it, so RETIRE_SEED = 0 (the other two roles keep 0).
-const RETIRE_SEED = 0;
+const RETIRE_SEED = 20;
 // mho1 (Scene OFF multi-hit loops at the ROM's per-hit spacing; the soak player's presses land on new phases): 0's challenge-2 loss case no longer plays out (it never loses before the stop condition). A scan of 1..12 in the
 // loss role (a scratch copy of this file) found 2 and 4 losing, so WIN_THEN_LOSE_SEED = 2; the WIN_TWO and RETIRE roles still pass on 0.
-const WIN_THEN_LOSE_SEED = 10;
+const WIN_THEN_LOSE_SEED = 55;
 
 function newPlayer(seed: number): RandomPlayer {
   const player = new RandomPlayer(new Rng(seed), new ActionLog(false), "winning");
