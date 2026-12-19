@@ -338,6 +338,35 @@ swaps the swapped Pokemon later left the field in the same battle (a voluntary s
 
 For the day job: `REPLAY_MOVESWITCH=0:0:1,3:2:3` (battle numbers over the run; any a != b in 0..3; bring a strong player such as `power-v1` or `REPLAY_SEARCH` to reach the later battles).
 
+## The gap between two battles (rpa3, `REPLAY_GAP=1`, `REPLAY_DWELL=K@N:goon|postwin|room`)
+
+Question: from the end of battle N to the roll of battle N+1's trainer, do the engine and the ROM take the same number of frames, and so draw the same number of VBlank
+`Random()` values (one per overworld frame), for the same presses? Already measured before this step: the `selection` row (offset, engineDraws, romFrameDraws), the swap screen's frames
+(rwr2) and the Lobby rows; `REPLAY_PROMPT_DELAY=K@N` only moves the ROM's cursor.
+
+The anchor is the ROM's `gMain.inBattle` clearing, which is the engine's rngMode flip `frontierBattle` -> `vblank` (`POSTWIN_IN_BATTLE_CLEAR_AGE` = 43 ticks after the dismiss press).
+`REPLAY_GAP=1` makes the driver record, per battle, the frame of each event from that anchor (GO ON menu task live, trainer roll, next-trainer prompt, swap screen, next battle)
+and the presses it made, plus the LCG steps from the anchor to the roll. `tools/integration/gapEngine.ts --drive DRIVE.json` plays a FactorySession to its anchor, replays the
+same presses at the same offsets and reads the same events; `gapReplay.ts` builds the rows (`goonMenuFrame`, `rollFrame`, `anchorToRollFrames`, `goonMenuToRollFrames`,
+`goonMenuToFirstPress`, `anchorToRollSteps`, `anchorToSelectionSteps`, then the post-roll `promptFrame`, `rollToPromptFrames`, `rollToNextBattleFrames`).
+`REPLAY_DWELL=K@N:screen` holds the presses K frames from the screen's start (goon: the menu, postwin: the anchor, room: the walk) on both sides, then presses on the first frame after,
+and the 16-frame cadence goes on. The ID gets `-gap` or `-dwK@N-screen`; with both unset the IDs, args, outputs and summary lines are byte-identical (shown on 3 rounds).
+
+Two read-off constants, the same at every K measured: the ROM's menu task is live at anchor+370 and the engine draws the cursor at +371 (goonMenu -1); the ROM's script resumes a frame
+after the task took A, so its roll is visible at press+2 and the engine's at press+1 (roll +1). They are carried as `EXPECTED_DELTA`, and the steps rows carry none.
+
+**RNG-timing change (the one engine difference).** The orchestrator rolled the next trainer from the battle-end `rules.rngValue`, so the site's next trainer ignored when the player pressed A.
+The ROM rolls from the live gRngValue: one VBlank draw for the roll frame, then the 4 selection draws. `preGenerateFactoryRoundNextOpponent(state, liveRngValue)` now takes the live value and
+`core.ts` passes `advanceRngValue(rngValue)` at the accepted GO ON press. Tier 1: `tests/rpa3GapRoll.test.ts` (ROM pins 380 / 381 / 382 steps for presses at 371 / 372 / 373; fails without the fix).
+Every seeded play whose trajectory crossed a GO ON now meets another trainer from that gap on, so fixtures pinned to a seed's old path moved (see "Not covered").
+
+Batch (`.integration/evidence/rpa3/batch/table.md`): 20 rounds, seeds 2993001..2993010, power-v1, Scene off and on, swap policies never / random / weakest, goon K 1..33 (8, 9, 12, 15, 16, 17, 25, 31 and 33
+across the 16-frame cadence boundary), postwin K 5 / 7 / 40 / 300, room K 20; 49 gaps compared, 49 MATCH (before the fix the rows differed by the press timing). The Head gap is skipped (see below).
+The census 0..199 of both scenes is byte-identical to census-m1 (`rst197CensusDelta.py --digest`: 200/200, 0 changed).
+
+For the day job: `REPLAY_GAP=1 REPLAY_DWELL=16@0:goon tools/audio/romRoundReplay.sh SEED power-v1 never`, then `node --experimental-strip-types tools/integration/gapEngine.ts --drive OUT/ID.drive.json --scene off`
+(any K 1..40 on goon / postwin / room; every pre-roll row should read MATCH).
+
 ## What the engine takes from the ROM, and why
 
 The overworld's VBlank handler draws one `Random()` every frame (`main.c`, VBlankIntr; it skips only during link, recorded and Frontier
@@ -430,3 +459,7 @@ did not MATCH:
 - Open Level (level 100 sets 372..881): the lab and the replay are Level 50 only.
 - The Lobby's look and timing (the site shows none of its screens); its result is compared with `REPLAY_LOBBY=1` (above). The symbol and the other counters are
   also compared at the next round's start.
+- The gap (rpa3): the post-roll rows (`promptFrame`, `rollToPromptFrames`, `rollToNextBattleFrames`) follow the next trainer's text lengths and the press-driven prompt, and the engine's reference
+  game plays another trainer than the ROM's, so they are informational (`!` in the printout), not judged. The gap before the Factory Head has no GO ON roll (the head's party is built at the swap) and is skipped.
+  GO ON items RECORD / REST with a dwell were not batch-tested. The engine does not consume the roll's draws on its live stream (it publishes the opponent from the live value one VBlank draw on).
+  Seeded fixtures (`lbrd`, `hit1`, `rc1`, `randomRoundSoak`, `swp1`, `tri1`, `sct1`, `sst1`, `pic3`) pinned to a seed's old trainer path are red after the RNG-timing change until re-seeded.
