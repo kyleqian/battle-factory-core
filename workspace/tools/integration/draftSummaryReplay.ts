@@ -17,6 +17,18 @@ export function parseDraftSummary(value: string | undefined): DraftSummaryOption
   return out;
 }
 
+/** `--draft-summary2=slot:rents` (rsd2, needs --draft-summary): a second view in the same draft, of candidate `slot` (0..5) once `rents` rentals (1..2, more than the first view's) are taken; null when absent. */
+export function parseDraftSummary2(value: string | undefined, first: DraftSummaryOption | null): DraftSummaryOption | null {
+  if (value === undefined || value === "") return null;
+  const m = /^(\d+):(\d+)$/.exec(value);
+  const bad = (why: string) => new Error(`the draft-summary2 option wants slot:rents with slot 0..5, rents 1..2 above the first view's, and --draft-summary (${why}), got "${value}"`);
+  if (first === null) throw bad("no first view");
+  if (m === null) throw bad("shape");
+  const out = { round: first.round, slot: Number(m[1]), rents: Number(m[2]) };
+  if (out.slot > 5 || out.rents < 1 || out.rents > 2 || out.rents <= first.rents) throw bad("range");
+  return out;
+}
+
 /** The engine's own rental-screen timings (draftSummaryFrames.ts), in frames from the press (advance 0) to the first advance that takes a press, and the LCG steps its RNG took over the view. */
 export type EngineDraftSummaryFrames = { slotAToMenuInput: number; summaryAToInput: number; summaryBToMenuInput: number; hold: number; advances: number; draws: number | null; menuCursorBack: number; summaryClosed: boolean; mode: string };
 
@@ -28,19 +40,29 @@ export function romHoldFrames(rom: any): number | null {
   return diff(rom?.bFrame, rom?.aFrame);
 }
 
-/** The one known class (dsr1, draft-summary-return.md): the ROM's way back from the summary sometimes takes 56 frames where the engine takes 57 (the first rebuild step of CB2_InitSelectScreen
- * ends before VBlank instead of just after it; a CPU-time lag frame the engine does not model), and one fewer RNG draw with it. Accepted only as exactly that: every other row matches,
- * B to the menu's first input is ROM 56 against engine 57, and with `rents` 0 the ROM drew exactly one step fewer than the engine (with a rented ball the draws row is not compared). */
+/** The known classes (dsr1, rsd1, rsd2; round-replay.md), both ROM CPU-time lag frames the engine does not model, each accepted only as exactly that:
+ * - way back (`LAG_FRAME_CLASS`): B to the menu's first input is ROM 56 against engine 57 (the first rebuild step of CB2_InitSelectScreen ends before VBlank instead of just after it), and with `rents` 0
+ *   the ROM drew exactly one step fewer than the engine (with a rented ball the draws row is not compared);
+ * - way in (`LAG_FRAME_IN_CLASS`, rsd2): A on SUMMARY to the summary's first input is ROM 64 against engine 63 (CB2_InitSummaryScreen's `while` loop runs every load state in one pass and ends a few scanlines
+ *   after VBlank instead of before it, so the fade-in starts a frame later). The hold is anchored on the init callback's first frame, so this adds no draw to the view: the draws row must match.
+ * Both at once is `LAG_FRAME_BOTH_CLASS`. Every other row must match and a lag of any other size, or the other way round, is a difference. */
 export const LAG_FRAME_CLASS = "rom-cpu-lag-frame";
+export const LAG_FRAME_IN_CLASS = "rom-cpu-lag-frame-in";
+export const LAG_FRAME_BOTH_CLASS = "rom-cpu-lag-frame-in-out";
 function lagFrameClass(option: DraftSummaryOption, rows: Record<string, any>): string | null {
-  const b = rows.bToMenuInput;
-  if (b === undefined || b.engine !== 57 || b.rom !== 56) return null;
-  for (const [k, r] of Object.entries(rows)) if (k !== "bToMenuInput" && k !== "draws" && !r.match) return null;
-  if (option.rents === 0) {
-    const d = rows.draws;
+  const a = rows.aToInput, b = rows.bToMenuInput;
+  const lateIn = a !== undefined && !a.match && a.engine === 63 && a.rom === 64;
+  const earlyOut = b !== undefined && !b.match && b.engine === 57 && b.rom === 56;
+  if (!lateIn && !earlyOut) return null;
+  for (const [k, r] of Object.entries(rows)) {
+    if (k === "draws" || (k === "aToInput" && lateIn) || (k === "bToMenuInput" && earlyOut)) continue;
+    if (!r.match) return null;
+  }
+  const d = rows.draws;
+  if (earlyOut && option.rents === 0) {
     if (d === undefined || typeof d.engine !== "number" || typeof d.rom !== "number" || d.engine - d.rom !== 1) return null;
-  } else if (rows.draws !== undefined && !rows.draws.match) return null;
-  return LAG_FRAME_CLASS;
+  } else if (d !== undefined && !d.match) return null;
+  return lateIn && earlyOut ? LAG_FRAME_BOTH_CLASS : lateIn ? LAG_FRAME_IN_CLASS : LAG_FRAME_CLASS;
 }
 
 /** The compare of one round's draft SUMMARY view. `frames` null (no engine measurement): the timing and draw rows are left out and `timed` is false.

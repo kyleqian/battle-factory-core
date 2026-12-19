@@ -65,8 +65,8 @@ describe("rsd1 the known ROM lag frame", () => {
 describe("rsd1 plumbing", () => {
   const ts = readFileSync(new URL("../tools/integration/soundCensusRomReplay.ts", import.meta.url), "utf8");
   it("the round compare lets only the draft-summary class into matchExceptKnown, and leaves match and knownDifference alone", () => {
-    expect(ts).toContain("const screensMatch = screensMatchWith(draftSummaryRow === null || draftSummaryRow.match);");
-    expect(ts).toContain("const screensMatchExceptKnown = screensMatchWith(draftSummaryRow === null || draftSummaryRow.matchExceptKnown === true);");
+    expect(ts).toContain("const screensMatch = screensMatchWith((draftSummaryRow === null || draftSummaryRow.match) && (draftSummary2Row === null || draftSummary2Row.match), draftHoldRow === null || draftHoldRow.match);");
+    expect(ts).toContain("const screensMatchExceptKnown = screensMatchWith((draftSummaryRow === null || draftSummaryRow.matchExceptKnown === true) && (draftSummary2Row === null || draftSummary2Row.matchExceptKnown === true), draftHoldRow === null || draftHoldRow.matchExceptKnown === true);");
     expect(ts).toContain("match: turnsMatch && screensMatch && (b.start?.diffs?.length ?? 0) === 0 && (n === 0 || b.between?.selection?.matched === true),");
     expect(ts).toContain("matchExceptKnown: turnsMatch && screensMatchExceptKnown && (b.start?.diffs?.length ?? 0) === 0");
     expect(ts).toContain("knownDifference: knownFirstTrainerOrder ? \"first-trainer-order\" : null,");
@@ -92,6 +92,6 @@ print(json.dumps({"lagDiffers": t.is_differ({"rc": 0, **lag}), "lagFirst": t.fir
   it("the batch summary names the first battle that is not match-except-known and counts the known views", () => {
     const py = readFileSync(new URL("../tools/audio/romRoundSummary.py", import.meta.url), "utf8");
     expect(py).toContain('first = next((b for b in bs if not b.get("matchExceptKnown", b["match"])), None)');
-    expect(py).toContain('"knownDraftSummary": sum(1 for b in bs if b.get("knownDraftSummary"))');
+    expect(py).toContain('"knownDraftSummary": sum(1 for b in bs for k in ("knownDraftSummary", "knownDraftSummary2") if b.get(k))');
   });
 });

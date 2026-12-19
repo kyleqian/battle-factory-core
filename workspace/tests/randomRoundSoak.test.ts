@@ -1161,7 +1161,8 @@ describe("Milestone M-B step 2: effectiveness-aware winning policy", () => {
       // fla3 (the loss terminal's record YES/NO box takes its first key at 24, the farewell at 41 and the recorded message at 73): frames only, 42428 -> 42447; same battle 2 / depth 1 / turn 25 / OK / roundLost.
       // rpa3b (rpa3's ROM-proven RNG timing: the GO ON next-trainer roll starts from the live RNG, one VBlank draw after the accepting tick; battle 2's trainer is another one,
       // so the exploring presses meet other phases): 42447 / turn 25 -> 37611 / turn 15; same battle 2 / depth 1 / OK / roundLost. A trajectory pin, not a ROM frame.
-      frames: 37611,
+      // + rpa1 (a costly LEFT/RIGHT cursor move on the rental screen loses the next frame's ReadKeys, ROM-measured): +16 frames as on the old path, 37611 -> 37627.
+      frames: 37627,
       outcome: "OK",
       endState: "roundLost",
       maxBattleDepth: 1,

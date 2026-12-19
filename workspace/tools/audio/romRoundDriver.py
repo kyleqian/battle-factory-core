@@ -286,7 +286,7 @@ class DraftSummaryScript:
     def __init__(self, rom, round_number, slot, rents):
         self.rom, self.round, self.slot, self.rents = rom, round_number, slot, rents
         self.phase, self.ev, self.fade_changes = "pending", {}, []
-        self._fade, self._summary_cb2, self._trace, self._trace_last = None, None, [], None
+        self._fade, self._summary_cb2, self._trace, self._trace_last, self._ftrace = None, None, [], None, []
 
     def pressed(self, what, frames):
         ev = self.ev
@@ -321,6 +321,10 @@ class DraftSummaryScript:
             if now != self._trace_last and len(self._trace) < 60:
                 self._trace.append([frames, *now])
             self._trace_last = now
+        if os.environ.get("ROM_REPLAY_DSUM_TRACE") == "1" and self.phase in ("opening", "open", "closing") and len(self._ftrace) < 400:
+            # rsd2 (opt-in probe): per frame while the summary is open: the fade control's words, VBlank counter, gMain.state, which callback
+            g = rom.sym["gMain"]
+            self._ftrace.append([frames, rom.u32(rom.sym["gPaletteFade"] + 4), rom.u32(rom.sym["gPaletteFade"] + 8), rom.u32(g + 0x24), rom.u8(g + 0x438), "i" if cb2 == sx["CB2_InitSummaryScreen"] else "m" if open_ else "o"])
         if self.phase == "done":
             return None
         choose_ready = live.get(st["Select_Task_HandleChooseMons"]) == STATE_CHOOSE_MONS_HANDLE_INPUT
@@ -346,6 +350,9 @@ class DraftSummaryScript:
                 menu = rom.u8(ptr + SELECT_MENU_CURSOR)
                 ev["menuCursorAtA"] = menu
                 ev["slot"] = rom.u8(ptr + SELECT_CURSOR)
+                if menu == 0 and os.environ.get("ROM_REPLAY_DSUM_SAVE_STATE"):
+                    from mgba._pylib import ffi
+                    Path(os.environ["ROM_REPLAY_DSUM_SAVE_STATE"]).write_bytes(bytes(ffi.buffer(rom.o.core.save_raw_state())))
                 return (["UP"] if menu > 0 else ["A"]), ("dsum-menu" if menu > 0 else "dsum-summary-A")
             if frames - ev["slotAFrame"] > 600:
                 raise RoundError("the rental screen's menu did not open for the summary view")
@@ -397,7 +404,7 @@ class DraftSummaryScript:
 
     def record(self):
         ev = self.ev
-        out = {"round": self.round, "slot": self.slot, "rents": self.rents, "done": self.phase == "done", "phase": self.phase, **ev, "fadeChanges": self.fade_changes[:12], "trace": self._trace}
+        out = {"round": self.round, "slot": self.slot, "rents": self.rents, "done": self.phase == "done", "phase": self.phase, **ev, "fadeChanges": self.fade_changes[:12], "trace": self._trace, **({"frameTrace": self._ftrace} if self._ftrace else {})}
         if "rngAtA" in ev and "rngAtMenuBack" in ev:
             out["draws"] = lcg_distance(ev["rngAtA"], ev["rngAtMenuBack"])
         return out
@@ -411,6 +418,268 @@ def parse_draft_summary(value):
     out = (int(parts[0]), int(parts[1]) if len(parts) > 1 else 0, int(parts[2]) if len(parts) > 2 else 0)
     if out[0] < 2 or out[1] > 5 or out[2] > 2:
         raise SystemExit(f"romRoundDriver: --draft-summary wants round >= 2, slot 0..5, rents 0..2, got {value}")
+    return out
+
+
+def parse_draft_summary2(value):
+    """rsd2: `slot:rents` -> (slot, rents): the second view's candidate 0..5 and the rentals taken before it (1..2; above the first view's, checked by the caller)."""
+    parts = value.split(":")
+    if len(parts) != 2 or not all(x.isdigit() for x in parts) or int(parts[0]) > 5 or not 1 <= int(parts[1]) <= 2:
+        raise SystemExit(f"romRoundDriver: --draft-summary2 slot:rents (slot 0..5, rents 1..2), got {value}")
+    return (int(parts[0]), int(parts[1]))
+
+
+class DraftHoldScript:
+    """rpa1 (opt-in --draft-hold R:dir:frames[:early]): on the rental screen of round R's draft (R >= 2), before any rental, hold `dir` for `frames` advances (each advance carries the key,
+    so the ROM's own JOY_REPEAT runs: 40 frames, then every 5), then release and keep reading for TAIL advances. `early` (a number of advances >= 0): first A (the menu), B at its first input
+    (the mon pic starts closing, SELECT_MON_PIC_ANIMATING), then `early` advances of nothing, then the hold: the first presses land while the pic still animates. Every advance's buttons are exact
+    (no one-in-four pulse: `exact`). Records the cursor after every advance of the hold and tail, the LCG draws over them, the advances from B to the first accepting frame."""
+    exact = True
+    TAIL = 40
+
+    def __init__(self, rom, round_number, direction, frames, early, rents=0):
+        self.rom, self.round, self.dir, self.hold, self.early, self.rents = rom, round_number, direction, frames, early, rents
+        self.phase, self.ev, self.cursors, self._delay = "pending", {}, [], 0
+        # rpa1b: `rents` rentals first (exact presses, each when the real input state holds, >= 8 advances apart): rent slot 0, then RIGHT and rent slot 1; then the hold
+        self.rent_steps = [s for k in range(rents) for s in ((("move",),) if k else ()) + (("open",), ("rent", k + 1))]
+        self.ri, self.last_press, self.move_from, self.trace, self._trace_prev = 0, None, None, [], None
+
+    def _takes_right(self, ptr):
+        """Would a RIGHT sent on the next advance move the cursor (probed on a saved state, put back; DraftMenuScript._takes_right)?"""
+        from mgba._pylib import ffi
+        o, before, frame = self.rom.o, self.rom.u8(ptr + SELECT_CURSOR), self.rom.o.frame
+        snap = bytes(ffi.buffer(o.core.save_raw_state()))
+        o.advance(["RIGHT"])
+        moved = self.rom.u8(ptr + SELECT_CURSOR) != before
+        o.core.load_raw_state(snap)
+        o.frame = frame
+        return moved
+
+    def _selected(self, ptr):
+        return sum(1 for i in range(6) if self.rom.u8(ptr + SELECT_MONS + i * SELECT_MON_SIZE + SELECT_MON_SELECTED))
+
+    def _rent_step(self, ptr, choose_ready, menu_ready, frames):
+        """The rentals before the hold: the buttons of this advance, or None when they are all taken."""
+        rom = self.rom
+        while self.ri < len(self.rent_steps):
+            kind = self.rent_steps[self.ri]
+            if kind[0] == "move" and self.move_from is not None and rom.u8(ptr + SELECT_CURSOR) != self.move_from:
+                self.ri, self.move_from = self.ri + 1, None
+            elif kind[0] == "open" and menu_ready:
+                self.ri += 1
+            elif kind[0] == "rent" and self._selected(ptr) >= kind[1]:
+                self.ri += 1
+            else:
+                break
+        if self.ri >= len(self.rent_steps):
+            return None
+        if self.last_press is not None and frames - self.last_press < 8:
+            return []
+        kind = self.rent_steps[self.ri]
+        if frames - self.ev["startFrame"] > 3000:
+            raise RoundError(f"the rental screen's rentals did not finish for the hold view (step {kind}, cursor {rom.u8(ptr + SELECT_CURSOR)}, selected {self._selected(ptr)}, choose {choose_ready}, menu {menu_ready}, menuCursor {rom.u8(ptr + SELECT_MENU_CURSOR)})")
+        if kind[0] == "rent":
+            if not menu_ready:
+                return []
+            self.last_press = frames
+            return ["DOWN"] if rom.u8(ptr + SELECT_MENU_CURSOR) != SELECT_MENU_RENT else ["A"]
+        if not choose_ready or not self._takes_right(ptr):
+            return []
+        self.last_press = frames
+        if kind[0] == "move":
+            self.move_from = rom.u8(ptr + SELECT_CURSOR)
+            return ["RIGHT"]
+        return ["A"]
+
+    def _balls(self, ptr):
+        """The rented balls' sprites, one entry per selected mon: [slot, data[0], animNum, animCmdIndex, animDelayCounter, animEnded, oam y] (struct Sprite, sprite.h)."""
+        rom, out = self.rom, []
+        for i in range(6):
+            base = ptr + SELECT_MONS + i * SELECT_MON_SIZE
+            if rom.u8(base + SELECT_MON_SELECTED):
+                sp = rom.sym["gSprites"] + 0x44 * rom.u16(base + 2)
+                out.append([i, rom.u16(sp + 0x2E), rom.u8(sp + 0x2A), rom.u8(sp + 0x2B), rom.u8(sp + 0x2C) & 0x3F, (rom.u8(sp + 0x3F) >> 4) & 1])
+        return out
+
+    def pressed(self, what, frames):
+        pass
+
+    def step(self, live, frames, cb2):
+        rom, st, ev = self.rom, self.rom.st, self.ev
+        ptr = rom.u32(st["sFactorySelectScreen"])
+        if self.phase == "done" or not ptr or cb2 != rom.sx["CB2_SelectScreen"]:
+            return None if self.phase in ("done", "pending") else ([], "dhold-away")
+        choose_ready = live.get(st["Select_Task_HandleChooseMons"]) == STATE_CHOOSE_MONS_HANDLE_INPUT
+        menu_ready = live.get(st["Select_Task_HandleMenu"]) == STATE_MENU_HANDLE_INPUT
+        animating = rom.u8(ptr + SELECT_MON_PIC_ANIMATING)
+        cursor = rom.u8(ptr + SELECT_CURSOR)
+        if self.phase in ("delay", "hold") and "bFrame" in ev and "readyAfterB" not in ev and choose_ready and not animating:
+            ev["readyAfterB"] = frames - ev["bFrame"]
+        if self.phase == "pending":
+            if not (choose_ready and not animating) or self._selected(ptr):
+                return None
+            ev["startFrame"] = frames
+            self.phase = "rent" if self.rents else "A" if self.early is not None else "hold"
+            if self.phase != "rent":
+                ev["cursorStart"] = cursor
+        if self.phase == "rent":
+            pressed = self._rent_step(ptr, choose_ready, menu_ready, frames)
+            if pressed is not None:
+                return pressed, "dhold-rent"
+            self.phase = "ready"
+        if self.phase == "ready":
+            if not (choose_ready and self._takes_right(ptr)):
+                return [], "dhold-ready"
+            ev["cursorStart"], ev["rentsDone"], self.phase = cursor, self._selected(ptr), "hold"
+        if self.phase == "A":
+            ev["aFrame"] = frames
+            self.phase = "waitMenu"
+            return ["A"], "dhold-A"
+        if self.phase == "waitMenu":
+            if menu_ready:
+                ev["menuInputFrame0"], ev["bFrame"] = frames, frames
+                self._delay, self.phase = self.early, "delay"
+                return ["B"], "dhold-B"
+            if frames - ev["aFrame"] > 600:
+                raise RoundError("the rental screen's menu did not open for the hold view")
+            return [], "dhold-wait-menu"
+        if self.phase == "delay":
+            if self._delay > 0:
+                self._delay -= 1
+                return [], "dhold-delay"
+            self.phase = "hold"
+        if self.phase == "hold" and "holdFrame" not in ev:
+            ev["holdFrame"], ev["rngAtHold"], ev["cursorAtHold"] = frames, rom.u32(rom.sym["gRngValue"]), cursor
+        i = frames - ev["holdFrame"]
+        if i > 0:
+            self.cursors.append(cursor)
+            if self.rents or os.environ.get("ROM_REPLAY_DHOLD_TRACE") == "1":
+                # rpa1b: per advance of the hold and tail: the cursor, gMain.keyRepeatCounter (ReadKeys ran), gRngValue, the rented balls' sprite state
+                self.trace.append([i, cursor, rom.u16(rom.sym["gMain"] + 0x32), rom.u32(rom.sym["gRngValue"]), self._balls(ptr)])
+        if len(self.cursors) >= self.hold + self.TAIL:
+            ev["rngAtEnd"] = rom.u32(rom.sym["gRngValue"])
+            self.phase = "done"
+            return None
+        if frames - ev["startFrame"] > 3000:
+            raise RoundError("the rental screen's hold view did not finish")
+        return ([self.dir] if i < self.hold else []), "dhold"
+
+    def record(self):
+        ev, cs = self.ev, self.cursors
+        out = {"round": self.round, "dir": self.dir, "frames": self.hold, "early": self.early, "done": self.phase == "done", "phase": self.phase, **ev, "cursors": cs, "rents": self.rents,
+               **({"trace": self.trace} if self.trace else {}),
+               "changes": [[i + 1, c] for i, c in enumerate(cs) if c != (cs[i - 1] if i else ev.get("cursorAtHold"))]}
+        if "rngAtHold" in ev and "rngAtEnd" in ev:
+            out["draws"] = lcg_distance(ev["rngAtHold"], ev["rngAtEnd"])
+        return out
+
+
+DRAFT_HOLD_DIRS = ("LEFT", "RIGHT", "UP", "DOWN")
+
+
+def parse_draft_hold(value):
+    """`R:dir:frames[:early[:rents]]` -> (round, dir, frames, early|None, rents): the 1-based round (>= 2), LEFT|RIGHT|UP|DOWN (any case), the hold's advances 1..300, and the optional advances to wait after the menu's B (0..60)."""
+    parts = value.split(":")
+    ok = 3 <= len(parts) <= 5 and parts[0].isdigit() and parts[1].upper() in DRAFT_HOLD_DIRS and parts[2].isdigit() and all(x.isdigit() or x == "" for x in parts[3:])
+    early = int(parts[3]) if len(parts) > 3 and parts[3] != "" else None
+    rents = int(parts[4]) if len(parts) > 4 and parts[4] != "" else 0
+    out = (int(parts[0]), parts[1].upper(), int(parts[2]), early, rents) if ok else None
+    if out is None or out[0] < 2 or not 1 <= out[2] <= 300 or (out[3] is not None and out[3] > 60) or out[4] > 2 or (out[4] and out[3] is not None):
+        raise SystemExit(f"romRoundDriver: --draft-hold R:dir:frames[:early[:rents]] (round >= 2, LEFT|RIGHT|UP|DOWN, frames 1..300, early 0..60, rents 0..2, not both early and rents), got {value}")
+    return out
+
+
+class DraftMenuScript:
+    """rpa1 option 2 (opt-in --draft-menu R:variant): on the rental screen of round R's draft (R >= 2), before any rental, a menu variant the policy never plays: `close` (A, B at the menu),
+    `others` (A, DOWN twice, A on OTHERS), `deselect` (rent slot 0, then A, DOWN, A on DESELECT). Every press is one exact advance sent when the task is in its input state (a dead press is retried 8 advances later).
+    After the last press, records the advances to the next input state (the first at which a RIGHT sent next moves the cursor, probed on a saved state), the LCG draws
+    over them, the selected ids of the six balls and the cursor."""
+    exact = True
+    VARIANTS = ("close", "others", "deselect")
+    STEPS = {"close": [("choose", "A"), ("menu", 0, "B")], "others": [("choose", "A"), ("menu", 2, "A")],
+             "deselect": [("choose", "A"), ("menu", 1, "A"), ("choose", "A"), ("menu", 1, "A")]}
+
+    def __init__(self, rom, round_number, variant):
+        self.rom, self.round, self.variant = rom, round_number, variant
+        self.steps, self.i, self.phase, self.ev, self.last_press, self.sent = self.STEPS[variant], 0, "pending", {}, None, None
+
+    def pressed(self, what, frames):
+        pass
+
+    def _takes_right(self, ptr):
+        """Would a RIGHT sent on the next advance move the cursor (the real input state; the choose task's flag and the pic flag come before it)? Probed on a saved state, which is put back."""
+        from mgba._pylib import ffi
+        o, before, frame = self.rom.o, self.rom.u8(ptr + SELECT_CURSOR), self.rom.o.frame
+        snap = bytes(ffi.buffer(o.core.save_raw_state()))
+        o.advance(["RIGHT"])
+        moved = self.rom.u8(ptr + SELECT_CURSOR) != before
+        o.core.load_raw_state(snap)
+        o.frame = frame
+        return moved
+
+    def _selected(self, ptr):
+        return [self.rom.u8(ptr + SELECT_MONS + i * SELECT_MON_SIZE + SELECT_MON_SELECTED) for i in range(6)]
+
+    def step(self, live, frames, cb2):
+        rom, st, ev = self.rom, self.rom.st, self.ev
+        ptr = rom.u32(st["sFactorySelectScreen"])
+        if self.phase == "done" or not ptr or cb2 != rom.sx["CB2_SelectScreen"]:
+            return None if self.phase in ("done", "pending") else ([], "dmenu-away")
+        choose_ready = live.get(st["Select_Task_HandleChooseMons"]) == STATE_CHOOSE_MONS_HANDLE_INPUT
+        menu_ready = live.get(st["Select_Task_HandleMenu"]) == STATE_MENU_HANDLE_INPUT
+        animating = rom.u8(ptr + SELECT_MON_PIC_ANIMATING)
+        if self.phase == "pending":
+            if not (choose_ready and not animating) or any(self._selected(ptr)):
+                return None
+            ev["startFrame"], ev["cursorStart"], self.phase = frames, rom.u8(ptr + SELECT_CURSOR), "run"
+        if frames - ev["startFrame"] > 3000:
+            raise RoundError(f"the rental screen's menu view did not finish (step {self.i} of {self.variant}, {self.phase}, menu {rom.u8(ptr + SELECT_MENU_CURSOR)}, choose {choose_ready}, menu_ready {menu_ready}, selected {self._selected(ptr)}, retries {ev.get('retries')})")
+        if self.phase == "run":
+            mode = "menu" if menu_ready else "choose" if choose_ready else None
+            step = self.steps[self.i]
+            if self.sent == self.i and mode is not None and mode != step[0]:
+                self.i, self.sent = self.i + 1, None  # the press took: the task moved on
+                step = self.steps[self.i]
+            if mode != step[0] or (self.last_press is not None and frames - self.last_press < 8):
+                return [], "dmenu-wait"
+            if step[0] == "menu" and rom.u8(ptr + SELECT_MENU_CURSOR) != step[1] and step[1] != 0:
+                menu = rom.u8(ptr + SELECT_MENU_CURSOR)
+                self.last_press = frames
+                return (["DOWN"] if menu < step[1] else ["UP"]), "dmenu-menu"
+            if self.sent == self.i:
+                ev["retries"] = ev.get("retries", 0) + 1
+            self.sent, self.last_press = self.i, frames
+            btn = step[1] if step[0] == "choose" else step[2]
+            if self.i == len(self.steps) - 1:
+                ev["pressFrame"], ev["rngAtPress"] = frames, rom.u32(rom.sym["gRngValue"])
+                self.phase = "after"
+            return [btn], f"dmenu-{btn}"
+        if self.phase == "after":
+            n = frames - ev["pressFrame"]
+            if n >= 1 and self._takes_right(ptr):
+                ev["nextInput"], ev["rngAtInput"] = n, rom.u32(rom.sym["gRngValue"])
+                ev["selected"], ev["cursor"] = self._selected(ptr), rom.u8(ptr + SELECT_CURSOR)
+                self.phase = "done"
+                return None
+            if n > 600:
+                raise RoundError("the rental screen did not take input after the menu view")
+            return [], "dmenu-after"
+        return None
+
+    def record(self):
+        ev = self.ev
+        out = {"round": self.round, "variant": self.variant, "done": self.phase == "done", "phase": self.phase, **ev}
+        if "rngAtPress" in ev and "rngAtInput" in ev:
+            out["draws"] = lcg_distance(ev["rngAtPress"], ev["rngAtInput"])
+        return out
+
+
+def parse_draft_menu(value):
+    """`R:variant` -> (round, variant): the 1-based round (>= 2) and close|others|deselect (any case)."""
+    parts = value.split(":")
+    out = (int(parts[0]), parts[1].lower()) if len(parts) == 2 and parts[0].isdigit() and parts[1].lower() in DraftMenuScript.VARIANTS else None
+    if out is None or out[0] < 2:
+        raise SystemExit(f"romRoundDriver: --draft-menu R:close|others|deselect (round >= 2), got {value}")
     return out
 
 
@@ -700,7 +969,7 @@ def goon_buttons(rom, goon, frames):
     return [], False
 
 
-def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, draft_rule="first", stop_at_draft=False, lobby=False, goon=None, screens=None, draft_summary=None, gap=None, dwell=None):
+def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, draft_rule="first", stop_at_draft=False, lobby=False, goon=None, screens=None, draft_summary=None, draft_summary2=None, draft_hold=None, draft_menu=None, gap=None, dwell=None):
     """new_round: from the end of a round (a loss, or the seventh win) through the Lobby (the result text, the save, the record prompt), the
     attendant (the player stands facing him: A talks; take the challenge, Level 50, save YES), the walk, the new draft (the rental screen,
     driven by select_buttons with the draft rule) to the next round's first action menu. Every YES/NO there is answered A."""
@@ -764,7 +1033,13 @@ def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, dra
         buttons, state = [], "other"
         goon_handled = False
         screen_step = screens.step(live, frames, cb2) if screens is not None else None
-        draft_step = draft_summary.step(live, frames, cb2) if draft_summary is not None and new_round and not stop_at_draft else None
+        # rsd2: the optional second view (--draft-summary2) starts once the first is done, further into the same draft
+        ds_now = draft_summary2 if draft_summary is not None and draft_summary.phase == "done" else draft_summary
+        if draft_hold is not None:
+            ds_now = draft_hold  # rpa1 (--draft-hold, exclusive with the summary views)
+        if draft_menu is not None:
+            ds_now = draft_menu  # rpa1 (--draft-menu, exclusive with the others)
+        draft_step = ds_now.step(live, frames, cb2) if ds_now is not None and new_round and not stop_at_draft else None
         if goon_rec is not None and not goon_rec["done"]:
             goon_buttons_now, goon_handled = goon_buttons(rom, goon_rec, frames)
         select_live = rom.u32(st["sFactorySelectScreen"]) != 0 and any(f in live for f in (st["Select_Task_HandleChooseMons"], st["Select_Task_HandleMenu"],
@@ -777,9 +1052,9 @@ def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, dra
             phase_pulse = (phase_pulse + 1) % 4
             pressed, what = draft_step
             state = f"select-{what}"
-            buttons = pressed if phase_pulse == 0 else []
+            buttons = pressed if phase_pulse == 0 or getattr(ds_now, "exact", False) else []
             if buttons:
-                draft_summary.pressed(what, frames)
+                ds_now.pressed(what, frames)
         elif select_live:
             if not new_round:
                 raise RoundError("the rental screen opened between two battles of a round")
@@ -919,6 +1194,12 @@ def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, dra
         progress["screens"] = screens.record()
     if draft_summary is not None:
         progress["draftSummary"] = draft_summary.record()
+    if draft_summary2 is not None:
+        progress["draftSummary2"] = draft_summary2.record()
+    if draft_hold is not None:
+        progress["draftHold"] = draft_hold.record()
+    if draft_menu is not None:
+        progress["draftMenu"] = draft_menu.record()
     if goon_rec is not None:
         goon_rec.pop("ranges")
         goon_rec["texts"] = [t for t in progress["texts"] if t in ("RecordLatestBattle", "SaveAndQuitGame", "RetireFromChallenge")]
@@ -993,8 +1274,20 @@ def main():
             "refuseStage": (opt("--refuse") or "").endswith(":stage"),
             # rwr3, opt-in: --draft-summary R[:slot[:rents]] opens the SUMMARY of rental candidate `slot` on the rental screen of round R's draft (R >= 2) once `rents` rentals are taken
             "draftSummary": None if opt("--draft-summary") in (None, "") else parse_draft_summary(opt("--draft-summary")),
+            # rsd2, opt-in with --draft-summary: --draft-summary2 slot:rents, a second view in the same draft after more rentals (rents above the first view's)
+            "draftSummary2": None if opt("--draft-summary2") in (None, "") else parse_draft_summary2(opt("--draft-summary2")),
+            # rpa1, opt-in: --draft-hold R:dir:frames[:early], a direction held on the rental screen of round R's draft (R >= 2)
+            "draftHold": None if opt("--draft-hold") in (None, "") else parse_draft_hold(opt("--draft-hold")),
+            # rpa1, opt-in: --draft-menu R:close|others|deselect, a menu variant the policy never plays, on the rental screen of round R's draft (R >= 2)
+            "draftMenu": None if opt("--draft-menu") in (None, "") else parse_draft_menu(opt("--draft-menu")),
             # rpa5, opt-in: --move-switch N:a:b[,N:a:b] swaps move slots a and b with SELECT at the first fight menu of battle N (0-based over the run); the engine's round mode parses it
             "moveSwitch": opt("--move-switch", "")}
+    if args["draftMenu"] is not None and (args["draftHold"] is not None or args["draftSummary"] is not None):
+        raise SystemExit("romRoundDriver: --draft-menu is exclusive with --draft-hold and --draft-summary")
+    if args["draftHold"] is not None and args["draftSummary"] is not None:
+        raise SystemExit("romRoundDriver: --draft-hold and --draft-summary are exclusive")
+    if args["draftSummary2"] is not None and (args["draftSummary"] is None or args["draftSummary2"][1] <= args["draftSummary"][2]):
+        raise SystemExit("romRoundDriver: --draft-summary2 slot:rents needs --draft-summary, with more rents than the first view's")
     if args["goon"] is not None and args["goon"][1] not in GOON_ITEMS:
         raise SystemExit(f"romRoundDriver: --goon N:record|rest|retire, got {opt('--goon')}")
     # --prompt-delay K@N: wait K more frames at the swap prompt after battle N (0-based) before answering (genuine input timing: it moves the RNG cursor
@@ -1027,7 +1320,7 @@ def main():
     rom = Rom(oracle, lab)
     if args["summary"] is not None or args["refuse"] is not None:
         rom.sx = statics(SCREEN_STATIC_NAMES)
-    if args["draftSummary"] is not None:
+    if args["draftSummary"] is not None or args["draftHold"] is not None or args["draftMenu"] is not None:
         rom.sx = statics(DRAFT_STATIC_NAMES)
     s2 = rom.save2()
     staging_fix = {"trainerIds0Before": rom.u16(s2 + SB2_TRAINER_IDS), "trainerIds0": request["trainerId"],
@@ -1105,7 +1398,13 @@ def main():
             entry["between"] = {"newRound": True}
             ds = args["draftSummary"]
             draft_summary = DraftSummaryScript(rom, ds[0], ds[1], ds[2]) if ds is not None and ds[0] == rounds_done + 1 else None
-            drive_between(rom, None, BETWEEN_FRAME_CAP, entry["between"], new_round=True, draft_rule=args["draft"], draft_summary=draft_summary, **lobby_args)
+            ds2 = args["draftSummary2"]
+            draft_summary2 = DraftSummaryScript(rom, ds[0], ds2[0], ds2[1]) if ds2 is not None and draft_summary is not None else None
+            dh = args["draftHold"]
+            draft_hold = DraftHoldScript(rom, dh[0], dh[1], dh[2], dh[3], dh[4]) if dh is not None and dh[0] == rounds_done + 1 else None
+            dm = args["draftMenu"]
+            draft_menu = DraftMenuScript(rom, dm[0], dm[1]) if dm is not None and dm[0] == rounds_done + 1 else None
+            drive_between(rom, None, BETWEEN_FRAME_CAP, entry["between"], new_round=True, draft_rule=args["draft"], draft_summary=draft_summary, draft_summary2=draft_summary2, draft_hold=draft_hold, draft_menu=draft_menu, **lobby_args)
             generation = entry["between"]["generation"]
     except RoundError as e:
         result["error"] = str(e)

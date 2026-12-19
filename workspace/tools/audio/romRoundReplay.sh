@@ -19,6 +19,11 @@
 #     Both need a swap policy that swaps (weakest|random) and name no screen when there is none to use (the cmp says so).
 #   REPLAY_DRAFT_SUMMARY=R[:slot[:rents]]: in the draft of round R (1-based over the run, R >= 2; needs REPLAY_ROUNDS >= R) open the SUMMARY of rental candidate `slot` (0..5, default 0)
 #     once `rents` rentals (0..2, default 0) are taken, close it, then draft as the policy does; -dsumR[-slot[-rents]]. Off by default: nothing changes when unset.
+#   REPLAY_DRAFT_SUMMARY2=slot:rents (rsd2, needs REPLAY_DRAFT_SUMMARY): a second view in the same draft, after more rentals (rents 1..2, above the first view's; slot not a rented one: >= rents); -v2-slot-rents.
+#   REPLAY_DRAFT_MENU=R:close|others|deselect (rpa1): in the draft of round R (R >= 2) a menu variant the policy never plays, before any rental; -dmenu<R-variant>.
+#   REPLAY_DRAFT_HOLD=R:dir:frames[:early[:rents]] (rpa1, rpa1b): in the draft of round R (R >= 2) hold dir (LEFT|RIGHT|UP|DOWN) for `frames` advances before any rental (the ROM's auto-repeat runs), then release;
+#     rents (0..2, default 0; rpa1b): that many rentals first (slot 0, then RIGHT and slot 1), so the held cursor runs with rented balls (their Random() rolls); with rents the compare adds the `rolls` row; -dholdR-DIR-FRAMES-EARLY-RENTS.
+#     early (0..60): first A, B at the menu's first input, and the hold starts that many advances after the B (the mon pic still closing); -dholdR-DIR-FRAMES[-EARLY].
 #   REPLAY_SYMBOLS=1|2: the player holds the silver (and gold) Factory symbol; the ID gets -gold / -sym2. REPLAY_HEARD=S,G: the heard-speech bits; -hS-G.
 #   REPLAY_MOVESWITCH=N:a:b[,N:a:b]: in battle N (0-based over the run) swap move slots a and b with SELECT at the first fight menu, then pick the policy's move where it landed; -mswN-a-b.
 #   REPLAY_GAP=1: record each between-battle gap (ROM frames and LCG steps from the inBattle clear to the trainer roll, events, presses); -gap. REPLAY_DWELL=K@N:goon|postwin|room: hold the presses K frames on that screen after battle N; -dwK@N-screen.
@@ -36,6 +41,9 @@ ID="$S-$P-$W"; [ -n "$C" ] && ID="$ID-c$C"; [ "$SC" = on ] && ID="$ID-on"; [ -n 
 [ -n "${REPLAY_DRAFT_SUMMARY:-}" ] && ID="$ID-dsum${REPLAY_DRAFT_SUMMARY//:/-}"
 [ -n "${REPLAY_MOVESWITCH:-}" ] && ID="$ID-msw${REPLAY_MOVESWITCH//[:,]/-}"
 [ "${REPLAY_GAP:-0}" = 1 ] && ID="$ID-gap"; [ -n "${REPLAY_DWELL:-}" ] && ID="$ID-dw${REPLAY_DWELL/:/-}"
+[ -n "${REPLAY_DRAFT_SUMMARY2:-}" ] && ID="$ID-v2-${REPLAY_DRAFT_SUMMARY2//:/-}"
+[ -n "${REPLAY_DRAFT_HOLD:-}" ] && ID="$ID-dhold${REPLAY_DRAFT_HOLD//:/-}"
+[ -n "${REPLAY_DRAFT_MENU:-}" ] && ID="$ID-dmenu${REPLAY_DRAFT_MENU//:/-}"
 T="$D/$ID"
 export ROM_REPLAY_POLICY=$P ROM_REPLAY_SYMBOLS=$G ROM_REPLAY_ROUND=1 ROM_REPLAY_CHALLENGE=$C ROM_REPLAY_SWAP=$W
 NODE="node --experimental-strip-types --no-warnings tools/integration/soundCensusRomReplay.ts"
@@ -45,8 +53,8 @@ run() {
   ROM_REPLAY_DRAFT=${REPLAY_DRAFT:-first} $NODE request --seed="$S" --scene="$SC" --round=1 --out="$T.req.json" || return 11
   $PROBE "$T.drive.json" -- python3 tools/audio/romRoundDriver.py "$T.drive.json" "$T.req.json" --seed "$S" --profile "$SC" --policy "$P" --swap "$W" \
     --dir "$T.d" ${C:+--challenge "$C"} ${REPLAY_PROMPT_DELAY:+--prompt-delay "$REPLAY_PROMPT_DELAY"} --symbols "$G" ${REPLAY_HEARD:+--heard "$REPLAY_HEARD"} --rounds "$R" ${REPLAY_DRAFT:+--draft "$REPLAY_DRAFT"} ${REPLAY_SEARCH:+--search-wins "$REPLAY_SEARCH"} \
-    $([ "${REPLAY_STOP_ON_LOSS:-0}" = 1 ] && echo --stop-on-loss) ${REPLAY_STAGE_RENTS:+--stage-rents "$REPLAY_STAGE_RENTS"} $([ "${REPLAY_LOBBY:-0}" = 1 ] && echo --lobby 1) ${REPLAY_GOON:+--goon "$REPLAY_GOON"} ${REPLAY_SUMMARY:+--summary "$REPLAY_SUMMARY"} ${REPLAY_REFUSE:+--refuse "$REPLAY_REFUSE"} ${REPLAY_DRAFT_SUMMARY:+--draft-summary "$REPLAY_DRAFT_SUMMARY"} ${REPLAY_MOVESWITCH:+--move-switch "$REPLAY_MOVESWITCH"} $([ "${REPLAY_GAP:-0}" = 1 ] && echo --gap 1) ${REPLAY_DWELL:+--dwell "$REPLAY_DWELL"} ${REPLAY_DRIVE_FRAMES:+--frames "$REPLAY_DRIVE_FRAMES"} ${REPLAY_FRAME_BUDGET:+--frame-budget "$REPLAY_FRAME_BUDGET"} >/dev/null 2>&1 || return 14
-  $NODE round-compare --seed="$S" --engine="$T.d/engine.json" --drive="$T.drive.json" ${REPLAY_DRAFT_SUMMARY:+--draft-summary="$REPLAY_DRAFT_SUMMARY"} ${REPLAY_MOVESWITCH:+--move-switch="$REPLAY_MOVESWITCH"} --out="$T.cmp.json" >/dev/null || return 16
+    $([ "${REPLAY_STOP_ON_LOSS:-0}" = 1 ] && echo --stop-on-loss) ${REPLAY_STAGE_RENTS:+--stage-rents "$REPLAY_STAGE_RENTS"} $([ "${REPLAY_LOBBY:-0}" = 1 ] && echo --lobby 1) ${REPLAY_GOON:+--goon "$REPLAY_GOON"} ${REPLAY_SUMMARY:+--summary "$REPLAY_SUMMARY"} ${REPLAY_REFUSE:+--refuse "$REPLAY_REFUSE"} ${REPLAY_DRAFT_SUMMARY:+--draft-summary "$REPLAY_DRAFT_SUMMARY"} ${REPLAY_DRAFT_SUMMARY2:+--draft-summary2 "$REPLAY_DRAFT_SUMMARY2"} ${REPLAY_DRAFT_HOLD:+--draft-hold "$REPLAY_DRAFT_HOLD"} ${REPLAY_DRAFT_MENU:+--draft-menu "$REPLAY_DRAFT_MENU"} ${REPLAY_MOVESWITCH:+--move-switch "$REPLAY_MOVESWITCH"} $([ "${REPLAY_GAP:-0}" = 1 ] && echo --gap 1) ${REPLAY_DWELL:+--dwell "$REPLAY_DWELL"} ${REPLAY_DRIVE_FRAMES:+--frames "$REPLAY_DRIVE_FRAMES"} ${REPLAY_FRAME_BUDGET:+--frame-budget "$REPLAY_FRAME_BUDGET"} >/dev/null 2>&1 || return 14
+  $NODE round-compare --seed="$S" --engine="$T.d/engine.json" --drive="$T.drive.json" ${REPLAY_DRAFT_SUMMARY:+--draft-summary="$REPLAY_DRAFT_SUMMARY"} ${REPLAY_DRAFT_SUMMARY2:+--draft-summary2="$REPLAY_DRAFT_SUMMARY2"} ${REPLAY_DRAFT_HOLD:+--draft-hold="$REPLAY_DRAFT_HOLD"} ${REPLAY_DRAFT_MENU:+--draft-menu="$REPLAY_DRAFT_MENU"} ${REPLAY_MOVESWITCH:+--move-switch="$REPLAY_MOVESWITCH"} --out="$T.cmp.json" >/dev/null || return 16
 }
 run 2> "$T.stderr"; rc=$?
 echo "$ID rc=$rc" >> "$D/done.txt"

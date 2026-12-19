@@ -9,7 +9,7 @@
 import { createFramebuffer, setPixel } from "./framebuffer.ts";
 import { drawTileBg, type TileBg } from "./bg.ts";
 import { drawSprite, type SpriteSheet } from "./sprites.ts";
-import { drawText, expandRomGlyphCodes, rightAlignXOffset, type FontData } from "./font.ts";
+import { drawText, expandRomGlyphCodes, measureText, rightAlignXOffset, type FontData } from "./font.ts";
 import type { RgbColor } from "./bg.ts";
 import { getMonPicVisual, INITIAL_MON_PIC_STATE, type MonPicState } from "./monPic.ts";
 import { drawChosenMonPic, drawMonPic, drawMonPicFaded } from "./monPicRender.ts";
@@ -276,13 +276,18 @@ export interface DraftScreenState {
    * settle timer isn't stalled by its own trigger - RAM-confirmed via a
    * second ball's fresh selection landing its first roll exactly
    * SETTLE_TICKS after its own selection tick, unaffected). Empty when no
-   * trigger fired last tick. A LEFT/RIGHT move additionally only stalls
-   * anyone when the entering slot's species isn't in
-   * CURSOR_MOVE_STALL_SAFE_SPECIES (ISSUES #7, sixth update) - RENT/DESELECT
-   * confirms have no such exception, always stalling every other active
-   * ball regardless of species.
+   * trigger fired last tick. A LEFT/RIGHT move stalls anyone only when it is
+   * a lag move (cursorMoveLagsKeys: the entering slot's name + category print
+   * overruns the frame; the same frame loses the next ReadKeys, rpa1b, which
+   * replaced ISSUES #7's species set) - RENT/DESELECT confirms always stall
+   * every other active ball.
    */
   ballAnimStall: readonly number[];
+  /**
+   * The ROM's lost ReadKeys (rpa1): a costly LEFT/RIGHT move's main-loop pass overruns its frame, so the next frame has no
+   * ReadKeys (no key-repeat count, no input). Set on the move's tick, consumed by the next tick (cursorMoveLagsKeys).
+   */
+  keyReadLost: boolean;
   /** Select_Task_HandleYesNo's reveal sub-machine (docs/confirm-flow-notes.md); null until the 3rd confirm's own popup close finishes - see confirmReveal.ts. */
   confirmReveal: ConfirmRevealState | null;
   /** Select_ShowYesNoOptions's yesNoCursorPos; meaningless until confirmReveal.phase === "shown"/"closing". */
@@ -400,22 +405,26 @@ export function selectedRentalSlotIndexes(
 }
 
 /**
- * ISSUES #7 (sixth worker update, RAM-derived, 12/12 data points across all
- * counts/directions/origins tried, zero exceptions): a LEFT/RIGHT cursor
- * move only stalls every other currently-active ball when the ENTERING
- * slot's species is NOT in this safe set - Select_PrintMonSpecies's
- * variable-width render cost for BAYLEEF/HAUNTER apparently stays under
- * whatever threshold steals the next tick's AnimateSprites() pass, unlike
- * MAGBY/BUTTERFREE/ONIX/QUILAVA. RENT/DESELECT confirms are unaffected by
- * this set (Select_PrintSelectMonString prints one of 4 fixed, species-
- * independent strings - see the RENT/DESELECT branch below, which keeps the
- * unconditional stall).
+ * ONE lag frame (rpa1b, ROM-traced per advance, docs/parity-mac/round-replay.md): a costly LEFT/RIGHT move overruns its frame, so the NEXT frame's main-loop pass does not run at all - no ReadKeys (`keyReadLost`)
+ * and no AnimateSprites, i.e. the rented balls' SpriteCB_Pokeball does not roll or count (`ballAnimStall`) - while the VBlank handler still draws Random(). Both come from cursorMoveLagsKeys.
+ *
+ * rpa1 (ROM-measured, REPLAY_DRAFT_HOLD, 13 views, Scene on and off): a held LEFT/RIGHT repeats every 5 frames after a cheap landing and every 6 after a
+ * costly one, and the first repeat comes at 41 frames instead of 40 when the first move lands on a costly slot. The price is the Select_PrintMonCategory +
+ * Select_PrintMonSpecies text, measured here as the name's plus the category's pixel width: 87 px and more always lagged, 66 px (BAYLEEF/LEAF) and the
+ * 72..78 px pairs mostly did not, and from 72 to 84 px a landing lags or not by the CPU time of the frame's VBlank handler and sound mixer (the music's voices; the same
+ * landing at the same press phase went both ways; docs/parity-mac/round-replay.md, rsd2's class), which the engine does not model. The engine prices
+ * 79 px and more as lagging; CURSOR_MOVE_PHASE_MIN_WIDTH..CURSOR_MOVE_PHASE_MAX_WIDTH is the band the replay compare lets the ROM differ by one frame in.
  */
-const CURSOR_MOVE_STALL_SAFE_SPECIES = new Set(["BAYLEEF", "HAUNTER"]);
+export const CURSOR_MOVE_LAG_MIN_WIDTH = 79;
+export const CURSOR_MOVE_PHASE_MIN_WIDTH = 66;
+export const CURSOR_MOVE_PHASE_MAX_WIDTH = 84;
 
-/** Whether a LEFT/RIGHT cursor move landing on this species stalls every other active ball - see CURSOR_MOVE_STALL_SAFE_SPECIES's doc. */
-export function cursorMoveStallsBalls(enteringSpecies: string): boolean {
-  return !CURSOR_MOVE_STALL_SAFE_SPECIES.has(enteringSpecies);
+export function cursorMoveWidth(species: string, category: string): number {
+  return measureText(font, charmap, species) + measureText(font, charmap, category);
+}
+
+export function cursorMoveLagsKeys(species: string, category: string): boolean {
+  return cursorMoveWidth(species, category) >= CURSOR_MOVE_LAG_MIN_WIDTH;
 }
 
 /** Select_UpdateBallCursorPosition: wraps at both ends of the 6 slots. */
@@ -871,6 +880,7 @@ export function createDraftScreenStateFromRentalRecords(
     rentConfirmRedraw: null,
     popupPreErased: false,
     ballAnimStall: [],
+    keyReadLost: false,
     confirmReveal: null,
     yesNoCursorPos: INITIAL_YES_NO_CURSOR_POS,
     yesNoCursorRedraw: null,
