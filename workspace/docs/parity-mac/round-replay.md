@@ -625,7 +625,9 @@ new `romGoonVariant.py`; `romDecisionDriver.py` `pick_funcs`, `load_decisions`, 
 `lobbyCompare.kindOk` (accepts outcome 9 for a lost engine round), round-compare (`goonVariant`, `battleAction`); new `actionReplay.ts`, `goonVariantEngine.ts`, `battleActionEngine.ts`. Tier-1 tests: `tests/rpa9ActionReplay.test.ts`,
 `tools/test_rom_decision_driver.py` (`BattleActionTest`).
 
-**Not for the day job yet:** `rest-no` (engine gap) and the BAG / RUN-NO / RUN-B return frame (engine constants one frame late) are not green, so no "For the day job" line; `wander`, `b`, `retire-no`, `record-yes` and `run-yes` (with `REPLAY_LOBBY=1`) are.
+**Not for the day job yet:** `rest-no` (engine gap) is not green, so no "For the day job" line for it; `wander`, `b`, `retire-no`, `record-yes` and `run-yes` (with `REPLAY_LOBBY=1`) are.
+
+**bfx1 update (`docs/bfx1-bag-run-input-frame.md`):** the BAG / RUN-NO / RUN-B return frame is fixed in the engine (the tick that restores the menu takes a key: ROM 99 / 7), so `bag`, `run-no` and `run-b` now match 24 of 24 (Scene OFF) and 6 of 6 (Scene ON) at turn 0 and are green for the day job. At turn >= 1 the ROM loses the first 2 or 3 key frames of the menu (lag window, not an engine rule); `ROM_REPLAY_ACTION_FIRST_DELAY=k` (opt-in, default 0) holds the first key of a BAG / RUN visit k frames after the menu is seen on both sides, and with k = 2 / 3 seeds 2179201 / 2179202 match.
 
 ## What the engine takes from the ROM, and why
 
