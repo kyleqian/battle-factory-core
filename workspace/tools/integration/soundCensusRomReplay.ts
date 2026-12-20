@@ -643,7 +643,6 @@ function play(initial: any, record: boolean, patchRng: number | null = null, pla
         turnStep(["A"]);
         playTextTurn(tt.mode, { step: (b) => step(b), command: () => state.battleCommandPresentation, frame: () => frame, ended: () => ended, rng: () => state.battle?.rng.value ?? 0, turnStep, messageKey, resPhase } as never, tt.rec, first, aRng, tt.probe);
         if (tt.rec.end === "stuck") throw new Error(`battle action ${tt.mode} at turn ${tt.rec.turn}: the text turn did not reach the next action menu (phase ${phase()})`);
-        until(() => !state.battleCommandPresentation);
         until(() => phase() === "action-menu");
         continue;
       }
@@ -652,7 +651,7 @@ function play(initial: any, record: boolean, patchRng: number | null = null, pla
       until(() => !state.battleCommandPresentation);
       until(() => phase() === "action-menu");
     }
-  } catch (e) { error = String(e); }
+  } catch (e) { error = process.env.ROM_REPLAY_TEXT_TRACE === "1" ? String((e as Error).stack ?? e) : String(e); }
   if (moveSwitchRecord !== null && moveSwitchRecord.applied && lastRules !== null) moveSwitchRecord.end = engineMoveSwitchFacts(lastRules, lastRng);
   else if (moveSwitchPlan !== null && moveSwitchRecord === null) moveSwitchRecord = { applied: false, why: "the battle never reached a fight menu the policy chose a move at", source: moveSwitchPlan.source, target: moveSwitchPlan.target };
   return { frame0, actionMenuRng, randomTurnNumber, state, sound, inputs, error, frames: frame, timeline, decisions, turnEvents, wide, finalWide: lastRules === null ? null : wideOf(lastRules), playerStats: player.stats, battleOutcome: lastRules?.battleOutcome ?? null, startRules, startFacility, cmdTrace, moveSwitch: moveSwitchRecord, actions: actionRecords };
