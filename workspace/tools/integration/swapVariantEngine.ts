@@ -19,6 +19,8 @@ const mix = (v: number) => {
   return (x ^ (x >>> 16)) >>> 0;
 };
 const MAX_TICKS = 4000;
+/** the ROM driver presses on every fourth frame (romRoundDriver.py PULSE), so a tap follows the last press by four frames or more: a faster second tap would meet the lag frame's lost read */
+const PULSE = 4;
 
 const KIND: Record<string, Kind> = {
   playerPicker: "picker-own",
@@ -71,6 +73,7 @@ export function measureEngineSwap(session0: FactorySession, spec: SwapVariantSpe
   let waited = 0;
   let held = false;
   let lastPressed = false;
+  let lastPressT = -99;
   let entryReady: number | null = null;
   let target = targetEnemy;
   let pickFollowed = true;
@@ -107,7 +110,7 @@ export function measureEngineSwap(session0: FactorySession, spec: SwapVariantSpe
         button = heldKey(spec);
         holdLeft -= 1;
       }
-    } else if (idx < plan.length && free && ready && kind === plan[idx]!.from && (prep < 0 || prep === 4)) {
+    } else if (idx < plan.length && free && t - lastPressT >= PULSE && ready && kind === plan[idx]!.from && (prep < 0 || prep === 4)) {
       button = plan[idx]!.button as GbaButton;
       idx += 1;
     }
@@ -117,6 +120,7 @@ export function measureEngineSwap(session0: FactorySession, spec: SwapVariantSpe
       last = f;
     }
     lastPressed = button !== null;
+    if (button) lastPressT = t;
     if (idx >= plan.length && spec.hold === 0 && ready && (kind === "picker-own" || kind === "picker-enemy") && t > 0 && prep !== 0 && rows.length > 0 && !button && free) {
       const settled = rows.filter((r) => r[8].length > 0).length >= plan.length;
       if (settled) return { rows, entryReady, pickFollowed, error: null };
