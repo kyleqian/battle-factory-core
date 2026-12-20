@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { createStartCarryState, runSeed } from "../tools/soak/randomRoundSoakDriver.ts";
 import { render, tick, type EngineState } from "../src/engine/core.ts";
 import { PARTY_SELECT_OPEN_INPUT_FRAMES } from "../src/engine/battlePartySelect.ts";
+import { advancePartySelect, INITIAL_PARTY_SELECT_STATE, PARTY_ENTRY_SETTLED_START, PARTY_LIST_INPUT_ELAPSED, type PartySelectState } from "../src/engine/partySelect.ts";
 import type { GbaButton } from "../src/input.ts";
 
 const NONE: ReadonlySet<GbaButton> = new Set();
@@ -111,4 +112,38 @@ describe("pty1 (c): the party menu behind the summary's exit", () => {
     expect(means[49]).toBeGreaterThan(10);
     expect(means[49]).toBeLessThan(20);
   }, 120_000);
+});
+
+// Forced replacement menu (advancePartySelect, B10): the same two gates, ROM lab tools/compare/traces/pty1-forced-party-mash-on.json (first press) and
+// pty1-forced-summary-exit-on.json (SUMMARY return).
+describe("pty1 forced replacement menu", () => {
+  const keys = (b?: GbaButton): ReadonlySet<GbaButton> => (b === undefined ? NONE : new Set([b]));
+  const at = (elapsed: number): PartySelectState => ({ ...INITIAL_PARTY_SELECT_STATE, elapsed });
+
+  it("a: a DOWN before settled + 4 is ignored, the one on the settled + 4 tick moves the cursor", () => {
+    expect(PARTY_LIST_INPUT_ELAPSED).toBe(PARTY_ENTRY_SETTLED_START + 4);
+    const early = advancePartySelect(at(PARTY_LIST_INPUT_ELAPSED - 3), keys("DOWN"));
+    expect(early.cursor).toBe(INITIAL_PARTY_SELECT_STATE.cursor);
+    const live = advancePartySelect(at(PARTY_LIST_INPUT_ELAPSED - 1), keys("DOWN"));
+    expect(live.cursor).not.toBe(INITIAL_PARTY_SELECT_STATE.cursor);
+  });
+
+  it("c: after B on SUMMARY the re-inited menu reads its first key 4 ticks after the summary hands back", () => {
+    let s: PartySelectState = at(PARTY_LIST_INPUT_ELAPSED + 10);
+    s = advancePartySelect(s, keys("A"));
+    expect(s.submenuOpen).toBe(true);
+    s = advancePartySelect(s, keys("DOWN"));
+    s = advancePartySelect(s, keys("A"));
+    expect(s.summary).not.toBeNull();
+    for (let i = 0; i < 80; i += 1) s = advancePartySelect(s, NONE);
+    s = advancePartySelect(s, keys("B"));
+    let guard = 0;
+    while (s.summary !== null && guard++ < 400) s = advancePartySelect(s, NONE);
+    expect(s.summary).toBeNull();
+    expect(s.summaryReturnLock).toBeDefined();
+    const before = s.actionCursor;
+    let ignored = 0;
+    while (advancePartySelect(s, keys("DOWN")).actionCursor === before && ignored < 10) { s = advancePartySelect(s, NONE); ignored += 1; }
+    expect(ignored).toBe(3);
+  });
 });
