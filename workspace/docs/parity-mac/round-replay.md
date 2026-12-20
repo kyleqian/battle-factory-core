@@ -940,7 +940,7 @@ Every option form the doc gives as "For the day job" that was added or changed o
 | rpa9 / bfx1 `0:0:run-b` | 2179918, 2179919 | off | 2 of 2 MATCH |
 | rpa9 `0:0:run-yes` with `REPLAY_LOBBY=1` | 2179920, 2179921 | off | 2 of 2 MATCH (forfeit, Lobby row) |
 | bfx1 `0:1:bag` with `ROM_REPLAY_ACTION_FIRST_DELAY=2` | 2179201 (the doc's seed) | off | MATCH |
-| rpa10 / rpa10b `REPLAY_DRAFT_REFUSE=2:stage` + `REPLAY_ROUNDS=2` (power-v1 never, c0 / c7) | 2179922, 2179923, 2179940, 2179941; 2179922 | off; on | 4 matchExceptKnown: 2179922 off and on and 2179940 applied with `rom-cpu-lag-frame-refuse` (nextInput 20 and draws equal); 2179923 (c7, then c3) and 2179941 "not applied" (no slot to stage a pair in, as rpa10's table); no plain DIFFER |
+| rpa10 / rpa10b `REPLAY_DRAFT_REFUSE=2:stage` + `REPLAY_ROUNDS=2` (power-v1 never, c0 / c7) | 2179922, 2179923, 2179940, 2179941; 2179922 | off; on | 6 runs, 6 matchExceptKnown: 2179922 off and on and 2179940 applied with `rom-cpu-lag-frame-refuse` (nextInput 20 and draws equal); 2179923 (c7, then c3) and 2179941 "not applied" (no slot to stage a pair in, as rpa10's table); no plain DIFFER |
 | rpa11 / pty1 `party-b` | 2179924, 2179925 | off | 2 of 2 MATCH |
 | `party-cancel` | 2179926, 2179927 | off | 2 of 2 MATCH |
 | `party-wander` | 2179928, 2179929 | off | 2 of 2 MATCH |
@@ -953,4 +953,4 @@ Every option form the doc gives as "For the day job" that was added or changed o
 
 **Party `sub-b` / `summary` are not `matchExceptKnown`** (no compare class exists for (d); pty1 accepted them "with the `lag/` proof", a manual acceptance): every night they will read DIFFER, `triageRoundHunt.sh` on a scratch copy re-drives all 5 to the same rows (`needs-worker`; the fifth `tool-error` is my scratch `rerun.txt` holding one seed twice, off and on: the triage keys re-drive lines by seed, the day job's seeds are unique). If the day job should read them as a match, add a `knownDifference` class for exactly the (d) rows (A on a party Pokemon / B out of its window, ROM 3 against 2, nothing else) with a test; not done here (the brief was validation).
 
-Gates: `python3 tools/test_rom_decision_driver.py` 61 OK; `tools/test/vt.sh` on the round-replay tests (rwr2, rpa1 menu, rpa3 x3, rpa5, rpa8, rpa9, rpa10, rpa11, rpa12, rsd1, bfx1, pty1, oracleTooling, dmx1): 16 files, 159 tests pass; `npm run typecheck` 0.
+Tested code: `68eaaa965b` (tree `92466becd2`) for every run except the GO ON variant re-runs, which ran on the fix commit `b59a305de3`; Gates: `python3 tools/test_rom_decision_driver.py` 61 OK; `tools/test/vt.sh` on the round-replay tests (rwr2, rpa1 menu, rpa3 x3, rpa5, rpa8, rpa9, rpa10, rpa11, rpa12, rsd1, bfx1, pty1, oracleTooling, dmx1): 16 files, 159 tests pass; `npm run typecheck` 0.
