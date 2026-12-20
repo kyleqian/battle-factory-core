@@ -13,15 +13,15 @@ defects are all authorized in the finish-up mission (`docs/factory-finish-scope.
 gameplay / RNG when proved against source; use main-lane ownership and gameplay gates. Historical presentation-only
 exclusions are superseded. Unrelated expansions stay parked.
 
-## #247 — Rented balls on the rental screen are drawn 1-2 frames after the ROM (rpa8b, 2026-12-20; a timing residual)
+## #247 — Rented-ball display on the rental screen: the remainder after bal1 (rpa8b / bal1, 2026-12-20; a timing residual)
 
-- **Symptom:** on pixels (ROM framebuffer per advance vs the engine's `render()` on the ROM's press schedule; 8 views, `.integration/evidence/rpa8b/`),
-  each rented ball's tile change is drawn 1-2 advances late (slot 0: a constant 2, ROM tile 16 at advance 36, engine at 38), and the first rented ball
-  shows red tile 0 at advance 34 where the ROM is still grey (34-35). About 175 px per ball; the ball rolls' `Random()` draws match (logic timing is right).
-- **Consequence for the round replay:** the `ball-display-lag` class (rpa8) and rpa10b's ball window were checked against sprite structs and accept
-  visible differences (k = 2, 3 and the 1-advance lead always differ on pixels; k = 1 differs on 121 / 218 pairs). They stay display-only classes.
-- **Next:** the fix is in `src/engine/ballAnim.ts`'s display timing (ISSUES #7 / #9 lineage), pixel-proven on these 8 views + `rent-3picks` /
-  `rent-slot1` (157 / 190 and 125 / 139 today, unchanged); roadmap item 6 (timing residual).
+- **Fixed by bal1 (`docs/bal1-rented-ball-display.md`):** on round >= 2 drafts the screen shows the post-advance struct tile on light passes, the previous
+  one on heavy passes (mon pic opening / open, 3 rents confirmed), a successful-roll cycle one tick later, and the first rent grey for 2 advances.
+  Ball pairs differing on pixels over 8 ROM views 318 -> 62; `rent-3picks` 157 -> 160 / 190, `rent-slot1` 125 -> 126 / 139.
+- **Open:** (1) the rule is gated on `DraftScreenState.chainedDraft`: the round-1 oracle traces sit one light-phase frame differently from the round >= 2
+  ROM views and the cause is unproven (applying the rule to round 1 drops `rent-3picks` to 138); (2) 2179453 slot 0 (21 pairs): a ROM CPU slip leaves
+  the engine's ball one advance ahead (logic timing, not moved: it would move draws). The other remaining pairs are other drawings over the ball box
+  (reveal flash, chosen-mon pic) with equal tiles. Compare classes narrowed: `ball-display-lag` trail <= 1, the refuse class's ball window trail / lead 2.
 
 ## #244 — Opponent / rental personalities, the Factory Head's party and the transition follow CPU time on the ROM (rpa3d / rpa3e, 2026-12-19)
 
