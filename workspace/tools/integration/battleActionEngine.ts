@@ -5,7 +5,7 @@
 import { BAG_MESSAGE_RETURN_AT, FORFEIT_BOX_AT, FORFEIT_CLOSING_RETURN_AT } from "../../src/engine/battleCommandPresentation.ts";
 import { lcgDistance } from "./gapReplay.ts";
 import { PARTY_PLANS, PARTY_CANCEL_SLOT, isPartyAction, type ActionPress, type ActionRecord, type BattleAction, type PartyAction, type PartyScreen } from "./actionReplay.ts";
-import { PARTY_SELECT_OPEN_INPUT_FRAMES } from "../../src/engine/battlePartySelect.ts";
+import { PARTY_SELECT_CANCEL_CLOSE_TOTAL_FRAMES, PARTY_SELECT_OPEN_INPUT_FRAMES } from "../../src/engine/battlePartySelect.ts";
 import { advanceSummaryScreen } from "../../src/engine/summaryScreen.ts";
 
 export const ACTION_CURSOR: Record<BattleAction, number> = { bag: 1, "run-no": 3, "run-b": 3, "run-yes": 3, "party-b": 2, "party-cancel": 2, "party-wander": 2, "party-sub-b": 2, "party-summary": 2 };
@@ -43,6 +43,8 @@ export function observeParty(p: any, party: any): { s: "action" | PartyScreen | 
     const o = observeAction(p);
     return o.s === "action" ? { s: "action", cursor: o.cursor } : { s: "other", cursor: 0 };
   }
+  // pty1 (b): the tick that restores the action menu after the party menu's B / CANCEL already takes its key.
+  if (party.outcome?.kind === "cancel" && party.closeElapsed !== null && party.closeElapsed + 1 >= PARTY_SELECT_CANCEL_CLOSE_TOTAL_FRAMES) return { s: "action", cursor: p?.actionCursor ?? 0 };
   if (party.outcome !== null) return { s: "other", cursor: 0 };
   if (party.summary !== null) {
     const st = advanceSummaryScreen(party.summary);

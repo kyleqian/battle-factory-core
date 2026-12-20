@@ -87,6 +87,10 @@ describe("rpa11 the engine side", () => {
     expect(observeParty(null, party({ openElapsed: PARTY_SELECT_OPEN_INPUT_FRAMES - 1 })).s).toBe("other");
     expect(observeParty(null, party({ message: "x" })).s).toBe("other");
     expect(observeParty(null, party({ outcome: "done" })).s).toBe("other");
+    // pty1 (b): the closing menu reads "action" from the tick that restores the action menu (closeElapsed 77 -> the 78th tick)
+    const closing = (closeElapsed: number) => observeParty({ lifecycle: { phase: "party-handoff", phaseElapsed: 0 }, actionCursor: 2 }, party({ outcome: { kind: "cancel" }, closeElapsed }));
+    expect(closing(76).s).toBe("other");
+    expect(closing(77)).toEqual({ s: "action", cursor: 2 });
   });
   it("without a selector it reads the action menu", () => {
     expect(observeParty({ lifecycle: { phase: "action-menu", phaseElapsed: 0 }, actionCursor: 2 }, null)).toEqual({ s: "action", cursor: 2 });
