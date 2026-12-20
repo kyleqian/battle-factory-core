@@ -13,6 +13,17 @@ defects are all authorized in the finish-up mission (`docs/factory-finish-scope.
 gameplay / RNG when proved against source; use main-lane ownership and gameplay gates. Historical presentation-only
 exclusions are superseded. Unrelated expansions stay parked.
 
+## #246 — The oracle's save uses the L=A button mode; the engine ignores L (rpa8, 2026-12-20)
+
+- **Symptom:** on the ROM, L on the rental screen opens the rental menu: the canonical save has `optionsButtonMode` = 2 (`OPTIONS_BUTTON_MODE_L_EQUALS_A`), and
+  `ReadKeys` (`main.c:281`) turns L into A in that mode, on every screen (draft, swap, battle menus, text). The engine has no button mode and treats L as nothing
+  (`src/engine/core.ts` key handling), which is right only for the NORMAL mode. The app maps Q to L, so a site player pressing Q gets no action where the cartridge
+  with this save would press A.
+- **Evidence:** 4 ROM views read the mode as 2 (`.integration/evidence/rpa8/`, docs/parity-mac/round-replay.md, the menu-variants section); L itself was only
+  driven in a smoke run (the driver skips L).
+- **Next:** confirm the mode at the canonical anchor (`bin/oracle symbols gSaveBlock2Ptr`, the options byte) and on the Scene ON profile, then either model
+  L = A in `readKeys` for this save (an input change: one rule for every screen, ROM-driven proof per screen) or record why the site keeps NORMAL.
+
 ## #244 — Opponent / rental personalities, the Factory Head's party and the transition follow CPU time on the ROM (rpa3d / rpa3e, 2026-12-19)
 
 - **Symptom:** for the same presses, the site's opponent personalities (ability slot of two-ability species, gender, shininess), the Factory Head's
