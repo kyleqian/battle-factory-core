@@ -172,6 +172,51 @@ class DriverTest(unittest.TestCase):
         self.assertFalse([n for n in notes if n[0] in ("press-without-effect", "anchor-left-early")])
 
 
+class HeldDpadTest(unittest.TestCase):
+    """fcs14 / btn1: a D-pad direction held in the engine's move menu (more than 59 ticks backs out like B) is replayed as the same hold."""
+
+    def eng(self, hold, leaves):
+        # move menu from frame 10, DOWN held from 14 for `hold` frames (the cursor moves at 15); with `leaves` the menu closes on the last tick
+        end = 14 + hold
+        menus = [[0, None, None], [10, "battle.fight", "0"], [15, "battle.fight", "2"]] + ([[end, "battle.action", "0"]] if leaves else [])
+        return engine(end + 40, menus, [[14, "DOWN"], [end, ""]])
+
+    def test_plan_makes_one_hold_effect_with_the_close_behind_it(self):
+        e = fc.Plan(self.eng(60, True)).anchors[0]["effects"]
+        self.assertEqual([(x["offset"], x["buttons"], x["frames"], x["leaves"]) for x in e], [(4, "DOWN", 60, False)])
+        self.assertEqual(e[0]["then"]["leaves"], True)
+        short = fc.Plan(self.eng(40, False)).anchors[0]["effects"]
+        self.assertEqual([(x["buttons"], x["frames"], "then" in x) for x in short], [("DOWN", 40, False)])
+
+    def test_a_tap_and_other_menus_stay_3_frame_taps(self):
+        e = fc.Plan(engine(40, [[0, None, None], [10, "battle.fight", "0"], [15, "battle.fight", "2"], [30, None, None]], [[14, "DOWN"], [16, ""], [29, "A"], [31, ""]])).anchors[0]["effects"]
+        self.assertEqual([("frames" in x) for x in e], [False, False])
+        e = fc.Plan(engine(100, [[0, None, None], [10, "battle.action", "0"], [15, "battle.action", "2"]], [[14, "DOWN"], [74, ""]])).anchors[0]["effects"]
+        self.assertEqual([("frames" in x) for x in e], [False])  # (only the move menu)
+
+    def drive(self, eng, leave_at):
+        notes = []
+        d = fc.Driver(fc.Plan(eng), lambda what, **kw: notes.append((what, kw)))
+        presses, ticks, cursor = [], 0, "0"
+        for f in range(200):
+            menu = ("battle.fight", cursor) if 10 <= f and (leave_at is None or ticks <= leave_at) else None
+            b = d.step(f, menu, None)
+            if b is None:
+                break
+            presses.append(b)
+            if menu is not None and b == ["DOWN"]:
+                cursor, ticks = "2", ticks + 1
+        return presses, notes
+
+    def test_driver_holds_it_and_notes_a_rom_that_does_not_close(self):
+        presses, notes = self.drive(self.eng(60, True), 59)
+        self.assertEqual(sum(1 for p in presses if p == ["DOWN"]), 60)
+        self.assertFalse([n for n in notes if n[0] in ("hold-did-not-leave", "hold-no-effect", "anchor-left-early")])
+        presses, notes = self.drive(self.eng(60, True), None)  # the ROM menu stays open
+        self.assertEqual(sum(1 for p in presses if p == ["DOWN"]), 60)  # held once, not retried
+        self.assertEqual([n[0] for n in notes if n[0].startswith("hold-")], ["hold-did-not-leave"])
+
+
 class SummaryPeekTest(unittest.TestCase):
     """fcs1 finding 3 (t8312): the ROM's draft summary is a menu from its fade-in, the engine's only once the page switch is over; the DOWN the
     engine accepted in between (menu sound on its frame) was dropped, so the ROM cursor stayed. B at 100 there was ignored by the input lock."""

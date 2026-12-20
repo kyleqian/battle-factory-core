@@ -71,6 +71,11 @@ def m4a_restarted(pre, post, players, info_size=0x40, track_size=0x50):
     return False
 
 
+# fcs14: a D-pad direction the engine's move menu was held on for more than HOLD_MIN frames is replayed as the same hold (btn1: more than
+# 59 ticks backs out like B), not as a 3-frame tap; HOLD_MAX caps a hold. Only the move menu ("battle.fight") and only a single direction.
+HOLD_KINDS, HOLD_BUTTONS, HOLD_MIN, HOLD_MAX = {"battle.fight"}, {"UP", "DOWN", "LEFT", "RIGHT"}, 8, 150
+
+
 def new_buttons(before, now):
     """The buttons that start being pressed at `now` (the game reads JOY_NEW): a chord like LEFT+DOWN after LEFT is a DOWN press."""
     b = set(before.split("+")) if before else set()
@@ -136,7 +141,17 @@ class Plan:
                     onset = back
                     while onset > start and held[onset - 1] == b:
                         onset -= 1
-                    effects.append({"offset": onset - start, "engineFrame": x, "buttons": new_buttons(held[onset - 1], b), "from": sig[x - 1], "to": [kind[x], sig[x]], "leaves": kind[x] != k})
+                    eff = {"offset": onset - start, "engineFrame": x, "buttons": new_buttons(held[onset - 1], b), "from": sig[x - 1], "to": [kind[x], sig[x]], "leaves": kind[x] != k}
+                    run = 1
+                    while onset + run <= n and held[onset + run] == b:
+                        run += 1
+                    if k in HOLD_KINDS and b in HOLD_BUTTONS and run > HOLD_MIN:
+                        eff["frames"] = min(run, HOLD_MAX)
+                        prev = effects[-1] if effects else None
+                        if prev is not None and prev.get("frames") and prev["offset"] == eff["offset"] and prev["buttons"] == eff["buttons"]:
+                            prev["then"] = {"to": eff["to"], "leaves": eff["leaves"], "engineFrame": x}  # the same hold's later effect (the B-close at tick 60)
+                            continue
+                    effects.append(eff)
                 elif x <= end and x in sound_frames and set(held[x].split("+")) - set(held[x - 1].split("+")) - {""}:
                     effects.append({"offset": x - start, "engineFrame": x, "buttons": new_buttons(held[x - 1], held[x]), "from": sig[x], "to": [kind[x], sig[x]], "leaves": False, "still": True})
             # a press whose effect shows a frame or more after its sound is that effect, not a sound-only press as well
@@ -197,7 +212,7 @@ class Driver:
         if kind != prev_kind:
             if self.bound is not None:
                 left = self.bound["anchor"]["effects"][self.bound["i"]:]
-                if left and not (len(left) == 1 and left[0]["leaves"] and self.bound.get("pressed") is not None):
+                if left and not (len(left) == 1 and (left[0]["leaves"] or (left[0].get("then") or {}).get("leaves")) and self.bound.get("pressed") is not None):
                     self.note("anchor-left-early", anchor=self.bound["index"], kind=self.bound["anchor"]["kind"], unplayed=len(left))
                 self.bound = None
                 self.gap_start, self.gap_index, self.free_i = f, self.ai, 0
@@ -273,6 +288,14 @@ class Driver:
             if (menu[0], menu[1]) != (a["kind"], b["sigBefore"]):
                 if a["kind"] in SIG_CHECKED and menu[0] == a["kind"] and e["to"][0] == a["kind"] and menu[1] != rom_sig(a["kind"], e["to"][1]):
                     self.note("cursor-differs-after-press", anchor=b["index"], kind=a["kind"], rom=menu[1], engine=e["to"][1])
+                if e.get("frames") and menu[0] == a["kind"] and (e["leaves"] or (e.get("then") or {}).get("leaves")):
+                    self.note("hold-did-not-leave", anchor=b["index"], kind=a["kind"], buttons=e["buttons"], frames=e["frames"], engineFrame=e["engineFrame"])
+                b["i"] += 1
+                b["pressed"], b["tries"] = None, 0
+                return []
+            if e.get("frames") and f - b["pressed"] >= e["frames"] + 2:
+                # a replayed hold (fcs14) shows nothing on the ROM: not pressed again (a retry would hold it again), the engine's effect is the finding
+                self.note("hold-no-effect", anchor=b["index"], kind=a["kind"], buttons=e["buttons"], frames=e["frames"], engineFrame=e["engineFrame"], leaves=e["leaves"] or bool((e.get("then") or {}).get("leaves")))
                 b["i"] += 1
                 b["pressed"], b["tries"] = None, 0
                 return []
@@ -310,10 +333,11 @@ class Driver:
             return self.hold[0]
         b["sigBefore"] = menu[1]
         b["pressed"] = f
+        frames = e["frames"] - 1 if e.get("frames") else self.TAP  # (the press frame itself is one more: press() returns on it)
         b["tries"] += 1
         if e["leaves"] and a["kind"] == "field.multichoice" and b["tries"] == 1:
             self.just_answered = "field.multichoice"
-        self.press(e["buttons"], self.TAP, f, src=a["start"] + e["offset"])
+        self.press(e["buttons"], frames, f, src=a["start"] + e["offset"])
         return self.hold[0]
 
     def free_step(self, f):
