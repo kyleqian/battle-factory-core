@@ -58,6 +58,7 @@ TEXT_STRAY_KEYS = ("SELECT", "LEFT", "B")
 TEXT_STRAY_SPACING = 2  # frames from one stray press to the next (one released frame between)
 PROBE_READ_FRAMES = 3  # frames after a sweep key the action menu's cursor is read (the game reads a key one frame after it is set; the cursor shows 2 frames after the press)
 TEXT_HOLD_STALL_FRAMES = 120  # a held A that moved nothing for this long is released for one frame (a message that waits for a new A edge), recorded as a stall
+TEXT_PAGE_SCREEN_LAG = 1  # rpa12b: a page is the frame its first glyph is on screen: the printer goes active in the main-loop pass, the glyph tiles reach VRAM in the next VBlank (DMA3), so one frame after the RAM edge
 PROBE_HOLD = bool(os.environ.get("ROM_REPLAY_PROBE_HOLD"))
 TEXT_TRACE = os.environ.get("ROM_REPLAY_TEXT_TRACE") == "1"  # diagnostics: per frame of a text visit [frame from the A, printer active, state, currentChar, sped up, controller func, buttons held by the game]
 PRINTER_ACTIVE_OFFSET, PRINTER_STATE_OFFSET, PRINTER_WAIT_STATE = 0x1B, 0x1C, 1  # struct TextPrinter (include/text.h): `active`, `state`; RENDER_STATE_WAIT
@@ -110,7 +111,7 @@ def pick_funcs(nm, text_range):
             funcs[name] = inside[0]
         else:
             raise SystemExit(f"romDecisionDriver: cannot resolve {name}: {[hex(a) for a in addrs]} (player range {hex(lo)}-{hex(hi)})")
-    for name in (*END_FUNC_NAMES, FORFEIT_END_FUNC_NAME, YESNO_FUNC_NAME, SELECTION_FUNC_NAME, PARTY_CLOSE_TASK_NAME, MOVE_SWITCHING_FUNC_NAME, "sTextPrinters"):  # optional: without them the drive stops at the outcome / cannot tell a refused decision, as before
+    for name in (*END_FUNC_NAMES, FORFEIT_END_FUNC_NAME, YESNO_FUNC_NAME, SELECTION_FUNC_NAME, PARTY_CLOSE_TASK_NAME, MOVE_SWITCHING_FUNC_NAME, "sTextPrinters", "sDma3Requests", "sDma3RequestCursor"):  # optional: without them the drive stops at the outcome / cannot tell a refused decision, as before
         addrs = nm.get(name, [])
         if len(addrs) == 1:
             funcs[name] = addrs[0]
@@ -309,6 +310,8 @@ class RomDriver:
                 return out
         if self.hold:
             self.hold = False
+            if self.act is not None and self.act["action"] == MOVE_B_ACTION:
+                self.move_trace(self.act, obs)
             if PARTY_TRACE and self.act is not None and self.act["action"] in PARTY_ACTIONS and PARTY_TRACE_FROM <= self.frame - self.act["first"] <= PARTY_TRACE_TO:
                 self.party_trace.append([self.frame - self.act["first"], int(obs["fade"]), obs["cb2"], obs["func"] & ~1, obs["slotId"], obs["subCursor"], obs["partyTasks"], obs["sumPage"], obs["sumMon"], "hold", None, None, obs.get("keys"), obs.get("krc"), None])
             return []
@@ -425,9 +428,13 @@ class RomDriver:
     def finish_action(self, act, want, obs, final):
         self.close_press(act, obs, final)
         rec = {"index": self.index, "turn": want.get("turn"), "action": act["action"], "firstFrame": act["first"], "presses": act["presses"], "end": "forfeit" if final else "return"}
+        if act.get("mtrace"):
+            rec["mtrace"] = act["mtrace"]
         if act.get("openProbed") is not None:
             rec["openProbe"] = {"n": want["openProbe"][0], "step": want["openProbe"][1], "frame": act["openProbed"], "accepted": act.get("openAccepted", False)}
-        if act.get("probed") is not None:
+        if act.get("moveProbeAccepted") is not None:
+            rec["probe"] = {"n": want["probe"], "frame": act["probed"] - act["first"], "accepted": act["moveProbeAccepted"]}
+        elif act.get("probed") is not None and act["action"] != MOVE_B_ACTION:
             rec["probe"] = {"n": want["probe"], "frame": act["probed"] - act["first"], "accepted": (obs["actionCursor"] & 1) != (ACTION_CURSOR[act["action"]] & 1)}
         if PARTY_TRACE and self.party_trace:
             rec["partyTrace"] = self.party_trace
@@ -520,9 +527,15 @@ class RomDriver:
         act["step"] = step + 1
         return self.action_press(act, key, "menu", obs["actionCursor"], obs)
 
+    def move_trace(self, act, obs):
+        """rpa12b diagnostics (ROM_REPLAY_TEXT_TRACE=1): per frame of a move-b visit [frame from the A, vblank counter, controller func, DMA3 requests pending, the manager's cursor, held-key word]."""
+        if TEXT_TRACE and "dma" in obs:
+            act.setdefault("mtrace", []).append([self.frame - act["first"], obs.get("vbc"), obs["func"] & ~1, obs["dma"], obs["dmaCursor"], obs.get("keys"), obs.get("pc"), (obs.get("stk") or [])[:6]])
+
     def move_b_action(self, act, obs, state, want):
         """rpa12 move-b: the cursor to FIGHT and A, then B at the first input-ready frame of the move menu; the visit ends when the action menu takes input again (the turn's own decision then
         presses FIGHT and the move). Rows: menu (A), move (B), `after` = screen:cursor of the next input-ready frame."""
+        self.move_trace(act, obs)
         if state == "action":
             act["tag"] = f"action:{obs['actionCursor']}"
             if act["stage"] == "nav":
@@ -537,12 +550,19 @@ class RomDriver:
                 self.finish_action(act, want, obs, False)
                 return None
             return []
+        probe = want.get("probe")
+        # rpa12b press-phase sweep (ROM_REPLAY_ACTION_PROBE=n): one RIGHT exactly n frames after the A on FIGHT, whatever the game shows; accepted when the move cursor has left slot 0 by the time B goes in
+        if probe is not None and act["stage"] == "sent" and act.get("probed") is None and self.frame - act["lastPress"] == probe:
+            act["probed"] = self.frame
+            return self.press("RIGHT")
         if act["stage"] in ("sent", "back"):
             act["left"] = True
         if state == "move" and act["stage"] == "sent":
             act["tag"] = f"move:{obs['moveCursor']}"
-            if self.key_held(obs, "B"):
+            if self.key_held(obs, "B") or (probe is not None and (act.get("probed") is None or self.frame - act["probed"] < 3)):
                 return []
+            if probe is not None:
+                act["moveProbeAccepted"] = obs["moveCursor"] != 0
             act["stage"], act["left"] = "back", False
             return self.action_press(act, "B", "move", obs["moveCursor"], obs)
         return []
@@ -628,12 +648,12 @@ class RomDriver:
             return []
         active, ptr = obs.get("tpActive", 0), obs.get("tpChar", 0)
         if TEXT_TRACE:
-            t["rec"].setdefault("trace", []).append([rel, active, obs.get("tpState"), ptr, obs.get("tpSped"), obs["func"] & ~1, obs.get("keys")])
+            t["rec"].setdefault("trace", []).append([rel, active, obs.get("tpState"), ptr, obs.get("tpSped"), obs["func"] & ~1, obs.get("keys"), obs.get("rng"), obs.get("dma"), obs.get("vramSum")])
         started = bool(active) and (not t["wasActive"] or (t["prev"] is not None and ptr < t["prev"]))
         t["wasActive"], t["prev"] = bool(active), ptr
         if started:
-            t["pages"].append(rel)
-            t["idle"] = 0
+            t["pages"].append(rel + TEXT_PAGE_SCREEN_LAG)
+            t["idle"] = -TEXT_PAGE_SCREEN_LAG
         else:
             t["idle"] += 1
         probe = t["want"].get("probe")

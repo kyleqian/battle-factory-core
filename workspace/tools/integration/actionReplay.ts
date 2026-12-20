@@ -163,6 +163,18 @@ export interface ActionRecord {
   openProbe?: { n: number; step: number; frame: number; accepted: boolean };
 }
 
+/** rpa12b: the move menu's first accepted input after the A on FIGHT is 5 or 6 frames on the ROM (the A's pass renders the move names, a CPU-time lag of 2+ VBlanks; the DMA3 queue it fills then drains a
+ * frame sooner or later; HandleChooseMoveAfterDma3 installs HandleInputChooseMove on the pass after the drain); the engine takes the 6. The 5 run is the class `rom-cpu-lag-frame-move-open`: the A row
+ * 5 against 6 and the B row one frame earlier, every other field equal (the press-phase sweep: a key 5 frames after the A is taken on a 5 run, refused on a 6 run). */
+export const MOVE_OPEN_LAG_CLASS = "rom-cpu-lag-frame-move-open";
+export function moveOpenLagRows(rom: ActionRecord | undefined, engine: ActionRecord | undefined): boolean {
+  if (rom === undefined || engine === undefined || rom.action !== MOVE_B_ACTION || rom.presses.length !== 2 || engine.presses.length !== 2) return false;
+  const [ra, rb] = rom.presses as [ActionPress, ActionPress];
+  const [ea, eb] = engine.presses as [ActionPress, ActionPress];
+  const shifted = (r: ActionPress, e: ActionPress, dFrame: number, dNext: number) => r.frame === e.frame - dFrame && r.toNextInput === (e.toNextInput as number) - dNext;
+  return shifted(ra, ea, 0, 1) && shifted(rb, eb, 1, 0) && JSON.stringify(actionSig({ ...ra, toNextInput: ea.toNextInput })) === JSON.stringify(actionSig(ea)) && JSON.stringify(actionSig({ ...rb, frame: eb.frame })) === JSON.stringify(actionSig(eb));
+}
+
 const actionSig = (p: ActionPress | undefined) => (p === undefined ? null : [p.stage, p.key, p.cursorBefore, p.frame, p.toNextInput, p.draws, ...(p.after === undefined ? [] : [p.after])]);
 /** Rows per planned action of one battle: the ROM driver's presses (romDecisionDriver.py `battle_action`) against the engine's (battleActionEngine.ts): stage, key, cursor, frame from the first
  * action-menu frame, frames to the next input-ready frame (or the menu's return), LCG draws over them; the visit's end (return / forfeit); a forfeit also needs the ROM's outcome 9. The round's
@@ -181,7 +193,8 @@ export function battleActionCompare(entries: readonly BattleActionEntry[], rom: 
     const sideMatch = JSON.stringify(sideSig(r)) === JSON.stringify(sideSig(e));
     const endOk = r !== undefined && e !== undefined && r.end === e.end && (r.end === "forfeit") === (romOutcome === 9);
     const diffRows = rows.filter((row) => row.match !== true);
-    return { turn: entry.turn, action: entry.action, applied: true, match: endOk && sideMatch && diffRows.length === 0, ...(r?.pages === undefined && e?.pages === undefined ? {} : { pages: { rom: r?.pages ?? null, engine: e?.pages ?? null, menuReady: { rom: r?.menuReady ?? null, engine: e?.menuReady ?? null }, stalls: { rom: r?.stalls ?? null, engine: e?.stalls ?? null }, match: sideMatch } }), romEnd: r?.end ?? null, engineEnd: e?.end ?? null, ...(r?.end === "forfeit" ? { romOutcome } : {}),
+    const knownLag = diffRows.length === 2 && moveOpenLagRows(r, e);
+    return { turn: entry.turn, action: entry.action, applied: true, match: endOk && sideMatch && (diffRows.length === 0 || knownLag), ...(knownLag ? { known: MOVE_OPEN_LAG_CLASS } : {}), ...(r?.pages === undefined && e?.pages === undefined ? {} : { pages: { rom: r?.pages ?? null, engine: e?.pages ?? null, menuReady: { rom: r?.menuReady ?? null, engine: e?.menuReady ?? null }, stalls: { rom: r?.stalls ?? null, engine: e?.stalls ?? null }, match: sideMatch } }), romEnd: r?.end ?? null, engineEnd: e?.end ?? null, ...(r?.end === "forfeit" ? { romOutcome } : {}),
       firstDiff: diffRows[0]?.i ?? null, rows };
   });
   return { match: actions.every((a) => a.match === true), applied: actions.filter((a) => a.applied).length, actions };

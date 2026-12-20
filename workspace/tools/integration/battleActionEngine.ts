@@ -227,8 +227,11 @@ function playMenuVisit(action: MenuAction, turn: number, io: ActionIO): ActionRe
 }
 
 /** rpa12 move-b: FIGHT, B at the first input-ready tick of the fight menu; over when the action menu takes input again (romDecisionDriver.py `move_b_action`). */
-function playMoveB(turn: number, io: ActionIO): ActionRecord {
+function playMoveB(turn: number, io: ActionIO, probe?: number): ActionRecord {
   const action: BattleAction = MOVE_B_ACTION;
+  let lastPress = 0;
+  let probed: number | null = null;
+  let accepted: boolean | null = null;
   const presses: ActionPress[] = [];
   const first = io.frame();
   let stage: "nav" | "sent" | "back" = "nav";
@@ -244,17 +247,25 @@ function playMoveB(turn: number, io: ActionIO): ActionRecord {
   const press = (key: string, stg: ActionPress["stage"], cursor: number) => {
     closePress();
     pending = { stage: stg, key, frame: io.frame() - first, cursorBefore: cursor, rng: io.rng() >>> 0 };
+    lastPress = io.frame();
     io.step([key]);
     hold = true;
   };
+  const rec = (end: ActionRecord["end"]): ActionRecord => ({ turn, action, presses, end, ...(accepted === null ? {} : { probe: { n: probe!, frame: probed! - first, accepted } }) });
   for (;;) {
-    if (io.ended()) return { turn, action, presses, end: "stuck" };
+    if (io.ended()) return rec("stuck");
     if (hold) {
       hold = false;
       io.step([]);
       continue;
     }
-    if (io.frame() - first > ACTION_CAP) return { turn, action, presses, end: "stuck" };
+    if (io.frame() - first > ACTION_CAP) return rec("stuck");
+    if (probe !== undefined && stage === "sent" && probed === null && io.frame() - lastPress === probe) {
+      probed = io.frame();
+      io.step(["RIGHT"]);
+      hold = true;
+      continue;
+    }
     const o = observeAction(io.command());
     if (o.s === "action") {
       tag = `action:${o.cursor}`;
@@ -268,7 +279,7 @@ function playMoveB(turn: number, io: ActionIO): ActionRecord {
       }
       if (stage === "back" && left) {
         closePress();
-        return { turn, action, presses, end: "return" };
+        return rec("return");
       }
       io.step([]);
       continue;
@@ -277,6 +288,11 @@ function playMoveB(turn: number, io: ActionIO): ActionRecord {
     const m = observeMove(io.command());
     if (m.s === "move" && stage === "sent") {
       tag = `move:${m.cursor}`;
+      if (probe !== undefined && (probed === null || io.frame() - probed < PROBE_READ_FRAMES)) {
+        io.step([]);
+        continue;
+      }
+      if (probe !== undefined) accepted = m.cursor !== 0;
       stage = "back";
       left = false;
       press("B", "move", m.cursor);
@@ -339,7 +355,7 @@ export function playTextTurn(mode: TextAction, io: ActionIO, rec: ActionRecord, 
     }
     if (process.env.ROM_REPLAY_TEXT_TRACE === "1") {
       const cp: any = io.command();
-      (rec as any).trace = [...((rec as any).trace ?? []), [rel, cp?.lifecycle.phase ?? null, cp?.lifecycle.phaseElapsed ?? null, io.messageKey!(), (io as any).resPhase?.() ?? null]];
+      (rec as any).trace = [...((rec as any).trace ?? []), [rel, cp?.lifecycle.phase ?? null, cp?.lifecycle.phaseElapsed ?? null, io.messageKey!(), (io as any).resPhase?.() ?? null, io.rng() >>> 0]];
     }
     const key = io.messageKey!();
     if (key !== "" && key !== prevKey) {
@@ -372,7 +388,7 @@ export function playTextTurn(mode: TextAction, io: ActionIO, rec: ActionRecord, 
 export function playBattleAction(action: BattleAction, turn: number, io: ActionIO, probe?: number, firstDelay = 0, openProbe?: readonly [number, number]): ActionRecord {
   if (isPartyAction(action)) return playPartyAction(action, turn, io, probe, openProbe);
   if (isMenuAction(action)) return playMenuVisit(action, turn, io);
-  if (action === MOVE_B_ACTION) return playMoveB(turn, io);
+  if (action === MOVE_B_ACTION) return playMoveB(turn, io, probe);
   const presses: ActionPress[] = [];
   const first = io.frame();
   const target = ACTION_CURSOR[action];
