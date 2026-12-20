@@ -706,6 +706,53 @@ did not MATCH:
 - The classification helpers are pure (`tools/replay-hunt/triageRoundHunt.py`); `tests/triageRoundHunt.test.ts` pins them on trimmed rows of the 2026-12-03 and
   2026-12-04 hunts. `--reclassify` re-judges the saved re-drive files without driving (after a threshold change). Measured on the box at load about 8: a cap-shaped re-drive takes 1.5-5 minutes, 12 cap rounds + 1 early took 13.5 minutes and 16 cap + 2 early took 20.5 minutes at 3 jobs (`round-hunt-20261204.md`, "Night triage tool").
 
+## The rental screen's same-species refusal (rpa10, `REPLAY_DRAFT_REFUSE=R[:slot][:stage]`)
+
+**Reachable on a real draft: yes, rarely.** `GenerateInitialRentalMons` (`battle_factory.c:565-580`) lets ONE second Pokemon of a species through: the first duplicate sets `currSpecies` (:571-572), a second one breaks the
+loop (:574-575); the held-item loop (:582-593) resets `currSpecies` only when the duplicate's item collides. So a draft may hold one same-species pair (never three), with different items. The screen refuses the second
+pick of the pair: `Select_Task_HandleMenu` A (`battle_factory_screen.c:1604`) -> `Select_OptionRentDeselect` (:1949-1958, `Select_AreSpeciesValid` :2255-2275 fails) -> `SELECT_INVALID_MON` -> `tState =
+STATE_CHOOSE_MONS_INVALID` (:1620-1623); A in that state (:1708-1717) prints the pick message again and returns to the choose state. The engine's exact port is `factoryRentalGeneration.ts:315-400` and the screen's `"invalid"`
+mode. A scan of 2,000 engine drafts (250 per challenge, `.integration/evidence/rpa10/scan.txt`): **55 hold a pair (2.75 %), none a triple** (challenge 0: 0 of 250, 7: 22 of 250). Of 3,902 draft lists in the stored ROM
+drives, 18 hold a pair (all in swap-screen lists; no stored view ever picked one).
+
+**The option.** `REPLAY_DRAFT_REFUSE=R[:slot][:stage]` is a `--draft-menu` view (`R:refuse[:slot][:stage]`, R >= 2, exclusive with `REPLAY_DRAFT_MENU`; ID `-drefuseR[-slot][-stage]`). `romRoundDriver.py`
+`DraftRefuseScript` rents the policy's first pick (a second one when the twin is the policy's second), then moves to the refused slot, A, RENT, waits for `STATE_CHOOSE_MONS_INVALID` (11) in the choose task, presses A, and
+records until the screen takes a cursor key again; every press is one exact advance (>= 8 apart) with `[advance, key, first advance the input state held]`. The engine replays that schedule (`draftActionFrames.ts`,
+`variant: "refuse"`; its `rentals` species now come from the ROM's set ids, which the same-species check reads). Without `stage` it applies only where the real draft holds a usable pair (else "not applied", a match with
+the reason); `:stage` writes a pair into the six set ids before `CB2_InitSelectScreen` state 5 builds the Pokemon (a set of the twin's species over a slot the policy does not pick and that follows the twin: the policy's
+picks and final team stay what the engine's `round` mode drafted). Staging prefers a set the generator could draw (in this challenge's range and with an item no other slot holds; `tier` `generator`), then one in
+range, then any; the tier is in the drive record (`staged`). Compare rows: `ready`, `sent`, `refused` (the choose task read 11), `refusedIdx` / `refusalDelay` (RENT press to the first advance the refusal takes A), `nextInput`, `draws`,
+`selected`, `cursor`, `balls`, `ballTrace` / `ballLag`. Tests: `tests/rpa10DraftRefuseReplay.test.ts` (5 tests). Diagnostics (off by default): `refTrace` per advance after the RENT press; `RPA10_PROBE=1` replays the RENT press from a saved state after k = 0..5 idle advances.
+
+**ROM table** (`.integration/evidence/rpa10/a1/`, `table.txt`; 8 applied views, seeds 2179400..2179410, Scene off and on, challenges 0..7, R 2 and 3; 3 not applied because no slot fits a staged pair).
+In all 8: the press schedule (`sent`), the picks, the cursor, the draws (20), the advances to the next input (20) and the refusal itself (the choose task reads 11) MATCH.
+
+| seed | scene | ch | R | rents before | tier | refusal delay ROM / engine | other `ready` differences (engine vs ROM) | ball struct |
+|---|---|---|---|---|---|---|---|---|
+| 2179400 | off | 0 | 2 | 1 | generator | 2 / 2 | none | lag class violated at 63 (3 advances) |
+| 2179401 | off | 1 | 2 | 1 | any | **1** / 2 | RIGHT 55 vs 56; dismiss A 112 vs 111 | in class |
+| 2179402 | on | 2 | 2 | 2 | any | **1** / 2 | dismiss A 165 vs 164 | in class |
+| 2179403 | off | 3 | 3 | 1 | generator | 2 / 2 | none | in class |
+| 2179404 | on | 4 | 2 | 1 | generator | 2 / 2 | none | in class |
+| 2179406 | on | 6 | 3 | 1 | range | **1** / 2 | dismiss A 112 vs 111 | in class |
+| 2179407 | off | 7 | 2 | 2 | any | **1** / 2 | RIGHT 116 vs 117; dismiss A 165 vs 164 | in class |
+| 2179410 | on | 3 | 2 | 1 | generator | **1** / 2 | dismiss A 112 vs 111 | lag class violated (3 advances) |
+
+(400, 403 and 404 ran with the first staging code, which took the first set with a free item: `generator` tier by construction.)
+
+**Finding (stop rule): the ROM reads the refusal one advance earlier than the engine in 5 of 8 views; the engine's 2 is the only value it has.** In the ROM the choose task is at 11 one advance after the RENT press
+(delay 1) in five views and two advances after it (delay 2) in three; `generator`-tier 2179410 is delay 1, so the staged item is not the cause. The probe (`RPA10_PROBE=1`, same drafts, RENT press replayed from a saved
+state after k idle advances): **2179400 gives 2, 1, 1, 2, 2, 2 for k = 0..5; 2179401 gives 1 for every k**. So the delay is a property of where the press lands against the main loop, not of the refusal and not
+constant. The cause is the frame structure, not the refusal's code: `AgbMain` reads the keys at the top of its loop (`main.c:133`) and waits for VBlank at the bottom (:167); `CB2_SelectScreen` runs `AnimateSprites`,
+`BuildOamBuffer`, `RunTextPrinters`, `UpdatePaletteFade` and THEN `RunTasks` (`battle_factory_screen.c:1092-1099`), and the A branch that sets state 11 is inside that `RunTasks` (:1596-1623). Whether the task runs before or after
+the emulator's frame boundary is the iteration's CPU cost against the frame: the same family as rsd2 / rpa6b / hnt20b (`rom-cpu-lag-frame*`: the engine has no CPU-cycle model; those classes were accepted on a press-phase sweep like the
+one here). A real player meets it with any real same-species pair (2.75 % of drafts) on A at RENT; the screen is the same either way and `nextInput` / `draws` match, only the first advance that the dismiss A is
+taken moves by one. The rows `ready` (RIGHT 55 / 56, 116 / 117 in 2179401 and 2179407) show the same one-advance slip on a plain cursor move before the refusal; those do not change `sent`.
+
+**Not done, by the stop rule.** No `knownDifference` class was added for it: that is a supervisor decision (the precedent classes name an exact shape: refusal delay ROM 1 against engine 2, every other row equal, evidence = the probe).
+Two views (2179400, 2179410) also leave the `ball-display-lag` window by one advance (engine 3 behind the ROM's sprite struct once, e.g. 2179400 tile 32 at 61 against engine 32 at 64 after the RIGHT presses at 53 / 61): **Part B
+(the pixel proof of the class, rpa8's open item) was NOT run**; those two views are the first ones it should check. `REPLAY_DRAFT_REFUSE` stays an opt-in view with no "For the day job" line (not green).
+
 ## Not covered (yet)
 
 - The swap screen's actions (rpa4, rpa7): see the sections' "Not covered" (the trainer's list's return after NO, pixels of other tasks stalled on a lag frame; SUMMARY on the trainer's list is unreachable).
@@ -716,7 +763,7 @@ did not MATCH:
 - The look and timing of Noland's lines on the site (box by box, frames): the replay compares which lines play, not how they are drawn.
 - Return battles past 63 (84, 105, ...): the lab stages challenges 0..7; battle 63 is reached as the second round of a run from challenge 7.
 - On the screens: the summary screen from the rental screen is `REPLAY_DRAFT_SUMMARY` (round 2 onward only, one candidate, pages and mon presses are `REPLAY_DRAFT_SUMMARY_KEYS` (rpa6; its +-1 mon-change slips are the CPU-time class `rom-cpu-lag-frame-mon`, rpa6b), not more than two views (the way in's 64-against-63 is understood and accepted, and a second view between rents is `REPLAY_DRAFT_SUMMARY2`: rsd2); round 1's draft is the
-  anchor draft the tests cover); a direction held on the rental screen is `REPLAY_DRAFT_HOLD` (rpa1) and the menu variants `close`, `others`, `deselect` (rpa1) and the confirm's NO / B (`decline`) and the no-op keys (`noop`) are `REPLAY_DRAFT_MENU` (rpa8; the summary's other pages are not covered); the rental screen's same-species refusal (the swap screen's is
+  anchor draft the tests cover); a direction held on the rental screen is `REPLAY_DRAFT_HOLD` (rpa1) and the menu variants `close`, `others`, `deselect` (rpa1) and the confirm's NO / B (`decline`) and the no-op keys (`noop`) are `REPLAY_DRAFT_MENU` (rpa8; the summary's other pages are not covered); the rental screen's same-species refusal is `REPLAY_DRAFT_REFUSE` (rpa10; reachable on 2.75 % of real drafts, driven on a staged pair; its refusal delay differs by one advance in 5 of 8 views, see the section; the swap screen's is
   `REPLAY_REFUSE`, only staged: a real trainer never has a Pokemon to refuse). Cancel after YES is covered (policy `cancel`).
 - Open Level (level 100 sets 372..881): the lab and the replay are Level 50 only.
 - The Lobby's look and timing (the site shows none of its screens); its result is compared with `REPLAY_LOBBY=1` (above). The symbol and the other counters are
