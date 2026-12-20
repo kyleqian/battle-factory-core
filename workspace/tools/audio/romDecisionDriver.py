@@ -47,7 +47,10 @@ PARTY_PLANS = {
 }
 PARTY_CANCEL_SLOT = 7  # gPartyMenu.slotId of the CANCEL button
 PARTY_KEY_BITS = {"A": 1, "B": 2, "RIGHT": 0x10, "LEFT": 0x20, "UP": 0x40, "DOWN": 0x80}  # gMain.heldKeysRaw bits (the GBA key register)
-PARTY_TRACE = os.environ.get("ROM_REPLAY_PARTY_TRACE") == "1"
+_PT = os.environ.get("ROM_REPLAY_PARTY_TRACE", "")
+PARTY_TRACE = _PT == "1" or ":" in _PT
+# pty1: ROM_REPLAY_PARTY_TRACE=FROM:TO traces the visit's frames FROM..TO (default 1: the first 140 rows)
+PARTY_TRACE_FROM, PARTY_TRACE_TO = (int(_PT.split(":")[0]), int(_PT.split(":")[1])) if ":" in _PT else (0, 139)
 PARTY_WRONG_SCREEN_FRAMES = 30  # frames another screen than the plan's may take input before the visit is said to be off its plan
 PARTY_NAV_CAP = 8  # cursor presses a "@N" step may take
 PARTY_FUNC_NAMES = ("Task_HandleSelectionMenuInput", "CB2_InitSummaryScreen", "CB2_UpdatePartyMenu")
@@ -282,7 +285,7 @@ class RomDriver:
             raise DriverError(f"no progress for {self.watchdog} frames", self.dump(obs, "watchdog"))
         if self.hold:
             self.hold = False
-            if PARTY_TRACE and self.act is not None and self.act["action"] in PARTY_ACTIONS and len(self.party_trace) < 140:
+            if PARTY_TRACE and self.act is not None and self.act["action"] in PARTY_ACTIONS and PARTY_TRACE_FROM <= self.frame - self.act["first"] <= PARTY_TRACE_TO:
                 self.party_trace.append([self.frame - self.act["first"], int(obs["fade"]), obs["cb2"], obs["func"] & ~1, obs["slotId"], obs["subCursor"], obs["partyTasks"], obs["sumPage"], obs["sumMon"], "hold", None, None, obs.get("keys"), obs.get("krc"), None])
             return []
         want = None if self.done() else self.decisions[self.index]
@@ -420,11 +423,11 @@ class RomDriver:
         if self.frame - act["first"] > ACTION_CAP:
             raise DriverError(f"the {act['action']} action did not finish in {ACTION_CAP} frames", self.dump(obs, "action-stuck"))
         if act["action"] in PARTY_ACTIONS:
-            if PARTY_TRACE and len(self.party_trace) < 140:
+            if PARTY_TRACE and PARTY_TRACE_FROM <= self.frame - act["first"] <= PARTY_TRACE_TO:
                 row = [self.frame - act["first"], int(obs["fade"]), obs["cb2"], obs["func"] & ~1, obs["slotId"], obs["subCursor"], obs["partyTasks"], obs["sumPage"], obs["sumMon"], act["stage"], act.get("step"), act.get("wrong"), obs.get("keys"), obs.get("krc")]
                 self.party_trace.append(row)
             out = self.party_action(act, obs, state, want)
-            if PARTY_TRACE and self.party_trace and len(self.party_trace) <= 140 and self.party_trace[-1][0] == self.frame - act["first"]:
+            if PARTY_TRACE and self.party_trace and self.party_trace[-1][0] == self.frame - act["first"]:
                 self.party_trace[-1].append(out)
             return out
         target = ACTION_CURSOR[act["action"]]
