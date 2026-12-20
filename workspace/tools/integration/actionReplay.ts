@@ -199,6 +199,33 @@ const actionSig = (p: ActionPress | undefined) => (p === undefined ? null : [p.s
 /** Rows per planned action of one battle: the ROM driver's presses (romDecisionDriver.py `battle_action`) against the engine's (battleActionEngine.ts): stage, key, cursor, frame from the first
  * action-menu frame, frames to the next input-ready frame (or the menu's return), LCG draws over them; the visit's end (return / forfeit); a forfeit also needs the ROM's outcome 9. The round's
  * end after a forfeit (lost, the Lobby lines, Battle Points / streak) is the round compare's own `lobby` row (REPLAY_LOBBY=1). */
+export const AI_PASS_BLOCK_CLASS = "rom-ai-pass-input-block";
+const menuCursorAfter = (cursor: number, key: string): number => {
+  const col = key === "RIGHT" ? 1 : key === "LEFT" ? 0 : cursor & 1;
+  const row = key === "DOWN" ? 1 : key === "UP" ? 0 : cursor >> 1;
+  return row * 2 + col;
+};
+/** aic1 (docs/aic1-ai-pass-input-block.md): the action menu of a turn after the first takes no key while the opponent's AI scoring pass runs (one main-loop pass, `ReadKeys` once at its top). A menu visit
+ * at turn >= 1 whose FIRST press is that lost key is this class when: the ROM row 0 drew `Random()` (the AI's, inside the press's window) where the engine's drew none; the ROM's cursor did not move on it;
+ * every later press has the same key, frame, frames to the next input and draws on both sides; and each side's cursors are exactly the 2x2 menu applied to its own keys (the ROM's with the first key dropped). */
+export function aiPassBlockedFirstKey(turn: number | null, rom: readonly ActionPress[], engine: readonly ActionPress[]): boolean {
+  if (turn === null || turn < 1 || rom.length === 0 || rom.length !== engine.length) return false;
+  const [r0, e0] = [rom[0]!, engine[0]!];
+  if (r0.stage !== "menu" || e0.stage !== "menu" || r0.key !== e0.key || r0.frame !== e0.frame || (r0.draws ?? 0) < 1 || (e0.draws ?? 0) !== 0 || r0.cursorBefore !== e0.cursorBefore) return false;
+  if (r0.after !== `action:${r0.cursorBefore}`) return false;
+  let rc = r0.cursorBefore;
+  let ec = menuCursorAfter(e0.cursorBefore, e0.key);
+  if (e0.after !== `action:${ec}`) return false;
+  for (let i = 1; i < rom.length; i += 1) {
+    const [r, e] = [rom[i]!, engine[i]!];
+    if (r.stage !== "menu" || e.stage !== "menu" || r.key !== e.key || r.frame !== e.frame || r.toNextInput !== e.toNextInput || r.draws !== e.draws) return false;
+    if (r.cursorBefore !== rc || e.cursorBefore !== ec) return false;
+    rc = menuCursorAfter(rc, r.key);
+    ec = menuCursorAfter(ec, e.key);
+    if (r.after !== `action:${rc}` || e.after !== `action:${ec}`) return false;
+  }
+  return true;
+}
 export function battleActionCompare(entries: readonly BattleActionEntry[], rom: readonly ActionRecord[], engine: readonly ActionRecord[], romOutcome: number | null): Record<string, unknown> {
   const actions = entries.map((entry) => {
     const r = rom.find((a) => a.turn === entry.turn);
@@ -215,8 +242,9 @@ export function battleActionCompare(entries: readonly BattleActionEntry[], rom: 
     const diffRows = rows.filter((row) => row.match !== true);
     const knownLag = diffRows.length === 2 && moveOpenLagRows(r, e);
     const knownPartyWindow = diffRows.length > 0 && partyWindowLagRows(r, e);
-    const exact = endOk && sideMatch && (diffRows.length === 0 || knownLag);
-    return { turn: entry.turn, action: entry.action, applied: true, match: exact, matchExceptKnown: exact || (endOk && sideMatch && knownPartyWindow), ...(knownLag ? { known: MOVE_OPEN_LAG_CLASS } : knownPartyWindow ? { known: PARTY_WINDOW_LAG_CLASS } : {}), ...(r?.pages === undefined && e?.pages === undefined ? {} : { pages: { rom: r?.pages ?? null, engine: e?.pages ?? null, menuReady: { rom: r?.menuReady ?? null, engine: e?.menuReady ?? null }, stalls: { rom: r?.stalls ?? null, engine: e?.stalls ?? null }, match: sideMatch } }), romEnd: r?.end ?? null, engineEnd: e?.end ?? null, ...(r?.end === "forfeit" ? { romOutcome } : {}),
+    const aiPassBlock = isMenuAction(entry.action) && r !== undefined && e !== undefined && endOk && sideMatch && diffRows.length > 0 && aiPassBlockedFirstKey(entry.turn, r.presses, e.presses);
+    const plain = endOk && sideMatch && (diffRows.length === 0 || knownLag);
+    return { turn: entry.turn, action: entry.action, applied: true, match: plain, ...(knownLag ? { known: MOVE_OPEN_LAG_CLASS } : knownPartyWindow ? { known: PARTY_WINDOW_LAG_CLASS } : {}), ...(aiPassBlock ? { knownDifference: AI_PASS_BLOCK_CLASS } : {}), matchExceptKnown: plain || aiPassBlock || (endOk && sideMatch && knownPartyWindow), ...(r?.pages === undefined && e?.pages === undefined ? {} : { pages: { rom: r?.pages ?? null, engine: e?.pages ?? null, menuReady: { rom: r?.menuReady ?? null, engine: e?.menuReady ?? null }, stalls: { rom: r?.stalls ?? null, engine: e?.stalls ?? null }, match: sideMatch } }), romEnd: r?.end ?? null, engineEnd: e?.end ?? null, ...(r?.end === "forfeit" ? { romOutcome } : {}),
       firstDiff: diffRows[0]?.i ?? null, rows };
   });
   return { match: actions.every((a) => a.match === true), matchExceptKnown: actions.every((a) => a.matchExceptKnown === true), applied: actions.filter((a) => a.applied).length, actions };

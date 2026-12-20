@@ -29,7 +29,7 @@ import { draftMenuCompare, parseDraftMenu, type DraftActionOption, type EngineDr
 import { draftSummaryCompare, parseDraftSummary, parseDraftSummary2, parseDraftSummaryKeys, romHoldFrames, romKeyPresses, type EngineDraftSummaryFrames } from "./draftSummaryReplay.ts";
 import { engineScreens, screenOptionBattle, screenOptionStage, screensCompare, type EngineScreenFrames } from "./swapScreenReplay.ts";
 import { censusDeal, censusRentals } from "./censusRound.ts";
-import { battleActionCompare, battleActionsOf, goonVariantCompare, goonVariantFor, isTextAction, parseBattleActions, parseGoonVariants, type ActionRecord, type TextAction } from "./actionReplay.ts";
+import { AI_PASS_BLOCK_CLASS, battleActionCompare, battleActionsOf, goonVariantCompare, goonVariantFor, isTextAction, parseBattleActions, parseGoonVariants, type ActionRecord, type TextAction } from "./actionReplay.ts";
 import { playBattleAction, playTextTurn } from "./battleActionEngine.ts";
 import { engineGoonVariant } from "./goonVariantEngine.ts";
 import { engineMoveSwitchFacts, moveSwitchCompare, moveSwitchFor, moveSwitchPersistence, parseMoveSwitch, slotAfterSwap, targetPresses, type EngineMoveSwitch } from "./moveSwitchReplay.ts";
@@ -1542,6 +1542,7 @@ async function roundCompareMode(outPath: string | undefined = arg("out"), engine
       ...(draftSummaryRow?.knownDifference ? { knownDraftSummary: draftSummaryRow.knownDifference } : {}),
       ...(draftSummary2Row?.knownDifference ? { knownDraftSummary2: draftSummary2Row.knownDifference } : {}),
       ...(screens?.knownDifference ? { knownScreens: screens.knownDifference } : {}),
+      ...((battleActionRow?.actions as { knownDifference?: string }[] | undefined)?.some((x) => x.knownDifference !== undefined) ? { knownBattleAction: AI_PASS_BLOCK_CLASS } : {}),
       match: turnsMatch && screensMatch && (b.start?.diffs?.length ?? 0) === 0 && (n === 0 || b.between?.selection?.matched === true),
       knownDifference: knownFirstTrainerOrder ? "first-trainer-order" : null,
       matchExceptKnown: turnsMatch && screensMatchExceptKnown && (b.start?.diffs?.length ?? 0) === 0 && (n === 0 || b.between?.selection?.matched === true || knownFirstTrainerOrder),

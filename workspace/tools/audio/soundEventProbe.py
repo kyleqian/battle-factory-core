@@ -219,6 +219,10 @@ def drive_lab(oracle, funcs, decisions, cap=None, lab=None, lcg_distance=None):
                         oracle.read_u32(sym["gBattleControllerExecFlags"]), oracle.read_u32(sym["gBattlerControllerFuncs"] + 4), tuple(live))}
 
     frames, timeline, stop, error = [], [], "outcome", None
+    ai_pass = None
+    if os.environ.get("ROM_AI_PASS_OUT"):  # aic1: per-turn trace of the foe AI scoring pass (tools/audio/aiPassTracer.py); the drive itself is not changed
+        import aiPassTracer
+        ai_pass = aiPassTracer.AiPassTracer(oracle, funcs, REF, os.environ["ROM_AI_PASS_OUT"])
     switch_facts, switch_latest = {}, None  # rpa5: the move-switch facts at "before" / "after", and the latest reading since the swap (the "end")
     wide, reread = [], 0  # one wide state per decision, read on the frame its menu was first seen (parity-mac fourth pass)
     row = hp_row()
@@ -263,11 +267,15 @@ def drive_lab(oracle, funcs, decisions, cap=None, lab=None, lcg_distance=None):
             break
         oracle.advance(buttons)
         frames.append(buttons)
+        if ai_pass is not None:
+            ai_pass.after_frame(buttons, len(frames))
         driver.advanced()
         cur = hp_row()
         if cur != row:
             timeline.append([len(frames), *cur])
             row = cur
+    if ai_pass is not None:
+        ai_pass.write()
     return {"stop": stop, "error": error, "frames": len(frames), "decisionsConsumed": driver.index, "decisionsTotal": len(decisions),
             "segments": romDecisionDriver.rle(frames), "anchors": driver.anchors, "timeline": timeline, "outcome": oracle.read_u8(sym["gBattleOutcome"]),
             "transitions": driver.trace, **move_switch_record(driver, switch_facts, switch_latest), "lastObs": {k: v for k, v in obs.items() if k != "sig"}, **({"actions": driver.action_log} if driver.has_actions else {}),
