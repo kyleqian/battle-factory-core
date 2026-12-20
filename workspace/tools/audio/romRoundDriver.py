@@ -1479,6 +1479,12 @@ def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, dra
         if ds_now is not None and new_round and not stop_at_draft and hasattr(ds_now, "stage"):
             ds_now.stage(cb2)
         draft_step = ds_now.step(live, frames, cb2) if ds_now is not None and new_round and not stop_at_draft else None
+        if os.environ.get("RPA8B_FRAME_DIR") and ds_now is not None and new_round and "startFrame" in getattr(ds_now, "ev", {}) and frames - ds_now.ev["startFrame"] < 1500:
+            # rpa8b (opt-in): the raw RGB888 framebuffer the draft view shows at each advance since its start (idx 0 = the first advance that takes RIGHT), until 8 advances after the view is done
+            ds_now.dump_tail = getattr(ds_now, "dump_tail", 0) + (1 if ds_now.phase == "done" else 0)
+            if ds_now.dump_tail <= 8:
+                d = Path(os.environ["RPA8B_FRAME_DIR"]); d.mkdir(parents=True, exist_ok=True)
+                (d / f"{frames - ds_now.ev['startFrame']:04d}.rgb").write_bytes(rom.o.screen_rgb())
         if goon_rec is not None and not goon_rec["done"]:
             goon_buttons_now, goon_handled = goon_buttons(rom, goon_rec, frames)
         if goon_variant is not None and not goon_variant.done and new_round is False:
