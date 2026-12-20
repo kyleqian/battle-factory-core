@@ -53,7 +53,7 @@ export const romBallTiles = (balls: unknown): [number, number][] | null => Array
 
 export function draftActionCompare(option: DraftActionOption, rom: any, engine: EngineDraftAction | null): Record<string, any> {
   const rows: Record<string, any> = { done: row(true, rom.done === true), variant: row(option.variant, rom.variant) };
-  let lag: { match: boolean } | null = null;
+  let lag: { engine: unknown; rom: unknown; match: boolean } | null = null;
   const romPresses: [number, string, number][] = rom.presses ?? [];
   if (engine !== null) {
     rows.ready = row(engine.ready, romPresses.map((p) => [p[1], p[2]]));
