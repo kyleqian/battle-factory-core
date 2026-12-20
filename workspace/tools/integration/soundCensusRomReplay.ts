@@ -56,7 +56,7 @@ import { battlerMoveSelectionIsForced } from "../../src/engine/factoryBattleScri
 import { createFactoryCorpusPartyMember } from "../../src/engine/factoryCorpusParty.ts";
 import { NO_MOVES_MESSAGE_HOLD_AT, REJECTION_MESSAGE_HOLD_AT } from "../../src/engine/battleCommandPresentation.ts";
 import { PARTY_LIST_INPUT_ELAPSED } from "../../src/engine/partySelect.ts";
-import { PARTY_SELECT_OPEN_TOTAL_FRAMES } from "../../src/engine/battlePartySelect.ts";
+import { PARTY_SELECT_OPEN_INPUT_FRAMES } from "../../src/engine/battlePartySelect.ts";
 import { createPlayer, createScriptPlayer, createSwapPolicy, PLAYER_POLICIES, roundSwapDecision, SWAP_POLICIES, type Player, type PlayerPolicyName, type SwapMon, type SwapPolicyName } from "./romReplayPlayers.ts";
 import { collectSoundTick } from "../../src/audio/soundEvents.ts";
 import { beginScreenSoundTick, runScheduledScreenSounds } from "../../src/engine/screenSounds.ts";
@@ -551,7 +551,7 @@ function play(initial: any, record: boolean, patchRng: number | null = null, pla
         decisions.push(decision);
         actionCursorTo(2);
         pulse("A");
-        until(() => state.battlePartySelect !== null && state.battlePartySelect.openElapsed >= PARTY_SELECT_OPEN_TOTAL_FRAMES);
+        until(() => state.battlePartySelect !== null && state.battlePartySelect.openElapsed >= PARTY_SELECT_OPEN_INPUT_FRAMES);
         const row = state.battlePartySelect?.rows.findIndex((r: any) => r.partyIndex === decision.partyIndex) ?? -1;
         if (row < 0 || !state.battlePartySelect!.rows[row]!.legal) throw new Error(`voluntary switch: party index ${decision.partyIndex} is not a legal row of the engine's party menu`);
         for (let i = 0; i < 5 && !ended && state.battlePartySelect && state.battlePartySelect.cursor !== row; i += 1) pulse("DOWN");

@@ -5,7 +5,7 @@
 import { BAG_MESSAGE_RETURN_AT, FORFEIT_BOX_AT, FORFEIT_CLOSING_RETURN_AT } from "../../src/engine/battleCommandPresentation.ts";
 import { lcgDistance } from "./gapReplay.ts";
 import { PARTY_PLANS, PARTY_CANCEL_SLOT, isPartyAction, type ActionPress, type ActionRecord, type BattleAction, type PartyAction, type PartyScreen } from "./actionReplay.ts";
-import { PARTY_SELECT_OPEN_TOTAL_FRAMES } from "../../src/engine/battlePartySelect.ts";
+import { PARTY_SELECT_OPEN_INPUT_FRAMES } from "../../src/engine/battlePartySelect.ts";
 import { advanceSummaryScreen } from "../../src/engine/summaryScreen.ts";
 
 export const ACTION_CURSOR: Record<BattleAction, number> = { bag: 1, "run-no": 3, "run-b": 3, "run-yes": 3, "party-b": 2, "party-cancel": 2, "party-wander": 2, "party-sub-b": 2, "party-summary": 2 };
@@ -49,7 +49,7 @@ export function observeParty(p: any, party: any): { s: "action" | PartyScreen | 
     if (st.transition || st.pageTransition || st.monTransition || !st.isOpen || st.moveSelect || st.inputLockTicks > 0) return { s: "other", cursor: 0 };
     return { s: "summary", cursor: SUMMARY_PAGE_INDEX[st.page]! * 8 + st.selectedSlot };
   }
-  if (party.openElapsed < PARTY_SELECT_OPEN_TOTAL_FRAMES || party.message !== null) return { s: "other", cursor: 0 };
+  if (party.openElapsed < PARTY_SELECT_OPEN_INPUT_FRAMES || party.message !== null) return { s: "other", cursor: 0 };
   if (party.submenuOpen) return { s: "sub", cursor: party.actionCursor };
   return { s: "party", cursor: party.cursor === "cancel" ? PARTY_CANCEL_SLOT : party.cursor };
 }

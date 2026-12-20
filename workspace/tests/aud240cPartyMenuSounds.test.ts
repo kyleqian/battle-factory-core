@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { collectSoundTick, type SoundEvent } from "../src/audio/soundEvents.ts";
 import { createInitialState, tick } from "../src/engine/core.ts";
 import {
-  PARTY_SELECT_OPEN_TOTAL_FRAMES,
+  PARTY_SELECT_OPEN_INPUT_FRAMES,
   advanceBattlePartySelect,
   createBattlePartySelectState,
   type BattlePartySelectState,
@@ -111,7 +111,7 @@ function liveSelector(): BattlePartySelectState {
 
 function settled(state: BattlePartySelectState): BattlePartySelectState {
   let next = state;
-  while (next.openElapsed < PARTY_SELECT_OPEN_TOTAL_FRAMES) next = advanceBattlePartySelect(next, new Set<GbaButton>());
+  while (next.openElapsed < PARTY_SELECT_OPEN_INPUT_FRAMES) next = advanceBattlePartySelect(next, new Set<GbaButton>());
   return next;
 }
 
@@ -216,7 +216,7 @@ describe("voluntary party menu branches", () => {
 
   it("input before the open fade completes is silent (the ROM ignores it)", () => {
     const s = liveSelector();
-    expect(s.openElapsed).toBeLessThan(PARTY_SELECT_OPEN_TOTAL_FRAMES);
+    expect(s.openElapsed).toBeLessThan(PARTY_SELECT_OPEN_INPUT_FRAMES);
     expect(press(s, "DOWN").sounds).toEqual([]);
     expect(press(s, "A").sounds).toEqual([]);
     expect(press(s, "B").sounds).toEqual([]);

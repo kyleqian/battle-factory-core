@@ -40,7 +40,7 @@ import {
   type BattlePartyActions,
   type BattlePartySummaryMons,
 } from "./battlePartySummary.ts";
-import type { SummaryScreenState } from "./summaryScreen.ts";
+import { SUMMARY_FADE_FINISH_TICKS, type SummaryScreenState } from "./summaryScreen.ts";
 import { battlePartyDisplayRows, IDENTITY_BATTLE_PARTY_ORDER, type BattlePartyCurrentOrder } from "./battlePartyOrder.ts";
 import type { BattleScriptRulesContext } from "./battleScriptRulesContext.ts";
 import { voluntarySwitchTrap } from "./battleSwitchTrap.ts";
@@ -272,6 +272,14 @@ export const PARTY_SELECT_OPEN_TOTAL_FRAMES =
   + PARTY_SELECT_OPEN_FIELD_FADE_FRAMES
   + PARTY_SELECT_OPEN_BLACK_HOLD_FRAMES
   + PARTY_SELECT_OPEN_MENU_FADE_FRAMES;
+
+/**
+ * First openElapsed whose press the party menu reads (pty1 a). The software fade keeps gPaletteFade.active set for the
+ * last passes after the 16 visible steps (palette.c IsSoftwarePaletteFadeFinishing), the same SUMMARY_FADE_FINISH_TICKS
+ * the summary screen's entry lock carries; the ROM ignores presses at A+62, 64, 66 and takes A+67 (engine open 62 -> 66).
+ */
+export const PARTY_SELECT_OPEN_INPUT_FRAMES =
+  PARTY_SELECT_OPEN_TOTAL_FRAMES + SUMMARY_FADE_FINISH_TICKS;
 
 export function battlePartySelectOpenPhase(
   openElapsed: number,
@@ -674,7 +682,7 @@ export function advanceBattlePartySelect(
   }
   // Task_HandleChooseMonInput / Task_HandleSelectionMenuInput run only once the open palette fade has settled
   // (!gPaletteFade.active, party_menu.c:1261): every earlier press is ignored.
-  const inputLive = state.openElapsed >= PARTY_SELECT_OPEN_TOTAL_FRAMES;
+  const inputLive = state.openElapsed >= PARTY_SELECT_OPEN_INPUT_FRAMES;
   if (!inputLive) return next;
   if (state.message !== null) {
     // TextPrinterWait (text.c:884-899): the refusal message's A / B press, read only once the printer is done.

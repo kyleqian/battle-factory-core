@@ -7,7 +7,7 @@ import {
   BATTLE_ACTIONS, PARTY_ACTIONS, PARTY_CANCEL_SLOT, PARTY_PLANS, battleActionCompare, isPartyAction, parseBattleActions, type ActionPress, type ActionRecord,
 } from "../tools/integration/actionReplay.ts";
 import { ACTION_CURSOR, observeParty, playBattleAction } from "../tools/integration/battleActionEngine.ts";
-import { PARTY_SELECT_OPEN_TOTAL_FRAMES } from "../src/engine/battlePartySelect.ts";
+import { PARTY_SELECT_OPEN_INPUT_FRAMES } from "../src/engine/battlePartySelect.ts";
 
 describe("rpa11 --battle-action parsing of the party actions", () => {
   it("names the five party actions after the four of rpa9", () => {
@@ -78,13 +78,13 @@ describe("rpa11 the compare rows", () => {
 });
 
 describe("rpa11 the engine side", () => {
-  const party = (over: Record<string, unknown> = {}) => ({ outcome: null, summary: null, openElapsed: PARTY_SELECT_OPEN_TOTAL_FRAMES, message: null, submenuOpen: false, cursor: 0, actionCursor: 0, ...over });
+  const party = (over: Record<string, unknown> = {}) => ({ outcome: null, summary: null, openElapsed: PARTY_SELECT_OPEN_INPUT_FRAMES, message: null, submenuOpen: false, cursor: 0, actionCursor: 0, ...over });
   it("reads the party list, CANCEL as slot 7, the row window and the opening as no input", () => {
     expect(observeParty(null, party())).toEqual({ s: "party", cursor: 0 });
     expect(observeParty(null, party({ cursor: 3 }))).toEqual({ s: "party", cursor: 3 });
     expect(observeParty(null, party({ cursor: "cancel" }))).toEqual({ s: "party", cursor: PARTY_CANCEL_SLOT });
     expect(observeParty(null, party({ submenuOpen: true, actionCursor: 1 }))).toEqual({ s: "sub", cursor: 1 });
-    expect(observeParty(null, party({ openElapsed: PARTY_SELECT_OPEN_TOTAL_FRAMES - 1 })).s).toBe("other");
+    expect(observeParty(null, party({ openElapsed: PARTY_SELECT_OPEN_INPUT_FRAMES - 1 })).s).toBe("other");
     expect(observeParty(null, party({ message: "x" })).s).toBe("other");
     expect(observeParty(null, party({ outcome: "done" })).s).toBe("other");
   });

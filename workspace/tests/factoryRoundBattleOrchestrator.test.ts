@@ -9,7 +9,7 @@ import {
   type BattleSubmittedDecision,
 } from "../src/engine/battleDecisionBoundary.ts";
 import { createBattleCommandPresentation } from "../src/engine/battleCommandPresentation.ts";
-import { PARTY_SELECT_CANCEL_CLOSE_TOTAL_FRAMES, PARTY_SELECT_CLOSE_MENU_FRAMES, PARTY_SELECT_OPEN_TOTAL_FRAMES, battlePartySelectClosePhase } from "../src/engine/battlePartySelect.ts";
+import { PARTY_SELECT_CANCEL_CLOSE_TOTAL_FRAMES, PARTY_SELECT_CLOSE_MENU_FRAMES, PARTY_SELECT_OPEN_INPUT_FRAMES, battlePartySelectClosePhase } from "../src/engine/battlePartySelect.ts";
 import { createFactoryAiBattleHistory } from "../src/engine/factoryAiLiveDriver.ts";
 import {
   MOVE_INFLICTED_STATUS_ICON_FRAMES,
@@ -1865,7 +1865,7 @@ describe("generated Factory round battle orchestrator (Gate-5 rung 11)", () => {
 
   function settlePartyOpenFade(state: FactoryRoundBattleOrchestratorState): FactoryRoundBattleOrchestratorState {
     let next = state;
-    while (next.battlePartySelect !== null && next.battlePartySelect.openElapsed < PARTY_SELECT_OPEN_TOTAL_FRAMES) {
+    while (next.battlePartySelect !== null && next.battlePartySelect.openElapsed < PARTY_SELECT_OPEN_INPUT_FRAMES) {
       next = advanceFactoryRoundBattleCommand(next, new Set());
     }
     return next;
