@@ -70,11 +70,15 @@ export const romBallTiles = (balls: unknown): [number, number][] | null => Array
  *  - the refusal message comes the engine's advance or one earlier (the ROM's refusal pass fits its frame or overruns it, by the mixer's phase), the refused advance moves with it;
  *  - the dismiss A, the last press, is ready that same one advance earlier, and no other advance moves;
  *  - a press taken in cursor mode (a RIGHT, or the A that rents: both wait for the screen to take RIGHT) is ready one advance after the engine's when the cursor sat on a phase-band slot (66..84 px) the engine does not price as a lag (< 79 px), and one before it when it does (>= 79 px);
- *  - the balls may trail the ROM by up to 3 advances (not 2), or lead it by 1 (the ROM's lost AnimateSprites frame; one view, 2179453);
+ *  - the balls may trail the ROM's struct tile by up to 2 advances (the engine's ball logic runs 1-2 advances behind the ROM's around a ROM CPU slip; 2179428) or lead it by up to 2 (the ROM's lost AnimateSprites frames; one view, 2179453: lead 1 at 11 advances, 2 at one; pixel-checked in bal1: they differ in pixels, so a real difference the class tolerates);
  *  - every other row (sent, the next input, draws, picks, cursor, the final balls) is the engine's exactly.
  */
 /** factoryDraftScreen.ts CURSOR_MOVE_LAG_MIN_WIDTH: the width from which the engine prices a landing as a lag frame */
 const PHASE_LAG_MIN_WIDTH = 79;
+/** bal1: the engine's rented balls show the ROM's struct tile of the same advance or the one before (light / heavy iteration), nothing older. */
+const BALL_TRAIL = 1;
+const REFUSE_BALL_TRAIL = 2;
+const REFUSE_BALL_LEAD = 2;
 
 function refuseSlipOk(rows: Record<string, any>, romPresses: [number, string, number][], engine: EngineDraftAction, lag: { match: boolean } | null): boolean {
   const delayDiff = typeof rows.refusalDelay?.rom === "number" && typeof rows.refusalDelay?.engine === "number" ? rows.refusalDelay.rom - rows.refusalDelay.engine : null;
@@ -116,8 +120,8 @@ export function draftActionCompare(option: DraftActionOption, rom: any, engine: 
     rows.cursor = row(engine.cursor, rom.cursor ?? null);
     rows.balls = row(engine.balls, romBallTiles(rom.balls));
     if (Array.isArray(rom.ballTrace) && engine.ballTrace !== undefined) {
-      // the ROM's sprite struct leads the screen: the engine shows a ball's tile (ballAnim.ts displayTile) 1 or 2 advances behind the sprite's own tileNum. Strict: the first advance the tiles differ. Lagged: the first
-      // advance at which the engine's tile is none of the ROM's tiles of that advance and the two before it.
+      // bal1: the engine shows a ball's tile (ballAnim.ts displayTile) as the ROM's struct tile of the same advance (light iteration) or of the advance before (heavy: the mon pic's affine sprites, 3 rents confirmed): nothing
+      // older. Strict: the first advance the tiles differ. Lagged: the first advance at which the engine's tile is none of the ROM's tiles of that advance and BALL_TRAIL before it.
       const romAt = new Map<number, [number, number][]>((rom.ballTrace as [number, number[][]][]).map(([i, bs]) => [i, bs.map((b) => [b[0]!, b[1]!] as [number, number])]));
       const strict = engine.ballTrace.find(([i, bs]) => romAt.has(i) && JSON.stringify(romAt.get(i)) !== JSON.stringify(bs));
       const lagWithin = (window: number, lead: number) => engine.ballTrace!.find(([i, bs]) => {
@@ -126,7 +130,7 @@ export function draftActionCompare(option: DraftActionOption, rom: any, engine: 
         if (r.length !== bs.length || r.some((x, k) => x[0] !== bs[k]![0])) return true;
         return bs.some(([slot, tile], k) => !Array.from({ length: window + lead + 1 }, (_, d) => i + lead - d).some((j) => (romAt.get(j)?.[k]?.[1] ?? tile) === tile) || romAt.get(i)![k]![0] !== slot);
       });
-      const lagged = lagWithin(2, 0), wide = option.variant === "refuse" ? lagWithin(3, 1) : lagged;
+      const lagged = lagWithin(BALL_TRAIL, 0), wide = option.variant === "refuse" ? lagWithin(REFUSE_BALL_TRAIL, REFUSE_BALL_LEAD) : lagged;
       const shape = (x: typeof lagged) => ({ engine: x ? [x[0], x[1]] : null, rom: x ? [x[0], romAt.get(x[0])] : null, match: x === undefined });
       rows.ballTrace = { engine: strict ? [strict[0], strict[1]] : null, rom: strict ? [strict[0], romAt.get(strict[0])] : null, match: strict === undefined };
       lag = shape(lagged);

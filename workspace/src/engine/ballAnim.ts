@@ -235,7 +235,11 @@ export function advanceBallAnim(
  * `displayTile` differs. A tile change (AnimateSprites) reaches the OAM buffer in
  * the same loop iteration, so the ROM's screen shows the post-advance tile; while
  * the affine mon-pic sprites make the iteration heavy (`heavyFrame`) the frame
- * shown is still the previous iteration's, i.e. the pre-advance tile.
+ * shown is still the previous iteration's, i.e. the pre-advance tile. A cycle that
+ * starts on a successful roll (pendingRest > 0) starts moving one tick later in the
+ * ROM (StartSpriteAnim(0), then the next tick's else-branch starts the move), which
+ * the engine's internal timing does not carry (its RNG draws are calibrated without
+ * it): the display of such a cycle trails by one more tick.
  */
 export function advanceDraftBallAnim(
   state: BallAnimState,
@@ -244,7 +248,9 @@ export function advanceDraftBallAnim(
 ): { state: BallAnimState; rngValue: number } {
   const currentInternalTile = internalTile(state);
   const result = advanceBallAnimCore(state, rngValue, false);
-  const displayTile = heavyFrame ? currentInternalTile : internalTile(result.state);
+  const successCycle = (state.phase === "moving" && state.pendingRest > 0) || (result.state.phase === "moving" && result.state.pendingRest > 0);
+  const lag = (heavyFrame ? 1 : 0) + (successCycle ? 1 : 0);
+  const displayTile = lag === 0 ? internalTile(result.state) : lag === 1 ? currentInternalTile : (state.tileHistory[0] ?? 0);
   const hasRested = state.hasRested || result.state.phase === "resting";
   const tileHistory = [currentInternalTile, ...state.tileHistory].slice(0, TILE_HISTORY_LENGTH);
   return { state: { ...result.state, displayTile, tileHistory, hasRested, paletteAge: agedPalette(state) }, rngValue: result.rngValue };
