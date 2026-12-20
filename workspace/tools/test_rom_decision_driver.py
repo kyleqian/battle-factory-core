@@ -520,8 +520,8 @@ class BattleActionTest(unittest.TestCase):
         return d, out
 
     def test_decision_loading_accepts_actions_only_by_name(self):
-        self.assertEqual(rd.BATTLE_ACTIONS, ("bag", "run-no", "run-b", "run-yes"))
-        self.assertEqual(rd.ACTION_CURSOR, {"bag": 1, "run-no": 3, "run-b": 3, "run-yes": 3})
+        self.assertEqual(rd.BATTLE_ACTIONS[:4], ("bag", "run-no", "run-b", "run-yes"))
+        self.assertEqual({k: v for k, v in rd.ACTION_CURSOR.items() if not k.startswith("party-")}, {"bag": 1, "run-no": 3, "run-b": 3, "run-yes": 3})
 
     def test_bag_walks_right_presses_a_and_waits_for_the_menu_to_return_by_itself(self):
         a = lambda c, f="action": yobs(f, action=c)
@@ -572,6 +572,98 @@ class BattleActionTest(unittest.TestCase):
         d = rd.RomDriver([{"kind": "move", "slot": 0}], YESNO_FUNCS)
         self.assertFalse(d.has_actions)
         self.assertEqual(d.classify(yobs("yesno")), "other")
+
+
+PARTY_FUNCS = {**YESNO_FUNCS, "Task_HandleSelectionMenuInput": 0x8000, "CB2_UpdatePartyMenu": 0x8100, "CB2_InitSummaryScreen": 0x8200, "Summary_Task_HandleInput": 0x8300}
+TASKS = {"party": [0x4000], "sub": [0x8000], "summary": [0x8300]}
+
+
+def pobs(screen=None, slot=0, sub=0, fade=0, cb2=0x8100, keys=0, page=0, mon=0, action=None):
+    """One observation of the party-menu visit: screen party / sub / summary takes input (else the action menu when `action` is a cursor, else a busy frame)."""
+    if action is not None:
+        o = yobs("action", action=action)
+    else:
+        o = yobs("party" if screen else "other")
+        o["partyTasks"] = TASKS.get(screen, [])
+    o.update({"fade": fade, "cb2": cb2, "subCursor": sub, "keys": keys, "sumPage": page, "sumMon": mon, "slotId": slot})
+    return o
+
+
+class PartyActionTest(unittest.TestCase):
+    """rpa11 REPLAY_BATTLE_ACTION=N:T:party-*: the plans, the screen readiness by RAM state, the held-key guard."""
+
+    def driver(self, action, **want):
+        return rd.RomDriver([{"kind": "action", "action": action, "turn": 0, **want}, {"kind": "move", "slot": 0}], PARTY_FUNCS)
+
+    def feed(self, d, frames):
+        out = []
+        for o in frames:
+            out.append(d.step(o))
+            d.advanced()
+        return out
+
+    def test_the_five_plans_and_their_cursor(self):
+        self.assertEqual(rd.PARTY_ACTIONS, ("party-b", "party-cancel", "party-wander", "party-sub-b", "party-summary"))
+        self.assertEqual({rd.ACTION_CURSOR[a] for a in rd.PARTY_ACTIONS}, {2})
+        self.assertEqual(rd.PARTY_PLANS["party-b"], [("party", "B")])
+        self.assertEqual([k for _, k in rd.PARTY_PLANS["party-wander"]], ["DOWN", "DOWN", "DOWN", "UP", "UP", "B"])
+        self.assertEqual([k for _, k in rd.PARTY_PLANS["party-summary"]][:4], ["@1", "A", "DOWN", "A"])
+        for plan in rd.PARTY_PLANS.values():
+            self.assertTrue(all(scr in ("party", "sub", "summary") for scr, _ in plan))
+
+    def test_party_screen_needs_the_update_callback_no_fade_and_the_live_task(self):
+        d = self.driver("party-b")
+        act = {}
+        self.assertEqual(d.party_screen(pobs("party"), act), ("party", 0))
+        self.assertEqual(d.party_screen(pobs("party", slot=3), act), ("party", 3))
+        self.assertEqual(d.party_screen(pobs("party", fade=1), act), (None, None))
+        self.assertEqual(d.party_screen(pobs("party", cb2=0x1234), act), (None, None))
+        self.assertEqual(d.party_screen(pobs("other"), act), (None, None))
+        self.assertEqual(d.party_screen(pobs("sub", sub=1), act), ("sub", 1))
+
+    def test_summary_needs_a_fade_seen_since_its_init(self):
+        d = self.driver("party-summary")
+        act = {}
+        self.assertEqual(d.party_screen(pobs("summary", cb2=0x8200), act), (None, None))
+        self.assertEqual(d.party_screen(pobs("summary", cb2=0x8200, fade=1), act), (None, None))
+        self.assertEqual(d.party_screen(pobs("summary", cb2=0x8100, page=1, mon=2), act), ("summary", 10))
+
+    def test_key_held_reads_the_game_key_word(self):
+        self.assertTrue(rd.RomDriver.key_held({"keys": 0x2}, "B"))
+        self.assertFalse(rd.RomDriver.key_held({"keys": 0x2}, "A"))
+        self.assertFalse(rd.RomDriver.key_held({}, "B"))
+
+    def test_party_b_goes_to_pokemon_presses_a_then_b_when_the_list_takes_input(self):
+        a = lambda c: pobs(action=c)
+        busy = pobs()
+        frames = [a(0), a(0), a(2), a(2)] + [busy] * 5 + [pobs("party")] * 3 + [busy] * 3 + [a(2)] * 3
+        d = self.driver("party-b")
+        out = self.feed(d, frames)
+        self.assertEqual(out[0], ["DOWN"])
+        self.assertEqual(out[2], ["A"])
+        self.assertEqual(out[4:9], [[]] * 5)
+        pressed = [(i, o) for i, o in enumerate(out) if o == ["B"]]
+        self.assertEqual([i for i, _ in pressed], [9])
+        rec = d.action_log[0]
+        self.assertEqual((rec["action"], rec["end"], [(p["stage"], p["key"]) for p in rec["presses"]]), ("party-b", "return", [("menu", "DOWN"), ("menu", "A"), ("party", "B")]))
+        self.assertEqual(rec["presses"][1]["after"], "party:0")
+
+    def test_a_key_the_game_still_holds_is_not_pressed_again(self):
+        busy = pobs()
+        frames = [pobs(action=2), pobs(action=2)] + [busy] * 2 + [pobs("party", keys=0x2), pobs("party", keys=0x2), pobs("party"), pobs("party")]
+        d = self.driver("party-b")
+        out = self.feed(d, frames)
+        self.assertEqual(out[4:6], [[], []])
+        self.assertEqual(out[6], ["B"])
+
+    def test_the_open_probe_sends_one_down_n_frames_after_the_a_on_pokemon(self):
+        frames = [pobs(action=2), pobs(action=2)] + [pobs()] * 7 + [pobs("party")] * 3
+        d = self.driver("party-b", openProbe=[4, -1])
+        out = self.feed(d, frames)
+        downs = [i for i, o in enumerate(out) if o == ["DOWN"]]
+        self.assertEqual(downs, [4])
+        self.assertEqual([i for i, o in enumerate(out) if o == ["B"]], [9])  # the plan goes on once the screen takes input
+        self.assertIn("openProbed", d.act)
 
 
 class SegmentDiffTest(unittest.TestCase):

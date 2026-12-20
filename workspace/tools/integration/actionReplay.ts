@@ -78,8 +78,24 @@ export function goonVariantCompare(rom: GoonVariantRecord | null, engine: GoonVa
     firstDiff: rows.find((row) => row.match !== true)?.i ?? null, rows };
 }
 
-export const BATTLE_ACTIONS = ["bag", "run-no", "run-b", "run-yes"] as const;
+export const BATTLE_ACTIONS = ["bag", "run-no", "run-b", "run-yes", "party-b", "party-cancel", "party-wander", "party-sub-b", "party-summary"] as const;
 export type BattleAction = (typeof BATTLE_ACTIONS)[number];
+/** rpa11: the party-menu visits (tools/audio/romDecisionDriver.py PARTY_ACTIONS / PARTY_PLANS, pinned by tests/rpa11PartyActions.test.ts): POKEMON, then each step's press when its screen takes input.
+ * screen: party | sub (the row's SUMMARY / CANCEL window) | summary; key "@N" is the party cursor to slot N (UP / DOWN, no press when there), "@cancel" to CANCEL (7). */
+export type PartyScreen = "party" | "sub" | "summary";
+export type PartyStep = readonly [PartyScreen, string];
+export const PARTY_ACTIONS = ["party-b", "party-cancel", "party-wander", "party-sub-b", "party-summary"] as const;
+export type PartyAction = (typeof PARTY_ACTIONS)[number];
+export const PARTY_PLANS: Record<PartyAction, readonly PartyStep[]> = {
+  "party-b": [["party", "B"]],
+  "party-cancel": [["party", "@cancel"], ["party", "A"]],
+  "party-wander": [["party", "DOWN"], ["party", "DOWN"], ["party", "DOWN"], ["party", "UP"], ["party", "UP"], ["party", "B"]],
+  "party-sub-b": [["party", "@1"], ["party", "A"], ["sub", "B"], ["party", "B"]],
+  "party-summary": [["party", "@1"], ["party", "A"], ["sub", "DOWN"], ["sub", "A"], ["summary", "RIGHT"], ["summary", "RIGHT"], ["summary", "DOWN"], ["summary", "B"], ["sub", "B"], ["party", "B"]],
+};
+export const PARTY_CANCEL_SLOT = 7;
+export const isPartyAction = (a: BattleAction): a is PartyAction => (PARTY_ACTIONS as readonly string[]).includes(a);
+
 export interface BattleActionEntry {
   battle: number;
   turn: number;
@@ -103,7 +119,7 @@ export const battleActionFor = (entries: readonly BattleActionEntry[], battle: n
 export const battleActionsOf = (entries: readonly BattleActionEntry[], battle: number): BattleActionEntry[] => entries.filter((e) => e.battle === battle);
 
 export interface ActionPress {
-  stage: "menu" | "question";
+  stage: "menu" | "question" | PartyScreen;
   key: string;
   /** frames from the first action-menu frame of the visit */
   frame: number;
@@ -111,17 +127,21 @@ export interface ActionPress {
   /** frames from this press to the next press's input-ready frame (or the action menu's return); null for the forfeit's YES */
   toNextInput: number | null;
   draws: number | null;
+  /** rpa11 (party visits only): the screen and cursor the next input-ready frame shows, "screen:cursor" (action:A cursor, party:slot with CANCEL 7, sub:row, summary:page * 8 + mon) */
+  after?: string;
 }
 export interface ActionRecord {
   turn: number | null;
   action: BattleAction;
   presses: ActionPress[];
   end: "return" | "forfeit" | "stuck";
-  /** press-phase sweep (ROM_REPLAY_ACTION_PROBE=n): one LEFT n frames after the visit's last press and whether the action menu took it */
+  /** press-phase sweep (ROM_REPLAY_ACTION_PROBE=n): one LEFT (a party visit: RIGHT) n frames after the visit's last press and whether the action menu took it */
   probe?: { n: number; frame: number; accepted: boolean };
+  /** rpa11 (ROM_REPLAY_PARTY_OPEN_PROBE=n[@step], party visits): one DOWN n frames after the press that ended plan step `step` (default -1: the A on POKEMON), whatever the screen shows; accepted: the next input-ready party / sub screen's cursor is not 0 */
+  openProbe?: { n: number; step: number; frame: number; accepted: boolean };
 }
 
-const actionSig = (p: ActionPress | undefined) => (p === undefined ? null : [p.stage, p.key, p.cursorBefore, p.frame, p.toNextInput, p.draws]);
+const actionSig = (p: ActionPress | undefined) => (p === undefined ? null : [p.stage, p.key, p.cursorBefore, p.frame, p.toNextInput, p.draws, ...(p.after === undefined ? [] : [p.after])]);
 /** Rows per planned action of one battle: the ROM driver's presses (romDecisionDriver.py `battle_action`) against the engine's (battleActionEngine.ts): stage, key, cursor, frame from the first
  * action-menu frame, frames to the next input-ready frame (or the menu's return), LCG draws over them; the visit's end (return / forfeit); a forfeit also needs the ROM's outcome 9. The round's
  * end after a forfeit (lost, the Lobby lines, Battle Points / streak) is the round compare's own `lobby` row (REPLAY_LOBBY=1). */

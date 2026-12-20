@@ -340,7 +340,7 @@ type Segment = { frames: number; buttons: string[] };
 // A move-refused probe is pressed through the engine's own fight menu (dcf2: the refusal leaves gCurrentMove set, so a later switch can inherit Baton Pass); a
 // switch-refused probe writes nothing the engine models (TrySwitchInPokemon only buffers a message, party_menu.c:5800), so the engine presses nothing for it.
 type Decision = {
-  kind: "move" | "switch" | "switch-refused" | "move-refused" | "action"; action?: string; turn?: number; probe?: number; slot?: number; partyIndex?: number; forced?: true; voluntary?: true; source?: string;
+  kind: "move" | "switch" | "switch-refused" | "move-refused" | "action"; action?: string; turn?: number; probe?: number; openProbe?: [number, number]; slot?: number; partyIndex?: number; forced?: true; voluntary?: true; source?: string;
   menuOpenFrame: number; fightMenuFrame?: number; commitFrame: number | null; moveSwitch?: { source: number; target: number; moveId: number };
 };
 
@@ -508,9 +508,10 @@ function play(initial: any, record: boolean, patchRng: number | null = null, pla
       if (actionNow !== null) {
         // rpa9: BAG / RUN first, by the ROM driver's presses (battleActionEngine.ts); the turn's own decisions follow when the menu is back.
         const probeEnv = process.env.ROM_REPLAY_ACTION_PROBE; const probeN = probeEnv === undefined || probeEnv === "" ? undefined : Number(probeEnv);
-        const actionDecision: Decision = { kind: "action", action: actionNow, turn: turnIndex, ...(probeN === undefined ? {} : { probe: probeN }), menuOpenFrame: actionMenuFrame, commitFrame: null };
+        const openEnv = process.env.ROM_REPLAY_PARTY_OPEN_PROBE; const openProbeN = openEnv === undefined || openEnv === "" ? undefined : ((m) => [Number(m[1]), m[2] === undefined ? -1 : Number(m[2])] as [number, number])(/^(\d+)(?:@(\d+))?$/.exec(openEnv)!);
+        const actionDecision: Decision = { kind: "action", action: actionNow, turn: turnIndex, ...(probeN === undefined ? {} : { probe: probeN }), ...(openProbeN === undefined ? {} : { openProbe: openProbeN }), menuOpenFrame: actionMenuFrame, commitFrame: null };
         decisions.push(actionDecision); wide.push(wideNow);
-        const rec = playBattleAction(actionNow, turnIndex, { step: (b) => step(b), command: () => state.battleCommandPresentation, frame: () => frame, ended: () => ended, rng: () => state.battle?.rng.value ?? 0 }, probeN);
+        const rec = playBattleAction(actionNow, turnIndex, { step: (b) => step(b), command: () => state.battleCommandPresentation, frame: () => frame, ended: () => ended, rng: () => state.battle?.rng.value ?? 0, party: () => state.battlePartySelect }, probeN, openProbeN);
         actionRecords.push(rec);
         if (rec.end === "stuck") throw new Error(`battle action ${actionNow} at turn ${turnIndex}: the engine's menu did not finish it (phase ${phase()})`);
         actionDecision.commitFrame = frame;

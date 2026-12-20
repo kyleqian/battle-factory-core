@@ -193,6 +193,12 @@ def drive_lab(oracle, funcs, decisions, cap=None, lab=None, lcg_distance=None):
         live = [oracle.read_u32(tasks + i * 40) & ~1 for i in range(16) if oracle.read_u8(tasks + i * 40 + 4)]
         slot = oracle.read_u8(sym["gPartyMenu"] + 9)
         extra = {"rng": oracle.read_u32(sym["gRngValue"])} if driver.has_actions else {}  # rpa9: only a drive with BAG / RUN actions measures LCG draws
+        if driver.has_party:
+            # rpa11: what a party-menu visit reads (romDecisionDriver.party_screen): the palette fade, the main callback, the row window's cursor (sMenu.cursorPos) and the summary's page / mon
+            ptr = oracle.read_u32(funcs["sMonSummaryScreen"]) if "sMonSummaryScreen" in funcs else 0
+            extra.update({"fade": bool(oracle.read_u8(sym["gPaletteFade"] + 7) & 0x80), "cb2": oracle.read_u32(sym["gMain"] + 4) & ~1,
+                          "subCursor": oracle.read_u8(funcs["sMenu"] + 2) if "sMenu" in funcs else 0,
+                          "keys": oracle.read_u32(sym["gMain"] + 0x28), "krc": oracle.read_u16(sym["gMain"] + 0x32), "sumPage": oracle.read_u8(ptr + 0x40C0) if ptr else 0, "sumMon": oracle.read_u8(ptr + 0x40BE) if ptr else 0})
         return {**extra, "func": func, "actionCursor": oracle.read_u8(sym["gActionSelectionCursor"]), "moveCursor": oracle.read_u8(sym["gMoveSelectionCursor"]),
                 "slotId": slot - 256 if slot & 0x80 else slot, "partyOrder": [oracle.read_u8(sym["gBattlePartyCurrentOrder"] + i) for i in range(3)], "partyTasks": live, "outcome": oracle.read_u8(sym["gBattleOutcome"]),
                 "mainFunc": oracle.read_u32(sym["gBattleMainFunc"]), "multiCursor": oracle.read_u8(sym["gMultiUsePlayerCursor"]),
