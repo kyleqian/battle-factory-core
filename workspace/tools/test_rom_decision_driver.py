@@ -678,6 +678,36 @@ class PartyActionTest(unittest.TestCase):
         self.assertIn("openProbed", d.act)
 
 
+class MenuTextActionTest(unittest.TestCase):
+    """rpa12 REPLAY_BATTLE_ACTION=N:T:menu-* / move-b / text-*: the plans, a key waits for the previous release to be read, the text visit's pages."""
+
+    def driver(self, action, **want):
+        return rd.RomDriver([{"kind": "action", "action": action, "turn": 0, **want}, {"kind": "move", "slot": 0}], YESNO_FUNCS)
+
+    def test_the_plans(self):
+        self.assertEqual(rd.MENU_ACTIONS, ("menu-wander", "menu-b-start"))
+        self.assertEqual(rd.MENU_PLANS["menu-wander"], ["RIGHT", "DOWN", "LEFT", "UP", "UP", "LEFT", "DOWN", "DOWN", "RIGHT", "UP"])
+        self.assertEqual(set(rd.MENU_PLANS["menu-b-start"]), {"B", "START"})
+        self.assertEqual(rd.TEXT_ACTIONS, ("text-hold-a", "text-stray"))
+        self.assertEqual(rd.TEXT_STRAY_KEYS, ("SELECT", "LEFT", "B"))
+        self.assertEqual(rd.MOVE_B_ACTION, "move-b")
+
+    def test_menu_wander_sends_one_key_per_input_ready_frame_and_waits_for_the_release(self):
+        d = self.driver("menu-wander")
+        first = d.step({**yobs("action", action=0), "keys": 0})
+        d.advanced()
+        self.assertEqual(first, ["RIGHT"])
+        held = d.step({**yobs("action", action=0), "keys": 0x10})
+        d.advanced()
+        self.assertEqual(held, [])
+        nxt = d.step({**yobs("action", action=1), "keys": 0})
+        self.assertEqual(nxt, ["DOWN"])
+
+    def test_a_menu_visit_keeps_busy_frames_empty(self):
+        d = self.driver("menu-b-start")
+        self.assertEqual(d.step({**yobs("other"), "keys": 0}), [])
+
+
 class SegmentDiffTest(unittest.TestCase):
     def test_segments_compare_ordered_lists_and_ignore_menu_se(self):
         import soundSegmentDiff as sd

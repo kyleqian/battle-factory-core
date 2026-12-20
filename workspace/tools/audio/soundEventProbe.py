@@ -199,6 +199,15 @@ def drive_lab(oracle, funcs, decisions, cap=None, lab=None, lcg_distance=None):
             extra.update({"fade": bool(oracle.read_u8(sym["gPaletteFade"] + 7) & 0x80), "cb2": oracle.read_u32(sym["gMain"] + 4) & ~1,
                           "subCursor": oracle.read_u8(funcs["sMenu"] + 2) if "sMenu" in funcs else 0,
                           "keys": oracle.read_u32(sym["gMain"] + 0x28), "krc": oracle.read_u16(sym["gMain"] + 0x32), "sumPage": oracle.read_u8(ptr + 0x40C0) if ptr else 0, "sumMon": oracle.read_u8(ptr + 0x40BE) if ptr else 0})
+        if driver.has_menu and not driver.has_party:
+            extra.update({"keys": oracle.read_u32(sym["gMain"] + 0x28), "krc": oracle.read_u16(sym["gMain"] + 0x32)})  # rpa12: the last ReadKeys' held word (a press waits for the release to be read)
+            if romDecisionDriver.TEXT_TRACE:
+                cpu = oracle.core._native.cpu  # diagnostics only: where the main loop is (pc and the return addresses on its stack), to name what keeps ReadKeys from running
+                extra.update({"vbc": oracle.read_u32(sym["gMain"] + 0x20), "pc": cpu.gprs[15], "stk": [w for w in (oracle.read_u32(cpu.gprs[13] + 4 * i) for i in range(64)) if 0x08000000 <= w < 0x09000000]})
+        if driver.has_text and "sTextPrinters" in funcs:
+            tp = funcs["sTextPrinters"]  # rpa12: text printer 0 (B_WIN_MSG): currentChar pointer, active, state (struct TextPrinter, include/text.h)
+            extra.update({"tpChar": oracle.read_u32(tp), "tpActive": oracle.read_u8(tp + romDecisionDriver.PRINTER_ACTIVE_OFFSET), "tpState": oracle.read_u8(tp + romDecisionDriver.PRINTER_STATE_OFFSET),
+                          "tpSped": (oracle.read_u8(tp + 0x14) >> 4) & 1})  # hasPrintBeenSpedUp (subStruct bit 4)
         return {**extra, "func": func, "actionCursor": oracle.read_u8(sym["gActionSelectionCursor"]), "moveCursor": oracle.read_u8(sym["gMoveSelectionCursor"]),
                 "slotId": slot - 256 if slot & 0x80 else slot, "partyOrder": [oracle.read_u8(sym["gBattlePartyCurrentOrder"] + i) for i in range(3)], "partyTasks": live, "outcome": oracle.read_u8(sym["gBattleOutcome"]),
                 "mainFunc": oracle.read_u32(sym["gBattleMainFunc"]), "multiCursor": oracle.read_u8(sym["gMultiUsePlayerCursor"]),

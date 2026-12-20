@@ -29,8 +29,8 @@ import { draftMenuCompare, parseDraftMenu, type DraftActionOption, type EngineDr
 import { draftSummaryCompare, parseDraftSummary, parseDraftSummary2, parseDraftSummaryKeys, romHoldFrames, romKeyPresses, type EngineDraftSummaryFrames } from "./draftSummaryReplay.ts";
 import { engineScreens, screenOptionBattle, screenOptionStage, screensCompare, type EngineScreenFrames } from "./swapScreenReplay.ts";
 import { censusDeal, censusRentals } from "./censusRound.ts";
-import { battleActionCompare, battleActionsOf, goonVariantCompare, goonVariantFor, parseBattleActions, parseGoonVariants, type ActionRecord } from "./actionReplay.ts";
-import { playBattleAction } from "./battleActionEngine.ts";
+import { battleActionCompare, battleActionsOf, goonVariantCompare, goonVariantFor, isTextAction, parseBattleActions, parseGoonVariants, type ActionRecord, type TextAction } from "./actionReplay.ts";
+import { playBattleAction, playTextTurn } from "./battleActionEngine.ts";
 import { engineGoonVariant } from "./goonVariantEngine.ts";
 import { engineMoveSwitchFacts, moveSwitchCompare, moveSwitchFor, moveSwitchPersistence, parseMoveSwitch, slotAfterSwap, targetPresses, type EngineMoveSwitch } from "./moveSwitchReplay.ts";
 import "../../src/engine/monPicPixelsInstall.ts";
@@ -381,10 +381,11 @@ function play(initial: any, record: boolean, patchRng: number | null = null, pla
   // aud243d: the engine's DECISIONS (absolute engine frames; result() makes them frame0-relative) for the ROM-side semantic driver (tools/audio/soundEventProbe.py lab --drive).
   const traceEvents = arg("events") !== undefined; const turnEvents: unknown[] = []; let recordedEvents = new WeakSet<object>();
   const decisions: Decision[] = []; let openSwitch: Decision | null = null;
+  let textTurn: { mode: TextAction; probe: number | undefined; rec: ActionRecord; armed: boolean } | null = null;
   const battleActionPlan = currentBattleActions; const actionRecords: ActionRecord[] = []; let turnCounter = 0;
   const moveSwitchPlan = currentMoveSwitch; let moveSwitchRecord: EngineMoveSwitch | null = null; let lastRng = 0;
   const owned = () => Boolean(state.battleStartIntro || state.battleResolutionPresentation || state.battleCommandPresentation);
-  const step = (buttons: readonly string[] = []) => {
+  const step = (buttons: readonly string[] = [], fresh: readonly string[] = buttons) => {
     if (++frame > frameBudget) throw new Error("frame budget");
     if (frame0 !== null) {
       const last = inputs.at(-1);
@@ -393,9 +394,9 @@ function play(initial: any, record: boolean, patchRng: number | null = null, pla
     const before = state;
     const { events } = collectSoundTick(frame, () => {
       beginScreenSoundTick(frame);
-      if (state.battleStartIntro) state = advanceFactoryRoundBattleStartIntro(state, new Set(buttons) as never);
-      else if (state.battleResolutionPresentation) state = advanceFactoryRoundBattleResolution(state, new Set(buttons) as never);
-      else if (state.battleCommandPresentation) state = advanceFactoryRoundBattleCommand(state, new Set(buttons) as never);
+      if (state.battleStartIntro) state = advanceFactoryRoundBattleStartIntro(state, new Set(fresh) as never);
+      else if (state.battleResolutionPresentation) state = advanceFactoryRoundBattleResolution(state, new Set(fresh) as never);
+      else if (state.battleCommandPresentation) state = advanceFactoryRoundBattleCommand(state, new Set(fresh) as never);
       emitTickSounds({ battleScene: null, factoryRoundBattleOrchestrator: before } as never, { battleScene: null, factoryRoundBattleOrchestrator: state } as never);
       runScheduledScreenSounds();
     });
@@ -455,6 +456,24 @@ function play(initial: any, record: boolean, patchRng: number | null = null, pla
     const end = romA.anchors.find((a) => a.index === ci + 1)?.menuOpenFrame ?? romA.length;
     return r >= rom.commitFrame && r < end ? romA.frames.has(r) : frame % 2 === 0;
   };
+  const dismissKeys = (): string[] => ((state.battleStartIntro && frame % 16 === 0)
+    || ((state.battleResolutionPresentation?.lifecycle.phase === "awaiting-message-dismiss"
+      || (dismissAccept && state.battleResolutionPresentation !== null && state.battleResolutionPresentation.lifecycle.phase === "presenting" && isBattleResolutionButtonMessageAcceptable(state.battleResolutionPresentation)))
+      && dismissPress()) ? ["A"] : []);
+  // rpa12: a text turn (text-hold-a / text-stray) holds keys over several ticks; a key still held from the previous such tick is no new key (the GBA's newKeys)
+  let textHeld = new Set<string>();
+  const turnStep = (keys: readonly string[] | null) => {
+    const held = keys === null ? dismissKeys() : keys;
+    const fresh = held.filter((k) => !textHeld.has(k));
+    textHeld = new Set(held);
+    step(held, fresh);
+  };
+  const resPhase = () => { const r: any = state.battleResolutionPresentation; return r ? `${r.lifecycle.phase}:${r.lifecycle.phaseElapsed}:${r.segmentIndex}.${r.commandIndex}` : null; };
+  const messageKey = (): string => {
+    const res: any = state.battleResolutionPresentation;
+    if (!res || (res.lifecycle.phase !== "presenting" && res.lifecycle.phase !== "awaiting-message-dismiss")) return "";
+    return res.segments?.[res.segmentIndex]?.commands?.[res.commandIndex]?.type === "message" ? `${res.segmentIndex}.${res.commandIndex}` : "";
+  };
   const until = (p: () => boolean) => {
     while (!ended && !p()) {
       const s = forcedSelector();
@@ -472,10 +491,7 @@ function play(initial: any, record: boolean, patchRng: number | null = null, pla
         continue;
       }
       // drv1: with a ROM drive, a message waiting for A is dismissed on the frames the ROM driver pressed A (outside the ROM's own segment: every even frame, as before).
-      step((state.battleStartIntro && frame % 16 === 0)
-        || ((state.battleResolutionPresentation?.lifecycle.phase === "awaiting-message-dismiss"
-          || (dismissAccept && state.battleResolutionPresentation !== null && state.battleResolutionPresentation.lifecycle.phase === "presenting" && isBattleResolutionButtonMessageAcceptable(state.battleResolutionPresentation)))
-          && dismissPress()) ? ["A"] : []);
+      step(dismissKeys());
     }
   };
   try {
@@ -512,11 +528,19 @@ function play(initial: any, record: boolean, patchRng: number | null = null, pla
         const delayEnv = Number(process.env.ROM_REPLAY_ACTION_FIRST_DELAY ?? 0) || 0;
         const actionDecision: Decision = { kind: "action", action: actionNow, turn: turnIndex, ...(probeN === undefined ? {} : { probe: probeN }), ...(openProbeN === undefined ? {} : { openProbe: openProbeN }), ...(delayEnv === 0 ? {} : { firstDelay: delayEnv }), menuOpenFrame: actionMenuFrame, commitFrame: null };
         decisions.push(actionDecision); wide.push(wideNow);
-        const rec = playBattleAction(actionNow, turnIndex, { step: (b) => step(b), command: () => state.battleCommandPresentation, frame: () => frame, ended: () => ended, rng: () => state.battle?.rng.value ?? 0, party: () => state.battlePartySelect }, probeN, delayEnv, openProbeN);
+        const actionIO = { step: (b: readonly string[]) => step(b), command: () => state.battleCommandPresentation, frame: () => frame, ended: () => ended, rng: () => state.battle?.rng.value ?? 0, party: () => state.battlePartySelect, turnStep, messageKey, resPhase };
+        if (isTextAction(actionNow)) {
+          // rpa12: no visit at the action menu; the turn's own move decision runs and its A starts the measured text turn (below), as the ROM driver arms it
+          textTurn = { mode: actionNow, probe: probeN, rec: { turn: turnIndex, action: actionNow, presses: [], end: "return" }, armed: turn.probes.length === 0 && turn.action.kind === "move" && forcedMove === null && !battlerMoveSelectionIsForced(rulesNow as never, 0) };
+          actionRecords.push(textTurn.rec);
+          actionDecision.commitFrame = frame;
+        } else {
+        const rec = playBattleAction(actionNow, turnIndex, actionIO, probeN, delayEnv, openProbeN);
         actionRecords.push(rec);
         if (rec.end === "stuck") throw new Error(`battle action ${actionNow} at turn ${turnIndex}: the engine's menu did not finish it (phase ${phase()})`);
         actionDecision.commitFrame = frame;
         if (rec.end === "forfeit") { until(() => ended); break; }
+        }
       }
       // Refusal probes: the ROM driver tries them and must be refused. A refused move is pressed here through the fight menu (the orchestrator's rejection-message path
       // runs refuseFactoryCommandMove); the fight menu then stays open, as the ROM driver leaves it, until the real decision is made.
@@ -609,11 +633,25 @@ function play(initial: any, record: boolean, patchRng: number | null = null, pla
       fightCursorTo(slot);
       const forced = battlerMoveSelectionIsForced(state.battle!.rules.rulesContext as never, 0);
       decisions.push({ kind: "move", slot, ...(forced ? { forced: true as const } : {}), ...(moveSwitched === undefined ? {} : { moveSwitch: moveSwitched }), source: turn.source, menuOpenFrame: actionMenuFrame, fightMenuFrame, commitFrame: frame + 2 }); // pulse("A") presses A on its 2nd step
+      if (textTurn !== null && textTurn.armed) {
+        // rpa12: the move's A (one tick, as the ROM driver's press), then the turn's ticks by the text routine until the next action menu takes input
+        const tt = textTurn;
+        textTurn = null;
+        step();
+        const first = frame; const aRng = state.battle?.rng.value ?? 0;
+        textHeld = new Set<string>();
+        turnStep(["A"]);
+        playTextTurn(tt.mode, { step: (b) => step(b), command: () => state.battleCommandPresentation, frame: () => frame, ended: () => ended, rng: () => state.battle?.rng.value ?? 0, turnStep, messageKey, resPhase } as never, tt.rec, first, aRng, tt.probe);
+        if (tt.rec.end === "stuck") throw new Error(`battle action ${tt.mode} at turn ${tt.rec.turn}: the text turn did not reach the next action menu (phase ${phase()})`);
+        until(() => phase() === "action-menu");
+        continue;
+      }
+      textTurn = null;
       pulse("A");
       until(() => !state.battleCommandPresentation);
       until(() => phase() === "action-menu");
     }
-  } catch (e) { error = String(e); }
+  } catch (e) { error = process.env.ROM_REPLAY_TEXT_TRACE === "1" ? String((e as Error).stack ?? e) : String(e); }
   if (moveSwitchRecord !== null && moveSwitchRecord.applied && lastRules !== null) moveSwitchRecord.end = engineMoveSwitchFacts(lastRules, lastRng);
   else if (moveSwitchPlan !== null && moveSwitchRecord === null) moveSwitchRecord = { applied: false, why: "the battle never reached a fight menu the policy chose a move at", source: moveSwitchPlan.source, target: moveSwitchPlan.target };
   return { frame0, actionMenuRng, randomTurnNumber, state, sound, inputs, error, frames: frame, timeline, decisions, turnEvents, wide, finalWide: lastRules === null ? null : wideOf(lastRules), playerStats: player.stats, battleOutcome: lastRules?.battleOutcome ?? null, startRules, startFacility, cmdTrace, moveSwitch: moveSwitchRecord, actions: actionRecords };
