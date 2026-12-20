@@ -1,0 +1,103 @@
+// rpa9: player actions no round replay drove yet, pure side (no oracle, no engine): the option parsers, the GO ON variant plans (mirrored in tools/audio/romGoonVariant.py, pinned by
+// tests/rpa9ActionReplay.test.ts) and the rows that compare a ROM log with the engine's. REPLAY_GOON_VARIANT=N:wander|b|rest-no|retire-no|record-yes and
+// REPLAY_BATTLE_ACTION=N:T:bag|run-no|run-b|run-yes (docs/parity-mac/round-replay.md, "Player actions: the GO ON menu variants, BAG and RUN").
+
+export const GOON_VARIANTS = ["wander", "b", "rest-no", "retire-no", "record-yes"] as const;
+export type GoonVariant = (typeof GOON_VARIANTS)[number];
+export interface GoonVariantEntry {
+  battle: number;
+  variant: GoonVariant;
+}
+
+/** `N:variant[,N:variant...]` (0-based battle over the run, each battle once). */
+export function parseGoonVariants(value: string | undefined | null): GoonVariantEntry[] {
+  if (value === undefined || value === null || value === "") return [];
+  const out: GoonVariantEntry[] = [];
+  for (const part of value.split(",")) {
+    const m = /^(\d+):([a-z-]+)$/.exec(part);
+    if (!m || !(GOON_VARIANTS as readonly string[]).includes(m[2]!) || out.some((e) => e.battle === Number(m[1]))) {
+      throw new Error(`goon variant must be N:${GOON_VARIANTS.join("|")}[,N:variant], got "${value}"`);
+    }
+    out.push({ battle: Number(m[1]), variant: m[2] as GoonVariant });
+  }
+  return out;
+}
+export const goonVariantFor = (entries: readonly GoonVariantEntry[], battle: number): GoonVariant | null => entries.find((e) => e.battle === battle)?.variant ?? null;
+
+export type GoonStage = "menu" | "question" | "yesno" | "message";
+export type PlanStep = { op: "key"; stage: GoonStage; key: string } | { op: "goto"; item: "record" | "rest" | "retire" } | { op: "continue" };
+const key = (stage: GoonStage, k: string): PlanStep => ({ op: "key", stage, key: k });
+export const GOON_PLANS: Record<GoonVariant, PlanStep[]> = {
+  wander: [key("menu", "DOWN"), key("menu", "DOWN"), key("menu", "UP"), key("menu", "UP"), key("menu", "UP"), key("menu", "DOWN"), { op: "continue" }],
+  b: [key("menu", "B"), { op: "goto", item: "retire" }, key("menu", "A"), key("question", "B"), { op: "continue" }],
+  "rest-no": [{ op: "goto", item: "rest" }, key("menu", "A"), key("yesno", "DOWN"), key("yesno", "A"), { op: "continue" }],
+  "retire-no": [{ op: "goto", item: "retire" }, key("menu", "A"), key("question", "A"), { op: "continue" }],
+  "record-yes": [{ op: "goto", item: "record" }, key("menu", "A"), key("question", "UP"), key("question", "A"), key("message", "A"), { op: "continue" }],
+};
+/** MULTI_GO_ON_RECORD_REST_RETIRE; one less when the record is disabled. */
+export const GOON_ITEM_INDEX = { record: 1, rest: 2, retire: 3 } as const;
+export const gotoKeys = (cursor: number, target: number): string[] => (target > cursor ? Array(target - cursor).fill("DOWN") : Array(cursor - target).fill("UP"));
+export const planApplies = (variant: GoonVariant, recordDisabled: boolean): boolean => !(variant === "record-yes" && recordDisabled);
+
+export interface PressRecord {
+  stage: GoonStage;
+  key: string;
+  /** frames from the first input-ready menu frame */
+  frame: number;
+  cursorBefore: number;
+  taken: boolean;
+  /** frames from this press to the next press's input-ready frame (null: not taken, or the last press) */
+  toNextInput: number | null;
+  draws: number | null;
+}
+export interface GoonVariantRecord {
+  variant: GoonVariant;
+  applies: boolean;
+  done: boolean;
+  recordDisabled: boolean | null;
+  presses: PressRecord[];
+  /** engine side only: why the plan stopped (a stage the engine does not draw) */
+  stopped?: string;
+}
+
+const pressSig = (p: PressRecord | undefined) => (p === undefined ? null : [p.stage, p.key, p.cursorBefore, p.taken, p.frame, p.toNextInput, p.draws]);
+/** Row per press: the ROM's against the engine's (stage, key, cursor, taken, frame, frames to the next input, LCG draws over them). */
+export function goonVariantCompare(rom: GoonVariantRecord | null, engine: GoonVariantRecord | null): Record<string, unknown> {
+  if (rom === null) return { applies: false, match: true, why: "no ROM record (the battle was not won before a GO ON menu)" };
+  if (!rom.applies) return { variant: rom.variant, applies: false, match: true, why: `the variant needs the record enabled (the save disables it: ${rom.recordDisabled})` };
+  const rows: Record<string, unknown>[] = [];
+  const count = Math.max(rom.presses.length, engine?.presses.length ?? 0);
+  for (let i = 0; i < count; i += 1) {
+    const r = rom.presses[i];
+    const e = engine?.presses[i];
+    rows.push({ i, rom: r ?? null, engine: e ?? null, match: JSON.stringify(pressSig(r)) === JSON.stringify(pressSig(e)) });
+  }
+  const sameStop = engine !== null && engine.done === rom.done && engine.stopped === undefined;
+  const match = engine !== null && sameStop && rows.every((row) => row.match === true);
+  return { variant: rom.variant, applies: true, match, romDone: rom.done, engineDone: engine?.done ?? null, ...(engine?.stopped === undefined ? {} : { engineStopped: engine.stopped }),
+    firstDiff: rows.find((row) => row.match !== true)?.i ?? null, rows };
+}
+
+export const BATTLE_ACTIONS = ["bag", "run-no", "run-b", "run-yes"] as const;
+export type BattleAction = (typeof BATTLE_ACTIONS)[number];
+export interface BattleActionEntry {
+  battle: number;
+  turn: number;
+  action: BattleAction;
+}
+/** `N:T:action[,N:T:action...]` (battle N 0-based over the run, turn T 0-based; each battle and turn once). */
+export function parseBattleActions(value: string | undefined | null): BattleActionEntry[] {
+  if (value === undefined || value === null || value === "") return [];
+  const out: BattleActionEntry[] = [];
+  for (const part of value.split(",")) {
+    const m = /^(\d+):(\d+):([a-z-]+)$/.exec(part);
+    if (!m || !(BATTLE_ACTIONS as readonly string[]).includes(m[3]!) || out.some((e) => e.battle === Number(m[1]) && e.turn === Number(m[2]))) {
+      throw new Error(`battle action must be N:T:${BATTLE_ACTIONS.join("|")}[,N:T:action], got "${value}"`);
+    }
+    out.push({ battle: Number(m[1]), turn: Number(m[2]), action: m[3] as BattleAction });
+  }
+  return out;
+}
+export const battleActionFor = (entries: readonly BattleActionEntry[], battle: number, turn: number): BattleAction | null =>
+  entries.find((e) => e.battle === battle && e.turn === turn)?.action ?? null;
+export const battleActionsOf = (entries: readonly BattleActionEntry[], battle: number): BattleActionEntry[] => entries.filter((e) => e.battle === battle);

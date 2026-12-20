@@ -29,6 +29,8 @@ import { draftMenuCompare, parseDraftMenu, type DraftActionOption, type EngineDr
 import { draftSummaryCompare, parseDraftSummary, parseDraftSummary2, parseDraftSummaryKeys, romHoldFrames, romKeyPresses, type EngineDraftSummaryFrames } from "./draftSummaryReplay.ts";
 import { engineScreens, screenOptionBattle, screenOptionStage, screensCompare, type EngineScreenFrames } from "./swapScreenReplay.ts";
 import { censusDeal, censusRentals } from "./censusRound.ts";
+import { goonVariantCompare, goonVariantFor, parseGoonVariants } from "./actionReplay.ts";
+import { engineGoonVariant } from "./goonVariantEngine.ts";
 import { engineMoveSwitchFacts, moveSwitchCompare, moveSwitchFor, moveSwitchPersistence, parseMoveSwitch, slotAfterSwap, targetPresses, type EngineMoveSwitch } from "./moveSwitchReplay.ts";
 import "../../src/engine/monPicPixelsInstall.ts";
 import { writeFileSync, readFileSync } from "node:fs";
@@ -119,6 +121,9 @@ const roundReplay = (arg("round") ?? process.env.ROM_REPLAY_ROUND ?? "0") === "1
 // rpa5 (opt-in --move-switch=N:a:b[,...]): SELECT move switching at the first fight menu of battle N (0-based over the run); `currentMoveSwitch` is the entry of the battle being played.
 const moveSwitchEntries = parseMoveSwitch(arg("move-switch"));
 let currentMoveSwitch: ReturnType<typeof moveSwitchFor> = null;
+// rpa9 (opt-in --goon-variant=N:variant[,...]): GO ON menu actions after battle N (0-based over the run), compared per press with the engine's reference game; --battle-action below.
+const goonVariantEntries = parseGoonVariants(arg("goon-variant"));
+const goonVariantEngineCache = new Map<string, ReturnType<typeof engineGoonVariant> | string>();
 // Round replay draft rule (see strongestPositions): first (default) | strongest.
 const draftRule = (arg("draft") ?? process.env.ROM_REPLAY_DRAFT ?? "first") as "first" | "strongest";
 // The battle room's lines after a won Noland battle (DefeatedNolandSilver / DefeatedNolandGold, scripts.inc:128-166): the symbol's three lines when the
@@ -1431,6 +1436,23 @@ async function roundCompareMode(outPath: string | undefined = arg("out"), engine
       }
       return row;
     })();
+    // rpa9 (opt-in, only when the option named this battle): the GO ON menu variant, ROM against the engine's reference game played through the same plan.
+    const gvOption = goonVariantFor(goonVariantEntries, n);
+    const goonVariantRow = gvOption === null ? null : (() => {
+      const rom = romAfter?.goonVariant ?? null;
+      if (rom === null || rom.applies === false) return goonVariantCompare(rom, null);
+      let setupRound: any = null;
+      try { setupRound = JSON.parse(readFileSync(drive.battles?.[n]?.setup, "utf8"))?.round ?? null; } catch { /* the setup file is not there */ }
+      const after = Number(setupRound?.battleNum ?? n);
+      const key = `${gvOption}:${after}`;
+      if (!goonVariantEngineCache.has(key)) {
+        try { goonVariantEngineCache.set(key, engineGoonVariant(gvOption, after, engine.scene === "on" ? "on" : "off")); } catch (e) { goonVariantEngineCache.set(key, String(e)); }
+      }
+      const eng = goonVariantEngineCache.get(key)!;
+      const row: any = goonVariantCompare(rom, typeof eng === "string" ? null : eng);
+      if (typeof eng === "string") row.engineError = eng; else row.engineRefSeed = (eng as any).refSeed;
+      return row;
+    })();
     const dsRom = draftSummaryOf(n);
     const draftSummaryRow = dsRom === null ? null : draftSummaryCompare(draftSummary!, dsRom, typeof draftFrames.get(n) === "object" ? draftFrames.get(n) as EngineDraftSummaryFrames : null);
     if (draftSummaryRow !== null && typeof draftFrames.get(n) === "string") (draftSummaryRow as any).engineError = draftFrames.get(n);
@@ -1445,7 +1467,7 @@ async function roundCompareMode(outPath: string | undefined = arg("out"), engine
     if (draftMenuRow !== null && typeof draftMenuFrames.get(n) === "string") (draftMenuRow as any).engineError = draftMenuFrames.get(n);
     const screensMatchWith = (draftSummaryOk: boolean, draftHoldOk: boolean, draftMenuOk: boolean, swapScreensOk = screens === null || screens.match) => swapScreensOk && draftSummaryOk && (speech === null || speech.rom === null || JSON.stringify(speech.engine) === JSON.stringify(speech.rom))
       && (symbol === null || JSON.stringify(symbol.engine) === JSON.stringify(symbol.rom)) && (lobby === null || lobby.match) && (goon === null || goon.match)
-      && draftHoldOk && draftMenuOk && (moveSwitchRow === null || moveSwitchRow.match);
+      && draftHoldOk && draftMenuOk && (moveSwitchRow === null || moveSwitchRow.match) && (goonVariantRow === null || goonVariantRow.match === true);
     const screensMatch = screensMatchWith((draftSummaryRow === null || draftSummaryRow.match) && (draftSummary2Row === null || draftSummary2Row.match), draftHoldRow === null || draftHoldRow.match, draftMenuRow === null || draftMenuRow.match === true);
     // rsd1: the rental SUMMARY's one known class (a ROM CPU-time lag frame, draftSummaryReplay.ts LAG_FRAME_CLASS) keeps `match` false but counts for `matchExceptKnown`
     const screensMatchExceptKnown = screensMatchWith((draftSummaryRow === null || draftSummaryRow.matchExceptKnown === true) && (draftSummary2Row === null || draftSummary2Row.matchExceptKnown === true), draftHoldRow === null || draftHoldRow.matchExceptKnown === true, draftMenuRow === null || draftMenuRow.matchExceptKnown === true, screens === null || screens.match || screens.matchExceptKnown === true);
@@ -1454,7 +1476,7 @@ async function roundCompareMode(outPath: string | undefined = arg("out"), engine
       startDiffs: b.start?.diffs ?? null, selection: b.between?.selection ?? null,
       turns: cmp === null ? null : { matched: cmp.matched, engineStates: cmp.engineRows - 1, divergence: cmp.divergence, wideDiffPoints: (cmp.wide as any)?.diffPoints ?? null, wideFirst: (cmp.wide as any)?.first ?? null, wideFinal: (cmp.wide as any)?.final ?? null },
       alignment: b.alignment === undefined ? null : { k: b.engineDrawsBeforeActionMenu, path: b.alignment.path ?? null, strict: b.alignment.simulatedRngStrict ?? null, candidateKs: (b.alignment.candidates ?? []).map((c: any) => c.k), looseVerifiedKs: (b.alignment.candidates ?? []).filter((c: any) => c.verified).map((c: any) => c.k) },
-      ...(engineOnly ? { engineOnly: true } : {}), romStop: d?.stop ?? null, romOutcome: d?.outcome ?? null, speech, symbol, ...(lobby === null ? {} : { lobby }), ...(goon === null ? {} : { goon }), ...(moveSwitchRow === null ? {} : { moveSwitch: moveSwitchRow }), ...(screens === null ? {} : { screens }), ...(draftSummaryRow === null ? {} : { draftSummary: draftSummaryRow }), ...(draftSummary2Row === null ? {} : { draftSummary2: draftSummary2Row }), ...(draftHoldRow === null ? {} : { draftHold: draftHoldRow }), ...(draftMenuRow === null ? {} : { draftMenu: draftMenuRow }), screensMatch,
+      ...(engineOnly ? { engineOnly: true } : {}), romStop: d?.stop ?? null, romOutcome: d?.outcome ?? null, speech, symbol, ...(lobby === null ? {} : { lobby }), ...(goon === null ? {} : { goon }), ...(moveSwitchRow === null ? {} : { moveSwitch: moveSwitchRow }), ...(goonVariantRow === null ? {} : { goonVariant: goonVariantRow }), ...(screens === null ? {} : { screens }), ...(draftSummaryRow === null ? {} : { draftSummary: draftSummaryRow }), ...(draftSummary2Row === null ? {} : { draftSummary2: draftSummary2Row }), ...(draftHoldRow === null ? {} : { draftHold: draftHoldRow }), ...(draftMenuRow === null ? {} : { draftMenu: draftMenuRow }), screensMatch,
       ...(draftSummaryRow?.knownDifference ? { knownDraftSummary: draftSummaryRow.knownDifference } : {}),
       ...(draftSummary2Row?.knownDifference ? { knownDraftSummary2: draftSummary2Row.knownDifference } : {}),
       ...(screens?.knownDifference ? { knownScreens: screens.knownDifference } : {}),

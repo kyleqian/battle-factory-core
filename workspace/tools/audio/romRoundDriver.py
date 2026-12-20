@@ -29,6 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import soundEventProbe as sep  # noqa: E402  (EmeraldOracle, BattleLab, validate_request, drive_lab, REF, HARNESS, PROFILES)
 import romDecisionDriver  # noqa: E402
 import romSwapVariant  # noqa: E402  (rpa4: --swap-variant)
+import romGoonVariant  # noqa: E402  (rpa9: --goon-variant)
 import battle_lab  # noqa: E402  (on sys.path through soundEventProbe)
 
 WORKSPACE = Path(__file__).resolve().parents[2]
@@ -51,9 +52,10 @@ GOON_RANGES = {"menu": (PRE + "AskReadyForRegularOpponent", PRE + "AskRecordBatt
                "rest": (PRE + "AskPauseChallenge", PRE + "AskRetireChallenge"), "retire": (PRE + "AskRetireChallenge", PRE + "AskSwapMon"),
                "headmenu": (PRE + "AskReadyForHead", PRE + "AskSwapBeforeHead")}  # fla3: the menu before the Factory Head (Noland's battle): the same items, its own script
 GOON_SCRIPT_RANGE = (PRE + "AskReadyForOpponent", PRE + "AskSwapMon")
+GOON_RECORDED_RANGE = ("BattleFrontier_EventScript_SaveBattle", "BattleFrontier_BattleTowerLobby_EventScript_EndSaveBattle")  # rpa9: the "recorded" message after RECORD-YES
 GOON_TEXTS = tuple("BattleFrontier_BattleFactoryPreBattleRoom_Text_" + t for t in ("RecordLatestBattle", "SaveAndQuitGame", "RetireFromChallenge"))
 LOBBY_TEXT_NAMES = tuple(t.split("_Text_")[-1] for t in LOBBY_TEXTS)
-STATIC_OBJECT = {"sMenu": "src/menu.o"}
+STATIC_OBJECT = {"sMenu": "src/menu.o", "sProcessInputDelay": "src/script_menu.o"}
 GOON_ITEMS = {"record": 1, "rest": 2, "retire": 3}  # MULTI_GO_ON_RECORD_REST_RETIRE; with the record disabled (GO ON, REST, RETIRE) the index is one less
 # Noland's lines in the battle room script (BattleFactoryBattleRoom scripts.inc:113-167), found by their text pointers in the script's bytecode.
 BRAIN_SCRIPT_RANGE = ("BattleFrontier_BattleFactoryBattleRoom_EventScript_BattleNoland", "BattleFrontier_BattleFactoryBattleRoom_Text_NolandImFactoryHead")
@@ -76,7 +78,7 @@ PULSE = 16  # one press every 16 frames (the lab / driver idiom for message wait
 BETWEEN_FRAME_CAP = 30000
 STATIC_NAMES = ("sFactorySelectScreen", "Select_Task_HandleChooseMons", "Select_Task_HandleMenu", "Select_Task_HandleYesNo", "Select_Task_OpenSummaryScreen",
                 "sFactorySwapScreen", "sGlobalScriptContext", "sPerformedRentalSwap", "Swap_CB2", "Swap_HandleQuitSwappingResponse", "Swap_HandleAcceptMonResponse", "Swap_Task_HandleChooseMons", "Swap_Task_HandleMenu", "Swap_Task_HandleYesNo",
-                "Swap_Task_Exit", "Swap_TaskCantHaveSameMons", "Task_HandleYesNoInput", "CB2_Overworld", "BattleMainCB2", "Task_HandleMultichoiceInput", "sMenu")
+                "Swap_Task_Exit", "Swap_TaskCantHaveSameMons", "Task_HandleYesNoInput", "CB2_Overworld", "BattleMainCB2", "Task_HandleMultichoiceInput", "sMenu", "sProcessInputDelay", "WaitForAorBPress")
 # The swap prompt's YES/NO box: before an ordinary trainer (AskSwapMon) and before the Factory Head (AskSwapBeforeHead), as [start, end) label pairs.
 SWAP_PROMPT_LABELS = (("BattleFrontier_BattleFactoryPreBattleRoom_EventScript_AskSwapMon", "BattleFrontier_BattleFactoryPreBattleRoom_EventScript_SwapMons"),
                       ("BattleFrontier_BattleFactoryPreBattleRoom_EventScript_AskSwapBeforeHead", "BattleFrontier_BattleFactoryPreBattleRoom_EventScript_WalkToBattleRoomLv50"))
@@ -1189,7 +1191,7 @@ def goon_buttons(rom, goon, frames):
     return [], False
 
 
-def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, draft_rule="first", stop_at_draft=False, lobby=False, goon=None, screens=None, draft_summary=None, draft_summary2=None, draft_hold=None, draft_menu=None, gap=None, dwell=None, swap_variant=None):
+def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, draft_rule="first", stop_at_draft=False, lobby=False, goon=None, screens=None, draft_summary=None, draft_summary2=None, draft_hold=None, draft_menu=None, gap=None, dwell=None, swap_variant=None, goon_variant=None):
     """new_round: from the end of a round (a loss, or the seventh win) through the Lobby (the result text, the save, the record prompt), the
     attendant (the player stands facing him: A talks; take the challenge, Level 50, save YES), the walk, the new draft (the rental screen,
     driven by select_buttons with the draft rule) to the next round's first action menu. Every YES/NO there is answered A."""
@@ -1228,6 +1230,13 @@ def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, dra
         lobby_rec = progress["lobby"] = {"before": rom.frontier_facts(), "freeControl": None}
     if goon is not None:
         goon_rec = progress["goon"] = {"item": goon, "ranges": {k: (rom.sym[a], rom.sym[b]) for k, (a, b) in GOON_RANGES.items()}, "selected": None, "answered": None, "done": False}
+    gv_ranges = None
+    if goon_variant is not None:
+        gv_ranges = {k: (rom.sym[a], rom.sym[b]) for k, (a, b) in GOON_RANGES.items()}
+        gv_ranges["recorded"] = tuple(rom.sym[n] for n in GOON_RECORDED_RANGE)
+        if extra_sites is None:
+            extra_sites = {}
+            progress["texts"] = []
     while True:
         cb2 = rom.cb2()
         if swap_log is not None and cb2 != st["Swap_CB2"]:
@@ -1270,9 +1279,14 @@ def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, dra
         draft_step = ds_now.step(live, frames, cb2) if ds_now is not None and new_round and not stop_at_draft else None
         if goon_rec is not None and not goon_rec["done"]:
             goon_buttons_now, goon_handled = goon_buttons(rom, goon_rec, frames)
+        if goon_variant is not None and not goon_variant.done and new_round is False:
+            goon_buttons_now, goon_handled = goon_variant.step(rom, live, frames, gv_ranges)
         select_live = rom.u32(st["sFactorySelectScreen"]) != 0 and any(f in live for f in (st["Select_Task_HandleChooseMons"], st["Select_Task_HandleMenu"],
                                                                                          st["Select_Task_HandleYesNo"], st["Select_Task_OpenSummaryScreen"]))
-        if goon_handled:
+        if goon_handled and goon_variant is not None and goon_rec is None:
+            state = "goon-variant"
+            buttons = goon_buttons_now
+        elif goon_handled:
             state = f"goon-{goon_rec['item']}"
             buttons = goon_buttons_now
         elif draft_step is not None:
@@ -1455,6 +1469,8 @@ def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, dra
     if swap_variant is not None:
         progress["swapVariant"] = {"variant": swap_variant.variant, "hold": swap_variant.hold, "delay": swap_variant.delay, **({"key": swap_variant.key} if swap_variant.key != "DOWN" else {}), "events": swap_variant.events, "done": swap_variant.done(), **swap_log.record(),
                                    "exit": exit_seen, "enemyMonId": swap_log.enemy_mon}
+    if goon_variant is not None:
+        progress["goonVariant"] = goon_variant.record()
     if goon_rec is not None:
         goon_rec.pop("ranges")
         goon_rec["texts"] = [t for t in progress["texts"] if t in ("RecordLatestBattle", "SaveAndQuitGame", "RetireFromChallenge")]
@@ -1539,7 +1555,9 @@ def main():
             "draftMenu": None if opt("--draft-menu") in (None, "") else parse_draft_menu(opt("--draft-menu")),
             # rpa5, opt-in: --move-switch N:a:b[,N:a:b] swaps move slots a and b with SELECT at the first fight menu of battle N (0-based over the run); the engine's round mode parses it
             "moveSwitch": opt("--move-switch", ""),
-            "swapVariant": None if opt("--swap-variant") in (None, "") else romSwapVariant.parse_swap_variants(opt("--swap-variant"))}
+            "swapVariant": None if opt("--swap-variant") in (None, "") else romSwapVariant.parse_swap_variants(opt("--swap-variant")),
+            # rpa9, opt-in: --goon-variant N:wander|b|rest-no|retire-no|record-yes (GO ON menu actions after battle N, then GO ON; romGoonVariant.py)
+            "goonVariant": {} if opt("--goon-variant") in (None, "") else romGoonVariant.parse_goon_variants(opt("--goon-variant"))}
     if args["swapVariant"] is not None and (args["summary"] is not None or args["refuse"] is not None):
         raise SystemExit("romRoundDriver: --swap-variant is exclusive with --summary and --refuse")
     if args["draftMenu"] is not None and (args["draftHold"] is not None or args["draftSummary"] is not None):
@@ -1642,12 +1660,15 @@ def main():
                 screens = screen_script(rom, args, n, b)
                 sv = args["swapVariant"]
                 swap_variant = romSwapVariant.SwapVariant(*sv[n]) if sv is not None and n in sv and (b.get("swapAfter") or {}).get("type") in ("accept", "cancel") else None
+                goon_variant = romGoonVariant.GoonVariant(args["goonVariant"][n], lcg_distance) if n in args["goonVariant"] and goon_item is None else None
                 drive_between(rom, b.get("swapAfter"), BETWEEN_FRAME_CAP, entry["between"], delay_k if n == delay_at else 0, goon=goon_item, screens=screens,
-                              swap_variant=swap_variant, gap=gap, dwell=(dwell[2], dwell[0]) if dwell is not None and dwell[1] == n else None)
+                              swap_variant=swap_variant, goon_variant=goon_variant, gap=gap, dwell=(dwell[2], dwell[0]) if dwell is not None and dwell[1] == n else None)
                 generation = entry["between"]["generation"]
                 continue
             if goon_item is not None and not retired:
                 result["goonNotApplied"] = {"battle": n, "item": goon_item, "why": "the battle was not won before a GO ON menu"}
+            if n in args["goonVariant"]:
+                result.setdefault("goonVariantNotApplied", []).append({"battle": n, "variant": args["goonVariant"][n], "why": "the battle was not won before a GO ON menu"})
             rounds_done += 1
             lobby_args = {"lobby": True} if args["lobby"] or retired else {}
             if retired:
