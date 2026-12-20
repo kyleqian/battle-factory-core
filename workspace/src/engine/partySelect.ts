@@ -37,7 +37,7 @@ import {
 } from "./battlePartySummary.ts";
 import { createFactoryCorpusPartyMember, type FactoryCorpusPartyMemberState } from "./factoryCorpusParty.ts";
 import type { LiveBattleMemberView } from "./factoryRentalPresentation.ts";
-import type { SummaryScreenState } from "./summaryScreen.ts";
+import { SUMMARY_FADE_FINISH_TICKS, type SummaryScreenState } from "./summaryScreen.ts";
 import { movePartyMenuCursor, partyMenuDirection, type PartyMenuCursor, type PartyMenuRightColumn } from "./partyMenuCursor.ts";
 import { playFailureSe, playSelectSe } from "./screenSounds.ts";
 
@@ -91,6 +91,8 @@ export interface PartySelectState {
   summaryMons: BattlePartySummaryMons;
   /** Non-null from the SUMMARY press until the summary's exit fade has settled on the re-inited menu (battlePartySummary.ts). */
   summary: SummaryScreenState | null;
+  /** Ticks the re-inited menu still ignores keys after the summary hands back (pty1 c: the first key is read SUMMARY_FADE_FINISH_TICKS after the fade ends). */
+  summaryReturnLock?: number;
   /** Null until SEND OUT is confirmed; then frames since that input edge. */
   sendOutElapsed: number | null;
   /** Source party-menu refusal text; null during ordinary list/submenu input. */
@@ -510,8 +512,12 @@ export function partySendOutPhase(elapsed: number, timing: PartySendOutTiming = 
   return "blankMessage";
 }
 
-/** The list is usable only after its press-relative fade-in has settled. */
-export const PARTY_LIST_INPUT_ELAPSED = PARTY_ENTRY_SETTLED_START;
+/**
+ * The list is usable only after its press-relative fade-in has settled AND gPaletteFade.active has cleared: the active flag outlives the visible fade by
+ * about 4 passes (palette.c IsSoftwarePaletteFadeFinishing) and Task_HandleChooseMonInput waits on it (party_menu.c:1261, :2740). ROM, forced replacement
+ * (sba1-faint-s95-on, DOWN mashed from frame 626): the cursor first moves at 646, the engine at 641.
+ */
+export const PARTY_LIST_INPUT_ELAPSED = PARTY_ENTRY_SETTLED_START + SUMMARY_FADE_FINISH_TICKS;
 
 // RAM-derived from `dump-party-icon-bounce.py`, documented in
 // docs/party-menu-notes.md.  The normal full-HP icon animation has a
@@ -616,7 +622,7 @@ export function advancePartySelect(state: PartySelectState, newKeys: ReadonlySet
   if (next.summary !== null) {
     // The summary screen owns the screen and every key (sum241, battlePartySummary.ts).
     const summary = stepBattlePartySummary(next.summary, newKeys, next.summaryMons);
-    if (battlePartySummaryReturned(summary)) return { ...next, summary: null };
+    if (battlePartySummaryReturned(summary)) return { ...next, summary: null, summaryReturnLock: SUMMARY_FADE_FINISH_TICKS - 1 };
     if (battlePartySummaryExitBegins(next.summary, summary)) {
       // CB2_ReturnToPartyMenuFromSummaryScreen: the menu re-inits on gLastViewedMonIndex with its action window open at row 0
       // and PARTY_MSG_DO_WHAT_WITH_MON; those fields land now so the exit fade-in reveals the re-inited menu.
@@ -632,6 +638,10 @@ export function advancePartySelect(state: PartySelectState, newKeys: ReadonlySet
       };
     }
     return { ...next, summary };
+  }
+  if (next.summaryReturnLock !== undefined) {
+    const { summaryReturnLock: lock, ...unlocked } = next;
+    return lock > 1 ? { ...unlocked, summaryReturnLock: lock - 1 } : unlocked;
   }
   if (next.message !== null) {
     // TextPrinterWait (text.c:884-899): the refusal message's A / B press, read only once the printer is done.

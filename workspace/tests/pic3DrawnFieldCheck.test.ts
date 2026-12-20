@@ -39,8 +39,10 @@ describe("pic3: the drawn-field check finds nothing over replayed play", () => {
 
   // rpa3b: Scene OFF seed 0 -> 2 (the next-trainer roll from the live RNG sent seed 0's round to a loss in battle 2). A scan of seeds 0..6 (same options): 1 / 3 / 5 / 6 end
   // before battle 3 or draw nothing past it, none draws a row; 2 (battle 5) and 4 (battle 6) run the 60,000 frames inside the budget, so the lowest, 2, is pinned.
-  it("a generated round in Scene OFF (soak seed 2, three battles)", () => {
-    const { result, log } = soakDrawCheck(2, "off");
+  // pty1 re-pin 2 -> 0 (the party menu's first press and the SUMMARY return moved the soak trajectories: seed 2's round now ends in battle 2). A scan of seeds 0..8 (same options): 0 (battle 3),
+  // 1 (7), 6 (5) and 8 (6) reach battle 3 or later and none draws a row (3, 4, 7 end in battle 1); the lowest, 0, is pinned.
+  it("a generated round in Scene OFF (soak seed 0, three battles)", () => {
+    const { result, log } = soakDrawCheck(0, "off");
     expect(result.outcome).toBe("OK");
     expect(result.battle).toBeGreaterThanOrEqual(3);
     expect(log.rows()).toEqual([]);

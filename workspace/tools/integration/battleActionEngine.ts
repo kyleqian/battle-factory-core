@@ -4,9 +4,11 @@
 // input-ready tick (or the menu's return) and the LCG steps over them.
 import { BAG_MESSAGE_RETURN_AT, FORFEIT_BOX_AT, FORFEIT_CLOSING_RETURN_AT } from "../../src/engine/battleCommandPresentation.ts";
 import { lcgDistance } from "./gapReplay.ts";
-import type { ActionPress, ActionRecord, BattleAction } from "./actionReplay.ts";
+import { PARTY_PLANS, PARTY_CANCEL_SLOT, isPartyAction, type ActionPress, type ActionRecord, type BattleAction, type PartyAction, type PartyScreen } from "./actionReplay.ts";
+import { PARTY_SELECT_CANCEL_CLOSE_TOTAL_FRAMES, PARTY_SELECT_OPEN_INPUT_FRAMES } from "../../src/engine/battlePartySelect.ts";
+import { advanceSummaryScreen } from "../../src/engine/summaryScreen.ts";
 
-export const ACTION_CURSOR: Record<BattleAction, number> = { bag: 1, "run-no": 3, "run-b": 3, "run-yes": 3 };
+export const ACTION_CURSOR: Record<BattleAction, number> = { bag: 1, "run-no": 3, "run-b": 3, "run-yes": 3, "party-b": 2, "party-cancel": 2, "party-wander": 2, "party-sub-b": 2, "party-summary": 2 };
 const ACTION_CAP = 1500;
 
 export interface ActionIO {
@@ -16,6 +18,8 @@ export interface ActionIO {
   frame(): number;
   ended(): boolean;
   rng(): number;
+  /** rpa11: the engine's party selector (state.battlePartySelect), for the party visits */
+  party?(): any;
 }
 
 /** What the ROM's controller shows on the next tick: the action menu (HandleInputChooseAction), the forfeit question taking input (PlayerHandleYesNoInput), or neither. */
@@ -29,7 +33,147 @@ export function observeAction(p: any): { s: "action" | "yesno" | "other"; cursor
   return { s: "other", cursor: 0 };
 }
 
-export function playBattleAction(action: BattleAction, turn: number, io: ActionIO, probe?: number, firstDelay = 0): ActionRecord {
+const SUMMARY_PAGE_INDEX: Record<string, number> = { info: 0, skills: 1, battleMoves: 2, contestMoves: 3 };
+const PARTY_NAV_CAP = 8;
+
+/** rpa11: what the engine's party flow takes on the next tick, as the ROM driver's party_screen reads it: the action menu (no selector), the row menu, the row's window, the summary screen
+ * (the settled state the keys are applied to), or none. cursor: action cursor / slot (CANCEL 7) / window row / page * 8 + mon. */
+export function observeParty(p: any, party: any): { s: "action" | PartyScreen | "other"; cursor: number } {
+  if (!party) {
+    const o = observeAction(p);
+    return o.s === "action" ? { s: "action", cursor: o.cursor } : { s: "other", cursor: 0 };
+  }
+  // pty1 (b): the tick that restores the action menu after the party menu's B / CANCEL already takes its key.
+  if (party.outcome?.kind === "cancel" && party.closeElapsed !== null && party.closeElapsed + 1 >= PARTY_SELECT_CANCEL_CLOSE_TOTAL_FRAMES) return { s: "action", cursor: p?.actionCursor ?? 0 };
+  if (party.outcome !== null) return { s: "other", cursor: 0 };
+  if (party.summary !== null) {
+    const st = advanceSummaryScreen(party.summary);
+    if (st.transition || st.pageTransition || st.monTransition || !st.isOpen || st.moveSelect || st.inputLockTicks > 0) return { s: "other", cursor: 0 };
+    return { s: "summary", cursor: SUMMARY_PAGE_INDEX[st.page]! * 8 + st.selectedSlot };
+  }
+  if (party.openElapsed < PARTY_SELECT_OPEN_INPUT_FRAMES || party.message !== null || party.summaryReturnLock !== undefined) return { s: "other", cursor: 0 };
+  if (party.submenuOpen) return { s: "sub", cursor: party.actionCursor };
+  return { s: "party", cursor: party.cursor === "cancel" ? PARTY_CANCEL_SLOT : party.cursor };
+}
+
+/** rpa11: a party-menu visit (actionReplay.ts PARTY_PLANS), the engine's side of romDecisionDriver.py `party_action`. */
+function playPartyAction(action: PartyAction, turn: number, io: ActionIO, probe?: number, openProbe?: readonly [number, number]): ActionRecord {
+  const presses: ActionPress[] = [];
+  const first = io.frame();
+  const plan = PARTY_PLANS[action];
+  const target = ACTION_CURSOR[action];
+  let stage: "nav" | "keys" | "done" = "nav";
+  let step = 0;
+  let navs = 0;
+  let wrong = 0;
+  let left = false;
+  let hold = false;
+  let lastPress = 0;
+  let probed: number | null = null;
+  let acceptedAtEnd = false;
+  let openProbed: number | null = null;
+  let openAccepted = false;
+  let openSeen = false;
+  let tag = "";
+  let pending: { stage: ActionPress["stage"]; key: string; frame: number; cursorBefore: number; rng: number } | null = null;
+  const closePress = () => {
+    if (pending === null) return;
+    presses.push({ stage: pending.stage, key: pending.key, frame: pending.frame, cursorBefore: pending.cursorBefore, toNextInput: io.frame() - first - pending.frame,
+      draws: lcgDistance(pending.rng, io.rng() >>> 0, 4000), after: tag });
+    pending = null;
+  };
+  const press = (key: string, stg: ActionPress["stage"], cursor: number) => {
+    closePress();
+    pending = { stage: stg, key, frame: io.frame() - first, cursorBefore: cursor, rng: io.rng() >>> 0 };
+    lastPress = io.frame();
+    io.step([key]);
+    hold = true;
+  };
+  const rec = (end: ActionRecord["end"]): ActionRecord => ({ turn, action, presses, end, ...(probed === null ? {} : { probe: { n: probe!, frame: probed - first, accepted: acceptedAtEnd } }),
+    ...(openProbed === null ? {} : { openProbe: { n: openProbe![0], step: openProbe![1], frame: openProbed - first, accepted: openAccepted } }) });
+  for (;;) {
+    if (io.ended()) return rec("stuck");
+    if (hold) {
+      hold = false;
+      io.step([]);
+      continue;
+    }
+    if (io.frame() - first > ACTION_CAP) return rec("stuck");
+    if (probe !== undefined && probed === null && stage === "done" && io.frame() - lastPress === probe) {
+      probed = io.frame();
+      io.step(["RIGHT"]);
+      hold = true;
+      continue;
+    }
+    const o = observeParty(io.command(), io.party?.() ?? null);
+    if (o.s === "action") {
+      tag = `action:${o.cursor}`;
+      if (stage === "nav") {
+        if (o.cursor === target) {
+          stage = "keys";
+          press("A", "menu", o.cursor);
+        } else if (o.cursor & 1) press("LEFT", "menu", o.cursor);
+        else press(o.cursor & 2 ? "UP" : "DOWN", "menu", o.cursor);
+        continue;
+      }
+      if (left && stage === "keys") throw new Error(`party action ${action}: the action menu is back before the plan's last press`);
+      if (left && stage === "done" && (probe === undefined || (probed !== null && io.frame() - probed >= 3))) {
+        closePress();
+        acceptedAtEnd = (o.cursor & 1) !== (target & 1);
+        return rec("return");
+      }
+      io.step([]);
+      continue;
+    }
+    if (stage !== "nav") left = true;
+    if (o.s !== "other") tag = `${o.s}:${o.cursor}`;
+    const probing = openProbe !== undefined && stage === "keys" && step === openProbe[1] + 1 && openProbed === null;
+    if (probing && io.frame() - lastPress === openProbe![0]) {
+      openProbed = io.frame();
+      io.step(["DOWN"]);
+      hold = true;
+      continue;
+    }
+    if ((o.s === "party" || o.s === "sub") && openProbed !== null && !openSeen) {
+      openSeen = true;
+      openAccepted = o.cursor !== 0;
+    }
+    if (o.s === "other" || stage !== "keys" || probing) {
+      io.step([]);
+      continue;
+    }
+    if (step < plan.length && plan[step]![0] !== o.s) {
+      wrong += 1;
+      if (wrong >= 30) throw new Error(`party action ${action}: the ${o.s} screen takes input but step ${step} of the plan is on the ${plan[step]![0]} screen`);
+      io.step([]);
+      continue;
+    }
+    wrong = 0;
+    let sent = false;
+    while (!sent && step < plan.length && plan[step]![0] === o.s) {
+      const key = plan[step]![1];
+      if (key.startsWith("@")) {
+        const to = key === "@cancel" ? PARTY_CANCEL_SLOT : Number(key.slice(1));
+        if (o.cursor === to) {
+          step += 1;
+          continue;
+        }
+        if (navs >= PARTY_NAV_CAP) throw new Error(`party action ${action}: the party cursor did not reach ${key}`);
+        navs += 1;
+        press(to > o.cursor || to === PARTY_CANCEL_SLOT ? "DOWN" : "UP", o.s, o.cursor);
+      } else {
+        step += 1;
+        if (step === plan.length) stage = "done";
+        press(key, o.s, o.cursor);
+      }
+      sent = true;
+    }
+    if (!sent) io.step([]);
+  }
+}
+
+export function playBattleAction(action: BattleAction, turn: number, io: ActionIO, probe?: number, firstDelay = 0, openProbe?: readonly [number, number]): ActionRecord {
+  if (isPartyAction(action)) return playPartyAction(action, turn, io, probe, openProbe);
   const presses: ActionPress[] = [];
   const first = io.frame();
   const target = ACTION_CURSOR[action];

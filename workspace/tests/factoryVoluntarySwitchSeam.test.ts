@@ -29,7 +29,7 @@ import {
   PARTY_SELECT_CLOSE_FIELD_HOLD_FRAMES,
   PARTY_SELECT_CLOSE_FIELD_REVEAL_FRAMES,
   PARTY_SELECT_CLOSE_MENU_FRAMES,
-  PARTY_SELECT_OPEN_TOTAL_FRAMES,
+  PARTY_SELECT_OPEN_INPUT_FRAMES,
   PARTY_SELECT_CLOSE_MENU_FADE_FRAMES,
   PARTY_SELECT_CLOSE_MENU_HOLD_FRAMES,
   PARTY_SELECT_CLOSE_TOTAL_FRAMES,
@@ -117,7 +117,7 @@ function commandToActionMenu(state: FactoryRoundBattleOrchestratorState) {
 
 function settlePartyOpenFade(state: FactoryRoundBattleOrchestratorState): FactoryRoundBattleOrchestratorState {
   let next = state;
-  while (next.battlePartySelect !== null && next.battlePartySelect.openElapsed < PARTY_SELECT_OPEN_TOTAL_FRAMES) {
+  while (next.battlePartySelect !== null && next.battlePartySelect.openElapsed < PARTY_SELECT_OPEN_INPUT_FRAMES) {
     next = advanceFactoryRoundBattleCommand(next, new Set());
   }
   return next;

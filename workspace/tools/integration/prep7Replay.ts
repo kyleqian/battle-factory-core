@@ -12,6 +12,7 @@ import {
   liveMoveAnimationDuration, liveMoveAnimationPresentation,
 } from "../../src/engine/liveMoveAnimation.ts";
 import type { GbaButton } from "../../src/input.ts";
+import { PARTY_SELECT_OPEN_INPUT_FRAMES } from "../../src/engine/battlePartySelect.ts";
 import type { BattleMoveAnimationRequest } from "../../src/engine/battleMoveAnimation.ts";
 
 class StallError extends Error {}
@@ -129,7 +130,7 @@ export function prep7Replay(
     if (slot === "cancel-party") {
       pulse("DOWN");
       pulse("A");
-      until(() => (state.battlePartySelect?.openElapsed ?? -1) >= 62);
+      until(() => (state.battlePartySelect?.openElapsed ?? -1) >= PARTY_SELECT_OPEN_INPUT_FRAMES);
       pulse("B");
       until(() => phase() === "action-menu");
       pulse("UP");
@@ -139,7 +140,7 @@ export function prep7Replay(
     if (typeof slot === "object") {
       pulse("DOWN"); // FIGHT -> POKéMON on the ordinary action menu.
       pulse("A");
-      until(() => (state.battlePartySelect?.openElapsed ?? -1) >= 62);
+      until(() => (state.battlePartySelect?.openElapsed ?? -1) >= PARTY_SELECT_OPEN_INPUT_FRAMES);
       while (state.battlePartySelect!.cursor !== slot.switch) pulse("DOWN");
       pulse("A"); // SEND OUT submenu.
       pulse("A");

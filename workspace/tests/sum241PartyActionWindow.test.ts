@@ -7,7 +7,7 @@ import {
   advanceBattlePartySelect,
   battlePartySelectStateForForcedParty,
   createBattlePartySelectState,
-  PARTY_SELECT_OPEN_TOTAL_FRAMES,
+  PARTY_SELECT_OPEN_INPUT_FRAMES,
   renderBattlePartySelect,
   SUBMENU_OPEN_VISUAL_DELAY,
   type BattlePartySelectState,
@@ -110,13 +110,14 @@ const settleReturn = <S extends { summary: SummaryScreenState | null }>(
   state: S,
 ): S => {
   let next = state;
-  for (let i = 0; i < 200 && next.summary !== null; i += 1) next = step(next, new Set());
+  const locked = (s: S): boolean => (s as { summaryReturnLock?: number }).summaryReturnLock !== undefined;
+  for (let i = 0; i < 200 && (next.summary !== null || locked(next)); i += 1) next = step(next, new Set());
   if (next.summary !== null) throw new Error("summary never returned");
   return next;
 };
 
 /** Idles the menu through its open palette fade: input is ignored until it ends (party_menu.c:1259-1261). */
-const settleOpenFade = (state: BattlePartySelectState): BattlePartySelectState => idle(voluntaryStep, state, PARTY_SELECT_OPEN_TOTAL_FRAMES);
+const settleOpenFade = (state: BattlePartySelectState): BattlePartySelectState => idle(voluntaryStep, state, PARTY_SELECT_OPEN_INPUT_FRAMES);
 
 /** A live selector whose party has been through a 0 -> 2 switch (rows MACHAMP / HARIYAMA / GRANBULL), with live battle values. */
 function switchedVoluntarySelector() {

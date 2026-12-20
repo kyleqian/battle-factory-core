@@ -9,7 +9,7 @@ import {
   advanceBattlePartySelect,
   battlePartySelectStateForForcedParty,
   createBattlePartySelectState,
-  PARTY_SELECT_OPEN_TOTAL_FRAMES,
+  PARTY_SELECT_OPEN_INPUT_FRAMES,
   renderBattlePartySelect,
   type BattlePartySelectState,
 } from "../src/engine/battlePartySelect.ts";
@@ -45,7 +45,7 @@ function voluntarySelector(): BattlePartySelectState {
   const battle = carrier.battle!;
   if (battle.boundary.kind !== "decision-required" || battle.boundary.request.kind !== "command") throw new Error("expected a command");
   let state = createBattlePartySelectState(battle.boundary.request, battle.rules.rulesContext, undefined, RECORDS);
-  for (let i = 0; i < PARTY_SELECT_OPEN_TOTAL_FRAMES; i += 1) state = advanceBattlePartySelect(state, new Set());
+  for (let i = 0; i < PARTY_SELECT_OPEN_INPUT_FRAMES; i += 1) state = advanceBattlePartySelect(state, new Set());
   return state;
 }
 

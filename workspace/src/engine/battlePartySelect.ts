@@ -40,7 +40,7 @@ import {
   type BattlePartyActions,
   type BattlePartySummaryMons,
 } from "./battlePartySummary.ts";
-import type { SummaryScreenState } from "./summaryScreen.ts";
+import { SUMMARY_FADE_FINISH_TICKS, type SummaryScreenState } from "./summaryScreen.ts";
 import { battlePartyDisplayRows, IDENTITY_BATTLE_PARTY_ORDER, type BattlePartyCurrentOrder } from "./battlePartyOrder.ts";
 import type { BattleScriptRulesContext } from "./battleScriptRulesContext.ts";
 import { voluntarySwitchTrap } from "./battleSwitchTrap.ts";
@@ -231,6 +231,8 @@ export type BattlePartySelectState = Readonly<{
    * the submenu's "Do what with this {PKMN}?" message window stays through the fade-out (messageWindowSwappedFor).
    */
   sendOutConfirmed?: true;
+  /** pty1 (c): ticks the rebuilt menu still ignores keys after the summary's exit fade (gPaletteFade.active, party_menu.c:2740). */
+  summaryReturnLock?: number;
 }>;
 
 export type BattlePartySelectClosePhase =
@@ -272,6 +274,14 @@ export const PARTY_SELECT_OPEN_TOTAL_FRAMES =
   + PARTY_SELECT_OPEN_FIELD_FADE_FRAMES
   + PARTY_SELECT_OPEN_BLACK_HOLD_FRAMES
   + PARTY_SELECT_OPEN_MENU_FADE_FRAMES;
+
+/**
+ * First openElapsed whose press the party menu reads (pty1 a). The software fade keeps gPaletteFade.active set for the
+ * last passes after the 16 visible steps (palette.c IsSoftwarePaletteFadeFinishing), the same SUMMARY_FADE_FINISH_TICKS
+ * the summary screen's entry lock carries; the ROM ignores presses at A+62, 64, 66 and takes A+67 (engine open 62 -> 66).
+ */
+export const PARTY_SELECT_OPEN_INPUT_FRAMES =
+  PARTY_SELECT_OPEN_TOTAL_FRAMES + SUMMARY_FADE_FINISH_TICKS;
 
 export function battlePartySelectOpenPhase(
   openElapsed: number,
@@ -666,7 +676,9 @@ export function advanceBattlePartySelect(
   if (state.summary !== null) {
     // The summary screen owns the screen and every key (sum241, battlePartySummary.ts).
     const summary = stepBattlePartySummary(state.summary, newKeys, requireSummaryMons(state));
-    if (battlePartySummaryReturned(summary)) return Object.freeze({ ...next, summary: null });
+    // The first key after the exit fade is read SUMMARY_FADE_FINISH_TICKS ticks after the fade ends (ROM b+69 = 65 + 4):
+    // the handing-back tick is the first of them and the menu's own first tick the last.
+    if (battlePartySummaryReturned(summary)) return Object.freeze({ ...next, summary: null, summaryReturnLock: SUMMARY_FADE_FINISH_TICKS - 1 });
     if (battlePartySummaryExitBegins(state.summary, summary)) {
       return Object.freeze({ ...menuAfterSummaryReturn(next, summary.selectedSlot), summary });
     }
@@ -674,8 +686,12 @@ export function advanceBattlePartySelect(
   }
   // Task_HandleChooseMonInput / Task_HandleSelectionMenuInput run only once the open palette fade has settled
   // (!gPaletteFade.active, party_menu.c:1261): every earlier press is ignored.
-  const inputLive = state.openElapsed >= PARTY_SELECT_OPEN_TOTAL_FRAMES;
+  const inputLive = state.openElapsed >= PARTY_SELECT_OPEN_INPUT_FRAMES;
   if (!inputLive) return next;
+  if (state.summaryReturnLock !== undefined) {
+    const { summaryReturnLock: _lock, ...unlocked } = next;
+    return Object.freeze(state.summaryReturnLock > 1 ? { ...unlocked, summaryReturnLock: state.summaryReturnLock - 1 } : unlocked);
+  }
   if (state.message !== null) {
     // TextPrinterWait (text.c:884-899): the refusal message's A / B press, read only once the printer is done.
     const step = stepPartyMessage(state.message, state, newKeys.has("A") || newKeys.has("B"));

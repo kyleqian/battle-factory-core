@@ -56,7 +56,7 @@ import { battlerMoveSelectionIsForced } from "../../src/engine/factoryBattleScri
 import { createFactoryCorpusPartyMember } from "../../src/engine/factoryCorpusParty.ts";
 import { NO_MOVES_MESSAGE_HOLD_AT, REJECTION_MESSAGE_HOLD_AT } from "../../src/engine/battleCommandPresentation.ts";
 import { PARTY_LIST_INPUT_ELAPSED } from "../../src/engine/partySelect.ts";
-import { PARTY_SELECT_OPEN_TOTAL_FRAMES } from "../../src/engine/battlePartySelect.ts";
+import { PARTY_SELECT_OPEN_INPUT_FRAMES } from "../../src/engine/battlePartySelect.ts";
 import { createPlayer, createScriptPlayer, createSwapPolicy, PLAYER_POLICIES, roundSwapDecision, SWAP_POLICIES, type Player, type PlayerPolicyName, type SwapMon, type SwapPolicyName } from "./romReplayPlayers.ts";
 import { collectSoundTick } from "../../src/audio/soundEvents.ts";
 import { beginScreenSoundTick, runScheduledScreenSounds } from "../../src/engine/screenSounds.ts";
@@ -340,7 +340,7 @@ type Segment = { frames: number; buttons: string[] };
 // A move-refused probe is pressed through the engine's own fight menu (dcf2: the refusal leaves gCurrentMove set, so a later switch can inherit Baton Pass); a
 // switch-refused probe writes nothing the engine models (TrySwitchInPokemon only buffers a message, party_menu.c:5800), so the engine presses nothing for it.
 type Decision = {
-  kind: "move" | "switch" | "switch-refused" | "move-refused" | "action"; action?: string; turn?: number; probe?: number; firstDelay?: number; slot?: number; partyIndex?: number; forced?: true; voluntary?: true; source?: string;
+  kind: "move" | "switch" | "switch-refused" | "move-refused" | "action"; action?: string; turn?: number; probe?: number; openProbe?: [number, number]; firstDelay?: number; slot?: number; partyIndex?: number; forced?: true; voluntary?: true; source?: string;
   menuOpenFrame: number; fightMenuFrame?: number; commitFrame: number | null; moveSwitch?: { source: number; target: number; moveId: number };
 };
 
@@ -508,10 +508,11 @@ function play(initial: any, record: boolean, patchRng: number | null = null, pla
       if (actionNow !== null) {
         // rpa9: BAG / RUN first, by the ROM driver's presses (battleActionEngine.ts); the turn's own decisions follow when the menu is back.
         const probeEnv = process.env.ROM_REPLAY_ACTION_PROBE; const probeN = probeEnv === undefined || probeEnv === "" ? undefined : Number(probeEnv);
+        const openEnv = process.env.ROM_REPLAY_PARTY_OPEN_PROBE; const openProbeN = openEnv === undefined || openEnv === "" ? undefined : ((m) => [Number(m[1]), m[2] === undefined ? -1 : Number(m[2])] as [number, number])(/^(\d+)(?:@(\d+))?$/.exec(openEnv)!);
         const delayEnv = Number(process.env.ROM_REPLAY_ACTION_FIRST_DELAY ?? 0) || 0;
-        const actionDecision: Decision = { kind: "action", action: actionNow, turn: turnIndex, ...(probeN === undefined ? {} : { probe: probeN }), ...(delayEnv === 0 ? {} : { firstDelay: delayEnv }), menuOpenFrame: actionMenuFrame, commitFrame: null };
+        const actionDecision: Decision = { kind: "action", action: actionNow, turn: turnIndex, ...(probeN === undefined ? {} : { probe: probeN }), ...(openProbeN === undefined ? {} : { openProbe: openProbeN }), ...(delayEnv === 0 ? {} : { firstDelay: delayEnv }), menuOpenFrame: actionMenuFrame, commitFrame: null };
         decisions.push(actionDecision); wide.push(wideNow);
-        const rec = playBattleAction(actionNow, turnIndex, { step: (b) => step(b), command: () => state.battleCommandPresentation, frame: () => frame, ended: () => ended, rng: () => state.battle?.rng.value ?? 0 }, probeN, delayEnv);
+        const rec = playBattleAction(actionNow, turnIndex, { step: (b) => step(b), command: () => state.battleCommandPresentation, frame: () => frame, ended: () => ended, rng: () => state.battle?.rng.value ?? 0, party: () => state.battlePartySelect }, probeN, delayEnv, openProbeN);
         actionRecords.push(rec);
         if (rec.end === "stuck") throw new Error(`battle action ${actionNow} at turn ${turnIndex}: the engine's menu did not finish it (phase ${phase()})`);
         actionDecision.commitFrame = frame;
@@ -550,7 +551,7 @@ function play(initial: any, record: boolean, patchRng: number | null = null, pla
         decisions.push(decision);
         actionCursorTo(2);
         pulse("A");
-        until(() => state.battlePartySelect !== null && state.battlePartySelect.openElapsed >= PARTY_SELECT_OPEN_TOTAL_FRAMES);
+        until(() => state.battlePartySelect !== null && state.battlePartySelect.openElapsed >= PARTY_SELECT_OPEN_INPUT_FRAMES);
         const row = state.battlePartySelect?.rows.findIndex((r: any) => r.partyIndex === decision.partyIndex) ?? -1;
         if (row < 0 || !state.battlePartySelect!.rows[row]!.legal) throw new Error(`voluntary switch: party index ${decision.partyIndex} is not a legal row of the engine's party menu`);
         for (let i = 0; i < 5 && !ended && state.battlePartySelect && state.battlePartySelect.cursor !== row; i += 1) pulse("DOWN");

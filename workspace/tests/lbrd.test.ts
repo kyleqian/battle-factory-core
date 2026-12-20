@@ -112,13 +112,16 @@ interface WonLobby {
 // rpa3d (a battle starts from the live RNG at its inBattle frame: every seeded battle moved): 55 lost (8 cases), 20 the retire case. A scan of 0..27 with the seed in
 // all three roles (a scratch copy of this file) found only 16 passing all 15 cases (13 and 23 fail the two continuation cases, 3 three, 0 never reaches the
 // Lobby, the rest fail 5..12), so all three roles use 16.
-const WIN_TWO_SEED = 16;
+// pty1 (the party menu's first press and the SUMMARY return moved: every soak trajectory that opens a party menu shifts): 16 lost its first round in both scenes. A scan of 0..47 with the seed
+// in the WIN_TWO role (scratch copies of this file, the 7-win cases) found only 32 passing all ten (2 / 6 / 18 / 21 / 25 / 28 / 31 / 33 / 37 / 44 pass Scene ON only, 1 / 4 / 24 pass OFF only); in the retire
+// and loss roles (scratch copies, 0..15) 3, 10 and 14 pass the retire case and 1, 3, 4, 9, 10 and 14 the loss case, so WIN_TWO_SEED = 32 and the other two roles use 3.
+const WIN_TWO_SEED = 32;
 // prz2 (BattleScript_MoveUsedIsParalyzed head hold 64 + 1 Scene ON, PKMNISPARALYZED a transition print, ROM rows T2 ON s165 si41 / s3738 si93; docs/aud251-s11-scoreboard-refresh.md "prz2"): 10's retire case now loses
 // its continuation before the retire prompt (Received "loss"); a scan of 0..15 on a scratch copy of the retire case found 0, 2, 4, 13 and 14 passing it, so RETIRE_SEED = 0 (the other two roles keep 0).
-const RETIRE_SEED = 16;
+const RETIRE_SEED = 3;
 // mho1 (Scene OFF multi-hit loops at the ROM's per-hit spacing; the soak player's presses land on new phases): 0's challenge-2 loss case no longer plays out (it never loses before the stop condition). A scan of 1..12 in the
 // loss role (a scratch copy of this file) found 2 and 4 losing, so WIN_THEN_LOSE_SEED = 2; the WIN_TWO and RETIRE roles still pass on 0.
-const WIN_THEN_LOSE_SEED = 16;
+const WIN_THEN_LOSE_SEED = 3;
 
 function newPlayer(seed: number): RandomPlayer {
   const player = new RandomPlayer(new Rng(seed), new ActionLog(false), "winning");

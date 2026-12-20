@@ -5,12 +5,12 @@
 // This lives beside, not inside, battlePartySelect.ts: summaryInfoPage.ts imports battleScene.ts, which imports the party menu
 // modules, so the composition root (core.ts) dispatches here instead of the menu renderer importing the summary pages.
 //
-// Approximations, named: the entry / exit fades reuse the draft summary's oracle-pinned curves and black holds
-// (paletteFade.ts), not Task_ClosePartyMenu's and InitPartyMenu's own; the party menu host fades as one layer at the BG
+// Approximations, named: the entry / exit fades reuse the draft summary's oracle-pinned curves (paletteFade.ts), and the entry
+// its black hold; the exit's black hold is the party menu's own (pty1, SUMMARY_PARTY_RETURN_BLACK_HOLD_TICKS); the party menu host fades as one layer at the BG
 // coefficient (the real menu's OBJ layer trails one blend step).
-import { blendComponentToBlack, bgFadeY, objFadeY, ENTRY_BLACK_HOLD_TICKS, ENTRY_FADE_OUT, EXIT_BLACK_HOLD_TICKS, EXIT_FADE_OUT, FADE_IN } from "./paletteFade.ts";
+import { blendComponentToBlack, bgFadeY, objFadeY, ENTRY_BLACK_HOLD_TICKS, ENTRY_FADE_OUT, EXIT_FADE_OUT, FADE_IN } from "./paletteFade.ts";
 import { fillFramebuffer } from "./framebuffer.ts";
-import { summaryPageLayerOffsets, type SummaryScreenState } from "./summaryScreen.ts";
+import { SUMMARY_PARTY_RETURN_BLACK_HOLD_TICKS, summaryPageLayerOffsets, type SummaryScreenState } from "./summaryScreen.ts";
 import {
   renderSummaryBattleMovesPage,
   renderSummaryBattleMoveSelectPage,
@@ -111,7 +111,7 @@ export function renderBattlePartySummary(
   const isEntry = t.direction === "toSummary";
   if (t.phase === "black") {
     // The hold's own last tick already shows the following fade-in's first step (the draft route's oracle-verified quirk).
-    const holdTicks = isEntry ? ENTRY_BLACK_HOLD_TICKS : EXIT_BLACK_HOLD_TICKS;
+    const holdTicks = isEntry ? ENTRY_BLACK_HOLD_TICKS : SUMMARY_PARTY_RETURN_BLACK_HOLD_TICKS;
     if (t.elapsed + 1 < holdTicks) {
       fillFramebuffer(fb, 0, 0, 0);
       return;

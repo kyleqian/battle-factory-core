@@ -10,6 +10,7 @@ import {
   PARTY_SELECT_OPEN_BRIGHT_HOLD_FRAMES,
   PARTY_SELECT_OPEN_FIELD_FADE_FRAMES,
   PARTY_SELECT_OPEN_MENU_FADE_FRAMES,
+  PARTY_SELECT_OPEN_INPUT_FRAMES,
   PARTY_SELECT_OPEN_TOTAL_FRAMES,
   advanceBattlePartySelect,
   battlePartyNoEnergyMessage,
@@ -83,7 +84,7 @@ function liveSelectorParts() {
 /** Idles the menu through its open palette fade: input is ignored until it ends (party_menu.c:1259-1261). */
 function settleOpenFade(state: BattlePartySelectState): BattlePartySelectState {
   let next = state;
-  for (let i = 0; i < PARTY_SELECT_OPEN_TOTAL_FRAMES; i += 1) next = advanceBattlePartySelect(next, new Set());
+  for (let i = 0; i < PARTY_SELECT_OPEN_INPUT_FRAMES; i += 1) next = advanceBattlePartySelect(next, new Set());
   return next;
 }
 
@@ -480,7 +481,7 @@ describe("voluntary battle party selector", () => {
     // advances every tick. Rendering without assets (forced snapshots) must
     // keep drawing the settled menu, never the open animation.
     const base = liveSelector();
-    expect(base.openElapsed).toBe(PARTY_SELECT_OPEN_TOTAL_FRAMES);
+    expect(base.openElapsed).toBe(PARTY_SELECT_OPEN_INPUT_FRAMES);
     const advanced = advanceBattlePartySelect(base, new Set());
     expect(advanced.elapsed).toBe(base.elapsed + 1);
     expect(advanced.openElapsed).toBe(base.openElapsed + 1);
@@ -494,11 +495,25 @@ describe("voluntary battle party selector", () => {
     expect(px(190, 140)).toEqual([181, 66, 0]);
   });
 
+  it("pty1 a: the open fade settles at 62 but a press is first read at 66 (ROM A+62, 64, 66 ignored, A+67 taken)", () => {
+    const { request, rulesContext } = liveSelectorParts();
+    let state = createBattlePartySelectState(request, rulesContext);
+    expect(PARTY_SELECT_OPEN_INPUT_FRAMES).toBe(PARTY_SELECT_OPEN_TOTAL_FRAMES + 4);
+    expect(PARTY_SELECT_OPEN_INPUT_FRAMES).toBe(66);
+    for (let i = 0; i < PARTY_SELECT_OPEN_TOTAL_FRAMES; i += 1) state = advanceBattlePartySelect(state, new Set());
+    expect(battlePartySelectOpenPhase(state.openElapsed)).toBe("done");
+    for (let i = PARTY_SELECT_OPEN_TOTAL_FRAMES; i < PARTY_SELECT_OPEN_INPUT_FRAMES; i += 1) {
+      expect(advanceBattlePartySelect(state, new Set(["DOWN"])).cursor).toBe(state.cursor);
+      state = advanceBattlePartySelect(state, new Set());
+    }
+    expect(advanceBattlePartySelect(state, new Set(["DOWN"])).cursor).not.toBe(state.cursor);
+  });
+
   it("ignores every key until the open palette fade finishes (Task_HandleChooseMonInput needs !gPaletteFade.active, party_menu.c:1259-1261)", () => {
     const { request, rulesContext } = liveSelectorParts();
     let state = createBattlePartySelectState(request, rulesContext);
     const fresh = state;
-    for (let i = 0; i < PARTY_SELECT_OPEN_TOTAL_FRAMES; i += 1) {
+    for (let i = 0; i < PARTY_SELECT_OPEN_INPUT_FRAMES; i += 1) {
       for (const key of ["DOWN", "UP", "A", "B", "RIGHT"] as const) {
         const pressed = advanceBattlePartySelect(state, new Set([key]));
         expect(pressed.cursor).toBe(fresh.cursor);
@@ -507,7 +522,7 @@ describe("voluntary battle party selector", () => {
       }
       state = advanceBattlePartySelect(state, new Set(["DOWN"]));
     }
-    expect(state.openElapsed).toBe(PARTY_SELECT_OPEN_TOTAL_FRAMES);
+    expect(state.openElapsed).toBe(PARTY_SELECT_OPEN_INPUT_FRAMES);
     expect(state.cursor).toBe(fresh.cursor);
     expect(advanceBattlePartySelect(state, new Set(["UP"])).cursor).toBe("cancel");
   });

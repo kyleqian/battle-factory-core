@@ -42,6 +42,15 @@ export const SUMMARY_DRAFT_RETURN_INPUT_TICKS = EXIT_FADE_OUT_TICKS + EXIT_BLACK
 export const SUMMARY_INPUT_READY_TICKS =
   ENTRY_FADE_OUT_TICKS + ENTRY_BLACK_HOLD_TICKS + FADE_IN_TICKS + SUMMARY_FADE_FINISH_TICKS;
 
+/**
+ * pty1 (c): the in-battle party menu's rebuild behind the summary's exit fade. CloseSummaryScreen runs the 22-frame exit fade
+ * (palette.c, gPaletteFade.active), then CB2_ReturnToPartyMenuFromSummaryScreen -> InitPartyMenu (party_menu.c:2790-2795,
+ * 21 frames, the same rebuild as the menu's open) before its own BeginNormalPaletteFade; the screen stays black until that fade
+ * is visible. ROM lab tools/compare/traces/pty1-party-summary-exit-on.json: fade-out b+1..b+17, black b+18..b+49 (32 frames,
+ * the draft's callback is 20 and CB2_InitSwapScreen's 25), fade-in b+50..b+65, first menu input b+69 (= end of the fade + 4).
+ */
+export const SUMMARY_PARTY_RETURN_BLACK_HOLD_TICKS = 32;
+
 export type SummaryPhase = "fadingOut" | "black" | "fadingIn";
 
 /** SUMMARY_MODE_LOCK_MOVES's reachable pages (pokemon_summary_screen.c:1121). */
@@ -648,7 +657,9 @@ export function advanceSummaryScreen(state: SummaryScreenState): SummaryScreenSt
         // states 0..15 before the destination fade. Oracle: first rebuilt
         // popup fade frame is B+42, versus B+37 for the draft callback.
         ? 25
-        : blackHoldTicks(t.direction);
+        : t.direction === "toDraft" && state.returnTarget === "battleParty"
+          ? SUMMARY_PARTY_RETURN_BLACK_HOLD_TICKS
+          : blackHoldTicks(t.direction);
     if (elapsed >= holdTicks) {
       return { ...state, transition: { direction: t.direction, phase: "fadingIn", elapsed: 0 } };
     }

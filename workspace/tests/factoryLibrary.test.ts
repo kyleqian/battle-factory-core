@@ -125,7 +125,9 @@ describe("FactorySession events (contract v2)", () => {
     // Two wins into a fresh challenge: streak 1 then 2 (round-end would come at 7).
     const session = new FactorySession({ battleScene: "off", gameplaySeed: 7 });
     // rpa3d: player seed 3 -> 4 (the battles now start from the live RNG; player 3 lost battle 1 of this seed)
-    const player = soakPlayer(4, "winning");
+    // pty1: player seed 4 -> 0 (the party menu's first press and the SUMMARY return moved, so player 4 now loses battle 2 of this seed;
+    // a scan of player seeds 0..12 finds 0 the lowest to win two with no challenge-end)
+    const player = soakPlayer(0, "winning");
     const wins: number[] = [];
     for (let frame = 1; frame <= 30_000 && wins.length < 2; frame += 1) {
       for (const event of session.tick(player.decide(session.state), frame)) {

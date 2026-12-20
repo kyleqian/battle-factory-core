@@ -854,6 +854,19 @@ export function advanceBattleCommandPresentation(
       break;
   }
 
+  return takeCommandKeys(state, newKeys, heldKeys);
+}
+
+/**
+ * The key handling of the action and move menus, with no clock step. pty1 (b): the tick that restores the action menu
+ * after the party menu closes also takes a key (the same ROM input-gate frame as bfx1), so it runs this alone.
+ */
+export function takeCommandKeys(
+  stateInput: BattleCommandPresentationState,
+  newKeys: ReadonlySet<GbaButton>,
+  heldKeys: ReadonlySet<GbaButton> = NO_HELD_KEYS,
+): BattleCommandPresentationState {
+  let state = stateInput;
   if (state.lifecycle.phase === "action-menu") {
     if (newKeys.has("A")) {
       // snd1: HandleInputChooseAction (battle_controller_player.c:245-247) plays SE_SELECT on every A, before the cursor switch.

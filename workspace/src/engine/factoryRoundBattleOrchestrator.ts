@@ -61,6 +61,7 @@ import {
 import type { GbaButton } from "../input.ts";
 import {
   advanceBattleCommandPresentation,
+  takeCommandKeys,
   applyBattleCommandMoveSwitch,
   battleCommandUiStatusFromStatus1,
   cancelBattleCommandPartySelection,
@@ -3723,6 +3724,16 @@ export function advanceFactoryRoundBattleCommand(
   newKeys: ReadonlySet<GbaButton>,
   heldKeys?: ReadonlySet<GbaButton>,
 ): FactoryRoundBattleOrchestratorState {
+  return advanceFactoryRoundBattleCommandTick(state, newKeys, heldKeys, false);
+}
+
+/** `restoredTick`: this tick already restored the action menu from the party menu, so it takes keys but runs no clock step. */
+function advanceFactoryRoundBattleCommandTick(
+  state: FactoryRoundBattleOrchestratorState,
+  newKeys: ReadonlySet<GbaButton>,
+  heldKeys: ReadonlySet<GbaButton> | undefined,
+  restoredTick: boolean,
+): FactoryRoundBattleOrchestratorState {
   const battle = state.battle;
   const presentation = state.battleCommandPresentation;
   const history = state.aiHistory;
@@ -3749,13 +3760,16 @@ export function advanceFactoryRoundBattleCommand(
           host: returnLiveMovePaletteHostAfterOrdinaryPartyCancel(pendingPartyCancelEntryHost),
         });
       }
-      return Object.freeze({
+      const restored = Object.freeze({
         ...state,
         battleCommandPresentation: cancelBattleCommandPartySelection(presentation),
         battlePartySelect: null,
         liveMovePaletteHost,
         liveMoveSpriteAllocatorHost: returnOrderHostFromPartyMenu(state),
       });
+      // pty1 (b): HandleChooseActionAfterDma3 installs the input handler one frame before the redraw, so the restoring
+      // tick also takes a key (ROM 78 after B, was 79).
+      return newKeys.size === 0 ? restored : advanceFactoryRoundBattleCommandTick(restored, newKeys, heldKeys, true);
     }
     // ISSUES #78 close cadence: after the SEND OUT confirm (fixture 963) the
     // real party menu stays on screen through its fade-out (1019-1034) before
@@ -3797,7 +3811,9 @@ export function advanceFactoryRoundBattleCommand(
     });
     return beginCommandResolution(cleared, returned, transition, history);
   }
-  const advancedRaw = advanceBattleCommandPresentation(presentation, newKeys, heldKeys);
+  const advancedRaw = restoredTick
+    ? takeCommandKeys(presentation, newKeys, heldKeys)
+    : advanceBattleCommandPresentation(presentation, newKeys, heldKeys);
   if (advancedRaw.pendingMoveSwitch !== null) {
     // msw1: HandleMoveSwitching's confirm rewrites gBattleMons and the party mon in the same frame.
     const switched = switchFactoryCommandMoves(
@@ -3846,7 +3862,7 @@ export function advanceFactoryRoundBattleCommand(
       boundary.battler === advanced.request.battler
         ? Object.freeze({
             ...boundary,
-            idleEpoch: boundary.idleEpoch + 1,
+            idleEpoch: boundary.idleEpoch + (restoredTick ? 0 : 1),
             moveCursor: advanced.fightCursor,
           })
         : boundary

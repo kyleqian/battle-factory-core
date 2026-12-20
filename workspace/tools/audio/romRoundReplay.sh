@@ -34,6 +34,8 @@
 #     the compare adds per press the frames to the next input and the LCG draws (engine: the same plan through FactorySession.tick); -gvN-variant.
 #   REPLAY_BATTLE_ACTION=N:T:bag|run-no|run-b|run-yes[,N:T:action] (rpa9): in battle N (0-based over the run) at turn T (0-based) open BAG and dismiss it, or RUN then NO / B / YES (YES forfeits the match), then the normal
 #     decision; the compare adds the frames from the press to the next accepted input and the LCG draws (a forfeit: the round's end too); -baN-T-action.
+#     rpa11: party-b | party-cancel | party-wander | party-sub-b | party-summary: POKEMON, then the party menu's own presses (B; CANCEL, A; DOWN x3, UP x2, B; A on slot 1 and B out of its window, B; A, SUMMARY, RIGHT x2, DOWN, B, B, B), each when its
+#     screen takes input; the compare adds per press the screen and the cursor after it; ROM_REPLAY_ACTION_PROBE=n sends one RIGHT n frames after the last press.
 #   REPLAY_SYMBOLS=1|2: the player holds the silver (and gold) Factory symbol; the ID gets -gold / -sym2. REPLAY_HEARD=S,G: the heard-speech bits; -hS-G.
 #   REPLAY_MOVESWITCH=N:a:b[,N:a:b]: in battle N (0-based over the run) swap move slots a and b with SELECT at the first fight menu, then pick the policy's move where it landed; -mswN-a-b.
 #   REPLAY_SWAP_VARIANT=N:no-accept|no-quit|rechoose|menu-b|updown[:hold[:frames]] (rpa4): after battle N (0-based over the run) a swap-screen action no policy plays (NO at "Accept?", NO at "Quit swapping?", the option popup's RECHOOSE or B,
