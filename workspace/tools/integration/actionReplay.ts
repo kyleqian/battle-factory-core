@@ -101,3 +101,44 @@ export function parseBattleActions(value: string | undefined | null): BattleActi
 export const battleActionFor = (entries: readonly BattleActionEntry[], battle: number, turn: number): BattleAction | null =>
   entries.find((e) => e.battle === battle && e.turn === turn)?.action ?? null;
 export const battleActionsOf = (entries: readonly BattleActionEntry[], battle: number): BattleActionEntry[] => entries.filter((e) => e.battle === battle);
+
+export interface ActionPress {
+  stage: "menu" | "question";
+  key: string;
+  /** frames from the first action-menu frame of the visit */
+  frame: number;
+  cursorBefore: number;
+  /** frames from this press to the next press's input-ready frame (or the action menu's return); null for the forfeit's YES */
+  toNextInput: number | null;
+  draws: number | null;
+}
+export interface ActionRecord {
+  turn: number | null;
+  action: BattleAction;
+  presses: ActionPress[];
+  end: "return" | "forfeit" | "stuck";
+  /** press-phase sweep (ROM_REPLAY_ACTION_PROBE=n): one LEFT n frames after the visit's last press and whether the action menu took it */
+  probe?: { n: number; frame: number; accepted: boolean };
+}
+
+const actionSig = (p: ActionPress | undefined) => (p === undefined ? null : [p.stage, p.key, p.cursorBefore, p.frame, p.toNextInput, p.draws]);
+/** Rows per planned action of one battle: the ROM driver's presses (romDecisionDriver.py `battle_action`) against the engine's (battleActionEngine.ts): stage, key, cursor, frame from the first
+ * action-menu frame, frames to the next input-ready frame (or the menu's return), LCG draws over them; the visit's end (return / forfeit); a forfeit also needs the ROM's outcome 9. The round's
+ * end after a forfeit (lost, the Lobby lines, Battle Points / streak) is the round compare's own `lobby` row (REPLAY_LOBBY=1). */
+export function battleActionCompare(entries: readonly BattleActionEntry[], rom: readonly ActionRecord[], engine: readonly ActionRecord[], romOutcome: number | null): Record<string, unknown> {
+  const actions = entries.map((entry) => {
+    const r = rom.find((a) => a.turn === entry.turn);
+    const e = engine.find((a) => a.turn === entry.turn);
+    if (r === undefined && e === undefined) return { turn: entry.turn, action: entry.action, applied: false, match: true, why: `the battle ended before its turn ${entry.turn} action menu` };
+    const rows: Record<string, unknown>[] = [];
+    const count = Math.max(r?.presses.length ?? 0, e?.presses.length ?? 0);
+    for (let i = 0; i < count; i += 1) {
+      rows.push({ i, rom: r?.presses[i] ?? null, engine: e?.presses[i] ?? null, match: JSON.stringify(actionSig(r?.presses[i])) === JSON.stringify(actionSig(e?.presses[i])) });
+    }
+    const endOk = r !== undefined && e !== undefined && r.end === e.end && (r.end === "forfeit") === (romOutcome === 9);
+    const diffRows = rows.filter((row) => row.match !== true);
+    return { turn: entry.turn, action: entry.action, applied: true, match: endOk && diffRows.length === 0, romEnd: r?.end ?? null, engineEnd: e?.end ?? null, ...(r?.end === "forfeit" ? { romOutcome } : {}),
+      firstDiff: diffRows[0]?.i ?? null, rows };
+  });
+  return { match: actions.every((a) => a.match === true), applied: actions.filter((a) => a.applied).length, actions };
+}

@@ -4,9 +4,10 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
-  BATTLE_ACTIONS, GOON_PLANS, GOON_VARIANTS, battleActionFor, goonVariantCompare, goonVariantFor, gotoKeys, parseBattleActions, parseGoonVariants, planApplies,
-  type GoonVariantRecord, type PressRecord,
+  BATTLE_ACTIONS, GOON_PLANS, GOON_VARIANTS, battleActionCompare, battleActionFor, battleActionsOf, goonVariantCompare, goonVariantFor, gotoKeys, parseBattleActions, parseGoonVariants, planApplies,
+  type ActionPress, type ActionRecord, type GoonVariantRecord, type PressRecord,
 } from "../tools/integration/actionReplay.ts";
+import { ACTION_CURSOR, observeAction, playBattleAction } from "../tools/integration/battleActionEngine.ts";
 
 describe("rpa9 --goon-variant parsing", () => {
   it("is empty when absent", () => {
@@ -97,6 +98,85 @@ describe("rpa9 --battle-action parsing", () => {
   });
 });
 
+const ap = (stage: "menu" | "question", key: string, cursorBefore: number, frame: number, toNextInput: number | null, draws: number | null = 0): ActionPress => ({ stage, key, cursorBefore, frame, toNextInput, draws });
+const bagRec = (last: number): ActionRecord => ({ turn: 0, action: "bag", end: "return", presses: [ap("menu", "RIGHT", 0, 0, 2), ap("menu", "A", 1, 2, last)] });
+
+describe("rpa9 the battle action compare", () => {
+  const entries = parseBattleActions("0:0:bag");
+  it("matches equal rows and names the first differing press (the +1 return frame)", () => {
+    const same = battleActionCompare(entries, [bagRec(99)], [bagRec(99)], 0) as any;
+    expect(same.match).toBe(true);
+    expect(same.applied).toBe(1);
+    const off = battleActionCompare(entries, [bagRec(99)], [bagRec(100)], 0) as any;
+    expect(off.match).toBe(false);
+    expect(off.actions[0].firstDiff).toBe(1);
+    expect(off.actions[0].rows[1].rom.toNextInput).toBe(99);
+    expect(off.actions[0].rows[1].engine.toNextInput).toBe(100);
+  });
+  it("compares the LCG draws over the action", () => {
+    const e = bagRec(99);
+    e.presses[1]!.draws = 3;
+    expect((battleActionCompare(entries, [bagRec(99)], [e], 0) as any).match).toBe(false);
+  });
+  it("an action whose turn never came is not applied, and does not fail the round", () => {
+    const out = battleActionCompare(entries, [], [], 0) as any;
+    expect(out.applied).toBe(0);
+    expect(out.match).toBe(true);
+    expect(out.actions[0].applied).toBe(false);
+  });
+  it("a forfeit needs the ROM outcome 9 and both ends; a return needs outcome != 9", () => {
+    const yes = (end: "forfeit" | "return"): ActionRecord => ({ turn: 0, action: "run-yes", end, presses: [ap("menu", "A", 3, 0, 53), ap("question", "UP", 1, 53, 2), ap("question", "A", 0, 55, null, null)] });
+    const e = parseBattleActions("0:0:run-yes");
+    expect((battleActionCompare(e, [yes("forfeit")], [yes("forfeit")], 9) as any).match).toBe(true);
+    expect((battleActionCompare(e, [yes("forfeit")], [yes("forfeit")], 0) as any).match).toBe(false);
+    expect((battleActionCompare(e, [yes("forfeit")], [yes("return")], 9) as any).match).toBe(false);
+    expect((battleActionCompare(e, [yes("forfeit")], [], 9) as any).match).toBe(false);
+  });
+  it("picks the entries of one battle", () => {
+    expect(battleActionsOf(parseBattleActions("0:0:bag,1:2:run-b,0:3:run-no"), 0).map((x) => x.turn)).toEqual([0, 3]);
+  });
+});
+
+describe("rpa9 the engine side of a battle action", () => {
+  const cmd = (phase: string, extra: Record<string, unknown> = {}, elapsed = 0) => ({ lifecycle: { phase, phaseElapsed: elapsed }, actionCursor: 0, forfeitCursor: 1, ...extra });
+  it("reads the screen the ROM's controller shows on the next tick", () => {
+    expect(observeAction(null).s).toBe("other");
+    expect(observeAction(cmd("action-menu", { actionCursor: 2 }))).toEqual({ s: "action", cursor: 2 });
+    expect(observeAction(cmd("forfeit-question", {}, 10)).s).toBe("other");
+    expect(observeAction(cmd("forfeit-question", { forfeitCursor: 0 }, 52))).toEqual({ s: "yesno", cursor: 0 });
+    expect(observeAction(cmd("bag-message")).s).toBe("other");
+  });
+  it("targets BAG at 1 and RUN at 3", () => {
+    expect(ACTION_CURSOR).toEqual({ bag: 1, "run-no": 3, "run-b": 3, "run-yes": 3 });
+  });
+  it("plays BAG on a scripted screen: RIGHT, A, then waits for the menu with no key during the message", () => {
+    const keys: string[][] = [];
+    let t = 0;
+    let cursor = 0;
+    let phase = "action-menu";
+    let returnAt = -1;
+    const io = {
+      step: (b: readonly string[]) => {
+        keys.push([...b]);
+        if (b[0] === "RIGHT") cursor = 1;
+        if (b[0] === "A" && phase === "action-menu") { phase = "bag-message"; returnAt = t + 7; }
+        t += 1;
+        if (t === returnAt) phase = "action-menu";
+      },
+      command: () => cmd(phase, { actionCursor: cursor }),
+      frame: () => t,
+      ended: () => false,
+      rng: () => 0,
+    };
+    const rec = playBattleAction("bag", 0, io);
+    expect(rec.end).toBe("return");
+    expect(rec.presses.map((p) => p.key)).toEqual(["RIGHT", "A"]);
+    expect(rec.presses.map((p) => p.frame)).toEqual([0, 2]);
+    expect(rec.presses[1]!.toNextInput).toBe(7);
+    expect(keys.filter((k) => k.length > 0).length).toBe(2);
+  });
+});
+
 describe("rpa9 plumbing: nothing changes when the options are off", () => {
   const sh = readFileSync("tools/audio/romRoundReplay.sh", "utf8");
   it("the shell adds the options only when set (ID suffix, driver and compare arguments)", () => {
@@ -116,5 +196,15 @@ describe("rpa9 plumbing: nothing changes when the options are off", () => {
     const ts = readFileSync("tools/integration/soundCensusRomReplay.ts", "utf8");
     expect(ts).toContain("const gvOption = goonVariantFor(goonVariantEntries, n);");
     expect(ts).toContain("...(goonVariantRow === null ? {} : { goonVariant: goonVariantRow })");
+  });
+  it("the driver and the compare carry the battle action (and nothing for a run without it)", () => {
+    const py = readFileSync("tools/audio/romRoundDriver.py", "utf8");
+    expect(py).toContain('"battleAction": opt("--battle-action", "")');
+    expect(py).toContain("--battle-action=");
+    const probe = readFileSync("tools/audio/soundEventProbe.py", "utf8");
+    expect(probe).toContain('**({"actions": driver.action_log} if driver.has_actions else {})');
+    const ts = readFileSync("tools/integration/soundCensusRomReplay.ts", "utf8");
+    expect(ts).toContain("baEntries.length === 0 ? null : battleActionCompare(");
+    expect(ts).toContain("...(r.actions.length === 0 ? {} : { actions: r.actions })");
   });
 });

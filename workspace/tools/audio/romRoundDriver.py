@@ -1523,6 +1523,8 @@ def run_engine(args, setup_paths, out_path, known_k=(), variants=()):
         cmd.append(f"--refuse={args['refuse']}" + (":stage" if args["refuseStage"] else ""))
     if args["moveSwitch"]:
         cmd.append(f"--move-switch={args['moveSwitch']}")
+    if args["battleAction"]:
+        cmd.append(f"--battle-action={args['battleAction']}")
     if known_k:
         cmd.append("--known-k=" + ",".join(str(k) for k in known_k))
     if variants:
@@ -1564,6 +1566,8 @@ def main():
             "draftMenu": None if opt("--draft-menu") in (None, "") else parse_draft_menu(opt("--draft-menu")),
             # rpa5, opt-in: --move-switch N:a:b[,N:a:b] swaps move slots a and b with SELECT at the first fight menu of battle N (0-based over the run); the engine's round mode parses it
             "moveSwitch": opt("--move-switch", ""),
+            # rpa9, opt-in: --battle-action N:T:bag|run-no|run-b|run-yes, BAG / RUN at the action menu of battle N (0-based over the run), turn T (0-based); the engine's round mode parses it and adds the action decisions
+            "battleAction": opt("--battle-action", ""),
             "swapVariant": None if opt("--swap-variant") in (None, "") else romSwapVariant.parse_swap_variants(opt("--swap-variant")),
             # rpa9, opt-in: --goon-variant N:wander|b|rest-no|retire-no|record-yes (GO ON menu actions after battle N, then GO ON; romGoonVariant.py)
             "goonVariant": {} if opt("--goon-variant") in (None, "") else romGoonVariant.parse_goon_variants(opt("--goon-variant"))}
@@ -1655,7 +1659,7 @@ def main():
             if len(battles) <= n:
                 raise RoundError(f"the engine stopped before battle {n}: {engine.get('roundError')}")
             b = battles[n]
-            drive = sep.drive_lab(oracle, funcs, romDecisionDriver.load_decisions(b["decisions"]), cap, lab)
+            drive = sep.drive_lab(oracle, funcs, romDecisionDriver.load_decisions(b["decisions"]), cap, lab, lcg_distance)
             entry = {"battleIndex": n, "setup": str(path), "drive": drive, "between": None}
             result["battles"].append(entry)
             if b["error"] is not None:

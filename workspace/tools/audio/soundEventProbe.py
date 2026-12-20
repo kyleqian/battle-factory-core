@@ -178,11 +178,11 @@ def wide_state(oracle, lab=None):
             "futureSightMove": [r16(w + 0x18 + i * 2) for i in range(2)], "wishCounter": [r8(w + 0x20 + i) for i in range(2)], "wishMonId": [r8(w + 0x24 + i) for i in range(2)]}
 
 
-def drive_lab(oracle, funcs, decisions, cap=None, lab=None):
+def drive_lab(oracle, funcs, decisions, cap=None, lab=None, lcg_distance=None):
     """Closed-loop run of the staged lab battle (aud243d): returns the executed segments, anchors, ROM timeline (romStateTimeline.py row shape) and stop reason."""
     sym = oracle.symbols
     mons, tasks = sym["gBattleMons"], sym["gTasks"]
-    driver = romDecisionDriver.RomDriver(decisions, funcs)
+    driver = romDecisionDriver.RomDriver(decisions, funcs, lcg_distance=lcg_distance)
 
     def hp_row():
         return (oracle.read_u16(sym["gCurrentMove"]), oracle.read_u16(mons + 0x28), oracle.read_u16(mons + 0x58 + 0x28),
@@ -192,7 +192,8 @@ def drive_lab(oracle, funcs, decisions, cap=None, lab=None):
         func = oracle.read_u32(sym["gBattlerControllerFuncs"])
         live = [oracle.read_u32(tasks + i * 40) & ~1 for i in range(16) if oracle.read_u8(tasks + i * 40 + 4)]
         slot = oracle.read_u8(sym["gPartyMenu"] + 9)
-        return {"func": func, "actionCursor": oracle.read_u8(sym["gActionSelectionCursor"]), "moveCursor": oracle.read_u8(sym["gMoveSelectionCursor"]),
+        extra = {"rng": oracle.read_u32(sym["gRngValue"])} if driver.has_actions else {}  # rpa9: only a drive with BAG / RUN actions measures LCG draws
+        return {**extra, "func": func, "actionCursor": oracle.read_u8(sym["gActionSelectionCursor"]), "moveCursor": oracle.read_u8(sym["gMoveSelectionCursor"]),
                 "slotId": slot - 256 if slot & 0x80 else slot, "partyOrder": [oracle.read_u8(sym["gBattlePartyCurrentOrder"] + i) for i in range(3)], "partyTasks": live, "outcome": oracle.read_u8(sym["gBattleOutcome"]),
                 "mainFunc": oracle.read_u32(sym["gBattleMainFunc"]), "multiCursor": oracle.read_u8(sym["gMultiUsePlayerCursor"]),
                 "sig": (func, row[1], row[2], row[3], oracle.read_u32(sym["gBattlescriptCurrInstr"]), oracle.read_u32(sym["gBattleMainFunc"]),
@@ -250,7 +251,7 @@ def drive_lab(oracle, funcs, decisions, cap=None, lab=None):
             row = cur
     return {"stop": stop, "error": error, "frames": len(frames), "decisionsConsumed": driver.index, "decisionsTotal": len(decisions),
             "segments": romDecisionDriver.rle(frames), "anchors": driver.anchors, "timeline": timeline, "outcome": oracle.read_u8(sym["gBattleOutcome"]),
-            "transitions": driver.trace, **move_switch_record(driver, switch_facts, switch_latest), "lastObs": {k: v for k, v in obs.items() if k != "sig"},
+            "transitions": driver.trace, **move_switch_record(driver, switch_facts, switch_latest), "lastObs": {k: v for k, v in obs.items() if k != "sig"}, **({"actions": driver.action_log} if driver.has_actions else {}),
             **({} if lab is None else {"wide": wide, "finalWide": wide_state(oracle, lab)})}
 
 
