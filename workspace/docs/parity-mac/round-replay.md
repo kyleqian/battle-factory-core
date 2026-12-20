@@ -604,7 +604,7 @@ engine's own tick (`goonVariantEngine.ts`, `battleActionEngine.ts`); the compare
 | `run-b` | 0 of 8 | 0 of 2 | after the B: ROM 7, engine 8 |
 | `run-yes` (`REPLAY_LOBBY=1`) | 8 of 8 match (rows, forfeit outcome 9 = engine lost, Lobby row) | 2 of 2 | - |
 
-Every row before the differing one matches in all 24 differing runs (the nav presses, the cursor, the question's input at frame 53, the draws), and the differing row is the same number in every seed.
+Every row before the differing one matches in all 24 Scene OFF differing runs (the nav presses, the cursor, the question's input at frame 53, the draws), and the differing row is the same number in every seed.
 
 **The difference: the engine takes input on the action menu one frame later than the ROM after BAG's message and after the forfeit question's NO / B (ROM evidence, C cause, reachability; no `src/` fix).**
 - *Press-phase sweep* (seed 2179200, one LEFT n frames after the last press; `sweep/`): BAG, the ROM takes it at n = 99 (and 100, 101), not at 98; the engine takes it at 100 (and 101), not at 99. The forfeit question's NO: ROM at n = 7 (not 6),
@@ -616,7 +616,7 @@ Every row before the differing one matches in all 24 differing runs (the nav pre
   timeline (`tests/frf250aBagRunMenu.test.ts`: `33:bag-message` to `132:action-menu`), and the engine's reducer takes input on the tick after the phase changes. Read from the code and the sweep; a scanline probe was not run.
 - *How a real player meets it:* only with a key edge on that exact frame (frame-perfect input after the "Items can't be used now." message or after NO / B on the forfeit question); the ROM takes the press, the engine takes it one frame later.
   Nothing else is affected (no draws, the cursor and the turn are the same).
-- *Turn T >= 1 (not in the batch, 3 runs: 2179201 / 2179202 at turn 1, battle 1 not applicable):* in the ROM the first one or two cursor presses on a freshly opened turn-1 menu are ignored (RIGHT at frames 0 / 2 left the cursor on FIGHT; LCG draws 6 / 2 in that
+- *Turn T >= 1 (not in the batch; 2 runs, `bag` at turn 1 on 2179201 and 2179202):* in the ROM the first one or two cursor presses on a freshly opened turn-1 menu are ignored (RIGHT at frames 0 / 2 left the cursor on FIGHT; LCG draws 6 / 2 in that
   window), the engine takes the first. The cause was not isolated; turn 0 is the compared case.
 
 **Driver functions touched (additive; the old calls and outputs are unchanged when the options are unset):** `romRoundDriver.py` `Rom.task_data`, `drive_between` (the variant's per-frame step), `main` (`--goon-variant`, `--battle-action`), `run_engine`;
