@@ -5,6 +5,7 @@
 //   node --experimental-strip-types --no-warnings tools/frame-catcher/makeTrace.mjs --scan-only --seeds A-B [same options]   (tlp6: one text line per seed, no trace)
 //   node --experimental-strip-types --no-warnings tools/frame-catcher/makeTrace.mjs OUT.json --seed N [--scene on|off]
 //        [--policy full|winning|winning-swap|vanilla|coverage-fight] [--battles B] [--lobby-tail N] [--max-frames N] [--game GAME_WORKSPACE]
+//        [--l-for-a P] [--dpad-hold-move-menu P] [--mutate-seed N]   (fcs14: L for A presses / long D-pad holds in the move menu, probability P per press)
 //        [--level 50|open] [--start-streak N] [--lobby-levels open,50,...] [--symbols 1|2] [--start after-save] [--gameplay-seed N]
 //
 // Stops after B battles have ended (default 2), at the end of the challenge, or at --max-frames (default 60000). With --lobby-tail N,
@@ -15,7 +16,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { isGuardedRestPress } from "./traceFilters.mjs";
+import { isGuardedRestPress, PressMutator } from "./traceFilters.mjs";
 import { newHeldItems, noteHeldItems, scanLine } from "./scanLines.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -43,6 +44,12 @@ const openLevel = lobbyLevels?.includes("open") && level !== "open" ? true : und
 const symbols = Number(opt("--symbols", "0"));
 const frontier = symbols ? { symbols, heardBrainSpeech: { silver: symbols >= 1, gold: symbols === 2 } } : undefined;
 
+// fcs14: --l-for-a P replaces an A press by L with probability P (btn1's L = A mode); --dpad-hold-move-menu P holds a D-pad direction for 30..90
+// frames in the battle move menu with probability P per D-pad press (> 59 backs out like B). Both default 0: the output is byte-identical.
+const lForA = Number(opt("--l-for-a", "0")), dpadHold = Number(opt("--dpad-hold-move-menu", "0"));
+for (const [n, v] of [["--l-for-a", lForA], ["--dpad-hold-move-menu", dpadHold]]) if (!(v >= 0 && v <= 1)) throw new Error(`makeTrace: bad ${n} ${v} (want 0..1)`);
+const mutateSeed = Number(opt("--mutate-seed", String(seed)));
+
 const { FactorySession } = await import(`${GAME}/src/factorySession.ts`);
 const { RandomPlayer, Rng, ActionLog } = await import(`${GAME}/tools/soak/randomRoundSoakDriver.ts`);
 await import(`${GAME}/src/engine/monPicPixelsInstall.ts`);
@@ -57,6 +64,7 @@ async function play(seed) {
   const session = new FactorySession({ ...challenge, challengeRequest: "hold" });
   const player = new RandomPlayer(new Rng(seed), new ActionLog(false), policy);
   if (lobbyLevels) player.lobbyLevels = lobbyLevels;
+  const mutator = lForA > 0 || dpadHold > 0 ? new PressMutator({ lForA, dpadHold, seed: mix(mutateSeed * 2 + 3) }) : null;
   const segments = [];
   const lines = [];
   let prevRes = null, prevKey = null, battlesEnded = 0, wasPostwin = false, stop = "max-frames";
@@ -66,7 +74,8 @@ async function play(seed) {
   for (let f = 0; f < maxFrames; f += 1) {
     const decided = player.decide(session.state);
     // fcs1: an A on the engine's unselectable REST is dropped (tools/frame-catcher/traceFilters.mjs)
-    const buttons = isGuardedRestPress(session.state.postwin, decided) ? new Set([...decided].filter((x) => x !== "A")) : decided;
+    const guarded = isGuardedRestPress(session.state.postwin, decided) ? new Set([...decided].filter((x) => x !== "A")) : decided;
+    const buttons = mutator ? mutator.apply(session.state, guarded) : guarded;
     const b = [...buttons].sort();
     const last = segments.at(-1);
     if (last && last.buttons.join("+") === b.join("+") && last.frames < 600) last.frames += 1;
@@ -108,7 +117,7 @@ async function play(seed) {
     if (battlesEnded >= battlesWanted && o?.battleCommandPresentation?.lifecycle.phase === "action-menu") { stop = "battles"; break; }
     if (challengeRequest) { stop = "round-over"; break; }
   }
-  return { challenge, session, segments, lines, stop, battlesEnded, round, lobbyAt, held };
+  return { challenge, session, segments, lines, stop, battlesEnded, round, lobbyAt, held, mutations: mutator?.finish() ?? null };
 }
 
 if (args.includes("--scan-only")) {
@@ -121,7 +130,7 @@ if (args.includes("--scan-only")) {
   }
   process.exit(0);
 }
-const { challenge, session, segments, lines, stop, battlesEnded, round, lobbyAt } = await play(seed);
-fs.writeFileSync(out, JSON.stringify({ challenge, maker: { seed, scene, policy, battlesWanted, stop, frames: session.frame, battlesEnded, rounds: round, lobbyAt }, segments }));
+const { challenge, session, segments, lines, stop, battlesEnded, round, lobbyAt, mutations } = await play(seed);
+fs.writeFileSync(out, JSON.stringify({ challenge, maker: { seed, scene, policy, battlesWanted, stop, frames: session.frame, battlesEnded, rounds: round, lobbyAt, ...(mutations ? { lForA, dpadHold, mutations } : {}) }, segments }));
 fs.writeFileSync(out.replace(/\.json$/, "") + ".lines.txt", lines.join("\n") + "\n");
-console.log(`makeTrace: seed ${seed} ${scene} ${policy}: ${session.frame} frames, ${battlesEnded} battles ended, round ${round}, stop ${stop}`);
+console.log(`makeTrace: seed ${seed} ${scene} ${policy}: ${session.frame} frames, ${battlesEnded} battles ended, round ${round}, stop ${stop}${mutations ? `, L presses ${mutations.lPresses}/${mutations.aPresses} A, move-menu holds ${mutations.holds.length} (> 59: ${mutations.holds.filter((h) => h.crossed).length}, <= 59: ${mutations.holds.filter((h) => !h.crossed).length})` : ""}`);
