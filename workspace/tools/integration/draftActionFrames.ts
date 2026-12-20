@@ -8,6 +8,7 @@ import { ballAnimTile } from "../../src/engine/ballAnim.ts";
 import type { GbaButton } from "../../src/input.ts";
 import { type DraftActionOption, type EngineDraftAction } from "./draftMenuReplay.ts";
 import { slotsOfSetIds } from "./draftHoldFrames.ts";
+import frontierMons from "../../src/data/gen/battle-frontier-mons.json" with { type: "json" };
 
 const NONE: ReadonlySet<GbaButton> = new Set();
 const press = (st: EngineState, b?: GbaButton) => tick(st, b ? new Set([b]) : NONE);
@@ -30,12 +31,16 @@ const balls = (s: EngineState): [number, number][] => s.draftScreen.ballAnims.fl
 /** `rom`: the ROM record's `rentalMons`, `rngStart` and `presses` ([advance, key, ready advance], advances counted from the ROM's start). */
 export function measureEngineDraftAction(option: DraftActionOption, rom: { rentalMons?: readonly number[]; rngStart?: number; presses: readonly (readonly [number, string, number])[]; keyRows?: readonly { skipped?: string }[] }): EngineDraftAction {
   let cur = createInitialState();
-  if (rom.rentalMons !== undefined && rom.rentalMons.length >= 6) cur = { ...cur, draftScreen: { ...cur.draftScreen, slots: slotsOfSetIds(rom.rentalMons) } };
+  if (rom.rentalMons !== undefined && rom.rentalMons.length >= 6) {
+    // the same-species check (isSelectSpeciesValid) reads `rentals`, which the screen's own text does not (`slots`)
+    const entries = (frontierMons as unknown as { entries: { species: string }[] }).entries;
+    cur = { ...cur, draftScreen: { ...cur.draftScreen, slots: slotsOfSetIds(rom.rentalMons), rentals: cur.draftScreen.rentals.map((r, i) => ({ ...r, species: entries[rom.rentalMons![i]!]!.species })) as typeof cur.draftScreen.rentals } };
+  }
   for (let n = 0; n < 600 && !accepts(cur, "RIGHT"); n += 1) cur = press(cur);
   if (rom.rngStart !== undefined) cur = { ...cur, rngValue: rom.rngStart >>> 0 };
   const ready: [string, number][] = [], sent: [string, number][] = [], ballTrace: [number, [number, number][]][] = [];
   const keyRows: NonNullable<EngineDraftAction["keyRows"]> = [];
-  let t = 0, tail: EngineDraftAction | null = null;
+  let t = 0, tail: EngineDraftAction | null = null, refusedIdx: number | null = null, refusalDelay: number | null = null, lastSent = 0;
   const lastIdx = rom.presses.length - 1;
   // the no-op keys are the script's last presses (menu DOWN / UP of the rentals are the same buttons, but not no-ops)
   const noopFrom = option.variant === "noop" ? rom.presses.length - (option.keys.length - (rom.keyRows ?? []).filter((r) => r.skipped !== undefined).length) : Infinity;
@@ -43,6 +48,7 @@ export function measureEngineDraftAction(option: DraftActionOption, rom: { renta
     const b = key as GbaButton, noop = k >= noopFrom;
     let readyAt: number | null = null;
     for (; t < idx + 600; t += 1) {
+      if (refusedIdx === null && cur.draftScreen.mode === "invalid" && accepts(cur, "A")) [refusedIdx, refusalDelay] = [t, t - lastSent];
       if (readyAt === null && accepts(cur, probe(key, noop, cur))) readyAt = t;
       if (t >= idx && readyAt !== null) break;
       ballTrace.push([t, balls(cur)]);
@@ -51,16 +57,17 @@ export function measureEngineDraftAction(option: DraftActionOption, rom: { renta
     if (readyAt === null) throw new Error(`the engine's draft screen never took ${key} (ROM advance ${idx})`);
     ready.push([key, readyAt]);
     sent.push([key, t]);
+    lastSent = t;
     const rng0 = cur.rngValue, reacted = noop && reacts(cur, b);
     ballTrace.push([t, balls(cur)]);
     cur = press(cur, b);
     t += 1;
-    const finalDecline = option.variant === "decline" && k === lastIdx;
+    const finalDecline = (option.variant === "decline" || option.variant === "refuse") && k === lastIdx;
     if (noop || finalDecline) {
       // advances from this press (itself the first) to the first that takes a cursor key
       let c = cur, n = 1;
       for (; n < 600 && !accepts(c, "RIGHT"); n += 1) c = press(c);
-      if (finalDecline) tail = { ready, sent, ballTrace, nextInput: n, draws: lcgDraws(rng0, c.rngValue), selected: [...c.draftScreen.selectedIds], cursor: c.draftScreen.cursorPos, balls: balls(c) };
+      if (finalDecline) tail = { ready, sent, ballTrace, ...(option.variant === "refuse" ? { refusedIdx, refusalDelay } : {}), nextInput: n, draws: lcgDraws(rng0, c.rngValue), selected: [...c.draftScreen.selectedIds], cursor: c.draftScreen.cursorPos, balls: balls(c) };
       else keyRows.push({ key, idx: t - 1, nextInput: n, draws: lcgDraws(rng0, c.rngValue), cursor: c.draftScreen.cursorPos, selected: [...c.draftScreen.selectedIds], reacted });
       if (k === lastIdx && !finalDecline) tail = { ready, sent, ballTrace, keyRows, selected: [...c.draftScreen.selectedIds], cursor: c.draftScreen.cursorPos, balls: balls(c) };
     }
@@ -73,7 +80,7 @@ if (process.argv[1]?.endsWith("draftActionFrames.ts")) {
   // by hand: draftActionFrames.ts DRIVE.json BATTLE  (a ROM drive json: the engine on that battle's recorded press schedule)
   const drive = JSON.parse((await import("node:fs")).readFileSync(process.argv[2]!, "utf8"));
   const rec = drive.battles[Number(process.argv[3] ?? 0)].between.draftMenu;
-  const option = (rec.variant === "decline" ? { round: rec.round, variant: "decline", via: rec.via } : { round: rec.round, variant: "noop", keys: rec.keys, rents: rec.rents }) as DraftActionOption;
+  const option = (rec.variant === "decline" ? { round: rec.round, variant: "decline", via: rec.via } : rec.variant === "refuse" ? { round: rec.round, variant: "refuse", slot: rec.slot ?? null, stage: rec.stage === true } : { round: rec.round, variant: "noop", keys: rec.keys, rents: rec.rents }) as DraftActionOption;
   rec.keyRows ??= [];
   console.log(JSON.stringify(measureEngineDraftAction(option, { rentalMons: rec.rentalMons, rngStart: rec.rngStart, presses: rec.presses, keyRows: rec.keyRows })));
 }

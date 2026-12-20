@@ -10,10 +10,12 @@ export const NOOP_KEYS = ["UP", "DOWN", "L", "R", "SELECT", "START"] as const;
 export type NoopKey = (typeof NOOP_KEYS)[number];
 export type DraftDeclineOption = { round: number; variant: "decline"; via: "A" | "B" };
 export type DraftNoopOption = { round: number; variant: "noop"; keys: NoopKey[]; rents: number };
-export type DraftActionOption = DraftDeclineOption | DraftNoopOption;
+// rpa10: `R:refuse[:slot][:stage]`: rent the first pick, RENT a second Pokemon of its species (D11: the screen refuses it), dismiss the message; `slot` = the refused one (0..5), `stage` = write a legal pair into the draft when it has none
+export type DraftRefuseOption = { round: number; variant: "refuse"; slot: number | null; stage: boolean };
+export type DraftActionOption = DraftDeclineOption | DraftNoopOption | DraftRefuseOption;
 export type AnyDraftMenuOption = DraftMenuOption | DraftActionOption;
 
-const BAD = (value: string) => new Error(`the draft-menu option wants R:close|others|deselect|decline[:a|b]|noop[:KEYS[:rents]] with round >= 2 (KEYS from ${NOOP_KEYS.join("+")}, rents 0..2), got "${value}"`);
+const BAD = (value: string) => new Error(`the draft-menu option wants R:close|others|deselect|decline[:a|b]|noop[:KEYS[:rents]]|refuse[:slot][:stage] with round >= 2 (KEYS from ${NOOP_KEYS.join("+")}, rents 0..2, slot 0..5), got "${value}"`);
 
 export function parseDraftMenu(value: string | undefined): AnyDraftMenuOption | null {
   if (value === undefined || value === "") return null;
@@ -27,6 +29,10 @@ export function parseDraftMenu(value: string | undefined): AnyDraftMenuOption | 
     const rents = parts.length === 4 ? (/^\d+$/.test(parts[3]!) ? Number(parts[3]) : -1) : 0;
     if (keys.length >= 1 && keys.length <= 12 && keys.every((k) => (NOOP_KEYS as readonly string[]).includes(k)) && rents >= 0 && rents <= 2) return { round, variant: "noop", keys: keys as NoopKey[], rents };
   }
+  if (variant === "refuse" && parts.length <= 4) {
+    const rest = parts.slice(2).map((x) => x.toLowerCase()), slots = rest.filter((x) => /^[0-5]$/.test(x)), stages = rest.filter((x) => x === "stage");
+    if (slots.length <= 1 && stages.length <= 1 && slots.length + stages.length === rest.length) return { round, variant: "refuse", slot: slots.length ? Number(slots[0]) : null, stage: stages.length === 1 };
+  }
   throw BAD(value);
 }
 
@@ -37,6 +43,9 @@ export type EngineDraftAction = {
   ballTrace?: [number, [number, number][]][];
   nextInput?: number;
   draws?: number | null;
+  /** rpa10 (refuse): the first advance the engine's refusal takes input (mode "invalid" and A accepted; the ROM's STATE_CHOOSE_MONS_INVALID read), and the advances from the RENT press to it */
+  refusedIdx?: number | null;
+  refusalDelay?: number | null;
   keyRows?: { key: string; idx: number; nextInput: number; draws: number | null; cursor: number; selected: number[]; reacted: boolean }[];
   selected: number[];
   cursor: number;
@@ -58,7 +67,13 @@ export function draftActionCompare(option: DraftActionOption, rom: any, engine: 
   if (engine !== null) {
     rows.ready = row(engine.ready, romPresses.map((p) => [p[1], p[2]]));
     rows.sent = row(engine.sent, romPresses.map((p) => [p[1], p[0]]));
-    if (option.variant === "decline") {
+    if (option.variant === "refuse") {
+      const romDelay = typeof rom.refusedIdx === "number" && typeof rom.refusePressIdx === "number" ? rom.refusedIdx - rom.refusePressIdx : null;
+      rows.refused = row(engine.refusedIdx !== null && engine.refusedIdx !== undefined, rom.refusedState === 11);
+      rows.refusedIdx = row(engine.refusedIdx ?? null, rom.refusedIdx ?? null);
+      rows.refusalDelay = row(engine.refusalDelay ?? null, romDelay);
+    }
+    if (option.variant === "decline" || option.variant === "refuse") {
       rows.nextInput = row(engine.nextInput, rom.nextInput ?? null);
       rows.draws = row(engine.draws, rom.draws ?? null);
     } else {
@@ -91,8 +106,9 @@ export function draftActionCompare(option: DraftActionOption, rom: any, engine: 
 }
 
 export function draftMenuCompare(option: AnyDraftMenuOption, rom: any, engine: EngineDraftMenu | EngineDraftAction | null): Record<string, any> {
-  if (option.variant === "decline" || option.variant === "noop") {
+  if (option.variant === "decline" || option.variant === "noop" || option.variant === "refuse") {
     if (rom === undefined || rom === null) return { checked: false, applies: false, match: true, matchExceptKnown: true, why: `the run did not reach the draft of round ${option.round}` };
+    if (option.variant === "refuse" && typeof rom.notApplied === "string") return { checked: true, applies: false, match: true, matchExceptKnown: true, why: rom.notApplied };
     return draftActionCompare(option, rom, engine as EngineDraftAction | null);
   }
   if (rom === undefined || rom === null) return { checked: false, applies: false, match: true, matchExceptKnown: true, why: `the run did not reach the draft of round ${option.round}` };

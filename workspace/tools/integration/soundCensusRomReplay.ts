@@ -1404,7 +1404,7 @@ async function roundCompareMode(outPath: string | undefined = arg("out"), engine
   for (let n = 0; draftMenu !== null && n < (drive.battles?.length ?? 0); n += 1) {
     if (draftMenuOf(n)?.done !== true) continue;
     try {
-      draftMenuFrames.set(n, draftMenu.variant === "decline" || draftMenu.variant === "noop"
+      draftMenuFrames.set(n, draftMenu.variant === "decline" || draftMenu.variant === "noop" || draftMenu.variant === "refuse"
         ? (await import("./draftActionFrames.ts")).measureEngineDraftAction(draftMenu as DraftActionOption, draftMenuOf(n))
         : (await import("./draftMenuFrames.ts")).measureEngineDraftMenu(draftMenu));
     } catch (e) { draftMenuFrames.set(n, String((e as Error).message)); }
