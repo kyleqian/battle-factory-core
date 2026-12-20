@@ -61,7 +61,7 @@ import { emitTickSounds } from "../../src/engine/tickSounds.ts";
 import { advanceRngValue } from "../../src/engine/rng.ts";
 import { brainSetId as romBrainSetId } from "./romBrainSetId.ts";
 import { adoptRomPersonalities, constructionCursor, lcgInverse } from "./constructionCursor.ts";
-import { chooseAlignment, engineTurn1AiSims, simsLookVerified, strictSims, type AlignCandidate, type AlignPath } from "./romReplayAlignment.ts";
+import { chooseAlignment, engineTurn1AfterSwitchRng, engineTurn1AiSims, simsLookVerified, strictSims, type AlignCandidate, type AlignPath } from "./romReplayAlignment.ts";
 import frontierMonsData from "../../src/data/gen/battle-frontier-mons.json" with { type: "json" };
 import naturesData from "../../src/data/gen/natures.json" with { type: "json" };
 import frontierHeldItemsData from "../../src/data/gen/battle-frontier-held-items.json" with { type: "json" };
@@ -766,21 +766,24 @@ function alignedPlay(makeState: (fresh: number) => any, setup: any, playerSeed: 
     const draws = behind.get(probe.actionMenuRng)!;
     const battle = probe.state.battle;
     const engineSims = !battle ? null : engineTurn1AiSims(battle.rules.rulesContext, battle.rng);
-    return { k: tryK, j: draws, fresh, verified: simsLookVerified(sim, probe.actionMenuRng, draws), strict: strictSims(sim, engineSims), engineSims };
+    const afterSwitchRng = !battle ? null : engineTurn1AfterSwitchRng(battle.rules.rulesContext, battle.rng);
+    return { k: tryK, j: draws, fresh, verified: simsLookVerified(sim, probe.actionMenuRng, draws), strict: strictSims(sim, engineSims), engineSims, afterSwitchRng };
   };
   const candidates: AlignCandidate[] = [];
   const known = knownK === null ? null : tryOne(knownK);
   let path: AlignPath | null = null;
   if (known !== null && known.strict !== false) { candidates.push(known); path = "known"; }
   else {
+    // hnt20a: with no ROM sims the candidates cannot be told apart by them, so two more k are scanned after the first hit (an adjacent ROM state with the same turn number is one k away)
     for (let tryK = 0; tryK <= 48; tryK += 1) {
+      if (!scanAll && sim === null && candidates.length > 0 && tryK > candidates[0]!.k + 2) break;
       const c = tryOne(tryK);
       if (c === null) continue;
       candidates.push(c);
-      if (!scanAll && (sim === null || c.strict === true)) break;
+      if (!scanAll && sim !== null && c.strict === true) break;
     }
   }
-  const choice = path === "known" ? { chosen: candidates[0]!, path } : chooseAlignment(candidates, sim !== null);
+  const choice = path === "known" ? { chosen: candidates[0]!, path } : chooseAlignment(candidates, sim !== null, target);
   if (choice === null) throw new Error(`no draw count gives the ROM's gRandomTurnNumber ${turnNumber} with a menu RNG at most 32 draws before the ROM's ${target}`);
   const chosen = choice.chosen; path = choice.path;
   const attempt = play(makeState(chosen.fresh), true, null, playerSeed, finalPlayer);

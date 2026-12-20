@@ -52,6 +52,31 @@ describe("romReplayAlignment pure helpers", () => {
   });
 });
 
+// hnt20a (round 2171548-ai-v1-weakest-c6-r3, battle 3): the ROM's snapshot came right after its two AI switch draws, its move choice had not run (no ROM sims), and the
+// turn number 37015 sits on two adjacent ROM states. The first candidate (k=3) put the engine's AI one draw late (Fake Out rolled 24, the ROM 52).
+describe("hnt20a: no ROM sims, adjacent turn-number states", () => {
+  const TURN_DRAW = 435282868; const ABSORBER = 2425826327; const HAS_SUPER = 2425825342; const SNAPSHOT = 2090034905;
+  it("the ROM chain: turn number draw, absorber draw, super-effective draw, snapshot; the sims follow the snapshot", () => {
+    expect(advanceRngValue(TURN_DRAW)).toBe(ABSORBER);
+    expect(advanceRngValue(ABSORBER)).toBe(HAS_SUPER);
+    expect(advanceRngValue(HAS_SUPER)).toBe(SNAPSHOT);
+    expect(ABSORBER >>> 16).toBe(37015);
+    expect(HAS_SUPER >>> 16).toBe(37015);
+    expect(simsFrom(SNAPSHOT)).toEqual([85, 96, 95, 94]);
+  });
+  it("without sims the candidate whose switch evaluation ends at the snapshot wins, and the path says so", () => {
+    const k3 = { k: 3, verified: false, strict: null, afterSwitchRng: advanceRngValue(SNAPSHOT) };
+    const k4 = { k: 4, verified: false, strict: null, afterSwitchRng: SNAPSHOT };
+    expect(chooseAlignment([k3, k4], false, SNAPSHOT)).toEqual({ chosen: k4, path: "no-reference-switch-end" });
+  });
+  it("keeps the first candidate when none ends at the snapshot, with one candidate, or without a target", () => {
+    const a = { k: 3, verified: false, strict: null, afterSwitchRng: 1 }; const b = { k: 4, verified: false, strict: null, afterSwitchRng: null };
+    expect(chooseAlignment([a, b], false, SNAPSHOT)).toEqual({ chosen: a, path: "no-reference" });
+    expect(chooseAlignment([{ ...b, afterSwitchRng: SNAPSHOT }], false, SNAPSHOT)).toEqual({ chosen: { ...b, afterSwitchRng: SNAPSHOT }, path: "no-reference" });
+    expect(chooseAlignment([a, { ...b, afterSwitchRng: SNAPSHOT }], false)).toEqual({ chosen: a, path: "no-reference" });
+  });
+});
+
 // The recorded round (tests/fixtures/round-replay/alignment-adjacent-turn-number-2011240.json.gz): the engine's own search (no --known-k) must reject k=17 and pick k=18.
 describe("2011240 round fixture: the search itself", () => {
   const f = JSON.parse(gunzipSync(readFileSync(new URL("./fixtures/round-replay/alignment-adjacent-turn-number-2011240.json.gz", import.meta.url))).toString("utf8"));
