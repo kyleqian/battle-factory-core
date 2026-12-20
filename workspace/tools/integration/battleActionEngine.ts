@@ -3,12 +3,13 @@
 // NO is A on the default cursor, B is B, YES is UP then A. Each press is logged as the ROM driver's rows: the frame (from the first action-menu tick), the frames to the next press's
 // input-ready tick (or the menu's return) and the LCG steps over them.
 import { BAG_MESSAGE_RETURN_AT, FORFEIT_BOX_AT, FORFEIT_CLOSING_RETURN_AT } from "../../src/engine/battleCommandPresentation.ts";
+import { FIGHT_SUBMENU_CLOSE_DELAY } from "../../src/engine/battleMenu.ts";
 import { lcgDistance } from "./gapReplay.ts";
-import { PARTY_PLANS, PARTY_CANCEL_SLOT, isPartyAction, type ActionPress, type ActionRecord, type BattleAction, type PartyAction, type PartyScreen } from "./actionReplay.ts";
+import { MENU_PLANS, PROBE_READ_FRAMES, MOVE_B_ACTION, PARTY_PLANS, PARTY_CANCEL_SLOT, TEXT_HOLD_STALL_FRAMES, TEXT_STRAY_KEYS, TEXT_STRAY_SPACING, isMenuAction, isPartyAction, type MenuAction, type TextAction, type ActionPress, type ActionRecord, type BattleAction, type PartyAction, type PartyScreen } from "./actionReplay.ts";
 import { PARTY_SELECT_CANCEL_CLOSE_TOTAL_FRAMES, PARTY_SELECT_OPEN_INPUT_FRAMES } from "../../src/engine/battlePartySelect.ts";
 import { advanceSummaryScreen } from "../../src/engine/summaryScreen.ts";
 
-export const ACTION_CURSOR: Record<BattleAction, number> = { bag: 1, "run-no": 3, "run-b": 3, "run-yes": 3, "party-b": 2, "party-cancel": 2, "party-wander": 2, "party-sub-b": 2, "party-summary": 2 };
+export const ACTION_CURSOR: Record<BattleAction, number> = { bag: 1, "run-no": 3, "run-b": 3, "run-yes": 3, "party-b": 2, "party-cancel": 2, "party-wander": 2, "party-sub-b": 2, "party-summary": 2, "menu-wander": 0, "menu-b-start": 0, "move-b": 0, "text-hold-a": 0, "text-stray": 0 };
 const ACTION_CAP = 1500;
 
 export interface ActionIO {
@@ -20,6 +21,10 @@ export interface ActionIO {
   rng(): number;
   /** rpa11: the engine's party selector (state.battlePartySelect), for the party visits */
   party?(): any;
+  /** rpa12: one tick of a text turn with exactly these keys held (null: the harness's own message-dismiss keys); a key held since the previous such tick is no new key */
+  turnStep?(keys: readonly string[] | null): void;
+  /** rpa12: "segment.command" of the message the resolution presentation is on (presenting / awaiting its dismissal), else "" */
+  messageKey?(): string;
 }
 
 /** What the ROM's controller shows on the next tick: the action menu (HandleInputChooseAction), the forfeit question taking input (PlayerHandleYesNoInput), or neither. */
@@ -29,7 +34,15 @@ export function observeAction(p: any): { s: "action" | "yesno" | "other"; cursor
   if (phase === "action-menu") return { s: "action", cursor: p.actionCursor };
   // bfx1: the tick that restores the menu already takes its key, as the forfeit question's tick that opens its box does
   if ((phase === "bag-message" && p.lifecycle.phaseElapsed + 1 >= BAG_MESSAGE_RETURN_AT) || (phase === "forfeit-closing" && p.lifecycle.phaseElapsed + 1 >= FORFEIT_CLOSING_RETURN_AT)) return { s: "action", cursor: p.actionCursor };
+  // rpa12: B out of the fight menu: the tick that ends the closing span already takes the action menu's key, as above (move-b)
+  if (phase === "fight-closing" && p.lifecycle.phaseElapsed + 1 >= FIGHT_SUBMENU_CLOSE_DELAY) return { s: "action", cursor: p.actionCursor };
   if (phase === "forfeit-question" && p.lifecycle.phaseElapsed + 1 >= FORFEIT_BOX_AT) return { s: "yesno", cursor: p.forfeitCursor };
+  return { s: "other", cursor: 0 };
+}
+
+/** rpa12: the fight menu taking input (HandleInputChooseMove), not its SELECT swap prompt. */
+export function observeMove(p: any): { s: "move" | "other"; cursor: number } {
+  if (p && p.lifecycle.phase === "fight-menu" && !p.moveSwitch) return { s: "move", cursor: p.fightCursor };
   return { s: "other", cursor: 0 };
 }
 
@@ -172,8 +185,194 @@ function playPartyAction(action: PartyAction, turn: number, io: ActionIO, probe?
   }
 }
 
+/** rpa12 menu-wander / menu-b-start: the plan's keys at the action menu, one per input-ready tick, the engine's side of romDecisionDriver.py `menu_action`. */
+function playMenuVisit(action: MenuAction, turn: number, io: ActionIO): ActionRecord {
+  const presses: ActionPress[] = [];
+  const first = io.frame();
+  const plan = MENU_PLANS[action];
+  let step = 0;
+  let hold = false;
+  let tag = "";
+  let pending: { key: string; frame: number; cursorBefore: number; rng: number } | null = null;
+  const closePress = () => {
+    if (pending === null) return;
+    presses.push({ stage: "menu", key: pending.key, frame: pending.frame, cursorBefore: pending.cursorBefore, toNextInput: io.frame() - first - pending.frame, draws: lcgDistance(pending.rng, io.rng() >>> 0, 4000), after: tag });
+    pending = null;
+  };
+  for (;;) {
+    if (io.ended()) return { turn, action, presses, end: "stuck" };
+    if (hold) {
+      hold = false;
+      io.step([]);
+      continue;
+    }
+    if (io.frame() - first > ACTION_CAP) return { turn, action, presses, end: "stuck" };
+    const o = observeAction(io.command());
+    if (o.s !== "action") {
+      io.step([]);
+      continue;
+    }
+    tag = `action:${o.cursor}`;
+    if (step >= plan.length) {
+      closePress();
+      return { turn, action, presses, end: "return" };
+    }
+    const key = plan[step]!;
+    step += 1;
+    closePress();
+    pending = { key, frame: io.frame() - first, cursorBefore: o.cursor, rng: io.rng() >>> 0 };
+    io.step([key]);
+    hold = true;
+  }
+}
+
+/** rpa12 move-b: FIGHT, B at the first input-ready tick of the fight menu; over when the action menu takes input again (romDecisionDriver.py `move_b_action`). */
+function playMoveB(turn: number, io: ActionIO): ActionRecord {
+  const action: BattleAction = MOVE_B_ACTION;
+  const presses: ActionPress[] = [];
+  const first = io.frame();
+  let stage: "nav" | "sent" | "back" = "nav";
+  let left = false;
+  let hold = false;
+  let tag = "";
+  let pending: { stage: ActionPress["stage"]; key: string; frame: number; cursorBefore: number; rng: number } | null = null;
+  const closePress = () => {
+    if (pending === null) return;
+    presses.push({ stage: pending.stage, key: pending.key, frame: pending.frame, cursorBefore: pending.cursorBefore, toNextInput: io.frame() - first - pending.frame, draws: lcgDistance(pending.rng, io.rng() >>> 0, 4000), after: tag });
+    pending = null;
+  };
+  const press = (key: string, stg: ActionPress["stage"], cursor: number) => {
+    closePress();
+    pending = { stage: stg, key, frame: io.frame() - first, cursorBefore: cursor, rng: io.rng() >>> 0 };
+    io.step([key]);
+    hold = true;
+  };
+  for (;;) {
+    if (io.ended()) return { turn, action, presses, end: "stuck" };
+    if (hold) {
+      hold = false;
+      io.step([]);
+      continue;
+    }
+    if (io.frame() - first > ACTION_CAP) return { turn, action, presses, end: "stuck" };
+    const o = observeAction(io.command());
+    if (o.s === "action") {
+      tag = `action:${o.cursor}`;
+      if (stage === "nav") {
+        if (o.cursor === 0) {
+          stage = "sent";
+          press("A", "menu", o.cursor);
+        } else if (o.cursor & 1) press("LEFT", "menu", o.cursor);
+        else press("UP", "menu", o.cursor);
+        continue;
+      }
+      if (stage === "back" && left) {
+        closePress();
+        return { turn, action, presses, end: "return" };
+      }
+      io.step([]);
+      continue;
+    }
+    if (stage === "sent" || stage === "back") left = true;
+    const m = observeMove(io.command());
+    if (m.s === "move" && stage === "sent") {
+      tag = `move:${m.cursor}`;
+      stage = "back";
+      left = false;
+      press("B", "move", m.cursor);
+      continue;
+    }
+    io.step([]);
+  }
+}
+
+/** rpa12 text-hold-a / text-stray: the turn after the move's A, up to the tick the next action menu takes input (romDecisionDriver.py `text_step`). The caller pressed the A on the tick before `first`
+ * (`first` = io.frame() as it was before that tick); this fills `rec` with the rows, the pages (ticks a message starts), the stalls and menuReady. */
+export function playTextTurn(mode: TextAction, io: ActionIO, rec: ActionRecord, first: number, aRng: number, probe?: number): void {
+  const step = io.turnStep!;
+  const pages: number[] = [];
+  const stalls: number[] = [];
+  let pending: { stage: ActionPress["stage"]; key: string; frame: number; rng: number } | null = mode === "text-hold-a" ? { stage: "text", key: "A", frame: 0, rng: aRng } : null;
+  let prevKey = "";
+  let idle = 0;
+  let stray = 0;
+  let left = false;
+  let ready: { rel: number; after: string; rng: number } | null = null;
+  const closeRow = (final: boolean) => {
+    if (pending === null) return;
+    rec.presses.push({ stage: pending.stage, key: pending.key, frame: pending.frame, cursorBefore: 0, toNextInput: io.frame() - first - pending.frame, draws: lcgDistance(pending.rng, io.rng() >>> 0, 4000),
+      after: final ? `action:${observeAction(io.command()).cursor}` : "text" });
+    pending = null;
+  };
+  rec.pages = pages;
+  rec.stalls = stalls;
+  for (;;) {
+    const rel = io.frame() - first;
+    if (rec.probe !== undefined && rec.probe.accepted === (null as unknown as boolean) && rel === rec.probe.frame + PROBE_READ_FRAMES) rec.probe.accepted = (observeAction(io.command()).cursor & 1) === 1;
+    if (io.ended()) {
+      pending = null;
+      rec.menuReady = null;
+      rec.end = "outcome";
+      return;
+    }
+    if (rel > ACTION_CAP) {
+      rec.end = "stuck";
+      return;
+    }
+    const o = observeAction(io.command());
+    if (o.s === "other" && observeMove(io.command()).s !== "move") left = true;
+    if (o.s === "action" && left) {
+      if (ready === null) ready = { rel, after: `action:${o.cursor}`, rng: io.rng() >>> 0 };
+      if (probe === undefined || rel > probe + PROBE_READ_FRAMES || (rec.probe !== undefined && rec.probe.accepted !== (null as unknown as boolean))) {
+        if (pending !== null) {
+          rec.presses.push({ stage: pending.stage, key: pending.key, frame: pending.frame, cursorBefore: 0, toNextInput: ready.rel - pending.frame, draws: lcgDistance(pending.rng, ready.rng, 4000), after: ready.after });
+          pending = null;
+        }
+        rec.menuReady = ready.rel;
+        return;
+      }
+      if (rel === probe && rec.probe === undefined) {
+        rec.probe = { n: probe, frame: rel, accepted: null as unknown as boolean };
+        step(["RIGHT"]);
+      } else step([]);
+      continue;
+    }
+    if (process.env.ROM_REPLAY_TEXT_TRACE === "1") {
+      const cp: any = io.command();
+      (rec as any).trace = [...((rec as any).trace ?? []), [rel, cp?.lifecycle.phase ?? null, cp?.lifecycle.phaseElapsed ?? null, io.messageKey!(), (io as any).resPhase?.() ?? null]];
+    }
+    const key = io.messageKey!();
+    if (key !== "" && key !== prevKey) {
+      pages.push(rel);
+      idle = 0;
+    } else idle += 1;
+    prevKey = key;
+    const sweep = probe !== undefined && rec.probe === undefined && rel === probe;
+    if (sweep) rec.probe = { n: probe!, frame: rel, accepted: null as unknown as boolean };
+    if (mode === "text-hold-a") {
+      if (idle > TEXT_HOLD_STALL_FRAMES) {
+        idle = 0;
+        stalls.push(rel);
+        step(sweep ? ["RIGHT"] : []);
+      } else step(sweep ? ["A", "RIGHT"] : ["A"]);
+      continue;
+    }
+    if (pages.length > 0 && stray < TEXT_STRAY_KEYS.length && rel - pages[0]! >= TEXT_STRAY_SPACING * stray) {
+      const k = TEXT_STRAY_KEYS[stray]!;
+      stray += 1;
+      closeRow(false);
+      pending = { stage: "text", key: k, frame: rel, rng: io.rng() >>> 0 };
+      step(sweep ? [k, "RIGHT"] : [k]);
+      continue;
+    }
+    step(sweep ? ["RIGHT"] : null);
+  }
+}
+
 export function playBattleAction(action: BattleAction, turn: number, io: ActionIO, probe?: number, firstDelay = 0, openProbe?: readonly [number, number]): ActionRecord {
   if (isPartyAction(action)) return playPartyAction(action, turn, io, probe, openProbe);
+  if (isMenuAction(action)) return playMenuVisit(action, turn, io);
+  if (action === MOVE_B_ACTION) return playMoveB(turn, io);
   const presses: ActionPress[] = [];
   const first = io.frame();
   const target = ACTION_CURSOR[action];

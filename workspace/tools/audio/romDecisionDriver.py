@@ -32,7 +32,7 @@ PARTY_COMMIT_FRAME_CAP = 600
 PARTY_PROBE_A_FRAMES = 150
 DECISION_KINDS = ("move", "switch", "switch-refused", "move-refused")
 # rpa9: a decision {kind: "action", action} is a BAG / RUN visit of the action menu (REPLAY_BATTLE_ACTION); it comes before the turn's own decisions.
-BATTLE_ACTIONS = ("bag", "run-no", "run-b", "run-yes", "party-b", "party-cancel", "party-wander", "party-sub-b", "party-summary")
+BATTLE_ACTIONS = ("bag", "run-no", "run-b", "run-yes", "party-b", "party-cancel", "party-wander", "party-sub-b", "party-summary", "menu-wander", "menu-b-start", "move-b", "text-hold-a", "text-stray")
 ACTION_CURSOR = {"bag": 1, "run-no": 3, "run-b": 3, "run-yes": 3, "party-b": 2, "party-cancel": 2, "party-wander": 2, "party-sub-b": 2, "party-summary": 2}  # gActionSelectionCursor: bit 0 right column, bit 1 lower row
 ACTION_CAP = 1500  # frames an action may take before the ROM is said to be stuck in it
 # rpa11: the party-menu visits of the action menu (REPLAY_BATTLE_ACTION=N:T:party-*, inventory rows B8 / B9 / B10): POKEMON (cursor 2), then the plan's presses, each sent only when its screen takes input.
@@ -46,7 +46,22 @@ PARTY_PLANS = {
     "party-summary": [("party", "@1"), ("party", "A"), ("sub", "DOWN"), ("sub", "A"), ("summary", "RIGHT"), ("summary", "RIGHT"), ("summary", "DOWN"), ("summary", "B"), ("sub", "B"), ("party", "B")],  # the party menu comes back from the summary with the row's window open (engine: menuAfterSummaryReturn)
 }
 PARTY_CANCEL_SLOT = 7  # gPartyMenu.slotId of the CANCEL button
-PARTY_KEY_BITS = {"A": 1, "B": 2, "RIGHT": 0x10, "LEFT": 0x20, "UP": 0x40, "DOWN": 0x80}  # gMain.heldKeysRaw bits (the GBA key register)
+# rpa12: presses no replay drove at the battle menus (inventory rows B1, B2, B5, B11, B12). menu-*: the keys go to the action menu one at a time, each when HandleInputChooseAction is installed again (edges
+# included: UP on the top row, LEFT in the left column), the visit ends at the next input-ready frame; move-b: FIGHT (A), B in the move menu, the visit ends when the action menu is back (the normal decision then
+# presses FIGHT again and picks the move); text-*: a modifier of the turn's own move decision: its final A is held down every frame until the next action menu takes input (text-hold-a), or SELECT, LEFT, B
+# go in on three alternate frames from the frame the first message starts printing (text-stray); the normal A pulse (every 16th frame) is the only other key of the turn.
+MENU_ACTIONS = ("menu-wander", "menu-b-start")
+MENU_PLANS = {"menu-wander": ["RIGHT", "DOWN", "LEFT", "UP", "UP", "LEFT", "DOWN", "DOWN", "RIGHT", "UP"], "menu-b-start": ["B", "START", "B", "START"]}
+MOVE_B_ACTION = "move-b"
+TEXT_ACTIONS = ("text-hold-a", "text-stray")
+TEXT_STRAY_KEYS = ("SELECT", "LEFT", "B")
+TEXT_STRAY_SPACING = 2  # frames from one stray press to the next (one released frame between)
+PROBE_READ_FRAMES = 3  # frames after a sweep key the action menu's cursor is read (the game reads a key one frame after it is set; the cursor shows 2 frames after the press)
+TEXT_HOLD_STALL_FRAMES = 120  # a held A that moved nothing for this long is released for one frame (a message that waits for a new A edge), recorded as a stall
+PROBE_HOLD = bool(os.environ.get("ROM_REPLAY_PROBE_HOLD"))
+TEXT_TRACE = os.environ.get("ROM_REPLAY_TEXT_TRACE") == "1"  # diagnostics: per frame of a text visit [frame from the A, printer active, state, currentChar, sped up, controller func, buttons held by the game]
+PRINTER_ACTIVE_OFFSET, PRINTER_STATE_OFFSET, PRINTER_WAIT_STATE = 0x1B, 0x1C, 1  # struct TextPrinter (include/text.h): `active`, `state`; RENDER_STATE_WAIT
+PARTY_KEY_BITS = {"A": 1, "B": 2, "SELECT": 4, "START": 8, "RIGHT": 0x10, "LEFT": 0x20, "UP": 0x40, "DOWN": 0x80}  # gMain.heldKeysRaw bits (the GBA key register)
 _PT = os.environ.get("ROM_REPLAY_PARTY_TRACE", "")
 PARTY_TRACE = _PT == "1" or ":" in _PT
 # pty1: ROM_REPLAY_PARTY_TRACE=FROM:TO traces the visit's frames FROM..TO (default 1: the first 140 rows)
@@ -95,7 +110,7 @@ def pick_funcs(nm, text_range):
             funcs[name] = inside[0]
         else:
             raise SystemExit(f"romDecisionDriver: cannot resolve {name}: {[hex(a) for a in addrs]} (player range {hex(lo)}-{hex(hi)})")
-    for name in (*END_FUNC_NAMES, FORFEIT_END_FUNC_NAME, YESNO_FUNC_NAME, SELECTION_FUNC_NAME, PARTY_CLOSE_TASK_NAME, MOVE_SWITCHING_FUNC_NAME):  # optional: without them the drive stops at the outcome / cannot tell a refused decision, as before
+    for name in (*END_FUNC_NAMES, FORFEIT_END_FUNC_NAME, YESNO_FUNC_NAME, SELECTION_FUNC_NAME, PARTY_CLOSE_TASK_NAME, MOVE_SWITCHING_FUNC_NAME, "sTextPrinters"):  # optional: without them the drive stops at the outcome / cannot tell a refused decision, as before
         addrs = nm.get(name, [])
         if len(addrs) == 1:
             funcs[name] = addrs[0]
@@ -191,6 +206,9 @@ class RomDriver:
         self.decisions, self.funcs, self.watchdog = list(decisions), dict(funcs), watchdog
         self.has_actions = any(d.get("kind") == "action" for d in self.decisions)  # rpa9: BAG / RUN visits of the action menu (obs then carries `rng`)
         self.has_party = any(d.get("kind") == "action" and d.get("action") in PARTY_ACTIONS for d in self.decisions)  # rpa11: obs then carries the party menu / summary facts
+        self.has_text = any(d.get("kind") == "action" and d.get("action") in TEXT_ACTIONS for d in self.decisions)  # rpa12: obs then carries the text printer 0's facts
+        self.has_menu = any(d.get("kind") == "action" and d.get("action") in (*MENU_ACTIONS, MOVE_B_ACTION, *TEXT_ACTIONS) for d in self.decisions)  # rpa12: obs then carries the key words
+        self.text = None  # rpa12: the text-hold-a / text-stray visit under way: {mode, rec, phase: armed | running, press, pages, prev, stray, ...}
         self.lcg_distance = lcg_distance
         self.party_trace = []  # rpa11 diagnostics (ROM_REPLAY_PARTY_TRACE=1): [frame, fade, cb2, func, slot, sub cursor, tasks, summary page / mon] per frame of a party visit
         self.act = None  # the BAG / RUN visit under way: {action, first, stage, left, presses, pending}
@@ -250,6 +268,8 @@ class RomDriver:
         if obs["outcome"]:
             if self.outcome_frame is None:
                 self.outcome_frame = self.frame
+            if self.text is not None and self.text["phase"] == "running":
+                self.text_end(obs, None)
             end_funcs = {self.funcs[n] for n in (*END_FUNC_NAMES, *((FORFEIT_END_FUNC_NAME,) if self.has_actions else ())) if n in self.funcs}
             main = obs.get("mainFunc")
             if (main is None or not end_funcs or (main & ~1) in end_funcs
@@ -283,6 +303,10 @@ class RomDriver:
             self.last_sig, self.last_progress = obs["sig"], self.frame
         elif self.frame - self.last_progress > self.watchdog:
             raise DriverError(f"no progress for {self.watchdog} frames", self.dump(obs, "watchdog"))
+        if self.text is not None and self.text["phase"] == "running":
+            out = self.text_step(obs, state)
+            if out is not None:
+                return out
         if self.hold:
             self.hold = False
             if PARTY_TRACE and self.act is not None and self.act["action"] in PARTY_ACTIONS and PARTY_TRACE_FROM <= self.frame - self.act["first"] <= PARTY_TRACE_TO:
@@ -345,6 +369,8 @@ class RomDriver:
                 return self.press("DOWN" if slot & 2 else "UP")
             self.close_anchor()
             self.block = "move"
+            if self.text is not None and self.text["phase"] == "armed":
+                self.text_start(obs)
             return self.press("A")
         if kind == "party" and self.block == "party":
             since, what = self.party_commit if self.party_commit else (self.frame, "real")
@@ -420,6 +446,8 @@ class RomDriver:
                 return None
             act = self.act = {"action": want["action"], "first": self.frame, "stage": "nav", "left": False, "presses": []}
             self.open_anchor(want, "menuOpenFrame")
+            if act["action"] in TEXT_ACTIONS:
+                return self.text_arm(act, want, obs)
         if self.frame - act["first"] > ACTION_CAP:
             raise DriverError(f"the {act['action']} action did not finish in {ACTION_CAP} frames", self.dump(obs, "action-stuck"))
         if act["action"] in PARTY_ACTIONS:
@@ -430,6 +458,10 @@ class RomDriver:
             if PARTY_TRACE and self.party_trace and self.party_trace[-1][0] == self.frame - act["first"]:
                 self.party_trace[-1].append(out)
             return out
+        if act["action"] in MENU_ACTIONS:
+            return self.menu_action(act, obs, state, want)
+        if act["action"] == MOVE_B_ACTION:
+            return self.move_b_action(act, obs, state, want)
         target = ACTION_CURSOR[act["action"]]
         # press-phase sweep (decision `probe`: ROM_REPLAY_ACTION_PROBE on the engine run): one LEFT exactly `probe` frames after the visit's last press, whatever the screen shows; it is
         # accepted when the action menu takes it (the cursor leaves the right column), ignored while a message plays
@@ -470,6 +502,163 @@ class RomDriver:
         if act["stage"] in ("sent", "answered"):
             act["left"] = True
         return []
+
+    def menu_action(self, act, obs, state, want):
+        """rpa12 menu-wander / menu-b-start: the plan's keys go to the action menu one at a time, each on a frame HandleInputChooseAction is installed and the previous key's release has been read;
+        rows: stage "menu", `after` = the action menu's cursor at the next input-ready frame. The visit ends at the first input-ready frame after the last key."""
+        if state != "action":
+            return []
+        act["tag"] = f"action:{obs['actionCursor']}"
+        plan = MENU_PLANS[act["action"]]
+        step = act.setdefault("step", 0)
+        if step >= len(plan):
+            self.finish_action(act, want, obs, False)
+            return None
+        key = plan[step]
+        if self.key_held(obs, key):
+            return []
+        act["step"] = step + 1
+        return self.action_press(act, key, "menu", obs["actionCursor"], obs)
+
+    def move_b_action(self, act, obs, state, want):
+        """rpa12 move-b: the cursor to FIGHT and A, then B at the first input-ready frame of the move menu; the visit ends when the action menu takes input again (the turn's own decision then
+        presses FIGHT and the move). Rows: menu (A), move (B), `after` = screen:cursor of the next input-ready frame."""
+        if state == "action":
+            act["tag"] = f"action:{obs['actionCursor']}"
+            if act["stage"] == "nav":
+                cursor = obs["actionCursor"]
+                if cursor == 0:
+                    act["stage"] = "sent"
+                    return self.action_press(act, "A", "menu", cursor, obs)
+                if cursor & 1:
+                    return self.action_press(act, "LEFT", "menu", cursor, obs)
+                return self.action_press(act, "UP", "menu", cursor, obs)
+            if act["stage"] == "back" and act["left"]:
+                self.finish_action(act, want, obs, False)
+                return None
+            return []
+        if act["stage"] in ("sent", "back"):
+            act["left"] = True
+        if state == "move" and act["stage"] == "sent":
+            act["tag"] = f"move:{obs['moveCursor']}"
+            if self.key_held(obs, "B"):
+                return []
+            act["stage"], act["left"] = "back", False
+            return self.action_press(act, "B", "move", obs["moveCursor"], obs)
+        return []
+
+    def text_arm(self, act, want, obs):
+        """rpa12 text-hold-a / text-stray: no press at the action menu; the turn's own move decision runs, and its final A starts the measured visit (text_start)."""
+        self.finish_action(act, want, obs, False)
+        nxt = self.decisions[self.index] if self.index < len(self.decisions) else None
+        if nxt is not None and nxt["kind"] == "move" and not nxt.get("forced"):  # a probe, a switch or a forced move before the real one: no visit (the engine arms by the same rule)
+            self.text = {"mode": act["action"], "phase": "armed", "act": act, "want": want, "rec": self.action_log[-1]}
+        return None
+
+    def text_start(self, obs):
+        t = self.text
+        t.update({"phase": "running", "first": self.frame, "pages": [], "prev": None, "wasActive": False, "idle": 0, "stalls": [], "presses": t["act"]["presses"], "stray": 0, "left": False,
+                  "pending": None, "rng": None})
+        t["rec"]["firstFrame"] = self.frame
+        if t["mode"] == "text-hold-a":
+            t["pending"] = {"stage": "text", "key": "A", "frame": 0, "rng": obs.get("rng")}
+
+    def text_row(self, t, key, stage, obs, final=False):
+        """One text-visit row: the previous row closes here (frames to this press / to the next action menu's input-ready frame, LCG draws between)."""
+        self.text_close_row(t, obs, final)
+        if not final:
+            t["pending"] = {"stage": stage, "key": key, "frame": self.frame - t["first"], "rng": obs.get("rng")}
+
+    def text_close_row(self, t, obs, final=False):
+        self.text_close_row_at(t, obs, self.frame - t["first"], final)
+
+    def text_close_row_at(self, t, obs, rel, final=True):
+        p = t.pop("pending", None)
+        if p is None:
+            return
+        t["presses"].append({"stage": p["stage"], "key": p["key"], "frame": p["frame"], "cursorBefore": 0, "toNextInput": rel - p["frame"],
+                             "draws": None if self.lcg_distance is None or p["rng"] is None else self.lcg_distance(p["rng"], obs["rng"], 4000), "after": f"action:{obs['actionCursor']}" if final else "text"})
+
+    def text_end(self, obs, menu_ready_obs):
+        t = self.text
+        rec = t["rec"]
+        if menu_ready_obs is not None:
+            ready_rel, ready_obs = t["ready"]
+            self.text_close_row_at(t, ready_obs, ready_rel)
+            rec["menuReady"] = ready_rel
+        else:
+            t.pop("pending", None)
+            rec["menuReady"] = None
+        # the printer's last start before the menu is ready is the next menu's own "What will X do?" (PlayerHandleChooseAction's BattlePutTextOnWindow): not a turn message, the engine has no page for it
+        rec["pages"], rec["stalls"], rec["end"] = (t["pages"][:-1] if menu_ready_obs is not None else t["pages"]), t["stalls"], "return" if menu_ready_obs is not None else "outcome"
+        self.text = None
+
+    def text_step(self, obs, state):
+        """rpa12: runs from the frame after the move's A until the next action menu takes input. Pages: the frames (from that A) a message starts printing (text printer 0 turns active, or its
+        currentChar pointer moves back). text-hold-a keeps A down every frame; a held key makes no new edge, so a turn that waits for one is released for one frame after TEXT_HOLD_STALL_FRAMES
+        without a page (recorded in `stalls`). text-stray presses SELECT, LEFT, B on alternate frames from the first message's first frame; the usual A pulse runs in between."""
+        t = self.text
+        rel = self.frame - t["first"]
+        pr = t["rec"].get("probe")
+        if TEXT_TRACE and t["want"].get("probe") is not None and rel >= t["want"]["probe"] - 6:
+            t["rec"].setdefault("ptrace", []).append([rel, obs["actionCursor"], obs.get("keys"), state, obs["func"] & ~1, obs.get("tpActive"), obs.get("vbc")])
+        if pr is not None and pr["accepted"] is None and rel == pr["frame"] + PROBE_READ_FRAMES:
+            pr["accepted"] = bool(obs["actionCursor"] & 1)
+        if state == "other":
+            t["left"] = True
+        if state == "action" and t["left"]:
+            if "ready" not in t:
+                t["ready"] = (rel, dict(obs))
+            n = t["want"].get("probe")
+            if PROBE_HOLD and n is not None and rel < n + 40 and not obs["actionCursor"] & 1:
+                self.hold = False
+                t["rec"].setdefault("ptrace", []).append([rel, obs["actionCursor"], obs.get("keys"), state, obs.get("vbc"), obs.get("pc"), obs.get("stk")])
+                return ["RIGHT"] if rel >= n else []
+            if n is None or rel > n + PROBE_READ_FRAMES or (pr is not None and pr["accepted"] is not None):
+                self.text_end(obs, obs)
+                self.hold = False
+                return None
+            # the sweep's RIGHT comes after the menu is ready: nothing else is pressed meanwhile
+            self.hold = False
+            if rel == n and pr is None:
+                t["rec"]["probe"] = {"n": n, "frame": rel, "accepted": None}
+                if TEXT_TRACE:
+                    t["rec"]["ptrace"][-1].append("SENT")
+                return ["RIGHT"]
+            return []
+        active, ptr = obs.get("tpActive", 0), obs.get("tpChar", 0)
+        if TEXT_TRACE:
+            t["rec"].setdefault("trace", []).append([rel, active, obs.get("tpState"), ptr, obs.get("tpSped"), obs["func"] & ~1, obs.get("keys")])
+        started = bool(active) and (not t["wasActive"] or (t["prev"] is not None and ptr < t["prev"]))
+        t["wasActive"], t["prev"] = bool(active), ptr
+        if started:
+            t["pages"].append(rel)
+            t["idle"] = 0
+        else:
+            t["idle"] += 1
+        probe = t["want"].get("probe")
+        sweep = probe is not None and "probe" not in t["rec"] and rel == probe
+        if sweep:
+            # press-phase sweep (ROM_REPLAY_ACTION_PROBE=n): one RIGHT exactly n frames after the move's A, whatever the game shows; accepted when the action menu's cursor moved to the right column on the next frame
+            t["rec"]["probe"] = {"n": probe, "frame": rel, "accepted": None}
+        if t["mode"] == "text-hold-a":
+            if t["idle"] > TEXT_HOLD_STALL_FRAMES:
+                t["idle"] = 0
+                t["stalls"].append(rel)
+                self.hold = False
+                return ["RIGHT"] if sweep else []
+            self.hold = False
+            return ["A", "RIGHT"] if sweep else ["A"]
+        if t["pages"] and t["stray"] < len(TEXT_STRAY_KEYS) and rel - t["pages"][0] >= TEXT_STRAY_SPACING * t["stray"] and not self.key_held(obs, TEXT_STRAY_KEYS[t["stray"]]):
+            key = TEXT_STRAY_KEYS[t["stray"]]
+            t["stray"] += 1
+            self.text_row(t, key, "text", obs)
+            self.hold = False
+            return [key, "RIGHT"] if sweep else [key]
+        if sweep:
+            self.hold = False
+            return ["RIGHT"]
+        return None
 
     @staticmethod
     def key_held(obs, key):

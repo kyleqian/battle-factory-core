@@ -78,7 +78,7 @@ export function goonVariantCompare(rom: GoonVariantRecord | null, engine: GoonVa
     firstDiff: rows.find((row) => row.match !== true)?.i ?? null, rows };
 }
 
-export const BATTLE_ACTIONS = ["bag", "run-no", "run-b", "run-yes", "party-b", "party-cancel", "party-wander", "party-sub-b", "party-summary"] as const;
+export const BATTLE_ACTIONS = ["bag", "run-no", "run-b", "run-yes", "party-b", "party-cancel", "party-wander", "party-sub-b", "party-summary", "menu-wander", "menu-b-start", "move-b", "text-hold-a", "text-stray"] as const;
 export type BattleAction = (typeof BATTLE_ACTIONS)[number];
 /** rpa11: the party-menu visits (tools/audio/romDecisionDriver.py PARTY_ACTIONS / PARTY_PLANS, pinned by tests/rpa11PartyActions.test.ts): POKEMON, then each step's press when its screen takes input.
  * screen: party | sub (the row's SUMMARY / CANCEL window) | summary; key "@N" is the party cursor to slot N (UP / DOWN, no press when there), "@cancel" to CANCEL (7). */
@@ -95,6 +95,24 @@ export const PARTY_PLANS: Record<PartyAction, readonly PartyStep[]> = {
 };
 export const PARTY_CANCEL_SLOT = 7;
 export const isPartyAction = (a: BattleAction): a is PartyAction => (PARTY_ACTIONS as readonly string[]).includes(a);
+/** rpa12: the menu visits no replay drove (tools/audio/romDecisionDriver.py MENU_PLANS, pinned by tests/rpa12MenuTextActions.test.ts): the keys go to the action menu one at a time, each when the menu
+ * takes input. menu-wander: the cursor over every edge; menu-b-start: B and START (no-ops in singles). move-b: FIGHT, B in the move menu (the turn then presses FIGHT and the move again).
+ * text-hold-a / text-stray modify the turn's own move decision: its A is held down until the next action menu takes input / SELECT, LEFT, B go in during the turn's first message. */
+export const MENU_ACTIONS = ["menu-wander", "menu-b-start"] as const;
+export type MenuAction = (typeof MENU_ACTIONS)[number];
+export const MENU_PLANS: Record<MenuAction, readonly string[]> = {
+  "menu-wander": ["RIGHT", "DOWN", "LEFT", "UP", "UP", "LEFT", "DOWN", "DOWN", "RIGHT", "UP"],
+  "menu-b-start": ["B", "START", "B", "START"],
+};
+export const MOVE_B_ACTION = "move-b";
+export const TEXT_ACTIONS = ["text-hold-a", "text-stray"] as const;
+export type TextAction = (typeof TEXT_ACTIONS)[number];
+export const TEXT_STRAY_KEYS = ["SELECT", "LEFT", "B"] as const;
+export const TEXT_STRAY_SPACING = 2;
+export const TEXT_HOLD_STALL_FRAMES = 120;
+export const PROBE_READ_FRAMES = 3;
+export const isMenuAction = (a: BattleAction): a is MenuAction => (MENU_ACTIONS as readonly string[]).includes(a);
+export const isTextAction = (a: BattleAction): a is TextAction => (TEXT_ACTIONS as readonly string[]).includes(a);
 
 export interface BattleActionEntry {
   battle: number;
@@ -119,7 +137,7 @@ export const battleActionFor = (entries: readonly BattleActionEntry[], battle: n
 export const battleActionsOf = (entries: readonly BattleActionEntry[], battle: number): BattleActionEntry[] => entries.filter((e) => e.battle === battle);
 
 export interface ActionPress {
-  stage: "menu" | "question" | PartyScreen;
+  stage: "menu" | "question" | "move" | "text" | PartyScreen;
   key: string;
   /** frames from the first action-menu frame of the visit */
   frame: number;
@@ -134,7 +152,11 @@ export interface ActionRecord {
   turn: number | null;
   action: BattleAction;
   presses: ActionPress[];
-  end: "return" | "forfeit" | "stuck";
+  end: "return" | "forfeit" | "stuck" | "outcome";
+  /** rpa12 (text-hold-a / text-stray): the frames (from the move's A) a message starts printing; the frame (from that A) the next action menu takes input (null: the battle ended first); the frames a held A was released for one frame */
+  pages?: number[];
+  menuReady?: number | null;
+  stalls?: number[];
   /** press-phase sweep (ROM_REPLAY_ACTION_PROBE=n): one LEFT (a party visit: RIGHT) n frames after the visit's last press and whether the action menu took it */
   probe?: { n: number; frame: number; accepted: boolean };
   /** rpa11 (ROM_REPLAY_PARTY_OPEN_PROBE=n[@step], party visits): one DOWN n frames after the press that ended plan step `step` (default -1: the A on POKEMON), whatever the screen shows; accepted: the next input-ready party / sub screen's cursor is not 0 */
@@ -155,9 +177,11 @@ export function battleActionCompare(entries: readonly BattleActionEntry[], rom: 
     for (let i = 0; i < count; i += 1) {
       rows.push({ i, rom: r?.presses[i] ?? null, engine: e?.presses[i] ?? null, match: JSON.stringify(actionSig(r?.presses[i])) === JSON.stringify(actionSig(e?.presses[i])) });
     }
+    const sideSig = (a: ActionRecord | undefined) => (a === undefined ? null : [a.pages ?? null, a.menuReady ?? null, a.stalls ?? null]);
+    const sideMatch = JSON.stringify(sideSig(r)) === JSON.stringify(sideSig(e));
     const endOk = r !== undefined && e !== undefined && r.end === e.end && (r.end === "forfeit") === (romOutcome === 9);
     const diffRows = rows.filter((row) => row.match !== true);
-    return { turn: entry.turn, action: entry.action, applied: true, match: endOk && diffRows.length === 0, romEnd: r?.end ?? null, engineEnd: e?.end ?? null, ...(r?.end === "forfeit" ? { romOutcome } : {}),
+    return { turn: entry.turn, action: entry.action, applied: true, match: endOk && sideMatch && diffRows.length === 0, ...(r?.pages === undefined && e?.pages === undefined ? {} : { pages: { rom: r?.pages ?? null, engine: e?.pages ?? null, menuReady: { rom: r?.menuReady ?? null, engine: e?.menuReady ?? null }, stalls: { rom: r?.stalls ?? null, engine: e?.stalls ?? null }, match: sideMatch } }), romEnd: r?.end ?? null, engineEnd: e?.end ?? null, ...(r?.end === "forfeit" ? { romOutcome } : {}),
       firstDiff: diffRows[0]?.i ?? null, rows };
   });
   return { match: actions.every((a) => a.match === true), applied: actions.filter((a) => a.applied).length, actions };
