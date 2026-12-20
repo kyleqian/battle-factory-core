@@ -575,6 +575,58 @@ Not covered: SUMMARY of a Pokemon on the trainer's list or after a swap-in is no
 
 **For the day job (rpa7): `REPLAY_SWAP_VARIANT=N:enemy-updown[:hold[:F[:D[:up|down]]]]`, `N:leftright[:hold...[:left]]`, `N:enemy-leftright[:hold...]`, `N:enemy-cancel`, `N:enemy-back`, `N:cancel`** (`1:enemy-updown:hold:100:0:up`, `2:enemy-leftright:hold:60`, `3:enemy-cancel`; N the battle, F 1..300): read `MATCH` or `MATCH-KNOWN(rom-key-lag-frame-phase)` as a match; any other row, or a `DIFF` on `hold.changeFrames` with every ball outside 66..84 px, is a finding. The own-list `cancel`'s `step3.A@yesno-quit.frames` is 38 and matches; the ROM's 39 there reads `MATCH-KNOWN(rom-quit-return-lag-phase)` (the mixer's heavy frame, rpa7b), anything else on that row is a finding. A player who taps or holds on the trainer's list, taps LEFT / RIGHT, or goes CANCEL / PKMN FOR SWAP spends the ROM's frames on the site; a held own-list walk's balls now roll at the ROM's advance.
 
+## Player actions no round drove: the GO ON menu variants, BAG and RUN (rpa9, `REPLAY_GOON_VARIANT`, `REPLAY_BATTLE_ACTION`)
+
+Two opt-in options, in the style of the other "For the day job" ones. Nothing changes when they are unset (the cmp.json of two stored drives re-compared byte-identical, `.integration/evidence/rpa9/identity/`; a plain run's drive has the same keys).
+Every press goes in at a frame read from RAM (never a fixed frame count), one frame after the previous press was released (a key held across two frames is one `JOY_NEW` edge). The engine plays the same plan through the
+engine's own tick (`goonVariantEngine.ts`, `battleActionEngine.ts`); the compare adds one row per press: the stage, the key, the cursor before it, its frame from the first input-ready frame, the frames to the next input-ready frame
+(or the menu's return) and the LCG draws over them.
+
+- `REPLAY_GOON_VARIANT=N:wander|b|rest-no|retire-no|record-yes[,N:variant]`: after battle N (0-based over the run) on the GO ON menu: `wander` DOWN, DOWN, UP, UP, UP, DOWN; `b` B on the menu (silent), then RETIRE, A, B on its
+  question; `rest-no` REST, A, DOWN, A on NO of the save question; `retire-no` RETIRE, A, A on the default NO; `record-yes` RECORD, A, UP, A on YES, A on the "recorded" message. Then GO ON. ID suffix `-gvN-variant`. `record-yes` does not apply
+  when the save disables the record (`applies:false`, a match).
+- `REPLAY_BATTLE_ACTION=N:T:bag|run-no|run-b|run-yes[,N:T:action]`: in battle N at turn T (0-based count of the battle's action-menu visits that decide a move or switch) at the action menu: cursor to BAG (1) / RUN (3), A; BAG prints its
+  message and the menu comes back by itself; RUN opens the forfeit question (`PlayerHandleYesNoInput`, input from its first frame, cursor on NO): `run-no` A, `run-b` B, `run-yes` UP, A (forfeit: outcome 9, a lost round; with `REPLAY_LOBBY=1` the
+  Lobby row compares the round's end: kind, Battle Points, symbols, streak, lines). Then the normal decision. ID suffix `-baN-T-action`. `ROM_REPLAY_ACTION_PROBE=n` (press-phase sweep): one LEFT exactly n frames after the visit's last press on both
+  sides, whatever the screen shows; the record says whether the action menu took it (`probe.accepted`).
+
+**Results (ROM, battle 0, turn 0, seeds 2179200, 201, 202, 206, 207, 209, 211, 213; Scene OFF; Scene ON on 2179200 and 2179201; evidence `.integration/evidence/rpa9/{gv,ba,on,sweep,identity}`).**
+
+| option | Scene OFF | Scene ON (2) | what differs |
+|---|---|---|---|
+| `wander` | 8 of 8 match | 2 of 2 | - |
+| `b` | 8 of 8 | 2 of 2 | - |
+| `retire-no` | 8 of 8 | 2 of 2 | - |
+| `record-yes` | 7 match + 1 stall class (2179202: the engine = ROM up to the raised cap, `REPLAY_FRAME_BUDGET=260000 REPLAY_DRIVE_FRAMES=260000`, `classify_redrive` = stall) | 2 of 2 | - |
+| `rest-no` | ROM completes 8 of 8; the engine cannot follow | engine gap on both | the engine does not model the REST question (`src/engine/postwin.ts:1731`, `:1743` return the state unchanged on REST), so the compare names `engineStopped` at the A on REST |
+| `bag` | 0 of 8 (all 8 the same row) | 0 of 2 | after the A: ROM 99 frames to the next input, engine 100 (LCG draws 0 both) |
+| `run-no` | 0 of 8 | 0 of 2 | after the NO: ROM 7, engine 8 |
+| `run-b` | 0 of 8 | 0 of 2 | after the B: ROM 7, engine 8 |
+| `run-yes` (`REPLAY_LOBBY=1`) | 8 of 8 match (rows, forfeit outcome 9 = engine lost, Lobby row) | 2 of 2 | - |
+
+Every row before the differing one matches in all 24 differing runs (the nav presses, the cursor, the question's input at frame 53, the draws), and the differing row is the same number in every seed.
+
+**The difference: the engine takes input on the action menu one frame later than the ROM after BAG's message and after the forfeit question's NO / B (ROM evidence, C cause, reachability; no `src/` fix).**
+- *Press-phase sweep* (seed 2179200, one LEFT n frames after the last press; `sweep/`): BAG, the ROM takes it at n = 99 (and 100, 101), not at 98; the engine takes it at 100 (and 101), not at 99. The forfeit question's NO: ROM at n = 7 (not 6),
+  engine at n = 8 (not 7). The 1-frame offset is a constant, not a phase: every seed gives 99/100 and 7/8, and the draws over the action are 0 on both sides.
+- *C cause:* BAG runs `BattleScript_ActionSelectionItemsCantBeUsed` (`data/battle_scripts_1.s:4426`: `printselectionstring`, `endselectionscript`); `Cmd_endselectionscript` (`src/battle_script_commands.c:3999`) sets
+  `selectionScriptFinished`, `HandleTurnActionSelectionState` takes `STATE_SELECTION_SCRIPT` (`src/battle_main.c:4486`) to `STATE_BEFORE_ACTION_CHOSEN` (`:4143`), which emits CHOOSE_ACTION; `PlayerHandleChooseAction`
+  (`src/battle_controller_player.c:2575`) installs `HandleChooseActionAfterDma3` (`:2565`), which installs `HandleInputChooseAction` as soon as the DMA3 manager is idle (it also sets `gBattle_BG0_Y`, so the menu is drawn from the next VBlank).
+  The ROM's input gate opens when the function pointer is installed; the engine's `BAG_MESSAGE_RETURN_AT = 99` / `FORFEIT_CLOSING_RETURN_AT = 7` (`src/engine/battleCommandPresentation.ts:344`, `:359`) were taken from the lab's *screen*
+  timeline (`tests/frf250aBagRunMenu.test.ts`: `33:bag-message` to `132:action-menu`), and the engine's reducer takes input on the tick after the phase changes. Read from the code and the sweep; a scanline probe was not run.
+- *How a real player meets it:* only with a key edge on that exact frame (frame-perfect input after the "Items can't be used now." message or after NO / B on the forfeit question); the ROM takes the press, the engine takes it one frame later.
+  Nothing else is affected (no draws, the cursor and the turn are the same).
+- *Turn T >= 1 (not in the batch, 3 runs: 2179201 / 2179202 at turn 1, battle 1 not applicable):* in the ROM the first one or two cursor presses on a freshly opened turn-1 menu are ignored (RIGHT at frames 0 / 2 left the cursor on FIGHT; LCG draws 6 / 2 in that
+  window), the engine takes the first. The cause was not isolated; turn 0 is the compared case.
+
+**Driver functions touched (additive; the old calls and outputs are unchanged when the options are unset):** `romRoundDriver.py` `Rom.task_data`, `drive_between` (the variant's per-frame step), `main` (`--goon-variant`, `--battle-action`), `run_engine`;
+new `romGoonVariant.py`; `romDecisionDriver.py` `pick_funcs`, `load_decisions`, `RomDriver.__init__`, `classify` (`yesno` only with actions), `step` (the action branch and the forfeit end function), new `battle_action`, `action_press`, `close_press`,
+`finish_action`; `soundEventProbe.py` `drive_lab` (`lcg_distance`, `rng` in the observation and `actions` in the output only with actions); `soundCensusRomReplay.ts` `play()` (the action decision, `turnCounter`), the round loop,
+`lobbyCompare.kindOk` (accepts outcome 9 for a lost engine round), round-compare (`goonVariant`, `battleAction`); new `actionReplay.ts`, `goonVariantEngine.ts`, `battleActionEngine.ts`. Tier-1 tests: `tests/rpa9ActionReplay.test.ts`,
+`tools/test_rom_decision_driver.py` (`BattleActionTest`).
+
+**Not for the day job yet:** `rest-no` (engine gap) and the BAG / RUN-NO / RUN-B return frame (engine constants one frame late) are not green, so no "For the day job" line; `wander`, `b`, `retire-no`, `record-yes` and `run-yes` (with `REPLAY_LOBBY=1`) are.
+
 ## What the engine takes from the ROM, and why
 
 The overworld's VBlank handler draws one `Random()` every frame (`main.c`, VBlankIntr; it skips only during link, recorded and Frontier
