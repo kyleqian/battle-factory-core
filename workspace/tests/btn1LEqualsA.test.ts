@@ -83,4 +83,32 @@ describe("btn1 L acts as A on every screen family (the canonical save's L = A bu
     }
     expect(taken).toBe(1);
   });
+
+  it("battle: a D-pad held for more than 59 move-menu ticks backs out like B (battle_controller_player.c:476-479, :543)", () => {
+    const { session, player } = newSession(28);
+    let menu: EngineState | null = null;
+    for (let f = 0; f < 20_000 && menu === null; f += 1) {
+      const st = session.state;
+      const phase = st.factoryRoundBattleOrchestrator?.battleCommandPresentation?.lifecycle.phase;
+      if (phase === "fight-menu") menu = st;
+      else session.tick(phase === "action-menu" ? only("A") : player.decide(st));
+    }
+    expect(menu).not.toBeNull();
+    const phaseOf = (st: EngineState) => st.factoryRoundBattleOrchestrator?.battleCommandPresentation?.lifecycle.phase;
+    const heldTicks = (n: number): { st: EngineState; closedAt: number } => {
+      let st = menu!;
+      for (let t = 1; t <= n; t += 1) {
+        st = tick(st, only("DOWN"));
+        if (phaseOf(st) !== "fight-menu") return { st, closedAt: t };
+      }
+      return { st, closedAt: 0 };
+    };
+    const held59 = heldTicks(59);
+    expect(held59.closedAt).toBe(0);
+    expect(phaseOf(tick(held59.st, NONE))).toBe("fight-menu");
+    expect(heldTicks(60).closedAt).toBe(60);
+    const released = tick(heldTicks(30).st, NONE);
+    expect(phaseOf(heldTicks(59).st)).toBe("fight-menu");
+    expect(phaseOf(released)).toBe("fight-menu");
+  });
 });

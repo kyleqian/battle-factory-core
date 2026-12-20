@@ -1422,6 +1422,7 @@ function tickEngineState(state: EngineState, buttons: ReadonlySet<GbaButton>): E
     const factoryRoundBattleOrchestrator = advanceFactoryRoundBattleCommand(
       state.factoryRoundBattleOrchestrator,
       newKeys,
+      heldKeys,
     );
     // frf250b: a forfeit ends the battle from the command presentation; the
     // lost-battle return hold freezes the forfeit message scene.

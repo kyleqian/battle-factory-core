@@ -3721,6 +3721,7 @@ function advanceFactoryRoundBattleResolutionCore(
 export function advanceFactoryRoundBattleCommand(
   state: FactoryRoundBattleOrchestratorState,
   newKeys: ReadonlySet<GbaButton>,
+  heldKeys?: ReadonlySet<GbaButton>,
 ): FactoryRoundBattleOrchestratorState {
   const battle = state.battle;
   const presentation = state.battleCommandPresentation;
@@ -3796,7 +3797,7 @@ export function advanceFactoryRoundBattleCommand(
     });
     return beginCommandResolution(cleared, returned, transition, history);
   }
-  const advancedRaw = advanceBattleCommandPresentation(presentation, newKeys);
+  const advancedRaw = advanceBattleCommandPresentation(presentation, newKeys, heldKeys);
   if (advancedRaw.pendingMoveSwitch !== null) {
     // msw1: HandleMoveSwitching's confirm rewrites gBattleMons and the party mon in the same frame.
     const switched = switchFactoryCommandMoves(

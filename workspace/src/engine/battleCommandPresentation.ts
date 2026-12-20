@@ -17,6 +17,7 @@ import {
   type BattleState,
 } from "./battleDecisionBoundary.ts";
 import { playSelectSe } from "./screenSounds.ts";
+import { CANONICAL_BUTTON_MODE_L_EQUALS_A } from "./keyRepeat.ts";
 import { initialMoveSwitchTarget, moveSwitchTargetAfter, type MoveSlot } from "./battleMoveSwitching.ts";
 import {
   battleScriptForcedMoveSelection,
@@ -228,6 +229,11 @@ export type BattleCommandPresentationState = Readonly<{
   /** msw1: bit k set = the idle bounce skips the (k+1)th tick from now (the oracle loses frames to the VRAM copies of a SELECT-state window redraw). */
   bounceHold: number;
   /**
+   * btn1: `gPlayerDpadHoldFrames` of HandleInputChooseMove (battle_controller_player.c:476-479): consecutive move-menu ticks with a D-pad
+   * direction held. The canonical save's L = A button mode makes > 59 of them a B press (:543). 0 outside the menu.
+   */
+  dpadHoldFrames: number;
+  /**
    * msw1: the oracle's redraw pipeline after a confirmed swap (`elapsed` ticks since the confirm): the move-name
    * rows reach the screen one per frame, and `previousField` keeps the pre-swap names for the rows still waiting.
    */
@@ -387,6 +393,10 @@ export function moveBattleCommandActionCursor(
 ): 0 | 1 | 2 | 3 {
   return moveFightCursor(cursor, direction);
 }
+
+const NO_HELD_KEYS: ReadonlySet<GbaButton> = new Set();
+/** battle_controller_player.c:543: `gPlayerDpadHoldFrames > 59`. */
+const DPAD_HOLD_BACK_FRAMES = 59;
 
 function withLifecycle(
   state: BattleCommandPresentationState,
@@ -666,6 +676,7 @@ export function createBattleCommandPresentation(
     moveSwitch: null,
     moveSwitchDisplay: null,
     bounceHold: 0,
+    dpadHoldFrames: 0,
     moveSwitchSettle: null,
     pendingMoveSwitch: null,
     legalMoveBySlot: surface.legalMoveBySlot,
@@ -688,6 +699,7 @@ export function createBattleCommandPresentation(
 export function advanceBattleCommandPresentation(
   stateInput: BattleCommandPresentationState,
   newKeys: ReadonlySet<GbaButton>,
+  heldKeys: ReadonlySet<GbaButton> = NO_HELD_KEYS,
 ): BattleCommandPresentationState {
   // `DoBounceEffect` starts when the action menu becomes interactive and its
   // already-running guard preserves the same invisible bouncer sprite across
@@ -882,6 +894,11 @@ export function advanceBattleCommandPresentation(
 
   if (state.moveSwitch !== null) return advanceMoveSwitch(state, state.moveSwitch, newKeys);
 
+  // btn1 (ISSUES #246): the counter runs before the A branch; the B branch below takes > 59 held ticks like a B press. Like the ROM global it is not reset on leaving the menu.
+  const dpadHeld = (["LEFT", "RIGHT", "UP", "DOWN"] as const).some((button) => heldKeys.has(button));
+  const dpadHoldFrames = CANONICAL_BUTTON_MODE_L_EQUALS_A && dpadHeld ? state.dpadHoldFrames + 1 : 0;
+  if (dpadHoldFrames !== state.dpadHoldFrames) state = Object.freeze({ ...state, dpadHoldFrames });
+
   if (newKeys.has("A")) {
     const decision = state.legalMoveBySlot[state.fightCursor];
     if (decision !== null) {
@@ -901,7 +918,7 @@ export function advanceBattleCommandPresentation(
     }
     return state;
   }
-  if (newKeys.has("B")) {
+  if (newKeys.has("B") || dpadHoldFrames > DPAD_HOLD_BACK_FRAMES) {
     playSelectSe(); // :543-545
     return withLifecycle(state, "fight-closing", 0);
   }
