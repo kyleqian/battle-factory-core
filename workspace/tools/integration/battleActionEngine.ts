@@ -51,7 +51,7 @@ export function observeParty(p: any, party: any): { s: "action" | PartyScreen | 
     if (st.transition || st.pageTransition || st.monTransition || !st.isOpen || st.moveSelect || st.inputLockTicks > 0) return { s: "other", cursor: 0 };
     return { s: "summary", cursor: SUMMARY_PAGE_INDEX[st.page]! * 8 + st.selectedSlot };
   }
-  if (party.openElapsed < PARTY_SELECT_OPEN_INPUT_FRAMES || party.message !== null) return { s: "other", cursor: 0 };
+  if (party.openElapsed < PARTY_SELECT_OPEN_INPUT_FRAMES || party.message !== null || party.summaryReturnLock !== undefined) return { s: "other", cursor: 0 };
   if (party.submenuOpen) return { s: "sub", cursor: party.actionCursor };
   return { s: "party", cursor: party.cursor === "cancel" ? PARTY_CANCEL_SLOT : party.cursor };
 }

@@ -110,7 +110,8 @@ const settleReturn = <S extends { summary: SummaryScreenState | null }>(
   state: S,
 ): S => {
   let next = state;
-  for (let i = 0; i < 200 && next.summary !== null; i += 1) next = step(next, new Set());
+  const locked = (s: S): boolean => (s as { summaryReturnLock?: number }).summaryReturnLock !== undefined;
+  for (let i = 0; i < 200 && (next.summary !== null || locked(next)); i += 1) next = step(next, new Set());
   if (next.summary !== null) throw new Error("summary never returned");
   return next;
 };

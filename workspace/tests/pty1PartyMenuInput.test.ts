@@ -1,8 +1,11 @@
 // pty1: the battle party menu's input gates against the ROM (docs/pty1-party-menu-input.md).
+//  (a) the first press after the menu opens is in battlePartySelect.test.ts.
 //  (b) B / CANCEL back to the action menu: the ROM takes the next key 78 frames after the B, the redraw is at 79 (pic6).
+//  (c) B on SUMMARY: the party menu's rebuild keeps the screen black b+18..b+49 and reads its first key at b+69
+//      (ROM lab tools/compare/traces/pty1-party-summary-exit-on.json; engine was b+54 with a black hold of 20).
 import { describe, expect, it } from "vitest";
 import { createStartCarryState, runSeed } from "../tools/soak/randomRoundSoakDriver.ts";
-import { tick, type EngineState } from "../src/engine/core.ts";
+import { render, tick, type EngineState } from "../src/engine/core.ts";
 import { PARTY_SELECT_OPEN_INPUT_FRAMES } from "../src/engine/battlePartySelect.ts";
 import type { GbaButton } from "../src/input.ts";
 
@@ -63,5 +66,49 @@ describe("pty1 (b): the action menu takes a key on the tick that restores it aft
     const unkeyed = orch(tick(restored, NONE)).battleCommandPresentation!;
     expect(keyed.lifecycle.phaseElapsed).toBe(unkeyed.lifecycle.phaseElapsed);
     expect(keyed.idleBounceElapsed).toBe(unkeyed.idleBounceElapsed);
+  }, 120_000);
+});
+
+/** The window row's party menu, A on its row, DOWN to SUMMARY, A, idled until the summary reads keys, then B at tick 0. */
+function afterSummaryB(): EngineState {
+  let state = idle(actionMenuState(), 60);
+  state = idle(press(state, "DOWN"), 1);
+  state = idle(press(state, "A"), 1);
+  for (let i = 0; i < 400 && orch(state).battlePartySelect!.openElapsed < PARTY_SELECT_OPEN_INPUT_FRAMES; i += 1) state = idle(state, 1);
+  state = idle(press(state, "A"), 10);
+  state = idle(press(state, "DOWN"), 10);
+  state = idle(press(state, "A"), 1);
+  for (let i = 0; i < 300 && !(orch(state).battlePartySelect!.summary?.isOpen && orch(state).battlePartySelect!.summary!.inputLockTicks === 0); i += 1) state = idle(state, 1);
+  return press(state, "B");
+}
+
+const meanOf = (fb: Uint8Array): number => {
+  let sum = 0;
+  for (let p = 0; p < fb.length; p += 4) sum += fb[p]! + fb[p + 1]! + fb[p + 2]!;
+  return sum / (fb.length / 4) / 3;
+};
+
+describe("pty1 (c): the party menu behind the summary's exit", () => {
+  it("the first key is read 69 ticks after the B (ROM b+69), not 54", () => {
+    const closing = afterSummaryB();
+    expect(orch(closing).battlePartySelect!.summary!.transition?.direction).toBe("toDraft");
+    for (const [k, taken] of [[53, false], [54, false], [60, false], [68, false], [69, true]] as const) {
+      const probe = press(idle(closing, k - 1), "DOWN");
+      expect(orch(probe).battlePartySelect!.actionCursor, `DOWN at b+${k}`).toBe(taken ? 1 : 0);
+    }
+  }, 120_000);
+
+  it("the screen is black from b+18 to b+49 and the menu fade-in opens at b+50 (ROM mean 0.0 .. 15.6)", () => {
+    let state = afterSummaryB();
+    const means: number[] = [meanOf(Buffer.from(render(state)))];
+    for (let k = 1; k <= 52; k += 1) {
+      state = idle(state, 1);
+      means.push(meanOf(Buffer.from(render(state))));
+    }
+    // means[i] is the render after the i-th tick past the B's tick, the compare harness's capture b+i+1
+    expect(means[16]).toBeLessThan(1);
+    for (let i = 17; i <= 48; i += 1) expect(means[i], `capture b+${i + 1}`).toBe(0);
+    expect(means[49]).toBeGreaterThan(10);
+    expect(means[49]).toBeLessThan(20);
   }, 120_000);
 });
