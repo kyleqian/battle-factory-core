@@ -13,6 +13,16 @@ defects are all authorized in the finish-up mission (`docs/factory-finish-scope.
 gameplay / RNG when proved against source; use main-lane ownership and gameplay gates. Historical presentation-only
 exclusions are superseded. Unrelated expansions stay parked.
 
+## #247 — Rented balls on the rental screen are drawn 1-2 frames after the ROM (rpa8b, 2026-12-20; a timing residual)
+
+- **Symptom:** on pixels (ROM framebuffer per advance vs the engine's `render()` on the ROM's press schedule; 8 views, `.integration/evidence/rpa8b/`),
+  each rented ball's tile change is drawn 1-2 advances late (slot 0: a constant 2, ROM tile 16 at advance 36, engine at 38), and the first rented ball
+  shows red tile 0 at advance 34 where the ROM is still grey (34-35). About 175 px per ball; the ball rolls' `Random()` draws match (logic timing is right).
+- **Consequence for the round replay:** the `ball-display-lag` class (rpa8) and rpa10b's ball window were checked against sprite structs and accept
+  visible differences (k = 2, 3 and the 1-advance lead always differ on pixels; k = 1 differs on 121 / 218 pairs). They stay display-only classes.
+- **Next:** the fix is in `src/engine/ballAnim.ts`'s display timing (ISSUES #7 / #9 lineage), pixel-proven on these 8 views + `rent-3picks` /
+  `rent-slot1` (157 / 190 and 125 / 139 today, unchanged); roadmap item 6 (timing residual).
+
 ## #244 — Opponent / rental personalities, the Factory Head's party and the transition follow CPU time on the ROM (rpa3d / rpa3e, 2026-12-19)
 
 - **Symptom:** for the same presses, the site's opponent personalities (ability slot of two-ability species, gender, shininess), the Factory Head's
