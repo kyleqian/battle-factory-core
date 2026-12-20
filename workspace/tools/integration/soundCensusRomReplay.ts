@@ -29,7 +29,7 @@ import { draftMenuCompare, parseDraftMenu, type DraftActionOption, type EngineDr
 import { draftSummaryCompare, parseDraftSummary, parseDraftSummary2, parseDraftSummaryKeys, romHoldFrames, romKeyPresses, type EngineDraftSummaryFrames } from "./draftSummaryReplay.ts";
 import { engineScreens, screenOptionBattle, screenOptionStage, screensCompare, type EngineScreenFrames } from "./swapScreenReplay.ts";
 import { censusDeal, censusRentals } from "./censusRound.ts";
-import { battleActionCompare, battleActionsOf, goonVariantCompare, goonVariantFor, isTextAction, parseBattleActions, parseGoonVariants, type ActionRecord, type TextAction } from "./actionReplay.ts";
+import { AI_PASS_BLOCK_CLASS, battleActionCompare, battleActionsOf, goonVariantCompare, goonVariantFor, isTextAction, parseBattleActions, parseGoonVariants, type ActionRecord, type TextAction } from "./actionReplay.ts";
 import { playBattleAction, playTextTurn } from "./battleActionEngine.ts";
 import { engineGoonVariant } from "./goonVariantEngine.ts";
 import { engineMoveSwitchFacts, moveSwitchCompare, moveSwitchFor, moveSwitchPersistence, parseMoveSwitch, slotAfterSwap, targetPresses, type EngineMoveSwitch } from "./moveSwitchReplay.ts";
@@ -1527,12 +1527,12 @@ async function roundCompareMode(outPath: string | undefined = arg("out"), engine
     const dmRom = draftMenuOf(n);
     const draftMenuRow = dmRom === null ? null : draftMenuCompare(draftMenu!, dmRom, typeof draftMenuFrames.get(n) === "object" ? draftMenuFrames.get(n) as EngineDraftMenu | EngineDraftAction : null);
     if (draftMenuRow !== null && typeof draftMenuFrames.get(n) === "string") (draftMenuRow as any).engineError = draftMenuFrames.get(n);
-    const screensMatchWith = (draftSummaryOk: boolean, draftHoldOk: boolean, draftMenuOk: boolean, swapScreensOk = screens === null || screens.match) => swapScreensOk && draftSummaryOk && (speech === null || speech.rom === null || JSON.stringify(speech.engine) === JSON.stringify(speech.rom))
+    const screensMatchWith = (draftSummaryOk: boolean, draftHoldOk: boolean, draftMenuOk: boolean, swapScreensOk = screens === null || screens.match, battleActionOk = battleActionRow === null || battleActionRow.match === true) => swapScreensOk && draftSummaryOk && (speech === null || speech.rom === null || JSON.stringify(speech.engine) === JSON.stringify(speech.rom))
       && (symbol === null || JSON.stringify(symbol.engine) === JSON.stringify(symbol.rom)) && (lobby === null || lobby.match) && (goon === null || goon.match)
-      && draftHoldOk && draftMenuOk && (moveSwitchRow === null || moveSwitchRow.match) && (goonVariantRow === null || goonVariantRow.match === true) && (battleActionRow === null || battleActionRow.match === true);
+      && draftHoldOk && draftMenuOk && (moveSwitchRow === null || moveSwitchRow.match) && (goonVariantRow === null || goonVariantRow.match === true) && battleActionOk;
     const screensMatch = screensMatchWith((draftSummaryRow === null || draftSummaryRow.match) && (draftSummary2Row === null || draftSummary2Row.match), draftHoldRow === null || draftHoldRow.match, draftMenuRow === null || draftMenuRow.match === true);
     // rsd1: the rental SUMMARY's one known class (a ROM CPU-time lag frame, draftSummaryReplay.ts LAG_FRAME_CLASS) keeps `match` false but counts for `matchExceptKnown`
-    const screensMatchExceptKnown = screensMatchWith((draftSummaryRow === null || draftSummaryRow.matchExceptKnown === true) && (draftSummary2Row === null || draftSummary2Row.matchExceptKnown === true), draftHoldRow === null || draftHoldRow.matchExceptKnown === true, draftMenuRow === null || draftMenuRow.matchExceptKnown === true, screens === null || screens.match || screens.matchExceptKnown === true);
+    const screensMatchExceptKnown = screensMatchWith((draftSummaryRow === null || draftSummaryRow.matchExceptKnown === true) && (draftSummary2Row === null || draftSummary2Row.matchExceptKnown === true), draftHoldRow === null || draftHoldRow.matchExceptKnown === true, draftMenuRow === null || draftMenuRow.matchExceptKnown === true, screens === null || screens.match || screens.matchExceptKnown === true, battleActionRow === null || battleActionRow.matchExceptKnown === true);
     return {
       battleIndex: n, engineError: b.error, roundPhase: b.roundPhase, swapAfter: b.swapAfter, romSwap: drive.battles?.[n]?.between?.swap ?? null,
       startDiffs: b.start?.diffs ?? null, selection: b.between?.selection ?? null,
@@ -1542,6 +1542,7 @@ async function roundCompareMode(outPath: string | undefined = arg("out"), engine
       ...(draftSummaryRow?.knownDifference ? { knownDraftSummary: draftSummaryRow.knownDifference } : {}),
       ...(draftSummary2Row?.knownDifference ? { knownDraftSummary2: draftSummary2Row.knownDifference } : {}),
       ...(screens?.knownDifference ? { knownScreens: screens.knownDifference } : {}),
+      ...((battleActionRow?.actions as { knownDifference?: string }[] | undefined)?.some((x) => x.knownDifference !== undefined) ? { knownBattleAction: AI_PASS_BLOCK_CLASS } : {}),
       match: turnsMatch && screensMatch && (b.start?.diffs?.length ?? 0) === 0 && (n === 0 || b.between?.selection?.matched === true),
       knownDifference: knownFirstTrainerOrder ? "first-trainer-order" : null,
       matchExceptKnown: turnsMatch && screensMatchExceptKnown && (b.start?.diffs?.length ?? 0) === 0 && (n === 0 || b.between?.selection?.matched === true || knownFirstTrainerOrder),
