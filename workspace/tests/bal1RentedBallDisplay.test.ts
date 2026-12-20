@@ -39,7 +39,7 @@ const rngWhere = (success: boolean): number => {
 };
 
 /** The advance (counted from the ball's creation) the ball first draws tile 16, light iterations, rng value r at the first roll. */
-function firstMoveAdvance(r: number, advance: typeof advanceDraftBallAnim = (s, v) => advanceDraftBallAnim(s, v, false)): number {
+function firstMoveAdvance(r: number, advance: (s: BallAnimState, v: number) => { state: BallAnimState; rngValue: number } = (s, v) => advanceDraftBallAnim(s, v, false)): number {
   let st: BallAnimState = initialBallAnimState(), rng = r;
   for (let n = 0; n < 12; n += 1) {
     const res = advance(st, rng);
