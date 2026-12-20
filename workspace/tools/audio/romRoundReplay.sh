@@ -24,6 +24,9 @@
 #     takes it; the compare adds per press the advances to the next input, the page and mon shown, the LCG draws; -kRRLDU (first letters).
 #   REPLAY_DRAFT_MENU=R:close|others|deselect (rpa1): in the draft of round R (R >= 2) a menu variant the policy never plays, before any rental; -dmenu<R-variant>.
 #     rpa8: R:decline[:a|b] (rent three, then NO at the confirm via A or B, D12) and R:noop[:KEYS[:rents]] (KEYS = UP+DOWN+L+R+SELECT+START or a subset, rents 0..2 first; L is skipped when the save's button mode is L=A, D4).
+#   REPLAY_DRAFT_REFUSE=R[:slot][:stage] (rpa10): in the draft of round R (R >= 2) rent the first pick, then RENT a second Pokemon of its species (the generator lets one pair through, battle_factory.c:571-577:
+#     ~3 drafts in 100): the screen refuses it (D11, STATE_CHOOSE_MONS_INVALID), A dismisses the message, then the policy drafts; slot 0..5 = the refused one. Without `stage` it applies only when the real draft holds
+#     such a pair; `stage` writes one into the six set ids before the screen builds its Pokemon when it does not. The same --draft-menu view as REPLAY_DRAFT_MENU (set one); -drefuseR[-slot][-stage].
 #   REPLAY_DRAFT_HOLD=R:dir:frames[:early[:rents]] (rpa1, rpa1b): in the draft of round R (R >= 2) hold dir (LEFT|RIGHT|UP|DOWN) for `frames` advances before any rental (the ROM's auto-repeat runs), then release;
 #     rents (0..2, default 0; rpa1b): that many rentals first (slot 0, then RIGHT and slot 1), so the held cursor runs with rented balls (their Random() rolls); with rents the compare adds the `rolls` row; -dholdR-DIR-FRAMES-EARLY-RENTS.
 #     early (0..60): first A, B at the menu's first input, and the hold starts that many advances after the B (the mon pic still closing); -dholdR-DIR-FRAMES[-EARLY].
@@ -54,6 +57,10 @@ ID="$S-$P-$W"; [ -n "$C" ] && ID="$ID-c$C"; [ "$SC" = on ] && ID="$ID-on"; [ -n 
 [ -n "${REPLAY_DRAFT_SUMMARY2:-}" ] && ID="$ID-v2-${REPLAY_DRAFT_SUMMARY2//:/-}"
 [ -n "${REPLAY_DRAFT_HOLD:-}" ] && ID="$ID-dhold${REPLAY_DRAFT_HOLD//:/-}"
 [ -n "${REPLAY_DRAFT_MENU:-}" ] && ID="$ID-dmenu${REPLAY_DRAFT_MENU//:/-}"
+if [ -n "${REPLAY_DRAFT_REFUSE:-}" ]; then
+  [ -n "${REPLAY_DRAFT_MENU:-}" ] && { echo "REPLAY_DRAFT_REFUSE and REPLAY_DRAFT_MENU are one --draft-menu view; set one" >&2; exit 2; }
+  ID="$ID-drefuse${REPLAY_DRAFT_REFUSE//:/-}"; REPLAY_DRAFT_MENU="${REPLAY_DRAFT_REFUSE%%:*}:refuse${REPLAY_DRAFT_REFUSE#"${REPLAY_DRAFT_REFUSE%%:*}"}"
+fi
 [ -n "${REPLAY_SWAP_VARIANT:-}" ] && ID="$ID-swv${REPLAY_SWAP_VARIANT//[:,]/-}"
 [ -n "${REPLAY_GOON_VARIANT:-}" ] && ID="$ID-gv${REPLAY_GOON_VARIANT//[:,]/-}"
 [ -n "${REPLAY_BATTLE_ACTION:-}" ] && ID="$ID-ba${REPLAY_BATTLE_ACTION//[:,]/-}"

@@ -771,7 +771,12 @@ def parse_draft_menu(value):
         rents = int(parts[3]) if len(parts) == 4 and parts[3].isdigit() else 0 if len(parts) < 4 else -1
         if all(k in DRAFT_NOOP_KEYS for k in keys) and 1 <= len(keys) <= 12 and 0 <= rents <= 2:
             return (int(parts[0]), "noop", {"keys": keys, "rents": rents})
-    raise SystemExit(f"romRoundDriver: --draft-menu R:close|others|deselect|decline[:a|b]|noop[:KEYS[:rents]] (round >= 2, KEYS from {'+'.join(DRAFT_NOOP_KEYS)}, rents 0..2), got {value}")
+    if ok and variant == "refuse" and len(parts) <= 4:
+        rest = parts[2:]
+        slots = [x for x in rest if x.isdigit() and int(x) < 6]
+        if len(slots) <= 1 and all(x in slots or x.lower() == "stage" for x in rest) and sum(x.lower() == "stage" for x in rest) <= 1:
+            return (int(parts[0]), "refuse", {"slot": int(slots[0]) if slots else None, "stage": any(x.lower() == "stage" for x in rest)})
+    raise SystemExit(f"romRoundDriver: --draft-menu R:close|others|deselect|decline[:a|b]|noop[:KEYS[:rents]]|refuse[:slot][:stage] (round >= 2, KEYS from {'+'.join(DRAFT_NOOP_KEYS)}, rents 0..2, slot 0..5), got {value}")
 
 
 class DraftActionScript:
@@ -898,6 +903,187 @@ class DraftActionScript:
             out["trace"] = self.trace
         else:
             out["keyRows"] = self.key_rows
+        if "rngAtPress" in ev and "rngAtInput" in ev:
+            out["draws"] = lcg_distance(ev["rngAtPress"], ev["rngAtInput"])
+        if "pressFrame" in ev:
+            out["pressIdx"] = ev["pressFrame"] - ev["startFrame"]
+        return out
+
+
+# sInitialRentalMonRanges, Level 50 rows (battle_factory.c:170-179): the set ids GenerateInitialRentalMons can draw per challenge number
+RENTAL_RANGES_LV50 = [(110, 199), (162, 266), (267, 371), (372, 467), (468, 563), (564, 659), (660, 755), (372, 849)]
+
+
+class DraftRefuseScript:
+    """rpa10 (opt-in --draft-menu R:refuse[:slot][:stage], from REPLAY_DRAFT_REFUSE): on the rental screen of round R's draft (R >= 2) the same-species refusal (D11,
+    Select_OptionRentDeselect -> Select_AreSpeciesValid, battle_factory_screen.c:1949-1970, :2255). The policy's rentals go first until the one that holds the refused slot's species
+    (one or two), then the cursor goes to the refused slot, A, RENT: the screen prints the refusal and waits in STATE_CHOOSE_MONS_INVALID; A dismisses it. Every press is one exact advance
+    when the real input state holds (>= 8 advances apart); logs [advance, key, first advance the input state held], then the advances to the next input, the LCG draws, the picks and the cursor.
+    A real draft holds a pair only when the generator let one through (battle_factory.c:571-577: ~3 drafts in 100); `stage` writes a legal one into the six set ids before the screen builds its Pokemon
+    (CB2_InitSelectScreen state 5), a set of the first pick's species and another item over a slot the policy does not pick and that follows the first pick."""
+    exact = True
+    _takes_right = DraftMenuScript._takes_right
+    _selected = DraftMenuScript._selected
+    _balls = DraftActionScript._balls
+    _send = DraftActionScript._send
+    MONS = None
+
+    def __init__(self, rom, round_number, extra):
+        self.rom, self.round, self.extra = rom, round_number, extra
+        self.variant = "refuse"
+        self.phase, self.ev, self.presses, self.last_press, self.ready_idx = "pending", {}, [], None, None
+        self.plan, self.positions, self.refusal_sent, self.trace, self.ball_trace, self.rtrace = None, [], False, [], [], []
+        if DraftRefuseScript.MONS is None:
+            DraftRefuseScript.MONS = json.loads((Path(__file__).resolve().parents[2] / "src/data/gen/battle-frontier-mons.json").read_text())["entries"]
+
+    def pressed(self, what, frames):
+        pass
+
+    def make_plan(self, ids):
+        """(twin position, refused slot, rents before the refusal) or None: the refused slot is not a policy pick, follows its twin (so the draft rule still picks the twin) and holds the twin's species."""
+        mons = DraftRefuseScript.MONS
+        pos = self.rom.first_selectable_positions(ids)
+        species = [mons[i]["species"] for i in ids]
+        slot = self.extra["slot"]
+        for twin_rank in (0, 1):
+            twin = pos[twin_rank]
+            for t in ([slot] if slot is not None else range(6)):
+                if t not in pos and t > twin and species[t] == species[twin]:
+                    return (twin, t, twin_rank + 1)
+        return None
+
+    def stage(self, cb2):
+        """Called every frame before the step: before CreateFrontierFactorySelectableMons runs (state 5 of CB2_InitSelectScreen), make the draft hold a legal pair when the option says `stage` and the real draft has none."""
+        rom = self.rom
+        if self.phase != "pending" or cb2 != rom.sx["CB2_InitSelectScreen"] or "staged" in self.ev:
+            return
+        ids = rom.rental_mon_ids()
+        self.ev["staged"] = None
+        if rom.u8(rom.sym["gMain"] + 0x438) > 5:
+            raise RoundError("the rental screen's Pokemon were built before the draft could be staged")
+        if self.make_plan(ids) is not None or not self.extra["stage"]:
+            return
+        mons, pos = DraftRefuseScript.MONS, rom.first_selectable_positions(ids)
+        slot = self.extra["slot"]
+        if rom.u8(rom.save2() + SB2_LVL_MODE_BITS) & 3 != 0:
+            raise RoundError("the refusal staging knows the Level 50 rental ranges only")
+        challenge = min(rom.u16(rom.save2() + SB2_FACTORY_STREAK) // 7, 7)
+        ranges = [RENTAL_RANGES_LV50[challenge]] + ([RENTAL_RANGES_LV50[challenge + 1]] if challenge < 7 else [])
+        in_range = lambda i: any(lo <= i <= hi for lo, hi in ranges)
+        for twin in pos[:2]:
+            for t in ([slot] if slot is not None else range(6)):
+                if t in pos or t < twin:
+                    continue
+                others = [mons[i]["itemName"] for k, i in enumerate(ids) if k != t]
+                cands = [c for c in mons if c["species"] == mons[ids[twin]]["species"] and c["index"] not in ids]
+                # a pair the generator could draw (in range, its own item) first; else the nearest the screen can still be shown (the screen reads species only)
+                for tier, ok in (("generator", lambda c: in_range(c["index"]) and c["itemName"] not in others), ("range", lambda c: in_range(c["index"])), ("any", lambda c: True)):
+                    cand = next((c for c in cands if ok(c)), None)
+                    if cand is not None:
+                        dst = rom.save2() + SB2_RENTAL_MONS + t * RENTAL_MON_SIZE
+                        rom.o.write_u8(dst, cand["index"] & 0xFF)
+                        rom.o.write_u8(dst + 1, cand["index"] >> 8)
+                        self.ev["staged"] = {"slot": t, "from": ids[t], "to": cand["index"], "species": cand["species"], "twinSlot": twin, "tier": tier}
+                        return
+        self.ev["notApplied"] = f"no slot to stage a same-species pair in {ids} (slot {slot}: not a policy pick, after the twin, a set of the twin's species to put there)"
+        self.phase = "done"
+
+    def _probe(self, ptr):
+        """Diagnostic (RPA10_PROBE=1): from the saved state at the RENT press, k idle advances then A: the advances until the choose task reads STATE_CHOOSE_MONS_INVALID (put back after)."""
+        from mgba._pylib import ffi
+        rom, o = self.rom, self.rom.o
+        frame, snap, out = o.frame, bytes(ffi.buffer(o.core.save_raw_state())), []
+        for k in range(6):
+            o.core.load_raw_state(snap)
+            for _ in range(k):
+                o.advance([])
+            o.advance(["A"])
+            n = 1
+            while dict(rom.tasks()).get(rom.st["Select_Task_HandleChooseMons"]) != STATE_CHOOSE_MONS_INVALID and n < 12:
+                o.advance([])
+                n += 1
+            out.append([k, n])
+        o.core.load_raw_state(snap)
+        o.frame = frame
+        return out
+
+    def step(self, live, frames, cb2):
+        rom, st, ev = self.rom, self.rom.st, self.ev
+        ptr = rom.u32(st["sFactorySelectScreen"])
+        if self.phase == "done" or not ptr or cb2 != rom.sx["CB2_SelectScreen"]:
+            return None if self.phase in ("done", "pending") else ([], "dref-away")
+        choose_state = live.get(st["Select_Task_HandleChooseMons"])
+        choose_ready, invalid = choose_state == STATE_CHOOSE_MONS_HANDLE_INPUT, choose_state == STATE_CHOOSE_MONS_INVALID
+        menu_ready = live.get(st["Select_Task_HandleMenu"]) == STATE_MENU_HANDLE_INPUT
+        animating = rom.u8(ptr + SELECT_MON_PIC_ANIMATING)
+        selected = self._selected(ptr)
+        if self.phase == "pending":
+            if not (choose_ready and not animating) or any(selected):
+                return None
+            if not self._takes_right(ptr):
+                return [], "dref-wait"
+            ids = rom.rental_mon_ids()
+            ev["startFrame"], ev["rngStart"], ev["cursorStart"], ev["rentalMons"] = frames, rom.u32(rom.sym["gRngValue"]), rom.u8(ptr + SELECT_CURSOR), ids
+            ev["buttonMode"] = rom.u8(rom.save2() + 0x13)
+            self.plan = self.make_plan(ids)
+            if self.plan is None:
+                ev["notApplied"] = "no same-species pair the policy's first two picks can meet (the real draft has none; `stage` writes one)"
+                self.phase = "done"
+                return None
+            twin, ev["refusedSlot"], rents = self.plan
+            self.positions = rom.first_selectable_positions(ids)[:rents]
+            ev["positions"], ev["twin"], self.phase = list(self.positions), twin, "run"
+        idx = frames - ev["startFrame"]
+        if idx > 3000:
+            raise RoundError(f"the rental screen's refusal view did not finish ({self.phase}, selected {selected}, choose {choose_state}, menu {menu_ready}, presses {self.presses[-4:]})")
+        cursor = rom.u8(ptr + SELECT_CURSOR)
+        if self.phase == "run":
+            self.ball_trace.append([idx, [[b[0], b[1]] for b in self._balls(ptr)]])
+            g = rom.sym["gMain"]
+            if self.refusal_sent:
+                self.rtrace.append([idx, menu_ready, choose_state, rom.u32(g + 0x20), rom.u16(g + 0x2E), rom.u16(g + 0x28), rom.u32(rom.sym["gRngValue"])])
+        if self.phase == "after":
+            n = frames - ev["pressFrame"]
+            self.trace.append([n, cursor, rom.u32(rom.sym["gRngValue"]), self._balls(ptr)])
+            if n >= 1 and self._takes_right(ptr):
+                ev["nextInput"], ev["rngAtInput"], ev["selected"], ev["cursor"], ev["balls"] = n, rom.u32(rom.sym["gRngValue"]), selected, cursor, self._balls(ptr)
+                self.phase = "done"
+                return None
+            if n > 600:
+                raise RoundError("the rental screen did not take input after the refusal was dismissed")
+            del self.trace[:-80]
+            return [], "dref-after"
+        todo = [p for p in self.positions if not selected[p]]
+        target = todo[0] if todo else ev["refusedSlot"]
+        want = None
+        if invalid:
+            if "refusedIdx" not in ev:
+                ev["refusedIdx"], ev["refusedState"], ev["selectedAtRefusal"] = idx, choose_state, selected
+            want = "A"
+        elif menu_ready and (todo or not self.refusal_sent):
+            menu = rom.u8(ptr + SELECT_MENU_CURSOR)
+            want = "DOWN" if menu < SELECT_MENU_RENT else "UP" if menu > SELECT_MENU_RENT else "A"
+        elif choose_ready and (todo or not self.refusal_sent):
+            want = ((("RIGHT" if cursor < target else "LEFT") if cursor != target else "A") if self._takes_right(ptr) else None)
+        if want is None:
+            self.ready_idx = None
+            return [], "dref-wait"
+        if self.ready_idx is None:
+            self.ready_idx = idx
+        if self.last_press is not None and frames - self.last_press < 8:
+            return [], "dref-gap"
+        if not todo and menu_ready and want == "A" and os.environ.get("RPA10_PROBE") and "probe" not in ev:
+            ev["probe"] = self._probe(ptr)
+        out = self._send(want, frames, idx)
+        if not todo and menu_ready and want == "A":
+            self.refusal_sent, ev["refusePressIdx"] = True, idx
+        if invalid:
+            ev["pressFrame"], ev["rngAtPress"], self.phase = frames, rom.u32(rom.sym["gRngValue"]), "after"
+        return out
+
+    def record(self):
+        ev = self.ev
+        out = {"round": self.round, "variant": "refuse", **self.extra, "done": self.phase == "done" and "notApplied" not in ev, "phase": self.phase, **ev, "presses": self.presses, "ballTrace": self.ball_trace, "trace": self.trace, "refTrace": self.rtrace}
         if "rngAtPress" in ev and "rngAtInput" in ev:
             out["draws"] = lcg_distance(ev["rngAtPress"], ev["rngAtInput"])
         if "pressFrame" in ev:
@@ -1285,6 +1471,8 @@ def drive_between(rom, swap, cap, progress, prompt_delay=0, new_round=False, dra
             ds_now = draft_hold  # rpa1 (--draft-hold, exclusive with the summary views)
         if draft_menu is not None:
             ds_now = draft_menu  # rpa1 (--draft-menu, exclusive with the others)
+        if ds_now is not None and new_round and not stop_at_draft and hasattr(ds_now, "stage"):
+            ds_now.stage(cb2)
         draft_step = ds_now.step(live, frames, cb2) if ds_now is not None and new_round and not stop_at_draft else None
         if goon_rec is not None and not goon_rec["done"]:
             goon_buttons_now, goon_handled = goon_buttons(rom, goon_rec, frames)
@@ -1701,7 +1889,7 @@ def main():
             dh = args["draftHold"]
             draft_hold = DraftHoldScript(rom, dh[0], dh[1], dh[2], dh[3], dh[4]) if dh is not None and dh[0] == rounds_done + 1 else None
             dm = args["draftMenu"]
-            draft_menu = (DraftActionScript(rom, dm[0], dm[1], dm[2]) if len(dm) > 2 else DraftMenuScript(rom, dm[0], dm[1])) if dm is not None and dm[0] == rounds_done + 1 else None
+            draft_menu = (DraftRefuseScript(rom, dm[0], dm[2]) if dm[1] == "refuse" else DraftActionScript(rom, dm[0], dm[1], dm[2]) if len(dm) > 2 else DraftMenuScript(rom, dm[0], dm[1])) if dm is not None and dm[0] == rounds_done + 1 else None
             drive_between(rom, None, BETWEEN_FRAME_CAP, entry["between"], new_round=True, draft_rule=args["draft"], draft_summary=draft_summary, draft_summary2=draft_summary2, draft_hold=draft_hold, draft_menu=draft_menu, **lobby_args)
             generation = entry["between"]["generation"]
     except RoundError as e:
