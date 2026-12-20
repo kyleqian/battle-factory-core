@@ -203,7 +203,7 @@ export function battleActionCompare(entries: readonly BattleActionEntry[], rom: 
   const actions = entries.map((entry) => {
     const r = rom.find((a) => a.turn === entry.turn);
     const e = engine.find((a) => a.turn === entry.turn);
-    if (r === undefined && e === undefined) return { turn: entry.turn, action: entry.action, applied: false, match: true, why: `the battle ended before its turn ${entry.turn} action menu` };
+    if (r === undefined && e === undefined) return { turn: entry.turn, action: entry.action, applied: false, match: true, matchExceptKnown: true, why: `the battle ended before its turn ${entry.turn} action menu` };
     const rows: Record<string, unknown>[] = [];
     const count = Math.max(r?.presses.length ?? 0, e?.presses.length ?? 0);
     for (let i = 0; i < count; i += 1) {
@@ -219,5 +219,5 @@ export function battleActionCompare(entries: readonly BattleActionEntry[], rom: 
     return { turn: entry.turn, action: entry.action, applied: true, match: exact, matchExceptKnown: exact || (endOk && sideMatch && knownPartyWindow), ...(knownLag ? { known: MOVE_OPEN_LAG_CLASS } : knownPartyWindow ? { known: PARTY_WINDOW_LAG_CLASS } : {}), ...(r?.pages === undefined && e?.pages === undefined ? {} : { pages: { rom: r?.pages ?? null, engine: e?.pages ?? null, menuReady: { rom: r?.menuReady ?? null, engine: e?.menuReady ?? null }, stalls: { rom: r?.stalls ?? null, engine: e?.stalls ?? null }, match: sideMatch } }), romEnd: r?.end ?? null, engineEnd: e?.end ?? null, ...(r?.end === "forfeit" ? { romOutcome } : {}),
       firstDiff: diffRows[0]?.i ?? null, rows };
   });
-  return { match: actions.every((a) => a.match === true), matchExceptKnown: actions.every((a) => a.match === true || a.matchExceptKnown === true), applied: actions.filter((a) => a.applied).length, actions };
+  return { match: actions.every((a) => a.match === true), matchExceptKnown: actions.every((a) => a.matchExceptKnown === true), applied: actions.filter((a) => a.applied).length, actions };
 }
