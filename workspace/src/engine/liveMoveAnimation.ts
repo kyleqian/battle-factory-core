@@ -1203,10 +1203,18 @@ function liveEruptionProfileFor(field: BattleResolutionDisplayedField, attackerS
  */
 const SING_BODY_TAIL_ROWS = 97;
 const singBodyRowsCache = new Map<string, number | null>();
+let singBodyRowsInProgress = false;
 export function liveSingBodyRows(request: BattleMoveAnimationRequest, field: BattleResolutionDisplayedField): number | null {
   const key = `${request.attacker}/${field.player.species}/${field.opponent.species}`;
   if (singBodyRowsCache.has(key)) return singBodyRowsCache.get(key)!;
-  const state = liveMoveAnimationPresentationProven(request, field, 0);
+  const wasInProgress = singBodyRowsInProgress;
+  singBodyRowsInProgress = true;
+  let state: SceneOnMovePresentationState | null;
+  try {
+    state = liveMoveAnimationPresentationProven(request, field, 0);
+  } finally {
+    singBodyRowsInProgress = wasInProgress;
+  }
   let rows: number | null = null;
   if (state !== null && state.config.move === "SING") {
     const { attacker, target } = state.config as unknown as Record<"attacker" | "target", { geometry: { animationCenter: { x: number; y: number } } }>;
@@ -1447,7 +1455,11 @@ function liveMoveAnimationDurationOf(
     case 128: return 28; // clp1: first jaw row through inactive cleanup; idle 10 + live 28 = the ROM's gAnimScriptActive length (37) + 1.
     case 44: return 31; // liv2: First sharp-teeth row through inactive cleanup; idle 10 + live 31 = the ROM's gAnimScriptActive length (40) + 1.
     // Full source-script body, including the target-monbg / palette cleanup.
-    case 47: return request.attacker === 0 ? 245 : 248;
+    // snd11: the ROM body follows the note geometry (liveSingBodyRows, first inactive row); the constants are the Persian/Slowbro-class fallback.
+    case 47: {
+      const geometryRows = field === undefined || singBodyRowsInProgress ? null : liveSingBodyRows(request, field);
+      return geometryRows !== null ? geometryRows - 1 : request.attacker === 0 ? 245 : 248;
+    }
     case 48: return 51; // First Supersonic ring through the final inactive row.
     case 49: return 52; // Sonic Boom source body through the final inactive row.
     case 51: return clearMonBgTailWindow(131); // Acid source body through its last picture row.
