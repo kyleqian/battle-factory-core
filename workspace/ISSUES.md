@@ -22,6 +22,11 @@ exclusions are superseded. Unrelated expansions stay parked.
   draw lands between depends on the sound mixer's per-frame load and the start phase (`docs/rpa3d-live-rng.md` "rpa3e": 72 distinct ROM gaps cycle-traced;
   the best model the engine could carry hits 23 / 72, the current fixed schedule 0 / 72).
 - **Not fixable without emulating the CPU and the sound mixer** (not a D4 timing model). Do not reopen without a new mechanism. Item 5 (draft rentals) was not cycle-traced.
+- **Same class on the list screens (fcs15, 2026-12-20):** the cursor-landing lag frame (rpa1 / rpa4b: name + category print >= 79 px loses the next ReadKeys)
+  is not a pure width rule in the 72-84 px band: on the ROM HYPNO + HYPNOSIS (78 px) lags on every landing of the player's swap list, ELECTRODE (78 px) does
+  not; the engine prices 78 px as no lag. A long held cursor (fcs15 ws-29308-on-s21) drifted one step and the A picked another slot: a different party
+  (1 of 10 whole games; 4 more holds differed by one landing without changing a pick). `factoryDraftScreen.ts` already documents the band as CPU / mixer
+  dependent. A per-species ROM table for the band would need the same cycle tracing as rpa3e.
 
 ## #226 — Staged labs at the ROM's own rng start: a 2-3 row engine timing residual in locked-release / Perish / Sun-tick prints (lab1b, 2026-12-18)
 
