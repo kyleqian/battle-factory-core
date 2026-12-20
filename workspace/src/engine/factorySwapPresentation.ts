@@ -557,8 +557,10 @@ function advanceFactorySwapPresentationClocks(
     };
     fieldHandoff = "CB2_ReturnToFieldContinueScript";
   }
+  // rpa7b: the own list's return runs without the lag frame when the cursor is on CANCEL (the case-7 pass of Swap_Task_ScreenInfoTransitionIn prints no
+  // species or category, ~190 scanlines against the ball's ~355 which always overruns the frame): input at B+38, not 39 (tools/probe/rpa7bQuitNoScanline.py).
   const quitReturnReady =
-    controller.quitReturnPhase === "enemyPicker" ? 49 : 38;
+    controller.quitReturnPhase === "enemyPicker" ? 49 : controller.cursor >= 3 ? 37 : 38;
   if (controller.phase === "quitReturn" && phaseElapsed >= quitReturnReady) {
     const returnPhase = controller.quitReturnPhase ?? "playerPicker";
     // fla2: the list's HandleChooseMons takes its first press one frame after the handoff (ROM B+39 / B+50, was 38 / 49).
