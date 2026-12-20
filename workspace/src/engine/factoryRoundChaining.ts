@@ -238,6 +238,6 @@ export function generateFactoryChallengeDraft(
   });
   return Object.freeze({
     generation,
-    draftScreen: createDraftScreenStateFromRentalRecords(generation.rentals),
+    draftScreen: { ...createDraftScreenStateFromRentalRecords(generation.rentals), chainedDraft: true },
   });
 }

@@ -32,6 +32,8 @@ const balls = (s: EngineState): [number, number][] => s.draftScreen.ballAnims.fl
 /** `rom`: the ROM record's `rentalMons`, `rngStart` and `presses` ([advance, key, ready advance], advances counted from the ROM's start). */
 export function measureEngineDraftAction(option: DraftActionOption, rom: { rentalMons?: readonly number[]; rngStart?: number; presses: readonly (readonly [number, string, number])[]; keyRows?: readonly { skipped?: string }[] }, onFrame?: (t: number, st: EngineState) => void): EngineDraftAction {
   let cur = createInitialState();
+  // bal1: the ROM views are round >= 2 drafts
+  cur = { ...cur, draftScreen: { ...cur.draftScreen, chainedDraft: true } };
   if (rom.rentalMons !== undefined && rom.rentalMons.length >= 6) {
     // the same-species check (isSelectSpeciesValid) reads `rentals`, which the screen's own text does not (`slots`)
     const entries = (frontierMons as unknown as { entries: { species: string }[] }).entries;

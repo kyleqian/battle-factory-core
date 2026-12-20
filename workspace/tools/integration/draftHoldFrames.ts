@@ -69,6 +69,8 @@ function rentFirst(st: EngineState, rents: number): EngineState {
 /** `rentalSetIds`: the ROM's six rental set ids; the engine's anchor draft takes their species and categories (a cursor move's cost depends on them), its other rental data stay the anchor's. */
 export function measureEngineDraftHold(option: Pick<DraftHoldOption, "dir" | "frames" | "early"> & { rents?: number }, rentalSetIds?: readonly number[], rngAtHold?: number, romBalls?: readonly (readonly number[])[]): EngineDraftHold {
   let cur = createInitialState();
+  // bal1: the ROM views are round >= 2 drafts
+  cur = { ...cur, draftScreen: { ...cur.draftScreen, chainedDraft: true } };
   if (rentalSetIds !== undefined && rentalSetIds.length >= 6) cur = { ...cur, draftScreen: { ...cur.draftScreen, slots: slotsOfSetIds(rentalSetIds) } };
   // the first advance count at which the draft takes a cursor key (the ROM's first frame with the choose task in its input state)
   for (let n = 0; n < 600 && press(cur, "RIGHT").draftScreen.cursorPos === cur.draftScreen.cursorPos; n += 1) cur = press(cur);

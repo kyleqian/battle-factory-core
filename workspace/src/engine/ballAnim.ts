@@ -134,11 +134,21 @@ export interface BallAnimState extends BallAnimCore {
   tileHistory: readonly number[];
   /** Whether this ball has ever completed a full moving cycle (entered "resting" at least once) - see `displayTile`'s doc. */
   hasRested: boolean;
+  /** Draft screen only (bal1): advances since the rent. The ROM's selected palette reaches the screen through RunTasks, so a freshly rented ball draws grey until `paletteAge` reaches BALL_PALETTE_DELAY. Absent = long settled. */
+  paletteAge?: number;
+}
+
+/** Advances a freshly rented ball keeps the unselected (grey) palette on screen - ROM pixels, all 3 rent slots of the rpa8b views. */
+export const BALL_PALETTE_DELAY = 2;
+
+/** Whether the ball already draws with the selected palette. */
+export function ballPaletteShown(state: BallAnimState | null | undefined): boolean {
+  return !state || (state.paletteAge ?? BALL_PALETTE_DELAY) >= BALL_PALETTE_DELAY;
 }
 
 /** A ball's anim state the instant Select_HandleMonSelectionChange selects it - still shows the Still tile. */
 export function initialBallAnimState(): BallAnimState {
-  return { phase: "settling", timer: SETTLE_TICKS, cmdIndex: 0, pendingRest: 0, displayTile: 0, tileHistory: [], hasRested: false };
+  return { phase: "settling", timer: SETTLE_TICKS, cmdIndex: 0, pendingRest: 0, displayTile: 0, tileHistory: [], hasRested: false, paletteAge: 0 };
 }
 
 /**
@@ -217,7 +227,31 @@ export function advanceBallAnim(
   const result = advanceBallAnimCore(state, rngValue, delaySuccessfulStart);
   const hasRested = state.hasRested || result.state.phase === "resting";
   const tileHistory = [currentInternalTile, ...state.tileHistory].slice(0, TILE_HISTORY_LENGTH);
-  return { state: { ...result.state, displayTile, tileHistory, hasRested }, rngValue: result.rngValue };
+  return { state: { ...result.state, displayTile, tileHistory, hasRested, paletteAge: agedPalette(state) }, rngValue: result.rngValue };
+}
+
+/**
+ * Draft rental screen (bal1): same state/RNG evolution as `advanceBallAnim`; only
+ * `displayTile` differs. A tile change (AnimateSprites) reaches the OAM buffer in
+ * the same loop iteration, so the ROM's screen shows the post-advance tile; while
+ * the affine mon-pic sprites make the iteration heavy (`heavyFrame`) the frame
+ * shown is still the previous iteration's, i.e. the pre-advance tile.
+ */
+export function advanceDraftBallAnim(
+  state: BallAnimState,
+  rngValue: number,
+  heavyFrame: boolean,
+): { state: BallAnimState; rngValue: number } {
+  const currentInternalTile = internalTile(state);
+  const result = advanceBallAnimCore(state, rngValue, false);
+  const displayTile = heavyFrame ? currentInternalTile : internalTile(result.state);
+  const hasRested = state.hasRested || result.state.phase === "resting";
+  const tileHistory = [currentInternalTile, ...state.tileHistory].slice(0, TILE_HISTORY_LENGTH);
+  return { state: { ...result.state, displayTile, tileHistory, hasRested, paletteAge: agedPalette(state) }, rngValue: result.rngValue };
+}
+
+function agedPalette(state: BallAnimState): number | undefined {
+  return state.paletteAge === undefined ? undefined : Math.min(state.paletteAge + 1, BALL_PALETTE_DELAY);
 }
 
 function advanceBallAnimCore(
