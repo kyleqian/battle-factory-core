@@ -96,3 +96,39 @@ describe("2011240 round fixture: the search itself", () => {
     expect(b.engineDrawsBeforeActionMenu).toBe(18);
   });
 });
+
+// hnt20c: the hnt20a scan (two more k after the first hit when there are no ROM sims) on whole ROM-recorded rounds, engine side only. 2179005 (c6, three rounds on the ROM:
+// 11 battles over two rounds) was reported as failing at its sixth engine run ("no draw count gives the ROM's gRandomTurnNumber 59889", battle 0); it could not be reproduced on
+// any committed tree (the batch ran while the shared tree's src was being edited), and the ROM re-drive of both rounds matched. These pin the alignment of every battle
+// of the two rounds, with the full search (no --known-k) and with the driver's known-k feed-back.
+describe("hnt20c: recorded rounds 2179005 and 2171548, the whole round on the engine", () => {
+  const f = JSON.parse(gunzipSync(readFileSync(new URL("./fixtures/round-replay/alignment-no-sims-rounds-2179005-2171548.json.gz", import.meta.url))).toString("utf8"));
+  const script = new URL("../tools/integration/soundCensusRomReplay.ts", import.meta.url).pathname;
+  const runRound = (r: any, count: number, knownK: number[] | null) => {
+    const dir = mkdtempSync(join(tmpdir(), "align-hnt20c-"));
+    const paths = r.setups.slice(0, count).map((s: unknown, i: number) => { const p = join(dir, `setup-${i}.json`); writeFileSync(p, JSON.stringify(s)); return p; });
+    const o = r.options;
+    execFileSync("node", ["--experimental-strip-types", "--no-warnings", script, "round", `--seed=${o.seed}`, `--scene=${o.scene}`, "--round=1", `--setups=${paths.join(",")}`,
+      `--swap=${o.swap}`, `--policy=${o.policy}`, `--out=${join(dir, "engine.json")}`, "--events=1", ...(knownK === null ? [] : [`--known-k=${knownK.join(",")}`])],
+    { stdio: "pipe", maxBuffer: 1 << 28, env: { ...process.env, ROM_REPLAY_ROUND: "1", ROM_REPLAY_CHALLENGE: String(o.challenge), ROM_REPLAY_SYMBOLS: String(o.symbols), ROM_REPLAY_DRAFT: o.draft, ROM_REPLAY_SWAP_OVERRIDE: "", ROM_REPLAY_HEARD: "", ROM_REPLAY_ALIGN_SCAN: "" } });
+    return JSON.parse(readFileSync(join(dir, "engine.json"), "utf8"));
+  };
+  it("2179005: all 11 battles align by the full search, and again with the known k of the earlier runs", () => {
+    const r = f.rounds[0];
+    const full = runRound(r, 11, null);
+    expect(full.roundError).toBeNull();
+    expect(full.battles.map((b: any) => b.engineDrawsBeforeActionMenu)).toEqual(r.ks);
+    expect(full.battles.map((b: any) => b.alignment.path)).toEqual(["strict", ...Array(10).fill("no-reference")]);
+    const known = runRound(r, 11, r.ks.slice(0, 10));
+    expect(known.roundError).toBeNull();
+    expect(known.battles.map((b: any) => b.engineDrawsBeforeActionMenu)).toEqual(r.ks);
+  }, 240000);
+  it("2171548: battle 3 takes k=4 by the switch-end rule", () => {
+    const r = f.rounds[1];
+    const full = runRound(r, 4, null);
+    expect(full.roundError).toBeNull();
+    expect(full.battles.map((b: any) => b.engineDrawsBeforeActionMenu)).toEqual(r.ks);
+    expect(full.battles[3].alignment.path).toBe("no-reference-switch-end");
+    expect(full.battles[3].alignment.candidates.map((c: any) => c.k)).toEqual([3, 4]);
+  }, 120000);
+});
