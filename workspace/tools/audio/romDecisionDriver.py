@@ -370,6 +370,9 @@ class RomDriver:
             return self.press("LEFT")
         if state == "action":
             if act["stage"] == "nav":
+                # bfx1 (ROM_REPLAY_ACTION_FIRST_DELAY, opt-in): wait this many frames after the menu is first seen before the first key
+                if not act["presses"] and "pending" not in act and self.frame - act["first"] < want.get("firstDelay", 0):
+                    return []
                 cursor = obs["actionCursor"]
                 if cursor == target:
                     act["stage"] = "sent"

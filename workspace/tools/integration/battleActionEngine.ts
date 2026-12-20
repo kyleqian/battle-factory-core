@@ -29,7 +29,7 @@ export function observeAction(p: any): { s: "action" | "yesno" | "other"; cursor
   return { s: "other", cursor: 0 };
 }
 
-export function playBattleAction(action: BattleAction, turn: number, io: ActionIO, probe?: number): ActionRecord {
+export function playBattleAction(action: BattleAction, turn: number, io: ActionIO, probe?: number, firstDelay = 0): ActionRecord {
   const presses: ActionPress[] = [];
   const first = io.frame();
   const target = ACTION_CURSOR[action];
@@ -75,6 +75,10 @@ export function playBattleAction(action: BattleAction, turn: number, io: ActionI
     }
     if (o.s === "action") {
       if (stage === "nav") {
+        if (presses.length === 0 && pending === null && io.frame() - first < firstDelay) {
+          io.step([]);
+          continue;
+        }
         if (o.cursor === target) {
           stage = "sent";
           press("A", "menu", o.cursor);

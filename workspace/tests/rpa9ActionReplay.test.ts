@@ -182,6 +182,29 @@ describe("rpa9 the engine side of a battle action", () => {
   });
 });
 
+describe("bfx1 ROM_REPLAY_ACTION_FIRST_DELAY (opt-in): the first key waits for the delay", () => {
+  it("presses RIGHT only `firstDelay` ticks after the menu is first seen, and not at all by default", () => {
+    const run = (delay?: number) => {
+      const keys: string[][] = [];
+      let t = 0;
+      let cursor = 0;
+      const io = {
+        step: (b: readonly string[]) => { keys.push([...b]); if (b[0] === "RIGHT") cursor = 1; t += 1; },
+        command: () => ({ lifecycle: { phase: "action-menu", phaseElapsed: 0 }, actionCursor: cursor, forfeitCursor: 1 }),
+        frame: () => t,
+        ended: () => t > 12,
+        rng: () => 0,
+      };
+      const rec = playBattleAction("bag", 0, io, undefined, delay);
+      return { rec, keys };
+    };
+    expect(run().rec.presses[0]!.frame).toBe(0);
+    const d = run(3);
+    expect(d.rec.presses[0]).toMatchObject({ key: "RIGHT", frame: 3 });
+    expect(d.keys.slice(0, 4).map((k) => k.length)).toEqual([0, 0, 0, 1]);
+  });
+});
+
 describe("rpa9 plumbing: nothing changes when the options are off", () => {
   const sh = readFileSync("tools/audio/romRoundReplay.sh", "utf8");
   it("the shell adds the options only when set (ID suffix, driver and compare arguments)", () => {
