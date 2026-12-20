@@ -281,6 +281,8 @@ describe("flow1: whole challenges of the frame catcher's seeds", () => {
   // rpa3d (a battle starts from the live RNG at its inBattle frame: every seeded battle moved): seed 163 no longer meets a foe underground. Re-scanned seeds
   // 0..199 (same player, frames, criterion; .integration/evidence/rpa3d/scanFlow1.ts): 82, 130 and 166 pass, 82 is the lowest (6 recalls, one continuation:
   // PHANPY -> MASQUERAIN while battle 2's VIBRAVA is underground, "Foe VIBRAVA dug a hole!" before it), so it is pinned. Not frame-caught (163's case was).
+  // pty1 re-pin of the pair only: the party menu's first press and the SUMMARY return moved (the seeded bot presses later), so seed 82 plays a different game
+  // and still meets the criterion once (re-scanned 0..120, 82 the only hit): MASQUERAIN -> PHANPY in battle 1 with "dug a hole" printed before it.
   it("recalls the player's mon with its line and SE_BALL_OPEN when the foe is underground after Dig (seed 82, Scene OFF)", () => {
     let partyOpen = false;
     const recalls: { frame: number; lines: string[]; continuation: boolean; ballOpenAfterLine: boolean }[] = [];
@@ -318,6 +320,6 @@ describe("flow1: whole challenges of the frame catcher's seeds", () => {
     // run) shows the ROM print "ONIX, come back!", the recall, "Go! GROWLITHE!" and "Foe PUPITAR used DIG!" with PUPITAR hidden, as ours
     // (engine 4100-4300, ROM 4371-4571); that stretch has the same 12 sound events (timing shifts -7 .. +2 frames).
     const underground = recalls.filter((r) => r.continuation);
-    expect(underground.map((r) => r.lines.slice(0, 2))).toEqual([["PHANPY, that’s enough! Come back!", "Go! MASQUERAIN!"]]);
+    expect(underground.map((r) => r.lines.slice(0, 2))).toEqual([["MASQUERAIN, come back!", "Do it! PHANPY!"]]);
   });
 });
