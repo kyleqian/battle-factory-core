@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """aic1: report on the ROM AI-pass traces (aiPassTracer.py output, one ai-<seed>.json per drive under RUNS/<scene>/ beside <seed>-<scene>.req.json).
-  aiPassModel.py RUNS            measurements (frames blocked, bounce freeze, cycle table) and the model fits (docs/aic1-ai-pass-input-block.md). stdlib only.
+  aiPassModel.py RUNS [PXRUNS]   measurements (frames blocked, bounce freeze, cycle table) and the model fits (docs/aic1-ai-pass-input-block.md). stdlib only.
 Split for the fits: every other turn (train = even index), and, as a harder check, every other seed."""
 import collections
 import glob
@@ -143,5 +143,24 @@ def main(runs):
         evaluate("board only (foe moves: power, PP), per aiFlags", tr, te, lambda r: sum(a * b for a, b in zip(bw.get(r["flags"], [0] * 4), bx(r))))
 
 
+def pixels(runs):
+    """traces with a `px` list (a screen hash per frame boundary): of the frame transitions from the menu's draw to the first key read, how many left the whole screen unchanged"""
+    turns = blocked = same = lone = 0
+    for f in sorted(glob.glob(f"{runs}/*/ai-*.json")):
+        for t in json.load(open(f))["traces"]:
+            ev = t["events"]
+            menu = next((e for e in ev if e[0] == "VBlankIntr" and len(e) > 5 and e[5] == "choose"), None)
+            rk = [e for e in ev if e[0] == "ReadKeys"]
+            if not t["complete"] or t["aiIn"] is None or menu is None or not t.get("px") or rk[-1][1] - menu[1] < 2:
+                continue
+            px = dict(t["px"])
+            pairs = [(r - 1, r) for r in range(menu[1] + 1, rk[-1][1] + 1) if r in px and r - 1 in px]
+            s_ = sum(1 for a, b in pairs if px[a] == px[b])
+            turns, blocked, same, lone = turns + 1, blocked + len(pairs), same + s_, lone + (1 if len(pairs) - s_ == 1 else 0)
+    print(f"== pixels ({runs}): {turns} turns with B >= 2; {same} of {blocked} frame transitions in the blocked window left the whole screen unchanged; turns with exactly one changing transition (the pass's last frame): {lone}")
+
+
 if __name__ == "__main__":
     main(sys.argv[1])
+    if len(sys.argv) > 2:
+        pixels(sys.argv[2])

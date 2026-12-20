@@ -4,8 +4,9 @@ Hooked into soundEventProbe.drive_lab by ROM_AI_PASS_OUT=path (additive; unset =
 states. When gBattleMainFunc becomes HandleTurnActionSelectionState (the start of an action-selection round) it restores the state two frames back, single-steps the CPU through the same two
 frames (the driver's own buttons) and on with no key, logging until the first ReadKeys after BattleAI_ChooseMoveOrAction returned (cap CAP_FRAMES), then restores the live state.
 Per trace: every ReadKeys entry (a main-loop pass starts: frame, scanline, cycle in frame, master cycle, the player's controller), every Cmd_* entry of the AI (cycles to the next entry,
-moveset slot, aiLogicId, script pointer), call counts (AI_CalcDmg, TypeCalc ...), AnimateSprites entries (the sprite bounce), BattleAI_ChooseMoveOrAction in / out.
+moveset slot, aiLogicId, script pointer), call counts (AI_CalcDmg, TypeCalc ...), AnimateSprites entries (the sprite bounce), BattleAI_ChooseMoveOrAction in / out, and a hash of the screen at every frame boundary (px: [frame, sha1[:12]]).
 """
+import hashlib
 import json
 import subprocess
 from pathlib import Path
@@ -76,6 +77,10 @@ class AiPassTracer:
         complete = False
         steps = 0
         set_idx = -1
+        px = []
+        last_fc = fc0
+        screen = oracle.screen
+        px_len = screen.stride * oracle.height * 4
         gbs, resources, ai_ptr = sym["gBattlerControllerFuncs"], sym["gBattleResources"], sym.get("gAIScriptPtr")
         watch, cmd_addrs = self.watch, self.cmd_addrs
         while True:
@@ -88,6 +93,9 @@ class AiPassTracer:
                 break
             core.step()
             steps += 1
+            if core.frame_counter != last_fc:
+                last_fc = core.frame_counter
+                px.append([last_fc - fc0, hashlib.sha1(ffi.buffer(screen.buffer, px_len)[:]).hexdigest()[:12]])
             pc = (cpu.gprs[15] - (4 if cpu.executionMode else 8)) & ~1
             name = watch.get(pc)
             cmd = cmd_addrs.get(pc)
@@ -130,7 +138,7 @@ class AiPassTracer:
         if last_cmd is not None and "cycles" not in last_cmd:
             last_cmd["cycles"] = 0
         self.traces.append({"endFrame": frame_index, "startFrame": start_idx, "startCycleInFrame": frame_cycles0, "steps": steps, "events": events, "counts": counts, "cmds": cmds,
-                            "aiIn": ai_in, "aiOut": ai_out, "complete": complete, "board": board, "aiFlags": ai_flags})
+                            "aiIn": ai_in, "aiOut": ai_out, "complete": complete, "board": board, "aiFlags": ai_flags, "px": px})
         core.load_raw_state(live)
         oracle._set_buttons([])
 
