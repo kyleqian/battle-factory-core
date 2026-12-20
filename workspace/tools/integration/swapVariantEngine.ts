@@ -4,10 +4,13 @@
 import "../../src/engine/monPicPixelsInstall.ts";
 import { readFileSync, writeFileSync } from "node:fs";
 import { tick, type EngineState } from "../../src/engine/core.ts";
+import speciesNamesData from "../../src/data/gen/species-names.json" with { type: "json" };
 import { FactorySession } from "../../src/factorySession.ts";
 import type { GbaButton } from "../../src/input.ts";
 import { ActionLog, RandomPlayer, Rng } from "../soak/randomRoundSoakDriver.ts";
 import { lcgDistance } from "./gapReplay.ts";
+import { CATEGORY_BY_SPECIES } from "../../src/engine/factorySwapRender.ts";
+import { CURSOR_MOVE_PHASE_MAX_WIDTH, CURSOR_MOVE_PHASE_MIN_WIDTH, cursorMoveLagsKeys, cursorMoveWidth } from "../../src/engine/factoryDraftScreen.ts";
 import { compareVariant, parseSwapVariant, planFor, type Kind, type Row, type SwapVariantSpec } from "./swapVariantReplay.ts";
 
 const mix = (v: number) => {
@@ -51,9 +54,15 @@ export function sessionAtSwapScreen(refSeed: number, scene: "on" | "off"): Facto
 
 /** The engine's rows for `spec` from a session at the first tick of a swap screen. Before the variant's presses the screen is brought to the variant's first state
  * (no-accept: the beaten trainer's list, a pick, its prompt) by the plain presses; those are logged too. */
-export function measureEngineSwap(session0: FactorySession, spec: SwapVariantSpec, targetEnemy = 0): { rows: Row[]; entryReady: number | null; error: string | null; pickFollowed: boolean } {
+export function measureEngineSwap(session0: FactorySession, spec: SwapVariantSpec, targetEnemy = 0, romMons: readonly string[] | null = null): { rows: Row[]; entryReady: number | null; error: string | null; pickFollowed: boolean } {
   const plan = planFor(spec.variant);
   let st: EngineState = session0.state;
+  if (romMons && st.factorySwap) {
+    // the ROM's own six species (3 own, 3 beaten trainer's) stand in for the reference game's: the lag frame is priced by the landed ball's name + category
+    const c = st.factorySwap.controller;
+    const put = (party: typeof c.playerParty, off: number) => party.map((m, i) => ({ ...m, species: romMons[off + i] ?? m.species })) as unknown as typeof c.playerParty;
+    st = { ...st, factorySwap: { ...st.factorySwap, controller: { ...c, playerParty: put(c.playerParty, 0), enemyParty: put(c.enemyParty, 3) } } };
+  }
   const rows: Row[] = [];
   let rng0: number | null = null;
   let last: string | null = null;
@@ -81,7 +90,7 @@ export function measureEngineSwap(session0: FactorySession, spec: SwapVariantSpe
         else held = true;
       }
       if (held && holdLeft > 0) {
-        button = "DOWN";
+        button = spec.key ?? "DOWN";
         holdLeft -= 1;
       }
     } else if (prep >= 0 && prep < 4 && free && ready) {
@@ -129,13 +138,19 @@ function main() {
   for (const b of drive.battles) {
     const sv = b.between?.swapVariant;
     if (!sv) continue;
-    const spec: SwapVariantSpec = opt("--spec") ? parseSwapVariant(opt("--spec")!) : { battle: b.battleIndex, variant: sv.variant, hold: sv.hold, delay: sv.delay ?? 0 };
+    const spec: SwapVariantSpec = opt("--spec") ? parseSwapVariant(opt("--spec")!) : { battle: b.battleIndex, variant: sv.variant, hold: sv.hold, delay: sv.delay ?? 0, ...(sv.key === "UP" ? { key: "UP" as const } : {}) };
     const accept = (sv.rows as Row[]).find((r) => r[1] === "yesno-accept");
-    const engine = measureEngineSwap(sessionAtSwapScreen(refSeed, scene), spec, accept ? accept[3] : 0);
-    const compared = engine.error ? { rows: [], match: false } : compareVariant(spec, sv.rows, engine.rows);
+    const names = (speciesNamesData.species as { name: string }[]);
+    const romMons = Array.isArray(sv.mons) ? (sv.mons as number[]).map((id) => names[id]?.name ?? "") : null;
+    const engine = measureEngineSwap(sessionAtSwapScreen(refSeed, scene), spec, accept ? accept[3] : 0, romMons);
+    const own = (romMons ?? []).slice(0, 3);
+    const bandOf = (pick: (n: string) => boolean) => own.flatMap((n, i) => (pick(n) ? [i] : []));
+    const width = (n: string) => cursorMoveWidth(n, CATEGORY_BY_SPECIES[n] ?? "");
+    const band = { phase: bandOf((n) => width(n) >= CURSOR_MOVE_PHASE_MIN_WIDTH && width(n) <= CURSOR_MOVE_PHASE_MAX_WIDTH), lag: bandOf((n) => cursorMoveLagsKeys(n, CATEGORY_BY_SPECIES[n] ?? "")) };
+    const compared: { rows: { row: string; rom: unknown; engine: unknown; match: boolean }[]; match: boolean; known?: string } = engine.error ? { rows: [], match: false } : compareVariant(spec, sv.rows, engine.rows, romMons ? band : undefined);
     ok &&= compared.match && sv.done === true;
     out.push({ battle: b.battleIndex, variant: spec.variant, hold: spec.hold, done: sv.done, engineError: engine.error, pickFollowed: engine.pickFollowed, entryReady: { rom: sv.rows.find((r: Row) => r[1] === "picker-own" && r[2] === 1)?.[0] ?? null, engine: engine.entryReady }, ...compared, romRows: sv.rows, engineRows: engine.rows });
-    console.log(`battle ${b.battleIndex} ${spec.variant}${spec.hold ? `:hold:${spec.hold}` : ""}: ${compared.match && sv.done ? "MATCH" : "DIFF"}${engine.error ? ` engineError=${engine.error}` : ""} ${compared.rows.map((r) => `${r.row}=${JSON.stringify(r.rom)}/${JSON.stringify(r.engine)}${r.match ? "" : "!"}`).join(" ")}`);
+    console.log(`battle ${b.battleIndex} ${spec.variant}${spec.hold ? `:hold:${spec.hold}` : ""}: ${compared.match && sv.done ? "MATCH" : compared.known && sv.done ? `MATCH-KNOWN(${compared.known})` : "DIFF"}${engine.error ? ` engineError=${engine.error}` : ""} ${compared.rows.map((r) => `${r.row}=${JSON.stringify(r.rom)}/${JSON.stringify(r.engine)}${r.match ? "" : "!"}`).join(" ")}`);
   }
   if (out.length === 0) console.log("no swap variant was recorded in the drive (the battle's swap did not open, or the variant is off)");
   if (opt("--out")) writeFileSync(opt("--out")!, JSON.stringify(out));

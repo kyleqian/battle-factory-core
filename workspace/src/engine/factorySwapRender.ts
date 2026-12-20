@@ -46,6 +46,7 @@ import { blendComponentToward } from "./paletteFade.ts";
 import type { FactorySwapState } from "./factorySwap.ts";
 import { drawMonPicFaded, type BallVisual } from "./monPicRender.ts";
 import { sendInShiny } from "./shinyMon.ts";
+import { cursorMoveLagsKeys } from "./factoryDraftScreen.ts";
 
 import menuBgData from "../assets/gen/menu-bg.json" with { type: "json" };
 import pokeballData from "../assets/gen/pokeball.json" with { type: "json" };
@@ -121,6 +122,18 @@ export const CATEGORY_BY_SPECIES: Readonly<Record<string, string>> =
       readonly category: string;
     }>).map((header) => [header.name, header.category]),
   );
+
+/**
+ * rpa4b (ROM-traced, docs/parity-mac/round-replay.md "The swap list's lag frame"): the swap picker prints the landed ball's category + species through the same
+ * costly path as the rental screen, so a LEFT/RIGHT/UP/DOWN landing on a ball whose name + category is `cursorMoveLagsKeys` loses the NEXT frame's ReadKeys. ONE rule: the rental helper.
+ * CANCEL / the other actions (cursor >= 3) print nothing and never lag.
+ */
+export function swapMoveLagsKeys(before: FactorySwapState, after: FactorySwapState): boolean {
+  if (after.cursor === before.cursor || after.phase !== before.phase || after.cursor >= 3) return false;
+  if (after.phase !== "playerPicker" && after.phase !== "enemyPicker") return false;
+  const species = (after.phase === "playerPicker" ? after.playerParty : after.enemyParty).at(after.cursor)?.species;
+  return species !== undefined && cursorMoveLagsKeys(species, CATEGORY_BY_SPECIES[species] ?? "");
+}
 
 export interface FactorySwapRenderView {
   readonly state: FactorySwapState;

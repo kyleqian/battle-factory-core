@@ -467,7 +467,7 @@ Not covered: the NO / B at the confirm (D12) and the confirm screen's own timing
 
 **For the day job: `REPLAY_DRAFT_MENU=R:close|others|deselect`** with R >= 2 and `REPLAY_ROUNDS` >= R (`REPLAY_DRAFT_MENU=2:close`, `3:deselect`); exclusive with `REPLAY_DRAFT_SUMMARY` and `REPLAY_DRAFT_HOLD`. Read the round's `matchExceptKnown` (the same as `match` here: there is no class); any row that differs on `draftMenu` is a finding. A run that did not reach round R's draft reports "not applied" (a match).
 
-## The swap screen's player actions (rpa4, `REPLAY_SWAP_VARIANT=N:no-accept|no-quit|rechoose|menu-b|updown[:hold[:frames[:delay]]]`)
+## The swap screen's player actions (rpa4, `REPLAY_SWAP_VARIANT=N:no-accept|no-quit|rechoose|menu-b|updown[:hold[:frames[:delay[:up]]]]`)
 
 The swap screen runs between two battles on the overworld clock (one VBlank `Random()` a frame), so every frame the player spends on it moves the next trainer's roll.
 The policies only ever press the shortest path (own list A, SWAP, beaten trainer's list A, YES). `REPLAY_SWAP_VARIANT` plays one more action after battle N (0-based over the run;
@@ -480,7 +480,7 @@ comma-separated, at different battles: several views in one run), then the polic
 | `no-quit` | on the own list: B, DOWN, A on NO ("Quit swapping?"); back to the own list | `Swap_HandleQuitSwappingResponse` |
 | `rechoose` | own slot 0: A (option popup), DOWN twice, A on RECHOOSE; back to the own list | `Swap_Task_HandleMenu`, `Swap_RunMenuOptionFunc` |
 | `menu-b` | own slot 0: A (option popup), B; back to the own list | `Swap_Task_HandleMenu` B branch |
-| `updown` | on the own list: UP, UP, DOWN, DOWN (the balls and CANCEL); `:hold[:F[:D]]`: DOWN held F advances (default 80) after D idle advances | `Swap_Task_HandleChooseMons`, `Swap_UpdateActionCursorPosition` |
+| `updown` | on the own list: UP, UP, DOWN, DOWN (the balls and CANCEL); `:hold[:F[:D[:up]]]`: DOWN (UP with the 5th token `up`) held F advances (default 80) after D idle advances | `Swap_Task_HandleChooseMons`, `Swap_UpdateActionCursorPosition` |
 
 The ROM driver (`romSwapVariant.py`) logs the screen as rows `[t, kind, ready, cursor, menuCursor, yesNoCursor, inEnemy, draws, buttons]` (ready = the screen's task at its input
 state and no mon pic animating; draws = LCG steps since the screen opened). `tools/integration/swapVariantEngine.ts --drive DRIVE.json` plays a FactorySession (the reference game,
@@ -500,26 +500,35 @@ Batches (power-v1 on `weakest`; seeds 2995001..2995035; `REPLAY_SEARCH=6` on mos
 | `rechoose` | A to the popup 58, DOWN 1 and 1, A on RECHOOSE to the list 56 (draws 59: the A's own advance) | 17 (9 / 8) |
 | `menu-b` | A to the popup 58, B to the list 56 (draws 59) | 18 (9 / 9) |
 | `updown` | every UP / DOWN moves the cursor on the next advance (1, 1, 1, 1; cursors 3, 2, 3, 0) | 16 (9 / 7) |
-| `updown:hold` | cursor moves at 1, 41, then every 5 in the engine | 6 MATCH, **11 DIFF** of 17 (off 4 MATCH, 6 DIFF; on 2 MATCH, 5 DIFF) |
+| `updown:hold` | the cursor moves at 1, 41, then every 5 after a cheap ball and every 6 after a costly one (rpa4b; the rpa4 engine had every 5) | rpa4: 6 MATCH, 11 DIFF of 17; **rpa4b: 63 MATCH + 4 MATCH-KNOWN of 67, 0 DIFF** (off 34 + 2, on 29 + 2; DOWN and UP, holds 30..200) |
 
 Totals: 86 views of the five press variants, 86 MATCH in frames, draws and cursors; the 26 runs' round compare MATCH (`batch/*.cmp.json`). The engine's screen frames are Tier-1
 tests (`tests/rpa4SwapVariant.test.ts`: 36 / 39, 58 / 56, 68, and the held cursor's moves).
 
-**The held DOWN differs, and is not accepted.** In 11 of 17 views the ROM's third and later cursor moves come one frame late: `[1, 41, 47, 52, 58, ...]` (the pattern repeats 6, 5, 6, 5) against the
-engine's `[1, 41, 46, 51, 56, ...]`; once `[1, 41, 46, 51, 57]`; six views have none. Draws equal (60 / 60, 80 / 80 in the first 80-frame view). The sweep (`evidence/rpa4/sweep`, the hold started D = 0..11 idle advances after
-the list's first input, 60 advances): D = 2, 3 no lag, D = 0, 1, 4..10 `[..47, 52, 58]`, D = 11 `[..46, 51, 57]`; the lag lands after the cursor arrives on ball 0 or 2 and not
-after ball 1 or CANCEL (80-advance view: landings 2, 0, 2, 0 late), which is the rpa1b picture (a costly cursor-move print overruns the frame, so the next main-loop pass does not
-`ReadKeys`; the VBlank handler still draws). It is phase dependent, never early, and the engine has no cost model for the swap picker's prints (names, stat windows of the ROM's mons;
-the reference game plays other mons). **No scanline-margin probe was run (the rsd2 standard), so the class is not accepted; the row stays DIFF in the printout.** `src/` is not changed (rpa3d holds `core.ts`; a
-fix needs the print cost per mon).
+**The held direction was a lag frame, one rule with the rental screen (rpa4b; an RNG-timing / input-timing change in the engine).** In rpa4 11 of 17 held views differed: the ROM's cursor moves came at `[1, 41, 47, 52, 58, ...]` against the
+engine's `[1, 41, 46, 51, 56, ...]`. The cause is the rpa1/rpa1b rental lag frame: the cursor-move print of a costly ball overruns the frame, the VBlank flag is swallowed, and the next frame has no main-loop pass (no `ReadKeys`; the
+VBlank handler still draws, so draws are unchanged: 60 / 60 ... 200 / 200). The held key is lost once and the next change comes one frame later (an interval of 6 instead of 5). The engine prices it by the rental helper, `cursorMoveLagsKeys(species, category)`
+(name + category width >= 79 px; `src/engine/factoryDraftScreen.ts`): `swapMoveLagsKeys` (`factorySwapRender.ts`) asks it for the ball the cursor landed on (own or beaten trainer's list, balls only, CANCEL costs nothing), and the swap's directional branch in
+`core.ts` sets the same `draftScreen.keyReadLost` the rental screen sets (the next tick takes no keys, the repeat counter does not move). One list, one rule: a ball at 79 px or more loses the next ReadKeys on both screens. The swap list's cursor: DOWN from ball 0 toggles ball 0 and CANCEL, UP toggles CANCEL and ball 2, so
+a hold prices ball 0 (DOWN) or ball 2 (UP) only; the first landing is always CANCEL (cheap) and the first repeat comes at 41.
 
-Not covered: the UP / DOWN presses on the beaten trainer's list (five actions: its `actionsCount` 5; only the own list was driven), A on CANCEL (the quit prompt from a ball), LEFT / RIGHT held, the summary page
-of a swapped-in mon, a variant at a battle whose decision is `cancel` (the code accepts it; no batch view), a refused pick in the middle of a variant, more than one variant at one battle. The engine side is
-the reference game's first screen (own list slot 0, its own mons): cursors are compared as numbers, and the beaten trainer's cursor follows the ROM's (a refused pick on the engine moves it on and is flagged `pickFollowed: false`).
+Evidence (`.integration/evidence/rpa4b`): the ROM's hold landings by the ball's width split cleanly, **<= 78 px: interval 5, >= 84 px: interval 6**. The scanline probe (`tools/probe/rpa4bSwapScanline.py`, the rsd2InitScanline.py style:
+the main-loop pass's length in scanlines per advance, and the margin to the frame's end) shows the ROM interval is 6 exactly when the pass overran: **overrun margin -37..-64 scanlines on a lagging landing** (>= 84 px: -38..-64), **+1..+14 on a calm one** (72 / 78 px calm). The two widths the engine prices as
+cheap (<= 78 px) flip with an extra load of about 36 scanlines in the VBlank handler / mixer: 72 px MAGCARGO (seed 2996012 battle 3, pass 189 scanlines normal, 225 once) and 78 px HYPNO (seed 2996015 battle 0, 202 normal, 233..242 once). That is the **CPU-phase class**, the
+rental screen's `rom-key-lag-frame-phase` (66..84 px, `CURSOR_MOVE_PHASE_MIN_WIDTH` / `MAX_WIDTH`): after a landing on a band ball the interval is the engine's or one frame different (the ROM shorter where the engine prices the ball costly, longer where cheap), and nothing else may differ
+(`swapHoldLagClass`, `swapVariantReplay.ts`; Tier-1 `tests/rpa4bSwapLagFrame.test.ts`, 19 tests, 8 fail with the rule off, with the two scanline-proven chains as accept / reject cases). The engine side of the compare puts the ROM's own six species into the reference game's screen
+(`measureEngineSwap(..., romMons)`; the driver records `mons`), since the lag is priced by the landed ball's name and category.
 
-For the day job: a player who answers NO at "Accept?" or "Quit swapping?", opens the option popup and RECHOOSEs or backs out with B, or taps UP / DOWN on the own list, spends exactly the ROM's frames on
-the site (36 / 39, 58 / 56, 68, 1), so the next trainer's roll follows the player's timing there; a player who holds a direction on the own list gets the cursor up to one move per 11 frames earlier on the site than on the ROM, and
-nothing else differs.
+Batch (seeds 2996010..2996046; Scene off 2996010..19, on 2996030..35; the hold views 30, 45, 60, 80, 100, 150, 200 advances, DOWN and UP, idle delays 0..5): **67 views, 63 MATCH, 4 MATCH-KNOWN, 0 DIFF**. The 4 known views: 2996012 battle 3 and 2996015 battle 0 (scanline-proven above), and two Scene-on views
+of 2996032 (battle 2: KINGDRA 78 px; battle 4: SCEPTILE 84 px, the band's upper edge): those two are in the class by width only, **not scanline-probed**; they are the band's evidence, not new evidence. The five single-press variants were re-run, Scene off, seeds 2996040..2996045: no-accept 6, no-quit 5, rechoose 6,
+menu-b 5, updown 5, **27 of 27 MATCH** (no `src/` change touches them). Tier 1: the held chain on the ROM's balls (`rpa4bSwapLagFrame.test.ts`; `rpa4SwapVariant.test.ts` now pins `[1, 41, 47, 52, 58]`, the reference game's MURKROW at 90 px).
+
+Not covered: the UP / DOWN presses on the beaten trainer's list (the engine uses the same helper there; the ROM was not driven on it), A on CANCEL (the quit prompt from a ball), LEFT / RIGHT held, the summary page
+of a swapped-in mon, a variant at a battle whose decision is `cancel` (the code accepts it; no batch view), a refused pick in the middle of a variant, more than one variant at one battle, the ball animation's stall in the swap screen (`AnimateSprites` on a lag frame is not modeled), and the ROM's CPU-phase flips at 66..84 px beyond the classed intervals (one frame, never more). A single UP / DOWN tap lags invisibly (the move already happened). The engine side is
+the reference game's first screen (own list slot 0, its own mons for the five single-press variants): cursors are compared as numbers, and the beaten trainer's cursor follows the ROM's (a refused pick on the engine moves it on and is flagged `pickFollowed: false`).
+
+**For the day job: `REPLAY_SWAP_VARIANT=N:updown:hold[:F[:D[:up]]]`** (`1:updown:hold:60`, `0:updown:hold:100:0:up`, N the battle, F 1..300 advances, D 0..60 idle, `up` for UP): read the view's `MATCH` or `MATCH-KNOWN(rom-key-lag-frame-phase)` as a match; a `DIFF` on `hold.changeFrames` with every ball outside 66..84 px, or any other row (`hold.pressed`, `hold.draws`, `hold.cursorAfter`), is a finding. A player who answers NO at "Accept?" or "Quit swapping?", opens the option popup and RECHOOSEs or backs out with B, or taps UP / DOWN on the own list, spends exactly the ROM's frames on
+the site (36 / 39, 58 / 56, 68, 1), so the next trainer's roll follows the player's timing there; a player who holds a direction on the own list now gets the ROM's moves (a costly ball's lost key included) except one frame at the 66..84 px band balls.
 
 ## What the engine takes from the ROM, and why
 
