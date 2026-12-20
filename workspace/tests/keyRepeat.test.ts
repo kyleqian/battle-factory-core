@@ -44,3 +44,74 @@ describe("keyRepeat (reference/pokeemerald src/main.c ReadKeys)", () => {
     expect(switched.newAndRepeatedKeys.has("RIGHT")).toBe(false);
   });
 });
+
+// btn1 (ISSUES #246): the canonical save's L = A button mode (main.c:281-287, after the repeat logic).
+describe("keyRepeat L = A button mode (btn1, ReadKeys main.c:281)", () => {
+  const step = (buttons: string[], state: KeyRepeatState) => readKeys(new Set(buttons as never[]), state);
+
+  it("a new L press is a new A press (JOY_NEW(A)) and stays a new L press", () => {
+    const f = step(["L"], INITIAL_KEY_REPEAT_STATE);
+    expect(f.newKeys.has("A")).toBe(true);
+    expect(f.newKeys.has("L")).toBe(true);
+  });
+
+  it("a held L is a held A (JOY_HELD(A)) but only a new L press is a new A press", () => {
+    let f = step(["L"], INITIAL_KEY_REPEAT_STATE);
+    expect(f.heldKeys.has("A")).toBe(true);
+    f = step(["L"], f.next);
+    expect(f.heldKeys.has("A")).toBe(true);
+    expect(f.newKeys.has("A")).toBe(false);
+    expect(step(["R"], INITIAL_KEY_REPEAT_STATE).heldKeys.has("A")).toBe(false);
+    expect(step(["A"], INITIAL_KEY_REPEAT_STATE).heldKeys.has("A")).toBe(true);
+  });
+
+  it("a plain A press is unchanged and L adds nothing else", () => {
+    const f = step(["A"], INITIAL_KEY_REPEAT_STATE);
+    expect([...f.newKeys]).toEqual(["A"]);
+    const g = step(["L", "A"], INITIAL_KEY_REPEAT_STATE);
+    expect([...g.newKeys].sort()).toEqual(["A", "L"]);
+    const h = step(["R"], INITIAL_KEY_REPEAT_STATE);
+    expect([...h.newKeys]).toEqual(["R"]);
+  });
+
+  it("JOY_REPEAT is never remapped: a new L press is not a repeated A", () => {
+    const f = step(["L"], INITIAL_KEY_REPEAT_STATE);
+    expect(f.newAndRepeatedKeys.has("A")).toBe(false);
+    expect(f.newAndRepeatedKeys.has("L")).toBe(true);
+  });
+
+  it("ROM BUG: while L is held alone the repeat counter resets every frame, so a held D-pad never repeats", () => {
+    let state = INITIAL_KEY_REPEAT_STATE;
+    const fires: number[] = [];
+    for (let i = 1; i <= 120; i += 1) {
+      const f = step(["L", "RIGHT"], state);
+      if (f.newAndRepeatedKeys.has("RIGHT") && i > 1) fires.push(i);
+      state = f.next;
+    }
+    expect(fires).toEqual([]);
+    expect(state.keyRepeatCounter).toBe(40);
+  });
+
+  it("L + A held together repeats like any held combination (remapped held set equals the raw input)", () => {
+    let state = INITIAL_KEY_REPEAT_STATE;
+    const fires: number[] = [];
+    for (let i = 1; i <= 60; i += 1) {
+      const f = step(["L", "A", "RIGHT"], state);
+      if (f.newAndRepeatedKeys.has("RIGHT")) fires.push(i);
+      state = f.next;
+    }
+    expect(fires).toEqual([1, 41, 46, 51, 56]);
+  });
+
+  it("repeat of the held D-pad resumes at once after L is released", () => {
+    let state = step(["L", "RIGHT"], INITIAL_KEY_REPEAT_STATE).next;
+    state = step(["RIGHT"], state).next; // the change frame resets the counter to 40
+    const fires: number[] = [];
+    for (let i = 1; i <= 50; i += 1) {
+      const f = step(["RIGHT"], state);
+      if (f.newAndRepeatedKeys.has("RIGHT")) fires.push(i);
+      state = f.next;
+    }
+    expect(fires).toEqual([40, 45, 50]);
+  });
+});

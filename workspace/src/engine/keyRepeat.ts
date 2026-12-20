@@ -9,6 +9,14 @@
 // the full current keyInput and the counter resets to the continue delay.
 // Any change (including releasing to nothing) resets the counter to the
 // start delay. This one counter is shared across all buttons (not per-key).
+//
+// btn1 (ISSUES #246): the canonical oracle save has optionsButtonMode =
+// OPTIONS_BUTTON_MODE_L_EQUALS_A (SaveBlock2 + 0x13 = 2, read on both oracle
+// profiles), so ReadKeys remaps L to A AFTER the repeat logic: JOY_NEW(L) adds A
+// to newKeys, JOY_HELD(L) adds A to heldKeys. The ROM's own BUG comment applies
+// as is: the repeat test compares the raw input with the previous frame's
+// REMAPPED heldKeys (held L alone resets the counter every frame; L + A does
+// not), and newAndRepeatedKeys is never remapped.
 
 import type { GbaButton } from "../input.ts";
 
@@ -20,11 +28,16 @@ export interface KeyRepeatState {
   keyRepeatCounter: number;
 }
 
+/** The canonical save's button mode (SaveBlock2 optionsButtonMode 2); not a user option. */
+export const CANONICAL_BUTTON_MODE_L_EQUALS_A = true;
+
 export interface KeyFrame {
   /** JOY_NEW: buttons newly pressed this frame (edge-triggered, per-bit). */
   newKeys: ReadonlySet<GbaButton>;
   /** JOY_REPEAT: newKeys, plus the full held set on the frame the repeat counter fires. */
   newAndRepeatedKeys: ReadonlySet<GbaButton>;
+  /** JOY_HELD: the buttons held this frame after the L = A remap (gMain.heldKeys). */
+  heldKeys: ReadonlySet<GbaButton>;
   next: KeyRepeatState;
 }
 
@@ -41,16 +54,22 @@ function setsEqual(a: ReadonlySet<GbaButton>, b: ReadonlySet<GbaButton>): boolea
   return true;
 }
 
+/** gMain.heldKeys: the raw held set, plus A while L is held. */
+export function remapHeld(raw: ReadonlySet<GbaButton>): ReadonlySet<GbaButton> {
+  if (!CANONICAL_BUTTON_MODE_L_EQUALS_A || !raw.has("L") || raw.has("A")) return raw;
+  return new Set<GbaButton>([...raw, "A"]);
+}
+
 export function readKeys(buttons: ReadonlySet<GbaButton>, prev: KeyRepeatState): KeyFrame {
-  const newKeys = new Set<GbaButton>();
+  const newKeysRaw = new Set<GbaButton>();
   for (const b of buttons) {
-    if (!prev.heldKeysRaw.has(b)) newKeys.add(b);
+    if (!prev.heldKeysRaw.has(b)) newKeysRaw.add(b);
   }
 
-  let newAndRepeatedKeys: ReadonlySet<GbaButton> = newKeys;
+  let newAndRepeatedKeys: ReadonlySet<GbaButton> = newKeysRaw;
   let keyRepeatCounter = prev.keyRepeatCounter;
 
-  if (buttons.size > 0 && setsEqual(buttons, prev.heldKeysRaw)) {
+  if (buttons.size > 0 && setsEqual(buttons, remapHeld(prev.heldKeysRaw))) {
     keyRepeatCounter -= 1;
     if (keyRepeatCounter === 0) {
       newAndRepeatedKeys = new Set(buttons);
@@ -60,9 +79,13 @@ export function readKeys(buttons: ReadonlySet<GbaButton>, prev: KeyRepeatState):
     keyRepeatCounter = REPEAT_START_DELAY;
   }
 
+  const newKeys = new Set<GbaButton>(newKeysRaw);
+  if (CANONICAL_BUTTON_MODE_L_EQUALS_A && newKeysRaw.has("L")) newKeys.add("A");
+
   return {
     newKeys,
     newAndRepeatedKeys,
+    heldKeys: remapHeld(buttons),
     next: { heldKeysRaw: new Set(buttons), keyRepeatCounter },
   };
 }
