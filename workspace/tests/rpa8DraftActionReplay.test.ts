@@ -36,10 +36,12 @@ describe("rpa8 the action compare", () => {
     expect(draftMenuCompare(decline, { ...rom, done: false }, eng)).toMatchObject({ match: false, done: { match: false } });
     expect(draftMenuCompare(decline, null, eng)).toMatchObject({ checked: false, match: true });
   });
-  it("balls: the engine's tile 1-2 advances behind the ROM's sprite is the display lag (a known class); any other tile or a missing ball is a difference", () => {
+  it("balls: the engine's tile 1 advance behind the ROM's sprite is the display lag (a known class, bal1); 2 behind, any other tile or a missing ball is a difference", () => {
     const romTrace = (tiles: number[]) => tiles.map((t, i) => [i, [[0, t]]]);
     const base = { ...rom, balls: [[0, 32, 0, 0, 0, 0]], ballTrace: romTrace([0, 16, 0, 32, 0, 0]) };
-    const lagged: EngineDraftAction = { ...eng, balls: [[0, 0]], ballTrace: [[0, [[0, 0]]], [1, [[0, 0]]], [2, [[0, 0]]], [3, [[0, 16]]], [4, [[0, 0]]], [5, [[0, 32]]]] };
+    const lagged: EngineDraftAction = { ...eng, balls: [[0, 0]], ballTrace: [[0, [[0, 0]]], [1, [[0, 0]]], [2, [[0, 16]]], [3, [[0, 0]]], [4, [[0, 32]]], [5, [[0, 0]]]] };
+    const trail2: EngineDraftAction = { ...lagged, ballTrace: [[0, [[0, 0]]], [1, [[0, 0]]], [2, [[0, 0]]], [3, [[0, 16]]], [4, [[0, 0]]], [5, [[0, 32]]]] };
+    expect(draftMenuCompare(decline, base, trail2)).toMatchObject({ match: false, knownDifference: null, matchExceptKnown: false, ballLag: { match: false } });
     expect(draftMenuCompare(decline, base, lagged)).toMatchObject({ match: false, knownDifference: "ball-display-lag", matchExceptKnown: true, ballLag: { match: true }, ballTrace: { match: false } });
     const wrong: EngineDraftAction = { ...lagged, ballTrace: [[0, [[0, 0]]], [1, [[0, 0]]], [2, [[0, 0]]], [3, [[0, 16]]], [4, [[0, 0]]], [5, [[0, 16]]]] };
     expect(draftMenuCompare(decline, base, wrong)).toMatchObject({ match: false, knownDifference: null, matchExceptKnown: false, ballLag: { match: false } });

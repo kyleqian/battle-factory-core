@@ -72,8 +72,23 @@ def m4a_restarted(pre, post, players, info_size=0x40, track_size=0x50):
 
 
 # fcs14: a D-pad direction the engine's move menu was held on for more than HOLD_MIN frames is replayed as the same hold (btn1: more than
-# 59 ticks backs out like B), not as a 3-frame tap; HOLD_MAX caps a hold. Only the move menu ("battle.fight") and only a single direction.
-HOLD_KINDS, HOLD_BUTTONS, HOLD_MIN, HOLD_MAX = {"battle.fight"}, {"UP", "DOWN", "LEFT", "RIGHT"}, 8, 150
+# 59 ticks backs out like B), not as a 3-frame tap; HOLD_MAX caps a hold. Only a single direction.
+# fcs15: the rental screen's choose-mons cursor ("draft.cursor") and the swap lists ("swap.pick", the player's own and the trainer's) are hold
+# kinds too (a held LEFT / RIGHT / UP / DOWN repeats at 40 then 5 on the ROM and the engine, with rpa1b / rpa4b's lag frames): their hold effect
+# records the engine's cursor steps (`steps`: [frames from the press, cursor]) and the driver logs the ROM's, so the repeat frames are compared.
+# `L` may be held with the direction (btn1: a held L breaks the repeat): the press is `lCarry` when L was already held before the direction
+# (a new L is an A press, which these lists act on at once), and the earlier press that started that L is `stickyL` (the driver keeps L down
+# from it until the carried hold is over, whatever menus open in between).
+HOLD_KINDS, HOLD_BUTTONS, HOLD_MIN, HOLD_MAX = {"battle.fight", "draft.cursor", "swap.pick"}, {"UP", "DOWN", "LEFT", "RIGHT"}, 8, 150
+LIST_KINDS = {"draft.cursor", "swap.pick"}
+STICKY_L_MIN, STICKY_L_SLACK = 12, 45  # an L run longer than this past its press is carried; the ROM's sticky L ends this many frames after the engine's would
+
+
+def hold_dir(b):
+    """The single D-pad direction of a button set string (alone, or with L), else None."""
+    parts = [x for x in (b or "").split("+") if x]
+    dirs = [x for x in parts if x in HOLD_BUTTONS]
+    return dirs[0] if len(dirs) == 1 and all(x in HOLD_BUTTONS or x == "L" for x in parts) else None
 
 
 def new_buttons(before, now):
@@ -81,6 +96,20 @@ def new_buttons(before, now):
     b = set(before.split("+")) if before else set()
     fresh = [x for x in now.split("+") if x and x not in b] if now else []
     return "+".join(fresh) if fresh else now
+
+
+def l_run(held, onset, n, b):
+    """fcs15: how many frames L stays held from `onset` when the press `b` (a set string with L) starts a carried L (the L runs on well past
+    the press, into a later hold: `lCarry`), else 0."""
+    if "L" not in b.split("+"):
+        return 0
+    run = 1
+    while onset + run <= n and "L" in held[onset + run].split("+"):
+        run += 1
+    same = 1
+    while onset + same <= n and held[onset + same] == b:
+        same += 1
+    return run if run > STICKY_L_MIN and run > same + 1 else 0
 
 
 class Plan:
@@ -120,8 +149,12 @@ class Plan:
                     length = 1
                     while f + length <= n and held[f + length] == held[f]:
                         length += 1
-                    frees.append({"offset": f - gap_start, "buttons": new_buttons(held[f - 1], held[f]), "frames": min(length, 30), "engineFrame": f,
-                                  "accepted": f in sound_frames or f + 1 in sound_frames})
+                    free = {"offset": f - gap_start, "buttons": new_buttons(held[f - 1], held[f]), "frames": min(length, 30), "engineFrame": f,
+                            "accepted": f in sound_frames or f + 1 in sound_frames}
+                    sticky = l_run(held, f, n, held[f])
+                    if sticky:
+                        free["stickyL"] = sticky
+                    frees.append(free)
                 f += 1
                 continue
             self.free[gap_index] = frees
@@ -145,12 +178,21 @@ class Plan:
                     run = 1
                     while onset + run <= n and held[onset + run] == b:
                         run += 1
-                    if k in HOLD_KINDS and b in HOLD_BUTTONS and run > HOLD_MIN:
+                    if k in HOLD_KINDS and hold_dir(b) and run > HOLD_MIN:
                         eff["frames"] = min(run, HOLD_MAX)
+                        eff["steps"] = [] if eff["leaves"] else [[x - onset, sig[x]]]
+                        if "L" in held[onset - 1].split("+"):
+                            eff["lCarry"] = True
                         prev = effects[-1] if effects else None
                         if prev is not None and prev.get("frames") and prev["offset"] == eff["offset"] and prev["buttons"] == eff["buttons"]:
-                            prev["then"] = {"to": eff["to"], "leaves": eff["leaves"], "engineFrame": x}  # the same hold's later effect (the B-close at tick 60)
+                            if eff["leaves"]:
+                                prev["then"] = {"to": eff["to"], "leaves": eff["leaves"], "engineFrame": x}  # the same hold's later effect (the B-close at tick 60)
+                            else:
+                                prev["steps"].append([x - onset, sig[x]])  # a later cursor step of the same held key (the repeat)
                             continue
+                    sticky = 0 if eff.get("frames") else l_run(held, onset, n, b)
+                    if sticky:
+                        eff["stickyL"] = sticky
                     effects.append(eff)
                 elif x <= end and x in sound_frames and set(held[x].split("+")) - set(held[x - 1].split("+")) - {""}:
                     effects.append({"offset": x - start, "engineFrame": x, "buttons": new_buttons(held[x - 1], held[x]), "from": sig[x], "to": [kind[x], sig[x]], "leaves": False, "still": True})
@@ -192,6 +234,9 @@ class Driver:
         # [ROM frame, engine frame of the press replayed | "steer" | "rescue"] for every press the driver starts (tdr1: the timing report
         # tells a text box press the ROM took from the same press of ours from a later or an earlier one)
         self.replays = []
+        self.sticky = None          # fcs15: {"until": ROM frame, "from": ROM frame}: L is held with every press until then (a carried L, see HOLD_KINDS)
+        self.track = None           # fcs15: the list hold being watched (the ROM's cursor steps during it)
+        self.holds = []             # fcs15: one record per finished list hold: the engine's cursor steps and the ROM's, and whether they agree
 
     def press(self, buttons, frames, f, free=False, src=None):
         self.hold = [buttons.split("+") if buttons else [], frames]
@@ -201,6 +246,53 @@ class Driver:
             self.replays.append([f, src])
 
     def step(self, f, menu, rom):
+        """The buttons held on ROM frame `f` (None: the engine's trace is over)."""
+        self.track_hold(f, menu)
+        b = self._step(f, menu, rom)
+        if b is None or self.sticky is None:
+            return b
+        if f > self.sticky["until"]:
+            self.note("sticky-l-expired", since=self.sticky["from"])
+            self.sticky = None
+            return b
+        return b if "L" in b else list(b) + ["L"]
+
+    def start_press(self, f, menu, a, e, index):
+        """fcs15: what a replayed press starts besides its keys: a carried L (kept down until the carried hold is over) and the watch of a list hold."""
+        if e.get("stickyL"):
+            self.sticky = {"until": f + e["stickyL"] + STICKY_L_SLACK, "from": f}
+        if e.get("frames") and a["kind"] in LIST_KINDS and e.get("steps") is not None:
+            lag = self.sticky is not None
+            if e.get("lCarry"):
+                if lag:
+                    self.sticky["until"] = min(self.sticky["until"], f + e["frames"] - 1)
+                else:
+                    self.note("hold-l-carry-missing", anchor=index, kind=a["kind"], engineFrame=e["engineFrame"])
+            self.track = {"index": index, "kind": a["kind"], "start": f, "frames": e["frames"], "engine": e["steps"], "rom": [], "last": menu[1],
+                          "buttons": e["buttons"], "lCarry": bool(e.get("lCarry")), "lOnRom": lag, "engineFrame": e["engineFrame"]}
+
+    def track_hold(self, f, menu):
+        t = self.track
+        if t is None or f <= t["start"]:
+            return
+        other = menu is not None and menu[0] != t["kind"]
+        if not other and f - t["start"] <= t["frames"] + 2:
+            if menu is not None and menu[1] != t["last"]:
+                t["rom"].append([f - t["start"], menu[1]])
+                t["last"] = menu[1]
+            return
+        self.track = None
+        eng, rom = t["engine"], t["rom"]
+        shape = lambda steps: ([x[1] for x in steps], [steps[i][0] - steps[i - 1][0] for i in range(1, len(steps))])
+        same = shape(eng) == shape(rom)
+        rec = {"anchor": t["index"], "kind": t["kind"], "buttons": t["buttons"], "lCarry": t["lCarry"], "lOnRom": t["lOnRom"], "frames": t["frames"],
+               "engineFrame": t["engineFrame"], "romFrame": t["start"], "engine": eng, "rom": rom, "same": same, "ended": "kind" if other else "frames"}
+        self.holds.append(rec)
+        if not same:
+            self.note("hold-steps-differ", anchor=t["index"], kind=t["kind"], buttons=t["buttons"], lCarry=t["lCarry"], lOnRom=t["lOnRom"], frames=t["frames"],
+                      engineFrame=t["engineFrame"], engine=eng, rom=rom)
+
+    def _step(self, f, menu, rom):
         if menu is not None and self.summary_peek(f, menu[0]):
             if not self.peeking:
                 self.note("summary-peek", anchor=self.ai, kind=menu[0], pending=[e["engineFrame"] for e in self.p.free.get(self.gap_index, [])[self.free_i:] if e.get("accepted")])
@@ -285,8 +377,11 @@ class Driver:
         e = a["effects"][b["i"]]
         if b["pressed"] is not None:
             # did the last press show its effect?
-            if (menu[0], menu[1]) != (a["kind"], b["sigBefore"]):
-                if a["kind"] in SIG_CHECKED and menu[0] == a["kind"] and e["to"][0] == a["kind"] and menu[1] != rom_sig(a["kind"], e["to"][1]):
+            # a list hold that wrapped the cursor round to where it began (4 steps on a 4-slot swap list) changed nothing to look at when it ends: its recorded steps show the effect
+            moved = bool(e.get("frames") and self.track is not None and self.track["index"] == b["index"] and self.track["rom"])
+            if (menu[0], menu[1]) != (a["kind"], b["sigBefore"]) or moved:
+                # a list hold's steps are compared whole by track_hold (hold-steps-differ); the first change seen here can be the previous hold's last step
+                if a["kind"] in SIG_CHECKED and not e.get("steps") and menu[0] == a["kind"] and e["to"][0] == a["kind"] and menu[1] != rom_sig(a["kind"], e["to"][1]):
                     self.note("cursor-differs-after-press", anchor=b["index"], kind=a["kind"], rom=menu[1], engine=e["to"][1])
                 if e.get("frames") and menu[0] == a["kind"] and (e["leaves"] or (e.get("then") or {}).get("leaves")):
                     self.note("hold-did-not-leave", anchor=b["index"], kind=a["kind"], buttons=e["buttons"], frames=e["frames"], engineFrame=e["engineFrame"])
@@ -331,6 +426,9 @@ class Driver:
             b["pressed"], b["tries"] = None, 0
             self.press(e["buttons"], self.TAP, f, src=a["start"] + e["offset"])
             return self.hold[0]
+        if self.sticky is not None and ({"A", "L"} & set(e["buttons"].split("+"))):
+            self.sticky = None  # a carried L still down would make this A / L press (or its retry) no new key: one frame without it
+            return []
         b["sigBefore"] = menu[1]
         b["pressed"] = f
         frames = e["frames"] - 1 if e.get("frames") else self.TAP  # (the press frame itself is one more: press() returns on it)
@@ -338,6 +436,7 @@ class Driver:
         if e["leaves"] and a["kind"] == "field.multichoice" and b["tries"] == 1:
             self.just_answered = "field.multichoice"
         self.press(e["buttons"], frames, f, src=a["start"] + e["offset"])
+        self.start_press(f, menu, a, e, b["index"])
         return self.hold[0]
 
     def free_step(self, f):
@@ -346,8 +445,13 @@ class Driver:
             self.free_i += 1  # too late for this one (the ROM was slower to get here), or one the engine ignored while the ROM's menu is up: drop it
         if self.free_i < len(frees) and f - self.gap_start >= frees[self.free_i]["offset"]:
             e = frees[self.free_i]
+            if self.sticky is not None and ({"A", "L"} & set(e["buttons"].split("+"))):
+                self.sticky = None  # (as in menu_step)
+                return []
             self.free_i += 1
             self.press(e["buttons"], max(1, e["frames"] - 1), f, free=True, src=e["engineFrame"])
+            if e.get("stickyL"):
+                self.sticky = {"until": f + e["stickyL"] + STICKY_L_SLACK, "from": f}
             return self.hold[0]
         # rescue: the ROM waits somewhere the engine's presses did not reach (a text that waits for A)
         next_start = self.p.anchors[self.ai]["start"] if self.ai < len(self.p.anchors) else self.p.n

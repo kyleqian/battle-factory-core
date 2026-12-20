@@ -14,7 +14,7 @@ import type { RgbColor } from "./bg.ts";
 import { getMonPicVisual, INITIAL_MON_PIC_STATE, type MonPicState } from "./monPic.ts";
 import { drawChosenMonPic, drawMonPic, drawMonPicFaded } from "./monPicRender.ts";
 import { drawSpriteFaded, drawTextFaded, drawTileBgFaded } from "./fadeRender.ts";
-import { ballAnimTile, type BallAnimState } from "./ballAnim.ts";
+import { ballAnimTile, ballPaletteShown, type BallAnimState } from "./ballAnim.ts";
 import {
   getConfirmRevealVisual,
   INITIAL_YES_NO_CURSOR_POS,
@@ -254,6 +254,8 @@ export interface DraftScreenState {
   selectingMonsState: number;
   /** SpriteCB_Pokeball state per rented ball (ballAnim.ts); null for unselected slots. */
   ballAnims: (BallAnimState | null)[];
+  /** bal1: a chained round's (R >= 2) draft. The ROM draws its rented balls from the same-iteration OAM on light iterations (advanceDraftBallAnim); the first draft's oracle frames show them one frame later (advanceBallAnim). */
+  chainedDraft?: boolean;
   /** In-flight RENT/DESELECT confirm redraw (see `RentConfirmRedrawState`); null once settled. */
   rentConfirmRedraw: RentConfirmRedrawState | null;
   /** The refusal already erased the popup (:1957), so the close after its dismissal has no menu to show. */
@@ -479,7 +481,7 @@ function ballVisuals(state: DraftScreenState): { palette: RgbColor[]; firstTileR
     const selected = state.selectedIds[i] !== 0;
     const anim = state.ballAnims[i];
     return {
-      palette: selected ? pokeball.selectedPalette : pokeball.grayPalette,
+      palette: selected && ballPaletteShown(anim) ? pokeball.selectedPalette : pokeball.grayPalette,
       firstTileRow: selected && anim ? ballFirstTileRow(ballAnimTile(anim)) : 0,
     };
   });

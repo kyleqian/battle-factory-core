@@ -6,6 +6,8 @@
 //   node --experimental-strip-types --no-warnings tools/frame-catcher/makeTrace.mjs OUT.json --seed N [--scene on|off]
 //        [--policy full|winning|winning-swap|vanilla|coverage-fight] [--battles B] [--lobby-tail N] [--max-frames N] [--game GAME_WORKSPACE]
 //        [--l-for-a P] [--dpad-hold-move-menu P] [--mutate-seed N]   (fcs14: L for A presses / long D-pad holds in the move menu, probability P per press)
+//        [--dpad-hold-draft P] [--dpad-hold-swap P] [--l-with-dpad P]   (fcs15: D-pad holds of 30..120 frames on the rental screen / the swap lists;
+//        L kept down from an A press into such a hold, so the repeat must break)
 //        [--level 50|open] [--start-streak N] [--lobby-levels open,50,...] [--symbols 1|2] [--start after-save] [--gameplay-seed N]
 //
 // Stops after B battles have ended (default 2), at the end of the challenge, or at --max-frames (default 60000). With --lobby-tail N,
@@ -47,7 +49,11 @@ const frontier = symbols ? { symbols, heardBrainSpeech: { silver: symbols >= 1, 
 // fcs14: --l-for-a P replaces an A press by L with probability P (btn1's L = A mode); --dpad-hold-move-menu P holds a D-pad direction for 30..90
 // frames in the battle move menu with probability P per D-pad press (> 59 backs out like B). Both default 0: the output is byte-identical.
 const lForA = Number(opt("--l-for-a", "0")), dpadHold = Number(opt("--dpad-hold-move-menu", "0"));
-for (const [n, v] of [["--l-for-a", lForA], ["--dpad-hold-move-menu", dpadHold]]) if (!(v >= 0 && v <= 1)) throw new Error(`makeTrace: bad ${n} ${v} (want 0..1)`);
+// fcs15: --dpad-hold-draft P / --dpad-hold-swap P hold the pressed direction 30..120 frames on the rental screen's cursor / the swap lists (the
+// player's own and the trainer's) with probability P per fresh D-pad press; --l-with-dpad P makes an A press an L press with probability P and keeps L
+// down into the next such hold (a held L breaks the repeat, btn1). All default 0: the output is byte-identical.
+const holdDraft = Number(opt("--dpad-hold-draft", "0")), holdSwap = Number(opt("--dpad-hold-swap", "0")), lWithDpad = Number(opt("--l-with-dpad", "0"));
+for (const [n, v] of [["--l-for-a", lForA], ["--dpad-hold-move-menu", dpadHold], ["--dpad-hold-draft", holdDraft], ["--dpad-hold-swap", holdSwap], ["--l-with-dpad", lWithDpad]]) if (!(v >= 0 && v <= 1)) throw new Error(`makeTrace: bad ${n} ${v} (want 0..1)`);
 const mutateSeed = Number(opt("--mutate-seed", String(seed)));
 
 const { FactorySession } = await import(`${GAME}/src/factorySession.ts`);
@@ -64,7 +70,7 @@ async function play(seed) {
   const session = new FactorySession({ ...challenge, challengeRequest: "hold" });
   const player = new RandomPlayer(new Rng(seed), new ActionLog(false), policy);
   if (lobbyLevels) player.lobbyLevels = lobbyLevels;
-  const mutator = lForA > 0 || dpadHold > 0 ? new PressMutator({ lForA, dpadHold, seed: mix(mutateSeed * 2 + 3) }) : null;
+  const mutator = lForA > 0 || dpadHold > 0 || holdDraft > 0 || holdSwap > 0 || lWithDpad > 0 ? new PressMutator({ lForA, dpadHold, holdDraft, holdSwap, lWithDpad, seed: mix(mutateSeed * 2 + 3) }) : null;
   const segments = [];
   const lines = [];
   let prevRes = null, prevKey = null, battlesEnded = 0, wasPostwin = false, stop = "max-frames";
@@ -131,6 +137,6 @@ if (args.includes("--scan-only")) {
   process.exit(0);
 }
 const { challenge, session, segments, lines, stop, battlesEnded, round, lobbyAt, mutations } = await play(seed);
-fs.writeFileSync(out, JSON.stringify({ challenge, maker: { seed, scene, policy, battlesWanted, stop, frames: session.frame, battlesEnded, rounds: round, lobbyAt, ...(mutations ? { lForA, dpadHold, mutations } : {}) }, segments }));
+fs.writeFileSync(out, JSON.stringify({ challenge, maker: { seed, scene, policy, battlesWanted, stop, frames: session.frame, battlesEnded, rounds: round, lobbyAt, ...(mutations ? { lForA, dpadHold, ...(holdDraft || holdSwap || lWithDpad ? { holdDraft, holdSwap, lWithDpad } : {}), mutations } : {}) }, segments }));
 fs.writeFileSync(out.replace(/\.json$/, "") + ".lines.txt", lines.join("\n") + "\n");
-console.log(`makeTrace: seed ${seed} ${scene} ${policy}: ${session.frame} frames, ${battlesEnded} battles ended, round ${round}, stop ${stop}${mutations ? `, L presses ${mutations.lPresses}/${mutations.aPresses} A, move-menu holds ${mutations.holds.length} (> 59: ${mutations.holds.filter((h) => h.crossed).length}, <= 59: ${mutations.holds.filter((h) => !h.crossed).length})` : ""}`);
+console.log(`makeTrace: seed ${seed} ${scene} ${policy}: ${session.frame} frames, ${battlesEnded} battles ended, round ${round}, stop ${stop}${mutations ? `, L presses ${mutations.lPresses}/${mutations.aPresses} A, move-menu holds ${mutations.holds.length} (> 59: ${mutations.holds.filter((h) => h.crossed).length}, <= 59: ${mutations.holds.filter((h) => !h.crossed).length})${holdDraft || holdSwap || lWithDpad ? `, list holds draft ${mutations.listHolds.filter((h) => h.list === "draft.cursor").length} swap ${mutations.listHolds.filter((h) => h.list === "swap.pick").length} (with L ${mutations.listHolds.filter((h) => h.withL).length}), lag frames in holds ${mutations.listHolds.reduce((a, h) => a + h.lagFrames, 0)}, L carries ${mutations.carries.started} (held ${mutations.carries.held}, dropped ${mutations.carries.dropped})` : ""}` : ""}`);

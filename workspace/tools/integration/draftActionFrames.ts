@@ -30,8 +30,10 @@ function lcgDraws(a: number, b: number, limit = 20000): number | null {
 const balls = (s: EngineState): [number, number][] => s.draftScreen.ballAnims.flatMap((b, i) => (b !== null && b !== undefined ? [[i, ballAnimTile(b)] as [number, number]] : []));
 
 /** `rom`: the ROM record's `rentalMons`, `rngStart` and `presses` ([advance, key, ready advance], advances counted from the ROM's start). */
-export function measureEngineDraftAction(option: DraftActionOption, rom: { rentalMons?: readonly number[]; rngStart?: number; presses: readonly (readonly [number, string, number])[]; keyRows?: readonly { skipped?: string }[] }): EngineDraftAction {
+export function measureEngineDraftAction(option: DraftActionOption, rom: { rentalMons?: readonly number[]; rngStart?: number; presses: readonly (readonly [number, string, number])[]; keyRows?: readonly { skipped?: string }[] }, onFrame?: (t: number, st: EngineState) => void): EngineDraftAction {
   let cur = createInitialState();
+  // bal1: the ROM views are round >= 2 drafts
+  cur = { ...cur, draftScreen: { ...cur.draftScreen, chainedDraft: true } };
   if (rom.rentalMons !== undefined && rom.rentalMons.length >= 6) {
     // the same-species check (isSelectSpeciesValid) reads `rentals`, which the screen's own text does not (`slots`)
     const entries = (frontierMons as unknown as { entries: { species: string }[] }).entries;
@@ -39,8 +41,8 @@ export function measureEngineDraftAction(option: DraftActionOption, rom: { renta
   }
   for (let n = 0; n < 600 && !accepts(cur, "RIGHT"); n += 1) cur = press(cur);
   if (rom.rngStart !== undefined) cur = { ...cur, rngValue: rom.rngStart >>> 0 };
-  const bandBefore: boolean[] = [];
-  const onBand = (st: EngineState) => { const sl = st.draftScreen.slots[st.draftScreen.cursorPos]; const w = sl === undefined ? 0 : cursorMoveWidth(sl.species, sl.category); return st.draftScreen.mode === "cursor" && w >= CURSOR_MOVE_PHASE_MIN_WIDTH && w <= CURSOR_MOVE_PHASE_MAX_WIDTH; };
+  const bandBefore: (number | null)[] = [];
+  const onBand = (st: EngineState) => { const sl = st.draftScreen.slots[st.draftScreen.cursorPos]; const w = sl === undefined ? 0 : cursorMoveWidth(sl.species, sl.category); return st.draftScreen.mode === "cursor" && w >= CURSOR_MOVE_PHASE_MIN_WIDTH && w <= CURSOR_MOVE_PHASE_MAX_WIDTH ? w : null; };
   const ready: [string, number][] = [], sent: [string, number][] = [], ballTrace: [number, [number, number][]][] = [];
   const keyRows: NonNullable<EngineDraftAction["keyRows"]> = [];
   let t = 0, tail: EngineDraftAction | null = null, refusedIdx: number | null = null, refusalDelay: number | null = null, lastSent = 0;
@@ -55,6 +57,7 @@ export function measureEngineDraftAction(option: DraftActionOption, rom: { renta
       if (readyAt === null && accepts(cur, probe(key, noop, cur))) readyAt = t;
       if (t >= idx && readyAt !== null) break;
       ballTrace.push([t, balls(cur)]);
+      onFrame?.(t, cur);
       cur = press(cur);
     }
     if (readyAt === null) throw new Error(`the engine's draft screen never took ${key} (ROM advance ${idx})`);
@@ -64,13 +67,15 @@ export function measureEngineDraftAction(option: DraftActionOption, rom: { renta
     lastSent = t;
     const rng0 = cur.rngValue, reacted = noop && reacts(cur, b);
     ballTrace.push([t, balls(cur)]);
+    onFrame?.(t, cur);
     cur = press(cur, b);
     t += 1;
     const finalDecline = (option.variant === "decline" || option.variant === "refuse") && k === lastIdx;
     if (noop || finalDecline) {
       // advances from this press (itself the first) to the first that takes a cursor key
       let c = cur, n = 1;
-      for (; n < 600 && !accepts(c, "RIGHT"); n += 1) c = press(c);
+      for (; n < 600 && !accepts(c, "RIGHT"); n += 1) { if (k === lastIdx) onFrame?.(t + n - 1, c); c = press(c); }
+      if (k === lastIdx && onFrame) for (let m = 0, d = c; m < 12; m += 1, d = press(d)) onFrame(t + n - 1 + m, d);
       if (finalDecline) tail = { ready, sent, bandBefore, ballTrace, ...(option.variant === "refuse" ? { refusedIdx, refusalDelay } : {}), nextInput: n, draws: lcgDraws(rng0, c.rngValue), selected: [...c.draftScreen.selectedIds], cursor: c.draftScreen.cursorPos, balls: balls(c) };
       else keyRows.push({ key, idx: t - 1, nextInput: n, draws: lcgDraws(rng0, c.rngValue), cursor: c.draftScreen.cursorPos, selected: [...c.draftScreen.selectedIds], reacted });
       if (k === lastIdx && !finalDecline) tail = { ready, sent, bandBefore, ballTrace, keyRows, selected: [...c.draftScreen.selectedIds], cursor: c.draftScreen.cursorPos, balls: balls(c) };
