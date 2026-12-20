@@ -297,3 +297,58 @@ PAPERCUT: `scanLines.mjs` in the repo lacks the solar / hide / ... scan columns 
 - `.integration/evidence/fcs13/`: `traces/` (14 traces, json + lines.txt + mk.log), `traces-long/` (the unused first 7-battle versions), `catcher/` (per trace report.md, gameplay.json, findings.json, states.json, states.texts.json, timelines, images; `summary.md`, `verdicts.txt`; KEEP=0, frame stores deleted), `scan/` (12 scan ranges), `game/` (the 5455f21cf export with the scratch `FCS13_DRAFT` patch and fcs12's scan columns), `run1.log`, helpers (`mk.sh`, `list.txt`, `table13b.py`, `stats13c.py`, `solar2.py`, `top.py`, `rank13.py`); not committed.
 - Tested code: commit 5455f21cf, tree 2d8e5e83a672e4847d81a89643a589123d37b3b9 (the doc commit changes only this file).
 - Step time: about 22:11-23:25 UTC (fcs13), inside the 130-minute cap.
+
+## fcs14: L = A and the move-menu D-pad hold in whole games
+
+Gameplay check of master after btn1 (L acts as A new and held, held L breaks D-pad repeat, a D-pad held > 59 ticks in the move menu acts as B; `docs/btn1-l-equals-a.md`), which btn1 only proved on short ROM windows. Tools and this section only, no `src/` change.
+
+**Engine under test:** `git archive` of master HEAD 433b778fb8 (`.integration/evidence/fcs14/game`, GAME=).
+
+**Trace options** (`tools/frame-catcher/makeTrace.mjs`, `PressMutator` in `traceFilters.mjs`; the mutator has its own mulberry32 stream, seeded by `--mutate-seed`, default 1, so the player's and the maker's RNG streams are untouched):
+- `--l-for-a P`: on each A press (rising edge) with probability P, the whole press (every frame it is held) is L instead of A. All screens: draft, swap, battle menus, text advance.
+- `--dpad-hold-move-menu P`: on each fresh D-pad press in the move menu (`battle.fight`, lifecycle phase `fight-menu`) with probability P, the direction is held 30..90 frames (uniform), then 2 forced idle frames. A hold that reaches 60 ticks closes the menu like B in the engine (the hold is cut when the menu closes); one of 30..59 does not. The engine drives the trace, so every press stays legal.
+- Off (both 0, the default): output byte-identical to before (checked against the old maker on the same seeds, and pinned by `tests/frameCatcherFcs14.test.ts`, `tools/test/vt.sh` green: 8 tests, among them the `--l-for-a 1` run and the python `HeldDpadTest`).
+- ROM driver (`plan.py`): it could only tap. A single D-pad run of more than 8 frames in the move menu is now a hold effect (`frames`, up to 150) that the driver holds for the engine's number of frames; a following menu-leave of the same hold is merged into it (`then`). New driver notes `hold-did-not-leave` (the ROM stayed in the menu after a hold that closed it in the engine) and `hold-no-effect`. L presses were already taps of the right key.
+- The first muton batch showed a trace artifact, not a game difference: a mutator hold (LEFT 56 frames) ended and the player's UP followed with no idle frame; the engine's `dpadHoldFrames` kept counting (a change of direction without a release keeps the count, as in the ROM) and closed the menu, while the ROM driver always inserts a release frame between presses and reset the ROM counter. Fixed in the maker (2 forced idle frames after a hold, `RELEASE_FRAMES`) and the 6 ON traces were regenerated (old ones in `prefix/`; the two that were rerun, 29102 and 29103, were identical too).
+
+**Traces** (all `--battles 4 --max-frames 70000`, JOBS=2, `nice -n 10`, KEEP=0). Mutation off = `*-mutoff` (6), mutation on = `*-muton` (6, `--l-for-a 0.25 --dpad-hold-move-menu 0.8`), and 3 extra heavier traces. Seed, scene, policy, start streak:
+- 29101 off full s0; 29102 off winning-swap s0; 29103 off winning-swap s14; 29104 on winning-swap s14; 29105 on full s21; 29106 on winning-swap s21 (4 of the 6 at start streak 14 or 21: 29103, 29104, 29105, 29106).
+- Extra: 29201 off coverage-fight s0 (`--l-for-a 0.5 --dpad-hold-move-menu 1.0`), 29202 on coverage-fight s14 (same), 29203 off winning-swap s21 (`--l-for-a 1.0 --dpad-hold-move-menu 0.8`: every A is L).
+
+**Press counts and verdicts** (L presses / A presses = how many A presses became L; holds = move-menu D-pad holds made; "ROM" = how many of them the ROM got to see as the same hold, counted from the ROM's own key log):
+
+| trace | L / A presses | holds (> 59 / <= 59) | ROM holds (> 59) | gameplay | menus compared (RNG-set) | anchors |
+|---|---|---|---|---|---|---|
+| 29101 mutoff | 0 | 0 | | identical | 48 / 48 (44) | |
+| 29101 muton | 505 / 1998 | 90 (45 / 45) | 90 (45) | identical | 115 / 115 (104) | 332 / 332 |
+| 29102 mutoff | 0 | 0 | | identical | 102 / 102 (94) | |
+| 29102 muton | 892 / 3467 | 2 (1 / 1) | 2 (1) | identical | 114 / 114 (105) | 243 / 243 |
+| 29103 mutoff | 0 | 0 | | identical | 44 / 44 (42) | |
+| 29103 muton | 419 / 1628 | 6 (1 / 5) | 6 (1) | identical | 58 / 58 (52) | 130 / 130 |
+| 29104 mutoff | 0 | 0 | | identical | 53 / 53 (50) | |
+| 29104 muton | 659 / 2521 | 3 (1 / 2) | 3 (1) | identical | 54 / 54 (51) | 128 / 128 |
+| 29105 mutoff | 0 | 0 | | identical | 57 / 57 (55) | |
+| 29105 muton | 219 / 852 | 30 (16 / 14) | 30 (16) | identical | 46 / 46 (45) | 132 / 132 |
+| 29106 mutoff | 0 | 0 | | identical | 90 / 90 (85) | |
+| 29106 muton | 758 / 3036 | 2 (0 / 2) | 2 (0) | identical | 53 / 53 (48) | 139 / 139 |
+| 29201 coverage-fight | 374 / 794 | 624 (323 / 301) | 624 (323) | identical | 556 / 556 (555) | 998 / 998 |
+| 29202 coverage-fight | 438 / 860 | 602 (308 / 294) | 602 (308) | identical | 554 / 554 (551) | 974 / 974 |
+| 29203 L for every A | 2276 / 2276 | 1 (0 / 1) | 1 (0) | identical | 59 / 59 (44) | 136 / 136 |
+
+Totals over the 9 ON traces: 6,540 L presses of 17,432 A presses, 1,360 move-menu holds (695 > 59 that closed the menu, 665 <= 59 that did not; the ROM matched 1,360 / 1,360), 1,609 menus compared, 0 gameplay differences, 0 desyncs, 0 driver stops. The 6 OFF traces: 394 menus, identical. The ROM's own L / A key-run counts are a little higher than the engine's (e.g. 527 vs 505 in 29101): the driver splits a press into a retried tap or a steering tap, which the engine side does not see; no run is missing on the ROM side.
+
+**Sound:** 1 distinct row in the 15 runs, `the ROM plays, ours does not: stop SE_EFFECTIVE` (29104, battle 1, ROM frame 12646, stretch 41 `battle.fight`). It is in the OFF and the ON trace of that seed alike, so it is not caused by L or a hold; it was not investigated further (a `stop`, not a sound start). 0 other sound differences. Picture differences: counts are in `verdicts.txt` (40 and 66 for the two coverage-fight traces); none of the images were opened, so no picture class is claimed. Driver notes: only `cursor-differs-before/after-press` x2 in 29101 muton and x1 in 29105 mutoff (an OFF trace with the same note: not caused by the mutation); no `hold-did-not-leave`, no `hold-no-effect`.
+
+**Findings**
+- **Gameplay: no difference.** 15 / 15 whole games identical at all 2,003 menus (834 in the 12 first-batch traces, 1,169 in the 3 heavy ones). The btn1 rules hold over whole synthetic games: L as A on draft, swap, battle menus and text advance (1 trace with every A as L), and the 59-tick close of the move menu is the same frame in the engine and the ROM for 695 holds (D-pad holds of 60..90 frames in the move menu), with the 665 holds of 30..59 not closing it in either game. Direction changes inside a hold are not generated (one direction per hold); the trace artifact above (a hold followed by a different direction with no idle frame) was a driver difference, not a game difference, and is now closed by the 2 idle frames.
+- **Not covered:** (1) held L with a D-pad in the same press (the brief's "held L breaks D-pad repeat" is the draft / swap list repeat: the maker holds no key in the lists, so that rule is exercised only by btn1's short ROM windows and by the engine tests; the move-menu holds are D-pad only); (2) a D-pad hold in menus other than the move menu is a tap in the ROM driver (`HOLD_KINDS`), and the maker generates none there; (3) the 3 heavy traces were played with `coverage-fight` (4 battles, 70,000 frames, no battle end) for hold coverage; `full` / `winning-swap` hold few (2..6 per trace at P 0.8) because those policies seldom move the cursor in the fight menu, the `full` ones 30 and 90.
+
+PAPERCUT: the ROM frame driver could only replay a press as a 4-frame tap (`TAP=3` really holds 4 frames), so a held key never reached the ROM and the btn1 hold rule could not be compared at all before fcs14's `plan.py` hold effects; a general "held key" effect for the list menus (draft, swap) is still missing.
+
+PAPERCUT: `count.py` (per-trace L runs, holds, notes) stays scratch under `.integration/evidence/fcs14/`; the catcher's `summary.md` shows no press counts.
+
+## Evidence (fcs14)
+
+- `.integration/evidence/fcs14/`: `game/` (the pinned export), `mk.sh`, `traces/` (12 traces), `traces2/` (3 heavy traces), `prefix/` (the first, superseded ON traces and their results), `catcher/` and `catcher2/` (per trace report.md, gameplay.json, findings.json, states.json; `summary.md`, `verdicts.txt`; KEEP=0, frame stores deleted), `count.py` / `count2.py`, `run1.log`, `run2.log`, `run3.log`.
+- Tested code: master 433b778fb8 (engine). Tools commits: see `git log` for `fcs14:`.
+- Step time: about 15:41-16:50 UTC (fcs14), inside the 140-minute cap.
