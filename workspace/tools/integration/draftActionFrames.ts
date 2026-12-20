@@ -39,8 +39,8 @@ export function measureEngineDraftAction(option: DraftActionOption, rom: { renta
   }
   for (let n = 0; n < 600 && !accepts(cur, "RIGHT"); n += 1) cur = press(cur);
   if (rom.rngStart !== undefined) cur = { ...cur, rngValue: rom.rngStart >>> 0 };
-  const bandBefore: boolean[] = [];
-  const onBand = (st: EngineState) => { const sl = st.draftScreen.slots[st.draftScreen.cursorPos]; const w = sl === undefined ? 0 : cursorMoveWidth(sl.species, sl.category); return st.draftScreen.mode === "cursor" && w >= CURSOR_MOVE_PHASE_MIN_WIDTH && w <= CURSOR_MOVE_PHASE_MAX_WIDTH; };
+  const bandBefore: (number | null)[] = [];
+  const onBand = (st: EngineState) => { const sl = st.draftScreen.slots[st.draftScreen.cursorPos]; const w = sl === undefined ? 0 : cursorMoveWidth(sl.species, sl.category); return st.draftScreen.mode === "cursor" && w >= CURSOR_MOVE_PHASE_MIN_WIDTH && w <= CURSOR_MOVE_PHASE_MAX_WIDTH ? w : null; };
   const ready: [string, number][] = [], sent: [string, number][] = [], ballTrace: [number, [number, number][]][] = [];
   const keyRows: NonNullable<EngineDraftAction["keyRows"]> = [];
   let t = 0, tail: EngineDraftAction | null = null, refusedIdx: number | null = null, refusalDelay: number | null = null, lastSent = 0;

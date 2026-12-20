@@ -46,8 +46,8 @@ export type EngineDraftAction = {
   /** rpa10 (refuse): the first advance the engine's refusal takes input (mode "invalid" and A accepted; the ROM's STATE_CHOOSE_MONS_INVALID read), and the advances from the RENT press to it */
   refusedIdx?: number | null;
   refusalDelay?: number | null;
-  /** rpa10b (refuse): per press, whether the engine's cursor sat on a slot whose name + category width is in the rpa1 phase band (66..84 px) when the press was sent */
-  bandBefore?: boolean[];
+  /** rpa10b (refuse): per press, the name + category width (px) of the slot the engine's cursor sat on when the press was sent if it is in the rpa1 phase band (66..84 px), else null */
+  bandBefore?: (number | null)[];
   keyRows?: { key: string; idx: number; nextInput: number; draws: number | null; cursor: number; selected: number[]; reacted: boolean }[];
   selected: number[];
   cursor: number;
@@ -69,10 +69,13 @@ export const romBallTiles = (balls: unknown): [number, number][] | null => Array
  * Class `rom-cpu-lag-frame-refuse` (rpa10b), the exact shapes the 8 views and the sweep showed, nothing else:
  *  - the refusal message comes the engine's advance or one earlier (the ROM's refusal pass fits its frame or overruns it, by the mixer's phase), the refused advance moves with it;
  *  - the dismiss A, the last press, is ready that same one advance earlier, and no other advance moves;
- *  - a RIGHT is ready one advance after the engine's when the cursor sat on a phase-band slot (66..84 px) at the press before;
+ *  - a RIGHT is ready one advance after the engine's when the cursor sat on a phase-band slot (66..84 px) the engine does not price as a lag (< 79 px), and one before it when it does (>= 79 px);
  *  - the balls may trail the ROM by up to 3 advances (not 2) once the schedule has a band landing;
  *  - every other row (sent, the next input, draws, picks, cursor, the final balls) is the engine's exactly.
  */
+/** factoryDraftScreen.ts CURSOR_MOVE_LAG_MIN_WIDTH: the width from which the engine prices a landing as a lag frame */
+const PHASE_LAG_MIN_WIDTH = 79;
+
 function refuseSlipOk(rows: Record<string, any>, romPresses: [number, string, number][], engine: EngineDraftAction, lag: { match: boolean } | null): boolean {
   const delayDiff = typeof rows.refusalDelay?.rom === "number" && typeof rows.refusalDelay?.engine === "number" ? rows.refusalDelay.rom - rows.refusalDelay.engine : null;
   const idxDiff = typeof rows.refusedIdx?.rom === "number" && typeof rows.refusedIdx?.engine === "number" ? rows.refusedIdx.rom - rows.refusedIdx.engine : null;
@@ -81,7 +84,7 @@ function refuseSlipOk(rows: Record<string, any>, romPresses: [number, string, nu
   if (eng.length !== rom.length) return false;
   const readyOk = eng.every(([key, at], k) => {
     const d = rom[k]![1] - at;
-    return rom[k]![0] === key && (k === eng.length - 1 ? d === delayDiff : d === 0 || (key === "RIGHT" && d === 1 && band[k] === true));
+    return rom[k]![0] === key && (k === eng.length - 1 ? d === delayDiff : d === 0 || (key === "RIGHT" && band[k] != null && (d === 1 ? band[k]! < PHASE_LAG_MIN_WIDTH : d === -1 && band[k]! >= PHASE_LAG_MIN_WIDTH)));
   });
   if (!readyOk || lag === null || !lag.match) return false;
   return Object.entries(rows).every(([k, x]) => x.match || ["ready", "refusedIdx", "refusalDelay", "balls", "ballTrace"].includes(k)) && (rows.balls?.match === true);
@@ -123,7 +126,7 @@ export function draftActionCompare(option: DraftActionOption, rom: any, engine: 
         if (r.length !== bs.length || r.some((x, k) => x[0] !== bs[k]![0])) return true;
         return bs.some(([slot, tile], k) => !Array.from({ length: window + 1 }, (_, d) => i - d).some((j) => (romAt.get(j)?.[k]?.[1] ?? tile) === tile) || romAt.get(i)![k]![0] !== slot);
       });
-      const lagged = lagWithin(2), wide = option.variant === "refuse" && (engine.bandBefore ?? []).some(Boolean) ? lagWithin(3) : lagged;
+      const lagged = lagWithin(2), wide = option.variant === "refuse" && (engine.bandBefore ?? []).some((w) => w !== null) ? lagWithin(3) : lagged;
       const shape = (x: typeof lagged) => ({ engine: x ? [x[0], x[1]] : null, rom: x ? [x[0], romAt.get(x[0])] : null, match: x === undefined });
       rows.ballTrace = { engine: strict ? [strict[0], strict[1]] : null, rom: strict ? [strict[0], romAt.get(strict[0])] : null, match: strict === undefined };
       lag = shape(lagged);
