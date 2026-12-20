@@ -45,7 +45,7 @@ describe("rpa10b the refuse view's CPU lag class (rom-cpu-lag-frame-refuse)", ()
   const opt: DraftRefuseOption = { round: 2, variant: "refuse", slot: null, stage: true };
   const ready: [string, number][] = [["A", 0], ["RIGHT", 10], ["RIGHT", 18], ["A", 30], ["A", 42]];
   const sent: [string, number][] = [["A", 0], ["RIGHT", 10], ["RIGHT", 20], ["A", 30], ["A", 42]];
-  const eng: EngineDraftAction = { ready, sent, bandBefore: [false, false, true, false, false], refusedIdx: 42, refusalDelay: 12, nextInput: 20, draws: 20, selected: [1, 0, 0, 0, 0, 0], cursor: 1, balls: [[0, 0]], ballTrace: [[28, [[0, 0]]], [29, [[0, 16]]], [30, [[0, 16]]], [31, [[0, 16]]], [32, [[0, 0]]], [33, [[0, 0]]], [34, [[0, 0]]]] };
+  const eng: EngineDraftAction = { ready, sent, bandBefore: [null, null, 78, null, null], refusedIdx: 42, refusalDelay: 12, nextInput: 20, draws: 20, selected: [1, 0, 0, 0, 0, 0], cursor: 1, balls: [[0, 0]], ballTrace: [[28, [[0, 0]]], [29, [[0, 16]]], [30, [[0, 16]]], [31, [[0, 16]]], [32, [[0, 0]]], [33, [[0, 0]]], [34, [[0, 0]]]] };
   const rom = { done: true, variant: "refuse", presses: [[0, "A", 0], [10, "RIGHT", 10], [20, "RIGHT", 18], [30, "A", 30], [42, "A", 42]], refusePressIdx: 30, refusedIdx: 42, refusedState: 11, nextInput: 20, draws: 20, selected: [1, 0, 0, 0, 0, 0], cursor: 1, balls: [[0, 0, 0]], ballTrace: eng.ballTrace };
   const one = { ...rom, refusedIdx: 41, presses: rom.presses.map((p, k) => (k === 4 ? [41, "A", 41] : p)) };
   it("the baseline is a plain match; the refusal one advance earlier with its dismiss A one earlier is the class", () => {
@@ -62,23 +62,34 @@ describe("rpa10b the refuse view's CPU lag class (rom-cpu-lag-frame-refuse)", ()
     expect(draftMenuCompare(opt, { ...rom, refusedIdx: 43, presses: rom.presses.map((p, k) => (k === 4 ? [43, "A", 43] : p)) }, eng)).toMatchObject({ matchExceptKnown: false });
     expect(draftMenuCompare(opt, { ...one, presses: one.presses.map((p, k) => (k === 1 ? [10, "RIGHT", 9] : p)) }, e1)).toMatchObject({ matchExceptKnown: false });
   });
-  it("a RIGHT ready one advance late is the class only after a phase-band landing", () => {
+  it("a RIGHT ready one advance late (below 79 px) or early (79 px and more) is the class only on a phase-band landing", () => {
     const late = { ...rom, presses: rom.presses.map((p, k) => (k === 2 ? [20, "RIGHT", 19] : p)) };
     expect(draftMenuCompare(opt, late, eng)).toMatchObject({ knownDifference: REFUSE_LAG_CLASS, matchExceptKnown: true });
-    expect(draftMenuCompare(opt, late, { ...eng, bandBefore: [false, false, false, false, false] })).toMatchObject({ knownDifference: null, matchExceptKnown: false });
+    expect(draftMenuCompare(opt, late, { ...eng, bandBefore: [null, null, null, null, null] })).toMatchObject({ knownDifference: null, matchExceptKnown: false });
     expect(draftMenuCompare(opt, { ...rom, presses: rom.presses.map((p, k) => (k === 2 ? [20, "RIGHT", 20] : p)) }, eng)).toMatchObject({ matchExceptKnown: false });
+    const lateA = { ...rom, presses: rom.presses.map((p, k) => (k === 3 ? [30, "A", 31] : p)) };
+    expect(draftMenuCompare(opt, lateA, { ...eng, bandBefore: [null, null, null, 78, null] })).toMatchObject({ knownDifference: REFUSE_LAG_CLASS, matchExceptKnown: true });
+    expect(draftMenuCompare(opt, lateA, eng)).toMatchObject({ matchExceptKnown: false });
+    const early = { ...rom, presses: rom.presses.map((p, k) => (k === 2 ? [20, "RIGHT", 17] : p)) };
+    expect(draftMenuCompare(opt, early, { ...eng, bandBefore: [null, null, 84, null, null], ready: ready.map((r, k) => (k === 2 ? ["RIGHT", 18] : r)) as [string, number][] })).toMatchObject({ knownDifference: REFUSE_LAG_CLASS, matchExceptKnown: true });
+    expect(draftMenuCompare(opt, early, { ...eng, ready: ready.map((r, k) => (k === 2 ? ["RIGHT", 18] : r)) as [string, number][] })).toMatchObject({ matchExceptKnown: false });
+    expect(draftMenuCompare(opt, late, { ...eng, bandBefore: [null, null, 84, null, null] })).toMatchObject({ matchExceptKnown: false });
     expect(draftMenuCompare(opt, { ...rom, presses: rom.presses.map((p, k) => (k === 2 ? [20, "RIGHT", 17] : p)) }, eng)).toMatchObject({ matchExceptKnown: false });
   });
-  it("the balls may trail the ROM by 3 advances (not 2) only once the schedule has a band landing", () => {
+  it("the balls may trail the ROM by 3 advances (not 2) in the refuse option, never by 4", () => {
     const tiles = (xs: number[]): [number, [number, number][]][] => xs.map((t, k) => [28 + k, [[0, t]]]);
-    const romRolls = { ...rom, ballTrace: tiles([0, 0, 0, 16, 16, 16, 16, 0, 0, 0]) };
-    const trail3 = { ...eng, ballTrace: tiles([0, 0, 0, 0, 0, 0, 16, 16, 16, 16]) };
+    const romRolls = { ...rom, ballTrace: tiles([0, 0, 0, 16, 16, 16, 16, 0, 0, 0, 0, 0]) };
+    const trail3 = { ...eng, ballTrace: tiles([0, 0, 0, 0, 0, 0, 16, 16, 16, 16, 0, 0]) };
     expect(draftMenuCompare(opt, romRolls, trail3)).toMatchObject({ knownDifference: REFUSE_LAG_CLASS, matchExceptKnown: true });
-    expect(draftMenuCompare(opt, romRolls, { ...trail3, bandBefore: [false, false, false, false, false] })).toMatchObject({ knownDifference: null, matchExceptKnown: false });
-    const trail4 = { ...eng, ballTrace: tiles([0, 0, 0, 0, 0, 0, 0, 16, 16, 16]) };
+    const lead1 = { ...eng, ballTrace: tiles([0, 0, 0, 16, 16, 16, 16, 0, 0, 0, 0, 0].map((_t, k, a) => a[k + 1] ?? 0)) };
+    expect(draftMenuCompare(opt, romRolls, lead1)).toMatchObject({ knownDifference: REFUSE_LAG_CLASS, matchExceptKnown: true });
+    const romLate = { ...rom, ballTrace: tiles([0, 0, 0, 0, 0, 0, 16, 16, 16, 16, 0, 0, 0, 0]) };
+    expect(draftMenuCompare(opt, romLate, { ...eng, ballTrace: tiles([0, 0, 0, 0, 0, 16, 16, 16, 16, 0, 0, 0, 0, 0]) })).toMatchObject({ knownDifference: REFUSE_LAG_CLASS });
+    expect(draftMenuCompare(opt, romLate, { ...eng, ballTrace: tiles([0, 0, 0, 0, 16, 16, 16, 16, 0, 0, 0, 0, 0, 0]) })).toMatchObject({ matchExceptKnown: false });
+    const trail4 = { ...eng, ballTrace: tiles([0, 0, 0, 0, 0, 0, 0, 16, 16, 16, 16, 0]) };
     expect(draftMenuCompare(opt, romRolls, trail4)).toMatchObject({ knownDifference: null, matchExceptKnown: false });
     const trail2 = { ...eng, ballTrace: tiles([0, 0, 0, 0, 0, 16, 16, 16, 16, 0]) };
-    expect(draftMenuCompare(opt, romRolls, { ...trail2, bandBefore: [false, false, false, false, false] })).toMatchObject({ knownDifference: "ball-display-lag", matchExceptKnown: true });
+    expect(draftMenuCompare(opt, romRolls, { ...trail2, bandBefore: [null, null, null, null, null] })).toMatchObject({ knownDifference: "ball-display-lag", matchExceptKnown: true });
   });
   it("only the refuse option has the class", () => {
     expect(draftMenuCompare({ round: 2, variant: "decline", via: "A" }, { ...rom, variant: "decline" }, { ...eng, refusedIdx: undefined }).knownDifference).not.toBe(REFUSE_LAG_CLASS);

@@ -352,3 +352,57 @@ PAPERCUT: `count.py` (per-trace L runs, holds, notes) stays scratch under `.inte
 - `.integration/evidence/fcs14/`: `game/` (the pinned export), `mk.sh`, `traces/` (12 traces), `traces2/` (3 heavy traces), `prefix/` (the first, superseded ON traces and their results), `catcher/` and `catcher2/` (per trace report.md, gameplay.json, findings.json, states.json; `summary.md`, `verdicts.txt`; KEEP=0, frame stores deleted), `count.py` / `count2.py`, `run1.log`, `run2.log`, `run3.log`.
 - Tested code: master 433b778fb8 (engine). Tools commits: see `git log` for `fcs14:`.
 - Step time: about 15:41-16:45 UTC (fcs14), inside the 140-minute cap.
+
+## fcs15: held D-pad and L on the draft and swap lists in whole games
+
+Gameplay check of master after rpa1 / rpa1b / rpa4b / rpa7 (a held LEFT/RIGHT on a list repeats at 40 frames then every 5; a costly landing, name + category >= 79 px, loses the next frame's key read) and btn1 (a held L adds A, and a held L or L + D-pad never repeats). Those rules were proven on short ROM windows only; fcs14 held keys in the move menu only. Tools and this section only, no `src/` change.
+
+**Engine under test:** `git archive` of master a46cb745555236ac836f4d327b0628b7b06bcb75 (`.integration/evidence/fcs15/game`, GAME=).
+
+**Trace options** (`makeTrace.mjs`, `PressMutator` in `traceFilters.mjs`; own mulberry32 stream, which is drawn from only for the options that are on):
+- `--dpad-hold-draft P` / `--dpad-hold-swap P`: with probability P per fresh D-pad press on the draft rental list (`draft.cursor`) / the swap lists (`swap.pick`: the player's own and the trainer's picker) the direction is held 30..120 frames, cut when the screen closes, then 2 idle frames (fcs14's `RELEASE_FRAMES`, kept).
+- `--l-with-dpad P`: with probability P per A press on a menu that can lead back to a list (`draft.menu`, `swap.menu`, `swap.yesno`) the press is made on L and L is then kept down (the carry) until the player's next D-pad press on a list, which is held with L (so the hold is L + D-pad, which must not repeat). The player's next A press or 90 frames end an unused carry. A new L would be an A press that selects at once, hence the carry instead of a fresh L.
+- No list hold in the first 60 frames of a trace: the ROM's first draft screen is still fading in and drops the first step (a staging artifact, not a rule).
+- Off (all 0 / absent): output byte-identical (JSON and `.lines.txt`; `tests/frameCatcherFcs15.test.ts`, 11 tests, with the python `HeldListTest`, 7 tests). The JSON gets `holdDraft` / `holdSwap` / `lWithDpad` and `mutations.listHolds` / `carries` only when on.
+- ROM driver (`plan.py`, `romRun.py`): a D-pad run of more than 8 frames on `draft.cursor` / `swap.pick` is a hold effect with the engine's cursor steps (`steps`: frames from press, picker signature), `lCarry` (L down before the press and through it) and `stickyL` (L kept down afterwards). The driver holds the keys for the engine's frames, reads the ROM's cursor signature each frame, and records every hold in the timeline (`holds`: engine vs ROM steps, `same`, `lOnRom`). New notes `hold-steps-differ`, `hold-l-carry-missing`. Steps compare the signature sequence and the gaps between steps; the ROM's gaps are the engine's +1 at the first step (a constant offset, ignored).
+- Driver faults found by the first traces and fixed (not game differences): a hold of exactly one lap of the list (6 steps on the 6-slot draft list, 4 on the 4-slot swap list) came back to its start, looked like "no effect" and was held a second time (29304, 29305, 29308); a carried L stayed down through the next L press and its retry, so the ROM saw no key edge (`press-without-effect`, then `stuck-at-menu`, 29309). The driver now counts a hold that moved as moved, and lets go of a carried L before an A / L press. Pinned by two new `HeldListTest` tests (both fail without the fix). Four traces were re-run after the fix (`run-prefix/` holds the superseded results).
+
+**Traces** (`--battles 3 --max-frames 60000 --dpad-hold-draft 0.9 --dpad-hold-swap 0.9 --l-with-dpad 0.9`, JOBS=2, `nice -n 10`, KEEP=0). Seed, scene, policy, start streak:
+29301 off winning-swap s0; 29302 on winning-swap s0; 29303 off full s0; 29304 on full s0; 29305 off winning-swap s14; 29306 on full s14; 29307 off full s21; 29308 on winning-swap s21; 29309 off winning-swap s0; 29310 on full s0 (4 at start streak 14 or 21: 29305, 29306, 29307, 29308).
+
+**Hold counts and verdicts.** Maker: draft / swap / with L = holds made (L + D-pad in the last column); lag = frames of those holds the engine spent in `keyReadLost` (costly landings inside holds). ROM = holds the driver replayed and tracked (draft / swap); same = of those, the ROM's cursor steps equalled the engine's.
+
+| trace | draft | swap | with L | lag frames | ROM tracked (d / s) | same | L held on ROM | gameplay | menus compared |
+|---|---|---|---|---|---|---|---|---|---|
+| ws-29301-off | 1 | 1 | 0 | 3 | 1 / 1 | 2 / 2 | 0 | identical | 51 |
+| ws-29302-on | 13 | 11 | 2 | 132 | 4 / 9 | 12 / 13 | 2 / 2 | identical | 78 |
+| full-29303-off | 4 | 0 | 2 | 8 | 3 / 0 | 3 / 3 | 2 / 2 | identical | 69 |
+| full-29304-on | 16 | 4 | 3 | 113 | 14 / 4 | 18 / 18 | 3 / 3 | identical | 96 |
+| ws-29305-off-s14 | 1 | 6 | 0 | 20 | 1 / 5 | 6 / 6 | 0 | identical | 41 |
+| full-29306-on-s14 | 3 | 0 | 1 | 11 | 2 / 0 | 1 / 2 | 0 | identical | 16 |
+| full-29307-off-s21 | 5 | 0 | 2 | 10 | 4 / 0 | 4 / 4 | 2 / 2 | identical | 30 |
+| ws-29308-on-s21 | 4 | 12 | 2 | 47 | 4 / 7 | 3 / 11 | 2 / 2 | **DIFFERENT** (26 of 47 menus) | 47 |
+| ws-29309-off | 10 | 0 | 1 | 21 | 9 / 0 | 8 / 9 | 1 / 1 | identical | 10 |
+| full-29310-on | 4 | 0 | 2 | 20 | 4 / 0 | 3 / 4 | 2 / 2 | identical | 32 |
+| total | 61 | 34 | 15 | 385 | 46 / 26 | 60 / 72 | 14 / 14 | 9 of 10 identical | 470 |
+
+(ws = winning-swap. "L held on ROM": in every held L + D-pad run the ROM's key log showed L down, and the held L never repeated on the ROM or the engine, one step per hold: the btn1 rule holds. "ROM tracked" is below "maker" in two places: in ws-29302-on a `draft.cursor` anchor was skipped (`anchors-skipped`, `press-without-effect`) and the holds after it were not replayed, and two swap holds at anchor 172 had `press-without-effect`; the game stayed identical and the cause was not chased.)
+
+**Findings**
+- **Gameplay: 9 of 10 identical (470 menus compared in all, 444 identical; the 26 that differ are all in 29308).** Held LEFT/RIGHT on the draft list (including holds of a full lap and more, wrapping), on the player's swap list and the trainer's, held L + D-pad (no repeat), and costly-landing lag inside holds produced the same picks, parties and RNG in the engine and the ROM in 9 whole games, at streak 0, 14 and 21, both scenes.
+- **Landing lag matches nearly everywhere.** Outside 29308, about 195 landings in tracked holds lagged on both sides (the count of the per-hold gap comparison); the 4 holds that differ (first differing gap): ws-29302-on swap anchor 100 (engine frame 27070: after slot 0 the engine lags, the ROM does not), full-29306-on-s14 draft anchor 4 (engine frame 325, after slot 1: the ROM lags, the engine does not), ws-29309-off draft anchor 4 (frame 748, after slot 4: the ROM lags, the engine does not), full-29310-on draft anchor 8 (frame 388, after slot 0: the engine lags, the ROM does not). 2 engine-only and 2 ROM-only lags in all, each one a one-landing timing difference, the final picks still matched. Species were not attributed; all are presumably inside the 72..84 px band that `factoryDraftScreen.ts` documents as lagging or not by VBlank / sound-mixer CPU time, which the engine does not model (`CURSOR_MOVE_PHASE_MIN_WIDTH` 66, `MAX` 84).
+- **ws-29308-on-s21: the same band, accumulated until a different pick (an input-timing difference, not fixed).** Gameplay first differs at menu #21 (battle 1, engine frame 19722 / ROM frame 20274): engine party [318573932, 2240246065, 3583175142], ROM party [318573932, 2384501292, 2240246065]. The swap picker is the player's own list (anchor 52). On that list the ROM loses a key read on every landing on slot 1 (HYPNO + HYPNOSIS, 78 px: first gap 41 and a gap of 6 after slot 1 on the ROM, consistently), while the engine prices 78 px as no lag (threshold `CURSOR_MOVE_LAG_MIN_WIDTH` 79). Slot 0 (MAGMAR, 84 px) lags on both; slot 2 (ELECTRODE, also 78 px) does not lag on the ROM, so the same width does not behave the same way: the rule is not a width threshold alone. Over a long hold the ROM steps at about 5.5 frames each against the engine's 5.2: the 4th hold (engine 114 frames from frame 17707) has 16 engine steps against 15 ROM steps, one step of drift; later holds then started from a different cursor, and the A at engine frame 18101 (engine cursor 1) landed on ROM cursor 2 (ROM frame 18524). The driver's `steer_button` has no model of `swap.pick`, so it noted `cursor-differs-before-press` and pressed A at the wrong cursor (`steerFrames` empty). The trainer's list there is BLASTOISE 108, CHARIZARD 84, SLOWKING 78 px. In the draft list of the same trace (anchor 6, engine frames 384 and 479) the ROM also lags on more landings than the engine. Battle 2 (menu #33) differs too, from the already different party. Evidence: `run/ws-29308-on-s21/` (`rom/timeline.json` holds, `gameplay.txt`, `findings.json`).
+  What this needs from the engine (not done here): a per-species or per-frame model of the 72..84 px lag (rpa1b/rpa4b measured landings, not a rule), or accept that a held key through a band landing may step one slot differently. It is real only for a player who holds a key for 100+ frames through such landings and presses A at once after; the draft and swap pickers of the factory policies (`full`, `winning-swap`) otherwise tap.
+- **Not covered:** the held key is one direction per hold (no direction change inside a hold); L is only carried from the menus that lead back to a list; swap hold anchors the driver could not replay (above); sound and picture differences were not read for this step.
+
+PAPERCUT: the driver's `steer_button` has no `swap.pick` model, so a cursor drift on a swap list is noted (`cursor-differs-before-press`) but A is pressed anyway; a run that drifted by a step is judged on the wrong pick instead of being steered.
+
+PAPERCUT: `runall.sh` with JOBS=2 needed about 585 s for 4 traces of this size (the 540 s guard timed out twice with rc 124 and nothing lost); 10 traces took about 3 batches.
+
+PAPERCUT: the ROM hold tracking skips holds after an `anchors-skipped` anchor (ws-29302-on), so "ROM tracked" is below "maker" and the hold match rate is a lower bound.
+
+## Evidence (fcs15)
+
+- `.integration/evidence/fcs15/`: `game/` (the pinned export), `make.sh`, `runall.sh`, `traces/` (10 traces, `.make.log`), `run/<name>/` (report.md, findings.json, gameplay.txt/json, states.json, `rom/timeline.json` with `holds`, `engine/timeline.json`; KEEP=0), `run-prefix/` (4 superseded results from before the driver fixes), `chk`, `chk-run` (pilot).
+- Tested code: master a46cb745555236ac836f4d327b0628b7b06bcb75 (engine). Tools commits: `git log` for `fcs15:`.
+- Step time: about 17:53-19:10 UTC, inside the 150-minute cap.

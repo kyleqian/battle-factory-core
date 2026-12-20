@@ -217,6 +217,97 @@ class HeldDpadTest(unittest.TestCase):
         self.assertEqual([n[0] for n in notes if n[0].startswith("hold-")], ["hold-did-not-leave"])
 
 
+class HeldListTest(unittest.TestCase):
+    """fcs15 / rpa1 / btn1: a D-pad direction held on the draft / swap lists is replayed as the same hold, the ROM's cursor steps are recorded
+    against the engine's, and an L carried into the hold (btn1: a held L breaks the repeat) is held on the ROM too."""
+
+    STEPS = [(15, "5"), (55, "4"), (60, "3"), (65, "2")]  # LEFT from 14 for 100 frames: a step at once, the repeat at 40 and then every 5
+
+    def eng(self, kind="draft.cursor", held=("LEFT", "L"), steps=None, hold=100):
+        steps = self.STEPS if steps is None else steps
+        menus = [[0, None, None], [10, kind, "0"]] + [[f, kind, sig] for f, sig in steps] + [[14 + hold + 30, None, None]]
+        keys = [[14, "+".join(held)], [14 + hold, ""]]
+        return engine(14 + hold + 60, menus, keys)
+
+    def test_plan_makes_one_hold_effect_with_the_steps(self):
+        for kind in ("draft.cursor", "swap.pick"):
+            e = [x for x in fc.Plan(self.eng(kind, ("LEFT",))).anchors[0]["effects"] if x["buttons"]]  # (the later effect is the list closing on its own)
+            self.assertEqual(len(e), 1)
+            self.assertEqual((e[0]["buttons"], e[0]["frames"], e[0]["leaves"], e[0].get("lCarry")), ("LEFT", 100, False, None))
+            self.assertEqual([x[1] for x in e[0]["steps"]], ["5", "4", "3", "2"])
+            self.assertEqual([e[0]["steps"][i][0] - e[0]["steps"][i - 1][0] for i in range(1, 4)], [40, 5, 5])
+
+    def test_a_short_press_is_a_tap_and_the_battle_menu_hold_has_no_steps(self):
+        e = fc.Plan(self.eng(hold=6, steps=[(15, "5")], held=("LEFT",))).anchors[0]["effects"]
+        self.assertFalse([x for x in e if "frames" in x])
+        e = fc.Plan(engine(100, [[0, None, None], [10, "battle.fight", "0"], [15, "battle.fight", "2"]], [[14, "DOWN"], [74, ""]])).anchors[0]["effects"]
+        self.assertEqual(e[0]["steps"][0][1], "2")
+
+    def test_l_held_through_the_press_is_a_carry(self):
+        eng = self.eng(held=("LEFT", "L"))
+        eng["buttons"] = [[5, "L"], [14, "LEFT+L"], [114, ""]]
+        e = fc.Plan(eng).anchors[0]["effects"][0]
+        self.assertTrue(e["lCarry"])
+
+    def drive(self, eng, gaps, kind="draft.cursor", sigs=("5", "4", "3", "2"), start="0", key="LEFT"):
+        """The ROM: the same list from frame 10; while `key` is the press it steps at once, then after `gaps` frames each."""
+        notes = []
+        d = fc.Driver(fc.Plan(eng), lambda what, **kw: notes.append((what, kw)))
+        presses, held, cur = [], 0, 0
+        for f in range(400):
+            menu = (kind, start if cur == 0 else sigs[cur - 1]) if 10 <= f < 230 else None
+            b = d.step(f, menu, None)
+            if b is None:
+                break
+            presses.append(b)
+            if key in b:
+                held += 1
+                at = [1] + [1 + sum(gaps[:i + 1]) for i in range(len(gaps))]
+                if held in at and menu is not None:
+                    cur = at.index(held) + 1
+            else:
+                held = 0
+        return presses, notes, d
+
+    def test_driver_holds_it_and_records_matching_steps(self):
+        presses, notes, d = self.drive(self.eng(held=("LEFT",)), [40, 5, 5])
+        self.assertGreaterEqual(sum(1 for p in presses if "LEFT" in p), 100)
+        self.assertLessEqual(sum(1 for p in presses if "LEFT" in p), 101)
+        self.assertEqual([(h["kind"], h["same"]) for h in d.holds], [("draft.cursor", True)])
+        self.assertFalse([n for n in notes if n[0] in ("hold-steps-differ", "cursor-differs-after-press")])
+
+    def test_a_hold_that_wraps_the_cursor_round_to_where_it_began_is_not_pressed_again(self):
+        # 4 steps on the 4-slot swap list: the cursor is back on the slot it left, and the press looks like it did nothing once the hold is over
+        eng = self.eng("swap.pick", ("RIGHT",), steps=[(15, "1"), (55, "2"), (60, "3"), (65, "0")])
+        presses, notes, d = self.drive(eng, [40, 5, 5], "swap.pick", ("1", "2", "3", "0"), "0", "RIGHT")
+        self.assertLessEqual(sum(1 for p in presses if "RIGHT" in p), 101)
+        self.assertFalse([n for n in notes if n[0] in ("press-without-effect", "hold-no-effect") and n[1].get("buttons")])
+        self.assertEqual([h["same"] for h in d.holds], [True])
+
+    def test_a_carried_l_is_let_go_before_the_next_a_or_l_press(self):
+        eng = engine(120, [[0, None, None], [10, "draft.menu", "0"], [13, "draft.menu", "1"], [50, "draft.menu", "2"], [60, None, None]],
+                     [[12, "L"], [40, ""], [49, "L"], [50, ""]])
+        notes = []
+        d = fc.Driver(fc.Plan(eng), lambda what, **kw: notes.append((what, kw)))
+        d.sticky = {"until": 10 ** 6, "from": 0}
+        prev, edges, cur = [], [], 0
+        for f in range(10, 200):
+            menu = ("draft.menu", str(cur)) if f < 100 else None
+            b = d.step(f, menu, None)
+            if b is None:
+                break
+            if "L" in b and "L" not in prev:
+                edges.append(f)
+                cur += 1
+            prev = b
+        self.assertGreaterEqual(len(edges), 2)  # the second press was a new key, not the first one still down
+
+    def test_driver_notes_a_repeat_one_frame_late(self):
+        presses, notes, d = self.drive(self.eng(held=("LEFT",)), [41, 5, 5])
+        self.assertEqual([h["same"] for h in d.holds], [False])
+        self.assertEqual([n[0] for n in notes if n[0].startswith("hold-")], ["hold-steps-differ"])
+
+
 class SummaryPeekTest(unittest.TestCase):
     """fcs1 finding 3 (t8312): the ROM's draft summary is a menu from its fade-in, the engine's only once the page switch is over; the DOWN the
     engine accepted in between (menu sound on its frame) was dropped, so the ROM cursor stayed. B at 100 there was ignored by the input lock."""

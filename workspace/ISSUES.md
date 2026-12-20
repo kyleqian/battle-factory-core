@@ -13,6 +13,16 @@ defects are all authorized in the finish-up mission (`docs/factory-finish-scope.
 gameplay / RNG when proved against source; use main-lane ownership and gameplay gates. Historical presentation-only
 exclusions are superseded. Unrelated expansions stay parked.
 
+## #247 — Rented balls on the rental screen are drawn 1-2 frames after the ROM (rpa8b, 2026-12-20; a timing residual)
+
+- **Symptom:** on pixels (ROM framebuffer per advance vs the engine's `render()` on the ROM's press schedule; 8 views, `.integration/evidence/rpa8b/`),
+  each rented ball's tile change is drawn 1-2 advances late (slot 0: a constant 2, ROM tile 16 at advance 36, engine at 38), and the first rented ball
+  shows red tile 0 at advance 34 where the ROM is still grey (34-35). About 175 px per ball; the ball rolls' `Random()` draws match (logic timing is right).
+- **Consequence for the round replay:** the `ball-display-lag` class (rpa8) and rpa10b's ball window were checked against sprite structs and accept
+  visible differences (k = 2, 3 and the 1-advance lead always differ on pixels; k = 1 differs on 121 / 218 pairs). They stay display-only classes.
+- **Next:** the fix is in `src/engine/ballAnim.ts`'s display timing (ISSUES #7 / #9 lineage), pixel-proven on these 8 views + `rent-3picks` /
+  `rent-slot1` (157 / 190 and 125 / 139 today, unchanged); roadmap item 6 (timing residual).
+
 ## #244 — Opponent / rental personalities, the Factory Head's party and the transition follow CPU time on the ROM (rpa3d / rpa3e, 2026-12-19)
 
 - **Symptom:** for the same presses, the site's opponent personalities (ability slot of two-ability species, gender, shininess), the Factory Head's
@@ -22,6 +32,11 @@ exclusions are superseded. Unrelated expansions stay parked.
   draw lands between depends on the sound mixer's per-frame load and the start phase (`docs/rpa3d-live-rng.md` "rpa3e": 72 distinct ROM gaps cycle-traced;
   the best model the engine could carry hits 23 / 72, the current fixed schedule 0 / 72).
 - **Not fixable without emulating the CPU and the sound mixer** (not a D4 timing model). Do not reopen without a new mechanism. Item 5 (draft rentals) was not cycle-traced.
+- **Same class on the list screens (fcs15, 2026-12-20):** the cursor-landing lag frame (rpa1 / rpa4b: name + category print >= 79 px loses the next ReadKeys)
+  is not a pure width rule in the 72-84 px band: on the ROM HYPNO + HYPNOSIS (78 px) lags on every landing of the player's swap list, ELECTRODE (78 px) does
+  not; the engine prices 78 px as no lag. A long held cursor (fcs15 ws-29308-on-s21) drifted one step and the A picked another slot: a different party
+  (1 of 10 whole games; 4 more holds differed by one landing without changing a pick). `factoryDraftScreen.ts` already documents the band as CPU / mixer
+  dependent. A per-species ROM table for the band would need the same cycle tracing as rpa3e.
 
 ## #226 — Staged labs at the ROM's own rng start: a 2-3 row engine timing residual in locked-release / Perish / Sun-tick prints (lab1b, 2026-12-18)
 
