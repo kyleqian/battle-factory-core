@@ -921,3 +921,36 @@ compare (it was `needs-worker`). Tests: `tests/rwr2SwapScreenReplay.test.ts` (hn
 
 **Not covered:** a 64 on the swap screen (rsd2's direction) was not seen in 63 views and is not accepted here; add it with its own evidence. The draft SUMMARY still rejects 62 (rsd2) for the same reason.
 `romRoundSummary.py` labels a screens-only difference's `first.kind` as `turns`; left as it was (the rows' bytes).
+
+## dmx1: the day-job options of 2026-12-20 on the merged tools (2026-12-20)
+
+Every option form the doc gives as "For the day job" that was added or changed on 2026-12-20, plus four older ones as controls, run from the integration worktree at `68eaaa965b` (master's code; master is one PROGRESS.md-only commit ahead), `nice -n 10`, two ROM jobs at a time, fresh seeds 2179900+ (and 2179201 for one bfx1 form the doc names). Evidence: `.integration/evidence/dmx1/` (`jobs.txt`, `jobs2.txt`, `jobs3.txt`, `batch/`, `summary.txt`, `triage/`). 55 rounds, rc 0 on every one (no rc 11 / 14 / 16, no `romError` / `roundError`); `matchExceptKnown` on 50 of 55, the other 5 are the party (d) lag-frame rows below.
+
+| option (form, policy) | seeds | scene | result |
+|---|---|---|---|
+| hnt20b `REPLAY_SUMMARY=2 REPLAY_GOON=5:retire` (power-v1 weakest) | 2179900, 2179901 | off | 2 of 2 matchExceptKnown; 2179901 applied both (6 battles: summary row MATCH, GO ON 5 + Lobby MATCH); 2179900 lost at battle 0, re-driven with `REPLAY_SEARCH=8`: 5 battles, summary row MATCH, round lost before battle 5. The 62-against-63 class itself was not hit (rare, 1 of 63); its tests pass |
+| control `REPLAY_SUMMARY=1` (power-v1 weakest) | 2179902, 2179903 | off | match; both lost at battle 0, so re-driven with `REPLAY_SEARCH=8`: 2179903 reached battle 1 (summary row MATCH), 2179902 lost again (not applied) |
+| control `REPLAY_MOVESWITCH=0:0:1,3:2:3` (power-v1) | 2179904, 2179905 | off | 2 of 2 MATCH, applied (3 / 4 battles) |
+| control `REPLAY_GOON=1:retire` (power-v1) | 2179906, 2179907 | off | match; both lost at battle 0, re-driven with `REPLAY_SEARCH=8`: GO ON + Lobby rows MATCH |
+| control `REPLAY_DRAFT_MENU=2:decline` + `REPLAY_ROUNDS=2` (power-v1) | 2179908, 2179909 | off | 2 of 2 matchExceptKnown (`MATCH-KNOWN(ball-display-lag)`) |
+| rpa9 `REPLAY_GOON_VARIANT=0:wander,1:b` | 2179910, 2179911 | off | **first run: battle 1's row `engineError` ("no reference game reaches the GO ON menu after battle 1")**, fixed (below); re-run 2 of 2 MATCH (battle 0 and battle 1) |
+| rpa9 `REPLAY_GOON_VARIANT=0:retire-no,1:record-yes` | 2179912, 2179913 | off | same fault on 2179912, re-run MATCH (7 battles, both rows); 2179913 lost at battle 0, with `REPLAY_SEARCH=8` MATCH (both rows) |
+| rpa9 / bfx1 `REPLAY_BATTLE_ACTION=0:0:bag` | 2179914, 2179915 | off | 2 of 2 MATCH |
+| rpa9 / bfx1 `0:0:run-no` | 2179916, 2179917; 2179916 | off; on | 3 of 3 MATCH |
+| rpa9 / bfx1 `0:0:run-b` | 2179918, 2179919 | off | 2 of 2 MATCH |
+| rpa9 `0:0:run-yes` with `REPLAY_LOBBY=1` | 2179920, 2179921 | off | 2 of 2 MATCH (forfeit, Lobby row) |
+| bfx1 `0:1:bag` with `ROM_REPLAY_ACTION_FIRST_DELAY=2` | 2179201 (the doc's seed) | off | MATCH |
+| rpa10 / rpa10b `REPLAY_DRAFT_REFUSE=2:stage` + `REPLAY_ROUNDS=2` (power-v1 never, c0 / c7) | 2179922, 2179923, 2179940, 2179941; 2179922 | off; on | 4 matchExceptKnown: 2179922 off and on and 2179940 applied with `rom-cpu-lag-frame-refuse` (nextInput 20 and draws equal); 2179923 (c7, then c3) and 2179941 "not applied" (no slot to stage a pair in, as rpa10's table); no plain DIFFER |
+| rpa11 / pty1 `party-b` | 2179924, 2179925 | off | 2 of 2 MATCH |
+| `party-cancel` | 2179926, 2179927 | off | 2 of 2 MATCH |
+| `party-wander` | 2179928, 2179929 | off | 2 of 2 MATCH |
+| `party-sub-b` | 2179930, 2179931 | off | 2 of 2 DIFFER, only (d): row 3 (A on slot 1) ROM 3 against engine 2 frames to the next input, row 4 the same, every later frame 1..2 early; every other field (cursor, `after`, draws, the later frames' `toNextInput`) equal |
+| `party-summary` | 2179932, 2179933; 2179932 | off; on | 3 of 3 DIFFER, only (d): rows 3 and 10 ROM 3 against 2 frames, the frames in between shifted by 1..2, every `toNextInput` of the summary (63, 10, 10, 24, 69, 78) equal |
+| rpa12 `menu-wander` | 2179934, 2179935; 2179934 | off; on | 3 of 3 MATCH |
+| rpa12 `menu-b-start` | 2179936, 2179937 | off | 2 of 2 MATCH |
+
+**A tool fault, found and fixed (tools only; `src/` untouched).** `REPLAY_GOON_VARIANT` at a battle with `battleNum >= 1` of its round (`1:b`, or any later battle) always gave `engineError: no reference game reaches the GO ON menu after battle N: seed 33 did not reach the end of battle N`, which makes the battle's `match` and the round's `matchExceptKnown` false: a false DIFFER on the day job. Cause: `gapEngine.ts` `sessionAtAnchor` played the engine's reference game with `st.factorySwap ? no buttons : player.decide(st)`, so a reference game that opens its first swap screen (every "winning-swap" game does) stood on it for the rest of the 200,000 frames; only the anchor after battle 0 could ever be reached (a scan of 80 seeds: none for battle 1; 37 of 40 after the fix). rpa9's batch only used battle 0, rpa3's gaps and dwells only anchor 0, so nothing had met it. Fix: `session.tick(player.decide(st))` (the player already plays the swap screen, `RandomPlayer.onFactorySwap`); the anchor after battle 0 is reached before any swap screen, so everything measured from it is unchanged (`rpa3GapRoll` pins 380 / 381 / 382 and passes). It also unblocks `REPLAY_GAP` / `REPLAY_DWELL` after a later battle. Test: `tests/dmx1GoonVariantLaterBattle.test.ts` (the anchor after battles 0 and 1; a `wander` after battle 1 completes with the same presses as after battle 0).
+
+**Party `sub-b` / `summary` are not `matchExceptKnown`** (no compare class exists for (d); pty1 accepted them "with the `lag/` proof", a manual acceptance): every night they will read DIFFER, `triageRoundHunt.sh` on a scratch copy re-drives all 5 to the same rows (`needs-worker`; the fifth `tool-error` is my scratch `rerun.txt` holding one seed twice, off and on: the triage keys re-drive lines by seed, the day job's seeds are unique). If the day job should read them as a match, add a `knownDifference` class for exactly the (d) rows (A on a party Pokemon / B out of its window, ROM 3 against 2, nothing else) with a test; not done here (the brief was validation).
+
+Gates: `python3 tools/test_rom_decision_driver.py` 61 OK; `tools/test/vt.sh` on the round-replay tests (rwr2, rpa1 menu, rpa3 x3, rpa5, rpa8, rpa9, rpa10, rpa11, rpa12, rsd1, bfx1, pty1, oracleTooling, dmx1): 16 files, 159 tests pass; `npm run typecheck` 0.
