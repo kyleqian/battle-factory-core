@@ -351,4 +351,4 @@ PAPERCUT: `count.py` (per-trace L runs, holds, notes) stays scratch under `.inte
 
 - `.integration/evidence/fcs14/`: `game/` (the pinned export), `mk.sh`, `traces/` (12 traces), `traces2/` (3 heavy traces), `prefix/` (the first, superseded ON traces and their results), `catcher/` and `catcher2/` (per trace report.md, gameplay.json, findings.json, states.json; `summary.md`, `verdicts.txt`; KEEP=0, frame stores deleted), `count.py` / `count2.py`, `run1.log`, `run2.log`, `run3.log`.
 - Tested code: master 433b778fb8 (engine). Tools commits: see `git log` for `fcs14:`.
-- Step time: about 15:41-16:50 UTC (fcs14), inside the 140-minute cap.
+- Step time: about 15:41-16:45 UTC (fcs14), inside the 140-minute cap.
