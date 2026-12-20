@@ -400,6 +400,33 @@ describe("battle-command phase-relative lifecycle", () => {
     expect(state.request).toEqual(request);
   });
 
+  it("bfx1: the tick that returns to the menu after BAG / the forfeit question already takes its key (ROM: 99 / 7 frames after the press)", () => {
+    const { request, rules } = canonicalBoundary();
+    const menu = () => advanceFrames(createBattleCommandPresentation(request, rules), BATTLE_COMMAND_ACTION_ENTER_DELAY);
+    const press = (s: BattleCommandPresentationState, key: "A" | "B" | "LEFT" | "DOWN" | "RIGHT") =>
+      advanceBattleCommandPresentation(s, new Set([key] as const));
+    const bag = press(press(menu(), "RIGHT"), "A");
+    expect(bag.lifecycle.phase).toBe("bag-message");
+    const bagEarly = press(advanceFrames(bag, BAG_MESSAGE_RETURN_AT - 2), "DOWN");
+    expect([bagEarly.lifecycle.phase, bagEarly.actionCursor]).toEqual(["bag-message", 1]);
+    const bagAt = press(advanceFrames(bag, BAG_MESSAGE_RETURN_AT - 1), "DOWN");
+    expect([bagAt.lifecycle, bagAt.actionCursor]).toEqual([{ phase: "action-menu", phaseElapsed: 0 }, 3]);
+    const bagIdle = advanceFrames(bag, BAG_MESSAGE_RETURN_AT);
+    expect([bagIdle.lifecycle, bagIdle.actionCursor]).toEqual([{ phase: "action-menu", phaseElapsed: 0 }, 1]);
+
+    for (const close of ["A", "B"] as const) {
+      const run = advanceFrames(press(press(press(menu(), "DOWN"), "RIGHT"), "A"), FORFEIT_BOX_AT);
+      const closing = press(run, close);
+      expect(closing.lifecycle.phase).toBe("forfeit-closing");
+      const early = press(advanceFrames(closing, FORFEIT_CLOSING_RETURN_AT - 2), "LEFT");
+      expect([early.lifecycle.phase, early.actionCursor]).toEqual(["forfeit-closing", 3]);
+      const at = press(advanceFrames(closing, FORFEIT_CLOSING_RETURN_AT - 1), "LEFT");
+      expect([at.lifecycle, at.actionCursor, at.forfeitCursor]).toEqual([{ phase: "action-menu", phaseElapsed: 0 }, 2, 1]);
+      const idle = advanceFrames(closing, FORFEIT_CLOSING_RETURN_AT);
+      expect([idle.lifecycle, idle.actionCursor]).toEqual([{ phase: "action-menu", phaseElapsed: 0 }, 3]);
+    }
+  });
+
   it("hands POKéMON the request-owned legal indexes and submits only an exact returned switch", () => {
     const canonical = canonicalBoundary();
     const request: BattleCommandRequest = {

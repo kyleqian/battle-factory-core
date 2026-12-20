@@ -145,6 +145,11 @@ describe("rpa9 the engine side of a battle action", () => {
     expect(observeAction(cmd("forfeit-question", {}, 10)).s).toBe("other");
     expect(observeAction(cmd("forfeit-question", { forfeitCursor: 0 }, 52))).toEqual({ s: "yesno", cursor: 0 });
     expect(observeAction(cmd("bag-message")).s).toBe("other");
+    // bfx1: the tick that restores the menu takes its key (BAG 99, forfeit closing 7 ticks after the press)
+    expect(observeAction(cmd("bag-message", {}, 97)).s).toBe("other");
+    expect(observeAction(cmd("bag-message", { actionCursor: 1 }, 98))).toEqual({ s: "action", cursor: 1 });
+    expect(observeAction(cmd("forfeit-closing", {}, 5)).s).toBe("other");
+    expect(observeAction(cmd("forfeit-closing", { actionCursor: 3 }, 6))).toEqual({ s: "action", cursor: 3 });
   });
   it("targets BAG at 1 and RUN at 3", () => {
     expect(ACTION_CURSOR).toEqual({ bag: 1, "run-no": 3, "run-b": 3, "run-yes": 3 });
