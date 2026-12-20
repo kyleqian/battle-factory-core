@@ -42,9 +42,9 @@ export function parseDraftSummaryKeys(value: string | undefined, first: DraftSum
 export const SUMMARY_PAGE_INDEX: Record<string, number> = { info: 0, skills: 1, battleMoves: 2, contestMoves: 3 };
 
 /** One page / mon press as the ROM's drive logged it (romRoundDriver.py DraftSummaryScript): `at` = advances from the A on SUMMARY to the advance that carried the key. */
-export type RomSummaryKey = { key: string; at: number };
+export type RomSummaryKey = { key: string; at: number; romAdvances?: number };
 /** The engine's side of the same press: sent at the ROM's advance, `accepted` = the screen left its input state, `advances` = from the press to the next input (the ROM driver's count), the page and mon shown, the LCG draws over them. */
-export type EngineSummaryKey = { key: string; at: number; readyAtPress: boolean; accepted: boolean; advances: number | null; page: number; mon: number; draws: number | null; late?: number };
+export type EngineSummaryKey = { key: string; at: number; readyAtPress: boolean; accepted: boolean; advances: number | null; page: number; mon: number; draws: number | null; late?: number; lag?: number; lagAdvances?: number };
 
 /** The engine's own rental-screen timings (draftSummaryFrames.ts), in frames from the press (advance 0) to the first advance that takes a press, and the LCG steps its RNG took over the view. */
 export type EngineDraftSummaryFrames = { slotAToMenuInput: number; summaryAToInput: number; summaryBToMenuInput: number; hold: number; advances: number; draws: number | null; menuCursorBack: number; summaryClosed: boolean; mode: string; keys?: EngineSummaryKey[]; slotBack?: number; heldLate?: number };
@@ -56,7 +56,15 @@ const diff = (a: number | undefined, b: number | undefined) => (a === undefined 
 export function romKeyPresses(rom: any): RomSummaryKey[] {
   const a = rom?.aFrame as number | undefined;
   if (a === undefined || !Array.isArray(rom?.keyLog)) return [];
-  return (rom.keyLog as any[]).filter((k) => k.unfinished !== true && typeof k.pressFrame === "number").map((k) => ({ key: String(k.key), at: k.pressFrame - a }));
+  return (rom.keyLog as any[]).filter((k) => k.unfinished !== true && typeof k.pressFrame === "number").map((k) => ({ key: String(k.key), at: k.pressFrame - a, ...(typeof k.nextFrame === "number" ? { romAdvances: k.nextFrame - k.pressFrame } : {}) }));
+}
+
+/** rpa6b: the advances from a mon change (UP / DOWN that shows another mon) to the next input that the ROM may take instead of the engine's modal 23 (Info / Skills) or 24 (Moves): its heavy PrintMonInfo /
+ * PrintPageSpecificText iterations end within ~15k cycles of the VBlank and the sound mixer's cost (~28k against ~37k cycles per VBlank) decides which side (docs/parity-mac/round-replay.md "rpa6b").
+ * Info / Skills: 22, 23 or 24; Moves pages: 23 or 24. Anything else is a difference. */
+export const MON_CHANGE_SLIP_CLASS = "rom-cpu-lag-frame-mon";
+export function monChangeSlipAllowed(page: number, romAdvances: number): boolean {
+  return page >= 2 ? romAdvances === 23 || romAdvances === 24 : romAdvances >= 22 && romAdvances <= 24;
 }
 
 /** The ROM's frames from its A on SUMMARY to its B: how long the summary screen stayed open, which the engine is held to. */
@@ -73,20 +81,22 @@ export function romHoldFrames(rom: any): number | null {
 export const LAG_FRAME_CLASS = "rom-cpu-lag-frame";
 export const LAG_FRAME_IN_CLASS = "rom-cpu-lag-frame-in";
 export const LAG_FRAME_BOTH_CLASS = "rom-cpu-lag-frame-in-out";
-function lagFrameClass(option: DraftSummaryOption, rows: Record<string, any>): string | null {
+function lagFrameClass(option: DraftSummaryOption, rows: Record<string, any>, slips: readonly { i: number; delta: number }[] = []): string | null {
   const a = rows.aToInput, b = rows.bToMenuInput;
   const lateIn = a !== undefined && !a.match && a.engine === 63 && a.rom === 64;
   const earlyOut = b !== undefined && !b.match && b.engine === 57 && b.rom === 56;
-  if (!lateIn && !earlyOut) return null;
+  if (!lateIn && !earlyOut && slips.length === 0) return null;
+  const excused = new Set(slips.flatMap((x) => [`key${x.i}Advances`, `key${x.i}Draws`]));
   for (const [k, r] of Object.entries(rows)) {
-    if (k === "draws" || (k === "aToInput" && lateIn) || (k === "bToMenuInput" && earlyOut)) continue;
+    if (k === "draws" || excused.has(k) || (k === "aToInput" && lateIn) || (k === "bToMenuInput" && earlyOut)) continue;
     if (!r.match) return null;
   }
   const d = rows.draws;
   if (earlyOut && option.rents === 0) {
     if (d === undefined || typeof d.engine !== "number" || typeof d.rom !== "number" || d.engine - d.rom !== 1) return null;
   } else if (d !== undefined && !d.match) return null;
-  return lateIn && earlyOut ? LAG_FRAME_BOTH_CLASS : lateIn ? LAG_FRAME_IN_CLASS : LAG_FRAME_CLASS;
+  const lag = lateIn && earlyOut ? LAG_FRAME_BOTH_CLASS : lateIn ? LAG_FRAME_IN_CLASS : earlyOut ? LAG_FRAME_CLASS : null;
+  return [lag, slips.length > 0 ? MON_CHANGE_SLIP_CLASS : null].filter((x) => x !== null).join("+");
 }
 
 /** The compare of one round's draft SUMMARY view. `frames` null (no engine measurement): the timing and draw rows are left out and `timed` is false.
@@ -114,6 +124,7 @@ export function draftSummaryCompare(option: DraftSummaryOption, rom: any, frames
   }
   // rpa6: the page / mon presses. The ROM pressed each at the first advance its input task took keys; the engine got the same keys at the same advances.
   const romKeys: any[] = Array.isArray(rom.keyLog) ? rom.keyLog : [];
+  const slips: { i: number; delta: number }[] = [];
   if (Array.isArray(rom.keys)) {
     rows.keys = row(rom.keys, romKeys.filter((k) => k.unfinished !== true).map((k) => k.key));
     if (frames?.heldLate) rows.heldLate = row(frames.heldLate, 0);
@@ -128,9 +139,16 @@ export function draftSummaryCompare(option: DraftSummaryOption, rom: any, frames
       if (option.rents === 0) rows[`${n}Draws`] = row(e?.draws ?? null, rk.draws ?? null);
       if (e !== undefined && !e.readyAtPress) rows[`${n}EngineReady`] = row(true, false);
       if (e?.late) rows[`${n}Late`] = row(e.late, 0);
+      // rpa6b: a mon change whose ROM advances sit in the allowed slip set (the engine replayed it with the lag frame, `lag`) is known when its draws equal the ROM's or are short by exactly the lag frames.
+      const romAdv = rk.nextFrame === undefined ? null : rk.nextFrame - rk.pressFrame;
+      if (e?.lag && romAdv !== null && e.advances !== null && monChangeSlipAllowed(e.page, romAdv) && romAdv === e.advances + e.lag && !rows[`${n}Advances`].match) {
+        const dd = rows[`${n}Draws`];
+        if (dd === undefined || dd.match || (typeof dd.engine === "number" && typeof dd.rom === "number" && dd.engine - dd.rom === -e.lag)) slips.push({ i, delta: e.lag });
+      }
     });
+    if (slips.length > 0) info.monChangeSlips = slips.map((x) => ({ key: x.i, engineAdvances: ek[x.i]!.advances, romAdvances: ek[x.i]!.advances! + x.delta }));
   }
   const match = Object.values(rows).every((x) => x.match);
-  const knownDifference = match ? null : lagFrameClass(option, rows);
+  const knownDifference = match ? null : lagFrameClass(option, rows, slips);
   return { checked: true, applies: true, timed: frames !== null, ...rows, info, match, knownDifference, matchExceptKnown: match || knownDifference !== null };
 }

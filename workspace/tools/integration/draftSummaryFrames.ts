@@ -7,7 +7,7 @@ import { createInitialState, tick, type EngineState } from "../../src/engine/cor
 import { advanceRngValue } from "../../src/engine/rng.ts";
 import type { GbaButton } from "../../src/input.ts";
 import type { EngineDraftSummaryFrames, EngineSummaryKey, RomSummaryKey } from "./draftSummaryReplay.ts";
-import { SUMMARY_PAGE_INDEX } from "./draftSummaryReplay.ts";
+import { SUMMARY_PAGE_INDEX, monChangeSlipAllowed } from "./draftSummaryReplay.ts";
 
 const NONE: ReadonlySet<GbaButton> = new Set();
 const press = (st: EngineState, b?: GbaButton) => tick(st, b ? new Set([b]) : NONE);
@@ -48,13 +48,32 @@ function playKey(cur: EngineState, key: RomSummaryKey): { next: EngineState; row
   const before = cur;
   const afterPress = press(cur, KEY_BUTTON[key.key]);
   const accepted = !takesInput(afterPress);
-  let st = afterPress;
-  let advances: number | null = null;
-  for (let t = 1; t <= 200; t += 1) {
-    if (takesInput(st)) { advances = t; break; }
-    st = press(st);
+  const run = (shift: number) => {
+    let st = afterPress;
+    let seen = st.summaryScreen.monTransition !== null;
+    for (let t = 1; t <= 200; t += 1) {
+      if (takesInput(st)) return { st, advances: t, monChange: seen };
+      const prev = st.summaryScreen.monTransition !== null;
+      st = press(st);
+      if (prev && st.summaryScreen.monTransition === null && shift !== 0) {
+        const s = st.summaryScreen;
+        st = { ...st, summaryScreen: { ...s, inputLockTicks: Math.max(0, s.inputLockTicks + shift) } };
+      }
+      seen = seen || st.summaryScreen.monTransition !== null;
+    }
+    return { st, advances: null as number | null, monChange: seen };
+  };
+  let r = run(0);
+  const natural = r.advances;
+  let lag = 0;
+  // rpa6b: a mon change the ROM took at 22 / 24 (the CPU-time lag frame, docs/parity-mac/round-replay.md "rpa6b") is replayed with the input lock shifted by that, so the presses after it land on the ROM's advances.
+  const page = SUMMARY_PAGE_INDEX[r.st.summaryScreen.page] ?? -1;
+  if (r.monChange && natural !== null && key.romAdvances !== undefined && key.romAdvances !== natural && monChangeSlipAllowed(page, key.romAdvances) && Math.abs(key.romAdvances - natural) <= 1) {
+    const shifted = run(key.romAdvances - natural);
+    if (shifted.advances === key.romAdvances) { r = shifted; lag = key.romAdvances - natural; }
   }
-  return { next: st, row: { key: key.key, at: key.at, readyAtPress: takesInput(before), accepted, advances, page: SUMMARY_PAGE_INDEX[st.summaryScreen.page] ?? -1, mon: st.summaryScreen.selectedSlot, draws: lcgDraws(before.rngValue, st.rngValue) } };
+  const st = r.st;
+  return { next: st, row: { key: key.key, at: key.at, readyAtPress: takesInput(before), accepted, advances: natural, page: SUMMARY_PAGE_INDEX[st.summaryScreen.page] ?? -1, mon: st.summaryScreen.selectedSlot, draws: lcgDraws(before.rngValue, st.rngValue), ...(lag !== 0 && r.advances !== null ? { lag, lagAdvances: r.advances } : {}) } };
 }
 
 /** `holdFrames`: the ROM drive's frames from its A on SUMMARY to its B (the summary screen stays open that long); the engine's B comes at the same advance (later, `heldLate`, when its presses ran past it).
@@ -81,7 +100,7 @@ export function measureEngineDraftSummary(holdFrames: number, romKeys: readonly 
       const played = playKey(cur, k);
       keyRows.push({ ...played.row, late: n - k.at });
       cur = played.next;
-      n += played.row.advances ?? 0;
+      n += played.row.lagAdvances ?? played.row.advances ?? 0;
     }
     while (n < holdFrames) { cur = press(cur); n += 1; }
     beforeB = cur;
