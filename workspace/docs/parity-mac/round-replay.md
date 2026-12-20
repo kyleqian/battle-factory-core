@@ -678,13 +678,13 @@ did not MATCH:
 
 **Finding (round hunt 20261220, triage `needs-worker`).** `2171089-power-v1-weakest-c0-d91@3-g5-retire-sum2` was counted DIFFER. Every battle's turns, starts, swaps and the GO ON 5 retire matched (`goon` and `lobby`
 checked, 6 of 6 battles); the one false row was battle 2's `screens.summary.aToInput`: **engine 63, ROM 62** (A on SUMMARY to the summary's first input). `end=stopped` is not a fault: a RETIRE ends the round
-without a win or a loss, so `romRoundSummary.py` calls it `stopped` (four other `-sumN` retire rounds of that day are `stopped` and match). Neither option beside the SUMMARY matters: the delay (`91@3`) and the
+without a win or a loss, so `romRoundSummary.py` calls it `stopped` (three other `-sumN` retire rounds of that day are `stopped` and match). Neither option beside the SUMMARY matters: the delay (`91@3`) and the
 retire (battle 5) come after battle 2's screen, and the same seed with `REPLAY_SUMMARY=2` alone gives the same 62.
 
 **Cause: the ROM's CPU-time lag frame of rsd2, the other way round, on the swap screen; not an engine, driver or classifier fault.** The ROM trace has A at 959, the init callback first seen at 984 (25 later, as
 always), the fade starting at 999 (+15 after the init, +16 in every matching view) and ending at 1021: the init's one-pass `while` loop (`CB2_InitSummaryScreen`) finished a frame sooner than in the usual view. The
-same state with the A at another press phase gives 63 (`REPLAY_PROMPT_DELAY=K@2` with `REPLAY_SUMMARY=2`, `.integration/evidence/hnt20b/sweep*`): K 0..13 62 (the delay is absorbed there: the A lands on the same
-pulse, the between's frame count is unchanged), K 16, 18, 20, 22, 27 and 35 63 (two other A frames, 975 and 991), every other row matching. The same init function as rsd2's, so the same family
+same state with the A at another press phase gives 63 (`REPLAY_PROMPT_DELAY=K@2` with `REPLAY_SUMMARY=2`, `.integration/evidence/hnt20b/sweep*`): K 0, 1, 2, 3, 5, 8 and 13 give 62 (the delay is absorbed there: the A lands on the same
+pulse, the between's frame count is unchanged), K 16, 18, 20, 22, 27 and 35 give 63 (two other A frames, 975 and 991), every other row matching. The same init function as rsd2's, so the same family
 (`gSoundInfo.pcmDmaCounter` / VBlank handler cost decide on which side of the VBlank the pass ends); a scanline probe of this case was not run (the press-phase sweep is the evidence), and the engine has no CPU-cycle
 model to price it. 62 is rare: of 63 timed swap SUMMARY views in the day's 185 `-sumN` rounds, 62 were 63 and 1 was 62.
 
@@ -692,7 +692,7 @@ model to price it. 62 is rare: of 63 timed swap SUMMARY views in the day's 185 `
 when `aToInput` is exactly engine 63 against ROM 62 and every other row matches (opened, slot, slot and cursor back at the menu, `bToMenuInput`). `match` stays false. Anything else is still a difference: 61, 64,
 65, 62 with another differing row, no engine frames, a refused-pick difference in the same battle. `soundCensusRomReplay.ts` lets that class into the battle's `matchExceptKnown` only and writes
 `knownScreens` on the battle; `romRoundSummary.py` counts it (`knownScreens` on the row, one printed line, both only when present). A round without the class produces byte-identical cmp.json and tables
-(re-compared on 20 stored drives: only the 8 ROM-62 drives changed). `triageRoundHunt.py` and `round-hunt.sh` already read `matchExceptKnown`, so no change there: the saved re-drive classes `now-match` on the new
+(re-compared on 21 stored drives: only the 8 ROM-62 drives changed). `triageRoundHunt.py` and `round-hunt.sh` already read `matchExceptKnown`, so no change there: the saved re-drive classes `now-match` on the new
 compare (it was `needs-worker`). Tests: `tests/rwr2SwapScreenReplay.test.ts` (hnt20b block, 5 tests), `tests/rsd1DraftSummaryLagFrame.test.ts` (pin updated).
 
 **Not covered:** a 64 on the swap screen (rsd2's direction) was not seen in 63 views and is not accepted here; add it with its own evidence. The draft SUMMARY still rejects 62 (rsd2) for the same reason.
