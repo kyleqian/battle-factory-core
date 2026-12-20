@@ -58,6 +58,7 @@ TEXT_STRAY_KEYS = ("SELECT", "LEFT", "B")
 TEXT_STRAY_SPACING = 2  # frames from one stray press to the next (one released frame between)
 PROBE_READ_FRAMES = 3  # frames after a sweep key the action menu's cursor is read (the game reads a key one frame after it is set; the cursor shows 2 frames after the press)
 TEXT_HOLD_STALL_FRAMES = 120  # a held A that moved nothing for this long is released for one frame (a message that waits for a new A edge), recorded as a stall
+TEXT_PAGE_SCREEN_LAG = 1  # rpa12b: a page is the frame its first glyph is on screen: the printer goes active in the main-loop pass, the glyph tiles reach VRAM in the next VBlank (DMA3), so one frame after the RAM edge
 PROBE_HOLD = bool(os.environ.get("ROM_REPLAY_PROBE_HOLD"))
 TEXT_TRACE = os.environ.get("ROM_REPLAY_TEXT_TRACE") == "1"  # diagnostics: per frame of a text visit [frame from the A, printer active, state, currentChar, sped up, controller func, buttons held by the game]
 PRINTER_ACTIVE_OFFSET, PRINTER_STATE_OFFSET, PRINTER_WAIT_STATE = 0x1B, 0x1C, 1  # struct TextPrinter (include/text.h): `active`, `state`; RENDER_STATE_WAIT
@@ -647,12 +648,12 @@ class RomDriver:
             return []
         active, ptr = obs.get("tpActive", 0), obs.get("tpChar", 0)
         if TEXT_TRACE:
-            t["rec"].setdefault("trace", []).append([rel, active, obs.get("tpState"), ptr, obs.get("tpSped"), obs["func"] & ~1, obs.get("keys")])
+            t["rec"].setdefault("trace", []).append([rel, active, obs.get("tpState"), ptr, obs.get("tpSped"), obs["func"] & ~1, obs.get("keys"), obs.get("rng"), obs.get("dma"), obs.get("vramSum")])
         started = bool(active) and (not t["wasActive"] or (t["prev"] is not None and ptr < t["prev"]))
         t["wasActive"], t["prev"] = bool(active), ptr
         if started:
-            t["pages"].append(rel)
-            t["idle"] = 0
+            t["pages"].append(rel + TEXT_PAGE_SCREEN_LAG)
+            t["idle"] = -TEXT_PAGE_SCREEN_LAG
         else:
             t["idle"] += 1
         probe = t["want"].get("probe")

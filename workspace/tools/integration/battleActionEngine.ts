@@ -355,7 +355,7 @@ export function playTextTurn(mode: TextAction, io: ActionIO, rec: ActionRecord, 
     }
     if (process.env.ROM_REPLAY_TEXT_TRACE === "1") {
       const cp: any = io.command();
-      (rec as any).trace = [...((rec as any).trace ?? []), [rel, cp?.lifecycle.phase ?? null, cp?.lifecycle.phaseElapsed ?? null, io.messageKey!(), (io as any).resPhase?.() ?? null]];
+      (rec as any).trace = [...((rec as any).trace ?? []), [rel, cp?.lifecycle.phase ?? null, cp?.lifecycle.phaseElapsed ?? null, io.messageKey!(), (io as any).resPhase?.() ?? null, io.rng() >>> 0]];
     }
     const key = io.messageKey!();
     if (key !== "" && key !== prevKey) {
