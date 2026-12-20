@@ -11,6 +11,7 @@ import {
   requestSummaryScreenExit,
   SUMMARY_DRAFT_RETURN_INPUT_TICKS,
   SUMMARY_FADE_FINISH_TICKS,
+  SUMMARY_PARTY_RETURN_BLACK_HOLD_TICKS,
   type SummaryReturnTarget,
 } from "../src/engine/summaryScreen.ts";
 
@@ -43,9 +44,10 @@ describe("dsr1 the rental screen's SUMMARY return", () => {
       expect(f.draws).toBe(hold + 57);
     }
   });
-  it("locks only the draft return: the swap screen's and the battle party's returns keep their timing", () => {
+  it("locks only the draft return: the swap screen's return keeps its timing, the battle party's has the ROM's longer black hold", () => {
     expect(returnTicks("draft") - returnTicks("factorySwap")).toBe(SUMMARY_FADE_FINISH_TICKS - 5);
-    expect(returnTicks("battleParty")).toBe(returnTicks("draft") - SUMMARY_FADE_FINISH_TICKS);
+    // pty1 (c): the battle party's return holds black 32 ticks (the ROM's InitPartyMenu rebuild), the draft's 20; the party menu's own 3-tick key lock is in battlePartySelect.
+    expect(returnTicks("battleParty")).toBe(returnTicks("draft") - SUMMARY_FADE_FINISH_TICKS + (SUMMARY_PARTY_RETURN_BLACK_HOLD_TICKS - 20));
   });
   it("the lock runs out on the closed state and is gone when a new summary opens", () => {
     const closed = { ...CLOSED_SUMMARY_SCREEN_STATE, inputLockTicks: 2 };
