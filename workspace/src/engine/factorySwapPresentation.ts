@@ -859,6 +859,7 @@ export function isFactorySwapQuitReturnSlot0StallActive(
 export function advanceFactorySwapPresentation(
   state: FactorySwapPresentationState,
   rngValue: number,
+  spritesStalled = false,
 ): FactorySwapPresentationAdvance {
   const clocked = advanceFactorySwapPresentationClocks(state);
   // Several source-task handoffs return a deliberately rebuilt presentation
@@ -951,7 +952,7 @@ export function advanceFactorySwapPresentation(
           ? [true, true, true]
           : [false, false, false];
 
-  if (perBallRollEligible.some(Boolean)) {
+  if (!spritesStalled && perBallRollEligible.some(Boolean)) {
     const next = [...ballAnims] as [BallAnimState, BallAnimState, BallAnimState];
     for (let i = 0; i < next.length; i += 1) {
       if (!perBallRollEligible[i]) continue;

@@ -5,7 +5,7 @@
 // cursor it moves), then the cursors after. Frame rows come first in the compare, so a different next trainer is named by the screen frame that caused it.
 // Pure (no oracle, no engine).
 
-export const SWAP_VARIANTS = ["no-accept", "no-quit", "rechoose", "menu-b", "updown"] as const;
+export const SWAP_VARIANTS = ["no-accept", "no-quit", "rechoose", "menu-b", "updown", "enemy-updown", "leftright", "enemy-leftright", "cancel", "enemy-cancel", "enemy-back"] as const;
 export type SwapVariantName = (typeof SWAP_VARIANTS)[number];
 export const HOLD_DEFAULT = 80;
 export interface SwapVariantSpec {
@@ -15,24 +15,37 @@ export interface SwapVariantSpec {
   hold: number;
   /** idle advances at the own list's input before the hold starts */
   delay: number;
-  /** the held button when it is UP (absent = DOWN) */
-  key?: "UP";
+  /** the held button when it is not the variant's default (DOWN; RIGHT for leftright) */
+  key?: HeldKey;
+}
+export type HeldKey = "UP" | "DOWN" | "LEFT" | "RIGHT";
+const KEY_TOKENS: Record<string, HeldKey> = { up: "UP", down: "DOWN", left: "LEFT", right: "RIGHT" };
+/** Variants that play on the beaten trainer's list (rpa7); the policy's own presses (A, SWAP, A) reach it first. */
+export const isEnemyVariant = (variant: SwapVariantName): boolean => variant.startsWith("enemy-");
+const takesHold = (variant: SwapVariantName): boolean => variant === "updown" || variant.endsWith("updown") || variant.endsWith("leftright");
+/** The key a hold presses: the spec's own, else DOWN (RIGHT for the left / right variants). */
+export const heldKey = (spec: Pick<SwapVariantSpec, "variant" | "key">): HeldKey => spec.key ?? (spec.variant.endsWith("leftright") ? "RIGHT" : "DOWN");
+/** The cursor's walk under a held key is a ring: own list DOWN / UP toggle two positions, LEFT / RIGHT walk the three balls and CANCEL; the beaten trainer's list DOWN walks ball 0, PKMN FOR SWAP, CANCEL, the rest the five positions. */
+export function holdPeriod(spec: Pick<SwapVariantSpec, "variant" | "key">): number {
+  const key = heldKey(spec);
+  if (!isEnemyVariant(spec.variant)) return key === "LEFT" || key === "RIGHT" ? 4 : 2;
+  return key === "DOWN" ? 3 : 5;
 }
 
-/** `N:variant[:hold[:frames[:delay[:up]]]]` (the REPLAY_SWAP_VARIANT / --swap-variant value), as romSwapVariant.parse_swap_variant. */
+/** `N:variant[:hold[:frames[:delay[:up|down|left|right]]]]` (the REPLAY_SWAP_VARIANT / --swap-variant value), as romSwapVariant.parse_swap_variant. */
 export function parseSwapVariant(text: string): SwapVariantSpec {
   let parts = text.split(":");
-  const up = parts.length === 6 && parts[5] === "up";
-  if (up) parts = parts.slice(0, 5);
+  const key = parts.length === 6 ? KEY_TOKENS[parts[5]!] : undefined;
+  if (key) parts = parts.slice(0, 5);
   if (parts.length < 2 || parts.length > 5 || !/^\d+$/.test(parts[0]!) || !(SWAP_VARIANTS as readonly string[]).includes(parts[1]!)) {
     throw new Error(`swap variant must be N:${SWAP_VARIANTS.join("|")}[:hold[:frames]], got "${text}"`);
   }
   let hold = 0;
   if (parts.length > 2) {
-    if (parts[1] !== "updown" || parts[2] !== "hold" || (parts.length >= 4 && !/^\d+$/.test(parts[3]!)) || (parts.length === 5 && !/^\d+$/.test(parts[4]!))) throw new Error(`only updown takes :hold[:frames[:delay]], got "${text}"`);
+    if (!takesHold(parts[1] as SwapVariantName) || parts[2] !== "hold" || (parts.length >= 4 && !/^\d+$/.test(parts[3]!)) || (parts.length === 5 && !/^\d+$/.test(parts[4]!))) throw new Error(`only the updown / leftright variants take :hold[:frames[:delay[:key]]], got "${text}"`);
     hold = parts.length >= 4 ? Number(parts[3]) : HOLD_DEFAULT;
   }
-  return { battle: Number(parts[0]), variant: parts[1] as SwapVariantName, hold, delay: parts.length === 5 ? Number(parts[4]) : 0, ...(up ? { key: "UP" as const } : {}) };
+  return { battle: Number(parts[0]), variant: parts[1] as SwapVariantName, hold, delay: parts.length === 5 ? Number(parts[4]) : 0, ...(key && key !== heldKey({ variant: parts[1] as SwapVariantName }) ? { key } : {}) };
 }
 
 export type Kind = "picker-own" | "picker-enemy" | "menu" | "yesno-accept" | "yesno-quit" | "yesno-other" | "cant" | "exit" | "transition";
@@ -74,6 +87,32 @@ export function planFor(variant: SwapVariantName): PlanStep[] {
       ];
     case "updown":
       return ["UP", "UP", "DOWN", "DOWN"].map((button) => ({ button, from: "picker-own" as Kind, expect: { field: "cursor" as Field } }));
+    case "enemy-updown":
+      return ["UP", "UP", "DOWN", "DOWN"].map((button) => ({ button, from: "picker-enemy" as Kind, expect: { field: "cursor" as Field } }));
+    case "leftright":
+      return ["RIGHT", "RIGHT", "LEFT", "LEFT"].map((button) => ({ button, from: "picker-own" as Kind, expect: { field: "cursor" as Field } }));
+    case "enemy-leftright":
+      return ["RIGHT", "RIGHT", "LEFT", "LEFT"].map((button) => ({ button, from: "picker-enemy" as Kind, expect: { field: "cursor" as Field } }));
+    case "cancel":
+      return [
+        { button: "DOWN", from: "picker-own", expect: { field: "cursor" } },
+        { button: "A", from: "picker-own", expect: { kind: "yesno-quit" } },
+        { button: "DOWN", from: "yesno-quit", expect: { field: "yesno" } },
+        { button: "A", from: "yesno-quit", expect: { kind: "picker-own" } },
+      ];
+    case "enemy-cancel":
+      return [
+        { button: "DOWN", from: "picker-enemy", expect: { field: "cursor" } },
+        { button: "DOWN", from: "picker-enemy", expect: { field: "cursor" } },
+        { button: "A", from: "picker-enemy", expect: { kind: "yesno-quit" } },
+        { button: "DOWN", from: "yesno-quit", expect: { field: "yesno" } },
+        { button: "A", from: "yesno-quit", expect: { kind: "picker-enemy" } },
+      ];
+    case "enemy-back":
+      return [
+        { button: "DOWN", from: "picker-enemy", expect: { field: "cursor" } },
+        { button: "A", from: "picker-enemy", expect: { kind: "picker-own" } },
+      ];
   }
 }
 
@@ -122,12 +161,26 @@ export function segments(rows: Row[], plan: PlanStep[]): Segment[] {
   return out;
 }
 
+const isHoldStart = (r: Row, list?: Kind): boolean => (list ? r[1] === list : r[1] === "picker-own" || r[1] === "picker-enemy") && r[2] === 1 && r[8].length === 1 && DIRECTIONS.includes(r[8][0]!);
+/** Which run of presses is the hold: the first directional press on the variant's list (the plain presses that bring the screen to the beaten trainer's list come before it, and the ROM's own policy presses after it may repeat the held key), at most `hold` frames long. */
+export interface HoldWindow {
+  list?: Kind;
+  hold?: number;
+}
+const runEnd = (rows: Row[], first: number, w: HoldWindow): number => {
+  let last = first;
+  while (rows[last + 1] && rows[last + 1]![8].length === 1 && rows[last + 1]![8][0] === rows[first]![8][0] && rows[last + 1]![0] === rows[last]![0] + 1 && (!w.hold || rows[last + 1]![0] - rows[first]![0] < w.hold)) last += 1;
+  return last;
+};
+const DIRECTIONS = ["UP", "DOWN", "LEFT", "RIGHT"];
 export interface HoldRecord {
   /** advances at which the cursor moved, from the first held advance */
   changes: number[];
   pressed: number;
   cursorAfter: number | null;
   draws: number | null;
+  /** rpa7: the advances (from the first held advance) whose Random() draws exceed the one VBlank draw, with the extra count: the balls' SpriteCB_Pokeball rolls (own list only; the trainer's balls are gray) */
+  rolls: [number, number][];
 }
 const valueAt = (rows: Row[], t: number, col: number): number | null => {
   let v: number | null = null;
@@ -138,12 +191,10 @@ const valueAt = (rows: Row[], t: number, col: number): number | null => {
   return v;
 };
 /** The held DOWN of `updown:hold` off one side's rows: the cursor's changes while the key is down, and its place one advance after the last held advance. */
-export function holdRecord(rows: Row[]): HoldRecord | null {
-  const first = rows.findIndex((r) => r[1] === "picker-own" && r[2] === 1 && r[8].length === 1 && (r[8][0] === "DOWN" || r[8][0] === "UP"));
+export function holdRecord(rows: Row[], w: HoldWindow = {}): HoldRecord | null {
+  const first = rows.findIndex((r) => isHoldStart(r, w.list));
   if (first < 0) return null;
-  const key = rows[first]![8][0];
-  let last = first;
-  while (rows[last + 1] && rows[last + 1]![8].length === 1 && rows[last + 1]![8][0] === key && rows[last + 1]![0] === rows[last]![0] + 1) last += 1;
+  const last = runEnd(rows, first, w);
   const t0 = rows[first]![0];
   const tEnd = rows[last]![0] + 1;
   const changes: number[] = [];
@@ -155,15 +206,20 @@ export function holdRecord(rows: Row[]): HoldRecord | null {
   }
   const rowAt = (t: number) => rows.filter((r) => r[0] <= t).pop();
   const end = rowAt(tEnd);
-  return { changes, pressed: rows[last]![0] - t0 + 1, cursorAfter: valueAt(rows, tEnd, 3), draws: end ? end[7] - rows[first]![7] : null };
+  const rolls: [number, number][] = [];
+  for (let k = first + 1; k < rows.length && rows[k]![0] <= tEnd; k += 1) {
+    const dt = rows[k]![0] - rows[k - 1]![0];
+    const extra = rows[k]![7] - rows[k - 1]![7] - dt;
+    if (extra > 0) rolls.push([rows[k]![0] - t0, extra]);
+  }
+  return { changes, pressed: rows[last]![0] - t0 + 1, cursorAfter: valueAt(rows, tEnd, 3), draws: end ? end[7] - rows[first]![7] : null, rolls };
 }
 
 /** The held key's cursor changes as [advance from the first held advance, the cursor landed on], same window as `holdRecord.changes`. */
-export function holdChanges(rows: Row[]): [number, number][] {
-  const first = rows.findIndex((r) => r[1] === "picker-own" && r[2] === 1 && r[8].length === 1 && (r[8][0] === "DOWN" || r[8][0] === "UP"));
+export function holdChanges(rows: Row[], w: HoldWindow = {}): [number, number][] {
+  const first = rows.findIndex((r) => isHoldStart(r, w.list));
   if (first < 0) return [];
-  let last = first;
-  while (rows[last + 1] && rows[last + 1]![8].length === 1 && rows[last + 1]![8][0] === rows[first]![8][0] && rows[last + 1]![0] === rows[last]![0] + 1) last += 1;
+  const last = runEnd(rows, first, w);
   const t0 = rows[first]![0];
   const tEnd = rows[last]![0] + 1;
   const out: [number, number][] = [];
@@ -187,7 +243,7 @@ export const KNOWN_PHASE = "rom-key-lag-frame-phase";
  * the first intervals are the engine's, and an interval that follows a landing on a band ball is the engine's, one frame longer where the engine prices the ball cheap, or one frame shorter where it prices it costly
  * (the frame's CPU time tipped the scanline margin of a +1..+14 landing over, or back: evidence/rpa4b/sc5, 78 px and 72 px balls in one view, margin sign = the ROM's interval). Nothing else differs.
  * The engine's changes past the ROM's list must fall after the hold's end once shifted (the last landing's own interval may add one more frame, where the engine prices it cheap); the ROM's extra changes after the engine's list ends go on at 5 or 6 frames, alternating cursors, inside the hold. */
-export function swapHoldLagClass(engine: [number, number][], rom: [number, number][], band: PhaseBand, frames: number): { accepted: boolean; shift: number } {
+export function swapHoldLagClass(engine: [number, number][], rom: [number, number][], band: PhaseBand, frames: number, period = 2): { accepted: boolean; shift: number } {
   let shift = 0, prevE = 0, prevR = 0;
   const n = Math.min(engine.length, rom.length);
   for (let k = 0; k < n; k += 1) {
@@ -205,7 +261,7 @@ export function swapHoldLagClass(engine: [number, number][], rom: [number, numbe
   for (let k = n; k < engine.length; k += 1) if (engine[k]![0] + shift + lastExtra <= frames) return { accepted: false, shift };
   for (let k = n; k < rom.length; k += 1) {
     const iv = rom[k]![0] - rom[k - 1]![0];
-    if (k < 2 || rom[k]![1] !== rom[k - 2]![1] || (iv !== 5 && iv !== 6) || rom[k]![0] > frames) return { accepted: false, shift };
+    if (k < period || rom[k]![1] !== rom[k - period]![1] || (iv !== 5 && iv !== 6) || rom[k]![0] > frames) return { accepted: false, shift };
   }
   return { accepted: true, shift };
 }
@@ -221,19 +277,23 @@ const cmp = (row: string, rom: unknown, engine: unknown): CompareRow => ({ row, 
 /** The rows of one variant, frame rows first (a frame difference is the cause of every later one), then the draws, then the cursors. */
 export function compareVariant(spec: SwapVariantSpec, rom: Row[], engine: Row[], band?: PhaseBand): { rows: CompareRow[]; match: boolean; known?: string } {
   const rows: CompareRow[] = [];
-  if (spec.variant === "updown" && spec.hold > 0) {
-    const r = holdRecord(rom);
-    const e = holdRecord(engine);
+  if (spec.hold > 0) {
+    const w: HoldWindow = { list: isEnemyVariant(spec.variant) ? "picker-enemy" : "picker-own", hold: spec.hold };
+    const r = holdRecord(rom, w);
+    const e = holdRecord(engine, w);
     rows.push(cmp("hold.changeFrames", r?.changes ?? null, e?.changes ?? null));
     rows.push(cmp("hold.pressed", r?.pressed ?? null, e?.pressed ?? null));
     rows.push(cmp("hold.draws", r?.draws ?? null, e?.draws ?? null));
     rows.push(cmp("hold.cursorAfter", r?.cursorAfter ?? null, e?.cursorAfter ?? null));
+    rows.push(cmp("hold.rollFrames", r?.rolls ?? null, e?.rolls ?? null));
     const bad = rows.filter((x) => !x.match).map((x) => x.row);
-    if (band && bad.length > 0 && bad.every((x) => x === "hold.changeFrames" || x === "hold.cursorAfter")) {
-      const re = holdChanges(rom), ee = holdChanges(engine);
+    // a phase-class landing moves the cursor's frames by one, and the balls' roll with it (the stalled frames before it differ): only with a changeFrames difference may rolls and the window's draws differ
+    const classRows = bad.includes("hold.changeFrames") ? ["hold.changeFrames", "hold.cursorAfter", "hold.rollFrames", "hold.draws"] : [];
+    if (band && bad.length > 0 && bad.every((x) => classRows.includes(x))) {
+      const re = holdChanges(rom, w), ee = holdChanges(engine, w);
       const last = (c: [number, number][], fallback: number | null) => (c.length > 0 ? c[c.length - 1]![1] : fallback);
       const tail = (x: HoldRecord | null, c: [number, number][]) => x !== null && x.cursorAfter === last(c, null);
-      if (swapHoldLagClass(ee, re, band, r?.pressed ?? 0).accepted && tail(r, re) && tail(e, ee)) return { rows, match: false, known: KNOWN_PHASE };
+      if (swapHoldLagClass(ee, re, band, r?.pressed ?? 0, holdPeriod(spec)).accepted && tail(r, re) && tail(e, ee)) return { rows, match: false, known: KNOWN_PHASE };
     }
   } else {
     const plan = planFor(spec.variant);

@@ -49,7 +49,7 @@ describe("rpa4b the swap list's lag frame", () => {
     it(`${seed} view ${battle} (ball 0 ${mon}): the held DOWN moves at ${rom.join(",")} as the ROM's`, () => {
       const m = measureEngineSwap(session, parseSwapVariant("0:updown:hold:60"), 0, ownFirst(mon));
       expect(m.error).toBeNull();
-      expect(holdRecord(m.rows)).toEqual({ changes: rom, pressed: 60, cursorAfter: 3, draws: 60 });
+      expect(holdRecord(m.rows)).toMatchObject({ changes: rom, pressed: 60, cursorAfter: 3, draws: 60 });
     }, 120_000);
   }
   it("a held UP walks CANCEL, ball 2, 1, 0: every costly landing is one lag frame", () => {

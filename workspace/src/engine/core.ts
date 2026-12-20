@@ -1780,6 +1780,7 @@ function tickEngineState(state: EngineState, buttons: ReadonlySet<GbaButton>): E
       const advancedFactorySwap = advanceFactorySwapPresentation(
         factorySwap,
         rngValue,
+        keyReadLost,
       );
       let nextFactorySwap: FactorySwapPresentationState | null =
         advancedFactorySwap.presentation;
