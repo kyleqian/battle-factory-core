@@ -538,6 +538,18 @@ class BattleActionTest(unittest.TestCase):
         self.assertEqual(rec["presses"][0]["toNextInput"], 2)
         self.assertEqual(rec["presses"][1]["toNextInput"], 4)
 
+    def test_first_delay_waits_before_the_first_key(self):
+        """bfx1 ROM_REPLAY_ACTION_FIRST_DELAY: the first key goes in `firstDelay` frames after the menu is first seen (turn 1's menu loses its first keys on the ROM)."""
+        a = lambda c: yobs("action", action=c)
+        want = {"kind": "action", "action": "bag", "turn": 1, "firstDelay": 2}
+        d = rd.RomDriver([want, {"kind": "move", "slot": 0}], YESNO_FUNCS)
+        out = []
+        for o in [a(0), a(0), a(0), a(1)]:
+            out.append(d.step(o))
+            d.advanced()
+        self.assertEqual(out[:3], [[], [], ["RIGHT"]])
+        self.assertEqual(d.act["presses"] or d.act["pending"]["frame"], 2)
+
     def test_run_no_answers_the_question_on_its_default_cursor(self):
         a = lambda c: yobs("action", action=c)
         y = lambda c: yobs("yesno", multi=c)

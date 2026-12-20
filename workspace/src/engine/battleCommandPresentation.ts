@@ -780,9 +780,10 @@ export function advanceBattleCommandPresentation(
     }
     case "bag-message": {
       const elapsed = state.lifecycle.phaseElapsed + 1;
-      return elapsed >= BAG_MESSAGE_RETURN_AT
-        ? withLifecycle(state, "action-menu", 0)
-        : withLifecycle(state, "bag-message", elapsed);
+      // bfx1: the tick that restores the menu also takes a key (the ROM's HandleInputChooseAction is installed that frame), so the redraw's frame is unchanged.
+      if (elapsed < BAG_MESSAGE_RETURN_AT) return withLifecycle(state, "bag-message", elapsed);
+      state = withLifecycle(state, "action-menu", 0);
+      break;
     }
     case "no-moves-message": {
       const elapsed = state.lifecycle.phaseElapsed + 1;
@@ -826,9 +827,9 @@ export function advanceBattleCommandPresentation(
     }
     case "forfeit-closing": {
       const elapsed = state.lifecycle.phaseElapsed + 1;
-      return elapsed >= FORFEIT_CLOSING_RETURN_AT
-        ? withLifecycle(state, "action-menu", 0, { forfeitCursor: 1, forfeitDisplayCursor: 1 })
-        : withLifecycle(state, "forfeit-closing", elapsed);
+      if (elapsed < FORFEIT_CLOSING_RETURN_AT) return withLifecycle(state, "forfeit-closing", elapsed);
+      state = withLifecycle(state, "action-menu", 0, { forfeitCursor: 1, forfeitDisplayCursor: 1 });
+      break;
     }
     case "forfeit-message": {
       const elapsed = state.lifecycle.phaseElapsed + 1;
@@ -839,14 +840,14 @@ export function advanceBattleCommandPresentation(
       // The dismissed box stays on screen (message frozen, cursor held at
       // its dismiss pose) through the reopen span, then the move menu is
       // redrawn byte-identical with the cursor unchanged.
-      if (elapsed >= REJECTION_MESSAGE_REOPEN_FRAMES) {
-        return withLifecycle(state, "fight-menu", 0, {
-          fightDisplayCursor: state.fightCursor,
-          rejectedSlot: null,
-          bounceFightMenuReopened: true,
-        });
-      }
-      return withLifecycle(state, "rejection-reopen", elapsed);
+      if (elapsed < REJECTION_MESSAGE_REOPEN_FRAMES) return withLifecycle(state, "rejection-reopen", elapsed);
+      // bfx1: the tick that reopens the move menu also takes a key (ROM frame dismiss+9, one before the redraw)
+      state = withLifecycle(state, "fight-menu", 0, {
+        fightDisplayCursor: state.fightCursor,
+        rejectedSlot: null,
+        bounceFightMenuReopened: true,
+      });
+      break;
     }
     default:
       state = advancePhaseElapsed(state);

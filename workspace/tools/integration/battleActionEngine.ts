@@ -2,7 +2,7 @@
 // one per tick and never inside a message: the cursor to BAG (1) / RUN (3), A; BAG prints its message and the menu comes back by itself; RUN opens the forfeit question (input from its box on):
 // NO is A on the default cursor, B is B, YES is UP then A. Each press is logged as the ROM driver's rows: the frame (from the first action-menu tick), the frames to the next press's
 // input-ready tick (or the menu's return) and the LCG steps over them.
-import { FORFEIT_BOX_AT } from "../../src/engine/battleCommandPresentation.ts";
+import { BAG_MESSAGE_RETURN_AT, FORFEIT_BOX_AT, FORFEIT_CLOSING_RETURN_AT } from "../../src/engine/battleCommandPresentation.ts";
 import { lcgDistance } from "./gapReplay.ts";
 import { PARTY_PLANS, PARTY_CANCEL_SLOT, isPartyAction, type ActionPress, type ActionRecord, type BattleAction, type PartyAction, type PartyScreen } from "./actionReplay.ts";
 import { PARTY_SELECT_OPEN_TOTAL_FRAMES } from "../../src/engine/battlePartySelect.ts";
@@ -27,6 +27,8 @@ export function observeAction(p: any): { s: "action" | "yesno" | "other"; cursor
   if (!p) return { s: "other", cursor: 0 };
   const phase = p.lifecycle.phase;
   if (phase === "action-menu") return { s: "action", cursor: p.actionCursor };
+  // bfx1: the tick that restores the menu already takes its key, as the forfeit question's tick that opens its box does
+  if ((phase === "bag-message" && p.lifecycle.phaseElapsed + 1 >= BAG_MESSAGE_RETURN_AT) || (phase === "forfeit-closing" && p.lifecycle.phaseElapsed + 1 >= FORFEIT_CLOSING_RETURN_AT)) return { s: "action", cursor: p.actionCursor };
   if (phase === "forfeit-question" && p.lifecycle.phaseElapsed + 1 >= FORFEIT_BOX_AT) return { s: "yesno", cursor: p.forfeitCursor };
   return { s: "other", cursor: 0 };
 }
@@ -168,7 +170,7 @@ function playPartyAction(action: PartyAction, turn: number, io: ActionIO, probe?
   }
 }
 
-export function playBattleAction(action: BattleAction, turn: number, io: ActionIO, probe?: number, openProbe?: readonly [number, number]): ActionRecord {
+export function playBattleAction(action: BattleAction, turn: number, io: ActionIO, probe?: number, firstDelay = 0, openProbe?: readonly [number, number]): ActionRecord {
   if (isPartyAction(action)) return playPartyAction(action, turn, io, probe, openProbe);
   const presses: ActionPress[] = [];
   const first = io.frame();
@@ -215,6 +217,10 @@ export function playBattleAction(action: BattleAction, turn: number, io: ActionI
     }
     if (o.s === "action") {
       if (stage === "nav") {
+        if (presses.length === 0 && pending === null && io.frame() - first < firstDelay) {
+          io.step([]);
+          continue;
+        }
         if (o.cursor === target) {
           stage = "sent";
           press("A", "menu", o.cursor);

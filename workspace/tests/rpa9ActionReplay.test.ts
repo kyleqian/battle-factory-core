@@ -145,6 +145,11 @@ describe("rpa9 the engine side of a battle action", () => {
     expect(observeAction(cmd("forfeit-question", {}, 10)).s).toBe("other");
     expect(observeAction(cmd("forfeit-question", { forfeitCursor: 0 }, 52))).toEqual({ s: "yesno", cursor: 0 });
     expect(observeAction(cmd("bag-message")).s).toBe("other");
+    // bfx1: the tick that restores the menu takes its key (BAG 99, forfeit closing 7 ticks after the press)
+    expect(observeAction(cmd("bag-message", {}, 97)).s).toBe("other");
+    expect(observeAction(cmd("bag-message", { actionCursor: 1 }, 98))).toEqual({ s: "action", cursor: 1 });
+    expect(observeAction(cmd("forfeit-closing", {}, 5)).s).toBe("other");
+    expect(observeAction(cmd("forfeit-closing", { actionCursor: 3 }, 6))).toEqual({ s: "action", cursor: 3 });
   });
   it("targets BAG at 1 and RUN at 3", () => {
     expect({ bag: ACTION_CURSOR.bag, "run-no": ACTION_CURSOR["run-no"], "run-b": ACTION_CURSOR["run-b"], "run-yes": ACTION_CURSOR["run-yes"] }).toEqual({ bag: 1, "run-no": 3, "run-b": 3, "run-yes": 3 });
@@ -174,6 +179,29 @@ describe("rpa9 the engine side of a battle action", () => {
     expect(rec.presses.map((p) => p.frame)).toEqual([0, 2]);
     expect(rec.presses[1]!.toNextInput).toBe(7);
     expect(keys.filter((k) => k.length > 0).length).toBe(2);
+  });
+});
+
+describe("bfx1 ROM_REPLAY_ACTION_FIRST_DELAY (opt-in): the first key waits for the delay", () => {
+  it("presses RIGHT only `firstDelay` ticks after the menu is first seen, and not at all by default", () => {
+    const run = (delay?: number) => {
+      const keys: string[][] = [];
+      let t = 0;
+      let cursor = 0;
+      const io = {
+        step: (b: readonly string[]) => { keys.push([...b]); if (b[0] === "RIGHT") cursor = 1; t += 1; },
+        command: () => ({ lifecycle: { phase: "action-menu", phaseElapsed: 0 }, actionCursor: cursor, forfeitCursor: 1 }),
+        frame: () => t,
+        ended: () => t > 12,
+        rng: () => 0,
+      };
+      const rec = playBattleAction("bag", 0, io, undefined, delay);
+      return { rec, keys };
+    };
+    expect(run().rec.presses[0]!.frame).toBe(0);
+    const d = run(3);
+    expect(d.rec.presses[0]).toMatchObject({ key: "RIGHT", frame: 3 });
+    expect(d.keys.slice(0, 4).map((k) => k.length)).toEqual([0, 0, 0, 1]);
   });
 });
 

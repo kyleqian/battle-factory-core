@@ -910,6 +910,10 @@ class DraftActionScript:
         return out
 
 
+# sInitialRentalMonRanges, Level 50 rows (battle_factory.c:170-179): the set ids GenerateInitialRentalMons can draw per challenge number
+RENTAL_RANGES_LV50 = [(110, 199), (162, 266), (267, 371), (372, 467), (468, 563), (564, 659), (660, 755), (372, 849)]
+
+
 class DraftRefuseScript:
     """rpa10 (opt-in --draft-menu R:refuse[:slot][:stage], from REPLAY_DRAFT_REFUSE): on the rental screen of round R's draft (R >= 2) the same-species refusal (D11,
     Select_OptionRentDeselect -> Select_AreSpeciesValid, battle_factory_screen.c:1949-1970, :2255). The policy's rentals go first until the one that holds the refused slot's species
@@ -928,7 +932,7 @@ class DraftRefuseScript:
         self.rom, self.round, self.extra = rom, round_number, extra
         self.variant = "refuse"
         self.phase, self.ev, self.presses, self.last_press, self.ready_idx = "pending", {}, [], None, None
-        self.plan, self.positions, self.refusal_sent, self.trace, self.ball_trace = None, [], False, [], []
+        self.plan, self.positions, self.refusal_sent, self.trace, self.ball_trace, self.rtrace = None, [], False, [], [], []
         if DraftRefuseScript.MONS is None:
             DraftRefuseScript.MONS = json.loads((Path(__file__).resolve().parents[2] / "src/data/gen/battle-frontier-mons.json").read_text())["entries"]
 
@@ -961,18 +965,47 @@ class DraftRefuseScript:
             return
         mons, pos = DraftRefuseScript.MONS, rom.first_selectable_positions(ids)
         slot = self.extra["slot"]
-        for t in ([slot] if slot is not None else range(6)):
-            if t in pos or t < pos[0]:
-                continue
-            others = [mons[i]["itemName"] for k, i in enumerate(ids) if k != t]
-            for cand in mons:
-                if cand["species"] == mons[ids[pos[0]]]["species"] and cand["index"] not in ids and cand["itemName"] not in others:
-                    dst = rom.save2() + SB2_RENTAL_MONS + t * RENTAL_MON_SIZE
-                    rom.o.write_u8(dst, cand["index"] & 0xFF)
-                    rom.o.write_u8(dst + 1, cand["index"] >> 8)
-                    self.ev["staged"] = {"slot": t, "from": ids[t], "to": cand["index"], "species": cand["species"], "twinSlot": pos[0]}
-                    return
-        raise RoundError(f"no slot to stage a same-species pair in {ids} (slot {slot})")
+        if rom.u8(rom.save2() + SB2_LVL_MODE_BITS) & 3 != 0:
+            raise RoundError("the refusal staging knows the Level 50 rental ranges only")
+        challenge = min(rom.u16(rom.save2() + SB2_FACTORY_STREAK) // 7, 7)
+        ranges = [RENTAL_RANGES_LV50[challenge]] + ([RENTAL_RANGES_LV50[challenge + 1]] if challenge < 7 else [])
+        in_range = lambda i: any(lo <= i <= hi for lo, hi in ranges)
+        for twin in pos[:2]:
+            for t in ([slot] if slot is not None else range(6)):
+                if t in pos or t < twin:
+                    continue
+                others = [mons[i]["itemName"] for k, i in enumerate(ids) if k != t]
+                cands = [c for c in mons if c["species"] == mons[ids[twin]]["species"] and c["index"] not in ids]
+                # a pair the generator could draw (in range, its own item) first; else the nearest the screen can still be shown (the screen reads species only)
+                for tier, ok in (("generator", lambda c: in_range(c["index"]) and c["itemName"] not in others), ("range", lambda c: in_range(c["index"])), ("any", lambda c: True)):
+                    cand = next((c for c in cands if ok(c)), None)
+                    if cand is not None:
+                        dst = rom.save2() + SB2_RENTAL_MONS + t * RENTAL_MON_SIZE
+                        rom.o.write_u8(dst, cand["index"] & 0xFF)
+                        rom.o.write_u8(dst + 1, cand["index"] >> 8)
+                        self.ev["staged"] = {"slot": t, "from": ids[t], "to": cand["index"], "species": cand["species"], "twinSlot": twin, "tier": tier}
+                        return
+        self.ev["notApplied"] = f"no slot to stage a same-species pair in {ids} (slot {slot}: not a policy pick, after the twin, a set of the twin's species to put there)"
+        self.phase = "done"
+
+    def _probe(self, ptr):
+        """Diagnostic (RPA10_PROBE=1): from the saved state at the RENT press, k idle advances then A: the advances until the choose task reads STATE_CHOOSE_MONS_INVALID (put back after)."""
+        from mgba._pylib import ffi
+        rom, o = self.rom, self.rom.o
+        frame, snap, out = o.frame, bytes(ffi.buffer(o.core.save_raw_state())), []
+        for k in range(6):
+            o.core.load_raw_state(snap)
+            for _ in range(k):
+                o.advance([])
+            o.advance(["A"])
+            n = 1
+            while dict(rom.tasks()).get(rom.st["Select_Task_HandleChooseMons"]) != STATE_CHOOSE_MONS_INVALID and n < 12:
+                o.advance([])
+                n += 1
+            out.append([k, n])
+        o.core.load_raw_state(snap)
+        o.frame = frame
+        return out
 
     def step(self, live, frames, cb2):
         rom, st, ev = self.rom, self.rom.st, self.ev
@@ -1006,6 +1039,9 @@ class DraftRefuseScript:
         cursor = rom.u8(ptr + SELECT_CURSOR)
         if self.phase == "run":
             self.ball_trace.append([idx, [[b[0], b[1]] for b in self._balls(ptr)]])
+            g = rom.sym["gMain"]
+            if self.refusal_sent:
+                self.rtrace.append([idx, menu_ready, choose_state, rom.u32(g + 0x20), rom.u16(g + 0x2E), rom.u16(g + 0x28), rom.u32(rom.sym["gRngValue"])])
         if self.phase == "after":
             n = frames - ev["pressFrame"]
             self.trace.append([n, cursor, rom.u32(rom.sym["gRngValue"]), self._balls(ptr)])
@@ -1036,6 +1072,13 @@ class DraftRefuseScript:
             self.ready_idx = idx
         if self.last_press is not None and frames - self.last_press < 8:
             return [], "dref-gap"
+        if not todo and menu_ready and want == "A" and os.environ.get("RPA10_PROBE") and "probe" not in ev:
+            ev["probe"] = self._probe(ptr)
+        if os.environ.get("RPA10_STATE_DIR") and "staged" in ev:
+            from mgba._pylib import ffi
+            d = Path(os.environ["RPA10_STATE_DIR"])
+            d.mkdir(parents=True, exist_ok=True)
+            (d / f"{len(self.presses):02d}-{want}-{idx}.state").write_bytes(bytes(ffi.buffer(rom.o.core.save_raw_state())))
         out = self._send(want, frames, idx)
         if not todo and menu_ready and want == "A":
             self.refusal_sent, ev["refusePressIdx"] = True, idx
@@ -1045,7 +1088,7 @@ class DraftRefuseScript:
 
     def record(self):
         ev = self.ev
-        out = {"round": self.round, "variant": "refuse", **self.extra, "done": self.phase == "done" and "notApplied" not in ev, "phase": self.phase, **ev, "presses": self.presses, "ballTrace": self.ball_trace, "trace": self.trace}
+        out = {"round": self.round, "variant": "refuse", **self.extra, "done": self.phase == "done" and "notApplied" not in ev, "phase": self.phase, **ev, "presses": self.presses, "ballTrace": self.ball_trace, "trace": self.trace, "refTrace": self.rtrace}
         if "rngAtPress" in ev and "rngAtInput" in ev:
             out["draws"] = lcg_distance(ev["rngAtPress"], ev["rngAtInput"])
         if "pressFrame" in ev:
