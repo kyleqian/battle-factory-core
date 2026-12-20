@@ -28,7 +28,7 @@ export function sessionAtAnchor(refSeed: number, scene: "on" | "off", afterBattl
       seenBattleMode += 1;
     }
     prevMode = st.rngMode;
-    session.tick(st.factorySwap ? new Set<GbaButton>() : player.decide(st));
+    session.tick(player.decide(st));
   }
   throw new Error(`seed ${refSeed} did not reach the end of battle ${afterBattle}`);
 }
