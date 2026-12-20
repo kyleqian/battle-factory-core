@@ -5,6 +5,7 @@ import {
 import {
   BATTLE_COMMAND_ACTION_ENTER_DELAY,
   BAG_MESSAGE_RETURN_AT,
+  REJECTION_MESSAGE_REOPEN_FRAMES,
   FORFEIT_BOX_AT,
   FORFEIT_CLOSING_RETURN_AT,
   BATTLE_COMMAND_ACTION_LABELS,
@@ -425,6 +426,19 @@ describe("battle-command phase-relative lifecycle", () => {
       const idle = advanceFrames(closing, FORFEIT_CLOSING_RETURN_AT);
       expect([idle.lifecycle, idle.actionCursor]).toEqual([{ phase: "action-menu", phaseElapsed: 0 }, 3]);
     }
+  });
+
+  it("bfx1: the tick that reopens the move menu after a rejection message already takes its key (ROM: Torment dismiss A at 968, a RIGHT at 977 moves the cursor)", () => {
+    const { request, rules } = canonicalBoundary();
+    const menu = advanceFrames(createBattleCommandPresentation(request, rules), BATTLE_COMMAND_ACTION_ENTER_DELAY);
+    const reopen = { ...menu, lifecycle: { phase: "rejection-reopen", phaseElapsed: 0 }, rejectedSlot: 0, fightCursor: 0 } as BattleCommandPresentationState;
+    const right = new Set(["RIGHT"] as const);
+    const early = advanceBattleCommandPresentation(advanceFrames(reopen, REJECTION_MESSAGE_REOPEN_FRAMES - 2), right);
+    expect([early.lifecycle.phase, early.fightCursor]).toEqual(["rejection-reopen", 0]);
+    const at = advanceBattleCommandPresentation(advanceFrames(reopen, REJECTION_MESSAGE_REOPEN_FRAMES - 1), right);
+    expect([at.lifecycle, at.fightCursor, at.fightDisplayCursor, at.rejectedSlot]).toEqual([{ phase: "fight-menu", phaseElapsed: 0 }, 1, 0, null]);
+    const idle = advanceFrames(reopen, REJECTION_MESSAGE_REOPEN_FRAMES);
+    expect([idle.lifecycle, idle.fightCursor, idle.fightDisplayCursor]).toEqual([{ phase: "fight-menu", phaseElapsed: 0 }, 0, 0]);
   });
 
   it("hands POKéMON the request-owned legal indexes and submits only an exact returned switch", () => {

@@ -840,14 +840,14 @@ export function advanceBattleCommandPresentation(
       // The dismissed box stays on screen (message frozen, cursor held at
       // its dismiss pose) through the reopen span, then the move menu is
       // redrawn byte-identical with the cursor unchanged.
-      if (elapsed >= REJECTION_MESSAGE_REOPEN_FRAMES) {
-        return withLifecycle(state, "fight-menu", 0, {
-          fightDisplayCursor: state.fightCursor,
-          rejectedSlot: null,
-          bounceFightMenuReopened: true,
-        });
-      }
-      return withLifecycle(state, "rejection-reopen", elapsed);
+      if (elapsed < REJECTION_MESSAGE_REOPEN_FRAMES) return withLifecycle(state, "rejection-reopen", elapsed);
+      // bfx1: the tick that reopens the move menu also takes a key (ROM frame dismiss+9, one before the redraw)
+      state = withLifecycle(state, "fight-menu", 0, {
+        fightDisplayCursor: state.fightCursor,
+        rejectedSlot: null,
+        bounceFightMenuReopened: true,
+      });
+      break;
     }
     default:
       state = advancePhaseElapsed(state);
