@@ -986,6 +986,15 @@ class Rom:
                 return ((self.o.read_u16(t + 8 + 12) << 16) | self.o.read_u16(t + 8 + 14)) & ~1
         return None
 
+    def task_data(self, func, index):
+        """data[index] of the live task running `func` (None when none is live)."""
+        base = self.sym["gTasks"]
+        for i in range(TASK_COUNT):
+            t = base + i * TASK_SIZE
+            if self.u8(t + 4) and self.u32(t) & ~1 == func:
+                return self.o.read_u16(t + 8 + 2 * index)
+        return None
+
     def watch(self):
         return (self.u16(self.sym["gTrainerBattleOpponent_A"]), *(self.u16(self.sym["gFrontierTempParty"] + 2 * i) for i in range(3)))
 

@@ -19,6 +19,7 @@ PLANS = {
     "record-yes": [("goto", "record"), ("key", "menu", "A"), ("key", "question", "UP"), ("key", "question", "A"), ("key", "message", "A"), ("continue",)],
 }
 ITEM_INDEX = {"record": 1, "rest": 2, "retire": 3}  # MULTI_GO_ON_RECORD_REST_RETIRE; one less when the record is disabled
+YESNO_INPUT_DELAY = 5
 IGNORED_WAIT = 2  # frames after a press with no change of the screen before it counts as ignored (B on the menu, a cursor at the end of a non-wrapping list)
 CAP = 4000
 
@@ -61,19 +62,17 @@ class GoonVariant:
         where = next((k for k, (a, b) in ranges.items() if a <= ip < b or (ret is not None and a <= ret < b)), None)
         cursor = o.read_u8(st["sMenu"] + 2)
         cursor = cursor - 256 if cursor > 127 else cursor
+        if where == "recorded":
+            ctx = st["sGlobalScriptContext"]
+            return "message", rom.u8(ctx + 1) == 2 and rom.u32(ctx + 4) & ~1 == st["WaitForAorBPress"], 0
         if where is None:
-            lo, hi = ranges["recorded"]
-            if lo <= ip < hi:
-                ctx = st["sGlobalScriptContext"]
-                waiting = rom.u8(ctx + 1) == 2 and rom.u32(ctx + 4) & ~1 == st["WaitForAorBPress"]
-                return "message", waiting, 0
             return None, False, cursor
         multichoice = st["Task_HandleMultichoiceInput"] in live
         if multichoice and where in ("menu", "headmenu", "record", "retire"):
             stage = "menu" if where in ("menu", "headmenu") else "question"
             return stage, rom.u8(st["sProcessInputDelay"]) == 0, cursor
         if where == "rest" and st["Task_HandleYesNoInput"] in live:
-            return "yesno", True, cursor
+            return "yesno", (rom.task_data(st["Task_HandleYesNoInput"], 2) or 0) >= YESNO_INPUT_DELAY, cursor  # Task_HandleYesNoInput ignores keys until tRight (data[2]) counted 5
         return None, False, cursor
 
     def step(self, rom, live, frames, ranges):
@@ -92,7 +91,7 @@ class GoonVariant:
                 self.done, self.applies = True, False
                 return [], False
         if frames - self.origin > CAP:
-            raise RuntimeError(f"goon variant {self.variant}: no end in {CAP} frames (plan left {self.queue[:2]})")
+            raise RuntimeError(f"goon variant {self.variant}: no end in {CAP} frames (plan left {self.queue[:2]}; presses {self.presses}; stage {stage} ready {ready} cursor {cursor})")
         w = self.waiting
         if w is not None:
             changed = sig != w["sig"]
