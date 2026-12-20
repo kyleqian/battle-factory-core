@@ -13,6 +13,16 @@ defects are all authorized in the finish-up mission (`docs/factory-finish-scope.
 gameplay / RNG when proved against source; use main-lane ownership and gameplay gates. Historical presentation-only
 exclusions are superseded. Unrelated expansions stay parked.
 
+## #248 — After a turn the ROM blocks input and the bounce while the foe AI scores its move (aic1, 2026-12-20; a timing residual with a lead)
+
+- **Symptom:** at challengeNum >= 2 the next action menu is drawn but the ROM reads no key and runs no AnimateSprites for the length of the AI pass
+  (`BattleAI_DoAIProcessing` in one main-loop pass): 557 ROM turns, OFF mean 2.55 / median 2 / max 16 frames, ON 2.33 / 1 / 15; >= 1 frame on ~88 % of turns
+  (AI mask 7: 4.5 mean), 0 at challengeNum < 2. The engine blocks 0, so a key pressed in that window is taken a few frames early and the bounce keeps moving.
+- **Lead (not taken, below the 90 % bar set for aic1):** `B = floor((K + predicted AI cycles) / 280896)` from a board-only predictor (foe moves, PP)
+  hits 62.7 % exact / 89.3 % within 1 frame on held-out turns (the current 0 hits ~10 %); per-command cycles depend on the stats divided, so command
+  counts alone do worse. A D4 faithful-timing rule with that predictor would be a large step closer; `docs/aic1-ai-pass-input-block.md` (cycle table,
+  `aiPassModel.py`). Compare class `rom-ai-pass-input-block` covers the menu actions meanwhile. Turn 1 keeps #87.
+
 ## #247 — Rented-ball display on the rental screen: the remainder after bal1 (rpa8b / bal1, 2026-12-20; a timing residual)
 
 - **Fixed by bal1 (`docs/bal1-rented-ball-display.md`):** on round >= 2 drafts the screen shows the post-advance struct tile on light passes, the previous
