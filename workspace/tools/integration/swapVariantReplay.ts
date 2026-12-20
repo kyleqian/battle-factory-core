@@ -238,6 +238,18 @@ export interface PhaseBand {
   lag: readonly number[];
 }
 export const KNOWN_PHASE = "rom-key-lag-frame-phase";
+export const KNOWN_QUIT_RETURN = "rom-quit-return-lag-phase";
+
+/** Class `rom-quit-return-lag-phase` (rpa7b): the own list's return after NO at "Quit swapping?" opened from CANCEL. The ROM's case-7 pass of Swap_Task_ScreenInfoTransitionIn (the info text; no species or category on CANCEL) ends 3..12 scanlines
+ * before the next VBlank, so the list is ready 38 advances after the NO's A (the engine's value); a frame's extra CPU load (the sound mixer's heavy frame, every 25th) tips the pass over and the ROM takes one lag frame: 39. The class is exactly that: the last step's
+ * frames and draws are one more on the ROM, every other row equal (evidence/rpa7b: sweep of 40 press phases, 38 on 38 and 39 on 2, 25 frames apart; the ball cursor's pass is ~355 scanlines and lags in 40 of 40, which is the engine's B path). */
+export function quitReturnLagClass(variant: string, rows: CompareRow[]): boolean {
+  if (variant !== "cancel") return false;
+  const bad = rows.filter((x) => !x.match);
+  const last = rows.filter((x) => x.row.startsWith(`step${Math.max(...rows.map((y) => Number(/^step(\d+)\./.exec(y.row)![1])))}.`));
+  const names = last.filter((x) => x.row.endsWith(".frames") || x.row.endsWith(".draws")).map((x) => x.row);
+  return bad.length === 2 && bad.every((x) => names.includes(x.row) && typeof x.rom === "number" && typeof x.engine === "number" && x.rom === x.engine + 1);
+}
 
 /** Class `rom-key-lag-frame-phase` for the swap list's held key (rpa4b; the rental screen's holdLagClass on the list's two-cursor walk): the ROM's cursor changes go the engine's way (same cursors in the same order),
  * the first intervals are the engine's, and an interval that follows a landing on a band ball is the engine's, one frame longer where the engine prices the ball cheap, or one frame shorter where it prices it costly
@@ -302,6 +314,7 @@ export function compareVariant(spec: SwapVariantSpec, rom: Row[], engine: Row[],
     plan.forEach((s, n) => rows.push(cmp(`step${n}.${s.button}@${s.from}.frames`, r[n]!.frames, e[n]!.frames)));
     plan.forEach((s, n) => rows.push(cmp(`step${n}.${s.button}@${s.from}.draws`, r[n]!.draws, e[n]!.draws)));
     plan.forEach((s, n) => rows.push(cmp(`step${n}.${s.button}@${s.from}.cursorsAfter`, r[n]!.after, e[n]!.after)));
+    if (!rows.every((x) => x.match) && quitReturnLagClass(spec.variant, rows)) return { rows, match: false, known: KNOWN_QUIT_RETURN };
   }
   return { rows, match: rows.every((x) => x.match) };
 }

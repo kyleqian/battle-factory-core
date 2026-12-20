@@ -1169,12 +1169,14 @@ describe("Milestone M-B step 2: effectiveness-aware winning policy", () => {
       // so the exploring presses meet other phases): 42447 / turn 25 -> 37611 / turn 15; same battle 2 / depth 1 / OK / roundLost. A trajectory pin, not a ROM frame.
       // + rpa1 (a costly LEFT/RIGHT cursor move on the rental screen loses the next frame's ReadKeys, ROM-measured): +16 frames as on the old path, 37611 -> 37627.
       // rpa3d (a battle starts from the live RNG at its inBattle frame: a new trajectory): 37627 / turn 15 -> 39519 / turn 18; same battle 2 / roundLost / depth 1.
-      frames: 39519,
+      // rpa7b (ISSUES #245: the own list's return after NO at Quit swapping from CANCEL is ready 37 ticks after the handoff, the ROM's 38 advances, was 38; the exploring presses land on new phases):
+      // 39519 / turn 18 -> 29574 / turn 5; same battle 2 / OK / roundLost / depth 1. A trajectory pin, not a ROM frame.
+      frames: 29574,
       outcome: "OK",
       endState: "roundLost",
       maxBattleDepth: 1,
       battle: 2,
-      turn: 18,
+      turn: 5,
     });
     expect(runSeed(1, options)).toMatchObject({
       // msg175: 26878 -> 26810 (shorter used prints); trn178 (the Scene OFF action-transition pause): 26810 -> 27058; same battle / turn / end state.
@@ -1259,12 +1261,13 @@ describe("Milestone M-B step 2: effectiveness-aware winning policy", () => {
       // rpa3b (see seed 0: the next trainer is rolled from the live RNG, so the exploring presses meet other phases): 41695 / battle 2 / depth 1 / turn 23 -> 47497 / battle 3 / depth 2 / turn 15;
       // still OK / roundLost. A trajectory pin, not a ROM frame.
       // rpa3d (a battle starts from the live RNG at its inBattle frame: a new trajectory): 47497 / battle 3 turn 15 / depth 2 -> 64136 / battle 4 turn 14 / depth 3; roundLost.
-      frames: 64136,
+      // rpa7b (see seed 0: the own list's return after NO from CANCEL, ROM 38): 64136 / battle 4 turn 14 -> 72031 / battle 4 turn 21; same depth 3 / OK / roundLost. A trajectory pin, not a ROM frame.
+      frames: 72031,
       outcome: "OK",
       endState: "roundLost",
       maxBattleDepth: 3,
       battle: 4,
-      turn: 14,
+      turn: 21,
     });
   });
 

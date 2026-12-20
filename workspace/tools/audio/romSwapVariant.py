@@ -106,7 +106,8 @@ class SwapLog:
             self.mons = [sep.read_party_member(rom.o, rom.sym[sym] + i * 100)["species"] for sym in ("gPlayerParty", "gEnemyParty") for i in range(3)]
         if os.environ.get("ROM_REPLAY_SWAP_TRACE") == "1":
             g = rom.sym["gMain"]
-            if buttons and not self.saved and os.environ.get("ROM_REPLAY_SWAP_SAVE_STATE"):
+            at_no = os.environ.get("ROM_REPLAY_SWAP_SAVE_AT") != "quit-no" or (list(buttons) == ["A"] and f[0] == "yesno-quit" and f[4] == 1)  # rpa7b: save right before the A on NO at "Quit swapping?"
+            if buttons and at_no and not self.saved and os.environ.get("ROM_REPLAY_SWAP_SAVE_STATE"):
                 from mgba._pylib import ffi  # noqa: E402
                 SwapLog.saves += 1
                 path = f"{os.environ['ROM_REPLAY_SWAP_SAVE_STATE']}-{SwapLog.saves}.state"
