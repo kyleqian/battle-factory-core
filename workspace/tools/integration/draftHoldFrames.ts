@@ -33,7 +33,7 @@ function lcgDraws(a: number, b: number, limit = 20000): number | null {
 }
 
 /** The six rental slots (species name and category as the screen prints them) of the ROM's draft, from its rental set ids. */
-function slotsOfSetIds(ids: readonly number[]) {
+export function slotsOfSetIds(ids: readonly number[]) {
   const mons = (frontierMons as unknown as { entries: { species: string }[] }).entries;
   const headers = new Map((speciesHeaders as unknown as { speciesHeaders: { species: string; name: string; category: string }[] }).speciesHeaders.map((h) => [h.species, h]));
   return ids.slice(0, 6).map((id) => {

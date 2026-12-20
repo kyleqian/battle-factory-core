@@ -23,6 +23,7 @@
 #   REPLAY_DRAFT_SUMMARY_KEYS=K,K,... (rpa6, needs REPLAY_DRAFT_SUMMARY): 1..8 page / mon presses (LEFT|RIGHT = page, UP|DOWN = mon) on the first view's open summary screen, each at the first advance the ROM
 #     takes it; the compare adds per press the advances to the next input, the page and mon shown, the LCG draws; -kRRLDU (first letters).
 #   REPLAY_DRAFT_MENU=R:close|others|deselect (rpa1): in the draft of round R (R >= 2) a menu variant the policy never plays, before any rental; -dmenu<R-variant>.
+#     rpa8: R:decline[:a|b] (rent three, then NO at the confirm via A or B, D12) and R:noop[:KEYS[:rents]] (KEYS = UP+DOWN+L+R+SELECT+START or a subset, rents 0..2 first; L is skipped when the save's button mode is L=A, D4).
 #   REPLAY_DRAFT_HOLD=R:dir:frames[:early[:rents]] (rpa1, rpa1b): in the draft of round R (R >= 2) hold dir (LEFT|RIGHT|UP|DOWN) for `frames` advances before any rental (the ROM's auto-repeat runs), then release;
 #     rents (0..2, default 0; rpa1b): that many rentals first (slot 0, then RIGHT and slot 1), so the held cursor runs with rented balls (their Random() rolls); with rents the compare adds the `rolls` row; -dholdR-DIR-FRAMES-EARLY-RENTS.
 #     early (0..60): first A, B at the menu's first input, and the hold starts that many advances after the B (the mon pic still closing); -dholdR-DIR-FRAMES[-EARLY].
