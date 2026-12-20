@@ -724,7 +724,7 @@ records until the screen takes a cursor key again; every press is one exact adva
 the reason); `:stage` writes a pair into the six set ids before `CB2_InitSelectScreen` state 5 builds the Pokemon (a set of the twin's species over a slot the policy does not pick and that follows the twin: the policy's
 picks and final team stay what the engine's `round` mode drafted). Staging prefers a set the generator could draw (in this challenge's range and with an item no other slot holds; `tier` `generator`), then one in
 range, then any; the tier is in the drive record (`staged`). Compare rows: `ready`, `sent`, `refused` (the choose task read 11), `refusedIdx` / `refusalDelay` (RENT press to the first advance the refusal takes A), `nextInput`, `draws`,
-`selected`, `cursor`, `balls`, `ballTrace` / `ballLag`. Tests: `tests/rpa10DraftRefuseReplay.test.ts` (5 tests). Diagnostics (off by default): `refTrace` per advance after the RENT press; `RPA10_PROBE=1` replays the RENT press from a saved state after k = 0..5 idle advances.
+`selected`, `cursor`, `balls`, `ballTrace` / `ballLag`. Tests: `tests/rpa10DraftRefuseReplay.test.ts` (10 tests, rpa10b's class tests included). Diagnostics (off by default): `refTrace` per advance after the RENT press; `RPA10_PROBE=1` replays the RENT press from a saved state after k = 0..5 idle advances.
 
 **ROM table** (`.integration/evidence/rpa10/a1/`, `table.txt`; 8 applied views, seeds 2179400..2179410, Scene off and on, challenges 0..7, R 2 and 3; 3 not applied because no slot fits a staged pair).
 In all 8: the press schedule (`sent`), the picks, the cursor, the draws (20), the advances to the next input (20) and the refusal itself (the choose task reads 11) MATCH.
@@ -751,9 +751,44 @@ the emulator's frame boundary is the iteration's CPU cost against the frame: the
 one here). A real player meets it with any real same-species pair (2.75 % of drafts) on A at RENT; the screen is the same either way and `nextInput` / `draws` match, only the first advance that the dismiss A is
 taken moves by one. The rows `ready` (RIGHT 55 / 56, 116 / 117 in 2179401 and 2179407) show the same one-advance slip on a plain cursor move before the refusal; those do not change `sent`.
 
-**Not done, by the stop rule.** No `knownDifference` class was added for it: that is a supervisor decision (the precedent classes name an exact shape: refusal delay ROM 1 against engine 2, every other row equal, evidence = the probe).
-Two views (2179400, 2179410) also leave the `ball-display-lag` window by one advance (engine 3 behind the ROM's sprite struct once, e.g. 2179400 tile 32 at 61 against engine 32 at 64 after the RIGHT presses at 53 / 61): **Part B
-(the pixel proof of the class, rpa8's open item) was NOT run**; those two views are the first ones it should check. `REPLAY_DRAFT_REFUSE` stays an opt-in view with no "For the day job" line (not green).
+**rpa10b: the cause (CPU trace) and the class `rom-cpu-lag-frame-refuse`.** `tools/probe/rpa10CpuTrace.py` single-steps the CPU of the advances after the RENT press from a raw state the driver saved before the press
+(`RPA10_STATE_DIR=DIR` on a `REPLAY_DRAFT_REFUSE` drive writes `DIR/NN-KEY-IDX.state`; evidence `.integration/evidence/rpa10b/`, cpu/ and the k = 0..7 sweeps `cpu-2179400-A110.json`, `cpu-2179401-A110.json`). The A pass that
+refuses (`Select_Task_HandleMenu` -> `Select_OptionRentDeselect` -> `Select_PrintCantSelectSameMon` + `Select_ErasePopupMenu` -> state 11) costs about **231.3-231.9k cycles** from `ReadKeys` to `WaitForVBlank`
+(a frame is 280,896). It overruns the VBlank, and so costs a lag frame, **iff the pass starts later than about 49.1k cycles after the frame boundary**: that start is the previous VBlank handler's length, and the handler's
+`SoundMain` mixer cost depends on the song phase and the voices, which the engine does not keep. Overrun: the choose task reads 11 two advances after the press (the engine's value, always); no overrun: one advance after,
+and the dismiss A is taken one advance earlier too. The sweep above (2179400: 2, 1, 1, 2, 2, 2; 2179401: always 1) is that start moving with k. **No deterministic rule from engine-visible state exists** (the start is the
+mixer's phase), so this is the press-phase CPU class of rsd2 / rpa6b / hnt20b, not an engine change: **`src/` is untouched.** The CPU trace was run on 2179400 and 2179401 only (the other views were not traced, for time).
+
+**The class** (`knownDifference: "rom-cpu-lag-frame-refuse"`, `matchExceptKnown` only, never `match`; `draftActionCompare` in `tools/integration/draftMenuReplay.ts`, refuse option only). Exactly these differences, every other
+row (`sent`, `refused`, `nextInput`, `draws`, `selected`, `cursor`, the final `balls`) must MATCH:
+1. `refusalDelay` ROM = engine or engine - 1, and `refusedIdx` moves by the same (never later, never 2 earlier);
+2. the last press (the dismiss A): `ready` moves by exactly the same (ROM 1 earlier iff the refusal was);
+3. a press taken in cursor mode (RIGHT, or the A that rents; both wait for the screen to take RIGHT) with the cursor on a slot of 66..84 px (the rpa1 phase band): `ready` one later than the engine's if the slot is below 79 px
+   (the engine prices no lag there, the ROM lagged), one earlier at 79 px or more (the engine prices a lag, the ROM did not): the same band class as `rom-key-lag-frame-phase`;
+4. `ballTrace`: the engine's tile may trail the ROM sprite struct by up to 3 advances (the old class: 2) or lead it by 1 (the ROM lost an `AnimateSprites` frame; seen once, 2179453). Four behind, two ahead: DIFFERS.
+Tier-1 tests (`tests/rpa10DraftRefuseReplay.test.ts`) fail without the class and pin each bound (an earlier refusal without the dismiss slip, a moved `nextInput` / `draws` / cursor, a late refusal, a RIGHT slip off the band or
+the wrong way round for its width, a ball trail of 4, a lead of 2, any non-refuse option).
+
+**Proof** (`.integration/evidence/rpa10b/live/*.cmp.json`, `offline-cmp.txt`; the real compare of the 8 views of the ROM table and 27 more fresh views, seeds 2179420..2179464, Scene off and on, R 2 and 3, challenges 0..7,
+re-scored with the final class): 35 applied views, **35 `matchExceptKnown`, 0 DIFFERS** (26 `rom-cpu-lag-frame-refuse`, 9 only inside the old `ball-display-lag` window); the refusal delay is ROM 1 / engine 2 in 21 of the 35 and
+2 / 2 in 14; `nextInput` and `draws` match in all 35. 7 more seeds had no slot to stage a pair (not applied), and 2179456's engine run died on an unrelated frame budget in battle 8 (no `draftMenu` row; not this option).
+Honest status of the fit: the class was first written from the 8 views; three later batches (2179428, 2179441 / 2179453) each exposed one more shape (a RIGHT one early at >= 79 px; the 3-advance ball trail where there is
+no band landing; the cursor-mode A's slip and the 1-advance ball lead), which are now in the class; 2179457 and 2179460..2179462 were scored live with the final class and matched without a further change (2179463 / 2179464 were not finished in time).
+The shape with a single view behind it is the ball lead of 1 (2179453); the early RIGHT is 2179428 and a few later ones.
+
+| original 8 | class | | original 8 | class |
+|---|---|---|---|---|
+| 2179400 | refuse (balls trail 3) | | 2179404 | ball-display-lag |
+| 2179401 | refuse (delay 1, RIGHT +1, dismiss -1) | | 2179406 | refuse (delay 1, dismiss -1) |
+| 2179402 | refuse (delay 1, dismiss -1) | | 2179407 | refuse (delay 1, RIGHT +1, dismiss -1) |
+| 2179403 | ball-display-lag | | 2179410 | refuse (delay 1, dismiss -1, balls trail 3) |
+
+**What a real player sees:** a real draft with a same-species pair (2.75 % of drafts) refused on A at RENT: the message is the same screen and the same text; on the ROM it appears one frame (about 16 ms) earlier in a bit more
+than half of the presses and on the engine's frame in the rest, depending on the sound mixer's phase at that moment; the dismiss follows it by the same one frame; the cursor, picks, RNG draws and the next accepted input
+are identical. The balls' roll can sit up to 3 frames behind, as in every other rental-screen view. Not covered: the pixel proof of the ball display (rpa8's Part B), and the ROM's overrun per press beyond 2179400 / 2179401.
+
+**For the day job: `REPLAY_DRAFT_REFUSE=R[:slot][:stage]`** (`REPLAY_DRAFT_REFUSE=2:stage` on `tools/audio/romRoundReplay.sh SEED power-v1 never CHALLENGE`): read the view's draft-menu row (`knownDifference`: `rom-cpu-lag-frame-refuse`, `ball-display-lag` or null for a plain match); a plain DIFFERS
+is a new shape, not a known one (a moved `nextInput` or draw count, a refusal 2 advances early or late, a RIGHT slip outside the 66..84 px band).
 
 ## Not covered (yet)
 
@@ -765,7 +800,7 @@ Two views (2179400, 2179410) also leave the `ball-display-lag` window by one adv
 - The look and timing of Noland's lines on the site (box by box, frames): the replay compares which lines play, not how they are drawn.
 - Return battles past 63 (84, 105, ...): the lab stages challenges 0..7; battle 63 is reached as the second round of a run from challenge 7.
 - On the screens: the summary screen from the rental screen is `REPLAY_DRAFT_SUMMARY` (round 2 onward only, one candidate, pages and mon presses are `REPLAY_DRAFT_SUMMARY_KEYS` (rpa6; its +-1 mon-change slips are the CPU-time class `rom-cpu-lag-frame-mon`, rpa6b), not more than two views (the way in's 64-against-63 is understood and accepted, and a second view between rents is `REPLAY_DRAFT_SUMMARY2`: rsd2); round 1's draft is the
-  anchor draft the tests cover); a direction held on the rental screen is `REPLAY_DRAFT_HOLD` (rpa1) and the menu variants `close`, `others`, `deselect` (rpa1) and the confirm's NO / B (`decline`) and the no-op keys (`noop`) are `REPLAY_DRAFT_MENU` (rpa8; the summary's other pages are not covered); the rental screen's same-species refusal is `REPLAY_DRAFT_REFUSE` (rpa10; reachable on 2.75 % of real drafts, driven on a staged pair; its refusal delay differs by one advance in 5 of 8 views, see the section; the swap screen's is
+  anchor draft the tests cover); a direction held on the rental screen is `REPLAY_DRAFT_HOLD` (rpa1) and the menu variants `close`, `others`, `deselect` (rpa1) and the confirm's NO / B (`decline`) and the no-op keys (`noop`) are `REPLAY_DRAFT_MENU` (rpa8; the summary's other pages are not covered); the rental screen's same-species refusal is `REPLAY_DRAFT_REFUSE` (rpa10; reachable on 2.75 % of real drafts, driven on a staged pair; its refusal delay differs by one advance in about half the views and is the class `rom-cpu-lag-frame-refuse`, see the section; the swap screen's is
   `REPLAY_REFUSE`, only staged: a real trainer never has a Pokemon to refuse). Cancel after YES is covered (policy `cancel`).
 - Open Level (level 100 sets 372..881): the lab and the replay are Level 50 only.
 - The Lobby's look and timing (the site shows none of its screens); its result is compared with `REPLAY_LOBBY=1` (above). The symbol and the other counters are
