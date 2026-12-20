@@ -1,3 +1,10 @@
+## 2026-12-18 — Mac top layer: aac2, the iPhone sound files re-encoded (ISSUES #243 closed)
+
+- **State:** branch `aac2` (Mac), on `59eb64207`; not on the site. Only `src/assets/gen/audio/aac/*.m4a`, the manifest `alt` section, the AAC tool, tests and docs change.
+- **Did:** all 970 AAC twins re-encoded with Apple's AAC encoder (`--encoder aac_at`): SEs 96 kbps from their lossless recording (530 / 540 proven byte-for-byte sources, the rest from the Ogg), cries 24 kbps, songs 64 kbps; the 160 arc1 twins made, `alt.pending` gone. CoreAudio decode lag = manifest lead on 970 / 970. SEs vs lossless: old 10.9 -> new 19.7 dB median, none worse; Kyle's confusion sound 8-12 -> 23 dB. AAC set 10.13 -> 14.20 MB. `docs/aac2-apple-aac.md`.
+- **Next:** fold it (no conflicts expected outside PROGRESS / ISSUES); the site picks it up with the next deploy (re-upload the engine archive if the stamp is unchanged).
+- **Notes:** the box cannot rerun the encode (no AAC encoder, `aac_at` is macOS-only). Audio tests 18 files / 135 pass on the Mac.
+
 ## 2026-12-18 — CAX31 daily run (supervisor, Opus 5.5, 2026-12-17 13:30 -> stopped 17:34 UTC on the account session limit; no wind-down, no gates)
 
 - **Ended 17:34** (429 session limit): last fold rqa5 `59eb64207`; dcf2 (`e07fe1cab` side merge) and aif2 folded before it; the fcs11 synthetic catcher and the rqa6 worker were killed (fcs11: 2 verdicts identical, 48 / 48 and 122 / 122 menus). The make-up round hunt ran to 00:30 on its own (911 rounds, 906 match, triage 1 still-differ / 1 stall / 3 cap). Leftovers cleaned by the 12-18 run.
