@@ -175,6 +175,26 @@ export function moveOpenLagRows(rom: ActionRecord | undefined, engine: ActionRec
   return shifted(ra, ea, 0, 1) && shifted(rb, eb, 1, 0) && JSON.stringify(actionSig({ ...ra, toNextInput: ea.toNextInput })) === JSON.stringify(actionSig(ea)) && JSON.stringify(actionSig({ ...rb, frame: eb.frame })) === JSON.stringify(actionSig(eb));
 }
 
+/** pty1d: after the A on a party Pokemon (its SWITCH / SUMMARY window opens) and after the B out of that window, the ROM's next input is 3 frames, the engine's 2: the ROM's pass skips ReadKeys on
+ * one frame (a lag frame), so a press / release / press inside three frames is no new edge (docs/parity-mac/round-replay.md rpa11 (d), lag/ trace). Class `rom-cpu-lag-frame-party-window` accepts
+ * exactly: rows of a party-sub-b / party-summary visit, the window-open row (party A, after sub:*) and the window-close row (sub B, after party:*) with `toNextInput` ROM 3 against engine 2 (or equal),
+ * every later row's frame shifted by the lags before it and nothing else; stage, key, cursor, draws, `after` and every other row's toNextInput equal. At least one lag row (else it is a plain match). */
+export const PARTY_WINDOW_LAG_CLASS = "rom-cpu-lag-frame-party-window";
+const PARTY_WINDOW_LAG_ACTIONS: readonly string[] = ["party-sub-b", "party-summary"];
+const isPartyWindowRow = (p: ActionPress) => (p.stage === "party" && p.key === "A" && p.after?.startsWith("sub:") === true) || (p.stage === "sub" && p.key === "B" && p.after?.startsWith("party:") === true);
+export function partyWindowLagRows(rom: ActionRecord | undefined, engine: ActionRecord | undefined): boolean {
+  if (rom === undefined || engine === undefined || rom.action !== engine.action || !PARTY_WINDOW_LAG_ACTIONS.includes(rom.action) || rom.presses.length !== engine.presses.length) return false;
+  let shift = 0;
+  for (let i = 0; i < rom.presses.length; i += 1) {
+    const r = rom.presses[i] as ActionPress;
+    const e = engine.presses[i] as ActionPress;
+    const lag = isPartyWindowRow(e) && r.toNextInput === 3 && e.toNextInput === 2;
+    if (r.frame !== e.frame + shift || JSON.stringify(actionSig({ ...r, frame: e.frame, toNextInput: lag ? 2 : r.toNextInput })) !== JSON.stringify(actionSig(e))) return false;
+    if (lag) shift += 1;
+  }
+  return shift > 0;
+}
+
 const actionSig = (p: ActionPress | undefined) => (p === undefined ? null : [p.stage, p.key, p.cursorBefore, p.frame, p.toNextInput, p.draws, ...(p.after === undefined ? [] : [p.after])]);
 /** Rows per planned action of one battle: the ROM driver's presses (romDecisionDriver.py `battle_action`) against the engine's (battleActionEngine.ts): stage, key, cursor, frame from the first
  * action-menu frame, frames to the next input-ready frame (or the menu's return), LCG draws over them; the visit's end (return / forfeit); a forfeit also needs the ROM's outcome 9. The round's
@@ -194,8 +214,10 @@ export function battleActionCompare(entries: readonly BattleActionEntry[], rom: 
     const endOk = r !== undefined && e !== undefined && r.end === e.end && (r.end === "forfeit") === (romOutcome === 9);
     const diffRows = rows.filter((row) => row.match !== true);
     const knownLag = diffRows.length === 2 && moveOpenLagRows(r, e);
-    return { turn: entry.turn, action: entry.action, applied: true, match: endOk && sideMatch && (diffRows.length === 0 || knownLag), ...(knownLag ? { known: MOVE_OPEN_LAG_CLASS } : {}), ...(r?.pages === undefined && e?.pages === undefined ? {} : { pages: { rom: r?.pages ?? null, engine: e?.pages ?? null, menuReady: { rom: r?.menuReady ?? null, engine: e?.menuReady ?? null }, stalls: { rom: r?.stalls ?? null, engine: e?.stalls ?? null }, match: sideMatch } }), romEnd: r?.end ?? null, engineEnd: e?.end ?? null, ...(r?.end === "forfeit" ? { romOutcome } : {}),
+    const knownPartyWindow = diffRows.length > 0 && partyWindowLagRows(r, e);
+    const exact = endOk && sideMatch && (diffRows.length === 0 || knownLag);
+    return { turn: entry.turn, action: entry.action, applied: true, match: exact, matchExceptKnown: exact || (endOk && sideMatch && knownPartyWindow), ...(knownLag ? { known: MOVE_OPEN_LAG_CLASS } : knownPartyWindow ? { known: PARTY_WINDOW_LAG_CLASS } : {}), ...(r?.pages === undefined && e?.pages === undefined ? {} : { pages: { rom: r?.pages ?? null, engine: e?.pages ?? null, menuReady: { rom: r?.menuReady ?? null, engine: e?.menuReady ?? null }, stalls: { rom: r?.stalls ?? null, engine: e?.stalls ?? null }, match: sideMatch } }), romEnd: r?.end ?? null, engineEnd: e?.end ?? null, ...(r?.end === "forfeit" ? { romOutcome } : {}),
       firstDiff: diffRows[0]?.i ?? null, rows };
   });
-  return { match: actions.every((a) => a.match === true), applied: actions.filter((a) => a.applied).length, actions };
+  return { match: actions.every((a) => a.match === true), matchExceptKnown: actions.every((a) => a.match === true || a.matchExceptKnown === true), applied: actions.filter((a) => a.applied).length, actions };
 }
