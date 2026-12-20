@@ -751,13 +751,156 @@ class DraftMenuScript:
         return out
 
 
+DRAFT_NOOP_KEYS = ("UP", "DOWN", "L", "R", "SELECT", "START")
+
+
 def parse_draft_menu(value):
-    """`R:variant` -> (round, variant): the 1-based round (>= 2) and close|others|deselect (any case)."""
+    """`R:variant` -> (round, variant): the 1-based round (>= 2) and close|others|deselect (any case). rpa8: `R:decline[:a|b]` (rent three, then A on NO, or B, at the confirm) and
+    `R:noop[:KEYS[:rents]]` (KEYS = UP+DOWN+L+R+SELECT+START or a `+` list of those, one press each at an input-ready advance; rents 0..2 first) -> (round, variant, {"via": "A"|"B"} / {"keys": [...], "rents": n})."""
     parts = value.split(":")
-    out = (int(parts[0]), parts[1].lower()) if len(parts) == 2 and parts[0].isdigit() and parts[1].lower() in DraftMenuScript.VARIANTS else None
-    if out is None or out[0] < 2:
-        raise SystemExit(f"romRoundDriver: --draft-menu R:close|others|deselect (round >= 2), got {value}")
-    return out
+    variant = parts[1].lower() if len(parts) > 1 else ""
+    ok = len(parts) >= 2 and parts[0].isdigit() and int(parts[0]) >= 2
+    if ok and variant in DraftMenuScript.VARIANTS and len(parts) == 2:
+        return (int(parts[0]), variant)
+    if ok and variant == "decline" and len(parts) <= 3 and (len(parts) == 2 or parts[2].lower() in ("a", "b")):
+        return (int(parts[0]), "decline", {"via": parts[2].upper() if len(parts) == 3 else "A"})
+    if ok and variant == "noop" and len(parts) <= 4:
+        keys = [k.upper() for k in parts[2].split("+")] if len(parts) > 2 and parts[2] != "" else list(DRAFT_NOOP_KEYS)
+        rents = int(parts[3]) if len(parts) == 4 and parts[3].isdigit() else 0 if len(parts) < 4 else -1
+        if all(k in DRAFT_NOOP_KEYS for k in keys) and 1 <= len(keys) <= 12 and 0 <= rents <= 2:
+            return (int(parts[0]), "noop", {"keys": keys, "rents": rents})
+    raise SystemExit(f"romRoundDriver: --draft-menu R:close|others|deselect|decline[:a|b]|noop[:KEYS[:rents]] (round >= 2, KEYS from {'+'.join(DRAFT_NOOP_KEYS)}, rents 0..2), got {value}")
+
+
+class DraftActionScript:
+    """rpa8 (opt-in --draft-menu R:decline[:a|b] / R:noop[:KEYS[:rents]]): on the rental screen of round R's draft (R >= 2), `decline` rents the policy's first three picks (exact presses, each when the
+    real input state holds, >= 8 advances apart), then at "Are these three OK?" presses DOWN and A on NO (via A) or B, then records what follows; `noop` rents `rents` mons, then presses each of KEYS
+    once, on an advance that takes a cursor key, and records after each press the advances to the next advance that takes one. Every press is logged [advance since the start, key, first advance the input state
+    held]; the engine replays the same schedule (draftActionFrames.ts). Records the LCG draws, the six balls' selected flags, the cursor and the rented balls' sprite state (tile, data[0], anim) after the last press."""
+    exact = True
+    _takes_right = DraftMenuScript._takes_right
+    _selected = DraftMenuScript._selected
+
+    def __init__(self, rom, round_number, variant, extra):
+        self.rom, self.round, self.variant, self.extra = rom, round_number, variant, extra
+        self.nrents = 3 if variant == "decline" else extra["rents"]
+        self.phase, self.ev, self.presses, self.last_press, self.ready_idx = "pending", {}, [], None, None
+        self.positions, self.todo_keys, self.pending, self.key_rows, self.trace, self.ball_trace = None, list(extra.get("keys", [])), None, [], [], []
+
+    def pressed(self, what, frames):
+        pass
+
+    def _balls(self, ptr):
+        rom, out = self.rom, []
+        for i in range(6):
+            base = ptr + SELECT_MONS + i * SELECT_MON_SIZE
+            if rom.u8(base + SELECT_MON_SELECTED):
+                sp = rom.sym["gSprites"] + 0x44 * rom.u16(base + 2)
+                out.append([i, (rom.u16(sp + 4) & 0x3FF) - rom.u16(sp + 0x40), rom.u16(sp + 0x2E), rom.u8(sp + 0x2A), rom.u8(sp + 0x2B), rom.u8(sp + 0x2C) & 0x3F])
+        return out
+
+    def _send(self, button, frames, idx):
+        self.presses.append([idx, button, self.ready_idx if self.ready_idx is not None else idx])
+        self.ready_idx, self.last_press = None, frames
+        return [button], f"dact-{button}"
+
+    def step(self, live, frames, cb2):
+        rom, st, ev = self.rom, self.rom.st, self.ev
+        ptr = rom.u32(st["sFactorySelectScreen"])
+        if self.phase == "done" or not ptr or cb2 != rom.sx["CB2_SelectScreen"]:
+            return None if self.phase in ("done", "pending") else ([], "dact-away")
+        choose_ready = live.get(st["Select_Task_HandleChooseMons"]) == STATE_CHOOSE_MONS_HANDLE_INPUT
+        menu_ready = live.get(st["Select_Task_HandleMenu"]) == STATE_MENU_HANDLE_INPUT
+        yn_ready = live.get(st["Select_Task_HandleYesNo"]) == STATE_YESNO_HANDLE_INPUT
+        animating = rom.u8(ptr + SELECT_MON_PIC_ANIMATING)
+        selected = self._selected(ptr)
+        if self.phase == "pending":
+            if not (choose_ready and not animating) or any(selected):
+                return None
+            if not self._takes_right(ptr):
+                return [], "dact-wait"
+            ev["startFrame"], ev["rngStart"], ev["cursorStart"], ev["rentalMons"] = frames, rom.u32(rom.sym["gRngValue"]), rom.u8(ptr + SELECT_CURSOR), rom.rental_mon_ids()
+            ev["buttonMode"] = rom.u8(rom.save2() + 0x13)
+            self.positions = rom.first_selectable_positions(ev["rentalMons"])[:self.nrents]
+            ev["positions"], self.phase = list(self.positions), "run"
+        idx = frames - ev["startFrame"]
+        if idx > 3000:
+            raise RoundError(f"the rental screen's {self.variant} view did not finish ({self.phase}, selected {selected}, choose {choose_ready}, menu {menu_ready}, yesno {yn_ready}, presses {self.presses[-4:]}, key in flight {self.pending})")
+        cursor = rom.u8(ptr + SELECT_CURSOR)
+        takes = None
+        if self.phase == "run":
+            self.ball_trace.append([idx, [[b[0], b[1]] for b in self._balls(ptr)]])
+        if self.phase == "after":
+            n = frames - ev["pressFrame"]
+            self.trace.append([n, cursor, rom.u32(rom.sym["gRngValue"]), self._balls(ptr)])
+            if n >= 1 and self._takes_right(ptr):
+                ev["nextInput"], ev["rngAtInput"], ev["selected"], ev["cursor"], ev["balls"] = n, rom.u32(rom.sym["gRngValue"]), selected, cursor, self._balls(ptr)
+                self.phase = "done"
+                return None
+            if n > 600:
+                raise RoundError("the rental screen did not take input after the decline")
+            del self.trace[:-80]
+            return [], "dact-after"
+        todo = [p for p in self.positions if not selected[p]]
+        want = None
+        if todo:
+            if menu_ready:
+                menu = rom.u8(ptr + SELECT_MENU_CURSOR)
+                want = "DOWN" if menu < SELECT_MENU_RENT else "UP" if menu > SELECT_MENU_RENT else "A"
+            elif choose_ready:
+                takes = self._takes_right(ptr)
+                want = (("RIGHT" if cursor < todo[0] else "LEFT") if cursor != todo[0] else "A") if takes else None
+        elif self.variant == "decline":
+            if yn_ready and not animating:
+                want = "B" if self.extra["via"] == "B" else ("DOWN" if rom.u8(ptr + SELECT_YESNO_CURSOR) == 0 else "A")
+        else:
+            if self.pending is not None and not choose_ready and "seen" not in self.pending:
+                self.pending["seen"] = {"menu": menu_ready, "yesno": yn_ready, "animating": animating, "menuCursor": rom.u8(ptr + SELECT_MENU_CURSOR), "frames": frames - self.pending["frame"], "buttonMode": rom.u8(rom.save2() + 0x13)}
+            if self.pending is not None and choose_ready:
+                takes = self._takes_right(ptr)
+                if takes:
+                    k = self.pending
+                    self.key_rows.append({"key": k["key"], "idx": k["idx"], "nextInput": frames - k["frame"], "draws": lcg_distance(k["rng"], rom.u32(rom.sym["gRngValue"])), "cursor": cursor, "selected": selected})
+                    self.pending = None
+            if self.pending is None:
+                # L is A under optionsButtonMode L_EQUALS_A (ReadKeys, main.c): not a no-op key there, so it is recorded and not sent
+                while self.todo_keys and self.todo_keys[0] == "L" and ev["buttonMode"] == 2:
+                    self.todo_keys.pop(0)
+                    self.key_rows.append({"key": "L", "skipped": "L_EQUALS_A"})
+                if not self.todo_keys:
+                    ev["balls"], ev["cursor"], ev["selected"] = self._balls(ptr), cursor, selected
+                    self.phase = "done"
+                    return None
+                if choose_ready:
+                    takes = self._takes_right(ptr) if takes is None else takes
+                    want = self.todo_keys[0] if takes else None
+        if want is None:
+            self.ready_idx = None
+            return [], "dact-wait"
+        if self.ready_idx is None:
+            self.ready_idx = idx
+        if self.last_press is not None and frames - self.last_press < 8 and not (self.variant == "noop" and not todo):
+            return [], "dact-gap"
+        if self.variant == "noop" and not todo:
+            k = self.todo_keys.pop(0)
+            self.pending = {"key": k, "idx": idx, "frame": frames, "rng": rom.u32(rom.sym["gRngValue"])}
+        out = self._send(want, frames, idx)
+        if self.variant == "decline" and not todo and want in ("A", "B"):
+            ev["pressFrame"], ev["rngAtPress"], self.phase = frames, rom.u32(rom.sym["gRngValue"]), "after"
+        return out
+
+    def record(self):
+        ev = self.ev
+        out = {"round": self.round, "variant": self.variant, **self.extra, "done": self.phase == "done", "phase": self.phase, **ev, "presses": self.presses, "ballTrace": self.ball_trace}
+        if self.variant == "decline":
+            out["trace"] = self.trace
+        else:
+            out["keyRows"] = self.key_rows
+        if "rngAtPress" in ev and "rngAtInput" in ev:
+            out["draws"] = lcg_distance(ev["rngAtPress"], ev["rngAtInput"])
+        if "pressFrame" in ev:
+            out["pressIdx"] = ev["pressFrame"] - ev["startFrame"]
+        return out
 
 
 class Rom:
@@ -1524,7 +1667,7 @@ def main():
             dh = args["draftHold"]
             draft_hold = DraftHoldScript(rom, dh[0], dh[1], dh[2], dh[3], dh[4]) if dh is not None and dh[0] == rounds_done + 1 else None
             dm = args["draftMenu"]
-            draft_menu = DraftMenuScript(rom, dm[0], dm[1]) if dm is not None and dm[0] == rounds_done + 1 else None
+            draft_menu = (DraftActionScript(rom, dm[0], dm[1], dm[2]) if len(dm) > 2 else DraftMenuScript(rom, dm[0], dm[1])) if dm is not None and dm[0] == rounds_done + 1 else None
             drive_between(rom, None, BETWEEN_FRAME_CAP, entry["between"], new_round=True, draft_rule=args["draft"], draft_summary=draft_summary, draft_summary2=draft_summary2, draft_hold=draft_hold, draft_menu=draft_menu, **lobby_args)
             generation = entry["between"]["generation"]
     except RoundError as e:

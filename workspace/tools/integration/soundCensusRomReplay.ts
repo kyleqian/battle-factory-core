@@ -25,7 +25,7 @@
 //     `native`: the census battle of the seed at Open Level (the deal and the orchestrator's lvlMode, as lsd194Census.ts --level=open), a `level: 100` lab request
 //     (the lab stages frontier.lvlMode 1 and the ROM builds both parties at 100), and the engine battle rebuilt from the ROM at level 100. Absent = Level 50, unchanged.
 import { draftHoldCompare, parseDraftHold, type EngineDraftHold } from "./draftHoldReplay.ts";
-import { draftMenuCompare, parseDraftMenu, type EngineDraftMenu } from "./draftMenuReplay.ts";
+import { draftMenuCompare, parseDraftMenu, type DraftActionOption, type EngineDraftAction, type EngineDraftMenu } from "./draftMenuReplay.ts";
 import { draftSummaryCompare, parseDraftSummary, parseDraftSummary2, parseDraftSummaryKeys, romHoldFrames, romKeyPresses, type EngineDraftSummaryFrames } from "./draftSummaryReplay.ts";
 import { engineScreens, screenOptionBattle, screenOptionStage, screensCompare, type EngineScreenFrames } from "./swapScreenReplay.ts";
 import { censusDeal, censusRentals } from "./censusRound.ts";
@@ -1373,10 +1373,14 @@ async function roundCompareMode(outPath: string | undefined = arg("out"), engine
   // rpa1 option 2 (opt-in --draft-menu=R:variant): a menu variant on the rental screen of round R's draft, the engine's own measured once
   const draftMenu = parseDraftMenu(arg("draft-menu"));
   const draftMenuOf = (n: number) => draftMenu === null ? null : drive.battles?.[n]?.between?.draftMenu ?? null;
-  const draftMenuFrames = new Map<number, EngineDraftMenu | string>();
+  const draftMenuFrames = new Map<number, EngineDraftMenu | EngineDraftAction | string>();
   for (let n = 0; draftMenu !== null && n < (drive.battles?.length ?? 0); n += 1) {
     if (draftMenuOf(n)?.done !== true) continue;
-    try { draftMenuFrames.set(n, (await import("./draftMenuFrames.ts")).measureEngineDraftMenu(draftMenu)); } catch (e) { draftMenuFrames.set(n, String((e as Error).message)); }
+    try {
+      draftMenuFrames.set(n, draftMenu.variant === "decline" || draftMenu.variant === "noop"
+        ? (await import("./draftActionFrames.ts")).measureEngineDraftAction(draftMenu as DraftActionOption, draftMenuOf(n))
+        : (await import("./draftMenuFrames.ts")).measureEngineDraftMenu(draftMenu));
+    } catch (e) { draftMenuFrames.set(n, String((e as Error).message)); }
   }
   const battles = (engine.battles as any[]).map((b, n) => {
     const d = drive.battles?.[n]?.drive ?? null;
@@ -1434,7 +1438,7 @@ async function roundCompareMode(outPath: string | undefined = arg("out"), engine
     const draftHoldRow = dhRom === null ? null : draftHoldCompare(draftHold!, dhRom, typeof draftHoldFrames.get(n) === "object" ? draftHoldFrames.get(n) as EngineDraftHold : null);
     if (draftHoldRow !== null && typeof draftHoldFrames.get(n) === "string") (draftHoldRow as any).engineError = draftHoldFrames.get(n);
     const dmRom = draftMenuOf(n);
-    const draftMenuRow = dmRom === null ? null : draftMenuCompare(draftMenu!, dmRom, typeof draftMenuFrames.get(n) === "object" ? draftMenuFrames.get(n) as EngineDraftMenu : null);
+    const draftMenuRow = dmRom === null ? null : draftMenuCompare(draftMenu!, dmRom, typeof draftMenuFrames.get(n) === "object" ? draftMenuFrames.get(n) as EngineDraftMenu | EngineDraftAction : null);
     if (draftMenuRow !== null && typeof draftMenuFrames.get(n) === "string") (draftMenuRow as any).engineError = draftMenuFrames.get(n);
     const screensMatchWith = (draftSummaryOk: boolean, draftHoldOk: boolean) => (screens === null || screens.match) && draftSummaryOk && (speech === null || speech.rom === null || JSON.stringify(speech.engine) === JSON.stringify(speech.rom))
       && (symbol === null || JSON.stringify(symbol.engine) === JSON.stringify(symbol.rom)) && (lobby === null || lobby.match) && (goon === null || goon.match)
