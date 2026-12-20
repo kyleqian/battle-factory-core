@@ -2822,6 +2822,25 @@ function settledCommandForResolutionHandoff(
   });
 }
 
+/**
+ * crs1: the player's command boundary can rewrite the kernel state before any move is submitted (a refused selection leaves
+ * gCurrentMove / gLastUsedItem, `refuseFactoryCommandMove`; SELECT move switching rewrites the move slots,
+ * `switchFactoryCommandMoves`). Neither touches the foe's lock (status2 / lockedMoves / chosenMovePositions), but each makes a new
+ * battle object, and the owner's identity check in `beginCommandResolution` compares `pendingBattle` with `state.battle`. The
+ * owner follows the rewritten state so the next submitted move still reclaims the locked action's resolution.
+ */
+function rebindRetainedLockedActionOwner(
+  owner: FactoryRetainedLockedActionPresentationOwner | null,
+  from: FactoryRoundBattleOrchestratorState["battle"],
+  to: NonNullable<FactoryRoundBattleOrchestratorState["battle"]>,
+): FactoryRetainedLockedActionPresentationOwner | null {
+  if (owner === null || from === to || owner.resolution.pendingBattle !== from) return owner;
+  return Object.freeze({
+    ...owner,
+    resolution: Object.freeze({ ...owner.resolution, pendingBattle: to, pendingBoundary: to.boundary }),
+  });
+}
+
 function retainedLockedActionOwnerAtCommandBoundary(
   resolution: BattleResolutionPresentationState,
 ): FactoryRetainedLockedActionPresentationOwner | null {
@@ -3791,6 +3810,9 @@ export function advanceFactoryRoundBattleCommand(
     return Object.freeze({
       ...state,
       battle: switched,
+      retainedLockedActionPresentationOwner: rebindRetainedLockedActionOwner(
+        state.retainedLockedActionPresentationOwner, battle, switched,
+      ),
       battleCommandPresentation: applyBattleCommandMoveSwitch(
         advancedRaw,
         switched.boundary.request,
@@ -3834,9 +3856,13 @@ export function advanceFactoryRoundBattleCommand(
     && advanced.rejectedSlot !== null
   ) {
     // dcf1 D5: A on a refused slot runs TrySetCantSelectMoveBattleScript, which leaves gCurrentMove (and gLastUsedItem) set.
+    const refused = refuseFactoryCommandMove(battle, advanced.rejectedSlot);
     return Object.freeze({
       ...state,
-      battle: refuseFactoryCommandMove(battle, advanced.rejectedSlot),
+      battle: refused,
+      retainedLockedActionPresentationOwner: rebindRetainedLockedActionOwner(
+        state.retainedLockedActionPresentationOwner, battle, refused,
+      ),
       battleCommandPresentation: advanced,
       moveSelectionCursors,
       battlePresentationBoundaries,
