@@ -81,7 +81,7 @@ describe("rpa10b the refuse view's CPU lag class (rom-cpu-lag-frame-refuse)", ()
     const romRolls = { ...rom, ballTrace: tiles([0, 0, 0, 16, 16, 16, 16, 0, 0, 0, 0, 0]) };
     const trail3 = { ...eng, ballTrace: tiles([0, 0, 0, 0, 0, 0, 16, 16, 16, 16, 0, 0]) };
     expect(draftMenuCompare(opt, romRolls, trail3)).toMatchObject({ knownDifference: REFUSE_LAG_CLASS, matchExceptKnown: true });
-    const lead1 = { ...eng, ballTrace: tiles([0, 0, 0, 16, 16, 16, 16, 0, 0, 0, 0, 0].map((t, k, a) => a[k + 1] ?? 0)) };
+    const lead1 = { ...eng, ballTrace: tiles([0, 0, 0, 16, 16, 16, 16, 0, 0, 0, 0, 0].map((_t, k, a) => a[k + 1] ?? 0)) };
     expect(draftMenuCompare(opt, romRolls, lead1)).toMatchObject({ knownDifference: REFUSE_LAG_CLASS, matchExceptKnown: true });
     const romLate = { ...rom, ballTrace: tiles([0, 0, 0, 0, 0, 0, 16, 16, 16, 16, 0, 0, 0, 0]) };
     expect(draftMenuCompare(opt, romLate, { ...eng, ballTrace: tiles([0, 0, 0, 0, 0, 16, 16, 16, 16, 0, 0, 0, 0, 0]) })).toMatchObject({ knownDifference: REFUSE_LAG_CLASS });
