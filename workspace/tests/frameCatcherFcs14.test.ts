@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const root = new URL("..", import.meta.url).pathname;
-const { PressMutator, HOLD_MIN, HOLD_MAX, HOLD_BACK_TICKS } = await import(`${root}tools/frame-catcher/traceFilters.mjs`);
+const { PressMutator, HOLD_MIN, HOLD_MAX, HOLD_BACK_TICKS, RELEASE_FRAMES } = await import(`${root}tools/frame-catcher/traceFilters.mjs`);
 
 const stateAt = (phase: string | null) => ({ factoryRoundBattleOrchestrator: phase ? { battleCommandPresentation: { lifecycle: { phase } } } : undefined });
 const set = (...b: string[]) => new Set(b);
@@ -51,7 +51,9 @@ describe("PressMutator: move-menu D-pad holds", () => {
       while (sorted(out).join() === "DOWN") { n += 1; out = m.apply(fight, set("A")); }
       expect(n).toBeGreaterThanOrEqual(HOLD_MIN);
       expect(n).toBeLessThanOrEqual(HOLD_MAX);
-      expect(sorted(out)).toEqual(["A"]);
+      expect(sorted(out)).toEqual([]);
+      for (let i = 1; i < RELEASE_FRAMES; i += 1) expect(sorted(m.apply(fight, set("A")))).toEqual([]);
+      expect(sorted(m.apply(fight, set("A")))).toEqual(["A"]);
       expect(m.finish().holds).toEqual([{ frames: n, wanted: n, closed: false, crossed: n > HOLD_BACK_TICKS }]);
     }
   });
