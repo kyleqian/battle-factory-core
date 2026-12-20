@@ -723,7 +723,7 @@ def run(engine_dir, out_dir, profile, max_frames):
     store.close()
     result = {"side": "rom", "profile": profile, "start": start, "frames": o.frame, "engineFrames": eng["frames"], "seconds": round(time.time() - t0, 1),
               "sound": {"fast": sound.fast, "restepped": sound.restepped}, "staging": staging, "driverLog": log,
-              "anchorsMatched": driver.ai, "anchorsTotal": len(plan.anchors), "anchorBinds": driver.binds, "stop": driver.stop_reason,
+              "holds": driver.holds, "anchorsMatched": driver.ai, "anchorsTotal": len(plan.anchors), "anchorBinds": driver.binds, "stop": driver.stop_reason,
               "steerFrames": driver.steer_frames, "pressReplays": driver.replays, "actionMenuStates": action_states, "texts": texts, "rounds": rom_round + 1, "battleNumberBlips": len(rounds_seen.blips),
               "deals": [{k: v for k, v in d.items() if k not in ("want", "first", "idsBefore")} for d in deals.values()],
               "sounds": sounds, "menus": menus, "buttons": buttons_rle}
