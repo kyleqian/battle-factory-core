@@ -203,6 +203,8 @@ def drive_lab(oracle, funcs, decisions, cap=None, lab=None, lcg_distance=None):
             extra.update({"keys": oracle.read_u32(sym["gMain"] + 0x28), "krc": oracle.read_u16(sym["gMain"] + 0x32)})  # rpa12: the last ReadKeys' held word (a press waits for the release to be read)
             if romDecisionDriver.TEXT_TRACE:
                 cpu = oracle.core._native.cpu  # diagnostics only: where the main loop is (pc and the return addresses on its stack), to name what keeps ReadKeys from running
+                if "sDma3Requests" in funcs:  # rpa12b: pending DMA3 requests (struct Dma3Request, 16 bytes each; size 0 = free) and the manager's cursor
+                    extra.update({"dma": sum(1 for i in range(128) if oracle.read_u16(funcs["sDma3Requests"] + 16 * i + 8)), "dmaCursor": oracle.read_u8(funcs["sDma3RequestCursor"])})
                 extra.update({"vbc": oracle.read_u32(sym["gMain"] + 0x20), "pc": cpu.gprs[15], "stk": [w for w in (oracle.read_u32(cpu.gprs[13] + 4 * i) for i in range(64)) if 0x08000000 <= w < 0x09000000]})
         if driver.has_text and "sTextPrinters" in funcs:
             tp = funcs["sTextPrinters"]  # rpa12: text printer 0 (B_WIN_MSG): currentChar pointer, active, state (struct TextPrinter, include/text.h)
