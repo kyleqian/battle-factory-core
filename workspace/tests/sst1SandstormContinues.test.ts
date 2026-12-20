@@ -54,7 +54,10 @@ describe("sst1: ordinary play (seed 26, Scene ON: the sandstorm's end turns)", (
     // rpa3d: seed 37 -> 26. A battle now starts from the live RNG at its inBattle frame, so seed 37's battles moved (no +264 turn in its first five). A scan of
     // seeds 1..80 (.integration/evidence/rpa3d/scanSst1.ts): 134 sandstorm end turns over 31 seeds, every one SE +88 and print +258 or +264; seeds with at least
     // 5 turns and both timings in the first five: 26 ([264, 264, 258, 258, 258]), 31, 56, 63 (23 has its 258 sixth): seed 26.
-    const turns = sandstormTurns(26, 6);
+    // pty1 re-pin 26 -> 4: the party menu's first press and the SUMMARY return moved the soak player's games (seed 26 now has 4 sandstorm end turns inside the cap). The same scan of
+    // seeds 1..49 (.integration/evidence/pty1b/scanSst1.ts, the rpa3d scan; cut at the time limit past that): every sandstorm end turn is SE +88 and print +258 or +264; seeds with at least 5 turns
+    // and both timings in the first five: 4 ([258, 258, 264, 264, 258]), 9, 13, 20, 41; seed 4 (1, 2, 3 and 6..8 have no sandstorm turn). The order of the timings is the trajectory.
+    const turns = sandstormTurns(4, 6);
     // swt1 (the opponent faint replacement's next print 9 frames later, ROM release +12; the soak player's round shifts): 6 sandstorm end turns again within the 120000-frame cap; the per-turn ROM values are unchanged
     // fpl1 (chp1 / ssm1: the Scene ON confusion head and self-hit rows moved by 1..3 rows, a trajectory shift of the soak player's round, not a ROM frame): 5 sandstorm end turns
     // inside the cap again (the sixth now ends after frame 120000); the five turns' ROM values (SE +88, print +258 / +264) are unchanged.
@@ -63,7 +66,7 @@ describe("sst1: ordinary play (seed 26, Scene ON: the sandstorm's end turns)", (
     expect(turns.length).toBeGreaterThanOrEqual(5);
     expect(turns.every((t) => t.se === 88)).toBe(true);
     expect(turns.every((t) => t.buffeted === 258 || t.buffeted === 264)).toBe(true);
-    // both cases occur: the first battler in turn order unhurt (+264) in the first two turns, hurt (+258) after (the order is the soak player's trajectory)
-    expect(turns.slice(0, 5).map((t) => t.buffeted)).toEqual([264, 264, 258, 258, 258]);
+    // both cases occur: the first battler in turn order hurt (+258) in the first two turns, unhurt (+264) in the next two, hurt again (the order is the soak player's trajectory)
+    expect(turns.slice(0, 5).map((t) => t.buffeted)).toEqual([258, 258, 264, 264, 258]);
   }, 120000);
 });

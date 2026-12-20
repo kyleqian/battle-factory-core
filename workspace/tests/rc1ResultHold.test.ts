@@ -18,8 +18,11 @@ const START: ReadonlySet<GbaButton> = new Set(["START"]);
 const IDLE: ReadonlySet<GbaButton> = new Set();
 /** The seed whose "winning" player wins the anchor's first round (seven battles) in both scenes, and seed + 1 wins the Scene OFF round that goes on from 7.
  * rpa3b: 0 -> 3. The next trainer is now rolled from the live RNG, so seed 0 no longer wins seven in Scene ON; a scan of seeds 0..27 (all nine
- * tests of this file, scratch copy) finds 3 as the only seed that passes every one, in both scenes. */
-const WIN_SEED = 3;
+ * tests of this file, scratch copy) finds 3 as the only seed that passes every one, in both scenes.
+ * pty1 re-pin 3 -> 28: the party menu's first press and the SUMMARY return moved the soak player's games (seed 3's Scene ON round no longer wins seven). The same scan
+ * of seeds 0..40 (all nine tests, scratch copy with the seed from an env var): 28, 32, 33 and 37 pass every one in both scenes (1, 4, 9, 10, 14, 17, 24, 36, 39, 40 pass
+ * Scene OFF but not Scene ON; the rest fail more); the lowest, 28, is pinned. */
+const WIN_SEED = 28;
 
 function player(seed: number, setup: (p: RandomPlayer) => void = () => undefined): RandomPlayer {
   const p = new RandomPlayer(new Rng(seed), new ActionLog(false), "winning");
