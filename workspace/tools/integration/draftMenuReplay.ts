@@ -46,6 +46,8 @@ export type EngineDraftAction = {
   /** rpa10 (refuse): the first advance the engine's refusal takes input (mode "invalid" and A accepted; the ROM's STATE_CHOOSE_MONS_INVALID read), and the advances from the RENT press to it */
   refusedIdx?: number | null;
   refusalDelay?: number | null;
+  /** rpa10b (refuse): per press, whether the engine's cursor sat on a slot whose name + category width is in the rpa1 phase band (66..84 px) when the press was sent */
+  bandBefore?: boolean[];
   keyRows?: { key: string; idx: number; nextInput: number; draws: number | null; cursor: number; selected: number[]; reacted: boolean }[];
   selected: number[];
   cursor: number;
@@ -55,14 +57,40 @@ export type EngineDraftAction = {
 /** The engine's own menu variant: advances from the last press (itself the first) to the first advance that takes a cursor key, the LCG steps over them, the six pick numbers and the cursor. */
 export type EngineDraftMenu = { nextInput: number; draws: number | null; selected: number[]; cursor: number };
 
+/** rpa10b: the refuse view's class (docs/parity-mac/round-replay.md, "The rental screen's same-species refusal"): the ROM's CPU pass around the RENT press and after a band landing is priced by the sound mixer's VBlank cost, which the engine cannot see. */
+export const REFUSE_LAG_CLASS = "rom-cpu-lag-frame-refuse";
+
 const row = (engine: unknown, rom: unknown) => ({ engine, rom, match: JSON.stringify(engine) === JSON.stringify(rom) });
 
 /** The ROM's balls as [slot, tile] (the sprite's tile above its sheet start, 0 / 16 / 32: the frame the screen shows). */
 export const romBallTiles = (balls: unknown): [number, number][] | null => Array.isArray(balls) ? (balls as number[][]).map((b) => [b[0]!, b[1]!]) : null;
 
+/**
+ * Class `rom-cpu-lag-frame-refuse` (rpa10b), the exact shapes the 8 views and the sweep showed, nothing else:
+ *  - the refusal message comes the engine's advance or one earlier (the ROM's refusal pass fits its frame or overruns it, by the mixer's phase), the refused advance moves with it;
+ *  - the dismiss A, the last press, is ready that same one advance earlier, and no other advance moves;
+ *  - a RIGHT is ready one advance after the engine's when the cursor sat on a phase-band slot (66..84 px) at the press before;
+ *  - the balls may trail the ROM by up to 3 advances (not 2) once the schedule has a band landing;
+ *  - every other row (sent, the next input, draws, picks, cursor, the final balls) is the engine's exactly.
+ */
+function refuseSlipOk(rows: Record<string, any>, romPresses: [number, string, number][], engine: EngineDraftAction, lag: { match: boolean } | null): boolean {
+  const delayDiff = typeof rows.refusalDelay?.rom === "number" && typeof rows.refusalDelay?.engine === "number" ? rows.refusalDelay.rom - rows.refusalDelay.engine : null;
+  const idxDiff = typeof rows.refusedIdx?.rom === "number" && typeof rows.refusedIdx?.engine === "number" ? rows.refusedIdx.rom - rows.refusedIdx.engine : null;
+  if (delayDiff === null || idxDiff === null || (delayDiff !== 0 && delayDiff !== -1) || idxDiff !== delayDiff) return false;
+  const eng = engine.ready, rom = romPresses.map((p) => [p[1], p[2]] as [string, number]), band = engine.bandBefore ?? [];
+  if (eng.length !== rom.length) return false;
+  const readyOk = eng.every(([key, at], k) => {
+    const d = rom[k]![1] - at;
+    return rom[k]![0] === key && (k === eng.length - 1 ? d === delayDiff : d === 0 || (key === "RIGHT" && d === 1 && band[k] === true));
+  });
+  if (!readyOk || lag === null || !lag.match) return false;
+  return Object.entries(rows).every(([k, x]) => x.match || ["ready", "refusedIdx", "refusalDelay", "balls", "ballTrace"].includes(k)) && (rows.balls?.match === true);
+}
+
 export function draftActionCompare(option: DraftActionOption, rom: any, engine: EngineDraftAction | null): Record<string, any> {
   const rows: Record<string, any> = { done: row(true, rom.done === true), variant: row(option.variant, rom.variant) };
-  let lag: { engine: unknown; rom: unknown; match: boolean } | null = null;
+  type Lag = { engine: unknown; rom: unknown; match: boolean };
+  let lag = null as Lag | null, lagWide = null as Lag | null;
   const romPresses: [number, string, number][] = rom.presses ?? [];
   if (engine !== null) {
     rows.ready = row(engine.ready, romPresses.map((p) => [p[1], p[2]]));
@@ -89,20 +117,25 @@ export function draftActionCompare(option: DraftActionOption, rom: any, engine: 
       // advance at which the engine's tile is none of the ROM's tiles of that advance and the two before it.
       const romAt = new Map<number, [number, number][]>((rom.ballTrace as [number, number[][]][]).map(([i, bs]) => [i, bs.map((b) => [b[0]!, b[1]!] as [number, number])]));
       const strict = engine.ballTrace.find(([i, bs]) => romAt.has(i) && JSON.stringify(romAt.get(i)) !== JSON.stringify(bs));
-      const lagged = engine.ballTrace.find(([i, bs]) => {
+      const lagWithin = (window: number) => engine.ballTrace!.find(([i, bs]) => {
         const r = romAt.get(i);
         if (r === undefined) return false;
         if (r.length !== bs.length || r.some((x, k) => x[0] !== bs[k]![0])) return true;
-        return bs.some(([slot, tile], k) => ![i, i - 1, i - 2].some((j) => (romAt.get(j)?.[k]?.[1] ?? tile) === tile) || romAt.get(i)![k]![0] !== slot);
+        return bs.some(([slot, tile], k) => !Array.from({ length: window + 1 }, (_, d) => i - d).some((j) => (romAt.get(j)?.[k]?.[1] ?? tile) === tile) || romAt.get(i)![k]![0] !== slot);
       });
+      const lagged = lagWithin(2), wide = option.variant === "refuse" && (engine.bandBefore ?? []).some(Boolean) ? lagWithin(3) : lagged;
+      const shape = (x: typeof lagged) => ({ engine: x ? [x[0], x[1]] : null, rom: x ? [x[0], romAt.get(x[0])] : null, match: x === undefined });
       rows.ballTrace = { engine: strict ? [strict[0], strict[1]] : null, rom: strict ? [strict[0], romAt.get(strict[0])] : null, match: strict === undefined };
-      lag = { engine: lagged ? [lagged[0], lagged[1]] : null, rom: lagged ? [lagged[0], romAt.get(lagged[0])] : null, match: lagged === undefined };
+      lag = shape(lagged);
+      lagWide = shape(wide);
     }
   }
   const match = engine !== null && Object.values(rows).every((x) => x.match);
   // the ball rows alone may differ, and only inside the display lag: a known class, not a match
   const exceptKnown = engine !== null && lag !== null && lag.match && Object.entries(rows).every(([k, x]) => x.match || k === "balls" || k === "ballTrace");
-  return { checked: true, applies: true, timed: engine !== null, ...rows, ...(lag ? { ballLag: lag } : {}), match, knownDifference: !match && exceptKnown ? "ball-display-lag" : null, matchExceptKnown: match || exceptKnown };
+  const refuseClass = !match && !exceptKnown && engine !== null && option.variant === "refuse" && refuseSlipOk(rows, romPresses, engine, lagWide);
+  const knownDifference = match ? null : exceptKnown ? "ball-display-lag" : refuseClass ? REFUSE_LAG_CLASS : null;
+  return { checked: true, applies: true, timed: engine !== null, ...rows, ...(lag ? { ballLag: lag, ...(lagWide && lagWide.match && !lag.match ? { ballLagWide: lagWide } : {}) } : {}), match, knownDifference, matchExceptKnown: match || knownDifference !== null };
 }
 
 export function draftMenuCompare(option: AnyDraftMenuOption, rom: any, engine: EngineDraftMenu | EngineDraftAction | null): Record<string, any> {

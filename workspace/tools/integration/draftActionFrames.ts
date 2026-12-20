@@ -8,6 +8,7 @@ import { ballAnimTile } from "../../src/engine/ballAnim.ts";
 import type { GbaButton } from "../../src/input.ts";
 import { type DraftActionOption, type EngineDraftAction } from "./draftMenuReplay.ts";
 import { slotsOfSetIds } from "./draftHoldFrames.ts";
+import { CURSOR_MOVE_PHASE_MAX_WIDTH, CURSOR_MOVE_PHASE_MIN_WIDTH, cursorMoveWidth } from "../../src/engine/factoryDraftScreen.ts";
 import frontierMons from "../../src/data/gen/battle-frontier-mons.json" with { type: "json" };
 
 const NONE: ReadonlySet<GbaButton> = new Set();
@@ -38,6 +39,8 @@ export function measureEngineDraftAction(option: DraftActionOption, rom: { renta
   }
   for (let n = 0; n < 600 && !accepts(cur, "RIGHT"); n += 1) cur = press(cur);
   if (rom.rngStart !== undefined) cur = { ...cur, rngValue: rom.rngStart >>> 0 };
+  const bandBefore: boolean[] = [];
+  const onBand = (st: EngineState) => { const sl = st.draftScreen.slots[st.draftScreen.cursorPos]; const w = sl === undefined ? 0 : cursorMoveWidth(sl.species, sl.category); return st.draftScreen.mode === "cursor" && w >= CURSOR_MOVE_PHASE_MIN_WIDTH && w <= CURSOR_MOVE_PHASE_MAX_WIDTH; };
   const ready: [string, number][] = [], sent: [string, number][] = [], ballTrace: [number, [number, number][]][] = [];
   const keyRows: NonNullable<EngineDraftAction["keyRows"]> = [];
   let t = 0, tail: EngineDraftAction | null = null, refusedIdx: number | null = null, refusalDelay: number | null = null, lastSent = 0;
@@ -57,6 +60,7 @@ export function measureEngineDraftAction(option: DraftActionOption, rom: { renta
     if (readyAt === null) throw new Error(`the engine's draft screen never took ${key} (ROM advance ${idx})`);
     ready.push([key, readyAt]);
     sent.push([key, t]);
+    bandBefore.push(onBand(cur));
     lastSent = t;
     const rng0 = cur.rngValue, reacted = noop && reacts(cur, b);
     ballTrace.push([t, balls(cur)]);
@@ -67,12 +71,12 @@ export function measureEngineDraftAction(option: DraftActionOption, rom: { renta
       // advances from this press (itself the first) to the first that takes a cursor key
       let c = cur, n = 1;
       for (; n < 600 && !accepts(c, "RIGHT"); n += 1) c = press(c);
-      if (finalDecline) tail = { ready, sent, ballTrace, ...(option.variant === "refuse" ? { refusedIdx, refusalDelay } : {}), nextInput: n, draws: lcgDraws(rng0, c.rngValue), selected: [...c.draftScreen.selectedIds], cursor: c.draftScreen.cursorPos, balls: balls(c) };
+      if (finalDecline) tail = { ready, sent, bandBefore, ballTrace, ...(option.variant === "refuse" ? { refusedIdx, refusalDelay } : {}), nextInput: n, draws: lcgDraws(rng0, c.rngValue), selected: [...c.draftScreen.selectedIds], cursor: c.draftScreen.cursorPos, balls: balls(c) };
       else keyRows.push({ key, idx: t - 1, nextInput: n, draws: lcgDraws(rng0, c.rngValue), cursor: c.draftScreen.cursorPos, selected: [...c.draftScreen.selectedIds], reacted });
-      if (k === lastIdx && !finalDecline) tail = { ready, sent, ballTrace, keyRows, selected: [...c.draftScreen.selectedIds], cursor: c.draftScreen.cursorPos, balls: balls(c) };
+      if (k === lastIdx && !finalDecline) tail = { ready, sent, bandBefore, ballTrace, keyRows, selected: [...c.draftScreen.selectedIds], cursor: c.draftScreen.cursorPos, balls: balls(c) };
     }
   }
-  if (tail === null) tail = { ready, sent, ballTrace, ...(option.variant === "noop" ? { keyRows } : {}), selected: [...cur.draftScreen.selectedIds], cursor: cur.draftScreen.cursorPos, balls: balls(cur) };
+  if (tail === null) tail = { ready, sent, bandBefore, ballTrace, ...(option.variant === "noop" ? { keyRows } : {}), selected: [...cur.draftScreen.selectedIds], cursor: cur.draftScreen.cursorPos, balls: balls(cur) };
   return tail;
 }
 

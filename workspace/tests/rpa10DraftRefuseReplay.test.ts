@@ -1,7 +1,7 @@
 // rpa10 (docs/parity-mac/round-replay.md, "The rental screen's same-species refusal"): REPLAY_DRAFT_REFUSE=R[:slot][:stage] (--draft-menu R:refuse[:slot][:stage], D11): parsing, the compare rows, and the engine's measure on a press schedule. Tier 1, no ROM.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { draftMenuCompare, parseDraftMenu, type DraftRefuseOption, type EngineDraftAction } from "../tools/integration/draftMenuReplay.ts";
+import { REFUSE_LAG_CLASS, draftMenuCompare, parseDraftMenu, type DraftRefuseOption, type EngineDraftAction } from "../tools/integration/draftMenuReplay.ts";
 import { measureEngineDraftAction } from "../tools/integration/draftActionFrames.ts";
 
 describe("rpa10 the refuse option", () => {
@@ -38,6 +38,50 @@ describe("rpa10 the refuse compare", () => {
     expect(draftMenuCompare(opt, null, eng)).toMatchObject({ checked: false, match: true });
     expect(draftMenuCompare(opt, rom, null)).toMatchObject({ match: false, timed: false });
     expect(draftMenuCompare(opt, { ...rom, done: false }, eng)).toMatchObject({ match: false, done: { match: false } });
+  });
+});
+
+describe("rpa10b the refuse view's CPU lag class (rom-cpu-lag-frame-refuse)", () => {
+  const opt: DraftRefuseOption = { round: 2, variant: "refuse", slot: null, stage: true };
+  const ready: [string, number][] = [["A", 0], ["RIGHT", 10], ["RIGHT", 18], ["A", 30], ["A", 42]];
+  const sent: [string, number][] = [["A", 0], ["RIGHT", 10], ["RIGHT", 20], ["A", 30], ["A", 42]];
+  const eng: EngineDraftAction = { ready, sent, bandBefore: [false, false, true, false, false], refusedIdx: 42, refusalDelay: 12, nextInput: 20, draws: 20, selected: [1, 0, 0, 0, 0, 0], cursor: 1, balls: [[0, 0]], ballTrace: [[28, [[0, 0]]], [29, [[0, 16]]], [30, [[0, 16]]], [31, [[0, 16]]], [32, [[0, 0]]], [33, [[0, 0]]], [34, [[0, 0]]]] };
+  const rom = { done: true, variant: "refuse", presses: [[0, "A", 0], [10, "RIGHT", 10], [20, "RIGHT", 18], [30, "A", 30], [42, "A", 42]], refusePressIdx: 30, refusedIdx: 42, refusedState: 11, nextInput: 20, draws: 20, selected: [1, 0, 0, 0, 0, 0], cursor: 1, balls: [[0, 0, 0]], ballTrace: eng.ballTrace };
+  const one = { ...rom, refusedIdx: 41, presses: rom.presses.map((p, k) => (k === 4 ? [41, "A", 41] : p)) };
+  it("the baseline is a plain match; the refusal one advance earlier with its dismiss A one earlier is the class", () => {
+    expect(draftMenuCompare(opt, rom, eng)).toMatchObject({ match: true, knownDifference: null });
+    expect(draftMenuCompare(opt, one, { ...eng, sent: sent.slice(0, 4).concat([["A", 41]]) })).toMatchObject({ match: false, knownDifference: REFUSE_LAG_CLASS, matchExceptKnown: true });
+  });
+  it("a refusal one advance EARLIER on the ROM needs the dismiss A one earlier too, and never any other row or press moved", () => {
+    const e1 = { ...eng, sent: sent.slice(0, 4).concat([["A", 41]]) };
+    expect(draftMenuCompare(opt, { ...one, presses: rom.presses.map((p, k) => (k === 4 ? [41, "A", 42] : p)) }, e1)).toMatchObject({ matchExceptKnown: false, knownDifference: null });
+    expect(draftMenuCompare(opt, { ...one, nextInput: 21 }, e1)).toMatchObject({ matchExceptKnown: false });
+    expect(draftMenuCompare(opt, { ...one, draws: 19 }, e1)).toMatchObject({ matchExceptKnown: false });
+    expect(draftMenuCompare(opt, { ...one, cursor: 2 }, e1)).toMatchObject({ matchExceptKnown: false });
+    expect(draftMenuCompare(opt, { ...one, refusedIdx: 40 }, e1)).toMatchObject({ matchExceptKnown: false });
+    expect(draftMenuCompare(opt, { ...rom, refusedIdx: 43, presses: rom.presses.map((p, k) => (k === 4 ? [43, "A", 43] : p)) }, eng)).toMatchObject({ matchExceptKnown: false });
+    expect(draftMenuCompare(opt, { ...one, presses: one.presses.map((p, k) => (k === 1 ? [10, "RIGHT", 9] : p)) }, e1)).toMatchObject({ matchExceptKnown: false });
+  });
+  it("a RIGHT ready one advance late is the class only after a phase-band landing", () => {
+    const late = { ...rom, presses: rom.presses.map((p, k) => (k === 2 ? [20, "RIGHT", 19] : p)) };
+    expect(draftMenuCompare(opt, late, eng)).toMatchObject({ knownDifference: REFUSE_LAG_CLASS, matchExceptKnown: true });
+    expect(draftMenuCompare(opt, late, { ...eng, bandBefore: [false, false, false, false, false] })).toMatchObject({ knownDifference: null, matchExceptKnown: false });
+    expect(draftMenuCompare(opt, { ...rom, presses: rom.presses.map((p, k) => (k === 2 ? [20, "RIGHT", 20] : p)) }, eng)).toMatchObject({ matchExceptKnown: false });
+    expect(draftMenuCompare(opt, { ...rom, presses: rom.presses.map((p, k) => (k === 2 ? [20, "RIGHT", 17] : p)) }, eng)).toMatchObject({ matchExceptKnown: false });
+  });
+  it("the balls may trail the ROM by 3 advances (not 2) only once the schedule has a band landing", () => {
+    const tiles = (xs: number[]): [number, [number, number][]][] => xs.map((t, k) => [28 + k, [[0, t]]]);
+    const romRolls = { ...rom, ballTrace: tiles([0, 0, 0, 16, 16, 16, 16, 0, 0, 0]) };
+    const trail3 = { ...eng, ballTrace: tiles([0, 0, 0, 0, 0, 0, 16, 16, 16, 16]) };
+    expect(draftMenuCompare(opt, romRolls, trail3)).toMatchObject({ knownDifference: REFUSE_LAG_CLASS, matchExceptKnown: true });
+    expect(draftMenuCompare(opt, romRolls, { ...trail3, bandBefore: [false, false, false, false, false] })).toMatchObject({ knownDifference: null, matchExceptKnown: false });
+    const trail4 = { ...eng, ballTrace: tiles([0, 0, 0, 0, 0, 0, 0, 16, 16, 16]) };
+    expect(draftMenuCompare(opt, romRolls, trail4)).toMatchObject({ knownDifference: null, matchExceptKnown: false });
+    const trail2 = { ...eng, ballTrace: tiles([0, 0, 0, 0, 0, 16, 16, 16, 16, 0]) };
+    expect(draftMenuCompare(opt, romRolls, { ...trail2, bandBefore: [false, false, false, false, false] })).toMatchObject({ knownDifference: "ball-display-lag", matchExceptKnown: true });
+  });
+  it("only the refuse option has the class", () => {
+    expect(draftMenuCompare({ round: 2, variant: "decline", via: "A" }, { ...rom, variant: "decline" }, { ...eng, refusedIdx: undefined }).knownDifference).not.toBe(REFUSE_LAG_CLASS);
   });
 });
 

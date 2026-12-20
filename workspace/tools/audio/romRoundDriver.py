@@ -1074,6 +1074,11 @@ class DraftRefuseScript:
             return [], "dref-gap"
         if not todo and menu_ready and want == "A" and os.environ.get("RPA10_PROBE") and "probe" not in ev:
             ev["probe"] = self._probe(ptr)
+        if os.environ.get("RPA10_STATE_DIR") and "staged" in ev:
+            from mgba._pylib import ffi
+            d = Path(os.environ["RPA10_STATE_DIR"])
+            d.mkdir(parents=True, exist_ok=True)
+            (d / f"{len(self.presses):02d}-{want}-{idx}.state").write_bytes(bytes(ffi.buffer(rom.o.core.save_raw_state())))
         out = self._send(want, frames, idx)
         if not todo and menu_ready and want == "A":
             self.refusal_sent, ev["refusePressIdx"] = True, idx
