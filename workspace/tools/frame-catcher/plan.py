@@ -377,7 +377,9 @@ class Driver:
         e = a["effects"][b["i"]]
         if b["pressed"] is not None:
             # did the last press show its effect?
-            if (menu[0], menu[1]) != (a["kind"], b["sigBefore"]):
+            # a list hold that wrapped the cursor round to where it began (4 steps on a 4-slot swap list) changed nothing to look at when it ends: its recorded steps show the effect
+            moved = bool(e.get("frames") and self.track is not None and self.track["index"] == b["index"] and self.track["rom"])
+            if (menu[0], menu[1]) != (a["kind"], b["sigBefore"]) or moved:
                 # a list hold's steps are compared whole by track_hold (hold-steps-differ); the first change seen here can be the previous hold's last step
                 if a["kind"] in SIG_CHECKED and not e.get("steps") and menu[0] == a["kind"] and e["to"][0] == a["kind"] and menu[1] != rom_sig(a["kind"], e["to"][1]):
                     self.note("cursor-differs-after-press", anchor=b["index"], kind=a["kind"], rom=menu[1], engine=e["to"][1])
@@ -424,6 +426,9 @@ class Driver:
             b["pressed"], b["tries"] = None, 0
             self.press(e["buttons"], self.TAP, f, src=a["start"] + e["offset"])
             return self.hold[0]
+        if self.sticky is not None and ({"A", "L"} & set(e["buttons"].split("+"))):
+            self.sticky = None  # a carried L still down would make this A / L press (or its retry) no new key: one frame without it
+            return []
         b["sigBefore"] = menu[1]
         b["pressed"] = f
         frames = e["frames"] - 1 if e.get("frames") else self.TAP  # (the press frame itself is one more: press() returns on it)
@@ -440,6 +445,9 @@ class Driver:
             self.free_i += 1  # too late for this one (the ROM was slower to get here), or one the engine ignored while the ROM's menu is up: drop it
         if self.free_i < len(frees) and f - self.gap_start >= frees[self.free_i]["offset"]:
             e = frees[self.free_i]
+            if self.sticky is not None and ({"A", "L"} & set(e["buttons"].split("+"))):
+                self.sticky = None  # (as in menu_step)
+                return []
             self.free_i += 1
             self.press(e["buttons"], max(1, e["frames"] - 1), f, free=True, src=e["engineFrame"])
             if e.get("stickyL"):
