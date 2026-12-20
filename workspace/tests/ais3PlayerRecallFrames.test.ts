@@ -12,6 +12,9 @@ const { PNG } = createRequire(import.meta.url)("pngjs") as { PNG: { sync: { read
 const fixture = JSON.parse(readFileSync(new URL("./fixtures/ais3-player-recall-rom-frames.json", import.meta.url), "utf8")) as {
   stage: unknown; lo: number; hi: number; scenes: Record<"off" | "on", { setup: unknown; md5: string[] }>;
 };
+// pty1 (a): the party menu takes its first key at the ROM's A+67 (was A+63), so the scripted engine player's switch lands 4 frames later than the ROM
+// driver's did when the fixture was recorded; the 25 recall frames are byte-identical at that shift (checked for both scenes).
+const PLAYER_SHIFT = 4;
 const script = new URL("../tools/integration/soundCensusRomReplay.ts", import.meta.url).pathname;
 
 describe("player recall of a non-13 back-pic species (ais3)", () => {
@@ -22,11 +25,11 @@ describe("player recall of a non-13 back-pic species (ais3)", () => {
       writeFileSync(join(dir, "setup.json"), JSON.stringify(w.setup));
       writeFileSync(join(dir, "stage.json"), JSON.stringify(fixture.stage));
       execFileSync("node", ["--experimental-strip-types", "--no-warnings", script, "replay", `--stage=${join(dir, "stage.json")}`, `--scene=${scene}`, `--setup=${join(dir, "setup.json")}`,
-        `--render=${fixture.lo}:${fixture.hi}`, `--render-dir=${join(dir, "eng")}`, `--out=${join(dir, "e.json")}`],
+        `--render=${fixture.lo + PLAYER_SHIFT}:${fixture.hi + PLAYER_SHIFT}`, `--render-dir=${join(dir, "eng")}`, `--out=${join(dir, "e.json")}`],
       { stdio: "pipe", maxBuffer: 1 << 28, env: { ...process.env, ROM_REPLAY_POLICY: "script", ROM_REPLAY_SYMBOLS: "0" } });
       const bad: number[] = [];
       for (let f = fixture.lo; f <= fixture.hi; f += 1) {
-        const h = createHash("md5").update(PNG.sync.read(readFileSync(join(dir, "eng", `engine-${String(f).padStart(5, "0")}.png`))).data).digest("hex");
+        const h = createHash("md5").update(PNG.sync.read(readFileSync(join(dir, "eng", `engine-${String(f + PLAYER_SHIFT).padStart(5, "0")}.png`))).data).digest("hex");
         if (h !== w.md5[f - fixture.lo]) bad.push(f);
       }
       expect(bad).toEqual([]);
