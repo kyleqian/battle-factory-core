@@ -153,8 +153,8 @@ describe("hnt20b the swap SUMMARY's early lag frame (ROM 62 against engine 63)",
   });
   it("the round compare lets the class into matchExceptKnown only, names it on the battle, and the batch summary counts it", () => {
     const ts = readFileSync(new URL("../tools/integration/soundCensusRomReplay.ts", import.meta.url), "utf8");
-    expect(ts).toContain("swapScreensOk = screens === null || screens.match) => swapScreensOk && draftSummaryOk");
-    expect(ts).toContain("draftMenuRow === null || draftMenuRow.matchExceptKnown === true, screens === null || screens.match || screens.matchExceptKnown === true);");
+    expect(ts).toContain("swapScreensOk = screens === null || screens.match, battleActionOk = battleActionRow === null || battleActionRow.match === true) => swapScreensOk && draftSummaryOk");
+    expect(ts).toContain("draftMenuRow === null || draftMenuRow.matchExceptKnown === true, screens === null || screens.match || screens.matchExceptKnown === true, battleActionRow === null || battleActionRow.matchExceptKnown === true);");
     expect(ts).toContain("...(screens?.knownDifference ? { knownScreens: screens.knownDifference } : {}),");
     const py = readFileSync(new URL("../tools/audio/romRoundSummary.py", import.meta.url), "utf8");
     expect(py).toContain('row["knownScreens"] = sum(1 for b in bs if b.get("knownScreens"))');
