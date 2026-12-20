@@ -51,3 +51,26 @@ Every round replay battle whose snapshot is taken after the ROM's AI switch draw
 the alignment, so a turn number that repeats on two adjacent ROM states (about 1 in 4,000 seeds per battle, rht3) picks the first candidate. The new rule
 covers it when the engine's switch evaluation lands on the snapshot; a battle whose snapshot is before the AI (j = 0) or mid way through other draws keeps the old first-candidate choice,
 so a still-differing `no-reference` battle whose first diff is a one-draw shift is the signature to look for.
+
+## hnt20c: the reported hnt20a regression (round 2179005) does not reproduce on any committed tree
+
+The supervisor's batch (`.integration/validation/sv-20261220/hnt20a-batch/`, 13:56-14:16) had 2179005 (`REPLAY_ROUNDS=3 ai-v1 weakest c6`) stop after 5 ROM battles with `the engine stopped before battle 5: battle 0: Error: no draw count gives the ROM's gRandomTurnNumber 59889 ...`, and a re-run with the pre-hnt20a tools (f8b0fa78a, 14:12) match with 11 battles. The first run's engine run for battle 5 (14:05:29) lost battle 0's alignment, which the five earlier engine runs of the same round (14:04-14:05, same setups, same known-k feed-back) had not.
+
+Findings:
+
+- Offline replay of the driver's engine loop (`soundCensusRomReplay.ts round` on setup-0..n for n = 0..5, `--known-k` and `--player-variants` fed back as `romRoundDriver.py run_engine` does) from the stored setups of that failing run passes at every commit tried: 390db50ce (hnt20a itself), e330949112 (the tree's HEAD at 14:05), 2a3e2a86ed, a8b58330c8 and HEAD. Battle 0 is `strict` at k=7 (it has ROM sims), so the hnt20a path (`sim === null`) is never taken for it: the new scan and `chooseAlignment` rule are not involved in battle 0 at all; the extra scan only runs when `sim === null`, and `known` handling is unchanged.
+- The 14:05 failure needs the engine's battle-0 state to differ from the one every committed tree gives. The batch ran in the shared tree while the btn1 lane was editing `src/engine` (core.ts, keyRepeat.ts, battleCommandPresentation.ts; commits 14:00, 14:08); the pre-hnt20a "pass" at 14:12-14:16 is later than the failure, so the comparison was confounded by the tree's state, not only by the tools.
+- Re-drive on the ROM with the settled tree (HEAD, hnt20a tools, Scene OFF): `REPLAY_ROUNDS=3 ... 2179005 ai-v1 weakest 6` = rc 0, 11 battles, all `matchExceptKnown` (identical to the pre-hnt20a result); `... 2171548 ai-v1 weakest 6` = rc 0, 9 battles, all match (battle 3 k=4 as in hnt20a).
+
+No code change: nothing in the alignment code was wrong at the commits where it could be tested, and a speculative change would have no failing case to pin. Pinned instead (Tier 1, `tests/romReplayAlignment.test.ts` "hnt20c", fixture `tests/fixtures/round-replay/alignment-no-sims-rounds-2179005-2171548.json.gz`, the ROM-recorded setups): all 11 battles of 2179005 align (k = 7,4,4,2,2,2,2,2,2,2,2, with the full search and with the driver's known-k feed-back), and 2171548 battle 3 takes k=4 on `no-reference-switch-end` out of candidates [3, 4]. Operational rule: do not run a ROM batch from a tree other lanes are editing; use a scratch worktree at a fixed commit.
+
+| check | result |
+|---|---|
+| 2179005 re-drive (the failing command) | **MATCH**, rc 0, 11 battles, all `matchExceptKnown` |
+| 2171548 re-drive | **MATCH**, rc 0, 9 battles |
+| 10 chains 2179010..2179019 (`REPLAY_ROUNDS=3 ai-v1 weakest c6`) | 10 / 10 `match` (4, 5, 9, 10, 11, 11, 11, 12, 16, 16 battles), no known class needed |
+| 6 plain-mix rounds on fresh seeds (power-v1 weakest c3, random-v1 cancel c2, census never c5, power-v1 random c1, ai-v1 random c4, random-v1 weakest c6) | 6 / 6 `match` |
+| 25 test files importing the alignment / replay tools (`tools/test/vt.sh`) | 167 / 167 |
+| `npm run typecheck` | 0 |
+
+Evidence: `.integration/evidence/hnt20c/` (`rom-head/`, `batch/`, `o-*/` offline per-commit loops, `loop.sh`, `batch.sh`).
