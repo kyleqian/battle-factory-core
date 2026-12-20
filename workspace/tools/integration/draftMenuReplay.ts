@@ -69,8 +69,8 @@ export const romBallTiles = (balls: unknown): [number, number][] | null => Array
  * Class `rom-cpu-lag-frame-refuse` (rpa10b), the exact shapes the 8 views and the sweep showed, nothing else:
  *  - the refusal message comes the engine's advance or one earlier (the ROM's refusal pass fits its frame or overruns it, by the mixer's phase), the refused advance moves with it;
  *  - the dismiss A, the last press, is ready that same one advance earlier, and no other advance moves;
- *  - a RIGHT is ready one advance after the engine's when the cursor sat on a phase-band slot (66..84 px) the engine does not price as a lag (< 79 px), and one before it when it does (>= 79 px);
- *  - the balls may trail the ROM by up to 3 advances (not 2) once the schedule has a band landing;
+ *  - a press taken in cursor mode (a RIGHT, or the A that rents: both wait for the screen to take RIGHT) is ready one advance after the engine's when the cursor sat on a phase-band slot (66..84 px) the engine does not price as a lag (< 79 px), and one before it when it does (>= 79 px);
+ *  - the balls may trail the ROM by up to 3 advances (not 2), or lead it by 1 (the ROM's lost AnimateSprites frame; one view, 2179453);
  *  - every other row (sent, the next input, draws, picks, cursor, the final balls) is the engine's exactly.
  */
 /** factoryDraftScreen.ts CURSOR_MOVE_LAG_MIN_WIDTH: the width from which the engine prices a landing as a lag frame */
@@ -84,7 +84,7 @@ function refuseSlipOk(rows: Record<string, any>, romPresses: [number, string, nu
   if (eng.length !== rom.length) return false;
   const readyOk = eng.every(([key, at], k) => {
     const d = rom[k]![1] - at;
-    return rom[k]![0] === key && (k === eng.length - 1 ? d === delayDiff : d === 0 || (key === "RIGHT" && band[k] != null && (d === 1 ? band[k]! < PHASE_LAG_MIN_WIDTH : d === -1 && band[k]! >= PHASE_LAG_MIN_WIDTH)));
+    return rom[k]![0] === key && (k === eng.length - 1 ? d === delayDiff : d === 0 || (band[k] != null && (d === 1 ? band[k]! < PHASE_LAG_MIN_WIDTH : d === -1 && band[k]! >= PHASE_LAG_MIN_WIDTH)));
   });
   if (!readyOk || lag === null || !lag.match) return false;
   return Object.entries(rows).every(([k, x]) => x.match || ["ready", "refusedIdx", "refusalDelay", "balls", "ballTrace"].includes(k)) && (rows.balls?.match === true);
@@ -120,13 +120,13 @@ export function draftActionCompare(option: DraftActionOption, rom: any, engine: 
       // advance at which the engine's tile is none of the ROM's tiles of that advance and the two before it.
       const romAt = new Map<number, [number, number][]>((rom.ballTrace as [number, number[][]][]).map(([i, bs]) => [i, bs.map((b) => [b[0]!, b[1]!] as [number, number])]));
       const strict = engine.ballTrace.find(([i, bs]) => romAt.has(i) && JSON.stringify(romAt.get(i)) !== JSON.stringify(bs));
-      const lagWithin = (window: number) => engine.ballTrace!.find(([i, bs]) => {
+      const lagWithin = (window: number, lead: number) => engine.ballTrace!.find(([i, bs]) => {
         const r = romAt.get(i);
         if (r === undefined) return false;
         if (r.length !== bs.length || r.some((x, k) => x[0] !== bs[k]![0])) return true;
-        return bs.some(([slot, tile], k) => !Array.from({ length: window + 1 }, (_, d) => i - d).some((j) => (romAt.get(j)?.[k]?.[1] ?? tile) === tile) || romAt.get(i)![k]![0] !== slot);
+        return bs.some(([slot, tile], k) => !Array.from({ length: window + lead + 1 }, (_, d) => i + lead - d).some((j) => (romAt.get(j)?.[k]?.[1] ?? tile) === tile) || romAt.get(i)![k]![0] !== slot);
       });
-      const lagged = lagWithin(2), wide = option.variant === "refuse" && (engine.bandBefore ?? []).some((w) => w !== null) ? lagWithin(3) : lagged;
+      const lagged = lagWithin(2, 0), wide = option.variant === "refuse" ? lagWithin(3, 1) : lagged;
       const shape = (x: typeof lagged) => ({ engine: x ? [x[0], x[1]] : null, rom: x ? [x[0], romAt.get(x[0])] : null, match: x === undefined });
       rows.ballTrace = { engine: strict ? [strict[0], strict[1]] : null, rom: strict ? [strict[0], romAt.get(strict[0])] : null, match: strict === undefined };
       lag = shape(lagged);
