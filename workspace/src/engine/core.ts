@@ -48,7 +48,7 @@ import {
   isRevealStallActive,
   toggleYesNoCursor,
 } from "./confirmReveal.ts";
-import { INITIAL_KEY_REPEAT_STATE, readKeys, type KeyRepeatState } from "./keyRepeat.ts";
+import { INITIAL_KEY_REPEAT_STATE, readKeys, remapHeld, type KeyRepeatState } from "./keyRepeat.ts";
 import { advanceMonPic, closeMonPic, isCursorInputReady, isMonPicInputReady, openMonPic } from "./monPic.ts";
 import { activateSpeciesNameFade, advanceSpeciesNameFade, deactivateSpeciesNameFade, speciesNameFadeAfterSummary } from "./speciesNameFade.ts";
 import { advanceBallAnim, initialBallAnimState } from "./ballAnim.ts";
@@ -1306,8 +1306,8 @@ const NO_KEYS: ReadonlySet<GbaButton> = new Set();
 
 function tickEngineState(state: EngineState, buttons: ReadonlySet<GbaButton>): EngineState {
   const keyReadLost = state.draftScreen.keyReadLost;
-  const { newKeys, newAndRepeatedKeys, next: keyRepeat } = keyReadLost
-    ? { newKeys: NO_KEYS, newAndRepeatedKeys: NO_KEYS, next: state.keyRepeat }
+  const { newKeys, newAndRepeatedKeys, heldKeys, next: keyRepeat } = keyReadLost
+    ? { newKeys: NO_KEYS, newAndRepeatedKeys: NO_KEYS, heldKeys: remapHeld(buttons), next: state.keyRepeat }
     : readKeys(buttons, state.keyRepeat);
   if (state.resultHold) return tickResultHold(state, state.resultHold, newKeys, keyRepeat);
   let draftScreen = keyReadLost ? { ...state.draftScreen, keyReadLost: false } : state.draftScreen;
@@ -1499,7 +1499,7 @@ function tickEngineState(state: EngineState, buttons: ReadonlySet<GbaButton>): E
       }
       const attendantInput = {
         a: newKeys.has("A"),
-        aHeld: buttons.has("A"),
+        aHeld: heldKeys.has("A"),
         b: newKeys.has("B"),
         up: newAndRepeatedKeys.has("UP"),
         down: newAndRepeatedKeys.has("DOWN"),

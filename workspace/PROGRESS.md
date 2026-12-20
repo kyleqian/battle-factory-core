@@ -5,6 +5,12 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-12-21 — CAX31 daily run (supervisor, Opus 5.5, 2026-12-20 13:30 -> 2026-12-21 05:30 UTC): IN PROGRESS
+
+- **State:** run start on master `db0cae6bb` clean; oracles fresh (both PASS). Baseline: the 12-20 wind-down gates on engine `19b62b2a5` (later commits tools / docs only).
+- **Round hunt 20261220 (day job):** 1,700 rounds, 1,689 match, 11 DIFFER = triage 6 cap-artifact + 3 Struggle stall + **2 needs-worker**: `2171548-ai-v1-weakest-c6-r3` (battle 3 diverges at its first state: Fake Out damage 24 vs ROM 52) -> hnt20a (ts); `2171089-...-retire-sum2` (all battles match, `end=stopped`; a first `-sumN` round) -> hnt20b (side).
+- **Plan this run:** no audit (every second run); then ISSUES #246 (L = A), finish rpa8, undriven player actions (handoff "Next (in order)").
+
 ## 2026-12-20 — CAX31 daily run (supervisor, Opus 5.5, 2026-12-19 13:30 -> 2026-12-20 05:30 UTC): wind-down: eight RNG / input-timing differences found by replaying new player actions, all ROM-proven and fixed; one crash fixed; 0 rule differences from two audits
 
 - **State:** master clean, no push. **No DEFERRED items.** Final engine `19b62b2a5` (later commits: rpa8 tools / tests and docs only; typecheck 0 on `6d78612e9`); **ENGINE_BUILD `eb-ba3e081f01999dcb`** (tell the website). Run start: folded `carry/slb2` (verified: suite, census identical).
@@ -25,10 +31,3 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 - **Gates (final engine `bf5f983cf`):** vanilla 0:20 OFF **20 / 20**, ON **20 / 20**; 0:60 default / winning / winning-swap **60 / 60** each; varied-RNG winning carry 0 / 14 / 28 + winning-swap carry 0 **100 / 100** each (0 crash / 0 hang). Full suite (`7b531490d`, same src) **2,409 files / 20,836 tests passed, 0 failed**; one forked worker died in a memory squeeze (rc 1 for that only; its unreported file `ldt1DeferredData` passes alone 8 / 8). Mid-run suite found one tools-test failure (frame-catcher python test vs fcs11b's columns): fixed. typecheck 0, build 0, build:lib 0 (typecheck / build first OOM-killed beside the soaks: rerun alone). `libFrameCheck` 3 / 3, `libLiveHold` 2 / 2 (0 px, 0 errors). `play:random --minutes 10 --scene both --lobby-new-challenge`: ON 50 battles / 14 swaps, OFF 68 / 24, **0 page / console / contained errors, 0 overlays**, 0 crash / stall restarts. Census 0..199 final vs run start: OFF flat events identical 200 / 200 (sound 3 seeds, snd8); ON flat 149 / 200 (rhd5 animation damage argument only), sound 7 seeds (snd4 / snd5).
 - **Mistake (fixed):** the 22:20 disk cleanup (519 pre-12-15 evidence dirs, three-run rule) also deleted the score9 corpus `t2p1`; re-recorded from the ROM, score identical. Lesson in the handoff.
 - **Next:** handoff "Next work" status block (2026-12-19).
-
-## 2026-12-18 — Mac top layer: aac2, the iPhone sound files re-encoded (ISSUES #243 closed)
-
-- **State:** branch `aac2` (Mac), on `59eb64207`; not on the site. Only `src/assets/gen/audio/aac/*.m4a`, the manifest `alt` section, the AAC tool, tests and docs change.
-- **Did:** all 970 AAC twins re-encoded with Apple's AAC encoder (`--encoder aac_at`): SEs 96 kbps from their lossless recording (530 / 540 proven byte-for-byte sources, the rest from the Ogg), cries 24 kbps, songs 64 kbps; the 160 arc1 twins made, `alt.pending` gone. CoreAudio decode lag = manifest lead on 970 / 970. SEs vs lossless: old 10.9 -> new 19.7 dB median, none worse; Kyle's confusion sound 8-12 -> 23 dB. AAC set 10.13 -> 14.20 MB. `docs/aac2-apple-aac.md`.
-- **Next:** fold it (no conflicts expected outside PROGRESS / ISSUES); the site picks it up with the next deploy (re-upload the engine archive if the stamp is unchanged).
-- **Notes:** the box cannot rerun the encode (no AAC encoder, `aac_at` is macOS-only). Audio tests 18 files / 135 pass on the Mac.

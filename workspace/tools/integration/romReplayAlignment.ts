@@ -11,18 +11,26 @@ export type AlignCandidate = {
   // the strict check: the engine's own turn-1 sims equal the ROM's exactly; null = not assessable (no ROM sims, or the engine's AI makes no move choice)
   strict: boolean | null;
   engineSims: number[] | null;
+  // hnt20a: the engine's rng right after its turn-1 switch evaluation (the next draw is the first sim); null when the engine's AI switches or has a forced move
+  afterSwitchRng?: number | null;
 };
-export type AlignPath = "known" | "strict" | "fallback-verified" | "fallback-first" | "no-reference";
+export type AlignPath = "known" | "strict" | "fallback-verified" | "fallback-first" | "no-reference" | "no-reference-switch-end";
 
 // The engine's turn-1 `100 - Random() % 16` draws (BattleAI_SetupAIData, battle_ai_script_commands.c:341) from its action-menu state: the opponent controller's
 // AI_TrySwitchOrUseItem draws first (the engine's own switch policy, the same function the live driver runs), then the four sims, with the turn number
 // already drawn at the turn boundary. null when the engine's AI switches or has a forced move (no sims drawn).
 export function engineTurn1AiSims(rules: any, rng: { value: number; calls: number }): number[] | null {
+  const after = engineTurn1AfterSwitchRng(rules, rng);
+  if (after === null) return null;
+  const sims: number[] = [];
+  for (let i = 0, x = after; i < 4; i += 1) { x = advanceRngValue(x); sims.push(100 - ((x >>> 16) % 16)); }
+  return sims;
+}
+
+export function engineTurn1AfterSwitchRng(rules: any, rng: { value: number; calls: number }): number | null {
   const policy = evaluateFactoryAiSwitchPolicy({ rules, rng });
   if (policy.selectedPartyIndex !== null || battlerMoveSelectionIsForced(rules, 1)) return null;
-  const sims: number[] = [];
-  for (let i = 0, x = policy.rng.value; i < 4; i += 1) { x = advanceRngValue(x); sims.push(100 - ((x >>> 16) % 16)); }
-  return sims;
+  return policy.rng.value;
 }
 
 export function simsLookVerified(sim: readonly number[] | null, menuRng: number, draws: number): boolean {
@@ -39,11 +47,17 @@ export function strictSims(sim: readonly number[] | null, engineSims: readonly n
 
 // Which candidate the replay plays. `candidates` are in k order. A strict candidate wins (the first in k order); without one (older setups, a turn-1 AI switch,
 // or no k whose sims agree) the old rule: the first loosely verified, else the first turn-number hit. `path` says which rule decided.
-export function chooseAlignment<C extends { strict: boolean | null; verified: boolean }>(candidates: readonly C[], hasReference: boolean): { chosen: C; path: AlignPath } | null {
+// hnt20a (round 2171548 battle 3): with no ROM sims (the snapshot came before the opponent's move choice) two adjacent ROM states with the same turn number leave
+// two candidates and the first was taken, one draw early. The ROM's snapshot is taken either before its AI switch draws (j = 0) or right after them (the sims
+// follow); never between. A candidate whose engine switch evaluation ends exactly at the ROM's snapshot rng (`target`) is the one that agrees with the second case.
+export function chooseAlignment<C extends { strict: boolean | null; verified: boolean; afterSwitchRng?: number | null }>(candidates: readonly C[], hasReference: boolean, target?: number): { chosen: C; path: AlignPath } | null {
   if (candidates.length === 0) return null;
   const strict = candidates.find((c) => c.strict === true);
   if (strict !== undefined) return { chosen: strict, path: "strict" };
-  if (!hasReference) return { chosen: candidates[0]!, path: "no-reference" };
+  if (!hasReference) {
+    const atTarget = target === undefined || candidates.length < 2 ? undefined : candidates.find((c) => c.afterSwitchRng === target);
+    return atTarget !== undefined ? { chosen: atTarget, path: "no-reference-switch-end" } : { chosen: candidates[0]!, path: "no-reference" };
+  }
   const verified = candidates.find((c) => c.verified);
   return verified !== undefined ? { chosen: verified, path: "fallback-verified" } : { chosen: candidates[0]!, path: "fallback-first" };
 }
