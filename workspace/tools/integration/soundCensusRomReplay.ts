@@ -29,6 +29,9 @@ import { draftMenuCompare, parseDraftMenu, type DraftActionOption, type EngineDr
 import { draftSummaryCompare, parseDraftSummary, parseDraftSummary2, parseDraftSummaryKeys, romHoldFrames, romKeyPresses, type EngineDraftSummaryFrames } from "./draftSummaryReplay.ts";
 import { engineScreens, screenOptionBattle, screenOptionStage, screensCompare, type EngineScreenFrames } from "./swapScreenReplay.ts";
 import { censusDeal, censusRentals } from "./censusRound.ts";
+import { battleActionCompare, battleActionsOf, goonVariantCompare, goonVariantFor, parseBattleActions, parseGoonVariants, type ActionRecord } from "./actionReplay.ts";
+import { playBattleAction } from "./battleActionEngine.ts";
+import { engineGoonVariant } from "./goonVariantEngine.ts";
 import { engineMoveSwitchFacts, moveSwitchCompare, moveSwitchFor, moveSwitchPersistence, parseMoveSwitch, slotAfterSwap, targetPresses, type EngineMoveSwitch } from "./moveSwitchReplay.ts";
 import "../../src/engine/monPicPixelsInstall.ts";
 import { writeFileSync, readFileSync } from "node:fs";
@@ -119,6 +122,12 @@ const roundReplay = (arg("round") ?? process.env.ROM_REPLAY_ROUND ?? "0") === "1
 // rpa5 (opt-in --move-switch=N:a:b[,...]): SELECT move switching at the first fight menu of battle N (0-based over the run); `currentMoveSwitch` is the entry of the battle being played.
 const moveSwitchEntries = parseMoveSwitch(arg("move-switch"));
 let currentMoveSwitch: ReturnType<typeof moveSwitchFor> = null;
+// rpa9 (opt-in --goon-variant=N:variant[,...]): GO ON menu actions after battle N (0-based over the run), compared per press with the engine's reference game; --battle-action below.
+const goonVariantEntries = parseGoonVariants(arg("goon-variant"));
+// rpa9 (opt-in --battle-action=N:T:bag|run-no|run-b|run-yes): BAG / RUN at the action menu of battle N (0-based over the run), turn T (0-based count of the battle's action-menu visits that make a move / switch decision); `currentBattleActions` are the entries of the battle being played.
+const battleActionEntries = parseBattleActions(arg("battle-action"));
+let currentBattleActions: ReturnType<typeof parseBattleActions> = [];
+const goonVariantEngineCache = new Map<string, ReturnType<typeof engineGoonVariant> | string>();
 // Round replay draft rule (see strongestPositions): first (default) | strongest.
 const draftRule = (arg("draft") ?? process.env.ROM_REPLAY_DRAFT ?? "first") as "first" | "strongest";
 // The battle room's lines after a won Noland battle (DefeatedNolandSilver / DefeatedNolandGold, scripts.inc:128-166): the symbol's three lines when the
@@ -331,7 +340,7 @@ type Segment = { frames: number; buttons: string[] };
 // A move-refused probe is pressed through the engine's own fight menu (dcf2: the refusal leaves gCurrentMove set, so a later switch can inherit Baton Pass); a
 // switch-refused probe writes nothing the engine models (TrySwitchInPokemon only buffers a message, party_menu.c:5800), so the engine presses nothing for it.
 type Decision = {
-  kind: "move" | "switch" | "switch-refused" | "move-refused"; slot?: number; partyIndex?: number; forced?: true; voluntary?: true; source?: string;
+  kind: "move" | "switch" | "switch-refused" | "move-refused" | "action"; action?: string; turn?: number; probe?: number; slot?: number; partyIndex?: number; forced?: true; voluntary?: true; source?: string;
   menuOpenFrame: number; fightMenuFrame?: number; commitFrame: number | null; moveSwitch?: { source: number; target: number; moveId: number };
 };
 
@@ -372,6 +381,7 @@ function play(initial: any, record: boolean, patchRng: number | null = null, pla
   // aud243d: the engine's DECISIONS (absolute engine frames; result() makes them frame0-relative) for the ROM-side semantic driver (tools/audio/soundEventProbe.py lab --drive).
   const traceEvents = arg("events") !== undefined; const turnEvents: unknown[] = []; let recordedEvents = new WeakSet<object>();
   const decisions: Decision[] = []; let openSwitch: Decision | null = null;
+  const battleActionPlan = currentBattleActions; const actionRecords: ActionRecord[] = []; let turnCounter = 0;
   const moveSwitchPlan = currentMoveSwitch; let moveSwitchRecord: EngineMoveSwitch | null = null; let lastRng = 0;
   const owned = () => Boolean(state.battleStartIntro || state.battleResolutionPresentation || state.battleCommandPresentation);
   const step = (buttons: readonly string[] = []) => {
@@ -473,7 +483,7 @@ function play(initial: any, record: boolean, patchRng: number | null = null, pla
     frame0 = frame; actionMenuRng = state.battle?.rng.value ?? null; randomTurnNumber = (state.battle?.rules.rulesContext as any)?.randomTurnNumber ?? null;
     startRules = state.battle?.rules.rulesContext ?? null; startFacility = { rentsCount: state.facilityState?.rentsCount ?? null, performedRentalSwap: state.performedRentalSwap ?? null, heardBrainSpeech: state.facilityState?.heardBrainSpeech ?? { silver: false, gold: false } };
     if (patchRng !== null && state.battle) state = { ...state, battle: { ...state.battle, rng: { ...state.battle.rng, value: patchRng } } };
-    if (!record) return { frame0, actionMenuRng, randomTurnNumber, state, sound, inputs, error, frames: frame, timeline, decisions, turnEvents, wide, finalWide: null, playerStats: player.stats, battleOutcome: null, startRules, startFacility, cmdTrace, moveSwitch: null as EngineMoveSwitch | null };
+    if (!record) return { frame0, actionMenuRng, randomTurnNumber, state, sound, inputs, error, frames: frame, timeline, decisions, turnEvents, wide, finalWide: null, playerStats: player.stats, battleOutcome: null, startRules, startFacility, cmdTrace, moveSwitch: null as EngineMoveSwitch | null, actions: actionRecords };
     // The action cursor: bit 0 = right column, bit 1 = lower row (FIGHT 0, BAG 1, POKEMON 2, RUN 3). The engine keeps it between turns as the ROM does.
     const actionCursorTo = (want: 0 | 2) => {
       for (let i = 0; i < 3 && !ended; i += 1) {
@@ -493,6 +503,19 @@ function play(initial: any, record: boolean, patchRng: number | null = null, pla
         forcedMove: forcedMove !== null || battlerMoveSelectionIsForced(rulesNow as never, 0),
       });
       const wideNow = wideOf(rulesNow);
+      const turnIndex = turnCounter++;
+      const actionNow = battleActionPlan.find((e) => e.turn === turnIndex)?.action ?? null;
+      if (actionNow !== null) {
+        // rpa9: BAG / RUN first, by the ROM driver's presses (battleActionEngine.ts); the turn's own decisions follow when the menu is back.
+        const probeEnv = process.env.ROM_REPLAY_ACTION_PROBE; const probeN = probeEnv === undefined || probeEnv === "" ? undefined : Number(probeEnv);
+        const actionDecision: Decision = { kind: "action", action: actionNow, turn: turnIndex, ...(probeN === undefined ? {} : { probe: probeN }), menuOpenFrame: actionMenuFrame, commitFrame: null };
+        decisions.push(actionDecision); wide.push(wideNow);
+        const rec = playBattleAction(actionNow, turnIndex, { step: (b) => step(b), command: () => state.battleCommandPresentation, frame: () => frame, ended: () => ended, rng: () => state.battle?.rng.value ?? 0 }, probeN);
+        actionRecords.push(rec);
+        if (rec.end === "stuck") throw new Error(`battle action ${actionNow} at turn ${turnIndex}: the engine's menu did not finish it (phase ${phase()})`);
+        actionDecision.commitFrame = frame;
+        if (rec.end === "forfeit") { until(() => ended); break; }
+      }
       // Refusal probes: the ROM driver tries them and must be refused. A refused move is pressed here through the fight menu (the orchestrator's rejection-message path
       // runs refuseFactoryCommandMove); the fight menu then stays open, as the ROM driver leaves it, until the real decision is made.
       let inFightMenu = false;
@@ -591,7 +614,7 @@ function play(initial: any, record: boolean, patchRng: number | null = null, pla
   } catch (e) { error = String(e); }
   if (moveSwitchRecord !== null && moveSwitchRecord.applied && lastRules !== null) moveSwitchRecord.end = engineMoveSwitchFacts(lastRules, lastRng);
   else if (moveSwitchPlan !== null && moveSwitchRecord === null) moveSwitchRecord = { applied: false, why: "the battle never reached a fight menu the policy chose a move at", source: moveSwitchPlan.source, target: moveSwitchPlan.target };
-  return { frame0, actionMenuRng, randomTurnNumber, state, sound, inputs, error, frames: frame, timeline, decisions, turnEvents, wide, finalWide: lastRules === null ? null : wideOf(lastRules), playerStats: player.stats, battleOutcome: lastRules?.battleOutcome ?? null, startRules, startFacility, cmdTrace, moveSwitch: moveSwitchRecord };
+  return { frame0, actionMenuRng, randomTurnNumber, state, sound, inputs, error, frames: frame, timeline, decisions, turnEvents, wide, finalWide: lastRules === null ? null : wideOf(lastRules), playerStats: player.stats, battleOutcome: lastRules?.battleOutcome ?? null, startRules, startFacility, cmdTrace, moveSwitch: moveSwitchRecord, actions: actionRecords };
 }
 
 const rel = (r: ReturnType<typeof play>, v: number | null | undefined) => (v === null || v === undefined ? v : v - (r.frame0 ?? 0));
@@ -599,7 +622,7 @@ const result = (r: ReturnType<typeof play>, extra: object = {}) => ({
   ...(r.turnEvents.length ? { turnEvents: r.turnEvents } : {}),
   decisions: r.decisions.map((d) => ({ ...d, menuOpenFrame: rel(r, d.menuOpenFrame), fightMenuFrame: rel(r, d.fightMenuFrame), commitFrame: rel(r, d.commitFrame) })),
   seed, scene, policy, ...openLevel, playerStats: r.playerStats, wide: r.wide, finalWide: r.finalWide, battleOutcome: r.battleOutcome,
-  ...(r.moveSwitch === null ? {} : { moveSwitch: r.moveSwitch }), error: r.error, frame0: r.frame0, actionMenuRng: r.actionMenuRng, randomTurnNumber: r.randomTurnNumber, frames: r.frames,
+  ...(r.moveSwitch === null ? {} : { moveSwitch: r.moveSwitch }), ...(r.actions.length === 0 ? {} : { actions: r.actions }), error: r.error, frame0: r.frame0, actionMenuRng: r.actionMenuRng, randomTurnNumber: r.randomTurnNumber, frames: r.frames,
   sound: r.sound.map((e) => [(e[0] as number) - (r.frame0 ?? 0), ...e.slice(1)]), inputs: r.inputs, timeline: r.timeline, ...(r.cmdTrace === null ? {} : { cmds: r.cmdTrace.rows.map((c) => [(c[0] as number) - (r.frame0 ?? 0), ...c.slice(1)]) }), ...extra,
 });
 
@@ -1220,6 +1243,7 @@ function roundMode() {
   for (let n = 0; n < setups.length; n += 1) {
     const setup = setups[n];
     currentMoveSwitch = moveSwitchFor(moveSwitchEntries, n);
+    currentBattleActions = battleActionsOf(battleActionEntries, n);
     try {
       refuseStagingThatPlayedATurn(setup);
       let makeState: (fresh: number) => any; let between: any = null;
@@ -1305,7 +1329,7 @@ function lobbyCompare(engine: any, rom: any, romOutcome: number | null) {
   const free = rom.freeControl;
   if (free === null || free === undefined) return { checked: false, match: false, why: "the ROM did not reach free control in the Lobby", engine, rom: { before: rom.before, texts: rom.texts } };
   const before = rom.before; const after = free.facts;
-  const kindOk = engine.kind === "won" ? romOutcome === 1 : engine.kind === "retired" ? romOutcome === 1 : romOutcome === 2 || romOutcome === 3;
+  const kindOk = engine.kind === "won" ? romOutcome === 1 : engine.kind === "retired" ? romOutcome === 1 : romOutcome === 2 || romOutcome === 3 || romOutcome === 9;
   const expectedTexts = (engine.texts as string[]).filter((t) => !(after.recordDisabled === 1 && t === "RecordLastMatch"));
   const effective = (v: number) => (after.winStreakActive ? v : 0);
   const rows = {
@@ -1380,7 +1404,7 @@ async function roundCompareMode(outPath: string | undefined = arg("out"), engine
   for (let n = 0; draftMenu !== null && n < (drive.battles?.length ?? 0); n += 1) {
     if (draftMenuOf(n)?.done !== true) continue;
     try {
-      draftMenuFrames.set(n, draftMenu.variant === "decline" || draftMenu.variant === "noop"
+      draftMenuFrames.set(n, draftMenu.variant === "decline" || draftMenu.variant === "noop" || draftMenu.variant === "refuse"
         ? (await import("./draftActionFrames.ts")).measureEngineDraftAction(draftMenu as DraftActionOption, draftMenuOf(n))
         : (await import("./draftMenuFrames.ts")).measureEngineDraftMenu(draftMenu));
     } catch (e) { draftMenuFrames.set(n, String((e as Error).message)); }
@@ -1431,6 +1455,26 @@ async function roundCompareMode(outPath: string | undefined = arg("out"), engine
       }
       return row;
     })();
+    // rpa9 (opt-in, only when the option named this battle): the GO ON menu variant, ROM against the engine's reference game played through the same plan.
+    const gvOption = goonVariantFor(goonVariantEntries, n);
+    const goonVariantRow = gvOption === null ? null : (() => {
+      const rom = romAfter?.goonVariant ?? null;
+      if (rom === null || rom.applies === false) return goonVariantCompare(rom, null);
+      let setupRound: any = null;
+      try { setupRound = JSON.parse(readFileSync(drive.battles?.[n]?.setup, "utf8"))?.round ?? null; } catch { /* the setup file is not there */ }
+      const after = Number(setupRound?.battleNum ?? n);
+      const key = `${gvOption}:${after}`;
+      if (!goonVariantEngineCache.has(key)) {
+        try { goonVariantEngineCache.set(key, engineGoonVariant(gvOption, after, engine.scene === "on" ? "on" : "off")); } catch (e) { goonVariantEngineCache.set(key, String(e)); }
+      }
+      const eng = goonVariantEngineCache.get(key)!;
+      const row: any = goonVariantCompare(rom, typeof eng === "string" ? null : eng);
+      if (typeof eng === "string") row.engineError = eng; else row.engineRefSeed = (eng as any).refSeed;
+      return row;
+    })();
+    // rpa9 (opt-in, only when the option named this battle): the BAG / RUN visits, the ROM driver's rows against the engine's own presses.
+    const baEntries = battleActionsOf(battleActionEntries, n);
+    const battleActionRow = baEntries.length === 0 ? null : battleActionCompare(baEntries, drive.battles?.[n]?.drive?.actions ?? [], b?.actions ?? [], d?.outcome ?? null);
     const dsRom = draftSummaryOf(n);
     const draftSummaryRow = dsRom === null ? null : draftSummaryCompare(draftSummary!, dsRom, typeof draftFrames.get(n) === "object" ? draftFrames.get(n) as EngineDraftSummaryFrames : null);
     if (draftSummaryRow !== null && typeof draftFrames.get(n) === "string") (draftSummaryRow as any).engineError = draftFrames.get(n);
@@ -1445,7 +1489,7 @@ async function roundCompareMode(outPath: string | undefined = arg("out"), engine
     if (draftMenuRow !== null && typeof draftMenuFrames.get(n) === "string") (draftMenuRow as any).engineError = draftMenuFrames.get(n);
     const screensMatchWith = (draftSummaryOk: boolean, draftHoldOk: boolean, draftMenuOk: boolean, swapScreensOk = screens === null || screens.match) => swapScreensOk && draftSummaryOk && (speech === null || speech.rom === null || JSON.stringify(speech.engine) === JSON.stringify(speech.rom))
       && (symbol === null || JSON.stringify(symbol.engine) === JSON.stringify(symbol.rom)) && (lobby === null || lobby.match) && (goon === null || goon.match)
-      && draftHoldOk && draftMenuOk && (moveSwitchRow === null || moveSwitchRow.match);
+      && draftHoldOk && draftMenuOk && (moveSwitchRow === null || moveSwitchRow.match) && (goonVariantRow === null || goonVariantRow.match === true) && (battleActionRow === null || battleActionRow.match === true);
     const screensMatch = screensMatchWith((draftSummaryRow === null || draftSummaryRow.match) && (draftSummary2Row === null || draftSummary2Row.match), draftHoldRow === null || draftHoldRow.match, draftMenuRow === null || draftMenuRow.match === true);
     // rsd1: the rental SUMMARY's one known class (a ROM CPU-time lag frame, draftSummaryReplay.ts LAG_FRAME_CLASS) keeps `match` false but counts for `matchExceptKnown`
     const screensMatchExceptKnown = screensMatchWith((draftSummaryRow === null || draftSummaryRow.matchExceptKnown === true) && (draftSummary2Row === null || draftSummary2Row.matchExceptKnown === true), draftHoldRow === null || draftHoldRow.matchExceptKnown === true, draftMenuRow === null || draftMenuRow.matchExceptKnown === true, screens === null || screens.match || screens.matchExceptKnown === true);
@@ -1454,7 +1498,7 @@ async function roundCompareMode(outPath: string | undefined = arg("out"), engine
       startDiffs: b.start?.diffs ?? null, selection: b.between?.selection ?? null,
       turns: cmp === null ? null : { matched: cmp.matched, engineStates: cmp.engineRows - 1, divergence: cmp.divergence, wideDiffPoints: (cmp.wide as any)?.diffPoints ?? null, wideFirst: (cmp.wide as any)?.first ?? null, wideFinal: (cmp.wide as any)?.final ?? null },
       alignment: b.alignment === undefined ? null : { k: b.engineDrawsBeforeActionMenu, path: b.alignment.path ?? null, strict: b.alignment.simulatedRngStrict ?? null, candidateKs: (b.alignment.candidates ?? []).map((c: any) => c.k), looseVerifiedKs: (b.alignment.candidates ?? []).filter((c: any) => c.verified).map((c: any) => c.k) },
-      ...(engineOnly ? { engineOnly: true } : {}), romStop: d?.stop ?? null, romOutcome: d?.outcome ?? null, speech, symbol, ...(lobby === null ? {} : { lobby }), ...(goon === null ? {} : { goon }), ...(moveSwitchRow === null ? {} : { moveSwitch: moveSwitchRow }), ...(screens === null ? {} : { screens }), ...(draftSummaryRow === null ? {} : { draftSummary: draftSummaryRow }), ...(draftSummary2Row === null ? {} : { draftSummary2: draftSummary2Row }), ...(draftHoldRow === null ? {} : { draftHold: draftHoldRow }), ...(draftMenuRow === null ? {} : { draftMenu: draftMenuRow }), screensMatch,
+      ...(engineOnly ? { engineOnly: true } : {}), romStop: d?.stop ?? null, romOutcome: d?.outcome ?? null, speech, symbol, ...(lobby === null ? {} : { lobby }), ...(goon === null ? {} : { goon }), ...(moveSwitchRow === null ? {} : { moveSwitch: moveSwitchRow }), ...(goonVariantRow === null ? {} : { goonVariant: goonVariantRow }), ...(battleActionRow === null ? {} : { battleAction: battleActionRow }), ...(screens === null ? {} : { screens }), ...(draftSummaryRow === null ? {} : { draftSummary: draftSummaryRow }), ...(draftSummary2Row === null ? {} : { draftSummary2: draftSummary2Row }), ...(draftHoldRow === null ? {} : { draftHold: draftHoldRow }), ...(draftMenuRow === null ? {} : { draftMenu: draftMenuRow }), screensMatch,
       ...(draftSummaryRow?.knownDifference ? { knownDraftSummary: draftSummaryRow.knownDifference } : {}),
       ...(draftSummary2Row?.knownDifference ? { knownDraftSummary2: draftSummary2Row.knownDifference } : {}),
       ...(screens?.knownDifference ? { knownScreens: screens.knownDifference } : {}),

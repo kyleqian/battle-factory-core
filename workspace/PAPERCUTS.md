@@ -8,6 +8,14 @@ report `PAPERCUT: <what>, ~<minutes lost>` in their final message.
 Delete an entry when its underlying friction is fixed; git preserves its
 history.
 
+## Worker / supervisor friction, 2026-12-20 run
+
+- **A ROM batch run from the shared tree while a ts worker edits `src/` gives unattributable results** (supervisor: a 10-round check of hnt20a ran beside btn1's uncommitted `keyRepeat.ts` / `core.ts` edits; one round failed and was blamed on hnt20a; hnt20c spent ~30 min proving it does not reproduce on any commit). Run supervisor batches from a scratch worktree at a fixed commit (`git worktree add .worktrees/<name>`, then `ln -s <main>/reference` and `<main>/node_modules` inside its `workspace/`; a /tmp worktree cannot reach `../vendor`). `romRoundReplay.sh` records no tree state (commit / dirty flag) in `done.txt`.
+- **A Bash call without an explicit `timeout` is backgrounded at 120 s** (btn1, hnt20a): +2 on the 2026-12-18 "long calls" entry. Briefs now say so.
+- **Importers runs per file vs union** (btn1: 7 batches for `keyRepeat.ts` alone thrown away when switching to the union set, ~10 min): brief the union set of all changed files from the start. Two importer runs on one `--out` dir are not guarded.
+- **`romRoundDriver.py` records `opponentAiSimulatedRng` before the AI has run** (hnt20a): stale sims; only `opponentReply[1] == 10` says whether to trust them.
+- **`REPLAY_PROMPT_DELAY=K@N` is not "K frames"** (hnt20b): K <= 13 changes nothing at that swap (same pulse), 91@3 added ~81 frames. A screens-only difference gets `first.kind: turns` in `romRoundSummary.py`.
+
 ## Worker / supervisor friction, 2026-12-19 run
 
 - **Step evidence a later step re-drives was deleted by the three-run cleanup** (rsd1: dsr1's and rwr3's batch command lists were gone, so "re-drive the 12 dsr1 rounds" had to be rebuilt by hand, ~10 min). A batch's exact commands belong in the doc or a small committed list when a later step is expected to repeat it.

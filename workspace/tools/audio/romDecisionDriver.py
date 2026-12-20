@@ -12,6 +12,10 @@ from pathlib import Path
 
 FUNC_NAMES = ("HandleInputChooseAction", "HandleInputChooseMove", "WaitForMonSelection", "Task_HandleChooseMonInput")
 END_FUNC_NAMES = ("HandleEndTurn_BattleWon", "HandleEndTurn_BattleLost")
+# rpa9: a forfeit (RUN, YES) ends the battle as B_OUTCOME_FORFEITED through this one (sEndTurnFuncsTable); only decisions with an `action` add it to the end functions.
+FORFEIT_END_FUNC_NAME = "HandleEndTurn_FinishBattle"
+# rpa9: the forfeit question (forfeityesnobox) is answered by this controller function.
+YESNO_FUNC_NAME = "PlayerHandleYesNoInput"
 # bal1: CursorCb_SendMon (the SEND OUT / SHIFT confirm) accepts the switch and starts the party menu's close fade as this task; the engine commits a real switch at that confirm.
 PARTY_CLOSE_TASK_NAME = "Task_ClosePartyMenuAndSetCB2"
 # rpa5: SELECT in the move menu hands the controller to HandleMoveSwitching (battle_controller_player.c:599-612, :668-840) until A / SELECT confirms the swap.
@@ -27,6 +31,10 @@ PARTY_COMMIT_FRAME_CAP = 600
 # A refusal probe in the party menu: A is pulsed this long (SHIFT, then the refusal message), then B backs out to the action menu.
 PARTY_PROBE_A_FRAMES = 150
 DECISION_KINDS = ("move", "switch", "switch-refused", "move-refused")
+# rpa9: a decision {kind: "action", action} is a BAG / RUN visit of the action menu (REPLAY_BATTLE_ACTION); it comes before the turn's own decisions.
+BATTLE_ACTIONS = ("bag", "run-no", "run-b", "run-yes")
+ACTION_CURSOR = {"bag": 1, "run-no": 3, "run-b": 3, "run-yes": 3}  # gActionSelectionCursor: bit 0 right column, bit 1 lower row
+ACTION_CAP = 1500  # frames an action may take before the ROM is said to be stuck in it
 # parity-mac: gBattleOutcome is set inside the script that decides the battle (checkteamslost), but the turn is not over: the rest of
 # that script and BattleTurnPassed's HandleFaintedMonActions / HandleWishPerishSongOnTurnEnd still run (a pending Future Sight still
 # rolls accuracy, ROM seed 1181) before gBattleMainFunc becomes sEndTurnFuncsTable[outcome]. The drive goes on until then.
@@ -67,7 +75,7 @@ def pick_funcs(nm, text_range):
             funcs[name] = inside[0]
         else:
             raise SystemExit(f"romDecisionDriver: cannot resolve {name}: {[hex(a) for a in addrs]} (player range {hex(lo)}-{hex(hi)})")
-    for name in (*END_FUNC_NAMES, SELECTION_FUNC_NAME, PARTY_CLOSE_TASK_NAME, MOVE_SWITCHING_FUNC_NAME):  # optional: without them the drive stops at the outcome / cannot tell a refused decision, as before
+    for name in (*END_FUNC_NAMES, FORFEIT_END_FUNC_NAME, YESNO_FUNC_NAME, SELECTION_FUNC_NAME, PARTY_CLOSE_TASK_NAME, MOVE_SWITCHING_FUNC_NAME):  # optional: without them the drive stops at the outcome / cannot tell a refused decision, as before
         addrs = nm.get(name, [])
         if len(addrs) == 1:
             funcs[name] = addrs[0]
@@ -93,6 +101,10 @@ def load_decisions(path_or_obj):
     raw = path_or_obj if isinstance(path_or_obj, (list, dict)) else json.loads(Path(path_or_obj).read_text())
     decisions = raw["decisions"] if isinstance(raw, dict) else raw
     for i, d in enumerate(decisions):
+        if d.get("kind") == "action":
+            if d.get("action") not in BATTLE_ACTIONS:
+                raise SystemExit(f"romDecisionDriver: decision {i} has an unknown action: {d}")
+            continue
         if d.get("moveSwitch") is not None and d.get("kind") != "move":
             raise SystemExit(f"romDecisionDriver: decision {i} has a moveSwitch but is not a move decision: {d}")
         if d.get("kind") in ("move", "move-refused") and d.get("slot") in (0, 1, 2, 3):
@@ -124,8 +136,12 @@ class DriverError(Exception):
 class RomDriver:
     """obs: {func, actionCursor, moveCursor, slotId, [partyOrder: gBattlePartyCurrentOrder bytes], partyTasks: [task func addresses of live tasks], outcome, sig}; `frame` = advances done so far."""
 
-    def __init__(self, decisions, funcs, watchdog=WATCHDOG_FRAMES):
+    def __init__(self, decisions, funcs, watchdog=WATCHDOG_FRAMES, lcg_distance=None):
         self.decisions, self.funcs, self.watchdog = list(decisions), dict(funcs), watchdog
+        self.has_actions = any(d.get("kind") == "action" for d in self.decisions)  # rpa9: BAG / RUN visits of the action menu (obs then carries `rng`)
+        self.lcg_distance = lcg_distance
+        self.act = None  # the BAG / RUN visit under way: {action, first, stage, left, presses, pending}
+        self.action_log = []
         self.index = 0
         self.frame = 0
         self.anchors = []  # one per consumed decision: {index, kind, menuOpenFrame, [moveMenuFrame,] commitFrame}
@@ -157,6 +173,8 @@ class RomDriver:
             return "switching"
         if f == self.funcs["WaitForMonSelection"]:
             return "party-choose" if self.funcs["Task_HandleChooseMonInput"] in obs["partyTasks"] else "party-other"
+        if self.has_actions and f == self.funcs.get(YESNO_FUNC_NAME):
+            return "yesno"
         return "other"
 
     def dump(self, obs, reason):
@@ -179,7 +197,7 @@ class RomDriver:
         if obs["outcome"]:
             if self.outcome_frame is None:
                 self.outcome_frame = self.frame
-            end_funcs = {self.funcs[n] for n in END_FUNC_NAMES if n in self.funcs}
+            end_funcs = {self.funcs[n] for n in (*END_FUNC_NAMES, *((FORFEIT_END_FUNC_NAME,) if self.has_actions else ())) if n in self.funcs}
             main = obs.get("mainFunc")
             if (main is None or not end_funcs or (main & ~1) in end_funcs
                     or self.frame - self.outcome_frame > POST_OUTCOME_FRAME_CAP):
@@ -226,6 +244,11 @@ class RomDriver:
                 if self.pending == "probe" and self.left_selection:
                     raise DriverError("the ROM took a decision the engine says is not allowed (a turn ran)", self.dump(obs, "rom-accepted-refused-decision"))
             self.pending = None
+        if want is not None and want["kind"] == "action":
+            out = self.battle_action(obs, state, want)
+            if out is not None:
+                return out
+            want = None if self.done() else self.decisions[self.index]
         voluntary = want is not None and (want["kind"] == "switch-refused" or (want["kind"] == "switch" and want.get("voluntary")))
         if state == "action":
             if want is None or not (want["kind"] in ("move", "move-refused") or voluntary):
@@ -299,6 +322,82 @@ class RomDriver:
         if state == "switching":
             return self.move_switching(obs, want)
         return self.pulse()
+
+    def action_press(self, act, key, stage, cursor, obs):
+        """One press of a BAG / RUN visit: closes the previous press's measurement (frames and LCG draws to this press's input-ready frame) and opens this one's."""
+        self.close_press(act, obs)
+        act["pending"] = {"stage": stage, "key": key, "frame": self.frame - act["first"], "cursorBefore": cursor, "rng": obs.get("rng")}
+        act["lastPress"] = self.frame
+        return self.press(key)
+
+    def close_press(self, act, obs, final=False):
+        p = act.pop("pending", None)
+        if p is None:
+            return
+        row = {k: p[k] for k in ("stage", "key", "frame", "cursorBefore")}
+        row["toNextInput"] = None if final else self.frame - act["first"] - p["frame"]
+        row["draws"] = None if final or self.lcg_distance is None else self.lcg_distance(p["rng"], obs["rng"], 4000)
+        act["presses"].append(row)
+
+    def finish_action(self, act, want, obs, final):
+        self.close_press(act, obs, final)
+        rec = {"index": self.index, "turn": want.get("turn"), "action": act["action"], "firstFrame": act["first"], "presses": act["presses"], "end": "forfeit" if final else "return"}
+        if act.get("probed") is not None:
+            rec["probe"] = {"n": want["probe"], "frame": act["probed"] - act["first"], "accepted": obs["actionCursor"] & 1 == 0}
+        self.current["action"] = rec
+        self.action_log.append(rec)
+        self.act = None
+        self.close_anchor(self.frame if final else None)
+
+    def battle_action(self, obs, state, want):
+        """A decision {kind: "action", action: bag|run-no|run-b|run-yes} at the action menu, played by ROM state: the cursor to BAG (1) / RUN (3), A; BAG prints its message and
+        the action menu returns by itself; RUN opens the forfeit question (PlayerHandleYesNoInput, input from its first frame, cursor on NO): NO is A, B is B, YES is UP then A.
+        No key goes in while a message plays. -> buttons, or None when the visit is over (or has not started: the action menu is not up) and the next decision is to be handled."""
+        act = self.act
+        if act is None:
+            if state != "action":
+                return None
+            act = self.act = {"action": want["action"], "first": self.frame, "stage": "nav", "left": False, "presses": []}
+            self.open_anchor(want, "menuOpenFrame")
+        if self.frame - act["first"] > ACTION_CAP:
+            raise DriverError(f"the {act['action']} action did not finish in {ACTION_CAP} frames", self.dump(obs, "action-stuck"))
+        target = ACTION_CURSOR[act["action"]]
+        # press-phase sweep (decision `probe`: ROM_REPLAY_ACTION_PROBE on the engine run): one LEFT exactly `probe` frames after the visit's last press, whatever the screen shows; it is
+        # accepted when the action menu takes it (the cursor leaves the right column), ignored while a message plays
+        probe = want.get("probe")
+        if probe is not None and act.get("probed") is None and (act["stage"] == "answered" or (act["stage"] == "sent" and act["action"] == "bag")) and self.frame - act["lastPress"] == probe:
+            act["probed"] = self.frame
+            return self.press("LEFT")
+        if state == "action":
+            if act["stage"] == "nav":
+                cursor = obs["actionCursor"]
+                if cursor == target:
+                    act["stage"] = "sent"
+                    return self.action_press(act, "A", "menu", cursor, obs)
+                if (cursor & 1) != (target & 1):
+                    return self.action_press(act, "RIGHT" if target & 1 else "LEFT", "menu", cursor, obs)
+                return self.action_press(act, "DOWN" if target & 2 else "UP", "menu", cursor, obs)
+            if act["left"] and (probe is None or (act.get("probed") is not None and self.frame - act["probed"] >= 3)):
+                self.finish_action(act, want, obs, False)
+                return None
+            return []
+        if act["stage"] == "sent" and state == "yesno":
+            cursor = obs["multiCursor"]
+            if act["action"] == "run-b":
+                act["stage"], act["left"] = "answered", False
+                return self.action_press(act, "B", "question", cursor, obs)
+            wanted = 0 if act["action"] == "run-yes" else 1
+            if cursor != wanted:
+                return self.action_press(act, "UP" if wanted == 0 else "DOWN", "question", cursor, obs)
+            act["stage"], act["left"] = "answered", False
+            if act["action"] == "run-yes":
+                self.action_press(act, "A", "question", cursor, obs)
+                self.finish_action(act, want, obs, True)
+                return ["A"]
+            return self.action_press(act, "A", "question", cursor, obs)
+        if act["stage"] in ("sent", "answered"):
+            act["left"] = True
+        return []
 
     def move_switch_from_menu(self, obs, plan):
         """The move menu while a SELECT swap is planned: cursor to the source slot, SELECT; back at the menu (the ROM left HandleMoveSwitching) the swap is done."""

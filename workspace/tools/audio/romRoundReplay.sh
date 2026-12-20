@@ -24,9 +24,16 @@
 #     takes it; the compare adds per press the advances to the next input, the page and mon shown, the LCG draws; -kRRLDU (first letters).
 #   REPLAY_DRAFT_MENU=R:close|others|deselect (rpa1): in the draft of round R (R >= 2) a menu variant the policy never plays, before any rental; -dmenu<R-variant>.
 #     rpa8: R:decline[:a|b] (rent three, then NO at the confirm via A or B, D12) and R:noop[:KEYS[:rents]] (KEYS = UP+DOWN+L+R+SELECT+START or a subset, rents 0..2 first; L is skipped when the save's button mode is L=A, D4).
+#   REPLAY_DRAFT_REFUSE=R[:slot][:stage] (rpa10): in the draft of round R (R >= 2) rent the first pick, then RENT a second Pokemon of its species (the generator lets one pair through, battle_factory.c:571-577:
+#     ~3 drafts in 100): the screen refuses it (D11, STATE_CHOOSE_MONS_INVALID), A dismisses the message, then the policy drafts; slot 0..5 = the refused one. Without `stage` it applies only when the real draft holds
+#     such a pair; `stage` writes one into the six set ids before the screen builds its Pokemon when it does not. The same --draft-menu view as REPLAY_DRAFT_MENU (set one); -drefuseR[-slot][-stage].
 #   REPLAY_DRAFT_HOLD=R:dir:frames[:early[:rents]] (rpa1, rpa1b): in the draft of round R (R >= 2) hold dir (LEFT|RIGHT|UP|DOWN) for `frames` advances before any rental (the ROM's auto-repeat runs), then release;
 #     rents (0..2, default 0; rpa1b): that many rentals first (slot 0, then RIGHT and slot 1), so the held cursor runs with rented balls (their Random() rolls); with rents the compare adds the `rolls` row; -dholdR-DIR-FRAMES-EARLY-RENTS.
 #     early (0..60): first A, B at the menu's first input, and the hold starts that many advances after the B (the mon pic still closing); -dholdR-DIR-FRAMES[-EARLY].
+#   REPLAY_GOON_VARIANT=N:wander|b|rest-no|retire-no|record-yes[,N:variant] (rpa9): after battle N (0-based over the run) a GO ON menu action no policy plays (cursor wander, B, NO on REST / RETIRE, YES on RECORD), then GO ON;
+#     the compare adds per press the frames to the next input and the LCG draws (engine: the same plan through FactorySession.tick); -gvN-variant.
+#   REPLAY_BATTLE_ACTION=N:T:bag|run-no|run-b|run-yes[,N:T:action] (rpa9): in battle N (0-based over the run) at turn T (0-based) open BAG and dismiss it, or RUN then NO / B / YES (YES forfeits the match), then the normal
+#     decision; the compare adds the frames from the press to the next accepted input and the LCG draws (a forfeit: the round's end too); -baN-T-action.
 #   REPLAY_SYMBOLS=1|2: the player holds the silver (and gold) Factory symbol; the ID gets -gold / -sym2. REPLAY_HEARD=S,G: the heard-speech bits; -hS-G.
 #   REPLAY_MOVESWITCH=N:a:b[,N:a:b]: in battle N (0-based over the run) swap move slots a and b with SELECT at the first fight menu, then pick the policy's move where it landed; -mswN-a-b.
 #   REPLAY_SWAP_VARIANT=N:no-accept|no-quit|rechoose|menu-b|updown[:hold[:frames]] (rpa4): after battle N (0-based over the run) a swap-screen action no policy plays (NO at "Accept?", NO at "Quit swapping?", the option popup's RECHOOSE or B,
@@ -50,7 +57,13 @@ ID="$S-$P-$W"; [ -n "$C" ] && ID="$ID-c$C"; [ "$SC" = on ] && ID="$ID-on"; [ -n 
 [ -n "${REPLAY_DRAFT_SUMMARY2:-}" ] && ID="$ID-v2-${REPLAY_DRAFT_SUMMARY2//:/-}"
 [ -n "${REPLAY_DRAFT_HOLD:-}" ] && ID="$ID-dhold${REPLAY_DRAFT_HOLD//:/-}"
 [ -n "${REPLAY_DRAFT_MENU:-}" ] && ID="$ID-dmenu${REPLAY_DRAFT_MENU//:/-}"
+if [ -n "${REPLAY_DRAFT_REFUSE:-}" ]; then
+  [ -n "${REPLAY_DRAFT_MENU:-}" ] && { echo "REPLAY_DRAFT_REFUSE and REPLAY_DRAFT_MENU are one --draft-menu view; set one" >&2; exit 2; }
+  ID="$ID-drefuse${REPLAY_DRAFT_REFUSE//:/-}"; REPLAY_DRAFT_MENU="${REPLAY_DRAFT_REFUSE%%:*}:refuse${REPLAY_DRAFT_REFUSE#"${REPLAY_DRAFT_REFUSE%%:*}"}"
+fi
 [ -n "${REPLAY_SWAP_VARIANT:-}" ] && ID="$ID-swv${REPLAY_SWAP_VARIANT//[:,]/-}"
+[ -n "${REPLAY_GOON_VARIANT:-}" ] && ID="$ID-gv${REPLAY_GOON_VARIANT//[:,]/-}"
+[ -n "${REPLAY_BATTLE_ACTION:-}" ] && ID="$ID-ba${REPLAY_BATTLE_ACTION//[:,]/-}"
 T="$D/$ID"
 export ROM_REPLAY_POLICY=$P ROM_REPLAY_SYMBOLS=$G ROM_REPLAY_ROUND=1 ROM_REPLAY_CHALLENGE=$C ROM_REPLAY_SWAP=$W
 NODE="node --experimental-strip-types --no-warnings tools/integration/soundCensusRomReplay.ts"
@@ -60,8 +73,8 @@ run() {
   ROM_REPLAY_DRAFT=${REPLAY_DRAFT:-first} $NODE request --seed="$S" --scene="$SC" --round=1 --out="$T.req.json" || return 11
   $PROBE "$T.drive.json" -- python3 tools/audio/romRoundDriver.py "$T.drive.json" "$T.req.json" --seed "$S" --profile "$SC" --policy "$P" --swap "$W" \
     --dir "$T.d" ${C:+--challenge "$C"} ${REPLAY_PROMPT_DELAY:+--prompt-delay "$REPLAY_PROMPT_DELAY"} --symbols "$G" ${REPLAY_HEARD:+--heard "$REPLAY_HEARD"} --rounds "$R" ${REPLAY_DRAFT:+--draft "$REPLAY_DRAFT"} ${REPLAY_SEARCH:+--search-wins "$REPLAY_SEARCH"} \
-    $([ "${REPLAY_STOP_ON_LOSS:-0}" = 1 ] && echo --stop-on-loss) ${REPLAY_STAGE_RENTS:+--stage-rents "$REPLAY_STAGE_RENTS"} $([ "${REPLAY_LOBBY:-0}" = 1 ] && echo --lobby 1) ${REPLAY_GOON:+--goon "$REPLAY_GOON"} ${REPLAY_SUMMARY:+--summary "$REPLAY_SUMMARY"} ${REPLAY_REFUSE:+--refuse "$REPLAY_REFUSE"} ${REPLAY_DRAFT_SUMMARY:+--draft-summary "$REPLAY_DRAFT_SUMMARY"} ${REPLAY_DRAFT_SUMMARY2:+--draft-summary2 "$REPLAY_DRAFT_SUMMARY2"} ${REPLAY_DRAFT_SUMMARY_KEYS:+--draft-summary-keys "$REPLAY_DRAFT_SUMMARY_KEYS"} ${REPLAY_DRAFT_HOLD:+--draft-hold "$REPLAY_DRAFT_HOLD"} ${REPLAY_DRAFT_MENU:+--draft-menu "$REPLAY_DRAFT_MENU"} ${REPLAY_SWAP_VARIANT:+--swap-variant "$REPLAY_SWAP_VARIANT"} ${REPLAY_MOVESWITCH:+--move-switch "$REPLAY_MOVESWITCH"} $([ "${REPLAY_GAP:-0}" = 1 ] && echo --gap 1) ${REPLAY_DWELL:+--dwell "$REPLAY_DWELL"} ${REPLAY_DRIVE_FRAMES:+--frames "$REPLAY_DRIVE_FRAMES"} ${REPLAY_FRAME_BUDGET:+--frame-budget "$REPLAY_FRAME_BUDGET"} >/dev/null 2>&1 || return 14
-  $NODE round-compare --seed="$S" --engine="$T.d/engine.json" --drive="$T.drive.json" ${REPLAY_DRAFT_SUMMARY:+--draft-summary="$REPLAY_DRAFT_SUMMARY"} ${REPLAY_DRAFT_SUMMARY2:+--draft-summary2="$REPLAY_DRAFT_SUMMARY2"} ${REPLAY_DRAFT_SUMMARY_KEYS:+--draft-summary-keys="$REPLAY_DRAFT_SUMMARY_KEYS"} ${REPLAY_DRAFT_HOLD:+--draft-hold="$REPLAY_DRAFT_HOLD"} ${REPLAY_DRAFT_MENU:+--draft-menu="$REPLAY_DRAFT_MENU"} ${REPLAY_MOVESWITCH:+--move-switch="$REPLAY_MOVESWITCH"} --out="$T.cmp.json" >/dev/null || return 16
+    $([ "${REPLAY_STOP_ON_LOSS:-0}" = 1 ] && echo --stop-on-loss) ${REPLAY_STAGE_RENTS:+--stage-rents "$REPLAY_STAGE_RENTS"} $([ "${REPLAY_LOBBY:-0}" = 1 ] && echo --lobby 1) ${REPLAY_GOON:+--goon "$REPLAY_GOON"} ${REPLAY_SUMMARY:+--summary "$REPLAY_SUMMARY"} ${REPLAY_REFUSE:+--refuse "$REPLAY_REFUSE"} ${REPLAY_DRAFT_SUMMARY:+--draft-summary "$REPLAY_DRAFT_SUMMARY"} ${REPLAY_DRAFT_SUMMARY2:+--draft-summary2 "$REPLAY_DRAFT_SUMMARY2"} ${REPLAY_DRAFT_SUMMARY_KEYS:+--draft-summary-keys "$REPLAY_DRAFT_SUMMARY_KEYS"} ${REPLAY_DRAFT_HOLD:+--draft-hold "$REPLAY_DRAFT_HOLD"} ${REPLAY_DRAFT_MENU:+--draft-menu "$REPLAY_DRAFT_MENU"} ${REPLAY_SWAP_VARIANT:+--swap-variant "$REPLAY_SWAP_VARIANT"} ${REPLAY_MOVESWITCH:+--move-switch "$REPLAY_MOVESWITCH"} ${REPLAY_GOON_VARIANT:+--goon-variant "$REPLAY_GOON_VARIANT"} ${REPLAY_BATTLE_ACTION:+--battle-action "$REPLAY_BATTLE_ACTION"} $([ "${REPLAY_GAP:-0}" = 1 ] && echo --gap 1) ${REPLAY_DWELL:+--dwell "$REPLAY_DWELL"} ${REPLAY_DRIVE_FRAMES:+--frames "$REPLAY_DRIVE_FRAMES"} ${REPLAY_FRAME_BUDGET:+--frame-budget "$REPLAY_FRAME_BUDGET"} >/dev/null 2>&1 || return 14
+  $NODE round-compare --seed="$S" --engine="$T.d/engine.json" --drive="$T.drive.json" ${REPLAY_DRAFT_SUMMARY:+--draft-summary="$REPLAY_DRAFT_SUMMARY"} ${REPLAY_DRAFT_SUMMARY2:+--draft-summary2="$REPLAY_DRAFT_SUMMARY2"} ${REPLAY_DRAFT_SUMMARY_KEYS:+--draft-summary-keys="$REPLAY_DRAFT_SUMMARY_KEYS"} ${REPLAY_DRAFT_HOLD:+--draft-hold="$REPLAY_DRAFT_HOLD"} ${REPLAY_DRAFT_MENU:+--draft-menu="$REPLAY_DRAFT_MENU"} ${REPLAY_MOVESWITCH:+--move-switch="$REPLAY_MOVESWITCH"} ${REPLAY_GOON_VARIANT:+--goon-variant="$REPLAY_GOON_VARIANT"} ${REPLAY_BATTLE_ACTION:+--battle-action="$REPLAY_BATTLE_ACTION"} --out="$T.cmp.json" >/dev/null || return 16
 }
 run 2> "$T.stderr"; rc=$?
 echo "$ID rc=$rc" >> "$D/done.txt"

@@ -497,6 +497,83 @@ class MoveSwitchFactsTest(unittest.TestCase):
         self.assertEqual((rec["applied"], rec["before"], rec["after"], rec["end"], rec["frames"]), (True, "B", "A", "E", {"select": 3, "confirm": 9}))
 
 
+YESNO_FUNCS = {**FUNCS, "PlayerHandleYesNoInput": 0x6000, "HandleEndTurn_FinishBattle": 0x7000}
+
+
+def yobs(func="other", **kw):
+    o = obs(func, **kw)
+    if func == "yesno":
+        o["func"] = 0x6001
+    return o
+
+
+class BattleActionTest(unittest.TestCase):
+    """rpa9 REPLAY_BATTLE_ACTION: the ROM driver's `action` decision, played by RAM state."""
+
+    def play(self, action, frames, probe=None):
+        want = {"kind": "action", "action": action, "turn": 0, **({} if probe is None else {"probe": probe})}
+        d = rd.RomDriver([want, {"kind": "move", "slot": 0}], YESNO_FUNCS)
+        out = []
+        for o in frames:
+            out.append(d.step(o))
+            d.advanced()
+        return d, out
+
+    def test_decision_loading_accepts_actions_only_by_name(self):
+        self.assertEqual(rd.BATTLE_ACTIONS, ("bag", "run-no", "run-b", "run-yes"))
+        self.assertEqual(rd.ACTION_CURSOR, {"bag": 1, "run-no": 3, "run-b": 3, "run-yes": 3})
+
+    def test_bag_walks_right_presses_a_and_waits_for_the_menu_to_return_by_itself(self):
+        a = lambda c, f="action": yobs(f, action=c)
+        frames = [a(0), a(1), a(1), a(1, "other"), a(1, "other"), a(1, "other"), a(1), a(1)]
+        d, out = self.play("bag", frames)
+        self.assertEqual(out[0], ["RIGHT"])
+        self.assertEqual(out[1], [])
+        self.assertEqual(out[2], ["A"])
+        self.assertEqual(out[3:6], [[], [], []])  # no key while the message plays
+        self.assertEqual(out[6], ["LEFT"])  # the visit is over: the next decision's own presses start
+        rec = d.action_log[0]
+        self.assertEqual((rec["action"], rec["end"], [p["key"] for p in rec["presses"]]), ("bag", "return", ["RIGHT", "A"]))
+        self.assertEqual([p["frame"] for p in rec["presses"]], [0, 2])
+        self.assertEqual(rec["presses"][0]["toNextInput"], 2)
+        self.assertEqual(rec["presses"][1]["toNextInput"], 4)
+
+    def test_run_no_answers_the_question_on_its_default_cursor(self):
+        a = lambda c: yobs("action", action=c)
+        y = lambda c: yobs("yesno", multi=c)
+        o = yobs("other")
+        frames = [a(1), a(1), a(3), a(3), y(1), y(1), o, o, a(3), a(3)]
+        d, out = self.play("run-no", frames)
+        keys = [(p["stage"], p["key"], p["cursorBefore"]) for p in d.action_log[0]["presses"]]
+        self.assertEqual(keys, [("menu", "DOWN", 1), ("menu", "A", 3), ("question", "A", 1)])
+        self.assertEqual(d.action_log[0]["end"], "return")
+
+    def test_run_b_presses_b_and_run_yes_goes_up_then_a_and_ends_in_a_forfeit(self):
+        a = lambda c: yobs("action", action=c)
+        y = lambda c: yobs("yesno", multi=c)
+        o = yobs("other")
+        d, _ = self.play("run-b", [a(3), a(3), y(1), y(1), o, o, a(3), a(3)])
+        self.assertEqual([(p["stage"], p["key"]) for p in d.action_log[0]["presses"]], [("menu", "A"), ("question", "B")])
+        d, out = self.play("run-yes", [a(3), a(3), y(1), y(1), y(0), y(0)])
+        rec = d.action_log[0]
+        self.assertEqual((rec["end"], [(p["stage"], p["key"]) for p in rec["presses"]]), ("forfeit", [("menu", "A"), ("question", "UP"), ("question", "A")]))
+        self.assertIsNone(rec["presses"][-1]["toNextInput"])
+        self.assertEqual(out[4], ["A"])
+
+    def test_probe_presses_one_left_n_frames_after_the_last_press(self):
+        a = lambda c, f="action": yobs(f, action=c)
+        frames = [a(1)] + [a(1, "other")] * 8 + [a(1)] * 6  # A at frame 0, the probe LEFT at frame 4, the menu back at frame 9
+        d, out = self.play("bag", frames, probe=4)
+        lefts = [i for i, o in enumerate(out) if o == ["LEFT"]]
+        self.assertEqual(lefts[0], 4)
+        self.assertEqual(d.action_log[0]["probe"]["n"], 4)
+
+    def test_no_action_decision_leaves_the_old_behaviour(self):
+        d = rd.RomDriver([{"kind": "move", "slot": 0}], YESNO_FUNCS)
+        self.assertFalse(d.has_actions)
+        self.assertEqual(d.classify(yobs("yesno")), "other")
+
+
 class SegmentDiffTest(unittest.TestCase):
     def test_segments_compare_ordered_lists_and_ignore_menu_se(self):
         import soundSegmentDiff as sd
