@@ -13,6 +13,7 @@ history.
 - **Step evidence a later step re-drives was deleted by the three-run cleanup** (rsd1: dsr1's and rwr3's batch command lists were gone, so "re-drive the 12 dsr1 rounds" had to be rebuilt by hand, ~10 min). A batch's exact commands belong in the doc or a small committed list when a later step is expected to repeat it.
 - **Three replay-tool workers edited `romRoundDriver.py` / `romRoundReplay.sh` / `soundCensusRomReplay.ts` option plumbing in parallel** (rpa5, rsd1, rsd2, rpa1, rpa3, rpa4): every fold conflicted (9 hunks once), ~40 min of supervisor merging. A per-option registry (one table of env var -> driver flag -> compare flag -> ID suffix) would make options additive.
 - **Seeded Tier-1 tests pin trajectories that every RNG-timing fix moves** (rpa3b re-pinned 9 files, rpa3d 7, the merge one more; ~2 h of worker time). Nothing marks which tests are trajectory pins; a tag (e.g. a `// trajectory-pin` comment) and a re-pin helper that searches the next seed reaching the same case would cut it.
+- **The worker shell's cwd silently falls back to the main checkout between calls** (rpa7b: a batch and its compare ran on master's engine, ~12 min; rpa4: a docs edit hit the wrong tree). Worker briefs should say: use absolute paths into the worktree for every call.
 - **`importers.sh run --budget 400/480` under `timeout 590` ends rc 124 when one batch runs long** (rsp12, rpa1b); budget 400 is not always enough margin. +2.
 - **Worker evidence split between the worktree and the main checkout** (rpa4: a `cd` into the main tree made an edit hit the wrong tree, ~5 min; rpa1b: copied scripts with another worktree's hard-coded path).
 - **`tools/test/importers.sh list` passes the 120 s tool limit** under load (rsd1) and the harness backgrounds it; the list was in its output file, but the worker ran the tests by hand. Hits: +1 on the 2026-12-18 "long calls" entry.
@@ -28,7 +29,7 @@ history.
   engine seed, and skipped the battle-start Intimidate / Trace record; ~60 tests had seeds tuned to that. Left: every new lab needs its ROM start in
   `tools/compare/labRomStarts.json` by hand (`romAiDecision.py`, whose output path differs from `run-mgba-probe.py`'s; ~25 min, lab1b).
 - **Long calls get moved to the background by the harness** (typecheck ~4-5 min, importers with `--budget 480`, labCompare > 120 s, catcher re-runs
-  ~12 min; rhd5, snd3, snd5, snd6, dgh1, dgh2): briefs now say `--budget 330` and bounded polling.
+  ~12 min; rhd5, snd3, snd5, snd6, dgh1, dgh2): briefs now say `--budget 330` and bounded polling. +6 on 2026-12-19 (rpa1, rpa4b, rpa6, rpa6b, rpa7, crs1: every ROM batch, typecheck and importers loop; crs1's 44-min soak and 45-min suite could not run in the foreground at all).
 - **Lab tooling sharp edges:** `labCompare.sh` appends `-on` / `-off`, so a lab name with a scene suffix fails (snd3, snd6); a mechanicLab at challenge
   >= 4 rejects low-challenge set ids and repeated items with the error only in the probe log (ais4); `rqa4Stage.py` accepts any species id (rqa6);
   multi-turn labs diverge on turn-2 accuracy / status rolls without a ROM start (snd6); a "no draw" lab result can be a failed Protect roll (rhd5).
