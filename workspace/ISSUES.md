@@ -13,6 +13,14 @@ defects are all authorized in the finish-up mission (`docs/factory-finish-scope.
 gameplay / RNG when proved against source; use main-lane ownership and gameplay gates. Historical presentation-only
 exclusions are superseded. Unrelated expansions stay parked.
 
+## #245 — Swap screen: "Quit swapping? NO" after CANCEL on the own list returns at 38 on the ROM in 12 of 15 views, ours 39 (rpa7, 2026-12-19)
+
+- **Symptom:** `REPLAY_SWAP_VARIANT=N:cancel` (docs/parity-mac/round-replay.md, swap-variant section): the list takes input again 38 advances after the NO in 12 ROM
+  views and 39 in 3; the engine always 39. The same return by B from slot 0 (`no-quit`) is 39 in every ROM view. Not explained by the balls' print widths.
+  One frame on an overworld screen = one VBlank draw, so the site's later RNG shifts by one for a player who does this.
+- **Leads:** compare the CANCEL row's A path (`Swap_Task_HandleChooseMons` CANCEL -> `Swap_ShowQuitSwapPrompt`) with the B path frame by frame on the ROM;
+  the scanline margin of the redraw pass (rsd2 / rpa4b method). Evidence `.integration/evidence/rpa7/`.
+
 ## #244 — Opponent / rental personalities, the Factory Head's party and the transition follow CPU time on the ROM (rpa3d / rpa3e, 2026-12-19)
 
 - **Symptom:** for the same presses, the site's opponent personalities (ability slot of two-ability species, gender, shininess), the Factory Head's
