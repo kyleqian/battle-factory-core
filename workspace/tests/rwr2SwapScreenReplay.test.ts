@@ -3,7 +3,7 @@
 // and that the shell/driver plumbing adds nothing when the options are off.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { engineScreens, refusedSwapTargets, romSummaryInputFrame, screenOptionBattle, screenOptionStage, screensCompare, type EngineScreenFrames } from "../tools/integration/swapScreenReplay.ts";
+import { engineScreens, refusedSwapTargets, romSummaryInputFrame, screenOptionBattle, screenOptionStage, screensCompare, SWAP_SUMMARY_LAG_EARLY_CLASS, type EngineScreenFrames } from "../tools/integration/swapScreenReplay.ts";
 import { measureEngineSwapScreen } from "../tools/integration/swapScreenFrames.ts";
 
 const mon = (species: number, statTotal = 300) => ({ species, statTotal });
@@ -110,6 +110,54 @@ describe("rwr2 compare", () => {
       aToInput: { engine: 24, rom: 25, match: false }, dismissToPicker: { engine: 23, rom: 23, match: true } });
     expect(out.match).toBe(false);
     expect(screensCompare(engine, { refuse: { ...rom.refuse, notRefused: true } }, FRAMES).refuse.refused.match).toBe(false);
+  });
+});
+
+describe("hnt20b the swap SUMMARY's early lag frame (ROM 62 against engine 63)", () => {
+  const rom = (fadeEnd: number, over: Record<string, unknown> = {}) => ({ slot: 1, done: true, phase: "done", aFrame: 959, openFrame: 984, bFrame: 1135, menuInputFrame: 1177, menuCursorBack: 0, slotBack: 1,
+    fadeChanges: [[984, 0], [999, 1], [959 + fadeEnd, 0], [1136, 1], [1157, 0]], ...over });
+  const engine = { summary: { applies: true, slot: 1 } };
+  it("is the round 2171089 view: match stays false, matchExceptKnown and the class name are set", () => {
+    const out = screensCompare(engine, { summary: rom(62) }, FRAMES);
+    expect(out.summary.aToInput).toEqual({ engine: 63, rom: 62, match: false });
+    expect(out).toMatchObject({ match: false, matchExceptKnown: true, knownDifference: "rom-cpu-lag-frame-in-early" });
+    expect(out.summary).toMatchObject({ match: false, matchExceptKnown: true, knownDifference: SWAP_SUMMARY_LAG_EARLY_CLASS });
+  });
+  it("adds no key to a matching view or to a plain difference (output stays as before)", () => {
+    const ok = screensCompare(engine, { summary: rom(63) }, FRAMES);
+    expect(ok.match).toBe(true);
+    expect(Object.keys(ok).sort()).toEqual(["match", "summary"]);
+    expect(Object.keys(ok.summary)).not.toContain("knownDifference");
+    const bad = screensCompare(engine, { summary: rom(63, { menuInputFrame: 1178 }) }, FRAMES);
+    expect(Object.keys(bad).sort()).toEqual(["match", "summary"]);
+  });
+  it("accepts only exactly 62: 64, 61, 65 and 62 with any other differing row stay differences", () => {
+    for (const end of [61, 64, 65]) {
+      const out = screensCompare(engine, { summary: rom(end) }, FRAMES);
+      expect(out.match).toBe(false);
+      expect(out.matchExceptKnown).toBeUndefined();
+      expect(out.knownDifference).toBeUndefined();
+    }
+    for (const over of [{ menuInputFrame: 1178 }, { slotBack: 0 }, { menuCursorBack: 1 }, { slot: 2 }]) {
+      const out = screensCompare(engine, { summary: rom(62, over) }, FRAMES);
+      expect(out.match).toBe(false);
+      expect(out.matchExceptKnown).toBeUndefined();
+    }
+    expect(screensCompare(engine, { summary: rom(62) }, null).match).toBe(true);
+  });
+  it("a refused-pick difference beside the class keeps matchExceptKnown false", () => {
+    const both = { summary: { applies: true, slot: 1 }, refuse: { applies: true, staged: true, playerPartyIndex: 1, opponentPartyIndex: 0, species: 9, refused: [0] } };
+    const refuse = { opponentPartyIndex: 0, done: true, playerMonId: 1, stagedSlot: 0, aFrame: 1147, refusedFrame: 1148, inputFrame: 1172, dismissFrame: 1175, chooseInputFrame: 1198, cursorBack: 0 };
+    expect(screensCompare(both, { summary: rom(62), refuse }, FRAMES)).toMatchObject({ match: false, matchExceptKnown: false, knownDifference: "rom-cpu-lag-frame-in-early" });
+    expect(screensCompare(both, { summary: rom(62), refuse: { ...refuse, inputFrame: 1171 } }, FRAMES).matchExceptKnown).toBe(true);
+  });
+  it("the round compare lets the class into matchExceptKnown only, names it on the battle, and the batch summary counts it", () => {
+    const ts = readFileSync(new URL("../tools/integration/soundCensusRomReplay.ts", import.meta.url), "utf8");
+    expect(ts).toContain("swapScreensOk = screens === null || screens.match) => swapScreensOk && draftSummaryOk");
+    expect(ts).toContain("draftMenuRow === null || draftMenuRow.matchExceptKnown === true, screens === null || screens.match || screens.matchExceptKnown === true);");
+    expect(ts).toContain("...(screens?.knownDifference ? { knownScreens: screens.knownDifference } : {}),");
+    const py = readFileSync(new URL("../tools/audio/romRoundSummary.py", import.meta.url), "utf8");
+    expect(py).toContain('row["knownScreens"] = sum(1 for b in bs if b.get("knownScreens"))');
   });
 });
 

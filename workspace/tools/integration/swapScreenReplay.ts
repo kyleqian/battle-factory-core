@@ -70,11 +70,23 @@ export function romSummaryInputFrame(summary: any): number | null {
   return fell === undefined ? null : fell[0]! - a;
 }
 
+/** hnt20b: the one known class of the swap screen's SUMMARY, a ROM CPU-time lag frame the engine does not model (the draft SUMMARY's rsd2 class, `rom-cpu-lag-frame-in`, in the other direction): the fade-in
+ * ends 62 advances after the A on SUMMARY against the engine's 63, so the summary's first input comes a frame early (`CB2_InitSummaryScreen`'s one-pass init finishing a frame sooner; it depends on the press phase,
+ * not on the view: round 2171089 gave 62 at one A phase and 63 at two others). Only exactly ROM 62 against engine 63 with every other row matching; any other size, or 64, stays a difference. */
+export const SWAP_SUMMARY_LAG_EARLY_CLASS = "rom-cpu-lag-frame-in-early";
+function swapSummaryLagClass(rows: Record<string, any>): string | null {
+  const a = rows.aToInput;
+  if (a === undefined || a.match || a.engine !== 63 || a.rom !== 62) return null;
+  return Object.entries(rows).every(([k, r]) => k === "aToInput" || r.match) ? SWAP_SUMMARY_LAG_EARLY_CLASS : null;
+}
+
 /** The compare of one battle's swap-screen extras. Not applied on the engine (no swap, nothing to refuse): the ROM must not have recorded one either; that is a match
  * that says so. `frames` null (no engine measurement, a recorded fixture): the timing rows are left out and `timed` is false. */
 export function screensCompare(engine: EngineScreens | null | undefined, rom: RomScreens | null | undefined, frames: EngineScreenFrames | null): Record<string, any> {
   const out: Record<string, any> = {};
   let match = true;
+  let matchExceptKnown = true;
+  let knownDifference: string | null = null;
   if (engine?.summary !== undefined || rom?.summary !== undefined) {
     const e = engine?.summary; const r = rom?.summary;
     if (e === undefined) out.summary = { checked: false, match: false, why: "the engine recorded no summary view for this battle", rom: r };
@@ -92,9 +104,12 @@ export function screensCompare(engine: EngineScreens | null | undefined, rom: Ro
         rows.aToInput = row(frames.summaryAToInput, romSummaryInputFrame(r));
         rows.bToMenuInput = row(frames.summaryBToMenuInput, diff(r.menuInputFrame, r.bFrame));
       }
-      out.summary = { checked: true, applies: true, timed: frames !== null, ...rows, match: Object.values(rows).every((x) => x.match) };
+      const lag = swapSummaryLagClass(rows);
+      out.summary = { checked: true, applies: true, timed: frames !== null, ...rows, match: Object.values(rows).every((x) => x.match), ...(lag === null ? {} : { knownDifference: lag, matchExceptKnown: true }) };
+      knownDifference = lag;
     }
     match &&= out.summary.match;
+    matchExceptKnown &&= out.summary.match || out.summary.matchExceptKnown === true;
   }
   if (engine?.refuse !== undefined || rom?.refuse !== undefined) {
     const e = engine?.refuse; const r = rom?.refuse;
@@ -117,6 +132,7 @@ export function screensCompare(engine: EngineScreens | null | undefined, rom: Ro
       out.refuse = { checked: true, applies: true, timed: frames !== null, ...rows, match: Object.values(rows).every((x) => x.match) };
     }
     match &&= out.refuse.match;
+    matchExceptKnown &&= out.refuse.match;
   }
-  return { ...out, match };
+  return { ...out, match, ...(knownDifference === null ? {} : { knownDifference, matchExceptKnown }) };
 }

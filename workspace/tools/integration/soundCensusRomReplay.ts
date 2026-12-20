@@ -1440,12 +1440,12 @@ async function roundCompareMode(outPath: string | undefined = arg("out"), engine
     const dmRom = draftMenuOf(n);
     const draftMenuRow = dmRom === null ? null : draftMenuCompare(draftMenu!, dmRom, typeof draftMenuFrames.get(n) === "object" ? draftMenuFrames.get(n) as EngineDraftMenu | EngineDraftAction : null);
     if (draftMenuRow !== null && typeof draftMenuFrames.get(n) === "string") (draftMenuRow as any).engineError = draftMenuFrames.get(n);
-    const screensMatchWith = (draftSummaryOk: boolean, draftHoldOk: boolean, draftMenuOk: boolean) => (screens === null || screens.match) && draftSummaryOk && (speech === null || speech.rom === null || JSON.stringify(speech.engine) === JSON.stringify(speech.rom))
+    const screensMatchWith = (draftSummaryOk: boolean, draftHoldOk: boolean, draftMenuOk: boolean, swapScreensOk = screens === null || screens.match) => swapScreensOk && draftSummaryOk && (speech === null || speech.rom === null || JSON.stringify(speech.engine) === JSON.stringify(speech.rom))
       && (symbol === null || JSON.stringify(symbol.engine) === JSON.stringify(symbol.rom)) && (lobby === null || lobby.match) && (goon === null || goon.match)
       && draftHoldOk && draftMenuOk && (moveSwitchRow === null || moveSwitchRow.match);
     const screensMatch = screensMatchWith((draftSummaryRow === null || draftSummaryRow.match) && (draftSummary2Row === null || draftSummary2Row.match), draftHoldRow === null || draftHoldRow.match, draftMenuRow === null || draftMenuRow.match === true);
     // rsd1: the rental SUMMARY's one known class (a ROM CPU-time lag frame, draftSummaryReplay.ts LAG_FRAME_CLASS) keeps `match` false but counts for `matchExceptKnown`
-    const screensMatchExceptKnown = screensMatchWith((draftSummaryRow === null || draftSummaryRow.matchExceptKnown === true) && (draftSummary2Row === null || draftSummary2Row.matchExceptKnown === true), draftHoldRow === null || draftHoldRow.matchExceptKnown === true, draftMenuRow === null || draftMenuRow.matchExceptKnown === true);
+    const screensMatchExceptKnown = screensMatchWith((draftSummaryRow === null || draftSummaryRow.matchExceptKnown === true) && (draftSummary2Row === null || draftSummary2Row.matchExceptKnown === true), draftHoldRow === null || draftHoldRow.matchExceptKnown === true, draftMenuRow === null || draftMenuRow.matchExceptKnown === true, screens === null || screens.match || screens.matchExceptKnown === true);
     return {
       battleIndex: n, engineError: b.error, roundPhase: b.roundPhase, swapAfter: b.swapAfter, romSwap: drive.battles?.[n]?.between?.swap ?? null,
       startDiffs: b.start?.diffs ?? null, selection: b.between?.selection ?? null,
@@ -1454,6 +1454,7 @@ async function roundCompareMode(outPath: string | undefined = arg("out"), engine
       ...(engineOnly ? { engineOnly: true } : {}), romStop: d?.stop ?? null, romOutcome: d?.outcome ?? null, speech, symbol, ...(lobby === null ? {} : { lobby }), ...(goon === null ? {} : { goon }), ...(moveSwitchRow === null ? {} : { moveSwitch: moveSwitchRow }), ...(screens === null ? {} : { screens }), ...(draftSummaryRow === null ? {} : { draftSummary: draftSummaryRow }), ...(draftSummary2Row === null ? {} : { draftSummary2: draftSummary2Row }), ...(draftHoldRow === null ? {} : { draftHold: draftHoldRow }), ...(draftMenuRow === null ? {} : { draftMenu: draftMenuRow }), screensMatch,
       ...(draftSummaryRow?.knownDifference ? { knownDraftSummary: draftSummaryRow.knownDifference } : {}),
       ...(draftSummary2Row?.knownDifference ? { knownDraftSummary2: draftSummary2Row.knownDifference } : {}),
+      ...(screens?.knownDifference ? { knownScreens: screens.knownDifference } : {}),
       match: turnsMatch && screensMatch && (b.start?.diffs?.length ?? 0) === 0 && (n === 0 || b.between?.selection?.matched === true),
       knownDifference: knownFirstTrainerOrder ? "first-trainer-order" : null,
       matchExceptKnown: turnsMatch && screensMatchExceptKnown && (b.start?.diffs?.length ?? 0) === 0 && (n === 0 || b.between?.selection?.matched === true || knownFirstTrainerOrder),

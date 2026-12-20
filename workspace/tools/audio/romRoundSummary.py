@@ -41,6 +41,8 @@ for line in (d / "done.txt").read_text().splitlines():
                     else "engine-error" if first["engineError"] else "draft-summary" if ((first.get("draftSummary") or {}).get("match") is False or (first.get("draftSummary2") or {}).get("match") is False) and first["turns"]["divergence"] is None else "turns")
             row["first"] = {"battle": first["battleIndex"], "kind": kind, "startDiffs": first["startDiffs"][:6], "selection": first["selection"],
                             "turns": first["turns"], "engineError": first["engineError"]}
+        if any(b.get("knownScreens") for b in bs):
+            row["knownScreens"] = sum(1 for b in bs if b.get("knownScreens"))
     rows.append(row)
 print(f"rounds {len(rows)}; rc {dict(Counter(r['rc'] for r in rows))}")
 print(f"ends {dict(Counter(r.get('end') for r in rows))}")
@@ -50,6 +52,8 @@ print(f"match except the first-trainer order of a chained round (finding 47, fix
       f"battles with it: {sum(r.get('knownDifferences', 0) for r in rows)}")
 if any(r.get("knownDraftSummary") for r in rows):
     print(f"rental SUMMARY views that are a known ROM lag frame (B to menu 56 against 57 with one fewer draw at rents 0, and/or A on SUMMARY 64 against 63 with the draws equal; round-replay.md rsd1, rsd2), or a mon change on it that took one frame more or fewer than the modal advances (rpa6b rom-cpu-lag-frame-mon): {sum(r.get('knownDraftSummary', 0) for r in rows)}")
+if any(r.get("knownScreens") for r in rows):
+    print(f"swap-screen SUMMARY views that are a known ROM lag frame (A on SUMMARY to the summary's input 62 against 63, every other row matching; round-replay.md hnt20b): {sum(r.get('knownScreens', 0) for r in rows)}")
 for r in rows:
     if not r.get("matchExceptKnown"):
         print(json.dumps({k: r.get(k) for k in ("id", "rc", "battles", "end", "romError", "roundError", "first")})[:900])
