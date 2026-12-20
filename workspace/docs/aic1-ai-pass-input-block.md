@@ -1,0 +1,98 @@
+# aic1: the opponent's AI pass blocks the action menu's input (ROM measurement, model, decision)
+
+Question (follow-up of rpa12, `docs/parity-mac/round-replay.md` "A ROM difference, proved"): after a turn the next action menu is drawn but the ROM reads no key while the foe's AI scores its moves.
+Can the engine predict, exactly, for how many frames, so the menu can take no key and freeze the bounce for that long?
+
+**Decision: no. No `src/` change.** The ROM measurement is solid and the class is real, but the length of the pass is not predictable to the frame from anything the engine has: the best held-out exact-frame result
+is 62.7 % (turn split) and 45 % (seed split), against the 90 % bar. What this step adds is tools, the measurement, and a compare class for the rpa12 rows (`rom-ai-pass-input-block`, tools only).
+
+## What the ROM does (measured)
+
+`AgbMain` runs `ReadKeys` -> `BattleMainCB1` (the controllers and the AI) -> `BattleMainCB2` (`AnimateSprites`, `BuildOamBuffer`, text, tasks) -> `WaitForVBlank`. The player's menu is installed early in the pass
+(`HandleInputChooseAction` is the controller at the next boundary: rpa12's `menuReady`), and `OpponentHandleChooseMove` (`battle_controller_opponent.c:1551`, call at 1567) then runs `BattleAI_ChooseMoveOrAction`
+(`battle_ai_script_commands.c:382`) inside the same pass: `Cmd_get_how_powerful_move_is`, `Cmd_if_can_faint` -> `AI_CalcDmg` ... For `B` frames no pass reaches its top, so no key is read and no `AnimateSprites` runs.
+`B` = the first frame whose `ReadKeys` finds the controller on the choose-action state, minus the first VBlank frame that shows it.
+
+Tool: `tools/audio/aiPassTracer.py`, hooked into the drive by `ROM_AI_PASS_OUT=file` (`soundEventProbe.py drive_lab`; unset = no change to the drive, and the four pixel re-drives' traces equal the earlier runs' of the same seeds, event for event). At the start of every
+action-selection round it restores the save state two frames back, single-steps the CPU through the same frames with the driver's own keys and on with no key until the first `ReadKeys` after `BattleAI_ChooseMoveOrAction` returned,
+logging every `ReadKeys`, `VBlankIntr`, `AnimateSprites`, every `Cmd_*` entry (cycles to the next entry), `AI_CalcDmg` / `TypeCalc` counts, the foe's and own `gBattleMons`, the AI flags and a screen hash per frame boundary; then restores the live state.
+The trace of the first menu of a battle is not taken (the ring is not full yet): the rows below are the menus after a turn, i.e. rpa12's turn >= 1; "turn 1 keeps #87's path" is untouched.
+
+Batch (`.integration/evidence/aic1/`, `job.sh SEED SCENE` = `romDriveSeed.sh` with the tracer): **26 drives, 557 turns after the first, 18 seeds Scene OFF (challengeNum 0, 1, 2, 3, 4, 5, 6) and 8 seeds Scene ON.** Every drive's ROM decisions equal the engine's
+(`matched == engineStates`, no divergence, all 26). Report: `python3 tools/audio/aiPassModel.py RUNS [PXRUNS]`.
+
+| | Scene OFF | Scene ON |
+| --- | --- | --- |
+| turns / seeds | 376 / 18 | 181 / 8 |
+| challengeNum < 2 (no AI script: `GetAiScriptsInBattleFactory` mask 0) | B = 0 on 90 / 90 turns | B = 0 on 16 / 16 |
+| challengeNum >= 2: turns | 286 (14 seeds) | 165 (7 seeds) |
+| B mean / median / max | 2.55 / 2 / 16 | 2.33 / 1 / 15 |
+| B >= 1 / B >= 3 | 91 % / 31 % | 85 % / 34 % |
+| AI flags 1 (bad-move check only) | 175 turns, B mean 1.33, max 4 | 94 turns, mean 0.90, max 4 |
+| AI flags 7 (+ try-to-faint, viability: high streaks) | 111 turns, B mean 4.47, max 16 | 71 turns, mean 4.23, max 15 |
+
+B histogram, Scene OFF, challengeNum >= 2: 0:25 1:79 2:92 3:15 4:27 5:30 6:4 7:3 8:3 9:3 10:1 11:1 14:1 15:1 16:1. Scene ON: 0:25 1:64 2:20 3:10 4:15 5:23 6:2 7:2 10:2 15:2. The two scenes behave alike (the pass does not depend on the scene).
+
+**The sprite bounce freezes.** `AnimateSprites` runs once per pass, in `BattleMainCB2`, after the pass's `BattleMainCB1`: in each of the 401 turns with B >= 1 the blocked window holds exactly one entry (the pass's own, at its end): 401 of 1113 blocked frames
+see one, the other 712 do not (`aiPassModel.py`, "sprite animation"). **The picture freezes too**: with a screen hash per frame boundary (4 drives, 66 turns with B >= 2, seeds 2179800 off and on, 2179804, 2179805), 264 of 330 frame
+transitions in the window left the whole screen unchanged, and in all 66 turns the only changing transition is the pass's last frame (the `AnimateSprites` + OAM upload): B - 1 frozen frames, then one that moves.
+
+## Cycle table (451 AI turns, both scenes; cycles from a `Cmd_*` entry to the next one)
+
+Mean pass = 718,593 cycles = 2.56 frames (1 frame = 280,896 cycles); the pass's start phase and its pre-AI work (mean 50,603 cycles from the pass's top to `BattleAI_ChooseMoveOrAction`) and tail make up the constant K of the model.
+
+| command | calls / turn | mean cycles / call | share of the AI's cycles |
+| --- | --- | --- | --- |
+| `Cmd_get_how_powerful_move_is` | 7.0 | 65,211 | 63.4 % |
+| `Cmd_if_effect` | 486.6 | 295 | 20.0 % |
+| `Cmd_if_type_effectiveness` | 3.3 | 13,398 | 6.2 % |
+| `Cmd_if_can_faint` | 1.6 | 27,113 | 5.9 % |
+| `Cmd_if_user_goes` | 0.2 | 46,133 | 1.1 % |
+| `Cmd_end` / `Cmd_if_equal` / `Cmd_get_ability` / `Cmd_if_move` | 6.9 / 17.3 / 6.1 / 8.3 | 850 / 286 / 500 / 366 | 0.8 / 0.7 / 0.4 / 0.4 % |
+
+`AI_CalcDmg` 13.0 calls per turn. The per-call cost is data-dependent (`__umodsi3` / `__divsi3` loops inside `AI_CalcDmg` and `TypeCalc`, one `Random()` draw for the roll): the means above hide a wide spread from board to board
+(the fits below show it as error, not as a measured range).
+
+## Model accuracy (the decision)
+
+`B_pred = floor((K + predicted AI cycles) / 280896)`, K fitted on the training half (451 AI turns; held-out half exact-frame accuracy; every other turn, and every other seed):
+
+| predictor of the AI's cycles | turn split: held-out exact / within 1 | seed split: held-out exact / within 1 |
+| --- | --- | --- |
+| ceiling: the ROM's own AI cycles (perfect), K = 149,000 | 99.6 % / 100 % | 98.3 % / 100 % |
+| exact ROM command counts x mean cycles per command | 44.0 % / 88.4 % | 25.8 % / 57.5 % |
+| exact ROM command + `AI_CalcDmg` / `TypeCalc` counts, least squares | 49.3 % / 91.1 % | 26.7 % / 80.0 % |
+| board only (foe's moves: power > 1, PP, fixed damage; per AI flag set), least squares | 62.7 % / 89.3 % | 45.0 % / 70.8 % |
+
+Reading: the frame phase and the constant tail are not the problem (the ceiling row: with the true AI cycles the rule is 98-99 % exact). The AI's cycle count is: even with the ROM's exact command counts (more than the engine can offer:
+`factoryAiDecisionPolicy.ts` and friends are a port that does not execute the AI script, so engine-side command counts would need new instrumentation) a per-command table is off by 297k..887k cycles rms (1.1..3.2 frames), because the cost
+of one `get_how_powerful_move_is` or `if_can_faint` depends on the stats, types and HP it divides. The AI's cost is not a function of "counts" at the exactness a frame needs, and the 90 % bar is out of reach by 27 to 45 points on the held-out half.
+A rule that is the wrong frame count on 37 % (turn split) to 55 % (seed split) of the turns is not a faithful timing, so none is implemented. The engine's `lockedHandoffFoeAiChoiceDelta` (the locked handoff only) is untouched.
+
+Not tried: modelling `AI_CalcDmg` itself (per-call cycles from the damage formula's operands: a cycle-accurate port of `__udivsi3`/`__umodsi3` over the engine's own stats, ~ the work of a CPU model of the ROM's division routine); that is the only path to the missing accuracy and
+it is a project of its own (the ceiling shows the rest of the rule is ready).
+
+## The compare class (tools only): `rom-ai-pass-input-block`
+
+`tools/integration/actionReplay.ts` `aiPassBlockedFirstKey`, used by `battleActionCompare`: a `menu-wander` / `menu-b-start` visit at turn >= 1 whose first press is lost to the pass keeps `match: false` and gets `knownDifference: "rom-ai-pass-input-block"`
+and `matchExceptKnown: true` (the battle's `knownBattleAction`, rolled into the battle's `matchExceptKnown` by `soundCensusRomReplay.ts`) when ALL of: the ROM's row 0 drew `Random()` (the AI's, inside the press's window) and the engine's none;
+the ROM cursor stayed on the key (lost); rows 1.. have the same key, frame, frames-to-next-input and draws on both sides; and each side's cursors are exactly the 2x2 action menu applied to its own keys (the ROM's with the first key dropped).
+Turn 0 (the first menu) is never covered, nor `move-b`, the text actions, or any other row.
+
+Press-phase proof (the rows are real: `.integration/evidence/rpa12/batch/Bmwt2`, `Bmbt2`, seed 2179811, challengeNum 2; `tests/aic1AiPassBlock.test.ts` carries them):
+
+| row | ROM | engine | proof from the aic1 trace |
+| --- | --- | --- | --- |
+| `Bmwt2` turn 2 `menu-wander`, row 0 | RIGHT at frame 0 not taken (cursor 0), 1 draw | RIGHT taken (cursor 1), 0 draws | seed 2179811, the menu after the 2nd turn: B = 2 (frames 0 and 1 of the menu blocked); the press at frame 0 is inside the window |
+| rows 1, 2 | DOWN at frame 2: 0 -> 2, LEFT 2 -> 2 | 1 -> 3, 3 -> 2 | frame 2 >= B: taken; the cursors differ only because of row 0 (the 2x2 check); equal from row 3 on |
+| `Bmbt2` turn 2 `menu-b-start`, row 0 | B at frame 0, 1 draw | 0 draws | same window (B = 2); the key is a no-op either way, the draw is the AI's |
+| seed 2179800, text-stray turn 0 sweep (rpa12) | RIGHT n frames after the move's A not taken for n = 690..701, taken for n >= 702; menu state seen at 694 | engine takes it from 691 | the trace of the same menu (start frame 691): B = 8 = 702 - 694 |
+
+Every seed's B at the same menu (the turn rpa12 calls turn 1 is trace 0, turn 2 is trace 1): 2179810 B = 0 (challengeNum 0: `Bmwt1` / `Bmbt1` MATCH), 2179811 B = 2 (DIFFERS, now the class), 2179800 B = 8, 2179802 B = 4, 2179803 B = 2, 2179805 B = 5, 2179801 / 2179806 B = 0.
+
+## Not done / limits
+
+- No `src/` change, so no census, `compare:differential`, `npm run compare` or importers run (their gates apply only to a src change). Tools-side gates: `npm run typecheck` = 0, `tests/aic1AiPassBlock.test.ts` + rpa9 / rpa11 / rpa12 tests + `executableFrontierRatchet` green.
+- The pixel check covers 4 drives (66 turns), not all 26. The first action menu of a battle is not traced (rpa12: not blocked there, why not found).
+- The cycles are CPU-stepped masterCycles; K absorbs the pass's start phase, so the "frame phase at the start" is not a separate fitted input (the ceiling row shows it is not needed).
+- The traces and the report live in `.integration/evidence/aic1/` (not committed): `runs/{off,on}/ai-SEED.json`, `runs-px/`, `report.txt`, `job.sh`.
