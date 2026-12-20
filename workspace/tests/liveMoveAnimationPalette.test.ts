@@ -7,6 +7,7 @@ import { generatedCommandAnimationReplay } from "../tools/integration/generatedC
 import { playableAnimationReplay } from "../tools/integration/playableAnimationReplay.ts";
 import type { BattleMoveAnimationRequest } from "../src/engine/battleMoveAnimation.ts";
 import { advanceFactoryRoundBattleCommand } from "../src/engine/factoryRoundBattleOrchestrator.ts";
+import { PARTY_SELECT_OPEN_INPUT_FRAMES } from "../src/engine/battlePartySelect.ts";
 import paletteData from "../src/data/gen/live-animation-palette-resources.json" with { type: "json" };
 
 const request = (moveId: number): BattleMoveAnimationRequest => ({
@@ -201,7 +202,7 @@ describe("persistent live move palette inputs", () => {
         step("DOWN");
         step();
         step("A");
-        for (let ticks = 0; ticks < 100 && (state.battlePartySelect?.openElapsed ?? -1) < 62; ticks++) step();
+        for (let ticks = 0; ticks < 100 && (state.battlePartySelect?.openElapsed ?? -1) < PARTY_SELECT_OPEN_INPUT_FRAMES; ticks++) step();
         expect(state.battlePartySelect).not.toBeNull();
         expect(state.liveMovePaletteHost?.host.historyKnown).toBe(mode === "on" ? false : undefined);
         expect(state.liveMovePaletteHost?.pendingPartyCancelEntryHost?.historyKnown)
@@ -236,7 +237,7 @@ describe("persistent live move palette inputs", () => {
       state = advanceFactoryRoundBattleCommand(state, new Set(buttons));
     };
     step("DOWN"); step(); step("A");
-    for (let ticks = 0; ticks < 100 && (state.battlePartySelect?.openElapsed ?? -1) < 62; ticks++) step();
+    for (let ticks = 0; ticks < 100 && (state.battlePartySelect?.openElapsed ?? -1) < PARTY_SELECT_OPEN_INPUT_FRAMES; ticks++) step();
     expect(state.liveMovePaletteHost?.host.historyKnown).toBe(false);
     expect(state.liveMovePaletteHost?.pendingPartyCancelEntryHost).toBeUndefined();
     step("B");

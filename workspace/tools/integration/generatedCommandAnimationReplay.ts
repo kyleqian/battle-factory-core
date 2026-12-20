@@ -12,6 +12,7 @@ import {
 } from "../../src/engine/liveMoveAnimation.ts";
 import type { GbaButton } from "../../src/input.ts";
 import { NO_MOVES_MESSAGE_HOLD_AT } from "../../src/engine/battleCommandPresentation.ts";
+import { PARTY_SELECT_OPEN_INPUT_FRAMES } from "../../src/engine/battlePartySelect.ts";
 import { PARTY_LIST_INPUT_ELAPSED } from "../../src/engine/partySelect.ts";
 import type { BattleMoveAnimationRequest } from "../../src/engine/battleMoveAnimation.ts";
 import type { LiveSpriteOrderHost } from "../../src/engine/liveSpriteOrderHost.ts";
@@ -172,7 +173,7 @@ export function generatedCommandAnimationReplay(
     if (slot === "cancel-party") {
       pulse("DOWN");
       pulse("A");
-      until(() => (state.battlePartySelect?.openElapsed ?? -1) >= 62);
+      until(() => (state.battlePartySelect?.openElapsed ?? -1) >= PARTY_SELECT_OPEN_INPUT_FRAMES);
       pulse("B");
       until(() => phase() === "action-menu");
       pulse("UP");
@@ -182,7 +183,7 @@ export function generatedCommandAnimationReplay(
     if (typeof slot === "object") {
       pulse("DOWN"); // FIGHT -> POKéMON on the ordinary action menu.
       pulse("A");
-      until(() => (state.battlePartySelect?.openElapsed ?? -1) >= 62);
+      until(() => (state.battlePartySelect?.openElapsed ?? -1) >= PARTY_SELECT_OPEN_INPUT_FRAMES);
       while (state.battlePartySelect!.cursor !== slot.switch) pulse("DOWN");
       pulse("A"); // SEND OUT submenu.
       pulse("A");
