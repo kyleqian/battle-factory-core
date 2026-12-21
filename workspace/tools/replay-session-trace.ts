@@ -54,7 +54,9 @@ try {
 } catch (error) {
   fail(String(error));
 }
+// An export without the field is NORMAL (the site); only a trace that says lEqualsA replays with L = A.
 let state = createInitialState({
+  buttonMode: trace.buttonMode === "lEqualsA" ? "lEqualsA" : "normal",
   ...(trace.appRoute ? { appRoute: trace.appRoute as never } : {}),
   battleScene: trace.battleScene ?? "off",
   presentationSeed: presentationRng.seed,

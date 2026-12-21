@@ -3036,7 +3036,9 @@ export function applyTraceStage(trace: Trace, state: EngineState): EngineState {
 
 export async function renderAppTrace(trace: Trace): Promise<AppCapture[]> {
   const presentationRng = presentationRngFromTrace(trace);
+  // The oracle's canonical save is L = A (SaveBlock2+0x13 == 2); the site default is NORMAL (btn2).
   let state = createInitialState({
+    buttonMode: "lEqualsA",
     appRoute: trace.appRoute,
     battleScene: trace.battleScene,
     presentationSeed: presentationRng.seed,

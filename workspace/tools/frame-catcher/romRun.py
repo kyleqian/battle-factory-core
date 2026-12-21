@@ -37,6 +37,8 @@ OPEN_AFTER_SAVE_PROFILES = {"on": "factory-open-after-save.json", "off": "factor
 
 # SaveBlock2 (include/global.h struct BattleFrontier offsets; oracle/battle_lab.py uses the same)
 SB2_TRAINER_ID, SB2_LVL_MODE, SB2_BATTLE_NUM, SB2_TRAINER_IDS = 0x0A, 0xCA9, 0xCB2, 0xCB4
+# btn2: optionsButtonMode (SaveBlock2 + 0x13, docs/btn1-l-equals-a.md): 0 = OPTIONS_BUTTON_MODE_NORMAL, 2 = OPTIONS_BUTTON_MODE_L_EQUALS_A (the oracle's canonical save)
+SB2_BUTTON_MODE, BUTTON_MODE_BYTE = 0x13, {"normal": 0, "lEqualsA": 2}
 SB2_TOWER_STREAK, SB2_FACTORY_STREAK, SB2_FACTORY_RENTS, SB2_RENTAL_MONS = 0xCE0, 0xDE2, 0xDF2, 0xE70
 # opl: factoryWinStreaks[0][1] / factoryRentsCount[0][1], the singles Open Level slots (u16 arrays [battleMode][lvlMode], include/global.h)
 SB2_FACTORY_STREAK_OPEN, SB2_FACTORY_RENTS_OPEN = SB2_FACTORY_STREAK + 2, SB2_FACTORY_RENTS + 2
@@ -433,10 +435,23 @@ def run(engine_dir, out_dir, profile, max_frames):
     def note(what, **kw):
         log.append({"frame": o.frame, "what": what, **kw})
 
+    def set_button_mode():
+        # btn2: the ROM plays the trace's button mode: a live player's trace has none = NORMAL, so the save's byte is 0 (the canonical save's L = A would turn
+        # the trace's L presses into A and let a move-menu D-pad hold of 60 ticks back out); a trace made with L presses / long holds says "lEqualsA" = 2.
+        mode = facts.get("buttonMode") or "normal"
+        if mode not in BUTTON_MODE_BYTE:
+            raise SystemExit(f"romRun: unknown buttonMode {mode!r}")
+        a = rom.save2() + SB2_BUTTON_MODE
+        o.write_u8(a, BUTTON_MODE_BYTE[mode])
+        if rom.u8(a) != BUTTON_MODE_BYTE[mode]:
+            raise SystemExit("romRun: the save's button mode byte did not take")
+        staging.append({"what": "button mode", "mode": mode, "byte": BUTTON_MODE_BYTE[mode]})
+
     if start == "after-save":
         # opl: the after-save snapshot is the engine's frame 0 (nothing is written: lvlMode, factory_init and the win-streak flag are the
         # ROM's own Lobby script's); the first deal is the ROM's own from the engine's cursor (deal_traps, round 0) like every later one
         o.new_session()
+        set_button_mode()
         sv = rom.save2()
         staging.append({"what": "after-save start", "level": level, "lvlMode": rom.u8(sv + SB2_LVL_MODE) & 0x3, "rng": rom.u32(s["gRngValue"]),
                         "streaks": [rom.u16(sv + SB2_FACTORY_STREAK), rom.u16(sv + SB2_FACTORY_STREAK_OPEN)],
@@ -444,6 +459,7 @@ def run(engine_dir, out_dir, profile, max_frames):
     else:
         # ---- staging at the draft (the lab's own writes, oracle/battle_lab.py prepare, with the engine's rental records) ----
         o.new_session()
+        set_button_mode()
         save2 = rom.save2()
         rom_tid = struct.unpack("<I", rom.read(save2 + SB2_TRAINER_ID, 4))[0]
         if facts.get("playerTrainerId") is not None and rom_tid != facts["playerTrainerId"]:

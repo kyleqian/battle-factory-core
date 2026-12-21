@@ -17,7 +17,7 @@ const MAX_GAP_FRAMES = 6000;
 
 /** Plays `refSeed`'s game to the end of battle `afterBattle` (0-based) and returns the session at its anchor. */
 export function sessionAtAnchor(refSeed: number, scene: "on" | "off", afterBattle: number): FactorySession {
-  const session = new FactorySession({ battleScene: scene, gameplaySeed: mix(refSeed * 2 + 1), presentationSeed: mix(refSeed * 2 + 2), start: "draft", challengeRequest: "hold" });
+  const session = new FactorySession({ battleScene: scene, gameplaySeed: mix(refSeed * 2 + 1), presentationSeed: mix(refSeed * 2 + 2), start: "draft", challengeRequest: "hold", buttonMode: "lEqualsA" });
   const player = new RandomPlayer(new Rng(refSeed), new ActionLog(false), "winning-swap");
   let seenBattleMode = 0;
   let prevMode: string = session.state.rngMode;

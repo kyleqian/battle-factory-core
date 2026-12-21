@@ -79,7 +79,7 @@ function playKey(cur: EngineState, key: RomSummaryKey): { next: EngineState; row
 /** `holdFrames`: the ROM drive's frames from its A on SUMMARY to its B (the summary screen stays open that long); the engine's B comes at the same advance (later, `heldLate`, when its presses ran past it).
  * `romKeys` (rpa6): the page / mon presses the ROM sent, each at its advance counted from the A (`at`); the engine sends the same keys at the same advances. */
 export function measureEngineDraftSummary(holdFrames: number, romKeys: readonly RomSummaryKey[] = [], slot = 0): EngineDraftSummaryFrames {
-  const idle = after(createInitialState(), "UP", 0);
+  const idle = after(createInitialState({ buttonMode: "lEqualsA" }), "UP", 0);
   let draft = romKeys.length > 0 && slot !== 0 ? { ...idle, draftScreen: { ...idle.draftScreen, cursorPos: slot } } : idle;
   for (let i = 0; i < 10; i += 1) draft = press(draft);
   const slotAToMenuInput = firstTaken(press(draft, "A"), "DOWN");

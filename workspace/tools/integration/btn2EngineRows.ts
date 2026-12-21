@@ -10,7 +10,7 @@ import { presentationRngFromTrace } from "../../src/engine/presentationRngHost.t
 const id = process.argv[2]!;
 const trace = JSON.parse(readFileSync(new URL(`../compare/traces/${id}.json`, import.meta.url), "utf8"));
 const rng = presentationRngFromTrace(trace);
-let state = createInitialState({ appRoute: trace.appRoute, battleScene: trace.battleScene, presentationSeed: rng.seed, presentationRngPolicy: rng.policy });
+let state = createInitialState({ buttonMode: "lEqualsA", appRoute: trace.appRoute, battleScene: trace.battleScene, presentationSeed: rng.seed, presentationRngPolicy: rng.policy });
 let frame = 0;
 const rows: unknown[] = [];
 const sample = (): void => {

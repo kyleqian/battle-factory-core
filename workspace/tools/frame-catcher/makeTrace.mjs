@@ -55,6 +55,9 @@ const lForA = Number(opt("--l-for-a", "0")), dpadHold = Number(opt("--dpad-hold-
 const holdDraft = Number(opt("--dpad-hold-draft", "0")), holdSwap = Number(opt("--dpad-hold-swap", "0")), lWithDpad = Number(opt("--l-with-dpad", "0"));
 for (const [n, v] of [["--l-for-a", lForA], ["--dpad-hold-move-menu", dpadHold], ["--dpad-hold-draft", holdDraft], ["--dpad-hold-swap", holdSwap], ["--l-with-dpad", lWithDpad]]) if (!(v >= 0 && v <= 1)) throw new Error(`makeTrace: bad ${n} ${v} (want 0..1)`);
 const mutateSeed = Number(opt("--mutate-seed", String(seed)));
+// btn2: a trace with L presses or a move-menu D-pad hold plays on the oracle's L = A save ("lEqualsA", recorded in the challenge; the engine run and the ROM
+// run both take it). Every other trace is NORMAL, as a live player's is (the ROM run sets the save's button mode byte to 0).
+const buttonMode = lForA > 0 || dpadHold > 0 || lWithDpad > 0 ? "lEqualsA" : undefined;
 
 const { FactorySession } = await import(`${GAME}/src/factorySession.ts`);
 const { RandomPlayer, Rng, ActionLog } = await import(`${GAME}/tools/soak/randomRoundSoakDriver.ts`);
@@ -66,7 +69,7 @@ const mix = (x) => { x = Math.imul(x ^ (x >>> 16), 0x45d9f3b) >>> 0; x = Math.im
 const start = opt("--start", "draft");
 async function play(seed) {
   const gameplaySeed = args.includes("--gameplay-seed") ? Number(opt("--gameplay-seed", "0")) >>> 0 : mix(seed * 2 + 1);
-  const challenge = { battleScene: scene, gameplaySeed, presentationSeed: mix(seed * 2 + 2), start, ...(level === "open" ? { level } : {}), ...(startStreak ? { startStreak } : {}), ...(openLevel ? { openLevel } : {}), ...(frontier ? { frontier } : {}) };
+  const challenge = { battleScene: scene, gameplaySeed, presentationSeed: mix(seed * 2 + 2), start, ...(level === "open" ? { level } : {}), ...(startStreak ? { startStreak } : {}), ...(openLevel ? { openLevel } : {}), ...(frontier ? { frontier } : {}), ...(buttonMode ? { buttonMode } : {}) };
   const session = new FactorySession({ ...challenge, challengeRequest: "hold" });
   const player = new RandomPlayer(new Rng(seed), new ActionLog(false), policy);
   if (lobbyLevels) player.lobbyLevels = lobbyLevels;

@@ -848,6 +848,22 @@ class ScanOnlyTest(unittest.TestCase):
         self.assertTrue(rows[1].startswith("seed 4: "))
 
 
+class ButtonModeTest(unittest.TestCase):
+    """btn2: a trace's challenge.buttonMode picks the mode on both sides; a live trace (no field) is NORMAL, so the ROM byte is 0."""
+
+    def test_rom_byte_values_follow_the_decomp_enum(self):
+        import romRun
+
+        self.assertEqual(romRun.SB2_BUTTON_MODE, 0x13)
+        self.assertEqual(romRun.BUTTON_MODE_BYTE, {"normal": 0, "lEqualsA": 2})
+
+    def test_engine_run_reports_the_mode_and_a_missing_field_is_normal(self):
+        text = (Path(__file__).resolve().parent / "frame-catcher" / "engineRun.mjs").read_text()
+        self.assertIn('buttonMode: c.buttonMode ?? "normal"', text)
+        text = (Path(__file__).resolve().parent / "frame-catcher" / "romRun.py").read_text()
+        self.assertIn('facts.get("buttonMode") or "normal"', text)
+
+
 class VerdictLines(unittest.TestCase):
     """tlp8: tools/frame-catcher/verdicts.py, the one line per trace at the end of run.sh."""
 

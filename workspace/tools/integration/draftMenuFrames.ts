@@ -33,7 +33,7 @@ const STEPS: Record<DraftMenuOption["variant"], GbaButton[]> = {
 };
 
 export function measureEngineDraftMenu(option: Pick<DraftMenuOption, "variant">): EngineDraftMenu {
-  let cur = createInitialState();
+  let cur = createInitialState({ buttonMode: "lEqualsA" });
   // bal1: the ROM views are round >= 2 drafts
   cur = { ...cur, draftScreen: { ...cur.draftScreen, chainedDraft: true } };
   for (let n = 0; n < 600 && !accepts(cur, "RIGHT"); n += 1) cur = press(cur);

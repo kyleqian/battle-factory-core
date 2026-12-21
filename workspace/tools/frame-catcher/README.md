@@ -89,6 +89,15 @@ nice -n 10 tools/frame-catcher/liveBatch.sh DELIVERY_DIR OUT_DIR [--jobs N] [--e
   alone with `python3 tools/frame-catcher/liveBatch.py summary DELIVERY_DIR OUT_DIR`.
 - Tests: `tests/frameCatcherLiveBatch.test.ts` (grouping, resume, exports on a temporary git repo, the summary on synthetic runs; no emulator).
 
+## Button mode (btn2)
+
+The website is in the NORMAL button mode (L is a plain L); the oracle's canonical save is L = A (`optionsButtonMode` = SaveBlock2+0x13 = 2). A
+trace's `challenge.buttonMode` (`"lEqualsA"`; absent = `"normal"`) picks the mode for **both** sides: `engineRun.mjs` / `engineStates.mjs` give it to
+the `FactorySession`, and `romRun.py` writes SaveBlock2+0x13 (0 or 2) right after `new_session()` and reads it back (a `button mode` staging note
+in the run). So a live player's trace (no field) replays with the ROM byte set to 0: L is never sent as A and a move-menu D-pad hold never
+turns into B at 60 frames. `makeTrace.mjs` writes `"lEqualsA"` only for the synthetic traces that press L or hold the move-menu D-pad for 60 frames or more
+(fcs14 / fcs15), which are about the L = A behaviour. `docs/btn1-l-equals-a.md`, "btn2".
+
 ## How it works
 
 1. `engineRun.mjs` replays the trace on `FactorySession` and records every frame's picture (each distinct picture once), every sound

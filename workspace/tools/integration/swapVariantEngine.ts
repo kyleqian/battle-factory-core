@@ -44,7 +44,7 @@ function takesInput(st: EngineState): boolean {
 
 /** Plays `refSeed`'s game to the tick its first swap screen exists; the session is returned at that tick (before it). */
 export function sessionAtSwapScreen(refSeed: number, scene: "on" | "off"): FactorySession {
-  const session = new FactorySession({ battleScene: scene, gameplaySeed: mix(refSeed * 2 + 1), presentationSeed: mix(refSeed * 2 + 2), start: "draft", challengeRequest: "hold" });
+  const session = new FactorySession({ battleScene: scene, gameplaySeed: mix(refSeed * 2 + 1), presentationSeed: mix(refSeed * 2 + 2), start: "draft", challengeRequest: "hold", buttonMode: "lEqualsA" });
   const player = new RandomPlayer(new Rng(refSeed), new ActionLog(false), "winning-swap");
   for (let f = 0; f < 200_000; f += 1) {
     const st = session.state;

@@ -48,7 +48,7 @@ function waitFor(st: EngineState, ok: (s: EngineState) => boolean, what: string,
 
 /** Plays seed 28 (the srt1 seed) to its first swap screen's own list at input. */
 function firstSwapScreen(seed = 28): EngineState {
-  const session = new FactorySession({ battleScene: "on", gameplaySeed: mix(seed * 2 + 1), presentationSeed: mix(seed * 2 + 2), start: "draft", challengeRequest: "hold" });
+  const session = new FactorySession({ battleScene: "on", gameplaySeed: mix(seed * 2 + 1), presentationSeed: mix(seed * 2 + 2), start: "draft", challengeRequest: "hold", buttonMode: "lEqualsA" });
   const player = new RandomPlayer(new Rng(seed), new ActionLog(false), "winning-swap");
   for (let f = 0; f < 60_000; f += 1) {
     const st = session.state;

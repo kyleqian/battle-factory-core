@@ -32,6 +32,8 @@ const session = new FactorySession({
   ...(c.level === "open" ? { level: "open" } : {}),
   ...(c.startStreak ? { startStreak: c.startStreak } : {}),
   ...(c.openLevel !== undefined ? { openLevel: c.openLevel } : {}),
+  // btn2: absent = NORMAL (a live player's trace); makeTrace.mjs writes "lEqualsA" when it made L presses or a long move-menu hold. The ROM run sets the save byte to match.
+  ...(c.buttonMode !== undefined ? { buttonMode: c.buttonMode } : {}),
 });
 const battler = (b) => ({ species: b.species, hp: b.hp, speed: b.speed, stages: Array.from(b.statStages), status1: b.status1,
   moves: Array.from(b.moves), pp: Array.from(b.pp), item: b.item });

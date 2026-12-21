@@ -55,6 +55,8 @@ const session = new FactorySession({
   ...(c.level === "open" ? { level: "open" } : {}),
   ...(c.startStreak ? { startStreak: c.startStreak } : {}),
   ...(c.openLevel !== undefined ? { openLevel: c.openLevel } : {}),
+  // btn2: absent = NORMAL (a live player's trace); makeTrace.mjs writes "lEqualsA" when it made L presses or a long move-menu hold. The ROM run sets the save byte to match.
+  ...(c.buttonMode !== undefined ? { buttonMode: c.buttonMode } : {}),
 });
 let pending = [];
 session.attachSoundSink({ push: (e) => pending.push(e) });
@@ -85,7 +87,7 @@ let lastMenu = null; let lastSurface = null; let lastButtons = null;
   menus.push([0, m0 === null ? null : m0.kind, m0 === null ? null : m0.sig]);
   lastMenu = m0 === null ? null : `${m0.kind}|${m0.sig}`;
 }
-const battles = []; const facts = { rentals: null, frontier: c.frontier ?? null, battleScene: c.battleScene, level: c.level ?? "50", startStreak: c.startStreak ?? 0, start: c.start ?? "draft", transitions: {}, rounds: [], deals: [] };
+const battles = []; const facts = { rentals: null, frontier: c.frontier ?? null, battleScene: c.battleScene, level: c.level ?? "50", buttonMode: c.buttonMode ?? "normal", startStreak: c.startStreak ?? 0, start: c.start ?? "draft", transitions: {}, rounds: [], deals: [] };
 // Rounds (fcr2): a challenge that wins its 7 battles goes back to the Lobby, and the attendant's new challenge deals round 2's draft
 // (prebattleEntry.ts, the deal at the end of the PreBattleRoom walk). Each round's orchestrator brings its own initialRentalGeneration;
 // `battles` are keyed by `g` = round * 7 + battleIndex (the ROM side counts rounds by curChallengeBattleNum going back to 0).
