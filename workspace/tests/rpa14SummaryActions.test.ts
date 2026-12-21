@@ -55,13 +55,15 @@ describe("rpa14 the engine reads the move select", () => {
     const summary: any = { isOpen: true, transition: null, pageTransition: null, monTransition: null, inputLockTicks: 0, page: "battleMoves", selectedSlot: 1, moveSelect, ...over };
     return { outcome: null, summary, openElapsed: PARTY_SELECT_OPEN_INPUT_FRAMES + 5, message: null };
   };
-  it("is msel with the selected move index once the open tick is over, other while it closes or on its first tick", () => {
+  it("is msel with the selected move index once the open tick is over, other on its first tick, summary again from the tick after the closing B (rpa14b)", () => {
     const sel = (phase: string, elapsed: number, idx: number) => ({ phase, elapsed, selectedMoveIndex: idx, presentedMoveIndex: idx, selectorAnimationClock: 0, pendingPresentedMoveIndex: null, pendingPresentationTicks: 0 });
     // advanceSummaryScreen adds one tick to the state it is given
     expect(observeParty({}, party(sel("open", 1, 2)))).toEqual({ s: "msel", cursor: 2 });
     expect(observeParty({}, party(sel("open", 5, 4)))).toEqual({ s: "msel", cursor: 4 });
     expect(observeParty({}, party(sel("open", 0, 0)))).toEqual({ s: "msel", cursor: 0 });
-    expect(observeParty({}, party(sel("closing", 0, 1))).s).toBe("other");
+    // rpa14b: CloseMoveSelectMode hands the task to Task_HandleInput at once (ROM: the next key 2 frames after the B), the slide only draws on
+    expect(observeParty({}, party(sel("closing", 0, 1)))).toEqual({ s: "summary", cursor: 2 * 8 + 1 });
+    expect(observeParty({}, party(null, { moveCloseSlide: sel("closing", 1, 1) }))).toEqual({ s: "summary", cursor: 2 * 8 + 1 });
   });
   it("is summary again with page * 8 + slot when the move select is gone", () => {
     expect(observeParty({}, party(null))).toEqual({ s: "summary", cursor: 2 * 8 + 1 });
