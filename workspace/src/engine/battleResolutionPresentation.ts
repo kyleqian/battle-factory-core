@@ -7606,6 +7606,38 @@ function leechSeedPrintTurnEndTrim(
   return event?.payload.kind === "message" && event.provenance?.sourceLabel === LEECH_SEED_TURN_PRINT_SCRIPT
     ? (sceneOn ? LEECH_SEED_PRINT_TURN_END_TRIM_ROWS_ON : LEECH_SEED_PRINT_TURN_END_TRIM_ROWS_OFF) : 0;
 }
+/**
+ * rpa17 (ROM round replays, battle script pointer traced per frame; Scene OFF 2179201 t4, 2179213 t19, 2179601 t35, 2179926 t7, 2179935 t23, 2179807 t47 (Hail), 2179605 t12 (rain); Scene ON 2179201 t4, 2179808 t6, 2179608 t5):
+ * a turn that ends on a weather END print (`BattleScript_SandStormHailEnds`: `printfromtable; waitmessage; end2`, `BattleScript_SunlightFaded`: `printstring; waitmessage; end2`) reaches the next action menu 8 .. 9 rows after
+ * the wait completes (`end2` runs on the wait's own row), the engine's 8 + 6 gave 14: the same 5 rows as the Speed Boost / Leech Seed ends (`waitmessage; end2`, no script row after the wait). Rain's `RainContinuesOrEnds` takes
+ * one more row (`jumpifbyte` to `RainContinuesOrEndsEnd`: the ROM tail is 9 against the sandstorm's 8 at challengeNum 0), so 4. Both scenes (Scene ON: the engine's turn end starts on the ROM's wait end too).
+ * The other turn end: `BattleScript_DamagingWeatherContinues` with no hit (both battlers immune) runs `playanimation_var` (1 row), `setbyte`, two undamaged loop iterations (6 rows each), the ContinuesEnd `bicword` and `end2`:
+ * `end2` sits 15 rows after the wait (Scene ON: 14 after the animation's last row), so the menu is 24 rows after the print (23 after the animation), the engine's 14: 10 rows more in Scene OFF (2179201 t6 +10, +11, 2179926 t6 +9 at
+ * challengeNum 1). Scene ON measures 5 (+5, +4, +6: the engine's animation command, 1 + 168 + 3 rows, ends 4 rows after the ROM's; 9 - 4).
+ */
+const WEATHER_END_PRINT_TURN_END_TRIM_ROWS = 5;
+const WEATHER_END_RAIN_TURN_END_TRIM_ROWS = 4;
+const WEATHER_CONTINUES_NO_HIT_TURN_END_ROWS_OFF = 10;
+const WEATHER_CONTINUES_NO_HIT_TURN_END_ROWS_ON = 5;
+function weatherTurnEndTrim(
+  commands: readonly BattleResolutionPresentationCommand[],
+  events: readonly BattleKernelSemanticEvent[],
+  sceneOn: boolean,
+): number {
+  const last = commands[commands.length - 1];
+  if (last?.type !== "message" && last?.type !== "general-animation") return 0;
+  const event = events.find((candidate) => candidate.sequence === last.eventSequence);
+  const label = event?.provenance?.sourceLabel;
+  if (last.type === "message" && event?.payload.kind === "message") {
+    if (label === "BattleScript_SandStormHailEnds" || label === "BattleScript_SunlightFaded") return WEATHER_END_PRINT_TURN_END_TRIM_ROWS;
+    if (label === "BattleScript_RainContinuesOrEnds" && event.payload.messageId === "STRINGID_RAINSTOPPED") return WEATHER_END_RAIN_TURN_END_TRIM_ROWS;
+    if (!sceneOn && label === "BattleScript_DamagingWeatherContinues") return -WEATHER_CONTINUES_NO_HIT_TURN_END_ROWS_OFF;
+    return 0;
+  }
+  if (sceneOn && last.type === "general-animation" && label === "BattleScript_DamagingWeatherContinues" && event?.payload.kind === "animation"
+    && (last.animation === "SANDSTORM_CONTINUES" || last.animation === "HAIL_CONTINUES")) return -WEATHER_CONTINUES_NO_HIT_TURN_END_ROWS_ON;
+  return 0;
+}
 export function turnEndTimingAfterRelease(
   commands: readonly BattleResolutionPresentationCommand[], events: readonly BattleKernelSemanticEvent[],
 ): BattleTurnEndTiming {
@@ -11751,12 +11783,12 @@ export function projectBattleResolutionCommands(
     const baseTurnEnd = lastHp?.type === "hp" && lastHp.timing === SHELL_BELL_HP_TIMING ? SHELL_BELL_TURN_END_TIMING
       : turnEndTimingAfterRelease(commands, events);
     const sceneOnTurn = (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0;
-    const speedBoostMissTrim = speedBoostMissTurnEndTrim(commands, events, sceneOnTurn) || speedBoostPlainTurnEndTrim(commands, events, sceneOnTurn) || ingrainHealTurnEndTrim(commands, events, sceneOnTurn) || leechSeedPrintTurnEndTrim(commands, events, sceneOnTurn);
+    const speedBoostMissTrim = speedBoostMissTurnEndTrim(commands, events, sceneOnTurn) || speedBoostPlainTurnEndTrim(commands, events, sceneOnTurn) || ingrainHealTurnEndTrim(commands, events, sceneOnTurn) || leechSeedPrintTurnEndTrim(commands, events, sceneOnTurn) || weatherTurnEndTrim(commands, events, sceneOnTurn);
     commands.push(Object.freeze({
       type: "turn-end",
       timing: sceneOffMissTurnEnd(commands, events, beforeRules) ? Object.freeze({ minimumFrames: baseTurnEnd.minimumFrames + SCENE_OFF_MISS_TURN_END_ROWS })
         : sceneOffPerishCountTurnEnd(commands, events, beforeRules) ? Object.freeze({ minimumFrames: baseTurnEnd.minimumFrames - SCENE_OFF_PERISH_COUNT_TURN_END_TRIM_ROWS })
-        : speedBoostMissTrim > 0 ? Object.freeze({ minimumFrames: baseTurnEnd.minimumFrames - speedBoostMissTrim })
+        : speedBoostMissTrim !== 0 ? Object.freeze({ minimumFrames: baseTurnEnd.minimumFrames - speedBoostMissTrim })
         : baseTurnEnd,
     }));
   }
