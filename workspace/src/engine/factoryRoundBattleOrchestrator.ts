@@ -110,7 +110,6 @@ import {
   lockedHandoffAfterTurnEndScriptDelta,
   lockedHandoffDigStrikeAfterTailDelta,
   lockedHandoffFoeAiChoiceDelta,
-  lockedHandoffAfterWeatherEndDelta,
   lockedHandoffAfterWishButFullHpDelta,
   endsInItemHealAfterMissNoAnimation,
   battleResolutionOpensWithFocusPunchPrePass,
@@ -3626,7 +3625,6 @@ function advanceFactoryRoundBattleResolutionCore(
   const handoffFrames = lockedContinuation
     ? BATTLE_RESOLUTION_LOCKED_CONTINUATION_HANDOFF_FRAMES
       + lockedHandoffAfterFoeFaintReplacementDelta(resolution.segments.at(-1), resolution.pendingBattle.rules.rulesContext.hitMarker)
-      + lockedHandoffAfterWeatherEndDelta(resolution.segments.at(-1))
       + lockedHandoffAfterTurnEndScriptDelta(resolution.segments.at(-1), resolution.pendingBattle.rules.rulesContext.hitMarker)
       + lockedHandoffAfterWishButFullHpDelta(resolution.segments.at(-1))
       + lockedHandoffDigStrikeAfterTailDelta(

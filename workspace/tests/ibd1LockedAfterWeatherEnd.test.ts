@@ -1,10 +1,9 @@
 // ibd1 (docs/aud251-s11-scoreboard-refresh.md "ibd1"): the player's locked Ice Ball turn right after the sandstorm-ends print (BattleScript_SandStormHailEnds). The ROM's gap between the fourth and fifth
-// used print is 778 rows (Scene ON) / 596 (Scene OFF); the engine's fixed handoff made it 783 / 601 before. No emulator.
+// used print is 778 rows (Scene ON) / 596 (Scene OFF); the engine's turn end after the end print made it 783 / 601 before (rpa17 fixed that turn end itself: weatherTurnEndTrim). No emulator.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { createInitialState, tick } from "../src/engine/core.ts";
 import { traceAdvances } from "../tools/compare/traceReplay.ts";
-import { lockedHandoffAfterWeatherEndDelta } from "../src/engine/battleResolutionPresentation.ts";
 import type { BattleResolutionPresentationState } from "../src/engine/battleResolutionPresentation.ts";
 
 const appTracePath = "../tools/compare/appTrace.ts";
@@ -41,10 +40,5 @@ describe("ibd1: the locked turn after the weather-end print", () => {
   it("Scene OFF (lab ibd1-wend-iceball, ROM used prints 3244 -> 3840): the gap is 596 rows", () => {
     const starts = usedPrintStarts("ibd1-wend-iceball-off", 124482551, "off");
     expect(starts[4]! - starts[3]!).toBe(596);
-  });
-  it("lockedHandoffAfterWeatherEndDelta is 0 without a previous segment or a weather-end last print", () => {
-    expect(lockedHandoffAfterWeatherEndDelta(undefined)).toBe(0);
-    expect(lockedHandoffAfterWeatherEndDelta({ events: [{ provenance: { sourceLabel: "BattleScript_DamagingWeatherContinues" } }] } as never)).toBe(0);
-    expect(lockedHandoffAfterWeatherEndDelta({ events: [{ provenance: { sourceLabel: "BattleScript_SandStormHailEnds" } }, { provenance: {} }] } as never)).toBe(-5);
   });
 });

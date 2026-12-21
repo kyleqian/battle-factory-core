@@ -12877,16 +12877,9 @@ export function endsInFoeFaintReplacement(previous: BattleResolutionSegment | un
     && previous!.events.at(-1)?.provenance?.sourceLabel === "BattleScript_FaintedMonSendOutNew";
 }
 /**
- * ibd1 (ROM labs ibd1-wend-{iceball,rollout}-{on,off}, T2V s192 d13): the player's locked turn (no menu) right after `BattleScript_SandStormHailEnds` ("The sandstorm subsided!" / "The hail stopped.").
- * The turn-end hold after the end print leaves the ROM's next turn 5 rows earlier than the engine's fixed handoff in BOTH scenes (the locked turn's every row +5 on top of the existing drift: lab +18 -> +23,
- * corpus Ice Ball SE +1 -> +6). Ice Ball's body is exact on every counter 1..4 (SE 137 -> 198 -> 13 = 30 / 41 rows each turn), so this is the handoff, not Rollout's turn counter.
+ * ibd1 (ROM labs ibd1-wend-{iceball,rollout}-{on,off}) measured the player's locked turn after `BattleScript_SandStormHailEnds` 5 rows early; rpa17 found the cause one step earlier: the weather end print's
+ * own turn end was 5 rows too long (`weatherTurnEndTrim`), so the locked handoff patch that lived here is gone (tests/ibd1LockedAfterWeatherEnd.test.ts keeps the ROM gaps).
  */
-export const LOCKED_CONTINUATION_AFTER_WEATHER_END_TRIM_ROWS = 5;
-export function lockedHandoffAfterWeatherEndDelta(previous: BattleResolutionSegment | undefined): number {
-  let lastLabel: string | undefined;
-  for (const event of previous?.events ?? []) lastLabel = event.provenance?.sourceLabel ?? lastLabel;
-  return lastLabel === "BattleScript_SandStormHailEnds" ? -LOCKED_CONTINUATION_AFTER_WEATHER_END_TRIM_ROWS : 0;
-}
 /**
  * ibl1 (ROM labs ibl1-{ib,ro}-{a,c}-rain-{on,off}, T2M s4963 d0 / T2L s6005 d1): the player's locked Ice Ball / Rollout turns (no menu) right after the turn-end rain tick
  * (`BattleScript_RainContinuesOrEnds`: printfromtable, waitmessage, `playanimation B_ANIM_RAIN_CONTINUES`, `end2`). The weather animation's end is the command the turn-end hold counts from, and the
