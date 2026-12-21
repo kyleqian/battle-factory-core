@@ -706,6 +706,38 @@ On every turn-0 `party-sub-b` / `party-summary` round of the dmx1, pty1 and fres
 
 **For the day job: neither `party-sub-b` nor `party-summary` is named** (the rule was "only if all green": `party-summary` is 10 of 17 and `party-sub-b` 15 of 16 over turn-0 rounds, each miss is the unclassed jitter above, not an engine or tool fault). The class itself is in: a round whose only difference is (d) reads `matchExceptKnown`. `party-b`, `party-cancel`, `party-wander` stay as named above.
 
+**pty1e (2026-12-21): the second jitter family is the class `rom-cpu-phase-party-gate` (tools only, no `src/` change).** `tools/integration/actionReplay.ts` `partyGatePhaseRows`, `PARTY_GATE_PHASE_CLASS`, its own function and table (`PARTY_GATE_PHASE_ROWS`) beside pty1d's; `battleActionCompare` tries pty1d's class first, then this one. Evidence `.integration/evidence/pty1e/` (`sweep.sh`, `trace.sh`, `delay.sh`, `aprobe.sh`, `rescore.sh`, `tally.py`, `tally.txt` / `tally2.txt`, `exit-by-seed.txt`, `rescore/`, `batch/`, `sweep/`, `trace/`, `delay/`, `aprobe/`).
+
+*Press-phase sweeps on the ROM (`ROM_REPLAY_PARTY_OPEN_PROBE=n[@step]`, `ROM_REPLAY_ACTION_PROBE=n`; one ROM job at a time; each shape on two seeds that show it and one that does not).* The ROM's first accepted press is a constant per seed, one frame off the engine's constant on these seeds:
+
+| shape (row) | seeds with it: ROM gate | control: ROM gate | engine |
+|---|---|---|---|
+| menu A -> list open (row 1; Scene ON) | 2179609: 66 | 2179608: 67 | 67 |
+| summary second RIGHT (row 7) | 2179605, 2179610 (turn 1): 11 | 2179600: 10 | 10 |
+| B out of the summary -> the window (row 9) | 2179965, 2179966: 68 | 2179964: 69 | 69 |
+| list B -> action menu (row 11) | 2179988: 77 (n 75, 76 ignored; 77, 78 taken) | 2179600: 78 (76, 77 ignored) | 78 |
+
+*C.* The sweep says the gate is the same on every press of the seed (`FIRST_DELAY` 1..8 does not move it), so it is not absolute-frame dependent. The party trace (`ROM_REPLAY_PARTY_TRACE=178:262`, 2179965 against 2179964) shows the 69 seeds run one extra lag pass at frame 227 of the visit, while the list is rebuilt (`CB2_ReturnToPartyMenuFromSummaryScreen` -> `InitPartyMenu`, the fade start, `src/party_menu.c:2790-2795`); on the 68 seeds the main-loop pass that does the work finishes inside the frame. A pass that overruns VBlank loses a `WaitForVBlank`, so `gPaletteFade.active` clears one frame earlier or later relative to the key reads. It depends on the party's content (the seed), draws no LCG number and shows nothing the engine could see. **Decision: a ROM CPU-phase class, no engine rule** (an engine constant would fix one seed group and break the other).
+
+*The class.* For a party action, row by row: each of the four shapes at most once; a shape's `toNextInput` is the ROM value (66, 11, 68, 77) where the engine has the constant (67, 10, 69, 78) and nothing else on the row differs; the pty1d lag rows (3 against 2) may sit beside, only for `party-sub-b` / `party-summary`; every row's `frame` is the engine's plus the lag count plus the sum of (ROM - engine) of the gate rows before it; stage, key, cursor, `draws`, `after`, the row count and the end are equal; at least one gate row (else a plain `match`). Shown as `known: "rom-cpu-phase-party-gate"` on the action row; `match` stays false, `matchExceptKnown` is true. Rejected (Tier 1, `tests/pty1ePartyGatePhaseClass.test.ts`, 10 tests): a +2 (or any value but the ROM's proven one), the same shape on a different row (page 17 -> 18, wrong key / stage), a cursor change, a wrong frame shift, a second use of a gate, other actions.
+
+*Re-score of the 139 stored rounds* (offline `round-compare` of each `drive.json` + `engine.json`, 139 of 139 rc 0, pty1d's tool list; the row-11 shape added after the first pass moved none of them):
+
+| tree | rounds | before pty1e (pty1d tools) | after |
+|---|---|---|---|
+| dmx1 batch | 11 | 6 MATCH, 5 known | same |
+| pty1 batch (turn 0 and 1) | 60 | 11 DIFFER (-> known) among 26 known / 36 MATCH overall | 11 DIFFER -> `matchExceptKnown`; 26 known stay; 36 MATCH stay |
+| rpa11 batch | 60 | 60 DIFFER (pre-pty1 engine) | 60 DIFFER (the pre-fix engine rows differ on the whole visit; not a class matter) |
+| pty1d batch | 8 | 8 known | 8 known |
+
+Over the whole set: **11 DIFFER -> `matchExceptKnown`, 26 known -> known, 36 MATCH -> MATCH, 66 DIFFER -> DIFFER** (60 pre-fix rpa11 rows, the turn-1 first-press case and 2179607). `tally.txt` / `tally2.txt` have the per-action counts.
+
+*Fresh rounds (seeds 2179980+, battle 0 turn 0 unless on, census / never).* The 4 required `party-summary` rounds 2179980..83 (83 Scene ON): **4 of 4 `matchExceptKnown`** (2179980 by the new class, the others by pty1d's). Extra `party-sub-b` 2179984..87: 4 of 4. Extra `party-summary` 2179988..91: 3 of 4: 2179989 is the new class; **2179988 DIFFERs** on the summary DOWN (row 8, ROM 23 against 24; the same shape as 2179607) and on row 11, which the class now covers once the row-8 deviation is out of the way. Rows 68 on 2179988 and 77 are covered; row 8 is not.
+
+**Not classed, not proven (finding):** the summary DOWN row (row 8) 23 against 24 (2179607 turn 0, fresh 2179988). It cannot be swept with `ROM_REPLAY_ACTION_PROBE` (a DOWN-only probe is a no-op on the last mon); a probe-key option in both the driver and the engine would be needed. No class for it: the brief accepts only proven shapes.
+
+**For the day job after pty1e: `party-sub-b`** (turn-0: 8 of 8 fresh rounds and every stored turn-0 round `matchExceptKnown` or `MATCH` after the re-score). `party-summary` is **still not named**: the 4 required fresh rounds are green but a 1-in-4 counter-example (2179988, row 8) turned up in the extra rounds; read a `party-summary` round whose only open row is the summary DOWN 23 against 24 as that residual, anything else as a finding. `party-b`, `party-cancel`, `party-wander` stay as named above. Turn-1 rounds keep the known ignored first press.
+
 **Not for the day job yet (before pty1):** none of the five was green: (a), (b) and (c) were engine input-frame constants. The differences are proven; the supervisor briefs the engine fix (`PARTY_SELECT_OPEN_TOTAL_FRAMES` against the fade gate, the summary exit, and bfx1's return frame). The ROM side, the plans, the tags and the compare rows are what a fix is judged against: re-run the batch (`batch/job.sh`, `jobs.txt`) and read `MATCH` for all 12 runs per action; `party-*` rows with only the lag-frame class (d) would then be accepted with the `lag/` proof.
 
 **Driver functions touched (additive; unset options leave the old calls and outputs unchanged):** `romDecisionDriver.py` `PARTY_ACTIONS` / `PARTY_PLANS`, `party_funcs`, `menu_static`, `resolve_funcs`, `key_held`, `party_screen`, `party_action`, `battle_action` (dispatch), `finish_action` (`openProbe`, `partyTrace`), `RomDriver.__init__` (`has_party`); `soundEventProbe.py` `drive_lab` (the observation's party / summary facts only with party actions); `actionReplay.ts` (`PARTY_*`, `ActionPress.after`, `ActionRecord.openProbe`); `battleActionEngine.ts` (`observeParty`, `playPartyAction`); `soundCensusRomReplay.ts` (the `party` reader, `ROM_REPLAY_PARTY_OPEN_PROBE`). Tier-1 tests: `tests/rpa11PartyActions.test.ts` (parsing, the Python / TS plan pin, compare rows, `observeParty`, a scripted `party-b`), `tools/test_rom_decision_driver.py` (`PartyActionTest`).
