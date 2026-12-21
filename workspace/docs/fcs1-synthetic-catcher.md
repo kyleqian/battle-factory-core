@@ -406,3 +406,69 @@ PAPERCUT: the ROM hold tracking skips holds after an `anchors-skipped` anchor (w
 - `.integration/evidence/fcs15/`: `game/` (the pinned export), `make.sh`, `runall.sh`, `traces/` (10 traces, `.make.log`), `run/<name>/` (report.md, findings.json, gameplay.txt/json, states.json, `rom/timeline.json` with `holds`, `engine/timeline.json`; KEEP=0), `run-prefix/` (4 superseded results from before the driver fixes), `chk`, `chk-run` (pilot).
 - Tested code: master a46cb745555236ac836f4d327b0628b7b06bcb75 (engine). Tools commits: `git log` for `fcs15:`.
 - Step time: about 17:53-19:10 UTC, inside the 150-minute cap.
+
+## fcs16: the battle party menu, BAG / forfeit / refusal returns, and rented balls in whole games
+
+Gameplay check of master after bfx1 (the action menu takes input after BAG's message and the forfeit NO / B; the move menu reopens after a refusal message), pty1 (the battle party menu's first press at A+67, its return at 78, the SUMMARY return's 32-tick hold, the forced-replacement menu), bal1 (rented-ball display on round >= 2 drafts) and snd11 (Scene ON Sing body length). fcs15's engine was a46cb7455. Tools and this section only, no `src/` change.
+
+**Engine under test:** `git archive` of master b433b49caeca5289021c4ebd7a2d10610ba5892e (`.integration/evidence/fcs16/game`, GAME=).
+
+**Traces** (`makeTrace.mjs --battles 3 --max-frames 60000`, JOBS=2, `nice -n 10`, KEEP=0; seeds 29401..29426; 26 traces rather than the 12 asked for, because the first 20 ran without trouble): 20 `full`, 6 `winning-swap`; 13 Scene OFF, 13 Scene ON; 14 at start streak 14 or 21; 12 with the fcs14/fcs15 mutations (`--l-for-a 0.2 --dpad-hold-move-menu 0.5 --dpad-hold-draft 0.5 --dpad-hold-swap 0.5`, "mut" in the name). Names carry seed, scene, `sN` = start streak.
+
+**Party-menu counts.** From the engine trace (`FactorySession` replay, the orchestrator's party-select state each frame): party opens = voluntary (the action menu's POKeMON, phase `party-handoff`) / forced (`forced-party-handoff`, after a faint); submenu opens = the SHIFT/SUMMARY/CANCEL box (`submenuOpen`); cancel / select = the selector's outcome (B and the CANCEL button are not told apart there); bag msgs = BAG's refusal message; forfeit prompts = forfeit questions asked (each one was answered NO / B: `forfeit-closing` count equals it).
+
+| trace | frames | party opens (vol / forced) | submenu opens | SUMMARY | cancel / select outcomes | bag msgs | forfeit prompts | menus compared | gameplay | sound diffs | picture diffs |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| full-29401-off-mut | 23500 | 10 / 2 | 24 | 0 | 2 / 8 | 8 | 16 | 66 | identical | 0 | 128 |
+| full-29402-on | 52951 | 21 / 4 | 20 | 0 | 12 / 9 | 12 | 24 | 109 | identical | 1 | 147 |
+| full-29403-off-s14 | 23039 | 11 / 2 | 14 | 0 | 5 / 6 | 4 | 6 | 47 | identical | 0 | 98 |
+| full-29404-on-s14-mut | 23006 | 6 / 2 | 17 | 0 | 6 / 0 | 2 | 4 | 39 | identical | 0 | 58 |
+| full-29405-off-s21-mut | 17166 | 7 / 2 | 23 | 0 | 4 / 3 | 6 | 6 | 40 | identical | 1 | 100 |
+| full-29406-on-s21 | 15171 | 4 / 2 | 9 | 0 | 1 / 3 | 0 | 2 | 17 | identical | 0 | 54 |
+| full-29407-off | 12419 | 3 / 2 | 11 | 0 | 1 / 2 | 4 | 0 | 18 | identical | 0 | 38 |
+| full-29408-on-mut | 26759 | 17 / 2 | 32 | 0 | 13 / 4 | 12 | 6 | 66 | identical | 0 | 103 |
+| ws-29409-off-s14-mut | 26715 | 16 / 2 | 5 | 0 | 16 / 0 | 8 | 6 | 67 | identical | 0 | 50 |
+| ws-29410-on-mut | 60000 | 21 / 4 | 7 | 0 | 21 / 0 | 10 | 6 | 88 | identical | 1 | 242 |
+| ws-29411-off | 14318 | 6 / 2 | 3 | 0 | 6 / 0 | 0 | 4 | 26 | identical | 0 | 62 |
+| ws-29412-on-s21 | 36796 | 11 / 4 | 9 | 0 | 11 / 0 | 6 | 2 | 48 | identical | 0 | 119 |
+| full-29413-off-s14-mut | 22378 | 10 / 2 | 19 | 0 | 6 / 4 | 6 | 2 | 49 | identical | 0 | 65 |
+| full-29414-on-mut | 60000 | 31 / 4 | 71 | 0 | 13 / 18 | 14 | 22 | 140 | identical | 0 | 141 |
+| full-29415-off | 32971 | 17 / 2 | 20 | 0 | 9 / 8 | 8 | 8 | 72 | identical | 0 | 112 |
+| full-29416-on-s21 | 12872 | 4 / 2 | 15 | 0 | 1 / 3 | 0 | 0 | 13 | identical | 0 | 48 |
+| full-29417-off-s21 | 19798 | 14 / 2 | 23 | 0 | 10 / 4 | 4 | 6 | 46 | identical | 0 | 120 |
+| full-29418-on-s14 | 32448 | 13 / 2 | 28 | 0 | 10 / 3 | 8 | 14 | 58 | identical | 0 | 75 |
+| ws-29419-off-mut | 47537 | 26 / 5 | 8 | 0 | 26 / 0 | 28 | 14 | 128 | identical | 0 | 102 |
+| ws-29420-on-s14 | 45133 | 10 / 4 | 6 | 0 | 10 / 0 | 10 | 22 | 79 | identical | 0 | 246 |
+| full-29421-off-s14 | 23354 | 11 / 2 | 20 | 0 | 7 / 4 | 4 | 10 | 58 | identical | 0 | 88 |
+| full-29422-on-mut | 58031 | 27 / 4 | 52 | 0 | 17 / 10 | 26 | 16 | 137 | identical | 0 | 180 |
+| full-29423-off-mut | 55161 | 25 / 4 | 35 | 0 | 11 / 14 | 6 | 18 | 118 | identical | 0 | 121 |
+| full-29424-on-s14 | 50409 | 12 / 3 | 16 | 0 | 6 / 6 | 6 | 8 | 65 | identical | 4 | 144 |
+| full-29425-off | 60000 | 15 / 4 | 42 | 0 | 4 / 10 | 16 | 10 | 116 | identical | 0 | 103 |
+| full-29426-on-s21-mut | 36779 | 9 / 2 | 21 | 0 | 7 / 2 | 22 | 6 | 83 | identical | 0 | 84 |
+
+Totals over the 26 traces: 1793 action menus compared (all identical); 357 voluntary party opens and 72 forced ones (429 visits); 550 submenu opens; 344 party-menu messages; outcomes 235 cancel / 121 select (the selects include the 72 forced ones); **0 SUMMARY opens from the battle party menu** (see Not covered); bfx1 paths: 230 BAG messages, 238 forfeit questions all answered NO / B, 1 refusal message + reopen (full-29402-on). Draft / swap menus in the same traces: 347 `draft.cursor`, 163 `draft.menu`, 157 `swap.pick`, 58 `swap.menu`, 33 `swap.yesno`, 30 `draft.yesno`, and 25 swap-screen `summary` entries.
+
+**Verdicts: all 26 identical.** Gameplay (picks, parties, RNG, move choices, outcomes) matched at all 1793 action menus; no trace was `DIFFERENT`, none desynced, none skipped. The two ON-scene Sing bodies, the rented-ball draft screens and the BAG / forfeit / refusal returns raised no gameplay difference. Pictures: 2828 picture differences in all (timing / content stretches; the sampled party-menu stretches were fade levels, icon-bounce phase, recall sprite timing and the 3-frame submenu close, not game rules; not triaged one by one, which is the same state as fcs14 / fcs15).
+
+**Findings**
+- **F1: the party menu's remembered right-column slot differs from the ROM's (5 visits in 5 traces; no gameplay effect, not fixed).** After the cursor has moved within the right column (UP / DOWN) and the player returns to slot 0, the next RIGHT goes to the slot the engine's `rightColumnCursor` holds; the ROM goes to the slot of the last LEFT. Cursor paths (`cmpvisits.py`: the party / submenu signatures of each visit, engine vs ROM): full-29402-on visit at engine frame 20530 / ROM 21146 (engine `0 1 2 cancel 0 2 s0`, ROM `0 1 2 7 0 1 2 s0`); full-29405-off-s21-mut at 13812 / 14401 (twice in that one visit); full-29407-off at 8603 / 8939 (engine `... 2 cancel 0 2 cancel ...`, ROM `... 2 7 0 1 2 7 ...`); full-29422-on-mut at 55881 / 58163; and the end of full-29425-off at 59594 / 61329 (the last visit, cut by the trace end, ROM one press ahead; same cause or the cut, not told apart). In 418 of 423 compared visits (all other party opens, forced and voluntary) the cursor paths were identical. The rule: `party_menu.c` `UpdatePartySelectionSingleLayout` (about lines 1569-1581): `lastSelectedSlot` is reset to 0 in `InitPartyMenu` (line 507), set **only** on LEFT from slot 1 or 2 (line 1581), and RIGHT from slot 0 goes to `lastSelectedSlot` or to slot 1 when it is 0. `src/engine/partyMenuCursor.ts` instead sets `rightColumnCursor` on DOWN (to the new slot), on UP from 2 and on UP from CANCEL (to 2), so UP / DOWN also change what RIGHT returns to. Visible only to a player who moves down the right column, comes back to slot 0 by CANCEL then DOWN (or LEFT) and presses RIGHT, and then not unless the two slots differ. Also in `partySelect.ts` (forced) and `battlePartySelect.ts` (voluntary) wherever `rightColumnCursor` is written. The driver notes (`cursor-differs-before-press` 7, `cursor-differs-after-press` 5, in 29402 / 29405 / 29407 / 29422 / 29425) are the same visits: the driver steered the ROM cursor to the engine's slot, so the picks stayed identical.
+- **F2: the first-press (A+67) and return (78) timings could not be tested as a ROM-engine comparison here.** The engine's party-open frame is not the ROM's input-ready frame, so the driver waits on the ROM's own signature before it presses; the comparison covers the cursor path and the picks, not the first press's frame. The 32-tick SUMMARY hold is not reached at all (0 SUMMARY, below). pty1's windows were proven on short ROM captures; a whole-game check of them needs a policy that opens SUMMARY and a catcher mode that replays presses at the engine's frame (a driver change, not done).
+- **F3: swap-screen summary stretches differ in length (full-29424-on-s14, swap screen after battle 2, not a gameplay difference).** Engine summary stretches 117 / 118 last 163 and 50 frames, the ROM's 31 and 49; the engine plays SE_SELECT x4, a music duck x2, a stop and the PLUSLE cry there, the ROM none of them (4 sound rows). In the ROM driver log the same place has `anchors-skipped` for a `swap.menu` anchor (engine frames 31266..31293, a menu visit of 27 frames with UP / DOWN and A): the driver skipped that visit, so the ROM's presses (RIGHT, UP, UP, A A) are not the engine's (RIGHT, UP, A, B). Not chased; presumably a driver pairing effect.
+- **Sound rows (3 more, non-gameplay):** ours-extra SE_SELECT x8 at `swap.menu` (full-29405-off-s21-mut, swap screen after battle 1) and x1 at `draft.cursor` (full-29402-on, frame 787); ROM-only `stop` 610 at `draft.yesno` (ws-29410-on-mut, ROM frame 737). With the 4 in F3, 7 sound differences in 26 traces (29402, 29405, 29410, 29424).
+- **#244 band, not a finding of this step:** 4 of the 25 tracked holds had `hold-steps-differ` (29405 draft anchor 8, 29408 draft anchor 6, 29414 draft anchor 4, 29423 swap anchor 120); the draft ones are the 72..84 px landing-lag band that ISSUES #244 describes; gameplay stayed identical in all four. No new band evidence beyond that (species not attributed).
+- **Driver notes:** `anchors-skipped` 30 (one or two per trace, the first draft.cursor while the ROM is still fading in, as before, plus the F3 one); `rescue-a` 5 (ws-29410-on-mut x4: ROM frames in a gap 872 / 1002 / 1202 against 631 / 761 / 961 on the engine, so the ROM's gap is longer by about 240 frames; full-29422-on-mut x1); no `stuck-at-menu`.
+- **Not covered:** (1) SUMMARY from the battle party menu: the `full` / `winning-swap` policy (`randomRoundSoakDriver.ts` `onVoluntaryParty`) never moves the submenu cursor off its first entry, so 0 of 357 voluntary opens reached SUMMARY (the 25 `summary` entries are the swap screen's). The 32-tick hold and SUMMARY return were therefore not exercised. (2) B vs the CANCEL button were not separated in the cancel count. (3) bal1: 14 traces start at streak 14 or 21 and show round >= 2 drafts; rented-ball pictures are in the picture stretches, not triaged separately. (4) Pictures and sounds were sampled, not read in full. (5) Forced-replacement menu counts are the engine's; the cursor paths of the forced visits matched the ROM's except as in F1.
+
+PAPERCUT: the catcher has no mode that presses at the engine's frame, so pty1's A+67 first press / return timing cannot be compared; the driver's input-ready wait hides it.
+
+PAPERCUT: the `full` and `winning-swap` policies never open the battle party menu's SUMMARY, so a gameplay-check step cannot count or compare it; a policy option "open SUMMARY with probability P" would close it.
+
+PAPERCUT: `anchors-skipped` on a short `swap.menu` visit (27 frames, UP / DOWN / A) misaligns the following summary stretches (F3); the report shows 4 sound rows for what is a driver pairing effect.
+
+PAPERCUT: `runall.sh` with JOBS=2 needed about 180 s per trace on the larger ones; 6 traces took about 15 minutes, the 540 s guard timed out once (rc 124, resumable).
+
+## Evidence (fcs16)
+
+- `.integration/evidence/fcs16/` (gitignored like the earlier steps): `game/` (the pinned export), `make.sh`, `runall.sh`, `list*.txt`, `traces/` (26 traces, `.make.log`), `run/<name>/` (report.md, findings.json, gameplay.txt/json, `rom/timeline.json`, `engine/timeline.json`; KEEP=0), `run/verdicts.txt`, scratch scripts `partyCount.mjs`, `cmdCount.mjs`, `visits.py`, `cmpvisits.py` and their outputs (`partycounts*.jsonl`, `pc.*.out`, `cmdcounts.jsonl`, `table.md`).
+- Tested code: master b433b49caeca5289021c4ebd7a2d10610ba5892e (engine).
+- Step time: about 22:46-00:05 UTC, inside the 110-minute cap.
