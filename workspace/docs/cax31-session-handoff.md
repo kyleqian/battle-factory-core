@@ -1132,3 +1132,25 @@ In order:
 reachable difference: audit every second run and give the time to item 2. Do not count presentation-only finds as rule differences.
 
 **Yield, run of 2026-12-20 (differences found per method):** code audits (early, for the 12-21 run): dca7 0, dca8 1 (#249, fixed on carry/ai249), dca9 0 new, dca10 0 rule (1 timing, #250), dca12 0; replaying new player actions (item 2): 7 input-timing differences fixed (btn1, bfx1 x2, pty1 x3 + B10) + 4 proven ROM CPU classes (rpa10b, rpa12b, pty1d, aic1 / #248); synthetic catcher 55 games (fcs14 / 15 / 16): 1 cursor-rule difference (pcm1 carry) + 1 in the known #244 band; round hunt 1,700 rounds: 0 (2 tool faults); live games: none delivered. Item 2 still yields: keep it first after the audit.
+
+## From the top layer, 2026-12-20: L stays a normal button on the site (Kyle)
+
+**Do this first, before the plan's audits: the next site deploy waits for it.** When it is done, mark this section DONE with the commit and
+keep it until 2026-12-25 (the ops script adds it again if it is missing).
+
+btn1 (ISSUES #246) is right for the oracle's save (`optionsButtonMode` 2, L = A), but Kyle was asked whether L should also act as A on the
+website and said: "No, keep L as is". So the site's game must run in the NORMAL button mode: Q and the pad's L do what they did
+before btn1 (no A press), and a D-pad held in the move menu never acts as B.
+
+1. Replace the constant `CANONICAL_BUTTON_MODE_L_EQUALS_A` with a button mode chosen when a session / engine state is created, and held in the state.
+   **Without the option the mode is NORMAL**, so the package's public API gives the site NORMAL with no site change. Both effects follow it:
+   the L -> A remap (`keyRepeat.ts`, the lost-key-read branch in `core.ts`) and the > 59 frame D-pad hold (`battleCommandPresentation.ts`).
+2. Keep btn1's work: everything that compares with the oracle's canonical save (compare, catcher, round replay, btn1's tests and fixtures)
+   asks for L = A explicitly wherever the input has L or a long D-pad hold.
+3. **Live exports are NORMAL:** no released site build ever had L = A, so a player's trace must replay in NORMAL. A ROM replay of a live
+   trace must not send its L presses as A, nor let a move-menu D-pad hold reach 60 frames, while the oracle's save is in L = A; or set the save's byte
+   to 0 for that replay. Say in the doc which one you chose.
+4. Tier-1 tests: by default L changes nothing in the draft, battle and swap (the next state equals no press, apart from the key
+   bookkeeping) and a 100-frame D-pad hold leaves the move menu open; with the option on, btn1's tests pass as now.
+5. Usual gates. Correct `docs/btn1-l-equals-a.md` ("What the website must know") and the PROGRESS / ISSUES lines that say Q / pad L act as A.
+   Name the commit in the handoff so the top layer knows the site can be deployed.
