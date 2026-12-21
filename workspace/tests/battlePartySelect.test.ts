@@ -569,6 +569,22 @@ describe("voluntary battle party selector", () => {
     expect(state.cursor).toBe(2);
   });
 
+  it("pcm1: UP / DOWN never store the right column's slot (lastSelectedSlot, party_menu.c:1569-1581); only LEFT does", () => {
+    const press = (state: BattlePartySelectState, ...keys: ("UP" | "DOWN" | "LEFT" | "RIGHT")[]) => {
+      let next = state;
+      for (const key of keys) next = advanceBattlePartySelect(next, new Set([key]));
+      return next;
+    };
+    const fresh = liveSelector();
+    expect(fresh).toMatchObject({ cursor: 0, rightColumnCursor: 1 });
+    expect(press(fresh, "DOWN", "DOWN", "UP", "UP", "RIGHT").cursor).toBe(1);
+    expect(press(fresh, "UP", "UP", "DOWN", "DOWN", "RIGHT").cursor).toBe(1);
+    const stored = press(fresh, "DOWN", "DOWN", "LEFT");
+    expect(stored).toMatchObject({ cursor: 0, rightColumnCursor: 2 });
+    expect(press(stored, "DOWN", "UP", "RIGHT").cursor).toBe(2);
+    expect(press(stored, "DOWN", "LEFT", "RIGHT").cursor).toBe(1);
+  });
+
   it("refuses SHIFT on the active battler's own row with 'is already in battle!' instead of a silent no-op (TrySwitchInPokemon)", () => {
     let state = liveSelector();
     const active = state.rows.findIndex((row) => row.active) as 0 | 1 | 2;

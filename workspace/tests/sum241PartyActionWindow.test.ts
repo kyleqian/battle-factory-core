@@ -309,7 +309,7 @@ describe("sum241: SUMMARY from the voluntary menu", () => {
     s = settleSummary(voluntaryStep, press(voluntaryStep, s, "DOWN"));
     const closingOnTwo = press(voluntaryStep, s, "B");
     // The re-inited menu's fields land on the exit edge (the fade-in reveals them); the summary is still in flight.
-    expect(closingOnTwo).toMatchObject({ cursor: 2, rightColumnCursor: 2, submenuOpen: true, actionCursor: 0, message: null });
+    expect(closingOnTwo).toMatchObject({ cursor: 2, rightColumnCursor: 1, submenuOpen: true, actionCursor: 0, message: null });
     expect(closingOnTwo.summary).not.toBeNull();
     const returnedOnTwo = settleReturn(voluntaryStep, closingOnTwo);
     expect(returnedOnTwo).toMatchObject({ summary: null, cursor: 2, submenuOpen: true, actionCursor: 0, outcome: null, closeElapsed: null });
@@ -324,6 +324,24 @@ describe("sum241: SUMMARY from the voluntary menu", () => {
     const cancelled = press(voluntaryStep, returned, "DOWN", "DOWN", "A");
     expect(cancelled).toMatchObject({ cursor: 1, submenuOpen: false, actionCursor: 0 });
     expect(press(voluntaryStep, cancelled, "A", "A").outcome).toEqual({ kind: "select", partyIndex: 1 });
+  });
+
+  it("pcm1: returning from SUMMARY re-runs InitPartyMenu, which resets lastSelectedSlot -- RIGHT from 0 then lands on slot 1 (voluntary and forced)", () => {
+    const stored = press(voluntaryStep, switchedVoluntarySelector().state, "DOWN", "DOWN", "LEFT");
+    expect(stored).toMatchObject({ cursor: 0, rightColumnCursor: 2 });
+    let s = settleSummary(voluntaryStep, press(voluntaryStep, stored, "A", "DOWN", "A"));
+    s = settleReturn(voluntaryStep, press(voluntaryStep, s, "B"));
+    expect(s).toMatchObject({ summary: null, cursor: 0, rightColumnCursor: 1, submenuOpen: true });
+    s = press(voluntaryStep, s, "DOWN", "DOWN", "A");
+    expect(s).toMatchObject({ cursor: 0, submenuOpen: false });
+    expect(press(voluntaryStep, s, "RIGHT").cursor).toBe(1);
+
+    const forcedReady = { ...INITIAL_PARTY_SELECT_STATE, elapsed: PARTY_LIST_INPUT_ELAPSED - 1 };
+    const forcedStored = press(forcedStep, forcedReady, "DOWN", "DOWN", "LEFT");
+    expect(forcedStored).toMatchObject({ cursor: 0, rightColumnCursor: 2 });
+    let f = settleSummary(forcedStep, press(forcedStep, forcedStored, "A", "DOWN", "A"));
+    f = settleReturn(forcedStep, press(forcedStep, f, "B"));
+    expect(f).toMatchObject({ summary: null, cursor: 0, rightColumnCursor: 1, submenuOpen: true });
   });
 
   it("throws on SUMMARY when the menu was built without rental records", () => {
