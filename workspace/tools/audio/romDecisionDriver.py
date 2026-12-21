@@ -692,7 +692,7 @@ class RomDriver:
             return []
         active, ptr = obs.get("tpActive", 0), obs.get("tpChar", 0)
         if TEXT_TRACE:
-            t["rec"].setdefault("trace", []).append([rel, active, obs.get("tpState"), ptr, obs.get("tpSped"), obs["func"] & ~1, obs.get("keys"), obs.get("rng"), obs.get("dma"), obs.get("vramSum")])
+            t["rec"].setdefault("trace", []).append([rel, active, obs.get("tpState"), ptr, obs.get("tpSped"), obs["func"] & ~1, obs.get("keys"), obs.get("rng"), obs.get("dma"), obs.get("vramSum"), obs.get("bsc"), obs.get("bmf"), obs.get("bef")])
         # an empty string (STRINGID_EMPTYSTRING3: Earthquake / Magnitude, every multi-hit hit, a two-turn charge, Focus Punch) starts and finishes between two samples: only the pointer reset shows it, with the printer inactive
         edge = (bool(active) and not t["wasActive"]) or (t["prev"] is not None and ptr < t["prev"])
         # txp3: a second empty print right after one (a multi-hit move: one per hit) leaves the pointer where it is; its only RAM trace is the two pending DMA3 requests of the box blank (an ordinary print queues 3) with the pointer still at the page's start address
