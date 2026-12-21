@@ -6588,16 +6588,16 @@ describe("AI_CV_MagicCoat (data/battle_ai_scripts.s:2407-2424)", () => {
     });
   }
 
-  it("target HP > 30 skips roll-1; first-turn attacker's <150 roll drives +1", () => {
+  it("target HP > 30 skips roll-1; first-turn attacker (isFirstTurn nonzero) runs the <150 roll: FALL-THROUGH +1", () => {
     // seed 1 -> 198 >= 150 FALL-THROUGH +1.
-    const result = magicCoatRun(1, { isFirstTurn: 0 });
+    const result = magicCoatRun(1, { isFirstTurn: 2 });
     if (result.kind !== "scored") throw new Error("unreachable");
     expect(result).toMatchObject({ scoreDelta: 1 });
     expect(result.draws.map((d) => d.kind)).toEqual(["magic-coat-roll-2"]);
-    expect(result.funcResultAfter).toBe(0); // is_first_turn_for AI_USER wrote 0
+    expect(result.funcResultAfter).toBe(2); // is_first_turn_for AI_USER wrote isFirstTurn (2)
 
     // seed 4 -> 25 < 150 JUMP, zero.
-    const jumped = magicCoatRun(4, { isFirstTurn: 0 });
+    const jumped = magicCoatRun(4, { isFirstTurn: 2 });
     if (jumped.kind !== "scored") throw new Error("unreachable");
     expect(jumped).toMatchObject({ scoreDelta: 0 });
     expect(jumped.draws.map((d) => d.kind)).toEqual(["magic-coat-roll-2"]);
@@ -6606,26 +6606,38 @@ describe("AI_CV_MagicCoat (data/battle_ai_scripts.s:2407-2424)", () => {
   it("target HP <= 30 runs the <100 roll first (FALL-THROUGH -1)", () => {
     // seed 2 -> roll-1 %256=140 >= 100 FALL-THROUGH -1, then roll-2 %256=195
     // >= 150 FALL-THROUGH +1: net 0.
-    const result = magicCoatRun(2, { isFirstTurn: 0 }, { hp: 30, maxHp: 100 });
+    const result = magicCoatRun(2, { isFirstTurn: 2 }, { hp: 30, maxHp: 100 });
     if (result.kind !== "scored") throw new Error("unreachable");
     expect(result).toMatchObject({ scoreDelta: 0 });
     expect(result.draws.map((d) => d.kind)).toEqual(["magic-coat-roll-1", "magic-coat-roll-2"]);
 
     // seed 1 -> roll-1 %256=198 FALL-THROUGH -1, then roll-2 %256=33 < 150
     // JUMP (skips the +1): net -1.
-    const jumped = magicCoatRun(1, { isFirstTurn: 0 }, { hp: 30, maxHp: 100 });
+    const jumped = magicCoatRun(1, { isFirstTurn: 2 }, { hp: 30, maxHp: 100 });
     if (jumped.kind !== "scored") throw new Error("unreachable");
     expect(jumped).toMatchObject({ scoreDelta: -1 });
     expect(jumped.draws.map((d) => d.kind)).toEqual(["magic-coat-roll-1", "magic-coat-roll-2"]);
   });
 
-  it("not-first-turn attacker jumps to MagicCoat4's <30 roll (FALL-THROUGH -1), funcResult = isFirstTurn", () => {
+  it("not-first-turn attacker (isFirstTurn 0, if_equal FALSE) jumps to MagicCoat4's <30 roll (FALL-THROUGH -1), funcResult = 0", () => {
     // seed 1 -> 198 >= 30 FALL-THROUGH -1.
-    const result = magicCoatRun(1, { isFirstTurn: 1 });
+    const result = magicCoatRun(1, { isFirstTurn: 0 });
     if (result.kind !== "scored") throw new Error("unreachable");
     expect(result).toMatchObject({ scoreDelta: -1 });
     expect(result.draws.map((d) => d.kind)).toEqual(["magic-coat-roll-3"]);
-    expect(result.funcResultAfter).toBe(1);
+    expect(result.funcResultAfter).toBe(0);
+
+    // seed 4 -> 25 < 30 JUMP to End: 0.
+    const jumped = magicCoatRun(4, { isFirstTurn: 0 });
+    if (jumped.kind !== "scored") throw new Error("unreachable");
+    expect(jumped).toMatchObject({ scoreDelta: 0 });
+    expect(jumped.draws.map((d) => d.kind)).toEqual(["magic-coat-roll-3"]);
+
+    // isFirstTurn 1 (second turn) is still nonzero: the <150 roll.
+    const second = magicCoatRun(1, { isFirstTurn: 1 });
+    if (second.kind !== "scored") throw new Error("unreachable");
+    expect(second.draws.map((d) => d.kind)).toEqual(["magic-coat-roll-2"]);
+    expect(second.funcResultAfter).toBe(1);
   });
 });
 
