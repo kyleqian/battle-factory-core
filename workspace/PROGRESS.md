@@ -5,7 +5,7 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
-## 2026-12-21 — CAX31 daily run (supervisor, Opus 5.5, 2026-12-20 13:30 -> 2026-12-21 05:30 UTC): wind-down: seven input-timing differences found by replaying new player actions, all ROM-proven and fixed (L = A button mode, BAG / forfeit returns, the battle party menu); 81 synthetic games checked; one cursor fix carried
+## 2026-12-21 — CAX31 daily run (supervisor, Opus 5.5, 2026-12-20 13:30 -> 2026-12-21 05:30 UTC): wind-down: seven input-timing differences found by replaying new player actions, all ROM-proven and fixed (L = A button mode, BAG / forfeit returns, the battle party menu); 51 synthetic games checked against the ROM; one cursor fix carried
 
 - **State:** master clean, no push. **No DEFERRED items.** Final engine = src of `d215b5ad8` (later commits: tools, tests, docs). **ENGINE_BUILD `eb-4e891a50ee198c9e`** (tell the website). **Carry `carry/pcm1`: merge FIRST next run** (handoff).
 - **Round hunt 20261220 (day job):** 1,700 rounds, 11 DIFFER = 6 cap + 3 Struggle stall + 2 tool faults (hnt20a alignment without ROM sims; hnt20b a swap-SUMMARY CPU lag class); 185 `-sumN` rounds, 184 match. No engine difference.
