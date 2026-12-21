@@ -34,3 +34,11 @@ export function summaryMoveStepReadLoss(move: SummaryMoveDescriptions | undefine
   const text = page === "contestMoves" ? move.contest.description : move.description;
   return descriptionWidth(text) >= SUMMARY_MOVE_STEP_LONG_MIN_WIDTH ? 2 : 1;
 }
+
+/**
+ * The opening A: the Battle Moves page always runs 3 frames (18/18, move names + PP + icons + the first move's details); the Contest
+ * Moves page costs what its step would: one-line contest text (124 px) 2 frames (7 of 15), two lines (>= 237 px) 3 (8 of 15).
+ */
+export function summaryMoveSelectOpenReadLoss(firstMove: SummaryMoveDescriptions | undefined, page: SummaryPage): number {
+  return page === "contestMoves" ? Math.max(1, summaryMoveStepReadLoss(firstMove, page)) : SUMMARY_MOVE_SELECT_OPEN_READ_LOSS;
+}

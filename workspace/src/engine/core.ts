@@ -79,7 +79,7 @@ import {
   summaryPageLayerOffsets,
   type SummaryScreenState,
 } from "./summaryScreen.ts";
-import { summaryMoveStepReadLoss } from "./summaryMoveSelectLag.ts";
+import { summaryMoveSelectOpenReadLoss, summaryMoveStepReadLoss } from "./summaryMoveSelectLag.ts";
 import { battleSummaryReadLost } from "./battlePartySummary.ts";
 import {
   renderSummaryBattleMovesPage,
@@ -3228,7 +3228,13 @@ function tickEngineState(state: EngineState, buttons: ReadonlySet<GbaButton>): E
     else if (newKeys.has("RIGHT")) summaryScreen = requestSummaryPageChange(summaryScreen, "right");
     else if (newKeys.has("A")) {
       // Task_HandleInput :1556-1560: A on the Info page closes the summary like B.
-      summaryScreen = summaryScreen.page === "info" ? requestSummaryScreenExit(summaryScreen) : requestSummaryMoveSelect(summaryScreen);
+      summaryScreen =
+        summaryScreen.page === "info"
+          ? requestSummaryScreenExit(summaryScreen)
+          : requestSummaryMoveSelect(
+              summaryScreen,
+              summaryMoveSelectOpenReadLoss(draftScreen.rentals[summaryScreen.selectedSlot]?.moves[0], summaryScreen.page),
+            );
     } else if (newKeys.has("B")) summaryScreen = requestSummaryScreenExit(summaryScreen);
     scheduleSummaryStepSounds(summaryBefore, summaryScreen, draftSummarySoundContext(draftScreen));
     if (summaryScreen.transition?.direction === "toDraft" && summaryScreen.returnTarget === "draft") {

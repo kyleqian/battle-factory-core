@@ -17,11 +17,10 @@ import {
   summaryMoveSelectReadLost,
   SUMMARY_INPUT_READY_TICKS,
   SUMMARY_PAGE_TRANSITION_TICKS,
-  type SummaryPage,
   type SummaryScreenState,
 } from "../src/engine/summaryScreen.ts";
 import { battleSummaryReadLost } from "../src/engine/battlePartySummary.ts";
-import { SUMMARY_MOVE_SELECT_OPEN_READ_LOSS, summaryMoveStepReadLoss } from "../src/engine/summaryMoveSelectLag.ts";
+import { SUMMARY_MOVE_SELECT_OPEN_READ_LOSS, summaryMoveSelectOpenReadLoss, summaryMoveStepReadLoss } from "../src/engine/summaryMoveSelectLag.ts";
 
 const FIRE_PUNCH = { description: "A fiery punch that may burn\nthe foe.", contest: { description: "x\ny" } };
 const ROCK_SLIDE = { description: "Large boulders are hurled.\nMay cause flinching.", contest: { description: "x\ny" } };
@@ -47,6 +46,14 @@ describe("rpa18: step read loss by description width", () => {
     const move = { description: ROCK_SLIDE.description, contest: FIRE_PUNCH };
     expect(summaryMoveStepReadLoss(move, "contestMoves")).toBe(1);
     expect(summaryMoveStepReadLoss(move, "battleMoves")).toBe(2);
+  });
+
+  it("the opening A: the Battle Moves page always loses 2 (18/18), the Contest page by its contest text (1 line 124 px: 1, 2 lines >= 237 px: 2)", () => {
+    const oneLine = { description: ROCK_SLIDE.description, contest: { description: "Makes the appeal\nvery gloomy." } };
+    expect(summaryMoveSelectOpenReadLoss(FIRE_PUNCH, "battleMoves")).toBe(2);
+    expect(summaryMoveSelectOpenReadLoss(oneLine, "battleMoves")).toBe(2);
+    expect(summaryMoveSelectOpenReadLoss({ ...ROCK_SLIDE, contest: { description: "A very long contest effect\nthat runs over two whole lines." } }, "contestMoves")).toBe(2);
+    expect(summaryMoveSelectOpenReadLoss({ ...FIRE_PUNCH, contest: { description: "Short." } }, "contestMoves")).toBe(1);
   });
 
   it("a step onto no move (CANCEL) loses none", () => {

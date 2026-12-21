@@ -34,7 +34,7 @@ import {
   type LiveBattleMemberView,
   type SummaryAilment,
 } from "./factoryRentalPresentation.ts";
-import { summaryMoveStepReadLoss } from "./summaryMoveSelectLag.ts";
+import { summaryMoveSelectOpenReadLoss, summaryMoveStepReadLoss } from "./summaryMoveSelectLag.ts";
 import { BGM_BATTLE, scheduleSummaryOpenCry, scheduleSummaryStepSounds, type SummarySoundContext } from "./screenSounds.ts";
 import {
   advanceSummaryScreen,
@@ -197,7 +197,7 @@ function stepSettledBattlePartySummary(
   if (newKeys.has("DOWN")) return requestSummaryMonChange(next, "down", BATTLE_PARTY_SUMMARY_MAX_SLOT);
   if (newKeys.has("LEFT")) return requestSummaryPageChange(next, "left");
   if (newKeys.has("RIGHT")) return requestSummaryPageChange(next, "right");
-  if (newKeys.has("A")) return next.page === "info" ? requestSummaryScreenExit(next) : requestSummaryMoveSelect(next);
+  if (newKeys.has("A")) return next.page === "info" ? requestSummaryScreenExit(next) : requestSummaryMoveSelect(next, summaryMoveSelectOpenReadLoss(mons[next.selectedSlot]?.moves[0], next.page));
   if (newKeys.has("B")) return requestSummaryScreenExit(next);
   return next;
 }

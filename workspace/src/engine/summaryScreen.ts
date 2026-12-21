@@ -465,7 +465,11 @@ export function requestSummaryMonChange(
 }
 
 /** Task_HandleInput's shared A branch on either Moves page. */
-export function requestSummaryMoveSelect(state: SummaryScreenState): SummaryScreenState {
+export function requestSummaryMoveSelect(
+  state: SummaryScreenState,
+  /** Lost ReadKeys after this opening A (summaryMoveSelectOpenReadLoss); omitted = the Battle Moves page's 2. */
+  readLoss: number = SUMMARY_MOVE_SELECT_OPEN_READ_LOSS,
+): SummaryScreenState {
   if (
     !state.isOpen ||
     state.inputLockTicks > 0 ||
@@ -488,7 +492,7 @@ export function requestSummaryMoveSelect(state: SummaryScreenState): SummaryScre
       selectorAnimationClock: 0,
       pendingPresentedMoveIndex: null,
       pendingPresentationTicks: 0,
-      readLossTicks: SUMMARY_MOVE_SELECT_OPEN_READ_LOSS,
+      readLossTicks: readLoss,
     },
   };
 }
