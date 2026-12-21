@@ -209,7 +209,23 @@ export function summaryMoveSelectorRow(select: SummaryMoveSelectState): number {
     : select.presentedMoveIndex;
 }
 export const SUMMARY_MOVE_SELECT_INSTALL_TICKS = 3;
+/** Renders of the close slide: 3 / 6 / 9 columns hidden, then the ordinary page at the fourth (the slide task ends at width 10). */
 export const SUMMARY_MOVE_SELECT_CLOSE_TICKS = 4;
+
+/**
+ * The select the Moves page draws: the open / accepting select, else the close slide still running beside input. A page or
+ * mon change that took the key mid-slide draws its own transition (the slide is not composed into those renders).
+ */
+export function summaryMoveSelectView(state: SummaryScreenState): SummaryMoveSelectState | null {
+  if (state.moveSelect) return state.moveSelect;
+  return state.pageTransition || state.monTransition ? null : state.moveCloseSlide ?? null;
+}
+
+function withoutCloseSlide(state: SummaryScreenState): SummaryScreenState {
+  if (state.moveCloseSlide === undefined) return state;
+  const { moveCloseSlide: _slide, ...rest } = state;
+  return rest;
+}
 
 /**
  * Task_ChangeSummaryMon returns Task_HandleInput on DOWN+21. The visible
@@ -292,8 +308,14 @@ export interface SummaryScreenState {
   pageTransition: SummaryPageTransition | null;
   /** Non-null while Task_ChangeSummaryMon owns input and replaces slot data. */
   monTransition: SummaryMonTransition | null;
-  /** Non-null while the Moves-page selector or its close slide owns presentation. */
+  /** Non-null while the Moves-page selector (or its accepting tick) owns input and presentation. */
   moveSelect: SummaryMoveSelectState | null;
+  /**
+   * rpa14b: CloseMoveSelectMode hands the task back to Task_HandleInput at once, so the close's panel slide
+   * (Task_SlidePowerAccWindow) only draws beside ordinary input. Holds the closing select from the tick after the
+   * accepting one until the slide's last render; absent otherwise. Never read by input.
+   */
+  moveCloseSlide?: SummaryMoveSelectState;
   /**
    * Ticks of gPaletteFade.active still to run after the entry fade-in is visibly done (SUMMARY_FADE_FINISH_TICKS);
    * Task_HandleInput ignores every key until it reaches 0.
@@ -366,7 +388,7 @@ export function requestSummaryScreenExit(state: SummaryScreenState): SummaryScre
   if (!state.isOpen || state.inputLockTicks > 0 || state.pageTransition || state.monTransition || state.moveSelect) return state;
   playSelectSe(); // pokemon_summary_screen.c:1559 / :1572
   return {
-    ...state,
+    ...withoutCloseSlide(state),
     transition: { direction: "toDraft", phase: "fadingOut", elapsed: 0 },
     isOpen: false,
     onInfoPage: false,
@@ -454,7 +476,7 @@ export function requestSummaryMoveSelect(state: SummaryScreenState): SummaryScre
   }
   playSelectSe(); // :1565 SwitchToMoveSelection
   return {
-    ...state,
+    ...withoutCloseSlide(state),
     moveSelect: {
       phase: "open",
       selectedMoveIndex: 0,
@@ -538,21 +560,23 @@ function advancedCancelSlide(select: SummaryMoveSelectState): { cancelSlide?: Su
 
 /** Advance entry/exit and page-scroll state machines by one tick. Call every engine tick. */
 export function advanceSummaryScreen(state: SummaryScreenState): SummaryScreenState {
+  const slide = state.moveCloseSlide;
+  const next = advanceSummaryScreenTask(state);
+  if (!slide) return next;
+  const elapsed = slide.elapsed + 1;
+  if (elapsed >= SUMMARY_MOVE_SELECT_CLOSE_TICKS) return withoutCloseSlide(next);
+  return { ...next, moveCloseSlide: { ...slide, elapsed, ...advancedCancelSlide(slide) } };
+}
+
+function advanceSummaryScreenTask(state: SummaryScreenState): SummaryScreenState {
   if (state.moveSelect) {
     const select = state.moveSelect;
     if (select.phase === "closing") {
-      const elapsed = select.elapsed + 1;
-      if (elapsed >= SUMMARY_MOVE_SELECT_CLOSE_TICKS) {
-        return {
-          ...state,
-          moveSelect: null,
-          openElapsed: state.openElapsed + 1,
-          monAnimClock: state.monAnimClock === null ? null : state.monAnimClock + 1,
-        };
-      }
+      // The accepting tick is the select's last: the task is Task_HandleInput from the next one, the slide runs on in moveCloseSlide.
       return {
         ...state,
-        moveSelect: { ...select, elapsed, ...advancedCancelSlide(select) },
+        moveSelect: null,
+        moveCloseSlide: { ...select, elapsed: select.elapsed + 1, ...advancedCancelSlide(select) },
         openElapsed: state.openElapsed + 1,
         monAnimClock: state.monAnimClock === null ? null : state.monAnimClock + 1,
       };

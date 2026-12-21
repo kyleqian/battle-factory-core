@@ -67,6 +67,7 @@ import {
 import {
   CLOSED_SUMMARY_SCREEN_STATE,
   advanceSummaryScreen,
+  summaryMoveSelectView,
   openSummaryScreen,
   requestSummaryMonChange,
   requestSummaryMoveSelect,
@@ -4634,12 +4635,13 @@ function renderWithoutFactoryTerminal(state: EngineState): Uint8Array {
   const summaryMonAnimClock = summary.monAnimClock ?? summary.openElapsed + 1;
   const animateSwitchedMon = summary.monAnimClock !== null;
   if (!t) {
-    if (summary.moveSelect) {
+    const moveSelectView = summaryMoveSelectView(summary);
+    if (moveSelectView) {
       return renderSummaryBattleMoveSelectPage(
         state.draftScreen.rentals,
         summary.selectedSlot,
         summaryMonAnimClock,
-        summary.moveSelect,
+        moveSelectView,
         animateSwitchedMon,
         summary.page as "battleMoves" | "contestMoves",
       );

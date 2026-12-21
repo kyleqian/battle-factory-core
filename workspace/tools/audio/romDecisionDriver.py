@@ -82,6 +82,7 @@ PARTY_TRACE = _PT == "1" or ":" in _PT
 # pty1: ROM_REPLAY_PARTY_TRACE=FROM:TO traces the visit's frames FROM..TO (default 1: the first 140 rows)
 PARTY_TRACE_FROM, PARTY_TRACE_TO = (int(_PT.split(":")[0]), int(_PT.split(":")[1])) if ":" in _PT else (0, 139)
 PARTY_WRONG_SCREEN_FRAMES = 30  # frames another screen than the plan's may take input before the visit is said to be off its plan
+PROBE_KEY = os.environ.get("ROM_REPLAY_OPEN_PROBE_KEY", "DOWN")  # rpa14b sweep: the key the open probe presses (default DOWN)
 MSEL_GAP = int(os.environ.get("ROM_REPLAY_MSEL_GAP", "0"))  # rpa14 sweep: the move select's presses go exactly this many frames after the previous press (no release guard)
 PARTY_NAV_CAP = 8  # cursor presses a "@N" step may take
 PARTY_FUNC_NAMES = ("Task_HandleSelectionMenuInput", "CB2_InitSummaryScreen", "CB2_UpdatePartyMenu", "Task_HandleInput_MoveSelect")
@@ -797,7 +798,7 @@ class RomDriver:
         probing = open_probe is not None and act["stage"] == "keys" and act["step"] == open_step + 1 and "openProbed" not in act
         if probing and self.frame - act["lastPress"] == open_probe:
             act["openProbed"] = self.frame - act["first"]
-            return self.press("DOWN")
+            return self.press(PROBE_KEY)
         if screen is None:
             return []
         act["tag"] = f"{screen}:{cursor}"

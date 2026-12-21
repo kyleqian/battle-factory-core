@@ -493,7 +493,7 @@ describe("summaryScreen: LOCK_MOVES Battle Moves selector", () => {
     expect(oamReady.selectedSlot).toBe(4);
   });
 
-  it("A/B close instead of installing reorder state, gate in-flight input, and restore Battle Moves at +4", () => {
+  it("A/B close instead of installing reorder state; only the accepting tick holds input, the slide ends at +4", () => {
     const ready = run(requestSummaryMoveSelect(battleMoves(5)), 8);
     const closing = requestSummaryMoveSelectClose(ready);
     expect(closing).toMatchObject({
@@ -507,8 +507,13 @@ describe("summaryScreen: LOCK_MOVES Battle Moves selector", () => {
     expect(requestSummaryMonChange(closing, "up")).toBe(closing);
     expect(requestSummaryScreenExit(closing)).toBe(closing);
 
+    // rpa14b: CloseMoveSelectMode returns the task to Task_HandleInput at once; the slide task runs on beside it.
+    const handed = advanceSummaryScreen(closing);
+    expect(handed.moveSelect).toBeNull();
+    expect(handed.moveCloseSlide).toMatchObject({ phase: "closing", elapsed: 1 });
     const lastSlide = run(closing, SUMMARY_MOVE_SELECT_CLOSE_TICKS - 1);
-    expect(lastSlide.moveSelect).toMatchObject({ phase: "closing", elapsed: 3 });
+    expect(lastSlide.moveSelect).toBeNull();
+    expect(lastSlide.moveCloseSlide).toMatchObject({ phase: "closing", elapsed: 3 });
     const restored = advanceSummaryScreen(lastSlide);
     expect(restored).toMatchObject({
       selectedSlot: 5,
@@ -517,6 +522,7 @@ describe("summaryScreen: LOCK_MOVES Battle Moves selector", () => {
       isOpen: true,
       moveSelect: null,
     });
+    expect(restored.moveCloseSlide).toBeUndefined();
     expect(requestSummaryPageChange(restored, "left").pageTransition).toMatchObject({
       fromPage: "battleMoves",
       toPage: "skills",
@@ -605,6 +611,7 @@ describe("summaryScreen: shared LOCK_MOVES Contest Moves selector", () => {
       isOpen: true,
       moveSelect: null,
     });
+    expect(restored.moveCloseSlide).toBeUndefined();
     expect(requestSummaryPageChange(restored, "left").pageTransition).toMatchObject({
       fromPage: "contestMoves",
       toPage: "battleMoves",

@@ -10,7 +10,7 @@
 // coefficient (the real menu's OBJ layer trails one blend step).
 import { blendComponentToBlack, bgFadeY, objFadeY, ENTRY_BLACK_HOLD_TICKS, ENTRY_FADE_OUT, EXIT_FADE_OUT, FADE_IN } from "./paletteFade.ts";
 import { fillFramebuffer } from "./framebuffer.ts";
-import { SUMMARY_PARTY_RETURN_BLACK_HOLD_TICKS, summaryPageLayerOffsets, type SummaryScreenState } from "./summaryScreen.ts";
+import { SUMMARY_PARTY_RETURN_BLACK_HOLD_TICKS, summaryMoveSelectView, summaryPageLayerOffsets, type SummaryScreenState } from "./summaryScreen.ts";
 import {
   renderSummaryBattleMovesPage,
   renderSummaryBattleMoveSelectPage,
@@ -57,12 +57,13 @@ export function renderBattlePartySummary(
   };
   const t = summary.transition;
   if (!t) {
-    if (summary.moveSelect) {
+    const moveSelectView = summaryMoveSelectView(summary);
+    if (moveSelectView) {
       fb.set(renderSummaryBattleMoveSelectPage(
         rentals,
         slot,
         monAnimClock,
-        summary.moveSelect,
+        moveSelectView,
         animateSwitchedMon,
         summary.page as "battleMoves" | "contestMoves",
       ));
