@@ -1,5 +1,5 @@
 // pty1e (docs/parity-mac/round-replay.md rpa11, "pty1e"): three party-visit input gates open one frame off the engine's constant on some ROM seeds (the list's open 66 against 67, the summary's second
-// RIGHT 11 against 10, the B out of the summary 68 against 69; press-phase sweeps). The class "rom-cpu-phase-party-gate" accepts exactly those rows (pty1d's lag rows beside them) and counts for
+// RIGHT 11 against 10, the B out of the summary 68 against 69, the list's B back to the action menu 77 against 78; press-phase sweeps). The class "rom-cpu-phase-party-gate" accepts exactly those rows (pty1d's lag rows beside them) and counts for
 // matchExceptKnown, never match. Tier 1, no ROM; the rows are the stored seeds 2179965, 2179605 and 2179609 (Scene ON).
 import { describe, expect, it } from "vitest";
 import { PARTY_GATE_PHASE_CLASS, PARTY_WINDOW_LAG_CLASS, battleActionCompare, partyGatePhaseRows, type ActionPress, type ActionRecord } from "../tools/integration/actionReplay.ts";
@@ -19,6 +19,9 @@ const PAGE_ROM: Row[] = [["menu", "DOWN", 0, 0, 2, "action:2"], ["menu", "A", 2,
 // 2179609 (Scene ON): the open 66 against 67 and the exit 68 against 69
 const OPEN_EXIT_ROM: Row[] = [["menu", "DOWN", 0, 0, 2, "action:2"], ["menu", "A", 2, 2, 66, "party:0"], ["party", "DOWN", 0, 68, 2, "party:1"], ["party", "A", 1, 70, 3, "sub:0"], ["sub", "DOWN", 0, 73, 2, "sub:1"], ["sub", "A", 1, 75, 63, "summary:1"],
   ["summary", "RIGHT", 1, 138, 10, "summary:9"], ["summary", "RIGHT", 9, 148, 10, "summary:17"], ["summary", "DOWN", 17, 158, 24, "summary:18"], ["summary", "B", 18, 182, 68, "sub:0"], ["sub", "B", 0, 250, 3, "party:2"], ["party", "B", 2, 253, 78, "action:2"]];
+// 2179988 (Scene OFF) with its own 23-against-24 row (not classed) equal: the exit 68 against 69 and the return 77 against 78
+const EXIT_RETURN_ROM: Row[] = [["menu", "DOWN", 0, 0, 2, "action:2"], ["menu", "A", 2, 2, 67, "party:0"], ["party", "DOWN", 0, 69, 2, "party:1"], ["party", "A", 1, 71, 3, "sub:0"], ["sub", "DOWN", 0, 74, 2, "sub:1"], ["sub", "A", 1, 76, 63, "summary:1"],
+  ["summary", "RIGHT", 1, 139, 10, "summary:9"], ["summary", "RIGHT", 9, 149, 10, "summary:17"], ["summary", "DOWN", 17, 159, 24, "summary:18"], ["summary", "B", 18, 183, 68, "sub:0"], ["sub", "B", 0, 251, 3, "party:2"], ["party", "B", 2, 254, 77, "action:2"]];
 const B_ENGINE: Row[] = [["menu", "DOWN", 0, 0, 2, "action:2"], ["menu", "A", 2, 2, 67, "party:0"], ["party", "B", 0, 69, 78, "action:2"]];
 const B_ROM: Row[] = [["menu", "DOWN", 0, 0, 2, "action:2"], ["menu", "A", 2, 2, 66, "party:0"], ["party", "B", 0, 68, 78, "action:2"]];
 
@@ -46,6 +49,17 @@ describe("pty1e party gate phase class", () => {
   it("a clean run carries no class", () => {
     expect(partyGatePhaseRows(sum(SUM_ENGINE), sum(SUM_ENGINE))).toBe(false);
     expect(compare(sum(SUM_ENGINE), sum(SUM_ENGINE)).known).toBeUndefined();
+  });
+  it("accepts the return 77 against 78 beside the exit and alone, and rejects a 76 against 78, a 78 against 79 and a 77 on another row", () => {
+    expect(partyGatePhaseRows(sum(EXIT_RETURN_ROM), sum(SUM_ENGINE))).toBe(true);
+    expect(compare(sum(EXIT_RETURN_ROM), sum(SUM_ENGINE))).toMatchObject({ matchExceptKnown: true, known: PARTY_GATE_PHASE_CLASS });
+    const returnOnly = mutate(SUM_ENGINE, 11, (c) => { c[4] = 77; });
+    expect(partyGatePhaseRows(sum(returnOnly), sum(SUM_ENGINE))).toBe(true);
+    expect(partyGatePhaseRows(sum(mutate(SUM_ENGINE, 11, (c) => { c[4] = 76; })), sum(SUM_ENGINE))).toBe(false);
+    expect(partyGatePhaseRows(sum(mutate(SUM_ENGINE, 11, (c) => { c[4] = 79; })), sum(SUM_ENGINE))).toBe(false);
+    expect(partyGatePhaseRows(sum(shiftFrom(mutate(SUM_ENGINE, 5, (c) => { c[4] = 62; }), 6, -1)), sum(SUM_ENGINE))).toBe(false);
+    const b77 = mutate(B_ENGINE, 2, (c) => { c[4] = 77; });
+    expect(partyGatePhaseRows(rec("party-b", b77), rec("party-b", B_ENGINE))).toBe(true);
   });
   it("rejects a +2 (the exit 67 against 69, the second RIGHT 12 against 10, the open 65 against 67)", () => {
     expect(partyGatePhaseRows(sum(shiftFrom(mutate(EXIT_ROM, 9, (c) => { c[4] = 67; }), 10, -1)), sum(SUM_ENGINE))).toBe(false);

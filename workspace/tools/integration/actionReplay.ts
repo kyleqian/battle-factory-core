@@ -195,15 +195,16 @@ export function partyWindowLagRows(rom: ActionRecord | undefined, engine: Action
   return shift > 0;
 }
 
-/** pty1e: a second ROM CPU-phase family in the party visits, three one-frame input gates that open on the ROM one frame off the engine's constant on some seeds (press-phase sweeps, docs/parity-mac/round-replay.md
+/** pty1e: a second ROM CPU-phase family in the party visits, four one-frame input gates that open on the ROM one frame off the engine's constant on some seeds (press-phase sweeps, docs/parity-mac/round-replay.md
  * "pty1e"): the list's open after the A on POKEMON (ROM 66 against 67: a key at 65 is ignored and 66 taken on the ROM, the engine takes 67), the second RIGHT on the summary (ROM 11 against 10) and the B out of
- * the summary (ROM 68 against 69). Class `rom-cpu-phase-party-gate` accepts exactly those three row shapes (each at most once), with pty1d's lag rows allowed beside them, every later row's frame shifted by the
+ * the summary (ROM 68 against 69) and the B on the list back to the action menu (ROM 77 against 78; ROM_REPLAY_ACTION_PROBE: a key at 76 is ignored, 77 taken). Class `rom-cpu-phase-party-gate` accepts exactly those four row shapes (each at most once), with pty1d's lag rows allowed beside them, every later row's frame shifted by the
  * lags and the gate deltas before it and nothing else; at least one gate row (else pty1d's class or a plain match). */
 export const PARTY_GATE_PHASE_CLASS = "rom-cpu-phase-party-gate";
 const PARTY_GATE_PHASE_ROWS: readonly { name: string; applies: (p: ActionPress) => boolean; rom: number; engine: number }[] = [
   { name: "open", applies: (p) => p.stage === "menu" && p.key === "A" && p.after?.startsWith("party:") === true, rom: 66, engine: 67 },
   { name: "summary-page", applies: (p) => p.stage === "summary" && p.key === "RIGHT" && p.cursorBefore === 9 && p.after === "summary:17", rom: 11, engine: 10 },
   { name: "summary-exit", applies: (p) => p.stage === "summary" && p.key === "B" && p.after?.startsWith("sub:") === true, rom: 68, engine: 69 },
+  { name: "party-return", applies: (p) => p.stage === "party" && p.key === "B" && p.after?.startsWith("action:") === true, rom: 77, engine: 78 },
 ];
 export function partyGatePhaseRows(rom: ActionRecord | undefined, engine: ActionRecord | undefined): boolean {
   if (rom === undefined || engine === undefined || rom.action !== engine.action || !(PARTY_ACTIONS as readonly string[]).includes(rom.action) || rom.presses.length !== engine.presses.length) return false;
