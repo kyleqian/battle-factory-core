@@ -12897,17 +12897,17 @@ export function lockedHandoffAfterWishButFullHpDelta(previous: BattleResolutionS
 }
 /**
  * dig3 (ROM labs dig3-leech-{on,off}, T2M s4963 d21): the player's Dig strike turn (no menu, the digger underground) right after the foe's Leech Seed drain (`BattleScript_LeechSeedTurnPrintAndUpdateHp`) starts 4 rows
- * (Scene ON) / 3 rows (Scene OFF) sooner than the fixed handoff. The Leftovers analogue (2 / 1 rows, lab dig3-lefty) is lab-exact but regressed T2J ON by +255 mass (the carried s4456 window), so it is not applied.
+ * (Scene ON) / 3 rows (Scene OFF) sooner than the fixed handoff. rpa15 found the 3 / 2 rows of that are the drain print's own turn end (`leechSeedPrintTurnEndTrim`, `waitmessage; tryfaintmon x2; end2` against the hp-tick scripts
+ * the 8 was fitted on), applied to every turn ending on that print, so this rule keeps only the remainder: 0 rows Scene OFF (the rule is gone there) and 2 rows Scene ON. The Leftovers analogue (2 / 1 rows, lab dig3-lefty)
+ * is lab-exact but regressed T2J ON by +255 mass (the carried s4456 window), so it is not applied.
  */
-const DIG_STRIKE_AFTER_LEECH_SEED_TRIM_ROWS = 4;
-const DIG_STRIKE_AFTER_LEECH_SEED_TRIM_ROWS_SCENE_OFF = 3;
+const DIG_STRIKE_AFTER_LEECH_SEED_TRIM_ROWS = 2;
 export function lockedHandoffDigStrikeAfterTailDelta(previous: BattleResolutionSegment | undefined, hitMarker: number, playerUnderground: boolean): number {
   if (!playerUnderground || previous === undefined) return 0;
+  if ((hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0) return 0;
   let lastLabel: string | undefined;
   for (const event of previous.events) lastLabel = event.provenance?.sourceLabel ?? lastLabel;
-  const sceneOff = (hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0;
-  if (lastLabel === LEECH_SEED_TURN_PRINT_SCRIPT) return -(sceneOff ? DIG_STRIKE_AFTER_LEECH_SEED_TRIM_ROWS_SCENE_OFF : DIG_STRIKE_AFTER_LEECH_SEED_TRIM_ROWS);
-  return 0;
+  return lastLabel === LEECH_SEED_TURN_PRINT_SCRIPT ? -DIG_STRIKE_AFTER_LEECH_SEED_TRIM_ROWS : 0;
 }
 /**
  * rls1 (ROM labs sth1-chg-{growl,psychic}-on, rls1-chg-p{1g3,2g2,3g1}-on, sth1-psb-{growl,psychic}-on; T2G s7808 d11): the player's locked two-turn release (Solar Beam / Dig strike / Fly / Bounce: no action menu) runs the foe's
