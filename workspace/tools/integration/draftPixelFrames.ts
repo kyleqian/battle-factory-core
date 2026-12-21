@@ -1,6 +1,7 @@
 // rpa8b: the engine's rental screen rendered at each advance of a ROM drive's press schedule (draftActionFrames.ts), as raw RGB888 files (NNNN.rgb, advance since the start), for
 // tools/integration/draftPixelCompare.py against the ROM's framebuffers (romRoundDriver.py with RPA8B_FRAME_DIR set).
 // Usage: draftPixelFrames.ts DRIVE.json OUTDIR
+import "../../src/engine/monPicPixelsInstall.ts";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { render } from "../../src/engine/core.ts";
 import { measureEngineDraftAction } from "./draftActionFrames.ts";
