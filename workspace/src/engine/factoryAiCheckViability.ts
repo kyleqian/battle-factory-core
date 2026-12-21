@@ -7889,9 +7889,11 @@ function runCvSuperpower(input: Readonly<{
  * FALL-THROUGH -1). `MagicCoat2` is guarded by `is_first_turn_for AI_USER`
  * (`Cmd_is_first_turn_for`, `battle_ai_script_commands.c:1017-1026`), which
  * WRITES funcResult = the attacker's isFirstTurn (0-2, every value a valid
- * `AI_WEATHER_*` id): a nonzero value (not first turn) jumps to `MagicCoat4`
- * directly; a zero (first turn) reaches the <150 roll (JUMP to End at zero,
- * FALL-THROUGH +1). `MagicCoat4` runs the <30 roll (JUMP to End at zero,
+ * `AI_WEATHER_*` id): `if_equal FALSE` jumps to `MagicCoat4` only when
+ * isFirstTurn is ZERO (not the user's first turn; `isFirstTurn` is set to 2 at
+ * switch-in and decremented in `TurnValuesCleanUp`, `battle_main.c:4875`); a
+ * nonzero value (first turn) falls through to the <150 roll (JUMP to End at
+ * zero, FALL-THROUGH +1). `MagicCoat4` runs the <30 roll (JUMP to End at zero,
  * FALL-THROUGH -1).
  */
 function runCvMagicCoat(input: Readonly<{
@@ -7920,7 +7922,7 @@ function runCvMagicCoat(input: Readonly<{
   // is_first_turn_for AI_USER always overwrites funcResult with the
   // attacker's isFirstTurn (0-2, all valid AI_WEATHER_* ids).
   const funcResultAfter = input.attackerIsFirstTurn as AiWeatherValue;
-  if (input.attackerIsFirstTurn !== 0) {
+  if (input.attackerIsFirstTurn === 0) {
     const roll = nextDraw(rng, ordinal, `${input.reasonPrefix}-magic-coat-roll-3`);
     rng = roll.after;
     ordinal += 1;
