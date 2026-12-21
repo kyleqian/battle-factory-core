@@ -258,7 +258,36 @@ export function aiPassBlockedFirstKey(turn: number | null, rom: readonly ActionP
   }
   return true;
 }
-export function battleActionCompare(entries: readonly BattleActionEntry[], rom: readonly ActionRecord[], engine: readonly ActionRecord[], romOutcome: number | null): Record<string, unknown> {
+/** rpa12c: the text actions' (text-hold-a / text-stray) two named leftovers after rpa12b, as one class that only feeds matchExceptKnown (`match` stays exact).
+ * (1) `menuReady` (and so the last row's `toNextInput`): the ROM's next action menu comes up B frames after the engine's, B = the AI scoring pass's input block (aic1, `rom-ai-pass-input-block`;
+ * the drive does not record the measured B, so B is bounded: 0..AI_PASS_BLOCK_MAX, and above 0 only when the battle's challengeNum runs the AI script, aic1: B = 0 on every challengeNum < 2 turn;
+ * an unknown challengeNum (null) allows 0 only).
+ * (2) `draws` of every row: the ROM spreads a turn's draws over its frames, the engine takes them at commit and the two row windows start and end at different points (rpa12b), and the drive
+ * records only the counts, not the rng state at the window's end, so the state compare is not possible: the text rows' `draws` are left out of this class's compare (and nothing else is).
+ * Everything else must be equal: action, end, pages, stalls, press count, and each row's stage, key, cursor, frame, `after`; `toNextInput` equal on every row but the last, whose ROM value is the engine's + B.
+ * Returns the block B, or null when the rows are not this class. Does not by itself say whether the rows are a plain match: that is `match`. */
+export const AI_PASS_BLOCK_MAX = 16;
+export const AI_PASS_MIN_CHALLENGE = 2;
+export const TEXT_DRAWS_WINDOW_NOTE = "text-row-draws-window";
+export function textActionKnownRows(challengeNum: number | null, rom: ActionRecord | undefined, engine: ActionRecord | undefined): { block: number } | null {
+  if (rom === undefined || engine === undefined || rom.action !== engine.action || !isTextAction(rom.action) || rom.end !== "return" || engine.end !== "return") return null;
+  if (rom.presses.length === 0 || rom.presses.length !== engine.presses.length) return null;
+  if (JSON.stringify([rom.pages ?? null, rom.stalls ?? null]) !== JSON.stringify([engine.pages ?? null, engine.stalls ?? null])) return null;
+  if (typeof rom.menuReady !== "number" || typeof engine.menuReady !== "number") return null;
+  const block = rom.menuReady - engine.menuReady;
+  if (!Number.isInteger(block) || block < 0 || block > AI_PASS_BLOCK_MAX) return null;
+  if (block > 0 && (challengeNum === null || challengeNum < AI_PASS_MIN_CHALLENGE)) return null;
+  const last = rom.presses.length - 1;
+  for (let i = 0; i <= last; i += 1) {
+    const r = rom.presses[i] as ActionPress;
+    const e = engine.presses[i] as ActionPress;
+    const lag = i === last ? block : 0;
+    if (r.toNextInput === null || e.toNextInput === null || r.toNextInput !== e.toNextInput + lag) return null;
+    if (JSON.stringify(actionSig({ ...r, draws: null, toNextInput: e.toNextInput })) !== JSON.stringify(actionSig({ ...e, draws: null }))) return null;
+  }
+  return { block };
+}
+export function battleActionCompare(entries: readonly BattleActionEntry[], rom: readonly ActionRecord[], engine: readonly ActionRecord[], romOutcome: number | null, challengeNum: number | null = null): Record<string, unknown> {
   const actions = entries.map((entry) => {
     const r = rom.find((a) => a.turn === entry.turn);
     const e = engine.find((a) => a.turn === entry.turn);
@@ -277,7 +306,8 @@ export function battleActionCompare(entries: readonly BattleActionEntry[], rom: 
     const knownPartyGate = diffRows.length > 0 && !knownPartyWindow && partyGatePhaseRows(r, e);
     const aiPassBlock = isMenuAction(entry.action) && r !== undefined && e !== undefined && endOk && sideMatch && diffRows.length > 0 && aiPassBlockedFirstKey(entry.turn, r.presses, e.presses);
     const plain = endOk && sideMatch && (diffRows.length === 0 || knownLag);
-    return { turn: entry.turn, action: entry.action, applied: true, match: plain, ...(knownLag ? { known: MOVE_OPEN_LAG_CLASS } : knownPartyWindow ? { known: PARTY_WINDOW_LAG_CLASS } : knownPartyGate ? { known: PARTY_GATE_PHASE_CLASS } : {}), ...(aiPassBlock ? { knownDifference: AI_PASS_BLOCK_CLASS } : {}), matchExceptKnown: plain || aiPassBlock || (endOk && sideMatch && (knownPartyWindow || knownPartyGate)), ...(r?.pages === undefined && e?.pages === undefined ? {} : { pages: { rom: r?.pages ?? null, engine: e?.pages ?? null, menuReady: { rom: r?.menuReady ?? null, engine: e?.menuReady ?? null }, stalls: { rom: r?.stalls ?? null, engine: e?.stalls ?? null }, match: sideMatch } }), romEnd: r?.end ?? null, engineEnd: e?.end ?? null, ...(r?.end === "forfeit" ? { romOutcome } : {}),
+    const textKnown = isTextAction(entry.action) && !plain ? textActionKnownRows(challengeNum, r, e) : null;
+    return { turn: entry.turn, action: entry.action, applied: true, match: plain, ...(knownLag ? { known: MOVE_OPEN_LAG_CLASS } : knownPartyWindow ? { known: PARTY_WINDOW_LAG_CLASS } : knownPartyGate ? { known: PARTY_GATE_PHASE_CLASS } : {}), ...(aiPassBlock ? { knownDifference: AI_PASS_BLOCK_CLASS } : textKnown !== null ? { knownDifference: textKnown.block > 0 ? AI_PASS_BLOCK_CLASS : TEXT_DRAWS_WINDOW_NOTE, knownText: { aiPassBlock: textKnown.block, draws: "window" } } : {}), matchExceptKnown: plain || aiPassBlock || textKnown !== null || (endOk && sideMatch && (knownPartyWindow || knownPartyGate)), ...(r?.pages === undefined && e?.pages === undefined ? {} : { pages: { rom: r?.pages ?? null, engine: e?.pages ?? null, menuReady: { rom: r?.menuReady ?? null, engine: e?.menuReady ?? null }, stalls: { rom: r?.stalls ?? null, engine: e?.stalls ?? null }, match: sideMatch } }), romEnd: r?.end ?? null, engineEnd: e?.end ?? null, ...(r?.end === "forfeit" ? { romOutcome } : {}),
       firstDiff: diffRows[0]?.i ?? null, rows };
   });
   return { match: actions.every((a) => a.match === true), matchExceptKnown: actions.every((a) => a.matchExceptKnown === true), applied: actions.filter((a) => a.applied).length, actions };

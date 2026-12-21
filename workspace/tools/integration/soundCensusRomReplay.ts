@@ -29,7 +29,7 @@ import { draftMenuCompare, parseDraftMenu, type DraftActionOption, type EngineDr
 import { draftSummaryCompare, parseDraftSummary, parseDraftSummary2, parseDraftSummaryKeys, romHoldFrames, romKeyPresses, type EngineDraftSummaryFrames } from "./draftSummaryReplay.ts";
 import { engineScreens, screenOptionBattle, screenOptionStage, screensCompare, type EngineScreenFrames } from "./swapScreenReplay.ts";
 import { censusDeal, censusRentals } from "./censusRound.ts";
-import { AI_PASS_BLOCK_CLASS, battleActionCompare, battleActionsOf, goonVariantCompare, goonVariantFor, isTextAction, parseBattleActions, parseGoonVariants, type ActionRecord, type TextAction } from "./actionReplay.ts";
+import { battleActionCompare, battleActionsOf, goonVariantCompare, goonVariantFor, isTextAction, parseBattleActions, parseGoonVariants, type ActionRecord, type TextAction } from "./actionReplay.ts";
 import { playBattleAction, playTextTurn } from "./battleActionEngine.ts";
 import { engineGoonVariant } from "./goonVariantEngine.ts";
 import { engineMoveSwitchFacts, moveSwitchCompare, moveSwitchFor, moveSwitchPersistence, parseMoveSwitch, slotAfterSwap, targetPresses, type EngineMoveSwitch } from "./moveSwitchReplay.ts";
@@ -1514,7 +1514,7 @@ async function roundCompareMode(outPath: string | undefined = arg("out"), engine
     })();
     // rpa9 (opt-in, only when the option named this battle): the BAG / RUN visits, the ROM driver's rows against the engine's own presses.
     const baEntries = battleActionsOf(battleActionEntries, n);
-    const battleActionRow = baEntries.length === 0 ? null : battleActionCompare(baEntries, drive.battles?.[n]?.drive?.actions ?? [], b?.actions ?? [], d?.outcome ?? null);
+    const battleActionRow = baEntries.length === 0 ? null : battleActionCompare(baEntries, drive.battles?.[n]?.drive?.actions ?? [], b?.actions ?? [], d?.outcome ?? null, typeof engine.challengeNum === "number" ? engine.challengeNum : null);
     const dsRom = draftSummaryOf(n);
     const draftSummaryRow = dsRom === null ? null : draftSummaryCompare(draftSummary!, dsRom, typeof draftFrames.get(n) === "object" ? draftFrames.get(n) as EngineDraftSummaryFrames : null);
     if (draftSummaryRow !== null && typeof draftFrames.get(n) === "string") (draftSummaryRow as any).engineError = draftFrames.get(n);
@@ -1542,7 +1542,7 @@ async function roundCompareMode(outPath: string | undefined = arg("out"), engine
       ...(draftSummaryRow?.knownDifference ? { knownDraftSummary: draftSummaryRow.knownDifference } : {}),
       ...(draftSummary2Row?.knownDifference ? { knownDraftSummary2: draftSummary2Row.knownDifference } : {}),
       ...(screens?.knownDifference ? { knownScreens: screens.knownDifference } : {}),
-      ...((battleActionRow?.actions as { knownDifference?: string }[] | undefined)?.some((x) => x.knownDifference !== undefined) ? { knownBattleAction: AI_PASS_BLOCK_CLASS } : {}),
+      ...((battleActionRow?.actions as { knownDifference?: string }[] | undefined)?.some((x) => x.knownDifference !== undefined) ? { knownBattleAction: (battleActionRow?.actions as { knownDifference?: string }[]).find((x) => x.knownDifference !== undefined)!.knownDifference } : {}),
       match: turnsMatch && screensMatch && (b.start?.diffs?.length ?? 0) === 0 && (n === 0 || b.between?.selection?.matched === true),
       knownDifference: knownFirstTrainerOrder ? "first-trainer-order" : null,
       matchExceptKnown: turnsMatch && screensMatchExceptKnown && (b.start?.diffs?.length ?? 0) === 0 && (n === 0 || b.between?.selection?.matched === true || knownFirstTrainerOrder),
