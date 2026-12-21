@@ -792,6 +792,22 @@ Not covered: a Scene on text turn (the engine's turn never returns the action me
 
 No "For the day job" line for the two text actions or `move-b` (not green). **For the day job: `REPLAY_BATTLE_ACTION=0:0:menu-wander`, `0:0:menu-b-start`** (turn 0, any seed, either scene; MATCH 10/10 in each): `matchExceptKnown` true and the battle's `battleAction.actions[0].match` true; from turn 2 on read a lost first key (`after` unchanged on the ROM) as the AI pass above, not as a menu bug.
 
+**txp1 / txp2 (2026-12-21): the engine's "extra page" at 443 on seed 2179994 was the ROM tool missing an empty-string print; fixed in `romDecisionDriver.py` `text_step` (tools only, no `src/` change; evidence `.integration/evidence/txp1/`, `txp2/`).**
+
+- **txp1 (audit).** The ROM prints `STRINGID_EMPTYSTRING3` (Earthquake / Magnitude after the effectiveness message, every multi-hit hit, Triple Kick, the charge turn of two-turn moves, Focus Punch's pre-pass) and blanks the message box. An empty string starts and finishes between two frame samples, so the printer is never `active` at a sample; the only trace is `currentChar` going back to the buffer start (f5t rel 442). The old stamp required `active` for the pointer clause too, so it never counted that reset. Neither side was wrong.
+- **txp2 (rule).** `started = (active and not wasActive) or (prev is not None and ptr < prev)`: a pointer reset counts whether or not the printer is active; an unchanged pointer does not, and a rising pointer (the turn-end prompt) does not. Python test `test_an_inactive_pointer_reset_is_a_page_and_an_unchanged_pointer_is_not` (fails without the rule). The existing page test's fixture left the pointer at 0 after the text ended, which the new rule reads as a reset; it now keeps the end-of-text pointer, as the ROM does. rpa12c's last-page drop (within `TEXT_MENU_PROMPT_WINDOW` = 24 frames of `menuReady`) is unchanged and still pinned by its test; on the fresh round below the last start is 6 frames before `menuReady` (dropped, right) and on f5t 128 (kept).
+- **Two empty prints in a row** leave the pointer unchanged, so the rule cannot separate them. Not built: the f5t trace columns give no clean second edge (the controller func `CompleteOnInactiveTextPrinter` is also live for every ordinary page's wait, 52 samples on f5t; `dma` is 2 on the empty print against 3 at an ordinary start, a single sample) and no stored or fresh trace has two empty prints back to back. A multi-hit turn (one empty box per hit) is the case to trace next.
+- **Re-score (offline, `tools/integration/rpa12cRescore.ts`).** Only a stored drive with a per-frame trace can be re-stamped; f5t, r1t and t9 are the traces. f5t's pages re-derived from its trace under the new rule (`txp2/f5t-newstamp.cmp.json`; `f5t-stored.cmp.json` is the original):
+
+| record | before | after |
+| --- | --- | --- |
+| 2179994 turn 1 `text-hold-a` (f5t) | DIFFERS (ROM 5 pages, engine 6) | `matchExceptKnown`, `text-row-draws-window` (B = 0, challengeNum 2), pages equal, `menuReady` 585 / 585 |
+| r1t, t9 (txp1 replay) | pages [14, 156, 258] / [11, 182, 243] | no new edge on t9; r1t's 4th start (311, 104 frames before `menuReady`) is the rpa12c page-drop case, already fixed in the driver |
+| the other 14 stored rpa12 / rpa12b / rpa12c records | unchanged | unchanged: no trace to re-stamp (none has an empty-string turn per txp1, except 2179992 turn 0, no ROM record) |
+
+- **Fresh rounds (Scene off, `ROM_REPLAY_TEXT_TRACE=1`).** (1) seed 2179990 `0:8:text-hold-a` (an Earthquake turn, "It's super effective!" then the empty box; note the action index is the decision index): ROM pages = engine = [10, 293, 380, 398, 529, 697], stalls equal [131, 252, 519, 650], `menuReady` 799 / 797 at challengeNum 3: `matchExceptKnown` (`rom-ai-pass-input-block`, B = 2). The old rule would have stamped 5 pages (no 380). (2) seed 2179992 `0:0:text-hold-a`: DIFFERS for the old reason (the engine's turn is `stuck`, 9 stalls, no menu; ROM `return` but the compare has no ROM page list). Its ROM trace under the new rule adds the empty-box start (561, engine 560 + 1), so the rule is consistent there too. Not a usable round.
+- **Still open.** Multi-hit / Triple Kick / charge-turn traces (consecutive empty prints); 2179993 and 2179995's `menuReady` offsets (not text pages); 2179992's stuck engine turn.
+
 ## What the engine takes from the ROM, and why
 
 The overworld's VBlank handler draws one `Random()` every frame (`main.c`, VBlankIntr; it skips only during link, recorded and Frontier
