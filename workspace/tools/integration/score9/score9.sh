@@ -8,7 +8,7 @@
 #   score9.sh is not the diff tool: tools/integration/score9/segdiff.py RUN_A RUN_B [--corpora t2,t2d,...] [--scene on|off|both] [--top N] [--min-delta K] [--json] diffs two FINISHED runs (a run dir or a NAME as --base) per (corpus, scene):
 #     the cell's mass A -> B (delta = B - A, + = B worse) and the top-N windows (seed, segment menuK / resK, mass A -> B, delta, the first differing ROM row) ranked by |delta|; a cell missing / not done in one run is a message. Reads OUT/cells and OUT/<scene>/<corpus>-<scene>/<seed>-<scene>.{engine,drive,snd}.json only (no scoring, no ROM).
 # --base NAME = .integration/evidence/score9/NAME/totals.json (this tree first, then the main checkout's); without a base flag, --wait reuses the base the run was started with.
-# SNAPSHOT (sc9t): at start the scored code is frozen into OUT/snapshot/ (git archive of src/ tools/audio tools/integration minus fixtures/ + package.json tsconfig.json, ~70 MB; node_modules and reference/ are symlinked, corpora are
+# SNAPSHOT (sc9t): at start the scored code is frozen into OUT/snapshot/ (git archive of src/ tools/audio tools/integration tools/soak minus fixtures/ + package.json tsconfig.json, ~70 MB; node_modules and reference/ are symlinked, corpora are
 #   never copied) and every cell runs there, so editing src/ or committing while the run goes cannot leak in. --tree REF picks the code: a commit-ish, a worktree PATH (its HEAD commit, via git -C PATH rev-parse HEAD; uncommitted edits there are not scored), or WORKTREE (the default: HEAD plus the uncommitted / untracked changes of those
 #   paths, taken through a temporary index; the real index and HEAD are untouched). --live restores the old behaviour (score the live tree in place). The snapshot dir is deleted when the run finishes; OUT/snapshot.json (the manifest:
 #   ref, mode, commit, id = hash of the snapshotted subtree ids, diffSha256 of the uncommitted part) stays, is copied into totals.json ("snapshot"), and "tree=" in OUT/args. Re-running a NAME whose finished cells were scored on a different
@@ -47,7 +47,7 @@ if [ -z "$M" ]; then M=$(git rev-parse --path-format=absolute --git-common-dir 2
 [ -d "$M/t2n" ] || M=/srv/pokebench/pokeemerald-factory-core/workspace/.integration/evidence
 expect() { local e=${EXP[$1]}; case $e in seeds) grep -c . "$M/${DIR[$1]}/$2.seeds" 2>/dev/null || echo 28 ;; */*) [ "$2" = on ] && echo "${e%/*}" || echo "${e#*/}" ;; *) echo "$e" ;; esac; }
 out() { echo ".integration/evidence/score9/$1"; }
-SNAP_PATHS="src tools/audio tools/integration package.json tsconfig.json"
+SNAP_PATHS="src tools/audio tools/integration tools/soak package.json tsconfig.json"
 resolve_base() {  # NAME -> absolute totals.json of an earlier run (this tree's evidence first, then the main checkout's)
   local d; for d in "$W/.integration/evidence/score9/$1" "$M/score9/$1"; do [ -f "$d/totals.json" ] && { echo "$d/totals.json"; return 0; }; done
   echo "score9: --base $1: no totals.json in .integration/evidence/score9/$1 (this tree) or $M/score9/$1" >&2; return 2
