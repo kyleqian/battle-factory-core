@@ -5,6 +5,14 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-12-22 — CAX31 daily run (supervisor, Opus 5.5, 2026-12-21 13:30 -> 2026-12-22 05:30 UTC): IN PROGRESS
+
+- **State:** master, no push. **No DEFERRED items.** Run start on `4f920c2c9` clean; oracles fresh.
+- **Run start:** merged `carry/pcm1` (`f310dd7e8`) then `carry/ai249` (`4c7b7d59d`), both clean; their 5 test files 674 / 674; census 0..199 on `4c7b7d59d` vs `sv-20261220/census-final/*-d215b5ad84`: flat events, segmentation, commands, sound **identical 200 / 200 both scenes**. Round hunt 20261221 (day job): 1,531 rounds, 1,518 match, 13 DIFFER = triage 6 Struggle stall + 7 cap-artifact; no engine difference. Luck hunt: every design covered (0 run).
+- **btn2 (top-layer item, DONE; the site can deploy):** the button mode is per state, default NORMAL (`7f061643d`, `3685b6c7e`, `21b665a3e`, `f699a9f92`); `mountFactoryGame` always NORMAL; oracle comparisons ask for L = A; the frame catcher writes the save byte 0 for live (NORMAL) traces. Worker gates: importers 1,057 files 0 failed, test:gate 361 / 2,866, build + build:lib 0, btn1's six ROM windows unchanged; supervisor re-ran the 3 button test files (30) and `b1-movemenu-hold-down` 140 / 140.
+- **rpa13 (tools only):** 2179992's "stuck" text turn was a replay-tool gap (a faint into the forced-switch menu; both tools now stop there, `eddccb474`); 2179610's +3 was txp3's; open: 2179995 Leech Seed turn end (engine 124 vs ROM 121 frames), challengeNum 0 / 1 last-page-to-menu +1..+4 on 12 fresh rounds (measured, no mechanism).
+- **Running:** rpa14 (in-battle SUMMARY pages, forced-replacement SUMMARY / B, the party-summary 68 / 69 sweep).
+
 ## 2026-12-21 — CAX31 daily run (supervisor, Opus 5.5, 2026-12-20 13:30 -> 2026-12-21 05:30 UTC): wind-down: seven input-timing differences found by replaying new player actions, all ROM-proven and fixed (L = A button mode, BAG / forfeit returns, the battle party menu); 51 synthetic games checked against the ROM; two ROM-proven fixes carried for the next run (party-menu cursor memory, an AI scoring branch)
 
 - **State:** master clean, no push. **No DEFERRED items.** Final engine = src of `d215b5ad8` (later commits: tools, tests, docs). **ENGINE_BUILD `eb-4e891a50ee198c9e`** (tell the website). **Carries: `carry/pcm1` (party-menu RIGHT memory) then `carry/ai249` (ISSUES #249, ROM 104 / 104): merge FIRST next run** (handoff).
