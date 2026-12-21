@@ -714,9 +714,9 @@ class MenuTextActionTest(unittest.TestCase):
         d.text = {"mode": mode, "phase": "armed", "act": {"presses": []}, "want": {}, "rec": {}}
         d.text_start({"rng": 1})
         out = []
-        for active, ptr in printer:
+        for active, ptr, *dma in printer:
             d.frame += 1
-            out.append(d.text_step({**obs("other"), "tpActive": active, "tpChar": ptr, "keys": 0}, "other"))
+            out.append(d.text_step({**obs("other"), "tpActive": active, "tpChar": ptr, "keys": 0, "dma": dma[0] if dma else None}, "other"))
         return out, d.text
 
     def test_a_page_is_the_frame_its_first_glyph_is_on_screen_one_after_the_printer_goes_active(self):
@@ -733,6 +733,19 @@ class MenuTextActionTest(unittest.TestCase):
         self.assertEqual(t["pages"], [6 + 1, 13 + 1, 19 + 1])  # active edge at rel 6, resets at rel 13 and 19; a pointer that stays put makes none
         _, t = self.text_visit("text-hold-a", [(0, 354)] * 8 + [(0, 400)] * 3)
         self.assertEqual(t["pages"], [])  # a rising pointer (the turn-end prompt) is no start either
+
+    def test_back_to_back_empty_prints_are_pages_by_their_two_dma_requests_at_the_start_pointer(self):
+        # txp3: seed 2179610 (Spike Cannon, 4 hits): after the first empty print the pointer stays at the start address; each further one shows only as dma 2 on one sample (ordinary start: 3)
+        printer = [(0, 0)] * 5 + [(1, 325, 3)] + [(1, 326, 1)] * 2 + [(0, 354, 0)] * 4 + [(0, 325, 2)] + [(0, 325, 0)] * 4 + [(0, 325, 2)] + [(0, 325, 0)] * 3 + [(0, 325, 2)] + [(0, 325, 0)] * 2
+        _, t = self.text_visit("text-hold-a", printer)
+        self.assertEqual(t["pages"], [6 + 1, 13 + 1, 18 + 1, 22 + 1])
+        # dma 2 elsewhere is no print: the pointer is not at the page start (a mid-text copy, f5t rel 81) or the sample is the prompt's (r1t 408, 413)
+        printer = [(0, 0)] * 5 + [(1, 325, 3)] * 3 + [(0, 349, 0)] * 3 + [(0, 349, 2)] + [(0, 349, 0)] * 2 + [(0, 354, 0)] + [(0, 700, 2)] + [(0, 700, 2)]
+        _, t = self.text_visit("text-hold-a", printer)
+        self.assertEqual(t["pages"], [6 + 1])
+        # without dma 2 an unchanged pointer is still no page (txp2)
+        _, t = self.text_visit("text-hold-a", [(0, 0)] * 3 + [(1, 325, 3)] + [(0, 354, 0)] * 3 + [(0, 325, 0)] + [(0, 325, 0)] * 4 + [(0, 325, 3)] * 2)
+        self.assertEqual(t["pages"], [4 + 1, 8 + 1])
 
     def test_the_menus_own_prompt_edge_is_dropped_only_when_it_is_near_the_menu_ready_frame(self):
         # rpa12c: seed 2179800 has the prompt's edge 7 frames before the menu is ready (dropped); seed 2179990's last start is a turn message 104 frames before (kept)

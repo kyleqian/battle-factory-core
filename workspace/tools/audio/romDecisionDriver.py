@@ -652,7 +652,12 @@ class RomDriver:
         if TEXT_TRACE:
             t["rec"].setdefault("trace", []).append([rel, active, obs.get("tpState"), ptr, obs.get("tpSped"), obs["func"] & ~1, obs.get("keys"), obs.get("rng"), obs.get("dma"), obs.get("vramSum")])
         # an empty string (STRINGID_EMPTYSTRING3: Earthquake / Magnitude, every multi-hit hit, a two-turn charge, Focus Punch) starts and finishes between two samples: only the pointer reset shows it, with the printer inactive
-        started = (bool(active) and not t["wasActive"]) or (t["prev"] is not None and ptr < t["prev"])
+        edge = (bool(active) and not t["wasActive"]) or (t["prev"] is not None and ptr < t["prev"])
+        # txp3: a second empty print right after one (a multi-hit move: one per hit) leaves the pointer where it is; its only RAM trace is the two pending DMA3 requests of the box blank (an ordinary print queues 3) with the pointer still at the page's start address
+        again = not edge and not active and obs.get("dma") == 2 and t["prev"] is not None and ptr == t["prev"] and ptr == t.get("base")
+        if edge:
+            t["base"] = ptr
+        started = edge or again
         t["wasActive"], t["prev"] = bool(active), ptr
         if started:
             t["pages"].append(rel + TEXT_PAGE_SCREEN_LAG)
