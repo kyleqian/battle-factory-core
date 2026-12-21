@@ -16,6 +16,13 @@ history.
 - **`romRoundDriver.py` records `opponentAiSimulatedRng` before the AI has run** (hnt20a): stale sims; only `opponentReply[1] == 10` says whether to trust them.
 - **`REPLAY_PROMPT_DELAY=K@N` is not "K frames"** (hnt20b): K <= 13 changes nothing at that swap (same pulse), 91@3 added ~81 frames. A screens-only difference gets `first.kind: turns` in `romRoundSummary.py`.
 
+- **The soak ignores SIGTERM** (supervisor, wind-down: a 0:60 group had to be stopped for memory; `kill` did nothing for 60 s, `kill -9` on the recorded PIDs worked). Long gates should record child PIDs (`soaks/pids` does) and a stop needs -9.
+- **score9 snapshots only `SNAP_PATHS`** (supervisor: today's action modules import `tools/soak/randomRoundSoakDriver.ts`; all 46 cells failed `ERR_MODULE_NOT_FOUND` after ~50 min). Fixed (`tools/soak` added); a snapshot import check at start would catch the next one in seconds.
+- **Tests that pin tool SOURCE TEXT** (`rwr2SwapScreenReplay`, `rsd1DraftSummaryLagFrame` pin `soundCensusRomReplay.ts` lines; `abilityItemParityCensus` pins `factoryAiCheckViability.ts` line numbers): workers' touched-test sets never include them, so the full suite finds them at wind-down (3 today). Brief: "also run every test that `readFileSync`s a file you changed".
+- **Four supervisor merges of `actionReplay.ts` / `soundCensusRomReplay.ts`** (aic1, pty1d, rpa12b, rpa11 vs bfx1): every new compare class edits the same return line. One class table (name -> predicate) would make classes additive. +1 on the 2026-12-19 option-plumbing entry.
+- **Read-only audits vary 10x in depth** (dca7 11 min / 67 sites, no lab; dca8 20 min / 157 sites; dca9 9 min): the brief's "deep pass" wording does not bind; ask for a minimum lab count.
+- **Wind-down memory** (supervisor): suite (3 workers) + three 0:60 soaks (parallel 3) + score9 both + a catcher worker left 1 GB free and 4 GB swap; at most two 0:60 soaks beside the suite.
+
 ## Worker / supervisor friction, 2026-12-19 run
 
 - **Step evidence a later step re-drives was deleted by the three-run cleanup** (rsd1: dsr1's and rwr3's batch command lists were gone, so "re-drive the 12 dsr1 rounds" had to be rebuilt by hand, ~10 min). A batch's exact commands belong in the doc or a small committed list when a later step is expected to repeat it.
