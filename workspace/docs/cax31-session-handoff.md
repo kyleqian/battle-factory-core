@@ -1135,6 +1135,12 @@ reachable difference: audit every second run and give the time to item 2. Do not
 
 ## From the top layer, 2026-12-20: L stays a normal button on the site (Kyle)
 
+**DONE (btn2, 2026-12-21): the site can be deployed.** The engine change is commit `7f061643d4` (`src/`: the button mode is chosen per state, default
+NORMAL; `mountFactoryGame` is always NORMAL, so the website needs no change); the callers and the catcher are `3685b6c7e5`, the docs `21b665a3e3`
+(deploy from the head of master with those in it). Live traces replay on the ROM with SaveBlock2+0x13 = 0 (the catcher writes it; `docs/btn1-l-equals-a.md`,
+"btn2"). Gates: typecheck 0, importers 1057 files / 0 failed, `npm run test:gate` 361 files / 2866 tests, build and build:lib 0, btn1's six ROM windows
+unchanged (38, 101, 170 x3, 140 frames all matched with L = A asked for).
+
 **Do this first, before the plan's audits: the next site deploy waits for it.** When it is done, mark this section DONE with the commit and
 keep it until 2026-12-25 (the ops script adds it again if it is missing).
 
