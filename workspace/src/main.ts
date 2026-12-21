@@ -112,6 +112,8 @@ const game = mountFactoryGameInternal({
   challengeRequest: new URLSearchParams(location.search).get("challengeRequest") === "hold" ? "hold" : "continue",
   // rc1: `?lobby=skip` plays the website's result holds instead of the Lobby after a round (the shell draws no card: the screen stays black).
   ...(new URLSearchParams(location.search).get("lobby") === "skip" ? { lobby: "skip" as const } : {}),
+  // btn2: the dev shell plays the website's NORMAL button mode (L is a plain L); `?buttonMode=lEqualsA` is the oracle's canonical save (L = A, a long move-menu D-pad hold = B).
+  ...(new URLSearchParams(location.search).get("buttonMode") === "lEqualsA" ? { buttonMode: "lEqualsA" as const } : {}),
   // dl3: the bench ABI's advance() is synchronous and cannot wait for a picture file, so it reads the full tables; real-time play uses the files.
   ...(benchMode ? { sprites: "all" as const } : {}),
   ...(audioOn ? { audio: { enabled: true } } : {}),

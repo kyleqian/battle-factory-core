@@ -48,7 +48,7 @@ import {
   INITIAL_YES_NO_CURSOR_POS,
   toggleYesNoCursor,
 } from "./confirmReveal.ts";
-import { INITIAL_KEY_REPEAT_STATE, readKeys, remapHeld, type KeyRepeatState } from "./keyRepeat.ts";
+import { createKeyRepeatState, readKeys, remapHeld, type ButtonMode, type KeyRepeatState } from "./keyRepeat.ts";
 import { advanceMonPic, closeMonPic, isCursorInputReady, isMonPicInputReady, openMonPic } from "./monPic.ts";
 import { activateSpeciesNameFade, advanceSpeciesNameFade, deactivateSpeciesNameFade, speciesNameFadeAfterSummary } from "./speciesNameFade.ts";
 import { advanceBallAnim, advanceDraftBallAnim, initialBallAnimState } from "./ballAnim.ts";
@@ -1019,6 +1019,8 @@ export interface InitialEngineStateOptions {
   readonly lobby?: "walk" | "skip";
   /** opl: the Open Level option (`EngineState.openLevel`). */
   readonly openLevel?: boolean;
+  /** btn2: the save's button mode (keyRepeat.ts). Absent = "normal" (the website); the oracle comparisons pass "lEqualsA". */
+  readonly buttonMode?: ButtonMode;
 }
 
 type FactoryTerminalCommand =
@@ -1205,7 +1207,7 @@ export function createInitialState(
     battleSceneMode: options.battleScene ?? "off",
     battle1OpponentConstructionRngValues: Object.freeze([]),
     draftScreen: createDraftScreenStateFromRentalRecords(ANCHOR_DRAFT_RENTAL_RECORDS),
-    keyRepeat: INITIAL_KEY_REPEAT_STATE,
+    keyRepeat: createKeyRepeatState(options.buttonMode),
     summaryScreen: CLOSED_SUMMARY_SCREEN_STATE,
     prebattleRoom: null,
     battleRoom: null,
@@ -1307,7 +1309,7 @@ const NO_KEYS: ReadonlySet<GbaButton> = new Set();
 function tickEngineState(state: EngineState, buttons: ReadonlySet<GbaButton>): EngineState {
   const keyReadLost = state.draftScreen.keyReadLost;
   const { newKeys, newAndRepeatedKeys, heldKeys, next: keyRepeat } = keyReadLost
-    ? { newKeys: NO_KEYS, newAndRepeatedKeys: NO_KEYS, heldKeys: remapHeld(buttons), next: state.keyRepeat }
+    ? { newKeys: NO_KEYS, newAndRepeatedKeys: NO_KEYS, heldKeys: remapHeld(buttons, state.keyRepeat.buttonMode), next: state.keyRepeat }
     : readKeys(buttons, state.keyRepeat);
   if (state.resultHold) return tickResultHold(state, state.resultHold, newKeys, keyRepeat);
   let draftScreen = keyReadLost ? { ...state.draftScreen, keyReadLost: false } : state.draftScreen;
@@ -1422,7 +1424,8 @@ function tickEngineState(state: EngineState, buttons: ReadonlySet<GbaButton>): E
     const factoryRoundBattleOrchestrator = advanceFactoryRoundBattleCommand(
       state.factoryRoundBattleOrchestrator,
       newKeys,
-      heldKeys,
+      // btn2: the move menu's D-pad hold counter (battle_controller_player.c:476-479) exists only in the L = A mode.
+      state.keyRepeat.buttonMode === "lEqualsA" ? heldKeys : undefined,
     );
     // frf250b: a forfeit ends the battle from the command presentation; the
     // lost-battle return hold freezes the forfeit message scene.

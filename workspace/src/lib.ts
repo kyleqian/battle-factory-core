@@ -56,6 +56,8 @@ export interface MountInternalOptions extends FactoryGameOptions {
   resumeSync?: boolean;
   /** lbr-c: "hold" (default, the library behaviour) or "continue" (the dev shell's in-game new-challenge path). */
   challengeRequest?: "hold" | "continue";
+  /** btn2: the save's button mode (`ButtonMode`). Absent = "normal". The package's `mountFactoryGame` never passes it (the website's game has L as a plain L); the dev shell's `?buttonMode=lEqualsA` does. */
+  buttonMode?: "normal" | "lEqualsA";
   /** The dev shell's crash overlay: the error and the session it happened in. */
   onCrash?: (error: unknown, session: FactorySession) => void;
   /**
@@ -140,7 +142,7 @@ export interface FactoryGameInternal extends FactoryGame {
 }
 
 export function mountFactoryGame(options: FactoryGameOptions): FactoryGame {
-  const game = mountFactoryGameInternal({ ...options, challengeRequest: "hold", sprites: undefined });
+  const game = mountFactoryGameInternal({ ...options, challengeRequest: "hold", sprites: undefined, buttonMode: undefined });
   return {
     get engine() {
       return game.engine;
@@ -173,6 +175,7 @@ export function mountFactoryGameInternal(options: MountInternalOptions): Factory
     start: options.start,
     frontier: options.frontier,
     lobby: options.lobby,
+    buttonMode: options.buttonMode,
   };
   let session = new FactorySession(sessionOptions);
   /** dend1: drafts already reported as `draft-end` (option `draftEvents`). */

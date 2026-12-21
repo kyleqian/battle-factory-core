@@ -1,4 +1,4 @@
-// btn1 (ISSUES #246, docs/btn1-l-equals-a.md): the canonical save's button mode is L = A (SaveBlock2 optionsButtonMode 2, ReadKeys main.c:281), so on every
+// btn1 (ISSUES #246, docs/btn1-l-equals-a.md; btn2: every state here asks for buttonMode "lEqualsA", the default is NORMAL): the canonical save's button mode is L = A (SaveBlock2 optionsButtonMode 2, ReadKeys main.c:281), so on every
 // screen a new L press is exactly a new A press. One session-level test per screen family: wherever A is taken, L is taken the same way; Tier 1, no ROM.
 import { describe, expect, it } from "vitest";
 import "../src/engine/monPicPixelsInstall.ts";
@@ -26,13 +26,13 @@ function lActsAsA(st: EngineState): boolean {
 }
 
 function newSession(seed: number): { session: FactorySession; player: RandomPlayer } {
-  const session = new FactorySession({ battleScene: "off", gameplaySeed: mix(seed * 2 + 1), presentationSeed: mix(seed * 2 + 2), start: "draft", challengeRequest: "hold" });
+  const session = new FactorySession({ battleScene: "off", gameplaySeed: mix(seed * 2 + 1), presentationSeed: mix(seed * 2 + 2), start: "draft", challengeRequest: "hold", buttonMode: "lEqualsA" });
   return { session, player: new RandomPlayer(new Rng(seed), new ActionLog(false), "winning-swap") };
 }
 
 describe("btn1 L acts as A on every screen family (the canonical save's L = A button mode)", () => {
   it("draft: L opens the rental menu where A does", () => {
-    let st = createInitialState();
+    let st = createInitialState({ buttonMode: "lEqualsA" });
     let taken = 0;
     for (let t = 0; t < 400 && taken === 0; t += 1) {
       if (lActsAsA(st)) taken += 1;

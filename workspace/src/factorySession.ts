@@ -27,6 +27,7 @@
 // deals the next round's draft and `round-continue` reports it. `battle-end`,
 // `round-end` and `challenge-end loss` stay where they are.
 import { createInitialState, tick, type EngineState } from "./engine/core.ts";
+import { parseButtonMode, type ButtonMode } from "./engine/keyRepeat.ts";
 import { ANCHOR_FACTORY_METADATA } from "./engine/factoryAnchorSession.ts";
 import { createFactoryLobbyAttendantState } from "./engine/factoryLobbyAttendant.ts";
 import { requireFactoryLvlMode, type FactoryLvlMode } from "./engine/factoryLevelMode.ts";
@@ -96,6 +97,12 @@ export interface FactorySessionOptions {
    * frame catcher writes the same slot on the ROM (tools/frame-catcher/romRun.py). Absent = 0.
    */
   readonly startStreak?: number | undefined;
+  /**
+   * btn2 (tools and tests only, not for players, not in the package API): the save's button mode (`ButtonMode`, src/engine/keyRepeat.ts).
+   * Absent = "normal" (L is a plain L, the website's game). "lEqualsA" is the oracle's canonical save (SaveBlock2 optionsButtonMode 2): every
+   * comparison with the ROM asks for it. The mode is part of the state, so reset() and the trace export keep it.
+   */
+  readonly buttonMode?: ButtonMode | undefined;
 }
 
 /**
@@ -122,6 +129,7 @@ export function createChallengeState(options: FactorySessionOptions): EngineStat
     ...(options.presentationRngPolicy !== undefined ? { presentationRngPolicy: options.presentationRngPolicy } : {}),
     ...(options.lobby === "skip" ? { lobby: "skip" as const } : {}),
     ...(openLevel ? { openLevel: true } : {}),
+    ...(options.buttonMode !== undefined ? { buttonMode: parseButtonMode(options.buttonMode) } : {}),
   });
   const frontier = options.frontier === undefined ? undefined : validateFactoryFrontierRecord(options.frontier);
   const startStreak = options.startStreak ?? 0;
@@ -300,6 +308,7 @@ export class FactorySession {
       battleScene: this.options.battleScene,
       build: ENGINE_BUILD,
       presentationRng: presentationRngTraceMetadata(this.state.presentationRng),
+      buttonMode: this.state.keyRepeat.buttonMode,
       error,
       containedErrors: this.containedErrors,
     });

@@ -38,6 +38,11 @@ export interface SessionTrace {
   presentationRng?: PresentationRngTraceMetadata;
   /** contain209: presentation throws the session contained (presentationContainment.ts); absent when there were none. */
   containedErrors?: SessionContainedError[];
+  /**
+   * btn2: the save's button mode the session ran in (src/engine/keyRepeat.ts). Only "lEqualsA" is written (tools / the dev shell's
+   * `?buttonMode=lEqualsA`); absent = "normal", which every live export and every export from before btn2 is.
+   */
+  buttonMode?: "lEqualsA";
   segments: RecordedSegment[];
 }
 
@@ -169,6 +174,7 @@ export class SessionRecorder {
     build: string;
     battleScene?: "on" | "off";
     presentationRng?: PresentationRngTraceMetadata;
+    buttonMode?: "normal" | "lEqualsA";
     error?: unknown;
     containedErrors?: readonly SessionContainedError[];
   }): SessionTrace {
@@ -181,6 +187,7 @@ export class SessionRecorder {
       ...(options.presentationRng
         ? { presentationRng: { seed: options.presentationRng.seed, policy: options.presentationRng.policy } }
         : {}),
+      ...(options.buttonMode === "lEqualsA" ? { buttonMode: "lEqualsA" as const } : {}),
       ...(options.containedErrors !== undefined && options.containedErrors.length > 0
         ? { containedErrors: options.containedErrors.map((entry) => ({ ...entry })) }
         : {}),

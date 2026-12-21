@@ -17,7 +17,6 @@ import {
   type BattleState,
 } from "./battleDecisionBoundary.ts";
 import { playSelectSe } from "./screenSounds.ts";
-import { CANONICAL_BUTTON_MODE_L_EQUALS_A } from "./keyRepeat.ts";
 import { initialMoveSwitchTarget, moveSwitchTargetAfter, type MoveSlot } from "./battleMoveSwitching.ts";
 import {
   battleScriptForcedMoveSelection,
@@ -909,8 +908,9 @@ export function takeCommandKeys(
   if (state.moveSwitch !== null) return advanceMoveSwitch(state, state.moveSwitch, newKeys);
 
   // btn1 (ISSUES #246): the counter runs before the A branch; the B branch below takes > 59 held ticks like a B press. Like the ROM global it is not reset on leaving the menu.
+  // btn2: it counts only where the caller passes the held keys (core.ts does so in the L = A button mode only).
   const dpadHeld = (["LEFT", "RIGHT", "UP", "DOWN"] as const).some((button) => heldKeys.has(button));
-  const dpadHoldFrames = CANONICAL_BUTTON_MODE_L_EQUALS_A && dpadHeld ? state.dpadHoldFrames + 1 : 0;
+  const dpadHoldFrames = dpadHeld ? state.dpadHoldFrames + 1 : 0;
   if (dpadHoldFrames !== state.dpadHoldFrames) state = Object.freeze({ ...state, dpadHoldFrames });
 
   if (newKeys.has("A")) {
