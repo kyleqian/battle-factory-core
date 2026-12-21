@@ -83,6 +83,7 @@ PARTY_TRACE = _PT == "1" or ":" in _PT
 PARTY_TRACE_FROM, PARTY_TRACE_TO = (int(_PT.split(":")[0]), int(_PT.split(":")[1])) if ":" in _PT else (0, 139)
 PARTY_WRONG_SCREEN_FRAMES = 30  # frames another screen than the plan's may take input before the visit is said to be off its plan
 PROBE_KEY = os.environ.get("ROM_REPLAY_OPEN_PROBE_KEY", "DOWN")  # rpa14b sweep: the key the open probe presses (default DOWN)
+SUMMARY_KEY_DELAY = int(os.environ.get("ROM_REPLAY_SUMMARY_KEY_DELAY", "0"))  # rpa16 sweep: every key on the summary screen goes this many frames after the screen first takes input for that step (a press-phase against the sound mixer's cycle)
 MSEL_GAP = int(os.environ.get("ROM_REPLAY_MSEL_GAP", "0"))  # rpa14 sweep: the move select's presses go exactly this many frames after the previous press (no release guard)
 PARTY_NAV_CAP = 8  # cursor presses a "@N" step may take
 PARTY_FUNC_NAMES = ("Task_HandleSelectionMenuInput", "CB2_InitSummaryScreen", "CB2_UpdatePartyMenu", "Task_HandleInput_MoveSelect")
@@ -829,6 +830,11 @@ class RomDriver:
                     return []
                 act["navs"] = act.get("navs", 0) + 1
                 return self.action_press(act, nav_key, screen, cursor, obs)
+            if screen in ("summary", "msel") and SUMMARY_KEY_DELAY:
+                if act.get("delayFor") != act["step"]:
+                    act["delayFor"], act["delayFrom"] = act["step"], self.frame
+                if self.frame - act["delayFrom"] < SUMMARY_KEY_DELAY:
+                    return []
             if screen == "msel" and MSEL_GAP:
                 if self.frame - act["lastPress"] < MSEL_GAP:
                     return []

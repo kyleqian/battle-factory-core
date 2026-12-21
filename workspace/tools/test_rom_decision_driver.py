@@ -688,6 +688,26 @@ class PartyActionTest(unittest.TestCase):
         self.assertEqual(out[4:6], [[], []])
         self.assertEqual(out[6], ["B"])
 
+    def test_summary_key_delay_holds_each_summary_key_that_many_frames_after_the_screen_takes_input(self):
+        plan = [("summary", "DOWN"), ("summary", "UP")]
+        frames = [pobs(action=2), pobs(action=2)] + [pobs()] * 3 + [pobs("summary", cb2=0x8200, fade=1)] + [pobs("summary", page=0, mon=0)] * 12 + [pobs("summary", page=0, mon=1)] * 12
+
+        def first_keys(delay):
+            old = (rd.SUMMARY_KEY_DELAY, rd.PARTY_PLANS["summary-pages"])
+            rd.SUMMARY_KEY_DELAY, rd.PARTY_PLANS["summary-pages"] = delay, plan
+            try:
+                out = self.feed(self.driver("summary-pages"), frames)
+            finally:
+                rd.SUMMARY_KEY_DELAY, rd.PARTY_PLANS["summary-pages"] = old
+            return [(i, o[0]) for i, o in enumerate(out) if o in (["DOWN"], ["UP"])]
+
+        base = first_keys(0)
+        self.assertEqual([k for _, k in base], ["DOWN", "UP"])
+        delayed = first_keys(4)
+        self.assertEqual([k for _, k in delayed], ["DOWN", "UP"])
+        self.assertEqual(delayed[0][0] - base[0][0], 4)
+        self.assertEqual(delayed[1][0] - base[1][0], 8)  # the second key is held back too, counted from its own step's first ready frame
+
     def test_the_open_probe_sends_one_down_n_frames_after_the_a_on_pokemon(self):
         frames = [pobs(action=2), pobs(action=2)] + [pobs()] * 7 + [pobs("party")] * 3
         d = self.driver("party-b", openProbe=[4, -1])
