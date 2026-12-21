@@ -29,15 +29,6 @@ exclusions are superseded. Unrelated expansions stay parked.
   poison-style ticks and add the weather loop's lead, measured in both scenes first. Re-measure with ROM starts in `tools/compare/labRomStarts.json`
   (dca11 found one dca10 lab ran on a fallback engine seed).
 
-## #249 — AI_CV_MagicCoat's first-turn branch is inverted in the engine (dca8, 2026-12-21; rule bug, unreachable in Factory pools today)
-
-- **Symptom:** `data/battle_ai_scripts.s:2412-2421`: `is_first_turn_for AI_USER; if_equal FALSE, AI_CV_MagicCoat4` takes the `< 30` roll (score -1) when it is
-  NOT the user's first turn and the `< 150` roll (+1) on its first turn. `runCvMagicCoat` (`src/engine/factoryAiCheckViability.ts` ~:7923) branches on
-  `attackerIsFirstTurn !== 0` the other way round. Same draw count and RNG endpoint; only the score differs.
-- **Reach:** the only Magic Coat carriers (pool indices 121, 220, 251) appear at challengeNum 0-2, where CheckViability does not run (AI mask 0 / 1).
-- **Fixed on `carry/ai249` (not yet on master; ROM 104 / 104):** swap the two branches; `tests/factoryAiCheckViability.test.ts` ~:6576-6630 encode the inverted semantics and must change with it. A ROM twin lab
-  (the Curse pair's pattern) at a high mask would pin it. `.integration/briefs/dca8-audit.md`.
-
 ## #248 — After a turn the ROM blocks input and the bounce while the foe AI scores its move (aic1, 2026-12-20; a timing residual with a lead)
 
 - **Symptom:** at challengeNum >= 2 the next action menu is drawn but the ROM reads no key and runs no AnimateSprites for the length of the AI pass
