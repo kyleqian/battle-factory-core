@@ -718,6 +718,28 @@ class PartyActionTest(unittest.TestCase):
         self.assertIn("openProbed", d.act)
 
 
+class DraftSummaryKeysParseTest(unittest.TestCase):
+    """rpa16: romRoundDriver.parse_draft_summary_keys (the module needs the emulator venv, so the function is lifted from its source)."""
+
+    @staticmethod
+    def parse():
+        import ast
+        import re
+        src = (Path(__file__).resolve().parent / "audio" / "romRoundDriver.py").read_text()
+        fn = next(n for n in ast.parse(src).body if isinstance(n, ast.FunctionDef) and n.name == "parse_draft_summary_keys")
+        ns = {"re": re}
+        exec(compile(ast.Module([fn], []), "romRoundDriver.py", "exec"), ns)
+        return ns["parse_draft_summary_keys"]
+
+    def test_the_move_select_keys_and_no_ops_are_accepted_with_a_delay(self):
+        self.assertEqual(self.parse()("right,A,DOWN+3,B,select,START+13"), ["RIGHT", "A", "DOWN+3", "B", "SELECT", "START+13"])
+
+    def test_other_keys_a_delay_past_13_and_nine_keys_are_refused(self):
+        for bad in ("L", "R", "A+14", "SELECT+", ",".join(["A"] * 9)):
+            with self.assertRaises(SystemExit):
+                self.parse()(bad)
+
+
 class ForcedMenuActionTest(unittest.TestCase):
     """rpa14 REPLAY_BATTLE_ACTION=N:T:forced-*: armed at the turn's action menu, played at the first forced replacement menu, then the planned switch."""
 

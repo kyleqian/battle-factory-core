@@ -14,7 +14,7 @@ describe("rpa6 the draft-summary-keys option", () => {
     expect(parseDraftSummaryKeys("DOWN,UP+1,DOWN+13", first)).toEqual(["DOWN", "UP+1", "DOWN+13"]);
   });
   it("refuses other keys, 0 or 9 keys, a delay past 13 and a missing --draft-summary", () => {
-    for (const bad of ["A", "RIGHT,B", "LEFT+14", "UP+", "UP+-1", "RIGHT,RIGHT,RIGHT,RIGHT,RIGHT,RIGHT,RIGHT,RIGHT,RIGHT"]) expect(() => parseDraftSummaryKeys(bad, first)).toThrow(/draft-summary-keys/);
+    for (const bad of ["L", "RIGHT,R", "A+14", "LEFT+14", "UP+", "UP+-1", "RIGHT,RIGHT,RIGHT,RIGHT,RIGHT,RIGHT,RIGHT,RIGHT,RIGHT"]) expect(() => parseDraftSummaryKeys(bad, first)).toThrow(/draft-summary-keys/);
     expect(() => parseDraftSummaryKeys("RIGHT", null)).toThrow(/draft-summary-keys/);
   });
   it("maps the engine's page names onto the ROM's currPageIndex", () => {

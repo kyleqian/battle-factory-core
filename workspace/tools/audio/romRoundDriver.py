@@ -131,7 +131,7 @@ def statics(names=None):
 SCREEN_STATIC_NAMES = ("CB2_InitSummaryScreen",)  # the summary screen frees (does not NULL) sMonSummaryScreen: it is open while the main callback is its init or its own MainCB2
 SUMMARY_VIEW_FRAMES = 150  # the summary stays open this long after it was first seen (well past its fade-in) before B closes it
 SUMMARY_KEYS_SETTLE_FRAMES = 20  # rpa6: after the last page / mon press has settled, the view stays open this long before B
-SUMMARY_CUR_MON, SUMMARY_PAGE = 0x40BE, 0x40C0  # struct PokemonSummaryScreenData (pokemon_summary_screen.c:128): curMonIndex, currPageIndex (checked at the view's first input: slot and page 0)
+SUMMARY_CUR_MON, SUMMARY_PAGE, SUMMARY_FIRST_MOVE = 0x40BE, 0x40C0, 0x40C6  # struct PokemonSummaryScreenData (pokemon_summary_screen.c:128): curMonIndex, currPageIndex (checked at the view's first input: slot and page 0)
 SUMMARY_KEY_NAMES = ("LEFT", "RIGHT", "UP", "DOWN")
 
 
@@ -143,7 +143,8 @@ def summary_statics():
     near = [a & ~1 for a in nm["Task_HandleInput"] if abs((a & ~1) - anchor) < 0x4000]
     if len(near) != 1 or len(nm["sMonSummaryScreen"]) != 1:
         raise SystemExit(f"romRoundDriver: cannot resolve the summary screen's Task_HandleInput / sMonSummaryScreen: {near}, {nm.get('sMonSummaryScreen')}")
-    return {"Task_HandleInput": near[0], "sMonSummaryScreen": nm["sMonSummaryScreen"][0] & ~1}
+    msel = [a & ~1 for a in nm["Task_HandleInput_MoveSelect"] if abs((a & ~1) - anchor) < 0x4000]
+    return {"Task_HandleInput": near[0], "Task_HandleInput_MoveSelect": msel[0] if len(msel) == 1 else None, "sMonSummaryScreen": nm["sMonSummaryScreen"][0] & ~1}
 PALETTE_FADE_ACTIVE, PALETTE_FADE_ACTIVE_BIT = 7, 0x80  # gPaletteFade `active`: bit 7 of the byte at +7 (measured: set while a fade runs; the bitfield word at +6 holds y, targetY, blendCnt, active)
 PARTY_MON_SIZE = 100
 TASK_CANT_HAVE_SAME_INPUT_STATE = 1  # Swap_TaskCantHaveSameMons state 1 waits for A / B (battle_factory_screen.c:4134-4142)
@@ -313,14 +314,19 @@ class DraftSummaryScript:
         return self._exact
 
     def _summary_ready(self, live):
-        """pokemon_summary_screen.c Task_HandleInput runs and !gPaletteFade.active: a key sent on the next advance is read (sampled between advances)."""
+        """pokemon_summary_screen.c Task_HandleInput (mode "summary") or, rpa16, Task_HandleInput_MoveSelect (mode "msel") runs and !gPaletteFade.active: a key sent on the next advance is read (sampled between advances). Returns the mode or None."""
         fade = self.rom.u8(self.rom.sym["gPaletteFade"] + PALETTE_FADE_ACTIVE) & PALETTE_FADE_ACTIVE_BIT
         # the fade-in's own fall (the second one: the first ends the rental screen's fade) - before it the task can exist for a frame with the fade about to start, and a key then is dropped
-        return self._sum["Task_HandleInput"] in live and not fade and sum(1 for _, f in self.fade_changes if f == 0) >= 2
+        if fade or sum(1 for _, f in self.fade_changes if f == 0) < 2:
+            return None
+        if self._sum["Task_HandleInput"] in live:
+            return "summary"
+        task = self._sum["Task_HandleInput_MoveSelect"]
+        return "msel" if task is not None and task in live else None
 
     def _summary_facts(self):
         ptr = self.rom.u32(self._sum["sMonSummaryScreen"])
-        return (self.rom.u8(ptr + SUMMARY_PAGE), self.rom.u8(ptr + SUMMARY_CUR_MON)) if ptr else (None, None)
+        return (self.rom.u8(ptr + SUMMARY_PAGE), self.rom.u8(ptr + SUMMARY_CUR_MON), self.rom.u8(ptr + SUMMARY_FIRST_MOVE)) if ptr else (None, None, None)
 
     def pressed(self, what, frames):
         ev = self.ev
@@ -412,20 +418,27 @@ class DraftSummaryScript:
                     ready = self._summary_ready(live)
                     if ready and self._last_ready is None:
                         ev["inputFrame"], ev["rngAtInput"] = frames, rom.u32(rom.sym["gRngValue"])
-                        ev["pageAtOpen"], ev["monAtOpen"] = self._summary_facts()
+                        ev["pageAtOpen"], ev["monAtOpen"] = self._summary_facts()[:2]
                     if ready:
                         self._last_ready = frames
+                    # rpa16: the A on a Moves page / the B in the select hand the screen to the other input task a few advances later (Task_HandleInput keeps running meanwhile and drops keys): the key is done, and the next one sent, only in the mode it switches to
+                    want_mode = None
+                    if self._pending is not None:
+                        want_mode = {("A", "summary"): "msel", ("A", "msel"): "summary", ("B", "msel"): "summary"}.get((self._pending["key"], self._pending["modeAtPress"]))
+                    if ready and want_mode is not None and ready != want_mode:
+                        ready = None
                     if self._pending is not None and ready:
                         k = self._pending
                         k["nextFrame"], k["rngAtNext"] = frames, rom.u32(rom.sym["gRngValue"])
-                        k["page"], k["mon"] = self._summary_facts()
+                        k["page"], k["mon"], k["move"] = self._summary_facts()
+                        k["modeAfter"] = ready
                         k["draws"] = lcg_distance(k["rngAtPress"], k["rngAtNext"])
                         self.key_log.append(k)
                         self._pending, self._keys_end = None, frames
                     elif self._pending is not None and "pressFrame" in self._pending:
                         self._pending.setdefault("trace", []).append([frames - self._pending["pressFrame"], {k: v for k, v in live.items()}])
                     if self._pending is not None and "pressFrame" in self._pending and frames - self._pending["pressFrame"] > 200:
-                        raise RoundError("the summary screen did not take input again after a page / mon press")
+                        raise RoundError(f"the summary screen did not take input again after a page / mon press ({self._pending['key']} in {self._pending.get('modeAtPress')}, now {ready}; presses so far: {[(k['key'], k.get('modeAfter'), k.get('move')) for k in self.key_log]}, last live {[(t[0], sorted(hex(a) for a in t[1])) for t in self._pending.get('trace', [])[-2:]]}, summary {[hex(v) for v in self._sum.values() if v]})")
                     if self._pending is None and ready and len(self.key_log) < len(self.keys):
                         name, _, delay = self.keys[len(self.key_log)].partition("+")
                         if self._wait is None:
@@ -433,12 +446,18 @@ class DraftSummaryScript:
                         if frames - self._wait < int(delay or 0):
                             return [], "dsum-open"
                         self._wait = None
-                        self._pending = {"key": name, "delay": int(delay or 0), "rngAtPress": rom.u32(rom.sym["gRngValue"]), "readyAtPress": frames - ev["aFrame"]}
+                        page_now = self._summary_facts()[0]
+                        # rpa16: A on a Moves page (2 / 3) opens the move select, B in it closes it; an A on Info or a B outside the select would close the screen and end the view
+                        if (name == "A" and ready == "summary" and page_now not in (2, 3)) or (name == "B" and ready == "summary"):
+                            raise RoundError(f"--draft-summary-keys: {name} on summary page {page_now} would close the screen (A is for a Moves page, B for the move select)")
+                        self._pending = {"key": name, "delay": int(delay or 0), "rngAtPress": rom.u32(rom.sym["gRngValue"]), "readyAtPress": frames - ev["aFrame"], "modeAtPress": ready}
                         self._exact = True
                         return [name], "dsum-key"
                     if len(self.key_log) < len(self.keys):
                         return [], "dsum-open"
                 if frames - ev["openFrame"] >= SUMMARY_VIEW_FRAMES and (self._keys_end is None or frames - self._keys_end >= SUMMARY_KEYS_SETTLE_FRAMES):
+                    if self.keys and self._summary_ready(live) == "msel":
+                        raise RoundError("--draft-summary-keys left the move select open: end the keys with a B (or A) that closes it")
                     return ["B"], "dsum-summary-B"
                 return [], "dsum-open"
         if self.phase == "closing":
@@ -482,10 +501,11 @@ class DraftSummaryScript:
 
 
 def parse_draft_summary_keys(value):
-    """rpa6: `K[+N],K[+N],...` -> ["K", "K+N"...]: 1..8 of LEFT|RIGHT|UP|DOWN (any case), the page / mon presses of the first SUMMARY view, one at a time; +N (0..13): N idle advances after the first input-ready one (a press-phase sweep)."""
+    """rpa6: `K[+N],K[+N],...` -> ["K", "K+N"...]: 1..8 of LEFT|RIGHT|UP|DOWN (any case), the page / mon presses of the first SUMMARY view, one at a time; +N (0..13): N idle advances after the first input-ready one (a press-phase sweep).
+    rpa16: also A (on a Moves page: the move select opens), B (in the move select: it closes), SELECT and START (Task_HandleInput does nothing with them); UP / DOWN in the move select move its cursor; the keys must leave the select closed."""
     keys = [x.strip().upper() for x in value.split(",")]
-    if not 1 <= len(keys) <= 8 or any(re.fullmatch(r"(LEFT|RIGHT|UP|DOWN)(\+(\d|1[0-3]))?", k) is None for k in keys):
-        raise SystemExit(f"romRoundDriver: --draft-summary-keys LEFT|RIGHT|UP|DOWN[+N][,...] (1..8 keys, N 0..13), got {value}")
+    if not 1 <= len(keys) <= 8 or any(re.fullmatch(r"(LEFT|RIGHT|UP|DOWN|A|B|SELECT|START)(\+(\d|1[0-3]))?", k) is None for k in keys):
+        raise SystemExit(f"romRoundDriver: --draft-summary-keys LEFT|RIGHT|UP|DOWN|A|B|SELECT|START[+N][,...] (1..8 keys, N 0..13), got {value}")
     return keys
 
 
