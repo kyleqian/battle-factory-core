@@ -19,7 +19,8 @@ exclusions are superseded. Unrelated expansions stay parked.
   another tick follows in the same end turn, the engine starts the next tick's message 9 frames early (poison after a Leech Seed KO) or 12 (the second
   sandstorm tick). Outcome, damage and message order match the ROM in all 6 labs.
 - **Lead:** `perishCountChainLeadRows` (`src/engine/battleResolutionPresentation.ts` ~:2938-2950) has a 19-row lead rule for Perish; extend it to the
-  poison-style ticks and add the weather loop's lead, measured in both scenes first.
+  poison-style ticks and add the weather loop's lead, measured in both scenes first. Re-measure with ROM starts in `tools/compare/labRomStarts.json`
+  (dca11 found one dca10 lab ran on a fallback engine seed).
 
 ## #249 — AI_CV_MagicCoat's first-turn branch is inverted in the engine (dca8, 2026-12-21; rule bug, unreachable in Factory pools today)
 
