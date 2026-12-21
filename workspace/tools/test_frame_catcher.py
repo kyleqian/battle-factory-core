@@ -852,7 +852,10 @@ class ButtonModeTest(unittest.TestCase):
     """btn2: a trace's challenge.buttonMode picks the mode on both sides; a live trace (no field) is NORMAL, so the ROM byte is 0."""
 
     def test_rom_byte_values_follow_the_decomp_enum(self):
-        import romRun
+        try:
+            import romRun
+        except ImportError:
+            self.skipTest("romRun needs the mgba venv")
 
         self.assertEqual(romRun.SB2_BUTTON_MODE, 0x13)
         self.assertEqual(romRun.BUTTON_MODE_BYTE, {"normal": 0, "lEqualsA": 2})
