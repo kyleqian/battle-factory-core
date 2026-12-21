@@ -521,7 +521,7 @@ class BattleActionTest(unittest.TestCase):
 
     def test_decision_loading_accepts_actions_only_by_name(self):
         self.assertEqual(rd.BATTLE_ACTIONS[:4], ("bag", "run-no", "run-b", "run-yes"))
-        self.assertEqual({k: v for k, v in rd.ACTION_CURSOR.items() if not k.startswith(("party-", "summary-"))}, {"bag": 1, "run-no": 3, "run-b": 3, "run-yes": 3})
+        self.assertEqual({k: v for k, v in rd.ACTION_CURSOR.items() if not k.startswith(("party-", "summary-", "forced-"))}, {"bag": 1, "run-no": 3, "run-b": 3, "run-yes": 3})
 
     def test_bag_walks_right_presses_a_and_waits_for_the_menu_to_return_by_itself(self):
         a = lambda c, f="action": yobs(f, action=c)
@@ -696,6 +696,64 @@ class PartyActionTest(unittest.TestCase):
         self.assertEqual(downs, [4])
         self.assertEqual([i for i, o in enumerate(out) if o == ["B"]], [9])  # the plan goes on once the screen takes input
         self.assertIn("openProbed", d.act)
+
+
+class ForcedMenuActionTest(unittest.TestCase):
+    """rpa14 REPLAY_BATTLE_ACTION=N:T:forced-*: armed at the turn's action menu, played at the first forced replacement menu, then the planned switch."""
+
+    def driver(self, action):
+        return rd.RomDriver([{"kind": "action", "action": action, "turn": 0, "menuOpenFrame": 0, "commitFrame": None}, {"kind": "move", "slot": 0}, {"kind": "switch", "partyIndex": 1}, {"kind": "move", "slot": 0}], PARTY_FUNCS)
+
+    def to_forced_menu(self, d):
+        d.step(yobs("action", action=0)); d.advanced()
+        for _ in range(4):
+            d.step(yobs("move", move=0)); d.advanced()
+        for _ in range(3):
+            d.step(yobs("other")); d.advanced()
+
+    def test_the_plans_are_pinned_and_a_party_screen_only_plan(self):
+        self.assertEqual(rd.FORCED_ACTIONS, ("forced-summary", "forced-b"))
+        self.assertEqual(rd.FORCED_PLANS["forced-b"], [("party", "B"), ("party", "@cancel"), ("party", "A"), ("party", "@1"), ("party", "B")])
+        self.assertEqual(rd.FORCED_PLANS["forced-summary"][:4], [("party", "@1"), ("party", "A"), ("sub", "DOWN"), ("sub", "A")])
+        self.assertEqual(rd.FORCED_PLANS["forced-summary"][-3:], [("summary", "B"), ("sub", "B"), ("party", "B")])
+        self.assertTrue(set(rd.FORCED_ACTIONS) <= set(rd.BATTLE_ACTIONS) and not set(rd.FORCED_ACTIONS) & set(rd.PARTY_ACTIONS))
+
+    def test_forced_b_is_armed_without_a_visit_and_plays_at_the_forced_menu_then_the_switch_follows(self):
+        d = self.driver("forced-b")
+        self.to_forced_menu(d)
+        self.assertEqual(d.action_log[0]["presses"], [])
+        self.assertIsNotNone(d.forced_armed)
+        slot, held, keys = 0, 0, []
+        out = []
+        for _ in range(80):
+            o = pobs("party", slot=slot, keys=held)
+            r = d.step(o); d.advanced()
+            held = 0
+            if r:
+                key = r[0]
+                keys.append(key)
+                held = rd.PARTY_KEY_BITS[key]
+                if key == "DOWN":
+                    slot = {0: 1, 1: 2, 2: 7, 7: 0}[slot]
+                elif key == "UP":
+                    slot = {7: 2, 2: 1, 1: 0, 0: 0}[slot]
+            if d.index == 3:
+                break
+        rec = d.action_log[0]
+        self.assertEqual(rec["end"], "party")
+        self.assertEqual([(p["stage"], p["key"]) for p in rec["presses"]], [("party", "B"), ("party", "DOWN"), ("party", "DOWN"), ("party", "DOWN"), ("party", "A"), ("party", "UP"), ("party", "UP"), ("party", "B")])
+        self.assertEqual(rec["presses"][-1]["after"], "party:1")
+        self.assertEqual(rec["presses"][-1]["toNextInput"], 2)
+        self.assertEqual(keys[-1], "A")  # the planned switch of slot 1 follows
+        self.assertIsNone(d.forced_armed)
+
+    def test_an_armed_action_is_dropped_when_the_next_action_menu_comes_without_a_forced_menu(self):
+        d = rd.RomDriver([{"kind": "action", "action": "forced-summary", "turn": 0, "menuOpenFrame": 0, "commitFrame": None}, {"kind": "move", "slot": 0}, {"kind": "move", "slot": 0}], PARTY_FUNCS)
+        self.to_forced_menu(d)
+        self.assertIsNotNone(d.forced_armed)
+        d.step(yobs("action", action=0)); d.advanced()
+        self.assertIsNone(d.forced_armed)
+        self.assertEqual(d.action_log[0]["presses"], [])
 
 
 class MenuTextActionTest(unittest.TestCase):

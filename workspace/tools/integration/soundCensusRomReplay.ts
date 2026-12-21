@@ -29,8 +29,8 @@ import { draftMenuCompare, parseDraftMenu, type DraftActionOption, type EngineDr
 import { draftSummaryCompare, parseDraftSummary, parseDraftSummary2, parseDraftSummaryKeys, romHoldFrames, romKeyPresses, type EngineDraftSummaryFrames } from "./draftSummaryReplay.ts";
 import { engineScreens, screenOptionBattle, screenOptionStage, screensCompare, type EngineScreenFrames } from "./swapScreenReplay.ts";
 import { censusDeal, censusRentals } from "./censusRound.ts";
-import { battleActionCompare, battleActionsOf, goonVariantCompare, goonVariantFor, isTextAction, parseBattleActions, parseGoonVariants, type ActionRecord, type TextAction } from "./actionReplay.ts";
-import { playBattleAction, playTextTurn } from "./battleActionEngine.ts";
+import { battleActionCompare, battleActionsOf, goonVariantCompare, goonVariantFor, isForcedAction, isTextAction, parseBattleActions, parseGoonVariants, type ActionRecord, type ForcedAction, type TextAction } from "./actionReplay.ts";
+import { playBattleAction, playPartyAction, playTextTurn } from "./battleActionEngine.ts";
 import { engineGoonVariant } from "./goonVariantEngine.ts";
 import { engineMoveSwitchFacts, moveSwitchCompare, moveSwitchFor, moveSwitchPersistence, parseMoveSwitch, slotAfterSwap, targetPresses, type EngineMoveSwitch } from "./moveSwitchReplay.ts";
 import "../../src/engine/monPicPixelsInstall.ts";
@@ -381,6 +381,7 @@ function play(initial: any, record: boolean, patchRng: number | null = null, pla
   // aud243d: the engine's DECISIONS (absolute engine frames; result() makes them frame0-relative) for the ROM-side semantic driver (tools/audio/soundEventProbe.py lab --drive).
   const traceEvents = arg("events") !== undefined; const turnEvents: unknown[] = []; let recordedEvents = new WeakSet<object>();
   const decisions: Decision[] = []; let openSwitch: Decision | null = null;
+  let forcedArm: { action: ForcedAction; turn: number; rec: ActionRecord } | null = null;
   let textTurn: { mode: TextAction; probe: number | undefined; rec: ActionRecord; armed: boolean } | null = null;
   const battleActionPlan = currentBattleActions; const actionRecords: ActionRecord[] = []; let turnCounter = 0;
   const moveSwitchPlan = currentMoveSwitch; let moveSwitchRecord: EngineMoveSwitch | null = null; let lastRng = 0;
@@ -478,6 +479,15 @@ function play(initial: any, record: boolean, patchRng: number | null = null, pla
     while (!ended && !p()) {
       const s = forcedSelector();
       if (s) {
+        if (forcedArm !== null && !openSwitch && frame0 !== null) {
+          // rpa14: the armed forced-menu action plays at the first forced menu that takes input, by the ROM driver's presses; the planned switch follows.
+          const arm = forcedArm; forcedArm = null;
+          const forcedIO = { step: (b: readonly string[]) => step(b), command: () => state.battleCommandPresentation, frame: () => frame, ended: () => ended, rng: () => state.battle?.rng.value ?? 0, party: () => state.battleForcedPartySelect };
+          const done = playPartyAction(arm.action, arm.turn, forcedIO);
+          Object.assign(arm.rec, done);
+          if (done.end === "stuck" && !ended) throw new Error(`forced action ${arm.action} at turn ${arm.turn}: the engine's forced menu did not finish it`);
+          continue;
+        }
         if (!openSwitch && frame0 !== null) {
           // A forced replacement: the test player picks among the party slots the engine says are legal.
           const rules = state.battle!.rules.rulesContext;
@@ -509,6 +519,7 @@ function play(initial: any, record: boolean, patchRng: number | null = null, pla
       }
     };
     while (!ended) {
+      forcedArm = null;
       const actionMenuFrame = frame;
       const menuNow = state.battleCommandPresentation!; const rulesNow = state.battle!.rules.rulesContext;
       const forcedMove = menuNow.forcedMove ?? null;
@@ -529,7 +540,13 @@ function play(initial: any, record: boolean, patchRng: number | null = null, pla
         const actionDecision: Decision = { kind: "action", action: actionNow, turn: turnIndex, ...(probeN === undefined ? {} : { probe: probeN }), ...(openProbeN === undefined ? {} : { openProbe: openProbeN }), ...(delayEnv === 0 ? {} : { firstDelay: delayEnv }), menuOpenFrame: actionMenuFrame, commitFrame: null };
         decisions.push(actionDecision); wide.push(wideNow);
         const actionIO = { step: (b: readonly string[]) => step(b), command: () => state.battleCommandPresentation, frame: () => frame, ended: () => ended, rng: () => state.battle?.rng.value ?? 0, party: () => state.battlePartySelect, turnStep, messageKey, resPhase };
-        if (isTextAction(actionNow)) {
+        if (isForcedAction(actionNow)) {
+          // rpa14: no visit at the action menu; the turn's own decisions run and the plan plays at the forced replacement menu (until(), as the ROM driver's party-choose state does)
+          const rec: ActionRecord = { turn: turnIndex, action: actionNow, presses: [], end: "return" };
+          forcedArm = { action: actionNow, turn: turnIndex, rec };
+          actionRecords.push(rec);
+          actionDecision.commitFrame = frame;
+        } else if (isTextAction(actionNow)) {
           // rpa12: no visit at the action menu; the turn's own move decision runs and its A starts the measured text turn (below), as the ROM driver arms it
           textTurn = { mode: actionNow, probe: probeN, rec: { turn: turnIndex, action: actionNow, presses: [], end: "return" }, armed: turn.probes.length === 0 && turn.action.kind === "move" && forcedMove === null && !battlerMoveSelectionIsForced(rulesNow as never, 0) };
           actionRecords.push(textTurn.rec);

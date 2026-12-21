@@ -32,8 +32,8 @@ PARTY_COMMIT_FRAME_CAP = 600
 PARTY_PROBE_A_FRAMES = 150
 DECISION_KINDS = ("move", "switch", "switch-refused", "move-refused")
 # rpa9: a decision {kind: "action", action} is a BAG / RUN visit of the action menu (REPLAY_BATTLE_ACTION); it comes before the turn's own decisions.
-BATTLE_ACTIONS = ("bag", "run-no", "run-b", "run-yes", "party-b", "party-cancel", "party-wander", "party-sub-b", "party-summary", "summary-pages", "summary-move", "summary-mon", "menu-wander", "menu-b-start", "move-b", "text-hold-a", "text-stray")
-ACTION_CURSOR = {"bag": 1, "run-no": 3, "run-b": 3, "run-yes": 3, "party-b": 2, "party-cancel": 2, "party-wander": 2, "party-sub-b": 2, "party-summary": 2, "summary-pages": 2, "summary-move": 2, "summary-mon": 2}  # gActionSelectionCursor: bit 0 right column, bit 1 lower row
+BATTLE_ACTIONS = ("bag", "run-no", "run-b", "run-yes", "party-b", "party-cancel", "party-wander", "party-sub-b", "party-summary", "summary-pages", "summary-move", "summary-mon", "menu-wander", "menu-b-start", "move-b", "text-hold-a", "text-stray", "forced-summary", "forced-b")
+ACTION_CURSOR = {"bag": 1, "run-no": 3, "run-b": 3, "run-yes": 3, "party-b": 2, "party-cancel": 2, "party-wander": 2, "party-sub-b": 2, "party-summary": 2, "summary-pages": 2, "summary-move": 2, "summary-mon": 2, "forced-summary": 2, "forced-b": 2}  # gActionSelectionCursor: bit 0 right column, bit 1 lower row
 ACTION_CAP = 1500  # frames an action may take before the ROM is said to be stuck in it
 # rpa11: the party-menu visits of the action menu (REPLAY_BATTLE_ACTION=N:T:party-*, inventory rows B8 / B9 / B10): POKEMON (cursor 2), then the plan's presses, each sent only when its screen takes input.
 # A step is (screen, key): screen party | sub (the row's SUMMARY / CANCEL window) | summary; a key "@N" is the party cursor to slot N by UP / DOWN presses (no press when it is there), "@cancel" to CANCEL (7).
@@ -53,6 +53,12 @@ PARTY_PLANS["summary-move"] = SUMMARY_OPEN + [("summary", "RIGHT"), ("summary", 
     ("summary", "A"), ("msel", "A"), ("summary", "RIGHT"), ("summary", "A"), ("msel", "B")] + SUMMARY_CLOSE
 PARTY_PLANS["summary-mon"] = SUMMARY_OPEN + [("summary", k) for k in ("DOWN", "DOWN", "UP", "UP", "UP", "RIGHT", "DOWN", "DOWN", "DOWN", "UP", "UP", "UP", "RIGHT", "DOWN", "UP", "DOWN", "UP", "RIGHT", "DOWN", "UP")] + SUMMARY_CLOSE
 PARTY_CANCEL_SLOT = 7  # gPartyMenu.slotId of the CANCEL button
+# rpa14: the forced-replacement menu (PARTY_ACTION_SEND_OUT: B and A on CANCEL only play SE_FAILURE, party_menu.c:1378-1384). The plan runs at the first forced menu of the entry's turn, then the planned switch is made as before.
+FORCED_ACTIONS = ("forced-summary", "forced-b")
+FORCED_PLANS = {
+    "forced-summary": [("party", "@1"), ("party", "A"), ("sub", "DOWN"), ("sub", "A"), ("summary", "RIGHT"), ("summary", "B"), ("sub", "B"), ("party", "B")],
+    "forced-b": [("party", "B"), ("party", "@cancel"), ("party", "A"), ("party", "@1"), ("party", "B")],
+}
 # rpa12: presses no replay drove at the battle menus (inventory rows B1, B2, B5, B11, B12). menu-*: the keys go to the action menu one at a time, each when HandleInputChooseAction is installed again (edges
 # included: UP on the top row, LEFT in the left column), the visit ends at the next input-ready frame; move-b: FIGHT (A), B in the move menu, the visit ends when the action menu is back (the normal decision then
 # presses FIGHT again and picks the move); text-*: a modifier of the turn's own move decision: its final A is held down every frame until the next action menu takes input (text-hold-a), or SELECT, LEFT, B
@@ -215,9 +221,11 @@ class RomDriver:
     def __init__(self, decisions, funcs, watchdog=WATCHDOG_FRAMES, lcg_distance=None):
         self.decisions, self.funcs, self.watchdog = list(decisions), dict(funcs), watchdog
         self.has_actions = any(d.get("kind") == "action" for d in self.decisions)  # rpa9: BAG / RUN visits of the action menu (obs then carries `rng`)
-        self.has_party = any(d.get("kind") == "action" and d.get("action") in PARTY_ACTIONS for d in self.decisions)  # rpa11: obs then carries the party menu / summary facts
+        self.has_party = any(d.get("kind") == "action" and d.get("action") in (*PARTY_ACTIONS, *FORCED_ACTIONS) for d in self.decisions)  # rpa11: obs then carries the party menu / summary facts
         self.has_text = any(d.get("kind") == "action" and d.get("action") in TEXT_ACTIONS for d in self.decisions)  # rpa12: obs then carries the text printer 0's facts
         self.has_menu = any(d.get("kind") == "action" and d.get("action") in (*MENU_ACTIONS, MOVE_B_ACTION, *TEXT_ACTIONS) for d in self.decisions)  # rpa12: obs then carries the key words
+        self.forced_armed = None  # rpa14: a forced-* action armed at its turn's action menu: {action, rec, left}; consumed by the first forced menu (forced_menu)
+        self.forced_act = None
         self.text = None  # rpa12: the text-hold-a / text-stray visit under way: {mode, rec, phase: armed | running, press, pages, prev, stray, ...}
         self.lcg_distance = lcg_distance
         self.party_trace = []  # rpa11 diagnostics (ROM_REPLAY_PARTY_TRACE=1): [frame, fade, cb2, func, slot, sub cursor, tasks, summary page / mon] per frame of a party visit
@@ -313,6 +321,12 @@ class RomDriver:
             self.last_sig, self.last_progress = obs["sig"], self.frame
         elif self.frame - self.last_progress > self.watchdog:
             raise DriverError(f"no progress for {self.watchdog} frames", self.dump(obs, "watchdog"))
+        fa = self.forced_armed
+        if fa is not None and self.forced_act is None:
+            if state not in ("action", "move"):
+                fa["left"] = True
+            elif fa["left"] and state == "action":
+                self.forced_armed = None  # the turn passed without a forced menu: the next action menu is another turn
         if self.text is not None and self.text["phase"] == "running":
             out = self.text_step(obs, state)
             if out is not None:
@@ -395,6 +409,10 @@ class RomDriver:
             if self.frame - since > PARTY_COMMIT_FRAME_CAP:
                 raise DriverError("the ROM refused the switch (the party menu stays open)", self.dump(obs, "rom-refused-switch"))
             return self.pulse()
+        if self.forced_armed is not None and (state == "party-choose" or (self.forced_act is not None and state == "party-other")) and want is not None and want["kind"] == "switch" and not want.get("voluntary"):
+            out = self.forced_menu(obs, state, want)
+            if out is not None:
+                return out
         if state == "party-choose":
             if want is None or want["kind"] not in ("switch", "switch-refused"):
                 raise DriverError("party menu without a switch decision", self.dump(obs, "unplanned-party-menu"))
@@ -464,6 +482,10 @@ class RomDriver:
             self.open_anchor(want, "menuOpenFrame")
             if act["action"] in TEXT_ACTIONS:
                 return self.text_arm(act, want, obs)
+            if act["action"] in FORCED_ACTIONS:
+                self.finish_action(act, want, obs, False)
+                self.forced_armed = {"action": act["action"], "rec": self.action_log[-1], "left": False}
+                return None
         if self.frame - act["first"] > ACTION_CAP:
             raise DriverError(f"the {act['action']} action did not finish in {ACTION_CAP} frames", self.dump(obs, "action-stuck"))
         if act["action"] in PARTY_ACTIONS:
@@ -783,7 +805,7 @@ class RomDriver:
             act["openAccepted"] = cursor != 0
         if act["stage"] != "keys" or probing:
             return []
-        plan = PARTY_PLANS[act["action"]]
+        plan = act.get("plan") or PARTY_PLANS[act["action"]]
         if act["step"] < len(plan) and plan[act["step"]][0] != screen:
             act["wrong"] = act.get("wrong", 0) + 1
             if act["wrong"] < PARTY_WRONG_SCREEN_FRAMES:
@@ -814,6 +836,30 @@ class RomDriver:
                 act["stage"] = "done"
             return self.action_press(act, key, screen, cursor, obs)
         return []
+
+    def forced_menu(self, obs, state, want):
+        """rpa14: the armed forced-* plan at the forced replacement menu (party_action's key logic, FORCED_PLANS). The visit starts on the first frame a party-menu screen takes input and is over on the first
+        input-ready frame of the list after the last press (the key released): the recorded rows are the action's `presses`, `end` "party". -> buttons, or None when the plan is over."""
+        arm = self.forced_armed
+        act = self.forced_act
+        if act is None:
+            screen, _ = self.party_screen(obs, {})
+            if screen is None:
+                return []
+            act = self.forced_act = {"action": arm["action"], "plan": FORCED_PLANS[arm["action"]], "first": self.frame, "stage": "keys", "step": 0, "left": True, "presses": []}
+        if self.frame - act["first"] > ACTION_CAP:
+            raise DriverError(f"the {act['action']} action did not finish in {ACTION_CAP} frames", self.dump(obs, "action-stuck"))
+        if act["stage"] == "done" and not self.hold:
+            screen, cursor = self.party_screen(obs, act)
+            last = act["pending"]["key"] if act.get("pending") else None
+            if screen == "party" and not (last is not None and self.key_held(obs, last)):
+                act["tag"] = f"party:{cursor}"
+                self.close_press(act, obs)
+                rec = arm["rec"]
+                rec.update({"firstFrame": act["first"], "presses": act["presses"], "end": "party"})
+                self.forced_armed = self.forced_act = None
+                return None
+        return self.party_action(act, obs, state, want)
 
     def move_switch_from_menu(self, obs, plan):
         """The move menu while a SELECT swap is planned: cursor to the source slot, SELECT; back at the menu (the ROM left HandleMoveSwitching) the swap is done."""

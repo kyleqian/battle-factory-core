@@ -5,11 +5,11 @@
 import { BAG_MESSAGE_RETURN_AT, FORFEIT_BOX_AT, FORFEIT_CLOSING_RETURN_AT } from "../../src/engine/battleCommandPresentation.ts";
 import { FIGHT_SUBMENU_CLOSE_DELAY } from "../../src/engine/battleMenu.ts";
 import { lcgDistance } from "./gapReplay.ts";
-import { MENU_PLANS, PROBE_READ_FRAMES, MOVE_B_ACTION, PARTY_PLANS, PARTY_CANCEL_SLOT, TEXT_HOLD_STALL_FRAMES, TEXT_STRAY_KEYS, TEXT_STRAY_SPACING, isMenuAction, isPartyAction, type MenuAction, type TextAction, type ActionPress, type ActionRecord, type BattleAction, type PartyAction, type PartyScreen } from "./actionReplay.ts";
+import { MENU_PLANS, PROBE_READ_FRAMES, MOVE_B_ACTION, PARTY_PLANS, FORCED_PLANS, PARTY_CANCEL_SLOT, isForcedAction, TEXT_HOLD_STALL_FRAMES, TEXT_STRAY_KEYS, TEXT_STRAY_SPACING, isMenuAction, isPartyAction, type MenuAction, type TextAction, type ActionPress, type ActionRecord, type BattleAction, type PartyAction, type ForcedAction, type PartyScreen } from "./actionReplay.ts";
 import { PARTY_SELECT_CANCEL_CLOSE_TOTAL_FRAMES, PARTY_SELECT_OPEN_INPUT_FRAMES } from "../../src/engine/battlePartySelect.ts";
 import { advanceSummaryScreen } from "../../src/engine/summaryScreen.ts";
 
-export const ACTION_CURSOR: Record<BattleAction, number> = { bag: 1, "run-no": 3, "run-b": 3, "run-yes": 3, "party-b": 2, "party-cancel": 2, "party-wander": 2, "party-sub-b": 2, "party-summary": 2, "summary-pages": 2, "summary-move": 2, "summary-mon": 2, "menu-wander": 0, "menu-b-start": 0, "move-b": 0, "text-hold-a": 0, "text-stray": 0 };
+export const ACTION_CURSOR: Record<BattleAction, number> = { bag: 1, "run-no": 3, "run-b": 3, "run-yes": 3, "party-b": 2, "party-cancel": 2, "party-wander": 2, "party-sub-b": 2, "party-summary": 2, "summary-pages": 2, "summary-move": 2, "summary-mon": 2, "menu-wander": 0, "menu-b-start": 0, "move-b": 0, "text-hold-a": 0, "text-stray": 0, "forced-summary": 2, "forced-b": 2 };
 const ACTION_CAP = 1500;
 
 export interface ActionIO {
@@ -27,6 +27,22 @@ export interface ActionIO {
   messageKey?(): string;
   /** rpa13: the player's forced-replacement party list takes input (the player's Pokemon fainted in the turn) */
   forcedParty?(): boolean;
+}
+
+function observeSummary(summary: any): { s: PartyScreen | "other"; cursor: number } {
+  const st = advanceSummaryScreen(summary);
+  if (st.moveSelect) return st.moveSelect.phase === "open" && st.moveSelect.elapsed >= 1 && !st.transition && st.isOpen ? { s: "msel", cursor: st.moveSelect.selectedMoveIndex } : { s: "other", cursor: 0 };
+  if (st.transition || st.pageTransition || st.monTransition || !st.isOpen || st.inputLockTicks > 0) return { s: "other", cursor: 0 };
+  return { s: "summary", cursor: SUMMARY_PAGE_INDEX[st.page]! * 8 + st.selectedSlot };
+}
+
+/** rpa14: the forced-replacement selector (state.battleForcedPartySelect, PartySelectState) as the ROM's party screens: list / SEND OUT window / summary; a message, the SEND OUT confirm or the summary's returns are "other". */
+export function observeForced(s: any): { s: PartyScreen | "other"; cursor: number } {
+  if (!s || s.sendOutElapsed !== null) return { s: "other", cursor: 0 };
+  if (s.summary !== null) return observeSummary(s.summary);
+  if (s.message !== null || s.summaryReturnLock !== undefined) return { s: "other", cursor: 0 };
+  if (s.submenuOpen) return { s: "sub", cursor: s.actionCursor };
+  return { s: "party", cursor: s.cursor === "cancel" ? PARTY_CANCEL_SLOT : s.cursor };
 }
 
 /** What the ROM's controller shows on the next tick: the action menu (HandleInputChooseAction), the forfeit question taking input (PlayerHandleYesNoInput), or neither. */
@@ -61,28 +77,24 @@ export function observeParty(p: any, party: any): { s: "action" | PartyScreen | 
   // pty1 (b): the tick that restores the action menu after the party menu's B / CANCEL already takes its key.
   if (party.outcome?.kind === "cancel" && party.closeElapsed !== null && party.closeElapsed + 1 >= PARTY_SELECT_CANCEL_CLOSE_TOTAL_FRAMES) return { s: "action", cursor: p?.actionCursor ?? 0 };
   if (party.outcome !== null) return { s: "other", cursor: 0 };
-  if (party.summary !== null) {
-    const st = advanceSummaryScreen(party.summary);
-    if (st.moveSelect) return st.moveSelect.phase === "open" && st.moveSelect.elapsed >= 1 && !st.transition && st.isOpen ? { s: "msel", cursor: st.moveSelect.selectedMoveIndex } : { s: "other", cursor: 0 };
-    if (st.transition || st.pageTransition || st.monTransition || !st.isOpen || st.inputLockTicks > 0) return { s: "other", cursor: 0 };
-    return { s: "summary", cursor: SUMMARY_PAGE_INDEX[st.page]! * 8 + st.selectedSlot };
-  }
+  if (party.summary !== null) return observeSummary(party.summary);
   if (party.openElapsed < PARTY_SELECT_OPEN_INPUT_FRAMES || party.message !== null || party.summaryReturnLock !== undefined) return { s: "other", cursor: 0 };
   if (party.submenuOpen) return { s: "sub", cursor: party.actionCursor };
   return { s: "party", cursor: party.cursor === "cancel" ? PARTY_CANCEL_SLOT : party.cursor };
 }
 
 /** rpa11: a party-menu visit (actionReplay.ts PARTY_PLANS), the engine's side of romDecisionDriver.py `party_action`. */
-function playPartyAction(action: PartyAction, turn: number, io: ActionIO, probe?: number, openProbe?: readonly [number, number]): ActionRecord {
+export function playPartyAction(action: PartyAction | ForcedAction, turn: number, io: ActionIO, probe?: number, openProbe?: readonly [number, number]): ActionRecord {
+  const forced = isForcedAction(action);
   const presses: ActionPress[] = [];
   const first = io.frame();
-  const plan = PARTY_PLANS[action];
+  const plan = isForcedAction(action) ? FORCED_PLANS[action] : PARTY_PLANS[action];
   const target = ACTION_CURSOR[action];
-  let stage: "nav" | "keys" | "done" = "nav";
+  let stage: "nav" | "keys" | "done" = forced ? "keys" : "nav";
   let step = 0;
   let navs = 0;
   let wrong = 0;
-  let left = false;
+  let left = forced;
   let hold = false;
   let lastPress = 0;
   let probed: number | null = null;
@@ -121,7 +133,7 @@ function playPartyAction(action: PartyAction, turn: number, io: ActionIO, probe?
       hold = true;
       continue;
     }
-    const o = observeParty(io.command(), io.party?.() ?? null);
+    const o = forced ? observeForced(io.party?.() ?? null) : observeParty(io.command(), io.party?.() ?? null);
     if (o.s === "action") {
       tag = `action:${o.cursor}`;
       if (stage === "nav") {
@@ -143,6 +155,10 @@ function playPartyAction(action: PartyAction, turn: number, io: ActionIO, probe?
     }
     if (stage !== "nav") left = true;
     if (o.s !== "other") tag = `${o.s}:${o.cursor}`;
+    if (forced && stage === "done" && o.s === "party") {
+      closePress();
+      return rec("party");
+    }
     const probing = openProbe !== undefined && stage === "keys" && step === openProbe[1] + 1 && openProbed === null;
     if (probing && io.frame() - lastPress === openProbe![0]) {
       openProbed = io.frame();

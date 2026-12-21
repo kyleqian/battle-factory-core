@@ -78,7 +78,7 @@ export function goonVariantCompare(rom: GoonVariantRecord | null, engine: GoonVa
     firstDiff: rows.find((row) => row.match !== true)?.i ?? null, rows };
 }
 
-export const BATTLE_ACTIONS = ["bag", "run-no", "run-b", "run-yes", "party-b", "party-cancel", "party-wander", "party-sub-b", "party-summary", "summary-pages", "summary-move", "summary-mon", "menu-wander", "menu-b-start", "move-b", "text-hold-a", "text-stray"] as const;
+export const BATTLE_ACTIONS = ["bag", "run-no", "run-b", "run-yes", "party-b", "party-cancel", "party-wander", "party-sub-b", "party-summary", "summary-pages", "summary-move", "summary-mon", "menu-wander", "menu-b-start", "move-b", "text-hold-a", "text-stray", "forced-summary", "forced-b"] as const;
 export type BattleAction = (typeof BATTLE_ACTIONS)[number];
 /** rpa11: the party-menu visits (tools/audio/romDecisionDriver.py PARTY_ACTIONS / PARTY_PLANS, pinned by tests/rpa11PartyActions.test.ts): POKEMON, then each step's press when its screen takes input.
  * screen: party | sub (the row's SUMMARY / CANCEL window) | summary; key "@N" is the party cursor to slot N (UP / DOWN, no press when there), "@cancel" to CANCEL (7). */
@@ -101,6 +101,16 @@ export const PARTY_PLANS: Record<PartyAction, readonly PartyStep[]> = {
   "summary-mon": [...SUMMARY_OPEN, ...["DOWN", "DOWN", "UP", "UP", "UP", "RIGHT", "DOWN", "DOWN", "DOWN", "UP", "UP", "UP", "RIGHT", "DOWN", "UP", "DOWN", "UP", "RIGHT", "DOWN", "UP"].map((k): PartyStep => ["summary", k]), ...SUMMARY_CLOSE],
 };
 export const PARTY_CANCEL_SLOT = 7;
+/** rpa14: the forced-replacement menu (the player's Pokemon fainted; party_menu.c HandleChooseMonCancel, PARTY_ACTION_SEND_OUT: B and A on CANCEL only play SE_FAILURE, the menu stays). The plan runs at the first forced menu
+ * of the entry's turn, whenever it takes input, then the planned switch is made as before; tools/audio/romDecisionDriver.py FORCED_PLANS pins the same lists (tests/rpa14ForcedMenu.test.ts).
+ * forced-summary: SUMMARY of slot 1 (one page RIGHT), B back to the window, B to the list, B on the list (refused). forced-b: B, the cursor to CANCEL, A on CANCEL (refused), back to slot 1, B. */
+export const FORCED_ACTIONS = ["forced-summary", "forced-b"] as const;
+export type ForcedAction = (typeof FORCED_ACTIONS)[number];
+export const FORCED_PLANS: Record<ForcedAction, readonly PartyStep[]> = {
+  "forced-summary": [["party", "@1"], ["party", "A"], ["sub", "DOWN"], ["sub", "A"], ["summary", "RIGHT"], ["summary", "B"], ["sub", "B"], ["party", "B"]],
+  "forced-b": [["party", "B"], ["party", "@cancel"], ["party", "A"], ["party", "@1"], ["party", "B"]],
+};
+export const isForcedAction = (a: BattleAction): a is ForcedAction => (FORCED_ACTIONS as readonly string[]).includes(a);
 export const isPartyAction = (a: BattleAction): a is PartyAction => (PARTY_ACTIONS as readonly string[]).includes(a);
 /** rpa12: the menu visits no replay drove (tools/audio/romDecisionDriver.py MENU_PLANS, pinned by tests/rpa12MenuTextActions.test.ts): the keys go to the action menu one at a time, each when the menu
  * takes input. menu-wander: the cursor over every edge; menu-b-start: B and START (no-ops in singles). move-b: FIGHT, B in the move menu (the turn then presses FIGHT and the move again).
@@ -187,7 +197,7 @@ export function moveOpenLagRows(rom: ActionRecord | undefined, engine: ActionRec
  * exactly: rows of a party-sub-b / party-summary visit, the window-open row (party A, after sub:*) and the window-close row (sub B, after party:*) with `toNextInput` ROM 3 against engine 2 (or equal),
  * every later row's frame shifted by the lags before it and nothing else; stage, key, cursor, draws, `after` and every other row's toNextInput equal. At least one lag row (else it is a plain match). */
 export const PARTY_WINDOW_LAG_CLASS = "rom-cpu-lag-frame-party-window";
-const PARTY_WINDOW_LAG_ACTIONS: readonly string[] = ["party-sub-b", "party-summary", "summary-pages", "summary-move", "summary-mon"];
+const PARTY_WINDOW_LAG_ACTIONS: readonly string[] = ["party-sub-b", "party-summary", "summary-pages", "summary-move", "summary-mon", "forced-summary"];
 const isPartyWindowRow = (p: ActionPress) => (p.stage === "party" && p.key === "A" && p.after?.startsWith("sub:") === true) || (p.stage === "sub" && p.key === "B" && p.after?.startsWith("party:") === true);
 export function partyWindowLagRows(rom: ActionRecord | undefined, engine: ActionRecord | undefined): boolean {
   if (rom === undefined || engine === undefined || rom.action !== engine.action || !PARTY_WINDOW_LAG_ACTIONS.includes(rom.action) || rom.presses.length !== engine.presses.length) return false;
@@ -214,7 +224,7 @@ const PARTY_GATE_PHASE_ROWS: readonly { name: string; applies: (p: ActionPress) 
   { name: "party-return", applies: (p) => p.stage === "party" && p.key === "B" && p.after?.startsWith("action:") === true, rom: 77, engine: 78 },
 ];
 export function partyGatePhaseRows(rom: ActionRecord | undefined, engine: ActionRecord | undefined): boolean {
-  if (rom === undefined || engine === undefined || rom.action !== engine.action || !(PARTY_ACTIONS as readonly string[]).includes(rom.action) || rom.presses.length !== engine.presses.length) return false;
+  if (rom === undefined || engine === undefined || rom.action !== engine.action || (!(PARTY_ACTIONS as readonly string[]).includes(rom.action) && !(FORCED_ACTIONS as readonly string[]).includes(rom.action)) || rom.presses.length !== engine.presses.length) return false;
   const lagAllowed = PARTY_WINDOW_LAG_ACTIONS.includes(rom.action);
   const seen = new Set<string>();
   let shift = 0;
@@ -299,6 +309,7 @@ export function battleActionCompare(entries: readonly BattleActionEntry[], rom: 
     const r = rom.find((a) => a.turn === entry.turn);
     const e = engine.find((a) => a.turn === entry.turn);
     if (r === undefined && e === undefined) return { turn: entry.turn, action: entry.action, applied: false, match: true, matchExceptKnown: true, why: `the battle ended before its turn ${entry.turn} action menu` };
+    if (isForcedAction(entry.action) && (r?.presses.length ?? 0) === 0 && (e?.presses.length ?? 0) === 0) return { turn: entry.turn, action: entry.action, applied: false, match: true, matchExceptKnown: true, why: `no forced-replacement menu opened in turn ${entry.turn} (either side)` };
     const rows: Record<string, unknown>[] = [];
     const count = Math.max(r?.presses.length ?? 0, e?.presses.length ?? 0);
     for (let i = 0; i < count; i += 1) {
