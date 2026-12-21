@@ -34,6 +34,7 @@ import {
   type LiveBattleMemberView,
   type SummaryAilment,
 } from "./factoryRentalPresentation.ts";
+import { summaryMoveStepReadLoss } from "./summaryMoveSelectLag.ts";
 import { BGM_BATTLE, scheduleSummaryOpenCry, scheduleSummaryStepSounds, type SummarySoundContext } from "./screenSounds.ts";
 import {
   advanceSummaryScreen,
@@ -42,6 +43,7 @@ import {
   requestSummaryMoveSelect,
   requestSummaryMoveSelectClose,
   requestSummaryMoveSelectionChange,
+  summaryMoveSelectReadLost,
   requestSummaryPageChange,
   requestSummaryScreenExit,
   type SummaryScreenState,
@@ -185,8 +187,9 @@ function stepSettledBattlePartySummary(
   if (next.transition || next.pageTransition || next.monTransition || !next.isOpen) return next;
   if (next.moveSelect) {
     const populatedMoves = mons[next.selectedSlot]?.moves.map((move) => move.id !== 0);
-    if (newKeys.has("UP")) return requestSummaryMoveSelectionChange(next, "up", populatedMoves);
-    if (newKeys.has("DOWN")) return requestSummaryMoveSelectionChange(next, "down", populatedMoves);
+    const moveReadLoss = (index: number) => summaryMoveStepReadLoss(mons[next.selectedSlot]?.moves[index], next.page);
+    if (newKeys.has("UP")) return requestSummaryMoveSelectionChange(next, "up", populatedMoves, moveReadLoss);
+    if (newKeys.has("DOWN")) return requestSummaryMoveSelectionChange(next, "down", populatedMoves, moveReadLoss);
     if (newKeys.has("A") || newKeys.has("B")) return requestSummaryMoveSelectClose(next);
     return next;
   }
@@ -197,6 +200,13 @@ function stepSettledBattlePartySummary(
   if (newKeys.has("A")) return next.page === "info" ? requestSummaryScreenExit(next) : requestSummaryMoveSelect(next);
   if (newKeys.has("B")) return requestSummaryScreenExit(next);
   return next;
+}
+
+/** rpa18: a battle summary's move selector (voluntary or forced party menu) is inside the ReadKeys-less iterations its last key's pass left. */
+export function battleSummaryReadLost(
+  orchestrator: { readonly battlePartySelect?: { readonly summary: SummaryScreenState | null } | null; readonly battleForcedPartySelect?: { readonly summary: SummaryScreenState | null } | null } | null | undefined,
+): boolean {
+  return summaryMoveSelectReadLost(orchestrator?.battlePartySelect?.summary) || summaryMoveSelectReadLost(orchestrator?.battleForcedPartySelect?.summary);
 }
 
 /** True on the tick BeginCloseSummaryScreen fires: the settled summary just began its fade back to the menu. */

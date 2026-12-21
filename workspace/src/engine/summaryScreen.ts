@@ -20,6 +20,7 @@ import {
   FADE_IN_TICKS,
 } from "./paletteFade.ts";
 import { playSelectSe } from "./screenSounds.ts";
+import { SUMMARY_MOVE_SELECT_OPEN_READ_LOSS } from "./summaryMoveSelectLag.ts";
 
 /**
  * pokemon_summary_screen.c Task_HandleInput (:1534) and SpriteCB_Pokemon (:3998) wait for !gPaletteFade.active. palette.c
@@ -98,6 +99,8 @@ export interface SummaryMoveSelectState {
   /** Non-null through the source's two-tick BG/OAM handoff after navigation. */
   readonly pendingPresentedMoveIndex: number | null;
   readonly pendingPresentationTicks: number;
+  /** Main-loop iterations still without a ReadKeys after the accepted key's pass overran its frame (rpa18); absent = 0. */
+  readonly readLossTicks?: number;
   /**
    * ChangeSelectedMove's CANCEL-row branches restart Task_SlidePowerAccWindow:
    * a move -> CANCEL step slides the effect panel out (0, +3) and clears the
@@ -485,8 +488,14 @@ export function requestSummaryMoveSelect(state: SummaryScreenState): SummaryScre
       selectorAnimationClock: 0,
       pendingPresentedMoveIndex: null,
       pendingPresentationTicks: 0,
+      readLossTicks: SUMMARY_MOVE_SELECT_OPEN_READ_LOSS,
     },
   };
+}
+
+/** True while the move selector's last key pass keeps the ROM's next ReadKeys from running (the engine skips that tick's key read). */
+export function summaryMoveSelectReadLost(state: SummaryScreenState | null | undefined): boolean {
+  return (state?.moveSelect?.readLossTicks ?? 0) > 0;
 }
 
 /** ChangeSelectedMove; all four anchor moves are populated, followed by CANCEL. */
@@ -495,6 +504,8 @@ export function requestSummaryMoveSelectionChange(
   direction: SummaryMonDirection,
   /** Per move slot: summary.moves[i] != MOVE_NONE (default: all four). */
   populatedMoves: readonly boolean[] = [true, true, true, true],
+  /** Lost ReadKeys after a step onto move `index` (summaryMoveStepReadLoss); omitted = none. */
+  moveReadLoss?: (index: number) => number,
 ): SummaryScreenState {
   const select = state.moveSelect;
   if (!select || select.phase !== "open" || select.elapsed < 1) return state;
@@ -530,6 +541,7 @@ export function requestSummaryMoveSelectionChange(
       selectorAnimationClock: 0,
       pendingPresentedMoveIndex: selectedMoveIndex,
       pendingPresentationTicks: leavesCancel ? leaveTicks : 2,
+      readLossTicks: entersCancel ? 0 : moveReadLoss?.(selectedMoveIndex) ?? 0,
     },
   };
 }
@@ -547,6 +559,7 @@ export function requestSummaryMoveSelectClose(state: SummaryScreenState): Summar
       elapsed: 0,
       pendingPresentedMoveIndex: null,
       pendingPresentationTicks: 0,
+      readLossTicks: 0,
     },
   };
 }
@@ -600,6 +613,7 @@ function advanceSummaryScreenTask(state: SummaryScreenState): SummaryScreenState
         pendingPresentedMoveIndex:
           installPending ? null : select.pendingPresentedMoveIndex,
         pendingPresentationTicks,
+        readLossTicks: Math.max(0, (select.readLossTicks ?? 0) - 1),
         ...advancedCancelSlide(select),
       },
       openElapsed: state.openElapsed + (advanceMonClock ? 1 : 0),

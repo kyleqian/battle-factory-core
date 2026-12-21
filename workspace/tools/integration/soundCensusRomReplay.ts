@@ -24,6 +24,7 @@
 //   Open Level (opl3, docs/opl3-open-level-rom-replay.md): --level=open (or the environment variable ROM_REPLAY_LEVEL=open) on `request` / `replay` / `compare` /
 //     `native`: the census battle of the seed at Open Level (the deal and the orchestrator's lvlMode, as lsd194Census.ts --level=open), a `level: 100` lab request
 //     (the lab stages frontier.lvlMode 1 and the ROM builds both parties at 100), and the engine battle rebuilt from the ROM at level 100. Absent = Level 50, unchanged.
+import { battleSummaryReadLost } from "../../src/engine/battlePartySummary.ts";
 import { draftHoldCompare, parseDraftHold, type EngineDraftHold } from "./draftHoldReplay.ts";
 import { draftMenuCompare, parseDraftMenu, type DraftActionOption, type EngineDraftAction, type EngineDraftMenu } from "./draftMenuReplay.ts";
 import { draftSummaryCompare, parseDraftSummary, parseDraftSummary2, parseDraftSummaryKeys, romHoldFrames, romKeyPresses, type EngineDraftSummaryFrames } from "./draftSummaryReplay.ts";
@@ -386,8 +387,12 @@ function play(initial: any, record: boolean, patchRng: number | null = null, pla
   const battleActionPlan = currentBattleActions; const actionRecords: ActionRecord[] = []; let turnCounter = 0;
   const moveSwitchPlan = currentMoveSwitch; let moveSwitchRecord: EngineMoveSwitch | null = null; let lastRng = 0;
   const owned = () => Boolean(state.battleStartIntro || state.battleResolutionPresentation || state.battleCommandPresentation);
+  // rpa18: core.ts's summaryReadLost for this orchestrator-level replay: no ReadKeys while a summary move select owes lost iterations.
+  let lastReadHeld = false;
   const step = (buttons: readonly string[] = [], fresh: readonly string[] = buttons) => {
     if (++frame > frameBudget) throw new Error("frame budget");
+    if (battleSummaryReadLost(state)) fresh = [];
+    else lastReadHeld = buttons.length > 0;
     if (frame0 !== null) {
       const last = inputs.at(-1);
       if (last && last.buttons.join() === buttons.join()) last.frames += 1; else inputs.push({ frames: 1, buttons: [...buttons] });
@@ -482,7 +487,7 @@ function play(initial: any, record: boolean, patchRng: number | null = null, pla
         if (forcedArm !== null && !openSwitch && frame0 !== null) {
           // rpa14: the armed forced-menu action plays at the first forced menu that takes input, by the ROM driver's presses; the planned switch follows.
           const arm = forcedArm; forcedArm = null;
-          const forcedIO = { step: (b: readonly string[]) => step(b), command: () => state.battleCommandPresentation, frame: () => frame, ended: () => ended, rng: () => state.battle?.rng.value ?? 0, party: () => state.battleForcedPartySelect };
+          const forcedIO = { step: (b: readonly string[]) => step(b), command: () => state.battleCommandPresentation, frame: () => frame, ended: () => ended, rng: () => state.battle?.rng.value ?? 0, party: () => state.battleForcedPartySelect, readHeld: () => lastReadHeld };
           const done = playPartyAction(arm.action, arm.turn, forcedIO);
           Object.assign(arm.rec, done);
           if (done.end === "stuck" && !ended) throw new Error(`forced action ${arm.action} at turn ${arm.turn}: the engine's forced menu did not finish it`);
@@ -539,7 +544,7 @@ function play(initial: any, record: boolean, patchRng: number | null = null, pla
         const delayEnv = Number(process.env.ROM_REPLAY_ACTION_FIRST_DELAY ?? 0) || 0;
         const actionDecision: Decision = { kind: "action", action: actionNow, turn: turnIndex, ...(probeN === undefined ? {} : { probe: probeN }), ...(openProbeN === undefined ? {} : { openProbe: openProbeN }), ...(delayEnv === 0 ? {} : { firstDelay: delayEnv }), menuOpenFrame: actionMenuFrame, commitFrame: null };
         decisions.push(actionDecision); wide.push(wideNow);
-        const actionIO = { step: (b: readonly string[]) => step(b), command: () => state.battleCommandPresentation, frame: () => frame, ended: () => ended, rng: () => state.battle?.rng.value ?? 0, party: () => state.battlePartySelect, turnStep, messageKey, resPhase };
+        const actionIO = { step: (b: readonly string[]) => step(b), command: () => state.battleCommandPresentation, frame: () => frame, ended: () => ended, rng: () => state.battle?.rng.value ?? 0, party: () => state.battlePartySelect, readHeld: () => lastReadHeld, turnStep, messageKey, resPhase };
         if (isForcedAction(actionNow)) {
           // rpa14: no visit at the action menu; the turn's own decisions run and the plan plays at the forced replacement menu (until(), as the ROM driver's party-choose state does)
           const rec: ActionRecord = { turn: turnIndex, action: actionNow, presses: [], end: "return" };

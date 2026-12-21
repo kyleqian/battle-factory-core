@@ -27,6 +27,8 @@ export interface ActionIO {
   messageKey?(): string;
   /** rpa13: the player's forced-replacement party list takes input (the player's Pokemon fainted in the turn) */
   forcedParty?(): boolean;
+  /** rpa18: the engine's last ReadKeys saw a key held (a lost read leaves the press's read standing), as the ROM driver's any_key_held guard on the move select */
+  readHeld?(): boolean;
 }
 
 function observeSummary(summary: any): { s: PartyScreen | "other"; cursor: number } {
@@ -133,7 +135,8 @@ export function playPartyAction(action: PartyAction | ForcedAction, turn: number
       hold = true;
       continue;
     }
-    const o = forced ? observeForced(io.party?.() ?? null) : observeParty(io.command(), io.party?.() ?? null);
+    const seen = forced ? observeForced(io.party?.() ?? null) : observeParty(io.command(), io.party?.() ?? null);
+    const o = seen.s === "msel" && io.readHeld?.() ? { s: "other" as const, cursor: 0 } : seen;
     if (o.s === "action") {
       tag = `action:${o.cursor}`;
       if (stage === "nav") {

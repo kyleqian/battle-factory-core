@@ -75,9 +75,12 @@ import {
   requestSummaryMoveSelectionChange,
   requestSummaryScreenExit,
   requestSummaryPageChange,
+  summaryMoveSelectReadLost,
   summaryPageLayerOffsets,
   type SummaryScreenState,
 } from "./summaryScreen.ts";
+import { summaryMoveStepReadLoss } from "./summaryMoveSelectLag.ts";
+import { battleSummaryReadLost } from "./battlePartySummary.ts";
 import {
   renderSummaryBattleMovesPage,
   renderSummaryBattleMoveSelectPage,
@@ -1307,13 +1310,18 @@ function lobbyTicksSinceEntry(
 
 const NO_KEYS: ReadonlySet<GbaButton> = new Set();
 
+/** rpa18: a summary move selector's last key pass overran its frame, so this tick's main-loop pass never reaches ReadKeys. */
+function summaryReadLost(state: EngineState): boolean {
+  return summaryMoveSelectReadLost(state.summaryScreen) || battleSummaryReadLost(state.factoryRoundBattleOrchestrator);
+}
+
 function tickEngineState(state: EngineState, buttons: ReadonlySet<GbaButton>): EngineState {
-  const keyReadLost = state.draftScreen.keyReadLost;
+  const keyReadLost = state.draftScreen.keyReadLost || summaryReadLost(state);
   const { newKeys, newAndRepeatedKeys, heldKeys, next: keyRepeat } = keyReadLost
     ? { newKeys: NO_KEYS, newAndRepeatedKeys: NO_KEYS, heldKeys: remapHeld(buttons, state.keyRepeat.buttonMode), next: state.keyRepeat }
     : readKeys(buttons, state.keyRepeat);
   if (state.resultHold) return tickResultHold(state, state.resultHold, newKeys, keyRepeat);
-  let draftScreen = keyReadLost ? { ...state.draftScreen, keyReadLost: false } : state.draftScreen;
+  let draftScreen = state.draftScreen.keyReadLost ? { ...state.draftScreen, keyReadLost: false } : state.draftScreen;
   let summaryScreen = advanceSummaryScreen(state.summaryScreen);
   // main.c:366: frontier battles freeze the per-VBlank call. Postwin handles
   // its clear tick and small teardown bursts explicitly below.
@@ -3205,10 +3213,12 @@ function tickEngineState(state: EngineState, buttons: ReadonlySet<GbaButton>): E
     const summaryBefore = summaryScreen;
     if (summaryScreen.moveSelect) {
       const populatedMoves = draftScreen.rentals[summaryScreen.selectedSlot]?.moves.map((move) => move.id !== 0);
+      const moveReadLoss = (index: number) =>
+        summaryMoveStepReadLoss(draftScreen.rentals[summaryScreen.selectedSlot]?.moves[index], summaryScreen.page);
       if (newKeys.has("UP")) {
-        summaryScreen = requestSummaryMoveSelectionChange(summaryScreen, "up", populatedMoves);
+        summaryScreen = requestSummaryMoveSelectionChange(summaryScreen, "up", populatedMoves, moveReadLoss);
       } else if (newKeys.has("DOWN")) {
-        summaryScreen = requestSummaryMoveSelectionChange(summaryScreen, "down", populatedMoves);
+        summaryScreen = requestSummaryMoveSelectionChange(summaryScreen, "down", populatedMoves, moveReadLoss);
       } else if (newKeys.has("A") || newKeys.has("B")) {
         summaryScreen = requestSummaryMoveSelectClose(summaryScreen);
       }
