@@ -195,6 +195,37 @@ export function partyWindowLagRows(rom: ActionRecord | undefined, engine: Action
   return shift > 0;
 }
 
+/** pty1e: a second ROM CPU-phase family in the party visits, three one-frame input gates that open on the ROM one frame off the engine's constant on some seeds (press-phase sweeps, docs/parity-mac/round-replay.md
+ * "pty1e"): the list's open after the A on POKEMON (ROM 66 against 67: a key at 65 is ignored and 66 taken on the ROM, the engine takes 67), the second RIGHT on the summary (ROM 11 against 10) and the B out of
+ * the summary (ROM 68 against 69). Class `rom-cpu-phase-party-gate` accepts exactly those three row shapes (each at most once), with pty1d's lag rows allowed beside them, every later row's frame shifted by the
+ * lags and the gate deltas before it and nothing else; at least one gate row (else pty1d's class or a plain match). */
+export const PARTY_GATE_PHASE_CLASS = "rom-cpu-phase-party-gate";
+const PARTY_GATE_PHASE_ROWS: readonly { name: string; applies: (p: ActionPress) => boolean; rom: number; engine: number }[] = [
+  { name: "open", applies: (p) => p.stage === "menu" && p.key === "A" && p.after?.startsWith("party:") === true, rom: 66, engine: 67 },
+  { name: "summary-page", applies: (p) => p.stage === "summary" && p.key === "RIGHT" && p.cursorBefore === 9 && p.after === "summary:17", rom: 11, engine: 10 },
+  { name: "summary-exit", applies: (p) => p.stage === "summary" && p.key === "B" && p.after?.startsWith("sub:") === true, rom: 68, engine: 69 },
+];
+export function partyGatePhaseRows(rom: ActionRecord | undefined, engine: ActionRecord | undefined): boolean {
+  if (rom === undefined || engine === undefined || rom.action !== engine.action || !(PARTY_ACTIONS as readonly string[]).includes(rom.action) || rom.presses.length !== engine.presses.length) return false;
+  const lagAllowed = PARTY_WINDOW_LAG_ACTIONS.includes(rom.action);
+  const seen = new Set<string>();
+  let shift = 0;
+  for (let i = 0; i < rom.presses.length; i += 1) {
+    const r = rom.presses[i] as ActionPress;
+    const e = engine.presses[i] as ActionPress;
+    const gate = PARTY_GATE_PHASE_ROWS.find((g) => g.applies(e) && r.toNextInput === g.rom && e.toNextInput === g.engine);
+    const lag = lagAllowed && isPartyWindowRow(e) && r.toNextInput === 3 && e.toNextInput === 2;
+    if (gate !== undefined) {
+      if (seen.has(gate.name)) return false;
+      seen.add(gate.name);
+    }
+    if (r.frame !== e.frame + shift || JSON.stringify(actionSig({ ...r, frame: e.frame, toNextInput: gate !== undefined || lag ? e.toNextInput : r.toNextInput })) !== JSON.stringify(actionSig(e))) return false;
+    if (gate !== undefined) shift += gate.rom - gate.engine;
+    if (lag) shift += 1;
+  }
+  return seen.size > 0;
+}
+
 const actionSig = (p: ActionPress | undefined) => (p === undefined ? null : [p.stage, p.key, p.cursorBefore, p.frame, p.toNextInput, p.draws, ...(p.after === undefined ? [] : [p.after])]);
 /** Rows per planned action of one battle: the ROM driver's presses (romDecisionDriver.py `battle_action`) against the engine's (battleActionEngine.ts): stage, key, cursor, frame from the first
  * action-menu frame, frames to the next input-ready frame (or the menu's return), LCG draws over them; the visit's end (return / forfeit); a forfeit also needs the ROM's outcome 9. The round's
@@ -242,9 +273,10 @@ export function battleActionCompare(entries: readonly BattleActionEntry[], rom: 
     const diffRows = rows.filter((row) => row.match !== true);
     const knownLag = diffRows.length === 2 && moveOpenLagRows(r, e);
     const knownPartyWindow = diffRows.length > 0 && partyWindowLagRows(r, e);
+    const knownPartyGate = diffRows.length > 0 && !knownPartyWindow && partyGatePhaseRows(r, e);
     const aiPassBlock = isMenuAction(entry.action) && r !== undefined && e !== undefined && endOk && sideMatch && diffRows.length > 0 && aiPassBlockedFirstKey(entry.turn, r.presses, e.presses);
     const plain = endOk && sideMatch && (diffRows.length === 0 || knownLag);
-    return { turn: entry.turn, action: entry.action, applied: true, match: plain, ...(knownLag ? { known: MOVE_OPEN_LAG_CLASS } : knownPartyWindow ? { known: PARTY_WINDOW_LAG_CLASS } : {}), ...(aiPassBlock ? { knownDifference: AI_PASS_BLOCK_CLASS } : {}), matchExceptKnown: plain || aiPassBlock || (endOk && sideMatch && knownPartyWindow), ...(r?.pages === undefined && e?.pages === undefined ? {} : { pages: { rom: r?.pages ?? null, engine: e?.pages ?? null, menuReady: { rom: r?.menuReady ?? null, engine: e?.menuReady ?? null }, stalls: { rom: r?.stalls ?? null, engine: e?.stalls ?? null }, match: sideMatch } }), romEnd: r?.end ?? null, engineEnd: e?.end ?? null, ...(r?.end === "forfeit" ? { romOutcome } : {}),
+    return { turn: entry.turn, action: entry.action, applied: true, match: plain, ...(knownLag ? { known: MOVE_OPEN_LAG_CLASS } : knownPartyWindow ? { known: PARTY_WINDOW_LAG_CLASS } : knownPartyGate ? { known: PARTY_GATE_PHASE_CLASS } : {}), ...(aiPassBlock ? { knownDifference: AI_PASS_BLOCK_CLASS } : {}), matchExceptKnown: plain || aiPassBlock || (endOk && sideMatch && (knownPartyWindow || knownPartyGate)), ...(r?.pages === undefined && e?.pages === undefined ? {} : { pages: { rom: r?.pages ?? null, engine: e?.pages ?? null, menuReady: { rom: r?.menuReady ?? null, engine: e?.menuReady ?? null }, stalls: { rom: r?.stalls ?? null, engine: e?.stalls ?? null }, match: sideMatch } }), romEnd: r?.end ?? null, engineEnd: e?.end ?? null, ...(r?.end === "forfeit" ? { romOutcome } : {}),
       firstDiff: diffRows[0]?.i ?? null, rows };
   });
   return { match: actions.every((a) => a.match === true), matchExceptKnown: actions.every((a) => a.matchExceptKnown === true), applied: actions.filter((a) => a.applied).length, actions };
