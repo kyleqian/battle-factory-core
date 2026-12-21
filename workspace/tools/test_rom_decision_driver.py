@@ -722,9 +722,17 @@ class MenuTextActionTest(unittest.TestCase):
     def test_a_page_is_the_frame_its_first_glyph_is_on_screen_one_after_the_printer_goes_active(self):
         # rpa12b: the printer goes active in the main-loop pass; the glyph tiles reach VRAM in the next VBlank's DMA3, so the screen shows it a frame later (the engine's message command entry)
         self.assertEqual(rd.TEXT_PAGE_SCREEN_LAG, 1)
-        printer = [(0, 0)] * 12 + [(1, 100 + i) for i in range(5)] + [(0, 0)] * 3 + [(1, 50)]
+        printer = [(0, 0)] * 12 + [(1, 100 + i) for i in range(5)] + [(0, 104)] * 3 + [(1, 50)]
         _, t = self.text_visit("text-hold-a", printer)
         self.assertEqual(t["pages"], [13 + 1, 21 + 1])  # RAM edges at rel 13 and rel 21 (currentChar back to 50 is a new page)
+
+    def test_an_inactive_pointer_reset_is_a_page_and_an_unchanged_pointer_is_not(self):
+        # txp2: an empty string (EMPTYSTRING3) starts and ends between two samples; the printer is never active, only currentChar goes back to the buffer start (seed 2179994 rel 442)
+        printer = [(0, 0)] * 5 + [(1, 325)] * 3 + [(0, 354)] * 4 + [(0, 325)] * 3 + [(0, 354)] * 3 + [(0, 325)] * 2
+        _, t = self.text_visit("text-hold-a", printer)
+        self.assertEqual(t["pages"], [6 + 1, 13 + 1, 19 + 1])  # active edge at rel 6, resets at rel 13 and 19; a pointer that stays put makes none
+        _, t = self.text_visit("text-hold-a", [(0, 354)] * 8 + [(0, 400)] * 3)
+        self.assertEqual(t["pages"], [])  # a rising pointer (the turn-end prompt) is no start either
 
     def test_the_menus_own_prompt_edge_is_dropped_only_when_it_is_near_the_menu_ready_frame(self):
         # rpa12c: seed 2179800 has the prompt's edge 7 frames before the menu is ready (dropped); seed 2179990's last start is a turn message 104 frames before (kept)

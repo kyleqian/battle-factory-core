@@ -617,7 +617,7 @@ class RomDriver:
 
     def text_step(self, obs, state):
         """rpa12: runs from the frame after the move's A until the next action menu takes input. Pages: the frames (from that A) a message starts printing (text printer 0 turns active, or its
-        currentChar pointer moves back). text-hold-a keeps A down every frame; a held key makes no new edge, so a turn that waits for one is released for one frame after TEXT_HOLD_STALL_FRAMES
+        currentChar pointer moves back, active or not: an empty string never shows as active at a sample). text-hold-a keeps A down every frame; a held key makes no new edge, so a turn that waits for one is released for one frame after TEXT_HOLD_STALL_FRAMES
         without a page (recorded in `stalls`). text-stray presses SELECT, LEFT, B on alternate frames from the first message's first frame; the usual A pulse runs in between."""
         t = self.text
         rel = self.frame - t["first"]
@@ -651,7 +651,8 @@ class RomDriver:
         active, ptr = obs.get("tpActive", 0), obs.get("tpChar", 0)
         if TEXT_TRACE:
             t["rec"].setdefault("trace", []).append([rel, active, obs.get("tpState"), ptr, obs.get("tpSped"), obs["func"] & ~1, obs.get("keys"), obs.get("rng"), obs.get("dma"), obs.get("vramSum")])
-        started = bool(active) and (not t["wasActive"] or (t["prev"] is not None and ptr < t["prev"]))
+        # an empty string (STRINGID_EMPTYSTRING3: Earthquake / Magnitude, every multi-hit hit, a two-turn charge, Focus Punch) starts and finishes between two samples: only the pointer reset shows it, with the printer inactive
+        started = (bool(active) and not t["wasActive"]) or (t["prev"] is not None and ptr < t["prev"])
         t["wasActive"], t["prev"] = bool(active), ptr
         if started:
             t["pages"].append(rel + TEXT_PAGE_SCREEN_LAG)
