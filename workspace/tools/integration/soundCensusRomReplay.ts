@@ -468,7 +468,7 @@ function play(initial: any, record: boolean, patchRng: number | null = null, pla
     textHeld = new Set(held);
     step(held, fresh);
   };
-  const resPhase = () => { const r: any = state.battleResolutionPresentation; return r ? `${r.lifecycle.phase}:${r.lifecycle.phaseElapsed}:${r.segmentIndex}.${r.commandIndex}` : null; };
+  const resPhase = () => { const r: any = state.battleResolutionPresentation; return r ? `${r.lifecycle.phase}:${r.lifecycle.phaseElapsed}:${r.segmentIndex}.${r.commandIndex}:${r.segments?.[r.segmentIndex]?.commands?.[r.commandIndex]?.type ?? ""}` : null; };
   const messageKey = (): string => {
     const res: any = state.battleResolutionPresentation;
     if (!res || (res.lifecycle.phase !== "presenting" && res.lifecycle.phase !== "awaiting-message-dismiss")) return "";
