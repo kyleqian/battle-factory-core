@@ -19,7 +19,7 @@ exclusions are superseded. Unrelated expansions stay parked.
   NOT the user's first turn and the `< 150` roll (+1) on its first turn. `runCvMagicCoat` (`src/engine/factoryAiCheckViability.ts` ~:7923) branches on
   `attackerIsFirstTurn !== 0` the other way round. Same draw count and RNG endpoint; only the score differs.
 - **Reach:** the only Magic Coat carriers (pool indices 121, 220, 251) appear at challengeNum 0-2, where CheckViability does not run (AI mask 0 / 1).
-- **Fix:** swap the two branches; `tests/factoryAiCheckViability.test.ts` ~:6576-6630 encode the inverted semantics and must change with it. A ROM twin lab
+- **Fixed on `carry/ai249` (not yet on master; ROM 104 / 104):** swap the two branches; `tests/factoryAiCheckViability.test.ts` ~:6576-6630 encode the inverted semantics and must change with it. A ROM twin lab
   (the Curse pair's pattern) at a high mask would pin it. `.integration/briefs/dca8-audit.md`.
 
 ## #248 — After a turn the ROM blocks input and the bounce while the foe AI scores its move (aic1, 2026-12-20; a timing residual with a lead)
