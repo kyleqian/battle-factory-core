@@ -15,6 +15,7 @@ One table of the C-against-engine audits, so no area is read twice (user plan of
 | dca7 | 2026-12-21 | end-of-turn order (`DoBattlerEndTurnEffects` / `DoFieldEndTurnEffects`, 42 sites) and the Factory between battles (`battle_factory.c` trainer / set / IV / rental rolls, swap, Head, restore; 25 sites) | 0 (5 UNSURE: presentation-only or unreachable) | `.integration/briefs/dca7-audit.md`; a quick pass (11 min, no ROM lab, ROM receipts + reading): a map, not a deep verdict on end-turn order |
 | dca8 | 2026-12-21 | the AI's switch and item choice (`battle_ai_switch_items.c`, 12 functions) and every `if_random_*` site in the AI scripts (145), branch by branch | 1 (`AI_CV_MagicCoat` first-turn branch inverted: ISSUES #249, unreachable in today's pools) | `.integration/briefs/dca8-audit.md`, `.integration/evidence/dca8/site-table.md`; no ROM lab (the C bytes settle it); round hunts: 29,688 rounds with no AI switch / if_random divergence |
 | dca9 | 2026-12-21 | every `isFirstTurn` / `is_first_turn_for` reader and writer (24 sites: Fake Out AI and move check, Pursuit, Focus Punch, Knock Off, Imprison, Snatch, Magic Coat; battle start, switch-in, forced replacement, Baton Pass, Roar, TurnValuesCleanUp) and the value the engine holds at each AI evaluation | 1 (the #249 Magic Coat branch, already on `carry/ai249`); values match in every case; 5 ROM labs | `.integration/briefs/dca9-audit.md` |
+| dca10 | 2026-12-21 | the end-turn state machine in depth (`turnEffectsTracker`, faints mid-sequence, double faints at end turn and the Factory draw = loss, Perish both sides, weather / Leech Seed KOs, dead seeders, Wish / Future Sight on empty slots): 29 items, 6 usable ROM labs | 0 rule differences; 1 timing (ISSUES #250); 3 UNSURE (Wish / Future Sight on an empty slot, the Factory draw script, a forced party menu that sent the replacement before the lab's presses) | `.integration/briefs/dca10-audit.md` |
 
 Older coverage audits (2026-08, against a much older engine; useful as maps, not as verdicts):
 `ability-activation-audit-2026-08-25.md`, `held-item-activation-audit-2026-08-25.md`, `end-turn-ordering-audit-2026-08-25.md`,
@@ -23,7 +24,7 @@ Older coverage audits (2026-08, against a much older engine; useful as maps, not
 
 ## Not yet audited (players meet these most first)
 
-- end-of-turn order: dca7 read it quickly (0 DIFFERS); a deep pass with ROM labs on the faint-mid-sequence state machine is still worth doing;
+- end-of-turn order: dca7 (quick) + dca10 (deep, 6 ROM labs): 0 rule differences; its 3 UNSURE items remain;
 - the AI's switch and item choice and the `if_random_*` handlers: dca8 (1 DIFFERS, #249);
 - the Factory's own code between battles: dca7 (0 DIFFERS; Open Level Head parties read, not ROM-checked);
 - dca1's 30 claims read but not traced; dca3's double `ActionFinished` after a faint (probably SAME).

@@ -13,6 +13,14 @@ defects are all authorized in the finish-up mission (`docs/factory-finish-scope.
 gameplay / RNG when proved against source; use main-lane ownership and gameplay gates. Historical presentation-only
 exclusions are superseded. Unrelated expansions stay parked.
 
+## #250 — After an end-turn "fainted!" box the next end-turn tick's message starts early (dca10, 2026-12-21; a timing residual)
+
+- **Symptom (Scene OFF labs, `.integration/briefs/dca10-audit.md`, evidence `.integration/evidence/dca10/`):** when a battler faints to an end-turn tick and
+  another tick follows in the same end turn, the engine starts the next tick's message 9 frames early (poison after a Leech Seed KO) or 12 (the second
+  sandstorm tick). Outcome, damage and message order match the ROM in all 6 labs.
+- **Lead:** `perishCountChainLeadRows` (`src/engine/battleResolutionPresentation.ts` ~:2938-2950) has a 19-row lead rule for Perish; extend it to the
+  poison-style ticks and add the weather loop's lead, measured in both scenes first.
+
 ## #249 — AI_CV_MagicCoat's first-turn branch is inverted in the engine (dca8, 2026-12-21; rule bug, unreachable in Factory pools today)
 
 - **Symptom:** `data/battle_ai_scripts.s:2412-2421`: `is_first_turn_for AI_USER; if_equal FALSE, AI_CV_MagicCoat4` takes the `< 30` roll (score -1) when it is
