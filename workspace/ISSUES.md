@@ -13,6 +13,13 @@ defects are all authorized in the finish-up mission (`docs/factory-finish-scope.
 gameplay / RNG when proved against source; use main-lane ownership and gameplay gates. Historical presentation-only
 exclusions are superseded. Unrelated expansions stay parked.
 
+## #251 — SUMMARY: a page / mon change or exit started mid move-select close slide does not draw the rest of the slide (rpa14b, 2026-12-21; a presentation residual)
+
+- **Symptom:** since rpa14b the move-select close takes input at once (ROM `CloseMoveSelectMode`, `pokemon_summary_screen.c:2021`), so a key can start a
+  page change while the panel slide still runs. The engine draws the slide (`moveCloseSlide`) only in the plain Moves-page render: `summary-battle-move-close-right-n3`
+  38 / 39 (frame 213, 774 px), `-n2` 29 / 38. Before rpa14b the input itself was 2 frames late. A first pixel fix made frame 213 worse (reverted).
+- **Lead:** draw the running slide under the page-change / mon-change / exit-fade renders (the ROM's slide is its own task beside them). Evidence `.integration/evidence/rpa14b/`.
+
 ## #250 — After an end-turn "fainted!" box the next end-turn tick's message starts early (dca10, 2026-12-21; a timing residual)
 
 - **Symptom (Scene OFF labs, `.integration/briefs/dca10-audit.md`, evidence `.integration/evidence/dca10/`):** when a battler faints to an end-turn tick and
