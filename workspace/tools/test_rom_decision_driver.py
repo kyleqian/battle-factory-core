@@ -726,6 +726,21 @@ class MenuTextActionTest(unittest.TestCase):
         _, t = self.text_visit("text-hold-a", printer)
         self.assertEqual(t["pages"], [13 + 1, 21 + 1])  # RAM edges at rel 13 and rel 21 (currentChar back to 50 is a new page)
 
+    def test_the_menus_own_prompt_edge_is_dropped_only_when_it_is_near_the_menu_ready_frame(self):
+        # rpa12c: seed 2179800 has the prompt's edge 7 frames before the menu is ready (dropped); seed 2179990's last start is a turn message 104 frames before (kept)
+        self.assertEqual(rd.TEXT_MENU_PROMPT_WINDOW, 24)
+        for pages, ready, want in (([14, 280, 379, 577, 687], 694, [14, 280, 379, 577]), ([14, 156, 258, 311], 415, [14, 156, 258, 311]), ([14, 156, 258, 311], 335, [14, 156, 258]), ([], 415, [])):
+            d = self.driver("text-hold-a")
+            rec = {}
+            d.text = {"mode": "text-hold-a", "rec": rec, "pages": list(pages), "stalls": [], "ready": (ready, {"actionCursor": 0})}
+            d.text_end({}, {"actionCursor": 0})
+            self.assertEqual((rec["pages"], rec["menuReady"], rec["end"]), (want, ready, "return"))
+        d = self.driver("text-hold-a")
+        rec = {}
+        d.text = {"mode": "text-hold-a", "rec": rec, "pages": [14, 156], "stalls": []}
+        d.text_end({}, None)
+        self.assertEqual((rec["pages"], rec["menuReady"], rec["end"]), ([14, 156], None, "outcome"))
+
     def test_the_hold_a_stall_counts_from_the_screen_frame_of_the_page(self):
         printer = [(0, 0)] * 12 + [(1, 100)] + [(1, 101)] * 140
         out, t = self.text_visit("text-hold-a", printer)

@@ -58,6 +58,7 @@ TEXT_STRAY_KEYS = ("SELECT", "LEFT", "B")
 TEXT_STRAY_SPACING = 2  # frames from one stray press to the next (one released frame between)
 PROBE_READ_FRAMES = 3  # frames after a sweep key the action menu's cursor is read (the game reads a key one frame after it is set; the cursor shows 2 frames after the press)
 TEXT_HOLD_STALL_FRAMES = 120  # a held A that moved nothing for this long is released for one frame (a message that waits for a new A edge), recorded as a stall
+TEXT_MENU_PROMPT_WINDOW = 24  # rpa12c: the menu's own "What will X do?" edge comes <= 24 frames before the menu is ready (7 on seed 2179800); an earlier last start is a turn message (seed 2179990: 104 frames before, dropped wrongly before)
 TEXT_PAGE_SCREEN_LAG = 1  # rpa12b: a page is the frame its first glyph is on screen: the printer goes active in the main-loop pass, the glyph tiles reach VRAM in the next VBlank (DMA3), so one frame after the RAM edge
 PROBE_HOLD = bool(os.environ.get("ROM_REPLAY_PROBE_HOLD"))
 TEXT_TRACE = os.environ.get("ROM_REPLAY_TEXT_TRACE") == "1"  # diagnostics: per frame of a text visit [frame from the A, printer active, state, currentChar, sped up, controller func, buttons held by the game]
@@ -609,8 +610,9 @@ class RomDriver:
         else:
             t.pop("pending", None)
             rec["menuReady"] = None
-        # the printer's last start before the menu is ready is the next menu's own "What will X do?" (PlayerHandleChooseAction's BattlePutTextOnWindow): not a turn message, the engine has no page for it
-        rec["pages"], rec["stalls"], rec["end"] = (t["pages"][:-1] if menu_ready_obs is not None else t["pages"]), t["stalls"], "return" if menu_ready_obs is not None else "outcome"
+        # the printer's last start, when it falls within TEXT_MENU_PROMPT_WINDOW of the menu being ready, is the next menu's own "What will X do?" (PlayerHandleChooseAction's BattlePutTextOnWindow): not a turn message, the engine has no page for it
+        prompt_edge = menu_ready_obs is not None and bool(t["pages"]) and t["ready"][0] - t["pages"][-1] <= TEXT_MENU_PROMPT_WINDOW
+        rec["pages"], rec["stalls"], rec["end"] = (t["pages"][:-1] if prompt_edge else t["pages"]), t["stalls"], "return" if menu_ready_obs is not None else "outcome"
         self.text = None
 
     def text_step(self, obs, state):
