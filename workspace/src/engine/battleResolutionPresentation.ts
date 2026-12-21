@@ -7587,6 +7587,25 @@ function ingrainHealTurnEndTrim(
   if (event?.provenance?.sourceLabel !== "BattleScript_IngrainTurnHeal") return 0;
   return sceneOn ? INGRAIN_HEAL_TURN_END_TRIM_ROWS_ON : INGRAIN_HEAL_TURN_END_TRIM_ROWS_OFF;
 }
+/**
+ * rpa15 (ROM round replays 2179995 t1 / t3, 2179919 t2, 2179924 t10, 2180104 t15 at challengeNum 0, Scene OFF; 2179608 t0, 2179987 t10 Scene ON; battle script pointer traced per frame): a turn that ends on
+ * `BattleScript_LeechSeedTurnPrintAndUpdateHp`'s print (`waitmessage; tryfaintmon BS_ATTACKER; tryfaintmon BS_TARGET; end2`) reaches the next action menu 11 rows after the wait completes (10 at challengeNum 0, which has
+ * no AI pass), the engine's 8 + 6 gave 14: the ROM's last script row is 9 rows (8 at challengeNum 0) before the menu and sits 2 rows after the wait, while the hp-tick scripts the 8 was fitted on (`healthbarupdate;
+ * datahpupdate; tryfaintmon; checkteamslost; end2`, the command ending 2 rows before the bar's end) have it 5 rows after the command's end. The same arithmetic trims Speed Boost (`waitmessage; end2`, 0 rows) by 5. Scene ON measures 1 row longer (2179608 t0, 2179987 t10: the engine's turn end starts 1 row before the ROM's wait end), so 3 OFF / 2 ON like the Ingrain heal.
+ */
+const LEECH_SEED_PRINT_TURN_END_TRIM_ROWS_OFF = 3;
+const LEECH_SEED_PRINT_TURN_END_TRIM_ROWS_ON = 2;
+function leechSeedPrintTurnEndTrim(
+  commands: readonly BattleResolutionPresentationCommand[],
+  events: readonly BattleKernelSemanticEvent[],
+  sceneOn: boolean,
+): number {
+  const printed = commands[commands.length - 1];
+  if (printed?.type !== "message") return 0;
+  const event = events.find((candidate) => candidate.sequence === printed.eventSequence);
+  return event?.payload.kind === "message" && event.provenance?.sourceLabel === LEECH_SEED_TURN_PRINT_SCRIPT
+    ? (sceneOn ? LEECH_SEED_PRINT_TURN_END_TRIM_ROWS_ON : LEECH_SEED_PRINT_TURN_END_TRIM_ROWS_OFF) : 0;
+}
 export function turnEndTimingAfterRelease(
   commands: readonly BattleResolutionPresentationCommand[], events: readonly BattleKernelSemanticEvent[],
 ): BattleTurnEndTiming {
@@ -11732,7 +11751,7 @@ export function projectBattleResolutionCommands(
     const baseTurnEnd = lastHp?.type === "hp" && lastHp.timing === SHELL_BELL_HP_TIMING ? SHELL_BELL_TURN_END_TIMING
       : turnEndTimingAfterRelease(commands, events);
     const sceneOnTurn = (beforeRules.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) === 0;
-    const speedBoostMissTrim = speedBoostMissTurnEndTrim(commands, events, sceneOnTurn) || speedBoostPlainTurnEndTrim(commands, events, sceneOnTurn) || ingrainHealTurnEndTrim(commands, events, sceneOnTurn);
+    const speedBoostMissTrim = speedBoostMissTurnEndTrim(commands, events, sceneOnTurn) || speedBoostPlainTurnEndTrim(commands, events, sceneOnTurn) || ingrainHealTurnEndTrim(commands, events, sceneOnTurn) || leechSeedPrintTurnEndTrim(commands, events, sceneOnTurn);
     commands.push(Object.freeze({
       type: "turn-end",
       timing: sceneOffMissTurnEnd(commands, events, beforeRules) ? Object.freeze({ minimumFrames: baseTurnEnd.minimumFrames + SCENE_OFF_MISS_TURN_END_ROWS })
