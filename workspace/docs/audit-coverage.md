@@ -12,6 +12,7 @@ One table of the C-against-engine audits, so no area is read twice (user plan of
 | dca4 | 2026-12-18 | every reachable battle `Random()` site (battle_script_commands.c, battle_util.c, AI, battle_main.c); `if_random_*` only at helper level | 3 | `docs/dcf3-dca4-differs.md` |
 | dca5 | 2026-12-19 | held items: every hold-effect read for the 40 items Factory sets carry; Thief / Covet / Trick / Knock Off / Recycle; item restore between battles; dca3 `intimidateBattler` reader (SAME) | 0 (UNSURE, timing only: Persim / Mental Herb move-end status write; White Herb switch-in sets `gBattlerAttacker`) | `.integration/briefs/dca5-audit.md` |
 | dca6 | 2026-12-19 | abilities: every C read (AbilityBattleEffects cases + inline checks) of the 72 abilities Factory sets can have (slot = `personality & 1`); deep rows for the ~25 commonest | 0 (latent only: Wonder Guard early return, no pool has it; stale "untracked" comments) | `.integration/briefs/dca6-audit.md` |
+| dca7 | 2026-12-21 | end-of-turn order (`DoBattlerEndTurnEffects` / `DoFieldEndTurnEffects`, 42 sites) and the Factory between battles (`battle_factory.c` trainer / set / IV / rental rolls, swap, Head, restore; 25 sites) | 0 (5 UNSURE: presentation-only or unreachable) | `.integration/briefs/dca7-audit.md`; a quick pass (11 min, no ROM lab, ROM receipts + reading): a map, not a deep verdict on end-turn order |
 
 Older coverage audits (2026-08, against a much older engine; useful as maps, not as verdicts):
 `ability-activation-audit-2026-08-25.md`, `held-item-activation-audit-2026-08-25.md`, `end-turn-ordering-audit-2026-08-25.md`,
@@ -20,7 +21,7 @@ Older coverage audits (2026-08, against a much older engine; useful as maps, not
 
 ## Not yet audited (players meet these most first)
 
-- end-of-turn order (`DoBattlerEndTurnEffects`, `DoFieldEndTurnEffects`);
+- end-of-turn order: dca7 read it quickly (0 DIFFERS); a deep pass with ROM labs on the faint-mid-sequence state machine is still worth doing;
 - the AI's switch and item choice (`battle_ai_switch_items.c`), and the `if_random_*` handlers branch by branch;
-- the Factory's own code between battles (trainer and rental rolls, IVs by streak, the swap; `battle_factory.c`);
+- the Factory's own code between battles: dca7 (0 DIFFERS; Open Level Head parties read, not ROM-checked);
 - dca1's 30 claims read but not traced; dca3's double `ActionFinished` after a faint (probably SAME).
