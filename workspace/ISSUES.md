@@ -25,6 +25,7 @@ exclusions are superseded. Unrelated expansions stay parked.
 - **Symptom (Scene OFF labs, `.integration/briefs/dca10-audit.md`, evidence `.integration/evidence/dca10/`):** when a battler faints to an end-turn tick and
   another tick follows in the same end turn, the engine starts the next tick's message 9 frames early (poison after a Leech Seed KO) or 12 (the second
   sandstorm tick). Outcome, damage and message order match the ROM in all 6 labs.
+- **rpa15 note:** the Leech Seed turn-end tail (2179995, -3) was a different mechanism (the rows after the last message) and is fixed; this issue is the start side and stays open.
 - **Lead:** `perishCountChainLeadRows` (`src/engine/battleResolutionPresentation.ts` ~:2938-2950) has a 19-row lead rule for Perish; extend it to the
   poison-style ticks and add the weather loop's lead, measured in both scenes first. Re-measure with ROM starts in `tools/compare/labRomStarts.json`
   (dca11 found one dca10 lab ran on a fallback engine seed).
