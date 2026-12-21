@@ -198,7 +198,7 @@ def drive_lab(oracle, funcs, decisions, cap=None, lab=None, lcg_distance=None):
             ptr = oracle.read_u32(funcs["sMonSummaryScreen"]) if "sMonSummaryScreen" in funcs else 0
             extra.update({"fade": bool(oracle.read_u8(sym["gPaletteFade"] + 7) & 0x80), "cb2": oracle.read_u32(sym["gMain"] + 4) & ~1,
                           "subCursor": oracle.read_u8(funcs["sMenu"] + 2) if "sMenu" in funcs else 0,
-                          "keys": oracle.read_u32(sym["gMain"] + 0x28), "krc": oracle.read_u16(sym["gMain"] + 0x32), "sumPage": oracle.read_u8(ptr + 0x40C0) if ptr else 0, "sumMon": oracle.read_u8(ptr + 0x40BE) if ptr else 0})
+                          "keys": oracle.read_u32(sym["gMain"] + 0x28), "krc": oracle.read_u16(sym["gMain"] + 0x32), "sumPage": oracle.read_u8(ptr + 0x40C0) if ptr else 0, "sumMon": oracle.read_u8(ptr + 0x40BE) if ptr else 0, "sumMove": oracle.read_u8(ptr + 0x40C6) if ptr else 0})
         if driver.has_menu and not driver.has_party:
             extra.update({"keys": oracle.read_u32(sym["gMain"] + 0x28), "krc": oracle.read_u16(sym["gMain"] + 0x32)})  # rpa12: the last ReadKeys' held word (a press waits for the release to be read)
             if romDecisionDriver.TEXT_TRACE:

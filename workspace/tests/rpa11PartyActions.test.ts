@@ -11,7 +11,7 @@ import { PARTY_SELECT_OPEN_INPUT_FRAMES } from "../src/engine/battlePartySelect.
 
 describe("rpa11 --battle-action parsing of the party actions", () => {
   it("names the five party actions after the four of rpa9", () => {
-    expect([...PARTY_ACTIONS]).toEqual(["party-b", "party-cancel", "party-wander", "party-sub-b", "party-summary"]);
+    expect([...PARTY_ACTIONS].slice(0, 5)).toEqual(["party-b", "party-cancel", "party-wander", "party-sub-b", "party-summary"]);
     expect([...BATTLE_ACTIONS].slice(0, 4)).toEqual(["bag", "run-no", "run-b", "run-yes"]);
     for (const a of PARTY_ACTIONS) expect(BATTLE_ACTIONS).toContain(a);
     expect(isPartyAction("party-b")).toBe(true);

@@ -9,7 +9,7 @@ import {
 
 describe("rpa12 --battle-action parsing", () => {
   it("names the five actions after the nine of rpa9 / rpa11", () => {
-    expect([...BATTLE_ACTIONS].slice(9)).toEqual(["menu-wander", "menu-b-start", "move-b", "text-hold-a", "text-stray"]);
+    expect([...BATTLE_ACTIONS].slice(12)).toEqual(["menu-wander", "menu-b-start", "move-b", "text-hold-a", "text-stray"]);
     expect([...MENU_ACTIONS]).toEqual(["menu-wander", "menu-b-start"]);
     expect([...TEXT_ACTIONS]).toEqual(["text-hold-a", "text-stray"]);
     expect(MOVE_B_ACTION).toBe("move-b");

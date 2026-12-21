@@ -521,7 +521,7 @@ class BattleActionTest(unittest.TestCase):
 
     def test_decision_loading_accepts_actions_only_by_name(self):
         self.assertEqual(rd.BATTLE_ACTIONS[:4], ("bag", "run-no", "run-b", "run-yes"))
-        self.assertEqual({k: v for k, v in rd.ACTION_CURSOR.items() if not k.startswith("party-")}, {"bag": 1, "run-no": 3, "run-b": 3, "run-yes": 3})
+        self.assertEqual({k: v for k, v in rd.ACTION_CURSOR.items() if not k.startswith(("party-", "summary-"))}, {"bag": 1, "run-no": 3, "run-b": 3, "run-yes": 3})
 
     def test_bag_walks_right_presses_a_and_waits_for_the_menu_to_return_by_itself(self):
         a = lambda c, f="action": yobs(f, action=c)
@@ -586,18 +586,18 @@ class BattleActionTest(unittest.TestCase):
         self.assertEqual(d.classify(yobs("yesno")), "other")
 
 
-PARTY_FUNCS = {**YESNO_FUNCS, "Task_HandleSelectionMenuInput": 0x8000, "CB2_UpdatePartyMenu": 0x8100, "CB2_InitSummaryScreen": 0x8200, "Summary_Task_HandleInput": 0x8300}
-TASKS = {"party": [0x4000], "sub": [0x8000], "summary": [0x8300]}
+PARTY_FUNCS = {**YESNO_FUNCS, "Task_HandleSelectionMenuInput": 0x8000, "CB2_UpdatePartyMenu": 0x8100, "CB2_InitSummaryScreen": 0x8200, "Summary_Task_HandleInput": 0x8300, "Task_HandleInput_MoveSelect": 0x8400}
+TASKS = {"party": [0x4000], "sub": [0x8000], "summary": [0x8300], "msel": [0x8400]}
 
 
-def pobs(screen=None, slot=0, sub=0, fade=0, cb2=0x8100, keys=0, page=0, mon=0, action=None):
+def pobs(screen=None, slot=0, sub=0, fade=0, cb2=0x8100, keys=0, page=0, mon=0, action=None, move=0):
     """One observation of the party-menu visit: screen party / sub / summary takes input (else the action menu when `action` is a cursor, else a busy frame)."""
     if action is not None:
         o = yobs("action", action=action)
     else:
         o = yobs("party" if screen else "other")
         o["partyTasks"] = TASKS.get(screen, [])
-    o.update({"fade": fade, "cb2": cb2, "subCursor": sub, "keys": keys, "sumPage": page, "sumMon": mon, "slotId": slot})
+    o.update({"fade": fade, "cb2": cb2, "subCursor": sub, "keys": keys, "sumPage": page, "sumMon": mon, "sumMove": move, "slotId": slot})
     return o
 
 
@@ -615,13 +615,14 @@ class PartyActionTest(unittest.TestCase):
         return out
 
     def test_the_five_plans_and_their_cursor(self):
-        self.assertEqual(rd.PARTY_ACTIONS, ("party-b", "party-cancel", "party-wander", "party-sub-b", "party-summary"))
+        self.assertEqual(rd.PARTY_ACTIONS[:5], ("party-b", "party-cancel", "party-wander", "party-sub-b", "party-summary"))
+        self.assertEqual(rd.PARTY_ACTIONS[5:], ("summary-pages", "summary-move", "summary-mon"))
         self.assertEqual({rd.ACTION_CURSOR[a] for a in rd.PARTY_ACTIONS}, {2})
         self.assertEqual(rd.PARTY_PLANS["party-b"], [("party", "B")])
         self.assertEqual([k for _, k in rd.PARTY_PLANS["party-wander"]], ["DOWN", "DOWN", "DOWN", "UP", "UP", "B"])
         self.assertEqual([k for _, k in rd.PARTY_PLANS["party-summary"]][:4], ["@1", "A", "DOWN", "A"])
         for plan in rd.PARTY_PLANS.values():
-            self.assertTrue(all(scr in ("party", "sub", "summary") for scr, _ in plan))
+            self.assertTrue(all(scr in ("party", "sub", "summary", "msel") for scr, _ in plan))
 
     def test_party_screen_needs_the_update_callback_no_fade_and_the_live_task(self):
         d = self.driver("party-b")
@@ -639,6 +640,25 @@ class PartyActionTest(unittest.TestCase):
         self.assertEqual(d.party_screen(pobs("summary", cb2=0x8200), act), (None, None))
         self.assertEqual(d.party_screen(pobs("summary", cb2=0x8200, fade=1), act), (None, None))
         self.assertEqual(d.party_screen(pobs("summary", cb2=0x8100, page=1, mon=2), act), ("summary", 10))
+
+    def test_move_select_is_its_own_screen_with_the_move_cursor(self):
+        d = self.driver("summary-move")
+        act = {}
+        self.assertEqual(d.party_screen(pobs("msel", cb2=0x8200, move=3), act), (None, None))
+        self.assertEqual(d.party_screen(pobs("msel", cb2=0x8200, fade=1), act), (None, None))
+        self.assertEqual(d.party_screen(pobs("msel", cb2=0x8100, move=3), act), ("msel", 3))
+        self.assertEqual(d.party_screen(pobs("msel", cb2=0x8100, move=4), act), ("msel", 4))
+        self.assertEqual(d.party_screen(pobs("summary", cb2=0x8100, page=2, mon=1), act), ("summary", 17))
+
+    def test_the_summary_plans_open_on_slot_one_and_leave_by_three_b(self):
+        self.assertEqual(rd.PARTY_PLANS["summary-pages"], rd.SUMMARY_OPEN + [("summary", k) for k in ("RIGHT",) * 4 + ("LEFT",) * 4] + rd.SUMMARY_CLOSE)
+        for a in ("summary-pages", "summary-move", "summary-mon"):
+            plan = rd.PARTY_PLANS[a]
+            self.assertEqual([k for _, k in plan[:4]], ["@1", "A", "DOWN", "A"])
+            self.assertEqual(plan[-3:], [("summary", "B"), ("sub", "B"), ("party", "B")])
+        msel = [i for i, (scr, _) in enumerate(rd.PARTY_PLANS["summary-move"]) if scr == "msel"]
+        for i in msel:
+            self.assertIn(rd.PARTY_PLANS["summary-move"][i - 1][0], ("summary", "msel"))
 
     def test_key_held_reads_the_game_key_word(self):
         self.assertTrue(rd.RomDriver.key_held({"keys": 0x2}, "B"))

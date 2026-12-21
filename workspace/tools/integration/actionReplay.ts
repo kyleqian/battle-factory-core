@@ -78,20 +78,27 @@ export function goonVariantCompare(rom: GoonVariantRecord | null, engine: GoonVa
     firstDiff: rows.find((row) => row.match !== true)?.i ?? null, rows };
 }
 
-export const BATTLE_ACTIONS = ["bag", "run-no", "run-b", "run-yes", "party-b", "party-cancel", "party-wander", "party-sub-b", "party-summary", "menu-wander", "menu-b-start", "move-b", "text-hold-a", "text-stray"] as const;
+export const BATTLE_ACTIONS = ["bag", "run-no", "run-b", "run-yes", "party-b", "party-cancel", "party-wander", "party-sub-b", "party-summary", "summary-pages", "summary-move", "summary-mon", "menu-wander", "menu-b-start", "move-b", "text-hold-a", "text-stray"] as const;
 export type BattleAction = (typeof BATTLE_ACTIONS)[number];
 /** rpa11: the party-menu visits (tools/audio/romDecisionDriver.py PARTY_ACTIONS / PARTY_PLANS, pinned by tests/rpa11PartyActions.test.ts): POKEMON, then each step's press when its screen takes input.
  * screen: party | sub (the row's SUMMARY / CANCEL window) | summary; key "@N" is the party cursor to slot N (UP / DOWN, no press when there), "@cancel" to CANCEL (7). */
-export type PartyScreen = "party" | "sub" | "summary";
+export type PartyScreen = "party" | "sub" | "summary" | "msel";
 export type PartyStep = readonly [PartyScreen, string];
-export const PARTY_ACTIONS = ["party-b", "party-cancel", "party-wander", "party-sub-b", "party-summary"] as const;
+export const PARTY_ACTIONS = ["party-b", "party-cancel", "party-wander", "party-sub-b", "party-summary", "summary-pages", "summary-move", "summary-mon"] as const;
 export type PartyAction = (typeof PARTY_ACTIONS)[number];
+/** rpa14: the summary visits open slot 1's SUMMARY as party-summary does (A on the row, DOWN to SUMMARY, A) and leave by B out of the summary, B out of the window, B on the list. */
+const SUMMARY_OPEN: readonly PartyStep[] = [["party", "@1"], ["party", "A"], ["sub", "DOWN"], ["sub", "A"]];
+const SUMMARY_CLOSE: readonly PartyStep[] = [["summary", "B"], ["sub", "B"], ["party", "B"]];
 export const PARTY_PLANS: Record<PartyAction, readonly PartyStep[]> = {
   "party-b": [["party", "B"]],
   "party-cancel": [["party", "@cancel"], ["party", "A"]],
   "party-wander": [["party", "DOWN"], ["party", "DOWN"], ["party", "DOWN"], ["party", "UP"], ["party", "UP"], ["party", "B"]],
   "party-sub-b": [["party", "@1"], ["party", "A"], ["sub", "B"], ["party", "B"]],
   "party-summary": [["party", "@1"], ["party", "A"], ["sub", "DOWN"], ["sub", "A"], ["summary", "RIGHT"], ["summary", "RIGHT"], ["summary", "DOWN"], ["summary", "B"], ["sub", "B"], ["party", "B"]],
+  "summary-pages": [...SUMMARY_OPEN, ...["RIGHT", "RIGHT", "RIGHT", "RIGHT", "LEFT", "LEFT", "LEFT", "LEFT"].map((k): PartyStep => ["summary", k]), ...SUMMARY_CLOSE],
+  "summary-move": [...SUMMARY_OPEN, ["summary", "RIGHT"], ["summary", "RIGHT"], ["summary", "A"], ["msel", "DOWN"], ["msel", "DOWN"], ["msel", "UP"], ["msel", "DOWN"], ["msel", "DOWN"], ["msel", "DOWN"], ["msel", "DOWN"], ["msel", "B"],
+    ["summary", "A"], ["msel", "A"], ["summary", "RIGHT"], ["summary", "A"], ["msel", "B"], ...SUMMARY_CLOSE],
+  "summary-mon": [...SUMMARY_OPEN, ...["DOWN", "DOWN", "UP", "UP", "UP", "RIGHT", "DOWN", "RIGHT", "DOWN"].map((k): PartyStep => ["summary", k]), ...SUMMARY_CLOSE],
 };
 export const PARTY_CANCEL_SLOT = 7;
 export const isPartyAction = (a: BattleAction): a is PartyAction => (PARTY_ACTIONS as readonly string[]).includes(a);
@@ -180,7 +187,7 @@ export function moveOpenLagRows(rom: ActionRecord | undefined, engine: ActionRec
  * exactly: rows of a party-sub-b / party-summary visit, the window-open row (party A, after sub:*) and the window-close row (sub B, after party:*) with `toNextInput` ROM 3 against engine 2 (or equal),
  * every later row's frame shifted by the lags before it and nothing else; stage, key, cursor, draws, `after` and every other row's toNextInput equal. At least one lag row (else it is a plain match). */
 export const PARTY_WINDOW_LAG_CLASS = "rom-cpu-lag-frame-party-window";
-const PARTY_WINDOW_LAG_ACTIONS: readonly string[] = ["party-sub-b", "party-summary"];
+const PARTY_WINDOW_LAG_ACTIONS: readonly string[] = ["party-sub-b", "party-summary", "summary-pages", "summary-move", "summary-mon"];
 const isPartyWindowRow = (p: ActionPress) => (p.stage === "party" && p.key === "A" && p.after?.startsWith("sub:") === true) || (p.stage === "sub" && p.key === "B" && p.after?.startsWith("party:") === true);
 export function partyWindowLagRows(rom: ActionRecord | undefined, engine: ActionRecord | undefined): boolean {
   if (rom === undefined || engine === undefined || rom.action !== engine.action || !PARTY_WINDOW_LAG_ACTIONS.includes(rom.action) || rom.presses.length !== engine.presses.length) return false;

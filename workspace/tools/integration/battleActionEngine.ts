@@ -9,7 +9,7 @@ import { MENU_PLANS, PROBE_READ_FRAMES, MOVE_B_ACTION, PARTY_PLANS, PARTY_CANCEL
 import { PARTY_SELECT_CANCEL_CLOSE_TOTAL_FRAMES, PARTY_SELECT_OPEN_INPUT_FRAMES } from "../../src/engine/battlePartySelect.ts";
 import { advanceSummaryScreen } from "../../src/engine/summaryScreen.ts";
 
-export const ACTION_CURSOR: Record<BattleAction, number> = { bag: 1, "run-no": 3, "run-b": 3, "run-yes": 3, "party-b": 2, "party-cancel": 2, "party-wander": 2, "party-sub-b": 2, "party-summary": 2, "menu-wander": 0, "menu-b-start": 0, "move-b": 0, "text-hold-a": 0, "text-stray": 0 };
+export const ACTION_CURSOR: Record<BattleAction, number> = { bag: 1, "run-no": 3, "run-b": 3, "run-yes": 3, "party-b": 2, "party-cancel": 2, "party-wander": 2, "party-sub-b": 2, "party-summary": 2, "summary-pages": 2, "summary-move": 2, "summary-mon": 2, "menu-wander": 0, "menu-b-start": 0, "move-b": 0, "text-hold-a": 0, "text-stray": 0 };
 const ACTION_CAP = 1500;
 
 export interface ActionIO {
@@ -52,7 +52,7 @@ const SUMMARY_PAGE_INDEX: Record<string, number> = { info: 0, skills: 1, battleM
 const PARTY_NAV_CAP = 8;
 
 /** rpa11: what the engine's party flow takes on the next tick, as the ROM driver's party_screen reads it: the action menu (no selector), the row menu, the row's window, the summary screen
- * (the settled state the keys are applied to), or none. cursor: action cursor / slot (CANCEL 7) / window row / page * 8 + mon. */
+ * (the settled state the keys are applied to), or none. cursor: action cursor / slot (CANCEL 7) / window row / page * 8 + mon / move-select index (rpa14: msel, CANCEL 4). */
 export function observeParty(p: any, party: any): { s: "action" | PartyScreen | "other"; cursor: number } {
   if (!party) {
     const o = observeAction(p);
@@ -63,7 +63,8 @@ export function observeParty(p: any, party: any): { s: "action" | PartyScreen | 
   if (party.outcome !== null) return { s: "other", cursor: 0 };
   if (party.summary !== null) {
     const st = advanceSummaryScreen(party.summary);
-    if (st.transition || st.pageTransition || st.monTransition || !st.isOpen || st.moveSelect || st.inputLockTicks > 0) return { s: "other", cursor: 0 };
+    if (st.moveSelect) return st.moveSelect.phase === "open" && st.moveSelect.elapsed >= 1 && !st.transition && st.isOpen ? { s: "msel", cursor: st.moveSelect.selectedMoveIndex } : { s: "other", cursor: 0 };
+    if (st.transition || st.pageTransition || st.monTransition || !st.isOpen || st.inputLockTicks > 0) return { s: "other", cursor: 0 };
     return { s: "summary", cursor: SUMMARY_PAGE_INDEX[st.page]! * 8 + st.selectedSlot };
   }
   if (party.openElapsed < PARTY_SELECT_OPEN_INPUT_FRAMES || party.message !== null || party.summaryReturnLock !== undefined) return { s: "other", cursor: 0 };

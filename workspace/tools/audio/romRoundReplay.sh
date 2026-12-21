@@ -43,6 +43,7 @@
 #   REPLAY_GAP=1: record each between-battle gap (ROM frames and LCG steps from the inBattle clear to the trainer roll, events, presses); -gap. REPLAY_DWELL=K@N:goon|postwin|room|intro: hold the presses K frames on that screen after battle N (intro, rpa3d: from the battle room's first frame, the walk-in and the intro text); -dwK@N-screen. With either, the gap also records the battle start (rpa3d: the enemy personalities, the transition, gRngValue at inBattle).
 # Writes OUTDIR/ID.cmp.json (ID = SEED-POLICY-SWAP[-cC][-on]), keeps OUTDIR/ID.drive.json and OUTDIR/ID.d/ (setups, engine.json), appends "ID rc=N" to done.txt.
 # rc: 11 request, 14 ROM round drive, 16 compare.
+#     rpa14: summary-pages | summary-move | summary-mon: the same visit to slot 1's SUMMARY (A, SUMMARY, A), then on the screen RIGHT x4 + LEFT x4 | RIGHT x2, A and the move select's UP / DOWN / A / B (and the contest page) | UP / DOWN / page keys; out by B, B, B. Each press when RAM says the screen (msel: Task_HandleInput_MoveSelect) takes input.
 set -uo pipefail
 SC=${REPLAY_SCENE:-off}
 D=${REPLAY_OUT:?set REPLAY_OUT to an absolute output directory}; mkdir -p "$D"

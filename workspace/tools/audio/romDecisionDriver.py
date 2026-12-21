@@ -32,12 +32,12 @@ PARTY_COMMIT_FRAME_CAP = 600
 PARTY_PROBE_A_FRAMES = 150
 DECISION_KINDS = ("move", "switch", "switch-refused", "move-refused")
 # rpa9: a decision {kind: "action", action} is a BAG / RUN visit of the action menu (REPLAY_BATTLE_ACTION); it comes before the turn's own decisions.
-BATTLE_ACTIONS = ("bag", "run-no", "run-b", "run-yes", "party-b", "party-cancel", "party-wander", "party-sub-b", "party-summary", "menu-wander", "menu-b-start", "move-b", "text-hold-a", "text-stray")
-ACTION_CURSOR = {"bag": 1, "run-no": 3, "run-b": 3, "run-yes": 3, "party-b": 2, "party-cancel": 2, "party-wander": 2, "party-sub-b": 2, "party-summary": 2}  # gActionSelectionCursor: bit 0 right column, bit 1 lower row
+BATTLE_ACTIONS = ("bag", "run-no", "run-b", "run-yes", "party-b", "party-cancel", "party-wander", "party-sub-b", "party-summary", "summary-pages", "summary-move", "summary-mon", "menu-wander", "menu-b-start", "move-b", "text-hold-a", "text-stray")
+ACTION_CURSOR = {"bag": 1, "run-no": 3, "run-b": 3, "run-yes": 3, "party-b": 2, "party-cancel": 2, "party-wander": 2, "party-sub-b": 2, "party-summary": 2, "summary-pages": 2, "summary-move": 2, "summary-mon": 2}  # gActionSelectionCursor: bit 0 right column, bit 1 lower row
 ACTION_CAP = 1500  # frames an action may take before the ROM is said to be stuck in it
 # rpa11: the party-menu visits of the action menu (REPLAY_BATTLE_ACTION=N:T:party-*, inventory rows B8 / B9 / B10): POKEMON (cursor 2), then the plan's presses, each sent only when its screen takes input.
 # A step is (screen, key): screen party | sub (the row's SUMMARY / CANCEL window) | summary; a key "@N" is the party cursor to slot N by UP / DOWN presses (no press when it is there), "@cancel" to CANCEL (7).
-PARTY_ACTIONS = ("party-b", "party-cancel", "party-wander", "party-sub-b", "party-summary")
+PARTY_ACTIONS = ("party-b", "party-cancel", "party-wander", "party-sub-b", "party-summary", "summary-pages", "summary-move", "summary-mon")
 PARTY_PLANS = {
     "party-b": [("party", "B")],
     "party-cancel": [("party", "@cancel"), ("party", "A")],
@@ -45,6 +45,13 @@ PARTY_PLANS = {
     "party-sub-b": [("party", "@1"), ("party", "A"), ("sub", "B"), ("party", "B")],
     "party-summary": [("party", "@1"), ("party", "A"), ("sub", "DOWN"), ("sub", "A"), ("summary", "RIGHT"), ("summary", "RIGHT"), ("summary", "DOWN"), ("summary", "B"), ("sub", "B"), ("party", "B")],  # the party menu comes back from the summary with the row's window open (engine: menuAfterSummaryReturn)
 }
+# rpa14: the summary's other pages (A on slot 1's row, SUMMARY, then the keys; the visit leaves by B, B, B). msel: the move-select mode of a moves page (A there; Task_HandleInput_MoveSelect; cursor = firstMoveIndex, CANCEL 4).
+SUMMARY_OPEN = [("party", "@1"), ("party", "A"), ("sub", "DOWN"), ("sub", "A")]
+SUMMARY_CLOSE = [("summary", "B"), ("sub", "B"), ("party", "B")]
+PARTY_PLANS["summary-pages"] = SUMMARY_OPEN + [("summary", k) for k in ("RIGHT", "RIGHT", "RIGHT", "RIGHT", "LEFT", "LEFT", "LEFT", "LEFT")] + SUMMARY_CLOSE
+PARTY_PLANS["summary-move"] = SUMMARY_OPEN + [("summary", "RIGHT"), ("summary", "RIGHT"), ("summary", "A"), ("msel", "DOWN"), ("msel", "DOWN"), ("msel", "UP"), ("msel", "DOWN"), ("msel", "DOWN"), ("msel", "DOWN"), ("msel", "DOWN"), ("msel", "B"),
+    ("summary", "A"), ("msel", "A"), ("summary", "RIGHT"), ("summary", "A"), ("msel", "B")] + SUMMARY_CLOSE
+PARTY_PLANS["summary-mon"] = SUMMARY_OPEN + [("summary", k) for k in ("DOWN", "DOWN", "UP", "UP", "UP", "RIGHT", "DOWN", "RIGHT", "DOWN")] + SUMMARY_CLOSE
 PARTY_CANCEL_SLOT = 7  # gPartyMenu.slotId of the CANCEL button
 # rpa12: presses no replay drove at the battle menus (inventory rows B1, B2, B5, B11, B12). menu-*: the keys go to the action menu one at a time, each when HandleInputChooseAction is installed again (edges
 # included: UP on the top row, LEFT in the left column), the visit ends at the next input-ready frame; move-b: FIGHT (A), B in the move menu, the visit ends when the action menu is back (the normal decision then
@@ -70,7 +77,7 @@ PARTY_TRACE = _PT == "1" or ":" in _PT
 PARTY_TRACE_FROM, PARTY_TRACE_TO = (int(_PT.split(":")[0]), int(_PT.split(":")[1])) if ":" in _PT else (0, 139)
 PARTY_WRONG_SCREEN_FRAMES = 30  # frames another screen than the plan's may take input before the visit is said to be off its plan
 PARTY_NAV_CAP = 8  # cursor presses a "@N" step may take
-PARTY_FUNC_NAMES = ("Task_HandleSelectionMenuInput", "CB2_InitSummaryScreen", "CB2_UpdatePartyMenu")
+PARTY_FUNC_NAMES = ("Task_HandleSelectionMenuInput", "CB2_InitSummaryScreen", "CB2_UpdatePartyMenu", "Task_HandleInput_MoveSelect")
 SUMMARY_NEAR_TASK = "Task_ChangeSummaryMon"  # the summary screen's file-static Task_HandleInput is the one beside it (three files hold that name)
 # parity-mac: gBattleOutcome is set inside the script that decides the battle (checkteamslost), but the turn is not over: the rest of
 # that script and BattleTurnPassed's HandleFaintedMonActions / HandleWishPerishSongOnTurnEnd still run (a pending Future Sight still
@@ -716,6 +723,8 @@ class RomDriver:
             summary["fade"] = True
         if f != self.funcs["WaitForMonSelection"] or fade:
             return None, None
+        if self.funcs.get("Task_HandleInput_MoveSelect") in tasks and summary["fade"] and cb2 != self.funcs.get("CB2_InitSummaryScreen"):
+            return "msel", obs["sumMove"]
         if self.funcs["Summary_Task_HandleInput"] in tasks and summary["fade"] and cb2 != self.funcs.get("CB2_InitSummaryScreen"):
             return "summary", obs["sumPage"] * 8 + obs["sumMon"]
         # the row task is created by CB2_InitPartyMenu a few frames before its own fade starts (init callback still the main one): input is read under CB2_UpdatePartyMenu once the fade is over
