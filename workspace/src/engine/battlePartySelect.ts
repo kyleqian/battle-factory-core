@@ -631,7 +631,7 @@ function menuAfterSummaryReturn(next: BattlePartySelectState, lastViewedSlot: nu
   return Object.freeze({
     ...next,
     cursor,
-    rightColumnCursor: cursor === 0 ? next.rightColumnCursor : cursor,
+    rightColumnCursor: 1, // InitPartyMenu resets lastSelectedSlot to 0 (party_menu.c:507)
     submenuOpen: true,
     submenuOpened: true,
     submenuOpenElapsed: SUBMENU_OPEN_VISUAL_DELAY,
