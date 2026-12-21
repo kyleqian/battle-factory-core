@@ -10,6 +10,7 @@
 #   --reuse-rom: skip the ROM probes (engine-only re-run) when a capture of the same lab file + ROM build + probe scripts + --frames exists: DIR's own, else the newest in an earlier run
 #     (.integration/evidence/labcmp/*/, the main checkout's labcmp when run from a worktree, and every --rom-from DIR: a run dir or a dir of run dirs). The reused files are copied into DIR and the source is printed.
 #   The PRINTS / SUMMARY lines are in each DIR/<lab>.<scene>.table.txt and summary.txt; the console shows them once, in the closing "-- summary" block (not again under each table).
+#   NOTE line (lab2): when a lab's DAMAGE line says DIFFERS hit K, summary.txt also gets "NOTE <lab>.<scene>: damage diverged at hit K: later rows are not timing evidence (try --match-damage)".
 #   DAMAGE line (pcf1; per lab, after PRINTS, in DIR/damage.txt and the closing "-- damage" block, not in summary.txt): the ROM's per-hit hp deltas vs the engine's. "DAMAGE ... DIFFERS hit K" means the engine rolled different damage, so every later print / SE row is
 #     shifted by the hp bar length difference (not timing evidence). --match-damage: for such a lab, search ENGINE_RNG_SEED 0..M (--max-seed M, default 63; engine-only, early-exit per seed) for the first seed whose hp changes equal the ROM's,
 #     re-run the engine with it and print the table for it (hand-written APP_STAGES labs ignore the seed: reported as NOSEED). An ENGINE_RNG_SEED already in the environment is used as the starting engine run.
@@ -74,7 +75,7 @@ sync_lines() {  # $1 table, $2 grep pattern, $3 file: append the table's matchin
   grep "$2" "$1" | while IFS= read -r line; do grep -qxF -- "$line" "$3" || printf '%s\n' "$line" >> "$3"; done
 }
 drop_key() {  # $1 file, $2 lab.scene key: remove that key's PRINTS / SUMMARY / DAMAGE lines (a re-run of a lab replaces its own lines; the other labs' stay)
-  awk -v p="PRINTS $2:" -v s="SUMMARY $2:" -v d="DAMAGE $2:" 'index($0, p) != 1 && index($0, s) != 1 && index($0, d) != 1' "$1" > "$1.tmp" && mv "$1.tmp" "$1"
+  awk -v p="PRINTS $2:" -v s="SUMMARY $2:" -v d="DAMAGE $2:" -v n="NOTE $2:" 'index($0, p) != 1 && index($0, s) != 1 && index($0, d) != 1 && index($0, n) != 1' "$1" > "$1.tmp" && mv "$1.tmp" "$1"
 }
 for L in "${LABS[@]}"; do
   [ -f "$L" ] || L="tools/battle-lab/${L%.json}.json"
@@ -150,6 +151,11 @@ for L in "${LABS[@]}"; do
     grep -v '^\(PRINTS\|SUMMARY\|DAMAGE\)' "$F.table.txt" | cut -c1-300
     grep '^\(PRINTS\|SUMMARY\)' "$F.table.txt" >> "$OUT/summary.txt"
     grep '^DAMAGE' "$F.table.txt" >> "$OUT/damage.txt"
+    HIT=$(sed -n 's/^DAMAGE [^:]*: DIFFERS hit \([0-9][0-9]*\).*/\1/p' "$F.table.txt" | head -1)
+    if [ -n "$HIT" ]; then
+      HINT=" (try --match-damage)"; [ -z "$MATCHDMG" ] || HINT=" (--match-damage found no matching seed)"
+      echo "NOTE $K: damage diverged at hit $HIT: later rows are not timing evidence$HINT" >> "$OUT/summary.txt"
+    fi
     echo "labCompare: $K done: $(grep -m1 '^SUMMARY' "$F.table.txt" | cut -c1-200)"
   done
 done

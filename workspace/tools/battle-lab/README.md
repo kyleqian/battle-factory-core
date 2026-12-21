@@ -103,6 +103,8 @@ harness at `oracle/BATTLE_LAB.md` and `oracle/battle_lab.py`.
 
 ## Lab compare (ROM vs engine timing of a lab)
 
+
+A staged lab with no entry in `tools/compare/labRomStarts.json` makes the engine start its RNG from the lab's own `seed`, not the ROM's: `labBackedStage` (b4mEngine) prints one stderr line `labBackedStage: no ROM start for <lab> ...`, and `labCompare.sh` adds `NOTE <lab>.<scene>: damage diverged at hit K: later rows are not timing evidence` to `summary.txt` when the DAMAGE line says DIFFERS (add the lab's ROM start, or use `--match-damage`) (lab2).
 Corpus-level scoring (nine T2 corpora, ON / OFF, one detached command): `tools/integration/score9/score9.sh NAME both` then `--wait NAME`; see `tools/integration/README.md`.
 
 One tool for the sound / presentation timing loop: `tools/integration/labCompare.sh [--scene auto|on|off|both] [--out DIR] [--span A:B] [--rows] [--no-prints] [--reuse-rom] [--rom-from DIR]... LAB.json...`

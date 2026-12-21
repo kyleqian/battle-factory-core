@@ -53,7 +53,7 @@ describe("labCompare.sh --engine-seed (tl1)", () => {
     r = run(root, "x", { ENGINE_RNG_SEED: "5" });
     expect(readFileSync(join(root, "out/x.on.table.txt"), "utf8")).toBe(viaOption);
     r = run(root, "--engine-seed 7 x", { ENGINE_RNG_SEED: "5" });
-    expect(readFileSync(join(root, "out/summary.txt"), "utf8")).toBe("SUMMARY x.on: seed=7\n");
+    expect(readFileSync(join(root, "out/summary.txt"), "utf8")).toBe("SUMMARY x.on: seed=7\nNOTE x.on: damage diverged at hit 1: later rows are not timing evidence (try --match-damage)\n");
     r = run(root, "--engine-seed abc x");
     expect(r.status).toBe(2);
     expect(r.stderr).toContain("--engine-seed needs a non-negative integer");
@@ -71,9 +71,11 @@ describe("labCompare.sh --engine-seed (tl1)", () => {
     expect(dmg).toContain("--max-seed M");
     expect(dmg).toContain("labCompare.sh --engine-seed $n --reuse-rom --out DIR$n x");
     expect(r.stdout).toContain("-- damage");
+    expect(readFileSync(join(root, "out/summary.txt"), "utf8")).toContain("NOTE x.on: damage diverged at hit 1: later rows are not timing evidence (--match-damage found no matching seed)\n");
     // a lab that already matches (seed 5) is not searched
     const ok = run(root, "--engine-seed 5 --match-damage x");
     expect(readFileSync(join(root, "out/damage.txt"), "utf8")).toBe("DAMAGE x.on: ok\n");
     expect(ok.status).toBe(0);
+    expect(readFileSync(join(root, "out/summary.txt"), "utf8")).toBe("SUMMARY x.on: seed=5\n");
   });
 });
