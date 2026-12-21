@@ -57,7 +57,10 @@ describe("pty1e party gate phase class", () => {
     expect(partyGatePhaseRows(sum(returnOnly), sum(SUM_ENGINE))).toBe(true);
     expect(partyGatePhaseRows(sum(mutate(SUM_ENGINE, 11, (c) => { c[4] = 76; })), sum(SUM_ENGINE))).toBe(false);
     expect(partyGatePhaseRows(sum(mutate(SUM_ENGINE, 11, (c) => { c[4] = 79; })), sum(SUM_ENGINE))).toBe(false);
-    expect(partyGatePhaseRows(sum(shiftFrom(mutate(SUM_ENGINE, 5, (c) => { c[4] = 62; }), 6, -1)), sum(SUM_ENGINE))).toBe(false);
+    // rpa14: the A on SUMMARY to the summary's first input, 62 against 63, is proven (sweep: 61 refused, 62 taken); 61 and 64 are not
+    expect(partyGatePhaseRows(sum(shiftFrom(mutate(SUM_ENGINE, 5, (c) => { c[4] = 62; }), 6, -1)), sum(SUM_ENGINE))).toBe(true);
+    expect(partyGatePhaseRows(sum(shiftFrom(mutate(SUM_ENGINE, 5, (c) => { c[4] = 61; }), 6, -2)), sum(SUM_ENGINE))).toBe(false);
+    expect(partyGatePhaseRows(sum(shiftFrom(mutate(SUM_ENGINE, 5, (c) => { c[4] = 64; }), 6, 1)), sum(SUM_ENGINE))).toBe(false);
     const b77 = mutate(B_ENGINE, 2, (c) => { c[4] = 77; });
     expect(partyGatePhaseRows(rec("party-b", b77), rec("party-b", B_ENGINE))).toBe(true);
   });

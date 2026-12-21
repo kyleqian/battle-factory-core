@@ -484,7 +484,7 @@ class RomDriver:
                 return self.text_arm(act, want, obs)
             if act["action"] in FORCED_ACTIONS:
                 self.finish_action(act, want, obs, False)
-                self.forced_armed = {"action": act["action"], "rec": self.action_log[-1], "left": False}
+                self.forced_armed = {"action": act["action"], "rec": self.action_log[-1], "left": False, "openProbe": want.get("openProbe")}
                 return None
         if self.frame - act["first"] > ACTION_CAP:
             raise DriverError(f"the {act['action']} action did not finish in {ACTION_CAP} frames", self.dump(obs, "action-stuck"))
@@ -803,6 +803,8 @@ class RomDriver:
         act["tag"] = f"{screen}:{cursor}"
         if screen in ("party", "sub") and "openProbed" in act and "openAccepted" not in act:
             act["openAccepted"] = cursor != 0
+        if screen == "summary" and "openProbed" in act and "openAccepted" not in act:
+            act["openAccepted"] = cursor != 1  # rpa14: a DOWN on the summary opened by plan step 3's A is taken when it moves to the next mon
         if act["stage"] != "keys" or probing:
             return []
         plan = act.get("plan") or PARTY_PLANS[act["action"]]
@@ -857,9 +859,11 @@ class RomDriver:
                 self.close_press(act, obs)
                 rec = arm["rec"]
                 rec.update({"firstFrame": act["first"], "presses": act["presses"], "end": "party"})
+                if act.get("openProbed") is not None:
+                    rec["openProbe"] = {"n": arm["openProbe"][0], "step": arm["openProbe"][1], "frame": act["openProbed"], "accepted": act.get("openAccepted", False)}
                 self.forced_armed = self.forced_act = None
                 return None
-        return self.party_action(act, obs, state, want)
+        return self.party_action(act, obs, state, {**want, "openProbe": arm["openProbe"]} if arm is not None and arm.get("openProbe") is not None else want)
 
     def move_switch_from_menu(self, obs, plan):
         """The move menu while a SELECT swap is planned: cursor to the source slot, SELECT; back at the menu (the ROM left HandleMoveSwitching) the swap is done."""

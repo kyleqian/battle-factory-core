@@ -94,6 +94,20 @@ describe("rpa14 the forced-menu compare", () => {
     expect(c.actions[0].matchExceptKnown).toBe(true);
     expect(c.actions[0].known).toBe("rom-cpu-phase-party-gate");
   });
+  it("forced-summary's A on SUMMARY reaching the first summary input at 62 (ROM) against 63 (engine) is the party-gate class, beside the lag rows (2180103 turn 0, sweep: 61 refused, 62 taken)", () => {
+    const rom = [
+      engineRows[0]!, { ...engineRows[1]!, toNextInput: 3 }, { ...engineRows[2]!, frame: 5 }, { ...engineRows[3]!, frame: 7, toNextInput: 62 },
+      engineRows[4]!, { ...engineRows[5]!, toNextInput: 68 }, { ...engineRows[6]!, frame: 147, toNextInput: 3 }, engineRows[7]!,
+    ];
+    const c = battleActionCompare(entries("forced-summary"), [rec(rom)], [rec(engineRows)], null) as any;
+    expect(c.actions[0].match).toBe(false);
+    expect(c.actions[0].matchExceptKnown).toBe(true);
+    expect(c.actions[0].known).toBe("rom-cpu-phase-party-gate");
+    const sixtyOne = rom.map((p, i) => (i === 3 ? { ...p, toNextInput: 61 } : p));
+    expect((battleActionCompare(entries("forced-summary"), [rec(sixtyOne)], [rec(engineRows)], null) as any).actions[0].matchExceptKnown).toBe(false);
+    const wrongKey = rom.map((p, i) => (i === 3 ? { ...p, key: "DOWN" } : p));
+    expect((battleActionCompare(entries("forced-summary"), [rec(wrongKey)], [rec(engineRows)], null) as any).actions[0].matchExceptKnown).toBe(false);
+  });
   it("forced-b has no known class: any frame difference stays a difference", () => {
     const rows = [press("party", "B", 0, 0, 2, "party:0"), press("party", "DOWN", 0, 2, 2, "party:1")];
     const c = battleActionCompare(entries("forced-b"), [rec(rows.map((p, i) => (i ? { ...p, frame: 3 } : p)), "forced-b")], [rec(rows, "forced-b")], null) as any;
