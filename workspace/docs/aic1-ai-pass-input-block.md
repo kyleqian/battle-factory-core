@@ -77,7 +77,7 @@ it is a project of its own (the ceiling shows the rest of the rule is ready).
 `tools/integration/actionReplay.ts` `aiPassBlockedFirstKey`, used by `battleActionCompare`: a `menu-wander` / `menu-b-start` visit at turn >= 1 whose first press is lost to the pass keeps `match: false` and gets `knownDifference: "rom-ai-pass-input-block"`
 and `matchExceptKnown: true` (the battle's `knownBattleAction`, rolled into the battle's `matchExceptKnown` by `soundCensusRomReplay.ts`) when ALL of: the ROM's row 0 drew `Random()` (the AI's, inside the press's window) and the engine's none;
 the ROM cursor stayed on the key (lost); rows 1.. have the same key, frame, frames-to-next-input and draws on both sides; and each side's cursors are exactly the 2x2 action menu applied to its own keys (the ROM's with the first key dropped).
-Turn 0 (the first menu) is never covered, nor `move-b`, the text actions, or any other row.
+Turn 0 (the first menu) is never covered, nor `move-b` or any other row. The text actions' `menuReady` row has its own function (`textActionKnownRows`, rpa12c: B bounded 0..16, > 0 only at challengeNum >= 2).
 
 Press-phase proof (the rows are real: `.integration/evidence/rpa12/batch/Bmwt2`, `Bmbt2`, seed 2179811, challengeNum 2; `tests/aic1AiPassBlock.test.ts` carries them):
 
