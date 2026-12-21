@@ -593,16 +593,23 @@ class RomDriver:
     def text_close_row(self, t, obs, final=False):
         self.text_close_row_at(t, obs, self.frame - t["first"], final)
 
-    def text_close_row_at(self, t, obs, rel, final=True):
+    def text_close_row_at(self, t, obs, rel, final=True, after=None):
         p = t.pop("pending", None)
         if p is None:
             return
         t["presses"].append({"stage": p["stage"], "key": p["key"], "frame": p["frame"], "cursorBefore": 0, "toNextInput": rel - p["frame"],
-                             "draws": None if self.lcg_distance is None or p["rng"] is None else self.lcg_distance(p["rng"], obs["rng"], 4000), "after": f"action:{obs['actionCursor']}" if final else "text"})
+                             "draws": None if self.lcg_distance is None or p["rng"] is None else self.lcg_distance(p["rng"], obs["rng"], 4000), "after": after if after is not None else f"action:{obs['actionCursor']}" if final else "text"})
 
-    def text_end(self, obs, menu_ready_obs):
+    def text_end(self, obs, menu_ready_obs, party=False):
         t = self.text
         rec = t["rec"]
+        if party:
+            # rpa13: the turn knocked out the player's Pokemon: its forced switch menu is the turn's end, the planned switch decision plays it
+            self.text_close_row_at(t, obs, self.frame - t["first"], after="party")
+            rec["menuReady"] = None
+            rec["pages"], rec["stalls"], rec["end"] = t["pages"], t["stalls"], "party"
+            self.text = None
+            return
         if menu_ready_obs is not None:
             ready_rel, ready_obs = t["ready"]
             self.text_close_row_at(t, ready_obs, ready_rel)
@@ -628,6 +635,10 @@ class RomDriver:
             pr["accepted"] = bool(obs["actionCursor"] & 1)
         if state == "other":
             t["left"] = True
+        if state == "party-choose" and t["left"] and "ready" not in t:
+            self.text_end(obs, None, party=True)
+            self.hold = False
+            return None
         if state == "action" and t["left"]:
             if "ready" not in t:
                 t["ready"] = (rel, dict(obs))

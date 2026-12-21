@@ -152,7 +152,7 @@ export interface ActionRecord {
   turn: number | null;
   action: BattleAction;
   presses: ActionPress[];
-  end: "return" | "forfeit" | "stuck" | "outcome";
+  end: "return" | "forfeit" | "stuck" | "outcome" | "party";
   /** rpa12 (text-hold-a / text-stray): the frames (from the move's A) a message starts printing; the frame (from that A) the next action menu takes input (null: the battle ended first); the frames a held A was released for one frame */
   pages?: number[];
   menuReady?: number | null;

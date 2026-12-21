@@ -25,6 +25,8 @@ export interface ActionIO {
   turnStep?(keys: readonly string[] | null): void;
   /** rpa12: "segment.command" of the message the resolution presentation is on (presenting / awaiting its dismissal), else "" */
   messageKey?(): string;
+  /** rpa13: the player's forced-replacement party list takes input (the player's Pokemon fainted in the turn) */
+  forcedParty?(): boolean;
 }
 
 /** What the ROM's controller shows on the next tick: the action menu (HandleInputChooseAction), the forfeit question taking input (PlayerHandleYesNoInput), or neither. */
@@ -314,10 +316,10 @@ export function playTextTurn(mode: TextAction, io: ActionIO, rec: ActionRecord, 
   let stray = 0;
   let left = false;
   let ready: { rel: number; after: string; rng: number } | null = null;
-  const closeRow = (final: boolean) => {
+  const closeRow = (final: boolean, after?: string) => {
     if (pending === null) return;
     rec.presses.push({ stage: pending.stage, key: pending.key, frame: pending.frame, cursorBefore: 0, toNextInput: io.frame() - first - pending.frame, draws: lcgDistance(pending.rng, io.rng() >>> 0, 4000),
-      after: final ? `action:${observeAction(io.command()).cursor}` : "text" });
+      after: after ?? (final ? `action:${observeAction(io.command()).cursor}` : "text") });
     pending = null;
   };
   rec.pages = pages;
@@ -337,6 +339,13 @@ export function playTextTurn(mode: TextAction, io: ActionIO, rec: ActionRecord, 
     }
     const o = observeAction(io.command());
     if (o.s === "other" && observeMove(io.command()).s !== "move") left = true;
+    if (left && ready === null && io.forcedParty?.() === true) {
+      // rpa13: the turn knocked out the player's Pokemon: its forced switch menu is the turn's end (the round's own switch decision plays it), as romDecisionDriver.py `text_end(party=True)`
+      closeRow(true, "party");
+      rec.menuReady = null;
+      rec.end = "party";
+      return;
+    }
     if (o.s === "action" && left) {
       if (ready === null) ready = { rel, after: `action:${o.cursor}`, rng: io.rng() >>> 0 };
       if (probe === undefined || rel > probe + PROBE_READ_FRAMES || (rec.probe !== undefined && rec.probe.accepted !== (null as unknown as boolean))) {

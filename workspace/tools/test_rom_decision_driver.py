@@ -774,6 +774,23 @@ class MenuTextActionTest(unittest.TestCase):
         keys = [(i + 1, o[0]) for i, o in enumerate(out) if o]
         self.assertEqual(keys, [(14, "SELECT"), (16, "LEFT"), (18, "B")])
 
+    def test_a_turn_that_knocks_out_the_players_pokemon_ends_at_its_forced_switch_menu(self):
+        # rpa13 (seed 2179992 turn 0): the faint turn's end is the party menu taking input, not an action menu; the text visit ends there and the planned switch decision plays it
+        d = self.driver("text-stray")
+        d.frame = 10
+        rec, presses = {}, []
+        d.text = {"mode": "text-stray", "phase": "armed", "act": {"presses": presses}, "want": {}, "rec": rec}
+        d.text_start({"rng": 1})
+        for i, (active, ptr) in enumerate([(0, 0)] * 12 + [(1, 100 + k) for k in range(30)]):
+            d.frame += 1
+            d.text_step({**obs("other"), "tpActive": active, "tpChar": ptr, "keys": 0, "rng": 1}, "other")
+        d.frame += 40
+        out = d.text_step({**obs("party", tasks=True), "tpActive": 0, "tpChar": 130, "keys": 0, "rng": 1}, "party-choose")
+        self.assertIsNone(out)
+        self.assertIsNone(d.text)
+        self.assertEqual((rec["end"], rec["menuReady"], rec["pages"]), ("party", None, [14]))
+        self.assertEqual([(p["key"], p["after"]) for p in presses][-1], ("B", "party"))
+
 
 class SegmentDiffTest(unittest.TestCase):
     def test_segments_compare_ordered_lists_and_ignore_menu_se(self):

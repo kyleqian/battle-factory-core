@@ -641,7 +641,7 @@ function play(initial: any, record: boolean, patchRng: number | null = null, pla
         const first = frame; const aRng = state.battle?.rng.value ?? 0;
         textHeld = new Set<string>();
         turnStep(["A"]);
-        playTextTurn(tt.mode, { step: (b) => step(b), command: () => state.battleCommandPresentation, frame: () => frame, ended: () => ended, rng: () => state.battle?.rng.value ?? 0, turnStep, messageKey, resPhase } as never, tt.rec, first, aRng, tt.probe);
+        playTextTurn(tt.mode, { step: (b) => step(b), command: () => state.battleCommandPresentation, frame: () => frame, ended: () => ended, rng: () => state.battle?.rng.value ?? 0, turnStep, messageKey, resPhase, forcedParty: () => forcedSelector() !== null } as never, tt.rec, first, aRng, tt.probe);
         if (tt.rec.end === "stuck") throw new Error(`battle action ${tt.mode} at turn ${tt.rec.turn}: the text turn did not reach the next action menu (phase ${phase()})`);
         until(() => phase() === "action-menu");
         continue;
