@@ -43,10 +43,10 @@ Receipts: `.integration/evidence/ai249/` (`s{1..13}.json`, `d{1,7,11}.json`, `an
 - `tests/factoryAiCheckViability.test.ts`: 614 passed.
 - Importers of `factoryAiCheckViability.ts` (`tools/test/importers.sh run ... --budget 400`): 64 files, 0 failed, nothing re-pinned.
 - `npm run test:gate`: green after the census line pins (the only red was `abilityItemParityCensus`, from the +2 line shift).
-- `npm run typecheck`: see `.integration/evidence/ai249/typecheck.log`.
+- `npm run typecheck`: exit 0.
 
 ## Out of scope, noticed
 
-`src/engine/factoryBattleStart.ts:189` initialises `isFirstTurn: 1` for the live-engine battler while the ROM sets 2 at battle start and shows 1 at the first menu (after the intro's `TurnValuesCleanUp`); the engine's value at the first AI call is what matters and it matches (1). Other `is_first_turn_for` sites (`runCvPursuit`, Fake Out CBM, Sleep Talk-style `> 0` at :9128) were not re-audited here.
+The ROM's `isFirstTurn` is 1 (not 2) at the first action menu and 0 from turn 2; `src/engine/factoryBattleStart.ts:189` initialises `isFirstTurn: 1` and `factoryAiDecisionPolicy.ts:866` defaults to 2 -- neither was traced against the ROM here, nor were the other `is_first_turn_for` sites (`runCvPursuit`, Fake Out CBM, the `> 0` test at `factoryAiCheckViability.ts:9128`).
 
 **Merge after carry/pcm1 next run.**
