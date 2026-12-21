@@ -98,7 +98,7 @@ export const PARTY_PLANS: Record<PartyAction, readonly PartyStep[]> = {
   "summary-pages": [...SUMMARY_OPEN, ...["RIGHT", "RIGHT", "RIGHT", "RIGHT", "LEFT", "LEFT", "LEFT", "LEFT"].map((k): PartyStep => ["summary", k]), ...SUMMARY_CLOSE],
   "summary-move": [...SUMMARY_OPEN, ["summary", "RIGHT"], ["summary", "RIGHT"], ["summary", "A"], ["msel", "DOWN"], ["msel", "DOWN"], ["msel", "UP"], ["msel", "DOWN"], ["msel", "DOWN"], ["msel", "DOWN"], ["msel", "DOWN"], ["msel", "B"],
     ["summary", "A"], ["msel", "A"], ["summary", "RIGHT"], ["summary", "A"], ["msel", "B"], ...SUMMARY_CLOSE],
-  "summary-mon": [...SUMMARY_OPEN, ...["DOWN", "DOWN", "UP", "UP", "UP", "RIGHT", "DOWN", "RIGHT", "DOWN"].map((k): PartyStep => ["summary", k]), ...SUMMARY_CLOSE],
+  "summary-mon": [...SUMMARY_OPEN, ...["DOWN", "DOWN", "UP", "UP", "UP", "RIGHT", "DOWN", "DOWN", "DOWN", "UP", "UP", "UP", "RIGHT", "DOWN", "UP", "DOWN", "UP", "RIGHT", "DOWN", "UP"].map((k): PartyStep => ["summary", k]), ...SUMMARY_CLOSE],
 };
 export const PARTY_CANCEL_SLOT = 7;
 export const isPartyAction = (a: BattleAction): a is PartyAction => (PARTY_ACTIONS as readonly string[]).includes(a);

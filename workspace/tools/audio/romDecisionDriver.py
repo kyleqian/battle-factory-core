@@ -51,7 +51,7 @@ SUMMARY_CLOSE = [("summary", "B"), ("sub", "B"), ("party", "B")]
 PARTY_PLANS["summary-pages"] = SUMMARY_OPEN + [("summary", k) for k in ("RIGHT", "RIGHT", "RIGHT", "RIGHT", "LEFT", "LEFT", "LEFT", "LEFT")] + SUMMARY_CLOSE
 PARTY_PLANS["summary-move"] = SUMMARY_OPEN + [("summary", "RIGHT"), ("summary", "RIGHT"), ("summary", "A"), ("msel", "DOWN"), ("msel", "DOWN"), ("msel", "UP"), ("msel", "DOWN"), ("msel", "DOWN"), ("msel", "DOWN"), ("msel", "DOWN"), ("msel", "B"),
     ("summary", "A"), ("msel", "A"), ("summary", "RIGHT"), ("summary", "A"), ("msel", "B")] + SUMMARY_CLOSE
-PARTY_PLANS["summary-mon"] = SUMMARY_OPEN + [("summary", k) for k in ("DOWN", "DOWN", "UP", "UP", "UP", "RIGHT", "DOWN", "RIGHT", "DOWN")] + SUMMARY_CLOSE
+PARTY_PLANS["summary-mon"] = SUMMARY_OPEN + [("summary", k) for k in ("DOWN", "DOWN", "UP", "UP", "UP", "RIGHT", "DOWN", "DOWN", "DOWN", "UP", "UP", "UP", "RIGHT", "DOWN", "UP", "DOWN", "UP", "RIGHT", "DOWN", "UP")] + SUMMARY_CLOSE
 PARTY_CANCEL_SLOT = 7  # gPartyMenu.slotId of the CANCEL button
 # rpa12: presses no replay drove at the battle menus (inventory rows B1, B2, B5, B11, B12). menu-*: the keys go to the action menu one at a time, each when HandleInputChooseAction is installed again (edges
 # included: UP on the top row, LEFT in the left column), the visit ends at the next input-ready frame; move-b: FIGHT (A), B in the move menu, the visit ends when the action menu is back (the normal decision then
@@ -76,6 +76,7 @@ PARTY_TRACE = _PT == "1" or ":" in _PT
 # pty1: ROM_REPLAY_PARTY_TRACE=FROM:TO traces the visit's frames FROM..TO (default 1: the first 140 rows)
 PARTY_TRACE_FROM, PARTY_TRACE_TO = (int(_PT.split(":")[0]), int(_PT.split(":")[1])) if ":" in _PT else (0, 139)
 PARTY_WRONG_SCREEN_FRAMES = 30  # frames another screen than the plan's may take input before the visit is said to be off its plan
+MSEL_GAP = int(os.environ.get("ROM_REPLAY_MSEL_GAP", "0"))  # rpa14 sweep: the move select's presses go exactly this many frames after the previous press (no release guard)
 PARTY_NAV_CAP = 8  # cursor presses a "@N" step may take
 PARTY_FUNC_NAMES = ("Task_HandleSelectionMenuInput", "CB2_InitSummaryScreen", "CB2_UpdatePartyMenu", "Task_HandleInput_MoveSelect")
 SUMMARY_NEAR_TASK = "Task_ChangeSummaryMon"  # the summary screen's file-static Task_HandleInput is the one beside it (three files hold that name)
@@ -321,7 +322,7 @@ class RomDriver:
             if self.act is not None and self.act["action"] == MOVE_B_ACTION:
                 self.move_trace(self.act, obs)
             if PARTY_TRACE and self.act is not None and self.act["action"] in PARTY_ACTIONS and PARTY_TRACE_FROM <= self.frame - self.act["first"] <= PARTY_TRACE_TO:
-                self.party_trace.append([self.frame - self.act["first"], int(obs["fade"]), obs["cb2"], obs["func"] & ~1, obs["slotId"], obs["subCursor"], obs["partyTasks"], obs["sumPage"], obs["sumMon"], "hold", None, None, obs.get("keys"), obs.get("krc"), None])
+                self.party_trace.append([self.frame - self.act["first"], int(obs["fade"]), obs["cb2"], obs["func"] & ~1, obs["slotId"], obs["subCursor"], obs["partyTasks"], obs["sumPage"], obs["sumMon"], "hold", None, None, obs.get("keys"), obs.get("krc"), obs.get("sumMove"), None])
             return []
         want = None if self.done() else self.decisions[self.index]
         if self.block and kind == self.block and kind != "party":
@@ -467,7 +468,7 @@ class RomDriver:
             raise DriverError(f"the {act['action']} action did not finish in {ACTION_CAP} frames", self.dump(obs, "action-stuck"))
         if act["action"] in PARTY_ACTIONS:
             if PARTY_TRACE and PARTY_TRACE_FROM <= self.frame - act["first"] <= PARTY_TRACE_TO:
-                row = [self.frame - act["first"], int(obs["fade"]), obs["cb2"], obs["func"] & ~1, obs["slotId"], obs["subCursor"], obs["partyTasks"], obs["sumPage"], obs["sumMon"], act["stage"], act.get("step"), act.get("wrong"), obs.get("keys"), obs.get("krc")]
+                row = [self.frame - act["first"], int(obs["fade"]), obs["cb2"], obs["func"] & ~1, obs["slotId"], obs["subCursor"], obs["partyTasks"], obs["sumPage"], obs["sumMon"], act["stage"], act.get("step"), act.get("wrong"), obs.get("keys"), obs.get("krc"), obs.get("sumMove")]
                 self.party_trace.append(row)
             out = self.party_action(act, obs, state, want)
             if PARTY_TRACE and self.party_trace and self.party_trace[-1][0] == self.frame - act["first"]:
@@ -711,6 +712,11 @@ class RomDriver:
         """rpa11: the game's last ReadKeys still holds this key (gMain.heldKeysRaw): the release has not been read (a lag frame skips ReadKeys), so a press now would be no new edge."""
         return bool((obs.get("keys") or 0) & PARTY_KEY_BITS[key])
 
+    @staticmethod
+    def any_key_held(obs):
+        """rpa14: the game's last ReadKeys holds some key (the move select's presses wait for it): a press now could be released before the next ReadKeys reads it (lag frames skip ReadKeys; seed 2180102 summary-move: the UP after a DOWN and the B after the last DOWN were lost)."""
+        return bool((obs.get("keys") or 0) & sum(PARTY_KEY_BITS.values()))
+
     def party_screen(self, obs, act):
         """rpa11: (screen, cursor) of the party-menu screen that takes input on this frame, else (None, None). party: WaitForMonSelection with the row task live and no fade
         (Task_HandleChooseMonInput runs under !gPaletteFade.active); sub: the row's window task (Task_HandleSelectionMenuInput, same condition); summary: its Task_HandleInput live, no fade,
@@ -798,7 +804,10 @@ class RomDriver:
                     return []
                 act["navs"] = act.get("navs", 0) + 1
                 return self.action_press(act, nav_key, screen, cursor, obs)
-            if self.key_held(obs, key):
+            if screen == "msel" and MSEL_GAP:
+                if self.frame - act["lastPress"] < MSEL_GAP:
+                    return []
+            elif self.any_key_held(obs) if screen == "msel" else self.key_held(obs, key):
                 return []
             act["step"] += 1
             if act["step"] == len(plan):
