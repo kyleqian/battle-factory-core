@@ -2954,7 +2954,10 @@ export function labBackedStage(scenario: string, state: EngineState, rngSeed?: n
   const path = labScenarioPath(scenario);
   const lab = path.pathname.split("/").pop()!.replace(/\.json$/, "");
   const file = JSON.parse(readFileSync(path, "utf8")) as LabScenario;
-  if (romTrainer && rngSeed === undefined) rngSeed = romStartSeed(lab);
+  if (romTrainer && rngSeed === undefined) {
+    rngSeed = romStartSeed(lab);
+    if (rngSeed === undefined) console.error(`labBackedStage: no ROM start for ${lab} in tools/compare/labRomStarts.json; engine RNG starts from the lab seed (may differ from the ROM)`);
+  }
   const json = scene === undefined ? file : { ...file, profile: `battle-scene-${scene}` };
   const { options, playerBench, playerBenchHp } = labBackedStageOptions(json, lab);
   const staged = midBattleSwitchStage(state, lab, playerBench, playerBenchHp, rngSeed === undefined ? options : { ...options, rngSeed });
