@@ -1,6 +1,6 @@
 # btn1: the canonical save's L = A button mode (ISSUES #246)
 
-The oracle's canonical save has `SaveBlock2.optionsButtonMode == 2` (`OPTIONS_BUTTON_MODE_L_EQUALS_A`). The ROM remaps L to A in `ReadKeys`; the engine used to ignore L. The engine now models the mode exactly, in one place, with the mode as a named constant (`CANONICAL_BUTTON_MODE_L_EQUALS_A` in `src/engine/keyRepeat.ts`), not a user option. No public API change.
+The oracle's canonical save has `SaveBlock2.optionsButtonMode == 2` (`OPTIONS_BUTTON_MODE_L_EQUALS_A`). The ROM remaps L to A in `ReadKeys`; the engine used to ignore L. The engine models the mode exactly, in one place (`src/engine/keyRepeat.ts`). btn1 made it a constant that was always on; **btn2 replaced the constant with a per-state button mode (default NORMAL), so the website runs NORMAL and only the oracle comparisons ask for L = A** (section "btn2" at the end). No public API change.
 
 ## ROM byte
 
@@ -35,7 +35,7 @@ Evidence: `.integration/evidence/btn1/` (out of git).
 
 Every other reader takes `newKeys` / `newAndRepeatedKeys`, so L reaches them as A with no further change.
 
-## Tests (Tier 1, all fail with the constant off)
+## Tests (Tier 1, all fail with the mode off)
 
 - `tests/keyRepeat.test.ts`: 7 L = A unit tests (new L is A; held L remaps; held L + D-pad breaks the repeat; L + A and A + D-pad repeat on 40 / 45 / 50; `newAndRepeatedKeys` unremapped; no aliasing of the two sets).
 - `tests/btn1LEqualsA.test.ts`: one session-level test per screen family (draft rental menu, battle intro / room / action menu, swap list) plus the move-menu D-pad hold (not closed at 59 ticks, closed at the 60th).
@@ -59,7 +59,19 @@ Census 0..199 on both scenes (`lsd194Census.sh` + `rst197CensusDelta.py --digest
 
 ## What the website must know
 
-- **Q and the pad's L button now act as A**, on every screen (draft, battle text and menus, swap), exactly like the ROM's canonical save.
-- Holding L with a D-pad does not auto-repeat the cursor (the ROM bug); holding L + A does.
-- In the move menu, holding a D-pad direction for 60 or more frames backs out like B.
-- Recorded games that pressed L replay differently from this build on; the ENGINE_BUILD changes.
+- **The website is in the NORMAL button mode (btn2): L is a plain L, Q / the pad's L button do nothing but L.** Nothing in the draft, battle or swap reads L. The public package (`mountFactoryGame`, `src/lib.ts`) always creates NORMAL sessions, so the site needs no change.
+- The L = A rules below apply only to a state created with `buttonMode: "lEqualsA"`, which is what the oracle comparisons use:
+  - L acts as A on every screen, exactly like the ROM's canonical save.
+  - Holding L with a D-pad does not auto-repeat the cursor (the ROM bug); holding L + A does.
+  - In the move menu, holding a D-pad direction for 60 or more frames backs out like B.
+- Recorded games: an export without a `buttonMode` field is NORMAL. A recorded L press replays as a no-op key on this build; a game that was recorded on a btn1 build (L = A, 2026-12-21, never on the site) carries no field and would replay differently.
+
+## btn2: the mode is chosen per state (default NORMAL)
+
+- **Field.** `ButtonMode = "normal" | "lEqualsA"` (`src/engine/keyRepeat.ts`), held in `KeyRepeatState.buttonMode`, which is part of the engine state and is carried through every tick, reset and next-round state, so it survives `reset()`, snapshots and serialization. `createInitialState({ buttonMode })` and `new FactorySession({ buttonMode })` set it; `parseButtonMode` rejects any other name. Absent / undefined = NORMAL.
+- **Both effects follow the state's mode:** the L to A remap (`readKeys`, and the lost-key-read branch in `core.ts`) and the move menu's D-pad hold counter (`core.ts` passes `heldKeys` to the battle presentation only in L = A mode, so the counter never runs in NORMAL).
+- **Exports.** `SessionTrace.buttonMode` is written only as `"lEqualsA"`; a NORMAL game has no field, so every earlier export and every live export is NORMAL.
+- **Public API.** `mountFactoryGame` is NORMAL always (it passes `buttonMode: undefined`, an untyped `buttonMode` in its options is ignored). The L = A mode is reachable only through `FactorySession` options, `mountFactoryGameInternal` and the dev shell (`?buttonMode=lEqualsA`). `?pokebench=1` / `window.__POKEBENCH__` and the browser test ABI follow the site: NORMAL (so a browser run plays what a visitor plays); `appTrace.ts` is a ROM comparison and asks for L = A.
+- **Who asks for L = A (the oracle's canonical save is 2):** `tools/compare/appTrace.ts` (`npm run compare`), `tools/integration/{draftMenuFrames,draftActionFrames,draftHoldFrames,draftSummaryFrames,swapScreenFrames,swapVariantEngine,gapEngine,btn2EngineRows}.ts`, the frame catcher for a trace that says so, `tools/replay-session-trace.ts` for a trace that says so, and btn1's tests (`tests/keyRepeat.test.ts`, `tests/btn1LEqualsA.test.ts`). The round replay (`tools/audio/romRound*`, `soundCensusRomReplay.ts`, `tools/replay-hunt/*`) drives the battle orchestrator with raw keys and never goes through `readKeys`; the ROM driver skips L when the ROM byte is 2, so these need no mode. Soaks, `play:random`, census and the browser scripts stay NORMAL.
+- **Live traces on the ROM (frame catcher).** A live player's trace has no `challenge.buttonMode`, so it is NORMAL on the engine side, and `romRun.py` writes **SaveBlock2+0x13 = 0** right after `new_session()` (read back, and noted as `button mode` in the run's staging notes); L is therefore never turned into A and a move-menu D-pad hold never reaches B on the ROM either. The alternative (leave the byte at 2 and strip L / long holds from the replay) would change the player's inputs; the byte write changes nothing the player did. `makeTrace.mjs` marks `"lEqualsA"` only on synthetic traces that press L or hold the move-menu D-pad 60+ frames. `../oracle` is not touched.
+- **Tests.** `tests/btn2ButtonMode.test.ts` (L is a no-op in draft, battle and swap; a 100-frame D-pad hold keeps the move menu open; the mode survives ticks, reset and trace export; the public mount is NORMAL), `tests/keyRepeat.test.ts` (NORMAL block), btn1's tests with the option on (unchanged assertions).

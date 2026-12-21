@@ -143,6 +143,10 @@ candidates when known). First-battle download: ~2112 KiB -> ~1700 KiB brotli (`d
 
 **For the website: no option or export changes; what changes is play.** In a Factory battle the game's own text printer holds some messages until the player presses A or B (START does nothing), as the ROM does; before, they moved on by themselves after about 24 frames. Affected messages: "The SUBSTITUTE took damage ..." and "... SUBSTITUTE faded!", "... was dragged out!" (Roar / Whirlwind), the "can't use ... after the TAUNT / is disabled / ..." family, Trick / Switcheroo when both Pokemon hold items (two pages), Static's paralysis text, and the ability-blocking messages ("... prevents ... from working!"). A host that already forwards A and B (keyboard, touch, gamepad) needs nothing; a host that auto-plays battles must press A or B at these prompts. `ENGINE_BUILD` moves, so a trace saved before this build does not resume (`docs/subp1m-battle-text-pause.md` section 6).
 
+## Button mode (btn2, no API change)
+
+**For the website: nothing to do.** `mountFactoryGame` always plays the NORMAL button mode: L is a plain L (no A press, no repeat change, and a D-pad held in the move menu never acts as B). The pokeemerald canonical-save mode "L = A" (btn1, `docs/btn1-l-equals-a.md`) exists in the engine as a per-state `buttonMode` for the oracle comparisons; it is reachable through `FactorySession` options, `mountFactoryGameInternal` and the dev shell (`?buttonMode=lEqualsA`), not through `mountFactoryGame`. A trace export carries `buttonMode: "lEqualsA"` only for such a game; a trace without the field is NORMAL.
+
 ## Sound (additive API change, aud245)
 
 **For the website: this is an additive change to the contract; nothing existing moves.** `FactoryGameOptions` gains
