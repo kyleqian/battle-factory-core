@@ -34,8 +34,9 @@ import {
   summaryMovePanelPresentation,
   summaryMovePresentedDetailIndex,
   SUMMARY_MOVE_SWAP_DESCRIPTION_TICKS,
-  SUMMARY_MOVE_SWAP_DONE_TICKS,
   SUMMARY_MOVE_SWAP_NAMES_TICKS,
+  summaryMoveSwapIsAdjacent,
+  summaryMoveSwapRedrawDoneTicks,
   SUMMARY_MOVE_SWAP_POWER_TICKS,
   summaryMoveSelectorRow,
   summaryPageLayerOffsets,
@@ -808,8 +809,8 @@ function compose(
     if (!pageRental) throw new Error(`summary page rental slot ${pageTextSlot} is unavailable`);
     if (!iconRental) throw new Error(`summary icon rental slot ${pageIconSlot} is unavailable`);
     // rpa23b: the party's moves are swapped, the windows and icon sprites show the old rows until their redraw stage (ExitMovePositionSwitchMode(TRUE))
-    const redraw = moveSelect?.swapRedraw !== undefined && moveSelect.swapRedraw.elapsed < SUMMARY_MOVE_SWAP_DONE_TICKS ? moveSelect.swapRedraw : null;
-    const rowBefore = (row: number, stageTicks: number) => redraw !== null && redraw.elapsed < stageTicks ? (row === redraw.first ? redraw.second : row === redraw.second ? redraw.first : row) : row;
+    const redraw = moveSelect?.swapRedraw !== undefined && moveSelect.swapRedraw.elapsed < summaryMoveSwapRedrawDoneTicks(moveSelect.swapRedraw) ? moveSelect.swapRedraw : null;
+    const rowBefore = (row: number, stageTicks: number) => redraw !== null && redraw.swapped && redraw.elapsed < stageTicks ? (row === redraw.first ? redraw.second : row === redraw.second ? redraw.first : row) : row;
     const ppPalette = [
       summaryBg.subpalettes[0]![0]!,
       ...summaryBg.ppPalette.slice(0, 15),
@@ -847,7 +848,7 @@ function compose(
         ? WIN_MOVES_PP.x + Math.trunc((44 - codeWidth(ppCodes)) / 2)
         : WIN_MOVES_PP.x + 44 - codeWidth(ppCodes);
       // SwapMovesNamesPP: the second row's PP window is cleared for the tick before it is printed
-      const ppBlank = redraw !== null && redraw.elapsed === SUMMARY_MOVE_SWAP_NAMES_TICKS && i === redraw.second;
+      const ppBlank = redraw !== null && redraw.swapped && summaryMoveSwapIsAdjacent(redraw) && redraw.elapsed === SUMMARY_MOVE_SWAP_NAMES_TICKS && i === redraw.second;
       if (ppBlank) {
         // nothing
       } else if (i < ppTransfer.completeRows) {
@@ -885,7 +886,7 @@ function compose(
         }
       }
       // Set(Contest)MoveTypeIcons hide a MOVE_NONE slot's icon sprite.
-      const iconMove = iconRental.moves[rowBefore(i, SUMMARY_MOVE_SWAP_DONE_TICKS)]!;
+      const iconMove = iconRental.moves[rowBefore(i, redraw === null ? 0 : summaryMoveSwapRedrawDoneTicks(redraw))]!;
       if (iconMove.id === 0) continue;
       const icon =
         page === "contestMoves"
@@ -965,7 +966,7 @@ function compose(
       }
 
       // until the swap's selector stage the switch's two selectors still stand on the old rows
-      const positionSwitch = moveSelect.positionSwitch ?? (redraw === null || redraw.elapsed >= SUMMARY_MOVE_SWAP_DONE_TICKS ? undefined : { secondMoveIndex: redraw.second, selectorAnimationClock: redraw.secondClock, presentedMoveIndex: redraw.second });
+      const positionSwitch = moveSelect.positionSwitch ?? (redraw === null ? undefined : { secondMoveIndex: redraw.second, selectorAnimationClock: redraw.secondClock, presentedMoveIndex: redraw.second });
       const mainClock = moveSelect.positionSwitch === undefined && redraw !== null ? redraw.mainClock : moveSelect.selectorAnimationClock;
       const mainRow = moveSelect.positionSwitch === undefined && redraw !== null ? redraw.first : summaryMoveSelectorRow(moveSelect);
       const selectorCounter =

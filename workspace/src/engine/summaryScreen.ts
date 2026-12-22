@@ -125,6 +125,8 @@ export interface SummaryMoveSelectState {
 }
 
 export interface SummaryMoveSwapRedraw {
+  /** false: ExitMovePositionSwitchMode(FALSE) (B, or A on the same row): nothing swapped, but the selectors and details still catch up SUMMARY_MOVE_NOSWAP_DONE_TICKS ticks after the press. */
+  readonly swapped: boolean;
   readonly first: number;
   readonly second: number;
   readonly elapsed: number;
@@ -137,6 +139,12 @@ export const SUMMARY_MOVE_SWAP_NAMES_TICKS = 2;
 export const SUMMARY_MOVE_SWAP_POWER_TICKS = 3;
 export const SUMMARY_MOVE_SWAP_DESCRIPTION_TICKS = 4;
 export const SUMMARY_MOVE_SWAP_DONE_TICKS = 5;
+export const SUMMARY_MOVE_NOSWAP_POWER_TICKS = 1;
+export const SUMMARY_MOVE_NOSWAP_DESCRIPTION_TICKS = 2;
+export const SUMMARY_MOVE_NOSWAP_DONE_TICKS = 3;
+/** Two ROM captures (rpa23b): rows one apart finish a tick later (the second row's PP at +3, the icons and selectors at +5) than rows two apart (PP with the names at +2, icons and selectors at +4). */
+export const summaryMoveSwapIsAdjacent = (redraw: SummaryMoveSwapRedraw): boolean => Math.abs(redraw.second - redraw.first) === 1;
+export const summaryMoveSwapRedrawDoneTicks = (redraw: SummaryMoveSwapRedraw): number => (redraw.swapped ? (summaryMoveSwapIsAdjacent(redraw) ? SUMMARY_MOVE_SWAP_DONE_TICKS : SUMMARY_MOVE_SWAP_DONE_TICKS - 1) : SUMMARY_MOVE_NOSWAP_DONE_TICKS);
 
 export interface SummaryMovePositionSwitch {
   readonly secondMoveIndex: number;
@@ -223,7 +231,7 @@ export function summaryMovePanelPresentation(
 export function summaryMoveDetailIndex(select: SummaryMoveSelectState): number | null {
   // PrintMovePowerAndAccuracy's already-mapped label window reaches VRAM one
   // tick before the description/selector OAM handoff.
-  const sw = select.positionSwitch;
+  const sw = select.positionSwitch ?? pendingNoSwapExit(select, SUMMARY_MOVE_NOSWAP_POWER_TICKS);
   const index = sw
     ? sw.pendingPresentationTicks > 1 ? sw.presentedMoveIndex : sw.secondMoveIndex
     : select.pendingPresentationTicks > 1 ? select.presentedMoveIndex : select.selectedMoveIndex;
@@ -247,7 +255,14 @@ export function summaryMoveCancelLeaveTicks(page: SummaryPage): number {
  */
 /** rpa23b: the row the description is printed for (the second selector's move while the position switch runs). */
 export function summaryMovePresentedDetailIndex(select: SummaryMoveSelectState): number {
-  return (select.positionSwitch ?? select).presentedMoveIndex;
+  return (select.positionSwitch ?? pendingNoSwapExit(select, SUMMARY_MOVE_NOSWAP_DESCRIPTION_TICKS) ?? select).presentedMoveIndex;
+}
+
+/** rpa23b: until its redraw tick a no-swap exit still shows the second selector's row (POWER / ACCURACY until tick 1, the description until 2, the selectors until 3). */
+function pendingNoSwapExit(select: SummaryMoveSelectState, untilTicks: number): SummaryMovePositionSwitch | undefined {
+  const redraw = select.swapRedraw;
+  if (redraw === undefined || redraw.swapped || redraw.elapsed >= untilTicks) return undefined;
+  return { secondMoveIndex: redraw.second, selectorAnimationClock: redraw.secondClock, presentedMoveIndex: redraw.second, pendingPresentedMoveIndex: null, pendingPresentationTicks: 0 };
 }
 
 export function summaryMoveSelectorRow(select: SummaryMoveSelectState): number {
@@ -649,7 +664,7 @@ export function requestSummaryMovePositionSwitchExit(state: SummaryScreenState, 
   playSelectSe();
   const { positionSwitch, ...rest } = select;
   const moveIndex = swapMoves ? positionSwitch.secondMoveIndex : select.selectedMoveIndex;
-  const swapRedraw = swapMoves ? { swapRedraw: { first: select.selectedMoveIndex, second: positionSwitch.secondMoveIndex, elapsed: 0, mainClock: select.selectorAnimationClock, secondClock: positionSwitch.selectorAnimationClock } } : {};
+  const swapRedraw = { swapRedraw: { swapped: swapMoves, first: select.selectedMoveIndex, second: positionSwitch.secondMoveIndex, elapsed: 0, mainClock: select.selectorAnimationClock, secondClock: positionSwitch.selectorAnimationClock } };
   return { ...state, moveSelect: { ...rest, ...swapRedraw, selectedMoveIndex: moveIndex, presentedMoveIndex: moveIndex, pendingPresentedMoveIndex: null, pendingPresentationTicks: 0, selectorAnimationClock: 0, readLossTicks: readLoss } };
 }
 

@@ -118,22 +118,38 @@ describe("rpa23b the swap's redraw (ExitMovePositionSwitchMode(TRUE): names + PP
     expect(count(f[0]!, 0, BLUE)).toBe(count(old, 0, BLUE));
     expect(count(f[0]!, 2, RED)).toBe(count(old, 2, RED));
   });
-  it("names + PP arrive at +2 (the second row's PP a tick later), the description at +4, the icons and selectors at +5", () => {
+  it("rows two apart: names + PP arrive at +2, the description and the icons and selectors at +4 (rows one apart: the second PP at +3, the icons at +5)", () => {
     const f = frames();
     const done = f[7]!;
     expect(same(f[1]!, f[0]!, NAMES(0))).toBe(true);
     expect(same(f[2]!, done, NAMES(0))).toBe(true);
     expect(same(f[2]!, done, NAMES(2))).toBe(true);
-    expect(same(f[2]!, done, PP(2))).toBe(false);
-    expect(same(f[3]!, done, PP(2))).toBe(true);
+    expect(same(f[2]!, done, PP(2))).toBe(true);
     expect(same(f[3]!, done, DESCRIPTION)).toBe(false);
+    expect(same(f[3]!, done, ICON(0))).toBe(false);
     expect(same(f[4]!, done, DESCRIPTION)).toBe(true);
-    expect(same(f[4]!, done, ICON(0))).toBe(false);
-    expect(same(f[5]!, done, ICON(0))).toBe(true);
-    expect(same(f[5]!, done, ICON(2))).toBe(true);
-    expect(count(f[4]!, 0, BLUE)).toBeGreaterThan(300);
-    expect(count(f[5]!, 0, BLUE)).toBe(0);
-    expect(count(f[5]!, 2, RED)).toBeGreaterThan(300);
+    expect(same(f[4]!, done, ICON(0))).toBe(true);
+    expect(same(f[4]!, done, ICON(2))).toBe(true);
+    expect(count(f[3]!, 0, BLUE)).toBeGreaterThan(300);
+    expect(count(f[4]!, 0, BLUE)).toBe(0);
+    expect(count(f[4]!, 2, RED)).toBeGreaterThan(300);
+  });
+  it("B (no swap) keeps the old selectors and details: POWER / ACCURACY changes at +1, the description at +2, the selectors at +3", () => {
+    const start = switched();
+    const old = draw(start, before);
+    let s = step(start, before, "B");
+    const f: Uint8Array[] = [];
+    for (let i = 0; i < 5; i += 1) { f.push(draw(s, before)); s = advanceSummaryScreen(s); }
+    const done = f[4]!;
+    expect(same(f[0]!, old, DESCRIPTION)).toBe(true);
+    expect(count(f[2]!, 2, RED)).toBeGreaterThan(300);
+    expect(same(f[1]!, old, DESCRIPTION)).toBe(true);
+    expect(same(f[1]!, done, DESCRIPTION)).toBe(false);
+    expect(same(f[2]!, done, DESCRIPTION)).toBe(true);
+    expect(count(f[2]!, 0, BLUE)).toBeGreaterThan(300);
+    expect(count(f[3]!, 0, BLUE)).toBe(0);
+    expect(count(f[3]!, 2, RED)).toBe(0);
+    expect(count(f[3]!, 0, RED)).toBeGreaterThan(300);
   });
   it("settled, the page is the one a select parked on the second row over the swapped party draws, and a later redraw keeps the new order", () => {
     const done = frames()[7]!;
