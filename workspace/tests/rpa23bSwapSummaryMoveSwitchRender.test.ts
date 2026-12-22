@@ -12,7 +12,7 @@ import { advanceSummaryScreen, openSummaryScreen, requestSummaryMoveSelect, summ
 import type { GbaButton } from "../src/input.ts";
 
 const natureByName = new Map(naturesData.natures.map((row) => [row.name, row.index]));
-function record(setId: number, moveOrder?: readonly number[]): FactoryRentalRecord {
+function record(setId: number, moveOrder?: readonly [number, number, number, number]): FactoryRentalRecord {
   const set = frontierMonsData.entries[setId]!;
   const personality = natureByName.get(set.nature)!;
   const input = { setId, personality, fixedIv: 31, abilitySlot: (personality & 1) as 0 | 1, otId: 0x89ab_cdef, ...(moveOrder ? { moveOrder } : {}) };
