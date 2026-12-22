@@ -10,8 +10,8 @@ describe("rpa16 --draft-summary-keys", () => {
   it("accepts A, B, SELECT and START (with a delay) beside the page / mon keys", () => {
     expect(parseDraftSummaryKeys("right,RIGHT,a,DOWN,UP+3,B,SELECT,START+13", first)).toEqual(["RIGHT", "RIGHT", "A", "DOWN", "UP+3", "B", "SELECT", "START+13"]);
   });
-  it("still refuses L / R, a delay past 13 and 9 keys", () => {
-    for (const bad of ["L", "R", "A+14", "SELECT+", "A,A,A,A,A,A,A,A,A"]) expect(() => parseDraftSummaryKeys(bad, first)).toThrow(/draft-summary-keys/);
+  it("still refuses L / R, a delay past 13 and 13 keys (rpa23: the cap went 8 -> 12 for the move position switch key lists)", () => {
+    for (const bad of ["L", "R", "A+14", "SELECT+", "A,A,A,A,A,A,A,A,A,A,A,A,A"]) expect(() => parseDraftSummaryKeys(bad, first)).toThrow(/draft-summary-keys/);
   });
 });
 
