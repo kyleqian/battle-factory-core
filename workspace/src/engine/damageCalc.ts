@@ -310,6 +310,8 @@ export type DamageCalcTerms = Readonly<{
   flashFireBoosted: boolean;
   mudSportActive: boolean;
   waterSportActive: boolean;
+  /** `gStatuses3[attacker] & STATUS3_CHARGED_UP`: `AI_CalcDmg` (:1315) doubles on it for a table-Electric move. */
+  chargedUp?: boolean;
 }>;
 
 const SIDE_STATUS_REFLECT_BIT = 1 << 0;

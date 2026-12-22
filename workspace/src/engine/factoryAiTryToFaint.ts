@@ -180,6 +180,7 @@ function aiCalcDmgTypeCalc(
   if (!move) throw new Error(`factory-ai-try-to-faint: unknown move ${moveId}`);
 
   let damage = calculateBaseDamage(aiDamageCalcInput(attacker, defender, move));
+  if (defender.damageTerms?.chargedUp === true && move.type === "TYPE_ELECTRIC") damage *= 2;
   damage = applyStab(damage, attacker.types, move.type);
   if (!(defender.ability === "ABILITY_LEVITATE" && move.type === "TYPE_GROUND")) {
     damage = applyTypeEffectiveness(damage, move.type, defender.types, TYPE_EFFECTIVENESS, defender.isForesighted === true).damage;

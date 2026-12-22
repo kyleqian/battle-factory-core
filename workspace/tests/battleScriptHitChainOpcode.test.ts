@@ -1277,6 +1277,35 @@ describe("production damagecalc (Cmd_damagecalc) dispatch", () => {
   });
 });
 
+describe("rpa19 / ISSUES #252 (dca13 D11): Charge doubles on the move TABLE type (battle_script_commands.c:1298)", () => {
+  const HIDDEN_POWER = 237;
+  const THUNDERBOLT = 85;
+  const STATUS3_CHARGED = 1 << 9;
+  const hitDamage = (move: number, dynamicMoveType: number, status3: number): number => {
+    const rc = context(
+      0,
+      { spAttack: 100, level: 50, types: ["TYPE_NORMAL", "TYPE_NORMAL"], moves: [move, 0, 0, 0], status3 },
+      { currentMove: move, critMultiplier: 1, dmgMultiplier: 1, dynamicMoveType },
+      { spDefense: 100, types: ["TYPE_PSYCHIC", "TYPE_PSYCHIC"] },
+    );
+    const { result } = stepManyFrom("BattleScript_HitFromCritCalc", rc, 2, rngValueBeforeU16(29103));
+    if (result.kind !== "advanced") throw new Error("expected advance");
+    return result.state.rulesContext.battleMoveDamage;
+  };
+
+  it("an Electric Hidden Power after Charge is not doubled (the table type is Normal)", () => {
+    const electric = 0x80 | 13;
+    const plain = hitDamage(HIDDEN_POWER, electric, 0);
+    expect(plain).toBeGreaterThan(0);
+    expect(hitDamage(HIDDEN_POWER, electric, STATUS3_CHARGED)).toBe(plain);
+  });
+
+  it("Thunderbolt after Charge is doubled", () => {
+    const plain = hitDamage(THUNDERBOLT, 0, 0);
+    expect(hitDamage(THUNDERBOLT, 0, STATUS3_CHARGED)).toBe(plain * 2);
+  });
+});
+
 describe("production typecalc (Cmd_typecalc) dispatch", () => {
   it("registers B_SCR_OP_TYPECALC", () => {
     const instruction = program.instructions.find((i) => i.opcodeName === "B_SCR_OP_TYPECALC")!;

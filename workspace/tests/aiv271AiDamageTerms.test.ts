@@ -220,3 +220,16 @@ describe("aiv271: AI damage simulations use the real CalculateBaseDamage terms (
     expect(aiEstimate(band, MOVE_TACKLE)).toBeGreaterThan(aiEstimate(liveRules({}, {}), MOVE_TACKLE));
   });
 });
+
+describe("rpa19 / ISSUES #252: AI_CalcDmg doubles a Charged attacker's table-Electric move (battle_script_commands.c:1315)", () => {
+  const STATUS3_CHARGED_UP = 1 << 9;
+  const MOVE_HIDDEN_POWER = 237; // table type Normal
+  it("Thunderbolt is doubled before the `* factor / 100` step; Hidden Power (table Normal) is not", () => {
+    const charged = liveRules({ status3: STATUS3_CHARGED_UP }, {});
+    const plain = liveRules({}, {});
+    const base = calculateBattleScriptBaseDamageForCurrentMove({ ...plain, currentMove: MOVE_THUNDERBOLT });
+    expect(aiEstimate(charged, MOVE_THUNDERBOLT)).toBe(Math.trunc((base * 2 * FACTOR) / 100));
+    expect(aiEstimate(plain, MOVE_THUNDERBOLT)).toBe(Math.trunc((base * FACTOR) / 100));
+    expect(aiEstimate(charged, MOVE_HIDDEN_POWER)).toBe(aiEstimate(plain, MOVE_HIDDEN_POWER));
+  });
+});
