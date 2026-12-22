@@ -48,7 +48,9 @@ export const takesInput = (st: EngineState, heldKey?: string) => sig(press(st, h
 export function playKey(cur: EngineState, key: RomSummaryKey): { next: EngineState; row: EngineSummaryKey } {
   const before = cur;
   const afterPress = press(cur, KEY_BUTTON[key.key]);
-  const accepted = !takesInput(afterPress);
+  // rpa21: a key that closes the move select (B, A on CANCEL) changed the input task: accepted, as the ROM's modeAtPress != modeAfter reads it (the engine's closing select takes the probe B, so `takesInput` alone said refused for the A)
+  const selectOpen = (st: EngineState) => st.summaryScreen.moveSelect !== null && st.summaryScreen.moveSelect.phase !== "closing";
+  const accepted = !takesInput(afterPress) || (selectOpen(before) && !selectOpen(afterPress));
   const run = (shift: number) => {
     let st = afterPress;
     let seen = st.summaryScreen.monTransition !== null;
