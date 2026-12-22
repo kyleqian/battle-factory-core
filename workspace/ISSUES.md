@@ -13,6 +13,13 @@ defects are all authorized in the finish-up mission (`docs/factory-finish-scope.
 gameplay / RNG when proved against source; use main-lane ownership and gameplay gates. Historical presentation-only
 exclusions are superseded. Unrelated expansions stay parked.
 
+## #254 — The locked strike turn after a charge move starts its text off the ROM's (txp4, 2026-12-22; a timing residual)
+
+- **Symptom (text-row replay, `.integration/evidence/txp4/`, round-replay doc "txp4"):** the first page of the second (strike) turn after a
+  two-turn move is 1 row off in Scene OFF (ROM later after Solar Beam 2180120 / 2180262, Bounce 2180242, Fly 2180233; engine later after
+  Razor Wind 2180135) and 4-8 rows EARLY on the engine in Scene ON (Solar Beam 2180120, Bounce 2180242, Fly 2180233); the offset holds for the rest of
+  the turn. No source proof of the cause yet. Not driven: foe-user charge turns (seeds 2180131 / 2180147 / 2180151 / 2180155 have the moves).
+
 ## #253 — Swap SUMMARY move position switch: four pixel residuals after rpa23b (2026-12-22; presentation residuals)
 
 - **State is ROM-proven** (rpa23: the reordered moves / PP persist into later battles) and the switch is drawn (rpa23b: SWITCH prompt, blue / red
