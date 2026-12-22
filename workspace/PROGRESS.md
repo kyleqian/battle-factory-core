@@ -8,8 +8,9 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 ## 2026-12-22 — CAX31 daily run (supervisor, Opus 5.5, 2026-12-22 13:30 -> 2026-12-23 05:30 UTC): IN PROGRESS
 
 - **State:** master = `carry/rpa22` merged (`1af94e0c76`): typecheck 0, **full suite 2,465 files passed / 0 failed**, build 0, build:lib 0; score9 vs `final-616f4ace9` running (`merge-1af94e0c76`, `merge-t2h-1af94e0c76`).
-- **Round hunt 20261222:** 1,668 rounds, 13 DIFFER = triage 7 Struggle stall + 5 cap artifact + 1 needs-worker: `2191476-random-v1-cancel-c0` `furyCutterCounter` engine 1 / ROM 0 after a voluntary switch (all 38 states match) -> worker fcc1 (side lane).
-- **Next:** fold fcc1; then the handoff "Next (in order)" (2026-12-22) item 2.
+- **Round hunt 20261222:** 1,668 rounds, 13 DIFFER = triage 7 Struggle stall + 5 cap artifact + 1 needs-worker: `2191476-random-v1-cancel-c0` `furyCutterCounter` engine 1 / ROM 0 after a voluntary switch (all 38 states match) -> **fcc1 folded: a rule difference.** A Torment-refused move pick runs `CancelMultiTurnMoves` (`battle_util.c:999-1002`): Fury Cutter's counter and `rolloutTimer` go to 0; the engine kept them (a stale counter doubles the next Fury Cutter's power). Fixed in `refuseFactoryCommandMove` (all scenes); the replay harness now samples the wide state after a refusal probe. Supervisor checks: test fails without the fix (2 / 4), C read, gate6 manifest regenerated (`8fba5800f2`, the worker missed it); importers 670 + 29 files 0 failed, test:gate, typecheck 0 (worker); re-drive 38 / 38, wide 0.
+- **rpa23 (running):** the swap SUMMARY is `SUMMARY_MODE_NORMAL` on `gPlayerParty` (`battle_factory_screen.c:2404`): the ROM lets a player reorder moves there; the engine ignores A on a move.
+- **Next:** fold rpa23; then the handoff "Next (in order)" (2026-12-22) item 2.
 
 ## 2026-12-22 — CAX31 daily run (supervisor, Opus 5.5, 2026-12-21 13:30 -> 2026-12-22 05:30 UTC): wind-down: the site keeps L as a normal button (btn2, deployable); five timing differences ROM-proven and fixed (summary move-select close and read loss, Leech Seed and weather turn ends); one audit (1 unreachable rule bug, fixed on a carry); every gate green
 
