@@ -8,6 +8,13 @@ report `PAPERCUT: <what>, ~<minutes lost>` in their final message.
 Delete an entry when its underlying friction is fixed; git preserves its
 history.
 
+## Worker / supervisor friction, 2026-12-22 run
+
+- **A side worker's edits landed in the MAIN checkout** (rpa23: recovered via a saved patch, ~10 min; the main tree was clean when the supervisor checked). Relative `cd` / absolute main-tree paths in a worktree session; a launcher pre-flight warning when the main tree turns dirty during a side run would catch it.
+- **`gate6CoverageManifest` fails in every worker worktree, also on an unchanged base** (fcc1: so the worker read the real failure as pre-existing; in the main tree it failed only because the new `STATUS2_TORMENT` test was a new manifest row; supervisor regenerated `8fba5800f2`, ~10 min). Briefs now say: regenerate it if it fails.
+- **`romRoundDriver.py` summary key pump: a key list that ends with the select open fails as "never took DOWN within 600 frames"** (rpa23, twice, ~10 min): the message should name the open select. A repeated A inside the ROM's lost-ReadKeys window reads as held (rpa23, ~15 min).
+- **`importers.sh run` exit 3 per budget** (fcc1: a ~700-file set took 4 calls of ~9 min): +1 on the 12-11 entry; works as designed, just slow.
+
 ## Worker / supervisor friction, 2026-12-21 run
 
 - **A Bash call without an explicit `timeout` is backgrounded at 120 s** (btn2, rpa14, rpa14b, rpa15, rpa16, rpa18, rpa20; ~3-15 min each): +7 on the 12-20 entry below; `pgrep -f "tsc -b"` also matched the worker's own polling shell (btn2, ~10 min). Briefs must name `timeout 600` for typecheck / importers / ROM batches.
