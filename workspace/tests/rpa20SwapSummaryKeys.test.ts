@@ -38,6 +38,8 @@ describe("rpa20 the engine's swap SUMMARY plays page and move-select keys", () =
     // the A on CANCEL closed the select, so the next B leaves the summary (the exit's ~42 advances); after the A on a move the select is still open and the B only closes it
     const toCancel = measureEngineSwapScreen({ keys: [...keys.slice(0, 3), { key: "UP", at: 90 }, { key: "A", at: 100 }, { key: "B", at: 110 }], holdFrames: 200, slot: 0 });
     expect(toCancel.keys![3]!.move).toBe(4);
+    // the A on CANCEL closes the select: the ROM's input task is Task_HandleInput again, so the row carries no select cursor (the engine keeps the closing select alive for its slide-out)
+    expect(toCancel.keys![4]!.move).toBeNull();
     expect(toCancel.keys![5]!.advances).toBeGreaterThan(20);
     expect(onMove.keys![4]!.advances).toBeLessThan(10);
   });
