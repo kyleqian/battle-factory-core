@@ -992,5 +992,16 @@ class SegmentDiffTest(unittest.TestCase):
         self.assertEqual(out["firstDiffering"], "res1")
 
 
+class TextObservationTest(unittest.TestCase):
+    def test_the_dma_count_is_read_on_every_text_drive_not_only_the_trace_one(self):
+        # txp4: text_step's second edge of back-to-back empty prints reads obs["dma"]; the probe took it only under ROM_REPLAY_TEXT_TRACE, so an ordinary drive lost those pages (seed 2180120 Solar Beam charge turn: page 457)
+        src = (Path(__file__).resolve().parent / "audio" / "soundEventProbe.py").read_text()
+        block = src[src.index("if driver.has_text and \"sTextPrinters\" in funcs:"):]
+        block = block[:block.index("return {**extra")]
+        before_trace = block[:block.index("if romDecisionDriver.TEXT_TRACE")]
+        self.assertIn('extra["dma"] = sum(', before_trace)
+        self.assertNotIn('"dma"', block[block.index("if romDecisionDriver.TEXT_TRACE"):].split("extra.update({\"bsc\"")[0])
+
+
 if __name__ == "__main__":
     unittest.main()
