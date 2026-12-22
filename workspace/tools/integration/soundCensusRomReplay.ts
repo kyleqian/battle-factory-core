@@ -1441,13 +1441,15 @@ async function roundCompareMode(outPath: string | undefined = arg("out"), engine
   const draftSummary2Of = (n: number) => draftSummary2 === null ? null : drive.battles?.[n]?.between?.draftSummary2 ?? null;
   // rpa6 (opt-in --draft-summary-keys=K,K,...): page / mon presses on the first view; the engine plays the ROM's presses at the ROM's advances
   const draftSummaryKeys = parseDraftSummaryKeys(arg("draft-summary-keys"), draftSummary);
+  // rpa20 (opt-in --draft-summary2-keys=K,K,...): the same on the second view
+  const draftSummary2Keys = parseDraftSummaryKeys(arg("draft-summary2-keys"), draftSummary2);
   const draftFrames = new Map<number, EngineDraftSummaryFrames | string>();
   const draftFrames2 = new Map<number, EngineDraftSummaryFrames | string>();
   for (const [opt, of, into] of [[draftSummary, draftSummaryOf, draftFrames], [draftSummary2, draftSummary2Of, draftFrames2]] as const) {
     for (let n = 0; opt !== null && n < (drive.battles?.length ?? 0); n += 1) {
       const rom = of(n); const hold = rom?.done === true ? romHoldFrames(rom) : null;
       if (hold !== null) {
-        try { into.set(n, (await import("./draftSummaryFrames.ts")).measureEngineDraftSummary(hold, opt === draftSummary && draftSummaryKeys.length > 0 ? romKeyPresses(rom) : [], opt.slot)); } catch (e) { into.set(n, String((e as Error).message)); }
+        try { into.set(n, (await import("./draftSummaryFrames.ts")).measureEngineDraftSummary(hold, (opt === draftSummary ? draftSummaryKeys : draftSummary2Keys).length > 0 ? romKeyPresses(rom) : [], opt.slot)); } catch (e) { into.set(n, String((e as Error).message)); }
       }
     }
   }

@@ -1779,6 +1779,8 @@ def main():
             "draftSummary2": None if opt("--draft-summary2") in (None, "") else parse_draft_summary2(opt("--draft-summary2")),
             # rpa6, opt-in with --draft-summary: --draft-summary-keys K,K,... page / mon presses on the first view's open summary screen
             "draftSummaryKeys": [] if opt("--draft-summary-keys") in (None, "") else parse_draft_summary_keys(opt("--draft-summary-keys")),
+            # rpa20, opt-in with --draft-summary2: --draft-summary2-keys K,K,... the same presses on the second view's open summary screen
+            "draftSummary2Keys": [] if opt("--draft-summary2-keys") in (None, "") else parse_draft_summary_keys(opt("--draft-summary2-keys")),
             # rpa1, opt-in: --draft-hold R:dir:frames[:early], a direction held on the rental screen of round R's draft (R >= 2)
             "draftHold": None if opt("--draft-hold") in (None, "") else parse_draft_hold(opt("--draft-hold")),
             # rpa1, opt-in: --draft-menu R:close|others|deselect, a menu variant the policy never plays, on the rental screen of round R's draft (R >= 2)
@@ -1798,6 +1800,8 @@ def main():
         raise SystemExit("romRoundDriver: --draft-hold and --draft-summary are exclusive")
     if args["draftSummaryKeys"] and args["draftSummary"] is None:
         raise SystemExit("romRoundDriver: --draft-summary-keys needs --draft-summary")
+    if args["draftSummary2Keys"] and args["draftSummary2"] is None:
+        raise SystemExit("romRoundDriver: --draft-summary2-keys needs --draft-summary2")
     if args["draftSummary2"] is not None and (args["draftSummary"] is None or args["draftSummary2"][1] <= args["draftSummary"][2]):
         raise SystemExit("romRoundDriver: --draft-summary2 slot:rents needs --draft-summary, with more rents than the first view's")
     if args["goon"] is not None and args["goon"][1] not in GOON_ITEMS:
@@ -1916,7 +1920,7 @@ def main():
             ds = args["draftSummary"]
             draft_summary = DraftSummaryScript(rom, ds[0], ds[1], ds[2], args["draftSummaryKeys"]) if ds is not None and ds[0] == rounds_done + 1 else None
             ds2 = args["draftSummary2"]
-            draft_summary2 = DraftSummaryScript(rom, ds[0], ds2[0], ds2[1]) if ds2 is not None and draft_summary is not None else None
+            draft_summary2 = DraftSummaryScript(rom, ds[0], ds2[0], ds2[1], args["draftSummary2Keys"]) if ds2 is not None and draft_summary is not None else None
             dh = args["draftHold"]
             draft_hold = DraftHoldScript(rom, dh[0], dh[1], dh[2], dh[3], dh[4]) if dh is not None and dh[0] == rounds_done + 1 else None
             dm = args["draftMenu"]
