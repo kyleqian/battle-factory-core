@@ -93762,6 +93762,10 @@
             "kind": "tier-1-test"
           },
           {
+            "path": "tests/fcc1TormentRefusalCancel.test.ts",
+            "kind": "tier-1-test"
+          },
+          {
             "path": "tests/fightMenuBounceSchedule.test.ts",
             "kind": "tier-1-test"
           },
