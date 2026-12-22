@@ -114,10 +114,38 @@ export interface SummaryMoveSelectState {
    * `selectedMoveIndex` stays the source's firstMoveIndex; this is secondMoveIndex (0..3, never the CANCEL row). Absent = not switching.
    */
   readonly positionSwitch?: SummaryMovePositionSwitch;
+  /** rpa23b: SwitchToMoveSelection puts the "A SWITCH" prompt window over "A INFO" unless lockMovesFlag (SUMMARY_MODE_NORMAL only). */
+  readonly promptSwitch?: boolean;
+  /**
+   * rpa23b: ExitMovePositionSwitchMode(TRUE)'s redraw. The party's moves swap at once, but the ROM's windows catch up over the next frames
+   * (SwapMovesNamesPP, PrintMoveDetails, SwapMovesTypeSprites, the selectors): `elapsed` counts the ticks from the accepting one (capped at SUMMARY_MOVE_SWAP_DONE_TICKS),
+   * the page draws the rows as they were until each stage; `first` / `second` are the rows swapped, the clocks the two selectors' blink clocks at the exit.
+   */
+  readonly swapRedraw?: SummaryMoveSwapRedraw;
 }
+
+export interface SummaryMoveSwapRedraw {
+  readonly first: number;
+  readonly second: number;
+  readonly elapsed: number;
+  readonly mainClock: number;
+  readonly secondClock: number;
+}
+
+/** Ticks (from the accepting one) at which the swap's names + PP, POWER/ACCURACY, description, and icons + selectors reach the screen (ROM frames A+3 / +4 / +5 / +6 of a press at A+0). */
+export const SUMMARY_MOVE_SWAP_NAMES_TICKS = 2;
+export const SUMMARY_MOVE_SWAP_POWER_TICKS = 3;
+export const SUMMARY_MOVE_SWAP_DESCRIPTION_TICKS = 4;
+export const SUMMARY_MOVE_SWAP_DONE_TICKS = 5;
 
 export interface SummaryMovePositionSwitch {
   readonly secondMoveIndex: number;
+  /** rpa23b: the second selector's own SpriteCB_MoveSelector blink clock (KeepMoveSelectorVisible(SELECTOR2) resets it on UP / DOWN). */
+  readonly selectorAnimationClock: number;
+  /** rpa23b: the details pane and the second selector's row, behind secondMoveIndex by ChangeSelectedMove's two-tick handoff (as presentedMoveIndex is for the first). */
+  readonly presentedMoveIndex: number;
+  readonly pendingPresentedMoveIndex: number | null;
+  readonly pendingPresentationTicks: number;
 }
 
 export interface SummaryMoveCancelSlide {
@@ -195,10 +223,12 @@ export function summaryMovePanelPresentation(
 export function summaryMoveDetailIndex(select: SummaryMoveSelectState): number | null {
   // PrintMovePowerAndAccuracy's already-mapped label window reaches VRAM one
   // tick before the description/selector OAM handoff.
-  const index =
-    select.pendingPresentationTicks > 1 ? select.presentedMoveIndex : select.selectedMoveIndex;
+  const sw = select.positionSwitch;
+  const index = sw
+    ? sw.pendingPresentationTicks > 1 ? sw.presentedMoveIndex : sw.secondMoveIndex
+    : select.pendingPresentationTicks > 1 ? select.presentedMoveIndex : select.selectedMoveIndex;
   // PrintMoveDetails(MOVE_NONE) clears the description window on CANCEL.
-  if (index === SUMMARY_MOVE_CANCEL_INDEX || select.presentedMoveIndex === SUMMARY_MOVE_CANCEL_INDEX) {
+  if (index === SUMMARY_MOVE_CANCEL_INDEX || (sw ?? select).presentedMoveIndex === SUMMARY_MOVE_CANCEL_INDEX) {
     return null;
   }
   return index;
@@ -215,6 +245,11 @@ export function summaryMoveCancelLeaveTicks(page: SummaryPage): number {
  * windows, so its selector lands one render before the ordinary two-tick
  * handoff (oracle: summary-battle-move-select-cancel-row frame 200).
  */
+/** rpa23b: the row the description is printed for (the second selector's move while the position switch runs). */
+export function summaryMovePresentedDetailIndex(select: SummaryMoveSelectState): number {
+  return (select.positionSwitch ?? select).presentedMoveIndex;
+}
+
 export function summaryMoveSelectorRow(select: SummaryMoveSelectState): number {
   return select.selectedMoveIndex === SUMMARY_MOVE_CANCEL_INDEX && select.pendingPresentationTicks <= 1
     ? SUMMARY_MOVE_CANCEL_INDEX
@@ -502,6 +537,7 @@ export function requestSummaryMoveSelect(
       pendingPresentedMoveIndex: null,
       pendingPresentationTicks: 0,
       readLossTicks: readLoss,
+      ...(state.mode === "SUMMARY_MODE_NORMAL" ? { promptSwitch: true } : {}),
     },
   };
 }
@@ -582,7 +618,7 @@ export function requestSummaryMovePositionSwitch(state: SummaryScreenState): Sum
   const select = state.moveSelect;
   if (!select || select.phase !== "open" || select.elapsed < 1 || select.positionSwitch || select.selectedMoveIndex === SUMMARY_MOVE_CANCEL_INDEX) return state;
   playSelectSe();
-  return { ...state, moveSelect: { ...select, positionSwitch: { secondMoveIndex: select.selectedMoveIndex }, readLossTicks: 0 } };
+  return { ...state, moveSelect: { ...select, positionSwitch: { secondMoveIndex: select.selectedMoveIndex, selectorAnimationClock: 0, presentedMoveIndex: select.selectedMoveIndex, pendingPresentedMoveIndex: null, pendingPresentationTicks: 0 }, readLossTicks: 0 } };
 }
 
 /** Task_HandleInput_MovePositionSwitch's UP / DOWN: ChangeSelectedMove over the four move rows only (taskData[0] = 3: it wraps 3 <-> 0, no CANCEL). */
@@ -600,7 +636,7 @@ export function requestSummaryMovePositionSwitchChange(
     if (populatedMoves[secondMoveIndex] !== false) break;
   }
   playSelectSe();
-  return { ...state, moveSelect: { ...select, positionSwitch: { secondMoveIndex }, readLossTicks: 0 } };
+  return { ...state, moveSelect: { ...select, positionSwitch: { ...select.positionSwitch, secondMoveIndex, selectorAnimationClock: 0, pendingPresentedMoveIndex: secondMoveIndex, pendingPresentationTicks: 2 }, readLossTicks: 0 } };
 }
 
 /**
@@ -613,7 +649,8 @@ export function requestSummaryMovePositionSwitchExit(state: SummaryScreenState, 
   playSelectSe();
   const { positionSwitch, ...rest } = select;
   const moveIndex = swapMoves ? positionSwitch.secondMoveIndex : select.selectedMoveIndex;
-  return { ...state, moveSelect: { ...rest, selectedMoveIndex: moveIndex, presentedMoveIndex: moveIndex, pendingPresentedMoveIndex: null, pendingPresentationTicks: 0, selectorAnimationClock: 0, readLossTicks: readLoss } };
+  const swapRedraw = swapMoves ? { swapRedraw: { first: select.selectedMoveIndex, second: positionSwitch.secondMoveIndex, elapsed: 0, mainClock: select.selectorAnimationClock, secondClock: positionSwitch.selectorAnimationClock } } : {};
+  return { ...state, moveSelect: { ...rest, ...swapRedraw, selectedMoveIndex: moveIndex, presentedMoveIndex: moveIndex, pendingPresentedMoveIndex: null, pendingPresentationTicks: 0, selectorAnimationClock: 0, readLossTicks: readLoss } };
 }
 
 /** The (first, second) move rows a tick's ExitMovePositionSwitchMode(TRUE) swapped, or null. */
@@ -662,10 +699,16 @@ function advanceSummaryScreenTask(state: SummaryScreenState): SummaryScreenState
     const pendingPresentationTicks = Math.max(0, select.pendingPresentationTicks - 1);
     const installPending =
       select.pendingPresentedMoveIndex !== null && pendingPresentationTicks === 0;
+    const sw = select.positionSwitch;
+    const swTicks = sw ? Math.max(0, sw.pendingPresentationTicks - 1) : 0;
+    const swInstall = sw !== undefined && sw.pendingPresentedMoveIndex !== null && swTicks === 0;
     return {
       ...state,
       moveSelect: {
         ...select,
+        ...(sw === undefined ? {} : { positionSwitch: { ...sw, selectorAnimationClock: sw.selectorAnimationClock + 1, pendingPresentationTicks: swTicks,
+          presentedMoveIndex: swInstall ? sw.pendingPresentedMoveIndex! : sw.presentedMoveIndex, pendingPresentedMoveIndex: swInstall ? null : sw.pendingPresentedMoveIndex } }),
+        ...(select.swapRedraw === undefined ? {} : { swapRedraw: { ...select.swapRedraw, elapsed: Math.min(select.swapRedraw.elapsed + 1, SUMMARY_MOVE_SWAP_DONE_TICKS), mainClock: select.swapRedraw.mainClock + 1, secondClock: select.swapRedraw.secondClock + 1 } }),
         elapsed,
         selectorAnimationClock: select.selectorAnimationClock + 1,
         presentedMoveIndex:

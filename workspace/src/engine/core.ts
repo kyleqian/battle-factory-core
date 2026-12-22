@@ -4457,20 +4457,7 @@ function renderWithoutFactoryTerminal(state: EngineState): Uint8Array {
       const transition = summary.transition;
       const summaryMonAnimClock = summary.monAnimClock ?? summary.openElapsed + 1;
       const animateSwitchedMon = summary.monAnimClock !== null;
-      if (!transition) {
-        if (summary.monTransition) {
-          return renderSummaryMonTransition(
-            summaryRentals,
-            summary.monTransition,
-            summaryMonAnimClock,
-            animateSwitchedMon,
-            summary.page,
-          );
-        }
-        return summary.onInfoPage
-          ? renderSummaryInfoPage(summaryRentals, summary.selectedSlot, summaryMonAnimClock, animateSwitchedMon)
-          : renderPopup(0, 0);
-      }
+      if (!transition) return renderSettledSummary(state, summaryRentals) ?? renderPopup(0, 0);
       const isEntry = transition.direction === "toSummary";
       if (transition.phase === "black") {
         const holdTicks = isEntry ? ENTRY_BLACK_HOLD_TICKS : 25;
@@ -4493,14 +4480,16 @@ function renderWithoutFactoryTerminal(state: EngineState): Uint8Array {
       const showingPopup = isEntry === (transition.phase === "fadingOut");
       return showingPopup
         ? renderPopup(bgY, objY)
-        : renderSummaryInfoPageFaded(
-            summaryRentals,
-            summary.selectedSlot,
-            bgY,
-            objY,
-            summaryMonAnimClock,
-            animateSwitchedMon,
-          );
+        : !isEntry && summary.page !== "info"
+          ? renderSummaryPageFaded(summaryRentals, summary.selectedSlot, summary.page, bgY, objY, summaryMonAnimClock, animateSwitchedMon)
+          : renderSummaryInfoPageFaded(
+              summaryRentals,
+              summary.selectedSlot,
+              bgY,
+              objY,
+              summaryMonAnimClock,
+              animateSwitchedMon,
+            );
     }
     // srt1: the rebuilt popup closed (B / RECHOOSE / SWAP) inside the summary return's fade-in: the fade goes on under the close.
     const returnFadeTicks =
@@ -4655,72 +4644,7 @@ function renderWithoutFactoryTerminal(state: EngineState): Uint8Array {
   const t = summary.transition;
   const summaryMonAnimClock = summary.monAnimClock ?? summary.openElapsed + 1;
   const animateSwitchedMon = summary.monAnimClock !== null;
-  if (!t) {
-    const moveSelectView = summaryMoveSelectView(summary);
-    if (moveSelectView) {
-      return renderSummaryBattleMoveSelectPage(
-        state.draftScreen.rentals,
-        summary.selectedSlot,
-        summaryMonAnimClock,
-        moveSelectView,
-        animateSwitchedMon,
-        summary.page as "battleMoves" | "contestMoves",
-      );
-    }
-    if (summary.monTransition) {
-      return renderSummaryMonTransition(
-        state.draftScreen.rentals,
-        summary.monTransition,
-        summaryMonAnimClock,
-        animateSwitchedMon,
-        summary.page,
-      );
-    }
-    if (summary.pageTransition) {
-      // ChangePage's task handoff is installed immediately but its outgoing
-      // window timing follows which BG layer moves. A forward wipe parks
-      // the destination off-screen while Info clears for two callbacks; a
-      // reverse wipe leaves the outgoing Skills layer fully settled for one
-      // callback, then clears its BG0 windows as that source layer moves.
-      // The persistent mon callback continues through both handoffs.
-      const pageTransition = summary.pageTransition;
-      const layers = summaryPageLayerOffsets(pageTransition);
-      if (pageTransition.elapsed === 0) {
-        return pageTransition.fromPage === "skills"
-          ? renderSummarySkillsPage(state.draftScreen.rentals, summary.selectedSlot, summary.openElapsed + 1, animateSwitchedMon)
-          : pageTransition.fromPage === "battleMoves"
-            ? renderSummaryBattleMovesPage(state.draftScreen.rentals, summary.selectedSlot, summaryMonAnimClock, animateSwitchedMon)
-            : pageTransition.fromPage === "contestMoves"
-              ? renderSummaryContestMovesPage(state.draftScreen.rentals, summary.selectedSlot, summaryMonAnimClock, animateSwitchedMon)
-              : renderSummaryInfoPage(state.draftScreen.rentals, summary.selectedSlot, summaryMonAnimClock, animateSwitchedMon);
-      }
-      if (layers.movingPage === pageTransition.toPage && pageTransition.elapsed <= 2) {
-        return renderSummaryPageCleared(
-          state.draftScreen.rentals,
-          summary.selectedSlot,
-          summaryMonAnimClock,
-          pageTransition.fromPage,
-          animateSwitchedMon,
-        );
-      }
-      return renderSummaryPageTransition(
-        state.draftScreen.rentals,
-        summary.selectedSlot,
-        pageTransition,
-        summaryMonAnimClock,
-        animateSwitchedMon,
-      );
-    }
-    return summary.isOpen
-      ? summary.page === "skills"
-        ? renderSummarySkillsPage(state.draftScreen.rentals, summary.selectedSlot, summaryMonAnimClock, animateSwitchedMon)
-        : summary.page === "battleMoves"
-          ? renderSummaryBattleMovesPage(state.draftScreen.rentals, summary.selectedSlot, summaryMonAnimClock, animateSwitchedMon)
-          : summary.page === "contestMoves"
-            ? renderSummaryContestMovesPage(state.draftScreen.rentals, summary.selectedSlot, summaryMonAnimClock, animateSwitchedMon)
-        : renderSummaryInfoPage(state.draftScreen.rentals, summary.selectedSlot, summaryMonAnimClock, animateSwitchedMon)
-      : renderFactoryDraftScreen(state.draftScreen);
-  }
+  if (!t) return renderSettledSummary(state, state.draftScreen.rentals) ?? renderFactoryDraftScreen(state.draftScreen);
   const isEntry = t.direction === "toSummary";
   if (t.phase === "black") {
     // Both directions' black hold shares the same quirk (oracle-verified
@@ -4765,6 +4689,77 @@ function renderWithoutFactoryTerminal(state: EngineState): Uint8Array {
         summaryMonAnimClock,
         animateSwitchedMon,
       );
+}
+
+/** The settled summary screen (no fade): the move select, mon / page transitions or the page itself, over `rentals`; null when the summary is closed. Shared by the draft and the swap screen (rpa23b). */
+function renderSettledSummary(state: EngineState, rentals: readonly FactoryRentalPresentation[]): Uint8Array | null {
+  const summary = state.summaryScreen;
+  const summaryMonAnimClock = summary.monAnimClock ?? summary.openElapsed + 1;
+  const animateSwitchedMon = summary.monAnimClock !== null;
+  const moveSelectView = summaryMoveSelectView(summary);
+  if (moveSelectView) {
+    return renderSummaryBattleMoveSelectPage(
+      rentals,
+      summary.selectedSlot,
+      summaryMonAnimClock,
+      moveSelectView,
+      animateSwitchedMon,
+      summary.page as "battleMoves" | "contestMoves",
+    );
+  }
+  if (summary.monTransition) {
+    return renderSummaryMonTransition(
+      rentals,
+      summary.monTransition,
+      summaryMonAnimClock,
+      animateSwitchedMon,
+      summary.page,
+    );
+  }
+  if (summary.pageTransition) {
+    // ChangePage's task handoff is installed immediately but its outgoing
+    // window timing follows which BG layer moves. A forward wipe parks
+    // the destination off-screen while Info clears for two callbacks; a
+    // reverse wipe leaves the outgoing Skills layer fully settled for one
+    // callback, then clears its BG0 windows as that source layer moves.
+    // The persistent mon callback continues through both handoffs.
+    const pageTransition = summary.pageTransition;
+    const layers = summaryPageLayerOffsets(pageTransition);
+    if (pageTransition.elapsed === 0) {
+      return pageTransition.fromPage === "skills"
+        ? renderSummarySkillsPage(rentals, summary.selectedSlot, summary.openElapsed + 1, animateSwitchedMon)
+        : pageTransition.fromPage === "battleMoves"
+          ? renderSummaryBattleMovesPage(rentals, summary.selectedSlot, summaryMonAnimClock, animateSwitchedMon)
+          : pageTransition.fromPage === "contestMoves"
+            ? renderSummaryContestMovesPage(rentals, summary.selectedSlot, summaryMonAnimClock, animateSwitchedMon)
+            : renderSummaryInfoPage(rentals, summary.selectedSlot, summaryMonAnimClock, animateSwitchedMon);
+    }
+    if (layers.movingPage === pageTransition.toPage && pageTransition.elapsed <= 2) {
+      return renderSummaryPageCleared(
+        rentals,
+        summary.selectedSlot,
+        summaryMonAnimClock,
+        pageTransition.fromPage,
+        animateSwitchedMon,
+      );
+    }
+    return renderSummaryPageTransition(
+      rentals,
+      summary.selectedSlot,
+      pageTransition,
+      summaryMonAnimClock,
+      animateSwitchedMon,
+    );
+  }
+  return !summary.isOpen
+    ? null
+    : summary.page === "skills"
+      ? renderSummarySkillsPage(rentals, summary.selectedSlot, summaryMonAnimClock, animateSwitchedMon)
+      : summary.page === "battleMoves"
+        ? renderSummaryBattleMovesPage(rentals, summary.selectedSlot, summaryMonAnimClock, animateSwitchedMon)
+        : summary.page === "contestMoves"
+          ? renderSummaryContestMovesPage(rentals, summary.selectedSlot, summaryMonAnimClock, animateSwitchedMon)
+      : renderSummaryInfoPage(rentals, summary.selectedSlot, summaryMonAnimClock, animateSwitchedMon);
 }
 
 function renderPrebattleEntryState(state: EngineState): Uint8Array {

@@ -2,7 +2,7 @@
 // does), for the pieces the round replay's ROM drive measures from RAM state: the SUMMARY of an own Pokemon and a refused pick. Frames count from the press (advance 0) to the
 // first advance that takes a press ("taken": the engine state differs from the no-press one). Independent of the round's Pokemon, so one measurement serves a whole compare.
 import "../../src/engine/monPicPixelsInstall.ts";
-import { tick, type EngineState } from "../../src/engine/core.ts";
+import { render, tick, type EngineState } from "../../src/engine/core.ts";
 import { healFactoryKernelParty } from "../../src/engine/battleScenario.ts";
 import { FactorySession } from "../../src/factorySession.ts";
 import type { GbaButton } from "../../src/input.ts";
@@ -99,6 +99,19 @@ export function pumpEngineSwapSummary(keys: readonly string[], slot: number, ren
   }
   const rules = cur.factoryRoundBattleOrchestrator!.round.rules;
   return { records: rules.playerRentalRecords, kernelParty: rules.playerKernelParty };
+}
+
+/** rpa23b: the engine's swap SUMMARY rendered after every advance 1..`frames` (advance 0 = the A on SUMMARY) with the ROM's presses (`at` = pressFrame - aFrame) sent at their own advances; `onFrame(t, rgba)`. */
+export function renderEngineSwapSummary(keys: readonly { key: string; at: number }[], frames: number, slot: number, rentalRecords: unknown, onFrame: (t: number, fb: Uint8Array) => void): void {
+  const picker = seatedPicker({ slot, rentalRecords });
+  const options = waitFor(press(picker, "A"), (s) => ready(s) && ctl(s).phase === "playerOptions" && ctl(s).playerOptionCursor === 0, "the option popup");
+  let cur = press(options, "A");
+  onFrame(0, render(cur));
+  for (let t = 1; t <= frames; t += 1) {
+    const k = keys.find((x) => x.at === t);
+    cur = press(cur, k ? (k.key as GbaButton) : undefined);
+    onFrame(t, render(cur));
+  }
 }
 
 export function measureEngineSwapScreen(withKeys?: SwapSummaryKeysOption): EngineScreenFrames {

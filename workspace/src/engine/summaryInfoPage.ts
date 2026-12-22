@@ -32,6 +32,11 @@ import type {
 import {
   summaryMoveDetailIndex,
   summaryMovePanelPresentation,
+  summaryMovePresentedDetailIndex,
+  SUMMARY_MOVE_SWAP_DESCRIPTION_TICKS,
+  SUMMARY_MOVE_SWAP_DONE_TICKS,
+  SUMMARY_MOVE_SWAP_NAMES_TICKS,
+  SUMMARY_MOVE_SWAP_POWER_TICKS,
   summaryMoveSelectorRow,
   summaryPageLayerOffsets,
 } from "./summaryScreen.ts";
@@ -671,7 +676,9 @@ function compose(
     text(cancelText, cancelStringX, WIN_PROMPT_CANCEL.y + 1, COLOR_0, PAL7);
   }
   if ((chromePage === "battleMoves" || chromePage === "contestMoves") && !clearPageWindows) {
-    const infoText = "INFO";
+    // SwitchToMoveSelection (SUMMARY_MODE_NORMAL): the prompt window "A SWITCH" until CloseMoveSelectMode, on the select's own handoff tick
+    const promptSwitch = moveSelect?.promptSwitch === true && (moveSelect.phase === "open" ? moveSelect.elapsed >= 3 : moveSelect.elapsed === 0);
+    const infoText = promptSwitch ? "SWITCH" : "INFO";
     const infoStringX = WIN_PROMPT_CANCEL.x + rightAlignXOffset(font, charmap, infoText, 62);
     const infoIconX = Math.max(0, infoStringX - 16);
     drawSpriteFaded(fb, A_BUTTON_SHEET, summaryBg.subpalettes[PAL7]!, infoIconX + 8, WIN_PROMPT_CANCEL.y + 8, 2, 2, 0, bgY);
@@ -800,6 +807,9 @@ function compose(
     const iconRental = rentals[pageIconSlot]!;
     if (!pageRental) throw new Error(`summary page rental slot ${pageTextSlot} is unavailable`);
     if (!iconRental) throw new Error(`summary icon rental slot ${pageIconSlot} is unavailable`);
+    // rpa23b: the party's moves are swapped, the windows and icon sprites show the old rows until their redraw stage (ExitMovePositionSwitchMode(TRUE))
+    const redraw = moveSelect?.swapRedraw !== undefined && moveSelect.swapRedraw.elapsed < SUMMARY_MOVE_SWAP_DONE_TICKS ? moveSelect.swapRedraw : null;
+    const rowBefore = (row: number, stageTicks: number) => redraw !== null && redraw.elapsed < stageTicks ? (row === redraw.first ? redraw.second : row === redraw.second ? redraw.first : row) : row;
     const ppPalette = [
       summaryBg.subpalettes[0]![0]!,
       ...summaryBg.ppPalette.slice(0, 15),
@@ -810,7 +820,7 @@ function compose(
         0,
       );
     for (let i = 0; i < 4; i += 1) {
-      const move = pageRental.moves[i]!;
+      const move = pageRental.moves[rowBefore(i, SUMMARY_MOVE_SWAP_NAMES_TICKS)]!;
       const y = i * 16 + 1;
       const windowTransfer = monReplacement.movesWindowTransfer;
       const namesTransfer = windowTransfer?.names ?? { completeRows: 4 };
@@ -836,7 +846,11 @@ function compose(
       const ppX = emptySlot
         ? WIN_MOVES_PP.x + Math.trunc((44 - codeWidth(ppCodes)) / 2)
         : WIN_MOVES_PP.x + 44 - codeWidth(ppCodes);
-      if (i < ppTransfer.completeRows) {
+      // SwapMovesNamesPP: the second row's PP window is cleared for the tick before it is printed
+      const ppBlank = redraw !== null && redraw.elapsed === SUMMARY_MOVE_SWAP_NAMES_TICKS && i === redraw.second;
+      if (ppBlank) {
+        // nothing
+      } else if (i < ppTransfer.completeRows) {
         drawGlyphCodes(
           fb,
           font,
@@ -871,14 +885,15 @@ function compose(
         }
       }
       // Set(Contest)MoveTypeIcons hide a MOVE_NONE slot's icon sprite.
-      if (iconRental.moves[i]!.id === 0) continue;
+      const iconMove = iconRental.moves[rowBefore(i, SUMMARY_MOVE_SWAP_DONE_TICKS)]!;
+      if (iconMove.id === 0) continue;
       const icon =
         page === "contestMoves"
           ? typeIcons.contestCategories[
-              iconRental.moves[i]!.contest.category.replace("CONTEST_CATEGORY_", "")
+              iconMove.contest.category.replace("CONTEST_CATEGORY_", "")
             ]!
           : typeIcons.types[
-              iconRental.moves[i]!.type.replace("TYPE_", "")
+              iconMove.type.replace("TYPE_", "")
             ]!;
       sprite({ tileset: icon.tileset }, icon.palette, 101, 40 + i * 16, 4, 2, 0);
     }
@@ -900,7 +915,7 @@ function compose(
       // CANCEL row: PrintMoveDetails(MOVE_NONE) clears the description and
       // ChangeSelectedMove clears the POWER/ACCURACY label window.
       const detailIndex = summaryMoveDetailIndex(moveSelect);
-      const presentedMove = detailIndex === null ? null : pageRental.moves[moveSelect.presentedMoveIndex]!;
+      const presentedMove = detailIndex === null ? null : pageRental.moves[rowBefore(summaryMovePresentedDetailIndex(moveSelect), SUMMARY_MOVE_SWAP_DESCRIPTION_TICKS)]!;
       const description =
         presentedMove === null
           ? ""
@@ -911,7 +926,7 @@ function compose(
         text(line, 86, 121 + lineIndex * 16, COLOR_0, PAL6);
       }
       if (movePanel?.labelsShown && detailIndex !== null) {
-        const detailMove = pageRental.moves[detailIndex]!;
+        const detailMove = pageRental.moves[rowBefore(detailIndex, SUMMARY_MOVE_SWAP_POWER_TICKS)]!;
         text(page === "contestMoves" ? "APPEAL" : "POWER", 8, 121, COLOR_1, PAL6);
         text(page === "contestMoves" ? "JAM" : "ACCURACY", 8, 137, COLOR_1, PAL6);
         if (page === "contestMoves") {
@@ -949,23 +964,35 @@ function compose(
         }
       }
 
+      // until the swap's selector stage the switch's two selectors still stand on the old rows
+      const positionSwitch = moveSelect.positionSwitch ?? (redraw === null || redraw.elapsed >= SUMMARY_MOVE_SWAP_DONE_TICKS ? undefined : { secondMoveIndex: redraw.second, selectorAnimationClock: redraw.secondClock, presentedMoveIndex: redraw.second });
+      const mainClock = moveSelect.positionSwitch === undefined && redraw !== null ? redraw.mainClock : moveSelect.selectorAnimationClock;
+      const mainRow = moveSelect.positionSwitch === undefined && redraw !== null ? redraw.first : summaryMoveSelectorRow(moveSelect);
       const selectorCounter =
-        moveSelect.selectorAnimationClock < 2
+        mainClock < 2
           ? 0
-          : (moveSelect.selectorAnimationClock - 2) & 0x1f;
-      if (selectorCounter <= 24) {
+          : (mainClock - 2) & 0x1f;
+      // SetMainMoveSelectorColor(1): anims 7/8/9 (the blue solid selector, rows 12 / 14) in place of 4/5/6 (rows 8 / 10)
+      const selectorSprites = (counter: number, row: number, firstRowEnds: number, firstRowMiddle: number) => {
+        if (counter > 24) return;
         for (let i = 0; i < 10; i += 1) {
           sprite(
             MOVE_SELECTOR_SHEET,
             moveSelector.palette,
             i * 16 + 89,
-            40 + summaryMoveSelectorRow(moveSelect) * 16,
+            40 + row * 16,
             2,
             2,
-            i === 0 || i === 9 ? 8 : 10,
+            i === 0 || i === 9 ? firstRowEnds : firstRowMiddle,
             i === 9,
           );
         }
+      };
+      selectorSprites(selectorCounter, mainRow, positionSwitch ? 12 : 8, positionSwitch ? 14 : 10);
+      if (positionSwitch) {
+        // SPRITE_ARR_ID_MOVE_SELECTOR2: the red selector (subpriority 0, over the main one), its own blink clock
+        const secondCounter = positionSwitch.selectorAnimationClock < 2 ? 0 : (positionSwitch.selectorAnimationClock - 2) & 0x1f;
+        selectorSprites(secondCounter, positionSwitch.presentedMoveIndex, 8, 10);
       }
     }
   }

@@ -289,6 +289,10 @@ class ScreenScript:
         s, r = self.summary, self.refuse
         if self.pump is not None:
             self.pump.exact = False
+        if s is not None and s["phase"] != "done" and "aFrame" in s["events"] and os.environ.get("RPA23B_FRAME_DIR"):
+            # rpa23b (opt-in): the raw RGB888 framebuffer the swap SUMMARY view shows before each advance, named by the advance counted from the A on SUMMARY (the A itself is advance 0)
+            d = Path(os.environ["RPA23B_FRAME_DIR"]); d.mkdir(parents=True, exist_ok=True)
+            (d / f"{frames - s['events']['aFrame']:04d}.rgb").write_bytes(rom.o.screen_rgb())
         if s is not None and s["phase"] != "done":
             ev = s["events"]
             init = rom.sx["CB2_InitSummaryScreen"]
