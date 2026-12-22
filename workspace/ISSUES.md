@@ -24,6 +24,11 @@ exclusions are superseded. Unrelated expansions stay parked.
   `goto`), so its tail to `BattleTurnPassed` may be 11 rows, not 10 (+1 row on the strike turn). But a general rule broke the Dig lab
   `dig1-player-bell-off`, Dive 2180117 and `chg4-dig-lightscreen-on` (ON), and the worker narrowed it to Fly / Bounce, Scene OFF: case fitting, rejected.
   The Scene ON 4-8 rows are not explained by it.
+- **txp5b (Opus, 2026-12-22):** part of the Scene ON offset was the replay's page stamp (fixed: the page is the first glyph, `a04b589282`). The rest: the foe's
+  first print of the strike turn; ROM 95 rows from the charge print's printer-done to its glyph in all three rounds. A rule with the foe script head's rows
+  (branch `wip/txp5b-engine-rule`) fixed Bounce / Fly but moved held-out T2H ON +15 (a Razor Wind charge, seed 8090) and T2V ON +8: not folded. Also open:
+  the charge box enters 8 / 5 rows before the ROM's `printstring` (chg4 / chg5's rule), Solar Beam's print 5 rows early (6 of the box's 8 commands run
+  after the charge animation on the ROM).
 
 ## #253 — Swap SUMMARY move position switch: four pixel residuals after rpa23b (2026-12-22; presentation residuals)
 

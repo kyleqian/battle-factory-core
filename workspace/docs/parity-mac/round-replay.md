@@ -974,6 +974,13 @@ Unsettled, measured not fixed: the first printed page of the locked second turn 
 - **Gates.** importer sets of `summaryScreen.ts`, `summaryMoveSelectLag.ts`, `battlePartySummary.ts`, `roundController.ts`, `factoryRoundBattleOrchestrator.ts`, `core.ts`: 32 batches, 0 failed after one re-pin (`rpa16DraftSummaryMoveSelectKeys` 9-key refusal -> 13, the cap 8 -> 12 above); `npm run test:gate` 361 files, 2866 tests green; `npm run typecheck` 0; `tools/test_rom_decision_driver.py` 81 OK.
 - **For the day job.** `REPLAY_SUMMARY=0 REPLAY_SUMMARY_KEYS=DOWN,RIGHT,RIGHT,A+2,A+2,DOWN+2,A+2,B+2,UP` (a swap that keeps mon 1 and gives up mon 0) shows the order surviving into battle 1: a `startDiffs` row on `player.N.moves` / `pp` is a finding; `key5Shown` (second cursor one step behind) and `key3Advances` ROM 2 / engine 3 on the opening A are the known gaps above, not findings. A switch is a player action the compare now sees; it needs the ROM drive's keys to reach the engine round (`--summary-keys` is passed automatically by `romRoundDriver.py`).
 
+**txp5b (2026-12-22, ISSUES #254, Scene ON; tool part folded, engine rule NOT folded).** Tool (`a04b589282`): the engine's text page is the message's first glyph
+(command entry + `leadFrames`), not the command entry; Scene ON prints with a lead were stamped early (Bounce "sprang up!" 8 rows, Fly "flew up high!" 5; their glyphs
+sit on the ROM rows 243 / 461). Scene OFF messages have no leads, so OFF rows are unchanged. `ROM_REPLAY_SEGMENT_DUMP` diagnostics; `tests/txp5bEngineTextPageGlyph.test.ts`.
+Engine rule tried and rejected (branch `wip/txp5b-engine-rule`): "Scene ON, after the player's charge print the foe's first print waits u + t - (charge hold - 64) rows"
+(u = the foe script head's rows, t = 1 for `setsemiinvulnerablebit`) fixed the Bounce 2180242 / Fly 2180233 strike turns, but score9 against `mid-39595391ce` was mixed:
+held-out T2H ON +15 (seed 8090 res2, a Razor Wind charge turn), T2V ON +8, T2 ON -4, T2U ON -8. Evidence `.integration/evidence/txp5b/`.
+
 ## What the engine takes from the ROM, and why
 
 The overworld's VBlank handler draws one `Random()` every frame (`main.c`, VBlankIntr; it skips only during link, recorded and Frontier
