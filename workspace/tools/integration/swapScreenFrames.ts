@@ -7,6 +7,8 @@ import { FactorySession } from "../../src/factorySession.ts";
 import type { GbaButton } from "../../src/input.ts";
 import { ActionLog, RandomPlayer, Rng } from "../soak/randomRoundSoakDriver.ts";
 import type { EngineScreenFrames } from "./swapScreenReplay.ts";
+import type { RomSummaryKey } from "./draftSummaryReplay.ts";
+import { playKey } from "./draftSummaryFrames.ts";
 
 const NONE: ReadonlySet<GbaButton> = new Set();
 const mix = (v: number) => {
@@ -58,16 +60,46 @@ function firstSwapScreen(seed = 28): EngineState {
   throw new Error(`seed ${seed} did not reach a swap screen`);
 }
 
-export function measureEngineSwapScreen(): EngineScreenFrames {
-  const picker = firstSwapScreen();
-  if (ctl(picker).cursor !== 0) throw new Error("the swap screen's own list does not start on slot 0");
+/** rpa20 (REPLAY_SUMMARY_KEYS): `keys` = the ROM's presses on the open swap summary at their advances from the A on SUMMARY, `holdFrames` = the ROM's frames from that A to its B, `slot` = the own Pokemon the
+ * view opens on, `rentalRecords` = the round's own rental records (the move descriptions the select's read loss follows are theirs, not seed 28's). */
+export type SwapSummaryKeysOption = { keys: readonly RomSummaryKey[]; holdFrames: number; slot: number; rentalRecords?: unknown };
+
+export function measureEngineSwapScreen(withKeys?: SwapSummaryKeysOption): EngineScreenFrames {
+  let picker = firstSwapScreen();
+  if (withKeys !== undefined) {
+    const c = ctl(picker);
+    const o = picker.factoryRoundBattleOrchestrator;
+    picker = {
+      ...picker,
+      factorySwap: { ...picker.factorySwap!, controller: { ...c, cursor: withKeys.slot as 0 | 1 | 2 } },
+      ...(withKeys.rentalRecords !== undefined && o !== null && o !== undefined ? { factoryRoundBattleOrchestrator: { ...o, round: { ...o.round, rules: { ...o.round.rules, playerRentalRecords: withKeys.rentalRecords as never } } } } : {}),
+    };
+  } else if (ctl(picker).cursor !== 0) throw new Error("the swap screen's own list does not start on slot 0");
   // own slot 0, A -> the option popup, at input with the cursor on SUMMARY
   const options = waitFor(press(picker, "A"), (s) => ready(s) && ctl(s).phase === "playerOptions" && ctl(s).playerOptionCursor === 0, "the option popup");
   // SUMMARY: A at advance 0 -> the summary screen takes its first press; that B; the popup takes its first press
   const summaryA = press(options, "A");
   if (ctl(summaryA).phase !== "summaryFade") throw new Error(`A on SUMMARY gave phase ${ctl(summaryA).phase}`);
   const summaryAToInput = firstTaken(summaryA, "B");
-  const summaryBToMenuInput = firstTaken(press(after(options, "A", summaryAToInput), "B") /* B at t = summaryAToInput */, "DOWN");
+  let summaryBToMenuInput = firstTaken(press(after(options, "A", summaryAToInput), "B") /* B at t = summaryAToInput */, "DOWN");
+  let keyed: Pick<EngineScreenFrames, "keys" | "slotBack" | "heldLate" | "menuCursorBack"> = {};
+  if (withKeys !== undefined) {
+    // the same walk as measureEngineDraftSummary's: the A, then each key at the ROM's advance, then the B at the ROM's hold (later when the engine's keys ran past it)
+    let cur = summaryA;
+    let n = 1;
+    const rows = [];
+    for (const k of withKeys.keys) {
+      while (n < k.at) { cur = press(cur); n += 1; }
+      const played = playKey(cur, k);
+      rows.push({ ...played.row, late: n - k.at });
+      cur = played.next;
+      n += played.row.lagAdvances ?? played.row.advances ?? 0;
+    }
+    while (n < withKeys.holdFrames) { cur = press(cur); n += 1; }
+    summaryBToMenuInput = firstTaken(press(cur, "B"), "DOWN");
+    const back = after(cur, "B", summaryBToMenuInput);
+    keyed = { keys: rows, slotBack: ctl(back).cursor, heldLate: n - withKeys.holdFrames, menuCursorBack: ctl(back).playerOptionCursor };
+  }
   // SWAP: DOWN, A -> the beaten trainer's list at input; its first Pokemon is made a species a kept own Pokemon holds
   const swapRow = waitFor(press(options, "DOWN"), (s) => ready(s) && ctl(s).phase === "playerOptions" && ctl(s).playerOptionCursor === 1, "SWAP in the popup");
   const enemy = waitFor(press(swapRow, "A"), (s) => ready(s) && ctl(s).phase === "enemyPicker", "the beaten trainer's list");
@@ -80,7 +112,7 @@ export function measureEngineSwapScreen(): EngineScreenFrames {
   const refuseAToInput = firstTaken(refusedA, "A");
   const dismissed = press(after(patched, "A", refuseAToInput), "A");
   const refuseDismissToPicker = firstTaken(dismissed, "RIGHT");
-  return { summaryAToInput, summaryBToMenuInput, refuseAToInput, refuseDismissToPicker };
+  return { summaryAToInput, summaryBToMenuInput, refuseAToInput, refuseDismissToPicker, ...keyed };
 }
 
 if (process.argv[1]?.endsWith("swapScreenFrames.ts")) console.log(JSON.stringify(measureEngineSwapScreen()));

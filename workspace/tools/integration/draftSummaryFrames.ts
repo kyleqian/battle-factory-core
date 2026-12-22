@@ -11,7 +11,7 @@ import { SUMMARY_PAGE_INDEX, monChangeSlipAllowed } from "./draftSummaryReplay.t
 
 const NONE: ReadonlySet<GbaButton> = new Set();
 const press = (st: EngineState, b?: GbaButton) => tick(st, b ? new Set([b]) : NONE);
-const sig = (st: EngineState) => JSON.stringify([st.draftScreen.mode, st.draftScreen.menuCursorPos, st.draftScreen.cursorPos, st.summaryScreen.isOpen, st.summaryScreen.transition?.direction ?? null, ...(st.summaryScreen.moveSelect === null ? [] : [st.summaryScreen.moveSelect.phase])]);
+const sig = (st: EngineState) => JSON.stringify([st.factorySwap?.controller.phase ?? null, st.draftScreen.mode, st.draftScreen.menuCursorPos, st.draftScreen.cursorPos, st.summaryScreen.isOpen, st.summaryScreen.transition?.direction ?? null, ...(st.summaryScreen.moveSelect === null ? [] : [st.summaryScreen.moveSelect.phase])]);
 
 /** The first advance t >= 1 at which `probe` is taken from `st` (the state after the press at advance 0). */
 function firstTaken(st: EngineState, probe: GbaButton, max = 600): number {
@@ -41,10 +41,10 @@ function lcgDraws(a: number, b: number, limit = 20000): number | null {
 
 const KEY_BUTTON: Record<string, GbaButton> = { LEFT: "LEFT", RIGHT: "RIGHT", UP: "UP", DOWN: "DOWN", A: "A", B: "B", SELECT: "SELECT", START: "START" };
 /** Task_HandleInput would take a key now: a B (the close) is accepted from every settled page, and refused while a page slides, a mon changes or the fade-in runs. */
-const takesInput = (st: EngineState) => sig(press(st, "B")) !== sig(press(st));
+export const takesInput = (st: EngineState) => sig(press(st, "B")) !== sig(press(st));
 
 /** rpa6: the engine's side of one page / mon press. The press goes in at the ROM's advance `at` (counted from the A on SUMMARY); the advances to the next input count from it, as the ROM's driver counts them. */
-function playKey(cur: EngineState, key: RomSummaryKey): { next: EngineState; row: EngineSummaryKey } {
+export function playKey(cur: EngineState, key: RomSummaryKey): { next: EngineState; row: EngineSummaryKey } {
   const before = cur;
   const afterPress = press(cur, KEY_BUTTON[key.key]);
   const accepted = !takesInput(afterPress);
