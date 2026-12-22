@@ -31,6 +31,20 @@ export interface ActionIO {
   readHeld?(): boolean;
 }
 
+/**
+ * txp5b (ISSUES #254): the page key of the resolution presentation (`ActionIO.messageKey`): "segment.command" of the message it is on (presenting / awaiting its dismissal),
+ * from the message's first glyph on. A message's `leadFrames` are rows before that glyph (`battleResolutionPresentation.ts` message command: the box stays as it was), and the
+ * ROM page is the first glyph's screen frame, so a lead stamped at the command's entry put the engine page `leadFrames` early (the player's charge print after a modelled
+ * action, `CHARGE_TURN_PLAYER_AFTER_ACTION_LEAD_ROWS`: Bounce 2180242 8, Fly 2180233 5). An empty box has no glyph and keeps its entry.
+ */
+export function resolutionMessagePageKey(res: any): string {
+  if (!res || (res.lifecycle.phase !== "presenting" && res.lifecycle.phase !== "awaiting-message-dismiss")) return "";
+  const command = res.segments?.[res.segmentIndex]?.commands?.[res.commandIndex];
+  if (command?.type !== "message") return "";
+  if (res.lifecycle.phase === "presenting" && (command.lines?.length ?? 0) > 0 && res.lifecycle.phaseElapsed < (command.leadFrames ?? 0)) return "";
+  return `${res.segmentIndex}.${res.commandIndex}`;
+}
+
 function observeSummary(summary: any): { s: PartyScreen | "other"; cursor: number } {
   const st = advanceSummaryScreen(summary);
   if (st.moveSelect) return st.moveSelect.phase === "open" && st.moveSelect.elapsed >= 1 && !st.transition && st.isOpen ? { s: "msel", cursor: st.moveSelect.selectedMoveIndex } : { s: "other", cursor: 0 };

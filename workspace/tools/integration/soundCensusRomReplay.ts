@@ -31,11 +31,11 @@ import { draftSummaryCompare, parseDraftSummary, parseDraftSummary2, parseDraftS
 import { engineScreens, screenOptionBattle, screenOptionStage, screensCompare, type EngineScreenFrames } from "./swapScreenReplay.ts";
 import { censusDeal, censusRentals } from "./censusRound.ts";
 import { battleActionCompare, battleActionsOf, goonVariantCompare, goonVariantFor, isForcedAction, isTextAction, parseBattleActions, parseGoonVariants, type ActionRecord, type ForcedAction, type TextAction } from "./actionReplay.ts";
-import { playBattleAction, playPartyAction, playTextTurn } from "./battleActionEngine.ts";
+import { playBattleAction, playPartyAction, playTextTurn, resolutionMessagePageKey } from "./battleActionEngine.ts";
 import { engineGoonVariant } from "./goonVariantEngine.ts";
 import { engineMoveSwitchFacts, moveSwitchCompare, moveSwitchFor, moveSwitchPersistence, parseMoveSwitch, slotAfterSwap, targetPresses, type EngineMoveSwitch } from "./moveSwitchReplay.ts";
 import "../../src/engine/monPicPixelsInstall.ts";
-import { writeFileSync, readFileSync } from "node:fs";
+import { writeFileSync, readFileSync, appendFileSync } from "node:fs";
 import {
   advanceFactoryRoundBattleCommand, advanceFactoryRoundBattleResolution, advanceFactoryRoundBattleStartIntro,
   beginFactoryRoundBattleStartIntro, createFactoryRoundBattleOrchestrator,
@@ -474,12 +474,14 @@ function play(initial: any, record: boolean, patchRng: number | null = null, pla
     textHeld = new Set(held);
     step(held, fresh);
   };
-  const resPhase = () => { const r: any = state.battleResolutionPresentation; return r ? `${r.lifecycle.phase}:${r.lifecycle.phaseElapsed}:${r.segmentIndex}.${r.commandIndex}:${r.segments?.[r.segmentIndex]?.commands?.[r.commandIndex]?.type ?? ""}` : null; };
-  const messageKey = (): string => {
-    const res: any = state.battleResolutionPresentation;
-    if (!res || (res.lifecycle.phase !== "presenting" && res.lifecycle.phase !== "awaiting-message-dismiss")) return "";
-    return res.segments?.[res.segmentIndex]?.commands?.[res.commandIndex]?.type === "message" ? `${res.segmentIndex}.${res.commandIndex}` : "";
+  // txp5b: ROM_REPLAY_SEGMENT_DUMP=FILE appends the resolution presentation's command list (one JSON line per new segment list, with the frame) for the per-frame text trace.
+  const segDump = process.env.ROM_REPLAY_SEGMENT_DUMP; let segSeen: unknown = null;
+  const resPhase = () => {
+    const r: any = state.battleResolutionPresentation;
+    if (segDump && r && r.segments !== segSeen) { segSeen = r.segments; appendFileSync(segDump, JSON.stringify({ frame, segments: r.segments?.map((g: any) => g.commands) }) + "\n"); }
+    return r ? `${r.lifecycle.phase}:${r.lifecycle.phaseElapsed}:${r.segmentIndex}.${r.commandIndex}:${r.segments?.[r.segmentIndex]?.commands?.[r.commandIndex]?.type ?? ""}` : null;
   };
+  const messageKey = (): string => resolutionMessagePageKey(state.battleResolutionPresentation);
   const until = (p: () => boolean) => {
     while (!ended && !p()) {
       const s = forcedSelector();
