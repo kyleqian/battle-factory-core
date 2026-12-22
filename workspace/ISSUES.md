@@ -13,13 +13,14 @@ defects are all authorized in the finish-up mission (`docs/factory-finish-scope.
 gameplay / RNG when proved against source; use main-lane ownership and gameplay gates. Historical presentation-only
 exclusions are superseded. Unrelated expansions stay parked.
 
-## #252 — Charge doubles an Electric Hidden Power in the engine; the ROM tests the move's native type (dca13, 2026-12-22; rule bug, unreachable in Factory pools today; fixed on `carry/rpa22`, delete when merged)
+## #253 — Swap SUMMARY move position switch: four pixel residuals after rpa23b (2026-12-22; presentation residuals)
 
-- **Symptom:** `battle_script_commands.c:1298` (and `AI_CalcDmg` :1315) double damage after Charge only when `gBattleMoves[gCurrentMove].type == TYPE_ELECTRIC`
-  (Hidden Power's native type is Normal); `battleScriptHitChainOpcode.ts:1635` tests the resolved dynamic type. ROM lab: Charge then an Electric Hidden Power
-  (typeBits 47) deals -46, the same as without Charge; Charge then Thunderbolt -125.
-- **Reach:** 0: of the 882 Factory sets none has Charge (one has Hidden Power, index 126 Unown). Fix: compare the move's table type, both in the hit chain and the AI copy; Tier-1 test.
-  Labs and report: `.integration/briefs/dca13-audit.md`, `.integration/evidence/dca13/`.
+- **State is ROM-proven** (rpa23: the reordered moves / PP persist into later battles) and the switch is drawn (rpa23b: SWITCH prompt, blue / red
+  selectors, staged row swap); capture b (mon 0, a B exit and a two-apart swap) is 0 px over ROM frames 85-175.
+- **Open, capture a** (seed 3026001 power-v1 / weakest OFF, keys `DOWN,RIGHT,RIGHT,A+2,A+2,DOWN+2,A+2,B+2,UP`; `.integration/evidence/rpa23b/a/compare.txt`):
+  frame 110 238 px at x120-155 y100-109 before the switch starts (cause unknown); 120 45 px (a partial PP-copy row); 125-127 2,931 / 1,962 / 943 px in
+  the left pane (the select-close slide: likely #251's class); 144-145 1,946 / 576 px (a mon change on a Moves page: the ROM shows the incoming mon's
+  moves a frame or two before the engine). Unmeasured: a swap three rows apart, the contest page's switch timings, the main selector's blink clock on exit.
 
 ## #251 — SUMMARY: a page / mon change or exit started mid move-select close slide does not draw the rest of the slide (rpa14b, 2026-12-21; a presentation residual)
 
@@ -27,17 +28,6 @@ exclusions are superseded. Unrelated expansions stay parked.
   page change while the panel slide still runs. The engine draws the slide (`moveCloseSlide`) only in the plain Moves-page render: `summary-battle-move-close-right-n3`
   38 / 39 (frame 213, 774 px), `-n2` 29 / 38. Before rpa14b the input itself was 2 frames late. A first pixel fix made frame 213 worse (reverted).
 - **Lead:** draw the running slide under the page-change / mon-change / exit-fade renders (the ROM's slide is its own task beside them). Evidence `.integration/evidence/rpa14b/`.
-
-## #250 — After an end-turn "fainted!" box the next end-turn tick's message starts early (dca10, 2026-12-21; a timing residual)
-
-- **Symptom (Scene OFF labs, `.integration/briefs/dca10-audit.md`, evidence `.integration/evidence/dca10/`):** when a battler faints to an end-turn tick and
-  another tick follows in the same end turn, the engine starts the next tick's message 9 frames early (poison after a Leech Seed KO) or 12 (the second
-  sandstorm tick). Outcome, damage and message order match the ROM in all 6 labs.
-- **Fixed on `carry/rpa22` (rpa22, not yet on master):** the poison-style tick after a faint box opens 9 rows later in Scene OFF too, the second damaging-weather buffet 12 rows later in both scenes; dca10 labs exact. Delete this entry when the carry is merged.
-- **rpa15 note:** the Leech Seed turn-end tail (2179995, -3) was a different mechanism (the rows after the last message) and is fixed; this issue is the start side and stays open.
-- **Lead:** `perishCountChainLeadRows` (`src/engine/battleResolutionPresentation.ts` ~:2938-2950) has a 19-row lead rule for Perish; extend it to the
-  poison-style ticks and add the weather loop's lead, measured in both scenes first. Re-measure with ROM starts in `tools/compare/labRomStarts.json`
-  (dca11 found one dca10 lab ran on a fallback engine seed).
 
 ## #248 — After a turn the ROM blocks input and the bounce while the foe AI scores its move (aic1, 2026-12-20; a timing residual with a lead)
 
