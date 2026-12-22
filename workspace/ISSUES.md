@@ -13,6 +13,14 @@ defects are all authorized in the finish-up mission (`docs/factory-finish-scope.
 gameplay / RNG when proved against source; use main-lane ownership and gameplay gates. Historical presentation-only
 exclusions are superseded. Unrelated expansions stay parked.
 
+## #252 — Charge doubles an Electric Hidden Power in the engine; the ROM tests the move's native type (dca13, 2026-12-22; rule bug, unreachable in Factory pools today)
+
+- **Symptom:** `battle_script_commands.c:1298` (and `AI_CalcDmg` :1315) double damage after Charge only when `gBattleMoves[gCurrentMove].type == TYPE_ELECTRIC`
+  (Hidden Power's native type is Normal); `battleScriptHitChainOpcode.ts:1635` tests the resolved dynamic type. ROM lab: Charge then an Electric Hidden Power
+  (typeBits 47) deals -46, the same as without Charge; Charge then Thunderbolt -125.
+- **Reach:** 0: of the 882 Factory sets none has Charge (one has Hidden Power, index 126 Unown). Fix: compare the move's table type, both in the hit chain and the AI copy; Tier-1 test.
+  Labs and report: `.integration/briefs/dca13-audit.md`, `.integration/evidence/dca13/`.
+
 ## #251 — SUMMARY: a page / mon change or exit started mid move-select close slide does not draw the rest of the slide (rpa14b, 2026-12-21; a presentation residual)
 
 - **Symptom:** since rpa14b the move-select close takes input at once (ROM `CloseMoveSelectMode`, `pokemon_summary_screen.c:2021`), so a key can start a
