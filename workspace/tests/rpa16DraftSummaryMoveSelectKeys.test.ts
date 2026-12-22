@@ -43,3 +43,16 @@ describe("rpa16 the engine's draft summary plays the move-select keys", () => {
     expect(shown({ ...base, keyLog: base.keyLog.map((x, i) => (i === 3 ? { ...x, move: 2 } : x)) })).toMatchObject({ match: false });
   });
 });
+
+describe("rpa19 the B closing the select: the engine's input is back one advance after the press, as the ROM's task switch (CloseMoveSelectMode, pokemon_summary_screen.c:2021)", () => {
+  const closes = measureEngineDraftSummary(260, [{ key: "RIGHT", at: 63 }, { key: "RIGHT", at: 74 }, { key: "A", at: 100 }, { key: "DOWN", at: 110 }, { key: "B", at: 130 }, { key: "DOWN", at: 160 }]);
+  it("the B row takes 1 advance (a repeated-B probe made it 2: the held B is no new press), the A / DOWN rows keep theirs", () => {
+    const rows = closes.keys!;
+    expect(rows[4]).toMatchObject({ key: "B", accepted: true, move: null, advances: 1 });
+    expect(rows[2]!.advances).toBe(3);
+    expect(rows[3]!.advances).toBe(3);
+  });
+  it("the key after the B is a mon change taken at once", () => {
+    expect(closes.keys![5]).toMatchObject({ key: "DOWN", mon: 1, accepted: true });
+  });
+});
