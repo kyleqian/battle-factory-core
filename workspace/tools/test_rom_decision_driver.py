@@ -760,17 +760,19 @@ class SummaryKeyPumpTest(unittest.TestCase):
 
         class Rom:
             o = None
-            sym = {"gPaletteFade": 0x6000, "gRngValue": 0x7000, "gPlayerParty": 0x8000}
+            sym = {"gPaletteFade": 0x6000, "gRngValue": 0x7000, "gPlayerParty": 0x8000, "gMain": 0x9000}
             u8 = staticmethod(lambda a: mem.get(a, 0))
+            u16 = staticmethod(lambda a: mem.get(a, 0))
             u32 = staticmethod(lambda a: mem.get(a, 0))
 
         class RoundError(Exception):
             pass
 
         ns = {"summary_statics": lambda: {"Task_HandleInput": self.HANDLE, "Task_HandleInput_MoveSelect": self.MSEL, "Task_HandleInput_MovePositionSwitch": self.SWIT, "sMonSummaryScreen": 0x5000},
-              "PALETTE_FADE_ACTIVE": 7, "PALETTE_FADE_ACTIVE_BIT": 0x80, "SUMMARY_PAGE": self.PAGE, "SUMMARY_CUR_MON": self.CUR, "SUMMARY_FIRST_MOVE": self.FIRST, "SUMMARY_SECOND_MOVE": self.SECOND, "PARTY_MON_SIZE": 100, "sep": Sep,
+              "PALETTE_FADE_ACTIVE": 7, "PALETTE_FADE_ACTIVE_BIT": 0x80, "SUMMARY_PAGE": self.PAGE, "SUMMARY_CUR_MON": self.CUR, "SUMMARY_FIRST_MOVE": self.FIRST, "SUMMARY_SECOND_MOVE": self.SECOND, "PARTY_MON_SIZE": 100, "sep": Sep, "GMAIN_HELD_KEYS_RAW": 0x28, "GBA_KEYS_MASK": 0x3FF, "SELECT_STAY_KEYS": ("UP", "DOWN", "LEFT", "RIGHT", "SELECT", "START"), "SELECT_KEY_LOST_FRAMES": 6,
               "RoundError": RoundError, "lcg_distance": lambda a, b: 0}
         exec(compile(ast.Module([cls], []), "romRoundDriver.py", "exec"), ns)
+        self.mem = mem
         return ns["SummaryKeyPump"](Rom, keys, "--summary-keys", normal=normal), RoundError
 
     FADES = [[1, 1], [2, 0], [3, 1], [4, 0]]
@@ -803,6 +805,73 @@ class SummaryKeyPumpTest(unittest.TestCase):
         swap, err = self.pump(["A"], True, move=4)
         with self.assertRaises(err):
             swap.settled_check({self.MSEL: 1}, self.FADES)
+
+    HELD = 0x9000 + 0x28
+
+    def select_down(self, normal=False, first=0, cursor_at=2, read_at=1, release_at=3, key="DOWN", bits=0x80):
+        """rpa24: one DOWN in the move select; the ROM reads the press at advance `read_at` after it, applies it `cursor_at` after, and reads the release at `release_at`. Returns (the key log row, the advance it finished at)."""
+        pump, _ = self.pump([key], normal, move=first)
+        live = {self.MSEL: 1}
+        self.assertEqual(pump.step(live, 10, {"aFrame": 0}, self.FADES), ([key], "dsum-key"))
+        pump.pressed(10)
+        for t in range(11, 40):
+            self.mem[self.HELD] = bits if read_at <= t - 10 < release_at else 0
+            if t - 10 >= cursor_at:
+                self.mem[self.SCREEN + self.FIRST] = (first + 1) % 5
+            pump.step(live, t, {"aFrame": 0}, self.FADES)
+            if pump.key_log:
+                return pump.key_log[0], t - 10
+        raise AssertionError("the key never finished")
+
+    def test_a_down_in_the_select_is_done_when_its_release_was_read_with_the_cursor_after_the_change(self):
+        k, adv = self.select_down()
+        self.assertEqual((adv, k["accepted"], k["move"], k["readFrame"], k["cursorFrame"], k["nextFrame"]), (3, True, 1, 11, 12, 13))
+        k, adv = self.select_down(cursor_at=1, release_at=4)
+        self.assertEqual((adv, k["accepted"], k["move"], k["cursorFrame"]), (4, True, 1, 11))
+
+    def test_a_key_the_select_never_read_is_lost_and_not_accepted(self):
+        pump, _ = self.pump(["DOWN"], False)
+        live = {self.MSEL: 1}
+        pump.step(live, 10, {"aFrame": 0}, self.FADES)
+        pump.pressed(10)
+        for t in range(11, 20):
+            pump.step(live, t, {"aFrame": 0}, self.FADES)
+        k = pump.key_log[0]
+        self.assertEqual((k["accepted"], k["move"], "readFrame" in k, "cursorFrame" in k, k["nextFrame"]), (False, 0, False, False, 17))
+
+    def test_a_read_key_that_moves_no_cursor_is_not_accepted(self):
+        pump, _ = self.pump(["SELECT"], False)
+        live = {self.MSEL: 1}
+        pump.step(live, 10, {"aFrame": 0}, self.FADES)
+        pump.pressed(10)
+        for t in range(11, 20):
+            self.mem[self.HELD] = 4 if t == 11 else 0
+            pump.step(live, t, {"aFrame": 0}, self.FADES)
+        k = pump.key_log[0]
+        self.assertEqual((k["accepted"], k["readFrame"], k["nextFrame"]), (False, 11, 12))
+
+    def test_the_position_switch_reads_its_own_second_cursor(self):
+        pump, _ = self.pump(["DOWN"], True)
+        live = {self.SWIT: 1}
+        self.assertEqual(pump.step(live, 10, {"aFrame": 0}, self.FADES), (["DOWN"], "dsum-key"))
+        pump.pressed(10)
+        for t in range(11, 20):
+            self.mem[self.HELD] = 0x80 if 1 <= t - 10 < 3 else 0
+            if t - 10 >= 2:
+                self.mem[self.SCREEN + self.SECOND] = 1
+            pump.step(live, t, {"aFrame": 0}, self.FADES)
+        k = pump.key_log[0]
+        self.assertEqual((k["accepted"], k["move2"], k["cursorFrame"], k["nextFrame"], k["modeAfter"]), (True, 1, 12, 13, "swit"))
+
+    def test_keys_that_change_the_input_task_keep_the_task_ready_rule(self):
+        pump, _ = self.pump(["B"], False)
+        live = {self.MSEL: 1}
+        pump.step(live, 10, {"aFrame": 0}, self.FADES)
+        pump.pressed(10)
+        self.assertNotIn("cursorAtPress", pump.pending)
+        pump.step({self.HANDLE: 1}, 11, {"aFrame": 0}, self.FADES)
+        self.assertEqual(pump.key_log[0]["modeAfter"], "summary")
+        self.assertNotIn("accepted", pump.key_log[0])
 
 
 class ForcedMenuActionTest(unittest.TestCase):

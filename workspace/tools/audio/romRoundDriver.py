@@ -133,6 +133,8 @@ SUMMARY_VIEW_FRAMES = 150  # the summary stays open this long after it was first
 SUMMARY_KEYS_SETTLE_FRAMES = 20  # rpa6: after the last page / mon press has settled, the view stays open this long before B
 SUMMARY_CUR_MON, SUMMARY_PAGE, SUMMARY_FIRST_MOVE, SUMMARY_SECOND_MOVE = 0x40BE, 0x40C0, 0x40C6, 0x40C7  # struct PokemonSummaryScreenData (pokemon_summary_screen.c:128): curMonIndex, currPageIndex (checked at the view's first input: slot and page 0)
 SUMMARY_KEY_NAMES = ("LEFT", "RIGHT", "UP", "DOWN")
+# rpa24: a key that stays inside the move select (or the position switch) is read through gMain.heldKeysRaw (+0x28, the GBA key bits of the last ReadKeys): it is done when the release has been read
+GMAIN_HELD_KEYS_RAW, GBA_KEYS_MASK, SELECT_STAY_KEYS, SELECT_KEY_LOST_FRAMES = 0x28, 0x3FF, ("UP", "DOWN", "LEFT", "RIGHT", "SELECT", "START"), 6
 
 
 def summary_statics():
@@ -185,6 +187,24 @@ class SummaryKeyPump:
     def pressed(self, frames):
         self.pending["pressFrame"] = frames
 
+    def select_cursor(self, mode):
+        """rpa24: the cursor the key list's UP / DOWN move in this input task: the select's (firstMoveIndex) or the position switch's second selector (secondMoveIndex)."""
+        ptr = self.rom.u32(self.sum["sMonSummaryScreen"])
+        return self.rom.u8(ptr + (SUMMARY_SECOND_MOVE if mode == "swit" else SUMMARY_FIRST_MOVE)) if ptr else None
+
+    def select_key_done(self, p, ready, frames):
+        """rpa24: a key that stays inside the move select is accepted when its ReadKeys has run and the cursor has changed (`cursorFrame`, `readFrame`), and done when the release has been read (the first advance after
+        the read where gMain.heldKeysRaw holds no key): the task is live on every advance, so `ready` alone returned one advance after the press, before the select had applied the key (rpa16 / rpa20 / rpa23).
+        A key never read within SELECT_KEY_LOST_FRAMES advances was lost (not accepted). Returns `ready` once done, else None."""
+        held = self.rom.u16(self.rom.sym["gMain"] + GMAIN_HELD_KEYS_RAW) & GBA_KEYS_MASK
+        if "cursorFrame" not in p and self.select_cursor(p["modeAtPress"]) != p["cursorAtPress"]:
+            p["cursorFrame"] = frames
+        if "readFrame" not in p and held:
+            p["readFrame"] = frames
+        if ready != p["modeAtPress"]:
+            return None
+        return ready if ("readFrame" in p and not held) or frames - p["pressFrame"] > SELECT_KEY_LOST_FRAMES else None
+
     def settled_check(self, live, fade_changes):
         if self.keys and self.ready(live, fade_changes) in ("msel", "swit"):
             raise RoundError(f"{self.flag} left the move select open: end the keys with a B (or an A on CANCEL) that closes it")
@@ -207,8 +227,12 @@ class SummaryKeyPump:
             want_mode = {("A", "summary"): "msel", ("A", "msel"): self.pending.get("aOnMove", "summary"), ("B", "msel"): "summary", ("A", "swit"): "msel", ("B", "swit"): "msel"}.get((self.pending["key"], self.pending["modeAtPress"]))
         if ready and want_mode is not None and ready != want_mode:
             ready = None
+        if self.pending is not None and "pressFrame" in self.pending and self.pending["key"] in SELECT_STAY_KEYS and self.pending["modeAtPress"] in ("msel", "swit"):
+            ready = self.select_key_done(self.pending, ready, frames)
         if self.pending is not None and ready:
             k = self.pending
+            if "cursorAtPress" in k:
+                k["accepted"] = "cursorFrame" in k
             k["nextFrame"], k["rngAtNext"] = frames, rom.u32(rom.sym["gRngValue"])
             k["page"], k["mon"], k["move"] = self.facts()
             k["modeAfter"] = ready
@@ -238,6 +262,8 @@ class SummaryKeyPump:
             self.pending = {"key": name, "delay": int(delay or 0), "rngAtPress": rom.u32(rom.sym["gRngValue"]), "readyAtPress": frames - ev["aFrame"], "modeAtPress": ready}
             if self.normal and name == "A" and ready == "msel" and move_now != 4:
                 self.pending["aOnMove"] = "swit"
+            if name in SELECT_STAY_KEYS and ready in ("msel", "swit"):
+                self.pending["cursorAtPress"] = self.select_cursor(ready)
             self.exact = True
             return [name], "dsum-key"
         if len(self.key_log) < len(self.keys):
