@@ -576,7 +576,7 @@ function play(initial: any, record: boolean, patchRng: number | null = null, pla
       };
       for (const probe of turn.probes) {
         const probed: Decision = { ...probe, menuOpenFrame: actionMenuFrame, commitFrame: actionMenuFrame };
-        decisions.push(probed); wide.push(wideNow);
+        decisions.push(probed); wide.push(wideOf(state.battle!.rules.rulesContext));
         if (probe.kind !== "move-refused") continue;
         if (!inFightMenu) { actionCursorTo(0); pulse("A"); until(() => phase() === "fight-menu"); inFightMenu = true; }
         if (ended) break;
@@ -589,7 +589,8 @@ function play(initial: any, record: boolean, patchRng: number | null = null, pla
         pulse("A");
         until(() => phase() === "fight-menu");
       }
-      wide.push(wideNow);
+      // fcc1: the ROM samples the wide state when each decision starts, so a refusal probe's side effects (Torment's CancelMultiTurnMoves) show in the decision after it.
+      wide.push(turn.probes.length === 0 ? wideNow : wideOf(state.battle!.rules.rulesContext));
       if (turn.action.kind === "switch") {
         if (inFightMenu) { pulse("B"); until(() => phase() === "action-menu"); }
         // A voluntary switch through the engine's own menus: POKEMON, the party row, SHIFT.

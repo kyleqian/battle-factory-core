@@ -60,6 +60,12 @@ const CASES: Array<{ name: string; covers: (f: Fixture, engine: any, cmp: any) =
   { name: "rhd3-poison-fang-poison-target-no-poison-point", covers: (f) => {
     expect([f.options.seed, f.options.policy, f.options.swap, f.options.challenge, f.rom.length]).toEqual([2130673, "ai-v1", "cancel", 1, 6]);
   } },
+  // fcc1 (round 2191476-random-v1-cancel-c0): a refused pick of the tormented move runs CancelMultiTurnMoves (battle_util.c:999-1002), which zeroes furyCutterCounter;
+  // the ROM's state at the voluntary switch after the refusal has counter 0 where the engine kept 1. Reverting the cancel fails battle 0's wide compare at decision 2.
+  { name: "fcc1-torment-refusal-cancels-fury-cutter", covers: (f) => {
+    expect([f.options.seed, f.options.policy, f.options.swap, f.options.challenge, f.rom.length]).toEqual([2191476, "random-v1", "cancel", 0, 1]);
+    expect(f.rom[0].drive.wide.map((w: any) => w.battlers[0].furyCutterCounter).slice(0, 4)).toEqual([0, 1, 0, 0]);
+  } },
   { name: "never-swap", covers: (f, engine) => {
     expect(engine.battles.slice(0, -1).every((b: any) => b.swapAfter?.type === "decline")).toBe(true);
     // fix 44: the draft is paid at the first win, nothing after
