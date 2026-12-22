@@ -8,6 +8,14 @@ report `PAPERCUT: <what>, ~<minutes lost>` in their final message.
 Delete an entry when its underlying friction is fixed; git preserves its
 history.
 
+## Worker / supervisor friction, 2026-12-21 run
+
+- **A Bash call without an explicit `timeout` is backgrounded at 120 s** (btn2, rpa14, rpa14b, rpa15, rpa16, rpa18, rpa20; ~3-15 min each): +7 on the 12-20 entry below; `pgrep -f "tsc -b"` also matched the worker's own polling shell (btn2, ~10 min). Briefs must name `timeout 600` for typecheck / importers / ROM batches.
+- **A verification worktree needs `.integration/browser` (Playwright) symlinked, not only `node_modules` and `reference`** (supervisor: libFrameCheck / libLiveHold / play:random failed ERR_MODULE_NOT_FOUND on the final checkout, ~10 min).
+- **The engine's lab stage cannot carry IVs, so no Hidden Power lab runs on the engine** (dca13, rpa19): `labCompare.sh` shows the ROM side only for Hidden Power / IV-dependent cases.
+- **The ROM per-frame text trace lives only inside the drive JSON** (rpa13): every step writes one-off Python to read it; a `show` tool would help. Likewise offline re-scoring of stored summary-key drives (rpa21 `/tmp/rescore.py`).
+- **`batch.sh` doubles the seed in run-dir names** (rpa18, minor).
+
 ## Worker / supervisor friction, 2026-12-20 run
 
 - **A ROM batch run from the shared tree while a ts worker edits `src/` gives unattributable results** (supervisor: a 10-round check of hnt20a ran beside btn1's uncommitted `keyRepeat.ts` / `core.ts` edits; one round failed and was blamed on hnt20a; hnt20c spent ~30 min proving it does not reproduce on any commit). Run supervisor batches from a scratch worktree at a fixed commit (`git worktree add .worktrees/<name>`, then `ln -s <main>/reference` and `<main>/node_modules` inside its `workspace/`; a /tmp worktree cannot reach `../vendor`). `romRoundReplay.sh` records no tree state (commit / dirty flag) in `done.txt`.
