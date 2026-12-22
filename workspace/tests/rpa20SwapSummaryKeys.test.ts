@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { measureEngineSwapScreen } from "../tools/integration/swapScreenFrames.ts";
 import { screensCompare } from "../tools/integration/swapScreenReplay.ts";
-import { parseDraftSummary, parseDraftSummary2, parseDraftSummaryKeys } from "../tools/integration/draftSummaryReplay.ts";
+import { parseDraftSummary, parseDraftSummary2, parseDraftSummaryKeys, romKeyAccepted } from "../tools/integration/draftSummaryReplay.ts";
 
 // the ROM drive's keys (3026001, Scene OFF): RIGHT RIGHT (Moves), A (select), DOWN, B (close); the advances counted from the A on SUMMARY
 const keys = [{ key: "RIGHT", at: 63 }, { key: "RIGHT", at: 73 }, { key: "A", at: 85 }, { key: "DOWN", at: 90 }, { key: "B", at: 93 }];
@@ -50,7 +50,8 @@ describe("rpa20 the swap compare's key rows", () => {
   const e = { summary: { applies: true, slot: 0 } };
   const romKey = (i: number, mode: string, move: number) => {
     const k = frames.keys![i]!;
-    return { key: k.key, pressFrame: 1000 + k.at, nextFrame: 1000 + k.at + (k.advances ?? 1), page: k.page, mon: k.mon, move, modeAfter: mode, draws: 0 };
+    const before = i === 0 ? "summary" : frames.keys![i - 1]!.move === null ? "summary" : "msel";
+    return { key: k.key, pressFrame: 1000 + k.at, nextFrame: 1000 + k.at + (k.advances ?? 1), page: k.page, mon: k.mon, move, modeAtPress: before, modeAfter: mode, draws: 0 };
   };
   const base = {
     done: true, openFrame: 1000, aFrame: 1000, bFrame: 1200, slot: 0, slotBack: 0, menuCursorBack: 0, menuInputFrame: 1200 + frames.summaryBToMenuInput, fadeChanges: [[1000, 0], [1010, 1], [1000 + frames.summaryAToInput, 0]],
@@ -67,6 +68,22 @@ describe("rpa20 the swap compare's key rows", () => {
   });
   it("compares the slot the summary returns to against the engine's slot after the keys", () => {
     expect(screensCompare(e, { summary: { ...base, slotBack: 2 } }, frames).summary.slotAtMenu).toMatchObject({ engine: 0, rom: 2, match: false });
+  });
+});
+
+describe("rpa21 a ROM summary key's acceptance is what the key did, not the frame gap", () => {
+  const k = { pressFrame: 100, nextFrame: 101, modeAtPress: "msel", modeAfter: "msel" };
+  it("a B that closes the move select reads accepted after 1 advance; an A on CANCEL too", () => {
+    expect(romKeyAccepted({ ...k, modeAfter: "summary" })).toBe(true);
+  });
+  it("a refused key (1 advance, same input task) and a select cursor move read refused", () => {
+    expect(romKeyAccepted({ ...k, modeAtPress: "summary", modeAfter: "summary" })).toBe(false);
+    expect(romKeyAccepted(k)).toBe(false);
+  });
+  it("a page slide, a mon change or the select opening (more than 1 advance) reads accepted; no next input reads null", () => {
+    expect(romKeyAccepted({ ...k, nextFrame: 103, modeAtPress: "summary", modeAfter: "summary" })).toBe(true);
+    expect(romKeyAccepted({ ...k, nextFrame: 102, modeAtPress: "summary", modeAfter: "msel" })).toBe(true);
+    expect(romKeyAccepted({ pressFrame: 100 })).toBeNull();
   });
 });
 

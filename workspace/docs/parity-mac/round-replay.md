@@ -939,6 +939,7 @@ No "For the day job" line for the two text actions or `move-b` (not green). **Fo
 - **Not done:** a pump that waits for the select's cursor to change before it samples (the fix for the UP / DOWN-in-select rows; a first attempt was reverted unmeasured), the move position switch (A on a move), the battle-summary actions, more second-view batches, Scene ON beyond 3 views.
 - **Gates.** importers of `core.ts` and `battlePartySummary.ts`: 740 files, 0 failed (one batch failed first on the `randomRoundSoak` pin above, re-run clean); `npm run test:gate` 361 files green; `npm run typecheck` 0; `tools/test_rom_decision_driver.py` 80 OK.
 - **For the day job.** `REPLAY_SUMMARY_KEYS` with pages, mon changes and `A+2,...,A+2` ending on CANCEL is usable (a DIFFERS there is a finding); a select left with UP / DOWN differing by one advance and one cursor step is the known tool gap above, not a finding; the move position switch is not available.
+- **rpa21 (tools only): the ROM key's `Accepted` flag.** `romKeyAccepted` (`draftSummaryReplay.ts`) reads a ROM summary key as accepted when its next input came after more than 1 advance or its input task changed (`modeAtPress` != `modeAfter`: the select's close by B / A on CANCEL is 1 advance since rpa19's probe fix, which the old `gap > 1` call read as refused); a select cursor move and a refused key stay not accepted. Re-scored on the stored rpa16 / rpa19 / rpa20 drives (136 keys): only msel-to-summary rows change (false to true), none that matched starts to differ.
 
 ## What the engine takes from the ROM, and why
 

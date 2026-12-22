@@ -100,6 +100,14 @@ function lagFrameClass(option: DraftSummaryOption, rows: Record<string, any>, sl
   return [lag, slips.length > 0 ? MON_CHANGE_SLIP_CLASS : null].filter((x) => x !== null).join("+");
 }
 
+/** rpa21: a ROM summary key is accepted when it took the screen out of its input state: more than one advance to the next input (a page slide, a mon change, the select opening), or the input task changed
+ * (modeAtPress != modeAfter: the move select's close by B / A on CANCEL reads the next input after 1 advance since rpa19's probe fix, which the old "gap > 1" call took for a refusal). A move-select cursor move
+ * (msel to msel) and a refused key (no state change, 1 advance) stay not accepted: the engine's `accepted` (the screen no longer takes input after the press) says the same. null: the key's next input was not seen. */
+export function romKeyAccepted(rk: { pressFrame: number; nextFrame?: number; modeAtPress?: string; modeAfter?: string }): boolean | null {
+  if (rk.nextFrame === undefined) return null;
+  return rk.nextFrame - rk.pressFrame > 1 || (rk.modeAtPress !== undefined && rk.modeAfter !== undefined && rk.modeAtPress !== rk.modeAfter);
+}
+
 /** rpa6 / rpa16 / rpa20: the per-key rows of a summary view (the rental screen's and, rpa20, the swap screen's): the ROM's logged presses against the engine's replay of them at the same advances.
  * `withDraws`: the LCG draws are compared (the rental view with no rented ball; the swap view leaves them out). Returns the mon-change slips (rpa6b) the rows allow. */
 export function summaryKeyRows(romKeys: readonly any[], ek: readonly EngineSummaryKey[], withDraws: boolean, rows: Record<string, any>): { i: number; delta: number }[] {
@@ -107,7 +115,7 @@ export function summaryKeyRows(romKeys: readonly any[], ek: readonly EngineSumma
   romKeys.forEach((rk, i) => {
     const e = ek[i];
     const n = `key${i}`;
-    rows[`${n}Accepted`] = row(e?.accepted ?? null, rk.nextFrame === undefined ? null : rk.nextFrame - rk.pressFrame > 1);
+    rows[`${n}Accepted`] = row(e?.accepted ?? null, romKeyAccepted(rk));
     rows[`${n}Advances`] = row(e?.advances ?? null, rk.nextFrame === undefined ? null : rk.nextFrame - rk.pressFrame);
     // rpa16: in the move select (the ROM's input task is Task_HandleInput_MoveSelect after the key) the shown row also carries the select's cursor (firstMoveIndex, CANCEL 4)
     rows[`${n}Shown`] = row(e === undefined ? null : e.move == null ? [e.page, e.mon] : [e.page, e.mon, e.move], rk.page === undefined ? null : rk.modeAfter === "msel" ? [rk.page, rk.mon, rk.move] : [rk.page, rk.mon]);
