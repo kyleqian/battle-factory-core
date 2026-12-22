@@ -397,7 +397,7 @@ for (const hit of droppedStringHits) {
   recoveredStringSites.push(`${hit.file}:${hit.line} ${member}`);
 }
 const EXPECTED_RECOVERED_STRING_SITES = [
-  "src/engine/battleScriptActionAdmission.ts:3040 ABILITY_GUTS",
+  "src/engine/battleScriptActionAdmission.ts:3058 ABILITY_GUTS",
   "src/engine/battleScriptHealpartystatusOpcode.ts:77 ABILITY_SOUNDPROOF",
   "src/engine/battleScriptHitChainOpcode.ts:1234 HOLD_EFFECT_EVASION_UP",
   "src/engine/battleScriptTrysetfutureattackOpcode.ts:112 ABILITY_GUTS",
