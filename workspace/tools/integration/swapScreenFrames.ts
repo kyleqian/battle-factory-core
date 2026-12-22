@@ -3,6 +3,7 @@
 // first advance that takes a press ("taken": the engine state differs from the no-press one). Independent of the round's Pokemon, so one measurement serves a whole compare.
 import "../../src/engine/monPicPixelsInstall.ts";
 import { tick, type EngineState } from "../../src/engine/core.ts";
+import { healFactoryKernelParty } from "../../src/engine/battleScenario.ts";
 import { FactorySession } from "../../src/factorySession.ts";
 import type { GbaButton } from "../../src/input.ts";
 import { ActionLog, RandomPlayer, Rng } from "../soak/randomRoundSoakDriver.ts";
@@ -72,7 +73,7 @@ export function measureEngineSwapScreen(withKeys?: SwapSummaryKeysOption): Engin
     picker = {
       ...picker,
       factorySwap: { ...picker.factorySwap!, controller: { ...c, cursor: withKeys.slot as 0 | 1 | 2 } },
-      ...(withKeys.rentalRecords !== undefined && o !== null && o !== undefined ? { factoryRoundBattleOrchestrator: { ...o, round: { ...o.round, rules: { ...o.round.rules, playerRentalRecords: withKeys.rentalRecords as never } } } } : {}),
+      ...(withKeys.rentalRecords !== undefined && o !== null && o !== undefined ? { factoryRoundBattleOrchestrator: { ...o, round: { ...o.round, rules: { ...o.round.rules, playerRentalRecords: withKeys.rentalRecords as never, playerKernelParty: healFactoryKernelParty(withKeys.rentalRecords as never) } } } } : {}),
     };
   } else if (ctl(picker).cursor !== 0) throw new Error("the swap screen's own list does not start on slot 0");
   // own slot 0, A -> the option popup, at input with the cursor on SUMMARY

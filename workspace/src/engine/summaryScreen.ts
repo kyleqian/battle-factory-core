@@ -109,6 +109,15 @@ export interface SummaryMoveSelectState {
    * until the cursor first enters or leaves the CANCEL row.
    */
   readonly cancelSlide?: SummaryMoveCancelSlide | null;
+  /**
+   * rpa23: SwitchToMovePositionSwitchMode's second selector (Task_HandleInput_MovePositionSwitch, SUMMARY_MODE_NORMAL only).
+   * `selectedMoveIndex` stays the source's firstMoveIndex; this is secondMoveIndex (0..3, never the CANCEL row). Absent = not switching.
+   */
+  readonly positionSwitch?: SummaryMovePositionSwitch;
+}
+
+export interface SummaryMovePositionSwitch {
+  readonly secondMoveIndex: number;
 }
 
 export interface SummaryMoveCancelSlide {
@@ -566,6 +575,53 @@ export function requestSummaryMoveSelectClose(state: SummaryScreenState): Summar
       readLossTicks: 0,
     },
   };
+}
+
+/** Task_HandleInput_MoveSelect's A on a move outside LOCK_MOVES: SwitchToMovePositionSwitchMode (secondMoveIndex = firstMoveIndex). */
+export function requestSummaryMovePositionSwitch(state: SummaryScreenState): SummaryScreenState {
+  const select = state.moveSelect;
+  if (!select || select.phase !== "open" || select.elapsed < 1 || select.positionSwitch || select.selectedMoveIndex === SUMMARY_MOVE_CANCEL_INDEX) return state;
+  playSelectSe();
+  return { ...state, moveSelect: { ...select, positionSwitch: { secondMoveIndex: select.selectedMoveIndex }, readLossTicks: 0 } };
+}
+
+/** Task_HandleInput_MovePositionSwitch's UP / DOWN: ChangeSelectedMove over the four move rows only (taskData[0] = 3: it wraps 3 <-> 0, no CANCEL). */
+export function requestSummaryMovePositionSwitchChange(
+  state: SummaryScreenState,
+  direction: SummaryMonDirection,
+  populatedMoves: readonly boolean[] = [true, true, true, true],
+): SummaryScreenState {
+  const select = state.moveSelect;
+  if (!select || select.phase !== "open" || select.elapsed < 1 || !select.positionSwitch) return state;
+  const delta = direction === "down" ? 1 : -1;
+  let secondMoveIndex = select.positionSwitch.secondMoveIndex;
+  for (let i = 0; i < SUMMARY_MOVE_CANCEL_INDEX; i += 1) {
+    secondMoveIndex = (secondMoveIndex + delta + SUMMARY_MOVE_CANCEL_INDEX) % SUMMARY_MOVE_CANCEL_INDEX;
+    if (populatedMoves[secondMoveIndex] !== false) break;
+  }
+  playSelectSe();
+  return { ...state, moveSelect: { ...select, positionSwitch: { secondMoveIndex }, readLossTicks: 0 } };
+}
+
+/**
+ * ExitMovePositionSwitchMode: back to the first selector. `swapMoves` (A on another row) moves firstMoveIndex onto the second row;
+ * the caller applies SwapMonMoves to the party (summaryMoveSwitchSwap reads the pair back from the states).
+ */
+export function requestSummaryMovePositionSwitchExit(state: SummaryScreenState, swapMoves: boolean, readLoss: number): SummaryScreenState {
+  const select = state.moveSelect;
+  if (!select || select.phase !== "open" || select.elapsed < 1 || !select.positionSwitch) return state;
+  playSelectSe();
+  const { positionSwitch, ...rest } = select;
+  const moveIndex = swapMoves ? positionSwitch.secondMoveIndex : select.selectedMoveIndex;
+  return { ...state, moveSelect: { ...rest, selectedMoveIndex: moveIndex, presentedMoveIndex: moveIndex, pendingPresentedMoveIndex: null, pendingPresentationTicks: 0, selectorAnimationClock: 0, readLossTicks: readLoss } };
+}
+
+/** The (first, second) move rows a tick's ExitMovePositionSwitchMode(TRUE) swapped, or null. */
+export function summaryMoveSwitchSwap(before: SummaryScreenState, after: SummaryScreenState): { first: number; second: number } | null {
+  const was = before.moveSelect;
+  const now = after.moveSelect;
+  if (!was?.positionSwitch || !now || now.positionSwitch || now.selectedMoveIndex === was.selectedMoveIndex) return null;
+  return { first: was.selectedMoveIndex, second: now.selectedMoveIndex };
 }
 
 function advancedCancelSlide(select: SummaryMoveSelectState): { cancelSlide?: SummaryMoveCancelSlide } {

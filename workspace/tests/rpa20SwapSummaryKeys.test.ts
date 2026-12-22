@@ -1,5 +1,5 @@
 // rpa20: the swap screen's SUMMARY (SUMMARY_MODE_NORMAL) takes the same keys as the other summaries: pages (LEFT / RIGHT), the move select (A on a Moves page, UP / DOWN, B, A on CANCEL), B on any page; an A on a move of
-// the select (the position switch) is not modelled and takes nothing. Tier 1, no ROM: the engine's swap session driven through swapScreenFrames.ts, and the pure compare rows.
+// the select starts the position switch (rpa23, tests/rpa23SwapSummaryMoveSwitch.test.ts), whose B only leaves that mode. Tier 1, no ROM: the engine's swap session driven through swapScreenFrames.ts, and the pure compare rows.
 import { describe, expect, it } from "vitest";
 import { measureEngineSwapScreen } from "../tools/integration/swapScreenFrames.ts";
 import { screensCompare } from "../tools/integration/swapScreenReplay.ts";
@@ -31,11 +31,13 @@ describe("rpa20 the engine's swap SUMMARY plays page and move-select keys", () =
     expect(out.keys![0]).toMatchObject({ mon: 2, accepted: true });
     expect(out.slotBack).toBe(2);
   });
-  it("an A on a move of the select takes nothing (the position switch is not modelled); A on CANCEL closes it", () => {
-    const onMove = measureEngineSwapScreen({ keys: [...keys.slice(0, 3), { key: "A", at: 100 }, { key: "B", at: 110 }], holdFrames: 200, slot: 0 });
-    expect(onMove.keys![3]).toMatchObject({ accepted: false, move: 0 });
-    expect(onMove.keys![4]).toMatchObject({ accepted: true, move: null });
-    // the A on CANCEL closed the select, so the next B leaves the summary (the exit's ~42 advances); after the A on a move the select is still open and the B only closes it
+  it("an A on a move of the select opens the position switch (rpa23; its B leaves that mode, not the select); A on CANCEL closes the select", () => {
+    const onMove = measureEngineSwapScreen({ keys: [...keys.slice(0, 3), { key: "A", at: 100 }, { key: "B", at: 110 }, { key: "B", at: 120 }], holdFrames: 200, slot: 0 });
+    expect(onMove.keys![3]).toMatchObject({ accepted: true, move: 0, move2: 0 });
+    expect(onMove.keys![4]).toMatchObject({ accepted: true, move: 0 });
+    expect(onMove.keys![4]!.move2).toBeUndefined();
+    expect(onMove.keys![5]).toMatchObject({ accepted: true, move: null });
+    // the A on CANCEL closed the select, so the next B leaves the summary (the exit's ~42 advances); after the A on a move the switch mode is open and the B only leaves it
     const toCancel = measureEngineSwapScreen({ keys: [...keys.slice(0, 3), { key: "UP", at: 90 }, { key: "A", at: 100 }, { key: "B", at: 110 }], holdFrames: 200, slot: 0 });
     expect(toCancel.keys![3]!.move).toBe(4);
     // the A on CANCEL closes the select: the ROM's input task is Task_HandleInput again, so the row carries no select cursor (the engine keeps the closing select alive for its slide-out)

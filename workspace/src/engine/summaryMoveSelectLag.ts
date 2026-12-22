@@ -19,6 +19,9 @@ export const SUMMARY_MOVE_SELECT_OPEN_READ_LOSS = 2;
  */
 export const SUMMARY_MOVE_STEP_LONG_MIN_WIDTH = 227;
 
+/** rpa23: ReadKeys passes lost after ExitMovePositionSwitchMode (the confirming A: SwapMonMoves + CopyMonToSummaryStruct + PrintMoveDetails): the ROM takes the next key 4 advances after it. */
+export const SUMMARY_MOVE_SWITCH_EXIT_READ_LOSS = 3;
+
 export interface SummaryMoveDescriptions {
   readonly description: string;
   readonly contest: Readonly<{ description: string }>;

@@ -231,6 +231,7 @@ import {
   advanceRoundController,
   advanceRoundControllerWithGeneratedOpponent,
   chooseRoundSwap,
+  switchRoundPlayerMoves,
   completeBattlePresentation,
   createGeneratedFactoryRoundController,
   resolveRoundBattle,
@@ -1766,6 +1767,16 @@ export function advanceFactoryRoundPresentation(
   const round = advanceRoundController(state.round);
   const advanced = Object.freeze({ ...state, round });
   return round.rules.phase === "battleActive" ? startCurrentBattle(advanced) : advanced;
+}
+
+/** rpa23: the swap summary's SwapMonMoves on party slot `slot` (see switchRoundPlayerMoves). */
+export function switchFactoryRoundPlayerMoves(
+  state: FactoryRoundBattleOrchestratorState,
+  slot: number,
+  first: number,
+  second: number,
+): FactoryRoundBattleOrchestratorState {
+  return Object.freeze({ ...state, round: switchRoundPlayerMoves(state.round, slot, first, second) });
 }
 
 export function chooseFactoryRoundSwap(

@@ -76,6 +76,7 @@ import {
   requestSummaryScreenExit,
   requestSummaryPageChange,
   summaryMoveSelectReadLost,
+  summaryMoveSwitchSwap,
   summaryPageLayerOffsets,
   type SummaryScreenState,
 } from "./summaryScreen.ts";
@@ -663,6 +664,7 @@ import {
   advanceRoundController,
   completeBattlePresentation,
   createRoundController,
+  switchRoundPlayerMoves,
   type RoundControllerState,
 } from "./roundController.ts";
 import {
@@ -758,6 +760,7 @@ import {
   advanceFactoryRoundPresentation,
   beginFactoryRoundBattleStartIntro,
   chooseFactoryRoundSwap,
+  switchFactoryRoundPlayerMoves,
   factoryPartyPokerus,
   withFactoryPartyPokerus,
   completeFactoryRoundPresentation,
@@ -1827,6 +1830,15 @@ function tickEngineState(state: EngineState, buttons: ReadonlySet<GbaButton>): E
         const summaryBefore = summaryScreen;
         // Task_HandleInput over gPlayerParty (maxMonIndex FRONTIER_PARTY_SIZE - 1, battle_factory_screen.c:2404; BATTLE_PARTY_SUMMARY_MAX_SLOT) in SUMMARY_MODE_NORMAL: UP / DOWN, LEFT / RIGHT (pages), A (Info closes, a Moves page opens the select), B (any page closes).
         summaryScreen = stepSettledBattlePartySummary(summaryScreen, newKeys, factorySwapSummaryRentals(state));
+        // rpa23: a confirmed move position switch (SwapMonMoves on gPlayerParty) leaves the party's move order to every later battle.
+        const moveSwitch = summaryMoveSwitchSwap(summaryBefore, summaryScreen);
+        if (moveSwitch !== null) {
+          if (factoryRoundBattleOrchestrator !== null) {
+            factoryRoundBattleOrchestrator = switchFactoryRoundPlayerMoves(factoryRoundBattleOrchestrator, summaryScreen.selectedSlot, moveSwitch.first, moveSwitch.second);
+          } else if (roundController !== null) {
+            roundController = switchRoundPlayerMoves(roundController, summaryScreen.selectedSlot, moveSwitch.first, moveSwitch.second);
+          }
+        }
         if (battlePartySummaryExitBegins(summaryBefore, summaryScreen)) {
           nextFactorySwap = beginFactorySwapSummaryReturn(nextFactorySwap, summaryScreen.selectedSlot as 0 | 1 | 2);
         }

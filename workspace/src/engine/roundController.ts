@@ -13,6 +13,7 @@ import {
   type BattleScenario,
   type PreparedOpponentSelection,
 } from "./battleScenario.ts";
+import { swapPackedPpBonuses } from "./battleMoveSwitching.ts";
 import { selectFactoryTrainer } from "./factoryTrainerSchedule.ts";
 import type {
   BattlePresentationCommand,
@@ -530,6 +531,42 @@ function assertPartyIndex(value: number | undefined, label: string): number {
     return fail(`${label} must be an integer in [0, 2]`);
   }
   return value;
+}
+
+function swappedRows<T>(values: readonly T[], a: number, b: number): T[] {
+  const next = [...values];
+  next[a] = values[b]!;
+  next[b] = values[a]!;
+  return next;
+}
+
+/**
+ * rpa23: the swap screen's SUMMARY (SUMMARY_MODE_NORMAL) move position switch, SwapMonMoves on gPlayerParty[slot]: moves, PP and the PP Up
+ * fields trade rows in the party, which the next battle (and every later one) is built from. The record's moveOrder carries the order
+ * (as msw1's in-battle SELECT switch does); the kernel member, healed or not, swaps its own rows.
+ */
+export function switchRoundPlayerMoves(state: RoundControllerState, slot: number, first: number, second: number): RoundControllerState {
+  const records = state.rules.playerRentalRecords;
+  if (records === null || first === second) return state;
+  const record = records[slot];
+  if (record === undefined) return fail(`move switch: no party slot ${slot}`);
+  const order = swappedRows(record.moveOrder ?? [0, 1, 2, 3], first, second);
+  const { moveOrder: _previous, ...plain } = record;
+  const switched = order.every((value, row) => value === row)
+    ? Object.freeze(plain)
+    : Object.freeze({ ...plain, moveOrder: order as unknown as [number, number, number, number] });
+  const playerRentalRecords = records.map((candidate, index) => index === slot ? switched : candidate) as unknown as FactoryRentalParty;
+  const kernel = state.rules.playerKernelParty ?? healFactoryKernelParty(records);
+  const member = kernel[slot]!;
+  const switchedMember = Object.freeze({
+    ...member,
+    moves: Object.freeze(swappedRows(member.moves, first, second)) as unknown as typeof member.moves,
+    pp: Object.freeze(swappedRows(member.pp, first, second)) as unknown as typeof member.pp,
+    ppUps: Object.freeze(swappedRows(member.ppUps, first, second)) as unknown as typeof member.ppUps,
+    ppBonuses: swapPackedPpBonuses(member.ppBonuses, first, second),
+  });
+  const playerKernelParty = kernel.map((candidate, index) => index === slot ? switchedMember : candidate) as unknown as FactoryKernelParty;
+  return Object.freeze({ ...state, rules: Object.freeze({ ...state.rules, playerRentalRecords, playerKernelParty }) });
 }
 
 export function chooseRoundSwap(

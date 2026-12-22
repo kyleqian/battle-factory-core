@@ -45,7 +45,7 @@ export const SUMMARY_PAGE_INDEX: Record<string, number> = { info: 0, skills: 1, 
 /** One page / mon press as the ROM's drive logged it (romRoundDriver.py DraftSummaryScript): `at` = advances from the A on SUMMARY to the advance that carried the key. */
 export type RomSummaryKey = { key: string; at: number; romAdvances?: number };
 /** The engine's side of the same press: sent at the ROM's advance, `accepted` = the screen left its input state, `advances` = from the press to the next input (the ROM driver's count), the page and mon shown, the LCG draws over them. */
-export type EngineSummaryKey = { key: string; at: number; readyAtPress: boolean; accepted: boolean; advances: number | null; page: number; mon: number; move?: number | null; draws: number | null; late?: number; lag?: number; lagAdvances?: number };
+export type EngineSummaryKey = { key: string; at: number; readyAtPress: boolean; accepted: boolean; advances: number | null; page: number; mon: number; move?: number | null; move2?: number; party?: number[][] | null; draws: number | null; late?: number; lag?: number; lagAdvances?: number };
 
 /** The engine's own rental-screen timings (draftSummaryFrames.ts), in frames from the press (advance 0) to the first advance that takes a press, and the LCG steps its RNG took over the view. */
 export type EngineDraftSummaryFrames = { slotAToMenuInput: number; summaryAToInput: number; summaryBToMenuInput: number; hold: number; advances: number; draws: number | null; menuCursorBack: number; summaryClosed: boolean; mode: string; keys?: EngineSummaryKey[]; slotBack?: number; heldLate?: number };
@@ -118,7 +118,9 @@ export function summaryKeyRows(romKeys: readonly any[], ek: readonly EngineSumma
     rows[`${n}Accepted`] = row(e?.accepted ?? null, romKeyAccepted(rk));
     rows[`${n}Advances`] = row(e?.advances ?? null, rk.nextFrame === undefined ? null : rk.nextFrame - rk.pressFrame);
     // rpa16: in the move select (the ROM's input task is Task_HandleInput_MoveSelect after the key) the shown row also carries the select's cursor (firstMoveIndex, CANCEL 4)
-    rows[`${n}Shown`] = row(e === undefined ? null : e.move == null ? [e.page, e.mon] : [e.page, e.mon, e.move], rk.page === undefined ? null : rk.modeAfter === "msel" ? [rk.page, rk.mon, rk.move] : [rk.page, rk.mon]);
+    rows[`${n}Shown`] = row(e === undefined ? null : e.move == null ? [e.page, e.mon] : e.move2 === undefined ? [e.page, e.mon, e.move] : [e.page, e.mon, e.move, e.move2], rk.page === undefined ? null : rk.modeAfter === "swit" ? [rk.page, rk.mon, rk.move, rk.move2] : rk.modeAfter === "msel" ? [rk.page, rk.mon, rk.move] : [rk.page, rk.mon]);
+    // rpa23: a ROM key that carries the party reading (the swap view's position switch) also compares the party's move order after it
+    if (Array.isArray(rk.party) && e?.party != null) rows[`${n}Party`] = row(e.party, rk.party.map((m: { moves: number[] }) => m.moves));
     if (withDraws) rows[`${n}Draws`] = row(e?.draws ?? null, rk.draws ?? null);
     if (e !== undefined && !e.readyAtPress) rows[`${n}EngineReady`] = row(true, false);
     if (e?.late) rows[`${n}Late`] = row(e.late, 0);
