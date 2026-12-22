@@ -9,7 +9,7 @@ import type { GbaButton } from "../../src/input.ts";
 import { ActionLog, RandomPlayer, Rng } from "../soak/randomRoundSoakDriver.ts";
 import type { EngineScreenFrames } from "./swapScreenReplay.ts";
 import type { RomSummaryKey } from "./draftSummaryReplay.ts";
-import { playKey } from "./draftSummaryFrames.ts";
+import { playKey, takesInput } from "./draftSummaryFrames.ts";
 
 const NONE: ReadonlySet<GbaButton> = new Set();
 const mix = (v: number) => {
@@ -65,7 +65,8 @@ function firstSwapScreen(seed = 28): EngineState {
  * view opens on, `rentalRecords` = the round's own rental records (the move descriptions the select's read loss follows are theirs, not seed 28's). */
 export type SwapSummaryKeysOption = { keys: readonly RomSummaryKey[]; holdFrames: number; slot: number; rentalRecords?: unknown };
 
-export function measureEngineSwapScreen(withKeys?: SwapSummaryKeysOption): EngineScreenFrames {
+/** The first swap screen's own list with the round's slot and rentals seated (without them: seed 28's own, slot 0). */
+function seatedPicker(withKeys?: { slot: number; rentalRecords?: unknown }): EngineState {
   let picker = firstSwapScreen();
   if (withKeys !== undefined) {
     const c = ctl(picker);
@@ -76,6 +77,32 @@ export function measureEngineSwapScreen(withKeys?: SwapSummaryKeysOption): Engin
       ...(withKeys.rentalRecords !== undefined && o !== null && o !== undefined ? { factoryRoundBattleOrchestrator: { ...o, round: { ...o.round, rules: { ...o.round.rules, playerRentalRecords: withKeys.rentalRecords as never, playerKernelParty: healFactoryKernelParty(withKeys.rentalRecords as never) } } } } : {}),
     };
   } else if (ctl(picker).cursor !== 0) throw new Error("the swap screen's own list does not start on slot 0");
+  return picker;
+}
+
+/** rpa23: the round's own rentals after `keys` (`K` or `K+N`: N idle advances after the first input-ready one) pressed on the open swap SUMMARY of `slot`, each when the engine takes input. The
+ * engine's side of the round compare: a move switch in the summary changes the party the next battle is built from (moveOrder in the records, moves / PP in the kernel party). */
+export function pumpEngineSwapSummary(keys: readonly string[], slot: number, rentalRecords: unknown): { records: unknown; kernelParty: unknown } {
+  const picker = seatedPicker({ slot, rentalRecords });
+  const options = waitFor(press(picker, "A"), (s) => ready(s) && ctl(s).phase === "playerOptions" && ctl(s).playerOptionCursor === 0, "the option popup");
+  let cur = press(options, "A");
+  if (ctl(cur).phase !== "summaryFade") throw new Error(`A on SUMMARY gave phase ${ctl(cur).phase}`);
+  let n = 1;
+  for (const raw of keys) {
+    const [key, delay] = raw.split("+");
+    let waited = 0;
+    while (!takesInput(cur) && waited < 600) { cur = press(cur); n += 1; waited += 1; }
+    for (let d = 0; d < Number(delay ?? 0); d += 1) { cur = press(cur); n += 1; }
+    const played = playKey(cur, { key: key!, at: n });
+    cur = played.next;
+    n += played.row.advances ?? 0;
+  }
+  const rules = cur.factoryRoundBattleOrchestrator!.round.rules;
+  return { records: rules.playerRentalRecords, kernelParty: rules.playerKernelParty };
+}
+
+export function measureEngineSwapScreen(withKeys?: SwapSummaryKeysOption): EngineScreenFrames {
+  const picker = seatedPicker(withKeys);
   // own slot 0, A -> the option popup, at input with the cursor on SUMMARY
   const options = waitFor(press(picker, "A"), (s) => ready(s) && ctl(s).phase === "playerOptions" && ctl(s).playerOptionCursor === 0, "the option popup");
   // SUMMARY: A at advance 0 -> the summary screen takes its first press; that B; the popup takes its first press

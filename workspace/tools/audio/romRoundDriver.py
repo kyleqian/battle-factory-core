@@ -1802,6 +1802,8 @@ def run_engine(args, setup_paths, out_path, known_k=(), variants=()):
         cmd.append(f"--goon={args['goon'][0]}:{args['goon'][1]}")
     if args["summary"] is not None:
         cmd.append(f"--summary={args['summary']}")
+    if args["summary"] is not None and args["summaryKeys"]:
+        cmd.append("--summary-keys=" + ",".join(args["summaryKeys"]))
     if args["refuse"] is not None:
         cmd.append(f"--refuse={args['refuse']}" + (":stage" if args["refuseStage"] else ""))
     if args["moveSwitch"]:

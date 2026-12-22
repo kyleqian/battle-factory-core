@@ -34,7 +34,7 @@ import {
   type LiveBattleMemberView,
   type SummaryAilment,
 } from "./factoryRentalPresentation.ts";
-import { summaryMoveSelectOpenReadLoss, summaryMoveStepReadLoss, SUMMARY_MOVE_SWITCH_EXIT_READ_LOSS } from "./summaryMoveSelectLag.ts";
+import { summaryMoveSelectOpenReadLoss, summaryMoveStepReadLoss, SUMMARY_MOVE_SWITCH_EXIT_NO_SWAP_READ_LOSS, SUMMARY_MOVE_SWITCH_EXIT_READ_LOSS } from "./summaryMoveSelectLag.ts";
 import { BGM_BATTLE, scheduleSummaryOpenCry, scheduleSummaryStepSounds, type SummarySoundContext } from "./screenSounds.ts";
 import {
   advanceSummaryScreen,
@@ -198,8 +198,11 @@ export function stepSettledBattlePartySummary(
       const second = next.moveSelect.positionSwitch.secondMoveIndex;
       if (newKeys.has("UP")) return requestSummaryMovePositionSwitchChange(next, "up", populatedMoves);
       if (newKeys.has("DOWN")) return requestSummaryMovePositionSwitchChange(next, "down", populatedMoves);
-      if (newKeys.has("A")) return requestSummaryMovePositionSwitchExit(next, second !== next.moveSelect.selectedMoveIndex, SUMMARY_MOVE_SWITCH_EXIT_READ_LOSS);
-      if (newKeys.has("B")) return requestSummaryMovePositionSwitchExit(next, false, SUMMARY_MOVE_SWITCH_EXIT_READ_LOSS);
+      if (newKeys.has("A")) {
+        const swaps = second !== next.moveSelect.selectedMoveIndex;
+        return requestSummaryMovePositionSwitchExit(next, swaps, swaps ? SUMMARY_MOVE_SWITCH_EXIT_READ_LOSS : SUMMARY_MOVE_SWITCH_EXIT_NO_SWAP_READ_LOSS);
+      }
+      if (newKeys.has("B")) return requestSummaryMovePositionSwitchExit(next, false, SUMMARY_MOVE_SWITCH_EXIT_NO_SWAP_READ_LOSS);
       return next;
     }
     if (newKeys.has("UP")) return requestSummaryMoveSelectionChange(next, "up", populatedMoves, moveReadLoss);

@@ -23,7 +23,7 @@ import { createFactoryRentalPresentation } from "../src/engine/factoryRentalPres
 import { switchRoundPlayerMoves } from "../src/engine/roundController.ts";
 import { advanceSummaryScreen, openSummaryScreen, requestSummaryMoveSelect, summaryMoveSwitchSwap, type SummaryMode, type SummaryScreenState } from "../src/engine/summaryScreen.ts";
 import type { GbaButton } from "../src/input.ts";
-import { measureEngineSwapScreen } from "../tools/integration/swapScreenFrames.ts";
+import { measureEngineSwapScreen, pumpEngineSwapSummary } from "../tools/integration/swapScreenFrames.ts";
 
 const PLAYER_TRAINER_ID = 0x89ab_cdef;
 const natureByName = new Map(naturesData.natures.map((row) => [row.name, row.index]));
@@ -95,6 +95,11 @@ describe("rpa23 the swap summary's move position switch (Task_HandleInput_MoveSe
     const moved = step(step(selectOpen("SUMMARY_MODE_NORMAL"), "A"), "DOWN");
     expect(moved.moveSelect?.readLossTicks ?? 0).toBe(0);
     expect(step(moved, "A").moveSelect?.readLossTicks).toBe(3);
+  });
+  it("an exit that swaps nothing (B, A on the same row) loses one ReadKeys pass: the ROM takes the next key 2 advances after it (seeds 3026001..3)", () => {
+    const entered = step(selectOpen("SUMMARY_MODE_NORMAL"), "A");
+    expect(step(entered, "B").moveSelect?.readLossTicks).toBe(1);
+    expect(step(entered, "A").moveSelect?.readLossTicks).toBe(1);
   });
 });
 
@@ -204,7 +209,27 @@ describe("rpa23 the engine's swap session plays the switch", () => {
   });
   it("a key list with B in the switch mode and A on the same row leaves the party as it was", () => {
     const none = measureEngineSwapScreen({ keys: [["DOWN", 63], ["RIGHT", 86], ["RIGHT", 96], ["A", 108], ["A", 112], ["DOWN", 115], ["B", 118], ["A", 122], ["A", 126], ["B", 131]].map(([key, at]) => ({ key: key as string, at: at as number })), holdFrames: 220, slot: 0 });
+    // ROM 3026001..3 (RIGHT,RIGHT,A,A,B,B): the B out of the switch takes the next input 2 advances after it
+    const out = measureEngineSwapScreen({ keys: [["RIGHT", 63], ["RIGHT", 73], ["A", 85], ["A", 90], ["B", 93], ["B", 97]].map(([key, at]) => ({ key: key as string, at: at as number })), holdFrames: 160, slot: 0 });
+    expect(out.keys!.map((k) => k.advances)).toEqual([10, 10, 3, 1, 2, 1]);
     const last = none.keys!.at(-1)!;
     expect(last.party).toEqual(none.keys![2]!.party);
+  });
+});
+
+describe("rpa23 the round replay's engine side (pumpEngineSwapSummary)", () => {
+  const records = [record(664), record(678), record(527)] as const;
+  const keys = ["DOWN", "RIGHT", "RIGHT", "A+2", "A+2", "DOWN+2", "A+2", "B+2"];
+  it("plays the key list when the engine takes input and hands back the round's rentals with the switched moves of the viewed Pokemon only", () => {
+    const out = pumpEngineSwapSummary(keys, 0, records) as { records: { moveOrder?: readonly number[] }[]; kernelParty: { moves: number[] }[] };
+    const was = healFactoryKernelParty(records);
+    expect(out.kernelParty[1]!.moves).toEqual([was[1]!.moves[1], was[1]!.moves[0], was[1]!.moves[2], was[1]!.moves[3]]);
+    expect(out.kernelParty[0]!.moves).toEqual(was[0]!.moves);
+    expect(out.records[1]!.moveOrder).toEqual([1, 0, 2, 3]);
+    expect(out.records[0]!.moveOrder).toBeUndefined();
+  });
+  it("leaves the party alone for a list that switches nothing", () => {
+    const out = pumpEngineSwapSummary(["RIGHT", "RIGHT", "A+2", "A+2", "B+2", "B+2"], 0, records) as { kernelParty: { moves: number[] }[] };
+    expect(out.kernelParty.map((m) => m.moves)).toEqual(healFactoryKernelParty(records).map((m) => m.moves));
   });
 });
