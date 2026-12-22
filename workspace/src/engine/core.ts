@@ -80,7 +80,7 @@ import {
   type SummaryScreenState,
 } from "./summaryScreen.ts";
 import { summaryMoveSelectOpenReadLoss, summaryMoveStepReadLoss } from "./summaryMoveSelectLag.ts";
-import { battleSummaryReadLost } from "./battlePartySummary.ts";
+import { battlePartySummaryExitBegins, battleSummaryReadLost, stepSettledBattlePartySummary } from "./battlePartySummary.ts";
 import {
   renderSummaryBattleMovesPage,
   renderSummaryBattleMoveSelectPage,
@@ -1269,9 +1269,6 @@ export function tick(state: EngineState, buttons: ReadonlySet<GbaButton>): Engin
   return next.presentationRng === presentationRng ? next : { ...next, presentationRng };
 }
 
-/** FRONTIER_PARTY_SIZE - 1: battle_factory_screen.c:2404 ShowPokemonSummaryScreen(..., gPlayerParty, cursorPos, FRONTIER_PARTY_SIZE - 1, ...). */
-const FACTORY_SWAP_SUMMARY_MAX_SLOT = 2;
-
 function draftSummarySoundContext(draftScreen: EngineState["draftScreen"]) {
   return { bgm: BGM_DRAFT, monFor: (slot: number) => draftScreen.rentals[slot] };
 }
@@ -1828,14 +1825,10 @@ function tickEngineState(state: EngineState, buttons: ReadonlySet<GbaButton>): E
       }
       if (nextFactorySwap?.controller.phase === "summaryFade") {
         const summaryBefore = summaryScreen;
-        // Task_HandleInput: UP / DOWN (ChangeSummaryPokemon over gPlayerParty, maxMonIndex FRONTIER_PARTY_SIZE - 1) precede A / B.
-        if (newKeys.has("UP")) summaryScreen = requestSummaryMonChange(summaryScreen, "up", FACTORY_SWAP_SUMMARY_MAX_SLOT);
-        else if (newKeys.has("DOWN")) summaryScreen = requestSummaryMonChange(summaryScreen, "down", FACTORY_SWAP_SUMMARY_MAX_SLOT);
-        else if (summaryScreen.onInfoPage && (newKeys.has("B") || newKeys.has("A"))) {
-          summaryScreen = requestSummaryScreenExit(summaryScreen);
-          if (summaryScreen !== summaryBefore) {
-            nextFactorySwap = beginFactorySwapSummaryReturn(nextFactorySwap, summaryScreen.selectedSlot as 0 | 1 | 2);
-          }
+        // Task_HandleInput over gPlayerParty (maxMonIndex FRONTIER_PARTY_SIZE - 1, battle_factory_screen.c:2404; BATTLE_PARTY_SUMMARY_MAX_SLOT) in SUMMARY_MODE_NORMAL: UP / DOWN, LEFT / RIGHT (pages), A (Info closes, a Moves page opens the select), B (any page closes).
+        summaryScreen = stepSettledBattlePartySummary(summaryScreen, newKeys, factorySwapSummaryRentals(state));
+        if (battlePartySummaryExitBegins(summaryBefore, summaryScreen)) {
+          nextFactorySwap = beginFactorySwapSummaryReturn(nextFactorySwap, summaryScreen.selectedSlot as 0 | 1 | 2);
         }
         scheduleSummaryStepSounds(summaryBefore, summaryScreen, factorySwapSummarySoundContext(state));
       } else if (

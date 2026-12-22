@@ -478,7 +478,8 @@ describe("random round soak driver (green milestone pin)", () => {
       // rpa3d (a battle starts from the live RNG at its inBattle frame, docs/rpa3d-live-rng.md): every battle's rolls moved, a new trajectory: 46_464 / turn 8 / 3_249 render calls -> 40_411 / turn 5 / 2_829; still seven wins, roundComplete, deterministic.
       // pty1 (docs/pty1-party-menu-input.md; the party menu's first press at A + 67 and the later forced-menu / SUMMARY inputs): frames + render calls, 40_411 -> 40_419, renderCalls 2_829 -> 2_828;
       // same battle 7, turn 5, seven wins, end state, diagnostics (both runs identical). A trajectory pin, not a ROM frame.
-      frames: 40_419,
+      // rpa22 (the end-turn tick after a "fainted!" box leads 9 / 12 rows, docs/parity-mac/round-replay.md rpa22; the strong-route policy reads presentation state: a trajectory pin, not a ROM frame): frames 40_419 -> 37_865, renderCalls 2_828 -> 2_634; same seven wins, end state, diagnostics.
+      frames: 37_865,
       battle: 7,
       turn: 5,
       diagnostics: {
@@ -490,7 +491,7 @@ describe("random round soak driver (green milestone pin)", () => {
         terminalOutcome: "roundWon",
         terminalRecordMenuInputReadyReached: true,
         terminalRecordChoice: "no",
-        renderCalls: 2_828,
+        renderCalls: 2_634,
       },
     });
     expect(second).toEqual(first);
@@ -1177,12 +1178,14 @@ describe("Milestone M-B step 2: effectiveness-aware winning policy", () => {
       // 39519 / turn 18 -> 29574 / turn 5; same battle 2 / OK / roundLost / depth 1. A trajectory pin, not a ROM frame.
       // pty1 (docs/pty1-party-menu-input.md; the party menu's first press and the SUMMARY return land later, and this exploring policy walks the party menu): seed 0 is a new game,
       // 29574 / battle 2 / depth 1 / turn 5 -> 73606 / battle 4 / depth 3 / turn 15; still OK and roundLost. Seed 1 is unchanged. A trajectory pin, not a ROM frame.
-      frames: 73606,
+      // rpa20 (the swap screen's SUMMARY takes the pages, mon changes, the move select and B on any page, as the other summaries do; the exploring presses on it now land): 73606 / turn 15 -> 75006 / turn 16;
+      // same battle 4 / depth 3 / OK / roundLost. Seed 1 is unchanged. A trajectory pin, not a ROM frame.
+      frames: 75006,
       outcome: "OK",
       endState: "roundLost",
       maxBattleDepth: 3,
       battle: 4,
-      turn: 15,
+      turn: 16,
     });
     expect(runSeed(1, options)).toMatchObject({
       // msg175: 26878 -> 26810 (shorter used prints); trn178 (the Scene OFF action-transition pause): 26810 -> 27058; same battle / turn / end state.

@@ -11,7 +11,7 @@ import { SUMMARY_PAGE_INDEX, monChangeSlipAllowed } from "./draftSummaryReplay.t
 
 const NONE: ReadonlySet<GbaButton> = new Set();
 const press = (st: EngineState, b?: GbaButton) => tick(st, b ? new Set([b]) : NONE);
-const sig = (st: EngineState) => JSON.stringify([st.draftScreen.mode, st.draftScreen.menuCursorPos, st.draftScreen.cursorPos, st.summaryScreen.isOpen, st.summaryScreen.transition?.direction ?? null, ...(st.summaryScreen.moveSelect === null ? [] : [st.summaryScreen.moveSelect.phase])]);
+const sig = (st: EngineState) => JSON.stringify([st.factorySwap?.controller.phase ?? null, st.draftScreen.mode, st.draftScreen.menuCursorPos, st.draftScreen.cursorPos, st.summaryScreen.isOpen, st.summaryScreen.transition?.direction ?? null, ...(st.summaryScreen.moveSelect === null ? [] : [st.summaryScreen.moveSelect.phase])]);
 
 /** The first advance t >= 1 at which `probe` is taken from `st` (the state after the press at advance 0). */
 function firstTaken(st: EngineState, probe: GbaButton, max = 600): number {
@@ -40,19 +40,22 @@ function lcgDraws(a: number, b: number, limit = 20000): number | null {
 }
 
 const KEY_BUTTON: Record<string, GbaButton> = { LEFT: "LEFT", RIGHT: "RIGHT", UP: "UP", DOWN: "DOWN", A: "A", B: "B", SELECT: "SELECT", START: "START" };
-/** Task_HandleInput would take a key now: a B (the close) is accepted from every settled page, and refused while a page slides, a mon changes or the fade-in runs. */
-const takesInput = (st: EngineState) => sig(press(st, "B")) !== sig(press(st));
+/** Task_HandleInput would take a key now: a B (the close) is accepted from every settled page, and refused while a page slides, a mon changes or the fade-in runs.
+ * rpa19: after a B key the probe is an A (a Moves page's select open, taken at once after the select's close): a B probe repeats the held B, which is no new press (JOY_NEW), so it read the close's input one advance late (engine 2, ROM 1: a tool artefact). */
+export const takesInput = (st: EngineState, heldKey?: string) => sig(press(st, heldKey === "B" ? "A" : "B")) !== sig(press(st));
 
 /** rpa6: the engine's side of one page / mon press. The press goes in at the ROM's advance `at` (counted from the A on SUMMARY); the advances to the next input count from it, as the ROM's driver counts them. */
-function playKey(cur: EngineState, key: RomSummaryKey): { next: EngineState; row: EngineSummaryKey } {
+export function playKey(cur: EngineState, key: RomSummaryKey): { next: EngineState; row: EngineSummaryKey } {
   const before = cur;
   const afterPress = press(cur, KEY_BUTTON[key.key]);
-  const accepted = !takesInput(afterPress);
+  // rpa21: a key that closes the move select (B, A on CANCEL) changed the input task: accepted, as the ROM's modeAtPress != modeAfter reads it (the engine's closing select takes the probe B, so `takesInput` alone said refused for the A)
+  const selectOpen = (st: EngineState) => st.summaryScreen.moveSelect !== null && st.summaryScreen.moveSelect.phase !== "closing";
+  const accepted = !takesInput(afterPress) || (selectOpen(before) && !selectOpen(afterPress));
   const run = (shift: number) => {
     let st = afterPress;
     let seen = st.summaryScreen.monTransition !== null;
     for (let t = 1; t <= 200; t += 1) {
-      if (takesInput(st)) return { st, advances: t, monChange: seen };
+      if (takesInput(st, key.key)) return { st, advances: t, monChange: seen };
       const prev = st.summaryScreen.monTransition !== null;
       st = press(st);
       if (prev && st.summaryScreen.monTransition === null && shift !== 0) {
@@ -73,7 +76,7 @@ function playKey(cur: EngineState, key: RomSummaryKey): { next: EngineState; row
     if (shifted.advances === key.romAdvances) { r = shifted; lag = key.romAdvances - natural; }
   }
   const st = r.st;
-  return { next: st, row: { key: key.key, at: key.at, readyAtPress: takesInput(before), accepted, advances: natural, page: SUMMARY_PAGE_INDEX[st.summaryScreen.page] ?? -1, mon: st.summaryScreen.selectedSlot, move: st.summaryScreen.moveSelect?.selectedMoveIndex ?? null, draws: lcgDraws(before.rngValue, st.rngValue), ...(lag !== 0 && r.advances !== null ? { lag, lagAdvances: r.advances } : {}) } };
+  return { next: st, row: { key: key.key, at: key.at, readyAtPress: takesInput(before), accepted, advances: natural, page: SUMMARY_PAGE_INDEX[st.summaryScreen.page] ?? -1, mon: st.summaryScreen.selectedSlot, move: st.summaryScreen.moveSelect === null || st.summaryScreen.moveSelect.phase === "closing" ? null : st.summaryScreen.moveSelect.selectedMoveIndex, draws: lcgDraws(before.rngValue, st.rngValue), ...(lag !== 0 && r.advances !== null ? { lag, lagAdvances: r.advances } : {}) } };
 }
 
 /** `holdFrames`: the ROM drive's frames from its A on SUMMARY to its B (the summary screen stays open that long); the engine's B comes at the same advance (later, `heldLate`, when its presses ran past it).

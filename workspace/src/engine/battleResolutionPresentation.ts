@@ -2958,7 +2958,7 @@ function perishCountChainLeadRows(events: readonly BattleKernelSemanticEvent[], 
  * etk1 (ROM labs etk1b-{lefttox,faintpsn,wraptox}-on, T2Y s4287 d10 / d11, s3887 d92, s2736 d14): the poison / burn tick's print after an hp bar of the same end turn starts later than the engine's hp tail.
  * Rows more, measured on top of whatever the earlier chain already lags: after an item heal (`BattleScript_ItemHealHP_Ret` -> End2 / MoveEnd -> the end-turn state machine) 9 (lefttox: print 2945 vs 2935 + 2 inherited -1),
  * after the previous tick's `DoTurnDmg` bar 10 (faintpsn exact), after `WrapTurnDmg`'s bar (the same `DoTurnDmg` hp, told apart by the Wrap print in front of it) 11 (wraptox: -11 with the Wrap print itself -10).
- * ptk1: Scene OFF takes only the tick / Wrap bar leads (ROM labs syn1-{toxic,willowisp}-s1-off, etk1b-{faintpsn,wraptox}-off: exact); the item-heal / faint-print leads stay Scene ON (T2Y s3887 d85 / d86 OFF: +9 with the item-heal lead).
+ * ptk1: Scene OFF takes only the tick / Wrap bar leads (ROM labs syn1-{toxic,willowisp}-s1-off, etk1b-{faintpsn,wraptox}-off: exact); the item-heal lead stays Scene ON (T2Y s3887 d85 / d86 OFF: +9 with it); the faint-print lead is both scenes since rpa22 (dca10-psnleech-pfirst OFF -9).
  */
 const END_TURN_TICK_AFTER_ITEM_HEAL_ROWS = 9;
 /** pmc2 (ROM labs pmc2-psb-s{1,7,11}-on, a Sitrus Berry at MoveEnd, T2X s6687 d12 / T2Z s1564 d11 SE 148 -8): the berry's own script (`ItemHealHP_RemoveItem`, label-split from the Leftovers / Shell Bell `_Ret`) leaves the same 9 rows before the tick print (ROM 2251 vs ENG 2242). */
@@ -2970,11 +2970,17 @@ const END_TURN_POISON_TICK_AFTER_INGRAIN_HEAL_ROWS = 8;
 /** etk2 (T2Y s2736 d16, ROM SE 148 x6 at 1164..1234 against the engine's 1155..1225): the next battler's tick right after the end-turn faint's `ATTACKERFAINTED` print (FaintAttacker -> the end-turn state machine) opens 9 rows later than the engine's print end. */
 const END_TURN_TICK_AFTER_FAINT_PRINT_ROWS = 9;
 /**
+ * rpa22 (ROM lab dca10-sanddouble, both scenes, ROM start seeds): the second battler's Sandstorm / Hail buffet print after the first battler's end-turn "fainted!" box (press 922, printer released
+ * 925, then `return`, `checkteamslost`, the two Increment jumps, `addbyte`, `copyarraywithindex`, `weatherdamage`, `jumpifword`, `printfromtable` on 926..934, glyph 935) opens 12 rows after the
+ * engine's command chain ends (ROM 935, engine 923); the hit animation, SE 13, hp row and the second faint move with it.
+ */
+const DAMAGING_WEATHER_LOOP_AFTER_FAINT_PRINT_ROWS = 12;
+/**
  * lst1 (ROM labs lst1-{rain,sun,sand,hail}-sbell-{pl,fo}-{on,off}, T2N s7298 d7 / s3771 d4 / s6479 d6 SE 127 -9; the weather print follows a Shell Bell heal of the turn's last move): the turn's first end-turn print
  * (`RainContinuesOrEnds`, the same state machine as the tick above) opens the same 9 rows after `ItemHealHP_Ret`'s hp row as the poison / burn tick does, both scenes (Sun / Sandstorm / Hail print labels too); the rain animation and every row behind it carry them.
  */
 const END_TURN_WEATHER_PRINT_LABELS: ReadonlySet<string> = new Set(["BattleScript_RainContinuesOrEnds", "BattleScript_SunlightContinues", "BattleScript_DamagingWeatherContinues"]);
-function endTurnTickAfterHpLeadRows(events: readonly BattleKernelSemanticEvent[], index: number, sceneOn: boolean): number {
+function endTurnTickAfterHpLeadRows(events: readonly BattleKernelSemanticEvent[], index: number): number {
   const label = events[index]!.provenance?.sourceLabel;
   const weatherPrint = END_TURN_WEATHER_PRINT_LABELS.has(label ?? "");
   if (label !== "BattleScript_PoisonTurnDmg" && label !== "BattleScript_BurnTurnDmg" && !weatherPrint) return 0;
@@ -2982,7 +2988,7 @@ function endTurnTickAfterHpLeadRows(events: readonly BattleKernelSemanticEvent[]
     const previous = events[back]!;
     if (previous.payload.kind === "set-battler-sprite-visibility" && previous.provenance?.opcodeName === "B_SCR_OP_MOVEEND") continue;
     if (previous.payload.kind === "set-battler-item" && previous.provenance?.sourceLabel === "BattleScript_ItemHealHP_RemoveItem") continue;
-    if (previous.payload.kind === "message" && previous.payload.messageId === "STRINGID_ATTACKERFAINTED" && previous.provenance?.sourceLabel === "BattleScript_FaintAttacker" && sceneOn && !weatherPrint) return END_TURN_TICK_AFTER_FAINT_PRINT_ROWS;
+    if (previous.payload.kind === "message" && previous.payload.messageId === "STRINGID_ATTACKERFAINTED" && previous.provenance?.sourceLabel === "BattleScript_FaintAttacker" && !weatherPrint) return END_TURN_TICK_AFTER_FAINT_PRINT_ROWS;
     if (previous.payload.kind !== "hp-change") return 0;
     const hpLabel = previous.provenance?.sourceLabel;
     if (weatherPrint) return hpLabel === "BattleScript_ItemHealHP_Ret" ? END_TURN_TICK_AFTER_ITEM_HEAL_ROWS : 0;
@@ -3164,7 +3170,7 @@ function endTurnChainLeadRows(events: readonly BattleKernelSemanticEvent[], inde
   if (nightmareAfterHead > 0) return nightmareAfterHead;
   const tickAfterWeather = sceneOn ? endTurnTickAfterWeatherAnimationRows(events, index) : 0;
   if (tickAfterWeather > 0) return tickAfterWeather;
-  const tickAfterHp = endTurnTickAfterHpLeadRows(events, index, sceneOn);
+  const tickAfterHp = endTurnTickAfterHpLeadRows(events, index);
   if (tickAfterHp > 0) return tickAfterHp;
   if (label !== DAMAGING_WEATHER_LOOP_SCRIPT) return 0;
   for (let back = index - 1; back >= 0; back -= 1) {
@@ -3177,6 +3183,7 @@ function endTurnChainLeadRows(events: readonly BattleKernelSemanticEvent[], inde
       continue;
     }
     if (previous.payload.kind === "message") {
+      if (previous.payload.messageId === "STRINGID_ATTACKERFAINTED" && previous.provenance?.sourceLabel === "BattleScript_FaintAttacker") return DAMAGING_WEATHER_LOOP_AFTER_FAINT_PRINT_ROWS;
       return executed - (previousExecution + WAITMESSAGE_LONG_HOLD_FRAMES) + 1;
     }
   }

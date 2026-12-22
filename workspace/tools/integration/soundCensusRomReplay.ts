@@ -1359,7 +1359,13 @@ function roundMode() {
       })() : null;
       const screens = n !== summaryAt && n !== refuseAt ? undefined
         : swapAfter === null ? engineScreens(n, summaryAt, refuseAt, null, [], [])
-        : (() => { const { player, opponent } = swapMonsOf(attempt.state); return engineScreens(n, summaryAt, refuseAt, swapAfter, player, opponent, refuseStage); })();
+        : (() => {
+          const { player, opponent } = swapMonsOf(attempt.state);
+          const out = engineScreens(n, summaryAt, refuseAt, swapAfter, player, opponent, refuseStage);
+          // rpa20: the round's own rental records, so the compare's swap-summary replay reads the round's move descriptions (swapScreenFrames.ts)
+          if (out?.summary?.applies) out.summary.rentalRecords = attempt.state.round.rules.playerRentalRecords ?? undefined;
+          return out;
+        })();
       battles.push(result(attempt, {
         battleIndex: n, romRngAtActionMenu: target, romRandomTurnNumber: turnNumber, romOpponentReply: setup.opponentReply ?? null,
         engineDrawsBeforeActionMenu: chosen.k, romOpponentDrawsBeforeActionMenu: chosen.j,
@@ -1431,6 +1437,7 @@ async function roundCompareMode(outPath: string | undefined = arg("out"), engine
   const engine = JSON.parse(readFileSync(enginePath, "utf8"));
   const drive = JSON.parse(readFileSync(arg("drive")!, "utf8"));
   // rwr2 (opt-in): the engine's own swap-screen timings, measured once, only when a battle's screen extras apply (swapScreenFrames.ts plays a session to a swap screen)
+  const swapFramesModule = (drive.battles as any[]).some((x) => Array.isArray(x?.between?.screens?.summary?.keys)) ? await import("./swapScreenFrames.ts") : null;
   const screenFrames: EngineScreenFrames | null = (engine.battles as any[]).some((b) => b.screens?.summary?.applies === true || b.screens?.refuse?.applies === true)
     ? (await import("./swapScreenFrames.ts")).measureEngineSwapScreen() : null;
   // rwr3 (opt-in --draft-summary=R[:slot[:rents]]): the rental screen's SUMMARY in round R's draft, the engine's own timings measured once per recorded view (draftSummaryFrames.ts)
@@ -1441,13 +1448,15 @@ async function roundCompareMode(outPath: string | undefined = arg("out"), engine
   const draftSummary2Of = (n: number) => draftSummary2 === null ? null : drive.battles?.[n]?.between?.draftSummary2 ?? null;
   // rpa6 (opt-in --draft-summary-keys=K,K,...): page / mon presses on the first view; the engine plays the ROM's presses at the ROM's advances
   const draftSummaryKeys = parseDraftSummaryKeys(arg("draft-summary-keys"), draftSummary);
+  // rpa20 (opt-in --draft-summary2-keys=K,K,...): the same on the second view
+  const draftSummary2Keys = parseDraftSummaryKeys(arg("draft-summary2-keys"), draftSummary2);
   const draftFrames = new Map<number, EngineDraftSummaryFrames | string>();
   const draftFrames2 = new Map<number, EngineDraftSummaryFrames | string>();
   for (const [opt, of, into] of [[draftSummary, draftSummaryOf, draftFrames], [draftSummary2, draftSummary2Of, draftFrames2]] as const) {
     for (let n = 0; opt !== null && n < (drive.battles?.length ?? 0); n += 1) {
       const rom = of(n); const hold = rom?.done === true ? romHoldFrames(rom) : null;
       if (hold !== null) {
-        try { into.set(n, (await import("./draftSummaryFrames.ts")).measureEngineDraftSummary(hold, opt === draftSummary && draftSummaryKeys.length > 0 ? romKeyPresses(rom) : [], opt.slot)); } catch (e) { into.set(n, String((e as Error).message)); }
+        try { into.set(n, (await import("./draftSummaryFrames.ts")).measureEngineDraftSummary(hold, (opt === draftSummary ? draftSummaryKeys : draftSummary2Keys).length > 0 ? romKeyPresses(rom) : [], opt.slot)); } catch (e) { into.set(n, String((e as Error).message)); }
       }
     }
   }
@@ -1502,7 +1511,12 @@ async function roundCompareMode(outPath: string | undefined = arg("out"), engine
     // rwr1 (opt-in, only when the drive recorded it): the round's end in the Lobby and the GO ON menu item taken after the battle.
     const lobby = romAfter?.lobby === undefined && b.roundEnd?.lobby === undefined ? null : lobbyCompare(b.roundEnd?.lobby ?? null, romAfter?.lobby ?? null, drive.battles?.[n]?.drive?.outcome ?? null);
     const goon = romAfter?.goon === undefined && b.goon === undefined ? null : goonCompare(b.goon ?? null, romAfter?.goon ?? null);
-    const screens = romAfter?.screens === undefined && b.screens === undefined ? null : screensCompare(b.screens, romAfter?.screens, screenFrames);
+    // rpa20 (REPLAY_SUMMARY_KEYS): the ROM's keys on the open swap summary, replayed on the engine at the ROM's advances (the round's own slot and rentals)
+    const romSwapSummary = romAfter?.screens?.summary;
+    const swapKeysFrames: EngineScreenFrames | null = Array.isArray(romSwapSummary?.keys) && b.screens?.summary?.applies === true && romSwapSummary.done === true
+      ? swapFramesModule!.measureEngineSwapScreen({ keys: romKeyPresses(romSwapSummary), holdFrames: romSwapSummary.bFrame - romSwapSummary.aFrame, slot: b.screens.summary.slot, rentalRecords: b.screens.summary.rentalRecords })
+      : null;
+    const screens = romAfter?.screens === undefined && b.screens === undefined ? null : screensCompare(b.screens, romAfter?.screens, swapKeysFrames ?? screenFrames);
     // rpa5 (opt-in, only when the option named this battle): the move switch, engine against ROM, and its persistence into the next battle of the round.
     const msOption = parseMoveSwitch(arg("move-switch")).find((e) => e.battle === n) ?? null;
     const msRom = drive.battles?.[n]?.drive?.moveSwitch ?? null;

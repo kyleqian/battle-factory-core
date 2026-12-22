@@ -100,6 +100,38 @@ function lagFrameClass(option: DraftSummaryOption, rows: Record<string, any>, sl
   return [lag, slips.length > 0 ? MON_CHANGE_SLIP_CLASS : null].filter((x) => x !== null).join("+");
 }
 
+/** rpa21: a ROM summary key is accepted when it took the screen out of its input state: more than one advance to the next input (a page slide, a mon change, the select opening), or the input task changed
+ * (modeAtPress != modeAfter: the move select's close by B / A on CANCEL reads the next input after 1 advance since rpa19's probe fix, which the old "gap > 1" call took for a refusal). A move-select cursor move
+ * (msel to msel) and a refused key (no state change, 1 advance) stay not accepted: the engine's `accepted` (the screen no longer takes input after the press) says the same. null: the key's next input was not seen. */
+export function romKeyAccepted(rk: { pressFrame: number; nextFrame?: number; modeAtPress?: string; modeAfter?: string }): boolean | null {
+  if (rk.nextFrame === undefined) return null;
+  return rk.nextFrame - rk.pressFrame > 1 || (rk.modeAtPress !== undefined && rk.modeAfter !== undefined && rk.modeAtPress !== rk.modeAfter);
+}
+
+/** rpa6 / rpa16 / rpa20: the per-key rows of a summary view (the rental screen's and, rpa20, the swap screen's): the ROM's logged presses against the engine's replay of them at the same advances.
+ * `withDraws`: the LCG draws are compared (the rental view with no rented ball; the swap view leaves them out). Returns the mon-change slips (rpa6b) the rows allow. */
+export function summaryKeyRows(romKeys: readonly any[], ek: readonly EngineSummaryKey[], withDraws: boolean, rows: Record<string, any>): { i: number; delta: number }[] {
+  const slips: { i: number; delta: number }[] = [];
+  romKeys.forEach((rk, i) => {
+    const e = ek[i];
+    const n = `key${i}`;
+    rows[`${n}Accepted`] = row(e?.accepted ?? null, romKeyAccepted(rk));
+    rows[`${n}Advances`] = row(e?.advances ?? null, rk.nextFrame === undefined ? null : rk.nextFrame - rk.pressFrame);
+    // rpa16: in the move select (the ROM's input task is Task_HandleInput_MoveSelect after the key) the shown row also carries the select's cursor (firstMoveIndex, CANCEL 4)
+    rows[`${n}Shown`] = row(e === undefined ? null : e.move == null ? [e.page, e.mon] : [e.page, e.mon, e.move], rk.page === undefined ? null : rk.modeAfter === "msel" ? [rk.page, rk.mon, rk.move] : [rk.page, rk.mon]);
+    if (withDraws) rows[`${n}Draws`] = row(e?.draws ?? null, rk.draws ?? null);
+    if (e !== undefined && !e.readyAtPress) rows[`${n}EngineReady`] = row(true, false);
+    if (e?.late) rows[`${n}Late`] = row(e.late, 0);
+    // rpa6b: a mon change whose ROM advances sit in the allowed slip set (the engine replayed it with the lag frame, `lag`) is known when its draws equal the ROM's or are short by exactly the lag frames.
+    const romAdv = rk.nextFrame === undefined ? null : rk.nextFrame - rk.pressFrame;
+    if (e?.lag && romAdv !== null && e.advances !== null && monChangeSlipAllowed(e.page, romAdv) && romAdv === e.advances + e.lag && !rows[`${n}Advances`].match) {
+      const dd = rows[`${n}Draws`];
+      if (dd === undefined || dd.match || (typeof dd.engine === "number" && typeof dd.rom === "number" && dd.engine - dd.rom === -e.lag)) slips.push({ i, delta: e.lag });
+    }
+  });
+  return slips;
+}
+
 /** The compare of one round's draft SUMMARY view. `frames` null (no engine measurement): the timing and draw rows are left out and `timed` is false.
  * Draws: the ROM's LCG steps between the A on SUMMARY and the menu's first input against the engine's over the same advances; the engine draws one per frame in the draft, so with
  * `rents` > 0 (a rented ball sprite rolls Random() % 5 on its own cooldown, which the anchor draft has no ball for) the engine row is left out and the ROM's surplus is reported. */
@@ -131,23 +163,7 @@ export function draftSummaryCompare(option: DraftSummaryOption, rom: any, frames
     if (frames?.heldLate) rows.heldLate = row(frames.heldLate, 0);
     rows.keysStart = row([0, option.slot], [rom.pageAtOpen ?? null, rom.monAtOpen ?? null]);
     const ek = frames?.keys ?? [];
-    romKeys.forEach((rk, i) => {
-      const e = ek[i];
-      const n = `key${i}`;
-      rows[`${n}Accepted`] = row(e?.accepted ?? null, rk.nextFrame === undefined ? null : rk.nextFrame - rk.pressFrame > 1);
-      rows[`${n}Advances`] = row(e?.advances ?? null, rk.nextFrame === undefined ? null : rk.nextFrame - rk.pressFrame);
-      // rpa16: in the move select (the ROM's input task is Task_HandleInput_MoveSelect after the key) the shown row also carries the select's cursor (firstMoveIndex, CANCEL 4)
-      rows[`${n}Shown`] = row(e === undefined ? null : e.move == null ? [e.page, e.mon] : [e.page, e.mon, e.move], rk.page === undefined ? null : rk.modeAfter === "msel" ? [rk.page, rk.mon, rk.move] : [rk.page, rk.mon]);
-      if (option.rents === 0) rows[`${n}Draws`] = row(e?.draws ?? null, rk.draws ?? null);
-      if (e !== undefined && !e.readyAtPress) rows[`${n}EngineReady`] = row(true, false);
-      if (e?.late) rows[`${n}Late`] = row(e.late, 0);
-      // rpa6b: a mon change whose ROM advances sit in the allowed slip set (the engine replayed it with the lag frame, `lag`) is known when its draws equal the ROM's or are short by exactly the lag frames.
-      const romAdv = rk.nextFrame === undefined ? null : rk.nextFrame - rk.pressFrame;
-      if (e?.lag && romAdv !== null && e.advances !== null && monChangeSlipAllowed(e.page, romAdv) && romAdv === e.advances + e.lag && !rows[`${n}Advances`].match) {
-        const dd = rows[`${n}Draws`];
-        if (dd === undefined || dd.match || (typeof dd.engine === "number" && typeof dd.rom === "number" && dd.engine - dd.rom === -e.lag)) slips.push({ i, delta: e.lag });
-      }
-    });
+    slips.push(...summaryKeyRows(romKeys, ek, option.rents === 0, rows));
     if (slips.length > 0) info.monChangeSlips = slips.map((x) => ({ key: x.i, engineAdvances: ek[x.i]!.advances, romAdvances: ek[x.i]!.advances! + x.delta }));
   }
   const match = Object.values(rows).every((x) => x.match);

@@ -1574,6 +1574,7 @@ export function battleScriptDamageTerms(
     flashFireBoosted: attackerBattler.flashFireBoosted === 1,
     mudSportActive: activeBattlers.some(({ status3 }) => (status3 & (1 << 16)) !== 0),
     waterSportActive: activeBattlers.some(({ status3 }) => (status3 & (1 << 17)) !== 0),
+    ...((attackerBattler.status3 & STATUS3_CHARGED_UP) !== 0 ? { chargedUp: true } : {}),
   });
 }
 
@@ -1626,13 +1627,12 @@ export const damagecalcOpcodeHandler: BattleScriptOpcodeHandler<BattleScriptRule
   const attacker = requireBattlerRole(rulesContext, "attacker");
   const attackerBattler = rulesContext.battlers[attacker];
   const move = rulesContext.currentMove;
-  const moveType = resolveMoveTypeName(rulesContext, move);
 
   const baseCalc = calculateBattleScriptBaseDamageWithPowerForCurrentMove(rulesContext);
   let damage = baseCalc.damage;
 
   damage = damage * rulesContext.critMultiplier * rulesContext.dmgMultiplier;
-  if ((attackerBattler.status3 & STATUS3_CHARGED_UP) !== 0 && moveType === "TYPE_ELECTRIC") {
+  if ((attackerBattler.status3 & STATUS3_CHARGED_UP) !== 0 && requireMoveRow(move).type === "TYPE_ELECTRIC") {
     damage *= 2;
   }
   if (attackerBattler.helpingHand === 1) {

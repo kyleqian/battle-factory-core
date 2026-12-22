@@ -44,6 +44,7 @@ import {
   requestSummaryMoveSelectClose,
   requestSummaryMoveSelectionChange,
   summaryMoveSelectReadLost,
+  SUMMARY_MOVE_CANCEL_INDEX,
   requestSummaryPageChange,
   requestSummaryScreenExit,
   type SummaryScreenState,
@@ -179,10 +180,10 @@ export function stepBattlePartySummary(
   return next;
 }
 
-function stepSettledBattlePartySummary(
+export function stepSettledBattlePartySummary(
   next: SummaryScreenState,
   newKeys: ReadonlySet<GbaButton>,
-  mons: BattlePartySummaryMons,
+  mons: readonly FactoryRentalPresentation[],
 ): SummaryScreenState {
   if (next.transition || next.pageTransition || next.monTransition || !next.isOpen) return next;
   if (next.moveSelect) {
@@ -190,7 +191,12 @@ function stepSettledBattlePartySummary(
     const moveReadLoss = (index: number) => summaryMoveStepReadLoss(mons[next.selectedSlot]?.moves[index], next.page);
     if (newKeys.has("UP")) return requestSummaryMoveSelectionChange(next, "up", populatedMoves, moveReadLoss);
     if (newKeys.has("DOWN")) return requestSummaryMoveSelectionChange(next, "down", populatedMoves, moveReadLoss);
-    if (newKeys.has("A") || newKeys.has("B")) return requestSummaryMoveSelectClose(next);
+    if (newKeys.has("A")) {
+      // Task_HandleInput_MoveSelect: LOCK_MOVES (lockMovesFlag) closes on any A; SUMMARY_MODE_NORMAL (the swap screen) closes only on CANCEL,
+      // an A on a move starts SwitchToMovePositionSwitchMode (a second selector that can reorder the party's moves), which is not modelled: no key is taken.
+      return next.mode === "SUMMARY_MODE_LOCK_MOVES" || next.moveSelect.selectedMoveIndex === SUMMARY_MOVE_CANCEL_INDEX ? requestSummaryMoveSelectClose(next) : next;
+    }
+    if (newKeys.has("B")) return requestSummaryMoveSelectClose(next);
     return next;
   }
   if (newKeys.has("UP")) return requestSummaryMonChange(next, "up", BATTLE_PARTY_SUMMARY_MAX_SLOT);

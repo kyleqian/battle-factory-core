@@ -740,6 +740,57 @@ class DraftSummaryKeysParseTest(unittest.TestCase):
                 self.parse()(bad)
 
 
+class SummaryKeyPumpTest(unittest.TestCase):
+    """rpa20: romRoundDriver.SummaryKeyPump (shared by the rental summary and the swap screen's), lifted from its source with a fake ROM: what the swap's SUMMARY_MODE_NORMAL select refuses or takes."""
+
+    HANDLE, MSEL, SCREEN = 0x1000, 0x2000, 0x4000
+    CUR, PAGE, FIRST = 0x40BE, 0x40C0, 0x40C6
+
+    def pump(self, keys, normal, page=2, move=0):
+        import ast
+        import re
+        src = (Path(__file__).resolve().parent / "audio" / "romRoundDriver.py").read_text()
+        cls = next(n for n in ast.parse(src).body if isinstance(n, ast.ClassDef) and n.name == "SummaryKeyPump")
+        mem = {self.SCREEN + self.PAGE: page, self.SCREEN + self.CUR: 0, self.SCREEN + self.FIRST: move, 0x5000: self.SCREEN, 0x6000: 0, 0x6007: 0}
+
+        class Rom:
+            sym = {"gPaletteFade": 0x6000, "gRngValue": 0x7000}
+            u8 = staticmethod(lambda a: mem.get(a, 0))
+            u32 = staticmethod(lambda a: mem.get(a, 0))
+
+        class RoundError(Exception):
+            pass
+
+        ns = {"summary_statics": lambda: {"Task_HandleInput": self.HANDLE, "Task_HandleInput_MoveSelect": self.MSEL, "sMonSummaryScreen": 0x5000},
+              "PALETTE_FADE_ACTIVE": 7, "PALETTE_FADE_ACTIVE_BIT": 0x80, "SUMMARY_PAGE": self.PAGE, "SUMMARY_CUR_MON": self.CUR, "SUMMARY_FIRST_MOVE": self.FIRST,
+              "RoundError": RoundError, "lcg_distance": lambda a, b: 0}
+        exec(compile(ast.Module([cls], []), "romRoundDriver.py", "exec"), ns)
+        return ns["SummaryKeyPump"](Rom, keys, "--summary-keys", normal=normal), RoundError
+
+    FADES = [[1, 1], [2, 0], [3, 1], [4, 0]]
+
+    def test_a_on_a_move_of_the_swap_select_is_refused_but_not_on_the_rental_select(self):
+        swap, err = self.pump(["A"], True)
+        with self.assertRaises(err):
+            swap.step({self.MSEL: 1}, 10, {"aFrame": 0}, self.FADES)
+        rental, _ = self.pump(["A"], False)
+        self.assertEqual(rental.step({self.MSEL: 1}, 10, {"aFrame": 0}, self.FADES), (["A"], "dsum-key"))
+
+    def test_a_on_cancel_of_the_swap_select_is_taken(self):
+        swap, _ = self.pump(["A"], True, move=4)
+        self.assertEqual(swap.step({self.MSEL: 1}, 10, {"aFrame": 0}, self.FADES), (["A"], "dsum-key"))
+
+    def test_no_key_is_sent_before_the_fade_in_ended(self):
+        swap, _ = self.pump(["RIGHT"], True, page=0)
+        self.assertEqual(swap.step({self.HANDLE: 1}, 10, {"aFrame": 0}, self.FADES[:3]), ([], "dsum-open"))
+        self.assertEqual(swap.step({self.HANDLE: 1}, 11, {"aFrame": 0}, self.FADES), (["RIGHT"], "dsum-key"))
+
+    def test_a_select_left_open_is_refused_at_the_end(self):
+        swap, err = self.pump(["A"], True, move=4)
+        with self.assertRaises(err):
+            swap.settled_check({self.MSEL: 1}, self.FADES)
+
+
 class ForcedMenuActionTest(unittest.TestCase):
     """rpa14 REPLAY_BATTLE_ACTION=N:T:forced-*: armed at the turn's action menu, played at the first forced replacement menu, then the planned switch."""
 
