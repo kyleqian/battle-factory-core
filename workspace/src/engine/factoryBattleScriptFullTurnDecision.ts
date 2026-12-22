@@ -80,9 +80,11 @@ import {
   battleScriptForcedMoveSelection,
   checkBattleScriptMoveLimitations,
   describeIllegalMoveSelection,
+  selectionRefusalCancelsMultiTurn,
   selectionRefusalGlobals,
   type BattleScriptSelectionRejection,
 } from "./battleScriptActionAdmission.ts";
+import { cancelBattleScriptMultiTurnMoves } from "./battleScriptMultiTurnCancellation.ts";
 import { battleStringReferencesToken, resolveBattleNameWithPrefix, resolveMoveName } from "./battleStringResolver.ts";
 import {
   unsupportedBranch,
@@ -731,14 +733,18 @@ export function refuseFactoryCommandMove(
     throw new Error("move refusal requires the player's command boundary");
   }
   const rulesContext = state.rules.rulesContext;
+  // A tormented pick runs CancelMultiTurnMoves first (:999-1002): it zeroes rolloutTimer and furyCutterCounter (fcc1).
+  const cancelled = selectionRefusalCancelsMultiTurn(rulesContext, 0, moveSlot)
+    ? cancelBattleScriptMultiTurnMoves(rulesContext, 0).rulesContext
+    : rulesContext;
   const globals = selectionRefusalGlobals(rulesContext, 0, moveSlot);
-  if (globals === null) return state;
-  const nextContext = Object.freeze({
-    ...rulesContext,
+  if (globals === null && cancelled === rulesContext) return state;
+  const nextContext = globals === null ? cancelled : Object.freeze({
+    ...cancelled,
     currentMove: globals.currentMove,
     currentMoveEffect: resolveBattleScriptCurrentMoveEffect(globals.currentMove),
     currentMovePower: resolveBattleScriptCurrentMovePower(globals.currentMove),
-    lastUsedItem: globals.lastUsedItem ?? rulesContext.lastUsedItem,
+    lastUsedItem: globals.lastUsedItem ?? cancelled.lastUsedItem,
   }) as BattleScriptRulesContext;
   return Object.freeze({
     ...state,

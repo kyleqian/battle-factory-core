@@ -2672,7 +2672,8 @@ export function battleScriptForcedMoveSelection(
  * Does not model Torment's `CancelMultiTurnMoves` side effect (`:1001`):
  * this query never mutates state and is never invoked along a path that
  * actually executes the rejection (`submitBattleDecision`'s pre-filter +
- * throw-on-illegal contract is unchanged by this step).
+ * throw-on-illegal contract is unchanged by this step). The refusal path
+ * applies it (`selectionRefusalCancelsMultiTurn`, `refuseFactoryCommandMove`).
  */
 export function describeIllegalMoveSelection(
   rulesContext: BattleScriptRulesContext,
@@ -2773,6 +2774,23 @@ export function describeIllegalMoveSelection(
     });
   }
   return winner;
+}
+
+/**
+ * Whether a refused pick of this slot runs Torment's `CancelMultiTurnMoves(gActiveBattler)` (`battle_util.c:999-1002`): the
+ * slot's move is `gLastMoves[battler]`, not Struggle, and the battler is tormented. It runs whatever else refuses the slot.
+ * Pure.
+ */
+export function selectionRefusalCancelsMultiTurn(
+  rulesContext: BattleScriptRulesContext,
+  battler: BattleScriptBattlerId,
+  moveSlot: number,
+): boolean {
+  if (!Number.isSafeInteger(moveSlot) || moveSlot < 0 || moveSlot > 3) {
+    throw new Error(`selection refusal query requires a move slot 0..3, got ${moveSlot}`);
+  }
+  return rulesContext.battlers[battler].moves[moveSlot] !== BATTLE_SCRIPT_MOVE_STRUGGLE
+    && isMoveSlotTormentedBit(rulesContext, battler, moveSlot);
 }
 
 /**
