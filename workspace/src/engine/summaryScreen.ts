@@ -641,6 +641,8 @@ export function requestSummaryMovePositionSwitchChange(
   state: SummaryScreenState,
   direction: SummaryMonDirection,
   populatedMoves: readonly boolean[] = [true, true, true, true],
+  /** Lost ReadKeys after a step onto move `index` (summaryMoveStepReadLoss): the second selector's step runs the same PrintMoveDetails (rpa25); omitted = none. */
+  moveReadLoss?: (index: number) => number,
 ): SummaryScreenState {
   const select = state.moveSelect;
   if (!select || select.phase !== "open" || select.elapsed < 1 || !select.positionSwitch) return state;
@@ -651,7 +653,7 @@ export function requestSummaryMovePositionSwitchChange(
     if (populatedMoves[secondMoveIndex] !== false) break;
   }
   playSelectSe();
-  return { ...state, moveSelect: { ...select, positionSwitch: { ...select.positionSwitch, secondMoveIndex, selectorAnimationClock: 0, pendingPresentedMoveIndex: secondMoveIndex, pendingPresentationTicks: 2 }, readLossTicks: 0 } };
+  return { ...state, moveSelect: { ...select, positionSwitch: { ...select.positionSwitch, secondMoveIndex, selectorAnimationClock: 0, pendingPresentedMoveIndex: secondMoveIndex, pendingPresentationTicks: 2 }, readLossTicks: moveReadLoss?.(secondMoveIndex) ?? 0 } };
 }
 
 /**
