@@ -13,7 +13,7 @@ defects are all authorized in the finish-up mission (`docs/factory-finish-scope.
 gameplay / RNG when proved against source; use main-lane ownership and gameplay gates. Historical presentation-only
 exclusions are superseded. Unrelated expansions stay parked.
 
-## #252 — Charge doubles an Electric Hidden Power in the engine; the ROM tests the move's native type (dca13, 2026-12-22; rule bug, unreachable in Factory pools today)
+## #252 — Charge doubles an Electric Hidden Power in the engine; the ROM tests the move's native type (dca13, 2026-12-22; rule bug, unreachable in Factory pools today; fixed on `carry/rpa22`, delete when merged)
 
 - **Symptom:** `battle_script_commands.c:1298` (and `AI_CalcDmg` :1315) double damage after Charge only when `gBattleMoves[gCurrentMove].type == TYPE_ELECTRIC`
   (Hidden Power's native type is Normal); `battleScriptHitChainOpcode.ts:1635` tests the resolved dynamic type. ROM lab: Charge then an Electric Hidden Power
@@ -33,6 +33,7 @@ exclusions are superseded. Unrelated expansions stay parked.
 - **Symptom (Scene OFF labs, `.integration/briefs/dca10-audit.md`, evidence `.integration/evidence/dca10/`):** when a battler faints to an end-turn tick and
   another tick follows in the same end turn, the engine starts the next tick's message 9 frames early (poison after a Leech Seed KO) or 12 (the second
   sandstorm tick). Outcome, damage and message order match the ROM in all 6 labs.
+- **Fixed on `carry/rpa22` (rpa22, not yet on master):** the poison-style tick after a faint box opens 9 rows later in Scene OFF too, the second damaging-weather buffet 12 rows later in both scenes; dca10 labs exact. Delete this entry when the carry is merged.
 - **rpa15 note:** the Leech Seed turn-end tail (2179995, -3) was a different mechanism (the rows after the last message) and is fixed; this issue is the start side and stays open.
 - **Lead:** `perishCountChainLeadRows` (`src/engine/battleResolutionPresentation.ts` ~:2938-2950) has a 19-row lead rule for Perish; extend it to the
   poison-style ticks and add the weather loop's lead, measured in both scenes first. Re-measure with ROM starts in `tools/compare/labRomStarts.json`
