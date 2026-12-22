@@ -19,6 +19,11 @@ exclusions are superseded. Unrelated expansions stay parked.
   two-turn move is 1 row off in Scene OFF (ROM later after Solar Beam 2180120 / 2180262, Bounce 2180242, Fly 2180233; engine later after
   Razor Wind 2180135) and 4-8 rows EARLY on the engine in Scene ON (Solar Beam 2180120, Bounce 2180242, Fly 2180233); the offset holds for the rest of
   the turn. No source proof of the cause yet. Not driven: foe-user charge turns (seeds 2180131 / 2180147 / 2180151 / 2180155 have the moves).
+- **txp5 (2026-12-22, killed at its cap, NOT merged; branch `wip/txp5-unmerged`, evidence `.integration/evidence/txp5/`):** lead: a semi-invulnerable
+  charge turn runs `setsemiinvulnerablebit` between the charge print's `return` and `goto BattleScript_MoveEnd` (Solar Beam / Razor Wind go straight to the
+  `goto`), so its tail to `BattleTurnPassed` may be 11 rows, not 10 (+1 row on the strike turn). But a general rule broke the Dig lab
+  `dig1-player-bell-off`, Dive 2180117 and `chg4-dig-lightscreen-on` (ON), and the worker narrowed it to Fly / Bounce, Scene OFF: case fitting, rejected.
+  The Scene ON 4-8 rows are not explained by it.
 
 ## #253 — Swap SUMMARY move position switch: four pixel residuals after rpa23b (2026-12-22; presentation residuals)
 
