@@ -2970,6 +2970,12 @@ const END_TURN_POISON_TICK_AFTER_INGRAIN_HEAL_ROWS = 8;
 /** etk2 (T2Y s2736 d16, ROM SE 148 x6 at 1164..1234 against the engine's 1155..1225): the next battler's tick right after the end-turn faint's `ATTACKERFAINTED` print (FaintAttacker -> the end-turn state machine) opens 9 rows later than the engine's print end. */
 const END_TURN_TICK_AFTER_FAINT_PRINT_ROWS = 9;
 /**
+ * rpa22 (ROM lab dca10-sanddouble, both scenes, ROM start seeds): the second battler's Sandstorm / Hail buffet print after the first battler's end-turn "fainted!" box (press 922, printer released
+ * 925, then `return`, `checkteamslost`, the two Increment jumps, `addbyte`, `copyarraywithindex`, `weatherdamage`, `jumpifword`, `printfromtable` on 926..934, glyph 935) opens 12 rows after the
+ * engine's command chain ends (ROM 935, engine 923); the hit animation, SE 13, hp row and the second faint move with it.
+ */
+const DAMAGING_WEATHER_LOOP_AFTER_FAINT_PRINT_ROWS = 12;
+/**
  * lst1 (ROM labs lst1-{rain,sun,sand,hail}-sbell-{pl,fo}-{on,off}, T2N s7298 d7 / s3771 d4 / s6479 d6 SE 127 -9; the weather print follows a Shell Bell heal of the turn's last move): the turn's first end-turn print
  * (`RainContinuesOrEnds`, the same state machine as the tick above) opens the same 9 rows after `ItemHealHP_Ret`'s hp row as the poison / burn tick does, both scenes (Sun / Sandstorm / Hail print labels too); the rain animation and every row behind it carry them.
  */
@@ -2982,7 +2988,7 @@ function endTurnTickAfterHpLeadRows(events: readonly BattleKernelSemanticEvent[]
     const previous = events[back]!;
     if (previous.payload.kind === "set-battler-sprite-visibility" && previous.provenance?.opcodeName === "B_SCR_OP_MOVEEND") continue;
     if (previous.payload.kind === "set-battler-item" && previous.provenance?.sourceLabel === "BattleScript_ItemHealHP_RemoveItem") continue;
-    if (previous.payload.kind === "message" && previous.payload.messageId === "STRINGID_ATTACKERFAINTED" && previous.provenance?.sourceLabel === "BattleScript_FaintAttacker" && sceneOn && !weatherPrint) return END_TURN_TICK_AFTER_FAINT_PRINT_ROWS;
+    if (previous.payload.kind === "message" && previous.payload.messageId === "STRINGID_ATTACKERFAINTED" && previous.provenance?.sourceLabel === "BattleScript_FaintAttacker" && !weatherPrint) return END_TURN_TICK_AFTER_FAINT_PRINT_ROWS;
     if (previous.payload.kind !== "hp-change") return 0;
     const hpLabel = previous.provenance?.sourceLabel;
     if (weatherPrint) return hpLabel === "BattleScript_ItemHealHP_Ret" ? END_TURN_TICK_AFTER_ITEM_HEAL_ROWS : 0;
@@ -3177,6 +3183,7 @@ function endTurnChainLeadRows(events: readonly BattleKernelSemanticEvent[], inde
       continue;
     }
     if (previous.payload.kind === "message") {
+      if (previous.payload.messageId === "STRINGID_ATTACKERFAINTED" && previous.provenance?.sourceLabel === "BattleScript_FaintAttacker") return DAMAGING_WEATHER_LOOP_AFTER_FAINT_PRINT_ROWS;
       return executed - (previousExecution + WAITMESSAGE_LONG_HOLD_FRAMES) + 1;
     }
   }
