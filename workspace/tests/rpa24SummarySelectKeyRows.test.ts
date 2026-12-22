@@ -2,7 +2,8 @@
 import { describe, expect, it } from "vitest";
 import { romKeyAccepted, summaryKeyRows, type EngineSummaryKey } from "../tools/integration/draftSummaryReplay.ts";
 
-const down = { key: "DOWN", pressFrame: 100, nextFrame: 103, modeAtPress: "msel", modeAfter: "msel", page: 2, mon: 0, move: 1, accepted: true, draws: 3 };
+const down = { key: "DOWN", pressFrame: 100, nextFrame: 103, modeAtPress: "msel", modeAfter: "msel", page: 2, mon: 0, move: 1, accepted: true, readSpan: 2, draws: 3 };
+const engineNarrow: EngineSummaryKey = { key: "DOWN", at: 10, readyAtPress: true, accepted: true, advances: 2, page: 2, mon: 0, move: 1, draws: 3 };
 const engineDown: EngineSummaryKey = { key: "DOWN", at: 10, readyAtPress: true, accepted: true, advances: 3, page: 2, mon: 0, move: 1, draws: 3 };
 
 describe("rpa24 the ROM's select key rows", () => {
@@ -17,12 +18,18 @@ describe("rpa24 the ROM's select key rows", () => {
     expect(romKeyAccepted({ ...old, nextFrame: 101 })).toBe(false);
     expect(romKeyAccepted(old)).toBe(true);
   });
-  it("the three rows of an UP / DOWN in the select match when the ROM's gap, flag and cursor are the engine's", () => {
+  it("the three rows of an UP / DOWN in the select match when the ROM's read spacing, flag and cursor are the engine's", () => {
     const rows: Record<string, any> = {};
-    summaryKeyRows([down], [engineDown], true, rows);
+    summaryKeyRows([down], [engineNarrow], true, rows);
     expect(rows.key0Accepted.match).toBe(true);
-    expect(rows.key0Advances).toMatchObject({ engine: 3, rom: 3, match: true });
+    expect(rows.key0Advances).toMatchObject({ engine: 2, rom: 2, match: true });
     expect(rows.key0Shown).toMatchObject({ engine: [2, 0, 1], rom: [2, 0, 1], match: true });
+  });
+  it("the Advances row counts the ROM's read spacing (readSpan) for a select key and the press-to-next-input gap for every other key", () => {
+    const rows: Record<string, any> = {};
+    summaryKeyRows([down, { key: "RIGHT", pressFrame: 100, nextFrame: 110, page: 2, mon: 0 }], [engineDown, { ...engineDown, key: "RIGHT", advances: 10, move: null }], false, rows);
+    expect(rows.key0Advances).toMatchObject({ engine: 3, rom: 2, match: false });
+    expect(rows.key1Advances).toMatchObject({ engine: 10, rom: 10, match: true });
   });
   it("a ROM key read one advance after its press at the old cursor still differs (the old sampling)", () => {
     const rows: Record<string, any> = {};

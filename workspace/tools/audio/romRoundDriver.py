@@ -194,7 +194,7 @@ class SummaryKeyPump:
 
     def select_key_done(self, p, ready, frames):
         """rpa24: a key that stays inside the move select is accepted when its ReadKeys has run and the cursor has changed (`cursorFrame`, `readFrame`), and done when the release has been read (the first advance after
-        the read where gMain.heldKeysRaw holds no key): the task is live on every advance, so `ready` alone returned one advance after the press, before the select had applied the key (rpa16 / rpa20 / rpa23).
+        the read where gMain.heldKeysRaw holds no key; `readSpan` = release - read = the ReadKeys spacing L of rpa18, what the engine's `advances` counts: the engine reads a press in the tick it is sent, the ROM one advance after): the task is live on every advance, so `ready` alone returned one advance after the press, before the select had applied the key (rpa16 / rpa20 / rpa23).
         A key never read within SELECT_KEY_LOST_FRAMES advances was lost (not accepted). Returns `ready` once done, else None."""
         held = self.rom.u16(self.rom.sym["gMain"] + GMAIN_HELD_KEYS_RAW) & GBA_KEYS_MASK
         if "cursorFrame" not in p and self.select_cursor(p["modeAtPress"]) != p["cursorAtPress"]:
@@ -233,6 +233,8 @@ class SummaryKeyPump:
             k = self.pending
             if "cursorAtPress" in k:
                 k["accepted"] = "cursorFrame" in k
+                if "readFrame" in k:
+                    k["readSpan"] = frames - k["readFrame"]
             k["nextFrame"], k["rngAtNext"] = frames, rom.u32(rom.sym["gRngValue"])
             k["page"], k["mon"], k["move"] = self.facts()
             k["modeAfter"] = ready

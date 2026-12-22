@@ -825,9 +825,9 @@ class SummaryKeyPumpTest(unittest.TestCase):
 
     def test_a_down_in_the_select_is_done_when_its_release_was_read_with_the_cursor_after_the_change(self):
         k, adv = self.select_down()
-        self.assertEqual((adv, k["accepted"], k["move"], k["readFrame"], k["cursorFrame"], k["nextFrame"]), (3, True, 1, 11, 12, 13))
+        self.assertEqual((adv, k["accepted"], k["move"], k["readFrame"], k["cursorFrame"], k["nextFrame"], k["readSpan"]), (3, True, 1, 11, 12, 13, 2))
         k, adv = self.select_down(cursor_at=1, release_at=4)
-        self.assertEqual((adv, k["accepted"], k["move"], k["cursorFrame"]), (4, True, 1, 11))
+        self.assertEqual((adv, k["accepted"], k["move"], k["cursorFrame"], k["readSpan"]), (4, True, 1, 11, 3))
 
     def test_a_key_the_select_never_read_is_lost_and_not_accepted(self):
         pump, _ = self.pump(["DOWN"], False)
@@ -837,7 +837,7 @@ class SummaryKeyPumpTest(unittest.TestCase):
         for t in range(11, 20):
             pump.step(live, t, {"aFrame": 0}, self.FADES)
         k = pump.key_log[0]
-        self.assertEqual((k["accepted"], k["move"], "readFrame" in k, "cursorFrame" in k, k["nextFrame"]), (False, 0, False, False, 17))
+        self.assertEqual((k["accepted"], k["move"], "readFrame" in k, "cursorFrame" in k, k["nextFrame"], "readSpan" in k), (False, 0, False, False, 17, False))
 
     def test_a_read_key_that_moves_no_cursor_is_not_accepted(self):
         pump, _ = self.pump(["SELECT"], False)

@@ -118,7 +118,8 @@ export function summaryKeyRows(romKeys: readonly any[], ek: readonly EngineSumma
     const e = ek[i];
     const n = `key${i}`;
     rows[`${n}Accepted`] = row(e?.accepted ?? null, romKeyAccepted(rk));
-    rows[`${n}Advances`] = row(e?.advances ?? null, rk.nextFrame === undefined ? null : rk.nextFrame - rk.pressFrame);
+    // rpa24: a select key carries `readSpan` (its release read minus its press read: the ReadKeys spacing the engine's `advances` counts; the ROM reads a press one advance after it is sent, the engine in its tick)
+    rows[`${n}Advances`] = row(e?.advances ?? null, rk.nextFrame === undefined ? null : typeof rk.readSpan === "number" ? rk.readSpan : rk.nextFrame - rk.pressFrame);
     // rpa16: in the move select (the ROM's input task is Task_HandleInput_MoveSelect after the key) the shown row also carries the select's cursor (firstMoveIndex, CANCEL 4)
     rows[`${n}Shown`] = row(e === undefined ? null : e.move == null ? [e.page, e.mon] : e.move2 === undefined ? [e.page, e.mon, e.move] : [e.page, e.mon, e.move, e.move2], rk.page === undefined ? null : rk.modeAfter === "swit" ? [rk.page, rk.mon, rk.move, rk.move2] : rk.modeAfter === "msel" ? [rk.page, rk.mon, rk.move] : [rk.page, rk.mon]);
     // rpa23: a ROM key that carries the party reading (the swap view's position switch) also compares the party's move order after it
