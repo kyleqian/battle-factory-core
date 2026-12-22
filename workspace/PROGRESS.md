@@ -5,6 +5,12 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-12-22 — CAX31 daily run (supervisor, Opus 5.5, 2026-12-22 13:30 -> 2026-12-23 05:30 UTC): IN PROGRESS
+
+- **State:** master = `carry/rpa22` merged (`1af94e0c76`): typecheck 0, **full suite 2,465 files passed / 0 failed**, build 0, build:lib 0; score9 vs `final-616f4ace9` running (`merge-1af94e0c76`, `merge-t2h-1af94e0c76`).
+- **Round hunt 20261222:** 1,668 rounds, 13 DIFFER = triage 7 Struggle stall + 5 cap artifact + 1 needs-worker: `2191476-random-v1-cancel-c0` `furyCutterCounter` engine 1 / ROM 0 after a voluntary switch (all 38 states match) -> worker fcc1 (side lane).
+- **Next:** fold fcc1; then the handoff "Next (in order)" (2026-12-22) item 2.
+
 ## 2026-12-22 — CAX31 daily run (supervisor, Opus 5.5, 2026-12-21 13:30 -> 2026-12-22 05:30 UTC): wind-down: the site keeps L as a normal button (btn2, deployable); five timing differences ROM-proven and fixed (summary move-select close and read loss, Leech Seed and weather turn ends); one audit (1 unreachable rule bug, fixed on a carry); every gate green
 
 - **State:** master clean, no push. **No DEFERRED items.** Final engine = src of `616f4ace9` (later commits: tools, tests, docs). **ENGINE_BUILD `eb-e0619c4b74561d4a`** (tell the website). **Carry for the next run: `carry/rpa22`** (rpa19: ISSUES #252 + a tool fix; rpa20: the swap SUMMARY takes its keys (engine); rpa21: the compare's ROM key acceptance; rpa22: ISSUES #250 fixed; green, merges cleanly; handoff).
