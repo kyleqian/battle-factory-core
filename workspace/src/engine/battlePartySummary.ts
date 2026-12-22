@@ -34,7 +34,7 @@ import {
   type LiveBattleMemberView,
   type SummaryAilment,
 } from "./factoryRentalPresentation.ts";
-import { summaryMoveSelectOpenReadLoss, summaryMoveStepReadLoss } from "./summaryMoveSelectLag.ts";
+import { summaryMoveSelectOpenReadLoss, summaryMoveStepReadLoss, SUMMARY_MOVE_SWITCH_EXIT_NO_SWAP_READ_LOSS, SUMMARY_MOVE_SWITCH_EXIT_READ_LOSS } from "./summaryMoveSelectLag.ts";
 import { BGM_BATTLE, scheduleSummaryOpenCry, scheduleSummaryStepSounds, type SummarySoundContext } from "./screenSounds.ts";
 import {
   advanceSummaryScreen,
@@ -42,6 +42,9 @@ import {
   requestSummaryMonChange,
   requestSummaryMoveSelect,
   requestSummaryMoveSelectClose,
+  requestSummaryMovePositionSwitch,
+  requestSummaryMovePositionSwitchChange,
+  requestSummaryMovePositionSwitchExit,
   requestSummaryMoveSelectionChange,
   summaryMoveSelectReadLost,
   SUMMARY_MOVE_CANCEL_INDEX,
@@ -189,12 +192,26 @@ export function stepSettledBattlePartySummary(
   if (next.moveSelect) {
     const populatedMoves = mons[next.selectedSlot]?.moves.map((move) => move.id !== 0);
     const moveReadLoss = (index: number) => summaryMoveStepReadLoss(mons[next.selectedSlot]?.moves[index], next.page);
+    if (next.moveSelect.positionSwitch) {
+      // Task_HandleInput_MovePositionSwitch: UP / DOWN walk the second selector over the four moves, A on another row swaps the pair
+      // (SwapMonMoves), A on the same row or B leaves it as it was.
+      const second = next.moveSelect.positionSwitch.secondMoveIndex;
+      if (newKeys.has("UP")) return requestSummaryMovePositionSwitchChange(next, "up", populatedMoves);
+      if (newKeys.has("DOWN")) return requestSummaryMovePositionSwitchChange(next, "down", populatedMoves);
+      if (newKeys.has("A")) {
+        const swaps = second !== next.moveSelect.selectedMoveIndex;
+        return requestSummaryMovePositionSwitchExit(next, swaps, swaps ? SUMMARY_MOVE_SWITCH_EXIT_READ_LOSS : SUMMARY_MOVE_SWITCH_EXIT_NO_SWAP_READ_LOSS);
+      }
+      if (newKeys.has("B")) return requestSummaryMovePositionSwitchExit(next, false, SUMMARY_MOVE_SWITCH_EXIT_NO_SWAP_READ_LOSS);
+      return next;
+    }
     if (newKeys.has("UP")) return requestSummaryMoveSelectionChange(next, "up", populatedMoves, moveReadLoss);
     if (newKeys.has("DOWN")) return requestSummaryMoveSelectionChange(next, "down", populatedMoves, moveReadLoss);
     if (newKeys.has("A")) {
       // Task_HandleInput_MoveSelect: LOCK_MOVES (lockMovesFlag) closes on any A; SUMMARY_MODE_NORMAL (the swap screen) closes only on CANCEL,
-      // an A on a move starts SwitchToMovePositionSwitchMode (a second selector that can reorder the party's moves), which is not modelled: no key is taken.
-      return next.mode === "SUMMARY_MODE_LOCK_MOVES" || next.moveSelect.selectedMoveIndex === SUMMARY_MOVE_CANCEL_INDEX ? requestSummaryMoveSelectClose(next) : next;
+      // an A on a move starts SwitchToMovePositionSwitchMode (rpa23).
+      if (next.mode === "SUMMARY_MODE_LOCK_MOVES" || next.moveSelect.selectedMoveIndex === SUMMARY_MOVE_CANCEL_INDEX) return requestSummaryMoveSelectClose(next);
+      return requestSummaryMovePositionSwitch(next);
     }
     if (newKeys.has("B")) return requestSummaryMoveSelectClose(next);
     return next;

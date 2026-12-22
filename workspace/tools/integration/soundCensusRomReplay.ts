@@ -788,12 +788,12 @@ if (mode === "request" && stage !== null) {
     alignment: alignmentReport(candidates, chosen, path),
   })));
 } else if (mode === "round") {
-  roundMode();
+  await roundMode();
 } else if (mode === "round-compare") {
   await roundCompareMode();
 } else if (mode === "round-and-compare") {
   // round, then round-compare of its own --out against --drive, writing --cmp-out: one process instead of two (the module load is ~3 s)
-  roundMode();
+  await roundMode();
   await roundCompareMode(arg("cmp-out")!, arg("out")!);
 } else if (mode === "compare") {
   // aud243c: engine timeline rows [frame, currentMove, hp0, hp1, rng, last0, last1] against romStateTimeline.py rows of the same shape. The engine resolves a turn at its
@@ -1284,7 +1284,7 @@ function engineLobbyFacts(kind: "won" | "lost" | "retired", carryIn: FactoryCarr
     notModelled: ["factoryRecordWinStreak", "factoryRecordRentsCount", "curChallengeBattleNum", "challengeStatus"] };
 }
 
-function roundMode() {
+async function roundMode() {
   if (!roundReplay) throw new Error("round needs --round=1 (or ROM_REPLAY_ROUND=1): the round starts at battle number 0 of its challenge");
   const setups = arg("setups")!.split(",").map((f) => JSON.parse(readFileSync(f, "utf8")));
   const swapName = (arg("swap") ?? process.env.ROM_REPLAY_SWAP ?? "never") as SwapPolicyName;
@@ -1297,6 +1297,7 @@ function roundMode() {
   const lobbyOn = arg("lobby") === "1";
   const [goonAtText, goonItem] = (arg("goon") ?? "").split(":"); const goonAt = goonAtText === "" ? -1 : Number(goonAtText);
   // rwr2 (opt-in --summary=N / --refuse=N): the battle whose swap screen shows an own Pokemon's SUMMARY / is first asked for a pick it refuses (-1: off)
+  const summaryKeys = (arg("summary-keys") ?? "").split(",").filter((k) => k !== "");
   const summaryAt = screenOptionBattle(arg("summary")); const refuseAt = screenOptionBattle(arg("refuse")); const refuseStage = screenOptionStage(arg("refuse"));
   let retiredOutcome: any = null;
   const battles: any[] = []; let terminal: any = null; let roundError: string | null = null;
@@ -1385,6 +1386,11 @@ function roundMode() {
       }));
       if (retired) retiredOutcome = lobbyOutcome;
       terminal = attempt.state;
+      // rpa23 (--summary-keys with --summary): the keys the swap screen's SUMMARY took (a move switch there reorders the party the next battle is built from), played on the engine
+      if (n === summaryAt && summaryKeys.length > 0 && swapAfter?.type === "accept" && attempt.error === null && phase === "presentingBattleWin" && screens?.summary?.applies) {
+        const kept = (await import("./swapScreenFrames.ts")).pumpEngineSwapSummary(summaryKeys, screens.summary.slot, terminal.round.rules.playerRentalRecords);
+        terminal = { ...terminal, round: { ...terminal.round, rules: { ...terminal.round.rules, playerRentalRecords: kept.records, playerKernelParty: kept.kernelParty } } };
+      }
       if (n === 0) carry = Object.freeze({ ...carry, playerTrainerId: attempt.state.config.playerTrainerId });
       if (attempt.error !== null) break;
     } catch (e) { roundError = `battle ${n}: ${String(e)}`; break; }

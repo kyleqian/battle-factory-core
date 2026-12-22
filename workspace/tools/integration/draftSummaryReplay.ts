@@ -29,14 +29,14 @@ export function parseDraftSummary2(value: string | undefined, first: DraftSummar
   return out;
 }
 
-/** `--draft-summary-keys=K[+N],K[+N],...` (rpa6, needs --draft-summary): 1..8 page (LEFT / RIGHT) and mon (UP / DOWN) presses on the first view's open summary screen, each optionally N (0..13) idle advances after the input is ready (a press-phase sweep); [] when absent.
+/** `--draft-summary-keys=K[+N],K[+N],...` (rpa6, needs --draft-summary): 1..12 page (LEFT / RIGHT) and mon (UP / DOWN) presses on the first view's open summary screen, each optionally N (0..13) idle advances after the input is ready (a press-phase sweep); [] when absent.
  * rpa16: also A (on a Moves page: the move select opens), B (in the select: it closes), SELECT and START (no-ops); UP / DOWN in the select move its cursor; the keys must leave the select closed (the ROM drive refuses an A on another page, a B outside the select and an open select at the end). */
 export function parseDraftSummaryKeys(value: string | undefined, first: DraftSummaryOption | null): string[] {
   if (value === undefined || value === "") return [];
   const keys = value.split(",").map((x) => x.trim().toUpperCase());
-  const bad = (why: string) => new Error(`the draft-summary-keys option wants 1..8 of LEFT|RIGHT|UP|DOWN|A|B|SELECT|START[+0..13] separated by commas, and --draft-summary (${why}), got "${value}"`);
+  const bad = (why: string) => new Error(`the draft-summary-keys option wants 1..12 of LEFT|RIGHT|UP|DOWN|A|B|SELECT|START[+0..13] separated by commas, and --draft-summary (${why}), got "${value}"`);
   if (first === null) throw bad("no first view");
-  if (keys.length < 1 || keys.length > 8 || keys.some((k) => !/^(LEFT|RIGHT|UP|DOWN|A|B|SELECT|START)(\+([0-9]|1[0-3]))?$/.test(k))) throw bad("keys");
+  if (keys.length < 1 || keys.length > 12 || keys.some((k) => !/^(LEFT|RIGHT|UP|DOWN|A|B|SELECT|START)(\+([0-9]|1[0-3]))?$/.test(k))) throw bad("keys");
   return keys;
 }
 /** The summary screen's currPageIndex (pokemon_summary_screen.c PSS_PAGE_*) of the engine's page names. */
@@ -45,7 +45,7 @@ export const SUMMARY_PAGE_INDEX: Record<string, number> = { info: 0, skills: 1, 
 /** One page / mon press as the ROM's drive logged it (romRoundDriver.py DraftSummaryScript): `at` = advances from the A on SUMMARY to the advance that carried the key. */
 export type RomSummaryKey = { key: string; at: number; romAdvances?: number };
 /** The engine's side of the same press: sent at the ROM's advance, `accepted` = the screen left its input state, `advances` = from the press to the next input (the ROM driver's count), the page and mon shown, the LCG draws over them. */
-export type EngineSummaryKey = { key: string; at: number; readyAtPress: boolean; accepted: boolean; advances: number | null; page: number; mon: number; move?: number | null; draws: number | null; late?: number; lag?: number; lagAdvances?: number };
+export type EngineSummaryKey = { key: string; at: number; readyAtPress: boolean; accepted: boolean; advances: number | null; page: number; mon: number; move?: number | null; move2?: number; party?: number[][] | null; draws: number | null; late?: number; lag?: number; lagAdvances?: number };
 
 /** The engine's own rental-screen timings (draftSummaryFrames.ts), in frames from the press (advance 0) to the first advance that takes a press, and the LCG steps its RNG took over the view. */
 export type EngineDraftSummaryFrames = { slotAToMenuInput: number; summaryAToInput: number; summaryBToMenuInput: number; hold: number; advances: number; draws: number | null; menuCursorBack: number; summaryClosed: boolean; mode: string; keys?: EngineSummaryKey[]; slotBack?: number; heldLate?: number };
@@ -118,7 +118,9 @@ export function summaryKeyRows(romKeys: readonly any[], ek: readonly EngineSumma
     rows[`${n}Accepted`] = row(e?.accepted ?? null, romKeyAccepted(rk));
     rows[`${n}Advances`] = row(e?.advances ?? null, rk.nextFrame === undefined ? null : rk.nextFrame - rk.pressFrame);
     // rpa16: in the move select (the ROM's input task is Task_HandleInput_MoveSelect after the key) the shown row also carries the select's cursor (firstMoveIndex, CANCEL 4)
-    rows[`${n}Shown`] = row(e === undefined ? null : e.move == null ? [e.page, e.mon] : [e.page, e.mon, e.move], rk.page === undefined ? null : rk.modeAfter === "msel" ? [rk.page, rk.mon, rk.move] : [rk.page, rk.mon]);
+    rows[`${n}Shown`] = row(e === undefined ? null : e.move == null ? [e.page, e.mon] : e.move2 === undefined ? [e.page, e.mon, e.move] : [e.page, e.mon, e.move, e.move2], rk.page === undefined ? null : rk.modeAfter === "swit" ? [rk.page, rk.mon, rk.move, rk.move2] : rk.modeAfter === "msel" ? [rk.page, rk.mon, rk.move] : [rk.page, rk.mon]);
+    // rpa23: a ROM key that carries the party reading (the swap view's position switch) also compares the party's move order after it
+    if (Array.isArray(rk.party) && e?.party != null) rows[`${n}Party`] = row(e.party, rk.party.map((m: { moves: number[] }) => m.moves));
     if (withDraws) rows[`${n}Draws`] = row(e?.draws ?? null, rk.draws ?? null);
     if (e !== undefined && !e.readyAtPress) rows[`${n}EngineReady`] = row(true, false);
     if (e?.late) rows[`${n}Late`] = row(e.late, 0);

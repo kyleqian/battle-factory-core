@@ -20,7 +20,7 @@
 #   REPLAY_DRAFT_SUMMARY=R[:slot[:rents]]: in the draft of round R (1-based over the run, R >= 2; needs REPLAY_ROUNDS >= R) open the SUMMARY of rental candidate `slot` (0..5, default 0)
 #     once `rents` rentals (0..2, default 0) are taken, close it, then draft as the policy does; -dsumR[-slot[-rents]]. Off by default: nothing changes when unset.
 #   REPLAY_SUMMARY_KEYS=K,K,... (rpa20, needs REPLAY_SUMMARY): the same key list syntax on the swap screen's open SUMMARY (SUMMARY_MODE_NORMAL: page / mon keys, A on a Moves page opens the select, UP / DOWN / B in it, A on CANCEL;
-#     an A on a move starts the move position switch, which is not driven and refused); the ID gets -sumN-k<first letters>.
+#     rpa23: an A on a move starts the move position switch: UP / DOWN move the second selector, A on another row swaps the two moves, A on the same row or B leaves it; 1..12 keys; the ID gets -sumk<first letters>).
 #   REPLAY_DRAFT_SUMMARY2=slot:rents (rsd2, needs REPLAY_DRAFT_SUMMARY): a second view in the same draft, after more rentals (rents 1..2, above the first view's; slot not a rented one: >= rents); -v2-slot-rents.
 #   REPLAY_DRAFT_SUMMARY2_KEYS=K,K,... (rpa20, needs REPLAY_DRAFT_SUMMARY2): the same key list syntax on the second view's open summary screen; the ID gets -k2<first letters>.
 #   REPLAY_DRAFT_SUMMARY_KEYS=K,K,... (rpa6, needs REPLAY_DRAFT_SUMMARY): 1..8 page / mon presses (LEFT|RIGHT = page, UP|DOWN = mon) on the first view's open summary screen, each at the first advance the ROM

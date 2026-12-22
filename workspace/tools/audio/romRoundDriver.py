@@ -131,7 +131,7 @@ def statics(names=None):
 SCREEN_STATIC_NAMES = ("CB2_InitSummaryScreen",)  # the summary screen frees (does not NULL) sMonSummaryScreen: it is open while the main callback is its init or its own MainCB2
 SUMMARY_VIEW_FRAMES = 150  # the summary stays open this long after it was first seen (well past its fade-in) before B closes it
 SUMMARY_KEYS_SETTLE_FRAMES = 20  # rpa6: after the last page / mon press has settled, the view stays open this long before B
-SUMMARY_CUR_MON, SUMMARY_PAGE, SUMMARY_FIRST_MOVE = 0x40BE, 0x40C0, 0x40C6  # struct PokemonSummaryScreenData (pokemon_summary_screen.c:128): curMonIndex, currPageIndex (checked at the view's first input: slot and page 0)
+SUMMARY_CUR_MON, SUMMARY_PAGE, SUMMARY_FIRST_MOVE, SUMMARY_SECOND_MOVE = 0x40BE, 0x40C0, 0x40C6, 0x40C7  # struct PokemonSummaryScreenData (pokemon_summary_screen.c:128): curMonIndex, currPageIndex (checked at the view's first input: slot and page 0)
 SUMMARY_KEY_NAMES = ("LEFT", "RIGHT", "UP", "DOWN")
 
 
@@ -144,7 +144,8 @@ def summary_statics():
     if len(near) != 1 or len(nm["sMonSummaryScreen"]) != 1:
         raise SystemExit(f"romRoundDriver: cannot resolve the summary screen's Task_HandleInput / sMonSummaryScreen: {near}, {nm.get('sMonSummaryScreen')}")
     msel = [a & ~1 for a in nm["Task_HandleInput_MoveSelect"] if abs((a & ~1) - anchor) < 0x4000]
-    return {"Task_HandleInput": near[0], "Task_HandleInput_MoveSelect": msel[0] if len(msel) == 1 else None, "sMonSummaryScreen": nm["sMonSummaryScreen"][0] & ~1}
+    swit = [a & ~1 for a in nm["Task_HandleInput_MovePositionSwitch"] if abs((a & ~1) - anchor) < 0x4000]
+    return {"Task_HandleInput": near[0], "Task_HandleInput_MoveSelect": msel[0] if len(msel) == 1 else None, "Task_HandleInput_MovePositionSwitch": swit[0] if len(swit) == 1 else None, "sMonSummaryScreen": nm["sMonSummaryScreen"][0] & ~1}
 PALETTE_FADE_ACTIVE, PALETTE_FADE_ACTIVE_BIT = 7, 0x80  # gPaletteFade `active`: bit 7 of the byte at +7 (measured: set while a fade runs; the bitfield word at +6 holds y, targetY, blendCnt, active)
 PARTY_MON_SIZE = 100
 TASK_CANT_HAVE_SAME_INPUT_STATE = 1  # Swap_TaskCantHaveSameMons state 1 waits for A / B (battle_factory_screen.c:4134-4142)
@@ -168,7 +169,14 @@ class SummaryKeyPump:
         if self.sum["Task_HandleInput"] in live:
             return "summary"
         task = self.sum["Task_HandleInput_MoveSelect"]
-        return "msel" if task is not None and task in live else None
+        if task is not None and task in live:
+            return "msel"
+        swit = self.sum["Task_HandleInput_MovePositionSwitch"]
+        return "swit" if swit is not None and swit in live else None
+
+    def party_moves(self):
+        """rpa23: the three own Pokemon's moves / PP / PP bonuses in gPlayerParty (None for a member caught half decrypted)."""
+        return [sep.read_party_moves(self.rom.o, self.rom.sym["gPlayerParty"] + i * PARTY_MON_SIZE) for i in range(3)]
 
     def facts(self):
         ptr = self.rom.u32(self.sum["sMonSummaryScreen"])
@@ -178,7 +186,7 @@ class SummaryKeyPump:
         self.pending["pressFrame"] = frames
 
     def settled_check(self, live, fade_changes):
-        if self.keys and self.ready(live, fade_changes) == "msel":
+        if self.keys and self.ready(live, fade_changes) in ("msel", "swit"):
             raise RoundError(f"{self.flag} left the move select open: end the keys with a B (or an A on CANCEL) that closes it")
 
     def step(self, live, frames, ev, fade_changes):
@@ -188,12 +196,15 @@ class SummaryKeyPump:
         if ready and self.last_ready is None:
             ev["inputFrame"], ev["rngAtInput"] = frames, rom.u32(rom.sym["gRngValue"])
             ev["pageAtOpen"], ev["monAtOpen"] = self.facts()[:2]
+            if self.normal:
+                ev["partyAtOpen"] = self.party_moves()
         if ready:
             self.last_ready = frames
         # rpa16: the A on a Moves page / the B in the select hand the screen to the other input task a few advances later (Task_HandleInput keeps running meanwhile and drops keys): the key is done, and the next one sent, only in the mode it switches to
         want_mode = None
         if self.pending is not None:
-            want_mode = {("A", "summary"): "msel", ("A", "msel"): "summary", ("B", "msel"): "summary"}.get((self.pending["key"], self.pending["modeAtPress"]))
+            # rpa23: in the swap SUMMARY an A on a move of the select starts the move position switch (Task_HandleInput_MovePositionSwitch); A / B in the switch return to the select
+            want_mode = {("A", "summary"): "msel", ("A", "msel"): self.pending.get("aOnMove", "summary"), ("B", "msel"): "summary", ("A", "swit"): "msel", ("B", "swit"): "msel"}.get((self.pending["key"], self.pending["modeAtPress"]))
         if ready and want_mode is not None and ready != want_mode:
             ready = None
         if self.pending is not None and ready:
@@ -201,6 +212,9 @@ class SummaryKeyPump:
             k["nextFrame"], k["rngAtNext"] = frames, rom.u32(rom.sym["gRngValue"])
             k["page"], k["mon"], k["move"] = self.facts()
             k["modeAfter"] = ready
+            k["move2"] = self.rom.u8(self.rom.u32(self.sum["sMonSummaryScreen"]) + SUMMARY_SECOND_MOVE)
+            if self.normal:
+                k["party"] = self.party_moves()
             k["draws"] = lcg_distance(k["rngAtPress"], k["rngAtNext"])
             self.key_log.append(k)
             self.pending, self.keys_end = None, frames
@@ -219,9 +233,11 @@ class SummaryKeyPump:
             # rpa16: A on a Moves page (2 / 3) opens the move select, B in it closes it; an A on Info or a B outside the select would close the screen and end the view
             if (name == "A" and ready == "summary" and page_now not in (2, 3)) or (name == "B" and ready == "summary"):
                 raise RoundError(f"{self.flag}: {name} on summary page {page_now} would close the screen (A is for a Moves page, B for the move select)")
-            if self.normal and name == "A" and ready == "msel" and move_now != 4:
-                raise RoundError(f"{self.flag}: A on a move of the swap summary's move select starts the move position switch (SUMMARY_MODE_NORMAL), which is not driven: A is for CANCEL, B closes the select")
+            if name in ("A", "B") and ready == "swit" and not self.normal:
+                raise RoundError(f"{self.flag}: the move position switch exists only in the swap summary")
             self.pending = {"key": name, "delay": int(delay or 0), "rngAtPress": rom.u32(rom.sym["gRngValue"]), "readyAtPress": frames - ev["aFrame"], "modeAtPress": ready}
+            if self.normal and name == "A" and ready == "msel" and move_now != 4:
+                self.pending["aOnMove"] = "swit"
             self.exact = True
             return [name], "dsum-key"
         if len(self.key_log) < len(self.keys):
@@ -273,6 +289,10 @@ class ScreenScript:
         s, r = self.summary, self.refuse
         if self.pump is not None:
             self.pump.exact = False
+        if s is not None and s["phase"] != "done" and "aFrame" in s["events"] and os.environ.get("RPA23B_FRAME_DIR"):
+            # rpa23b (opt-in): the raw RGB888 framebuffer the swap SUMMARY view shows before each advance, named by the advance counted from the A on SUMMARY (the A itself is advance 0)
+            d = Path(os.environ["RPA23B_FRAME_DIR"]); d.mkdir(parents=True, exist_ok=True)
+            (d / f"{frames - s['events']['aFrame']:04d}.rgb").write_bytes(rom.o.screen_rgb())
         if s is not None and s["phase"] != "done":
             ev = s["events"]
             init = rom.sx["CB2_InitSummaryScreen"]
@@ -322,6 +342,8 @@ class ScreenScript:
                     ev["menuInputFrame"] = frames
                     ev["menuCursorBack"] = rom.u8(ptr + SWAP_MENU_CURSOR)
                     ev["slotBack"] = rom.u8(ptr + SWAP_CURSOR)
+                    if self.pump is not None:
+                        ev["partyAtMenu"] = self.pump.party_moves()
                     s["phase"] = "done"
                     return None
                 return [], "summary-returning"
@@ -546,11 +568,11 @@ class DraftSummaryScript:
 
 
 def parse_draft_summary_keys(value):
-    """rpa6: `K[+N],K[+N],...` -> ["K", "K+N"...]: 1..8 of LEFT|RIGHT|UP|DOWN (any case), the page / mon presses of the first SUMMARY view, one at a time; +N (0..13): N idle advances after the first input-ready one (a press-phase sweep).
+    """rpa6: `K[+N],K[+N],...` -> ["K", "K+N"...]: 1..12 of LEFT|RIGHT|UP|DOWN (any case), the page / mon presses of the first SUMMARY view, one at a time; +N (0..13): N idle advances after the first input-ready one (a press-phase sweep).
     rpa16: also A (on a Moves page: the move select opens), B (in the move select: it closes), SELECT and START (Task_HandleInput does nothing with them); UP / DOWN in the move select move its cursor; the keys must leave the select closed."""
     keys = [x.strip().upper() for x in value.split(",")]
-    if not 1 <= len(keys) <= 8 or any(re.fullmatch(r"(LEFT|RIGHT|UP|DOWN|A|B|SELECT|START)(\+(\d|1[0-3]))?", k) is None for k in keys):
-        raise SystemExit(f"romRoundDriver: --draft-summary-keys LEFT|RIGHT|UP|DOWN|A|B|SELECT|START[+N][,...] (1..8 keys, N 0..13), got {value}")
+    if not 1 <= len(keys) <= 12 or any(re.fullmatch(r"(LEFT|RIGHT|UP|DOWN|A|B|SELECT|START)(\+(\d|1[0-3]))?", k) is None for k in keys):
+        raise SystemExit(f"romRoundDriver: --draft-summary-keys LEFT|RIGHT|UP|DOWN|A|B|SELECT|START[+N][,...] (1..12 keys, N 0..13), got {value}")
     return keys
 
 
@@ -1784,6 +1806,8 @@ def run_engine(args, setup_paths, out_path, known_k=(), variants=()):
         cmd.append(f"--goon={args['goon'][0]}:{args['goon'][1]}")
     if args["summary"] is not None:
         cmd.append(f"--summary={args['summary']}")
+    if args["summary"] is not None and args["summaryKeys"]:
+        cmd.append("--summary-keys=" + ",".join(args["summaryKeys"]))
     if args["refuse"] is not None:
         cmd.append(f"--refuse={args['refuse']}" + (":stage" if args["refuseStage"] else ""))
     if args["moveSwitch"]:

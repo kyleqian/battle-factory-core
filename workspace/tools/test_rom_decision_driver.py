@@ -734,8 +734,9 @@ class DraftSummaryKeysParseTest(unittest.TestCase):
     def test_the_move_select_keys_and_no_ops_are_accepted_with_a_delay(self):
         self.assertEqual(self.parse()("right,A,DOWN+3,B,select,START+13"), ["RIGHT", "A", "DOWN+3", "B", "SELECT", "START+13"])
 
-    def test_other_keys_a_delay_past_13_and_nine_keys_are_refused(self):
-        for bad in ("L", "R", "A+14", "SELECT+", ",".join(["A"] * 9)):
+    def test_other_keys_a_delay_past_13_and_thirteen_keys_are_refused(self):
+        self.assertEqual(len(self.parse()(",".join(["A"] * 12))), 12)
+        for bad in ("L", "R", "A+14", "SELECT+", ",".join(["A"] * 13)):
             with self.assertRaises(SystemExit):
                 self.parse()(bad)
 
@@ -744,7 +745,8 @@ class SummaryKeyPumpTest(unittest.TestCase):
     """rpa20: romRoundDriver.SummaryKeyPump (shared by the rental summary and the swap screen's), lifted from its source with a fake ROM: what the swap's SUMMARY_MODE_NORMAL select refuses or takes."""
 
     HANDLE, MSEL, SCREEN = 0x1000, 0x2000, 0x4000
-    CUR, PAGE, FIRST = 0x40BE, 0x40C0, 0x40C6
+    CUR, PAGE, FIRST, SECOND = 0x40BE, 0x40C0, 0x40C6, 0x40C7
+    SWIT = 0x3000
 
     def pump(self, keys, normal, page=2, move=0):
         import ast
@@ -753,28 +755,40 @@ class SummaryKeyPumpTest(unittest.TestCase):
         cls = next(n for n in ast.parse(src).body if isinstance(n, ast.ClassDef) and n.name == "SummaryKeyPump")
         mem = {self.SCREEN + self.PAGE: page, self.SCREEN + self.CUR: 0, self.SCREEN + self.FIRST: move, 0x5000: self.SCREEN, 0x6000: 0, 0x6007: 0}
 
+        class Sep:
+            read_party_moves = staticmethod(lambda oracle, base: None)
+
         class Rom:
-            sym = {"gPaletteFade": 0x6000, "gRngValue": 0x7000}
+            o = None
+            sym = {"gPaletteFade": 0x6000, "gRngValue": 0x7000, "gPlayerParty": 0x8000}
             u8 = staticmethod(lambda a: mem.get(a, 0))
             u32 = staticmethod(lambda a: mem.get(a, 0))
 
         class RoundError(Exception):
             pass
 
-        ns = {"summary_statics": lambda: {"Task_HandleInput": self.HANDLE, "Task_HandleInput_MoveSelect": self.MSEL, "sMonSummaryScreen": 0x5000},
-              "PALETTE_FADE_ACTIVE": 7, "PALETTE_FADE_ACTIVE_BIT": 0x80, "SUMMARY_PAGE": self.PAGE, "SUMMARY_CUR_MON": self.CUR, "SUMMARY_FIRST_MOVE": self.FIRST,
+        ns = {"summary_statics": lambda: {"Task_HandleInput": self.HANDLE, "Task_HandleInput_MoveSelect": self.MSEL, "Task_HandleInput_MovePositionSwitch": self.SWIT, "sMonSummaryScreen": 0x5000},
+              "PALETTE_FADE_ACTIVE": 7, "PALETTE_FADE_ACTIVE_BIT": 0x80, "SUMMARY_PAGE": self.PAGE, "SUMMARY_CUR_MON": self.CUR, "SUMMARY_FIRST_MOVE": self.FIRST, "SUMMARY_SECOND_MOVE": self.SECOND, "PARTY_MON_SIZE": 100, "sep": Sep,
               "RoundError": RoundError, "lcg_distance": lambda a, b: 0}
         exec(compile(ast.Module([cls], []), "romRoundDriver.py", "exec"), ns)
         return ns["SummaryKeyPump"](Rom, keys, "--summary-keys", normal=normal), RoundError
 
     FADES = [[1, 1], [2, 0], [3, 1], [4, 0]]
 
-    def test_a_on_a_move_of_the_swap_select_is_refused_but_not_on_the_rental_select(self):
-        swap, err = self.pump(["A"], True)
-        with self.assertRaises(err):
-            swap.step({self.MSEL: 1}, 10, {"aFrame": 0}, self.FADES)
+    def test_a_on_a_move_of_the_swap_select_starts_the_position_switch_and_the_rental_select_closes(self):
+        swap, _ = self.pump(["A"], True)
+        self.assertEqual(swap.step({self.MSEL: 1}, 10, {"aFrame": 0}, self.FADES), (["A"], "dsum-key"))
+        self.assertEqual(swap.pending["aOnMove"], "swit")
         rental, _ = self.pump(["A"], False)
         self.assertEqual(rental.step({self.MSEL: 1}, 10, {"aFrame": 0}, self.FADES), (["A"], "dsum-key"))
+        self.assertNotIn("aOnMove", rental.pending)
+
+    def test_the_position_switch_is_an_input_mode_of_its_own_and_is_never_left_open(self):
+        swap, err = self.pump(["DOWN", "B"], True)
+        self.assertEqual(swap.ready({self.SWIT: 1}, self.FADES), "swit")
+        with self.assertRaises(err):
+            swap.settled_check({self.SWIT: 1}, self.FADES)
+        self.assertEqual(swap.step({self.SWIT: 1}, 10, {"aFrame": 0}, self.FADES), (["DOWN"], "dsum-key"))
 
     def test_a_on_cancel_of_the_swap_select_is_taken(self):
         swap, _ = self.pump(["A"], True, move=4)
