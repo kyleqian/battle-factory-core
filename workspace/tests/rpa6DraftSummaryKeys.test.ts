@@ -7,14 +7,14 @@ import { measureEngineDraftSummary } from "../tools/integration/draftSummaryFram
 const first = parseDraftSummary("2:2:0");
 
 describe("rpa6 the draft-summary-keys option", () => {
-  it("is empty when absent and parses 1..8 keys, upper-cased, with an optional +0..13 phase delay", () => {
+  it("is empty when absent and parses 1..12 keys, upper-cased, with an optional +0..13 phase delay", () => {
     expect(parseDraftSummaryKeys(undefined, first)).toEqual([]);
     expect(parseDraftSummaryKeys("", first)).toEqual([]);
     expect(parseDraftSummaryKeys("right,Right,LEFT,down,UP", first)).toEqual(["RIGHT", "RIGHT", "LEFT", "DOWN", "UP"]);
     expect(parseDraftSummaryKeys("DOWN,UP+1,DOWN+13", first)).toEqual(["DOWN", "UP+1", "DOWN+13"]);
   });
-  it("refuses other keys, 0 or 9 keys, a delay past 13 and a missing --draft-summary", () => {
-    for (const bad of ["L", "RIGHT,R", "A+14", "LEFT+14", "UP+", "UP+-1", "RIGHT,RIGHT,RIGHT,RIGHT,RIGHT,RIGHT,RIGHT,RIGHT,RIGHT"]) expect(() => parseDraftSummaryKeys(bad, first)).toThrow(/draft-summary-keys/);
+  it("refuses other keys, 0 or 13 keys, a delay past 13 and a missing --draft-summary", () => {
+    for (const bad of ["L", "RIGHT,R", "A+14", "LEFT+14", "UP+", "UP+-1", "RIGHT,RIGHT,RIGHT,RIGHT,RIGHT,RIGHT,RIGHT,RIGHT,RIGHT,RIGHT,RIGHT,RIGHT,RIGHT"]) expect(() => parseDraftSummaryKeys(bad, first)).toThrow(/draft-summary-keys/);
     expect(() => parseDraftSummaryKeys("RIGHT", null)).toThrow(/draft-summary-keys/);
   });
   it("maps the engine's page names onto the ROM's currPageIndex", () => {

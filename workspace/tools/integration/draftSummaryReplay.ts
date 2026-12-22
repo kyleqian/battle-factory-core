@@ -29,14 +29,14 @@ export function parseDraftSummary2(value: string | undefined, first: DraftSummar
   return out;
 }
 
-/** `--draft-summary-keys=K[+N],K[+N],...` (rpa6, needs --draft-summary): 1..8 page (LEFT / RIGHT) and mon (UP / DOWN) presses on the first view's open summary screen, each optionally N (0..13) idle advances after the input is ready (a press-phase sweep); [] when absent.
+/** `--draft-summary-keys=K[+N],K[+N],...` (rpa6, needs --draft-summary): 1..12 page (LEFT / RIGHT) and mon (UP / DOWN) presses on the first view's open summary screen, each optionally N (0..13) idle advances after the input is ready (a press-phase sweep); [] when absent.
  * rpa16: also A (on a Moves page: the move select opens), B (in the select: it closes), SELECT and START (no-ops); UP / DOWN in the select move its cursor; the keys must leave the select closed (the ROM drive refuses an A on another page, a B outside the select and an open select at the end). */
 export function parseDraftSummaryKeys(value: string | undefined, first: DraftSummaryOption | null): string[] {
   if (value === undefined || value === "") return [];
   const keys = value.split(",").map((x) => x.trim().toUpperCase());
-  const bad = (why: string) => new Error(`the draft-summary-keys option wants 1..8 of LEFT|RIGHT|UP|DOWN|A|B|SELECT|START[+0..13] separated by commas, and --draft-summary (${why}), got "${value}"`);
+  const bad = (why: string) => new Error(`the draft-summary-keys option wants 1..12 of LEFT|RIGHT|UP|DOWN|A|B|SELECT|START[+0..13] separated by commas, and --draft-summary (${why}), got "${value}"`);
   if (first === null) throw bad("no first view");
-  if (keys.length < 1 || keys.length > 8 || keys.some((k) => !/^(LEFT|RIGHT|UP|DOWN|A|B|SELECT|START)(\+([0-9]|1[0-3]))?$/.test(k))) throw bad("keys");
+  if (keys.length < 1 || keys.length > 12 || keys.some((k) => !/^(LEFT|RIGHT|UP|DOWN|A|B|SELECT|START)(\+([0-9]|1[0-3]))?$/.test(k))) throw bad("keys");
   return keys;
 }
 /** The summary screen's currPageIndex (pokemon_summary_screen.c PSS_PAGE_*) of the engine's page names. */
