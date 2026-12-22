@@ -172,7 +172,7 @@ describe("rwr2 plumbing is opt-in", () => {
   it("adds an ID suffix and an argument only when the env is set", () => {
     expect(sh).toContain('[ -n "${REPLAY_SUMMARY:-}" ] && ID="$ID-sum$REPLAY_SUMMARY"');
     expect(sh).toContain('[ -n "${REPLAY_REFUSE:-}" ] && ID="$ID-ref${REPLAY_REFUSE/:/-}"');
-    expect(sh).toContain('${REPLAY_SUMMARY:+--summary "$REPLAY_SUMMARY"} ${REPLAY_REFUSE:+--refuse "$REPLAY_REFUSE"}');
+    expect(sh).toContain('${REPLAY_SUMMARY:+--summary "$REPLAY_SUMMARY"} ${REPLAY_SUMMARY_KEYS:+--summary-keys "$REPLAY_SUMMARY_KEYS"} ${REPLAY_REFUSE:+--refuse "$REPLAY_REFUSE"}');
   });
   it("the driver reads the options as absent by default and passes them to the engine only when given", () => {
     const py = readFileSync(new URL("../tools/audio/romRoundDriver.py", import.meta.url), "utf8");
