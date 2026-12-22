@@ -71,6 +71,7 @@ TEXT_STRAY_KEYS = ("SELECT", "LEFT", "B")
 TEXT_STRAY_SPACING = 2  # frames from one stray press to the next (one released frame between)
 PROBE_READ_FRAMES = 3  # frames after a sweep key the action menu's cursor is read (the game reads a key one frame after it is set; the cursor shows 2 frames after the press)
 TEXT_HOLD_STALL_FRAMES = 120  # a held A that moved nothing for this long is released for one frame (a message that waits for a new A edge), recorded as a stall
+ROM_ADDRESS_FLOOR = 0x08000000
 TEXT_MENU_PROMPT_WINDOW = 24  # rpa12c: the menu's own "What will X do?" edge comes <= 24 frames before the menu is ready (7 on seed 2179800); an earlier last start is a turn message (seed 2179990: 104 frames before, dropped wrongly before)
 TEXT_PAGE_SCREEN_LAG = 1  # rpa12b: a page is the frame its first glyph is on screen: the printer goes active in the main-loop pass, the glyph tiles reach VRAM in the next VBlank (DMA3), so one frame after the RAM edge
 PROBE_HOLD = bool(os.environ.get("ROM_REPLAY_PROBE_HOLD"))
@@ -639,7 +640,7 @@ class RomDriver:
             # rpa13: the turn knocked out the player's Pokemon: its forced switch menu is the turn's end, the planned switch decision plays it
             self.text_close_row_at(t, obs, self.frame - t["first"], after="party")
             rec["menuReady"] = None
-            rec["pages"], rec["stalls"], rec["end"] = t["pages"], t["stalls"], "party"
+            rec["pages"], rec["stalls"], rec["end"] = [p for p in t["pages"] if p not in t.get("romPages", ())], t["stalls"], "party"
             self.text = None
             return
         if menu_ready_obs is not None:
@@ -651,7 +652,10 @@ class RomDriver:
             rec["menuReady"] = None
         # the printer's last start, when it falls within TEXT_MENU_PROMPT_WINDOW of the menu being ready, is the next menu's own "What will X do?" (PlayerHandleChooseAction's BattlePutTextOnWindow): not a turn message, the engine has no page for it
         prompt_edge = menu_ready_obs is not None and bool(t["pages"]) and t["ready"][0] - t["pages"][-1] <= TEXT_MENU_PROMPT_WINDOW
-        rec["pages"], rec["stalls"], rec["end"] = (t["pages"][:-1] if prompt_edge else t["pages"]), t["stalls"], "return" if menu_ready_obs is not None else "outcome"
+        pages = t["pages"][:-1] if prompt_edge else t["pages"]
+        # txp4: BattleTurnPassed prints gText_EmptyString3 straight from ROM; a charge / locked turn has no menu after it, so it falls mid-text. The engine has no message for it
+        pages = [p for p in pages if p not in t.get("romPages", ())]
+        rec["pages"], rec["stalls"], rec["end"] = pages, t["stalls"], "return" if menu_ready_obs is not None else "outcome"
         self.text = None
 
     def text_step(self, obs, state):
@@ -704,6 +708,8 @@ class RomDriver:
         t["wasActive"], t["prev"] = bool(active), ptr
         if started:
             t["pages"].append(rel + TEXT_PAGE_SCREEN_LAG)
+            if edge and ptr >= ROM_ADDRESS_FLOOR:
+                t.setdefault("romPages", set()).add(rel + TEXT_PAGE_SCREEN_LAG)
             t["idle"] = -TEXT_PAGE_SCREEN_LAG
         else:
             t["idle"] += 1

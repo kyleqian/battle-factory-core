@@ -947,6 +947,22 @@ class MenuTextActionTest(unittest.TestCase):
         d.text_end({}, None)
         self.assertEqual((rec["pages"], rec["menuReady"], rec["end"]), ([14, 156], None, "outcome"))
 
+    def test_the_turn_pass_blank_print_from_rom_is_no_page(self):
+        # txp4: a charge / locked turn (Solar Beam seed 2180120 rel 598, Dive 2180117 rel 294) has no menu after BattleTurnPassed's gText_EmptyString3 print, whose pointer is a ROM address; the engine has no message for it
+        printer = [(0, 0)] * 5 + [(1, 0x02022000)] * 3 + [(0, 0x02022030)] * 4 + [(1, 0x085CC23E)] + [(0, 0x085CC23E)] * 2 + [(1, 0x02022000)] * 3
+        _, t = self.text_visit("text-hold-a", printer)
+        self.assertEqual(t["pages"], [6 + 1, 13 + 1, 16 + 1])  # the raw starts keep the blank print (the stall timer and the prompt-edge rule see it)
+        d = self.driver("text-hold-a")
+        rec = {}
+        d.text = {"mode": "text-hold-a", "rec": rec, "pages": [14, 280, 379, 577], "romPages": {280, 577}, "stalls": [], "ready": (700, {"actionCursor": 0})}
+        d.text_end({}, {"actionCursor": 0})
+        self.assertEqual(rec["pages"], [14, 379])
+        d = self.driver("text-hold-a")
+        rec = {}
+        d.text = {"mode": "text-hold-a", "rec": rec, "pages": [14, 280, 694], "romPages": {694}, "stalls": [], "ready": (700, {"actionCursor": 0})}
+        d.text_end({}, {"actionCursor": 0})
+        self.assertEqual(rec["pages"], [14, 280])  # the blank print right before the menu is dropped once, as the prompt edge
+
     def test_the_hold_a_stall_counts_from_the_screen_frame_of_the_page(self):
         printer = [(0, 0)] * 12 + [(1, 100)] + [(1, 101)] * 140
         out, t = self.text_visit("text-hold-a", printer)
