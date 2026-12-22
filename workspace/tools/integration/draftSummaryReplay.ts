@@ -102,9 +102,11 @@ function lagFrameClass(option: DraftSummaryOption, rows: Record<string, any>, sl
 
 /** rpa21: a ROM summary key is accepted when it took the screen out of its input state: more than one advance to the next input (a page slide, a mon change, the select opening), or the input task changed
  * (modeAtPress != modeAfter: the move select's close by B / A on CANCEL reads the next input after 1 advance since rpa19's probe fix, which the old "gap > 1" call took for a refusal). A move-select cursor move
- * (msel to msel) and a refused key (no state change, 1 advance) stay not accepted: the engine's `accepted` (the screen no longer takes input after the press) says the same. null: the key's next input was not seen. */
-export function romKeyAccepted(rk: { pressFrame: number; nextFrame?: number; modeAtPress?: string; modeAfter?: string }): boolean | null {
+ * (msel to msel) and a refused key (no state change, 1 advance) stay not accepted (rpa24: the ROM pump now reads a select key's own `accepted`, the cursor changing after its ReadKeys): the engine's `accepted` (the screen no longer takes input after the press) says the same. null: the key's next input was not seen. */
+export function romKeyAccepted(rk: { pressFrame: number; nextFrame?: number; modeAtPress?: string; modeAfter?: string; accepted?: boolean }): boolean | null {
   if (rk.nextFrame === undefined) return null;
+  // rpa24: a key that stays inside the select (UP / DOWN / ...) carries the pump's own reading: its ReadKeys ran and the cursor changed
+  if (typeof rk.accepted === "boolean") return rk.accepted;
   return rk.nextFrame - rk.pressFrame > 1 || (rk.modeAtPress !== undefined && rk.modeAfter !== undefined && rk.modeAtPress !== rk.modeAfter);
 }
 
