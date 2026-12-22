@@ -958,14 +958,13 @@ export function nextMessageIsActionHead(events: readonly BattleKernelSemanticEve
   }
   return false;
 }
-/** rcp5 (labs rcp2-tkp-on*): Triple Kick's `resultmessage; waitmessage` -> HITXTIMES print is 93 rows in Scene ON (ROM print 471 -> 564), the engine's 88. */
+/** rcp5 (labs rcp2-tkp-on*): Triple Kick's `resultmessage; waitmessage` -> HITXTIMES print is 93 rows in Scene ON (ROM print 471 -> 564), the engine's 88. txp4: Scene OFF too (same script, ROM seed 2180630 turn 0 text-hold-a: 372 -> 465 = 93, engine 373 -> 461 = 88; the pages after it then equal the ROM's). */
 const TRIPLE_KICK_RESULT_TO_HITS_PRINT_ROWS = 5;
 function tripleKickResultBeforeHitsPrint(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
   const event = events[index];
   const next = events[index + 1];
   return event?.payload.kind === "message" && event.provenance?.opcodeName === "B_SCR_OP_RESULTMESSAGE" && event.provenance.sourceLabel === "BattleScript_TripleKickPrintStrings"
-    && next?.payload.kind === "message" && next.payload.messageId === "STRINGID_HITXTIMES" && next.provenance?.sourceLabel === event.provenance.sourceLabel
-    && !multiHitLoopSceneOff(events, index);
+    && next?.payload.kind === "message" && next.payload.messageId === "STRINGID_HITXTIMES" && next.provenance?.sourceLabel === event.provenance.sourceLabel;
 }
 function multiHitResultBeforeHitsPrint(events: readonly BattleKernelSemanticEvent[], index: number): boolean {
   const event = events[index];
