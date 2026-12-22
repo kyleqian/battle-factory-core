@@ -42,9 +42,9 @@ describe("rpa20 the engine's swap SUMMARY plays page and move-select keys", () =
     expect(toCancel.keys![3]!.move).toBe(4);
     // the A on CANCEL closes the select: the ROM's input task is Task_HandleInput again, so the row carries no select cursor (the engine keeps the closing select alive for its slide-out)
     expect(toCancel.keys![4]!.move).toBeNull();
-    // rpa21: closing the select by A on CANCEL or by B is accepted (the input task changed), a cursor move inside it is not
+    // rpa21: closing the select by A on CANCEL or by B is accepted (the input task changed); rpa24: so is a cursor move inside it (the ROM pump reads the cursor change), even the step onto CANCEL that costs no ReadKeys pass
     expect(toCancel.keys![4]!.accepted).toBe(true);
-    expect(toCancel.keys![3]!.accepted).toBe(false);
+    expect(toCancel.keys![3]!).toMatchObject({ accepted: true, advances: 1 });
     expect(toCancel.keys![5]!.advances).toBeGreaterThan(20);
     expect(onMove.keys![4]!.advances).toBeLessThan(10);
   });

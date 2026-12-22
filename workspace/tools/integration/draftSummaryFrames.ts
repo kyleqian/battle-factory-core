@@ -54,7 +54,10 @@ export function playKey(cur: EngineState, key: RomSummaryKey): { next: EngineSta
   // rpa21: a key that closes the move select (B, A on CANCEL) changed the input task: accepted, as the ROM's modeAtPress != modeAfter reads it (the engine's closing select takes the probe B, so `takesInput` alone said refused for the A)
   // rpa23: the ROM's three input tasks (Task_HandleInput / _MoveSelect / _MovePositionSwitch): a key that changed which one runs is accepted
   const inputTask = (st: EngineState) => { const m = st.summaryScreen.moveSelect; return m === null || m.phase === "closing" ? "summary" : m.positionSwitch !== undefined ? "swit" : "msel"; };
-  const accepted = !takesInput(afterPress) || inputTask(before) !== inputTask(afterPress);
+  // rpa24: a key that moved the select's cursor (or the switch's second cursor) took effect, even when its details redraw costs no ReadKeys pass (the step onto CANCEL): the ROM pump reads that by the cursor change
+  const selectCursor = (st: EngineState) => { const m = st.summaryScreen.moveSelect; return m === null || m.phase === "closing" ? null : [m.selectedMoveIndex, m.positionSwitch?.secondMoveIndex ?? null]; };
+  const cursorMoved = selectCursor(before) !== null && JSON.stringify(selectCursor(before)) !== JSON.stringify(selectCursor(afterPress));
+  const accepted = !takesInput(afterPress) || inputTask(before) !== inputTask(afterPress) || cursorMoved;
   const run = (shift: number) => {
     let st = afterPress;
     let seen = st.summaryScreen.monTransition !== null;
