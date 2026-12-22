@@ -478,7 +478,8 @@ describe("random round soak driver (green milestone pin)", () => {
       // rpa3d (a battle starts from the live RNG at its inBattle frame, docs/rpa3d-live-rng.md): every battle's rolls moved, a new trajectory: 46_464 / turn 8 / 3_249 render calls -> 40_411 / turn 5 / 2_829; still seven wins, roundComplete, deterministic.
       // pty1 (docs/pty1-party-menu-input.md; the party menu's first press at A + 67 and the later forced-menu / SUMMARY inputs): frames + render calls, 40_411 -> 40_419, renderCalls 2_829 -> 2_828;
       // same battle 7, turn 5, seven wins, end state, diagnostics (both runs identical). A trajectory pin, not a ROM frame.
-      frames: 40_419,
+      // rpa22 (the end-turn tick after a "fainted!" box leads 9 / 12 rows, docs/parity-mac/round-replay.md rpa22; the strong-route policy reads presentation state: a trajectory pin, not a ROM frame): frames 40_419 -> 37_865, renderCalls 2_828 -> 2_634; same seven wins, end state, diagnostics.
+      frames: 37_865,
       battle: 7,
       turn: 5,
       diagnostics: {
@@ -490,7 +491,7 @@ describe("random round soak driver (green milestone pin)", () => {
         terminalOutcome: "roundWon",
         terminalRecordMenuInputReadyReached: true,
         terminalRecordChoice: "no",
-        renderCalls: 2_828,
+        renderCalls: 2_634,
       },
     });
     expect(second).toEqual(first);
