@@ -9,6 +9,7 @@ import { labBackedStage } from "../tools/compare/appTrace.ts";
 import { advanceBattleCommandPresentation, type BattleCommandPresentationState } from "../src/engine/battleCommandPresentation.ts";
 import { actionMenuFoeAiPassInputBlockFrames, foeAiDamagingMoveCount, lockedHandoffFoeAiChoiceDelta } from "../src/engine/battleResolutionPresentation.ts";
 import type { GbaButton } from "../src/input.ts";
+import { AI_PASS_DRAWS_CLASS, aiPassDrawsOnlyRows, battleActionCompare, type ActionPress } from "../tools/integration/actionReplay.ts";
 
 const foe = (moves: number[], status2 = 0, pp = moves.map(() => 10)) => ({ moves, pp, status2 });
 const PSYCHIC = 94, GROWL = 45, MIRROR_COAT = 243, FOCUS_PUNCH = 264;
@@ -100,4 +101,20 @@ describe("aic3: the foe AI pass blocks the next action menu's input", () => {
     expect(after.trace).toEqual(before.trace);
     expect(after.history).toEqual(before.history);
   }, 120000);
+
+  // ROM round 2179811 (challengeNum 2) turn 1 menu-wander, Scene OFF (.integration/evidence/aic3/rom/after): both sides lose the RIGHT at frame 0 to the block; only the ROM's AI draws differ.
+  const press = (key: string, frame: number, cursorBefore: number, after: number, draws = 0): ActionPress =>
+    ({ stage: "menu", key, frame, cursorBefore, toNextInput: 2, draws, after: `action:${after}` }) as ActionPress;
+  const tail = [press("DOWN", 2, 0, 2), press("LEFT", 4, 2, 2), press("UP", 6, 2, 0)];
+  it("compare class rom-ai-pass-draws-window: both sides lose the key, only the ROM AI's in-window draws differ", () => {
+    const rom = [press("RIGHT", 0, 0, 0, 7), ...tail], engine = [press("RIGHT", 0, 0, 0, 0), ...tail];
+    expect(aiPassDrawsOnlyRows(1, 2, rom, engine)).toBe(true);
+    expect(aiPassDrawsOnlyRows(0, 2, rom, engine)).toBe(false); // the first menu
+    expect(aiPassDrawsOnlyRows(1, 1, rom, engine)).toBe(false); // no AI script
+    expect(aiPassDrawsOnlyRows(1, 2, rom, rom)).toBe(false); // nothing differs: a plain match
+    expect(aiPassDrawsOnlyRows(1, 2, rom, [press("RIGHT", 0, 0, 1, 0), ...tail])).toBe(false); // the engine took the key: another row differs
+    const entry = { battle: 0, turn: 1, action: "menu-wander" } as never;
+    const out = battleActionCompare([entry], [{ turn: 1, action: "menu-wander", end: "return", presses: rom }] as never, [{ turn: 1, action: "menu-wander", end: "return", presses: engine }] as never, null, 2).actions[0] as Record<string, unknown>;
+    expect([out.match, out.matchExceptKnown, out.knownDifference]).toEqual([false, true, AI_PASS_DRAWS_CLASS]);
+  });
 });
