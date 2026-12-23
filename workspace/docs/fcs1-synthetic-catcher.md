@@ -586,3 +586,33 @@ PAPERCUT: in `timeline.json` the `buttons` list holds both press and release ent
 - `.integration/evidence/fcs18/` (gitignored): `game/` (export of f7a0c28208), `commit.txt`, `make.sh`, `list.txt`, `traces/` (6 traces, `.make.log`, `.lines.txt`, `.visits.json`), `run/` (29801-29804; the shell timeout cut the batch short of `summary.md`), `run2/` (29805-29806, `summary.md`, `verdicts.txt`), `run.log`, `run2.log`.
 - Tested code: master f7a0c28208e5d65047e271684a31deb6602440e3 (engine and catcher).
 - Step time: about 04:22-04:45 UTC, inside the 35-minute cap.
+
+## fct3: the summary anchor gap (fcs18 F1 / F2) closed
+
+Tools only; no src/ change. **Cause** (found by replaying the two stopped traces on the fcs18 export): a summary opens with a 4-frame input lock (`inputLockTicks` 4..1), and `engineMenus.mjs` counted a summary as a menu only once it takes input. The two traces close the visit with a B on the first free frame (ws-29803-off draft SUMMARY: open 113, B at 114 and 117, closed at 117; ws-29804-on-s14 battle party SUMMARY: open 33773, LEFT at 33774, B at 33777), so no sampled frame was "ready", the engine's menu list had no `summary` entry, and the ROM driver had no anchor to wait on or steer out of.
+
+**Change** (`tools/frame-catcher/engineMenus.mjs`, `engineRun.mjs`): `menuOf(st, {openOnly})` can ignore the input lock, and the new `MenuSampler` (the menu list loop of `engineRun.mjs`, moved into the module) records a `summary` entry at the open frame when a visit closes without ever having had a sampled `summary` menu (`info:3:-` at 113, `info:0:-` at 33773). A visit that takes input keeps its list; nothing else in the engine timeline changes, and the ROM driver and `plan.py` needed no change (a short 4-frame summary anchor is waited on like any other, with the fct2 input-task wait). Test: `tests/frameCatcherFct3.test.ts` (draft shape, battle party shape, swap screen shape, a visit that takes input stays as it was, a trace ending inside a visit); all 5 fail without the change. Old default traces: ws-29801-off-s14 on the fcs18 engine (f7a0c28208) with the new catcher has engine and ROM timelines (menus, sounds, buttons, surfaces, digest, ROM menus) byte-identical to fcs18's. A trace that has an unanchored summary visit does gain its entry, by design.
+
+**Engine under test: master fb56b4abf4 (export `.integration/evidence/fct3/game`), plus f7a0c28208 (fcs18's, for the exact F1 / F2 shapes).** `run.sh` JOBS<=2, `nice -n 10`, KEEP=0, mgba venv; separate invocations of at most 2 traces, no shell timeout (nohup, exit files).
+
+| trace | engine | verdict | menus compared | ROM stop | sound diffs | picture diffs | position switches (swap / redraw) |
+|---|---|---|---|---|---|---|---|
+| ws-29803-off | HEAD fb56b4abf4 | identical | 53/53 (was 0/53) | engine-trace-end (ROM 30732 frames) | 3 | 104 | 6 (3 / 3 on HEAD), all compared |
+| ws-29804-on-s14 | HEAD fb56b4abf4 | identical | 50/50 (was 60/67 and stuck) | engine-trace-end (ROM 41428) | 3 | 142 | see below |
+| ws-29804-on-s14 | f7a0c28208 (fcs18's game) | identical | 67/67 (was 60/67 and stuck) | engine-trace-end (ROM 41883) | 3 | 178 | 6 (6 / 0), all compared |
+| ws-29801-off-s14 | f7a0c28208 | identical | 35/35 | engine-trace-end | 0 | 95 | unchanged from fcs18, timelines byte-identical |
+| ws-29801-off-s14 | HEAD fb56b4abf4 | partial: identical at 22 of 37 | 22/37 | stuck-at-unplanned-menu, ROM frame 13098 | 8 | 103 | the same with the OLD catcher |
+
+- **The two stopped traces now reach engine-trace-end.** ws-29803: the 6 swap SUMMARY position switches that went uncompared are all compared (53/53 identical, 6 switches before compared menus); 29804 on the fcs18 game: the F2 visit is anchored (`summary info:0:-` at 33773, ROM `summary` 35075, followed), the 2 switches left over (engine frames 38600 / 38770) and the whole rest of the game are compared, 67/67 identical. **No gameplay difference in any newly compared stretch.**
+- **The trace is a button recording, so on HEAD it is a different game than on f7a0c28208.** ws-29804 on HEAD plays the same buttons through the 16 engine commits since f7a0c28208 (not bisected; rpa25 / rpa26 change the move switch's key reads): `visits.mjs` counts 443 position switches (5 swaps, 22 redraws without a swap; 28 swap SUMMARY opens) instead of 6, so the HEAD run is a valid 50/50 compare but not the F2 shape; the F2 proof is the f7 run. ws-29803 on HEAD still has the draft SUMMARY shape.
+- **ws-29801 on HEAD stops with `stuck-at-unplanned-menu` at ROM frame 13098 (`battle.action 2` while the driver still waits for the engine's `battle.party` of frame 12548), and this is not the fix:** run with the old catcher (`run4-oldcatcher-head`) the engine and ROM timelines and the verdict are identical (22 of 37, 27 content / 61 timing stretches, 8 sound diffs). Cause: the trace was recorded on f7a0c28208 and its frame-offset presses no longer line up with HEAD's engine; re-make a trace on HEAD before using it as a HEAD baseline (the next step's batch should, with `makeTrace.mjs` on the build under test).
+- Not done: L / D-pad-hold mutations, the larger `--summary-visits` batch (next step).
+
+PAPERCUT: a trace made on one engine build is only a valid game on that build (it records buttons, not decisions): replaying fcs18's traces on a later HEAD changed ws-29801 (clean 35/35 on f7a0c28208) to a driver stop and ws-29804 into 443 position switches; `run.sh` could print the commit the trace was made on next to the game under test.
+
+PAPERCUT: `run.sh` run from a `git archive` copy of the workspace outside the pokebench tree (e.g. /tmp) cannot find `vendor/mgba-venv` / the ROM (the ROM stage fails silently into `rom.log`, verdict FAILED, "no findings.json"); run an older catcher from a directory under the repo.
+
+## Evidence (fct3)
+
+- `.integration/evidence/fct3/` (gitignored): `game/` (export of fb56b4abf4), `traces/` (copies of fcs18's three), `run/` (29803, 29804 on HEAD), `run2/` (29801 on HEAD), `run3-f7/` (29804 on f7a0c28208, game at /tmp/g_f7), `run4-oldcatcher-head/` (29801, old catcher on HEAD), `run5-newcatcher-f7/` (29801, new catcher on f7a0c28208), `*.log`, `*.exit`, `go*.sh`.
+- Tested code: catcher commit a17fe5517a (fct3) on worker/side-20261223-133424 over master fb56b4abf4.

@@ -217,6 +217,7 @@ through the same tiles at different moments (the first look at Kyle's Tuber pick
   `tools/audio/romRoundDriver.py`, the read the round replay's `SummaryKeyPump` uses; the position switch is a summary menu too, so it no longer ends the anchor), the engine's
   sig carries `:sw` while its position switch is up, and a press waits for the input task its engine sig stands for (`plan.summary_mode_of`; at most `SUMMARY_MODE_WAIT` frames, then
   it is made anyway and `summary-mode-timeout` is logged). The cursor inside the select is still not steered (`steer_button`); a press there is replayed once.
+- A summary visit that never takes input (fct3): the summary takes no input for its first 4 frames (`inputLockTicks`), so a draft or battle party SUMMARY closed by the press on the first free frame (no page or mon change) was never a sampled `summary` menu and left the ROM driver no anchor (fcs18 F1 / F2). `MenuSampler` (`engineMenus.mjs`, used by `engineRun.mjs`) adds a `summary` entry at the open frame when such a visit closes; a visit with a sampled `summary` menu keeps its list as before.
 - Pan changes of a running sound (`pan` events) are not compared; cry pitch / length details are not checked.
 - The draft's YES/NO: the ROM's `Select_Task_HandleYesNo` is live about 43 frames before the cursor is set to YES
   (`battle_factory_screen.c:1850`), so the driver reads NO, steers, and the comparator then drops the ROM's A click as a steer press
