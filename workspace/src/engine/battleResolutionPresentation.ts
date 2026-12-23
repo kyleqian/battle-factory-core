@@ -12974,6 +12974,33 @@ export function lockedHandoffFoeAiChoiceDelta(
   }
   return Math.max(0, AI_CHOICE_LOCKED_TURN_ROWS_PER_DAMAGING_MOVE * damaging - AI_CHOICE_LOCKED_TURN_ROWS_OFFSET);
 }
+/**
+ * chg6f (docs/parity-mac/round-replay.md "chg6e" / "chg6f"): an ordinary turn end (the next action menu follows) whose segment ends on a move's print, its `moveend`
+ * sprite rows and `turn-end`. After the print's `waitmessage` the ROM still runs the script's tail one instruction a frame before `moveend` (`RunBattleScriptCommands`,
+ * battle_main.c:5266): 3 rows after a hit's result / effect print (`seteffectwithchance` or `return`, `tryfaintmon`, `setbyte sMOVEEND_STATE`), 2 after a status move's
+ * (`goto BattleScript_MoveEnd`, `setbyte`), 5 after a critical-hit print. The engine starts its moveend rows at the print's wait end; after an hp bar the ROM runs 8 and the
+ * hp command holds 7, so the menu handoff, fitted on that shape, carries 1: the term is rows - 1 (chg6e menu.txt, 1,058 turn ends: menu step about 5 - X).
+ * rows = the first `moveend` event's `instructionExecution` - the print's - 1 - 64: the kernel counts the print's `waitmessage B_WAIT_TIME_LONG` once per frame of its hold.
+ * A segment ending in a send-in or an end-turn script has other commands after the sprite rows and takes 0.
+ */
+const TURN_END_FIT_MOVEEND_ROWS = 1;
+const PRINT_WAITMESSAGE_LONG_EXECUTIONS = 64;
+export function turnEndAfterPrintMoveEndRows(previous: BattleResolutionSegment | undefined): number {
+  const commands = previous?.commands ?? [];
+  let index = commands.length - 1;
+  if (index < 0 || commands[index]!.type !== "turn-end") return 0;
+  while (index >= 0 && commands[index]!.type === "turn-end") index -= 1;
+  const firstSprite = index;
+  while (index >= 0 && commands[index]!.type === "sprite-visibility") index -= 1;
+  const printed = commands[index];
+  if (index === firstSprite || printed?.type !== "message" || printed.promptGate === true) return 0;
+  const sprite = commands[index + 1]!;
+  const print = previous!.events.find((event) => event.sequence === printed.eventSequence)?.provenance;
+  const moveEnd = previous!.events.find((event) => sprite.type === "sprite-visibility" && event.sequence === sprite.eventSequence)?.provenance;
+  if (print === undefined || moveEnd === undefined || moveEnd.opcodeName !== "B_SCR_OP_MOVEEND") return 0;
+  const rows = moveEnd.instructionExecution - print.instructionExecution - 1 - PRINT_WAITMESSAGE_LONG_EXECUTIONS;
+  return rows >= 1 && rows <= 8 ? rows - TURN_END_FIT_MOVEEND_ROWS : 0;
+}
 function endsInWeatherDamage(previous: BattleResolutionSegment | undefined): boolean {
   let lastLabel: string | undefined;
   for (const event of previous?.events ?? []) lastLabel = event.provenance?.sourceLabel ?? lastLabel;

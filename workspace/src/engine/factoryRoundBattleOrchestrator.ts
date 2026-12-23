@@ -110,6 +110,7 @@ import {
   lockedHandoffAfterTurnEndScriptDelta,
   lockedHandoffDigStrikeAfterTailDelta,
   lockedHandoffFoeAiChoiceDelta,
+  turnEndAfterPrintMoveEndRows,
   lockedHandoffAfterWishButFullHpDelta,
   endsInItemHealAfterMissNoAnimation,
   battleResolutionOpensWithFocusPunchPrePass,
@@ -3648,9 +3649,10 @@ function advanceFactoryRoundBattleResolutionCore(
         resolution.pendingBattle.rules.rulesContext.battlers[1],
         factoryAiScriptMask(state),
       )
-    : resolution.sourceDecision.kind === "switch"
+    : (resolution.sourceDecision.kind === "switch"
       ? BATTLE_RESOLUTION_NEXT_COMMAND_HANDOFF_FRAMES - 1
-      : BATTLE_RESOLUTION_NEXT_COMMAND_HANDOFF_FRAMES;
+      : BATTLE_RESOLUTION_NEXT_COMMAND_HANDOFF_FRAMES)
+      + turnEndAfterPrintMoveEndRows(resolution.segments.at(-1));
   const prePassWindow = lockedContinuation && endsInItemHealAfterMissNoAnimation(resolution.segments.at(-1))
     && advanced.lifecycle.phaseElapsed >= handoffFrames - LOCKED_CONTINUATION_AFTER_MISSED_ITEM_HEAL_PRE_PASS_TRIM_ROWS;
   if (advanced.lifecycle.phaseElapsed < handoffFrames && !prePassWindow) {
