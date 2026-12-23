@@ -158,8 +158,9 @@ describe("live prep10 move adapters", () => {
       expect(body.adapterActive.every(Boolean)).toBe(true);
     }
     const requests = on.commands.filter(row => row.type === "move-animation")
-      .map(row => (row.command as { animation: BattleMoveAnimationRequest }).animation)
-      .filter(a => a.moveId === r.id && a.attacker === 0);
+      .map(row => (row.command as { animation?: BattleMoveAnimationRequest }).animation)
+      // txp5b: a draw-nothing timing pause (the foe-first locked print's lead after Razor Wind's charge print) carries no request.
+      .filter((a): a is BattleMoveAnimationRequest => a !== undefined && a.moveId === r.id && a.attacker === 0);
     // The request carries gBattleMovePower: never the static table power 1 for Magnitude / Reversal.
     if (r.power !== undefined) expect(requests[0]!.power).toBe(r.power);
     if (r.id === 350) expect(requests.map(q => [q.turn, q.multihit])).toEqual([[0, 3], [1, 2], [2, 1]]);
