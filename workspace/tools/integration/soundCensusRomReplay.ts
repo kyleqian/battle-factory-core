@@ -1354,7 +1354,7 @@ async function roundMode() {
       const lobbyOutcome: any = attempt.error !== null ? null : attempt.state.roundOutcome ?? applyFactoryBrainRoundOutcome({ outcome: "loss", factoryWinStreak: carry.factoryWinStreak, factorySymbolsCount: carry.factorySymbolsCount });
       // --goon=N:retire: the player takes RETIRE at the GO ON menu after battle N; the engine's round has no menu, so the round ends there as a loss's end (WarpToLobbyLost -> LostChallenge)
       const retired = goonItem === "retire" && goonAt === n && attempt.error === null && phase === "presentingBattleWin";
-      const swapAfter = attempt.error === null && phase === "presentingBattleWin" && !retired ? (() => {
+      let swapAfter = attempt.error === null && phase === "presentingBattleWin" && !retired ? (() => {
         const { player, opponent } = swapMonsOf(attempt.state); const choice = swapper.choose(player, opponent, n);
         // --swap-override=N:player|enemy (ROM_REPLAY_SWAP_OVERRIDE): after battle N (0-based, counted over the whole run) cancel the swap instead
         // (YES, then back out at that list; the own Pokemon is party slot 0). The policy's own choice is still drawn, so later battles are unchanged.
@@ -1370,6 +1370,14 @@ async function roundMode() {
           if (out?.summary?.applies) out.summary.rentalRecords = attempt.state.round.rules.playerRentalRecords ?? undefined;
           return out;
         })();
+      // rpa27 (--summary-keys with --summary): the keys the swap screen's SUMMARY took, played on the engine's swap screen, then SWAP: a move switch there reorders the party the next battle is
+      // built from, and a mon change there moves the swap screen's cursor, so the swap replaces the LAST VIEWED slot (battle_factory_screen.c:3353, :3992), not the policy's.
+      let kept: { records: unknown; kernelParty: unknown } | null = null;
+      if (n === summaryAt && summaryKeys.length > 0 && swapAfter?.type === "accept" && attempt.error === null && phase === "presentingBattleWin" && screens?.summary?.applies) {
+        const pumped = (await import("./swapScreenFrames.ts")).pumpEngineSwapSummary(summaryKeys, screens.summary.slot, attempt.state.round.rules.playerRentalRecords);
+        kept = pumped;
+        if (pumped.replacedSlot !== swapAfter.playerPartyIndex) swapAfter = { ...swapAfter, playerPartyIndex: pumped.replacedSlot, policyPartyIndex: swapAfter.playerPartyIndex };
+      }
       battles.push(result(attempt, {
         battleIndex: n, romRngAtActionMenu: target, romRandomTurnNumber: turnNumber, romOpponentReply: setup.opponentReply ?? null,
         engineDrawsBeforeActionMenu: chosen.k, romOpponentDrawsBeforeActionMenu: chosen.j,
@@ -1388,11 +1396,7 @@ async function roundMode() {
       }));
       if (retired) retiredOutcome = lobbyOutcome;
       terminal = attempt.state;
-      // rpa23 (--summary-keys with --summary): the keys the swap screen's SUMMARY took (a move switch there reorders the party the next battle is built from), played on the engine
-      if (n === summaryAt && summaryKeys.length > 0 && swapAfter?.type === "accept" && attempt.error === null && phase === "presentingBattleWin" && screens?.summary?.applies) {
-        const kept = (await import("./swapScreenFrames.ts")).pumpEngineSwapSummary(summaryKeys, screens.summary.slot, terminal.round.rules.playerRentalRecords);
-        terminal = { ...terminal, round: { ...terminal.round, rules: { ...terminal.round.rules, playerRentalRecords: kept.records, playerKernelParty: kept.kernelParty } } };
-      }
+      if (kept !== null) terminal = { ...terminal, round: { ...terminal.round, rules: { ...terminal.round.rules, playerRentalRecords: kept.records, playerKernelParty: kept.kernelParty } } };
       if (n === 0) carry = Object.freeze({ ...carry, playerTrainerId: attempt.state.config.playerTrainerId });
       if (attempt.error !== null) break;
     } catch (e) { roundError = `battle ${n}: ${String(e)}`; break; }
@@ -1580,6 +1584,9 @@ async function roundCompareMode(outPath: string | undefined = arg("out"), engine
     const screensMatchExceptKnown = screensMatchWith((draftSummaryRow === null || draftSummaryRow.matchExceptKnown === true) && (draftSummary2Row === null || draftSummary2Row.matchExceptKnown === true), draftHoldRow === null || draftHoldRow.matchExceptKnown === true, draftMenuRow === null || draftMenuRow.matchExceptKnown === true, screens === null || screens.match || screens.matchExceptKnown === true, battleActionRow === null || battleActionRow.matchExceptKnown === true);
     return {
       battleIndex: n, engineError: b.error, roundPhase: b.roundPhase, swapAfter: b.swapAfter, romSwap: drive.battles?.[n]?.between?.swap ?? null,
+      // rpa27: which own slot the swap replaced after a SUMMARY view (the policy's pick, or the last viewed mon when the keys changed it); informational: a wrong slot shows in startDiffs of the next battle
+      ...(b.swapAfter?.type === "accept" && b.screens?.summary?.applies === true && drive.battles?.[n]?.between?.swap?.rom?.playerMonId !== undefined
+        ? { swapSlot: { policy: b.swapAfter.policyPartyIndex ?? b.swapAfter.playerPartyIndex, engine: b.swapAfter.playerPartyIndex, rom: drive.battles[n].between.swap.rom.playerMonId, match: b.swapAfter.playerPartyIndex === drive.battles[n].between.swap.rom.playerMonId } } : {}),
       startDiffs: b.start?.diffs ?? null, selection: b.between?.selection ?? null,
       turns: cmp === null ? null : { matched: cmp.matched, engineStates: cmp.engineRows - 1, divergence: cmp.divergence, wideDiffPoints: (cmp.wide as any)?.diffPoints ?? null, wideFirst: (cmp.wide as any)?.first ?? null, wideFinal: (cmp.wide as any)?.final ?? null },
       alignment: b.alignment === undefined ? null : { k: b.engineDrawsBeforeActionMenu, path: b.alignment.path ?? null, strict: b.alignment.simulatedRngStrict ?? null, candidateKs: (b.alignment.candidates ?? []).map((c: any) => c.k), looseVerifiedKs: (b.alignment.candidates ?? []).filter((c: any) => c.verified).map((c: any) => c.k) },

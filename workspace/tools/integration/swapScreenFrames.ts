@@ -82,7 +82,7 @@ function seatedPicker(withKeys?: { slot: number; rentalRecords?: unknown }): Eng
 
 /** rpa23: the round's own rentals after `keys` (`K` or `K+N`: N idle advances after the first input-ready one) pressed on the open swap SUMMARY of `slot`, each when the engine takes input. The
  * engine's side of the round compare: a move switch in the summary changes the party the next battle is built from (moveOrder in the records, moves / PP in the kernel party). */
-export function pumpEngineSwapSummary(keys: readonly string[], slot: number, rentalRecords: unknown): { records: unknown; kernelParty: unknown } {
+export function pumpEngineSwapSummary(keys: readonly string[], slot: number, rentalRecords: unknown): { records: unknown; kernelParty: unknown; slotBack: number; replacedSlot: number } {
   const picker = seatedPicker({ slot, rentalRecords });
   const options = waitFor(press(picker, "A"), (s) => ready(s) && ctl(s).phase === "playerOptions" && ctl(s).playerOptionCursor === 0, "the option popup");
   let cur = press(options, "A");
@@ -98,7 +98,15 @@ export function pumpEngineSwapSummary(keys: readonly string[], slot: number, ren
     n += played.row.advances ?? 0;
   }
   const rules = cur.factoryRoundBattleOrchestrator!.round.rules;
-  return { records: rules.playerRentalRecords, kernelParty: rules.playerKernelParty };
+  // rpa27: leave the summary (B until the option popup takes input), then SWAP: the slot the swap replaces is the swap screen's own playerMonId (cursorPos after the summary,
+  // battle_factory_screen.c:3353 / :3992), which follows the last viewed mon, not the policy's slot.
+  let menu = cur;
+  for (let i = 0; i < 1500 && !(ready(menu) && ctl(menu).phase === "playerOptions"); i += 1) menu = press(menu, menu.summaryScreen.isOpen && menu.summaryScreen.transition == null && takesInput(menu, "A") ? "B" : undefined);
+  if (!(ready(menu) && ctl(menu).phase === "playerOptions")) throw new Error(`the engine's swap SUMMARY did not return to the option popup ${sig(menu)} ready=${ready(menu)} takes=${takesInput(menu, "A")}`);
+  const slotBack = ctl(menu).cursor;
+  const swapRow = waitFor(press(menu, "DOWN"), (s) => ready(s) && ctl(s).phase === "playerOptions" && ctl(s).playerOptionCursor === 1, "SWAP in the popup");
+  const enemy = waitFor(press(swapRow, "A"), (s) => ready(s) && ctl(s).phase === "enemyPicker", "the beaten trainer's list");
+  return { records: rules.playerRentalRecords, kernelParty: rules.playerKernelParty, slotBack, replacedSlot: ctl(enemy).playerMonId! };
 }
 
 /** rpa23b: the engine's swap SUMMARY rendered after every advance 1..`frames` (advance 0 = the A on SUMMARY) with the ROM's presses (`at` = pressFrame - aFrame) sent at their own advances; `onFrame(t, rgba)`. */
