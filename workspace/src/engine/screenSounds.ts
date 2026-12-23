@@ -249,6 +249,11 @@ export function startBattleBgm(previousBgm: number, battleBgm: number): void {
   emitSound({ kind: "bgm", id: battleBgm, pan: null });
 }
 
+/** The cry id (species-stats id) of a summary mon's SPECIES_* name; undefined for an unknown name. */
+export function summaryCrySpecies(name: string): number | undefined {
+  return SPECIES_ID.get(name);
+}
+
 function playCry(bgm: number, mon: SummarySoundMon): void {
   const species = SPECIES_ID.get(mon.species);
   if (species === undefined) return;
