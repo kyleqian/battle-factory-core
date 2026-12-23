@@ -12691,6 +12691,8 @@ export type AppendBattleResolutionActionContinuationInput = Readonly<{
   transition: BattleDecisionTransitionResult<FactoryFullTurnDecisionRules>;
   /** The completed prior segment's frozen display field. */
   fieldBoundary: BattleResolutionDisplayedField;
+  /** The foe's `aiFlags` this battle (`GetAiScriptsInBattleFactory`); chg6c: the foe AI pass's switch-check ladder is the lag only at mask 0. */
+  aiScriptMask?: number;
 }>;
 
 export type BattleResolutionLockedActionIdentity = Readonly<{
@@ -13055,8 +13057,10 @@ export const CHARGE_PRINT_FOE_FIRST_AI_PASS_ROWS = 1;
  * chg6b (ROM per-frame `gCurrentMove` / `gRngValue`, 33 such locked turns at challenge 0 / 1 in the score9 corpora + chg6's rounds): A is not the AI script (mask 0 there: no `AI_CalcDmg`; rls1 /
  * `lockedHandoffFoeAiChoiceDelta` owns the script's rows) but `AI_TrySwitchOrUseItem`'s `ShouldSwitch`, which runs in every trainer battle before the choice draw: turn end -> foe move
  * 12 + bench - SE rows (12 with a gate or no bench), 10 for a foe that does not choose (STATUS2_MULTIPLETURNS / RECHARGE); the rule's fixed tail is 13. 30 / 33 exact (D4, docs/faithful-timing.md).
+ * chg6c: only at AI mask 0. At mask >= 1 `lockedHandoffFoeAiChoiceDelta` (rls1) already adds the script's rows and its fit includes the switch check, so the ladder double-counted there (score9: T2N ON +24, T2I +8): A = 1.
  */
-export function chargePrintFoeFirstAiPassRows(rules: BattleScriptRulesContext): number {
+export function chargePrintFoeFirstAiPassRows(rules: BattleScriptRulesContext, aiScriptMask = 0): number {
+  if (aiScriptMask !== 0) return CHARGE_PRINT_FOE_FIRST_AI_PASS_ROWS;
   const foe = rules.battlers[1];
   if (foe === undefined || rules.battlers[0] === undefined || rules.party?.opponent === undefined || rules.monToSwitchIntoId === undefined) return CHARGE_PRINT_FOE_FIRST_AI_PASS_ROWS;
   if ((foe.status2 & (BATTLE_SCRIPT_STATUS2_MASKS.STATUS2_MULTIPLETURNS | BATTLE_SCRIPT_STATUS2_MASKS.STATUS2_RECHARGE)) !== 0) return -3;
@@ -13076,13 +13080,13 @@ export function chargePrintToFoeFirstPrintRows(previous: BattleResolutionSegment
   const semiInvulnerableTail = SEMI_INVULNERABLE_STRIKE_MOVE_IDS.has(charge.payload.actionSnapshot.currentMove ?? -1) ? 1 : 0;
   return semiInvulnerableTail + u - 1 + aiPassRows - ((command.timing.holdFrames ?? 0) - WAITMESSAGE_LONG_TIMING.holdFrames);
 }
-function lockedTurnPrintLead(segment: BattleResolutionSegment, previous?: BattleResolutionSegment): BattleResolutionPresentationCommand | null {
+function lockedTurnPrintLead(segment: BattleResolutionSegment, previous?: BattleResolutionSegment, aiScriptMask = 0): BattleResolutionPresentationCommand | null {
   const sceneOff = (segment.beforeRules.rulesContext.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0;
   const first = segment.events[0];
   if (first === undefined || first.payload.kind !== "message" || first.payload.messageId !== "STRINGID_USEDMOVE") return null;
   if (!sceneOff && first.payload.actionSnapshot?.attacker === 1 && endsInChargeTurnPrint(previous)) {
     const u = first.provenance?.instructionExecution;
-    const rows = u === undefined || u > USED_MOVE_LEAD_MAX_U ? null : chargePrintToFoeFirstPrintRows(previous!, u, chargePrintFoeFirstAiPassRows(segment.beforeRules.rulesContext));
+    const rows = u === undefined || u > USED_MOVE_LEAD_MAX_U ? null : chargePrintToFoeFirstPrintRows(previous!, u, chargePrintFoeFirstAiPassRows(segment.beforeRules.rulesContext, aiScriptMask));
     if (rows === null) return null;
     if (rows <= 0) return null;
     return Object.freeze({
@@ -13282,7 +13286,7 @@ export function appendBattleResolutionActionContinuation(
   );
   const lead = lockedTurnWithChargeTickHandoff(
     baseSegment,
-    lockedTurnPrintLead(baseSegment, resolution.segments.at(-1)) ?? lockedTurnAfterWeatherLoopLead(baseSegment, resolution.segments.at(-1)),
+    lockedTurnPrintLead(baseSegment, resolution.segments.at(-1), input.aiScriptMask) ?? lockedTurnAfterWeatherLoopLead(baseSegment, resolution.segments.at(-1)),
     resolution.segments.at(-1),
   );
   const leadSegment = lead === null ? baseSegment : Object.freeze({ ...baseSegment, commands: Object.freeze([lead, ...baseSegment.commands]) });

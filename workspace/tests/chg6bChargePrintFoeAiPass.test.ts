@@ -44,6 +44,14 @@ describe("chg6b: the foe's ShouldSwitch rows after the player's charge print", (
   it("a foe that does not choose (its own locked move) runs no switch check and no AI, -3", () => {
     expect(chargePrintFoeFirstAiPassRows(rules(NO_SE, [80, 80], { foeStatus2: STATUS2_MULTIPLETURNS }))).toBe(-3);
   });
+  it("chg6c: at AI mask >= 1 the ladder is not used (rls1's script rows already include it): A = 1 whatever the bench / exit / gate / lock", () => {
+    expect(chargePrintFoeFirstAiPassRows(rules(SE, [80, 80]), 1)).toBe(1);
+    expect(chargePrintFoeFirstAiPassRows(rules(SE, [80, 0]), 3)).toBe(1);
+    expect(chargePrintFoeFirstAiPassRows(rules(NO_SE, [0, 0]), 1)).toBe(1);
+    expect(chargePrintFoeFirstAiPassRows(rules(NO_SE, [80, 80], { targetAbility: SHADOW_TAG }), 1)).toBe(1);
+    expect(chargePrintFoeFirstAiPassRows(rules(NO_SE, [80, 80], { foeStatus2: STATUS2_MULTIPLETURNS }), 1)).toBe(1);
+    expect(chargePrintFoeFirstAiPassRows(rules(SE, [80, 80]), 0)).toBe(0);
+  });
   it("the pause takes it: Dive (hold 68, u 4) after the super-effective exit waits 0 rows (2180117 ROM 399), after the full ladder 1", () => {
     const previous = {
       events: [{ sequence: 25, payload: { kind: "message", messageId: "STRINGID_FIRSTTURNOFTWO", actionSnapshot: { attacker: 0, currentMove: 291 } } }],

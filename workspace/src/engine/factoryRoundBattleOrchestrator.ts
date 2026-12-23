@@ -3686,6 +3686,7 @@ function advanceFactoryRoundBattleResolutionCore(
       resolution: advanced,
       transition: transitionFromDriveReceipt(receipt),
       fieldBoundary: containedBattleResolutionDisplayedField(advanced, "action continuation boundary"),
+      aiScriptMask: factoryAiScriptMask(state),
     });
     return Object.freeze({
       ...state,
