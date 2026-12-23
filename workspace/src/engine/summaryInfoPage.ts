@@ -1151,6 +1151,7 @@ export function renderSummaryMonTransition(
   oldMonAnimClock: number,
   sourceIsReplacement = false,
   page: SummaryPage = "info",
+  closeSlide?: SummaryMoveSelectState,
 ): Uint8Array {
   const elapsed = transition.elapsed;
   const spriteIsNew = elapsed >= 16;
@@ -1197,6 +1198,8 @@ export function renderSummaryMonTransition(
       replacementAnimationDelay:
         page === "contestMoves" && sourceIsReplacement ? 1 : 0,
     },
+    undefined,
+    closeSlide,
   );
   if (elapsed === 19 && !sourceIsReplacement) {
     if (page === "battleMoves" || page === "contestMoves") {

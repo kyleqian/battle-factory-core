@@ -275,8 +275,9 @@ export const SUMMARY_MOVE_SELECT_INSTALL_TICKS = 3;
 export const SUMMARY_MOVE_SELECT_CLOSE_TICKS = 4;
 
 /**
- * The select the Moves page draws: the open / accepting select, else the close slide still running beside input. A page or
- * mon change that took the key mid-slide draws its own transition (the slide is not composed into those renders).
+ * The select the Moves page draws: the open / accepting select, else the close slide still running beside input. A mon change
+ * that took the key mid-slide draws its own transition with the slide composed in (renderSummaryMonTransition's closeSlide);
+ * a page change does not draw it yet.
  */
 export function summaryMoveSelectView(state: SummaryScreenState): SummaryMoveSelectState | null {
   if (state.moveSelect) return state.moveSelect;

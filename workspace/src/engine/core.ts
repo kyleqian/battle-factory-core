@@ -4714,6 +4714,7 @@ function renderSettledSummary(state: EngineState, rentals: readonly FactoryRenta
       summaryMonAnimClock,
       animateSwitchedMon,
       summary.page,
+      summary.moveCloseSlide,
     );
   }
   if (summary.pageTransition) {
