@@ -1066,7 +1066,7 @@ structure one step earlier: the ROM prints `STRINGID_EMPTYSTRING3` at the effect
 
 The ON engine shows one more `text-hold-a` release (2180135 757) after the change: the driver's 120-row stall timer runs from the charge print because the engine has no `BattleTurnPassed` blank print (OFF already has it, 421); a driver artifact, not a timing row.
 score9 on `bddbb3413d` (`wip/chg6`). Held-out, `chg6-t2h-bddbb3413d` against `mid-t2h-39595391ce` (done): T2H ON 3,452 -> 3,410 (**-42**; 8090 res2 15 -> 5, res6 54 -> 22), T2H OFF 633 -> 633 (+0).
-Tuning, `chg6-bddbb3413d` against `mid-39595391ce` (35 of 46 cells done when this was written; the supervisor finishes it with `score9.sh --wait chg6-bddbb3413d 540 --base mid-39595391ce`), the cells that moved:
+Tuning, `chg6-bddbb3413d` against `mid-39595391ce` (all 46 cells done), the cells that moved:
 
 | corpus (seeds) | scene | exact | offset | missing | extra | mass | base mass | d mass | d exact |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -1076,8 +1076,13 @@ Tuning, `chg6-bddbb3413d` against `mid-39595391ce` (35 of 46 cells done when thi
 | T2O (28) tuning | ON | 5,311 | 1,969 | 0 | 0 | 2,889 | 2,953 | -64 | -2 |
 | T2M (28) tuning | ON | 5,305 | 1,387 | 0 | 0 | 2,273 | 2,309 | -36 | +5 |
 | T2J (28) tuning | ON | 5,081 | 1,347 | 0 | 0 | 2,171 | 2,181 | -10 | +0 |
+| T2I (28) tuning | ON | 5,108 | 1,155 | 0 | 0 | 1,781 | 1,773 | +8 | -4 |
+| T2G (28) tuning | ON | 5,801 | 1,576 | 0 | 0 | 2,977 | 2,981 | -4 | +0 |
+| T2F (28) tuning | ON | 5,572 | 1,725 | 0 | 0 | 2,585 | 2,589 | -4 | +0 |
+| T2E (28) tuning | ON | 6,432 | 1,909 | 0 | 0 | 3,153 | 3,159 | -6 | +0 |
+| T2D (28) tuning | ON | 4,458 | 1,020 | 0 | 0 | 2,038 | 2,044 | -6 | +0 |
 
-ON tuning sum so far -114 (OFF: no cell moved; the change has no Scene OFF path). **Not folded: T2V ON +8 > 5**, one window, seed 3871 res10 (d10): the player's Dig strike turn after a charge turn behind
+ON tuning sum (all corpora) 36,381 -> 36,255 (-126); OFF: no cell moved (the change has no Scene OFF path). **Not folded: T2V ON +8 and T2I ON +8 > 5**, one window each, the same shape: seed 3871 res10 (d10) and T2I seed 412 res14 (SE 141 +2 from ROM 13150; not looked at further) - the player's Dig strike turn after a charge turn behind
 the foe's action, the foe's Aerial Ace misses first (u 4, the shape of Dive 2180117's missed Swift, A = 0 there too); the rule's A = 1 puts the strike SEs 141 / 14 / the faint +2 (base 0). So the source rows are
 settled, and so is the Razor Wind strike lead; the open part is A, the action pass's lag rows between `BattleTurnPassed`'s blank print and `GetWhoStrikesFirst` (ROM 0 on 2180117 / 2180135 and, from its SE rows, not a text drive, 3871 res10; 1 on 2180242 /
 2180233 / snd5's labs, 5 on 2180120). That is the foe AI pass of #248 / #226, a CPU-time quantity: no one constant covers the six moves' rounds, so it is not a D4 rule. Fold `wip/chg6` only with an A model

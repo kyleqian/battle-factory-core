@@ -19,7 +19,7 @@ exclusions are superseded. Unrelated expansions stay parked.
   (t = `setsemiinvulnerablebit`, S = moveend's sprite calls, u = the foe's head, A = the action pass's AI lag rows); the engine at W + 22 + S + (H - 64), H the charge print's hold (dgt1 + tbd3's rows of the
   action-to-action path). Second error: Razor Wind's strike print after the foe's MoveEnd kept a 5-row press lead (the cover that failed txp5b's held-out 8090 window).
 - **Branch `wip/chg6` (`bddbb3413d`):** both fixes, A = 1. Round replay ON exact on Bounce 2180242 / Fly 2180233, +1 on Dive 2180117 / Razor Wind 2180135 (their A is 0), Solar Beam 2180120 -8 -> -6;
-  score9 held-out T2H ON -42, tuning ON -114 so far, but **T2V ON +8** (seed 3871 res10, a Dig strike after the foe's missed Aerial Ace, A = 0 there): not folded.
+  score9 held-out T2H ON -42, tuning ON -126, but **T2V ON +8 and T2I ON +8** (seed 3871 res10, a Dig strike after the foe's missed Aerial Ace, A = 0 there; T2I 412 res14 the same SE 141 +2): not folded.
 - **Open:** a model of A (the foe AI pass, #248's predictor), then fold `wip/chg6`; Scene OFF (ROM +1 on Bounce / Fly / Solar Beam = A, engine +1 on Razor Wind 2180135, not explained); the charge box enters at its
   command entry, the ROM prints it entry + (8 - the opener shortfall) rows later (Bounce 8, Dive 7, Fly 5; a pixel-only shift, not changed); Solar Beam 2180120's -5 is the foe's Earthquake + Focus Band tail
   (21 ROM rows, 16 engine), not a charge command. Not driven: foe-user charge turns (seeds 2180131 / 2180147 / 2180151 / 2180155).
