@@ -4731,9 +4731,9 @@ function renderSettledSummary(state: EngineState, rentals: readonly FactoryRenta
       return pageTransition.fromPage === "skills"
         ? renderSummarySkillsPage(rentals, summary.selectedSlot, summary.openElapsed + 1, animateSwitchedMon)
         : pageTransition.fromPage === "battleMoves"
-          ? renderSummaryBattleMovesPage(rentals, summary.selectedSlot, summaryMonAnimClock, animateSwitchedMon)
+          ? renderSummaryBattleMovesPage(rentals, summary.selectedSlot, summaryMonAnimClock, animateSwitchedMon, summary.moveCloseSlide)
           : pageTransition.fromPage === "contestMoves"
-            ? renderSummaryContestMovesPage(rentals, summary.selectedSlot, summaryMonAnimClock, animateSwitchedMon)
+            ? renderSummaryContestMovesPage(rentals, summary.selectedSlot, summaryMonAnimClock, animateSwitchedMon, summary.moveCloseSlide)
             : renderSummaryInfoPage(rentals, summary.selectedSlot, summaryMonAnimClock, animateSwitchedMon);
     }
     if (layers.movingPage === pageTransition.toPage && pageTransition.elapsed <= 2) {
@@ -4743,6 +4743,7 @@ function renderSettledSummary(state: EngineState, rentals: readonly FactoryRenta
         summaryMonAnimClock,
         pageTransition.fromPage,
         animateSwitchedMon,
+        summary.moveCloseSlide,
       );
     }
     return renderSummaryPageTransition(
@@ -4751,6 +4752,7 @@ function renderSettledSummary(state: EngineState, rentals: readonly FactoryRenta
       pageTransition,
       summaryMonAnimClock,
       animateSwitchedMon,
+      summary.moveCloseSlide,
     );
   }
   return !summary.isOpen

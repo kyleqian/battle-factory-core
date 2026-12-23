@@ -82,17 +82,17 @@ export function renderBattlePartySummary(
         fb.set(pageTransition.fromPage === "skills"
           ? renderSummarySkillsPage(rentals, slot, summary.openElapsed + 1, animateSwitchedMon)
           : pageTransition.fromPage === "battleMoves"
-            ? renderSummaryBattleMovesPage(rentals, slot, monAnimClock, animateSwitchedMon)
+            ? renderSummaryBattleMovesPage(rentals, slot, monAnimClock, animateSwitchedMon, summary.moveCloseSlide)
             : pageTransition.fromPage === "contestMoves"
-              ? renderSummaryContestMovesPage(rentals, slot, monAnimClock, animateSwitchedMon)
+              ? renderSummaryContestMovesPage(rentals, slot, monAnimClock, animateSwitchedMon, summary.moveCloseSlide)
               : renderSummaryInfoPage(rentals, slot, monAnimClock, animateSwitchedMon));
         return;
       }
       if (layers.movingPage === pageTransition.toPage && pageTransition.elapsed <= 2) {
-        fb.set(renderSummaryPageCleared(rentals, slot, monAnimClock, pageTransition.fromPage, animateSwitchedMon));
+        fb.set(renderSummaryPageCleared(rentals, slot, monAnimClock, pageTransition.fromPage, animateSwitchedMon, summary.moveCloseSlide));
         return;
       }
-      fb.set(renderSummaryPageTransition(rentals, slot, pageTransition, monAnimClock, animateSwitchedMon));
+      fb.set(renderSummaryPageTransition(rentals, slot, pageTransition, monAnimClock, animateSwitchedMon, summary.moveCloseSlide));
       return;
     }
     if (!summary.isOpen) {

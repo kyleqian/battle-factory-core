@@ -447,6 +447,8 @@ function compose(
   } = {},
   underlyingPage?: SummaryPage,
   moveSelect?: SummaryMoveSelectState,
+  /** pxr1: the close slide's panel under a page change: written into its own page's tilemap buffer, so it rides that layer (`x`). */
+  layerSlide?: { readonly select: SummaryMoveSelectState; readonly page: "battleMoves" | "contestMoves"; readonly x: number },
 ): void {
   const text = (str: string, x: number, y: number, colors: TextColors, paletteNum: number) =>
     drawTextFaded(fb, font, charmap, str, x, y, summaryBg.subpalettes[paletteNum]!, colors, bgY);
@@ -642,6 +644,11 @@ function compose(
     );
   }
 
+  const layerPanel = layerSlide ? summaryMovePanelPresentation(layerSlide.select) : null;
+  if (layerSlide && layerPanel && layerPanel.hiddenColumns < 10) {
+    drawTilePatchFaded(fb, summaryBg.tileset, summaryBg.subpalettes, moveEffectPatch(layerSlide.page, layerPanel.hiddenColumns), layerSlide.x, 13 * 8, bgY);
+  }
+
   // BG0 windows, topmost.
   // PSS_LABEL_WINDOW_POKEMON_SKILLS_STATUS (sSummaryTemplate[13]: bg 0, tile (0,18), 6x2, palette 6): gText_Status printed at
   // (2,1) by PrintPageNamesAndStats, put on the Info / Skills pages while the status sprite is visible and cleared on the Moves
@@ -708,7 +715,7 @@ function compose(
   text(rental.name, WIN_NICKNAME.x, WIN_NICKNAME.y + 1, COLOR_1, PAL6);
 
   // gText_LevelSymbol = "{LV}" + the (left-aligned, not zero-padded) level.
-  if (!movePanel || movePanel.speciesShown) {
+  if ((!movePanel || movePanel.speciesShown) && (!layerPanel || layerPanel.speciesShown)) {
     const lvGlyphWidth = drawGlyphCode(
       fb,
       GLYPH_CODE_LV,
@@ -1058,11 +1065,12 @@ export function renderSummaryBattleMovesPage(
   selectedSlot: number,
   monAnimClock = 0,
   animateSwitchedMon = false,
+  closeSlide?: SummaryMoveSelectState,
 ): Uint8Array {
   const fb = createFramebuffer();
   compose(fb, rentals, selectedSlot, 0, 0, "battleMoves", monAnimClock, false, 0, true, {
     animateSwitchedMon,
-  });
+  }, undefined, undefined, closeSlide && { select: closeSlide, page: "battleMoves", x: 0 });
   return fb;
 }
 
@@ -1098,6 +1106,7 @@ export function renderSummaryContestMovesPage(
   selectedSlot: number,
   monAnimClock = 0,
   animateSwitchedMon = false,
+  closeSlide?: SummaryMoveSelectState,
 ): Uint8Array {
   const fb = createFramebuffer();
   compose(fb, rentals, selectedSlot, 0, 0, "contestMoves", monAnimClock, false, 0, true, {
@@ -1105,7 +1114,7 @@ export function renderSummaryContestMovesPage(
     // Contest's longer page-specific text copy defers the replacement sprite
     // callback by one presentation tick without delaying controller input.
     replacementAnimationDelay: animateSwitchedMon ? 1 : 0,
-  });
+  }, undefined, undefined, closeSlide && { select: closeSlide, page: "contestMoves", x: 0 });
   return fb;
 }
 
@@ -1131,6 +1140,7 @@ export function renderSummaryPageCleared(
   monAnimClock: number,
   page: SummaryPage = "info",
   animateSwitchedMon = false,
+  closeSlide?: SummaryMoveSelectState,
 ): Uint8Array {
   const fb = createFramebuffer();
   compose(
@@ -1146,6 +1156,8 @@ export function renderSummaryPageCleared(
     page !== "info",
     { animateSwitchedMon },
     page === "info" ? undefined : page,
+    undefined,
+    closeSlide && (page === "battleMoves" || page === "contestMoves") ? { select: closeSlide, page, x: 0 } : undefined,
   );
   return fb;
 }
@@ -1289,9 +1301,15 @@ export function renderSummaryPageTransition(
   transition: SummaryPageTransition,
   monAnimClock: number,
   animateSwitchedMon = false,
+  closeSlide?: SummaryMoveSelectState,
 ): Uint8Array {
   const fb = createFramebuffer();
   const layers = summaryPageLayerOffsets(transition);
+  const from = transition.fromPage;
+  const layerSlide =
+    closeSlide && (from === "battleMoves" || from === "contestMoves")
+      ? { select: closeSlide, page: from, x: layers.movingPage === from ? layers.movingX : 0 }
+      : undefined;
   if (
     layers.movingPage === "skills" &&
     layers.fixedPage === "info"
@@ -1326,6 +1344,8 @@ export function renderSummaryPageTransition(
       false,
       { animateSwitchedMon },
       "skills",
+      undefined,
+      layerSlide,
     );
     return fb;
   }
@@ -1343,6 +1363,8 @@ export function renderSummaryPageTransition(
       false,
       { animateSwitchedMon },
       "battleMoves",
+      undefined,
+      layerSlide,
     );
     return fb;
   }
