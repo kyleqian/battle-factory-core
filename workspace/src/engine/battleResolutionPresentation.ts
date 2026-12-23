@@ -36,6 +36,7 @@ import type {
 } from "./battleScriptEvents.ts";
 import { resolveBattleScriptCurrentMovePower, type BattleScriptRulesContext } from "./battleScriptRulesContext.ts";
 import { aiReplacementChoiceExtraFrames, type BattleAiSwitchIntoWork } from "./battleAiSwitchInto.ts";
+import { factoryAiSwitchLadderShape } from "./factoryAiSwitchPolicy.ts";
 import type { BattleScriptSelectionRejection } from "./battleScriptActionAdmission.ts";
 import {
   type BattleStringPromptGate,
@@ -13048,10 +13049,23 @@ function endsInChargeTurnPrint(previous: BattleResolutionSegment | undefined): b
   }
   return false;
 }
-/** chg6: the foe AI pass's lag rows the rule takes (snd5's labs, Bounce 2180242, Fly 2180233; Dive 2180117 / Razor Wind 2180135 have 0). */
+/** chg6: the foe AI pass's lag rows on a full ladder over a bench of 2 (snd5's labs, Bounce 2180242, Fly 2180233). */
 export const CHARGE_PRINT_FOE_FIRST_AI_PASS_ROWS = 1;
+/**
+ * chg6b (ROM per-frame `gCurrentMove` / `gRngValue`, 33 such locked turns at challenge 0 / 1 in the score9 corpora + chg6's rounds): A is not the AI script (mask 0 there: no `AI_CalcDmg`; rls1 /
+ * `lockedHandoffFoeAiChoiceDelta` owns the script's rows) but `AI_TrySwitchOrUseItem`'s `ShouldSwitch`, which runs in every trainer battle before the choice draw: turn end -> foe move
+ * 12 + bench - SE rows (12 with a gate or no bench), 10 for a foe that does not choose (STATUS2_MULTIPLETURNS / RECHARGE); the rule's fixed tail is 13. 30 / 33 exact (D4, docs/faithful-timing.md).
+ */
+export function chargePrintFoeFirstAiPassRows(rules: BattleScriptRulesContext): number {
+  const foe = rules.battlers[1];
+  if (foe === undefined || rules.battlers[0] === undefined || rules.party?.opponent === undefined || rules.monToSwitchIntoId === undefined) return CHARGE_PRINT_FOE_FIRST_AI_PASS_ROWS;
+  if ((foe.status2 & (BATTLE_SCRIPT_STATUS2_MASKS.STATUS2_MULTIPLETURNS | BATTLE_SCRIPT_STATUS2_MASKS.STATUS2_RECHARGE)) !== 0) return -3;
+  const ladder = factoryAiSwitchLadderShape(rules);
+  if (ladder.gated || ladder.bench === 0) return -1;
+  return ladder.bench - 1 - (ladder.activeSuperEffective ? 1 : 0);
+}
 /** chg6: t + u - 1 + A - (the player's charge print's hold - 64); null unless the previous turn's last print is the player's charge print. */
-export function chargePrintToFoeFirstPrintRows(previous: BattleResolutionSegment, u: number): number | null {
+export function chargePrintToFoeFirstPrintRows(previous: BattleResolutionSegment, u: number, aiPassRows = CHARGE_PRINT_FOE_FIRST_AI_PASS_ROWS): number | null {
   const events = previous.events;
   let index = events.length - 1;
   while (index >= 0 && events[index]!.payload.kind !== "message") index -= 1;
@@ -13060,7 +13074,7 @@ export function chargePrintToFoeFirstPrintRows(previous: BattleResolutionSegment
   const command = previous.commands.find((candidate) => candidate.type === "message" && candidate.eventSequence === charge.sequence);
   if (command?.type !== "message") return null;
   const semiInvulnerableTail = SEMI_INVULNERABLE_STRIKE_MOVE_IDS.has(charge.payload.actionSnapshot.currentMove ?? -1) ? 1 : 0;
-  return semiInvulnerableTail + u - 1 + CHARGE_PRINT_FOE_FIRST_AI_PASS_ROWS - ((command.timing.holdFrames ?? 0) - WAITMESSAGE_LONG_TIMING.holdFrames);
+  return semiInvulnerableTail + u - 1 + aiPassRows - ((command.timing.holdFrames ?? 0) - WAITMESSAGE_LONG_TIMING.holdFrames);
 }
 function lockedTurnPrintLead(segment: BattleResolutionSegment, previous?: BattleResolutionSegment): BattleResolutionPresentationCommand | null {
   const sceneOff = (segment.beforeRules.rulesContext.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0;
@@ -13068,7 +13082,7 @@ function lockedTurnPrintLead(segment: BattleResolutionSegment, previous?: Battle
   if (first === undefined || first.payload.kind !== "message" || first.payload.messageId !== "STRINGID_USEDMOVE") return null;
   if (!sceneOff && first.payload.actionSnapshot?.attacker === 1 && endsInChargeTurnPrint(previous)) {
     const u = first.provenance?.instructionExecution;
-    const rows = u === undefined || u > USED_MOVE_LEAD_MAX_U ? null : chargePrintToFoeFirstPrintRows(previous!, u);
+    const rows = u === undefined || u > USED_MOVE_LEAD_MAX_U ? null : chargePrintToFoeFirstPrintRows(previous!, u, chargePrintFoeFirstAiPassRows(segment.beforeRules.rulesContext));
     if (rows === null) return null;
     if (rows <= 0) return null;
     return Object.freeze({

@@ -295,6 +295,30 @@ export function isFactoryAiSwitchPrecheckBlocked(
   return factoryAiSwitchHardGates(rules).some(({ blocked }) => blocked);
 }
 
+/**
+ * chg6b (docs/parity-mac/round-replay.md "chg6b"): the RNG-free shape of the foe's `ShouldSwitch` ladder that sets its CPU length: a hard gate or an empty bench returns before any
+ * helper; otherwise `bench` legal members feed the party loops, and an active move super effective against the target (`HasSuperEffectiveMoveAgainstOpponents`, power > 0)
+ * takes the absorber / active-super-effective early exits (2/3 and 9/10 draws) that skip `AreStatsRaised` and both `FindMonWithFlagsAndSuperEffective` scans.
+ */
+export function factoryAiSwitchLadderShape(
+  rules: BattleScriptRulesContext,
+): Readonly<{ gated: boolean; bench: number; activeSuperEffective: boolean }> {
+  const active = rules.battlers[1];
+  const target = rules.battlers[0];
+  const reservedPartyIndex = rules.monToSwitchIntoId[1]!;
+  const bench = rules.party.opponent.reduce(
+    (count, member, partyIndex) => count + (legalAvailableMember(member, partyIndex, active.partyIndex, reservedPartyIndex) ? 1 : 0),
+    0,
+  );
+  const scratch = { battleMoveDamage: rules.battleMoveDamage };
+  return Object.freeze({
+    gated: isFactoryAiSwitchPrecheckBlocked(rules),
+    bench,
+    activeSuperEffective: active.moves.some((moveId) =>
+      moveId !== MOVE_NONE && aiTypeCalc(moveId, target.species, target.ability, scratch).superEffective),
+  });
+}
+
 export function evaluateFactoryAiSwitchPolicy(
   input: FactoryAiSwitchPolicyInput,
 ): FactoryAiSwitchPolicyResult {
