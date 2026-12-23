@@ -1328,7 +1328,7 @@ async function roundMode() {
       } else {
         const decision = battles[n - 1].swapAfter;
         if (!decision) throw new Error(`battle ${n}: the engine has no swap decision after battle ${n - 1} (it did not win it on the engine)`);
-        between = engineBetweenBattles(terminal, decision, setup, terminal.round.rules.battleIndex + 1);
+        between = engineBetweenBattles(terminal, decision.replacedPartyIndex === undefined ? decision : { ...decision, playerPartyIndex: decision.replacedPartyIndex }, setup, terminal.round.rules.battleIndex + 1);
         makeState = (fresh) => beginFactoryRoundBattleStartIntro(withRoundRng(between.state, fresh));
       }
       const known = knownKs[n] === undefined || knownKs[n] === "" ? null : Number(knownKs[n]);
@@ -1376,7 +1376,8 @@ async function roundMode() {
       if (n === summaryAt && summaryKeys.length > 0 && swapAfter?.type === "accept" && attempt.error === null && phase === "presentingBattleWin" && screens?.summary?.applies) {
         const pumped = (await import("./swapScreenFrames.ts")).pumpEngineSwapSummary(summaryKeys, screens.summary.slot, attempt.state.round.rules.playerRentalRecords);
         kept = pumped;
-        if (pumped.replacedSlot !== swapAfter.playerPartyIndex) swapAfter = { ...swapAfter, playerPartyIndex: pumped.replacedSlot, policyPartyIndex: swapAfter.playerPartyIndex };
+        // the ROM driver reads playerPartyIndex as the slot the policy opens the summary on / picks; the slot the swap replaces rides beside it
+        if (pumped.replacedSlot !== swapAfter.playerPartyIndex) swapAfter = { ...swapAfter, replacedPartyIndex: pumped.replacedSlot };
       }
       battles.push(result(attempt, {
         battleIndex: n, romRngAtActionMenu: target, romRandomTurnNumber: turnNumber, romOpponentReply: setup.opponentReply ?? null,
@@ -1586,7 +1587,7 @@ async function roundCompareMode(outPath: string | undefined = arg("out"), engine
       battleIndex: n, engineError: b.error, roundPhase: b.roundPhase, swapAfter: b.swapAfter, romSwap: drive.battles?.[n]?.between?.swap ?? null,
       // rpa27: which own slot the swap replaced after a SUMMARY view (the policy's pick, or the last viewed mon when the keys changed it); informational: a wrong slot shows in startDiffs of the next battle
       ...(b.swapAfter?.type === "accept" && b.screens?.summary?.applies === true && drive.battles?.[n]?.between?.swap?.rom?.playerMonId !== undefined
-        ? { swapSlot: { policy: b.swapAfter.policyPartyIndex ?? b.swapAfter.playerPartyIndex, engine: b.swapAfter.playerPartyIndex, rom: drive.battles[n].between.swap.rom.playerMonId, match: b.swapAfter.playerPartyIndex === drive.battles[n].between.swap.rom.playerMonId } } : {}),
+        ? { swapSlot: { policy: b.swapAfter.playerPartyIndex, engine: b.swapAfter.replacedPartyIndex ?? b.swapAfter.playerPartyIndex, rom: drive.battles[n].between.swap.rom.playerMonId, match: (b.swapAfter.replacedPartyIndex ?? b.swapAfter.playerPartyIndex) === drive.battles[n].between.swap.rom.playerMonId } } : {}),
       startDiffs: b.start?.diffs ?? null, selection: b.between?.selection ?? null,
       turns: cmp === null ? null : { matched: cmp.matched, engineStates: cmp.engineRows - 1, divergence: cmp.divergence, wideDiffPoints: (cmp.wide as any)?.diffPoints ?? null, wideFirst: (cmp.wide as any)?.first ?? null, wideFinal: (cmp.wide as any)?.final ?? null },
       alignment: b.alignment === undefined ? null : { k: b.engineDrawsBeforeActionMenu, path: b.alignment.path ?? null, strict: b.alignment.simulatedRngStrict ?? null, candidateKs: (b.alignment.candidates ?? []).map((c: any) => c.k), looseVerifiedKs: (b.alignment.candidates ?? []).filter((c: any) => c.verified).map((c: any) => c.k) },
