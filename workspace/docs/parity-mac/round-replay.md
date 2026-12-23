@@ -1115,6 +1115,24 @@ score9 against mid-39595391ce (`chg6c-0eec5ae286`, `chg6c-t2h-0eec5ae286`): fold
 
 **Folded by the supervisor (2026-12-23):** master = revert of `b0d072b98a` + chg6b `6287ae01b5` + chg6c `0eec5ae286` (src / tests identical to the scored tree `0eec5ae286`). The T2I +8 window is accepted: it is the mask >= 1 approximation (A = 1) of the AI pass, held-out and both sums improve, the rule is source- and ROM-derived.
 
+**chg6d (2026-12-23, docs only; evidence `.integration/evidence/chg6d/`: `scan.py` / `scan.json` (ROM rows), `xy.py` / `xy.json` (engine `--cmdtrace` replays of the base src), `table.txt`, `predict.txt`).** The question: does chg6b's ladder also set the
+locked-continuation handoff of the NON-charge locked turns (the orchestrator's `BATTLE_RESOLUTION_LOCKED_CONTINUATION_HANDOFF_FRAMES` + deltas: turn-end command 8 + 14 = 22 rows to the next segment on every turn measured)? Measured over the base score9 run
+`chg6c-0eec5ae286` (Scene ON corpora): per locked handoff, the ROM's `gCurrentMove -> 0` (`HandleAction_ActionFinished` of the turn's last action, battle_util.c:670; not the turn end) -> the next action's `gCurrentMove`, and the engine's turn-end
+command -> next segment, aligned on the SE offsets just before / after. Kinds found: Rollout, Ice Ball, Petal Dance (mask 0), Thrash (challenge 3 only). **No recharge turn exists in the ON corpora** (no player Hyper Beam / Blast Burn / Hydro Cannon /
+Frenzy Plant use); Uproar / Bide give no clean handoff (only 1-row `gCurrentMove` transients). Needs a lab if wanted.
+- **ROM: the ladder holds.** At mask 0 the gap is 12 + bench - SE (14 with bench 2, 13 bench 1 or bench 2 + SE, 12 bench 0), one less when the locker acts first (plk1's 12 / 13), on 24 / 31 non-charge turns (`table.txt`; misses: five locker-first ladder-13 turns at 13, i.e. no locker-first -1 there, and two foe-first turns 1 short, t2d s1876 res12 and t2o s7658 res7).
+- **Engine: the constant is right only at its fit shape, and a second term cancels the ladder.** The handoff constant was fitted on hp-bar-ending bench-2 Rollout turns (hpd2 aud242o, plk1 T2Z s1564), where all 9 corpus turns are exact.
+  But the ROM's `gCurrentMove -> 0` lands X rows after the engine's turn-end command start, and X depends on how the action ends: **X = 5 after an hp bar** (normal effectiveness, 11 turns) and **X = 7-8 after a result / stat message**
+  ("super effective", "not very effective", critical hit, stat rose / fell: 18 turns; the charge print ending is X = 5, so this is not the message hold dgt1 / chg6 already set). In the corpora those message endings are mostly bench 0 / 1
+  (the foe's HP is low when its side is short), so the -2 rows of the message term and the -2 of the ladder cancel: message-ending bench-0 turns are exact today (5 / 5 within 1).
+- **So the ladder alone does not explain the engine's deltas.** Shortening the handoff by 14 - ladder at mask 0 (`predict.txt`, 31 mask-0 turns with a clean gap): summed |SE offset step| 24 -> **44** (19 of the 20 extra rows on the message-ending turns, 20 -> 39; the hp-ending turns stay 1 -> 1).
+  Ladder plus a 2-row "after a result / stat message" term: 24 -> 22, but that term is a fit with no source mechanism (the ROM rows between the message's `waitmessage` and `HandleAction_ActionFinished` would have to be read off the
+  per-frame script pointer first: the next step if anyone picks this up, a text-trace lab of a Rollout turn ending on "It's super effective!" against one ending on an hp bar). Not applied; no src change, no score9.
+- **Mask >= 1:** the ROM `gCurrentMove` gap is not a clean measure there (`AI_CalcDmg` writes `gCurrentMove` while the foe's script scores its moves, so the zero run splits: gaps 6 / 7); the engine's next-segment start is at the ROM move + 3 there as at
+  mask 0 (t2e s2880, t2f s9241, t2l s8341, t2m s777). Left as rls1 has it.
+- **Side finding (charge family, chg6b's own rule):** after a charge print at ladder 12 (bench 0 or gated) chg6b's A = -1 gives `chargePrintToFoeFirstPrintRows` <= 0, and `lockedTurnPrintLead` drops any lead <= 0, so the negative rows are never applied:
+  the six foe-first ladder-12 charge turns are still 0 / 0 / +1 / +2 / +2 / +2 late on the base run (`table.txt`, charge rows). A trim there would need a handoff shortening, not a lead; not scored.
+
 ## What the engine takes from the ROM, and why
 
 The overworld's VBlank handler draws one `Random()` every frame (`main.c`, VBlankIntr; it skips only during link, recorded and Frontier
