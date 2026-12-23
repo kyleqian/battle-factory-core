@@ -13,16 +13,14 @@ defects are all authorized in the finish-up mission (`docs/factory-finish-scope.
 gameplay / RNG when proved against source; use main-lane ownership and gameplay gates. Historical presentation-only
 exclusions are superseded. Unrelated expansions stay parked.
 
-## #254 — The locked strike turn after a charge move starts its text off the ROM's (txp4, 2026-12-22; chg6 2026-12-23: cause found, rule on `wip/chg6`, not folded)
+## #254 — The locked strike turn after a charge move: remainder after chg6 / chg6b / chg6c (txp4, 2026-12-22; main rule FOLDED 2026-12-23)
 
-- **Cause (chg6, round-replay doc "chg6", ROM per-frame `gBattlescriptCurrInstr`, Scene ON):** from the charge print's waitmessage end W the ROM puts the foe's first glyph at W + 21 + t + S + u + A
-  (t = `setsemiinvulnerablebit`, S = moveend's sprite calls, u = the foe's head, A = the action pass's AI lag rows); the engine at W + 22 + S + (H - 64), H the charge print's hold (dgt1 + tbd3's rows of the
-  action-to-action path). Second error: Razor Wind's strike print after the foe's MoveEnd kept a 5-row press lead (the cover that failed txp5b's held-out 8090 window).
-- **Branch `wip/chg6` (`bddbb3413d`):** both fixes, A = 1. Round replay ON exact on Bounce 2180242 / Fly 2180233, +1 on Dive 2180117 / Razor Wind 2180135 (their A is 0), Solar Beam 2180120 -8 -> -6;
-  score9 held-out T2H ON -42, tuning ON -126, but **T2V ON +8 and T2I ON +8** (seed 3871 res10, a Dig strike after the foe's missed Aerial Ace, A = 0 there; T2I 412 res14 the same SE 141 +2): not folded.
-- **Open:** a model of A (the foe AI pass, #248's predictor), then fold `wip/chg6`; Scene OFF (ROM +1 on Bounce / Fly / Solar Beam = A, engine +1 on Razor Wind 2180135, not explained); the charge box enters at its
-  command entry, the ROM prints it entry + (8 - the opener shortfall) rows later (Bounce 8, Dive 7, Fly 5; a pixel-only shift, not changed); Solar Beam 2180120's -5 is the foe's Earthquake + Focus Band tail
-  (21 ROM rows, 16 engine), not a charge command. Not driven: foe-user charge turns (seeds 2180131 / 2180147 / 2180151 / 2180155).
+- **Folded (round-replay doc "chg6" .. "chg6c"):** Scene ON, the foe's first print after the player's charge print waits t + u - 1 + A - (H - 64) rows; A = the foe's
+  `ShouldSwitch` ladder at AI mask 0 (12 + bench - SE rows from the turn end; ROM-exact on 30 / 33 locked turns), 1 at mask >= 1 (rls1's script rows already include the switch
+  check); Razor Wind's strike print drops its press lead. score9 vs `mid-39595391ce`: held-out T2H ON -47, tuning ON sum -173, every OFF cell +0, T2I ON +8 (one window, below).
+- **Open:** T2I s412 res14 (challenge 3, mask 1: the AI script's own pass, #248's class; +2 rows at SE 141); Scene OFF (ROM +1 on Bounce / Fly / Solar Beam, engine +1 on Razor Wind 2180135,
+  not explained); the charge box enters at its command entry, the ROM prints it entry + (8 - the opener shortfall) rows later (Bounce 8, Dive 7, Fly 5; pixel-only, not changed); Solar Beam 2180120's
+  -5 is the foe's Earthquake + Focus Band tail (21 ROM rows, 16 engine). Not driven: foe-user charge turns (seeds 2180131 / 2180147 / 2180151 / 2180155); the ladder on other locked turns (chg6d).
 
 ## #253 — Swap SUMMARY move position switch: four pixel residuals after rpa23b (2026-12-22; presentation residuals)
 

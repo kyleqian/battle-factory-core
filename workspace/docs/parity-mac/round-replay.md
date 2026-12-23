@@ -1089,6 +1089,32 @@ settled, and so is the Razor Wind strike lead; the open part is A, the action pa
 (#248's predictor) or with the Razor Wind strike-lead half alone after its own score9 (not run: it moves only Razor Wind strike turns after a foe action, and without the foe-first half they go 5 rows late).
 Importer set of `battleResolutionPresentation.ts` on the branch: 35 of 42 batches PASS before the gate failed (`.integration/evidence/chg6/imp`).
 
+**chg6b (2026-12-23, ISSUES #254 / #248, Scene ON; `src/` change in `battleResolutionPresentation.ts` and `factoryAiSwitchPolicy.ts`, on top of chg6 `bddbb3413d`; evidence `.integration/evidence/chg6b/`).** chg6's foe-first rule after the player's charge print, t + u - 1 + A - (H - 64), took A = 1 as a constant.
+The question was whether A follows from engine state. It does, but not from challengeNum or the AI mask. chg6's four challenge-0 rounds all have mask 0 (`GetAiScriptsInBattleFactory`: no AI script, so no `AI_CalcDmg`) and four legal foe moves, and their A is 1 / 1 / 0 / 0 (Bounce 2180242, Fly 2180233, Dive 2180117, Razor Wind 2180135). T2V s3871 res10 (also challenge 0, mask 0) needs -1.
+The ROM per-frame `gCurrentMove` / `gRngValue` rows (`tl.json`, `drive.json` timeline) put the variable time between the turn end (`gCurrentMove` -> 0, 3 rows after the charge move) and the foe's `gCurrentMove`. The last draw before it is the foe's choice draw, always 6 rows before the move.
+What varies is where that choice draw lands, i.e. how long `AI_TrySwitchOrUseItem`'s `ShouldSwitch` runs first (every trainer battle, any mask). An extra draw between the two is `HasSuperEffectiveMoveAgainstOpponents`' reluctance draw (`Random() % 3` / `% 10`), an early exit that skips `AreStatsRaised` and both `FindMonWithFlagsAndSuperEffective` party scans.
+Over the 33 such locked turns at challenge 0 / 1 in the score9 corpora plus chg6's rounds (`ladder-table.txt`), turn end -> foe move = 12 + bench - SE rows: 12 with a hard gate or an empty bench, 10 for a foe that does not choose (its own STATUS2_MULTIPLETURNS / RECHARGE). Here bench = the legal members `ShouldSwitch` counts and SE = an active move with power > 0 that is super effective on the target. chg6's fixed tail is 13, so **A = bench - 1 - SE, -1 gated / no bench, -3 locked foe** (`chargePrintFoeFirstAiPassRows`, a D4 policy).
+It is exact on 30 / 33. The misses: s7996 (bench 2 + SE but ROM 14: the reluctance draw let the ladder continue, which the RNG-free policy cannot see), and s3431 / s7662 12 against 13 (the engine state read was the decision before the charge turn, so they may be stale).
+Rows: bench 2 / no SE 14 (2180242 x3, 2180233, s7048, s2058); bench 2 + SE 13 (2180117 x2, 2180135, s7266, s8090, s1364); bench 1 / no SE 13 (11 turns); bench 1 + SE 12 (s3871, s7266); bench 0 12 (s8085 x2, s5096, s3871); locked foe 10 (s2704).
+T2I s412 res14 (challenge 3, mask 1, bench 2, no SE) keeps chg6's +2: there the AI script runs too, and its rows belong to rls1's `lockedHandoffFoeAiChoiceDelta` (#248), not to this rule. Tier-1 `tests/chg6bChargePrintFoeAiPass.test.ts`.
+score9 against mid-39595391ce (`chg6b-6287ae01b5`, `chg6b-t2h-6287ae01b5`): held-out T2H ON -47 (chg6 -42), OFF +0. Tuning ON sum -137 (chg6 -126), OFF +0 everywhere. T2V +0 (chg6 +8: s3871 fixed), T2D -26, T2O -72, T2M -25, T2U -12, T2J -12, T2E -10.
+But T2N ON is +24 (s8889 res13, challenge 3, a Solar Beam release: the ladder rows go on top of rls1's AI-script rows, so at mask >= 1 they are counted twice) and T2I ON is +8 (s412, challenge 3, unchanged from chg6). So the fold criterion (no tuning cell worse than base by more than 2) fails on the mask >= 1 side.
+Next step, not scored: apply the ladder policy only at AI mask 0 and keep chg6's A = 1 at mask >= 1 (needs `factoryAiScriptMask` in the presentation).
+**chg6c (2026-12-23, `0eec5ae286`; evidence `.integration/evidence/chg6c/`).** `chargePrintFoeFirstAiPassRows(rules, aiScriptMask)` uses the ladder only at mask 0 and returns chg6's A = 1 at mask >= 1 (`appendBattleResolutionActionContinuation` takes `aiScriptMask` from the orchestrator's `factoryAiScriptMask`; no RNG, no AI decision touched); tier-1 case in `tests/chg6bChargePrintFoeAiPass.test.ts`; gate green (importers 1039 files, typecheck, `test:gate` 2866).
+score9 against mid-39595391ce (`chg6c-0eec5ae286`, `chg6c-t2h-0eec5ae286`): fold criterion met except one inherited window. Held-out T2H ON -47 (OFF +0); tuning ON sum -173 (chg6b -137, chg6 -126), OFF +0 everywhere; T2N back to +0 (chg6b +24), T2O -72, T2M -31, T2D -26, T2J -12, T2U -12, T2E -10, T2 -6, T2G -4, T2F -6, T2R -2, T2V +0. T2I ON +8 (s412 res14, first diff ROM f13150 se#141 +2) is chg6's own window, identical in chg6 / chg6b / chg6c (`segdiff-t2i-on.txt`).
+
+| cell (ON) | base | chg6b | chg6c |
+|---|---:|---:|---:|
+| T2H (held out) | 3452 | -47 | -47 |
+| tuning sum (default list: T2R + T2Q) | 8639 | -20 | -20 |
+| tuning sum incl. T2P, T2N .. T2C | 36381 | -137 | -173 |
+| T2N | 2615 | +24 | +0 |
+| T2I | 1773 | +8 | +8 |
+| T2D / T2O / T2M | 2044 / 2953 / 2309 | -26 / -72 / -25 | -26 / -72 / -31 |
+
+
+**Folded by the supervisor (2026-12-23):** master = revert of `b0d072b98a` + chg6b `6287ae01b5` + chg6c `0eec5ae286` (src / tests identical to the scored tree `0eec5ae286`). The T2I +8 window is accepted: it is the mask >= 1 approximation (A = 1) of the AI pass, held-out and both sums improve, the rule is source- and ROM-derived.
+
 ## What the engine takes from the ROM, and why
 
 The overworld's VBlank handler draws one `Random()` every frame (`main.c`, VBlankIntr; it skips only during link, recorded and Frontier
