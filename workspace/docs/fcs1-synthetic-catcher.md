@@ -472,3 +472,77 @@ PAPERCUT: `runall.sh` with JOBS=2 needed about 180 s per trace on the larger one
 - `.integration/evidence/fcs16/` (gitignored like the earlier steps): `game/` (the pinned export), `make.sh`, `runall.sh`, `list*.txt`, `traces/` (26 traces, `.make.log`), `run/<name>/` (report.md, findings.json, gameplay.txt/json, `rom/timeline.json`, `engine/timeline.json`; KEEP=0), `run/verdicts.txt`, scratch scripts `partyCount.mjs`, `cmdCount.mjs`, `visits.py`, `cmpvisits.py` and their outputs (`partycounts*.jsonl`, `pc.*.out`, `cmdcounts.jsonl`, `table.md`).
 - Tested code: master b433b49caeca5289021c4ebd7a2d10610ba5892e (engine).
 - Step time: about 22:46-00:05 UTC, inside the 110-minute cap.
+
+## fcs17: the final engine of 2026-12-23 against the ROM, whole games
+
+Gameplay check of the engine after tonight's rule changes (btn2, rpa14b/rpa18, rpa15/17/22, rpa20/23/23b, fcc1, txp4), by the frame catcher, as in fcs14-16. Doc only; no src/ change.
+
+**Engine under test: master 689b4631db759cd5b2b8a9729cf68a4435290c3c** (a `git archive` export under `.integration/evidence/fcs17/game`; master has since moved to b27ce04cf3, docs only). Mode: the catcher's own default (NORMAL, ROM save byte 0) for the unmutated traces; `lEqualsA` only on the traces that press L or hold (btn2). JOBS=2, `nice -n 10`, KEEP=0.
+
+### Batch 1: 12 stock traces (seeds 29701-29712)
+
+8 `full` (4 OFF, 4 ON) and 4 `winning-swap`; 7 of the 12 start at streak 14 or 21; 6 are mutated (`--l-for-a --dpad-hold-move-menu --dpad-hold-draft --dpad-hold-swap`). Visits come from replaying each trace on the pinned game (scratch script `visits.mjs`): party = voluntary / forced opens of the battle party menu; sub = party-submenu opens; SUMMARY = summary opens from the draft / swap screen / battle party; moves = summary move-select entries / move-position switches the policy made.
+
+| trace | seed | scene | policy | streak | mutations (from `.make.log`) | frames | party vol / forced | sub | SUMMARY draft / swap / battle party | moves / pos switches | gameplay | menus compared | sound diffs | picture diffs |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| full-29701-off-mut | 29701 | OFF | full | 0 | L 193/984 A, move-menu holds 5, list holds 1+0 | 15756 | 11 / 2 | 16 | 1 / 0 / 0 | 0 / 0 | identical | 40 | 0 | 65 |
+| full-29702-on | 29702 | ON | full | 0 | - | 8546 | 2 / 2 | 9 | 0 / 0 / 0 | 0 / 0 | identical | 11 | 0 | 57 |
+| full-29703-off-s14 | 29703 | OFF | full | 14 | - | 14393 | 6 / 2 | 14 | 0 / 0 / 0 | 0 / 0 | identical | 23 | 0 | 73 |
+| full-29704-on-s14-mut | 29704 | ON | full | 14 | L 787/4061 A, move-menu holds 42, list holds 0+0 | 60000 | 22 / 4 | 27 | 0 / 0 / 0 | 0 / 0 | identical | 105 | 0 | 2081 |
+| full-29705-off-s21-mut | 29705 | OFF | full | 21 | L 750/3724 A, move-menu holds 67, list holds 1+0 | 60000 | 32 / 5 | 36 | 0 / 0 / 0 | 0 / 0 | identical | 178 | 0 | 208 |
+| full-29706-on-s21 | 29706 | ON | full | 21 | - | 18234 | 3 / 2 | 10 | 0 / 0 / 0 | 0 / 0 | identical | 18 | 0 | 1974 |
+| full-29707-off-s14 | 29707 | OFF | full | 14 | - | 11130 | 3 / 2 | 20 | 1 / 0 / 0 | 0 / 0 | identical | 25 | 0 | 53 |
+| full-29708-on-mut | 29708 | ON | full | 0 | L 811/4016 A, move-menu holds 38, list holds 1+0 | 60000 | 18 / 3 | 33 | 0 / 0 / 0 | 0 / 0 | identical | 121 | 1 | 283 |
+| ws-29709-off-mut | 29709 | OFF | winning-swap | 0 | L 353/1812 A, move-menu holds 0, list holds 1+3 | 28166 | 14 / 2 | 2 | 0 / 0 / 0 | 0 / 0 | identical | 52 | 0 | 160 |
+| ws-29710-on-s14 | 29710 | ON | winning-swap | 14 | - | 39398 | 5 / 4 | 6 | 0 / 0 / 0 | 0 / 0 | identical | 55 | 0 | 1886 |
+| ws-29711-off-s21-mut | 29711 | OFF | winning-swap | 21 | L 385/2009 A, move-menu holds 2, list holds 0+1 | 30446 | 16 / 3 | 5 | 0 / 0 / 0 | 0 / 0 | identical | 47 | 0 | 117 |
+| ws-29712-on | 29712 | ON | winning-swap | 0 | - | 24459 | 9 / 3 | 8 | 0 / 0 / 0 | 0 / 0 | identical | 35 | 0 | 101 |
+
+Totals: **12 of 12 traces gameplay-identical, 710 of 710 action menus compared** (no desync, no skipped trace; every ROM run ended `engine-trace-end` with all anchors followed). 175 party-menu visits (141 voluntary, 34 forced), 186 submenu opens, 2 SUMMARY opens (both the draft screen), **0 swap-screen SUMMARY visits, 0 battle-party SUMMARY visits, 0 move-position switches**: the stock policies never reach them (`summaryExplore` is off in makeTrace; the same coverage gap as fcs16 F-"Not covered"). So batch 1 does not exercise rpa20/23/23b or rpa14b/18 at all; it does exercise the turn-end timings (rpa15/17/22) at every compared menu, the NORMAL / `lEqualsA` split (btn2) and whatever Torment / Fury Cutter / Triple Kick the random teams happened to hold (not counted; fcc1 and txp4 were not targeted).
+
+Sound: 1 difference in 12 traces (29708-on-mut, a ROM `stop` at SE_EFFECTIVE, the known class). Pictures are not part of the verdict; the larger counts are the ON-scene traces (29704 / 29706 / 29710: ROM-only boxes at battle.partySub and battle.action, not examined here).
+
+**#244 band (not a finding of this step):** 7 holds were tracked; 6 had the same steps, 1 `hold-steps-differ` (full-29705-off-s21-mut, draft anchor 4, slot 3 = GENGAR; the ROM lags where the engine does not, as in fcs15). Other driver notes: `anchors-skipped` 1 per trace (2 in 29710), the first `draft.cursor` while the ROM fades in; `rescue-a` 1 (ws-29711).
+
+### Batch 2: 8 extra traces to reach the swap SUMMARY (seeds 29721-29724, 29731-29734)
+
+Because batch 1 never opens the swap SUMMARY, I ran 8 more traces on a **scratch copy** of the export (`game-sx/`, NOT in the repo): `randomRoundSoakDriver.ts` with `summaryExplore = true` for `full`, and for `winning-swap` a one-time A on SUMMARY at the swap screen's `playerOptions` (cursor 0) before it goes to SWITCH, then the stock `onFullSummary` presses inside it. Engine commit is the same 689b4631db. These traces are not reproducible from the repo; they are evidence of a coverage gap, not of a policy that exists.
+
+| trace | seed | scene | policy | streak | mutations | gameplay | menus compared | sound diffs | picture diffs | SUMMARY draft / swap / bp | moves / pos switches / swaps made / swap no-op | page / mon changes |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| sx-full-29721-off-s14 | 29721 | OFF | full | 14 | - | identical | 137/137 | 0 | 88 | 0 / 0 / 0 | 0 / 0 / 0 / 0 | 0 / 0 |
+| sx-full-29722-on-s21 | 29722 | ON | full | 21 | - | identical | 34/34 | 0 | 83 | 0 / 0 / 0 | 0 / 0 / 0 / 0 | 0 / 0 |
+| sx-full-29723-off-s21-mut | 29723 | OFF | full | 21 | L 281/1334 A, holds 22 | identical | 49/49 | 0 | 83 | 1 / 0 / 0 | 2 / 0 / 0 / 0 | 2 / 0 |
+| sx-full-29724-on-s14 | 29724 | ON | full | 14 | - | identical | 89/89 | 0 | 269 | 1 / 0 / 0 | 9 / 0 / 0 / 0 | 10 / 7 |
+| sxws-29731-off-s14 | 29731 | OFF | winning-swap | 14 | - | identical | 22/22 | 0 | 52 | 1 / 0 / 0 | 9 / 0 / 0 / 0 | 6 / 6 |
+| sxws-29732-on-s21-mut | 29732 | ON | winning-swap | 21 | L 399/2021 A, move-menu holds 2, draft holds 2 | **DIFFERENT** (see F1) | 49/51 | 37 | 343 | 2 / 1 / 0 | 7 / 2 / 0 / 1 | 11 / 4 |
+| sxws-29733-off-mut | 29733 | OFF | winning-swap | 0 | L 382/1920 A, swap holds 5 | partial: identical at 25/42, then the ROM driver stopped (`stuck-at-unplanned-menu`) | 25/42 | 29 | 64 | 0 / 3 / 0 | 8 / 7 / 1 / 1 | 6 / 3 |
+| sxws-29734-on-s14 | 29734 | ON | winning-swap | 14 | - | identical | 32/32 | 5 | 1839 | 6 / 0 / 0 | 20 / 0 / 0 / 0 | 31 / 11 |
+
+(The `sx-full` traces only reached the draft SUMMARY: the `full` policy's `exploresSummary` is wired for the draft and move select, the swap-screen SUMMARY needed the winning-swap patch.) Totals for batch 2: 4 swap-screen SUMMARY visits (29732: 1, 29733: 3), 9 move-position switches by the policy (29732: 2, 29733: 7), of which 1 swapped two moves and 2 were redraws with no swap (second selector on the same move), 0 battle-party SUMMARY visits. 6 of 8 traces identical at every compared menu (363 menus), 1 partial, 1 DIFFERENT.
+
+### Findings
+
+- **F1: sxws-29732-on-s21-mut, DIFFERENT at action menu #11 (battle 1; engine frame 10984 / ROM frame 11415): which player slot a swap replaces after the swap SUMMARY changed the viewed mon. Localized to a ROM-driver replay artifact, not (yet) an engine rule difference; src/ not touched.**
+  - Pre-swap party [A 3729062790, Xatu 3214921125, Marowak 2999361753]; the defeated foe's Illumise 1048889472 is swapped in. Engine afterwards [A, Illumise, Marowak] (slot 1 replaced), ROM [A, Xatu, Illumise] (slot 2 replaced); 38 following fields differ (party species / HP / item / moves / PP of slots 1 and 2).
+  - Engine: at the swap screen the policy picked slot 2, opened SUMMARY from `swap.menu` (engine frame ~9211), pressed RIGHT x3, A, UP / DOWN, A (move select), a position switch (A, then A on a second selector) and a no-op redraw, B out of move select, then **UP at frame 9390 to view slot 1**, returned, chose SWITCH (9481): the swap took slot 1, the last viewed mon.
+  - ROM: the driver logged `anchor-left-early` for anchor 48 (summary) at ROM frame 9492 with **17 engine presses unplayed**. The ROM key log shows 11 presses in the summary (RIGHT x5, A, DOWN, UP, UP, DOWN, A at 9432-9492, then one UP at 9497) against the engine's 28 (by count the unplayed tail includes the engine's B at 9382 and the mon-change UP at 9390); then `rescue-a` at 9758 and the ROM SWITCHed on the slot it was on. The ROM's stretches (9433-9762) differ in shape from the engine's, so the ROM never saw the same input.
+  - Rule, from the decomp (`battle_factory_screen.c`): `Swap_OptionSwap` sets `playerMonId = cursorPos` (3992) and the swap writes `gPlayerParty[playerMonId]` (2354-2360); on return from the summary `cursorPos = gLastViewedMonIndex` (3353). So replacing the last-viewed mon is what the decomp says, which is what the engine did. This is a reading of the source, **not a ROM-confirmed result**: the ROM driver's `steer_button` has no model of the summary's move-select, so a summary stretch with move-select presses can leave the anchor early and the rest of the engine's presses never reach the ROM. To confirm, the driver must deliver all 28 presses (or the policy must make the mon-change without a move-select first); both are catcher changes, outside this step.
+- **F2: sxws-29733-off-mut stopped at `stuck-at-unplanned-menu` (25 of 42 menus compared, all identical).** Same cause: anchor 75 (swap-screen summary, after battle 2, 3 swap SUMMARY visits, 7 position switches) was `anchor-left-early` at ROM frame 17703 with 39 presses unplayed, the ROM was left in a summary the engine had already closed (`unplanned-rom-menu summary`, next engine menu `swap.menu`). The 29 sound differences (SE_SELECT x168 and the battle SEs of the following stretches, all "ours plays, the ROM does not") start at that stretch (engine frame 17196) and are the unplayed remainder, not a sound rule.
+- **F3: sxws-29734-on-s14, identical at all 32 menus; 5 sound differences all at summary anchors 42-43** (SE_SELECT x17, music duck x4, GLOOM / COMBUSKEN cries, a `stop`; all "ours only"): `anchor-left-early` (1 unplayed) then `anchors-skipped` of 3 summaries at ROM frame 1901. Same driver class as F1; no gameplay effect.
+- **No gameplay difference was found in the 12 stock traces (710 menus) or in the 6 clean extra traces (363 menus).** The one DIFFERENT and the one partial verdict are both from scratch-patched traces and both trace to the ROM driver leaving a summary early with the engine's presses unplayed.
+- **Not covered / not confirmed:** (1) the swap-screen SUMMARY (rpa20/23/23b) was reached in only 2 traces (4 visits, 29732 and 29733) and neither finished with a ROM-confirmed swap outcome, so its page keys, the move-position switch and the persistence of a switched order into later battles are **unconfirmed** against the ROM; the draft SUMMARY's page / mon changes were identical in 4 traces (29723, 29724, 29731, 29734); (2) the battle party SUMMARY (rpa14b/18): 0 visits in all 20 traces; (3) fcc1 / txp4 were not targeted; (4) no trace ran a Torment-refused Fury Cutter pick on purpose.
+
+PAPERCUT: the `full` / `winning-swap` policies never open the swap-screen or battle-party SUMMARY and never switch moves (`summaryExplore` is off in makeTrace); a gameplay-check step has to patch a copy of the driver to reach rpa20/23/23b. A policy option "open SUMMARY with probability P, with or without a move-position switch" would remove the scratch patch.
+
+PAPERCUT: the ROM driver has no model of the summary's move-select (`steer_button`), so a summary stretch with move-select presses is left early (`anchor-left-early`, 17 and 39 unplayed presses here) and the swap that follows can differ for reasons that are not engine rules; every swap-SUMMARY finding must be checked against the driver log first.
+
+PAPERCUT: `visits.mjs` (replay a trace on a game and count party / summary / position-switch visits) is the third copy of this scratch script (fcs15/16 had `partyCount.mjs`, `visits.py`); it should live in `tools/frame-catcher/`.
+
+PAPERCUT: the Bash tool's `timeout` is in milliseconds; a `timeout 540` call backgrounds after 1 s, which cost several turns here.
+
+## Evidence (fcs17)
+
+- `.integration/evidence/fcs17/` (gitignored like the earlier steps): `game/` (the pinned export), `game-sx/` (export plus the scratch driver patch), `commit.txt`, `make.sh` / `makesx.sh`, `runall.sh` / `runsx.sh`, `list*.txt`, `traces/` (20 traces, `.make.log`, `.visits.json`), `run/<name>/` (12 stock runs, `summary.md`), `run-sx/<name>/` (8 extra runs, `summary.md`, `verdicts.txt`), scratch scripts `visits.mjs`, `visitsx.py`, `cmpvisits.py`, `kinds.py`, `notes.py` and their outputs (`visits*.out`, `cmpvisits-main.out`, `kinds-main.out`, `notes-main.out`).
+- Tested code: master 689b4631db759cd5b2b8a9729cf68a4435290c3c (engine).
+- Step time: about 01:57-02:50 UTC, inside the 105-minute cap.
