@@ -9,6 +9,7 @@ import {
   type BattleResolutionPresentationCommand,
   type BattleResolutionPresentationState,
   type CreateBattleResolutionPresentationInput,
+  turnEndAfterPrintMoveEndRows,
 } from "../src/engine/battleResolutionPresentation.ts";
 import {
   battleResolutionCommandDuration,
@@ -899,13 +900,15 @@ describe("ISSUES #78 voluntary-switch source decision", () => {
     }
     expect(next.battleResolutionPresentation?.lifecycle.phase).toBe("next-command-handoff");
     expect(next.battleResolutionPresentation?.sourceDecision.kind).toBe("switch");
-    for (let tick = 0; tick < 4; tick += 1) {
+    // chg6f: a turn that ends on a move's print also waits the ROM's script tail before moveend (rows - 1, turnEndAfterPrintMoveEndRows).
+    const printTail = turnEndAfterPrintMoveEndRows(next.battleResolutionPresentation?.segments.at(-1));
+    for (let tick = 0; tick < 4 + printTail; tick += 1) {
       next = advanceFactoryRoundBattleResolution(next);
       expect(next.battleResolutionPresentation?.lifecycle.phase).toBe(
         "next-command-handoff",
       );
     }
-    // Frame 5 (one earlier than the global 6) is where the seam hands off.
+    // Frame 5 + the print tail (one earlier than the global 6) is where the seam hands off.
     next = advanceFactoryRoundBattleResolution(next);
     expect(next.battleResolutionPresentation).toBeNull();
     expect(next.battleCommandPresentation?.lifecycle.phase).toBe("action-menu");

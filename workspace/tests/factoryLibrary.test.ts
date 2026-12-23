@@ -127,7 +127,8 @@ describe("FactorySession events (contract v2)", () => {
     // rpa3d: player seed 3 -> 4 (the battles now start from the live RNG; player 3 lost battle 1 of this seed)
     // pty1: player seed 4 -> 0 (the party menu's first press and the SUMMARY return moved, so player 4 now loses battle 2 of this seed;
     // a scan of player seeds 0..12 finds 0 the lowest to win two with no challenge-end)
-    const player = soakPlayer(0, "winning");
+    // chg6f: player seed 0 -> 2 (an ordinary turn end after a print waits the ROM's script tail, so player 0 now loses battle 2; a scan of 1..14 finds 2 the lowest)
+    const player = soakPlayer(2, "winning");
     const wins: number[] = [];
     for (let frame = 1; frame <= 30_000 && wins.length < 2; frame += 1) {
       for (const event of session.tick(player.decide(session.state), frame)) {
