@@ -39,7 +39,7 @@ exclusions are superseded. Unrelated expansions stay parked.
   the left pane (the select-close slide: likely #251's class); 144-145 1,946 / 576 px (a mon change on a Moves page: the ROM shows the incoming mon's
   moves a frame or two before the engine). Unmeasured: a swap three rows apart, the contest page's switch timings, the main selector's blink clock on exit.
 - **Read loss of the second selector (rpa24, 2026-12-22):** a DOWN inside the position switch takes the next key 2 advances later on the ROM (3 on 3026003),
-  the engine 1: `ChangeSelectedMove` runs `PrintMoveDetails` for the second cursor too, so `summaryMoveStepReadLoss` should apply there (an engine step).
+  the engine 1: `ChangeSelectedMove` runs `PrintMoveDetails` for the second cursor too, so `summaryMoveStepReadLoss` should apply there. **Applied on `carry/rpa25`** (merge next run): ROM 4 views 0 -> 1 / 4, sweep 0 -> 8 / 20; the rest is the swap SUMMARY's phase-dependent width band (the first selector shows it too: ROM 2 on 6 of 10 steps at 250-279 px where rpa18's rule says 3), not second-selector specific.
 
 ## #251 — SUMMARY: a page / mon change or exit started mid move-select close slide does not draw the rest of the slide (rpa14b, 2026-12-21; a presentation residual)
 
