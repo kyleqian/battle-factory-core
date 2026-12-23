@@ -6,8 +6,11 @@ function summarySig(s) {
   // fct2: ":sw" while the move position switch is up (Task_HandleInput_MovePositionSwitch on the ROM): the driver waits for that input task before each press
   return `${s.page}:${s.selectedSlot ?? "-"}:${s.moveSelect ? s.moveSelect.selectedMoveIndex ?? "m" : "-"}${s.moveSelect?.positionSwitch ? ":sw" : ""}`;
 }
-function summaryReady(s) {
-  return s && s.isOpen && !s.transition && !s.pageTransition && !s.monTransition && !(s.inputLockTicks > 0);
+// fct3: `openOnly` leaves the open-input lock out ("the summary is open", not "it takes input"): the summary takes no input for its first
+// inputLockTicks frames (4), and a visit that is closed by a press on the first free frame (a B at lock 0) is never "ready" on any sampled
+// frame, so it left no `summary` sig and the ROM driver had no anchor for it (fcs18 F1 / F2). engineRun.mjs anchors such a visit at its open frame.
+function summaryReady(s, openOnly = false) {
+  return s && s.isOpen && !s.transition && !s.pageTransition && !s.monTransition && (openOnly || !(s.inputLockTicks > 0));
 }
 
 // The RECORD / RETIRE question (postwin.ts) is a menu only once its YES/NO box is drawn: the ROM prints the question first
@@ -54,7 +57,7 @@ export function attendantMenuOf(att, mod = attendantModule) {
   return { kind: ATTENDANT_MENU_KIND[def.menu], sig: String(att.cursor) };
 }
 
-export function menuOf(st) {
+export function menuOf(st, { openOnly = false } = {}) {
   // first: the Lobby attendant owns the input, while the last round's orchestrator, postwin and terminal states are still kept
   if (st.lobbyAttendant) return attendantMenuOf(st.lobbyAttendant);
   const orch = st.factoryRoundBattleOrchestrator;
@@ -66,7 +69,7 @@ export function menuOf(st) {
     const ps = voluntary ?? forced;
     const partyOpen = !!ps;
     if (partyOpen) {
-      if (ps.summary) return summaryReady(ps.summary) ? { kind: "summary", sig: summarySig(ps.summary) } : null;
+      if (ps.summary) return summaryReady(ps.summary, openOnly) ? { kind: "summary", sig: summarySig(ps.summary) } : null;
       if (ps.outcome) return null;
       if (ps.message) return null;
       if (ps.submenuOpen) return { kind: "battle.partySub", sig: String(ps.actionCursor) };
@@ -83,7 +86,7 @@ export function menuOf(st) {
     if (sw.phase === "playerOptions") return { kind: "swap.menu", sig: `${sw.playerOptionCursor}` };
     if (sw.phase === "acceptPrompt" || sw.phase === "quitPrompt") return { kind: "swap.yesno", sig: `${sw.yesNoCursor}` };
     // the swap screen's SUMMARY (the ROM side sees Task_HandleInput, as for the draft's and the party menu's summaries)
-    if (sw.phase === "summaryFade") return summaryReady(st.summaryScreen) ? { kind: "summary", sig: summarySig(st.summaryScreen) } : null;
+    if (sw.phase === "summaryFade") return summaryReady(st.summaryScreen, openOnly) ? { kind: "summary", sig: summarySig(st.summaryScreen) } : null;
     return null;
   }
   // before the postwin: the Lobby terminal keeps a postwin state
@@ -107,7 +110,7 @@ export function menuOf(st) {
     return null;
   }
   if (orch || st.prebattleEntry || st.prebattleRoom || st.battleRoom || st.battleScene || st.factoryTerminal || st.lobbyFreeRoam || st.lobbyAttendant) return null;
-  if (st.summaryScreen?.isOpen || st.summaryScreen?.transition) return summaryReady(st.summaryScreen) ? { kind: "summary", sig: summarySig(st.summaryScreen) } : null;
+  if (st.summaryScreen?.isOpen || st.summaryScreen?.transition) return summaryReady(st.summaryScreen, openOnly) ? { kind: "summary", sig: summarySig(st.summaryScreen) } : null;
   const d = st.draftScreen;
   if (!d) return null;
   if (d.confirmReveal) return d.confirmReveal.phase === "shown" ? { kind: "draft.yesno", sig: String(d.yesNoCursorPos) } : null;
@@ -115,6 +118,37 @@ export function menuOf(st) {
   if (d.mode === "menu") return { kind: "draft.menu", sig: `${d.menuCursorPos}` };
   if (d.mode === "invalid") return { kind: "draft.invalid", sig: "" };
   return null;
+}
+
+/**
+ * The engine's menu list: one [frame, kind, sig] entry per change of `menuOf` (frame 0 always), a null kind when no menu waits.
+ * fct3: a summary visit that never takes input before it closes (opened under the 4-frame input lock, closed by a press on the first
+ * free frame: a draft SUMMARY or a battle party SUMMARY with no page or mon change) is never "ready" on a sampled frame, so it left no
+ * `summary` entry and the ROM driver had no anchor to wait on or steer out of (fcs18 F1 / F2). Such a visit gets its entry at its open
+ * frame when it closes; a visit with a sampled `summary` menu keeps the list it always had.
+ */
+export class MenuSampler {
+  menus = [];
+  #last = undefined;
+  #open = null; // {frame, sig, anchored} while a summary is open, the input lock included
+  sample(f, st) {
+    const m = menuOf(st);
+    const mOpen = menuOf(st, { openOnly: true });
+    if (mOpen?.kind !== "summary") this.#closeOpen();
+    else if (!this.#open) this.#open = { frame: f, sig: mOpen.sig, anchored: false };
+    if (m?.kind === "summary" && this.#open) this.#open.anchored = true;
+    const mk = m === null ? null : `${m.kind}|${m.sig}`;
+    if (mk !== this.#last) { this.menus.push([f, m === null ? null : m.kind, m === null ? null : m.sig]); this.#last = mk; }
+  }
+  /** The trace ended: a visit still open and unanchored gets its entry. */
+  finish() { this.#closeOpen(); }
+  #closeOpen() {
+    const o = this.#open;
+    this.#open = null;
+    if (!o || o.anchored) return;
+    this.menus.push([o.frame, "summary", o.sig]);
+    this.#last = `summary|${o.sig}`; // the entry that follows (this frame's menu or null) records the close
+  }
 }
 
 /** The screen owner, for the report (the soak driver's surface names). */

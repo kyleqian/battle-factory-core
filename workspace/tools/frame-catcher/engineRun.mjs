@@ -31,7 +31,7 @@ const { render } = await import(`${GAME}/src/engine/core.ts`);
 const { createFactoryCorpusPartyMember } = await import(`${GAME}/src/engine/factoryCorpusParty.ts`);
 const { installBundledMonPicPixels } = await import(`${GAME}/src/engine/monPicPixelsInstall.ts`);
 installBundledMonPicPixels();
-const { menuOf, surfaceOf, setQuestionWindowVisible, setQuestionTextSettled, setReaskTextSettled, setTerminalRecordMenuDrawn, setAttendantModule } =
+const { MenuSampler, surfaceOf, setQuestionWindowVisible, setQuestionTextSettled, setReaskTextSettled, setTerminalRecordMenuDrawn, setAttendantModule } =
   await import(path.join(here, "engineMenus.mjs"));
 {
   const postwin = await import(`${GAME}/src/engine/postwin.ts`).catch(() => ({}));
@@ -80,13 +80,11 @@ function store(px) {
 
 // Frame 0 is the mount's first picture (before any tick), as the ROM side records its first frame.
 perframe.push(store(render(session.state)));
-const sounds = []; const menus = []; const surfaces = []; const buttons = [];
-let lastMenu = null; let lastSurface = null; let lastButtons = null;
-{ // frame 0: the mount's own menu (a press on the first tick already acts on it)
-  const m0 = menuOf(session.state);
-  menus.push([0, m0 === null ? null : m0.kind, m0 === null ? null : m0.sig]);
-  lastMenu = m0 === null ? null : `${m0.kind}|${m0.sig}`;
-}
+const sounds = []; const surfaces = []; const buttons = [];
+let lastSurface = null; let lastButtons = null;
+const sampler = new MenuSampler();
+const menus = sampler.menus;
+sampler.sample(0, session.state); // frame 0: the mount's own menu (a press on the first tick already acts on it)
 const battles = []; const facts = { rentals: null, frontier: c.frontier ?? null, battleScene: c.battleScene, level: c.level ?? "50", buttonMode: c.buttonMode ?? "normal", startStreak: c.startStreak ?? 0, start: c.start ?? "draft", transitions: {}, rounds: [], deals: [] };
 // Rounds (fcr2): a challenge that wins its 7 battles goes back to the Lobby, and the attendant's new challenge deals round 2's draft
 // (prebattleEntry.ts, the deal at the end of the PreBattleRoom walk). Each round's orchestrator brings its own initialRentalGeneration;
@@ -169,14 +167,13 @@ outer: for (const seg of trace.segments) {
     const b = seg.buttons.join("+");
     if (b !== lastButtons) { buttons.push([f, b]); lastButtons = b; }
     for (const e of pending) sounds.push([f, e]);
-    const m = menuOf(st);
-    const mk = m === null ? null : `${m.kind}|${m.sig}`;
-    if (mk !== lastMenu) { menus.push([f, m === null ? null : m.kind, m === null ? null : m.sig]); lastMenu = mk; }
+    sampler.sample(f, st);
     const s = surfaceOf(st);
     if (s !== lastSurface) { surfaces.push([f, s]); lastSurface = s; }
     noteFacts(st, f);
   }
 }
+sampler.finish();
 fs.closeSync(framesFd);
 fs.writeFileSync(path.join(outDir, "frames.idx.json"), JSON.stringify(index));
 fs.writeFileSync(path.join(outDir, "perframe.u32"), Buffer.from(new Uint32Array(perframe).buffer));
