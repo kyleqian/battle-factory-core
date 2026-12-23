@@ -1162,3 +1162,20 @@ before btn1 (no A press), and a D-pad held in the move menu never acts as B.
    bookkeeping) and a 100-frame D-pad hold leaves the move menu open; with the option on, btn1's tests pass as now.
 5. Usual gates. Correct `docs/btn1-l-equals-a.md` ("What the website must know") and the PROGRESS / ISSUES lines that say Q / pad L act as A.
    Name the commit in the handoff so the top layer knows the site can be deployed.
+
+## From the Mac, 2026-12-23 (top layer): fold mac/sndw1
+
+**Merge `refs/remotes/mac/sndw1` (`b3bd91751`, one commit on `b32437b65`) at run start**, before the plan's audits, with the usual gates,
+and keep it in every later build; then mark this section DONE with the merge commit (keep it until 2026-12-25; the ops script adds it again
+if it is missing). Read `docs/sndw1-sounds-before-tap.md`.
+
+Kyle (iPhone, 12-23): the first sounds after a page load were late or cut in, e.g. scrolling the rentals. Two first-use loads: the player's
+prefetch waited for the first gesture (a live AudioContext), and the rental SUMMARY's six cries were in no prefetch. sndw1 downloads the
+prefetch set while sound is on but not live (decoded from memory on the gesture) and names the draft's cries in `BattleSoundRequest.cries`.
+Files: `src/audio/player.ts`, `src/audio/battleSoundNeeds.ts`, `src/engine/screenSounds.ts` (one new export), a test, a browser check
+(`tools/browser/firstSoundCheck.mjs`) and the doc. ENGINE_BUILD unchanged. Mac checks: 7 new tests, the 23 importer files, smoke, tsc -b,
+build, build:lib. Expected conflicts: none (no PROGRESS / ISSUES edit). Run the full suite and `play:random` once with it, and add
+`firstSoundCheck.mjs` to the wind-down if the box has the Playwright Chromium.
+
+Not now (Kyle): the confusion chirp still sounds cut off to him on the iPhone ("I know what I heard"); it is NOT the AAC file (WebKit decodes
+`se-176-panm63.m4a` with the right lead and length). Kyle will look at it later; do not start on it unless he asks.
