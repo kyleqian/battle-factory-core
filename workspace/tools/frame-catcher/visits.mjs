@@ -66,7 +66,9 @@ export class VisitCounter {
 
 /** Replay a trace's segments on a fresh FactorySession of `game` (a workspace directory) and count its visits. */
 export async function countTraceVisits(trace, game) {
-  globalThis.__POKEBENCH_PLAYER_NAME__ ??= "MEMORY";
+  // Skipped under vitest (as tools/compare/harnessPlayerName.ts): the suite runs with isolate:false, so the name would leak into every
+  // later test file (tests/pnm273PlayerName.test.ts failed after frameCatcherFct1). Visit counts do not depend on it (same length).
+  if (process.env.VITEST === undefined) globalThis.__POKEBENCH_PLAYER_NAME__ ??= "MEMORY";
   const { FactorySession } = await import(`${game}/src/factorySession.ts`);
   const c = trace.challenge;
   const session = new FactorySession({
