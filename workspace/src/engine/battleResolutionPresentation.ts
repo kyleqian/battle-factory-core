@@ -12974,6 +12974,42 @@ export function lockedHandoffFoeAiChoiceDelta(
   }
   return Math.max(0, AI_CHOICE_LOCKED_TURN_ROWS_PER_DAMAGING_MOVE * damaging - AI_CHOICE_LOCKED_TURN_ROWS_OFFSET);
 }
+/**
+ * chg6e (docs/parity-mac/round-replay.md "chg6e"; ROM per-frame `gBattlescriptCurrInstr` on T2L s4664 res11, T2J s6821 res8, T2O s7658 res7): the player's non-charge locked turn
+ * (Rollout / Ice Ball / Thrash / Petal Dance / Outrage, no menu) at AI mask 0. The fixed handoff was fitted on bench-2 turns whose last action ends on its hp bar (hpd2, plk1). Two terms move it:
+ * - the foe's `ShouldSwitch` ladder (chg6b, `chargePrintFoeFirstAiPassRows`): turn end -> next move 12 + bench - SE rows, 14 at the fit, so A - 1 rows;
+ * - the rows the ROM's script still runs between the last print's `waitmessage` and `moveend` (`RunBattleScriptCommands`, battle_main.c:5266: one instruction a frame), which the engine's
+ *   message command does not hold: 3 after a hit's result / effect print (`seteffectwithchance` or `return`, `tryfaintmon`, `setbyte sMOVEEND_STATE`), 2 after a status move's
+ *   (`goto BattleScript_MoveEnd`, `setbyte`), 5 after a critical-hit print. After the hp bar the ROM runs 8 and the hp command holds 7, so the fit carries 1: the term is rows - 1.
+ *   rows = the first `moveend` event's `instructionExecution` - the print's - 1 - 64: the kernel counts the print's `waitmessage B_WAIT_TIME_LONG` once per frame of its hold (s4664 res11: printstring 25,
+ *   moveend 93, so 3 rows).
+ */
+const LOCKED_CONTINUATION_LADDER_MOVES: ReadonlySet<number> = new Set([205, 301, 37, 80, 200]);
+const LOCKED_CONTINUATION_FIT_MOVEEND_ROWS = 1;
+const PRINT_WAITMESSAGE_LONG_EXECUTIONS = 64;
+export function lockedHandoffAfterMessageMoveEndRows(previous: BattleResolutionSegment | undefined): number {
+  const commands = previous?.commands ?? [];
+  let index = commands.length - 1;
+  while (index >= 0 && commands[index]!.type === "turn-end") index -= 1;
+  const firstSprite = index;
+  while (index >= 0 && commands[index]!.type === "sprite-visibility") index -= 1;
+  const printed = commands[index];
+  if (index === firstSprite || printed?.type !== "message" || printed.promptGate === true) return 0;
+  const sprite = commands[index + 1]!;
+  const print = previous!.events.find((event) => event.sequence === printed.eventSequence)?.provenance;
+  const moveEnd = previous!.events.find((event) => sprite.type === "sprite-visibility" && event.sequence === sprite.eventSequence)?.provenance;
+  if (print === undefined || moveEnd === undefined || moveEnd.opcodeName !== "B_SCR_OP_MOVEEND") return 0;
+  const rows = moveEnd.instructionExecution - print.instructionExecution - 1 - PRINT_WAITMESSAGE_LONG_EXECUTIONS;
+  return rows >= 1 && rows <= 8 ? rows - LOCKED_CONTINUATION_FIT_MOVEEND_ROWS : 0;
+}
+export function lockedHandoffSwitchLadderAndMessageDelta(
+  previous: BattleResolutionSegment | undefined,
+  rules: BattleScriptRulesContext,
+  aiScriptMask: number,
+): number {
+  if (aiScriptMask !== 0 || !LOCKED_CONTINUATION_LADDER_MOVES.has(rules.lockedMoves[0] ?? 0)) return 0;
+  return chargePrintFoeFirstAiPassRows(rules, 0) - CHARGE_PRINT_FOE_FIRST_AI_PASS_ROWS + lockedHandoffAfterMessageMoveEndRows(previous);
+}
 function endsInWeatherDamage(previous: BattleResolutionSegment | undefined): boolean {
   let lastLabel: string | undefined;
   for (const event of previous?.events ?? []) lastLabel = event.provenance?.sourceLabel ?? lastLabel;
