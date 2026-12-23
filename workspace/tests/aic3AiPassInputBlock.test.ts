@@ -49,18 +49,15 @@ describe("aic3: the foe AI pass blocks the next action menu's input", () => {
     expect(lockedHandoffFoeAiChoiceDelta(76, foe([PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC]), 1)).toBe(6); // rls1 unchanged by the extraction
   });
 
-  it("presentation: inside the block no key is taken and the bounce does not step; the tick after it takes the key", () => {
+  it("presentation: inside the block the bounce does not step (the key read is the engine tick's: a direct key still lands)", () => {
     const entry = command(postTurnMenu("ais4-m2-s1-off"))!;
     const blocked = { ...entry, aiPassInputBlockFrames: 2 } as BattleCommandPresentationState;
-    const t0 = advanceBattleCommandPresentation(blocked, keys("RIGHT"));
-    const t1 = advanceBattleCommandPresentation(t0, keys("RIGHT"));
-    expect([t0.actionCursor, t1.actionCursor]).toEqual([0, 0]);
+    const t0 = advanceBattleCommandPresentation(blocked, keys());
+    const t1 = advanceBattleCommandPresentation(t0, keys());
     expect([t0.idleBounceElapsed, t1.idleBounceElapsed]).toEqual([entry.idleBounceElapsed, entry.idleBounceElapsed]);
-    const t2 = advanceBattleCommandPresentation(t1, keys("RIGHT"));
-    expect(t2.actionCursor).toBe(1);
-    expect(t2.idleBounceElapsed).toBe(entry.idleBounceElapsed + 1);
-    // no block: the same first key moves the cursor at once
-    expect(advanceBattleCommandPresentation({ ...entry, aiPassInputBlockFrames: 0 }, keys("RIGHT")).actionCursor).toBe(1);
+    expect([t0.aiPassInputBlockFrames, t1.aiPassInputBlockFrames]).toEqual([1, 0]);
+    expect(advanceBattleCommandPresentation(t1, keys()).idleBounceElapsed).toBe(entry.idleBounceElapsed + 1);
+    expect(advanceBattleCommandPresentation({ ...entry, aiPassInputBlockFrames: 0 }, keys()).idleBounceElapsed).toBe(entry.idleBounceElapsed + 1);
   }, 120000);
 
   it("engine, challenge 2 (B = 1): the menu after a turn carries the block; a tap inside it is dropped, a key held through it registers on the next tick", () => {

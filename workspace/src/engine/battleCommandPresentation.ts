@@ -310,8 +310,8 @@ export type BattleCommandPresentationState = Readonly<{
   }> | null;
   pendingDecision: BattleCommandDecision | null;
   /**
-   * aic3 (ISSUES #248): action-menu ticks left in which the foe's AI pass holds the main loop (`actionMenuFoeAiPassInputBlockFrames`): no key is
-   * read and the bounce does not step. Set only on the menu after a resolved turn; absent = 0.
+   * aic3 (ISSUES #248): action-menu ticks left in which the foe's AI pass holds the main loop (`actionMenuFoeAiPassInputBlockFrames`): the engine
+   * tick reads no key (core.ts) and the bounce does not step. Set only on the menu after a resolved turn; absent = 0.
    */
   aiPassInputBlockFrames?: number;
 }>;
@@ -705,9 +705,10 @@ export function advanceBattleCommandPresentation(
   newKeys: ReadonlySet<GbaButton>,
   heldKeys: ReadonlySet<GbaButton> = NO_HELD_KEYS,
 ): BattleCommandPresentationState {
-  // aic3: inside the foe's AI pass the ROM's main loop reaches neither ReadKeys nor AnimateSprites; the screen holds.
+  // aic3: inside the foe's AI pass the ROM's main loop reaches neither ReadKeys nor AnimateSprites; the screen holds. The key read is
+  // skipped by the engine tick (`battleCommandAiPassReadLost` in core.ts, like rpa18's read loss), so a direct driver's keys still land here.
   if (battleCommandAiPassReadLost(stateInput)) {
-    return Object.freeze({ ...stateInput, aiPassInputBlockFrames: stateInput.aiPassInputBlockFrames! - 1 });
+    return takeCommandKeys(Object.freeze({ ...stateInput, aiPassInputBlockFrames: stateInput.aiPassInputBlockFrames! - 1 }), newKeys, heldKeys);
   }
   // `DoBounceEffect` starts when the action menu becomes interactive and its
   // already-running guard preserves the same invisible bouncer sprite across

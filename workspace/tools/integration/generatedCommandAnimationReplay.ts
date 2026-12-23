@@ -11,7 +11,7 @@ import {
   liveMoveAnimationDuration, liveMoveAnimationPresentation,
 } from "../../src/engine/liveMoveAnimation.ts";
 import type { GbaButton } from "../../src/input.ts";
-import { NO_MOVES_MESSAGE_HOLD_AT, battleCommandAiPassReadLost } from "../../src/engine/battleCommandPresentation.ts";
+import { NO_MOVES_MESSAGE_HOLD_AT } from "../../src/engine/battleCommandPresentation.ts";
 import { PARTY_SELECT_OPEN_INPUT_FRAMES } from "../../src/engine/battlePartySelect.ts";
 import { PARTY_LIST_INPUT_ELAPSED } from "../../src/engine/partySelect.ts";
 import type { BattleMoveAnimationRequest } from "../../src/engine/battleMoveAnimation.ts";
@@ -145,8 +145,7 @@ export function generatedCommandAnimationReplay(
     animations.at(-1)!.ages.push(r.lifecycle.phaseElapsed);
     animations.at(-1)!.adapterActive.push(adapterActive);
   };
-  // aic3: the action menu after a turn reads no key while the foe's AI pass runs; wait it out like a player whose press must land.
-  const phase = () => battleCommandAiPassReadLost(state.battleCommandPresentation) ? "ai-pass" : state.battleCommandPresentation?.lifecycle.phase;
+  const phase = () => state.battleCommandPresentation?.lifecycle.phase;
   const pulse = (button: GbaButton) => { step(); step([button]); step(); };
   // Forced replacement (player faint): the selector's cursor "magby" is the first legal party member.
   const forcedSelector = () => {
