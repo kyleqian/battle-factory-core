@@ -4715,6 +4715,7 @@ function renderSettledSummary(state: EngineState, rentals: readonly FactoryRenta
       animateSwitchedMon,
       summary.page,
       summary.moveCloseSlide,
+      summary.returnTarget === "factorySwap",
     );
   }
   if (summary.pageTransition) {

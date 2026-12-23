@@ -182,3 +182,44 @@ export function glyphTrailingRowColumnsForTransfer(
     ? partial.partialGlyphTrailingRowColumns
     : undefined;
 }
+
+/** rpa26: glyphs of PrintMoveNameAndPP's PP text: the {PP} glyph, two digit cells, "/" and two more cells. */
+export const MOVE_PP_TEXT_GLYPHS = 6;
+/**
+ * rpa26: glyph budget the swap SUMMARY's speed-0 PrintBattleMoves gets before the first VBlank that copies its windows. Fitted
+ * to six ROM frames (seeds 3026001..3, first and second replacement; the cut sat at 27 .. 31.5 glyphs), not derived from cycles.
+ */
+export const SWAP_SUMMARY_MOVES_COPY_GLYPH_BUDGET = 29;
+
+/**
+ * Task_ChangeSummaryMon's PrintPageSpecificText on the swap SUMMARY's Moves page: the ROM shows the outgoing windows through the
+ * state's own frame (elapsed 19), the first VBlank copy at 20 holds the rows printed by then (print order: name, PP, per move),
+ * and the full windows arrive at 21. `nameGlyphs[i]` is the glyph count of move i's name (an empty slot prints "-": 1).
+ */
+export function swapMovesWindowTransferAt(
+  elapsed: number,
+  nameGlyphs: readonly number[],
+  budgetGlyphs: number = SWAP_SUMMARY_MOVES_COPY_GLYPH_BUDGET,
+): MovesWindowTransfer {
+  if (elapsed < 19) return FULL_MOVES_WINDOW;
+  if (elapsed === 19) return { ...FULL_MOVES_WINDOW, textOwner: "source" };
+  if (elapsed > 20) return FULL_MOVES_WINDOW;
+  let left = budgetGlyphs;
+  const rows = { names: { completeRows: 0 } as { completeRows: number; partialRow?: NonNullable<TextWindowTransfer["partialRow"]> }, pp: { completeRows: 0 } as { completeRows: number; partialRow?: NonNullable<TextWindowTransfer["partialRow"]> } };
+  const take = (kind: "names" | "pp", row: number, glyphs: number): boolean => {
+    if (left >= glyphs) {
+      left -= glyphs;
+      rows[kind].completeRows = row + 1;
+      return true;
+    }
+    const whole = Math.floor(left);
+    // the glyph being blitted at the VBlank shows its first rows (a glyph is 15 raster rows)
+    rows[kind].partialRow = { row, completeGlyphs: whole, partialGlyphRows: Math.floor((left - whole) * 15) };
+    left = 0;
+    return false;
+  };
+  for (let row = 0; row < nameGlyphs.length; row += 1) {
+    if (!take("names", row, nameGlyphs[row]!) || !take("pp", row, MOVE_PP_TEXT_GLYPHS)) break;
+  }
+  return { names: rows.names, pp: rows.pp, textOwner: "destination" };
+}

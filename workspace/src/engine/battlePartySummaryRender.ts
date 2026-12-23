@@ -70,7 +70,7 @@ export function renderBattlePartySummary(
       return;
     }
     if (summary.monTransition) {
-      fb.set(renderSummaryMonTransition(rentals, summary.monTransition, monAnimClock, animateSwitchedMon, summary.page, summary.moveCloseSlide));
+      fb.set(renderSummaryMonTransition(rentals, summary.monTransition, monAnimClock, animateSwitchedMon, summary.page, summary.moveCloseSlide, summary.returnTarget === "factorySwap"));
       return;
     }
     if (summary.pageTransition) {

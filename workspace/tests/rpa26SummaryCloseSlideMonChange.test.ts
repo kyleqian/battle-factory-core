@@ -81,3 +81,59 @@ describe("rpa26 a mon change started mid close slide", () => {
     expect(s.monTransition).not.toBeNull();
   });
 });
+
+// ---- the swap SUMMARY's Moves-page mon change: the windows copy one frame late, as a partial copy (ROM, seeds 3026001..3, Scene OFF) ----
+import { renderSummaryMonTransition as renderTransition } from "../src/engine/summaryInfoPage.ts";
+import { swapMovesWindowTransferAt } from "../src/engine/summaryWindowTransfer.ts";
+import type { SummaryMonTransition } from "../src/engine/summaryScreen.ts";
+
+const NAMES_BOX = [120, 35, 176, 99] as const;
+const PP_BOX = [177, 35, 238, 99] as const;
+const box = (fb: Uint8Array, [x0, y0, x1, y1]: readonly [number, number, number, number]): string => {
+  const out: number[] = [];
+  for (let y = y0; y < y1; y += 1) for (let x = x0; x < x1; x += 1) out.push(fb[(y * W + x) * 4]!, fb[(y * W + x) * 4 + 1]!, fb[(y * W + x) * 4 + 2]!);
+  return out.join(",");
+};
+const at = (elapsed: number, late: boolean): Uint8Array =>
+  renderTransition(rentals, { fromSlot: 1, toSlot: 0, elapsed } as SummaryMonTransition, 40, true, "battleMoves", undefined, late);
+
+describe("rpa26 swap SUMMARY Battle Moves windows on a mon change", () => {
+  it("ROM cuts: 2 rows + 2 PP rows (SWEET KISS / ATTRACT), 2 rows + a partial 3rd name ('DRAGONBREATH', 'DIG', 'S...'), 3 names + 2 PP (CRUNCH / EMBER / ROAR)", () => {
+    expect(swapMovesWindowTransferAt(20, [10, 7, 9, 5])).toMatchObject({ names: { completeRows: 2 }, pp: { completeRows: 2 } });
+    const dragon = swapMovesWindowTransferAt(20, [12, 3, 8, 5]);
+    expect(dragon.names).toMatchObject({ completeRows: 2, partialRow: { row: 2, completeGlyphs: 2 } });
+    expect(dragon.pp.completeRows).toBe(2);
+    expect(swapMovesWindowTransferAt(20, [6, 5, 4, 7])).toMatchObject({ names: { completeRows: 3 }, pp: { completeRows: 2 } });
+  });
+
+  it("the source windows stay through the state's own frame (19), the full destination arrives at 21", () => {
+    expect(swapMovesWindowTransferAt(19, [6, 5, 4, 7])).toMatchObject({ names: { completeRows: 4 }, pp: { completeRows: 4 }, textOwner: "source" });
+    expect(swapMovesWindowTransferAt(21, [6, 5, 4, 7])).toEqual({ names: { completeRows: 4 }, pp: { completeRows: 4 } });
+  });
+
+  it("elapsed 19 draws no new row, 20 a partial copy, 21 the destination's full windows (and the draft's model is unchanged)", () => {
+    const old19 = at(19, true);
+    const before = at(18, true);
+    expect(box(old19, NAMES_BOX)).toBe(box(before, NAMES_BOX));
+    expect(box(old19, PP_BOX)).toBe(box(before, PP_BOX));
+    expect(box(at(20, true), NAMES_BOX)).not.toBe(box(old19, NAMES_BOX));
+    expect(box(at(20, true), NAMES_BOX)).not.toBe(box(at(21, true), NAMES_BOX));
+    expect(box(at(21, true), NAMES_BOX)).toBe(box(at(21, false), NAMES_BOX));
+    // the draft route: its first VBlank copy is at 19 (movesWindowTransferAt)
+    expect(box(at(19, false), NAMES_BOX)).not.toBe(box(before, NAMES_BOX));
+  });
+
+  it("the party summary route flags the late copy by return target: factorySwap holds the source windows at 19, battleParty does not", () => {
+    const drawAt19 = (returnTarget: "factorySwap" | "battleParty"): Uint8Array => {
+      let st: SummaryScreenState = { ...openSummaryScreen(1, { mode: "SUMMARY_MODE_NORMAL", returnTarget }), transition: null, isOpen: true, page: "battleMoves", inputLockTicks: 0 };
+      st = step(st, "UP");
+      while (st.monTransition!.elapsed < 19) st = step(st);
+      const fb = new Uint8Array(240 * 160 * 4);
+      renderBattlePartySummary(fb, st, rentals as never, () => { throw new Error("host drawn"); });
+      return fb;
+    };
+    const swap = drawAt19("factorySwap");
+    const party = drawAt19("battleParty");
+    expect(box(swap, NAMES_BOX)).not.toBe(box(party, NAMES_BOX));
+  });
+});
