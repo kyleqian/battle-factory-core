@@ -1180,12 +1180,14 @@ describe("Milestone M-B step 2: effectiveness-aware winning policy", () => {
       // 29574 / battle 2 / depth 1 / turn 5 -> 73606 / battle 4 / depth 3 / turn 15; still OK and roundLost. Seed 1 is unchanged. A trajectory pin, not a ROM frame.
       // rpa20 (the swap screen's SUMMARY takes the pages, mon changes, the move select and B on any page, as the other summaries do; the exploring presses on it now land): 73606 / turn 15 -> 75006 / turn 16;
       // same battle 4 / depth 3 / OK / roundLost. Seed 1 is unchanged. A trajectory pin, not a ROM frame.
-      frames: 75006,
+      // chg6f (an ordinary turn end after a move's print waits the ROM's script tail before moveend; the exploring presses land on new phases): 75006 / turn 16 -> 74840 / turn 24;
+      // same battle 4 / depth 3 / OK / roundLost. Seed 1: frames only, 27078 -> 27089. A trajectory pin, not a ROM frame.
+      frames: 74840,
       outcome: "OK",
       endState: "roundLost",
       maxBattleDepth: 3,
       battle: 4,
-      turn: 16,
+      turn: 24,
     });
     expect(runSeed(1, options)).toMatchObject({
       // msg175: 26878 -> 26810 (shorter used prints); trn178 (the Scene OFF action-transition pause): 26810 -> 27058; same battle / turn / end state.
@@ -1273,7 +1275,8 @@ describe("Milestone M-B step 2: effectiveness-aware winning policy", () => {
       // rpa7b (see seed 0: the own list's return after NO from CANCEL, ROM 38): 64136 / battle 4 turn 14 -> 72031 / battle 4 turn 21; same depth 3 / OK / roundLost. A trajectory pin, not a ROM frame.
       // pty1 (the same later party-menu presses; see seed 0): seed 1 is a new game too, 72031 / battle 4 / depth 3 / turn 21 -> 27078 / battle 2 / depth 1 / turn 5; still OK and roundLost.
       // A trajectory pin, not a ROM frame.
-      frames: 27078,
+      // chg6f (see seed 0): frames only, 27078 -> 27089; same battle 2 / depth 1 / turn 5 / roundLost.
+      frames: 27089,
       outcome: "OK",
       endState: "roundLost",
       maxBattleDepth: 1,
@@ -1351,7 +1354,8 @@ describe("Milestone M-B step 2: effectiveness-aware winning policy", () => {
       // merge with the Mac's tdr1 (tri1, see seed 0): frames only, 9350 -> 9315; same battle 1 / turn 16 / end state.
       // rmw1 (the draft menu takes its first mash A 2 ticks before the mon pic table ends, as the ROM): frames only, 9315 -> 9344; same battle / turn / end state.
       // pty1 (the party menu's later first press; see seed 0): frames only, 9344 -> 9352; same battle 1 / turn 16 / end state.
-      frames: 9352,
+      // chg6f (an ordinary turn end after a move's print waits the ROM's script tail before moveend): frames only, 9352 -> 9358; same battle 1 / turn 16 / end state.
+      frames: 9358,
       outcome: "OK",
       endState: "roundLost",
       maxBattleDepth: 0,
@@ -1903,7 +1907,9 @@ describe("ISSUES #104 (driver): continuous-play outcome semantics retuned -- OK 
     // rpa3d (a battle starts from the live RNG at its inBattle frame): seed 2 no longer chains to 14; seeds 0 / 1 / 6 reach 7, 4 / 5 lose round 1, 3 reaches 14: seed 3.
     // pty1 (the party menu's first press at A + 67, the SUMMARY return and the forced menu's inputs: the soak's press phases move): seed 3 now carries 7; re-scanned seeds 0..49 under the same options
     // (tools/soak/randomRoundSoak.ts --policy winning --max-rounds 3 --render-every 0 --seeds 0:50 --parallel 5): seeds 14, 24, 28, 32, 33, 37 and 40 chain two round wins (carry 14), so the lowest (14) is pinned.
-    const result = runSeed(14, {
+    // chg6f (an ordinary turn end after a move's print waits the ROM's script tail before moveend: the soak's press phases move): seed 14 now carries 0; re-scanned seeds 0..29 under the same options
+    // (--seeds 0:30 --parallel 3): seeds 18, 20 and 28 chain two round wins (carry 14), so the lowest (18) is pinned.
+    const result = runSeed(18, {
       policy: "winning",
       maxRounds: 3,
       renderEvery: 0,
