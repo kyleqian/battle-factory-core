@@ -51,6 +51,8 @@ subp1mProbe t68m\*.
 
 ## Verification
 
-Recorded in the final worker report: typecheck, `npm run test:gate`, full `npm test`, `npm run build`, and the
-tools that must still start (`score9.sh --status`, `romRoundReplay.sh`, `romRoundSummary.py`,
-`triageRoundHunt.sh`, `swapSummaryPixelFrames.ts`).
+`npm run typecheck` 0; `npm run test:gate` 361 files / 2,866 tests passed; full `npm test` exit 0 (2,478 files passed,
+44 skipped; 21,400 tests passed, 243 skipped; 3,111 s with 2 workers); `npm run build` 0. The five tools still start
+(`score9.sh --status`, `romRoundReplay.sh`, `romRoundSummary.py`, `triageRoundHunt.sh --help`,
+`swapSummaryPixelFrames.ts`; the no-argument ones stop at their own argv check, none names a deleted entry).
+No deletion needed a restore; no missed reference.
