@@ -66,6 +66,7 @@ import {
 } from "./paletteFade.ts";
 import {
   CLOSED_SUMMARY_SCREEN_STATE,
+  SUMMARY_MON_TRANSITION_TICKS,
   advanceSummaryScreen,
   summaryMoveSelectView,
   openSummaryScreen,
@@ -4754,6 +4755,9 @@ function renderSettledSummary(state: EngineState, rentals: readonly FactoryRenta
       animateSwitchedMon,
       summary.moveCloseSlide,
     );
+  }
+  if (summary.monChangeTail && summary.isOpen) {
+    return renderSummaryMonTransition(rentals, { fromSlot: summary.monChangeTail.fromSlot, toSlot: summary.selectedSlot, direction: "down", elapsed: SUMMARY_MON_TRANSITION_TICKS }, summaryMonAnimClock, animateSwitchedMon, "info", undefined, true);
   }
   return !summary.isOpen
     ? null

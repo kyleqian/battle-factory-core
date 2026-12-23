@@ -96,3 +96,71 @@ describe("pxr1 a page change taken mid move-select close slide", () => {
     expect(s.moveCloseSlide).toBeUndefined();
   });
 });
+
+// ---- pxr1 target 2: the swap SUMMARY's Info-page mon change shows the ability name + description one frame later than the draft model and the memo one frame after that ----
+import { renderSummaryInfoPage } from "../src/engine/summaryInfoPage.ts";
+import { SUMMARY_MON_TRANSITION_TICKS } from "../src/engine/summaryScreen.ts";
+
+const ABILITY_BOX = [88, 76, 240, 103] as const;
+const MEMO_BOX = [88, 116, 240, 126] as const;
+const b = (fb: Uint8Array, [x0, y0, x1, y1]: readonly [number, number, number, number]): string => box(fb, x0, y0, x1, y1);
+
+function infoOpen(returnTarget: "factorySwap" | "battleParty"): SummaryScreenState {
+  return { ...openSummaryScreen(0, { mode: "SUMMARY_MODE_NORMAL", returnTarget }), transition: null, isOpen: true, page: "info", inputLockTicks: 0 };
+}
+const draw = (s: SummaryScreenState): Uint8Array => {
+  const fb = new Uint8Array(240 * 160 * 4);
+  renderBattlePartySummary(fb, s, rentals as never, () => { throw new Error("host drawn"); });
+  return fb;
+};
+// DOWN from slot 0 settles on slot 1 (Granbull -> Hariyama: different ability and nature); plain pages give each mon's own ability / memo window
+const from = renderSummaryInfoPage(rentals, 0, 40);
+const to = renderSummaryInfoPage(rentals, 1, 40);
+
+describe("pxr1 swap SUMMARY Info mon change (ROM seeds 3026001 / 2 / 3, first and later changes)", () => {
+  it("the slots differ in the ability and memo windows (test premise)", () => {
+    expect(b(from, ABILITY_BOX)).not.toBe(b(to, ABILITY_BOX));
+    expect(b(from, MEMO_BOX)).not.toBe(b(to, MEMO_BOX));
+  });
+
+  it("swap route: at the last transition render (19) the ability window still shows the outgoing mon", () => {
+    let s = step(infoOpen("factorySwap"), "DOWN");
+    while (s.monTransition!.elapsed < SUMMARY_MON_TRANSITION_TICKS - 1) s = step(s);
+    expect(s.monTransition!.elapsed).toBe(19);
+    expect(b(draw(s), ABILITY_BOX)).toBe(b(from, ABILITY_BOX));
+  });
+
+  it("swap route: the first settled tick shows the new ability whole and the outgoing memo; the next tick the new memo", () => {
+    let s = step(infoOpen("factorySwap"), "DOWN");
+    while (s.monTransition) s = step(s);
+    expect(s.monChangeTail).toEqual({ fromSlot: 0 });
+    const tail = draw(s);
+    expect(b(tail, ABILITY_BOX)).toBe(b(to, ABILITY_BOX));
+    expect(b(tail, MEMO_BOX)).toBe(b(from, MEMO_BOX));
+    s = step(s);
+    expect(s.monChangeTail).toBeUndefined();
+    expect(b(draw(s), MEMO_BOX)).toBe(b(to, MEMO_BOX));
+  });
+
+  it("the tail is render-only: the settled state's input lock and transition end are the draft route's", () => {
+    const run = (target: "factorySwap" | "battleParty") => {
+      let s = step(infoOpen(target), "DOWN");
+      let ticks = 0;
+      while (s.monTransition) { s = step(s); ticks += 1; }
+      const { monChangeTail: _t, ...rest } = s;
+      return { ticks, rest };
+    };
+    const swap = run("factorySwap");
+    const party = run("battleParty");
+    expect(swap.ticks).toBe(party.ticks);
+    expect({ ...swap.rest, returnTarget: 0 }).toEqual({ ...party.rest, returnTarget: 0 });
+  });
+
+  it("the other routes keep the draft model: no tail, the new ability name at 19", () => {
+    let s = step(infoOpen("battleParty"), "DOWN");
+    while (s.monTransition!.elapsed < 19) s = step(s);
+    expect(b(draw(s), [88, 76, 240, 86])).toBe(b(to, [88, 76, 240, 86]));
+    while (s.monTransition) s = step(s);
+    expect(s.monChangeTail).toBeUndefined();
+  });
+});

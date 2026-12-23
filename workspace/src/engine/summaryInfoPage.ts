@@ -1174,7 +1174,11 @@ export function renderSummaryMonTransition(
   sourceIsReplacement = false,
   page: SummaryPage = "info",
   closeSlide?: SummaryMoveSelectState,
-  /** rpa26: the swap SUMMARY's Battle Moves windows copy one frame later than the draft's, as a glyph-budget partial copy. */
+  /**
+   * The swap SUMMARY's page windows copy one frame later than the draft's model. Battle Moves (rpa26): as a glyph-budget partial copy.
+   * Info (pxr1, measured CPU-load phase, D4: 3 seeds, first and later mon changes): the ability name + description arrive at 20 (whole,
+   * no 21-glyph cut) and the memo at 21, instead of 19 / 20.
+   */
   lateWindowCopy = false,
 ): Uint8Array {
   const elapsed = transition.elapsed;
@@ -1186,6 +1190,7 @@ export function renderSummaryMonTransition(
         ? movesWindowTransferAt(elapsed, sourceIsReplacement, page)
         : undefined;
   const pageTextUsesSource = movesWindowTransfer?.textOwner === "source";
+  const lateInfoCopy = lateWindowCopy && page === "info";
   const fb = createFramebuffer();
   compose(
     fb,
@@ -1203,8 +1208,8 @@ export function renderSummaryMonTransition(
       typeSlot: elapsed >= 17 ? transition.toSlot : transition.fromSlot,
       monInfoSlot: elapsed >= 18 ? transition.toSlot : transition.fromSlot,
       portraitFrameSlot: elapsed >= 19 ? transition.toSlot : transition.fromSlot,
-      abilitySlot: elapsed >= 19 ? transition.toSlot : transition.fromSlot,
-      memoSlot: elapsed >= 20 ? transition.toSlot : transition.fromSlot,
+      abilitySlot: elapsed >= (lateInfoCopy ? 20 : 19) ? transition.toSlot : transition.fromSlot,
+      memoSlot: elapsed >= (lateInfoCopy ? 21 : 20) ? transition.toSlot : transition.fromSlot,
       pageTextSlot:
         elapsed >= 19 && !pageTextUsesSource
           ? transition.toSlot
@@ -1217,7 +1222,7 @@ export function renderSummaryMonTransition(
       // Subsequent replacements start from an already installed rental
       // window and complete this field within the same callback.
       abilityDescriptionCharLimit:
-        page === "info" && elapsed === 19 && !sourceIsReplacement ? 21 : undefined,
+        page === "info" && elapsed === 19 && !sourceIsReplacement && !lateInfoCopy ? 21 : undefined,
       showMon: elapsed < 3 || spriteIsNew,
       showBall: elapsed < 4 || elapsed >= 12,
       animateSwitchedMon: !spriteIsNew && sourceIsReplacement,
@@ -1227,7 +1232,7 @@ export function renderSummaryMonTransition(
     undefined,
     closeSlide,
   );
-  if (elapsed === 19 && !sourceIsReplacement && !(lateWindowCopy && page === "battleMoves")) {
+  if (elapsed === 19 && !sourceIsReplacement && !(lateWindowCopy && (page === "battleMoves" || page === "info"))) {
     if (page === "battleMoves" || page === "contestMoves") {
       const handoff = movesWindowTransferAt(
         elapsed,

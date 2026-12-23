@@ -284,6 +284,12 @@ export function summaryMoveSelectView(state: SummaryScreenState): SummaryMoveSel
   return state.pageTransition || state.monTransition ? null : state.moveCloseSlide ?? null;
 }
 
+function withoutMonChangeTail(state: SummaryScreenState): SummaryScreenState {
+  if (state.monChangeTail === undefined) return state;
+  const { monChangeTail: _tail, ...rest } = state;
+  return rest;
+}
+
 function withoutCloseSlide(state: SummaryScreenState): SummaryScreenState {
   if (state.moveCloseSlide === undefined) return state;
   const { moveCloseSlide: _slide, ...rest } = state;
@@ -379,6 +385,11 @@ export interface SummaryScreenState {
    * accepting one until the slide's last render; absent otherwise. Never read by input.
    */
   moveCloseSlide?: SummaryMoveSelectState;
+  /**
+   * pxr1: render-only, the first settled tick after a mon change on the swap SUMMARY's Info page. The ROM's memo window (the last
+   * PrintMonInfo-order copy) still shows the outgoing mon there; `fromSlot` is that mon. Cleared by the next advance; never read by input.
+   */
+  monChangeTail?: { readonly fromSlot: number };
   /**
    * Ticks of gPaletteFade.active still to run after the entry fade-in is visibly done (SUMMARY_FADE_FINISH_TICKS);
    * Task_HandleInput ignores every key until it reaches 0.
@@ -689,7 +700,7 @@ function advancedCancelSlide(select: SummaryMoveSelectState): { cancelSlide?: Su
 /** Advance entry/exit and page-scroll state machines by one tick. Call every engine tick. */
 export function advanceSummaryScreen(state: SummaryScreenState): SummaryScreenState {
   const slide = state.moveCloseSlide;
-  const next = advanceSummaryScreenTask(state);
+  const next = advanceSummaryScreenTask(withoutMonChangeTail(state));
   if (!slide) return next;
   const elapsed = slide.elapsed + 1;
   if (elapsed >= SUMMARY_MOVE_SELECT_CLOSE_TICKS) return withoutCloseSlide(next);
@@ -756,6 +767,7 @@ function advanceSummaryScreenTask(state: SummaryScreenState): SummaryScreenState
       return {
         ...state,
         monTransition: null,
+        ...(state.page === "info" && state.returnTarget === "factorySwap" ? { monChangeTail: { fromSlot: state.monTransition.fromSlot } } : {}),
         inputLockTicks:
           state.page === "battleMoves" || state.page === "contestMoves"
             ? SUMMARY_MON_MOVES_INPUT_TAIL_TICKS
