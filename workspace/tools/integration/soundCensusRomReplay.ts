@@ -55,7 +55,7 @@ import { battleScriptIvsFromRandomWords, getFactoryRentalRange } from "../../src
 import { factoryMonLevel, factoryRecordLevelField, requireFactoryLvlMode } from "../../src/engine/factoryLevelMode.ts";
 import { battlerMoveSelectionIsForced } from "../../src/engine/factoryBattleScriptFullTurnDecision.ts";
 import { createFactoryCorpusPartyMember } from "../../src/engine/factoryCorpusParty.ts";
-import { NO_MOVES_MESSAGE_HOLD_AT, REJECTION_MESSAGE_HOLD_AT } from "../../src/engine/battleCommandPresentation.ts";
+import { NO_MOVES_MESSAGE_HOLD_AT, REJECTION_MESSAGE_HOLD_AT, battleCommandAiPassReadLost } from "../../src/engine/battleCommandPresentation.ts";
 import { PARTY_LIST_INPUT_ELAPSED } from "../../src/engine/partySelect.ts";
 import { PARTY_SELECT_OPEN_INPUT_FRAMES } from "../../src/engine/battlePartySelect.ts";
 import { createPlayer, createScriptPlayer, createSwapPolicy, PLAYER_POLICIES, roundSwapDecision, SWAP_POLICIES, type Player, type PlayerPolicyName, type SwapMon, type SwapPolicyName } from "./romReplayPlayers.ts";
@@ -391,7 +391,8 @@ function play(initial: any, record: boolean, patchRng: number | null = null, pla
   let lastReadHeld = false;
   const step = (buttons: readonly string[] = [], fresh: readonly string[] = buttons) => {
     if (++frame > frameBudget) throw new Error("frame budget");
-    if (battleSummaryReadLost(state)) fresh = [];
+    // aic3: and none while the foe's AI pass holds the action menu after a turn (core.ts's battleCommandAiPassReadLost).
+    if (battleSummaryReadLost(state) || battleCommandAiPassReadLost(state.battleCommandPresentation)) fresh = [];
     else lastReadHeld = buttons.length > 0;
     if (frame0 !== null) {
       const last = inputs.at(-1);
@@ -443,7 +444,8 @@ function play(initial: any, record: boolean, patchRng: number | null = null, pla
     }
     if (!owned()) ended = true;
   };
-  const phase = () => state.battleCommandPresentation?.lifecycle.phase;
+  // aic3: the action menu after a turn takes no key while the foe's AI pass runs; the policy's press waits it out (the ROM driver's goes in when RAM takes input).
+  const phase = () => battleCommandAiPassReadLost(state.battleCommandPresentation) ? "ai-pass" : state.battleCommandPresentation?.lifecycle.phase;
   const pulse = (b: string) => { step(); if (!ended) step([b]); if (!ended) step(); };
   function forcedSelector() {
     const s = state.battleForcedPartySelect;

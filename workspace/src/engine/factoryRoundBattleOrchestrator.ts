@@ -111,6 +111,7 @@ import {
   lockedHandoffDigStrikeAfterTailDelta,
   lockedHandoffFoeAiChoiceDelta,
   turnEndAfterPrintMoveEndRows,
+  actionMenuFoeAiPassInputBlockFrames,
   lockedHandoffAfterWishButFullHpDelta,
   endsInItemHealAfterMissNoAnimation,
   battleResolutionOpensWithFocusPunchPrePass,
@@ -2786,6 +2787,7 @@ function settledCommandForResolutionHandoff(
   cursors: FactoryBattleMoveSelectionCursors,
   boundaries: FactoryBattlePresentationBoundaries,
   usedMessageHoldFrames: number,
+  aiScriptMask: number,
 ): Readonly<{
   presentation: BattleCommandPresentationState;
   boundaries: FactoryBattlePresentationBoundaries;
@@ -2822,6 +2824,8 @@ function settledCommandForResolutionHandoff(
       opponent: boundaries[1]!.spriteVisible && !boundaries[1]!.liveSemiInvulnerableHidden,
     }),
     lifecycle: Object.freeze({ phase: "action-menu" as const, phaseElapsed: 0 }),
+    // aic3 (ISSUES #248): the foe's AI pass runs in the pass that draws this menu.
+    aiPassInputBlockFrames: actionMenuFoeAiPassInputBlockFrames(battle.rules.rulesContext.battlers[1], aiScriptMask),
   });
   return Object.freeze({
     presentation,
@@ -3587,6 +3591,7 @@ function advanceFactoryRoundBattleResolutionCore(
       state.moveSelectionCursors,
       settledBoundaries,
       state.usedMessageHoldFrames,
+      factoryAiScriptMask(state),
     );
     return Object.freeze({
       ...state,
@@ -3714,6 +3719,7 @@ function advanceFactoryRoundBattleResolutionCore(
     state.moveSelectionCursors,
     boundaries,
     state.usedMessageHoldFrames,
+    factoryAiScriptMask(state),
   );
   return Object.freeze({
     ...state,

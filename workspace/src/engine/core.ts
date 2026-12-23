@@ -753,7 +753,7 @@ import { drawTurn15PartySelectList } from "./battleScene.ts";
 import {
   createBattleCommandPresentationRenderView,
 } from "./battleCommandPresentationRender.ts";
-import type { BattleCommandPresentationState } from "./battleCommandPresentation.ts";
+import { battleCommandAiPassReadLost, type BattleCommandPresentationState } from "./battleCommandPresentation.ts";
 import {
   advanceFactoryRoundBattleStartIntro,
   advanceFactoryRoundBattleCommand,
@@ -1317,7 +1317,9 @@ function summaryReadLost(state: EngineState): boolean {
 }
 
 function tickEngineState(state: EngineState, buttons: ReadonlySet<GbaButton>): EngineState {
-  const keyReadLost = state.draftScreen.keyReadLost || summaryReadLost(state);
+  const keyReadLost = state.draftScreen.keyReadLost || summaryReadLost(state)
+    // aic3: the action menu after a turn is drawn, but the foe's AI pass holds the main loop past this tick's ReadKeys.
+    || battleCommandAiPassReadLost(state.factoryRoundBattleOrchestrator?.battleCommandPresentation);
   const { newKeys, newAndRepeatedKeys, heldKeys, next: keyRepeat } = keyReadLost
     ? { newKeys: NO_KEYS, newAndRepeatedKeys: NO_KEYS, heldKeys: remapHeld(buttons, state.keyRepeat.buttonMode), next: state.keyRepeat }
     : readKeys(buttons, state.keyRepeat);

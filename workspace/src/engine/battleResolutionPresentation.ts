@@ -12966,13 +12966,41 @@ export function lockedHandoffFoeAiChoiceDelta(
 ): number {
   if (aiScriptMask === 0) return 0;
   if (playerLockedMove === undefined || !TWO_TURN_MOVES.has(playerLockedMove) || foe === undefined) return 0;
-  if ((foe.status2 & (BATTLE_SCRIPT_STATUS2_MASKS.STATUS2_MULTIPLETURNS | BATTLE_SCRIPT_STATUS2_MASKS.STATUS2_RECHARGE)) !== 0) return 0;
+  if (foeSkipsAiChoice(foe)) return 0;
+  return Math.max(0, AI_CHOICE_LOCKED_TURN_ROWS_PER_DAMAGING_MOVE * foeAiDamagingMoveCount(foe) - AI_CHOICE_LOCKED_TURN_ROWS_OFFSET);
+}
+/** rls1: a locked foe (STATUS2_MULTIPLETURNS / RECHARGE) gets its action forced in `HandleTurnActionSelectionState` and runs no AI. */
+function foeSkipsAiChoice(foe: Readonly<{ status2: number }>): boolean {
+  return (foe.status2 & (BATTLE_SCRIPT_STATUS2_MASKS.STATUS2_MULTIPLETURNS | BATTLE_SCRIPT_STATUS2_MASKS.STATUS2_RECHARGE)) !== 0;
+}
+/** rls1: the foe moves the AI runs `AI_CalcDmg` + `TypeCalc` for (power > 1, PP > 0, not Focus Punch). */
+export function foeAiDamagingMoveCount(foe: Readonly<{ moves: readonly number[]; pp: readonly number[] }>): number {
   let damaging = 0;
   for (let slot = 0; slot < 4; slot += 1) {
     const move = foe.moves[slot] ?? 0;
     if (move !== 0 && move !== MOVE_FOCUS_PUNCH && (foe.pp[slot] ?? 0) > 0 && resolveBattleScriptCurrentMovePower(move) > 1) damaging += 1;
   }
-  return Math.max(0, AI_CHOICE_LOCKED_TURN_ROWS_PER_DAMAGING_MOVE * damaging - AI_CHOICE_LOCKED_TURN_ROWS_OFFSET);
+  return damaging;
+}
+/**
+ * aic3 (ISSUES #248, docs/aic1-ai-pass-input-block.md "aic3"): the action menu after a resolved turn is drawn in the main-loop pass that then runs the foe's
+ * `BattleAI_ChooseMoveOrAction` (`OpponentHandleChooseMove`), so for B whole frames no `ReadKeys` and no `AnimateSprites` run. B by AI mask and rls1's
+ * damaging-move count: the per-cell mode of 451 ROM turns (aic1 traces, 14 seeds, both scenes); a count with no ROM turn takes the nearest measured one.
+ * Mask 0 (challenge < 2) runs no script: B = 0 on 106 / 106 turns. Leave-one-seed-out mean |err| 1.00 frames (B = 0: 2.47), exact 38.6 % (11.1 %).
+ * Mask 1 with 4 damaging moves has no aic1 turn; its only ROM evidence is the tbd8 lab `tbd8-pu-dig-s1-on` (challenge 2, foe Dig x4), where the ROM takes a
+ * 2-frame A pulse that starts on the menu's first frame, so B <= 1 there: 1 (supervisor, 2026-12-23; the nearest-count fill gave 2 and lost that pulse).
+ */
+export const ACTION_MENU_AI_PASS_INPUT_BLOCK_FRAMES: Readonly<Record<1 | 7, readonly [number, number, number, number, number]>> = Object.freeze({
+  1: Object.freeze([0, 1, 1, 2, 1] as const),
+  7: Object.freeze([1, 1, 2, 5, 4] as const),
+});
+export function actionMenuFoeAiPassInputBlockFrames(
+  foe: Readonly<{ moves: readonly number[]; pp: readonly number[]; status2: number }> | undefined,
+  aiScriptMask: number,
+): number {
+  if (aiScriptMask === 0 || foe === undefined || foeSkipsAiChoice(foe)) return 0;
+  const table = ACTION_MENU_AI_PASS_INPUT_BLOCK_FRAMES[aiScriptMask === 1 ? 1 : 7];
+  return table[Math.min(4, foeAiDamagingMoveCount(foe))]!;
 }
 /**
  * chg6f (docs/parity-mac/round-replay.md "chg6e" / "chg6f"): an ordinary turn end (the next action menu follows) whose segment ends on a move's print, its `moveend`

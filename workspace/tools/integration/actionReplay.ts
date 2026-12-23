@@ -315,6 +315,23 @@ export function aiPassBlockedFirstKey(turn: number | null, rom: readonly ActionP
   }
   return true;
 }
+/** aic3 (docs/aic1-ai-pass-input-block.md "aic3"): once the engine blocks the post-turn menu too, a visit whose keys both sides lose to the block differs only in `draws`: the ROM's AI pass
+ * draws `Random()` inside a row's window, the engine's AI draws at the commit. This class: turn >= 1, challengeNum >= 2 (the AI script runs), every row equal on both sides but `draws`, and every
+ * row whose draws differ is the ROM drawing (>= 1) where the engine drew none, at a frame inside the block's bound (<= AI_PASS_BLOCK_MAX). A different cursor, frame or `after` is not this class. */
+export const AI_PASS_DRAWS_CLASS = "rom-ai-pass-draws-window";
+export function aiPassDrawsOnlyRows(turn: number | null, challengeNum: number | null, rom: readonly ActionPress[], engine: readonly ActionPress[]): boolean {
+  if (turn === null || turn < 1 || challengeNum === null || challengeNum < AI_PASS_MIN_CHALLENGE || rom.length === 0 || rom.length !== engine.length) return false;
+  let differing = 0;
+  for (let i = 0; i < rom.length; i += 1) {
+    const [r, e] = [rom[i]!, engine[i]!];
+    if (r.stage !== "menu" || e.stage !== "menu") return false;
+    if (JSON.stringify(actionSig({ ...r, draws: null })) !== JSON.stringify(actionSig({ ...e, draws: null }))) return false;
+    if (r.draws === e.draws) continue;
+    if ((r.draws ?? 0) < 1 || (e.draws ?? 0) !== 0 || r.frame > AI_PASS_BLOCK_MAX) return false;
+    differing += 1;
+  }
+  return differing > 0;
+}
 /** rpa12c: the text actions' (text-hold-a / text-stray) two named leftovers after rpa12b, as one class that only feeds matchExceptKnown (`match` stays exact).
  * (1) `menuReady` (and so the last row's `toNextInput`): the ROM's next action menu comes up B frames after the engine's, B = the AI scoring pass's input block (aic1, `rom-ai-pass-input-block`;
  * the drive does not record the measured B, so B is bounded: 0..AI_PASS_BLOCK_MAX, and above 0 only when the battle's challengeNum runs the AI script, aic1: B = 0 on every challengeNum < 2 turn;
@@ -364,9 +381,10 @@ export function battleActionCompare(entries: readonly BattleActionEntry[], rom: 
     const knownPartyGate = diffRows.length > 0 && !knownPartyWindow && partyGatePhaseRows(r, e);
     const knownSummaryMon = diffRows.length > 0 && !knownPartyWindow && !knownPartyGate && summaryMonLagRows(r, e);
     const aiPassBlock = isMenuAction(entry.action) && r !== undefined && e !== undefined && endOk && sideMatch && diffRows.length > 0 && aiPassBlockedFirstKey(entry.turn, r.presses, e.presses);
+    const aiPassDraws = !aiPassBlock && isMenuAction(entry.action) && r !== undefined && e !== undefined && endOk && sideMatch && diffRows.length > 0 && aiPassDrawsOnlyRows(entry.turn, challengeNum, r.presses, e.presses);
     const plain = endOk && sideMatch && (diffRows.length === 0 || knownLag);
     const textKnown = isTextAction(entry.action) && !plain ? textActionKnownRows(challengeNum, r, e) : null;
-    return { turn: entry.turn, action: entry.action, applied: true, match: plain, ...(knownLag ? { known: MOVE_OPEN_LAG_CLASS } : knownPartyWindow ? { known: PARTY_WINDOW_LAG_CLASS } : knownPartyGate ? { known: PARTY_GATE_PHASE_CLASS } : knownSummaryMon ? { known: SUMMARY_MON_LAG_CLASS } : {}), ...(aiPassBlock ? { knownDifference: AI_PASS_BLOCK_CLASS } : textKnown !== null ? { knownDifference: textKnown.block > 0 ? AI_PASS_BLOCK_CLASS : TEXT_DRAWS_WINDOW_NOTE, knownText: { aiPassBlock: textKnown.block, draws: "window" } } : {}), matchExceptKnown: plain || aiPassBlock || textKnown !== null || (endOk && sideMatch && (knownPartyWindow || knownPartyGate || knownSummaryMon)), ...(r?.pages === undefined && e?.pages === undefined ? {} : { pages: { rom: r?.pages ?? null, engine: e?.pages ?? null, menuReady: { rom: r?.menuReady ?? null, engine: e?.menuReady ?? null }, stalls: { rom: r?.stalls ?? null, engine: e?.stalls ?? null }, match: sideMatch } }), romEnd: r?.end ?? null, engineEnd: e?.end ?? null, ...(r?.end === "forfeit" ? { romOutcome } : {}),
+    return { turn: entry.turn, action: entry.action, applied: true, match: plain, ...(knownLag ? { known: MOVE_OPEN_LAG_CLASS } : knownPartyWindow ? { known: PARTY_WINDOW_LAG_CLASS } : knownPartyGate ? { known: PARTY_GATE_PHASE_CLASS } : knownSummaryMon ? { known: SUMMARY_MON_LAG_CLASS } : {}), ...(aiPassBlock ? { knownDifference: AI_PASS_BLOCK_CLASS } : aiPassDraws ? { knownDifference: AI_PASS_DRAWS_CLASS } : textKnown !== null ? { knownDifference: textKnown.block > 0 ? AI_PASS_BLOCK_CLASS : TEXT_DRAWS_WINDOW_NOTE, knownText: { aiPassBlock: textKnown.block, draws: "window" } } : {}), matchExceptKnown: plain || aiPassBlock || aiPassDraws || textKnown !== null || (endOk && sideMatch && (knownPartyWindow || knownPartyGate || knownSummaryMon)), ...(r?.pages === undefined && e?.pages === undefined ? {} : { pages: { rom: r?.pages ?? null, engine: e?.pages ?? null, menuReady: { rom: r?.menuReady ?? null, engine: e?.menuReady ?? null }, stalls: { rom: r?.stalls ?? null, engine: e?.stalls ?? null }, match: sideMatch } }), romEnd: r?.end ?? null, engineEnd: e?.end ?? null, ...(r?.end === "forfeit" ? { romOutcome } : {}),
       firstDiff: diffRows[0]?.i ?? null, rows };
   });
   return { match: actions.every((a) => a.match === true), matchExceptKnown: actions.every((a) => a.matchExceptKnown === true), applied: actions.filter((a) => a.applied).length, actions };

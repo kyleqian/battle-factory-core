@@ -96,3 +96,57 @@ Every seed's B at the same menu (the turn rpa12 calls turn 1 is trace 0, turn 2 
 - The pixel check covers 4 drives (66 turns), not all 26. The first action menu of a battle is not traced (rpa12: not blocked there, why not found).
 - The cycles are CPU-stepped masterCycles; K absorbs the pass's start phase, so the "frame phase at the start" is not a separate fitted input (the ceiling row shows it is not needed).
 - The traces and the report live in `.integration/evidence/aic1/` (not committed): `runs/{off,on}/ai-SEED.json`, `runs-px/`, `report.txt`, `job.sh`.
+
+## aic3: the rule, applied (2026-12-23; ISSUES #248; evidence `.integration/evidence/aic3/`)
+
+aic1 set a 90 % bar and declined; aic2 (`.integration/evidence/aic2/report.md`) showed that simple rules beat today's B = 0 in both seed-split directions. aic3 applies one under `docs/faithful-timing.md` D4 (one deterministic
+dominant measured policy, residuals quantified, no capture- or species-indexed table). aic2's per-move-effect table was not used: it memorises its 14 seeds.
+
+**Choice (`eval.py`, `eval_mode.py` on aic2's `dataset.json`: 451 ROM AI turns, 14 seeds, both scenes).** Two candidates: (a) one B per AI mask; (b) one B per (mask, rls1's damaging-move count: power > 1, PP > 0, not
+Focus Punch; the same `foeAiDamagingMoveCount` that `lockedHandoffFoeAiChoiceDelta` now calls). Each cell is fitted as the mode of its training turns (as aic2's constant); the median and the rounded mean were checked too and give
+the same ranking.
+
+| rule | leave-one-seed-out ex / w1 / mean abs err | split A->B ex / mae | split B->A ex / mae |
+| --- | --- | --- | --- |
+| B = 0 (before) | 11.1 % / 42.8 % / 2.47 | 0.0 % / 4.22 | 15.1 % / 1.83 |
+| (a) per mask (1 -> 1, 7 -> 5) | 32.8 % / 74.9 % / 1.15 | 33.3 % / 1.57 | 39.3 % / 0.81 |
+| **(b) per (mask, damaging count)** | **38.6 % / 78.5 % / 1.00** | **45.0 % / 1.57** | **48.3 % / 1.29** |
+
+(b) has the lower LOSO error and beats B = 0 on mean error and exact share in both directions, so it is the rule. Table (`ACTION_MENU_AI_PASS_INPUT_BLOCK_FRAMES`, `battleResolutionPresentation.ts`):
+
+| damaging moves | 0 | 1 | 2 | 3 | 4 |
+| --- | --- | --- | --- | --- | --- |
+| mask 1 (challenge 2-3): B, ROM turns | 0 (50 of 50 turns) | 1 (59 / 59) | 1 (78 of 129; 2 on 51) | 2 (23 of 31; 4 on 8) | 2: no ROM turn, nearest measured count |
+| mask 7 (challenge >= 4): B, ROM turns | 1: no ROM turn, nearest measured count | 1 (6 of 8) | 2 (36 of 78; 4 on 24) | 5 (45 of 59) | 4 (10 of 37; spread 3..16) |
+
+Mask 0 (challenge < 2, no AI script) and a locked foe (STATUS2_MULTIPLETURNS / RECHARGE, no AI run; rls1's gate) give B = 0. The first menu of a battle keeps #87's path (no block).
+
+**Engine.** `settledCommandForResolutionHandoff` (the action menu after a resolved turn, also after a forced switch-in) sets `aiPassInputBlockFrames` on the command presentation. While it is > 0 on the action menu,
+`battleCommandAiPassReadLost` is true: `core.ts` skips that tick's key read like rpa18's `summaryReadLost` (no `newKeys`, `keyRepeat` not advanced), and `advanceBattleCommandPresentation` counts it down with no bounce step
+(the ROM runs no `AnimateSprites` in the pass). The orchestrator-level drivers that mirror core's read loss do the same (`soundCensusRomReplay.ts` step, and its menu wait `phase()` waits out the block before a pulse).
+`battleScene.ts`'s `actionMenuInputReady` is the legacy Battle-2 route and is not involved. No RNG, decision or outcome change (Tier-1: same kernel trace and AI history for presses after the block).
+
+**How a player meets it.** For B frames after the next menu is drawn the ROM's `ReadKeys` does not run: a tap that starts and ends inside them is lost; a key still held when the pass ends is a new press on the
+first frame after it (`newKeys` is the difference to the last sample, taken before the pass). The engine does the same from its key reader. The player's sprite and healthbox bounce hold still for those frames.
+
+**Residual (D4).** The rule is right on 38.6 % of held-out ROM turns (LOSO), within one frame on 78.5 %, mean error 1.00 frame (was 2.47). Mask 1 is the good half; mask 7 with 3-4 damaging moves spreads 3..16 frames (the
+`AI_CalcDmg` division loops, aic1: the only path to more is a cycle model of the damage formula). In-sample on all 451 turns: Scene OFF 59.8 % exact / 0.75 mean error (B = 0: 8.7 % / 2.55), Scene ON 82.4 % / 0.44 (15.2 % / 2.33).
+
+**ROM proof (fresh drives, `rom/{before,after}`, Scene OFF, `REPLAY_BATTLE_ACTION=0:1:menu-wander,0:2:menu-wander`, the same ROM drive on both sides; before = the base src checked out, after = aic3).** Seeds 2179811
+(challenge 2), 2179802 (2), 2179803 (3), 2179805 (6), 2179800 (6): 10 post-turn menu visits.
+
+| | before | after |
+| --- | --- | --- |
+| visits whose cursors / frames / `after` equal the ROM's on every row | 0 / 10 | 8 / 10 |
+| rows equal (all fields) | 64 / 100 | 84 / 100 |
+| `matchExceptKnown` | 4 / 10 (`rom-ai-pass-input-block`) | 8 / 10 (`rom-ai-pass-draws-window`) |
+| exact `match` | 0 / 10 | 0 / 10 |
+
+No visit is an exact match on either side: once both sides lose the same key, the rows differ only in `draws` (the ROM's AI draws `Random()` inside the row's window, the engine's AI draws at the commit). That is the new
+compare class `rom-ai-pass-draws-window` (`actionReplay.ts` `aiPassDrawsOnlyRows`: turn >= 1, challenge >= 2, every row equal but `draws`, a differing row's ROM draws >= 1 where the engine's are 0, at a frame <= 16).
+2179802 stays DIFFERS both ways: the ROM loses the first two keys (aic1: B = 4), the engine (2 damaging moves at mask 1) one.
+
+**Known regression.** `tests/tbd8SpeedBoostAfterWeatherTick.test.ts` `tbd8-pu-dig-s1-on` (ROM lab, challenge 2, foe Dig x 4: the engine's B = 2 at mask 1 / 4 damaging moves, a cell with no ROM turn): turn 2's
+Speed Boost print -> next turn's first print is ROM + 4 rows, the test allows 0..2. The lab's 2-frame A pulse lands on menu frame 0 and is lost in the engine, not on the ROM. Not re-pinned (a ROM lab, not a soak seed).
+
+Not done: no new ROM AI traces (the brief: aic2's data only); the per-(mask, count) cells with no ROM turn (mask 1 x 4, mask 7 x 0) are unmeasured.
