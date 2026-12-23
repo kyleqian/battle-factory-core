@@ -40,14 +40,7 @@ exclusions are superseded. Unrelated expansions stay parked.
   moves a frame or two before the engine). Unmeasured: a swap three rows apart, the contest page's switch timings, the main selector's blink clock on exit.
 - **Read loss of the second selector (rpa24, 2026-12-22):** a DOWN inside the position switch takes the next key 2 advances later on the ROM (3 on 3026003),
   the engine 1: `ChangeSelectedMove` runs `PrintMoveDetails` for the second cursor too, so `summaryMoveStepReadLoss` should apply there. **Applied on `carry/rpa25`** (merge next run): ROM 4 views 0 -> 1 / 4, sweep 0 -> 8 / 20; the rest is the swap SUMMARY's phase-dependent width band (the first selector shows it too: ROM 2 on 6 of 10 steps at 250-279 px where rpa18's rule says 3), not second-selector specific.
-- **Pixels on `carry/rpa26`:** frames 125-127 -> 0 (the close slide under a mon change, also #251's mon-change case) and 144-145 -> 0 / 96 (a fitted late partial copy); still open: frame 110 (CANCEL printed one frame earlier on the ROM), 120 (a PP row), capture a frame 82 (904 px, a page change), a page change started mid slide (#251).
-
-## #251 — SUMMARY: a page / mon change or exit started mid move-select close slide does not draw the rest of the slide (rpa14b, 2026-12-21; a presentation residual)
-
-- **Symptom:** since rpa14b the move-select close takes input at once (ROM `CloseMoveSelectMode`, `pokemon_summary_screen.c:2021`), so a key can start a
-  page change while the panel slide still runs. The engine draws the slide (`moveCloseSlide`) only in the plain Moves-page render: `summary-battle-move-close-right-n3`
-  38 / 39 (frame 213, 774 px), `-n2` 29 / 38. Before rpa14b the input itself was 2 frames late. A first pixel fix made frame 213 worse (reverted).
-- **Lead:** draw the running slide under the page-change / mon-change / exit-fade renders (the ROM's slide is its own task beside them). Evidence `.integration/evidence/rpa14b/`.
+- **Pixels after pxr1 (2026-12-23):** frames 125-127 (rpa26), 144-145 (rpa26), 82 (the swap Info-page mon change) -> 0 and a page change taken mid close slide (#251, deleted: n3 39 / 39, n2 frames 212 / 213 -> 0) are fixed. Still open: frame 110 (238 px: the ROM prints CANCEL one frame earlier than `showCancel`'s elapsed >= 3; `SwitchToMoveSelection` prints it synchronously, so only a VBlank copy phase, no C ordering reason: not changed), 120 / 122 (45 / 56 px, a partial PP-copy row), and `summary-battle-move-close-right-n2` frames 214 / 216-222 (the ROM repeats a frame: a lag frame, a timing shift, not the slide).
 
 ## #248 — After a turn the ROM blocks input and the bounce while the foe AI scores its move (aic1, 2026-12-20; a timing residual with a lead)
 
