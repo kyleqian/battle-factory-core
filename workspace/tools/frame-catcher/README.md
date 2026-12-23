@@ -213,8 +213,10 @@ through the same tiles at different moments (the first look at Kyle's Tuber pick
   engine bug (or a set-up gap); it shows as content differences from that point on.
 - Presses between menus are replayed by frame offset: when the two sides drift apart inside a stretch, the presses that only speed
   up text land elsewhere, so long stretches are mostly timing; that is expected.
-- The test player's `full` policy browses the summary's move-select mode and other corners the driver has no cursor model for
-  (`steer_button`); a press there is replayed but not steered.
+- The summary's move select and move position switch (fct2): the ROM's sig of a `summary` menu is the live input task (`summary` / `msel` / `swit`, `summary_input_mode` in
+  `tools/audio/romRoundDriver.py`, the read the round replay's `SummaryKeyPump` uses; the position switch is a summary menu too, so it no longer ends the anchor), the engine's
+  sig carries `:sw` while its position switch is up, and a press waits for the input task its engine sig stands for (`plan.summary_mode_of`; at most `SUMMARY_MODE_WAIT` frames, then
+  it is made anyway and `summary-mode-timeout` is logged). The cursor inside the select is still not steered (`steer_button`); a press there is replayed once.
 - Pan changes of a running sound (`pan` events) are not compared; cry pitch / length details are not checked.
 - The draft's YES/NO: the ROM's `Select_Task_HandleYesNo` is live about 43 frames before the cursor is set to YES
   (`battle_factory_screen.c:1850`), so the driver reads NO, steers, and the comparator then drops the ROM's A click as a steer press
