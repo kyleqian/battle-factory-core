@@ -13,6 +13,11 @@ history.
 - **A side worker's edits landed in the MAIN checkout** (rpa23: recovered via a saved patch, ~10 min; the main tree was clean when the supervisor checked). Relative `cd` / absolute main-tree paths in a worktree session; a launcher pre-flight warning when the main tree turns dirty during a side run would catch it.
 - **`gate6CoverageManifest` fails in every worker worktree, also on an unchanged base** (fcc1: so the worker read the real failure as pre-existing; in the main tree it failed only because the new `STATUS2_TORMENT` test was a new manifest row; supervisor regenerated `8fba5800f2`, ~10 min). Briefs now say: regenerate it if it fails.
 - **`romRoundDriver.py` summary key pump: a key list that ends with the select open fails as "never took DOWN within 600 frames"** (rpa23, twice, ~10 min): the message should name the open select. A repeated A inside the ROM's lost-ReadKeys window reads as held (rpa23, ~15 min).
+- **ROM drives run 4-5x slower beside the final gates / importer loops** (txp4: ~140 s against ~30 s per drive, ~15 min). Expected on a loaded box; briefs now cap concurrent ROM drives at 2.
+- **Step scripts in `.integration/evidence/<step>/` hard-code the main checkout and do not exist in a fresh worktree** (txp4, rpa26: rebuilt `job.sh` / re-drove a capture, ~5-8 min each). Briefs now give the main-checkout path to copy from.
+- **The system python has no numpy / PIL** (rpa23b: compare scripts need `/srv/pokebench/vendor/mgba-venv/bin/python`, ~5 min); `swapSummaryPixelCompare.py --offset` prints ENGINE frame indices (rpa23b, ~8 min); `cmp.sh` past the last engine frame prints a traceback (rpa26, ~2 min).
+- **Draw-nothing `timingPause` commands count as bodies in the order / body scans** (txp5b: a new pause anywhere breaks the `liveSpriteOrderHost` sweep pins, ~10 min).
+- **`romRoundDriver.py` refuses a key list that ends with the B leaving the switch ("left the move select open")** (rpa25: a 4-row sweep needs a 13th key, the cap is 12). +1 on the rpa23 line above.
 - **`importers.sh run` exit 3 per budget** (fcc1: a ~700-file set took 4 calls of ~9 min): +1 on the 12-11 entry; works as designed, just slow.
 
 ## Worker / supervisor friction, 2026-12-21 run
