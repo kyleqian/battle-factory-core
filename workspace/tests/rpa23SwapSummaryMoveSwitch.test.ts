@@ -20,6 +20,7 @@ import {
   type FactoryRoundBattleOrchestratorState,
 } from "../src/engine/factoryRoundBattleOrchestrator.ts";
 import { createFactoryRentalPresentation } from "../src/engine/factoryRentalPresentation.ts";
+import { summaryMoveStepReadLoss } from "../src/engine/summaryMoveSelectLag.ts";
 import { switchRoundPlayerMoves } from "../src/engine/roundController.ts";
 import { advanceSummaryScreen, openSummaryScreen, requestSummaryMoveSelect, summaryMoveSwitchSwap, type SummaryMode, type SummaryScreenState } from "../src/engine/summaryScreen.ts";
 import type { GbaButton } from "../src/input.ts";
@@ -91,9 +92,9 @@ describe("rpa23 the swap summary's move position switch (Task_HandleInput_MoveSe
     expect(cancelled.moveSelect?.positionSwitch).toBeUndefined();
     expect(summaryMoveSwitchSwap(moved, cancelled)).toBeNull();
   });
-  it("the confirming A loses the next ReadKeys (the ROM takes the next key 4 advances after it); a selector move does not", () => {
+  it("the confirming A loses the next ReadKeys (the ROM takes the next key 4 advances after it); a selector move loses the step's own (rpa25)", () => {
     const moved = step(step(selectOpen("SUMMARY_MODE_NORMAL"), "A"), "DOWN");
-    expect(moved.moveSelect?.readLossTicks ?? 0).toBe(0);
+    expect(moved.moveSelect?.readLossTicks).toBe(summaryMoveStepReadLoss(rentals[1]!.moves[1], "battleMoves"));
     expect(step(moved, "A").moveSelect?.readLossTicks).toBe(3);
   });
   it("an exit that swaps nothing (B, A on the same row) loses one ReadKeys pass: the ROM takes the next key 2 advances after it (seeds 3026001..3)", () => {
