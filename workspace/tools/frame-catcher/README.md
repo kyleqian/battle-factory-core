@@ -59,6 +59,18 @@ the seed wins that far; seed 2 Scene OFF does).
 
 Press identity after a won battle (fcs2 / fcs3, tlp6): `python3 tools/frame-catcher/winPress.py [--catcher DIR] [--traces DIR] [--kind eot,future-sight,direct] [--detail] NAME...` takes each win's kind (end-of-turn KO, Future Sight / Doom Desire, direct) from `NAME.lines.txt` and prints whether the ROM took the replay of the engine's same SELECT press after the last faint.
 
+SUMMARY visits and the move position switch (fct1): `makeTrace.mjs ... --summary-visits P[,Q]` (default off; with it absent no stream is drawn from and every trace stays byte-identical) makes the
+test player open the SUMMARY with probability P at the swap screen's option window (`--policy winning-swap`: the stock `full` swap walk already presses at random) and in the battle party
+menu's submenu (voluntary and forced, every policy; at most 2 a menu), browse it (pages, mon changes, the Moves page's select), and, on the swap SUMMARY only (the battle party's is LOCK_MOVES),
+do a move position switch with probability Q (default 0.5; a quarter of them redraw on the same row, no swap). Its draws come from a third stream, so the battles are the ones P = 0 plays.
+Example (3 battles, streak 14 so the swap screen is reached): `--seed 29735 --scene off --policy winning-swap --start-streak 14 --battles 3 --summary-visits 1,1`.
+The option is recorded in the trace's `maker.summaryVisits`.
+
+Count what a trace visits: `node --experimental-strip-types --no-warnings tools/frame-catcher/visits.mjs TRACE.json [--game GAME_WORKSPACE] [--write] [--log]` replays it on the engine (no ROM) and prints one JSON
+line: party opens (`vol` / `forced`), party submenu opens, `sumOpen` by origin (draft / factorySwap / battleParty), move-select entries, position switches (`posSwitch`), swaps made / redraws without a swap, page and mon changes;
+`--write` writes `TRACE.visits.json`, `--log` adds the per-visit `[frame, what]` list. It counts the battle party's own summary (held by the party selector, not `state.summaryScreen`), which the fcs17 scratch script missed.
+Tests: `tests/frameCatcherFct1.test.ts`.
+
 Look at any frames of a kept run: `python3 tools/frame-catcher/peek.py RUNDIR out.png engine:17480-17740/52 rom:18420-18680/52`.
 
 Time: about 1 to 2 minutes per two-battle trace (engine 10 to 35 s, ROM 40 to 80 s, compare 10 to 30 s); Kyle's 50,000-frame live
