@@ -8,6 +8,13 @@ report `PAPERCUT: <what>, ~<minutes lost>` in their final message.
 Delete an entry when its underlying friction is fixed; git preserves its
 history.
 
+## Worker / supervisor friction, 2026-12-23 run
+
+- **A catcher trace is a button recording, valid only on the build it was made on** (fct3: fcs18's ws-29801 clean on f7a0c28208 stops on a later HEAD, ws-29804 turns into 443 position switches, ~10 min): `run.sh` could print the trace's build next to the game under test. `run.sh` from a `git archive` copy outside the repo (e.g. /tmp) cannot find `vendor/mgba-venv` and fails silently into `rom.log`.
+- **`visits.mjs --log` does not name the mon it moved** (fcs19: a scratch script to follow a switched order into later battles); `winning-swap` loses by battle 2-4 in half the seeds, so a `--battles 5` batch plays 2-5.
+- **A tool that sets `globalThis.__POKEBENCH_PLAYER_NAME__` in-process leaks into later test files** (isolate:false): `visits.mjs` broke `pnm273PlayerName` in the full suite (supervisor, ~10 min; fixed `68938805f5`, as `harnessPlayerName.ts` does: skip under `VITEST`).
+- **`firstSoundCheck.mjs` did not find the browser's unpacked system libraries** (libnspr4.so; supervisor, ~5 min; fixed `36e99a43a3`).
+
 ## Worker / supervisor friction, 2026-12-22 run
 
 - **A side worker's edits landed in the MAIN checkout** (rpa23: recovered via a saved patch, ~10 min; the main tree was clean when the supervisor checked). Relative `cd` / absolute main-tree paths in a worktree session; a launcher pre-flight warning when the main tree turns dirty during a side run would catch it.
@@ -18,7 +25,7 @@ history.
 - **The system python has no numpy / PIL** (rpa23b: compare scripts need `/srv/pokebench/vendor/mgba-venv/bin/python`, ~5 min); `swapSummaryPixelCompare.py --offset` prints ENGINE frame indices (rpa23b, ~8 min); `cmp.sh` past the last engine frame prints a traceback (rpa26, ~2 min).
 - **Draw-nothing `timingPause` commands count as bodies in the order / body scans** (txp5b: a new pause anywhere breaks the `liveSpriteOrderHost` sweep pins, ~10 min).
 - **`romRoundDriver.py` refuses a key list that ends with the B leaving the switch ("left the move select open")** (rpa25: a 4-row sweep needs a 13th key, the cap is 12). +1 on the rpa23 line above.
-- **Catcher: a SUMMARY visit with no page / mon change leaves no `summary` entry in the engine's menu list** (fcs18: the ROM driver stops `stuck-at-unplanned-menu`, 2 of 6 games); a 6-trace batch at JOBS=2 outlives a 580 s shell timeout before `verdicts.txt` (split to <= 3); `timeline.json` `buttons` counts press and release.
+- **Catcher batches:** a 6-trace batch at JOBS=2 outlives a 580 s shell timeout before `verdicts.txt` (split to <= 3; fcs18, fct3, fcs19 all used nohup + exit files); `timeline.json` `buttons` counts press and release. (The no-change SUMMARY anchor gap: FIXED by fct3.)
 - **Catcher in a worktree:** `oracle/emerald_core.py` looks for `vendor/` at `.worktrees/vendor` (needs `PYTHONPATH=/srv/pokebench/vendor/libmgba-py` and the mgba venv python); `makeTrace.mjs` takes OUT.json positionally (`--out` fails with a `writeFileSync` error); no per-press delivered count in `tools/frame-catcher/` (fct2, ~10 min).
 - **`importers.sh run` exit 3 per budget** (fcc1: a ~700-file set took 4 calls of ~9 min): +1 on the 12-11 entry; works as designed, just slow.
 
