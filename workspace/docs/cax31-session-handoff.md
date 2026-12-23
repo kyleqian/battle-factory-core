@@ -1165,6 +1165,8 @@ before btn1 (no A press), and a D-pad held in the move menu never acts as B.
 
 ## From the Mac, 2026-12-23 (top layer): fold mac/sndw1
 
+**DONE by the 12-23 run (13:30): `mac/sndw1` merged (`2aa80e5689`, no conflicts; typecheck 0; full suite and `play:random` with it: see the PROGRESS top entry).** The ops script may re-add this section: drop it then.
+
 **Merge `refs/remotes/mac/sndw1` (`b3bd91751`, one commit on `b32437b65`) at run start**, before the plan's audits, with the usual gates,
 and keep it in every later build; then mark this section DONE with the merge commit (keep it until 2026-12-25; the ops script adds it again
 if it is missing). Read `docs/sndw1-sounds-before-tap.md`.
