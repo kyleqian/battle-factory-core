@@ -5,6 +5,13 @@ Newest entry on top. Keep only ~3 entries here; archive the rest to
 
 ---
 
+## 2026-12-24 — CAX31 daily run (supervisor, Opus 5.5, 2026-12-23 13:30 -> 2026-12-24 05:30 UTC): IN PROGRESS
+
+- **State:** IN PROGRESS. Run start on `6918f397b9` clean; merged `mac/sndw1` (`2aa80e5689`, the top layer's item), `carry/rpa25` (`fdcf955d09`), `carry/rpa26` (`fb56b4abf4`); one doc conflict each in `round-replay.md` (both paragraphs kept). rpa26's 9 tests: 7 fail on the pre-rpa26 code. Typecheck 0. **No DEFERRED items.**
+- **Decision (reversible):** rpa26 (ii), the swap SUMMARY Moves-page late partial copy at a 29-glyph budget, is kept as a D4 measured CPU-load rule (one constant, not species- or capture-indexed; presentation only; residual 0-96 px on 4 ROM captures; `docs/faithful-timing.md` class, rpa18 precedent).
+- **Round hunt 20261223:** 1,727 rounds, 10 DIFFER = triage 4 Struggle stall + 6 cap artifact: no engine difference. Luck hunt: every design covered.
+- **Running:** full suite on `fb56b4abf4`; fct3 (side lane: the catcher's summary anchor gap, fcs18 F1 / F2).
+
 ## 2026-12-23 — CAX31 daily run (supervisor, Opus 5.5, 2026-12-22 13:30 -> 2026-12-23 05:30 UTC): wind-down: one rule difference from the round hunt fixed (Torment refusal and Fury Cutter); the swap SUMMARY's move switch added (ROM-proven to persist into later battles); Triple Kick timing fixed; every gate green
 
 - **State:** master clean, no push. **No DEFERRED items.** Final engine = src of `39595391ce` (later commits: tools, tests, docs). **ENGINE_BUILD `eb-1e7d2e19cdbb08f2`** (tell the website). **Carry for the next run: `carry/rpa25`** (the switch's second selector read loss; merges cleanly) and `carry/rpa26` (#251 / #253 pixels; one part a fitted 29-glyph budget to judge; see the handoff). Not merged, kept: `wip/txp5-unmerged`, `wip/txp5b-engine-rule` (rejected, ISSUES #254).
