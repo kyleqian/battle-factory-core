@@ -161,7 +161,7 @@ export function scanRoute(seed: number, slots: readonly (0 | 1 | 2 | 3)[]) {
   const entryKnown = first.nextEventSequence === 0;
   const predicted = predictLentOrders(on, entryKnown);
   const bodies = on.commands.filter(row => row.type === "move-animation").map((row, index) => {
-    const command = row.command as { eventSequence: number; timingPause?: true; animation?: { moveId: number; attacker: number } };
+    const command = row.command as { eventSequence: number; animation?: { moveId: number; attacker: number } };
     // prep18: the Dig unleash is lent a measured post-setup constant (digUnleashLend), not the tracker's order (the setup's own
     // attacker hide invalidates the tracker); it is a separate lend and is not part of the tracker-vs-pure-transform invariant.
     const digUnleashConstant = command.animation?.moveId === 91
@@ -172,8 +172,6 @@ export function scanRoute(seed: number, slots: readonly (0 | 1 | 2 | 3)[]) {
     const deferred = row.spriteOrderDeferred === true;
     if (deferred) row = { ...row, spriteOrderInput: undefined };
     return {
-      // txp5b: a `timingPause` (pau1) is a draw-nothing pause, not a body: the orchestrator lends it no order (the foe-first locked print's lead after the player's charge print).
-      pause: command.timingPause === true,
       index, digUnleashConstant, sequence: command.eventSequence, deferred, moveId: command.animation?.moveId ?? 0, side: command.animation?.attacker === 0 ? "player" : "opponent",
       known: row.spriteOrderInput !== undefined, predicted: predicted.get(command.eventSequence) ?? null,
       agrees: JSON.stringify(row.spriteOrderInput ?? null) === JSON.stringify(predicted.get(command.eventSequence) ?? null),

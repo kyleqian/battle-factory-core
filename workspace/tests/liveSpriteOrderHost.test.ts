@@ -51,9 +51,7 @@ const scanRoute = (seed: number, slots: readonly (0 | 1 | 2 | 3)[]) => {
 // transform (0 mismatches): compared / hostKnown 846 / 745 -> 847 / 746, declines and laterAfter unchanged.
 // trp1: + the sweep's 2 Scene ON TURN_TRAP general-animation command edges (both with a known host), each equal to the pure transform
 // (0 mismatches): compared / hostKnown 847 / 746 -> 849 / 748, declines and laterAfter unchanged.
-// txp5b: seed 18's foe-first locked print lead (a draw-nothing timing pause after the player's Dig charge print) adds one known command edge, equal to the pure transform
-// (0 mismatches): compared / hostKnown 849 / 748 -> 850 / 749, declines and laterAfter unchanged.
-const SWEEP_PIN = { compared: 850, hostKnown: 749, declines: 0, laterAfter: 65 };
+const SWEEP_PIN = { compared: 849, hostKnown: 748, declines: 0, laterAfter: 65 };
 const bodies = (run: Replay) => run.commands.filter(row => row.type === "move-animation");
 
 function expectRulesEqual(on: Replay, off: Replay): void {
@@ -107,9 +105,8 @@ describe("live sprite-order seam (presentation-only, tracked across modelled bod
       // The host may decline where the pure prediction is known (a consumer gate, a host-only invalidation); it must never
       // lend an order the prediction does not.
       for (const body of route.bodies) expect(body.mismatch || (!body.agrees && body.known), `seed ${seed} body ${body.index}`).toBe(false);
-      // txp5b: draw-nothing timing pauses (seed 18: the foe-first locked print lead after the player's Dig charge print) are no bodies.
-      later += route.bodies.filter(body => body.index > 0 && !body.pause).length;
-      laterKnown += route.bodies.filter(body => body.index > 0 && !body.pause && body.known).length;
+      later += route.bodies.filter(body => body.index > 0).length;
+      laterKnown += route.bodies.filter(body => body.index > 0 && body.known).length;
       // Rung 2 (docs/postko-consumer-audit.md §4): after a modelled opponent faint + summary + send-out the occupancy is
       // role-isomorphic to the entry and later bodies may lend pi(F) (checked == the pure prediction above). After a
       // player-side unit (player faint, player switch-in, trainer slide) the lend still declines for the rest of the battle.
@@ -129,7 +126,7 @@ describe("live sprite-order seam (presentation-only, tracked across modelled bod
       if (ko) postKoLent += route.bodies.filter(body => body.sequence > ko.sequence && body.known).length;
       // Once unknown, never known again in the same battle (no resync). The Dig unleash's measured constant lend is masked
       // as unknown above and is not a tracker body (prep47 (A): seed 0's opponent Dig continuation keeps the tracker known).
-      const tracked = route.bodies.filter(body => !body.digUnleashConstant && !body.pause);
+      const tracked = route.bodies.filter(body => !body.digUnleashConstant);
       const firstUnknown = tracked.findIndex(body => !body.known);
       if (firstUnknown >= 0) {
         expect(tracked.slice(firstUnknown).every(body => !body.known)).toBe(true);
@@ -167,7 +164,7 @@ describe("live sprite-order seam (presentation-only, tracked across modelled bod
         if (!pure.cursor.order.known || JSON.stringify([view.free, view.occupied, view.battlerSlots])
           !== JSON.stringify([pure.cursor.order.free, pure.cursor.occupied, pure.battlerSlots])) mismatches += 1;
       }
-      for (const body of route.bodies.filter(row => row.index > 0 && !row.pause)) {
+      for (const body of route.bodies.filter(row => row.index > 0)) {
         later += 1;
         if (before.preBody.get(body.sequence)?.cursor.order.known) laterBefore += 1;
         if (after.preBody.get(body.sequence)?.cursor.order.known) laterAfter += 1;

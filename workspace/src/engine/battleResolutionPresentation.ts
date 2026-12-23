@@ -5486,10 +5486,7 @@ function twoTurnSecondPrintLead(
   const exec = event.provenance.instructionExecution;
   // ttb1 / mmc1: the press lead is a locked continuation's (mmc1: for the foe's Dig / Fly / Bounce too, once the miss / status continuation runs the confirm walk; dgt1: for the player's too, its charge tail now carrying the rows); after another action's MoveEnd the transition already carries the print's ROM row (bht1: residual 0 after KC / Slash / super effective / asleep). A placeholder previous body (a move with no live adapter and no body-lead rule, e.g. Growl) is 21 .. 27 rows short and keeps the lead as cover; Tackle is a live body since mtr4 (mtr5: in `MTR5_SHAPE_A_MOVE_IDS`, so the lead is dropped: ttf1-solarbeam-slowfoe-tackle-on SE 201 ROM 1288, engine 1286).
   if (currentMove === MOVE_SKULL_BASH_ID && actionSnapshot!.attacker === 0 && previous?.provenance?.sourceLabel === "BattleScript_MoveEnd" && !previousActionBodyIsPlaceholder(events, index, true)) return { leadFrames: SKULL_BASH_STRIKE_AFTER_ACTION_LEAD_ROWS };
-  // chg6 (round replay 2180135 T2 Scene ON, ROM `gBattlescriptCurrInstr` per frame): Razor Wind too. The foe's super-effective print's waitmessage end W -> MoveEnd, `moveend` (two sprite calls), `end`,
-  // `EffectRazorWind` + `TwoTurnMovesSecondTurn` + `HitFromAccCheck` up to `attackstring` (9 executions) -> the strike glyph at W + 20, which the transition already gives; the press lead 6 - 10 + 9 = 5 put it at
-  // W + 25. Its lse4 gap-print body rule (why `playerChargeTailMove` leaves it out) is the body's, not this print's.
-  if ((currentMove === MOVE_SOLAR_BEAM || currentMove === RAZOR_WIND_MOVE_ID || actionSnapshot!.attacker === 1 || playerChargeTailMove(currentMove)) && (previous?.provenance?.sourceLabel === "BattleScript_MoveEnd" || endsAtMoveEndItemHealTail(previous) || previous?.provenance?.sourceLabel === UNDERGROUND_BONUS_MISSED_SCRIPT) && !previousActionBodyIsPlaceholder(events, index, true)) return null;
+  if ((currentMove === MOVE_SOLAR_BEAM || actionSnapshot!.attacker === 1 || playerChargeTailMove(currentMove)) && (previous?.provenance?.sourceLabel === "BattleScript_MoveEnd" || endsAtMoveEndItemHealTail(previous) || previous?.provenance?.sourceLabel === UNDERGROUND_BONUS_MISSED_SCRIPT) && !previousActionBodyIsPlaceholder(events, index, true)) return null;
   const afterConfusionPrint = previous?.payload.kind === "message" && previous.provenance?.sourceLabel === CONFUSION_ENDED_SCRIPT && previous.provenance.instructionExecution !== undefined
     ? previous.provenance.instructionExecution + (firstInTurnConfusionEndedHead ? TWO_TURN_AFTER_FIRST_CONFUSION_PRINT_ROWS : TWO_TURN_AFTER_CONFUSION_PRINT_ROWS) : 0;
   return { leadFrames: TWO_TURN_SECOND_PRINT_PRESS_ROWS - (actionSnapshot!.attacker === 0 ? TWO_TURN_PLAYER_NO_PRESS_ROWS : 0) + exec - afterConfusionPrint + (event.provenance.sourceLabel === "BattleScript_PrintMoveMissed" ? TWO_TURN_MISS_PRINT_EXTRA_ROWS : 0) - (currentMove === MOVE_SKULL_BASH_ID && actionSnapshot!.attacker === 0 ? SKULL_BASH_STRIKE_PRINT_TRIM_ROWS : 0) };
@@ -13029,16 +13026,7 @@ function segmentRunsSkullBashStrike(segment: BattleResolutionSegment): boolean {
 /**
  * snd5 (Scene ON; ROM labs snd5-{sw,sp,ss,st,sg,sh,sl,sm}-s1: Solar Beam's release turn after a faster foe's no-damage move): the foe's first used print of the locked release turn opens `u` rows after the engine's fixed
  * turn-end handoff, u being the print's instruction execution (the same 6 + u the turn's first print has after a menu press: charge glyph -> the next turn's foe print is ROM 113 + u: Splash 115, Thunder Wave 115,
- * Double Team 116, Harden 117, Growl / Leer 119 against the engine's 113 for every u). Razor Wind has the same start gap (-2 / -4 / -6); its "release body 5 rows long" was the strike print's press lead (chg6).
- * chg6 (ISSUES #254; round replay `.integration/evidence/chg6/`, the ROM's per-frame `gBattlescriptCurrInstr`, Scene ON 2180242 Bounce T1, 2180233 Fly T1, 2180117 Dive T0, 2180135 Razor Wind T2,
- * 2180120 Solar Beam T0): the same holds for every player charge print that ends the turn, command by command. From the charge print's `waitmessage B_WAIT_TIME_LONG` end W the ROM runs `return`, then
- * `setsemiinvulnerablebit` for the semi-invulnerable moves only (t = 1: `BattleScript_FirstTurnSemiInvulnerable`, battle_scripts_1.s:1992-1995; Razor Wind / Sky Attack / Solar Beam `call` then `goto`),
- * `goto BattleScript_MoveEnd`, `setbyte`, `moveend` (1 row plus one per MOVEEND_ATTACKER_VISIBLE / TARGET_VISIBLE sprite call: the engine's S 1-row sprite-visibility commands), `end` and the turn end
- * (main loop at W + 9 on all five rounds), `BattleTurnPassed`'s blank print (W + 11), the locked turn's action pass, `RunTurnActionsFunctions`, the foe's script head (u executions) and its `attackstring`:
- * the foe's first glyph at W + 21 + t + S + u + A, A being the foe AI pass's lag rows (#226 / #248: 0 on 2180117 / 2180135, 1 on 2180242 / 2180233 and snd5's labs, 5 on 2180120 at challengeNum 4).
- * The engine's fixed tail puts it at W + 22 + S + (H - 64), H the charge print's hold (dgt1's player hold 3 + tbd3's opener shortfall: Bounce 67, Dive 68, Fly 70, Razor Wind / Solar Beam 64).
- * So the foe's print waits t + u - 1 + A - (H - 64) rows, A taken as snd5's measured 1 (a D4 constant: the residual is the AI pass's 0 / 1, not a move's): Bounce 4, Fly 1, Dive 1 (ROM 0),
- * Razor Wind u (ROM u - 1), Solar Beam u (snd5, also when the player faints before the release). Razor Wind's strike print after that foe action then drops its press lead (`twoTurnSecondPrintLead`).
+ * Double Team 116, Harden 117, Growl / Leer 119 against the engine's 113 for every u). Razor Wind has the same start gap (-2 / -4 / -6) but a release body 5 rows long, so it is not covered here.
  */
 function endsInChargeTurnPrint(previous: BattleResolutionSegment | undefined): boolean {
   const events = previous?.events ?? [];
@@ -13048,35 +13036,23 @@ function endsInChargeTurnPrint(previous: BattleResolutionSegment | undefined): b
   }
   return false;
 }
-/** chg6: the foe AI pass's lag rows the rule takes (snd5's labs, Bounce 2180242, Fly 2180233; Dive 2180117 / Razor Wind 2180135 have 0). */
-export const CHARGE_PRINT_FOE_FIRST_AI_PASS_ROWS = 1;
-/** chg6: t + u - 1 + A - (the player's charge print's hold - 64); null unless the previous turn's last print is the player's charge print. */
-export function chargePrintToFoeFirstPrintRows(previous: BattleResolutionSegment, u: number): number | null {
-  const events = previous.events;
-  let index = events.length - 1;
-  while (index >= 0 && events[index]!.payload.kind !== "message") index -= 1;
-  const charge = events[index];
-  if (charge === undefined || charge.payload.kind !== "message" || charge.payload.actionSnapshot?.attacker !== 0) return null;
-  const command = previous.commands.find((candidate) => candidate.type === "message" && candidate.eventSequence === charge.sequence);
-  if (command?.type !== "message") return null;
-  const semiInvulnerableTail = SEMI_INVULNERABLE_STRIKE_MOVE_IDS.has(charge.payload.actionSnapshot.currentMove ?? -1) ? 1 : 0;
-  return semiInvulnerableTail + u - 1 + CHARGE_PRINT_FOE_FIRST_AI_PASS_ROWS - ((command.timing.holdFrames ?? 0) - WAITMESSAGE_LONG_TIMING.holdFrames);
+function segmentRunsSolarBeamRelease(segment: BattleResolutionSegment): boolean {
+  return segment.events.some((event) => event.payload.kind === "message" && event.payload.messageId === "STRINGID_USEDMOVE"
+    && event.payload.actionSnapshot?.attacker === 0 && event.payload.actionSnapshot.currentMove === MOVE_SOLAR_BEAM);
 }
 function lockedTurnPrintLead(segment: BattleResolutionSegment, previous?: BattleResolutionSegment): BattleResolutionPresentationCommand | null {
   const sceneOff = (segment.beforeRules.rulesContext.hitMarker & BATTLE_SCRIPT_HITMARKER_NO_ANIMATIONS) !== 0;
   const first = segment.events[0];
   if (first === undefined || first.payload.kind !== "message" || first.payload.messageId !== "STRINGID_USEDMOVE") return null;
-  if (!sceneOff && first.payload.actionSnapshot?.attacker === 1 && endsInChargeTurnPrint(previous)) {
-    const u = first.provenance?.instructionExecution;
-    const rows = u === undefined || u > USED_MOVE_LEAD_MAX_U ? null : chargePrintToFoeFirstPrintRows(previous!, u);
-    if (rows === null) return null;
-    if (rows <= 0) return null;
+  if (!sceneOff && first.payload.actionSnapshot?.attacker === 1 && segmentRunsSolarBeamRelease(segment) && endsInChargeTurnPrint(previous)) {
+    const solarU = first.provenance?.instructionExecution;
+    if (solarU === undefined || solarU > USED_MOVE_LEAD_MAX_U) return null;
     return Object.freeze({
       type: "move-animation" as const,
       timingPause: true as const,
       eventSequence: first.sequence,
       battler: 0 as const,
-      timing: Object.freeze({ minimumFrames: rows }),
+      timing: Object.freeze({ minimumFrames: solarU }),
     });
   }
   if (!sceneOff && first.payload.actionSnapshot?.attacker === 1 && segmentRunsSkullBashStrike(segment)) {
