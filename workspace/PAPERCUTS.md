@@ -18,6 +18,7 @@ history.
 - **The system python has no numpy / PIL** (rpa23b: compare scripts need `/srv/pokebench/vendor/mgba-venv/bin/python`, ~5 min); `swapSummaryPixelCompare.py --offset` prints ENGINE frame indices (rpa23b, ~8 min); `cmp.sh` past the last engine frame prints a traceback (rpa26, ~2 min).
 - **Draw-nothing `timingPause` commands count as bodies in the order / body scans** (txp5b: a new pause anywhere breaks the `liveSpriteOrderHost` sweep pins, ~10 min).
 - **`romRoundDriver.py` refuses a key list that ends with the B leaving the switch ("left the move select open")** (rpa25: a 4-row sweep needs a 13th key, the cap is 12). +1 on the rpa23 line above.
+- **Catcher in a worktree:** `oracle/emerald_core.py` looks for `vendor/` at `.worktrees/vendor` (needs `PYTHONPATH=/srv/pokebench/vendor/libmgba-py` and the mgba venv python); `makeTrace.mjs` takes OUT.json positionally (`--out` fails with a `writeFileSync` error); no per-press delivered count in `tools/frame-catcher/` (fct2, ~10 min).
 - **`importers.sh run` exit 3 per budget** (fcc1: a ~700-file set took 4 calls of ~9 min): +1 on the 12-11 entry; works as designed, just slow.
 
 ## Worker / supervisor friction, 2026-12-21 run
