@@ -114,7 +114,7 @@ describe("aic3: the foe AI pass blocks the next action menu's input", () => {
     expect(aiPassDrawsOnlyRows(1, 2, rom, rom)).toBe(false); // nothing differs: a plain match
     expect(aiPassDrawsOnlyRows(1, 2, rom, [press("RIGHT", 0, 0, 1, 0), ...tail])).toBe(false); // the engine took the key: another row differs
     const entry = { battle: 0, turn: 1, action: "menu-wander" } as never;
-    const out = battleActionCompare([entry], [{ turn: 1, action: "menu-wander", end: "return", presses: rom }] as never, [{ turn: 1, action: "menu-wander", end: "return", presses: engine }] as never, null, 2).actions[0] as Record<string, unknown>;
+    const out = (battleActionCompare([entry] as never, [{ turn: 1, action: "menu-wander", end: "return", presses: rom }] as never, [{ turn: 1, action: "menu-wander", end: "return", presses: engine }] as never, null, 2) as unknown as { actions: Record<string, unknown>[] }).actions[0]!;
     expect([out.match, out.matchExceptKnown, out.knownDifference]).toEqual([false, true, AI_PASS_DRAWS_CLASS]);
   });
 });
