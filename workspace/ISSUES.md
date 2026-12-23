@@ -34,15 +34,14 @@ exclusions are superseded. Unrelated expansions stay parked.
   the engine 1: `ChangeSelectedMove` runs `PrintMoveDetails` for the second cursor too, so `summaryMoveStepReadLoss` should apply there. **Applied on `carry/rpa25`** (merge next run): ROM 4 views 0 -> 1 / 4, sweep 0 -> 8 / 20; the rest is the swap SUMMARY's phase-dependent width band (the first selector shows it too: ROM 2 on 6 of 10 steps at 250-279 px where rpa18's rule says 3), not second-selector specific.
 - **Pixels after pxr1 (2026-12-23):** frames 125-127 (rpa26), 144-145 (rpa26), 82 (the swap Info-page mon change) -> 0 and a page change taken mid close slide (#251, deleted: n3 39 / 39, n2 frames 212 / 213 -> 0) are fixed. Still open: frame 110 (238 px: the ROM prints CANCEL one frame earlier than `showCancel`'s elapsed >= 3; `SwitchToMoveSelection` prints it synchronously, so only a VBlank copy phase, no C ordering reason: not changed), 120 / 122 (45 / 56 px, a partial PP-copy row), and `summary-battle-move-close-right-n2` frames 214 / 216-222 (the ROM repeats a frame: a lag frame, a timing shift, not the slide).
 
-## #248 — After a turn the ROM blocks input and the bounce while the foe AI scores its move (aic1, 2026-12-20; a timing residual with a lead)
+## #248 — After a turn the ROM blocks input and the bounce while the foe AI scores its move: remainder after aic3 (aic1, 2026-12-20; aic3 FOLDED 2026-12-23)
 
-- **Symptom:** at challengeNum >= 2 the next action menu is drawn but the ROM reads no key and runs no AnimateSprites for the length of the AI pass
-  (`BattleAI_DoAIProcessing` in one main-loop pass): 557 ROM turns, OFF mean 2.55 / median 2 / max 16 frames, ON 2.33 / 1 / 15; >= 1 frame on ~88 % of turns
-  (AI mask 7: 4.5 mean), 0 at challengeNum < 2. The engine blocks 0, so a key pressed in that window is taken a few frames early and the bounce keeps moving.
-- **Lead (not taken, below the 90 % bar set for aic1):** `B = floor((K + predicted AI cycles) / 280896)` from a board-only predictor (foe moves, PP)
-  hits 62.7 % exact / 89.3 % within 1 frame on held-out turns (the current 0 hits ~10 %); per-command cycles depend on the stats divided, so command
-  counts alone do worse. A D4 faithful-timing rule with that predictor would be a large step closer; `docs/aic1-ai-pass-input-block.md` (cycle table,
-  `aiPassModel.py`). Compare class `rom-ai-pass-input-block` covers the menu actions meanwhile. Turn 1 keeps #87.
+- **Folded (aic3, `docs/aic1-ai-pass-input-block.md` "aic3", D4 measured):** the action menu after a resolved turn (and after a forced switch-in) reads no key and does
+  not bounce for B frames, B by AI mask and rls1's damaging-move count (mask 1: 0 / 1 / 1 / 2 / 1, mask 7: 1 / 1 / 2 / 5 / 4 for 0..4 moves; mask 0 and a locked foe 0; turn 1
+  keeps #87). Leave-one-seed-out on aic1's 451 ROM AI turns: exact 11.1 % -> 38.6 %, within 1 42.8 % -> 78.5 %, mean |err| 2.47 -> 1.00 frames; 5 fresh ROM rounds: 0 -> 8 of 10
+  post-turn menu visits equal on every row. The mask 1 / 4-moves cell has no aic1 turn; it is 1 from the tbd8 ROM lab (supervisor).
+- **Open:** mask 7 with 3-4 damaging moves spreads 3..16 frames (the damage calculation's own cycles; aic1's "project of its own"); 2179802 (ROM B = 4, engine 2).
+  The per-move-effect table aic2 tried (54 % exact) memorises its 14 seeds: not used.
 
 ## #247 — Rented-ball display on the rental screen: the remainder after bal1 (rpa8b / bal1, 2026-12-20; a timing residual)
 
