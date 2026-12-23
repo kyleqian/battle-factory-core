@@ -1039,6 +1039,51 @@ Engine rule tried and rejected (branch `wip/txp5b-engine-rule`): "Scene ON, afte
 (u = the foe script head's rows, t = 1 for `setsemiinvulnerablebit`) fixed the Bounce 2180242 / Fly 2180233 strike turns, but score9 against `mid-39595391ce` was mixed:
 held-out T2H ON +15 (seed 8090 res2, a Razor Wind charge turn), T2V ON +8, T2 ON -4, T2U ON -8. Evidence `.integration/evidence/txp5b/`.
 
+**chg6 (2026-12-23, ISSUES #254, Scene ON first; evidence `.integration/evidence/chg6/`: `b0` = master before, `a1` = after, `job.sh`, `sum.py`, `leads.py`).** The cause, command by command, from the ROM's
+per-frame `gBattlescriptCurrInstr` / `gBattleMainFunc` in the text-trace drive (txp5b's `chg.py`) against the engine's per-row command keys. W = the row the charge print's `waitmessage B_WAIT_TIME_LONG`
+ends (printer done + 1 + 64). ROM rows after W, the same on all five rounds: `return` W+1, `setsemiinvulnerablebit` (semi-invulnerable moves only, t = 1), `goto BattleScript_MoveEnd`, `setbyte`, `moveend` (1 row plus one per
+`MOVEEND_ATTACKER_VISIBLE` / `MOVEEND_TARGET_VISIBLE` sprite call; S = 1 for Fly / Bounce / Dive, 2 for Razor Wind / Solar Beam), `end`; main loop at W+9 (t + S = 2 here), `BattleTurnPassed`'s blank print W+11, then
+the action pass (8 rows plus A, the foe AI pass's lag rows), `RunTurnActionsFunctions`, the foe's head (u executions) and `attackstring`: **the foe's glyph = W + 21 + t + S + u + A.** The engine:
+the charge message's hold H ends at W - 1 + (H - 64), then the S 1-row sprite-visibility commands (these are the ROM's moveend sprite calls, correctly modelled), 8 turn-end + 14 handoff rows: **glyph = W + 22 + S + (H - 64).**
+So the missing rows are t + u - 1 + A - (H - 64), H - 64 being dgt1's player hold 3 + tbd3's opener shortfall that sit in the action-to-action path. That is txp5b's rule with A = 1 (snd5's eight Solar Beam labs, Bounce, Fly).
+Why txp5b failed held-out: **a second error, Razor Wind's strike print after the foe's action kept the press lead `6 - 10 + u` = 5 rows** (`twoTurnSecondPrintLead`; every other two-turn move drops it after another
+action's MoveEnd, Razor Wind was left out only because its lse4 "gap-print" body rule excludes it from `playerChargeTailMove`). ROM 2180135: the foe's super-effective print's W -> `MoveEnd`, `moveend` (two sprite calls),
+`end`, `EffectRazorWind` + `TwoTurnMovesSecondTurn` + `HitFromAccCheck` to `attackstring` (9) -> strike glyph W + 20, the engine's transition gives W + 20 without the lead. That lead had hidden the foe print's -5 on the
+strike (held-out 8090 res2: base +3, txp5b +6, both fixes +1). Both fixes are on branch **`wip/chg6` (`bddbb3413d`, Tier-1 `tests/chg6ChargePrintToFoeFirstPrint.test.ts`, fails without it), NOT folded**: see the score9 tables below. The charge box entry (Bounce 8, Dive 7, Fly 5 rows early) is the same
+structure one step earlier: the ROM prints `STRINGID_EMPTYSTRING3` at the effect script's start + E (`attackcanceler` then `printstring`; E = Bounce 10, Dive 9, Fly 7, Razor Wind 6), i.e. at the box command's entry +
+(8 - the opener shortfall), the lead the charge print already carries; the engine draws the box at its entry. Its animation start is 2 / 1 rows early and the print lead 2 long (Bounce) on the ROM rows; left as is
+(the charge SE leads are fitted on that start; moving the box alone is a pixel-only change with no compare stage here). Solar Beam 2180120's -5 is not a charge command: the foe's Earthquake + Focus Band tail
+(`FocusBandActivates` waitmessage -> `DoHitAllWithUndergroundBonus` empty print -> the Solar Beam script start) is 21 ROM rows, 16 on the engine; its foe also has A = 5 at challengeNum 4 (#226 / #248). Pages (first page of the foe's print in the locked turn; whole lists in `sum.py a1` / `b0`):
+
+| seed / turn | move (P) | scene | t, S, u, A, H | ROM | engine master | engine `wip/chg6` | rest of the turn on `wip/chg6` |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 2180242 T1 | Bounce | on | 1, 1, 6, 1, 67 | 354 | 350 (-4) | 354 | 410 / 520 exact; box 168 / 160 (open) |
+| 2180233 T1 | Fly | on | 1, 1, 6, 1, 70 | 575 | 574 (-1) | 575 | 640 / 751 / 975 exact; box 407 / 402 (open) |
+| 2180117 T0 | Dive | on | 1, 1, 4, 0, 68 | 399 | 399 | 400 (+1, A) | +1; box 155 / 148 (open) |
+| 2180135 T2 | Razor Wind | on | 0, 2, 6, 0, 64 | 759 | 754 (-5) | 760 (+1, A) | strike 1159: 1159 before (lead cover), 1160 after |
+| 2180120 T0 | Solar Beam | on | 0, 2, 2, 5, 64 | 960 | 952 (-8) | 954 (-6) | -6: 5 Focus Band tail + A 5 vs 1 |
+| same five | | off | | | | unchanged | 2180117 exact; 2180242 / 2180233 / 2180120 ROM +1, 2180135 engine +1 (txp4's table) |
+
+The ON engine shows one more `text-hold-a` release (2180135 757) after the change: the driver's 120-row stall timer runs from the charge print because the engine has no `BattleTurnPassed` blank print (OFF already has it, 421); a driver artifact, not a timing row.
+score9 on `bddbb3413d` (`wip/chg6`). Held-out, `chg6-t2h-bddbb3413d` against `mid-t2h-39595391ce` (done): T2H ON 3,452 -> 3,410 (**-42**; 8090 res2 15 -> 5, res6 54 -> 22), T2H OFF 633 -> 633 (+0).
+Tuning, `chg6-bddbb3413d` against `mid-39595391ce` (35 of 46 cells done when this was written; the supervisor finishes it with `score9.sh --wait chg6-bddbb3413d 540 --base mid-39595391ce`), the cells that moved:
+
+| corpus (seeds) | scene | exact | offset | missing | extra | mass | base mass | d mass | d exact |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| T2 (25) | ON | 4,909 | 968 | 0 | 0 | 1,180 | 1,184 | -4 | +0 |
+| T2V (12) | ON | 2,275 | 529 | 0 | 0 | 731 | 723 | +8 | -4 |
+| T2U (12) | ON | 1,598 | 238 | 0 | 0 | 321 | 329 | -8 | +0 |
+| T2O (28) tuning | ON | 5,311 | 1,969 | 0 | 0 | 2,889 | 2,953 | -64 | -2 |
+| T2M (28) tuning | ON | 5,305 | 1,387 | 0 | 0 | 2,273 | 2,309 | -36 | +5 |
+| T2J (28) tuning | ON | 5,081 | 1,347 | 0 | 0 | 2,171 | 2,181 | -10 | +0 |
+
+ON tuning sum so far -114 (OFF: no cell moved; the change has no Scene OFF path). **Not folded: T2V ON +8 > 5**, one window, seed 3871 res10 (d10): the player's Dig strike turn after a charge turn behind
+the foe's action, the foe's Aerial Ace misses first (u 4, the shape of Dive 2180117's missed Swift, A = 0 there too); the rule's A = 1 puts the strike SEs 141 / 14 / the faint +2 (base 0). So the source rows are
+settled, and so is the Razor Wind strike lead; the open part is A, the action pass's lag rows between `BattleTurnPassed`'s blank print and `GetWhoStrikesFirst` (ROM 0 on 2180117 / 2180135 and, from its SE rows, not a text drive, 3871 res10; 1 on 2180242 /
+2180233 / snd5's labs, 5 on 2180120). That is the foe AI pass of #248 / #226, a CPU-time quantity: no one constant covers the six moves' rounds, so it is not a D4 rule. Fold `wip/chg6` only with an A model
+(#248's predictor) or with the Razor Wind strike-lead half alone after its own score9 (not run: it moves only Razor Wind strike turns after a foe action, and without the foe-first half they go 5 rows late).
+Importer set of `battleResolutionPresentation.ts` on the branch: 35 of 42 batches PASS before the gate failed (`.integration/evidence/chg6/imp`).
+
 ## What the engine takes from the ROM, and why
 
 The overworld's VBlank handler draws one `Random()` every frame (`main.c`, VBlankIntr; it skips only during link, recorded and Frontier

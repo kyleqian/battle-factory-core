@@ -13,22 +13,16 @@ defects are all authorized in the finish-up mission (`docs/factory-finish-scope.
 gameplay / RNG when proved against source; use main-lane ownership and gameplay gates. Historical presentation-only
 exclusions are superseded. Unrelated expansions stay parked.
 
-## #254 — The locked strike turn after a charge move starts its text off the ROM's (txp4, 2026-12-22; a timing residual)
+## #254 — The locked strike turn after a charge move starts its text off the ROM's (txp4, 2026-12-22; chg6 2026-12-23: cause found, rule on `wip/chg6`, not folded)
 
-- **Symptom (text-row replay, `.integration/evidence/txp4/`, round-replay doc "txp4"):** the first page of the second (strike) turn after a
-  two-turn move is 1 row off in Scene OFF (ROM later after Solar Beam 2180120 / 2180262, Bounce 2180242, Fly 2180233; engine later after
-  Razor Wind 2180135) and 4-8 rows EARLY on the engine in Scene ON (Solar Beam 2180120, Bounce 2180242, Fly 2180233); the offset holds for the rest of
-  the turn. No source proof of the cause yet. Not driven: foe-user charge turns (seeds 2180131 / 2180147 / 2180151 / 2180155 have the moves).
-- **txp5 (2026-12-22, killed at its cap, NOT merged; branch `wip/txp5-unmerged`, evidence `.integration/evidence/txp5/`):** lead: a semi-invulnerable
-  charge turn runs `setsemiinvulnerablebit` between the charge print's `return` and `goto BattleScript_MoveEnd` (Solar Beam / Razor Wind go straight to the
-  `goto`), so its tail to `BattleTurnPassed` may be 11 rows, not 10 (+1 row on the strike turn). But a general rule broke the Dig lab
-  `dig1-player-bell-off`, Dive 2180117 and `chg4-dig-lightscreen-on` (ON), and the worker narrowed it to Fly / Bounce, Scene OFF: case fitting, rejected.
-  The Scene ON 4-8 rows are not explained by it.
-- **txp5b (Opus, 2026-12-22):** part of the Scene ON offset was the replay's page stamp (fixed: the page is the first glyph, `a04b589282`). The rest: the foe's
-  first print of the strike turn; ROM 95 rows from the charge print's printer-done to its glyph in all three rounds. A rule with the foe script head's rows
-  (branch `wip/txp5b-engine-rule`) fixed Bounce / Fly but moved held-out T2H ON +15 (a Razor Wind charge, seed 8090) and T2V ON +8: not folded. Also open:
-  the charge box enters 8 / 5 rows before the ROM's `printstring` (chg4 / chg5's rule), Solar Beam's print 5 rows early (6 of the box's 8 commands run
-  after the charge animation on the ROM).
+- **Cause (chg6, round-replay doc "chg6", ROM per-frame `gBattlescriptCurrInstr`, Scene ON):** from the charge print's waitmessage end W the ROM puts the foe's first glyph at W + 21 + t + S + u + A
+  (t = `setsemiinvulnerablebit`, S = moveend's sprite calls, u = the foe's head, A = the action pass's AI lag rows); the engine at W + 22 + S + (H - 64), H the charge print's hold (dgt1 + tbd3's rows of the
+  action-to-action path). Second error: Razor Wind's strike print after the foe's MoveEnd kept a 5-row press lead (the cover that failed txp5b's held-out 8090 window).
+- **Branch `wip/chg6` (`bddbb3413d`):** both fixes, A = 1. Round replay ON exact on Bounce 2180242 / Fly 2180233, +1 on Dive 2180117 / Razor Wind 2180135 (their A is 0), Solar Beam 2180120 -8 -> -6;
+  score9 held-out T2H ON -42, tuning ON -114 so far, but **T2V ON +8** (seed 3871 res10, a Dig strike after the foe's missed Aerial Ace, A = 0 there): not folded.
+- **Open:** a model of A (the foe AI pass, #248's predictor), then fold `wip/chg6`; Scene OFF (ROM +1 on Bounce / Fly / Solar Beam = A, engine +1 on Razor Wind 2180135, not explained); the charge box enters at its
+  command entry, the ROM prints it entry + (8 - the opener shortfall) rows later (Bounce 8, Dive 7, Fly 5; a pixel-only shift, not changed); Solar Beam 2180120's -5 is the foe's Earthquake + Focus Band tail
+  (21 ROM rows, 16 engine), not a charge command. Not driven: foe-user charge turns (seeds 2180131 / 2180147 / 2180151 / 2180155).
 
 ## #253 — Swap SUMMARY move position switch: four pixel residuals after rpa23b (2026-12-22; presentation residuals)
 
