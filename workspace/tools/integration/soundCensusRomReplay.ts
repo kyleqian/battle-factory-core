@@ -444,7 +444,8 @@ function play(initial: any, record: boolean, patchRng: number | null = null, pla
     }
     if (!owned()) ended = true;
   };
-  const phase = () => state.battleCommandPresentation?.lifecycle.phase;
+  // aic3: the action menu after a turn takes no key while the foe's AI pass runs; the policy's press waits it out (the ROM driver's goes in when RAM takes input).
+  const phase = () => battleCommandAiPassReadLost(state.battleCommandPresentation) ? "ai-pass" : state.battleCommandPresentation?.lifecycle.phase;
   const pulse = (b: string) => { step(); if (!ended) step([b]); if (!ended) step(); };
   function forcedSelector() {
     const s = state.battleForcedPartySelect;
