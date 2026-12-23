@@ -6,6 +6,7 @@
 import type { EngineState } from "../engine/core.ts";
 import { presentedMoveIds } from "../engine/animAssetNeeds.ts";
 import { factoryBattleBgm } from "../engine/battleStartSounds.ts";
+import { summaryCrySpecies } from "../engine/screenSounds.ts";
 
 /** One SE start: [m4a song id, the pan it starts at (null: an unpanned PlaySE)]. The player plays the recording nearest that pan. */
 export type BattleSe = readonly [number, number | null];
@@ -44,6 +45,11 @@ export interface BattleSoundRequest {
   readonly calledMoves: readonly number[];
   /** The battle music (BGM_BATTLE_FRONTIER, or the Frontier Brain's). */
   readonly bgm: number;
+  /**
+   * sndw1: the rental draft's six species (cry ids). Their SUMMARY plays each one's cry (NORMAL: rentals are at full HP), on the first
+   * open and on every mon change, so scrolling the rentals met six first-use cry loads. Named as soon as the draft deals them.
+   */
+  readonly cries?: readonly number[];
 }
 
 /** A kernel party member (FactoryCorpusPartyMemberState): numeric species and move ids. The rules nest them as `playerKernelParty[i]` and `currentOpponent.rentalRecords[i].member`. */
@@ -62,11 +68,22 @@ function members(node: unknown, side: 0 | 1, out: BattleSoundMon[], depth: numbe
   for (const value of Object.values(record)) members(value, side, out, depth + 1);
 }
 
+/** sndw1: the current draft's rental species as cry ids (empty before the first deal). */
+function rentalCries(state: EngineState): number[] {
+  const out: number[] = [];
+  for (const mon of state.draftScreen?.rentals ?? []) {
+    const id = summaryCrySpecies(mon.species);
+    if (id !== undefined && !out.includes(id)) out.push(id);
+  }
+  return out;
+}
+
 /** Tracks the request of the battle the state is in or heading to; `update` says when it names something new. */
 export class BattleSoundNeeds {
   private rules: unknown = null;
   private key = "";
   private request: BattleSoundRequest | null = null;
+  private criesKey = "";
 
   /** The latest request (null before the first round has parties). */
   get current(): BattleSoundRequest | null {
@@ -79,6 +96,19 @@ export class BattleSoundNeeds {
    * opponent until the next one is built, so a resume into the swap screen fetches nothing for a battle that is over.
    */
   update(state: EngineState): boolean {
+    const battle = this.updateBattle(state);
+    const cries = rentalCries(state);
+    const key = cries.join(",");
+    if (key === this.criesKey && !battle) return false;
+    this.criesKey = key;
+    if (cries.length === 0 && this.request?.cries === undefined) return battle;
+    const scene = state.battleSceneMode === "on" ? "on" : "off";
+    const base = this.request ?? { scene, mons: Object.freeze([]), calledMoves: Object.freeze([]), bgm: factoryBattleBgm(false) };
+    this.request = { ...base, cries: Object.freeze(cries) };
+    return true;
+  }
+
+  private updateBattle(state: EngineState): boolean {
     const rules = state.factoryRoundBattleOrchestrator?.round?.rules;
     const scene = state.battleSceneMode === "on" ? "on" : "off";
     if (rules === undefined || (rules.phase !== "presentingBattleStart" && rules.phase !== "battleActive")) {
@@ -118,6 +148,7 @@ export class BattleSoundNeeds {
   reset(): void {
     this.rules = null;
     this.key = "";
+    this.criesKey = "";
     this.request = null;
   }
 }

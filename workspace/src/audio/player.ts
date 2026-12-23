@@ -88,6 +88,10 @@ export interface AudioStats {
   battlePrefetched: number;
   /** fsn1: battle requests received. */
   battleRequests: number;
+  /** sndw1: files downloaded before audio was live (no decode yet: the first tap decodes them from memory). */
+  warmed: number;
+  /** sndw1: decodes that used those downloaded bytes instead of fetching. */
+  warmHits: number;
 }
 
 export interface AudioContextLike {
@@ -274,6 +278,16 @@ class Player implements AudioPlayer {
   /** fsn1: the latest battle request, and the one whose files were queued. */
   private battleRequest: BattleSoundRequest | null = null;
   private battleQueued: BattleSoundRequest | null = null;
+  /**
+   * sndw1: the prefetch set downloaded before audio is live. Browsers start an AudioContext only inside a user gesture, so the prefetch used
+   * to wait for the first tap and the first sounds after every page load were first-use loads (late or joined part-way, fsn1). The bytes are
+   * fetched as soon as sound is on; the decode still waits for the live context and reads them from here. Keyed by URL; dropped once decoded.
+   */
+  private readonly bytes = new Map<string, Promise<ArrayBuffer>>();
+  private warmedCommon = false;
+  private battleWarmed: BattleSoundRequest | null = null;
+  private readonly byteQueue: string[] = [];
+  private byteWorkers = 0;
   private readonly counters: AudioStats = {
     state: "off",
     enabled: false,
@@ -297,6 +311,8 @@ class Player implements AudioPlayer {
     prefetched: 0,
     battlePrefetched: 0,
     battleRequests: 0,
+    warmed: 0,
+    warmHits: 0,
   };
   private readonly onGesture = (): void => {
     if (this.enabled) this.activate();
@@ -339,6 +355,7 @@ class Player implements AudioPlayer {
     this.timer = this.setTimer(() => this.pump(), PUMP_MS);
     this.armGestures();
     if (this.enabled) this.activate();
+    this.warmAhead();
   }
 
   // ---- public API ----
@@ -375,6 +392,7 @@ class Player implements AudioPlayer {
     if (enabled) {
       this.armGestures();
       this.activate();
+      this.warmAhead();
     } else {
       this.silence();
       if (this.master && this.ctx) this.master.gain.setValueAtTime(0, this.ctx.currentTime);
@@ -440,6 +458,7 @@ class Player implements AudioPlayer {
     this.counters.battleRequests += 1;
     this.battleRequest = request;
     if (this.audible()) this.prefetchAhead();
+    else this.warmAhead();
   }
 
   private handle(event: SoundEvent, t: number): void {
@@ -569,20 +588,75 @@ class Player implements AudioPlayer {
   private prefetchAhead(): void {
     if (!this.prefetched) {
       this.prefetched = true;
-      const files = new Set<string>();
-      const { sounds } = this.assets.manifest;
-      for (const [key, sound] of Object.entries(sounds)) {
-        const [kind, id] = key.split(":");
-        if (this.format === "aac" && this.aacPending.has(sound.file)) continue;
-        if ((kind === "bgm" && PREFETCH_BGM.includes(Number(id))) || (kind === "se" && PREFETCH_SE.includes(Number(id)))) files.add(sound.file);
-      }
-      this.enqueue(files, false);
+      this.enqueue(this.startFiles(), false);
     }
     const request = this.battleRequest;
     if (request !== null && request !== this.battleQueued) {
       this.battleQueued = request;
       this.enqueue(this.battleFiles(request), true);
     }
+  }
+
+  /** The start-up set: the Lobby / draft BGM and the common UI SEs. */
+  private startFiles(): Set<string> {
+    const files = new Set<string>();
+    const { sounds } = this.assets.manifest;
+    for (const [key, sound] of Object.entries(sounds)) {
+      const [kind, id] = key.split(":");
+      if (this.format === "aac" && this.aacPending.has(sound.file)) continue;
+      if ((kind === "bgm" && PREFETCH_BGM.includes(Number(id))) || (kind === "se" && PREFETCH_SE.includes(Number(id)))) files.add(sound.file);
+    }
+    return files;
+  }
+
+  /** sndw1: while sound is on but not live yet, download (not decode) the start-up set and the latest battle request's files. */
+  private warmAhead(): void {
+    if (this.destroyed || !this.enabled || this.unsupported || this.audible()) return;
+    if (!this.warmedCommon) {
+      this.warmedCommon = true;
+      this.enqueueBytes(this.startFiles());
+    }
+    const request = this.battleRequest;
+    if (request !== null && request !== this.battleWarmed) {
+      this.battleWarmed = request;
+      this.enqueueBytes(this.battleFiles(request));
+    }
+  }
+
+  private enqueueBytes(files: Iterable<string>): void {
+    for (const file of files) {
+      const url = this.urlFor(this.pathFor(file, this.format));
+      if (url === undefined || this.bytes.has(url) || this.loaded.has(file) || this.byteQueue.includes(url)) continue;
+      this.byteQueue.push(url);
+    }
+    while (this.byteWorkers < PREFETCH_WORKERS && this.byteQueue.length > 0) {
+      this.byteWorkers += 1;
+      void this.drainBytes();
+    }
+  }
+
+  private async drainBytes(): Promise<void> {
+    try {
+      for (let url = this.byteQueue.shift(); url !== undefined && !this.destroyed; url = this.byteQueue.shift()) {
+        if (this.bytes.has(url)) continue;
+        this.counters.warmed += 1;
+        await this.fetchOnce(url).catch(() => undefined);
+      }
+    } finally {
+      this.byteWorkers -= 1;
+    }
+  }
+
+  /** One download per URL: a decode waits for a download already under way instead of starting a second one. */
+  private fetchOnce(url: string): Promise<ArrayBuffer> {
+    let promise = this.bytes.get(url);
+    if (!promise) {
+      this.counters.fetches += 1;
+      promise = this.fetchBytes(url);
+      this.bytes.set(url, promise);
+      promise.catch(() => this.bytes.delete(url));
+    }
+    return promise;
   }
 
   private enqueue(files: Iterable<string>, battle: boolean): void {
@@ -632,6 +706,7 @@ class Player implements AudioPlayer {
       }
     };
     const on = request.scene === "on";
+    for (const species of request.cries ?? []) cry(species, "NORMAL");
     for (const mon of request.mons) cry(mon.species, "NORMAL");
     if (table !== undefined) {
       for (const mon of request.mons) {
@@ -680,8 +755,9 @@ class Player implements AudioPlayer {
       const url = this.urlFor(path);
       if (url === undefined || this.ctx === null) continue;
       try {
-        this.counters.fetches += 1;
-        const bytes = await this.fetchBytes(url);
+        if (this.bytes.has(url)) this.counters.warmHits += 1;
+        const bytes = await this.fetchOnce(url);
+        this.bytes.delete(url);
         const buffer = await decode(this.ctx, bytes);
         this.counters.decoded += 1;
         let bias = 0;
