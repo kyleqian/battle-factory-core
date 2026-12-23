@@ -616,3 +616,46 @@ PAPERCUT: `run.sh` run from a `git archive` copy of the workspace outside the po
 
 - `.integration/evidence/fct3/` (gitignored): `game/` (export of fb56b4abf4), `traces/` (copies of fcs18's three), `run/` (29803, 29804 on HEAD), `run2/` (29801 on HEAD), `run3-f7/` (29804 on f7a0c28208, game at /tmp/g_f7), `run4-oldcatcher-head/` (29801, old catcher on HEAD), `run5-newcatcher-f7/` (29801, new catcher on f7a0c28208), `*.log`, `*.exit`, `go*.sh`.
 - Tested code: catcher commit a17fe5517a (fct3) on worker/side-20261223-133424 over master fb56b4abf4.
+
+## fcs19: the swap / battle-party SUMMARY and move switches on the HEAD engine, 10 whole games
+
+Gameplay check of the engine after rpa25 (the move switch's second selector loses key reads) and rpa26 (close-slide drawing under a mon change; the swap Moves-page late window copy), with the fct3 catcher. Doc only; no src/ or tools change (so no importer tests needed).
+
+**Engine under test: worker/side-20261223-135902 HEAD c718f48a9cf38db37d74ad2fc2552825eb0f67fe** (master c718f48a9c, the fct3 merge; a `git archive` export under `.integration/evidence/fcs19/game`). **The traces were made on this same build** (`makeTrace.mjs --game` the export), as fct3's PAPERCUT asks. ROM side: mgba venv with `PYTHONPATH=/srv/pokebench/vendor/libmgba-py`. Mode: the catcher default (NORMAL), no L / hold mutations. `run.sh` JOBS=2, `nice -n 10`, KEEP=0, four invocations of 3 / 3 / 3 / 1 traces under nohup with exit files (no shell timeout); about 37 minutes in all. Traces: `makeTrace.mjs --policy winning-swap --battles 5 --summary-visits 1,1`, seeds 29811-29820, 5 Scene OFF and 5 Scene ON, 5 at streak 14 (`--start-streak 14`, so the swap screen is reached), 5 at streak 0.
+
+| trace | seed | scene | streak | frames (engine) | battles ended / stop | swap SUMMARY | battle-party SUMMARY | move selects | position switches (swapped / redraw) | verdict | menus compared | ROM stop | sound | picture |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| ws-29811-off-s14 | 29811 | OFF | 14 | 46368 | 5 / battles | 8 | 10 | 16 | 8 (3 / 5) | identical | 80/80 | engine-trace-end | 0 | 224 |
+| ws-29812-on-s14 | 29812 | ON | 14 | 55770 | 3 / round-over | 2 | 12 | 4 | 2 (2 / 0) | identical | 81/81 | engine-trace-end | 0 | 237 |
+| ws-29813-off-s14 | 29813 | OFF | 14 | 60000 | 5 / max-frames | 6 | 14 | 8 | 6 (4 / 2) | identical | 103/103 | engine-trace-end | 0 | 180 |
+| ws-29814-on-s14 | 29814 | ON | 14 | 38015 | 3 / round-over | 4 | 6 | 7 | 4 (3 / 1) | identical | 55/55 | engine-trace-end | 0 | 1100 |
+| ws-29815-off-s14 | 29815 | OFF | 14 | 15699 | 2 / round-over | 2 | 4 | 6 | 2 (2 / 0) | identical | 18/18 | engine-trace-end | 3 | 75 |
+| ws-29816-on | 29816 | ON | 0 | 38485 | 3 / round-over | 4 | 8 | 4 | 4 (3 / 1) | identical | 43/43 | engine-trace-end | 1 | 247 |
+| ws-29817-off | 29817 | OFF | 0 | 54270 | 5 / battles | 8 | 8 | 11 | 8 (4 / 4) | identical | 99/99 | engine-trace-end | 0 | 177 |
+| ws-29818-on | 29818 | ON | 0 | 31899 | 3 / round-over | 4 | 4 | 7 | 4 (4 / 0) | identical | 43/43 | engine-trace-end | 0 | 269 |
+| ws-29819-off | 29819 | OFF | 0 | 46429 | 4 / round-over | 4 | 12 | 7 | 4 (4 / 0) | identical | 76/76 | engine-trace-end | 0 | 139 |
+| ws-29820-on | 29820 | ON | 0 | 60000 | 3 / max-frames | 6 | 10 | 10 | 6 (4 / 2) | identical | 82/82 | engine-trace-end | 0 | 137 |
+
+(Visits from `visits.mjs --write` on the export. "battles ended / stop": makeTrace's own line: `battles` = the 5 asked for were played, `round-over` = a battle was lost and the challenge ended, `max-frames` = the 60000-frame cap. 29813 played its 5 battles and then hit the cap on the same frame. **29820 was made with `--battles 5` and again with `--battles 4`: both stop at 60000 frames with 3 battles ended** (Scene ON is slow; the 4-battle trace is the one used, it is the same game); no trace was dropped to fewer battles for the cap otherwise. Only 3 of 10 traces reached 5 battles; 5 lost a battle first (29815 already in battle 2).)
+
+Totals: **10 of 10 traces gameplay-identical, 680 of 680 action menus compared, every ROM run ended `engine-trace-end` with every anchor matched (anchorsMatched = anchorsTotal in all 10, 83 to 312)**; no desync, no `stuck-at-unplanned-menu`, 0 `summary-mode-timeout`, 0 `anchor-left-early`. The driver log holds only `anchors-skipped` (the first `draft.cursor`, 1 per trace) and `rescue-a` (29812: 1, 29818: 2). Visits in the 10 games: 177 party-menu opens, 68 submenu opens, **48 swap-screen SUMMARY opens, 88 battle-party SUMMARY opens, 2 draft SUMMARY opens, 80 move selects, 48 move position switches (33 swapped two moves, 15 redrew on the same row), 253 page changes and 61 mon changes** inside summaries. Streak 14: 5 traces, streak 0: 5; Scene OFF 5, ON 5.
+
+**Position switches before a compared menu: 48 of 48** (all 33 swaps too; every trace was compared to its end, so each switch is followed by at least one compared menu; the gameplay compare checks species, HP, item, moves and PP of every party slot in order at every action menu). **Later battles a switched order was seen in:** from the engine's per-menu party list (identical to the ROM's, which the verdict says), a mon whose moves are a permutation of its first-seen order (first seen in either party) shows up in a **later battle in 5 traces: 29814 (battle 2), 29816 (1), 29817 (1 and 3), 29818 (1 and 2), 29820 (1, 2 and 3): 9 battles, 10 mon-battle observations, all identical on the ROM**. The other 5 traces' 15 swaps left no net changed order at any menu (scratch check on 29815: its 2 swaps are the same pair 0<->1 on the same mon, which cancel; the others viewed mons that were not kept, or cancelled the same way). So the persistence of a switched order is confirmed on the ROM through 3 later battles (29820), but only 10 mon-battles and with at most 4 battles per trace; rounds 2-3 were not reached.
+
+Sound (not part of the verdict): 4 differences in 2 traces, all at a battle-party SUMMARY stretch's edge. 29815: "the ROM plays, ours does not" a duck x2, the HITMONCHAN cry and a stop, in the first battle-party SUMMARY of battle 2 (engine 9056-9125 / ROM 9413-9464; the ROM's stretch is 18 frames shorter than ours); 29816: "ours plays, the ROM does not" one stop at the summary stretch of engine frame 32220 (battle 3). Not examined further: no gameplay effect (all following menus identical), the same stretch-edge class as fcs17's ROM `stop`. Pictures are not part of the verdict (the 1100 of 29814 is the ON-scene ROM-only boxes class).
+
+### Findings
+
+- **No gameplay difference in 10 traces / 680 menus; 48 move position switches (33 swapping) and 88 battle-party SUMMARY visits all ahead of identical menus.** So rpa25 / rpa26 and the fct3 anchor hold in whole games in both scenes at streak 0 and 14; the 443-switch oddity of fct3's replay does not occur on a trace made on the build under test (here 2-8 switches per trace).
+- No driver gap: no trace stopped early. Whether this batch holds the fcs18 F1 / F2 shape (a summary visit closed with no page or mon change) was not counted per visit; the 2 draft SUMMARY opens (29812, 29819) and the 88 battle-party visits all ran through with their anchors matched.
+- **Not covered:** (1) L / D-pad-hold mutations and `lEqualsA` with the SUMMARY switch (out of scope); (2) rounds 2-3 (a lost battle ends 5 of the 10 games by battle 4; the 5-battle cap is rarely reached, Scene ON hits 60000 frames at about 3 battles); (3) the 4 sound differences are not classified beyond "summary stretch edge"; (4) the "switched order seen" count is a heuristic on first-seen order, not a per-switch trace (see the PAPERCUT).
+
+PAPERCUT: `visits.mjs --log` names the SUMMARY visits and switches by frame only; tying a swapped position switch to the mon it moved and to the later battles it shows in needed a scratch script (`.integration/evidence/fcs19/tab.py`, `sw.mjs`); the log should carry the viewed mon's personality / species and the swap screen's `selectedSlot` (`summaryScreen.selectedSlot`).
+
+PAPERCUT: `winning-swap` loses a battle by battle 2-4 in half the seeds, so a "5 battles" batch gives 2-5; for a longer persistence check the policy needs a stronger player or `--battles` must be set high with a lobby tail and the seed chosen with `makeTrace.mjs --scan-only`.
+
+## Evidence (fcs19)
+
+- `.integration/evidence/fcs19/` (gitignored): `game/` (export of c718f48a9c), `commit.txt`, `make.sh`, `list.txt`, `traces/` (10 traces, `.make.log`, `.lines.txt`, `.visits.json`; 29820 also `.make5.log`), `go.sh`, `run1`-`run4` (+ `.log`, `.exit`, `summary.md`, `verdicts.txt`), `verdicts.all`, `visits.out`, `tab.py` / `tab.out`, `table.md`, `sw.mjs`.
+- Tested code: c718f48a9cf38db37d74ad2fc2552825eb0f67fe (engine and catcher).
+- Step time: about 14:00-14:45 UTC, inside the 75-minute cap.
