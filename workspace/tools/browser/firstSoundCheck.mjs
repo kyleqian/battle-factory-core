@@ -46,7 +46,12 @@ const base = `http://127.0.0.1:${server.address().port}/`;
 
 const browserDir = resolve(process.env.POKEBENCH_BROWSER_DIR ?? ".integration/browser");
 const { chromium } = await import(pathToFileURL(join(browserDir, "node_modules/playwright/index.mjs")).href);
-const browser = await chromium.launch({ headless: true, args: ["--autoplay-policy=user-gesture-required"] });
+// Hosts without root (CAX31): the browser's system libraries unpacked under .integration/browser/syslibs (as tools/browser/randomPlay.mjs).
+const syslibs = resolve(".integration/browser/syslibs/root/usr/lib/aarch64-linux-gnu");
+const launchEnv = existsSync(syslibs)
+  ? { ...process.env, LD_LIBRARY_PATH: [syslibs, process.env.LD_LIBRARY_PATH].filter(Boolean).join(":") }
+  : undefined;
+const browser = await chromium.launch({ headless: true, args: ["--autoplay-policy=user-gesture-required"], ...(launchEnv ? { env: launchEnv } : {}) });
 
 const rows = [];
 for (let run = 0; run < RUNS; run += 1) {
