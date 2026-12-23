@@ -46,6 +46,7 @@ import {
   glyphRasterRowsForTransfer,
   glyphTrailingRowColumnsForTransfer,
   movesWindowTransferAt,
+  swapMovesWindowTransferAt,
   type MovesWindowTransfer,
 } from "./summaryWindowTransfer.ts";
 import {
@@ -832,6 +833,15 @@ function compose(
       const emptySlot = move.id === 0;
       if (i < namesTransfer.completeRows) {
         text(move.name, WIN_MOVES_NAMES.x, WIN_MOVES_NAMES.y + y, COLOR_1, PAL6);
+      } else if (namesTransfer.partialRow?.row === i) {
+        const namePalette = summaryBg.subpalettes[PAL6]!.map((color) => fadeColor(color, bgY));
+        let glyphX = WIN_MOVES_NAMES.x;
+        for (const [glyphIndex, ch] of [...move.name].entries()) {
+          const code = charmap.get(ch);
+          if (code === undefined) continue;
+          drawGlyphCodeRows(fb, font, code, glyphX, WIN_MOVES_NAMES.y + y, namePalette, COLOR_1, glyphRasterRowsForTransfer(namesTransfer, i, glyphIndex, font.glyphHeight));
+          glyphX += font.widths[code] ?? font.cellSize;
+        }
       }
       const currentPp = move.currentPp;
       const ppCodes = emptySlot
@@ -1151,13 +1161,18 @@ export function renderSummaryMonTransition(
   oldMonAnimClock: number,
   sourceIsReplacement = false,
   page: SummaryPage = "info",
+  closeSlide?: SummaryMoveSelectState,
+  /** rpa26: the swap SUMMARY's Battle Moves windows copy one frame later than the draft's, as a glyph-budget partial copy. */
+  lateWindowCopy = false,
 ): Uint8Array {
   const elapsed = transition.elapsed;
   const spriteIsNew = elapsed >= 16;
   const movesWindowTransfer =
-    page === "battleMoves" || page === "contestMoves"
-      ? movesWindowTransferAt(elapsed, sourceIsReplacement, page)
-      : undefined;
+    page === "battleMoves" && lateWindowCopy
+      ? swapMovesWindowTransferAt(elapsed, rentals[transition.toSlot]!.moves.map((move) => [...move.name].length))
+      : page === "battleMoves" || page === "contestMoves"
+        ? movesWindowTransferAt(elapsed, sourceIsReplacement, page)
+        : undefined;
   const pageTextUsesSource = movesWindowTransfer?.textOwner === "source";
   const fb = createFramebuffer();
   compose(
@@ -1197,8 +1212,10 @@ export function renderSummaryMonTransition(
       replacementAnimationDelay:
         page === "contestMoves" && sourceIsReplacement ? 1 : 0,
     },
+    undefined,
+    closeSlide,
   );
-  if (elapsed === 19 && !sourceIsReplacement) {
+  if (elapsed === 19 && !sourceIsReplacement && !(lateWindowCopy && page === "battleMoves")) {
     if (page === "battleMoves" || page === "contestMoves") {
       const handoff = movesWindowTransferAt(
         elapsed,
