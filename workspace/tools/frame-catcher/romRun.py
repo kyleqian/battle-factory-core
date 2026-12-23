@@ -321,6 +321,12 @@ class Rom:
         self.d = resolve(nm, map_text, DATA, (".bss", "ewram_data", ".data", "COMMON"))
         self.s = self.o.symbols
         self.task_menu = [(self.f[n], k) for n, k in TASK_MENUS]
+        # fct2: the summary's input tasks as the round replay reads them (tools/audio/romRoundDriver.py): the move position switch is a summary task too
+        sys.path.insert(0, str(WORKSPACE / "tools/audio"))
+        from romRoundDriver import summary_statics, summary_input_mode  # noqa: E402
+        self.sum, self.summary_input_mode = summary_statics(), summary_input_mode
+        if self.sum["Task_HandleInput_MovePositionSwitch"] is not None:
+            self.task_menu.append((self.sum["Task_HandleInput_MovePositionSwitch"], "summary"))
         # the end of GetSpecialBattleTransition (the next function's start): its Random() call is told apart by the return address
         starts = sorted({a & ~1 for addrs in nm.values() for a in addrs})
         gst = self.f["GetSpecialBattleTransition"]
@@ -395,6 +401,8 @@ class Rom:
         if kind == "battle.party":
             v = self.u8(self.s["gPartyMenu"] + 9)
             return str(v - 256 if v & 0x80 else v)
+        if kind == "summary":  # fct2: the input task that takes keys now (summary / msel / swit), "?" between two
+            return self.summary_input_mode(set(self.live_tasks()), self.sum) or "?"
         return "?"
 
     def rental_ids(self):

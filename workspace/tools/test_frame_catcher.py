@@ -394,7 +394,11 @@ class RomMenuReadyTest(unittest.TestCase):
         rom.s = {"gTasks": base, "gPaletteFade": 0x00, "gMain": 0x00}
         rom.f = {"MainCB2": 0x100, "BattleMainCB2": 0x300, "SaveGameTask": 0x400}
         rom.d = {"sFactorySelectScreen": 0x00}
-        rom.task_menu = [(0x202, "summary"), (0x200, "draft.yesno")]
+        rom.task_menu = [(0x202, "summary"), (0x204, "summary"), (0x206, "summary"), (0x200, "draft.yesno")]
+        rom.sum = {"Task_HandleInput": 0x202, "Task_HandleInput_MoveSelect": 0x204, "Task_HandleInput_MovePositionSwitch": 0x206}
+        sys.path.insert(0, str(Path(__file__).resolve().parent / "audio"))
+        from romRoundDriver import summary_input_mode
+        rom.summary_input_mode = summary_input_mode
         rom.u8 = lambda a: mem[a]
         rom.u16 = lambda a: struct.unpack_from("<H", mem, a)[0]
         rom.u32 = lambda a: struct.unpack_from("<I", mem, a)[0]
@@ -408,6 +412,93 @@ class RomMenuReadyTest(unittest.TestCase):
     def test_the_summary_is_a_menu_from_its_main_callback_and_a_finished_fade(self):
         for cb2, active, menu in ((0x999, 0, None), (0x100, 1 << 31, None), (0x100, 0, "summary")):
             self.assertEqual((self.rom([(0x202, 0)], [(4, active)], cb2=cb2).menu() or (None,))[0], menu, (cb2, active))
+
+
+class SummaryInputTaskTest(unittest.TestCase):
+    """fct2: a press inside the summary waits for the input task its engine sig stands for (summary / move select / move position switch), as the round replay's
+    SummaryKeyPump does; the engine's presses 8 frames apart reach a ROM whose hand-over between the tasks takes 12 frames and drops keys meanwhile."""
+    SIGS = ["moves:0:-", "moves:0:0", "moves:0:1", "moves:0:1:sw", "moves:0:1", "moves:0:-"]
+    PRESSES = ["A", "DOWN", "A", "A", "B"]
+
+    def eng(self):
+        menus, buttons, f = [[0, None, None], [10, "summary", self.SIGS[0]]], [], 13
+        for i, key in enumerate(self.PRESSES):
+            buttons += [[f, key], [f + 2, ""]]
+            menus.append([f + 1, "summary", self.SIGS[i + 1]])
+            f += 8
+        buttons += [[f, "B"], [f + 2, ""]]  # the B that closes the summary
+        menus.append([f + 1, None, None])
+        return engine(f + 20, menus, buttons)
+
+    def run_rom(self, eng, frames=300, lag=12):
+        notes = []
+        d = fc.Driver(fc.Plan(eng), lambda what, **kw: notes.append((what, kw)))
+        mode, nxt, lock, prev, taken, dropped, menu, open_ = "summary", None, 0, [], [], [], None, False
+        for f in range(frames):
+            if f == 10:
+                open_ = True
+            if nxt is not None and f >= lock:
+                mode, nxt = nxt, None
+            menu = ("summary", mode) if open_ else None
+            b = d.step(f, menu, None)
+            if b is None:
+                break
+            for key in b:
+                if key in prev or not open_:
+                    continue
+                if f < lock:
+                    dropped.append((f, key, mode))
+                    continue
+                taken.append((f, key, mode))
+                to = {("A", "summary"): "msel", ("A", "msel"): "swit", ("B", "msel"): "summary", ("A", "swit"): "msel", ("B", "swit"): "msel"}.get((key, mode))
+                if to:
+                    nxt, lock = to, f + lag
+                elif key == "B" and mode == "summary":
+                    open_ = False
+            prev = b
+        return taken, dropped, notes, d
+
+    def test_mode_of_the_engine_sig(self):
+        self.assertEqual([fc.summary_mode_of(s) for s in self.SIGS], ["summary", "msel", "msel", "swit", "msel", "summary"])
+        self.assertEqual(fc.summary_mode_of("draft"), None)
+
+    def test_every_press_is_delivered_in_its_own_input_task(self):
+        taken, dropped, notes, d = self.run_rom(self.eng())
+        self.assertEqual([(k, m) for _, k, m in taken], [("A", "summary"), ("DOWN", "msel"), ("A", "msel"), ("A", "swit"), ("B", "msel"), ("B", "summary")])
+        self.assertEqual(dropped, [])
+        self.assertFalse([n for n in notes if n[0] in ("anchor-left-early", "summary-mode-timeout")])
+
+    def test_without_the_wait_the_hand_overs_drop_keys(self):
+        real = fc.summary_mode_of
+        fc.summary_mode_of = lambda sig: None
+        try:
+            taken, dropped, notes, d = self.run_rom(self.eng())
+        finally:
+            fc.summary_mode_of = real
+        self.assertTrue(dropped)
+
+    def test_a_task_that_never_comes_is_pressed_anyway_and_logged(self):
+        eng = self.eng()
+        notes = []
+        d = fc.Driver(fc.Plan(eng), lambda what, **kw: notes.append((what, kw)))
+        taken = []
+        for f in range(400):
+            b = d.step(f, ("summary", "swit") if f >= 10 else None, None)  # the ROM stays in the position switch
+            if b is None:
+                break
+            if b and f >= 10:
+                taken.append((f, b[0]))
+        self.assertTrue([n for n in notes if n[0] == "summary-mode-timeout"])
+        self.assertTrue(any(k == "A" for _, k in taken))
+
+
+class RomSummaryModeTest(RomMenuReadyTest):
+    """fct2: the ROM's sig of a summary menu is the live input task (the round replay's read), the move position switch is a summary menu too."""
+
+    def test_the_sig_names_the_input_task(self):
+        for task, mode in ((0x202, "summary"), (0x204, "msel"), (0x206, "swit")):
+            self.assertEqual(self.rom([(task, 0)], [(4, 0)]).menu(), ("summary", mode))
+        self.assertEqual(self.rom([(0x202, 0), (0x204, 0)], [(4, 0)]).menu(), ("summary", "summary"))  # Task_HandleInput keeps running while the screen hands over (rpa16)
 
 
 class M4aRestartTest(unittest.TestCase):

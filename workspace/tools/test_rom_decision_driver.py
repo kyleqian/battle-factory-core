@@ -771,7 +771,8 @@ class SummaryKeyPumpTest(unittest.TestCase):
         ns = {"summary_statics": lambda: {"Task_HandleInput": self.HANDLE, "Task_HandleInput_MoveSelect": self.MSEL, "Task_HandleInput_MovePositionSwitch": self.SWIT, "sMonSummaryScreen": 0x5000},
               "PALETTE_FADE_ACTIVE": 7, "PALETTE_FADE_ACTIVE_BIT": 0x80, "SUMMARY_PAGE": self.PAGE, "SUMMARY_CUR_MON": self.CUR, "SUMMARY_FIRST_MOVE": self.FIRST, "SUMMARY_SECOND_MOVE": self.SECOND, "PARTY_MON_SIZE": 100, "sep": Sep, "GMAIN_HELD_KEYS_RAW": 0x28, "GBA_KEYS_MASK": 0x3FF, "SELECT_STAY_KEYS": ("UP", "DOWN", "LEFT", "RIGHT", "SELECT", "START"), "SELECT_KEY_LOST_FRAMES": 6,
               "RoundError": RoundError, "lcg_distance": lambda a, b: 0}
-        exec(compile(ast.Module([cls], []), "romRoundDriver.py", "exec"), ns)
+        mode = next(n for n in ast.parse(src).body if isinstance(n, ast.FunctionDef) and n.name == "summary_input_mode")
+        exec(compile(ast.Module([mode, cls], []), "romRoundDriver.py", "exec"), ns)
         self.mem = mem
         return ns["SummaryKeyPump"](Rom, keys, "--summary-keys", normal=normal), RoundError
 

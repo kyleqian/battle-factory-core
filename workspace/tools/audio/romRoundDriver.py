@@ -148,6 +148,17 @@ def summary_statics():
     msel = [a & ~1 for a in nm["Task_HandleInput_MoveSelect"] if abs((a & ~1) - anchor) < 0x4000]
     swit = [a & ~1 for a in nm["Task_HandleInput_MovePositionSwitch"] if abs((a & ~1) - anchor) < 0x4000]
     return {"Task_HandleInput": near[0], "Task_HandleInput_MoveSelect": msel[0] if len(msel) == 1 else None, "Task_HandleInput_MovePositionSwitch": swit[0] if len(swit) == 1 else None, "sMonSummaryScreen": nm["sMonSummaryScreen"][0] & ~1}
+def summary_input_mode(live, statics):
+    """fct2: which of the summary's input tasks is live (`live`: the set of live task functions, `statics`: summary_statics()): "summary" (Task_HandleInput), "msel" (Task_HandleInput_MoveSelect), "swit" (Task_HandleInput_MovePositionSwitch) or None. In this priority: Task_HandleInput keeps running while the screen hands over to the select (rpa16)."""
+    if statics["Task_HandleInput"] in live:
+        return "summary"
+    task = statics["Task_HandleInput_MoveSelect"]
+    if task is not None and task in live:
+        return "msel"
+    swit = statics["Task_HandleInput_MovePositionSwitch"]
+    return "swit" if swit is not None and swit in live else None
+
+
 PALETTE_FADE_ACTIVE, PALETTE_FADE_ACTIVE_BIT = 7, 0x80  # gPaletteFade `active`: bit 7 of the byte at +7 (measured: set while a fade runs; the bitfield word at +6 holds y, targetY, blendCnt, active)
 PARTY_MON_SIZE = 100
 TASK_CANT_HAVE_SAME_INPUT_STATE = 1  # Swap_TaskCantHaveSameMons state 1 waits for A / B (battle_factory_screen.c:4134-4142)
@@ -168,13 +179,7 @@ class SummaryKeyPump:
         # the fade-in's own fall (the second one: the first ends the previous screen's fade) - before it the task can exist for a frame with the fade about to start, and a key then is dropped
         if fade or sum(1 for _, f in fade_changes if f == 0) < 2:
             return None
-        if self.sum["Task_HandleInput"] in live:
-            return "summary"
-        task = self.sum["Task_HandleInput_MoveSelect"]
-        if task is not None and task in live:
-            return "msel"
-        swit = self.sum["Task_HandleInput_MovePositionSwitch"]
-        return "swit" if swit is not None and swit in live else None
+        return summary_input_mode(live, self.sum)
 
     def party_moves(self):
         """rpa23: the three own Pokemon's moves / PP / PP bonuses in gPlayerParty (None for a member caught half decrypted)."""

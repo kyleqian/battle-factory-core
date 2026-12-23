@@ -14,6 +14,19 @@ MENU_PRESS_SES = {5, 32}  # SE_SELECT, SE_FAILURE (include/constants/songs.h)
 KEEP_FREE_PRESS_KINDS = {"summary"}
 
 
+# fct2: the summary's input tasks (tools/audio/romRoundDriver.py summary_input_mode: the ROM's sig of a "summary" menu is the live task's mode).
+# Task_HandleInput drops keys while the screen hands over to the move select and back (rpa16), so a press waits for its own task.
+SUMMARY_MODE_WAIT = 150  # ROM frames a press waits for its input task before it is made anyway (the pump's own cap is 200)
+
+
+def summary_mode_of(engine_sig):
+    """The summary input task the engine's sig `page:slot:move[:sw]` stands for: "summary" (move "-"), "msel" (a select, `m` or 0-4), "swit" (`:sw`)."""
+    parts = str(engine_sig).split(":")
+    if len(parts) < 3:
+        return None
+    return "swit" if len(parts) > 3 and parts[3] == "sw" else "summary" if parts[2] == "-" else "msel"
+
+
 def rom_sig(kind, engine_sig):
     return ENGINE_SIG_TO_ROM.get((kind, engine_sig), engine_sig)
 
@@ -419,7 +432,14 @@ class Driver:
                 return self.hold[0]
             if d is not None:
                 self.note("steer-failed", anchor=b["index"], kind=a["kind"], rom=menu[1], engine=e["from"])
-        if e.get("still") or (not e["leaves"] and menu[1] == "?"):
+        if a["kind"] == "summary" and b["tries"] == 0 and menu[1] in ("summary", "msel", "swit"):
+            want = summary_mode_of(e["from"])
+            if want is not None and menu[1] != want:
+                b.setdefault("modeWait", {}).setdefault(b["i"], f)
+                if f - b["modeWait"][b["i"]] < SUMMARY_MODE_WAIT:
+                    return []
+                self.note("summary-mode-timeout", anchor=b["index"], rom=menu[1], engine=want, engineFrame=e["engineFrame"])
+        if e.get("still") or (not e["leaves"] and (menu[1] == "?" or a["kind"] == "summary")):
             # a press that only plays a sound on the engine, or one whose effect the ROM side cannot read (the summary's move-select
             # cursor: the ROM sig is "?", so opening move select looked like nothing and was pressed six times): made once
             b["i"] += 1

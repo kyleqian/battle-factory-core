@@ -3,7 +3,8 @@
 // after the engine's matching press. `sig` is the cursor state, used to check that the ROM sits at the same entry.
 
 function summarySig(s) {
-  return `${s.page}:${s.selectedSlot ?? "-"}:${s.moveSelect ? s.moveSelect.selectedMoveIndex ?? "m" : "-"}`;
+  // fct2: ":sw" while the move position switch is up (Task_HandleInput_MovePositionSwitch on the ROM): the driver waits for that input task before each press
+  return `${s.page}:${s.selectedSlot ?? "-"}:${s.moveSelect ? s.moveSelect.selectedMoveIndex ?? "m" : "-"}${s.moveSelect?.positionSwitch ? ":sw" : ""}`;
 }
 function summaryReady(s) {
   return s && s.isOpen && !s.transition && !s.pageTransition && !s.monTransition && !(s.inputLockTicks > 0);
