@@ -196,8 +196,8 @@ export function stepSettledBattlePartySummary(
       // Task_HandleInput_MovePositionSwitch: UP / DOWN walk the second selector over the four moves, A on another row swaps the pair
       // (SwapMonMoves), A on the same row or B leaves it as it was.
       const second = next.moveSelect.positionSwitch.secondMoveIndex;
-      if (newKeys.has("UP")) return requestSummaryMovePositionSwitchChange(next, "up", populatedMoves);
-      if (newKeys.has("DOWN")) return requestSummaryMovePositionSwitchChange(next, "down", populatedMoves);
+      if (newKeys.has("UP")) return requestSummaryMovePositionSwitchChange(next, "up", populatedMoves, moveReadLoss);
+      if (newKeys.has("DOWN")) return requestSummaryMovePositionSwitchChange(next, "down", populatedMoves, moveReadLoss);
       if (newKeys.has("A")) {
         const swaps = second !== next.moveSelect.selectedMoveIndex;
         return requestSummaryMovePositionSwitchExit(next, swaps, swaps ? SUMMARY_MOVE_SWITCH_EXIT_READ_LOSS : SUMMARY_MOVE_SWITCH_EXIT_NO_SWAP_READ_LOSS);
