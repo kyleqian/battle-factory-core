@@ -118,10 +118,12 @@ interface WonLobby {
 const WIN_TWO_SEED = 32;
 // prz2 (BattleScript_MoveUsedIsParalyzed head hold 64 + 1 Scene ON, PKMNISPARALYZED a transition print, ROM rows T2 ON s165 si41 / s3738 si93; docs/aud251-s11-scoreboard-refresh.md "prz2"): 10's retire case now loses
 // its continuation before the retire prompt (Received "loss"); a scan of 0..15 on a scratch copy of the retire case found 0, 2, 4, 13 and 14 passing it, so RETIRE_SEED = 0 (the other two roles keep 0).
-const RETIRE_SEED = 3;
+// chg6f (an ordinary turn end after a move's print waits the ROM's script tail before moveend, 1..4 frames per such turn: every soak trajectory shifts): 3's retire and loss
+// cases lose / never lose. A scan of 0..15 in both roles (a scratch copy of this file) found 13 passing both (4 and 9 the loss case only), so both roles use 13.
+const RETIRE_SEED = 13;
 // mho1 (Scene OFF multi-hit loops at the ROM's per-hit spacing; the soak player's presses land on new phases): 0's challenge-2 loss case no longer plays out (it never loses before the stop condition). A scan of 1..12 in the
 // loss role (a scratch copy of this file) found 2 and 4 losing, so WIN_THEN_LOSE_SEED = 2; the WIN_TWO and RETIRE roles still pass on 0.
-const WIN_THEN_LOSE_SEED = 3;
+const WIN_THEN_LOSE_SEED = 13;
 
 function newPlayer(seed: number): RandomPlayer {
   const player = new RandomPlayer(new Rng(seed), new ActionLog(false), "winning");
