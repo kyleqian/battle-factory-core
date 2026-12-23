@@ -195,9 +195,9 @@ describe("rpa23 the engine's swap session plays the switch", () => {
   const keys = [["DOWN", 63], ["RIGHT", 86], ["RIGHT", 96], ["A", 108], ["A", 112], ["DOWN", 115], ["A", 118], ["B", 124]].map(([key, at]) => ({ key: key as string, at: at as number }));
   const frames = measureEngineSwapScreen({ keys, holdFrames: 200, slot: 0 });
   const rows = frames.keys!;
-  it("takes the A into the switch mode (1 advance), a second-selector step (1; accepted since rpa24: the cursor moved) and the confirming A (4)", () => {
+  it("takes the A into the switch mode (1 advance), a second-selector step (2 since rpa25, the step loses a ReadKeys; accepted since rpa24: the cursor moved) and the confirming A (4)", () => {
     expect(rows.slice(3).map((r) => [r.key, r.accepted, r.advances, r.move, r.move2 ?? null])).toEqual([
-      ["A", true, 3, 0, null], ["A", true, 1, 0, 0], ["DOWN", true, 1, 0, 1], ["A", true, 4, 1, null], ["B", true, 1, null, null],
+      ["A", true, 3, 0, null], ["A", true, 1, 0, 0], ["DOWN", true, 2, 0, 1], ["A", true, 4, 1, null], ["B", true, 1, null, null],
     ]);
   });
   it("reorders the viewed Pokemon's moves in the party and no other", () => {
