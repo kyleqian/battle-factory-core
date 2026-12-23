@@ -56,6 +56,7 @@ import {
 } from "../../src/engine/monPic.ts";
 import { factoryTerminalRecordMenuInputReady } from "../../src/engine/factoryTerminalPresentation.ts";
 import { PARTY_LIST_INPUT_ELAPSED } from "../../src/engine/partySelect.ts";
+import { SUMMARY_MOVE_CANCEL_INDEX, type SummaryScreenState } from "../../src/engine/summaryScreen.ts";
 import {
   applyTypeEffectiveness,
   MAX_STAT_STAGE,
@@ -1202,6 +1203,24 @@ function mulberry32(seed: number): () => number {
  */
 export const SOAK_PRESS_RNG_SALT = 0x50ac_0111;
 
+/** fct1: the opt-in SUMMARY-visit stream (`RandomPlayer.summaryVisits`); a third stream, so the decision and press streams are never drawn from. */
+export const SOAK_VISIT_RNG_SALT = 0x5a11_f17;
+
+/** fct1: open a SUMMARY at the swap screen / battle party menu with probability `p`; on a swap SUMMARY, do a move position switch with probability `q`. */
+export interface SummaryVisitOptions {
+  readonly p: number;
+  readonly q: number;
+}
+
+type SummaryVisitPlan = {
+  nav: number;
+  switchWanted: boolean;
+  sawSwitch: boolean;
+  switchDone: boolean;
+  noop: boolean | null;
+  presses: number;
+};
+
 export class Rng {
   private readonly next: () => number;
   readonly seed: number;
@@ -1728,6 +1747,15 @@ export class RandomPlayer {
   decide(state: EngineState): ReadonlySet<GbaButton> {
     this.trackProgress(state);
     if (!state.summaryScreen.isOpen) this.summaryPresses = 0;
+    if (this.summaryVisits !== null) {
+      const orchestrator = state.factoryRoundBattleOrchestrator;
+      if (!orchestrator?.battlePartySelect && !orchestrator?.battleForcedPartySelect) {
+        this.partyVisits = 0;
+        this.partyVisitRoll = null;
+      }
+      if (this.visitPlan !== null && !state.summaryScreen.isOpen && !state.summaryScreen.transition
+        && !orchestrator?.battlePartySelect?.summary && !orchestrator?.battleForcedPartySelect?.summary) this.visitPlan = null;
+    }
     if (this.cooldown > 0) {
       this.cooldown -= 1;
       return NO_BUTTONS;
@@ -1985,6 +2013,104 @@ export class RandomPlayer {
    * it on unless --no-summary-explore.
    */
   public summaryExplore = false;
+
+  /**
+   * fct1: opt-in SUMMARY visits (null = off, no draw from any stream, every trajectory unchanged). With it on, "winning-swap" opens the
+   * swap screen's SUMMARY (playerOptions row 0) with probability p, and every policy opens the SUMMARY from the battle party menu's
+   * submenu (voluntary and forced) with probability p; inside, `onVisitSummary` browses pages / mons and, on the swap SUMMARY,
+   * does a move position switch with probability q. All its draws come from `visitRng`.
+   */
+  public summaryVisits: SummaryVisitOptions | null = null;
+  private visitRngCache: Rng | null = null;
+  private visitPlan: SummaryVisitPlan | null = null;
+  private swapVisits = 0;
+  private swapVisitRoll: boolean | null = null;
+  private partyVisits = 0;
+  private partyVisitRoll: boolean | null = null;
+
+  private get visitRng(): Rng {
+    this.visitRngCache ??= this.rng.derive(SOAK_VISIT_RNG_SALT);
+    return this.visitRngCache;
+  }
+
+  /** fct1: one press of a SUMMARY visit (swap screen or battle party); `allowSwitch` = the move position switch exists (swap SUMMARY only). */
+  private onVisitSummary(state: EngineState, s: SummaryScreenState, allowSwitch: boolean): ReadonlySet<GbaButton> {
+    if (s.transition || s.pageTransition || s.monTransition || !s.isOpen) return NO_BUTTONS;
+    const rng = this.visitRng;
+    this.visitPlan ??= {
+      nav: 1 + rng.int(6),
+      switchWanted: allowSwitch && rng.chance(this.summaryVisits!.q),
+      sawSwitch: false,
+      switchDone: false,
+      noop: null,
+      presses: 0,
+    };
+    const plan = this.visitPlan;
+    plan.presses += 1;
+    const select = s.moveSelect;
+    if (select) {
+      if (select.phase !== "open" || select.elapsed < 1) return NO_BUTTONS;
+      if (plan.switchWanted && !plan.switchDone) {
+        const sw = select.positionSwitch;
+        if (sw) {
+          plan.sawSwitch = true;
+          plan.noop ??= rng.chance(0.25);
+          if (plan.presses > 60) return this.press("B", 8);
+          if (!plan.noop && sw.secondMoveIndex === select.selectedMoveIndex) {
+            this.note(state, `summary visit: second selector DOWN (row ${sw.secondMoveIndex})`);
+            return this.press("DOWN", 8);
+          }
+          this.note(state, `summary visit: position switch A (${select.selectedMoveIndex} <-> ${sw.secondMoveIndex})`);
+          return this.press("A", 10);
+        }
+        if (plan.sawSwitch) plan.switchDone = true;
+        else if (select.selectedMoveIndex === SUMMARY_MOVE_CANCEL_INDEX) return this.press("UP", 8);
+        else {
+          this.note(state, `summary visit: A on move ${select.selectedMoveIndex} (start position switch)`);
+          return this.press("A", 10);
+        }
+      }
+      this.note(state, "summary visit: close move select (B)");
+      return this.press("B", 8);
+    }
+    if (plan.switchWanted && !plan.switchDone) {
+      if (s.page === "battleMoves") {
+        this.note(state, "summary visit: A on battleMoves (move select)");
+        return this.press("A", 10);
+      }
+      return this.press(s.page === "contestMoves" ? "LEFT" : "RIGHT", 12);
+    }
+    if (plan.nav > 0 && plan.presses < 60) {
+      plan.nav -= 1;
+      const roll = rng.float();
+      if (roll < 0.30) {
+        const button = rng.pick(["UP", "DOWN"] as const);
+        this.note(state, `summary visit: ${button} (mon) on ${s.page}`);
+        return this.press(button, 60);
+      }
+      if ((s.page === "battleMoves" || s.page === "contestMoves") && roll < 0.45) {
+        this.note(state, `summary visit: A on ${s.page}`);
+        return this.press("A", 10);
+      }
+      const button = rng.chance(0.7) ? "RIGHT" : "LEFT";
+      this.note(state, `summary visit: ${button} on ${s.page}`);
+      return this.press(button, 12);
+    }
+    this.note(state, "summary visit: exit (B)");
+    return this.press("B", 12);
+  }
+
+  /** fct1: in a battle party submenu, roll once whether to open SUMMARY (cap 2 per menu); true = go to SUMMARY, A. */
+  private partySubmenuSummary(state: EngineState, selector: { actionCursor: number }): ReadonlySet<GbaButton> | null {
+    if (this.summaryVisits === null || this.partyVisits >= 2) return null;
+    this.partyVisitRoll ??= this.visitRng.chance(this.summaryVisits.p);
+    if (!this.partyVisitRoll) return null;
+    if (selector.actionCursor !== 1) return this.press("DOWN", 6);
+    this.partyVisits += 1;
+    this.partyVisitRoll = null;
+    this.note(state, "party: open SUMMARY");
+    return this.press("A", 8);
+  }
 
   private get exploresSummary(): boolean {
     return this.policy === "full" && this.summaryExplore;
@@ -2370,10 +2496,13 @@ export class RandomPlayer {
     const orch = state.factoryRoundBattleOrchestrator!;
     const selector = orch.battlePartySelect!;
     if (selector.outcome !== null) return NO_BUTTONS;
+    if (this.summaryVisits !== null && selector.summary !== null) return this.onVisitSummary(state, selector.summary, false);
     if (selector.message !== null) {
       return this.pressAdvance(state, "party message dismiss");
     }
     if (this.partyIntent === null || this.partyIntent.key !== this.lastCommandKey) {
+      this.partyVisits = 0;
+      this.partyVisitRoll = null;
       // Any row the UI can cursor to, including fainted rows (their SEND OUT
       // shows the no-energy message), plus cancel. "winning"/"winning-swap"
       // (M-B step 2 part C): send out the action-menu heuristic's committed
@@ -2401,6 +2530,8 @@ export class RandomPlayer {
     }
     const intent = this.partyIntent;
     if (selector.submenuOpen) {
+      const visit = this.partySubmenuSummary(state, selector);
+      if (visit !== null) return visit;
       if (intent.target === "cancel") {
         this.partyIntent = null;
         return this.press("B", 8);
@@ -2444,6 +2575,7 @@ export class RandomPlayer {
     const orch = state.factoryRoundBattleOrchestrator!;
     const selector = orch.battleForcedPartySelect!;
     if (selector.sendOutElapsed !== null) return NO_BUTTONS;
+    if (this.summaryVisits !== null && selector.summary !== null) return this.onVisitSummary(state, selector.summary, false);
     // soak111: wait out the entry fade instead of mashing into it.
     // advancePartySelect drops every key until `elapsed + 1` reaches
     // PARTY_LIST_INPUT_ELAPSED, so those presses were always no-ops -- but
@@ -2455,6 +2587,8 @@ export class RandomPlayer {
       return this.pressAdvance(state, "forced-party message dismiss");
     }
     if (selector.submenuOpen) {
+      const visit = this.partySubmenuSummary(state, selector);
+      if (visit !== null) return visit;
       if (this.explores && this.rng.chance(0.1)) {
         this.note(state, "forced party: close submenu (B)");
         return this.press("B", 8);
@@ -2508,7 +2642,11 @@ export class RandomPlayer {
     // "winning-swap" only: clear the last swap screen's plan once we're back
     // in ordinary postwin flow, so the next swap occurrence (a later battle)
     // rebuilds it from that battle's own roster instead of reusing this one's.
-    if (this.policy === "winning-swap" && this.swapPlan !== null) this.swapPlan = null;
+    if (this.policy === "winning-swap" && this.swapPlan !== null) {
+      this.swapPlan = null;
+      this.swapVisits = 0;
+      this.swapVisitRoll = null;
+    }
     if (state.battleRoom || state.prebattleRoom) {
       return this.pressAdvance(state, "postwin room advance");
     }
@@ -2682,6 +2820,13 @@ export class RandomPlayer {
       );
     }
     const plan = this.swapPlan;
+    if (this.summaryVisits !== null && (state.summaryScreen.isOpen || state.summaryScreen.transition)) {
+      if (this.swapVisitRoll === true) {
+        this.swapVisits += 1;
+        this.swapVisitRoll = null;
+      }
+      return this.onVisitSummary(state, state.summaryScreen, true);
+    }
     if (!controller.inputReady) return NO_BUTTONS;
     switch (controller.phase) {
       case "playerPicker": {
@@ -2696,6 +2841,14 @@ export class RandomPlayer {
         return this.press("A", 10);
       }
       case "playerOptions": {
+        if (this.summaryVisits !== null && this.swapVisits < 2) {
+          this.swapVisitRoll ??= this.visitRng.chance(this.summaryVisits.p);
+          if (this.swapVisitRoll) {
+            if (controller.playerOptionCursor !== 0) return this.press("UP", 8);
+            this.note(state, "swap screen (winning): open SUMMARY");
+            return this.press("A", 10);
+          }
+        }
         if (controller.playerOptionCursor !== 1) {
           return this.press("DOWN", 8);
         }

@@ -8,6 +8,8 @@
 //        [--l-for-a P] [--dpad-hold-move-menu P] [--mutate-seed N]   (fcs14: L for A presses / long D-pad holds in the move menu, probability P per press)
 //        [--dpad-hold-draft P] [--dpad-hold-swap P] [--l-with-dpad P]   (fcs15: D-pad holds of 30..120 frames on the rental screen / the swap lists;
 //        L kept down from an A press into such a hold, so the repeat must break)
+//        [--summary-visits P[,Q]]   (fct1: open the SUMMARY at the swap screen (winning-swap) and the battle party menu with probability P, browse it,
+//        and on the swap SUMMARY do a move position switch with probability Q (default 0.5); default off: the output is byte-identical)
 //        [--level 50|open] [--start-streak N] [--lobby-levels open,50,...] [--symbols 1|2] [--start after-save] [--gameplay-seed N]
 //
 // Stops after B battles have ended (default 2), at the end of the challenge, or at --max-frames (default 60000). With --lobby-tail N,
@@ -54,6 +56,10 @@ const lForA = Number(opt("--l-for-a", "0")), dpadHold = Number(opt("--dpad-hold-
 // down into the next such hold (a held L breaks the repeat, btn1). All default 0: the output is byte-identical.
 const holdDraft = Number(opt("--dpad-hold-draft", "0")), holdSwap = Number(opt("--dpad-hold-swap", "0")), lWithDpad = Number(opt("--l-with-dpad", "0"));
 for (const [n, v] of [["--l-for-a", lForA], ["--dpad-hold-move-menu", dpadHold], ["--dpad-hold-draft", holdDraft], ["--dpad-hold-swap", holdSwap], ["--l-with-dpad", lWithDpad]]) if (!(v >= 0 && v <= 1)) throw new Error(`makeTrace: bad ${n} ${v} (want 0..1)`);
+// fct1: --summary-visits P[,Q] (RandomPlayer.summaryVisits); absent = off, no draw from any stream
+const visitArg = opt("--summary-visits", null);
+const summaryVisits = visitArg === null ? null : (([p, q]) => ({ p: Number(p), q: q === undefined ? 0.5 : Number(q) }))(visitArg.split(","));
+if (summaryVisits && !(summaryVisits.p >= 0 && summaryVisits.p <= 1 && summaryVisits.q >= 0 && summaryVisits.q <= 1)) throw new Error(`makeTrace: bad --summary-visits ${visitArg} (want P[,Q] in 0..1)`);
 const mutateSeed = Number(opt("--mutate-seed", String(seed)));
 // btn2: a trace with L presses or a move-menu D-pad hold plays on the oracle's L = A save ("lEqualsA", recorded in the challenge; the engine run and the ROM
 // run both take it). Every other trace is NORMAL, as a live player's is (the ROM run sets the save's button mode byte to 0).
@@ -73,6 +79,7 @@ async function play(seed) {
   const session = new FactorySession({ ...challenge, challengeRequest: "hold" });
   const player = new RandomPlayer(new Rng(seed), new ActionLog(false), policy);
   if (lobbyLevels) player.lobbyLevels = lobbyLevels;
+  if (summaryVisits) player.summaryVisits = summaryVisits;
   const mutator = lForA > 0 || dpadHold > 0 || holdDraft > 0 || holdSwap > 0 || lWithDpad > 0 ? new PressMutator({ lForA, dpadHold, holdDraft, holdSwap, lWithDpad, seed: mix(mutateSeed * 2 + 3) }) : null;
   const segments = [];
   const lines = [];
@@ -140,6 +147,6 @@ if (args.includes("--scan-only")) {
   process.exit(0);
 }
 const { challenge, session, segments, lines, stop, battlesEnded, round, lobbyAt, mutations } = await play(seed);
-fs.writeFileSync(out, JSON.stringify({ challenge, maker: { seed, scene, policy, battlesWanted, stop, frames: session.frame, battlesEnded, rounds: round, lobbyAt, ...(mutations ? { lForA, dpadHold, ...(holdDraft || holdSwap || lWithDpad ? { holdDraft, holdSwap, lWithDpad } : {}), mutations } : {}) }, segments }));
+fs.writeFileSync(out, JSON.stringify({ challenge, maker: { seed, scene, policy, battlesWanted, stop, frames: session.frame, battlesEnded, rounds: round, lobbyAt, ...(summaryVisits ? { summaryVisits } : {}), ...(mutations ? { lForA, dpadHold, ...(holdDraft || holdSwap || lWithDpad ? { holdDraft, holdSwap, lWithDpad } : {}), mutations } : {}) }, segments }));
 fs.writeFileSync(out.replace(/\.json$/, "") + ".lines.txt", lines.join("\n") + "\n");
 console.log(`makeTrace: seed ${seed} ${scene} ${policy}: ${session.frame} frames, ${battlesEnded} battles ended, round ${round}, stop ${stop}${mutations ? `, L presses ${mutations.lPresses}/${mutations.aPresses} A, move-menu holds ${mutations.holds.length} (> 59: ${mutations.holds.filter((h) => h.crossed).length}, <= 59: ${mutations.holds.filter((h) => !h.crossed).length})${holdDraft || holdSwap || lWithDpad ? `, list holds draft ${mutations.listHolds.filter((h) => h.list === "draft.cursor").length} swap ${mutations.listHolds.filter((h) => h.list === "swap.pick").length} (with L ${mutations.listHolds.filter((h) => h.withL).length}), lag frames in holds ${mutations.listHolds.reduce((a, h) => a + h.lagFrames, 0)}, L carries ${mutations.carries.started} (held ${mutations.carries.held}, dropped ${mutations.carries.dropped})` : ""}` : ""}`);
