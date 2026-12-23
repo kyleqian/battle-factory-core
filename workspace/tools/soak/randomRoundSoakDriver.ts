@@ -2501,8 +2501,6 @@ export class RandomPlayer {
       return this.pressAdvance(state, "party message dismiss");
     }
     if (this.partyIntent === null || this.partyIntent.key !== this.lastCommandKey) {
-      this.partyVisits = 0;
-      this.partyVisitRoll = null;
       // Any row the UI can cursor to, including fainted rows (their SEND OUT
       // shows the no-energy message), plus cancel. "winning"/"winning-swap"
       // (M-B step 2 part C): send out the action-menu heuristic's committed
