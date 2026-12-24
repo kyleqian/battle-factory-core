@@ -139,7 +139,7 @@ describe("replay and the result's record", () => {
     const atTraceEnd = new FactorySession({ battleScene: "off", gameplaySeed: 5, frontier: record });
     atTraceEnd.resume(session.trace());
     expect(replay).toEqual({ frames: atTraceEnd.frame, streak: atTraceEnd.streak, ended: atTraceEnd.ended, battles: atTraceEnd.battles,
-      digest: atTraceEnd.digest(), frontier: record });
+      digest: atTraceEnd.digest(), frontier: record, battlePoints: atTraceEnd.battlePoints });
   });
 
   it("the result's record has what the challenge earned: a symbol as soon as its round ends, with the speech it implies", () => {
