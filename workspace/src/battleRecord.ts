@@ -56,7 +56,7 @@ function recordField(context: Context, battler: 0 | 1): BattleRecordField {
   });
   return {
     active: active.partyIndex,
-    party: party.map((mon, index) => {
+    party: party.filter((mon) => mon.maxHP > 0).map((mon, index) => {
       const live = index === active.partyIndex ? active : mon;
       const status = statusName(live.status1);
       return { hp: live.hp, maxHp: live.maxHP, ...(status === null ? {} : { status }) };
@@ -109,6 +109,7 @@ export class ChallengeRecorder {
   private readonly seen = new WeakSet<object>();
   private open: BattleRecord | null = null;
   private boundary: BattleBoundary | null = null;
+  private waiting = false;
   private lastBattle: object | null = null;
   private lastSwap: object | null = null;
 
@@ -125,22 +126,31 @@ export class ChallengeRecorder {
     const orchestrator = state.factoryRoundBattleOrchestrator;
     if (orchestrator === null) {
       this.boundary = null;
+      this.waiting = false;
       this.lastBattle = null;
       this.lastSwap = null;
       return;
     }
     const { rules } = orchestrator.round;
+    // From its first command on, so a battle given up before any move is there too.
+    if (this.open === null && orchestrator.battle !== null && rules.phase === "battleActive") {
+      this.openBattle(state, orchestrator);
+    }
     for (const segment of orchestrator.battleResolutionPresentation?.segments ?? []) {
       if (this.seen.has(segment)) continue;
       this.seen.add(segment);
       this.addTurn(state, orchestrator, segment);
     }
+    // A battle that ends while the game waits for the player's command, with no turn playing out, was given up (RUN, then YES).
+    const givenUp = this.waiting;
     this.boundary = orchestrator.battle?.boundary ?? null;
+    this.waiting = orchestrator.battleResolutionPresentation === null && this.boundary?.kind === "decision-required" && this.boundary.request.side === "player";
     if (rules.lastBattle !== this.lastBattle) {
       this.lastBattle = rules.lastBattle;
       if (rules.lastBattle !== null && this.open !== null) {
         this.open.result = rules.lastBattle.outcome;
         this.open.endFrame = state.frame;
+        if (givenUp && rules.lastBattle.outcome === "loss") this.open.forfeited = true;
         this.open = null;
       }
     }
@@ -156,27 +166,29 @@ export class ChallengeRecorder {
     }
   }
 
-  private addTurn(state: EngineState, orchestrator: Orchestrator, segment: Segment): void {
+  private openBattle(state: EngineState, orchestrator: Orchestrator): void {
     const { rules } = orchestrator.round;
-    if (this.open === null) {
-      const { currentOpponent, playerRentalRecords } = rules;
-      this.open = {
-        startStreak: orchestrator.config.factoryWinStreak + rules.battleIndex,
-        frame: state.frame,
-        endFrame: null,
-        animations: state.battleSceneMode,
-        opponent: {
-          name: currentOpponent.trainerName ?? null,
-          id: currentOpponent.id,
-          ...(currentOpponent.frontierBrain === undefined ? {} : { factoryHead: currentOpponent.frontierBrain.status }),
-        },
-        player: (playerRentalRecords ?? []).map(recordMon),
-        foe: (currentOpponent.rentalRecords ?? []).map(recordMon),
-        turns: [],
-        result: null,
-      };
-      this.record.battles.push(this.open);
-    }
+    const { currentOpponent, playerRentalRecords } = rules;
+    this.open = {
+      startStreak: orchestrator.config.factoryWinStreak + rules.battleIndex,
+      frame: state.frame,
+      endFrame: null,
+      animations: state.battleSceneMode,
+      opponent: {
+        name: currentOpponent.trainerName ?? null,
+        id: currentOpponent.id,
+        ...(currentOpponent.frontierBrain === undefined ? {} : { factoryHead: currentOpponent.frontierBrain.status }),
+      },
+      player: (playerRentalRecords ?? []).map(recordMon),
+      foe: (currentOpponent.rentalRecords ?? []).map(recordMon),
+      turns: [],
+      result: null,
+    };
+    this.record.battles.push(this.open);
+  }
+
+  private addTurn(state: EngineState, orchestrator: Orchestrator, segment: Segment): void {
+    if (this.open === null) this.openBattle(state, orchestrator);
     const before = segment.beforeRules.rulesContext;
     const moves = before.battlers[0]!.moves;
     const events = segment.events.map((event) => recordEvent(event.payload)).filter((event): event is BattleRecordEvent => event !== null);
@@ -189,7 +201,7 @@ export class ChallengeRecorder {
       ? choiceName(orchestrator.battleResolutionPresentation!.sourceDecision, moves)
       : kind === "replacement" && replacement?.type === "switch" ? `switch:${replacement.to}` : null;
     const options = kind === "locked" ? null : optionsOf(this.boundary, moves);
-    this.open.turns.push({
+    this.open!.turns.push({
       frame: state.frame,
       turn: before.battleTurnCounter,
       kind,

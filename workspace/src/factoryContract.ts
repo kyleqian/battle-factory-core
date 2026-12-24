@@ -262,6 +262,8 @@ export interface BattleRecord {
   turns: BattleRecordTurn[];
   /** null: the record ends inside this battle. */
   result: "win" | "loss" | null;
+  /** The player gave this battle up (RUN); `turns` is empty when that was before any move. */
+  forfeited?: true;
 }
 
 export interface ChallengeRecord {

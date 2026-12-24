@@ -151,6 +151,20 @@ describe("opt1: the battle record", () => {
     expect([...kinds].sort()).toEqual(["command", "locked", "replacement"]);
   });
 
+  it("a battle given up before any move is there, marked; a battle lost in play is not marked", () => {
+    const session = new FactorySession({ battleScene: "off", gameplaySeed: 77 });
+    const player = new RandomPlayer(new Rng(28), new ActionLog(false), "winning");
+    player.newChallengeFromLobby = false;
+    player.forfeitRate = 1;
+    while (session.ended === null) session.tick(player.decide(session.state), 0);
+    const given = replayChallenge({ ...options, segments: session.recorder.segmentsFrom() as TraceSegment[], record: true }).record!;
+    expect(given.battles).toHaveLength(1);
+    expect(given.battles[0]).toMatchObject({ result: "loss", forfeited: true, turns: [] });
+    expect(given.battles[0]!.foe).toHaveLength(3);
+    expect(record.battles[2]!.result).toBe("loss");
+    expect(record.battles.some((battle) => "forfeited" in battle)).toBe(false);
+  });
+
   it("is small", () => {
     expect(JSON.stringify(record).length).toBeLessThan(120_000);
   });
