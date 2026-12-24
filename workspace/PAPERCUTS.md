@@ -14,6 +14,9 @@ history.
 - **`visits.mjs --log` does not name the mon it moved** (fcs19: a scratch script to follow a switched order into later battles); `winning-swap` loses by battle 2-4 in half the seeds, so a `--battles 5` batch plays 2-5.
 - **A tool that sets `globalThis.__POKEBENCH_PLAYER_NAME__` in-process leaks into later test files** (isolate:false): `visits.mjs` broke `pnm273PlayerName` in the full suite (supervisor, ~10 min; fixed `68938805f5`, as `harnessPlayerName.ts` does: skip under `VITEST`).
 - **`firstSoundCheck.mjs` did not find the browser's unpacked system libraries** (libnspr4.so; supervisor, ~5 min; fixed `36e99a43a3`).
+- **score9 cannot see menu-open timing** (it re-anchors at each menu commit; chg6f, aic3): menu / handoff rules need chg6f's `menustep.py` as their metric. `menustep.py` / `segdiff.py` / chg6g's `seoff.py` do not read the `{sc}/{corpus}` run layout and lowercase corpus names out of the box (chg6h, chg6i, ~4-5 min each); a base run's per-seed symlinks point into its removed worktree (chg6d, chg6e, ~3 min).
+- **Two workers each running typecheck beside vitest** (cln244 + chg6b's score9) took the box to 1 GB free / 4.5 GB swap (supervisor; no kill). Briefs now say ONE AT A TIME.
+- **Replaying an older commit's engine read-only needs a ~900 MB `git archive`** (chg6h, ~3 min); importer batches overrun the 480 s budget while score9 loads the host (chg6g, ~3 min).
 
 ## Worker / supervisor friction, 2026-12-22 run
 
