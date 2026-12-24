@@ -21,6 +21,10 @@ exclusions are superseded. Unrelated expansions stay parked.
 - **Open:** T2I s412 res14 (challenge 3, mask 1: the AI script's own pass, #248's class; +2 rows at SE 141); Scene OFF (ROM +1 on Bounce / Fly / Solar Beam, engine +1 on Razor Wind 2180135,
   not explained); the charge box enters at its command entry, the ROM prints it entry + (8 - the opener shortfall) rows later (Bounce 8, Dive 7, Fly 5; pixel-only, not changed); Solar Beam 2180120's
   -5 is the foe's Earthquake + Focus Band tail (21 ROM rows, 16 engine). Not driven: foe-user charge turns (seeds 2180131 / 2180147 / 2180151 / 2180155); the ladder on other locked turns (chg6d).
+- **chg6h (2026-12-24, read-only, `.integration/evidence/chg6h/report.md`): three C-derived leads for `carry/chg6g`:** (1) the ladder is one row shorter when the foe acted last
+  (`HandleAction_ActionFinished`, battle_util.c:675, clears its `gLastLandedMoves`, so `FindMonWithFlagsAndSuperEffective` skips its party scans): T2H s5399 H1; (2) Scene OFF, the hp bar before
+  a `BattleScript_MoveEffectConfusion` print runs 37 ROM rows vs 28 engine (no status-animation event in OFF, so `HP_CONFUSION_SECONDARY_TAIL_FRAMES` never applies): T2L s4664 res11's base -10;
+  (3) the print-tail lead on player-first locked turns (re-trace T2O s7658 res7 first). (1) + (2) are on `carry/chg6i` if that step finished (handoff).
 
 ## #253 — Swap SUMMARY move position switch: four pixel residuals after rpa23b (2026-12-22; presentation residuals)
 
