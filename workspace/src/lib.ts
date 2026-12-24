@@ -17,7 +17,8 @@ import { FULL_TURN_WARM_UP_STEPS } from "./engine/factoryBattleScriptFullTurnDec
 import { createBattleResolutionWarmUpSteps } from "./engine/battleResolutionWarmUp.ts";
 import { planMoveRenderWarmUp } from "./engine/moveRenderWarmUp.ts";
 import animAssetMoves from "./assets/gen/anim-asset-moves.json" with { type: "json" };
-import { render, SCREEN_HEIGHT, SCREEN_WIDTH } from "./engine/core.ts";
+import { render, SCREEN_HEIGHT, SCREEN_WIDTH, upcomingBattleScene } from "./engine/core.ts";
+import { BATTLE_SCENE_CHORDS } from "./engine/hostCommand.ts";
 import type { FactoryAudioState, FactoryEvent, FactoryGame, FactoryGameOptions, TraceSegment } from "./factoryContract.ts";
 import type { AudioPlayer, AudioStats } from "./audio/player.ts";
 import { initialMusicEvents } from "./audio/initialMusic.ts";
@@ -50,6 +51,8 @@ const FRAME_MS = 1000 / FRAME_HZ;
 const RESUME_BUDGET_MS = 12;
 /** ffw1: the most game frames one display frame may tick (setSpeed). */
 const MAX_SPEED = 8;
+/** opt1: up to this speed the game is heard (the player's own 2x option); above it, it is silent (ffw1). */
+const MAX_AUDIBLE_SPEED = 2;
 
 export interface MountInternalOptions extends FactoryGameOptions {
   /** Replay `resume` inline inside the mount call instead of across animation frames. */
@@ -156,6 +159,7 @@ export function mountFactoryGame(options: FactoryGameOptions): FactoryGame {
     setAudio: (enabled) => game.setAudio(enabled),
     getAudio: () => game.getAudio(),
     setSpeed: (speed) => game.setSpeed(speed),
+    setBattleScene: (scene) => game.setBattleScene(scene),
     destroy: () => game.destroy(),
   };
 }
@@ -249,8 +253,11 @@ export function mountFactoryGameInternal(options: MountInternalOptions): Factory
   let destroyed = false;
   let crashed = false;
   let readySent = false;
-  /** ffw1: game frames per display frame (setSpeed); above 1 nothing reaches the audio player, the music tracker still follows. */
+  /** ffw1: game frames per display frame (setSpeed); above MAX_AUDIBLE_SPEED nothing reaches the audio player, the music tracker still follows. */
   let speed = 1;
+  const audible = (): boolean => speed <= MAX_AUDIBLE_SPEED;
+  /** opt1: the battle scene the host last asked for (setBattleScene); null = never asked, the challenge's own. */
+  let wantedScene: "on" | "off" | null = null;
   // aud245: the player is a separate chunk (src/audio/player.ts), imported only when audio is asked for. Its sink is write-only:
   // events go in, nothing comes back, and a session ticks identically with or without it.
   const audioWanted = { enabled: options.audio?.enabled ?? false, volume: Math.max(0, Math.min(1, options.audio?.volume ?? 1)) };
@@ -265,7 +272,7 @@ export function mountFactoryGameInternal(options: MountInternalOptions): Factory
   const audioSink = {
     push(event: SoundEvent): void {
       music.push(event);
-      if (speed === 1) audio?.push(event);
+      if (audible()) audio?.push(event);
     },
   };
   session.attachSoundSink(audioSink);
@@ -288,7 +295,8 @@ export function mountFactoryGameInternal(options: MountInternalOptions): Factory
         audioLoading = false;
         if (destroyed) return;
         audio = createAudioPlayer({ enabled: audioWanted.enabled, volume: audioWanted.volume, baseUrl: options.audio?.baseUrl });
-        if (!resuming) audio.restore(speed === 1 ? music.events() : [], session.frame);
+        audio.setRate(audible() ? speed : 1);
+        if (!resuming) audio.restore(audible() ? music.events() : [], session.frame);
         if (battleSounds.current) audio.prefetch(battleSounds.current);
       },
       (error: unknown) => {
@@ -372,7 +380,9 @@ export function mountFactoryGameInternal(options: MountInternalOptions): Factory
   }
 
   function tickOnce(): void {
-    const events = session.tick(sample(), Math.round(now() - mountedAt));
+    // opt1: a changed battle scene goes into the trace as one frame of its own (hostCommand.ts); this frame's presses wait for the next.
+    const command = wantedScene !== null && session.ended === null && wantedScene !== upcomingBattleScene(session.state) ? BATTLE_SCENE_CHORDS[wantedScene] : null;
+    const events = session.tick(command ?? sample(), Math.round(now() - mountedAt));
     for (const event of events) emit(event);
     reportDraftEnd();
   }
@@ -423,7 +433,7 @@ export function mountFactoryGameInternal(options: MountInternalOptions): Factory
     session.preloadTrace(resuming.segments);
     resuming = null;
     if (audioStartPending) loadAudio(); // a resumed mount starts its audio when the fast-forward ends (the BGM position is known by then)
-    audio?.restore(speed === 1 ? music.events() : [], session.frame);
+    audio?.restore(audible() ? music.events() : [], session.frame);
     prefetchBattleSounds();
     return true;
   }
@@ -434,7 +444,7 @@ export function mountFactoryGameInternal(options: MountInternalOptions): Factory
    * its code compiled; those steps stop for good once the session is past the draft.
    */
   function warmBattleResolution(): void {
-    const scratch = createBattleResolutionWarmUpSteps(options.battleScene);
+    const scratch = createBattleResolutionWarmUpSteps(upcomingBattleScene(session.state));
     const steps = [...FULL_TURN_WARM_UP_STEPS, ...scratch];
     const run = (index: number): void => {
       const step = steps[index];
@@ -458,7 +468,7 @@ export function mountFactoryGameInternal(options: MountInternalOptions): Factory
    * never starts a fetch the loop would not); an error ends nothing but that job.
    */
   function warmMoveRender(): void {
-    if (animStore === undefined || options.battleScene !== "on") return;
+    if (animStore === undefined) return; // Scene OFF plans no job (moveRenderWarmUp.ts); the scene can change (setBattleScene)
     const done = new Set<number>();
     const poll = (delay: number): void => {
       setTimeout(() => {
@@ -613,10 +623,14 @@ export function mountFactoryGameInternal(options: MountInternalOptions): Factory
     setSpeed(value) {
       const next = Number.isFinite(value) ? Math.max(1, Math.min(MAX_SPEED, Math.round(value))) : 1;
       if (next === speed) return;
-      const wasFast = speed > 1;
+      const wasAudible = audible();
       speed = next;
+      audio?.setRate(audible() ? speed : 1);
       // Going fast silences what is playing; coming back brings the music to the live frame (as after a resume's fast-forward).
-      if (audio && !resuming && wasFast !== speed > 1) audio.restore(speed === 1 ? music.events() : [], session.frame);
+      if (audio && !resuming && wasAudible !== audible()) audio.restore(audible() ? music.events() : [], session.frame);
+    },
+    setBattleScene(scene) {
+      if (scene === "on" || scene === "off") wantedScene = scene;
     },
     audioStats: () => audio?.stats() ?? null,
     advance(segments) {

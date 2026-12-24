@@ -170,6 +170,11 @@ export interface AudioPlayer {
    */
   restore(events: readonly SoundEvent[], liveFrame: number): void;
   /**
+   * opt1: the game runs at `rate` times its speed (the player's 2x option): events come that much closer together and fades take that much
+   * less time. The sounds themselves and the music play at their own pace and pitch.
+   */
+  setRate(rate: number): void;
+  /**
    * fsn1: fetch the coming battle's sounds ahead of their first use (the parties' cries and move SEs, the common battle SEs, the battle
    * music). One way: the request comes from the session's state, nothing goes back. A muted player keeps the latest request and fetches
    * it once audio is live; files already loaded or queued are not fetched again.
@@ -261,6 +266,8 @@ class Player implements AudioPlayer {
   private bgmBus: GainNodeLike | null = null;
   private ctxOffset = 0;
   private anchorWall: number | null = null;
+  /** opt1: game frames per frame time (setRate). */
+  private rate = 1;
   private anchorFrame = 0;
   private readonly voices = new Map<Slot, Voice>();
   private duck = 1;
@@ -424,6 +431,13 @@ class Player implements AudioPlayer {
     this.pump();
   }
 
+  setRate(rate: number): void {
+    if (rate === this.rate) return;
+    this.rate = rate;
+    // The next event starts a new frame-to-wall-time line at the new pace.
+    this.anchorWall = null;
+  }
+
   restore(events: readonly SoundEvent[], liveFrame: number): void {
     if (this.destroyed) return;
     for (const voice of [...this.voices.values()]) this.killVoice(voice);
@@ -496,7 +510,7 @@ class Player implements AudioPlayer {
   /** Frame -> wall time on the 59.7275 Hz clock plus the fixed latency; re-anchored whenever the game's pace and the wall clock part. */
   private timeFor(frame: number): number {
     const now = this.clock();
-    let t = this.anchorWall === null ? Number.NaN : this.anchorWall + (frame - this.anchorFrame) / FRAME_HZ;
+    let t = this.anchorWall === null ? Number.NaN : this.anchorWall + (frame - this.anchorFrame) / (FRAME_HZ * this.rate);
     if (!(t >= now + 0.002) || t > now + this.latency + 0.25) {
       this.anchorWall = now + this.latency;
       this.anchorFrame = frame;
@@ -856,7 +870,7 @@ class Player implements AudioPlayer {
     }
     const voice = this.begin({ slot: "BGM", kind, id, priority: 0, sound, t, pan: null });
     if (speed !== undefined && speed > 0) {
-      voice.fade = { t, dur: (FADE_STEPS * speed) / FRAME_HZ, from: 0, to: 1 };
+      voice.fade = { t, dur: (FADE_STEPS * speed) / (FRAME_HZ * this.rate), from: 0, to: 1 };
       this.applyFade(voice, voice.fade);
     }
   }
@@ -920,6 +934,10 @@ class Player implements AudioPlayer {
   private resumeBgm(t: number): void {
     const voice = this.voices.get("BGM");
     if (!voice || voice.dead || voice.paused === null) return;
+    if (this.rate > 1) {
+      // opt1: the game goes on before the fanfare has played out; it ends here instead of sounding over the music.
+      for (const other of this.voices.values()) if (other.kind === "fanfare" && !other.dead) this.releaseVoice(other, t);
+    }
     voice.t0 = t - voice.paused;
     voice.paused = null;
     if (this.audible()) this.realize(voice, t);
@@ -930,7 +948,7 @@ class Player implements AudioPlayer {
     const voice = this.live("BGM", t);
     if (!voice || voice.paused !== null) return;
     const speed = Math.max(1, event.speed ?? 1);
-    voice.fade = { t, dur: (FADE_STEPS * speed) / FRAME_HZ, from: this.fadeValue(voice, t), to: 0 };
+    voice.fade = { t, dur: (FADE_STEPS * speed) / (FRAME_HZ * this.rate), from: this.fadeValue(voice, t), to: 0 };
     this.applyFade(voice, voice.fade);
     voice.end = Math.min(voice.end, t + voice.fade.dur);
     for (const { src } of voice.sources) src.stop(this.c(voice.end) + 0.004);

@@ -711,6 +711,7 @@ import {
   FACTORY_RETIRE_TERMINAL_PROFILE,
   factoryTerminalCompletion,
   factoryTerminalDeclineBoxGoneAge,
+  factoryTerminalFirstLineDismissed,
   isFactoryTerminalRoundWon,
   type FactoryTerminalPresentationState,
 } from "./factoryTerminalPresentation.ts";
@@ -727,6 +728,7 @@ import {
   releasesRoundHold,
   type ResultHoldState,
 } from "./resultHold.ts";
+import { hostBattleSceneCommand } from "./hostCommand.ts";
 import {
   advanceFactoryLobbyFreeRoam,
   isFactoryLobbyFacingSinglesAttendant,
@@ -999,6 +1001,13 @@ export interface EngineState {
    * the default "walk" path, so its states are exactly what they were before the option.
    */
   lobbySkip?: true;
+  /** opt1: the battle scene the host asked for (hostCommand.ts), waiting for the running battle to end; absent when there is nothing to change. */
+  nextBattleScene?: "on" | "off";
+  /**
+   * opt1: the challenge was mounted with `lobby: "first-line"` (resultHold.ts): the Lobby plays up to the press that leaves the attendant's
+   * first message, then a result hold keeps that picture. Absent on the other modes.
+   */
+  lobbyFirstLine?: true;
   /** rc1: the black hold that replaces the Lobby (`lobbySkip` only); absent / null everywhere else. */
   resultHold?: ResultHoldState | null;
   /**
@@ -1023,8 +1032,11 @@ export interface InitialEngineStateOptions {
   /** Session presentation seed (u32); absent = DEFAULT_PRESENTATION_RNG_SEED (docs/presentation-rng.md). */
   readonly presentationSeed?: number;
   readonly presentationRngPolicy?: PresentationRngPolicyId;
-  /** rc1: "skip" = black result holds instead of the Lobby after a round (resultHold.ts); absent / "walk" = the ROM's Lobby. */
-  readonly lobby?: "walk" | "skip";
+  /**
+   * rc1: "skip" = black result holds instead of the Lobby after a round (resultHold.ts); opt1: "first-line" = the Lobby up to the attendant's
+   * first message, then the hold; absent / "walk" = the ROM's Lobby.
+   */
+  readonly lobby?: "walk" | "skip" | "first-line";
   /** opl: the Open Level option (`EngineState.openLevel`). */
   readonly openLevel?: boolean;
   /** btn2: the save's button mode (keyRepeat.ts). Absent = "normal" (the website); the oracle comparisons pass "lEqualsA". */
@@ -1244,6 +1256,7 @@ export function createInitialState(
     pendingGeneratedRound: null,
     presentationRng: createPresentationRngSession(options.presentationSeed, options.presentationRngPolicy),
     ...(options.lobby === "skip" ? { lobbySkip: true as const } : {}),
+    ...(options.lobby === "first-line" ? { lobbyFirstLine: true as const } : {}),
     ...(options.openLevel === true ? { openLevel: true as const } : {}),
   };
 }
@@ -1258,6 +1271,13 @@ export function createInitialState(
  * scope for this stage (S4/S5).
  */
 export function tick(state: EngineState, buttons: ReadonlySet<GbaButton>): EngineState {
+  const scene = hostBattleSceneCommand(buttons);
+  if (scene !== null) {
+    // opt1: a host command, no input: the game reads the frame before's buttons again.
+    state = { ...state, nextBattleScene: scene };
+    buttons = state.keyRepeat.heldKeysRaw;
+  }
+  if (state.nextBattleScene !== undefined) state = withNextBattleScene(state);
   beginScreenSoundTick(state.frame + 1);
   const next = tickEngineState(state, buttons);
   emitTickSounds(state, next);
@@ -1271,6 +1291,28 @@ export function tick(state: EngineState, buttons: ReadonlySet<GbaButton>): Engin
     liveMoveRandom2PlanContextAt,
   );
   return next.presentationRng === presentationRng ? next : { ...next, presentationRng };
+}
+
+/** opt1: the battle scene the next battle will have. */
+export function upcomingBattleScene(state: EngineState): "on" | "off" {
+  return state.nextBattleScene ?? state.battleSceneMode;
+}
+
+/**
+ * opt1: the asked-for battle scene becomes the option as soon as no battle is running: before the round's first battle, or between two
+ * (the last one gone, the next intro not begun). A battle keeps the scene it started with to its end.
+ */
+function withNextBattleScene(state: EngineState): EngineState {
+  const { nextBattleScene, ...rest } = state;
+  if (nextBattleScene === undefined || nextBattleScene === state.battleSceneMode) return rest;
+  const orchestrator = state.factoryRoundBattleOrchestrator;
+  if (orchestrator === null) return { ...rest, battleSceneMode: nextBattleScene };
+  if (orchestrator.battle !== null || orchestrator.battleStartIntro !== null) return state;
+  return {
+    ...rest,
+    battleSceneMode: nextBattleScene,
+    factoryRoundBattleOrchestrator: Object.freeze({ ...orchestrator, config: Object.freeze({ ...orchestrator.config, battleScene: nextBattleScene }) }),
+  };
 }
 
 function draftSummarySoundContext(draftScreen: EngineState["draftScreen"]) {
@@ -1751,6 +1793,10 @@ function tickEngineState(state: EngineState, buttons: ReadonlySet<GbaButton>): E
       if (age >= (roundWon ? POSTWIN_SECOND_BLACK_AGE : POSTWIN_BATTLE_BLACK_AGE)) {
         return withResultHold(state, terminalNext, roundWon ? "round" : "end");
       }
+    }
+    // opt1 (`lobby: "first-line"`): the press that leaves the attendant's first message (its text and arrow still drawn on this tick).
+    if (state.lobbyFirstLine === true && state.appRoute === "generated-orchestrator" && lobbyFreeRoam === null && factoryTerminalFirstLineDismissed(factoryTerminal)) {
+      return { ...terminalNext, resultHold: createResultHold(roundWon ? "round" : "end", true) };
     }
     return terminalNext;
   }
@@ -4789,7 +4835,8 @@ export function render(state: EngineState): Uint8Array {
 
 function renderState(state: EngineState): Uint8Array {
   // rc1: a result hold is black (the host draws its card over it).
-  if (state.resultHold) return blackFrame();
+  // opt1: unless it keeps the picture it began on (the attendant's first line; nothing below advances while it holds).
+  if (state.resultHold && state.resultHold.keepsPicture !== true) return blackFrame();
   // pic3: a generated Factory round (an orchestrator, or a pending generated round before its first battle) draws only from its live
   // record; a canonical sample-battle helper reached from here throws (drawRecord.ts). The anchor round before its first battle is the
   // canonical sample battle itself and stays outside.

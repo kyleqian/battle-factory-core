@@ -111,7 +111,9 @@ const game = mountFactoryGameInternal({
   // The shell plays the in-game new-challenge path (soak / goalPlay / play:random); `?challengeRequest=hold` behaves like a host mount.
   challengeRequest: new URLSearchParams(location.search).get("challengeRequest") === "hold" ? "hold" : "continue",
   // rc1: `?lobby=skip` plays the website's result holds instead of the Lobby after a round (the shell draws no card: the screen stays black).
+  // opt1: `?lobby=first-line` plays the Lobby up to the attendant's first message, then the hold keeps that picture.
   ...(new URLSearchParams(location.search).get("lobby") === "skip" ? { lobby: "skip" as const } : {}),
+  ...(new URLSearchParams(location.search).get("lobby") === "first-line" ? { lobby: "first-line" as const } : {}),
   // btn2: the dev shell plays the website's NORMAL button mode (L is a plain L); `?buttonMode=lEqualsA` is the oracle's canonical save (L = A, a long move-menu D-pad hold = B).
   ...(new URLSearchParams(location.search).get("buttonMode") === "lEqualsA" ? { buttonMode: "lEqualsA" as const } : {}),
   // dl3: the bench ABI's advance() is synchronous and cannot wait for a picture file, so it reads the full tables; real-time play uses the files.

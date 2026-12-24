@@ -33,7 +33,7 @@ import { createFactoryLobbyAttendantState } from "./engine/factoryLobbyAttendant
 import { requireFactoryLvlMode, type FactoryLvlMode } from "./engine/factoryLevelMode.ts";
 import { createFactoryLobbyFreeRoamState } from "./engine/factoryLobbyFreeRoam.ts";
 import {
-  createInitialFactoryCarry, factoryFrontierRecordOf, generateFactoryChallengeDraft, mergeFactoryHeardBrainSpeech, validateFactoryFrontierRecord,
+  createInitialFactoryCarry, factoryFrontierRecordOf, MAX_BATTLE_POINTS, generateFactoryChallengeDraft, mergeFactoryHeardBrainSpeech, validateFactoryFrontierRecord,
 } from "./engine/factoryRoundChaining.ts";
 import {
   clearContainedPresentationErrors,
@@ -44,6 +44,7 @@ import { presentationRngTraceMetadata, type PresentationRngPolicyId } from "./en
 import { Sha256 } from "./engine/sha256.ts";
 import { collectSoundTick, type SoundSink } from "./audio/soundEvents.ts";
 import type { BattleScene, FactoryEvent, FactoryFrontierRecord, FactoryLobbyMode, ReplayBattle, TraceSegment } from "./factoryContract.ts";
+import type { ChallengeRecorder } from "./battleRecord.ts";
 import { normalizeButtons, type GbaButton } from "./input.ts";
 import { SessionRecorder, type SessionContainedError, type SessionTrace } from "./sessionRecorder.ts";
 
@@ -127,7 +128,7 @@ export function createChallengeState(options: FactorySessionOptions): EngineStat
     battleScene: options.battleScene,
     ...(options.presentationSeed !== undefined ? { presentationSeed: options.presentationSeed } : {}),
     ...(options.presentationRngPolicy !== undefined ? { presentationRngPolicy: options.presentationRngPolicy } : {}),
-    ...(options.lobby === "skip" ? { lobby: "skip" as const } : {}),
+    ...(options.lobby === "skip" || options.lobby === "first-line" ? { lobby: options.lobby } : {}),
     ...(openLevel ? { openLevel: true } : {}),
     ...(options.buttonMode !== undefined ? { buttonMode: parseButtonMode(options.buttonMode) } : {}),
   });
@@ -217,6 +218,10 @@ export class FactorySession {
    * Read by the library mount for its host-only `draft-end` (option `draftEvents`); never an event of `tick` itself.
    */
   draftsDone = 0;
+  /** opt1: the Battle Points the challenge's finished rounds awarded (frontier_givepoints; 9,999 at most, as the save holds). */
+  battlePoints = 0;
+  /** opt1: set by `replayChallenge({ record: true })`; reads each state after its tick. */
+  private challengeRecorder: ChallengeRecorder | null = null;
   private soundSink: SoundSink | null = null;
 
   // No parameter properties: tools import src/ under node --experimental-strip-types, which cannot transform them.
@@ -239,6 +244,11 @@ export class FactorySession {
    */
   attachSoundSink(sink: SoundSink | null): void {
     this.soundSink = sink;
+  }
+
+  /** opt1: keep a readable record of the challenge from here on (src/battleRecord.ts). */
+  attachChallengeRecorder(recorder: ChallengeRecorder): void {
+    this.challengeRecorder = recorder;
   }
 
   /** One live frame: recorded, then ticked. Returns the events it produced. */
@@ -327,6 +337,7 @@ export class FactorySession {
     this.requestSent = false;
     this.prevHold = null;
     this.draftsDone = 0;
+    this.battlePoints = 0;
     this.hash = new Sha256();
     this.hashed = new WeakSet();
     this.containedSeen = 0;
@@ -373,7 +384,9 @@ export class FactorySession {
       }
     }
     const frame = this.state.frame;
-    if (accepting && this.state.draftScreen.confirmReveal === null && this.state.prebattleRoom !== null) this.draftsDone += 1;
+    const drafted = accepting && this.state.draftScreen.confirmReveal === null && this.state.prebattleRoom !== null;
+    if (drafted) this.draftsDone += 1;
+    this.challengeRecorder?.observe(this.state, drafted);
     const events: FactoryEvent[] = [];
     const orchestrator = this.state.factoryRoundBattleOrchestrator;
     const lastBattle = orchestrator?.round.rules.lastBattle ?? null;
@@ -389,6 +402,7 @@ export class FactorySession {
     if (phase !== this.prevPhase && this.ended === null) {
       if (phase === "roundComplete") {
         this.wonLobbyPending = true;
+        this.battlePoints = Math.min(MAX_BATTLE_POINTS, this.battlePoints + (orchestrator?.roundOutcome?.battlePointsAwarded ?? 0));
         events.push({ type: "round-end", streak: this.streak, frame });
       } else if (phase === "roundLost") {
         this.ended = "loss";

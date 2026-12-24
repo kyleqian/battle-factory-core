@@ -23,7 +23,7 @@ export type FactoryEvent =
    */
   | { type: "challenge-request"; frame: number }
   /**
-   * rc1, `lobby: "skip"` only; for the host's eyes (never part of what a server records). The picture has just gone black and the game
+   * rc1, `lobby: "skip"` or "first-line"; for the host's eyes (never part of what a server records). The picture has just gone black and the game
    * holds there, the host's moment to draw its own result card over it. "loss": the lost (or forfeited) battle's fade has ended, after
    * `challenge-end` (the game stays black until the host destroys the mount). "retire": the RETIRE warp's fade has ended; the
    * `challenge-end` retire comes on the same frame, just before (and the game stays black). "round": a won round's battle room has faded
@@ -32,7 +32,7 @@ export type FactoryEvent =
    * hold, it is reported again right after `ready`.
    */
   | { type: "result-screen"; reason: "loss" | "retire" | "round"; streak: number; frame: number }
-  /** rc1, `lobby: "skip"` only, host-only like `result-screen`: the A / START that left a "round" hold; the next round's draft is on screen. */
+  /** rc1, `lobby: "skip"` or "first-line", host-only like `result-screen`: the A / START that left a "round" hold; the next round's draft is on screen. */
   | { type: "round-continue"; frame: number }
   /**
    * dend1, only with the mount option `draftEvents: true`; host-only like `result-screen`. The player's YES on three rentals has finished
@@ -48,9 +48,11 @@ export type FactoryEvent =
  * the end of the battle's fade, after a retire at the end of the RETIRE warp's fade (and `challenge-end` retire moves there, from the
  * Lobby's free walking), after a 7-win once the battle room has faded out; from that last hold, A or START deals the next round's draft
  * (the streak, symbols, Battle Points and rent count carried as the won Lobby banks them; no PreBattleRoom briefing, as on a "draft"
- * mount). Changes what the game does after a round, so a resume and `replayChallenge` must pass the same value.
+ * mount). "first-line" (opt1): the walkable Lobby's entry plays as in "walk" up to the press that leaves the attendant's first message, then
+ * the same holds as "skip" with the picture kept (the Lobby, that message on screen) instead of black; `result-screen` (and a retire's
+ * `challenge-end`) come on that press. Changes what the game does after a round, so a resume and `replayChallenge` must pass the same value.
  */
-export type FactoryLobbyMode = "walk" | "skip";
+export type FactoryLobbyMode = "walk" | "skip" | "first-line";
 
 /**
  * The save's Factory record that outlives a challenge (singles, Level 50; the real save keeps it whatever the streak): the symbol count
@@ -81,7 +83,7 @@ export interface FactoryGameOptions {
   start?: "draft" | "after-save";
   /** The save's Factory record the challenge starts with (both starts); absent = a fresh save. A resume and `replayChallenge` must pass the same. */
   frontier?: FactoryFrontierRecord;
-  /** rc1 (additive): absent / "walk" = the Lobby after a round, "skip" = result holds instead (`FactoryLobbyMode`). A resume and `replayChallenge` must pass the same. */
+  /** rc1 (additive): absent / "walk" = the Lobby after a round, "skip" / "first-line" = result holds instead (`FactoryLobbyMode`). A resume and `replayChallenge` must pass the same. */
   lobby?: FactoryLobbyMode;
   /** Fast-forward through these before the player gets control; `ready` follows. */
   /** dend1 (additive): report `draft-end`. Absent / false = never reported. */
@@ -141,10 +143,18 @@ export interface FactoryGame {
   getAudio(): FactoryAudioState;
   /**
    * ffw1: play speed, game frames per display frame: 1 (normal) up to 8, rounded. Above 1 the loop ticks that many frames per
-   * frame and the game is silent; back at 1 the music picks up where the game is. Every tick, the trace and the events are the
+   * frame. opt1: at 2 the game is heard, its sounds at their own pitch; above 2 it is silent, and coming back the music picks up where the
+   * game is. Every tick, the trace and the events are the
    * same at any speed: only the wall clock is shorter (a host that checks play time against real time must allow it).
    */
   setSpeed(speed: number): void;
+  /**
+   * opt1: battle animations (the game's BATTLE SCENE option) on or off from the next battle on, at any time; a battle keeps what it began
+   * with. A change is written into the trace (one frame of a button chord no player can press, src/engine/hostCommand.ts), so resumes
+   * and replays follow it with the challenge's original `battleScene`. Call it once after mounting with the player's setting: asking for
+   * what is already set writes nothing.
+   */
+  setBattleScene(scene: BattleScene): void;
   destroy(): void;
 }
 

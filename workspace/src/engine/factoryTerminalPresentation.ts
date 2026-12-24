@@ -415,6 +415,14 @@ export function isFactoryTerminalRoundWon(
   return state.profile.outcome === "roundWon";
 }
 
+/**
+ * opt1: the press that leaves the Lobby attendant's first message has been taken: the loss / RETIRE route's page 0, or the won route's
+ * congratulations (the Factory Head's line after a won Noland battle, past its mid-message scroll).
+ */
+export function factoryTerminalFirstLineDismissed(state: FactoryTerminalPresentationState): boolean {
+  return isFactoryTerminalRoundWon(state) ? state.congratulationsReleaseAge !== null : state.firstPageReleaseAge !== null;
+}
+
 /** lbw7: RETIRE-YES reaches the same LostChallenge script; its `factory_save` wait runs RETIRE_SAVE_EXTRA ticks longer than a loss's (ROM SE_SAVE at release + 179 vs 173). */
 export const RETIRE_SAVE_EXTRA = 6;
 

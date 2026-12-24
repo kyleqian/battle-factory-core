@@ -97,7 +97,7 @@ describe("FactorySession events (contract v2)", () => {
     // The headless replay of that trace is the same challenge.
     const replay = replayChallenge({ battleScene: "off", segments: trace });
     expect(replay).toEqual({ frames: end.frame, streak: 1, ended: "retire", battles: session.battles, digest: session.digest(),
-      frontier: { symbols: 0, heardBrainSpeech: { silver: false, gold: false } } });
+      frontier: { symbols: 0, heardBrainSpeech: { silver: false, gold: false } }, battlePoints: 0 });
     const untimed = trace.map(({ frames, buttons }) => ({ frames, buttons }));
     expect(replayChallenge({ battleScene: "off", segments: untimed }).digest).toBe(replay.digest);
   });
@@ -232,6 +232,7 @@ describe("resume", () => {
         battles: live.battles,
         digest: live.digest(),
         frontier: live.frontierRecord(),
+        battlePoints: 0,
       });
     });
   }
@@ -313,9 +314,9 @@ describe("mountFactoryGame", () => {
     expect(trace.every((run) => typeof run.t === "number" && run.t >= 0)).toBe(true);
     expect(game.trace(2)).toEqual(trace.slice(2));
     expect(game.session.recorder.segmentsFrom(3).map(({ frames, buttons }) => ({ frames, buttons }))).toEqual([{ frames: 1, buttons: [] }]);
-    // aud245: the contract gained setAudio / getAudio (additive); ffw1: setSpeed (additive).
+    // aud245: the contract gained setAudio / getAudio (additive); ffw1: setSpeed (additive); opt1: setBattleScene (additive).
     const contractOnly = mountFactoryGame({ canvas: fakeCanvas().canvas, battleScene: "off" });
-    expect(Object.keys(contractOnly).sort()).toEqual(["destroy", "engine", "frame", "getAudio", "press", "release", "setAudio", "setSpeed", "trace"]);
+    expect(Object.keys(contractOnly).sort()).toEqual(["destroy", "engine", "frame", "getAudio", "press", "release", "setAudio", "setBattleScene", "setSpeed", "trace"]);
     contractOnly.destroy();
     game.destroy();
     const before = game.frame;

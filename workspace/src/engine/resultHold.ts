@@ -12,12 +12,21 @@
 // While holding, the frame counter and the per-VBlank RNG run as everywhere outside a battle (the next round's deal is made from
 // the cursor of the release tick, deterministic from the trace like the Lobby's).
 
+//
+// opt1 (Kyle, 2026-12-24: "cut to the website-level menu" after the attendant's first line): `lobby: "first-line"` lets the ROM's Lobby
+// play up to the press that leaves the attendant's first message ("Thank you for participating!" after a loss or a RETIRE;
+// "Congratulations! You've won seven straight Battle Swap matches!", or the Factory Head's own line, after a 7-win) and starts the
+// same holds there, with the picture kept (`keepsPicture`): the Lobby with that message on screen, frozen. Nothing after the line runs
+// (no Battle Point lines, no save, no record question); a 7-win banks the round at the hold's release, as in "skip".
+
 export type ResultHoldKind = "end" | "round";
 
 export interface ResultHoldState {
   readonly kind: ResultHoldKind;
   /** Ticks since the hold began (0 = its first black frame). */
   readonly age: number;
+  /** opt1: the hold keeps the last picture (the Lobby with the attendant's first line) instead of black. Absent = black (rc1). */
+  readonly keepsPicture?: true;
 }
 
 /**
@@ -26,12 +35,12 @@ export interface ResultHoldState {
  */
 export const ROUND_HOLD_INPUT_DELAY = 30;
 
-export function createResultHold(kind: ResultHoldKind): ResultHoldState {
-  return Object.freeze({ kind, age: 0 });
+export function createResultHold(kind: ResultHoldKind, keepsPicture = false): ResultHoldState {
+  return Object.freeze({ kind, age: 0, ...(keepsPicture ? { keepsPicture: true as const } : {}) });
 }
 
 export function advanceResultHold(hold: ResultHoldState): ResultHoldState {
-  return Object.freeze({ kind: hold.kind, age: hold.age + 1 });
+  return Object.freeze({ ...hold, age: hold.age + 1 });
 }
 
 /** Whether this tick's new presses release a round hold. */

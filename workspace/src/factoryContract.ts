@@ -35,7 +35,7 @@ export type FactoryEvent =
    */
   | { type: "challenge-request"; frame: number }
   /**
-   * rc1, `lobby: "skip"` only; for the host's eyes (never part of what a server records). The picture has just gone black and the game
+   * rc1, `lobby: "skip"` or "first-line"; for the host's eyes (never part of what a server records). The picture has just gone black and the game
    * holds there, the host's moment to draw its own result card over it. "loss": the lost (or forfeited) battle's fade has ended, after
    * `challenge-end` (the game stays black until the host destroys the mount). "retire": the RETIRE warp's fade has ended; the
    * `challenge-end` retire comes on the same frame, just before (and the game stays black). "round": a won round's battle room has faded out
@@ -44,7 +44,7 @@ export type FactoryEvent =
    * resume that ends inside a hold, it is reported again right after `ready`.
    */
   | { type: "result-screen"; reason: "loss" | "retire" | "round"; streak: number; frame: number }
-  /** rc1, `lobby: "skip"` only, host-only like `result-screen`: the A / START that left a "round" hold; the next round's draft is on screen. */
+  /** rc1, `lobby: "skip"` or "first-line", host-only like `result-screen`: the A / START that left a "round" hold; the next round's draft is on screen. */
   | { type: "round-continue"; frame: number }
   /**
    * dend1 (Kyle, 2026-12-09), only with the mount option `draftEvents: true`; host-only like `result-screen` (never part of what a server
@@ -64,9 +64,11 @@ export type FactoryEvent =
  * the end of the battle's fade, after a retire at the end of the RETIRE warp's fade (and `challenge-end` retire moves there, from the
  * Lobby's free walking), after a 7-win once the battle room has faded out; from that last hold, A or START deals the next round's draft
  * (the streak, symbols, Battle Points and rent count carried as the won Lobby banks them; no PreBattleRoom briefing, as on a "draft"
- * mount). Changes what the game does after a round, so a resume and `replayChallenge` must pass the same value.
+ * mount). "first-line" (opt1): the walkable Lobby's entry plays as in "walk" up to the press that leaves the attendant's first message, then
+ * the same holds as "skip" with the picture kept (the Lobby, that message on screen) instead of black; `result-screen` (and a retire's
+ * `challenge-end`) come on that press. Changes what the game does after a round, so a resume and `replayChallenge` must pass the same value.
  */
-export type FactoryLobbyMode = "walk" | "skip";
+export type FactoryLobbyMode = "walk" | "skip" | "first-line";
 
 /**
  * The save's Factory record that outlives a challenge (singles, Level 50; the real save keeps it whatever the streak): the symbol count
@@ -97,7 +99,7 @@ export interface FactoryGameOptions {
   start?: "draft" | "after-save";
   /** The save's Factory record the challenge starts with (both starts); absent = a fresh save. A resume and `replayChallenge` must pass the same. */
   frontier?: FactoryFrontierRecord;
-  /** rc1 (additive): absent / "walk" = the Lobby after a round, "skip" = result holds instead (`FactoryLobbyMode`). A resume and `replayChallenge` must pass the same. */
+  /** rc1 (additive): absent / "walk" = the Lobby after a round, "skip" / "first-line" = result holds instead (`FactoryLobbyMode`). A resume and `replayChallenge` must pass the same. */
   lobby?: FactoryLobbyMode;
   /** dend1 (additive): report `draft-end` (the site's first-screen hint stays until it). Absent / false = never reported. */
   draftEvents?: boolean;
@@ -160,10 +162,18 @@ export interface FactoryGame {
   getAudio(): FactoryAudioState;
   /**
    * ffw1: play speed, game frames per display frame: 1 (normal) up to 8, rounded. Above 1 the loop ticks that many frames per
-   * frame and the game is silent; back at 1 the music picks up where the game is. Every tick, the trace and the events are the
+   * frame. opt1: at 2 the game is heard, its sounds at their own pitch; above 2 it is silent, and coming back the music picks up where the
+   * game is. Every tick, the trace and the events are the
    * same at any speed: only the wall clock is shorter (a host that checks play time against real time must allow it).
    */
   setSpeed(speed: number): void;
+  /**
+   * opt1: battle animations (the game's BATTLE SCENE option) on or off from the next battle on, at any time; a battle keeps what it began
+   * with. A change is written into the trace (one frame of a button chord no player can press, src/engine/hostCommand.ts), so resumes
+   * and replays follow it with the challenge's original `battleScene`. Call it once after mounting with the player's setting: asking for
+   * what is already set writes nothing.
+   */
+  setBattleScene(scene: BattleScene): void;
   destroy(): void;
 }
 
@@ -182,6 +192,85 @@ export interface ReplayResult {
   digest: string;
   /** The save's Factory record at the end of the replay (the start record plus what the challenge earned): what the server keeps. */
   frontier: FactoryFrontierRecord;
+  /** opt1: the Battle Points this challenge's finished rounds awarded. */
+  battlePoints: number;
+  /** opt1: only with `record: true`. */
+  record?: ChallengeRecord;
+}
+
+// opt1: the readable record `replayChallenge({ record: true })` adds to its result (src/battleRecord.ts). Names have no prefix ("THUNDERBOLT").
+export type BattleRecordSide = "player" | "foe";
+
+export interface BattleRecordMon {
+  /** The rental set number (gBattleFrontierMons). */
+  set: number;
+  species: string;
+  level: number;
+  nature: string;
+  ability: string;
+  item: string;
+  /** The one IV all six stats have. */
+  ivs: number;
+  moves: string[];
+}
+
+/** One side of the field before a decision. `pp` and `stages` (changes from 0) are the active Pokémon's. */
+export interface BattleRecordField {
+  active: number;
+  party: { hp: number; maxHp: number; status?: string }[];
+  pp: number[];
+  stages?: Record<string, number>;
+}
+
+export type BattleRecordEvent =
+  | { type: "move"; side: BattleRecordSide | null; move: string }
+  | { type: "message"; id: string }
+  | { type: "hp"; side: BattleRecordSide | null; from: number; to: number }
+  | { type: "stage"; side: BattleRecordSide | null; stat: string; from: number; to: number }
+  | { type: "status"; side: BattleRecordSide | null; status: string | null }
+  | { type: "item-used"; side: BattleRecordSide | null }
+  | { type: "faint"; side: BattleRecordSide | null }
+  | { type: "switch"; side: BattleRecordSide; from: number; to: number };
+
+export interface BattleRecordTurn {
+  /** The frame the choice was made on (trace frame). */
+  frame: number;
+  /** The battle's own turn counter (0 = the first turn). */
+  turn: number;
+  /** "command": the player's choice. "replacement": after a faint. "locked": the player had no choice (a charging or locked move). */
+  kind: "command" | "replacement" | "locked";
+  /** A move's name, or `switch:<party place>`. */
+  choice?: string;
+  /** Everything the player could have chosen, in the same words. */
+  options?: string[];
+  player: BattleRecordField;
+  foe: BattleRecordField;
+  /** The game's weather bits (absent = none). */
+  weather?: number;
+  events: BattleRecordEvent[];
+}
+
+export interface BattleRecord {
+  /** The win streak going into the battle. */
+  startStreak: number;
+  frame: number;
+  endFrame: number | null;
+  animations: BattleScene;
+  opponent: { name: string | null; id: string; factoryHead?: string };
+  player: BattleRecordMon[];
+  foe: BattleRecordMon[];
+  turns: BattleRecordTurn[];
+  /** null: the record ends inside this battle. */
+  result: "win" | "loss" | null;
+}
+
+export interface ChallengeRecord {
+  version: 1;
+  /** Each draft's six and the three picked, in pick order. */
+  drafts: { frame: number; streak: number; offered: BattleRecordMon[]; picked: number[] }[];
+  battles: BattleRecord[];
+  /** Each swap question's answer: the party places given and taken; without them, declined. `afterBattle` counts battles from 1. */
+  swaps: { frame: number; afterBattle: number; gave?: number; took?: number }[];
 }
 
 export interface ReplayOptions {
@@ -194,5 +283,7 @@ export interface ReplayOptions {
   frontier?: FactoryFrontierRecord;
   /** Same as `FactoryGameOptions.lobby`: the trace replays only with the Lobby mode it was played with. */
   lobby?: FactoryLobbyMode;
+  /** opt1: also return a readable record of the drafts, battles and swaps (`ReplayResult.record`). */
+  record?: boolean;
   segments: TraceSegment[];
 }

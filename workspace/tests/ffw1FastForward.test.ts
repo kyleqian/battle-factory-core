@@ -160,6 +160,54 @@ describe("ffw1: setSpeed", () => {
     }
   }, 120_000);
 
+  it("opt1: at 2 the game is heard: the BGM is not restarted by 1 -> 2 -> 1, and the sounds of the frames play", async () => {
+    const trace = recordRun();
+    installFakes();
+    const game = mountFactoryGameInternal({ canvas: canvas(), battleScene: "off", resume: trace, resumeSync: true, audio: { enabled: true, baseUrl: "/audio" } });
+    try {
+      await flush();
+      displayFrame(0);
+      const restored = game.audioStats()!.restored;
+      starts.length = 0;
+      game.setSpeed(2);
+      const base = game.frame;
+      for (let i = 0; i < 300; i += 1) {
+        if (i % 20 === 0) game.press("A");
+        if (i % 20 === 3) game.release("A");
+        displayFrame();
+      }
+      expect(game.frame).toBe(base + 600);
+      await flush();
+      expect(Object.values(game.audioStats()!.started).reduce((sum, n) => sum + n, 0)).toBeGreaterThan(0);
+      game.setSpeed(1);
+      await flush();
+      expect(game.audioStats()!.restored).toBe(restored);
+    } finally {
+      game.destroy();
+    }
+  }, 120_000);
+
+  it("opt1: setBattleScene writes one command frame when it changes something, keeps a press for the next frame, and writes nothing else", async () => {
+    installFakes();
+    const game = mountFactoryGameInternal({ canvas: canvas(), battleScene: "on" });
+    try {
+      await flush();
+      displayFrame(0);
+      game.setBattleScene("on");
+      displayFrame();
+      expect(game.trace().every((segment) => segment.buttons.length === 0)).toBe(true);
+      game.press("A");
+      game.release("A");
+      game.setBattleScene("off");
+      for (let i = 0; i < 4; i += 1) displayFrame();
+      const pressed = game.trace().filter((segment) => segment.buttons.length > 0);
+      expect(pressed.map((segment) => [segment.frames, segment.buttons.length])).toEqual([[1, 7], [1, 1]]);
+      expect(pressed[1]!.buttons).toEqual(["A"]);
+    } finally {
+      game.destroy();
+    }
+  });
+
   it("the trace and the game frame are the same at any speed", async () => {
     installFakes();
     const slow = mountFactoryGameInternal({ canvas: canvas(), battleScene: "off", gameplaySeed: 5 });

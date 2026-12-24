@@ -24,7 +24,7 @@ import { generateFactoryRoundDeal } from "./factoryRoundBattleOrchestrator.ts";
 
 const STAGES_PER_CHALLENGE = factoryEndingPolicy.constants.stagesPerChallenge;
 const MAX_STREAK = factoryEndingPolicy.constants.maxStreak;
-const MAX_BATTLE_POINTS = factoryEndingPolicy.constants.maxBattlePoints;
+export const MAX_BATTLE_POINTS = factoryEndingPolicy.constants.maxBattlePoints;
 
 export type FactoryHeardBrainSpeech = Readonly<{ silver: boolean; gold: boolean }>;
 

@@ -194,6 +194,11 @@ const EXP_TABLES = expTablesData as {
   speciesGrowthRate: Record<string, string>;
 };
 
+/** opt1: a move's name without its prefix (`THUNDERBOLT`); the id itself where the table has none. */
+export function factoryMoveName(moveId: number): string {
+  return MOVES_BY_ID.get(moveId)?.move.replace("MOVE_", "") ?? `#${moveId}`;
+}
+
 export function createFactoryRentalPresentation(
   source: FactoryCorpusPartyInstance,
 ): FactoryRentalPresentation {
